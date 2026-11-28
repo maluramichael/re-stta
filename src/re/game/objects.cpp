@@ -20,7 +20,9 @@ T& at(void* base, int offset) {
 float& g_time_scale = re::global<float>(0x869d50);
 
 // Unterfunktionen, Bedeutung noch offen (Namen folgen mit ihrem Nachbau)
-auto* const sub_5422a0 = re::orig<void __cdecl(void* node)>(0x5422a0);
+uint8_t*& g_spw_types = re::global<uint8_t*>(0x869d24);  // je Art 0x60 Byte: +0x28 Knochenliste, +0x2c Breakpoint-Spuren
+auto* const sub_540300 = re::orig<void __cdecl(void* node, int slot, int z)>(0x540300);
+auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310);
 uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
 void*& g_event_heap = re::global<void*>(0x869d30);
@@ -199,11 +201,118 @@ void __cdecl anim_update(Node* list, float dt) {
 }
 RE_HOOK(0x5366e0, anim_update, "8b 44 24 04 83 ec 18 53 50");
 
-// Baum mit Kindern +0xac: je Knoten 0x5422a0(knoten), dann die Kinder (dt wird nur weitergereicht).
+// Gleich (oder ungeordnet) wie FCOMP mit TEST AH,0x40.
+static bool fcom_eq(float a, float b) {
+    return !(a < b) && !(a > b);
+}
+
+float __cdecl frame_seconds_avg();
+
+// Breakpoint-Spuren eines Knotens fortschreiben (Logtext nennt spsystem:SPW_AnimateObjects). Ohne Flag +0xc Bit 9:
+// - Bit 21 (Neustart): Bit 17 und 21 löschen, Fortschritt +0xe8 = 0, je Knochen der Art (Liste g_spw_types[art +0x14]
+//   +0x28: Anzahl +0, Einträge à 0x7c ab +0xc, Knochen-ID +4; Knochen à 0x4c ab +0xe4) Slot +4 = Slot +8, Bit 28 setzen.
+// - Bit 17: Fortschritt += Zeitfaktor * Tempo +0xec, ab 1.0 auf 1.0 und Bit 21 setzen.
+// - Bit 28: aktive Liste +0x168 neu aufbauen (Slots à 0x14 ab +0xe0, Bit 5 = eingereiht) aus den Slots +4/+8 der
+//   Knochen mit +0x14 != 0, dann Bit 28 löschen.
+// - Je aktivem Slot mit *(+4) != 0, Tempo +0xc > 0 und Bit 0: Position +8 += mittlere Frame-Dauer * 4800 * Tempo.
+//   Ab Spurlänge (Art +0x2c, Spur à 0x24, Länge +0x1c): mit Bit 3 0x540300(knoten, slot, 0), Rückruf +0x120 und
+//   Stillstand auf der Länge, sonst je Umlauf Länge abziehen und Rückruf +0x120. Breakpoints der Spur (Ringliste
+//   +0xd4 + slot*8, nächster in +0xd8[slot], Zeit +8), die zwischen alter und neuer Position liegen (beim Umlauf
+//   danach oder bis dahin, Zeit 0 bei Position 0 zählt), gehen als Kopie (0x24 Byte, Heap 0x869d30) an die
+//   aufgeschobene Liste +0x38 des Ziels +0xdc.
+// FUNCTION: STTA 0x5422a0
+void __cdecl spw_animate_object(uint8_t* n) {
+    if (at<uint32_t>(n, 0x0c) & 0x200) return;
+    auto bones = [n]() { return at<uint32_t*>(g_spw_types + at<int>(n, 0x14) * 0x60, 0x28); };
+    auto bone = [n, &bones](uint32_t i) {
+        return at<uint8_t*>(n, 0xe4) + at<int>(reinterpret_cast<uint8_t*>(bones()[3]) + i * 0x7c, 4) * 0x4c;
+    };
+    if (at<uint32_t>(n, 0x0c) & 0x200000) {
+        at<uint32_t>(n, 0x0c) &= ~0x220000u;
+        at<uint32_t>(n, 0xe8) = 0;
+        for (uint32_t i = 0; i < bones()[0]; ++i) at<int>(bone(i), 4) = at<int>(bone(i), 8);
+        at<uint32_t>(n, 0x0c) |= 0x10000000;
+    }
+    if (at<uint32_t>(n, 0x0c) & 0x20000) {
+        const float v = g_time_scale * at<float>(n, 0xec) + at<float>(n, 0xe8);
+        at<float>(n, 0xe8) = v;
+        if (v >= 1.0f) {
+            at<uint32_t>(n, 0x0c) |= 0x200000;
+            at<float>(n, 0xe8) = 1.0f;
+        }
+    }
+    uint8_t*& active = at<uint8_t*>(n, 0x168);
+    if (at<uint32_t>(n, 0x0c) & 0x10000000) {
+        for (uint8_t* s = active; s; s = at<uint8_t*>(s, 0)) at<uint32_t>(s, 0x10) &= ~0x20u;
+        active = nullptr;
+        for (uint32_t i = 0; i < bones()[0]; ++i) {
+            uint8_t* const b = bone(i);
+            if (!at<int>(b, 0x14)) continue;
+            for (int off : {4, 8}) {
+                const int k = at<int>(b, off);
+                if (k == -1) continue;
+                uint8_t* const s = at<uint8_t*>(n, 0xe0) + k * 0x14;
+                if (at<uint8_t>(s, 0x10) & 0x20) continue;
+                at<uint8_t*>(s, 0) = active;
+                active = s;
+                at<uint32_t>(s, 0x10) |= 0x20;
+            }
+        }
+        at<uint32_t>(n, 0x0c) &= ~0x10000000u;
+    }
+    for (uint8_t* s = active; s; s = at<uint8_t*>(s, 0)) {
+        const int slot = static_cast<int>(s - at<uint8_t*>(n, 0xe0)) / 0x14;
+        const float speed = at<float>(s, 0x0c);
+        if (!*at<int*>(s, 4) || !(speed > 0.0f) || !(at<uint8_t>(s, 0x10) & 1)) continue;
+        const float cur = at<float>(s, 8);
+        uint8_t* const tracks = at<uint8_t*>(g_spw_types + at<int>(n, 0x14) * 0x60, 0x2c);
+        const float len = static_cast<float>(at<uint32_t>(tracks, slot * 0x24 + 0x1c));
+        float t = frame_seconds_avg() * 4800.0f * speed + cur;
+        auto done = [n] { at<void(__cdecl*)(void*)>(n, 0x120)(n); };  // Zeiger bei jedem Aufruf neu lesen
+        if (at<uint8_t>(s, 0x10) & 8) {
+            if (t >= len) {
+                t = len;
+                sub_540300(n, slot, 0);
+                done();
+            }
+        } else {
+            while (t >= len) {  // Länge 0 hängt hier wie im Original
+                t -= len;
+                done();
+            }
+        }
+        if (fcom_eq(t, cur)) continue;
+        Node** const next = &at<Node**>(n, 0xd8)[slot];
+        if (Node* const first = *next) {
+            Node* const ring = reinterpret_cast<Node*>(at<uint8_t*>(n, 0xd4) + slot * 8);
+            Node* e = first;
+            do {
+                const float w = at<float>(e, 8);
+                const bool fire = !(t >= cur)  // FCOMP C0: kleiner oder ungeordnet
+                                      ? (w > cur || !(w > t))
+                                      : ((!(w > t) && w > cur) || (fcom_eq(w, 0.0f) && fcom_eq(cur, 0.0f)));
+                if (!fire) break;
+                Node* const after = l::next_wrap(ring, e);
+                if (auto* copy = static_cast<Node*>(heap_alloc(g_event_heap, 0x24))) {
+                    std::memcpy(copy, e, 0x24);
+                    l::insert_before(reinterpret_cast<Node*>(at<uint8_t*>(n, 0xdc) + 0x38), copy);
+                } else {
+                    bt_log("Failure to create breakpoint memory\nin(spsystem:SPW_AnimateObjects)");
+                }
+                e = after;
+            } while (e != first);
+            *next = e;
+        }
+        at<float>(s, 8) = t;
+    }
+}
+RE_HOOK(0x5422a0, spw_animate_object, "83 ec 1c 53 55 8b 6c 24 28");
+
+// Baum mit Kindern +0xac: je Knoten spw_animate_object(knoten), dann die Kinder (dt wird nur weitergereicht).
 // FUNCTION: STTA 0x536680
 void __cdecl object_tree_update(Node* list, float dt) {
     for (Node* it = l::first(list); it; it = l::next(list, it)) {
-        sub_5422a0(it);
+        spw_animate_object(reinterpret_cast<uint8_t*>(it));
         auto* children = &at<Node>(it, 0xac);
         if (!l::empty(children)) object_tree_update(children, dt);
     }

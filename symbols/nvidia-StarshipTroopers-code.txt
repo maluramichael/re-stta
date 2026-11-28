@@ -157,6 +157,7 @@ list_is_empty 0x0053c1a0 f
 list_append_all 0x0053c1b0 f
 vec3_transform 0x0053c760 f
 engine_noop 0x0053f5c0 f
+spw_animate_object 0x005422a0 f
 dierr_string 0x0054ce20 f
 anim_seek 0x0054ce40 f
 anim_node_place 0x0054d190 f
@@ -234,6 +235,7 @@ g_fps_periods 0x005bca5c l
 g_profile_start_ms 0x005bca64 l
 g_tsc_rate 0x005bca68 l
 g_profile_last_ms 0x005bca6c l
+g_spw_types 0x00869d24 l
 g_event_heap 0x00869d30 l
 g_main_heap 0x00869d3c l
 g_time_scale 0x00869d50 l
