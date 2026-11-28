@@ -7,6 +7,7 @@
 
 // Misst TSC-Ticks pro Sekunde über 10 ms Sleep. Ergebnis landet beim Aufrufer in 0x5bca68 und dient nur der
 // [BTPROFILE]-Ausgabe. ABWEICHUNG vom Original: überlauffeste Rechnung (siehe tsc.h), sonst gleicher Ablauf.
+// FUNCTION: STTA 0x534830
 uint32_t __cdecl cpu_measure_tsc_rate() {
     LARGE_INTEGER freq, q0, q1;
     if (!QueryPerformanceFrequency(&freq)) return 0;

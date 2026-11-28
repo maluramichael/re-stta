@@ -1,6 +1,6 @@
 # re-stta
 
-Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). Ziel: `StarshipTroopers.exe` und `D3D.dll` nach und nach verstehen, Funktionen benennen und dokumentieren, langfristig so weit, dass sich das Spiel tiefgreifend reparieren oder in Teilen nachbauen lässt.
+Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel (28.11.2026): eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
 
 ## Stände
 
@@ -22,7 +22,9 @@ Hashes aller Dateien: `stta-community-patch/docs/dateien.md`. Die Patches sind k
 - Eigene Ghidra-Projekte: `work/ghidra/` (gitignored). Nicht `.local/`: Ghidra 12.1.4 lehnt Projektpfade mit einem Element ab, das mit `.` beginnt ("Path element starting with '.' is not permitted").
 - Rohausgaben und Logs der Skripte: `work/raw/`, `work/logs/` (gitignored)
 - Skripte: `ghidra/` (Python-Treiber und Ghidra-Skripte in Java)
-- Symbole: `symbols/<stand>-<modul>.txt`
+- Symbole: `symbols/<stand>-<modul>.txt` (+ `-fid.txt`, `-code.txt` aus dem Code)
+- Nachbau: `src/launcher` (stta.exe), `src/re` (stta-re.dll, Nachbauten in `src/re/game`), `tests/`, `tools/`
+- Fortschritt: `progress/<stand>-<modul>-functions.csv` (aus Ghidra), `docs/fortschritt.md`
 - Doku je Subsystem: `docs/`
 
 ## Projekt neu bauen
@@ -32,7 +34,30 @@ uv run --no-project python -I ghidra/export_symbols.py   # Symbole aus den Commu
 uv run --no-project python -I ghidra/import_binary.py    # eigenes Projekt work/ghidra/re-stta.gpr (Ordner /nvidia) aus dem Nvidia-Stand, Symbole importiert
 ```
 
-Details und Optionen: `--help` der beiden Skripte.
+Details und Optionen: `--help` der Skripte. Danach `uv run --no-project python -I ghidra/import_binary.py --symbols-only` spielt Namen aus dem Code ins vorhandene Projekt ein (ohne neue Analyse).
+
+## Nachbau bauen und im Spiel testen
+
+```sh
+cmake -S . -B build -G "Visual Studio 17 2022" -A Win32   # einmalig
+cmake --build build --config Release && build/Release/re_tests.exe
+cmake --install build --config Release                    # stta.exe + stta-re.dll nach D:/Games/stta/restta
+pwsh tools/run.ps1 -Name <name> -Shots '10,16'            # Spiel über stta.exe, Screenshots, Logs
+pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nachbauten aus
+```
+
+- Testordner `D:/Games/stta/restta`: Kopie von `nvidia-dgv` (Nvidia-Stand mit dgVoodoo im Fenster) ohne die `dinput.dll` des Community-Patches. Andere Ordner unter `D:/Games/stta` gehören der Community-Patch-Arbeit, nicht anfassen.
+- ISO muss eingebunden sein (CD-Prüfung `0x4012b0`): `Mount-DiskImage D:/development/projects/re/stta-community-patch/work/src/troopers.iso`. Registry-Werte sind gesetzt (stta-community-patch/tools/set-registry.ps1, nur lesen und nutzen).
+- `stta-re.log` im Spielordner: welche Funktionen ersetzt wurden. Ohne Mausfix des Community-Patches ist der Spielcursor im Fenster unbrauchbar; für Screenshots reicht das.
+- Screenshots nach `~/.claude/screenshots/re-stta/`, nie löschen.
+
+## Rezept: eine Funktion nachbauen
+
+1. Auswahl: `progress/nvidia-StarshipTroopers-functions.csv` (Adresse, Byte, Name, Aufrufer). Subsystemweise vorgehen, Blätter (Funktionen ohne nicht nachgebaute Aufrufe) zuerst.
+2. Lesen: `uv run --no-project python -I ghidra/dump.py callees=0xADRESSE` (Disassembly, Decompilat, Aufrufer, Callees; Ausgabe auch in `work/dump.txt`). Strings im `.data` per Disassembly-Kommentar oder Ghidra.
+3. Schreiben in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADRESSE`, Funktion mit identischer Aufrufkonvention, `RE_HOOK(0xADRESSE, name, "erste 6 bis 12 Bytes")`. Originale Helfer als `auto* const name = re::orig<Signatur>(0x...)`, Globals als `T& g_name = re::global<T>(0x...)`, damit `tools/progress.py` die Namen findet.
+4. Prüfen: Build, `re_tests`, `tools/run.ps1` (Log: "ersetzt", Spiel kommt bis zum betroffenen Bildschirm), Gegenprobe mit `-Off <name>`. Reine Rechenlogik in einen Header und in `tests/tests.cpp` testen.
+5. Abschließen: `uv run --no-project python -I tools/progress.py` (schreibt `symbols/...-code.txt` und `docs/fortschritt.md`, meldet Widersprüche), `ghidra/import_binary.py --symbols-only`, `ghidra/inventory.py`, Subsystem-Doku in `docs/<subsystem>.md` ergänzen, committen.
 
 ## Symbolformat
 
