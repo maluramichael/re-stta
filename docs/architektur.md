@@ -21,6 +21,7 @@ Nicht gewählt: Matching-Decomp (byte-gleiches Rekompilat mit MSVC 6). Das wäre
 - Gleiche Aufrufkonvention und Signatur wie das Original (`__cdecl`, `__stdcall`, `__thiscall` aus dem Disassembly ablesen: `ret` vs. `ret N`, `ecx` als `this`).
 - Speicher, den das Original freigibt, über die Original-Allokatoren holen (`heap_alloc`, CRT der Exe), nie über unsere CRT, solange gemischt wird. Ebenso Dateien (`FILE*` der Original-CRT).
 - Strukturen mit `static_assert(sizeof(...))` und Offset-Kommentaren absichern.
+- Gleitkomma in float rechnen, nicht in double: D3D7 stellt die x87-FPU des Hauptthreads auf 24 Bit Mantisse (Steuerwort `0x007f`, per Trace im Spiel gemessen am 28.11.2026), jede FPU-Operation des Originals rundet also auf float. Mit double gerechnete Frame-Zeiten haben den Ablauf geändert (Optionsmenü blieb schwarz, `frame_stats_update` `0x533d10`). Der Nachbau läuft mit SSE2, dort ist float-Arithmetik genau diese Rundung.
 - Bewusste Abweichungen (Fehlerbehebungen) im Kommentar mit `ABWEICHUNG` markieren und begründen.
 - Jede Funktion bekommt über sich `// FUNCTION: STTA 0xADRESSE` (reccmp-Syntax) und unter sich `RE_HOOK(0xADRESSE, name, "erste Bytes")`. `tools/progress.py --check` prüft beides.
 

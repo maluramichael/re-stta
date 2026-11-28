@@ -1,9 +1,15 @@
 // Bausteine von game_frame: Objektphasen, Zeit, FPU-Steuerwort, Profiler-Klammern.
 // Beleg: ghidra/dump.py 0x536ad0 0x537040 0x536d20 0x536a50 0x536b70 0x536630 0x533f30 0x533f80 0x533fd0
-// 0x537790 0x534a80 0x534ab0 0x533fe0, Beschreibung in docs/frame.md.
+// 0x537790 0x534a80 0x534ab0 0x533fe0 0x533d10 0x5361e0, Beschreibung in docs/frame.md.
+#include "list.h"
 #include "re.h"
 
+#include <windows.h>
+
+#include <cstddef>
 #include <cstdint>
+
+#pragma comment(lib, "winmm.lib")
 
 namespace {
 void*& g_objects = re::global<void*>(0x869d58);       // Liste aller Spielobjekte (angelegt in heap_pools_init)
@@ -29,6 +35,62 @@ auto* const object_phase_d = re::orig<void __cdecl(void*)>(0x536a00);
 auto* const object_phase_e = re::orig<void __cdecl(void*)>(0x536b10);
 // 0x53f5c0 ist eine leere Funktion (ein Byte "ret"); sie bleibt original, ein Hook passt dort nicht hin.
 auto* const engine_noop = re::orig<void __cdecl()>(0x53f5c0);
+
+// Bildzeit und FPS (frame_stats_update)
+uint32_t& g_frame_start_ms = re::global<uint32_t>(0x5bc310);   // timeGetTime am Frame-Anfang
+float& g_frame_start_sec = re::global<float>(0x5bca54);        // dieselbe Zeit in Sekunden
+float (&g_frame_hist)[3] = re::global<float[3]>(0x5bc304);     // letzte drei Frame-Dauern
+int& g_frame_hist_pos = re::global<int>(0x5bc820);
+float& g_frame_seconds_avg = re::global<float>(0x5bca4c);      // Mittel der letzten drei
+int& g_fps_frames = re::global<int>(0x5bca58);                 // Frames seit Beginn der FPS-Periode
+int& g_fps_frames_last = re::global<int>(0x5bc82c);
+float& g_fps_period_start = re::global<float>(0x5bca50);
+float& g_fps_period_len = re::global<float>(0x5bc828);
+int& g_fps_periods = re::global<int>(0x5bca5c);
+float& g_fps = re::global<float>(0x5bc830);
+float& g_fps_min = re::global<float>(0x5bc824);                // erst ab der vierten Periode
+float& g_fps_max = re::global<float>(0x5bc300);
+auto* const profile_frame_end = re::orig<void __cdecl(void* system)>(0x534af0);
+auto* const profile_frame_begin = re::orig<void __cdecl(void* system)>(0x534ae0);
+
+// Ansichten (views_render)
+using re::list::Node;
+struct RenderCallback {
+    Node link;
+    uint32_t order;  // +0x08 Sortierschlüssel (list_insert_sorted); Bit 31: erst nach der Szene
+    int enabled;     // +0x0c
+    int(__cdecl* fn)(void* view, int* data);  // +0x10, Rückgabe ungleich 1 bricht das ganze Rendern ab
+    int* data;       // +0x14 referenzgezählt: [0] Zähler, [2] Puffer
+};
+struct View {
+    Node link;
+    uint8_t pad0[8];
+    int draw_a, draw_b;  // +0x10, +0x14: gehen an view_draw
+    uint8_t pad1[0x3c - 0x18];
+    uint32_t flags;    // +0x3c Bit 2: aus, Bit 8: Zeiger weiterschalten, Bit 9: zeichnen
+    Node callbacks;    // +0x40
+    uint8_t scene[0x14];  // +0x48 geht an view_draw
+    Node* cursor[2];   // +0x5c, +0x60 laufen reihum durch +0x68
+    uint32_t pad2;
+    Node cursor_list;  // +0x68
+};
+static_assert(offsetof(View, flags) == 0x3c && offsetof(View, scene) == 0x48 && offsetof(View, cursor_list) == 0x68);
+static_assert(offsetof(RenderCallback, data) == 0x14);
+void*& g_views = re::global<void*>(0x869f50);
+auto* const view_draw = re::orig<void __cdecl(void* scene, int, int, int a, int b, int, int)>(0x5363c0);
+auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
+
+// Callback mit gehaltenen Daten aufrufen; fällt der Zähler danach auf 0, werden die Daten freigegeben.
+int run_callback(View* v, RenderCallback* cb) {
+    if (cb->data) ++cb->data[0];
+    const int r = cb->fn(v, cb->data);
+    if (int* d = cb->data; d && --d[0] == 0) {
+        heap_free(reinterpret_cast<void*>(static_cast<uintptr_t>(d[2])));
+        heap_free(cb->data);
+        cb->data = nullptr;
+    }
+    return r;
+}
 
 void for_each_object(void(__cdecl* f)(void*)) {
     for (void* o = list_first(g_objects); o; o = list_next(g_objects, o)) f(o);
@@ -67,20 +129,20 @@ void __cdecl objects_phase_e() {
 RE_HOOK(0x536b70, objects_phase_e, "a1 58 9d 86 00 56 50 e8");
 
 // Zeitfaktor aus der Frame-Dauer in ms: ms * 0.03333 (also ms / 30), höchstens 10. 0 ändert nichts.
-// Wie im Original: Produkt in höherer Genauigkeit, als float gespeichert, verglichen wird das ungerundete Produkt.
+// float-Arithmetik wie die x87-FPU unter D3D7 (24 Bit, siehe frame_stats_update).
 // FUNCTION: STTA 0x536630
 void __cdecl set_time_scale(uint32_t frame_ms) {
     if (!frame_ms) return;
-    double scale = static_cast<double>(frame_ms) * static_cast<double>(0.03333f);
-    g_time_scale = static_cast<float>(scale);
-    if (scale > 10.0) g_time_scale = 10.0f;
+    const float scale = static_cast<float>(frame_ms) * 0.03333f;
+    g_time_scale = scale;
+    if (scale > 10.0f) g_time_scale = 10.0f;
 }
 RE_HOOK(0x536630, set_time_scale, "8b 44 24 04 83 ec 08 85");
 
-// Dauer des letzten Frames in ms, abgeschnitten (__ftol).
+// Dauer des letzten Frames in ms, abgeschnitten (__ftol); Produkt in float wie die x87-FPU unter D3D7.
 // FUNCTION: STTA 0x533f30
 int __cdecl frame_time_ms() {
-    return static_cast<int>(static_cast<double>(g_frame_seconds) * 1000.0);
+    return static_cast<int>(g_frame_seconds * 1000.0f);
 }
 RE_HOOK(0x533f30, frame_time_ms, "d9 05 48 ca 5b 00");
 
@@ -139,3 +201,66 @@ RE_HOOK(0x534ab0, profile_end, "8b 44 24 08 8b 54 24 04");
 
 // Damit progress.py den Namen der leeren Funktion übernimmt (kein Hook, siehe oben).
 [[maybe_unused]] static auto* const keep_engine_noop = engine_noop;
+
+// Frame-Anfang: Profiler-Frame umschalten, Frame-Dauer messen (außerhalb 0.001..1 s gilt 0.001), Mittel der letzten
+// drei Frames, und einmal pro Sekunde FPS, Minimum (ab der vierten Periode) und Maximum.
+// Genauigkeit: Das Original rechnet auf der x87-FPU, die D3D7 auf 24 Bit Mantisse stellt (Steuerwort 0x007f, per
+// Trace im Spiel gemessen). Jede Operation rundet also auf float; das bildet hier float-Arithmetik nach. Bei
+// Sekundenwerten um 30000 ist ein float-Schritt etwa 2 ms, schnelle Frames ergeben 0 und werden auf 0.001 geklemmt.
+// Mit double gerechnet läuft das Spiel anders (Optionsmenü blieb schwarz). Einzige Abweichung: Das Produkt
+// Zeit * 0.001 wird über double gerundet statt direkt auf float (doppelte Rundung, nur bei exakten Halbwerten).
+// FUNCTION: STTA 0x533d10
+void __cdecl frame_stats_update() {
+    profile_frame_end(system_get(0));
+    profile_frame_begin(system_get(0));
+    g_fps_frames_last = ++g_fps_frames;
+    g_frame_start_ms = timeGetTime();
+    const float now = static_cast<float>(static_cast<double>(g_frame_start_ms) * static_cast<double>(0.001f));
+    g_frame_seconds = now - g_frame_start_sec;
+    if (g_frame_seconds < 0.001f || g_frame_seconds > 1.0f) g_frame_seconds = 0.001f;
+    g_frame_start_sec = now;
+    g_frame_hist[g_frame_hist_pos] = g_frame_seconds;
+    g_frame_hist_pos = (g_frame_hist_pos + 1) % 3;
+    float sum = 0.0f;
+    for (float f : g_frame_hist) sum += f;
+    g_frame_seconds_avg = sum * (1.0f / 3.0f);
+    g_fps_period_len = now - g_fps_period_start;
+    if (!(g_fps_period_len > 1.0f)) return;
+    const int periods = g_fps_periods++;
+    g_fps = static_cast<float>(static_cast<uint32_t>(g_fps_frames)) / g_fps_period_len;
+    g_fps_period_start = now;
+    if (periods > 2 && g_fps_min >= g_fps) g_fps_min = g_fps;
+    if (!(g_fps_max > g_fps)) g_fps_max = g_fps;
+    g_fps_frames = 0;
+}
+RE_HOOK(0x533d10, frame_stats_update, "83 ec 08 6a 00 e8 c6 02 00 00");
+
+// Render-Phase: für jede Ansicht (Liste 0x869f50), die an ist (Bit 9, nicht Bit 2), erst die Callbacks ohne Bit 31,
+// dann view_draw, dann die übrigen. Liefert ein Callback nicht 1, endet die ganze Phase sofort. Mit Bit 8 rücken
+// die beiden Zeiger +0x5c/+0x60 in ihrer Liste einen Schritt weiter (am Ende wieder vorn).
+// FUNCTION: STTA 0x5361e0
+void __cdecl views_render() {
+    namespace l = re::list;
+    auto* views = static_cast<Node*>(g_views);
+    for (Node* n = l::first(views); n; n = l::next(views, n)) {
+        auto* v = reinterpret_cast<View*>(n);
+        const int a = v->draw_a, b = v->draw_b;
+        if (!(v->flags & 4) && (v->flags & 0x200)) {
+            Node* c = l::first(&v->callbacks);
+            for (; c && !(reinterpret_cast<RenderCallback*>(c)->order & 0x80000000u); c = l::next(&v->callbacks, c)) {
+                auto* cb = reinterpret_cast<RenderCallback*>(c);
+                if (cb->enabled && run_callback(v, cb) != 1) return;
+            }
+            view_draw(v->scene, 0, 0, a, b, 0, 0);
+            for (; c; c = l::next(&v->callbacks, c)) {
+                auto* cb = reinterpret_cast<RenderCallback*>(c);
+                if (cb->enabled && run_callback(v, cb) != 1) return;
+            }
+        }
+        if (v->flags & 0x100) {
+            for (Node*& cur : v->cursor)
+                if (cur) cur = l::next_wrap(&v->cursor_list, cur);
+        }
+    }
+}
+RE_HOOK(0x5361e0, views_render, "83 ec 18 a1 50 9f 86 00 53 55");

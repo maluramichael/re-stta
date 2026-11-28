@@ -11,7 +11,7 @@
 namespace {
 
 int& g_quit_requested = re::global<int>(0x5bc834);
-uint32_t& g_engine_start_time = re::global<uint32_t>(0x5bc310);  // timeGetTime beim Engine-Start
+uint32_t& g_frame_start_ms = re::global<uint32_t>(0x5bc310);     // timeGetTime am Frame-Anfang (frame_stats_update)
 void*& unk_5bc314 = re::global<void*>(0x5bc314);                 // System "System" (FSyncs, Anim, PDisplays, DORender)
 void*& unk_5bc318 = re::global<void*>(0x5bc318);                 // System "DObject system"
 void*& unk_5b18a4 = re::global<void*>(0x5b18a4);                 // Objekt aus sub_5351e0(Fenster), in game_shutdown freigegeben
@@ -22,7 +22,7 @@ void set_engine_timing() {
     re::global<uint32_t>(0x5bc824) = 0x7f7fffff;
     re::global<uint32_t>(0x5bc300) = 0;
     re::global<uint32_t>(0x5bc82c) = 0;
-    g_engine_start_time = timeGetTime();
+    g_frame_start_ms = timeGetTime();
     re::global<uint32_t>(0x5bc304) = 0x3d088889;
     re::global<uint32_t>(0x5bca48) = 0;
     re::global<uint32_t>(0x5bc308) = 0x3d088889;

@@ -21,7 +21,8 @@ Die Phasen laufen nur, wenn `0x5b18a8` = 0 ist. Die Bedeutung der Objektfunktion
 
 - `time_update` `0x537790` (am Anfang jedes Frames): `0x869f70` = alter Tickstand, `0x869f54` = `0x531b70()`, Differenz auf eine 64-Bit-Summe (`0x869f4c` lo, `0x869f40` hi, alter lo-Wert in `0x869f58`).
 - `frame_time_ms` `0x533f30`: `(int)(0x5bca48 * 1000.0f)`, `0x5bca48` = Dauer des letzten Frames in Sekunden (Startwert 1/30 in `engine_init`).
-- `set_time_scale(ms)` `0x536630`: `0x869d50 = ms * 0.03333` (also ms / 30), höchstens 10.0; bei 0 unverändert. Rechnung in x87-Genauigkeit, gespeichert als float, verglichen wird das ungerundete Produkt. Startwert 1.0 (`heap_pools_init`). Damit hängt die Spielgeschwindigkeit an der Frame-Dauer, bei sehr kurzen Frames wird der Faktor klein (PCGamingWiki: "Spiel läuft bei hoher Bildrate schneller"; Zusammenhang noch nicht geprüft).
+- `frame_stats_update` `0x533d10` (erste Phase jedes Frames): Profiler-Frame umschalten (`0x534af0` Ende, `0x534ae0` Anfang, beide für System 0), Frame-Zähler `0x5bca58` erhöhen (Kopie in `0x5bc82c`), `timeGetTime` nach `0x5bc310`, Zeit in Sekunden (`* 0.001f`) minus Vorwert `0x5bca54` = `0x5bca48`. Unter 0.001 oder über 1.0 s gilt 0.001. Die letzten drei Dauern liegen reihum in `0x5bc304[3]` (Position `0x5bc820`), ihr Mittel in `0x5bca4c`. Ist seit `0x5bca50` mehr als 1 s vergangen (Dauer in `0x5bc828`): FPS `0x5bc830` = Frames / Dauer, Minimum `0x5bc824` (erst wenn der Periodenzähler `0x5bca5c` vorher über 2 lag), Maximum `0x5bc300`, Frame-Zähler auf 0. Alles in float wie die FPU unter D3D7 (siehe `docs/architektur.md`): Bei Sekundenwerten um 30000 ist ein float-Schritt knapp 2 ms, sehr kurze Frames ergeben 0 und werden auf 0.001 geklemmt. Mit double gerechnet blieb das Optionsmenü nach dem Klick schwarz (Gegenprobe mit `STTA_RE_OFF=frame_stats_update`: Menü kommt).
+- `set_time_scale(ms)` `0x536630`: `0x869d50 = ms * 0.03333` (also ms / 30), höchstens 10.0; bei 0 unverändert. float-Produkt, gespeichert und mit 10 verglichen. Startwert 1.0 (`heap_pools_init`). Damit hängt die Spielgeschwindigkeit an der Frame-Dauer, bei sehr kurzen Frames wird der Faktor klein (PCGamingWiki: "Spiel läuft bei hoher Bildrate schneller"; Zusammenhang noch nicht geprüft).
 
 ## FPU-Steuerwort
 
@@ -67,7 +68,16 @@ Die Engine benutzt für Objekte, Nachrichten und Zeitgeber eine ringförmige, do
 
 `0x53c1f0` direkt dahinter ist eine Rundungsfunktion für float und gehört nicht dazu. Geprüft am 28.11.2026: Hauptmenü und automatischer Klick ins Optionsmenü, 114 von 114 Nachbauten aktiv, sauberes Ende.
 
+## Rendern der Ansichten (nachgebaut, `views_render` `0x5361e0`)
+
+Zwischen `fpu_set_render_mode` und `fpu_restore` läuft `views_render` über die Ansichtenliste `0x869f50`. Je Ansicht:
+
+- `+0x10`, `+0x14` werden am Anfang gelesen und an `view_draw(ansicht + 0x48, 0, 0, a, b, 0, 0)` `0x5363c0` gegeben (im Original steht `(0, 0, a, b)` als 16-Byte-Struktur per Wert auf dem Stapel).
+- Flags `+0x3c`: Bit 2 aus, Bit 9 zeichnen, Bit 8 Zeiger weiterschalten.
+- Callback-Liste `+0x40`, sortiert nach `+0x8` (`list_insert_sorted`). Knoten: `+0xc` aktiv, `+0x10` Funktion `(ansicht, daten)`, `+0x14` referenzgezählte Daten wie bei den Nachrichten. Callbacks ohne Bit 31 im Schlüssel laufen vor `view_draw`, die übrigen danach. Liefert einer nicht 1, endet die ganze Phase sofort (auch für die folgenden Ansichten).
+- Mit Bit 8 rücken die Zeiger `+0x5c` und `+0x60` in der Liste `+0x68` je einen Knoten weiter, nach dem letzten wieder auf den ersten (`list_next_wrap`).
+
 ## Offen
 
-- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5361e0` (471, Rendern).
+- `view_draw` `0x5363c0`, Profiler-Frame `0x534ae0`/`0x534af0`.
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.
