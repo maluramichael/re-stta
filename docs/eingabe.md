@@ -1,0 +1,44 @@
+# Subsystem Eingabe BTINPUT (Nvidia-Stand)
+
+Nachgebaut in `src/re/game/input.cpp` (Geräte anlegen, Abfrage pro Frame, Mausfix), `input_setup.cpp` (Auf- und Abbau), `cursor.h` (Abbildung, getestet). Im Spiel geprüft am 28.11.2026: Start, Hauptmenü, automatischer Klick auf das Optionssymbol öffnet das Optionsmenü (Screenshot `klick-optionen-20s.png`), sauberes Ende. Beleg je Funktion: `ghidra/dump.py <adresse>`.
+
+## Ablauf
+
+- `input_init` `0x533590` ("BTINPUT: Initialising...."): Geräteliste `0x5bc1e0` (3 Zeiger) und Anzahl `0x5bc1ec` leeren, Empfängerliste `0x5bc1f0` anlegen (`0x53bf30`), `0x5bc1f8 = 1`, `input_create_all`.
+- `input_create_all` `0x532d90`: `DirectInputCreateEx(instanz, 0x700, IID_IDirectInput7, &0x5bc1dc)` über den Import-Thunk `0x559966` (einzige Funktion, die die Exe aus DINPUT.dll importiert), dann Maus und Tastatur.
+- `input_create_mouse` `0x533180` / `input_create_keyboard` `0x5332f0`: über die vtable von IDirectInput7/IDirectInputDevice7: `CreateDeviceEx` (`+0x24`, GUIDs `0x55d090`/`0x55d080`, IID `0x55d0e0`), Gerätestruktur vom Spiel-Heap (Maus 700 Byte Typ 1, Tastatur `0x48c` Byte Typ 2), `GetDeviceInfo` (`+0x3c`, nach `+8`, ohne gesetztes `dwSize`), `GetCapabilities` (`+0xc`, nach `+0x24c`), `SetDataFormat` (`+0x2c`, `c_dfDIMouse` `0x55d050` / `c_dfDIKeyboard` `0x55d068`), `SetCooperativeLevel` (`+0x34`), registrieren (`0x533800`).
+- `engine_init` ruft `input_init` schon vor dem Fenster auf: `SetCooperativeLevel` scheitert dann (Meldung im Log auch im Original), `create_main_window` baut die Eingabe danach neu auf.
+- `input_poll` `0x533660` (pro Frame aus `game_frame`): Geräte lesen (`0x532e30`, noch original), dann für jeden Empfänger der Liste und jedes Gerät mit `typ & empfänger+0xc`: `0x5381c0(empfänger+0x10, 7, empfänger, gerät)`. Original zusätzlich: bei aktivem Fenster Windows-Cursor in die Fenstermitte (`SetCursorPos`), `SetCursor(nullptr)`.
+- `input_shutdown` `0x5335e0`: DirectInput-Objekte freigeben (`0x532dd0`), Gerätestrukturen freigeben (Anzahl bleibt stehen), Empfänger freigeben (`0x533780`).
+
+## Gerätestruktur (int-Indizes)
+
+| Index / Offset | Inhalt |
+|---|---|
+| `[0]` | Typ: 1 Maus, 2 Tastatur (zugleich Bitmaske für Empfänger) |
+| `+0x8` | DIDEVICEINSTANCE |
+| `[0x9f]`, `[0xa0]`, `[0xa1]` | Maustasten: gedrückt, neu gedrückt, losgelassen (Bit 0 links) |
+| `[0xa3]`, `[0xa4]` | Spielcursor x, y |
+| `[0xab]`..`[0xae]` | Cursorbereich: min x, min y, Breite, Höhe (Front End 0, 0, 640, 480) |
+| `+0x24c` | DIDEVCAPS |
+| `+0x278` | IDirectInputDevice7* |
+| Tastatur `+0x27c` | Index des aktuellen Puffers; `+0x280`/`+0x284` Zeiger auf aktuellen/vorigen; Puffer `+0x288`, `+0x388` (je 256 Byte) |
+
+Feldindizes der Maus aus stta-community-patch/docs/testaufbau.md, bestätigt durch Trace (`STTA_RE_TRACE=mouse`: Cursor außerhalb des Fensters ergibt 0,479) und den Testklick.
+
+## Abweichungen (Mausfix, wie im Community-Patch)
+
+- Spielcursor folgt dem Windows-Cursor im Fenster (`cursor_to_game`), statt rohe DirectInput-Deltas mit Zeigerbeschleunigung zu rechnen.
+- Kein `SetCursorPos` in die Fenstermitte.
+- Kooperativer Modus: Maus nicht exklusiv + Vordergrund (6) statt exklusiv (5), Tastatur nicht exklusiv + Vordergrund + ohne Windows-Taste (`0x16`) statt `0x15`. Mit Startschalter `nonexclusive` wie im Original `0xA`.
+
+## Testhilfen
+
+- `STTA_RE_TRACE=mouse`: alle 60 Frames Windows- und Spielposition ins `stta-re.log`.
+- `STTA_RE_CLICK=x,y,frame`: Spielcursor fest auf x,y (relativ zum Cursorbereich), Linksklick im Frame `frame`. Optionsmenü im Hauptmenü: `554,445,400`.
+
+## Offen
+
+- Leseroutine `0x532e30` (836 Byte: Maus, Tastatur, `SystemParametersInfoA` für die Zeigerbeschleunigung, "failed to acquire").
+- Verteilung `0x5381c0`, Listen-Hilfen `0x53bf30`/`0x53c140`/`0x53bf90`/`0x53c030`.
+- Fehlertext `0x54ce20` liefert "Unrecognized error: <zufällige Zahl>" (vermutlich falsches Argument, nicht untersucht).
