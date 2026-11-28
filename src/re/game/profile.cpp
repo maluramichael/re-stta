@@ -5,6 +5,9 @@
 #include <windows.h>
 #include <intrin.h>
 
+#include <cstddef>
+#include <cstdint>
+
 // Misst TSC-Ticks pro Sekunde über 10 ms Sleep. Ergebnis landet beim Aufrufer in 0x5bca68 und dient nur der
 // [BTPROFILE]-Ausgabe. ABWEICHUNG vom Original: überlauffeste Rechnung (siehe tsc.h), sonst gleicher Ablauf.
 // FUNCTION: STTA 0x534830
@@ -22,3 +25,91 @@ uint32_t __cdecl cpu_measure_tsc_rate() {
     return rate;
 }
 RE_HOOK(0x534830, cpu_measure_tsc_rate, "55 8b ec 83 ec 3c 8d 45 e4 50");
+
+namespace {
+// Zeitmesser des Profilers (0xe0 Byte, ab system+0x28 der Frame-Messer, ab system+0x108 die Slots)
+struct ProfileTimer {
+    uint8_t pad[0x24];
+    int running;          // +0x24
+    int index;            // +0x28 Ringposition 0..9
+    uint8_t pad2[4];
+    uint64_t start[10];   // +0x30
+    uint64_t stop[10];    // +0x80
+    uint32_t last;        // +0xd0 Ticks der letzten Messung (niedriges Wort)
+    uint32_t average;     // +0xd4
+    float ms;             // +0xd8 Ticks * 100 / TSC-Rate
+    float share;          // +0xdc Ticks * 100 / Frame-Ticks
+};
+static_assert(offsetof(ProfileTimer, start) == 0x30 && offsetof(ProfileTimer, last) == 0xd0 &&
+              sizeof(ProfileTimer) == 0xe0);
+uint32_t& g_tsc_rate = re::global<uint32_t>(0x5bca68);
+
+ProfileTimer* frame_timer(uint8_t* system) {
+    return reinterpret_cast<ProfileTimer*>(system + 0x28);
+}
+ProfileTimer* slot_timer(uint8_t* system, int i) {
+    return reinterpret_cast<ProfileTimer*>(system + 0x108 + i * 0xe0);
+}
+}  // namespace
+
+// FUNCTION: STTA 0x534930
+void __cdecl profile_start(ProfileTimer* t) {
+    t->start[t->index] = __rdtsc();
+    t->running = 1;
+}
+RE_HOOK(0x534930, profile_start, "55 8b ec 83 ec 08 0f 31");
+
+// FUNCTION: STTA 0x5349d0
+void __cdecl profile_measure(ProfileTimer* t) {
+    t->last = static_cast<uint32_t>(t->stop[t->index] - t->start[t->index]);
+}
+RE_HOOK(0x5349d0, profile_measure, "55 8b ec 83 ec 18 8b 4d 08");
+
+// Soll wohl über die 10 Messungen mitteln, addiert aber zehnmal die letzte (Originalfehler, nachgebildet):
+// Ergebnis = letzte Messung.
+// FUNCTION: STTA 0x534a20
+void __cdecl profile_average(ProfileTimer* t) {
+    uint64_t sum = 0;
+    for (int i = 0; i < 10; ++i) sum += t->last;
+    t->average = static_cast<uint32_t>(sum / 10);
+}
+RE_HOOK(0x534a20, profile_average, "55 8b ec 83 ec 10 33 c0 56");
+
+// FUNCTION: STTA 0x534960
+void __cdecl profile_stop(ProfileTimer* t) {
+    t->stop[t->index] = __rdtsc();
+    profile_measure(t);
+    profile_average(t);
+    if (++t->index == 10) t->index = 0;
+    t->running = 0;
+}
+RE_HOOK(0x534960, profile_stop, "55 8b ec 83 ec 08 56 0f 31");
+
+// FUNCTION: STTA 0x534ae0
+void __cdecl profile_frame_begin(uint8_t* system) {
+    profile_start(frame_timer(system));
+}
+RE_HOOK(0x534ae0, profile_frame_begin, "8b 44 24 04 83 c0 28 50");
+
+namespace {
+// Rechnung wie die x87-FPU unter D3D7 (24 Bit): Produkt Ticks * 100 einmal auf float gerundet, Quotient ebenso.
+// Über double, weil (float)ticks schon vor dem Produkt runden würde.
+void profile_rates(ProfileTimer* t, uint32_t frame_ticks) {
+    const double scaled = static_cast<float>(static_cast<double>(static_cast<int>(t->average)) * 100.0);
+    t->ms = static_cast<float>(scaled / static_cast<double>(g_tsc_rate));
+    t->share = static_cast<float>(scaled / static_cast<double>(static_cast<int>(frame_ticks)));
+}
+}  // namespace
+
+// Frame-Ende: laufende Slots stoppen, Frame-Messer stoppen, je Messer Anteil an TSC-Rate und Frame berechnen.
+// FUNCTION: STTA 0x534af0
+void __cdecl profile_frame_end(uint8_t* system) {
+    const int slots = *reinterpret_cast<int*>(system + 0x24);
+    for (int i = 0; i < slots; ++i)
+        if (slot_timer(system, i)->running == 1) profile_stop(slot_timer(system, i));
+    ProfileTimer* f = frame_timer(system);
+    profile_stop(f);
+    profile_rates(f, f->average);
+    for (int i = 0; i < slots; ++i) profile_rates(slot_timer(system, i), f->average);
+}
+RE_HOOK(0x534af0, profile_frame_end, "83 ec 08 53 55 56 8b 74 24 18");

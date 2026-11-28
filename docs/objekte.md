@@ -40,4 +40,4 @@ Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` g
 ## Offen
 
 - Unterfunktionen `0x5366e0`, `0x536680`, `0x537080`, `0x536fb0`, `0x536900`, `0x536bb0`.
-- Clip `0x536130`, Profiler `0x534930`, `0x534960`, `0x534ae0`, `0x534af0`, `0x534c10`.
+- Clip `0x536130`.

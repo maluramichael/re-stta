@@ -96,6 +96,8 @@ va_format 0x00533ff0 f
 cpu_measure_tsc_rate 0x00534830 f
 profile_start 0x00534930 f
 profile_stop 0x00534960 f
+profile_measure 0x005349d0 f
+profile_average 0x00534a20 f
 profile_begin 0x00534a80 f
 profile_end 0x00534ab0 f
 profile_frame_begin 0x00534ae0 f
@@ -213,6 +215,7 @@ g_fps_period_start 0x005bca50 l
 g_frame_start_sec 0x005bca54 l
 g_fps_frames 0x005bca58 l
 g_fps_periods 0x005bca5c l
+g_tsc_rate 0x005bca68 l
 g_main_heap 0x00869d3c l
 g_time_scale 0x00869d50 l
 g_objects 0x00869d58 l
