@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3438 | | 818751 | |
-| nachgebaut (`RE_HOOK`) | 26 | 0.76 % | 2380 | 0.29 % |
-| benannt (Code oder Ghidra) | 70 | 2.04 % | | |
+| nachgebaut (`RE_HOOK`) | 36 | 1.05 % | 3496 | 0.43 % |
+| benannt (Code oder Ghidra) | 91 | 2.65 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen) ist noch nicht begonnen.
@@ -16,6 +16,11 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 
 | Adresse | Name | Status | Byte | Datei |
 |---|---|---|---:|---|
+| `0x401160` | `install_option_cdvideo` | original | 97 | `src/re/game/winmain.cpp` |
+| `0x4011d0` | `install_option_cdsound` | original | 97 | `src/re/game/winmain.cpp` |
+| `0x401240` | `install_option_cdmusic` | original | 97 | `src/re/game/winmain.cpp` |
+| `0x4012b0` | `cd_check` | original | 267 | `src/re/game/winmain.cpp` |
+| `0x4013c0` | `cd_missing_message` | original | 21 | `src/re/game/winmain.cpp` |
 | `0x401730` | `locale_get_string` | nachgebaut | 16 | `src/re/game/locale.cpp` |
 | `0x401740` | `locale_get_string_offset` | nachgebaut | 22 | `src/re/game/locale.cpp` |
 | `0x401760` | `locale_set_language` | nachgebaut | 77 | `src/re/game/locale.cpp` |
@@ -26,7 +31,17 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4018a0` | `locale_store_line` | nachgebaut | 111 | `src/re/game/locale.cpp` |
 | `0x401910` | `locale_free` | nachgebaut | 80 | `src/re/game/locale.cpp` |
 | `0x401960` | `locale_find_by_ext` | nachgebaut | 54 | `src/re/game/locale.cpp` |
+| `0x401b10` | `game_winmain` | nachgebaut | 785 | `src/re/game/winmain.cpp` |
+| `0x401e70` | `game_init` | original | 364 | `src/re/game/winmain.cpp` |
+| `0x402100` | `game_shutdown` | original | 144 | `src/re/game/winmain.cpp` |
+| `0x402240` | `game_frame` | original | 452 | `src/re/game/winmain.cpp` |
+| `0x402f90` | `options_read` | original | 61 | `src/re/game/winmain.cpp` |
+| `0x402fd0` | `options_get` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x403820` | `ini_read_section` | nachgebaut | 194 | `src/re/game/ini.cpp` |
+| `0x404290` | `build_date` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
+| `0x4042a0` | `build_time` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
+| `0x4042b0` | `build_type` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
+| `0x4042c0` | `build_version` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x531e00` | `bt_log` | nachgebaut | 81 | `src/re/game/btlog.cpp` |
 | `0x531e60` | `bt_message` | nachgebaut | 94 | `src/re/game/btlog.cpp` |
 | `0x531f30` | `bt_fatal` | nachgebaut | 82 | `src/re/game/btlog.cpp` |
@@ -41,7 +56,13 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x532310` | `heap_alloc` | nachgebaut | 203 | `src/re/game/heap.cpp` |
 | `0x5323e0` | `heap_alloc_zero` | nachgebaut | 49 | `src/re/game/heap.cpp` |
 | `0x532420` | `heap_free` | nachgebaut | 170 | `src/re/game/heap.cpp` |
+| `0x532d80` | `input_set_exclusive` | nachgebaut | 10 | `src/re/game/winmain.cpp` |
+| `0x533910` | `engine_init` | original | 394 | `src/re/game/winmain.cpp` |
+| `0x533aa0` | `engine_shutdown` | original | 31 | `src/re/game/winmain.cpp` |
 | `0x533af0` | `get_main_window` | original | 6 | `src/re/game/btlog.cpp` |
+| `0x533b60` | `set_working_directory` | nachgebaut | 251 | `src/re/game/workdir.cpp` |
+| `0x533f70` | `app_quit_requested` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
+| `0x533ff0` | `va_format` | nachgebaut | 34 | `src/re/game/winmain.cpp` |
 | `0x534830` | `cpu_measure_tsc_rate` | nachgebaut | 129 | `src/re/game/profile.cpp` |
 | `0x54d5fe` | `crt_fclose` | original | 86 | `src/re/game/btlog.cpp` |
 | `0x54d674` | `crt_fopen` | original | 19 | `src/re/game/btlog.cpp` |
@@ -49,13 +70,27 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54e502` | `crt_fprintf` | original | 50 | `src/re/game/btlog.cpp` |
 | `0x54ed94` | `crt_abort` | original | 23 | `src/re/game/btlog.cpp` |
 | `0x54edab` | `crt_fflush` | original | 59 | `src/re/game/btlog.cpp` |
+| `0x560b84` | `g_build_date` | global | - | `src/re/game/winmain.cpp` |
+| `0x560b88` | `g_build_time` | global | - | `src/re/game/winmain.cpp` |
+| `0x560b8c` | `g_build_type` | global | - | `src/re/game/winmain.cpp` |
+| `0x560bb0` | `g_build_version` | global | - | `src/re/game/winmain.cpp` |
 | `0x5ac3d0` | `g_locale_table` | global | - | `src/re/game/locale.cpp` |
+| `0x5ac65c` | `g_input_exclusive` | global | - | `src/re/game/winmain.cpp` |
+| `0x5b1770` | `g_cd_check_skip` | global | - | `src/re/game/winmain.cpp` |
 | `0x5b18a0` | `g_locale_index` | global | - | `src/re/game/locale.cpp` |
+| `0x5b1b28` | `g_no_movies` | global | - | `src/re/game/winmain.cpp` |
 | `0x5b1b2c` | `g_ini_max` | global | - | `src/re/game/ini.cpp` |
 | `0x5b1ba8` | `g_ini_line` | global | - | `src/re/game/ini.cpp` |
 | `0x5b1bac` | `g_ini_empty` | global | - | `src/re/game/ini.cpp` |
+| `0x5baf2c` | `g_sound_device` | global | - | `src/re/game/winmain.cpp` |
+| `0x5baf30` | `g_sound_software_only` | global | - | `src/re/game/winmain.cpp` |
+| `0x5baf34` | `g_sound_enabled` | global | - | `src/re/game/winmain.cpp` |
+| `0x5baf38` | `g_sound_latency` | global | - | `src/re/game/winmain.cpp` |
 | `0x5bc0b8` | `g_log_path` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1bc` | `g_log_enabled` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c0` | `g_log_file` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c8` | `g_heap_tag` | global | - | `src/re/game/heap.cpp` |
+| `0x5bc420` | `g_va_buffer` | global | - | `src/re/game/winmain.cpp` |
+| `0x5bc834` | `g_quit_requested` | global | - | `src/re/game/winmain.cpp` |
+| `0x5bc840` | `g_working_dir` | global | - | `src/re/game/workdir.cpp` |
 | `0x869d3c` | `g_main_heap` | global | - | `src/re/game/locale.cpp` |
