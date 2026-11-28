@@ -57,9 +57,14 @@ Ein Fehler in der Build-Zeile: Das Original übergibt die Adresse von `0x4042c0`
 
 Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.ps1 -Close`), sauberes Ende mit "Game Deinitialisation successfull", Log gleich zum Original. Die Logmenge schwankt auch im Original (94 bis 1358 Zeilen), je nachdem, ob das Fenster den Eingabefokus hat ("failed to acquire" in jedem Frame).
 
+## Fenster (nachgebaut, `src/re/game/window.cpp`)
+
+- `create_main_window` `0x401fe0` (aus `game_init`): Klassenname aus String-Ressource 1, Titel aus 2 ("Starship Troopers: Terran Ascendancy.  Blue Tongue Software. (c) 2000."), `WNDCLASSEX` mit `CS_HREDRAW | CS_VREDRAW`, Icon `0x90`, schwarzer Hintergrund, kein Cursor; `CreateWindowExA(WS_POPUP, CW_USEDEFAULT, 640x480)`; danach `set_main_window`, `input_shutdown` `0x5335e0` ("BTINPUT: Deinitialising....") und `input_init` `0x533590` ("BTINPUT: Initialising...").
+- `main_wndproc` `0x4021b0` (Ghidra hatte dort keine Funktion, per `ImportSymbols` angelegt): `WM_DESTROY` → `PostQuitMessage(0)`; `WM_ACTIVATE` → aktiv: `SetCursor(nullptr)`, `app_set_active(1)`, sonst `app_set_active(0)`, dann `DefWindowProcA`; `WM_PAINT` → nur `BeginPaint`/`EndPaint`. `WM_CLOSE` geht an `DefWindowProcA`, das zerstört das Fenster, `WM_QUIT` beendet die Hauptschleife.
+- Getter/Setter: `set_instance`/`get_instance` `0x533ac0`/`0x533ad0` (`0x5bc838`), `set_main_window`/`get_main_window` `0x533ae0`/`0x533af0` (`0x5bc83c`), `app_set_active` `0x533b00` (`0x5ac968`, gibt den alten Wert zurück).
+
 ## Offen
 
 - Die Phasen von `game_frame` benennen und nachbauen (`0x533d10`, `0x537790`, `0x5377d0`, `0x5376d0`, `0x536ad0` ... `0x5361e0`), System-Verwaltung `0x5348c0`/`0x534bc0`, Profiler `0x533fe0`/`0x534a80`/`0x534ab0`/`0x534c10`.
 - `cd_check` `0x4012b0`, `cd_missing_message` `0x4013c0`, Install-Optionen `0x401160`/`0x4011d0`/`0x401240`, `options_read` `0x402f90`, `0x402fe0` (Optionen anwenden?) und Layout der Optionsstruktur `0x5b18b0`.
-- Fensterklasse "Starship Troopers" und WndProc (vermutlich in `engine_init`).
 - Wer setzt `0x5b1770` (Start ohne CD)?

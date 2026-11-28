@@ -5,9 +5,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
-| Funktionen gesamt | 3438 | | 818751 | |
-| nachgebaut (`RE_HOOK`) | 41 | 1.19 % | 4881 | 0.60 % |
-| benannt (Code oder Ghidra) | 98 | 2.85 % | | |
+| Funktionen gesamt | 3439 | | 818886 | |
+| nachgebaut (`RE_HOOK`) | 48 | 1.40 % | 5351 | 0.65 % |
+| benannt (Code oder Ghidra) | 106 | 3.08 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen) ist noch nicht begonnen.
@@ -33,7 +33,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x401960` | `locale_find_by_ext` | nachgebaut | 54 | `src/re/game/locale.cpp` |
 | `0x401b10` | `game_winmain` | nachgebaut | 785 | `src/re/game/winmain.cpp` |
 | `0x401e70` | `game_init` | nachgebaut | 364 | `src/re/game/init.cpp` |
+| `0x401fe0` | `create_main_window` | nachgebaut | 287 | `src/re/game/window.cpp` |
 | `0x402100` | `game_shutdown` | nachgebaut | 144 | `src/re/game/mainloop.cpp` |
+| `0x4021b0` | `main_wndproc` | nachgebaut | 135 | `src/re/game/window.cpp` |
 | `0x402240` | `game_frame` | nachgebaut | 452 | `src/re/game/mainloop.cpp` |
 | `0x402460` | `renderer_table` | original | 12 | `src/re/game/init.cpp` |
 | `0x402f90` | `options_read` | original | 61 | `src/re/game/winmain.cpp` |
@@ -60,10 +62,16 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x532870` | `heap_pools_init` | original | 764 | `src/re/game/init.cpp` |
 | `0x532b70` | `heap_pools_free` | original | 149 | `src/re/game/mainloop.cpp` |
 | `0x532d80` | `input_set_exclusive` | nachgebaut | 10 | `src/re/game/winmain.cpp` |
+| `0x533590` | `input_init` | original | 67 | `src/re/game/window.cpp` |
+| `0x5335e0` | `input_shutdown` | original | 127 | `src/re/game/window.cpp` |
 | `0x533660` | `input_poll` | original | 200 | `src/re/game/mainloop.cpp` |
 | `0x533910` | `engine_init` | nachgebaut | 394 | `src/re/game/init.cpp` |
 | `0x533aa0` | `engine_shutdown` | nachgebaut | 31 | `src/re/game/mainloop.cpp` |
-| `0x533af0` | `get_main_window` | original | 6 | `src/re/game/btlog.cpp` |
+| `0x533ac0` | `set_instance` | nachgebaut | 10 | `src/re/game/window.cpp` |
+| `0x533ad0` | `get_instance` | nachgebaut | 6 | `src/re/game/window.cpp` |
+| `0x533ae0` | `set_main_window` | nachgebaut | 10 | `src/re/game/window.cpp` |
+| `0x533af0` | `get_main_window` | nachgebaut | 6 | `src/re/game/window.cpp` |
+| `0x533b00` | `app_set_active` | nachgebaut | 16 | `src/re/game/window.cpp` |
 | `0x533b60` | `set_working_directory` | nachgebaut | 251 | `src/re/game/workdir.cpp` |
 | `0x533f70` | `app_quit_requested` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x533ff0` | `va_format` | nachgebaut | 34 | `src/re/game/winmain.cpp` |
@@ -83,6 +91,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x560bb0` | `g_build_version` | global | - | `src/re/game/winmain.cpp` |
 | `0x5ac3d0` | `g_locale_table` | global | - | `src/re/game/locale.cpp` |
 | `0x5ac65c` | `g_input_exclusive` | global | - | `src/re/game/winmain.cpp` |
+| `0x5ac968` | `g_app_active` | global | - | `src/re/game/window.cpp` |
 | `0x5b1770` | `g_cd_check_skip` | global | - | `src/re/game/winmain.cpp` |
 | `0x5b18a0` | `g_locale_index` | global | - | `src/re/game/locale.cpp` |
 | `0x5b1b28` | `g_no_movies` | global | - | `src/re/game/winmain.cpp` |
@@ -100,5 +109,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bc310` | `g_engine_start_time` | global | - | `src/re/game/init.cpp` |
 | `0x5bc420` | `g_va_buffer` | global | - | `src/re/game/winmain.cpp` |
 | `0x5bc834` | `g_quit_requested` | global | - | `src/re/game/init.cpp` |
+| `0x5bc838` | `g_instance` | global | - | `src/re/game/window.cpp` |
+| `0x5bc83c` | `g_main_window` | global | - | `src/re/game/window.cpp` |
 | `0x5bc840` | `g_working_dir` | global | - | `src/re/game/workdir.cpp` |
 | `0x869d3c` | `g_main_heap` | global | - | `src/re/game/locale.cpp` |
