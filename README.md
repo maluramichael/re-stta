@@ -10,10 +10,11 @@ Privat (vault), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe
 - Ghidra-Projekte für drei Stände liegen dort in `work/ghidra/` (nicht im Repo): `v1.0`, `v1.1` und `nvidia`, je `StarshipTroopers` und `D3D`.
 - Laufzeit-Analyse dort mit Frida, Tests auf usagi (Windows XP) und mit dgVoodoo2 unter Windows 11.
 
-## Aufbau (geplant)
+## Aufbau
 
-- `ghidra/`: Skripte, die die Projekte reproduzierbar aufbauen, und Exporte der Benennungen.
-- `symbols.txt`: Symbolliste (`Name 0xADRESSE f|l`) je Stand, zuerst Nvidia-Patch.
+- `ghidra/`: Skripte, die das Ghidra-Projekt reproduzierbar aufbauen und Symbole exportieren und importieren (Anleitung in `CLAUDE.md`).
+- `symbols/`: Symbollisten (`Name 0xADRESSE f|l`) je Stand und Modul, Hauptbasis ist der Nvidia-Patch.
+- `docs/start.md`: was schon benannt ist und was fehlt.
 - `docs/`: Notizen je Subsystem (Renderer `D3D.dll`, Eingabe, Missionen, Dateiformate).
 
 Tickets: Kanboard-Board "RE STTA".
