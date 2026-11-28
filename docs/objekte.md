@@ -37,7 +37,14 @@ Aufruf aus `views_render` mit der Szenenliste der Ansicht (`ansicht + 0x48`), Re
 
 Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` gleich groß (635037 Byte), 126 von 126.
 
+## Animation und Objektbaum (nachgebaut, `src/re/game/objects.cpp`)
+
+- `anim_update(liste, dt)` `0x5366e0` (aus Phase a für `obj+0x20`): je Knoten optional `0x54d190(ziel +0xe4, knoten)` (wenn `+0xa0`). Mit Flag `+0xc` Bit 9 wird der Knoten übersprungen (auch seine Kinder). Zeit t = aktuelle Zeit `+0xd0` + dt * Tempo `+0xcc`, mit Bit 19 bleibt t stehen. Länge = `*(0x869d54) + satz(+0x14) * 180`, dort `+0x38` Zeiger auf Längen je Spur (`+0xd8`), als float. Bit 12: t auf die Länge klemmen, sonst so lange Länge abziehen, bis t kleiner ist (bei Länge 0 hängt das Original). Dann `0x54ce40(knoten, t)` mit vorübergehend gelöschtem Bit 2. Ohne Bit 17 und mit `+0x9c` werden Ereignisse ab `+0xe0` in der Ereignisliste `*(+0xdc) + spur * 8` abgearbeitet: Liegt die Ereigniszeit (`ereignis+0x8`) in (alte Zeit, t], beim Umlauf (t < alte Zeit) nach der alten Zeit oder bis t, wird das Ereignis (0x18 Byte) aus dem Heap `0x869d30` kopiert und an die aufgeschobene Liste des Ziels (`*(knoten+0xe4) + 0x38`, siehe Phase e) gehängt; es geht reihum weiter (`list_next_wrap`), bis ein Ereignis nicht passt oder der Start wieder erreicht ist. Kinder (`+0xa8`) bekommen dt * Tempo.
+- `object_tree_update(liste, dt)` `0x536680` (Phase a für `obj+0x28`): je Knoten `0x5422a0(knoten)`, dann die Kinder `+0xac`; dt wird nur weitergereicht.
+- `rect_intersect(a, b, aus)` `0x536130` (aus `view_draw`): Schnittrechteck, 1 wenn nicht leer.
+
+Geprüft: Hauptmenü im Hintergrund mit 135 von 135, Bilder mit und ohne die drei Nachbauten gleich.
+
 ## Offen
 
-- Unterfunktionen `0x5366e0`, `0x536680`, `0x537080`, `0x536fb0`, `0x536900`, `0x536bb0`.
-- Clip `0x536130`.
+- Unterfunktionen `0x537080`, `0x536fb0`, `0x536900`, `0x536bb0`, `0x54d190`, `0x54ce40`, `0x5422a0`.

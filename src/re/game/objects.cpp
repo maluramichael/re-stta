@@ -4,6 +4,7 @@
 #include "re.h"
 
 #include <cstdint>
+#include <cstring>
 
 namespace {
 using re::list::Node;
@@ -17,8 +18,12 @@ T& at(void* base, int offset) {
 float& g_time_scale = re::global<float>(0x869d50);
 
 // Unterfunktionen, Bedeutung noch offen (Namen folgen mit ihrem Nachbau)
-auto* const sub_5366e0 = re::orig<void __cdecl(void* part, float dt)>(0x5366e0);
-auto* const sub_536680 = re::orig<void __cdecl(void* part, float dt)>(0x536680);
+auto* const sub_54d190 = re::orig<void __cdecl(void* target, void* node)>(0x54d190);
+auto* const sub_54ce40 = re::orig<void __cdecl(void* node, float t)>(0x54ce40);
+auto* const sub_5422a0 = re::orig<void __cdecl(void* node)>(0x5422a0);
+auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310);
+uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
+void*& g_event_heap = re::global<void*>(0x869d30);
 auto* const sub_537080 = re::orig<void __cdecl(void* part, float dt)>(0x537080);
 auto* const sub_536fb0 = re::orig<void __cdecl(void* obj, void* part)>(0x536fb0);
 auto* const sub_536900 = re::orig<void __cdecl(void* node)>(0x536900);
@@ -26,13 +31,73 @@ auto* const sub_536bb0 = re::orig<void __cdecl(void* item)>(0x536bb0);
 auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
 }  // namespace
 
+// Animationsknoten (Liste mit Kindern +0xa8), rekursiv. Je Knoten: optional 0x54d190(ziel +0xe4, knoten).
+// Ohne Flag +0xc Bit 9: Zeit t = aktuelle Zeit +0xd0 plus dt * Tempo +0xcc (Bit 19: angehalten, kein Zuwachs).
+// Länge = Tabelle 0x869d54[satz +0x14].längen[spur +0xd8]; Bit 12: auf die Länge klemmen, sonst Schleife.
+// 0x54ce40(knoten, t) mit vorübergehend gelöschtem Bit 2. Ereignisse ab +0xe0 (Liste +0xdc + spur*8), deren Zeit
+// zwischen alter Zeit und t liegt (beim Umlauf: danach oder bis t), werden kopiert und an die aufgeschobene Liste
+// des Ziels (+0xe4, dort +0x38, siehe object_phase_e) gehängt. Kinder bekommen dt * Tempo.
+// FUNCTION: STTA 0x5366e0
+void __cdecl anim_update(Node* list, float dt) {
+    for (Node* it = l::first(list); it; it = l::next(list, it)) {
+        auto* n = reinterpret_cast<uint8_t*>(it);
+        if (at<int>(n, 0xa0)) sub_54d190(at<void*>(n, 0xe4), n);
+        const uint32_t flags = at<uint32_t>(n, 0x0c);
+        if (flags & 0x200) continue;
+        uint8_t* set = g_anim_table + at<int>(n, 0x14) * 180;
+        const float len = static_cast<float>(at<uint32_t*>(set, 0x38)[at<int>(n, 0xd8)]);
+        const float cur = at<float>(n, 0xd0);
+        const float step = dt * at<float>(n, 0xcc);
+        float t = (flags & 0x80000) ? cur : step + cur;
+        if (flags & 0x1000) {
+            if (t > len) t = len;
+        } else if (t >= len) {
+            do t -= len;  // Länge 0 hängt hier wie im Original
+            while (t >= len);
+        }
+        at<uint32_t>(n, 0x0c) = flags & ~4u;
+        sub_54ce40(n, t);
+        at<uint32_t>(n, 0x0c) = flags;
+        Node* const start = at<Node*>(n, 0xe0);
+        if (!(flags & 0x20000) && at<int>(n, 0x9c) && start) {
+            Node* const events = reinterpret_cast<Node*>(at<uint8_t*>(n, 0xdc) + at<int>(n, 0xd8) * 8);
+            for (Node* e = start;;) {
+                const float when = at<float>(e, 0x8);
+                const bool fire = t >= cur ? (!(when > t) && when > cur) : (when > cur || !(when > t));
+                if (!fire) break;
+                Node* next = l::next_wrap(events, e);
+                if (auto* copy = static_cast<Node*>(heap_alloc(g_event_heap, 0x18))) {
+                    std::memcpy(copy, e, 0x18);
+                    l::insert_before(reinterpret_cast<Node*>(at<uint8_t*>(n, 0xe4) + 0x38), copy);
+                }
+                e = next;
+                if (e == start) break;
+            }
+        }
+        auto* children = &at<Node>(n, 0xa8);
+        if (!l::empty(children)) anim_update(children, step);
+    }
+}
+RE_HOOK(0x5366e0, anim_update, "8b 44 24 04 83 ec 18 53 50");
+
+// Baum mit Kindern +0xac: je Knoten 0x5422a0(knoten), dann die Kinder (dt wird nur weitergereicht).
+// FUNCTION: STTA 0x536680
+void __cdecl object_tree_update(Node* list, float dt) {
+    for (Node* it = l::first(list); it; it = l::next(list, it)) {
+        sub_5422a0(it);
+        auto* children = &at<Node>(it, 0xac);
+        if (!l::empty(children)) object_tree_update(children, dt);
+    }
+}
+RE_HOOK(0x536680, object_tree_update, "53 8b 5c 24 08 56 53 e8");
+
 // Phase a: außer bei Flag +0x68 Bit 2/3 die Teile +0x20 und +0x28 mit dt = Zeitfaktor * eigener Faktor +0x64.
 // FUNCTION: STTA 0x536a90
 void __cdecl object_phase_a(void* obj) {
     if (at<uint8_t>(obj, 0x68) & 0x0c) return;
     const float dt = g_time_scale * at<float>(obj, 0x64);
-    sub_5366e0(static_cast<uint8_t*>(obj) + 0x20, dt);
-    sub_536680(static_cast<uint8_t*>(obj) + 0x28, dt);
+    anim_update(&at<Node>(obj, 0x20), dt);
+    object_tree_update(&at<Node>(obj, 0x28), dt);
 }
 RE_HOOK(0x536a90, object_phase_a, "56 8b 74 24 08 f6 46 68 0c");
 

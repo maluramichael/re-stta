@@ -103,9 +103,12 @@ profile_end 0x00534ab0 f
 profile_frame_begin 0x00534ae0 f
 profile_frame_end 0x00534af0 f
 profile_checkpoint 0x00534c10 f
+rect_intersect 0x00536130 f
 views_render 0x005361e0 f
 view_draw 0x005363c0 f
 set_time_scale 0x00536630 f
+object_tree_update 0x00536680 f
+anim_update 0x005366e0 f
 object_phase_d 0x00536a00 f
 objects_phase_d 0x00536a50 f
 object_phase_a 0x00536a90 f
@@ -216,8 +219,10 @@ g_frame_start_sec 0x005bca54 l
 g_fps_frames 0x005bca58 l
 g_fps_periods 0x005bca5c l
 g_tsc_rate 0x005bca68 l
+g_event_heap 0x00869d30 l
 g_main_heap 0x00869d3c l
 g_time_scale 0x00869d50 l
+g_anim_table 0x00869d54 l
 g_objects 0x00869d58 l
 g_message_queue 0x00869f20 l
 g_timers 0x00869f2c l
