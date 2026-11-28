@@ -36,6 +36,9 @@ Rund um die Render-Phase `0x5361e0`:
 - `system_get(i)` `0x533fe0`: `0x5bc314[i]` (`[0]` System "System", `[1]` "DObject system", angelegt in `engine_init`).
 - `profile_begin(system, slot)` `0x534a80` / `profile_end` `0x534ab0`: Zeitmesser `system + 0x108 + slot * 0xe0` starten (`0x534930`) bzw. stoppen (`0x534960`). `game_frame` misst Slot 1 (Logik) und Slot 2 (Rendern).
 - `profile_checkpoint(name)` `0x534c10`: `[BTPROFILE]`-Zeile mit Gesamt- und Teilzeit (noch original).
+- Zeitmesser (nachgebaut in `src/re/game/profile.cpp`, je 0xe0 Byte, Frame-Messer bei `system+0x28`, Slots ab `system+0x108`, Anzahl `system+0x24`): `+0x24` läuft, `+0x28` Ringposition 0..9, `+0x30` zehn TSC-Startwerte, `+0x80` zehn Stoppwerte, `+0xd0` letzte Dauer, `+0xd4` „Mittel“, `+0xd8` Dauer * 100 / TSC-Rate (`0x5bca68`), `+0xdc` Dauer * 100 / Frame-Dauer.
+- `profile_start` `0x534930` / `profile_stop` `0x534960`: `rdtsc` in den Ring, Stopp ruft `profile_measure` `0x5349d0` (Differenz, niedriges Wort) und `profile_average` `0x534a20`. Letztere addiert zehnmal dieselbe letzte Dauer und teilt durch 10, der „Mittelwert“ ist also immer die letzte Messung (Originalfehler, nachgebildet).
+- `profile_frame_begin` `0x534ae0` startet den Frame-Messer, `profile_frame_end` `0x534af0` stoppt laufende Slots und den Frame-Messer und berechnet für alle `+0xd8`/`+0xdc` (float wie die FPU unter D3D7). Geprüft: Hauptmenü im Hintergrund, 132 von 132; die `[BTPROFILE]`-Ausgabe ist im Spiel aus, die Werte selbst sind darum nicht im Log verglichen.
 
 ## Nachrichten und Zeitgeber (nachgebaut, `src/re/game/messages.cpp`)
 
@@ -79,5 +82,5 @@ Zwischen `fpu_set_render_mode` und `fpu_restore` läuft `views_render` über die
 
 ## Offen
 
-- `view_draw` `0x5363c0`, Profiler-Frame `0x534ae0`/`0x534af0`.
+- `profile_checkpoint` `0x534c10`.
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.
