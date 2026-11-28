@@ -33,6 +33,13 @@ public class DumpFunctions extends GhidraScript {
             boolean withCallees = args[i].startsWith("callees:");
             Address a = toAddr(withCallees ? args[i].substring(8) : args[i]);
             Function f = a == null ? null : getFunctionContaining(a);
+            if (f == null && a != null) {
+                // Nur über Zeiger erreichte Funktionen (z. B. Nachrichten-Handler) kennt die Analyse oft nicht:
+                // hier anlegen, -readOnly speichert das nicht ins Projekt.
+                disassemble(a);
+                f = createFunction(a, null);
+                if (f != null) println("DumpFunctions: Funktion bei " + a + " neu angelegt (nicht gespeichert)");
+            }
             if (f == null) { printerr("keine Funktion bei " + args[i]); continue; }
             todo.add(f);
             if (withCallees) todo.addAll(f.getCalledFunctions(monitor));

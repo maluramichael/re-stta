@@ -11,7 +11,8 @@ param(
     [switch] $Original,
     [switch] $Close,                 # am Ende WM_CLOSE schicken und auf sauberes Ende warten statt hart beenden
     [switch] $Focus,                 # Spielfenster vorn halten statt Hintergrund-Modus (nimmt dem Benutzer den Fokus)
-    [switch] $Screen,                # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
+    [switch] $Mission,               # Testklicks bis in den ersten Trainingseinsatz (setzt STTA_RE_CLICK)
+    [switch] $Screen,              # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
 Add-Type -AssemblyName System.Drawing
@@ -49,6 +50,8 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 if (-not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 
 $env:STTA_RE_OFF = $Off
+# Klickfolge Hauptmenü > Training > Physical Fitness > Besprechung > Start (docs/eingabe.md), Einsatz läuft ab etwa 60 s
+if ($Mission) { $env:STTA_RE_CLICK = '380,445,400;112,318,1100;563,458,1700;156,474,2400' }
 # Standard: Hintergrund-Modus (Fenster ohne Aktivierung, Spiel gilt als aktiv), damit kein Fokus gestohlen wird
 $env:STTA_RE_BACKGROUND = if ($Focus) { '' } else { '1' }
 Remove-Item "$Dir\stta-re.log", "$Dir\btlog.log" -ErrorAction SilentlyContinue
