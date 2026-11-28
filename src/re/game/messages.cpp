@@ -151,3 +151,10 @@ void __cdecl timers_ms_update() {
     list_append_all(g_timers_ms, done);
 }
 RE_HOOK(0x5377d0, timers_ms_update, "83 ec 10 53 56 8d 44 24 08");
+
+// Nachricht ohne Daten sofort zustellen: message_deliver(to, nullptr, kind, a, b). Rund 650 Aufrufer.
+// FUNCTION: STTA 0x5381c0
+int __cdecl input_dispatch(Receiver* to, uint32_t kind, int a, int b) {
+    return message_deliver(to, nullptr, kind, a, b);
+}
+RE_HOOK(0x5381c0, input_dispatch, "8b 44 24 08 56 8b 4c 24 10");

@@ -1,4 +1,5 @@
 // Hauptfenster und WndProc. Beleg: ghidra/dump.py 0x401fe0 0x4021b0 0x533ac0 0x533ad0 0x533ae0 0x533af0 0x533b00,
+// 0x401e30 0x402190 0x403a20,
 // Beschreibung in docs/start-und-schleife.md (Abschnitt Fenster).
 #include "re.h"
 
@@ -99,3 +100,32 @@ int __cdecl create_main_window() {
     return input_init() != 0;
 }
 RE_HOOK(0x401fe0, create_main_window, "81 ec 30 02 00 00 56 57 8d 44 24 38");
+
+// Meldung, wenn das Anlegen des Spiels in game_init scheitert; auch aus 0x401e50 gerufen.
+// FUNCTION: STTA 0x401e30
+void __cdecl reinstall_message() {
+    MessageBoxA(get_main_window(), "Please uninstall and then reinstall Starship Troopers", "Reinstall Required", MB_OK);
+}
+RE_HOOK(0x401e30, reinstall_message, "6a 00 68 40 05 56 00 68 08 05 56 00");
+
+// game_shutdown: Hauptfenster zerstören, falls es noch existiert.
+// FUNCTION: STTA 0x402190
+void __cdecl main_window_destroy() {
+    if (IsWindow(get_main_window())) DestroyWindow(get_main_window());
+}
+RE_HOOK(0x402190, main_window_destroy, "e8 5b 19 13 00 50 ff 15 e4 c1 55 00");
+
+// Hauptfenster auf dem Desktop zentrieren. Breite und Höhe werden halbiert übergeben, aber SWP_NOSIZE (0x305 =
+// NOSIZE | NOZORDER | NOCOPYBITS | NOOWNERZORDER) ignoriert sie. Die Desktopmitte nimmt right/2 und bottom/2 ohne
+// left/top. ABWEICHUNG nur im Testmodus: SWP_NOACTIVATE, siehe re::background_mode.
+// FUNCTION: STTA 0x403a20
+void __cdecl main_window_center() {
+    RECT desk, win;
+    GetWindowRect(GetDesktopWindow(), &desk);
+    GetWindowRect(get_main_window(), &win);
+    const int cx = (win.right - win.left) / 2;
+    const int cy = (win.bottom - win.top) / 2;
+    const UINT flags = 0x305 | (re::background_mode() ? SWP_NOACTIVATE : 0);
+    SetWindowPos(get_main_window(), nullptr, desk.right / 2 - cx, desk.bottom / 2 - cy, cx, cy, flags);
+}
+RE_HOOK(0x403a20, main_window_center, "83 ec 20 8d 44 24 10 56 57 50");

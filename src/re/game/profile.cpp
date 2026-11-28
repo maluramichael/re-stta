@@ -1,4 +1,4 @@
-// Profiler-Grundlagen (Nvidia-Stand). Beleg: stta-community-patch/docs/fix-zeitmessung.md, ghidra/dump.py 0x534830.
+// Profiler-Grundlagen (Nvidia-Stand). Beleg: stta-community-patch/docs/fix-zeitmessung.md, ghidra/dump.py 0x534830 0x534800 0x5348c0.
 #include "re.h"
 #include "tsc.h"
 
@@ -8,6 +8,7 @@
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 // Misst TSC-Ticks pro Sekunde über 10 ms Sleep. Ergebnis landet beim Aufrufer in 0x5bca68 und dient nur der
 // [BTPROFILE]-Ausgabe. ABWEICHUNG vom Original: überlauffeste Rechnung (siehe tsc.h), sonst gleicher Ablauf.
@@ -142,3 +143,34 @@ void __cdecl profile_checkpoint(const char* format, ...) {
            static_cast<double>(dt), static_cast<double>(share));
 }
 RE_HOOK(0x534c10, profile_checkpoint, "81 ec 08 04 00 00 56 57");
+
+namespace {
+void*& g_main_heap = re::global<void*>(0x869d3c);
+auto* const heap_alloc_zero = re::orig<void* __cdecl(void* pool, uint32_t size)>(0x5323e0);
+auto* const profile_clock_reset = re::orig<void __cdecl()>(0x534bf0);
+}  // namespace
+
+// Profiler starten: Uhr auf jetzt, TSC-Rate messen und als MHz ins Log. Immer 1.
+// FUNCTION: STTA 0x534800
+int __cdecl profile_init() {
+    profile_clock_reset();
+    g_tsc_rate = cpu_measure_tsc_rate();
+    bt_log("[BTPROFILE]: CPU Speed=%dMHZ\n", g_tsc_rate / 1000000);
+    return 1;
+}
+RE_HOOK(0x534800, profile_init, "e8 eb 03 00 00 e8 26 00 00 00");
+
+// Profiler-System mit count Slots anlegen (0x108 + count * 0xe0 Byte, genullt, aus dem Haupt-Heap): Name
+// (strncpy, 32 Zeichen), +0x24 Slotzahl, running des Frame-Messers (+0x4c) und aller Slots (+0x12c + i * 0xe0) auf 0.
+// FUNCTION: STTA 0x5348c0
+uint8_t* __cdecl system_create(int count, const char* name) {
+    auto* s = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, count * 0xe0 + 0x108));
+    if (!s) return nullptr;
+#pragma warning(suppress : 4996)  // strncpy_s füllt nicht mit Nullen auf, das Original schon
+    std::strncpy(reinterpret_cast<char*>(s), name, 0x20);
+    *reinterpret_cast<int*>(s + 0x24) = count;
+    frame_timer(s)->running = 0;
+    for (int i = 0; i < *reinterpret_cast<int*>(s + 0x24); ++i) slot_timer(s, i)->running = 0;
+    return s;
+}
+RE_HOOK(0x5348c0, system_create, "56 57 8b 7c 24 0c 8b 0d 3c 9d 86 00");

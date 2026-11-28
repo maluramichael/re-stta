@@ -74,7 +74,7 @@ Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.ps
 ## Optionen (nachgebaut, `src/re/game/options.cpp`)
 
 - `options_read(opts)` `0x402f90`: Registry-Struktur `"Options"` mit `0x3c` Byte über `0x5317f0`; scheitert das oder die Prüfung `0x403a00(0x55c2f8, opts)`, dann `0x402f10(opts)` (vermutlich Standardwerte) und `0x402f70(opts)`.
-- `options_apply(opts)` `0x402fe0`: `+0x24 == 0` → nur Software-Ton (`0x5baf30`; der Startschalter `soundsoftwareonly` setzt danach zusätzlich 1); `+0x2c`, `+0x30`, `+0x34` an `0x4f5620`, `0x4f56a0`, `0x4f5770` (vermutlich Lautstärken).
+- `options_apply(opts)` `0x402fe0`: `+0x24 == 0` → nur Software-Ton (`0x5baf30`; der Startschalter `soundsoftwareonly` setzt danach zusätzlich 1); `+0x2c`, `+0x30`, `+0x34` an die Lautstärke-Setter `0x4f5620`, `0x4f56a0`, `0x4f5770` (siehe docs/frame.md, zweite Welle Blattfunktionen).
 
 ## Offen
 
