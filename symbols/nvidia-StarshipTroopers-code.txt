@@ -162,6 +162,7 @@ crt_fwrite 0x0054dacd f
 crt_fread 0x0054dbd7 f
 crt_chmod 0x0054dcbf f
 crt_srand 0x0054e0b5 f
+crt_vsnprintf 0x0054e45b f
 crt_fprintf 0x0054e502 f
 crt_fscanf 0x0054e84a f
 crt_abort 0x0054ed94 f
@@ -222,7 +223,9 @@ g_fps_period_start 0x005bca50 l
 g_frame_start_sec 0x005bca54 l
 g_fps_frames 0x005bca58 l
 g_fps_periods 0x005bca5c l
+g_profile_start_ms 0x005bca64 l
 g_tsc_rate 0x005bca68 l
+g_profile_last_ms 0x005bca6c l
 g_event_heap 0x00869d30 l
 g_main_heap 0x00869d3c l
 g_time_scale 0x00869d50 l

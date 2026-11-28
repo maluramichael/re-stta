@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <intrin.h>
 
+#include <cstdarg>
 #include <cstddef>
 #include <cstdint>
 
@@ -113,3 +114,31 @@ void __cdecl profile_frame_end(uint8_t* system) {
     for (int i = 0; i < slots; ++i) profile_rates(slot_timer(system, i), f->average);
 }
 RE_HOOK(0x534af0, profile_frame_end, "83 ec 08 53 55 56 8b 74 24 18");
+
+namespace {
+uint32_t& g_profile_start_ms = re::global<uint32_t>(0x5bca64);  // Bezug für die Gesamtzeit
+uint32_t& g_profile_last_ms = re::global<uint32_t>(0x5bca6c);   // letzter Checkpoint
+auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
+auto* const crt_vsnprintf = re::orig<int __cdecl(char*, size_t, const char*, va_list)>(0x54e45b);
+}  // namespace
+
+// Zeitmarke im Log: Text (printf-Format) mit Gesamtzeit und Zeit seit der letzten Marke in Sekunden und deren
+// Anteil in Prozent. float-Rechnung wie die x87-FPU unter D3D7, ausgegeben als double.
+// FUNCTION: STTA 0x534c10
+void __cdecl profile_checkpoint(const char* format, ...) {
+    const uint32_t now = timeGetTime();
+    const uint32_t total = now - g_profile_start_ms;
+    const uint32_t delta = now - g_profile_last_ms;
+    g_profile_last_ms = now;
+    char text[0x400];
+    va_list args;
+    va_start(args, format);
+    crt_vsnprintf(text, sizeof text, format, args);
+    va_end(args);
+    const float t = static_cast<float>(total);
+    const float share = static_cast<float>(static_cast<double>(delta) / t) * 100.0f;
+    const float dt = static_cast<float>(static_cast<double>(delta) * static_cast<double>(0.001f));
+    bt_log("[BTPROFILE]: [%s]-> ET=[%f], DT=[%f], %%%f\n", text, static_cast<double>(t * 0.001f),
+           static_cast<double>(dt), static_cast<double>(share));
+}
+RE_HOOK(0x534c10, profile_checkpoint, "81 ec 08 04 00 00 56 57");
