@@ -40,7 +40,9 @@ Rund um die Render-Phase `0x5361e0`:
 
 - `message_queue_flush` `0x537f60` (nach jeder Phase von `game_frame`): Solange die Warteschlange `0x869f20` nicht leer ist (`0x53c1a0`), wird die vorderste Nachricht kopiert, entfernt (`0x53c120`) und mit `message_deliver(ziel, daten, art, a, b)` `0x537db0` zugestellt. Im Original geht `(art, a, b)` als 12-Byte-Struktur per Wert, das ist auf dem Stapel dasselbe wie drei ints. Danach wird der Zähler der Daten (`daten[0]`) verringert, bei 0 werden Puffer (`daten[2]`) und Daten freigegeben. Nachricht: 7 Wörter (2 Listenzeiger, Ziel, Daten, Art, a, b).
 - `timers_update` `0x5376d0` (in Profiler-Slot 1): Jeder Zeitgeber der Liste `0x869f2c` wird in eine lokale Liste umgehängt. Pausiert (Flag `+0x18` Bit 3): nichts. Zähler `+0x14` > 1: herunterzählen. Sonst Zähler = Periode `+0x10`, Ereignis 8 an Ziel `+0x8` mit Daten `+0xc` und `(zeitgeber, 0x533ef0())`, ohne Flag Bit 0 (wiederholen) wird der Zeitgeber gelöscht (`0x537560`). Zum Schluss alle zurück in `0x869f2c` (`0x53c1b0`).
-- Geprüft: automatischer Klick ins Optionsmenü (Übergang über Nachrichten, Tooltip über Zeitgeber), sauberes Ende.
+- `message_deliver(empfänger, daten, art, a, b)` `0x537db0`: ruft den Handler `empfänger + 0x8` mit `(empfänger, daten, art, a, b)` und gibt dessen Ergebnis zurück. Ist `empfänger + 0x28` gesetzt (gesperrt), kommen nur Art 2 und Arten ab `0x13` durch, sonst 0. Danach werden Daten mit Zähler 0 freigegeben (Puffer `daten[2]`, dann die Daten).
+- `timers_ms_update` `0x5377d0` (Phase nach `timers_update`): Zeitgeber in Millisekunden, Liste `0x869f48`, gleicher Aufbau wie oben, `+0x14` ist hier die Restzeit. Vergangene Zeit = niedriges Wort der Gesamtzeit `0x869f4c` minus Stand beim letzten Durchlauf (`0x869f64`, hohes Wort in `0x869f60`). `0x5374a0` liefert die Gesamtzeit mit vertauschten Registern (EAX hoch, EDX niedrig), `0x5374b0` zieht 64 Bit ab; genutzt wird nur das niedrige Wort. Gesperrter Empfänger oder Flag Bit 3: nichts. Restzeit größer als die vergangene Zeit: abziehen. Sonst Ereignis 6 mit `(zeitgeber, gesamtzeit)`; ohne Bit 0 wird der Zeitgeber danach gelöscht, mit Bit 1 wird der Überhang in die nächste Periode mitgenommen (`rest + periode - vergangen`, mindestens 0), sonst Restzeit = Periode.
+- Geprüft: automatischer Klick ins Optionsmenü (Übergang über Nachrichten, Tooltip über Zeitgeber), sauberes Ende, 116 von 116 Nachbauten.
 
 ## Listen (nachgebaut, `src/re/game/list.h`, `list.cpp`)
 
@@ -67,5 +69,5 @@ Die Engine benutzt für Objekte, Nachrichten und Zeitgeber eine ringförmige, do
 
 ## Offen
 
-- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5377d0` (308), `0x5361e0` (471, Rendern); Zustellung `0x537db0`.
+- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5361e0` (471, Rendern).
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.

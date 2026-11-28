@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 114 | 3.31 % | 10176 | 1.24 % |
-| benannt (Code oder Ghidra) | 190 | 5.52 % | | |
+| nachgebaut (`RE_HOOK`) | 116 | 3.37 % | 10582 | 1.29 % |
+| benannt (Code oder Ghidra) | 191 | 5.55 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -129,7 +129,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x537560` | `timer_delete` | original | 70 | `src/re/game/messages.cpp` |
 | `0x5376d0` | `timers_update` | nachgebaut | 184 | `src/re/game/messages.cpp` |
 | `0x537790` | `time_update` | nachgebaut | 63 | `src/re/game/frame.cpp` |
-| `0x537db0` | `message_deliver` | original | 98 | `src/re/game/messages.cpp` |
+| `0x5377d0` | `timers_ms_update` | nachgebaut | 308 | `src/re/game/messages.cpp` |
+| `0x537db0` | `message_deliver` | nachgebaut | 98 | `src/re/game/messages.cpp` |
 | `0x537f60` | `message_queue_flush` | nachgebaut | 155 | `src/re/game/messages.cpp` |
 | `0x5381c0` | `input_dispatch` | original | 43 | `src/re/game/input.cpp` |
 | `0x53bf00` | `list_node_data` | nachgebaut | 8 | `src/re/game/list.cpp` |
@@ -218,7 +219,10 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x869f2c` | `g_timers` | global | - | `src/re/game/messages.cpp` |
 | `0x869f34` | `g_list_pool` | global | - | `src/re/game/list.cpp` |
 | `0x869f40` | `g_time_total_hi` | global | - | `src/re/game/frame.cpp` |
+| `0x869f48` | `g_timers_ms` | global | - | `src/re/game/messages.cpp` |
 | `0x869f4c` | `g_time_total_lo` | global | - | `src/re/game/frame.cpp` |
 | `0x869f54` | `g_time_now` | global | - | `src/re/game/frame.cpp` |
 | `0x869f58` | `g_time_total_prev` | global | - | `src/re/game/frame.cpp` |
+| `0x869f60` | `g_timers_ms_last_hi` | global | - | `src/re/game/messages.cpp` |
+| `0x869f64` | `g_timers_ms_last_lo` | global | - | `src/re/game/messages.cpp` |
 | `0x869f70` | `g_time_prev` | global | - | `src/re/game/frame.cpp` |
