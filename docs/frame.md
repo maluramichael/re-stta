@@ -158,3 +158,15 @@ Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` m
 Zweite Runde (17 bis 23 Byte, ebenfalls `small.cpp`, #3168): 45 Funktionen derselben Art, dazu `locale_text_1b1/1a7/1bc/1c6` (`locale_get_string_offset` mit fester Basis), `driver_unload` `0x531b50` (`FreeLibrary`, 1), `sound_buffer_get` `0x4f4f20` (`0x5ba06c` nur bei Ton an), `sound_set_window` `0x4f57f0` (`FSOUND_SetHWND` mit dem Hauptfenster), `sound_memory_stats` `0x4f5880` (`FSOUND_Memory_GetStats`), `main_window_has_capture` `0x533b40`, `highest_bit` `0x49b7b0` (Index des höchsten Bits, -1 für 0), `vec4_negate` `0x53cf90`, `receiver_block_1`/`receiver_unblock_1` (`0x538350`, `0x5383a0`, immer 1), `global_5b851c_prev` `0x4f1580` und `global_5b851c_below_limit` `0x4f15a0` (Gegenstück zu `global_5b851c_next`, Grenze `0x5b8520`).
 
 Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 359 Ersetzungen und mit `-Off` der 45 (314), gleiche Szene bei 95 s.
+
+Dritte Runde (24 bis 27 Byte, `small.cpp`, #3168): 63 Funktionen.
+
+| Gruppe | Beispiele | Verhalten |
+|---|---|---|
+| Nachrichten | `send_11a_49ad60` (237 Aufrufer), `send_122_49ab00`, `send_1314_4a4300`, 17 insgesamt | `input_dispatch(ziel, code, arg, 0)`; Ziel aus `global_5b7ec4_get`, `global_5b7f08_get`, `global_5b7e88_get`, `0x5b1c28`, `p->+0x28` oder erstem Argument |
+| Missionsereignisse | `c2m6_end_volcano` `0x4ba180`, `c3m4_end_consort_battle` `0x4df2d0`, `c3m5_init_event_icons` `0x4e17f0`, `c1m1d_init_event_icons` `0x4ec430` | `bt_log` mit dem Text aus der Exe, dann Flag-Bit löschen bzw. Feld auf -1 |
+| Tabellen | `table_entry_4aeb50` ff. (fünf), `sample_entry` `0x4f4850`, `table_5bb148_int`/`_float` `0x4febf0`/`0x4fec10`, `stack64_pop_53c8d0` | p + 4 * (13 i + k); `0x5cdd60` + 76 i; 43 Einträge ab `0x5bb148`, außerhalb 0 bzw. `g_volume_min` |
+| Objekt in `0x5b7f08` | `obj_5b7f08_field30` `0x4a7250`, `obj_5b7f08_set3058`, `_set305c`, `_clear1d14` | `(g->2c)->8`, nur wenn das Objekt existiert |
+| Sonstiges | `frame_seconds_capped` `0x47bd30`, `renderer_call_104` `0x5284e0`, `dlg_set_text_433`/`dlg_get_text_433`, `strlen_or_0` `0x5454d0`, `bit_mask_53c5c0` | `frame_seconds_avg` nach oben begrenzt auf `0x55c77c`; Renderer-Eintrag `+0x104` mit `display_get`; Dialogfeld `0x433` mit `p+0x44` |
+
+Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 421 Ersetzungen und mit `-Off` der 63 (358), gleiche Szene bei 95 s.
