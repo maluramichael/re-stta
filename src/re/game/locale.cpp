@@ -15,7 +15,7 @@ struct LocaleEntry {
 static_assert(sizeof(LocaleEntry) == 16);
 
 constexpr int kLocaleCount = 4;
-LocaleEntry* const g_locale_table = reinterpret_cast<LocaleEntry*>(0x5ac3d0);
+LocaleEntry (&g_locale_table)[kLocaleCount] = re::global<LocaleEntry[kLocaleCount]>(0x5ac3d0);
 int& g_locale_index = re::global<int>(0x5b18a0);
 void*& g_main_heap = re::global<void*>(0x869d3c);
 
@@ -35,33 +35,39 @@ auto* const ini_read_section =
 
 }  // namespace
 
+// FUNCTION: STTA 0x4017b0
 int __cdecl locale_current_index() {
     return g_locale_index;
 }
 RE_HOOK(0x4017b0, locale_current_index, "a1 a0 18 5b 00 c3");
 
+// FUNCTION: STTA 0x4017c0
 LocaleEntry* __cdecl locale_entry(int index) {
     return &g_locale_table[index];
 }
 RE_HOOK(0x4017c0, locale_entry, "8b 44 24 04 c1 e0 04 05 d0 c3 5a 00");
 
+// FUNCTION: STTA 0x4017d0
 LocaleEntry* __cdecl locale_current() {
     return locale_entry(locale_current_index());
 }
 RE_HOOK(0x4017d0, locale_current, "e8 db ff ff ff 50 e8 e5 ff ff ff");
 
 // Ohne Bereichsprüfung wie im Original: Zeilen ab 1002 sind mit der CD-Datei leere Strings.
+// FUNCTION: STTA 0x401730
 const char* __cdecl locale_get_string(int line) {
     return locale_current()->lines[line];
 }
 RE_HOOK(0x401730, locale_get_string, "e8 9b 00 00 00 8b 40 0c");
 
+// FUNCTION: STTA 0x401740
 const char* __cdecl locale_get_string_offset(int base, int offset) {
     return locale_get_string(base + 1 + offset);
 }
 RE_HOOK(0x401740, locale_get_string_offset, "8b 44 24 08 8b 4c 24 04");
 
 // Endung ("eng", ...) zu Index, ohne Treffer 0 (Englisch).
+// FUNCTION: STTA 0x401960
 int __cdecl locale_find_by_ext(const char* ext) {
     for (int i = 0; i < kLocaleCount; ++i) {
         if (_stricmp(ext, g_locale_table[i].ext) == 0) return i;
@@ -70,6 +76,7 @@ int __cdecl locale_find_by_ext(const char* ext) {
 }
 RE_HOOK(0x401960, locale_find_by_ext, "53 8b 5c 24 08 56 57");
 
+// FUNCTION: STTA 0x401910
 void __cdecl locale_free() {
     LocaleEntry* e = locale_current();
     if (!e->lines) return;
@@ -83,6 +90,7 @@ void __cdecl locale_free() {
 RE_HOOK(0x401910, locale_free, "56 e8 ba fe ff ff 8b f0 8b 46 0c");
 
 // Wird vom INI-Leser für jeden Wert in [LocaleStrings] aufgerufen, in Dateireihenfolge.
+// FUNCTION: STTA 0x4018a0
 int __cdecl locale_store_line(const char* value, LocaleEntry* e, int* counter) {
     if (*counter >= e->line_count) return 0;
     size_t size = std::strlen(value) + 1;
@@ -94,6 +102,7 @@ int __cdecl locale_store_line(const char* value, LocaleEntry* e, int* counter) {
 }
 RE_HOOK(0x4018a0, locale_store_line, "53 8b 5c 24 10 55 8b 6c 24 10");
 
+// FUNCTION: STTA 0x4017e0
 int __cdecl locale_load() {
     locale_free();
     int ok = 0;
@@ -117,6 +126,7 @@ int __cdecl locale_load() {
 RE_HOOK(0x4017e0, locale_load, "81 ec 08 01 00 00 53 56 57");
 
 // Gibt den vorherigen Index zurück, -1 wenn die Datei nicht geladen werden konnte.
+// FUNCTION: STTA 0x401760
 int __cdecl locale_set_language(int index) {
     int previous = g_locale_index;
     g_locale_index = index;

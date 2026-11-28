@@ -1,6 +1,6 @@
 # re-stta
 
-Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, Blue Tongue / Hasbro Interactive, 2000, englische Fassung). Ziel: die Exe und `D3D.dll` nach und nach verstehen, Funktionen benennen und dokumentieren, langfristig so weit, dass man das Spiel tiefgreifend reparieren oder Teile nachbauen kann.
+Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, Blue Tongue / Hasbro Interactive, 2000, englische Fassung). Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt. Weg: `stta.exe` lädt die Original-Exe und ersetzt ihre Funktionen Stück für Stück durch Nachbauten (`docs/architektur.md`), Stand in `docs/fortschritt.md`.
 
 Privat (vault), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe einchecken.
 
@@ -14,6 +14,8 @@ Privat (vault), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe
 
 - `ghidra/`: Skripte, die das Ghidra-Projekt reproduzierbar aufbauen und Symbole exportieren und importieren (Anleitung in `CLAUDE.md`).
 - `symbols/`: Symbollisten (`Name 0xADRESSE f|l`) je Stand und Modul, Hauptbasis ist der Nvidia-Patch.
+- `src/`, `tests/`, `tools/`: Launcher, Nachbau-DLL, Tests, Test- und Fortschrittsskripte. Bauen und Testen: `CLAUDE.md`.
+- `progress/`: Funktionslisten aus Ghidra, Grundlage der Fortschrittsmessung.
 - `docs/start.md`: was schon benannt ist und was fehlt.
 - `docs/`: Notizen je Subsystem (Renderer `D3D.dll`, Eingabe, Missionen, Dateiformate).
 

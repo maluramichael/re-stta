@@ -3,8 +3,8 @@
 Prüft zuerst die SHA256 der Exe und der DLL (Werte aus stta-community-patch/docs/dateien.md),
 importiert dann jede Datei mit dem normalen PE-Loader und voller Auto-Analyse in das Projekt
 work/ghidra/<projekt> (Ordner /<stand>) und spielt danach per ghidra/ImportSymbols.java
-symbols/<stand>-<modul>.txt (als USER_DEFINED) und symbols/<stand>-<modul>-fid.txt
-(als ANALYSIS) ein.
+symbols/<stand>-<modul>.txt und -code.txt (als USER_DEFINED) und symbols/<stand>-<modul>-fid.txt
+(als ANALYSIS) ein. Mit --symbols-only nur die Symbole ins vorhandene Projekt (nach tools/progress.py).
 
 Aufruf: uv run --no-project python -I ghidra/import_binary.py [--stand nvidia] [--overwrite]
 """
@@ -51,6 +51,8 @@ def main() -> int:
     ap.add_argument("--project-dir", type=Path, default=REPO / "work" / "ghidra")
     ap.add_argument("--project", default="re-stta")
     ap.add_argument("--overwrite", action="store_true", help="vorhandene Programme im Projekt ersetzen")
+    ap.add_argument("--symbols-only", action="store_true",
+                    help="nur symbols/ ins vorhandene Projekt einspielen und speichern, kein Import, keine Analyse")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -66,20 +68,22 @@ def main() -> int:
             print(f"{binary}: SHA256 {got} statt {want}, Abbruch", file=sys.stderr)
             return 2
         sym_args = []
-        for suffix, source in (("", "USER_DEFINED"), ("-fid", "ANALYSIS")):
+        for suffix, source in (("", "USER_DEFINED"), ("-fid", "ANALYSIS"), ("-code", "USER_DEFINED")):
             p = REPO / "symbols" / f"{args.stand}-{modul}{suffix}.txt"
             if p.exists():
                 sym_args.append(f"{p}@{source}")
+        source_args = ["-process", fname, "-noanalysis"] if args.symbols_only else ["-import", str(binary)]
         cmd = [
             str(args.ghidra), str(args.project_dir), f"{args.project}/{args.stand}",
-            "-import", str(binary),
+            *source_args,
             "-scriptPath", str(REPO / "ghidra"),
             "-postScript", "ImportSymbols.java", *sym_args,
         ]
-        if args.overwrite:
+        if args.overwrite and not args.symbols_only:
             cmd.append("-overwrite")
         log = logdir / f"import-{args.stand}-{modul}.log"
-        print(f"{args.stand}/{fname}: Import und Analyse, Log {log}", flush=True)
+        what = "Symbole einspielen" if args.symbols_only else "Import und Analyse"
+        print(f"{args.stand}/{fname}: {what}, Log {log}", flush=True)
         with log.open("w", encoding="utf-8") as fh:
             rc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT).returncode
         text = log.read_text(encoding="utf-8", errors="replace")
