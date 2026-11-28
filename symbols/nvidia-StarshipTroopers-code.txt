@@ -104,6 +104,7 @@ profile_end 0x00534ab0 f
 profile_frame_begin 0x00534ae0 f
 profile_frame_end 0x00534af0 f
 profile_checkpoint 0x00534c10 f
+node_matrix 0x00534cc0 f
 rect_intersect 0x00536130 f
 views_render 0x005361e0 f
 view_draw 0x005363c0 f
@@ -120,6 +121,8 @@ objects_phase_e 0x00536b70 f
 object_item_delete 0x00536bb0 f
 object_phase_c 0x00536c70 f
 objects_phase_c 0x00536d20 f
+motion_clamp_velocity 0x00536d60 f
+motion_clamp_spin 0x00536eb0 f
 object_tree_notify 0x00536fb0 f
 object_phase_b 0x00537010 f
 objects_phase_b 0x00537040 f
@@ -131,6 +134,7 @@ timers_ms_update 0x005377d0 f
 message_deliver 0x00537db0 f
 message_queue_flush 0x00537f60 f
 input_dispatch 0x005381c0 f
+list_delete_safe 0x00539000 f
 list_node_data 0x0053bf00 f
 list_create 0x0053bf10 f
 list_init 0x0053bf30 f
@@ -151,8 +155,11 @@ list_last 0x0053c160 f
 list_count 0x0053c180 f
 list_is_empty 0x0053c1a0 f
 list_append_all 0x0053c1b0 f
+vec3_transform 0x0053c760 f
 engine_noop 0x0053f5c0 f
 dierr_string 0x0054ce20 f
+anim_seek 0x0054ce40 f
+anim_node_place 0x0054d190 f
 crt_fclose 0x0054d5fe f
 crt_fopen 0x0054d674 f
 crt_sprintf 0x0054d687 f

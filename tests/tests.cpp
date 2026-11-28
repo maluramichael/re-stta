@@ -4,6 +4,7 @@
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/heap.h"
 #include "../src/re/game/list.h"
+#include "../src/re/game/motion.h"
 #include "../src/re/game/tsc.h"
 
 #include <cstdio>
@@ -112,6 +113,24 @@ int main() {
         l::insert_after(&lb, &x[0].n);
         CHECK(l::first(&lb) == &x[0].n && l::prev(&lb, &x[2].n) == &x[0].n);
         CHECK(l::append_all(&lb, &la) == &lb && l::count(&lb) == 3);                      // leere Quelle: nichts
+    }
+
+    // Bewegungsbegrenzung (0x536d60, 0x536eb0): Betrag kürzen, Achsen klemmen, Beschleunigung nullen
+    {
+        namespace m = re::motion;
+        alignas(4) uint8_t owner[0x70] = {}, n[0x120] = {};
+        auto f = [&](int off) -> float& { return m::field<float>(n, off); };
+        CHECK(m::clamp_velocity(nullptr) == 0 && m::clamp_velocity(n) == 0);   // ohne Eigentümer +0xe4
+        m::field<void*>(n, 0xe4) = owner;
+        m::field<uint32_t>(n, 0x98) = 0x08 | 0x10 | 0x40 | 0x100;
+        f(0x34) = 3; f(0x38) = 4; f(0x3c) = -9; f(0x40) = 1; f(0x48) = 1; f(0x70) = 2.5f; f(0x74) = 2;
+        CHECK(m::clamp_velocity(n) == 1);
+        CHECK(f(0x34) == 1.5f && f(0x38) == 2.0f && f(0x40) == 0 && f(0x3c) == -2 && f(0x48) == 0);
+        f(0x58) = 5; f(0x64) = 1; f(0x78) = 1; f(0x5c) = 7; f(0x68) = 1; f(0x60) = -0.5f; f(0x6c) = 1; f(0x80) = 1;
+        CHECK(m::clamp_spin(n) == 1 && f(0x58) == 1 && f(0x64) == 0 && f(0x5c) == 7 && f(0x68) == 1 && f(0x6c) == 1);
+        m::field<uint32_t>(owner, 0x68) = 0x20;   // Eigentümer angehalten: nichts ändern, trotzdem 1
+        f(0x34) = 30;
+        CHECK(m::clamp_velocity(n) == 1 && f(0x34) == 30);
     }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);
