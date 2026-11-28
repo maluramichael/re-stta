@@ -2,7 +2,7 @@
 
 Aufruf:
   uv run --no-project python -I ghidra/dump.py 0x401730 0x4017d0
-  uv run --no-project python -I ghidra/dump.py callees=0x534830 --modul D3D --out work/dump.txt
+  uv run --no-project python -I ghidra/dump.py callees:0x534830 --modul D3D --out work/dump.txt
 
 Öffnet das Projekt read-only, ändert nichts. Ausgabe standardmäßig nach work/dump.txt und auf stdout.
 """
@@ -22,7 +22,7 @@ PROGRAMS = {"StarshipTroopers": "StarshipTroopers.exe", "D3D": "D3D.dll"}
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("addr", nargs="+", help="0x-Adressen, optional mit callees= davor")
+    ap.add_argument("addr", nargs="+", help="0x-Adressen, optional mit callees: oder refs: davor")
     ap.add_argument("--modul", default="StarshipTroopers", choices=sorted(PROGRAMS))
     ap.add_argument("--stand", default="nvidia")
     ap.add_argument("--out", type=Path, default=REPO / "work" / "dump.txt")
