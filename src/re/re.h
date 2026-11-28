@@ -1,0 +1,53 @@
+// Grundgerüst der Nachbauten: Hooks auf Originalfunktionen, Zugriff auf Globals und Originalfunktionen.
+//
+// Jede nachgebaute Funktion steht in src/re/game/<subsystem>.cpp und wird direkt darunter mit
+//   RE_HOOK(0xADRESSE, funktion, "erwartete Bytes am Anfang der Originalfunktion");
+// registriert. Beim Laden der DLL springt die Originalfunktion per JMP auf den Nachbau, aber nur, wenn die
+// erwarteten Bytes stimmen (sonst bleibt das Original aktiv, Eintrag im stta-re.log).
+// Adressen gelten für den Nvidia-Stand (StarshipTroopers.exe SHA256 e0a4c8ad...).
+#pragma once
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace re {
+
+struct Hook {
+    uint32_t addr;
+    void* fn;
+    const char* name;
+    const char* expect;
+};
+
+std::vector<Hook>& hooks();
+int register_hook(uint32_t addr, void* fn, const char* name, const char* expect);
+
+// Hex-Bytes wie "e8 9b 00 00 00" oder "e89b000000" lesen; false bei ungültiger Eingabe.
+bool parse_hex(std::string_view text, std::vector<uint8_t>& out);
+// true, wenn name in der Komma-Liste steht oder die Liste "all" ist.
+bool listed(std::string_view list, std::string_view name);
+// Alle registrierten Hooks prüfen und setzen. disabled: Komma-Liste (Umgebungsvariable STTA_RE_OFF).
+int install_all(std::string_view disabled);
+
+void log(const char* fmt, ...);
+void log_open(const char* path);
+
+// Original-Global an fester Adresse.
+template <class T>
+inline T& global(uint32_t addr) {
+    return *reinterpret_cast<T*>(static_cast<uintptr_t>(addr));
+}
+
+// Originalfunktion an fester Adresse, z.B. re::orig<int __cdecl(int)>(0x401730)(5).
+template <class F>
+inline F* orig(uint32_t addr) {
+    return reinterpret_cast<F*>(static_cast<uintptr_t>(addr));
+}
+
+}  // namespace re
+
+#define RE_CAT2(a, b) a##b
+#define RE_CAT(a, b) RE_CAT2(a, b)
+#define RE_HOOK(addr, fn, expect) \
+    static const int RE_CAT(re_hook_, __LINE__) = ::re::register_hook(addr, reinterpret_cast<void*>(&fn), #fn, expect)

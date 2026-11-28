@@ -13,3 +13,4 @@ ghidra/*.gpr
 *.lock~
 __pycache__/
 work/
+build/
