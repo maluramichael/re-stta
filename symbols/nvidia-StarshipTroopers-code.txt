@@ -89,6 +89,7 @@ frame_start_seconds 0x00533ec0 f
 time_now 0x00533ef0 f
 frame_seconds_avg 0x00533f10 f
 frame_time_ms 0x00533f30 f
+frame_stats_warmup 0x00533f50 f
 app_quit_requested 0x00533f70 f
 fpu_set_render_mode 0x00533f80 f
 fpu_restore 0x00533fd0 f
@@ -103,6 +104,8 @@ profile_begin 0x00534a80 f
 profile_end 0x00534ab0 f
 profile_frame_begin 0x00534ae0 f
 profile_frame_end 0x00534af0 f
+system_set_phase_name 0x00534bc0 f
+profile_clock_reset 0x00534bf0 f
 profile_checkpoint 0x00534c10 f
 node_matrix 0x00534cc0 f
 rect_intersect 0x00536130 f
@@ -127,6 +130,8 @@ object_tree_notify 0x00536fb0 f
 object_phase_b 0x00537010 f
 objects_phase_b 0x00537040 f
 motion_update 0x00537080 f
+time_total_swapped 0x005374a0 f
+time_diff_hi 0x005374b0 f
 timer_delete 0x00537560 f
 timers_update 0x005376d0 f
 time_update 0x00537790 f
@@ -134,6 +139,7 @@ timers_ms_update 0x005377d0 f
 message_deliver 0x00537db0 f
 message_queue_flush 0x00537f60 f
 input_dispatch 0x005381c0 f
+always_true 0x005383d0 f
 list_delete_safe 0x00539000 f
 list_node_data 0x0053bf00 f
 list_create 0x0053bf10 f

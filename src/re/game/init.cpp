@@ -48,10 +48,10 @@ auto* const sub_533ac0 = re::orig<void __cdecl(HINSTANCE)>(0x533ac0);
 auto* const sub_533ae0 = re::orig<void __cdecl(int)>(0x533ae0);
 auto* const sub_534800 = re::orig<int __cdecl()>(0x534800);
 auto* const sub_5348c0 = re::orig<void* __cdecl(int count, const char* name)>(0x5348c0);
-auto* const sub_534bc0 = re::orig<void __cdecl(void* system, int index, const char* name)>(0x534bc0);
+auto* const system_set_phase_name = re::orig<void __cdecl(void* system, int index, const char* name)>(0x534bc0);
 auto* const sub_533590 = re::orig<int __cdecl()>(0x533590);
-auto* const sub_5383d0 = re::orig<int __cdecl()>(0x5383d0);
-auto* const sub_533f50 = re::orig<void __cdecl()>(0x533f50);
+auto* const always_true = re::orig<int __cdecl()>(0x5383d0);
+auto* const frame_stats_warmup = re::orig<void __cdecl()>(0x533f50);
 
 auto* const sub_401700 = re::orig<void __cdecl()>(0x401700);  // ruft locale_set_language
 auto* const sub_401a70 = re::orig<void __cdecl()>(0x401a70);  // ruft locale_set_language (Registry-Sprache?)
@@ -65,7 +65,7 @@ auto* const sub_5351e0 = re::orig<void* __cdecl(HWND, void*)>(0x5351e0);  // zwe
 auto* const sub_402450 = re::orig<void* __cdecl()>(0x402450);
 auto* const sub_4010f0 = re::orig<void __cdecl(void*)>(0x4010f0);
 auto* const sub_403a20 = re::orig<void __cdecl()>(0x403a20);
-auto* const sub_534bf0 = re::orig<void __cdecl()>(0x534bf0);
+auto* const profile_clock_reset = re::orig<void __cdecl()>(0x534bf0);
 auto* const sub_402480 = re::orig<void __cdecl()>(0x402480);
 auto* const sub_402580 = re::orig<int __cdecl()>(0x402580);
 
@@ -96,14 +96,14 @@ int __cdecl engine_init(HINSTANCE instance) {
     void* system = sub_5348c0(4, "System");
     unk_5bc314 = system;
     if (!system) return 0;
-    sub_534bc0(system, 0, "FSyncs");
-    sub_534bc0(system, 1, "Anim");
-    sub_534bc0(system, 2, "PDisplays");
-    sub_534bc0(system, 3, "DORender");
+    system_set_phase_name(system, 0, "FSyncs");
+    system_set_phase_name(system, 1, "Anim");
+    system_set_phase_name(system, 2, "PDisplays");
+    system_set_phase_name(system, 3, "DORender");
     unk_5bc318 = sub_5348c0(1, "DObject system");
-    if (!unk_5bc318 || !sub_533590() || !sub_5383d0()) return 0;
+    if (!unk_5bc318 || !sub_533590() || !always_true()) return 0;
     set_engine_timing();
-    sub_533f50();
+    frame_stats_warmup();
     return 1;
 }
 RE_HOOK(0x533910, engine_init, "81 ec 0c 01 00 00 6a 00 ff 15 dc c2 55 00");
@@ -113,7 +113,7 @@ int __cdecl game_init() {
     bt_log("STMAIN: Initialising game...\n");
     sub_401700();
     sub_401a70();
-    sub_5383d0();
+    always_true();
     if (sub_401fe0() != 1) {
         sub_401e50();
         return 0;
@@ -141,7 +141,7 @@ int __cdecl game_init() {
         return 0;
     }
     sub_403a20();
-    sub_534bf0();
+    profile_clock_reset();
     profile_checkpoint("START");
     sub_402480();
     profile_checkpoint("PRECACHE");

@@ -83,3 +83,23 @@ Zwischen `fpu_set_render_mode` und `fpu_restore` läuft `views_render` über die
 ## Offen
 
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.
+
+## Blattfunktionen zu Zeit, Zeitgebern und Start (nachgebaut, `src/re/game/clock.cpp`, #3167)
+
+Gefunden mit `tools/progress.py --blaetter` (alle Callees schon nachgebaut).
+
+| Adresse | Name | Verhalten |
+|---|---|---|
+| `0x53f5c0` | `engine_noop` | nur `ret`; Hook überschreibt das Byte und 4 der 15 Füll-NOPs |
+| `0x5383d0` | `always_true` | gibt 1 zurück, `engine_init` und `game_init` werten das als Erfolg |
+| `0x531b70` | `time_ticks` | `timeGetTime` |
+| `0x533ef0` | `time_now` | liefert `0x5bc82c` (für `timers_update`) |
+| `0x5374a0` | `time_total_swapped` | aufsummierte Zeit mit vertauschten Hälften: EAX = hohes Wort `0x869f40`, EDX = niedriges `0x869f4c` (`time_update` zählt `0x869f40` beim Überlauf von `0x869f4c` hoch) |
+| `0x5374b0` | `time_diff_hi(a.eax, a.edx, b.eax, b.edx)` | b.eax − a.eax, minus 1, wenn b.edx − a.edx ohne Vorzeichen überläuft |
+| `0x533f50` | `frame_stats_warmup` | 100-mal `frame_stats_update` |
+| `0x534bf0` | `profile_clock_reset` | `0x5bca64` und `0x5bca6c` = `timeGetTime()` |
+| `0x534bc0` | `system_set_phase_name(system, i, name)` | `strncpy(system + 0x108 + i * 0xe0, name, 0x20)`; `engine_init` setzt so FSyncs, Anim, PDisplays, DORender |
+| `0x537560` | `timer_delete` | 0 ohne Zeitgeber; sonst gehaltene Daten `+0xc` loslassen (Zähler `+0`, Puffer `+8`), dann `list_delete` |
+
+Geprüft am 28.11.2026: `tools/run.ps1 -Mission` mit 160 von 160 und mit `-Off` der zehn, gleiche Szene bei 95 s.
+

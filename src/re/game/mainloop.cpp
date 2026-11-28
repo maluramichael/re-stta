@@ -31,7 +31,7 @@ auto* const sub_536ad0 = re::orig<void __cdecl()>(0x536ad0);
 auto* const sub_537040 = re::orig<void __cdecl()>(0x537040);
 auto* const sub_536d20 = re::orig<void __cdecl()>(0x536d20);
 auto* const sub_536a50 = re::orig<void __cdecl()>(0x536a50);
-auto* const sub_53f5c0 = re::orig<void __cdecl()>(0x53f5c0);
+auto* const engine_noop = re::orig<void __cdecl()>(0x53f5c0);
 auto* const sub_536b70 = re::orig<void __cdecl()>(0x536b70);
 auto* const sub_533f30 = re::orig<int __cdecl()>(0x533f30);
 auto* const sub_536630 = re::orig<void __cdecl(int)>(0x536630);
@@ -80,7 +80,7 @@ void __cdecl game_frame() {
     sub_534a80(sub_533fe0(0), 1);
     if (!unk_5b18a8) {
         if (phase(sub_536ad0) || phase(sub_537040) || phase(sub_536d20) || phase(sub_536a50) ||
-            phase(sub_53f5c0) || phase(sub_536b70)) {
+            phase(engine_noop) || phase(sub_536b70)) {
             return;
         }
         sub_536630(sub_533f30());
@@ -108,7 +108,7 @@ void __cdecl game_shutdown() {
         if (inner) sub_4014d0(inner);
     }
     sub_402190();
-    sub_53f5c0();
+    engine_noop();
     locale_free();
     sub_534020(nullptr);
     sub_534060(nullptr);
@@ -119,9 +119,9 @@ RE_HOOK(0x402100, game_shutdown, "68 6c 06 56 00 e8 f6 fc 12 00 83 c4 04");
 
 // FUNCTION: STTA 0x533aa0
 void __cdecl engine_shutdown() {
-    sub_53f5c0();
+    engine_noop();
     sub_5335e0();
-    sub_53f5c0();
+    engine_noop();
     heap_pools_free();
     sub_531da0();
     CoUninitialize();

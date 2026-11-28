@@ -33,7 +33,7 @@ auto* const object_phase_b = re::orig<void __cdecl(void*)>(0x537010);
 auto* const object_phase_c = re::orig<void __cdecl(void*)>(0x536c70);
 auto* const object_phase_d = re::orig<void __cdecl(void*)>(0x536a00);
 auto* const object_phase_e = re::orig<void __cdecl(void*)>(0x536b10);
-// 0x53f5c0 ist eine leere Funktion (ein Byte "ret"); sie bleibt original, ein Hook passt dort nicht hin.
+// 0x53f5c0: leere Funktion, nachgebaut in clock.cpp.
 auto* const engine_noop = re::orig<void __cdecl()>(0x53f5c0);
 
 // Bildzeit und FPS (frame_stats_update)
