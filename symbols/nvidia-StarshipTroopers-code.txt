@@ -111,6 +111,7 @@ objects_phase_b 0x00537040 f
 timer_delete 0x00537560 f
 timers_update 0x005376d0 f
 time_update 0x00537790 f
+timers_ms_update 0x005377d0 f
 message_deliver 0x00537db0 f
 message_queue_flush 0x00537f60 f
 input_dispatch 0x005381c0 f
@@ -200,7 +201,10 @@ g_message_queue 0x00869f20 l
 g_timers 0x00869f2c l
 g_list_pool 0x00869f34 l
 g_time_total_hi 0x00869f40 l
+g_timers_ms 0x00869f48 l
 g_time_total_lo 0x00869f4c l
 g_time_now 0x00869f54 l
 g_time_total_prev 0x00869f58 l
+g_timers_ms_last_hi 0x00869f60 l
+g_timers_ms_last_lo 0x00869f64 l
 g_time_prev 0x00869f70 l
