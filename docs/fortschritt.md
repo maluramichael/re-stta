@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 69 | 2.01 % | 7648 | 0.93 % |
-| benannt (Code oder Ghidra) | 130 | 3.78 % | | |
+| nachgebaut (`RE_HOOK`) | 73 | 2.12 % | 8017 | 0.98 % |
+| benannt (Code oder Ghidra) | 135 | 3.93 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen) ist noch nicht begonnen.
@@ -18,11 +18,14 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 |---|---|---|---:|---|
 | `0x401000` | `drive_list_next` | nachgebaut | 43 | `src/re/game/cd.cpp` |
 | `0x401030` | `install_option_read` | nachgebaut | 186 | `src/re/game/cd.cpp` |
+| `0x4010f0` | `install_option_cdtexture` | nachgebaut | 112 | `src/re/game/renderer.cpp` |
 | `0x401160` | `install_option_cdvideo` | nachgebaut | 97 | `src/re/game/cd.cpp` |
 | `0x4011d0` | `install_option_cdsound` | nachgebaut | 97 | `src/re/game/cd.cpp` |
 | `0x401240` | `install_option_cdmusic` | nachgebaut | 97 | `src/re/game/cd.cpp` |
 | `0x4012b0` | `cd_check` | nachgebaut | 267 | `src/re/game/cd.cpp` |
 | `0x4013c0` | `cd_missing_message` | nachgebaut | 21 | `src/re/game/cd.cpp` |
+| `0x4013e0` | `driver_open` | nachgebaut | 239 | `src/re/game/renderer.cpp` |
+| `0x401500` | `driver_enumerate` | original | 512 | `src/re/game/renderer.cpp` |
 | `0x401730` | `locale_get_string` | nachgebaut | 16 | `src/re/game/locale.cpp` |
 | `0x401740` | `locale_get_string_offset` | nachgebaut | 22 | `src/re/game/locale.cpp` |
 | `0x401760` | `locale_set_language` | nachgebaut | 77 | `src/re/game/locale.cpp` |
@@ -39,7 +42,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x402100` | `game_shutdown` | nachgebaut | 144 | `src/re/game/mainloop.cpp` |
 | `0x4021b0` | `main_wndproc` | nachgebaut | 135 | `src/re/game/window.cpp` |
 | `0x402240` | `game_frame` | nachgebaut | 452 | `src/re/game/mainloop.cpp` |
-| `0x402460` | `renderer_table` | original | 12 | `src/re/game/init.cpp` |
+| `0x402450` | `display_get` | nachgebaut | 6 | `src/re/game/renderer.cpp` |
+| `0x402460` | `renderer_table` | nachgebaut | 12 | `src/re/game/renderer.cpp` |
 | `0x402f90` | `options_read` | nachgebaut | 61 | `src/re/game/options.cpp` |
 | `0x402fd0` | `options_get` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x402fe0` | `options_apply` | nachgebaut | 64 | `src/re/game/options.cpp` |
@@ -52,6 +56,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4f4150` | `music_set_cd_path` | original | 24 | `src/re/game/cd.cpp` |
 | `0x52d0b0` | `video_set_cd_path` | original | 24 | `src/re/game/cd.cpp` |
 | `0x5317f0` | `registry_read_struct` | original | 189 | `src/re/game/options.cpp` |
+| `0x531a30` | `driver_load` | original | 283 | `src/re/game/renderer.cpp` |
 | `0x531e00` | `bt_log` | nachgebaut | 81 | `src/re/game/btlog.cpp` |
 | `0x531e60` | `bt_message` | nachgebaut | 94 | `src/re/game/btlog.cpp` |
 | `0x531f30` | `bt_fatal` | nachgebaut | 82 | `src/re/game/btlog.cpp` |
@@ -120,9 +125,13 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5b1774` | `g_cd_sound` | global | - | `src/re/game/cd.cpp` |
 | `0x5b1778` | `g_cd_music` | global | - | `src/re/game/cd.cpp` |
 | `0x5b177c` | `g_cd_video` | global | - | `src/re/game/cd.cpp` |
+| `0x5b1780` | `g_cd_texture` | global | - | `src/re/game/renderer.cpp` |
 | `0x5b1784` | `g_cd_found` | global | - | `src/re/game/cd.cpp` |
 | `0x5b1788` | `g_cd_root` | global | - | `src/re/game/cd.cpp` |
+| `0x5b1890` | `g_terrain_render` | global | - | `src/re/game/renderer.cpp` |
+| `0x5b1894` | `g_terrain_render_setup` | global | - | `src/re/game/renderer.cpp` |
 | `0x5b18a0` | `g_locale_index` | global | - | `src/re/game/locale.cpp` |
+| `0x5b18a4` | `g_display` | global | - | `src/re/game/renderer.cpp` |
 | `0x5b1b28` | `g_no_movies` | global | - | `src/re/game/winmain.cpp` |
 | `0x5b1b2c` | `g_ini_max` | global | - | `src/re/game/ini.cpp` |
 | `0x5b1ba8` | `g_ini_line` | global | - | `src/re/game/ini.cpp` |
