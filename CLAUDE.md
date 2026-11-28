@@ -45,7 +45,8 @@ pwsh tools/setup_d3d.ps1                                  # einmalig: Original-D
 uv run --no-project python -I tools/gen_locale_extra.py   # einmalig: fehlende Menütexte aus den Exes 1.0/1.1 (docs/locale.md)
 uv run --no-project python -I tools/gen_d3d_def.py        # nach jeder Änderung an // EXPORT in src/d3d
 cmake --install build --config Release                    # stta.exe, stta-re.dll, eigene D3D.dll nach D:/Games/stta/restta
-pwsh tools/run.ps1 -Name <name> -Shots '10,16'            # Spiel über stta.exe, Screenshots, Logs
+pwsh tools/run.ps1 -Name <name> -Shots '10,16' -Close     # Spiel über stta.exe im Hintergrund (kein Fokusklau), Screenshots, Logs
+pwsh tools/run.ps1 -Name <name> -Focus ...                # nur für Klicktests über einen Bildschirmwechsel (nimmt den Fokus)
 pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nachbauten aus
 ```
 

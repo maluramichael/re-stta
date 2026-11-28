@@ -146,7 +146,7 @@ int __cdecl game_init() {
     sub_402480();
     profile_checkpoint("PRECACHE");
     sub_403a20();
-    ShowWindow(get_main_window(), SW_SHOWDEFAULT);
+    ShowWindow(get_main_window(), re::background_mode() ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
     if (sub_402580() != 1) {
         sub_401e30();
         return 0;

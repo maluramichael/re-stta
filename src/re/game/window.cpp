@@ -41,7 +41,7 @@ RE_HOOK(0x533af0, get_main_window, "a1 3c c8 5b 00 c3");
 // FUNCTION: STTA 0x533b00
 int __cdecl app_set_active(int active) {
     int old = g_app_active;
-    g_app_active = active;
+    g_app_active = re::background_mode() ? 1 : active;  // ABWEICHUNG nur im Testmodus, siehe re::background_mode
     return old;
 }
 RE_HOOK(0x533b00, app_set_active, "8b 4c 24 04 a1 68 c9 5a 00");
