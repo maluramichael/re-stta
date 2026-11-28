@@ -1,5 +1,6 @@
 // Tests ohne Spiel: Hook-Hilfen und überlauffeste Taktrechnung. Lauf: ctest oder build/Release/re_tests.exe
 #include "re.h"
+#include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/heap.h"
 #include "../src/re/game/tsc.h"
@@ -79,6 +80,14 @@ int main() {
         CHECK(p.x == 0 && p.y == 479);
         p = re::cursor_to_game(5, 5, 0, 0, 0, 0, 0, 0);                 // Größe 0 ohne Division durch 0
         CHECK(p.x == 0 && p.y == 0);
+    }
+
+    // Prüfsumme der Spielstände: Summe aller Bytes
+    {
+        const uint8_t data[] = {1, 2, 3, 250};
+        CHECK(re::byte_sum(data, 4) == 256);
+        CHECK(re::byte_sum(data, 0) == 0);
+        CHECK(re::byte_sum(data, -1) == 0);
     }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);

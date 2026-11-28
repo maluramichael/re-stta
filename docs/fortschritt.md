@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 73 | 2.12 % | 8017 | 0.98 % |
-| benannt (Code oder Ghidra) | 135 | 3.93 % | | |
+| nachgebaut (`RE_HOOK`) | 79 | 2.30 % | 8658 | 1.06 % |
+| benannt (Code oder Ghidra) | 147 | 4.27 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen) ist noch nicht begonnen.
@@ -47,11 +47,17 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x402f90` | `options_read` | nachgebaut | 61 | `src/re/game/options.cpp` |
 | `0x402fd0` | `options_get` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x402fe0` | `options_apply` | nachgebaut | 64 | `src/re/game/options.cpp` |
+| `0x403410` | `file_length` | nachgebaut | 51 | `src/re/game/files.cpp` |
+| `0x403450` | `checksum_bytes` | nachgebaut | 27 | `src/re/game/files.cpp` |
+| `0x403470` | `file_append_checksum` | nachgebaut | 220 | `src/re/game/files.cpp` |
+| `0x403550` | `file_verify_checksum` | nachgebaut | 169 | `src/re/game/files.cpp` |
+| `0x4037f0` | `file_exists` | nachgebaut | 40 | `src/re/game/files.cpp` |
 | `0x403820` | `ini_read_section` | nachgebaut | 194 | `src/re/game/ini.cpp` |
 | `0x404290` | `build_date` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x4042a0` | `build_time` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x4042b0` | `build_type` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x4042c0` | `build_version` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
+| `0x4aff40` | `promote_table_load` | nachgebaut | 134 | `src/re/game/files.cpp` |
 | `0x4f4130` | `sound_set_cd_path` | original | 24 | `src/re/game/cd.cpp` |
 | `0x4f4150` | `music_set_cd_path` | original | 24 | `src/re/game/cd.cpp` |
 | `0x52d0b0` | `video_set_cd_path` | original | 24 | `src/re/game/cd.cpp` |
@@ -109,8 +115,14 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54d674` | `crt_fopen` | original | 19 | `src/re/game/btlog.cpp` |
 | `0x54d687` | `crt_sprintf` | original | 82 | `src/re/game/locale.cpp` |
 | `0x54d80d` | `crt_time` | original | 220 | `src/re/game/init.cpp` |
+| `0x54d8e9` | `crt_fseek` | original | 140 | `src/re/game/files.cpp` |
+| `0x54d975` | `crt_ftell` | original | 344 | `src/re/game/files.cpp` |
+| `0x54dacd` | `crt_fwrite` | original | 266 | `src/re/game/files.cpp` |
+| `0x54dbd7` | `crt_fread` | original | 232 | `src/re/game/files.cpp` |
+| `0x54dcbf` | `crt_chmod` | original | 63 | `src/re/game/files.cpp` |
 | `0x54e0b5` | `crt_srand` | original | 10 | `src/re/game/init.cpp` |
 | `0x54e502` | `crt_fprintf` | original | 50 | `src/re/game/btlog.cpp` |
+| `0x54e84a` | `crt_fscanf` | original | 22 | `src/re/game/files.cpp` |
 | `0x54ed94` | `crt_abort` | original | 23 | `src/re/game/btlog.cpp` |
 | `0x54edab` | `crt_fflush` | original | 59 | `src/re/game/btlog.cpp` |
 | `0x559966` | `dinput_create_ex` | original | 6 | `src/re/game/input_setup.cpp` |
@@ -154,4 +166,4 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bc838` | `g_instance` | global | - | `src/re/game/window.cpp` |
 | `0x5bc83c` | `g_main_window` | global | - | `src/re/game/window.cpp` |
 | `0x5bc840` | `g_working_dir` | global | - | `src/re/game/workdir.cpp` |
-| `0x869d3c` | `g_main_heap` | global | - | `src/re/game/input.cpp` |
+| `0x869d3c` | `g_main_heap` | global | - | `src/re/game/files.cpp` |
