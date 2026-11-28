@@ -42,6 +42,24 @@ INI-artiger Text, geschrieben von `0x4afa00`, am Ende 4 Byte Prüfsumme (Summe a
 
 Fehlertexte: "ARGH! Empty Save Name!", "ARGH! Empty lieutenant name!", "ARGH! Empty platoon name!" (Platzhalter `NoName`, `LtName`, `PlatName`), "STPLATMAN: Platoon checksum writ...".
 
+## Einheitenwerte `units/st_db_attr.txt` (Lader `0x4b0980`, 687 Byte, noch original)
+
+Text, eine Einheit pro Zeile; Zeilen mit `//` (Suche per `strstr`, `0x563db0`) werden übersprungen. Der Lader liest zeichenweise bis Zeilenende (`fgetc` `0x54e4e8`, Puffer 2048 Byte), dann per `sscanf` die Felder ab `"%d %d %d %d %d %d %d %f %d %f %f ..."` (`0x56b428`). Ergebnis in einen Block mit `0x8268` Byte aus dem Pool `0x869f38`. Die Datei beschreibt ihre Spalten in der ersten Zeile selbst:
+
+`Type,Operator,RANK,Grade Needed,Experience Value,NumClips,NumHarnessClips,ContextSensitiveValue,Class,ACC,MOR,ARM,HP,RANGE,PSI,SPD,STR,AMMO,MASS,FORCE,SIZE,RU,NHR,NHL,INT,GNT,ABILITY,ARRIVAL,Relationships (first 8 used only),`
+
+Danach folgen je Einheit weitere Gleitkommawerte (Beziehungs- oder Schadensfaktoren, Bedeutung offen).
+
+## Waffenmodifikationen `units/ST_WeaponMods.txt` (Lader `0x495d00`, noch original, in Ghidra ohne Aufrufer)
+
+Zahlen, getrennt durch Leerraum (`skip_whitespace` `0x495e00`: `fgetc`, solange Zeilenumbruch, Tab, Leerzeichen oder Wagenrücklauf, dann `ungetc`; stoppt am EOF-Flag `FILE+0xc & 0x10`):
+
+1. 48 Zeilen à 51 `%f` nach `0x5cb020` (Zeilenlänge `0xcc`)
+2. 214 `%d` nach `0x5cd9c0`
+3. 214 `%d` nach `0x5cd660`
+
+Rückgabe 0, wenn ein Wert fehlt. `0x495990` (879 Byte, ebenfalls ohne bekannten Aufrufer) liest dieselbe Datei in anderer Form; vermutlich Editor- oder Altcode, nicht verifiziert.
+
 ## Offen
 
 - Lader `0x4b0980` (Einheitenwerte), `0x495d00`/`0x495990` (Waffen), Spielstand lesen `0x4af3b0` und schreiben `0x4afa00`, Platzierung, Wegnetz, Terrain, Objektpakete; Binärformate `.pow`, `.pdo`, `.ter`, `.b2d`, `.ppm` (Kennung `P7`, wie in JPOG laut stta-community-patch/docs/recherche.md).
