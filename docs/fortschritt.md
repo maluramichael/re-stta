@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 178 | 5.18 % | 20627 | 2.52 % |
-| benannt (Code oder Ghidra) | 235 | 6.83 % | | |
+| nachgebaut (`RE_HOOK`) | 230 | 6.69 % | 20968 | 2.56 % |
+| benannt (Code oder Ghidra) | 287 | 8.35 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -25,6 +25,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4012b0` | `cd_check` | nachgebaut | 267 | `src/re/game/cd.cpp` |
 | `0x4013c0` | `cd_missing_message` | nachgebaut | 21 | `src/re/game/cd.cpp` |
 | `0x4013e0` | `driver_open` | nachgebaut | 239 | `src/re/game/renderer.cpp` |
+| `0x4014e0` | `terrain_render_setup_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4014f0` | `terrain_render_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x401500` | `driver_enumerate` | original | 512 | `src/re/game/renderer.cpp` |
 | `0x401730` | `locale_get_string` | nachgebaut | 16 | `src/re/game/locale.cpp` |
 | `0x401740` | `locale_get_string_offset` | nachgebaut | 22 | `src/re/game/locale.cpp` |
@@ -46,11 +48,18 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x402240` | `game_frame` | nachgebaut | 452 | `src/re/game/mainloop.cpp` |
 | `0x402450` | `display_get` | nachgebaut | 6 | `src/re/game/renderer.cpp` |
 | `0x402460` | `renderer_table` | nachgebaut | 12 | `src/re/game/renderer.cpp` |
+| `0x402470` | `unk_5b18a8_set` | nachgebaut | 10 | `src/re/game/accessors.cpp` |
 | `0x402480` | `precache_non_terrain` | nachgebaut | 84 | `src/re/game/init.cpp` |
+| `0x402d10` | `global_5b1b24_release` | nachgebaut | 35 | `src/re/game/accessors.cpp` |
+| `0x402d40` | `global_5b1908_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x402da0` | `global_5b1910_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x402db0` | `global_5b1b24_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x402e70` | `global_5b191c_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x402f10` | `options_defaults` | nachgebaut | 95 | `src/re/game/options.cpp` |
 | `0x402f90` | `options_read` | nachgebaut | 61 | `src/re/game/options.cpp` |
 | `0x402fd0` | `options_get` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x402fe0` | `options_apply` | nachgebaut | 64 | `src/re/game/options.cpp` |
+| `0x403020` | `global_56078c_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x403410` | `file_length` | nachgebaut | 51 | `src/re/game/files.cpp` |
 | `0x403450` | `checksum_bytes` | nachgebaut | 27 | `src/re/game/files.cpp` |
 | `0x403470` | `file_append_checksum` | nachgebaut | 220 | `src/re/game/files.cpp` |
@@ -59,17 +68,56 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x403820` | `ini_read_section` | nachgebaut | 194 | `src/re/game/ini.cpp` |
 | `0x403a00` | `uuid_equal` | nachgebaut | 27 | `src/re/game/options.cpp` |
 | `0x403a20` | `main_window_center` | nachgebaut | 125 | `src/re/game/window.cpp` |
+| `0x404190` | `global_5b1bb0_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x404290` | `build_date` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x4042a0` | `build_time` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x4042b0` | `build_type` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x4042c0` | `build_version` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
+| `0x4042f0` | `global_5d2224_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x47a290` | `global_5b1c30_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x481b60` | `global_5d2220_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x48b3b0` | `global_5b3140_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x4aff40` | `promote_table_load` | nachgebaut | 134 | `src/re/game/files.cpp` |
+| `0x4b08d0` | `global_5b7b3c_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4c9850` | `noop_4c9850` | nachgebaut | 1 | `src/re/game/accessors.cpp` |
+| `0x4edae0` | `global_5b7ec8_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4eff40` | `global_5b7ed4_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4eff50` | `global_5b7ed8_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4eff60` | `global_5b7edc_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4eff70` | `global_5b7ee0_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4eff80` | `global_5b7ee4_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4eff90` | `global_5b7ef0_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4effa0` | `global_5b7f04_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4effb0` | `global_5b7ef4_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4effc0` | `global_5b7ef8_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4effd0` | `global_5b7e88_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0000` | `global_5b7e94_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0010` | `global_5b7eac_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0020` | `global_5b7ec4_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0030` | `global_5b7ecc_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0040` | `global_5b7ed0_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0050` | `global_5b7f08_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0060` | `global_5b7efc_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0070` | `global_5b7f00_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0080` | `global_5b7f14_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0090` | `global_5b7f18_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f00a0` | `global_5b7f20_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f00b0` | `global_5b7f1c_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f00c0` | `global_5b7ff0_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0370` | `global_5b7ff4_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0740` | `global_5b861c_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0ca0` | `global_5b7ff8_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0cb0` | `global_5b7ffc_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f0cc0` | `global_5b82c8_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x4f3a30` | `global_5b7e84_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x4f4010` | `sound_close` | nachgebaut | 44 | `src/re/game/sound.cpp` |
 | `0x4f4130` | `sound_set_cd_path` | nachgebaut | 24 | `src/re/game/cd.cpp` |
 | `0x4f4150` | `music_set_cd_path` | nachgebaut | 24 | `src/re/game/cd.cpp` |
 | `0x4f5620` | `sound_set_volume_plain` | nachgebaut | 125 | `src/re/game/sound.cpp` |
 | `0x4f56a0` | `sound_set_volume_channels` | nachgebaut | 123 | `src/re/game/sound.cpp` |
 | `0x4f5770` | `sound_set_volume_flag4` | nachgebaut | 125 | `src/re/game/sound.cpp` |
+| `0x51ac80` | `global_5bb1a0_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
+| `0x52b8f0` | `global_5bb1a4_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x52d0b0` | `video_set_cd_path` | nachgebaut | 24 | `src/re/game/cd.cpp` |
 | `0x5317f0` | `registry_read_struct` | nachgebaut | 189 | `src/re/game/options.cpp` |
 | `0x531a30` | `driver_load` | original | 283 | `src/re/game/renderer.cpp` |
@@ -113,6 +161,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x533b10` | `app_is_active` | nachgebaut | 6 | `src/re/game/input_setup.cpp` |
 | `0x533b60` | `set_working_directory` | nachgebaut | 251 | `src/re/game/workdir.cpp` |
 | `0x533d10` | `frame_stats_update` | nachgebaut | 386 | `src/re/game/frame.cpp` |
+| `0x533eb0` | `frame_start_ms_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x533ec0` | `frame_start_seconds` | nachgebaut | 34 | `src/re/game/frame.cpp` |
 | `0x533ef0` | `time_now` | nachgebaut | 6 | `src/re/game/clock.cpp` |
 | `0x533f10` | `frame_seconds_avg` | nachgebaut | 7 | `src/re/game/objects.cpp` |
@@ -169,7 +218,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x537db0` | `message_deliver` | nachgebaut | 98 | `src/re/game/messages.cpp` |
 | `0x537f60` | `message_queue_flush` | nachgebaut | 155 | `src/re/game/messages.cpp` |
 | `0x5381c0` | `input_dispatch` | nachgebaut | 43 | `src/re/game/messages.cpp` |
+| `0x5383c0` | `global_5bcaf8_get` | nachgebaut | 6 | `src/re/game/accessors.cpp` |
 | `0x5383d0` | `always_true` | nachgebaut | 6 | `src/re/game/clock.cpp` |
+| `0x538540` | `global_5bcb18_set` | nachgebaut | 10 | `src/re/game/accessors.cpp` |
 | `0x539000` | `list_delete_safe` | nachgebaut | 20 | `src/re/game/objects.cpp` |
 | `0x53bf00` | `list_node_data` | nachgebaut | 8 | `src/re/game/list.cpp` |
 | `0x53bf10` | `list_create` | nachgebaut | 26 | `src/re/game/list.cpp` |
@@ -192,6 +243,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x53c1a0` | `list_is_empty` | nachgebaut | 14 | `src/re/game/list.cpp` |
 | `0x53c1b0` | `list_append_all` | nachgebaut | 51 | `src/re/game/list.cpp` |
 | `0x53c760` | `vec3_transform` | nachgebaut | 107 | `src/re/game/objects.cpp` |
+| `0x53f4f0` | `return_zero_53f4f0` | nachgebaut | 3 | `src/re/game/accessors.cpp` |
 | `0x53f5c0` | `engine_noop` | nachgebaut | 1 | `src/re/game/clock.cpp` |
 | `0x540300` | `spw_set_slot_speed` | nachgebaut | 68 | `src/re/game/objects.cpp` |
 | `0x5422a0` | `spw_animate_object` | nachgebaut | 1000 | `src/re/game/objects.cpp` |
@@ -236,6 +288,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5b1894` | `g_terrain_render_setup` | global | - | `src/re/game/renderer.cpp` |
 | `0x5b18a0` | `g_locale_index` | global | - | `src/re/game/locale.cpp` |
 | `0x5b18a4` | `g_display` | global | - | `src/re/game/renderer.cpp` |
+| `0x5b1b24` | `to` | global | - | `src/re/game/accessors.cpp` |
 | `0x5b1b28` | `g_no_movies` | global | - | `src/re/game/winmain.cpp` |
 | `0x5b1b2c` | `g_ini_max` | global | - | `src/re/game/ini.cpp` |
 | `0x5b1ba8` | `g_ini_line` | global | - | `src/re/game/ini.cpp` |

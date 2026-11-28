@@ -129,3 +129,11 @@ Wieder aus `tools/progress.py --blaetter`, Beleg je Adresse: `ghidra/dump.py <ad
 Welche Lautstärkegruppe Effekte, Musik oder Sprache ist, ist nicht verifiziert (Vermutung nach den Standardwerten: `+0x2c` Effekte, `+0x30` Musik, `+0x34` Sprache). Nicht genommen: `crt_srand`, `0x54e29a` und `0x54d710` (`strstr`) gehören zur CRT der Exe.
 
 Geprüft am 28.11.2026: `tools/run.ps1 -Mission` mit 179 Ersetzungen und mit `-Off` der 18 (161), gleiche Szene bei 95 s; `tools/check_hooks.py` passt.
+
+## Triviale Zugriffsfunktionen (nachgebaut, `src/re/game/accessors.cpp`, #3167)
+
+Die Blattliste besteht ohne nachgebaute Aufrufer zu einem großen Teil aus Einzeilern. 51 davon sind per Bytemuster aus der Funktionsliste erzeugt: 47 Getter (`mov eax, [global]; ret`, 6 Byte), 2 Setter (`mov eax, [esp+4]; mov [global], eax; ret`), eine leere Funktion `0x4c9850` und `return 0` in `0x53f4f0`. Jeder Hook prüft alle Bytes der Funktion. Namen nach dem Global (`<global>_get`, Name aus `symbols/` oder dem Code, sonst `global_<adresse>`). Ausgelassen: `0x558e5d` (`xor eax, eax; ret` ohne Füll-NOPs, der 5-Byte-Sprung würde die Folgefunktion überschreiben) und CRT-Funktionen.
+
+Dazu von Hand `global_5b1b24_release` `0x402d10` (aus `game_shutdown`): ist `0x5b1b24` gesetzt, `input_dispatch(0x5b1b24, 2, 0, 0)` und Zeiger nullen. Art 2 stellt `message_deliver` als einzige auch gesperrten Empfängern zu (vermutlich Zerstören, nicht verifiziert).
+
+Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 231 Ersetzungen, gleiche Szene bei 95 s.
