@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #include "cursor.h"
 
@@ -109,19 +110,38 @@ void* create_device(const void* guid, int type, int size, const void* format, DW
 // Testschalter STTA_RE_CLICK="x,y,frame": Spielcursor fest auf x,y (relativ zum Cursorbereich), im Frame
 // "frame" linke Taste drücken, im nächsten loslassen. Für automatische Tests ohne echte Maus (tools/run.ps1).
 // Felder: 0x9f gedrückte Tasten, 0xa0 neu gedrückt, 0xa1 losgelassen (Bit 0 = links).
+// STTA_RE_CLICK=x,y,frame[;x,y,frame...]: Der Cursor steht auf dem nächsten noch ausstehenden Klick (nach dem
+// letzten bleibt er dort), Drücken im Frame, Loslassen im Frame danach.
 void apply_test_click() {
-    static int tx = -1, ty = -1, at_frame = -1, frame = 0;
+    struct Click {
+        int x, y, frame;
+    };
+    static std::vector<Click> clicks;
+    static int frame = 0;
     static bool parsed = false;
     if (!parsed) {
         parsed = true;
-        char v[64] = {};
+        char v[1024] = {};
         size_t n = 0;
         getenv_s(&n, v, sizeof v, "STTA_RE_CLICK");
-        if (sscanf_s(v, "%d,%d,%d", &tx, &ty, &at_frame) != 3) tx = -1;
-        if (tx >= 0) re::log("Testklick: Cursor %d,%d, Klick in Frame %d\n", tx, ty, at_frame);
+        for (char* ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
+            Click c;
+            if (sscanf_s(part, "%d,%d,%d", &c.x, &c.y, &c.frame) == 3) {
+                clicks.push_back(c);
+                re::log("Testklick: Cursor %d,%d, Klick in Frame %d\n", c.x, c.y, c.frame);
+            }
+        }
     }
-    if (tx < 0) return;
+    if (clicks.empty()) return;
     ++frame;
+    const Click* cur = &clicks.back();
+    for (const Click& c : clicks) {
+        if (c.frame + 1 >= frame) {
+            cur = &c;
+            break;
+        }
+    }
+    const int tx = cur->x, ty = cur->y, at_frame = cur->frame;
     for (int i = 0; i < g_device_count; ++i) {
         auto* dev = static_cast<int*>(g_devices[i]);
         if (!dev || dev[kType] != 1) continue;
