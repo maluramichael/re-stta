@@ -43,8 +43,12 @@ Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` g
 - `object_tree_update(liste, dt)` `0x536680` (Phase a für `obj+0x28`): je Knoten `0x5422a0(knoten)`, dann die Kinder `+0xac`; dt wird nur weitergereicht.
 - `rect_intersect(a, b, aus)` `0x536130` (aus `view_draw`): Schnittrechteck, 1 wenn nicht leer.
 
-Geprüft: Hauptmenü im Hintergrund mit 135 von 135, Bilder mit und ohne die drei Nachbauten gleich.
+- `object_tree_notify(obj, liste)` `0x536fb0` (Phase b): je Knoten ohne Flag `+0xc` Bit 8 `0x54d190(obj, knoten)`, dann dessen Kinder `+0xa8`.
+- `sprite_anim_step(knoten)` `0x536900` (Phase d): Bildnummer `+0x38` (float) um Tempo `+0x3c` weiter, mit Flag `+0x10` Bit 22 zeitabhängig (`frame_seconds_avg` `0x533f10` * Tempo * 30). Je neu erreichtem Bild rückt der Ausschnitt `+0x30`/`+0x34` im Sprite-Blatt (Beschreibung `+0x8`: Start `+0x10`/`+0x14`, Grenzen `+0x18`/`+0x1c`, Schritt `+0x20`/`+0x24`, Bildgröße `+0x28`/`+0x2c`, Bildzahl `+0x30`) zeilenweise weiter. Am Ende mit Bit 6 Schleife (`fmod`, Ausschnitt zurück auf den Start), sonst Stillstand auf der Bildzahl: mit Bit 19 sofort `0x539000(knoten)`, sonst Rückruf `+0x58(knoten, +0x5c)`, bei 0 ebenfalls `0x539000`.
+- `object_item_delete(eintrag)` `0x536bb0` (Phase c): Rückruf `+0x38`, Kinderliste `+0x24` freigeben (Fehlschlag: 0), Daten `+0x30` loslassen, Eintrag aushängen und freigeben; 1 bei Erfolg. Wertet die Rückgabe von `list_free_all` und `list_delete` aus; deren Nachbauten waren bis dahin `void` und sind korrigiert.
+
+Geprüft: Hauptmenü im Hintergrund mit 139 von 139, Bilder mit und ohne die neuen Nachbauten gleich.
 
 ## Offen
 
-- Unterfunktionen `0x537080`, `0x536fb0`, `0x536900`, `0x536bb0`, `0x54d190`, `0x54ce40`, `0x5422a0`.
+- Unterfunktionen `0x537080` (Bewegung, 991 Byte), `0x54d190`, `0x54ce40`, `0x5422a0`, `0x539000`.

@@ -33,9 +33,10 @@ int __cdecl list_init(Node* h) {
 }
 RE_HOOK(0x53bf30, list_init, "8b 44 24 04 85 c0 74 0b");
 
-// Alle Knoten freigeben (Abbruch, wenn eine Freigabe scheitert), Kopf leeren.
+// Alle Knoten freigeben (Abbruch, wenn eine Freigabe scheitert), Kopf leeren. Rückgabe: Ergebnis der letzten
+// Freigabe, 1 bei leerer Liste (0x536bb0 wertet das aus).
 // FUNCTION: STTA 0x53bf50
-void __cdecl list_free_all(Node* h) {
+int __cdecl list_free_all(Node* h) {
     int ok = 1;
     for (Node* n = h->next; n != h && ok == 1;) {
         Node* nx = n->next;
@@ -43,6 +44,7 @@ void __cdecl list_free_all(Node* h) {
         n = nx;
     }
     h->next = h->prev = h;
+    return ok;
 }
 RE_HOOK(0x53bf50, list_free_all, "56 57 8b 7c 24 0c b8 01 00 00 00");
 
@@ -71,11 +73,11 @@ Node* __cdecl list_next_wrap(Node* h, Node* n) {
 }
 RE_HOOK(0x53bfe0, list_next_wrap, "8b 44 24 08 85 c0 74 18");
 
-// Aushängen und freigeben.
+// Aushängen und freigeben, Rückgabe von heap_free.
 // FUNCTION: STTA 0x53c010
-void __cdecl list_delete(Node* n) {
+int __cdecl list_delete(Node* n) {
     l::unlink(n);
-    heap_free(n);
+    return heap_free(n);
 }
 RE_HOOK(0x53c010, list_delete, "8b 44 24 04 50 8b 08 8b 50 04");
 
