@@ -57,7 +57,7 @@ pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nac
 
 ## Rezept: eine Funktion nachbauen
 
-1. Auswahl: `progress/nvidia-StarshipTroopers-functions.csv` (Adresse, Byte, Name, Aufrufer). Subsystemweise vorgehen, Blätter (Funktionen ohne nicht nachgebaute Aufrufe) zuerst.
+1. Auswahl: `progress/nvidia-StarshipTroopers-functions.csv` (Adresse, Byte, Name, Aufrufer, aufgerufene Funktionen). Subsystemweise vorgehen, Blätter (Funktionen ohne nicht nachgebaute Aufrufe) zuerst: `uv run --no-project python -I tools/progress.py --blaetter 30` zeigt sie, zuerst die mit den meisten nachgebauten Aufrufern.
 2. Lesen: `uv run --no-project python -I ghidra/dump.py callees:0xADRESSE` (Disassembly, Decompilat, Aufrufer, Callees; Ausgabe auch in `work/dump.txt`). Strings im `.data` per Disassembly-Kommentar oder Ghidra.
 3. Schreiben in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADRESSE`, Funktion mit identischer Aufrufkonvention, `RE_HOOK(0xADRESSE, name, "erste 6 bis 12 Bytes")`. Originale Helfer als `auto* const name = re::orig<Signatur>(0x...)`, Globals als `T& g_name = re::global<T>(0x...)`, damit `tools/progress.py` die Namen findet.
 4. Prüfen: Build, `re_tests`, `tools/run.ps1` (Log: "ersetzt", Spiel kommt bis zum betroffenen Bildschirm), Gegenprobe mit `-Off <name>`. Reine Rechenlogik in einen Header und in `tests/tests.cpp` testen.

@@ -82,6 +82,29 @@ def load_fid(path: Path) -> set[int]:
     return {int(line.split()[1], 16) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
+def leaves(funcs: dict[int, dict], done: set[int], fid: set[int]) -> list[tuple[int, int, int]]:
+    """(adresse, nachgebaute Aufrufer, Byte) aller offenen Funktionen, deren Callees schon erledigt sind."""
+    calls = {a: [int(c, 16) for c in (r.get("ruft") or "").split()] for a, r in funcs.items()}
+    ok = done | fid | {a for a, r in funcs.items() if r["thunk"] == "1"}
+    callers: dict[int, int] = {}
+    for a in done:
+        for c in calls.get(a, []):
+            callers[c] = callers.get(c, 0) + 1
+    out = [(a, callers.get(a, 0), int(r["bytes"])) for a, r in funcs.items()
+           if a not in ok and all(c in ok or c == a for c in calls[a])]
+    return sorted(out, key=lambda t: (-t[1], t[2]))
+
+
+def print_leaves(funcs: dict[int, dict], done: set[int], fid: set[int], n: int) -> None:
+    if not any(r.get("ruft") is not None for r in funcs.values()):
+        print("CSV ohne Spalte 'ruft': erst ghidra/inventory.py laufen lassen")
+        return
+    found = leaves(funcs, done, fid)
+    print(f"{len(found)} Blattkandidaten, die ersten {min(n, len(found))} (Adresse, nachgebaute Aufrufer, Byte, Name):")
+    for a, c, b in found[:n]:
+        print(f"0x{a:06x} {c:3d} {b:5d} {funcs[a]['name']}")
+
+
 def pct(a: float, b: float) -> str:
     return f"{100 * a / b:.2f} %" if b else "-"
 
@@ -90,6 +113,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stand", default="nvidia")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--blaetter", type=int, metavar="N",
+                    help="nur die N besten Blattkandidaten zeigen (alle Callees nachgebaut, CRT oder Thunk), "
+                         "zuerst die mit den meisten nachgebauten Aufrufern")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -119,6 +145,9 @@ def main() -> int:
     print(summary)
     if args.check:
         return 1 if problems else 0
+    if args.blaetter:
+        print_leaves(funcs, {n.addr for n in done}, fid, args.blaetter)
+        return 0
 
     sym = REPO / "symbols" / f"{args.stand}-StarshipTroopers-code.txt"
     sym.write_text("".join(f"{n.name} 0x{n.addr:08x} {n.kind}\n" for n in names), encoding="utf-8", newline="\n")
