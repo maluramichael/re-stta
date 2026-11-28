@@ -33,6 +33,15 @@ Genutzte, noch originale Funktionen: `bt_log` `0x531e00` (schreibt nur, wenn `0x
 - Fehlende Zeilen werden zu leeren Strings, nicht zu `NULL`: Der INI-Leser liefert für fehlende Schlüssel den Standardwert (leerer String), `locale_store_line` speichert ihn (laut stta-community-patch/docs/patches.md, den INI-Leser selbst haben wir noch nicht nachgebaut). Ab Zeile 1002 stehen darum leere Strings (Ursache der fehlenden Menütexte, Fix im Community-Patch).
 - Die Log-Zeile von `locale_set_language` endet ohne Zeilenumbruch und erwähnt eine Tastaturbelegung, die diese Funktion nicht ändert. Vermutung, nicht verifiziert: Der Aufrufer `0x401a70` stellt danach die Tastatur um.
 
+## Text-Fix (ABWEICHUNG, #3096)
+
+Die englische CD-Datei endet bei `line1001`, die Nvidia-Exe hat 1104 Zeilen fest eingebaut und fragt Texte bis 1103 ab. Ohne Fix bleibt unter anderem das Optionsmenü unbeschriftet. Ursache und Herleitung der Texte: `stta-community-patch/docs/fix-menuetexte.md` (gelesen, nichts übernommen außer der Methode).
+
+- Die fehlenden Texte stehen als Literale in den älteren Exes: Zeilen 1004 bis 1054 in 1.0, 1055 bis 1077 in 1.1. Im Repo steht nur die Zuordnung Zeile → (Stand, Adresse des Literals) in `tools/locale_extra_map.txt` (74 Zeilen), keine Spieltexte.
+- `tools/gen_locale_extra.py` liest über diese Adressen die Texte aus den Exes (`stta-community-patch/work/v1.0`, `v1.1`) und schreibt `stta-re-locale.txt` (Format `lineN=Text`) in den Spielordner. Die Zuordnung wurde mit `--map` erzeugt: Jedes Literal der Liste des Community-Patches in seiner Exe gesucht; die ausgelesenen Texte stimmen mit dieser Liste überein (geprüft 28.11.2026).
+- `locale_get_string` `0x401730` (`src/re/game/locale.cpp`): Ist eine Zeile ab 1002 leer oder `NULL`, kommt der Text aus `stta-re-locale.txt` neben `stta-re.dll` (beim ersten Bedarf geladen, Log-Zeile "Text-Fix: N Zeilen"). Steht in `localedata` Text, hat er Vorrang. Fehlt die Datei, verhält sich alles wie im Original.
+- Geprüft im Spiel: Klick ins Optionsmenü (`STTA_RE_CLICK=554,445,400`), Rahmen und Einstellungen sind beschriftet. Gegenprobe mit `STTA_RE_OFF=locale_get_string`: unbeschriftet.
+
 ## Offen
 
 - `ini_read_section` `0x403820` und der Aufrufer `0x401a70`/`0x401700` (Sprachwahl aus der Registry) nachbauen.

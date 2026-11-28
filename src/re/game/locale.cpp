@@ -2,7 +2,13 @@
 // Beleg: Disassembly per ghidra/dump.py, Ablauf beschrieben in docs/locale.md.
 #include "re.h"
 
+#include <windows.h>
+
+#include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -53,10 +59,46 @@ LocaleEntry* __cdecl locale_current() {
 }
 RE_HOOK(0x4017d0, locale_current, "e8 db ff ff ff 50 e8 e5 ff ff ff");
 
-// Ohne Bereichsprüfung wie im Original: Zeilen ab 1002 sind mit der CD-Datei leere Strings.
+namespace {
+// Texte für die Zeilen, die in der englischen CD-Datei fehlen (ab 1002). Erzeugt von tools/gen_locale_extra.py
+// aus den Literalen der Exes 1.0/1.1 als stta-re-locale.txt neben stta-re.dll. Fehlt die Datei, bleibt alles leer
+// wie im Original.
+constexpr int kExtraFirst = 1002;
+std::vector<std::string> load_extra_lines() {
+    std::vector<std::string> lines;
+    char path[MAX_PATH];
+    HMODULE self = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCSTR>(&load_extra_lines), &self);
+    DWORD n = GetModuleFileNameA(self, path, MAX_PATH);
+    char* slash = std::strrchr(path, '\\');
+    if (!n || !slash) return lines;
+    strcpy_s(slash + 1, path + MAX_PATH - (slash + 1), "stta-re-locale.txt");
+    std::ifstream in(path, std::ios::binary);
+    for (std::string l; std::getline(in, l);) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        int line = 0, used = 0;
+        if (sscanf_s(l.c_str(), "line%d=%n", &line, &used) != 1 || !used || line < kExtraFirst) continue;
+        if (lines.size() <= static_cast<size_t>(line - kExtraFirst)) lines.resize(line - kExtraFirst + 1);
+        lines[line - kExtraFirst] = l.substr(used);
+    }
+    re::log("Text-Fix: %d Zeilen aus %s\n", static_cast<int>(lines.size()), path);
+    return lines;
+}
+}  // namespace
+
+// Ohne Bereichsprüfung wie im Original. ABWEICHUNG: Ist eine Zeile ab 1002 leer (englische CD-Datei endet bei 1001,
+// die Exe fragt bis 1103 ab, Optionsmenü ohne Beschriftung), kommt der Text aus stta-re-locale.txt. Steht in der
+// localedata-Datei Text, hat er Vorrang.
 // FUNCTION: STTA 0x401730
 const char* __cdecl locale_get_string(int line) {
-    return locale_current()->lines[line];
+    const char* s = locale_current()->lines[line];
+    if (line >= kExtraFirst && (!s || !*s)) {
+        static const std::vector<std::string> extra = load_extra_lines();
+        const size_t i = static_cast<size_t>(line - kExtraFirst);
+        if (i < extra.size() && !extra[i].empty()) return extra[i].c_str();
+    }
+    return s;
 }
 RE_HOOK(0x401730, locale_get_string, "e8 9b 00 00 00 8b 40 0c");
 
