@@ -154,3 +154,7 @@ Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` m
 Ausgelassen: CRT (`0x54d000` aufwärts), `0x54cc50` (springt aus der Funktion heraus nach `0x54cc59`).
 
 Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 314 Ersetzungen und mit `-Off` der 83 (231). Bei 95 s gleiche Lage und Kamera; im ersten Lauf mit allen stand der Trooper in einer Leerlauf-Pose, im zweiten Lauf wie in der Gegenprobe (Leerlauf-Animationen laufen nicht in jedem Lauf gleich).
+
+Zweite Runde (17 bis 23 Byte, ebenfalls `small.cpp`, #3168): 45 Funktionen derselben Art, dazu `locale_text_1b1/1a7/1bc/1c6` (`locale_get_string_offset` mit fester Basis), `driver_unload` `0x531b50` (`FreeLibrary`, 1), `sound_buffer_get` `0x4f4f20` (`0x5ba06c` nur bei Ton an), `sound_set_window` `0x4f57f0` (`FSOUND_SetHWND` mit dem Hauptfenster), `sound_memory_stats` `0x4f5880` (`FSOUND_Memory_GetStats`), `main_window_has_capture` `0x533b40`, `highest_bit` `0x49b7b0` (Index des höchsten Bits, -1 für 0), `vec4_negate` `0x53cf90`, `receiver_block_1`/`receiver_unblock_1` (`0x538350`, `0x5383a0`, immer 1), `global_5b851c_prev` `0x4f1580` und `global_5b851c_below_limit` `0x4f15a0` (Gegenstück zu `global_5b851c_next`, Grenze `0x5b8520`).
+
+Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 359 Ersetzungen und mit `-Off` der 45 (314), gleiche Szene bei 95 s.
