@@ -7,3 +7,8 @@
 .local/
 ghidra/*.rep/
 ghidra/*.gpr
+*.gpr
+*.rep/
+*.lock
+*.lock~
+__pycache__/
