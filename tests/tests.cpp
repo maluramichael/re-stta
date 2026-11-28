@@ -1,8 +1,10 @@
 // Tests ohne Spiel: Hook-Hilfen und überlauffeste Taktrechnung. Lauf: ctest oder build/Release/re_tests.exe
 #include "re.h"
+#include "../src/re/game/heap.h"
 #include "../src/re/game/tsc.h"
 
 #include <cstdio>
+#include <cstring>
 
 static int g_fail = 0;
 #define CHECK(c)                                                  \
@@ -38,6 +40,33 @@ int main() {
     CHECK(re::tsc_rate(1, 10'000'000, 0) == 0);
     // Rest-Multiplikation läuft über, double-Zweig
     CHECK(re::tsc_rate(0xFFFFFFFFull, 0xFFFFFFFFFFull, 0x1FFFFFFFFull) == 0xFFFFFFFFu);
+
+    // Pool-Allokator: anlegen, teilen, in jeder Reihenfolge verschmelzen
+    {
+        alignas(4) static uint8_t mem[4096 + 3];
+        namespace h = re::heap;
+        h::Pool* pool = h::init(mem + 1, 4096, "Test");  // unausgerichteter Start wird ausgerichtet
+        CHECK(pool && reinterpret_cast<uintptr_t>(pool) % 4 == 0 && std::strcmp(pool->name, "Test") == 0);
+        const uint32_t whole = pool->total - 0x68;
+        CHECK(pool->free == &pool->first && pool->first.size == whole);
+        CHECK(h::alloc(pool, 0, 0) == nullptr);
+        CHECK(h::alloc(pool, whole + 1, 0) == nullptr);
+        void* a = h::alloc(pool, 10, 2);  // auf 12 gerundet, Kennung 2
+        void* blk = h::alloc(pool, 100, 0);
+        void* c = h::alloc(pool, 200, 0);
+        CHECK(a && blk && c && static_cast<uint8_t*>(blk) == static_cast<uint8_t*>(a) + 12 + 0x10);
+        CHECK(h::at(a, static_cast<uint32_t>(-0x10))->size == (12u | 2 | 1));
+        CHECK(h::at(a, static_cast<uint32_t>(-0x10))->next == pool);
+        CHECK(h::free(static_cast<uint8_t*>(blk) + 1) == 0 && h::free(nullptr) == 0);
+        CHECK(h::free(blk) == 1);                                   // Mitte: neuer Freiblock
+        CHECK(h::alloc(pool, 100, 0) == blk);                       // First Fit nimmt ihn wieder
+        CHECK(h::free(blk) == 1 && h::free(a) == 1);                // a verschmilzt mit b
+        CHECK(h::free(c) == 1);                                   // c verschmilzt mit a+b und dem Rest
+        CHECK(pool->free && pool->free->size == whole && pool->free->next == nullptr);
+        void* d = h::alloc(pool, whole, 0);                       // passt genau, kein Teilen
+        CHECK(d && pool->free == nullptr && h::alloc(pool, 4, 0) == nullptr);
+        CHECK(h::free(d) == 1 && pool->free->size == whole);
+    }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);
     return g_fail ? 1 : 0;

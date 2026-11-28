@@ -1,6 +1,6 @@
 // Gibt für Funktionen Disassembly und Decompilat aus: Werkzeug zum Nachbauen einzelner Funktionen.
-// Argumente: <out.txt> <adresse>... (0x-Hex, Adresse irgendwo in der Funktion), oder "callees=0x..." für
-// die Funktion samt ihren direkt aufgerufenen Funktionen.
+// Argumente: <out.txt> <adresse>... (0x-Hex, Adresse irgendwo in der Funktion), "callees:0x..." für
+// die Funktion samt ihren direkt aufgerufenen Funktionen, "refs:0x..." für alle Querverweise auf eine Adresse.
 // Aufruf über ghidra/dump.py, das analyzeHeadless -process -readOnly auf work/ghidra/re-stta startet.
 //@category re-stta
 import ghidra.app.decompiler.DecompInterface;
@@ -17,8 +17,20 @@ public class DumpFunctions extends GhidraScript {
     public void run() throws Exception {
         String[] args = getScriptArgs();
         LinkedHashSet<Function> todo = new LinkedHashSet<>();
+        StringBuilder refsOut = new StringBuilder();
         for (int i = 1; i < args.length; i++) {
-            boolean withCallees = args[i].startsWith("callees=");
+            if (args[i].startsWith("refs:")) {
+                // Querverweise auf eine Adresse (Global oder Funktion): Stelle, Funktion, Art
+                Address t = toAddr(args[i].substring(5));
+                refsOut.append("==== Referenzen auf ").append(t).append('\n');
+                for (Reference r : getReferencesTo(t)) {
+                    Function f = getFunctionContaining(r.getFromAddress());
+                    refsOut.append("  ").append(r.getFromAddress()).append("  ").append(r.getReferenceType())
+                            .append("  ").append(f == null ? "-" : f.getName() + "@0x" + f.getEntryPoint()).append('\n');
+                }
+                continue;
+            }
+            boolean withCallees = args[i].startsWith("callees:");
             Address a = toAddr(withCallees ? args[i].substring(8) : args[i]);
             Function f = a == null ? null : getFunctionContaining(a);
             if (f == null) { printerr("keine Funktion bei " + args[i]); continue; }
@@ -29,6 +41,7 @@ public class DumpFunctions extends GhidraScript {
         dec.openProgram(currentProgram);
         Listing listing = currentProgram.getListing();
         try (PrintWriter w = new PrintWriter(args[0], "UTF-8")) {
+            w.print(refsOut);
             for (Function f : todo) {
                 w.println("==== " + f.getName() + " @ 0x" + f.getEntryPoint() + "  " + f.getBody().getNumAddresses()
                         + " Byte  " + f.getCallingConventionName() + "  " + f.getSignature().getPrototypeString());
