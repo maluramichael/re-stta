@@ -1,10 +1,13 @@
 drive_list_next 0x00401000 f
 install_option_read 0x00401030 f
+install_option_cdtexture 0x004010f0 f
 install_option_cdvideo 0x00401160 f
 install_option_cdsound 0x004011d0 f
 install_option_cdmusic 0x00401240 f
 cd_check 0x004012b0 f
 cd_missing_message 0x004013c0 f
+driver_open 0x004013e0 f
+driver_enumerate 0x00401500 f
 locale_get_string 0x00401730 f
 locale_get_string_offset 0x00401740 f
 locale_set_language 0x00401760 f
@@ -21,6 +24,7 @@ create_main_window 0x00401fe0 f
 game_shutdown 0x00402100 f
 main_wndproc 0x004021b0 f
 game_frame 0x00402240 f
+display_get 0x00402450 f
 renderer_table 0x00402460 f
 options_read 0x00402f90 f
 options_get 0x00402fd0 f
@@ -34,6 +38,7 @@ sound_set_cd_path 0x004f4130 f
 music_set_cd_path 0x004f4150 f
 video_set_cd_path 0x0052d0b0 f
 registry_read_struct 0x005317f0 f
+driver_load 0x00531a30 f
 bt_log 0x00531e00 f
 bt_message 0x00531e60 f
 bt_fatal 0x00531f30 f
@@ -102,9 +107,13 @@ g_cd_check_skip 0x005b1770 l
 g_cd_sound 0x005b1774 l
 g_cd_music 0x005b1778 l
 g_cd_video 0x005b177c l
+g_cd_texture 0x005b1780 l
 g_cd_found 0x005b1784 l
 g_cd_root 0x005b1788 l
+g_terrain_render 0x005b1890 l
+g_terrain_render_setup 0x005b1894 l
 g_locale_index 0x005b18a0 l
+g_display 0x005b18a4 l
 g_no_movies 0x005b1b28 l
 g_ini_max 0x005b1b2c l
 g_ini_line 0x005b1ba8 l
