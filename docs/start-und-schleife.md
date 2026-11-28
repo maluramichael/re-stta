@@ -63,8 +63,21 @@ Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.ps
 - `main_wndproc` `0x4021b0` (Ghidra hatte dort keine Funktion, per `ImportSymbols` angelegt): `WM_DESTROY` → `PostQuitMessage(0)`; `WM_ACTIVATE` → aktiv: `SetCursor(nullptr)`, `app_set_active(1)`, sonst `app_set_active(0)`, dann `DefWindowProcA`; `WM_PAINT` → nur `BeginPaint`/`EndPaint`. `WM_CLOSE` geht an `DefWindowProcA`, das zerstört das Fenster, `WM_QUIT` beendet die Hauptschleife.
 - Getter/Setter: `set_instance`/`get_instance` `0x533ac0`/`0x533ad0` (`0x5bc838`), `set_main_window`/`get_main_window` `0x533ae0`/`0x533af0` (`0x5bc83c`), `app_set_active` `0x533b00` (`0x5ac968`, gibt den alten Wert zurück).
 
+## CD und Install-Optionen (nachgebaut, `src/re/game/cd.cpp`)
+
+- `cd_check` `0x4012b0`: alle Laufwerke aus `GetLogicalDriveStringsA` (Iterator `drive_list_next` `0x401000`), Treffer bei `DRIVE_CDROM` mit Volume-Label `"Troopers"` (ohne Groß-/Kleinschreibung); Wurzel nach `g_cd_root` `0x5b1788` (260 Byte), Ergebnis nach `0x5b1784`. Bei mehreren passenden Laufwerken gewinnt das letzte.
+- `cd_missing_message` `0x4013c0`: MessageBox "Please insert Starship Troopers CD and retry" / "Failed to find Starship Troopers CD".
+- `install_option_read(name)` `0x401030`: DWORD aus `HKLM\software\BTS\InstallOptions` (Schlüssel wird mit `RegCreateKeyExA` angelegt, Zugriff `0x2001f`), Ergebnis `!= 0`.
+- `install_option_cdvideo` `0x401160`, `..._cdsound` `0x4011d0`, `..._cdmusic` `0x401240`: Ist die Option gesetzt und `g_cd_check_skip` 0, Merker setzen (`0x5b177c`, `0x5b1774`, `0x5b1778`); ist der Merker gesetzt, `_makepath(pfad, g_cd_root, "\\")` an `0x52d0b0` (Video), `0x4f4130` (Ton), `0x4f4150` (Musik).
+- Nicht geprüft: der Pfad ohne CD. Auf beast hängt ein zweites Abbild mit Label "Troopers" einer anderen Session (`F:`), der Gegentest fand darum immer eine CD.
+
+## Optionen (nachgebaut, `src/re/game/options.cpp`)
+
+- `options_read(opts)` `0x402f90`: Registry-Struktur `"Options"` mit `0x3c` Byte über `0x5317f0`; scheitert das oder die Prüfung `0x403a00(0x55c2f8, opts)`, dann `0x402f10(opts)` (vermutlich Standardwerte) und `0x402f70(opts)`.
+- `options_apply(opts)` `0x402fe0`: `+0x24 == 0` → nur Software-Ton (`0x5baf30`; der Startschalter `soundsoftwareonly` setzt danach zusätzlich 1); `+0x2c`, `+0x30`, `+0x34` an `0x4f5620`, `0x4f56a0`, `0x4f5770` (vermutlich Lautstärken).
+
 ## Offen
 
 - Die Phasen von `game_frame` benennen und nachbauen (`0x533d10`, `0x537790`, `0x5377d0`, `0x5376d0`, `0x536ad0` ... `0x5361e0`), System-Verwaltung `0x5348c0`/`0x534bc0`, Profiler `0x533fe0`/`0x534a80`/`0x534ab0`/`0x534c10`.
-- `cd_check` `0x4012b0`, `cd_missing_message` `0x4013c0`, Install-Optionen `0x401160`/`0x4011d0`/`0x401240`, `options_read` `0x402f90`, `0x402fe0` (Optionen anwenden?) und Layout der Optionsstruktur `0x5b18b0`.
+- Layout der Optionsstruktur `0x5b18b0` (0x3c Byte), `0x5317f0` (Registry-Struktur lesen), `0x402f10`/`0x402f70`.
 - Wer setzt `0x5b1770` (Start ohne CD)?

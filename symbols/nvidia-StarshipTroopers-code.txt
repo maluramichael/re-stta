@@ -1,3 +1,5 @@
+drive_list_next 0x00401000 f
+install_option_read 0x00401030 f
 install_option_cdvideo 0x00401160 f
 install_option_cdsound 0x004011d0 f
 install_option_cdmusic 0x00401240 f
@@ -22,11 +24,16 @@ game_frame 0x00402240 f
 renderer_table 0x00402460 f
 options_read 0x00402f90 f
 options_get 0x00402fd0 f
+options_apply 0x00402fe0 f
 ini_read_section 0x00403820 f
 build_date 0x00404290 f
 build_time 0x004042a0 f
 build_type 0x004042b0 f
 build_version 0x004042c0 f
+sound_set_cd_path 0x004f4130 f
+music_set_cd_path 0x004f4150 f
+video_set_cd_path 0x0052d0b0 f
+registry_read_struct 0x005317f0 f
 bt_log 0x00531e00 f
 bt_message 0x00531e60 f
 bt_fatal 0x00531f30 f
@@ -75,6 +82,11 @@ g_locale_table 0x005ac3d0 l
 g_input_exclusive 0x005ac65c l
 g_app_active 0x005ac968 l
 g_cd_check_skip 0x005b1770 l
+g_cd_sound 0x005b1774 l
+g_cd_music 0x005b1778 l
+g_cd_video 0x005b177c l
+g_cd_found 0x005b1784 l
+g_cd_root 0x005b1788 l
 g_locale_index 0x005b18a0 l
 g_no_movies 0x005b1b28 l
 g_ini_max 0x005b1b2c l
