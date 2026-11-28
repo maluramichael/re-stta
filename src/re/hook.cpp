@@ -1,0 +1,87 @@
+#include "re.h"
+
+#include <windows.h>
+
+#include <cstring>
+
+namespace re {
+
+std::vector<Hook>& hooks() {
+    static std::vector<Hook> list;  // Funktions-Static: unabhängig von der Init-Reihenfolge der Übersetzungseinheiten
+    return list;
+}
+
+int register_hook(uint32_t addr, void* fn, const char* name, const char* expect) {
+    hooks().push_back({addr, fn, name, expect});
+    return static_cast<int>(hooks().size());
+}
+
+static int hexval(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+bool parse_hex(std::string_view text, std::vector<uint8_t>& out) {
+    out.clear();
+    int hi = -1;
+    for (char c : text) {
+        if (c == ' ') continue;
+        int v = hexval(c);
+        if (v < 0) return false;
+        if (hi < 0) {
+            hi = v;
+        } else {
+            out.push_back(static_cast<uint8_t>(hi << 4 | v));
+            hi = -1;
+        }
+    }
+    return hi < 0;
+}
+
+bool listed(std::string_view list, std::string_view name) {
+    while (!list.empty()) {
+        size_t comma = list.find(',');
+        std::string_view item = list.substr(0, comma);
+        if (item == "all" || item == name) return true;
+        if (comma == std::string_view::npos) break;
+        list.remove_prefix(comma + 1);
+    }
+    return false;
+}
+
+int install_all(std::string_view disabled) {
+    int ok = 0;
+    std::vector<uint8_t> want;
+    for (const Hook& h : hooks()) {
+        auto* target = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(h.addr));
+        if (listed(disabled, h.name)) {
+            log("aus    0x%06x %s (STTA_RE_OFF)\n", h.addr, h.name);
+            continue;
+        }
+        if (!parse_hex(h.expect, want) || want.size() < 5) {
+            log("FEHLER 0x%06x %s: erwartete Bytes ungültig oder kürzer als 5\n", h.addr, h.name);
+            continue;
+        }
+        if (std::memcmp(target, want.data(), want.size()) != 0) {
+            log("FEHLER 0x%06x %s: Bytes am Original stimmen nicht, Original bleibt aktiv\n", h.addr, h.name);
+            continue;
+        }
+        DWORD old = 0;
+        if (!VirtualProtect(target, 5, PAGE_EXECUTE_READWRITE, &old)) {
+            log("FEHLER 0x%06x %s: VirtualProtect %lu\n", h.addr, h.name, GetLastError());
+            continue;
+        }
+        int32_t rel = static_cast<int32_t>(reinterpret_cast<uintptr_t>(h.fn) - (h.addr + 5));
+        target[0] = 0xE9;
+        std::memcpy(target + 1, &rel, 4);
+        VirtualProtect(target, 5, old, &old);
+        FlushInstructionCache(GetCurrentProcess(), target, 5);
+        log("ersetzt 0x%06x %s\n", h.addr, h.name);
+        ++ok;
+    }
+    return ok;
+}
+
+}  // namespace re
