@@ -84,6 +84,7 @@ get_main_window 0x00533af0 f
 app_set_active 0x00533b00 f
 app_is_active 0x00533b10 f
 set_working_directory 0x00533b60 f
+time_now 0x00533ef0 f
 frame_time_ms 0x00533f30 f
 app_quit_requested 0x00533f70 f
 fpu_set_render_mode 0x00533f80 f
@@ -107,12 +108,20 @@ object_phase_c 0x00536c70 f
 objects_phase_c 0x00536d20 f
 object_phase_b 0x00537010 f
 objects_phase_b 0x00537040 f
+timer_delete 0x00537560 f
+timers_update 0x005376d0 f
 time_update 0x00537790 f
+message_deliver 0x00537db0 f
+message_queue_flush 0x00537f60 f
 input_dispatch 0x005381c0 f
 list_init 0x0053bf30 f
 list_next 0x0053bf90 f
 list_remove 0x0053c030 f
+list_push_back 0x0053c0e0 f
+list_pop_front 0x0053c120 f
 list_first 0x0053c140 f
+list_is_empty 0x0053c1a0 f
+list_append_all 0x0053c1b0 f
 engine_noop 0x0053f5c0 f
 dierr_string 0x0054ce20 f
 crt_fclose 0x0054d5fe f
@@ -175,6 +184,8 @@ g_frame_seconds 0x005bca48 l
 g_main_heap 0x00869d3c l
 g_time_scale 0x00869d50 l
 g_objects 0x00869d58 l
+g_message_queue 0x00869f20 l
+g_timers 0x00869f2c l
 g_time_total_hi 0x00869f40 l
 g_time_total_lo 0x00869f4c l
 g_time_now 0x00869f54 l
