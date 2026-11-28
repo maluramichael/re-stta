@@ -65,7 +65,7 @@ struct RenderCallback {
 struct View {
     Node link;
     uint8_t pad0[8];
-    int draw_a, draw_b;  // +0x10, +0x14: gehen an view_draw
+    float draw_a, draw_b;  // +0x10, +0x14: gehen an view_draw (Clip-Rechteck rechts unten)
     uint8_t pad1[0x3c - 0x18];
     uint32_t flags;    // +0x3c Bit 2: aus, Bit 8: Zeiger weiterschalten, Bit 9: zeichnen
     Node callbacks;    // +0x40
@@ -77,8 +77,46 @@ struct View {
 static_assert(offsetof(View, flags) == 0x3c && offsetof(View, scene) == 0x48 && offsetof(View, cursor_list) == 0x68);
 static_assert(offsetof(RenderCallback, data) == 0x14);
 void*& g_views = re::global<void*>(0x869f50);
-auto* const view_draw = re::orig<void __cdecl(void* scene, int, int, int a, int b, int, int)>(0x5363c0);
 auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
+
+// Szenenknoten für view_draw (Ausschnitt)
+struct SceneNode {
+    Node link;
+    uint8_t pad0[8];
+    uint8_t bounds[0x10];  // +0x10 geht an sub_536130
+    float x, y;            // +0x20, +0x24 Lage relativ zum Elternknoten
+    uint8_t pad1[0x34 - 0x28];
+    uint32_t flags;        // +0x34 Bit 2: ausgeblendet
+    Node callbacks;        // +0x38 wie RenderCallback, aber fn(knoten, &zustand, daten)
+    Node children;         // +0x40
+    uint8_t pad2[4];
+    int skip_frames;       // +0x4c > 0: diesen Frame nur herunterzählen
+    uint8_t* renderer;     // +0x50 Zeichenobjekt: +0x50 Zustand holen, +0x54 nach den Rückrufen, +0x74 Tabelle
+};
+static_assert(offsetof(SceneNode, x) == 0x20 && offsetof(SceneNode, flags) == 0x34 &&
+              offsetof(SceneNode, skip_frames) == 0x4c && offsetof(SceneNode, renderer) == 0x50);
+struct NodeDrawState {  // 0x34 Byte, vom Zeichenobjekt per Wert geliefert
+    uint8_t pad[0x2c];
+    uint32_t flags;  // +0x2c Bit 0: Rückrufe ausführen
+    uint8_t pad2[4];
+};
+static_assert(sizeof(NodeDrawState) == 0x34);
+// Clip: Rechteck (x0, y0, x1, y1) gegen die Grenzen des Knotens schneiden, Ergebnis nach out, 0 = leer
+auto* const sub_536130 = re::orig<int __cdecl(const float* rect, void* bounds, float* out)>(0x536130);
+using GetState = NodeDrawState* __cdecl(NodeDrawState* ret, SceneNode* n, const float* clip, const float* offset);
+using NodeHook = void __cdecl(SceneNode* n, NodeDrawState* state);
+using StateCallback = int __cdecl(SceneNode* n, NodeDrawState* state, int* data);
+
+// Funktion i (Byte-Offset) der Tabelle des Zeichenobjekts: *( *(obj+0x74) + 8 ) zeigt auf die Tabelle
+void renderer_call(uint8_t* r, int offset) {
+    uint8_t* table = *reinterpret_cast<uint8_t**>(*reinterpret_cast<uint8_t**>(r + 0x74) + 8);
+    (*reinterpret_cast<void(__cdecl**)(void*)>(table + offset))(r);
+}
+}  // namespace
+
+void __cdecl view_draw(Node* list, float x0, float y0, float x1, float y1, float ox, float oy);
+
+namespace {
 
 // Callback mit gehaltenen Daten aufrufen; fällt der Zähler danach auf 0, werden die Daten freigegeben.
 int run_callback(View* v, RenderCallback* cb) {
@@ -244,14 +282,14 @@ void __cdecl views_render() {
     auto* views = static_cast<Node*>(g_views);
     for (Node* n = l::first(views); n; n = l::next(views, n)) {
         auto* v = reinterpret_cast<View*>(n);
-        const int a = v->draw_a, b = v->draw_b;
+        const float a = v->draw_a, b = v->draw_b;
         if (!(v->flags & 4) && (v->flags & 0x200)) {
             Node* c = l::first(&v->callbacks);
             for (; c && !(reinterpret_cast<RenderCallback*>(c)->order & 0x80000000u); c = l::next(&v->callbacks, c)) {
                 auto* cb = reinterpret_cast<RenderCallback*>(c);
                 if (cb->enabled && run_callback(v, cb) != 1) return;
             }
-            view_draw(v->scene, 0, 0, a, b, 0, 0);
+            view_draw(reinterpret_cast<Node*>(v->scene), 0.0f, 0.0f, a, b, 0.0f, 0.0f);
             for (; c; c = l::next(&v->callbacks, c)) {
                 auto* cb = reinterpret_cast<RenderCallback*>(c);
                 if (cb->enabled && run_callback(v, cb) != 1) return;
@@ -271,3 +309,51 @@ float __cdecl frame_start_seconds() {
     return static_cast<float>(static_cast<double>(g_frame_start_ms) * static_cast<double>(0.001f));
 }
 RE_HOOK(0x533ec0, frame_start_seconds, "83 ec 08 a1 10 c3 5b 00");
+
+// Szenenbaum einer Ansicht zeichnen (rekursiv). Je Knoten: Clip-Rechteck und Versatz in Knotenkoordinaten
+// (Rechteck minus Lage, Versatz plus Lage), gegen die Knotengrenzen schneiden (sub_536130). Nicht leer und nicht
+// ausgeblendet: Wartet der Knoten noch (+0x4c), nur herunterzählen. Sonst Zeichenzustand vom Zeichenobjekt holen;
+// ist dessen Bit 0 gesetzt, laufen die Rückrufe +0x38 (Daten wie bei views_render gehalten, nach jedem Tabelle
+// +0x44) und danach +0x54. Dann die Kinder +0x40 mit dem geschnittenen Rechteck. Zum Schluss immer Tabelle +0x48
+// und +0x4c des Zeichenobjekts. Rechteck und Versatz in float wie die FPU unter D3D7.
+// FUNCTION: STTA 0x5363c0
+void __cdecl view_draw(Node* list, float x0, float y0, float x1, float y1, float ox, float oy) {
+    namespace l = re::list;
+    for (Node* it = l::first(list); it; it = l::next(list, it)) {
+        auto* n = reinterpret_cast<SceneNode*>(it);
+        const float rect[4] = {x0 - n->x, y0 - n->y, x1 - n->x, y1 - n->y};
+        const float offset[2] = {ox + n->x, oy + n->y};
+        float clip[4];
+        if (sub_536130(rect, n->bounds, clip) && !(n->flags & 4)) {
+            if (n->skip_frames) {
+                --n->skip_frames;
+            } else {
+                uint8_t* r = n->renderer;
+                if (r && *reinterpret_cast<GetState**>(r + 0x50)) {
+                    NodeDrawState ret;
+                    NodeDrawState state = *(*reinterpret_cast<GetState**>(r + 0x50))(&ret, n, clip, offset);
+                    if (state.flags & 1) {
+                        for (Node* c = l::first(&n->callbacks); c; c = l::next(&n->callbacks, c)) {
+                            if (!*reinterpret_cast<int*>(reinterpret_cast<uint8_t*>(c) + 0x0c)) continue;
+                            int*& data = *reinterpret_cast<int**>(reinterpret_cast<uint8_t*>(c) + 0x14);
+                            if (data) ++data[0];
+                            (*reinterpret_cast<StateCallback**>(reinterpret_cast<uint8_t*>(c) + 0x10))(n, &state, data);
+                            if (int* d = data; d && --d[0] == 0) {
+                                heap_free(reinterpret_cast<void*>(static_cast<uintptr_t>(d[2])));
+                                heap_free(data);
+                                data = nullptr;
+                            }
+                            renderer_call(n->renderer, 0x44);
+                        }
+                        if (auto* after = *reinterpret_cast<NodeHook**>(n->renderer + 0x54)) after(n, &state);
+                    }
+                }
+                if (!l::empty(&n->children))
+                    view_draw(&n->children, clip[0], clip[1], clip[2], clip[3], offset[0], offset[1]);
+            }
+        }
+        renderer_call(n->renderer, 0x48);
+        renderer_call(n->renderer, 0x4c);
+    }
+}
+RE_HOOK(0x5363c0, view_draw, "8b 44 24 04 81 ec 90 00 00 00");

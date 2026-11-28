@@ -27,7 +27,17 @@ dt = `g_time_scale` `0x869d50` * `+0x64`, als float (FPU unter D3D7 mit 24 Bit, 
 
 Geprüft am 28.11.2026: Hauptmenü im Hintergrund-Modus und Klick ins Optionsmenü (mit Fokus), 125 von 125 Nachbauten, sauberes Ende.
 
+## Szenenbaum: `view_draw` `0x5363c0` (nachgebaut, `src/re/game/frame.cpp`)
+
+Aufruf aus `views_render` mit der Szenenliste der Ansicht (`ansicht + 0x48`), Rechteck `(0, 0, ansicht+0x10, ansicht+0x14)` und Versatz `(0, 0)`, alles float. Je Knoten der Liste:
+
+- Rechteck minus Knotenlage (`+0x20`, `+0x24`), Versatz plus Knotenlage; `0x536130(rechteck, knoten+0x10, &clip)` schneidet mit den Knotengrenzen, 0 = nichts sichtbar.
+- Sichtbar und nicht ausgeblendet (`+0x34` Bit 2): Ist `+0x4c` > 0, wird nur heruntergezählt. Sonst liefert das Zeichenobjekt `+0x50` über seine Funktion `+0x50(ret, knoten, clip, versatz)` einen Zeichenzustand von 0x34 Byte (per Wert). Bei Bit 0 in Zustand `+0x2c` laufen die Rückrufe der Liste `+0x38` (aktiv `+0xc`, Funktion `+0x10(knoten, &zustand, daten)`, Daten `+0x14` referenzgezählt), nach jedem Tabelle `+0x44` des Zeichenobjekts, danach dessen Funktion `+0x54(knoten, &zustand)`. Dann rekursiv die Kinder `+0x40` mit `clip` und dem neuen Versatz.
+- Immer am Ende: Tabelle `+0x48` und `+0x4c` des Zeichenobjekts (Tabelle = `*( *(objekt+0x74) + 8 )`), auch wenn nichts sichtbar war.
+
+Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` gleich groß (635037 Byte), 126 von 126.
+
 ## Offen
 
 - Unterfunktionen `0x5366e0`, `0x536680`, `0x537080`, `0x536fb0`, `0x536900`, `0x536bb0`.
-- `view_draw` `0x5363c0`, Profiler `0x534930`, `0x534960`, `0x534ae0`, `0x534af0`, `0x534c10`.
+- Clip `0x536130`, Profiler `0x534930`, `0x534960`, `0x534ae0`, `0x534af0`, `0x534c10`.

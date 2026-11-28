@@ -6,7 +6,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 125 | 3.63 % | 12747 | 1.56 % |
+| nachgebaut (`RE_HOOK`) | 126 | 3.66 % | 13264 | 1.62 % |
 | benannt (Code oder Ghidra) | 197 | 5.73 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
@@ -120,7 +120,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x534af0` | `profile_frame_end` | original | 206 | `src/re/game/frame.cpp` |
 | `0x534c10` | `profile_checkpoint` | original | 175 | `src/re/game/init.cpp` |
 | `0x5361e0` | `views_render` | nachgebaut | 471 | `src/re/game/frame.cpp` |
-| `0x5363c0` | `view_draw` | original | 517 | `src/re/game/frame.cpp` |
+| `0x5363c0` | `view_draw` | nachgebaut | 517 | `src/re/game/frame.cpp` |
 | `0x536630` | `set_time_scale` | nachgebaut | 66 | `src/re/game/frame.cpp` |
 | `0x536a00` | `object_phase_d` | nachgebaut | 66 | `src/re/game/objects.cpp` |
 | `0x536a50` | `objects_phase_d` | nachgebaut | 51 | `src/re/game/frame.cpp` |
