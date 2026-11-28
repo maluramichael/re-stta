@@ -82,9 +82,20 @@ Offsets relativ zum Tabellenanfang, abgeleitet aus den Stack-Offsets in `display
 - Terrain-Struktur: Die Exe übergibt sie an `SPPD_InitTerrain`. Im Nvidia-Stand ist sie um 4 Byte größer (Feld `0x1da4` = Knotenanzahl für die Bereichsprüfung), Nvidia-Exe und Nvidia-DLL gehören darum zusammen (stta-community-patch/docs/patches.md).
 - `tag_spw_dobjnode`: Parametertyp der sechs `SPPD_RenderNode*`-Exporte (Name aus den gemangelten Exporten), Layout offen.
 
-## Plan: eigene D3D.dll
+## Eigene D3D.dll
 
-1. Neues CMake-Ziel `d3d` (Ausgabe `D3D.dll`), das alle 74 Exporte des Originals anbietet. Zuerst als Weiterleitung an die umbenannte Original-DLL (`D3D_orig.dll`), damit das Spiel unverändert läuft.
+Stand 28.11.2026: Das CMake-Ziel `d3d` baut eine `D3D.dll` mit allen 74 Exporten des Originals, gleiche Namen und Ordinalzahlen (verglichen mit der Exporttabelle des Originals). Das Spiel läuft damit bis ins Hauptmenü und endet sauber, auch mit `STTA_D3D_OFF=all` (Gegenprobe).
+
+- **Eigene Exporte** stehen in `src/d3d/d3d.cpp` mit `// EXPORT: name`: `SPPD_GUID` (Datum, `{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}`), `SPPD_DriverInfo` (Text "Direct3D-DX7 (v1.000.00a)", im Original String-Ressource 1), `SPPD_GetRequirements` (fest `0x3bc`).
+- **Alle übrigen** sind Sprung-Thunks aus `src/d3d/forward.cpp`. Beim ersten Aufruf laden sie `D3D_orig.dll` (die umbenannte Original-DLL), lösen alle Zeiger auf und springen ins Original. Register und Stapel bleiben unberührt.
+- `tools/gen_d3d_def.py` erzeugt `d3d.def` und `forward.cpp` aus der Exporttabelle des Originals und den `// EXPORT`-Markern. Gründe für die Bauweise:
+  - Echte DEF-Weiterleitungen (`name=D3D_orig.name`) löst der x86-Linker für undekorierte Namen nicht auf (LNK2001, auch im Minimalbeispiel).
+  - Ein Alias auf gemangelte Namen wird in DEF-Datei und `/EXPORT` am `@` abgeschnitten. Die sechs `SPPD_RenderNode*`-Thunks haben deshalb ihre echte C++-Signatur (`void __cdecl f(tag_spw_dobjnode*, float*[, unsigned long])`).
+- Einrichtung: `pwsh tools/setup_d3d.ps1` prüft die Original-DLL im Testordner (SHA256), sichert sie als `D3D.dll.original` und legt sie als `D3D_orig.dll` ab. Die CMake-Installation bricht ab, wenn `D3D_orig.dll` fehlt.
+
+Nächste Schritte:
+
+1. Exporte nach und nach nachbauen, jeweils `// EXPORT: name` setzen und `tools/gen_d3d_def.py` laufen lassen.
 2. Exporte einzeln nachbauen und gegen das Original prüfen (umschaltbar wie `STTA_RE_OFF`). Reihenfolge: die Verwaltungsfunktionen (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_Configure`, `SPPD_GetDefaultMode`, `SPPD_GetRequirements`), dann Szene (`BeginScene`/`EndScene`/`Flush*`), Materialien und Texturen, zuletzt Terrain und Polygone.
 3. Danach Wechsel auf eine heutige Grafik-API; damit entfiele dgVoodoo. Unter dgVoodoo wird die Original-DLL verschoben geladen (`0x1340000` statt `0x10000000`). Für die eigene DLL ist das egal, für Hooks in die Original-DLL müsste man relativ zur Ladeadresse rechnen.
 

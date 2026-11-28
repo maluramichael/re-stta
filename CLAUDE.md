@@ -41,7 +41,9 @@ Details und Optionen: `--help` der Skripte. Danach `uv run --no-project python -
 ```sh
 cmake -S . -B build -G "Visual Studio 17 2022" -A Win32   # einmalig
 cmake --build build --config Release && build/Release/re_tests.exe
-cmake --install build --config Release                    # stta.exe + stta-re.dll nach D:/Games/stta/restta
+pwsh tools/setup_d3d.ps1                                  # einmalig: Original-D3D.dll als D3D_orig.dll sichern
+uv run --no-project python -I tools/gen_d3d_def.py        # nach jeder Änderung an // EXPORT in src/d3d
+cmake --install build --config Release                    # stta.exe, stta-re.dll, eigene D3D.dll nach D:/Games/stta/restta
 pwsh tools/run.ps1 -Name <name> -Shots '10,16'            # Spiel über stta.exe, Screenshots, Logs
 pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nachbauten aus
 ```

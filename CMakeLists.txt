@@ -32,3 +32,12 @@ enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
 
 install(TARGETS stta stta_re RUNTIME DESTINATION "${STTA_GAME_DIR}")
+
+# Eigene D3D.dll: nachgebaute Exporte in src/d3d, alle übrigen leitet d3d.def an D3D_orig.dll weiter
+# (tools/gen_d3d_def.py). Vor der Installation muss tools/setup_d3d.ps1 die Original-DLL als D3D_orig.dll sichern.
+add_library(d3d SHARED src/d3d/d3d.cpp src/d3d/forward.cpp src/d3d/d3d.def)
+set_target_properties(d3d PROPERTIES OUTPUT_NAME D3D)
+install(CODE "if(NOT EXISTS \"${STTA_GAME_DIR}/D3D_orig.dll\")
+  message(FATAL_ERROR \"D3D_orig.dll fehlt in ${STTA_GAME_DIR}: erst pwsh tools/setup_d3d.ps1\")
+endif()")
+install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")

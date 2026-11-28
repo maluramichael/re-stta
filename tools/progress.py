@@ -127,6 +127,14 @@ def main() -> int:
         f"| `0x{n.addr:06x}` | `{n.name}` | {n.status} | {funcs[n.addr]['bytes'] if n.addr in funcs else '-'} | `{n.file}` |"
         for n in names
     )
+    d3d_total = sum(1 for _ in open(REPO / "progress" / f"{args.stand}-D3D-functions.csv", encoding="utf-8")) - 1
+    d3d_own = sorted(
+        n
+        for src in (REPO / "src" / "d3d").glob("*.cpp")
+        for n in re.findall(r"^\s*//\s*EXPORT:\s*([A-Za-z_?][\w@?]*)", src.read_text(encoding="utf-8"), re.M)
+    )
+    d3d_def = REPO / "src" / "d3d" / "d3d.def"
+    d3d_exports = sum(1 for ln in d3d_def.read_text(encoding="utf-8").splitlines() if "@" in ln) if d3d_def.exists() else 0
     doc = f"""# Fortschritt (erzeugt von `tools/progress.py`, nicht von Hand ändern)
 
 Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.stand}-StarshipTroopers-functions.csv`
@@ -139,7 +147,7 @@ Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.s
 | benannt (Code oder Ghidra) | {len(named)} | {pct(len(named), total_n)} | | |
 | CRT laut Function ID | {len(fid)} | {pct(len(fid), total_n)} | {lib_b} | {pct(lib_b, total_b)} |
 
-`D3D.dll` ({sum(1 for _ in open(REPO / 'progress' / f'{args.stand}-D3D-functions.csv', encoding='utf-8')) - 1} Funktionen) ist noch nicht begonnen.
+`D3D.dll` ({d3d_total} Funktionen laut Ghidra): eigene DLL (`src/d3d`), {len(d3d_own)} von {d3d_exports} Exporten nachgebaut ({", ".join(f"`{n}`" for n in d3d_own)}), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
 
 ## Namen aus dem Code
 
