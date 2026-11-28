@@ -133,6 +133,14 @@ int main() {
         CHECK(m::clamp_velocity(n) == 1 && f(0x34) == 30);
     }
 
+    // Punkt mal Matrix (0x53c760): Zeilenvektor, Verschiebung in m[12..14], Ausgabe darf die Eingabe sein
+    {
+        float m[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 2, 0, 10, 20, 30, 1};
+        float v[3] = {1, 2, 3};
+        re::motion::vec3_transform(m, v, v);
+        CHECK(v[0] == 8 && v[1] == 21 && v[2] == 36);
+    }
+
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);
     return g_fail ? 1 : 0;
 }

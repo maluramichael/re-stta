@@ -111,10 +111,11 @@ void* create_device(const void* guid, int type, int size, const void* format, DW
 // "frame" linke Taste drücken, im nächsten loslassen. Für automatische Tests ohne echte Maus (tools/run.ps1).
 // Felder: 0x9f gedrückte Tasten, 0xa0 neu gedrückt, 0xa1 losgelassen (Bit 0 = links).
 // STTA_RE_CLICK=x,y,frame[;x,y,frame...]: Der Cursor steht auf dem nächsten noch ausstehenden Klick (nach dem
-// letzten bleibt er dort), Drücken im Frame, Loslassen im Frame danach.
+// letzten bleibt er dort), Drücken im Frame, Loslassen im Frame danach. Optionales viertes Feld: Tastenmaske wie in
+// 0x9f (1 links, Standard; 2 rechts; 4 Mitte), z. B. 300,200,3000,2 für einen Rechtsklick.
 void apply_test_click() {
     struct Click {
-        int x, y, frame;
+        int x, y, frame, mask = 1;
     };
     static std::vector<Click> clicks;
     static int frame = 0;
@@ -126,9 +127,9 @@ void apply_test_click() {
         getenv_s(&n, v, sizeof v, "STTA_RE_CLICK");
         for (char* ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
             Click c;
-            if (sscanf_s(part, "%d,%d,%d", &c.x, &c.y, &c.frame) == 3) {
+            if (sscanf_s(part, "%d,%d,%d,%d", &c.x, &c.y, &c.frame, &c.mask) >= 3) {
                 clicks.push_back(c);
-                re::log("Testklick: Cursor %d,%d, Klick in Frame %d\n", c.x, c.y, c.frame);
+                re::log("Testklick: Cursor %d,%d, Klick in Frame %d, Tasten %d\n", c.x, c.y, c.frame, c.mask);
             }
         }
     }
@@ -141,15 +142,15 @@ void apply_test_click() {
             break;
         }
     }
-    const int tx = cur->x, ty = cur->y, at_frame = cur->frame;
+    const int tx = cur->x, ty = cur->y, at_frame = cur->frame, mask = cur->mask;
     for (int i = 0; i < g_device_count; ++i) {
         auto* dev = static_cast<int*>(g_devices[i]);
         if (!dev || dev[kType] != 1) continue;
         dev[kMouseX] = dev[kMouseMinX] + tx;
         dev[kMouseY] = dev[kMouseMinY] + ty;
         if (frame == at_frame) {
-            dev[0x9f] |= 1;
-            dev[0xa0] |= 1;
+            dev[0x9f] |= mask;
+            dev[0xa0] |= mask;
             FILETIME created, unused, k, u;
             GetProcessTimes(GetCurrentProcess(), &created, &unused, &k, &u);
             FILETIME now;
@@ -158,8 +159,8 @@ void apply_test_click() {
                                                     reinterpret_cast<ULARGE_INTEGER&>(created).QuadPart) / 10000);
             re::log("Testklick: gedrückt bei %d,%d, %lld ms nach Prozessstart\n", dev[kMouseX], dev[kMouseY], ms);
         } else if (frame == at_frame + 1) {
-            dev[0x9f] &= ~1;
-            dev[0xa1] |= 1;
+            dev[0x9f] &= ~mask;
+            dev[0xa1] |= mask;
         }
     }
 }

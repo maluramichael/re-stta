@@ -157,6 +157,7 @@ list_is_empty 0x0053c1a0 f
 list_append_all 0x0053c1b0 f
 vec3_transform 0x0053c760 f
 engine_noop 0x0053f5c0 f
+spw_set_slot_speed 0x00540300 f
 spw_animate_object 0x005422a0 f
 dierr_string 0x0054ce20 f
 anim_seek 0x0054ce40 f

@@ -80,4 +80,13 @@ inline int clamp_spin(void* n) {
     return 1;
 }
 
+// 0x53c760: out = (v.x, v.y, v.z, 1) * m (Zeilenvektor, Matrix zeilenweise), Summen in der Reihenfolge des Originals.
+inline void vec3_transform(const float* m, const float* v, float* out) {
+    float r[3];
+    for (int i = 0; i < 3; ++i) r[i] = v[0] * m[i] + v[1] * m[4 + i] + v[2] * m[8 + i] + m[12 + i];
+    out[0] = r[0];
+    out[1] = r[1];
+    out[2] = r[2];
+}
+
 }  // namespace re::motion

@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 147 | 4.27 % | 18818 | 2.30 % |
-| benannt (Code oder Ghidra) | 216 | 6.28 % | | |
+| nachgebaut (`RE_HOOK`) | 150 | 4.36 % | 18997 | 2.32 % |
+| benannt (Code oder Ghidra) | 217 | 6.31 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -122,7 +122,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x534ae0` | `profile_frame_begin` | nachgebaut | 15 | `src/re/game/profile.cpp` |
 | `0x534af0` | `profile_frame_end` | nachgebaut | 206 | `src/re/game/profile.cpp` |
 | `0x534c10` | `profile_checkpoint` | nachgebaut | 175 | `src/re/game/profile.cpp` |
-| `0x534cc0` | `node_matrix` | original | 4 | `src/re/game/objects.cpp` |
+| `0x534cc0` | `node_matrix` | nachgebaut | 4 | `src/re/game/objects.cpp` |
 | `0x536130` | `rect_intersect` | nachgebaut | 161 | `src/re/game/frame.cpp` |
 | `0x5361e0` | `views_render` | nachgebaut | 471 | `src/re/game/frame.cpp` |
 | `0x5363c0` | `view_draw` | nachgebaut | 517 | `src/re/game/frame.cpp` |
@@ -173,8 +173,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x53c180` | `list_count` | nachgebaut | 20 | `src/re/game/list.cpp` |
 | `0x53c1a0` | `list_is_empty` | nachgebaut | 14 | `src/re/game/list.cpp` |
 | `0x53c1b0` | `list_append_all` | nachgebaut | 51 | `src/re/game/list.cpp` |
-| `0x53c760` | `vec3_transform` | original | 107 | `src/re/game/objects.cpp` |
+| `0x53c760` | `vec3_transform` | nachgebaut | 107 | `src/re/game/objects.cpp` |
 | `0x53f5c0` | `engine_noop` | original | 1 | `src/re/game/frame.cpp` |
+| `0x540300` | `spw_set_slot_speed` | nachgebaut | 68 | `src/re/game/objects.cpp` |
 | `0x5422a0` | `spw_animate_object` | nachgebaut | 1000 | `src/re/game/objects.cpp` |
 | `0x54ce20` | `dierr_string` | original | 26 | `src/re/game/input.cpp` |
 | `0x54ce40` | `anim_seek` | nachgebaut | 837 | `src/re/game/objects.cpp` |
