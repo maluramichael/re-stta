@@ -3,6 +3,7 @@
 #include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/heap.h"
+#include "../src/re/game/list.h"
 #include "../src/re/game/tsc.h"
 
 #include <cstdio>
@@ -88,6 +89,29 @@ int main() {
         CHECK(re::byte_sum(data, 4) == 256);
         CHECK(re::byte_sum(data, 0) == 0);
         CHECK(re::byte_sum(data, -1) == 0);
+    }
+
+    // Ringliste: sortiertes Einfügen (gleiche Schlüssel dahinter), Umhängen, Herausnehmen
+    {
+        namespace l = re::list;
+        struct Item {
+            l::Node n;
+            uint32_t key;
+        };
+        l::Node la, lb;
+        Item x[4] = {{{}, 5}, {{}, 2}, {{}, 5}, {{}, 9}};
+        CHECK(l::init(&la) && l::empty(&la) && !l::first(&la) && l::count(&la) == 0 && l::init(nullptr) == 0);
+        for (auto& i : x) l::insert_sorted(&la, &i.n);
+        CHECK(l::count(&la) == 4 && l::first(&la) == &x[1].n && l::last(&la) == &x[3].n);
+        CHECK(l::next(&la, &x[0].n) == &x[2].n && l::next(&la, &x[3].n) == nullptr);   // 5 vor der späteren 5
+        CHECK(l::next_wrap(&la, &x[3].n) == &x[1].n && l::prev(&la, &x[1].n) == nullptr);
+        l::init(&lb);
+        CHECK(l::append_all(&lb, &la) == &lb && l::empty(&la) && l::count(&lb) == 4 && l::last(&lb) == &x[3].n);
+        CHECK(l::remove(&x[0].n) && x[0].n.next == &x[0].n && l::count(&lb) == 3);
+        CHECK(l::take_first(&lb) == &x[1].n && l::first(&lb) == &x[2].n && lb.next->prev == &lb);
+        l::insert_after(&lb, &x[0].n);
+        CHECK(l::first(&lb) == &x[0].n && l::prev(&lb, &x[2].n) == &x[0].n);
+        CHECK(l::append_all(&lb, &la) == &lb && l::count(&lb) == 3);                      // leere Quelle: nichts
     }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);
