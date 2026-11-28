@@ -91,4 +91,4 @@ Offsets relativ zum Tabellenanfang, abgeleitet aus den Stack-Offsets in `display
 ## Offen
 
 - `display_create` `0x5351e0` nachbauen; dabei die Tabelle als Struktur mit `static_assert` festlegen und die Einträge vor `+0x1c` klären.
-- `driver_enumerate` `0x401500`, `driver_load` `0x531a30`, gespeicherte Treiber-GUID `0x5318b0` (Registry `SPPD1.00.000\Display\General\Driver`, siehe stta-community-patch/docs/testaufbau.md).
+- `driver_enumerate` `0x401500`, `driver_load` `0x531a30`, gespeicherte Treiber-GUID `0x5318b0` (Registry `SPPD/v1.00.000/Display/General`, Wert `Driver`, siehe stta-community-patch/docs/testaufbau.md).
