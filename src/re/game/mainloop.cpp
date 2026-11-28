@@ -38,7 +38,7 @@ auto* const sub_536630 = re::orig<void __cdecl(int)>(0x536630);
 auto* const sub_533f80 = re::orig<int __cdecl(int*)>(0x533f80);
 auto* const sub_5361e0 = re::orig<void __cdecl()>(0x5361e0);
 auto* const sub_533fd0 = re::orig<void __cdecl(int)>(0x533fd0);
-auto* const sub_402d10 = re::orig<void __cdecl()>(0x402d10);
+auto* const global_5b1b24_release = re::orig<void __cdecl()>(0x402d10);
 auto* const sub_534d20 = re::orig<void __cdecl(void*)>(0x534d20);
 auto* const sub_4014d0 = re::orig<void __cdecl(int)>(0x4014d0);
 auto* const main_window_destroy = re::orig<void __cdecl()>(0x402190);
@@ -99,7 +99,7 @@ RE_HOOK(0x402240, game_frame, "51 e8 ca 1a 13 00 e8 25 1d 13 00 83 f8 01");
 // FUNCTION: STTA 0x402100
 void __cdecl game_shutdown() {
     bt_log("STMAIN: Deinitialising game...\n");
-    sub_402d10();
+    global_5b1b24_release();
     if (IsWindow(get_main_window())) ShowWindow(get_main_window(), SW_HIDE);
     if (void* obj = unk_5b18a4) {
         int inner = *reinterpret_cast<int*>(static_cast<uint8_t*>(obj) + 0x70);
