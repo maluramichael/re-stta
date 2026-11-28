@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3438 | | 818751 | |
-| nachgebaut (`RE_HOOK`) | 36 | 1.05 % | 3496 | 0.43 % |
-| benannt (Code oder Ghidra) | 91 | 2.65 % | | |
+| nachgebaut (`RE_HOOK`) | 41 | 1.19 % | 4881 | 0.60 % |
+| benannt (Code oder Ghidra) | 98 | 2.85 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen) ist noch nicht begonnen.
@@ -32,9 +32,10 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x401910` | `locale_free` | nachgebaut | 80 | `src/re/game/locale.cpp` |
 | `0x401960` | `locale_find_by_ext` | nachgebaut | 54 | `src/re/game/locale.cpp` |
 | `0x401b10` | `game_winmain` | nachgebaut | 785 | `src/re/game/winmain.cpp` |
-| `0x401e70` | `game_init` | original | 364 | `src/re/game/winmain.cpp` |
-| `0x402100` | `game_shutdown` | original | 144 | `src/re/game/winmain.cpp` |
-| `0x402240` | `game_frame` | original | 452 | `src/re/game/winmain.cpp` |
+| `0x401e70` | `game_init` | nachgebaut | 364 | `src/re/game/init.cpp` |
+| `0x402100` | `game_shutdown` | nachgebaut | 144 | `src/re/game/mainloop.cpp` |
+| `0x402240` | `game_frame` | nachgebaut | 452 | `src/re/game/mainloop.cpp` |
+| `0x402460` | `renderer_table` | original | 12 | `src/re/game/init.cpp` |
 | `0x402f90` | `options_read` | original | 61 | `src/re/game/winmain.cpp` |
 | `0x402fd0` | `options_get` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x403820` | `ini_read_section` | nachgebaut | 194 | `src/re/game/ini.cpp` |
@@ -56,17 +57,23 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x532310` | `heap_alloc` | nachgebaut | 203 | `src/re/game/heap.cpp` |
 | `0x5323e0` | `heap_alloc_zero` | nachgebaut | 49 | `src/re/game/heap.cpp` |
 | `0x532420` | `heap_free` | nachgebaut | 170 | `src/re/game/heap.cpp` |
+| `0x532870` | `heap_pools_init` | original | 764 | `src/re/game/init.cpp` |
+| `0x532b70` | `heap_pools_free` | original | 149 | `src/re/game/mainloop.cpp` |
 | `0x532d80` | `input_set_exclusive` | nachgebaut | 10 | `src/re/game/winmain.cpp` |
-| `0x533910` | `engine_init` | original | 394 | `src/re/game/winmain.cpp` |
-| `0x533aa0` | `engine_shutdown` | original | 31 | `src/re/game/winmain.cpp` |
+| `0x533660` | `input_poll` | original | 200 | `src/re/game/mainloop.cpp` |
+| `0x533910` | `engine_init` | nachgebaut | 394 | `src/re/game/init.cpp` |
+| `0x533aa0` | `engine_shutdown` | nachgebaut | 31 | `src/re/game/mainloop.cpp` |
 | `0x533af0` | `get_main_window` | original | 6 | `src/re/game/btlog.cpp` |
 | `0x533b60` | `set_working_directory` | nachgebaut | 251 | `src/re/game/workdir.cpp` |
 | `0x533f70` | `app_quit_requested` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x533ff0` | `va_format` | nachgebaut | 34 | `src/re/game/winmain.cpp` |
 | `0x534830` | `cpu_measure_tsc_rate` | nachgebaut | 129 | `src/re/game/profile.cpp` |
+| `0x534c10` | `profile_checkpoint` | original | 175 | `src/re/game/init.cpp` |
 | `0x54d5fe` | `crt_fclose` | original | 86 | `src/re/game/btlog.cpp` |
 | `0x54d674` | `crt_fopen` | original | 19 | `src/re/game/btlog.cpp` |
 | `0x54d687` | `crt_sprintf` | original | 82 | `src/re/game/locale.cpp` |
+| `0x54d80d` | `crt_time` | original | 220 | `src/re/game/init.cpp` |
+| `0x54e0b5` | `crt_srand` | original | 10 | `src/re/game/init.cpp` |
 | `0x54e502` | `crt_fprintf` | original | 50 | `src/re/game/btlog.cpp` |
 | `0x54ed94` | `crt_abort` | original | 23 | `src/re/game/btlog.cpp` |
 | `0x54edab` | `crt_fflush` | original | 59 | `src/re/game/btlog.cpp` |
@@ -90,7 +97,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bc1bc` | `g_log_enabled` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c0` | `g_log_file` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c8` | `g_heap_tag` | global | - | `src/re/game/heap.cpp` |
+| `0x5bc310` | `g_engine_start_time` | global | - | `src/re/game/init.cpp` |
 | `0x5bc420` | `g_va_buffer` | global | - | `src/re/game/winmain.cpp` |
-| `0x5bc834` | `g_quit_requested` | global | - | `src/re/game/winmain.cpp` |
+| `0x5bc834` | `g_quit_requested` | global | - | `src/re/game/init.cpp` |
 | `0x5bc840` | `g_working_dir` | global | - | `src/re/game/workdir.cpp` |
 | `0x869d3c` | `g_main_heap` | global | - | `src/re/game/locale.cpp` |

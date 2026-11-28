@@ -9,6 +9,7 @@ param(
     [string] $GameArgs = 'nomovies',
     [string] $Off = '',
     [switch] $Original,
+    [switch] $Close,                 # am Ende WM_CLOSE schicken und auf sauberes Ende warten statt hart beenden
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
 Add-Type -AssemblyName System.Drawing
@@ -22,6 +23,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   public static IntPtr Find(int pid) {
     IntPtr found = IntPtr.Zero;
@@ -52,6 +54,11 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc(); [void][W]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc)
     $path = Join-Path $OutDir "$Name-${sec}s.png"; $bmp.Save($path); $g.Dispose(); $bmp.Dispose()
     "screenshot $path"
+}
+if ($Close -and $game -and -not $game.HasExited) {
+    $h = [W]::Find($game.Id)
+    [void][W]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_CLOSE
+    if ($game.WaitForExit(15000)) { "sauber beendet, Exitcode $($game.ExitCode)" } else { "WM_CLOSE: nach 15 s nicht beendet" }
 }
 if ($game -and -not $game.HasExited) { Stop-Process -Id $game.Id -Force }
 Start-Sleep -Milliseconds 500

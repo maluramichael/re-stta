@@ -1,6 +1,6 @@
 # Subsystem Start und Hauptschleife (Nvidia-Stand)
 
-Nachgebaut in `src/re/game/winmain.cpp` und `workdir.cpp`. Im Spiel geprüft am 28.11.2026: Start über `stta.exe` bis ins Hauptmenü. `btlog.log` mit `debuglog` gegen das Original (`-Off game_winmain`) verglichen: zeilengleich bis auf eine Fehlernummer, die auch im Original zufällig ist ("Unrecognized error").
+Nachgebaut in `src/re/game/winmain.cpp`, `workdir.cpp`, `init.cpp` (engine_init, game_init) und `mainloop.cpp` (game_frame, game_shutdown, engine_shutdown). Im Spiel geprüft am 28.11.2026: Start über `stta.exe` bis ins Hauptmenü. `btlog.log` mit `debuglog` gegen das Original (`-Off game_winmain`) verglichen: zeilengleich bis auf eine Fehlernummer, die auch im Original zufällig ist ("Unrecognized error").
 
 ## Ablauf
 
@@ -47,9 +47,19 @@ Fehler im Original: Ein Ordner mit Punkt im letzten Namen (`STTA v1.1`, `v1.1-dg
 
 Ein Fehler in der Build-Zeile: Das Original übergibt die Adresse von `0x4042c0` statt ihres Ergebnisses an `%s` (fehlende Klammern im Quelltext, vermutlich). Ohne Folgen, weil das Log dort noch aus ist.
 
+## Engine- und Spielstart, Frame, Herunterfahren (nachgebaut)
+
+- `engine_init(hInstance)` `0x533910`: `CoInitialize`; `srand(time())` **über die CRT der Exe** (`0x54d80d`, `0x54e0b5`), damit `rand()` im Originalcode denselben Zustand sieht; `g_quit_requested = 0`; `0x533b00(1)`, `0x531b90(0)`, Pools `heap_pools_init` `0x532870`, Instanz `0x533ac0`, `0x533ae0(0)`; `set_working_directory(getcwd())`; `0x534800`; System `"System"` mit 4 Untersystemen (`FSyncs`, `Anim`, `PDisplays`, `DORender`) über `0x5348c0(4, name)` und `0x534bc0(system, index, name)`, System `"DObject system"`; `0x533590`, `0x5383d0`; Zeitbasis: `0x5bc310` = `timeGetTime()`, `0x5bc824` = FLT_MAX, `0x5bc304`/`0x5bc308`/`0x5bc30c`/`0x5bca4c` = `0x3d088889` (1/30, vermutlich Frame-Schritt); `0x533f50`.
+- `game_init` `0x401e70`: Sprache (`0x401700`, `0x401a70`, beide rufen `locale_set_language`), `0x5383d0`, `0x401fe0`, `0x4f3ab0`, `0x4f4010`, `profile_checkpoint("ROOT: Sound Init")` (`0x534c10`, erscheint als `[BTPROFILE]`-Zeile), `p = 0x4013e0()`, `0x5b18a4 = 0x5351e0(fenster, p)` (**zwei Argumente**, der Decompiler zeigt nur eins), `0x4010f0(0x402450())`, Front End 640x480 über die **Funktionstabelle des Renderers** (`0x402460()`, Eintrag `+0x1c`: `reinit(0x402450(), &{640, 480}, fenster, 0x83)`, bei Fehlschlag `bt_fatal("Unable to reinitialise the driver!")`), `0x403a20`, `0x534bf0`, Checkpoints `START`, `PRECACHE`, `ShowWindow(SW_SHOWDEFAULT)`, `0x402580`, Checkpoint `CREATEGAME`. Fehlerpfade räumen mit `0x401e50` bzw. `0x401e30` auf.
+- `game_frame` `0x402240`: `0x533d10`; `0x537790`, `0x5377d0`; Eingabe `input_poll` `0x533660`; Profiler-Klammer 1 um `0x5376d0`; ist `0x5b18a8` = 0, die Phasen `0x536ad0`, `0x537040`, `0x536d20`, `0x536a50`, `0x53f5c0`, `0x536b70`, dann `0x536630(0x533f30())`; `0x533f80(&h)`; Profiler-Klammer 2 um `0x5361e0` (vermutlich Rendern); `0x533fd0(h)`. Nach jeder Phase `0x537f60` und Abbruch, wenn `app_quit_requested`. Profiler-Klammer: `0x534a80(0x533fe0(0), n)` ... `0x534ab0(0x533fe0(0), n)`.
+- `game_shutdown` `0x402100`: Log, `0x402d10`, Fenster verstecken, Objekt `0x5b18a4` über `0x534d20` freigeben (Feld `+0x70` danach an `0x4014d0`), `0x402190`, `0x53f5c0`, `locale_free`, `0x534020/60/a0(nullptr)`, Log.
+- `engine_shutdown` `0x533aa0`: `0x53f5c0`, `0x5335e0`, `0x53f5c0`, `heap_pools_free` `0x532b70`, `0x531da0`, `CoUninitialize`.
+
+Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.ps1 -Close`), sauberes Ende mit "Game Deinitialisation successfull", Log gleich zum Original. Die Logmenge schwankt auch im Original (94 bis 1358 Zeilen), je nachdem, ob das Fenster den Eingabefokus hat ("failed to acquire" in jedem Frame).
+
 ## Offen
 
-- `engine_init` `0x533910`, `game_init` `0x401e70`, `game_frame` `0x402240` (452 Byte, Kern jedes Frames), `game_shutdown` `0x402100`, `engine_shutdown` `0x533aa0` nachbauen.
+- Die Phasen von `game_frame` benennen und nachbauen (`0x533d10`, `0x537790`, `0x5377d0`, `0x5376d0`, `0x536ad0` ... `0x5361e0`), System-Verwaltung `0x5348c0`/`0x534bc0`, Profiler `0x533fe0`/`0x534a80`/`0x534ab0`/`0x534c10`.
 - `cd_check` `0x4012b0`, `cd_missing_message` `0x4013c0`, Install-Optionen `0x401160`/`0x4011d0`/`0x401240`, `options_read` `0x402f90`, `0x402fe0` (Optionen anwenden?) und Layout der Optionsstruktur `0x5b18b0`.
 - Fensterklasse "Starship Troopers" und WndProc (vermutlich in `engine_init`).
 - Wer setzt `0x5b1770` (Start ohne CD)?
