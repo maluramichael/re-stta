@@ -1,0 +1,442 @@
+// Kleine Funktionen bis 16 Byte ohne nachgebaute Aufrufer (#3168): Konstanten, Tabellenzeiger, Felder setzen und
+// lesen, Austausch von Globals, Weiterleitungen an Listen und Heap, x87-Mathematik. Beleg: ghidra/dump.py
+// <adresse>, Übersicht in docs/frame.md (Abschnitt Kleine Funktionen). Namen mit Adresse, wo die Bedeutung noch
+// offen ist; Feldnamen nach Offset.
+#include "re.h"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <cstring>
+
+namespace {
+auto* const list_init = re::orig<int __cdecl(void*)>(0x53bf30);
+auto* const list_free_all = re::orig<int __cdecl(void*)>(0x53bf50);
+auto* const list_delete = re::orig<int __cdecl(void*)>(0x53c010);
+auto* const list_remove = re::orig<int __cdecl(void*)>(0x53c030);
+auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
+auto* const list_last = re::orig<void* __cdecl(void*)>(0x53c160);
+auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
+auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
+auto* const set_working_directory = re::orig<void __cdecl(const char*)>(0x533b60);
+auto* const crt_malloc = re::orig<void* __cdecl(size_t)>(0x54ec79);  // malloc der Exe-CRT
+
+int& g_quit_requested = re::global<int>(0x5bc834);
+HWND& g_main_window = re::global<HWND>(0x5bc83c);
+const float& g_float_one = re::global<const float>(0x55c30c);  // 1.0
+const float& g_frame_seconds_avg = re::global<const float>(0x5bca4c);
+
+template <class T = int>
+T& at(void* p, int offset) {
+    return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
+}
+int exchange(uint32_t addr, int value) {
+    int& g = re::global<int>(addr);
+    const int old = g;
+    g = value;
+    return old;
+}
+int post_increment(uint32_t addr) {
+    return re::global<int>(addr)++;
+}
+}  // namespace
+
+// ---- Adressen von Globals und Tabellen (mov eax, imm32)
+
+// FUNCTION: STTA 0x4b1790
+void* __cdecl global_56d318_addr() { return &re::global<uint8_t>(0x56d318); }
+RE_HOOK(0x4b1790, global_56d318_addr, "b8 18 d3 56 00 c3");
+
+// FUNCTION: STTA 0x4efff0
+void* __cdecl global_5b7e90_addr() { return &re::global<uint8_t>(0x5b7e90); }
+RE_HOOK(0x4efff0, global_5b7e90_addr, "b8 90 7e 5b 00 c3");
+
+// FUNCTION: STTA 0x4f00d0
+void* __cdecl global_5b7f28_addr() { return &re::global<uint8_t>(0x5b7f28); }
+RE_HOOK(0x4f00d0, global_5b7f28_addr, "b8 28 7f 5b 00 c3");
+
+// FUNCTION: STTA 0x4f15c0
+void* __cdecl global_5b8000_addr() { return &re::global<uint8_t>(0x5b8000); }
+RE_HOOK(0x4f15c0, global_5b8000_addr, "b8 00 80 5b 00 c3");
+
+// FUNCTION: STTA 0x4f18a0
+void* __cdecl global_5b8374_addr() { return &re::global<uint8_t>(0x5b8374); }
+RE_HOOK(0x4f18a0, global_5b8374_addr, "b8 74 83 5b 00 c3");
+
+// FUNCTION: STTA 0x4f1e20
+void* __cdecl global_5b859c_addr() { return &re::global<uint8_t>(0x5b859c); }
+RE_HOOK(0x4f1e20, global_5b859c_addr, "b8 9c 85 5b 00 c3");
+
+// FUNCTION: STTA 0x52b930
+void* __cdecl global_5bb1a8_addr() { return &re::global<uint8_t>(0x5bb1a8); }
+RE_HOOK(0x52b930, global_5bb1a8_addr, "b8 a8 b1 5b 00 c3");
+
+// Aufrufer 0x531b90 und 0x532860 (Heap-Umfeld).
+// FUNCTION: STTA 0x532850
+int __cdecl return_16_532850() { return 0x10; }
+RE_HOOK(0x532850, return_16_532850, "b8 10 00 00 00 c3");
+
+// Eintrag i einer Tabelle: Basis + i * Größe.
+// FUNCTION: STTA 0x403600
+void* __cdecl table_560990_entry(int i) { return &re::global<uint8_t>(0x560990 + i * 20); }
+RE_HOOK(0x403600, table_560990_entry, "8b 44 24 04 8d 04 80 8d 04 85 90 09 56 00");
+
+// FUNCTION: STTA 0x4b0040
+void* __cdecl table_592488_entry(int i) { return &re::global<uint8_t>(0x592488 + i * 20); }
+RE_HOOK(0x4b0040, table_592488_entry, "8b 44 24 04 8d 04 80 8d 04 85 88 24 59 00");
+
+// FUNCTION: STTA 0x52b940
+void* __cdecl table_58cd38_entry(int i) { return &re::global<uint8_t>(0x58cd38 + i * 24); }
+RE_HOOK(0x52b940, table_58cd38_entry, "8b 44 24 04 8d 04 40 8d 04 c5 38 cd 58 00");
+
+// Tabelle der Einheitentypen (erster Eintrag zeigt auf "ST_UNIT_TYPE_AMMO_ENERGY_CELL"), 32 Byte je Eintrag.
+// FUNCTION: STTA 0x49b770
+void* __cdecl unit_type_entry(int i) { return &re::global<uint8_t>(0x58e9f0 + i * 32); }
+RE_HOOK(0x49b770, unit_type_entry, "8b 44 24 04 c1 e0 05 05 f0 e9 58 00");
+
+// ---- float-Globals lesen (fld; Rückgabe in ST0)
+
+// FUNCTION: STTA 0x4edaf0
+float __cdecl global_5b7ebc_getf() { return re::global<float>(0x5b7ebc); }
+RE_HOOK(0x4edaf0, global_5b7ebc_getf, "d9 05 bc 7e 5b 00 c3");
+
+// FUNCTION: STTA 0x4f5600
+float __cdecl volume_plain_get() { return re::global<float>(0x5b86d8); }
+RE_HOOK(0x4f5600, volume_plain_get, "d9 05 d8 86 5b 00 c3");
+
+// FUNCTION: STTA 0x4f5610
+float __cdecl volume_channels_get() { return re::global<float>(0x5b9f64); }
+RE_HOOK(0x4f5610, volume_channels_get, "d9 05 64 9f 5b 00 c3");
+
+// FUNCTION: STTA 0x533ea0
+float __cdecl fps_get() { return re::global<float>(0x5bc830); }
+RE_HOOK(0x533ea0, fps_get, "d9 05 30 c8 5b 00 c3");
+
+// FUNCTION: STTA 0x533f00
+float __cdecl frame_seconds_get() { return re::global<float>(0x5bca48); }
+RE_HOOK(0x533f00, frame_seconds_get, "d9 05 48 ca 5b 00 c3");
+
+// 1 / gemittelte Bildzeit (FDIV unter 24-Bit-FPU, also float-Division).
+// FUNCTION: STTA 0x533f20
+float __cdecl frame_rate_avg() { return g_float_one / g_frame_seconds_avg; }
+RE_HOOK(0x533f20, frame_rate_avg, "d9 05 0c c3 55 00 d8 35 4c ca 5b 00");
+
+// Neuen Wert setzen, alten als float zurück.
+// FUNCTION: STTA 0x540cd0
+float __cdecl global_5c6b98_exchangef(float v) {
+    float& g = re::global<float>(0x5c6b98);
+    const float old = g;
+    g = v;
+    return old;
+}
+RE_HOOK(0x540cd0, global_5c6b98_exchangef, "8b 44 24 04 d9 05 98 6b 5c 00");
+
+// ---- Globals ändern
+
+// FUNCTION: STTA 0x4f22e0
+void __cdecl global_5b8370_inc() { ++re::global<int>(0x5b8370); }
+RE_HOOK(0x4f22e0, global_5b8370_inc, "ff 05 70 83 5b 00 c3");
+
+// FUNCTION: STTA 0x54ba20
+void __cdecl global_5c7dd0_dec() { --re::global<int>(0x5c7dd0); }
+RE_HOOK(0x54ba20, global_5c7dd0_dec, "ff 0d d0 7d 5c 00 c3");
+
+// Hauptschleife beenden (game_frame prüft 0x5bc834).
+// FUNCTION: STTA 0x533f60
+void __cdecl quit_request() { g_quit_requested = 1; }
+RE_HOOK(0x533f60, quit_request, "c7 05 34 c8 5b 00 01 00 00 00 c3");
+
+// Zähler: alten Wert zurück, dann erhöhen (Kennungen vergeben).
+// FUNCTION: STTA 0x497380
+int __cdecl global_56b618_next() { return post_increment(0x56b618); }
+RE_HOOK(0x497380, global_56b618_next, "8b 0d 18 b6 56 00 8b c1 41");
+
+// FUNCTION: STTA 0x4f1570
+int __cdecl global_5b851c_next() { return post_increment(0x5b851c); }
+RE_HOOK(0x4f1570, global_5b851c_next, "8b 0d 1c 85 5b 00 8b c1 41");
+
+// Neuen Wert setzen, alten zurück.
+// FUNCTION: STTA 0x403030
+int __cdecl global_56078c_exchange(int v) { return exchange(0x56078c, v); }
+RE_HOOK(0x403030, global_56078c_exchange, "8b 4c 24 04 a1 8c 07 56 00");
+
+// FUNCTION: STTA 0x488510
+int __cdecl global_56a858_exchange(int v) { return exchange(0x56a858, v); }
+RE_HOOK(0x488510, global_56a858_exchange, "8b 4c 24 04 a1 58 a8 56 00");
+
+// FUNCTION: STTA 0x4972d0
+int __cdecl global_5b4634_exchange(int v) { return exchange(0x5b4634, v); }
+RE_HOOK(0x4972d0, global_5b4634_exchange, "8b 4c 24 04 a1 34 46 5b 00");
+
+// FUNCTION: STTA 0x4edad0
+int __cdecl global_5b86bc_exchange(int v) { return exchange(0x5b86bc, v); }
+RE_HOOK(0x4edad0, global_5b86bc_exchange, "8b 4c 24 04 a1 bc 86 5b 00");
+
+// FUNCTION: STTA 0x4f3a20
+int __cdecl global_5b7e84_exchange(int v) { return exchange(0x5b7e84, v); }
+RE_HOOK(0x4f3a20, global_5b7e84_exchange, "8b 4c 24 04 a1 84 7e 5b 00");
+
+// FUNCTION: STTA 0x52b900
+int __cdecl global_5bb1a4_exchange(int v) { return exchange(0x5bb1a4, v); }
+RE_HOOK(0x52b900, global_5bb1a4_exchange, "8b 4c 24 04 a1 a4 b1 5b 00");
+
+// FUNCTION: STTA 0x534490
+int __cdecl global_5bca60_exchange(int v) { return exchange(0x5bca60, v); }
+RE_HOOK(0x534490, global_5bca60_exchange, "8b 4c 24 04 a1 60 ca 5b 00");
+
+// FUNCTION: STTA 0x54a4a0
+int __cdecl global_5ad720_exchange(int v) { return exchange(0x5ad720, v); }
+RE_HOOK(0x54a4a0, global_5ad720_exchange, "8b 4c 24 04 a1 20 d7 5a 00");
+
+// FUNCTION: STTA 0x4effe0
+int __cdecl global_5b7e88_nonzero() { return re::global<int>(0x5b7e88) != 0; }
+RE_HOOK(0x4effe0, global_5b7e88_nonzero, "8b 0d 88 7e 5b 00 33 c0 85 c9");
+
+// ---- Felder einer Struktur (erstes Argument, Rückgabe wie im Original in EAX)
+
+// FUNCTION: STTA 0x430d50
+void* __cdecl flag0_clear_430d50(void* p) { at(p, 0) &= ~1; return p; }
+RE_HOOK(0x430d50, flag0_clear_430d50, "8b 44 24 04 83 20 fe c3");
+
+// FUNCTION: STTA 0x43f180
+void* __cdecl flags20_clear_43f180(void* p) { at(p, 0x20) &= ~3; return p; }
+RE_HOOK(0x43f180, flags20_clear_43f180, "8b 44 24 04 83 60 20 fc c3");
+
+// FUNCTION: STTA 0x4a0720
+void* __cdecl flags10_set20_4a0720(void* p) { at(p, 0x10) |= 0x20; return p; }
+RE_HOOK(0x4a0720, flags10_set20_4a0720, "8b 44 24 04 83 48 10 20 c3");
+
+// Zeitgeber: +0x1c.
+// FUNCTION: STTA 0x537550
+int __cdecl field1c_get_537550(void* p) { return at(p, 0x1c); }
+RE_HOOK(0x537550, field1c_get_537550, "8b 44 24 04 8b 40 1c c3");
+
+// Empfänger: Sperrzähler +0x28 erhöhen bzw. bis 0 herunterzählen (message_deliver prüft +0x28).
+// FUNCTION: STTA 0x538300
+void* __cdecl receiver_block(void* p) { ++at(p, 0x28); return p; }
+RE_HOOK(0x538300, receiver_block, "8b 44 24 04 ff 40 28 c3");
+
+// FUNCTION: STTA 0x538310
+uint32_t __cdecl receiver_unblock(void* p) {
+    uint32_t& n = at<uint32_t>(p, 0x28);
+    if (n > 0) --n;
+    return n;
+}
+RE_HOOK(0x538310, receiver_unblock, "8b 4c 24 04 8b 41 28 85 c0 76 04");
+
+// FUNCTION: STTA 0x434d20
+int __cdecl field_dc_get_434d20(void* p) { return at(p, 0xdc); }
+RE_HOOK(0x434d20, field_dc_get_434d20, "8b 44 24 04 8b 80 dc 00 00 00 c3");
+
+// FUNCTION: STTA 0x4e8330
+void* __cdecl field58_reset_4e8330(void* p) { at(p, 0x58) = -1; return p; }
+RE_HOOK(0x4e8330, field58_reset_4e8330, "8b 44 24 04 c7 40 58 ff ff ff ff c3");
+
+// FUNCTION: STTA 0x4ec450
+void* __cdecl field50_reset_4ec450(void* p) { at(p, 0x50) = -1; return p; }
+RE_HOOK(0x4ec450, field50_reset_4ec450, "8b 44 24 04 c7 40 50 ff ff ff ff c3");
+
+// FUNCTION: STTA 0x4ea8d0
+void* __cdecl field130_reset_4ea8d0(void* p) { at(p, 0x130) = -1; return p; }
+RE_HOOK(0x4ea8d0, field130_reset_4ea8d0, "8b 44 24 04 c7 80 30 01 00 00 ff ff ff ff c3");
+
+// FUNCTION: STTA 0x53f960
+void* __cdecl field60_one_53f960(void* p) { at<float>(p, 0x60) = 1.0f; return p; }
+RE_HOOK(0x53f960, field60_one_53f960, "8b 44 24 04 c7 40 60 00 00 80 3f c3");
+
+// FUNCTION: STTA 0x437a70
+void* __cdecl fields60_64_set_437a70(void* p) { at(p, 0x60) = at(p, 0x64) = 1; return p; }
+RE_HOOK(0x437a70, fields60_64_set_437a70, "8b 44 24 04 b9 01 00 00 00 89 48 60");
+
+// FUNCTION: STTA 0x408010
+int __cdecl field0_zero_408010(void* p) { return at(p, 0) == 0; }
+RE_HOOK(0x408010, field0_zero_408010, "8b 4c 24 04 33 c0 83 39 00");
+
+// FUNCTION: STTA 0x409970
+int __cdecl field4_set_409970(void* p) { return at(p, 4) = 1; }
+RE_HOOK(0x409970, field4_set_409970, "8b 4c 24 04 b8 01 00 00 00 89 41 04");
+
+// Neuen Wert in +0x58, alten zurück (aus 0x402d50).
+// FUNCTION: STTA 0x5365d0
+int __cdecl field58_exchange_5365d0(void* p, int v) {
+    const int old = at(p, 0x58);
+    at(p, 0x58) = v;
+    return old;
+}
+RE_HOOK(0x5365d0, field58_exchange_5365d0, "8b 4c 24 04 8b 54 24 08 8b 41 58");
+
+// float-Feld, dessen Index bei +0x190 steht.
+// FUNCTION: STTA 0x53c900
+float __cdecl indexed_float_53c900(void* p) { return at<float>(p, at(p, 0x190) * 4); }
+RE_HOOK(0x53c900, indexed_float_53c900, "8b 44 24 04 8b 88 90 01 00 00 d9 04 88");
+
+// p + (p+0x1900) * 64: aktueller Eintrag eines Stapels zu 64 Byte.
+// FUNCTION: STTA 0x53c8f0
+void* __cdecl stack_top_53c8f0(void* p) { return static_cast<uint8_t*>(p) + at(p, 0x1900) * 64; }
+RE_HOOK(0x53c8f0, stack_top_53c8f0, "8b 4c 24 04 8b 81 00 19 00 00 c1 e0 06");
+
+// FUNCTION: STTA 0x535c40
+void* __cdecl fieldc_clear_535c40(void* p) { if (p) at(p, 0xc) = 0; return p; }
+RE_HOOK(0x535c40, fieldc_clear_535c40, "8b 44 24 04 85 c0 74 07 c7 40 0c 00 00 00 00");
+
+// FUNCTION: STTA 0x535c50
+void* __cdecl fieldc_set_535c50(void* p) { if (p) at(p, 0xc) = 1; return p; }
+RE_HOOK(0x535c50, fieldc_set_535c50, "8b 44 24 04 85 c0 74 07 c7 40 0c 01 00 00 00");
+
+// Ab hier zählt das zweite Argument (das erste ist unbenutzt, vermutlich this-artig).
+// FUNCTION: STTA 0x48abf0
+int __cdecl field24_nonzero_48abf0(void*, void* p) { return at<uint32_t>(p, 0x24) != 0; }
+RE_HOOK(0x48abf0, field24_nonzero_48abf0, "8b 4c 24 08 33 c0 3b 41 24 1b c0");
+
+// FUNCTION: STTA 0x4a0be0
+int __cdecl fieldc_bit25_4a0be0(void*, void* p) { return (at<uint32_t>(p, 0xc) >> 25) & 1; }
+RE_HOOK(0x4a0be0, fieldc_bit25_4a0be0, "8b 44 24 08 8b 40 0c c1 e8 19 83 e0 01");
+
+// FUNCTION: STTA 0x54cc40
+int __cdecl field1c_or_zero_54cc40(void*, void* p) { return p ? at(p, 0x1c) : 0; }
+RE_HOOK(0x54cc40, field1c_or_zero_54cc40, "8b 44 24 08 85 c0 75 01 c3 8b 40 1c c3");
+
+// FUNCTION: STTA 0x54ccc0
+int __cdecl field14_or_zero_54ccc0(void*, void* p) { return p ? at(p, 0x14) : 0; }
+RE_HOOK(0x54ccc0, field14_or_zero_54ccc0, "8b 44 24 08 85 c0 75 01 c3 8b 40 14 c3");
+
+// FUNCTION: STTA 0x54ce10
+int __cdecl field10_or_zero_54ce10(void* p) { return p ? at(p, 0x10) : 0; }
+RE_HOOK(0x54ce10, field10_or_zero_54ce10, "8b 44 24 04 85 c0 75 01 c3 8b 40 10 c3");
+
+// FUNCTION: STTA 0x46cf20
+int __cdecl array35c_get_46cf20(void*, void* p, int i) { return at(p, 0x35c + i * 4); }
+RE_HOOK(0x46cf20, array35c_get_46cf20, "8b 44 24 0c 8b 4c 24 08 8b 84 81 5c 03 00 00");
+
+// FUNCTION: STTA 0x4b0650
+int __cdecl array164_get_4b0650(void* p, int i) { return at(p, 0x164 + i * 4); }
+RE_HOOK(0x4b0650, array164_get_4b0650, "8b 44 24 08 8b 4c 24 04 8b 84 81 64 01 00 00");
+
+// 0xd6 Wörter nullen; EAX bleibt 0 (rep stosd).
+// FUNCTION: STTA 0x5219f0
+int __cdecl clear_358_5219f0(void* p) { std::memset(p, 0, 0xd6 * 4); return 0; }
+RE_HOOK(0x5219f0, clear_358_5219f0, "57 8b 7c 24 08 b9 d6 00 00 00 33 c0 f3 ab");
+
+// ---- Weiterleitungen
+
+// FUNCTION: STTA 0x439190
+int __cdecl list_init_439190(void* h) { return list_init(h); }
+RE_HOOK(0x439190, list_init_439190, "8b 44 24 04 50 e8 96 2d 10 00");
+
+// FUNCTION: STTA 0x49ae20
+int __cdecl list_init_at8_49ae20(void* p) { return list_init(static_cast<uint8_t*>(p) + 8); }
+RE_HOOK(0x49ae20, list_init_at8_49ae20, "8b 44 24 04 83 c0 08 50 e8 03 11 0a 00");
+
+// FUNCTION: STTA 0x4392c0
+int __cdecl list_free_all_4392c0(void* h) { return list_free_all(h); }
+RE_HOOK(0x4392c0, list_free_all_4392c0, "8b 44 24 04 50 e8 86 2c 10 00");
+
+// FUNCTION: STTA 0x48b310
+int __cdecl list_remove_48b310(void*, void* n) { return list_remove(n); }
+RE_HOOK(0x48b310, list_remove_48b310, "8b 44 24 08 50 e8 16 0d 0b 00");
+
+// FUNCTION: STTA 0x535c30
+int __cdecl list_remove_if_535c30(void* n) { return n ? list_remove(n) : 0; }
+RE_HOOK(0x535c30, list_remove_if_535c30, "8b 44 24 04 85 c0 74 07 50 e8 f2 63 00 00");
+
+// FUNCTION: STTA 0x496e40
+int __cdecl list_delete_if_496e40(void* n) { return n ? list_delete(n) : 0; }
+RE_HOOK(0x496e40, list_delete_if_496e40, "8b 44 24 04 85 c0 74 07 50 e8 c2 51 0a 00");
+
+// FUNCTION: STTA 0x48ae80
+void* __cdecl list_last_48ae80(void* h) { return list_last(h); }
+RE_HOOK(0x48ae80, list_last_48ae80, "8b 44 24 04 50 e8 d6 12 0b 00");
+
+// FUNCTION: STTA 0x48ae90
+void* __cdecl list_first_48ae90(void* h) { return list_first(h); }
+RE_HOOK(0x48ae90, list_first_48ae90, "8b 44 24 04 50 e8 a6 12 0b 00");
+
+// FUNCTION: STTA 0x4aee60
+int __cdecl heap_free_4aee60(void* p) { return heap_free(p); }
+RE_HOOK(0x4aee60, heap_free_4aee60, "8b 44 24 04 50 e8 b6 35 08 00");
+
+// FUNCTION: STTA 0x4fa920
+int __cdecl heap_free_field8_4fa920(void* p) { return heap_free(at<void*>(p, 8)); }
+RE_HOOK(0x4fa920, heap_free_field8_4fa920, "8b 44 24 04 8b 48 08 51 e8 f3 7a 03 00");
+
+// FUNCTION: STTA 0x500900
+int __cdecl heap_free_field4_500900(void* p) { return heap_free(at<void*>(p, 4)); }
+RE_HOOK(0x500900, heap_free_field4_500900, "8b 44 24 04 8b 48 04 51 e8 13 1b 03 00");
+
+// malloc der Exe-CRT (Speicher, den die CRT der Exe wieder freigibt).
+// FUNCTION: STTA 0x531de0
+void* __cdecl bt_malloc(size_t n) { return crt_malloc(n); }
+RE_HOOK(0x531de0, bt_malloc, "8b 44 24 04 50 e8 8f ce 01 00");
+
+// FUNCTION: STTA 0x533d00
+void __cdecl workdir_restore() { set_working_directory(&re::global<char>(0x5bc944)); }
+RE_HOOK(0x533d00, workdir_restore, "68 44 c9 5b 00 e8 56 fe ff ff");
+
+// FUNCTION: STTA 0x533b30
+HWND __cdecl main_window_capture() { return SetCapture(g_main_window); }
+RE_HOOK(0x533b30, main_window_capture, "a1 3c c8 5b 00 50 ff 15 20 c2 55 00");
+
+// FUNCTION: STTA 0x4ec3a0
+void __cdecl log_create_units() { bt_log("C1M1D: Create in game units\n"); }
+RE_HOOK(0x4ec3a0, log_create_units, "68 6c c9 57 00 e8 56 5a 04 00");
+
+// float * Konstante (FMUL unter 24-Bit-FPU).
+// FUNCTION: STTA 0x42c0b0
+float __cdecl scale_55c4a0(float v) { return v * re::global<const float>(0x55c4a0); }
+RE_HOOK(0x42c0b0, scale_55c4a0, "d9 44 24 04 d8 0d a0 c4 55 00 c3");
+
+// FUNCTION: STTA 0x542200
+float __cdecl scale_55c688(void*, float v) { return v * re::global<const float>(0x55c688); }
+RE_HOOK(0x542200, scale_55c688, "d9 44 24 08 d8 0d 88 c6 55 00 c3");
+
+// float nach Ganzzahl über __ftol (abschneiden, EDX:EAX).
+// FUNCTION: STTA 0x53e5e0
+int64_t __cdecl float_to_int(float v) { return static_cast<int64_t>(v); }
+RE_HOOK(0x53e5e0, float_to_int, "d9 44 24 04 e9 67 f7 00 00");
+
+// ---- x87-Mathematik: dieselben Befehle, damit die Ergebnisse bitgleich bleiben (SSE-sinf/cosf runden anders).
+
+// FUNCTION: STTA 0x53c9d0
+__declspec(naked) float __cdecl fpu_cos(float) {
+    __asm { fld dword ptr [esp + 4]
+        fcos
+        ret }
+}
+RE_HOOK(0x53c9d0, fpu_cos, "d9 44 24 04 d9 ff c3");
+
+// FUNCTION: STTA 0x53c9e0
+__declspec(naked) float __cdecl fpu_sin(float) {
+    __asm { fld dword ptr [esp + 4]
+        fsin
+        ret }
+}
+RE_HOOK(0x53c9e0, fpu_sin, "d9 44 24 04 d9 fe c3");
+
+// FUNCTION: STTA 0x53c5b0
+__declspec(naked) float __cdecl fpu_tan(float) {
+    __asm { fld dword ptr [esp + 4]
+        fptan
+        fstp st(0)
+        ret }
+}
+RE_HOOK(0x53c5b0, fpu_tan, "d9 44 24 04 d9 f2 dd d8 c3");
+
+// atan(v) = fpatan mit ST1 = v, ST0 = 1.
+// FUNCTION: STTA 0x53c5a0
+__declspec(naked) float __cdecl fpu_atan(float) {
+    __asm { fld dword ptr [esp + 4]
+        fld1
+        fpatan
+        ret }
+}
+RE_HOOK(0x53c5a0, fpu_atan, "d9 44 24 04 d9 e8 d9 f3 c3");
+
+// atan2(y, x) = fpatan mit ST1 = y, ST0 = x.
+// FUNCTION: STTA 0x53c590
+__declspec(naked) float __cdecl fpu_atan2(float, float) {
+    __asm { fld dword ptr [esp + 4]
+        fld dword ptr [esp + 8]
+        fpatan
+        ret }
+}
+RE_HOOK(0x53c590, fpu_atan2, "d9 44 24 04 d9 44 24 08 d9 f3 c3");

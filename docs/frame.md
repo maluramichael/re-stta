@@ -137,3 +137,20 @@ Die Blattliste besteht ohne nachgebaute Aufrufer zu einem großen Teil aus Einze
 Dazu von Hand `global_5b1b24_release` `0x402d10` (aus `game_shutdown`): ist `0x5b1b24` gesetzt, `input_dispatch(0x5b1b24, 2, 0, 0)` und Zeiger nullen. Art 2 stellt `message_deliver` als einzige auch gesperrten Empfängern zu (vermutlich Zerstören, nicht verifiziert).
 
 Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 231 Ersetzungen, gleiche Szene bei 95 s.
+
+## Kleine Funktionen ohne nachgebaute Aufrufer (nachgebaut, `src/re/game/small.cpp`, #3168)
+
+83 Funktionen bis 16 Byte aus `tools/progress.py --blaetter`, je Hook mit den ersten Bytes geprüft. Gruppen:
+
+| Gruppe | Beispiele | Verhalten |
+|---|---|---|
+| Adressen und Tabellen | `global_5b7e90_addr` `0x4efff0`, `unit_type_entry` `0x49b770` | `mov eax, imm32`; Basis + i * 20, 24 oder 32 Byte (`0x58e9f0`: Einheitentypen, erster Eintrag "ST_UNIT_TYPE_AMMO_ENERGY_CELL") |
+| float-Globals | `fps_get` `0x533ea0`, `frame_seconds_get` `0x533f00`, `volume_plain_get` `0x4f5600`, `frame_rate_avg` `0x533f20` | `fld [g]`; `frame_rate_avg` = 1.0 / `0x5bca4c` |
+| Globals ändern | `quit_request` `0x533f60`, `global_56b618_next` `0x497380`, acht `*_exchange` | `0x5bc834` = 1; Zähler nachher erhöhen; neuen Wert setzen, alten zurück |
+| Felder | `receiver_block` `0x538300`, `receiver_unblock` `0x538310`, `*_reset`, `*_or_zero` | Sperrzähler `+0x28` der Empfänger (siehe `message_deliver`) hoch bzw. bis 0 herunter; Felder auf -1, 1, 1.0 setzen oder lesen |
+| Weiterleitungen | `list_*_xxxxxx`, `heap_free_*`, `bt_malloc` `0x531de0`, `workdir_restore` `0x533d00`, `main_window_capture` `0x533b30` | rufen `list_init`, `list_remove`, `heap_free`, `malloc` der Exe-CRT, `set_working_directory(0x5bc944)`, `SetCapture` |
+| x87-Mathematik | `fpu_cos` `0x53c9d0`, `fpu_sin` `0x53c9e0`, `fpu_tan` `0x53c5b0`, `fpu_atan` `0x53c5a0`, `fpu_atan2` `0x53c590`, `float_to_int` `0x53e5e0` | als naked-Funktionen mit denselben FPU-Befehlen, weil `sinf`/`cosf` unter SSE auf das letzte Bit anders runden |
+
+Ausgelassen: CRT (`0x54d000` aufwärts), `0x54cc50` (springt aus der Funktion heraus nach `0x54cc59`).
+
+Geprüft am 28.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 314 Ersetzungen und mit `-Off` der 83 (231). Bei 95 s gleiche Lage und Kamera; im ersten Lauf mit allen stand der Trooper in einer Leerlauf-Pose, im zweiten Lauf wie in der Gegenprobe (Leerlauf-Animationen laufen nicht in jedem Lauf gleich).

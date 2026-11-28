@@ -11,7 +11,7 @@ float& g_volume_plain = re::global<float>(0x5b86d8);
 float& g_volume_flag4 = re::global<float>(0x5b86dc);
 float& g_volume_channels = re::global<float>(0x5b9f64);
 const float& g_volume_min = re::global<const float>(0x55c324);    // 0.0
-const float& g_volume_max = re::global<const float>(0x55c30c);    // 1.0
+const float& g_float_one = re::global<const float>(0x55c30c);    // 1.0
 const float& g_volume_scale = re::global<const float>(0x55c314);  // 255.0, FMOD-Lautstärke 0..255
 
 // 30 FMOD-Kanäle (0x5bae2c bis 0x5baea4), -1 = frei
@@ -41,7 +41,7 @@ void fsound_set_volume(int channel, int volume) {
 // Auf min..max begrenzen wie das Original (FCOM): unter min oder NaN ergibt min.
 float clamp_volume(float v) {
     if (!(v >= g_volume_min)) return g_volume_min;
-    return v > g_volume_max ? g_volume_max : v;
+    return v > g_float_one ? g_float_one : v;
 }
 
 // FILD + FMUL bei 24-Bit-FPU: Ganzzahl exakt mal float, einmal gerundet.
