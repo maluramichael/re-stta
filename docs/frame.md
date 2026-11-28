@@ -1,0 +1,42 @@
+# Subsystem Frame: die Phasen von game_frame (Nvidia-Stand)
+
+`game_frame` `0x402240` (eigener Code, `src/re/game/mainloop.cpp`) ruft pro Frame eine feste Folge von Phasen auf, siehe `docs/start-und-schleife.md`. Nachgebaut in `src/re/game/frame.cpp`. Im Spiel geprüft am 28.11.2026: Start, Hauptmenü, sauberes Ende, 92 von 92 Nachbauten aktiv. Beleg: `ghidra/dump.py <adresse>`.
+
+## Objektphasen
+
+Fünf Phasen laufen über die Liste aller Spielobjekte `g_objects` `0x869d58` (angelegt in `heap_pools_init` `0x532870` über `0x53bf10`, Iteration mit `list_first` `0x53c140` / `list_next` `0x53bf90`) und rufen je Objekt eine Funktion. Reihenfolge im Frame:
+
+| Phase | Adresse | je Objekt | Rückgabe |
+|---|---|---|---|
+| a | `0x536ad0` | `0x536a90` | - |
+| b | `0x537040` | `0x537010` | - |
+| c | `0x536d20` | `0x536c70` | 1 |
+| d | `0x536a50` | `0x536a00` | - |
+| (leer) | `0x53f5c0` | | `engine_noop`: ein Byte `ret`, bleibt original (für einen 5-Byte-Sprung zu kurz) |
+| e | `0x536b70` | `0x536b10` | - |
+
+Die Phasen laufen nur, wenn `0x5b18a8` = 0 ist. Die Bedeutung der Objektfunktionen ist offen (vermutlich Eingabe, Bewegung, Kollision, KI, Animation; nicht verifiziert).
+
+## Zeit
+
+- `time_update` `0x537790` (am Anfang jedes Frames): `0x869f70` = alter Tickstand, `0x869f54` = `0x531b70()`, Differenz auf eine 64-Bit-Summe (`0x869f4c` lo, `0x869f40` hi, alter lo-Wert in `0x869f58`).
+- `frame_time_ms` `0x533f30`: `(int)(0x5bca48 * 1000.0f)`, `0x5bca48` = Dauer des letzten Frames in Sekunden (Startwert 1/30 in `engine_init`).
+- `set_time_scale(ms)` `0x536630`: `0x869d50 = ms * 0.03333` (also ms / 30), höchstens 10.0; bei 0 unverändert. Rechnung in x87-Genauigkeit, gespeichert als float, verglichen wird das ungerundete Produkt. Startwert 1.0 (`heap_pools_init`). Damit hängt die Spielgeschwindigkeit an der Frame-Dauer, bei sehr kurzen Frames wird der Faktor klein (PCGamingWiki: "Spiel läuft bei hoher Bildrate schneller"; Zusammenhang noch nicht geprüft).
+
+## FPU-Steuerwort
+
+Rund um die Render-Phase `0x5361e0`:
+
+- `fpu_set_render_mode(&gesichert)` `0x533f80`: sichert das Steuerwort. Steht es nicht auf "einfache Genauigkeit, alle Ausnahmen maskiert, Runden zum Nächsten", wird es so gesetzt und 1 zurückgegeben.
+- `fpu_restore(gesichert)` `0x533fd0`: `fldcw`, nur wenn vorher 1 kam.
+
+## Profiler
+
+- `system_get(i)` `0x533fe0`: `0x5bc314[i]` (`[0]` System "System", `[1]` "DObject system", angelegt in `engine_init`).
+- `profile_begin(system, slot)` `0x534a80` / `profile_end` `0x534ab0`: Zeitmesser `system + 0x108 + slot * 0xe0` starten (`0x534930`) bzw. stoppen (`0x534960`). `game_frame` misst Slot 1 (Logik) und Slot 2 (Rendern).
+- `profile_checkpoint(name)` `0x534c10`: `[BTPROFILE]`-Zeile mit Gesamt- und Teilzeit (noch original).
+
+## Offen
+
+- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5377d0` (308), `0x5376d0` (184, in Profiler-Slot 1), `0x5361e0` (471, Rendern), `0x537f60` (155, nach jeder Phase).
+- Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.
