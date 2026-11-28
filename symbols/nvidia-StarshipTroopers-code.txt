@@ -17,6 +17,7 @@ game_winmain 0x00401b10 f
 game_init 0x00401e70 f
 game_shutdown 0x00402100 f
 game_frame 0x00402240 f
+renderer_table 0x00402460 f
 options_read 0x00402f90 f
 options_get 0x00402fd0 f
 ini_read_section 0x00403820 f
@@ -38,7 +39,10 @@ heap_reset 0x005322c0 f
 heap_alloc 0x00532310 f
 heap_alloc_zero 0x005323e0 f
 heap_free 0x00532420 f
+heap_pools_init 0x00532870 f
+heap_pools_free 0x00532b70 f
 input_set_exclusive 0x00532d80 f
+input_poll 0x00533660 f
 engine_init 0x00533910 f
 engine_shutdown 0x00533aa0 f
 get_main_window 0x00533af0 f
@@ -46,9 +50,12 @@ set_working_directory 0x00533b60 f
 app_quit_requested 0x00533f70 f
 va_format 0x00533ff0 f
 cpu_measure_tsc_rate 0x00534830 f
+profile_checkpoint 0x00534c10 f
 crt_fclose 0x0054d5fe f
 crt_fopen 0x0054d674 f
 crt_sprintf 0x0054d687 f
+crt_time 0x0054d80d f
+crt_srand 0x0054e0b5 f
 crt_fprintf 0x0054e502 f
 crt_abort 0x0054ed94 f
 crt_fflush 0x0054edab f
@@ -72,6 +79,7 @@ g_log_path 0x005bc0b8 l
 g_log_enabled 0x005bc1bc l
 g_log_file 0x005bc1c0 l
 g_heap_tag 0x005bc1c8 l
+g_engine_start_time 0x005bc310 l
 g_va_buffer 0x005bc420 l
 g_quit_requested 0x005bc834 l
 g_working_dir 0x005bc840 l
