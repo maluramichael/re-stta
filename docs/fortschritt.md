@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 139 | 4.04 % | 15018 | 1.83 % |
-| benannt (Code oder Ghidra) | 206 | 5.99 % | | |
+| nachgebaut (`RE_HOOK`) | 140 | 4.07 % | 15193 | 1.86 % |
+| benannt (Code oder Ghidra) | 207 | 6.02 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -121,7 +121,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x534ab0` | `profile_end` | nachgebaut | 35 | `src/re/game/frame.cpp` |
 | `0x534ae0` | `profile_frame_begin` | nachgebaut | 15 | `src/re/game/profile.cpp` |
 | `0x534af0` | `profile_frame_end` | nachgebaut | 206 | `src/re/game/profile.cpp` |
-| `0x534c10` | `profile_checkpoint` | original | 175 | `src/re/game/init.cpp` |
+| `0x534c10` | `profile_checkpoint` | nachgebaut | 175 | `src/re/game/profile.cpp` |
 | `0x536130` | `rect_intersect` | nachgebaut | 161 | `src/re/game/frame.cpp` |
 | `0x5361e0` | `views_render` | nachgebaut | 471 | `src/re/game/frame.cpp` |
 | `0x5363c0` | `view_draw` | nachgebaut | 517 | `src/re/game/frame.cpp` |
@@ -180,6 +180,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54dbd7` | `crt_fread` | original | 232 | `src/re/game/files.cpp` |
 | `0x54dcbf` | `crt_chmod` | original | 63 | `src/re/game/files.cpp` |
 | `0x54e0b5` | `crt_srand` | original | 10 | `src/re/game/init.cpp` |
+| `0x54e45b` | `crt_vsnprintf` | original | 80 | `src/re/game/profile.cpp` |
 | `0x54e502` | `crt_fprintf` | original | 50 | `src/re/game/btlog.cpp` |
 | `0x54e84a` | `crt_fscanf` | original | 22 | `src/re/game/files.cpp` |
 | `0x54ed94` | `crt_abort` | original | 23 | `src/re/game/btlog.cpp` |
@@ -240,7 +241,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bca54` | `g_frame_start_sec` | global | - | `src/re/game/frame.cpp` |
 | `0x5bca58` | `g_fps_frames` | global | - | `src/re/game/frame.cpp` |
 | `0x5bca5c` | `g_fps_periods` | global | - | `src/re/game/frame.cpp` |
+| `0x5bca64` | `g_profile_start_ms` | global | - | `src/re/game/profile.cpp` |
 | `0x5bca68` | `g_tsc_rate` | global | - | `src/re/game/profile.cpp` |
+| `0x5bca6c` | `g_profile_last_ms` | global | - | `src/re/game/profile.cpp` |
 | `0x869d30` | `g_event_heap` | global | - | `src/re/game/objects.cpp` |
 | `0x869d3c` | `g_main_heap` | global | - | `src/re/game/files.cpp` |
 | `0x869d50` | `g_time_scale` | global | - | `src/re/game/frame.cpp` |
