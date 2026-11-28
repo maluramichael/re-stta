@@ -69,7 +69,15 @@ Phase b, Liste mit Kindern `+0xa8`, rekursiv. Je Knoten ohne Flag `+0xc` Bit 8, 
 
 Geprüft am 28.11.2026 im ersten Trainingseinsatz (`tools/run.ps1 -Mission`, docs/eingabe.md): 146 von 146 Nachbauten, Einsatz läuft, Idle-Animation des Troopers läuft (Pose bei 70, 90, 110 s verschieden). Der Trooper bewegt sich dabei nicht, die Begrenzungen laufen also nur mit Geschwindigkeit 0 durch.
 
+- `spw_animate_object(knoten)` `0x5422a0` (aus `object_tree_update`; der Logtext bei `0x5ad210` nennt `spsystem:SPW_AnimateObjects`): Breakpoint-Spuren eines Knotens. Ohne `+0xc` Bit 9:
+  - Bit 21 (Neustart): Bit 17 und 21 löschen, Fortschritt `+0xe8` = 0, je Knochen der Art (Tabelle `0x869d24`, je Art 0x60 Byte, `+0x28`: Anzahl `+0`, Einträge à 0x7c ab `+0xc`, Knochen-ID `+4`; Knochen à 0x4c ab `knoten+0xe4`) Slot `+4` = Slot `+8`, dann Bit 28 setzen.
+  - Bit 17: Fortschritt += Zeitfaktor `0x869d50` * Tempo `+0xec`, ab 1.0 (`0x55c30c`) auf 1.0 und Bit 21 setzen.
+  - Bit 28: aktive Liste `+0x168` (Slots à 0x14 ab `+0xe0`, verkettet über `+0`, Bit 5 in `+0x10` = eingereiht) leeren und aus den Slots `+4`/`+8` aller Knochen mit `+0x14` ≠ 0 neu aufbauen (-1 = kein Slot), dann Bit 28 löschen.
+  - Je aktivem Slot mit `*(+4)` ≠ 0, Tempo `+0xc` > 0 und Bit 0: Position `+8` += `frame_seconds_avg` * 4800 (`0x55ca0c`) * Tempo. Ab der Spurlänge (`art+0x2c`, Spur à 0x24, Länge `+0x1c`, uint32): mit Bit 3 `0x540300(knoten, slot, 0)`, Rückruf `+0x120(knoten)` und Stillstand auf der Länge, sonst je Umlauf Länge abziehen und Rückruf. Ist die Position neu, laufen die Breakpoints der Spur (Ringliste `+0xd4 + slot * 8`, nächster in `+0xd8[slot]`, Zeit `+8`) reihum, solange einer zwischen alter und neuer Position liegt (vorwärts: in (alt, neu] oder beide Zeiten 0; beim Umlauf: nach alt oder bis neu). Jeder wird als Kopie (0x24 Byte, Heap `0x869d30`) an die aufgeschobene Liste `+0x38` des Ziels `+0xdc` gehängt; ohne Speicher Logzeile statt Kopie.
+
+Geprüft am 28.11.2026: Trainingseinsatz mit 147 von 147 und mit `-Off` der sechs Funktionen dieser Ebene, gleiche Szene, Idle-Animation läuft in beiden.
+
 ## Offen
 
-- `0x5422a0` (aus `object_tree_update`, 1000 Byte).
-- Test mit Bewegung: Der Testklick kann nur links klicken, ein Laufbefehl in der Mission fehlt noch.
+- Test mit Bewegung: Der Testklick kann nur links klicken, ein Laufbefehl in der Mission fehlt noch. Die Begrenzungen laufen bisher nur mit Geschwindigkeit 0.
+- Nächste Ebene: `0x540300` (aus `spw_animate_object`), `0x534cc0` und `0x53c760` (Matrix und Vektor aus `anim_node_place`).

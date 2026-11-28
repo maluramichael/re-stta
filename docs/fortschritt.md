@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 146 | 4.25 % | 17818 | 2.18 % |
-| benannt (Code oder Ghidra) | 215 | 6.25 % | | |
+| nachgebaut (`RE_HOOK`) | 147 | 4.27 % | 18818 | 2.30 % |
+| benannt (Code oder Ghidra) | 216 | 6.28 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -175,6 +175,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x53c1b0` | `list_append_all` | nachgebaut | 51 | `src/re/game/list.cpp` |
 | `0x53c760` | `vec3_transform` | original | 107 | `src/re/game/objects.cpp` |
 | `0x53f5c0` | `engine_noop` | original | 1 | `src/re/game/frame.cpp` |
+| `0x5422a0` | `spw_animate_object` | nachgebaut | 1000 | `src/re/game/objects.cpp` |
 | `0x54ce20` | `dierr_string` | original | 26 | `src/re/game/input.cpp` |
 | `0x54ce40` | `anim_seek` | nachgebaut | 837 | `src/re/game/objects.cpp` |
 | `0x54d190` | `anim_node_place` | nachgebaut | 197 | `src/re/game/objects.cpp` |
@@ -252,6 +253,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bca64` | `g_profile_start_ms` | global | - | `src/re/game/profile.cpp` |
 | `0x5bca68` | `g_tsc_rate` | global | - | `src/re/game/profile.cpp` |
 | `0x5bca6c` | `g_profile_last_ms` | global | - | `src/re/game/profile.cpp` |
+| `0x869d24` | `g_spw_types` | global | - | `src/re/game/objects.cpp` |
 | `0x869d30` | `g_event_heap` | global | - | `src/re/game/objects.cpp` |
 | `0x869d3c` | `g_main_heap` | global | - | `src/re/game/files.cpp` |
 | `0x869d50` | `g_time_scale` | global | - | `src/re/game/frame.cpp` |
