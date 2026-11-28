@@ -15,7 +15,9 @@ locale_free 0x00401910 f
 locale_find_by_ext 0x00401960 f
 game_winmain 0x00401b10 f
 game_init 0x00401e70 f
+create_main_window 0x00401fe0 f
 game_shutdown 0x00402100 f
+main_wndproc 0x004021b0 f
 game_frame 0x00402240 f
 renderer_table 0x00402460 f
 options_read 0x00402f90 f
@@ -42,10 +44,16 @@ heap_free 0x00532420 f
 heap_pools_init 0x00532870 f
 heap_pools_free 0x00532b70 f
 input_set_exclusive 0x00532d80 f
+input_init 0x00533590 f
+input_shutdown 0x005335e0 f
 input_poll 0x00533660 f
 engine_init 0x00533910 f
 engine_shutdown 0x00533aa0 f
+set_instance 0x00533ac0 f
+get_instance 0x00533ad0 f
+set_main_window 0x00533ae0 f
 get_main_window 0x00533af0 f
+app_set_active 0x00533b00 f
 set_working_directory 0x00533b60 f
 app_quit_requested 0x00533f70 f
 va_format 0x00533ff0 f
@@ -65,6 +73,7 @@ g_build_type 0x00560b8c l
 g_build_version 0x00560bb0 l
 g_locale_table 0x005ac3d0 l
 g_input_exclusive 0x005ac65c l
+g_app_active 0x005ac968 l
 g_cd_check_skip 0x005b1770 l
 g_locale_index 0x005b18a0 l
 g_no_movies 0x005b1b28 l
@@ -82,5 +91,7 @@ g_heap_tag 0x005bc1c8 l
 g_engine_start_time 0x005bc310 l
 g_va_buffer 0x005bc420 l
 g_quit_requested 0x005bc834 l
+g_instance 0x005bc838 l
+g_main_window 0x005bc83c l
 g_working_dir 0x005bc840 l
 g_main_heap 0x00869d3c l
