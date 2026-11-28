@@ -1,6 +1,7 @@
 // Je Spielobjekt aufgerufene Funktionen der fünf Objektphasen von game_frame. Beleg: ghidra/dump.py 0x536a90
 // 0x537010 0x536c70 0x536a00 0x536b10, Beschreibung in docs/objekte.md.
 #include "list.h"
+#include "motion.h"
 #include "re.h"
 
 #include <cstdint>
@@ -19,14 +20,10 @@ T& at(void* base, int offset) {
 float& g_time_scale = re::global<float>(0x869d50);
 
 // Unterfunktionen, Bedeutung noch offen (Namen folgen mit ihrem Nachbau)
-auto* const sub_54d190 = re::orig<void __cdecl(void* target, void* node)>(0x54d190);
-auto* const sub_54ce40 = re::orig<void __cdecl(void* node, float t)>(0x54ce40);
 auto* const sub_5422a0 = re::orig<void __cdecl(void* node)>(0x5422a0);
 auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310);
 uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
 void*& g_event_heap = re::global<void*>(0x869d30);
-auto* const sub_536d60 = re::orig<void __cdecl(void* node)>(0x536d60);
-auto* const sub_536eb0 = re::orig<void __cdecl(void* node)>(0x536eb0);
 constexpr float kPi = 3.14159274f, kTwoPi = 6.28318548f, kInvTwoPi = 0.159154937f;
 
 // Betrag wie im Original: negiert wird, was nicht größer als 0 ist.
@@ -37,12 +34,121 @@ float fabs_like(float v) {
 void wrap_angle(float& a) {
     if (a > kPi || !(a >= -kPi)) a -= static_cast<float>(static_cast<int>(a * kInvTwoPi)) * kTwoPi;
 }
-auto* const sub_539000 = re::orig<void __cdecl(void* node)>(0x539000);
 auto* const list_free_all = re::orig<int __cdecl(void* list)>(0x53bf50);
 auto* const list_delete = re::orig<int __cdecl(void* node)>(0x53c010);
 float& g_frame_seconds_avg = re::global<float>(0x5bca4c);
 auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
+auto* const node_matrix = re::orig<void __cdecl(void* node, int a, int b, int c, float* out16, int d)>(0x534cc0);
+auto* const vec3_transform = re::orig<void __cdecl(const float* m16, const float* v, float* out)>(0x53c760);
+
+// Zeit t in einem Schlüssel: seit Schlüsselbeginn prev (in), Rest bis zum Ende der Dauer dur (rest). Ist die Dauer
+// schon um, zählt in ab ihrem Ende. Differenzen wie FILD + FSUB(R): exakt gerechnet, einmal auf float gerundet.
+void key_offsets(float t, uint32_t prev, uint32_t dur, float& in, float& rest) {
+    const float x = static_cast<float>(static_cast<double>(t) - prev);
+    in = x;
+    rest = 0.0f;
+    if (dur == 0) return;
+    if (static_cast<double>(dur) > x) {
+        rest = static_cast<float>(dur - static_cast<double>(x));
+        in = 0.0f;
+    } else {
+        in = static_cast<float>(x - static_cast<double>(dur));
+    }
+}
 }  // namespace
+
+// Knoten löschen, wenn es ihn gibt: list_delete (aushängen, freigeben), sonst 0.
+// FUNCTION: STTA 0x539000
+int __cdecl list_delete_safe(Node* n) {
+    return n ? list_delete(n) : 0;
+}
+RE_HOOK(0x539000, list_delete_safe, "8b 4c 24 04 33 c0 85 c9");
+
+// Bewegungsgeschwindigkeit begrenzen (Logik in motion.h).
+// FUNCTION: STTA 0x536d60
+int __cdecl motion_clamp_velocity(uint8_t* n) {
+    return re::motion::clamp_velocity(n);
+}
+RE_HOOK(0x536d60, motion_clamp_velocity, "8b 4c 24 04 56 33 f6 3b ce");
+
+// Drehgeschwindigkeit begrenzen (Logik in motion.h).
+// FUNCTION: STTA 0x536eb0
+int __cdecl motion_clamp_spin(uint8_t* n) {
+    return re::motion::clamp_spin(n);
+}
+RE_HOOK(0x536eb0, motion_clamp_spin, "8b 4c 24 04 56 33 f6 3b ce");
+
+// Weltposition +0xb0 = Position +0x18, bei Bezug auf einen Elternknoten (+0xa0) mit dessen Matrix (0x534cc0)
+// umgerechnet (0x53c760). Danach den Zeicheneintrag +0xc8 aus seiner Liste nehmen und an die Liste +0x18 des Ziels
+// hängen: Knoten der Art +0x14 = 0x2ba nach vorn, alle anderen ans Ende.
+// FUNCTION: STTA 0x54d190
+void __cdecl anim_node_place(uint8_t* target, uint8_t* n) {
+    float* const world = &at<float>(n, 0xb0);
+    if (at<int>(n, 0xa0)) {
+        float m[16], out[3];
+        node_matrix(n, -1, 0, -1, m, 0);
+        vec3_transform(m, &at<float>(n, 0x18), out);
+        std::memcpy(world, out, sizeof out);
+    } else {
+        std::memcpy(world, &at<float>(n, 0x18), 3 * sizeof(float));
+    }
+    if (Node* e = at<Node*>(n, 0xc8)) {
+        l::remove(e);
+        auto* list = &at<Node>(target, 0x18);
+        if (at<int>(n, 0x14) == 0x2ba) l::insert_after(list, e);
+        else l::insert_before(list, e);
+    }
+}
+RE_HOOK(0x54d190, anim_node_place, "83 ec 4c 56 8b 74 24 58");
+
+// Animationszeit +0xd0 auf t setzen. 0, wenn kein Knoten, Flag +0xc Bit 2, t gleich der alten Zeit (oder NaN),
+// t nicht kleiner als die Spurlänge oder negativ. Je Kanal (Sätze à 0x20 Byte ab +0xe8, Anzahl Satz+0x1c, Spuren
+// à 0x40 Byte ab Satz+0x24): Positionsschlüssel (à 0x54 Byte, Zeit +0x48, Dauer +0x50) und Drehschlüssel (Zeiten
+// +0x10, Dauern +0x0c) bis t vorspulen, vorwärts ab dem gemerkten Index (+0x0c/+0x10 des Kanals), rückwärts ab 0.
+// Kanal +0x14/+0x18: Zeit im Schlüssel, +0x04/+0x08: Rest der Dauer. Danach +0xe0 = erstes Ereignis der Spur mit
+// Zeit nach t (vorwärts ab dem bisherigen, sonst ab dem ersten), keins mehr: das erste der Spur.
+// Zeiten sind uint32 und werden wie FILD qword exakt verglichen.
+// FUNCTION: STTA 0x54ce40
+int __cdecl anim_seek(uint8_t* n, float t) {
+    if (!n || (at<uint8_t>(n, 0x0c) & 4)) return 0;
+    const float old = at<float>(n, 0xd0);
+    if (!(t < old) && !(t > old)) return 0;  // FCOMP, C3: gleich oder ungeordnet
+    uint8_t* const set = g_anim_table + at<int>(n, 0x14) * 180;
+    const int seq = at<int>(n, 0xd8);
+    if (!(static_cast<double>(at<uint32_t*>(set, 0x38)[seq]) > t) || t < 0.0f) return 0;
+    const bool forward = t - old >= 0.0f;
+    at<float>(n, 0xd0) = t;
+    uint8_t* const tracks = at<uint8_t*>(set, 0x24);
+    const uint32_t count = at<uint32_t>(set, 0x1c);
+    uint8_t* ch = at<uint8_t*>(n, 0xe8);
+    for (uint32_t i = 0; i < count; ++i, ch += 0x20) {
+        uint8_t* const track = tracks + at<int>(ch, 0) * 0x40;
+        uint8_t* const keys = at<uint8_t*>(at<uint8_t*>(track, 0x34) + at<int*>(track, 0x38)[seq] * 8, 4);
+        uint8_t* const rot = at<uint8_t*>(track, 0x30) + at<int*>(track, 0x3c)[seq] * 0x38;
+        int pk = forward ? at<int>(ch, 0x0c) : 0;
+        int rk = forward ? at<int>(ch, 0x10) : 0;
+
+        uint32_t prev = pk ? at<uint32_t>(keys, pk * 0x54 - 0x0c) : 0;  // Zeit des vorigen Schlüssels
+        for (uint32_t w; !(static_cast<double>(w = at<uint32_t>(keys, pk * 0x54 + 0x48)) > t); ++pk) prev = w;
+        at<int>(ch, 0x0c) = pk;
+        key_offsets(t, prev, at<uint32_t>(keys, pk * 0x54 + 0x50), at<float>(ch, 0x14), at<float>(ch, 0x04));
+
+        const uint32_t* const times = at<uint32_t*>(rot, 0x10);
+        prev = rk ? times[rk - 1] : 0;
+        for (; !(static_cast<double>(times[rk]) > t); ++rk) prev = times[rk];
+        at<int>(ch, 0x10) = rk;
+        key_offsets(t, prev, at<uint32_t*>(rot, 0x0c)[rk], at<float>(ch, 0x18), at<float>(ch, 0x08));
+    }
+    Node* const events = reinterpret_cast<Node*>(at<uint8_t*>(n, 0xdc) + seq * 8);
+    Node* e = forward ? at<Node*>(n, 0xe0) : l::first(events);
+    if (e) {
+        while (e && !(at<float>(e, 8) > t)) e = l::next(events, e);
+        if (!e) e = l::first(events);
+    }
+    at<Node*>(n, 0xe0) = e;
+    return 1;
+}
+RE_HOOK(0x54ce40, anim_seek, "83 ec 5c 55 56 8b 74 24 68");
 
 // Animationsknoten (Liste mit Kindern +0xa8), rekursiv. Je Knoten: optional 0x54d190(ziel +0xe4, knoten).
 // Ohne Flag +0xc Bit 9: Zeit t = aktuelle Zeit +0xd0 plus dt * Tempo +0xcc (Bit 19: angehalten, kein Zuwachs).
@@ -54,7 +160,7 @@ auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
 void __cdecl anim_update(Node* list, float dt) {
     for (Node* it = l::first(list); it; it = l::next(list, it)) {
         auto* n = reinterpret_cast<uint8_t*>(it);
-        if (at<int>(n, 0xa0)) sub_54d190(at<void*>(n, 0xe4), n);
+        if (at<int>(n, 0xa0)) anim_node_place(at<uint8_t*>(n, 0xe4), n);
         const uint32_t flags = at<uint32_t>(n, 0x0c);
         if (flags & 0x200) continue;
         uint8_t* set = g_anim_table + at<int>(n, 0x14) * 180;
@@ -69,7 +175,7 @@ void __cdecl anim_update(Node* list, float dt) {
             while (t >= len);
         }
         at<uint32_t>(n, 0x0c) = flags & ~4u;
-        sub_54ce40(n, t);
+        anim_seek(n, t);
         at<uint32_t>(n, 0x0c) = flags;
         Node* const start = at<Node*>(n, 0xe0);
         if (!(flags & 0x20000) && at<int>(n, 0x9c) && start) {
@@ -110,7 +216,7 @@ void __cdecl object_tree_notify(void* obj, Node* list) {
     for (Node* n = l::first(list); n;) {
         Node* next = l::next(list, n);
         if (!(at<uint32_t>(n, 0x0c) & 0x100)) {
-            sub_54d190(obj, n);
+            anim_node_place(static_cast<uint8_t*>(obj), reinterpret_cast<uint8_t*>(n));
             auto* children = &at<Node>(n, 0xa8);
             if (!l::empty(children)) object_tree_notify(obj, children);
         }
@@ -146,7 +252,7 @@ void __cdecl sprite_anim_step(uint8_t* n) {
             if (!(at<uint8_t>(n, 0x10) & 0x40)) {
                 at<float>(n, 0x38) = at<float>(sheet, 0x30);
                 if (at<uint32_t>(n, 0x10) & 0x80000) {
-                    sub_539000(n);
+                    list_delete_safe(reinterpret_cast<Node*>(n));
                     return;
                 }
                 break;
@@ -167,7 +273,7 @@ void __cdecl sprite_anim_step(uint8_t* n) {
         }
     }
     if (auto* done = at<int(__cdecl*)(void*, void*)>(n, 0x58)) {
-        if (!done(n, at<void*>(n, 0x5c))) sub_539000(n);
+        if (!done(n, at<void*>(n, 0x5c))) list_delete_safe(reinterpret_cast<Node*>(n));
     }
 }
 RE_HOOK(0x536900, sprite_anim_step, "53 55 56 8b 74 24 10 57");
@@ -205,9 +311,9 @@ void __cdecl motion_update(Node* list, float dt) {
         for (int i = 0; i < 3; ++i) f(0x34 + 4 * i) = f(0x40 + 4 * i) + f(0x34 + 4 * i);
         if (!(at<uint32_t>(n, 0x0c) & 0x2000))
             for (int i = 0; i < 3; ++i) f(0x34 + 4 * i) = f(0x4c + 4 * i) + f(0x34 + 4 * i);
-        sub_536d60(n);
+        motion_clamp_velocity(n);
         for (int i = 0; i < 3; ++i) f(0x58 + 4 * i) = f(0x64 + 4 * i) + f(0x58 + 4 * i);
-        sub_536eb0(n);
+        motion_clamp_spin(n);
         if (at<uint32_t>(n, 0x0c) & 0x200) {
             const float dx = fabs_like(f(0x84) - f(0x18)), dy = fabs_like(f(0x88) - f(0x1c));
             const float sx = fabs_like(step * f(0x34)), sy = fabs_like(step * f(0x38));

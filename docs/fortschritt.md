@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 141 | 4.10 % | 16184 | 1.98 % |
-| benannt (Code oder Ghidra) | 208 | 6.05 % | | |
+| nachgebaut (`RE_HOOK`) | 146 | 4.25 % | 17818 | 2.18 % |
+| benannt (Code oder Ghidra) | 215 | 6.25 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -122,6 +122,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x534ae0` | `profile_frame_begin` | nachgebaut | 15 | `src/re/game/profile.cpp` |
 | `0x534af0` | `profile_frame_end` | nachgebaut | 206 | `src/re/game/profile.cpp` |
 | `0x534c10` | `profile_checkpoint` | nachgebaut | 175 | `src/re/game/profile.cpp` |
+| `0x534cc0` | `node_matrix` | original | 4 | `src/re/game/objects.cpp` |
 | `0x536130` | `rect_intersect` | nachgebaut | 161 | `src/re/game/frame.cpp` |
 | `0x5361e0` | `views_render` | nachgebaut | 471 | `src/re/game/frame.cpp` |
 | `0x5363c0` | `view_draw` | nachgebaut | 517 | `src/re/game/frame.cpp` |
@@ -138,6 +139,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x536bb0` | `object_item_delete` | nachgebaut | 101 | `src/re/game/objects.cpp` |
 | `0x536c70` | `object_phase_c` | nachgebaut | 176 | `src/re/game/objects.cpp` |
 | `0x536d20` | `objects_phase_c` | nachgebaut | 56 | `src/re/game/frame.cpp` |
+| `0x536d60` | `motion_clamp_velocity` | nachgebaut | 326 | `src/re/game/objects.cpp` |
+| `0x536eb0` | `motion_clamp_spin` | nachgebaut | 254 | `src/re/game/objects.cpp` |
 | `0x536fb0` | `object_tree_notify` | nachgebaut | 94 | `src/re/game/objects.cpp` |
 | `0x537010` | `object_phase_b` | nachgebaut | 47 | `src/re/game/objects.cpp` |
 | `0x537040` | `objects_phase_b` | nachgebaut | 51 | `src/re/game/frame.cpp` |
@@ -149,6 +152,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x537db0` | `message_deliver` | nachgebaut | 98 | `src/re/game/messages.cpp` |
 | `0x537f60` | `message_queue_flush` | nachgebaut | 155 | `src/re/game/messages.cpp` |
 | `0x5381c0` | `input_dispatch` | original | 43 | `src/re/game/input.cpp` |
+| `0x539000` | `list_delete_safe` | nachgebaut | 20 | `src/re/game/objects.cpp` |
 | `0x53bf00` | `list_node_data` | nachgebaut | 8 | `src/re/game/list.cpp` |
 | `0x53bf10` | `list_create` | nachgebaut | 26 | `src/re/game/list.cpp` |
 | `0x53bf30` | `list_init` | nachgebaut | 22 | `src/re/game/list.cpp` |
@@ -169,8 +173,11 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x53c180` | `list_count` | nachgebaut | 20 | `src/re/game/list.cpp` |
 | `0x53c1a0` | `list_is_empty` | nachgebaut | 14 | `src/re/game/list.cpp` |
 | `0x53c1b0` | `list_append_all` | nachgebaut | 51 | `src/re/game/list.cpp` |
+| `0x53c760` | `vec3_transform` | original | 107 | `src/re/game/objects.cpp` |
 | `0x53f5c0` | `engine_noop` | original | 1 | `src/re/game/frame.cpp` |
 | `0x54ce20` | `dierr_string` | original | 26 | `src/re/game/input.cpp` |
+| `0x54ce40` | `anim_seek` | nachgebaut | 837 | `src/re/game/objects.cpp` |
+| `0x54d190` | `anim_node_place` | nachgebaut | 197 | `src/re/game/objects.cpp` |
 | `0x54d5fe` | `crt_fclose` | original | 86 | `src/re/game/btlog.cpp` |
 | `0x54d674` | `crt_fopen` | original | 19 | `src/re/game/btlog.cpp` |
 | `0x54d687` | `crt_sprintf` | original | 82 | `src/re/game/locale.cpp` |

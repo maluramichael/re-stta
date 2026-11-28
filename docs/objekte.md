@@ -60,7 +60,16 @@ Phase b, Liste mit Kindern `+0xa8`, rekursiv. Je Knoten ohne Flag `+0xc` Bit 8, 
 - Winkel `+0x24..+0x2c` += Schritt * Drehgeschwindigkeit, außerhalb (−π, π] um ganze Umdrehungen verschoben (`trunc(w / 2π) * 2π`, Konstanten `0x55c338`, `0x55c47c`, `0x55c4e8`, `0x55c9e8`).
 - Kinder bekommen dt, nicht den Schritt.
 
+## Nächste Ebene (nachgebaut, #3163)
+
+- `motion_clamp_velocity` `0x536d60` und `motion_clamp_spin` `0x536eb0` (aus `motion_update`, Logik in `src/re/game/motion.h`, Test in `tests/tests.cpp`): 0 ohne Knoten oder ohne Eigentümer `+0xe4`, sonst 1. Begrenzt wird nur, wenn der Eigentümer nicht angehalten ist (`+0x68` Bit 2/5) und der Knoten nicht ruht (`+0xc` Bit 8). Geschwindigkeit: `+0x98` Bit 5 kürzt den 3D-Betrag von `+0x34..+0x3c` auf `+0x70` (Faktor `sqrt(1 / betrag²) * max`, Konstante 1.0 bei `0x55c390`, Beschleunigung `+0x40..+0x48` = 0) und endet; sonst kürzt Bit 3 den x/y-Betrag (`+0x40`/`+0x44` = 0) und Bit 4 klemmt z auf ±`+0x74` (`+0x48` = 0). Drehung: Bit 6/7/8 klemmen `+0x58`/`+0x5c`/`+0x60` auf ±`+0x78`/`+0x7c`/`+0x80`, die Drehbeschleunigung der Achse (`+0x64`/`+0x68`/`+0x6c`) wird 0. NaN bleibt unverändert (Sprünge nach `FCOMP` mit `TEST AH,0x41`).
+- `anim_node_place(ziel, knoten)` `0x54d190` (aus `anim_update` und `object_tree_notify`): Weltposition `+0xb0` = Position `+0x18`, mit Elternbezug `+0xa0` über die Matrix aus `0x534cc0(knoten, -1, 0, -1, matrix, 0)` und `0x53c760(matrix, pos, aus)`. Der Zeicheneintrag `+0xc8` wird ausgehängt und an die Liste `ziel+0x18` gehängt, bei Art `+0x14` = `0x2ba` vorn, sonst hinten.
+- `anim_seek(knoten, t)` `0x54ce40` (aus `anim_update`): 0 ohne Knoten, bei `+0xc` Bit 2, bei t gleich der alten Zeit `+0xd0` (oder NaN), bei t nicht kleiner als die Spurlänge oder t < 0 (float 0.0 bei `0x55c324`). Sonst `+0xd0` = t; vorwärts heißt t − alt ≥ 0. Je Kanal (Anzahl Satz `+0x1c`, Kanalsätze à 0x20 Byte ab `knoten+0xe8`, Spur `satz+0x24 + kanal.id * 0x40`): Positionsschlüssel `*(spur+0x34 + spur+0x38[spurindex] * 8 + 4)`, à 0x54 Byte, Zeit `+0x48`, Dauer `+0x50`; Drehschlüssel `spur+0x30 + spur+0x3c[spurindex] * 0x38`, Zeiten `+0x10`, Dauern `+0x0c`. Der Index (Kanal `+0x0c` bzw. `+0x10`, rückwärts ab 0) läuft vor, solange die Schlüsselzeit ≤ t ist. Kanal `+0x14`/`+0x18` = t − Beginn, bei abgelaufener Dauer ab deren Ende; `+0x04`/`+0x08` = Rest der Dauer. Zeiten sind uint32 und werden per `FILD qword` exakt verglichen und abgezogen. Am Ende `+0xe0` = erstes Ereignis der Spur mit Zeit > t (vorwärts ab dem bisherigen, sonst ab dem ersten), gibt es keins, das erste.
+- `list_delete_safe` `0x539000`: `list_delete`, wenn der Knoten nicht null ist, sonst 0 (20 Aufrufer, u. a. `sprite_anim_step`).
+
+Geprüft am 28.11.2026 im ersten Trainingseinsatz (`tools/run.ps1 -Mission`, docs/eingabe.md): 146 von 146 Nachbauten, Einsatz läuft, Idle-Animation des Troopers läuft (Pose bei 70, 90, 110 s verschieden). Der Trooper bewegt sich dabei nicht, die Begrenzungen laufen also nur mit Geschwindigkeit 0 durch.
+
 ## Offen
 
-- Unterfunktionen `0x536d60`, `0x536eb0`, `0x54d190`, `0x54ce40`, `0x5422a0`, `0x539000`.
-- Prüfung im Spielablauf: Bisher nur Hauptmenü und Optionsmenü getestet, dort bewegen sich kaum Objekte. Bewegung, Animation und Ereignisse brauchen einen Test in einer Mission (Testhilfe zum Starten einer Mission fehlt noch).
+- `0x5422a0` (aus `object_tree_update`, 1000 Byte).
+- Test mit Bewegung: Der Testklick kann nur links klicken, ein Laufbefehl in der Mission fehlt noch.
