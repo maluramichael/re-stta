@@ -1,5 +1,6 @@
 // Tests ohne Spiel: Hook-Hilfen und überlauffeste Taktrechnung. Lauf: ctest oder build/Release/re_tests.exe
 #include "re.h"
+#include "../src/re/game/cursor.h"
 #include "../src/re/game/heap.h"
 #include "../src/re/game/tsc.h"
 
@@ -66,6 +67,18 @@ int main() {
         void* d = h::alloc(pool, whole, 0);                       // passt genau, kein Teilen
         CHECK(d && pool->free == nullptr && h::alloc(pool, 4, 0) == nullptr);
         CHECK(h::free(d) == 1 && pool->free->size == whole);
+    }
+
+    // Mausfix: Windows-Cursor im Fenster auf den Cursorbereich des Spiels
+    {
+        auto p = re::cursor_to_game(320, 240, 640, 480, 0, 0, 640, 480);
+        CHECK(p.x == 320 && p.y == 240);
+        p = re::cursor_to_game(640, 480, 1280, 960, 10, 20, 640, 480);  // doppelt so großes Fenster
+        CHECK(p.x == 330 && p.y == 260);
+        p = re::cursor_to_game(-5, 9999, 640, 480, 0, 0, 640, 480);     // außerhalb: begrenzt
+        CHECK(p.x == 0 && p.y == 479);
+        p = re::cursor_to_game(5, 5, 0, 0, 0, 0, 0, 0);                 // Größe 0 ohne Division durch 0
+        CHECK(p.x == 0 && p.y == 0);
     }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);

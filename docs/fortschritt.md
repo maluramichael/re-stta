@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 57 | 1.66 % | 6284 | 0.77 % |
-| benannt (Code oder Ghidra) | 113 | 3.29 % | | |
+| nachgebaut (`RE_HOOK`) | 69 | 2.01 % | 7648 | 0.93 % |
+| benannt (Code oder Ghidra) | 130 | 3.78 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen) ist noch nicht begonnen.
@@ -69,9 +69,18 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x532870` | `heap_pools_init` | original | 764 | `src/re/game/init.cpp` |
 | `0x532b70` | `heap_pools_free` | original | 149 | `src/re/game/mainloop.cpp` |
 | `0x532d80` | `input_set_exclusive` | nachgebaut | 10 | `src/re/game/winmain.cpp` |
-| `0x533590` | `input_init` | original | 67 | `src/re/game/window.cpp` |
-| `0x5335e0` | `input_shutdown` | original | 127 | `src/re/game/window.cpp` |
-| `0x533660` | `input_poll` | original | 200 | `src/re/game/mainloop.cpp` |
+| `0x532d90` | `input_create_all` | nachgebaut | 51 | `src/re/game/input_setup.cpp` |
+| `0x532dd0` | `input_release_devices` | nachgebaut | 92 | `src/re/game/input_setup.cpp` |
+| `0x532e30` | `input_read_devices` | original | 836 | `src/re/game/input.cpp` |
+| `0x533180` | `input_create_mouse` | nachgebaut | 360 | `src/re/game/input.cpp` |
+| `0x5332f0` | `input_create_keyboard` | nachgebaut | 398 | `src/re/game/input.cpp` |
+| `0x533590` | `input_init` | nachgebaut | 67 | `src/re/game/input_setup.cpp` |
+| `0x5335e0` | `input_shutdown` | nachgebaut | 127 | `src/re/game/input_setup.cpp` |
+| `0x533660` | `input_poll` | nachgebaut | 200 | `src/re/game/input.cpp` |
+| `0x533780` | `input_listener_free` | nachgebaut | 22 | `src/re/game/input_setup.cpp` |
+| `0x5337a0` | `input_device_at` | nachgebaut | 12 | `src/re/game/input.cpp` |
+| `0x5337f0` | `input_device_count` | nachgebaut | 6 | `src/re/game/input.cpp` |
+| `0x533800` | `input_register_device` | nachgebaut | 23 | `src/re/game/input_setup.cpp` |
 | `0x533910` | `engine_init` | nachgebaut | 394 | `src/re/game/init.cpp` |
 | `0x533aa0` | `engine_shutdown` | nachgebaut | 31 | `src/re/game/mainloop.cpp` |
 | `0x533ac0` | `set_instance` | nachgebaut | 10 | `src/re/game/window.cpp` |
@@ -79,11 +88,18 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x533ae0` | `set_main_window` | nachgebaut | 10 | `src/re/game/window.cpp` |
 | `0x533af0` | `get_main_window` | nachgebaut | 6 | `src/re/game/window.cpp` |
 | `0x533b00` | `app_set_active` | nachgebaut | 16 | `src/re/game/window.cpp` |
+| `0x533b10` | `app_is_active` | nachgebaut | 6 | `src/re/game/input_setup.cpp` |
 | `0x533b60` | `set_working_directory` | nachgebaut | 251 | `src/re/game/workdir.cpp` |
 | `0x533f70` | `app_quit_requested` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x533ff0` | `va_format` | nachgebaut | 34 | `src/re/game/winmain.cpp` |
 | `0x534830` | `cpu_measure_tsc_rate` | nachgebaut | 129 | `src/re/game/profile.cpp` |
 | `0x534c10` | `profile_checkpoint` | original | 175 | `src/re/game/init.cpp` |
+| `0x5381c0` | `input_dispatch` | original | 43 | `src/re/game/input.cpp` |
+| `0x53bf30` | `list_init` | original | 22 | `src/re/game/input_setup.cpp` |
+| `0x53bf90` | `list_next` | original | 32 | `src/re/game/input.cpp` |
+| `0x53c030` | `list_remove` | original | 30 | `src/re/game/input_setup.cpp` |
+| `0x53c140` | `list_first` | original | 17 | `src/re/game/input.cpp` |
+| `0x54ce20` | `dierr_string` | original | 26 | `src/re/game/input.cpp` |
 | `0x54d5fe` | `crt_fclose` | original | 86 | `src/re/game/btlog.cpp` |
 | `0x54d674` | `crt_fopen` | original | 19 | `src/re/game/btlog.cpp` |
 | `0x54d687` | `crt_sprintf` | original | 82 | `src/re/game/locale.cpp` |
@@ -92,13 +108,14 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54e502` | `crt_fprintf` | original | 50 | `src/re/game/btlog.cpp` |
 | `0x54ed94` | `crt_abort` | original | 23 | `src/re/game/btlog.cpp` |
 | `0x54edab` | `crt_fflush` | original | 59 | `src/re/game/btlog.cpp` |
+| `0x559966` | `dinput_create_ex` | original | 6 | `src/re/game/input_setup.cpp` |
 | `0x560b84` | `g_build_date` | global | - | `src/re/game/winmain.cpp` |
 | `0x560b88` | `g_build_time` | global | - | `src/re/game/winmain.cpp` |
 | `0x560b8c` | `g_build_type` | global | - | `src/re/game/winmain.cpp` |
 | `0x560bb0` | `g_build_version` | global | - | `src/re/game/winmain.cpp` |
 | `0x5ac3d0` | `g_locale_table` | global | - | `src/re/game/locale.cpp` |
-| `0x5ac65c` | `g_input_exclusive` | global | - | `src/re/game/winmain.cpp` |
-| `0x5ac968` | `g_app_active` | global | - | `src/re/game/window.cpp` |
+| `0x5ac65c` | `g_input_exclusive` | global | - | `src/re/game/input.cpp` |
+| `0x5ac968` | `g_app_active` | global | - | `src/re/game/input_setup.cpp` |
 | `0x5b1770` | `g_cd_check_skip` | global | - | `src/re/game/cd.cpp` |
 | `0x5b1774` | `g_cd_sound` | global | - | `src/re/game/cd.cpp` |
 | `0x5b1778` | `g_cd_music` | global | - | `src/re/game/cd.cpp` |
@@ -118,10 +135,14 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bc1bc` | `g_log_enabled` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c0` | `g_log_file` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c8` | `g_heap_tag` | global | - | `src/re/game/heap.cpp` |
+| `0x5bc1dc` | `g_dinput` | global | - | `src/re/game/input.cpp` |
+| `0x5bc1e0` | `g_devices` | global | - | `src/re/game/input.cpp` |
+| `0x5bc1ec` | `g_device_count` | global | - | `src/re/game/input.cpp` |
+| `0x5bc1f0` | `g_input_listeners` | global | - | `src/re/game/input.cpp` |
 | `0x5bc310` | `g_engine_start_time` | global | - | `src/re/game/init.cpp` |
 | `0x5bc420` | `g_va_buffer` | global | - | `src/re/game/winmain.cpp` |
 | `0x5bc834` | `g_quit_requested` | global | - | `src/re/game/init.cpp` |
 | `0x5bc838` | `g_instance` | global | - | `src/re/game/window.cpp` |
 | `0x5bc83c` | `g_main_window` | global | - | `src/re/game/window.cpp` |
 | `0x5bc840` | `g_working_dir` | global | - | `src/re/game/workdir.cpp` |
-| `0x869d3c` | `g_main_heap` | global | - | `src/re/game/locale.cpp` |
+| `0x869d3c` | `g_main_heap` | global | - | `src/re/game/input.cpp` |
