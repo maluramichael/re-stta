@@ -40,3 +40,17 @@ int __cdecl heap_free(void* p) {
     return re::heap::free(p);
 }
 RE_HOOK(0x532420, heap_free, "8b 44 24 04 a8 03 0f 85 9b 00 00 00");
+
+// engine_shutdown: die sechs Pools zurücksetzen (heap_reset) und ihre Zeiger nullen, Reihenfolge wie im Original.
+// FUNCTION: STTA 0x532b70
+void __cdecl heap_pools_free() {
+    for (uint32_t addr : {0x869f10u, 0x869d34u, 0x869d3cu /* g_main_heap */, 0x869d30u /* g_event_heap */, 0x869d64u,
+                          0x869d48u}) {
+        auto*& pool = re::global<re::heap::Pool*>(addr);
+        if (pool) {
+            heap_reset(pool);
+            pool = nullptr;
+        }
+    }
+}
+RE_HOOK(0x532b70, heap_pools_free, "a1 10 9f 86 00 56 33 f6 3b c6");

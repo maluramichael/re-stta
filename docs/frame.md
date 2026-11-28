@@ -103,3 +103,29 @@ Gefunden mit `tools/progress.py --blaetter` (alle Callees schon nachgebaut).
 
 Geprüft am 28.11.2026: `tools/run.ps1 -Mission` mit 160 von 160 und mit `-Off` der zehn, gleiche Szene bei 95 s.
 
+
+## Zweite Welle Blattfunktionen (nachgebaut, #3167)
+
+Wieder aus `tools/progress.py --blaetter`, Beleg je Adresse: `ghidra/dump.py <adresse>`. Aufrufer-Zeiger in `init.cpp`, `mainloop.cpp` und `options.cpp` tragen jetzt die neuen Namen.
+
+| Adresse | Name | Datei | Verhalten |
+|---|---|---|---|
+| `0x4f4130`, `0x4f4150`, `0x52d0b0` | `sound_set_cd_path`, `music_set_cd_path`, `video_set_cd_path` | `cd.cpp` | `strncpy(ziel, pfad, 0x104)` nach `0x5baf3c`, `0x5bb040`, `0x5bb3b0` |
+| `0x401e30` | `reinstall_message` | `window.cpp` | MessageBox "Reinstall Required" am Hauptfenster (aus `game_init` und `0x401e50`) |
+| `0x402190` | `main_window_destroy` | `window.cpp` | `DestroyWindow`, wenn `IsWindow` (aus `game_shutdown`) |
+| `0x403a20` | `main_window_center` | `window.cpp` | Fenster auf Desktopmitte, Flags `0x305` (NOSIZE, darum wirken die halbierten Maße nicht); im Testmodus zusätzlich `SWP_NOACTIVATE` |
+| `0x5317f0` | `registry_read_struct(name, data, size)` | `options.cpp` | Binärwert aus `HKLM\software\BTS\Stuff`, 1 bei Erfolg, sonst -1 |
+| `0x403a00` | `uuid_equal(a, b)` | `options.cpp` | `UuidCompare(a, b) == 0`; `options_read` prüft so die Kennung `0x55c2f8` am Anfang der Optionen |
+| `0x402f10` | `options_defaults` | `options.cpp` | Kennung, `+0x10/+0x18/+0x1c` = 2, `+0x14/+0x20/+0x24` = 1, `+0x28/+0x2c` = 1.0, `+0x30` = 0.3, `+0x34` = 0.8 |
+| `0x4f4010` | `sound_close` | `sound.cpp` | bei Ton an (`0x5baf34`): `0x5ba06c` freigeben, `FSOUND_Close` (Sprung über `0x55c290`) |
+| `0x4f5620`, `0x4f5770` | `sound_set_volume_plain`, `sound_set_volume_flag4` | `sound.cpp` | Lautstärke auf 0..1 begrenzen (`0x55c324`, `0x55c30c`, NaN ergibt 0) nach `0x5b86d8` bzw. `0x5b86dc`, dann für jeden belegten der 56 Einträge zu `0x4c` Byte ab `0x5cdd60` mit Bit 2 aus bzw. an: `FSOUND_SetVolume(kanal +0, +0x38 * lautstärke)`; alter Wert zurück (float in ST0) |
+| `0x4f56a0` | `sound_set_volume_channels` | `sound.cpp` | ebenso nach `0x5b9f64`, für jeden der 30 Kanäle `0x5bae2c` ≥ 0: `FSOUND_SetVolume(kanal, lautstärke * 255)` |
+| `0x534800` | `profile_init` | `profile.cpp` | `profile_clock_reset`, `0x5bca68` = `cpu_measure_tsc_rate()`, Log "CPU Speed=%dMHZ", 1 |
+| `0x5348c0` | `system_create(count, name)` | `profile.cpp` | `0x108 + count * 0xe0` Byte genullt aus `g_main_heap`, Name (32 Zeichen), `+0x24` = count, `running` von Frame-Messer und Slots auf 0 |
+| `0x532b70` | `heap_pools_free` | `heap.cpp` | sechs Pools (`0x869f10`, `0x869d34`, `0x869d3c`, `0x869d30`, `0x869d64`, `0x869d48`) per `heap_reset` leeren, Zeiger nullen |
+| `0x5381c0` | `input_dispatch(to, kind, a, b)` | `messages.cpp` | `message_deliver(to, nullptr, kind, a, b)`, rund 650 Aufrufer |
+| `0x402480` | `precache_non_terrain` | `init.cpp` | nur zwei Log-Zeilen um eine leere Zeitmessung, 1 |
+
+Welche Lautstärkegruppe Effekte, Musik oder Sprache ist, ist nicht verifiziert (Vermutung nach den Standardwerten: `+0x2c` Effekte, `+0x30` Musik, `+0x34` Sprache). Nicht genommen: `crt_srand`, `0x54e29a` und `0x54d710` (`strstr`) gehören zur CRT der Exe.
+
+Geprüft am 28.11.2026: `tools/run.ps1 -Mission` mit 179 Ersetzungen und mit `-Off` der 18 (161), gleiche Szene bei 95 s; `tools/check_hooks.py` passt.

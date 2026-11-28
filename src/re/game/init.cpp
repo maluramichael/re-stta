@@ -1,4 +1,4 @@
-// Engine- und Spielstart. Beleg: ghidra/dump.py 0x533910 0x401e70, Beschreibung in docs/start-und-schleife.md.
+// Engine- und Spielstart. Beleg: ghidra/dump.py 0x533910 0x401e70 0x402480, Beschreibung in docs/start-und-schleife.md.
 #include "re.h"
 
 #include <windows.h>
@@ -46,8 +46,8 @@ auto* const sub_533b00 = re::orig<void __cdecl(int)>(0x533b00);
 auto* const sub_531b90 = re::orig<void __cdecl(int)>(0x531b90);
 auto* const sub_533ac0 = re::orig<void __cdecl(HINSTANCE)>(0x533ac0);
 auto* const sub_533ae0 = re::orig<void __cdecl(int)>(0x533ae0);
-auto* const sub_534800 = re::orig<int __cdecl()>(0x534800);
-auto* const sub_5348c0 = re::orig<void* __cdecl(int count, const char* name)>(0x5348c0);
+auto* const profile_init = re::orig<int __cdecl()>(0x534800);
+auto* const system_create = re::orig<void* __cdecl(int count, const char* name)>(0x5348c0);
 auto* const system_set_phase_name = re::orig<void __cdecl(void* system, int index, const char* name)>(0x534bc0);
 auto* const sub_533590 = re::orig<int __cdecl()>(0x533590);
 auto* const always_true = re::orig<int __cdecl()>(0x5383d0);
@@ -57,16 +57,15 @@ auto* const sub_401700 = re::orig<void __cdecl()>(0x401700);  // ruft locale_set
 auto* const sub_401a70 = re::orig<void __cdecl()>(0x401a70);  // ruft locale_set_language (Registry-Sprache?)
 auto* const sub_401fe0 = re::orig<int __cdecl()>(0x401fe0);
 auto* const sub_401e50 = re::orig<void __cdecl()>(0x401e50);  // Aufräumen bei Fehlschlag
-auto* const sub_401e30 = re::orig<void __cdecl()>(0x401e30);  // Aufräumen bei Fehlschlag (spät)
+auto* const reinstall_message = re::orig<void __cdecl()>(0x401e30);
 auto* const sub_4f3ab0 = re::orig<int __cdecl()>(0x4f3ab0);
-auto* const sub_4f4010 = re::orig<void __cdecl()>(0x4f4010);
+auto* const sound_close = re::orig<void __cdecl()>(0x4f4010);
 auto* const sub_4013e0 = re::orig<void* __cdecl()>(0x4013e0);
 auto* const sub_5351e0 = re::orig<void* __cdecl(HWND, void*)>(0x5351e0);  // zweites Argument: Ergebnis von sub_4013e0
 auto* const sub_402450 = re::orig<void* __cdecl()>(0x402450);
 auto* const sub_4010f0 = re::orig<void __cdecl(void*)>(0x4010f0);
-auto* const sub_403a20 = re::orig<void __cdecl()>(0x403a20);
+auto* const main_window_center = re::orig<void __cdecl()>(0x403a20);
 auto* const profile_clock_reset = re::orig<void __cdecl()>(0x534bf0);
-auto* const sub_402480 = re::orig<void __cdecl()>(0x402480);
 auto* const sub_402580 = re::orig<int __cdecl()>(0x402580);
 
 struct Size {
@@ -92,21 +91,34 @@ int __cdecl engine_init(HINSTANCE instance) {
     sub_533ae0(0);
     char cwd[MAX_PATH];
     set_working_directory(_getcwd(cwd, MAX_PATH));
-    if (!sub_534800()) return 0;
-    void* system = sub_5348c0(4, "System");
+    if (!profile_init()) return 0;
+    void* system = system_create(4, "System");
     unk_5bc314 = system;
     if (!system) return 0;
     system_set_phase_name(system, 0, "FSyncs");
     system_set_phase_name(system, 1, "Anim");
     system_set_phase_name(system, 2, "PDisplays");
     system_set_phase_name(system, 3, "DORender");
-    unk_5bc318 = sub_5348c0(1, "DObject system");
+    unk_5bc318 = system_create(1, "DObject system");
     if (!unk_5bc318 || !sub_533590() || !always_true()) return 0;
     set_engine_timing();
     frame_stats_warmup();
     return 1;
 }
 RE_HOOK(0x533910, engine_init, "81 ec 0c 01 00 00 6a 00 ff 15 dc c2 55 00");
+
+// Rest des Vorladens: nur noch zwei Log-Zeilen um eine leere Zeitmessung (Dauer in Sekunden, float * 0.001f wie
+// unter der 24-Bit-FPU). Immer 1.
+// FUNCTION: STTA 0x402480
+int __cdecl precache_non_terrain() {
+    bt_log(">> Begin non-terrain precaching...\n");
+    const DWORD start = timeGetTime();
+    const DWORD took = timeGetTime() - start;
+    bt_log("<< End non-terrain precaching  [Took %.2f seconds]......\n",
+           static_cast<double>(static_cast<float>(static_cast<double>(took) * 0.001f)));
+    return 1;
+}
+RE_HOOK(0x402480, precache_non_terrain, "83 ec 08 56 57 68 c8 06 56 00");
 
 // FUNCTION: STTA 0x401e70
 int __cdecl game_init() {
@@ -119,7 +131,7 @@ int __cdecl game_init() {
         return 0;
     }
     if (!sub_4f3ab0()) return 0;
-    sub_4f4010();
+    sound_close();
     profile_checkpoint("ROOT: Sound Init");
     void* p = sub_4013e0();
     if (!p) {
@@ -140,15 +152,15 @@ int __cdecl game_init() {
         sub_401e50();
         return 0;
     }
-    sub_403a20();
+    main_window_center();
     profile_clock_reset();
     profile_checkpoint("START");
-    sub_402480();
+    precache_non_terrain();
     profile_checkpoint("PRECACHE");
-    sub_403a20();
+    main_window_center();
     ShowWindow(get_main_window(), re::background_mode() ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
     if (sub_402580() != 1) {
-        sub_401e30();
+        reinstall_message();
         return 0;
     }
     profile_checkpoint("CREATEGAME");

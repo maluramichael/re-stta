@@ -41,7 +41,7 @@ auto* const sub_533fd0 = re::orig<void __cdecl(int)>(0x533fd0);
 auto* const sub_402d10 = re::orig<void __cdecl()>(0x402d10);
 auto* const sub_534d20 = re::orig<void __cdecl(void*)>(0x534d20);
 auto* const sub_4014d0 = re::orig<void __cdecl(int)>(0x4014d0);
-auto* const sub_402190 = re::orig<void __cdecl()>(0x402190);
+auto* const main_window_destroy = re::orig<void __cdecl()>(0x402190);
 auto* const sub_534020 = re::orig<void __cdecl(const char*)>(0x534020);
 auto* const sub_534060 = re::orig<void __cdecl(const char*)>(0x534060);
 auto* const sub_5340a0 = re::orig<void __cdecl(const char*)>(0x5340a0);
@@ -107,7 +107,7 @@ void __cdecl game_shutdown() {
         unk_5b18a4 = nullptr;
         if (inner) sub_4014d0(inner);
     }
-    sub_402190();
+    main_window_destroy();
     engine_noop();
     locale_free();
     sub_534020(nullptr);

@@ -1,5 +1,5 @@
 // CD-Laufwerk finden und Install-Optionen (Daten von CD laden). Beleg: ghidra/dump.py 0x401000 0x401030 0x401160
-// 0x4011d0 0x401240 0x4012b0 0x4013c0, Beschreibung in docs/start-und-schleife.md (Abschnitt CD).
+// 0x4011d0 0x401240 0x4012b0 0x4013c0 0x4f4130 0x4f4150 0x52d0b0, Beschreibung in docs/start-und-schleife.md (Abschnitt CD).
 #include "re.h"
 
 #include <windows.h>
@@ -14,11 +14,32 @@ int& g_cd_music = re::global<int>(0x5b1778);
 int& g_cd_video = re::global<int>(0x5b177c);
 int& g_cd_found = re::global<int>(0x5b1784);
 char (&g_cd_root)[MAX_PATH] = re::global<char[MAX_PATH]>(0x5b1788);  // z.B. "E:\"
-
-auto* const sound_set_cd_path = re::orig<void __cdecl(const char*)>(0x4f4130);
-auto* const music_set_cd_path = re::orig<void __cdecl(const char*)>(0x4f4150);
-auto* const video_set_cd_path = re::orig<void __cdecl(const char*)>(0x52d0b0);
+char (&g_sound_cd_path)[MAX_PATH] = re::global<char[MAX_PATH]>(0x5baf3c);
+char (&g_music_cd_path)[MAX_PATH] = re::global<char[MAX_PATH]>(0x5bb040);
+char (&g_video_cd_path)[MAX_PATH] = re::global<char[MAX_PATH]>(0x5bb3b0);
 }  // namespace
+
+// Datenpfade auf der CD je Subsystem: strncpy mit 0x104 (füllt mit Nullen auf, ohne Abschluss bei voller Länge).
+#pragma warning(push)
+#pragma warning(disable : 4996)  // strncpy_s füllt nicht auf, das Original schon
+// FUNCTION: STTA 0x4f4130
+void __cdecl sound_set_cd_path(const char* path) {
+    std::strncpy(g_sound_cd_path, path, MAX_PATH);
+}
+RE_HOOK(0x4f4130, sound_set_cd_path, "8b 44 24 04 68 04 01 00 00 50 68 3c af 5b 00");
+
+// FUNCTION: STTA 0x4f4150
+void __cdecl music_set_cd_path(const char* path) {
+    std::strncpy(g_music_cd_path, path, MAX_PATH);
+}
+RE_HOOK(0x4f4150, music_set_cd_path, "8b 44 24 04 68 04 01 00 00 50 68 40 b0 5b 00");
+
+// FUNCTION: STTA 0x52d0b0
+void __cdecl video_set_cd_path(const char* path) {
+    std::strncpy(g_video_cd_path, path, MAX_PATH);
+}
+RE_HOOK(0x52d0b0, video_set_cd_path, "8b 44 24 04 68 04 01 00 00 50 68 b0 b3 5b 00");
+#pragma warning(pop)
 
 // Nächsten Eintrag einer Liste "A:\0C:\0\0" (GetLogicalDriveStrings) nach out kopieren, *next dahinter.
 // FUNCTION: STTA 0x401000
