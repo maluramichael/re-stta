@@ -21,7 +21,6 @@ float& g_time_scale = re::global<float>(0x869d50);
 
 // Unterfunktionen, Bedeutung noch offen (Namen folgen mit ihrem Nachbau)
 uint8_t*& g_spw_types = re::global<uint8_t*>(0x869d24);  // je Art 0x60 Byte: +0x28 Knochenliste, +0x2c Breakpoint-Spuren
-auto* const sub_540300 = re::orig<void __cdecl(void* node, int slot, int z)>(0x540300);
 auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310);
 uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
@@ -40,8 +39,6 @@ auto* const list_free_all = re::orig<int __cdecl(void* list)>(0x53bf50);
 auto* const list_delete = re::orig<int __cdecl(void* node)>(0x53c010);
 float& g_frame_seconds_avg = re::global<float>(0x5bca4c);
 auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
-auto* const node_matrix = re::orig<void __cdecl(void* node, int a, int b, int c, float* out16, int d)>(0x534cc0);
-auto* const vec3_transform = re::orig<void __cdecl(const float* m16, const float* v, float* out)>(0x53c760);
 
 // Zeit t in einem Schlüssel: seit Schlüsselbeginn prev (in), Rest bis zum Ende der Dauer dur (rest). Ist die Dauer
 // schon um, zählt in ab ihrem Ende. Differenzen wie FILD + FSUB(R): exakt gerechnet, einmal auf float gerundet.
@@ -58,6 +55,30 @@ void key_offsets(float t, uint32_t prev, uint32_t dur, float& in, float& rest) {
     }
 }
 }  // namespace
+
+// Stub im Original: gibt -1 zurück und schreibt nichts (auch nicht in die Matrix des Aufrufers).
+// FUNCTION: STTA 0x534cc0
+int __cdecl node_matrix(void*, int, int, int, float*, int) {
+    return -1;
+}
+RE_HOOK(0x534cc0, node_matrix, "83 c8 ff c3 90");  // 4 Byte + Füll-NOP, Sprung passt
+
+// Punkt v (x, y, z, 1) mal 4x4-Matrix in Zeilenform (Logik in motion.h).
+// FUNCTION: STTA 0x53c760
+void __cdecl vec3_transform(const float* m, const float* v, float* out) {
+    re::motion::vec3_transform(m, v, out);
+}
+RE_HOOK(0x53c760, vec3_transform, "55 8b ec 53 8b 5d 08 8b 4d 0c");
+
+// Tempo +0xc des Breakpoint-Slots slot setzen, wenn der Knoten existiert und slot unter der Slotzahl der Art
+// (g_spw_types[art +0x14] +0x1c) liegt; dann 1, sonst 0.
+// FUNCTION: STTA 0x540300
+int __cdecl spw_set_slot_speed(uint8_t* n, uint32_t slot, float speed) {
+    if (!n || slot >= at<uint32_t>(g_spw_types + at<int>(n, 0x14) * 0x60, 0x1c)) return 0;
+    at<float>(at<uint8_t*>(n, 0xe0) + slot * 0x14, 0x0c) = speed;
+    return 1;
+}
+RE_HOOK(0x540300, spw_set_slot_speed, "8b 4c 24 04 85 c9 75 03");
 
 // Knoten löschen, wenn es ihn gibt: list_delete (aushängen, freigeben), sonst 0.
 // FUNCTION: STTA 0x539000
@@ -87,7 +108,7 @@ RE_HOOK(0x536eb0, motion_clamp_spin, "8b 4c 24 04 56 33 f6 3b ce");
 void __cdecl anim_node_place(uint8_t* target, uint8_t* n) {
     float* const world = &at<float>(n, 0xb0);
     if (at<int>(n, 0xa0)) {
-        float m[16], out[3];
+        float m[16] = {}, out[3];  // ABWEICHUNG: node_matrix füllt nichts, das Original rechnet mit Stackresten
         node_matrix(n, -1, 0, -1, m, 0);
         vec3_transform(m, &at<float>(n, 0x18), out);
         std::memcpy(world, out, sizeof out);
@@ -272,7 +293,7 @@ void __cdecl spw_animate_object(uint8_t* n) {
         if (at<uint8_t>(s, 0x10) & 8) {
             if (t >= len) {
                 t = len;
-                sub_540300(n, slot, 0);
+                spw_set_slot_speed(n, slot, 0.0f);
                 done();
             }
         } else {

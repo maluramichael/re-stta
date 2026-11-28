@@ -77,7 +77,14 @@ Geprüft am 28.11.2026 im ersten Trainingseinsatz (`tools/run.ps1 -Mission`, doc
 
 Geprüft am 28.11.2026: Trainingseinsatz mit 147 von 147 und mit `-Off` der sechs Funktionen dieser Ebene, gleiche Szene, Idle-Animation läuft in beiden.
 
+## Helfer (nachgebaut, #3166)
+
+- `node_matrix` `0x534cc0`: Stub, `or eax,-1; ret`. Schreibt nichts, auch nicht in die Matrix, die `anim_node_place` übergibt. Im Original rechnet `anim_node_place` mit Elternbezug (`+0xa0`) darum mit Stackresten; der Nachbau setzt die Matrix vorher auf 0 (ABWEICHUNG, im Code markiert). Der Hook überschreibt die 4 Byte und ein Füll-NOP (dahinter 12 NOPs bis `0x534cd0`).
+- `vec3_transform(m, v, aus)` `0x53c760`: aus = (v.x, v.y, v.z, 1) * m, Matrix zeilenweise, Summe je Spalte `((v.x*m[i] + v.y*m[4+i]) + v.z*m[8+i]) + m[12+i]`. Alle Werte werden gelesen, bevor geschrieben wird, aus darf v sein. Logik in `motion.h`, Test in `tests/tests.cpp`.
+- `spw_set_slot_speed(knoten, slot, tempo)` `0x540300`: 0 ohne Knoten oder bei slot ≥ Slotzahl der Art (`g_spw_types[art] + 0x1c`), sonst Tempo `+0xc` des Slots (`+0xe0 + slot * 0x14`) setzen und 1.
+
+Geprüft am 28.11.2026 mit Bewegung (`tools/run.ps1 -Mission`, Laufbefehl siehe docs/eingabe.md): 150 von 150, und mit `-Off` der 14 Bewegungs- und Animationsfunktionen (`motion_update`, beide Begrenzungen, `anim_update`, `anim_seek`, `anim_node_place`, `object_tree_update`, `object_tree_notify`, `spw_animate_object`, `spw_set_slot_speed`, `vec3_transform`, `node_matrix`, `list_delete_safe`, `sprite_anim_step`). Bilder bei 80 s (Trooper läuft) und 95 s (Trooper am Ziel) stimmen in Lage, Pose und Kamera überein.
+
 ## Offen
 
-- Test mit Bewegung: Der Testklick kann nur links klicken, ein Laufbefehl in der Mission fehlt noch. Die Begrenzungen laufen bisher nur mit Geschwindigkeit 0.
-- Nächste Ebene: `0x540300` (aus `spw_animate_object`), `0x534cc0` und `0x53c760` (Matrix und Vektor aus `anim_node_place`).
+- Aufrufer der Objektphasen und ihre Unterfunktionen sind durch. Nächste Kandidaten im Objektsystem: weitere Aufrufer von `spw_set_slot_speed` und `vec3_transform` (je über 10), Auswahl über `progress/nvidia-StarshipTroopers-functions.csv`.
