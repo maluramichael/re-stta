@@ -42,7 +42,30 @@ Rund um die Render-Phase `0x5361e0`:
 - `timers_update` `0x5376d0` (in Profiler-Slot 1): Jeder Zeitgeber der Liste `0x869f2c` wird in eine lokale Liste umgehängt. Pausiert (Flag `+0x18` Bit 3): nichts. Zähler `+0x14` > 1: herunterzählen. Sonst Zähler = Periode `+0x10`, Ereignis 8 an Ziel `+0x8` mit Daten `+0xc` und `(zeitgeber, 0x533ef0())`, ohne Flag Bit 0 (wiederholen) wird der Zeitgeber gelöscht (`0x537560`). Zum Schluss alle zurück in `0x869f2c` (`0x53c1b0`).
 - Geprüft: automatischer Klick ins Optionsmenü (Übergang über Nachrichten, Tooltip über Zeitgeber), sauberes Ende.
 
+## Listen (nachgebaut, `src/re/game/list.h`, `list.cpp`)
+
+Die Engine benutzt für Objekte, Nachrichten und Zeitgeber eine ringförmige, doppelt verkettete Liste. Kopf und Knoten beginnen mit `{next, prev}`, eine leere Liste zeigt auf sich selbst. Die Funktionen vergleichen nur Zeiger und rufen außer `heap_alloc` `0x532310` und `heap_free` `0x532420` nichts auf. Beleg: Disassembly per `ghidra/dump.py`.
+
+| Adresse | Name | Verhalten |
+|---|---|---|
+| `0x53bf00` | `list_node_data` | Wort bei `+8` |
+| `0x53bf10` | `list_create` | 8 Byte aus dem Pool `0x869f34`, leer initialisiert |
+| `0x53bf30` / `0x53bf80` | `list_init` / `list_init_unchecked` | Kopf leeren, 1 zurück (erste mit Nullprüfung) |
+| `0x53bf50` | `list_free_all` | jeden Knoten freigeben, Abbruch wenn `heap_free` nicht 1 liefert, Kopf leeren |
+| `0x53bf90` / `0x53bfb0` | `list_next` / `list_prev` | Nachbar oder 0 am Kopf, 0 bei Nullzeiger |
+| `0x53bfe0` | `list_next_wrap` | wie `list_next`, am Ende wieder das erste |
+| `0x53c010` | `list_delete` | aushängen und freigeben |
+| `0x53c030` | `list_remove` | aushängen, Knoten auf sich selbst, 1 |
+| `0x53c050` | `list_insert_sorted` | aufsteigend nach `uint32` bei `+8`, hinter gleiche Schlüssel |
+| `0x53c0c0` / `0x53c0e0` | `list_push_front` / `list_push_back` | nach bzw. vor `pos` einhängen (mit dem Kopf: vorn bzw. hinten) |
+| `0x53c100` / `0x53c120` | `list_take_first` / `list_pop_front` | ersten aushängen; ohne bzw. mit Freigabe |
+| `0x53c140` / `0x53c160` | `list_first` / `list_last` | erster bzw. letzter Knoten oder 0 |
+| `0x53c180` / `0x53c1a0` | `list_count` / `list_is_empty` | |
+| `0x53c1b0` | `list_append_all(dst, src)` | alle Knoten von `src` hinten an `dst`, `src` leer, gibt `dst` zurück |
+
+`0x53c1f0` direkt dahinter ist eine Rundungsfunktion für float und gehört nicht dazu. Geprüft am 28.11.2026: Hauptmenü und automatischer Klick ins Optionsmenü, 114 von 114 Nachbauten aktiv, sauberes Ende.
+
 ## Offen
 
-- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5377d0` (308), `0x5361e0` (471, Rendern); Zustellung `0x537db0`, Listen-Hilfen `0x53bf10`..`0x53c1b0`.
+- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5377d0` (308), `0x5361e0` (471, Rendern); Zustellung `0x537db0`.
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.

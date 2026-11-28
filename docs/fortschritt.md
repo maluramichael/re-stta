@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 94 | 2.73 % | 9566 | 1.17 % |
-| benannt (Code oder Ghidra) | 178 | 5.18 % | | |
+| nachgebaut (`RE_HOOK`) | 114 | 3.31 % | 10176 | 1.24 % |
+| benannt (Code oder Ghidra) | 190 | 5.52 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -132,14 +132,26 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x537db0` | `message_deliver` | original | 98 | `src/re/game/messages.cpp` |
 | `0x537f60` | `message_queue_flush` | nachgebaut | 155 | `src/re/game/messages.cpp` |
 | `0x5381c0` | `input_dispatch` | original | 43 | `src/re/game/input.cpp` |
-| `0x53bf30` | `list_init` | original | 22 | `src/re/game/input_setup.cpp` |
-| `0x53bf90` | `list_next` | original | 32 | `src/re/game/frame.cpp` |
-| `0x53c030` | `list_remove` | original | 30 | `src/re/game/input_setup.cpp` |
-| `0x53c0e0` | `list_push_back` | original | 30 | `src/re/game/messages.cpp` |
-| `0x53c120` | `list_pop_front` | original | 32 | `src/re/game/messages.cpp` |
-| `0x53c140` | `list_first` | original | 17 | `src/re/game/frame.cpp` |
-| `0x53c1a0` | `list_is_empty` | original | 14 | `src/re/game/messages.cpp` |
-| `0x53c1b0` | `list_append_all` | original | 51 | `src/re/game/messages.cpp` |
+| `0x53bf00` | `list_node_data` | nachgebaut | 8 | `src/re/game/list.cpp` |
+| `0x53bf10` | `list_create` | nachgebaut | 26 | `src/re/game/list.cpp` |
+| `0x53bf30` | `list_init` | nachgebaut | 22 | `src/re/game/list.cpp` |
+| `0x53bf50` | `list_free_all` | nachgebaut | 47 | `src/re/game/list.cpp` |
+| `0x53bf80` | `list_init_unchecked` | nachgebaut | 15 | `src/re/game/list.cpp` |
+| `0x53bf90` | `list_next` | nachgebaut | 32 | `src/re/game/list.cpp` |
+| `0x53bfb0` | `list_prev` | nachgebaut | 33 | `src/re/game/list.cpp` |
+| `0x53bfe0` | `list_next_wrap` | nachgebaut | 35 | `src/re/game/list.cpp` |
+| `0x53c010` | `list_delete` | nachgebaut | 29 | `src/re/game/list.cpp` |
+| `0x53c030` | `list_remove` | nachgebaut | 30 | `src/re/game/list.cpp` |
+| `0x53c050` | `list_insert_sorted` | nachgebaut | 100 | `src/re/game/list.cpp` |
+| `0x53c0c0` | `list_push_front` | nachgebaut | 28 | `src/re/game/list.cpp` |
+| `0x53c0e0` | `list_push_back` | nachgebaut | 30 | `src/re/game/list.cpp` |
+| `0x53c100` | `list_take_first` | nachgebaut | 23 | `src/re/game/list.cpp` |
+| `0x53c120` | `list_pop_front` | nachgebaut | 32 | `src/re/game/list.cpp` |
+| `0x53c140` | `list_first` | nachgebaut | 17 | `src/re/game/list.cpp` |
+| `0x53c160` | `list_last` | nachgebaut | 18 | `src/re/game/list.cpp` |
+| `0x53c180` | `list_count` | nachgebaut | 20 | `src/re/game/list.cpp` |
+| `0x53c1a0` | `list_is_empty` | nachgebaut | 14 | `src/re/game/list.cpp` |
+| `0x53c1b0` | `list_append_all` | nachgebaut | 51 | `src/re/game/list.cpp` |
 | `0x53f5c0` | `engine_noop` | original | 1 | `src/re/game/frame.cpp` |
 | `0x54ce20` | `dierr_string` | original | 26 | `src/re/game/input.cpp` |
 | `0x54d5fe` | `crt_fclose` | original | 86 | `src/re/game/btlog.cpp` |
@@ -204,6 +216,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x869d58` | `g_objects` | global | - | `src/re/game/frame.cpp` |
 | `0x869f20` | `g_message_queue` | global | - | `src/re/game/messages.cpp` |
 | `0x869f2c` | `g_timers` | global | - | `src/re/game/messages.cpp` |
+| `0x869f34` | `g_list_pool` | global | - | `src/re/game/list.cpp` |
 | `0x869f40` | `g_time_total_hi` | global | - | `src/re/game/frame.cpp` |
 | `0x869f4c` | `g_time_total_lo` | global | - | `src/re/game/frame.cpp` |
 | `0x869f54` | `g_time_now` | global | - | `src/re/game/frame.cpp` |
