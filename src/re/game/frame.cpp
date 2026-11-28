@@ -207,7 +207,7 @@ RE_HOOK(0x534ab0, profile_end, "8b 44 24 08 8b 54 24 04");
 // Genauigkeit: Das Original rechnet auf der x87-FPU, die D3D7 auf 24 Bit Mantisse stellt (Steuerwort 0x007f, per
 // Trace im Spiel gemessen). Jede Operation rundet also auf float; das bildet hier float-Arithmetik nach. Bei
 // Sekundenwerten um 30000 ist ein float-Schritt etwa 2 ms, schnelle Frames ergeben 0 und werden auf 0.001 geklemmt.
-// Mit double gerechnet läuft das Spiel anders (Optionsmenü blieb schwarz). Einzige Abweichung: Das Produkt
+// Einzige Abweichung: Das Produkt
 // Zeit * 0.001 wird über double gerundet statt direkt auf float (doppelte Rundung, nur bei exakten Halbwerten).
 // FUNCTION: STTA 0x533d10
 void __cdecl frame_stats_update() {
@@ -264,3 +264,10 @@ void __cdecl views_render() {
     }
 }
 RE_HOOK(0x5361e0, views_render, "83 ec 18 a1 50 9f 86 00 53 55");
+
+// Frame-Anfang in Sekunden (Zeitstempel für die Eingabegeräte), float wie die FPU unter D3D7.
+// FUNCTION: STTA 0x533ec0
+float __cdecl frame_start_seconds() {
+    return static_cast<float>(static_cast<double>(g_frame_start_ms) * static_cast<double>(0.001f));
+}
+RE_HOOK(0x533ec0, frame_start_seconds, "83 ec 08 a1 10 c3 5b 00");

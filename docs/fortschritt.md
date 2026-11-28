@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 118 | 3.43 % | 11439 | 1.40 % |
-| benannt (Code oder Ghidra) | 196 | 5.70 % | | |
+| nachgebaut (`RE_HOOK`) | 120 | 3.49 % | 12309 | 1.50 % |
+| benannt (Code oder Ghidra) | 197 | 5.73 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -83,7 +83,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x532d80` | `input_set_exclusive` | nachgebaut | 10 | `src/re/game/winmain.cpp` |
 | `0x532d90` | `input_create_all` | nachgebaut | 51 | `src/re/game/input_setup.cpp` |
 | `0x532dd0` | `input_release_devices` | nachgebaut | 92 | `src/re/game/input_setup.cpp` |
-| `0x532e30` | `input_read_devices` | original | 836 | `src/re/game/input.cpp` |
+| `0x532e30` | `input_read_devices` | nachgebaut | 836 | `src/re/game/input.cpp` |
 | `0x533180` | `input_create_mouse` | nachgebaut | 360 | `src/re/game/input.cpp` |
 | `0x5332f0` | `input_create_keyboard` | nachgebaut | 398 | `src/re/game/input.cpp` |
 | `0x533590` | `input_init` | nachgebaut | 67 | `src/re/game/input_setup.cpp` |
@@ -103,6 +103,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x533b10` | `app_is_active` | nachgebaut | 6 | `src/re/game/input_setup.cpp` |
 | `0x533b60` | `set_working_directory` | nachgebaut | 251 | `src/re/game/workdir.cpp` |
 | `0x533d10` | `frame_stats_update` | nachgebaut | 386 | `src/re/game/frame.cpp` |
+| `0x533ec0` | `frame_start_seconds` | nachgebaut | 34 | `src/re/game/frame.cpp` |
 | `0x533ef0` | `time_now` | original | 6 | `src/re/game/messages.cpp` |
 | `0x533f30` | `frame_time_ms` | nachgebaut | 17 | `src/re/game/frame.cpp` |
 | `0x533f70` | `app_quit_requested` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
@@ -205,6 +206,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bc1bc` | `g_log_enabled` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c0` | `g_log_file` | global | - | `src/re/game/btlog.cpp` |
 | `0x5bc1c8` | `g_heap_tag` | global | - | `src/re/game/heap.cpp` |
+| `0x5bc1d8` | `g_mouse_accel` | global | - | `src/re/game/input.cpp` |
 | `0x5bc1dc` | `g_dinput` | global | - | `src/re/game/input.cpp` |
 | `0x5bc1e0` | `g_devices` | global | - | `src/re/game/input.cpp` |
 | `0x5bc1ec` | `g_device_count` | global | - | `src/re/game/input.cpp` |

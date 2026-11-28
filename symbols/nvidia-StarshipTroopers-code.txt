@@ -85,6 +85,7 @@ app_set_active 0x00533b00 f
 app_is_active 0x00533b10 f
 set_working_directory 0x00533b60 f
 frame_stats_update 0x00533d10 f
+frame_start_seconds 0x00533ec0 f
 time_now 0x00533ef0 f
 frame_time_ms 0x00533f30 f
 app_quit_requested 0x00533f70 f
@@ -187,6 +188,7 @@ g_log_path 0x005bc0b8 l
 g_log_enabled 0x005bc1bc l
 g_log_file 0x005bc1c0 l
 g_heap_tag 0x005bc1c8 l
+g_mouse_accel 0x005bc1d8 l
 g_dinput 0x005bc1dc l
 g_devices 0x005bc1e0 l
 g_device_count 0x005bc1ec l

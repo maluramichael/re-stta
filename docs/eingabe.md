@@ -36,9 +36,18 @@ Feldindizes der Maus aus stta-community-patch/docs/testaufbau.md, bestätigt dur
 
 - `STTA_RE_TRACE=mouse`: alle 60 Frames Windows- und Spielposition ins `stta-re.log`.
 - `STTA_RE_CLICK=x,y,frame`: Spielcursor fest auf x,y (relativ zum Cursorbereich), Linksklick im Frame `frame`. Optionsmenü im Hauptmenü: `554,445,400`.
+- Bekannte Grenze (gemessen 28.11.2026, je 2 bis 4 Läufe): Nach dem Klick auf den Schraubenschlüssel bleibt das Bild manchmal dauerhaft schwarz. Mit Klick in Frame 400 in etwa 1 bis 2 von 3 Läufen, mit Klick in Frame 900 (Hauptmenü fertig aufgebaut) in allen Läufen, und zwar genauso, wenn alle Nachbauten außer `input_poll` abgeschaltet sind (Log "1 von 120 ersetzt"). Ohne Klick bleibt das Hauptmenü stehen. Ursache offen (Testklick oder Original), Folgekarte. Für Belege daher mehrere Läufe vergleichen und die Gegenprobe mit gleicher Klickzeit machen; Bildgröße 4184 Byte = schwarz, um 196 KB = Optionsmenü, um 636 KB = Hauptmenü.
+
+## Leseroutine (nachgebaut, `input_read_devices` `0x532e30`)
+
+Aufruf aus `input_poll`. Nur wenn `app_is_active()`. Je Gerät: `Acquire` (vtable `+0x1c`, bei Fehler Logzeile "failed to acquire [name:produkt]" und nächstes Gerät), `Poll` (`+0x64`), dann nach Art:
+
+- Maus (Art 1): `GetDeviceState(16, DIMOUSESTATE)` (`+0x24`). Tasten nach `+0x27c` (Bit 0 links, Bit 1 rechts, Bit 2 Mitte), alter Stand nach `+0x288`, gedrückt `+0x280` = geändert & jetzt, losgelassen `+0x284` = geändert & vorher. Ist `0x5bc1d8` = 1, wird die Windows-Zeigerbeschleunigung nachgebildet: `SPI_GETMOUSE` (Schwellen und Stufe) verdoppelt bzw. vervierfacht den Rohschritt, `SPI_GETMOUSESPEED` skaliert mit Geschwindigkeit * 0.1. Position `+0x28c`/`+0x290` += Schritt, geklemmt auf den Cursorbereich (`+0x2ac`, `+0x2b0`, Breite `+0x2b4`, Höhe `+0x2b8`). Schritte nach `+0x294`..`+0x29c`, Schritte pro Sekunde als float nach `+0x2a0`..`+0x2a8` (Kehrwert der Zeit seit dem letzten Lesen, Zeitstempel `+0x4`).
+- Tastatur (Art 2): Index `+0x27c` wechselt zwischen 0 und 1, aktueller Puffer `+0x288 + index * 256` nach `+0x280`, der andere nach `+0x284`, `GetDeviceState(256, aktuell)`. Danach der optionale Rückruf `+0x488(gerät)`, bei Erfolg Zeitstempel.
+- Zeitstempel: `frame_start_seconds` `0x533ec0` = `0x5bc310` (timeGetTime am Frame-Anfang) * 0.001 als float.
+- Geprüft: Hover und Tooltip am Schraubenschlüssel, Klick öffnet das Optionsmenü (in den Läufen, in denen es nicht schwarz wird, siehe oben), sauberes Ende, 120 von 120 Nachbauten.
 
 ## Offen
 
-- Leseroutine `0x532e30` (836 Byte: Maus, Tastatur, `SystemParametersInfoA` für die Zeigerbeschleunigung, "failed to acquire").
 - Verteilung `0x5381c0`, Listen-Hilfen `0x53bf30`/`0x53c140`/`0x53bf90`/`0x53c030`.
 - Fehlertext `0x54ce20` liefert "Unrecognized error: <zufällige Zahl>" (vermutlich falsches Argument, nicht untersucht).

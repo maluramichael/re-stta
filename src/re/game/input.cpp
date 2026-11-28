@@ -22,7 +22,7 @@ R vcall(void* obj, int offset, A... args) {
     return (*reinterpret_cast<R(__stdcall**)(void*, A...)>(vtbl + offset))(obj, args...);
 }
 constexpr int kRelease = 0x08, kGetCapabilities = 0x0c, kSetDataFormat = 0x2c, kSetCooperativeLevel = 0x34,
-              kGetDeviceInfo = 0x3c, kCreateDeviceEx = 0x24;
+              kGetDeviceInfo = 0x3c, kCreateDeviceEx = 0x24, kAcquire = 0x1c, kGetDeviceState = 0x24, kPoll = 0x64;
 
 void*& g_dinput = re::global<void*>(0x5bc1dc);                // IDirectInput7
 void* (&g_devices)[3] = re::global<void* [3]>(0x5bc1e0);      // BTINPUT-Geräte (Maus, Tastatur, ...)
@@ -38,7 +38,8 @@ auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
 auto* const app_is_active = re::orig<int __cdecl()>(0x533b10);
 auto* const dierr_string = re::orig<const char* __cdecl(HRESULT)>(0x54ce20);
 auto* const input_register_device = re::orig<void __cdecl(void* device)>(0x533800);
-auto* const input_read_devices = re::orig<void __cdecl()>(0x532e30);  // liest alle Geräte (Maus 0x532e30)
+int& g_mouse_accel = re::global<int>(0x5bc1d8);  // 1: Windows-Zeigerbeschleunigung und -geschwindigkeit anwenden
+auto* const frame_start_seconds = re::orig<float __cdecl()>(0x533ec0);
 auto* const list_first = re::orig<uint8_t* __cdecl(void* list)>(0x53c140);
 auto* const list_next = re::orig<uint8_t* __cdecl(void* list, void* node)>(0x53bf90);
 auto* const input_dispatch = re::orig<void __cdecl(int target, int kind, void* listener, void* device)>(0x5381c0);
@@ -182,6 +183,102 @@ int __cdecl input_create_keyboard() {
     return 1;
 }
 RE_HOOK(0x5332f0, input_create_keyboard, "51 a1 dc c1 5b 00 56 8d 54 24 04");
+
+namespace {
+// Faktor der Windows-Zeigerbeschleunigung (SPI_GETMOUSE: Schwelle 1, Schwelle 2, Stufe) für einen Rohschritt.
+int accel_factor(int d, const int mouse[3]) {
+    const int a = d < 0 ? -d : d;
+    int m = 1;
+    if (a > mouse[0] && mouse[2] != 0) m = 2;
+    if (a > mouse[1] && mouse[2] == 2) m *= 2;
+    return m;
+}
+
+struct MouseState {  // DIMOUSESTATE
+    LONG x, y, z;
+    BYTE buttons[4];
+};
+
+void read_mouse(uint8_t* dev, void* di) {
+    MouseState s;
+    if (HRESULT hr = vcall<HRESULT>(di, kGetDeviceState, DWORD{sizeof s}, &s)) {
+        bt_log("BTINPUT: (ERROR) failed to read mouse! - [%s]\n", dierr_string(hr));
+        return;
+    }
+    // Tasten: Bit 0 links, Bit 1 rechts, Bit 2 Mitte
+    at<uint32_t>(dev, 0x288) = at<uint32_t>(dev, 0x27c);
+    uint32_t now = (s.buttons[0] & 0x80) ? 1 : 0;
+    if (s.buttons[2] & 0x80) now |= 4;
+    if (s.buttons[1] & 0x80) now |= 2;
+    at<uint32_t>(dev, 0x27c) = now;
+    int dx = s.x, dy = s.y;
+    if (g_mouse_accel == 1) {
+        int mouse[3], speed;
+        SystemParametersInfoA(SPI_GETMOUSE, 0, mouse, 0);
+        SystemParametersInfoA(SPI_GETMOUSESPEED, 0, &speed, 0);
+        dx *= accel_factor(dx, mouse);
+        dy *= accel_factor(dy, mouse);
+        // Geschwindigkeit 1..20, 10 = 1:1; float wie die FPU unter D3D7, abgeschnitten (__ftol)
+        dx = static_cast<int>(static_cast<float>(dx * speed) * 0.1f);
+        dy = static_cast<int>(static_cast<float>(dy * speed) * 0.1f);
+    }
+    const float t = frame_start_seconds();
+    const float per_second = 1.0f / (t - at<float>(dev, 4));
+    at<float>(dev, 4) = t;
+    const uint32_t prev = at<uint32_t>(dev, 0x288), changed = prev ^ now;
+    at<uint32_t>(dev, 0x280) = changed & now;   // gedrückt
+    at<uint32_t>(dev, 0x284) = changed & prev;  // losgelassen
+    auto* m = reinterpret_cast<int*>(dev);
+    int x = m[kMouseX] + dx, y = m[kMouseY] + dy;
+    if (x < m[kMouseMinX]) x = m[kMouseMinX];
+    if (y < m[kMouseMinY]) y = m[kMouseMinY];
+    if (x >= m[kMouseMinX] + m[kMouseW]) x = m[kMouseMinX] + m[kMouseW] - 1;
+    if (y >= m[kMouseMinY] + m[kMouseH]) y = m[kMouseMinY] + m[kMouseH] - 1;
+    m[kMouseX] = x;
+    m[kMouseY] = y;
+    at<int>(dev, 0x294) = dx;
+    at<int>(dev, 0x298) = dy;
+    at<int>(dev, 0x29c) = s.z;
+    at<float>(dev, 0x2a0) = static_cast<float>(dx) * per_second;
+    at<float>(dev, 0x2a4) = static_cast<float>(dy) * per_second;
+    at<float>(dev, 0x2a8) = static_cast<float>(s.z) * per_second;
+}
+
+// Tastatur: zwei 256-Byte-Puffer im Wechsel, damit Empfänger aktuellen und vorigen Stand vergleichen können.
+void read_keyboard(uint8_t* dev, void* di) {
+    const int idx = 1 - at<int>(dev, kOffKeyIndex);
+    at<int>(dev, kOffKeyIndex) = idx;
+    uint8_t* cur = dev + kOffKeyBuf + idx * 0x100;
+    at<uint8_t*>(dev, kOffKeyCur) = cur;
+    at<uint8_t*>(dev, kOffKeyPrev) = dev + kOffKeyBuf + 0x100 - idx * 0x100;
+    const HRESULT hr = vcall<HRESULT>(di, kGetDeviceState, DWORD{0x100}, cur);
+    if (auto* after = at<void(__cdecl*)(void*)>(dev, 0x488)) after(dev);
+    if (hr) {
+        bt_log("BTINPUT: (ERROR) failed to read keyboard! - [%s]\n", dierr_string(hr));
+        return;
+    }
+    at<float>(dev, 4) = frame_start_seconds();
+}
+}  // namespace
+
+// Alle Geräte lesen, solange das Fenster aktiv ist: Acquire, Poll, dann Zustand je nach Art.
+// FUNCTION: STTA 0x532e30
+void __cdecl input_read_devices() {
+    if (!app_is_active()) return;
+    for (int i = 0; i < input_device_count(); ++i) {
+        auto* dev = static_cast<uint8_t*>(input_device_at(i));
+        if (!dev) continue;
+        void* di = at<void*>(dev, kOffDevice);
+        if (HRESULT hr = vcall<HRESULT>(di, kAcquire); FAILED(hr)) {
+            bt_log("BTINPUT: (ERROR) failed to acquire [%s:%s]! - [%s]\n", dev + 0x30, dev + 0x134, dierr_string(hr));
+            continue;
+        }
+        vcall<HRESULT>(di, kPoll);
+        if (at<int>(dev, kType) == 1) read_mouse(dev, di);
+        else if (at<int>(dev, kType) == 2) read_keyboard(dev, di);
+    }
+}
+RE_HOOK(0x532e30, input_read_devices, "83 ec 28 53 e8 d7 0c 00 00");
 
 // Pro Frame: Geräte lesen, Ereignisse an die Empfänger verteilen.
 // ABWEICHUNG (Mausfix): Nach dem Lesen folgt der Spielcursor dem Windows-Cursor im Fenster (das Original rechnet
