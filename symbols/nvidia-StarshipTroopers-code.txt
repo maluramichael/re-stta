@@ -123,6 +123,7 @@ objects_phase_c 0x00536d20 f
 object_tree_notify 0x00536fb0 f
 object_phase_b 0x00537010 f
 objects_phase_b 0x00537040 f
+motion_update 0x00537080 f
 timer_delete 0x00537560 f
 timers_update 0x005376d0 f
 time_update 0x00537790 f

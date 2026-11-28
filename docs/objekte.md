@@ -49,6 +49,18 @@ Geprüft: Hauptmenü im Hintergrund, Bild mit und ohne `STTA_RE_OFF=view_draw` g
 
 Geprüft: Hauptmenü im Hintergrund mit 139 von 139, Bilder mit und ohne die neuen Nachbauten gleich.
 
+## Bewegung: `motion_update` `0x537080` (nachgebaut)
+
+Phase b, Liste mit Kindern `+0xa8`, rekursiv. Je Knoten ohne Flag `+0xc` Bit 8, Schritt = dt * Faktor `+0x94`:
+
+- Geschwindigkeit `+0x34..+0x3c` += Beschleunigung `+0x40..`, außer bei Flag `+0xc` Bit 13 auch `+0x4c..`; dann `0x536d60(knoten)`. Drehgeschwindigkeit `+0x58..+0x60` += `+0x64..`; dann `0x536eb0(knoten)`.
+- Ziel anfahren (`+0xc` Bit 9): Sind die Abstände zur Zielposition `+0x84`/`+0x88` in x und y kleiner als ein Schritt, rastet die Position ein, Geschwindigkeit x/y = 0, `+0x98` Bit 9 wird gelöscht (Flag in `+0xc` geprüft, in `+0x98` gelöscht, wie im Original).
+- Zielwinkel (`+0x98` Bit 10): Abstand zu `+0x90` über den kürzeren Weg (2π − d bei d > π), Einrasten wie oben mit Drehgeschwindigkeit z.
+- Position `+0x18..+0x20` += Schritt * Geschwindigkeit, mit `+0x98` Bit 11 in die Box `+0x104..+0x10c` (min) / `+0x110..+0x118` (max) geklemmt.
+- Winkel `+0x24..+0x2c` += Schritt * Drehgeschwindigkeit, außerhalb (−π, π] um ganze Umdrehungen verschoben (`trunc(w / 2π) * 2π`, Konstanten `0x55c338`, `0x55c47c`, `0x55c4e8`, `0x55c9e8`).
+- Kinder bekommen dt, nicht den Schritt.
+
 ## Offen
 
-- Unterfunktionen `0x537080` (Bewegung, 991 Byte), `0x54d190`, `0x54ce40`, `0x5422a0`, `0x539000`.
+- Unterfunktionen `0x536d60`, `0x536eb0`, `0x54d190`, `0x54ce40`, `0x5422a0`, `0x539000`.
+- Prüfung im Spielablauf: Bisher nur Hauptmenü und Optionsmenü getestet, dort bewegen sich kaum Objekte. Bewegung, Animation und Ereignisse brauchen einen Test in einer Mission (Testhilfe zum Starten einer Mission fehlt noch).

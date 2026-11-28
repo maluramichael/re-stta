@@ -25,7 +25,18 @@ auto* const sub_5422a0 = re::orig<void __cdecl(void* node)>(0x5422a0);
 auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310);
 uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
 void*& g_event_heap = re::global<void*>(0x869d30);
-auto* const sub_537080 = re::orig<void __cdecl(void* part, float dt)>(0x537080);
+auto* const sub_536d60 = re::orig<void __cdecl(void* node)>(0x536d60);
+auto* const sub_536eb0 = re::orig<void __cdecl(void* node)>(0x536eb0);
+constexpr float kPi = 3.14159274f, kTwoPi = 6.28318548f, kInvTwoPi = 0.159154937f;
+
+// Betrag wie im Original: negiert wird, was nicht größer als 0 ist.
+float fabs_like(float v) {
+    return v > 0.0f ? v : -v;
+}
+// Winkel außerhalb (-pi, pi] um ganze Umdrehungen verschieben (Anzahl abgeschnitten wie __ftol).
+void wrap_angle(float& a) {
+    if (a > kPi || !(a >= -kPi)) a -= static_cast<float>(static_cast<int>(a * kInvTwoPi)) * kTwoPi;
+}
 auto* const sub_539000 = re::orig<void __cdecl(void* node)>(0x539000);
 auto* const list_free_all = re::orig<int __cdecl(void* list)>(0x53bf50);
 auto* const list_delete = re::orig<int __cdecl(void* node)>(0x53c010);
@@ -176,6 +187,64 @@ int __cdecl object_item_delete(uint8_t* n) {
 }
 RE_HOOK(0x536bb0, object_item_delete, "56 8b 74 24 08 8b 46 38");
 
+// Bewegung der Knoten aus Phase b (Liste mit Kindern +0xa8), rekursiv. Je Knoten ohne Flag +0xc Bit 8, mit
+// Schritt = dt * Faktor +0x94: Geschwindigkeit +0x34 += Beschleunigung +0x40 (und +0x4c, außer Flag +0xc Bit 13),
+// 0x536d60, Drehgeschwindigkeit +0x58 += +0x64, 0x536eb0. Ziel anfahren (+0xc Bit 9): Ist der Abstand zur
+// Zielposition +0x84/+0x88 in x und y kleiner als ein Schritt, Position = Ziel, Geschwindigkeit x/y = 0, Flag
+// +0x98 Bit 9 löschen. Zielwinkel (+0x98 Bit 10) ebenso mit +0x90 und Drehgeschwindigkeit z, Abstand über den
+// kürzeren Weg (2 pi - d bei d > pi). Position +0x18 += Schritt * Geschwindigkeit, mit +0x98 Bit 11 in die Box
+// +0x104..+0x118 geklemmt. Winkel +0x24 += Schritt * Drehgeschwindigkeit, auf eine Umdrehung normiert.
+// Kinder bekommen dt (nicht den Schritt). float wie die FPU unter D3D7, Vergleiche wie die Sprünge des Originals.
+// FUNCTION: STTA 0x537080
+void __cdecl motion_update(Node* list, float dt) {
+    for (Node* it = l::first(list); it; it = l::next(list, it)) {
+        auto* n = reinterpret_cast<uint8_t*>(it);
+        if (at<uint32_t>(n, 0x0c) & 0x100) continue;
+        auto f = [n](int off) -> float& { return at<float>(n, off); };
+        const float step = dt * f(0x94);
+        for (int i = 0; i < 3; ++i) f(0x34 + 4 * i) = f(0x40 + 4 * i) + f(0x34 + 4 * i);
+        if (!(at<uint32_t>(n, 0x0c) & 0x2000))
+            for (int i = 0; i < 3; ++i) f(0x34 + 4 * i) = f(0x4c + 4 * i) + f(0x34 + 4 * i);
+        sub_536d60(n);
+        for (int i = 0; i < 3; ++i) f(0x58 + 4 * i) = f(0x64 + 4 * i) + f(0x58 + 4 * i);
+        sub_536eb0(n);
+        if (at<uint32_t>(n, 0x0c) & 0x200) {
+            const float dx = fabs_like(f(0x84) - f(0x18)), dy = fabs_like(f(0x88) - f(0x1c));
+            const float sx = fabs_like(step * f(0x34)), sy = fabs_like(step * f(0x38));
+            if (!(dx >= sx) && !(dy >= sy)) {  // ungeordnet zählt als kleiner (FCOMP, C0)
+                f(0x18) = f(0x84);
+                f(0x1c) = f(0x88);
+                f(0x34) = f(0x38) = 0.0f;
+                at<uint32_t>(n, 0x98) &= ~0x200u;
+            }
+        }
+        if (at<uint32_t>(n, 0x98) & 0x400) {
+            float d = fabs_like(f(0x90) - f(0x2c));
+            const float s = fabs_like(step * f(0x60));
+            if (d > kPi) d = kTwoPi - d;
+            if (!(d >= s)) {
+                f(0x2c) = f(0x90);
+                f(0x60) = 0.0f;
+                at<uint32_t>(n, 0x98) &= ~0x400u;
+            }
+        }
+        const bool boxed = at<uint32_t>(n, 0x98) & 0x800;
+        for (int i = 0; i < 3; ++i) f(0x18 + 4 * i) = step * f(0x34 + 4 * i) + f(0x18 + 4 * i);
+        if (boxed) {
+            for (int i = 0; i < 3; ++i) {
+                float& p = f(0x18 + 4 * i);
+                if (!(p > f(0x104 + 4 * i))) p = f(0x104 + 4 * i);
+                else if (!(p < f(0x110 + 4 * i))) p = f(0x110 + 4 * i);
+            }
+        }
+        for (int i = 0; i < 3; ++i) f(0x24 + 4 * i) = step * f(0x58 + 4 * i) + f(0x24 + 4 * i);
+        for (int i = 0; i < 3; ++i) wrap_angle(f(0x24 + 4 * i));
+        auto* children = &at<Node>(n, 0xa8);
+        if (!l::empty(children)) motion_update(children, dt);
+    }
+}
+RE_HOOK(0x537080, motion_update, "83 ec 18 53 55 8b 6c 24 24");
+
 // Phase a: außer bei Flag +0x68 Bit 2/3 die Teile +0x20 und +0x28 mit dt = Zeitfaktor * eigener Faktor +0x64.
 // FUNCTION: STTA 0x536a90
 void __cdecl object_phase_a(void* obj) {
@@ -192,7 +261,7 @@ void __cdecl object_phase_b(void* obj) {
     if (at<uint8_t>(obj, 0x68) & 0x24) return;
     const float dt = g_time_scale * at<float>(obj, 0x64);
     void* part = static_cast<uint8_t*>(obj) + 0x20;
-    sub_537080(part, dt);
+    motion_update(reinterpret_cast<Node*>(part), dt);
     object_tree_notify(obj, reinterpret_cast<Node*>(part));
 }
 RE_HOOK(0x537010, object_phase_b, "56 8b 74 24 08 f6 46 68 24");

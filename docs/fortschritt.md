@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 140 | 4.07 % | 15193 | 1.86 % |
-| benannt (Code oder Ghidra) | 207 | 6.02 % | | |
+| nachgebaut (`RE_HOOK`) | 141 | 4.10 % | 16184 | 1.98 % |
+| benannt (Code oder Ghidra) | 208 | 6.05 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -141,6 +141,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x536fb0` | `object_tree_notify` | nachgebaut | 94 | `src/re/game/objects.cpp` |
 | `0x537010` | `object_phase_b` | nachgebaut | 47 | `src/re/game/objects.cpp` |
 | `0x537040` | `objects_phase_b` | nachgebaut | 51 | `src/re/game/frame.cpp` |
+| `0x537080` | `motion_update` | nachgebaut | 991 | `src/re/game/objects.cpp` |
 | `0x537560` | `timer_delete` | original | 70 | `src/re/game/messages.cpp` |
 | `0x5376d0` | `timers_update` | nachgebaut | 184 | `src/re/game/messages.cpp` |
 | `0x537790` | `time_update` | nachgebaut | 63 | `src/re/game/frame.cpp` |
