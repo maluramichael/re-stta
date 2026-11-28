@@ -7,6 +7,7 @@
 // Adressen gelten für den Nvidia-Stand (StarshipTroopers.exe SHA256 e0a4c8ad...).
 #pragma once
 #include <cstdint>
+#include <cstdlib>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -43,6 +44,17 @@ inline T& global(uint32_t addr) {
 template <class F>
 inline F* orig(uint32_t addr) {
     return reinterpret_cast<F*>(static_cast<uintptr_t>(addr));
+}
+
+// Testmodus STTA_RE_BACKGROUND=1 (tools/run.ps1 setzt ihn): Fenster ohne Aktivierung öffnen und das Spiel immer als
+// aktiv behandeln, damit Testläufe dem Benutzer nicht den Fokus nehmen und trotzdem weiterzeichnen.
+inline bool background_mode() {
+    static const bool on = [] {
+        char v[8] = {};
+        size_t n = 0;
+        return getenv_s(&n, v, sizeof v, "STTA_RE_BACKGROUND") == 0 && v[0] == '1';
+    }();
+    return on;
 }
 
 }  // namespace re

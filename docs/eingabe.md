@@ -36,7 +36,8 @@ Feldindizes der Maus aus stta-community-patch/docs/testaufbau.md, bestätigt dur
 
 - `STTA_RE_TRACE=mouse`: alle 60 Frames Windows- und Spielposition ins `stta-re.log`.
 - `STTA_RE_CLICK=x,y,frame`: Spielcursor fest auf x,y (relativ zum Cursorbereich), Linksklick im Frame `frame`. Optionsmenü im Hauptmenü: `554,445,400`.
-- Bekannte Grenze (gemessen 28.11.2026, je 2 bis 4 Läufe): Nach dem Klick auf den Schraubenschlüssel bleibt das Bild manchmal dauerhaft schwarz. Mit Klick in Frame 400 in etwa 1 bis 2 von 3 Läufen, mit Klick in Frame 900 (Hauptmenü fertig aufgebaut) in allen Läufen, und zwar genauso, wenn alle Nachbauten außer `input_poll` abgeschaltet sind (Log "1 von 120 ersetzt"). Ohne Klick bleibt das Hauptmenü stehen. Ursache offen (Testklick oder Original), Folgekarte. Für Belege daher mehrere Läufe vergleichen und die Gegenprobe mit gleicher Klickzeit machen; Bildgröße 4184 Byte = schwarz, um 196 KB = Optionsmenü, um 636 KB = Hauptmenü.
+- Fokus (#3159): Ohne Fensterfokus zeichnet das Spiel nach einem Bildschirmwechsel (Hauptmenü zum Optionsmenü) nicht weiter, `PrintWindow` liefert dann ein fast schwarzes Bild (4184 Byte). Das gilt für originalen wie eigenen Code. Exe und D3D-Treiber importieren weder `GetActiveWindow` noch `SetForegroundWindow` (Importtabellen geprüft), die Pause kommt vermutlich aus dgVoodoo (nicht verifiziert).
+- `tools/run.ps1` läuft standardmäßig im Hintergrund-Modus und nimmt dem Benutzer keinen Fokus: `LockSetForegroundWindow` vor dem Start (Windows hebt die Sperre bei Alt oder Klick selbst auf), `STTA_RE_BACKGROUND=1` öffnet das Fenster mit `SW_SHOWNOACTIVATE` und hält `app_set_active` auf 1 (`src/re/re.h`, `window.cpp`, `init.cpp`). Damit sind Hauptmenü und alles bis zum ersten Bildschirmwechsel prüfbar. Für Klicktests über einen Bildschirmwechsel `-Focus` (holt das Fenster nach vorn, nimmt also den Fokus): 3 von 3 Läufen mit Optionsmenü, Klick etwa 10,1 s nach Prozessstart. `-Screen` speichert zusätzlich eine Bildschirmkopie. Bildgrößen: um 196 KB = Optionsmenü, um 636 KB = Hauptmenü.
 
 ## Leseroutine (nachgebaut, `input_read_devices` `0x532e30`)
 
@@ -45,7 +46,7 @@ Aufruf aus `input_poll`. Nur wenn `app_is_active()`. Je Gerät: `Acquire` (vtabl
 - Maus (Art 1): `GetDeviceState(16, DIMOUSESTATE)` (`+0x24`). Tasten nach `+0x27c` (Bit 0 links, Bit 1 rechts, Bit 2 Mitte), alter Stand nach `+0x288`, gedrückt `+0x280` = geändert & jetzt, losgelassen `+0x284` = geändert & vorher. Ist `0x5bc1d8` = 1, wird die Windows-Zeigerbeschleunigung nachgebildet: `SPI_GETMOUSE` (Schwellen und Stufe) verdoppelt bzw. vervierfacht den Rohschritt, `SPI_GETMOUSESPEED` skaliert mit Geschwindigkeit * 0.1. Position `+0x28c`/`+0x290` += Schritt, geklemmt auf den Cursorbereich (`+0x2ac`, `+0x2b0`, Breite `+0x2b4`, Höhe `+0x2b8`). Schritte nach `+0x294`..`+0x29c`, Schritte pro Sekunde als float nach `+0x2a0`..`+0x2a8` (Kehrwert der Zeit seit dem letzten Lesen, Zeitstempel `+0x4`).
 - Tastatur (Art 2): Index `+0x27c` wechselt zwischen 0 und 1, aktueller Puffer `+0x288 + index * 256` nach `+0x280`, der andere nach `+0x284`, `GetDeviceState(256, aktuell)`. Danach der optionale Rückruf `+0x488(gerät)`, bei Erfolg Zeitstempel.
 - Zeitstempel: `frame_start_seconds` `0x533ec0` = `0x5bc310` (timeGetTime am Frame-Anfang) * 0.001 als float.
-- Geprüft: Hover und Tooltip am Schraubenschlüssel, Klick öffnet das Optionsmenü (in den Läufen, in denen es nicht schwarz wird, siehe oben), sauberes Ende, 120 von 120 Nachbauten.
+- Geprüft: Hover und Tooltip am Schraubenschlüssel, Klick öffnet das Optionsmenü, sauberes Ende.
 
 ## Offen
 

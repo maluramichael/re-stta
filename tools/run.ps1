@@ -10,6 +10,8 @@ param(
     [string] $Off = '',
     [switch] $Original,
     [switch] $Close,                 # am Ende WM_CLOSE schicken und auf sauberes Ende warten statt hart beenden
+    [switch] $Focus,                 # Spielfenster vorn halten statt Hintergrund-Modus (nimmt dem Benutzer den Fokus)
+    [switch] $Screen,                # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
 Add-Type -AssemblyName System.Drawing
@@ -24,6 +26,15 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  // Windows lässt nur den Vordergrundprozess den Fokus wechseln; ein simulierter Alt-Tastendruck hebt die Sperre auf.
+  public static void Front(IntPtr h) {
+    if (h == IntPtr.Zero || GetForegroundWindow() == h) return;
+    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    SetForegroundWindow(h); }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   public static IntPtr Find(int pid) {
     IntPtr found = IntPtr.Zero;
@@ -38,13 +49,26 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 if (-not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 
 $env:STTA_RE_OFF = $Off
+# Standard: Hintergrund-Modus (Fenster ohne Aktivierung, Spiel gilt als aktiv), damit kein Fokus gestohlen wird
+$env:STTA_RE_BACKGROUND = if ($Focus) { '' } else { '1' }
 Remove-Item "$Dir\stta-re.log", "$Dir\btlog.log" -ErrorAction SilentlyContinue
 $start = Get-Date
 $exe = if ($Original) { "$Dir\StarshipTroopers.exe" } else { "$Dir\stta.exe" }
+# Hintergrund-Modus: anderen Prozessen den Fokuswechsel sperren (Windows hebt die Sperre bei Alt oder Klick selbst auf)
+if (-not $Focus) { [void][W]::LockSetForegroundWindow(1) }
 $launcher = Start-Process -FilePath $exe -ArgumentList $GameArgs -WorkingDirectory $Dir -PassThru
 $game = $null
 foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
-    while (((Get-Date) - $start).TotalSeconds -lt $sec) { Start-Sleep -Milliseconds 250 }
+    # Spielfenster vorn halten: Ohne Fokus zeichnet das Spiel nach einem Bildschirmwechsel nicht weiter
+    # (Optionsmenü per Testklick blieb dann schwarz, #3159).
+    while (((Get-Date) - $start).TotalSeconds -lt $sec) {
+        $p = Get-Process StarshipTroopers -ErrorAction SilentlyContinue | Where-Object StartTime -ge $start.AddSeconds(-1) | Select-Object -First 1
+        if ($p -and $Focus) { [W]::Front([W]::Find($p.Id)) }
+        if ($p -and -not $Focus -and [W]::GetForegroundWindow() -eq [W]::Find($p.Id) -and -not $stole) {
+            $stole = $true; "WARNUNG: Spielfenster hat den Fokus bekommen (nach $([int]((Get-Date) - $start).TotalSeconds) s)"
+        }
+        Start-Sleep -Milliseconds 250
+    }
     $game = Get-Process StarshipTroopers -ErrorAction SilentlyContinue | Where-Object StartTime -ge $start.AddSeconds(-1) | Select-Object -First 1
     if (-not $game) { "nach ${sec}s: kein Spielprozess (Launcher-Exitcode: $($launcher.ExitCode))"; break }
     $h = [W]::Find($game.Id)
@@ -54,6 +78,12 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc(); [void][W]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc)
     $path = Join-Path $OutDir "$Name-${sec}s.png"; $bmp.Save($path); $g.Dispose(); $bmp.Dispose()
     "screenshot $path"
+    if ($Screen) {  # zum Vergleich: sichtbarer Bildschirminhalt im Fensterrechteck (Fenster muss vorn liegen)
+        $bmp = [System.Drawing.Bitmap]::new([Math]::Max(1, $r.R - $r.L), [Math]::Max(1, $r.B - $r.T))
+        $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+        $path = Join-Path $OutDir "$Name-${sec}s-screen.png"; $bmp.Save($path); $g.Dispose(); $bmp.Dispose()
+        "screenshot $path"
+    }
 }
 if ($Close -and $game -and -not $game.HasExited) {
     $h = [W]::Find($game.Id)
@@ -61,5 +91,6 @@ if ($Close -and $game -and -not $game.HasExited) {
     if ($game.WaitForExit(15000)) { "sauber beendet, Exitcode $($game.ExitCode)" } else { "WM_CLOSE: nach 15 s nicht beendet" }
 }
 if ($game -and -not $game.HasExited) { Stop-Process -Id $game.Id -Force }
+if (-not $Focus) { [void][W]::LockSetForegroundWindow(2) }
 Start-Sleep -Milliseconds 500
 foreach ($f in 'stta-re.log', 'btlog.log') { if (Test-Path "$Dir\$f") { "--- $f"; Get-Content "$Dir\$f" } }

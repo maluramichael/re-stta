@@ -130,7 +130,13 @@ void apply_test_click() {
         if (frame == at_frame) {
             dev[0x9f] |= 1;
             dev[0xa0] |= 1;
-            re::log("Testklick: gedrückt bei %d,%d\n", dev[kMouseX], dev[kMouseY]);
+            FILETIME created, unused, k, u;
+            GetProcessTimes(GetCurrentProcess(), &created, &unused, &k, &u);
+            FILETIME now;
+            GetSystemTimeAsFileTime(&now);
+            const auto ms = static_cast<long long>((reinterpret_cast<ULARGE_INTEGER&>(now).QuadPart -
+                                                    reinterpret_cast<ULARGE_INTEGER&>(created).QuadPart) / 10000);
+            re::log("Testklick: gedrückt bei %d,%d, %lld ms nach Prozessstart\n", dev[kMouseX], dev[kMouseY], ms);
         } else if (frame == at_frame + 1) {
             dev[0x9f] &= ~1;
             dev[0xa1] |= 1;

@@ -6,7 +6,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 120 | 3.49 % | 12309 | 1.50 % |
+| nachgebaut (`RE_HOOK`) | 125 | 3.63 % | 12747 | 1.56 % |
 | benannt (Code oder Ghidra) | 197 | 5.73 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
@@ -122,15 +122,15 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5361e0` | `views_render` | nachgebaut | 471 | `src/re/game/frame.cpp` |
 | `0x5363c0` | `view_draw` | original | 517 | `src/re/game/frame.cpp` |
 | `0x536630` | `set_time_scale` | nachgebaut | 66 | `src/re/game/frame.cpp` |
-| `0x536a00` | `object_phase_d` | original | 66 | `src/re/game/frame.cpp` |
+| `0x536a00` | `object_phase_d` | nachgebaut | 66 | `src/re/game/objects.cpp` |
 | `0x536a50` | `objects_phase_d` | nachgebaut | 51 | `src/re/game/frame.cpp` |
-| `0x536a90` | `object_phase_a` | original | 55 | `src/re/game/frame.cpp` |
+| `0x536a90` | `object_phase_a` | nachgebaut | 55 | `src/re/game/objects.cpp` |
 | `0x536ad0` | `objects_phase_a` | nachgebaut | 51 | `src/re/game/frame.cpp` |
-| `0x536b10` | `object_phase_e` | original | 94 | `src/re/game/frame.cpp` |
+| `0x536b10` | `object_phase_e` | nachgebaut | 94 | `src/re/game/objects.cpp` |
 | `0x536b70` | `objects_phase_e` | nachgebaut | 51 | `src/re/game/frame.cpp` |
-| `0x536c70` | `object_phase_c` | original | 176 | `src/re/game/frame.cpp` |
+| `0x536c70` | `object_phase_c` | nachgebaut | 176 | `src/re/game/objects.cpp` |
 | `0x536d20` | `objects_phase_c` | nachgebaut | 56 | `src/re/game/frame.cpp` |
-| `0x537010` | `object_phase_b` | original | 47 | `src/re/game/frame.cpp` |
+| `0x537010` | `object_phase_b` | nachgebaut | 47 | `src/re/game/objects.cpp` |
 | `0x537040` | `objects_phase_b` | nachgebaut | 51 | `src/re/game/frame.cpp` |
 | `0x537560` | `timer_delete` | original | 70 | `src/re/game/messages.cpp` |
 | `0x5376d0` | `timers_update` | nachgebaut | 184 | `src/re/game/messages.cpp` |
