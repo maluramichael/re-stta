@@ -83,7 +83,7 @@ auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
 struct SceneNode {
     Node link;
     uint8_t pad0[8];
-    uint8_t bounds[0x10];  // +0x10 geht an sub_536130
+    uint8_t bounds[0x10];  // +0x10 Rechteck des Knotens (rect_intersect)
     float x, y;            // +0x20, +0x24 Lage relativ zum Elternknoten
     uint8_t pad1[0x34 - 0x28];
     uint32_t flags;        // +0x34 Bit 2: ausgeblendet
@@ -101,8 +101,6 @@ struct NodeDrawState {  // 0x34 Byte, vom Zeichenobjekt per Wert geliefert
     uint8_t pad2[4];
 };
 static_assert(sizeof(NodeDrawState) == 0x34);
-// Clip: Rechteck (x0, y0, x1, y1) gegen die Grenzen des Knotens schneiden, Ergebnis nach out, 0 = leer
-auto* const sub_536130 = re::orig<int __cdecl(const float* rect, void* bounds, float* out)>(0x536130);
 using GetState = NodeDrawState* __cdecl(NodeDrawState* ret, SceneNode* n, const float* clip, const float* offset);
 using NodeHook = void __cdecl(SceneNode* n, NodeDrawState* state);
 using StateCallback = int __cdecl(SceneNode* n, NodeDrawState* state, int* data);
@@ -115,6 +113,19 @@ void renderer_call(uint8_t* r, int offset) {
 }  // namespace
 
 void __cdecl view_draw(Node* list, float x0, float y0, float x1, float y1, float ox, float oy);
+
+// Schnitt zweier Rechtecke (x0, y0, x1, y1): größere linke/obere, kleinere rechte/untere Kante. 1, wenn nicht leer.
+// Vergleiche wie die FPU-Sprünge des Originals (ungeordnet, also NaN, wählt jeweils b bzw. zählt als nicht leer).
+// FUNCTION: STTA 0x536130
+int __cdecl rect_intersect(const float* a, const float* b, float* out) {
+    out[1] = a[1] > b[1] ? a[1] : b[1];
+    out[0] = a[0] > b[0] ? a[0] : b[0];
+    out[2] = !(a[2] >= b[2]) ? a[2] : b[2];
+    out[3] = !(a[3] >= b[3]) ? a[3] : b[3];
+    if (out[1] >= out[3]) return 0;
+    return out[0] >= out[2] ? 0 : 1;
+}
+RE_HOOK(0x536130, rect_intersect, "8b 4c 24 04 8b 54 24 08 57");
 
 namespace {
 
@@ -311,7 +322,7 @@ float __cdecl frame_start_seconds() {
 RE_HOOK(0x533ec0, frame_start_seconds, "83 ec 08 a1 10 c3 5b 00");
 
 // Szenenbaum einer Ansicht zeichnen (rekursiv). Je Knoten: Clip-Rechteck und Versatz in Knotenkoordinaten
-// (Rechteck minus Lage, Versatz plus Lage), gegen die Knotengrenzen schneiden (sub_536130). Nicht leer und nicht
+// (Rechteck minus Lage, Versatz plus Lage), gegen die Knotengrenzen schneiden (rect_intersect). Nicht leer und nicht
 // ausgeblendet: Wartet der Knoten noch (+0x4c), nur herunterzählen. Sonst Zeichenzustand vom Zeichenobjekt holen;
 // ist dessen Bit 0 gesetzt, laufen die Rückrufe +0x38 (Daten wie bei views_render gehalten, nach jedem Tabelle
 // +0x44) und danach +0x54. Dann die Kinder +0x40 mit dem geschnittenen Rechteck. Zum Schluss immer Tabelle +0x48
@@ -324,7 +335,7 @@ void __cdecl view_draw(Node* list, float x0, float y0, float x1, float y1, float
         const float rect[4] = {x0 - n->x, y0 - n->y, x1 - n->x, y1 - n->y};
         const float offset[2] = {ox + n->x, oy + n->y};
         float clip[4];
-        if (sub_536130(rect, n->bounds, clip) && !(n->flags & 4)) {
+        if (rect_intersect(rect, reinterpret_cast<const float*>(n->bounds), clip) && !(n->flags & 4)) {
             if (n->skip_frames) {
                 --n->skip_frames;
             } else {

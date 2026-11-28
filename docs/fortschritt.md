@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 132 | 3.84 % | 13797 | 1.68 % |
-| benannt (Code oder Ghidra) | 199 | 5.79 % | | |
+| nachgebaut (`RE_HOOK`) | 135 | 3.93 % | 14572 | 1.78 % |
+| benannt (Code oder Ghidra) | 202 | 5.87 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -121,9 +121,12 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x534ae0` | `profile_frame_begin` | nachgebaut | 15 | `src/re/game/profile.cpp` |
 | `0x534af0` | `profile_frame_end` | nachgebaut | 206 | `src/re/game/profile.cpp` |
 | `0x534c10` | `profile_checkpoint` | original | 175 | `src/re/game/init.cpp` |
+| `0x536130` | `rect_intersect` | nachgebaut | 161 | `src/re/game/frame.cpp` |
 | `0x5361e0` | `views_render` | nachgebaut | 471 | `src/re/game/frame.cpp` |
 | `0x5363c0` | `view_draw` | nachgebaut | 517 | `src/re/game/frame.cpp` |
 | `0x536630` | `set_time_scale` | nachgebaut | 66 | `src/re/game/frame.cpp` |
+| `0x536680` | `object_tree_update` | nachgebaut | 83 | `src/re/game/objects.cpp` |
+| `0x5366e0` | `anim_update` | nachgebaut | 531 | `src/re/game/objects.cpp` |
 | `0x536a00` | `object_phase_d` | nachgebaut | 66 | `src/re/game/objects.cpp` |
 | `0x536a50` | `objects_phase_d` | nachgebaut | 51 | `src/re/game/frame.cpp` |
 | `0x536a90` | `object_phase_a` | nachgebaut | 55 | `src/re/game/objects.cpp` |
@@ -234,8 +237,10 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5bca58` | `g_fps_frames` | global | - | `src/re/game/frame.cpp` |
 | `0x5bca5c` | `g_fps_periods` | global | - | `src/re/game/frame.cpp` |
 | `0x5bca68` | `g_tsc_rate` | global | - | `src/re/game/profile.cpp` |
+| `0x869d30` | `g_event_heap` | global | - | `src/re/game/objects.cpp` |
 | `0x869d3c` | `g_main_heap` | global | - | `src/re/game/files.cpp` |
 | `0x869d50` | `g_time_scale` | global | - | `src/re/game/frame.cpp` |
+| `0x869d54` | `g_anim_table` | global | - | `src/re/game/objects.cpp` |
 | `0x869d58` | `g_objects` | global | - | `src/re/game/frame.cpp` |
 | `0x869f20` | `g_message_queue` | global | - | `src/re/game/messages.cpp` |
 | `0x869f2c` | `g_timers` | global | - | `src/re/game/messages.cpp` |
