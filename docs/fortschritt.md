@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 135 | 3.93 % | 14572 | 1.78 % |
-| benannt (Code oder Ghidra) | 202 | 5.87 % | | |
+| nachgebaut (`RE_HOOK`) | 139 | 4.04 % | 15018 | 1.83 % |
+| benannt (Code oder Ghidra) | 206 | 5.99 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -105,6 +105,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x533d10` | `frame_stats_update` | nachgebaut | 386 | `src/re/game/frame.cpp` |
 | `0x533ec0` | `frame_start_seconds` | nachgebaut | 34 | `src/re/game/frame.cpp` |
 | `0x533ef0` | `time_now` | original | 6 | `src/re/game/messages.cpp` |
+| `0x533f10` | `frame_seconds_avg` | nachgebaut | 7 | `src/re/game/objects.cpp` |
 | `0x533f30` | `frame_time_ms` | nachgebaut | 17 | `src/re/game/frame.cpp` |
 | `0x533f70` | `app_quit_requested` | nachgebaut | 6 | `src/re/game/winmain.cpp` |
 | `0x533f80` | `fpu_set_render_mode` | nachgebaut | 73 | `src/re/game/frame.cpp` |
@@ -127,14 +128,17 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x536630` | `set_time_scale` | nachgebaut | 66 | `src/re/game/frame.cpp` |
 | `0x536680` | `object_tree_update` | nachgebaut | 83 | `src/re/game/objects.cpp` |
 | `0x5366e0` | `anim_update` | nachgebaut | 531 | `src/re/game/objects.cpp` |
+| `0x536900` | `sprite_anim_step` | nachgebaut | 244 | `src/re/game/objects.cpp` |
 | `0x536a00` | `object_phase_d` | nachgebaut | 66 | `src/re/game/objects.cpp` |
 | `0x536a50` | `objects_phase_d` | nachgebaut | 51 | `src/re/game/frame.cpp` |
 | `0x536a90` | `object_phase_a` | nachgebaut | 55 | `src/re/game/objects.cpp` |
 | `0x536ad0` | `objects_phase_a` | nachgebaut | 51 | `src/re/game/frame.cpp` |
 | `0x536b10` | `object_phase_e` | nachgebaut | 94 | `src/re/game/objects.cpp` |
 | `0x536b70` | `objects_phase_e` | nachgebaut | 51 | `src/re/game/frame.cpp` |
+| `0x536bb0` | `object_item_delete` | nachgebaut | 101 | `src/re/game/objects.cpp` |
 | `0x536c70` | `object_phase_c` | nachgebaut | 176 | `src/re/game/objects.cpp` |
 | `0x536d20` | `objects_phase_c` | nachgebaut | 56 | `src/re/game/frame.cpp` |
+| `0x536fb0` | `object_tree_notify` | nachgebaut | 94 | `src/re/game/objects.cpp` |
 | `0x537010` | `object_phase_b` | nachgebaut | 47 | `src/re/game/objects.cpp` |
 | `0x537040` | `objects_phase_b` | nachgebaut | 51 | `src/re/game/frame.cpp` |
 | `0x537560` | `timer_delete` | original | 70 | `src/re/game/messages.cpp` |

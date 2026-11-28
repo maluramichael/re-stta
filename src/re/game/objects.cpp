@@ -4,6 +4,7 @@
 #include "re.h"
 
 #include <cstdint>
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -25,9 +26,10 @@ auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310)
 uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
 void*& g_event_heap = re::global<void*>(0x869d30);
 auto* const sub_537080 = re::orig<void __cdecl(void* part, float dt)>(0x537080);
-auto* const sub_536fb0 = re::orig<void __cdecl(void* obj, void* part)>(0x536fb0);
-auto* const sub_536900 = re::orig<void __cdecl(void* node)>(0x536900);
-auto* const sub_536bb0 = re::orig<void __cdecl(void* item)>(0x536bb0);
+auto* const sub_539000 = re::orig<void __cdecl(void* node)>(0x539000);
+auto* const list_free_all = re::orig<int __cdecl(void* list)>(0x53bf50);
+auto* const list_delete = re::orig<int __cdecl(void* node)>(0x53c010);
+float& g_frame_seconds_avg = re::global<float>(0x5bca4c);
 auto* const heap_free = re::orig<int __cdecl(void*)>(0x532420);
 }  // namespace
 
@@ -91,6 +93,89 @@ void __cdecl object_tree_update(Node* list, float dt) {
 }
 RE_HOOK(0x536680, object_tree_update, "53 8b 5c 24 08 56 53 e8");
 
+// Baum mit Kindern +0xa8: je Knoten ohne Flag +0xc Bit 8 0x54d190(obj, knoten), dann dessen Kinder.
+// FUNCTION: STTA 0x536fb0
+void __cdecl object_tree_notify(void* obj, Node* list) {
+    for (Node* n = l::first(list); n;) {
+        Node* next = l::next(list, n);
+        if (!(at<uint32_t>(n, 0x0c) & 0x100)) {
+            sub_54d190(obj, n);
+            auto* children = &at<Node>(n, 0xa8);
+            if (!l::empty(children)) object_tree_notify(obj, children);
+        }
+        n = next;
+    }
+}
+RE_HOOK(0x536fb0, object_tree_notify, "55 8b 6c 24 0c 56 55 e8");
+
+// Mittlere Frame-Dauer der letzten drei Frames in Sekunden (frame_stats_update).
+// FUNCTION: STTA 0x533f10
+float __cdecl frame_seconds_avg() {
+    return g_frame_seconds_avg;
+}
+RE_HOOK(0x533f10, frame_seconds_avg, "d9 05 4c ca 5b 00");
+
+// Sprite-Animation (Knoten aus Phase d): Position +0x38 (Bildnummer als float) um Tempo +0x3c weiterschalten, mit
+// Flag +0x10 Bit 22 zeitabhängig (* mittlere Frame-Dauer * 30). Für jedes neu erreichte Bild rückt der Ausschnitt
+// +0x30/+0x34 im Sprite-Blatt (Beschreibung +0x8: Start +0x10/+0x14, Grenzen +0x18/+0x1c, Schritt +0x20/+0x24,
+// Bildgröße +0x28/+0x2c, Bildzahl +0x30) weiter, zeilenweise mit Rücksprung. Am Ende: mit Bit 6 Schleife (fmod),
+// sonst auf die Bildzahl stehen bleiben; Bit 19 löscht dann sofort (0x539000), sonst entscheidet der Rückruf +0x58.
+// __ftol schneidet ab, Vergleiche ohne Vorzeichen wie im Original.
+// FUNCTION: STTA 0x536900
+void __cdecl sprite_anim_step(uint8_t* n) {
+    auto ftol = [](float f) { return static_cast<uint32_t>(static_cast<int64_t>(f)); };
+    uint8_t* sheet = at<uint8_t*>(n, 0x08);
+    uint32_t frame = ftol(at<float>(n, 0x38));
+    const float add = (at<uint32_t>(n, 0x10) & 0x400000) ? frame_seconds_avg() * at<float>(n, 0x3c) * 30.0f
+                                                         : at<float>(n, 0x3c);
+    at<float>(n, 0x38) += add;
+    uint32_t last = ftol(at<float>(n, 0x38));
+    for (++frame; frame <= last; ++frame) {
+        if (frame >= ftol(at<float>(sheet, 0x30))) {
+            if (!(at<uint8_t>(n, 0x10) & 0x40)) {
+                at<float>(n, 0x38) = at<float>(sheet, 0x30);
+                if (at<uint32_t>(n, 0x10) & 0x80000) {
+                    sub_539000(n);
+                    return;
+                }
+                break;
+            }
+            at<float>(n, 0x38) = std::fmod(at<float>(n, 0x38), at<float>(sheet, 0x30));
+            last = ftol(at<float>(n, 0x38));
+            frame = 0;
+            at<float>(n, 0x30) = at<float>(sheet, 0x10);
+            at<float>(n, 0x34) = at<float>(sheet, 0x14);
+        }
+        const float x = at<float>(n, 0x30) + at<float>(sheet, 0x20);
+        if (x + at<float>(sheet, 0x28) > at<float>(sheet, 0x18)) {
+            const float y = at<float>(n, 0x34) + at<float>(sheet, 0x24);
+            at<float>(n, 0x34) = (y + at<float>(sheet, 0x2c) > at<float>(sheet, 0x1c)) ? at<float>(sheet, 0x14) : y;
+            at<float>(n, 0x30) = at<float>(sheet, 0x10);
+        } else {
+            at<float>(n, 0x30) = x;
+        }
+    }
+    if (auto* done = at<int(__cdecl*)(void*, void*)>(n, 0x58)) {
+        if (!done(n, at<void*>(n, 0x5c))) sub_539000(n);
+    }
+}
+RE_HOOK(0x536900, sprite_anim_step, "53 55 56 8b 74 24 10 57");
+
+// Eintrag aus Phase c ohne Kinder entfernen: Rückruf +0x38, Kinderliste freigeben (scheitert das, 0), gehaltene
+// Daten +0x30 loslassen, Eintrag aushängen und freigeben. 1, wenn die Freigabe klappte.
+// FUNCTION: STTA 0x536bb0
+int __cdecl object_item_delete(uint8_t* n) {
+    if (auto* fn = at<void(__cdecl*)(void*)>(n, 0x38)) fn(n);
+    if (!list_free_all(n + 0x24)) return 0;
+    if (int*& d = at<int*>(n, 0x30); d && --d[0] == 0) {
+        heap_free(reinterpret_cast<void*>(static_cast<uintptr_t>(d[2])));
+        heap_free(d);
+        d = nullptr;
+    }
+    return list_delete(n) ? 1 : 0;
+}
+RE_HOOK(0x536bb0, object_item_delete, "56 8b 74 24 08 8b 46 38");
+
 // Phase a: außer bei Flag +0x68 Bit 2/3 die Teile +0x20 und +0x28 mit dt = Zeitfaktor * eigener Faktor +0x64.
 // FUNCTION: STTA 0x536a90
 void __cdecl object_phase_a(void* obj) {
@@ -108,7 +193,7 @@ void __cdecl object_phase_b(void* obj) {
     const float dt = g_time_scale * at<float>(obj, 0x64);
     void* part = static_cast<uint8_t*>(obj) + 0x20;
     sub_537080(part, dt);
-    sub_536fb0(obj, part);
+    object_tree_notify(obj, reinterpret_cast<Node*>(part));
 }
 RE_HOOK(0x537010, object_phase_b, "56 8b 74 24 08 f6 46 68 24");
 
@@ -125,7 +210,7 @@ int __cdecl object_phase_c(void* obj) {
         }
         if (l::empty(children)) {
             Node* next = l::next(items, n);
-            sub_536bb0(n);
+            object_item_delete(reinterpret_cast<uint8_t*>(n));
             n = next;
         } else {
             if (auto* post = at<void(__cdecl*)(Node*)>(n, 0x44)) post(n);
@@ -142,7 +227,7 @@ void __cdecl object_phase_d(void* obj) {
     auto* list = &at<Node>(obj, 0xd0);
     for (Node* n = l::first(list); n;) {
         Node* next = l::next(list, n);
-        if (at<uint8_t>(n, 0x10) & 8) sub_536900(n);
+        if (at<uint8_t>(n, 0x10) & 8) sprite_anim_step(reinterpret_cast<uint8_t*>(n));
         n = next;
     }
 }

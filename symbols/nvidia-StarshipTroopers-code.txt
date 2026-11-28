@@ -87,6 +87,7 @@ set_working_directory 0x00533b60 f
 frame_stats_update 0x00533d10 f
 frame_start_seconds 0x00533ec0 f
 time_now 0x00533ef0 f
+frame_seconds_avg 0x00533f10 f
 frame_time_ms 0x00533f30 f
 app_quit_requested 0x00533f70 f
 fpu_set_render_mode 0x00533f80 f
@@ -109,14 +110,17 @@ view_draw 0x005363c0 f
 set_time_scale 0x00536630 f
 object_tree_update 0x00536680 f
 anim_update 0x005366e0 f
+sprite_anim_step 0x00536900 f
 object_phase_d 0x00536a00 f
 objects_phase_d 0x00536a50 f
 object_phase_a 0x00536a90 f
 objects_phase_a 0x00536ad0 f
 object_phase_e 0x00536b10 f
 objects_phase_e 0x00536b70 f
+object_item_delete 0x00536bb0 f
 object_phase_c 0x00536c70 f
 objects_phase_c 0x00536d20 f
+object_tree_notify 0x00536fb0 f
 object_phase_b 0x00537010 f
 objects_phase_b 0x00537040 f
 timer_delete 0x00537560 f
