@@ -36,7 +36,13 @@ Rund um die Render-Phase `0x5361e0`:
 - `profile_begin(system, slot)` `0x534a80` / `profile_end` `0x534ab0`: Zeitmesser `system + 0x108 + slot * 0xe0` starten (`0x534930`) bzw. stoppen (`0x534960`). `game_frame` misst Slot 1 (Logik) und Slot 2 (Rendern).
 - `profile_checkpoint(name)` `0x534c10`: `[BTPROFILE]`-Zeile mit Gesamt- und Teilzeit (noch original).
 
+## Nachrichten und Zeitgeber (nachgebaut, `src/re/game/messages.cpp`)
+
+- `message_queue_flush` `0x537f60` (nach jeder Phase von `game_frame`): Solange die Warteschlange `0x869f20` nicht leer ist (`0x53c1a0`), wird die vorderste Nachricht kopiert, entfernt (`0x53c120`) und mit `message_deliver(ziel, daten, art, a, b)` `0x537db0` zugestellt. Im Original geht `(art, a, b)` als 12-Byte-Struktur per Wert, das ist auf dem Stapel dasselbe wie drei ints. Danach wird der Zähler der Daten (`daten[0]`) verringert, bei 0 werden Puffer (`daten[2]`) und Daten freigegeben. Nachricht: 7 Wörter (2 Listenzeiger, Ziel, Daten, Art, a, b).
+- `timers_update` `0x5376d0` (in Profiler-Slot 1): Jeder Zeitgeber der Liste `0x869f2c` wird in eine lokale Liste umgehängt. Pausiert (Flag `+0x18` Bit 3): nichts. Zähler `+0x14` > 1: herunterzählen. Sonst Zähler = Periode `+0x10`, Ereignis 8 an Ziel `+0x8` mit Daten `+0xc` und `(zeitgeber, 0x533ef0())`, ohne Flag Bit 0 (wiederholen) wird der Zeitgeber gelöscht (`0x537560`). Zum Schluss alle zurück in `0x869f2c` (`0x53c1b0`).
+- Geprüft: automatischer Klick ins Optionsmenü (Übergang über Nachrichten, Tooltip über Zeitgeber), sauberes Ende.
+
 ## Offen
 
-- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5377d0` (308), `0x5376d0` (184, in Profiler-Slot 1), `0x5361e0` (471, Rendern), `0x537f60` (155, nach jeder Phase).
+- Größere Phasen: `0x533d10` (386 Byte, Frame-Anfang), `0x5377d0` (308), `0x5361e0` (471, Rendern); Zustellung `0x537db0`, Listen-Hilfen `0x53bf10`..`0x53c1b0`.
 - Objektfunktionen `0x536a90`, `0x537010`, `0x536c70`, `0x536a00`, `0x536b10`; Zeitquelle `0x531b70`; Profiler `0x534930`/`0x534960`/`0x534c10`.
