@@ -49,6 +49,8 @@ def scan(src: Path) -> tuple[list[Name], list[str]]:
             hooked.add(addr)
             names.append(Name(addr, n, "f", "nachgebaut", rel))
         for n, what, a in NAMED.findall(text):
+            if n.startswith(("sub_", "unk_")):
+                continue  # Platzhalter für noch unbekannte Funktionen, kein Name für Ghidra
             addr = int(a, 16)
             if what == "orig":
                 names.append(Name(addr, n, "f", "original", rel))
