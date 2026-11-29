@@ -184,5 +184,12 @@ Regeln, die beim Nachbau aus der Disassembly gelten: Rückgabe ist, was beim `RE
 | 4 | 28 bis 40 Byte | 160 | `-Mission` 581 ersetzt, `-Off` der Welle 421, gleiche Szene bei 95 s |
 | 5 | 41 bis 64 Byte | 182 | `-Mission` 763 ersetzt, `-Off` der Welle 581, gleiche Szene bei 95 s |
 | 6 | 65 bis 100 Byte | 177 | `-Mission` 940 ersetzt, `-Off` der Welle 763, gleiche Szene bei 95 s |
+| 7 bis 9 | 101 bis 300 Byte | 844 | `-Mission` 1784 ersetzt, `-Off` der Wellen 940, siehe unten |
+
+Ab Welle 7 tauchen neue Blätter auf, deren Aufgerufene erst in den Wellen davor nachgebaut wurden (Aufrufer wie `0x51aa30`, die 28 bis 40 gleichartige Registrierfunktionen rufen). Größter Block: 0x50 (64 Kandidaten), darum zweigeteilt in `text_50.cpp` (0x500000 bis 0x507fff) und `text_50b.cpp` (0x508000 bis 0x50ffff).
+
+Fehler, die erst im Spiel sichtbar wurden, gefunden per Halbierung der `-Off`-Liste (`work/bisect_*.sh`, nicht eingecheckt):
+
+- `tess_link_create_53e5f0` (0x53e5f0): Zugriffsverletzung beim Missionsstart. Das Original überschreibt den Stapelplatz des ersten Arguments mit `p+0x120` (`MOV [ESP+0x1c],EAX` nach zwei Pushes) und liest danach `[ESP+0x1c]` nach dem Abbau als drittes Argument `b` für `node+0xc`. Der erste Nachbau schrieb `p+0x120` nach `node+0xc`.
 
 Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.
