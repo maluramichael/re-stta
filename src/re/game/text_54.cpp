@@ -3485,15 +3485,16 @@ auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
 auto* const bt_free_531df0 = re::orig<int __cdecl(void*)>(0x531df0);
 auto* const fn_55a9e0 = re::orig<int __cdecl(int, int, char*)>(0x55a9e0);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
-auto* const fn_5344a0 = re::orig<int __cdecl(const char*, int, void*, uint32_t)>(0x5344a0);
+auto* const spw_object_file_load_5344a0 = re::orig<int __cdecl(const char*, int, void*, uint32_t)>(0x5344a0);
 auto* const fn_5457f0 = re::orig<int __cdecl(const char*, int, void*, uint32_t, int)>(0x5457f0);
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, uint32_t)>(0x55ba20);
-auto* const fn_543820 = re::orig<void* __cdecl(int, uint32_t*, uint32_t*)>(0x543820);
+void* __cdecl fn_543820(int ctx, uint32_t* out_w, uint32_t* out_h);  // nachgebaut weiter unten
 auto* const fn_541430 = re::orig<int __cdecl(void*, uint32_t, int, int, int, int)>(0x541430);
 auto* const fn_53faa0 = re::orig<int __cdecl(uint32_t, void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(0x53faa0);
-auto* const fn_5492c0 = re::orig<int __cdecl(void*)>(0x5492c0);
-auto* const fn_540810 = re::orig<int __cdecl(void*, void*)>(0x540810);
-auto* const fn_548fb0 = re::orig<int __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(0x548fb0);
+int __cdecl fn_5492c0(void* node);           // nachgebaut weiter unten
+int __cdecl fn_540810(void* obj, void* unused);  // nachgebaut weiter unten
+int __cdecl fn_548fb0(uint32_t obj, uint32_t origin, uint32_t dir, uint32_t a4, uint32_t out_point, uint32_t best,
+                      uint32_t out_tri);  // nachgebaut weiter unten
 auto* const fn_549ee0 = re::orig<int __cdecl(void*, void*)>(0x549ee0);
 auto* const fn_54bc90 = re::orig<int __cdecl(void*, uint32_t)>(0x54bc90);
 
@@ -3677,7 +3678,7 @@ RE_HOOK(0x545370, scan_value_fmt_569208_545370, "56 8b 74 24 0c 85 f6 74 24");
 // Mit sel != 0 direkt 0x5344a0, sonst wird zuerst a, bei abweichendem Namen b (ohne Gross/Klein) über 0x5457f0 geladen.
 // FUNCTION: STTA 0x545ca0
 int __cdecl file_load_dispatch_545ca0(const char* a, const char* b, int sel, void* out, uint32_t val) {
-    if (sel) return fn_5344a0(a, sel, out, val);
+    if (sel) return spw_object_file_load_5344a0(a, sel, out, val);
     uint32_t tmp = val;
     if (b) {
         if (strcmpi_crt(a, b) != 0) fn_5457f0(b, 0, &tmp, val, 0);
@@ -3690,7 +3691,7 @@ RE_HOOK(0x545ca0, file_load_dispatch_545ca0, "8b 44 24 0c 85 c0 74 19");
 
 // FUNCTION: STTA 0x545d20
 int __cdecl file_load_dispatch_wrapper_545d20(const char* a, int sel, void* out, uint32_t val) {
-    if (sel) return fn_5344a0(a, sel, out, val);
+    if (sel) return spw_object_file_load_5344a0(a, sel, out, val);
     return file_load_dispatch_545ca0(a, nullptr, 0, out, val);
 }
 RE_HOOK(0x545d20, file_load_dispatch_wrapper_545d20, "8b 44 24 08 8b 4c 24 10 8b 54 24 0c");
@@ -4251,3 +4252,879 @@ uint32_t __cdecl ray_vs_bounds_54a280(uint8_t* obj, float* pos, float* dir, floa
     return g_dat_5c6d9c;
 }
 RE_HOOK(0x54a280, ray_vs_bounds_54a280, "8b 4c 24 04 83 ec 18 33 c0 56");
+
+// ---- Welle 15, Paket 9
+namespace {
+auto* const heap_realloc_zero_532600 = re::orig<void* __cdecl(void*, int)>(0x532600);
+auto* const pos_quat_to_matrix4_53f580 = re::orig<int __cdecl(const void*, float*)>(0x53f580);
+auto* const matrix4_multiply_53c6c0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c6c0);
+auto* const fn_540eb0 = re::orig<int __cdecl(void*, uint32_t, uint32_t)>(0x540eb0);
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+auto* const working_dir_copy_533c60 = re::orig<char* __cdecl(char*, const char*, const char*)>(0x533c60);
+auto* const field14_or_zero_54ccc0 = re::orig<int __cdecl(void*, void*)>(0x54ccc0);
+auto* const list_count = re::orig<int __cdecl(void*)>(0x53c180);
+auto* const fn_547630 = re::orig<int __cdecl(void*, uint32_t, void*, void*, uint32_t, uint32_t)>(0x547630);
+auto* const fn_547d30 = re::orig<int __cdecl(void*, void*, void*, uint32_t, uint32_t)>(0x547d30);
+const float& const_55c55c = re::global<const float>(0x55c55c);
+void*& g_main_heap = re::global<void*>(0x869d3c);
+uint32_t& g_dat_869d80 = re::global<uint32_t>(0x869d80);  // Feld: Typindex je Kennung (Typ +0)
+const char& g_str_5ad254 = re::global<const char>(0x5ad254);  // "tsource/mar%02d%02d128.ppm"
+const char& g_str_5ad648 = re::global<const char>(0x5ad648);
+const char& g_str_5ad650 = re::global<const char>(0x5ad650);  // "SPW_LoadDynamicObjectType method"
+const char& g_str_5ad700 = re::global<const char>(0x5ad700);
+const char& g_str_5ad708 = re::global<const char>(0x5ad708);
+const char& g_str_5ad710 = re::global<const char>(0x5ad710);
+// Knochenmatrizen (64 Byte je Knochen) und bester Treffer von 0x540810.
+float& g_bone_matrices_5c1bb0 = re::global<float>(0x5c1bb0);
+uint32_t (&g_dat_862860)[3] = re::global<uint32_t[3]>(0x862860);
+uint32_t (&g_dat_862870)[3] = re::global<uint32_t[3]>(0x862870);
+uint8_t*& g_dat_86287c = re::global<uint8_t*>(0x86287c);
+float& g_dat_862884 = re::global<float>(0x862884);
+// Objektmittelpunkt für 0x540ce0.
+float& g_dat_5c6b80 = re::global<float>(0x5c6b80);
+float& g_dat_5c6b84 = re::global<float>(0x5c6b84);
+float& g_dat_5c6b88 = re::global<float>(0x5c6b88);
+// Kugelsuche von 0x545150 (Callback 0x545110 summiert Farben).
+uint32_t& g_dat_5c6ba0 = re::global<uint32_t>(0x5c6ba0);
+uint32_t& g_dat_5c6ba4 = re::global<uint32_t>(0x5c6ba4);
+uint32_t& g_dat_5c6ba8 = re::global<uint32_t>(0x5c6ba8);
+uint32_t& g_dat_5c6bac = re::global<uint32_t>(0x5c6bac);
+uint32_t& g_dat_5c6bcc = re::global<uint32_t>(0x5c6bcc);
+uint32_t& g_dat_5c6bd0 = re::global<uint32_t>(0x5c6bd0);
+uint32_t& g_dat_5c6bd4 = re::global<uint32_t>(0x5c6bd4);
+uint32_t& g_dat_5c6bf4 = re::global<uint32_t>(0x5c6bf4);
+// Strahltest gegen Modelle (0x548fb0, 0x548dc0).
+uint8_t*& g_dat_5c6ca8 = re::global<uint8_t*>(0x5c6ca8);  // Knoten (0x24 Byte)
+float (&g_ray_origin_5c6c30)[3] = re::global<float[3]>(0x5c6c30);
+float (&g_ray_dir_5c6c78)[3] = re::global<float[3]>(0x5c6c78);
+uint8_t*& g_dat_5c6cc8 = re::global<uint8_t*>(0x5c6cc8);
+uint32_t& g_dat_5c6c44 = re::global<uint32_t>(0x5c6c44);
+uint32_t*& g_dat_5c6c3c = re::global<uint32_t*>(0x5c6c3c);
+float& g_dat_5c6cd4 = re::global<float>(0x5c6cd4);
+float*& g_dat_5c6cac = re::global<float*>(0x5c6cac);
+int& g_dat_5c6d00 = re::global<int>(0x5c6d00);
+float*& g_dat_5c6ce0 = re::global<float*>(0x5c6ce0);
+uint32_t& g_dat_5c6cd0 = re::global<uint32_t>(0x5c6cd0);
+uint32_t& g_dat_5c6c1c = re::global<uint32_t>(0x5c6c1c);
+uint32_t& g_dat_5c6cc4 = re::global<uint32_t>(0x5c6cc4);
+float& g_dat_5c6c68 = re::global<float>(0x5c6c68);
+// Sicht für 0x54aeb0.
+float& g_dat_5ad718 = re::global<float>(0x5ad718);
+float& g_dat_5ad71c = re::global<float>(0x5ad71c);
+uint8_t*& g_dat_5d28a4 = re::global<uint8_t*>(0x5d28a4);
+uint8_t*& g_dat_5c6db0 = re::global<uint8_t*>(0x5c6db0);
+uint8_t*& g_dat_5c6db4 = re::global<uint8_t*>(0x5c6db4);
+
+using DevQueryFn = int(__cdecl*)(void*);
+}  // namespace
+
+// Sammelt für jeden Namen aus names (names[0] = Anzahl, dann Zeiger) die Knochen der Art von obj (Liste +0x28,
+// 0x7c Byte je Knochen, Name bei +0xc, Vergleich 0x55ba20 über 0x14 Zeichen) und legt obj+0xe4 + n*0x4c in einem
+// wachsenden Feld ab. Rückgabe: {Anzahl, Feld} vom Heap 0x869d48; ohne obj names selbst, 0 ohne Speicher.
+// FUNCTION: STTA 0x540690
+uint32_t* __cdecl fn_540690(uint8_t* obj, uint32_t* names) {
+    if (!obj) return names;
+    uint32_t* r = static_cast<uint32_t*>(heap_alloc_zero(g_dat_869d48, 8));
+    if (!r) return nullptr;
+    r[0] = 0;
+    r[1] = 0;
+    if (names[0] == 0) return r;
+    const char* const* cursor = reinterpret_cast<const char* const*>(names + 1);
+    for (uint32_t i = 0; i < names[0]; ++i, ++cursor) {
+        uint8_t* type = g_spw_types + at<int>(obj, 0x14) * 0x60;
+        if (at<uint32_t>(type, 0x24) == 0) continue;
+        int off = 0;
+        int part = 0;
+        uint32_t j = 0;
+        do {
+            const char* bone = reinterpret_cast<const char*>(at<uint8_t*>(at<uint8_t*>(type, 0x28), 0xc) + off + 0xc);
+            if (fn_55ba20(*cursor, bone, 0x14) == 0) {
+                const uint32_t cnt = ++r[0];
+                if (r[1] == 0) {
+                    int* a = static_cast<int*>(heap_alloc_zero(g_dat_869d48, 4));
+                    r[1] = reinterpret_cast<uint32_t>(a);
+                    if (a) *a = at<int>(obj, 0xe4) + part;
+                } else {
+                    int* a = static_cast<int*>(heap_realloc_zero_532600(reinterpret_cast<void*>(r[1]), cnt * 4));
+                    r[1] = reinterpret_cast<uint32_t>(a);
+                    if (a) a[r[0] - 1] = at<int>(obj, 0xe4) + part;
+                }
+            }
+            off += 0x7c;
+            ++j;
+            part += 0x4c;
+            type = g_spw_types + at<int>(obj, 0x14) * 0x60;
+        } while (j < at<uint32_t>(type, 0x24));
+    }
+    return r;
+}
+RE_HOOK(0x540690, fn_540690, "83 ec 08 55 8b 6c 24 10 56");
+
+namespace {
+// Strahl (0x862810, Richtung 0x8628e0) gegen die Dreiecke aller Knochen von obj: Knochenmatrizen ab 0x5c1bb0 aus
+// obj+0x18 und den Teilen obj+0xe4 (0x4c Byte je Teil, Elternindex über +0x3c), Eckpunkte über die Indizes des Knochens
+// (+0x68) aus +0x64 transformiert, Test 0x549880. Der nächste Treffer (Abstand 0x862884 unter 0x862804) landet in
+// 0x862860, 0x862804, 0x862880 (obj) und 0x86287c (Knochen). Das zweite Argument bleibt ungenutzt.
+// FUNCTION: STTA 0x540810
+int __cdecl fn_540810(void* obj_, void*) {
+    uint8_t* obj = static_cast<uint8_t*>(obj_);
+    float* mats = &g_bone_matrices_5c1bb0;
+    g_dat_862808 = 0;
+    pos_quat_to_matrix4_53f580(obj + 0x18, mats);
+    uint32_t* bones = at<uint32_t*>(g_spw_types + at<int>(obj, 0x14) * 0x60, 0x28);
+    if (bones[0] <= 1) return reinterpret_cast<int>(bones);
+    struct Vert {
+        uint32_t zero;
+        uint32_t w;
+        float v[3];
+        uint32_t pad[2];
+    } verts[3];
+    float m[16];
+    uint32_t i = 1;
+    int part = 0x4c;
+    int boneoff = 0x7c;
+    float* out = mats + 16;
+    do {
+        pos_quat_to_matrix4_53f580(at<uint8_t*>(obj, 0xe4) + part + 0x1c, m);
+        const int parent = *at<int*>(at<uint8_t*>(obj, 0xe4) + part, 0x3c);
+        matrix4_multiply_53c6c0(mats + parent * 16, m, out);
+        memcpy(m, out, sizeof m);
+        uint8_t* b = reinterpret_cast<uint8_t*>(bones[3]) + boneoff;
+        for (uint32_t k = 0; k < at<uint32_t>(b, 0x38); ++k) {
+            for (uint32_t v = 0; v < at<uint32_t>(b, 0x3c); ++v) {
+                verts[v].zero = 0;
+                const int vi = at<int>(at<uint8_t*>(b, 0x68), 0x14 + k * 0x24 + v * 4);
+                uint8_t* vp = at<uint8_t*>(b, 0x64) + vi * 0x24;
+                verts[v].w = at<uint32_t>(vp, 0x18);
+                vec3_transform(m, reinterpret_cast<float*>(vp), verts[v].v);
+            }
+            if (ray_triangle_hit_549880(&g_dat_862810, &g_dat_8628e0, verts[0].v, verts[2].v, verts[1].v,
+                                        reinterpret_cast<float*>(g_dat_862870), &g_dat_862884) != 0 &&
+                !(g_dat_862884 >= reinterpret_cast<float&>(g_dat_862804))) {
+                g_dat_862860[0] = g_dat_862870[0];
+                g_dat_862860[1] = g_dat_862870[1];
+                g_dat_862860[2] = g_dat_862870[2];
+                g_dat_862804 = reinterpret_cast<uint32_t&>(g_dat_862884);
+                g_dat_862880 = reinterpret_cast<uint32_t>(obj);
+                g_dat_86287c = b;
+            }
+        }
+        ++i;
+        part += 0x4c;
+        out += 16;
+        boneoff += 0x7c;
+    } while (i < bones[0]);
+    return static_cast<int>(i);
+}
+}  // namespace
+RE_HOOK(0x540810, fn_540810, "81 ec b0 00 00 00 53");
+
+// Sichtprüfung der Objekte in scene+0x28 gegen die Ebenen der Kamera (Gerät 0x5c69ec+0x74, +8: Abfrage +0x8c liefert
+// Punkte ab +0x4ec und Normalen ab +0x6c, Abfrage +0x78 die Anzahl bei +0x2c). Objekt sichtbar (Bit 0x8000 und
+// 0x540eb0 mit der Maske der geschnittenen Ebenen), wenn es vor allen Ebenen liegt (Abstand + Radius +0xcc >= 0).
+// FUNCTION: STTA 0x540ce0
+void __cdecl objects_frustum_cull_540ce0(uint8_t* scene, uint32_t arg) {
+    uint8_t* dev = at<uint8_t*>(at<uint8_t*>(reinterpret_cast<uint8_t*>(g_data_5c69ec), 0x74), 8);
+    if (!dev) return;
+    uint8_t buf[0x860];  // wie im Original: Ergebnis +0x78 (0x60 Byte) direkt unter dem Puffer von +0x8c
+    uint8_t* const info = buf;
+    uint8_t* const planes = buf + 0x60;
+    if (at<DevQueryFn>(dev, 0x8c)(planes) != 1) return;
+    if (at<DevQueryFn>(dev, 0x78)(info) != 1) return;
+    uint8_t* list = scene + 0x28;
+    for (uint8_t* o = static_cast<uint8_t*>(list_first(list)); o; o = static_cast<uint8_t*>(list_next(list, o))) {
+        if (at<int>(o, 0xa4) != 0 || (at<uint32_t>(o, 0xc) & 0x100000)) continue;
+        g_dat_5c6b80 = at<float>(o, 0xc0) + at<float>(o, 0x18);
+        g_dat_5c6b84 = at<float>(o, 0xc4) + at<float>(o, 0x1c);
+        g_dat_5c6b88 = at<float>(o, 0xc8) + at<float>(o, 0x20);
+        const uint32_t n = at<uint32_t>(info, 0x2c);
+        uint32_t mask = 0;
+        uint32_t i = 0;
+        for (; i < n; ++i) {
+            const float* pt = reinterpret_cast<const float*>(planes + 0x4ec + i * 0xc);
+            const float* nv = reinterpret_cast<const float*>(planes + 0x6c + i * 0xc);
+            const float dx = g_dat_5c6b80 - pt[0];
+            const float dy = g_dat_5c6b84 - pt[1];
+            const float dz = g_dat_5c6b88 - pt[2];
+            const float d = ((dz + at<float>(o, 0xbc)) * nv[2] + (dy + at<float>(o, 0xb8)) * nv[1]) +
+                            (dx + at<float>(o, 0xb4)) * nv[0];
+            if (!(d + at<float>(o, 0xcc) >= g_volume_min)) break;
+            if (!(d - at<float>(o, 0xcc) > g_volume_min)) mask |= 1u << (i & 31);
+        }
+        if (i == n) {
+            at<uint32_t>(o, 0xc) |= 0x8000;
+            fn_540eb0(o, arg, mask);
+        } else {
+            at<uint32_t>(o, 0xc) &= ~0x8000u;
+        }
+    }
+}
+RE_HOOK(0x540ce0, objects_frustum_cull_540ce0, "a1 ec 69 5c 00 81 ec 6c 08 00 00");
+
+namespace {
+// Baut die Zellen des Höhengitters ctx (Breite +0x1d94, Höhe +0x1d98): je Punkt eine Zelle über 0x5434c0 mit Lage
+// (Index * +0x1db0 + +0x1db8), Wert aus +0x1dc8, Textur "tsource/mar%02d%02d128.ppm" (Index / 8) über das Gerät
+// (+0x1d88 +0x74 +8, Eintrag +0x7c) und Texturkoordinaten (Index & 7) * 0x55c55c. Je 2x2 Zellen ein Viererblock (0x20
+// Byte, Plätze laut Sprungtabelle 0x543a60: +0x14, +0x10, +0x18, +0x1c). Rückgabe: Blöcke, Größe nach out_w/out_h.
+// FUNCTION: STTA 0x543820
+void* __cdecl fn_543820(int ctx_, uint32_t* out_w, uint32_t* out_h) {
+    using LoadFn = int(__cdecl*)(void*, const char*, void*, int);
+    uint8_t* ctx = reinterpret_cast<uint8_t*>(ctx_);
+    const uint32_t hw = (at<uint32_t>(ctx, 0x1d94) + 1) >> 1;
+    const uint32_t hh = (at<uint32_t>(ctx, 0x1d98) + 1) >> 1;
+    uint8_t* cells = static_cast<uint8_t*>(pool_alloc_zeroed_543460(hh * hw));
+    uint8_t* dev = at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(ctx, 0x1d88), 0x74), 8);
+    char name[0x100];
+    for (uint32_t y = 0; y < at<uint32_t>(ctx, 0x1d98); ++y) {
+        if (at<uint32_t>(ctx, 0x1d94) == 0) continue;
+        const float fy = static_cast<float>(y);
+        const float fy7 = static_cast<float>(y & 7) * const_55c55c;
+        for (uint32_t x = 0; x < at<uint32_t>(ctx, 0x1d94); ++x) {
+            uint8_t* quad = cells + ((y >> 1) * hw + (x >> 1)) * 0x20;
+            uint8_t* cell = grid_cell_init_5434c0(ctx, x, y, at<int>(ctx, 0x1d94), at<int>(ctx, 0x1d98));
+            at<float>(cell, 0x14) = static_cast<float>(x) * at<float>(ctx, 0x1db0) + at<float>(ctx, 0x1db8);
+            at<float>(cell, 0x18) = fy * at<float>(ctx, 0x1db0) + at<float>(ctx, 0x1db8);
+            at<uint32_t>(cell, 0x24) = 0;
+            at<uint32_t>(cell, 0x1c) = at<uint32_t*>(ctx, 0x1dc8)[y * at<uint32_t>(ctx, 0x1d94) + x];
+            crt_sprintf(name, &g_str_5ad254, x >> 3, y >> 3);
+            at<LoadFn>(dev, 0x7c)(at<void*>(ctx, 0x1d88), working_dir_copy_533c60(nullptr, nullptr, name), cell + 0x20, 1);
+            at<float>(cell, 0x2c) = fy7;
+            at<float>(cell, 0x28) = static_cast<float>(x & 7) * const_55c55c;
+            grid5x5_max_min_543570(ctx, cell);
+            switch ((y & 1) * 2 + (x & 1)) {
+                case 0: at<uint8_t*>(quad, 0x14) = cell; break;
+                case 1: at<uint8_t*>(quad, 0x10) = cell; break;
+                case 2: at<uint8_t*>(quad, 0x18) = cell; break;
+                default: at<uint8_t*>(quad, 0x1c) = cell; break;
+            }
+            range_narrow_field_5437b0(reinterpret_cast<float*>(quad), cell);
+            flags_to_offsets_543600(ctx, quad);
+        }
+    }
+    *out_w = hw;
+    *out_h = hh;
+    return cells;
+}
+}  // namespace
+RE_HOOK(0x543820, fn_543820, "81 ec 4c 01 00 00 55 56");
+
+// Bodenfarbe an pos: liegt pos über dem Gitterdreieck (0x544540, Höhe + radius > pos.z), bilinear aus dem Farbgitter
+// (0x544c60). Sonst Mittel der Farben aller Objekte im Radius (0x549800 mit Callback 0x545110, Summen 0x5c6bcc bis
+// 0x5c6bd4, Anzahl 0x5c6bac) oder ohne Treffer die Farbe obj+0x138 und *flag = 0. Rückgabe: gepackte Farbe (0x53c640).
+// FUNCTION: STTA 0x545150
+uint32_t __cdecl terrain_color_at_545150(uint8_t* obj, float* pos, float radius, int* flag) {
+    float p[3] = {pos[0], pos[1], pos[2]};
+    if (flag) *flag = 1;
+    if (grid_tri_height_544540(obj, p) != 0 && p[2] + radius > pos[2]) {
+        uint8_t* g = at<uint8_t*>(obj, 0xe0);
+        return grid_color_bilerp_544c60(at<uint8_t*>(g, 0x1dcc), at<int>(g, 0x1d9c), pos[0] * at<float>(g, 0x1dac),
+                                        pos[1] * at<float>(g, 0x1dac));
+    }
+    const uint32_t* pu = reinterpret_cast<const uint32_t*>(pos);
+    g_dat_5c6ba0 = pu[0];
+    g_dat_5c6ba4 = pu[1];
+    g_dat_5c6ba8 = pu[2];
+    g_dat_5c6bf4 = reinterpret_cast<uint32_t&>(radius);
+    g_dat_5c6bac = 0;
+    g_dat_5c6bcc = 0;
+    g_dat_5c6bd0 = 0;
+    g_dat_5c6bd4 = 0;
+    obj_sphere_walk_549800(obj, pos, radius, reinterpret_cast<WalkCb>(0x545110), 0);
+    uint32_t packed = 0;
+    if (g_dat_5c6bac != 0) {
+        // FILD (exakt) und FDIVR/FMUL unter 24-Bit-FPU: in double rechnen, einmal auf float runden.
+        const float inv = static_cast<float>(static_cast<double>(g_float_one) / static_cast<double>(g_dat_5c6bac));
+        float c[4];
+        c[0] = static_cast<float>(static_cast<double>(g_dat_5c6bcc) * static_cast<double>(inv));
+        c[1] = static_cast<float>(static_cast<double>(g_dat_5c6bd0) * static_cast<double>(inv));
+        c[2] = static_cast<float>(static_cast<double>(g_dat_5c6bd4) * static_cast<double>(inv));
+        c[3] = 255.0f;
+        pack_floats_to_rgba_53c640(c, &packed);
+        return packed;
+    }
+    pack_floats_to_rgba_53c640(reinterpret_cast<const float*>(obj + 0x138), &packed);
+    if (flag) *flag = 0;
+    return packed;
+}
+RE_HOOK(0x545150, terrain_color_at_545150, "83 ec 24 53 55 56 8b 74 24 38");
+
+// Lädt die Objektart name aus der Datei path (Blöcke 0x5ad37c/0x5ad648) in einen freien Platz von 0x869d24 (700 Plätze
+// zu 0x60 Byte), Maße mit scale * 0x55c31c. Schon geladen: dessen Index. Trägt den Index unter der Kennung (Art +0)
+// in 0x869d80 ein. Rückgabe: Index oder 700.
+// FUNCTION: STTA 0x547010
+uint32_t __cdecl spw_load_dynamic_object_type_547010(uint32_t, const char* name, const char* path, float scale) {
+    void* buf = nullptr;
+    bt_fatal(&g_str_5ad650);
+    uint32_t free_slot = 700;
+    uint32_t idx = 0;
+    for (uint32_t off = 0; off < 0x10680; off += 0x60, ++idx) {
+        if (g_spw_types[off + 0x38] & 1) {
+            if (fn_55ba20(name, reinterpret_cast<const char*>(g_spw_types + off + 8), 0x14) == 0) return idx;
+        } else {
+            free_slot = idx;
+        }
+    }
+    if (free_slot >= 700) return 700;
+    uint8_t* f = static_cast<uint8_t*>(pow_open_file_545630(path, &buf, 1000000));
+    if (!f) return 700;
+    int found = 0;
+    uint8_t* data = nullptr;
+    for (uint32_t* chunk = chain_114_find_by_key_54cc00(f, &g_str_5ad37c); chunk;
+         chunk = reinterpret_cast<uint32_t*>(field1c_or_zero_54cc40(f, chunk))) {
+        uint32_t* e = chain_find_by_key_54cc50(reinterpret_cast<int>(f), reinterpret_cast<uint8_t*>(chunk), &g_str_5ad648);
+        if (!e) continue;
+        data = reinterpret_cast<uint8_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+        if (strcmpi_crt(reinterpret_cast<const char*>(data), name) == 0) {
+            found = 1;
+            break;
+        }
+        field14_or_zero_54ccc0(f, e);
+    }
+    uint32_t r = 700;
+    uint8_t* type = nullptr;
+    if (found) {
+        r = free_slot;
+        at<uint32_t>(g_spw_types + r * 0x60, 0x38) |= 1;
+        type = g_spw_types + r * 0x60;
+        at<uint32_t>(type, 0) = at<uint32_t>(data, 0x14);
+        at<uint32_t>(type, 4) = at<uint32_t>(data, 0x18);
+        strncpy_nullsafe_545400(reinterpret_cast<char*>(type + 8), reinterpret_cast<const char*>(data), 0x14);
+        at<uint32_t>(type, 0x1c) = at<uint32_t>(data, 0x20);
+        const uint32_t n = at<uint32_t>(data, 0x24) + 1;
+        at<uint32_t>(type, 0x20) = n;
+        at<uint32_t>(type, 0x24) = at<uint32_t>(data, 0x1c);
+        at<void*>(type, 0x28) = heap_alloc_zero(g_main_heap, static_cast<int>(n << 4));
+        at<uint32_t>(type, 0x2c) = 0;
+        at<uint32_t>(type, 0x30) = 0;
+        at<uint32_t>(type, 0x34) = 0x3f800000;
+        at<uint32_t>(type, 0x3c) = 1;
+        uint8_t* bb = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, 0x2c));
+        at<uint8_t*>(type, 0x40) = bb;
+        if (bb) {
+            at<uint32_t>(bb, 0) = 4;
+            at<uint32_t>(bb, 4) = 0;
+            at<uint32_t>(bb, 8) = at<uint32_t>(data, 0x2c);
+            at<uint32_t>(bb, 0xc) = at<uint32_t>(data, 0x30);
+            at<uint32_t>(bb, 0x10) = at<uint32_t>(data, 0x34);
+            at<float>(bb, 8) = scale * at<float>(bb, 8) * g_float_55c31c;
+            at<float>(bb, 0xc) = scale * at<float>(bb, 0xc) * g_float_55c31c;
+            at<float>(bb, 0x10) = scale * at<float>(bb, 0x10) * g_float_55c31c;
+            at<float>(bb, 0x14) = scale * at<float>(data, 0x28) * g_float_55c31c;
+        }
+        at<float>(type, 0x44) = scale * at<float>(data, 0x28) * g_float_55c31c;
+        at<uint32_t>(type, 0x48) = at<uint32_t>(data, 0x2c);
+        at<uint32_t>(type, 0x4c) = at<uint32_t>(data, 0x30);
+        at<uint32_t>(type, 0x50) = at<uint32_t>(data, 0x34);
+        at<uint32_t>(type, 0x54) = 0;
+        at<float>(type, 0x48) = scale * at<float>(type, 0x48) * g_float_55c31c;
+        at<float>(type, 0x4c) = scale * at<float>(type, 0x4c) * g_float_55c31c;
+        at<float>(type, 0x50) = scale * at<float>(type, 0x50) * g_float_55c31c;
+    }
+    pow_close_and_free_buffer_5456b0(f, buf);
+    if (r < 700) (&g_dat_869d80)[at<uint32_t>(type, 0)] = r;
+    return r;
+}
+RE_HOOK(0x547010, spw_load_dynamic_object_type_547010, "83 ec 08 53 55 56 57 33 f6");
+
+// Wie 0x547010 für Blöcke 0x5ad374, ohne Protokollzeile und ohne Feld +0x28 (Werte aus data+0x28/+0x2c/+0x30).
+// FUNCTION: STTA 0x5472f0
+uint32_t __cdecl spw_load_object_type_5472f0(uint32_t, const char* name, const char* path, float scale) {
+    void* buf = nullptr;
+    uint32_t free_slot = 700;
+    uint32_t idx = 0;
+    for (uint32_t off = 0; off < 0x10680; off += 0x60, ++idx) {
+        if (g_spw_types[off + 0x38] & 1) {
+            if (fn_55ba20(name, reinterpret_cast<const char*>(g_spw_types + off + 8), 0x14) == 0) return idx;
+        } else {
+            free_slot = idx;
+        }
+    }
+    if (free_slot >= 700) return 700;
+    uint8_t* f = static_cast<uint8_t*>(pow_open_file_545630(path, &buf, 1000000));
+    if (!f) return 700;
+    int found = 0;
+    uint8_t* data = nullptr;
+    for (uint32_t* chunk = chain_114_find_by_key_54cc00(f, &g_str_5ad37c); chunk;
+         chunk = reinterpret_cast<uint32_t*>(field1c_or_zero_54cc40(f, chunk))) {
+        uint32_t* e = chain_find_by_key_54cc50(reinterpret_cast<int>(f), reinterpret_cast<uint8_t*>(chunk), &g_str_5ad374);
+        if (!e) continue;
+        data = reinterpret_cast<uint8_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+        if (strcmpi_crt(reinterpret_cast<const char*>(data), name) == 0) {
+            found = 1;
+            break;
+        }
+        field14_or_zero_54ccc0(f, e);
+    }
+    uint32_t r = 700;
+    uint8_t* type = nullptr;
+    if (found) {
+        r = free_slot;
+        at<uint32_t>(g_spw_types + r * 0x60, 0x38) |= 1;
+        type = g_spw_types + r * 0x60;
+        at<uint32_t>(type, 0) = at<uint32_t>(data, 0x14);
+        at<uint32_t>(type, 4) = at<uint32_t>(data, 0x18);
+        strncpy_nullsafe_545400(reinterpret_cast<char*>(type + 8), reinterpret_cast<const char*>(data), 0x14);
+        at<uint32_t>(type, 0x1c) = at<uint32_t>(data, 0x20);
+        at<uint32_t>(type, 0x20) = at<uint32_t>(data, 0x28);
+        at<uint32_t>(type, 0x24) = at<uint32_t>(data, 0x1c);
+        at<uint32_t>(type, 0x28) = 0;
+        at<uint32_t>(type, 0x2c) = 0;
+        at<uint32_t>(type, 0x34) = 0x3f800000;
+        at<uint32_t>(type, 0x3c) = 1;
+        uint8_t* bb = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, 0x2c));
+        at<uint8_t*>(type, 0x40) = bb;
+        if (bb) {
+            at<uint32_t>(bb, 0) = 4;
+            at<uint32_t>(bb, 4) = 0;
+            at<uint32_t>(bb, 8) = at<uint32_t>(data, 0x30);
+            at<uint32_t>(bb, 0xc) = at<uint32_t>(data, 0x34);
+            at<uint32_t>(bb, 0x10) = at<uint32_t>(data, 0x38);
+            at<float>(bb, 8) = scale * at<float>(bb, 8) * g_float_55c31c;
+            at<float>(bb, 0xc) = scale * at<float>(bb, 0xc) * g_float_55c31c;
+            at<float>(bb, 0x10) = scale * at<float>(bb, 0x10) * g_float_55c31c;
+            at<float>(bb, 0x14) = scale * at<float>(data, 0x2c) * g_float_55c31c;
+        }
+        at<float>(type, 0x44) = scale * at<float>(data, 0x2c) * g_float_55c31c;
+        at<uint32_t>(type, 0x48) = at<uint32_t>(data, 0x30);
+        at<uint32_t>(type, 0x4c) = at<uint32_t>(data, 0x34);
+        at<uint32_t>(type, 0x50) = at<uint32_t>(data, 0x38);
+        at<uint32_t>(type, 0x54) = 0;
+        at<float>(type, 0x48) = scale * at<float>(type, 0x48) * g_float_55c31c;
+        at<float>(type, 0x4c) = scale * at<float>(type, 0x4c) * g_float_55c31c;
+        at<float>(type, 0x50) = scale * at<float>(type, 0x50) * g_float_55c31c;
+    }
+    pow_close_and_free_buffer_5456b0(f, buf);
+    if (r < 700) (&g_dat_869d80)[at<uint32_t>(type, 0)] = r;
+    return r;
+}
+RE_HOOK(0x5472f0, spw_load_object_type_5472f0, "83 ec 08 a1 24 9d 86 00");
+
+// Lädt für die Art idx aus path den Knochensatz (Block 0x5ad648 mit dem Artnamen) mit der Nummer data+0x24 nach
+// *out_set: vergrößert das Feld +0x28 (16 Byte je Satz) bei Bedarf, legt Anzahl und 0x7c Byte je Knochen an und füllt
+// sie über 0x547630. Rückgabe 1 bei Erfolg (auch wenn der Satz schon da war), sonst 0.
+// FUNCTION: STTA 0x5485c0
+int __cdecl spw_type_load_bone_set_5485c0(uint32_t a1, int idx, const char* path, int* out_set, uint32_t a5) {
+    void* buf = nullptr;
+    if (idx == 700) return 0;
+    uint8_t* type = g_spw_types + idx * 0x60;
+    if (!(type[0x38] & 1)) return 0;
+    uint8_t* f = static_cast<uint8_t*>(pow_open_file_545630(path, &buf, 3000000));
+    if (!f) return 0;
+    for (uint32_t* chunk = chain_114_find_by_key_54cc00(f, &g_str_5ad37c); chunk;
+         chunk = reinterpret_cast<uint32_t*>(field1c_or_zero_54cc40(f, chunk))) {
+        uint32_t* e = chain_find_by_key_54cc50(reinterpret_cast<int>(f), reinterpret_cast<uint8_t*>(chunk), &g_str_5ad648);
+        if (!e) continue;
+        uint8_t* data = reinterpret_cast<uint8_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+        if (strcmpi_crt(reinterpret_cast<const char*>(data), reinterpret_cast<const char*>(type + 8)) != 0) {
+            field14_or_zero_54ccc0(f, e);
+            continue;
+        }
+        *out_set = at<int>(data, 0x24);
+        const uint32_t n = static_cast<uint32_t>(*out_set) + 1;
+        if (at<uint32_t>(type, 0x20) < n) {
+            uint8_t* nb = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, static_cast<int>(n << 4)));
+            if (!nb) {
+                pow_close_and_free_buffer_5456b0(f, buf);
+                return 0;
+            }
+            memcpy_backward_545550(nb, at<uint8_t*>(type, 0x28), at<int>(type, 0x20) << 4);
+            heap_free(at<void*>(type, 0x28));
+            at<uint8_t*>(type, 0x28) = nb;
+            at<uint32_t>(type, 0x20) = n;
+        }
+        if (at<uint32_t>(at<uint8_t*>(type, 0x28), *out_set * 16) == 0) {
+            at<uint32_t>(at<uint8_t*>(type, 0x28), *out_set * 16) = at<uint32_t>(data, 0x1c);
+            at<void*>(at<uint8_t*>(type, 0x28), *out_set * 16 + 0xc) =
+                heap_alloc_zero(g_main_heap, at<int>(at<uint8_t*>(type, 0x28), *out_set * 16) * 0x7c);
+            if (!at<void*>(at<uint8_t*>(type, 0x28), *out_set * 16 + 0xc)) {
+                pow_close_and_free_buffer_5456b0(f, buf);
+                return 0;
+            }
+            if (fn_547630(type, at<uint32_t>(data, 0x24), f, chunk, a1, a5) == 0) {
+                pow_close_and_free_buffer_5456b0(f, buf);
+                return 0;
+            }
+            at<uint32_t>(at<uint8_t*>(type, 0x28), *out_set * 16 + 8) = 0;
+        }
+        pow_close_and_free_buffer_5456b0(f, buf);
+        return 1;
+    }
+    pow_close_and_free_buffer_5456b0(f, buf);
+    return 0;
+}
+RE_HOOK(0x5485c0, spw_type_load_bone_set_5485c0, "51 8b 44 24 0c 53 55 56");
+
+// Legt für die Art idx alle Knochensätze an (+0x20 Sätze zu je +0x24 Knochen, 0x7c Byte je Knochen) und füllt sie
+// über 0x547d30 aus path (erster Block 0x5ad37c). *out = 0. Rückgabe 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5487d0
+int __cdecl spw_type_load_bones_5487d0(uint32_t a1, int idx, const char* path, uint32_t* out, uint32_t a5) {
+    void* buf = nullptr;
+    if (idx == 700) return 0;
+    uint8_t* type = g_spw_types + idx * 0x60;
+    if (!(type[0x38] & 1)) return 0;
+    uint8_t* f = static_cast<uint8_t*>(pow_open_file_545630(path, &buf, 3000000));
+    if (!f) return 0;
+    uint32_t* chunk = chain_114_find_by_key_54cc00(f, &g_str_5ad37c);
+    *out = 0;
+    at<void*>(type, 0x28) = heap_alloc_zero(g_main_heap, at<int>(type, 0x20) << 4);
+    if (!at<void*>(type, 0x28)) {
+        pow_close_and_free_buffer_5456b0(f, buf);
+        return 0;
+    }
+    for (uint32_t i = 0; i < at<uint32_t>(type, 0x20); ++i) {
+        at<uint32_t>(at<uint8_t*>(type, 0x28), i * 16) = at<uint32_t>(type, 0x24);
+        at<void*>(at<uint8_t*>(type, 0x28), i * 16 + 0xc) =
+            heap_alloc_zero(g_main_heap, at<int>(at<uint8_t*>(type, 0x28), i * 16) * 0x7c);
+        if (!at<void*>(at<uint8_t*>(type, 0x28), i * 16 + 0xc)) {
+            pow_close_and_free_buffer_5456b0(f, buf);
+            return 0;
+        }
+    }
+    if (fn_547d30(type, f, chunk, a1, a5) == 0) {
+        pow_close_and_free_buffer_5456b0(f, buf);
+        return 0;
+    }
+    pow_close_and_free_buffer_5456b0(f, buf);
+    return 1;
+}
+RE_HOOK(0x5487d0, spw_type_load_bones_5487d0, "51 8b 44 24 0c 53 55 56 57");
+
+// Breakpoint-Spur k der Art type: Tabelle (8 Byte je Knochen des Satzes set) nach Spur +0x20; aus den Blöcken 0x5ad700
+// ab chunk je Knochen (Kennung data[0] gegen Knochen +8) die Schlüssel (0x20 Byte in der Datei, 0x24 im Speicher: Lage
+// mal scale * 0x55c31c, Zeit als float bei +0x1c, Kehrwert des Zeitabstands bei +0x20). Rückgabe 0 nur ohne Speicher.
+// FUNCTION: STTA 0x5489c0
+int __cdecl spw_breakpoint_load_keys_5489c0(uint8_t* type, int set, uint32_t k, uint8_t* f, uint32_t* chunk, float scale) {
+    const int setoff = set << 4;
+    uint32_t* tab = static_cast<uint32_t*>(heap_alloc_zero(g_main_heap, at<int>(at<uint8_t*>(type, 0x28), setoff) << 3));
+    if (!tab) return 0;
+    at<uint32_t*>(at<uint8_t*>(type, 0x2c), k * 0x24 + 0x20) = tab;
+    if (!f || !chunk) return 1;
+    for (uint32_t* c = chain_find_by_key_54cc50(reinterpret_cast<int>(f), reinterpret_cast<uint8_t*>(chunk), &g_str_5ad700); c;
+         c = reinterpret_cast<uint32_t*>(field14_or_zero_54ccc0(f, c))) {
+        const uint32_t* data =
+            reinterpret_cast<const uint32_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(c)));
+        if (!data || data[0] == 0) continue;
+        uint8_t* entry = at<uint8_t*>(type, 0x28) + setoff;
+        const uint32_t cnt = at<uint32_t>(entry, 0);
+        uint32_t j = 0;
+        for (; j < cnt; ++j) {
+            if (at<uint32_t>(at<uint8_t*>(entry, 0xc), j * 0x7c + 8) == data[0]) break;
+        }
+        if (j >= cnt) continue;
+        tab[j * 2] = data[6];
+        if (data[6] == 0) continue;
+        uint8_t* keys = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, static_cast<int>(data[6] * 0x24)));
+        tab[j * 2 + 1] = reinterpret_cast<uint32_t>(keys);
+        if (!keys) return 0;
+        const uint32_t* src = data + 8;
+        for (uint32_t m = 0; m < tab[j * 2]; ++m, src += 8) {
+            uint8_t* rec = reinterpret_cast<uint8_t*>(tab[j * 2 + 1]) + m * 0x24;
+            at<uint32_t>(rec, 0) = src[0];
+            at<uint32_t>(rec, 4) = src[1];
+            at<uint32_t>(rec, 8) = src[2];
+            at<uint32_t>(rec, 0xc) = src[3];
+            at<uint32_t>(rec, 0x10) = src[4];
+            at<uint32_t>(rec, 0x14) = src[5];
+            at<uint32_t>(rec, 0x18) = src[6];
+            at<float>(rec, 0x1c) = static_cast<float>(src[7]);
+            at<float>(rec, 0) = scale * at<float>(rec, 0) * g_float_55c31c;
+            at<float>(rec, 4) = scale * at<float>(rec, 4) * g_float_55c31c;
+            at<float>(rec, 8) = scale * at<float>(rec, 8) * g_float_55c31c;
+        }
+        uint32_t i = 0;
+        if (tab[j * 2] - 1 != 0) {
+            for (; i < tab[j * 2] - 1; ++i) {
+                uint8_t* rec = reinterpret_cast<uint8_t*>(tab[j * 2 + 1]) + i * 0x24;
+                const float d = at<float>(rec, 0x40) - at<float>(rec, 0x1c);
+                // FCOM gegen 0.0, C3 gesetzt bei gleich oder NaN: dann 0.0, sonst 1/d.
+                at<float>(rec, 0x20) = (d < g_volume_min || d > g_volume_min) ? g_float_one / d : g_volume_min;
+            }
+        }
+        at<uint32_t>(reinterpret_cast<uint8_t*>(tab[j * 2 + 1]) + i * 0x24, 0x20) = 0;
+    }
+    return 1;
+}
+RE_HOOK(0x5489c0, spw_breakpoint_load_keys_5489c0, "83 ec 10 8b 44 24 18 53 55 56");
+
+// Lädt die Breakpoint-Spuren der Art idx aus path (Blöcke 0x5ad710/0x5ad708 mit dem Artnamen): Feld +0x2c mit +0x1c
+// Spuren zu 0x24 Byte (Name, Nummer, Werte +0x34/+0x38) und die Schlüssel über 0x5489c0. Mit loaded != 0 sofort 1.
+// Rückgabe 1, wenn alle +0x1c Spuren geladen wurden.
+// FUNCTION: STTA 0x548c10
+int __cdecl spw_type_load_breakpoints_548c10(int idx, int loaded, const char* path, float scale) {
+    void* buf = nullptr;
+    if (idx == 700) return 0;
+    uint8_t* type = g_spw_types + idx * 0x60;
+    if (!(type[0x38] & 1)) return 0;
+    if (loaded != 0) return 1;
+    void* tracks = heap_alloc_zero(g_main_heap, at<int>(type, 0x1c) * 0x24);
+    if (!tracks) return 0;
+    uint32_t remaining = at<uint32_t>(type, 0x1c);
+    at<void*>(type, 0x2c) = tracks;
+    uint8_t* f = static_cast<uint8_t*>(pow_open_file_545630(path, &buf, 2000000));
+    if (f) {
+        for (uint32_t* c = chain_114_find_by_key_54cc00(f, &g_str_5ad710); c && remaining != 0;
+             c = reinterpret_cast<uint32_t*>(field1c_or_zero_54cc40(f, c))) {
+            uint32_t* e = chain_find_by_key_54cc50(reinterpret_cast<int>(f), reinterpret_cast<uint8_t*>(c), &g_str_5ad708);
+            if (!e) continue;
+            uint8_t* data = reinterpret_cast<uint8_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+            if (strcmpi_crt(reinterpret_cast<const char*>(data), reinterpret_cast<const char*>(type + 8)) != 0) continue;
+            const uint32_t k = at<uint32_t>(data, 0x2c);
+            at<uint32_t>(at<uint8_t*>(type, 0x2c), k * 0x24 + 0x14) = k;
+            strncpy_nullsafe_545400(reinterpret_cast<char*>(at<uint8_t*>(type, 0x2c) + k * 0x24),
+                                    reinterpret_cast<const char*>(data + 0x18), 0x14);
+            at<uint32_t>(at<uint8_t*>(type, 0x2c), k * 0x24 + 0x18) = at<uint32_t>(data, 0x34);
+            at<uint32_t>(at<uint8_t*>(type, 0x2c), k * 0x24 + 0x1c) = at<uint32_t>(data, 0x38);
+            if (spw_breakpoint_load_keys_5489c0(type, 0, k, f, c, scale) != 0) --remaining;
+        }
+        pow_close_and_free_buffer_5456b0(f, buf);
+    }
+    return remaining == 0;
+}
+RE_HOOK(0x548c10, spw_type_load_breakpoints_548c10, "51 8b 44 24 08 57");
+
+// Rekursiver Strahltest gegen den Kugelbaum eines Modells (Knoten 0x24 Byte ab 0x5c6ca8: +4 Blatt oder -1, +8 Mitte,
+// +0x14 Radius, +0x1c/+0x20 Kinder). Blätter: Fächer aus der Flächenliste (+0x14 im Feld 0x5c6cc8+0x2c, 0x5c6c44
+// Punkte) gegen 0x549880. Der erste Treffer, der näher liegt (0x5c6cd4 * Abstand unter *0x5c6cac), wird übernommen.
+// FUNCTION: STTA 0x548dc0
+void __cdecl bsp_ray_walk_548dc0(int node) {
+    uint8_t* n = g_dat_5c6ca8 + node * 0x24;
+    const float dx = at<float>(n, 8) - g_ray_origin_5c6c30[0];
+    const float dy = at<float>(n, 0xc) - g_ray_origin_5c6c30[1];
+    const float dz = at<float>(n, 0x10) - g_ray_origin_5c6c30[2];
+    const float r = at<float>(n, 0x14);
+    const float r2 = r * r;
+    const float d2 = (dz * dz + dy * dy) + dx * dx;
+    if (d2 >= r2) {
+        const float t = (g_ray_dir_5c6c78[2] * dz + g_ray_dir_5c6c78[1] * dy) + g_ray_dir_5c6c78[0] * dx;
+        if (!(t >= g_volume_min)) return;
+        if (d2 - t * t >= r2) return;
+    }
+    const int leaf = at<int>(n, 4);
+    if (leaf == -1) {
+        if (at<int>(n, 0x1c) != -1) bsp_ray_walk_548dc0(at<int>(n, 0x1c));
+        if (at<int>(n, 0x20) != -1) bsp_ray_walk_548dc0(at<int>(n, 0x20));
+        return;
+    }
+    g_dat_5c6c3c = reinterpret_cast<uint32_t*>(at<uint8_t*>(g_dat_5c6cc8, 0x2c) + leaf * 0x24 + 0x14);
+    if (g_dat_5c6c44 <= 2) return;
+    float hit[3];
+    float dist = d2;  // Das Original nutzt dafür den Argumentplatz, in dem d2 steht.
+    for (uint32_t i = 2; i < g_dat_5c6c44; ++i) {
+        const uint32_t* l = g_dat_5c6c3c;
+        if (ray_triangle_hit_549880(g_ray_origin_5c6c30, g_ray_dir_5c6c78,
+                                    reinterpret_cast<const float*>(g_dat_5c6cc0 + l[0] * 0x14),
+                                    reinterpret_cast<const float*>(g_dat_5c6cc0 + l[i] * 0x14),
+                                    reinterpret_cast<const float*>(g_dat_5c6cc0 + l[i - 1] * 0x14), hit, &dist) != 0 &&
+            !(g_dat_5c6cd4 * dist >= *g_dat_5c6cac)) {
+            *g_dat_5c6cac = g_dat_5c6cd4 * dist;
+            g_dat_5c6d00 = 1;
+            g_dat_5c6ce0[0] = hit[0];
+            g_dat_5c6ce0[1] = hit[1];
+            g_dat_5c6ce0[2] = hit[2];
+            if (g_dat_5c6d08 != 0) {
+                g_dat_5c6cb4 = static_cast<int>(l[0]);
+                g_dat_5c6cb8 = static_cast<int>(l[i]);
+                g_dat_5c6cbc = static_cast<int>(l[i - 1]);
+            }
+            return;
+        }
+    }
+}
+RE_HOOK(0x548dc0, bsp_ray_walk_548dc0, "83 ec 10 8b 44 24 14");
+
+namespace {
+// Strahl (origin, dir in Weltkoordinaten) gegen das Modell von obj (+0xb4 +0x64, nicht bei obj+0x20 Bit 2): Strahl über
+// obj+0x6c ins Modell (0x5c6c30/0x5c6c78), Baumsuche 0x548dc0 ab Knoten +0x24 - 1, Treffer über obj+0x2c zurück nach
+// out_point. Mit out_tri die drei Eckpunktwerte aus obj+0xc4. Rückgabe 1 bei Treffer.
+// FUNCTION: STTA 0x548fb0
+int __cdecl fn_548fb0(uint32_t a1, uint32_t origin, uint32_t dir, uint32_t a4, uint32_t out_point, uint32_t best,
+                      uint32_t out_tri) {
+    uint8_t* obj = reinterpret_cast<uint8_t*>(a1);
+    if (!obj || (obj[0x20] & 4)) return 0;
+    g_dat_5c6cd0 = dir;
+    g_dat_5c6c1c = origin;
+    g_dat_5c6cc4 = a4;
+    g_dat_5c6ce0 = reinterpret_cast<float*>(out_point);
+    g_dat_5c6cac = reinterpret_cast<float*>(best);
+    g_dat_5c6d00 = 0;
+    g_dat_5c6d04 = obj;
+    g_dat_5c6ca8 = at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(obj, 0xb4), 0x64), 0x34);
+    if (!g_dat_5c6ca8) return 0;
+    vec3_transform(reinterpret_cast<const float*>(obj + 0x6c), reinterpret_cast<const float*>(origin), g_ray_origin_5c6c30);
+    matrix_transform_vec3_53c7d0(reinterpret_cast<const float*>(g_dat_5c6d04 + 0x6c),
+                                 reinterpret_cast<const float*>(g_dat_5c6cd0), g_ray_dir_5c6c78);
+    g_dat_5c6c68 = (g_ray_dir_5c6c78[2] * g_ray_dir_5c6c78[2] + g_ray_dir_5c6c78[1] * g_ray_dir_5c6c78[1]) +
+                   g_ray_dir_5c6c78[0] * g_ray_dir_5c6c78[0];
+    g_dat_5c6cd4 = g_float_one / g_dat_5c6c68;
+    vec3_normalize_53ca50(g_ray_dir_5c6c78);
+    g_dat_5c6cc8 = at<uint8_t*>(at<uint8_t*>(g_dat_5c6d04, 0xb4), 0x64);
+    g_dat_5c6cc0 = at<uint8_t*>(g_dat_5c6cc8, 0x28);
+    g_dat_5c6c44 = at<uint32_t>(g_dat_5c6cc8, 0xc);
+    uint32_t* tri = reinterpret_cast<uint32_t*>(out_tri);
+    if (tri) g_dat_5c6d08 = 1;
+    bsp_ray_walk_548dc0(at<int>(at<uint8_t*>(at<uint8_t*>(obj, 0xb4), 0x64), 0x24) - 1);
+    int r = 0;
+    if (g_dat_5c6d00 != 0) {
+        float p[3];
+        vec3_transform(reinterpret_cast<const float*>(g_dat_5c6d04 + 0x2c), g_dat_5c6ce0, p);
+        float* outp = reinterpret_cast<float*>(out_point);
+        outp[0] = p[0];
+        outp[1] = p[1];
+        outp[2] = p[2];
+        r = 1;
+        if (!tri) return 1;
+        tri[0] = (*at<uint32_t**>(g_dat_5c6d04, 0xc4))[g_dat_5c6cb4];
+        tri[1] = (*at<uint32_t**>(g_dat_5c6d04, 0xc4))[g_dat_5c6cb8];
+        tri[2] = (*at<uint32_t**>(g_dat_5c6d04, 0xc4))[g_dat_5c6cbc];
+    }
+    if (tri) g_dat_5c6d08 = 0;
+    return r;
+}
+}  // namespace
+RE_HOOK(0x548fb0, fn_548fb0, "83 ec 0c 53 55 56 8b 74 24 1c");
+
+namespace {
+// Strahl (0x5c6c20, Richtung 0x5c6c64) durch den Kugelbaum der Objekte (Knoten: +0 Maske gegen 0x5ad720, +0xc Mitte,
+// +0x18 Radius, +8 Objekt, +0x20 Kind, +0x24 Geschwister). Objekte prüft 0x548fb0 bzw. mit 0x5c6d10 0x5491a0; ein
+// Treffer setzt 0x5c6d0c (Objekt) und 0x5c6c4c = 1 und beendet den Zweig.
+// FUNCTION: STTA 0x5492c0
+int __cdecl fn_5492c0(void* node_) {
+    uint32_t* node = static_cast<uint32_t*>(node_);
+    if (!(node[0] & g_walk_mask_5ad720)) return 0;
+    float* o = g_dat_5c6c20;
+    float* d = g_dat_5c6c64;
+    for (;;) {
+        const float dx = at<float>(node, 0xc) - o[0];
+        const float dy = at<float>(node, 0x10) - o[1];
+        const float dz = at<float>(node, 0x14) - o[2];
+        const float r = at<float>(node, 0x18);
+        const float r2 = r * r;
+        const float d2 = (dz * dz + dy * dy) + dx * dx;
+        if (d2 >= r2) {
+            const float t = (dz * d[2] + dy * d[1]) + dx * d[0];
+            if (!(t >= g_volume_min)) return 0;
+            if (d2 - t * t >= r2) return 0;
+        }
+        if (node[2] != 0) break;
+        if (node[8] != 0) {
+            fn_5492c0(reinterpret_cast<void*>(node[8]));
+            o = g_dat_5c6c20;
+            d = g_dat_5c6c64;
+        }
+        node = reinterpret_cast<uint32_t*>(node[9]);
+        if (!node) return 0;
+        if (!(g_walk_mask_5ad720 & node[0])) return 0;
+    }
+    int hit;
+    if (g_dat_5c6d10 == 0) {
+        hit = fn_548fb0(node[2], reinterpret_cast<uint32_t>(o), reinterpret_cast<uint32_t>(d),
+                        reinterpret_cast<uint32_t&>(g_dat_5c6c48), g_dat_5c6ccc, g_dat_5c6cf4, 0);
+    } else {
+        hit = triangle_hit_normal_5491a0(node[2], reinterpret_cast<uint32_t>(o), reinterpret_cast<uint32_t>(d),
+                                         reinterpret_cast<uint32_t&>(g_dat_5c6c48), g_dat_5c6ccc, g_dat_5c6cf4,
+                                         reinterpret_cast<float*>(&g_dat_5c6c90), 0);
+    }
+    if (hit) {
+        g_dat_5c6d0c = node[2];
+        g_dat_5c6c4c = 1;
+    }
+    return hit;
+}
+}  // namespace
+RE_HOOK(0x5492c0, fn_5492c0, "51 a1 20 d7 5a 00");
+
+// Strahl (0x5c6d18, Richtung 0x5c6d90) gegen 4x4 Felder des Höhengitters 0x5c6d74 ab Zelle cell (+8 Startindex,
+// +0x14/+0x18 Lage): je Feld zwei Dreiecke, Diagonale im Schachbrettmuster wechselnd, Test 0x549880. Nähere Treffer
+// (unter *0x5c6d68) landen in *0x5c6d68 und *0x5c6d98. Rückgabe 1, wenn einer übernommen wurde.
+// FUNCTION: STTA 0x549af0
+int __cdecl grid_patch_ray_hit_549af0(uint8_t* cell) {
+    int result = 0;
+    float pt[3];
+    float dist;
+    auto tri = [&](const float* v0, const float* v1, const float* v2) {
+        if (ray_triangle_hit_549880(g_vec_5c6d18, g_vec_5c6d90, v0, v1, v2, pt, &dist) == 0) return;
+        float* best = reinterpret_cast<float*>(g_dat_5c6d68);
+        if (dist >= *best) return;  // TEST AH,1: kleiner oder NaN wird übernommen
+        result = 1;
+        *best = dist;
+        float* out = reinterpret_cast<float*>(g_dat_5c6d98);
+        out[0] = pt[0];
+        out[1] = pt[1];
+        out[2] = pt[2];
+    };
+    float y = at<float>(cell, 0x18) - at<float>(g_dat_5c6d74, 0x1db8);
+    uint32_t idx = at<uint32_t>(cell, 8);
+    int flip = 0;
+    for (int row = 4; row != 0; --row) {
+        float x = at<float>(cell, 0x14) - at<float>(g_dat_5c6d74, 0x1db8);
+        for (int col = 4; col != 0; --col) {
+            uint8_t* g = g_dat_5c6d74;
+            const float s = at<float>(g, 0x1da8);
+            const float* h = at<float*>(g, 0x1dcc);  // 16 Byte je Gitterpunkt, Höhe vorn
+            const uint32_t w = at<uint32_t>(g, 0x1d9c);
+            const float a[3] = {x, y, h[idx * 4]};
+            const float b[3] = {x + s, y, h[(idx + 1) * 4]};
+            const float c[3] = {x + s, y + s, h[(w + idx + 1) * 4]};
+            const float dd[3] = {x, y + s, h[(w + idx) * 4]};
+            if (flip) {
+                tri(a, dd, b);
+                tri(b, dd, c);
+            } else {
+                tri(a, c, b);
+                tri(a, dd, c);
+            }
+            x = x + at<float>(g_dat_5c6d74, 0x1da8);
+            ++idx;
+            flip ^= 1;
+        }
+        flip ^= 1;
+        y = y + at<float>(g_dat_5c6d74, 0x1da8);
+        idx = idx + at<uint32_t>(g_dat_5c6d74, 0x1d9c) - 4;
+    }
+    return result;
+}
+RE_HOOK(0x549af0, grid_patch_ray_hit_549af0, "83 ec 54 8b 4c 24 58");
+
+// Bereitet das Zeichnen vor: Kameradaten über g_ctx_5c6f38 +0x8c in einen Stapelpuffer (Zeiger daraus nach 0x5d28a8,
+// 0x5d28a4, 0x5c6db0, 0x5c6db4; 0x5ad71c = 1 / (0x5ad718 - Wert +0x374); Ebenenzahl +0x2c nach 0x5d2234), verschiebt
+// alle Einträge der Liste ctx+0xf0 ohne Bit 2 (+0x14) hinter die Kette 0x5d2240, zählt die übrigen und odert deren +0x18,
+// läuft den BSP ab node (0x54adc0) mit Maske (1 << Ebenen) - 1 und zeichnet die Stapel von 0x5c7dc4 (0x54b020).
+// FUNCTION: STTA 0x54aeb0
+void __cdecl bsp_render_walk_54aeb0(uint32_t node) {
+    uint8_t info[0x800];
+    at<DevQueryFn>(g_ctx_5c6f38, 0x8c)(info);
+    g_dat_5d28a8 = info + 0x6c;
+    g_dat_5d28a4 = info + 0x66c;
+    g_dat_5ad71c = g_float_one / (g_dat_5ad718 - at<float>(info, 0x374));
+    const uint32_t n = at<uint32_t>(info, 0x2c);
+    g_dat_5d2234 = n;
+    g_dat_5c6db0 = info + 0x36c;
+    g_dat_5c6db4 = info + 0x4ec;
+    uint32_t mask = 1;
+    for (uint32_t k = n; k != 0; --k) mask += mask;
+    --mask;
+    void* head = g_ctx_5c725c + 0xf0;
+    g_dat_5d28ac = 0;
+    g_index_5c7dd0 = 0;
+    g_tails_5d2240 = head;
+    g_counts_5d2580 = list_count(head);
+    int kept = 0;
+    uint32_t bits = 0;
+    uint8_t* e = static_cast<uint8_t*>(list_first(g_ctx_5c725c + 0xf0));
+    for (uint32_t i = 0; i < static_cast<uint32_t>(g_counts_5d2580); ++i) {
+        uint8_t* next = static_cast<uint8_t*>(list_next(g_ctx_5c725c + 0xf0, e));
+        if (!(e[0x14] & 4)) {
+            list_remove(e);
+            list_push_back(g_tails_5d2240, e);
+            g_tails_5d2240 = e;
+        } else {
+            bits |= at<uint32_t>(e, 0x18);
+            ++kept;
+        }
+        e = next;
+    }
+    g_counts_5d2580 = kept;
+    bsp_node_walk_54adc0(reinterpret_cast<uint8_t*>(node), mask, bits);
+    if (g_5c7dc4) object_draw_batches_54b020(g_5c7dc4, mask);
+}
+RE_HOOK(0x54aeb0, bsp_render_walk_54aeb0, "8b 0d 38 6f 5c 00");

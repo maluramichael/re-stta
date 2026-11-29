@@ -585,3 +585,111 @@ int __cdecl entity_create_7b_41fc80(int, void* p2) {
     return unit_slot_assign_4f1fa0(e);
 }
 RE_HOOK(0x41fc80, entity_create_7b_41fc80, "56 57 8b 7c 24 10 8b 87 04 02 00 00");
+
+namespace {
+auto* const list_find_last_8_49af90 = re::orig<int __cdecl(int, int)>(0x49af90);
+auto* const send_11a_49ad60 = re::orig<void* __cdecl(int)>(0x49ad60);
+auto* const set_flag40_423ca0 = re::orig<int __cdecl(void*, int, int)>(0x423ca0);
+auto* const flag7c_bit8_update_49eb90 = re::orig<int __cdecl(void*, int)>(0x49eb90);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x549420);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
+const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+}  // namespace
+
+// Gibt das Ziel (Kennung +0x1ec) frei: Nachricht 0x1c15 an das Ziel; ist es Art 0xc7, Nachricht 0x1c25 mit der Kennung von
+// +0x26c, bei Antwort Prüfung über 0x488dc0 und Nachrichten 0x228/0x24b/0x262/0x244 an +0x26c (Flag 0x400000 in dessen +0x18).
+// Danach Eintrag +0x310 über 0x423ca0 auswählen, 0x49eb90 und +0x1ec = -1, +0x310 = 0. Rückgabe wie EAX.
+// FUNCTION: STTA 0x416590
+int __cdecl target_release_1c15_416590(void* p) {
+    const int found = list_find_last_8_49af90(at<int>(p, 0x26c), 0x13);
+    const int id = at<int>(p, 0x1ec);
+    if (id <= 0) return found;
+    if (found == 0) return 0;
+    void* t = send_11a_49ad60(id);
+    if (!t) return 0;
+    input_dispatch(at<int>(t, 0xcc), 0x1c15, nullptr, nullptr);
+    if (at<int>(t, 0x1c) == 0xc7) {
+        const int h = input_dispatch(at<int>(t, 0xcc), 0x1c25, reinterpret_cast<void*>(at<intptr_t>(at<void*>(p, 0x26c), 0x10)),
+                                     nullptr);
+        if (h != 0) {
+            if (!find_entry_containing_point_488dc0(g_node_5d20fc, h)) return 0;
+            input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x228, reinterpret_cast<void*>(1), nullptr);
+            if (at<uint32_t>(p, 0x28) & 0x800000) {
+                input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x24b, reinterpret_cast<void*>(static_cast<intptr_t>(h)),
+                               nullptr);
+                at<uint32_t>(p, 0x28) &= 0xff7fffff;
+            }
+            at<uint32_t>(at<void*>(p, 0x26c), 0x18) |= 0x400000;
+            input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x262, reinterpret_cast<void*>(1), nullptr);
+            if (at<int>(p, 0x314) != 0) {
+                input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x244, reinterpret_cast<void*>(1), nullptr);
+                at<int>(p, 0x314) = 0;
+            }
+        }
+    }
+    const int sel = at<int>(p, 0x310);
+    if (sel != 0) set_flag40_423ca0(at<void*>(p, 0x26c), sel, 0);
+    const int r = flag7c_bit8_update_49eb90(at<void*>(at<void*>(p, 0x26c), 0xc4), 1);
+    at<int>(p, 0x1ec) = -1;
+    at<int>(p, 0x310) = 0;
+    return r;
+}
+RE_HOOK(0x416590, target_release_1c15_416590, "53 56 8b 74 24 0c 57 6a 13");
+
+// Strahltest von p4 in Richtung p3 über die Länge p2 (0x549420), dann waagerecht (z = 0, normiert); Treffer: 1. Sonst
+// Bodenhöhe am Endpunkt p4 + p2 * p3 (0x544540): 1, wenn sie nicht unter dem Endpunkt und über p1+0x40 liegt.
+// FUNCTION: STTA 0x41ebe0
+int __cdecl ray_or_ground_check_41ebe0(void* p1, float p2, const float* p3, const float* p4) {
+    const float sq = p2 * p2;
+    float d2 = sq;
+    float dir[3] = {p3[0], p3[1], p3[2]};
+    float org[3] = {p4[0], p4[1], p4[2]};
+    float out[3];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, p2, out, &d2)) return 1;
+    d2 = sq;
+    dir[0] = p3[0];
+    dir[1] = p3[1];
+    dir[2] = 0.0f;
+    vec3_normalize_53ca50(dir);
+    org[0] = p4[0];
+    org[1] = p4[1];
+    org[2] = p4[2];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, p2, out, &d2)) return 1;
+    const float end[3] = {p2 * p3[0] + p4[0], p2 * p3[1] + p4[1], p2 * p3[2] + p4[2]};
+    float v[3] = {end[0], end[1], end[2]};
+    grid_tri_height_544540(global_5b7f14_get(), v);
+    if (!(v[2] >= end[2])) return 0;
+    if (!(v[2] > at<float>(p1, 0x40))) return 0;
+    return 1;
+}
+RE_HOOK(0x41ebe0, ray_or_ground_check_41ebe0, "83 ec 2c 53 56 8b 74 24 40");
+
+// Begrenzt p2 auf das Rechteck p1+0x20..+0x2c und die Höhe p1+0x40, hebt z auf den Boden unter dem Punkt (Strahl nach unten
+// ab z + g_float_55c3b0, Abstand g_float_55c344) und begrenzt danach wieder auf p1+0x40.
+// FUNCTION: STTA 0x41ed80
+void __cdecl clamp_to_bounds_ground_41ed80(void* p1, float* p2) {
+    float base[3] = {p2[0], p2[1], p2[2]};
+    if (!(p2[0] >= at<float>(p1, 0x20)))
+        p2[0] = at<float>(p1, 0x20);
+    else if (p2[0] > at<float>(p1, 0x28))
+        p2[0] = at<float>(p1, 0x28);
+    if (!(p2[1] >= at<float>(p1, 0x24)))
+        p2[1] = at<float>(p1, 0x24);
+    else if (p2[1] > at<float>(p1, 0x2c))
+        p2[1] = at<float>(p1, 0x2c);
+    if (p2[2] > at<float>(p1, 0x40)) p2[2] = at<float>(p1, 0x40);
+    grid_tri_height_544540(global_5b7f14_get(), base);
+    const float org[3] = {p2[0], p2[1], p2[2] + g_float_55c3b0};
+    const float dir[3] = {0.0f, 0.0f, -1.0f};
+    float out[3];
+    float d2 = 100.0f;
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 10.0f, out, &d2) && out[2] > base[2]) base[2] = out[2];
+    const float t = base[2] + g_float_55c344;
+    if (t > p2[2]) p2[2] = t;
+    if (p2[2] > at<float>(p1, 0x40)) p2[2] = at<float>(p1, 0x40);
+}
+RE_HOOK(0x41ed80, clamp_to_bounds_ground_41ed80, "83 ec 30 56 8b 74 24 3c");

@@ -3030,8 +3030,7 @@ auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint
 auto* const fn_43e730 = re::orig<int __cdecl(void*, const void*)>(0x43e730);
 auto* const fn_4309e0 = re::orig<void __cdecl(void*)>(0x4309e0);
 auto* const fn_42f3a0 = re::orig<void __cdecl(void*)>(0x42f3a0);
-auto* const fn_42fe10 = re::orig<void __cdecl(void*)>(0x42fe10);
-auto* const fn_4305a0 = re::orig<void __cdecl(void*, void*)>(0x4305a0);
+auto* const bounce_step_42fe10 = re::orig<void __cdecl(void*)>(0x42fe10);
 auto* const orientation_update_42f860 = re::orig<void* __cdecl(void*)>(0x42f860);
 auto* const global_5b7f28_addr = re::orig<void* __cdecl()>(0x4f00d0);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
@@ -3643,7 +3642,7 @@ void __cdecl motion_init_430ec0(void* p, int a, int b) {
         fn_42f3a0(p);
         ease_angles_430030(p);
         orientation_update_42f860(p);
-        fn_42fe10(p);
+        bounce_step_42fe10(p);
     }
 }
 RE_HOOK(0x430ec0, motion_init_430ec0, "56 e8 3a 9c 06 00 8b 74 24 08");
@@ -4484,3 +4483,80 @@ void __cdecl entity_init_430d60(void* p, const float* q, const float* pos) {
     at<int>(p, 0xb8) = 0;
 }
 RE_HOOK(0x430d60, entity_init_430d60, "83 ec 4c 8b 44 24 54 53 55 56 57");
+
+namespace {
+const float& g_float_55c320 = re::global<const float>(0x55c320);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_float_55c36c = re::global<const float>(0x55c36c);
+const float& g_float_55c3d0 = re::global<const float>(0x55c3d0);
+const float& g_float_55c4f0 = re::global<const float>(0x55c4f0);
+const float& g_float_55c4f4 = re::global<const float>(0x55c4f4);
+}  // namespace
+
+// Abstand +0x20 zu +0x90 und Winkeldifferenz (+0x4c gegen +0x54, 0x430360) auswerten: nah (unter 0x55c380) Flag 0x20,
+// außerhalb von p2+0xa4..+0x9c einmalig Flag 0x80 und Nachricht 0x21b. Kleiner Winkel: Flag 0x200, Wert über 0x430250 nach
+// +0x50 (um die Höhe +0x28 - +0x98 gemindert, in ein Band geklemmt); sonst +0x50 = 0 und +0xac aus dem Winkel. Danach +0xb0
+// nach Flag 8, Flag 0x80 bei großem Abstand zurück (Nachricht 0x2c), +0x9c = Abstand; antwortet p2+0xcc auf 0x21d mit 1,
+// Flag 0x800 und Werte zurücksetzen. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4305a0
+int __cdecl dist_flags_update_4305a0(uint32_t* p1, void* p2) {
+    at<uint32_t>(p1, 0xb4) = 0x40000000;
+    const float dist = static_cast<float>(vec3_distance_53c990(&at<float>(p1, 0x20), &at<float>(p1, 0x90)));
+    float w = delta_wrap_430360(at<float>(p1, 0x4c), at<float>(p1, 0x54));
+    if (!(w >= g_volume_min)) w = w * g_float_55c3a8;
+    if (!(dist >= g_float_55c380)) {
+        const uint32_t f = *p1 | 0x20;
+        *p1 = f;
+        if ((!(dist >= at<float>(p2, 0xa4)) || dist > at<float>(p1, 0x9c)) && !(f & 0x80)) {
+            *p1 = f | 0x80;
+            input_dispatch(at<int>(at<void*>(p1, 0xa0), 0xcc), 0x21b, nullptr, nullptr);
+        }
+    }
+    if (!(w >= g_float_55c320)) {
+        *p1 |= 0x200;
+        float out;
+        if (!angle_from_velocity_430250(p1, &at<float>(p1, 0x90), &out, dist)) return 0;
+        at<float>(p1, 0x50) = out;
+        float h = at<float>(p1, 0x28) - at<float>(p1, 0x98) - g_float_55c344;
+        if (!(h >= g_volume_min)) h = g_volume_min;
+        float hc = h * g_float_55c36c;
+        if (hc > g_float_one) hc = g_float_one;
+        const float v = out - hc * g_float_55c3d0;
+        at<float>(p1, 0x50) = v;
+        if (!(v >= g_float_55c4f4) && v > g_float_55c4f0)
+            at<uint32_t>(p1, 0x50) = 0xbf96cbe4;
+        else if (!(v >= g_float_55c4f0))
+            at<uint32_t>(p1, 0x50) = 0;
+    } else {
+        at<uint32_t>(p1, 0x50) = 0;
+        const float q = g_float_55c358 - w * g_float_55c4c0;
+        at<float>(p1, 0xac) = q * q - g_float_one + g_float_55c37c;
+    }
+    const uint32_t f = *p1;
+    if (f & 8) {
+        at<uint32_t>(p1, 0xb0) = 0x40666667;
+        at<uint32_t>(p1, 0x38) = at<uint32_t>(p1, 0x40);
+        at<uint32_t>(p1, 0x3c) = at<uint32_t>(p1, 0x44);
+    } else {
+        at<uint32_t>(p1, 0xb0) = 0x3f99999a;
+    }
+    if ((f & 0x80) && dist > g_float_55c4e4) {
+        *p1 = f & 0xffffff4f;
+        input_dispatch(at<int>(at<void*>(p1, 0xa0), 0xcc), 0x2c, nullptr, nullptr);
+    }
+    at<float>(p1, 0x9c) = dist;
+    const int target = at<int>(p2, 0xcc);
+    if (!target) return 0;
+    const int r = input_dispatch(target, 0x21d, nullptr, nullptr);
+    if (r != 1) return r;
+    const uint32_t nf = *p1 | 0x800;
+    *p1 = nf;
+    at<uint32_t>(p1, 0x38) = 0;
+    at<uint32_t>(p1, 0x40) = 0;
+    at<uint32_t>(p1, 0x3c) = 0;
+    at<uint32_t>(p1, 0x44) = 0;
+    at<uint32_t>(p1, 0x48) = at<uint32_t>(p1, 0x50);
+    at<uint32_t>(p1, 0x4c) = at<uint32_t>(p1, 0x54);
+    return static_cast<int>(nf);
+}
+RE_HOOK(0x4305a0, dist_flags_update_4305a0, "83 ec 08 53 55 56 8b 74 24 18");

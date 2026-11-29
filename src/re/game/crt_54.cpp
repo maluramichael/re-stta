@@ -1,9 +1,11 @@
 // CRT-Funktionen der Exe aus 0x54d000 bis 0x54ffff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
-// Ausgelassen: 0x54d7bc (Initialisierung der Gleitkomma-Zeiger), 0x54e710 (Stapelprüfung), 0x54f222 (initterm).
+// Ausgelassen: 0x54d7bc (Initialisierung der Gleitkomma-Zeiger), 0x54e710 (Stapelprüfung), 0x54f222 (initterm),
+// weitere Auslassungen der Welle 15 am Beginn ihres Abschnitts.
 #include "re.h"
 
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -380,3 +382,836 @@ __declspec(naked) void __cdecl matrix_euler_54d260(float* out, const float* m, u
     }
 }
 RE_HOOK(0x54d260, matrix_euler_54d260, "83 ec 14 8b 44 24 20 53");
+
+// ---- Welle 15: Pfade, Streams, Zeichenklassen, qsort, Datei-Deskriptoren (Paket w15_11)
+// Nicht nachgebaut: 0x54d7a4 (Gleitkomma-Initialisierung beim Start), 0x54ec55 (Programmende mit ExitProcess),
+// 0x54ecb7 und 0x54ed2b (malloc- und free-Kern mit Small-Block-Heap), 0x54e1dd und 0x54e3ad (Kern von acos und
+// asin: Eingabe in ZF, EAX und ST0, Sprung in den gemeinsamen Epilog 0x55216e und nach __math_exit), 0x54f13a
+// (initterm-Aufrufe beim Start), 0x54f167 und 0x54f189 (exit, doexit).
+
+int __cdecl crt_isctype_54e73f(int c, int mask);
+void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag, void* stream);
+int __cdecl crt_flsbuf_54f54a(int ch, void* f);
+char* __cdecl crt_getcwd_54eeb8(char* buf, int size);
+
+namespace {
+auto* const crt_strlen_550920 = re::orig<size_t __cdecl(const char*)>(0x550920);
+auto* const crt_input_54fe69 = re::orig<int __cdecl(void*, const char*, va_list)>(0x54fe69);   // scanf-Kern
+auto* const crt_output_54f65f = re::orig<int __cdecl(void*, const char*, va_list)>(0x54f65f);  // printf-Kern
+auto* const crt_spawn_ext_550a6c =
+    re::orig<int __cdecl(const char*, const char* const*, const char* const*)>(0x550a6c);
+auto* const crt_localtime_55118a = re::orig<int* __cdecl(const int*)>(0x55118a);
+auto* const crt_asctime_5510b4 = re::orig<char* __cdecl(const int*)>(0x5510b4);
+auto* const crt_fn_551e0b = re::orig<const uint8_t* __cdecl(const char*, size_t, int, int)>(0x551e0b);
+auto* const crt_fn_552158 = re::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x552158);
+auto* const crt_acos_core_54e1dd = re::orig<void __cdecl()>(0x54e1dd);  // Register-Konvention, nur aus asm
+auto* const crt_asin_core_54e3ad = re::orig<void __cdecl()>(0x54e3ad);  // Register-Konvention, nur aus asm
+auto* const fn_55323b =
+    re::orig<int __cdecl(int, unsigned, const uint8_t*, int, uint8_t*, int, int, int)>(0x55323b);
+auto* const crt_getstringtype_553554 =
+    re::orig<int __cdecl(unsigned, const uint8_t*, int, uint16_t*, int, int, int)>(0x553554);
+auto* const crt_fill_buffer_551ad5 = re::orig<int __cdecl(void*)>(0x551ad5);
+auto* const crt_stream_alloc_buffer_5536d4 = re::orig<void* __cdecl(void*)>(0x5536d4);
+auto* const crt_mbs_strncpy_553af8 = re::orig<char* __cdecl(char*, const char*, unsigned)>(0x553af8);
+auto* const crt_write_5515f1 = re::orig<int __cdecl(unsigned, const void*, unsigned)>(0x5515f1);
+auto* const fn_5513ac = re::orig<int __cdecl(unsigned, long, int)>(0x5513ac);
+auto* const crt_fflush = re::orig<int __cdecl(void*)>(0x54edab);
+auto* const crt_strcpy_555b80 = re::orig<char* __cdecl(char*, const char*)>(0x555b80);
+auto* const crt_mbctoupper_555c70 = re::orig<int __cdecl(int)>(0x555c70);
+auto* const crt_map_oserr_551da4 = re::orig<void __cdecl(unsigned)>(0x551da4);
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT
+auto* const crt_get_osfhandle_555e71 = re::orig<int __cdecl(unsigned)>(0x555e71);
+auto* const crt_free_osfhnd_555df7 = re::orig<int __cdecl(unsigned)>(0x555df7);
+auto* const crt_sopen_555eae = re::orig<int __cdecl(const char*, int, int, int)>(0x555eae);
+auto* const crt_fn_556167 = re::orig<int __cdecl(unsigned)>(0x556167);
+
+int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
+uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+int& g_mb_active_5caa48 = re::global<int>(0x5caa48);
+int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);
+int& g_dos_error_5ca9b0 = re::global<int>(0x5ca9b0);
+int& g_commode_5cabb4 = re::global<int>(0x5cabb4);  // Startwert der Stream-Flags beim Öffnen
+int& g_buffers_allocated_5cabb0 = re::global<int>(0x5cabb0);
+int* const g_osfile_table = reinterpret_cast<int*>(0x86b1e0);
+unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
+uint8_t* const g_badioinfo_5ada58 = &re::global<uint8_t>(0x5ada58);  // Ersatzeintrag für Deskriptor -1
+uint8_t* const g_stream_5affd0 = &re::global<uint8_t>(0x5affd0);    // zweiter Eintrag der Stream-Tabelle
+uint8_t* const g_stream_5afff0 = &re::global<uint8_t>(0x5afff0);    // dritter Eintrag der Stream-Tabelle
+
+// Zeichenklasse wie im Original: bei mehr als einem Byte je Zeichen über 0x54e73f, sonst unteres Byte der Tabelle.
+int ctype_test(int c, int mask) {
+    if (g_mb_cur_max_5ad9ec > 1) return crt_isctype_54e73f(c, mask);
+    return g_lead_table_5ad7e0[c * 2] & mask;
+}
+
+uint8_t* osfile_entry(unsigned fd) {
+    return reinterpret_cast<uint8_t*>(g_osfile_table[static_cast<int>(fd) >> 5]) + (fd & 0x1f) * 8;
+}
+
+using CmpFn = int(__cdecl*)(const void*, const void*);
+}  // namespace
+
+// Pfad aus Laufwerk, Verzeichnis, Name und Endung zusammensetzen (Trenner und Punkt nur bei Bedarf)
+// FUNCTION: STTA 0x54d460
+void __cdecl crt_makepath_54d460(char* out, const char* drive, const char* dir, const char* fname, const char* ext) {
+    char* p = out;
+    if (drive != nullptr && *drive != 0) {
+        *p++ = *drive;
+        *p++ = ':';
+    }
+    if (dir != nullptr && *dir != 0) {
+        const char* s = dir;
+        do {
+            *p++ = *s++;
+        } while (*s != 0);
+        const uint8_t* last = crt_prev_char_54f23c(reinterpret_cast<uint8_t*>(const_cast<char*>(dir)),
+                                                   reinterpret_cast<uint8_t*>(const_cast<char*>(s)));
+        if (*last != '/' && *last != '\\') *p++ = '\\';
+    }
+    if (fname != nullptr) {
+        for (const char* s = fname; *s != 0; ++s) *p++ = *s;
+    }
+    if (ext == nullptr) {
+        *p = 0;
+        return;
+    }
+    if (*ext != 0 && *ext != '.') *p++ = '.';
+    char c;
+    do {
+        c = *ext++;
+        *p++ = c;
+    } while (c != 0);
+}
+RE_HOOK(0x54d460, crt_makepath_54d460, "55 8b ec 8b 45 0c 56");
+
+// Datei öffnen: freien Stream holen, dann Modus auswerten und öffnen (0 bei Fehler)
+// FUNCTION: STTA 0x54d654
+void* __cdecl crt_fsopen_54d654(const char* name, const char* mode, int shflag) {
+    void* stream = crt_stream_alloc_54f4d2();
+    if (stream == nullptr) return nullptr;
+    return crt_openfile_54f362(name, mode, shflag, stream);
+}
+RE_HOOK(0x54d654, crt_fsopen_54d654, "e8 79 1e 00 00 85 c0");
+
+// sscanf: Zeichenkette als Lese-Stream (Flags 0x49, Zähler = Länge) an den scanf-Kern
+// FUNCTION: STTA 0x54d6d9
+int __cdecl crt_sscanf_54d6d9(const char* buf, const char* fmt, ...) {
+    uint8_t str[0x20] = {};
+    at(str, 0xc) = 0x49;
+    at<const char*>(str, 8) = buf;
+    at<const char*>(str, 0) = buf;
+    at(str, 4) = static_cast<int>(crt_strlen_550920(buf));
+    va_list ap;
+    va_start(ap, fmt);
+    const int r = crt_input_54fe69(str, fmt, ap);
+    va_end(ap);
+    return r;
+}
+RE_HOOK(0x54d6d9, crt_sscanf_54d6d9, "55 8b ec 83 ec 20 8b 45 08");
+
+// Programm starten mit Argumentliste auf dem Stapel (Zeiger auf das zweite Argument), Umgebung 0
+// FUNCTION: STTA 0x54d790
+int __cdecl fn_54d790(const char* path, ...) {
+    va_list ap;
+    va_start(ap, path);
+    const int r = crt_spawn_ext_550a6c(path, reinterpret_cast<const char* const*>(ap), nullptr);
+    va_end(ap);
+    return r;
+}
+RE_HOOK(0x54d790, fn_54d790, "8d 44 24 08 6a 00 50");
+
+// ctime: localtime, dann asctime; 0, wenn localtime scheitert
+// FUNCTION: STTA 0x54d7f4
+char* __cdecl crt_ctime_54d7f4(const int* t) {
+    const int* tm = crt_localtime_55118a(t);
+    if (tm == nullptr) return nullptr;
+    return crt_asctime_5510b4(tm);
+}
+RE_HOOK(0x54d7f4, crt_ctime_54d7f4, "ff 74 24 04 e8 8d 39 00 00");
+
+// _snprintf: Schreib-Stream auf den Puffer (Flags 0x42, Zähler = count), Abschluss 0 nur, wenn noch Platz ist
+// FUNCTION: STTA 0x54dcfe
+int __cdecl crt_snprintf_54dcfe(char* buf, int count, const char* fmt, ...) {
+    uint8_t str[0x20] = {};
+    at<char*>(str, 8) = buf;
+    at<char*>(str, 0) = buf;
+    at(str, 0xc) = 0x42;
+    at(str, 4) = count;
+    va_list ap;
+    va_start(ap, fmt);
+    const int r = crt_output_54f65f(str, fmt, ap);
+    va_end(ap);
+    if (--at(str, 4) < 0) {
+        crt_flsbuf_54f54a(0, str);
+    } else {
+        *at<char*>(str, 0) = 0;
+    }
+    return r;
+}
+RE_HOOK(0x54dcfe, crt_snprintf_54dcfe, "55 8b ec 83 ec 20 8b 45 08");
+
+// atof: Leerraum (Klasse 8) überspringen, Umwandlung über 0x551e0b, Ergebnis-double bei +0x10 in ST0
+// FUNCTION: STTA 0x54e0dd
+double __cdecl crt_atof_54e0dd(const char* s) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(s);
+    while (ctype_test(*p, 8) != 0) ++p;
+    const char* q = reinterpret_cast<const char*>(p);
+    const uint8_t* r = crt_fn_551e0b(q, crt_strlen_550920(q), 0, 0);
+    return *reinterpret_cast<const double*>(r + 0x10);
+}
+RE_HOOK(0x54e0dd, crt_atof_54e0dd, "56 8b 74 24 08 83 3d ec d9 5a 00 01");
+
+// acos: Argument und Ergebnis in ST0, Kern 0x54e1dd erwartet EAX und ZF von 0x552158, darum 1:1 aus dem Maschinencode
+// FUNCTION: STTA 0x54e1c0
+__declspec(naked) double crt_acos_54e1c0() {
+    __asm {
+        sub esp, 8
+        fst qword ptr [esp]
+        call dword ptr [crt_fn_552158]
+        call dword ptr [crt_acos_core_54e1dd]
+        add esp, 8
+        ret
+    }
+}
+RE_HOOK(0x54e1c0, crt_acos_54e1c0, "83 ec 08 dd 14 24 e8 8d 3f 00 00");
+
+// tolower mit Locale: ohne Handle nur A bis Z, sonst über LCMapString (Kleinschreibung 0x100), Doppelbyte-Zeichen
+// aus Führungs- und Folgebyte
+// FUNCTION: STTA 0x54e2c2
+int __cdecl fn_54e2c2(int c) {
+    if (g_mb_active_5caa48 == 0) {
+        if (c >= 0x41 && c <= 0x5a) return c + 0x20;
+        return c;
+    }
+    if (c < 0x100 && ctype_test(c, 1) == 0) return c;
+    uint8_t in[4];
+    memcpy(in, &c, sizeof in);
+    int n;
+    const uint8_t hi = static_cast<uint8_t>(c >> 8);
+    if (g_lead_table_5ad7e0[hi * 2 + 1] & 0x80) {
+        in[2] = 0;
+        in[0] = hi;
+        in[1] = static_cast<uint8_t>(c);
+        n = 2;
+    } else {
+        in[1] = 0;
+        in[0] = static_cast<uint8_t>(c);
+        n = 1;
+    }
+    uint8_t out[4];
+    const int r = fn_55323b(g_mb_active_5caa48, 0x100, in, n, out, 3, 0, 1);
+    if (r == 0) return c;
+    if (r == 1) return out[0];
+    return out[1] << 8 | out[0];
+}
+RE_HOOK(0x54e2c2, fn_54e2c2, "55 8b ec 51 83 3d 48 aa 5c 00 00");
+
+// asin: wie acos mit Kern 0x54e3ad
+// FUNCTION: STTA 0x54e390
+__declspec(naked) double crt_asin_54e390() {
+    __asm {
+        sub esp, 8
+        fst qword ptr [esp]
+        call dword ptr [crt_fn_552158]
+        call dword ptr [crt_asin_core_54e3ad]
+        add esp, 8
+        ret
+    }
+}
+RE_HOOK(0x54e390, crt_asin_54e390, "83 ec 08 dd 14 24 e8 bd 3d 00 00");
+
+// getc: Zeichen aus dem Puffer, bei leerem Puffer über 0x551ad5 nachfüllen
+// FUNCTION: STTA 0x54e4e8
+int __cdecl fn_54e4e8(void* f) {
+    if (--at(f, 4) >= 0) {
+        uint8_t* p = at<uint8_t*>(f, 0);
+        const int c = *p;
+        at<uint8_t*>(f, 0) = p + 1;
+        return c;
+    }
+    return crt_fill_buffer_551ad5(f);
+}
+RE_HOOK(0x54e4e8, fn_54e4e8, "8b 54 24 04 ff 4a 04");
+
+// Auswahlsortierung für kleine Bereiche (lo bis hi einschließlich): größtes Element nach hinten tauschen
+// FUNCTION: STTA 0x54e688
+void __cdecl crt_shortsort_54e688(uint8_t* lo, uint8_t* hi, unsigned width, CmpFn cmp) {
+    if (hi <= lo) return;
+    do {
+        uint8_t* max = lo;
+        for (uint8_t* p = lo + width; p <= hi; p += width) {
+            if (cmp(p, max) > 0) max = p;
+        }
+        crt_swap_bytes_54e6d6(max, hi, static_cast<int>(width));
+        hi -= width;
+    } while (hi > lo);
+}
+RE_HOOK(0x54e688, crt_shortsort_54e688, "55 8b ec 8b 45 08 57");
+
+// qsort: Teilung um das mittlere Element, bis 8 Elemente Auswahlsortierung, eigener Stapel mit 30 Einträgen
+// FUNCTION: STTA 0x54e534
+void __cdecl fn_54e534(void* base, unsigned num, unsigned width, CmpFn cmp) {
+    if (num < 2 || width == 0) return;
+    uint8_t* lostk[30];
+    uint8_t* histk[30];
+    int stkptr = 0;
+    uint8_t* lo = static_cast<uint8_t*>(base);
+    uint8_t* hi = lo + (num - 1) * width;
+    for (;;) {
+        const unsigned size = static_cast<unsigned>(hi - lo) / width + 1;
+        if (size <= 8) {
+            crt_shortsort_54e688(lo, hi, width, cmp);
+        } else {
+            crt_swap_bytes_54e6d6(lo + (size >> 1) * width, lo, static_cast<int>(width));
+            uint8_t* loguy = lo;
+            uint8_t* higuy = hi + width;
+            for (;;) {
+                do {
+                    loguy += width;
+                } while (loguy <= hi && cmp(loguy, lo) <= 0);
+                do {
+                    higuy -= width;
+                } while (higuy > lo && cmp(higuy, lo) >= 0);
+                if (higuy < loguy) break;
+                crt_swap_bytes_54e6d6(loguy, higuy, static_cast<int>(width));
+            }
+            crt_swap_bytes_54e6d6(lo, higuy, static_cast<int>(width));
+            if (static_cast<int>(higuy - lo) - 1 >= static_cast<int>(hi - loguy)) {
+                if (lo + width < higuy) {
+                    lostk[stkptr] = lo;
+                    histk[stkptr] = higuy - width;
+                    ++stkptr;
+                }
+                if (loguy < hi) {
+                    lo = loguy;
+                    continue;
+                }
+            } else {
+                if (loguy < hi) {
+                    lostk[stkptr] = loguy;
+                    histk[stkptr] = hi;
+                    ++stkptr;
+                }
+                if (lo + width < higuy) {
+                    hi = higuy - width;
+                    continue;
+                }
+            }
+        }
+        --stkptr;
+        if (stkptr < 0) return;
+        lo = lostk[stkptr];
+        hi = histk[stkptr];
+    }
+}
+RE_HOOK(0x54e534, fn_54e534, "55 8b ec 81 ec f8 00 00 00");
+
+// Zeichenklasse (Maske) prüfen: -1 bis 255 aus der Tabelle, sonst über GetStringType (0x553554). Wie im Original
+// liegt das Ergebnisfeld direkt vor der Maske: schreibt der Aufruf zwei Wörter, überschreibt das zweite die Maske.
+// FUNCTION: STTA 0x54e73f
+int __cdecl crt_isctype_54e73f(int c, int mask) {
+    if (static_cast<unsigned>(c + 1) <= 0x100) {
+        return *reinterpret_cast<const uint16_t*>(g_lead_table_5ad7e0 + c * 2) & mask;
+    }
+    const uint8_t hi = static_cast<uint8_t>(c >> 8);
+    uint8_t buf[4] = {};
+    int n;
+    if (g_lead_table_5ad7e0[hi * 2 + 1] & 0x80) {
+        buf[2] = 0;
+        buf[0] = hi;
+        buf[1] = static_cast<uint8_t>(c);
+        n = 2;
+    } else {
+        buf[1] = 0;
+        buf[0] = static_cast<uint8_t>(c);
+        n = 1;
+    }
+    uint16_t slot[3] = {static_cast<uint16_t>(static_cast<uint32_t>(c) >> 16), static_cast<uint16_t>(mask),
+                        static_cast<uint16_t>(static_cast<uint32_t>(mask) >> 16)};
+    if (crt_getstringtype_553554(1, buf, n, slot, 0, 0, 1) == 0) return 0;
+    return slot[0] & static_cast<int>(slot[1] | static_cast<uint32_t>(slot[2]) << 16);
+}
+RE_HOOK(0x54e73f, crt_isctype_54e73f, "55 8b ec 51 8b 45 08");
+
+// atol: Leerraum überspringen, Vorzeichen, Dezimalziffern (Klasse 4), Überlauf wie im Original ohne Prüfung
+// FUNCTION: STTA 0x54e7b4
+int __cdecl crt_atol_54e7b4(const char* s) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(s);
+    while (ctype_test(*p, 8) != 0) ++p;
+    int c = *p++;
+    const int sign = c;
+    if (c == '-' || c == '+') c = *p++;
+    uint32_t total = 0;
+    while (ctype_test(c, 4) != 0) {
+        total = total * 10 + static_cast<uint32_t>(c - '0');
+        c = *p++;
+    }
+    if (sign == '-') total = 0u - total;
+    return static_cast<int>(total);
+}
+RE_HOOK(0x54e7b4, crt_atol_54e7b4, "53 55 56 57 8b 7c 24 14");
+
+// FUNCTION: STTA 0x54e83f
+int __cdecl crt_atoi_54e83f(const char* s) { return crt_atol_54e7b4(s); }
+RE_HOOK(0x54e83f, crt_atoi_54e83f, "ff 74 24 04 e8 6c ff ff ff");
+
+// ungetc: Zeichen zurück in den Puffer (bei Zeichenketten-Streams nur, wenn es dort schon steht)
+// FUNCTION: STTA 0x54e860
+int __cdecl crt_ungetc_54e860(int c, void* f) {
+    if (c == -1) return -1;
+    const int flags = at(f, 0xc);
+    if (!(flags & 1) && (!(flags & 0x80) || (flags & 2))) return -1;
+    if (at(f, 8) == 0) crt_stream_alloc_buffer_5536d4(f);
+    char*& ptr = at<char*>(f, 0);
+    if (ptr == at<char*>(f, 8)) {
+        if (at(f, 4) != 0) return -1;
+        ++ptr;
+    }
+    if (at<uint8_t>(f, 0xc) & 0x40) {
+        --ptr;
+        if (*ptr != static_cast<char>(c)) {
+            ++ptr;
+            return -1;
+        }
+    } else {
+        --ptr;
+        *ptr = static_cast<char>(c);
+    }
+    at(f, 4) += 1;
+    at(f, 0xc) = (at(f, 0xc) & ~0x10) | 1;
+    return c & 0xff;
+}
+RE_HOOK(0x54e860, crt_ungetc_54e860, "53 8b 5c 24 08 83 fb ff");
+
+// _splitpath: Laufwerk, Verzeichnis (bis zum letzten / oder \), Name und Endung (ab dem letzten Punkt), je höchstens
+// 255 Zeichen; Doppelbyte-Zeichen über die Tabelle 0x86b0c1 (Bit 4) übersprungen
+// FUNCTION: STTA 0x54e9f3
+void __cdecl crt_splitpath_54e9f3(const char* path, char* drive, char* dir, char* fname, char* ext) {
+    const char* p = path;
+    const char* dot = nullptr;
+    if (crt_strlen_550920(path) >= 1 && path[1] == ':') {
+        if (drive != nullptr) {
+            crt_mbs_strncpy_553af8(drive, path, 2);
+            drive[2] = 0;
+        }
+        p += 2;
+    } else if (drive != nullptr) {
+        *drive = 0;
+    }
+    const char* after_slash = nullptr;
+    const char* end = p;
+    bool have_dir = false;
+    if (*p != 0) {
+        const char* q = p;
+        do {
+            const uint8_t ch = static_cast<uint8_t>(*q);
+            if (g_ctype_table[ch] & 4) {
+                ++q;
+            } else if (ch == '/' || ch == '\\') {
+                after_slash = q + 1;
+            } else if (ch == '.') {
+                dot = q;
+            }
+            ++q;
+        } while (*q != 0);
+        end = q;
+        if (after_slash != nullptr) {
+            if (dir != nullptr) {
+                unsigned n = static_cast<unsigned>(after_slash - p);
+                if (n >= 0xff) n = 0xff;
+                crt_mbs_strncpy_553af8(dir, p, n);
+                dir[n] = 0;
+            }
+            p = after_slash;
+            have_dir = true;
+        }
+    }
+    if (!have_dir && dir != nullptr) *dir = 0;
+    if (dot != nullptr && dot >= p) {
+        if (fname != nullptr) {
+            unsigned n = static_cast<unsigned>(dot - p);
+            if (n >= 0xff) n = 0xff;
+            crt_mbs_strncpy_553af8(fname, p, n);
+            fname[n] = 0;
+        }
+        if (ext != nullptr) {
+            unsigned n = static_cast<unsigned>(end - dot);
+            if (n >= 0xff) n = 0xff;
+            crt_mbs_strncpy_553af8(ext, dot, n);
+            ext[n] = 0;
+        }
+    } else {
+        if (fname != nullptr) {
+            unsigned n = static_cast<unsigned>(end - p);
+            if (n >= 0xff) n = 0xff;
+            crt_mbs_strncpy_553af8(fname, p, n);
+            fname[n] = 0;
+        }
+        if (ext != nullptr) *ext = 0;
+    }
+}
+RE_HOOK(0x54e9f3, crt_splitpath_54e9f3, "55 8b ec 51 83 65 fc 00");
+
+// Schreibpuffer eines Streams leeren (nur Schreibmodus mit Puffer); -1 bei Schreibfehler (Flag 0x20)
+// FUNCTION: STTA 0x54ede6
+int __cdecl fn_54ede6(void* f) {
+    int r = 0;
+    const int flags = at(f, 0xc);
+    if ((flags & 3) == 2 && (flags & 0x108) != 0) {
+        char* base = at<char*>(f, 8);
+        const int n = static_cast<int>(at<char*>(f, 0) - base);
+        if (n > 0) {
+            if (crt_write_5515f1(static_cast<unsigned>(at(f, 0x10)), base, static_cast<unsigned>(n)) == n) {
+                if (at(f, 0xc) & 0x80) at(f, 0xc) &= ~2;
+            } else {
+                at(f, 0xc) |= 0x20;
+                r = -1;
+            }
+        }
+    }
+    at(f, 4) = 0;
+    at<char*>(f, 0) = at<char*>(f, 8);
+    return r;
+}
+RE_HOOK(0x54ede6, fn_54ede6, "53 56 8b 74 24 0c 33 db");
+
+// Alle offenen Streams leeren: Modus 1 zählt erfolgreiche, Modus 0 nur Schreib-Streams und meldet -1 bei Fehler
+// FUNCTION: STTA 0x54ee4b
+int __cdecl crt_flsall_54ee4b(int mode) {
+    int count = 0;
+    int err = 0;
+    for (int i = 0; i < g_stream_count; ++i) {
+        void* s = g_stream_table[i];
+        if (s == nullptr) continue;
+        const int flags = at(s, 0xc);
+        if ((flags & 0x83) == 0) continue;
+        if (mode == 1) {
+            if (crt_fflush(s) != -1) ++count;
+        } else if (mode == 0 && (flags & 2)) {
+            if (crt_fflush(s) == -1) err = -1;
+        }
+    }
+    return mode == 1 ? count : err;
+}
+RE_HOOK(0x54ee4b, crt_flsall_54ee4b, "53 56 57 33 f6 33 db");
+
+// Aktuelles Verzeichnis (Laufwerk 1 = A:, 0 = aktuelles); ohne Puffer per malloc mit max(Länge, size)
+// FUNCTION: STTA 0x54eecb
+char* __cdecl crt_getdcwd_54eecb(int drive, char* buf, int size) {
+    char path[0x108];
+    DWORD len;
+    if (drive != 0) {
+        if (crt_drive_valid_54ef9c(drive) == 0) {
+            g_dos_error_5ca9b0 = 0xf;
+            g_dos_error_5ca9ac = 0xd;
+            return nullptr;
+        }
+        char spec[4] = {static_cast<char>(drive + 0x40), ':', '.', 0};
+        char* filepart;
+        len = GetFullPathNameA(spec, 0x104, path, &filepart);
+    } else {
+        len = GetCurrentDirectoryA(0x104, path);
+    }
+    if (len == 0) return nullptr;
+    const unsigned need = len + 1;
+    if (need > 0x104) return nullptr;
+    char* dst = buf;
+    if (dst == nullptr) {
+        const int sz = static_cast<int>(need) > size ? static_cast<int>(need) : size;
+        dst = static_cast<char*>(crt_malloc(static_cast<size_t>(sz)));
+        if (dst == nullptr) {
+            g_dos_error_5ca9ac = 0xc;
+            return nullptr;
+        }
+    } else if (static_cast<int>(need) > size) {
+        g_dos_error_5ca9ac = 0x22;
+        return nullptr;
+    }
+    return crt_strcpy_555b80(dst, path);
+}
+RE_HOOK(0x54eecb, crt_getdcwd_54eecb, "55 8b ec 81 ec 08 01 00 00");
+
+// FUNCTION: STTA 0x54eeb8
+char* __cdecl crt_getcwd_54eeb8(char* buf, int size) { return crt_getdcwd_54eecb(0, buf, size); }
+RE_HOOK(0x54eeb8, crt_getcwd_54eeb8, "ff 74 24 08 ff 74 24 08");
+
+// chdir: Verzeichnis wechseln und (außer bei UNC-Pfaden) die Umgebungsvariable "=X:" nachziehen; -1 bei Fehler
+// FUNCTION: STTA 0x54efd3
+int __cdecl crt_chdir_54efd3(const char* path) {
+    char cwd[0x108];
+    if (SetCurrentDirectoryA(path) && GetCurrentDirectoryA(0x105, cwd)) {
+        const char c = cwd[0];
+        if ((c == '\\' || c == '/') && c == cwd[1]) return 0;
+        char name[4];
+        name[0] = '=';
+        name[1] = static_cast<char>(crt_mbctoupper_555c70(static_cast<uint8_t>(c)));
+        name[3] = 0;
+        name[2] = ':';
+        if (SetEnvironmentVariableA(name, cwd)) return 0;
+    }
+    crt_map_oserr_551da4(GetLastError());
+    return -1;
+}
+RE_HOOK(0x54efd3, crt_chdir_54efd3, "55 8b ec 81 ec 08 01 00 00");
+
+// _fullpath: voller Pfad per GetFullPathNameA, ohne Puffer 0x104 Byte per malloc; leerer Pfad = aktuelles Verzeichnis
+// FUNCTION: STTA 0x54f059
+char* __cdecl fn_54f059(char* buf, const char* path, unsigned maxlen) {
+    if (path == nullptr || *path == 0) return crt_getcwd_54eeb8(buf, static_cast<int>(maxlen));
+    char* dst = buf;
+    if (dst == nullptr) {
+        dst = static_cast<char*>(crt_malloc(0x104));
+        if (dst == nullptr) {
+            g_dos_error_5ca9ac = 0xc;
+            return nullptr;
+        }
+        maxlen = 0x104;
+    }
+    char* filepart;
+    const DWORD r = GetFullPathNameA(path, maxlen, dst, &filepart);
+    if (r >= maxlen) {
+        if (buf == nullptr) fn_54ed2b(dst);
+        g_dos_error_5ca9ac = 0x22;
+        return nullptr;
+    }
+    if (r == 0) {
+        if (buf == nullptr) fn_54ed2b(dst);
+        crt_map_oserr_551da4(GetLastError());
+        return nullptr;
+    }
+    return dst;
+}
+RE_HOOK(0x54f059, fn_54f059, "55 8b ec 53 8b 5d 0c");
+
+// _close: Handle schließen (Standardausgabe und -fehler teilen sich ggf. eins), Eintrag freigeben; -1 bei Fehler
+// FUNCTION: STTA 0x54f284
+int __cdecl fn_54f284(unsigned fd) {
+    if (fd >= g_osfile_count || !(osfile_entry(fd)[4] & 1)) {
+        g_dos_error_5ca9b0 = 0;
+        g_dos_error_5ca9ac = 9;
+        return -1;
+    }
+    DWORD err = 0;
+    if (crt_get_osfhandle_555e71(fd) != -1) {
+        bool shared = false;
+        if (fd == 1 || fd == 2) {
+            const int h2 = crt_get_osfhandle_555e71(2);
+            const int h1 = crt_get_osfhandle_555e71(1);
+            shared = h1 == h2;
+        }
+        if (!shared) {
+            const int h = crt_get_osfhandle_555e71(fd);
+            if (!CloseHandle(reinterpret_cast<HANDLE>(h))) err = GetLastError();
+        }
+    }
+    crt_free_osfhnd_555df7(fd);
+    osfile_entry(fd)[4] = 0;
+    if (err != 0) {
+        crt_map_oserr_551da4(err);
+        return -1;
+    }
+    return 0;
+}
+RE_HOOK(0x54f284, fn_54f284, "53 55 56 57 8b 7c 24 14");
+
+// Modus-Zeichenkette auswerten (r, w, a, dann + b t c n S R T D) und Datei öffnen; ein ungültiges Zeichen beendet
+// die Auswertung. Stream-Felder setzen, 0 bei Fehler.
+// FUNCTION: STTA 0x54f362
+void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag, void* stream) {
+    int streamflag = g_commode_5cabb4;
+    unsigned oflag;
+    switch (*mode) {
+        case 'a':
+            oflag = 0x109;
+            streamflag |= 2;
+            break;
+        case 'r':
+            oflag = 0;
+            streamflag |= 1;
+            break;
+        case 'w':
+            oflag = 0x301;
+            streamflag |= 2;
+            break;
+        default:
+            return nullptr;
+    }
+    bool valid = true;
+    bool commit_set = false;
+    bool access_set = false;
+    for (;;) {
+        const char ch = *++mode;
+        if (ch == 0 || !valid) break;
+        switch (ch) {
+            case 'S':
+                if (access_set) {
+                    valid = false;
+                } else {
+                    access_set = true;
+                    oflag |= 0x20;
+                }
+                break;
+            case 'R':
+                if (access_set) {
+                    valid = false;
+                } else {
+                    access_set = true;
+                    oflag |= 0x10;
+                }
+                break;
+            case 'D':
+                if (oflag & 0x40) valid = false; else oflag |= 0x40;
+                break;
+            case '+':
+                if (oflag & 2) {
+                    valid = false;
+                } else {
+                    oflag = (oflag & ~1u) | 2;
+                    streamflag = (streamflag & ~3) | 0x80;
+                }
+                break;
+            case 'T':
+                if (oflag & 0x1000) valid = false; else oflag |= 0x1000;
+                break;
+            case 'b':
+                if (oflag & 0xc000) valid = false; else oflag |= 0x8000;
+                break;
+            case 'c':
+                if (commit_set) {
+                    valid = false;
+                } else {
+                    commit_set = true;
+                    streamflag |= 0x4000;
+                }
+                break;
+            case 'n':
+                if (commit_set) {
+                    valid = false;
+                } else {
+                    commit_set = true;
+                    streamflag &= ~0x4000;
+                }
+                break;
+            case 't':
+                if (oflag & 0xc000) valid = false; else oflag |= 0x4000;
+                break;
+            default:
+                valid = false;
+                break;
+        }
+    }
+    const int fd = crt_sopen_555eae(name, static_cast<int>(oflag), shflag, 0x1a4);
+    if (fd < 0) return nullptr;
+    ++g_buffers_allocated_5cabb0;
+    at(stream, 0xc) = streamflag;
+    at(stream, 4) = 0;
+    at(stream, 0) = 0;
+    at(stream, 8) = 0;
+    at(stream, 0x1c) = 0;
+    at(stream, 0x10) = fd;
+    return stream;
+}
+RE_HOOK(0x54f362, crt_openfile_54f362, "55 8b ec 51 51 53 56");
+
+// _flsbuf: Zeichen in einen vollen Schreibpuffer, Puffer ggf. anlegen, Inhalt schreiben; -1 und Flag 0x20 bei Fehler
+// FUNCTION: STTA 0x54f54a
+int __cdecl crt_flsbuf_54f54a(int ch, void* f) {
+    int flags = at(f, 0xc);
+    const int fd = at(f, 0x10);
+    if (!(flags & 0x82) || (flags & 0x40)) {
+        at(f, 0xc) = flags | 0x20;
+        return -1;
+    }
+    if (flags & 1) {
+        at(f, 4) = 0;
+        if (!(flags & 0x10)) {
+            at(f, 0xc) = flags | 0x20;
+            return -1;
+        }
+        at<char*>(f, 0) = at<char*>(f, 8);
+        at(f, 0xc) = flags & ~1;
+    }
+    flags = at(f, 0xc);
+    at(f, 4) = 0;
+    int written = 0;
+    flags = (flags & ~0x10) | 2;
+    at(f, 0xc) = flags;
+    if ((flags & 0x10c) == 0) {
+        if ((f != g_stream_5affd0 && f != g_stream_5afff0) || crt_fn_556167(static_cast<unsigned>(fd)) == 0) {
+            crt_stream_alloc_buffer_5536d4(f);
+        }
+    }
+    int n;
+    if (at<uint16_t>(f, 0xc) & 0x108) {
+        char* base = at<char*>(f, 8);
+        n = static_cast<int>(at<char*>(f, 0) - base);
+        at<char*>(f, 0) = base + 1;
+        at(f, 4) = at(f, 0x18) - 1;
+        if (n > 0) {
+            written = crt_write_5515f1(static_cast<unsigned>(fd), base, static_cast<unsigned>(n));
+        } else {
+            const uint8_t* info = fd == -1 ? g_badioinfo_5ada58 : osfile_entry(static_cast<unsigned>(fd));
+            if (info[4] & 0x20) fn_5513ac(static_cast<unsigned>(fd), 0, 2);
+        }
+        *at<char*>(f, 8) = static_cast<char>(ch);
+    } else {
+        n = 1;
+        const char c = static_cast<char>(ch);
+        written = crt_write_5515f1(static_cast<unsigned>(fd), &c, 1);
+    }
+    if (written != n) {
+        at(f, 0xc) |= 0x20;
+        return -1;
+    }
+    return ch & 0xff;
+}
+RE_HOOK(0x54f54a, crt_flsbuf_54f54a, "55 8b ec 53 56 8b 75 0c");
+
+// printf-Hilfe: ein Zeichen in den Stream, Zähler erhöhen oder bei Fehler auf -1 setzen; EAX = Zeiger auf den Zähler
+// FUNCTION: STTA 0x54fda0
+int* __cdecl crt_write_char_54fda0(int ch, void* f, int* pnum) {
+    int r;
+    if (--at(f, 4) >= 0) {
+        const uint8_t c = static_cast<uint8_t>(ch);
+        *at<uint8_t*>(f, 0) = c;
+        ++at<uint8_t*>(f, 0);
+        r = c;
+    } else {
+        r = crt_flsbuf_54f54a(ch, f);
+    }
+    if (r == -1) {
+        *pnum = -1;
+    } else {
+        ++*pnum;
+    }
+    return pnum;
+}
+RE_HOOK(0x54fda0, crt_write_char_54fda0, "55 8b ec 8b 4d 0c ff 49 04");
+
+// printf-Hilfe: Zeichen n-mal schreiben, Abbruch bei Fehler. EAX wie im Original: n (wenn <= 0), sonst der Zeiger
+// aus dem letzten Aufruf bei Fehler bzw. 0 am Ende.
+// FUNCTION: STTA 0x54fdd5
+int __cdecl crt_write_multi_char_54fdd5(int ch, int n, void* f, int* pnum) {
+    int old = n--;
+    while (old > 0) {
+        int* r = crt_write_char_54fda0(ch, f, pnum);
+        if (*pnum == -1) return reinterpret_cast<int>(r);
+        old = n--;
+    }
+    return old;
+}
+RE_HOOK(0x54fdd5, crt_write_multi_char_54fdd5, "56 57 8b 7c 24 10");
+
+// printf-Hilfe: n Zeichen einer Zeichenkette schreiben (Zeichen vorzeichenbehaftet erweitert), EAX wie oben
+// FUNCTION: STTA 0x54fe06
+int __cdecl crt_write_string_54fe06(const char* s, int n, void* f, int* pnum) {
+    int old = n--;
+    while (old > 0) {
+        const int ch = static_cast<signed char>(*s++);
+        int* r = crt_write_char_54fda0(ch, f, pnum);
+        if (*pnum == -1) return reinterpret_cast<int>(r);
+        old = n--;
+    }
+    return old;
+}
+RE_HOOK(0x54fe06, crt_write_string_54fe06, "53 8b 5c 24 0c 8b c3");

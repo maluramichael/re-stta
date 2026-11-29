@@ -2029,6 +2029,10 @@ RE_HOOK(0x4b67e0, billboard_quad_draw_4b67e0, "8b 44 24 04 81 ec a4 00 00 00");
 
 // ---- Welle 14, Paket 5: Platoon-Tabellen (0x4b0000 bis 0x4b1fff) und Missionsskripte C1M3 / C2M6 / C2M3 ----
 
+// 0x4b3d30 und 0x4b4c50 sind am Ende dieser Datei nachgebaut (Welle 15).
+int __cdecl fn_4b3d30(int, void*, int);
+int __cdecl fn_4b4c50(void*, int);
+
 namespace {
 auto* const unit_slot_assign_4aeec0 = re::orig<int __cdecl(int, int, int)>(0x4aeec0);
 auto* const unit_new_named_4aeff0 = re::orig<int __cdecl(int, int, int, const char*)>(0x4aeff0);
@@ -2038,8 +2042,6 @@ auto* const heap_free_4aee60 = re::orig<int __cdecl(int)>(0x4aee60);
 auto* const send_72b_4add70 = re::orig<int __cdecl(const char*, int)>(0x4add70);
 auto* const c2m6_bridge_links_4ba1a0_p = reinterpret_cast<decltype(re::orig<int __cdecl(const char*, int)>(0))>(0x4ba1a0);
 auto* const fn_4ba4c0 = re::orig<int __cdecl(int, void*)>(0x4ba4c0);
-auto* const fn_4b3d30 = re::orig<int __cdecl(int, void*, int)>(0x4b3d30);
-auto* const fn_4b4c50 = re::orig<int __cdecl(void*, int)>(0x4b4c50);
 auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
 auto* const sound_stream_close_then_play_8_4f2350 = re::orig<int __cdecl()>(0x4f2350);
 auto* const fn_4f2740 =
@@ -2651,3 +2653,465 @@ int __cdecl c1m3_create_in_game_units_4b4070(void* p) {
     return computer_fetch_4_113_4b4a20(p);
 }
 RE_HOOK(0x4b4070, c1m3_create_in_game_units_4b4070, "53 55 56 57 68 84 e7 56 00");
+
+// ---- Welle 15, Paket 5: Einheitenattribute, Truppen am Ort, Mission C1M3, Transporter ----
+
+namespace {
+auto* const set_flag1_send_1713_4e8340 = re::orig<uint32_t* __cdecl(int, uint32_t*, int)>(0x4e8340);
+auto* const list_entry_clear_flag20_4f9c90 = re::orig<int __cdecl(int)>(0x4f9c90);
+auto* const sound_stream_close_if_enabled_4f51c0 = re::orig<int __cdecl(int)>(0x4f51c0);
+auto* const table_entry_flag4_set_4f2d00 = re::orig<int __cdecl(int)>(0x4f2d00);
+auto* const missioncont_unlock_rzone_4f3180 = re::orig<int __cdecl(int)>(0x4f3180);
+auto* const global_5b7e88_get = re::orig<int __cdecl()>(0x4effd0);
+auto* const strcpy_at_100_49b310 = re::orig<int __cdecl(int, const char*)>(0x49b310);
+auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
+auto* const quat_rotate_vec3_53d050 = re::orig<float* __cdecl(const float*, const float*, float*)>(0x53d050);
+auto* const sample_stop_4f4c70 = re::orig<void __cdecl(int)>(0x4f4c70);
+const double& g_double_55c800 = re::global<const double>(0x55c800);
+}  // namespace
+
+// Einheitenattribute laden: Tabelle 0x8268 Byte (214 Zeilen zu 0x9c) vom Heap 0x869f38; units/st_db_attr.txt (0x56b4b0, Modus 0x560a74)
+// zeilenweise lesen (0x54e4e8 je Zeichen), Kennung per sscanf (0x56b4ac); Zeilen mit 0x563db0 (strstr) überspringen. Leere Zeile oder
+// weniger als 0x1d Felder aus Format 0x56b428: Ende. Neue Kennung belegt die Zeile (Kennung, +0x94, +4/+8 = 0, Listen +0x8c/+0x84),
+// dann 30 Dwords nach +0xc. Rückgabe Tabelle. 1:1 aus dem Maschinencode (sscanf mit 37 Zielen).
+// FUNCTION: STTA 0x4b0980
+__declspec(naked) int __cdecl fn_4b0980() {
+    __asm {
+        mov eax, dword ptr ds:[0x869f38]
+        sub esp, 0x8a4
+        push ebx
+        push ebp
+        push edi
+        push 0x8268
+        push eax
+        mov eax, 0x5323e0
+        call eax  // heap_alloc_zero
+        push 0x560a74
+        push 0x56b4b0
+        mov ebp, eax
+        mov eax, 0x54d674
+        call eax  // crt_fopen
+        mov ebx, eax
+        xor edi, edi
+        add esp, 0x10
+        cmp ebx, edi
+        jz L_4b0c23
+        push esi
+        mov dword ptr [esp + 0x14], 0xffffffff
+    L_4b09c2:
+        push ebx
+        xor esi, esi
+        mov eax, 0x54e4e8
+        call eax  // FUN_0054e4e8
+        add esp, 0x4
+        cmp eax, -0x1
+        jz L_4b09ed
+    L_4b09d2:
+        cmp eax, 0xa
+        jz L_4b09ed
+        mov byte ptr [esp + esi*1 + 0xb4], al
+        push ebx
+        inc esi
+        mov eax, 0x54e4e8
+        call eax  // FUN_0054e4e8
+        add esp, 0x4
+        cmp eax, -0x1
+        jnz L_4b09d2
+    L_4b09ed:
+        lea ecx, [esp + 0x10]
+        lea edx, [esp + 0xb4]
+        push ecx
+        push 0x56b4ac
+        push edx
+        mov byte ptr [esp + esi*1 + 0xc0], 0x0
+        mov eax, 0x54d6d9
+        call eax  // FUN_0054d6d9
+        lea eax, [esp + 0xc0]
+        push 0x563db0
+        push eax
+        mov eax, 0x54d710
+        call eax  // FUN_0054d710
+        add esp, 0x14
+        test eax, eax
+        jnz L_4b09c2
+        cmp esi, edi
+        jle L_4b0c0d
+        lea ecx, [esp + 0x38]
+        lea edx, [esp + 0x34]
+        push ecx
+        lea eax, [esp + 0x34]
+        push edx
+        lea ecx, [esp + 0x34]
+        push eax
+        lea edx, [esp + 0x34]
+        push ecx
+        lea eax, [esp + 0x34]
+        push edx
+        lea ecx, [esp + 0x34]
+        push eax
+        lea edx, [esp + 0x34]
+        push ecx
+        lea eax, [esp + 0x34]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xd0]
+        push eax
+        lea edx, [esp + 0xd0]
+        push ecx
+        lea eax, [esp + 0xd0]
+        push edx
+        lea ecx, [esp + 0xcc]
+        push eax
+        lea edx, [esp + 0xcc]
+        push ecx
+        lea eax, [esp + 0xcc]
+        push edx
+        lea ecx, [esp + 0x9c]
+        push eax
+        push ecx
+        lea edx, [esp + 0x148]
+        push 0x56b428
+        push edx
+        mov eax, 0x54d6d9
+        call eax  // FUN_0054d6d9
+        add esp, 0x9c
+        cmp eax, 0x1d
+        jc L_4b0c0d
+        mov eax, dword ptr [esp + 0x10]
+        mov ecx, dword ptr [esp + 0x14]
+        cmp eax, ecx
+        mov dword ptr [esp + 0x50], 0xffffffff
+        jz L_4b0beb
+        lea ecx, [eax + eax*4]
+        shl ecx, 0x3
+        sub ecx, eax
+        mov dword ptr [ebp + ecx*4], eax
+        mov eax, dword ptr [esp + 0x10]
+        lea edx, [eax + eax*4]
+        shl edx, 0x3
+        sub edx, eax
+        mov eax, dword ptr [esp + 0x18]
+        mov dword ptr [ebp + edx*4 + 0x94], eax
+        mov eax, dword ptr [esp + 0x10]
+        lea ecx, [eax + eax*4]
+        shl ecx, 0x3
+        sub ecx, eax
+        mov dword ptr [ebp + ecx*4 + 0x8], edi
+        mov eax, dword ptr [esp + 0x10]
+        lea edx, [eax + eax*4]
+        shl edx, 0x3
+        sub edx, eax
+        mov dword ptr [ebp + edx*4 + 0x4], edi
+        mov eax, dword ptr [esp + 0x10]
+        lea ecx, [eax + eax*4]
+        shl ecx, 0x3
+        sub ecx, eax
+        lea edx, [ebp + ecx*4 + 0x8c]
+        push edx
+        mov eax, 0x53bf30
+        call eax  // list_init
+        mov eax, dword ptr [esp + 0x14]
+        lea ecx, [eax + eax*4]
+        shl ecx, 0x3
+        sub ecx, eax
+        lea edx, [ebp + ecx*4 + 0x84]
+        push edx
+        mov eax, 0x53bf30
+        call eax  // list_init
+        mov eax, dword ptr [esp + 0x18]
+        add esp, 0x8
+    L_4b0beb:
+        lea ecx, [eax + eax*4]
+        lea esi, [esp + 0x3c]
+        shl ecx, 0x3
+        sub ecx, eax
+        mov dword ptr [esp + 0x14], eax
+        lea edi, [ebp + ecx*4 + 0xc]
+        mov ecx, 0x1e
+        rep movsd
+        xor edi, edi
+        jmp L_4b09c2
+    L_4b0c0d:
+        push ebx
+        mov eax, 0x54d5fe
+        call eax  // crt_fclose
+        add esp, 0x4
+        mov eax, ebp
+        pop esi
+        pop edi
+        pop ebp
+        pop ebx
+        add esp, 0x8a4
+        ret
+    L_4b0c23:
+        mov eax, ebp
+        pop edi
+        pop ebp
+        pop ebx
+        add esp, 0x8a4
+        ret
+    }
+}
+RE_HOOK(0x4b0980, fn_4b0980, "a1 38 9f 86 00 81 ec a4 08 00 00");
+
+// Drei Trooper (Vorlage 0x7a/0x17, Name "Trooper" 0x56deb8, Richtung (0, 1, 0), Besitzer 0x49adc0) um pos herum anlegen: Versatz
+// (0, 0), (2.5, 0), (2.5, 2.5) (Fälle 0 bis 2 der Sprungtabelle 0x4b2f60); pos wird dabei überschrieben (zuletzt der dritte Ort).
+// Erster Parameter unbenutzt. Objekte nach objs[i], Kennungen (+0x40) nach ids[i]. Je Einheit +0x84 halbieren (0x55c800), Nachricht 0x23c an +0xcc mit 0xac
+// (rand % 3 == 0 oder 1) bzw. 0xac und 0xb9 (== 2), Flags +0x18 &= 0xef1fffff, Nachricht 0x13 (pos) an +0xc8. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4b2db0
+int __cdecl spawn_three_troopers_4b2db0(int, float* pos, int* ids, int* objs) {
+    const float x = pos[0];
+    const float y = pos[1];
+    const float z = pos[2];
+    uint8_t* const owner = send_11b_49adc0();
+    static const float dx[3] = {0.0f, 2.5f, 2.5f};
+    static const float dy[3] = {0.0f, 0.0f, 2.5f};
+    int r = 0;
+    for (int i = 0; i < 3; ++i) {
+        pos[0] = x + dx[i];
+        pos[1] = y + dy[i];
+        pos[2] = z;
+        const float dir[3] = {0.0f, 1.0f, 0.0f};
+        const int obj = fn_4f2740(0x7a, 0x17, 0, w_str(0x56deb8), pos, dir, owner, 0, 1, 0);
+        objs[i] = obj;
+        const int id = at<int>(x7_ptr(obj), 0x40);
+        ids[i] = id;
+        void* const u = x7_ptr(send_11a_49ad60(id));
+        at<float>(u, 0x84) = static_cast<float>(static_cast<double>(at<float>(u, 0x84)) * g_double_55c800);
+        const int pick = crt_rand_54e0bf() % 3;
+        if (pick == 0 || pick == 1) {
+            input_dispatch(at<int>(u, 0xcc), 0x23c, 0xac, 0);
+        } else {
+            if (pick == 2) input_dispatch(at<int>(u, 0xcc), 0x23c, 0xac, 0);
+            input_dispatch(at<int>(u, 0xcc), 0x23c, 0xb9, 0);
+        }
+        at<uint32_t>(u, 0x18) &= 0xef1fffffu;
+        r = input_dispatch(at<int>(u, 0xc8), 0x13, reinterpret_cast<int>(pos), 0);
+    }
+    return r;
+}
+RE_HOOK(0x4b2db0, spawn_three_troopers_4b2db0, "83 ec 1c 53 55 56 57");
+
+// Mission C1M3: Ereignis ev (Bitwert) melden (bt_log), Bit in p[0] setzen und auslösen. 4, 0x10, 0x20, 0x80: Dialog über 0x4e8340
+// (Daten 0x56dec0, 0x56df08, 0x56df20, 0x56def0); 8: alle Verwundeten gefunden, Eintrag p[0x20] freigeben (0x4f9c90), ohne Bit 0x40
+// Dialog 0x56ded8; 0x100: Kamera (0x4f9ce0), 0x4f9d90, Musik 0xc aus, 7 an, 0x4f2d00(p[0x5b]); 0x200: p[7] = 0x51ba50(p[4]); 0x400:
+// 0x4f3180(p[0x5b]); 0x800: p[8] = 0x51ba50(p[5]), Siegesmusik; 0x1000: Nachricht 0x924 (1, 5) an global_5b7e88, Zustand p[0x17]
+// nach p[0x18], p[0x17] = 5. Außer bei 0x200 und 0x400 danach p[0x13] = 0. Fälle unter 0x100 aus den Tabellen 0x4b3fe8 / 0x4b3fd0.
+// Rückgabe wie EAX: Ergebnis des letzten Aufrufs, bei 0x1000 der alte Zustand, bei unbekanntem ev ev - 4 (unter 0x100) bzw. ev.
+// FUNCTION: STTA 0x4b3d30
+int __cdecl fn_4b3d30(int a, void* pv, int ev) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    const uint32_t e = static_cast<uint32_t>(ev);
+    auto dialog = [&](uint32_t log, uint32_t bit, uint32_t data) {
+        bt_log(w_str(log));
+        p[0] |= bit;
+        const int r = reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, static_cast<int>(data)));
+        p[0x13] = 0;
+        return r;
+    };
+    switch (e) {
+    case 4:
+        return dialog(0x56e768, 4, 0x56dec0);
+    case 8: {
+        bt_log(w_str(0x56e744));
+        p[0] |= 8;
+        const int r = list_entry_clear_flag20_4f9c90(static_cast<int>(p[0x20]));
+        if ((p[0] & 0x40) != 0) {
+            p[0x13] = 0;
+            return static_cast<int>((static_cast<uint32_t>(r) & 0xffffff00u) | (p[0] & 0xffu));
+        }
+        bt_log(w_str(0x56e728));
+        const int s = reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, 0x56ded8));
+        p[0x13] = 0;
+        return s;
+    }
+    case 0x10:
+        return dialog(0x56e70c, 0x10, 0x56df08);
+    case 0x20:
+        return dialog(0x56e6f0, 0x20, 0x56df20);
+    case 0x80:
+        return dialog(0x56e6d4, 0x80, 0x56def0);
+    case 0x100: {
+        bt_log(w_str(0x56e6b4));
+        p[0] |= 0x100;
+        set_view_params_4f9ce0(0x43520000, 0, 0, 1, static_cast<int>(0xffff0000u));
+        send_b1d_via_5b7efc_4f9d90();
+        sound_stream_close_if_enabled_4f51c0(0xc);
+        sound_stream_play_4f5260(7);
+        const int r = table_entry_flag4_set_4f2d00(static_cast<int>(p[0x5b]));
+        p[0x13] = 0;
+        return r;
+    }
+    case 0x200: {
+        bt_log(w_str(0x56e674));
+        p[0] |= 0x200;
+        const int r = table_instance_new_1f_51ba50(static_cast<int>(p[4]), 0, 0);
+        p[7] = static_cast<uint32_t>(r);
+        return r;
+    }
+    case 0x400:
+        bt_log(w_str(0x56e694));
+        p[0] |= 0x400;
+        return missioncont_unlock_rzone_4f3180(static_cast<int>(p[0x5b]));
+    case 0x800: {
+        bt_log(w_str(0x56e658));
+        p[0] |= 0x800;
+        p[8] = static_cast<uint32_t>(table_instance_new_1f_51ba50(static_cast<int>(p[5]), 0, 0));
+        bt_log(w_str(0x56e63c));
+        sound_stream_close_if_enabled_4f51c0(7);
+        const int r = sound_stream_close_then_play_8_4f2350();
+        p[0x13] = 0;
+        return r;
+    }
+    case 0x1000: {
+        bt_log(w_str(0x56e620));
+        p[0] |= 0x1000;
+        input_dispatch(global_5b7e88_get(), 0x924, 1, 5);
+        const uint32_t old = p[0x17];
+        p[0x18] = old;
+        p[0x17] = 5;
+        p[0x13] = 0;
+        return static_cast<int>(old);
+    }
+    default:
+        return e < 0x100 ? ev - 4 : ev;
+    }
+}
+RE_HOOK(0x4b3d30, fn_4b3d30, "8b 44 24 0c 56 3d 00 01 00 00");
+
+// Mission C1M3: Einheit i (0 bis 5, Fälle aus der Sprungtabelle 0x4b4e6c) über 0x4f2740 anlegen (Vorlage, Typ, Variante, Datenpaar
+// 0x56dfb0.. / 0x56dff8.., Besitzer 0x49adc0, letzter Wert 0x9c bei 0 und 0xac bei 5), nach p+0xec+4i; Bit 2 in +0x44 löschen,
+// Kennung +0x40 nach p+0xcc+4i, Eintrag (0x49ad60) bekommt den Rangnamen aus 0x56df94[i] (0x49b310). Rückgabe wie EAX.
+// FUNCTION: STTA 0x4b4c50
+int __cdecl fn_4b4c50(void* p, int i) {
+    struct Spec {
+        int kind;
+        int type;
+        int variant;
+        uint32_t a;
+        uint32_t b;
+        int last;
+    };
+    static const Spec specs[6] = {{0x7a, 0x1c, 2, 0x56dfb0, 0x56dff8, 0x9c}, {0x78, 0x1d, 0, 0x56dfbc, 0x56e004, 0},
+                                  {0x7a, 0x1e, 0, 0x56dfc8, 0x56e010, 0},    {0x7a, 0x1f, 0, 0x56dfd4, 0x56e01c, 0},
+                                  {0x7a, 0x20, 0, 0x56dfe0, 0x56e028, 0},    {0x7a, 0x21, 3, 0x56dfec, 0x56e034, 0xac}};
+    uint8_t* const owner = send_11b_49adc0();
+    if (static_cast<uint32_t>(i) > 5) return reinterpret_cast<int>(owner);
+    const Spec& s = specs[i];
+    const int obj = fn_4f2740(s.kind, s.type, s.variant, nullptr, reinterpret_cast<const void*>(s.a),
+                              reinterpret_cast<const void*>(s.b), owner, 0, 1, s.last);
+    at<int>(p, 0xec + i * 4) = obj;
+    if (obj == 0) return 0;
+    at<uint32_t>(x7_ptr(obj), 0x44) &= 0xfffffffbu;
+    const int o = at<int>(p, 0xec + i * 4);
+    at<int>(p, 0xcc + i * 4) = at<int>(x7_ptr(o), 0x40);
+    if (o == 0) return 0;
+    const int u = send_11a_49ad60(at<int>(x7_ptr(o), 0x40));
+    if (u == 0) return 0;
+    return strcpy_at_100_49b310(u, *reinterpret_cast<const char* const*>(0x56df94 + i * 4));
+}
+RE_HOOK(0x4b4c50, fn_4b4c50, "56 e8 6a 61 fe ff");
+
+// Transporter starten (Zustand +0x50 == 1 oder 2 und Bit 0x40 in +0xe4 frei): die drei alten Objekte (Kennungen +0x80) per Nachricht
+// 0x114 abmelden, drei neue (Tabelle 0x56e9d4: MITransport12 ...) über 0x49ade0 an den Orten aus der Tabelle +0x2c anlegen (Ausrichtung
+// (0, -1, 0) mit dem Quaternion +0x50 gedreht), nach +0x74.., Kennungen nach +0x80..; Nachricht 0x1c14 (0, 1). Laufenden Ton +0xcc
+// stoppen, +0x8c = 3, +0xc8 = 4, Objekte mit Bit 0x400000 an die Einträge der Tabelle +0x30 hängen (+0x90, Bits 0..1 = 0, Bit 2).
+// Zustand 2: +0xc4 = 0.8, +0xc8 = 1. Immer: Text 0x29e (Zustand) über 0x4add70 (1), +0xd0 = 1. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4b6a60
+int __cdecl mission_transports_launch_4b6a60(int, void* p) {
+    const uint32_t names = 0x56e9d4;
+    int st = at<int>(p, 0x50);
+    if ((st == 1 || st == 2) && (at<uint8_t>(p, 0xe4) & 0x40) == 0) {
+        for (int i = 0; i < 3; ++i) {
+            const int e = send_11a_49ad60(at<int>(p, 0x80 + i * 4));
+            if (e != 0) message_queue_add_norc_5381f0(global_5b7ec4_get(), 0x114, e, 0);
+        }
+        at<int>(p, 0xc4) = 0;
+        uint8_t* const owner = send_11b_49adc0();
+        const float dir[3] = {0.0f, -1.0f, 0.0f};
+        for (int i = 0; i < 3; ++i) {
+            uint32_t rec[16] = {};
+            rec[0] = 0xc9;
+            rec[1] = at<uint32_t>(owner, 8);
+            rec[8] = reinterpret_cast<uint32_t>(owner + 0xc);
+            rec[10] = 1;
+            const char* const name = *reinterpret_cast<const char* const*>(names + i * 4);
+            uint8_t* const t = reinterpret_cast<uint8_t*>(
+                table_entry_by_name_51bb70(static_cast<uint8_t*>(x7_ptr(at<int>(p, 0x2c))), name));
+            rec[2] = at<uint32_t>(t, 0x44);
+            rec[3] = at<uint32_t>(t, 0x48);
+            rec[4] = at<uint32_t>(t, 0x4c);
+            quat_rotate_vec3_53d050(reinterpret_cast<const float*>(t + 0x50), dir, reinterpret_cast<float*>(&rec[11]));
+            const int obj = dispatch_113_49ade0(reinterpret_cast<int>(rec), 0);
+            at<int>(p, 0x74 + i * 4) = obj;
+            at<int>(p, 0x80 + i * 4) = at<int>(x7_ptr(obj), 0x10);
+            at<uint32_t>(x7_ptr(obj), 0x18) &= 0xffbfffffu;
+            input_dispatch(at<int>(x7_ptr(at<int>(p, 0x74 + i * 4)), 0xcc), 0x1c14, 0, 1);
+        }
+        if (at<int>(p, 0xcc) >= 0) {
+            sample_stop_4f4c70(at<int>(p, 0xcc));
+            at<int>(p, 0xcc) = -1;
+        }
+        at<int>(p, 0x8c) = 3;
+        at<int>(p, 0xc8) = 4;
+        for (int i = 0; i < 3; ++i) {
+            at<uint32_t>(x7_ptr(at<int>(p, 0x74 + i * 4)), 0x18) |= 0x400000u;
+            const char* const name = *reinterpret_cast<const char* const*>(names + i * 4);
+            uint8_t* const t = reinterpret_cast<uint8_t*>(
+                table_entry_by_name_51bb70(static_cast<uint8_t*>(x7_ptr(at<int>(p, 0x30))), name));
+            at<int>(t, 0x90) = at<int>(p, 0x74 + i * 4);
+            at<uint32_t>(t, 0x40) = (at<uint32_t>(t, 0x40) & 0xfffffffcu) | 4u;
+            input_dispatch(at<int>(x7_ptr(at<int>(p, 0x74 + i * 4)), 0xcc), 0x1c14, 0, 1);
+        }
+        st = at<int>(p, 0x50);
+        if (st == 2) {
+            at<uint32_t>(p, 0xc4) = 0x3f4ccccdu;
+            at<int>(p, 0xc8) = 1;
+        }
+    }
+    const int r = send_72b_4add70(locale_get_string_offset(0x29e, st), 1);
+    at<int>(p, 0xd0) = 1;
+    return r;
+}
+RE_HOOK(0x4b6a60, mission_transports_launch_4b6a60, "83 ec 4c 55 8b 6c 24 58");

@@ -2115,7 +2115,6 @@ auto* const fn_4f2740 =
 auto* const send_72b_4add70 = re::orig<int __cdecl(int, int)>(0x4add70);
 auto* const locale_get_string = re::orig<int __cdecl(int)>(0x401730);
 auto* const fn_4e35f0 = re::orig<int __cdecl(void*, int)>(0x4e35f0);
-auto* const fn_4e8920 = re::orig<int __cdecl(int, void*)>(0x4e8920);
 auto* const sound_entry_find_play_4b48b0 = re::orig<int __cdecl(int, int, int, const char*, int, int)>(0x4b48b0);
 auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
 auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
@@ -2147,6 +2146,8 @@ auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d68
 int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
 const void* addr_ptr(uint32_t a) { return reinterpret_cast<const void*>(a); }
 }  // namespace
+
+int __cdecl fn_4e8920(int ctx, void* p);  // Nachbau weiter unten (Paket w15_7)
 
 // C3M5: erzeugt Colonel Cheng (Typ 0x6b), merkt das Objekt in +0x78 und dessen Id in +0x6c und setzt den Namen "Cheng".
 // Rückgabe wie EAX: 0 oder das Ergebnis von strcpy_at_100_49b310.
@@ -2477,3 +2478,406 @@ int __cdecl c1m1a_begin_mission_4e7ab0(int ctx, void* p) {
     return send_72b_4add70(locale_get_string_offset(0x261, 1), 1);
 }
 RE_HOOK(0x4e7ab0, c1m1a_begin_mission_4e7ab0, "56 68 70 af 57 00 e8 45 a3 04 00");
+
+// ---- Paket w15_7: Missionsschritte und Objekte aus 0x4e0000 bis 0x4effff ----
+namespace {
+auto* const fn_4e1280 = re::orig<int __cdecl(int, void*, int)>(0x4e1280);
+auto* const trace_point_move_4a0350 = re::orig<int __cdecl(void*, int, const float*, int, const float*, float*)>(0x4a0350);
+auto* const message_deliver = re::orig<int __cdecl(int, int, int, int, int)>(0x537db0);
+auto* const quat_from_vectors_fallback_53c220 =
+    re::orig<void __cdecl(const float*, const float*, const float*, float*)>(0x53c220);
+auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const obj_nearest_by_name1c_54aa40 = re::orig<int __cdecl(void*, const char*, const float*, void*)>(0x54aa40);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(void*, float*)>(0x544540);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(void*, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const list_take_first_14_497330 = re::orig<void* __cdecl(void*)>(0x497330);
+auto* const list_push_back = re::orig<void __cdecl(void*, void*)>(0x53c0e0);
+auto* const entity_position_dir_set_497c80 = re::orig<void __cdecl(int, void*, const void*, const void*)>(0x497c80);
+auto* const global_5b7e84_get = re::orig<int __cdecl()>(0x4f3a30);
+
+const float& g_float_55c310 = re::global<const float>(0x55c310);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_float_55c380 = re::global<const float>(0x55c380);
+const float& g_float_55c3ec = re::global<const float>(0x55c3ec);
+const float& g_float_55c4b0 = re::global<const float>(0x55c4b0);
+const float& g_float_55c51c = re::global<const float>(0x55c51c);
+const float& g_float_55c550 = re::global<const float>(0x55c550);
+const float& g_float_55c8dc = re::global<const float>(0x55c8dc);
+const float& g_float_55c8e0 = re::global<const float>(0x55c8e0);
+
+int w157_fbits(float f) {
+    int i;
+    memcpy(&i, &f, 4);
+    return i;
+}
+float w157_bitsf(int i) {
+    float f;
+    memcpy(&f, &i, 4);
+    return f;
+}
+}  // namespace
+
+// C3M5 je Bild nach Zustand +0x54 (Sprungtabelle 0x4e1210, 0..3): Ereignisbits in +0 über 0x4e1280 setzen, wenn die
+// Zeit +0x48 Schwellen überschreitet oder Bedingungen erfüllt sind. Rückgabe wie EAX nur auf Pfaden mit Aufruf belegt.
+// FUNCTION: STTA 0x4e0ff0
+int __cdecl c3m5_update_4e0ff0(int a, void* p) {
+    const uint32_t& f = at<uint32_t>(p, 0);
+    const uint32_t state = at<uint32_t>(p, 0x54);
+    int r = 0;
+    switch (state) {
+    case 0:
+        return c3m5_begin_mission_4e1220(a, p);
+    case 1:
+        if (!(f & 0x20) && (f & 0x10) &&
+            (at<float>(p, 0x48) > g_float_55c8e0 || c3m5_cheng_perceives_stampeding_4e1ef0(p) == 1))
+            r = fn_4e1280(a, p, 0x20);
+        if (!(f & 0x80) && (f & 0x20) && at<float>(p, 0x48) > g_float_55c51c) r = fn_4e1280(a, p, 0x80);
+        if (!(f & 0x100) && (f & 0x80) && at<float>(p, 0x48) > g_float_55c550) r = fn_4e1280(a, p, 0x100);
+        if (!(f & 0x200) && (f & 0x100) && at<float>(p, 0x48) > g_float_55c310) r = fn_4e1280(a, p, 0x200);
+        if (!(f & 0x400) && (f & 0x200) && at<float>(p, 0x48) > g_float_55c344) r = fn_4e1280(a, p, 0x400);
+        if (!(f & 0x4000) && (f & 0x2000) && units_6c_70_close_4e1ea0(p) == 1) r = fn_4e1280(a, p, 0x4000);
+        if (!(f & 0x40000) && (f & 0x4000) && at<float>(p, 0x48) > g_float_55c8dc) r = fn_4e1280(a, p, 0x40000);
+        if (!(f & 0x80000) && (f & 0x8000) && at<float>(p, 0x48) > g_float_55c344) return fn_4e1280(a, p, 0x80000);
+        return r;
+    case 2:
+        at(p, 0x54) = 3;
+        return 2;
+    case 3:
+        if (!(f & 0x800000) && (f & 0x400000)) {
+            const uint8_t* const u = send_11b_49adc0();
+            if (u && unit_count_flag_filter_497ba0(*reinterpret_cast<const int*>(u + 8), 0x1004000, 0x10000000) == 0)
+                r = fn_4e1280(a, p, 0x800000);
+        }
+        if (!(f & 0x1000000) && (f & 0x800000) && at<float>(p, 0x48) > g_float_55c380) r = fn_4e1280(a, p, 0x1000000);
+        return r;
+    default:
+        return static_cast<int>(state);
+    }
+}
+RE_HOOK(0x4e0ff0, c3m5_update_4e0ff0, "56 8b 74 24 0c 57 8b 46 54");
+
+// Pfadobjekt key (Nachricht 0x12f) nach Richtung dir drehen (Quaternion, Matrix), Objekt +0x1e8 auf pos setzen und
+// die Einheiten +0x1ec.. auf die gedrehten Pfadpunkte (je 0x20 Byte, höchstens 11) schicken (Nachricht 0x266),
+// Bodenhöhe über 0x4a0350. Rückgabe 1.
+// FUNCTION: STTA 0x4e4fe0
+int __cdecl units_follow_path_points_4e4fe0(void* p, int, int key, const int* pos, const float* dir) {
+    uint8_t* const path = reinterpret_cast<uint8_t*>(input_dispatch(global_5b7ec4_get(), 0x12f, key, 0));
+    if (!path) return 1;
+    const float fallback[3] = {0.0f, 0.0f, 1.0f};
+    float q[4];
+    float m[16];
+    quat_from_vectors_fallback_53c220(at<float*>(path, 0x48), dir, fallback, q);
+    quat_to_matrix4_53cb90(m, q);
+    uint8_t* o = at<uint8_t*>(p, 0x1e8);
+    at(o, 0x20) = pos[0];
+    at(o, 0x24) = pos[1];
+    at(o, 0x28) = pos[2];
+    int i = 1;
+    for (int off = 0x20; off < 0x180; off += 0x20, ++i) {
+        if (i == at(path, 0x68)) return 1;
+        float a[3];
+        float b[3];
+        float c[3];
+        matrix_transform_vec3_53c7d0(m, reinterpret_cast<const float*>(at<uint8_t*>(path, 0x48) + off), a);
+        matrix_transform_vec3_53c7d0(m, reinterpret_cast<const float*>(at<uint8_t*>(path, 0x48) + off + 0xc), b);
+        o = at<uint8_t*>(p, 0x1e8);
+        const int r = input_dispatch(at(o, 0xc8), 0x21, 0, 0);
+        void* const world = global_5b7f14_get();
+        if (trace_point_move_4a0350(world, r, reinterpret_cast<const float*>(o + 0x20), at(at<uint8_t*>(o, 0xc4), 0x10), b, c) == 0) {
+            o = at<uint8_t*>(p, 0x1e8);
+            c[0] = b[0] + at<float>(o, 0x20);
+            c[1] = b[1] + at<float>(o, 0x24);
+            c[2] = b[2] + at<float>(o, 0x28);
+        }
+        uint8_t* const unit = at<uint8_t*>(p, 0x1ec + (i - 1) * 4);
+        message_deliver(at(unit, 0xcc), 0, 0x266, to_i32(c), 0);
+    }
+    return 1;
+}
+RE_HOOK(0x4e4fe0, units_follow_path_points_4e4fe0, "8b 44 24 0c 81 ec 84 00 00 00");
+
+// Teleporter-Effekt: nächstes "Teleport Gate" zur "RZone" suchen (+0x1f8), "Export/Pows/teleportereffect.pow"
+// laden (+0x1ec) und als dynamisches Objekt (+0x1e8) auf Bodenhöhe am Tor anlegen (Strahl nach unten, 1000).
+// Rückgabe wie EAX (Ergebnis von 0x5402d0).
+// FUNCTION: STTA 0x4e64d0
+int __cdecl create_teleporter_effect_4e64d0(void* p) {
+    // Stack-Anordnung wie im Original (esp+0x0 bis esp+0x44).
+    struct {
+        float a[3];
+        float d[3];
+        float hit[3];
+        int b[8];
+    } s = {};  // a bleibt im Original ohne RZone ungesetzt
+    if (const uint8_t* const zone = foreach_result_488110(g_node_5d20fc, str(0x56ddcc))) memcpy(s.a, zone + 0x10, 12);
+    obj_nearest_by_name1c_54aa40(global_5b7f14_get(), str(0x57a6d0), s.a, static_cast<uint8_t*>(p) + 0x1f8);
+    file_load_dispatch_wrapper_545d20(str(0x565d30), display_get(), &at(p, 0x1ec), 0x3f800000);
+    uint8_t* const gate = at<uint8_t*>(p, 0x1f8);
+    s.b[0] = at(at<uint8_t*>(gate, 8), 0x5c);
+    s.b[1] = at(at<uint8_t*>(gate, 8), 0x60);
+    s.b[2] = at(at<uint8_t*>(gate, 8), 0x64);
+    grid_tri_height_544540(global_5b7f14_get(), reinterpret_cast<float*>(s.b));
+    memcpy(&s.a[0], &s.b[0], 4);
+    memcpy(&s.a[1], &s.b[1], 4);
+    s.a[2] = w157_bitsf(s.b[2]) + g_float_55c4b0;
+    s.d[0] = 0.0f;
+    s.d[1] = 0.0f;
+    s.d[2] = -1.0f;
+    float nearest = 1000000.0f;  // 0x49742400, im Original im Argumentplatz von p
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), s.a, s.d, 1000.0f, s.hit, &nearest) &&
+        s.hit[2] > w157_bitsf(s.b[2]))
+        s.b[2] = w157_fbits(s.hit[2]);
+    s.b[3] = 0;
+    s.b[4] = 0;
+    s.b[5] = 0;
+    s.b[6] = 0x3f800000;
+    s.b[7] = 0x3f800000;
+    uint8_t* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), at(p, 0x1ec), 0, 0, s.b, 0);
+    at<uint8_t*>(p, 0x1e8) = obj;
+    if (!obj) bt_log(str(0x565cf0));
+    if (void* const e = list_take_first_14_497330(send_122_49ab00())) {
+        at(e, 8) = at(p, 0x1e8);
+        list_push_back(static_cast<uint8_t*>(p) + 0x1f0, e);
+    }
+    at<uint32_t>(at<uint8_t*>(p, 0x1e8), 0xc) |= 0x200;
+    at<uint32_t>(at<uint8_t*>(p, 0x1e8), 0xc) |= 0x40;
+    spw_entries_set_fields_flags_5405b0(at<uint8_t*>(p, 0x1e8), 0, 0xffffffff, 0x53f5d0, 0, 9, 0);
+    return spw_field_set_float_scaled_5402d0(at<uint8_t*>(p, 0x1e8), 0, 0.0f);
+}
+RE_HOOK(0x4e64d0, create_teleporter_effect_4e64d0, "a1 fc 20 5d 00 83 ec 44");
+
+// C3M7: "Export/Pows/queen.pow" laden (+0x1ec), Königin als dynamisches Objekt (+0x230) an +0x210 anlegen, die drei
+// Spuren aus 0x57a4c8 ("Breathe", "wakeup", ...) nach +0x234 holen und mit Rückruf 0x4e6740 verknüpfen.
+// Rückgabe wie EAX (Ergebnis von 0x5405b0).
+// FUNCTION: STTA 0x4e6790
+int __cdecl c3m7_create_queen_4e6790(void* p) {
+    file_load_dispatch_wrapper_545d20(str(0x57a710), display_get(), &at(p, 0x1ec), 0x3f800000);
+    at(p, 0x204) = at(p, 0x210);
+    at(p, 0x208) = at(p, 0x214);
+    at(p, 0x20c) = at(p, 0x218);
+    struct {
+        int ctx[2];
+        int place[8];
+    } s;  // Stack-Anordnung wie im Original (esp+0x10 bis esp+0x38)
+    memcpy(s.place, static_cast<uint8_t*>(p) + 0x210, sizeof s.place);
+    s.place[7] = 0x3f800000;
+    uint8_t* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), at(p, 0x1ec), 0, 0, s.place, 0);
+    at<uint8_t*>(p, 0x230) = obj;
+    if (!obj) bt_log(str(0x57a6e0));
+    if (void* const e = list_take_first_14_497330(send_122_49ab00())) {
+        at(e, 8) = at(p, 0x230);
+        list_push_back(static_cast<uint8_t*>(p) + 0x1f0, e);
+    }
+    at<uint32_t>(at<uint8_t*>(p, 0x230), 0xc) &= 0xfffffdff;
+    at<uint32_t>(at<uint8_t*>(p, 0x230), 0xc) &= 0xffffffbf;
+    for (int i = 0; i < 3; ++i)
+        at(p, 0x234 + i * 4) = spw_find_trace_by_name_5401a0(at<void*>(p, 0x230), re::global<const char*>(0x57a4c8 + i * 4));
+    s.ctx[0] = to_i32(p);
+    for (int i = 0; i < 3; ++i) {
+        s.ctx[1] = i;
+        event_insert_type_field_5421a0(at<void*>(p, 0x230), 0, at(p, 0x234 + i * 4), 0x4e6740,
+                                       reinterpret_cast<const uint32_t*>(s.ctx));
+    }
+    spw_field_set_float_scaled_5402d0(at<uint8_t*>(p, 0x230), at<uint32_t>(p, 0x234), 0.0f);
+    return spw_entries_set_fields_flags_5405b0(at<uint8_t*>(p, 0x230), at(p, 0x234), 0xffffffff, 0x53f5d0, 0, 9,
+                                               0x3f800000);
+}
+RE_HOOK(0x4e6790, c3m7_create_queen_4e6790, "83 ec 28 53 8b 5c 24 30");
+
+// C1M1A letztes Ziel +0x50 neu starten (Sprungtabelle 0x4e8a78, Ziele 3 bis 8 paarweise): Figur +0x68 an Start und
+// Richtung setzen, Kamerapunkt, Wand schließen, Bits in +0 löschen, +0x70 und +0x48 setzen. Rückgabe wie EAX
+// (Ergebnis von 0x4add70).
+// FUNCTION: STTA 0x4e8920
+int __cdecl fn_4e8920(int, void* p) {
+    auto* const set_vec3 = reinterpret_cast<void(__cdecl*)(void*, int)>(&dispatch_629_set_vec3_4e2440);
+    bt_log(str(0x57b42c), at(p, 0x50), locale_get_string_offset(0x261, at(p, 0x50)));
+    void* const fig = send_11a_49ad60(at(p, 0x68));
+    switch (at<uint32_t>(p, 0x50)) {
+    case 3:
+    case 4:
+        entity_position_dir_set_497c80(global_5b7ec4_get(), fig, addr_ptr(0x57a8ac), addr_ptr(0x57a8dc));
+        set_vec3(nullptr, re::global<int>(0x57a904));
+        foreach_others_cb4e8850_4e8870(re::global<const char*>(0x57a910), 0);
+        at<uint32_t>(p, 0) &= 0xafddffff;
+        at(p, 0x70) = 0;
+        at(p, 0x48) = 0xc;
+        break;
+    case 5:
+    case 6:
+        entity_position_dir_set_497c80(global_5b7ec4_get(), fig, addr_ptr(0x57a8b8), addr_ptr(0x57a8e8));
+        set_vec3(nullptr, re::global<int>(0x57a908));
+        foreach_others_cb4e8850_4e8870(re::global<const char*>(0x57a914), 0);
+        at<uint32_t>(p, 0) &= 0xa7bbffff;
+        at(p, 0x70) = 1;
+        at(p, 0x48) = 0xd;
+        break;
+    case 7:
+    case 8:
+        entity_position_dir_set_497c80(global_5b7ec4_get(), fig, addr_ptr(0x57a8c4), addr_ptr(0x57a8f4));
+        set_vec3(nullptr, re::global<int>(0x57a90c));
+        foreach_others_cb4e8850_4e8870(re::global<const char*>(0x57a918), 0);
+        at<uint32_t>(p, 0) &= 0xa76fffff;
+        c1m1a_close_bug_cage_4e8a90(p);
+        c1m1a_respawn_worker_bug_4e8c30(p);
+        at(p, 0x70) = 2;
+        at(p, 0x48) = 0xe;
+        break;
+    default:
+        break;
+    }
+    return send_72b_4add70(locale_get_string_offset(0x261, 1), 1);
+}
+RE_HOOK(0x4e8920, fn_4e8920, "56 8b 74 24 0c 8b 46 50 50");
+
+// Missionsablauf nach Zustand +0x128 (Sprungtabelle 0x4ea7b8, 0..5; 2 und 3 ohne Wirkung): Start schickt die 21
+// Einheiten aus field94+0x1f4 an ihre Punkte (+0x44, je 12 Byte, Nachrichten 0x24b und 0x423) und setzt die
+// Kamera, danach Zeitschwellen über +0x124. Rückgabe wie EAX nur auf Pfaden mit Aufruf belegt.
+// FUNCTION: STTA 0x4ea5d0
+int __cdecl mission_update_4ea5d0(int a, void* p) {
+    const uint32_t state = at<uint32_t>(p, 0x128);
+    switch (state) {
+    case 0: {
+        struct {
+            int v1[3];
+            int v2[3];
+        } s;  // Stack-Anordnung wie im Original (esp+0x10 bis esp+0x24)
+        s.v2[0] = 0x3f800000;
+        s.v2[1] = 0;
+        s.v2[2] = 0;
+        at(p, 0x11c) = 0;
+        int* const units = reinterpret_cast<int*>(global_5b7e90_field_94_4f0290() + 0x1f4);
+        for (int k = 0; k < 0x15; ++k) {
+            if (!units[k]) continue;
+            void* const u = send_11a_49ad60(at(reinterpret_cast<void*>(static_cast<uintptr_t>(units[k])), 0x40));
+            const int i = at(p, 0x11c);
+            s.v1[0] = w157_fbits(at<float>(p, 0x44 + i * 12) + g_float_55c4d8);
+            s.v1[1] = at(p, 0x48 + i * 12);
+            s.v1[2] = at(p, 0x4c + i * 12);
+            input_dispatch(at(u, 0xcc), 0x24b, to_i32(s.v1), to_i32(s.v2));
+            input_dispatch(at(u, 0xcc), 0x423, 1, 0);
+            ++at(p, 0x11c);
+        }
+        at(p, 0x11c) = 0;
+        s.v1[0] = 0x42bf4fdf;
+        s.v1[1] = 0x43006625;
+        s.v1[2] = 0x408bae14;
+        s.v2[0] = 0x42bfd375;
+        s.v2[1] = 0x43413439;
+        s.v2[2] = 0x408bae14;
+        camera_control_setup_4f18b0(s.v1, addr_ptr(0x57b980), s.v2, addr_ptr(0x57b990), 25.0f);
+        const int r = owner_flag28_set_send_733_4ae210();
+        at(p, 0x128) = 1;
+        at(p, 0x124) = 0;
+        return r;
+    }
+    case 1: {
+        const uint32_t f = at<uint32_t>(p, 0);
+        if (!(f & 2) && at<float>(p, 0x124) > g_float_55c344) {
+            at<uint32_t>(p, 0) = f | 2;
+            return to_i32(set_flag1000_4ea8e0(a, static_cast<uint32_t*>(p), 0x57b9a0));
+        }
+        return 0;
+    }
+    case 4:
+        if (global_5b7e84_get()) ret_boat_start_4eaef0(a, static_cast<uint32_t*>(p));
+        return 0;
+    case 5:
+        if (at<float>(p, 0x124) > g_float_55c3ec) return input_dispatch(global_5b7e88_get(), 0x924, 1, 0);
+        return 0;
+    default:
+        return static_cast<int>(state);
+    }
+}
+RE_HOOK(0x4ea5d0, mission_update_4ea5d0, "83 ec 18 56 8b 74 24 24");
+
+namespace {
+auto* const bt_malloc = re::orig<void* __cdecl(int)>(0x531de0);
+auto* const bt_free_531df0 = re::orig<int __cdecl(void*)>(0x531df0);
+auto* const bt_fatal = re::orig<void __cdecl(const char*, ...)>(0x531f30);
+auto* const heap_init = re::orig<void* __cdecl(void*, uint32_t, const char*)>(0x532210);
+auto* const heap_alloc_zero = re::orig<void* __cdecl(void*, int)>(0x5323e0);
+auto* const heap_free = re::orig<void __cdecl(void*)>(0x532420);
+auto* const renderer_table = re::orig<uint8_t* __cdecl()>(0x402460);
+auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
+auto* const crt_fscanf = re::orig<int __cdecl(void*, const char*, ...)>(0x54e84a);
+auto* const crt_fread = re::orig<size_t __cdecl(void*, size_t, size_t, void*)>(0x54dbd7);
+auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
+auto* const pow_open_record_54cb50 = re::orig<void* __cdecl(const char*, void*)>(0x54cb50);
+auto* const pow_close_54cde0 = re::orig<int __cdecl(void*)>(0x54cde0);
+auto* const fn_545d60 = re::orig<int __cdecl(void*, const char*, int*, void*)>(0x545d60);
+auto* const fn_546480 = re::orig<int __cdecl(void*, int, void*)>(0x546480);
+auto* const fn_544720 = re::orig<int __cdecl(int*, void*, const char*, void*, int, int, void*)>(0x544720);
+auto* const sphere_tree_build_and_store_54a970 = re::orig<int __cdecl(uint8_t*)>(0x54a970);
+
+const float& g_float_one = re::global<const float>(0x55c30c);
+int& g_5b86bc = re::global<int>(0x5b86bc);
+
+// Methode +0x9c des Objekts display+0x74 -> +8 (Aufruf mit display und Wert, cdecl).
+int display_method_9c(int v) {
+    typedef int(__cdecl * Fn)(void*, int);
+    uint8_t* const obj = at<uint8_t*>(at<uint8_t*>(display_get(), 0x74), 8);
+    return at<Fn>(obj, 0x9c)(display_get(), v);
+}
+}  // namespace
+
+// Gelände laden: "Export/Terrain/<+0x9c>/terrain.ter" als POW in einen eigenen Heap (6000000 Byte), Höhenmuster aus
+// "dobjsample.dat" (Breite, Höhe, dann 3 Byte je Punkt) lesen, Gelände +0x84 aufbauen, Kugelbaum, Skalierung
+// (+0xf0 - 1), Zeichenobjekt +0x84->+0xe0 anlegen und beim Renderer anmelden. Rückgabe 1.
+// FUNCTION: STTA 0x4efc80
+int __cdecl terrain_load_4efc80(void* p) {
+    struct {
+        int w;          // esp+0x10
+        int h;          // esp+0x14
+        void* pow;      // esp+0x18
+        void* mem;      // esp+0x1c
+        void* heap;     // esp+0x20
+        int info[9];    // esp+0x24, von 0x545d60 gefüllt (Byte 0 Stufe, +4 und +8 Größe, +0x1c und +0x20 Speicher)
+        char ter[260];  // esp+0x48
+        char dobj[260]; // esp+0x14c
+    } s;  // Stack-Anordnung wie im Original
+    crt_sprintf(s.ter, str(0x585480), at<const char*>(p, 0x9c));
+    crt_sprintf(s.dobj, str(0x58545c), at<const char*>(p, 0x9c));
+    bt_log(str(0x585440), s.ter);
+    s.mem = bt_malloc(6000000);
+    s.heap = heap_init(s.mem, 6000000, str(0x585424));
+    s.pow = pow_open_record_54cb50(s.ter, s.heap);
+    if (!s.pow) bt_fatal(str(0x5853fc), s.ter);
+    if (!fn_545d60(s.pow, s.ter, s.info, display_get())) bt_fatal(str(0x5853d4), s.ter);
+    s.w = 0;
+    s.h = 0;
+    void* const fh = crt_fopen(s.dobj, str(0x560a74));
+    const uint32_t side = 1u << (s.info[0] & 0x1f);
+    uint32_t n = (side * static_cast<uint32_t>(s.info[2]) + 1) * (side * static_cast<uint32_t>(s.info[1]) + 1);
+    void* buf = nullptr;
+    if (fh) {
+        buf = heap_alloc_zero(s.heap, static_cast<int>(n * 3));
+        if (buf) {
+            crt_fscanf(fh, str(0x5853cc), &s.w, &s.h);
+            const uint32_t wh = static_cast<uint32_t>(s.h) * static_cast<uint32_t>(s.w);
+            if (!(n < wh)) n = wh;
+            crt_fread(buf, n * 3, 1, fh);
+        }
+        crt_fclose(fh);
+    }
+    const int keep = g_5b86bc ? display_method_9c(1) : to_i32(s.mem);
+    fn_546480(s.pow, at(p, 0x84), display_get());
+    if (g_5b86bc) {
+        display_method_9c(keep);
+        if (g_5b86bc) display_method_9c(keep);
+    }
+    if (sphere_tree_build_and_store_54a970(at<uint8_t*>(p, 0x84)) != 1) bt_fatal(str(0x585394), s.ter);
+    vertex_array_recenter_scale_4efa50(at<float>(p, 0xf0) - g_float_one);
+    at(at<uint8_t*>(p, 0x84), 0xe0) =
+        fn_544720(s.info, display_get(), s.ter, buf, s.w, s.h, static_cast<uint8_t*>(p) + 0xc0);
+    typedef int(__cdecl * RegFn)(void*, int);
+    uint8_t* const rt = renderer_table();
+    const int obj = at(at<uint8_t*>(p, 0x84), 0xe0);
+    at<RegFn>(rt, 0xc8)(display_get(), obj);
+    heap_free(reinterpret_cast<void*>(static_cast<uintptr_t>(s.info[7])));
+    heap_free(reinterpret_cast<void*>(static_cast<uintptr_t>(s.info[8])));
+    pow_close_54cde0(s.pow);
+    bt_free_531df0(s.mem);
+    return 1;
+}
+RE_HOOK(0x4efc80, terrain_load_4efc80, "81 ec 40 02 00 00 55 56 57");

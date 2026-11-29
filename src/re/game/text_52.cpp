@@ -1442,3 +1442,290 @@ __declspec(naked) int __cdecl effect_at_camera_offset_52f3c0(void*, void*) {
     }
 }
 RE_HOOK(0x52f3c0, effect_at_camera_offset_52f3c0, "83 ec 64 56 e8 c7 0c fc ff");
+
+// ---- Welle 15, Paket 8
+
+namespace {
+auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
+auto* const list_next = re::orig<void* __cdecl(void*, void*)>(0x53bf90);
+auto* const global_5b1910_get = re::orig<int __cdecl()>(0x402da0);
+auto* const string_draw_minus_width_538730 =
+    re::orig<int __cdecl(uint8_t*, int, const char*, float, float, float, uint32_t)>(0x538730);
+auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0);
+auto* const file_exists = re::orig<int __cdecl(const char*)>(0x4037f0);
+auto* const ini_uuid_check_4af3b0 = re::orig<int __cdecl(int)>(0x4af3b0);
+auto* const fn_4af440 = re::orig<uint8_t* __cdecl(const char*)>(0x4af440);  // Zug aus der Datei laden, 0 bei Fehler
+auto* const crt_snprintf_54dcfe = re::orig<int __cdecl(char*, int, const char*, ...)>(0x54dcfe);  // Ziel, Größe, Format, ...
+auto* const table_596478_entry_by_name_4f03e0 = re::orig<void* __cdecl(const char*)>(0x4f03e0);
+auto* const input_dispatch_843_4069c0 = re::orig<int __cdecl(void*, const char*, int, uint32_t, int, int, int)>(0x4069c0);
+auto* const obj_free_with_slots_4aee70 = re::orig<int __cdecl(void*)>(0x4aee70);
+auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
+auto* const global_5b7e94_get = re::orig<uint8_t* __cdecl()>(0x4f0000);
+auto* const list_delete_safe = re::orig<int __cdecl(void*)>(0x539000);
+auto* const sample_stop_4f4c70 = re::orig<int __cdecl(int)>(0x4f4c70);
+const float& g_float_55c3f0 = re::global<const float>(0x55c3f0);
+
+// x87 wie im Original: Zwischenwerte in Erweiterung, abgeschnitten mit dem Original-__ftol (0x54dd50)
+__declspec(naked) int __cdecl ftol_52(float) {
+    __asm {
+        fld dword ptr [esp + 4]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+__declspec(naked) int __cdecl ftol_add_52(float, float) {  // a + b
+    __asm {
+        fld dword ptr [esp + 4]
+        fadd dword ptr [esp + 8]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+__declspec(naked) int __cdecl ftol_iadd2_52(int, float, float) {  // v + a + b
+    __asm {
+        fild dword ptr [esp + 4]
+        fadd dword ptr [esp + 8]
+        fadd dword ptr [esp + 0xc]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+float x87_int_sub_52(int v, float c) {  // v - c
+    float r;
+    __asm {
+        fild dword ptr [v]
+        fsub c
+        fstp r
+    }
+    return r;
+}
+float x87_int_add_52(int v, float c) {  // v + c
+    float r;
+    __asm {
+        fild dword ptr [v]
+        fadd c
+        fstp r
+    }
+    return r;
+}
+float x87_sub_mul_52(float a, float t, float c) {  // a - t * c
+    float r;
+    __asm {
+        fld t
+        fmul c
+        fsubr a
+        fstp r
+    }
+    return r;
+}
+}  // namespace
+
+// Für jeden Eintrag der Liste +0x7c mit Zuordnung (Objekt +8 +0x64, +0x9c nicht -1): Grenze (+8 des Eintrags aus
+// 0x52b580 zu *p +0xa8) und die aktuelle Zahl (0x5220a0 auf *p +0x18) an der Position des Objekts (+0x28/+0x2c ganzzahlig,
+// +0x40/+0x30 bzw. +0x44/+0x34, plus target +0x20/+0x24) mit Format 0x5610d4 zeichnen, die Zahl grün bis zur Grenze,
+// sonst rot, eine Zeile tiefer. x87 wie im Original. Rückgabe wie EAX: 0.
+// FUNCTION: STTA 0x523830
+int __cdecl slot_counts_draw_523830(uint8_t* target, uint8_t* p) {
+    int* const font = reinterpret_cast<int*>(global_5b1910_get());
+    void* const list = at<void*>(p, 0x7c);
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        uint8_t* const s = at<uint8_t*>(n, 8);
+        uint8_t* const o = at<uint8_t*>(s, 0x64);
+        const int id = at(o, 0x9c);
+        if (id == -1) continue;
+        uint8_t* const ent = static_cast<uint8_t*>(entry1c_if_state1_52b580(at<uint8_t*>(p, 0) + 0xa8, id));
+        const int x1 = ftol_iadd2_52(at(s, 0x28), at<float>(s, 0x40), at<float>(s, 0x30)) + ftol_52(at<float>(target, 0x20));
+        const int y1 = ftol_add_52(at<float>(s, 0x44), at<float>(s, 0x34)) + ftol_52(at<float>(target, 0x24));
+        const char* t1 = va_format(reinterpret_cast<const char*>(0x5610d4), at(ent, 8));
+        string_draw_minus_width_538730(target, reinterpret_cast<int>(font), t1, x87_int_sub_52(x1, g_float_one),
+                                       x87_int_add_52(y1, g_float_one), 1.0f, 0xffffffff);
+        const int x2 = ftol_iadd2_52(at(s, 0x28), at<float>(s, 0x40), at<float>(s, 0x30)) + ftol_52(at<float>(target, 0x20));
+        int y2 = ftol_iadd2_52(at(s, 0x2c), at<float>(s, 0x44), at<float>(s, 0x34));
+        y2 += ftol_52(at<float>(target, 0x24));
+        y2 -= *font;
+        const int cnt = count_matching_88_all_5220a0(at<uint8_t*>(at<uint8_t*>(p, 0), 0x18), at(o, 0x9c));
+        const uint32_t color = cnt <= at(ent, 8) ? 0xff00ff00u : 0xffff0000u;
+        const char* t2 = va_format(reinterpret_cast<const char*>(0x5610d4), cnt);
+        string_draw_minus_width_538730(target, reinterpret_cast<int>(font), t2, x87_int_sub_52(x2, g_float_one),
+                                       x87_int_sub_52(y2, g_float_one), 1.0f, color);
+    }
+    return 0;
+}
+RE_HOOK(0x523830, slot_counts_draw_523830, "83 ec 14 53 55 e8 66 f5 ed ff");
+
+// Die elf Zugdateien der Tabelle 0x58b66c (Listeneinträge 0x99 bis 0xa3 in der Liste +0x18) eintragen: gültige Datei
+// (file_exists, 0x4af3b0, 0x4af440) gibt Name (+0x10) nach +0x2c (je 0x40 Byte) und Text 0x42e mit +0x50, +0x90 und dem
+// Wert +8 des Eintrags zu +0xd8 nach +0x2ec (je 0x200 Byte), Farbe 0xffcfe1ff; sonst leer (+0x24 == 0, Eintrag
+// abgeschaltet) bzw. Texte 0x42c/0x42d, Farbe 0xffcf7d9b. +0x20 und +0x28 werden -1. Rückgabe wie EAX: 11.
+// Die zusätzlichen Argumente der Formatierungen sind Stapelreste des Originals und werden mitgegeben.
+// FUNCTION: STTA 0x5264f0
+int __cdecl platoon_files_list_5264f0(uint8_t* p) {
+    at(p, 0x20) = -1;
+    at(p, 0x28) = -1;
+    const char* const* names = reinterpret_cast<const char* const*>(0x58b66c);
+    char* text = reinterpret_cast<char*>(p + 0x2c);
+    char* desc = reinterpret_cast<char*>(p + 0x2ec);
+    const char* const empty = reinterpret_cast<const char*>(0x5b188c);
+    for (int id = 0x99; id < 0x99 + 0xb; ++id, ++names, text += 0x40, desc += 0x200) {
+        const char* const name = *names;
+        uint8_t* obj = nullptr;
+        if (file_exists(name) == 1 && ini_uuid_check_4af3b0(reinterpret_cast<int>(name)) == 1) obj = fn_4af440(name);
+        if (obj) {
+            crt_snprintf_54dcfe(text, 0x40, reinterpret_cast<const char*>(obj + 0x10));
+            const int v = at(table_596478_entry_by_name_4f03e0(reinterpret_cast<const char*>(obj + 0xd8)), 8);
+            const char* fmt = locale_get_string(0x42e);
+            crt_snprintf_54dcfe(desc, 0x200, fmt, obj + 0x50, obj + 0x90, v);
+            const int font = global_5b1910_get();
+            input_dispatch_843_4069c0(list_find_obj_by_10_405530(at<void*>(p, 0x18), id), text, font, 0xffcfe1ffu, 0, 0, 0);
+            obj_free_with_slots_4aee70(obj);
+        } else {
+            if (!at(p, 0x24)) {
+                void* o = list_find_obj_by_10_405530(at<void*>(p, 0x18), id);
+                obj_set_flag4_4056e0(o, 0);
+                crt_snprintf_54dcfe(text, 0x40, empty, o, 0);
+                crt_snprintf_54dcfe(desc, 0x200, empty, text, 0x40, empty, o, 0);
+            } else {
+                const char* s1 = locale_get_string(0x42c);
+                crt_snprintf_54dcfe(text, 0x40, s1, 0x42c);
+                const char* s2 = locale_get_string(0x42d);
+                crt_snprintf_54dcfe(desc, 0x200, s2, 0x42d, text, 0x40, s1, 0x42c);
+            }
+            const int font = global_5b1910_get();
+            input_dispatch_843_4069c0(list_find_obj_by_10_405530(at<void*>(p, 0x18), id), text, font, 0xffcf7d9bu, 0, 0, 0);
+        }
+    }
+    return 0xb;
+}
+RE_HOOK(0x5264f0, platoon_files_list_5264f0, "83 ec 08 53 55 56 8b 74 24 18");
+
+// Effekt (Typ 2) an der Kameraposition (global_5b7f18 + 0x18), um die Kameramatrix (Zeile 3 mal 0x55c3ac, z + 0x55c344)
+// verschoben; vorher einmalig Sound 0x322 in +0x4874 des Objekts p +0x2c +8. Argument an 0x52ea80, Lage des Stapels wie im
+// Original (0x52ea80 bekommt einen Zeiger in den Rahmen). x87 Befehl für Befehl wie im Original. Rückgabe von 0x52ea80.
+// FUNCTION: STTA 0x52eef0
+__declspec(naked) int __cdecl effect_at_camera_type2_52eef0(void*) {
+    __asm {
+        sub esp, 0xa0
+        push esi
+        push edi
+        mov edi, dword ptr [esp + 0xac]
+        mov eax, dword ptr [edi + 0x2c]
+        mov esi, dword ptr [eax + 0x8]
+        cmp dword ptr [esi + 0x4874], -1
+        jnz type2_sound_ok
+        push 0x322
+        mov eax, 0x4f4c30
+        call eax
+        add esp, 0x4
+        mov dword ptr [esi + 0x4874], eax
+    type2_sound_ok:
+        mov eax, 0x4f0090
+        call eax
+        add eax, 0x24
+        lea ecx, [esp + 0x68]
+        push eax
+        push ecx
+        mov eax, 0x53cb90
+        call eax
+        fld dword ptr [esp + 0x90]
+        fmul dword ptr ds:[0x55c3ac]
+        fld dword ptr [esp + 0x94]
+        fmul dword ptr ds:[0x55c3ac]
+        mov dword ptr [esp + 0x1c], 0x2
+        mov dword ptr [esp + 0x38], 0x0
+        mov dword ptr [esp + 0x3c], 0x0
+        mov dword ptr [esp + 0x40], 0xc1c80000
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [esp + 0x98]
+        fmul dword ptr ds:[0x55c3ac]
+        mov dword ptr [esp + 0x54], 0x44fa0000
+        mov dword ptr [esp + 0x5c], 0x1f4
+        mov dword ptr [esp + 0x58], 0x3d4ccccd
+        mov dword ptr [esp + 0x44], 0x41f00000
+        fstp dword ptr [esp + 0x18]
+        mov dword ptr [esp + 0x48], 0x41f00000
+        mov dword ptr [esp + 0x4c], 0x41200000
+        fstp dword ptr [esp + 0x10]
+        fld dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [esp + 0x18]
+        fadd dword ptr ds:[0x55c344]
+        fstp dword ptr [esp + 0x18]
+        mov eax, 0x4f0090
+        call eax
+        fld dword ptr [esp + 0x10]
+        fadd dword ptr [eax + 0x18]
+        fstp dword ptr [esp + 0x10]
+        mov eax, 0x4f0090
+        call eax
+        fld dword ptr [esp + 0x14]
+        fadd dword ptr [eax + 0x1c]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x4f0090
+        call eax
+        fld dword ptr [esp + 0x18]
+        fadd dword ptr [eax + 0x20]
+        mov edx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [esp + 0x14]
+        mov dword ptr [esp + 0x20], edx
+        lea edx, [esp + 0x1c]
+        fstp dword ptr [esp + 0x18]
+        mov ecx, dword ptr [esp + 0x18]
+        push edx
+        push edi
+        mov dword ptr [esp + 0x2c], eax
+        mov dword ptr [esp + 0x30], ecx
+        mov eax, 0x52ea80
+        call eax
+        add esp, 0x10
+        pop edi
+        pop esi
+        add esp, 0xa0
+        ret
+    }
+}
+RE_HOOK(0x52eef0, effect_at_camera_type2_52eef0, "81 ec a0 00 00 00 56 57");
+
+// Ausblenden: +0x4860 zählt die Zeit hoch, +0x485c fällt um Zeit * 0x55c3ec. Mit Objekt +0x4858: Felder setzen (+0x1c =
+// -Höhe aus global_5b7e94 +0x54 +8 +0x10, Größe 100, +0x2c = 10), vier Farben (200, 200, 200, Alpha = +0x485c) und bei
+// Alpha <= 0 (oder NaN) das Objekt löschen. Solange +0x4860 unter 0x55c3f0 liegt (NaN eingeschlossen) neuer Effekt über
+// 0x52eef0 (dessen Rückgabe); sonst Sound +0x4874 stoppen (-> -2) und +0x47f8 = 0x1619. Rückgabe sonst wie EAX: Ergebnis
+// von sample_stop_4f4c70 bzw. -1.
+// FUNCTION: STTA 0x52f030
+int __cdecl effect_fade_update_52f030(void* p1, uint8_t* p2) {
+    at<float>(p2, 0x4860) = frame_seconds_get() + at<float>(p2, 0x4860);
+    const float t = frame_seconds_get();
+    at<float>(p2, 0x485c) = x87_sub_mul_52(at<float>(p2, 0x485c), t, g_float_55c3ec);
+    if (at<uint8_t*>(p2, 0x4858)) {
+        at(at<uint8_t*>(p2, 0x4858), 0x14) = 0;
+        at(at<uint8_t*>(p2, 0x4858), 0x18) = 0;
+        uint8_t* const g = global_5b7e94_get();
+        at<float>(at<uint8_t*>(p2, 0x4858), 0x1c) = -at<float>(at<uint8_t*>(at<uint8_t*>(g, 0x54), 8), 0x10);
+        at<uint32_t>(at<uint8_t*>(p2, 0x4858), 0x40) = 0x42c80000;
+        at<uint32_t>(at<uint8_t*>(p2, 0x4858), 0x44) = 0x42c80000;
+        at(at<uint8_t*>(p2, 0x4858), 0x20) = 0;
+        at<uint32_t>(at<uint8_t*>(p2, 0x4858), 0x2c) = 0x41200000;
+        for (int i = 0; i < 0x10; i += 4) {
+            at<uint8_t>(at<uint8_t*>(p2, 0x4858), 0x48 + i) = 200;
+            at<uint8_t>(at<uint8_t*>(p2, 0x4858), 0x49 + i) = 200;
+            at<uint8_t>(at<uint8_t*>(p2, 0x4858), 0x4a + i) = 200;
+            const int a = ftol_52(at<float>(p2, 0x485c));
+            at<uint8_t>(at<uint8_t*>(p2, 0x4858), 0x4b + i) = static_cast<uint8_t>(a);
+        }
+        if (!(at<float>(p2, 0x485c) > g_volume_min)) {
+            list_delete_safe(at<void*>(p2, 0x4858));
+            at(p2, 0x4858) = 0;
+        }
+    }
+    if (!(at<float>(p2, 0x4860) >= g_float_55c3f0)) return effect_at_camera_type2_52eef0(p1);
+    int r = at(p2, 0x4874);
+    if (r != -1) {
+        r = sample_stop_4f4c70(r);
+        at(p2, 0x4874) = -2;
+    }
+    at(p2, 0x47f8) = 0x1619;
+    return r;
+}
+RE_HOOK(0x52f030, effect_fade_update_52f030, "55 56 8b 74 24 10 e8 c5 4e 00 00");
