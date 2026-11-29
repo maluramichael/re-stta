@@ -759,3 +759,296 @@ int __cdecl crt_spawn_556566(int mode, const char* name, char* args, void* env) 
     return result;
 }
 RE_HOOK(0x556566, crt_spawn_556566, "55 8b ec 83 ec 60 8b 45 08");
+
+// ---- Welle 17, Paket 7
+
+namespace {
+auto* const crt_digits_to_ld12_558271 = re::orig<void __cdecl(const char*, unsigned, uint32_t*)>(0x558271);
+auto* const crt_ld12_mul_pow10_5588f1 = re::orig<void __cdecl(uint8_t*, int, int)>(0x5588f1);
+char& g_decimal_point_5ad9f0 = re::global<char>(0x5ad9f0);
+
+// Ziffer laut Zeichenklasse (Maske 4): bei mehr als einem Byte je Zeichen über 0x54e73f, sonst Tabelle 0x5ad7e0.
+int is_digit_w177(signed char ch) {
+    const int u = static_cast<uint8_t>(ch);
+    return g_mb_cur_max_5ad9ec > 1 ? crt_isctype_54e73f(u, 4) : (g_lead_table_5ad7e0[u * 2] & 4);
+}
+}  // namespace
+
+// Zahl aus Text als Zustandsautomat (12 Zustände, im Original Sprungtabelle 0x557b2e) lesen: Leerraum, Vorzeichen, Ziffern
+// mit Dezimalzeichen 0x5ad9f0 (höchstens 25 gespeichert), Exponent nach E/e/D/d oder bei sign_exp != 0 nach + oder -
+// (höchstens 0x1451). *end = erstes nicht gelesenes Zeichen. Ziffern über 0x558271 in einen 12-Byte-Wert, Exponent (plus
+// exp_add ohne Exponentziffern, minus exp_sub ohne Nachkommastellen) über 0x5588f1 anwenden; Vorzeichen in Bit 15 des
+// letzten Worts. Rückgabe: 0 gelesen, 1 Unterlauf (Wert 0), 2 Überlauf (0x7fff/0x80000000), 4 keine Ziffern (Wert 0).
+// FUNCTION: STTA 0x55768d
+int __cdecl fn_55768d(void* out, const char** end, const char* str, int round_mode, int exp_add, int exp_sub, int sign_exp) {
+    char digits[0x1c];
+    uint8_t ld[12];
+    char* wp = digits;
+    int sign = 0;
+    int exp_sign = 1;
+    unsigned ndig = 0;
+    int found = 0;
+    int frac = 0;
+    int exp_digits = 0;
+    int ovf = 0;
+    int unf = 0;
+    int expv = 0;
+    int dexp = 0;
+    int result = 0;
+    int state = 0;
+    const char* saved = str;
+    const char* p = str;
+    signed char c;
+    uint16_t w0 = 0;
+    uint32_t d2 = 0;
+    uint32_t d6 = 0;
+    uint16_t wa = 0;
+    while (*p == ' ' || *p == 9 || *p == 10 || *p == 13) ++p;
+next:
+    c = static_cast<signed char>(*p++);
+    switch (state) {
+    case 0:
+        if (c >= '1' && c <= '9') {
+            state = 3;
+            goto unread_next;
+        }
+        if (c == g_decimal_point_5ad9f0) {
+            state = 5;
+            goto next;
+        }
+        if (c == '+') {
+            sign = 0;
+            state = 2;
+            goto next;
+        }
+        if (c == '-') {
+            sign = 0x8000;
+            state = 2;
+            goto next;
+        }
+        if (c == '0') {
+            state = 1;
+            goto next;
+        }
+        goto unread_end;
+    case 1:
+        found = 1;
+        if (c >= '1' && c <= '9') {
+            state = 3;
+            goto unread_next;
+        }
+        if (c == g_decimal_point_5ad9f0) {
+            state = 4;
+            goto next;
+        }
+        if (c == '+' || c == '-') goto sign_exp_state;
+        if (c == '0') {
+            state = 1;
+            goto next;
+        }
+        goto exp_char;
+    case 2:
+        if (c >= '1' && c <= '9') {
+            state = 3;
+            goto unread_next;
+        }
+        if (c == g_decimal_point_5ad9f0) {
+            state = 5;
+            goto next;
+        }
+        if (c == '0') {
+            state = 1;
+            goto next;
+        }
+        p = saved;
+        goto done;
+    case 3:
+        found = 1;
+        while (is_digit_w177(c)) {
+            if (ndig < 0x19) {
+                ++ndig;
+                *wp++ = static_cast<char>(c - '0');
+            } else {
+                ++dexp;
+            }
+            c = static_cast<signed char>(*p++);
+        }
+        if (c == g_decimal_point_5ad9f0) {
+            state = 4;
+            goto next;
+        }
+        goto sign_or_exp;
+    case 4:
+        found = 1;
+        frac = 1;
+        if (ndig == 0) {
+            while (c == '0') {
+                --dexp;
+                c = static_cast<signed char>(*p++);
+            }
+        }
+        while (is_digit_w177(c)) {
+            if (ndig < 0x19) {
+                ++ndig;
+                *wp++ = static_cast<char>(c - '0');
+                --dexp;
+            }
+            c = static_cast<signed char>(*p++);
+        }
+        goto sign_or_exp;
+    case 5:
+        frac = 1;
+        if (is_digit_w177(c)) {
+            state = 4;
+            goto unread_next;
+        }
+        p = saved;
+        goto done;
+    case 6:
+        saved = p - 2;
+        if (c >= '1' && c <= '9') {
+            state = 9;
+            goto unread_next;
+        }
+        if (c == '+') {
+            state = 7;
+            goto next;
+        }
+        if (c == '-') {
+            exp_sign = -1;
+            state = 7;
+            goto next;
+        }
+        if (c == '0') {
+            state = 8;
+            goto next;
+        }
+        p = saved;
+        goto done;
+    case 7:
+        if (c >= '1' && c <= '9') {
+            state = 9;
+            goto unread_next;
+        }
+        if (c == '0') {
+            state = 8;
+            goto next;
+        }
+        p = saved;
+        goto done;
+    case 8:
+        exp_digits = 1;
+        while (c == '0') c = static_cast<signed char>(*p++);
+        if (c < '1' || c > '9') goto unread_end;
+        state = 9;
+        goto unread_next;
+    case 9: {
+        exp_digits = 1;
+        int e = 0;
+        while (is_digit_w177(c)) {
+            e = c + e * 10 - '0';
+            if (e > 0x1450) {
+                e = 0x1451;
+                break;
+            }
+            c = static_cast<signed char>(*p++);
+        }
+        expv = e;
+        while (is_digit_w177(c)) c = static_cast<signed char>(*p++);
+        goto unread_end;
+    }
+    case 10:
+        goto done;
+    case 11:
+        if (sign_exp == 0) {
+            state = 10;
+            --p;
+            goto done;
+        }
+        saved = p - 1;
+        if (c == '+') {
+            state = 7;
+            goto next;
+        }
+        if (c == '-') {
+            exp_sign = -1;
+            state = 7;
+            goto next;
+        }
+        p = saved;
+        goto done;
+    default:
+        goto next;
+    }
+sign_or_exp:  // 0x557882
+    if (c == '+' || c == '-') goto sign_exp_state;
+exp_char:  // 0x55776e
+    if (c <= 'C' || (c > 'E' && (c <= 'c' || c > 'e'))) goto unread_end;
+    state = 6;
+    goto next;
+sign_exp_state:  // 0x557795
+    --p;
+    state = 11;
+    goto next;
+unread_next:
+    --p;
+    goto next;
+unread_end:
+    --p;
+done:
+    *end = p;
+    if (!found) {
+        result = 4;
+    } else {
+        char* q = wp;
+        if (ndig > 0x18) {
+            if (digits[0x17] >= 5) ++digits[0x17];
+            ndig = 0x18;
+            q = wp - 1;
+            ++dexp;
+        }
+        if (ndig != 0) {
+            while (*--q == 0) {
+                --ndig;
+                ++dexp;
+            }
+            crt_digits_to_ld12_558271(digits, ndig, reinterpret_cast<uint32_t*>(ld));
+            int e = exp_sign < 0 ? -expv : expv;
+            e += dexp;
+            if (!exp_digits) e += exp_add;
+            if (!frac) e -= exp_sub;
+            if (e > 0x1450) {
+                ovf = 1;
+            } else if (e < -0x1450) {
+                unf = 1;
+            } else {
+                crt_ld12_mul_pow10_5588f1(ld, e, round_mode);
+                memcpy(&w0, ld, 2);
+                memcpy(&d2, ld + 2, 4);
+                memcpy(&d6, ld + 6, 4);
+                memcpy(&wa, ld + 10, 2);
+            }
+        }
+        if (ovf) {
+            w0 = 0;
+            d2 = 0;
+            wa = 0x7fff;
+            d6 = 0x80000000u;
+            result = 2;
+        } else if (unf) {
+            w0 = 0;
+            d2 = 0;
+            d6 = 0;
+            wa = 0;
+            result = 1;
+        }
+    }
+    uint8_t* const o = static_cast<uint8_t*>(out);
+    memcpy(o + 6, &d6, 4);
+    memcpy(o + 2, &d2, 4);
+    const uint16_t top = static_cast<uint16_t>(wa | sign);
+    memcpy(o + 10, &top, 2);
+    memcpy(o, &w0, 2);
+    return result;
+}
+RE_HOOK(0x55768d, fn_55768d, "55 8b ec 83 ec 5c 53 56 57");

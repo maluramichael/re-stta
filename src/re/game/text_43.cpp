@@ -3023,19 +3023,17 @@ RE_HOOK(0x43e2e0, select_group_member_43e2e0, "81 ec d0 00 00 00");
 namespace {
 auto* const fn_4395c0 = re::orig<int __cdecl(void*, int)>(0x4395c0);
 auto* const spw_visit_named_children_541970 = re::orig<int __cdecl(void*, const void*, void*, void*, const void*, void*)>(0x541970);
-auto* const fn_43c3a0 = re::orig<void __cdecl(void*, int)>(0x43c3a0);
 auto* const spw_entries_set_fields_flags_5405b0 =
     re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
 auto* const fn_43e730 = re::orig<int __cdecl(void*, const void*)>(0x43e730);
 auto* const fn_4309e0 = re::orig<void __cdecl(void*)>(0x4309e0);
-auto* const fn_42f3a0 = re::orig<void __cdecl(void*)>(0x42f3a0);
+auto* const move_probe_rays_42f3a0 = re::orig<void __cdecl(void*)>(0x42f3a0);
 auto* const bounce_step_42fe10 = re::orig<void __cdecl(void*)>(0x42fe10);
 auto* const orientation_update_42f860 = re::orig<void* __cdecl(void*)>(0x42f860);
 auto* const global_5b7f28_addr = re::orig<void* __cdecl()>(0x4f00d0);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const find_or_load_by_name_487470 = re::orig<void* __cdecl(const char*)>(0x487470);
-auto* const fn_433260 = re::orig<void __cdecl(void*, void*, void*, void*)>(0x433260);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 auto* const list_foreach_name_prefix_4881d0 = re::orig<int __cdecl(void*, const void*, void*, void*, int)>(0x4881d0);
 auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, int, int, int)>(0x538140);
@@ -3093,6 +3091,10 @@ bool dist3_sq_le_limit_438740(const float* v, const void* c) {
     return (sw & 0x41) != 0;
 }
 }  // namespace
+
+// Nachbauten weiter unten in dieser Datei (Paket w17_1).
+void __cdecl fn_433260(void* a, void* b, void* c, void* e);
+int __cdecl fn_43c3a0(void* p, float scale);
 
 // Richtung zum Ziel: acos-artiger Hilfsaufruf 0x54e1c0 auf (y * Konstante / len), Ergebnis nach *out; liegt z des Ziels
 // über dem von +0x20..+0x28 abgeleiteten Wert, wird *out mit 0x55c3a8 multipliziert. 0, wenn len gleich der Untergrenze ist.
@@ -3639,7 +3641,7 @@ void __cdecl motion_init_430ec0(void* p, int a, int b) {
         at<int>(p, 0x44) = b;
         fn_4309e0(p);
         wander_angle_update_430b70(p);
-        fn_42f3a0(p);
+        move_probe_rays_42f3a0(p);
         ease_angles_430030(p);
         orientation_update_42f860(p);
         bounce_step_42fe10(p);
@@ -4571,7 +4573,6 @@ const float& g_float_55c4a0 = re::global<const float>(0x55c4a0);
 const float& g_float_55c528 = re::global<const float>(0x55c528);
 const float& const_55c52c = re::global<const float>(0x55c52c);
 const float& x7_const_55c530 = re::global<const float>(0x55c530);
-auto* const fn_435240 = re::orig<void __cdecl(void*, void*, void*)>(0x435240);
 auto* const dispatch_a15_491930 = re::orig<int __cdecl(void*, float)>(0x491930);
 auto* const dispatch_a19_491960 = re::orig<int __cdecl(void*, const float*)>(0x491960);
 auto* const obj_fade_497250 = re::orig<int __cdecl(void*, int)>(0x497250);
@@ -4593,6 +4594,9 @@ auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*
 int int_of_w161(const void* p) { return static_cast<int>(reinterpret_cast<intptr_t>(p)); }
 void* ptr_of_w161(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
 }  // namespace
+
+// Nachbau weiter unten in dieser Datei (Paket w17_1).
+void __cdecl fn_435240(void* p, void* a2, void* a3);
 
 // Pro Bild: Zustand b prüfen, Liste abklingen lassen, Zeiten +0x70/+0x6c und +0x48 fortschreiben, Anzeige +0x134
 // (Farben und Wert aus Tabelle send_122+0xa0, Position über dem Objekt) aktualisieren, dann je nach Bits in +0x58
@@ -4950,3 +4954,504 @@ int __cdecl cleanup_spawn_effects_43b540(void* p, int effects) {
     return input_dispatch(global_5b7ecc_get(), 0x637, msg, nullptr);
 }
 RE_HOOK(0x43b540, cleanup_spawn_effects_43b540, "81 ec b0 00 00 00 56");
+
+// ---- Paket w17_1 (Welle 17)
+namespace {
+auto* const global_5b7f04_get = re::orig<int __cdecl()>(0x4effa0);
+auto* const fn_49fc60 =
+    re::orig<int __cdecl(void*, int, int, int, const void*, const void*, const void*, void*, void*, int*, int)>(0x49fc60);
+auto* const list_collect_others_48d7c0 = re::orig<uint32_t __cdecl(void*, void*, void**, uint32_t)>(0x48d7c0);
+auto* const face_entity_435cc0 = re::orig<void __cdecl(void*, void*)>(0x435cc0);
+auto* const approach_or_wander_435e00 = re::orig<void __cdecl(void*, void*)>(0x435e00);
+auto* const ambush_attack_436b20 = re::orig<void __cdecl(void*, void*)>(0x436b20);
+auto* const seek_target_436e90 = re::orig<void __cdecl(void*)>(0x436e90);
+auto* const follow_waypoint_4375c0 = re::orig<void __cdecl(void*, void*)>(0x4375c0);
+auto* const follow_node_437790 = re::orig<void __cdecl(void*, void*, void*)>(0x437790);
+auto* const follow_entity_437af0 = re::orig<void __cdecl(void*, void*, int)>(0x437af0);
+auto* const follow_target_e8_437d50 = re::orig<void __cdecl(void*, int, int)>(0x437d50);
+auto* const follow_target_30_437e80 = re::orig<void __cdecl(void*, void*)>(0x437e80);
+auto* const follow_target_fc_438810 = re::orig<void __cdecl(void*, void*)>(0x438810);
+auto* const fields60_64_set_437a70 = re::orig<void* __cdecl(void*)>(0x437a70);
+auto* const path_node_advance_438b00 = re::orig<int __cdecl(void*, void*)>(0x438b00);
+auto* const node_walk_state_438e40 = re::orig<int __cdecl(void*, void*, int*)>(0x438e40);
+auto* const display_get = re::orig<void* __cdecl()>(0x402450);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<void* __cdecl(int, int, int, int, void*, int)>(0x5400b0);
+auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(void*, const char*)>(0x5401a0);
+auto* const list_take_first_14_497330 = re::orig<void* __cdecl(void*)>(0x497330);
+auto* const list_push_back = re::orig<int __cdecl(void*, void*)>(0x53c0e0);
+auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(void*, int, int, uint32_t, void*)>(0x5421a0);
+auto* const event_insert_scaled_542160 =
+    re::orig<int __cdecl(void* obj, float key, uint32_t a, int idx, uint32_t b, const void* src)>(0x542160);
+auto* const object_sample_rgb_4970c0 = re::orig<int __cdecl(void*)>(0x4970c0);
+const float& g_float_55c520 = re::global<const float>(0x55c520);
+const float& g_float_55c51c = re::global<const float>(0x55c51c);
+const float& g_float_55c564 = re::global<const float>(0x55c564);
+const float& g_scale_55c568 = re::global<const float>(0x55c568);
+const float& const_55c514 = re::global<const float>(0x55c514);
+const char* const& g_ptr_bugholeopen_563b38 = re::global<const char* const>(0x563b38);  // zwei Namen: bugholeopen, close
+const char* const s_BUG_563788 = &re::global<const char>(0x563788);
+const char* const s_Export_Pows_c2m7bugcage_pdo_5644e0 = &re::global<const char>(0x5644e0);
+const char* const s_Export_Pows_c2m7hoppercage_pdo_5644c0 = &re::global<const char>(0x5644c0);
+const char* const s_Export_Pows_c1m1_simbughole_pdo_5644a0 = &re::global<const char>(0x5644a0);
+const char* const s_Export_Pows_c3m5queenbughole_pdo_56447c = &re::global<const char>(0x56447c);
+const char* const s_Export_Pows_dynamicbughole_pow_56445c = &re::global<const char>(0x56445c);
+int(__cdecl* const size_fn_43d030)(int) = reinterpret_cast<int(__cdecl*)(int)>(0x43d030);
+}  // namespace
+
+// Bedingung des Listeneintrags e (Art +8, 2 bis 0x19) am Objekt c prüfen; trifft sie zu, e per list_update_or_add_4391a0
+// in die Liste c übernehmen (Art 0xc/0x11 zusätzlich Ziel nach +0x1c des Ergebnisses, Art 8 pflegt Bit 0x1000 in +0x58
+// über den Abstand zum Ziel, Art 0x17 löscht ohne Bit 0x400000 alle Einträge der Art 0x17).
+// FUNCTION: STTA 0x433260
+void __cdecl fn_433260(void* a, void* b, void* c, void* e) {
+    switch (at<int>(e, 8)) {
+    case 2:
+        if (at<int>(c, 0x10c) != 0) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 5:
+        if (at<int>(c, 0x34) != 0) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 6:
+        // Original übergibt a als zweites Argument, 0x43d090 liest es nicht.
+        if (target_find_43d090(c) == 1) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 7:
+        // FILD/FCOMP/TEST AH,0x41: nur bei echt größer weiter, NaN nicht.
+        if (at<int>(c, 0x4c) != 0 && at<int>(c, 0x50) == 0 &&
+            static_cast<double>(at<int>(e, 0x18)) > static_cast<double>(at<float>(c, 0x48)))
+            list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 8: {
+        if (field_dc_get_434d20(c) == 0) break;
+        void* t = send_11a_49ad60(field_dc_get_434d20(c));
+        if (!t) break;
+        list_update_or_add_4391a0(c, e, size_fn_43d030);
+        if (at<int>(e, 0x18) != 1) break;
+        void* o = at<void*>(c, 0x34);
+        if (!o) break;
+        const float dx = at<float>(t, 0x20) - at<float>(o, 0x10);
+        const float dy = at<float>(t, 0x24) - at<float>(o, 0x14);
+        const float d2 = dy * dy + dx * dx;
+        if (at<uint32_t>(c, 0x58) & 0x1000) {
+            const float v = (static_cast<float>(crt_rand_54e0bf()) * g_float_55c520 + g_float_one) * g_float_55c51c;
+            at<float>(c, 0xc0) = v * v;
+        }
+        // TEST AH,0x41: kleiner, gleich oder NaN löscht das Bit.
+        if (d2 > at<float>(c, 0xc0)) {
+            at<uint32_t>(c, 0x58) |= 0x1000u;
+        } else {
+            at<uint32_t>(c, 0x58) &= ~0x1000u;
+        }
+        break;
+    }
+    case 9:
+        if (at<uint32_t>(c, 0x58) & 0x2000000) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 0xa:
+        if (any_free_entry_43d260(c, a) == 1) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 0xb:
+        if (find_entry_set_flag8_43d480(c, ptr_to_int(b), a) != 0) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 0xc: {
+        if (at<uint8_t>(c, 0x58) & 0x40) break;
+        const int t = nearest_target_43d380(c);
+        if (t == 0) break;
+        void* r = list_update_or_add_4391a0(c, e, size_fn_43d030);
+        if (r && at<int>(e, 0xc) == 0x1c) at<int>(r, 0x1c) = t;
+        break;
+    }
+    case 0x11: {
+        const uint32_t f = at<uint32_t>(c, 0x58);
+        if (!(f & 8) || (f & 0x10000000)) break;
+        const int t = nearest_entity_43d2b0(c, a, 10.0f);
+        if (t == 0 || t == at<int>(c, 0x74)) break;
+        at<uint32_t>(c, 0x58) &= ~8u;
+        void* r = list_update_or_add_4391a0(c, e, size_fn_43d030);
+        if (r && at<int>(e, 0xc) == 0x1a) at<int>(r, 0x1c) = t;
+        break;
+    }
+    case 0x14:
+        if (at<uint32_t>(c, 0x58) & 0x1000) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 0x15: {
+        void* o = at<void*>(c, 0x2c);
+        void* g = send_122_49ab00();
+        const float s = at<float>(at<uint8_t*>(g, 0xa0) + at<int>(o, 0x1c) * 0x9c, 0x44);
+        const float prod = static_cast<float>(at<int>(e, 0x18)) * s * g_float_55c370;
+        // FCOMPP/TEST AH,1: weiter bei +0x84 < prod oder NaN.
+        if (!(at<float>(o, 0x84) >= prod)) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    }
+    case 0x16:
+        if (at<int>(c, 0xe4) != 0) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 0x17:
+        if (at<uint32_t>(c, 0x58) & 0x400000) {
+            list_update_or_add_4391a0(c, e, size_fn_43d030);
+        } else {
+            list_delete_by_field_8_439400(c, 0x17);
+        }
+        break;
+    case 0x18:
+        if (at<int>(c, 0x120) != 0) list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    case 0x19:
+        if (at<int>(c, 0x108) == 0) {
+            const int v =
+                input_dispatch(global_5b7f04_get(), 0x1c15, as_ptr(at<int>(at<void*>(c, 0x2c), 0x10)), nullptr);
+            at<int>(c, 0x108) = v;
+            if (v == 0) break;
+        }
+        list_update_or_add_4391a0(c, e, size_fn_43d030);
+        break;
+    default:
+        break;
+    }
+}
+RE_HOOK(0x433260, fn_433260, "53 56 8b 74 24 18 57");
+
+// Zustand +0xf8 (1 bis 6): 1/5/6 anhalten und +0x60/+0x64 setzen; 2 Fluchtrichtung weg von Typ-0x16-Objekten (sonst
+// zufällig gedrehte Blickrichtung) bestimmen, Zielpunkt per 0x49fc60 prüfen und ansteuern (Erfolg: Zustand 3); 3 auf
+// Bit 0x10000 warten; 4 zufälligen Punkt in einer Nachbarzelle wählen. Fehlschläge gehen an 0x433ee0.
+// FUNCTION: STTA 0x4382f0
+void __cdecl state_f8_step_away_4382f0(void* p) {
+    switch (at<int>(p, 0xf8)) {
+    case 1:
+        target_stop_43e890(p);
+        at<int>(p, 0x60) = 1;
+        at<int>(p, 0x64) = 1;
+        return;
+    case 2: {
+        void* o = at<void*>(p, 0x2c);
+        float acc[3] = {0.0f, 0.0f, 0.0f};
+        const float* d = &at<float>(at<void*>(o, 0xc4), 0x54);
+        const float dir[3] = {d[0], d[1], d[2]};
+        at<int>(p, 0x60) = 1;
+        at<int>(p, 0x64) = 1;
+        float v[3] = {};
+        int n = 0;
+        if (at<int>(o, 0xf4) > 0) {
+            int i = 0;
+            do {
+                void* e = at<void**>(o, 0xf0)[i];
+                if (at<int>(e, 0x1c) == 0x16 && at<int>(e, 0xc4) != 0 && at<int>(e, 0x10) != at<int>(o, 0x10)) {
+                    v[0] = at<float>(o, 0x20) - at<float>(e, 0x20);
+                    v[1] = at<float>(o, 0x24) - at<float>(e, 0x24);
+                    v[2] = 0.0f;
+                    vec3_normalize_53ca50(v);
+                    acc[0] = v[0] + acc[0];
+                    ++n;
+                    acc[1] = v[1] + acc[1];
+                    acc[2] = v[2] + acc[2];
+                }
+                o = at<void*>(p, 0x2c);
+                ++i;
+            } while (i < at<int>(o, 0xf4));
+        }
+        if (n > 0) {
+            const float s = g_float_one / static_cast<float>(n);
+            v[0] = s * acc[0];
+            v[1] = s * acc[1];
+            v[2] = s * acc[2];
+        } else {
+            const float ang = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c47c;
+            const float t1 = static_cast<float>(fpu_cos(ang) * dir[0]);
+            v[0] = t1 - static_cast<float>(fpu_sin(ang) * dir[1]);
+            const float t2 = static_cast<float>(fpu_cos(ang) * dir[1]);
+            v[1] = static_cast<float>(fpu_sin(ang) * dir[0]) + t2;
+            v[2] = 0.0f;
+        }
+        const float dist = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c310 + g_float_55c3bc;
+        const int h = input_dispatch(at<int>(at<void*>(p, 0x2c), 0xc8), 0x21, nullptr, nullptr);
+        o = at<void*>(p, 0x2c);
+        float tgt[3];
+        tgt[0] = dist * v[0] + at<float>(o, 0x20);
+        tgt[1] = dist * v[1] + at<float>(o, 0x24);
+        tgt[2] = dist * v[2] + at<float>(o, 0x28);
+        void* c4 = at<void*>(o, 0xc4);
+        float out[3] = {};  // [esp+0x40]
+        int extra[5] = {};  // [esp+0x4c]
+        int hit = 0;        // [esp+0xc]
+        fn_49fc60(g_node_5d20fc, at<int>(c4, 0x9c), at<int>(c4, 0x10), h, &at<float>(o, 0x20), tgt, v, out, extra, &hit, 3);
+        if (fn_43e730(p, out) == 0) {
+            state_24_random_advance_433ee0(p);
+            return;
+        }
+        at<int>(p, 0xf8) = 3;
+        return;
+    }
+    case 3:
+        at<int>(p, 0x60) = 1;
+        at<int>(p, 0x64) = 1;
+        if (!(at<uint32_t>(p, 0x58) & 0x10000)) {
+            state_24_random_advance_433ee0(p);
+            return;
+        }
+        break;
+    case 4: {
+        const uint32_t f = at<uint32_t>(p, 0x58);
+        if (f & 0x200) {
+            if (!(f & 0x10000)) {
+                void* o = at<void*>(p, 0x2c);
+                at<int>(at<void*>(o, 0xc4), 0x50) = at<int>(o, 0xb8);
+                state_24_random_advance_433ee0(p);
+                return;
+            }
+            break;
+        }
+        void* cell = find_entry_containing_point_488dc0(g_node_5d20fc, &at<uint8_t>(at<void*>(p, 0x2c), 0x20));
+        if (!cell) {
+            state_24_random_advance_433ee0(p);
+            return;
+        }
+        void* arr[5] = {};
+        uint32_t cnt = list_collect_others_48d7c0(g_node_5d20fc, cell, arr, 5);
+        if (cnt != 0) {
+            if (cnt > 5) cnt = 5;
+            cell = arr[static_cast<uint32_t>(crt_rand_54e0bf()) % cnt];
+        }
+        float pt[3] = {};
+        if (random_point_in_rect_4a5930(cell, pt) != 1) {
+            target_stop_43e890(p);
+            at<int>(p, 0x60) = 1;
+            at<int>(p, 0x64) = 1;
+            return;
+        }
+        at<uint32_t>(p, 0x58) |= 0x200u;
+        fn_43e730(p, pt);
+        at<int>(p, 0x60) = 1;
+        at<int>(p, 0x64) = 1;
+        void* o = at<void*>(p, 0x2c);
+        const float a4 = at<float>(o, 0xa4);
+        at<float>(at<void*>(o, 0xc4), 0x50) = (a4 + a4) + g_float_one;
+        return;
+    }
+    case 5:
+        target_stop_43e890(p);
+        at<int>(p, 0x60) = 3;
+        at<int>(p, 0x64) = 3;
+        return;
+    case 6:
+        target_stop_43e890(p);
+        at<int>(p, 0x60) = 8;
+        at<int>(p, 0x64) = 8;
+        return;
+    default:
+        return;
+    }
+    // Fälle 3 und 4 bei gesetztem Bit 0x10000
+    if (at<uint32_t>(p, 0x5c) & 0x1000) state_24_random_advance_433ee0(p);
+}
+RE_HOOK(0x4382f0, state_f8_step_away_4382f0, "83 ec 54 53 56 8b 74 24 60");
+
+// Höchsten Eintrag der Liste p (list_max_f14_439320) holen; bei neuer Art (+0xc != +0x38) Zustand zurücksetzen
+// (+0xf8 = 1, Bits in +0x58/+0x5c, Werte im Objekt +0x2c->+0xc4), dann nach Art (0 bis 0x2c) den Handler aufrufen und die
+// Art nach +0x38 übernehmen. Das dritte Argument wird nicht gelesen.
+// FUNCTION: STTA 0x435240
+void __cdecl fn_435240(void* p, void* a2, void*) {
+    void* q = list_max_f14_439320(p);
+    if (!q) return;
+    if (at<int>(q, 0xc) != at<int>(p, 0x38)) {
+        if (!(at<uint32_t>(p, 0x5c) & 0x20)) at<uint32_t>(p, 0x5c) &= ~8u;
+        const uint32_t f58 = at<uint32_t>(p, 0x58);
+        at<int>(p, 0xf8) = 1;
+        at<uint32_t>(p, 0x5c) &= 0xffffffafu;
+        at<uint32_t>(p, 0x58) = (f58 & 0xffff55fbu) | 0x40000000u;
+        at<int>(p, 0xb4) = 0;
+        void* o = at<void*>(p, 0x2c);
+        at<int>(at<void*>(o, 0xc4), 0x50) = at<int>(o, 0xb8);
+        o = at<void*>(p, 0x2c);
+        at<float>(at<void*>(o, 0xc4), 0x44) = at<float>(o, 0x90) * g_float_55c4a0;
+        o = at<void*>(p, 0x2c);
+        at<int>(at<void*>(o, 0xc4), 0x48) = at<int>(o, 0xc0);
+        o = at<void*>(p, 0x2c);
+        at<int>(at<void*>(o, 0xc4), 0x84) = at<int>(o, 0xac);
+    }
+    switch (at<uint32_t>(q, 0xc)) {
+    case 0: pursue_done_435770(p, q); break;
+    case 2: set_state_1_stop_435810(p); break;
+    case 3: {
+        void* r = find_in_slots_4394b0(p, at<int>(q, 8));
+        if (r) fn_435830(p, ptr_to_int(a2), at<int>(r, 0x18), q);
+        break;
+    }
+    case 4: target_pick_loop_flag800_435b80(p); break;
+    case 6: {
+        void* t = dc_target_validate_43d6b0(p, 1);
+        if (t) {
+            approach_target_435c10(p, q, t);
+        } else {
+            list_delete_wrapped_4392a0(q);
+        }
+        break;
+    }
+    case 7: {
+        void* t = dc_target_validate_43d6b0(p, 1);
+        if (t) {
+            face_entity_435cc0(p, t);
+        } else {
+            list_delete_wrapped_4392a0(q);
+        }
+        break;
+    }
+    case 8: {
+        void* t = dc_target_validate_43d6b0(p, 1);
+        if (t) {
+            approach_or_wander_435e00(p, t);
+        } else {
+            list_delete_wrapped_4392a0(q);
+        }
+        break;
+    }
+    case 9: target_state_step_4361e0(p, q); break;
+    case 0xa: react_436800(p, a2); break;
+    case 0xb: pick_or_follow_436930(p, q); break;
+    case 0xc: pursue_4369f0(p, q); break;
+    case 0xd: ambush_attack_436b20(p, q); break;
+    case 0xe: ambush_goal_436c60(p, q); break;
+    case 0xf: state_set_1_then_group_436d50(p); break;
+    case 0x10: acquire_target_436d80(p); break;  // Original übergibt a2 zusätzlich, 0x436d80 liest es nicht
+    case 0x11: seek_target_436e90(p); break;
+    case 0x12: follow_path_437030(p, q); break;
+    case 0x13: follow_waypoint_4375c0(p, q); break;
+    case 0x14:
+        // LEA EAX,[EDI+0x1c] / TEST EAX,EAX
+        if (reinterpret_cast<uintptr_t>(q) + 0x1c != 0) follow_node_437790(p, q, as_ptr(at<int>(q, 0x1c)));
+        break;
+    case 0x15: goal_reached_437920(p, 0); break;
+    case 0x16: goal_reached_437920(p, 1); break;
+    case 0x17: target_pick_loop_437a00(p); break;
+    case 0x18: fields60_64_set_437a70(p); break;  // Original übergibt q zusätzlich
+    case 0x19: state_f8_step_437a80(p); break;    // Original übergibt q zusätzlich
+    case 0x1a: follow_entity_437af0(p, q, at<int>(q, 0x1c)); break;
+    case 0x1b: state_f8_ambush_437c80(p, q, &at<uint8_t>(q, 0x1c)); break;
+    case 0x1c: follow_target_e8_437d50(p, ptr_to_int(q), at<int>(q, 0x1c)); break;
+    case 0x1d: follow_target_30_437e80(p, q); break;
+    case 0x1e: state_enter_f8_438020(p); break;  // Original übergibt q zusätzlich
+    case 0x1f: ambush_target_4380d0(p, q); break;
+    case 0x20: set_state_f_stop_438170(p); break;
+    case 0x21: state_by_f8_stop_438190(p); break;
+    case 0x22: stand_ambush_point_438210(p, q); break;
+    case 0x23: state_4_stop_or_flag_4382a0(p); break;
+    case 0x24: state_f8_step_away_4382f0(p); break;
+    case 0x25: chase_to_point_438740(p); break;
+    case 0x26: follow_target_fc_438810(p, q); break;
+    case 0x27: mode_select_438990(p); break;
+    case 0x28: check_stop_or_chase_438a90(p, q); break;
+    case 0x29: path_node_advance_438b00(p, q); break;
+    case 0x2a: wander_438d90(p, q); break;
+    case 0x2b: node_walk_state_438e40(p, q, &at<int>(q, 0x1c)); break;
+    case 0x2c: move_to_point_4390a0(p, q, &at<float>(q, 0x1c)); break;
+    default: break;
+    }
+    at<int>(p, 0x38) = at<int>(q, 0xc);
+}
+RE_HOOK(0x435240, fn_435240, "56 8b 74 24 08 57 56");
+
+// Bughole oder Käfig anlegen, falls +0x34 noch leer: Ausrichtung aus Bodennormale und Richtung (+0x58/+0x5c), bei Bit
+// 0x4000 in +0x18 Begleitobjekt per Nachricht 0x113 erzeugen, Modell je nach Bits 0x2000000 bis 0x10000000 laden (die
+// beiden letzten Varianten mit Netzobjekt +0x28), Objekt +0x34 erzeugen, Spuren "bugholeopen"/"close" (+0x44/+0x48) mit
+// Rückruf 0x439550 verknüpfen, +0x3c = 0x43c870(p).
+// FUNCTION: STTA 0x43c3a0
+int __cdecl fn_43c3a0(void* p, float scale) {
+    const float up[3] = {0.0f, 0.0f, 1.0f};
+    if (at<int>(p, 0x34) != 0) return at<int>(p, 0x34);
+    float nrm[3] = {};  // [esp+0xb4], von 0x543f60 geschrieben
+    grid_tri_vec3_543f60(global_5b7f14_get(), &at<float>(at<void*>(p, 0), 0x20), nrm);
+    grid_tri_height_544540(global_5b7f14_get(), &at<float>(at<void*>(p, 0), 0x20));
+    float q[4];
+    // FCOMP/TEST AH,0x41: nur bei z echt größer als g_volume_min (nicht NaN) die Drehung aus den Vektoren.
+    if (nrm[2] > g_volume_min) {
+        quat_from_vectors_53c310(up, nrm, q);
+    } else {
+        q[0] = 0.0f;
+        q[1] = 0.0f;
+        q[2] = 0.0f;
+        q[3] = 1.0f;
+    }
+    const float sum =
+        static_cast<float>(fpu_atan2(-at<float>(p, 0x58), at<float>(p, 0x5c)) + static_cast<double>(g_float_55c338));
+    const float ang = sum * x7_const_55c308;
+    float rot[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    rot[2] = static_cast<float>(fpu_sin(ang));
+    rot[3] = static_cast<float>(fpu_cos(ang));
+    float q2[4];
+    quat_mul_53cef0(q, rot, q2);
+    if (at<uint32_t>(p, 0x18) & 0x4000) {
+        void* o = at<void*>(p, 0);
+        uint32_t msg[16] = {};  // Stapel ab esp+0x54; Wörter 5 bis 7 und 15 sind im Original nicht gesetzt
+        msg[0] = 0x19;
+        msg[1] = at<uint32_t>(o, 0x14);
+        msg[2] = std::bit_cast<uint32_t>(at<float>(p, 0x58) * g_scale_55c568 + at<float>(o, 0x20));
+        msg[3] = std::bit_cast<uint32_t>(at<float>(p, 0x5c) * g_scale_55c568 + at<float>(o, 0x24));
+        msg[4] = std::bit_cast<uint32_t>(at<float>(p, 0x60) * g_scale_55c568 + at<float>(o, 0x28));
+        msg[8] = 0;
+        msg[9] = 0;
+        msg[10] = 1;
+        msg[11] = at<uint32_t>(p, 0x58);
+        msg[12] = at<uint32_t>(p, 0x5c);
+        msg[13] = at<uint32_t>(p, 0x60);
+        msg[14] = 2;
+        const int r = input_dispatch(global_5b7ec4_get(), 0x113, msg, nullptr);
+        if (r != 0) {
+            void* ro = as_ptr(r);
+            input_dispatch(at<int>(ro, 0xcc), 0x34d, ro, nullptr);
+            input_dispatch(at<int>(ro, 0xcc), 0x31a, as_ptr(6), nullptr);
+            input_dispatch(at<int>(ro, 0xcc), 0x316, as_ptr(at<int>(at<void*>(p, 0), 0x10)), &at<uint8_t>(p, 0x98));
+            at<int>(p, 0x1f8) = at<int>(ro, 0x10);
+        }
+    }
+    void* o = at<void*>(p, 0);
+    const float s = scale + g_float_one;
+    float t[8];  // Position, Drehung, 1.0
+    t[0] = at<float>(o, 0x20);
+    t[1] = at<float>(o, 0x24);
+    t[2] = at<float>(o, 0x28);
+    t[3] = q2[0];
+    t[4] = q2[1];
+    t[5] = q2[2];
+    t[6] = q2[3];
+    t[7] = 1.0f;
+    const uint32_t flags = at<uint32_t>(p, 0x18);
+    int h = 0;  // [esp+0xc], vom Laden geschrieben
+    if (flags & 0x2000000) {
+        file_load_dispatch_wrapper_545d20(s_Export_Pows_c2m7bugcage_pdo_5644e0, display_get(), &h, std::bit_cast<uint32_t>(s));
+    } else if (flags & 0x4000000) {
+        file_load_dispatch_wrapper_545d20(s_Export_Pows_c2m7hoppercage_pdo_5644c0, display_get(), &h,
+                                          std::bit_cast<uint32_t>(s));
+    } else if (flags & 0x8000000) {
+        file_load_dispatch_wrapper_545d20(s_Export_Pows_c1m1_simbughole_pdo_5644a0, display_get(), &h,
+                                          std::bit_cast<uint32_t>(s));
+    } else if (flags & 0x10000000) {
+        file_load_dispatch_wrapper_545d20(s_Export_Pows_c3m5queenbughole_pdo_56447c, display_get(), &h,
+                                          std::bit_cast<uint32_t>(s * const_55c514));
+        void* n = net_object_add_489930(g_node_5d20fc, &at<uint8_t>(at<void*>(p, 0), 0x20), s * g_float_55c564, s_BUG_563788);
+        at<void*>(p, 0x28) = n;
+        if (n) tree_rebuild_4897a0(g_node_5d20fc);
+    } else {
+        file_load_dispatch_wrapper_545d20(s_Export_Pows_dynamicbughole_pow_56445c, display_get(), &h,
+                                          std::bit_cast<uint32_t>(s));
+        void* n = net_object_add_489930(g_node_5d20fc, &at<uint8_t>(at<void*>(p, 0), 0x20), s * g_float_55c4b0, s_BUG_563788);
+        at<void*>(p, 0x28) = n;
+        if (n) tree_rebuild_4897a0(g_node_5d20fc);
+    }
+    at<void*>(p, 0x34) = dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, t, 0);
+    const char* const* names = &g_ptr_bugholeopen_563b38;
+    for (int i = 0; i < 2; ++i) at<int>(p, 0x44 + 4 * i) = spw_find_trace_by_name_5401a0(at<void*>(p, 0x34), names[i]);
+    void* node = list_take_first_14_497330(send_122_49ab00());
+    if (node) {
+        at<int>(node, 8) = at<int>(p, 0x34);
+        list_push_back(&at<uint8_t>(at<void*>(p, 0), 0x30), node);
+    }
+    int ctx[2] = {ptr_to_int(p), 0};
+    for (int i = 0; i < 2; ++i) {
+        ctx[1] = i;
+        event_insert_type_field_5421a0(at<void*>(p, 0x34), 0, at<int>(p, 0x44 + 4 * i), 0x439550, ctx);
+    }
+    ctx[1] = 3;
+    event_insert_scaled_542160(at<void*>(p, 0x34), 26.0f, 0, at<int>(p, 0x44), 0x439550, ctx);
+    at<int>(p, 0x3c) = query_541970_ctx1_43c870(p);
+    return object_sample_rgb_4970c0(at<void*>(p, 0x34));
+}
+RE_HOOK(0x43c3a0, fn_43c3a0, "81 ec b8 00 00 00 55 56");

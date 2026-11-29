@@ -5060,3 +5060,108 @@ int __cdecl fn_4a5280(uint8_t* src, uint8_t* dst, float amount, const float* pos
     return input_dispatch(at<int>(dst, 0xcc), 0x219, at<int>(src, 0x10), reinterpret_cast<int>(&m.val_a));
 }
 RE_HOOK(0x4a5280, fn_4a5280, "83 ec 74 56 57 8b bc 24 84 00 00 00");
+
+// ---- Welle 17, Paket w17_3 (Adressen 0x4axxxx): Platoon-Datei schreiben ---------------------------------------------------
+namespace {
+auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
+auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
+auto* const crt_fprintf = re::orig<int __cdecl(void*, const char*, ...)>(0x54e502);
+auto* const crt_time = re::orig<int __cdecl(int*)>(0x54d80d);
+auto* const crt_ctime_54d7f4 = re::orig<char* __cdecl(const int*)>(0x54d7f4);
+auto* const guid_to_string_403970 = re::orig<char* __cdecl(void*)>(0x403970);
+auto* const file_append_checksum = re::orig<int32_t __cdecl(const char*)>(0x403470);
+auto* const unit_type_entry = re::orig<char** __cdecl(int)>(0x49b770);
+
+void copy_bytes(char* dst, uint32_t src, int n) {
+    for (int k = 0; k < n; ++k) dst[k] = reinterpret_cast<const char*>(src)[k];
+}
+}  // namespace
+
+// Platoon in die Datei path schreiben (Modus 0x56dc60): leere Namen pl+0x10/+0x50/+0x90 melden und durch die Vorgaben 0x56d474,
+// 0x56d7b4, 0x56d460 ersetzen; Kopf mit Zeit (ctime), [GUID] aus 0x55c830, [Platoon] mit Namen, +0xd4, +0xd0, Level +0xd8 und
+// +0x158. Dann 57 Einheiten aus pl+0x164: leer, Bit 2 von +0x44 oder ohne Namen nur "Unit%d=", sonst +0x44 auf 0x21a maskieren,
+// bei den Plätzen 54 bis 56 ohne +0x48 diesen aus 0x4aeab0 + 0x74 setzen, Typnamen der sieben Kennungen (0x49b770, -1 ergibt
+// 0x56da1c, Prüfungen gegen 0x56da1c wie im Original) und alle Werte schreiben. [UPGRADES] mit allen Typen, deren Eintrag in
+// pl+0x248 1 ist, [END], schließen, Prüfsumme anhängen (0x403470) und melden; Rückgabe das Ergebnis der Meldung.
+// FUNCTION: STTA 0x4afa00
+int __cdecl fn_4afa00(int pl, void* path_v) {
+    const char* const path = static_cast<const char*>(path_v);
+    void* const f = crt_fopen(path, str_at(0x56dc60));
+    if (!f) reinterpret_cast<void(__cdecl*)(const char*, ...)>(bt_fatal)(str_at(0x56dc2c), path);
+    char* const save = reinterpret_cast<char*>(pl + 0x10);
+    if (!save[0]) {
+        bt_fatal(str_at(0x56dc14));
+        copy_bytes(save, 0x56d474, 7);
+    }
+    char* const lt = reinterpret_cast<char*>(pl + 0x50);
+    if (!lt[0]) {
+        bt_fatal(str_at(0x56dbf4));
+        copy_bytes(lt, 0x56d7b4, 7);
+    }
+    char* const plat = reinterpret_cast<char*>(pl + 0x90);
+    if (!plat[0]) {
+        bt_fatal(str_at(0x56dbd8));
+        copy_bytes(plat, 0x56d460, 9);
+    }
+    int now;
+    crt_time(&now);
+    crt_fprintf(f, str_at(0x56dbd0));
+    crt_fprintf(f, str_at(0x56db6c));
+    crt_fprintf(f, str_at(0x56db44));
+    crt_fprintf(f, str_at(0x56db24), crt_ctime_54d7f4(&now));
+    crt_fprintf(f, str_at(0x56dac0));
+    crt_fprintf(f, str_at(0x56dab4), save);
+    crt_fprintf(f, str_at(0x56daac));
+    crt_fprintf(f, str_at(0x56daa0), guid_to_string_403970(reinterpret_cast<void*>(0x55c830)));
+    crt_fprintf(f, str_at(0x56da94));
+    crt_fprintf(f, str_at(0x56da84), lt);
+    crt_fprintf(f, str_at(0x56da70), plat);
+    crt_fprintf(f, str_at(0x56da64), at<int>(pl, 0xd4));
+    crt_fprintf(f, str_at(0x56da54), at<int>(pl, 0xd0));
+    crt_fprintf(f, str_at(0x56da40), reinterpret_cast<char*>(pl + 0xd8));
+    crt_fprintf(f, str_at(0x56da38), at<int>(pl, 0x158));
+
+    const char* const none = str_at(0x56da1c);
+    for (int i = 0; i < 0x39; ++i) {
+        uint8_t* const u = at<uint8_t*>(pl, 0x164 + 4 * i);
+        if (!u || (at<uint8_t>(u, 0x44) & 4) || !u[0]) {
+            crt_fprintf(f, str_at(0x56d968), i);
+            continue;
+        }
+        if (!u[0]) bt_fatal(str_at(0x56da24));  // im Original nach derselben Prüfung, nie erreicht
+        at<uint32_t>(u, 0x44) &= 0x21a;
+        if (i >= 0x36 && i <= 0x38 && at<int>(u, 0x48) == -1) {
+            at<int>(u, 0x48) = table_592488_field4_of_84_4aeab0(reinterpret_cast<int>(u)) + 0x74;
+        }
+        auto type_name = [&](int off) { return at<int>(u, off) != -1 ? *unit_type_entry(at<int>(u, off)) : none; };
+        const char* const n48 = type_name(0x48);
+        const char* const n4c = type_name(0x4c);
+        const char* const n50 = type_name(0x50);
+        const char* const n88 = type_name(0x88);
+        const char* const n8c = type_name(0x8c);
+        const char* const n90 = type_name(0x90);
+        const char* const n94 = type_name(0x94);
+        if (strcmpi_crt(n48, none) == 0 && strcmpi_crt(n4c, none) == 0 && strcmpi_crt(n50, none) == 0) bt_fatal(str_at(0x56d9f4));
+        if (strcmpi_crt(n48, none) == 0) bt_fatal(str_at(0x56d9d8));
+        crt_fprintf(f, str_at(0x56d974), i, reinterpret_cast<const char*>(u), at<uint32_t>(u, 0x44),
+                    static_cast<double>(at<float>(u, 0x5c)), static_cast<double>(at<float>(u, 0x60)),
+                    static_cast<double>(at<float>(u, 0x64)), static_cast<double>(at<float>(u, 0x68)),
+                    static_cast<double>(at<float>(u, 0x6c)), static_cast<double>(at<float>(u, 0x70)),
+                    static_cast<double>(at<float>(u, 0x74)), at<int>(u, 0x54), at<int>(u, 0x78), at<int>(u, 0x7c),
+                    at<int>(u, 0x80), at<int>(u, 0x84), n48, n4c, n50, n88, n8c, n90, n94, at<int>(u, 0x98), at<int>(u, 0x9c),
+                    at<int>(u, 0xa0), at<int>(u, 0xa4), at<int>(u, 0xa8), at<int>(u, 0xac), at<int>(u, 0xb0), at<int>(u, 0xb4));
+    }
+
+    crt_fprintf(f, str_at(0x56d95c));
+    int n = 0;
+    for (int k = 0; k < 0xd6; ++k) {
+        if (at<int>(pl, 0x248 + 4 * k) == 1) {
+            const int idx = n++;
+            crt_fprintf(f, str_at(0x56d950), idx, *unit_type_entry(k));
+        }
+    }
+    crt_fprintf(f, str_at(0x56d948));
+    crt_fclose(f);
+    return bt_log(str_at(0x56d910), path, file_append_checksum(path));
+}
+RE_HOOK(0x4afa00, fn_4afa00, "55 8b ec 83 e4 f8 83 ec 24");
