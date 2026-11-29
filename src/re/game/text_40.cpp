@@ -2386,3 +2386,403 @@ int __cdecl lights_place_409500(void* p, const float* pos, const float* dir, int
     return 1;
 }
 RE_HOOK(0x409500, lights_place_409500, "8b 44 24 10 81 ec 8c 00 00 00");
+
+// ---- Welle 17, Paket 0
+namespace {
+auto* const table280_bit7_533480 = re::orig<int __cdecl(void*, uint32_t)>(0x533480);
+auto* const table_280_not_284_5334d0 = re::orig<int __cdecl(void*, uint32_t)>(0x5334d0);
+auto* const table_284_not_280_5334a0 = re::orig<int __cdecl(void*, uint32_t)>(0x5334a0);
+auto* const shift_down_533860 = re::orig<int __cdecl(void*)>(0x533860);
+auto* const ctrl_down_533890 = re::orig<int __cdecl(void*)>(0x533890);
+auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
+auto* const crt_memmove_54dd80 = re::orig<void* __cdecl(void*, const void*, size_t)>(0x54dd80);
+auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);
+const float& g_float_55c328 = re::global<const float>(0x55c328);
+const float& g_float_55c330 = re::global<const float>(0x55c330);
+const float& g_float_55c334 = re::global<const float>(0x55c334);
+const float& g_float_55c338 = re::global<const float>(0x55c338);
+const float& g_float_55c33c = re::global<const float>(0x55c33c);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& const_55c34c = re::global<const float>(0x55c34c);
+const float& g_float_55c364 = re::global<const float>(0x55c364);
+const float& g_float_55c368 = re::global<const float>(0x55c368);
+const float& g_float_55c36c = re::global<const float>(0x55c36c);
+const float& g_float_55c370 = re::global<const float>(0x55c370);
+const float& g_float_55c374 = re::global<const float>(0x55c374);
+int text_len(const char* s) { return static_cast<int>(strlen(s)); }
+int float_bits(float f) {
+    int v;
+    memcpy(&v, &f, 4);
+    return v;
+}
+}  // namespace
+
+// Texteingabefeld, Zustand q = *(p+0x2c)+8: Scancodes 0 bis 0xff des Eingabegeräts mit Maske 2 auswerten. Eine gehaltene
+// Taste (+0x320) wiederholt sich nach g_float_55c328 Sekunden (Zeit +0x10). Enter (0x1c/0x9c) und Esc (1) senden 0x8ab bzw.
+// 0x8a5/0x8ac; Pfeile, Pos1, Ende, Rücktaste (0xe) und Entf bewegen Cursor +0x324 und Anker +0x328 im Text +0x14 (Grenze
+// +0x32c, Shift hält den Anker); sonst Zeichen aus der Tabelle 0x407010 einfügen (nicht mit Strg). Rückgabe 1.
+// FUNCTION: STTA 0x406ac0
+int __cdecl text_field_keys_406ac0(uint8_t* p, int, int a3) {
+    void* const dev = as_ptr(input_device_find_by_mask_5337b0(2, 0));
+    uint8_t* const q = at<uint8_t*>(at<void*>(p, 0x2c), 8);
+    int repeat = 0;
+    if (table280_bit7_533480(dev, at<uint8_t>(q, 0x320)) == 0) {
+        at<int>(q, 0x320) = 0;
+    } else {
+        const float t = frame_seconds_get() + at<float>(q, 0x10);
+        at<float>(q, 0x10) = t;
+        if (t > g_float_55c328) {
+            repeat = 1;
+            at<int>(q, 0x10) = 0;
+        }
+    }
+    char* const text = reinterpret_cast<char*>(q + 0x14);
+    int& cur = at<int>(q, 0x324);
+    int& sel = at<int>(q, 0x328);
+    for (int i = 0; i < 0x100; ++i) {
+        at<int>(q, 0x31c) = 0;
+        at<int>(q, 0x318) = 0;
+        if (repeat == 1) {
+            repeat = 0;
+            at<int>(q, 0x31c) = at<int>(q, 0x320);
+        }
+        if (table_280_not_284_5334d0(dev, i) && i != at<int>(q, 0x320)) {
+            at<int>(q, 0x31c) = i;
+            at<uint32_t>(q, 0x10) = 0xbe99999a;  // -0.3f
+            at<int>(q, 0x320) = i;
+            repeat = 0;
+        }
+        if (table_284_not_280_5334a0(dev, i) && i != at<int>(q, 0x320)) {
+            at<int>(q, 0x318) = i;
+            at<int>(q, 0x10) = 0;
+            at<int>(q, 0x320) = 0;
+            repeat = 0;
+        }
+        const int key = at<int>(q, 0x31c);
+        if (key == 0) continue;
+        if (key == 0x1c || key == 0x9c) {
+            at<int>(q, 0x330) = 1;
+            input_dispatch(at<int>(p, 0x14), 0x8ab, as_ptr(a3), nullptr);
+            message_deliver_814_404300(1);
+        }
+        if (key == 1) {
+            input_dispatch(reinterpret_cast<int>(p), 0x8a5, q + 0x214, nullptr);
+            at<int>(q, 0x334) = key;
+            input_dispatch(at<int>(p, 0x14), 0x8ac, as_ptr(a3), nullptr);
+            message_deliver_814_404300(key);
+        } else {
+            if ((key == 0xcb || key == 0x4b) && cur != 0) {
+                --cur;
+                if (!shift_down_533860(dev)) sel = cur;
+            }
+            if (key == 0xcd || key == 0x4d) {
+                const int c = cur;
+                if (c < text_len(text) && c < at<int>(q, 0x32c)) {
+                    cur = c + 1;
+                    if (!shift_down_533860(dev)) sel = cur;
+                }
+            }
+            if (key == 0xc7 || key == 0x47) {
+                cur = 0;
+                if (!shift_down_533860(dev)) sel = 0;
+            }
+            if (key == 0xcf || key == 0x4f) {
+                const int len = text_len(text);
+                const int max = at<int>(q, 0x32c);
+                cur = len;
+                if (len > max) cur = max;
+                if (!shift_down_533860(dev)) sel = cur;
+            }
+            if (key == 0xe) {
+                const int c = cur;
+                const int s = sel;
+                if (c != s) {
+                    if (c <= text_len(text)) {
+                        const int lo = c < s ? c : s;
+                        const int hi = c > s ? c : s;
+                        crt_memmove_54dd80(text + lo, text + hi, static_cast<size_t>(text_len(text) + 1 - hi));
+                        const int m = cur < sel ? cur : sel;
+                        cur = m;
+                        sel = m;
+                    }
+                } else if (c != 0) {
+                    if (c < text_len(text))
+                        crt_memmove_54dd80(text + c - 1, text + c, static_cast<size_t>(text_len(text) + 1 - c));
+                    else
+                        text[c - 1] = 0;
+                    const int v = cur - 1;
+                    cur = v;
+                    sel = v;
+                }
+            } else if (key == 0xd3 || key == 0x53) {
+                const int c = cur;
+                if (c <= text_len(text)) {
+                    const int s = sel;
+                    const int lo = c < s ? c : s;
+                    int hi = c > s ? c : s;
+                    if (c == s) ++hi;
+                    crt_memmove_54dd80(text + lo, text + hi, static_cast<size_t>(text_len(text) + 1 - hi));
+                    const int m = cur < sel ? cur : sel;
+                    cur = m;
+                    sel = m;
+                }
+            }
+        }
+        if (static_cast<uint8_t>(char_table_lookup_407010(static_cast<char>(key), 1)) == 0) continue;
+        if (static_cast<uint8_t>(char_table_lookup_407010(static_cast<char>(key), 0)) == 0) continue;
+        if (cur >= at<int>(q, 0x32c)) continue;
+        if (ctrl_down_533890(dev)) continue;
+        {
+            const int c = cur;
+            if (c != sel && c <= text_len(text)) {
+                const int lo = c < sel ? c : sel;
+                const int hi = c > sel ? c : sel;
+                crt_memmove_54dd80(text + lo, text + hi, static_cast<size_t>(text_len(text) + 1 - hi));
+                cur = lo;
+                sel = lo;
+            }
+        }
+        if (text_len(text) + 1 >= at<int>(q, 0x32c)) continue;
+        const int c = cur;
+        crt_memmove_54dd80(text + c + 1, text + c, static_cast<size_t>(text_len(text) + 1 - c));
+        const int up = shift_down_533860(dev) == 1 ? 1 : 0;
+        text[cur] = static_cast<char>(char_table_lookup_407010(static_cast<char>(key), up));
+        const int v = cur + 1;
+        cur = v;
+        sel = v;
+    }
+    return 1;
+}
+RE_HOOK(0x406ac0, text_field_keys_406ac0, "83 ec 14 53 55 56 57 6a 02");
+
+// 16 Einträge zu 0x20 Byte ab p[0xb] um das Objekt (Antwort auf 0x11a für p[2]) bewegen und ausblenden; solange p[1] == 0,
+// legt Zeit +0x34 über g_float_55c33c je Aufruf höchstens einen neuen an (Listeneintrag 0x538f00, Rückruf 0x408050).
+// Haupteintrag p[4] (Rückruf 0x408020) mit Größe p[8], die zwischen g_const_55c32c und g_float_55c330 pendelt (p[9]).
+// Ohne Objekt alles löschen, Rückgabe 0; p[1] == 1 und alle 16 frei: aufräumen.
+// FUNCTION: STTA 0x407ad0
+int __cdecl effect_slots20_update_407ad0(int* p) {
+    if (p[0] == 0) return 0;
+    sound_play_slot_plain_4f4870(0x193, p + 5);
+    const float dt = frame_seconds_avg();
+    const int owner = global_5b7ec4_get();
+    uint8_t* const obj = static_cast<uint8_t*>(as_ptr(input_dispatch(owner, 0x11a, as_ptr(p[2]), nullptr)));
+    auto slot = [p](uint32_t off) { return static_cast<uint8_t*>(as_ptr(p[0xb])) + off; };
+    if (!obj) {
+        if (p[4]) {
+            list_delete_safe(p[4]);
+            p[4] = 0;
+        }
+        for (uint32_t off = 0; off < 0x200; off += 0x20) {
+            if (at<int>(slot(off), 4)) {
+                list_delete_safe(at<int>(slot(off), 4));
+                at<int>(slot(off), 4) = 0;
+            }
+        }
+        p[0] = 0;
+        p[1] = 0;
+        return 0;
+    }
+    at<float>(p, 0x34) = dt + at<float>(p, 0x34);
+    int dead = 0;
+    uint32_t spawned = 0;
+    for (uint32_t off = 0; off < 0x200; off += 0x20) {
+        if (at<int>(slot(off), 0) == 1) {
+            at<float>(slot(off), 0x18) = (dt + dt) + at<float>(slot(off), 0x18);
+            at<float>(slot(off), 0x1c) = dt * g_float_55c344 + at<float>(slot(off), 0x1c);
+            const float cs = fpu_cos(at<float>(slot(off), 0x18)) * at<float>(obj, 0xa4);
+            const float sn = fpu_sin(at<float>(slot(off), 0x18)) * at<float>(obj, 0xa4);
+            const float h = at<float>(slot(off), 0x1c);
+            at<float>(slot(off), 0xc) = cs + at<float>(obj, 0x20);
+            at<float>(slot(off), 0x10) = sn + at<float>(obj, 0x24);
+            at<float>(slot(off), 0x14) = h + at<float>(obj, 0x28);
+            if (at<float>(slot(off), 0x1c) > g_float_55c340) at<int>(slot(off), 0) = 0;
+            // __ftol: Abschneiden über 64 Bit, die unteren 32 Bit ohne Vorzeichen verglichen
+            const uint32_t fade = static_cast<uint32_t>(static_cast<int64_t>(dt * g_volume_scale));
+            for (int k = 0; k < 4; ++k) {
+                uint8_t& b = at<uint8_t>(slot(off), 8 + k);
+                if (static_cast<uint32_t>(b) > fade) b =static_cast<uint8_t>(b - static_cast<uint8_t>(fade));
+            }
+        } else if (p[1] == 0 && spawned < 1 && at<float>(p, 0x34) > g_float_55c33c) {
+            at<int>(p, 0x34) = 0;
+            const int r = crt_rand_54e0bf() % 360;
+            at<float>(slot(off), 0x18) = static_cast<float>(r) * g_float_55c338 * g_float_55c334;
+            at<int>(slot(off), 0x1c) = 0;
+            const float cs = fpu_cos(at<float>(slot(off), 0x18)) * at<float>(obj, 0xa4);
+            const float sn = fpu_sin(at<float>(slot(off), 0x18)) * at<float>(obj, 0xa4);
+            at<float>(slot(off), 0xc) = cs + at<float>(obj, 0x20);
+            at<float>(slot(off), 0x10) = sn + at<float>(obj, 0x24);
+            at<float>(slot(off), 0x14) = at<float>(obj, 0x28);
+            at<uint8_t>(slot(off), 8) = 0x60;
+            at<uint8_t>(slot(off), 9) = 0x60;
+            at<uint8_t>(slot(off), 0xa) = 0xff;
+            at<uint8_t>(slot(off), 0xb) = 0xff;
+            const int loc[7] = {at<int>(slot(off), 0xc), at<int>(slot(off), 0x10), at<int>(slot(off), 0x14), 0, 0, 0,
+                                0x3f800000};
+            const int kind = p[0xa];
+            const int g = global_5b7f14_get();
+            at<void*>(slot(off), 4) =
+                list_d0_add_entry_538f00(g, kind, loc, 0x3e4ccccd, 0x3e4ccccd, 0x3f800000, nullptr, 0x100ac8);
+            if (at<void*>(slot(off), 4))
+                fields58_5c_set_538ee0(at<void*>(slot(off), 4), 0x408050, reinterpret_cast<int>(slot(off)));
+            at<int>(slot(off), 0) = 1;
+            ++spawned;
+        }
+        if (at<int>(slot(off), 0) == 0) {
+            if (at<int>(slot(off), 4)) {
+                list_delete_safe(at<int>(slot(off), 4));
+                at<int>(slot(off), 4) = 0;
+            }
+            ++dead;
+        }
+    }
+    if (p[1] == 1) {
+        if (dead == 0x10) {
+            if (p[4]) {
+                list_delete_safe(p[4]);
+                p[4] = 0;
+            }
+            p[0] = 0;
+            p[1] = 0;
+        }
+        return 1;
+    }
+    if (p[4] == 0) {
+        const int loc[7] = {p[5], p[6], p[7], 0, 0, 0, 0x3f800000};
+        const int kind = p[3];
+        const int g = global_5b7f14_get();
+        void* const n = list_d0_add_entry_538f00(g, kind, loc, p[8], p[8], 0x3f800000, nullptr, 0x100ac8);
+        p[4] = reinterpret_cast<int>(n);
+        if (n) {
+            at<uint32_t>(n, 0x48) = 0xffff00ff;
+            at<uint32_t>(as_ptr(p[4]), 0x4c) = 0xff00ffff;
+            at<uint32_t>(as_ptr(p[4]), 0x50) = 0xffffffff;
+            at<uint32_t>(as_ptr(p[4]), 0x54) = 0xffffff00;
+            fields58_5c_set_538ee0(as_ptr(p[4]), 0x408020, reinterpret_cast<int>(p));
+        }
+    }
+    if (p[9] != 0) {
+        const float v = (dt + dt) + at<float>(p, 0x20);
+        at<float>(p, 0x20) = v;
+        if (v > g_float_55c330) p[9] = 0;
+    } else {
+        const float v = at<float>(p, 0x20) - (dt + dt);
+        at<float>(p, 0x20) = v;
+        if (!(v >= g_const_55c32c)) p[9] = 1;
+    }
+    return 1;
+}
+RE_HOOK(0x407ad0, effect_slots20_update_407ad0, "83 ec 40 53 55 56 8b 74 24 50");
+
+// p[6] Einträge zu 0x28 Byte ab p[7]: aktive (Zustand 1) fliegen ballistisch von der Quelle p[2..4] weg (Zeit +8,
+// Geschwindigkeit +0xc..+0x14, Fall g_float_55c374) und folgen mit ihrem Listeneintrag +0x24; unter g_volume_min frei.
+// Solange p[1] == 0, je Aufruf höchstens zwei neue (Zufallsrichtung, Einträge 0x13 bei Bit 2 in +0x14 und 0x29). Optional
+// neue Quelle pos (z + g_float_55c35c). p[1] == 1 und alle frei: Feld p[7] freigeben. Rückgabe 1.
+// FUNCTION: STTA 0x409980
+int __cdecl effect_slots28_update_409980(int* p, const int* pos) {
+    const float dt = frame_seconds_avg();
+    if (p[0] == 0) return 1;
+    int dead = 0;
+    uint32_t spawned = 0;
+    if (pos) {
+        p[2] = pos[0];
+        p[3] = pos[1];
+        p[4] = pos[2];
+        at<float>(p, 0x10) = at<float>(p, 0x10) + g_float_55c35c;
+    }
+    auto slot = [p](uint32_t off) { return static_cast<uint8_t*>(as_ptr(p[7])) + off; };
+    uint32_t off = 0;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(p[6]); ++i, off += 0x28) {
+        if (at<int>(slot(off), 0) == 1) {
+            at<float>(slot(off), 8) = dt + at<float>(slot(off), 8);
+            uint8_t* e = slot(off);
+            at<float>(e, 0x18) = at<float>(e, 0xc) * at<float>(e, 8) + at<float>(p, 8);
+            e = slot(off);
+            at<float>(e, 0x1c) = at<float>(e, 0x10) * at<float>(e, 8) + at<float>(p, 0xc);
+            e = slot(off);
+            at<float>(e, 0x20) = (at<float>(e, 0x14) - at<float>(e, 8) * g_float_55c374) * at<float>(e, 8) + at<float>(p, 0x10);
+            e = slot(off);
+            if (!(at<float>(e, 0x20) >= g_volume_min)) {
+                if (at<int>(e, 0x24)) {
+                    list_delete_safe(at<int>(e, 0x24));
+                    at<int>(slot(off), 0x24) = 0;
+                }
+                at<int>(slot(off), 0) = 0;
+            } else if (at<int>(e, 0x24)) {
+                uint8_t* const n = at<uint8_t*>(e, 0x24);
+                at<int>(n, 0x14) = at<int>(e, 0x18);
+                at<int>(n, 0x18) = at<int>(e, 0x1c);
+                at<int>(n, 0x1c) = at<int>(e, 0x20);
+            }
+        } else if (p[1] == 0 && spawned < 2) {
+            at<int>(slot(off), 8) = 0;
+            at<int>(slot(off), 0x18) = p[2];
+            at<int>(slot(off), 0x1c) = p[3];
+            at<int>(slot(off), 0x20) = p[4];
+            at<uint8_t>(slot(off), 4) = 0xff;
+            at<uint8_t>(slot(off), 5) = 0xa0;
+            at<uint8_t>(slot(off), 6) = 0x80;
+            at<uint8_t>(slot(off), 7) = 0xff;
+            const float ang = static_cast<float>(crt_rand_54e0bf() % 360) * g_float_55c338 * g_float_55c334;
+            const float spd = static_cast<float>(crt_rand_54e0bf() % 60) * g_float_55c370 + const_55c34c;
+            at<float>(slot(off), 0xc) = fpu_cos(ang);
+            at<float>(slot(off), 0x10) = fpu_sin(ang);
+            at<uint32_t>(slot(off), 0x14) = 0x40000000;  // 2.0f
+            at<float>(slot(off), 0xc) = spd * at<float>(p, 0x20) * at<float>(slot(off), 0xc);
+            at<float>(slot(off), 0x10) = spd * at<float>(p, 0x20) * at<float>(slot(off), 0x10);
+            at<float>(slot(off), 0x14) = spd * at<float>(p, 0x20) * at<float>(slot(off), 0x14);
+            {
+                float& f = at<float>(slot(off), 0xc);
+                const int r = crt_rand_54e0bf() % 100;
+                f = static_cast<float>(r) * g_float_55c36c + f;
+            }
+            {
+                float& f = at<float>(slot(off), 0x10);
+                const int r = crt_rand_54e0bf() % 100;
+                f = static_cast<float>(r) * g_float_55c36c + f;
+            }
+            if (at<uint8_t>(p, 0x14) & 2) {
+                const int loc[7] = {p[2], p[3], p[4], 0, 0, 0, 0x3f800000};
+                const int kind = table_5bb148_int(0x13);
+                const int g = global_5b7f14_get();
+                list_d0_add_entry_538f00(g, kind, loc, 0x3f800000, 0x3f800000, 0x3f800000, nullptr, 0x180888);
+            }
+            if (at<int>(slot(off), 0x24) == 0) {
+                int loc[7];
+                const int r = crt_rand_54e0bf() % 360;
+                loc[4] = 0;
+                loc[5] = 0;
+                loc[6] = 0x3f800000;
+                loc[3] = float_bits(static_cast<float>(r) * g_float_55c368);
+                loc[0] = at<int>(slot(off), 0x18);
+                loc[1] = at<int>(slot(off), 0x1c);
+                loc[2] = at<int>(slot(off), 0x20);
+                const int r2 = crt_rand_54e0bf() % 1000;
+                const int size = float_bits((static_cast<float>(r2) * g_float_55c364 + x7_const_55c308) * g_float_55c360);
+                const int kind = table_5bb148_int(0x29);
+                const int g = global_5b7f14_get();
+                at<void*>(slot(off), 0x24) =
+                    list_d0_add_entry_538f00(g, kind, loc, size, size, 0x3f800000, &at<int>(slot(off), 4), 0x108208);
+            }
+            at<int>(slot(off), 0) = 1;
+            ++spawned;
+        }
+        if (at<int>(slot(off), 0) == 0) ++dead;
+    }
+    if (p[1] == 1 && dead == p[6] && p[7] != 0) {
+        off = 0;
+        for (uint32_t i = 0; i < static_cast<uint32_t>(p[6]); ++i, off += 0x28) {
+            if (at<int>(slot(off), 0x24)) {
+                list_delete_safe(at<int>(slot(off), 0x24));
+                at<int>(slot(off), 0x24) = 0;
+            }
+        }
+        heap_free(as_ptr(p[7]));
+        p[7] = 0;
+        p[0] = 0;
+        p[5] = 0;
+        p[6] = 0;
+        p[1] = 0;
+    }
+    return 1;
+}
+RE_HOOK(0x409980, effect_slots28_update_409980, "83 ec 48 53 55 56 57");

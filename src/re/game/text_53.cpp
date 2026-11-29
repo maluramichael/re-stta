@@ -6880,7 +6880,6 @@ auto* const workdir_restore = re::orig<void __cdecl()>(0x533d00);
 auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);
 auto* const fn_54f059 = re::orig<int __cdecl(char*, int, int)>(0x54f059);
 auto* const fn_55bacd = re::orig<char* __cdecl(char*)>(0x55bacd);
-auto* const fn_53a030 = re::orig<uint8_t* __cdecl(const char*, u32, u32)>(0x53a030);
 auto* const fn_53f2e0 = re::orig<int __cdecl(void*)>(0x53f2e0);
 auto* const sub_538550 = re::orig<int __cdecl(u32, u32, u32, u32, u32, u32, u32, u32)>(0x538550);
 auto* const fn_538a30 = re::orig<int __cdecl(int, int*, int, int, u32, u32, u32, u32)>(0x538a30);
@@ -7000,6 +6999,7 @@ float x87_scaled_add_noc(int w, float scale, float x) {
     return r;
 }
 }  // namespace
+uint8_t* __cdecl fn_53a030(const char* path, u32 owner, u32 with_text);  // nachgebaut weiter unten
 
 // Importthunk: springt über den IAT-Eintrag 0x55c21c nach ReleaseCapture.
 // FUNCTION: STTA 0x533b20
@@ -8545,3 +8545,257 @@ int __cdecl anim_track_sample_53f5d0(uint8_t* obj, u32* bone, const float* add, 
     return static_cast<int>(reinterpret_cast<uintptr_t>(rot));  // EAX bleibt bone+0x28 (quat_mul_53cef0 lässt EAX unberührt)
 }
 RE_HOOK(0x53f5d0, anim_track_sample_53f5d0, "55 8b ec 83 ec 24 8b 45 08");
+
+// ---- Welle 17, Paket 7
+
+namespace {
+auto& get_private_profile_int_a = re::global<UINT(__stdcall*)(const char*, const char*, INT, const char*)>(0x55c0a8);
+// Listen der Tessellierung 0x53db10: je Eintrag Zeiger auf Ecke und auf 4 Farb-Floats, dazu Farb- und Eckenspeicher.
+uint8_t& g_clip_list_a_863100 = re::global<uint8_t>(0x863100);
+uint8_t& g_clip_list_b_862900 = re::global<uint8_t>(0x862900);
+float& g_clip_colors_863900 = re::global<float>(0x863900);
+uint8_t& g_clip_verts_864920 = re::global<uint8_t>(0x864920);
+
+// SPPD_*-Name (Adresse des Strings) und Platz in der Treibertabelle von 0x5351e0, in der Reihenfolge der GetProcAddress-Aufrufe.
+struct SppdImport_w177 {
+    uint32_t name;
+    uint8_t slot;
+};
+constexpr SppdImport_w177 k_sppd_imports_w177[] = {
+    {0x5acf6c, 6},  {0x5acf60, 7},  {0x5acf50, 8},  {0x5acf3c, 9},  {0x5acf28, 10}, {0x5acf10, 11}, {0x5acefc, 12},
+    {0x5acee0, 13}, {0x5aced0, 14}, {0x5acec0, 15}, {0x5aceb4, 16}, {0x5acea4, 17}, {0x5ace94, 18}, {0x5ace84, 19},
+    {0x5ace74, 20}, {0x5ace64, 21}, {0x5ace50, 22}, {0x560254, 23}, {0x5ace38, 24}, {0x5ace2c, 25}, {0x5ace20, 26},
+    {0x5ace08, 27}, {0x5acdf4, 28}, {0x5acde0, 29}, {0x5acdcc, 30}, {0x5acdb8, 31}, {0x5acd94, 32}, {0x5acd74, 33},
+    {0x5acd58, 34}, {0x5acd3c, 35}, {0x5acd24, 53}, {0x5acd04, 60}, {0x5accf4, 57}, {0x5acce0, 58}, {0x5accc0, 59},
+    {0x5acca4, 54}, {0x5acc88, 55}, {0x5acc68, 56}, {0x5acc50, 36}, {0x5acc3c, 37}, {0x5acc2c, 61}, {0x5acc14, 62},
+    {0x5acc00, 63}, {0x5acbec, 64}, {0x5acbcc, 65}, {0x5acba8, 38}, {0x5acb8c, 39}, {0x5acb7c, 40}, {0x5acb64, 41},
+    {0x5acb4c, 42}, {0x5acb34, 43}, {0x5acb1c, 44}, {0x5acb04, 45}, {0x5acae8, 46}, {0x5acad0, 47}, {0x5acabc, 48},
+    {0x5acaa8, 49}, {0x5aca94, 50}, {0x5aca80, 51}, {0x5aca60, 52},
+};
+static_assert(sizeof(k_sppd_imports_w177) / sizeof(k_sppd_imports_w177[0]) == 60);
+
+int ptr_int_w177(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+
+// Eintrag der Listen von 0x53db10.
+struct ClipPair_w177 {
+    uint8_t* vert;
+    float* color;
+};
+}  // namespace
+
+// Anzeige über die Treiber-DLL dll anlegen: 60 SPPD_*-Funktionen per GetProcAddress in eine Tabelle aus 0x42 Zeigern holen
+// (Plätze 0 bis 5 bleiben 0), Speicherbedarf (SPPD_GetRequirements) und Startmodus (SPPD_GetDefaultMode, zwei Werte) abfragen,
+// Block aus Heap 0x869f18 und Referenzblock 0x537910 anlegen (fehlt einer, den anderen freigeben, 0), Tabelle in den Block
+// kopieren, Ansicht 0x535ab0 (Modus, SPPD_VPGet, SPPD_VPSet, Referenzblock) erzeugen, +0x70 = dll, zwei Einträge (0x534cd0
+// mit 0, 0x534d00 mit 0x80000000) einsortieren und SPPD_Create(ansicht, wnd) rufen. Rückgabe: die Ansicht, wenn Create 1
+// liefert, sonst 0.
+// FUNCTION: STTA 0x5351e0
+void* __cdecl display_create_5351e0(HWND wnd, HMODULE dll) {
+    void* table[0x42];
+    uint32_t mode[5];
+    for (const SppdImport_w177& e : k_sppd_imports_w177)
+        table[e.slot] = reinterpret_cast<void*>(GetProcAddress(dll, str_w161(e.name)));
+    for (int i = 0; i < 6; ++i) table[i] = nullptr;
+    const int size = reinterpret_cast<int(__cdecl*)()>(table[27])();
+    reinterpret_cast<void(__cdecl*)(uint32_t*)>(table[28])(mode);
+    void* block = heap_alloc(g_heap_869f18_w6, size);
+    void* ref = ref_block_new_537910(block, size);
+    if (!ref) {
+        if (block) heap_free(block);
+        return nullptr;
+    }
+    if (!block) {
+        heap_free(ref);
+        return nullptr;
+    }
+    memcpy(block, table, sizeof table);
+    uint8_t* view = static_cast<uint8_t*>(
+        view_create_535ab0(0, mode[0], mode[1], ptr_int_w177(table[25]), ptr_int_w177(table[26]), static_cast<int*>(ref)));
+    at<HMODULE>(view, 0x70) = dll;
+    void* first = sorted_entry_add_40_535b80(view, 0x534cd0, 0, 0);
+    void* second = sorted_entry_add_40_535b80(view, 0x534d00, static_cast<int>(0x80000000u), 0);
+    if (!first || !second) return nullptr;
+    const int r = reinterpret_cast<int(__cdecl*)(void*, HWND)>(table[6])(view, wnd);
+    return r == 1 ? view : nullptr;
+}
+RE_HOOK(0x5351e0, display_create_5351e0, "81 ec 1c 01 00 00 53");
+
+// Objektbeschreibung aus der INI-Datei (Pfad über 0x533c60 aus path) für owner laden. Treiberfunktion +0x88 von
+// [[owner+0x74]+8] vorher mit 0 aufrufen (Rückgabe merken), Arbeitsverzeichnis setzen, Block 0x539c10(owner) anlegen. Dann
+// Abschnitte nach Format 0x5ad034 (0, 1, ...): Text 0x5ad030 (Pfad über 0x533c60) und Zahl 0x5ad02c (Vorgabe -1) als Eintrag
+// 0x539d80. Danach Abschnitte nach Format 0x560c3c: Schlüssel 0x560c38 mit Name und zwei Zahlen ergibt einen Knoten 0x539e00,
+// je Schlüssel nach 0x5ad028 (0, 1, ...) einen Unterknoten 0x539e90 mit 12 Zahlen (+0x08..+0x2c, zwei ungenutzt, +0x30 =
+// Feld +8 des Eintrags 0x539d40 zur ersten Zahl oder 0) und bei with_text == 1 dem Namen nach +0x34. Zum Schluss Verzeichnis
+// zurück und die Treiberfunktion des Blockbesitzers mit dem gemerkten Wert. Rückgabe: der Block. Wie im Original wird der
+// Block am Ende auch dann gelesen, wenn 0x539c10 0 lieferte.
+// FUNCTION: STTA 0x53a030
+uint8_t* __cdecl fn_53a030(const char* path, u32 owner, u32 with_text) {
+    using DrvFn = u32(__cdecl*)(u32);
+    char sect[0x104];
+    char key[0x64];
+    char ini[0x105] = {};
+    char nm[0x40];
+    char val[0x104];
+    char line[0x400];
+    char text[0x40];
+    uint8_t* obj = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(owner));
+    const u32 saved = at<DrvFn>(at<uint8_t*>(at<uint8_t*>(obj, 0x74), 8), 0x88)(0);
+    working_dir_copy_533c60(ini, nullptr, ptr_int_w177(path));
+    copy_working_dir_533cd0();
+    set_working_directory(path);
+    uint8_t* const list = static_cast<uint8_t*>(block_with_two_lists_539c10(static_cast<int>(owner)));
+    const char* const def = str_w161(0x5b188c);
+    if (list) {
+        int i = 0;
+        crt_sprintf(sect, str_w161(0x5ad034), 0);
+        while (get_private_profile_string_a(sect, str_w161(0x5ad030), def, val, 0x104, ini)) {
+            const UINT value = get_private_profile_int_a(sect, str_w161(0x5ad02c), -1, ini);
+            char* const name = working_dir_copy_533c60(nullptr, nullptr, ptr_int_w177(val));
+            owner_entry_add_539d80(list, static_cast<int>(value), ptr_int_w177(name));
+            ++i;
+            crt_sprintf(sect, str_w161(0x5ad034), i);
+        }
+        int s = 0;
+        crt_sprintf(sect, str_w161(0x560c3c), 0);
+        while (get_private_profile_string_a(sect, str_w161(0x560c38), def, line, 0x400, ini)) {
+            int a = 0;
+            int b = 0;
+            if (crt_sscanf_54d6d9(line, str_w161(0x560c28), nm, &a, &b) != 3) break;
+            void* const node = named_node_add_539e00(list, nm, a, b);
+            if (!node) break;
+            int j = 0;
+            crt_sprintf(key, str_w161(0x5ad028), 0);
+            if (get_private_profile_string_a(sect, key, def, line, 0x400, ini)) {
+                for (;;) {
+                    int v[12] = {};
+                    if (crt_sscanf_54d6d9(line, str_w161(0x5acffc), text, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7],
+                                          &v[8], &v[9], &v[10], &v[11]) != 13)
+                        break;
+                    const int len = with_text == 1 ? static_cast<int>(strlen(text)) : 0;
+                    uint8_t* const n = static_cast<uint8_t*>(list_58_new_node_539e90(node, len));
+                    if (n) {
+                        at<int>(n, 0x08) = v[1];
+                        at<int>(n, 0x0c) = v[2];
+                        at<int>(n, 0x10) = v[3];
+                        at<int>(n, 0x14) = v[4];
+                        at<int>(n, 0x18) = v[5];
+                        at<int>(n, 0x20) = v[8];
+                        at<int>(n, 0x24) = v[9];
+                        at<int>(n, 0x28) = v[10];
+                        at<int>(n, 0x2c) = v[11];
+                        at<int>(n, 0x1c) = v[0];
+                        at<int>(n, 0x30) = 0;
+                        void* const f = list_c_find_c_539d40(list, v[0]);
+                        if (f) at<int>(n, 0x30) = at<int>(f, 8);
+                        if (with_text == 1) strcpy(reinterpret_cast<char*>(n + 0x34), text);
+                    }
+                    ++j;
+                    crt_sprintf(key, str_w161(0x5ad028), j);
+                    if (!get_private_profile_string_a(sect, key, def, line, 0x400, ini)) break;
+                }
+            }
+            ++s;
+            crt_sprintf(sect, str_w161(0x560c3c), s);
+        }
+    }
+    workdir_restore();
+    uint8_t* const own = at<uint8_t*>(list, 0);
+    at<DrvFn>(at<uint8_t*>(at<uint8_t*>(own, 0x74), 8), 0x88)(saved);
+    return list;
+}
+RE_HOOK(0x53a030, fn_53a030, "81 ec 3c 08 00 00 53 55 56");
+
+// Polygon (count Ecken ab verts, Abstand uv_count * 8 + 0x14: +4 Farbe RGBA, +8/+0xc/+0x10 Position, ab +0x14 uv_count
+// Paare) gegen die Kanten des Begrenzungspolygons boundary (planes Punkte, höchstens 10, sonst Fehler 0x5ad08c und 0)
+// beschneiden. Farben als Floats (Bytes 6, 5, 4 mal rgb_scale, Byte 7 mal alpha_scale), Ecken abwechselnd in den Listen
+// 0x863100/0x862900; neue Schnittecken in 0x864920, ihre Farben in 0x863900 (bei flags & 1 interpoliert, sonst die der
+// vorigen Ecke). Am Ende die Farben über 0x53c640 zurück in die Ecken packen. *count = neue Eckenzahl, Rückgabe: die Liste.
+// Innen heißt Abstand > g_volume_min (NaN zählt als außen).
+// FUNCTION: STTA 0x53db10
+void* __cdecl tessellate_clip_53db10(uint8_t* verts, int uv_count, uint32_t* count, float** boundary, uint32_t planes,
+                                     uint32_t flags, float rgb_scale, float alpha_scale) {
+    if (planes > 10) {
+        bt_fatal(str_w161(0x5ad08c), planes, 10);
+        return nullptr;
+    }
+    const int stride = uv_count * 8 + 0x14;
+    uint32_t n = *count;
+    ClipPair_w177* cur = reinterpret_cast<ClipPair_w177*>(&g_clip_list_a_863100);
+    ClipPair_w177* dst = reinterpret_cast<ClipPair_w177*>(&g_clip_list_b_862900);
+    float* color = &g_clip_colors_863900;
+    uint8_t* out = &g_clip_verts_864920;
+    uint8_t* v = verts;
+    for (uint32_t k = 0; k < n; ++k) {
+        cur[k].vert = v;
+        cur[k].color = color;
+        color[0] = static_cast<float>(v[6]) * rgb_scale;
+        color[1] = static_cast<float>(cur[k].vert[5]) * rgb_scale;
+        color[2] = static_cast<float>(cur[k].vert[4]) * rgb_scale;
+        color[3] = static_cast<float>(cur[k].vert[7]) * alpha_scale;
+        color += 4;
+        v += stride;
+    }
+    float edge[10][3];
+    for (uint32_t i = 0; i < planes; ++i) {
+        const float* a = boundary[i];
+        const float* b = boundary[i == 0 ? planes - 1 : i - 1];
+        edge[i][0] = a[0] - b[0];
+        edge[i][1] = a[1] - b[1];
+    }
+    for (uint32_t i = 0; i < planes; ++i) {
+        const float dx = edge[i][0];
+        const float dy = edge[i][1];
+        uint32_t m = 0;
+        ClipPair_w177* o = dst;
+        for (uint32_t j = 0; j < n; ++j) {
+            const ClipPair_w177 prev = cur[j == 0 ? n - 1 : j - 1];
+            const ClipPair_w177 c = cur[j];
+            const float* p = boundary[i == 0 ? planes - 1 : i - 1];
+            const float px = at<float>(prev.vert, 8);
+            const float py = at<float>(prev.vert, 0xc);
+            const float s1 = (py - p[1]) * dx - dy * (px - p[0]);
+            const float s2 = (at<float>(c.vert, 0xc) - py) * dx - dy * (at<float>(c.vert, 8) - px);
+            const int sel = ((s2 + s1) > g_volume_min ? 2 : 0) | (s1 > g_volume_min ? 1 : 0);
+            if (sel == 3) {
+                *o++ = c;
+                ++m;
+                continue;
+            }
+            if (sel == 0) continue;
+            o->vert = out;
+            o->color = color;
+            if (sel == 2) {
+                ++o;
+                ++m;
+                *o = c;
+            }
+            ++o;
+            ++m;
+            const float t = -(s1 / s2);
+            at<float>(out, 8) = (at<float>(c.vert, 8) - at<float>(prev.vert, 8)) * t + at<float>(prev.vert, 8);
+            at<float>(out, 0xc) = (at<float>(c.vert, 0xc) - at<float>(prev.vert, 0xc)) * t + at<float>(prev.vert, 0xc);
+            at<float>(out, 0x10) = (at<float>(c.vert, 0x10) - at<float>(prev.vert, 0x10)) * t + at<float>(prev.vert, 0x10);
+            if (flags & 1) {
+                for (int k = 0; k < 4; ++k) color[k] = (c.color[k] - prev.color[k]) * t + prev.color[k];
+            } else {
+                memcpy(color, prev.color, 16);
+            }
+            for (int k = 0; k < uv_count; ++k) {
+                const int off = 0x14 + k * 8;
+                at<float>(out, off) = (at<float>(c.vert, off) - at<float>(prev.vert, off)) * t + at<float>(prev.vert, off);
+                at<float>(out, off + 4) =
+                    (at<float>(c.vert, off + 4) - at<float>(prev.vert, off + 4)) * t + at<float>(prev.vert, off + 4);
+            }
+            out += stride;
+            color += 4;
+        }
+        ClipPair_w177* const swap = cur;
+        cur = dst;
+        dst = swap;
+        n = m;
+    }
+    for (uint32_t k = 0; k < n; ++k) pack_floats_to_rgba_53c640(cur[k].color, reinterpret_cast<uint32_t*>(cur[k].vert + 4));
+    *count = n;
+    return cur;
+}
+RE_HOOK(0x53db10, tessellate_clip_53db10, "8b 54 24 14 81 ec b4 00 00 00");

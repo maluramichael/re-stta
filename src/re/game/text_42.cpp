@@ -4338,3 +4338,468 @@ int __cdecl unit_ai_init_4299a0(void* p, void* unit, void* spw) {
     return 1;
 }
 RE_HOOK(0x4299a0, unit_ai_init_4299a0, "83 ec 10 8b 4c 24 18 b8 01 00 00 00");
+
+// ---- Welle 17, Paket 0
+namespace {
+auto* const sample_stop_4f4c70 = re::orig<int __cdecl(int)>(0x4f4c70);
+auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
+auto* const pow_slot_set_first_free_4587e0 = re::orig<int __cdecl(int, const void*, unsigned)>(0x4587e0);
+auto* const unit_replace_ids_4f1ee0 = re::orig<void __cdecl(int, int)>(0x4f1ee0);
+auto* const slot_by_field40_164_4b03a0 = re::orig<int __cdecl(void*, int)>(0x4b03a0);
+auto* const add_slot_block_4b1470 = re::orig<int __cdecl(void*, float*)>(0x4b1470);
+auto* const send_71e_42c740 = re::orig<int __cdecl()>(0x42c740);
+auto* const send_71f_42c720 = re::orig<int __cdecl()>(0x42c720);
+auto* const sound_say_for_unit_4f53c0 = re::orig<int __cdecl(void*, int)>(0x4f53c0);
+auto* const global_5b7f28_addr = re::orig<void* __cdecl()>(0x4f00d0);
+auto* const dispatch_736_4ae0c0 = re::orig<int __cdecl()>(0x4ae0c0);
+auto* const sound_set_entry_value_4f5410 = re::orig<int __cdecl(int, int)>(0x4f5410);
+const float& g_float_55c368 = re::global<const float>(0x55c368);
+const float& g_float_55c3c0 = re::global<const float>(0x55c3c0);
+const float& g_float_55c418 = re::global<const float>(0x55c418);
+const float& g_float_55c474 = re::global<const float>(0x55c474);
+const float& g_float_55c478 = re::global<const float>(0x55c478);
+const float& g_float_55c47c = re::global<const float>(0x55c47c);
+const float& g_float_55c4bc = re::global<const float>(0x55c4bc);
+const float& g_float_55c4c0 = re::global<const float>(0x55c4c0);
+const float& g_float_55c4c4 = re::global<const float>(0x55c4c4);
+}  // namespace
+
+// Einmalig (Bit 0x8000 in +0x2c): Laut +0xd8 und Knoten +0x1ac lösen, Objekt p[0xd] an der Position von *p (Höhe über
+// 0x544540) anlegen und in die Liste *p+0x30 hängen (zwei Ereignisse 10/25 mit Rückruf 0x4206d0), Slot-Block (Typ 0xc,
+// z + g_float_55c354) in p[0x6c] eintragen und das Ziel aus 0x42a670 mit Ids, Blöcken 0x233/0x235/0x240 und (a2 == 0)
+// 0x219 versorgen. Rückgabe 1, 0 bei Abbruch. Der Puffer f bildet den Stapelrahmen des Originals nach (Index = Offset/4);
+// Wörter, die das Original nicht setzt, sind hier 0.
+// FUNCTION: STTA 0x4201d0
+int __cdecl obj_spawn_once_8000_4201d0(int* p, int a2) {
+    if (p[0xb] & 0x8000) return 0;
+    if (p[0x36] != -1) {
+        sample_stop_4f4c70(p[0x36]);
+        p[0x36] = -1;
+    }
+    if (p[0x6b]) {
+        node_release_492030(as_ptr(p[0x6b]));
+        p[0x6b] = 0;
+    }
+    auto self = [p]() { return static_cast<uint8_t*>(as_ptr(p[0])); };
+    send_122_49ab00();
+    if (void* const n = list_first(self() + 0x30)) {
+        if (const int c = at<int>(n, 8)) at<uint32_t>(as_ptr(c), 0xc) |= 0x40;
+    }
+    int f[41] = {};
+    int* const A = f + 7;  // +0x1c
+    A[0] = at<int>(self(), 0x20);
+    A[1] = at<int>(self(), 0x24);
+    A[2] = at<int>(self(), 0x28);
+    grid_tri_height_544540(global_5b7f14_get(), reinterpret_cast<float*>(A));
+    A[3] = 0;
+    A[4] = 0;
+    A[5] = 0x3f800000;
+    A[6] = 0;
+    A[7] = 0x3f800000;
+    const int kind = p[0xd];
+    const int obj = dynamic_object_create_5400b0(global_5b7f14_get(), kind, 0, 0, reinterpret_cast<int>(A), 0);
+    if (!obj) return 0;
+    void* const node = list_take_first_14_497330(send_122_49ab00());
+    if (!node) {
+        spw_object_free_53f970(as_ptr(obj));
+        return 0;
+    }
+    at<int>(node, 8) = obj;
+    list_push_back(self() + 0x30, node);
+    f[0] = reinterpret_cast<int>(p);
+    f[1] = 10;
+    at<uint32_t>(as_ptr(obj), 0xc) &= ~0x40u;
+    event_insert_scaled_542160(as_ptr(obj), 10.0f, 0, 0, 0x4206d0, f);
+    f[1] = 25;
+    event_insert_scaled_542160(as_ptr(obj), 25.0f, 0, 0, 0x4206d0, f);
+    spw_field_flags_or_540350(as_ptr(obj), 0, 8);
+    int* const S = f + 15;  // +0x3c, 0x4c Byte
+    S[7] = 0xc;
+    S[11] = 25;
+    S[9] = 0x40a00000;   // 5.0f
+    S[10] = 0;
+    S[8] = 0x3f19999a;   // 0.6f
+    S[16] = at<int>(self(), 0x20);
+    S[17] = at<int>(self(), 0x24);
+    S[18] = at<int>(self(), 0x28);
+    at<float>(&S[18], 0) = at<float>(&S[18], 0) + g_float_55c354;
+    pow_slot_set_first_free_4587e0(p[0x6c], S, 3);
+    flag7c_bit8_update_49eb90(at<void*>(self(), 0xc4), 0);
+    flag7c_bit10_update_49ebc0(at<void*>(self(), 0xc4), 0);
+    uint8_t* const u = static_cast<uint8_t*>(as_ptr(send_7a_7b_42a670(at<int>(self(), 0x18) & 2)));
+    if (u) {
+        unit_replace_ids_4f1ee0(at<int>(self(), 0x10), at<int>(u, 0x10));
+        input_dispatch(at<int>(u, 0xcc), 0x24b, self() + 0x20, at<uint8_t*>(self(), 0xc4) + 0x54);
+        int* const C = f + 34;  // +0x88, 7 Wörter
+        const int id = at<int>(u, 0x10);
+        const int s = slot_by_field40_164_4b03a0(as_ptr(global_5b7e90_field_94_4f0290()), id);
+        if (s) {
+            add_slot_block_4b1470(as_ptr(s), reinterpret_cast<float*>(C));
+        } else {
+            const int* src = static_cast<const int*>(as_ptr(input_dispatch(at<int>(self(), 0xcc), 0x234, nullptr, nullptr)));
+            for (int i = 0; i < 7; ++i) C[i] = src[i];
+            C[6] = 0;
+        }
+        input_dispatch(at<int>(u, 0xcc), 0x233, C, nullptr);
+        input_dispatch(at<int>(u, 0xcc), 0x235, self() + 0x158, as_ptr(1));
+        f[1] = -1;
+        f[0] = -1;
+        uint32_t cnt = 0;
+        int* d = f;
+        for (void* n = list_first(self() + 0xe8); n; n = list_next(self() + 0xe8, n)) {
+            const int t = at<int>(n, 0x1c);
+            if ((t == 0xc3 || t == 0xc4) && cnt < 2) {
+                *d++ = t;
+                ++cnt;
+            }
+        }
+        for (int k = 0; k < 2; ++k)
+            if (f[k] >= 0) input_dispatch(at<int>(u, 0xcc), 0x240, as_ptr(f[k]), nullptr);
+        const int owner = global_5b7e90_field_94_4f0290();
+        const int s2 = slot_by_field40_from_24_4b03e0(owner, at<int>(u, 0x10));
+        if (s2) {
+            if (f[0] != -1) at<int>(as_ptr(s2), 0x90) = f[0];
+            if (f[1] != -1) at<int>(as_ptr(s2), 0x94) = f[1];
+        }
+        if (a2 == 0) {
+            f[0] = 0;
+            f[1] = 0x3f800000;
+            f[2] = 0;
+            f[4] = 0;
+            f[5] = 0;
+            f[6] = 0;
+            at<int>(u, 0x84) = 0;
+            at<int>(u, 0x80) = 0;
+            int* const E = f + 15;  // +0x3c
+            E[0] = static_cast<int>(0xc47a0000);  // -1000.0f
+            E[1] = static_cast<int>(0xc47a0000);
+            E[2] = 0;
+            E[3] = 0;
+            E[4] = 0x41a00000;  // 20.0f
+            E[5] = 0;
+            E[6] = 0;
+            E[7] = 0;
+            E[8] = 0;
+            E[9] = 0;
+            E[10] = 0x3f800000;
+            E[11] = 0;
+            E[12] = -1;
+            E[13] = 0;
+            input_dispatch(at<int>(u, 0xcc), 0x219, as_ptr(1), E);
+            if (at<int>(u, 0xc4)) {
+                flag7c_bit8_update_49eb90(at<void*>(u, 0xc4), 0);
+                flag7c_bit10_update_49ebc0(at<void*>(u, 0xc4), 0);
+            }
+        }
+    }
+    p[0xb] |= 0x8000;
+    return 1;
+}
+RE_HOOK(0x4201d0, obj_spawn_once_8000_4201d0, "81 ec a4 00 00 00 53");
+
+// Unter den Einträgen (*p)+0xf0 (Anzahl +0xf4), deren Maske +0x14 die Maske +0x18 der Antwort auf 0x123 trifft, den
+// nächsten in Reichweite ((*p)+0x88 * Antwort 0x250, Abstand über g_float_one) wählen, den das Ziel (Antwort 0x11a auf a2+0xc)
+// über 0x1c1d annimmt. Mit Treffer: Winkel zum Ziel (fpatan über 0x53c590) gegen die Blickrichtung (*p)+0xc4 +0x54/+0x58,
+// Drehrichtung p[0x1d] (1/2) und Schritt per 0x1c1a/0x1c1c; danach Blöcke 0x1c16..0x1c18 an (*p)+0xc8 (0x13, 0x1f, 0x1b)
+// und Antwort 0x216 +0x114. L bildet die Stapelwerte ESP+0x10 bis +0x57 nach. Rückgabe 0.
+// FUNCTION: STTA 0x42ad40
+int __cdecl unit_aim_nearest_42ad40(int* p, uint8_t* a2) {
+    uint8_t* const m = static_cast<uint8_t*>(send_11a_49ad60(at<int>(a2, 0xc)));
+    if (!m) return 0;
+    auto self = [p]() { return static_cast<uint8_t*>(as_ptr(p[0])); };
+    float L[18] = {};
+    at<uint32_t>(&L[1], 0) = 0x5bb1a2bc;  // bester Abstand im Quadrat, Startwert
+    const int key = at<int>(self(), 0x14);
+    uint8_t* const q = static_cast<uint8_t*>(as_ptr(input_dispatch(global_5b7ec4_get(), 0x123, as_ptr(key), nullptr)));
+    uint8_t* best = nullptr;
+    for (uint32_t i = 0; i < at<uint32_t>(self(), 0xf4); ++i) {
+        uint8_t* const e0 = at<uint8_t**>(self(), 0xf0)[i];
+        if ((at<uint32_t>(q, 0x18) & at<uint32_t>(e0, 0x14)) == 0) continue;
+        if (is_33_36_or_39_3b_4a5730(at<int>(e0, 0x1c))) continue;
+        if (input_dispatch(at<int>(at<uint8_t**>(self(), 0xf0)[i], 0xcc), 0x21c, nullptr, nullptr)) continue;
+        uint8_t* const s = self();
+        L[3] = at<float>(at<uint8_t**>(s, 0xf0)[i], 0x20) - at<float>(s, 0x20);
+        L[4] = at<float>(at<uint8_t**>(s, 0xf0)[i], 0x24) - at<float>(s, 0x24);
+        L[5] = at<float>(at<uint8_t**>(s, 0xf0)[i], 0x28) - at<float>(s, 0x28);
+        at<int>(&L[2], 0) = at<int>(s, 0x88);
+        const float d2 = (L[5] * L[5] + L[4] * L[4]) + L[3] * L[3];
+        const float* r = static_cast<const float*>(
+            as_ptr(input_dispatch(at<int>(at<uint8_t**>(s, 0xf0)[i], 0xcc), 0x250, nullptr, nullptr)));
+        const float lim = L[2] * r[0];
+        if (d2 >= lim * lim) continue;  // weiter bei kleiner oder NaN
+        if (!(d2 > g_float_one)) continue;
+        if (d2 >= L[1]) continue;
+        if (input_dispatch(at<int>(m, 0xcc), 0x1c1d, &L[3], nullptr)) {
+            L[1] = d2;
+            best = at<uint8_t**>(self(), 0xf0)[i];
+        }
+    }
+    uint8_t* const r216 = static_cast<uint8_t*>(as_ptr(input_dispatch(at<int>(self(), 0xcc), 0x216, nullptr, nullptr)));
+    p[0x1d] = 0;
+    auto report = [&]() -> float {
+        const int* v1 = static_cast<const int*>(as_ptr(input_dispatch(at<int>(m, 0xcc), 0x1c16, nullptr, nullptr)));
+        at<int>(&L[12], 0) = v1[0];
+        at<int>(&L[13], 0) = v1[1];
+        at<int>(&L[14], 0) = v1[2];
+        const int* v2 = static_cast<const int*>(as_ptr(input_dispatch(at<int>(m, 0xcc), 0x1c17, nullptr, nullptr)));
+        at<int>(&L[6], 0) = v2[0];
+        at<int>(&L[7], 0) = v2[1];
+        at<int>(&L[8], 0) = v2[2];
+        const float* v3 = static_cast<const float*>(as_ptr(input_dispatch(at<int>(m, 0xcc), 0x1c18, nullptr, nullptr)));
+        const float t = g_float_55c47c - v3[0];
+        input_dispatch(at<int>(self(), 0xc8), 0x13, &L[12], &L[6]);
+        input_dispatch(at<int>(self(), 0xc8), 0x1f, &L[6], nullptr);
+        input_dispatch(at<int>(self(), 0xc8), 0x1b, nullptr, nullptr);
+        return t;
+    };
+    if (!best) {
+        const float t = report();
+        if (r216) at<float>(r216, 0x114) = t;
+        return 0;
+    }
+    p[0x20] = 0;
+    input_dispatch(at<int>(best, 0xcc), 0x24d, &L[15], nullptr);
+    {
+        uint8_t* const s = self();
+        L[9] = L[15] - at<float>(s, 0x20);
+        L[10] = L[16] - at<float>(s, 0x24);
+        L[11] = L[17] - at<float>(s, 0x28);
+    }
+    vec3_normalize_53ca50(&L[9]);
+    uint8_t* const o = at<uint8_t*>(self(), 0xc4);
+    const float y = -(L[9] * at<float>(o, 0x58) - L[10] * at<float>(o, 0x54));
+    const float x = L[9] * at<float>(o, 0x54) + L[10] * at<float>(o, 0x58);
+    const float ang = static_cast<float>(fpu_atan2(y, x));
+    if (ang > g_float_55c478 && !(ang >= g_float_55c368)) {
+        L[0] = 0.0f;
+        input_dispatch(at<int>(m, 0xcc), 0x1c1a, as_ptr(at<int>(best, 0x10)), &L[15]);
+    } else {
+        const float dt = frame_seconds_avg();
+        const float ndt = -dt;
+        if (!(ang >= ndt)) {
+            p[0x1d] = 1;
+            L[0] = ndt;
+        } else if (ang > dt) {
+            L[0] = dt;
+            p[0x1d] = 2;
+        } else {
+            const float k = dt * g_float_55c474;
+            if (-k > ang)
+                p[0x1d] = 1;
+            else if (ang > k)
+                p[0x1d] = 2;
+            L[0] = ang;
+        }
+    }
+    if (input_dispatch(at<int>(m, 0xcc), 0x1c1c, &L[0], &L[15])) p[0x1d] = 0;
+    const float t = report();
+    if (r216) at<float>(r216, 0x114) = t;
+    if (p[0x1d]) p[0x1c] = 0;
+    return 0;
+}
+RE_HOOK(0x42ad40, unit_aim_nearest_42ad40, "8b 44 24 08 83 ec 48 8b 48 0c");
+
+// Ereignis p[0xc] (ein Bit) in eine Sprachausgabe für *p übersetzen (0x4f53c0, Handle nach p[0x37]), nur wenn noch keine
+// läuft (p[0x37] == -1). Viele Fälle würfeln zwischen zwei Nachbar-Ids (rand % 2) oder hängen an Rang (0x42c6c0 <= 3),
+// Auswahl (0x42c740/0x42c720/0x42ce70) oder Zufall. Danach p[0xc] = 0 und Laut an (*p)+0xcc binden. Sprungtabellen
+// 0x42c624/0x42c640, 0x42c680 und 0x42c690 aus der Exe gelesen. Rückgabe: Ergebnis von 0x4f5410, sonst -1; beim
+// frühen Ausstieg ist EAX im Original unbestimmt (hier p[0x37]).
+// FUNCTION: STTA 0x42c190
+int __cdecl unit_voice_event_42c190(int* p) {
+    if (p[0x37] != -1) return p[0x37];
+    auto self = [p]() { return static_cast<uint8_t*>(as_ptr(p[0])); };
+    auto say = [p](int v) { p[0x37] = sound_say_for_unit_4f53c0(as_ptr(p[0]), v); };
+    const int rank = slot_field54_42c6c0(at<int>(self(), 0x10));
+    const int r = crt_rand_54e0bf() % 2;
+    switch (static_cast<uint32_t>(p[0xc])) {
+        case 1:
+            if (send_71e_42c740()) {
+                if (input_dispatch_71d_equals_42c6f0(at<int>(self(), 0x10))) say(r + 4);
+            } else if (entry_pick_42ce70() == at<int>(self(), 0x10)) {
+                say(send_71f_42c720() ? r + 2 : r);
+            }
+            break;
+        case 4:
+            if (entry_pick_42ce70() == at<int>(self(), 0x10)) say(r + 0xc);
+            break;
+        case 8: say(r + 0xe); break;
+        case 0x10:
+            crt_rand_54e0bf();
+            switch (crt_rand_54e0bf() % 3) {  // Tabellenfall 3 (r + 0x10) ist unerreichbar
+                case 0: say(0x2d); break;
+                case 1: say(0x2e); break;
+                case 2: say(0x2f); break;
+                default: break;
+            }
+            break;
+        case 0x20: say(r + 0x12); break;
+        case 0x40:
+            if (crt_rand_54e0bf() % 100 < 10 && rank <= 3) say(r + 0x14);
+            break;
+        case 0x80:
+            if (rank <= 3) say(r + 0x16);
+            break;
+        case 0x100: say(r + 0x18); break;
+        case 0x200: say(0x1a); break;
+        case 0x400: say(0x1b + (id_class_41fae0(at<int>(self(), 0x1c)) != 1 ? 1 : 0)); break;
+        case 0x1000:
+            if (rank <= 3) {
+                const int t = at<int>(global_5b7f28_addr(), 0x68);
+                say(t >= 5 && t <= 6 ? 0x1d : r + 0x1f);
+            }
+            break;
+        case 0x4000: say(0x21); break;
+        case 0x8000: {
+            const int k = crt_rand_54e0bf() % 10;
+            if (static_cast<uint32_t>(k) <= 9) say(0x30 + k);
+            break;
+        }
+        case 0x10000: say(0x22); break;
+        case 0x40000:
+            if (send_71e_42c740()) {
+                if (input_dispatch_71d_equals_42c6f0(at<int>(self(), 0x10))) say(0x25);
+            } else if (entry_pick_42ce70() == at<int>(self(), 0x10)) {
+                say(send_71f_42c720() ? 0x24 : 0x23);
+            }
+            break;
+        case 0x80000:
+            if (dispatch_736_4ae0c0() > 1 && entry_pick_42ce70() != at<int>(self(), 0x10)) break;
+            switch (p[0x19] & 3) {
+                case 2: say(0x27); break;
+                case 3: say(0x28); break;
+                default: break;
+            }
+            break;
+        case 0x100000: say(0x29); break;
+        case 0x400000: say(0x2a); break;
+        case 0x800000: say(0x2b); break;
+        case 0x1000000: say(0x2c); break;
+        case 0x4000000:
+            switch (crt_rand_54e0bf() % 3) {
+                case 0: say(0x2d); break;
+                case 1: say(0x2e); break;
+                case 2: say(0x2f); break;
+                default: break;
+            }
+            break;
+        case 0x8000000:
+            if (send_71e_42c740()) {
+                if (input_dispatch_71d_equals_42c6f0(at<int>(self(), 0x10))) say(r + 10);
+            } else if (entry_pick_42ce70() == at<int>(self(), 0x10)) {
+                say(send_71f_42c720() ? r + 8 : r + 6);
+            }
+            break;
+        case 0x10000000:
+            if (scan_list_d0_42b7c0(p)) say(0x1b);
+            break;
+        case 0x20000000: {
+            const uint32_t t = at<uint32_t>(self(), 0x1c);
+            if (t >= 0x62 && t <= 0x65 && !entry_id_in_list_42e1d0(self())) say(0x1b);
+            break;
+        }
+        default: break;
+    }
+    const int h = p[0x37];
+    p[0xc] = 0;
+    if (h == -1) return h;
+    return sound_set_entry_value_4f5410(p[0x37], at<int>(self(), 0xcc));
+}
+RE_HOOK(0x42c190, unit_voice_event_42c190, "56 8b 74 24 08 83 be dc 00 00 00 ff");
+
+// Bodenkontakt per Strahltests (0x54a280 Hüllen, 0x549420 Kugelbaum) ab der Position p+0x20: senkrecht nach unten (Länge
+// p+0xb4), entlang der Bewegung p+0x74 (Länge Geschwindigkeit p+0x1c * Faktoren, bei Bit 0x200 nach p+0x48 gewichtet)
+// und zwei schräge Strahlen aus p+0x80..+0x88. Die Anteile ergeben Neigungen, die p+0x40 (mit 0x430360) und p+0x44
+// ändern und Bit 2 setzen. Bei Bit 0x400 nichts. F bildet den Stapelrahmen nach (Index = Offset/4).
+// FUNCTION: STTA 0x42f3a0
+void __cdecl move_probe_rays_42f3a0(uint32_t* p) {
+    global_5b7f14_get();  // Ergebnis verworfen, wie im Original
+    float F[18] = {};
+    if (p[0] & 0x400) return;
+    const float R = at<float>(p, 0xb4);
+    float* const D2 = &F[0];
+    float* const DIR = &F[6];
+    float* const ORG = &F[9];
+    float* const HIT = &F[12];
+    at<uint32_t>(&ORG[0], 0) = p[8];
+    at<uint32_t>(&ORG[1], 0) = p[9];
+    at<uint32_t>(&ORG[2], 0) = p[10];
+    F[2] = at<float>(p, 0x1c) * g_float_55c4c8 * g_float_55c4c4;  // Geschwindigkeit
+    *D2 = R * R;
+    DIR[0] = 0.0f;
+    DIR[1] = 0.0f;
+    at<uint32_t>(&DIR[2], 0) = 0xbf800000;  // -1.0f
+    int hit_a = ray_vs_bounds_54a280(global_5b7f14_get(), ORG, DIR, R, HIT, D2);
+    int hit_b = ray_sphere_tree_trace_549420(global_5b7f14_get(), ORG, DIR, R, HIT, D2);
+    if ((!(at<float>(p, 0x48) >= g_float_55c320) && hit_a) || hit_b)
+        F[3] = ((R - (at<float>(p, 0x28) - HIT[2])) / R) * const_55c34c;
+    float S = F[2];
+    if (p[0] & 0x200) {
+        float w;
+        if (!(at<float>(p, 0x48) >= g_volume_min))
+            w = -at<float>(p, 0x48) * g_float_55c4c0 + x7_const_55c308;
+        else
+            w = (g_float_55c3c0 - at<float>(p, 0x48)) * g_float_55c4c0;
+        S = w * F[2];
+    }
+    const float* const V = &at<float>(p, 0x74);
+    at<uint32_t>(&DIR[0], 0) = at<uint32_t>(p, 0x74);
+    at<uint32_t>(&DIR[1], 0) = at<uint32_t>(p, 0x78);
+    at<uint32_t>(&DIR[2], 0) = at<uint32_t>(p, 0x7c);
+    *D2 = S * S;
+    hit_a = ray_vs_bounds_54a280(global_5b7f14_get(), ORG, DIR, S, HIT, D2);
+    hit_b = ray_sphere_tree_trace_549420(global_5b7f14_get(), ORG, DIR, S, HIT, D2);
+    if (hit_a || hit_b) F[3] = (S - static_cast<float>(sqrt_guarded_53c9f0(*D2))) / S + F[3];
+    {
+        const float a = at<float>(p, 0x80) * g_float_55c4bc;
+        DIR[1] = at<float>(p, 0x84) * g_float_55c4bc;
+        DIR[2] = at<float>(p, 0x88) * g_float_55c4bc - at<float>(p, 0xb4);
+        F[1] = F[2] * g_float_55c418;
+        const float kv0 = F[1] * V[0];
+        F[16] = F[1] * at<float>(p, 0x78);
+        F[17] = F[1] * at<float>(p, 0x7c);
+        DIR[0] = kv0 + a;
+        DIR[1] = F[16] + DIR[1];
+        DIR[2] = F[17] + DIR[2];
+    }
+    const float len = static_cast<float>(sqrt_guarded_53c9f0((DIR[2] * DIR[2] + DIR[1] * DIR[1]) + DIR[0] * DIR[0]));
+    const float inv = g_float_one / len;
+    F[2] = inv;
+    DIR[0] = inv * DIR[0];
+    DIR[1] = inv * DIR[1];
+    DIR[2] = inv * DIR[2];
+    F[5] = len * len;
+    *D2 = F[5];
+    hit_a = ray_vs_bounds_54a280(global_5b7f14_get(), ORG, DIR, len, HIT, D2);
+    hit_b = ray_sphere_tree_trace_549420(global_5b7f14_get(), ORG, DIR, len, HIT, D2);
+    if (hit_a || hit_b) F[4] = -((len - static_cast<float>(sqrt_guarded_53c9f0(*D2))) / len);
+    {
+        const float a = at<float>(p, 0x80) * g_float_55c4b0;
+        DIR[1] = at<float>(p, 0x84) * g_float_55c4b0;
+        *D2 = F[5];
+        DIR[2] = at<float>(p, 0x88) * g_float_55c4b0 - at<float>(p, 0xb4);
+        const float kv0 = F[1] * V[0];
+        F[16] = F[1] * at<float>(p, 0x78);
+        F[17] = F[1] * at<float>(p, 0x7c);
+        const float x0 = a + kv0;
+        DIR[1] = F[16] + DIR[1];
+        DIR[2] = F[17] + DIR[2];
+        DIR[0] = F[2] * x0;
+        DIR[1] = F[2] * DIR[1];
+        DIR[2] = F[2] * DIR[2];
+    }
+    hit_a = ray_vs_bounds_54a280(global_5b7f14_get(), ORG, DIR, len, HIT, D2);
+    hit_b = ray_sphere_tree_trace_549420(global_5b7f14_get(), ORG, DIR, len, HIT, D2);
+    if (hit_a || hit_b) F[4] = (len - static_cast<float>(sqrt_guarded_53c9f0(*D2))) / len + F[4];
+    // FCOMP/TEST AH,0x40: nur bei geordnet ungleich (NaN zählt als gleich)
+    if (F[3] < g_volume_min || F[3] > g_volume_min) {
+        at<float>(p, 0x40) = F[3] * g_float_55c3c0;
+        p[0] |= 2;
+        at<float>(p, 0x40) = delta_wrap_430360(at<float>(p, 0x48), at<float>(p, 0x50)) + at<float>(p, 0x40);
+    }
+    if (F[4] < g_volume_min || F[4] > g_volume_min) {
+        const float v = F[4] * g_float_55c3c0 + at<float>(p, 0x44);
+        p[0] |= 2;
+        at<float>(p, 0x44) = v;
+    }
+}
+RE_HOOK(0x42f3a0, move_probe_rays_42f3a0, "83 ec 48 56 e8 d7 0c 0c 00");

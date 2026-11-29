@@ -1353,3 +1353,138 @@ int __cdecl fn_44a1b0(void* p) {
     return rule_node_push_front(b + 0x10, 9, 0x19, 0, 9);
 }
 RE_HOOK(0x44a1b0, fn_44a1b0, "53 8b 5c 24 08 55 56 57");
+
+// ---- Paket w17_1 (Welle 17)
+namespace {
+// Wie list_entry_push_front, zusätzlich Wort 0x18. Rückgabe: Ergebnis von list_push_front, bei Speichermangel 0.
+int list_entry_push_front_w18(void* list, int w8, int wc, int w10, int w14, int w18) {
+    void* n = heap_alloc(g_main_heap, 0x20);
+    if (!n) return 0;
+    at<int>(n, 8) = w8;
+    at<int>(n, 0xc) = wc;
+    at<int>(n, 0x10) = w10;
+    at<int>(n, 0x14) = w14;
+    at<int>(n, 0x18) = w18;
+    at<int>(n, 0x1c) = 0;
+    return list_push_front(list, n);
+}
+}  // namespace
+
+// Drei Listen (p, p+8, p+0x10) mit festen Einträgen füllen (Wörter 8, 0xc, 0x10, 0x14). Rückgabe: Ergebnis des letzten
+// list_push_front, 0 bei Speichermangel.
+// FUNCTION: STTA 0x4421c0
+int __cdecl fn_4421c0(void* p) {
+    list_init(p);
+    list_entry_push_front(p, 0x1f, 0x1d, 0, 0);
+    list_entry_push_front(p, 0x1c, 0, 0, 0xb);
+    list_entry_push_front(p, 0x1d, 1, 0, 0xb);
+    list_entry_push_front(p, 0x1e, 0x25, 0, 0xa);
+    list_entry_push_front(p, 0x16, 0x23, 0, 0x15);
+    void* l2 = &at<uint8_t>(p, 8);
+    list_init(l2);
+    list_entry_push_front(l2, 0, 2, 0, -10);
+    list_entry_push_front(l2, 0x18, 0x29, 0, -8);
+    list_entry_push_front(l2, 6, 3, 0x41c80000, -4);
+    list_entry_push_front(l2, 8, 6, 0, -3);
+    list_entry_push_front(l2, 0x19, 0x22, 0, 2);
+    list_entry_push_front(l2, 0x1a, 0xe, 0x3f000000, 4);
+    list_entry_push_front(l2, 0x1b, 0xd, 0x3f000000, 6);
+    void* l3 = &at<uint8_t>(p, 0x10);
+    list_init(l3);
+    list_entry_push_front(l3, 0, 0x17, 0, -10);
+    list_entry_push_front(l3, 0x11, 0x1a, 0x3f800000, 2);
+    list_entry_push_front(l3, 6, 3, 0x41c80000, 7);
+    return list_entry_push_front(l3, 8, 6, 0, 8);
+}
+RE_HOOK(0x4421c0, fn_4421c0, "53 55 8b 6c 24 0c 56 57");
+
+// Wie fn_4421c0, andere Einträge in p+8 und p+0x10 (zwei davon mit Wort 0x18). Rückgabe: Ergebnis des letzten
+// list_push_front, 0 bei Speichermangel.
+// FUNCTION: STTA 0x444590
+int __cdecl fn_444590(void* p) {
+    list_init(p);
+    list_entry_push_front(p, 0x1f, 0x1d, 0, 0);
+    list_entry_push_front(p, 0x1c, 0, 0, 0xb);
+    list_entry_push_front(p, 0x1d, 1, 0, 0xb);
+    list_entry_push_front(p, 0x1e, 0x25, 0, 0xa);
+    list_entry_push_front(p, 0x16, 0x23, 0, 0x15);
+    void* l2 = &at<uint8_t>(p, 8);
+    list_init(l2);
+    list_entry_push_front(l2, 0, 0x17, 0, -10);
+    list_entry_push_front(l2, 5, 0x15, 0, -9);
+    list_entry_push_front(l2, 2, 0x12, 0, -8);
+    list_entry_push_front(l2, 0x18, 0x29, 0, -5);
+    list_entry_push_front(l2, 0x11, 0x1a, 0x3f800000, 2);
+    list_entry_push_front(l2, 0x12, 3, 0x3f800000, 3);
+    list_entry_push_front(l2, 6, 3, 0x40200000, 5);
+    list_entry_push_front_w18(l2, 8, 8, 0, 6, 1);
+    list_entry_push_front_w18(l2, 0x15, 0x11, 0, 8, 0x32);
+    list_entry_push_front(l2, 9, 0x19, 0, 9);
+    void* l3 = &at<uint8_t>(p, 0x10);
+    list_init(l3);
+    list_entry_push_front(l3, 0, 0x17, 0, -10);
+    list_entry_push_front(l3, 0x12, 3, 0x3f800000, 3);
+    list_entry_push_front(l3, 6, 3, 0x40200000, 6);
+    list_entry_push_front(l3, 8, 0x11, 0, 7);
+    return list_entry_push_front(l3, 9, 0x19, 0, 9);
+}
+RE_HOOK(0x444590, fn_444590, "53 55 8b 6c 24 0c 56 57");
+
+// Wie fn_4421c0, andere Einträge in p+8 und p+0x10. Rückgabe: Ergebnis des letzten list_push_front, 0 bei Speichermangel.
+// FUNCTION: STTA 0x445840
+int __cdecl fn_445840(void* p) {
+    list_init(p);
+    list_entry_push_front(p, 0x1f, 0x1d, 0, 0);
+    list_entry_push_front(p, 0x1c, 0, 0, 0xb);
+    list_entry_push_front(p, 0x1d, 1, 0, 0xb);
+    list_entry_push_front(p, 0x1e, 0x25, 0, 0xa);
+    list_entry_push_front(p, 0x16, 0x23, 0, 0x15);
+    void* l2 = &at<uint8_t>(p, 8);
+    list_init(l2);
+    list_entry_push_front(l2, 0, 0x17, 0, -10);
+    list_entry_push_front(l2, 5, 0x15, 0, -9);
+    list_entry_push_front(l2, 0x18, 0x29, 0, -5);
+    list_entry_push_front(l2, 0x11, 0x1a, 0x3f800000, 2);
+    list_entry_push_front(l2, 0x12, 3, 0x3f800000, 3);
+    list_entry_push_front(l2, 6, 3, 0x40200000, 6);
+    list_entry_push_front_w18(l2, 8, 6, 0, 7, 1);
+    list_entry_push_front(l2, 9, 0x19, 0, 9);
+    void* l3 = &at<uint8_t>(p, 0x10);
+    list_init(l3);
+    list_entry_push_front(l3, 0, 0x17, 0, -10);
+    list_entry_push_front(l3, 0x11, 0x1a, 0x3f800000, 2);
+    list_entry_push_front(l3, 0x12, 3, 0x3f800000, 3);
+    list_entry_push_front(l3, 6, 3, 0x40200000, 7);
+    list_entry_push_front(l3, 8, 6, 0, 8);
+    return list_entry_push_front(l3, 9, 0x19, 0, 9);
+}
+RE_HOOK(0x445840, fn_445840, "53 55 8b 6c 24 0c 56 57");
+
+// Wie fn_4421c0, andere Einträge in p+8 und p+0x10. Rückgabe: Ergebnis des letzten list_push_front, 0 bei Speichermangel.
+// FUNCTION: STTA 0x447cb0
+int __cdecl fn_447cb0(void* p) {
+    list_init(p);
+    list_entry_push_front(p, 0x1f, 0x1d, 0, 0);
+    list_entry_push_front(p, 0x1c, 0, 0, 0xb);
+    list_entry_push_front(p, 0x1d, 1, 0, 0xb);
+    list_entry_push_front(p, 0x1e, 0x25, 0, 0xa);
+    list_entry_push_front(p, 0x16, 0x23, 0, 0x15);
+    void* l2 = &at<uint8_t>(p, 8);
+    list_init(l2);
+    list_entry_push_front(l2, 0, 0x17, 0, -10);
+    list_entry_push_front(l2, 5, 0x15, 0, -9);
+    list_entry_push_front(l2, 2, 0x12, 0, -8);
+    list_entry_push_front(l2, 0x18, 0x29, 0, -5);
+    list_entry_push_front(l2, 0x11, 0x1a, 0x3f800000, 2);
+    list_entry_push_front(l2, 0xb, 0x18, 0, 5);
+    list_entry_push_front(l2, 6, 3, 0x3f800000, 7);
+    list_entry_push_front_w18(l2, 8, 6, 0, 8, 1);
+    void* l3 = &at<uint8_t>(p, 0x10);
+    list_init(l3);
+    list_entry_push_front(l3, 0, 0x17, 0, -10);
+    list_entry_push_front(l3, 0x11, 0x1a, 0x3f800000, 2);
+    list_entry_push_front(l3, 0xb, 0x18, 0, 5);
+    list_entry_push_front(l3, 6, 3, 0x3f800000, 7);
+    return list_entry_push_front(l3, 8, 6, 0, 8);
+}
+RE_HOOK(0x447cb0, fn_447cb0, "53 55 8b 6c 24 0c 56 57");

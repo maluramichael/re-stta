@@ -1777,3 +1777,607 @@ int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
     return 1;
 }
 RE_HOOK(0x52bf70, options_sound_draw_52bf70, "53 55 56 57 8b 7c 24 1c");
+
+// ---- Paket w17_6
+namespace {
+auto* const clear_358_5219f0 = re::orig<int __cdecl(void*)>(0x5219f0);
+auto* const best_slot_range_4b06f0 = re::orig<int __cdecl(void*, int, int)>(0x4b06f0);
+auto* const find_free_slot_table164_4b0190 = re::orig<int __cdecl(void*)>(0x4b0190);
+auto* const swap_slots_164_4b08a0 = re::orig<void* __cdecl(void*, int, int)>(0x4b08a0);
+auto* const find_free_slot_36_4b0050 = re::orig<int __cdecl(void*, int)>(0x4b0050);
+auto* const best_slot_range_to39_4b0760 = re::orig<int __cdecl(void*, int, int)>(0x4b0760);
+auto* const array164_get_4b0650 = re::orig<uint8_t* __cdecl(void*, int)>(0x4b0650);
+auto* const find_slot_table88_4b1330 = re::orig<int __cdecl(void*, const int*)>(0x4b1330);
+auto* const first_free_slot_23c_4b01e0 = re::orig<int __cdecl(void*, int)>(0x4b01e0);
+auto* const counter_inc_limited_5219c0 = re::orig<int __cdecl(int*, int, int)>(0x5219c0);
+auto* const table_592488_entry = re::orig<uint8_t* __cdecl(int)>(0x4b0040);
+auto* const array164_clear_flag2_521ab0 = re::orig<int __cdecl(void*)>(0x521ab0);
+auto* const slot_index_with_unset_90_94_4b00a0 = re::orig<int __cdecl(void*)>(0x4b00a0);
+auto* const slot_try_assign_row_4b00e0 = re::orig<int __cdecl(void*, int, int)>(0x4b00e0);
+auto* const slot_with_4c_set_50_unset_4b19a0 = re::orig<uint8_t* __cdecl(void*)>(0x4b19a0);
+auto* const unit_reset_fields50_4c_notify_4b13c0 = re::orig<int __cdecl(void*, void*)>(0x4b13c0);
+auto* const slots_swap_best_count6_all_4b0850 = re::orig<int __cdecl(void*)>(0x4b0850);
+auto* const renderer_call_104 = re::orig<int __cdecl()>(0x5284e0);
+
+int to_int_w17(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+}  // namespace
+
+// Automatische Trupp-Auswahl (Zustand p: p[0] = Basis, Trupp sq = Basis+0x18, Tabelle der Einheitentypen Basis+0xa8,
+// Vorgaben p[0x364]): erst die Zahl belegter Plätze auf Vorgabe +0x90 bringen (tauschen über 0x4b08a0), dann je Typ (0xd6)
+// überzählige Zuweisungen +0x88 lösen, Pflicht-Spezialisten (global_5b7b3c Flag 0x10, Fallback-Platz +0x94) setzen,
+// Typen mit Flag 0x20 in +0x90/+0x94 und mit Flag 8 über 0x4b00e0 verteilen; Fehler über bt_fatal ([AUTOSELECT]).
+// Rückgabe: Ergebnis von 0x4b0850.
+// FUNCTION: STTA 0x521ae0
+int __cdecl autoselect_squad_521ae0(int* p) {
+    uint8_t* const cfg = reinterpret_cast<uint8_t*>(p[0x364]);
+    uint8_t* const base = reinterpret_cast<uint8_t*>(p[0]);
+    void* const sq = at<void*>(base, 0x18);
+    uint8_t* const tbl = base + 0xa8;
+    const int sqi = to_int_w17(sq);
+    int counters[0xd6];
+    clear_358_5219f0(counters);
+    if (count_used_table1f4_4b0590(sq) > at(cfg, 0x90)) {
+        do {
+            const int a = best_slot_range_4b06f0(sq, 0x24, 0x12);
+            const int b = find_free_slot_table164_4b0190(sq);
+            swap_slots_164_4b08a0(sq, a, b);
+        } while (count_used_table1f4_4b0590(sq) > at(cfg, 0x90));
+    }
+    int used = count_used_table1f4_4b0590(sq);
+    if (at(cfg, 0x90) > used) {
+        do {
+            const int a = find_free_slot_36_4b0050(sq, 1);
+            const int b = best_slot_range_to39_4b0760(sq, 0, 0x24);
+            if (b == -1) break;
+            swap_slots_164_4b08a0(sq, a, b);
+            used = count_used_table1f4_4b0590(sq);
+        } while (at(cfg, 0x90) > used);
+    }
+    for (int t = 0; t < 0xd6; ++t) {
+        uint8_t* const e = static_cast<uint8_t*>(entry1c_if_state1_52b580(tbl, t));
+        if (!e || count_matching_88_all_5220a0(static_cast<uint8_t*>(sq), t) <= at(e, 8)) continue;
+        do {
+            for (int k = 0; k < 0x12; ++k) {
+                uint8_t* const u = array164_get_4b0650(sq, k + 0x24);
+                if (!u) continue;
+                const int s = find_slot_table88_4b1330(u, reinterpret_cast<const int*>(global_5b7b3c_get() + t * 0x9c));
+                if (s != -1) {
+                    if (t == 0xcb) unit_apply_type_rows_4b0420(u);
+                    at(u, 0x88 + s * 4) = -1;
+                    break;
+                }
+            }
+        } while (count_matching_88_all_5220a0(static_cast<uint8_t*>(sq), t) > at(e, 8));
+    }
+    for (int i = 0; i < 0xd6; ++i) {
+        if (entry1c_field_c_521a60(sqi, tbl, i) != 1) continue;
+        if (!(global_5b7b3c_get()[i * 0x9c + 0x94] & 0x10)) continue;
+        if (entry_count_reached_5292c0(tbl, sqi, i) != 0) continue;
+        do {
+            if (at(cfg, 0x94) == 0) bt_fatal(str(0x58b388));
+            int s = first_free_slot_23c_4b01e0(sq, at(cfg, 0x94));
+            bool assign = true;
+            if (s != -1) {
+                swap_slots_164_4b08a0(sq, s, best_slot_range_to39_4b0760(sq, 0, 0x24));
+            } else {
+                s = best_slot_range_to39_4b0760(sq, 0x36, 3);
+                uint8_t* const u = array164_get_4b0650(sq, s);
+                int row = last_not_minus1_of3_at48_4aea90(to_int_w17(u));
+                if (table_592488_field4_of_84_4aeab0(u) == 1) --row;
+                if (at(tbl, row * 0x1c + 0xc) == 1 && counter_inc_limited_5219c0(counters, row, at(tbl, row * 0x1c + 0x10)) == 0) {
+                    at<uint32_t>(u, 0x44) |= 2;
+                    assign = false;
+                }
+            }
+            if (assign) {
+                uint8_t* const u = array164_get_4b0650(sq, s);
+                uint8_t* const te = table_592488_entry(at(u, 0x84));
+                unit_slot_assign_4aeec0(sq, u, at(te, 4) == 1 ? i + 1 : i);
+            }
+        } while (entry_count_reached_5292c0(tbl, sqi, i) == 0);
+    }
+    array164_clear_flag2_521ab0(sq);
+    for (int i = 0, off = 0; off < 0x8268; ++i, off += 0x9c) {
+        if (entry1c_field_c_521a60(sqi, tbl, i) != 1) continue;
+        if (!(global_5b7b3c_get()[off + 0x94] & 0x20)) continue;
+        const int v = entry_pair_value_if_set_521a00(sq, i);
+        if (entry_count_reached_5292c0(tbl, sqi, v) != 0) continue;
+        do {
+            const int s = slot_index_with_unset_90_94_4b00a0(sq);
+            if (s != -1) {
+                uint8_t* const u = array164_get_4b0650(sq, s);
+                if (at(u, 0x90) == -1) {
+                    at(u, 0x90) = v;
+                } else {
+                    at(u, 0x94) = v;
+                }
+            } else {
+                uint8_t* const u = array164_get_4b0650(sq, best_slot_range_to39_4b0760(sq, 0x24, 0x12));
+                if (at<uint8_t>(u, 0x44) & 2) {
+                    bt_fatal(str(0x58b338));
+                    break;
+                }
+                if (entry1c_field_c_521a60(sqi, tbl, at(u, 0x90)) == 0) {
+                    if (at(u, 0x90) == 0xcb) unit_apply_type_rows_4b0420(u);
+                    at(u, 0x90) = v;
+                } else if (entry1c_field_c_521a60(sqi, tbl, at(u, 0x94)) == 0) {
+                    if (at(u, 0x94) == 0xcb) unit_apply_type_rows_4b0420(u);
+                    at(u, 0x94) = v;
+                }
+                if (at(u, 0x90) == v && at(u, 0x94) == v) at<uint32_t>(u, 0x44) |= 2;
+            }
+        } while (entry_count_reached_5292c0(tbl, sqi, v) == 0);
+    }
+    array164_clear_flag2_521ab0(sq);
+    for (int i = 0, off = 0; off < 0x8268; ++i, off += 0x9c) {
+        int pass = 0;
+        if (entry1c_field_c_521a60(sqi, tbl, i) != 1) continue;
+        if (!(global_5b7b3c_get()[off + 0x94] & 8)) continue;
+        const int v = entry_pair_value_if_set_521a00(sq, i);
+        if (entry_count_reached_5292c0(tbl, sqi, v) != 0) continue;
+        do {
+            const int s = slot_try_assign_row_4b00e0(sq, v, pass);
+            if (s != -1) {
+                at<uint32_t>(array164_get_4b0650(sq, s), 0x44) |= 2;
+            } else if (pass == 0) {
+                pass = 1;
+            } else {
+                uint8_t* const u = slot_with_4c_set_50_unset_4b19a0(sq);
+                if (!u) {
+                    bt_fatal(str(0x58b2e8), i, v);
+                    break;
+                }
+                unit_reset_fields50_4c_notify_4b13c0(sq, u);
+                at<uint32_t>(u, 0x44) &= ~2u;
+                pass = 0;
+            }
+        } while (entry_count_reached_5292c0(tbl, sqi, v) == 0);
+    }
+    array164_clear_flag2_521ab0(sq);
+    return slots_swap_best_count6_all_4b0850(sq);
+}
+RE_HOOK(0x521ae0, autoselect_squad_521ae0, "81 ec 68 03 00 00");
+
+// Video-Optionen aufbauen (Menü p, Liste p+0x18): Einträge 0xa8..0xb2 leeren und ausblenden; die Anzeigemodi
+// (renderer_table()+0x100) ab 640 x 480 mit der Farbtiefe p+0x70 ab Index p+0x1c als "%d x %d" in 0xa8.. eintragen
+// (aktueller Modus p+0x68/+0x6c rot), Kennung je Zeile nach p+0x7c/+0x80 (Abstand 0x14); Pfeile 0xb3/0xb4, Farbtiefe
+// 0xb9/0xba, Texturtiefe 0xb7/0xb8, Regler (0x528500 / 0x528570) und Schalter 0xc1/0xc2, dann options_apply(p+0x2c).
+// FUNCTION: STTA 0x527f60
+void __cdecl options_video_menu_init_527f60(uint8_t* p) {
+    const int first = at(p, 0x1c);
+    auto find = [p](int id) { return list_find_obj_by_10_405530(at<void*>(p, 0x18), id); };
+    for (int id = 0xa8; id - 0xa8 < 0xb; ++id) {
+        const int font = global_5b1910_get();
+        input_dispatch_843_4069c0(find(id), str(0x5b188c), font, 0xffcfe1ffu, 0, 0, 0);
+        obj_set_flag4_4056e0(find(id), 0);
+    }
+    int res[16] = {};
+    auto mode_at = [&res](int idx) {
+        uint8_t* const table = renderer_table();
+        void* const dev = display_get();
+        return at<uint32_t*(__cdecl*)(void*, int, int*, int)>(table, 0x100)(dev, idx, res, 0);
+    };
+    int n = 0;
+    int m = 0;
+    uint32_t* mode = mode_at(m);
+    if (mode) {
+        int off = 0;
+        while (n < first + 0xb) {
+            if (mode[0] >= 0x280 && mode[1] >= 0x1e0 && mode[2] == at<uint32_t>(p, 0x70)) {
+                if (n >= first) {
+                    const int row = off - first * 0x14;
+                    at(p, row + 0x7c) = res[0];
+                    at(p, row + 0x80) = res[1];
+                    const uint32_t color = (mode[0] == at<uint32_t>(p, 0x68) && mode[1] == at<uint32_t>(p, 0x6c))
+                                               ? 0xffff0000u
+                                               : 0xffcfe1ffu;
+                    const int id = n - first + 0xa8;
+                    const int font = global_5b1910_get();
+                    const char* const text = va_format(str(0x58b788), mode[0], mode[1]);
+                    input_dispatch_843_4069c0(find(id), text, font, color, 0, 0, 0);
+                    obj_set_flag4_4056e0(find(id), 1);
+                }
+                ++n;
+                off += 0x14;
+            }
+            ++m;
+            mode = mode_at(m);
+            if (!mode) break;
+        }
+    }
+    obj_set_flag4_4056e0(find(0xb3), 0);
+    obj_set_flag4_4056e0(find(0xb4), 0);
+    if (at(p, 0x1c) > 0) obj_set_flag4_4056e0(find(0xb3), 1);
+    if (mode) obj_set_flag4_4056e0(find(0xb4), 1);
+    obj_set_flag4_4056e0(find(0xb9), 0);
+    obj_set_flag4_4056e0(find(0xba), 0);
+    if (display_mode_has_32_528460(0) == 1) obj_set_flag4_4056e0(find(at(p, 0x70) == 0x10 ? 0xba : 0xb9), 1);
+    obj_set_flag4_4056e0(find(0xb7), 0);
+    obj_set_flag4_4056e0(find(0xb8), 0);
+    if (renderer_call_104() == 1) obj_set_flag4_4056e0(find(at(p, 0x74) == 0x10 ? 0xb8 : 0xb7), 1);
+    auto level = [&](int field, int lo, int hi) {
+        void* const b = find(hi);
+        void* const a = find(lo);
+        set_flags4_by_level_528500(reinterpret_cast<int*>(p + field), a, b);
+    };
+    auto scaled = [&](int field, int lo, int hi) {
+        void* const b = find(hi);
+        void* const a = find(lo);
+        set_flags4_by_scaled_value_528570(reinterpret_cast<float*>(p + field), a, b);
+    };
+    level(0x3c, 0xb5, 0xb6);
+    level(0x40, 0xbb, 0xbc);
+    level(0x44, 0xbd, 0xbe);
+    level(0x48, 0xbf, 0xc0);
+    obj_set_flag4_4056e0(find(0xc1), 0);
+    obj_set_flag4_4056e0(find(0xc2), 0);
+    obj_set_flag4_4056e0(find(at(p, 0x50) == 0 ? 0xc2 : 0xc1), 1);
+    level(0x4c, 0xc3, 0xc4);
+    scaled(0x58, 0xc5, 0xc6);
+    scaled(0x5c, 0xc7, 0xc8);
+    scaled(0x60, 0xc9, 0xca);
+    sub_402fe0(p + 0x2c);
+}
+RE_HOOK(0x527f60, options_video_menu_init_527f60, "83 ec 24 53 55 56 8b 74 24 34");
+
+// Wetter-Partikel (Zustand st = (p+0x2c) -> +8, Beschreibung d): Zahl d+0x40 (höchstens 500) nach st+0x38; je freiem
+// Platz (Flag 0x400 in +0x40, Schritt 0x24 ab st) ein Sprite um d+4 mit Zufallsversatz (d+0x28..+0x30, rand * 0x55c4ac)
+// und Größe (rand * 2 * 0x55c4ac + 1) * d+0x3c: Art 2 Regen (st+4, Farbe 50/50/50/0, Neigung aus der Kameramatrix, vorher
+// Objekt st+0x4858 einstellen), 4 Schnee (st+8, 100/100/100/0), 8 Asche (st+0xc, 50/50/50/100) über 0x538f00; Zeit +0x54,
+// Dauer +0x58, Richtung d+0x1c, Flags d[0] | 0x400. Schleife nur weiter, solange der gefundene Platz > 0 ist. Bei
+// fehlgeschlagenem Sprite Logzeile und Ende. x87 Befehl für Befehl wie im Original, Rückgabe wie EAX.
+// FUNCTION: STTA 0x52ea80
+__declspec(naked) int __cdecl weather_particles_spawn_52ea80(void* /*p*/, const void* /*d*/) {
+    __asm {
+        sub esp, 0x8c
+        mov eax, dword ptr [esp + 0x90]
+        push ebx
+        push ebp
+        push esi
+        mov ecx, dword ptr [eax + 0x2c]
+        push edi
+        mov edi, dword ptr [ecx + 0x8]
+        mov eax, 0x533eb0  // frame_start_ms_get
+        call eax
+        mov ebp, dword ptr [esp + 0xa4]
+        mov dword ptr [esp + 0x24], eax
+        mov dword ptr [esp + 0x28], 0x0
+        fild qword ptr [esp + 0x24]
+        mov eax, dword ptr [ebp + 0x40]
+        cmp eax, 0x1f4
+        fstp dword ptr [esp + 0x24]
+        jge L52eac9
+        mov ecx, eax
+        mov dword ptr [esp + 0x1c], ecx
+        jmp L52ead5
+    L52eac9:
+        mov dword ptr [esp + 0x1c], 0x1f4
+        mov ecx, dword ptr [esp + 0x1c]
+    L52ead5:
+        mov dword ptr [edi + 0x38], ecx
+    L52ead8:
+        xor ebx, ebx
+        test ecx, ecx
+        jle L52eee4
+        lea eax, [edi + 0x40]
+    L52eae5:
+        mov edx, dword ptr [eax]
+        test dh, 0x4
+        jz L52eafa
+        inc ebx
+        add eax, 0x24
+        cmp ebx, ecx
+        jge L52eee4
+        jmp L52eae5
+    L52eafa:
+        test ebx, ebx
+        jl L52eee4
+        lea edx, [ebx + ebx*8]
+        mov eax, dword ptr [edi + edx*4 + 0x40]
+        lea esi, [edi + edx*4]
+        test ah, 0x20
+        jnz L52ee41
+        lea eax, [ebp + 0x4]
+        mov dword ptr [esp + 0x38], 0x0
+        mov dword ptr [esp + 0x3c], 0x0
+        mov dword ptr [esp + 0x40], 0x0
+        mov ecx, dword ptr [eax]
+        mov dword ptr [esp + 0x2c], ecx
+        mov edx, dword ptr [eax + 0x4]
+        mov dword ptr [esp + 0x30], edx
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr [esp + 0x34], eax
+        mov eax, 0x54e0bf  // crt_rand
+        call eax
+        mov dword ptr [esp + 0x10], eax
+        fild dword ptr [esp + 0x10]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr [ebp + 0x28]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x54e0bf
+        call eax
+        mov dword ptr [esp + 0x10], eax
+        fild dword ptr [esp + 0x10]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr [ebp + 0x2c]
+        fstp dword ptr [esp + 0x48]
+        mov eax, 0x54e0bf
+        call eax
+        mov dword ptr [esp + 0x10], eax
+        fild dword ptr [esp + 0x10]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr [ebp + 0x30]
+        fstp dword ptr [esp + 0x20]
+        mov eax, 0x54e0bf
+        call eax
+        mov dword ptr [esp + 0x10], eax
+        mov eax, dword ptr [ebp]
+        fild dword ptr [esp + 0x10]
+        sub eax, 0x2
+        mov dword ptr [esp + 0x44], 0x3f800000
+        fmul dword ptr ds:[0x55c4ac]
+        fadd st(0), st(0)
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0x18]
+        fld dword ptr [ebp + 0x28]
+        fmul dword ptr ds:[0x55c308]
+        fsubr dword ptr [esp + 0x2c]
+        fadd dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [ebp + 0x2c]
+        fmul dword ptr ds:[0x55c308]
+        fsubr dword ptr [esp + 0x30]
+        fadd dword ptr [esp + 0x48]
+        fstp dword ptr [esp + 0x30]
+        fld dword ptr [esp + 0x34]
+        fsub dword ptr [esp + 0x20]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr [ebp + 0x3c]
+        fst dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 0x10]
+        jz L52ece9
+        sub eax, 0x2
+        jz L52ec7f
+        sub eax, 0x4
+        jnz L52ee41
+        // Art 8: Asche
+        mov ecx, dword ptr [esp + 0x10]
+        mov edx, dword ptr [esp + 0x14]
+        push 0xac8
+        push 0x0
+        push 0x3f800000
+        push ecx
+        mov ecx, dword ptr [edi + 0xc]
+        lea eax, [esp + 0x3c]
+        push edx
+        push eax
+        push ecx
+        mov eax, 0x4f0080  // global_5b7f14_get
+        call eax
+        push eax
+        mov eax, 0x538f00  // list_d0_add_entry_538f00
+        call eax
+        add esp, 0x20
+        mov dword ptr [esi + 0x44], eax
+        test eax, eax
+        jz L52eea7
+        xor eax, eax
+    L52ec52:
+        mov edx, dword ptr [esi + 0x44]
+        add eax, 0x4
+        cmp eax, 0x10
+        mov byte ptr [eax + edx + 0x44], 0x32
+        mov ecx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + ecx + 0x45], 0x32
+        mov edx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + edx + 0x46], 0x32
+        mov ecx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + ecx + 0x47], 0x64
+        jl L52ec52
+        jmp L52ee41
+        // Art 4: Schnee
+    L52ec7f:
+        mov eax, dword ptr [esp + 0x10]
+        mov ecx, dword ptr [esp + 0x14]
+        lea edx, [esp + 0x4c]
+        push 0x108a88
+        push edx
+        push 0x3f800000
+        push eax
+        mov eax, dword ptr [edi + 0x8]
+        lea edx, [esp + 0x3c]
+        push ecx
+        push edx
+        push eax
+        mov eax, 0x4f0080
+        call eax
+        push eax
+        mov eax, 0x538f00
+        call eax
+        add esp, 0x20
+        mov dword ptr [esi + 0x44], eax
+        test eax, eax
+        jz L52eebf
+        xor eax, eax
+    L52ecbc:
+        mov ecx, dword ptr [esi + 0x44]
+        add eax, 0x4
+        cmp eax, 0x10
+        mov byte ptr [eax + ecx + 0x44], 0x64
+        mov edx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + edx + 0x45], 0x64
+        mov ecx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + ecx + 0x46], 0x64
+        mov edx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + edx + 0x47], 0x0
+        jl L52ecbc
+        jmp L52ee41
+        // Art 2: Regen
+    L52ece9:
+        mov eax, dword ptr [edi + 0x4858]
+        xor ecx, ecx
+        cmp eax, ecx
+        jz L52ed92
+        mov dword ptr [eax + 0x14], ecx
+        mov eax, dword ptr [edi + 0x4858]
+        mov dword ptr [eax + 0x18], ecx
+        mov eax, 0x4f0000  // global_5b7e94_get
+        call eax
+        mov ecx, dword ptr [eax + 0x54]
+        mov eax, dword ptr [edi + 0x4858]
+        xor ebp, ebp
+        mov edx, dword ptr [ecx + 0x8]
+        fld dword ptr [edx + 0x10]
+        fchs
+        fstp dword ptr [eax + 0x1c]
+        mov ecx, dword ptr [edi + 0x4858]
+        mov eax, 0x42c80000
+        mov dword ptr [ecx + 0x40], eax
+        mov edx, dword ptr [edi + 0x4858]
+        mov dword ptr [edx + 0x44], eax
+        mov eax, dword ptr [edi + 0x4858]
+        mov dword ptr [eax + 0x20], ebp
+        mov ecx, dword ptr [edi + 0x4858]
+        mov dword ptr [ecx + 0x2c], 0x41200000
+    L52ed4d:
+        mov edx, dword ptr [edi + 0x4858]
+        mov byte ptr [edx + ebp + 0x48], 0x46
+        mov eax, dword ptr [edi + 0x4858]
+        mov byte ptr [eax + ebp + 0x49], 0x46
+        mov ecx, dword ptr [edi + 0x4858]
+        mov byte ptr [ecx + ebp + 0x4a], 0x46
+        fld dword ptr [edi + 0x485c]
+        mov eax, 0x54dd50  // __ftol
+        call eax
+        mov edx, dword ptr [edi + 0x4858]
+        add ebp, 0x4
+        cmp ebp, 0x10
+        mov byte ptr [edx + ebp + 0x47], al
+        jl L52ed4d
+        mov ebp, dword ptr [esp + 0xa4]
+    L52ed92:
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr ds:[0x55c328]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x4f0090  // global_5b7f18_get
+        call eax
+        add eax, 0x24
+        push eax
+        lea eax, [esp + 0x60]
+        push eax
+        mov eax, 0x53cb90  // quat_to_matrix4_53cb90
+        call eax
+        fld dword ptr [esp + 0x8c]
+        fcom dword ptr ds:[0x55c324]
+        add esp, 0x8
+        fnstsw ax
+        test ah, 0x1
+        jz L52edd0
+        fmul dword ptr ds:[0x55c3a8]
+    L52edd0:
+        fmul qword ptr ds:[0x55c978]
+        mov eax, dword ptr [edi + 0x4]
+        push 0x108208
+        push 0x0
+        push 0x3f800000
+        fsubr qword ptr ds:[0x55c970]
+        push ecx
+        mov ecx, dword ptr [esp + 0x24]
+        lea edx, [esp + 0x3c]
+        fmul dword ptr [esp + 0x28]
+        fstp dword ptr [esp]
+        push ecx
+        push edx
+        push eax
+        mov eax, 0x4f0080
+        call eax
+        push eax
+        mov eax, 0x538f00
+        call eax
+        add esp, 0x20
+        mov dword ptr [esi + 0x44], eax
+        test eax, eax
+        jz L52eed7
+        xor eax, eax
+    L52ee19:
+        mov ecx, dword ptr [esi + 0x44]
+        add eax, 0x4
+        cmp eax, 0x10
+        mov byte ptr [eax + ecx + 0x44], 0x32
+        mov edx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + edx + 0x45], 0x32
+        mov ecx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + ecx + 0x46], 0x32
+        mov edx, dword ptr [esi + 0x44]
+        mov byte ptr [eax + edx + 0x47], 0x0
+        jl L52ee19
+    L52ee41:
+        mov eax, dword ptr [esp + 0x24]
+        mov dword ptr [esi + 0x54], eax
+        mov eax, 0x54e0bf
+        call eax
+        mov dword ptr [esp + 0x20], eax
+        lea edx, [ebx + ebx*8 + 0x12]
+        fild dword ptr [esp + 0x20]
+        lea ecx, [ebp + 0x1c]
+        lea eax, [edi + edx*4]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr [ebp + 0x38]
+        fmul dword ptr ds:[0x55c308]
+        fld dword ptr [ebp + 0x38]
+        fmul dword ptr ds:[0x55c308]
+        faddp st(1), st(0)
+        fstp dword ptr [esi + 0x58]
+        mov edx, dword ptr [ecx]
+        mov dword ptr [eax], edx
+        mov edx, dword ptr [ecx + 0x4]
+        mov dword ptr [eax + 0x4], edx
+        mov ecx, dword ptr [ecx + 0x8]
+        mov dword ptr [eax + 0x8], ecx
+        mov edx, dword ptr [ebp]
+        mov ecx, dword ptr [esi + 0x40]
+        or dh, 0x4
+        or ecx, edx
+        test ebx, ebx
+        mov dword ptr [esi + 0x40], ecx
+        jle L52eee4
+        mov ecx, dword ptr [esp + 0x1c]
+        jmp L52ead8
+    L52eea7:
+        push 0x58d0d8
+        mov eax, 0x531e00  // bt_log
+        call eax
+        add esp, 0x4
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x8c
+        ret
+    L52eebf:
+        push 0x58d0b8
+        mov eax, 0x531e00
+        call eax
+        add esp, 0x4
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x8c
+        ret
+    L52eed7:
+        push 0x58d098
+        mov eax, 0x531e00
+        call eax
+        add esp, 0x4
+    L52eee4:
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x8c
+        ret
+    }
+}
+RE_HOOK(0x52ea80, weather_particles_spawn_52ea80, "81 ec 8c 00 00 00");

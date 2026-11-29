@@ -3917,3 +3917,115 @@ int __cdecl c3m3_create_in_game_units_4da0b0(uint8_t* p) {
     return create_hand_object_4db520(p);
 }
 RE_HOOK(0x4da0b0, c3m3_create_in_game_units_4da0b0, "83 ec 64 53 55 56 57");
+
+namespace {
+auto* const camera_control_end_4f1bc0 = re::orig<int __cdecl()>(0x4f1bc0);
+const float& g_float_55c310 = re::global<const float>(0x55c310);
+const float& g_float_55c4c4 = re::global<const float>(0x55c4c4);
+const float& g_float_55c4e0 = re::global<const float>(0x55c4e0);
+const float& g_float_55c6b8 = re::global<const float>(0x55c6b8);
+const float& g_float_55c890 = re::global<const float>(0x55c890);
+}  // namespace
+
+// C1M7: Missionsablauf nach Zustand +0x64 (0: Start 0x4d1380; 1: nach Zeit +0x60 Kamerafahrt 0x574d04/0x574d60 mit
+// Strike Team 0x4d1e10, später Kameraende 0x4f1bc0; 1 bis 3, 5, 6: Ereignisse über 0x4d1470 nach Flags in *p, Zeit +0x48,
+// Zonenprüfung 0x4d1f90, Geschwindigkeit 0x4d2470, Nähe 0x4d3360 und Truppenzählung; 4: Zustand 5; 5: Bergung, Zustand 6).
+// Sprungtabelle 0x4d1364 aus der Exe gelesen. Rückgabe: Ergebnis des letzten Aufrufs, sonst 0 (im Original Restwert in EAX).
+// FUNCTION: STTA 0x4d0f80
+int __cdecl c1m7_update_4d0f80(int a, uint32_t* p) {
+    uint8_t* const b = reinterpret_cast<uint8_t*>(p);
+    auto t48 = [b] { return at<float>(b, 0x48); };
+    auto ev = [a, p](uint32_t e) { return fn_4d1470(a, p, e); };
+    const uint32_t state = p[0x19];
+    int r = 0;
+    uint32_t f;
+    switch (state) {
+    case 0:
+        return c1m7_begin_mission_4d1380(a, p);
+    case 1:
+        if (!(p[0] & 0x20000000)) {
+            const float t = frame_seconds_get() + at<float>(b, 0x60);
+            at<float>(b, 0x60) = t;
+            if (t > g_float_55c3b0) {
+                f = p[0];
+                if (!(f & 0x10000000)) {
+                    p[0] = f | 0x10000000;
+                    uint8_t* const g = global_5b859c_addr();
+                    at(g, 0) = 0;
+                    at(g, 0x68) = 5;
+                    const void* const from = reinterpret_cast<const void*>(0x574d04);
+                    const void* const to = reinterpret_cast<const void*>(0x574d60);
+                    camera_control_setup_4f18b0(from, to, from, to, 1.0f);
+                    r = c1m7_make_strike_team_non_passive_4d1e10_p(p);
+                } else if (t > g_float_55c890) {
+                    p[0] = f | 0x20000000;
+                    r = camera_control_end_4f1bc0();
+                }
+            }
+        }
+        f = p[0];
+        if (!(f & 4) && (f & 0x20000000) && t48() > g_float_55c4e0) r = ev(4);
+        f = p[0];
+        if (!(f & 9) && (f & 4) && t48() > g_float_55c310) return ev(8);
+        return r;
+    case 2:
+        f = p[0];
+        if (!(f & 0x11) && (f & 8) && t48() > g_float_55c310) r = ev(0x10);
+        f = p[0];
+        if (!(f & 0x20) && (f & 0x10) && t48() > g_float_55c4e4) r = ev(0x20);
+        f = p[0];
+        if (!(f & 0x400) && (f & 0x200) && t48() > g_float_55c4c4) r = ev(0x400);
+        f = p[0];
+        if (!(f & 0x800) && (f & 0x400) && t48() > g_float_55c6b8) return ev(0x800);
+        return r;
+    case 3:
+        f = p[0];
+        if (!(f & 0x4000) && (f & 0x400) && (f & 0x1000)) {
+            at<float>(b, 0x58) = frame_seconds_get() + at<float>(b, 0x58);
+            if (grid_zone_query_4d1f90(p) == 0) r = ev(0x4000);
+            if (at<float>(b, 0x58) > g_float_one) at(b, 0x58) = 0;
+        }
+        f = p[0];
+        if (!(f & 0x2000) && (f & 0x4000)) r = ev(0x2000);
+        f = p[0];
+        if (!(f & 0x8000) && (f & 0x4000) && c1m7_check_velocity_distance_4d2470(p) == 1) r = ev(0x8000);
+        f = p[0];
+        if (!(f & 0x100000) && (f & 0x8000) && t48() > g_float_55c6b8) return ev(0x100000);
+        return r;
+    case 4:
+        p[0x19] = 5;
+        return 4;
+    case 5:
+        if (!(p[0] & 0x80000)) {
+            const float t = frame_seconds_get() + at<float>(b, 0x4c);
+            at<float>(b, 0x4c) = t;
+            if (t > g_float_55c344) r = ev(0x80000);
+        }
+        f = p[0];
+        if (!(f & 0x200000) && (f & 0x80000) && near_574ab8_4d3360() == 1) r = ev(0x200000);
+        f = p[0];
+        if (!(f & 0x1000000) && (f & 0x800000)) {
+            uint8_t* const s = send_11b_49adc0();
+            if (s && unit_count_flag_filter_497ba0(at(s, 8), 0x1004000, 0x10000000) == 0) {
+                bt_log(reinterpret_cast<const char*>(0x5753bc));  // "C1M7: Player troopers retrieved"
+                f = p[0];
+                r = (f & 0x2000000) ? static_cast<int>(f) : ev(0x2000000);
+                p[0x19] = 6;
+                return r;
+            }
+        }
+        return r;
+    case 6:
+        f = p[0];
+        if (!(f & 0x4000000) && (f & 0x2000000) && at(b, 0xbc) == 4) {
+            bt_log(reinterpret_cast<const char*>(0x575390));  // "C1M7: Retrieval escort troopers r..."
+            p[0] |= 0x5000000;
+        }
+        f = p[0];
+        if (!(f & 0x8000000) && (f & 0x1000000) && t48() > g_float_55c3b0) return ev(0x8000000);
+        return r;
+    default:
+        return static_cast<int>(state);
+    }
+}
+RE_HOOK(0x4d0f80, c1m7_update_4d0f80, "56 8b 74 24 0c 57 8b 46 64");

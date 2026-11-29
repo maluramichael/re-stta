@@ -2874,3 +2874,324 @@ int __cdecl props_reset_by_variant_4cec70(uint8_t* p) {
     return send_127_49ad10(0x1a, at(reinterpret_cast<uint8_t*>(comp), 8), 0x317, at(p, 0x2cc), 0);
 }
 RE_HOOK(0x4cec70, props_reset_by_variant_4cec70, "81 ec 00 01 00 00 56");
+
+namespace {
+auto* const fn_4c6c40 = re::orig<int __cdecl(int, void*, uint32_t)>(0x4c6c40);
+auto* const list_entry_clear_flag20_4f9c90 = re::orig<int __cdecl(int)>(0x4f9c90);
+auto* const height_raise_z_4fc030 = re::orig<void __cdecl(float*)>(0x4fc030);
+const float& g_float_55c380 = re::global<const float>(0x55c380);
+const float& g_float_55c3bc = re::global<const float>(0x55c3bc);
+const float& g_float_55c4e4 = re::global<const float>(0x55c4e4);
+const float& g_float_55c550 = re::global<const float>(0x55c550);
+const float& g_float_55c564 = re::global<const float>(0x55c564);
+}  // namespace
+
+// C2M4: Missionsablauf nach Zustand +0xd0 (0: Start 0x4c6bd0; 1 bis 7 und 9: Ereignisse über 0x4c6c40 nach Flags in *p,
+// Zeit +0xc4, Nähe 0x4f1610/0x4caa00, Farmen +0x15c (Bit 0 je 0xac Byte), Zeit +0xc8 und Truppenzählung; 8: Zustand 9).
+// Sprungtabelle 0x4c6ba8 aus der Exe gelesen. Rückgabe: Ergebnis des letzten Aufrufs, sonst 0 (im Original Restwert in EAX).
+// FUNCTION: STTA 0x4c6760
+int __cdecl c2m4_update_4c6760(int a, uint32_t* p) {
+    uint8_t* const b = reinterpret_cast<uint8_t*>(p);
+    auto t = [b] { return at<float>(b, 0xc4); };
+    auto ev = [a, p](uint32_t e) { return fn_4c6c40(a, p, e); };
+    const uint32_t state = p[0x34];
+    int r = 0;
+    uint32_t f;
+    switch (state) {
+    case 0:
+        return c2m4_begin_mission_4c6bd0(a, p);
+    case 1:
+        f = p[0];
+        if (!(f & 8) && (f & 0x10) && (f & 4) && t() > g_float_55c344 &&
+            grid_visit_collect_4f1610(reinterpret_cast<const float*>(b + 0x9c), 40.0f, 0x400000, 0x10140cc, 1) == 0)
+            return ev(8);
+        return 0;
+    case 2:
+        f = p[0];
+        if (!(f & 0x40) && (f & 0x20) && t() > g_float_55c3bc) return ev(0x40);
+        return 0;
+    case 3:
+        f = p[0];
+        if (!(f & 0x200) && (f & 0x100) && t() > g_float_55c3ec) r = ev(0x200);
+        f = p[0];
+        if (!(f & 0x1000) && (f & 0x200) && t() > g_float_55c380) return ev(0x1000);
+        return r;
+    case 4:
+        f = p[0];
+        if (!(f & 0xc00) && (f & 0x200) && t() > g_float_55c3b0) r = ev(0x400);
+        f = p[0];
+        if (!(f & 0x2000) && t() > g_float_55c310) r = ev(0x2000);
+        f = p[0];
+        if (!(f & 0x4000) && (f & 0x200) && obj_120_within_radius_4caa00(p) == 1) r = ev(0x4000);
+        f = p[0];
+        if (!(f & 0x80000) && (f & 0x8000) && t() > g_float_55c550) r = ev(0x80000);
+        f = p[0];
+        if (!(f & 1) && !(f & 0x100000) && (f & 0x80000) && t() > g_float_55c344) r = ev(0x100000);
+        f = p[0];
+        if ((f & 0x8000) && !(f & 0x10000)) return obj_120_toggle_20000_4ca4e0(p, 0);
+        return r;
+    case 5:
+        if (!(p[0] & 0x200000) && t() > g_float_55c310) return ev(0x200000);
+        return 0;
+    case 6:
+        f = p[0];
+        if (!(f & 0x1000000) && at(b, 0x154) == 6 && t() > g_float_55c344) r = ev(0x1000000);
+        f = p[0];
+        if (!(f & 0x2000000) && (f & 0x1000000) && t() > g_float_55c310) r = ev(0x2000000);
+        f = p[0];
+        if (!(f & 1) && !(f & 0x400000) && (f & 0x2000000) && t() > g_float_55c344) return ev(0x400000);
+        return r;
+    case 7:
+    case 9:
+        if (!(p[0] & 0x800000)) {
+            int n = 0;
+            for (int i = 0; i < 6; ++i)
+                if (!(at<uint8_t>(b, 0x15c + i * 0xac) & 1)) ++n;
+            if (n == 6) r = ev(0x800000);
+        }
+        if (at<uint32_t>(b, 0x158) != 0) {
+            const float s = frame_seconds_get() + at<float>(b, 0xc8);
+            at<float>(b, 0xc8) = s;
+            if (!(p[0] & 1) && at(b, 0x11c) == -1 && s > g_float_55c564) r = ev(0x4000000);
+        }
+        f = p[0];
+        if (!(f & 0x40000000) && (f & 0x20000000)) {
+            uint8_t* const s = send_11b_49adc0();
+            if (s && unit_count_flag_filter_497ba0(at(s, 8), 0x1004000, 0x10000000) == 0) r = ev(0x40000000);
+        }
+        f = p[0];
+        if (!(f & 0x80000000) && (f & 0x40000000) && t() > g_float_55c570) return ev(0x80000000);
+        return r;
+    case 8:
+        p[0x34] = 9;
+        return 8;
+    default:
+        return static_cast<int>(state);
+    }
+}
+RE_HOOK(0x4c6760, c2m4_update_4c6760, "56 8b 74 24 0c 57 8b 86 d0 00 00 00");
+
+// C2M4: Farm idx (Block f = p+0x15c + idx * 0xac) fortschreiben: Zeit f+4 um die Bildzeit erhöhen, dann nach Zustand f+0x18
+// Ereignisse 0x4c83f0 (0x8 bis 0x20000) und Siedlerfreigaben 0x4c8ca0 auslösen (Zähler f+0x34 gesamt, f+0x38/f+0x3c
+// freigegeben, Grenze 0x55c358 beim letzten, sonst 1.0); Zustand 4: Farm abgeschaltet (Bit 0 löschen); ungültiger Zustand:
+// Fehlerlog. Sprungtabelle 0x4c83d0 aus der Exe gelesen. Rückgabe EAX: Ergebnis des letzten Aufrufs bzw. neue Flags.
+// FUNCTION: STTA 0x4c7f90
+int __cdecl c2m4_farm_update_4c7f90(int a0, uint8_t* p, int idx) {
+    uint32_t* const f = reinterpret_cast<uint32_t*>(p + 0x15c + idx * 0xac);
+    float* const ff = reinterpret_cast<float*>(f);
+    const float t = frame_seconds_get() + ff[1];
+    ff[1] = t;
+    // FLD Grenze, FCOMP Zeit, TEST AH,1: auch bei NaN wahr
+    auto due = [f, ff](uint32_t n) {
+        const float lim = n == f[0xd] ? g_float_55c358 : g_float_one;
+        return !(lim >= ff[1]);
+    };
+    auto ev = [a0, p, idx](uint32_t e) { return c2m4_farm_event_4c83f0(a0, p, e, idx); };
+    int r = 0;
+    switch (f[6]) {
+    case 0: {
+        if (!(f[0] & 4) && (f[0] & 0x40) &&
+            target_in_range_4f16d0(at(p, 0x120), reinterpret_cast<const int*>(0x572478)[idx], nullptr, 20.0f) == 1) {
+            list_clear_flag1_5b7edc_494ad0(at(p, 0xe8 + idx * 4));
+            list_entry_clear_flag20_4f9c90(at(p, 0x100));
+            ev(0x80);
+            f[0] |= 4;
+        }
+        const uint32_t fl = f[0];
+        if (!(fl & 0x10) && f[0xf] != 0 && (fl & 0x80) && due(f[0xf])) {
+            r = c2m4_farm_release_settler_4c8ca0(p, idx, 1, 0, 1);
+            f[1] = 0;
+        }
+        if (!(f[0] & 8) && f[0xf] == 0 && ff[1] > g_float_55c358) {
+            ev(8);
+            r = reinterpret_cast<int>(c2m4_farm_trigger_toggle_4c8930(idx, 1));
+        }
+        if (f[0xf] != 0 && (f[0] & 0x10) && ff[1] > g_float_one) {
+            r = c2m4_farm_release_settler_4c8ca0(p, idx, 0, 1, 1);
+            f[1] = 0;
+        }
+        if (!(f[0] & 0x100) && f[0xf] == 0 && ff[1] > g_float_55c344) r = ev(0x100);
+        break;
+    }
+    case 1:
+        if (!(f[0] & 0x20) && (f[0] & 2) && t > g_float_55c3ec) r = ev(0x20);
+        if (!(f[0] & 0x80) && (f[0] & 0x40) && ff[1] > g_float_55c358) r = ev(0x80);
+        if (f[0xf] != 0 && (f[0] & 0x80) && due(f[0xf])) {
+            r = c2m4_farm_release_settler_4c8ca0(p, idx, 1, 1, 1);
+            f[1] = 0;
+        }
+        if (!(f[0] & 0x100) && f[0xf] == 0 && ff[1] > g_float_55c344) r = ev(0x100);
+        break;
+    case 2: {
+        if (!(f[0] & 0x20) && (f[0] & 2) && t > g_float_55c3ec) r = ev(0x20);
+        if (!(f[0] & 0x80) && (f[0] & 0x40) && ff[1] > g_float_55c358) r = ev(0x80);
+        if (!(f[0] & 0x800) && (f[0] & 0x80) && ff[1] > g_float_55c358) r = ev(0x800);
+        const uint32_t n = f[0xe];
+        if (n != 0 && !(f[0] & 0x1000) && (f[0] & 0x80) && due(n)) {
+            r = c2m4_farm_release_settler_4c8ca0(p, idx, 1, 2, 0);
+            f[1] = 0;
+        }
+        if (!(f[0] & 0x100) && f[0xf] == f[0xd] && ff[1] > g_float_55c344) {
+            ev(0x100);
+            f[0] |= 0x40000;
+            f[6] = 4;
+            return static_cast<int>(f[0]);
+        }
+        return r;
+    }
+    case 3:
+        ff[4] = frame_seconds_get() + ff[4];
+        if (ff[1] > g_float_55c4e4) r = ev(0x8000);
+        if (f[0x10] < f[0xd] && (at<uint32_t>(p, 0) & 0x10000) && ff[4] > ff[5]) return ev(0x20000);
+        return r;
+    case 4:
+        bt_log(w_str(0x573674), idx + 1);  // "C2M4: Farm %d disabled"
+        f[0] &= ~1u;
+        return static_cast<int>(f[0]);
+    default:
+        return bt_log(w_str(0x573648), f[6]);  // "C2M4: ERROR - Invalid Farm object state ..."
+    }
+    // Zustände 0 und 1: alle Siedler freigegeben, Zeit abgelaufen -> Kuppel (0x400, nur mit Siedlern), Zustand 4
+    const uint32_t total = f[0xd];
+    if (!(f[0] & 0x400) && f[0xe] == total && ff[1] > g_float_55c358) {
+        if (total != 0) r = ev(0x400);
+        f[6] = 4;
+    }
+    return r;
+}
+RE_HOOK(0x4c7f90, c2m4_farm_update_4c7f90, "53 55 56 57 8b 7c 24 1c");
+
+// Effekte am Punkt idx der Tabelle 0x573c20 (12 Byte je Punkt): Objekt 0x4f mit Besitzer "Computer" über Nachricht 0x113
+// anlegen (Höhe per 0x4fc030), acht Nachrichten 0x1c13 mit zufällig versetzten Punkten an dessen +0xcc, vier list_d0-Einträge
+// auf o+0x368/o+0x360 (Größe 20, dann 25 mit z + 0x55c358) und Sound 0x2c0. Rückgabe EAX = Ergebnis von 0x4f4870.
+// FUNCTION: STTA 0x4ce440
+int __cdecl effects_at_point_573c20_4ce440(uint8_t* o, int idx) {
+    const int comp = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);  // "Computer"
+    const int* const pt = reinterpret_cast<const int*>(0x573c20 + idx * 12);
+    const float* const ptf = reinterpret_cast<const float*>(pt);
+    int msg[16] = {};
+    msg[0] = 0x4f;
+    msg[1] = at(reinterpret_cast<void*>(comp), 8);
+    msg[2] = pt[0];
+    msg[3] = pt[1];
+    msg[4] = pt[2];
+    msg[8] = comp + 0xc;
+    msg[10] = 1;
+    msg[11] = 0x3f800000;  // 1.0
+    height_raise_z_4fc030(reinterpret_cast<float*>(&msg[2]));
+    uint8_t* const obj = dispatch_113_49ade0(msg, 0);
+    int m[10] = {};
+    float* const mf = reinterpret_cast<float*>(m);
+    m[0] = pt[0];
+    m[1] = pt[1];
+    m[2] = pt[2];
+    mf[4] = 1000.0f;
+    mf[5] = 50.0f;
+    mf[6] = 10.0f;
+    auto send = [obj, &m] { input_dispatch(at(obj, 0xcc), 0x1c13, reinterpret_cast<int>(m), 0); };
+    mf[0] = static_cast<float>(crt_rand_54e0bf() % 6) + ptf[0];
+    mf[3] = 5.0f;
+    send();
+    mf[0] = ptf[0] - static_cast<float>(crt_rand_54e0bf() % 6);
+    mf[3] = 8.0f;
+    send();
+    mf[1] = static_cast<float>(crt_rand_54e0bf() % 6) + ptf[1];
+    mf[3] = 5.0f;
+    send();
+    mf[1] = ptf[1] - static_cast<float>(crt_rand_54e0bf() % 6);
+    mf[3] = 5.0f;
+    send();
+    mf[0] = static_cast<float>(crt_rand_54e0bf() % 4) + ptf[0];
+    mf[1] = ptf[1] - static_cast<float>(crt_rand_54e0bf() % 6);
+    mf[3] = 5.0f;
+    send();
+    mf[0] = static_cast<float>(crt_rand_54e0bf() % 4) + ptf[0];
+    mf[1] = static_cast<float>(crt_rand_54e0bf() % 6) + ptf[1];
+    mf[3] = 8.0f;
+    send();
+    mf[0] = ptf[0] - static_cast<float>(crt_rand_54e0bf() % 4);
+    mf[1] = static_cast<float>(crt_rand_54e0bf() % 6) + ptf[1];
+    mf[3] = 8.0f;
+    send();
+    mf[0] = ptf[0] - static_cast<float>(crt_rand_54e0bf() % 4);
+    mf[3] = 5.0f;
+    send();
+    int v[7] = {pt[0], pt[1], pt[2], 0, 0, 0, 0x3f800000};  // Punkt, drei Nullen, 1.0
+    // Größe als Bitmuster: 20.0f = 0x41a00000, 25.0f = 0x41c80000; 1.0f, ohne Farbe, Flags 0x180888
+    auto add = [&v](uint8_t* tex, int size) {
+        list_d0_add_entry_538f00(global_5b7f14_get(), tex, v, size, size, 0x3f800000, nullptr, 0x180888);
+    };
+    add(at<uint8_t*>(o, 0x368), 0x41a00000);
+    add(at<uint8_t*>(o, 0x360), 0x41a00000);
+    at<float>(v, 8) = at<float>(v, 8) + g_float_55c358;
+    add(at<uint8_t*>(o, 0x360), 0x41c80000);
+    add(at<uint8_t*>(o, 0x368), 0x41c80000);
+    return sound_play_slot_plain_4f4870(0x2c0, pt);
+}
+RE_HOOK(0x4ce440, effects_at_point_573c20_4ce440, "81 ec 88 00 00 00 53 56 57");
+
+// Zwei Einheiten vom Typ 0x19 (Besitzer "Computer", Nachricht 0x113) an festen Punkten mit Blickrichtung anlegen, Kennungen
+// nach +0x26c/+0x270, je Nachricht 0x319 (4, 4); +0x2c8 = 1, +0x18 = 0. Danach Nachrichten 0x342/0x344/0x345/0x346 an die
+// Objekte +0x298 bis +0x2b8 (für +0x2b0 gehen sie wie im Original an +0x2ac). Rückgabe EAX: letzte Nachricht an +0x2b8,
+// sonst 0.
+// FUNCTION: STTA 0x4cefe0
+int __cdecl spawn_two_units_set_2c8_4cefe0(uint8_t* p) {
+    const int comp = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);  // "Computer"
+    int msg[16] = {};
+    msg[1] = at(reinterpret_cast<void*>(comp), 8);
+    msg[14] = 2;
+    msg[10] = 1;
+    msg[0] = 0x19;
+    msg[8] = comp + 0xc;
+    at(p, 0x2c8) = 1;
+    at(p, 0x18) = 0;
+    static constexpr uint32_t place[2][5] = {{0x43c4fcb5, 0x43a48f8e, 0x425abf6d, 0xbf5dff0d, 0x3efefac6},
+                                             {0x44330d28, 0x440f4e80, 0x4230ae44, 0xbf4a05de, 0x3f1d3c15}};
+    for (int i = 0; i < 2; ++i) {
+        msg[2] = static_cast<int>(place[i][0]);
+        msg[3] = static_cast<int>(place[i][1]);
+        msg[4] = static_cast<int>(place[i][2]);
+        msg[11] = static_cast<int>(place[i][3]);
+        msg[12] = static_cast<int>(place[i][4]);
+        msg[13] = 0;
+        uint8_t* const u =
+            reinterpret_cast<uint8_t*>(input_dispatch(global_5b7ec4_get(), 0x113, reinterpret_cast<int>(msg), 0));
+        at(p, 0x26c + i * 4) = at(u, 0x10);
+        input_dispatch(at(u, 0xcc), 0x319, 4, 4);
+    }
+    auto send = [p](int off, int kind, int x, int y) {
+        return input_dispatch(at(at<uint8_t*>(p, off), 0xcc), kind, x, y);
+    };
+    static constexpr int offs[2] = {0x298, 0x29c};
+    for (const int off : offs) {
+        if (!at(p, off)) continue;
+        send(off, 0x342, 0, 0);
+        send(off, 0x346, 0xf, 2);
+        send(off, 0x345, 0xfa0, 2);
+        send(off, 0x344, 0, 0);
+    }
+    if (at(p, 0x2a0)) send(0x2a0, 0x342, 0, 0);
+    if (at(p, 0x2a4)) send(0x2a4, 0x342, 0, 0);
+    if (at(p, 0x2a8)) {
+        send(0x2a8, 0x344, 0, 0);
+        send(0x2a8, 0x342, 0, 0);
+    }
+    if (at(p, 0x2ac)) {
+        send(0x2ac, 0x344, 0, 0);
+        send(0x2ac, 0x342, 0, 0);
+    }
+    if (at(p, 0x2b0)) {
+        send(0x2ac, 0x344, 0, 0);
+        send(0x2ac, 0x342, 0, 0);
+    }
+    if (at(p, 0x2b4)) {
+        send(0x2b4, 0x344, 0, 0);
+        send(0x2b4, 0x342, 0, 0);
+    }
+    if (at(p, 0x2b8)) {
+        send(0x2b8, 0x344, 0, 0);
+        return send(0x2b8, 0x342, 0, 0);
+    }
+    return 0;
+}
+RE_HOOK(0x4cefe0, spawn_two_units_set_2c8_4cefe0, "83 ec 40 56 57 6a 00");

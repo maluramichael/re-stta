@@ -2959,7 +2959,6 @@ auto* const visit_matching_nodes_4a7090 = re::orig<void __cdecl(void*, void*, in
 auto* const color_approach_544dd0 = re::orig<int __cdecl(void*, float, int, const void*, const void*)>(0x544dd0);
 auto* const list_append_all_at30_48aef0 = re::orig<void* __cdecl(void*, void*)>(0x48aef0);
 auto* const fn_48b3c0 = re::orig<int __cdecl(int, int, int, int, void*, int, int, int*, int)>(0x48b3c0);
-auto* const fn_493e20 = re::orig<int __cdecl(int, void*, int, float*)>(0x493e20);
 auto* const fn_49ed70 = re::orig<int __cdecl(void*)>(0x49ed70);
 auto* const fn_49f560 = re::orig<int __cdecl(void*)>(0x49f560);
 auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, int)>(0x545d20);
@@ -2999,6 +2998,7 @@ bool is_space_char(int c) {
 }  // namespace
 
 void __cdecl fn_490dc0(int a, void* p);  // Nachbau weiter unten (0x490dc0)
+int __cdecl fn_493e20(int g, void* e, int pos, float* dir);  // Nachbau am Dateiende (0x493e20)
 
 // Gerufen von 0x49b770-Pfaden: Pfad der Pow-Datei zu einem Einheitentyp (Format 0x56b980) in den statischen Puffer 0x5b4520 schreiben.
 // FUNCTION: STTA 0x49b850
@@ -3969,3 +3969,670 @@ int __cdecl object_follow_route_ahead_49d180(int* route, int unit, void* list, v
     return route_arrive_or_report(route, unit);
 }
 RE_HOOK(0x49d180, object_follow_route_ahead_49d180, "8b 44 24 0c 83 ec 54 53 55 56 57");
+
+// ---- Welle 17, Paket w17_3 (Adressen 0x49xxxx): Quads je Listeneintrag, Rasterquads, Rasterquad-Nachrichten, Formation,
+// PLParser-Befehle, Bodenquad mit Abstandsblende -------------------------------------------------------------------------
+namespace {
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const tess_object_create_53e340 =
+    re::orig<int __cdecl(int, const void*, int, int, float, int, int, int, int, float, int, int, float, float)>(0x53e340);
+auto* const crt_atoi_54e83f = re::orig<int __cdecl(const char*)>(0x54e83f);
+const float& g_float_55c340 = re::global<const float>(0x55c340);
+const float& g_float_55c4b0 = re::global<const float>(0x55c4b0);
+const float& g_float_55c354 = re::global<const float>(0x55c354);
+const float& g_float_55c6a0 = re::global<const float>(0x55c6a0);
+const float& g_float_55c61c = re::global<const float>(0x55c61c);
+const float& g_float_55c418 = re::global<const float>(0x55c418);
+const float& g_float_55c63c = re::global<const float>(0x55c63c);
+const float& g_float_55c79c = re::global<const float>(0x55c79c);
+const float& g_volume_scale = re::global<const float>(0x55c314);
+
+// __ftol (0x54dd50): abschneiden über 64 Bit, Ergebnis das untere Wort.
+int trunc_ftol(float f) { return static_cast<int>(static_cast<int64_t>(f)); }
+
+// FILD dword i, FMUL dword k wie im Original (Ganzzahl exakt geladen, eine Rundung nach dem FPU-Steuerwort).
+__declspec(naked) float __cdecl fild_mul(int /*i*/, float /*k*/) {
+    __asm {
+        fild dword ptr [esp + 4]
+        fmul dword ptr [esp + 8]
+        ret
+    }
+}
+
+// FILD qword {i, 0}, FMUL dword k wie im Original (vorzeichenloser 32-Bit-Wert).
+__declspec(naked) float __cdecl fild_u32_mul(uint32_t /*i*/, float /*k*/) {
+    __asm {
+        push 0
+        push dword ptr [esp + 8]
+        fild qword ptr [esp]
+        fmul dword ptr [esp + 0x10]
+        add esp, 8
+        ret
+    }
+}
+
+const float* matrix_top(uint32_t stack) { return static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(stack))); }
+void copy_dwords(void* dst, const void* src, int n) {
+    for (int k = 0; k < n; ++k) static_cast<uint32_t*>(dst)[k] = static_cast<const uint32_t*>(src)[k];
+}
+}  // namespace
+
+// Je Eintrag der Liste b+0x18 ein Quad über das Gerät (a+8, +0x10, +0x50 -> ctx, ctx+0x74, +8, Funktion +0xf0): Normale aus der
+// Blickrichtung (0, 0, -1 durch 0x5d0760) und der Kante +0xc..+0x24 (normiert über 0x53ca50), Länge r = +0x34 / +0x30, Breite
+// mindestens 0x55c30c nach Skalierung 0x55c340, Dicke b+0x70 * 0x55c354, Atlasfeld aus +0x44 (Spalte & 3, Zeile / 3), Grau
+// 255 - min(r, 1) * 0x55c63c, Eckpunkte durch 0x5cee40. Ist die Länge der Normalen 0 oder NaN, zeichnet das Original den Puffer
+// des vorigen Eintrags erneut (beim ersten Eintrag Stapelreste, hier Nullen). Rückgabe 0.
+// FUNCTION: STTA 0x490360
+int __cdecl fn_490360(void* a, void* b) {
+    void* const ctx = at<void*>(at<void*>(at<void*>(a, 8), 0x10), 0x50);
+    void* const dev = at<void*>(at<void*>(ctx, 0x74), 8);
+    const float fwd[3] = {0.0f, 0.0f, -1.0f};
+    const float* const view = matrix_top(0x5d0760);
+    const float* const world = matrix_top(0x5cee40);
+    float v[3];
+    matrix_transform_vec3_53c7d0(view, fwd, v);
+    uint8_t* const list = static_cast<uint8_t*>(b) + 0x18;
+    // Vier Eckpunkte zu je 7 Dwords {?, Farbe, x, y, z, u, v}, über alle Einträge erhalten wie der Stapelpuffer des Originals.
+    float vtx[28] = {};
+    for (uint8_t* it = static_cast<uint8_t*>(list_first(list)); it; it = static_cast<uint8_t*>(list_next(list, it))) {
+        const float ea = at<float>(it, 0x24) - at<float>(it, 0xc);
+        const float eb = at<float>(it, 0x28) - at<float>(it, 0x10);
+        const float ec = at<float>(it, 0x2c) - at<float>(it, 0x14);
+        float n[3] = {v[2] * eb - v[1] * ec, v[0] * ec - v[2] * ea, v[1] * ea - v[0] * eb};
+        const double len = vec3_normalize_53ca50(n);
+        // FCOMP + TEST AH,0x40: gleich (oder NaN) überspringt den Aufbau.
+        if (len < g_volume_min || len > g_volume_min) {
+            copy_dwords(&vtx[2], it + 0x24, 3);
+            copy_dwords(&vtx[9], it + 0x24, 3);
+            const float r = at<float>(it, 0x34) / at<float>(it, 0x30);
+            float t = r * g_float_55c340;
+            if (!(t >= g_float_one)) t = g_float_one;  // TEST AH,1: NaN wird 0x55c30c
+            const float u = t * g_float_55c4b0;
+            const float w0 = u * at<float>(it, 0x18);
+            const float w1 = u * at<float>(it, 0x1c);
+            const float w2 = u * at<float>(it, 0x20);
+            const float q0 = vtx[2] + w0;
+            const float q1 = vtx[3] + w1;
+            const float q2 = vtx[4] + w2;
+            vtx[16] = q0;
+            vtx[17] = q1;
+            vtx[18] = q2;
+            vtx[23] = q0;
+            vtx[24] = q1;
+            vtx[25] = q2;
+            const float wd = t * at<float>(b, 0x70) * g_float_55c354;
+            const float d[3] = {wd * n[0], wd * n[1], wd * n[2]};
+            for (int k = 0; k < 3; ++k) {
+                vtx[2 + k] = vtx[2 + k] + d[k];
+                vtx[9 + k] = vtx[9 + k] - d[k];
+                vtx[16 + k] = vtx[16 + k] - d[k];
+                vtx[23 + k] = vtx[23 + k] + d[k];
+            }
+            const uint32_t cell = at<uint32_t>(it, 0x44);
+            const float uu = fild_u32_mul(cell & 3, g_float_55c6a0) * g_float_55c61c;
+            vtx[12] = uu;
+            vtx[5] = uu;
+            const float uu2 = uu + g_float_55c418;
+            vtx[26] = uu2;
+            vtx[19] = uu2;
+            const float vv = fild_u32_mul(cell / 3, g_float_55c6a0) * g_float_55c61c;
+            vtx[27] = vv;
+            vtx[6] = vv;
+            const float vv2 = vv + g_float_55c418;
+            vtx[20] = vv2;
+            vtx[13] = vv2;
+            float rr = r;
+            if (rr > g_float_one) rr = g_float_one;  // TEST AH,0x41: NaN bleibt
+            const uint32_t c = 0xffu - static_cast<uint32_t>(trunc_ftol(rr * g_float_55c63c));
+            const uint32_t col = ((((c | 0xffffff00u) << 8) | c) << 8) | c;
+            for (int k = 0; k < 4; ++k) {
+                float tmp[3];
+                vec3_transform(world, &vtx[7 * k + 2], tmp);
+                copy_dwords(&vtx[7 * k + 2], tmp, 3);
+                at<uint32_t>(vtx, (7 * k + 1) * 4) = col;
+            }
+        }
+        reinterpret_cast<int(__cdecl*)(void*, void*, int, int, int, const float*, int)>(at<int>(dev, 0xf0))(
+            ctx, vtx, 4, 1, at<int>(b, 0x44), v, -1);
+    }
+    return 0;
+}
+RE_HOOK(0x490360, fn_490360, "81 ec dc 00 00 00");
+
+// Drei Quads für den Eintrag e der Rasterquad-Liste (0x491a20), nur wenn die Position e+0x1c (durch 0x5cee40) vor der Kamera
+// liegt (z < -cam+0x14, cam = a+0x54, +8): auf das mit der Tiefe skalierte Raster r+0x18/r+0x1c (r = a+0x50) eingerastet,
+// halbe Größen e+0x28/+0x2c, e+0x30/+0x34 und e+0x38/+0x3c. Farben: Quad 1 e+8; Quad 2 links Mischung e+0xc..e+0x10 mit
+// e+0x44, rechts e+0x10; Quad 3 links e+0x18, rechts Mischung e+0x18..e+0x14, rechte Kante bei e+0x44 zwischen den Kanten.
+// Zeichnen über r (+0x74, +8, Funktion +0xd4). Rückgabe: Ergebnis des letzten Zeichnens (früher Ausstieg: im Original
+// Statuswort-Reste in EAX, hier 0; der einzige Aufrufer wertet sie nicht aus).
+// FUNCTION: STTA 0x491450
+int __cdecl draw_snapped_quads_491450(void* a, int, uint8_t* e) {
+    uint8_t* const cam = at<uint8_t*>(at<void*>(a, 0x54), 8);
+    float p[3];
+    vec3_transform(matrix_top(0x5cee40), reinterpret_cast<const float*>(e + 0x1c), p);
+    if (!(-at<float>(cam, 0x14) > p[2])) return 0;  // TEST AH,0x41: NaN steigt aus
+    void* const r = at<void*>(a, 0x50);
+    const float f = -(p[2] * at<float>(cam, 0x14));
+    const float gx = f * at<float>(r, 0x18);
+    const float gy = f * at<float>(r, 0x1c);
+    const float x = fild_mul(trunc_ftol(p[0] / gx), gx);
+    const float y = fild_mul(trunc_ftol(p[1] / gy), gy);
+    const uint32_t zb = at<uint32_t>(p, 8);
+    float vtx[28] = {};  // {?, Farbe, x, y, z, u, v} je Eckpunkt
+    auto fill = [&]() {
+        for (int k = 0; k < 4; ++k) {
+            vtx[7 * k + 2] = x;
+            vtx[7 * k + 3] = y;
+            at<uint32_t>(vtx, (7 * k + 4) * 4) = zb;
+            at<uint32_t>(vtx, (7 * k + 5) * 4) = 0;
+            at<uint32_t>(vtx, (7 * k + 6) * 4) = 0;
+        }
+    };
+    auto draw = [&]() {
+        void* const rr = at<void*>(a, 0x50);
+        return reinterpret_cast<int(__cdecl*)(void*, void*, int, int, int, int, int)>(
+            at<int>(at<void*>(at<void*>(rr, 0x74), 8), 0xd4))(rr, vtx, 4, 1, 0, 0, -1);
+    };
+    auto mix = [&](uint8_t from, uint8_t to) {
+        const int diff = static_cast<int>(to) - static_cast<int>(from);
+        return static_cast<uint8_t>(trunc_ftol(static_cast<float>(diff) * at<float>(e, 0x44) + static_cast<float>(from)));
+    };
+
+    fill();
+    for (int k = 0; k < 4; ++k) at<uint32_t>(vtx, (7 * k + 1) * 4) = at<uint32_t>(e, 8);
+    const float da = gx * at<float>(e, 0x28);
+    const float db = gy * at<float>(e, 0x2c);
+    vtx[2] = x - da;
+    vtx[3] = y + db;
+    vtx[9] = x - da;
+    vtx[10] = y - db;
+    vtx[16] = x + da;
+    vtx[17] = y - db;
+    vtx[23] = x + da;
+    vtx[24] = y + db;
+    draw();
+
+    const float da2 = gx * at<float>(e, 0x30);
+    const float db2 = gy * at<float>(e, 0x34);
+    for (int k = 0; k < 4; ++k) {
+        const uint8_t lo = e[0xc + k];
+        const uint8_t hi = e[0x10 + k];
+        const uint8_t c = mix(lo, hi);
+        at<uint8_t>(vtx, 4 + k) = c;
+        at<uint8_t>(vtx, 0x20 + k) = c;
+        at<uint8_t>(vtx, 0x3c + k) = hi;
+        at<uint8_t>(vtx, 0x58 + k) = hi;
+    }
+    fill();
+    vtx[2] = x - da2;
+    vtx[3] = y + db2;
+    vtx[9] = x - da2;
+    vtx[10] = y - db2;
+    vtx[16] = x + da2;
+    vtx[17] = y - db2;
+    vtx[23] = x + da2;
+    vtx[24] = y + db2;
+    draw();
+
+    const float da3 = gx * at<float>(e, 0x38);
+    const float db3 = gy * at<float>(e, 0x3c);
+    for (int k = 0; k < 4; ++k) {
+        const uint8_t c18 = e[0x18 + k];
+        const uint8_t c14 = e[0x14 + k];
+        at<uint8_t>(vtx, 4 + k) = c18;
+        at<uint8_t>(vtx, 0x20 + k) = c18;
+        const uint8_t c = mix(c18, c14);
+        at<uint8_t>(vtx, 0x3c + k) = c;
+        at<uint8_t>(vtx, 0x58 + k) = c;
+    }
+    fill();
+    const float t = at<float>(e, 0x44);
+    const float mid = (x - da3) * (g_float_one - t) + (da3 + x) * t;
+    vtx[2] = x - da3;
+    vtx[3] = y + db3;
+    vtx[9] = x - da3;
+    vtx[10] = y - db3;
+    vtx[16] = mid;
+    vtx[17] = y - db3;
+    vtx[23] = mid;
+    vtx[24] = y + db3;
+    return draw();
+}
+RE_HOOK(0x491450, draw_snapped_quads_491450, "81 ec b4 00 00 00 53");
+
+// Nachrichten der Rasterquad-Liste (Daten d = obj+0x2c, +8): 1 die 0x48 Byte aus p übernehmen, Listen d+0x48 (aktiv) und
+// d+0x50 (frei) und Knoten (0x491fa0) anlegen; 2 freigeben; 0x10 alle aktiven Einträge ohne Bit 0 von +0x40 zeichnen
+// (0x491450); 0xa13 Eintrag (aus der Freiliste oder neu, 0x5c Byte) mit Vorgaben aus d, Position p und a5 anlegen, an die
+// aktive Liste hängen und 0x491990 melden, Rückgabe der Eintrag (0 ohne p oder Speicher); 0xa14 Eintrag p in die Freiliste;
+// 0xa15 bis 0xa1f Felder von p aus *a5 (0xa15 auf [0x55c324, 0x55c30c] begrenzt, 0xa1a a5 selbst). Sonst und danach 0x538140,
+// dessen Ergebnis die Rückgabe ist. Original mit Sprungtabelle 0x491e44 (0xa19 bis 0xa1f, geprüft).
+// FUNCTION: STTA 0x491a20
+int __cdecl node_msg_handler_491a20(uint8_t* obj, int a2, uint32_t msg, uint8_t* p, int a5) {
+    uint8_t* const d = at<uint8_t*>(at<uint8_t*>(obj, 0x2c), 8);
+    const uint32_t* const v = reinterpret_cast<const uint32_t*>(a5);
+    switch (msg) {
+    case 1:
+        copy_dwords(d, p, 0x12);
+        list_init(d + 0x48);
+        list_init(d + 0x50);
+        at<void*>(d, 0x58) =
+            node_acquire_491fa0(reinterpret_cast<void*>(global_5b7f1c_get()), reinterpret_cast<int>(obj), nullptr, 0, 1);
+        break;
+    case 2:
+        node_release_492030(at<void*>(d, 0x58));
+        list_free_all(d + 0x48);
+        list_free_all(d + 0x50);
+        break;
+    case 0x10: {
+        const int g = global_5b7e94_get();
+        for (void* it = list_first(d + 0x48); it; it = list_next(d + 0x48, it)) {
+            if (!(at<uint8_t>(it, 0x40) & 1)) {
+                draw_snapped_quads_491450(reinterpret_cast<void*>(g), reinterpret_cast<int>(d), static_cast<uint8_t*>(it));
+            }
+        }
+        break;
+    }
+    case 0xa13: {
+        if (!p) return 0;
+        uint8_t* it = static_cast<uint8_t*>(list_first(d + 0x50));
+        if (!it) {
+            it = static_cast<uint8_t*>(heap_alloc(at<int>(d, 0), 0x5c));
+            if (!it) return 0;
+        } else {
+            list_remove(it);
+        }
+        at<uint32_t>(it, 8) = at<uint32_t>(d, 0x1c);
+        at<uint32_t>(it, 0x10) = at<uint32_t>(d, 0x24);
+        at<uint32_t>(it, 0xc) = at<uint32_t>(d, 0x20);
+        at<uint32_t>(it, 0x14) = at<uint32_t>(d, 0x28);
+        at<uint32_t>(it, 0x18) = at<uint32_t>(d, 0x2c);
+        at<uint32_t>(it, 0x38) = at<uint32_t>(d, 4);
+        at<uint32_t>(it, 0x3c) = at<uint32_t>(d, 8);
+        at<uint32_t>(it, 0x28) = at<uint32_t>(d, 0x14);
+        at<uint32_t>(it, 0x2c) = at<uint32_t>(d, 0x18);
+        at<uint32_t>(it, 0x30) = at<uint32_t>(d, 0xc);
+        at<uint32_t>(it, 0x34) = at<uint32_t>(d, 0x10);
+        copy_dwords(it + 0x1c, p, 3);
+        at<int>(it, 0x40) = a5;
+        at<uint32_t>(it, 0x44) = at<uint32_t>(d, 0x30);
+        at<uint32_t>(it, 0x48) = 0;
+        copy_dwords(it + 0x4c, d + 0x38, 4);
+        list_push_back(d + 0x48, it);
+        // Das Original legt {11.0f, 0.7f} in die eigenen Argumentplätze und übergibt deren Adresse und 3.
+        const int vals[3] = {0x41300000, 0x3f333333, a5};
+        reinterpret_cast<int(__cdecl*)(int, const int*, int)>(&send_a16_a18_491990)(reinterpret_cast<int>(it), vals, 3);
+        return reinterpret_cast<int>(it);
+    }
+    case 0xa14:
+        if (p) {
+            list_remove(p);
+            list_push_front(d + 0x50, p);
+        }
+        break;
+    case 0xa15:
+        if (v && p) {
+            const float f = *reinterpret_cast<const float*>(v);
+            if (!(f >= g_volume_min)) at<float>(p, 0x44) = g_volume_min;  // TEST AH,1: NaN wird 0x55c324
+            else if (f > g_float_one) at<float>(p, 0x44) = g_float_one;
+            else at<float>(p, 0x44) = f;
+        }
+        break;
+    case 0xa16:
+        if (v && p) copy_dwords(p + 0x28, v, 2);
+        break;
+    case 0xa17:
+        if (v && p) copy_dwords(p + 0x30, v, 2);
+        break;
+    case 0xa18:
+        if (v && p) copy_dwords(p + 0x38, v, 2);
+        break;
+    case 0xa19:
+        if (v && p) copy_dwords(p + 0x1c, v, 3);
+        break;
+    case 0xa1a:
+        if (p) at<int>(p, 0x48) = a5;
+        break;
+    case 0xa1b:
+        if (v && p) copy_dwords(p + 0x4c, v, 4);
+        break;
+    case 0xa1c:
+        if (p && v) at<uint32_t>(p, 0x18) = v[0];
+        break;
+    case 0xa1d:
+        if (p && v) at<uint32_t>(p, 0x14) = v[0];
+        break;
+    case 0xa1e:
+        if (p && v) at<uint32_t>(p, 0xc) = v[0];
+        break;
+    case 0xa1f:
+        if (p && v) at<uint32_t>(p, 0x10) = v[0];
+        break;
+    default:
+        break;
+    }
+    return message_on_2_release_notify_538140(obj, a2, static_cast<int>(msg), reinterpret_cast<int>(p), a5);
+}
+RE_HOOK(0x491a20, node_msg_handler_491a20, "51 8b 44 24 08 53 8b 5c 24 18");
+
+// Formation aufstellen (Gegenstück zu 0x492a40): Vorlage info = Nachricht 0x12f an sel (ohne: 1), Auswahl über 0x132 (bis 24,
+// ohne: 0), Zeitgeber 0x492270. Leiteinheit nach vorn (+0x10 == leader, sonst größtes +0x58), Drehung von info+0x48 auf die
+// Richtung der Leiteinheit (+0xc4, +0x54) um (0, 0, 1), restliche Einheiten sortiert (qsort, Vergleich 0x492320). Je Einheit
+// bis info+0x68: Platz und Versatz (info+0x48, je 0x20 Byte) drehen, Zielpunkt über 0x4a0350 (sonst Leitposition + Versatz),
+// Nachricht 0x1f mit der Richtung und Zustellung 0x266 mit dem Zielpunkt, dann Markierungsobjekt über 0x5400b0 (Vorlage
+// mgr+0x240, wenn x und y genau getroffen, sonst mgr+0x244) in die Liste mgr+0x250. Rückgabe 1.
+// FUNCTION: STTA 0x492600
+int __cdecl unitman_formation_place_492600(int* mgr, int sel, int a3, int leader) {
+    const int info = input_dispatch(sel, 0x12f, a3, 0);
+    if (!info) return 1;
+    int units[24];
+    const uint32_t count = static_cast<uint32_t>(input_dispatch(sel, 0x132, reinterpret_cast<int>(units), 0x18));
+    if (count == 0) return 0;
+    timer_258_replace_492270(reinterpret_cast<int>(mgr), sel, 1, 1);
+    int best = units[0];
+    for (uint32_t i = 0; i < count; ++i) {
+        const int u = units[i];
+        if (at<int>(u, 0x10) == leader || at<int>(u, 0x58) > at<int>(best, 0x58)) {
+            units[i] = best;
+            best = u;
+            units[0] = best;
+        }
+    }
+    const float up[3] = {0.0f, 0.0f, 1.0f};
+    float q[4];
+    float mat[16];
+    quat_from_vectors_fallback_53c220(at<const float*>(info, 0x48), reinterpret_cast<const float*>(at<int>(best, 0xc4) + 0x54), up, q);
+    quat_to_matrix4_53cb90(mat, q);
+    if (count > 1) fn_54e534(&units[1], static_cast<int>(count - 1), 4, reinterpret_cast<void*>(0x492320));
+    for (uint32_t i = 0; i < count; ++i) {
+        if (i == at<uint32_t>(info, 0x68)) return 1;
+        float dir[3];
+        float off[3];
+        matrix_transform_vec3_53c7d0(mat, reinterpret_cast<const float*>(at<int>(info, 0x48) + static_cast<int>(i) * 0x20), dir);
+        matrix_transform_vec3_53c7d0(mat, reinterpret_cast<const float*>(at<int>(info, 0x48) + static_cast<int>(i) * 0x20 + 0xc), off);
+        const int lead = units[0];
+        const int key = at<int>(at<int>(lead, 0xc4), 0x10);
+        const int r = input_dispatch(at<int>(lead, 0xc8), 0x21, 0, 0);
+        float hit[3];
+        const int ok = trace_point_move_4a0350(global_5b7f14_get(), r, reinterpret_cast<void*>(lead + 0x20), key, off, hit);
+        input_dispatch(at<int>(units[i], 0xc8), 0x1f, reinterpret_cast<int>(dir), 0);
+        if (!ok) {
+            const int l2 = units[0];
+            hit[0] = off[0] + at<float>(l2, 0x20);
+            hit[1] = off[1] + at<float>(l2, 0x24);
+            hit[2] = off[2] + at<float>(l2, 0x28);
+        }
+        message_deliver(at<int>(units[i], 0xcc), 0, 0x266, reinterpret_cast<int>(hit), 0);
+        uint8_t* const lp = reinterpret_cast<uint8_t*>(units[0]) + 0x20;
+        void* const item = heap_alloc_zero(mgr[0], 0xc);
+        if (!item) continue;
+        if (!input_dispatch(at<int>(units[i], 0xcc), 0x216, 0, 0)) continue;  // item bleibt wie im Original liegen
+        const float px = off[0] + at<float>(lp, 0);
+        const float py = off[1] + at<float>(lp, 4);
+        const float pz = off[2] + at<float>(lp, 8);
+        const float up2[3] = {0.0f, 0.0f, 1.0f};
+        float spec[8] = {};
+        spec[0] = px;
+        spec[1] = py;
+        spec[2] = at<float>(units[i], 0xa4) * x7_const_55c308 + pz;
+        const float down[3] = {0.0f, -1.0f, 0.0f};
+        quat_from_vectors_fallback_53c220(down, dir, up2, &spec[3]);
+        spec[7] = 1.0f;
+        // FCOMP + TEST AH,0x40: gleich oder ungeordnet.
+        const bool same_x = !(px < hit[0]) && !(px > hit[0]);
+        const bool same_y = !(py < hit[1]) && !(py > hit[1]);
+        const int tmpl = (same_x && same_y) ? mgr[0x90] : mgr[0x91];
+        void* const o = dynamic_object_create_5400b0(global_5b7f14_get(), tmpl, 0, 0, spec, 0);
+        if (o) {
+            at<void*>(item, 8) = o;
+            list_push_back(mgr + 0x94, item);
+        } else {
+            heap_free(item);
+            bt_fatal(str_at(0x56aed0));
+        }
+    }
+    return 1;
+}
+RE_HOOK(0x492600, unitman_formation_place_492600, "81 ec 24 01 00 00");
+
+// PLParser: Zeilen ab a+0x114 lesen und Befehle (0x492e40, Sprungtabelle 0x493514 geprüft) auf das Objekt b anwenden:
+// 0 Nachricht 0x221 (ohne Wert weiter wie 1), 1 b+0x58 = Zahl, 7/8 Bits in b+0x18 löschen/setzen, 9/10 in b+0x3c, 11/12 in
+// b+0x38, 13 Nachricht 0x222, 14 Name (0x49b310), 15 zwei Zahlen an 0x223, 17/19 Wahrheitswert an 0x225/0x228, 18 Zahl an
+// 0x226, 20 Gleitkommawert (nur gelesen). Unbekannter Befehl: Meldung 0x56b06c, Rückgabe deren Ergebnis; sonst 0.
+// FUNCTION: STTA 0x493060
+int __cdecl plparse_commands_493060(int a, int b) {
+    float scale = 1.0f;
+    int pair[2] = {0, 0};  // im Original nicht vorbelegt
+    int tok = 0;
+    int cmd[2] = {0, 0};
+    char buf[0x100];
+    char* line = read_line_492df0(at<char*>(a, 0x114), buf, 0x100);
+    if (!line) return 0;
+    auto next = [&]() {
+        cmd[1] = reinterpret_cast<int>(string_next_token_492f40(reinterpret_cast<char*>(cmd[1]), &tok));
+    };
+    auto num = [&]() { return crt_atoi_54e83f(reinterpret_cast<const char*>(tok)); };
+    do {
+        if (plparse_keyword_492e40(buf, cmd) != 1) {
+            return bt_log(str_at(0x56b06c), buf, a + 0xc, at(b, 0x10), at(b, 0x1c));
+        }
+        switch (static_cast<uint32_t>(cmd[0])) {
+        case 0:
+            next();
+            if (tok) {
+                input_dispatch(at<int>(b, 0xcc), 0x221, tok, 0);
+                break;
+            }
+            [[fallthrough]];
+        case 1:
+            next();
+            if (tok) at<int>(b, 0x58) = num();
+            break;
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        case 0x10:
+            next();
+            break;
+        case 7:
+            next();
+            if (tok) at<uint32_t>(b, 0x18) &= ~static_cast<uint32_t>(num());
+            break;
+        case 8:
+            next();
+            if (tok) at<uint32_t>(b, 0x18) |= static_cast<uint32_t>(num());
+            break;
+        case 9:
+            next();
+            if (tok) at<uint32_t>(b, 0x3c) &= ~static_cast<uint32_t>(num());
+            break;
+        case 0xa:
+            next();
+            if (tok) at<uint32_t>(b, 0x3c) |= static_cast<uint32_t>(num());
+            break;
+        case 0xb:
+            next();
+            if (tok) at<uint32_t>(b, 0x38) &= ~static_cast<uint32_t>(num());
+            break;
+        case 0xc:
+            next();
+            if (tok) at<uint32_t>(b, 0x38) |= static_cast<uint32_t>(num());
+            break;
+        case 0xd:
+            next();
+            if (tok) {
+                const int n = num();
+                input_dispatch(at<int>(b, 0xcc), 0x222, n, 0);
+            }
+            break;
+        case 0xe:
+            next();
+            if (tok) strcpy_at_100_49b310(reinterpret_cast<void*>(b), reinterpret_cast<const char*>(tok));
+            break;
+        case 0xf:
+            next();
+            if (tok) {
+                crt_sscanf_54d6d9(reinterpret_cast<const char*>(tok), str_at(0x56b0b8), &pair[0], &pair[1]);
+                input_dispatch(at<int>(b, 0xcc), 0x223, pair[0], pair[1]);
+            }
+            break;
+        case 0x11:
+            next();
+            if (tok) {
+                const int f = parse_bool_493020(reinterpret_cast<const char*>(tok));
+                if (f != -1) input_dispatch(at<int>(b, 0xcc), 0x225, f, 0);
+            }
+            break;
+        case 0x12:
+            next();
+            if (tok) {
+                const int n = num();
+                input_dispatch(at<int>(b, 0xcc), 0x226, n, 0);
+            }
+            break;
+        case 0x13:
+            next();
+            if (tok) {
+                const int f = parse_bool_493020(reinterpret_cast<const char*>(tok));
+                if (f != -1) input_dispatch(at<int>(b, 0xcc), 0x228, f, 0);
+            }
+            break;
+        case 0x14:
+            next();
+            if (tok) crt_sscanf_54d6d9(reinterpret_cast<const char*>(tok), str_at(0x569208), &scale);
+            break;
+        default:  // -1 und größer 0x14
+            break;
+        }
+        line = read_line_492df0(line, buf, 0x100);
+    } while (line);
+    return 0;
+}
+RE_HOOK(0x493060, plparse_commands_493060, "81 ec 18 01 00 00 53");
+
+// Bodenquad des Lichtknotens e (Aufrufer 0x4943b0) zum Punkt pos: Blende nach Abstand zwischen e+0x28 und e+0x2c (Bit 1 von
+// e+0x10, sonst 1), Höhe über Grund (0x544540) zwischen e+0x1c und e+0x20 (Bit 0; Bit 3 misst nach unten über 0x549420) als
+// Faktor e+0x20 - h, Alpha = Faktor * e+0x24 * Blende * 0x55c314. Quad um o+0x18 (o = e+8), Halbkante e+0x14 entlang dir
+// (Bit 2: Länge mit -dir.z), um e+0x18 verschoben, Bit 9 auf den Boden projiziert, Bit 8 gedrehte Texturkoordinaten
+// (e+0x34/e+0x38 * 0x55c79c um 0x55c308). Tessellationsobjekt über 0x53e340 mit Textur 0x5b3298 + e+0xc * 0x108.
+// Rückgabe dessen Ergebnis, 0 ohne Quad.
+// FUNCTION: STTA 0x493e20
+int __cdecl fn_493e20(int g, void* e, int pos_i, float* dir) {
+    const float* const pos = reinterpret_cast<const float*>(pos_i);
+    uint8_t* const o = at<uint8_t*>(e, 8);
+    const uint32_t ranged = at<uint32_t>(e, 0x10) & 2;
+    const float dx = at<float>(o, 0x18) - pos[0];
+    const float dy = at<float>(o, 0x1c) - pos[1];
+    const float dz = at<float>(o, 0x20) - pos[2];
+    float d2 = (dz * dz + dy * dy) + dx * dx;
+    float ro2 = 0.0f;
+    if (ranged) {
+        const float ro = at<float>(e, 0x2c);
+        ro2 = ro * ro;
+        if (!(ro2 > d2)) return 0;  // TEST AH,0x41: NaN steigt aus
+    }
+    float fade;
+    if (!ranged) {
+        fade = 1.0f;
+    } else {
+        const float ri = at<float>(e, 0x28);
+        const float ri2 = ri * ri;
+        if (!(d2 >= ri2)) d2 = ri2;  // TEST AH,1
+        fade = ro2 - d2;
+    }
+    float ground[3];
+    copy_dwords(ground, o + 0x18, 2);
+    ground[2] = 0.0f;  // im Original nicht vorbelegt
+    const int found = grid_tri_height_544540(g, ground);
+    if (!found) at<uint32_t>(ground, 8) = 0;
+    const uint32_t fl = at<uint32_t>(e, 0x10);
+    float v;
+    if (!(fl & 1)) {
+        v = g_float_one;
+    } else if (!found) {
+        v = g_volume_min;
+    } else {
+        uint8_t* const o1 = at<uint8_t*>(e, 8);
+        float h = at<float>(o1, 0x20) - ground[2];
+        if (!(h >= g_volume_min)) h = g_volume_min;  // TEST AH,1: NaN wird 0x55c324
+        float w = h;
+        if ((fl & 8) && h > g_volume_min) {
+            float hit[3];
+            if (ray_sphere_tree_trace_549420(g, reinterpret_cast<const float*>(o1 + 0x18), reinterpret_cast<const float*>(0x56b150),
+                                             h, hit, &d2)) {
+                w = static_cast<float>(sqrt_guarded_53c9f0(d2));
+            } else {
+                w = h;
+            }
+        }
+        if (!(w >= at<float>(e, 0x1c))) w = at<float>(e, 0x1c);
+        if (w > at<float>(e, 0x20)) w = at<float>(e, 0x20);
+        v = at<float>(e, 0x20) - w;
+    }
+    const float alpha = v * at<float>(e, 0x24) * fade;
+    if (!(alpha > g_volume_min)) return 0;
+    const uint32_t a8 = static_cast<uint32_t>(trunc_ftol(alpha * g_volume_scale)) << 24;
+    const uint32_t f3 = at<uint32_t>(e, 0x10);
+    const float a14 = at<float>(e, 0x14);
+    const float s = (f3 & 4) ? -(dir[2] * a14) : a14;
+    const float q1 = a14 * dir[1];
+    const float q0 = -(a14 * dir[0]);
+    uint8_t* const o2 = at<uint8_t*>(e, 8);
+    const float p0 = s * dir[0];
+    const float p1 = s * dir[1];
+    float cx = p0 * at<float>(e, 0x18) + at<float>(o2, 0x18);
+    float cy = p1 * at<float>(e, 0x18) + at<float>(o2, 0x1c);
+    const uint32_t cz = at<uint32_t>(o2, 0x20);
+    if (f3 & 0x200) {
+        const float gz = ground[2] - at<float>(o2, 0x20);
+        cx = cx - gz * dir[0];
+        cy = cy - gz * dir[1];
+    }
+    // Vier Eckpunkte zu je 7 Dwords {0, Farbe, x, y, z, u, v}.
+    float vtx[28];
+    const uint32_t col = a8 | 0xffffffu;
+    for (int k = 0; k < 4; ++k) {
+        at<uint32_t>(vtx, (7 * k) * 4) = 0;
+        at<uint32_t>(vtx, (7 * k + 1) * 4) = col;
+        at<uint32_t>(vtx, (7 * k + 4) * 4) = cz;
+    }
+    vtx[2] = (q1 - p0) + cx;
+    vtx[3] = (q0 - p1) + cy;
+    vtx[9] = (cx + p0) + q1;
+    vtx[10] = (cy + p1) + q0;
+    vtx[16] = (cx - q1) + p0;
+    vtx[17] = (cy - q0) + p1;
+    vtx[23] = cx - (p0 + q1);
+    vtx[24] = cy - (p1 + q0);
+    if (!(at<uint32_t>(e, 0x10) & 0x100)) {
+        vtx[5] = 1.0f;
+        vtx[6] = 1.0f;
+        vtx[12] = 1.0f;
+        vtx[13] = 0.0f;
+        vtx[19] = 0.0f;
+        vtx[20] = 0.0f;
+        vtx[26] = 0.0f;
+        vtx[27] = 1.0f;
+    } else {
+        const float A = at<float>(e, 0x34) * g_float_55c79c;
+        const float B = at<float>(e, 0x38) * g_float_55c79c;
+        const float nA = -A;
+        const float c = x7_const_55c308;
+        vtx[5] = (B - A) + c;
+        vtx[6] = (nA - B) + c;
+        vtx[12] = (B + A) + c;
+        vtx[13] = (nA + B) + c;
+        vtx[19] = (A - B) + c;
+        vtx[20] = (B - nA) + c;
+        vtx[26] = c - (B + A);
+        vtx[27] = c - (nA + B);
+    }
+    const int tex = re::global<int>(static_cast<uint32_t>(0x5b3298 + at<int>(e, 0xc) * 0x108));
+    return tess_object_create_53e340(g, vtx, 4, tex, 5.0f, 0, 2, -1, 0, 3.0f, 10, 1, 1.0f, 1.0f);
+}
+RE_HOOK(0x493e20, fn_493e20, "81 ec a0 00 00 00");

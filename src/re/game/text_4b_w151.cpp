@@ -28,7 +28,7 @@ auto* const global_5b7f08_thunk_4a71c0 = re::orig<int __cdecl()>(0x4a71c0);
 auto* const dispatch_723_if_marked_4a7270 = re::orig<int __cdecl()>(0x4a7270);
 auto* const send_72b_4add70 = re::orig<int __cdecl(const char*, int)>(0x4add70);
 auto* const c2m6_begin_mission_4b9530 = re::orig<int __cdecl(int, void*)>(0x4b9530);
-auto* const fn_4b95c0 = re::orig<int __cdecl(int, void*, uint32_t)>(0x4b95c0);
+auto* const c2m6_trigger_event_4b95c0 = re::orig<int __cdecl(int, void*, uint32_t)>(0x4b95c0);
 auto* const c2m6_volcano_rumble_4b9fe0 = re::orig<int __cdecl(int, void*)>(0x4b9fe0);
 auto* const zone_targets_near_4ba690 = re::orig<int __cdecl(void*)>(0x4ba690);
 auto* const msgs_1914_1915_4baa80 = re::orig<int __cdecl(void*, int)>(0x4baa80);
@@ -84,22 +84,22 @@ int __cdecl c2m6_state_update_4b9270(int a, void* p) {
         c2m6_begin_mission_4b9530(a, p);
         break;
     case 1:
-        if (!(f & 8) && at<float>(p, 0x8c) > g_scale_55c568) fn_4b95c0(a, p, 8);
+        if (!(f & 8) && at<float>(p, 0x8c) > g_scale_55c568) c2m6_trigger_event_4b95c0(a, p, 8);
         if (!(f & 0x10) && (f & 0x8000000)) {
             const double t = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p, 0xa8));
             at<float>(p, 0xa8) = static_cast<float>(t);
             if (t > g_float_55c4e4) f |= 0x10;
         }
-        if (!(f & 0x21) && (f & 0x10) && (f & 8) && at<float>(p, 0x8c) > g_float_one) fn_4b95c0(a, p, 0x20);
+        if (!(f & 0x21) && (f & 0x10) && (f & 8) && at<float>(p, 0x8c) > g_float_one) c2m6_trigger_event_4b95c0(a, p, 0x20);
         break;
     case 3:
-        if (!(f & 0x1000) && (f & 0x400) && at<float>(p, 0x8c) > g_float_55c344) fn_4b95c0(a, p, 0x1000);
-        if (!(f & 0x40000) && (f & 0x4000) && at<float>(p, 0x8c) > g_float_55c340) fn_4b95c0(a, p, 0x40000);
+        if (!(f & 0x1000) && (f & 0x400) && at<float>(p, 0x8c) > g_float_55c344) c2m6_trigger_event_4b95c0(a, p, 0x1000);
+        if (!(f & 0x40000) && (f & 0x4000) && at<float>(p, 0x8c) > g_float_55c340) c2m6_trigger_event_4b95c0(a, p, 0x40000);
         break;
     case 4:
         if (!(f & 0x100000) && zone_targets_near_4ba690(p) == 1) {
-            fn_4b95c0(a, p, 0x100000);
-            if (!(f & 0x200000)) fn_4b95c0(a, p, 0x200000);
+            c2m6_trigger_event_4b95c0(a, p, 0x100000);
+            if (!(f & 0x200000)) c2m6_trigger_event_4b95c0(a, p, 0x200000);
         }
         if (at<uint8_t>(p, 4) & 1) c2m6_timer_stages_4bad10(p);
         break;
@@ -109,7 +109,7 @@ int __cdecl c2m6_state_update_4b9270(int a, void* p) {
     case 6:
         if (!(f & 0x2000000) && (f & 0x1000000)) {
             uint8_t* const u = send_11b_49adc0();
-            if (u && unit_count_flag_filter_497ba0(at<int>(u, 8), 0x1004000, 0x10000000) == 0) fn_4b95c0(a, p, 0x2000000);
+            if (u && unit_count_flag_filter_497ba0(at<int>(u, 8), 0x1004000, 0x10000000) == 0) c2m6_trigger_event_4b95c0(a, p, 0x2000000);
         }
         {
             const uint32_t c = f;
@@ -118,7 +118,7 @@ int __cdecl c2m6_state_update_4b9270(int a, void* p) {
                 msgs_1914_1915_4baa80(p, 1);
             }
         }
-        if (!(f & 0x4000000) && (f & 0x2000000) && at<float>(p, 0x8c) > g_float_55c570) fn_4b95c0(a, p, 0x4000000);
+        if (!(f & 0x4000000) && (f & 0x2000000) && at<float>(p, 0x8c) > g_float_55c570) c2m6_trigger_event_4b95c0(a, p, 0x4000000);
         break;
     default:
         break;

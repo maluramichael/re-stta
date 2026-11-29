@@ -3898,3 +3898,127 @@ void* __cdecl fn_4fcd20(uint8_t* owner, uint8_t* em) {
     return fields58_5c_set_538ee0(at<void*>(p, 8), 0x4fd080, to_i32(p));
 }
 RE_HOOK(0x4fcd20, fn_4fcd20, "83 ec 50 53 8b 5c 24 58 56 57");
+
+// ---- Paket w17_5 ----
+namespace {
+auto* const ray_vs_bounds_54a280 =
+    re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x54a280);
+const float& g_5b7ba0 = re::global<const float>(0x5b7ba0);
+const float& g_5b7ba4 = re::global<const float>(0x5b7ba4);
+const float& g_5b7ba8 = re::global<const float>(0x5b7ba8);
+const float& g_5b86a4 = re::global<const float>(0x5b86a4);
+const float& g_5b7e80 = re::global<const float>(0x5b7e80);
+const float& g_5b7e7c = re::global<const float>(0x5b7e7c);
+const uint32_t& g_5b86b8 = re::global<const uint32_t>(0x5b86b8);
+
+// Ruft 0x54e29a (CRT-Intrinsic über __cintrindisp2, x87-Operanden ST1 = a, ST0 = b) und liefert ST0 als float.
+float call_cintrindisp2_54e29a(float a, float b) {
+    float r;
+    __asm {
+        fld a
+        fld b
+        mov eax, 0x54e29a
+        call eax
+        fstp r
+    }
+    return r;
+}
+
+// Eckpunkt für tess_object_create_53e340 (0x1c Byte).
+struct DecalVertex {
+    uint32_t zero;
+    uint32_t color;
+    float x, y, z, u, v;
+};
+}  // namespace
+
+// Callback 0x4f0750 (eingetragen von init_globals_5b7ba0_4f0b40): die vier Dreiecke in 0x5b86c8 freigeben und vom Objekt
+// (self+0x54 -> +8, Matrix +0x1c, Winkel +0xa0) einen Strahl der Länge 0x5b7ba0 werfen (0x54a280). Bei Treffer ein Quadrat
+// der halben Kantenlänge 0x5b7ba4 um den Trefferpunkt als vier Dreiecke mit der Mitte anlegen (Textur 0x5b7bb0, UV aus
+// 0x54e29a mit 0x5b7e80, mal 0x5b86a4, Alpha der Mitte nach Abstand zwischen 0x5b7ba8 und 0x5b7ba0). Rückgabe 1.
+// x87-Zwischenwerte als double (entspricht 53-Bit-Genauigkeit).
+// FUNCTION: STTA 0x4f0750
+int __cdecl ground_decal_update_4f0750(void* self) {
+    for (int* s = g_5b86c8; s < g_5b86c8 + 4; ++s) {
+        if (*s != 0) {
+            tess_node_recycle_53e5b0(reinterpret_cast<uint8_t*>(*s));
+            *s = 0;
+        }
+    }
+    uint8_t* const o = at<uint8_t*>(at<uint8_t*>(self, 0x54), 8);
+    const float* const mat = reinterpret_cast<const float*>(o + 0x1c);
+    const float ang = at<float>(o, 0xa0);
+    float dir_local[3];
+    dir_local[0] = 0.0f;
+    dir_local[1] = -fpu_sin(ang);
+    dir_local[2] = -fpu_cos(ang);
+    const float zero[3] = {0.0f, 0.0f, 0.0f};
+    float dir[3];
+    float origin[3];
+    matrix_transform_vec3_53c7d0(mat, dir_local, dir);
+    vec3_transform(mat, zero, origin);
+    const float range = g_5b7ba0;
+    float d2 = static_cast<float>(static_cast<double>(range) * static_cast<double>(range));
+    float hit[3];
+    if (!ray_vs_bounds_54a280(global_5b7f14_get(), origin, dir, range, hit, &d2)) return 1;
+
+    // Ecken V0..V3 und Mitte (Stapel 0x18 bis 0x50 im Original)
+    const double c = g_5b7ba4;
+    const double hx = hit[0];
+    const double hy = hit[1];
+    float v[4][3] = {
+        {static_cast<float>(hx + c), static_cast<float>(hy - c), hit[2]},
+        {static_cast<float>(hx + c), static_cast<float>(hy + c), hit[2]},
+        {static_cast<float>(hx - c), static_cast<float>(hy + c), hit[2]},
+        {static_cast<float>(hx - c), static_cast<float>(hy - c), hit[2]},
+    };
+    // UV: V0 über 0x54e29a, die anderen um denselben Versatz verschoben (du bleibt ungerundet, dv als float)
+    const float f = g_5b7e80;
+    float uv[5][2];
+    uv[0][0] = call_cintrindisp2_54e29a(v[0][0], f);
+    uv[0][1] = call_cintrindisp2_54e29a(v[0][1], f);
+    const double du = static_cast<double>(v[0][0]) - static_cast<double>(uv[0][0]);
+    const float dv = static_cast<float>(static_cast<double>(v[0][1]) - static_cast<double>(uv[0][1]));
+    for (int i = 1; i < 4; ++i) {
+        uv[i][0] = static_cast<float>(static_cast<double>(v[i][0]) - du);
+        uv[i][1] = static_cast<float>(static_cast<double>(v[i][1]) - static_cast<double>(dv));
+    }
+    uv[4][0] = static_cast<float>(static_cast<double>(hit[0]) - du);
+    uv[4][1] = static_cast<float>(static_cast<double>(hit[1]) - static_cast<double>(dv));
+    for (int i = 0; i < 5; ++i) {
+        uv[i][0] = static_cast<float>(static_cast<double>(g_5b86a4) * static_cast<double>(uv[i][0]));
+        uv[i][1] = static_cast<float>(static_cast<double>(g_5b86a4) * static_cast<double>(uv[i][1]));
+    }
+    // Alpha: Abstand^2 auf [0x5b7ba8^2, 0x5b7ba0^2] abbilden (unter der Untergrenze oder NaN: Untergrenze)
+    const double rmin2 = static_cast<double>(g_5b7ba8) * static_cast<double>(g_5b7ba8);
+    if (!(static_cast<double>(d2) >= rmin2)) d2 = static_cast<float>(rmin2);
+    const double rmax2 = static_cast<double>(g_5b7ba0) * static_cast<double>(g_5b7ba0);
+    const float t = static_cast<float>((static_cast<double>(d2) - rmin2) / (rmax2 - rmin2));
+    const int alpha = static_cast<int>((static_cast<double>(g_float_one) - static_cast<double>(t)) *
+                                       static_cast<double>(g_5b7e7c));
+    const uint32_t rgb = g_5b86b8;
+    DecalVertex tri[3];
+    tri[0] = {0, (static_cast<uint32_t>(alpha) << 24) | rgb, hit[0], hit[1], hit[2], uv[4][0], uv[4][1]};
+    tri[1].zero = 0;
+    tri[1].color = rgb;
+    tri[2].zero = 0;
+    tri[2].color = rgb;
+    // Dreiecke (Mitte, V3, V0), (Mitte, V0, V1), (Mitte, V1, V2), (Mitte, V2, V3)
+    for (int i = 0; i < 4; ++i) {
+        const int a = (i + 3) & 3;
+        tri[1].x = v[a][0];
+        tri[1].y = v[a][1];
+        tri[1].z = v[a][2];
+        tri[1].u = uv[a][0];
+        tri[1].v = uv[a][1];
+        tri[2].x = v[i][0];
+        tri[2].y = v[i][1];
+        tri[2].z = v[i][2];
+        tri[2].u = uv[i][0];
+        tri[2].v = uv[i][1];
+        g_5b86c8[i] = tess_object_create_53e340(global_5b7f14_get(), tri, 3, g_5b7bb0, 0.0f, 0x10, 2, -1, 0, 1000.0f, 0,
+                                                0, 1.0f, 1.0f);
+    }
+    return 1;
+}
+RE_HOOK(0x4f0750, ground_decal_update_4f0750, "55 8b ec 83 e4 f8 81 ec 1c 01 00 00");

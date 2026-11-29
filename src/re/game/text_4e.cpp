@@ -2131,7 +2131,6 @@ auto* const obj_5b7f08_set3058 = re::orig<void __cdecl(int)>(0x4ae180);
 auto* const obj_5b7f08_set305c = re::orig<void __cdecl(int)>(0x4ae1a0);
 auto* const obj_value64_if_flags_481240 = re::orig<int __cdecl(int*)>(0x481240);
 auto* const obj_flag8_set_481270 = re::orig<int __cdecl(int)>(0x481270);
-auto* const fn_4e7bd0 = re::orig<int __cdecl(int, void*, int)>(0x4e7bd0);
 auto* const c3m4_consort_respawn_state_4dff80 = re::orig<int __cdecl(void*, int)>(0x4dff80);
 auto* const c3m4_resend_consort_to_ramp_4df050 = re::orig<int __cdecl(void*)>(0x4df050);
 auto* const c3m4_send_341_random_consort_4dfcd0 = re::orig<int __cdecl(void*)>(0x4dfcd0);
@@ -2148,6 +2147,7 @@ const void* addr_ptr(uint32_t a) { return reinterpret_cast<const void*>(a); }
 }  // namespace
 
 int __cdecl fn_4e8920(int ctx, void* p);  // Nachbau weiter unten (Paket w15_7)
+int __cdecl fn_4e7bd0(int ctx, void* p, int ev);  // Nachbau weiter unten (Paket w17_5)
 
 // C3M5: erzeugt Colonel Cheng (Typ 0x6b), merkt das Objekt in +0x78 und dessen Id in +0x6c und setzt den Namen "Cheng".
 // Rückgabe wie EAX: 0 oder das Ergebnis von strcpy_at_100_49b310.
@@ -2481,7 +2481,6 @@ RE_HOOK(0x4e7ab0, c1m1a_begin_mission_4e7ab0, "56 68 70 af 57 00 e8 45 a3 04 00"
 
 // ---- Paket w15_7: Missionsschritte und Objekte aus 0x4e0000 bis 0x4effff ----
 namespace {
-auto* const fn_4e1280 = re::orig<int __cdecl(int, void*, int)>(0x4e1280);
 auto* const trace_point_move_4a0350 = re::orig<int __cdecl(void*, int, const float*, int, const float*, float*)>(0x4a0350);
 auto* const message_deliver = re::orig<int __cdecl(int, int, int, int, int)>(0x537db0);
 auto* const quat_from_vectors_fallback_53c220 =
@@ -2518,6 +2517,8 @@ float w157_bitsf(int i) {
     return f;
 }
 }  // namespace
+
+int __cdecl fn_4e1280(int ctx, void* p, int ev);  // Nachbau weiter unten (Paket w17_5)
 
 // C3M5 je Bild nach Zustand +0x54 (Sprungtabelle 0x4e1210, 0..3): Ereignisbits in +0 über 0x4e1280 setzen, wenn die
 // Zeit +0x48 Schwellen überschreitet oder Bedingungen erfüllt sind. Rückgabe wie EAX nur auf Pfaden mit Aufruf belegt.
@@ -2955,3 +2956,619 @@ int __cdecl name_list_draw_4ed240(void* ctx, void* st) {
     return static_cast<int>(flags);
 }
 RE_HOOK(0x4ed240, name_list_draw_4ed240, "83 ec 1c 56 57 8b 7c 24 2c");
+
+// ---- Paket w17_5: Missionsereignisse und Zustandsmaschinen C3M5, C1M1A, C1M1C, C1M1D ----
+namespace {
+auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
+auto* const owner_flags3060_test_4ae2e0 = re::orig<int __cdecl(uint32_t)>(0x4ae2e0);
+auto* const fn_4ec8c0 = re::orig<int __cdecl(int, void*)>(0x4ec8c0);
+auto* const global_5b7f08_thunk_4a71c0 = re::orig<int __cdecl()>(0x4a71c0);
+auto* const set_string_copy_4f25b0 = re::orig<char* __cdecl(int)>(0x4f25b0);
+auto* const table_entry_flag4_set_4f2d00 = re::orig<int __cdecl(int)>(0x4f2d00);
+auto* const missioncont_unlock_rzone_4f3180 = re::orig<int __cdecl(int)>(0x4f3180);
+auto* const sound_stream_close_then_play_8_4f2350 = re::orig<int __cdecl()>(0x4f2350);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& g_float_55c3f0 = re::global<const float>(0x55c3f0);
+const float& g_float_55c3bc = re::global<const float>(0x55c3bc);
+
+// bt_log(s), *p = (*p & keep) | set, set_flag1_send_1713(ctx, p, data), Zeitzähler p+timer = 0.
+// Rückgabe wie EAX: Ergebnis von set_flag1_send_1713.
+int log_flag_send(const char* s, int ctx, uint32_t* p, uint32_t keep, uint32_t set, int data, int timer) {
+    bt_log(s);
+    p[0] = (p[0] & keep) | set;
+    uint32_t* const r = set_flag1_send_1713_4e8340(ctx, p, data);
+    at(p, timer) = 0;
+    return reinterpret_cast<int>(r);
+}
+
+// C1M1D: bt_log(s), Bit 22 löschen und set setzen, owner_flags3060 nehmen, set_flag1_send_1713(ctx, p, data), dann Text
+// 0x283 + Zustand +0x44 über Nachricht 0x72b; Zeitzähler +0x3c = 0. Rückgabe wie EAX: Ergebnis von send_72b.
+int c1m1d_log_take_text(const char* s, int ctx, uint32_t* p, uint32_t set, int data) {
+    bt_log(s);
+    p[0] = (p[0] & 0xffbfffff) | set;
+    owner_flags3060_take_4ae310();
+    set_flag1_send_1713_4e8340(ctx, p, data);
+    const int r = send_72b_4add70(locale_get_string_offset(0x283, at(p, 0x44)), 1);
+    at(p, 0x3c) = 0;
+    return r;
+}
+
+// Zeitzähler p+0x44 um frame_seconds weiterzählen (als float speichern); Vergleich mit dem ungerundeten Wert wie FCOMP.
+bool c1m1a_timer_over(uint32_t* p, float limit) {
+    const double s = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p, 0x44));
+    at<float>(p, 0x44) = static_cast<float>(s);
+    return s > static_cast<double>(limit);
+}
+}  // namespace
+
+// C3M5: Ereignis ev (ein Bit) in *p setzen und die Aktion dazu ausführen (Dialoge, Nova-Schlag, Rückholung, Missionsende).
+// Sprungtabelle 0x4e1688/0x4e169c für 4, 8, 0x10, 0x20. Rückgabe wie EAX: Ergebnis des letzten Aufrufs, bei 4 p, bei
+// unbekanntem ev ev - 4 (ev < 0x40, nach ADD EAX,-4) bzw. ev.
+// FUNCTION: STTA 0x4e1280
+int __cdecl fn_4e1280(int ctx, void* pv, int evi) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    const uint32_t ev = static_cast<uint32_t>(evi);
+    int r;
+    switch (ev) {
+    case 0x4:
+        bt_log(str(0x579a70));
+        at(p, 0x48) = 0;
+        p[0] |= 4;
+        return reinterpret_cast<int>(p);
+    case 0x8: return log_flag_send(str(0x579a54), ctx, p, 0xffffffff, 0x8, 0x579238, 0x48);
+    case 0x10:
+        p[0] |= 0x10;
+        return c3m5_start_consort_moving_4e1a00(p);
+    case 0x20: return log_flag_send(str(0x579a38), ctx, p, 0xffffffff, 0x20, 0x579250, 0x48);
+    case 0x40:
+        r = c3m5_cheng_stealth_4e1b70(p);
+        at(p, 0x48) = 0;
+        return r;
+    case 0x80: return log_flag_send(str(0x579a00), ctx, p, 0xffffffff, 0x80, 0x579268, 0x48);
+    case 0x100: return log_flag_send(str(0x579a1c), ctx, p, 0xffffffff, 0x100, 0x579290, 0x48);
+    case 0x200:
+        p[0] |= 0x200;
+        r = c3m5_start_nova_strike_4e1cb0(p);
+        at(p, 0x48) = 0;
+        return r;
+    case 0x400:
+        p[0] |= 0x400;
+        r = c3m5_end_nova_strike_4e1d80(p);
+        at(p, 0x48) = 0;
+        return r;
+    case 0x1000: return log_flag_send(str(0x5799e4), ctx, p, 0xffffffff, 0x1000, 0x5792a8, 0x48);
+    case 0x2000:
+        bt_log(str(0x5799a8));
+        p[0] |= 0x2000;
+        r = c3m5_open_queens_lair_entrance_4e1bb0(p);
+        at(p, 0x48) = 0;
+        return r;
+    case 0x4000: return log_flag_send(str(0x5799c8), ctx, p, 0xffffffff, 0x4000, 0x5792c0, 0x48);
+    case 0x40000:
+        bt_log(str(0x579990));
+        p[0] |= 0x40000;
+        r = static_cast<int>(consort_notify_4e23d0(p));
+        at(p, 0x48) = 0;
+        return r;
+    case 0x80000:
+        bt_log(str(0x579974));
+        p[0] |= 0x80000;
+        set_flag1_send_1713_4e8340(ctx, p, 0x5792d8);
+        r = c3m5_start_homing_beacon_4e2220(ctx, reinterpret_cast<int>(p));
+        at(p, 0x48) = 0;
+        return r;
+    case 0x100000:
+        bt_log(str(0x579954));
+        p[0] |= 0x100000;
+        r = table_entry_flag4_set_4f2d00(at(p, 0xa8));
+        at(p, 0x48) = 0;
+        return r;
+    case 0x200000:
+        bt_log(str(0x579914));
+        p[0] |= 0x200000;
+        r = reinterpret_cast<int>(table_instance_new_1f_51ba50(at(p, 0xc), 0, 0));
+        at(p, 0x18) = r;
+        return r;
+    case 0x400000:
+        bt_log(str(0x579934));
+        p[0] |= 0x400000;
+        return missioncont_unlock_rzone_4f3180(at(p, 0xa8));
+    case 0x800000:
+        bt_log(str(0x5798f8));
+        p[0] |= 0x800000;
+        at(p, 0x1c) = reinterpret_cast<int>(table_instance_new_1f_51ba50(at(p, 0x10), 0, 0));
+        bt_log(str(0x5798dc));
+        r = sound_stream_close_then_play_8_4f2350();
+        at(p, 0x48) = 0;
+        return r;
+    case 0x1000000:
+        bt_log(str(0x5798c0));
+        p[0] |= 0x1000000;
+        r = input_dispatch(global_5b7e88_get(), 0x924, 1, 5);
+        at(p, 0x54) = 4;
+        at(p, 0x48) = 0;
+        return r;
+    default: return ev < 0x40 ? evi - 4 : evi;
+    }
+}
+RE_HOOK(0x4e1280, fn_4e1280, "8b 44 24 0c 56 3d 00 10 00 00");
+
+// C1M1A: Ereignis ev (ein Bit) in *p setzen und die Aktion dazu ausführen (Dialoge, Text 0x261, Schießstand, Modi,
+// Missionsende). Sprungtabelle 0x4e80f8/0x4e8110 für 4, 8, 0x10, 0x20, 0x80. Rückgabe wie EAX: Ergebnis des letzten
+// Aufrufs, bei den Modi p, bei unbekanntem ev ev - 4 (ev < 0x100, nach ADD EAX,-4) bzw. ev.
+// FUNCTION: STTA 0x4e7bd0
+int __cdecl fn_4e7bd0(int ctx, void* pv, int evi) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    const uint32_t ev = static_cast<uint32_t>(evi);
+    int r;
+    switch (ev) {
+    case 0x4: return log_flag_send(str(0x57b1f8), ctx, p, 0xffffffff, 0x4, 0x57a728, 0x40);
+    case 0x8: return log_flag_send(str(0x57b1dc), ctx, p, 0xbfffffff, 0x8, 0x57a740, 0x40);
+    case 0x10: return log_flag_send(str(0x57b1c0), ctx, p, 0xbfffffff, 0x10, 0x57a770, 0x40);
+    case 0x20: return log_flag_send(str(0x57b1a4), ctx, p, 0xbfffffff, 0x20, 0x57a788, 0x40);
+    case 0x80: return log_flag_send(str(0x57b188), ctx, p, 0xbfffffff, 0x80, 0x57a7a0, 0x40);
+    case 0x100: return log_flag_send(str(0x57b16c), ctx, p, 0xbfffffff, 0x100, 0x57a7b8, 0x40);
+    case 0x200: return log_flag_send(str(0x57b134), ctx, p, 0xefffffff, 0x200, 0x57a7d0, 0x40);
+    case 0x400: return log_flag_send(str(0x57b150), ctx, p, 0xefffffff, 0x400, 0x57a7e8, 0x40);
+    case 0x800: return log_flag_send(str(0x57b118), ctx, p, 0xffffffff, 0x800, 0x57a800, 0x40);
+    case 0x1000: return log_flag_send(str(0x57b0fc), ctx, p, 0xffffffff, 0x1000, 0x57a818, 0x40);
+    case 0x2000: return log_flag_send(str(0x57b0e0), ctx, p, 0xffffffff, 0x2000, 0x57a830, 0x40);
+    case 0x4000: return log_flag_send(str(0x57b094), ctx, p, 0xffffffff, 0x4000, 0x57a848, 0x40);
+    case 0x20000:
+        bt_log(str(0x57b0b0));
+        p[0] = (p[0] & 0xbfffffff) | 0x30000;
+        set_flag1_send_1713_4e8340(ctx, p, 0x57a758);
+        r = send_72b_4add70(locale_get_string_offset(0x261, 3), 1);
+        at(p, 0x40) = 0;
+        return r;
+    case 0x40000:
+        bt_log(str(0x57b064));
+        p[0] = (p[0] & 0xbfffffff) | 0x50000;
+        set_flag1_send_1713_4e8340(ctx, p, 0x57a758);
+        send_72b_4add70(locale_get_string_offset(0x261, 5), 1);
+        r = send_241_to_computer_type_4e8b50(reinterpret_cast<int>(p), 0x2a, 1);
+        at(p, 0x40) = 0;
+        return r;
+    case 0x100000:
+        bt_log(str(0x57b01c));
+        p[0] = (p[0] & 0xbfffffff) | 0x110000;
+        set_flag1_send_1713_4e8340(ctx, p, 0x57a758);
+        r = send_72b_4add70(locale_get_string_offset(0x261, 7), 1);
+        at(p, 0x40) = 0;
+        return r;
+    case 0x200000:
+        bt_log(str(0x57b04c));
+        p[0] |= 0x40200000;
+        return reinterpret_cast<int>(p);
+    case 0x400000:
+        bt_log(str(0x57b004));
+        p[0] |= 0x40400000;
+        return reinterpret_cast<int>(p);
+    case 0x800000:
+        bt_log(str(0x57afc8));
+        p[0] |= 0x40800000;
+        return reinterpret_cast<int>(p);
+    case 0x1000000:
+        bt_log(str(0x57afe0));
+        p[0] |= 0x5000000;
+        r = send_23b_to_computer_type_4e8ae0(reinterpret_cast<int>(p), 0x2c, 1);
+        at(p, 0x40) = 0;
+        return r;
+    case 0x2000000:
+        bt_log(str(0x57afa4));
+        p[0] |= 0xa000000;
+        send_241_to_computer_type_4e8b50(reinterpret_cast<int>(p), 0x2a, 0);
+        r = send_23b_to_computer_type_4e8ae0(reinterpret_cast<int>(p), 0x2a, 0);
+        at(p, 0x40) = 0;
+        return r;
+    case 0x80000000:
+        bt_log(str(0x57af88));
+        p[0] |= 0x80000000;
+        r = input_dispatch(global_5b7e88_get(), 0x924, 1, 0);
+        at(p, 0x48) = 10;
+        at(p, 0x40) = 0;
+        return r;
+    default: return ev < 0x100 ? evi - 4 : evi;
+    }
+}
+RE_HOOK(0x4e7bd0, fn_4e7bd0, "8b 44 24 0c 56 3d 00 20 00 00");
+
+// C1M1A je Bild nach Zustand +0x48 (Sprungtabelle 0x4e7a88, 0..9): Zeitzähler +0x44, Ziele über send_255 prüfen und
+// Ereignisse über fn_4e7bd0 auslösen. Rückgabe wie EAX; wo das Original den FNSTSW-Wert in EAX stehen lässt, hier 0.
+// FUNCTION: STTA 0x4e7680
+int __cdecl c1m1a_update_4e7680(int ctx, void* pv) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    const uint32_t state = at<uint32_t>(p, 0x48);
+    int eax = 0;
+    switch (state) {
+    case 0: return c1m1a_begin_mission_4e7ab0(ctx, p);
+    case 1:
+        if (p[0] & 4) return 1;
+        if (!(at<float>(p, 0x40) > g_float_one)) return 0;
+        return fn_4e7bd0(ctx, p, 4);
+    case 2:
+        if (!(p[0] & 0x8000)) return static_cast<int>(p[0]);
+        return c1m1a_get_rmb_event_4e8480(ctx, p);
+    case 3:
+    case 5:
+    case 7:
+        // Zustand 7 prüft Bit 0x10000000 nicht
+        eax = static_cast<int>(p[0]);
+        if ((p[0] & 0x10000) && (state == 7 || (p[0] & 0x10000000))) {
+            if (c1m1a_timer_over(p, g_float_55c4b0)) {
+                at(p, 0x44) = 0;
+                eax = c1m1a_player_failed_objective_4e8680(ctx, p);
+            } else if (p[0] & 0x40000000) {
+                eax = c1m1a_player_stopped_4e83f0(ctx, p);
+            } else {
+                eax = 0;
+            }
+        }
+        if (!(p[0] & 0x10000)) return eax;
+        eax = speed_sq_below_limit_4e83a0(ctx, p);
+        if (eax != 1) return eax;
+        p[0] |= 0x40000000;
+        return static_cast<int>(p[0]);
+    case 4:
+    case 6:
+    case 8: {
+        const uint32_t mask = state == 4 ? 0x200 : state == 6 ? 0x400 : 0x200;
+        const uint32_t bit1 = state == 4 ? 1 : state == 6 ? 2 : 4;
+        const uint32_t goal = state == 4 ? 0x200000 : state == 6 ? 0x400000 : 0x800000;
+        const int target = state == 4 ? 0 : state == 6 ? 2 : 3;
+        if (p[0] & 0x10000000) {
+            if (c1m1a_timer_over(p, g_float_55c3ec)) {
+                at(p, 0x44) = 0;
+                c1m1a_player_failed_objective_4e8680(ctx, p);
+            } else if (p[0] & 0x40000000) {
+                fn_4e7bd0(ctx, p, static_cast<int>(mask));
+                p[1] |= bit1;
+            }
+        }
+        if (!(p[0] & goal) && send_255_equals_4e88e0(p, target) == 1) fn_4e7bd0(ctx, p, static_cast<int>(goal));
+        if (state == 8) {
+            eax = static_cast<int>(p[0]);
+            if ((p[0] & 0x10000000) || !(p[0] & 0x800000)) return eax;
+            eax = send_255_equals_4e88e0(p, 3);
+            if (eax != 0) return eax;
+            return c1m1a_player_failed_objective_4e8680(ctx, p);
+        }
+        const uint32_t busy = state == 4 ? 0x14000000 : 0x18000000;
+        const uint32_t next = state == 4 ? 0x1000000 : 0x2000000;
+        const uint32_t done = state == 4 ? 0x4000000 : 0x8000000;
+        eax = static_cast<int>(p[0]);
+        if (!(p[0] & busy) && (p[0] & goal)) {
+            eax = send_255_equals_4e88e0(p, target);
+            if (eax == 0) eax = fn_4e7bd0(ctx, p, static_cast<int>(next));
+        }
+        if (!(p[0] & done)) return eax;
+        if (!(at<float>(p, 0x40) > g_float_55c358)) return 0;
+        return c1m1a_player_failed_objective_4e8680(ctx, p);
+    }
+    case 9:
+        eax = static_cast<int>(p[0]);
+        if ((p[0] & 1) || !(p[1] & 8) || (p[0] & 0x100) || !(p[0] & 0x4000)) return eax;
+        return fn_4e7bd0(ctx, p, 0x100);
+    default: return static_cast<int>(state);
+    }
+}
+RE_HOOK(0x4e7680, c1m1a_update_4e7680, "56 8b 74 24 0c 57 8b 46 48");
+
+// C1M1C (Callback ohne direkte Aufrufer): für jede Einheit der Liste send_11b (Typ 0x5c bis 0x8e, sonst Ende) die
+// Markierungen p+0x150 (je 0x1c Byte, Anzahl +0x344) in der Nähe anderer Einheiten aufheben. Ist die Einheit noch nicht
+// markiert (18 Ids ab +0x15c) und berührt sie ein Terraner der Liste "Computer" (Typ 0xd bis 0x1c, Nachricht 0x21c == 0),
+// dann: bei der Einheit aus Nachricht 0x71d Text 0x282 bzw. Missionsende (Zähler +0x148) und alle Einheiten auf die
+// Punkte +0x44 schicken, sonst Dialog nach Zustand +0x140 (Zufall), die Einheit auf den nächsten Punkt schicken und
+// markieren (Weltsymbol). Rückgabe wie EAX.
+// FUNCTION: STTA 0x4ea910
+int __cdecl c1m1c_units_touched_4ea910(int ctx, void* pv) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    uint8_t* const pb = reinterpret_cast<uint8_t*>(p);
+    uint8_t* const units = send_11b_49adc0();
+    const int computer = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);
+    const int special = input_dispatch(global_5b7f08_thunk_4a71c0(), 0x71d, 0, 0);
+    if (!units) return special;
+    uint8_t* const list = units + 0xc;
+    uint8_t* u = list_first(list);
+    if (!u) return 0;
+    do {
+        const uint32_t type = at<uint32_t>(u, 0x1c);
+        if (type < 0x5c || type > 0x8e) return static_cast<int>(type);
+        for (int i = 0; i < at(p, 0x344); ++i) {
+            uint8_t* const m = pb + 0x150 + i * 0x1c;
+            if (!(vec3_distance_53c990(reinterpret_cast<const float*>(m), &at<float>(u, 0x20)) >= g_float_55c358) &&
+                at(m, 0xc) != at(u, 0x10)) {
+                list_remove_by_key_494b10(at(m, -4));
+                at(m, 0) = 0;
+                at(m, 4) = 0;
+                at(m, 8) = 0;
+                at(m, 0x10) = 1;
+                dispatch_723_if_marked_4a7270();
+            }
+        }
+        int unmarked = 1;
+        int k = 0;
+        for (; k < 0x12; ++k) {
+            if (at(p, 0x15c + k * 0x1c) == at(u, 0x10)) {
+                unmarked = 0;
+                break;
+            }
+        }
+        uint8_t* const clist = reinterpret_cast<uint8_t*>(computer) + 0xc;
+        for (uint8_t* t = list_first(clist); t && unmarked; t = list_next(clist, t)) {
+            if (input_dispatch(at(t, 0xcc), 0x21c, 0, 0) != 0) continue;
+            const uint32_t tt = at<uint32_t>(t, 0x1c);
+            if (tt < 0xd || tt > 0x1c) continue;
+            if (vec3_distance_53c990(&at<float>(t, 0x20), &at<float>(u, 0x20)) >= g_float_55c340) continue;
+            bt_log(str(0x57bed0), at(u, 0x10), at(t, 0x10));
+            const uint32_t f = p[0];
+            if (at(u, 0x10) == special) {
+                if (!(f & 0x80)) {
+                    p[0] = f | 0x80;
+                    set_flag1000_4ea8e0(ctx, p, 0x57ba30);
+                }
+                send_1213_to_5b7ffc_52cf50(1, 0x3f000000);
+                const uint32_t n = at<uint32_t>(p, 0x148) + 1;
+                const uint32_t g = p[0] | 0x100000;
+                at<uint32_t>(p, 0x148) = n;
+                p[0] = g;
+                if (n != 1 && n >= 2) {
+                    p[0] = g | 0x100000;
+                    set_string_copy_4f25b0(locale_get_string(0x282));
+                    input_dispatch(global_5b7e88_get(), 0x924, 2, 0);
+                }
+                at(p, 0x15c + at(p, 0x344) * 0x1c) = at(u, 0x10);
+                at(p, 0x160 + k * 0x1c) = 0;
+                at(p, 0x11c) = 0;
+                for (uint8_t* e = list_first(list); e; e = list_next(list, e)) {
+                    const int i = at(p, 0x11c);
+                    float v[3];
+                    v[0] = at<float>(p, 0x44 + i * 0xc) + g_float_55c4d8;
+                    v[1] = at<float>(p, 0x48 + i * 0xc);
+                    v[2] = at<float>(p, 0x4c + i * 0xc);
+                    at(p, 0x11c) = i + 1;
+                    at<uint32_t>(e, 0x18) &= 0xef1fffff;
+                    input_dispatch(at(e, 0xcc), 0x266, reinterpret_cast<int>(v), 1);
+                }
+                return dispatch_723_if_marked_4a7270();
+            }
+            if (!(f & 0x1000)) {
+                switch (at(p, 0x140)) {
+                case 4:
+                    if (crt_rand_54e0bf() % 2 == 0) {
+                        set_flag1000_4ea8e0(ctx, p, 0x57ba18);
+                        at(p, 0x140) = 6;
+                    } else {
+                        set_flag1000_4ea8e0(ctx, p, 0x57ba00);
+                        at(p, 0x140) = 5;
+                    }
+                    break;
+                case 5:
+                    if (crt_rand_54e0bf() % 2 == 0) {
+                        set_flag1000_4ea8e0(ctx, p, 0x57ba18);
+                        at(p, 0x140) = 6;
+                    } else {
+                        set_flag1000_4ea8e0(ctx, p, 0x57b9e8);
+                        at(p, 0x140) = 4;
+                    }
+                    break;
+                case 6:
+                    if (crt_rand_54e0bf() % 2 == 0) {
+                        set_flag1000_4ea8e0(ctx, p, 0x57ba00);
+                        at(p, 0x140) = 5;
+                    } else {
+                        set_flag1000_4ea8e0(ctx, p, 0x57b9e8);
+                        at(p, 0x140) = 4;
+                    }
+                    break;
+                default: break;
+                }
+            }
+            input_dispatch(at(u, 0xcc), 0x266, reinterpret_cast<int>(pb + 0x44 + at(p, 0x11c) * 0xc), 1);
+            at(p, 0x11c) = at(p, 0x11c) + 1;
+            at<uint32_t>(u, 0x18) &= 0xef1fffff;
+            prog0_setup_48ec20(global_5b7ec4_get());
+            dispatch_723_if_marked_4a7270();
+            uint8_t* const e = pb + 0x150 + at(p, 0x344) * 0x1c;
+            at(e, 0) = at(u, 0x20);
+            at(e, 4) = at(u, 0x24);
+            at(e, 8) = at(u, 0x28);
+            float v[3] = {at<float>(u, 0x20), at<float>(u, 0x24), at<float>(u, 0x28) + g_float_55c358};
+            const int icon = world_icon_add_4948e0(6, nullptr, nullptr, reinterpret_cast<const int*>(v), 1);
+            unmarked = 0;
+            at(p, 0x14c + at(p, 0x344) * 0x1c) = icon;
+            at(p, 0x15c + at(p, 0x344) * 0x1c) = at(u, 0x10);
+            at(p, 0x160 + k * 0x1c) = 0;
+            at(p, 0x344) = at(p, 0x344) + 1;
+            dispatch_723_if_marked_4a7270();
+        }
+        u = list_next(list, u);
+    } while (u);
+    return 0;
+}
+RE_HOOK(0x4ea910, c1m1c_units_touched_4ea910, "83 ec 28 53 55 56 57");
+
+// C1M1D: Ereignis ev (ein Bit) in *p setzen und die Aktion dazu ausführen (Dialoge mit Text 0x283 + Zustand,
+// Missionsende). Sprungtabelle 0x4ec368/0x4ec37c für 4, 8, 0x10, 0x20. Rückgabe wie EAX: Ergebnis des letzten Aufrufs,
+// bei unbekanntem ev ev - 4 (ev < 0x40, nach ADD EAX,-4) bzw. ev.
+// FUNCTION: STTA 0x4ebe80
+int __cdecl c1m1d_event_4ebe80(int ctx, void* pv, int evi) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    const uint32_t ev = static_cast<uint32_t>(evi);
+    int r;
+    switch (ev) {
+    case 0x4: return log_flag_send(str(0x57c950), ctx, p, 0xffffffff, 0x4, 0x57bf10, 0x3c);
+    case 0x8: return c1m1d_log_take_text(str(0x57c934), ctx, p, 0x8, 0x57bf28);
+    case 0x10: return log_flag_send(str(0x57c918), ctx, p, 0xffdfffff, 0x10, 0x57bf40, 0x3c);
+    case 0x20: return c1m1d_log_take_text(str(0x57c8fc), ctx, p, 0x20, 0x57bf58);
+    case 0x40: return log_flag_send(str(0x57c8e0), ctx, p, 0xffdfffff, 0x40, 0x57bf70, 0x3c);
+    case 0x80: return c1m1d_log_take_text(str(0x57c8a8), ctx, p, 0x80, 0x57bf88);
+    case 0x100: return c1m1d_log_take_text(str(0x57c8c4), ctx, p, 0x100, 0x57bfa0);
+    case 0x200: return log_flag_send(str(0x57c88c), ctx, p, 0xffdfffff, 0x200, 0x57bfb8, 0x3c);
+    case 0x400: return c1m1d_log_take_text(str(0x57c870), ctx, p, 0x400, 0x57bfd0);
+    case 0x800: return log_flag_send(str(0x57c854), ctx, p, 0xffdfffff, 0x800, 0x57bfe8, 0x3c);
+    case 0x1000: return c1m1d_log_take_text(str(0x57c81c), ctx, p, 0x1000, 0x57c000);
+    case 0x2000: return c1m1d_log_take_text(str(0x57c838), ctx, p, 0x2000, 0x57c018);
+    case 0x4000: return c1m1d_log_take_text(str(0x57c800), ctx, p, 0x4000, 0x57c030);
+    case 0x8000: return log_flag_send(str(0x57c7e4), ctx, p, 0xffdfffff, 0x8000, 0x57c048, 0x3c);
+    case 0x10000: return log_flag_send(str(0x57c7c8), ctx, p, 0xffffffff, 0x10000, 0x57c060, 0x3c);
+    case 0x20000: return log_flag_send(str(0x57c774), ctx, p, 0xffffffff, 0x20000, 0x57c078, 0x3c);
+    case 0x40000: return log_flag_send(str(0x57c790), ctx, p, 0xffffffff, 0x40000, 0x57c090, 0x3c);
+    case 0x10000000:
+        bt_log(str(0x57c7ac));
+        p[0] |= 0x10000000;
+        r = input_dispatch(global_5b7e88_get(), 0x924, 1, 0);
+        at(p, 0x44) = 0xb;
+        at(p, 0x3c) = 0;
+        return r;
+    default: return ev < 0x40 ? evi - 4 : evi;
+    }
+}
+RE_HOOK(0x4ebe80, c1m1d_event_4ebe80, "8b 44 24 0c 56 3d 00 08 00 00");
+
+namespace {
+// C1M1D Zustände 2 bis 10: Ereignis bit auslösen, wenn noch nicht gesetzt und Zeit +0x3c > 0x55c358 (eax wie im Original,
+// FNSTSW-Wert als 0).
+void c1m1d_step_event(int ctx, uint32_t* p, uint32_t bit, int& eax) {
+    if (p[0] & bit) return;
+    if (!(at<float>(p, 0x3c) > g_float_55c358)) {
+        eax = 0;
+        return;
+    }
+    eax = c1m1d_event_4ebe80(ctx, p, static_cast<int>(bit));
+}
+
+// Bei Bit 0x200000 im Stand f: Zeit +0x3c > limit -> fn_4ec8c0, sonst bei Bit 0x400000 Ereignis ev.
+void c1m1d_step_timeout(int ctx, uint32_t* p, uint32_t f, float limit, uint32_t ev, int& eax) {
+    if (!(f & 0x200000)) return;
+    if (at<float>(p, 0x3c) > limit) {
+        eax = fn_4ec8c0(ctx, p);
+        return;
+    }
+    eax = 0;
+    if (f & 0x400000) eax = c1m1d_event_4ebe80(ctx, p, static_cast<int>(ev));
+}
+
+// 0x4eb965: Gruppe konsistent -> Bit 22 setzen, sonst löschen; Rückgabe der neue Wert von *p.
+int c1m1d_group_bit22(uint32_t* p, int group) {
+    if (group_flag_800000_consistent_4ec850(group) == 1) p[0] |= 0x400000;
+    else p[0] &= 0xffbfffff;
+    return static_cast<int>(p[0]);
+}
+
+// 0x4ebdad: bei r == 1 Bit 22 setzen und *p liefern, sonst r.
+int c1m1d_bit22_if_one(uint32_t* p, int r) {
+    if (r != 1) return r;
+    p[0] |= 0x400000;
+    return static_cast<int>(p[0]);
+}
+
+// 0x4eba01: Bit 22 löschen, owner_flags3060 nehmen.
+int c1m1d_clear_take(uint32_t* p) {
+    p[0] &= 0xffbfffff;
+    return owner_flags3060_take_4ae310();
+}
+}  // namespace
+
+// C1M1D je Bild nach Zustand +0x44 (Sprungtabelle 0x4ebdd0, 0..10): Ereignisse über c1m1d_event_4ebe80 nach Zeit +0x3c,
+// Trupps und Gruppenflags prüfen, Bit 22 in *p führen. Rückgabe wie EAX; FNSTSW-Werte in EAX hier 0.
+// FUNCTION: STTA 0x4eb8a0
+int __cdecl c1m1d_update_4eb8a0(int ctx, void* pv) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    const uint32_t state = at<uint32_t>(p, 0x44);
+    int eax = 0;
+    uint32_t f;
+    switch (state) {
+    case 0: return c1m1d_begin_mission_4ebe00(ctx, p);
+    case 1:
+        if (p[0] & 4) return 1;
+        if (!(at<float>(p, 0x3c) > g_float_one)) return 0;
+        return c1m1d_event_4ebe80(ctx, p, 4);
+    case 2:
+        eax = static_cast<int>(p[0] & 0xff);
+        c1m1d_step_event(ctx, p, 0x8, eax);
+        f = p[0];
+        if (!(f & 0x8)) return eax;
+        c1m1d_step_timeout(ctx, p, f, g_float_55c3f0, 0x10, eax);
+        return c1m1d_group_bit22(p, 1);
+    case 3:
+        eax = static_cast<int>(p[0] & 0xff);
+        c1m1d_step_event(ctx, p, 0x20, eax);
+        f = p[0];
+        if (!(f & 0x20)) return eax;
+        c1m1d_step_timeout(ctx, p, f, g_float_55c3f0, 0x40, eax);
+        if (group_flag_800000_consistent_4ec850(1) != 1) return c1m1d_clear_take(p);
+        return c1m1d_bit22_if_one(p, owner_flags3060_test_4ae2e0(8));
+    case 4:
+        eax = static_cast<int>(p[0] & 0xff);
+        c1m1d_step_event(ctx, p, 0x80, eax);
+        f = p[0];
+        if (!(f & 0x80)) return eax;
+        c1m1d_step_timeout(ctx, p, f, g_float_55c3f0, 0x10, eax);
+        return c1m1d_group_bit22(p, 2);
+    case 5:
+        eax = static_cast<int>(p[0]);
+        c1m1d_step_event(ctx, p, 0x100, eax);
+        f = p[0];
+        if (!(f & 0x100)) return eax;
+        c1m1d_step_timeout(ctx, p, f, g_float_55c3f0, 0x200, eax);
+        if (group_flag_800000_consistent_4ec850(2) != 1) return c1m1d_clear_take(p);
+        return c1m1d_bit22_if_one(p, owner_flags3060_test_4ae2e0(1));
+    case 6:
+    case 7:
+        eax = static_cast<int>(p[0]);
+        c1m1d_step_event(ctx, p, 0x400, eax);
+        f = p[0];
+        if (!(f & 0x400)) return eax;
+        if (f & 0x200000) {
+            if (at<float>(p, 0x3c) > g_float_55c3f0) {
+                eax = fn_4ec8c0(ctx, p);
+            } else {
+                eax = 0;
+                if ((f & 0x80000) && (f & 0x100000) && !(f & 0x800)) eax = c1m1d_event_4ebe80(ctx, p, 0x800);
+            }
+        }
+        if (!(p[0] & 0x80000)) {
+            eax = group_flag_800000_consistent_4ec850(1);
+            if (eax == 1) {
+                eax = owner_flags3060_test_4ae2e0(1);
+                if (eax == 1) {
+                    bt_log(str(0x57c748));
+                    p[0] |= 0x80000;
+                    eax = static_cast<int>(p[0]);
+                }
+            }
+        }
+        if (p[0] & 0x100000) return eax;
+        eax = group_flag_800000_consistent_4ec850(2);
+        if (eax != 1) return eax;
+        eax = owner_flags3060_test_4ae2e0(8);
+        if (eax != 1) return eax;
+        bt_log(str(0x57c734));
+        p[0] |= 0x100000;
+        return static_cast<int>(p[0]);
+    case 8:
+        eax = static_cast<int>(p[0]);
+        c1m1d_step_event(ctx, p, 0x1000, eax);
+        f = p[0];
+        if (!(f & 0x1000)) return eax;
+        c1m1d_step_timeout(ctx, p, f, g_float_55c3bc, 0x10, eax);
+        p[0] &= 0xffbfffff;
+        return c1m1d_bit22_if_one(p, three_units_in_rect_4ec5f0(p));
+    case 9:
+    case 10: {
+        const uint32_t bit = state == 9 ? 0x2000 : 0x4000;
+        eax = static_cast<int>(p[0]);
+        c1m1d_step_event(ctx, p, bit, eax);
+        f = p[0];
+        if (!(f & bit)) return eax;
+        c1m1d_step_timeout(ctx, p, f, g_float_55c3f0, state == 9 ? 0x40 : 0x8000, eax);
+        if (three_units_flag_800000_4ec550(p) == 1)
+            return c1m1d_bit22_if_one(p, owner_flags3060_test_4ae2e0(state == 9 ? 0x4000 : 4));
+        p[0] &= 0xffbfffff;
+        return static_cast<int>(p[0]);
+    }
+    default: return static_cast<int>(state);
+    }
+}
+RE_HOOK(0x4eb8a0, c1m1d_update_4eb8a0, "56 8b 74 24 0c 57 8b 46 44");

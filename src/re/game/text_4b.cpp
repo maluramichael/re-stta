@@ -3239,3 +3239,379 @@ int __cdecl mission_create_warriors_bsw_4bf910(uint8_t* p) {
     return at(p, 0x12c) |= 2;
 }
 RE_HOOK(0x4bf910, mission_create_warriors_bsw_4bf910, "55 8b ec 83 e4 f8 83 ec 44");
+
+namespace {
+auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
+auto* const net_object_add_489930 = re::orig<void* __cdecl(void*, const void*, float, const void*)>(0x489930);
+auto* const tree_rebuild_4897a0 = re::orig<void __cdecl(void*)>(0x4897a0);
+auto* const set_input_locked_52cfe0 = re::orig<int __cdecl(int)>(0x52cfe0);
+auto* const fpu_cos = re::orig<float __cdecl(float)>(0x53c9d0);
+auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);
+auto* const table_instance_new_5379f0 = re::orig<uint8_t* __cdecl(int, uint8_t*, int, int, int)>(0x5379f0);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, float, float, float, const int*, uint32_t)>(0x538f00);
+auto* const pow_slot_set_first_free_4587e0 = re::orig<int __cdecl(int, const void*, unsigned)>(0x4587e0);
+auto* const sound_stream_close_then_play_field_74_4f2330 = re::orig<int __cdecl()>(0x4f2330);
+auto* const dispatch_737_d15_4ae0e0 = re::orig<int __cdecl(int)>(0x4ae0e0);
+auto* const dispatch_738_then_723_4ae120 = re::orig<int __cdecl(int)>(0x4ae120);
+auto* const dispatch_739_then_723_4ae140 = re::orig<int __cdecl(int)>(0x4ae140);
+auto* const list_find_by_name_30_51c9d0 = re::orig<void* __cdecl(uint8_t*, const char*)>(0x51c9d0);
+auto* const list_set_flag1_5b7edc_494a90 = re::orig<void* __cdecl(int)>(0x494a90);
+auto* const list_clear_flag1_5b7edc_494ad0 = re::orig<void* __cdecl(int)>(0x494ad0);
+auto* const list_entry_set_flag20_4f9c70 = re::orig<int __cdecl(int)>(0x4f9c70);
+auto* const list_entry_set_flag200_4f9cb0 = re::orig<int __cdecl(int, int)>(0x4f9cb0);
+auto* const c2m6_end_volcano = re::orig<int* __cdecl(int, int*)>(0x4ba180);
+int (&g_vec_56df48)[3] = re::global<int[3]>(0x56df48);
+int (&g_vec_56df58)[3] = re::global<int[3]>(0x56df58);
+int (&g_vec_56df68)[3] = re::global<int[3]>(0x56df68);
+uint8_t& g_5b188c = re::global<uint8_t>(0x5b188c);
+const float& g_float_55c354 = re::global<const float>(0x55c354);
+const float& g_float_55c47c = re::global<const float>(0x55c47c);
+const float& g_float_55c4c4 = re::global<const float>(0x55c4c4);
+const float& const_55c52c = re::global<const float>(0x55c52c);
+const float& g_float_55c640 = re::global<const float>(0x55c640);
+}  // namespace
+
+// C1M3 "Begin camp fire scene": Skript +0x18 = 0x51ba50(+0xc, 0, 0), Punkte Fire01/Fire02 aus der Tabelle +0xc nach
+// 0x56df38/0x56df48; an den vier Punkten 0x56df38/48/58/68 je Licht 0x4b4ae0 (z + 1) und Rauch 0x4b4910 (z + 2); zwei
+// Netzobjekte (0x56df58/68) nach +0x164/+0x168; drei Sounds 0x87 nach +0xb8/+0xbc/+0xc0. Danach jede Einheit aus
+// send_11b+0xc mit Bit 0x10000 und ohne 0x1004000/0xc8 mit 0x800000 markieren; die ersten 18 mit Tabellenpunkt
+// "Trooper%02d" bekommen Nachricht 0x24b (Punkt +0x44, Richtung = normierte zweite Matrixzeile der Drehung +0x50).
+// Rückgabe EAX = 0x52cfe0(1).
+// FUNCTION: STTA 0x4b4490
+int __cdecl c1m3_begin_camp_fire_scene_4b4490(int a, uint8_t* p) {
+    bt_log(w_str(0x56e91c));
+    at(p, 0x18) = table_instance_new_1f_51ba50(at(p, 0xc), 0, 0);
+    if (const char* e = table_entry_by_name_51bb70(at<uint8_t*>(p, 0xc), w_str(0x56e914)))  // "Fire01"
+        std::memcpy(const_cast<int*>(g_vec_56df38), e + 0x44, 12);
+    if (const char* e = table_entry_by_name_51bb70(at<uint8_t*>(p, 0xc), w_str(0x56e90c)))  // "Fire02"
+        std::memcpy(g_vec_56df48, e + 0x44, 12);
+    const int* const pts[4] = {g_vec_56df38, g_vec_56df48, g_vec_56df58, g_vec_56df68};
+    for (int i = 0; i < 4; ++i) {
+        int pos[3] = {pts[i][0], pts[i][1], 0};
+        at<float>(pos, 8) = reinterpret_cast<const float*>(pts[i])[2] + g_float_one;
+        send_1c13_light_4b4ae0(p, i, pos, 3.0f, 1, 20.0f);
+        at<float>(pos, 8) = at<float>(pos, 8) + g_float_one;
+        spawn_smoke_c1m3_4b4910(reinterpret_cast<int>(p), reinterpret_cast<const uint32_t*>(pos));
+    }
+    at(p, 0x164) = reinterpret_cast<int>(net_object_add_489930(g_node_5d20fc, g_vec_56df58, 3.0f, &g_5b188c));
+    at(p, 0x168) = reinterpret_cast<int>(net_object_add_489930(g_node_5d20fc, g_vec_56df68, 3.0f, &g_5b188c));
+    tree_rebuild_4897a0(g_node_5d20fc);
+    const int pi = reinterpret_cast<int>(p);
+    at(p, 0xb8) = sound_entry_find_play_4b48b0(a, pi, 0x87, nullptr, reinterpret_cast<int>(g_vec_56df38), 0);
+    at(p, 0xbc) = sound_entry_find_play_4b48b0(a, pi, 0x87, nullptr, reinterpret_cast<int>(g_vec_56df58), 0);
+    at(p, 0xc0) = sound_entry_find_play_4b48b0(a, pi, 0x87, nullptr, reinterpret_cast<int>(g_vec_56df68), 0);
+    unsigned n = 0;
+    if (at(p, 0x18) != 0) {
+        uint8_t* const list = send_11b_49adc0() + 0xc;
+        for (uint8_t* u = static_cast<uint8_t*>(list_first(list)); u; u = static_cast<uint8_t*>(list_next(list, u))) {
+            const uint32_t fl = at<uint32_t>(u, 0x18);
+            if (!(fl & 0x10000) || (fl & 0x1004000) || (fl & 0xc8)) continue;
+            char name[16];
+            crt_sprintf(name, w_str(0x56e900), n + 1);  // "Trooper%02d"
+            bt_log(w_str(0x56e8d8), name);              // "C1M3: Setting unit position for <%s>"
+            if (n < 0x12) {
+                char* const e = table_entry_by_name_51bb70(at<uint8_t*>(p, 0xc), name);
+                if (e) {
+                    bt_log(w_str(0x56e8bc), name);  // "C1M3: <%s> position set"
+                    float m[16];
+                    quat_to_matrix4_53cb90(m, reinterpret_cast<const float*>(e + 0x50));
+                    float dir[3] = {m[4], m[5], m[6]};
+                    vec3_normalize_53ca50(dir);
+                    bt_log(w_str(0x56e88c), name, static_cast<double>(dir[0]), static_cast<double>(dir[1]),
+                           static_cast<double>(dir[2]));
+                    input_dispatch(at(u, 0xcc), 0x24b, reinterpret_cast<int>(e + 0x44), reinterpret_cast<int>(dir));
+                    ++n;
+                }
+            }
+            at<uint32_t>(u, 0x18) |= 0x800000;
+        }
+    }
+    return set_input_locked_52cfe0(1);
+}
+RE_HOOK(0x4b4490, c1m3_begin_camp_fire_scene_4b4490, "55 8b ec 83 e4 f8 83 ec 74");
+
+// Zeitgeber +0x128 um die Bildzeit erhöhen; erst wenn er die Schwelle +0x124 übersteigt: bei ungeradem Zufallswert
+// Tabelleninstanz 0x7b (Eltern a) von einem Zufallspunkt um global_5b7f18+0x18 in Höhe 120 zu einem daneben liegenden
+// Bodenpunkt (0x4b5360) nach +0x120, sonst Bodeneffekt 0x23/0x24 über list_d0 an einem Zufallspunkt mit Geländehöhe
+// (0x544540) plus Sound 0x315/0x317. Danach +0x128 = 0 und neue Zufallsschwelle. Rückgabe EAX = letzter Zufallswert
+// (0 ohne Ablauf, im Original Restwert von FNSTSW).
+// FUNCTION: STTA 0x4b4f60
+int __cdecl timer_random_effect_near_5b7f18_4b4f60(int a, uint8_t* p) {
+    const float t = frame_seconds_get() + at<float>(p, 0x128);
+    at<float>(p, 0x128) = t;
+    if (!(t > at<float>(p, 0x124))) return 0;
+    if (crt_rand_54e0bf() % 2 != 0) {
+        const float* const c = reinterpret_cast<const float*>(global_5b7f18_get() + 0x18);
+        const float cx = c[0];
+        const float cy = c[1];
+        const float ang = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c47c;
+        float v[3];
+        v[0] = fpu_cos(ang);
+        v[1] = fpu_sin(ang);
+        v[2] = 0.0f;
+        v[0] = (static_cast<float>(crt_rand_54e0bf() % 100) + const_55c52c) * v[0];
+        v[1] = (static_cast<float>(crt_rand_54e0bf() % 100) + const_55c52c) * v[1];
+        crt_rand_54e0bf();
+        v[0] = cx + v[0];
+        v[2] = 120.0f;
+        v[1] = cy + v[1];
+        float w[3];
+        float x;
+        if (crt_rand_54e0bf() % 2 != 0)
+            x = static_cast<float>(crt_rand_54e0bf() % 10) + v[0];
+        else
+            x = v[0] - static_cast<float>(crt_rand_54e0bf() % 10);
+        w[0] = x + g_float_55c4c4;
+        if (crt_rand_54e0bf() % 2 != 0)
+            x = static_cast<float>(crt_rand_54e0bf() % 10) + v[1];
+        else
+            x = v[1] - static_cast<float>(crt_rand_54e0bf() % 10);
+        w[2] = 0.0f;
+        w[1] = x + g_float_55c4c4;
+        object_raise_z_to_ground_4b5360(w);
+        at(p, 0x120) = reinterpret_cast<int>(table_instance_new_5379f0(
+            0x7b, reinterpret_cast<uint8_t*>(a), 0, reinterpret_cast<int>(v), reinterpret_cast<int>(w)));
+    } else {
+        const float* const c = reinterpret_cast<const float*>(global_5b7f18_get() + 0x18);
+        float v[3] = {c[0], c[1], c[2]};
+        if (crt_rand_54e0bf() % 2 != 0)
+            v[0] = static_cast<float>(crt_rand_54e0bf() % 150) + v[0] + g_float_55c640;
+        else
+            v[0] = v[0] - (static_cast<float>(crt_rand_54e0bf() % 150) + g_float_55c640);
+        if (crt_rand_54e0bf() % 2 != 0)
+            v[1] = static_cast<float>(crt_rand_54e0bf() % 150) + v[1] + g_float_55c640;
+        else
+            v[1] = v[1] - (static_cast<float>(crt_rand_54e0bf() % 150) + g_float_55c640);
+        v[2] = 0.0f;
+        grid_tri_height_544540(global_5b7f14_get(), v);
+        const int r1 = crt_rand_54e0bf();
+        int q[7] = {};  // Punkt, drei Nullen, 1.0
+        at<float>(q, 0) = v[0];
+        at<float>(q, 4) = v[1];
+        q[6] = 0x3f800000;
+        v[2] = static_cast<float>(r1) * g_float_55c4ac * g_float_55c310 + v[2] + g_float_55c310;
+        at<float>(q, 8) = v[2];
+        const float size = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c3ec + g_float_55c3ec;
+        const int kind = crt_rand_54e0bf() % 2 != 0 ? 0x23 : 0x24;
+        const int tex = table_5bb148_int(kind);
+        list_d0_add_entry_538f00(global_5b7f14_get(), tex, q, size, size, 1.5f, nullptr, 0x180a88);
+        const int snd = crt_rand_54e0bf() % 2 != 0 ? 0x315 : 0x317;
+        sound_play_slot_plain_4f4870(snd, reinterpret_cast<int>(v));
+    }
+    at(p, 0x128) = 0;
+    const int r = crt_rand_54e0bf();
+    at<float>(p, 0x124) = static_cast<float>(r) * g_float_55c4ac * g_float_55c3ec + g_float_55c3ec;
+    return r;
+}
+RE_HOOK(0x4b4f60, timer_random_effect_near_5b7f18_4b4f60, "83 ec 40 57 8b 7c 24 4c");
+
+// C2M6: Ereignis ev (ein Bit) ausführen: Bit in *p setzen, Log, dann je nach Bit Musik (0x4f2330/0x4f2350), Dialog
+// (0x4e8340 mit Daten 0x56f130 ff.), Skripte (0x51ba50 nach +0x44/+0x54/+0x5c/+0x60), Vulkan (0x4b9fe0, 0x4ba090,
+// 0x4ba120, 0x4ba180), Absturzstelle und Kursov (Listenflags +0xb8/+0xc0), Chaplin (+0x4 Bit 0, +0xbc/+0xc4), Bergung
+// (+0x144) und Missionsende (0x924 an global_5b7e88, Zustand +0xac = 7); in den meisten Fällen danach +0x8c = 0.
+// Bytetabelle 0x4b9b2c und Sprungtabelle 0x4b9b14 aus der Exe gelesen (Fälle 4, 8, 0x20, 0x40, 0x80). Rückgabe EAX wie
+// im Original: Ergebnis des letzten Aufrufs, ohne Treffer ev - 4 (ev < 0x100) oder ev.
+// FUNCTION: STTA 0x4b95c0
+int __cdecl c2m6_trigger_event_4b95c0(int a, uint32_t* p, uint32_t ev) {
+    uint8_t* const b = reinterpret_cast<uint8_t*>(p);
+    int r;
+    switch (ev) {
+    case 4:
+        bt_log(w_str(0x5700ac));  // "C2M6: Dropship clear"
+        p[0] |= 4;
+        bt_log(w_str(0x570090));  // "C2M6: Play battle music"
+        r = sound_stream_close_then_play_field_74_4f2330();
+        break;
+    case 8:
+        bt_log(w_str(0x570074));  // "C2M6: Play SS1 dialogue"
+        p[0] |= 8;
+        r = reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, 0x56f130));
+        break;
+    case 0x20:
+        bt_log(w_str(0x570058));  // "C2M6: Play SS2 dialogue"
+        p[0] |= 0x20;
+        r = reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, 0x56f148));
+        break;
+    case 0x40:
+        bt_log(w_str(0x57003c));  // "C2M6: Play SS3 dialogue"
+        p[0] |= 0x40;
+        set_flag1_send_1713_4e8340(a, p, 0x56f188);
+        dispatch_737_d15_4ae0e0(1);
+        dispatch_738_then_723_4ae120(1);
+        r = dispatch_739_then_723_4ae140(1);
+        break;
+    case 0x80: {
+        bt_log(w_str(0x570004));  // "C2M6: Play transports leave script"
+        p[0] |= 0x80;
+        void* const o = list_find_by_name_30_51c9d0(at<uint8_t*>(b, 0x104), w_str(0x56fff4));  // "TransportExit"
+        r = input_dispatch(reinterpret_cast<int>(o), 0xc19, 0, 0);
+        break;
+    }
+    case 0x100:
+        bt_log(w_str(0x56ffd8));  // "C2M6: Crash site revealed"
+        p[0] |= 0x100;
+        list_set_flag1_5b7edc_494a90(at(b, 0xb8));
+        list_entry_set_flag20_4f9c70(at(b, 0xc0));
+        r = list_entry_set_flag200_4f9cb0(at(b, 0xc0), 1);
+        break;
+    case 0x200: {
+        bt_log(w_str(0x56ffa0));  // "C2M6: Kursov found - Mist uncloak"
+        p[0] |= 0x200;
+        const int s = send_11a_49ad60(at(b, 0x108));
+        if (s) at(b, 0x54) = table_instance_new_1f_51ba50(at(b, 0x28), s, at(b, 0xf0));
+        bt_log(w_str(0x56ff84));  // "C2M6: Play SS4A dialogue"
+        set_flag1_send_1713_4e8340(a, p, 0x56f1b8);
+        list_clear_flag1_5b7edc_494ad0(at(b, 0xb8));
+        r = list_entry_clear_flag20_4f9c90(at(b, 0xc0));
+        break;
+    }
+    case 0x800:
+        p[0] |= 0x800;
+        return c2m6_volcano_rumble_4b9fe0(a, p);
+    case 0x1000:
+        p[0] |= 0x1000;
+        return c2m6_begin_volcano_eruption_4ba090(a, p);
+    case 0x2000:
+        p[0] |= 0x2000;
+        return c2m6_volcano_erupts_4ba120(a, p);
+    case 0x4000:
+        p[0] |= 0x4000;
+        r = reinterpret_cast<int>(c2m6_end_volcano(a, reinterpret_cast<int*>(p)));
+        break;
+    case 0x40000:
+        bt_log(w_str(0x56ff30));  // "C2M6: Play SS4B dialogue"
+        p[0] |= 0x40000;
+        r = reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, 0x56f1d0));
+        break;
+    case 0x80000:
+        bt_log(w_str(0x56ff4c));  // "C2M6: Play bridge destruction script"
+        p[0] |= 0x80000;
+        r = at(b, 0x44) = table_instance_new_1f_51ba50(at(b, 0x18), 2, 0);
+        break;
+    case 0x100000:
+        bt_log(w_str(0x56ff10));  // "C2M6: Chaplin found - play SS5"
+        p[0] |= 0x100000;
+        p[1] |= 1;
+        global_5b859c_setup_mode3_4bacd0();
+        list_clear_flag1_5b7edc_494ad0(at(b, 0xbc));
+        r = list_entry_clear_flag20_4f9c90(at(b, 0xc4));
+        at(b, 0x8c) = 0;
+        at(b, 0xa4) = 0;
+        return r;
+    case 0x200000:
+        bt_log(w_str(0x56fef4));  // "C2M6: Play SS5 dialogue"
+        p[0] |= 0x200000;
+        r = reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, 0x56f1e8));
+        break;
+    case 0x400000:
+        bt_log(w_str(0x56fed4));  // "C2M6: Cleared for retrieval"
+        p[0] |= 0x400000;
+        r = table_entry_flag4_set_4f2d00(at(b, 0x144));
+        break;
+    case 0x800000:
+        bt_log(w_str(0x56fe94));  // "C2M6: Start retrieval sequence"
+        p[0] |= 0x800000;
+        return at(b, 0x5c) = table_instance_new_1f_51ba50(at(b, 0x30), 0, 0);
+    case 0x1000000:
+        bt_log(w_str(0x56feb4));  // "C2M6: Retrieval boat landed"
+        p[0] |= 0x1000000;
+        return missioncont_unlock_rzone_4f3180(at(b, 0x144));
+    case 0x2000000:
+        bt_log(w_str(0x56fe78));  // "C2M6: Play retrieval out"
+        p[0] |= 0x2000000;
+        at(b, 0x60) = table_instance_new_1f_51ba50(at(b, 0x34), 0, 0);
+        bt_log(w_str(0x56fe5c));  // "C2M6: Play victory music"
+        r = sound_stream_close_then_play_8_4f2350();
+        break;
+    case 0x4000000:
+        bt_log(w_str(0x56fe40));  // "C2M6: Mission completed"
+        p[0] |= 0x4000000;
+        r = input_dispatch(global_5b7e88_get(), 0x924, 1, 5);
+        at(b, 0xac) = 7;
+        break;
+    default:
+        return static_cast<int>(ev < 0x100 ? ev - 4 : ev);
+    }
+    at(b, 0x8c) = 0;
+    return r;
+}
+RE_HOOK(0x4b95c0, c2m6_trigger_event_4b95c0, "8b 44 24 0c 56 3d 00 40 00 00");
+
+// Effekte am Punkt idx der Tabelle 0x5705a0 (12 Byte je Punkt): Zufallssound 0x315 bis 0x319, drei Slots über 0x4587e0
+// (Liste o+0x308, Vorlage im Stapelrahmen ab +0x2c mit Stärke s und o+0x80), vier list_d0-Einträge (Typen 0x22, 0x21,
+// 0x23 und o+0x324) und Nachricht 0x637 an global_5b7ecc. Der Stapelrahmen (0x98 Byte) ist als Ganzes nachgebildet, die
+// im Original nicht beschriebenen Felder sind hier 0. Rückgabe EAX = Ergebnis von input_dispatch.
+// FUNCTION: STTA 0x4bd230
+int __cdecl effects_at_point_5705a0_4bd230(uint8_t* o, int idx, uint32_t s) {
+    const int* const pt = reinterpret_cast<const int*>(0x5705a0 + idx * 12);
+    const int k = crt_rand_54e0bf() % 5;
+    if (static_cast<unsigned>(k) <= 4) sound_play_slot_plain_4f4870(0x315 + k, reinterpret_cast<int>(pt));
+    int st[0x98 / 4] = {};
+    uint8_t* const f = reinterpret_cast<uint8_t*>(st);
+    auto F = [f](int off) -> float& { return at<float>(f, off); };
+    auto set_pt = [f, pt](int off) {
+        at(f, off) = pt[0];
+        at(f, off + 4) = pt[1];
+        at(f, off + 8) = pt[2];
+    };
+    at(f, 0x48) = 10;
+    at(f, 0x58) = 0x2b;
+    at(f, 0x30) = 3;
+    at(f, 0x2c) = at(o, 0x80);
+    F(0x50) = 25.0f;
+    F(0x54) = 100.0f;
+    F(0x4c) = 2.5f;
+    set_pt(0x6c);
+    F(0x74) = static_cast<float>(crt_rand_54e0bf() % 5) + F(0x74);
+    F(0x38) = 7000.0f;
+    F(0x34) = static_cast<float>(s);
+    F(0x40) = static_cast<float>(s) * g_float_55c354;
+    F(0x68) = -1.0f;
+    F(0x60) = static_cast<float>(static_cast<double>(crt_rand_54e0bf() % 3) + g_double_55c800);
+    at(f, 0x64) = 0;
+    F(0x5c) = static_cast<float>(static_cast<double>(crt_rand_54e0bf() % 3) + g_double_55c800);
+    pow_slot_set_first_free_4587e0(at(o, 0x308), f + 0x2c, 0x1f);
+    at(f, 0x48) = 0x1e;
+    at(f, 0x58) = 8;
+    F(0x50) = 15.0f;
+    F(0x4c) = 3.0f;
+    set_pt(0x6c);
+    F(0x74) = F(0x74) - static_cast<float>(crt_rand_54e0bf() % 5);
+    pow_slot_set_first_free_4587e0(at(o, 0x308), f + 0x2c, 0x1f);
+    at(f, 0x48) = 0x1e;
+    at(f, 0x58) = 8;
+    F(0x50) = 15.0f;
+    F(0x4c) = 1.0f;
+    set_pt(0x6c);
+    F(0x74) = static_cast<float>(crt_rand_54e0bf() % 5) + F(0x74);
+    pow_slot_set_first_free_4587e0(at(o, 0x308), f + 0x2c, 0x1f);
+    // Punkt (+0x10), drei Nullen, 1.0 für list_d0
+    const int* const v = reinterpret_cast<const int*>(f + 0x10);
+    at(f, 0x1c) = 0;
+    at(f, 0x20) = 0;
+    at(f, 0x24) = 0;
+    set_pt(0x10);
+    F(0x18) = static_cast<float>(crt_rand_54e0bf() % 8) + F(0x18);
+    F(0x28) = 1.0f;
+    int tex = table_5bb148_int(0x22);
+    list_d0_add_entry_538f00(global_5b7f14_get(), tex, v, 20.0f, 20.0f, 1.0f, nullptr, 0x180888);
+    tex = table_5bb148_int(0x21);
+    list_d0_add_entry_538f00(global_5b7f14_get(), tex, v, 20.0f, 20.0f, 1.0f, nullptr, 0x180888);
+    F(0x18) = static_cast<float>(crt_rand_54e0bf() % 5) + F(0x18);
+    tex = table_5bb148_int(0x23);
+    list_d0_add_entry_538f00(global_5b7f14_get(), tex, v, 25.0f, 25.0f, 1.0f, nullptr, 0x180888);
+    F(0x10) = static_cast<float>(crt_rand_54e0bf() % 4) + F(0x10);
+    F(0x14) = static_cast<float>(crt_rand_54e0bf() % 4) + F(0x14);
+    F(0x18) = static_cast<float>(crt_rand_54e0bf() % 5) + F(0x18);
+    list_d0_add_entry_538f00(global_5b7f14_get(), at(o, 0x324), v, 25.0f, 25.0f, 1.0f, nullptr, 0x180a88);
+    // Nachricht 0x637: Punkt, 0.7, 1.0, 1, 100.0, 50
+    set_pt(0x78);
+    at(f, 0x84) = 0x3f333333;
+    at(f, 0x88) = 0x3f800000;
+    at(f, 0x8c) = 1;
+    at(f, 0x90) = 0x42c80000;
+    at(f, 0x94) = 0x32;
+    return input_dispatch(global_5b7ecc_get(), 0x637, reinterpret_cast<int>(f + 0x78), 0);
+}
+RE_HOOK(0x4bd230, effects_at_point_5705a0_4bd230, "81 ec 90 00 00 00 56 57");

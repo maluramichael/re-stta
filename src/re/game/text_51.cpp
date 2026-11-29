@@ -1883,3 +1883,172 @@ int __cdecl panel_434_draw_51d900(void* dst, uint8_t* p) {
     return i;
 }
 RE_HOOK(0x51d900, panel_434_draw_51d900, "83 ec 10 53 55 56 8b 74 24 24");
+
+// ---- Paket w17_6
+namespace {
+auto* const global_5b7f18_get = re::orig<int __cdecl()>(0x4f0090);
+auto* const global_5b7ecc_get = re::orig<int __cdecl()>(0x4f0030);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const send_926_4f0cd0 = re::orig<int __cdecl(int)>(0x4f0cd0);
+auto* const table_500_find_by_name_538280 = re::orig<void* __cdecl(const char*)>(0x538280);
+auto* const list_28_find_by_name_542750 = re::orig<void* __cdecl(uint8_t*, const char*)>(0x542750);
+
+void copy_dwords_w17(void* dst, const void* src, int n) {
+    for (int k = 0; k < n; ++k) static_cast<uint32_t*>(dst)[k] = static_cast<const uint32_t*>(src)[k];
+}
+}  // namespace
+
+// Sequenz-Schritt für das Objekt obj (Zeit a5, vorherige Zeit a4): bei Flag 0x10 zuerst das Elternobjekt +0x88 (rekursiv).
+// Position +0x44 aus den Schlüsselbildern +0x7c (Anzahl +0x64, 0x2c Byte, Kurve 0x51c5a0) plus Versatz ofs; Drehung
+// +0x50 bei Flag 0x10 auf das Elternobjekt gerichtet (0x51c880), sonst aus +0x80 (Anzahl +0x68, 0x28 Byte, 0x51c6b0).
+// Flag 1: nach Kamera global_5b7f18 (+0x18/+0x24) kopieren, Flag 2: nach dynamischem Objekt +0x8c, Flag 4: 0xc15 an die
+// Einheit +0x90. Ist a7 == 1, werden die Ereignisse +0x84 (Anzahl +0x6c, 0x10 Byte) im Zeitfenster einmal ausgeführt
+// (Bit 0 in +4): Liste +8 mit SSCOMMAND-Knoten (Art +8, Sprungtabelle 0x51c3bc, 0..9). Rückgabe wie EAX: 0 ohne
+// Ereignisse, deren Anzahl bei a7 != 1, -1 ohne Treffer, sonst der Index hinter dem letzten Ereignis.
+// FUNCTION: STTA 0x51be70
+int __cdecl ss_sequence_update_51be70(int a1, uint8_t* a2, uint8_t* obj, float a4, float a5, const float* ofs, int a7) {
+    if (at<uint8_t>(obj, 0x40) & 0x10) ss_sequence_update_51be70(a1, a2, at<uint8_t*>(obj, 0x88), a4, a5, ofs, a7);
+    float* const pos = reinterpret_cast<float*>(obj + 0x44);
+    float* const rot = reinterpret_cast<float*>(obj + 0x50);
+    const int npos = at(obj, 0x64);
+    if (npos != 0) {
+        if (npos > 1) {
+            int lo, hi;
+            const float t =
+                static_cast<float>(keyframe_find_fraction_51c3f0(a2, at<uint8_t*>(obj, 0x7c), npos, a5, &lo, &hi, 0x2c));
+            if (lo == hi) {
+                copy_dwords_w17(pos, at<uint8_t*>(obj, 0x7c) + lo * 0x2c + 0x20, 3);
+            } else {
+                curve_eval_51c5a0(at<uint8_t*>(obj, 0x7c) + lo * 0x2c, pos, t);
+            }
+        } else {
+            copy_dwords_w17(pos, at<uint8_t*>(obj, 0x7c) + 0x20, 3);
+        }
+        pos[0] = pos[0] + ofs[0];
+        pos[1] = ofs[1] + pos[1];
+        pos[2] = ofs[2] + pos[2];
+    }
+    if (at<uint8_t>(obj, 0x40) & 0x10) {
+        quat_look_at_51c880(pos, reinterpret_cast<const float*>(at<uint8_t*>(obj, 0x88) + 0x44), rot);
+    } else {
+        const int nrot = at(obj, 0x68);
+        if (nrot != 0) {
+            if (nrot > 1) {
+                int lo, hi;
+                const float t = static_cast<float>(
+                    keyframe_find_fraction_51c3f0(a2, at<uint8_t*>(obj, 0x80), nrot, a5, &lo, &hi, 0x28));
+                if (lo == hi) {
+                    copy_dwords_w17(rot, at<uint8_t*>(obj, 0x80) + lo * 0x28 + 0x18, 4);
+                } else {
+                    quat_squad_obj_51c6b0(at<uint8_t*>(obj, 0x80) + lo * 0x28, rot, t);
+                }
+            } else {
+                copy_dwords_w17(rot, at<uint8_t*>(obj, 0x80) + 0x18, 4);
+            }
+        }
+    }
+    if (at<uint8_t>(obj, 0x40) & 1) {
+        uint8_t* const cam = reinterpret_cast<uint8_t*>(global_5b7f18_get());
+        copy_dwords_w17(cam + 0x18, pos, 3);
+        copy_dwords_w17(cam + 0x24, rot, 4);
+    }
+    if (at<uint8_t>(obj, 0x40) & 2) {
+        copy_dwords_w17(at<uint8_t*>(obj, 0x8c) + 0x18, pos, 3);
+        copy_dwords_w17(at<uint8_t*>(obj, 0x8c) + 0x24, rot, 4);
+    }
+    if (at<uint8_t>(obj, 0x40) & 4) input_dispatch(at(at<void*>(obj, 0x90), 0xcc), 0xc15, reinterpret_cast<int>(obj), 0);
+    const int nev = at(obj, 0x6c);
+    if (nev == 0) return 0;
+    if (a7 != 1) return nev;
+    int first, last;
+    keyframe_index_range_51c4e0(a2, at<int*>(obj, 0x84), nev, a4, a5, &first, &last);
+    if (first == -1) return -1;
+    int i = first;
+    if (i >= last + 1) return i;
+    int off = i << 4;
+    do {
+        uint8_t* const ev = at<uint8_t*>(obj, 0x84) + off;
+        if (!(at<uint8_t>(ev, 4) & 1)) {
+            for (uint8_t* n = static_cast<uint8_t*>(list_first(ev + 8)); n;
+                 n = static_cast<uint8_t*>(list_next(ev + 8, n))) {
+                switch (at<uint32_t>(n, 8)) {
+                case 0:
+                    bt_log(str_51(0x58ae38), at(n, 0xc));
+                    break;
+                case 1: {
+                    bt_log(str_51(0x58ae1c), at(n, 0xc));
+                    const uint32_t f = at<uint32_t>(obj, 0x40) & ~7u;
+                    at<uint32_t>(obj, 0x40) = f;
+                    if (at(n, 0xc) == 1) {
+                        at<uint32_t>(obj, 0x40) = f | 1;
+                        send_926_4f0cd0(0);
+                    } else {
+                        at<uint32_t>(obj, 0x40) = f & 1;
+                        send_926_4f0cd0(1);
+                        input_dispatch(global_5b7ecc_get(), 0x640, 0, 0);
+                    }
+                    break;
+                }
+                case 2:
+                    bt_log(str_51(0x58adfc), at(n, 0xc), at(n, 0x10));
+                    break;
+                case 3: {
+                    bt_log(str_51(0x58ade0), at(n, 0xc));
+                    void* const dobj = list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()),
+                                                                   at<const char*>(n, 0xc));
+                    at<void*>(obj, 0x8c) = dobj;
+                    if (!dobj) bt_fatal(str_51(0x58adb0), at(n, 0xc), a2);
+                    at<uint32_t>(obj, 0x40) = (at<uint32_t>(obj, 0x40) & ~5u) | 2;
+                    break;
+                }
+                case 4:
+                    bt_log(str_51(0x58ad90), at(n, 0xc), at(n, 0x10));
+                    break;
+                case 5:
+                    bt_log(str_51(0x58ad74), at(n, 0xc));
+                    break;
+                case 6:
+                    bt_log(str_51(0x58ad58), at(n, 0xc));
+                    break;
+                case 7: {
+                    bt_log(str_51(0x58ad34), at(n, 0x10), at(n, 0x14));
+                    int* const task = static_cast<int*>(table_500_find_by_name_538280(at<const char*>(n, 0xc)));
+                    if (task) {
+                        void* ctx[2] = {obj, n};
+                        uint8_t* const inst = table_instance_new_5379f0(*task, reinterpret_cast<void*>(a1), 0,
+                                                                        reinterpret_cast<int>(a2), reinterpret_cast<int>(ctx));
+                        std::strcpy(reinterpret_cast<char*>(inst + 0x30), at<const char*>(n, 0x10));
+                    } else {
+                        bt_fatal(str_51(0x58ad04), at(n, 0x10), a2);
+                    }
+                    break;
+                }
+                case 8: {
+                    bt_log(str_51(0x58acd4), at(n, 0x10), at(n, 0x14), at(n, 0x18));
+                    void* const task = list_find_by_name_30_51c9d0(reinterpret_cast<uint8_t*>(a1), at<const char*>(n, 0x10));
+                    if (task) {
+                        input_dispatch(reinterpret_cast<int>(task), 0xc14, reinterpret_cast<int>(obj), reinterpret_cast<int>(n));
+                    } else {
+                        bt_fatal(str_51(0x58aca0), at(n, 0x10), a2, a2);
+                    }
+                    break;
+                }
+                case 9: {
+                    const uint32_t f = at<uint32_t>(a2, 0x20) & ~2u;
+                    at<uint32_t>(a2, 0x20) = f;
+                    if (at(n, 0xc) == 1) at<uint32_t>(a2, 0x20) = f | 2;
+                    bt_log(str_51(0x58ac78), at(n, 0xc));
+                    break;
+                }
+                default:
+                    break;
+                }
+            }
+            at<uint32_t>(ev, 4) |= 1;
+        }
+        ++i;
+        off += 0x10;
+    } while (i < last + 1);
+    return i;
+}
+RE_HOOK(0x51be70, ss_sequence_update_51be70, "83 ec 08 53 8b 5c 24 18 55 56");

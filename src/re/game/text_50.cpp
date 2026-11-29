@@ -646,3 +646,85 @@ int __cdecl c2m5_ss6b_on_message_507f00(uint8_t* obj, int a1, uint32_t msg, int 
     return two_unit_script(s, obj, a1, msg, a3, a4);
 }
 RE_HOOK(0x507f00, c2m5_ss6b_on_message_507f00, "55 8b ec 83 e4 f8 83 ec 5c 53");
+
+// ---- Paket w17_6
+namespace {
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+auto* const dispatch_113_49ade0 = re::orig<uint8_t* __cdecl(int*, int)>(0x49ade0);
+auto* const foreach_result_488110 = re::orig<int __cdecl(void*, int)>(0x488110);
+auto* const list_foreach_others_48d950 = re::orig<int __cdecl(void*, int, void*, void*)>(0x48d950);
+auto* const stss_set_terran_mode_51a9b0 = re::orig<int __cdecl(void*, void*)>(0x51a9b0);
+void*& g_node_5d20fc = re::global<void*>(0x5d20fc);
+
+// Eine Tür für C2M3INIT: Bauplan s (Art kind, Besitzer comp) über 0x49ade0 anlegen und in st+slot merken, Tabelleneintrag
+// name mit 0xc15 an die Tür melden, Lage loggen (fmt), 0x23f an die Tür, 0x93c (Tür, arg) an st+0x10, optional die
+// Knoten des Listennamens list mit Rückruf cb durchlaufen, zuletzt 0x23c an die Tür. Der Bauplan s wird wie im Original
+// über alle Türen weiterverwendet (nur die gleichen Felder neu gesetzt).
+void c2m3_door(uint8_t* st, int* s, int comp, int slot, uint32_t name, int kind, uint32_t fmt, int arg, int list,
+               uint32_t cb) {
+    char* const ent = table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(name));
+    s[11] = 0;
+    s[12] = 0x3f800000;
+    s[13] = 0;
+    s[9] = 0;
+    s[1] = at(reinterpret_cast<void*>(comp), 8);
+    s[10] = 1;
+    s[15] = 1;
+    s[8] = comp + 0xc;
+    s[0] = 0x24;
+    s[14] = kind;
+    uint8_t* d = dispatch_113_49ade0(s, 0);
+    at<uint8_t*>(st, slot) = d;
+    input_dispatch(at(d, 0xcc), 0xc15, to_i32(ent), 0);
+    d = at<uint8_t*>(st, slot);
+    bt_log(str(fmt), at(d, 0x10), static_cast<double>(at<float>(d, 0x20)), static_cast<double>(at<float>(d, 0x24)),
+           static_cast<double>(at<float>(d, 0x28)));
+    input_dispatch(at(at<void*>(st, slot), 0xcc), 0x23f, 0, 0);
+    input_dispatch(at(st, 0x10), 0x93c, at(st, slot), arg);
+    if (list != 0) {
+        const int r = foreach_result_488110(g_node_5d20fc, list);
+        list_foreach_others_48d950(g_node_5d20fc, r, reinterpret_cast<void*>(cb), st);
+    }
+    input_dispatch(at(at<void*>(st, slot), 0xcc), 0x23c, 0, 0);
+}
+}  // namespace
+
+// Nachrichtenempfänger C2M3INIT (Zustand st = (obj+0x2c) -> +8): 1 merkt a3 und a4[0], löst die Tabelle 0x5884b8 auf
+// (2 Einträge), merkt das zweite Ergebnis von 0x51cb40 in st+0x10, holt den Spieler "Computer" (0x124 an 0x5b7ec4) und
+// legt die Türen GenericDoor_1..3 (Art 6) und PowerStationDoor_1 (Art 5) in st+0x14..+0x20 an; 2 loggt "killed", 0xc13
+// reiht Nachricht 2 ein, 0xc14 (Art a4+0xc): 0 Terraner-Modus (0x51a9b0), 1 Meldung 0x266 an die Einheit des Eintrags,
+// dann Logzeile mit a4[6]. Danach weiter an 0x538140, Rückgabe dessen Ergebnis.
+// FUNCTION: STTA 0x5040a0
+int __cdecl c2m3_init_on_message_5040a0(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
+    uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
+    if (msg > 0xc13) {
+        if (msg == 0xc14) {
+            const int kind = a4[3];
+            if (kind == 0) {
+                stss_set_terran_mode_51a9b0(reinterpret_cast<void*>(a3), a4);
+            } else if (kind == 1) {
+                input_dispatch(at(at<void*>(reinterpret_cast<void*>(a3), 0x90), 0xcc), 0x266, a3 + 0x44, 0);
+            }
+            bt_log(str(0x5872a0), a4[6]);
+        }
+    } else if (msg == 0xc13) {
+        message_queue_add_norc_5381f0(to_i32(obj), 2, 0, 0);
+    } else if (msg == 1) {
+        at(st, 8) = a3;
+        at(st, 0xc) = a4[0];
+        entries_resolve_type8_pairs_51ca70(a3, 0x5884b8, 2);
+        int first = 0, second = 0;
+        obj_inner_get_14_18_51cb40(at<void*>(obj, 0x14), &first, &second);
+        at(st, 0x10) = second;
+        const int comp = input_dispatch(global_5b7ec4_get(), 0x124, to_i32(str(0x56107c)), 0);
+        int s[16] = {};
+        c2m3_door(st, s, comp, 0x14, 0x5885dc, 6, 0x5885a8, 0, 0, 0);
+        c2m3_door(st, s, comp, 0x18, 0x588598, 6, 0x588564, 0, 0x56dd50, 0x504680);
+        c2m3_door(st, s, comp, 0x1c, 0x588554, 6, 0x588520, 0, 0, 0);
+        c2m3_door(st, s, comp, 0x20, 0x58850c, 5, 0x5884d4, 1, 0x56dd68, 0x504610);
+    } else if (msg == 2) {
+        bt_log(str(0x5885ec));
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, a3, to_i32(a4));
+}
+RE_HOOK(0x5040a0, c2m3_init_on_message_5040a0, "55 8b ec 83 e4 f8 83 ec 4c 53");

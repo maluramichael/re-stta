@@ -3488,7 +3488,6 @@ auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, .
 auto* const spw_object_file_load_5344a0 = re::orig<int __cdecl(const char*, int, void*, uint32_t)>(0x5344a0);
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, uint32_t)>(0x55ba20);
 void* __cdecl fn_543820(int ctx, uint32_t* out_w, uint32_t* out_h);  // nachgebaut weiter unten
-auto* const fn_541430 = re::orig<int __cdecl(void*, uint32_t, int, int, int, int)>(0x541430);
 auto* const fn_53faa0 = re::orig<int __cdecl(uint32_t, void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(0x53faa0);
 int __cdecl fn_5492c0(void* node);           // nachgebaut weiter unten
 int __cdecl fn_540810(void* obj, void* unused);  // nachgebaut weiter unten
@@ -3564,6 +3563,7 @@ float& g_dat_5c6d38 = re::global<float>(0x5c6d38);
 
 using SpwVisitCb = int(__cdecl*)(uint8_t*, uint32_t, int);
 }  // namespace
+int __cdecl fn_541430(void* obj_a, uint32_t idx_a, int obj_b, int idx_b, int out, int scale_out);  // nachgebaut weiter unten
 int __cdecl fn_5457f0(const char* name, int a2, void* out, uint32_t scale_bits, int share);  // nachgebaut weiter unten
 int __cdecl fn_549ee0(void* node, void* rect);                                                // nachgebaut weiter unten
 
@@ -5790,3 +5790,224 @@ int __cdecl fn_549ee0(void* node_, void* rect_) {
     return last;
 }
 RE_HOOK(0x549ee0, fn_549ee0, "83 ec 18 53 8b 5c 24 20");
+
+// ---- Welle 17, Paket 7
+
+namespace {
+auto* const matrix_stack_push_mul_53c870 = re::orig<float* __cdecl(uint8_t*, const float*)>(0x53c870);
+auto* const matrix_stack_push_mul_rev_53c8a0 = re::orig<float* __cdecl(uint8_t*, const float*)>(0x53c8a0);
+auto* const float_stack_mul_push_53c910 = re::orig<float __cdecl(void*, float)>(0x53c910);  // Rückgabe in ST0
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const indexed_float_53c900 = re::orig<float __cdecl(void*)>(0x53c900);
+auto* const copy_working_dir_533cd0 = re::orig<int __cdecl()>(0x533cd0);
+auto* const set_working_directory = re::orig<void __cdecl(const char*)>(0x533b60);
+auto* const workdir_restore = re::orig<void __cdecl()>(0x533d00);
+const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
+const float& g_float_55c3ec = re::global<const float>(0x55c3ec);
+const float& x7_const_55c5bc = re::global<const float>(0x55c5bc);
+// Matrix- und Float-Stapel von 0x541430 (Kette a und Kette b).
+uint8_t& g_matrix_stack_5c0118 = re::global<uint8_t>(0x5c0118);
+uint8_t& g_float_stack_5c1a1c = re::global<uint8_t>(0x5c1a1c);
+uint8_t& g_matrix_stack_5be678 = re::global<uint8_t>(0x5be678);
+uint8_t& g_float_stack_5bff7c = re::global<uint8_t>(0x5bff7c);
+// Gelände von 0x544720.
+uint8_t& g_dat_836700 = re::global<uint8_t>(0x836700);
+uint8_t& g_dat_860a00 = re::global<uint8_t>(0x860a00);
+void*& g_dat_860a18 = re::global<void*>(0x860a18);
+uint32_t& g_dat_862788 = re::global<uint32_t>(0x862788);
+float& g_dat_86278c = re::global<float>(0x86278c);
+float& g_dat_862790 = re::global<float>(0x862790);
+uint32_t& g_dat_86279c = re::global<uint32_t>(0x86279c);
+uint32_t& g_dat_8627a0 = re::global<uint32_t>(0x8627a0);
+uint32_t& g_dat_8627a4 = re::global<uint32_t>(0x8627a4);
+float& g_dat_8627a8 = re::global<float>(0x8627a8);
+float& g_dat_8627ac = re::global<float>(0x8627ac);
+float& g_dat_8627b0 = re::global<float>(0x8627b0);
+float& g_dat_8627b4 = re::global<float>(0x8627b4);
+float& g_dat_8627b8 = re::global<float>(0x8627b8);
+float& g_dat_8627bc = re::global<float>(0x8627bc);
+float& g_dat_8627c0 = re::global<float>(0x8627c0);
+float& g_dat_8627c4 = re::global<float>(0x8627c4);
+uint32_t& g_dat_8627c8 = re::global<uint32_t>(0x8627c8);
+uint32_t& g_dat_8627d4 = re::global<uint32_t>(0x8627d4);
+uint8_t*& g_dat_8627d8 = re::global<uint8_t*>(0x8627d8);
+uint8_t& g_dat_8627fc = re::global<uint8_t>(0x8627fc);
+
+using BoneCb_w177 = int(__cdecl*)(uint8_t*, uint8_t*, int, int);
+
+uint8_t* bone_table_w177(uint8_t* obj) {
+    return at<uint8_t*>(at<uint8_t*>(g_spw_types, at<int>(obj, 0x14) * 0x60 + 0x28), 0xc);
+}
+
+// Eine Kette von 0x541430: obj, obj+0xa4, ...; im ersten Objekt ab Gelenk first, in den folgenden ab idx. Je Gelenk
+// (Liste über +0x3c) Matrix und Skalierung auf die Stapel legen; Sprung (+0x40) setzt idx und geht zum nächsten Objekt.
+void bone_chain_push_w177(uint8_t* obj, int first, int& idx, uint8_t* mstack, uint8_t* fstack, bool rev) {
+    int look = first;
+    bool head = true;
+    for (;;) {
+        uint8_t* const types = bone_table_w177(obj);
+        uint8_t* node = nullptr;
+        if (look != -1) {
+            node = at<uint8_t*>(obj, 0xe4) + at<int>(types, look * 0x7c + 4) * 0x4c;
+            if (!head && look == 0) memcpy(node + 0x1c, obj + 0x18, 32);
+        }
+        for (; node; node = at<uint8_t*>(node, 0x3c)) {
+            if (at<int>(node, 0) == 0) memcpy(node + 0x1c, obj + 0x18, 32);
+            if ((at<uint32_t>(obj, 0xc) & 0x100000) && (at<uint8_t>(bone_table_w177(obj), at<int>(node, 0) * 0x7c + 0x28) & 2) &&
+                at<int>(node, 0x40) != -1) {
+                idx = at<int>(node, 0x40);
+                break;
+            }
+            const BoneCb_w177 cb = at<BoneCb_w177>(node, 0x14);
+            if (cb) cb(obj, node, 0, 0);
+            alignas(4) float buf[8];
+            float q[4];
+            float mat[16];
+            const float* src = reinterpret_cast<const float*>(node + 0x1c);
+            if (at<int>(obj, 0x110) == at<int>(types, at<int>(node, 0) * 0x7c + 4)) {
+                memcpy(buf, node + 0x1c, 32);
+                euler_xz_to_quat_53d0e0(reinterpret_cast<const float*>(obj + 0x114), q);
+                quat_mul_53cef0(q, reinterpret_cast<const float*>(node + 0x28), &buf[3]);
+                src = buf;
+            }
+            pos_quat_to_matrix4_53f580(src, mat);
+            const float scale = src[7];
+            if (rev)
+                matrix_stack_push_mul_rev_53c8a0(mstack, mat);
+            else
+                matrix_stack_push_mul_53c870(mstack, mat);
+            float_stack_mul_push_53c910(fstack, scale);
+        }
+        obj = at<uint8_t*>(obj, 0xa4);
+        if (!obj) return;
+        look = idx;
+        head = false;
+    }
+}
+}  // namespace
+
+// Matrix vom Gelenk idx_a des Objekts obj_a bis zur Wurzel (Stapel 0x5c0118/0x5c1a1c, rückwärts multipliziert) und vom
+// Gelenk idx_b des Objekts obj_b (Stapel 0x5be678/0x5bff7c) aufbauen und beide Stapelspitzen nach out multiplizieren; bei
+// scale_out das Produkt der beiden Skalierungen dorthin. Wie im Original nutzt die Kette b für Elternobjekte den
+// fortgeschriebenen Index der Kette a (Stapelplatz von idx_a). Rückgabe 0, wenn beide Objekte 0 sind, sonst 1.
+// FUNCTION: STTA 0x541430
+int __cdecl fn_541430(void* obj_a, uint32_t idx_a, int obj_b, int idx_b, int out, int scale_out) {
+    if (!obj_a && !obj_b) return 0;
+    matrix_stack_reset_53c850(&g_matrix_stack_5c0118);
+    field190_reset_53c940(&g_float_stack_5c1a1c);
+    matrix_stack_reset_53c850(&g_matrix_stack_5be678);
+    field190_reset_53c940(&g_float_stack_5bff7c);
+    int idx = static_cast<int>(idx_a);
+    if (obj_a) bone_chain_push_w177(static_cast<uint8_t*>(obj_a), idx, idx, &g_matrix_stack_5c0118, &g_float_stack_5c1a1c, true);
+    if (obj_b)
+        bone_chain_push_w177(reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(obj_b)), idx_b, idx, &g_matrix_stack_5be678,
+                             &g_float_stack_5bff7c, false);
+    const float* const top_a = static_cast<const float*>(stack_top_53c8f0(&g_matrix_stack_5c0118));
+    const float* const top_b = static_cast<const float*>(stack_top_53c8f0(&g_matrix_stack_5be678));
+    matrix4_multiply_53c6c0(top_b, top_a, reinterpret_cast<float*>(static_cast<uintptr_t>(out)));
+    if (scale_out) {
+        const float sb = indexed_float_53c900(&g_float_stack_5bff7c);
+        const float sa = indexed_float_53c900(&g_float_stack_5c1a1c);
+        *reinterpret_cast<float*>(static_cast<uintptr_t>(scale_out)) = sa * sb;
+    }
+    return 1;
+}
+RE_HOOK(0x541430, fn_541430, "83 ec 7c 33 c0 53");
+
+// Gelände aus der Beschreibung desc anlegen (Block 0x860a00): Speicher 0x836700 und 0x860a00 leeren, Pool und Liste
+// 0x8627fc zurücksetzen, Maße desc+4/+8 und Skalen (desc+0xc, +0x10..+0x18 mal 0x55c31c) in die Globals 0x862788..0x8627d8,
+// Gitter (4 * Maß + 1 Punkte je Richtung) mit je 16 Byte im Haupt-Heap: Höhe desc+0x1c[k] mal 0x55c31c, Farbe aus rgb
+// (Bildgröße w x h, am Rand begrenzt, ohne rgb 0xff6d6f65), Byte 8 = 0xa0 an jedem vierten Punkt (und versetzt), Byte 9 =
+// 0xff am Rand, innen aus dem Randabstand (höchstens 0x55c3ec, mindestens 1, ganz innen 0). Zweiter Block (24 Byte je
+// Kante). Dann mit Arbeitsverzeichnis dir 0x543bd0, danach 0x542e30, 0x543140, 0x543c70 und 0x543e20 für jede Zelle
+// (0x74 Byte ab 0x8627d8, +0x58 = 0). Rückgabe: 0x860a00.
+// FUNCTION: STTA 0x544720
+void* __cdecl fn_544720(uint8_t* desc, uint32_t arg2, const char* dir, const uint8_t* rgb, uint32_t w, uint32_t h) {
+    fill_bytes_backward_5455a0(&g_dat_836700, 0, 0x2a300);
+    fill_bytes_backward_5455a0(&g_dat_836700, 0, 0x2a300);
+    fill_bytes_backward_5455a0(&g_dat_860a00, 0, 0x1e04);
+    g_pool_count_5d2900 = 0;
+    list_init(&g_dat_8627fc);
+    g_dat_862788 = arg2;
+    g_dat_8627d8 = &g_cells_5d2b80;
+    const uint32_t dim_x = at<uint32_t>(desc, 4);
+    g_dim_862794 = dim_x;
+    const uint32_t dim_y = at<uint32_t>(desc, 8);
+    g_dim_862798 = dim_y;
+    g_dat_8627a8 = static_cast<float>(at<uint32_t>(desc, 0xc)) * g_float_55c31c;
+    g_dat_8627ac = g_float_one / g_dat_8627a8;
+    g_dat_8627b0 = g_dat_8627a8 * g_float_55c3b0;
+    g_dat_8627b4 = g_float_one / g_dat_8627b0;
+    g_dat_8627b8 = g_dat_8627b0 * x7_const_55c308;
+    g_dat_8627bc = static_cast<float>(at<int>(desc, 0x10)) * g_float_55c31c;
+    g_dat_8627c0 = static_cast<float>(at<int>(desc, 0x14)) * g_float_55c31c;
+    g_dat_8627c4 = static_cast<float>(at<int>(desc, 0x18)) * g_float_55c31c;
+    g_dat_86278c = static_cast<float>(at<uint32_t>(desc, 4)) * g_dat_8627b0 * x7_const_55c308;
+    g_dat_862790 = static_cast<float>(at<uint32_t>(desc, 8)) * g_dat_8627b0 * x7_const_55c308;
+    g_dat_8627d4 = 0x3b800000u;  // 1/256
+    g_dat_8627c8 = at<uint32_t>(desc, 0x20);
+    const uint32_t gw = dim_x * 4 + 1;
+    const uint32_t gh = dim_y * 4 + 1;
+    g_dat_86279c = gw;
+    g_dat_8627a0 = gh;
+    g_dat_8627a4 = gh * gw;
+    re::global<void*>(0x8627cc) = heap_alloc_zero(g_main_heap, static_cast<int>(g_dat_8627a4 << 4));
+    re::global<void*>(0x8627d0) =
+        heap_alloc_zero(g_main_heap, static_cast<int>((g_dat_86279c * 3 * 8 - 0x18) * (g_dat_8627a0 - 1)));
+    const float* const heights = at<const float*>(desc, 0x1c);
+    uint32_t k = 0;
+    for (uint32_t y = 0; y < g_dat_8627a0; ++y) {
+        const uint32_t ym = y & 3;
+        for (uint32_t x = 0; x < g_dat_86279c; ++x, ++k) {
+            uint8_t* const c = static_cast<uint8_t*>(re::global<void*>(0x8627cc)) + k * 16;
+            const uint32_t cx = x < w - 1 ? x : w - 1;
+            const uint32_t cy = y < h - 1 ? y : h - 1;
+            const uint32_t ci = (cy * w + cx) * 3;
+            at<float>(c, 0) = heights[k] * g_float_55c31c;
+            at<uint32_t>(c, 4) = 0;
+            if (rgb)
+                at<uint32_t>(c, 0xc) = 0xff000000u | (static_cast<uint32_t>(rgb[ci]) << 16) | (static_cast<uint32_t>(rgb[ci + 1]) << 8) |
+                                       rgb[ci + 2];
+            else
+                at<uint32_t>(c, 0xc) = 0xff6d6f65u;
+            const uint32_t xm = x & 3;
+            at<uint8_t>(c, 8) = ((xm == 0 && ym == 0) || (xm == 2 && ym == 2)) ? 0xa0 : 0;
+            if (y == 0 || y == g_dat_8627a0 - 1 || x == 0 || x == g_dat_86279c - 1)
+                at<uint8_t>(c, 9) = 0xff;
+            else
+                at<uint8_t>(c, 9) = 0;
+            if (at<uint8_t>(c, 9) != 0) continue;
+            // Abstand zu den vier Rändern (Vergleiche wie im Original, NaN kommt bei ganzen Zahlen nicht vor).
+            float fx = static_cast<float>(x);
+            float rx = static_cast<float>(g_dat_86279c - 1 - x);
+            float fy = static_cast<float>(y);
+            float ry = static_cast<float>(g_dat_8627a0 - 1 - y);
+            if (fx < g_volume_min) fx = -fx;
+            if (rx < g_volume_min) rx = -rx;
+            if (fy < g_volume_min) fy = -fy;
+            if (ry < g_volume_min) ry = -ry;
+            float m1 = fx < rx ? fx : rx;
+            float m2 = fy < ry ? fy : ry;
+            if (!(m1 < g_float_55c3ec)) m1 = 10.0f;
+            if (!(m2 < g_float_55c3ec)) m2 = g_float_55c3ec;
+            if (m1 == g_float_55c3ec && m2 == g_float_55c3ec) continue;
+            const float d = m2 < m1 ? m2 : m1;
+            at<uint8_t>(c, 9) = static_cast<uint8_t>(static_cast<int64_t>((g_float_one - d * x7_const_55c5bc) * g_volume_scale));
+            if (at<uint8_t>(c, 9) == 0) at<uint8_t>(c, 9) = 1;
+        }
+    }
+    copy_working_dir_533cd0();
+    set_working_directory(dir);
+    g_dat_860a18 = grid_downsample_until_1x1_543bd0(static_cast<int>(reinterpret_cast<uintptr_t>(&g_dat_860a00)));
+    workdir_restore();
+    grid_build_neighbors_542e30(&g_dat_860a00);
+    terrain_roughness_543140(&g_dat_860a00);
+    grid_tables_init_543c70(&g_dat_860a00);
+    for (uint32_t i = 0; i < g_dim_862798 * g_dim_862794; ++i) {
+        uint8_t* const cell = g_dat_8627d8 + i * 0x74;
+        grid_min_max_543e20(&g_dat_860a00, cell);
+        at<int>(cell, 0x58) = 0;
+    }
+    return &g_dat_860a00;
+}
+RE_HOOK(0x544720, fn_544720, "83 ec 3c 53 55 56 57 33 db");

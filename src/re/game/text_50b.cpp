@@ -617,3 +617,123 @@ int __cdecl c3m4_dropship_on_message_50b490(uint8_t* obj, int a1, uint32_t msg, 
     return message_on_2_release_notify_538140(obj, a1, msg, a3, a4);
 }
 RE_HOOK(0x50b490, c3m4_dropship_on_message_50b490, "55 8b ec 83 e4 f8 83 ec 0c 8b 45 08");
+
+// ---- Paket w17_6
+namespace {
+auto* const table_entry_by_name_51bb70 = re::orig<char* __cdecl(uint8_t*, const char*)>(0x51bb70);
+auto* const send_11a_49ad60 = re::orig<uint8_t* __cdecl(int)>(0x49ad60);
+auto* const global_5b7ec8_get = re::orig<int __cdecl()>(0x4edae0);
+auto* const entries_resolve_type8_pairs_51ca70 = re::orig<int __cdecl(int, uint32_t, int)>(0x51ca70);
+auto* const obj_inner_get_14_18_51cb40 = re::orig<int __cdecl(void*, int*, int*)>(0x51cb40);
+auto* const dispatch_113_49ade0 = re::orig<uint8_t* __cdecl(int*, int)>(0x49ade0);
+auto* const stss_set_terran_mode_51a9b0 = re::orig<int __cdecl(void*, void*)>(0x51a9b0);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+auto* const fn_4f2740 =
+    re::orig<uint8_t* __cdecl(int, int, int, const char*, const void*, const void*, uint8_t*, int, int, int)>(0x4f2740);
+
+void log_unit_pos_w17(uint32_t fmt, uint8_t* u) {
+    bt_log(str(fmt), static_cast<double>(at<float>(u, 0x20)), static_cast<double>(at<float>(u, 0x24)),
+           static_cast<double>(at<float>(u, 0x28)));
+}
+}  // namespace
+
+// Nachrichtenempfänger C3M1SS2 (Zustand st = (obj+0x2c) -> +8, Dwords): 1 merkt a3 in st[1], Timer in st[0], a4[0] in
+// st[2], löst die Tabelle 0x5895c8 auf (4 Einträge), setzt den Leutnant (zweiter Aufruf von 0x51cb40, Kennung st[6],
+// Einheit st[3]) an Point01 und legt Sgt Peatree (Art 0x81, z -100) über 0x49ade0 an (st[4]); 2 meldet 0x27f an die
+// Einheit von Point1 (sonst an die Einheit zu st[6]), löscht den Timer, entfernt Peatree (0x114 an 0x5b7ec4), legt
+// "Kevin_Peatree" über 0x4f2740 neu an und meldet 0x93d; 0xc13 reiht Nachricht 2 ein; 0xc14 (Art a4+0xc, Sprungtabelle
+// 0x50b11c): 0 Terraner-Modus (0x51a9b0) bei gebundener Einheit, 2 STSS_MESS_SETPEATREEMODE (0x1c13 mit dem Text),
+// 3 Meldung 0x940, dann Logzeile mit a4[6]. Danach weiter an 0x538140, Rückgabe dessen Ergebnis.
+// FUNCTION: STTA 0x50ad10
+int __cdecl c3m1_ss2_on_message_50ad10(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
+    int* const st = at<int*>(at<void*>(obj, 0x2c), 8);
+    if (msg > 0xc13) {
+        if (msg == 0xc14) {
+            switch (static_cast<uint32_t>(a4[3])) {
+            case 0: {
+                uint8_t* const e = reinterpret_cast<uint8_t*>(a3);
+                if (e && (at<uint8_t>(e, 0x40) & 4) && at(e, 0x90) != 0) stss_set_terran_mode_51a9b0(e, a4);
+                break;
+            }
+            case 2: {
+                char mode[64];
+                if (crt_sscanf_54d6d9(reinterpret_cast<const char*>(a4[6]), str(0x56477c), mode) == 1) {
+                    void* const u = at<void*>(reinterpret_cast<void*>(a3), 0x90);
+                    if (u) {
+                        const int target = at(u, 0xcc);
+                        if (target) input_dispatch(target, 0x1c13, to_i32(mode), 0);
+                    }
+                }
+                bt_log(str(0x589604));
+                break;
+            }
+            case 3:
+                input_dispatch(global_5b7ec8_get(), 0x940, 0, 0);
+                break;
+            default:
+                break;
+            }
+            bt_log(str(0x5872a0), a4[6]);
+        }
+    } else if (msg == 0xc13) {
+        message_queue_add_norc_5381f0(to_i32(obj), 2, 0, 0);
+    } else if (msg == 1) {
+        st[1] = a3;
+        st[0] = timer_add_537610(to_i32(obj), 1, 0, 1);
+        st[2] = a4[0];
+        entries_resolve_type8_pairs_51ca70(st[1], 0x5895c8, 4);
+        int a = 0, b = 0, c = 0, d = 0;
+        obj_inner_get_14_18_51cb40(at<void*>(obj, 0x14), &a, &b);
+        obj_inner_get_14_18_51cb40(at<void*>(obj, 0x14), &c, &d);
+        st[6] = c;
+        st[3] = to_i32(send_11a_49ad60(c));
+        char* ent = table_entry_by_name_51bb70(reinterpret_cast<uint8_t*>(st[1]), str(0x5890c0));
+        at<uint32_t>(ent, 0x40) = (at<uint32_t>(ent, 0x40) & ~3u) | 4;
+        at(ent, 0x90) = st[3];
+        log_unit_pos_w17(0x589650, reinterpret_cast<uint8_t*>(st[3]));
+        uint8_t* const comp = send_11b_49adc0();
+        ent = table_entry_by_name_51bb70(reinterpret_cast<uint8_t*>(st[1]), str(0x5896a0));
+        int s[16] = {};
+        s[0] = 0x81;
+        s[1] = at(comp, 8);
+        s[4] = static_cast<int>(0xc2c80000u);  // -100.0f
+        s[10] = 1;
+        s[12] = 0x3f800000;                     // 1.0f
+        uint8_t* const sgt = dispatch_113_49ade0(s, 0);
+        st[4] = to_i32(sgt);
+        at<uint32_t>(at<void*>(sgt, 0xc4), 0x7c) &= ~0x80u;
+        at<uint32_t>(at<void*>(reinterpret_cast<void*>(st[4]), 0xc4), 0x7c) |= 8;
+        at<uint32_t>(reinterpret_cast<void*>(st[4]), 0x18) &= 0xff7fffffu;
+        at<uint32_t>(reinterpret_cast<void*>(st[4]), 0x18) &= 0xef9fffffu;
+        at<uint32_t>(ent, 0x40) = (at<uint32_t>(ent, 0x40) & ~3u) | 4;
+        at(ent, 0x90) = st[4];
+        log_unit_pos_w17(0x589620, reinterpret_cast<uint8_t*>(st[4]));
+    } else if (msg == 2) {
+        char* const e = table_entry_by_name_51bb70(reinterpret_cast<uint8_t*>(st[1]), str(0x5896ac));
+        int target = 0;
+        bool send = false;
+        if (e && at(e, 0x90) != 0 && (target = at(at<void*>(e, 0x90), 0xcc)) != 0) {
+            send = true;
+        } else {
+            uint8_t* const u = send_11a_49ad60(st[6]);
+            if (u) {
+                target = at(u, 0xcc);
+                send = true;
+            }
+        }
+        if (send) input_dispatch(target, 0x27f, 0, 0);
+        if (st[0] != 0) {
+            timer_delete(st[0]);
+            st[0] = 0;
+        }
+        if (st[4] != 0) message_queue_add_norc_5381f0(global_5b7ec4_get(), 0x114, st[4], 0);
+        const float dir[3] = {0.0f, -1.0f, 0.0f};
+        char* const sgt = table_entry_by_name_51bb70(reinterpret_cast<uint8_t*>(st[1]), str(0x5896a0));
+        uint8_t* const team = send_11b_49adc0();
+        uint8_t* const kevin = fn_4f2740(0x7a, 0x70, 3, str(0x589690), sgt + 0x44, dir, team, 1, 1, 0);
+        input_dispatch(global_5b7ec8_get(), 0x93d, at(kevin, 0x40), 0);
+        bt_log(str(0x58967c));
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, reinterpret_cast<int*>(a3), to_i32(a4));
+}
+RE_HOOK(0x50ad10, c3m1_ss2_on_message_50ad10, "55 8b ec 83 e4 f8 83 ec 64 53");
