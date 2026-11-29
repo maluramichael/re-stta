@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstdint>
 #include <cstring>
 
@@ -6861,3 +6862,714 @@ __declspec(naked) int __cdecl sprite_quad_rotated_draw_539240(void* /*node*/, vo
     }
 }
 RE_HOOK(0x539240, sprite_quad_rotated_draw_539240, "81 ec ac 00 00 00");
+
+// ---- Paket w14_10 (Funktionen bis 300 Byte)
+
+namespace {
+using u32 = uint32_t;
+auto* const heap_free_4aee60 = re::orig<int __cdecl(void*)>(0x4aee60);
+auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
+auto* const crt_fread = re::orig<size_t __cdecl(void*, size_t, size_t, void*)>(0x54dbd7);
+auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
+auto* const crt_vsnprintf = re::orig<int __cdecl(char*, size_t, const char*, va_list)>(0x54e45b);
+auto* const crt_strstr_54d710 = re::orig<char* __cdecl(const char*, const char*)>(0x54d710);
+auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
+auto* const log_write = re::orig<void __cdecl(const char*)>(0x5321a0);
+auto* const set_working_directory = re::orig<void __cdecl(const char*)>(0x533b60);
+auto* const workdir_restore = re::orig<void __cdecl()>(0x533d00);
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);
+auto* const fn_54f059 = re::orig<int __cdecl(char*, int, int)>(0x54f059);
+auto* const fn_55bacd = re::orig<char* __cdecl(char*)>(0x55bacd);
+auto* const fn_53a030 = re::orig<uint8_t* __cdecl(const char*, u32, u32)>(0x53a030);
+auto* const fn_53f2e0 = re::orig<int __cdecl(void*)>(0x53f2e0);
+auto* const fn_538550 = re::orig<int __cdecl(u32, u32, u32, u32, u32, u32, u32, u32)>(0x538550);
+auto* const fn_538a30 = re::orig<int __cdecl(int, int*, int, int, u32, u32, u32, u32)>(0x538a30);
+auto* const fn_534d80 = re::orig<int __cdecl(void*, void*, int)>(0x534d80);
+auto* const free_list_and_two_blocks_543c20 = re::orig<void __cdecl(uint8_t*)>(0x543c20);
+auto* const tree_free_54c7d0 = re::orig<void __cdecl(uint8_t**)>(0x54c7d0);
+int& g_log_enabled = re::global<int>(0x5bc1bc);
+void*& g_dat_5bc1cc = re::global<void*>(0x5bc1cc);
+void*& g_dat_5bc1d0 = re::global<void*>(0x5bc1d0);
+void*& g_dat_5bc1d4 = re::global<void*>(0x5bc1d4);
+
+float bits_f(u32 v) {
+    float f;
+    memcpy(&f, &v, 4);
+    return f;
+}
+u32 f_bits(float f) {
+    u32 v;
+    memcpy(&v, &f, 4);
+    return v;
+}
+
+// x87-Rechnung wie im Original (FILD/FMUL/FADD/FSUBR, ein Rundungsschritt beim FSTP), unabhängig von der FPU-Genauigkeit.
+float x87_add(float a, float b) {
+    float r;
+    __asm {
+        fld a
+        fadd b
+        fstp r
+    }
+    return r;
+}
+float x87_sub(float a, float b) {
+    float r;
+    __asm {
+        fld a
+        fsub b
+        fstp r
+    }
+    return r;
+}
+// v + acc
+float x87_add_int(int v, float acc) {
+    float r;
+    __asm {
+        fild dword ptr [v]
+        fadd acc
+        fstp r
+    }
+    return r;
+}
+// v + a + b
+float x87_add_int2(int v, float a, float b) {
+    float r;
+    __asm {
+        fild dword ptr [v]
+        fadd a
+        fadd b
+        fstp r
+    }
+    return r;
+}
+// a - n
+float x87_sub_int(float a, int n) {
+    float r;
+    __asm {
+        fild dword ptr [n]
+        fsubr a
+        fstp r
+    }
+    return r;
+}
+// a - n * m
+float x87_sub_int_mul(float a, int n, float m) {
+    float r;
+    __asm {
+        fild dword ptr [n]
+        fmul m
+        fsubr a
+        fstp r
+    }
+    return r;
+}
+// a - n * m1 * m2
+float x87_sub_int_mul2(float a, int n, float m1, float m2) {
+    float r;
+    __asm {
+        fild dword ptr [n]
+        fmul m1
+        fmul m2
+        fsubr a
+        fstp r
+    }
+    return r;
+}
+// w * scale * c + x
+float x87_scaled_add(int w, float scale, float c, float x) {
+    float r;
+    __asm {
+        fild dword ptr [w]
+        fmul scale
+        fmul c
+        fadd x
+        fstp r
+    }
+    return r;
+}
+// w * scale + x
+float x87_scaled_add_noc(int w, float scale, float x) {
+    float r;
+    __asm {
+        fild dword ptr [w]
+        fmul scale
+        fadd x
+        fstp r
+    }
+    return r;
+}
+}  // namespace
+
+// Importthunk: springt über den IAT-Eintrag 0x55c21c nach ReleaseCapture.
+// FUNCTION: STTA 0x533b20
+BOOL __stdcall release_capture_thunk_533b20() { return (*reinterpret_cast<BOOL(__stdcall**)()>(0x55c21c))(); }
+RE_HOOK(0x533b20, release_capture_thunk_533b20, "ff 25 1c c2 55 00");
+
+// FLD des Arguments nach ST0, danach Sprung nach 0x54e390 (x87-Eingabe, Ergebnis dort in ST0).
+// FUNCTION: STTA 0x53c570
+__declspec(naked) float __cdecl fld_arg_jump_54e390_53c570(float) {
+    __asm {
+        fld dword ptr [esp + 4]
+        push 0x54e390
+        ret
+    }
+}
+RE_HOOK(0x53c570, fld_arg_jump_54e390_53c570, "d9 44 24 04 e9 17 1e 01 00");
+
+// Wie 0x53c570, Ziel 0x54e1c0.
+// FUNCTION: STTA 0x53c580
+__declspec(naked) float __cdecl fld_arg_jump_54e1c0_53c580(float) {
+    __asm {
+        fld dword ptr [esp + 4]
+        push 0x54e1c0
+        ret
+    }
+}
+RE_HOOK(0x53c580, fld_arg_jump_54e1c0_53c580, "d9 44 24 04 e9 37 1c 01 00");
+
+// Gegenstück zu bt_malloc (0x531de0): gibt den Block über die CRT (0x54ed2b) frei.
+// FUNCTION: STTA 0x531df0
+int __cdecl bt_free_531df0(void* p) { return fn_54ed2b(p); }
+RE_HOOK(0x531df0, bt_free_531df0, "8b 44 24 04 50 e8 31 cf 01 00");
+
+// Setzt die Pools g_dat_869f44 (heap_reset) und g_dat_869f6c (bt_free) zurück und löscht die Zeiger.
+// FUNCTION: STTA 0x531da0
+int __cdecl pools_release_531da0() {
+    if (g_dat_869f44) {
+        heap_reset(g_dat_869f44);
+        g_dat_869f44 = nullptr;
+    }
+    int r = reinterpret_cast<int>(g_dat_869f6c);
+    if (g_dat_869f6c) {
+        r = bt_free_531df0(g_dat_869f6c);
+        g_dat_869f6c = nullptr;
+    }
+    return r;
+}
+RE_HOOK(0x531da0, pools_release_531da0, "a1 44 9f 86 00 85 c0 74 13 50");
+
+// Ruft 0x53a030 mit dritten Argument 0 auf.
+// FUNCTION: STTA 0x53a010
+uint8_t* __cdecl call_53a030_zero_53a010(const char* a, u32 b) { return fn_53a030(a, b, 0); }
+RE_HOOK(0x53a010, call_53a030_zero_53a010, "8b 44 24 08 8b 4c 24 04 6a 00 50 51");
+
+// Liest eine Datei (Modus 0x560a74) mit Längenwort am Anfang: Block der Größe Länge-4 aus dem Hauptheap, mit dem Rest der Datei gefüllt.
+// 0 bei Fehler. Das Längenwort selbst geht nicht in den Block.
+// FUNCTION: STTA 0x534780
+void* __cdecl file_load_sized_534780(const char* path) {
+    void* buf = nullptr;
+    void* f = crt_fopen(path, &re::global<const char>(0x560a74));
+    if (f) {
+        int size;
+        if (crt_fread(&size, 4, 1, f) != 0) {
+            buf = heap_alloc(g_main_heap, size - 4);
+            if (buf) {
+                if (crt_fread(buf, size - 4, 1, f) == 0) {
+                    heap_free(buf);
+                    buf = nullptr;
+                }
+            }
+        }
+        crt_fclose(f);
+    }
+    return buf;
+}
+RE_HOOK(0x534780, file_load_sized_534780, "8b 44 24 04 56 57 68 74 0a 56 00");
+
+// Wie 0x534780, prüft die Lesungen aber auf genau 1 statt auf ungleich 0.
+// FUNCTION: STTA 0x5346f0
+void* __cdecl file_load_sized_strict_5346f0(const char* path) {
+    void* buf = nullptr;
+    void* f = crt_fopen(path, &re::global<const char>(0x560a74));
+    if (f) {
+        int size;
+        if (crt_fread(&size, 4, 1, f) == 1) {
+            buf = heap_alloc(g_main_heap, size - 4);
+            if (buf) {
+                if (crt_fread(buf, size - 4, 1, f) != 1) {
+                    heap_free(buf);
+                    buf = nullptr;
+                }
+            }
+        }
+        crt_fclose(f);
+    }
+    return buf;
+}
+RE_HOOK(0x5346f0, file_load_sized_strict_5346f0, "8b 44 24 04 56 57 68 74 0a 56 00");
+
+// Mit Pfad: Datei laden (0x534780) und in g_dat_5bc1cc ablegen. Ohne Pfad: den Block über 0x4aee60 freigeben und den Zeiger löschen.
+// FUNCTION: STTA 0x534020
+int __cdecl loaded_block_5bc1cc_set_534020(const char* path) {
+    if (path) {
+        void* b = file_load_sized_534780(path);
+        g_dat_5bc1cc = b;
+        return reinterpret_cast<int>(b);
+    }
+    int r = reinterpret_cast<int>(g_dat_5bc1cc);
+    if (r) {
+        r = heap_free_4aee60(g_dat_5bc1cc);
+        g_dat_5bc1cc = nullptr;
+    }
+    return r;
+}
+RE_HOOK(0x534020, loaded_block_5bc1cc_set_534020, "8b 44 24 04 85 c0 74 0f 50");
+
+// Wie 0x534020 für g_dat_5bc1d0.
+// FUNCTION: STTA 0x534060
+int __cdecl loaded_block_5bc1d0_set_534060(const char* path) {
+    if (path) {
+        void* b = file_load_sized_534780(path);
+        g_dat_5bc1d0 = b;
+        return reinterpret_cast<int>(b);
+    }
+    int r = reinterpret_cast<int>(g_dat_5bc1d0);
+    if (r) {
+        r = heap_free_4aee60(g_dat_5bc1d0);
+        g_dat_5bc1d0 = nullptr;
+    }
+    return r;
+}
+RE_HOOK(0x534060, loaded_block_5bc1d0_set_534060, "8b 44 24 04 85 c0 74 0f 50");
+
+// Wie 0x534020 für g_dat_5bc1d4, geladen wird mit der strengeren Variante 0x5346f0.
+// FUNCTION: STTA 0x5340a0
+int __cdecl loaded_block_5bc1d4_set_5340a0(const char* path) {
+    if (path) {
+        void* b = file_load_sized_strict_5346f0(path);
+        g_dat_5bc1d4 = b;
+        return reinterpret_cast<int>(b);
+    }
+    int r = reinterpret_cast<int>(g_dat_5bc1d4);
+    if (r) {
+        r = heap_free_4aee60(g_dat_5bc1d4);
+        g_dat_5bc1d4 = nullptr;
+    }
+    return r;
+}
+RE_HOOK(0x5340a0, loaded_block_5bc1d4_set_5340a0, "8b 44 24 04 85 c0 74 0f 50");
+
+// Ruft 0x538a30 mit dem Rest (cur) so lange, bis es 0 liefert; gibt die Zahl der Aufrufe zurück. Ohne cur sofort 0.
+// FUNCTION: STTA 0x538d30
+int __cdecl repeat_538a30_until_done_538d30(int* font, int cur, int a3) {
+    int n = 0;
+    if (!cur) return 0;
+    do {
+        cur = fn_538a30(0, font, cur, a3, 0, 0, 0, 0);
+        ++n;
+    } while (cur);
+    return n;
+}
+RE_HOOK(0x538d30, repeat_538a30_until_done_538d30, "8b 44 24 08 56 33 f6 85 c0");
+
+// Zeichnet die Zeichenkette s mit ihrer Länge über 0x538550; die Argumente 4 bis 7 gehen unverändert durch.
+// FUNCTION: STTA 0x5386a0
+int __cdecl string_draw_5386a0(u32 a1, u32 a2, const char* s, u32 a4, u32 a5, u32 a6, u32 a7) {
+    return fn_538550(a1, a2, reinterpret_cast<u32>(s), static_cast<u32>(strlen(s)), a4, a5, a6, a7);
+}
+RE_HOOK(0x5386a0, string_draw_5386a0, "8b 44 24 1c 8b 4c 24 18 8b 54 24 14");
+
+// Zerstört alle Elemente der Liste p+0x20 mit 0x53f2e0; 1, wenn alle gelungen sind.
+// FUNCTION: STTA 0x53ebe0
+int __cdecl list20_destroy_all_53ebe0(uint8_t* p) {
+    int r = 1;
+    void* n = list_first(p + 0x20);
+    while (n) {
+        if (!fn_53f2e0(n)) r = 0;
+        n = list_first(p + 0x20);
+    }
+    return r;
+}
+RE_HOOK(0x53ebe0, list20_destroy_all_53ebe0, "8b 44 24 04 56 57 bf 01 00 00 00");
+
+// Wie list20_destroy_all_53ebe0 für die Liste p+0xa8 (Schleife bis list_is_empty).
+// FUNCTION: STTA 0x53f4a0
+int __cdecl lista8_destroy_all_53f4a0(uint8_t* p) {
+    int r = 1;
+    void* l = p + 0xa8;
+    while (!list_is_empty(l)) {
+        if (!fn_53f2e0(list_first(l))) r = 0;
+    }
+    return r;
+}
+RE_HOOK(0x53f4a0, lista8_destroy_all_53f4a0, "8b 44 24 04 56 57 bf 01 00 00 00");
+
+// string_draw_5386a0 mit x (Argument 4) minus der Summe der Zeichenbreiten (0x5384b0).
+// FUNCTION: STTA 0x538730
+int __cdecl string_draw_minus_width_538730(u32 a1, int a2, const char* s, u32 x, u32 a5, u32 a6, u32 a7) {
+    int sum = string_sum_table_1c_5384b0(a2, reinterpret_cast<const uint8_t*>(s));
+    return string_draw_5386a0(a1, a2, s, f_bits(x87_sub_int(bits_f(x), sum)), a5, a6, a7);
+}
+RE_HOOK(0x538730, string_draw_minus_width_538730, "56 8b 74 24 10 57 8b 7c 24 10");
+
+// Wie 0x538730, zieht aber die Breitensumme mal Konstante 0x55c308 ab.
+// FUNCTION: STTA 0x5386e0
+int __cdecl string_draw_minus_scaled_width_5386e0(u32 a1, int a2, const char* s, u32 x, u32 a5, u32 a6, u32 a7) {
+    int sum = string_sum_table_1c_5384b0(a2, reinterpret_cast<const uint8_t*>(s));
+    return string_draw_5386a0(a1, a2, s, f_bits(x87_sub_int_mul(bits_f(x), sum, x7_const_55c308)), a5, a6, a7);
+}
+RE_HOOK(0x5386e0, string_draw_minus_scaled_width_5386e0, "56 8b 74 24 10 57 8b 7c 24 10");
+
+// Solange cur nicht 0 ist und die Summe der bisherigen Breiten (je *font) unter limit liegt: 0x538a30 aufrufen. NaN gilt als darunter.
+// Gibt die Zahl der Aufrufe zurück.
+// FUNCTION: STTA 0x538d70
+int __cdecl text_lines_while_below_538d70(int* font, int cur, int a3, float limit) {
+    int n = 0;
+    float acc = 0.0f;
+    if (cur) {
+        for (;;) {
+            if (acc >= limit) break;
+            cur = fn_538a30(0, font, cur, a3, 0, 0, 0, 0);
+            ++n;
+            acc = x87_add_int(*font, acc);
+            if (!cur) break;
+        }
+    }
+    return n;
+}
+RE_HOOK(0x538d70, text_lines_while_below_538d70, "8b 4c 24 08 53 56 57 33 ff");
+
+// Zeichnet count Einträge (je 16 Byte ab a3, Felder bei -4, 0, +8 als Argumente für 0x538550) untereinander:
+// y wächst je Eintrag um Feld +4 plus a5. Gibt das Ergebnis des letzten Aufrufs zurück (0 ohne Einträge).
+// FUNCTION: STTA 0x538950
+int __cdecl text_lines_draw_538950(u32 a1, u32 a2, uint8_t* a3, int count, float a5, float y, u32 a7, u32 a8) {
+    int r = 0;
+    if (count > 0) {
+        uint8_t* e = a3 + 4;
+        do {
+            r = fn_538550(a1, a2, at<u32>(e, -4), at<u32>(e, 0), f_bits(y), a7, a8, at<u32>(e, 8));
+            y = x87_add_int2(at<int>(e, 4), a5, y);
+            e += 0x10;
+            --count;
+        } while (count);
+    }
+    return r;
+}
+RE_HOOK(0x538950, text_lines_draw_538950, "57 8b 7c 24 14 85 ff 7e 4e");
+
+
+// Wie 0x538d30 mit Abbruch nach count Aufrufen: y (Argument 6 von 0x538a30) wächst um *font plus Argument 6 (float).
+// Gibt den Rest cur des letzten Aufrufs zurück (cur selbst, wenn nichts gezeichnet wurde).
+// FUNCTION: STTA 0x538cd0
+int __cdecl text_lines_draw_limited_538cd0(int* font, int cur, int a3, int /*a4*/, u32 a5, float y, int count) {
+    float acc = 0.0f;
+    int i = 0;
+    if (cur) {
+        while (i < count) {
+            cur = fn_538a30(0, font, cur, a3, a5, f_bits(x87_add(acc, y)), 0, 0);
+            acc = x87_add_int(*font, acc);
+            ++i;
+            if (!cur) break;
+        }
+    }
+    return cur;
+}
+RE_HOOK(0x538cd0, text_lines_draw_limited_538cd0, "8b 44 24 08 53 55 56 57 33 ff");
+
+// Zeichnet die len Zeichen s[i] aus der Tabelle font (je 0x34 Byte): Zeichen mit Feld +0x10 und +0x38 ungleich 0 gehen über
+// 0x53b680 (Position x + Breite(+0x1c) mal scale mal Konstante 0x55c308), danach wächst x um Breite mal scale. Gibt len zurück.
+// FUNCTION: STTA 0x538dd0
+int __cdecl glyphs_draw_538dd0(void* view, uint8_t* font, const uint8_t* s, int len, float x, float y, int color_a, float scale, int color_b, const float* clip) {
+    for (int i = 0; i < len; ++i) {
+        uint8_t* e = font + s[i] * 0x34;
+        if (at<int>(e, 0x10) && at<int>(e, 0x38)) {
+            float px = x87_scaled_add(at<int>(e, 0x1c), scale, x7_const_55c308, x);
+            sprite_quad_clipped_scaled_53b680(view, e + 8, px, y, color_a, color_b, clip, scale);
+        }
+        x = x87_scaled_add_noc(at<int>(font + s[i] * 0x34, 0x1c), scale, x);
+    }
+    return len;
+}
+RE_HOOK(0x538dd0, glyphs_draw_538dd0, "8b 44 24 10 56 33 f6 85 c0");
+
+// Wie 0x538730 mit Breitensumme mal scale (Argument 7) mal Konstante 0x55c308; die Zeichen gehen über 0x538dd0.
+// FUNCTION: STTA 0x538e70
+int __cdecl string_glyphs_draw_minus_scaled_width_538e70(void* view, int font, const char* s, float x, float y, int color_a, float scale, int color_b, const float* clip) {
+    int sum = string_sum_table_1c_5384b0(font, reinterpret_cast<const uint8_t*>(s));
+    float nx = x87_sub_int_mul2(x, sum, scale, x7_const_55c308);
+    return glyphs_draw_538dd0(view, reinterpret_cast<uint8_t*>(font), reinterpret_cast<const uint8_t*>(s), static_cast<int>(strlen(s)), nx, y, color_a, scale, color_b, clip);
+}
+RE_HOOK(0x538e70, string_glyphs_draw_minus_scaled_width_538e70, "53 8b 5c 24 0c 56 8b 74 24 14 57");
+
+// Kopiert g_working_dir nach dst (Vorgabe 0x5bc31c), danach 0x54f059(dst, a3, 0x104). Mit dir wird vorher das Arbeitsverzeichnis
+// auf dir gesetzt (der alte Wert sichert 0x533cd0) und danach wiederhergestellt. Gibt dst zurück.
+// FUNCTION: STTA 0x533c60
+char* __cdecl working_dir_copy_533c60(char* dst, const char* dir, int a3) {
+    if (!dst) dst = &re::global<char>(0x5bc31c);
+    if (dir) {
+        copy_working_dir_533cd0();
+        set_working_directory(dir);
+    }
+    const char* src = &re::global<char>(0x5bc840);
+    memcpy(dst, src, strlen(src) + 1);
+    fn_54f059(dst, a3, 0x104);
+    if (dir) workdir_restore();
+    return dst;
+}
+RE_HOOK(0x533c60, working_dir_copy_533c60, "53 8b 5c 24 08 85 db 75 05");
+
+// Zeichnet s zweimal: normal und als Schatten (x - 1.0, y + 1.0, Argument 6 + Konstante 0x55c308, Farbe 0xff000000).
+// FUNCTION: STTA 0x538780
+int __cdecl string_draw_with_shadow_538780(u32 a1, u32 a2, const char* s, u32 a4, u32 a5, u32 a6, u32 a7) {
+    string_draw_5386a0(a1, a2, s, a4, a5, a6, a7);
+    return string_draw_5386a0(a1, a2, s, f_bits(x87_sub(bits_f(a4), g_float_one)), f_bits(x87_add(bits_f(a5), g_float_one)),
+                              f_bits(x87_add(bits_f(a6), x7_const_55c308)), 0xff000000);
+}
+RE_HOOK(0x538780, string_draw_with_shadow_538780, "8b 44 24 1c 8b 4c 24 18 8b 54 24 14");
+
+// Wie 0x538780 über string_draw_minus_scaled_width_5386e0.
+// FUNCTION: STTA 0x5387f0
+int __cdecl string_draw_minus_scaled_width_shadow_5387f0(u32 a1, int a2, const char* s, u32 a4, u32 a5, u32 a6, u32 a7) {
+    string_draw_minus_scaled_width_5386e0(a1, a2, s, a4, a5, a6, a7);
+    return string_draw_minus_scaled_width_5386e0(a1, a2, s, f_bits(x87_sub(bits_f(a4), g_float_one)), f_bits(x87_add(bits_f(a5), g_float_one)),
+                                                 f_bits(x87_add(bits_f(a6), x7_const_55c308)), 0xff000000);
+}
+RE_HOOK(0x5387f0, string_draw_minus_scaled_width_shadow_5387f0, "8b 44 24 1c 8b 4c 24 18 8b 54 24 14");
+
+// Wie 0x538780 über string_draw_minus_width_538730.
+// FUNCTION: STTA 0x538860
+int __cdecl string_draw_minus_width_shadow_538860(u32 a1, int a2, const char* s, u32 a4, u32 a5, u32 a6, u32 a7) {
+    string_draw_minus_width_538730(a1, a2, s, a4, a5, a6, a7);
+    return string_draw_minus_width_538730(a1, a2, s, f_bits(x87_sub(bits_f(a4), g_float_one)), f_bits(x87_add(bits_f(a5), g_float_one)),
+                                          f_bits(x87_add(bits_f(a6), x7_const_55c308)), 0xff000000);
+}
+RE_HOOK(0x538860, string_draw_minus_width_shadow_538860, "8b 44 24 1c 8b 4c 24 18 8b 54 24 14");
+
+// Fragt bei aktivem Log (g_log_enabled == 1) mit einer Meldung (printf-Format) per MessageBox (Ja/Nein, Stopp-Symbol) nach und schreibt den Text
+// ins Log. 1 bei Ja (IDYES) und bei ausgeschaltetem Log, sonst 0.
+// FUNCTION: STTA 0x531ec0
+int __cdecl debug_message_box_531ec0(const char* fmt, ...) {
+    if (g_log_enabled != 1) return 1;
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    crt_vsnprintf(buf, 0x400, fmt, ap);
+    va_end(ap);
+    int r = MessageBoxA(get_main_window(), buf, &re::global<const char>(0x5ac4ec), 0x24);
+    log_write(buf);
+    return r == IDYES;
+}
+RE_HOOK(0x531ec0, debug_message_box_531ec0, "8b 0d bc c1 5b 00 b8 01 00 00 00");
+
+// Wie 0x538950, aber y wächst je Eintrag um die ganze Zahl (Feld +4 plus Wert +0x69c der Schrift a2). Gibt die letzte Summe zurück
+// (ohne Einträge a2 selbst).
+// FUNCTION: STTA 0x5388d0
+int __cdecl text_lines_draw_spaced_5388d0(u32 a1, uint8_t* a2, uint8_t* a3, int count, float y, u32 a6, u32 a7) {
+    int spacing = at<int>(a2, 0x69c);
+    int r = reinterpret_cast<int>(a2);
+    if (count > 0) {
+        uint8_t* e = a3 + 4;
+        do {
+            fn_538550(a1, reinterpret_cast<u32>(a2), at<u32>(e, -4), at<u32>(e, 0), f_bits(y), a6, a7, at<u32>(e, 8));
+            r = at<int>(e, 4) + spacing;
+            e += 0x10;
+            --count;
+            y = x87_add_int(r, y);
+        } while (count);
+    }
+    return r;
+}
+RE_HOOK(0x5388d0, text_lines_draw_spaced_5388d0, "51 8b 44 24 0c 57 8b 7c 24 18");
+
+// Zeichnet Zeilen über 0x538a30, solange (Breite *font + bisherige Summe) unter dem Grenzwert (Argument 5) liegt. Argument 9 geht in die
+// Globals 0x5bcb00 und 0x5acfa4 und als letztes Argument an 0x538a30. Das Original lässt den x87-Stapel bei jedem Durchlauf um einen Wert
+// wachsen (ein FILD bleibt übrig), darum 1:1 aus dem Maschinencode. Gibt 0 zurück.
+// FUNCTION: STTA 0x538c40
+__declspec(naked) int __cdecl text_draw_until_width_538c40(void*, int*, int, int, float, int, float, int, float) {
+    __asm {
+        mov ecx, dword ptr [esp + 0xc]
+        mov eax, dword ptr [esp + 0x24]
+        push ebx
+        push ebp
+        push esi
+        push edi
+        test ecx, ecx
+        mov dword ptr ds:[0x5bcb00], eax
+        mov dword ptr ds:[0x5acfa4], eax
+        mov dword ptr [esp + 0x34], 0
+        jz done
+        mov esi, dword ptr [esp + 0x18]
+        mov edi, dword ptr [esp + 0x30]
+        mov ebx, dword ptr [esp + 0x28]
+        mov ebp, dword ptr [esp + 0x20]
+    top:
+        fild dword ptr [esi]
+        fadd dword ptr [esp + 0x34]
+        fcomp dword ptr [esp + 0x24]
+        fnstsw ax
+        test ah, 1
+        jz done
+        mov eax, dword ptr ds:[0x5bcb00]
+        fld dword ptr [esp + 0x34]
+        fadd dword ptr [esp + 0x2c]
+        push eax
+        push edi
+        push ecx
+        fstp dword ptr [esp]
+        push ebx
+        push ebp
+        push ecx
+        mov ecx, dword ptr [esp + 0x2c]
+        push esi
+        push ecx
+        mov eax, 0x538a30
+        call eax
+        fild dword ptr [esi]
+        mov ecx, eax
+        add esp, 0x20
+        test ecx, ecx
+        fld st(0)
+        fadd dword ptr [esp + 0x34]
+        fstp dword ptr [esp + 0x34]
+        jnz top
+        fstp st(0)
+    done:
+        pop edi
+        pop esi
+        pop ebp
+        xor eax, eax
+        pop ebx
+        ret
+    }
+}
+RE_HOOK(0x538c40, text_draw_until_width_538c40, "8b 4c 24 0c 8b 44 24 24 53 55 56 57");
+
+// Sichtbares Rechteck (0x536000) und Versatz zur Wurzel (0x536100) der Ansicht bestimmen, dann über die Funktion +0x64 der Tabelle
+// [[[view+0x50]+0x74]+8] eine 52-Byte-Struktur holen, kopieren und an 0x534d80 geben. -1, wenn das Rechteck leer ist.
+// FUNCTION: STTA 0x535150
+int __cdecl view_vfunc_64_call_535150(uint8_t* view) {
+    struct Locals {
+        float off_in[2];
+        float off_out[2];
+        float rect[4];
+    } l;
+    struct Bufs {
+        u32 copy[13];
+        u32 ret[13];
+    } b;
+    if (!view_clip_rect_536000(view, l.rect)) return -1;
+    l.off_in[0] = 0;
+    l.off_in[1] = 0;
+    view_offset_to_root_536100(view, l.off_in, l.off_out);
+    using VFn = u32* __cdecl(u32*, uint8_t*, float*, float*);
+    VFn* fn = at<VFn*>(at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(view, 0x50), 0x74), 8), 0x64);
+    const u32* src = fn(b.ret, view, l.rect, l.off_out);
+    memcpy(b.copy, src, sizeof b.copy);
+    return fn_534d80(view, b.copy, 0);
+}
+RE_HOOK(0x535150, view_vfunc_64_call_535150, "81 ec 88 00 00 00 8d 44 24 10");
+
+// Zeichnet alle Knoten der Liste [[[view+0x54]+8]]+0xd0, die Bit 0x1000 nicht haben: Bit 0x400 wählt zwischen den Zeichnern 0x539240/0x5394c0
+// (gesetzt) und 0x539710/0x539920, ein Wert +0x20 gleich g_volume_min (oder NaN) zwischen der zweiten und ersten Variante. Danach glow_sprites_draw_53f0d0.
+// -1 ohne Zielliste, sonst 1; ohne view oder a2 -1 ohne weiteres.
+// FUNCTION: STTA 0x539b50
+int __cdecl view_nodes_draw_539b50(uint8_t* view, uint8_t* a2) {
+    int result = -1;
+    if (!view || !a2) return result;
+    uint8_t* p = at<uint8_t*>(view, 0x54);
+    if (p) {
+        result = 1;
+        void* list = at<uint8_t*>(at<uint8_t*>(p, 8), 0) + 0xd0;
+        for (void* n = list_first(list); n; n = list_next(list, n)) {
+            uint32_t fl = at<uint32_t>(n, 0x10);
+            if (fl & 0x1000) continue;
+            float v = at<float>(n, 0x20);
+            bool eq = !(v < g_volume_min || v > g_volume_min);
+            uint8_t* node = static_cast<uint8_t*>(n);
+            if (!(fl & 0x400)) {
+                if (eq) quad_draw_539920(node, view);
+                else quad_draw_rot_539710(node, view);
+            } else {
+                if (eq) quad_draw_scaled_5394c0(node, view);
+                else sprite_quad_rotated_draw_539240(node, view);
+            }
+        }
+    }
+    glow_sprites_draw_53f0d0(view);
+    return result;
+}
+RE_HOOK(0x539b50, view_nodes_draw_539b50, "53 56 57 8b 7c 24 10 83 ce ff");
+
+// Kopiert aus dem Objekt 0x53a010(a1, a3) die Einträge der Liste +0x58 des Rahmens a2 (Index < 0x100, je 0x34 Byte) in eine neue Tabelle
+// (0x3408 Byte: +0 größtes Feld +0x18, +4 größtes Feld +0x14, ab +8 die Einträge), gibt das Objekt frei und liefert die Tabelle.
+// FUNCTION: STTA 0x5383e0
+void* __cdecl font_frames_copy_5383e0(const char* a1, const char* a2, u32 a3) {
+    uint8_t* obj = call_53a030_zero_53a010(a1, a3);
+    uint8_t* frame = static_cast<uint8_t*>(list_4_find_by_name_539ed0(obj, a2));
+    if (!frame) bt_fatal(&re::global<const char>(0x5acfcc), a2, a1);
+    uint8_t* out = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, 0x3408));
+    at(out, 4) = 0;
+    at(out, 0) = 0;
+    void* list = frame + 0x58;
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        uint8_t* e = static_cast<uint8_t*>(n);
+        if (at<uint32_t>(e, 8) < 0x100) {
+            int v = at(out, 0);
+            int w = at(e, 0x18);
+            at(out, 0) = v > w ? v : w;
+            v = at(out, 4);
+            w = at(e, 0x14);
+            at(out, 4) = v > w ? v : w;
+            memcpy(out + 8 + at<uint32_t>(e, 8) * 0x34, e, 0x34);
+        }
+    }
+    object_with_children_free_539ca0(obj);
+    return out;
+}
+RE_HOOK(0x5383e0, font_frames_copy_5383e0, "8b 44 24 0c 53 55 56 57 8b 7c 24 14");
+
+// Baut ein Objekt ab (nicht, wenn Bit 0 in +0x68 gesetzt ist): Listen und Einträge leeren, Listen +0xe0/+0xec/+0xf0/+0xf8 freigeben.
+// 1, wenn alle Teilschritte gelungen sind, sonst 0 (ohne p oder bei Bit 0: 1).
+// FUNCTION: STTA 0x53ec50
+int __cdecl object_destroy_53ec50(uint8_t* p) {
+    int r = 1;
+    if (!p || (at<uint8_t>(p, 0x68) & 1)) return r;
+    lists_free_all_53da20(p);
+    if (!object_items_delete_all_536c20(p)) r = 0;
+    if (!list20_destroy_all_53ebe0(p)) r = 0;
+    if (!list28_drain_53ec20(p)) r = 0;
+    if (!list_54_drain_53eb90(p)) r = 0;
+    list_d0_delete_all_5391b0(p);
+    if (!list_delete(p)) r = 0;
+    if (at<void*>(p, 0xe0)) free_list_and_two_blocks_543c20(at<uint8_t*>(p, 0xe0));
+    if (at<void*>(p, 0xec)) {
+        tree_free_54c7d0(&at<uint8_t*>(p, 0xec));
+        at<void*>(p, 0xec) = nullptr;
+        fobjs_heap_recreate_532c10();
+    }
+    if (!list_free_all(p + 0xf0)) r = 0;
+    if (!list_free_all(p + 0xf8)) return 0;
+    return r;
+}
+RE_HOOK(0x53ec50, object_destroy_53ec50, "56 8b 74 24 08 57 bf 01 00 00 00");
+
+// Sucht im Arbeitsverzeichnis die erste "*.dll" (ohne "_debug" und "_release" im Namen), deren Export "SPPD_GUID" auf die 16 Byte guid zeigt, und
+// gibt das Modul in *out. 1 bei Treffer, sonst -1 (auch ohne guid/out oder ohne Datei).
+// FUNCTION: STTA 0x531a30
+int __cdecl driver_load(const void* guid, HMODULE* out) {
+    if (!guid || !out) return -1;
+    WIN32_FIND_DATAA fd;
+    int result = -1;
+    HANDLE h = FindFirstFileA(&re::global<const char>(0x56026c), &fd);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    HMODULE mod = reinterpret_cast<HMODULE>(-1);
+    do {
+        fn_55bacd(fd.cFileName);
+        if (!crt_strstr_54d710(fd.cFileName, &re::global<const char>(0x5ac488)) && !crt_strstr_54d710(fd.cFileName, &re::global<const char>(0x5ac47c))) {
+            mod = LoadLibraryExA(fd.cFileName, nullptr, 0);
+            if (mod) {
+                FARPROC proc = GetProcAddress(mod, &re::global<const char>(0x560248));
+                if (proc && memcmp(guid, reinterpret_cast<const void*>(proc), 16) == 0) {
+                    result = 1;
+                    break;
+                }
+                FreeLibrary(mod);
+            }
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    if (result == 1) *out = mod;
+    return result;
+}
+RE_HOOK(0x531a30, driver_load, "8b 44 24 04 81 ec 48 01 00 00");

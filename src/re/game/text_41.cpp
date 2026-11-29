@@ -543,3 +543,45 @@ int __cdecl look_delta_clamp_418d20(void* p1, void* p2, int a3, int a4, float a5
     return input_dispatch(at<int>(at<void*>(p1, 0), 0xc8), 0x1b, nullptr, nullptr);
 }
 RE_HOOK(0x418d20, look_delta_clamp_418d20, "83 ec 0c d9 44 24 20 d8 0d");
+
+// Welle 14, Paket w14_0.
+namespace {
+void*& g_node_5d20fc = re::global<void*>(0x5d20fc);
+auto* const find_entry_containing_point_488dc0 = re::orig<void* __cdecl(void*, int)>(0x488dc0);
+auto* const random_name_4b0280 = re::orig<char* __cdecl(int)>(0x4b0280);
+auto* const unit_new_named_4aeff0 = re::orig<void* __cdecl(int, int, int, const char*)>(0x4aeff0);
+auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
+auto* const slots88_revalidate_4b1560 = re::orig<int __cdecl(void*, void*)>(0x4b1560);
+auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(void*)>(0x4f1fa0);
+}  // namespace
+
+// Für die Kennungen 0x5c bis 0x5f, 0x62 bis 0x65 und 0x68 bis 0x6b: 1, wenn p2 fehlt, der Knoten 0x488dc0 nicht
+// gefunden wird oder dessen Bit 31 in +0xc nicht gesetzt ist; sonst 0. Alle anderen Kennungen: 0.
+// FUNCTION: STTA 0x41fbd0
+int __cdecl id_node_not_flagged_41fbd0(int id, int p2) {
+    switch (id) {
+        case 0x5c: case 0x5d: case 0x5e: case 0x5f: case 0x62: case 0x63: case 0x64: case 0x65:
+        case 0x68: case 0x69: case 0x6a: case 0x6b: {
+            if (!p2) return 1;
+            void* n = find_entry_containing_point_488dc0(g_node_5d20fc, p2);
+            if (!n) return 1;
+            return (at<uint32_t>(n, 0xc) & 0x80000000u) ? 0 : 1;
+        }
+        default:
+            return 0;
+    }
+}
+RE_HOOK(0x41fbd0, id_node_not_flagged_41fbd0, "8b 44 24 04 83 c0 a4 83 f8 0f");
+
+// Eintrag der Art 0x7b anlegen (Zufallsname aus +0x204), in 0x4b1560 mit dem Eintrag aus 0x4f0290 abgleichen,
+// Bit 4 in +0x44 setzen, +0x40 aus Objekt +0x10, dann 0x4f1fa0. Rückgabe wie EAX.
+// FUNCTION: STTA 0x41fc80
+int __cdecl entity_create_7b_41fc80(int, void* p2) {
+    char* name = random_name_4b0280(at<int>(p2, 0x204));
+    void* e = unit_new_named_4aeff0(0x7b, at<int>(at<void*>(p2, 0), 0x58), at<int>(p2, 0x204), name);
+    slots88_revalidate_4b1560(reinterpret_cast<void*>(global_5b7e90_field_94_4f0290()), e);
+    at<uint32_t>(e, 0x44) |= 4;
+    at<int>(e, 0x40) = at<int>(at<void*>(p2, 0), 0x10);
+    return unit_slot_assign_4f1fa0(e);
+}
+RE_HOOK(0x41fc80, entity_create_7b_41fc80, "56 57 8b 7c 24 10 8b 87 04 02 00 00");

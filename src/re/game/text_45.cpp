@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <bit>
 #include <cstdint>
 
 namespace {
@@ -1543,3 +1544,336 @@ __declspec(naked) int __cdecl particles_emit_3_4594d0(void* p) {
 }
 RE_HOOK(0x4594d0, particles_emit_3_4594d0, "83 ec 1c 56 8b 74 24 24");
 
+
+// ---- Welle 14: Pow-Slots (0x458780 bis 0x4599f0), Schalen-Pow, Zielsuche und Linien (0x452200 bis 0x45c7b0)
+namespace {
+auto* const fn_459ab0 = re::orig<int __cdecl(void*)>(0x459ab0);
+auto* const fn_458ff0 = re::orig<int __cdecl(void*)>(0x458ff0);
+auto* const fn_458a00 = re::orig<int __cdecl(void*, const void*)>(0x458a00);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, int, int*, uint32_t)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<void* __cdecl(int, int, int, int, void*, int)>(0x5400b0);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const fn_4a5280 = re::orig<int __cdecl(void*, void*, uint32_t, const void*, const void*, int)>(0x4a5280);
+auto* const fn_45c7b0 = re::orig<int __cdecl(void*, void*, void*, const void*, uint32_t, int)>(0x45c7b0);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const draw_line_3d_4a61c0 = re::orig<int __cdecl(const void*, const void*, int, int, int)>(0x4a61c0);
+auto* const draw_circle_3d_4a6230 = re::orig<int __cdecl(void*, int, int, int, int)>(0x4a6230);
+auto* const heap_alloc_zero = re::orig<void* __cdecl(void*, int)>(0x5323e0);
+auto* const send_11a_49ad60 = re::orig<void* __cdecl(int)>(0x49ad60);
+auto* const send_235_42df10 = re::orig<int __cdecl(void*, int, int, int, int)>(0x42df10);
+auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
+void*& g_main_heap = re::global<void*>(0x869d3c);
+uint8_t*& g_spw_types = re::global<uint8_t*>(0x869d24);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_float_55c354 = re::global<const float>(0x55c354);
+const char* const s_Export_Pows_shell_pow_565170 = &re::global<const char>(0x565170);
+const char* const s_Export_Pows_sphere_pow_565288 = &re::global<const char>(0x565288);
+const char* const s_Export_Pows_shockwave_pow_56526c = &re::global<const char>(0x56526c);
+
+// a + b in float (x87: Summe in doppelter Genauigkeit, dann auf float gerundet).
+int float_sum_bits(float a, float b) {
+    return std::bit_cast<int>(static_cast<float>(static_cast<double>(a) + static_cast<double>(b)));
+}
+
+// Pow-Datei name laden (0x545d20, der Typindex landet in *idx). Bei Erfolg die Felder +0xe0, +0xe4, +0xb4, +0xb8 des
+// Typeintrags (g_spw_types + idx * 0x60, +0x28, +0xc) nach dst+base, +4, +8, +0xc kopieren, sonst dst+base+8 und +0xc
+// löschen.
+int pow_fields_load(const char* name, void* dst, int* idx, int base) {
+    if (file_load_dispatch_wrapper_545d20(name, display_get(), idx, 0x3f800000) == 0) {
+        at<int>(dst, base + 8) = 0;
+        at<int>(dst, base + 0xc) = 0;
+        return 0;
+    }
+    auto ent = [&]() { return at<uint8_t*>(at<uint8_t*>(g_spw_types + *idx * 0x60, 0x28), 0xc); };
+    at<int>(dst, base) = at<int>(ent(), 0xe0);
+    at<int>(dst, base + 4) = at<int>(ent(), 0xe4);
+    at<int>(dst, base + 8) = at<int>(ent(), 0xb4);
+    at<int>(dst, base + 0xc) = at<int>(ent(), 0xb8);
+    return 1;
+}
+}  // namespace
+
+// FUNCTION: STTA 0x459260
+int __cdecl call_459ab0_if_48_459260(int* p) {
+    if (p[0x12] != 0) fn_459ab0(p);
+    return 1;
+}
+RE_HOOK(0x459260, call_459ab0_if_48_459260, "8b 44 24 04 8b 48 48");
+
+// Typindex steckt anfangs im Parameter (bei Fehler von 0x545d20 bleibt der Zeigerwert stehen).
+// FUNCTION: STTA 0x4523f0
+int __cdecl shell_pow_spawn_4523f0(int* p) {
+    p[0] = 0;
+    p[1] = 0;
+    at<uint32_t>(p, 0x30) = 0x3f333333;
+    int idx = reinterpret_cast<int>(p);
+    file_load_dispatch_wrapper_545d20(s_Export_Pows_shell_pow_565170, display_get(), &idx, 0x3f800000);
+    int local[8] = {};
+    local[7] = 0x3f800000;
+    void* r = dynamic_object_create_5400b0(global_5b7f14_get(), idx, 0, 0, local, 0);
+    p[1] = reinterpret_cast<int>(r);
+    if (!r) return 0;
+    at<uint32_t>(r, 0xc) |= 0x40;
+    return 1;
+}
+RE_HOOK(0x4523f0, shell_pow_spawn_4523f0, "83 ec 20 56 8b 74 24 28 57");
+
+// Fünf Einträge zu je 0x38 Byte, bei der ersten Null Abbruch mit 0.
+// FUNCTION: STTA 0x452320
+int __cdecl shell_pow_spawn_5_452320(int* p) {
+    uint8_t* q = reinterpret_cast<uint8_t*>(p);
+    for (unsigned i = 0; i < 5; ++i, q += 0x38)
+        if (shell_pow_spawn_4523f0(reinterpret_cast<int*>(q)) == 0) return 0;
+    return 1;
+}
+RE_HOOK(0x452320, shell_pow_spawn_5_452320, "56 57 8b 7c 24 0c 33 f6");
+
+// Eintrag (0x94 Byte): Position p[0] übernehmen (+0x20 bis +0x28), Liste +0x2c leeren, Zustand 1, dann Tabelleneintrag
+// 0x1a in die Liste 0xd0 eintragen, Rückruf 0x4522f0 und Nachricht 0x114.
+// FUNCTION: STTA 0x452200
+int __cdecl obj_place_452200(int* p, const int* q) {
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    at<int>(obj, 0x20) = q[0];
+    at<int>(obj, 0x24) = q[1];
+    at<int>(obj, 0x28) = q[2];
+    p[1] = 1;
+    if (p[0xb] != 0) {
+        list_delete_safe(reinterpret_cast<void*>(p[0xb]));
+        p[0xb] = 0;
+    }
+    obj = at<uint8_t*>(p, 0);
+    int s[7] = {at<int>(obj, 0x20), at<int>(obj, 0x24), float_sum_bits(at<float>(obj, 0x28), g_float_55c3b4),
+                0,                  0,                  0,                                                   0x42480000};
+    const int t = table_5bb148_int(0x1a);
+    const int g = global_5b7f14_get();
+    list_d0_add_entry_538f00(g, t, s, 0x40400000, 0x40400000, 0x3f800000, nullptr, 0x180888);
+    grid_visit_cb_451bc0_4522f0(at<uint8_t*>(p, 0));
+    return message_queue_add_norc_5381f0(global_5b7ec4_get(), 0x114, p[0], 0);
+}
+RE_HOOK(0x452200, obj_place_452200, "8b 44 24 08 83 ec 1c 8b 10 56");
+
+// Pow-Slots (0x94 Byte): bei jedem Slot mit Zustand 1 (0x458ff0 bzw. 0x459ab0 über 0x459260) aufrufen.
+// FUNCTION: STTA 0x458830
+int __cdecl pow_slots_call_458ff0_458830(int* p, unsigned n) {
+    if (!p) return 0;
+    for (; n != 0; --n, p = reinterpret_cast<int*>(reinterpret_cast<uint8_t*>(p) + 0x94))
+        if (*p == 1) fn_458ff0(p);
+    return 1;
+}
+RE_HOOK(0x458830, pow_slots_call_458ff0_458830, "56 8b 74 24 08 85 f6 75 04");
+
+// FUNCTION: STTA 0x458870
+int __cdecl pow_slots_call_459260_458870(int* p, unsigned n) {
+    if (!p) return 0;
+    for (; n != 0; --n, p = reinterpret_cast<int*>(reinterpret_cast<uint8_t*>(p) + 0x94))
+        if (*p == 1) call_459ab0_if_48_459260(p);
+    return 1;
+}
+RE_HOOK(0x458870, pow_slots_call_459260_458870, "56 8b 74 24 08 85 f6 75 04");
+
+// FUNCTION: STTA 0x4599f0
+int __cdecl pow_fields_load_4599f0(const char* name, void* dst, int* idx) { return pow_fields_load(name, dst, idx, 0x14); }
+RE_HOOK(0x4599f0, pow_fields_load_4599f0, "56 8b 74 24 10 68 00 00 80 3f 56");
+
+// FUNCTION: STTA 0x4533c0
+int __cdecl pow_fields_load_4533c0(const char* name, void* dst, int* idx) { return pow_fields_load(name, dst, idx, 0xc); }
+RE_HOOK(0x4533c0, pow_fields_load_4533c0, "56 8b 74 24 10 68 00 00 80 3f 56");
+
+// Slot (0x94 Byte) vorbelegen und die beiden Pow-Dateien (Kugel, Stoßwelle) in +0x4c und +0x70 laden.
+// FUNCTION: STTA 0x4589a0
+int __cdecl pow_slot_init_4589a0(void* p) {
+    at<int>(p, 0) = 0;
+    at<int>(p, 0x2c) = 0;
+    at<int>(p, 0x44) = 0;
+    at<int>(p, 0x48) = 0;
+    at<int>(p, 0x80) = 1;
+    at<int>(p, 0x5c) = 1;
+    void* a = &at<int>(p, 0x4c);
+    if (pow_fields_load_4599f0(s_Export_Pows_sphere_pow_565288, a, static_cast<int*>(a)) == 0) return 0;
+    void* b = &at<int>(p, 0x70);
+    return pow_fields_load_4599f0(s_Export_Pows_shockwave_pow_56526c, b, static_cast<int*>(b)) != 0;
+}
+RE_HOOK(0x4589a0, pow_slot_init_4589a0, "56 8b 74 24 08 33 c0 89 06 89 46 2c");
+
+// Slot-Feld *pp anlegen (count * 0x94 Byte, genullt), wenn noch leer, und alle Slots initialisieren.
+// FUNCTION: STTA 0x458780
+int __cdecl pow_slots_alloc_458780(int* pp, unsigned count) {
+    if (*pp != 0) return 0;
+    void* mem = heap_alloc_zero(g_main_heap, static_cast<int>(count * 0x94));
+    *pp = reinterpret_cast<int>(mem);
+    if (!mem) return 0;
+    unsigned off = 0;
+    for (unsigned n = count; n != 0; --n, off += 0x94) pow_slot_init_4589a0(reinterpret_cast<void*>(*pp + off));
+    return 1;
+}
+RE_HOOK(0x458780, pow_slots_alloc_458780, "53 8b 5c 24 08 57 83 3b 00");
+
+// Ersten freien Slot (Zustand 0) unter count Slots suchen und mit 0x458a00 aus v füllen.
+// FUNCTION: STTA 0x4587e0
+int __cdecl pow_slot_set_first_free_4587e0(int* p, const void* v, unsigned count) {
+    if (!p) return 0;
+    if (count == 0) return 1;
+    unsigned i = 0;
+    const int* q = p;
+    while (*q != 0) {
+        ++i;
+        q = reinterpret_cast<const int*>(reinterpret_cast<const uint8_t*>(q) + 0x94);
+        if (i >= count) return 1;
+    }
+    fn_458a00(reinterpret_cast<uint8_t*>(p) + i * 0x94, v);
+    return 1;
+}
+RE_HOOK(0x4587e0, pow_slot_set_first_free_4587e0, "56 8b 74 24 08 85 f6 75 04 33 c0");
+
+// Slot-Feld in p+0x10 anlegen und einen Slot aus einer 0x4c Byte großen Struktur (Typ 3, Position des Objekts *p, z + Konstante)
+// belegen. Die Wörter +0x34 und +0x3c der Struktur setzt das Original nicht.
+// FUNCTION: STTA 0x45bef0
+int __cdecl pow_slot_add_45bef0(int* p, int a) {
+    p[4] = 0;
+    pow_slots_alloc_458780(&p[4], 1);
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    int s[19] = {};
+    s[0] = a;
+    s[1] = 3;
+    s[5] = std::bit_cast<int>(at<float>(obj, 0x88) * g_float_55c354);
+    s[6] = 0x3f800000;
+    s[9] = 0x40a00000;
+    s[11] = 2;
+    s[16] = at<int>(obj, 0x20);
+    s[17] = at<int>(obj, 0x24);
+    s[18] = float_sum_bits(at<float>(obj, 0x28), g_float_55c354);
+    return pow_slot_set_first_free_4587e0(reinterpret_cast<int*>(p[4]), s, 1);
+}
+RE_HOOK(0x45bef0, pow_slot_add_45bef0, "83 ec 4c 56 57 8b 7c 24 58 6a 01");
+
+// Zielfelder +0x34 bis +0x4c löschen; bei gesetztem Ziel +0x30 Nachricht 0x24d holen und 0x45c7b0 aufrufen.
+// FUNCTION: STTA 0x45ca00
+int __cdecl target_state_reset_45ca00(int* p) {
+    p[0xd] = 0;
+    p[0xe] = 0;
+    p[0xf] = 0;
+    p[0x10] = 0;
+    p[0x11] = 0;
+    p[0x12] = 0;
+    p[0x13] = 0;
+    if (p[0xc] == 0) return 0;
+    int loc[3] = {};
+    const int t = at<int>(reinterpret_cast<void*>(p[0xc]), 0xcc);
+    if (t != 0) input_dispatch(t, 0x24d, reinterpret_cast<int>(loc), 0);
+    return fn_45c7b0(p, reinterpret_cast<void*>(p[0xc]), loc, reinterpret_cast<uint8_t*>(p) + 0x24,
+                     at<uint32_t>(at<void*>(p, 0), 0x88), 0);
+}
+RE_HOOK(0x45ca00, target_state_reset_45ca00, "83 ec 0c 33 c0 33 c9 56 8b 74 24 14");
+
+// Nachricht 0x24d an q holen (Ergebnis in v[3..5]) und 0x4a5280(*p, q, 0, &v[3], &v[0], 0) aufrufen; Rückgabe: rand().
+// FUNCTION: STTA 0x45c5c0
+int __cdecl dispatch_24d_then_4a5280_45c5c0(int* p, void* q) {
+    int v[6] = {};
+    input_dispatch(at<int>(q, 0xcc), 0x24d, reinterpret_cast<int>(&v[3]), 0);
+    fn_4a5280(reinterpret_cast<void*>(p[0]), q, 0, &v[3], &v[0], 0);
+    return crt_rand_54e0bf();
+}
+RE_HOOK(0x45c5c0, dispatch_24d_then_4a5280_45c5c0, "83 ec 18 56 8b 74 24 24 8d 44 24 10");
+
+// Kennung 0x41, 0x5c bis 0x5f, 0x62 bis 0x65, 0x68 bis 0x6b, 0x74, 0x75 (Tabelle 0x45b7bc): Nachricht 0x205 + rand % 0x14,
+// sonst 0x1eb + rand % 0x1a.
+// FUNCTION: STTA 0x45b750
+int __cdecl random_fn4f4870_45b750(void* p, const void* q) {
+    const int t = at<int>(p, 0x1c);
+    const bool a = t == 0x41 || (t >= 0x5c && t <= 0x5f) || (t >= 0x62 && t <= 0x65) || (t >= 0x68 && t <= 0x6b) ||
+                   t == 0x74 || t == 0x75;
+    if (a) return sound_play_slot_plain_4f4870(crt_rand_54e0bf() % 0x14 + 0x205, q);
+    return sound_play_slot_plain_4f4870(crt_rand_54e0bf() % 0x1a + 0x1eb, q);
+}
+RE_HOOK(0x45b750, random_fn4f4870_45b750, "8b 44 24 04 8b 40 1c 83 c0 bf");
+
+// Nächstes Ziel in Reichweite (Gitter 0x4a6e40, Rückruf 0x45c700, Kontext {p, r*r, Position, Ergebnis}) suchen,
+// in das erste freie Feld +0x30 bis +0x3c eintragen, Nachricht 0x24d holen und 0x45c7b0 mit r - g_float_55c340, Tiefe+1 rufen.
+// FUNCTION: STTA 0x45c620
+int __cdecl nearest_target_register_45c620(void* p, float radius, const int* pos, int depth) {
+    struct Ctx {
+        void* owner;
+        float radius_sq;
+        int pos[3];
+        void* best;
+        int pad;
+    } ctx = {p, radius * radius, {pos[0], pos[1], pos[2]}, nullptr, 0};
+    const int r = grid_visit_cells_4a6e40(reinterpret_cast<void*>(0x45c700), reinterpret_cast<int>(&ctx), global_5b7ff4_get(),
+                                          nullptr, ctx.pos, std::bit_cast<int>(radius), 0x400000, 0);
+    if (ctx.best == nullptr) return r;
+    for (int i = 0; i < 4; ++i) {
+        if (at<int>(p, 0x30 + 4 * i) == 0) {
+            at<void*>(p, 0x30 + 4 * i) = ctx.best;
+            break;
+        }
+    }
+    int v[3] = {};
+    input_dispatch(at<int>(ctx.best, 0xcc), 0x24d, reinterpret_cast<int>(v), 0);
+    const float r2 = static_cast<float>(static_cast<double>(radius) - static_cast<double>(g_float_55c340));
+    return fn_45c7b0(p, ctx.best, v, pos, std::bit_cast<uint32_t>(r2), depth + 1);
+}
+RE_HOOK(0x45c620, nearest_target_register_45c620, "83 ec 28 56 57 8b 7c 24 3c");
+
+// Zehn Einträge zu je 0x28 Byte (Bit 0 in +0x1c: Linie von der Position zu z + Konstante, Farbe 200/0/0) und ein
+// Eintrag +0x19c (Farbe 200/200/200); nur wenn Bit 3 in +0x80 der Struktur 0x49ab00 gesetzt ist.
+// FUNCTION: STTA 0x453c30
+int __cdecl debug_lines_453c30(void* p) {
+    void* flags = send_122_49ab00();
+    if ((at<uint8_t>(flags, 0x80) & 8) == 0) return reinterpret_cast<int>(flags);
+    uint8_t* e = static_cast<uint8_t*>(p) + 8;
+    for (int n = 10; n != 0; --n, e += 0x28) {
+        if (at<uint8_t>(e, 0x1c) & 1) {
+            int loc[6] = {at<int>(e, 0), at<int>(e, 4), float_sum_bits(at<float>(e, 8), g_float_55c344),
+                          at<int>(e, 0), at<int>(e, 4), at<int>(e, 8)};
+            draw_line_3d_4a61c0(&loc[3], &loc[0], 200, 0, 0);
+            draw_circle_3d_4a6230(e, at<int>(e, 0xc), 0, 200, 200);
+        }
+    }
+    e = static_cast<uint8_t*>(p) + 0x19c;
+    int loc[6] = {at<int>(e, 0), at<int>(e, 4), float_sum_bits(at<float>(e, 8), g_float_55c344),
+                  at<int>(e, 0), at<int>(e, 4), at<int>(e, 8)};
+    draw_line_3d_4a61c0(&loc[3], &loc[0], 200, 200, 200);
+    return draw_circle_3d_4a6230(e, at<int>(p, 0x1a8), 0x96, 0xff, 0);
+}
+RE_HOOK(0x453c30, debug_lines_453c30, "83 ec 18 e8 c8 6e 04 00");
+
+// Alle Objekte der Liste (+0xf0, Zähler +0xf4) von *p außer dem Objekt selbst und Kennung 0x52 mit Abstand^2 < limit:
+// Richtung normieren, Entfernung (sqrt) bilden, 0x4a5280 und Nachricht 0x235 an p[2] schicken. Rückgabe 1, wenn eines
+// gefunden wurde. x87: dz bleibt ungerundet, dx/dy werden als float neu geladen.
+// FUNCTION: STTA 0x456290
+int __cdecl nearby_objects_notify_456290(int* p, float limit) {
+    int result = 0;
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    if (at<uint32_t>(obj, 0xf4) == 0) return 0;
+    unsigned i = 0;
+    do {
+        uint8_t* other = at<uint8_t**>(obj, 0xf0)[i];
+        if (other != obj && at<int>(other, 0x1c) != 0x52) {
+            const double dz = static_cast<double>(at<float>(other, 0x28)) - static_cast<double>(at<float>(obj, 0x28));
+            float v[3];
+            v[0] = static_cast<float>(static_cast<double>(at<float>(other, 0x20)) - static_cast<double>(at<float>(obj, 0x20)));
+            v[1] = static_cast<float>(static_cast<double>(at<float>(other, 0x24)) - static_cast<double>(at<float>(obj, 0x24)));
+            v[2] = static_cast<float>(dz);
+            const double d2 = dz * static_cast<double>(v[2]) + static_cast<double>(v[1]) * static_cast<double>(v[1]) +
+                              static_cast<double>(v[0]) * static_cast<double>(v[0]);
+            if (!(d2 >= static_cast<double>(limit))) {  // FCOMP, C0 (auch ungeordnet)
+                const float d2f = static_cast<float>(d2);
+                vec3_normalize_53ca50(v);
+                const float dist = static_cast<float>(sqrt_guarded_53c9f0(d2f));
+                void* t = send_11a_49ad60(p[2]);
+                if (t) {
+                    other = at<uint8_t**>(at<uint8_t*>(p, 0), 0xf0)[i];
+                    const int r = fn_4a5280(at<void*>(p, 0), other, std::bit_cast<uint32_t>(dist), other + 0x20, v, 0);
+                    send_235_42df10(t, r, at<int>(at<void*>(p, 0), 0x1c), at<int>(other, 0x1c), 1);
+                }
+                result = 1;
+            }
+        }
+        obj = at<uint8_t*>(p, 0);
+        ++i;
+    } while (i < at<uint32_t>(obj, 0xf4));
+    return result;
+}
+RE_HOOK(0x456290, nearby_objects_notify_456290, "83 ec 0c 33 d2 56 57 8b 7c 24 18");

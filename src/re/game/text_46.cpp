@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <bit>
 #include <cstdint>
 
 namespace {
@@ -668,3 +669,93 @@ __declspec(naked) void __cdecl draw_quad_line_4628f0(void* obj, const float* seg
 }
 RE_HOOK(0x4628f0, draw_quad_line_4628f0, "81 ec b0 00 00 00");
 
+
+// ---- Welle 14: Nachrichten 0x11a an Ziele, Töne nach Modus (+0x3c) und Pow-Felder (0x462c10 bis 0x46f5e0)
+namespace {
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+auto* const locator_resolve_checked_42d5d0 = re::orig<int __cdecl(int, const void*, const void*, int)>(0x42d5d0);
+auto* const table_5bb148_float = re::orig<float __cdecl(int)>(0x4fec10);
+auto* const display_get = re::orig<int __cdecl()>(0x402450);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, int, int*, uint32_t)>(0x545d20);
+const float& g_float_55c340 = re::global<const float>(0x55c340);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+uint8_t*& g_spw_types = re::global<uint8_t*>(0x869d24);
+
+// Pow-Datei name laden (0x545d20, Typindex in *idx). Bei Erfolg die Felder +0xe0, +0xe4, +0xb4, +0xb8 des Typeintrags
+// (g_spw_types + idx * 0x60, +0x28, +0xc) nach dst+base, +4, +8, +0xc kopieren, sonst dst+base+8 und +0xc löschen.
+int pow_fields_load(const char* name, void* dst, int* idx, int base) {
+    if (file_load_dispatch_wrapper_545d20(name, display_get(), idx, 0x3f800000) == 0) {
+        at<int>(dst, base + 8) = 0;
+        at<int>(dst, base + 0xc) = 0;
+        return 0;
+    }
+    auto ent = [&]() { return at<uint8_t*>(at<uint8_t*>(g_spw_types + *idx * 0x60, 0x28), 0xc); };
+    at<int>(dst, base) = at<int>(ent(), 0xe0);
+    at<int>(dst, base + 4) = at<int>(ent(), 0xe4);
+    at<int>(dst, base + 8) = at<int>(ent(), 0xb4);
+    at<int>(dst, base + 0xc) = at<int>(ent(), 0xb8);
+    return 1;
+}
+}  // namespace
+
+// Ton nach Modus +0x3c (2: 0x31b, 4: 0xb1, sonst 0x2fd) an der Position p->+8 + 0x18.
+// FUNCTION: STTA 0x46f570
+int __cdecl sound_by_mode_46f570(void* p) {
+    const void* pos = at<uint8_t*>(p, 8) + 0x18;
+    switch (at<uint32_t>(p, 0x3c)) {
+        case 2: return sound_play_slot_plain_4f4870(0x31b, pos);
+        case 4: return sound_play_slot_plain_4f4870(0xb1, pos);
+        default: return sound_play_slot_plain_4f4870(0x2fd, pos);
+    }
+}
+RE_HOOK(0x46f570, sound_by_mode_46f570, "8b 44 24 04 8b 48 3c 83 f9 04");
+
+// FUNCTION: STTA 0x46f5e0
+int __cdecl sound_by_mode_46f5e0(void* p) {
+    const void* pos = at<uint8_t*>(p, 8) + 0x18;
+    switch (at<uint32_t>(p, 0x3c)) {
+        case 2: return sound_play_slot_plain_4f4870(0x31c, pos);
+        case 4: return sound_play_slot_plain_4f4870(0xb2, pos);
+        default: return sound_play_slot_plain_4f4870(0x2fe, pos);
+    }
+}
+RE_HOOK(0x46f5e0, sound_by_mode_46f5e0, "8b 44 24 04 8b 48 3c 83 f9 04");
+
+// Nachricht 0x11a mit q->+0x44 holen, Ergebnis mit 0x42d5d0 (q+0x4c, p+0x14) verarbeiten, bei p->+0x38 > g_float_55c340
+// q->+0x48 löschen.
+// FUNCTION: STTA 0x467fc0
+int __cdecl input_11a_clear_48_467fc0(void* p, void* q) {
+    const int t = input_dispatch(global_5b7ec4_get(), 0x11a, at<int>(q, 0x44), 0);
+    if (t) locator_resolve_checked_42d5d0(t, &at<int>(q, 0x4c), &at<int>(p, 0x14), 0);
+    if (at<float>(p, 0x38) > g_float_55c340) at<int>(q, 0x48) = 0;
+    return 1;
+}
+RE_HOOK(0x467fc0, input_11a_clear_48_467fc0, "56 8b 74 24 0c 57 6a 00 8b 46 44");
+
+// Wie 0x467fc0 mit q->+0x40, q+0x44 und Tabellenwert 0x17: q->+0x3c löschen, wenn Tabelle - g_float_55c358 < p->+0x38
+// (auch ungeordnet).
+// FUNCTION: STTA 0x462c10
+int __cdecl input_11a_clear_3c_462c10(void* p, void* q) {
+    const int t = input_dispatch(global_5b7ec4_get(), 0x11a, at<int>(q, 0x40), 0);
+    if (t) locator_resolve_checked_42d5d0(t, &at<int>(q, 0x44), &at<int>(p, 0x14), 0);
+    const double lim = static_cast<double>(table_5bb148_float(0x17)) - static_cast<double>(g_float_55c358);
+    if (!(lim >= static_cast<double>(at<float>(p, 0x38)))) at<int>(q, 0x3c) = 0;
+    return 1;
+}
+RE_HOOK(0x462c10, input_11a_clear_3c_462c10, "56 8b 74 24 0c 57 6a 00 8b 46 40");
+
+// Wie 0x462c10 mit q->+0x44, q+0x48, Tabellenwert 0x18 und q->+0x4c.
+// FUNCTION: STTA 0x468f00
+int __cdecl input_11a_clear_4c_468f00(void* p, void* q) {
+    const int t = input_dispatch(global_5b7ec4_get(), 0x11a, at<int>(q, 0x44), 0);
+    if (t) locator_resolve_checked_42d5d0(t, &at<int>(q, 0x48), &at<int>(p, 0x14), 0);
+    const double lim = static_cast<double>(table_5bb148_float(0x18)) - static_cast<double>(g_float_55c358);
+    if (!(lim >= static_cast<double>(at<float>(p, 0x38)))) at<int>(q, 0x4c) = 0;
+    return 1;
+}
+RE_HOOK(0x468f00, input_11a_clear_4c_468f00, "56 8b 74 24 0c 57 6a 00 8b 46 44");
+
+// FUNCTION: STTA 0x46e820
+int __cdecl pow_fields_load_46e820(const char* name, void* dst, int* idx) { return pow_fields_load(name, dst, idx, 4); }
+RE_HOOK(0x46e820, pow_fields_load_46e820, "56 8b 74 24 10 68 00 00 80 3f 56");

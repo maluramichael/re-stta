@@ -1688,3 +1688,541 @@ int __cdecl c2m4_farm_release_settler_4c8ca0(uint8_t* a, int idx, int flag, int 
     return i32_of(q);
 }
 RE_HOOK(0x4c8ca0, c2m4_farm_release_settler_4c8ca0, "83 ec 0c 55 8b 6c 24 18 56 57");
+
+// ---- Paket w14_6
+namespace {
+auto* const fn_4cf720 = re::orig<int __cdecl(int, uint32_t)>(0x4cf720);
+auto* const fn_4c7e50 = re::orig<int __cdecl(int, void*, uint32_t, int)>(0x4c7e50);
+auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
+auto* const sound_stream_close_then_play_8_4f2350 = re::orig<int __cdecl()>(0x4f2350);
+auto* const fn_4f2740 =
+    re::orig<uint8_t* __cdecl(int, int, int, const char*, const void*, const void*, const void*, int, int, int)>(0x4f2740);
+auto* const send_72b_4add70 = re::orig<int __cdecl(const char*, int)>(0x4add70);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, const void*, int*, float)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<uint8_t* __cdecl(const void*, int, int, int, const void*, int)>(0x5400b0);
+auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, int)>(0x55ba20);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+auto* const sound_set_entry_value_4f5410 = re::orig<int __cdecl(int, int)>(0x4f5410);
+auto* const global_5b859c_addr = re::orig<uint32_t* __cdecl()>(0x4f1e20);
+auto* const units_collect_21c_4f1740 = re::orig<int __cdecl()>(0x4f1740);
+auto* const camera_control_flag1_set_4f19e0 = re::orig<void __cdecl()>(0x4f19e0);
+auto* const unit_count_flag_filter_497ba0 = re::orig<int __cdecl(int, uint32_t, uint32_t)>(0x497ba0);
+auto* const list_28_find_by_name_542750 = re::orig<void* __cdecl(uint8_t*, const char*)>(0x542750);
+auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
+auto* const spw_field_flags_or_540350 = re::orig<int __cdecl(void*, uint32_t, uint32_t)>(0x540350);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const table_entry_by_name_51bb70 = re::orig<char* __cdecl(uint8_t*, const char*)>(0x51bb70);
+auto* const strcpy_at_100_49b310 = re::orig<int __cdecl(void*, const char*)>(0x49b310);
+auto* const locale_get_string_offset = re::orig<const char* __cdecl(int, int)>(0x401740);
+const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
+int& g_dat_5cdd48 = re::global<int>(0x5cdd48);
+
+inline uint32_t dword_at_4c(uint32_t a) { return *reinterpret_cast<const uint32_t*>(a); }
+
+// Boot (Name a) in der Liste von global_5b7f14 suchen, Felder setzen und 0x4f4870(0x303, p + off) aufrufen.
+// Rückgabe wie EAX: Ergebnis des Aufrufs, sonst 0.
+int boat_fields_apply(uint32_t name_addr, uint8_t* p, int off) {
+    void* const o = list_28_find_by_name_542750(global_5b7f14_get(), str_at(name_addr));
+    if (!o) return 0;
+    spw_field_set_float_scaled_5402d0(o, g_dat_5cdd48, 0.0f);
+    spw_entries_set_fields_flags_5405b0(o, g_dat_5cdd48, 0xffffffffu, 0x53f5d0, 0, 9, 0x3f800000);
+    return sound_play_slot_plain_4f4870(0x303, p + off);
+}
+}  // namespace
+
+// Ruft 0x4cf720 für 0 bis 8 auf. Rückgabe wie EAX: Ergebnis des letzten Aufrufs.
+// FUNCTION: STTA 0x4cf700
+int __cdecl call_4cf720_for_0_to_8_4cf700(int a) {
+    int r = 0;
+    for (uint32_t i = 0; i < 9; ++i) r = fn_4cf720(a, i);
+    return r;
+}
+RE_HOOK(0x4cf700, call_4cf720_for_0_to_8_4cf700, "56 57 8b 7c 24 0c 33 f6 56 57");
+
+// Startet den Sound a2 an der Position a4 (oder, wenn a3 != 0, an der Position des gleichnamigen Knotens +0x10) und
+// belegt bei a5 == 1 den Sound-Eintrag mit a0. Der zweite Parameter ist ungenutzt. Rückgabe: Kanal oder -1.
+// FUNCTION: STTA 0x4c7860
+int __cdecl sound_start_at_node_4c7860(int a0, void*, int a2, const void* a3, const void* a4, int a5) {
+    if (a3) {
+        uint8_t* const n = foreach_result_488110(g_node_5d20fc, a3);
+        if (n) a4 = n + 0x10;
+    }
+    const int r = sound_play_slot_plain_4f4870(a2, a4);
+    if (r != -1 && a5 == 1) sound_set_entry_value_4f5410(r, a0);
+    return r;
+}
+RE_HOOK(0x4c7860, sound_start_at_node_4c7860, "8b 44 24 10 56 8b 74 24 18 85 c0");
+
+// C2M4: legt Einheit idx an (0 bis 2: Typ 0x8b, 3: Typ 0x85 mit Namen) und trägt Knoten und ID in p ein, dann Namen
+// aus der Tabelle 0x572438 in die Einheit kopieren. Rückgabe wie EAX (Zeichenzahl, 0 oder bei idx > 3 der send_11b-Wert).
+// FUNCTION: STTA 0x4ca590
+int __cdecl c2m4_create_unit_4ca590(void* p, uint32_t idx) {
+    uint8_t* const u = send_11b_49adc0();
+    uint8_t* node;
+    if (idx < 3) {
+        node = fn_4f2740(0x8b, 0x72, 0, nullptr, ptr_of(0x5725f0 + idx * 12), ptr_of(0x572620 + idx * 12), u, 0, 1, 0);
+        at<uint8_t*>(p, 0x13c + idx * 4) = node;
+        if (!node) return 0;
+        at<int>(p, 0x124 + idx * 4) = at<int>(node, 0x40);
+    } else if (idx == 3) {
+        node = fn_4f2740(0x85, 0x6f, 7, str_at(0x573ae4), ptr_of(0x572550), ptr_of(0x572560), u, 0, 1, 0);
+        at<uint8_t*>(p, 0x138) = node;
+        if (!node) return 0;
+        at<int>(p, 0x120) = at<int>(node, 0x40);
+    } else {
+        return i32_of(u);
+    }
+    void* const o = send_11a_49ad60(at<int>(node, 0x40));
+    if (!o) return 0;
+    return strcpy_at_100_49b310(o, at<const char*>(ptr_of(0x572438), idx * 4));
+}
+RE_HOOK(0x4ca590, c2m4_create_unit_4ca590, "56 e8 2a 08 fd ff 8b 74 24 0c");
+
+// C2M4: Einheiten 3, 0, 1, 2 anlegen. Rückgabe: Ergebnis des letzten Aufrufs.
+// FUNCTION: STTA 0x4c7420
+int __cdecl c2m4_create_ingame_units_4c7420(void* p) {
+    bt_log(str_at(0x57338c));
+    c2m4_create_unit_4ca590(p, 3);
+    c2m4_create_unit_4ca590(p, 0);
+    c2m4_create_unit_4ca590(p, 1);
+    return c2m4_create_unit_4ca590(p, 2);
+}
+RE_HOOK(0x4c7420, c2m4_create_ingame_units_4c7420, "56 68 8c 33 57 00 e8 d5 a9 06 00");
+
+// Setzt Bit 0x10600000 in +0x18 des Objekts +0x1c8, schickt +0x1d0 an 0x4f1fa0 und setzt +0x1dc = 1.
+// Rückgabe wie EAX: Ergebnis von 0x4f1fa0, ohne Objekt 0.
+// FUNCTION: STTA 0x4ce940
+int __cdecl set_flags_and_1dc_4ce940(void* p) {
+    uint8_t* const o = at<uint8_t*>(p, 0x1c8);
+    if (!o) return 0;
+    at<uint32_t>(o, 0x18) |= 0x10600000;
+    const int r = unit_slot_assign_4f1fa0(at<int>(p, 0x1d0));
+    at<int>(p, 0x1dc) = 1;
+    return r;
+}
+RE_HOOK(0x4ce940, set_flags_and_1dc_4ce940, "56 8b 74 24 08 8b 86 c8 01 00 00");
+
+// Füllt den Ereigniseintrag aus global_5b859c (Kennung 0xb2, Ziel a + 0x120, Konstanten) nach units_collect_21c und
+// ruft camera_control_flag1_set. Rückgabe: Anzahl aus units_collect_21c (im Hauptpfad hängt EAX vom letzten Aufruf ab).
+// FUNCTION: STTA 0x4c9f50
+int __cdecl camera_event_init_4c9f50(int a) {
+    uint32_t* const e = global_5b859c_addr();
+    const int n = units_collect_21c_4f1740();
+    if (!e) return n;
+    e[0] = 0xb2;
+    e[5] = 1;
+    e[4] = a + 0x120;
+    e[1] = 8;
+    e[2] = 0;
+    e[3] = 0x41f00000;
+    camera_control_flag1_set_4f19e0();
+    return n;
+}
+RE_HOOK(0x4c9f50, camera_event_init_4c9f50, "56 e8 ca 7e 02 00 8b f0");
+
+// C2M4: Hydro-Wasser starten. Knoten 0x56dd80 suchen, Sound 0xf0 an dessen Position, Kanal in a1+0x110 merken und mit
+// a0 belegen. Rückgabe wie EAX: 0 (kein Knoten), -1 (kein Kanal) oder Ergebnis von sound_set_entry_value.
+// FUNCTION: STTA 0x4c9a90
+int __cdecl c2m4_start_hydro_water_sound_4c9a90(int a0, void* a1) {
+    bt_log(str_at(0x5739c4));
+    uint8_t* const n = foreach_result_488110(g_node_5d20fc, ptr_of(0x56dd80));
+    if (!n) return 0;
+    const int r = sound_play_plain_volume_4f4c10(0xf0, n + 0x10);
+    if (r == -1) return r;
+    at<int>(a1, 0x110) = r;
+    return sound_set_entry_value_4f5410(r, a0);
+}
+RE_HOOK(0x4c9a90, c2m4_start_hydro_water_sound_4c9a90, "68 c4 39 57 00 e8 66 83 06 00");
+
+// C2M4: Angriffsknoten "farmA1" bis "farmA6" mit dem Rückruf 0x4c7dc0 suchen, danach je Farm die Zahl in +0x1dc loggen
+// (Schritt 0xac). Rückgabe wie EAX: 6.
+// FUNCTION: STTA 0x4c7d40
+int __cdecl c2m4_find_attack_nodes_4c7d40(void* p) {
+    bt_log(str_at(0x5735d4));
+    char name[16];
+    uint32_t i = 0;
+    do {
+        ++i;
+        crt_sprintf(name, str_at(0x5735cc), i);
+        list_foreach_named_488170(g_node_5d20fc, name, ptr_of(0x4c7dc0), i32_of(p));
+    } while (i < 6);
+    uint32_t n = 0;
+    const uint8_t* e = static_cast<uint8_t*>(p) + 0x1dc;
+    do {
+        const uint32_t k = n + 1;
+        bt_log(str_at(0x5735a0), k, *reinterpret_cast<const uint32_t*>(e));
+        n = k;
+        e += 0xac;
+    } while (n < 6);
+    return n;
+}
+RE_HOOK(0x4c7d40, c2m4_find_attack_nodes_4c7d40, "83 ec 10 56 57 68 d4 35 57 00");
+
+// C2M4: Farmen initialisieren (6 Aufrufe von 0x4c7e50), ohne a2 danach die Angriffsknoten suchen. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4c7ce0
+int __cdecl c2m4_init_farms_4c7ce0(int a0, void* a1, int a2) {
+    bt_log(str_at(0x573574), a2 ? str_at(0x573590) : str_at(0x5b188c));
+    int r = 0;
+    for (uint32_t i = 0; i < 6; ++i) r = fn_4c7e50(a0, a1, i, a2);
+    if (a2 == 0) r = c2m4_find_attack_nodes_4c7d40(a1);
+    return r;
+}
+RE_HOOK(0x4c7ce0, c2m4_init_farms_4c7ce0, "53 55 8b 6c 24 14 56 85 ed 57");
+
+// C2M4: legt für die Tabelle 0x5724d8 (6 Kuppeln) je ein Objekt an (Position 0, Skalierung 1), setzt Bit 0x40 und trägt es
+// in p + 0x1c0 + n * 0xac ein. Rückgabe wie EAX: das zuletzt angelegte Objekt (oder 0).
+// FUNCTION: STTA 0x4c9480
+void* __cdecl c2m4_create_domes_4c9480(void* p) {
+    uint32_t pos[8] = {0, 0, 0, 0, 0, 0, 0x3f800000, 0x3f800000};
+    uint8_t* r = nullptr;
+    uint8_t* slot = static_cast<uint8_t*>(p) + 0x1c0;
+    for (uint32_t t = 0x5724d8; t < 0x5724f0; t += 4, slot += 0xac) {
+        char name[80];
+        crt_sprintf(name, str_at(0x570f18), at<const char*>(ptr_of(t), 0));
+        bt_log(str_at(0x5738d4), name);
+        int out;
+        file_load_dispatch_wrapper_545d20(name, display_get(), &out, 1.0f);
+        r = dynamic_object_create_5400b0(global_5b7f14_get(), out, 0, 0, pos, 0);
+        if (r) {
+            at<uint32_t>(r, 0xc) |= 0x40;
+            at<uint8_t*>(slot, 0) = r;
+        }
+    }
+    return r;
+}
+RE_HOOK(0x4c9480, c2m4_create_domes_4c9480, "83 ec 74 8b 44 24 78 56 57");
+
+// C2M4: Missionsbeginn. Farmen, Kuppeln, Rauch (0x572650), Tabelleninstanz +0x28, +0xd0 = 1, dann Meldung 0x2f9.
+// Rückgabe wie EAX: Ergebnis von 0x4add70.
+// FUNCTION: STTA 0x4c6bd0
+int __cdecl c2m4_begin_mission_4c6bd0(int a0, void* p) {
+    bt_log(str_at(0x573014));
+    c2m4_init_farms_4c7ce0(a0, p, 0);
+    c2m4_create_domes_4c9480(p);
+    c2m4_smoke_create_4ca330(p, reinterpret_cast<const float*>(0x572650));
+    at<uint8_t*>(p, 0x28) = table_instance_new_1f_51ba50(at<int>(p, 0x10), nullptr, 0);
+    at<int>(p, 0xd0) = 1;
+    return send_72b_4add70(locale_get_string_offset(0x2f9, 1), 1);
+}
+RE_HOOK(0x4c6bd0, c2m4_begin_mission_4c6bd0, "56 68 14 30 57 00 e8 25 b2 06 00");
+
+// C2M4: Boot "Scientists" suchen, Felder setzen, 0x4f4870(0x303, p + 0x2ec). Rückgabe wie EAX.
+// FUNCTION: STTA 0x4c2c30
+int __cdecl c2m4_scientists_boat_init_4c2c30(uint8_t* p) { return boat_fields_apply(0x571bec, p, 0x2ec); }
+RE_HOOK(0x4c2c30, c2m4_scientists_boat_init_4c2c30, "56 68 ec 1b 57 00 e8 45 d4 02 00 50");
+
+// C2M4: wie 0x4c2c30 für das Boot der Ölarbeiter, Ziel p + 0x300.
+// FUNCTION: STTA 0x4c4cf0
+int __cdecl c2m4_oil_workers_boat_init_4c4cf0(uint8_t* p) { return boat_fields_apply(0x5722b4, p, 0x300); }
+RE_HOOK(0x4c4cf0, c2m4_oil_workers_boat_init_4c4cf0, "56 68 b4 22 57 00 e8 85 b3 02 00 50");
+
+// C2M4: Kameraknoten "cam1" bis "cam10" mit dem Rückruf 0x4ca010 suchen, Anzahl (+0x600) loggen. Rückgabe: Ergebnis von bt_log.
+// FUNCTION: STTA 0x4c9fa0
+int __cdecl c2m4_find_camera_nodes_4c9fa0(void* p) {
+    bt_log(str_at(0x573a38));
+    char name[16];
+    uint32_t i = 0;
+    do {
+        ++i;
+        crt_sprintf(name, str_at(0x573a30), i);
+        list_foreach_named_488170(g_node_5d20fc, name, ptr_of(0x4ca010), i32_of(p));
+    } while (i < 10);
+    return bt_log(str_at(0x573a10), at<int>(p, 0x600));
+}
+RE_HOOK(0x4c9fa0, c2m4_find_camera_nodes_4c9fa0, "83 ec 10 56 57 68 38 3a 57 00");
+
+// C2M4: Kuppel idx abschalten (Bit 0x4000, Kanal +0x4c stoppen, Sound 0xf4 an Tabellenposition 0x5724f0 + idx * 12 neu
+// starten). Rückgabe: Ergebnis des letzten bt_log.
+// FUNCTION: STTA 0x4c9730
+int __cdecl c2m4_farm_dome_disable_4c9730(int a0, void* p, uint32_t idx) {
+    uint8_t* const e = static_cast<uint8_t*>(p) + 0x15c + idx * 0xac;
+    bt_log(str_at(0x573960), idx + 1);
+    at<uint32_t>(e, 0) |= 0x4000;
+    sample_stop_4f4c70(at<int>(e, 0x4c));
+    const int r = sound_start_at_node_4c7860(a0, p, 0xf4, nullptr, ptr_of(0x5724f0 + idx * 12), 1);
+    at<int>(e, 0x4c) = r;
+    return bt_log(str_at(0x573934), idx + 1, r);
+}
+RE_HOOK(0x4c9730, c2m4_farm_dome_disable_4c9730, "53 55 56 8b 74 24 18 8b 6c 24 14 57");
+
+// C2M4: Kuppel idx einschalten (Bit 0x2000, Sound 0xf2), Objekt +0x64: Bit 0x40 löschen, +0x134 = 0, Bit 0x2000000 setzen.
+// Rückgabe wie EAX: die neuen Flags (+0xc) des Objekts.
+// FUNCTION: STTA 0x4c9690
+uint32_t __cdecl c2m4_farm_dome_enable_4c9690(int a0, void* p, uint32_t idx) {
+    uint8_t* const e = static_cast<uint8_t*>(p) + 0x15c + idx * 0xac;
+    bt_log(str_at(0x573918), idx + 1);
+    at<uint32_t>(e, 0) |= 0x2000;
+    const int r = sound_start_at_node_4c7860(a0, p, 0xf2, nullptr, ptr_of(0x5724f0 + idx * 12), 1);
+    at<int>(e, 0x4c) = r;
+    bt_log(str_at(0x5738ec), idx + 1, r);
+    uint8_t* const o = at<uint8_t*>(e, 0x64);
+    at<uint32_t>(o, 0xc) &= 0xffffffbf;
+    at<uint32_t>(o, 0x134) = 0;
+    at<uint32_t>(o, 0xc) |= 0x2000000;
+    return at<uint32_t>(o, 0xc);
+}
+RE_HOOK(0x4c9690, c2m4_farm_dome_enable_4c9690, "53 55 56 57 8b 7c 24 1c 8b 6c 24 18");
+
+// C2M4: Sucht unter 6 Farmen (Schritt 0xac ab +0x15c) die mit Kanal +0x4c == v, löscht Bit 0x2000 und startet den Sound
+// 0xf3 neu. Rückgabe wie EAX: neuer Kanal, 6 wenn nichts gefunden wurde.
+// FUNCTION: STTA 0x4c97b0
+int __cdecl c2m4_farm_dome_restart_sound_4c97b0(int a0, void* p, uint32_t v) {
+    uint8_t* e = static_cast<uint8_t*>(p) + 0x15c;
+    for (uint32_t i = 0; i < 6; ++i, e += 0xac) {
+        if (at<uint32_t>(e, 0x4c) == v) {
+            at<uint32_t>(e, 0) &= 0xffffdfff;
+            const int r = sound_start_at_node_4c7860(a0, p, 0xf3, nullptr, ptr_of(0x5724f0 + i * 12), 0);
+            at<int>(e, 0x4c) = r;
+            return r;
+        }
+    }
+    return 6;
+}
+RE_HOOK(0x4c97b0, c2m4_farm_dome_restart_sound_4c97b0, "8b 4c 24 08 8b 54 24 0c 56 57 33 c0");
+
+// C2M4: Knoten "HPad<n>" und das gleichnamige Schiff (Tabellen 0x572490 / 0x5724a8) suchen, Felder setzen und
+// 0x4f4870(0x303, Knoten + 0x10) aufrufen. Rückgabe wie EAX: Ergebnis des Aufrufs, sonst 0.
+// FUNCTION: STTA 0x4c88b0
+int __cdecl c2m4_ship_pad_init_4c88b0(int, uint32_t idx) {
+    uint8_t* const pad = foreach_result_488110(g_node_5d20fc, at<const void*>(ptr_of(0x572490), idx * 4));
+    void* const o = list_28_find_by_name_542750(global_5b7f14_get(), at<const char*>(ptr_of(0x5724a8), idx * 4));
+    if (!o) return 0;
+    spw_field_set_float_scaled_5402d0(o, g_dat_5cdd48, 0.0f);
+    spw_entries_set_fields_flags_5405b0(o, g_dat_5cdd48, 0xffffffffu, 0x53f5d0, 0, 9, 0x3f800000);
+    return sound_play_slot_plain_4f4870(0x303, pad + 0x10);
+}
+RE_HOOK(0x4c88b0, c2m4_ship_pad_init_4c88b0, "8b 0d fc 20 5d 00 56 8b 74 24 0c 57");
+
+// C2M2: Staubeffekt (0x4cf930) an 14 Punkten ab 0x573d1c (Schritt 12, z um g_float_55c3b0 gesenkt), nach je zwei
+// Punkten 0x4f4c10(0xc3) mit dem ersten Punkt des Paares. Rückgabe wie EAX: Ergebnis des letzten 0x4f4c10.
+// FUNCTION: STTA 0x4cf8b0
+int __cdecl c2m2_dust_effects_at_points_4cf8b0(void* p) {
+    uint32_t base = 0x573d20;
+    uint32_t next;
+    int r;
+    do {
+        next = base;
+        for (int n = 2; n; --n) {
+            const float* const e = reinterpret_cast<const float*>(next - 4);
+            const float t[3] = {e[0], e[1], e[2] - g_float_55c3b0};
+            effect_dust_1c13_4cf930(p, t);
+            next += 12;
+        }
+        const float* const e = reinterpret_cast<const float*>(base - 4);
+        const float t[3] = {e[0], e[1], e[2]};
+        r = sound_play_plain_volume_4f4c10(0xc3, t);
+        base = next;
+    } while (next < 0x573dc8);
+    return r;
+}
+RE_HOOK(0x4cf8b0, c2m2_dust_effects_at_points_4cf8b0, "83 ec 0c 53 55 8b 6c 24 18 56 57");
+
+// Fragt global_5b7ec4 mit 0x11b ab und zählt die Einheiten (Filter 0x1004000 / 0x10000000) in dessen +8; Ergebnis in +0x1b0.
+// Bei 0 Einheiten: Tabelleninstanz aus +0xb4 nach +0xf8, +0x110 = 6, 0x4f2350 aufrufen. Ohne Antwort: +0x1b0 = 0, +0x24 = 0xd.
+// Rückgabe wie EAX: Zahl, bzw. p, bzw. Ergebnis von 0x4f2350.
+// FUNCTION: STTA 0x4cf3f0
+int __cdecl unit_check_11b_count_4cf3f0(void* p) {
+    const int r = input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0);
+    if (!r) {
+        at<int>(p, 0x1b0) = 0;
+        at<int>(p, 0x24) = 0xd;
+        return i32_of(p);
+    }
+    const int n = unit_count_flag_filter_497ba0(at<int>(ptr_of(r), 8), 0x1004000, 0x10000000);
+    at<int>(p, 0x1b0) = n;
+    if (n) return n;
+    at<uint8_t*>(p, 0xf8) = table_instance_new_1f_51ba50(at<int>(p, 0xb4), nullptr, 0);
+    at<int>(p, 0x110) = 6;
+    return sound_stream_close_then_play_8_4f2350();
+}
+RE_HOOK(0x4cf3f0, unit_check_11b_count_4cf3f0, "56 6a 00 6a 00 68 1b 01 00 00");
+
+// Wie 0x4cf3f0 mit anderen Feldern (Instanz aus +0x124 nach +0x140, +0x154 = 5, bei 0 Einheiten +0x14c = 6 und +4 = 0).
+// FUNCTION: STTA 0x4c4a50
+int __cdecl unit_check_11b_count_4c4a50(void* p) {
+    const int r = input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0);
+    if (!r) {
+        at<int>(p, 0x2fc) = 0;
+        uint8_t* const t = table_instance_new_1f_51ba50(at<int>(p, 0x124), nullptr, 0);
+        at<uint8_t*>(p, 0x140) = t;
+        at<int>(p, 0x154) = 5;
+        return i32_of(t);
+    }
+    const int n = unit_count_flag_filter_497ba0(at<int>(ptr_of(r), 8), 0x1004000, 0x10000000);
+    if (n) return n;
+    at<int>(p, 0x14c) = 6;
+    at<int>(p, 4) = 0;
+    at<uint8_t*>(p, 0x140) = table_instance_new_1f_51ba50(at<int>(p, 0x124), nullptr, 0);
+    at<int>(p, 0x154) = 5;
+    return sound_stream_close_then_play_8_4f2350();
+}
+RE_HOOK(0x4c4a50, unit_check_11b_count_4c4a50, "56 6a 00 6a 00 68 1b 01 00 00");
+
+// Legt per 0x4f2740 (Typ 0x80, 0x6e, Name, Position und Richtung als Konstanten) eine benannte Einheit an und trägt
+// Knoten (+0x1d0), Objekt (+0x1c8, +0x1cc = dessen +0x10) ein, Bits 0x10c00000 in +0x18 werden gelöscht.
+// Rückgabe wie EAX: das Objekt.
+// FUNCTION: STTA 0x4ce8a0
+void* __cdecl unit_spawn_named_npc_4ce8a0(void* p) {
+    uint8_t* const u = send_11b_49adc0();
+    const uint32_t pos[3] = {0x4475fefa, 0x42ceeb85, 0x40f9999a};
+    const uint32_t dir[3] = {0, 0x3f800000, 0};
+    uint8_t* const n = fn_4f2740(0x80, 0x6e, 7, str_at(0x570394), pos, dir, u, 0, 1, 0);
+    at<uint8_t*>(p, 0x1d0) = n;
+    void* const o = send_11a_49ad60(at<int>(n, 0x40));
+    at<void*>(p, 0x1c8) = o;
+    at<int>(p, 0x1cc) = at<int>(o, 0x10);
+    at<uint32_t>(o, 0x18) &= 0xef3fffff;
+    return o;
+}
+RE_HOOK(0x4ce8a0, unit_spawn_named_npc_4ce8a0, "83 ec 18 56 e8 17 c5 fc ff 6a 00");
+
+// C2M4: Eintrag v aus der Liste ab +0x124 (Anzahl +0x130) löschen; ist kein Sound aktiv (Bit 0 in +0, +0x11c == -1), den
+// nächsten Kommentar-Sound (0xea + Zähler +0x60c, Zähler läuft 0 bis 3) starten. Rückgabe: 1 gefunden, sonst 0.
+// FUNCTION: STTA 0x4ca220
+int __cdecl c2m4_comment_clear_4ca220(int a0, void* p, int v) {
+    const uint32_t n = at<uint32_t>(p, 0x130);
+    for (uint32_t i = 0; i < n; ++i) {
+        if (at<int>(p, 0x124 + i * 4) != v) continue;
+        at<int>(p, 0x124 + i * 4) = 0;
+        if (!(at<uint8_t>(p, 0) & 1) && at<int>(p, 0x11c) == -1) {
+            const int r = sound_start_at_node_4c7860(a0, p, at<int>(p, 0x60c) + 0xea, nullptr, nullptr, 1);
+            const uint32_t k = at<uint32_t>(p, 0x60c) + 1;
+            at<int>(p, 0x11c) = r;
+            at<uint32_t>(p, 0x60c) = k;
+            if (k > 3) at<uint32_t>(p, 0x60c) = 0;
+            bt_log(str_at(0x5730e0), r);
+        }
+        return 1;
+    }
+    return 0;
+}
+RE_HOOK(0x4ca220, c2m4_comment_clear_4ca220, "56 8b 74 24 0c 33 c0 57");
+
+// C2M4: Name der Form "cam<n>" (Vergleich der ersten 3 Zeichen mit 0x573a5c): Bit n-1 in +0x604 setzen, Liste aus
+// +0x5d8 + (n-1) * 4 leeren und den nächsten Kommentar-Sound (0xe6 + Zähler +0x608, Zähler 0 bis 3) starten.
+// Rückgabe wie EAX nicht belegt (Mischwert), daher ohne Rückgabe.
+// FUNCTION: STTA 0x4ca150
+void __cdecl c2m4_camera_comment_4ca150(int a0, void* p, const char* name) {
+    if (fn_55ba20(name, str_at(0x573a5c), 3) != 0) return;
+    int cam = i32_of(name);
+    crt_sscanf_54d6d9(name, str_at(0x573a54), &cam);
+    cam -= 1;
+    const uint32_t bit = 1u << (cam & 31);
+    const uint32_t mask = at<uint32_t>(p, 0x604);
+    if (bit & mask) return;
+    at<uint32_t>(p, 0x604) = mask | bit;
+    list_clear_flag1_5b7edc_494ad0(at<int>(p, 0x5d8 + cam * 4));
+    if (!(at<uint8_t>(p, 0) & 1) && at<int>(p, 0x11c) == -1) {
+        const int r = sound_start_at_node_4c7860(a0, p, at<int>(p, 0x608) + 0xe6, nullptr, nullptr, 1);
+        const uint32_t k = at<uint32_t>(p, 0x608) + 1;
+        at<int>(p, 0x11c) = r;
+        at<uint32_t>(p, 0x608) = k;
+        if (k >= 4) at<uint32_t>(p, 0x608) = 0;
+        bt_log(str_at(0x5730e0), r);
+    }
+}
+RE_HOOK(0x4ca150, c2m4_camera_comment_4ca150, "56 8b 74 24 10 6a 03 68 5c 3a 57 00");
+
+// C2M4: Wasserfall am Damm: Pow-Datei laden (0x545d20), Objekt anlegen (0x5400b0, Position/Drehung aus 0x572660 bis
+// 0x57267c, Skalierung 1), Bits 0x48 setzen und in +0x5d0 ablegen. Rückgabe wie EAX: neue Flags, ohne Objekt 0.
+// FUNCTION: STTA 0x4ca760
+uint32_t __cdecl c2m4_dam_waterfall_create_4ca760(void* p) {
+    int out;
+    file_load_dispatch_wrapper_545d20(str_at(0x573b24), display_get(), &out, 1.0f);
+    uint32_t pos[8] = {dword_at_4c(0x572660), dword_at_4c(0x572664), dword_at_4c(0x572668), dword_at_4c(0x572670),
+                       dword_at_4c(0x572674), dword_at_4c(0x572678), dword_at_4c(0x57267c), 0x3f800000};
+    uint8_t* const r = dynamic_object_create_5400b0(global_5b7f14_get(), out, 0, 0, pos, 0);
+    if (!r) return 0;
+    bt_log(str_at(0x573b04));
+    const uint32_t f = at<uint32_t>(r, 0xc) | 0x48;
+    at<uint32_t>(r, 0xc) = f;
+    at<uint8_t*>(p, 0x5d0) = r;
+    return f;
+}
+RE_HOOK(0x4ca760, c2m4_dam_waterfall_create_4ca760, "83 ec 24 56 8d 44 24 04");
+
+// C2M4: Kameracrew für den Streik: Bits 0xc00000 in +0x18 des Objekts zu +0x120 und der Objekte zu +0x124 + i * 4 (Anzahl
+// +0x130), 0x4f1fa0 auf die Knoten +0x138 bzw. +0x13c + i * 4, Bit 3 bzw. i in +8 merken, 0x225 an +0xcc der Objekte.
+// Rückgabe wie EAX: Anzahl +0x130.
+// FUNCTION: STTA 0x4c9d90
+int __cdecl c2m4_camera_crew_strike_4c9d90(void* p) {
+    bt_log(str_at(0x5739e0));
+    uint8_t* const o = static_cast<uint8_t*>(send_11a_49ad60(at<int>(p, 0x120)));
+    if (o) {
+        at<uint32_t>(o, 0x18) |= 0xc00000;
+        const int t = at<int>(p, 0x138);
+        if (t) {
+            unit_slot_assign_4f1fa0(t);
+            at<uint32_t>(p, 8) |= 8;
+        }
+    }
+    for (uint32_t i = 0; i < at<uint32_t>(p, 0x130); ++i) {
+        uint8_t* const q = static_cast<uint8_t*>(send_11a_49ad60(at<int>(p, 0x124 + i * 4)));
+        if (!q) continue;
+        at<uint32_t>(q, 0x18) |= 0xc00000;
+        input_dispatch(at<int>(q, 0xcc), 0x225, 0, 0);
+        const int t = at<int>(p, 0x13c + i * 4);
+        if (t) {
+            unit_slot_assign_4f1fa0(t);
+            at<uint32_t>(p, 8) |= 1u << (i & 31);
+        }
+    }
+    return at<int>(p, 0x130);
+}
+RE_HOOK(0x4c9d90, c2m4_camera_crew_strike_4c9d90, "53 56 68 e0 39 57 00 e8 64 80 06 00");
+
+// C2M4: Wasserfass: Instanz +0xc nach +0x24, Tabelleneintrag "waterDrum" suchen, Pow-Datei laden und Objekt anlegen, in
+// +0x564 ablegen, +0x584 = 0, Werte (Eintrag +0x50 bis +0x5c) nach +0x574 bis +0x580, +0x568 = 1.0, +0x56c, +0x570 = 0.
+// Rückgabe wie EAX: Eintrag +0x58 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x4c99b0
+uint32_t __cdecl c2m4_water_drum_create_4c99b0(void* p) {
+    at<uint8_t*>(p, 0x24) = table_instance_new_1f_51ba50(at<int>(p, 0xc), nullptr, 0);
+    uint8_t* const e = reinterpret_cast<uint8_t*>(table_entry_by_name_51bb70(at<uint8_t*>(p, 0xc), str_at(0x5739b8)));
+    if (!e) return 0;
+    int out;
+    file_load_dispatch_wrapper_545d20(str_at(0x573998), display_get(), &out, 1.0f);
+    uint8_t* const r = dynamic_object_create_5400b0(global_5b7f14_get(), out, 0, 0, e + 0x44, 0);
+    if (!r) return 0;
+    bt_log(str_at(0x57397c));
+    at<uint8_t*>(p, 0x564) = r;
+    at<uint32_t>(p, 0x584) = 0;
+    at<uint32_t>(p, 0x574) = at<uint32_t>(e, 0x50);
+    at<uint32_t>(p, 0x578) = at<uint32_t>(e, 0x54);
+    at<uint32_t>(p, 0x57c) = at<uint32_t>(e, 0x58);
+    at<uint32_t>(p, 0x568) = 0x3f800000;
+    at<uint32_t>(p, 0x56c) = 0;
+    at<uint32_t>(p, 0x580) = at<uint32_t>(e, 0x5c);
+    at<uint32_t>(p, 0x570) = 0;
+    return at<uint32_t>(e, 0x58);
+}
+RE_HOOK(0x4c99b0, c2m4_water_drum_create_4c99b0, "53 56 8b 74 24 0c 57 6a 00 6a 00");
+
+// C2M4: 6 Ausleger (Tabelle 0x571ec8, Einträge der Instanz +0x128): Objekt anlegen, Bit 0x8000000 setzen, in +0x338 + i * 4
+// ablegen und Felder setzen (Index 0; Wert 70.0 für i == 4, sonst 0.0; Bits 3). Instanz +0x128 nach +0x144.
+// Rückgabe wie EAX: Ergebnis des letzten 0x5405b0, bzw. 0.
+// FUNCTION: STTA 0x4c4b00
+int __cdecl derrick_swing_arms_create_4c4b00(void* p) {
+    at<uint8_t*>(p, 0x144) = table_instance_new_1f_51ba50(at<int>(p, 0x128), nullptr, 0);
+    int ret = 0;
+    for (uint32_t i = 0; i < 6; ++i) {
+        char* const e = table_entry_by_name_51bb70(at<uint8_t*>(p, 0x128), at<const char*>(ptr_of(0x571ec8), i * 4));
+        int out;
+        file_load_dispatch_wrapper_545d20(str_at(0x572294), display_get(), &out, 1.0f);
+        uint8_t* o = dynamic_object_create_5400b0(global_5b7f14_get(), out, 0, 0, e + 0x44, 0);
+        at<uint8_t*>(p, 0x338 + i * 4) = o;
+        at<uint32_t>(o, 0xc) |= 0x8000000;
+        o = at<uint8_t*>(p, 0x338 + i * 4);
+        ret = 0;
+        if (o) {
+            spw_field_set_float_scaled_5402d0(i == 4 ? at<uint8_t*>(p, 0x348) : o, 0, i == 4 ? 70.0f : 0.0f);
+            spw_field_flags_or_540350(o, 0, 3);
+            ret = spw_entries_set_fields_flags_5405b0(o, 0, 0xffffffffu, 0x53f5d0, 0, 3, 0x3f800000);
+        }
+    }
+    return ret;
+}
+RE_HOOK(0x4c4b00, derrick_swing_arms_create_4c4b00, "53 56 57 8b 7c 24 10 6a 00 6a 00");

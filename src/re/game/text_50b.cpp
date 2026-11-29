@@ -342,3 +342,66 @@ int __cdecl grid_visit_at_pos_50ca00(const float* pos) {
                                    reinterpret_cast<void*>(global_5b7ff4_get()), 0, pos, 150.0f, 0x400000, 0xc8);
 }
 RE_HOOK(0x50ca00, grid_visit_at_pos_50ca00, "56 8b 74 24 08 68 c8 00 00 00");
+
+// ---- Paket w14_6
+namespace {
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const event_insert_type_field_5421a0 =
+    re::orig<int __cdecl(uint8_t*, uint32_t, int, uint32_t, const uint32_t*)>(0x5421a0);
+auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+int& g_dat_5cdd28 = re::global<int>(0x5cdd28);
+int& g_dat_5cdd2c = re::global<int>(0x5cdd2c);
+
+// Objekt +0x1c (falls vorhanden): Feld idx auf 0.0, Felder setzen (Bits 9, Wert 1.0) und 0x4f4870(snd, Objekt + 0x18).
+// Danach Bit flag im ersten Wort von p setzen. Rückgabe wie EAX: die neuen Flags.
+uint32_t spw_fields_init_and_flag(uint8_t* p, const int& idx, int snd, uint32_t flag) {
+    if (at<void*>(p, 0x1c)) {
+        spw_field_set_float_scaled_5402d0(at<void*>(p, 0x1c), idx, 0.0f);
+        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x1c), idx, 0xffffffffu, 0x53f5d0, 0, 9, 0x3f800000);
+        sound_play_slot_plain_4f4870(snd, at<uint8_t*>(p, 0x1c) + 0x18);
+    }
+    const uint32_t f = at<uint32_t>(p, 0) | flag;
+    at<uint32_t>(p, 0) = f;
+    return f;
+}
+}  // namespace
+
+// Ist Bit 8 in +4 gesetzt, wird 0x5421a0 mit Objekt +0x1c, Index aus 0x5cdd28, Rückruf 0x50bd80 und {p, 2} aufgerufen.
+// Rückgabe wie EAX: dessen Ergebnis, sonst p.
+// FUNCTION: STTA 0x50bd40
+int __cdecl event_insert_if_flag8_50bd40(uint8_t* p) {
+    if (!(p[4] & 8)) return reinterpret_cast<int>(p);
+    const uint32_t src[2] = {reinterpret_cast<uint32_t>(p), 2};
+    return event_insert_type_field_5421a0(at<uint8_t*>(p, 0x1c), 0, g_dat_5cdd28, 0x50bd80, src);
+}
+RE_HOOK(0x50bd40, event_insert_if_flag8_50bd40, "8b 44 24 04 83 ec 08 f6 40 04 08");
+
+// Felder von Objekt +0x1c mit Index 0x5cdd28 setzen, 0x4f4870(0x2fd, ...) und Bit 8 in p setzen. Rückgabe: neue Flags.
+// FUNCTION: STTA 0x50bc80
+uint32_t __cdecl spw_fields_init_flag8_50bc80(uint8_t* p) { return spw_fields_init_and_flag(p, g_dat_5cdd28, 0x2fd, 8); }
+RE_HOOK(0x50bc80, spw_fields_init_flag8_50bc80, "56 8b 74 24 08 8b 46 1c 85 c0 74 43");
+
+// Wie 0x50bc80 mit Index 0x5cdd2c, 0x4f4870(0x2fe, ...) und Bit 0x10.
+// FUNCTION: STTA 0x50bce0
+uint32_t __cdecl spw_fields_init_flag10_50bce0(uint8_t* p) { return spw_fields_init_and_flag(p, g_dat_5cdd2c, 0x2fe, 0x10); }
+RE_HOOK(0x50bce0, spw_fields_init_flag10_50bce0, "56 8b 74 24 08 8b 46 1c 85 c0 74 43");
+
+// Bodenhöhe unter dem Punkt p (wie 0x5061e0): größere von Gitterhöhe und Strahltreffer (z = 600 nach unten, Länge 1000).
+// FUNCTION: STTA 0x50ba30
+float __cdecl ground_height_max_50ba30(const float* p) {
+    float v[3] = {p[0], p[1], p[2]};
+    grid_tri_height_544540(global_5b7f14_get(), v);
+    const float h = v[2];
+    const float org[3] = {p[0], p[1], 600.0f};
+    const float dir[3] = {0.0f, 0.0f, -1.0f};
+    float dist = 1000000.0f;
+    float hit[3];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 1000.0f, hit, &dist) != 0 && h < hit[2]) return hit[2];
+    return h;
+}
+RE_HOOK(0x50ba30, ground_height_max_50ba30, "83 ec 28 56 8b 74 24 30 8b c6 8b 08");

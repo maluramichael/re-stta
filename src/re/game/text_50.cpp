@@ -418,3 +418,53 @@ int __cdecl table_entries_init_5005e0() {
     return table_entry_set_7c_4fb2c0() != 0;
 }
 RE_HOOK(0x5005e0, table_entries_init_5005e0, "83 ec 34 a1 80 77 58 00");
+
+// ---- Paket w14_6
+namespace {
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const entries_resolve_type8_pairs_51ca70 = re::orig<int __cdecl(int, uint32_t, int)>(0x51ca70);
+auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
+auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, uint32_t, int, int)>(0x538140);
+}  // namespace
+
+// Bodenhöhe unter dem Punkt p (x, y): Höhe aus dem Gitter (0x544540), dann ein Strahl von z = 600 nach unten (0x549420,
+// Länge 1000). Rückgabe (ST0): die größere von Gitterhöhe und Treffer-z (Treffer nur, wenn er höher ist).
+// FUNCTION: STTA 0x5061e0
+float __cdecl ground_height_max_5061e0(const float* p) {
+    float v[3] = {p[0], p[1], p[2]};
+    grid_tri_height_544540(global_5b7f14_get(), v);
+    const float h = v[2];
+    const float org[3] = {p[0], p[1], 600.0f};
+    const float dir[3] = {0.0f, 0.0f, -1.0f};
+    float dist = 1000000.0f;
+    float hit[3];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 1000.0f, hit, &dist) != 0 && h < hit[2]) return hit[2];
+    return h;
+}
+RE_HOOK(0x5061e0, ground_height_max_5061e0, "83 ec 28 56 8b 74 24 30 8b c6 8b 08");
+
+// Nachrichtenempfänger C2M6SS3 (Zustand in (+0x2c)+8): 1 setzt Feld +4 und löst die Tabelle 0x587dc8 auf, meldet 0xc16 (1) an
+// +0x14 und löscht den Zustand; 2 löscht ihn mit Logzeile; 8 löscht ihn; 0xc13 reiht Nachricht 2 ein; 0xc19 meldet 0xc16 (0).
+// Danach weiter an 0x538140. Rückgabe wie EAX: dessen Ergebnis.
+// FUNCTION: STTA 0x501bc0
+int __cdecl c2m6_ss3_on_message_501bc0(void* a0, int a1, uint32_t code, int a3, int a4) {
+    int* const st = at<int*>(at<void*>(a0, 0x2c), 8);
+    if (code > 0xc13) {
+        if (code == 0xc19) input_dispatch(at<int>(a0, 0x14), 0xc16, 0, 0);
+    } else if (code == 0xc13) {
+        message_queue_add_norc_5381f0(reinterpret_cast<int>(a0), 2, 0, 0);
+    } else if (code == 1) {
+        st[1] = a3;
+        entries_resolve_type8_pairs_51ca70(a3, 0x587dc8, 1);
+        input_dispatch(at<int>(a0, 0x14), 0xc16, 1, 0);
+        st[0] = 0;
+    } else if (code == 2) {
+        if (st[0] != 0) st[0] = 0;
+        bt_log(reinterpret_cast<const char*>(0x587de4));
+    } else if (code == 8) {
+        st[0] = 0;
+    }
+    return message_on_2_release_notify_538140(a0, a1, code, a3, a4);
+}
+RE_HOOK(0x501bc0, c2m6_ss3_on_message_501bc0, "53 8b 5c 24 10 55 56 8b 6c 24 1c 57");

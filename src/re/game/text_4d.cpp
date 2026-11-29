@@ -1228,7 +1228,7 @@ auto* const array30_get_43fb10 = re::orig<int __cdecl(int, int)>(0x43fb10);
 auto* const table_set_flag80_4f33e0 = re::orig<int __cdecl(int)>(0x4f33e0);
 auto* const global_5b7ee4_get = re::orig<int __cdecl()>(0x4eff80);
 auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
-auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4a71c0);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4f0050);
 auto* const id_in_set_41f9f0 = re::orig<int __cdecl(int)>(0x41f9f0);
 const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
 const float& g_float_55c3bc = re::global<const float>(0x55c3bc);
@@ -2913,3 +2913,459 @@ __declspec(naked) void __cdecl c1m7_light_fade_4d27d0(void*, float) {
     }
 }
 RE_HOOK(0x4d27d0, c1m7_light_fade_4d27d0, "83 ec 0c 56 8b 74 24 14");
+
+// ---- Paket w14_7: Missionsschritte C1M7, C3M2, C3M3, C3M4 (Anlegen und Entfernen von Einheiten, Zustandswechsel)
+namespace {
+auto* const global_5b859c_addr = re::orig<uint8_t* __cdecl()>(0x4f1e20);
+auto* const global_5b7ef0_get = re::orig<int __cdecl()>(0x4eff90);
+auto* const locale_get_string_offset = re::orig<const char* __cdecl(int, int)>(0x401740);
+auto* const camera_control_setup_4f18b0 = re::orig<int __cdecl(const void*, const void*, const void*, const void*, float)>(0x4f18b0);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const send_72b_4add70 = re::orig<int __cdecl(const char*, int)>(0x4add70);
+auto* const fn_4f2740 =
+    re::orig<void* __cdecl(int, int, int, const char*, const void*, const void*, void*, int, int, int)>(0x4f2740);
+auto* const strcpy_at_100_49b310 = re::orig<int __cdecl(void*, const char*)>(0x49b310);
+auto* const sound_stream_close_then_play_8_4f2350 = re::orig<int __cdecl(int, void*)>(0x4f2350);
+auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
+auto* const fn_4dbb60 = re::orig<int __cdecl(int, void*, const void*, float)>(0x4dbb60);
+auto* const c3m3_egg_fall_explosion_4dbca0_p = reinterpret_cast<decltype(re::orig<int __cdecl(int, void*, const void*, float)>(0))>(0x4dbca0);
+auto* const c3m3_destroy_power_station_4daec0_p = reinterpret_cast<decltype(re::orig<int __cdecl(void*)>(0))>(0x4daec0);
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, float)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<void* __cdecl(int, int, int, int, const void*, int)>(0x5400b0);
+auto* const units_collect_21c_4f1740 = re::orig<int __cdecl()>(0x4f1740);
+auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
+auto* const fn_48f060 = re::orig<int __cdecl(int, int, int, int, int, int, int, int)>(0x48f060);
+auto* const c1m7_make_strike_team_non_passive_4d1e10_p = reinterpret_cast<decltype(re::orig<int __cdecl(void*)>(0))>(0x4d1e10);
+auto* const fn_4d2330 = re::orig<int __cdecl(void*, int, int)>(0x4d2330);
+auto* const fn_4d4170 = re::orig<int __cdecl(int, void*)>(0x4d4170);
+auto* const fn_4d6d70 = re::orig<int __cdecl(void*, int)>(0x4d6d70);
+auto* const timer_ms_add_e0_537530 = re::orig<void* __cdecl(int, int, int*, int)>(0x537530);
+const float& g_float_576824 = re::global<const float>(0x576824);
+const float& const_55c34c = re::global<const float>(0x55c34c);
+
+const void* addr_4d(uint32_t a) { return reinterpret_cast<const void*>(a); }
+uint32_t u32_4d(uint32_t a) { return *reinterpret_cast<const uint32_t*>(a); }
+
+// Legt eine Figur an (0x4f2740 mit Name und zwei Werten), merkt Objekt in +off_obj und Kennung in +off_id und setzt
+// den Kurznamen (0x49b310). Rückgabe wie EAX: 0 oder Ergebnis von strcpy_at_100.
+int create_npc_4d(void* p, int a, int b, int c, uint32_t name, uint32_t s1, uint32_t s2, int off_obj, int off_id,
+                  uint32_t nick) {
+    void* o = fn_4f2740(a, b, c, str_4d(name), addr_4d(s1), addr_4d(s2), send_11b_49adc0(), 0, 1, 0);
+    at<void*>(p, off_obj) = o;
+    if (!o) return 0;
+    const int id = at(o, 0x40);
+    at(p, off_id) = id;
+    void* r = send_11a_49ad60(id);
+    if (!r) return 0;
+    return strcpy_at_100_49b310(r, str_4d(nick));
+}
+
+// Entfernt eine angelegte Figur: Flags +0x18 |= 0xc00000, Nachricht 0x225, Objekt freigeben, Bit 0 in p[off_flags] setzen.
+// Rückgabe wie EAX: 0 oder die neuen Flags.
+int release_npc_4d(void* p, int off_id, int off_obj, int off_flags) {
+    uint8_t* r = static_cast<uint8_t*>(send_11a_49ad60(at(p, off_id)));
+    if (!r) return 0;
+    at<uint32_t>(r, 0x18) |= 0xc00000;
+    input_dispatch(at(r, 0xcc), 0x225, 0, 0);
+    const int o = at(p, off_obj);
+    if (!o) return 0;
+    unit_slot_assign_4f1fa0(o);
+    const int f = at(p, off_flags) | 1;
+    at(p, off_flags) = f;
+    return f;
+}
+}  // namespace
+
+// C3M4: Figur "Cheng" anlegen (Objekt +0x168, Kennung +0x140).
+// FUNCTION: STTA 0x4dff20
+int __cdecl c3m4_create_cheng_4dff20(void* p) {
+    return create_npc_4d(p, 0x84, 0x6b, 8, 0x577f50, 0x5b7b60, 0x5781d0, 0x168, 0x140, 0x577f48);
+}
+RE_HOOK(0x4dff20, c3m4_create_cheng_4dff20, "e8 9b ae fb ff 6a 00 6a 01 6a 00 50");
+
+// FUNCTION: STTA 0x4de200
+int __cdecl c3m4_create_in_game_units_4de200(void* p) {
+    bt_log(str_4d(0x578908));
+    return c3m4_create_cheng_4dff20(p);
+}
+RE_HOOK(0x4de200, c3m4_create_in_game_units_4de200, "68 08 89 57 00 e8 f6 3b 05 00");
+
+// C3M3: Figur "Cheng" anlegen (Objekt +0xfc, Kennung +0xf0).
+// FUNCTION: STTA 0x4dbdb0
+int __cdecl c3m3_create_cheng_4dbdb0(void* p) {
+    return create_npc_4d(p, 0x84, 0x6b, 8, 0x577f50, 0x576340, 0x576350, 0xfc, 0xf0, 0x577f48);
+}
+RE_HOOK(0x4dbdb0, c3m3_create_cheng_4dbdb0, "e8 0b f0 fb ff 6a 00 6a 01 6a 00 50");
+
+// C1M7: Figur "Naomi DeSilva" anlegen (Objekt +0xc0, Kennung +0x88).
+// FUNCTION: STTA 0x4d3620
+int __cdecl c1m7_create_naomi_desilva_4d3620(void* p) {
+    return create_npc_4d(p, 0x86, 0x6d, 0, 0x575b5c, 0x574ba8, 0x574bb8, 0xc0, 0x88, 0x575b54);
+}
+RE_HOOK(0x4d3620, c1m7_create_naomi_desilva_4d3620, "e8 9b 77 fc ff 6a 00 6a 01 6a 00 50");
+
+// FUNCTION: STTA 0x4d3270
+int __cdecl release_npc_88_c0_4d3270(void* p) { return release_npc_4d(p, 0x88, 0xc0, 4); }
+RE_HOOK(0x4d3270, release_npc_88_c0_4d3270, "56 8b 74 24 08 8b 86 88 00 00 00 50");
+
+// FUNCTION: STTA 0x4db730
+int __cdecl release_npc_f0_fc_4db730(void* p) { return release_npc_4d(p, 0xf0, 0xfc, 0x18); }
+RE_HOOK(0x4db730, release_npc_f0_fc_4db730, "56 8b 74 24 08 8b 86 f0 00 00 00 50");
+
+// C3M4: wie release_npc, dazu Nachricht 0x423 und danach c3m4_set_camera_crew_ability(p, 1). Kennung +0x140, Objekt +0x168.
+// FUNCTION: STTA 0x4dfd30
+int __cdecl release_npc_140_168_4dfd30(void* p) {
+    uint8_t* r = static_cast<uint8_t*>(send_11a_49ad60(at(p, 0x140)));
+    if (r) {
+        at<uint32_t>(r, 0x18) |= 0xc00000;
+        input_dispatch(at(r, 0xcc), 0x225, 0, 0);
+        input_dispatch(at(r, 0xcc), 0x423, 0, 0);
+        const int o = at(p, 0x168);
+        if (o) {
+            unit_slot_assign_4f1fa0(o);
+            at<uint32_t>(p, 4) |= 1;
+        }
+    }
+    return c3m4_set_camera_crew_ability_4dfdb0(p, 1);
+}
+RE_HOOK(0x4dfd30, release_npc_140_168_4dfd30, "56 57 8b 7c 24 0c 8b 87 40 01 00 00");
+
+// 7.0f als letztes Argument von 0x4f18b0 (0x40e00000)
+// FUNCTION: STTA 0x4d3460
+int __cdecl c1m7_set_5b859c_mode80_4d3460(void* p) {
+    uint8_t* q = global_5b859c_addr();
+    at(q, 0x68) = 0;
+    at(q, 0) = 0x80;
+    camera_control_setup_4f18b0(addr_4d(0x574cec), addr_4d(0x574d40), nullptr, nullptr, 7.0f);
+    return c1m7_escorts_non_passive_4d34a0(p);
+}
+RE_HOOK(0x4d3460, c1m7_set_5b859c_mode80_4d3460, "e8 bb e9 01 00 68 00 00 e0 40");
+
+// Tabellen ab 0x574cc8 (je 12 Byte) und 0x574d10 (je 16 Byte), Eintrag idx.
+// FUNCTION: STTA 0x4d3390
+int __cdecl c1m7_set_5b859c_mode80_idx_4d3390(void* p, int idx) {
+    uint8_t* q = global_5b859c_addr();
+    at(q, 0x68) = 0;
+    at(q, 0) = 0x80;
+    camera_control_setup_4f18b0(addr_4d(0x574cc8 + idx * 12), addr_4d(0x574d10 + idx * 16), nullptr, nullptr, 7.0f);
+    return c1m7_make_sigma5_non_passive_4d33e0(p);
+}
+RE_HOOK(0x4d3390, c1m7_set_5b859c_mode80_idx_4d3390, "e8 8b ea 01 00 c7 40 68 00 00 00 00");
+
+// Tabellen ab 0x576620 (je 12 Byte) und 0x576680 (je 16 Byte), Eintrag idx. Erstes Argument ungenutzt.
+// FUNCTION: STTA 0x4dbb20
+int __cdecl c3m3_set_5b859c_mode80_idx_4dbb20(void*, int idx) {
+    uint8_t* q = global_5b859c_addr();
+    at(q, 0x68) = 0;
+    at(q, 0) = 0x80;
+    return camera_control_setup_4f18b0(addr_4d(0x576620 + idx * 12), addr_4d(0x576680 + idx * 16), nullptr, nullptr, 7.0f);
+}
+RE_HOOK(0x4dbb20, c3m3_set_5b859c_mode80_idx_4dbb20, "e8 fb 62 01 00 c7 40 68 00 00 00 00");
+
+// C3M2: Zustand wechseln. Logzeile mit Zustandsname (Zeigertabelle 0x575e10), Zustand nach p[0], Bit 0 in p[1] löschen, dann 0x4d6d70.
+// FUNCTION: STTA 0x4d6d30
+int __cdecl c3m2_change_state_4d6d30(void* p, int state, int arg) {
+    bt_log(str_4d(0x576174), reinterpret_cast<const char* const*>(0x575e10)[state]);
+    at(p, 0) = state;
+    at<uint32_t>(p, 4) &= ~1u;
+    return fn_4d6d70(p, arg);
+}
+RE_HOOK(0x4d6d30, c3m2_change_state_4d6d30, "56 8b 74 24 0c 8b 04 b5 10 5e 57 00");
+
+// FUNCTION: STTA 0x4d6d10
+int __cdecl c3m2_enter_state0_4d6d10(void* p, int arg) {
+    at(p, 4) = 0;
+    return c3m2_change_state_4d6d30(p, 0, arg);
+}
+RE_HOOK(0x4d6d10, c3m2_enter_state0_4d6d10, "8b 4c 24 08 8b 44 24 04 51 6a 00 50");
+
+// Ruft 0x4d4170 wiederholt, solange es 1 liefert; danach Zähler +0x64 erhöhen. Rückgabe: neuer Zähler.
+// FUNCTION: STTA 0x4d4130
+int __cdecl repeat_4d4170_while_1_4d4130(int a, void* b) {
+    while (fn_4d4170(a, b) == 1) {
+    }
+    const int n = at(b, 0x64) + 1;
+    at(b, 0x64) = n;
+    return n;
+}
+RE_HOOK(0x4d4130, repeat_4d4170_while_1_4d4130, "56 8b 74 24 0c 57 8b 7c 24 0c 56 57");
+
+// Phase idx betreten: Dauer aus Tabelle 0x575bd4; ungleich 0: Timer starten (+0x24) und Bit 0 in +0x28 setzen; sonst
+// Merker +0x18 / +0x28 (Tabelle 0x575c08) setzen, Text 0x32f einblenden und +0x64 auf 0 setzen.
+// FUNCTION: STTA 0x4d4b00
+int __cdecl phase_enter_set_timer_4d4b00(int a, void* p, int idx) {
+    const int ms = reinterpret_cast<const int*>(0x575bd4)[idx];
+    at(p, 0x1c) = idx;
+    if (ms != 0) {
+        at<uint32_t>(p, 0x28) |= 1;
+        void* t = timer_ms_add_e0_537530(a, ms, nullptr, 0);
+        at<void*>(p, 0x24) = t;
+        return reinterpret_cast<int>(t);
+    }
+    at(p, 0x18) = idx;
+    at(p, 0x28) = reinterpret_cast<const int*>(0x575c08)[idx];
+    const int r = send_72b_4add70(locale_get_string_offset(0x32f, idx), 1);
+    at(p, 0x64) = 0;
+    return r;
+}
+RE_HOOK(0x4d4b00, phase_enter_set_timer_4d4b00, "8b 44 24 0c 56 8b 74 24 0c");
+
+// C3M3: Beginn der Mission: Tabelle (0x51ba50) nach +0x48, Flag +0xc4, Text 0x343.
+// FUNCTION: STTA 0x4d9510
+int __cdecl c3m3_begin_mission_4d9510(void*, void* p) {
+    bt_log(str_4d(0x577248));
+    at<void*>(p, 0x48) = table_instance_new_1f_51ba50(at(p, 0x1c), 0, 0);
+    at(p, 0xc4) = 1;
+    return send_72b_4add70(locale_get_string_offset(0x343, 1), 1);
+}
+RE_HOOK(0x4d9510, c3m3_begin_mission_4d9510, "56 68 48 72 57 00 e8 e5 88 05 00");
+
+// C3M4: Beginn der Mission: Tabelle (0x51ba50) aus +8 nach +0x18, Flag +0x84, Text 0x352.
+// FUNCTION: STTA 0x4dde00
+int __cdecl c3m4_begin_mission_4dde00(void*, void* p) {
+    bt_log(str_4d(0x578770));
+    at<void*>(p, 0x18) = table_instance_new_1f_51ba50(at(p, 8), 0, 0);
+    at(p, 0x84) = 1;
+    return send_72b_4add70(locale_get_string_offset(0x352, 1), 1);
+}
+RE_HOOK(0x4dde00, c3m4_begin_mission_4dde00, "56 68 70 87 57 00 e8 f5 3f 05 00");
+
+// Nachricht 0x272 (0, 2) an die Figur zur Kennung id, Bits 0x600000 in +0x18 setzen, 0x4f4870(0x192, Position +0x20).
+// FUNCTION: STTA 0x4df9b0
+int __cdecl send_272_set_flags_4df9b0(int id) {
+    uint8_t* r = static_cast<uint8_t*>(send_11a_49ad60(id));
+    if (!r) return 0;
+    input_dispatch(at(r, 0xcc), 0x272, 0, 2);
+    at<uint32_t>(r, 0x18) |= 0x600000;
+    return sound_play_slot_plain_4f4870(0x192, r + 0x20);
+}
+RE_HOOK(0x4df9b0, send_272_set_flags_4df9b0, "8b 44 24 04 56 50 e8 a5 b3 fb ff");
+
+// C3M4: zufälligen belegten Reparaturknoten (Tabelle +0x2bc, Anzahl +0x308) wählen, bearbeiten und leeren.
+// Rückgabe: Ergebnis von assign_slot_2bc oder 0.
+// FUNCTION: STTA 0x4df860
+int __cdecl c3m4_change_repair_node_4df860(void* p) {
+    const uint32_t n = at<uint32_t>(p, 0x308);
+    if (n == 0) return 0;
+    uint32_t i = static_cast<uint32_t>(crt_rand_54e0bf()) % n;
+    uint32_t tries = 0;
+    while (at(p, 0x2bc + i * 4) == 0 && tries < n) {
+        ++tries;
+        ++i;
+        if (i >= n) i = 0;
+    }
+    if (at(p, 0x2bc + i * 4) == 0) return 0;
+    bt_log(str_4d(0x578ee4), i);
+    send_272_set_flags_4df9b0(at(p, 0x2bc + i * 4));
+    const int r = assign_slot_2bc_4df700(p, at(p, 0x2bc + i * 4));
+    at(p, 0x2bc + i * 4) = 0;
+    return r;
+}
+RE_HOOK(0x4df860, c3m4_change_repair_node_4df860, "56 57 8b 7c 24 0c 8b 87 08 03 00 00");
+
+// C1M7: für die fünf Figuren ab +0x90 Nachricht 0x232 (0, 0x574bc8); Figur 0 und 1 bekommen zusätzlich 0x4f4870
+// (0x183 bzw. 0x18c, Position +0x20), bei Figur 1 wird +0x24 nach +0xfc gemerkt. Rückgabe wie EAX der letzten Runde.
+// FUNCTION: STTA 0x4d22b0
+int __cdecl c1m7_sigma5_begins_hauling_brain_4d22b0(void* p) {
+    bt_log(str_4d(0x5758e8));
+    int ret = 0;
+    for (uint32_t i = 0; i < 5; ++i) {
+        uint8_t* r = static_cast<uint8_t*>(send_11a_49ad60(at(p, 0x90 + i * 4)));
+        if (!r) {
+            ret = 0;
+            continue;
+        }
+        ret = input_dispatch(at(r, 0xcc), 0x232, 0, 0x574bc8);
+        if (i == 1) {
+            at(p, 0xfc) = at(r, 0x24);
+            ret = sound_play_slot_plain_4f4870(0x18c, r + 0x20);
+        } else if (i == 0) {
+            ret = sound_play_slot_plain_4f4870(0x183, r + 0x20);
+        }
+    }
+    return ret;
+}
+RE_HOOK(0x4d22b0, c1m7_sigma5_begins_hauling_brain_4d22b0, "53 56 57 68 e8 58 57 00");
+
+// C3M3: Ei schlägt auf. Rückgabe wie EAX: die Flags +8 (Bit 0x40 schon gesetzt) oder das Ergebnis von 0x4dbae0.
+// FUNCTION: STTA 0x4dba30
+int __cdecl c3m3_egg_fall_impact_4dba30(int a, void* p) {
+    bt_log(str_4d(0x577ecc));
+    void* o = at<void*>(p, 0x168);
+    at<uint32_t>(p, 8) |= 4;
+    if (o) {
+        at<uint32_t>(o, 0xc) |= 0x40;
+        spw_object_free_53f970(at<void*>(p, 0x168));
+        at(p, 0x168) = 0;
+    }
+    if (!(at<uint32_t>(p, 8) & 8)) {
+        at<uint32_t>(p, 8) |= 8;
+        fn_4dbb60(a, p, addr_4d(0x5763d0), g_float_576824);
+        c3m3_egg_fall_explosion_4dbca0_p(a, p, addr_4d(0x5763d0), g_float_576824 * const_55c384);
+    }
+    const uint32_t f = at<uint32_t>(p, 8);
+    if (f & 0x40) return static_cast<int>(f);
+    at<uint32_t>(p, 8) = f | 0x40;
+    c3m3_destroy_power_station_4daec0_p(p);
+    return stop_sample_e4_set_flag40_4dbae0(p);
+}
+RE_HOOK(0x4dba30, c3m3_egg_fall_impact_4dba30, "56 68 cc 7e 57 00 e8 c5 63 05 00");
+
+// C3M3: Truck-Figur (Kennung +0xf4) zurücksetzen: Bit 0 in +0x10 löschen, Nachricht 0x1c15, 0x4f4870(0x30e, Position),
+// Truck freigeben, Positionen nach +0x1ec und +0x1f8 kopieren; danach +0x204/+0x208 leeren und Feld +0x70 auf 0 setzen.
+// Rückgabewert (EAX) bleibt im Original unbestimmt, deshalb void.
+// FUNCTION: STTA 0x4dc640
+void __cdecl c3m3_truck_unit_reset_4dc640(void* p) {
+    uint8_t* r = static_cast<uint8_t*>(send_11a_49ad60(at(p, 0xf4)));
+    if (r) {
+        at<uint32_t>(p, 0x10) &= ~1u;
+        input_dispatch(at(r, 0xcc), 0x1c15, 0, 0);
+        sound_play_slot_plain_4f4870(0x30e, r + 0x20);
+        c3m3_truck_release_4dc160(p);
+        at(p, 0x1ec) = at(r, 0x20);
+        at(p, 0x1f0) = at(r, 0x24);
+        at(p, 0x1f4) = at(r, 0x28);
+        uint8_t* q = at<uint8_t*>(r, 0xc4);
+        at(p, 0x1f8) = at(q, 0x54);
+        at(p, 0x1fc) = at(q, 0x58);
+        at(p, 0x200) = at(q, 0x5c);
+    }
+    at(p, 0x204) = 0;
+    at(p, 0x208) = 0;
+    void* t = at<void*>(p, 0x70);
+    if (t) field30_exchangef_51cbf0(t, 0);
+}
+RE_HOOK(0x4dc640, c3m3_truck_unit_reset_4dc640, "53 56 8b 74 24 0c 8b 86 f4 00 00 00");
+
+// C3M3: Kuppel (c3m3shield.pow) anlegen: Modell laden (0x545d20), Objekt erzeugen (0x5400b0), Bit 0x40 in +0xc löschen,
+// nach +0x164 merken, 0x4f4870(0x168, 0x576360) nach +0xe4. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4da880
+int __cdecl c3m3_create_dome_4da880(void* p) {
+    bt_log(str_4d(0x577a70));
+    int handle = 0;
+    const uint32_t rec[8] = {0, 0, 0, 0, 0, 0, 0x3f800000, 0x3f800000};
+    file_load_dispatch_wrapper_545d20(str_4d(0x577a54), display_get(), &handle, 1.0f);
+    uint8_t* o = static_cast<uint8_t*>(dynamic_object_create_5400b0(global_5b7f14_get(), handle, 0, 0, rec, 0));
+    if (!o) return 0;
+    at<uint32_t>(o, 0xc) &= ~0x40u;
+    at<void*>(p, 0x164) = o;
+    const int r = sound_play_slot_plain_4f4870(0x168, addr_4d(0x576360));
+    at(p, 0xe4) = r;
+    return r;
+}
+RE_HOOK(0x4da880, c3m3_create_dome_4da880, "83 ec 24 68 70 7a 57 00");
+
+// C3M3: gewählte Einheiten merken; Richtung 0x5763e0 = 0x5763d0 - 0x5763c0 normalisieren, Länge nach +0x1d4; Objekt +0x168
+// einblenden und auf 0x5763c0 setzen; 0x4f4c10(0x167, 0x5763c0) nach +0xe8; +0x19c und +0xb4 leeren; Modus Eintrag 7.
+// FUNCTION: STTA 0x4db790
+int __cdecl c3m3_pushed_units_selection_4db790(int, void* p) {
+    const int n = units_collect_21c_4f1740();
+    bt_log(str_4d(0x577ea4), n);
+    float* c0 = reinterpret_cast<float*>(0x5763c0);
+    float* d0 = reinterpret_cast<float*>(0x5763d0);
+    float* e0 = reinterpret_cast<float*>(0x5763e0);
+    e0[0] = d0[0] - c0[0];
+    e0[1] = d0[1] - c0[1];
+    e0[2] = d0[2] - c0[2];
+    const float len = vec3_normalize_53ca50(e0);
+    uint8_t* o = at<uint8_t*>(p, 0x168);
+    at<float>(p, 0x1d4) = len;
+    if (o) {
+        at<uint32_t>(o, 0xc) &= ~0x40u;
+        uint8_t* o2 = at<uint8_t*>(p, 0x168);
+        at<float>(o2, 0x18) = c0[0];
+        at<float>(o2, 0x1c) = c0[1];
+        at<float>(o2, 0x20) = c0[2];
+    }
+    at(p, 0xe8) = sound_play_plain_volume_4f4c10(0x167, c0);
+    at(p, 0x19c) = 0;
+    at(p, 0xb4) = 0;
+    return c3m3_set_5b859c_mode80_idx_4dbb20(p, 7);
+}
+RE_HOOK(0x4db790, c3m3_pushed_units_selection_4db790, "56 e8 aa 5f 01 00 50 68 a4 7e 57 00");
+
+// C1M7: Gehirn-Objekt (capturedbrain.pow) am Spieler anlegen; Skalierung aus dem Feld bei (*(r+0xa0) + 0x850) mal 0x55c34c.
+// Objekt nach +0xf8, Bit 0x40 in +0xc löschen und Bit 0x20000000 setzen. Rückgabe: Objekt oder 0.
+// FUNCTION: STTA 0x4d26f0
+void* __cdecl c1m7_create_captured_brain_4d26f0(void* p) {
+    uint8_t* r = send_122_49ab00();
+    if (!r) return nullptr;
+    const uint32_t base = at<uint32_t>(r, 0xa0) + 0x7f8;
+    if (base == 0) return nullptr;
+    const uint32_t rec[8] = {u32_4d(0x574c08), u32_4d(0x574c0c), u32_4d(0x574c10), 0, 0, 0, 0x3f800000, 0x3f800000};
+    int handle = 0;
+    const float scale = at<float>(reinterpret_cast<void*>(base), 0x58) * const_55c34c;
+    file_load_dispatch_wrapper_545d20(str_4d(0x564a20), display_get(), &handle, scale);
+    uint8_t* o = static_cast<uint8_t*>(dynamic_object_create_5400b0(global_5b7f14_get(), handle, 0, 0, rec, 0));
+    at<void*>(p, 0xf8) = o;
+    if (!o) return nullptr;
+    at<uint32_t>(o, 0xc) &= ~0x40u;
+    at<uint32_t>(at<uint8_t*>(p, 0xf8), 0xc) |= 0x20000000;
+    return at<void*>(p, 0xf8);
+}
+RE_HOOK(0x4d26f0, c1m7_create_captured_brain_4d26f0, "83 ec 24 e8 08 84 fc ff 85 c0");
+
+// C1M7: Einheiten anlegen: Naomi DeSilva, Computer-Objekt (Nachricht 0x124) in 0x49ade0 einreihen (Kennung nach +0x84),
+// 0x4d2330(p, 0, 1), dann das Gehirn-Objekt. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4d0bc0
+void* __cdecl c1m7_create_in_game_units_4d0bc0(void* p) {
+    bt_log(str_4d(0x5752c8));
+    c1m7_create_naomi_desilva_4d3620(p);
+    const int ev = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);
+    if (ev) {
+        uint32_t rec[16] = {};
+        rec[0] = 0x45;
+        rec[1] = at<uint32_t>(reinterpret_cast<void*>(ev), 8);
+        rec[2] = u32_4d(0x574c28);
+        rec[3] = u32_4d(0x574c2c);
+        rec[4] = u32_4d(0x574c30);
+        rec[8] = static_cast<uint32_t>(ev) + 0xc;
+        rec[10] = 1;
+        rec[11] = u32_4d(0x574c38);
+        rec[12] = u32_4d(0x574c3c);
+        rec[13] = u32_4d(0x574c40);
+        const int obj = dispatch_113_49ade0(rec, 0);
+        if (obj) at(p, 0x84) = at(reinterpret_cast<void*>(obj), 0x10);
+    }
+    fn_4d2330(p, 0, 1);
+    return c1m7_create_captured_brain_4d26f0(p);
+}
+RE_HOOK(0x4d0bc0, c1m7_create_in_game_units_4d0bc0, "83 ec 40 56 68 c8 52 57 00");
+
+// C1M7: Beginn der Mission. a ist das Ziel der Nachricht 0x915 (Knoten aus der Liste 0x5d20fc plus 0x10).
+// FUNCTION: STTA 0x4d1380
+int __cdecl c1m7_begin_mission_4d1380(int a, void* p) {
+    bt_log(str_4d(0x5753e4));
+    const int n = foreach_result_488110(g_node_5d20fc, 0x5753e0);
+    input_dispatch(a, 0x915, n + 0x10, 0);
+    sound_play_slot_plain_4f4870(0x32a, nullptr);
+    c1m7_find_drip_nodes_4d31d0(reinterpret_cast<int>(p));
+    const uint32_t rec[5] = {1, 0, 0x3f000000, 0x3f400000, 0x3fc00000};
+    input_dispatch(global_5b7ef0_get(), 0x161d, reinterpret_cast<int>(rec), 0);
+    fn_48f060(global_5b7ec4_get(), 0x266, 0x574cb8, 0, 0, 1, 0, 1);
+    uint8_t* q = global_5b859c_addr();
+    at(q, 0) = 0;
+    at(q, 0x68) = 4;
+    camera_control_setup_4f18b0(addr_4d(0x574cf8), addr_4d(0x574d50), addr_4d(0x574cf8), addr_4d(0x574d50), 4.0f);
+    return c1m7_make_strike_team_non_passive_4d1e10_p(p);
+}
+RE_HOOK(0x4d1380, c1m7_begin_mission_4d1380, "83 ec 18 56 68 e4 53 57 00");
+
+// C3M2: Einheitengruppe (Nachricht 0x11b) prüfen: Anzahl nach +0x3c; keine Gruppe oder Anzahl 0: Bit 0x400 in +4 setzen.
+// Rückgabe wie EAX: Anzahl, p (keine Gruppe) oder Ergebnis von 0x4f2350 (Aufruf mit den eigenen Argumenten).
+// FUNCTION: STTA 0x4d7020
+int __cdecl c3m2_check_unit_group_4d7020(int a, void* p) {
+    const int ev = input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0);
+    if (!ev) {
+        at(p, 0x3c) = 0;
+        at<uint32_t>(p, 4) |= 0x400;
+        return reinterpret_cast<int>(p);
+    }
+    const int n = unit_count_flag_filter_497ba0(at(reinterpret_cast<void*>(ev), 8), 0x1004000, 0x10000000);
+    at(p, 0x3c) = n;
+    if (n) return n;
+    at<uint32_t>(p, 4) |= 0x400;
+    return sound_stream_close_then_play_8_4f2350(a, p);
+}
+RE_HOOK(0x4d7020, c3m2_check_unit_group_4d7020, "6a 00 6a 00 68 1b 01 00 00");

@@ -573,7 +573,7 @@ auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
 auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
 auto* const vec3_dist_sq_53c960 = re::orig<float __cdecl(const float*, const float*)>(0x53c960);
 auto* const owner_flags3060_take_4ae310 = re::orig<int __cdecl()>(0x4ae310);
-const float& const_55c3b8 = re::global<const float>(0x55c3b8);
+const float& g_const_55c3b8 = re::global<const float>(0x55c3b8);
 const float& const_55c8e4 = re::global<const float>(0x55c8e4);
 const float& const_55c908 = re::global<const float>(0x55c908);
 
@@ -635,7 +635,7 @@ int __cdecl dist_le_578200_4e05a0(void* p) {
     if (!r) return 0;
     const float d = vec3_dist_sq_53c960(reinterpret_cast<const float*>(0x578200),
                                         reinterpret_cast<const float*>(static_cast<uint8_t*>(r) + 0x20));
-    return !(d > const_55c3b8) ? 1 : 0;
+    return !(d > g_const_55c3b8) ? 1 : 0;
 }
 RE_HOOK(0x4e05a0, dist_le_578200_4e05a0, "8b 44 24 04 8b 88 40 01 00 00");
 
@@ -2106,3 +2106,374 @@ __declspec(naked) void __cdecl pulse_field134_by_cos_4e5470(void* p) {
     }
 }
 RE_HOOK(0x4e5470, pulse_field134_by_cos_4e5470, "56 8b 74 24 08 8b 86 18 02 00 00");
+
+// ---- Paket w14_8: Missionsschritte aus 0x4e0000 bis 0x4effff ----
+namespace {
+auto* const strcpy_at_100_49b310 = re::orig<int __cdecl(void*, const char*)>(0x49b310);
+auto* const fn_4f2740 =
+    re::orig<uint8_t* __cdecl(int, int, int, const char*, const void*, const void*, uint8_t*, int, int, int)>(0x4f2740);
+auto* const send_72b_4add70 = re::orig<int __cdecl(int, int)>(0x4add70);
+auto* const locale_get_string = re::orig<int __cdecl(int)>(0x401730);
+auto* const fn_4e35f0 = re::orig<int __cdecl(void*, int)>(0x4e35f0);
+auto* const fn_4e8920 = re::orig<int __cdecl(int, void*)>(0x4e8920);
+auto* const sound_entry_find_play_4b48b0 = re::orig<int __cdecl(int, int, int, const char*, int, int)>(0x4b48b0);
+auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<uint8_t* __cdecl(void*, int, int, int, const void*, int)>(0x5400b0);
+auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(void*, const char*)>(0x5401a0);
+auto* const event_insert_type_field_5421a0 =
+    re::orig<int __cdecl(void*, uint32_t, int, uint32_t, const uint32_t*)>(0x5421a0);
+auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
+auto* const global_5b7ecc_get = re::orig<int __cdecl()>(0x4f0030);
+auto* const global_5b7ef0_get = re::orig<int __cdecl()>(0x4eff90);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4f0050);
+auto* const global_5b859c_addr = re::orig<uint8_t* __cdecl()>(0x4f1e20);
+auto* const obj_5b7f08_set3058 = re::orig<void __cdecl(int)>(0x4ae180);
+auto* const obj_5b7f08_set305c = re::orig<void __cdecl(int)>(0x4ae1a0);
+auto* const obj_value64_if_flags_481240 = re::orig<int __cdecl(int*)>(0x481240);
+auto* const obj_flag8_set_481270 = re::orig<int __cdecl(int)>(0x481270);
+auto* const fn_4e7bd0 = re::orig<int __cdecl(int, void*, int)>(0x4e7bd0);
+auto* const c3m4_consort_respawn_state_4dff80 = re::orig<int __cdecl(void*, int)>(0x4dff80);
+auto* const c3m4_resend_consort_to_ramp_4df050 = re::orig<int __cdecl(void*)>(0x4df050);
+auto* const c3m4_send_341_random_consort_4dfcd0 = re::orig<int __cdecl(void*)>(0x4dfcd0);
+auto* const dispatch_133_497b60 = re::orig<int __cdecl(const char*, void*, const float*)>(0x497b60);
+auto* const owner_flag28_set_send_733_4ae210 = re::orig<int __cdecl()>(0x4ae210);
+auto* const set_input_locked_52cfe0 = re::orig<int __cdecl(int)>(0x52cfe0);
+auto* const prog0_setup_48ec20 = re::orig<int __cdecl(int)>(0x48ec20);
+auto* const camera_control_setup_4f18b0 =
+    re::orig<int __cdecl(const void*, const void*, const void*, const void*, float)>(0x4f18b0);
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+
+int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+const void* addr_ptr(uint32_t a) { return reinterpret_cast<const void*>(a); }
+}  // namespace
+
+// C3M5: erzeugt Colonel Cheng (Typ 0x6b), merkt das Objekt in +0x78 und dessen Id in +0x6c und setzt den Namen "Cheng".
+// Rückgabe wie EAX: 0 oder das Ergebnis von strcpy_at_100_49b310.
+// FUNCTION: STTA 0x4e22a0
+int __cdecl c3m5_spawn_cheng_4e22a0(void* p) {
+    uint8_t* const r11b = send_11b_49adc0();
+    uint8_t* const obj =
+        fn_4f2740(0x84, 0x6b, 8, str(0x577f50), addr_ptr(0x579310), addr_ptr(0x579320), r11b, 0, 1, 0);
+    at<uint8_t*>(p, 0x78) = obj;
+    if (!obj) return 0;
+    const int id = at(obj, 0x40);
+    at(p, 0x6c) = id;
+    void* const unit = send_11a_49ad60(id);
+    if (!unit) return 0;
+    return strcpy_at_100_49b310(unit, str(0x577f48));
+}
+RE_HOOK(0x4e22a0, c3m5_spawn_cheng_4e22a0, "e8 1b 8b fb ff 6a 00 6a 01 6a 00");
+
+// FUNCTION: STTA 0x4e16c0
+int __cdecl c3m5_create_in_game_units_4e16c0(void* p) {
+    bt_log(str(0x579a88));
+    return c3m5_spawn_cheng_4e22a0(p);
+}
+RE_HOOK(0x4e16c0, c3m5_create_in_game_units_4e16c0, "68 88 9a 57 00 e8 36 07 05 00");
+
+// C1M6: Zustand setzen (Tabelle 0x579e84 liefert +8), Bit 0x8000 in +0xc löschen. Bei den Zuständen 5, 6, 0xa, 0xd und
+// 0x11 kommt zusätzlich ein Text aus locale 0x2b1. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4e3580
+int __cdecl c1m6_change_state_4e3580(void* p, int state, int arg) {
+    bt_log(str(0x57a040), state);
+    at(p, 0) = state;
+    at<uint32_t>(p, 0xc) &= 0xffff7fff;
+    at(p, 8) = re::global<int>(0x579e84 + state * 4);
+    const int r = fn_4e35f0(p, arg);
+    const int s = at(p, 0);
+    if (s == 5 || s == 6 || s == 0xa || s == 0xd || s == 0x11)
+        return send_72b_4add70(locale_get_string_offset(0x2b1, s), 1);
+    return r;
+}
+RE_HOOK(0x4e3580, c1m6_change_state_4e3580, "56 57 8b 7c 24 10 57 68 40 a0 57 00");
+
+// FUNCTION: STTA 0x4e3560
+int __cdecl c1m6_change_state_1_4e3560(void* p, int arg) {
+    at(p, 0xc) = 0;
+    return c1m6_change_state_4e3580(p, 1, arg);
+}
+RE_HOOK(0x4e3560, c1m6_change_state_1_4e3560, "8b 4c 24 08 8b 44 24 04 51 6a 01 50");
+
+// FUNCTION: STTA 0x4e8d50
+int __cdecl reset_field74_after_4e8920_4e8d50(int ctx, void* p) {
+    const int r = fn_4e8920(ctx, p);
+    at(p, 0x74) = 0;
+    return r;
+}
+RE_HOOK(0x4e8d50, reset_field74_after_4e8920_4e8d50, "8b 44 24 04 56 8b 74 24 0c 56 50");
+
+// C1M1A: Käfig-Objekt ("c1m1_bugcage.pow") anlegen, in +0x78 merken, zwei Teile in +0x7c und +0x80 suchen, Ereignis und
+// Felder setzen. Rückgabe wie EAX: 0 oder das Ergebnis von spw_field_set_float_scaled_5402d0.
+// FUNCTION: STTA 0x4e84e0
+int __cdecl c1m1a_create_bugcage_4e84e0(void* p) {
+    uint32_t s[8] = {re::global<uint32_t>(0x57a870), re::global<uint32_t>(0x57a874), re::global<uint32_t>(0x57a878),
+                     0, 0, 0, 0x3f800000, 0x3f800000};
+    int handle = 0;
+    file_load_dispatch_wrapper_545d20(str(0x57b354), display_get(), &handle, 0x3f800000);
+    uint8_t* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), handle, 0, 0, s, 0);
+    at<uint8_t*>(p, 0x78) = obj;
+    if (!obj) return 0;
+    at<uint32_t>(obj, 0xc) &= 0xffffffbf;
+    for (int i = 0; i < 2; ++i)
+        at(p, 0x7c + i * 4) = spw_find_trace_by_name_5401a0(at<void*>(p, 0x78), re::global<const char*>(0x57a9b0 + i * 4));
+    const uint32_t ctx[2] = {reinterpret_cast<uint32_t>(p), 0};
+    event_insert_type_field_5421a0(at<void*>(p, 0x78), 0, at(p, 0x7c), 0x4e8670, ctx);
+    spw_entries_set_fields_flags_5405b0(at<uint8_t*>(p, 0x78), at(p, 0x7c), 0xffffffff, 0x53f5d0, 0, 1, 0);
+    return spw_field_set_float_scaled_5402d0(at<uint8_t*>(p, 0x78), at<uint32_t>(p, 0x7c), 0.0f);
+}
+RE_HOOK(0x4e84e0, c1m1a_create_bugcage_4e84e0, "83 ec 2c a1 70 a8 57 00");
+
+// FUNCTION: STTA 0x4e8190
+int __cdecl c1m1a_create_in_game_units_4e8190(void* p) {
+    bt_log(str(0x57b214));
+    c1m1a_create_bugcage_4e84e0(p);
+    return c1m1a_respawn_worker_bug_4e8c30(p);
+}
+RE_HOOK(0x4e8190, c1m1a_create_in_game_units_4e8190, "56 68 14 b2 57 00 e8 65 9c 04 00");
+
+// FUNCTION: STTA 0x4e2220
+int __cdecl c3m5_start_homing_beacon_4e2220(int a, int b) {
+    bt_log(str(0x579d38));
+    return sound_entry_find_play_4b48b0(a, b, 0x31f, str(0x56ef7c), 0, 0);
+}
+RE_HOOK(0x4e2220, c3m5_start_homing_beacon_4e2220, "68 38 9d 57 00 e8 d6 fb 04 00");
+
+// Setzt Bits 0xc00000 in +0x18 des Objekts zu +0x6c, schickt ihm Nachricht 0x225 und ruft mit +0x78 unit_slot_assign_4f1fa0.
+// FUNCTION: STTA 0x4e2250
+int __cdecl c3m5_cheng_send_225_4e2250(void* p) {
+    void* const u = send_11a_49ad60(at(p, 0x6c));
+    if (!u) return 0;
+    at<uint32_t>(u, 0x18) |= 0xc00000;
+    input_dispatch(at(u, 0xcc), 0x225, 0, 0);
+    const int h = at(p, 0x78);
+    if (!h) return 0;
+    return unit_slot_assign_4f1fa0(h);
+}
+RE_HOOK(0x4e2250, c3m5_cheng_send_225_4e2250, "56 8b 74 24 08 8b 46 6c 50");
+
+// FUNCTION: STTA 0x4e1220
+int __cdecl c3m5_begin_mission_4e1220(int ctx, void* p) {
+    bt_log(str(0x5798a8));
+    input_dispatch(ctx, 0x915, 0x5792f0, 0x579300);
+    at<uint8_t*>(p, 0x14) = table_instance_new_1f_51ba50(at(p, 8), 0, 0);
+    const int r = send_72b_4add70(locale_get_string_offset(0x360, 0), 0);
+    at(p, 0x54) = 1;
+    return r;
+}
+RE_HOOK(0x4e1220, c3m5_begin_mission_4e1220, "56 68 a8 98 57 00 e8 d5 0b 05 00");
+
+// C1M1A: Rechtsklick-Ereignis. Der Wert aus obj_value64_if_flags_481240 gilt als float (Hold). Rückgabe wie EAX.
+// FUNCTION: STTA 0x4e8480
+int __cdecl c1m1a_get_rmb_event_4e8480(int ctx, uint32_t* p) {
+    int hold_bits = 0;
+    const int rc = obj_value64_if_flags_481240(&hold_bits);
+    if (rc != 1) return rc;
+    float hold;
+    std::memcpy(&hold, &hold_bits, sizeof hold);
+    const int logged = bt_log(str(0x57b330), static_cast<double>(hold));
+    if (p[0] & 1) return logged;
+    fn_4e7bd0(ctx, p, 0x200);
+    p[0] &= 0xffff7fff;
+    return obj_flag8_set_481270(0);
+}
+RE_HOOK(0x4e8480, c1m1a_get_rmb_event_4e8480, "51 8d 44 24 00 56 50");
+
+// FUNCTION: STTA 0x4ebe00
+int __cdecl c1m1d_begin_mission_4ebe00(int ctx, void* p) {
+    (void)ctx;
+    bt_log(str(0x57c75c));
+    c1m1d_deploy_squads_4ec690();
+    collect_state_aa_ad_units_4ec460(p);
+    c1m1d_enable_major_reid_4ecb20(p);
+    owner_flag28_set_send_733_4ae210();
+    set_input_locked_52cfe0(1);
+    camera_control_setup_4f18b0(addr_ptr(0x57c0f8), addr_ptr(0x57c108), addr_ptr(0x57c0f8), addr_ptr(0x57c108), 1.0f);
+    at(p, 0x44) = 1;
+    return send_72b_4add70(locale_get_string_offset(0x283, 1), 1);
+}
+RE_HOOK(0x4ebe00, c1m1d_begin_mission_4ebe00, "56 68 5c c7 57 00 e8 f5 5f 04 00");
+
+// C1M1A "Player stopped": +0x40/+0x44 löschen, Bits in +0 löschen, je nach Zähler +0x70 (0, 1, 2) Maske 0x10, 0x20, 0x80
+// an fn_4e7bd0 und danach das nächste Ziel. Bei Zähler >= 3 ist EAX im Original Zähler - 2.
+// FUNCTION: STTA 0x4e83f0
+int __cdecl c1m1a_player_stopped_4e83f0(int ctx, void* p) {
+    bt_log(str(0x57b318));
+    at(p, 0x40) = 0;
+    at(p, 0x44) = 0;
+    at<uint32_t>(p, 0) &= 0xaffeffff;
+    const int n = at(p, 0x70);
+    at(p, 0x70) = n + 1;
+    int mask;
+    if (n == 0) mask = 0x10;
+    else if (n == 1) mask = 0x20;
+    else if (n == 2) mask = 0x80;
+    else return n - 2;
+    fn_4e7bd0(ctx, p, mask);
+    return c1m1a_next_objective_4e8710(p);
+}
+RE_HOOK(0x4e83f0, c1m1a_player_stopped_4e83f0, "56 68 18 b3 57 00 e8 05 9a 04 00");
+
+// C1M1A "Player failed in objective": Maske 0x800, 0x1000, 0x2000 je nach Zähler +0x74, Zähler erhöhen, bei < 2 Ziel auf
+// 0xb (altes Ziel nach +0x50), sonst auf 10. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4e8680
+int __cdecl c1m1a_player_failed_objective_4e8680(int ctx, void* p) {
+    bt_log(str(0x57b3a4), at(p, 0x48), locale_get_string_offset(0x261, at(p, 0x48)));
+    int mask = 0;
+    switch (at<uint32_t>(p, 0x74)) {
+        case 0: mask = 0x800; break;
+        case 1: mask = 0x1000; break;
+        case 2: mask = 0x2000; break;
+        default: break;
+    }
+    if (mask) fn_4e7bd0(ctx, p, mask);
+    const uint32_t n = at<uint32_t>(p, 0x74);
+    at<uint32_t>(p, 0x74) = n + 1;
+    if (n >= 2) {
+        at(p, 0x48) = 10;
+        return static_cast<int>(n);
+    }
+    const int goal = at(p, 0x48);
+    at(p, 0x48) = 0xb;
+    at(p, 0x50) = goal;
+    return goal;
+}
+RE_HOOK(0x4e8680, c1m1a_player_failed_objective_4e8680, "56 8b 74 24 0c 8b 46 48 50");
+
+// FUNCTION: STTA 0x4e9760
+int __cdecl c1m1b_launch_v_start_4e9760(int ctx, void* p) {
+    const float dir[3] = {1.0f, 0.0f, 0.0f};
+    dispatch_133_497b60(str(0x57513c), &at(p, 0x94), dir);
+    owner_flag28_set_send_733_4ae210();
+    at(p, 0xc4) = 1;
+    send_72b_4add70(locale_get_string(0x273), 1);
+    prog0_setup_48ec20(global_5b7ec4_get());
+    for (int i = 0; i < 12; ++i) {
+        at(p, 0x34 + i * 4) = 0;
+        at(p, 4 + i * 4) = 0;
+        at(p, 0x64 + i * 4) = 0;
+    }
+    at(p, 0) = 0;
+    set_input_locked_52cfe0(1);
+    return input_dispatch(ctx, 0x93b, 0, 0);
+}
+RE_HOOK(0x4e9760, c1m1b_launch_v_start_4e9760, "83 ec 0c 56 8b 74 24 18 8d 44 24 04");
+
+// Zwei Nachrichten: 0x637 mit einer Nutzlast aus Position (global_5b7f18 + 0x18) und fünf Werten, danach 0x161d mit fünf
+// Werten. Der Stapelrahmen des Originals ist ein Block aus 14 Dwords (Wörter 1 und 5 bleiben dort unbelegt, hier 0).
+// FUNCTION: STTA 0x4e6a10
+int __cdecl dispatch_637_161d_at_5b7f18_4e6a10() {
+    uint32_t f[14] = {};
+    f[9] = 0x40000000;
+    f[10] = 0x40a00000;
+    f[11] = 1;
+    f[12] = 0x447a0000;
+    f[13] = 0x32;
+    std::memcpy(&f[6], global_5b7f18_get() + 0x18, 12);
+    input_dispatch(global_5b7ecc_get(), 0x637, to_i32(&f[6]), 0);
+    sound_play_plain_volume_4f4c10(0x2b5, global_5b7f18_get() + 0x18);
+    f[0] = 0;
+    f[2] = 0x3f400000;
+    f[3] = 0x3fc00000;
+    f[4] = 0x40400000;
+    return input_dispatch(global_5b7ef0_get(), 0x161d, to_i32(&f[0]), 0);
+}
+RE_HOOK(0x4e6a10, dispatch_637_161d_at_5b7f18_4e6a10, "83 ec 38 c7 44 24 2c 01 00 00 00");
+
+// Wie 0x4e6a10, mit Log vorweg und dem Ergebnis von sound_play_plain_volume_4f4c10 in +0x68 des Objekts.
+// FUNCTION: STTA 0x4e1cb0
+int __cdecl c3m5_start_nova_strike_4e1cb0(void* p) {
+    bt_log(str(0x579bf0));
+    uint32_t f[14] = {};
+    f[9] = 0x40000000;
+    f[10] = 0x40a00000;
+    f[11] = 1;
+    f[12] = 0x447a0000;
+    f[13] = 0x32;
+    std::memcpy(&f[6], global_5b7f18_get() + 0x18, 12);
+    input_dispatch(global_5b7ecc_get(), 0x637, to_i32(&f[6]), 0);
+    at(p, 0x68) = sound_play_plain_volume_4f4c10(0x2b5, global_5b7f18_get() + 0x18);
+    f[0] = 0;
+    f[2] = 0x3f400000;
+    f[3] = 0x3fc00000;
+    f[4] = 0x40400000;
+    return input_dispatch(global_5b7ef0_get(), 0x161d, to_i32(&f[0]), 0);
+}
+RE_HOOK(0x4e1cb0, c3m5_start_nova_strike_4e1cb0, "83 ec 38 68 f0 9b 57 00");
+
+// C3M4: Colonel Cheng wiederbeleben (Nachricht 0x21c), Consorts nachsetzen und Zustandsfelder zurückkopieren.
+// Rückgabe wie EAX: +0x7c.
+// FUNCTION: STTA 0x4e0060
+int __cdecl c3m4_respawn_step_4e0060(int ctx, void* p) {
+    (void)ctx;
+    if (void* const u = send_11a_49ad60(at(p, 0x140))) {
+        if (input_dispatch(at(u, 0xcc), 0x21c, 0, 0) == 1) {
+            bt_log(str(0x579140), at(u, 0x10));
+            unit_send_263_clear_flags_4f3a40(at(p, 0x140));
+        }
+    }
+    if (at(p, 0x1b8) == 0) {
+        const uint32_t fl = at<uint32_t>(p, 0);
+        if (!(fl & 0x800)) {
+            for (int i = 0; i < 6; ++i) c3m4_send_341_random_consort_4dfcd0(p);
+        } else if (fl & 0x80000) {
+            c3m4_respawn_victorious_consort_4e0140(p, &at<uint32_t>(p, 0x1e8), &at<uint32_t>(p, 0x1f4));
+        }
+    }
+    if (at<uint32_t>(p, 0) & 0x2000) {
+        c3m4_consort_respawn_state_4dff80(p, 1);
+        if (!(at<uint32_t>(p, 0) & 0x4000)) c3m4_resend_consort_to_ramp_4df050(p);
+    }
+    at<uint32_t>(p, 0) &= 0xfff7ffff;
+    at(p, 0x84) = at(p, 0x88);
+    at(p, 0x60) = at(p, 0x7c);
+    return at(p, 0x7c);
+}
+RE_HOOK(0x4e0060, c3m4_respawn_step_4e0060, "56 8b 74 24 0c 57 8b 86 40 01 00 00");
+
+// C3M6: Kuppel ("c3m6shield.pow") anlegen, in +0x218 merken, Flags setzen und in +0x224 ein Objekt (Typ 0xd0) anlegen.
+// Rückgabe wie EAX: 0 oder das Ergebnis von sound_play_plain_volume_4f4c10.
+// FUNCTION: STTA 0x4e5370
+int __cdecl c3m6_create_dome_4e5370(void* p) {
+    uint32_t s[8] = {re::global<uint32_t>(0x57a060), re::global<uint32_t>(0x57a064), re::global<uint32_t>(0x57a068),
+                     0, 0, 0, 0x3f800000, 0x3f800000};
+    char name[80];
+    crt_sprintf(name, str(0x570f18), str(0x57a470));
+    bt_log(str(0x57a458), name);
+    int handle = 0;
+    file_load_dispatch_wrapper_545d20(str(0x57a43c), display_get(), &handle, 0x3f81eb85);
+    uint8_t* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), handle, 0, 0, s, 0);
+    if (!obj) return 0;
+    at<uint8_t*>(p, 0x218) = obj;
+    at<uint32_t>(obj, 0xc) &= 0xffffffbf;
+    at(at<uint8_t*>(p, 0x218), 0x134) = 0;
+    at<uint32_t>(at<uint8_t*>(p, 0x218), 0xc) |= 0xa000008;
+    const int r = sound_play_plain_volume_4f4c10(0xd0, s);
+    at(p, 0x224) = r;
+    return r;
+}
+RE_HOOK(0x4e5370, c3m6_create_dome_4e5370, "83 ec 74 a1 60 a0 57 00");
+
+// FUNCTION: STTA 0x4e7ab0
+int __cdecl c1m1a_begin_mission_4e7ab0(int ctx, void* p) {
+    bt_log(str(0x57af70));
+    uint8_t* const r = foreach_result_488110(g_node_5d20fc, str(0x5690b8));
+    input_dispatch(ctx, 0x915, to_i32(r + 0x10), 0);
+    const int id = input_dispatch(global_5b7f08_get(), 0x71d, 0, 0);
+    at(p, 0x68) = id;
+    if (void* const u = send_11a_49ad60(id)) input_dispatch(at(u, 0xcc), 0x423, 1, 0);
+    c1m1a_enable_major_reid_4e87f0(p);
+    foreach_others_cb4e8850_0_4e88b0();
+    foreach_others_cb4e8850_4e8870(re::global<const char*>(0x57a910), 0);
+    foreach_others_cb4e8850_4e8870(re::global<const char*>(0x57a914), 0);
+    foreach_others_cb4e8850_4e8870(re::global<const char*>(0x57a918), 0);
+    obj_5b7f08_set3058(0x4e8360);
+    obj_5b7f08_set305c(0x4e8380);
+    uint8_t* const g = global_5b859c_addr();
+    at(g, 0x68) = 2;
+    at(g, 0) = 0xc0;
+    camera_control_setup_4f18b0(addr_ptr(0x57a938), addr_ptr(0x57a980), addr_ptr(0x57a944), addr_ptr(0x57a990), 10.0f);
+    at(p, 0x48) = 1;
+    return send_72b_4add70(locale_get_string_offset(0x261, 1), 1);
+}
+RE_HOOK(0x4e7ab0, c1m1a_begin_mission_4e7ab0, "56 68 70 af 57 00 e8 45 a3 04 00");
