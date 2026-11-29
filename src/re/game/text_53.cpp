@@ -6884,7 +6884,7 @@ auto* const fn_53a030 = re::orig<uint8_t* __cdecl(const char*, u32, u32)>(0x53a0
 auto* const fn_53f2e0 = re::orig<int __cdecl(void*)>(0x53f2e0);
 auto* const sub_538550 = re::orig<int __cdecl(u32, u32, u32, u32, u32, u32, u32, u32)>(0x538550);
 auto* const fn_538a30 = re::orig<int __cdecl(int, int*, int, int, u32, u32, u32, u32)>(0x538a30);
-auto* const fn_534d80 = re::orig<int __cdecl(void*, void*, int)>(0x534d80);
+auto* const sub_534d80 = re::orig<int __cdecl(void*, void*, int)>(0x534d80);
 auto* const free_list_and_two_blocks_543c20 = re::orig<void __cdecl(uint8_t*)>(0x543c20);
 auto* const tree_free_54c7d0 = re::orig<void __cdecl(uint8_t**)>(0x54c7d0);
 int& g_log_enabled = re::global<int>(0x5bc1bc);
@@ -7456,7 +7456,7 @@ int __cdecl view_vfunc_64_call_535150(uint8_t* view) {
     VFn* fn = at<VFn*>(at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(view, 0x50), 0x74), 8), 0x64);
     const u32* src = fn(b.ret, view, l.rect, l.off_out);
     memcpy(b.copy, src, sizeof b.copy);
-    return fn_534d80(view, b.copy, 0);
+    return sub_534d80(view, b.copy, 0);
 }
 RE_HOOK(0x535150, view_vfunc_64_call_535150, "81 ec 88 00 00 00 8d 44 24 10");
 
@@ -7589,7 +7589,7 @@ auto& clsid_from_string = re::global<long(__stdcall*)(const wchar_t*, void*)>(0x
 auto* const crt_splitpath_54e9f3 = re::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x54e9f3);
 auto* const crt_makepath_54d460 = re::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x54d460);
 auto* const spw_find_type_by_name_5456e0 = re::orig<int __cdecl(const char*, int*)>(0x5456e0);
-auto* const fn_5340e0 = re::orig<int __cdecl(void*, uint8_t*, void*, void*, int)>(0x5340e0);
+auto* const sub_5340e0 = re::orig<int __cdecl(void*, uint8_t*, void*, void*, int)>(0x5340e0);
 auto* const bt_message = re::orig<void __cdecl(const char*, ...)>(0x531e60);
 int& g_5bca60 = re::global<int>(0x5bca60);
 const float& g_5bcb08 = re::global<const float>(0x5bcb08);  // Rahmen (4 Floats) für 0x53b120
@@ -7682,7 +7682,7 @@ int __cdecl spw_object_file_load_5344a0(const char* path, uint8_t* obj, int* out
                         mem[0] = size;
                         result = crt_fread(mem + 1, size - 4, 1, fp) == 1;
                         if (result) {
-                            fn_5340e0(obj, type, mem, g_dat_5bc1d4, a4);
+                            sub_5340e0(obj, type, mem, g_dat_5bc1d4, a4);
                             crt_fclose(fp);
                             closed = true;
                         } else {
@@ -7735,3 +7735,813 @@ int __cdecl glyphs_draw_538550(uint8_t* view, uint8_t* font, const uint8_t* s, i
     return r;
 }
 RE_HOOK(0x538550, glyphs_draw_538550, "d9 05 18 cb 5b 00 d8 1d 24 c3 55 00");
+
+// ---- Welle 16, Paket 7
+
+namespace {
+auto& get_private_profile_string_a =
+    re::global<DWORD(__stdcall*)(const char*, const char*, const char*, char*, DWORD, const char*)>(0x55c08c);
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+
+const char* str_w161(u32 addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
+// (time - k) * m, ein Rundungsschritt wie im Original
+float x87_sub_mul_w161(float time, float k, float m) {
+    float r;
+    __asm {
+        fld time
+        fsub k
+        fmul m
+        fstp r
+    }
+    return r;
+}
+// ((n - a) * t + a) * s, Zwischenwerte in Erweiterung wie im Original
+float x87_lerp_scale_w161(float a, float n, float t, float s) {
+    float r;
+    __asm {
+        fld n
+        fsub a
+        fmul t
+        fadd a
+        fmul s
+        fstp r
+    }
+    return r;
+}
+// Schlüssel der Animationsspur: Drehung (4 Floats, Zeit +0x10, Kehrwert der Dauer +0x14) aus g_dat_5bc1d0 (je 0x18 Byte),
+// Position (3 Floats) aus g_dat_5bc1cc, beide über das gepackte Wort.
+const float* rot_key_w161(u32 packed) {
+    return reinterpret_cast<const float*>(static_cast<uint8_t*>(g_dat_5bc1d0) + (packed & 0xffff) * 0x18);
+}
+const float* pos_key_w161(u32 packed) {
+    const u32 off = (packed >> 13) & 0x7fff8;
+    return reinterpret_cast<const float*>(static_cast<uint8_t*>(g_dat_5bc1cc) + (off >> 1) + off);
+}
+}  // namespace
+
+// Objektart t aus dem geladenen Block m aufbauen (SPW_PACKDOBJ, Aufrufer 0x5344a0): Index, Kopfwerte (+0x18.. aus m),
+// Name m+4 nach t+8, Maße mal scale, dann alle Zeiger im Block um m verschieben (Teile ab m+0x44: Gruppen zu 0x24 Byte mit
+// Paaren (Anzahl, Zeiger), Abschnitte zu 0x10 Byte, je Abschnitt Datensätze zu 0x7c Byte mit Eckpunkten (mal scale) und
+// Einträgen, deren Index über die Treiberfunktion +0x7c mit names + Index * 0x104 aufgelöst wird). Zum Schluss die
+// Elternverweise (+0x20) der Datensätze setzen. Rückgabe: Länge des verarbeiteten Blocks.
+// FUNCTION: STTA 0x5340e0
+int __cdecl spw_type_build_5340e0(uint8_t* obj, uint8_t* t, uint8_t* m, uint8_t* names, float scale) {
+    using ResolveFn = int __cdecl(uint8_t*, uint8_t*, u32*, int);
+    uint8_t* const drv = at<uint8_t*>(at<uint8_t*>(obj, 0x74), 8);
+    const u32 mb = static_cast<u32>(reinterpret_cast<uintptr_t>(m));
+    at<int>(t, 0x30) = 1;
+    at<int>(t, 0x54) = 0;
+    at<int>(t, 0) = static_cast<int>(t - g_spw_types) / 0x60;
+    at<int>(t, 4) = static_cast<int>(t - g_spw_types) / 0x60;
+    at<u32>(t, 0x1c) = at<u32>(m, 0x18);
+    at<u32>(t, 0x20) = at<u32>(m, 0x1c);
+    at<u32>(t, 0x24) = at<u32>(m, 0x20);
+    at<u32>(t, 0x34) = at<u32>(m, 0x24);
+    at<u32>(t, 0x38) = at<u32>(m, 0x28);
+    at<float>(t, 0x44) = scale * at<float>(m, 0x34);
+    at<u32>(t, 0x3c) = at<u32>(m, 0x2c);
+    at<u32>(t, 0x40) = at<u32>(m, 0x30);
+    at<float>(t, 0x58) = scale;
+    strcpy(reinterpret_cast<char*>(t + 8), reinterpret_cast<const char*>(m + 4));
+    at<float>(t, 0x48) = scale * at<float>(m, 0x38);
+    at<float>(t, 0x4c) = scale * at<float>(m, 0x3c);
+    at<float>(t, 0x50) = scale * at<float>(m, 0x40);
+    at<u32>(t, 0x28) = 0;
+    uint8_t* const groups = m + 0x44;
+    at<uint8_t*>(t, 0x5c) = m;
+    at<uint8_t*>(t, 0x2c) = groups;
+    uint8_t* p = groups;
+    for (u32 i = 0; i < at<u32>(t, 0x1c); ++i, p += 0x24) at<u32>(p, 0x20) += mb;
+    for (u32 i = 0; i < at<u32>(t, 0x1c); ++i) {
+        uint8_t* const pairs = p;
+        for (u32 j = 0; j < at<u32>(t, 0x24); ++j, p += 8) {
+            if (at<u32>(p, 0)) at<u32>(p, 4) += mb;
+            else at<u32>(p, 4) = 0;
+        }
+        const u32 n = at<u32>(t, 0x24);
+        for (u32 j = 0; j < n; ++j) {
+            const u32 c = at<u32>(pairs, static_cast<int>(j * 8));
+            if (c) p += c * 4;
+        }
+    }
+    uint8_t* const sections = p;
+    for (u32 i = 0; i < at<u32>(t, 0x20); ++i, p += 0x10) at<u32>(p, 0xc) += mb;
+    u32 out = 0;
+    if (at<u32>(t, 0x20)) {
+        uint8_t* sec = sections + 0xc;
+        for (u32 k = 0; k < at<u32>(t, 0x20); ++k, sec += 0x10) {
+            uint8_t* const blk = p;
+            for (u32 j = 0; j < at<u32>(t, 0x24); ++j, p += 0x7c) {
+                at<u32>(p, 0x64) += mb;
+                at<u32>(p, 0x68) += mb;
+                uint8_t* const parent = blk + at<u32>(p, 0x24) * 0x7c;
+                at<uint8_t*>(p, 0x24) = parent == p ? nullptr : parent;
+            }
+            u32 jo = 0;
+            for (u32 j = 0; j < at<u32>(t, 0x24); ++j, jo += 0x7c) {
+                for (u32 v = 0; v < at<u32>(at<uint8_t*>(sec, 0) + jo, 0x34); ++v, p += 0x24) {
+                    at<float>(p, 0) = scale * at<float>(p, 0);
+                    at<float>(p, 4) = scale * at<float>(p, 4);
+                    at<float>(p, 8) = scale * at<float>(p, 8);
+                }
+                for (u32 v = 0; v < at<u32>(at<uint8_t*>(sec, 0) + jo, 0x38); ++v, p += 0x24) {
+                    const int r = at<ResolveFn*>(drv, 0x7c)(obj, names + at<u32>(p, 0) * 0x104, &out, 1);
+                    at<u32>(p, 0) = r == 1 ? out : 0;
+                }
+            }
+        }
+        sec = sections + 0xc;
+        for (u32 k = 0; k < at<u32>(t, 0x20); ++k, sec += 0x10) {
+            u32 jo = 0;
+            for (u32 j = 0; j < at<u32>(t, 0x24); ++j, jo += 0x7c) {
+                uint8_t* const blk = at<uint8_t*>(sec, 0);
+                uint8_t* const rec = blk + jo;
+                u32 cnt = at<u32>(rec, 0);
+                if (!cnt) continue;
+                const u32 n = at<u32>(t, 0x24);
+                u32 best = n;
+                for (u32 i = 0; i < n; ++i) {
+                    if (!cnt) break;
+                    if (at<uint8_t*>(blk + i * 0x7c, 0x24) == rec) {
+                        --cnt;
+                        if (i < best) best = i;
+                    }
+                }
+                if (best < n) at<uint8_t*>(rec, 0x20) = blk + best * 0x7c;
+            }
+        }
+    }
+    at<uint8_t*>(t, 0x2c) = groups;
+    at<uint8_t*>(t, 0x28) = sections;
+    return static_cast<int>(p - m);
+}
+RE_HOOK(0x5340e0, spw_type_build_5340e0, "83 ec 18 8b 44 24 1c 53");
+
+// Ansicht an den Treiber geben (Funktion +0x74 von [[view+0x50]+0x74]+8, Rückruf 0x535150 und Eintrag mit Rang 200): aus dem
+// Objekt [view+0x54]+8 die Winkel +0x9c/+0xa0 (mal 0x55c308, fpu_tan), Größe der Ansicht und die Werte +0x10/+0x0c/+0x54
+// (sqrt_guarded) einen Parameterblock (0x31fff, Ebenen aus dem Rechteck desc +0x14..+0x28, Farbe aus view+0x58 über
+// sqrt(c * 0x55c9c8) * 255) bauen, die Globals 0x5bca80..0x5bca94 setzen. Gibt 1 zurück. x87-Ketten mit Zwischenwerten in
+// Erweiterung, darum 1:1 aus dem Maschinencode (Aufrufe über EAX, das an diesen Stellen frei ist).
+// FUNCTION: STTA 0x534d80
+__declspec(naked) int __cdecl view_driver_call_74_534d80(void*, void*) {
+    __asm {
+        sub esp, 0xec
+        push ebx
+        push ebp
+        push esi
+        push edi
+        mov edi, dword ptr [esp + 0x100]
+        mov eax, dword ptr [edi + 0x54]
+        mov ecx, dword ptr [edi + 0x50]
+        push ecx
+        mov esi, dword ptr [eax + 0x8]
+        mov edx, dword ptr [ecx + 0x74]
+        fld dword ptr [esi + 0xa0]
+        fmul dword ptr ds:[0x55c308]
+        mov ebp, dword ptr [edx + 0x8]
+        fstp dword ptr [esp]
+        mov eax, 0x53c5b0  // fpu_tan
+        call eax
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [esi + 0x9c]
+        fmul dword ptr ds:[0x55c308]
+        fstp dword ptr [esp]
+        mov eax, 0x53c5b0  // fpu_tan
+        call eax
+        mov eax, dword ptr [edi + 0x50]
+        lea ecx, [esi + 0x5c]
+        fld st(0)
+        fadd st(0), st(0)
+        lea edx, [esp + 0x88]
+        mov ebx, dword ptr [esp + 0x108]
+        fdivr dword ptr [eax + 0x10]
+        fstp dword ptr [esp + 0x24]
+        fld dword ptr [esp + 0x14]
+        fadd st(0), st(0)
+        fdivr dword ptr [eax + 0x14]
+        fstp dword ptr [esp + 0x20]
+        fld dword ptr [eax + 0x10]
+        fmul dword ptr ds:[0x55c308]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        fstp dword ptr [esp + 0x3c]
+        fld dword ptr [eax + 0x14]
+        fmul dword ptr ds:[0x55c308]
+        lea eax, [esi + 0x1c]
+        mov dword ptr [esp + 0x50], ecx
+        mov dword ptr [esp + 0x4c], eax
+        mov dword ptr [esp + 0x5c], 0x5bca80
+        fdiv dword ptr [esp + 0x14]
+        mov dword ptr [esp + 0x58], edx
+        mov eax, dword ptr [esp + 0x14]
+        fchs
+        fstp dword ptr [esp + 0x40]
+        fld dword ptr [esi + 0x9c]
+        fmul dword ptr ds:[0x55c308]
+        fstp dword ptr [esp + 0x64]
+        fld dword ptr [esi + 0xa0]
+        fmul dword ptr ds:[0x55c308]
+        mov dword ptr [esp + 0x70], eax
+        fstp dword ptr [esp + 0x68]
+        fstp dword ptr [esp + 0x6c]
+        fld dword ptr [ebx + 0x14]
+        fstp dword ptr [esp + 0x44]
+        fld dword ptr [ebx + 0x18]
+        fstp dword ptr [esp + 0x48]
+        mov ecx, dword ptr [esi + 0x10]
+        mov dword ptr [esp + 0x2c], ecx
+        mov edx, dword ptr [esi + 0xc]
+        mov dword ptr [esp + 0x30], edx
+        fld dword ptr [esi + 0x54]
+        fld st(0)
+        fmul st(0), st(1)
+        fld dword ptr [esp + 0x30]
+        fmul dword ptr [esp + 0x30]
+        faddp st(1), st(0)
+        fstp dword ptr [esp]
+        fstp st(0)
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fstp dword ptr [esp + 0x30]
+        mov eax, dword ptr [esi + 0xb0]
+        mov dword ptr [esp + 0x34], eax
+        fld dword ptr ds:[0x55c324]
+        mov ecx, dword ptr [esi + 0xb4]
+        xor esi, esi
+        fst dword ptr ds:[0x5bca80]
+        fstp dword ptr ds:[0x5bca84]
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr ds:[0x55c3a8]
+        mov dword ptr [esp + 0x38], ecx
+        mov dword ptr [esp + 0x60], 0x3f
+        mov dword ptr [esp + 0x54], 0x6
+        mov dword ptr [esp + 0x74], esi
+        fstp dword ptr ds:[0x5bca88]
+        fld dword ptr ds:[0x55c324]
+        mov dword ptr [esp + 0x28], 0x31fff
+        mov dword ptr [esp + 0x88], esi
+        fst dword ptr ds:[0x5bca8c]
+        fstp dword ptr ds:[0x5bca90]
+        fld dword ptr [esp + 0x30]
+        fmul dword ptr ds:[0x55c3a8]
+        mov dword ptr [esp + 0x8c], esi
+        mov dword ptr [esp + 0x90], 0xbf800000
+        mov dword ptr [esp + 0x94], esi
+        mov dword ptr [esp + 0x98], esi
+        fstp dword ptr ds:[0x5bca94]
+        fld dword ptr [esp + 0x24]
+        fmul dword ptr [esp + 0x24]
+        mov edx, dword ptr [ebx + 0x1c]
+        mov dword ptr [esp + 0x9c], 0x3f800000
+        mov dword ptr [esp + 0x14], edx
+        fstp dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x14]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fld dword ptr [esp + 0x24]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        mov eax, dword ptr [ebx + 0x24]
+        mov dword ptr [esp + 0xa4], esi
+        fstp dword ptr [esp + 0xa0]
+        fld dword ptr [esp + 0x14]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        mov dword ptr [esp + 0x14], eax
+        fstp dword ptr [esp + 0xa8]
+        fstp st(0)
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x14]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fld dword ptr [esp + 0x24]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        mov ecx, dword ptr [ebx + 0x20]
+        mov dword ptr [esp + 0xb0], esi
+        fchs
+        fstp dword ptr [esp + 0xac]
+        fld dword ptr [esp + 0x14]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        mov dword ptr [esp + 0x14], ecx
+        fchs
+        fstp dword ptr [esp + 0xb4]
+        fstp st(0)
+        fld dword ptr [esp + 0x20]
+        fmul dword ptr [esp + 0x20]
+        fstp dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x14]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fld dword ptr [esp + 0x14]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        mov dword ptr [esp + 0xb8], esi
+        fld dword ptr [esp + 0x20]
+        _emit 0xd8  // FDIV ST0,ST2
+        _emit 0xf2
+        mov edx, dword ptr [ebx + 0x28]
+        fchs
+        fstp dword ptr [esp + 0xbc]
+        mov dword ptr [esp + 0x14], edx
+        fstp dword ptr [esp + 0xc0]
+        fstp st(0)
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x14]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fld dword ptr [esp + 0x14]
+        _emit 0xd8  // FDIV ST0,ST1
+        _emit 0xf1
+        mov eax, dword ptr [edi + 0x58]
+        mov dword ptr [esp + 0x1c], esi
+        and eax, 0xff
+        mov dword ptr [esp + 0xc4], esi
+        mov dword ptr [esp + 0x18], eax
+        fchs
+        fld dword ptr [esp + 0x20]
+        _emit 0xd8  // FDIV ST0,ST2
+        _emit 0xf2
+        fstp dword ptr [esp + 0xc8]
+        fstp dword ptr [esp + 0xcc]
+        fstp st(0)
+        fild qword ptr [esp + 0x18]
+        fmul dword ptr ds:[0x55c9c8]
+        fstp dword ptr [esp + 0x14]
+        mov ecx, dword ptr [esp + 0x14]
+        push ecx
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fmul dword ptr ds:[0x55c314]
+        mov eax, 0x54dd50  // __ftol
+        call eax
+        mov edx, dword ptr [edi + 0x58]
+        mov dword ptr [esp + 0x20], esi
+        shr edx, 0x8
+        and edx, 0xff
+        mov dword ptr [esp + 0x84], eax
+        mov dword ptr [esp + 0x1c], edx
+        fild qword ptr [esp + 0x1c]
+        fmul dword ptr ds:[0x55c9c8]
+        fstp dword ptr [esp + 0x18]
+        mov eax, dword ptr [esp + 0x18]
+        push eax
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fmul dword ptr ds:[0x55c314]
+        mov eax, 0x54dd50  // __ftol
+        call eax
+        mov ecx, dword ptr [esp + 0x88]
+        mov dword ptr [esp + 0x24], esi
+        shl eax, 0x8
+        or ecx, eax
+        mov dword ptr [esp + 0x88], ecx
+        mov ecx, dword ptr [edi + 0x58]
+        shr ecx, 0x10
+        and ecx, 0xff
+        mov dword ptr [esp + 0x20], ecx
+        fild qword ptr [esp + 0x20]
+        fmul dword ptr ds:[0x55c9c8]
+        fstp dword ptr [esp + 0x1c]
+        mov edx, dword ptr [esp + 0x1c]
+        push edx
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fmul dword ptr ds:[0x55c314]
+        mov eax, 0x54dd50  // __ftol
+        call eax
+        mov esi, dword ptr [esp + 0x8c]
+        shl eax, 0x10
+        or esi, eax
+        lea eax, [esp + 0x34]
+        push eax
+        push edi
+        mov dword ptr [esp + 0x94], esi
+        call dword ptr [ebp + 0x74]
+        add esp, 0x18
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0xec
+        ret
+    }
+}
+RE_HOOK(0x534d80, view_driver_call_74_534d80, "81 ec ec 00 00 00 53 55 56 57");
+
+// Benannten Knoten aus der INI-Datei (Pfad über 0x533c60 aus dir) laden: Abschnitte nach Format 0x560c3c (0, 1, ...), Schlüssel
+// 0x560c38 mit Name in Anführungszeichen und zwei Zahlen; beim Abschnitt mit diesem Namen == name (ohne Groß/Klein) Knoten über
+// 0x539e00 anlegen und je Schlüssel nach Format 0x5ad028 (0, 1, ...) einen Unterknoten (0x539e90) mit 12 Zahlen (+0x08..+0x2c,
+// zwei Werte ungenutzt, +0x30 = 0) und bei with_text == 1 dem Text nach +0x34. Arbeitsverzeichnis wird gesetzt und
+// wiederhergestellt. Rückgabe: der Knoten, sonst 0.
+// FUNCTION: STTA 0x53a460
+void* __cdecl named_node_load_ini_53a460(const char* dir, const char* name, int with_text) {
+    char ini[0x105] = {};
+    char sect[0x104];
+    char key[0x64];
+    char line[0x400];
+    char nm[0x400];
+    char text[0x400];
+    working_dir_copy_533c60(ini, nullptr, static_cast<int>(reinterpret_cast<uintptr_t>(dir)));
+    copy_working_dir_533cd0();
+    set_working_directory(dir);
+    const char* const def = str_w161(0x5b188c);
+    int i = 0;
+    crt_sprintf(sect, str_w161(0x560c3c), 0);
+    void* node = nullptr;
+    if (get_private_profile_string_a(sect, str_w161(0x560c38), def, line, 0x400, ini)) {
+        for (;;) {
+            int a = 0;
+            int b = 0;
+            if (crt_sscanf_54d6d9(line, str_w161(0x560c28), nm, &a, &b) != 3) break;
+            if (strcmpi_crt(name, nm) == 0) {
+                node = named_node_add_539e00(nullptr, nm, a, b);
+                if (node) {
+                    int j = 0;
+                    crt_sprintf(key, str_w161(0x5ad028), 0);
+                    if (get_private_profile_string_a(sect, key, def, line, 0x400, ini)) {
+                        for (;;) {
+                            int v[12] = {};
+                            if (crt_sscanf_54d6d9(line, str_w161(0x5acffc), text, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6],
+                                                  &v[7], &v[8], &v[9], &v[10], &v[11]) != 13)
+                                break;
+                            const int len = with_text == 1 ? static_cast<int>(strlen(text)) : 0;
+                            uint8_t* const n = static_cast<uint8_t*>(list_58_new_node_539e90(node, len));
+                            if (n) {
+                                at<int>(n, 0x08) = v[1];
+                                at<int>(n, 0x0c) = v[2];
+                                at<int>(n, 0x10) = v[3];
+                                at<int>(n, 0x14) = v[4];
+                                at<int>(n, 0x18) = v[5];
+                                at<int>(n, 0x20) = v[8];
+                                at<int>(n, 0x24) = v[9];
+                                at<int>(n, 0x28) = v[10];
+                                at<int>(n, 0x2c) = v[11];
+                                at<int>(n, 0x1c) = v[0];
+                                at<int>(n, 0x30) = 0;
+                                if (with_text == 1) strcpy(reinterpret_cast<char*>(n + 0x34), text);
+                            }
+                            ++j;
+                            crt_sprintf(key, str_w161(0x5ad028), j);
+                            if (!get_private_profile_string_a(sect, key, def, line, 0x400, ini)) break;
+                        }
+                    }
+                }
+                break;
+            }
+            ++i;
+            crt_sprintf(sect, str_w161(0x560c3c), i);
+            if (!get_private_profile_string_a(sect, str_w161(0x560c38), def, line, 0x400, ini)) break;
+        }
+    }
+    workdir_restore();
+    return node;
+}
+RE_HOOK(0x53a460, named_node_load_ini_53a460, "81 ec 2c 07 00 00 53 55 56");
+
+// Bild e (Breite +0x14, Höhe +0x18, Texturbereich +0x20..+0x2c) um pos zentriert (plus view +0x20/+0x10 und +0x24/+0x14), mit
+// scale[0]/scale[1] skaliert, am Rechteck clip (x0, y0, x1, y1) beschneiden (Texturkoordinaten anteilig, ohne Teilung bei
+// Breite/Höhe 0) und als Viereck (4 Ecken, Farbe a4, a5, e+0x30) über die Treiberfunktion +0xec von view+0x50 abgeben. Liegt das
+// Bild ganz außerhalb (Vergleiche wie im Original, NaN zählt als innen), passiert nichts. 1:1 aus dem Maschinencode, weil die
+// Vergleiche die ungerundeten x87-Zwischenwerte nutzen.
+// FUNCTION: STTA 0x53b920
+__declspec(naked) int __cdecl sprite_quad_clipped_xy_scaled_53b920(void*, void*, const float*, u32, u32, const float*, const float*) {
+    __asm {
+        sub esp, 0xa0
+        mov ecx, dword ptr [esp + 0xa8]
+        push esi
+        mov esi, dword ptr [esp + 0xa8]
+        push edi
+        mov eax, dword ptr [ecx + 0x14]
+        mov edi, dword ptr [esp + 0xb4]
+        mov dword ptr [esp + 0x14], eax
+        cdq
+        sub eax, edx
+        sar eax, 1
+        mov dword ptr [esp + 0x8], eax
+        mov eax, dword ptr [ecx + 0x18]
+        fild dword ptr [esp + 0x8]
+        mov dword ptr [esp + 0x20], eax
+        cdq
+        fsubr dword ptr [edi]
+        sub eax, edx
+        mov edx, dword ptr [ecx + 0x24]
+        sar eax, 1
+        fadd dword ptr [esi + 0x20]
+        mov dword ptr [esp + 0x8], eax
+        mov eax, dword ptr [esp + 0xc0]
+        mov dword ptr [esp + 0x28], edx
+        mov edx, dword ptr [esp + 0xc4]
+        fadd dword ptr [esi + 0x10]
+        fstp dword ptr [esp + 0x18]
+        fild dword ptr [esp + 0x8]
+        fsubr dword ptr [edi + 0x4]
+        fadd dword ptr [esi + 0x24]
+        fadd dword ptr [esi + 0x14]
+        fstp dword ptr [esp + 0x1c]
+        fild dword ptr [esp + 0x14]
+        fmul dword ptr [eax]
+        fstp dword ptr [esp + 0xc]
+        fild dword ptr [esp + 0x20]
+        fmul dword ptr [eax + 0x4]
+        fstp dword ptr [esp + 0x10]
+        fld dword ptr [ecx + 0x28]
+        fmul dword ptr [eax]
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [ecx + 0x2c]
+        fmul dword ptr [eax + 0x4]
+        mov eax, dword ptr [ecx + 0x20]
+        mov dword ptr [esp + 0x34], eax
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [esp + 0x14]
+        fadd dword ptr [ecx + 0x20]
+        fstp dword ptr [esp + 0x8]
+        fld dword ptr [esp + 0x2c]
+        fadd dword ptr [ecx + 0x24]
+        fstp dword ptr [esp + 0x30]
+        fld dword ptr [esp + 0x18]
+        fcomp dword ptr [edx + 0x8]
+        fnstsw ax
+        test ah, 0x41
+        jz done
+        fld dword ptr [esp + 0xc]
+        fadd dword ptr [esp + 0x18]
+        fst dword ptr [esp + 0x24]
+        fcomp dword ptr [edx]
+        fnstsw ax
+        test ah, 0x1
+        jnz done
+        fld dword ptr [esp + 0x1c]
+        fcomp dword ptr [edx + 0xc]
+        fnstsw ax
+        test ah, 0x41
+        jz done
+        fld dword ptr [esp + 0x10]
+        fadd dword ptr [esp + 0x1c]
+        fst dword ptr [esp + 0x20]
+        fcomp dword ptr [edx + 0x4]
+        fnstsw ax
+        test ah, 0x1
+        jnz done
+        fld dword ptr [esp + 0x18]
+        fcomp dword ptr [edx]
+        fnstsw ax
+        test ah, 0x1
+        jz left_inside
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x40
+        jz left_cut
+        mov eax, dword ptr [esp + 0x34]
+        mov dword ptr [esp + 0x4c], eax
+        mov eax, dword ptr [edx]
+        jmp left_done
+    left_cut:
+        fld dword ptr [edx]
+        fsub dword ptr [esp + 0x18]
+        mov eax, dword ptr [edx]
+        fmul dword ptr [esp + 0x14]
+        fdiv dword ptr [esp + 0xc]
+        fadd dword ptr [esp + 0x34]
+        fstp dword ptr [esp + 0x4c]
+        jmp left_done
+    left_inside:
+        mov eax, dword ptr [esp + 0x34]
+        mov dword ptr [esp + 0x4c], eax
+        mov eax, dword ptr [esp + 0x18]
+    left_done:
+        fld dword ptr [esp + 0x1c]
+        fcomp dword ptr [edx + 0x4]
+        mov dword ptr [esp + 0x40], eax
+        fnstsw ax
+        test ah, 0x1
+        jz top_inside
+        fld dword ptr [esp + 0x10]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x40
+        jz top_cut
+        fld dword ptr [esp + 0x28]
+        mov eax, dword ptr [edx + 0x4]
+        fst dword ptr [esp + 0x50]
+        jmp top_done
+    top_cut:
+        fld dword ptr [edx + 0x4]
+        fsub dword ptr [esp + 0x1c]
+        mov eax, dword ptr [edx + 0x4]
+        fmul dword ptr [esp + 0x2c]
+        fdiv dword ptr [esp + 0x10]
+        fadd dword ptr [esp + 0x28]
+        fst dword ptr [esp + 0x50]
+        jmp top_done
+    top_inside:
+        fld dword ptr [esp + 0x28]
+        mov eax, dword ptr [esp + 0x1c]
+        fst dword ptr [esp + 0x50]
+    top_done:
+        fld dword ptr [esp + 0x20]
+        fcomp dword ptr [edx + 0xc]
+        mov dword ptr [esp + 0x44], eax
+        mov eax, dword ptr [esp + 0xb8]
+        mov dword ptr [esp + 0x48], eax
+        mov eax, dword ptr [esp + 0x4c]
+        mov edi, dword ptr [esp + 0xbc]
+        mov dword ptr [esp + 0x68], eax
+        mov eax, dword ptr [esp + 0x40]
+        mov dword ptr [esp + 0x3c], edi
+        mov dword ptr [esp + 0x5c], eax
+        fnstsw ax
+        test ah, 0x41
+        jnz bottom_inside
+        fld dword ptr [esp + 0x10]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x40
+        jz bottom_cut
+        fld dword ptr [esp + 0x30]
+        mov eax, dword ptr [edx + 0xc]
+        fst dword ptr [esp + 0x6c]
+        jmp bottom_done
+    bottom_cut:
+        fld dword ptr [esp + 0x20]
+        fsub dword ptr [edx + 0xc]
+        mov eax, dword ptr [edx + 0xc]
+        fmul dword ptr [esp + 0x2c]
+        fdiv dword ptr [esp + 0x10]
+        fsubr dword ptr [esp + 0x30]
+        fst dword ptr [esp + 0x6c]
+        jmp bottom_done
+    bottom_inside:
+        fld dword ptr [esp + 0x30]
+        mov eax, dword ptr [esp + 0x20]
+        fst dword ptr [esp + 0x6c]
+    bottom_done:
+        fld dword ptr [esp + 0x24]
+        fcomp dword ptr [edx + 0x8]
+        mov dword ptr [esp + 0x60], eax
+        mov eax, dword ptr [esp + 0xb8]
+        mov dword ptr [esp + 0x64], eax
+        mov dword ptr [esp + 0x58], edi
+        fnstsw ax
+        test ah, 0x41
+        jnz right_inside
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x40
+        jz right_cut
+        fld dword ptr [esp + 0x8]
+        mov edx, dword ptr [edx + 0x8]
+        fst dword ptr [esp + 0x84]
+        mov dword ptr [esp + 0x78], edx
+        jmp right_done
+    right_cut:
+        fld dword ptr [esp + 0x24]
+        fsub dword ptr [edx + 0x8]
+        mov edx, dword ptr [edx + 0x8]
+        mov dword ptr [esp + 0x78], edx
+        fmul dword ptr [esp + 0x14]
+        fdiv dword ptr [esp + 0xc]
+        fsubr dword ptr [esp + 0x8]
+        fst dword ptr [esp + 0x84]
+        jmp right_done
+    right_inside:
+        fld dword ptr [esp + 0x8]
+        mov eax, dword ptr [esp + 0x24]
+        fst dword ptr [esp + 0x84]
+        mov dword ptr [esp + 0x78], eax
+    right_done:
+        mov edx, dword ptr [esp + 0x60]
+        mov eax, dword ptr [esp + 0xb8]
+        mov esi, dword ptr [esi + 0x50]
+        mov dword ptr [esp + 0x7c], edx
+        mov edx, dword ptr [esp + 0x78]
+        mov dword ptr [esp + 0x80], eax
+        mov eax, dword ptr [esp + 0x44]
+        mov dword ptr [esp + 0x94], edx
+        mov edx, dword ptr [esp + 0xb8]
+        mov dword ptr [esp + 0x74], edi
+        fxch st(1)
+        fstp dword ptr [esp + 0x88]
+        mov dword ptr [esp + 0x98], eax
+        mov dword ptr [esp + 0x9c], edx
+        fstp dword ptr [esp + 0xa0]
+        mov dword ptr [esp + 0x90], edi
+        fstp dword ptr [esp + 0xa4]
+        mov eax, dword ptr [esi + 0x74]
+        mov edx, dword ptr [eax + 0x8]
+        mov eax, dword ptr [ecx + 0x30]
+        push eax
+        push 0x1
+        lea ecx, [esp + 0x40]
+        push 0x4
+        push ecx
+        push esi
+        call dword ptr [edx + 0xec]
+        add esp, 0x14
+    done:
+        pop edi
+        pop esi
+        add esp, 0xa0
+        ret
+    }
+}
+RE_HOOK(0x53b920, sprite_quad_clipped_xy_scaled_53b920, "81 ec a0 00 00 00");
+
+// Spur eines Teils (bone[0]) zur Zeit der beiden Kanäle bone[1]/bone[2] (obj+0xe0, je 0x14 Byte, aktiv mit Bit 0 von +0x10,
+// Zeit +8) abtasten: Schlüsselindex bone[3]/bone[4] nachführen, Position zwischen zwei Schlüsseln linear (mal Maßstab der
+// Objektart +0x58) nach bone+0x1c, Drehung über quat_nlerp_53cde0 nach bone+0x28 (bone+0x38 bekommt dabei das Wort 0x03f80000
+// wie im Original), vor dem ersten bzw. ab dem letzten Schlüssel dessen Werte (bone+0x38 = 1.0). Mit add: Versatz addieren,
+// Drehung mal add+0xc, bone+0x38 mal add+0x1c. Mit override: 8 Wörter nach bone+0x1c kopieren. Teile mit Bit 1 im Eintrag
+// (+0x28, je 0x7c Byte) bleiben unverändert. Rückgabe wie EAX im Original.
+// FUNCTION: STTA 0x53f5d0
+int __cdecl anim_track_sample_53f5d0(uint8_t* obj, u32* bone, const float* add, const u32* override_) {
+    uint8_t* const type = g_spw_types + at<int>(obj, 0x14) * 0x60;
+    const float scale = at<float>(type, 0x58);
+    uint8_t* const parts = at<uint8_t*>(at<uint8_t*>(type, 0x28), 0xc);
+    if (parts[bone[0] * 0x7c + 0x28] & 2) return static_cast<int>(bone[0]);
+    if (override_) {
+        memcpy(bone + 7, override_, 0x20);
+        return static_cast<int>(bone[0]);
+    }
+    u32 last = 0xffffffff;
+    float* const pos = reinterpret_cast<float*>(bone + 7);
+    float* const rot = reinterpret_cast<float*>(bone + 10);
+    for (u32 k = 0; k < 2; ++k) {
+        const u32 idx = k == 0 ? bone[1] : bone[2];
+        u32* const cur = k == 0 ? bone + 3 : bone + 4;
+        if (idx == 0xffffffff || idx == last) continue;
+        uint8_t* const ch = at<uint8_t*>(obj, 0xe0) + idx * 0x14;
+        if (!(ch[0x10] & 1)) continue;
+        const float time = at<float>(ch, 8);
+        u32* const track = reinterpret_cast<u32*>(at<uint8_t*>(*at<uint8_t**>(ch, 4), 0x20) + bone[0] * 8);
+        if (*cur >= track[0]) *cur = 0;
+        last = idx;
+        const u32 last_key = track[0] - 1;
+        const u32* const keys = reinterpret_cast<const u32*>(static_cast<uintptr_t>(track[1]));
+        if (!keys) continue;
+        const float* rk = rot_key_w161(keys[*cur]);
+        const float* pk = pos_key_w161(keys[*cur]);
+        if (!(time >= rk[4])) {
+            *cur = 0;
+            rk = rot_key_w161(keys[0]);
+            pk = pos_key_w161(keys[0]);
+        }
+        const u32 count = track[0];
+        if (count < 2) {
+            if (count == 0) continue;
+        } else {
+            const float* const rl = rot_key_w161(keys[last_key]);
+            const float* const pl = pos_key_w161(keys[last_key]);
+            if (time >= rl[4]) {
+                *cur = last_key;
+                rk = rl;
+                pk = pl;
+            } else {
+                const float* rn = rot_key_w161(keys[*cur + 1]);
+                const float* pn = pos_key_w161(keys[*cur + 1]);
+                while (time >= rn[4]) {
+                    ++*cur;
+                    pk = pn;
+                    rk = rn;
+                    rn = rot_key_w161(keys[*cur + 1]);
+                    pn = pos_key_w161(keys[*cur + 1]);
+                }
+                const float t = x87_sub_mul_w161(time, rk[4], rk[5]);
+                bone[14] = 0x03f80000;
+                pos[2] = x87_lerp_scale_w161(pk[2], pn[2], t, scale);
+                pos[1] = x87_lerp_scale_w161(pk[1], pn[1], t, scale);
+                pos[0] = x87_lerp_scale_w161(pk[0], pn[0], t, scale);
+                quat_nlerp_53cde0(rk, const_cast<float*>(rn), rot, t);
+                continue;
+            }
+        }
+        memcpy(rot, rk, 0x10);
+        pos[0] = scale * pk[0];
+        pos[1] = scale * pk[1];
+        bone[14] = 0x3f800000;
+        pos[2] = scale * pk[2];
+    }
+    if (!add) return 2;
+    pos[0] = pos[0] + add[0];
+    pos[1] = add[1] + pos[1];
+    pos[2] = add[2] + pos[2];
+    quat_mul_53cef0(rot, add + 3, rot);
+    reinterpret_cast<float*>(bone)[14] = add[7] * reinterpret_cast<float*>(bone)[14];
+    return static_cast<int>(reinterpret_cast<uintptr_t>(rot));  // EAX bleibt bone+0x28 (quat_mul_53cef0 lässt EAX unberührt)
+}
+RE_HOOK(0x53f5d0, anim_track_sample_53f5d0, "55 8b ec 83 ec 24 8b 45 08");

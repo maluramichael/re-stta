@@ -3847,3 +3847,494 @@ int __cdecl bounce_step_42fe10(void* p) {
     return reinterpret_cast<int>(static_cast<uint8_t*>(p) + 0x20);
 }
 RE_HOOK(0x42fe10, bounce_step_42fe10, "83 ec 44 56 8b 74 24 4c 57");
+
+// ---- Paket w16_0
+namespace {
+auto* const id_in_set_41f960 = re::orig<int __cdecl(int)>(0x41f960);
+auto* const id_in_set_41f9b0 = re::orig<int __cdecl(int)>(0x41f9b0);
+auto* const id_in_set_41fb40 = re::orig<int __cdecl(int)>(0x41fb40);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const icon_add_496d70 = re::orig<void* __cdecl(const char*, uint32_t)>(0x496d70);
+auto* const dispatch_13c_field10_49b8f0 = re::orig<int __cdecl(int, int*)>(0x49b8f0);
+auto* const spw_set_slot_speed = re::orig<int __cdecl(void*, uint32_t, float)>(0x540300);
+auto* const list_init = re::orig<void* __cdecl(void*)>(0x53bf30);
+auto* const object_sample_rgb_4970c0 = re::orig<int __cdecl(void*)>(0x4970c0);
+auto* const rzone_table_update_4f2b10 = re::orig<void __cdecl(void*, void*, int)>(0x4f2b10);
+const float& g_float_55c354 = re::global<const float>(0x55c354);
+const float& g_float_55c370 = re::global<const float>(0x55c370);
+const float& g_float_55c448 = re::global<const float>(0x55c448);
+const float& g_float_55c44c = re::global<const float>(0x55c44c);
+const float& g_float_55c450 = re::global<const float>(0x55c450);
+const float& g_float_55c454 = re::global<const float>(0x55c454);
+const float& g_float_55c458 = re::global<const float>(0x55c458);
+const float& g_float_55c45c = re::global<const float>(0x55c45c);
+uint8_t* unit_of_p(void* p) { return static_cast<uint8_t*>(as_ptr(at<int>(p, 0))); }
+
+// Eckpunkt für die Zeichenfunktion +0xf0 bzw. 0x53e340 (28 Byte): Wort 0, Farbe, Position, Texturkoordinaten.
+struct QuadVertex {
+    uint32_t w0;
+    uint32_t color;
+    float pos[3];
+    float s;
+    float t;
+};
+}  // namespace
+
+// Nächstes Ziel für p (*p = Einheit) aus deren Liste (+0xf0, Zahl +0xf4): Maske +0x14 passt zu +0x18 des Objekts von
+// Meldung 0x123, Typ +0x1c unter 0x1d oder über 0x1e außer 0x2d, 0x21c meldet 0, nicht ausgeschlossen (0x423720 bei
+// Modus p+0x64 & 3 <= 1, 0x4a5730) und innerhalb Reichweite (+0x88 mal Faktor aus Meldung 0x250, im Quadrat). Das bisherige
+// Ziel (Id p+4) wird sofort genommen, wenn erlaubt (0x429d40) und Modus 3 oder p+0x84 > 0, sonst das nächste erlaubte.
+// Bei Zielwechsel Ort über 0x42d480 neu bestimmen. Ohne Ziel p+4 = 0 und p+0x84 = -1. *out_dist = Abstand im Quadrat
+// (1e17 ohne Ziel), *out_flag aus 0x4235f0. Rückgabe: das Zielobjekt oder 0. Vergleiche mit NaN-Verhalten des Originals.
+// FUNCTION: STTA 0x423260
+int __cdecl target_find_nearest_423260(void* p, float* out_dist, int* out_flag) {
+    void* const first = list_first(unit_of_p(p) + 0xd0);
+    int type = 0;
+    if (first) {
+        type = at<int>(first, 0x1c);
+        if (type == 0xc2) type = input_dispatch(at<int>(first, 0xcc), 0x426, nullptr, nullptr);
+    }
+    int mode_ok = (at<uint32_t>(p, 0x64) & 3) == 3 ? 1 : 0;
+    if (at<float>(p, 0x84) > g_volume_min) mode_ok = 1;
+    float best_d = std::bit_cast<float>(0x5bb1a2bcu);  // 1e17
+    uint8_t* best = nullptr;
+    int self_seen = 0;
+    void* const q = as_ptr(input_dispatch(global_5b7ec4_get(), 0x123, as_ptr(at<int>(unit_of_p(p), 0x14)), nullptr));
+    uint8_t* u = unit_of_p(p);
+    for (uint32_t i = 0; i < at<uint32_t>(u, 0xf4); ++i, u = unit_of_p(p)) {
+        uint8_t* o = at<uint8_t**>(u, 0xf0)[i];
+        if (!(at<uint32_t>(q, 0x18) & at<uint32_t>(o, 0x14))) continue;
+        const uint32_t ot = at<uint32_t>(o, 0x1c);
+        if (ot >= 0x1d && (ot <= 0x1e || ot == 0x2d)) continue;
+        if (input_dispatch(at<int>(o, 0xcc), 0x21c, nullptr, nullptr)) continue;
+        int excluded = 0;
+        if ((at<uint32_t>(p, 0x64) & 3) <= 1 && !field1c_not_10_1b(at<uint8_t**>(unit_of_p(p), 0xf0)[i])) excluded = 1;
+        if (is_33_36_or_39_3b_4a5730(at<int>(at<uint8_t**>(unit_of_p(p), 0xf0)[i], 0x1c))) excluded = 1;
+        const int allowed = cmd_allowed_for_type_429d40(type, at<int>(p, 0), at<uint8_t**>(unit_of_p(p), 0xf0)[i]);
+        uint8_t* const uu = unit_of_p(p);
+        const float range = at<float>(uu, 0x88);
+        o = at<uint8_t**>(uu, 0xf0)[i];
+        const float dx = at<float>(o, 0x20) - at<float>(uu, 0x20);
+        const float dy = at<float>(o, 0x24) - at<float>(uu, 0x24);
+        const float dz = at<float>(o, 0x28) - at<float>(uu, 0x28);
+        const float d2 = dz * dz + dy * dy + dx * dx;
+        const float* const factor = static_cast<const float*>(as_ptr(input_dispatch(at<int>(o, 0xcc), 0x250, nullptr, nullptr)));
+        const float r = range * *factor;
+        // FCOMPP, TEST AH,1: kleiner oder NaN gilt als in Reichweite.
+        if (d2 >= r * r || excluded) continue;
+        o = at<uint8_t**>(unit_of_p(p), 0xf0)[i];
+        if (at<int>(o, 0x10) == at<int>(p, 4)) {
+            self_seen = 1;
+            if (allowed && mode_ok == 1) {
+                best_d = d2;
+                best = at<uint8_t**>(unit_of_p(p), 0xf0)[i];
+                break;
+            }
+        }
+        if (!(d2 >= best_d) && allowed) {
+            best = o;
+            best_d = d2;
+        }
+    }
+    auto drop_selection = [p] {
+        if (at<uint32_t>(p, 0x2c) & 0x100) {
+            list_select_entry_423930(p, at<int>(p, 0x24), 0);
+            at<uint32_t>(p, 0x2c) &= ~0x100u;
+        }
+    };
+    if (best) {
+        at<int>(p, 0xc0) = 0;
+        if (at<int>(p, 4) != at<int>(best, 0x10)) {
+            float pos[3];
+            uint32_t dir[3];
+            if (first) {
+                locator_pos_dir_get_423de0(first, reinterpret_cast<uint32_t*>(pos), dir);
+            } else {
+                uint8_t* const un = unit_of_p(p);
+                pos[0] = at<float>(un, 0x20);
+                pos[1] = at<float>(un, 0x24);
+                pos[2] = at<float>(un, 0x28);
+                pos[2] = pos[2] + g_float_one;
+            }
+            locator_find_or_default_42d480(best, reinterpret_cast<int>(pos), &at<int>(p, 0xc), &at<uint32_t>(p, 0x14), nullptr);
+            drop_selection();
+        }
+        at<int>(p, 4) = at<int>(best, 0x10);
+        if (!mode_ok) at<uint32_t>(p, 0x84) = 0x3ecccccd;
+        if (out_flag)
+            *out_flag = range_flag_update_4235f0(p, nullptr, reinterpret_cast<int>(best), 1, reinterpret_cast<int>(&at<int>(p, 0xc)), 0);
+    } else {
+        if (at<uint32_t>(p, 0x28) & 0x1000000) at<uint32_t>(p, 0x28) &= ~0x1000000u;
+        at<int>(p, 4) = 0;
+        at<uint32_t>(p, 0x84) = 0xbf800000;
+        if (out_flag) *out_flag = 0;
+        drop_selection();
+    }
+    if (!self_seen) at<int>(p, 0x6c) = 0;
+    if (out_dist) *out_dist = best_d;
+    return reinterpret_cast<int>(best);
+}
+RE_HOOK(0x423260, target_find_nearest_423260, "83 ec 38 53 55 56 8b 74 24 48");
+
+// Befehlsschritt gegen ein Ziel: Ort und Richtung vom ersten Eintrag der Liste +0xd0 (0x423de0), Zielpunkt über 0x42d5d0,
+// Drehen über 0x4240b0 / 0x423eb0, dann Meldung 0x23b an den Eintrag; deren Bits steuern Anhalten (4), Rückgabe 3 (8),
+// Bewegungsrichtung (2, Rückgabe 4) oder Weiterschalten (1, Rückgabe 1). Ohne Freigabe 0x42e340 oder bei Bit 0x10: 2, wenn
+// 0x423a40 nichts liefert, sonst 0. Rückgabe 1 auch, wenn 0x42cfa0 greift und der letzte Befehl nicht Typ 1 ist.
+// FUNCTION: STTA 0x4241d0
+int __cdecl cmd_target_step_4241d0(int a0, void* p, void* target, int* arg3, int arg4) {
+    int turned = 0;
+    uint8_t* const cmd = static_cast<uint8_t*>(as_ptr(list_last_or_dispatch_12a_49ae40(at<int>(p, 0))));
+    void* const q = as_ptr(input_dispatch(at<int>(unit_of_p(p), 0xcc), 0x216, nullptr, nullptr));
+    void* const first = list_first(unit_of_p(p) + 0xd0);
+    if (!first) return 0;
+    int type = at<int>(first, 0x1c);
+    if (type == 0xc2) type = input_dispatch(at<int>(first, 0xcc), 0x426, nullptr, nullptr);
+    select_entry_c8_42b3a0(p);
+    float loc_pos[3];
+    float loc_dir[3];
+    const int loc = locator_pos_dir_get_423de0(first, reinterpret_cast<uint32_t*>(loc_pos), reinterpret_cast<uint32_t*>(loc_dir));
+    if (at<uint8_t>(send_122_49ab00(), 0x80) & 8)
+        draw_dir_line_427740(&at<float>(unit_of_p(p), 0x20), &at<float>(at<void*>(unit_of_p(p), 0xc4), 0x54), at<float>(first, 0x88));
+    if (first_entry_type_in_set_42cfa0(unit_of_p(p)) && at<int>(cmd, 8) != 1) {
+        if ((at<uint32_t>(p, 0x64) & 3) == 3) select_best_entry_42b8b0(p);
+        return 1;
+    }
+    if (!cmd_allowed_for_type_429d40(static_cast<uint32_t>(type), at<int>(p, 0), target)) return 0;
+    float goal[3] = {};
+    uint32_t angles[3] = {};
+    float turn_dir[3] = {};
+    const float loc_f = std::bit_cast<float>(loc);  // 0x423eb0 erhält den Rückgabewert von 0x423de0 als viertes Wort
+    locator_resolve_checked_42d5d0(target, arg3, reinterpret_cast<uint32_t*>(goal), nullptr);
+    int r = turn_step_vec_4240b0(p, q, goal, angles, loc, loc_pos, loc_dir);
+    if (r == 0 && at<int>(p, 0x3c) != 5) {
+        turn_toward_point_423eb0(p, q, goal, loc_f, loc_pos, loc_dir, &turned, turn_dir);
+        r = turn_step_vec_4240b0(p, q, goal, angles, loc, loc_pos, loc_dir);
+    }
+    auto start_move = [&] {
+        turn_toward_point_423eb0(p, q, goal, loc_f, loc_pos, loc_dir, nullptr, nullptr);
+        at<int>(p, 0x38) = 0x1c;
+        at<int>(p, 0xc0) = 0;
+        at<int>(p, 0x80) = 0;
+        at<int>(p, 0x48) = 0;
+        at<int>(p, 0x50) = 0;
+        fn_4213a0(a0, reinterpret_cast<int>(q), p);
+    };
+    if (arg4) {
+        start_move();
+    } else if (at<int>(p, 0x3c) == 5) {
+        at<int>(q, 0x114) = 0;
+        at<int>(q, 0x11c) = 0;
+    }
+    const uint32_t flags = static_cast<uint32_t>(input_dispatch(at<int>(first, 0xcc), 0x23b, target, as_ptr(*arg3)));
+    const uint32_t stop = flags & 8;
+    if (!stop && turned) input_dispatch(at<int>(unit_of_p(p), 0xc8), 0x13, nullptr, turn_dir);
+    if (!(flags & 0x10) && dispatch_248_42e340(at<int>(p, 0))) {
+        if (flags & 4) {
+            if (at<int>(p, 0xe4) != 0) return 0;
+            if (at<uint8_t>(p, 0x28) & 0x10) return 0;
+            if (at<int>(cmd, 8) == 0xb) return 0;
+            if ((at<uint32_t>(p, 0x64) & 3) != 3) return 0;
+            input_dispatch(at<int>(unit_of_p(p), 0xc8), 0x15, goal, nullptr);
+            at<int>(p, 0x38) = 5;
+            at<int>(p, 0x3c) = 5;
+            at<int>(p, 0xc0) = 0;
+            at<int>(p, 0xc4) = 0;
+            return 0;
+        }
+        if (stop) return 3;
+        if (flags & 2) {
+            if (at<int>(cmd, 8) != 0xb) move_dir_set_424bf0(p, goal);
+            return 4;
+        }
+        if (!(flags & 1) || r == 0) return 0;
+        start_move();
+        at<uint32_t>(p, 0x2c) |= 1;
+        if (!dispatch_248_42e340(at<int>(p, 0))) list_select_next_423a40(p);
+        input_dispatch_21e_42bec0(p);
+        return 1;
+    }
+    return list_select_next_423a40(p) ? 0 : 2;
+}
+RE_HOOK(0x4241d0, cmd_target_step_4241d0, "83 ec 44 53 55 56 8b 74 24 58");
+
+// Auf ein Ziel drehen (Punkt aus Meldung 0x24d des Ziels oder point): 0x4240b0 / 0x423eb0 wie bei 0x4241d0, Richtung über
+// 0x422fa0. Ist das Drehen nicht fertig und 0x41fc40 meldet 0, nur Blickrichtung 0x1f setzen und 0 zurückgeben. Sonst
+// Meldung 0x23b (Daten: Id, Mündungspunkt aus Kindknoten 0x5631b4 oder 0x5631b0/0x560a78 je nach Typ, Zielpunkt, Richtung
+// der Mündung) an das Objekt aus Meldung 0x113 (Typ 0xc5); Rückgabe 1.
+// FUNCTION: STTA 0x424590
+int __cdecl turn_to_target_send_23b_424590(int, void* p, void* target, const float* point) {
+    int turned = 0;
+    void* const q = as_ptr(input_dispatch(at<int>(unit_of_p(p), 0xcc), 0x216, nullptr, nullptr));
+    const int qi = reinterpret_cast<int>(q);
+    float goal[3];
+    if (!target) {
+        goal[0] = point[0];
+        goal[1] = point[1];
+        goal[2] = point[2];
+    } else {
+        input_dispatch(at<int>(target, 0xcc), 0x24d, goal, nullptr);
+    }
+    uint32_t angles[3] = {};
+    float turn_dir[3] = {};
+    float v[3] = {};
+    int r = turn_step_vec_4240b0(p, q, goal, angles, 0, nullptr, nullptr);
+    if (r == 0 && at<int>(p, 0x3c) != 5) {
+        turn_toward_point_423eb0(p, q, goal, 0.0f, nullptr, nullptr, &turned, turn_dir);
+        if (turned) input_dispatch(at<int>(unit_of_p(p), 0xc8), 0x13, nullptr, turn_dir);
+        uint8_t* const u = unit_of_p(p);
+        v[0] = goal[0] - at<float>(u, 0x20);
+        v[1] = goal[1] - at<float>(u, 0x24);
+        v[2] = goal[2] - at<float>(u, 0x28);
+        input_dispatch(at<int>(u, 0xc8), 0x1f, v, nullptr);
+        r = turn_step_vec_4240b0(p, q, goal, angles, 0, nullptr, nullptr);
+    }
+    dir_from_angles_422fa0(qi, &at<float>(at<void*>(unit_of_p(p), 0xc4), 0x54), v, reinterpret_cast<float*>(angles));
+    if (r != 1 && !field3c_in_10_14(p)) {
+        uint8_t* const u = unit_of_p(p);
+        v[0] = goal[0] - at<float>(u, 0x20);
+        v[1] = goal[1] - at<float>(u, 0x24);
+        v[2] = goal[2] - at<float>(u, 0x28);
+        input_dispatch(at<int>(u, 0xc8), 0x1f, v, nullptr);
+        return 0;
+    }
+    uint32_t m[16] = {};
+    int has_muzzle = 0;
+    const float x_axis[3] = {1.0f, 0.0f, 0.0f};
+    m[14] = 6;
+    float mat[16] = {};  // im Original ungesetzt, wenn keiner der beiden Typen passt
+    int scratch = 0;
+    float muzzle[3] = {};
+    if (id_in_set_41f960(at<int>(unit_of_p(p), 0x1c))) {
+        if (spw_find_named_child_then_541430_541a60(qi, game_str(0x5631b4), mat, &scratch)) {
+            muzzle[0] = mat[12];
+            muzzle[1] = mat[13];
+            muzzle[2] = mat[14];
+            has_muzzle = 1;
+        }
+        if (!spw_find_named_child_then_541430_541a60(qi, game_str(0x5631b0), mat, &scratch)) return 1;
+        m[14] = 10;
+    } else if (id_in_set_41f9b0(at<int>(unit_of_p(p), 0x1c))) {
+        if (!spw_find_named_child_then_541430_541a60(qi, game_str(0x560a78), mat, &scratch)) return 1;
+    }
+    uint8_t* const u = unit_of_p(p);
+    m[9] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(u));
+    m[1] = at<uint32_t>(u, 0x14);
+    m[10] = 1;
+    m[8] = 0;
+    m[0] = 0xc5;
+    void* const obj = as_ptr(dispatch_113_49ade0(reinterpret_cast<int>(m), 0));
+    if (!obj) return 1;
+    // Meldungsdaten (80 Byte): Id, Mündung vorhanden, Zielpunkt, Ort der Mündung, deren x-Achse, Wörter 11 bis 16 im
+    // Original ungesetzt, Mündungspunkt aus 0x5631b4.
+    uint32_t s[20] = {};
+    float* const sf = reinterpret_cast<float*>(s);
+    sf[5] = mat[12];
+    sf[6] = mat[13];
+    sf[7] = mat[14];
+    vec3_transform(mat, x_axis, sf + 8);
+    sf[8] = sf[8] - sf[5];
+    sf[2] = goal[0];
+    sf[3] = goal[1];
+    sf[4] = goal[2];
+    sf[9] = sf[9] - sf[6];
+    sf[10] = sf[10] - sf[7];
+    s[0] = at<uint32_t>(unit_of_p(p), 0x10);
+    s[1] = static_cast<uint32_t>(has_muzzle);
+    if (has_muzzle) {
+        sf[17] = muzzle[0];
+        sf[18] = muzzle[1];
+        sf[19] = muzzle[2];
+    }
+    input_dispatch(at<int>(obj, 0xcc), 0x23b, s, nullptr);
+    return 1;
+}
+RE_HOOK(0x424590, turn_to_target_send_23b_424590, "81 ec 14 01 00 00 53 56");
+
+// Zeichnet ein senkrechtes Band (vier Eckpunkte) an pos, quer zur Blickrichtung (Matrixstapel 0x5d0760) mit zufälliger
+// Höhe (rand % 50), Texturausschnitt nach Bild state[2] (0 bis 5, zwei Spalten), über die Funktion +0xf0 des Geräts
+// (Textur state[0]). Die Bildzeit state[1] läuft mit frame_seconds_avg und schaltet nach 0x55c33c weiter. Ist die
+// Querrichtung null, wird wie im Original ohne gesetzte Eckpunkte gezeichnet (hier mit Nullen).
+// FUNCTION: STTA 0x427180
+void __cdecl anim_quad_draw_427180(void* obj, int, const float* pos, int* state) {
+    uint8_t* const dev = at<uint8_t*>(at<void*>(at<void*>(obj, 8), 0x10), 0x50);
+    uint8_t* const tbl = at<uint8_t*>(at<void*>(dev, 0x74), 8);
+    const float zn[3] = {0.0f, 0.0f, -1.0f};
+    const float* const view = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5d0760)));
+    const float* const world = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    float w[3];
+    matrix_transform_vec3_53c7d0(view, zn, w);
+    const float p1 = pos[1];
+    const float p2 = pos[2] - g_float_one;
+    float e[3] = {pos[0] - pos[0], p1 - pos[1], p2 - pos[2]};
+    float n[3];
+    n[0] = w[2] * e[1] - w[1] * e[2];
+    n[1] = w[0] * e[2] - w[2] * e[0];
+    n[2] = w[1] * e[0] - w[0] * e[1];
+    QuadVertex v[4] = {};
+    const double len = vec3_normalize_53ca50(n);
+    // FCOMP, TEST AH,0x40: bei 0 oder NaN keine Eckpunkte.
+    if (len < static_cast<double>(g_volume_min) || len > static_cast<double>(g_volume_min)) {
+        for (int k = 0; k < 2; ++k) {
+            v[k].pos[0] = pos[0];
+            v[k].pos[1] = pos[1];
+            v[k].pos[2] = pos[2];
+        }
+        const int rnd = crt_rand_54e0bf() % 50;
+        const float f = (static_cast<float>(rnd) * g_float_55c370 + x7_const_55c308) * g_float_55c354;
+        e[0] = f * e[0];
+        e[1] = f * e[1];
+        const float fe2 = f * e[2];
+        v[2].pos[0] = v[0].pos[0] + e[0];
+        v[2].pos[1] = v[0].pos[1] + e[1];
+        v[2].pos[2] = v[0].pos[2] + fe2;
+        v[3].pos[0] = v[1].pos[0] + e[0];
+        v[3].pos[1] = v[1].pos[1] + e[1];
+        const float z3 = fe2 + v[1].pos[2];
+        n[0] = n[0] * g_float_55c45c;
+        n[1] = n[1] * g_float_55c45c;
+        n[2] = n[2] * g_float_55c45c;
+        for (int i = 0; i < 3; ++i) {
+            v[0].pos[i] = v[0].pos[i] + n[i];
+            v[1].pos[i] = v[1].pos[i] - n[i];
+            v[2].pos[i] = v[2].pos[i] - n[i];
+        }
+        v[3].pos[0] = v[3].pos[0] + n[0];
+        v[3].pos[1] = v[3].pos[1] + n[1];
+        v[3].pos[2] = z3 + n[2];
+        const uint32_t frame = static_cast<uint32_t>(state[2]);
+        const float s0 = static_cast<float>(frame & 1) * g_float_55c458 * g_float_55c454;
+        v[1].s = s0;
+        v[0].s = s0;
+        v[3].s = s0 + g_float_55c450;
+        v[2].s = v[3].s;
+        const float t0 = static_cast<float>(frame >> 1) * g_float_55c44c * g_float_55c454;
+        v[3].t = t0;
+        v[0].t = t0;
+        v[2].t = t0 + g_float_55c448;
+        v[1].t = v[2].t;
+        for (QuadVertex& q : v) {
+            float t[3];
+            vec3_transform(world, q.pos, t);
+            q.pos[0] = t[0];
+            q.pos[1] = t[1];
+            q.pos[2] = t[2];
+            q.color = 0xffffffff;
+        }
+    }
+    using DrawFn = int(__cdecl*)(void*, const void*, int, int, int, const float*, int);
+    reinterpret_cast<DrawFn>(at<void*>(tbl, 0xf0))(dev, v, 4, 1, state[0], w, -1);
+    const float acc = frame_seconds_avg() + at<float>(state, 4);
+    at<float>(state, 4) = acc;
+    // FCOM, TEST AH,0x41: weiterschalten nur bei echt größer.
+    if (acc > g_float_55c33c) {
+        ++state[2];
+        at<float>(state, 4) = acc - g_float_55c33c;
+    }
+    if (state[2] == 6) state[2] = 0;
+}
+RE_HOOK(0x427180, anim_quad_draw_427180, "81 ec c0 00 00 00");
+
+// Grundzustand des Steuerblocks p für die Einheit unit (spw = Objekt der Einheit): Felder zurücksetzen, Symbol (0x496d70)
+// außer für Typen aus 0x41fb40 (dort nur 0x85 und 0x8b), Animationen über Meldung 0x13c (Name 0x561884) nach p+0x9c, alle
+// gültigen Animationsplätze auf Tempo 1, Ereignisse (0x4212e0), Ausrichtung (0x423eb0 auf den Nullpunkt), Meldungen 0x24,
+// 0x22, 0x17, Reichweiten +0x1a4 (250 / 150 / -1) und +0x1a8 (1 für Typ 0x5c bis 0x5f, sonst -1), Liste +0x1f0 leer,
+// Zone der Position über 0x488dc0 / 0x4f2b10. Rückgabe 1.
+// FUNCTION: STTA 0x4299a0
+int __cdecl unit_ai_init_4299a0(void* p, void* unit, void* spw) {
+    at<int>(p, 0x28) = 0;
+    at<int>(p, 0x2c) = 0;
+    at<int>(p, 0x1ac) = 0;
+    at<int>(p, 0x8c) = 0;
+    at<int>(p, 0x1bc) = 0;
+    at<int>(p, 0x20) = -1;
+    at<int>(p, 0x24) = -1;
+    at<int>(p, 0x64) = 1;
+    at<int>(p, 0x88) = 0;
+    at<void*>(p, 0) = unit;
+    at<int>(p, 0x48) = 0;
+    at<int>(p, 0x4c) = 1;
+    at<int>(p, 0x38) = 1;
+    at<int>(p, 0x3c) = 1;
+    at<int>(p, 0x50) = 0;
+    at<int>(p, 4) = 0;
+    at<int>(p, 8) = 0;
+    at<int>(p, 0xec) = 0;
+    at<int>(p, 0xf0) = 0;
+    at<int>(p, 0xf4) = 0;
+    at<uint32_t>(p, 0x84) = 0xbf800000;
+    at<int>(p, 0xe0) = 0;
+    at<int>(p, 0xe4) = 0;
+    at<int>(p, 0xe8) = 0;
+    at<int>(p, 0x7c) = 0;
+    at<uint32_t>(p, 0x78) = 0xbf800000;
+    at<int>(p, 0xc8) = 0;
+    at<int>(p, 0xcc) = 0;
+    if (!id_in_set_41fb40(at<int>(unit_of_p(p), 0x1c))) {
+        icon_add_496d70(at<const char*>(unit_of_p(p), 0x10), at<uint32_t>(unit_of_p(p), 0x14));
+    } else {
+        const int id = at<int>(unit_of_p(p), 0x1c);
+        if (id == 0x85 || id == 0x8b) icon_add_496d70(at<const char*>(unit_of_p(p), 0x10), at<uint32_t>(unit_of_p(p), 0x14));
+    }
+    at<int>(p, 0xd0) = 0;
+    at<int>(p, 0xd4) = 0;
+    at<int>(p, 0xd8) = -1;
+    at<int>(p, 0xdc) = -1;
+    at<int>(p, 0x30) = 0;
+    at<int>(p, 0xc) = -1;
+    at<int>(p, 0x10) = -1;
+    int msg[4] = {at<int>(unit_of_p(p), 0x1c), 0xd2, reinterpret_cast<int>(spw), 0x561884};
+    dispatch_13c_field10_49b8f0(reinterpret_cast<int>(msg), &at<int>(p, 0x9c));
+    at<int>(p, 0x1f8) = 0;
+    id_names_lookup_420050(p, at<uint32_t>(unit_of_p(p), 0x1c), reinterpret_cast<int>(spw));
+    bone_list_lookup_420160(p, at<uint32_t>(unit_of_p(p), 0x1c), reinterpret_cast<int>(spw));
+    at<int>(p, 0xa0) = 0;
+    at<int>(p, 0xa4) = table_entry_at_423040(p, 0);
+    at<int>(p, 0xa8) = table_entry_at_423040(p, 0);
+    at<int>(unit_of_p(p), 0x3c) = 0x88;
+    at<int>(p, 0xc4) = 0;
+    at<int>(p, 0xc0) = 0;
+    at<uint32_t>(p, 0x80) = 0x3f800000;
+    for (uint32_t off = 0; off < 0x348; off += 4) {
+        const int slot = at<int>(at<void*>(p, 0x9c), static_cast<int>(off));
+        if (slot >= 0) spw_set_slot_speed(spw, static_cast<uint32_t>(slot), 1.0f);
+    }
+    events_insert_all_4212e0(p, spw);
+    at<uint32_t>(p, 0xb8) = 0x3f860a92;
+    at<uint32_t>(p, 0xbc) = 0x3f860a92;
+    const float zero[3] = {0.0f, 0.0f, 0.0f};
+    turn_toward_point_423eb0(p, spw, zero, 0.0f, nullptr, nullptr, nullptr, nullptr);
+    at<int>(spw, 0x114) = 0;
+    at<int>(spw, 0x118) = 0;
+    at<int>(spw, 0x11c) = 0;
+    at<uint32_t>(p, 0x68) = 0x3f800000;
+    at<int>(p, 0x20c) = 0;
+    at<int>(p, 0x21c) = 0;
+    at<int>(p, 0x220) = 0;
+    at<int>(p, 0x224) = 0;
+    at<int>(p, 0x1dc) = 0;
+    at<int>(p, 0x1e0) = 0;
+    at<int>(p, 0x1e4) = 0;
+    at<int>(p, 0x1e8) = 0;
+    at<uint32_t>(p, 0x1b4) = 0x3f800000;
+    at<uint32_t>(p, 0x1b8) = 0x3f800000;
+    input_dispatch(at<int>(unit_of_p(p), 0xc8), 0x24, as_ptr(1), nullptr);
+    input_dispatch(at<int>(unit_of_p(p), 0xc8), 0x22, as_ptr(5), nullptr);
+    input_dispatch(at<int>(unit_of_p(p), 0xc8), 0x17, nullptr, nullptr);
+    if (id_in_set_41f960(at<int>(unit_of_p(p), 0x1c)))
+        at<uint32_t>(p, 0x1a4) = 0x437a0000;
+    else if (id_in_set_41f9b0(at<int>(unit_of_p(p), 0x1c)))
+        at<uint32_t>(p, 0x1a4) = 0x43160000;
+    else
+        at<uint32_t>(p, 0x1a4) = 0xbf800000;
+    const uint32_t t = at<uint32_t>(unit_of_p(p), 0x1c);
+    at<uint32_t>(p, 0x1a8) = (t < 0x5c || t > 0x5f) ? 0xbf800000 : 0x3f800000;
+    at<int>(p, 0x1ec) = -1;
+    std::memset(&at<uint8_t>(p, 0x22c), 0, 0x20);
+    list_init(&at<uint8_t>(p, 0x1f0));
+    at<int>(p, 0x24c) = 0;
+    object_sample_rgb_4970c0(spw);
+    void* const zone = find_entry_containing_point_488dc0(g_node_5d20fc, unit_of_p(p) + 0x20);
+    if (zone) rzone_table_update_4f2b10(zone, unit_of_p(p), 1);
+    return 1;
+}
+RE_HOOK(0x4299a0, unit_ai_init_4299a0, "83 ec 10 8b 4c 24 18 b8 01 00 00 00");

@@ -3742,3 +3742,230 @@ void __cdecl feature_component_create_495660(int* p) {
     }
 }
 RE_HOOK(0x495660, feature_component_create_495660, "83 ec 24 56 8b 74 24 2c");
+
+// ---- Welle 16, Paket w16_4 (Adressen 0x49xxxx): Formation anlegen, Einheiten-Attribute laden, Route vorausschauend ------------
+namespace {
+auto* const crt_strstr_54d710 = re::orig<char* __cdecl(const char*, const char*)>(0x54d710);
+auto* const list_last_48ae80 = re::orig<void* __cdecl(void*)>(0x48ae80);
+auto* const list_next_48aea0 = re::orig<void* __cdecl(void*, void*)>(0x48aea0);
+auto* const fn_49fc60 = re::orig<int __cdecl(void*, int, int, int, void*, void*, void*, void*, void*, int*, int)>(0x49fc60);
+auto* const object_steer_arrive_49c880 = re::orig<int __cdecl(void*, const float*, float)>(0x49c880);
+auto* const object_follow_route_49d030 = re::orig<int __cdecl(int*, int, void*)>(0x49d030);
+auto* const nearest_edge_point_488a30 =
+    re::orig<int __cdecl(void*, void*, void*, const float*, const float*, float, float*, float*)>(0x488a30);
+
+// Ende einer Route (0x49d180): Abstand Objekt route[0] (+0x1c) zum Ziel route+0xc (0x49cfa0) mindestens +0x50: Ankunft über
+// 0x49c880 mit Bremsweg +0x48. Sonst Nachricht 0x17 an unit und, falls unit+0x14 gesetzt, 0x2c (route[0]) dorthin.
+int route_arrive_or_report(int* route, int unit) {
+    const float* const target = reinterpret_cast<const float*>(route + 3);
+    const float d2 = dist2_sq_49cfa0(reinterpret_cast<const float*>(route[0] + 0x1c), target);
+    uint8_t* const o = reinterpret_cast<uint8_t*>(route[0]);
+    const float r = at<float>(o, 0x50);
+    if (d2 >= r * r) return object_steer_arrive_49c880(o, target, at<float>(o, 0x48));
+    input_dispatch(unit, 0x17, 0, 0);
+    if (!at<int>(unit, 0x14)) return 0;
+    return input_dispatch(at<int>(unit, 0x14), 0x2c, route[0], 0);
+}
+}  // namespace
+
+// Formation aus der Auswahl sel (Nachricht 0x132, bis 24 Einheiten): Mittelpunkt ist die Einheit mit +0x10 == leader, sonst der
+// Schnitt aller Orte (+0x20). Je Einheit Versatz zum Mittelpunkt an target anlegen, Zielpunkt über 0x4a0350 prüfen (sonst target),
+// Nachricht 0x1e und Zustellung a5 mit dem Zielpunkt, dann Markierungsobjekt über 0x5400b0 (Vorlage mgr+0x248, wenn der Punkt
+// in x und y genau getroffen wurde, sonst mgr+0x24c) in die Liste mgr+0x250. Rückgabe wie EAX im Original.
+// FUNCTION: STTA 0x492a40
+int __cdecl unitman_formation_create_492a40(int* mgr, int sel, const float* target, int leader, int a5) {
+    int units[24];
+    const uint32_t count = static_cast<uint32_t>(input_dispatch(sel, 0x132, reinterpret_cast<int>(units), 0x18));
+    if (count == 0) return 0;
+    if (!target) return static_cast<int>(count);
+    timer_258_replace_492270(reinterpret_cast<int>(mgr), sel, 2, 1);
+    float c[3] = {0.0f, 0.0f, 0.0f};
+    uint32_t i = 0;
+    for (; i < count; ++i) {
+        const int u = units[i];
+        if (at<int>(u, 0x10) == leader) {
+            for (int k = 0; k < 3; ++k) at<uint32_t>(c, 4 * k) = at<uint32_t>(u, 0x20 + 4 * k);
+            break;
+        }
+        c[0] = c[0] + at<float>(u, 0x20);
+        c[1] = c[1] + at<float>(u, 0x24);
+        c[2] = c[2] + at<float>(u, 0x28);
+    }
+    if (count == i) {
+        const float inv = g_float_one / static_cast<float>(count);
+        c[0] = inv * c[0];
+        c[1] = inv * c[1];
+        c[2] = inv * c[2];
+    }
+    for (uint32_t k = 0; k < count; ++k) {
+        const int u = units[k];
+        const float d[3] = {at<float>(u, 0x20) - c[0], at<float>(u, 0x24) - c[1], at<float>(u, 0x28) - c[2]};
+        float hit[3];
+        const int r = input_dispatch(at<int>(units[0], 0xc8), 0x21, 0, 0);
+        const int world = global_5b7f14_get();
+        if (!trace_point_move_4a0350(world, r, const_cast<float*>(target), at<int>(at<int>(u, 0xc4), 0x10), d, hit)) {
+            for (int j = 0; j < 3; ++j) at<uint32_t>(hit, 4 * j) = at<uint32_t>(const_cast<float*>(target), 4 * j);
+        }
+        input_dispatch(at<int>(u, 0xc8), 0x1e, 0, 0);
+        message_deliver(at<int>(u, 0xcc), 0, a5, reinterpret_cast<int>(hit), 0);
+        void* const item = heap_alloc_zero(mgr[0], 0xc);
+        if (!item) continue;
+        const int fd = input_dispatch(at<int>(u, 0xcc), 0x216, 0, 0);
+        if (!fd) continue;
+        const float px = d[0] + target[0];
+        const float py = d[1] + target[1];
+        const float pz = d[2] + target[2];
+        float spec[8] = {};
+        spec[0] = px;
+        spec[1] = py;
+        spec[2] = at<float>(u, 0xa4) * x7_const_55c308 + pz;
+        for (int j = 0; j < 4; ++j) at<uint32_t>(spec, 12 + 4 * j) = at<uint32_t>(fd, 0x24 + 4 * j);
+        spec[7] = 1.0f;
+        // FCOMP + TEST AH,0x40: gleich oder ungeordnet.
+        const bool same_x = !(px < hit[0]) && !(px > hit[0]);
+        const bool same_y = !(py < hit[1]) && !(py > hit[1]);
+        const int tmpl = (same_x && same_y) ? mgr[0x92] : mgr[0x93];
+        void* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), tmpl, 0, 0, spec, 0);
+        if (obj) {
+            at<void*>(item, 8) = obj;
+            list_push_back(mgr + 0x94, item);
+        } else {
+            heap_free(item);
+            bt_fatal(str_at(0x56aed0));
+        }
+    }
+    return 0;
+}
+RE_HOOK(0x492a40, unitman_formation_create_492a40, "81 ec b8 00 00 00 8d 44 24 58");
+
+// Datei units/st_db_attr.txt zeilenweise lesen (Zeilen mit dem Text bei 0x563db0 überspringen). Je Zeile mit mindestens 29
+// Werten: Eintrag mgr+0xa0 + id * 0x9c beim ersten Auftreten der id anlegen (id, +0x94, Listen +0x8c/+0x84), je weiteren Wert
+// einen Verweis auf den Eintrag dieser id an +0x84 hängen und 30 Werte (Satz ab Stapel +0x3c, Feld 5 = -1) nach +0xc kopieren.
+// Danach +0x98 aller 214 Einträge aus der Typtabelle (0x49b770, +4). Rückgabe 1, ohne Datei 0.
+// FUNCTION: STTA 0x495990
+int __cdecl unit_db_attr_load_495990(uint8_t* mgr) {
+    void* const f = crt_fopen(str_at(0x56b4b0), str_at(0x560a74));
+    if (!f) return 0;
+    auto entry = [mgr](int id) { return at<uint8_t*>(mgr, 0xa0) + id * 0x9c; };
+    char line[2048];
+    int id = 0;
+    int v94 = 0;
+    int links[8] = {};
+    // Satz wie im Original auf dem Stapel: Felder 0, 1 schreibt sscanf nie (im Original alter Stapelinhalt, hier 0).
+    uint32_t rec[30] = {};
+    int prev = -1;
+    for (;;) {
+        int n;
+        do {
+            n = 0;
+            int ch = fn_54e4e8(f);
+            while (ch != -1 && ch != 10) {
+                line[n++] = static_cast<char>(ch);
+                ch = fn_54e4e8(f);
+            }
+            line[n] = 0;
+            crt_sscanf_54d6d9(line, str_at(0x56b4ac), &id);
+        } while (crt_strstr_54d710(line, str_at(0x563db0)));
+        if (n <= 0) break;
+        const uint32_t got = static_cast<uint32_t>(crt_sscanf_54d6d9(
+            line, str_at(0x56b428), &id, &rec[2], &rec[3], &rec[4], &rec[6], &rec[7], &rec[8], &rec[9], &rec[10], &rec[11],
+            &rec[12], &rec[13], &rec[14], &rec[15], &rec[16], &rec[17], &rec[18], &rec[19], &rec[20], &rec[21], &rec[22],
+            &rec[23], &rec[24], &rec[25], &rec[26], &rec[27], &rec[28], &rec[29], &v94, &links[0], &links[1], &links[2],
+            &links[3], &links[4], &links[5], &links[6], &links[7]));
+        if (got < 0x1d) break;
+        rec[5] = 0xffffffff;
+        if (id != prev) {
+            at<int>(entry(id), 0) = id;
+            at<int>(entry(id), 0x94) = v94;
+            at<int>(entry(id), 8) = 0;
+            at<int>(entry(id), 4) = 0;
+            list_init(entry(id) + 0x8c);
+            list_init(entry(id) + 0x84);
+        }
+        for (uint32_t k = 0; k < got - 0x1d; ++k) {
+            void* const node = list_take_first_14_497330(mgr);
+            at<uint8_t*>(node, 8) = entry(links[k]);
+            list_push_back(entry(id) + 0x84, node);
+        }
+        uint32_t* const dst = reinterpret_cast<uint32_t*>(entry(id) + 0xc);
+        for (int k = 0; k < 30; ++k) dst[k] = rec[k];
+        prev = id;
+    }
+    crt_fclose(f);
+    for (int i = 0; i <= 0xd5; ++i) at<int>(entry(i), 0x98) = at<int>(unit_type_entry(i), 4);
+    return 1;
+}
+RE_HOOK(0x495990, unit_db_attr_load_495990, "81 ec a4 08 00 00 56 57");
+
+// Route vorausschauend abfahren. Mit check zuerst direkt zum Ziel route+0xc prüfen (0x49fc60, frei und Ergebnis gleich dem letzten
+// Knoten der Liste list): dann Routenende (Ankunft oder Meldung). ahead == 0: 0x49d030. Sonst bis zu ahead Knoten ab node aus
+// route+0x18 sammeln und vom entferntesten rückwärts den ersten direkt erreichbaren nehmen (beim nächsten Knoten Ziel bzw.
+// Kantenpunkt über 0x488a30); liegt er mindestens +0x4c entfernt: dorthin steuern (0x49c720), sonst zum folgenden Punkt steuern
+// und weiter prüfen. Kein Knoten erreichbar: Routenende. Rückgabe wie EAX im Original.
+// FUNCTION: STTA 0x49d180
+int __cdecl object_follow_route_ahead_49d180(int* route, int unit, void* list, void* node, int ahead, int check) {
+    void* const last = list_last_48ae80(list);
+    // Zwischenpuffer wie auf dem Stapel hintereinander; die Ausgabe von 0x49fc60 liegt im Original im Platz von list.
+    struct {
+        float dist;
+        float out_a[3];
+        float out_b[3];
+        float point[3];
+        int items[11];
+    } s;
+    int blocked = reinterpret_cast<int>(list);  // Platz von list wie im Original vorbelegt
+    auto probe = [&](uint8_t* o, const void* target) {
+        return fn_49fc60(at<void*>(at<int>(o, 0xc), 0x28), at<int>(o, 0x9c), at<int>(o, 0x10), route[0xe], o + 0x1c,
+                         const_cast<void*>(target), o + 0x34, s.out_b, s.out_a, &blocked, 3);
+    };
+    if (check) {
+        const int r = probe(reinterpret_cast<uint8_t*>(route[0]), route + 3);
+        if (!blocked && (!last || at<int>(last, 8) == r)) return route_arrive_or_report(route, unit);
+    }
+    if (ahead == 0) return object_follow_route_49d030(route, unit, node);
+    s.items[0] = at<int>(node, 8);
+    void* it = list_next_48aea0(route + 6, node);
+    int count = 0;
+    while (count < ahead) {
+        if (!it) break;
+        s.items[count + 1] = at<int>(it, 8);
+        it = list_next_48aea0(route + 6, it);
+        ++count;
+    }
+    for (int i = count; i > 0; --i) {
+        const float* target;
+        if (i > 1) {
+            uint8_t* const n = reinterpret_cast<uint8_t*>(s.items[i]);
+            const int r = probe(reinterpret_cast<uint8_t*>(route[0]), n + 0x10);
+            if (blocked || reinterpret_cast<int>(n) != r) continue;
+            target = reinterpret_cast<const float*>(n + 0x10);
+        } else {
+            target = reinterpret_cast<const float*>(route + 3);
+            const int r = probe(reinterpret_cast<uint8_t*>(route[0]), route + 3);
+            if (blocked || s.items[1] != r) {
+                uint8_t* const o = reinterpret_cast<uint8_t*>(route[0]);
+                const int n1 = s.items[1];
+                const int hit = nearest_edge_point_488a30(at<void*>(at<int>(o, 0xc), 0x28), at<void*>(node, 8),
+                                                          reinterpret_cast<void*>(n1), reinterpret_cast<float*>(o + 0x1c),
+                                                          target, at<float>(o, 0x10), s.point, &s.dist);
+                target = hit ? s.point : reinterpret_cast<const float*>(n1 + 0x10);
+            }
+        }
+        const float d2 = dist2_sq_49cfa0(reinterpret_cast<const float*>(route[0] + 0x1c), target);
+        uint8_t* const o = reinterpret_cast<uint8_t*>(route[0]);
+        const float r = at<float>(o, 0x4c);
+        if (d2 >= r * r) {
+            // Nachbau ist void deklariert; EAX wie im Original über einen int-Zeiger weitergeben.
+            return reinterpret_cast<int(__cdecl*)(void*, const float*)>(&object_steer_toward_49c720)(o, target);
+        }
+        if (i < count) {
+            object_steer_toward_49c720(o, reinterpret_cast<const float*>(s.items[i + 1] + 0x10));
+        } else if (it) {
+            object_steer_toward_49c720(o, reinterpret_cast<const float*>(at<int>(it, 8) + 0x10));
+        } else {
+            object_steer_arrive_49c880(o, reinterpret_cast<const float*>(route + 3), at<float>(o, 0x48));
+        }
+    }
+    return route_arrive_or_report(route, unit);
+}
+RE_HOOK(0x49d180, object_follow_route_ahead_49d180, "8b 44 24 0c 83 ec 54 53 55 56 57");

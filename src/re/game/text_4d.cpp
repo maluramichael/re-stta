@@ -3377,7 +3377,6 @@ namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
 auto* const list_remove_by_key_494b10 = re::orig<int __cdecl(int)>(0x494b10);
 auto* const fn_4d1470 = re::orig<int __cdecl(int, void*, uint32_t)>(0x4d1470);
-auto* const fn_4d2d30 = re::orig<int __cdecl(void*, int, const int*, const int*, int, int)>(0x4d2d30);
 auto* const global_5b7ec8_get = re::orig<int __cdecl()>(0x4edae0);
 auto* const global_5b82c8_get = re::orig<int __cdecl()>(0x4f0cc0);
 auto* const global_5b7e90_set_field_410_4f22f0 = re::orig<uint8_t* __cdecl()>(0x4f22f0);
@@ -3433,6 +3432,7 @@ int flares_create_w156(uint8_t* p, uint32_t lo, uint32_t hi, uint32_t tbl, int s
     return r;
 }
 }  // namespace
+int __cdecl fn_4d2d30(void* p, int q, const int* a, const int* b, int alpha0, int alpha1);  // Nachbau unten (w16_5)
 
 // C1M7: Rückruf je Einheit (nur mit Bit 0x10000 in +0x18). Typ 0x86: Kennung nach ctx +0x88 und Nachrichten 0x225, 0x41c,
 // 0x226, 0x228. Sonst nach Name +0x100: "Zim" nach +0x8c, "Troop%i" nach +0x8c + i * 4, "Escort" an die Liste +0xa8
@@ -3717,3 +3717,203 @@ int __cdecl c3m2_generate_bug_4d7610(void* p, const float* pos, int kind, int a4
     return input_dispatch(at<int>(u, 0xcc), 0x317, a4, 0);
 }
 RE_HOOK(0x4d7610, c3m2_generate_bug_4d7610, "83 ec 54 53 56 57 6a 00");
+
+// ---- Paket w16_5: Band zeichnen, Streuung 0x1c13 um eine Computer-Einheit, C3M3 Einheiten anlegen
+namespace {
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+auto* const create_hand_object_4db520 = re::orig<int __cdecl(void*)>(0x4db520);
+const float& g_float_55c360 = re::global<const float>(0x55c360);
+const float& g_volume_scale = re::global<const float>(0x55c314);
+const float& g_float_55c398 = re::global<const float>(0x55c398);
+
+float bits_to_float_w165(int v) {
+    float f;
+    std::memcpy(&f, &v, 4);
+    return f;
+}
+}  // namespace
+
+// Band von a nach b als Viereck zeichnen: Blickrichtung (0, 0, -1) über Matrix 0x5d0760 drehen, Kreuzprodukt mit
+// b - a normieren (bei Länge gleich 0x55c324 oder NaN keine Ecken) und mit 0x55c360 skalieren, Ecken a + c, a - c,
+// b' - c, b' + c (b' = a + (b - a)) über Matrix 0x5cee40 transformieren, Farbe c8c8c8 mit Alpha alpha0 (Ecken 0, 1)
+// bzw. alpha1 (Ecken 2, 3) * 0x55c314, u/v (0,0) (0,1) (16,1) (16,0). Zeichnen über die Funktionstabelle des Geräts
+// (+0xd8). Ecken zu 7 Dwords, das erste Dword je Ecke ist im Original uninitialisiert, hier 0. Rückgabe EAX = Aufruf.
+// FUNCTION: STTA 0x4d2d30
+int __cdecl fn_4d2d30(void* p, int q, const int* a, const int* b, int alpha0, int alpha1) {
+    uint8_t* const dev = at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(reinterpret_cast<void*>(q), 8), 0x10), 0x50);
+    uint8_t* const fns = at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8);
+    const float look[3] = {0.0f, 0.0f, -1.0f};
+    const float* const m1 = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5d0760)));
+    const float* const m2 = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    float v[3];
+    matrix_transform_vec3_53c7d0(m1, look, v);
+    const float* const fa = reinterpret_cast<const float*>(a);
+    const float* const fb = reinterpret_cast<const float*>(b);
+    const float d[3] = {fb[0] - fa[0], fb[1] - fa[1], fb[2] - fa[2]};
+    float c[3];
+    c[0] = v[2] * d[1] - v[1] * d[2];
+    c[1] = v[0] * d[2] - v[2] * d[0];
+    c[2] = v[1] * d[0] - v[0] * d[1];
+    int verts[28] = {};
+    const float len = vec3_normalize_53ca50(c);
+    // FCOMP + TEST AH,0x40: gleich oder ungeordnet überspringt
+    if (len < g_volume_min || len > g_volume_min) {
+        c[0] = c[0] * g_float_55c360;
+        c[1] = c[1] * g_float_55c360;
+        c[2] = c[2] * g_float_55c360;
+        for (int k = 0; k < 3; ++k) {
+            const float e = fa[k] + d[k];
+            at<float>(verts, 0x08 + k * 4) = fa[k] + c[k];
+            at<float>(verts, 0x24 + k * 4) = fa[k] - c[k];
+            at<float>(verts, 0x40 + k * 4) = e - c[k];
+            at<float>(verts, 0x5c + k * 4) = e + c[k];
+        }
+        verts[5] = 0;            // u, v Ecke 0
+        verts[6] = 0;
+        verts[12] = 0;           // Ecke 1
+        verts[13] = 0x3f800000;  // 1.0f
+        verts[19] = 0x41800000;  // Ecke 2: 16.0f, 1.0f
+        verts[20] = 0x3f800000;
+        verts[26] = 0x41800000;  // Ecke 3: 16.0f, 0
+        verts[27] = 0;
+        for (int i = 0; i < 4; ++i) {
+            float* const pos = reinterpret_cast<float*>(verts + i * 7 + 2);
+            float out[3];
+            vec3_transform(m2, pos, out);
+            pos[0] = out[0];
+            pos[1] = out[1];
+            pos[2] = out[2];
+            uint8_t* const col = reinterpret_cast<uint8_t*>(verts + i * 7 + 1);
+            col[0] = 0xc8;
+            col[1] = 0xc8;
+            col[2] = 0xc8;
+            const float alpha = bits_to_float_w165(i > 1 ? alpha1 : alpha0);
+            col[3] = static_cast<uint8_t>(static_cast<int64_t>(alpha * g_volume_scale));  // __ftol
+        }
+    }
+    using draw_fn = int(__cdecl*)(void*, void*, int, int, int, const float*, int);
+    return at<draw_fn>(fns, 0xd8)(dev, verts, 4, 1, at(p, 0x118), v, -1);
+}
+RE_HOOK(0x4d2d30, fn_4d2d30, "81 ec b4 00 00 00");
+
+// Computer-Einheit 0x4f am Punkt pos anlegen (0x49ade0) und ihr achtmal 0x1c13 mit einem um Zufallswerte
+// (crt_rand * 0x55c4ac * 0x55c308) versetzten Punkt schicken: +x, -x, +y, -y, dann die vier Diagonalen. Zwei Dwords
+// des Blocks sind im Original uninitialisiert, hier 0. Rückgabe EAX = letztes input_dispatch.
+// FUNCTION: STTA 0x4d7080
+int __cdecl spawn_4f_scatter_1c13_4d7080(const float* pos) {
+    const float x = pos[0], y = pos[1], z = pos[2];
+    const int comp = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);  // "Computer"
+    int msg[16] = {};
+    msg[0] = 0x4f;
+    msg[1] = at(reinterpret_cast<void*>(comp), 8);
+    std::memcpy(&msg[2], pos, 12);
+    msg[8] = comp + 0xc;
+    msg[10] = 1;
+    msg[11] = 0x3f800000;  // 1.0f
+    uint8_t* const o = reinterpret_cast<uint8_t*>(dispatch_113_49ade0(msg, 0));
+    int blk[10] = {};
+    at<float>(blk, 0) = x;
+    at<float>(blk, 4) = y;
+    at<float>(blk, 8) = z + g_float_55c398;
+    blk[3] = 0x3f99999a;                     // 1.2f
+    blk[4] = static_cast<int>(0xbf800000u);  // -1.0f
+    blk[5] = 0x42480000;                     // 50.0f
+    blk[6] = 0x41200000;                     // 10.0f
+    blk[9] = 2;
+    float* const bx = reinterpret_cast<float*>(blk);
+    float* const by = bx + 1;
+    auto rnd = [] { return static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac * x7_const_55c308; };
+    auto send = [&] { return input_dispatch(at(o, 0xcc), 0x1c13, reinterpret_cast<int>(blk), 0); };
+    *bx = rnd() + x;
+    send();
+    *bx = x - rnd();
+    send();
+    *by = rnd() + y;
+    send();
+    *by = y - rnd();
+    send();
+    *bx = rnd() + x;
+    *by = y - rnd();
+    send();
+    *bx = rnd() + x;
+    *by = rnd() + y;
+    send();
+    *bx = x - rnd();
+    *by = rnd() + y;
+    send();
+    *bx = x - rnd();
+    *by = y - rnd();
+    return send();
+}
+RE_HOOK(0x4d7080, spawn_4f_scatter_1c13_4d7080, "83 ec 78 8b 44 24 7c 53");
+
+// C3M3: Einheiten anlegen. Cheng (0x4dbdb0), fünf Einheiten mit Zufallstyp aus 0x576328 (crt_rand modulo 6) an den
+// Punkten 0x576450 (Kennungen nach +0x100), sieben Einheiten Typ 0x7e/0x7f an 0x5764d0 mit z + 0x55c3b0 (nach
+// +0x120), Zähler +0x114/+0x11c = 5 und +0x13c/+0x144 = 7, 0x4dbe10, Objekt +0xf4 freigeben, Kuppel (0x4da880),
+// Modell eggfallprojectile.pow (Skala 1.25) als Objekt nach +0x168 (Bit 0x40 in +0xc), zuletzt 0x4db520. Der
+// Ladeaufruf schreibt im Original in den Parameterplatz; hier eine Kopie des Parameters. Rückgabe EAX = 0x4db520.
+// FUNCTION: STTA 0x4da0b0
+int __cdecl c3m3_create_in_game_units_4da0b0(uint8_t* p) {
+    bt_log(reinterpret_cast<const char*>(0x577954));
+    c3m3_create_cheng_4dbdb0(p);
+    uint8_t* const sel = send_11b_49adc0();
+    int msg[16] = {};
+    msg[1] = at(sel, 8);
+    msg[10] = 1;
+    msg[12] = 0x3f800000;  // 1.0f
+    for (int i = 0; i < 5; ++i) {
+        const int* const src = reinterpret_cast<const int*>(0x576450 + i * 12);
+        const int r = crt_rand_54e0bf() % 6;
+        msg[2] = src[0];
+        msg[3] = src[1];
+        msg[0] = reinterpret_cast<const int*>(0x576328)[r];
+        msg[4] = src[2];
+        uint8_t* const u = reinterpret_cast<uint8_t*>(dispatch_113_49ade0(msg, 0));
+        at(p, 0x100 + i * 4) = at(u, 0x10);
+        at<uint32_t>(u, 0x18) &= 0xef9fffffu;
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x7c) &= 0xffffff7fu;
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x7c) |= 8u;
+        input_dispatch(at(u, 0xcc), 0x225, 1, 0);
+        input_dispatch(at(u, 0xcc), 0x228, 0, 0);
+    }
+    at(p, 0x114) = 5;
+    at(p, 0x11c) = 5;
+    std::memset(msg, 0, sizeof msg);
+    msg[1] = at(sel, 8);
+    msg[10] = 1;
+    msg[12] = 0x3f800000;  // 1.0f
+    for (int i = 0; i < 7; ++i) {
+        const int* const src = reinterpret_cast<const int*>(0x5764d0 + i * 12);
+        at<float>(msg, 0xc) = *reinterpret_cast<const float*>(src + 1) + g_float_55c3b0;
+        msg[0] = (static_cast<int8_t>(i) & 1) | 0x7e;
+        msg[2] = src[0];
+        msg[4] = src[2];
+        uint8_t* const u = reinterpret_cast<uint8_t*>(dispatch_113_49ade0(msg, 0));
+        at(p, 0x120 + i * 4) = at(u, 0x10);
+        at<uint32_t>(u, 0x18) &= 0xef9fffffu;
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x7c) &= 0xffffff7fu;
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x7c) |= 8u;
+        input_dispatch(at(u, 0xcc), 0x225, 1, 0);
+        input_dispatch(at(u, 0xcc), 0x228, 0, 0);
+    }
+    at(p, 0x13c) = 7;
+    at(p, 0x144) = 7;
+    dispatch_c9_4dbe10(p, reinterpret_cast<const int*>(0x576410), reinterpret_cast<const int*>(0x576420));
+    uint8_t* const w = static_cast<uint8_t*>(send_11a_49ad60(at(p, 0xf4)));
+    if (w) {
+        at<uint32_t>(w, 0x18) &= 0xefbfffffu;
+        input_dispatch(at(w, 0xcc), 0x1c14, 0, 0);
+        input_dispatch(at(w, 0xcc), 0x228, 0, 0);
+    }
+    c3m3_create_dome_4da880(p);
+    int model = reinterpret_cast<int>(p);
+    const int xf[8] = {0, 0, 0, 0, 0, 0, 0x3f800000, 0x3f800000};
+    file_load_dispatch_wrapper_545d20(reinterpret_cast<const char*>(0x577930), display_get(), &model, 1.25f);
+    uint8_t* const obj = static_cast<uint8_t*>(dynamic_object_create_5400b0(global_5b7f14_get(), model, 0, 0, xf, 0));
+    at<uint8_t*>(p, 0x168) = obj;
+    if (obj) at<uint32_t>(obj, 0xc) |= 0x40u;
+    return create_hand_object_4db520(p);
+}
+RE_HOOK(0x4da0b0, c3m3_create_in_game_units_4da0b0, "83 ec 64 53 55 56 57");

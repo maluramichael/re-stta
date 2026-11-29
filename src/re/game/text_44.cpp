@@ -1120,3 +1120,236 @@ void* __cdecl tanker_explode_44ef90(void* p) {
     return list_d0_add_from_541a60_449d70(p);
 }
 RE_HOOK(0x44ef90, tanker_explode_44ef90, "83 ec 28 b9 08 00 00 00 53");
+
+// ---- Paket w16_1 (Welle 16)
+namespace {
+auto* const fn_541430 = re::orig<int __cdecl(int, int, int, int, void*, void*)>(0x541430);
+auto* const dispatch_113_49ade0 = re::orig<void* __cdecl(const void*, int)>(0x49ade0);
+auto* const quat_mul_53cef0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53cef0);
+auto* const quat_rotate_vec3_53d050 = re::orig<float* __cdecl(const float*, const float*, float*)>(0x53d050);
+auto* const field260_of_dispatch_122_49ab20 = re::orig<int __cdecl()>(0x49ab20);
+auto* const event_insert_scaled_542160 =
+    re::orig<int __cdecl(void* obj, float key, uint32_t a, int idx, uint32_t b, const void* src)>(0x542160);
+const float& x7_const_55c308 = re::global<const float>(0x55c308);
+const float& g_float_55c33c = re::global<const float>(0x55c33c);
+const float& g_float_55c5a8 = re::global<const float>(0x55c5a8);
+const float& g_float_55c5ac = re::global<const float>(0x55c5ac);
+const float& g_float_55c5b0 = re::global<const float>(0x55c5b0);
+const char* const& g_ptr_564e14 = re::global<const char* const>(0x564e14);
+const char* const& g_ptr_explode_564e18 = re::global<const char* const>(0x564e18);
+const char* const s_Export_Pows_plasmaxpldngabdmn_po_564e4c = &re::global<const char>(0x564e4c);
+const char* const s_Export_Pows_plasmaexplode_pow_564e70 = &re::global<const char>(0x564e70);
+
+// Knoten (0x20 Byte vom Haupt-Heap) mit +8..+0x18 = a..e und +0x1c = 0 vorn in die Liste; Rückgabe list_push_front
+// bzw. 0, wenn heap_alloc scheitert (EAX der Originale nach jedem Block).
+int rule_node_push_front(void* list, int a, int b, uint32_t c, int d, int e = 0) {
+    void* n = heap_alloc(g_main_heap, 0x20);
+    if (!n) return 0;
+    at<int>(n, 0x8) = a;
+    at<int>(n, 0xc) = b;
+    at<uint32_t>(n, 0x10) = c;
+    at<int>(n, 0x14) = d;
+    at<int>(n, 0x18) = e;
+    at<int>(n, 0x1c) = 0;
+    return list_push_front(list, n);
+}
+}  // namespace
+
+// Drei Listen ab p, p+8, p+0x10 anlegen und mit festen Einträgen füllen (Aufrufer 0x49b150 mit self+0xe4).
+// FUNCTION: STTA 0x443890
+int __cdecl fn_443890(void* p) {
+    uint8_t* b = static_cast<uint8_t*>(p);
+    list_init(b);
+    rule_node_push_front(b, 0x1f, 0x1d, 0, 0);
+    rule_node_push_front(b, 0x1c, 0, 0, 0xb);
+    rule_node_push_front(b, 0x1d, 1, 0, 0xb);
+    rule_node_push_front(b, 0x1e, 0x25, 0, 0xa);
+    rule_node_push_front(b, 0x16, 0x23, 0, 0x15);
+    list_init(b + 8);
+    rule_node_push_front(b + 8, 0, 0x17, 0, -10);
+    rule_node_push_front(b + 8, 5, 0x15, 0, -9);
+    rule_node_push_front(b + 8, 2, 0x12, 0, -8);
+    rule_node_push_front(b + 8, 0x18, 0x29, 0, -5);
+    rule_node_push_front(b + 8, 0x11, 0x1a, 0x3f800000, 8);
+    rule_node_push_front(b + 8, 6, 0x26, 0, 0xa);
+    list_init(b + 0x10);
+    rule_node_push_front(b + 0x10, 0, 0x17, 0, -10);
+    return rule_node_push_front(b + 0x10, 0x11, 0x1a, 0x3f800000, 2);
+}
+RE_HOOK(0x443890, fn_443890, "53 8b 5c 24 08 55 56 57");
+
+// Ein Teil der Plasma-Explosion: Spur q (0x449d20) im Objekt +0x1c suchen (fn_541430), über Nachricht 0x123 an
+// 0x5b7ec4 und 0x49ade0 ein Teilobjekt erzeugen, dessen Geschwindigkeit (Lage der Spur, zufällig gedreht und
+// skaliert) per Nachricht 0x1c13 setzen, dann zehnmal 0x1c13 mit Partikelwerten an field260_of_dispatch_122.
+// Rückgabe: EAX beim RET (Ergebnis des letzten Aufrufs bzw. 0).
+// FUNCTION: STTA 0x449a30
+int __cdecl spawn_part_1c13_449a30(void* p, int q) {
+    const int r = query_pow_cb_43b970_449d20(p, q);
+    if (r == 0) return 0;
+    float buf[16] = {};  // esp+0xc4, Vektor bei +0x30
+    int scratch = 0;     // esp+0x70
+    if (fn_541430(at<int>(p, 0x1c), r, 0, -1, buf, &scratch) == 0) return 0;
+    const int h =
+        input_dispatch(global_5b7ec4_get(), 0x123, reinterpret_cast<void*>(at<intptr_t>(at<void*>(p, 0x2c), 0x14)), nullptr);
+    if (h == 0) return 0;
+    uint32_t s[20] = {};  // esp+0x74; nicht gesetzte Wörter sind im Original unbestimmt
+    s[0] = 0x34;
+    s[1] = at<uint32_t>(at<void*>(p, 0x2c), 0x14);
+    std::memcpy(&s[2], &buf[12], 12);
+    s[8] = static_cast<uint32_t>(h + 0xc);
+    s[9] = 0;
+    s[10] = 1;
+    s[14] = 100;
+    s[15] = 0;
+    uint8_t* t = static_cast<uint8_t*>(dispatch_113_49ade0(s, 0));
+    if (!t) return 0;
+    float v[3] = {buf[0], buf[1], buf[2]};
+    auto rnd = []() {
+        const double x = static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac;
+        return static_cast<float>((x + x - g_float_one) * g_float_55c5b0);
+    };
+    const float rx = rnd();
+    const float ry = rnd();
+    const float ax = static_cast<float>(static_cast<double>(rx) * x7_const_55c308);
+    float q1[4];
+    q1[0] = fpu_sin(ax);
+    q1[1] = 0.0f;
+    q1[2] = 0.0f;
+    q1[3] = fpu_cos(ax);
+    const float ay = static_cast<float>(static_cast<double>(ry) * x7_const_55c308);
+    float q2[4];
+    q2[0] = 0.0f;
+    q2[1] = fpu_sin(ay);
+    q2[2] = 0.0f;
+    q2[3] = fpu_cos(ay);
+    float rq[4];
+    quat_mul_53cef0(q1, q2, rq);
+    quat_rotate_vec3_53d050(rq, v, v);
+    const double sc = static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c5ac + g_float_55c5a8;
+    v[0] = static_cast<float>(sc * v[0]);
+    v[1] = static_cast<float>(sc * v[1]);
+    v[2] = static_cast<float>(sc * v[2]);
+    input_dispatch(at<int>(t, 0xcc), 0x1c13, v, nullptr);
+    uint8_t* o = at<uint8_t*>(p, 0x2c);
+    uint32_t m[13] = {at<uint32_t>(o, 0x20), at<uint32_t>(o, 0x24), at<uint32_t>(o, 0x28), 0, 0, 0xbf800000, 0, 0,
+                      0x3f800000, static_cast<uint32_t>(int_of(o)), 0x40e00000, 0x41a00000, 0x3ecccccd};
+    int last = 0;
+    for (int i = 10; i != 0; --i) last = input_dispatch(field260_of_dispatch_122_49ab20(), 0x1c13, m, nullptr);
+    return last;
+}
+RE_HOOK(0x449a30, spawn_part_1c13_449a30, "8b 44 24 08 81 ec fc 00 00 00");
+
+// Plasma-Explosion: alte Objekte der Liste +0x2c+0x30 freigeben, plasmaexplode.pow als Objekt +0x1c (Spur +0x168,
+// Rückruf 0x448dd0 bei 0, 35 und 117) anlegen, 15 zufällige Teile über 0x449a30, plasmaxpldngabdmn.pow als +0x16c
+// (Spur "explode" +0x180, Rückruf 0x448e30). Gleicher Aufbau wie tanker_explode_44ef90.
+// Rückgabe: list_d0_add_from_541a60_449d70(p).
+// FUNCTION: STTA 0x4496f0
+void* __cdecl plasma_explode_4496f0(void* p) {
+    int blk[8];
+    std::memcpy(blk, at<uint8_t*>(p, 0x1c) + 0x18, sizeof blk);
+    for (void* n = list_first(at<uint8_t*>(p, 0x2c) + 0x30); n; n = list_first(at<uint8_t*>(p, 0x2c) + 0x30)) {
+        void* obj = at<void*>(n, 8);
+        list_move_back_14_497300(send_122_49ab00(), n);
+        spw_object_free_53f970(obj);
+    }
+    int h = int_of(p);  // Stapelplatz des Arguments, vom Laden überschrieben
+    int ctx[2];
+    uint32_t scale = std::bit_cast<uint32_t>(
+        static_cast<float>(static_cast<double>(at<float>(at<void*>(p, 0x2c), 0xa4)) * g_float_55c33c));
+    file_load_dispatch_wrapper_545d20(s_Export_Pows_plasmaexplode_pow_564e70, display_get(), &h, scale);
+    void* obj = dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, blk, 0);
+    at<int>(p, 0x168) = spw_find_trace_by_name_5401a0(obj, g_ptr_564e14);
+    void* slot = list_take_first_14_497330(send_122_49ab00());
+    if (slot) {
+        at<void*>(slot, 8) = obj;
+        list_push_back(at<uint8_t*>(p, 0x2c) + 0x30, slot);
+    }
+    at<void*>(p, 0x1c) = obj;
+    ctx[0] = int_of(p);
+    ctx[1] = 0;
+    event_insert_type_field_5421a0(int_of(obj), 0, at<int>(p, 0x168), 0x448dd0, ctx);
+    ctx[1] = 2;
+    event_insert_scaled_542160(at<void*>(p, 0x1c), 35.0f, 0, at<int>(p, 0x168), 0x448dd0, ctx);
+    ctx[1] = 2;
+    event_insert_scaled_542160(at<void*>(p, 0x1c), 117.0f, 0, at<int>(p, 0x168), 0x448dd0, ctx);
+    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x1c), at<int>(p, 0x168), 0xffffffffu, 0x53f5d0, 0, 9, 0x3f800000);
+    spw_field_set_float_scaled_5402d0(at<void*>(p, 0x1c), at<uint32_t>(p, 0x168), 0.0f);
+    at<uint32_t>(p, 0x164) |= 2;
+    at<uint32_t>(at<void*>(p, 0x2c), 0x18) &= 0xfdffffffu;
+    at<uint32_t>(at<void*>(p, 0x2c), 0x18) &= 0xfbffffffu;
+    const uint32_t count = static_cast<uint32_t>(query_pow_cb_449a20_4499e0(p));
+    for (int k = 15; k != 0; --k) {
+        spawn_part_1c13_449a30(p, static_cast<int>(static_cast<uint32_t>(crt_rand_54e0bf()) % count + 1));
+    }
+    scale = std::bit_cast<uint32_t>(
+        static_cast<float>(static_cast<double>(at<float>(at<void*>(p, 0x2c), 0xa4)) * g_float_55c33c));
+    file_load_dispatch_wrapper_545d20(s_Export_Pows_plasmaxpldngabdmn_po_564e4c, display_get(), &h, scale);
+    void* gibs = dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, blk, 0);
+    at<int>(p, 0x180) = spw_find_trace_by_name_5401a0(gibs, g_ptr_explode_564e18);
+    at<void*>(p, 0x16c) = gibs;
+    ctx[0] = int_of(p);
+    ctx[1] = 0;
+    event_insert_type_field_5421a0(int_of(gibs), 0, at<int>(p, 0x180), 0x448e30, ctx);
+    at<uint32_t>(at<void*>(p, 0x16c), 0xc) |= 0x2000000;
+    for (int off = 0x128; off < 0x138; off += 4) {
+        const int g = global_5b7f14_get();
+        at<int>(at<void*>(p, 0x16c), off) = at<int>(reinterpret_cast<void*>(static_cast<intptr_t>(g)), off + 0x10);
+        at<int>(p, 0x170 + (off - 0x128)) = at<int>(at<void*>(p, 0x16c), off);
+    }
+    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x16c), at<int>(p, 0x180), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+    spw_field_set_float_scaled_5402d0(at<void*>(p, 0x16c), at<uint32_t>(p, 0x180), 0.0f);
+    return list_d0_add_from_541a60_449d70(p);
+}
+RE_HOOK(0x4496f0, plasma_explode_4496f0, "83 ec 28 b9 08 00 00 00 53");
+
+// Wie fn_443890 mit anderen Einträgen (Aufrufer 0x49b150 mit self+0x15c).
+// FUNCTION: STTA 0x449e10
+int __cdecl fn_449e10(void* p) {
+    uint8_t* b = static_cast<uint8_t*>(p);
+    list_init(b);
+    rule_node_push_front(b, 0x1f, 0x1d, 0, 7);
+    rule_node_push_front(b, 0x1c, 0, 0, 0xb);
+    rule_node_push_front(b, 0x1d, 1, 0, 0xb);
+    rule_node_push_front(b, 0x1e, 0x25, 0, 0xa);
+    rule_node_push_front(b, 0x16, 0x23, 0, 0x15);
+    list_init(b + 8);
+    rule_node_push_front(b + 8, 0, 0x17, 0, -10);
+    rule_node_push_front(b + 8, 5, 0x15, 0, -9);
+    rule_node_push_front(b + 8, 2, 0x12, 0, -8);
+    rule_node_push_front(b + 8, 0x18, 0x29, 0, -5);
+    rule_node_push_front(b + 8, 0x11, 0x1a, 0x3f800000, 2);
+    rule_node_push_front(b + 8, 0x12, 3, 0x3f800000, 3);
+    rule_node_push_front(b + 8, 6, 3, 0x40000000, 6);
+    rule_node_push_front(b + 8, 8, 6, 0, 7, 1);
+    rule_node_push_front(b + 8, 9, 0x19, 0, 9);
+    list_init(b + 0x10);
+    return rule_node_push_front(b + 0x10, 0, 2, 0, -10);
+}
+RE_HOOK(0x449e10, fn_449e10, "53 55 56 57 8b 7c 24 14");
+
+// Wie fn_443890 mit anderen Einträgen (Aufrufer 0x49b150 mit self+0x18c); ein Eintrag des dritten Blocks geht in
+// die zweite Liste (p+8), wie im Original.
+// FUNCTION: STTA 0x44a1b0
+int __cdecl fn_44a1b0(void* p) {
+    uint8_t* b = static_cast<uint8_t*>(p);
+    list_init(b);
+    rule_node_push_front(b, 0x1f, 0x1d, 0, 0);
+    rule_node_push_front(b, 0x1c, 0, 0, 0xb);
+    rule_node_push_front(b, 0x1d, 1, 0, 0xb);
+    rule_node_push_front(b, 0x1e, 0x25, 0, 0xa);
+    rule_node_push_front(b, 0x16, 0x23, 0, 0x15);
+    list_init(b + 8);
+    rule_node_push_front(b + 8, 0, 0x24, 0, -10);
+    rule_node_push_front(b + 8, 0x18, 0x29, 0, -5);
+    rule_node_push_front(b + 8, 0x12, 3, 0x3e4ccccd, 2);
+    rule_node_push_front(b + 8, 6, 3, 0x3e4ccccd, 7);
+    rule_node_push_front(b + 8, 8, 9, 0, 8);
+    list_init(b + 0x10);
+    rule_node_push_front(b + 0x10, 0, 0x17, 0, -10);
+    rule_node_push_front(b + 0x10, 0x11, 0x1a, 0x3f800000, 2);
+    rule_node_push_front(b + 8, 0x12, 3, 0x3e4ccccd, 5);
+    rule_node_push_front(b + 0x10, 6, 3, 0x3e4ccccd, 7);
+    rule_node_push_front(b + 0x10, 8, 9, 0, 8);
+    return rule_node_push_front(b + 0x10, 9, 0x19, 0, 9);
+}
+RE_HOOK(0x44a1b0, fn_44a1b0, "53 8b 5c 24 08 55 56 57");

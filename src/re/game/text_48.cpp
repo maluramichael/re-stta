@@ -3469,3 +3469,445 @@ int __cdecl ai_edit_node_save_registry_485b40(const uint8_t* node) {
     return ok;
 }
 RE_HOOK(0x485b40, ai_edit_node_save_registry_485b40, "81 ec 18 01 00 00 53 55 56");
+
+// ---- Paket w16_3 (0x48xxxx): Achsendialog, Platzierungsdatei, nächster Kantenpunkt
+
+namespace {
+auto* const scan_value_fmt_5610d4_545330 = re::orig<int __cdecl(const char* str, int* out)>(0x545330);
+auto* const scan_value_fmt_569208_545370 = re::orig<int __cdecl(const char* str, int* out)>(0x545370);
+auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
+auto* const crt_fprintf = re::orig<int __cdecl(void*, const char*, ...)>(0x54e502);
+auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
+auto* const bit_mask_53c5c0 = re::orig<uint32_t __cdecl(int)>(0x53c5c0);
+}  // namespace
+
+// Achsendialog prüfen: Felder 0x427/0x428 (Gleitkomma, nur bei gesetztem Schalter 0x434 bzw. 0x3ed) nach vals[0]/vals[1],
+// 0x429 (Ganzzahl 0..4) nach vals[2]. Falsche Eingabe: Meldung nach 0x5b1f8c, Fehlerdialog 0x92 (Ergebnis 1: Fokus aufs
+// Feld, Rückgabe 0), sonst alten Wert ins Feld zurückschreiben. Danach Bits 0/1/2 von g_5b2190+0x14 aus 0x434, 0x3ed und
+// 0x42a; ist keine Achse gewählt: Meldung "Validation Error", 0. Sonst 1.
+// FUNCTION: STTA 0x4852b0
+int __cdecl dlg_axis_values_validate_4852b0(HWND dlg, float* vals) {
+    static const int ids[3] = {0x427, 0x428, 0x429};
+    char* const text = reinterpret_cast<char*>(0x5b2090);
+    char* const msg = reinterpret_cast<char*>(0x5b1f8c);
+    char buf[260];
+    for (uint32_t i = 0; i < 3; ++i) {
+        const int id = ids[i];
+        HWND const item = GetDlgItem(dlg, id);
+        GetWindowTextA(item, text, 0x100);
+        bool bad = false;
+        if (id == 0x427 || id == 0x428) {
+            const int k = id - 0x427;
+            if (IsDlgButtonChecked(dlg, k == 0 ? 0x434 : 0x3ed) == 0) continue;
+            float f = 0.0f;
+            if (scan_value_fmt_569208_545370(text, reinterpret_cast<int*>(&f)) != 0) {
+                vals[k] = f;
+                crt_sprintf(buf, str_at(0x569208), static_cast<double>(f));
+            } else {
+                crt_sprintf(msg, str_at(0x5691f0));
+                bad = true;
+            }
+        } else if (id == 0x429) {
+            int n = 0;
+            if (scan_value_fmt_5610d4_545330(text, &n) != 0 && n <= 4 && n >= 0) {
+                crt_sprintf(buf, str_at(0x5610d4), n);
+                at<int>(vals, 8) = n;
+            } else {
+                crt_sprintf(msg, str_at(0x56920c), 4);
+                bad = true;
+            }
+        } else {
+            continue;
+        }
+        if (bad) {
+            if (DialogBoxParamA(get_instance(), MAKEINTRESOURCEA(0x92), dlg, reinterpret_cast<DLGPROC>(0x4851e0), 0) == 1) {
+                SetFocus(item);
+                return 0;
+            }
+            if (id == 0x429) {
+                crt_sprintf(buf, str_at(0x5610d4), at<int>(vals, 8));
+            } else {
+                crt_sprintf(buf, str_at(0x569208), static_cast<double>(vals[id - 0x427]));
+            }
+        }
+        SetWindowTextA(item, buf);
+        InvalidateRect(item, nullptr, FALSE);
+    }
+    if (IsDlgButtonChecked(dlg, 0x434) != 0) {
+        at<uint32_t>(x7_ptr(g_5b2190), 0x14) |= 1;
+        at<uint32_t>(x7_ptr(g_5b2190), 0x14) &= ~2u;
+        if (IsDlgButtonChecked(dlg, 0x3ed) != 0) at<uint32_t>(x7_ptr(g_5b2190), 0x14) &= ~1u;
+    } else {
+        if (IsDlgButtonChecked(dlg, 0x3ed) == 0) {
+            MessageBoxA(dlg, str_at(0x569198), str_at(0x5691dc), 0);
+            return 0;
+        }
+        at<uint32_t>(x7_ptr(g_5b2190), 0x14) |= 2;
+        at<uint32_t>(x7_ptr(g_5b2190), 0x14) &= ~1u;
+    }
+    if (IsDlgButtonChecked(dlg, 0x42a) != 0) {
+        at<uint32_t>(x7_ptr(g_5b2190), 0x14) &= ~4u;
+    } else {
+        at<uint32_t>(x7_ptr(g_5b2190), 0x14) |= 4;
+    }
+    return 1;
+}
+RE_HOOK(0x4852b0, dlg_axis_values_validate_4852b0, "55 8b ec 83 e4 f8 81 ec 1c 01 00 00");
+
+// Platzierungsdatei "missions/%s/placement.txt" schreiben: 32 Listen aus Meldung 0x123 (Bitmaske je Spieler), Kopf mit
+// Anzahl Einheiten, Listen und größtem Wert +0x10, je Spieler eine Zeile 'C', je Einheit (außer Typ 8, 0x22, 0x3f, 0x4f,
+// 0x80, 0xc6, 0xc7) eine Zeile 'P' mit Typname, +0x14, Position +0x20 und Ausrichtung (Meldung 0x218), dazu 'F' mit dem
+// Namen aus 0x487640. 0, wenn die Datei nicht aufgeht, sonst 1.
+// FUNCTION: STTA 0x4876c0
+int __cdecl placement_file_export_4876c0(const char* mission) {
+    char path[260];
+    crt_sprintf(path, str_at(0x56a6dc), mission);
+    bt_log(str_at(0x56a6b8), path);
+    void* const f = crt_fopen(path, str_at(0x56a6b4));
+    if (f == nullptr) return 0;
+    void* lists[32];
+    int units = 0;
+    int used = 0;
+    uint32_t top = 0;
+    for (int i = 0; i < 0x20; ++i) {
+        const uint32_t mask = bit_mask_53c5c0(i);
+        const int g = global_5b7ec4_get();
+        void* const l = reinterpret_cast<void*>(input_dispatch(g, 0x123, static_cast<int>(mask), 0));
+        lists[i] = l;
+        if (l != nullptr) {
+            ++used;
+            void* const lst = static_cast<uint8_t*>(l) + 0xc;
+            for (void* n = list_first(lst); n != nullptr; n = list_next(lst, n)) {
+                if (at<uint32_t>(n, 0x10) > top) top = at<uint32_t>(n, 0x10);
+                ++units;
+            }
+        }
+    }
+    const char* const line = str_at(0x56a654);
+    crt_fprintf(f, line, '#');
+    crt_fprintf(f, str_at(0x56a5f4), '#');
+    crt_fprintf(f, line, '#');
+    crt_fprintf(f, str_at(0x56a5e4), 'I', units, used, top);
+    crt_fprintf(f, line, '#');
+    crt_fprintf(f, str_at(0x56a584), '#');
+    crt_fprintf(f, line, '#');
+    for (int i = 0; i < 0x20; ++i) {
+        void* const e = lists[i];
+        if (e != nullptr) {
+            crt_fprintf(f, str_at(0x56a570), 'C', static_cast<char*>(e) + 0x20, at<int>(e, 8), at<int>(e, 0x14),
+                        at<int>(e, 0x18), at<int>(e, 0x1c));
+        }
+    }
+    crt_fprintf(f, line, '#');
+    crt_fprintf(f, str_at(0x56a510), '#');
+    crt_fprintf(f, line, '#');
+    char name[0x104];
+    for (int i = 0; i < 0x20; ++i) {
+        if (lists[i] == nullptr) continue;
+        void* const lst = static_cast<uint8_t*>(lists[i]) + 0xc;
+        for (void* n = list_first(lst); n != nullptr; n = list_next(lst, n)) {
+            switch (at<int>(n, 0x1c)) {  // Sprungtabelle 0x4879bc/0x4879c4 (geprüft): diese Typen auslassen
+                case 0x8:
+                case 0x22:
+                case 0x3f:
+                case 0x4f:
+                case 0x80:
+                case 0xc6:
+                case 0xc7:
+                    continue;
+                default:
+                    break;
+            }
+            float dir[4] = {};
+            input_dispatch(at<int>(n, 0xcc), 0x218, reinterpret_cast<int>(dir), 0);
+            const char* const* const type = reinterpret_cast<const char* const*>(unit_type_entry(at<int>(n, 0x1c)));
+            crt_fprintf(f, str_at(0x56a4f0), 'P', type[0], at<int>(n, 0x14), static_cast<double>(at<float>(n, 0x20)),
+                        static_cast<double>(at<float>(n, 0x24)), static_cast<double>(at<float>(n, 0x28)),
+                        static_cast<double>(dir[0]), static_cast<double>(dir[1]), static_cast<double>(dir[2]));
+            if (list_name_lookup_487640(at<int>(n, 0x14), at<int>(n, 0x10), name, 0x104) != 0) {
+                crt_fprintf(f, str_at(0x56a4e8), 'F', name);
+            }
+        }
+    }
+    crt_fclose(f);
+    return 1;
+}
+RE_HOOK(0x4876c0, placement_file_export_4876c0, "55 8b ec 83 e4 f8 81 ec a4 02 00 00");
+
+// Nächster Punkt zu pt auf den Kanten des Netzes mesh (Einträge ab key+0x30, Anzahl key+0x2c; Kante gilt, wenn Bits 0/1
+// von Eintrag & 0x56a858 frei und (Eintrag >> 2) & 0xfffff == tri+8): Strecke zwischen den Knotenpunkten (+0x10) um
+// shrink an beiden Enden gekürzt (nur wenn länger als 2 * shrink), z = 0. Bester Punkt nach out, Abstandsquadrat nach
+// *best; 1 bei Treffer, sonst 0. x87 bitgleich (Befehlsfolge des Originals).
+// FUNCTION: STTA 0x4885b0
+__declspec(naked) int __cdecl edge_nearest_point_4885b0(void* mesh, void* key, void* tri, const float* pt, float shrink, float* out,
+                                                        float* best) {
+    __asm {
+        sub esp, 0x4c
+        mov edx, dword ptr [esp + 0x54]
+        push ebx
+        push esi
+        xor esi, esi
+        mov eax, dword ptr [edx + 0x30]
+        mov dword ptr [esp + 0x10], esi
+        lea ecx, [eax * 4 + 0x0]
+        mov eax, dword ptr [esp + 0x58]
+        mov ebx, dword ptr [eax + 0x14]
+        mov eax, dword ptr [eax + 0x18]
+        add ebx, ecx
+        add eax, ecx
+        mov ecx, dword ptr [edx + 0x2c]
+        cmp ecx, esi
+        jbe L_4888e8
+        mov edx, ebx
+        push ebp
+        mov ebp, dword ptr [esp + 0x74]
+        sub edx, eax
+        push edi
+        mov edi, dword ptr [esp + 0x74]
+        lea ecx, [ecx * 4 - 0x4]
+        mov dword ptr [esp + 0x10], eax
+        mov dword ptr [esp + 0x1c], edx
+    L_4885ff:
+        mov eax, dword ptr [esp + 0x10]
+        mov eax, dword ptr [eax]
+        mov edx, eax
+        and edx, dword ptr ds:[0x56a858]
+        test dl, 0x3
+        jnz L_4888b6
+        mov edx, dword ptr [esp + 0x68]
+        shr eax, 0x2
+        and eax, 0xfffff
+        cmp eax, dword ptr [edx + 0x8]
+        jnz L_4888b6
+        mov eax, dword ptr [ecx + ebx]
+        add eax, 0x10
+        mov ecx, dword ptr [eax]
+        mov dword ptr [esp + 0x20], ecx
+        mov ecx, dword ptr [esp + 0x1c]
+        mov edx, dword ptr [eax + 0x4]
+        mov dword ptr [esp + 0x24], edx
+        mov edx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr [esp + 0x28], eax
+        mov eax, dword ptr [ecx + edx]
+        add eax, 0x10
+        mov dword ptr [esp + 0x28], 0x0
+        mov ecx, dword ptr [eax]
+        mov dword ptr [esp + 0x2c], ecx
+        push ecx
+        fld dword ptr [esp + 0x30]
+        fsub dword ptr [esp + 0x24]
+        mov edx, dword ptr [eax + 0x4]
+        mov dword ptr [esp + 0x34], edx
+        fstp dword ptr [esp + 0x3c]
+        fld dword ptr [esp + 0x34]
+        fsub dword ptr [esp + 0x28]
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr [esp + 0x38], eax
+        mov dword ptr [esp + 0x38], 0x0
+        fst dword ptr [esp + 0x40]
+        fmul dword ptr [esp + 0x40]
+        fld dword ptr [esp + 0x3c]
+        fmul dword ptr [esp + 0x3c]
+        faddp st(1), st(0)
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0  // sqrt_guarded_53c9f0
+        call eax
+        fld dword ptr [esp + 0x74]
+        fadd st(0), st(0)
+        fld st(1)
+        add esp, 0x4
+        fcompp
+        fnstsw ax
+        test ah, 0x1
+        jnz L_4888b4
+        fdivr dword ptr [esp + 0x70]
+        mov dword ptr [esp + 0x40], 0x0
+        mov ecx, dword ptr [esp + 0x6c]
+        fld st(0)
+        fmul dword ptr [esp + 0x38]
+        fstp dword ptr [esp + 0x38]
+        fmul dword ptr [esp + 0x3c]
+        fld dword ptr [esp + 0x38]
+        fadd dword ptr [esp + 0x20]
+        fstp dword ptr [esp + 0x20]
+        fld st(0)
+        fadd dword ptr [esp + 0x24]
+        fstp dword ptr [esp + 0x24]
+        fld dword ptr [esp + 0x40]
+        fstp dword ptr [esp + 0x28]
+        fld dword ptr [esp + 0x2c]
+        fsub dword ptr [esp + 0x38]
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [esp + 0x30]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x30]
+        fstp st(0)
+        fld dword ptr [esp + 0x40]
+        fchs
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x2c]
+        fsub dword ptr [esp + 0x20]
+        fst dword ptr [esp + 0x74]
+        fld dword ptr [esp + 0x30]
+        fsub dword ptr [esp + 0x24]
+        fst dword ptr [esp + 0x14]
+        fld dword ptr [ecx]
+        fsub dword ptr [esp + 0x20]
+        fstp dword ptr [esp + 0x44]
+        fld dword ptr [ecx + 0x4]
+        fsub dword ptr [esp + 0x24]
+        fst dword ptr [esp + 0x48]
+        fmul st(0), st(1)
+        fld dword ptr [esp + 0x44]
+        fmul st(0), st(3)
+        faddp st(1), st(0)
+        fst dword ptr [esp + 0x78]
+        fcomp dword ptr ds:[0x55c324]  // g_volume_min
+        fnstsw ax
+        test ah, 0x1
+        jz L_4887af
+        fstp st(0)
+        fstp st(0)
+        fld dword ptr [esp + 0x48]
+        fmul dword ptr [esp + 0x48]
+        fld dword ptr [esp + 0x44]
+        fmul dword ptr [esp + 0x44]
+        test esi, esi
+        faddp st(1), st(0)
+        jz L_48878c
+        fcom dword ptr [ebp]
+        fnstsw ax
+        test ah, 0x1
+        jz L_4888b4
+    L_48878c:
+        mov edx, dword ptr [esp + 0x20]
+        mov eax, dword ptr [esp + 0x24]
+        fstp dword ptr [ebp]
+        mov ecx, edi
+        mov esi, 0x1
+        mov dword ptr [ecx], edx
+        mov edx, dword ptr [esp + 0x28]
+        mov dword ptr [ecx + 0x4], eax
+        mov dword ptr [ecx + 0x8], edx
+        jmp L_4888b6
+    L_4887af:
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        faddp st(1), st(0)
+        fstp dword ptr [esp + 0x60]
+        fstp st(0)
+        fstp st(0)
+        fld dword ptr [esp + 0x78]
+        fmul dword ptr [esp + 0x78]
+        fld dword ptr [esp + 0x60]
+        fmul dword ptr [esp + 0x60]
+        fld st(1)
+        fcompp
+        fnstsw ax
+        test ah, 0x41
+        jnz L_48882e
+        fstp st(0)
+        fld dword ptr [ecx]
+        fsub dword ptr [esp + 0x2c]
+        fld dword ptr [ecx + 0x4]
+        fsub dword ptr [esp + 0x30]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        test esi, esi
+        faddp st(1), st(0)
+        fstp st(2)
+        fstp st(0)
+        jz L_48880b
+        fcom dword ptr [ebp]
+        fnstsw ax
+        test ah, 0x1
+        jz L_4888b4
+    L_48880b:
+        mov ecx, dword ptr [esp + 0x2c]
+        mov edx, dword ptr [esp + 0x30]
+        fstp dword ptr [ebp]
+        mov eax, edi
+        mov esi, 0x1
+        mov dword ptr [eax], ecx
+        mov ecx, dword ptr [esp + 0x34]
+        mov dword ptr [eax + 0x4], edx
+        mov dword ptr [eax + 0x8], ecx
+        jmp L_4888b6
+    L_48882e:
+        fld dword ptr [esp + 0x48]
+        fmul dword ptr [esp + 0x48]
+        fld dword ptr [esp + 0x44]
+        fmul dword ptr [esp + 0x44]
+        test esi, esi
+        faddp st(1), st(0)
+        fmul dword ptr [esp + 0x60]
+        fsubrp st(1), st(0)
+        jz L_48885a
+        fld dword ptr [esp + 0x60]
+        fmul dword ptr [ebp]
+        fcomp st(1)
+        fnstsw ax
+        test ah, 0x41
+        jnz L_4888b4
+    L_48885a:
+        fld dword ptr ds:[0x55c30c]  // g_float_one
+        fdiv dword ptr [esp + 0x60]
+        mov edx, dword ptr [esp + 0x14]
+        mov esi, 0x1
+        mov dword ptr [esp + 0x54], edx
+        fld st(0)
+        fmul dword ptr [esp + 0x78]
+        fld dword ptr [esp + 0x74]
+        fld dword ptr [esp + 0x34]
+        fsub dword ptr [esp + 0x28]
+        fstp dword ptr [esp + 0x58]
+        fmul st(0), st(1)
+        fadd dword ptr [esp + 0x20]
+        fstp dword ptr [edi]
+        fld dword ptr [esp + 0x54]
+        fmul st(0), st(1)
+        fadd dword ptr [esp + 0x24]
+        fstp dword ptr [edi + 0x4]
+        fld dword ptr [esp + 0x58]
+        fmul st(0), st(1)
+        fadd dword ptr [esp + 0x28]
+        fstp dword ptr [edi + 0x8]
+        fstp st(0)
+        fmul st(0), st(1)
+        fstp dword ptr [ebp]
+        fstp st(0)
+        jmp L_4888b6
+    L_4888b4:
+        fstp st(0)
+    L_4888b6:
+        mov edx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [esp + 0x18]
+        add edx, 0x4
+        mov dword ptr [esp + 0x10], edx
+        mov edx, dword ptr [esp + 0x64]
+        lea ecx, [eax * 4 + 0x0]
+        inc eax
+        cmp eax, dword ptr [edx + 0x2c]
+        mov dword ptr [esp + 0x18], eax
+        jc L_4885ff
+        pop edi
+        mov eax, esi
+        pop ebp
+        pop esi
+        pop ebx
+        add esp, 0x4c
+        ret
+    L_4888e8:
+        mov eax, esi
+        pop esi
+        pop ebx
+        add esp, 0x4c
+        ret
+    }
+}
+RE_HOOK(0x4885b0, edge_nearest_point_4885b0, "83 ec 4c 8b 54 24 54 53 56");

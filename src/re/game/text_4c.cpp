@@ -2635,3 +2635,242 @@ int __cdecl fn_4cf720(int pi, uint32_t idx) {
     return static_cast<int>(at<uint32_t>(at<uint8_t*>(p, 0x300 + idx * 4), 0xc) |= 0x8000000);
 }
 RE_HOOK(0x4cf720, fn_4cf720, "81 ec 88 00 00 00 53");
+
+// ---- Paket w16_5: C2M4-Farmereignisse, Eisblöcke, Effekt an Tabelle 0x573be0, Requisiten zurücksetzen
+namespace {
+auto* const grid_visit_collect_4f1610 = re::orig<int __cdecl(const float*, float, uint32_t, uint32_t, int)>(0x4f1610);
+auto* const pow_slot_set_first_free_4587e0 = re::orig<int __cdecl(int, const void*, unsigned)>(0x4587e0);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(uint8_t*, uint8_t*, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const global_5b7ecc_get = re::orig<int __cdecl()>(0x4f0030);
+const float& const_55c514 = re::global<const float>(0x55c514);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+}  // namespace
+
+// Ereignis ev für Farm idx (Block p+0x15c + idx * 0xac): Leuchtfeuer (2), Dialog SS8 (8), Landungsschiff Start,
+// gelandet, Tür, Abflug (0x20/0x40/0x80/0x100), Kuppel an/aus (0x400/0x800), Nähe-Prüfung (0x8000, setzt Bit
+// 0x10000), Siedlerschrei (0x20000, neue Wartezeit +0x14). Bytetabelle 0x4c8708 und Sprungtabelle 0x4c86f0 aus der
+// Exe gelesen. Rückgabe EAX wie im Original je Zweig (Ergebnis des letzten Aufrufs, alter Zustand +0x18, ev - 2
+// oder ev).
+// FUNCTION: STTA 0x4c83f0
+int __cdecl c2m4_farm_event_4c83f0(int a0, uint8_t* p, uint32_t ev, int idx) {
+    uint32_t* const f = reinterpret_cast<uint32_t*>(p + 0x15c + idx * 0xac);
+    int r;
+    switch (ev) {
+    case 2: {
+        bt_log(w_str(0x573778), idx + 1);
+        f[0] |= 2;
+        const int ch = sound_start_at_node_4c7860(a0, p, 0x31f, reinterpret_cast<const void* const*>(0x572478)[idx],
+                                                  nullptr, 0);
+        f[0x12] = ch;
+        bt_log(w_str(0x57374c), idx + 1, ch);
+        list_clear_flag1_5b7edc_494ad0(at(p, 0xe8 + idx * 4));
+        r = static_cast<int>(f[6]);
+        if (r == 3) f[6] = 2;
+        f[1] = 0;
+        return r;
+    }
+    case 8:
+        bt_log(w_str(0x5736ec));
+        f[0] |= 8;
+        sample_stop_send_1713_4c7800(a0, p, 0x5723b0);
+        r = camera_event_init_4c9f50(reinterpret_cast<int>(p));
+        f[1] = 0;
+        return r;
+    case 0x20:
+        bt_log(w_str(0x57372c), idx + 1);
+        f[0] |= 0x20;
+        r = c2m4_farm_ship_arrive_4c8790(p, idx);
+        f[1] = 0;
+        return r;
+    case 0x40:
+        bt_log(w_str(0x572bc0), idx + 1);
+        f[0] |= 0x40;
+        if (f[0x12] != 0xffffffffu) {
+            sample_stop_4f4c70(static_cast<int>(f[0x12]));
+            f[0x12] = 0xffffffffu;
+        }
+        r = static_cast<int>(f[6]);
+        if (r == 0 || r == 1) r = reinterpret_cast<int>(c2m4_farm_trigger_toggle_4c8930(idx, 1));
+        f[1] = 0;
+        return r;
+    case 0x80:
+        bt_log(w_str(0x573708), idx + 1);
+        f[0] |= 0x80;
+        r = c2m4_ship_pad_init_4c88b0(reinterpret_cast<int>(p), idx);
+        f[1] = 0;
+        return r;
+    case 0x100:
+        bt_log(w_str(0x5736cc), idx + 1);
+        f[0] |= 0x100;
+        r = c2m4_farm_dropship_takeoff_4c8820(p, idx);
+        f[1] = 0;
+        return r;
+    case 0x400:
+        bt_log(w_str(0x57368c), idx + 1);
+        f[0] |= 0x1400;
+        c2m4_farm_dome_enable_4c9690(a0, p, idx);
+        c2m4_farm_trigger_toggle_4c8930(idx, 0);
+        r = reinterpret_cast<int>(c2m4_farm_landing_zone_toggle_4c8a10(idx, 0));
+        f[1] = 0;
+        return r;
+    case 0x800:
+        bt_log(w_str(0x5736ac), idx + 1);
+        f[0] |= 0x800;
+        c2m4_farm_dome_disable_4c9730(a0, p, idx);
+        r = reinterpret_cast<int>(c2m4_farm_landing_zone_toggle_4c8a10(idx, 1));
+        f[1] = 0;
+        return r;
+    case 0x8000: {
+        const int hit = grid_visit_collect_4f1610(reinterpret_cast<const float*>(0x5724f0 + idx * 12), 30.0f, 0x400000,
+                                                  0x10140cc, 1);
+        uint32_t v = f[0];
+        v = hit == 1 ? (v | 0x10000u) : (v & 0xfffeffffu);
+        f[1] = 0;
+        f[0] = v;
+        return static_cast<int>(v);
+    }
+    case 0x20000:
+        c2m4_settler_scream_4c9230(a0, p, idx, 1);
+        f[4] = 0;
+        r = crt_rand_54e0bf();
+        reinterpret_cast<float*>(f)[5] = static_cast<float>(r) * g_float_55c4ac * const_55c514 + g_float_55c354;
+        return r;
+    default:
+        return static_cast<int>(ev < 0x100 ? ev - 2 : ev);
+    }
+}
+RE_HOOK(0x4c83f0, c2m4_farm_event_4c83f0, "53 55 56 57 8b 7c 24 20");
+
+// Neun Eisblöcke "IceBlock1-01" bis "IceBlock4-02" (0x5748d0 abwärts in 0x10-Schritten) suchen und die Position
+// (0x1c1b) in die Objekte p+0x300 + i * 4 an +0x18 schreiben. Suchvektor und Fund bleiben über die Aufrufe stehen
+// wie im Original. Rückgabe EAX des letzten Blocks: 0 oder die z-Koordinate (Bits).
+// FUNCTION: STTA 0x4cdd00
+int __cdecl ice_blocks_update_pos_4cdd00(uint8_t* p) {
+    void* found = nullptr;
+    float scale[3] = {1.0f, 1.0f, 1.0f};
+    int r = 0;
+    for (int i = 0; i < 9; ++i) {
+        r = obj_nearest_by_name8_54ad00(global_5b7f14_get(), w_str(0x5748d0 - i * 0x10), scale, &found);
+        if (!r) continue;
+        r = reinterpret_cast<int>(found);
+        if (!r) continue;
+        uint8_t* const o = at<uint8_t*>(at<uint8_t*>(found, 8), 0xc8);
+        r = reinterpret_cast<int>(o);
+        if (!o) continue;
+        const int* const v = reinterpret_cast<const int*>(input_dispatch(at(o, 0xcc), 0x1c1b, 0, 0));
+        uint8_t* const dst = at<uint8_t*>(p, 0x300 + i * 4);
+        at(dst, 0x18) = v[0];
+        at(dst, 0x1c) = v[1];
+        r = v[2];
+        at(dst, 0x20) = r;
+    }
+    return r;
+}
+RE_HOOK(0x4cdd00, ice_blocks_update_pos_4cdd00, "83 ec 10 8d 44 24 00 56");
+
+// Effekt an Punkt idx der Tabelle 0x573be0: zufälliger Ton 0x315 bis 0x319 (crt_rand modulo 5, Sprungtabelle
+// 0x4ce424 aus der Exe), drei Einträge über 0x4587e0 an p+0x354, drei Listeneinträge (p+0x368, p+0x360) und
+// Nachricht 0x637. Nicht geschriebene Felder der Stapelblöcke sind im Original uninitialisiert, hier 0. Rückgabe
+// EAX = input_dispatch.
+// FUNCTION: STTA 0x4ce0d0
+int __cdecl effect_spawn_at_573be0_4ce0d0(uint8_t* p, int idx, uint32_t power) {
+    const int rnd = crt_rand_54e0bf() % 5;
+    if (static_cast<uint32_t>(rnd) <= 4)
+        sound_play_slot_plain_4f4870(0x315 + rnd, reinterpret_cast<const void*>(0x573be0 + idx * 12));
+    const float* const t = reinterpret_cast<const float*>(0x573be0 + idx * 12);
+    int s[21] = {};
+    s[0] = at(p, 0x74);
+    s[1] = 3;
+    s[3] = 0x3f99999a;  // 1.2f
+    s[5] = 0x3fc00000;  // 1.5f
+    s[7] = 10;
+    s[8] = 0x40200000;   // 2.5f
+    s[9] = 0x41c80000;   // 25.0f
+    s[10] = 0x42c80000;  // 100.0f
+    s[11] = 0xef;
+    std::memcpy(&s[16], t, 8);
+    at<float>(s, 0x48) = t[2] + g_float_55c354;
+    s[19] = static_cast<int>(power);
+    s[20] = 0;
+    at<float>(s, 8) = static_cast<float>(power);  // FILD qword (power, 0)
+    pow_slot_set_first_free_4587e0(at(p, 0x354), s, 5);
+    s[7] = 0x1e;
+    s[11] = 0x208;
+    s[9] = 0x41700000;  // 15.0f
+    std::memcpy(&s[16], t, 8);
+    s[8] = 0x40400000;  // 3.0f
+    at<float>(s, 0x48) = t[2] - g_float_55c358;
+    pow_slot_set_first_free_4587e0(at(p, 0x354), s, 5);
+    s[7] = 0x1e;
+    s[11] = 0x208;
+    s[9] = 0x41700000;  // 15.0f
+    std::memcpy(&s[16], t, 8);
+    s[8] = 0x3f800000;  // 1.0f
+    at<float>(s, 0x48) = t[2] + g_float_55c358;
+    pow_slot_set_first_free_4587e0(at(p, 0x354), s, 5);
+    int e[7] = {};
+    std::memcpy(e, t, 8);
+    at<float>(e, 8) = t[2] + g_float_55c344;
+    e[6] = 0x3f800000;  // 1.0f
+    // 20.0f, 20.0f, 1.0f, ohne Farbe, Flags 0x180888
+    list_d0_add_entry_538f00(global_5b7f14_get(), at<uint8_t*>(p, 0x368), e, 0x41a00000, 0x41a00000, 0x3f800000,
+                             nullptr, 0x180888);
+    list_d0_add_entry_538f00(global_5b7f14_get(), at<uint8_t*>(p, 0x360), e, 0x41a00000, 0x41a00000, 0x3f800000,
+                             nullptr, 0x180888);
+    at<float>(e, 8) = at<float>(e, 8) + g_float_55c340;
+    list_d0_add_entry_538f00(global_5b7f14_get(), at<uint8_t*>(p, 0x360), e, 0x41c80000, 0x41c80000, 0x3f800000,
+                             nullptr, 0x180888);
+    int g[8] = {};
+    std::memcpy(g, t, 12);
+    g[3] = 0x3f333333;  // 0.7f
+    g[4] = 0x3f800000;  // 1.0f
+    g[5] = 1;
+    g[6] = 0x42c80000;  // 100.0f
+    g[7] = 0x32;
+    return input_dispatch(global_5b7ecc_get(), 0x637, reinterpret_cast<int>(g), 0);
+}
+RE_HOOK(0x4ce0d0, effect_spawn_at_573be0_4ce0d0, "81 ec 90 00 00 00 56 57");
+
+// Variante +0x1f4 (0, 1, 2) wählt den Knotennamen "SS11"/"SS12"/"SS13" (0x5746e4/0x574710/0x574718) und speichert
+// den Fund an +0x2cc; setzt +0x2c8 = 1, +0x24 = 6, +0x18 = 0, schickt 0x342/0x346/0x345/0x344 an die Objekte
+// +0x298 bis +0x2a4 und 0x344/0x342 an +0x2bc bis +0x2c4, zuletzt 0x317 über 0x49ad10. Bei anderer Variante ist
+// der Name im Original uninitialisiert, hier leer. Rückgabe EAX = send_127_49ad10.
+// FUNCTION: STTA 0x4cec70
+int __cdecl props_reset_by_variant_4cec70(uint8_t* p) {
+    char name[0x100] = {};
+    const int16_t v = at<int16_t>(p, 0x1f4);
+    if (v == 0) {
+        std::memcpy(name, reinterpret_cast<const void*>(0x5746e4), 4);
+        name[4] = *reinterpret_cast<const char*>(0x5746e8);
+    }
+    if (v == 1) {
+        std::memcpy(name, reinterpret_cast<const void*>(0x574710), 4);
+        name[4] = *reinterpret_cast<const char*>(0x574714);
+    }
+    if (v == 2) {
+        std::memcpy(name, reinterpret_cast<const void*>(0x574718), 4);
+        name[4] = *reinterpret_cast<const char*>(0x57471c);
+    }
+    at<uint8_t*>(p, 0x2cc) = foreach_result_488110(g_node_5d20fc, name);
+    at(p, 0x2c8) = 1;
+    at(p, 0x24) = 6;
+    at(p, 0x18) = 0;
+    const int comp = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);  // "Computer"
+    for (int i = 0; i < 4; ++i) {
+        const int off = 0x298 + i * 4;
+        if (!at(p, off)) continue;
+        input_dispatch(at(at<uint8_t*>(p, off), 0xcc), 0x342, 0, 0);
+        input_dispatch(at(at<uint8_t*>(p, off), 0xcc), 0x346, 0x14, 2);
+        input_dispatch(at(at<uint8_t*>(p, off), 0xcc), 0x345, 1000, 2);
+        input_dispatch(at(at<uint8_t*>(p, off), 0xcc), 0x344, 0, 0);
+    }
+    for (int i = 0; i < 3; ++i) {
+        const int off = 0x2bc + i * 4;
+        if (!at(p, off)) continue;
+        input_dispatch(at(at<uint8_t*>(p, off), 0xcc), 0x344, 0, 0);
+        input_dispatch(at(at<uint8_t*>(p, off), 0xcc), 0x342, 0, 0);
+    }
+    return send_127_49ad10(0x1a, at(reinterpret_cast<uint8_t*>(comp), 8), 0x317, at(p, 0x2cc), 0);
+}
+RE_HOOK(0x4cec70, props_reset_by_variant_4cec70, "81 ec 00 01 00 00 56");

@@ -510,3 +510,110 @@ void __cdecl sound_effect_slots_setup_50cd10(uint8_t* p) {
                                 g_float_55c344);
 }
 RE_HOOK(0x50cd10, sound_effect_slots_setup_50cd10, "8b 44 24 04 83 ec 2c 53 8d 58 14");
+
+// ---- Paket w16_6
+namespace {
+auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
+auto* const timer_delete = re::orig<int __cdecl(int)>(0x537560);
+auto* const timer_add_537610 = re::orig<int __cdecl(int, int, int, int)>(0x537610);
+auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
+auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, uint32_t, int*, int)>(0x538140);
+auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
+auto* const frame_stats_warmup = re::orig<void __cdecl()>(0x533f50);
+auto* const quat_mul_53cef0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53cef0);
+auto* const cast_vector_from_quat_4704a0 = re::orig<void __cdecl(void*, void*)>(0x4704a0);
+auto* const node_recycle_by_key_511d90 = re::orig<int __cdecl(int)>(0x511d90);
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
+auto* const fn_50baf0 = re::orig<int __cdecl(void*, float*, int)>(0x50baf0);
+const float& g_float_one = re::global<const float>(0x55c30c);
+const float& g_float_55c63c = re::global<const float>(0x55c63c);
+const float& g_float_55c94c = re::global<const float>(0x55c94c);
+
+const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+}  // namespace
+
+// Nachrichtenempfänger des Landungsschiffs in C3M4 (Zustand st = (obj+0x2c) -> +8, 0x44 Byte): 1 legt an (Flags a3[0],
+// Wert a3[1], Landepunkt a3[2..4], Drehung a3[5]; Höhe über 0x50ba30, Start 0x55c63c darüber, Schiff über 0x50baf0,
+// Timer); 2 gibt Schiff st+0x1c und Timer frei und meldet 0x1813 an obj+0x14; 8 senkt das Schiff je Bild um
+// Bildzeit * 0x55c94c bis zur Landehöhe (dann Bit 1), dreht es um st+0x28, nach über 1 s gelandet 0x50bc80 und reiht
+// Nachricht 2 ein, sobald die Bedingungen aus st+4 (Bit 2: Bit 8 in st, Bit 8: Bits 0x20 und 0x40) erfüllt sind;
+// 0xc1c setzt Bit 0x40 (Absetzen fertig). Danach weiter an 0x538140, Rückgabe dessen Ergebnis.
+// FUNCTION: STTA 0x50b490
+int __cdecl c3m4_dropship_on_message_50b490(uint8_t* obj, int a1, uint32_t msg, int* a3, int a4) {
+    uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
+    if (msg > 8) {
+        if (msg == 0xc1c) {
+            bt_log(str(0x5897ec));
+            at<uint32_t>(st, 0) |= 0x40;
+        }
+    } else if (msg == 8) {
+        at<float>(st, 0xc) = frame_seconds_get() + at<float>(st, 0xc);
+        uint8_t* const ship = at<uint8_t*>(st, 0x1c);
+        if (!(at<uint8_t>(st, 0) & 1) && ship) {
+            const float d = frame_seconds_get() * g_float_55c94c;
+            at<float>(at<uint8_t*>(st, 0x1c), 0x20) = at<float>(ship, 0x20) - d;
+            uint8_t* const s2 = at<uint8_t*>(st, 0x1c);
+            if (!(at<float>(s2, 0x20) >= at<float>(st, 0x24))) {
+                at(s2, 0x20) = at(st, 0x24);
+                const uint32_t f = at<uint32_t>(st, 0) | 1;
+                at(st, 0xc) = 0;
+                at<uint32_t>(st, 0) = f;
+            }
+            float* const q = reinterpret_cast<float*>(at<uint8_t*>(st, 0x1c) + 0x24);
+            quat_mul_53cef0(q, reinterpret_cast<const float*>(st + 0x28), q);
+        }
+        cast_vector_from_quat_4704a0(at<void*>(st, 0x1c), at<void*>(st, 0x40));
+        uint32_t f = at<uint32_t>(st, 0);
+        if (!(f & 8) && (f & 1) && at<float>(st, 0xc) > g_float_one) {
+            spw_fields_init_flag8_50bc80(st);
+            at(st, 0xc) = 0;
+        }
+        f = at<uint32_t>(st, 0);
+        if (!(f & 0x80) && (f & 1)) {
+            const uint32_t m = at<uint32_t>(st, 4);
+            uint32_t ok = 1;
+            if (m & 2) ok = (f >> 3) & 1;
+            if (m & 8) ok &= (f >> 6) & (f >> 5) & 1;
+            if (ok) {
+                at<uint32_t>(st, 0) = f | 0x80;
+                message_queue_add_norc_5381f0(to_i32(obj), 2, 0, 0);
+            }
+        }
+    } else if (msg == 1) {
+        bt_log(str(0x5898e4));
+        for (int k = 0; k < 0x44; k += 4) at(st, k) = 0;
+        at<uint8_t*>(st, 0x3c) = obj;
+        at(st, 4) = a3[0];
+        at(st, 0x20) = a3[1];
+        const float* const pos = reinterpret_cast<const float*>(a3 + 2);
+        const float h = ground_height_max_50ba30(pos);
+        at<float>(st, 0x24) = h;
+        if (at<uint32_t>(st, 4) & 8) at<uint32_t>(st, 4) |= 2;
+        float start[3] = {pos[0], pos[1], h + g_float_55c63c};
+        fn_50baf0(st, start, a3[5]);
+        bt_log(str(0x5898a8), static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]));
+        bt_log(str(0x589878), static_cast<double>(reinterpret_cast<const float*>(a3)[5]));
+        bt_log(str(0x589848), static_cast<double>(at<float>(st, 0x24)));
+        bt_log(str(0x58980c), static_cast<double>(start[0]), static_cast<double>(start[1]), static_cast<double>(start[2]));
+        event_insert_if_flag8_50bd40(st);
+        at(st, 8) = timer_add_537610(to_i32(obj), 1, 0, 1);
+        frame_stats_warmup();
+    } else if (msg == 2) {
+        bt_log(str(0x589930));
+        if (at(st, 0x1c) != 0 && (at<uint8_t>(st, 4) & 1)) {
+            bt_log(str(0x589904), at<uint8_t*>(st, 0x1c) + 0x148);
+            node_recycle_by_key_511d90(at(st, 0x1c));
+            spw_object_free_53f970(at<void*>(st, 0x1c));
+            at(st, 0x1c) = 0;
+            at(st, 0x40) = 0;
+        }
+        if (at(st, 8) != 0) {
+            timer_delete(at(st, 8));
+            at(st, 8) = 0;
+        }
+        input_dispatch(at(obj, 0x14), 0x1813, to_i32(obj), 0);
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, a3, a4);
+}
+RE_HOOK(0x50b490, c3m4_dropship_on_message_50b490, "55 8b ec 83 e4 f8 83 ec 0c 8b 45 08");

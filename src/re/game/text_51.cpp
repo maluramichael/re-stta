@@ -1699,3 +1699,187 @@ int __cdecl slots_add_score_promote_51fad0(uint8_t* p) {
     return reinterpret_cast<int>(slot);
 }
 RE_HOOK(0x51fad0, slots_add_score_promote_51fad0, "83 ec 10 53 55 8b 6c 24 1c");
+
+// ---- Paket w16_6
+namespace {
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+auto* const spw_find_named_child_then_541430_541a60 =
+    re::orig<int __cdecl(int handle, const char* name, void* out, int* scratch)>(0x541a60);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const list58_call_53a780_53b030 = re::orig<int __cdecl(void*, uint8_t*, float, float, uint32_t)>(0x53b030);
+auto* const input_dispatch_833_all_4054b0 = re::orig<int __cdecl(void*, void*, void*)>(0x4054b0);
+auto* const locale_get_string = re::orig<int __cdecl(int)>(0x401730);
+auto* const font_get_402d70 = re::orig<int* __cdecl(int)>(0x402d70);
+auto* const string_draw_minus_scaled_width_5386e0 =
+    re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
+auto* const quad_submit_53a900 = re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t)>(0x53a900);
+const float& const_55c514 = re::global<const float>(0x55c514);
+const float& g_float_55c958 = re::global<const float>(0x55c958);
+const float& g_float_55c960 = re::global<const float>(0x55c960);
+const float& g_volume_scale = re::global<const float>(0x55c314);
+const char* const (&g_thrust_names_58a454)[2] = re::global<const char* const[2]>(0x58a454);  // thrustmain1, thrustmain2
+
+// Eckpunkt der Zeichenfunktion in Tabelle +0xf0 (7 Wörter): ?, Farbe, x, y, z, u, v
+struct ThrustVertex {
+    uint32_t w0;
+    uint32_t color;
+    float x, y, z, u, v;
+};
+using ThrustDrawFn = int(__cdecl*)(void*, void*, int, int, int, const float*, int);
+
+// fpu_sin(a) + 1 wie im Original: das x87-Ergebnis wird ungerundet addiert.
+__declspec(naked) float __cdecl sin_plus_one_51d900(float) {
+    __asm {
+        push dword ptr [esp + 4]
+        mov eax, 0x53c9e0
+        call eax
+        add esp, 4
+        mov eax, 0x55c30c
+        fadd dword ptr [eax]
+        ret
+    }
+}
+}  // namespace
+
+// Zwei Triebwerksflammen (Knoten thrustmain1/2 von obj+0x14) als Vierecke zeichnen: Blickrichtung (0, 0, -1) durch den
+// Stapel 0x5d0760, Lage des Knotens nach obj+0x38 (z + 1) und obj+0x44, Länge rand%100 * 0x55c958 + 0x55c514 entlang
+// obj+0x44 - obj+0x38, Breite + 0x55c354 quer dazu; transformiert mit dem Stapel 0x5cee40, Farbe 0xff404040, Textur
+// obj+0x58, Zeichnen über (ctx+0x74 -> +8) +0xf0 mit ctx = ((arg+8) -> +0x10) -> +0x50. Fehlt ein Knoten, endet die
+// Funktion (Rückgabe 0), sonst Rückgabe des letzten Zeichnens.
+// FUNCTION: STTA 0x516ff0
+int __cdecl thrustmain_draw_516ff0(uint8_t* arg, uint8_t* obj) {
+    uint8_t* const ctx = at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(arg, 8), 0x10), 0x50);
+    uint8_t* const table = at<uint8_t*>(at<uint8_t*>(ctx, 0x74), 8);
+    const float dir[3] = {0.0f, 0.0f, -1.0f};
+    const float* const view = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5d0760)));
+    const float* const world = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    float d[3];
+    matrix_transform_vec3_53c7d0(view, dir, d);
+    int r = 0;
+    for (int n = 0; n < 2; ++n) {
+        const float rf = static_cast<float>(crt_rand_54e0bf() % 100) * g_float_55c958;
+        float m[16] = {};
+        int scratch = 0;
+        r = spw_find_named_child_then_541430_541a60(at(obj, 0x14), g_thrust_names_58a454[n], m, &scratch);
+        if (r == 0) return 0;
+        at<float>(obj, 0x3c) = m[13];
+        at<float>(obj, 0x38) = m[12];
+        at<float>(obj, 0x40) = m[14];
+        at(obj, 0x44) = at(obj, 0x38);
+        at(obj, 0x48) = at(obj, 0x3c);
+        at(obj, 0x4c) = at(obj, 0x40);
+        at<float>(obj, 0x40) = m[14] + g_float_one;
+        const float p0 = at<float>(obj, 0x38);
+        const float p1 = at<float>(obj, 0x3c);
+        const float p2 = at<float>(obj, 0x40);
+        const float e0 = at<float>(obj, 0x44) - m[12];
+        const float e1 = at<float>(obj, 0x48) - m[13];
+        const float e2 = at<float>(obj, 0x4c) - p2;
+        const float n0 = d[2] * e1 - d[1] * e2;
+        const float n1 = d[0] * e2 - d[2] * e0;
+        const float n2 = d[1] * e0 - d[0] * e1;
+        const float len = rf + const_55c514;
+        const float le0 = len * e0;
+        const float le1 = len * e1;
+        const float le2 = e2 * len;
+        const float wid = rf + g_float_55c354;
+        const float w0 = wid * n0;
+        const float w1 = wid * n1;
+        const float w2 = wid * n2;
+        ThrustVertex v[4] = {};
+        v[0].x = w0 + p0;
+        v[0].y = w1 + p1;
+        v[0].z = w2 + p2;
+        v[0].u = 0.0f;
+        v[0].v = 0.0f;
+        v[1].x = p0 - w0;
+        v[1].y = p1 - w1;
+        v[1].z = p2 - w2;
+        v[1].u = 0.0f;
+        v[1].v = 0.5f;
+        v[2].x = (p0 + le0) - w0;
+        v[2].y = (p1 + le1) - w1;
+        v[2].z = (p2 + le2) - w2;
+        v[2].u = 0.5f;
+        v[2].v = 0.5f;
+        v[3].x = w0 + (p0 + le0);
+        v[3].y = w1 + (p1 + le1);
+        v[3].z = w2 + (le2 + p2);
+        v[3].u = 0.5f;
+        v[3].v = 0.0f;
+        for (ThrustVertex& q : v) {
+            float t[3];
+            vec3_transform(world, &q.x, t);
+            q.x = t[0];
+            q.y = t[1];
+            q.z = t[2];
+            q.color = 0xff404040;
+        }
+        r = at<ThrustDrawFn>(table, 0xf0)(ctx, v, 4, 1, at(obj, 0x58), d, -1);
+    }
+    return r;
+}
+RE_HOOK(0x516ff0, thrustmain_draw_516ff0, "81 ec 18 01 00 00 8b 84 24 1c 01 00 00");
+
+// Anzeige zeichnen (p = Zustand): Liste 0x53b030 und 0x4054b0, Überschrift Locale 0x434 (Schrift 2, Farbe 0xff3b3b3b)
+// mittig über dem Eintrag 1000 der Liste; ist p+0x4c nicht 0xdeaddead, das Bild p+0x44 an p+0x40 mit Versatz
+// (p+0x58, p+0x5c) und die Teile p+0xa58, p+0xa8c, p+0xac0 (p+0xb28 mal) und p+0xaf4 (p+0xb2c mal) mit Alpha
+// (sin(2 * p+0x10) + 1) * 0x55c308 * 0x55c314. Rückgabe wie EAX: 0xdeaddead bzw. der letzte Zählerstand.
+// FUNCTION: STTA 0x51d900
+int __cdecl panel_434_draw_51d900(void* dst, uint8_t* p) {
+    uint8_t* const owner = at<uint8_t*>(at<uint8_t*>(p, 0), 0x10);
+    uint8_t* const list = at<uint8_t*>(at<uint8_t*>(owner, 0xc), 0x20);
+    const float left = g_float_55c960 - static_cast<float>(at(list, 0x4c));
+    list58_call_53a780_53b030(dst, list, left, 0.0f, 0x40000000);
+    input_dispatch_833_all_4054b0(dst, at<void*>(p, 0x2c), reinterpret_cast<void*>(-1));
+    uint8_t* const e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(reinterpret_cast<int>(list), 0, 1000));
+    const int half_w = at(e, 0x14) / 2;
+    const float ty = static_cast<float>(at(e, 0x10));
+    const float tx = (static_cast<float>(half_w) + static_cast<float>(at(e, 0xc))) + left;
+    const int text = locale_get_string(0x434);
+    const int font = reinterpret_cast<int>(font_get_402d70(2));
+    string_draw_minus_scaled_width_5386e0(dst, font, text, tx, ty, 0x3f800000, 0xff3b3b3b);
+    if (at<uint32_t>(p, 0x4c) == 0xdeaddead) return static_cast<int>(0xdeaddead);
+    uint8_t* const r = at<uint8_t*>(p, 0x40);
+    const float t1 = (static_cast<float>(at(r, 0x14)) - static_cast<float>(at(p, 0x58))) * x7_const_55c308;
+    const float t2 = g_float_55c960 -
+                     static_cast<float>(at(at<uint8_t*>(at<uint8_t*>(owner, 0xc), 0x20), 0x4c));
+    const float fx = (t1 + t2) + static_cast<float>(at(r, 0xc));
+    const float fy = (static_cast<float>(at(r, 0x18)) - static_cast<float>(at(p, 0x5c))) * x7_const_55c308 +
+                     static_cast<float>(at(r, 0x10));
+    quad_submit_53a900(dst, p + 0x44, fx, fy, 0x40000000, 0xffffffff);
+    const float phase = at<float>(p, 0x10);
+    const float pulse = sin_plus_one_51d900(phase + phase) * x7_const_55c308 * g_volume_scale;
+    const uint32_t color = (static_cast<uint32_t>(static_cast<uint8_t>(static_cast<int>(pulse))) << 24) | 0xffffff;
+    // Teil an (fx + ox, fy + oy), um die halbe Größe von spr (+0x14, +0x18) nach links oben verschoben
+    auto part = [&](uint8_t* spr, float ox, float oy) {
+        const int hh = at(spr, 0x18) / 2;
+        const float y = (fy + oy) - static_cast<float>(hh);
+        const int hw = at(spr, 0x14) / 2;
+        const float x = (fx + ox) - static_cast<float>(hw);
+        quad_submit_53a900(dst, spr, x, y, 0x3f800000, color);
+    };
+    if (at<float>(p, 0xac) >= g_volume_min) part(p + 0xa58, at<float>(p, 0xac), at<float>(p, 0xb0));
+    if (at<float>(p, 0xb8) >= g_volume_min) part(p + 0xa8c, at<float>(p, 0xb8), at<float>(p, 0xbc));
+    int i = 0;
+    if (at(p, 0xb28) > 0) {
+        const float* pos = reinterpret_cast<const float*>(p + 0xc4);
+        do {
+            part(p + 0xac0, pos[0], pos[1]);
+            ++i;
+            pos += 3;
+        } while (i < at(p, 0xb28));
+    }
+    if (at(p, 0xb2c) <= 0) return at(p, 0xb2c);
+    i = 0;
+    const float* pos = reinterpret_cast<const float*>(p + 0x574);
+    do {
+        part(p + 0xaf4, pos[0], pos[1]);
+        ++i;
+        pos += 3;
+    } while (i < at(p, 0xb2c));
+    return i;
+}
+RE_HOOK(0x51d900, panel_434_draw_51d900, "83 ec 10 53 55 56 8b 74 24 24");
