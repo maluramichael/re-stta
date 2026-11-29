@@ -55,10 +55,20 @@ char* __cdecl crt_put_two_digits_551162(char* out, int value) {
 RE_HOOK(0x551162, crt_put_two_digits_551162, "8b 44 24 08 56 6a 0a 99 59");
 
 // Obere 32 Bit eines double: Exponentenbits, bleiben alle gesetzt (NaN/Inf), kommt der ganze Wert zurück.
+// Naked: die Aufrufer 0x54e1c0/0x54e390 springen danach in 0x54e1dd/0x54e3ad, die zuerst per JZ das ZF aus
+// dem CMP hier auswerten (ZF = 1 bei NaN/Inf). Ein C++-Körper garantiert dieses Flag nicht.
 // FUNCTION: STTA 0x552158
-uint32_t __cdecl crt_fn_552158(uint32_t, uint32_t high) {
-    const uint32_t exponent = high & 0x7ff00000;
-    return exponent == 0x7ff00000 ? high : exponent;
+__declspec(naked) uint32_t __cdecl crt_fn_552158(uint32_t, uint32_t) {
+    __asm {
+        mov eax, dword ptr [esp + 8]
+        and eax, 0x7ff00000
+        cmp eax, 0x7ff00000
+        jz all_set
+        ret
+    all_set:
+        mov eax, dword ptr [esp + 8]
+        ret
+    }
 }
 RE_HOOK(0x552158, crt_fn_552158, "8b 44 24 08 25 00 00 f0 7f");
 
