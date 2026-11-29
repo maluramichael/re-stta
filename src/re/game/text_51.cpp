@@ -981,3 +981,411 @@ int __cdecl node_recycle_by_key_511d90(int key) {
     return node_recycle_to_pool_493de0(n);
 }
 RE_HOOK(0x511d90, node_recycle_by_key_511d90, "8b 44 24 04 85 c0 74 14 50");
+
+// ---- Paket w14_7: Interpolation von Quaternionen, Zeichenlisten, Debriefing-Platoons, Nachrichtenbehandlung
+namespace {
+auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
+auto* const heap_free_4aee60 = re::orig<int __cdecl(int)>(0x4aee60);
+auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
+auto* const message_deliver = re::orig<int __cdecl(int, int, int, int, int)>(0x537db0);
+auto* const timer_delete = re::orig<int __cdecl(int)>(0x537560);
+auto* const timer_add_537610 = re::orig<int __cdecl(int, int, int, int)>(0x537610);
+auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(int, int, int, int, int)>(0x538140);
+auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(int, int, int, const void*, const void*)>(0x5421a0);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+auto* const state_name_index_427880 = re::orig<int __cdecl(const char*)>(0x427880);
+auto* const anim_name_index_427990 = re::orig<int __cdecl(const char*)>(0x427990);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const global_5b1910_get = re::orig<int __cdecl()>(0x402da0);
+auto* const string_draw_5386a0 = re::orig<int __cdecl(int, int, int, float, float, float, uint32_t)>(0x5386a0);
+auto* const text_draw_until_width_538c40 = re::orig<int __cdecl(int, int, int, float, float, float, float, float, uint32_t)>(0x538c40);
+auto* const text_lines_draw_limited_538cd0 = re::orig<int __cdecl(int, int, float, float, float, float, int)>(0x538cd0);
+int& g_58af28 = re::global<int>(0x58af28);
+int& g_58af34 = re::global<int>(0x58af34);
+auto* const obj_free_with_slots_4aee70 = re::orig<int __cdecl(int)>(0x4aee70);
+auto* const slots_swap_best_count6_all_4b0850 = re::orig<int __cdecl(int)>(0x4b0850);
+auto* const copy_next_name_d8_4b1700 = re::orig<int __cdecl(int)>(0x4b1700);
+auto* const slots164_free_unrevalidated_4b1600 = re::orig<int __cdecl(int)>(0x4b1600);
+auto* const global_5bb1a8_addr = re::orig<void* __cdecl()>(0x52b930);
+auto* const fn_4afa00 = re::orig<int __cdecl(int, void*)>(0x4afa00);
+auto* const platoon_clone_4b14f0 = re::orig<int __cdecl(int)>(0x4b14f0);
+auto* const fn_51fad0 = re::orig<int __cdecl(void*)>(0x51fad0);
+auto* const score_rating_4b18f0 = re::orig<int __cdecl(int, int, const void*)>(0x4b18f0);
+auto* const slots164_add_random_entries_4b0350 = re::orig<int __cdecl(int, int)>(0x4b0350);
+
+const char* str_51(uint32_t a) { return reinterpret_cast<const char*>(a); }
+const void* addr_51(uint32_t a) { return reinterpret_cast<const void*>(a); }
+// Ganzzahlfeld als float (FILD/FSTP)
+float itof_51(void* p, int off) { return static_cast<float>(at(p, off)); }
+}  // namespace
+
+// Kugelförmige Interpolation (slerp) zweier Vierervektoren a, b mit Parameter t nach out. Skalarprodukt + 1.0 <= Grenze
+// 0x55c7c0: Sonderfall (b wird um eine Achse gedreht, Sinus mit 0x55c3c0); 1.0 - Skalarprodukt <= Grenze: lineare
+// Gewichte (1 - t, t); sonst Winkel über 0x54e1c0 (ST0 rein, ST0 raus) und Sinusgewichte. x87 bitgleich übernommen.
+// FUNCTION: STTA 0x51c750
+__declspec(naked) void __cdecl quat_slerp_51c750(const float*, const float*, float*, float) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        push edi
+        mov edi, [esp + 0x10]
+        fld dword ptr [edi + 8]
+        fmul dword ptr [esi + 8]
+        fld dword ptr [edi + 4]
+        fmul dword ptr [esi + 4]
+        faddp st(1), st
+        fld dword ptr [edi + 0xc]
+        fmul dword ptr [esi + 0xc]
+        faddp st(1), st
+        fld dword ptr [esi]
+        fmul dword ptr [edi]
+        faddp st(1), st
+        fst dword ptr [esp + 0xc]
+        fadd dword ptr ds:[0x55c30c]
+        fcomp dword ptr ds:[0x55c7c0]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lopposite
+        fld dword ptr ds:[0x55c30c]
+        fsub dword ptr [esp + 0xc]
+        fcomp dword ptr ds:[0x55c7c0]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lnear
+        fld dword ptr [esp + 0xc]
+        mov eax, 0x54e1c0
+        call eax
+        fst dword ptr [esp + 0xc]
+        fsin
+        fstp dword ptr [esp + 0x10]
+        fld dword ptr ds:[0x55c30c]
+        fsub dword ptr [esp + 0x18]
+        fmul dword ptr [esp + 0xc]
+        fsin
+        fdiv dword ptr [esp + 0x10]
+        fld dword ptr [esp + 0xc]
+        fmul dword ptr [esp + 0x18]
+        fsin
+        fdiv dword ptr [esp + 0x10]
+        jmp Lmix
+    Lnear:
+        fld dword ptr ds:[0x55c30c]
+        fsub dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x18]
+    Lmix:
+        mov ecx, [esp + 0x14]
+        sub esi, edi
+        mov eax, edi
+        sub ecx, edi
+        mov edx, 4
+    Lloop4:
+        fld st(1)
+        fmul dword ptr [esi + eax]
+        fld st(1)
+        fmul dword ptr [eax]
+        add eax, 4
+        dec edx
+        faddp st(1), st
+        fstp dword ptr [ecx + eax - 4]
+        jnz Lloop4
+        fstp st(0)
+        pop edi
+        pop esi
+        fstp st(0)
+        ret
+    Lopposite:
+        fld dword ptr [esi + 4]
+        mov eax, [esp + 0x14]
+        fchs
+        fstp dword ptr [eax]
+        fld dword ptr ds:[0x55c30c]
+        fsub dword ptr [esp + 0x18]
+        mov ecx, [esi]
+        mov [eax + 4], ecx
+        mov edx, [esi + 0xc]
+        fmul dword ptr ds:[0x55c3c0]
+        mov [eax + 8], edx
+        mov ecx, [esi + 8]
+        mov [eax + 0xc], ecx
+        sub esi, eax
+        fsin
+        mov ecx, 3
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr ds:[0x55c3c0]
+        fsin
+    Lloop3:
+        fld st(1)
+        fmul dword ptr [esi + eax]
+        fld st(1)
+        fmul dword ptr [eax]
+        add eax, 4
+        dec ecx
+        faddp st(1), st
+        fstp dword ptr [eax - 4]
+        jnz Lloop3
+        fstp st(0)
+        pop edi
+        pop esi
+        fstp st(0)
+        ret
+    }
+}
+RE_HOOK(0x51c750, quat_slerp_51c750, "56 8b 74 24 08 57 8b 7c 24 10");
+
+// Quadratische Interpolation: slerp(p1, p4, t) nach l10, slerp(p2, p3, t) nach l20, dann
+// slerp(l10, l20, 2 * (1.0 - t) * t) nach out. x87 bitgleich übernommen (Rückgabe EAX unbestimmt, deshalb void).
+// FUNCTION: STTA 0x51c6e0
+__declspec(naked) void __cdecl quat_squad_51c6e0(const float*, const float*, const float*, const float*, float*, float) {
+    __asm {
+        mov ecx, [esp + 0x10]
+        mov edx, [esp + 4]
+        sub esp, 0x20
+        lea eax, [esp + 0x10]
+        push esi
+        mov esi, [esp + 0x3c]
+        push esi
+        push eax
+        push ecx
+        push edx
+        call quat_slerp_51c750
+        mov ecx, [esp + 0x40]
+        mov edx, [esp + 0x3c]
+        lea eax, [esp + 0x14]
+        push esi
+        push eax
+        push ecx
+        push edx
+        call quat_slerp_51c750
+        fld dword ptr ds:[0x55c30c]
+        fsub dword ptr [esp + 0x5c]
+        mov eax, [esp + 0x58]
+        add esp, 0x1c
+        lea ecx, [esp + 8]
+        lea edx, [esp + 0x18]
+        fmul dword ptr [esp + 0x40]
+        fadd st(0), st(0)
+        fstp dword ptr [esp]
+        push eax
+        push ecx
+        push edx
+        call quat_slerp_51c750
+        add esp, 0x10
+        pop esi
+        add esp, 0x20
+        ret
+    }
+}
+RE_HOOK(0x51c6e0, quat_squad_51c6e0, "8b 4c 24 10 8b 54 24 04 83 ec 20");
+
+// Wie quat_squad_51c6e0 mit den Vierervektoren an +0x18, +8, +0x30 und +0x40 des Objekts p.
+// FUNCTION: STTA 0x51c6b0
+void __cdecl quat_squad_obj_51c6b0(void* p, float* out, float t) {
+    uint8_t* b = static_cast<uint8_t*>(p);
+    quat_squad_51c6e0(reinterpret_cast<float*>(b + 0x18), reinterpret_cast<float*>(b + 8),
+                      reinterpret_cast<float*>(b + 0x30), reinterpret_cast<float*>(b + 0x40), out, t);
+}
+RE_HOOK(0x51c6b0, quat_squad_obj_51c6b0, "8b 44 24 04 8b 4c 24 0c 8b 54 24 08");
+
+// Ruft 0x5421a0(p+0x14, 0, p+0x24, Rückruf 0x514010, {p, 2}).
+// FUNCTION: STTA 0x513fe0
+int __cdecl call_5421a0_cb514010_513fe0(void* p) {
+    struct Ctx {
+        void* p;
+        int mode;
+    } ctx = {p, 2};
+    return event_insert_type_field_5421a0(at(p, 0x14), 0, at(p, 0x24), addr_51(0x514010), &ctx);
+}
+RE_HOOK(0x513fe0, call_5421a0_cb514010_513fe0, "83 ec 08 8b 44 24 0c 8d 4c 24 00 51");
+
+// Wie oben mit p+0x20 und Rückruf 0x516e40.
+// FUNCTION: STTA 0x516e10
+int __cdecl call_5421a0_cb516e40_516e10(void* p) {
+    struct Ctx {
+        void* p;
+        int mode;
+    } ctx = {p, 2};
+    return event_insert_type_field_5421a0(at(p, 0x14), 0, at(p, 0x20), addr_51(0x516e40), &ctx);
+}
+RE_HOOK(0x516e10, call_5421a0_cb516e40_516e10, "83 ec 08 8b 44 24 0c 8d 4c 24 00 51");
+
+// Ersetzt die Daten bei (p->4)->0x18 durch eine neue Kopie (+0x304) und gibt die alte frei. Rückgabe wie EAX: p->4.
+// FUNCTION: STTA 0x51fce0
+void* __cdecl replace_field18_by_field304_51fce0(void* p) {
+    obj_free_with_slots_4aee70(at(at<void*>(p, 4), 0x18));
+    slots_swap_best_count6_all_4b0850(at(p, 0x304));
+    copy_next_name_d8_4b1700(at(p, 0x304));
+    slots164_free_unrevalidated_4b1600(at(p, 0x304));
+    fn_4afa00(at(p, 0x304), global_5bb1a8_addr());
+    at(at<void*>(p, 4), 0x18) = at(p, 0x304);
+    return at<void*>(p, 4);
+}
+RE_HOOK(0x51fce0, replace_field18_by_field304_51fce0, "56 8b 74 24 08 8b 46 04 8b 48 18 51");
+
+// Nachricht 0x27e aus zwei Namen: Text bei (b+0x18) wird mit dem Format 0x56c64c in zwei Teile zerlegt, über 0x427880 und
+// 0x427990 in Zahlen umgesetzt; sind beide >= 0, geht Nachricht 0x27e (Zahl 1, Zahl 2) an das Objekt (*(a+0x90))+0xcc.
+// Danach Logzeile. Rückgabe wie EAX (Ergebnis von bt_log).
+// FUNCTION: STTA 0x51a9b0
+int __cdecl stss_set_terran_mode_51a9b0(void* a, void* b) {
+    char first[0x28];
+    char second[0x28];
+    crt_sscanf_54d6d9(at<const char*>(b, 0x18), str_51(0x56c64c), first, second);
+    const int i = state_name_index_427880(first);
+    const int j = anim_name_index_427990(second);
+    if (i >= 0 && j >= 0) input_dispatch(at(at<void*>(a, 0x90), 0xcc), 0x27e, i, j);
+    return bt_log(str_51(0x58a984));
+}
+RE_HOOK(0x51a9b0, stss_set_terran_mode_51a9b0, "8b 54 24 08 83 ec 50 8d 44 24 28");
+
+// Sucht ab Index p[0x2f8] + 1 (bis 7) den ersten Eintrag ab +0x98, in dem other und base sich unterscheiden; setzt dann
+// den Index, leert +0x2ec und +0x2e0, setzt +0x2dc auf 1 und ruft 0x4f4870(0x3d, 0). Rückgabe Index oder -1.
+// FUNCTION: STTA 0x51f840
+int __cdecl find_next_differing_slot_51f840(void* p, void* other, void* base) {
+    if (other) {
+        for (int i = at(p, 0x2f8) + 1; i < 8; ++i) {
+            if (at(other, 0x98 + i * 4) != at(base, 0x98 + i * 4)) {
+                at(p, 0x2f8) = i;
+                at(p, 0x2ec) = 0;
+                at(p, 0x2e0) = 0;
+                at(p, 0x2dc) = 1;
+                sound_play_slot_plain_4f4870(0x3d, nullptr);
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+RE_HOOK(0x51f840, find_next_differing_slot_51f840, "8b 54 24 08 55 56 57 85 d2 74 2f");
+
+// Gibt den aktuellen Eintrag ((*(p+4))->0x18 + 0x1f4 + Index * 4, Index +0x2f4) frei, meldet das mit Nachricht 0x14
+// und rückt auf den nächsten belegten Eintrag (bis 0x14) vor; je nach Flags (+0x44) 0x4f4870(0x40, 0x3f oder 0x3e).
+// Rückgabe neuer Index oder -1.
+// FUNCTION: STTA 0x51f8c0
+int __cdecl advance_item_slot_51f8c0(void* p) {
+    if (at(p, 0x2f4) != -1) {
+        heap_free_4aee60(at(at<void*>(at<void*>(p, 4), 0x18), 0x1f4 + at(p, 0x2f4) * 4));
+        at(at<void*>(at<void*>(p, 4), 0x18), 0x1f4 + at(p, 0x2f4) * 4) = 0;
+        input_dispatch(at(at<void*>(p, 0), 0x14), 0x14, 1, 0);
+    }
+    uint8_t* tab = at<uint8_t*>(at<void*>(p, 4), 0x18);
+    for (int i = at(p, 0x2f4) + 1; i < 0x15; ++i) {
+        void* item = at<void*>(tab, 0x1f4 + i * 4);
+        if (!item) continue;
+        at(p, 0x2f4) = i;
+        at(p, 0x2f8) = -1;
+        at(p, 0x2e0) = 0;
+        at(p, 0x2e4) = 0;
+        at(p, 0x2e8) = 0;
+        at(p, 0x2ec) = 0;
+        at(p, 0x2dc) = 0;
+        const uint32_t fl = at<uint32_t>(item, 0x44);
+        if (fl & 2) {
+            if (fl & 8)
+                sound_play_slot_plain_4f4870(0x40, nullptr);
+            else if (fl & 0x10)
+                sound_play_slot_plain_4f4870(0x3f, nullptr);
+            else
+                sound_play_slot_plain_4f4870(0x3e, nullptr);
+        }
+        return i;
+    }
+    return -1;
+}
+RE_HOOK(0x51f8c0, advance_item_slot_51f8c0, "53 56 8b 74 24 0c 33 db 57");
+
+// Debriefing: neuen Platoon anlegen (+0x304), Punkte (0x4b18f0) zum Stand +0x158 addieren (nur ohne Wiederholungen
+// 0x5cee08), Logzeile; je nach Missionsname (*(p+0x14))->4 (Vergleiche mit 0x56d458, 0x58b214, 0x58b20c, 0x58b204)
+// 0x4b0350(Platoon, 3 oder 6); Stand +0x158 als float nach +0x2fc. Rückgabe wie EAX: 0 oder Ergebnis von 0x4b0350.
+// FUNCTION: STTA 0x51f9b0
+int __cdecl debriefing_score_platoon_51f9b0(void* p) {
+    const int plt = platoon_clone_4b14f0(at(at<void*>(p, 4), 0x18));
+    at(p, 0x304) = plt;
+    slots164_free_unrevalidated_4b1600(plt);
+    fn_51fad0(p);
+    const int score = score_rating_4b18f0(at(at<void*>(p, 4), 0x18), at(p, 0x304), static_cast<uint8_t*>(p) + 0x30);
+    const int retries = g_5cee08;
+    if (retries == 0) {
+        void* o = at<void*>(p, 0x304);
+        at(o, 0x158) = at(o, 0x158) + score;
+        bt_log(str_51(0x58b260), score, at(at<void*>(p, 0x304), 0x158));
+    } else {
+        bt_log(str_51(0x58b21c), retries);
+    }
+    int ret = 0;
+    if (strcmpi_crt(at<const char*>(at<void*>(p, 0x14), 4), str_51(0x56d458)) != 0 &&
+        strcmpi_crt(at<const char*>(at<void*>(p, 0x14), 4), str_51(0x58b214)) != 0) {
+        int mode = 6;
+        if (strcmpi_crt(at<const char*>(at<void*>(p, 0x14), 4), str_51(0x58b20c)) == 0 &&
+            strcmpi_crt(at<const char*>(at<void*>(p, 0x14), 4), str_51(0x58b204)) == 0)
+            mode = 3;
+        ret = slots164_add_random_entries_4b0350(at(p, 0x304), mode);
+    }
+    at<float>(p, 0x2fc) = static_cast<float>(at(at<void*>(p, 0x304), 0x158));
+    return ret;
+}
+RE_HOOK(0x51f9b0, debriefing_score_platoon_51f9b0, "56 8b 74 24 08 8b 46 04 8b 48 18 51");
+
+// Nachrichtenbehandlung einer Ablaufsequenz: Art 1 startet einen Timer in *((*(a0+0x2c))+8), Art 2 löscht ihn, Art 5 mit
+// a3->0xc == 0x1f schreibt eine Logzeile, Art 0xc13 wird an a0->0x14 weitergegeben; danach immer 0x538140 mit denselben
+// Argumenten. Rückgabe deren Ergebnis.
+// FUNCTION: STTA 0x51ac90
+int __cdecl scripted_sequence_message_51ac90(void* a0, int a1, uint32_t kind, void* a3, int a4) {
+    int* st = at<int*>(at<void*>(a0, 0x2c), 8);
+    if (kind <= 5) {
+        if (kind == 5) {
+            if (at(a3, 0xc) == 0x1f) bt_log(str_51(0x58a9a0), a4);
+        } else if (kind == 1) {
+            *st = 0;
+            *st = timer_add_537610(reinterpret_cast<int>(a0), 1, 0, 1);
+        } else if (kind == 2 && *st != 0) {
+            timer_delete(*st);
+            *st = 0;
+        }
+    } else if (kind == 0xc13) {
+        message_deliver(at(a0, 0x14), a1, 0xc13, reinterpret_cast<int>(a3), a4);
+    }
+    return message_on_2_release_notify_538140(reinterpret_cast<int>(a0), a1, static_cast<int>(kind), reinterpret_cast<int>(a3), a4);
+}
+RE_HOOK(0x51ac90, scripted_sequence_message_51ac90, "53 8b 5c 24 08 55 8b 6c 24 1c");
+
+// Zeichnet drei Rechtecklisten (0x5386a0, 0x538c40, 0x538cd0), Farbe 0xffcfe1ff. Zuerst der Eintrag aus der Liste
+// ((((*p)->0x10)->0xc)->0x4c, Schlüssel 0x190); ist p->0x3c gesetzt, folgen Rechtecke aus p->0x34 und p->0x38.
+// Rückgabe wie EAX: Ergebnis des letzten Aufrufs.
+// FUNCTION: STTA 0x51d550
+int __cdecl draw_list_rects_51d550(int a0, void* p) {
+    void* node = reinterpret_cast<void*>(list_58_find_next_by_key_539f20(
+        at(at<void*>(at<void*>(at<void*>(p, 0), 0x10), 0xc), 0x4c), 0, 0x190));
+    const int r1 = string_draw_5386a0(a0, global_5b1910_get(), at(at<void*>(p, 0x14), 8), itof_51(node, 0xc), itof_51(node, 0x10),
+                             1.0f, 0xffcfe1ff);
+    void* q = at<void*>(p, 0x3c);
+    if (!q) return r1;
+    void* b = at<void*>(p, 0x34);
+    text_draw_until_width_538c40(a0, global_5b1910_get(), at(q, 0), itof_51(b, 0x14), itof_51(b, 0x18), itof_51(b, 0xc), itof_51(b, 0x10),
+              1.0f, 0xffcfe1ff);
+    void* c = at<void*>(p, 0x38);
+    const int r3 = text_lines_draw_limited_538cd0(global_5b1910_get(), at(q, 4), itof_51(c, 0x14), itof_51(c, 0x18), itof_51(c, 0xc),
+                             itof_51(c, 0x10), at(p, 0x18));
+    return text_draw_until_width_538c40(a0, global_5b1910_get(), r3, itof_51(c, 0x14), itof_51(c, 0x18), itof_51(c, 0xc), itof_51(c, 0x10),
+                     1.0f, 0xffcfe1ff);
+}
+RE_HOOK(0x51d550, draw_list_rects_51d550, "53 57 8b 7c 24 10 68 90 01 00 00");
+
+// Wie draw_list_rects_51d550, aber Liste ((((p->4)->0x10)->0xc)->0x50), Rechtecke aus p->0x28 mit den Globals 0x58af28
+// (Farbe 0xffffae00) und 0x58af34.
+// FUNCTION: STTA 0x51ef50
+int __cdecl draw_list_rects_51ef50(int a0, void* p) {
+    void* node = reinterpret_cast<void*>(list_58_find_next_by_key_539f20(
+        at(at<void*>(at<void*>(at<void*>(p, 4), 0x10), 0xc), 0x50), 0, 0x190));
+    const int r1 = string_draw_5386a0(a0, global_5b1910_get(), at(at<void*>(p, 0x14), 8), itof_51(node, 0xc), itof_51(node, 0x10),
+                             1.0f, 0xffcfe1ff);
+    void* q = at<void*>(p, 0x28);
+    if (!q) return r1;
+    void* a = reinterpret_cast<void*>(g_58af28);
+    text_draw_until_width_538c40(a0, global_5b1910_get(), at(q, 0), itof_51(a, 0x14), itof_51(a, 0x18), itof_51(a, 0xc), itof_51(a, 0x10),
+              1.0f, 0xffffae00);
+    void* b = reinterpret_cast<void*>(g_58af34);
+    const int r3 = text_lines_draw_limited_538cd0(global_5b1910_get(), at(q, 8), itof_51(b, 0x14), itof_51(b, 0x18), itof_51(b, 0xc),
+                             itof_51(b, 0x10), at(p, 0x18));
+    return text_draw_until_width_538c40(a0, global_5b1910_get(), r3, itof_51(b, 0x14), itof_51(b, 0x18), itof_51(b, 0xc), itof_51(b, 0x10),
+                     1.0f, 0xffcfe1ff);
+}
+RE_HOOK(0x51ef50, draw_list_rects_51ef50, "56 8b 74 24 0c 57 68 90 01 00 00");

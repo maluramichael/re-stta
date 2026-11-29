@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstring>
 
 namespace {
 template <class T = int>
@@ -1831,7 +1832,7 @@ auto* const send_b14_via_5b7efc_4f7870 = re::orig<int __cdecl()>(0x4f7870);
 auto* const send_b13_via_5b7f00_4f59a0 = re::orig<int __cdecl()>(0x4f59a0);
 auto* const send_b14_via_5b7f00_4f5980 = re::orig<int __cdecl()>(0x4f5980);
 auto* const send_b2a_via_5b7efc_4f78b0 = re::orig<int __cdecl(int)>(0x4f78b0);
-auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4a71c0);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4f0050);
 auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
 auto* const light_entry_add_53ed30 =
     re::orig<void* __cdecl(void*, const uint32_t*, float, uint32_t, int, int)>(0x53ed30);
@@ -1847,7 +1848,7 @@ const float& g_float_55c320 = re::global<const float>(0x55c320);
 const float& g_float_55c358 = re::global<const float>(0x55c358);
 const float& g_float_55c3ec = re::global<const float>(0x55c3ec);
 const float& x7_const_55c308 = re::global<const float>(0x55c308);
-const float& const_55c3b8 = re::global<const float>(0x55c3b8);
+const float& g_const_55c3b8 = re::global<const float>(0x55c3b8);
 }  // namespace
 
 // Feld +0x64 um Frame-Dauer * Konstante senken. Bei <= 0: Knoten +0x58 freigeben, Bit 3 in +0x38 löschen, +0x64 nullen,
@@ -2015,7 +2016,7 @@ int __cdecl cluster_groups_47a930(void* a) {
             const double dy = static_cast<double>(at<float>(pc, 0x24)) - static_cast<double>(at<float>(pk, 0x24));
             const double dz = static_cast<double>(at<float>(pc, 0x28)) - static_cast<double>(at<float>(pk, 0x28));
             const double sum = (dz * dz + dy * dy) + dx * dx;
-            if (!(sum >= static_cast<double>(const_55c3b8)) || (at<uint8_t>(a, 0) & 0x40) != 0) {
+            if (!(sum >= static_cast<double>(g_const_55c3b8)) || (at<uint8_t>(a, 0) & 0x40) != 0) {
                 at<int>(c, 0xc) = at<int>(group, 8);
             } else if (next_start == nullptr) {
                 next_start = c;
@@ -2837,3 +2838,1102 @@ __declspec(naked) void __cdecl draw_quad_slot_477ac0(int slot, const float* a, i
 }
 RE_HOOK(0x477ac0, draw_quad_slot_477ac0, "81 ec 88 00 00 00");
 
+
+// ---- Welle 14, Paket w14_3 (0x47xxxx): Kamera, Bildschirmstrahl, Tooltips, Hover-Ziel
+
+namespace {
+auto* const global_5b7f20_get = re::orig<int __cdecl()>(0x4f00a0);
+auto* const global_5b7e94_get = re::orig<int __cdecl()>(0x4f0000);
+auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
+auto* const find_entry_containing_point_488dc0 = re::orig<void* __cdecl(void*, const float*)>(0x488dc0);
+auto* const prog0_setup_48ec20 = re::orig<int __cdecl(int)>(0x48ec20);
+auto* const hit_test_dispatch_404700 = re::orig<int __cdecl(int, void*)>(0x404700);
+auto* const send_72d_ftol_4addc0 = re::orig<int __cdecl(const char*)>(0x4addc0);
+auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, int)>(0x55ba20);
+auto* const fn_47c8b0 = re::orig<int __cdecl(void*, int, int, int)>(0x47c8b0);
+auto* const call_53a030_zero_53a010 = re::orig<void* __cdecl(const char*, int)>(0x53a010);
+auto* const list_4_find_by_name_539ed0 = re::orig<void* __cdecl(void*, const char*)>(0x539ed0);
+auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
+auto* const object_with_children_free_539ca0 = re::orig<void __cdecl(void*)>(0x539ca0);
+auto* const view_vfunc_64_call_535150 = re::orig<int __cdecl(int)>(0x535150);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const global_5ad720_exchange = re::orig<int __cdecl(int)>(0x54a4a0);
+auto* const ctrl_down_533890 = re::orig<int __cdecl(void*)>(0x533890);
+auto* const fn_47fc30 = re::orig<int __cdecl(int, float*, int*, int*)>(0x47fc30);
+auto* const fn_47dab0 = re::orig<void* __cdecl(void*, int, int)>(0x47dab0);
+auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0);
+const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
+}  // namespace
+
+// Eintrag unter dem Punkt pos im Knoten global_5b7f20+0x28 (0x488dc0).
+// FUNCTION: STTA 0x47f4b0
+void* __cdecl hit_entry_at_5b7f20_47f4b0(const float* pos) {
+    void* node = at<void*>(reinterpret_cast<void*>(global_5b7f20_get()), 0x28);
+    return find_entry_containing_point_488dc0(node, pos);
+}
+RE_HOOK(0x47f4b0, hit_entry_at_5b7f20_47f4b0, "e8 eb 0b 07 00 8b 4c 24 04");
+
+// Zustand 3 (+0 = 3, +4 = Startzeit, +8 = 0) des Zustandsblocks obj+8 setzen und über 0x404700 melden.
+// FUNCTION: STTA 0x47a120
+int __cdecl timed_state_3_begin_47a120(void* /*unbenutzt*/, void* obj) {
+    void* s = at<void*>(obj, 8);
+    at<float>(s, 4) = frame_start_seconds();
+    at<int>(s, 8) = 0;
+    at<int>(s, 0) = 3;
+    return hit_test_dispatch_404700(display_get(), obj);
+}
+RE_HOOK(0x47a120, timed_state_3_begin_47a120, "56 57 8b 7c 24 10 8b 77 08");
+
+// Neigung der Kamera zum Ziel: acos-artige Funktion (0x53c570) aus (+0x30 - +0x18) durch die Länge des Vektors
+// +0x10/+0x14/+0x18 minus +0x28/+0x2c/+0x30, 1 - Ergebnis nach +0x44. x87 bitgleich.
+// FUNCTION: STTA 0x47bda0
+__declspec(naked) void __cdecl orbit_pitch_47bda0(void* p) {
+    __asm {
+        push esi
+        mov esi, dword ptr [esp + 8]
+        push ecx
+        fld dword ptr [esi + 0x30]
+        fsub dword ptr [esi + 0x18]
+        fstp dword ptr [esp + 0xc]
+        fld dword ptr [esi + 0x10]
+        fsub dword ptr [esi + 0x28]
+        fld dword ptr [esi + 0x14]
+        fsub dword ptr [esi + 0x2c]
+        fld dword ptr [esi + 0x18]
+        fsub dword ptr [esi + 0x30]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        faddp st(1), st(0)
+        fld st(3)
+        fmul st(0), st(4)
+        faddp st(1), st(0)
+        fstp dword ptr [esp]
+        fstp st(0)
+        fstp st(0)
+        fstp st(0)
+        mov eax, 0x53c9f0
+        call eax
+        fld dword ptr [esp + 0xc]
+        fdiv st(0), st(1)
+        fstp dword ptr [esp]
+        fstp st(0)
+        mov eax, 0x53c570
+        call eax
+        fsubr dword ptr ds:[0x55c3c0]
+        add esp, 4
+        fstp dword ptr [esi + 0x44]
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x47bda0, orbit_pitch_47bda0, "56 8b 74 24 08 51 d9 46 30");
+
+// Versatz für die Kamera um das Ziel: out = (c3c0 - p+0x20, 0, p+0x1c + c338); gehört das Ziel (state+0x34+8) zu p,
+// dann zusätzlich die Neigung (0x47bda0). Nichts bei gesetzten Bits 0 und 3 im Zustand p+8. x87 bitgleich.
+// FUNCTION: STTA 0x47bd50
+__declspec(naked) void __cdecl orbit_target_offset_47bd50(void* p, float* out) {
+    __asm {
+        mov eax, dword ptr [esp + 4]
+        mov edx, dword ptr [eax + 8]
+        test byte ptr [edx], 9
+        jnz Lend
+        fld dword ptr ds:[0x55c3c0]
+        fsub dword ptr [eax + 0x20]
+        mov ecx, dword ptr [esp + 8]
+        mov dword ptr [ecx + 4], 0
+        fstp dword ptr [ecx]
+        fld dword ptr [eax + 0x1c]
+        fadd dword ptr ds:[0x55c338]
+        fstp dword ptr [ecx + 8]
+        mov ecx, dword ptr [edx + 0x34]
+        mov edx, dword ptr [ecx + 8]
+        mov ecx, dword ptr [eax + 4]
+        cmp edx, ecx
+        jnz Lend
+        push eax
+        mov edx, 0x47bda0
+        call edx
+        pop ecx
+    Lend:
+        ret
+    }
+}
+RE_HOOK(0x47bd50, orbit_target_offset_47bd50, "8b 44 24 04 8b 50 08 f6 02 09");
+
+// Kamera anwenden: Vektor aus 0x47be70 plus p+0x34..0x3c in ein Quaternion (0x53d170, global_5b7f18+0x24), p+0x28..0x30
+// nach global_5b7f18+0x18. Rückgabe: global_5b7f18+0x18. x87 bitgleich.
+// FUNCTION: STTA 0x47be00
+__declspec(naked) void* __cdecl camera_apply_view_47be00(void* p) {
+    __asm {
+        sub esp, 0xc
+        push esi
+        mov esi, dword ptr [esp + 0x14]
+        lea eax, [esp + 4]
+        push eax
+        push esi
+        mov edx, 0x47be70
+        call edx
+        fld dword ptr [esp + 0xc]
+        fadd dword ptr [esi + 0x34]
+        fstp dword ptr [esp + 0xc]
+        fld dword ptr [esp + 0x10]
+        fadd dword ptr [esi + 0x38]
+        fstp dword ptr [esp + 0x10]
+        fld dword ptr [esp + 0x14]
+        fadd dword ptr [esi + 0x3c]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x4f0090
+        call eax
+        add eax, 0x24
+        lea ecx, [esp + 0xc]
+        push eax
+        push ecx
+        mov eax, 0x53d170
+        call eax
+        add esp, 0x10
+        add esi, 0x28
+        mov eax, 0x4f0090
+        call eax
+        mov edx, dword ptr [esi]
+        add eax, 0x18
+        mov dword ptr [eax], edx
+        mov ecx, dword ptr [esi + 4]
+        mov dword ptr [eax + 4], ecx
+        mov edx, dword ptr [esi + 8]
+        pop esi
+        mov dword ptr [eax + 8], edx
+        add esp, 0xc
+        ret
+    }
+}
+RE_HOOK(0x47be00, camera_apply_view_47be00, "83 ec 0c 56 8b 74 24 14 8d 44 24 04");
+
+// Neigungswinkel p+0x1c aus dem Mittelvektor der Liste (0x47bb20): asin-artige Funktion (0x53c580) von v1 durch |v|,
+// bei v0 > c590 mit c3a8 multipliziert, plus c338. x87 bitgleich.
+// FUNCTION: STTA 0x47c3f0
+__declspec(naked) void __cdecl camera_pitch_from_list_47c3f0(void* p) {
+    __asm {
+        sub esp, 0xc
+        lea eax, [esp]
+        push esi
+        mov esi, dword ptr [esp + 0x14]
+        push eax
+        push esi
+        mov edx, 0x47bb20
+        call edx
+        add esp, 8
+        test eax, eax
+        jz Lend
+        fld dword ptr [esp + 8]
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [esp + 0xc]
+        fmul dword ptr [esp + 0xc]
+        fld dword ptr [esp + 8]
+        fmul dword ptr [esp + 8]
+        push ecx
+        faddp st(1), st(0)
+        fld dword ptr [esp + 8]
+        fmul dword ptr [esp + 8]
+        faddp st(1), st(0)
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0
+        call eax
+        fdivr dword ptr [esp + 0x18]
+        fstp dword ptr [esp]
+        mov eax, 0x53c580
+        call eax
+        fld dword ptr [esp + 8]
+        fcomp qword ptr ds:[0x55c590]
+        add esp, 4
+        fnstsw ax
+        test ah, 0x41
+        jnz Lskip
+        fmul dword ptr ds:[0x55c3a8]
+    Lskip:
+        fadd dword ptr ds:[0x55c338]
+        fstp dword ptr [esi + 0x1c]
+    Lend:
+        pop esi
+        add esp, 0xc
+        ret
+    }
+}
+RE_HOOK(0x47c3f0, camera_pitch_from_list_47c3f0, "83 ec 0c 8d 44 24 00 56 8b 74 24 14");
+
+// Winkel *a auf *b zu (beide vorher mit 0x47bce0 normalisiert, Differenz in den Bereich +-pi gebracht): bei Abstand
+// innerhalb +-eps auf *b setzen und *cnt erhöhen, sonst *a += d * k (x87 bitgleich).
+// FUNCTION: STTA 0x47c1a0
+__declspec(naked) void __cdecl angle_approach_47c1a0(float* a, float* b, float eps, float k, int* cnt) {
+    __asm {
+        push esi
+        mov esi, dword ptr [esp + 8]
+        push edi
+        push esi
+        mov eax, 0x47bce0
+        call eax
+        mov edi, dword ptr [esp + 0x14]
+        push edi
+        mov eax, 0x47bce0
+        call eax
+        fld dword ptr [edi]
+        fsub dword ptr [esi]
+        add esp, 8
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 1
+        jnz Lneg
+        fcom dword ptr ds:[0x55c338]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lcmp
+        fsub dword ptr ds:[0x55c47c]
+        jmp Lcmp
+    Lneg:
+        fcom dword ptr ds:[0x55c4e8]
+        fnstsw ax
+        test ah, 1
+        jz Lcmp
+        fadd dword ptr ds:[0x55c47c]
+    Lcmp:
+        fcom dword ptr [esp + 0x14]
+        fnstsw ax
+        test ah, 1
+        jz Lstep
+        fld dword ptr [esp + 0x14]
+        fchs
+        fld st(1)
+        fcompp
+        fnstsw ax
+        test ah, 0x41
+        jnz Lstep
+        mov eax, dword ptr [edi]
+        pop edi
+        mov dword ptr [esi], eax
+        mov eax, dword ptr [esp + 0x18]
+        fstp st(0)
+        mov ecx, dword ptr [eax]
+        pop esi
+        inc ecx
+        mov dword ptr [eax], ecx
+        ret
+    Lstep:
+        fmul dword ptr [esp + 0x18]
+        pop edi
+        fadd dword ptr [esi]
+        fstp dword ptr [esi]
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x47c1a0, angle_approach_47c1a0, "56 8b 74 24 08 57 56");
+
+// Kamerawinkel +0x1c (Azimut, mit atan über 0x54e1c0, Spiegelung um c47c) und +0x20 (Höhe, 0x53c570) aus dem Abstand der
+// Kamera global_5b7f18+0x18 zu p+0x10; bei Zugehörigkeit zum Zustand (+0x34+8 gleich p+4) Entfernung nach state+0x38.
+// x87 bitgleich.
+// FUNCTION: STTA 0x47c230
+__declspec(naked) void __cdecl camera_angles_to_target_47c230(void* p) {
+    __asm {
+        sub esp, 0x14
+        push ebx
+        push esi
+        mov esi, dword ptr [esp + 0x20]
+        push edi
+        mov ebx, dword ptr [esi + 8]
+        mov eax, 0x4f0090
+        call eax
+        mov edi, eax
+        push ecx
+        add edi, 0x18
+        fld dword ptr [edi]
+        fsub dword ptr [esi + 0x10]
+        fld dword ptr [edi + 4]
+        fsub dword ptr [esi + 0x14]
+        fstp dword ptr [esp + 0x1c]
+        fld dword ptr [edi + 8]
+        fsub dword ptr [esi + 0x18]
+        fstp dword ptr [esp + 0x20]
+        fld dword ptr [esp + 0x1c]
+        fmul dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 0x10]
+        fld st(0)
+        fmul st(0), st(1)
+        fstp dword ptr [esp + 0x28]
+        fstp st(0)
+        fld dword ptr [esp + 0x28]
+        fadd dword ptr [esp + 0x10]
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0
+        call eax
+        fst dword ptr [esp + 0x14]
+        fcomp dword ptr ds:[0x55c324]
+        add esp, 4
+        fnstsw ax
+        test ah, 0x40
+        jnz Lz
+        fld dword ptr [esp + 0x18]
+        fdiv dword ptr [esp + 0x10]
+        mov eax, 0x54e1c0
+        call eax
+        fld dword ptr [edi]
+        fcomp dword ptr [esi + 0x10]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lstore
+        fsubr dword ptr ds:[0x55c47c]
+    Lstore:
+        fstp dword ptr [esi + 0x1c]
+    Lz:
+        fld dword ptr [esp + 0x1c]
+        fmul dword ptr [esp + 0x1c]
+        push ecx
+        fadd dword ptr [esp + 0x28]
+        fadd dword ptr [esp + 0x10]
+        fstp dword ptr [esp]
+        mov eax, 0x53c9f0
+        call eax
+        fstp dword ptr [esp + 0x28]
+        fld dword ptr [edi + 8]
+        fsub dword ptr [esi + 0x18]
+        fdiv dword ptr [esp + 0x28]
+        fstp dword ptr [esp]
+        mov eax, 0x53c570
+        call eax
+        fstp dword ptr [esi + 0x20]
+        mov eax, dword ptr [ebx + 0x34]
+        add esp, 4
+        mov ecx, dword ptr [eax + 8]
+        mov eax, dword ptr [esi + 4]
+        cmp ecx, eax
+        jnz Lend
+        mov edx, dword ptr [esp + 0x24]
+        mov dword ptr [ebx + 0x38], edx
+    Lend:
+        pop edi
+        pop esi
+        pop ebx
+        add esp, 0x14
+        ret
+    }
+}
+RE_HOOK(0x47c230, camera_angles_to_target_47c230, "83 ec 14 53 56 8b 74 24 20 57");
+
+// Kamera dem Ziel nachführen: Zeitanteil frame_seconds_avg, Zähler p+0x50; Winkel +0x20 gegen +0x40 (0x47c1a0), Höhe
+// state+0x38 gegen +0x24 (0x47c160), danach Position über 0x47c790/0x47bd50 und +0x34/+0x38/+0x3c gegen +0x44/+0x48/+0x4c.
+// Rückgabe 1, wenn die Zeit abgelaufen ist, zwei Schritte fertig oder alle fünf Schritte fertig sind. x87 bitgleich.
+// FUNCTION: STTA 0x47c050
+__declspec(naked) int __cdecl camera_follow_step_47c050(void* p) {
+    __asm {
+        push ecx
+        push ebx
+        push esi
+        mov esi, dword ptr [esp + 0x10]
+        push edi
+        mov dword ptr [esp + 0x14], 0
+        mov ebx, dword ptr [esi + 8]
+        mov eax, 0x533f10
+        call eax
+        fmul dword ptr ds:[0x55c340]
+        fstp dword ptr [esp + 0xc]
+        mov eax, 0x533f10
+        call eax
+        fadd dword ptr [esi + 0x50]
+        fst dword ptr [esi + 0x50]
+        fcomp dword ptr ds:[0x55c340]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lgo
+        pop edi
+        pop esi
+        mov eax, 1
+        pop ebx
+        pop ecx
+        ret
+    Lgo:
+        mov edi, dword ptr [esp + 0xc]
+        lea eax, [esp + 0x14]
+        push eax
+        push edi
+        lea ecx, [esi + 0x40]
+        push 0x3ca3d70a
+        lea edx, [esi + 0x20]
+        push ecx
+        push edx
+        mov eax, 0x47c1a0
+        call eax
+        mov eax, dword ptr [ebx + 0x34]
+        add esp, 0x14
+        mov ecx, dword ptr [eax + 8]
+        mov eax, dword ptr [esi + 4]
+        cmp ecx, eax
+        jnz Lskip
+        lea edx, [esp + 0x14]
+        lea eax, [esi + 0x24]
+        push edx
+        push edi
+        push 0x3e4ccccd
+        add ebx, 0x38
+        push eax
+        push ebx
+        mov eax, 0x47c160
+        call eax
+        add esp, 0x14
+    Lskip:
+        cmp dword ptr [esp + 0x14], 2
+        jnz Lcont
+        pop edi
+        pop esi
+        mov eax, 1
+        pop ebx
+        pop ecx
+        ret
+    Lcont:
+        push esi
+        mov eax, 0x47c790
+        call eax
+        lea ebx, [esi + 0x44]
+        push ebx
+        push esi
+        mov eax, 0x47bd50
+        call eax
+        lea ecx, [esp + 0x20]
+        lea edx, [esi + 0x34]
+        push ecx
+        push edi
+        push 0x3ca3d70a
+        push ebx
+        push edx
+        mov eax, 0x47c1a0
+        call eax
+        lea eax, [esp + 0x34]
+        lea ecx, [esi + 0x48]
+        push eax
+        push edi
+        push 0x3ca3d70a
+        lea edx, [esi + 0x38]
+        push ecx
+        push edx
+        mov eax, 0x47c1a0
+        call eax
+        lea eax, [esp + 0x48]
+        lea ecx, [esi + 0x4c]
+        push eax
+        push edi
+        push 0x3ca3d70a
+        add esi, 0x3c
+        push ecx
+        push esi
+        mov eax, 0x47c1a0
+        call eax
+        mov ecx, dword ptr [esp + 0x5c]
+        add esp, 0x48
+        xor eax, eax
+        cmp ecx, 5
+        pop edi
+        pop esi
+        setz al
+        pop ebx
+        pop ecx
+        ret
+    }
+}
+RE_HOOK(0x47c050, camera_follow_step_47c050, "51 53 56 8b 74 24 10 57");
+
+// Kamera je Frame: Zustand p+8, Schwerpunkt/Entfernung (0x47c470, 0x47c670), Neigung (0x47c3f0); mit Bit 0 in +0xc die
+// Winkel dem Ziel nachführen (0x47c230, 0x47c050), sonst Kreisbahn (0x47c790) mit Versatz (0x47bd50) nach +0x34;
+// gehört der Zustand zu p, noch Begrenzung (0x47c310), Boden (0x47c390) und Ansicht (0x47be00).
+// FUNCTION: STTA 0x47bfa0
+void __cdecl camera_update_47bfa0(void* cam) {
+    uint32_t* st = at<uint32_t*>(cam, 8);
+    uint32_t flags = *st;
+    if (!(flags & 1)) {
+        centroid_or_cleanup_47c470(cam);
+        list_max_dist_47c670(cam);
+        flags = *st;
+        if ((flags & 4) && !(at<uint8_t>(cam, 0xc) & 1)) st[0xe] = at<uint32_t>(cam, 0x24);
+    }
+    if (flags & 0x10) camera_pitch_from_list_47c3f0(cam);
+    if (at<uint8_t>(cam, 0xc) & 1) {
+        camera_angles_to_target_47c230(cam);
+        if (camera_follow_step_47c050(cam) == 1) at<uint32_t>(cam, 0xc) &= ~1u;
+    } else {
+        orbit_pos_47c790(cam);
+        orbit_target_offset_47bd50(cam, &at<float>(cam, 0x44));
+        at<int>(cam, 0x34) = at<int>(cam, 0x44);
+        at<int>(cam, 0x38) = at<int>(cam, 0x48);
+        at<int>(cam, 0x3c) = at<int>(cam, 0x4c);
+    }
+    if (at<int>(at<void*>(st, 0x34), 8) == at<int>(cam, 4)) {
+        clamp_xy_camera_points_47c310(cam);
+        obj_raise_to_ground_47c390(cam);
+        camera_apply_view_47be00(cam);
+    }
+}
+RE_HOOK(0x47bfa0, camera_update_47bfa0, "55 56 8b 74 24 0c 8b 6e 08 8b 45 00");
+
+// Zustandsblock obj+8 aus den Feldern der Quelle src (+0x28c/+0x290 als unsigned, +0x294/+0x298 als int in float,
+// Startzeit) füllen und je nach Bits in +0x280/+0x284 die Zustände 4, 6, 5, 8, 7 über 0x404700 melden. x87 bitgleich.
+// FUNCTION: STTA 0x47a000
+__declspec(naked) void __cdecl timed_state_init_47a000(void* src, void* obj) {
+    __asm {
+        sub esp, 8
+        push ebx
+        push ebp
+        push esi
+        mov ebp, dword ptr [esp + 0x1c]
+        push edi
+        mov edi, dword ptr [esp + 0x1c]
+        mov esi, dword ptr [ebp + 8]
+        xor ebx, ebx
+        mov eax, dword ptr [edi + 0x28c]
+        mov dword ptr [esp + 0x14], ebx
+        mov dword ptr [esp + 0x10], eax
+        fild qword ptr [esp + 0x10]
+        mov dword ptr [esp + 0x14], ebx
+        fstp dword ptr [esi + 0x1c]
+        mov ecx, dword ptr [edi + 0x290]
+        mov dword ptr [esp + 0x10], ecx
+        fild qword ptr [esp + 0x10]
+        fstp dword ptr [esi + 0x20]
+        fild dword ptr [edi + 0x294]
+        fstp dword ptr [esi + 0x14]
+        fild dword ptr [edi + 0x298]
+        mov dword ptr [esi + 0xc], ebx
+        mov dword ptr [esi + 0x10], ebx
+        mov word ptr [esi + 0x24], bx
+        fstp dword ptr [esi + 0x18]
+        mov eax, 0x533ec0
+        call eax
+        fstp dword ptr [esi + 4]
+        fld dword ptr [esi + 0x1c]
+        fcomp dword ptr ds:[0x55c324]
+        mov dword ptr [esi + 8], ebx
+        fnstsw ax
+        test ah, 0x40
+        jz Lrun
+        fld dword ptr [esi + 0x20]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x40
+        jnz Lnext1
+    Lrun:
+        push ebp
+        mov dword ptr [esi], 4
+        mov eax, 0x402450
+        call eax
+        push eax
+        mov eax, 0x404700
+        call eax
+        add esp, 8
+    Lnext1:
+        mov al, byte ptr [edi + 0x280]
+        mov bl, 1
+        test bl, al
+        jz Lnext2
+        push ebp
+        mov dword ptr [esi], 6
+        mov eax, 0x402450
+        call eax
+        push eax
+        mov eax, 0x404700
+        call eax
+        add esp, 8
+    Lnext2:
+        test byte ptr [edi + 0x284], bl
+        jz Lnext3
+        push ebp
+        mov dword ptr [esi], 5
+        mov eax, 0x402450
+        call eax
+        push eax
+        mov eax, 0x404700
+        call eax
+        add esp, 8
+    Lnext3:
+        mov al, byte ptr [edi + 0x280]
+        mov bl, 2
+        test bl, al
+        jz Lnext4
+        push ebp
+        mov dword ptr [esi], 8
+        mov eax, 0x402450
+        call eax
+        push eax
+        mov eax, 0x404700
+        call eax
+        add esp, 8
+    Lnext4:
+        test byte ptr [edi + 0x284], bl
+        jz Lend
+        push ebp
+        mov dword ptr [esi], 7
+        mov eax, 0x402450
+        call eax
+        push eax
+        mov eax, 0x404700
+        call eax
+        add esp, 8
+    Lend:
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 8
+        ret
+    }
+}
+RE_HOOK(0x47a000, timed_state_init_47a000, "83 ec 08 53 55 56 8b 6c 24 1c 57");
+
+// Ansichtspunkt vor dem Objekt: Vektor (0,-1,0) mit dem Quaternion von p+4 (+0x24) drehen, mit c744 skalieren und
+// um p+4+0x18 verschieben (nach p+0x1c); liegt er in einem Knoten (0x488dc0 auf g_node_5d20fc), Bit 0x20 in +8
+// löschen und Nachricht 0x1c15 (kein Ziel) bzw. 0x1c26 (Ziel aus +0x10) senden. x87 bitgleich.
+// FUNCTION: STTA 0x477d70
+__declspec(naked) void __cdecl view_ahead_hit_flag20_477d70(void* p) {
+    __asm {
+        sub esp, 0x10
+        push esi
+        mov esi, dword ptr [esp + 0x18]
+        push edi
+        lea eax, [esp + 0xc]
+        mov ecx, dword ptr [esi + 4]
+        lea edi, [esi + 0x1c]
+        push edi
+        add ecx, 0x24
+        push eax
+        push ecx
+        mov dword ptr [esp + 0x18], 0
+        mov dword ptr [esp + 0x1c], 0xbf800000
+        mov dword ptr [esp + 0x20], 0
+        mov eax, 0x53d050
+        call eax
+        fld dword ptr [edi]
+        fmul dword ptr ds:[0x55c744]
+        fst dword ptr [edi]
+        fld dword ptr [esi + 0x20]
+        fmul dword ptr ds:[0x55c744]
+        mov eax, dword ptr [esi + 4]
+        push edi
+        fst dword ptr [esp + 0x2c]
+        fstp dword ptr [esi + 0x20]
+        fld dword ptr [esi + 0x24]
+        fmul dword ptr ds:[0x55c744]
+        fst dword ptr [esp + 0x18]
+        fstp dword ptr [esi + 0x24]
+        fadd dword ptr [eax + 0x18]
+        fstp dword ptr [edi]
+        fld dword ptr [esp + 0x2c]
+        fadd dword ptr [eax + 0x1c]
+        fstp dword ptr [esi + 0x20]
+        fld dword ptr [esp + 0x18]
+        fadd dword ptr [eax + 0x20]
+        fstp dword ptr [esi + 0x24]
+        mov edx, dword ptr ds:[0x5d20fc]
+        push edx
+        mov eax, 0x488dc0
+        call eax
+        add esp, 0x14
+        test eax, eax
+        jz Lend
+        mov edx, dword ptr [esi + 8]
+        mov eax, dword ptr [esi + 0x10]
+        and edx, 0xffffffdf
+        push eax
+        mov dword ptr [esi + 8], edx
+        mov eax, 0x49ad60
+        call eax
+        add esp, 4
+        test eax, eax
+        push 0
+        jnz Lfound
+        mov ecx, dword ptr [esi]
+        push 0
+        push 0x1c15
+        mov edx, dword ptr [ecx + 0xcc]
+        push edx
+        mov ecx, 0x5381c0
+        call ecx
+        add esp, 0x10
+        pop edi
+        pop esi
+        add esp, 0x10
+        ret
+    Lfound:
+        mov eax, dword ptr [eax + 0xcc]
+        push edi
+        push 0x1c26
+        push eax
+        mov ecx, 0x5381c0
+        call ecx
+        add esp, 0x10
+    Lend:
+        pop edi
+        pop esi
+        add esp, 0x10
+        ret
+    }
+}
+RE_HOOK(0x477d70, view_ahead_hit_flag20_477d70, "83 ec 10 56 8b 74 24 18 57");
+
+// Wie 0x477d70, aber mit Bit 0x40 in +8 und den Nachrichten 0x1c15 / 0x1c27 (vierter Wert: [p]+0x10). x87 bitgleich.
+// FUNCTION: STTA 0x477e60
+__declspec(naked) void __cdecl view_ahead_hit_flag40_477e60(void* p) {
+    __asm {
+        sub esp, 0x10
+        push esi
+        mov esi, dword ptr [esp + 0x18]
+        push edi
+        lea eax, [esp + 0xc]
+        mov ecx, dword ptr [esi + 4]
+        lea edi, [esi + 0x1c]
+        push edi
+        add ecx, 0x24
+        push eax
+        push ecx
+        mov dword ptr [esp + 0x18], 0
+        mov dword ptr [esp + 0x1c], 0xbf800000
+        mov dword ptr [esp + 0x20], 0
+        mov eax, 0x53d050
+        call eax
+        fld dword ptr [edi]
+        fmul dword ptr ds:[0x55c744]
+        fst dword ptr [edi]
+        fld dword ptr [esi + 0x20]
+        fmul dword ptr ds:[0x55c744]
+        mov eax, dword ptr [esi + 4]
+        push edi
+        fst dword ptr [esp + 0x2c]
+        fstp dword ptr [esi + 0x20]
+        fld dword ptr [esi + 0x24]
+        fmul dword ptr ds:[0x55c744]
+        fst dword ptr [esp + 0x18]
+        fstp dword ptr [esi + 0x24]
+        fadd dword ptr [eax + 0x18]
+        fstp dword ptr [edi]
+        fld dword ptr [esp + 0x2c]
+        fadd dword ptr [eax + 0x1c]
+        fstp dword ptr [esi + 0x20]
+        fld dword ptr [esp + 0x18]
+        fadd dword ptr [eax + 0x20]
+        fstp dword ptr [esi + 0x24]
+        mov edx, dword ptr ds:[0x5d20fc]
+        push edx
+        mov eax, 0x488dc0
+        call eax
+        add esp, 0x14
+        test eax, eax
+        jz Lend
+        mov edx, dword ptr [esi + 8]
+        mov eax, dword ptr [esi + 0x10]
+        and edx, 0xffffffbf
+        push eax
+        mov dword ptr [esi + 8], edx
+        mov eax, 0x49ad60
+        call eax
+        add esp, 4
+        test eax, eax
+        jnz Lfound
+        mov ecx, dword ptr [esi]
+        push eax
+        push eax
+        push 0x1c15
+        mov edx, dword ptr [ecx + 0xcc]
+        push edx
+        mov ecx, 0x5381c0
+        call ecx
+        add esp, 0x10
+        pop edi
+        pop esi
+        add esp, 0x10
+        ret
+    Lfound:
+        mov ecx, dword ptr [esi]
+        mov eax, dword ptr [eax + 0xcc]
+        mov edx, dword ptr [ecx + 0x10]
+        push edx
+        push edi
+        push 0x1c27
+        push eax
+        mov ecx, 0x5381c0
+        call ecx
+        add esp, 0x10
+    Lend:
+        pop edi
+        pop esi
+        add esp, 0x10
+        ret
+    }
+}
+RE_HOOK(0x477e60, view_ahead_hit_flag40_477e60, "83 ec 10 56 8b 74 24 18 57");
+
+// Bildschirmrechteck des Objekts p (aus fields_select_47f1a0, bei Bit 0x10000 in +0x5c wird es zurückgesetzt) ins Log
+// schreiben; ist die Fläche nicht größer als g_scale_55c568, dann 0x47f4d0, sonst 0x47fe40; danach clear_pos_47f180.
+// Rückgabe: Ergebnis von clear_pos_47f180. x87 bitgleich.
+// FUNCTION: STTA 0x47f090
+__declspec(naked) void* __cdecl screen_rect_update_47f090(void* p) {
+    __asm {
+        sub esp, 0x74
+        push esi
+        mov eax, 0x4f0000
+        call eax
+        push eax
+        mov eax, 0x535150
+        call eax
+        mov eax, 0x402450
+        call eax
+        mov eax, dword ptr [eax + 0x74]
+        lea ecx, [esp + 0x1c]
+        push ecx
+        mov eax, dword ptr [eax + 8]
+        call dword ptr [eax + 0x78]
+        mov esi, dword ptr [esp + 0x84]
+        lea edx, [esp + 0x18]
+        lea eax, [esp + 0x10]
+        push edx
+        push eax
+        push esi
+        mov eax, 0x47f1a0
+        call eax
+        mov eax, dword ptr [esi + 0x5c]
+        add esp, 0x14
+        test eax, 0x10000
+        jz Lrect
+        mov ecx, dword ptr [esp + 8]
+        mov edx, dword ptr [esp + 0xc]
+        and eax, 0xfffeffff
+        mov dword ptr [esp + 0x10], ecx
+        mov dword ptr [esp + 0x14], edx
+        mov dword ptr [esi + 0x5c], eax
+    Lrect:
+        fld dword ptr [esp + 0x14]
+        fsub dword ptr [esp + 0xc]
+        fld dword ptr [esp + 0x10]
+        fsub dword ptr [esp + 8]
+        sub esp, 8
+        fmulp st(1), st(0)
+        sub esp, 8
+        sub esp, 8
+        fstp dword ptr [esp + 0x1c]
+        fld dword ptr [esp + 0x24]
+        fstp qword ptr [esp + 0x10]
+        fld dword ptr [esp + 0x20]
+        fstp qword ptr [esp + 8]
+        fld dword ptr [esp + 0x2c]
+        fstp qword ptr [esp]
+        fld dword ptr [esp + 0x28]
+        sub esp, 8
+        fstp qword ptr [esp]
+        push 0x568fc8
+        mov eax, 0x531e00
+        call eax
+        fld dword ptr [esp + 0x28]
+        fcomp dword ptr ds:[0x55c568]
+        add esp, 0x24
+        fnstsw ax
+        test ah, 0x41
+        jz Lbig
+        push esi
+        mov eax, 0x47f4d0
+        call eax
+        add esp, 4
+        push esi
+        mov eax, 0x47f180
+        call eax
+        add esp, 4
+        pop esi
+        add esp, 0x74
+        ret
+    Lbig:
+        lea eax, [esp + 0x18]
+        push eax
+        push esi
+        mov eax, 0x47fe40
+        call eax
+        add esp, 8
+        push esi
+        mov eax, 0x47f180
+        call eax
+        add esp, 4
+        pop esi
+        add esp, 0x74
+        ret
+    }
+}
+RE_HOOK(0x47f090, screen_rect_update_47f090, "83 ec 74 56 e8 67 0f 07 00");
+
+// Namenstest für das Chat-Osterei: für jeden der 19 Namenseinträge ab 0x566920 (je 0x200 Byte, Text +0x100) prüfen, ob der
+// Spielername (global_5b7e90 -> +0x94 -> +0x1f4) mit dem Namen beginnt (0x55ba20), dann "%s: %s" melden (0x4addc0).
+// FUNCTION: STTA 0x47c840
+void __cdecl name_easter_egg_47c840() {
+    const char* player = at<const char*>(reinterpret_cast<void*>(global_5b7e90_field_94_4f0290()), 0x1f4);
+    if (!player) return;
+    for (uint32_t e = 0x566920; e < 0x568f20; e += 0x200) {
+        const char* name = str_at(e);
+        if (fn_55ba20(player, name, static_cast<int>(strlen(name))) == 0)
+            send_72d_ftol_4addc0(va_format(str_at(0x568f24), name, str_at(e + 0x100), 0x40400000));
+    }
+}
+RE_HOOK(0x47c840, name_easter_egg_47c840, "53 e8 4a 3a 07 00 8b 98 f4 01 00 00");
+
+// Nach Bit 0 in +0x5c (und ohne Bit 1) zurücksetzen und je nach +0x68 (1, 2, sonst) 0x47c8b0 und Meldung 0x283 senden.
+// Rückgabe: letzter Aufruf, sonst das Flag-Feld.
+// FUNCTION: STTA 0x47dec0
+int __cdecl state_flag1_clear_dispatch_47dec0(void* p) {
+    const int flags = at<int>(p, 0x5c);
+    if (!(flags & 1) || (flags & 2)) return flags;
+    at<int>(p, 0x5c) = flags & ~1;
+    const int mode = at<int>(p, 0x68);
+    if (mode == 1) {
+        fn_47c8b0(p, 0x266, 1, 0);
+        at<int>(p, 0x50) = 0xb;
+        return send_125_49ab80(0x283, 2, 0);
+    }
+    if (mode == 2) {
+        const int r = fn_47c8b0(p, 0x26e, 1, 1);
+        at<int>(p, 0x50) = 0xb;
+        return r;
+    }
+    fn_47c8b0(p, 0x266, 1, 0);
+    return send_125_49ab80(0x283, 2, 0);
+}
+RE_HOOK(0x47dec0, state_flag1_clear_dispatch_47dec0, "56 8b 74 24 08 8b 46 5c a8 01");
+
+// Drei Tooltip-Boxen (Liste "ToolTipBox" aus common.b2d, je 0x34 Byte) nach obj+0x1e0, +0x214, +0x248 kopieren,
+// obj+0x1dc = 0. Rückgabe 1.
+// FUNCTION: STTA 0x47a2a0
+int __cdecl tooltip_boxes_load_47a2a0(void* obj) {
+    void* file = call_53a030_zero_53a010(str_at(0x56665c), display_get());
+    void* list = list_4_find_by_name_539ed0(file, str_at(0x566650));
+    uint8_t* dst = &at<uint8_t>(obj, 0x1e0);
+    for (int i = 0; i < 3; ++i) {
+        void* src = reinterpret_cast<void*>(list_58_find_next_by_key_539f20(reinterpret_cast<int>(list), 0, i));
+        std::memcpy(dst, src, 0x34);
+        dst += 0x34;
+    }
+    object_with_children_free_539ca0(file);
+    at<int>(obj, 0x1dc) = 0;
+    return 1;
+}
+RE_HOOK(0x47a2a0, tooltip_boxes_load_47a2a0, "83 ec 08 53 55 56 57 e8 a4 81 f8 ff");
+
+// Strahl durch die Bildschirmposition (x, y) abfragen: Sicht-Matrix über den Anzeigeobjekt-Vtable (+0x78), Richtung
+// über 0x47fac0, Ausgangspunkt aus +0x24 der Matrix (+0x30..0x38), Nachricht 0x121 an global_5b7ec4 mit
+// Zeigerblock; Rückgabe: Ergebnisfeld des Blocks.
+// FUNCTION: STTA 0x47eed0
+int __cdecl screen_ray_query_47eed0(int x, int y) {
+    struct Query121 {
+        uint32_t max_dist_bits;  // 0x4cbebc20 (1e8)
+        float* dir;
+        float* out;
+        float* origin;
+        Query121* self;
+        uint32_t result;
+        float origin_v[3];
+        float dir_v[3];
+        float out_v[3];
+    };
+    view_vfunc_64_call_535150(global_5b7e94_get());
+    uint8_t matrix[0x60];
+    void* disp = reinterpret_cast<void*>(display_get());
+    void* vt = at<void*>(at<void*>(disp, 0x74), 8);
+    at<void(__cdecl*)(void*)>(vt, 0x78)(matrix);
+    Query121 q = {};
+    vec3_from_screen_47fac0(x, y, q.dir_v, matrix);
+    void* m24 = at<void*>(matrix, 0x24);
+    std::memcpy(q.origin_v, &at<uint8_t>(m24, 0x30), sizeof q.origin_v);
+    q.max_dist_bits = 0x4cbebc20;
+    q.dir = q.dir_v;
+    q.out = q.out_v;
+    q.origin = q.origin_v;
+    q.self = &q;
+    q.result = 0;
+    input_dispatch(global_5b7ec4_get(), 0x121, reinterpret_cast<int>(&q.dir), 0);
+    return static_cast<int>(q.result);
+}
+RE_HOOK(0x47eed0, screen_ray_query_47eed0, "81 ec 9c 00 00 00 e8 25 11 07 00");
+
+// Bodenpunkt unter der Bildschirmposition screen (x, y): Höhe über das Gitter (0x544540) und Strahl nach unten
+// (0x549420, Länge 1000); bei Treffer-Rückgabe 0 gilt die Höhe aus dem Gitter. Ergebnis nach out, Rückgabe: ob
+// 0x47f4b0 an out einen Eintrag findet.
+// FUNCTION: STTA 0x47fd70
+int __cdecl pick_ground_point_47fd70(const float* screen, float* out) {
+    float from[3] = {screen[0], screen[1], 500.0f};
+    float probe[3] = {screen[0], screen[1], 500.0f};
+    float down[3] = {0.0f, 0.0f, -1.0f};
+    float max_dist = 1000000.0f;
+    const int saved = global_5ad720_exchange(0x80);
+    grid_tri_height_544540(global_5b7f14_get(), probe);
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), from, down, 1000.0f, out, &max_dist) == 0) {
+        out[0] = probe[0];
+        out[1] = probe[1];
+        out[2] = probe[2];
+    }
+    global_5ad720_exchange(saved);
+    return hit_entry_at_5b7f20_47f4b0(out) != nullptr;
+}
+RE_HOOK(0x47fd70, pick_ground_point_47fd70, "83 ec 24 8b 44 24 28 56");
+
+// Auswahl beenden: bei Bit 0x10000000 in +0x18 mit gedrückter Strg-Taste (Gerät 1) und gesetztem Bit 0x800000 Nachricht
+// 0x120, ohne Strg 0x11e und 0x11f (mit +0x14), sonst 0x11f; dazu 0x283 an +0xcc und 0x48ec20.
+// FUNCTION: STTA 0x47fb50
+void __cdecl select_release_47fb50(void* obj) {
+    if (!(at<uint32_t>(obj, 0x18) & 0x10000000)) return;
+    int ctrl = 0;
+    uint32_t* dev = input_device_at(1);
+    if (dev) ctrl = ctrl_down_533890(dev);
+    if (!send_11b_49adc0()) return;
+    const int self = reinterpret_cast<int>(obj);
+    if (!ctrl) {
+        input_dispatch(global_5b7ec4_get(), 0x11e, 0, 0);
+        input_dispatch(global_5b7ec4_get(), 0x11f, self, at<int>(obj, 0x14));
+    } else if (at<uint32_t>(obj, 0x18) & 0x800000) {
+        input_dispatch(global_5b7ec4_get(), 0x120, self, 0);
+        prog0_setup_48ec20(global_5b7ec4_get());
+        return;
+    } else {
+        input_dispatch(global_5b7ec4_get(), 0x11f, self, 0);
+    }
+    input_dispatch(at<int>(obj, 0xcc), 0x283, 1, 0);
+    prog0_setup_48ec20(global_5b7ec4_get());
+}
+RE_HOOK(0x47fb50, select_release_47fb50, "56 8b 74 24 08 57 33 ff");
+
+// Ziel unter dem Zeiger bestimmen (0x47fc30), daraus +0xf4 (Ziel), +0x104 (Seite 1/2), +0x10c (Antwort auf 0x24f),
+// +0x108 (1 oder 2) und +0xf8..0x100 (Vektor) setzen.
+// FUNCTION: STTA 0x47dce0
+void __cdecl hover_target_update_47dce0(void* obj, int arg2) {
+    int slot = 0;
+    float vec[3] = {};
+    at<int>(obj, 0x104) = 0;
+    at<int>(obj, 0x108) = 0;
+    fn_47fc30(arg2, vec, &at<int>(obj, 0x110), &slot);
+    void* fallback = nullptr;
+    void* hovered = at<void*>(obj, 0x110);
+    if (hovered) {
+        void* a = at<void*>(hovered, 0xc8);
+        if (a) {
+            fallback = a;
+        } else {
+            void* b = at<void*>(hovered, 0xcc);
+            if (b && at<float>(b, 0x84) > g_volume_min) fallback = b;
+        }
+    }
+    void* target = fn_47dab0(obj, arg2, slot);
+    if (!target) target = fallback;
+    if (target) {
+        void* viewer = send_11b_49adc0();
+        if (viewer) at<int>(obj, 0x104) = (at<int>(target, 0x14) != at<int>(viewer, 8)) + 1;
+        void* dest = at<void*>(target, 0xcc);
+        if (dest)
+            at<int>(obj, 0x10c) = input_dispatch(reinterpret_cast<int>(dest), 0x24f, 0, 0);
+        else
+            at<int>(obj, 0x10c) = 0;
+    }
+    at<void*>(obj, 0xf4) = target;
+    void* entry = hit_entry_at_5b7f20_47f4b0(vec);
+    at<int>(obj, 0x108) = 2;
+    if (max_ftol_check_47de00(entry) == 1) at<int>(obj, 0x108) = 1;
+    std::memcpy(&at<uint8_t>(obj, 0xf8), vec, sizeof vec);
+}
+RE_HOOK(0x47dce0, hover_target_update_47dce0, "83 ec 0c 8d 44 24 10 8d 4c 24 00 53");

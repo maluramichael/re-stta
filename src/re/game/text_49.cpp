@@ -2938,3 +2938,509 @@ void __cdecl object_destroy_4999e0(uint8_t* p) {
     at<int>(p, 0x1c) = 0xd6;
 }
 RE_HOOK(0x4999e0, object_destroy_4999e0, "83 ec 10 53 56 57 e8 15 11 00 00");
+
+// ---- Welle 14, Paket w14_4 (Adressen 0x49xxxx): Dateizeilen, PLParser-Zeilen, Pfade, Zeitgeber ----------------------------
+#include <cstring>
+
+namespace {
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
+auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
+auto* const crt_fscanf = re::orig<int __cdecl(void*, const char*, ...)>(0x54e84a);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+auto* const fn_54e4e8 = re::orig<int __cdecl(void*)>(0x54e4e8);
+auto* const crt_ungetc_54e860 = re::orig<int __cdecl(int, void*)>(0x54e860);
+auto* const crt_isctype_54e73f = re::orig<int __cdecl(int, int)>(0x54e73f);
+auto* const global_5b7b3c_get = re::orig<int __cdecl()>(0x4b08d0);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const global_5b7f28_addr = re::orig<int __cdecl()>(0x4f00d0);
+auto* const obj_flag1_copy_3c_to_40_4a42d0 = re::orig<int __cdecl(void*)>(0x4a42d0);
+auto* const visit_matching_nodes_4a7090 = re::orig<void __cdecl(void*, void*, int, int)>(0x4a7090);
+auto* const color_approach_544dd0 = re::orig<int __cdecl(void*, float, int, const void*, const void*)>(0x544dd0);
+auto* const list_append_all_at30_48aef0 = re::orig<void* __cdecl(void*, void*)>(0x48aef0);
+auto* const fn_48b3c0 = re::orig<int __cdecl(int, int, int, int, void*, int, int, int*, int)>(0x48b3c0);
+auto* const fn_490dc0 = re::orig<int __cdecl(int, void*)>(0x490dc0);
+auto* const fn_493e20 = re::orig<int __cdecl(int, void*, int, float*)>(0x493e20);
+auto* const fn_49ed70 = re::orig<int __cdecl(void*)>(0x49ed70);
+auto* const fn_49f560 = re::orig<int __cdecl(void*)>(0x49f560);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, int)>(0x545d20);
+auto* const lists_init_43fe40 = re::orig<int __cdecl(void*)>(0x43fe40);
+auto* const fn_4421c0 = re::orig<int __cdecl(void*)>(0x4421c0);
+auto* const fn_443890 = re::orig<int __cdecl(void*)>(0x443890);
+auto* const fn_444590 = re::orig<int __cdecl(void*)>(0x444590);
+auto* const fn_445840 = re::orig<int __cdecl(void*)>(0x445840);
+auto* const list_defaults_init_446930 = re::orig<int __cdecl(void*)>(0x446930);
+auto* const fn_450890 = re::orig<int __cdecl(void*)>(0x450890);
+auto* const fn_449e10 = re::orig<int __cdecl(void*)>(0x449e10);
+auto* const fn_44f5c0 = re::orig<int __cdecl(void*)>(0x44f5c0);
+auto* const fn_44a1b0 = re::orig<int __cdecl(void*)>(0x44a1b0);
+auto* const fn_44b1d0 = re::orig<int __cdecl(void*)>(0x44b1d0);
+auto* const fn_447cb0 = re::orig<int __cdecl(void*)>(0x447cb0);
+auto* const fn_44c730 = re::orig<int __cdecl(void*)>(0x44c730);
+auto* const list_defaults_init_44d890 = re::orig<int __cdecl(void*)>(0x44d890);
+auto* const lists_init_448bd0 = re::orig<int __cdecl(void*)>(0x448bd0);
+
+uint8_t*& g_spw_types = re::global<uint8_t*>(0x869d24);
+int& g_5b1ecc = re::global<int>(0x5b1ecc);
+int& g_5b318c = re::global<int>(0x5b318c);
+uint32_t& g_5b3be4 = re::global<uint32_t>(0x5b3be4);
+uint32_t& g_5b3be8 = re::global<uint32_t>(0x5b3be8);
+float& g_5b3bec = re::global<float>(0x5b3bec);
+float& g_float_55c318 = re::global<float>(0x55c318);
+int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
+uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 3 im ersten Byte: Leerraum
+
+const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+
+// Leerraum-Test der Exe-CRT (isspace): bei Mehrbyte-Zeichensatz über 0x54e73f, sonst über die Zeichentabelle.
+bool is_space_char(int c) {
+    if (g_mb_cur_max_5ad9ec > 1) return crt_isctype_54e73f(c, 8) != 0;
+    return (g_lead_table_5ad7e0[c * 2] & 8) != 0;
+}
+}  // namespace
+
+// Gerufen von 0x49b770-Pfaden: Pfad der Pow-Datei zu einem Einheitentyp (Format 0x56b980) in den statischen Puffer 0x5b4520 schreiben.
+// FUNCTION: STTA 0x49b850
+char* __cdecl pow_path_by_unit_type_49b850(int type, const char* b, const char* c) {
+    const int entry = unit_type_entry(type);
+    char* const buf = reinterpret_cast<char*>(0x5b4520);
+    crt_sprintf(buf, str_at(0x56b980), str_at(0x56b974), at(entry, 8), b, c);
+    return buf;
+}
+RE_HOOK(0x49b850, pow_path_by_unit_type_49b850, "8b 44 24 04 50 e8 16 ff ff ff");
+
+// Wie 0x49b850, Format 0x56b960 mit Bit-Tabelleneintrag (0x49b7d0) und laufender Nummer (+0x18 des Typeintrags aus global_5b7b3c, plus 1);
+// Puffer 0x5b441c.
+// FUNCTION: STTA 0x49b7f0
+char* __cdecl pow_path_numbered_49b7f0(int type, uint32_t bit, const char* c, const void* d) {
+    const int g = global_5b7b3c_get();
+    const int row = g + type * 0x9c;
+    const int entry = unit_type_entry(type);
+    const int bits = bit_table_entry_49b7d0(bit);
+    char* const buf = reinterpret_cast<char*>(0x5b441c);
+    crt_sprintf(buf, str_at(0x56b960), str_at(0x56b974), bits, at(entry, 8), at(row, 0x18) + 1, c, d);
+    return buf;
+}
+RE_HOOK(0x49b7f0, pow_path_numbered_49b7f0, "56 57 e8 d9 50 01 00 8b 4c 24 0c");
+
+// Knoten der Liste global_5b7ff4 mit dem Rückruf 0x49c440 besuchen (Paar a, b als Rückrufdaten), c ist das Objekt.
+// FUNCTION: STTA 0x49c400
+void __cdecl visit_global_5b7ff4_nodes_49c400(int a, int b, int c) {
+    const int grid = global_5b7ff4_get();
+    if (!grid) return;
+    int data[2] = {a, b};
+    visit_matching_nodes_4a7090(reinterpret_cast<void*>(0x49c440), data, grid, c);
+}
+RE_HOOK(0x49c400, visit_global_5b7ff4_nodes_49c400, "83 ec 08 e8 68 3f 05 00");
+
+// Leerraum (10, 9, 32, 13) in einer CRT-Datei überspringen, das erste andere Zeichen zurückstellen; nichts bei gesetztem EOF-Bit (0x10).
+// FUNCTION: STTA 0x495e00
+int __cdecl file_skip_whitespace_495e00(void* f) {
+    if (at<uint8_t>(f, 0xc) & 0x10) return 0;
+    for (;;) {
+        const int c = fn_54e4e8(f);
+        if (c != 10 && c != 9 && c != 0x20 && c != 0xd) return crt_ungetc_54e860(c, f);
+        if (at<uint8_t>(f, 0xc) & 0x10) return c;
+    }
+}
+RE_HOOK(0x495e00, file_skip_whitespace_495e00, "56 8b 74 24 08 f6 46 0c 10");
+
+// Zeile aus einer CRT-Datei in buf lesen (Ende bei '\n' oder EOF, höchstens size - 1 Zeichen, Rest verworfen). 0 bei EOF vor dem ersten Zeichen.
+// FUNCTION: STTA 0x497ef0
+int __cdecl file_read_line_497ef0(void* f, char* buf, int size) {
+    int n = 0;
+    int c = fn_54e4e8(f);
+    if (c == -1) {
+        buf[0] = 0;
+        return 0;
+    }
+    do {
+        if (c == 10) break;
+        if (n != size - 1) {
+            buf[n] = static_cast<char>(c);
+            ++n;
+        }
+        c = fn_54e4e8(f);
+    } while (c != -1);
+    buf[n] = 0;
+    return 1;
+}
+RE_HOOK(0x497ef0, file_read_line_497ef0, "56 57 8b 7c 24 0c 33 f6 57");
+
+// Zeitgeber in self+0x258 ersetzen: vorhandenen löschen (bei notify vorher 0x492dd0), bei mode 1 oder 2 neuen mit 500 ms für target eintragen.
+// FUNCTION: STTA 0x492270
+int __cdecl timer_258_replace_492270(int self, int target, int mode, int notify) {
+    if (at(self, 0x258)) {
+        if (notify) list_free_objects_at_250_492dd0(self, target);
+        timer_delete(reinterpret_cast<void*>(at(self, 0x258)));
+    }
+    if (mode == 1 || mode == 2) {
+        const int t = reinterpret_cast<int>(timer_ms_add_e0_537530(target, 500, nullptr, 1));
+        at(self, 0x258) = t;
+        return t;
+    }
+    at(self, 0x258) = 0;
+    return 0;
+}
+RE_HOOK(0x492270, timer_258_replace_492270, "56 8b 74 24 08 57 8b 7c 24 10");
+
+// Ist timer der Zeitgeber +0x258: ihn mit 0x492270 (mode 0, notify 1) entfernen, dann das Objekt in 0x5b318c freigeben (0x4a42d0).
+// FUNCTION: STTA 0x4922e0
+int __cdecl timer_expire_4922e0(int self, int target, int timer) {
+    int r = self;
+    if (timer == at(self, 0x258)) {
+        timer_258_replace_492270(self, target, 0, 1);
+        r = g_5b318c;
+        if (r) {
+            r = obj_flag1_copy_3c_to_40_4a42d0(reinterpret_cast<void*>(r));
+            g_5b318c = 0;
+        }
+    }
+    return r;
+}
+RE_HOOK(0x4922e0, timer_expire_4922e0, "8b 44 24 04 8b 4c 24 0c 3b 88 58 02 00 00");
+
+// In der Liste den Eintrag suchen, dessen Gegenknoten (+0xc oder +0x10 der Kante) das Feld +8 == key hat und Bit 1 in +0xc frei lässt; 0x49f560 darauf.
+// FUNCTION: STTA 0x49ec20
+int __cdecl list_find_by_field8_call_49ec20(void* list, int key) {
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        void* const e = at<void*>(n, 8);
+        void* x = at<void*>(e, 0xc);
+        if (x == list) x = at<void*>(e, 0x10);
+        if (!(at<uint8_t>(x, 0xc) & 1) && at(x, 8) == key) return fn_49f560(x);
+    }
+    return 0;
+}
+RE_HOOK(0x49ec20, list_find_by_field8_call_49ec20, "56 8b 74 24 08 57 56 e8 14 d5 09 00");
+
+// Wie 0x49ec20, aber ohne die Bit-Bedingung beim Suchen; bei record jeden Treffer in die Tabelle 0x5b4720 (Stride 0x20, Zähler 0x5b46d0) eintragen,
+// dann nur bei freiem Bit 1 in +0xc 0x49ed70 darauf.
+// FUNCTION: STTA 0x49ec80
+int __cdecl list_find_by_field8_record_49ec80(void* list, int key, int record) {
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        void* const e = at<void*>(n, 8);
+        void* x = at<void*>(e, 0xc);
+        if (x == list) x = at<void*>(e, 0x10);
+        if (at(x, 8) == key) {
+            if (record) {
+                const int i = x7_g_5b46d0;
+                *reinterpret_cast<void**>(0x5b4720 + i * 0x20) = x;
+                x7_g_5b46d0 = i + 1;
+            }
+            if (!(at<uint8_t>(x, 0xc) & 1)) return fn_49ed70(x);
+        }
+    }
+    return 0;
+}
+RE_HOOK(0x49ec80, list_find_by_field8_record_49ec80, "53 55 56 8b 74 24 10 57 56 e8 b2 d4 09 00");
+
+// Zeit seit dem letzten Aufruf (frame_seconds_avg) auf +0x44 (bei Bit 2 in +8) und +0x40 aufaddieren; +0x44 über +0x14: 0x490dc0, +0x44 = 0.
+// Rückgabe 1, wenn +0x40 größer als +0x18 ist. Zwischensummen wie im x87 (ungerundet) mit double gerechnet.
+// FUNCTION: STTA 0x490d30
+int __cdecl timer_accumulate_490d30(int a, void* p) {
+    const float dt = frame_seconds_avg();
+    if (at<uint8_t>(p, 8) & 2) {
+        const double s = static_cast<double>(dt) + static_cast<double>(at<float>(p, 0x44));
+        at<float>(p, 0x44) = static_cast<float>(s);
+        if (s > static_cast<double>(at<float>(p, 0x14))) {
+            fn_490dc0(a, p);
+            at<float>(p, 0x44) = 0.0f;
+        }
+    }
+    const double s = static_cast<double>(dt) + static_cast<double>(at<float>(p, 0x40));
+    at<float>(p, 0x40) = static_cast<float>(s);
+    return s > static_cast<double>(at<float>(p, 0x18)) ? 1 : 0;
+}
+RE_HOOK(0x490d30, timer_accumulate_490d30, "51 56 e8 d9 31 0a 00 8b 74 24 10");
+
+// Flags +0xc um 0x62000000 ergänzen und für jedes Kind (Stride 0x4c ab +0xe4, Anzahl aus der Art-Tabelle g_spw_types) 0x544dd0 (mit Kopie vom Elternteil),
+// dann rekursiv.
+// FUNCTION: STTA 0x496fe0
+void __cdecl obj_set_flags_62_recursive_496fe0(void* o) {
+    at<uint32_t>(o, 0xc) |= 0x62000000;
+    uint8_t* const list = at<uint8_t*>(g_spw_types, at(o, 0x14) * 0x60 + 0x28);
+    const uint32_t n = at<uint32_t>(list, 0);
+    uint32_t off = 0;
+    for (uint32_t i = 0; i < n; ++i, off += 0x4c) {
+        if (at<void*>(at<uint8_t*>(o, 0xe4), off + 0x44)) {
+            color_approach_544dd0(at<void*>(at<uint8_t*>(o, 0xe4), off + 0x44), 0.0f, 1, nullptr, nullptr);
+            obj_set_flags_62_recursive_496fe0(at<void*>(at<uint8_t*>(o, 0xe4), off + 0x44));
+        }
+    }
+}
+RE_HOOK(0x496fe0, obj_set_flags_62_recursive_496fe0, "53 8b 5c 24 08 56 8b 73 0c");
+
+// Objekt aus +0xcc (0x216) angleichen: 0x544dd0 mit Schritt 10.0, Farbe aus +0xc8 (0x26, nur wenn flag und global 0x5b1ecc == 0) und Zusatz global_5b7f28 + 0x28,
+// danach 0x496fe0.
+// FUNCTION: STTA 0x497250
+void __cdecl obj_fade_497250(void* o, int flag) {
+    if (g_5b1ecc) flag = 0;
+    const int target = input_dispatch(at(o, 0xcc), 0x216, 0, 0);
+    const int c8 = at(o, 0xc8);
+    if (!c8 || !target) return;
+    int color = 0;
+    if (flag) color = input_dispatch(c8, 0x26, 0, 0);
+    const int g = global_5b7f28_addr();
+    const int add = g ? g + 0x28 : 0;
+    color_approach_544dd0(reinterpret_cast<void*>(target), 10.0f, 0, reinterpret_cast<const void*>(color), reinterpret_cast<const void*>(add));
+    obj_set_flags_62_recursive_496fe0(reinterpret_cast<void*>(target));
+}
+RE_HOOK(0x497250, obj_fade_497250, "a1 cc 1e 5b 00 53 56 57 85 c0 74 04");
+
+// Pow-Datei (Pfad path) in den Eintrag node laden (0x545d20 mit display_get, Index nach node+8); bei Erfolg Felder +0x18 bis +0x24 aus dem Objekt der Art
+// (g_spw_types, +0xe0/+0xe4/+0xb4/+0xb8), sonst +0x20/+0x24 = 0.
+// FUNCTION: STTA 0x491080
+int __cdecl shockwave_pow_load_491080(const char* path, void* node) {
+    int* const idx = &at<int>(node, 8);
+    if (!file_load_dispatch_wrapper_545d20(path, display_get(), idx, 0x3f800000)) {
+        at(node, 0x20) = 0;
+        at(node, 0x24) = 0;
+        return 0;
+    }
+    uint8_t* const t = at<uint8_t*>(at<uint8_t*>(g_spw_types, *idx * 0x60 + 0x28), 0xc);
+    at(node, 0x18) = at(t, 0xe0);
+    at(node, 0x1c) = at(t, 0xe4);
+    at(node, 0x20) = at(t, 0xb4);
+    at(node, 0x24) = at(t, 0xb8);
+    return 1;
+}
+RE_HOOK(0x491080, shockwave_pow_load_491080, "56 8b 74 24 0c 57 68 00 00 80 3f");
+
+// Stoßwelle (Pow 0x56ae54 oder bei Bit 0x20 in src+8 Rauchwelle 0x56ae70) anlegen: Knoten aus der Freiliste owner+0x18 oder neu (0x34 Byte), laden,
+// Zeit scale * src+0x38, +0x14 aus src+0x3c, Ort pos nach +0x28, in die Liste owner+0x10. Ohne Laderfolg Knoten freigeben.
+// FUNCTION: STTA 0x490fd0
+int __cdecl shockwave_spawn_490fd0(void* owner, void* src, float scale, const int* pos) {
+    void* node = list_take_first(static_cast<uint8_t*>(owner) + 0x18);
+    if (!node) {
+        node = heap_alloc(g_main_heap, 0x34);
+        if (!node) return 0;
+    }
+    const char* const path = (at<uint8_t>(src, 8) & 0x20) ? str_at(0x56ae70) : str_at(0x56ae54);
+    if (!shockwave_pow_load_491080(path, node)) return heap_free(node);
+    at(node, 0x10) = 0;
+    at<float>(node, 0xc) = scale * at<float>(src, 0x38);
+    at(node, 0x14) = at(src, 0x3c);
+    at(node, 0x28) = pos[0];
+    at(node, 0x2c) = pos[1];
+    at(node, 0x30) = pos[2];
+    return list_push_back(static_cast<uint8_t*>(owner) + 0x10, node);
+}
+RE_HOOK(0x490fd0, shockwave_spawn_490fd0, "53 8b 5c 24 08 56 57 8d 43 18");
+
+// Knotenliste self+0x18 an das Eigentum (+0xc, +0x2c) zurückgeben, danach über 0x48b3c0 mit den Arten p2/p3 neu aufbauen; bei Erfolg Ort aus p5 nach
+// +0xc, Bit 7 in +0x7c des Eigentümers löschen, Rückgabe 1.
+// FUNCTION: STTA 0x49cef0
+int __cdecl node_list_rebuild_49cef0(int* self, int p2, int p3, int p4, int* p5) {
+    if (self[8]) {
+        list_append_all_at30_48aef0(reinterpret_cast<void*>(at(at(self[0], 0xc), 0x2c)), self + 6);
+        self[8] = 0;
+    }
+    self[1] = 0;
+    if (p2 && p3) {
+        const int h = self[0];
+        const int c = at(h, 0xc);
+        if (fn_48b3c0(at(c, 0x28), at(c, 0x2c), p2, p3, self + 6, self[0xe], p4, p5, at(h, 0x10))) {
+            if (p5) {
+                self[3] = p5[0];
+                self[4] = p5[1];
+                self[5] = p5[2];
+            }
+            self[8] = 1;
+            self[1] = 1;
+            at<uint8_t>(h, 0x7c) &= 0x7f;
+            return 1;
+        }
+    }
+    return 0;
+}
+RE_HOOK(0x49cef0, node_list_rebuild_49cef0, "53 56 8b 74 24 0c 57 8b 46 20");
+
+// Für jeden Knoten der Liste 0x5b3c04, der nicht schon Bit 0x800 und 0x1000 hat: alten Kern (+0x30) freigeben, bei Bit 0x8000 in +0xc des Eigentümers
+// oder Bit 0x400 neu über 0x493e20 bauen (Richtung aus 0x5b3be4/8, z = 1 / 0x5b3bec), Bit 0x1000 setzen.
+// FUNCTION: STTA 0x4943b0
+int __cdecl light_nodes_refresh_4943b0(int a) {
+    const int g = global_5b7f14_get();
+    float dir[3];
+    std::memcpy(&dir[0], &g_5b3be4, 4);
+    std::memcpy(&dir[1], &g_5b3be8, 4);
+    dir[2] = 0.0f;
+    vec3_normalize_53ca50(dir);
+    dir[2] = static_cast<float>(static_cast<double>(g_float_one) / static_cast<double>(g_5b3bec));
+    for (void* n = list_first(&g_5b3c04); n; n = list_next(&g_5b3c04, n)) {
+        const uint32_t f = at<uint32_t>(n, 0x10);
+        if ((f & 0x800) && (f & 0x1000)) continue;
+        if (at(n, 0x30)) {
+            tess_node_recycle_53e5b0(at<void*>(n, 0x30));
+            at(n, 0x30) = 0;
+        }
+        if ((at<uint32_t>(at<void*>(n, 8), 0xc) & 0x8000) || (at<uint32_t>(n, 0x10) & 0x400)) at(n, 0x30) = fn_493e20(g, n, a, dir);
+        at<uint32_t>(n, 0x10) |= 0x1000;
+    }
+    return 0;
+}
+RE_HOOK(0x4943b0, light_nodes_refresh_4943b0, "83 ec 0c 56 57 e8 c6 bc 05 00");
+
+// Sechzehn Listengruppen bei self+0xb4 bis +0x21c (Stride 0x18) mit den jeweiligen Init-Funktionen leeren; Rückgabe der letzten.
+// FUNCTION: STTA 0x49b150
+int __cdecl lists_init_all_49b150(uint8_t* self) {
+    lists_init_43fe40(self + 0xb4);
+    fn_4421c0(self + 0xcc);
+    fn_443890(self + 0xe4);
+    fn_444590(self + 0xfc);
+    fn_445840(self + 0x114);
+    list_defaults_init_446930(self + 0x12c);
+    fn_450890(self + 0x144);
+    fn_449e10(self + 0x15c);
+    fn_44f5c0(self + 0x174);
+    fn_44a1b0(self + 0x18c);
+    fn_44b1d0(self + 0x1a4);
+    fn_447cb0(self + 0x1bc);
+    fn_44c730(self + 0x1d4);
+    list_defaults_init_44d890(self + 0x1ec);
+    lists_init_448bd0(self + 0x204);
+    return lists_init_448bd0(self + 0x21c);
+}
+RE_HOOK(0x49b150, lists_init_all_49b150, "56 8b 74 24 08 8d 86 b4 00 00 00");
+
+// Nächstes Wort aus s (Leerraum trennt, Anführungszeichen fassen Leerraum ein): Wort in s abschließen, *out = Wortanfang (hinter dem öffnenden
+// Anführungszeichen), Rückgabe hinter das Wortende oder 0 (kein Wort, Anführungszeichen offen, oder Ende erreicht).
+// FUNCTION: STTA 0x492f40
+char* __cdecl string_next_token_492f40(char* s, int* out) {
+    const int len = static_cast<int>(std::strlen(s));
+    bool in_quote = false;
+    bool started = false;
+    int i = 0;
+    *out = 0;
+    if (len > 0) {
+        do {
+            const int c = static_cast<signed char>(s[i]);
+            if (in_quote) {
+                if (c == '"') {
+                    in_quote = false;
+                    break;
+                }
+            } else if (is_space_char(c)) {
+                if (started) break;
+            } else if (!started) {
+                started = true;
+                if (c == '"') {
+                    in_quote = true;
+                    *out = reinterpret_cast<int>(s + i + 1);
+                } else {
+                    *out = reinterpret_cast<int>(s + i);
+                }
+            }
+            ++i;
+        } while (i < len);
+    }
+    s[i] = 0;
+    if (in_quote || !started) {
+        *out = 0;
+        return nullptr;
+    }
+    if (i != len) return s + i + 1;
+    return nullptr;
+}
+RE_HOOK(0x492f40, string_next_token_492f40, "83 ec 08 8b 54 24 0c 53 55 56 57");
+
+// PLParser-Zeile "Schlüssel=Wert": bis zum '=' den Schlüssel mit der Tabelle 0x56aef8 (21 Paare Name/Wert) vergleichen. out[0] = Wert, out[1] = Zeiger hinter '='.
+// Rückgabe 1 (auch ohne '=': out[0] = -1, ebenso bei Leerraum nach dem Schlüssel), 0 bei unbekanntem Schlüssel.
+// FUNCTION: STTA 0x492e40
+int __cdecl plparse_keyword_492e40(char* s, int* out) {
+    const int len = static_cast<int>(std::strlen(s));
+    bool started = false;
+    for (int i = 0; i < len; ++i) {
+        if (is_space_char(static_cast<signed char>(s[i]))) {
+            if (started) {
+                *out = -1;
+                return 1;
+            }
+        } else {
+            started = true;
+        }
+        if (s[i] == '=') {
+            s[i] = 0;
+            for (uint32_t e = 0x56aef8; e < 0x56afa0; e += 8) {
+                if (strcmpi_crt(s, *reinterpret_cast<const char* const*>(e)) == 0) {
+                    out[0] = *reinterpret_cast<const int*>(e + 4);
+                    out[1] = reinterpret_cast<int>(s + i + 1);
+                    return 1;
+                }
+            }
+            return 0;
+        }
+    }
+    *out = -1;
+    return 1;
+}
+RE_HOOK(0x492e40, plparse_keyword_492e40, "51 53 8b 5c 24 0c 55 56 57 8b fb");
+
+// PLParser: Zeilen ab a+0x114 lesen; Befehl 0x14 mit einem Wert f (0 < f < 0x55c318) merkt sich f (der letzte gültige zählt) und multipliziert am
+// Ende b+0x84 damit. Bei unbekanntem Befehl Meldung (Format 0x56b06c mit Zeile, a+0xc, b+0x10, b+0x1c) und Abbruch der Schleife.
+// FUNCTION: STTA 0x493570
+void __cdecl plparse_scale_493570(int a, int b) {
+    bool found = false;
+    float scale = 1.0f;
+    char buf[0x100];
+    char* line = read_line_492df0(at<char*>(a, 0x114), buf, 0x100);
+    if (!line) return;
+    do {
+        int cmd[2];
+        if (plparse_keyword_492e40(buf, cmd) != 1) {
+            bt_log(str_at(0x56b06c), buf, a + 0xc, at(b, 0x10), at(b, 0x1c));
+            break;
+        }
+        if (cmd[0] != -1 && cmd[0] == 0x14) {
+            int tok = 0;
+            string_next_token_492f40(reinterpret_cast<char*>(cmd[1]), &tok);
+            if (tok) {
+                crt_sscanf_54d6d9(reinterpret_cast<const char*>(tok), str_at(0x569208), &scale);
+                if (scale > g_volume_min && scale < g_float_55c318) found = true;
+            }
+        }
+        line = read_line_492df0(line, buf, 0x100);
+    } while (line);
+    if (found) at<float>(b, 0x84) = scale * at<float>(b, 0x84);
+}
+RE_HOOK(0x493570, plparse_scale_493570, "81 ec 10 01 00 00 53 55 8b ac 24 1c 01 00 00");
+
+// Datei units/ST_WeaponMods.txt lesen: 48 Zeilen zu 51 Gleitkommawerten ab 0x5cb020, dann je 214 Werte ab 0x5cd9c0 und ab 0x5cd660 (nach jedem Wert
+// Leerraum überspringen, auch vor dem zweiten und dritten Abschnitt). 1 bei Erfolg, 0 bei Fehler oder fehlender Datei.
+// FUNCTION: STTA 0x495d00
+int __cdecl weapon_mods_load_495d00() {
+    void* const f = crt_fopen(str_at(0x56b4c8), str_at(0x560a78));
+    if (!f) return 0;
+    int r = 0;
+    for (uint32_t row = 0x5cb020; row < 0x5cd660; row += 0xcc) {
+        uint32_t p = row;
+        for (uint32_t n = 0; n < 0x33; ++n, p += 4) {
+            r = crt_fscanf(f, str_at(0x569208), reinterpret_cast<void*>(p));
+            file_skip_whitespace_495e00(f);
+            if (r != 1) {
+                crt_fclose(f);
+                return 0;
+            }
+        }
+    }
+    file_skip_whitespace_495e00(f);
+    for (uint32_t p = 0x5cd9c0; p < 0x5cdd18; p += 4) {
+        r = crt_fscanf(f, str_at(0x5610d4), reinterpret_cast<void*>(p));
+        file_skip_whitespace_495e00(f);
+        if (r != 1) {
+            crt_fclose(f);
+            return 0;
+        }
+    }
+    file_skip_whitespace_495e00(f);
+    for (uint32_t p = 0x5cd660; p < 0x5cd9b8; p += 4) {
+        r = crt_fscanf(f, str_at(0x5610d4), reinterpret_cast<void*>(p));
+        file_skip_whitespace_495e00(f);
+        if (r != 1) {
+            crt_fclose(f);
+            return 0;
+        }
+    }
+    crt_fclose(f);
+    return r;
+}
+RE_HOOK(0x495d00, weapon_mods_load_495d00, "51 53 55 56 57 68 78 0a 56 00 68 c8 b4 56 00");

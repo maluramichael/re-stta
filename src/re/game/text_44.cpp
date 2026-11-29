@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <bit>
 #include <cstdint>
 #include <cstring>
 
@@ -586,3 +587,283 @@ void __cdecl cluster_collect_441540(void* p) {
     entry_weights_4417d0(p);
 }
 RE_HOOK(0x441540, cluster_collect_441540, "51 53 55 e8 b8 95 05 00 8b 5c 24 10");
+
+// ---- Welle 14: Einträge der Listen +0x184/+0x1f4 und Aufrufe von 0x541970/0x541a60 (0x4410d0 bis 0x44f570)
+namespace {
+auto* const fn_43eb90 = re::orig<int __cdecl(int, int, const void*, uint32_t, int, int, int, int, int, int)>(0x43eb90);
+auto* const fn_441960 = re::orig<int __cdecl(void*, void*)>(0x441960);
+auto* const list_delete = re::orig<int __cdecl(void*)>(0x53c010);
+auto* const move_position_43f940 = re::orig<void __cdecl(void*, const int*)>(0x43f940);
+auto* const tree_release_43ed30 = re::orig<int __cdecl(void*)>(0x43ed30);
+auto* const tree_time_update_43f270 = re::orig<int __cdecl(void*)>(0x43f270);
+auto* const flag0_clear_430d50 = re::orig<void* __cdecl(void*)>(0x430d50);
+auto* const entity_init_430d60 = re::orig<int __cdecl(void*, const void*, const void*)>(0x430d60);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const spw_visit_named_children_541970 = re::orig<int __cdecl(int, const void*, void*, void*, uint32_t, void*)>(0x541970);
+auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int, const void*, void*, void*)>(0x541a60);
+auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(int, int, int, uint32_t, void*)>(0x5421a0);
+auto* const table_5bb148_int = re::orig<int __cdecl(int)>(0x4febf0);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
+const double& g_double_55c590 = re::global<const double>(0x55c590);
+const char* const s_BRAIN_BUG_Failed_to_create_swa_564ae8 = &re::global<const char>(0x564ae8);
+const char* const s_BRAIN_BUG_Failed_to_allocate_m_564ab0 = &re::global<const char>(0x564ab0);
+
+const void* const g_table_561128 = reinterpret_cast<const void*>(0x561128);
+const void* const g_table_5610d0 = reinterpret_cast<const void*>(0x5610d0);
+
+uint8_t* byte_ptr(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+void copy_3_words(void* dst, const void* src) {
+    at<int>(dst, 0) = static_cast<const int*>(src)[0];
+    at<int>(dst, 4) = static_cast<const int*>(src)[1];
+    at<int>(dst, 8) = static_cast<const int*>(src)[2];
+}
+}  // namespace
+
+// Feld +0x198 aus fn_43eb90 (Position p->+0x2c + 0x20) anlegen.
+// FUNCTION: STTA 0x441340
+int __cdecl field_198_create_441340(void* p) {
+    uint8_t* o = at<uint8_t*>(p, 0x2c);
+    const int r = fn_43eb90(0, at<int>(o, 0x10), o + 0x20, 0x41a00000, at<int>(o, 0x14), 8, 10, 0, 0, 0);
+    at<int>(p, 0x198) = r;
+    return r;
+}
+RE_HOOK(0x441340, field_198_create_441340, "56 8b 74 24 08 6a 00 6a 00");
+
+// +0x198 nachführen: Position übernehmen, Zeit nachziehen, bei Bit 0 von +0x20 das Bit 0x40 in +0x204 setzen.
+// FUNCTION: STTA 0x441380
+void __cdecl field_198_update_441380(void* p) {
+    if (at<int>(p, 0x198) == 0) return;
+    move_position_43f940(at<void*>(p, 0x198), reinterpret_cast<const int*>(at<uint8_t*>(p, 0x2c) + 0x20));
+    tree_time_update_43f270(at<void*>(p, 0x198));
+    if (at<uint8_t>(at<void*>(p, 0x198), 0x20) & 1) at<uint32_t>(p, 0x204) |= 0x40;
+}
+RE_HOOK(0x441380, field_198_update_441380, "56 8b 74 24 08 8b 86 98 01 00 00");
+
+// Listeneintrag (0x10 Byte) mit fn_43eb90-Ergebnis anlegen und hinten in die Liste +0x1f4 hängen.
+// FUNCTION: STTA 0x4418a0
+void* __cdecl entry_create_4418a0(void* p) {
+    uint8_t* o = at<uint8_t*>(p, 0x2c);
+    const int tree = fn_43eb90(0, at<int>(o, 0x10), o + 0x20, 0x41a00000, at<int>(o, 0x14), 8, 6, 1, 0, 0);
+    if (tree == 0) {
+        uint8_t* q = at<uint8_t*>(p, 0x2c);
+        bt_message(s_BRAIN_BUG_Failed_to_create_swa_564ae8, static_cast<double>(at<float>(q, 0x20)),
+                   static_cast<double>(at<float>(q, 0x24)), static_cast<double>(at<float>(q, 0x28)));
+        return nullptr;
+    }
+    void* n = heap_alloc(g_main_heap, 0x10);
+    if (!n) {
+        bt_message(s_BRAIN_BUG_Failed_to_allocate_m_564ab0);
+        return nullptr;
+    }
+    at<int>(n, 8) = 0;
+    at<int>(n, 0xc) = tree;
+    list_push_back(&at<int>(p, 0x1f4), n);
+    fn_441960(n, p);
+    return n;
+}
+RE_HOOK(0x4418a0, entry_create_4418a0, "53 56 57 8b 7c 24 10 6a 00 6a 00");
+
+// Bit 0x40 in +0x204 und +0x194 gesetzt, Liste +0x1f4 leer: Eintrag anlegen.
+// FUNCTION: STTA 0x441860
+void __cdecl entry_create_if_list_empty_441860(void* p) {
+    if ((at<uint8_t>(p, 0x204) & 0x40) == 0 || at<int>(p, 0x194) == 0) return;
+    if (list_first(&at<int>(p, 0x1f4)) == nullptr) entry_create_4418a0(p);
+}
+RE_HOOK(0x441860, entry_create_if_list_empty_441860, "56 8b 74 24 08 f6 86 04 02 00 00 40");
+
+// Zustand 0: Eintrag vorbereiten, bei genug Plätzen zuweisen, sonst prüfen, ob alle Ziele (+0x48...) im Radius +0x34
+// liegen (dann Zustand 1). Zustand 1: Position nachziehen, bei Zähler < 1 freigeben und aus der Liste löschen.
+// FUNCTION: STTA 0x441bd0
+void __cdecl entry_update_441bd0(void* e, void* owner) {
+    const int state = at<int>(e, 8);
+    if (state == 0) {
+        fn_441960(e, owner);
+        uint8_t* t = at<uint8_t*>(e, 0xc);
+        const int count = at<int>(t, 0x98);
+        if (count < at<int>(t, 0x9c)) {
+            nearest_entry_assign_441cc0(e, owner);
+            return;
+        }
+        if (count > 0) {
+            int i = 0;
+            int off = 0x48;
+            uint8_t* o = t;
+            do {
+                void* target = send_11a_49ad60(at<int>(o, off));
+                if (target) {
+                    uint8_t* cur = at<uint8_t*>(e, 0xc);
+                    const float radius = at<float>(cur, 0x34);
+                    const double d = vec3_dist_sq_53c960(reinterpret_cast<const float*>(byte_ptr(target, 0x20)),
+                                                          reinterpret_cast<const float*>(cur + 0x28));
+                    const double rr = static_cast<double>(radius) * static_cast<double>(radius);
+                    if (!(rr >= d)) return;  // FCOMPP, C0 (auch ungeordnet): Ziel liegt außerhalb
+                }
+                o = at<uint8_t*>(e, 0xc);
+                ++i;
+                off += 4;
+            } while (i < at<int>(o, 0x98));
+        }
+        at<int>(e, 8) = 1;
+    } else if (state == 1) {
+        if (at<int>(owner, 0x194) != 0)
+            move_position_43f940(at<void*>(e, 0xc), reinterpret_cast<const int*>(at<uint8_t*>(owner, 0x194) + 0xc));
+        void* t = at<void*>(e, 0xc);
+        if (at<int>(t, 0x98) >= 1) return;
+        tree_release_43ed30(t);
+        list_delete(e);
+    }
+}
+RE_HOOK(0x441bd0, entry_update_441bd0, "53 56 8b 74 24 0c 57 8b 46 08");
+
+// Alle Einträge der Liste +0x1f4 durchgehen (Rückgabe 0: Ende der Liste).
+// FUNCTION: STTA 0x441b90
+int __cdecl entries_update_441b90(void* p) {
+    void* list = &at<int>(p, 0x1f4);
+    for (void* n = list_first(list); n; n = list_next(list, n)) entry_update_441bd0(n, p);
+    return 0;
+}
+RE_HOOK(0x441b90, entries_update_441b90, "53 8b 5c 24 08 56 57");
+
+// Grundwerte setzen (Zufallszahl 0 bis 5 in +0x54, Zähler +0x1fc/+0x200 aus +0x2c->+0x8c), Felder löschen, die
+// ersten beiden Einträge der Liste +0x2c->+0xd0 merken, Listen +0x184/+0x18c/+0x1f4 leeren.
+// FUNCTION: STTA 0x4410d0
+int __cdecl object_init_4410d0(void* p) {
+    const int r = crt_rand_54e0bf() % 6;
+    uint8_t* o = at<uint8_t*>(p, 0x2c);
+    at<int>(p, 0x54) = r;
+    const int v = static_cast<int>(at<float>(o, 0x8c)) + r * 5;
+    at<int>(p, 0x1fc) = v;
+    at<int>(p, 0x200) = v;
+    at<int>(p, 0x204) = 0;
+    at<int>(p, 0x230) = 0;
+    for (int i = 0; i < 0x19; ++i) {
+        at<int>(p, 0x234 + 4 * i) = 0;
+        at<int>(p, 0x298 + 4 * i) = 0;
+    }
+    at<int>(p, 0x2fc) = 0;
+    void* n = list_first(o + 0xd0);
+    if (n) at<int>(p, 0x300) = at<int>(n, 0x8c);
+    n = list_next(at<uint8_t*>(p, 0x2c) + 0xd0, n);
+    if (n) at<int>(p, 0x304) = at<int>(n, 0x8c);
+    at<int>(p, 0x308) = 0;
+    at<int>(p, 0x1ec) = 0;
+    field_198_create_441340(p);
+    if (at<uint8_t>(send_122_49ab00(), 0x80) & 1) dispatch_113_loop_441280(p);
+    list_init(&at<int>(p, 0x184));
+    list_init(&at<int>(p, 0x18c));
+    at<int>(p, 0x194) = 0;
+    const int last = list_init(&at<int>(p, 0x1f4));
+    at<int>(p, 0x30c) = 0;
+    at<int>(at<void*>(p, 0x2c), 0x88) = 0x41f00000;
+    return last;
+}
+RE_HOOK(0x4410d0, object_init_4410d0, "56 57 e8 e8 cf 10 00");
+
+// Elfmal 0x5421a0 über die Felder +0x154 + 4*i; Kontext (p, i) für den Rückruf 0x440040. Rückgabe: letztes Ergebnis.
+// FUNCTION: STTA 0x4411f0
+int __cdecl events_insert_11_4411f0(void* p) {
+    int ctx[2] = {reinterpret_cast<int>(p), 0};
+    int r = 0;
+    for (int i = 0; i < 0xb; ++i) {
+        ctx[1] = i;
+        r = event_insert_type_field_5421a0(at<int>(p, 0x1c), 0, at<int>(p, 0x154 + 4 * i), 0x440040, ctx);
+    }
+    return r;
+}
+RE_HOOK(0x4411f0, events_insert_11_4411f0, "83 ec 08 53 8b 5c 24 10 56 57");
+
+namespace {
+// 0x541970 mit Tabelle 0x561128 und Rückruf 0x449a20; Ergebnis steht im ersten Wort der Ergebnisstruktur.
+int query_cb_449a20(void* p) {
+    int loc[2] = {0, 0};  // [0]: Ergebnis (Argument 6), [1]: 4-Byte-Puffer (Argument 3)
+    void* arg = p;
+    spw_visit_named_children_541970(at<int>(p, 0x1c), g_table_561128, &loc[1], &arg, 0x449a20, &loc[0]);
+    return loc[0];
+}
+// Wie oben mit Rückruf 0x43b970 und zwei Argumenten (p, q); Ergebnis im dritten Wort der Struktur {0, q, 0}.
+int query_cb_43b970(void* p, int q) {
+    int ctx[3] = {0, q, 0};
+    int args[2] = {reinterpret_cast<int>(p), q};
+    spw_visit_named_children_541970(at<int>(p, 0x1c), g_table_561128, &args[0], &args[1], 0x43b970, ctx);
+    return ctx[2];
+}
+}  // namespace
+
+// FUNCTION: STTA 0x4499e0
+int __cdecl query_pow_cb_449a20_4499e0(void* p) { return query_cb_449a20(p); }
+RE_HOOK(0x4499e0, query_pow_cb_449a20_4499e0, "83 ec 08 8d 44 24 00 8d 4c 24 0c");
+
+// FUNCTION: STTA 0x44f230
+int __cdecl query_pow_cb_449a20_44f230(void* p) { return query_cb_449a20(p); }
+RE_HOOK(0x44f230, query_pow_cb_449a20_44f230, "83 ec 08 8d 44 24 00 8d 4c 24 0c");
+
+// FUNCTION: STTA 0x449d20
+int __cdecl query_pow_cb_43b970_449d20(void* p, int q) { return query_cb_43b970(p, q); }
+RE_HOOK(0x449d20, query_pow_cb_43b970_449d20, "83 ec 0c 33 c0 8d 4c 24 00");
+
+// FUNCTION: STTA 0x44f570
+int __cdecl query_pow_cb_43b970_44f570(void* p, int q) { return query_cb_43b970(p, q); }
+RE_HOOK(0x44f570, query_pow_cb_43b970_44f570, "83 ec 0c 33 c0 8d 4c 24 00");
+
+// 0x541a60 füllt einen 0x3c Byte großen Puffer; dessen Vektor (+0x30) wird als Position in eine Struktur
+// {x, y, z, 0, 0, 0, 1.0} kopiert und mit Tabelleneintrag 0x1f in die Liste 0xd0 eingetragen.
+// FUNCTION: STTA 0x449d70
+void* __cdecl list_d0_add_from_541a60_449d70(void* p) {
+    uint8_t buf[0x40] = {};
+    int arg = reinterpret_cast<int>(p);
+    if (spw_find_named_child_then_541430_541a60(at<int>(p, 0x1c), g_table_5610d0, buf, &arg) == 0) return nullptr;
+    int frame[8] = {};  // [0]: Zusatzwort (Argument 7), ab [1] die Struktur
+    frame[1] = at<int>(buf, 0x30);
+    frame[2] = at<int>(buf, 0x34);
+    frame[3] = at<int>(buf, 0x38);
+    frame[7] = 0x3f800000;
+    const int t = table_5bb148_int(0x1f);
+    const int g = global_5b7f14_get();
+    return list_d0_add_entry_538f00(g, t, &frame[1], 0x41c80000, 0x41c80000, 0x3ecccccd, &frame[0], 0x180a88);
+}
+RE_HOOK(0x449d70, list_d0_add_from_541a60_449d70, "8b 54 24 04 83 ec 60 8d 44 24 64");
+
+// Wert +0x190 (float): a2 gleich der Konstante 0x55c590 (auch ungeordnet): um frame_seconds_avg * a3 senken, unter
+// g_volume_min auf 0 setzen. Sonst: bei genau 100.0 Ton 0x273, dann bis a5 um frame_seconds_avg * a4 anheben.
+// FUNCTION: STTA 0x443500
+void __cdecl value_step_190_443500(void* p, float a2, float a3, float a4, float a5) {
+    const double x = a2;
+    if (!(x < g_double_55c590) && !(x > g_double_55c590)) {
+        const double nv = static_cast<double>(at<float>(p, 0x190)) -
+                          static_cast<double>(frame_seconds_avg()) * static_cast<double>(a3);
+        at<float>(p, 0x190) = static_cast<float>(nv);
+        if (!(nv >= static_cast<double>(g_volume_min))) at<int>(p, 0x190) = 0;
+        return;
+    }
+    if (at<uint32_t>(p, 0x190) == 0x42c80000) sound_play_slot_plain_4f4870(0x273, at<uint8_t*>(p, 0x2c) + 0x20);
+    if (!(at<float>(p, 0x190) >= a5)) {
+        const double nv = static_cast<double>(frame_seconds_avg()) * static_cast<double>(a4) +
+                          static_cast<double>(at<float>(p, 0x190));
+        at<float>(p, 0x190) = static_cast<float>(nv);
+        if (nv > static_cast<double>(a5)) at<float>(p, 0x190) = a5;
+    }
+}
+RE_HOOK(0x443500, value_step_190_443500, "d9 44 24 08 dc 1d 90 c5 55 00 56");
+
+// Ohne Bit 0x400000 in +0x58: Vektoren aus p (+0x1b0, +0x1f8, +0x204, +0x210) in die Struktur +0x2c->+0xc4 kopieren
+// (Ziele +0x1c, +0x60, +0x54, +0x6c), +0x28 aus +0x1c, +0x34 bis +0x3c löschen. Mit Bit: entity_init_430d60.
+// FUNCTION: STTA 0x446b80
+int __cdecl vectors_copy_446b80(void* p) {
+    if (at<uint32_t>(p, 0x58) & 0x400000)
+        return entity_init_430d60(&at<int>(p, 0x190), at<uint8_t*>(p, 0x1c) + 0x24, at<uint8_t*>(p, 0x2c) + 0x20);
+    flag0_clear_430d50(&at<int>(p, 0x190));
+    auto dst = [&]() { return at<uint8_t*>(at<void*>(p, 0x2c), 0xc4); };
+    copy_3_words(dst() + 0x54, byte_ptr(p, 0x204));
+    copy_3_words(dst() + 0x60, byte_ptr(p, 0x1f8));
+    copy_3_words(dst() + 0x6c, byte_ptr(p, 0x210));
+    copy_3_words(dst() + 0x1c, byte_ptr(p, 0x1b0));
+    copy_3_words(dst() + 0x28, dst() + 0x1c);
+    at<int>(dst(), 0x34) = 0;
+    at<int>(dst(), 0x38) = 0;
+    at<int>(dst(), 0x3c) = 0;
+    return 0;
+}
+RE_HOOK(0x446b80, vectors_copy_446b80, "56 8b 74 24 08 f7 46 58 00 00 40 00");

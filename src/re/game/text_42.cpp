@@ -14,7 +14,7 @@ T& at(void* p, int offset) {
 auto* const input_dispatch = re::orig<int __cdecl(int target, int kind, void* listener, void* device)>(0x5381c0);
 auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
 auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
-auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4a71c0);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4f0050);
 }  // namespace
 
 // FUNCTION: STTA 0x421370
@@ -2779,3 +2779,467 @@ float* __cdecl follow_target_4296c0(void* p) {
     return cur;
 }
 RE_HOOK(0x4296c0, follow_target_4296c0, "83 ec 28 53 55 56 57 e8 44 a8 10 00");
+
+// Welle 14, Paket w14_0.
+namespace {
+const char* cstr_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+auto* const heap_alloc_zero = re::orig<void* __cdecl(void*, int)>(0x5323e0);
+auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
+void*& g_node_5d20fc = re::global<void*>(0x5d20fc);
+const float& g_float_55c3ec = re::global<const float>(0x55c3ec);
+const float& g_float_55c470 = re::global<const float>(0x55c470);
+const char* const (&g_name_table_5613a8)[4] = re::global<const char* const[4]>(0x5613a8);
+auto* const global_5b1908_get = re::orig<int __cdecl()>(0x402d40);
+auto* const global_5b3140_get = re::orig<int __cdecl()>(0x48b3b0);
+auto* const field3c_in_10_14 = re::orig<int __cdecl(void*)>(0x41fc40);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const list_take_first_14_497330 = re::orig<void* __cdecl(void*)>(0x497330);
+auto* const event_insert_type_field_5421a0 =
+    re::orig<int __cdecl(void* obj, uint32_t a, int idx, uint32_t b, const void* src)>(0x5421a0);
+auto* const spw_field_flags_or_540350 = re::orig<int __cdecl(void* p, uint32_t idx, uint32_t bits)>(0x540350);
+auto* const event_insert_scaled_542160 =
+    re::orig<int __cdecl(void* obj, float key, uint32_t a, int idx, uint32_t b, const void* src)>(0x542160);
+auto* const fn_540690 = re::orig<int __cdecl(int, const char*)>(0x540690);
+auto* const spw_find_bone_by_name_542690 = re::orig<int __cdecl(int, const char*)>(0x542690);
+auto* const fn_4213a0 = re::orig<int __cdecl(int, int, void*)>(0x4213a0);
+auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int handle, const char* name, void* out, int* scratch)>(0x541a60);
+auto* const fn_541430 = re::orig<int __cdecl(int handle, int a, int b, int c, void* out, int* scratch)>(0x541430);
+auto* const random_match_for_unit_4a5880 = re::orig<int __cdecl(void*, int)>(0x4a5880);
+auto* const ray_vs_bounds_54a280 = re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x54a280);
+auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x549420);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<int __cdecl(int, int, int, int, int, int)>(0x5400b0);
+auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(void*, const char*)>(0x5401a0);
+auto* const fn_49fc60 = re::orig<int __cdecl(void*, int, int, int, void*, void*, void*, void*, void*, int*, int)>(0x49fc60);
+auto* const obj_fade_497250 = re::orig<int __cdecl(void*, int)>(0x497250);
+auto* const text_lines_format_at_481a40 = re::orig<int __cdecl(int, int, const char*, int)>(0x481a40);
+}  // namespace
+
+// Setzt je Kennung zwei Handles aus zwei Namen (+0xac und +0xb0) über 0x540690. Rückgabe: das zweite Handle.
+// FUNCTION: STTA 0x420050
+int __cdecl id_names_lookup_420050(void* p1, uint32_t id, int p3) {
+    const char* a;
+    switch (id) {
+        case 0x5c: case 0x5d: a = cstr_at(0x561570); break;
+        case 0x62: case 0x63: a = cstr_at(0x561620); break;
+        case 0x67: a = cstr_at(0x561678); break;
+        case 0x68: case 0x69: a = cstr_at(0x5616d0); break;
+        case 0x6a: case 0x6b: a = cstr_at(0x5615c8); break;
+        case 0x6c: case 0x6d: a = cstr_at(0x561728); break;
+        case 0x74: case 0x75: a = cstr_at(0x561518); break;
+        default: a = cstr_at(0x5613b8); break;
+    }
+    at<int>(p1, 0xac) = fn_540690(p3, a);
+    const char* b;
+    if (id >= 0x62) {
+        if (id <= 0x63) b = cstr_at(0x561830);
+        else if (id == 0x80) b = cstr_at(0x5617d8);
+        else b = cstr_at(0x561780);
+    } else {
+        b = cstr_at(0x561780);
+    }
+    const int r = fn_540690(p3, b);
+    at<int>(p1, 0xb0) = r;
+    return r;
+}
+RE_HOOK(0x420050, id_names_lookup_420050, "53 8b 5c 24 0c 56 57 8d 43 a4");
+
+// Knochenliste je Kennung (vier Texte) über 0x542690 nach +0xb4. Rückgabe wie EAX.
+// FUNCTION: STTA 0x420160
+int __cdecl bone_list_lookup_420160(void* p1, uint32_t id, int p3) {
+    const char* s;
+    switch (id) {
+        case 0x67: s = cstr_at(0x563074); break;
+        case 0x6a: case 0x6b: s = cstr_at(0x563094); break;
+        case 0x74: case 0x75: s = cstr_at(0x5630d8); break;
+        default: s = cstr_at(0x563164); break;
+    }
+    const int r = spw_find_bone_by_name_542690(p3, s);
+    at<int>(p1, 0xb4) = r;
+    return r;
+}
+RE_HOOK(0x420160, bone_list_lookup_420160, "8b 44 24 08 83 c0 99 83 f8 0e");
+
+// Nur für Klasse 3 (id_class_41fae0): Zeit +0x48 um die Bildzeit erhöhen; über der Grenze g_float_55c3ec: Grenze abziehen,
+// +0xc0 und +0xc4 löschen und 0x4213a0 aufrufen. Rückgabe im Original uneinheitlich (kein Aufrufer), hier nicht nachgebildet.
+// FUNCTION: STTA 0x420920
+void __cdecl timer_wrap_420920(int p1, int p2, void* p3) {
+    if (id_class_41fae0(at<int>(at<void*>(p3, 0), 0x1c)) != 3) return;
+    const double sum = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p3, 0x48));
+    at<float>(p3, 0x48) = static_cast<float>(sum);
+    if (!(sum > static_cast<double>(g_float_55c3ec))) return;
+    const double rest = sum - static_cast<double>(g_float_55c3ec);
+    at<int>(p3, 0xc4) = 0;
+    at<int>(p3, 0xc0) = 0;
+    at<float>(p3, 0x48) = static_cast<float>(rest);
+    fn_4213a0(p1, p2, p3);
+}
+RE_HOOK(0x420920, timer_wrap_420920, "56 8b 74 24 10 8b 06 8b 48 1c");
+
+// Für die 210 Einträge der Tabelle +0x9c (Wert >= 0) je zwei Ereignisse einfügen (0x5421a0 mit Rückruf 0x420a00, Flag 8
+// per 0x540350), bei Index 0x3a, 0x80 und 0xc6 zusätzlich eines mit Schlüssel 12.0. Rückgabe im Original ein Zwischenwert.
+// FUNCTION: STTA 0x4212e0
+void __cdecl events_insert_all_4212e0(void* p1, void* p2) {
+    uint32_t local[2] = {reinterpret_cast<uint32_t>(p1), 0};
+    for (int i = 0; i < 0xd2; ++i) {
+        const int h = at<int*>(p1, 0x9c)[i];
+        if (h < 0) continue;
+        local[1] = static_cast<uint32_t>(i);
+        event_insert_type_field_5421a0(p2, 0, h, 0x420a00, local);
+        spw_field_flags_or_540350(p2, static_cast<uint32_t>(h), 8);
+        if (i == 0x3a || i == 0x80 || i == 0xc6) event_insert_scaled_542160(p2, 12.0f, 0, h, 0x420a00, local);
+    }
+}
+RE_HOOK(0x4212e0, events_insert_all_4212e0, "83 ec 08 53 8b 5c 24 14 55");
+
+// Position und Richtung des Ziels: Art 0xc2 über Nachricht 0x429, Art 0xc8 über 0x1c14, sonst Ankerpunkt über 0x216 und 0x541a60.
+// p2 bekommt die drei Werte ab +0x30, p3 die ersten drei des Puffers.
+// FUNCTION: STTA 0x423de0
+int __cdecl locator_pos_dir_get_423de0(void* p1, uint32_t* p2, uint32_t* p3) {
+    const int kind = at<int>(p1, 0x1c);
+    if (kind == 0xc2) return input_dispatch(at<int>(p1, 0xcc), 0x429, p2, p3);
+    uint32_t buf[16];
+    int r;
+    if (kind == 0xc8) {
+        r = input_dispatch(at<int>(p1, 0xcc), 0x1c14, buf, nullptr);
+    } else {
+        const int h = input_dispatch(at<int>(p1, 0xcc), 0x216, nullptr, nullptr);
+        if (!h) return 0;
+        int scratch = reinterpret_cast<int>(p1);
+        r = spw_find_named_child_then_541430_541a60(h, cstr_at(0x561128), buf, &scratch);
+    }
+    if (!r) return 0;
+    p2[0] = buf[12];
+    p2[1] = buf[13];
+    p2[2] = buf[14];
+    p3[0] = buf[0];
+    p3[1] = buf[1];
+    p3[2] = buf[2];
+    return 1;
+}
+RE_HOOK(0x423de0, locator_pos_dir_get_423de0, "8b 44 24 04 83 ec 40 8b 48 1c");
+
+// Dreht den Wert +0x114..+0x11c von p2 über turn_step_42ba00 in Richtung p3 (Versatz zu p6 bzw. zum Ziel p1); p4 bekommt das
+// Ergebnis, +0x114 wird danach wiederhergestellt. Rückgabe: 1, wenn der von turn_step_42ba00 über p10 gesetzte Wert 0 ist.
+// FUNCTION: STTA 0x4240b0
+int __cdecl turn_step_vec_4240b0(void* p1, void* p2, const float* p3, uint32_t* p4, int p5, const float* p6, const float* p7) {
+    uint32_t* cur = &at<uint32_t>(p2, 0x114);
+    const uint32_t saved[3] = {cur[0], cur[1], cur[2]};
+    float v[3];
+    const float* use = nullptr;
+    if (p5) {
+        v[0] = p3[0] - p6[0];
+        v[1] = p3[1] - p6[1];
+        v[2] = p3[2] - p6[2];
+        use = p7;
+    } else {
+        void* o = at<void*>(p1, 0);
+        v[0] = p3[0] - at<float>(o, 0x20);
+        v[1] = p3[1] - at<float>(o, 0x24);
+        v[2] = p3[2] - at<float>(o, 0x28);
+    }
+    const float c = fpu_cos(at<float>(p1, 0xbc));
+    uint32_t slot_p1 = reinterpret_cast<uint32_t>(p1);
+    uint32_t slot_p3 = reinterpret_cast<uint32_t>(p3);
+    uint32_t slot_p5 = static_cast<uint32_t>(p5);
+    uint32_t slot_p2 = reinterpret_cast<uint32_t>(p2);
+    turn_step_42ba00(p2, at<int>(p1, 0xb4), reinterpret_cast<const float*>(at<uint8_t*>(at<void*>(p1, 0), 0xc4) + 0x54), use, v,
+                     at<float>(p1, 0xb8), at<int>(p1, 0xbc), c, &slot_p1, &slot_p3, reinterpret_cast<float*>(&slot_p5),
+                     reinterpret_cast<float*>(&slot_p2));
+    if (p4) {
+        p4[0] = cur[0];
+        p4[1] = cur[1];
+        p4[2] = cur[2];
+    }
+    cur[0] = saved[0];
+    cur[1] = saved[1];
+    cur[2] = saved[2];
+    return slot_p3 == 0;
+}
+RE_HOOK(0x4240b0, turn_step_vec_4240b0, "83 ec 18 53 55 8b 6c 24 28 56 33 db");
+
+// Ankerpunkt p3 (Name) im Handle p1 über 0x541a60 suchen; bei Erfolg die Position (Puffer +0x30) nach p2.
+// FUNCTION: STTA 0x427130
+int __cdecl locator_pos_get_427130(int p1, uint32_t* p2, const char* p3) {
+    uint32_t buf[16];
+    int scratch = reinterpret_cast<int>(p3);
+    if (!spw_find_named_child_then_541430_541a60(p1, p3, buf, &scratch)) return 0;
+    p2[0] = buf[12];
+    p2[1] = buf[13];
+    p2[2] = buf[14];
+    return 1;
+}
+RE_HOOK(0x427130, locator_pos_get_427130, "8b 54 24 0c 83 ec 40 8d 44 24 4c");
+
+// Debugausgabe "Num Attackers" (Zahl +0x20c), wenn Flag 0x10 in +0x80 des Objekts aus 0x49ab00 und Flag 0x800000 in +0x18
+// des Eintrags *p1 gesetzt sind. Rückgabe wie EAX.
+// FUNCTION: STTA 0x429d00
+int __cdecl debug_num_attackers_429d00(void* p1) {
+    void* g = send_122_49ab00();
+    if (!(at<uint8_t>(g, 0x80) & 0x10)) return reinterpret_cast<int>(g);
+    if (!(at<uint32_t>(at<void*>(p1, 0), 0x18) & 0x800000)) return reinterpret_cast<int>(p1);
+    return text_lines_format_at_481a40(global_5b1908_get(), 0xf, cstr_at(0x563338), at<int>(p1, 0x20c));
+}
+RE_HOOK(0x429d00, debug_num_attackers_429d00, "e8 fb 0d 07 00 f6 80 80 00 00 00 10");
+
+// Wert +0x1b4 in Richtung +0x1b8 um die Bildzeit verändern (Flag 0x1000 in +0x28 solange aktiv), mit Folgearbeiten in
+// flag_2000000_copy_128_42a520; danach 0x497250 mit (field3c_in_10_14(p1) == 0). Rückgabe wie EAX.
+// FUNCTION: STTA 0x42a420
+int __cdecl ramp_timer_update_42a420(void* p1, void* p2) {
+    int ebx = 0;
+    if (at<uint32_t>(p1, 0x28) & 0x1000) {
+        const float a = at<float>(p1, 0x1b4);
+        const float b = at<float>(p1, 0x1b8);
+        if (a > b) {
+            const double t = static_cast<double>(frame_seconds_avg());
+            const double r = static_cast<double>(a) - t;
+            at<float>(p1, 0x1b4) = static_cast<float>(r);
+            if (!(r >= static_cast<double>(b))) {
+                at<uint32_t>(p1, 0x1b4) = at<uint32_t>(p1, 0x1b8);
+                at<uint32_t>(p1, 0x28) &= 0xffffefffu;
+            }
+        } else {
+            const double t = static_cast<double>(frame_seconds_avg());
+            const double s = t + static_cast<double>(a);
+            at<float>(p1, 0x1b4) = static_cast<float>(s);
+            if (s > static_cast<double>(b)) {
+                at<uint32_t>(p1, 0x1b4) = at<uint32_t>(p1, 0x1b8);
+                at<uint32_t>(p1, 0x28) &= 0xffffefffu;
+                if (static_cast<double>(b) > static_cast<double>(g_float_55c470)) {
+                    ebx = 1;
+                    at<uint32_t>(p2, 0xc) &= 0xfdffffffu;
+                }
+            }
+        }
+        at<float>(p2, 0x134) = at<float>(at<void*>(p2, 0xdc), 0x144) * at<float>(p1, 0x1b4);
+        flag_2000000_copy_128_42a520(static_cast<void**>(p1), at<int>(p1, 0x1b4), ebx);
+    }
+    const int r = field3c_in_10_14(p1);
+    return obj_fade_497250(at<void*>(p1, 0), r == 0);
+}
+RE_HOOK(0x42a420, ramp_timer_update_42a420, "53 56 8b 74 24 0c 33 db 8b 46 28");
+
+// Hebt p2[2] auf die Höhe unter dem Punkt: Strahl von p2 (z + g_float_55c3b0) nach unten, 0x549420; Treffer höher: übernehmen.
+// FUNCTION: STTA 0x42aca0
+void __cdecl raise_to_ground_42aca0(int, float* p2) {
+    grid_tri_height_544540(global_5b7f14_get(), p2);
+    const float vec[3] = {p2[0], p2[1], p2[2] + g_float_55c3b0};
+    const float dir[3] = {0.0f, 0.0f, -1.0f};
+    float out[3];
+    float scratch = 1000000.0f;
+    const int r = ray_sphere_tree_trace_549420(global_5b7f14_get(), vec, dir, 1000.0f, out, &scratch);
+    if (r && out[2] > p2[2]) at<float>(p2, 8) = out[2];
+}
+RE_HOOK(0x42aca0, raise_to_ground_42aca0, "83 ec 24 56 8b 74 24 30 56");
+
+// Bei Art 0x74/0x75: erster Knoten der Liste +0xd0; ist seine Art nicht 0xc8, Eintrag 0xc8 suchen und auswählen.
+// Rückgabe wie EAX.
+// FUNCTION: STTA 0x42b3a0
+int __cdecl select_entry_c8_42b3a0(void* p) {
+    void* o = at<void*>(p, 0);
+    const int kind = at<int>(o, 0x1c);
+    if (kind != 0x74 && kind != 0x75) return reinterpret_cast<int>(o);
+    void* n = list_first(static_cast<uint8_t*>(o) + 0xd0);
+    if (!n) return 0;
+    if (at<int>(n, 0x1c) == 0xc8) return reinterpret_cast<int>(n);
+    const int v = entry_value_by_id_423be0(p, 0xc8);
+    if (v < 0) return v;
+    return reinterpret_cast<int>(list_select_entry_423930(p, v, 0));
+}
+RE_HOOK(0x42b3a0, select_entry_c8_42b3a0, "56 8b 74 24 08 8b 06 8b 48 1c");
+
+// Durchläuft die Liste +0xd0 und wählt den ersten Eintrag, der Nachricht 0x248 bejaht (ausgenommen eine Menge von Arten);
+// sonst den zuletzt gemerkten Eintrag der Art 0xb9. Rückgabe 1, wenn gewählt.
+// FUNCTION: STTA 0x42b8b0
+int __cdecl select_best_entry_42b8b0(void* p) {
+    void* best = nullptr;
+    void* n = list_first(at<uint8_t*>(p, 0) + 0xd0);
+    while (n) {
+        int v = at<int>(n, 0x1c);
+        if (v == 0xc2) v = input_dispatch(at<int>(n, 0xcc), 0x426, nullptr, nullptr);
+        switch (v) {
+            case 0xa0: case 0xa1: case 0xaa: case 0xab: case 0xac: case 0xad: case 0xba: case 0xbb: case 0xc0:
+                break;
+            case 0xb9:
+                best = n;
+                break;
+            default:
+                if (input_dispatch(at<int>(n, 0xcc), 0x248, nullptr, nullptr)) {
+                    list_select_entry_423930(p, at<int>(n, 0x10), 0);
+                    return 1;
+                }
+                break;
+        }
+        n = list_next(at<uint8_t*>(p, 0) + 0xd0, n);
+    }
+    if (best) {
+        list_select_entry_423930(p, at<int>(best, 0x10), 0);
+        return 1;
+    }
+    return 0;
+}
+RE_HOOK(0x42b8b0, select_best_entry_42b8b0, "53 56 57 8b 7c 24 10 33 db 8b 07");
+
+// Lädt die Verwundeten-Animation (Datei je Art, drei Pfade) über 0x545d20 und 0x5400b0 nach *p2, nimmt einen Knoten aus
+// 0x497330 (Quelle 0x49ab00), trägt *p2 in +8 ein und hängt ihn an die Liste +0x30 von *p1. 0 bei Fehlschlag, 1 sonst.
+// FUNCTION: STTA 0x42bef0
+int __cdecl wounded_pow_load_42bef0(void* p1, int* p2, int p3) {
+    void* o = at<void*>(p1, 0);
+    const uint32_t k = at<uint32_t>(o, 0x1c);
+    const char* path;
+    if (k < 0x78) path = cstr_at(0x56334c);
+    else if (k <= 0x79) path = cstr_at(0x56336c);
+    else if (k == 0x7b) path = cstr_at(0x563390);
+    else path = cstr_at(0x56334c);
+    int slot = reinterpret_cast<int>(p1);
+    file_load_dispatch_wrapper_545d20(path, display_get(), &slot, at<int>(o, 0xa4));
+    const int h = dynamic_object_create_5400b0(global_5b7f14_get(), slot, 0, 0, p3, 0);
+    *p2 = h;
+    if (!h) return 0;
+    void* n = list_take_first_14_497330(send_122_49ab00());
+    if (!n) {
+        spw_object_free_53f970(reinterpret_cast<void*>(*p2));
+        return 0;
+    }
+    at<int>(n, 8) = *p2;
+    list_push_back(static_cast<uint8_t*>(o) + 0x30, n);
+    return 1;
+}
+RE_HOOK(0x42bef0, wounded_pow_load_42bef0, "56 57 8b 7c 24 0c 8b 07 8b 48 1c");
+
+// Legt bei Bedarf eine 16-Byte-Tabelle +0x1f8 an (vier Handles über 0x5401a0 aus der Namenstabelle 0x5613a8) und trägt für
+// den dritten Eintrag Ereignisse mit Rückruf 0x4207c0 ein. 0 bei Speicherfehler, sonst 1.
+// FUNCTION: STTA 0x42bfd0
+int __cdecl wound_events_init_42bfd0(void* p1, void* p2) {
+    if (at<void*>(p1, 0x1f8)) return 1;
+    void* a = heap_alloc_zero(g_main_heap, 0x10);
+    at<void*>(p1, 0x1f8) = a;
+    if (!a) return 0;
+    for (int i = 0; i < 4; ++i) {
+        const int r = spw_find_trace_by_name_5401a0(p2, g_name_table_5613a8[i]);
+        at<int>(at<void*>(p1, 0x1f8), i * 4) = r;
+    }
+    const uint32_t local[2] = {reinterpret_cast<uint32_t>(p1), 2};
+    event_insert_type_field_5421a0(p2, 0, at<int>(at<void*>(p1, 0x1f8), 8), 0x4207c0, local);
+    return 1;
+}
+RE_HOOK(0x42bfd0, wound_events_init_42bfd0, "83 ec 08 57 8b 7c 24 10");
+
+// Position p2 nach p3 kopieren, Nachricht 0x15 an +0xc8; antwortet sie nicht, Ankerpunkt über 0x49fc60 (Knoten aus 0x48b3b0)
+// bestimmen und 0x15 mit p3 senden. 1, wenn das Ziel die Nachricht beantwortet, sonst 0.
+// FUNCTION: STTA 0x42c0c0
+int __cdecl pos_copy_dispatch_15_42c0c0(void* p1, uint32_t* p2, uint32_t* p3) {
+    p3[0] = p2[0];
+    p3[1] = p2[1];
+    p3[2] = p2[2];
+    if (input_dispatch(at<int>(p1, 0xc8), 0x15, p2, nullptr)) return 1;
+    const int n = global_5b3140_get();
+    if (n) {
+        const int d = input_dispatch(at<int>(p1, 0xc8), 0x21, nullptr, nullptr);
+        uint8_t buf[12];
+        int scratch = reinterpret_cast<int>(p2);
+        fn_49fc60(g_node_5d20fc, n, at<int>(p1, 0xa4), d, static_cast<uint8_t*>(p1) + 0x20,
+                  reinterpret_cast<uint8_t*>(n) + 0x10, at<uint8_t*>(p1, 0xc4) + 0x54, p3, buf, &scratch, 3);
+    }
+    input_dispatch(at<int>(p1, 0xc8), 0x15, p3, nullptr);
+    return 0;
+}
+RE_HOOK(0x42c0c0, pos_copy_dispatch_15_42c0c0, "8b 44 24 08 83 ec 0c 8b c8 53");
+
+// Wählt aus zwei Treffern (0x54a280 und 0x549420, Quadrat der Reichweite p3) den näheren: Position nach p4, Wert nach *p5.
+// FUNCTION: STTA 0x42d320
+int __cdecl nearest_hit_42d320(const float* p1, const float* p2, float p3, uint32_t* p4, float* p5) {
+    float l4 = p3 * p3;
+    float l8 = l4;
+    uint32_t v18[3];
+    uint32_t v0c[3];
+    int sel = 0;
+    const int r1 = ray_vs_bounds_54a280(global_5b7f14_get(), p1, p2, p3, v18, &l8);
+    const int r2 = ray_sphere_tree_trace_549420(global_5b7f14_get(), p1, p2, p3, v0c, &l4);
+    if (r1) sel = 1;
+    if (r2 && !(l4 >= l8)) sel = 2;
+    if (sel == 1) {
+        p4[0] = v18[0];
+        p4[1] = v18[1];
+        p4[2] = v18[2];
+        *p5 = l8;
+        return 1;
+    }
+    if (sel == 2) {
+        p4[0] = v0c[0];
+        p4[1] = v0c[1];
+        p4[2] = v0c[2];
+        *p5 = l4;
+        return 1;
+    }
+    return 0;
+}
+RE_HOOK(0x42d320, nearest_hit_42d320, "83 ec 24 d9 44 24 30 d8 4c 24 30");
+
+// Ankerpunkt des Schlüssels *p2 über Nachricht 0x216 und 0x541430 auflösen: Position nach p3, bei p4 zusätzlich ein zweiter
+// Vektor; bei Fehlschlag Meldung, *p2 = -1, Nachricht 0x24d. Rückgabe 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x42d500
+int __cdecl locator_resolve_42d500(void* p1, int* p2, uint32_t* p3, uint32_t* p4) {
+    const int h = input_dispatch(at<int>(p1, 0xcc), 0x216, nullptr, nullptr);
+    const char* msg;
+    if (!h) {
+        msg = cstr_at(0x5633f4);
+    } else {
+        uint32_t buf[16];
+        int scratch = reinterpret_cast<int>(p1);
+        if (fn_541430(h, *p2, 0, -1, buf, &scratch)) {
+            p3[0] = buf[12];
+            p3[1] = buf[13];
+            p3[2] = buf[14];
+            if (p4) {
+                p4[0] = buf[4];
+                p4[1] = buf[5];
+                p4[2] = buf[6];
+            }
+            return 1;
+        }
+        msg = cstr_at(0x5633b0);
+    }
+    bt_log(msg);
+    *p2 = -1;
+    input_dispatch(at<int>(p1, 0xcc), 0x24d, p3, nullptr);
+    return 0;
+}
+RE_HOOK(0x42d500, locator_resolve_42d500, "83 ec 40 56 57 8b 7c 24 4c 6a 00");
+
+// Schlüssel über 0x4a5880 suchen (nach *p3); -1: Nachricht 0x24d, p5 auf (0, 0, 1.0) und Rückgabe 1; sonst
+// locator_resolve_42d500 und Rückgabe 0.
+// FUNCTION: STTA 0x42d480
+int __cdecl locator_find_or_default_42d480(void* p1, int p2, int* p3, uint32_t* p4, uint32_t* p5) {
+    const int r = random_match_for_unit_4a5880(p1, p2);
+    *p3 = r;
+    if (r == -1) {
+        input_dispatch(at<int>(p1, 0xcc), 0x24d, p4, nullptr);
+        if (p5) {
+            p5[0] = 0;
+            p5[1] = 0;
+            p5[2] = 0x3f800000;
+        }
+        return 1;
+    }
+    locator_resolve_42d500(p1, p3, p4, p5);
+    return 0;
+}
+RE_HOOK(0x42d480, locator_find_or_default_42d480, "8b 44 24 08 56 8b 74 24 08 50 56");
+
+// Wie locator_resolve_42d500, aber nur bei *p2 != -1 und wenn Nachricht 0x21c nicht 1 liefert; sonst Nachricht 0x24d und
+// p4 auf (0, 0, 1.0). Rückgabe wie EAX (im zweiten Fall p4).
+// FUNCTION: STTA 0x42d5d0
+int __cdecl locator_resolve_checked_42d5d0(void* p1, int* p2, uint32_t* p3, uint32_t* p4) {
+    if (*p2 != -1) {
+        if (input_dispatch(at<int>(p1, 0xcc), 0x21c, nullptr, nullptr) != 1) return locator_resolve_42d500(p1, p2, p3, p4);
+    }
+    input_dispatch(at<int>(p1, 0xcc), 0x24d, p3, nullptr);
+    if (p4) {
+        p4[0] = 0;
+        p4[1] = 0;
+        p4[2] = 0x3f800000;
+    }
+    return reinterpret_cast<int>(p4);
+}
+RE_HOOK(0x42d5d0, locator_resolve_checked_42d5d0, "56 8b 74 24 08 57 8b 7c 24 10");

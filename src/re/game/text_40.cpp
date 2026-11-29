@@ -1615,3 +1615,214 @@ int __cdecl lights_setup_408ea0(void* p, const float* pos, const float* dir) {
     return 1;
 }
 RE_HOOK(0x408ea0, lights_setup_408ea0, "83 ec 3c 8b 54 24 44 53 55 56");
+
+// Welle 14, Paket w14_0: Sprungstück, Setup-Prüfung, Schriften, Namenslisten, Treffertest, Licht-Zustand.
+namespace {
+auto* const reinstall_message = re::orig<void __cdecl()>(0x401e30);
+auto* const fn_54d790 = re::orig<int __cdecl(const char*, const char*, int)>(0x54d790);
+auto* const locale_free = re::orig<void __cdecl()>(0x401910);
+auto* const locale_current = re::orig<void* __cdecl()>(0x4017d0);
+auto* const font_frames_copy_5383e0 = re::orig<int __cdecl(const char* file, const char* name, int display)>(0x5383e0);
+auto* const display_call_rom_ppm_4815e0 = re::orig<int __cdecl()>(0x4815e0);
+auto* const list_4_find_by_name_539ed0 = re::orig<void* __cdecl(void*, const char*)>(0x539ed0);
+auto* const call_53a030_zero_53a010 = re::orig<void* __cdecl(int, int)>(0x53a010);
+auto* const fn_404e50 = re::orig<void* __cdecl(int, int, void*)>(0x404e50);
+auto* const object_with_children_free_539ca0 = re::orig<void __cdecl(void*)>(0x539ca0);
+auto* const fn_409500 = re::orig<int __cdecl(void*, int, int, int)>(0x409500);
+auto* const global_5d2224_get = re::orig<int __cdecl()>(0x4042f0);
+auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
+auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+}  // namespace
+
+// Sprungstück auf locale_free (0x401910).
+// FUNCTION: STTA 0x401720
+void __cdecl locale_free_thunk_401720() { locale_free(); }
+RE_HOOK(0x401720, locale_free_thunk_401720, "e9 eb 01 00 00");
+
+// Setup.exe-Prüfung: schlägt der Aufruf fehl (< 0), meldet reinstall_message.
+// FUNCTION: STTA 0x401e50
+int __cdecl setup_exe_check_401e50() {
+    const int r = fn_54d790(str_at(0x560554), str_at(0x560554), 0);
+    if (r < 0) reinstall_message();
+    return r;
+}
+RE_HOOK(0x401e50, setup_exe_check_401e50, "6a 00 68 54 05 56 00 68 54 05 56 00");
+
+// Vier Schriften aus der Datei Fonts/Fonts_<Sprache>.b2d laden (Felder +0x1c, +0x20, +0x24, +0x28), danach 0x4815e0.
+// FUNCTION: STTA 0x402dc0
+int __cdecl fonts_load_402dc0(void* p) {
+    free_ptrs_1c_402e40(p);
+    const char* path = va_format(str_at(0x5608f0), at<int>(locale_current(), 0));
+    at<int>(p, 0x1c) = font_frames_copy_5383e0(path, str_at(0x5608e4), display_get());
+    at<int>(p, 0x20) = font_frames_copy_5383e0(path, str_at(0x5608d8), display_get());
+    at<int>(p, 0x24) = font_frames_copy_5383e0(path, str_at(0x5608c8), display_get());
+    at<int>(p, 0x28) = font_frames_copy_5383e0(path, str_at(0x5608bc), display_get());
+    return display_call_rom_ppm_4815e0();
+}
+RE_HOOK(0x402dc0, fonts_load_402dc0, "56 8b 74 24 08 57 56");
+
+// Struktur mit zwei Zeigerfeldern (+0xc: Listen je Name aus p4, +0x10: Kindknoten) für count Einträge anlegen;
+// p4 ist ein Feld aus 12-Byte-Einträgen (Name, Wert +4, Wert +8).
+// FUNCTION: STTA 0x403610
+void* __cdecl names_lists_create_403610(int p1, int p2, void* p3, uint8_t* p4, int p5, int count) {
+    uint8_t* s = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, 0x14));
+    at<void*>(s, 0xc) = heap_alloc_zero(g_main_heap, count * 4);
+    at<void*>(s, 0x10) = heap_alloc_zero(g_main_heap, count * 4);
+    at<int>(s, 0) = count;
+    void* list = call_53a030_zero_53a010(p1, at<int>(p3, 0x50));
+    at<void*>(s, 4) = list;
+    if (p5) at<void*>(s, 8) = fn_404e50(p1, p5, list);
+    uint8_t* e = p4;
+    for (int i = 0; i < count; ++i, e += 0xc) {
+        reinterpret_cast<void**>(at<void*>(s, 0xc))[i] = list_4_find_by_name_539ed0(at<void*>(s, 4), at<const char*>(e, 0));
+    }
+    if (p5) {
+        uint8_t* q = p4 + 8;
+        for (int i = 0; i < count; ++i, q += 0xc) {
+            void* found = list_find_name_404e00(at<void*>(s, 8), at<const char*>(q, -8));
+            if (found) {
+                void* w = child_nodes_create_405230(found, p2, p3, 0);
+                reinterpret_cast<void**>(at<void*>(s, 0x10))[i] = w;
+                input_dispatch_82f_all_4055b0(w, 0);
+                list_set_obj_14_4057a0(w, at<int>(q, -4));
+                list_set_obj_18_4057d0(w, at<int>(q, 0));
+            }
+        }
+    }
+    return s;
+}
+RE_HOOK(0x403610, names_lists_create_403610, "a1 3c 9d 86 00 53 55 56 57 6a 14");
+
+// Gegenstück zu names_lists_create_403610: Kindlisten, Knoten, Felder und die Struktur selbst freigeben.
+// FUNCTION: STTA 0x403730
+int __cdecl names_lists_free_403730(void* s) {
+    for (int i = 0; i < at<int>(s, 0); ++i) {
+        void* e = reinterpret_cast<void**>(at<void*>(s, 0x10))[i];
+        if (e) {
+            list_destroy_all_4053f0(e);
+            reinterpret_cast<void**>(at<void*>(s, 0x10))[i] = nullptr;
+        }
+    }
+    if (at<void*>(s, 8)) {
+        list_destroy_nodes_404c60(at<void*>(s, 8));
+        at<void*>(s, 8) = nullptr;
+    }
+    if (at<void*>(s, 4)) {
+        object_with_children_free_539ca0(at<void*>(s, 4));
+        at<void*>(s, 4) = nullptr;
+    }
+    heap_free(at<void*>(s, 0xc));
+    heap_free(at<void*>(s, 0x10));
+    return heap_free(s);
+}
+RE_HOOK(0x403730, names_lists_free_403730, "56 8b 74 24 08 57 33 ff 83 3e 00");
+
+// Trefferknoten unter (p1+0x10, p1+0x14) suchen, dann 0x815 an den Empfänger aus global_5d2224 liefern (Rückgabe wie EAX).
+// FUNCTION: STTA 0x404470
+int __cdecl hit_test_deliver_815_404470(void* p1, void* p2) {
+    void* o = at<void*>(p2, 8);
+    void* hit = child_hit_test_4047b0(global_5d2228, 0.0f, 0.0f, at<float>(p1, 0x10), at<float>(p1, 0x14), 0.0f, 0.0f,
+                                      at<float>(o, 0x1c), at<float>(o, 0x20));
+    const int target = global_5d2224_get();
+    if (!target) return 0;
+    return message_deliver(at<int>(reinterpret_cast<void*>(target), 0xc), reinterpret_cast<int>(p2), 0x815, target,
+                           reinterpret_cast<int>(hit));
+}
+RE_HOOK(0x404470, hit_test_deliver_815_404470, "83 ec 24 56 57 8b 7c 24 34");
+
+// Nur die Trefferprüfung wie in hit_test_deliver_815_404470, Rückgabe der Knoten.
+// FUNCTION: STTA 0x404540
+void* __cdecl hit_test_node_404540(void* p1, void* p2) {
+    void* o = at<void*>(p2, 8);
+    return child_hit_test_4047b0(global_5d2228, 0.0f, 0.0f, at<float>(p1, 0x10), at<float>(p1, 0x14), 0.0f, 0.0f,
+                                 at<float>(o, 0x1c), at<float>(o, 0x20));
+}
+RE_HOOK(0x404540, hit_test_node_404540, "83 ec 20 8b 44 24 28");
+
+// Treffertest mit Hover-Verfolgung (global_5d222c): bei Art 4 und Wechsel Nachrichten 0x817 an den alten, 0x816 an den neuen
+// Knoten; dann 0x404470; liefert das nicht 1, 0x815 an den Treffer, ohne Treffer bei Art 6 Nachricht 0x814.
+// FUNCTION: STTA 0x4045d0
+int __cdecl hit_test_hover_4045d0(void* p1, void* p2) {
+    void* o = at<void*>(p2, 8);
+    void* hit = child_hit_test_4047b0(global_5d2228, 0.0f, 0.0f, at<float>(p1, 0x10), at<float>(p1, 0x14), 0.0f, 0.0f,
+                                      at<float>(o, 0x1c), at<float>(o, 0x20));
+    const int node = reinterpret_cast<int>(hit);
+    if (at<int>(o, 0) == 4 && node != global_5d222c) {
+        const int old = global_5d222c;
+        int cur = old;
+        if (old) {
+            message_deliver_817_4043b0(reinterpret_cast<void*>(old), node, reinterpret_cast<int>(p1), reinterpret_cast<int>(p2));
+            cur = global_5d222c;
+        }
+        if (node) {
+            message_deliver_816_4043e0(hit, cur, reinterpret_cast<int>(p1), reinterpret_cast<int>(p2));
+        }
+        global_5d222c = node;
+    }
+    if (hit_test_deliver_815_404470(p1, p2) == 1) return 1;
+    if (node) return message_deliver(at<int>(hit, 0xc), reinterpret_cast<int>(p2), 0x815, node, node);
+    if (at<int>(o, 0) == 6) message_deliver_814_404300(1);
+    return 0;
+}
+RE_HOOK(0x4045d0, hit_test_hover_4045d0, "83 ec 20 53 8b 5c 24 2c 55 56");
+
+// Verteilt nach Art (Wert an *(p2+8)): 1 bis 3 an 0x404470, 4 bis 8 an 0x4045d0, sonst 0.
+// FUNCTION: STTA 0x404700
+int __cdecl hit_test_dispatch_404700(void* p1, void* p2) {
+    const int kind = at<int>(at<void*>(p2, 8), 0);
+    if (kind >= 1 && kind <= 3) return hit_test_deliver_815_404470(p1, p2);
+    if (kind >= 4 && kind <= 8) return hit_test_hover_4045d0(p1, p2);
+    return 0;
+}
+RE_HOOK(0x404700, hit_test_dispatch_404700, "8b 44 24 08 8b 48 08 8b 09 49");
+
+// Gibt immer 1 zurück; ruft 0x409500, wenn der Zustand (*p1) 1 ist.
+// FUNCTION: STTA 0x408620
+int __cdecl state1_forward_409500_408620(int* p1, int p2, int p3, int p4) {
+    if (*p1 == 1) fn_409500(p1, p2, p3, p4);
+    return 1;
+}
+RE_HOOK(0x408620, state1_forward_409500_408620, "8b 44 24 04 83 38 01 75 18");
+
+// Zustand der Lichter: mode 0 bei aktivem Zustand: Knoten und Kindlisten freigeben, Zustand 0; mode 1 bei inaktivem:
+// Lichter aufbauen (lights_setup_408ea0), Knoten holen, Zustand 1. Rückgabe immer 1.
+// FUNCTION: STTA 0x408650
+int __cdecl lights_state_set_408650(void* p, int mode, const float* pos, const float* dir) {
+    if (at<int>(p, 0) == 1) {
+        if (mode != 0) return 1;
+        if (at<uint32_t>(p, 4) != 0) {
+            uint32_t i = 0;
+            int off = 0;
+            do {
+                void* x = at<void*>(at<void*>(p, 0x18), off + 0x14);
+                if (x) {
+                    node_move_children_and_requeue_53f1f0(x);
+                    at<void*>(at<void*>(p, 0x18), off + 0x14) = nullptr;
+                }
+                void* y = at<void*>(at<void*>(p, 0x18), off + 0x1c);
+                if (y) {
+                    tess_node_recycle_53e5b0(y);
+                    at<void*>(at<void*>(p, 0x18), off + 0x1c) = nullptr;
+                }
+                ++i;
+                off += 0x20;
+            } while (i < at<uint32_t>(p, 4));
+        }
+        if (at<void*>(p, 0x34)) {
+            node_release_492030(at<void*>(p, 0x34));
+            at<void*>(p, 0x34) = nullptr;
+        }
+        at<int>(p, 0) = 0;
+        return 1;
+    }
+    if (mode == 1) {
+        lights_setup_408ea0(p, pos, dir);
+        if (!at<void*>(p, 0x34)) {
+            const int g = global_5b7f1c_get();
+            at<void*>(p, 0x34) = node_acquire_491fa0(g, at<int>(p, 0x2c), nullptr, at<int>(p, 0x30), 1);
+        }
+        at<int>(p, 0) = 1;
+    }
+    return 1;
+}
+RE_HOOK(0x408650, lights_state_set_408650, "53 56 8b 74 24 0c 83 3e 01 75 7b");
