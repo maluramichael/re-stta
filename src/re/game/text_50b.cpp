@@ -314,3 +314,31 @@ void* __cdecl entry_create_by_mode_50dc40(void* p, int mode) {
     return e;
 }
 RE_HOOK(0x50dc40, entry_create_by_mode_50dc40, "83 ec 08 56 8b 74 24 10 8b 46 08");
+
+// ---- Paket w13_8
+namespace {
+auto* const node_recycle_to_pool_493de0 = re::orig<int __cdecl(void*)>(0x493de0);
+auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
+auto* const grid_visit_cells_4a6e40 =
+    re::orig<int __cdecl(int(__cdecl*)(int, int, int), int, void*, int, const float*, float, uint32_t, uint32_t)>(0x4a6e40);
+}  // namespace
+
+// Gibt den Knoten in +0x34 über node_recycle_to_pool frei und löscht das Feld. Rückgabe wie EAX: Ergebnis des Aufrufs, sonst 0.
+// FUNCTION: STTA 0x50dd20
+int __cdecl node_recycle_field_34_50dd20(void* p) {
+    void* const n = at<void*>(p, 0x34);
+    if (!n) return 0;
+    const int r = node_recycle_to_pool_493de0(n);
+    at(p, 0x34) = 0;
+    return r;
+}
+RE_HOOK(0x50dd20, node_recycle_field_34_50dd20, "56 8b 74 24 08 8b 46 34");
+
+// Rasterabfrage um pos (Radius 150.0, Maske 0x400000 / 0xc8) mit dem Rückruf 0x50ca30 und pos als Ergebnisblock (a2).
+// Rückgabe: Ergebnis von grid_visit_cells_4a6e40.
+// FUNCTION: STTA 0x50ca00
+int __cdecl grid_visit_at_pos_50ca00(const float* pos) {
+    return grid_visit_cells_4a6e40(reinterpret_cast<int(__cdecl*)(int, int, int)>(0x50ca30), reinterpret_cast<int>(pos),
+                                   reinterpret_cast<void*>(global_5b7ff4_get()), 0, pos, 150.0f, 0x400000, 0xc8);
+}
+RE_HOOK(0x50ca00, grid_visit_at_pos_50ca00, "56 8b 74 24 08 68 c8 00 00 00");

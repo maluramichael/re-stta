@@ -949,3 +949,108 @@ int __cdecl collect_entries_523cc0(uint8_t* p1, uint8_t* p2, uint8_t* p3, int* p
     return local_8 > p5;
 }
 RE_HOOK(0x523cc0, collect_entries_523cc0, "83 ec 08 53 8b 5c 24 20 55 33 ed");
+
+// ---- Paket w13_8
+namespace {
+auto* const count_used_table1f4_4b0590 = re::orig<int __cdecl(void*)>(0x4b0590);
+auto* const count_used_table23c_4b05b0 = re::orig<int __cdecl(void*)>(0x4b05b0);
+auto* const find_entry_side_down_accepted_4b0ec0 = re::orig<void* __cdecl(uint8_t*, void*)>(0x4b0ec0);
+auto* const find_entry_side_up_accepted_4b0df0 = re::orig<void* __cdecl(uint8_t*, void*)>(0x4b0df0);
+}  // namespace
+
+// Prüft die Grenzen einer Aufstellung ctx = *p: jeder Eintrag (0xd6 ab +0xb4, Schritt 0x1c) mit Zustand 1 muss
+// entry_count_reached bestehen, jeder Eintrag mit entry1c_if_state1 darf höchstens count_matching_88_all viele haben, und die
+// Zähler count_used_table1f4 / 23c dürfen die Grenzen +0x90 / +0x94 von p+0x24 nicht überschreiten. Rückgabe 1/0.
+// FUNCTION: STTA 0x529300
+int __cdecl entry_limits_ok_529300(void* p) {
+    uint8_t* const ctx = at<uint8_t*>(p, 0);
+    uint8_t* const lst = at<uint8_t*>(ctx, 0x18);
+    for (int i = 0; i < 0xd6; ++i) {
+        if (at(ctx, 0xb4 + i * 0x1c) == 1 && entry_count_reached_5292c0(ctx + 0xa8, reinterpret_cast<int>(lst), i) == 0)
+            return 0;
+    }
+    for (int i = 0; i < 0xd6; ++i) {
+        uint8_t* const e = static_cast<uint8_t*>(entry1c_if_state1_52b580(ctx + 0xa8, i));
+        if (e && count_matching_88_all_5220a0(lst, i) > at(e, 8)) return 0;
+    }
+    uint8_t* const lim = at<uint8_t*>(p, 0x24);
+    if (count_used_table1f4_4b0590(lst) > at(lim, 0x90)) return 0;
+    return count_used_table23c_4b05b0(lst) <= at(lim, 0x94) ? 1 : 0;
+}
+RE_HOOK(0x529300, entry_limits_ok_529300, "53 8b 5c 24 08 55 56 8b 03 57 33 f6");
+
+// Setzt für die 21 Einträge idx = 0x24 bis 0x38 der Objektliste a3 (ab +0x1c, Werte aus a2 ab +0x1f4) die Daten des Knotens
+// chain_405570(Objekt): Wert 0: die 3 mal 13 Wörter aus dem Datensatz (Objekt +0x64) nach +0x2c, +0x60, +0x94, Bit 8 in +8
+// löschen; sonst den Eintrag (entry52_unless_dead bzw. entry_by_flags) nach +0x2c, oder +0x34 = 0, dann +0x68 = 0, +0x9c = 0,
+// Bit 8 in +8 setzen. Für idx 0x36 bis 0x39 die Nachbarobjekte (idx - 2, idx + 1) umschalten (find_entry_side_down / up), für
+// idx 0x24 die Bits 8 und 9 in +8 löschen. Danach die Objekte 0x4c bis 0x4e der Liste in a3->0x10->0x10->0x44 einschalten
+// und je nach freien Plätzen (3 - (a3+0xd90)->0x94) ab +0x23c von a2 wieder ausschalten. a1 wird nicht benutzt.
+// FUNCTION: STTA 0x5215c0
+void __cdecl entries_apply_5215c0(int /*a1*/, uint8_t* a2, uint8_t* a3) {
+    int* c = reinterpret_cast<int*>(a3 + 0x1c);
+    int* w = reinterpret_cast<int*>(a2 + 0x1f4);
+    uint8_t* sel = nullptr;
+    for (int idx = 0x24; idx - 0x24 < 0x15; ++idx, ++c, ++w) {
+        uint8_t* const obj = reinterpret_cast<uint8_t*>(*c);
+        uint8_t* const node = chain_405570(obj);
+        uint8_t* const rec = at<uint8_t*>(obj, 0x64);
+        at(rec, 0x9c) = idx;
+        uint8_t* const v = reinterpret_cast<uint8_t*>(*w);
+        if (!v) {
+            memcpy(node + 0x2c, rec, 0x34);
+            memcpy(node + 0x60, rec + 0x34, 0x34);
+            memcpy(node + 0x94, rec + 0x68, 0x34);
+            at<uint32_t>(node, 8) &= 0xfffffeff;
+        } else {
+            uint8_t* const ctx = at<uint8_t*>(a3, 0);
+            bool by_flags = idx >= 0x36 && idx <= 0x38;
+            if (!by_flags) {
+                const int m = at(ctx, 0x1814);
+                if (m == 0) {
+                    by_flags = true;
+                } else if (m >= 1 && m <= 4) {
+                    const int e = at(v, 0x84 + m * 4);
+                    sel = e != -1 ? static_cast<uint8_t*>(entry52_unless_dead_4aead0(at<void*>(ctx, 0x1c), e)) : nullptr;
+                }
+            }
+            if (by_flags) sel = static_cast<uint8_t*>(entry_by_flags_4aeaf0(at<void*>(ctx, 0x1c), reinterpret_cast<int>(v)));
+            if (!sel)
+                at(node, 0x34) = 0;
+            else
+                memcpy(node + 0x2c, sel, 0x34);
+            at(node, 0x68) = 0;
+            at(node, 0x9c) = 0;
+            at<uint32_t>(node, 8) |= 0x100;
+        }
+        if (idx >= 0x36 && idx <= 0x39) {
+            uint8_t* const ctx = at<uint8_t*>(a3, 0);
+            void* const o_down = list_find_obj_by_10_405530(at<void*>(a3, 0x18), idx - 2);
+            void* const o_up = list_find_obj_by_10_405530(at<void*>(a3, 0x18), idx + 1);
+            obj_set_flag4_4056e0(o_down, 0);
+            obj_set_flag4_4056e0(o_up, 0);
+            if (v) {
+                if (find_entry_side_down_accepted_4b0ec0(ctx + 0xa8, v)) obj_set_flag4_4056e0(o_down, 1);
+                if (find_entry_side_up_accepted_4b0df0(ctx + 0xa8, v)) obj_set_flag4_4056e0(o_up, 1);
+            }
+        }
+        if (idx == 0x24) at<uint32_t>(node, 8) &= 0xfffffcff;
+    }
+    void* const lst = at<void*>(at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(a3, 0), 0x10), 0x10), 0x44);
+    int left = 3 - at(at<uint8_t*>(a3, 0xd90), 0x94);
+    for (int i = 0; i < 3; ++i) obj_set_flag4_4056e0(list_find_obj_by_10_405530(lst, i + 0x4c), 1);
+    int s = 3;
+    if (left > 0) {
+        do {
+            if (--s != 0) {
+                const int* q = reinterpret_cast<const int*>(a2 + 0x23c + s * 4);
+                while (*q != 0) {
+                    --s;
+                    --q;
+                    if (s == 0) break;
+                }
+            }
+            if (s >= 0) obj_set_flag4_4056e0(list_find_obj_by_10_405530(lst, s + 0x4c), 0);
+        } while (--left != 0);
+    }
+}
+RE_HOOK(0x5215c0, entries_apply_5215c0, "83 ec 14 8b 44 24 20 8b 4c 24 1c 53");

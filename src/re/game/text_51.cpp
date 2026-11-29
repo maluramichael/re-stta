@@ -965,3 +965,19 @@ int __cdecl tables_register_all_51aa30() {
     return 1;
 }
 RE_HOOK(0x51aa30, tables_register_all_51aa30, "83 ec 34 53 56 57 33 db 83 ec 34");
+
+// ---- Paket w13_8
+namespace {
+auto* const node_recycle_to_pool_493de0 = re::orig<int __cdecl(void*)>(0x493de0);
+}  // namespace
+
+// Sucht den Knoten zu key (list_find_5b3c04) und gibt ihn über node_recycle_to_pool frei. Rückgabe wie EAX: Ergebnis des
+// Aufrufs, sonst 0.
+// FUNCTION: STTA 0x511d90
+int __cdecl node_recycle_by_key_511d90(int key) {
+    if (!key) return 0;
+    void* const n = list_find_5b3c04_493c70(key);
+    if (!n) return 0;
+    return node_recycle_to_pool_493de0(n);
+}
+RE_HOOK(0x511d90, node_recycle_by_key_511d90, "8b 44 24 04 85 c0 74 14 50");

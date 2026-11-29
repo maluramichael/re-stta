@@ -1348,3 +1348,270 @@ int __cdecl message_82b_81a_dispatch_405a80(int a1, int a2, int a3, int a4) {
     return 1;
 }
 RE_HOOK(0x405a80, message_82b_81a_dispatch_405a80, "83 ec 0c 53 55 56 8b 74 24 24");
+
+// ---- Paket w13_0 (Funktionen bis 800 Byte)
+namespace {
+auto* const list_delete = re::orig<int __cdecl(void*)>(0x53c010);
+auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+const float& g_volume_min = re::global<const float>(0x55c324);
+const float& g_float_55c37c = re::global<const float>(0x55c37c);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& x7_const_55c308 = re::global<const float>(0x55c308);
+const float& g_float_55c360 = re::global<const float>(0x55c360);
+const float& g_float_55c378 = re::global<const float>(0x55c378);
+}  // namespace
+
+// Knoten mit Wert +8 == v in der Liste suchen, dessen Wert (Nachricht 2 an das Ziel) zerstören und den Knoten löschen.
+// Rückgabe: 1 gefunden, 0 sonst.
+// FUNCTION: STTA 0x405470
+int __cdecl list_remove_by_8_405470(void* list, int v) {
+    void* n = list_find_by_8_405440(list, v);
+    if (!n) return 0;
+    message_2_node_destroy_404be0(at<int>(n, 8));
+    list_delete(n);
+    return 1;
+}
+RE_HOOK(0x405470, list_remove_by_8_405470, "8b 44 24 08 8b 4c 24 04 56 50 51");
+
+// Alle Knoten der Liste: Wert +8 zerstören (Nachricht 2), Knoten freigeben, zuletzt die Liste selbst.
+// FUNCTION: STTA 0x4053f0
+int __cdecl list_destroy_all_4053f0(void* list) {
+    void* n = list_first(list);
+    while (n) {
+        void* next = list_next(list, n);
+        message_2_node_destroy_404be0(at<int>(n, 8));
+        heap_free(n);
+        n = next;
+    }
+    return heap_free(list);
+}
+RE_HOOK(0x4053f0, list_destroy_all_4053f0, "53 8b 5c 24 08 56 53 e8 44 6d 13 00");
+
+// Zeit +0x1c0 um die mittlere Frame-Zeit verringern; unter 0 neu würfeln (idx % 100 * 0x55c37c + 0x55c358, bei Typ +0x3c == 5
+// mal 0x55c308), Werte +0x1c4..+0x1cc aus +0x54/+0x58/+0x5c des Objekts +0xc4 und einen Listeneintrag (Typ 0xb, Position
+// des Objekts, z + 0x55c378) über 0x538f00 mit Rückruf 0x409f10 anlegen.
+// FUNCTION: STTA 0x409dd0
+void __cdecl effect_timer_spawn_409dd0(void* p) {
+    float t = at<float>(p, 0x1c0) - frame_seconds_avg();
+    at<float>(p, 0x1c0) = t;
+    if (t >= g_volume_min) return;
+    const int idx = crt_rand_54e0bf() % 100;
+    const bool type5 = at<int>(p, 0x3c) == 5;
+    float v = static_cast<float>(idx) * g_float_55c37c + g_float_55c358;
+    at<float>(p, 0x1c0) = v;
+    if (type5) at<float>(p, 0x1c0) = v * x7_const_55c308;
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    at<float>(p, 0x1c4) = at<float>(at<void*>(obj, 0xc4), 0x54) * g_float_55c360;
+    at<float>(p, 0x1c8) = at<float>(at<void*>(obj, 0xc4), 0x58) * g_float_55c360;
+    at<float>(p, 0x1cc) = at<float>(at<void*>(obj, 0xc4), 0x5c) * g_float_55c360;
+    float loc[7];
+    loc[0] = at<float>(obj, 0x20);
+    loc[1] = at<float>(obj, 0x24);
+    loc[2] = at<float>(obj, 0x28) + g_float_55c378;
+    loc[3] = 0;
+    loc[4] = 0;
+    loc[5] = 0;
+    loc[6] = 1.0f;
+    const int id = table_5bb148_int(0xb);
+    void* e = list_d0_add_entry_538f00(global_5b7f14_get(), id, reinterpret_cast<const int*>(loc), 0x3dcccccd, 0x3dcccccd,
+                                       0x3f800000, nullptr, 0x180a88);
+    if (e) fields58_5c_set_538ee0(e, 0x409f10, at<int>(at<void*>(p, 0), 0x10));
+}
+RE_HOOK(0x409dd0, effect_timer_spawn_409dd0, "83 ec 1c 56 8b 74 24 24 e8 33 a1 12 00");
+
+// Für jeden Eintrag der Liste p+0x54 ohne Kindknoten (+8 == 0) einen Kindknoten (Typ 0xc3, Größe 0x10) anlegen, dessen
+// Rechtecke aus den Feldern +0xc bis +0x18 des Eintrags und a3+0x10/+0x14 berechnet sind, in die neue Liste (Knoten aus
+// 0x4053b0) einhängen und Felder samt drei Nachrichten 0x844 setzen. Rückgabe: die neue Liste, 0 bei Speichermangel.
+// FUNCTION: STTA 0x405230
+void* __cdecl child_nodes_create_405230(void* p, int a2, void* a3, int a4) {
+    void* result = list_node_new_4053b0(at<int>(p, 0x4c), at<int>(p, 0x50));
+    if (!result) return nullptr;
+    void* head = &at<uint8_t>(p, 0x54);
+    for (void* e = list_first(head); e; e = list_next(head, e)) {
+        const float a = static_cast<float>(static_cast<double>(at<int>(e, 0x14)) * x7_const_55c308);
+        const float b = static_cast<float>(static_cast<double>(at<int>(e, 0x18)) * x7_const_55c308);
+        float r[6];
+        r[0] = static_cast<float>(static_cast<double>(at<int>(e, 0xc)) + at<float>(a3, 0x10)) + a;
+        r[1] = static_cast<float>(static_cast<double>(at<int>(e, 0x10)) + b) + at<float>(a3, 0x14);
+        r[2] = -a;
+        r[3] = -b;
+        r[4] = a;
+        r[5] = b;
+        if (at<int>(e, 8) != 0) continue;
+        uint8_t* c = static_cast<uint8_t*>(child_node_create_404a30(reinterpret_cast<intptr_t>(a3), nullptr, a2, 0xc3, 0x10,
+                                                                    reinterpret_cast<const uint32_t*>(&r[0]),
+                                                                    reinterpret_cast<const uint32_t*>(&r[2]), 0, 0, nullptr));
+        if (!c) continue;
+        void* node = heap_alloc(g_main_heap, 0xc);
+        if (!node) continue;
+        list_init(node);
+        list_push_back(result, node);
+        at<void*>(node, 8) = c;
+        at<int>(result, 0x10) = at<int>(result, 0x10) + 1;
+        at<float>(c, 0x48) = 1.0f;
+        at<int>(c, 0x10) = at<int>(e, 0x1c) + a4;
+        at<int>(c, 0x20) = at<int>(e, 0xc);
+        at<int>(c, 0x24) = at<int>(e, 0x10);
+        at<int>(c, 0x28) = at<int>(e, 0x14);
+        at<int>(c, 0x2c) = at<int>(e, 0x18);
+        input_dispatch(at<int>(c, 0xc), 0x844, as_ptr(at<int>(e, 0x60)), as_ptr(4));
+        input_dispatch(at<int>(c, 0xc), 0x844, as_ptr(at<int>(e, 0x64)), as_ptr(2));
+        input_dispatch(at<int>(c, 0xc), 0x844, as_ptr(at<int>(e, 0x68)), as_ptr(1));
+    }
+    return result;
+}
+RE_HOOK(0x405230, child_nodes_create_405230, "83 ec 18 55 56 8b 74 24 24 8b 46 50");
+
+namespace {
+auto* const list_last = re::orig<void* __cdecl(void*)>(0x53c160);
+auto* const list_prev = re::orig<void* __cdecl(void*, void*)>(0x53bfb0);
+auto* const list_is_empty = re::orig<int __cdecl(void*)>(0x53c1a0);
+auto* const rect_intersect = re::orig<int __cdecl(const float*, const float*, float*)>(0x536130);
+auto* const view_point_from_root_535a60 = re::orig<int __cdecl(void*, const float*, float*)>(0x535a60);
+auto* const light_entry_add_53ed30 =
+    re::orig<void* __cdecl(int, const uint32_t*, float, uint32_t, int, int)>(0x53ed30);
+auto* const field8c_set_53f0b0 = re::orig<void* __cdecl(void*, float, int)>(0x53f0b0);
+auto* const fpu_cos = re::orig<float __cdecl(float)>(0x53c9d0);
+auto* const vec3_normalize_to_53cac0 = re::orig<float __cdecl(const float*, float*)>(0x53cac0);
+const float& g_float_one = re::global<const float>(0x55c30c);
+}  // namespace
+
+// Sucht von hinten in der Knotenliste (Rechteck +0x30, Versatz +0x40, Kinder +0x54, Flaggen +0x4c: 1 gesperrt, 4 aktiv,
+// 2 mit Prüfrückruf +0x5c) den obersten Knoten, der den Punkt (a8, a9) enthält; a2 bis a5 ist das Suchrechteck, a6/a7 der
+// bisherige Versatz. Rekursiv über die Kinder. Rückgabe: der Knoten, sonst 0.
+// FUNCTION: STTA 0x4047b0
+void* __cdecl child_hit_test_4047b0(void* list, float a2, float a3, float a4, float a5, float a6, float a7, float a8,
+                                    float a9) {
+    for (void* node = list_last(list); node; node = list_prev(list, node)) {
+        const uint32_t flags = at<uint32_t>(node, 0x4c);
+        if ((flags & 1) || !(flags & 4)) continue;
+        float R[4] = {a2, a3, a4, a5};
+        float fx = a6;
+        float fv7 = a7;
+        if (at<int>(node, 0x50) == 0) {
+            const float P[2] = {a8, a9};
+            float out[2];
+            if (!view_point_from_root_535a60(at<void*>(node, 0x1c), P, out)) continue;
+            void* obj = at<void*>(node, 0x1c);
+            R[0] = R[0] - at<float>(obj, 0x20);
+            R[1] = R[1] - at<float>(obj, 0x24);
+            R[2] = R[2] - at<float>(obj, 0x20);
+            R[3] = R[3] - at<float>(obj, 0x24);
+            fx = a6 + at<float>(obj, 0x20);
+            fv7 = a7 + at<float>(obj, 0x24);
+        }
+        R[0] = R[0] - at<float>(node, 0x40);
+        R[1] = R[1] - at<float>(node, 0x44);
+        R[2] = R[2] - at<float>(node, 0x40);
+        R[3] = R[3] - at<float>(node, 0x44);
+        fx = fx + at<float>(node, 0x40);
+        const float fy = fv7 + at<float>(node, 0x44);
+        float R2[4];
+        if (!rect_intersect(R, &at<float>(node, 0x30), R2)) continue;
+        void* children = &at<uint8_t>(node, 0x54);
+        if (!list_is_empty(children)) {
+            void* r = child_hit_test_4047b0(children, R2[0], R2[1], R2[2], R2[3], fx, fy, a8, a9);
+            if (r) return r;
+        }
+        const float t0 = R2[0] + fx;
+        const float t1 = R2[1] + fy;
+        const float t2 = R2[2] + fx;
+        const float t3 = R2[3] + fy;
+        if (!(a8 >= t0)) continue;
+        if (a8 >= t2) continue;
+        if (!(a9 >= t1)) continue;
+        if (a9 >= t3) continue;
+        if (!(at<uint8_t>(node, 0x4c) & 2)) return node;
+        const float pt[2] = {a8, a9};
+        float local[2];
+        vec2_sub_chain_404410(node, pt, local);
+        using CheckFn = int(__cdecl*)(float*);
+        if (reinterpret_cast<CheckFn>(at<void*>(node, 0x5c))(local) != 0) return node;
+    }
+    return nullptr;
+}
+RE_HOOK(0x4047b0, child_hit_test_4047b0, "83 ec 50 53 55 56 57 8b 7c 24 64");
+
+// Beleuchtung für p aufbauen: Position pos (z + 0x55c358) nach +0xc, Richtung dir; für jeden der p[4] Einträge (je 0x20 Byte,
+// Feld +0x18 des Objekts) mit Zeiger +0x14 == 0 wird über 0x53ed30 ein Lichteintrag angelegt (Eintrag 0 mit Kegel: Typ 2,
+// +0x98 = 3, +0x60 = cos(0x3f1c61aa) und davon abgeleitete +0x64/+0x68/+0x6c, Richtung normiert nach +0x1c; weitere Einträge
+// Typ 0, abwechselnd links und rechts der Mitte versetzt um +8 des Objekts). Rückgabe 1.
+// FUNCTION: STTA 0x408ea0
+int __cdecl lights_setup_408ea0(void* p, const float* pos, const float* dir) {
+    float V[3];
+    V[0] = pos[0];
+    V[1] = pos[1];
+    V[2] = pos[2] + g_float_55c358;
+    const float l10 = 0.0f;
+    at<float>(p, 0xc) = V[0];
+    at<float>(p, 0x10) = V[1];
+    at<float>(p, 0x14) = V[2];
+    const float L18 = g_volume_min - dir[1];
+    const float L14 = dir[0] - g_volume_min;
+    uint32_t idx = 0;
+    if (at<uint8_t>(p, 4) & 1) {
+        void* e = at<void*>(p, 0x18);
+        float vec[3];
+        vec[0] = at<float>(e, 0) * dir[0];
+        vec[1] = at<float>(e, 0) * dir[1];
+        vec[2] = at<float>(e, 0) * dir[2];
+        if (at<int>(e, 0x14) == 0) {
+            float V2[3] = {V[0], V[1], V[2]};
+            at<float>(e, 8) = V2[0];
+            at<float>(e, 0xc) = V2[1];
+            at<float>(e, 0x10) = V2[2];
+            e = at<void*>(p, 0x18);
+            void* r = light_entry_add_53ed30(global_5b7f14_get(), reinterpret_cast<const uint32_t*>(V2), at<float>(e, 0),
+                                             at<uint32_t>(e, 4), 3, 2);
+            at<void*>(at<void*>(p, 0x18), 0x14) = r;
+            void* ent = at<void*>(at<void*>(p, 0x18), 0x14);
+            if (ent) {
+                field8c_set_53f0b0(ent, 1.0f, 0x497050);
+                at<int>(ent, 0x98) = 3;
+                float ang;
+                const uint32_t ang_bits = 0x3f1c61aa;
+                std::memcpy(&ang, &ang_bits, sizeof ang);
+                at<float>(ent, 0x60) = fpu_cos(ang);
+                const float c = at<float>(ent, 0x60);
+                at<float>(ent, 0x64) = c * c;
+                at<float>(ent, 0x68) = g_float_one / (g_float_one - at<float>(ent, 0x60));
+                at<float>(ent, 0x6c) = g_float_one / (g_float_one - at<float>(ent, 0x64));
+                at<int>(ent, 0x18) = 8;
+                vec3_normalize_to_53cac0(vec, &at<float>(ent, 0x1c));
+            }
+        }
+        idx = 1;
+    }
+    for (; idx < at<uint32_t>(p, 4); ++idx) {
+        const uint32_t off = idx << 5;
+        const float w = at<float>(p, 8);
+        const float ww = (idx & 1) ? w : -w;
+        const float xs = ww * L18;
+        const float t2 = ww * L14;
+        const float t3 = ww * l10;
+        uint8_t* e = at<uint8_t*>(p, 0x18) + off;
+        float vec[3];
+        const float X1 = xs + V[0];
+        const float Y = V[1] + t2;
+        const float Z = t3 + V[2];
+        vec[0] = at<float>(e, 0) * dir[0];
+        vec[1] = at<float>(e, 0) * dir[1];
+        vec[2] = at<float>(e, 0) * dir[2];
+        if (at<int>(e, 0x14) == 0) {
+            float V2[3];
+            V2[0] = X1 + vec[0];
+            V2[1] = Y + vec[1];
+            V2[2] = Z + vec[2];
+            at<float>(e, 8) = V2[0];
+            at<float>(e, 0xc) = V2[1];
+            at<float>(e, 0x10) = V2[2];
+            e = at<uint8_t*>(p, 0x18) + off;
+            void* r = light_entry_add_53ed30(global_5b7f14_get(), reinterpret_cast<const uint32_t*>(V2), at<float>(e, 0),
+                                             at<uint32_t>(e, 4), 3, 0);
+            at<void*>(at<uint8_t*>(p, 0x18) + off, 0x14) = r;
+        }
+    }
+    return 1;
+}
+RE_HOOK(0x408ea0, lights_setup_408ea0, "83 ec 3c 8b 54 24 44 53 55 56");

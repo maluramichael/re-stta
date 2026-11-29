@@ -1923,3 +1923,186 @@ int __cdecl c3m4_respawn_victorious_consort_4e0140(void* p, const uint32_t* b, c
     return input_dispatch(at(u, 0xcc), 0x327, 1, 0);
 }
 RE_HOOK(0x4e0140, c3m4_respawn_victorious_consort_4e0140, "83 ec 40 53 55 56 68 70 91 57 00");
+
+// ---- Paket w13_4 ----------------------------------------------------------------------------------------------------
+namespace {
+auto* const table_5bb148_int = re::orig<int __cdecl(int)>(0x4febf0);
+auto* const global_5b7ee4_get = re::orig<int __cdecl()>(0x4eff80);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const table_instance_new_1f_51ba50 = re::orig<uint8_t* __cdecl(int, int, int)>(0x51ba50);
+auto* const world_icon_add_4948e0 = re::orig<int __cdecl(uint32_t, const int*, const int*, const int*, int)>(0x4948e0);
+const double& g_double_55c900 = re::global<const double>(0x55c900);
+}  // namespace
+
+// C1M1A: Event-Icon anlegen (Meldung 0x57b2e0), Handle nach +0x54. Rückgabe: Handle.
+// FUNCTION: STTA 0x4e82f0
+int __cdecl c1m1a_init_event_icons_4e82f0(void* p) {
+    bt_log(str(0x57b2e0));
+    at(p, 0x54) = -1;
+    const int* const e = reinterpret_cast<const int*>(foreach_result_488110(g_node_5d20fc, str(0x5690b8)) + 0x10);
+    const int r = world_icon_add_4948e0(0, nullptr, nullptr, e, 0);
+    at(p, 0x54) = r;
+    return r;
+}
+RE_HOOK(0x4e82f0, c1m1a_init_event_icons_4e82f0, "56 68 e0 b2 57 00");
+
+// Boot "retBoat": Bedingungen prüfen, Zustand 5 setzen, Instanz anlegen und Baumeintrag mit Bit 4 versehen.
+// FUNCTION: STTA 0x4eaef0
+void __cdecl ret_boat_start_4eaef0(int a, uint32_t* o) {
+    uint8_t* const t = reinterpret_cast<uint8_t*>(input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0));
+    if (!t || (*o & 0x100000)) return;
+    if (static_cast<uint32_t>(unit_count_flag_filter_497ba0(at(t, 8), 0x1004000, 0x10000000)) != 0) return;
+    if (!(*o & 0x800)) {
+        at(o, 0x124) = 0;
+        *o |= 0x800;
+        set_flag1000_4ea8e0(a, o, 0x57ba90);
+    }
+    if (!(at<float>(o, 0x124) > g_double_55c900)) return;
+    if (at(o, 0x128) == 5) return;
+    at<uint8_t*>(o, 0x10) = table_instance_new_1f_51ba50(at(o, 8), 0, 0);
+    at(o, 0x128) = 5;
+    at(o, 0x124) = 0;
+    uint8_t* const e = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str(0x57bf04));
+    if (e) at<uint32_t>(e, 0x20) |= 4;
+}
+RE_HOOK(0x4eaef0, ret_boat_start_4eaef0, "56 6a 00 6a 00 68 1b 01 00 00");
+
+// Effekt-Nachricht 0x1c13 mit Position aus Tabelle 0x57ca80 (12 Byte je Eintrag) an das Objekt von global_5b7ee4.
+// FUNCTION: STTA 0x4ed5b0
+int __cdecl dispatch_effect_1c13_4ed5b0(int idx) {
+    const int* const v = reinterpret_cast<const int*>(0x57ca80) + idx * 3;
+    uint32_t buf[29] = {};
+    buf[1] = static_cast<uint32_t>(v[0]);
+    buf[2] = static_cast<uint32_t>(v[1]);
+    buf[3] = static_cast<uint32_t>(v[2]);
+    uint32_t par = static_cast<uint32_t>(crt_rand_54e0bf()) & 0x80000001u;
+    if (static_cast<int32_t>(par) < 0) par = ((par - 1) | 0xfffffffeu) + 1;
+    const float f = static_cast<float>(static_cast<int32_t>(par)) + g_float_55c340;
+    buf[0] = 0x2e2;
+    buf[7] = 0;
+    buf[8] = 0;
+    buf[9] = 0x3f800000;
+    buf[10] = 0x3dcccccd;
+    buf[11] = 0x40accccd;
+    buf[12] = 0x3ecccccd;
+    at<float>(buf, 13 * 4) = f;
+    buf[14] = 0x3e99999a;
+    buf[16] = static_cast<uint32_t>(table_5bb148_int(6));
+    buf[17] = 0x10;
+    buf[18] = 0x41400000;
+    buf[19] = 0x40c00000;
+    buf[23] = 0x3ecccccd;
+    buf[25] = 0xc0800000;
+    buf[26] = 0x40800000;
+    buf[27] = 0x3fb33333;
+    return input_dispatch(global_5b7ee4_get(), 0x1c13, reinterpret_cast<int>(buf), 0);
+}
+RE_HOOK(0x4ed5b0, dispatch_effect_1c13_4ed5b0, "83 ec 78 8b 44 24 7c 8d 04 40");
+
+// C3M5: "Setting stampeding bug" (Meldung 0x579d00). Modus 1 bis 3 wählt per Zufall einen Eintrag der Tabelle (43fb10).
+// FUNCTION: STTA 0x4e20a0
+int __cdecl c3m5_stampeding_bug_setup_4e20a0(void* p, uint32_t mode) {
+    if (mode < 1 || mode > 3) return 0;
+    bt_log(str(0x579d00), at(p, 0x1c));
+    input_dispatch(at(p, 0xcc), 0x326, 0x4e21a0, 0);
+    input_dispatch(at(p, 0xcc), 0x327, 1, 0);
+    input_dispatch(at(p, 0xcc), 0x328, 1, 0);
+    at<uint32_t>(p, 0xbc) = 0x40a00000;
+    input_dispatch(at(p, 0xc8), 0x20, 5, 0);
+    int idx;
+    if (mode == 1) {
+        uint32_t v = static_cast<uint32_t>(crt_rand_54e0bf()) & 0x80000001u;
+        if (static_cast<int32_t>(v) < 0) v = ((v - 1) | 0xfffffffeu) + 1;
+        idx = static_cast<int>(v) + 7;
+    } else if (mode == 2) {
+        idx = crt_rand_54e0bf() % 3 + 4;
+    } else {
+        idx = crt_rand_54e0bf() % 3 + 1;
+    }
+    const int arr = field8_of_field2c_of_dispatch_43fb00();
+    const int v = array30_get_43fb10(reinterpret_cast<int*>(arr), idx);
+    return input_dispatch(at(p, 0xcc), 0x322, v, 0);
+}
+RE_HOOK(0x4e20a0, c3m5_stampeding_bug_setup_4e20a0, "57 8b 7c 24 0c 83 ff 01");
+
+// Pulsierender (cos) oder zufälliger Wert aus Zeitzähler +0x220 (Rückstellung bei +0x21c == 0 nach g_float_55c358),
+// begrenzt, mal Wert aus Objekt(+0x218)->+0xdc->+0x144, nach Objekt+0x134; Bit 0x2000000 in +0xc. FCOS als x87.
+// FUNCTION: STTA 0x4e5470
+__declspec(naked) void __cdecl pulse_field134_by_cos_4e5470(void* p) {
+    __asm {
+        push esi
+        mov esi,dword ptr [esp + 0x8]
+        mov eax,dword ptr [esi + 0x218]
+        test eax,eax
+        jz L_end
+        mov eax,0x533f10
+        call eax
+        fadd dword ptr [esi + 0x220]
+        fstp dword ptr [esp + 0x8]
+        mov eax,dword ptr [esp + 0x8]
+        mov dword ptr [esi + 0x220],eax
+        mov eax,dword ptr [esi + 0x21c]
+        test eax,eax
+        jz L_timer
+        mov eax,0x54e0bf
+        call eax
+        mov dword ptr [esp + 0x8],eax
+        fild dword ptr [esp + 0x8]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c5b8]
+        jmp L_clamp
+    L_timer:
+        fld dword ptr [esp + 0x8]
+        fcomp dword ptr ds:[0x55c358]
+        fnstsw ax
+        test ah,0x41
+        jnz L_cos
+        fld dword ptr [esp + 0x8]
+        fsub dword ptr ds:[0x55c358]
+        fstp dword ptr [esi + 0x220]
+    L_cos:
+        fld dword ptr [esi + 0x220]
+        fmul dword ptr ds:[0x55c308]
+        fmul dword ptr ds:[0x55c47c]
+        fcos
+        fadd dword ptr ds:[0x55c30c]
+        fmul dword ptr ds:[0x55c320]
+        fsubr dword ptr ds:[0x55c5b8]
+    L_clamp:
+        fcom dword ptr ds:[0x55c5b8]
+        fnstsw ax
+        test ah,0x41
+        jnz L_lower
+        fstp st(0)
+        fld dword ptr ds:[0x55c5b8]
+    L_lower:
+        mov eax,dword ptr [esi + 0x21c]
+        test eax,eax
+        jz L_lower_timer
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah,0x1
+        jz L_store
+        fstp st(0)
+        fld dword ptr ds:[0x55c324]
+        jmp L_store
+    L_lower_timer:
+        fcom dword ptr ds:[0x55c418]
+        fnstsw ax
+        test ah,0x1
+        jz L_store
+        fstp st(0)
+        fld dword ptr ds:[0x55c418]
+    L_store:
+        mov eax,dword ptr [esi + 0x218]
+        mov ecx,dword ptr [eax + 0xdc]
+        fmul dword ptr [ecx + 0x144]
+        fstp dword ptr [eax + 0x134]
+        mov esi,dword ptr [esi + 0x218]
+        or dword ptr [esi + 0xc],0x2000000
+    L_end:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4e5470, pulse_field134_by_cos_4e5470, "56 8b 74 24 08 8b 86 18 02 00 00");
