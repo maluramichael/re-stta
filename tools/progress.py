@@ -6,8 +6,10 @@ Liest src/re/game/*.cpp:
 - name = re::global<...>(0xADR)        benanntes Global
 und vergleicht mit progress/<stand>-<modul>-functions.csv (ghidra/inventory.py).
 
-Schreibt symbols/<stand>-StarshipTroopers-code.txt (Namen aus dem Code, Format wie symbols/) und
-docs/fortschritt.md. Mit --check nur prüfen (Exitcode 1 bei Widersprüchen), nichts schreiben.
+Schreibt symbols/<stand>-StarshipTroopers-code.txt (Namen aus dem Code, Format wie symbols/),
+docs/fortschritt.md, den Verlauf progress/verlauf.csv (neue Zeile nur bei geänderten Zahlen), die Kurve
+docs/fortschritt.svg und den Statusblock der README. Mit --check nur prüfen (Exitcode 1 bei Widersprüchen),
+nichts schreiben. Der pre-push-Hook (.githooks/pre-push) lässt keinen Push mit veraltetem Stand durch.
 
 Aufruf: uv run --no-project python -I tools/progress.py [--check]
 """
@@ -19,6 +21,7 @@ import csv
 import re
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -185,8 +188,60 @@ Stand `{args.stand}`, Modul `StarshipTroopers.exe`. Grundlage: `progress/{args.s
 {rows}
 """
     (REPO / "docs" / "fortschritt.md").write_text(doc, encoding="utf-8", newline="\n")
-    print(f"geschrieben: {sym.relative_to(REPO)}, docs/fortschritt.md")
+    write_status(len(done), total_n, done_b, total_b, len(d3d_own), d3d_exports)
+    print(f"geschrieben: {sym.relative_to(REPO)}, docs/fortschritt.md, progress/verlauf.csv, docs/fortschritt.svg, README.md")
     return 1 if problems else 0
+
+
+VERLAUF_KOPF = "zeit,funktionen,funktionen_gesamt,byte,byte_gesamt,d3d_exporte,d3d_exporte_gesamt"
+
+
+def write_status(n: int, n_total: int, b: int, b_total: int, d3d: int, d3d_total: int) -> None:
+    """Verlauf fortschreiben (nur bei geänderten Zahlen), Kurve zeichnen, Statusblock der README ersetzen."""
+    path = REPO / "progress" / "verlauf.csv"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else [VERLAUF_KOPF]
+    werte = f"{n},{n_total},{b},{b_total},{d3d},{d3d_total}"
+    if lines[-1].split(",", 1)[1] != werte:
+        lines.append(f"{datetime.now().astimezone().isoformat(timespec='minutes')},{werte}")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    rows = [r.split(",") for r in lines[1:]]
+    (REPO / "docs" / "fortschritt.svg").write_text(svg(rows), encoding="utf-8", newline="\n")
+
+    block = (  # README ist englisch (GitHub)
+        f"**Rebuilt: {n} of {n_total} functions ({pct(n, n_total)}), {b} of {b_total} bytes ({pct(b, b_total)}). "
+        f"D3D.dll: {d3d} of {d3d_total} exports.** As of {rows[-1][0][:16].replace('T', ' ')}, "
+        f"history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.\n\n![Progress](docs/fortschritt.svg)"
+    )
+    readme = REPO / "README.md"
+    text = re.sub(r"(<!-- status:start -->\n).*?(<!-- status:end -->)", lambda m: m[1] + block + "\n" + m[2],
+                  readme.read_text(encoding="utf-8"), flags=re.S)
+    readme.write_text(text, encoding="utf-8", newline="\n")
+
+
+def svg(rows: list[list[str]]) -> str:
+    """Anteil nachgebauter Funktionen und Byte über die Zeit, y-Achse 0 bis 100 %."""
+    w, h, l, r, t, u = 720, 260, 44, 16, 16, 28
+    ts = [datetime.fromisoformat(x[0]).timestamp() for x in rows]
+    t0, t1 = ts[0], max(ts[-1], ts[0] + 1)
+    px = lambda s: l + (s - t0) / (t1 - t0) * (w - l - r)
+    py = lambda p: t + (100 - p) / 100 * (h - t - u)
+
+    def line(i: int, color: str) -> str:
+        pts = " ".join(f"{px(s):.1f},{py(100 * int(x[i]) / int(x[i + 1])):.1f}" for s, x in zip(ts, rows))
+        return f'<polyline fill="none" stroke="{color}" stroke-width="2" points="{pts}"/>'
+
+    grid = "".join(
+        f'<line x1="{l}" x2="{w - r}" y1="{py(p)}" y2="{py(p)}" stroke="#ddd"/>'
+        f'<text x="{l - 6}" y="{py(p) + 4}" text-anchor="end">{p} %</text>'
+        for p in (0, 25, 50, 75, 100)
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" font-family="sans-serif" font-size="11" fill="#555">'
+        f'<rect width="{w}" height="{h}" fill="#fff"/>{grid}{line(1, "#2a6fdb")}{line(3, "#e07b00")}'
+        f'<text x="{l}" y="{h - 8}">{rows[0][0][:10]}</text><text x="{w - r}" y="{h - 8}" text-anchor="end">{rows[-1][0][:10]}</text>'
+        f'<text x="{l + 120}" y="{h - 8}" fill="#2a6fdb">functions</text><text x="{l + 200}" y="{h - 8}" fill="#e07b00">bytes</text>'
+        "</svg>\n"
+    )
 
 
 if __name__ == "__main__":

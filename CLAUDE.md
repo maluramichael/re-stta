@@ -61,7 +61,7 @@ pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nac
 2. Lesen: `uv run --no-project python -I ghidra/dump.py callees:0xADRESSE` (Disassembly, Decompilat, Aufrufer, Callees; Ausgabe auch in `work/dump.txt`). Strings im `.data` per Disassembly-Kommentar oder Ghidra.
 3. Schreiben in `src/re/game/<subsystem>.cpp`: `// FUNCTION: STTA 0xADRESSE`, Funktion mit identischer Aufrufkonvention, `RE_HOOK(0xADRESSE, name, "erste 6 bis 12 Bytes")`. Originale Helfer als `auto* const name = re::orig<Signatur>(0x...)`, Globals als `T& g_name = re::global<T>(0x...)`, damit `tools/progress.py` die Namen findet.
 4. Prüfen: Build, `re_tests`, `tools/run.ps1` (Log: "ersetzt", Spiel kommt bis zum betroffenen Bildschirm), Gegenprobe mit `-Off <name>`. Reine Rechenlogik in einen Header und in `tests/tests.cpp` testen.
-5. Abschließen: `uv run --no-project python -I tools/progress.py` (schreibt `symbols/...-code.txt` und `docs/fortschritt.md`, meldet Widersprüche), `ghidra/import_binary.py --symbols-only`, `ghidra/inventory.py`, Subsystem-Doku in `docs/<subsystem>.md` ergänzen, committen.
+5. Abschließen: `uv run --no-project python -I tools/progress.py` (schreibt `symbols/...-code.txt`, `docs/fortschritt.md`, Verlauf, Kurve und README-Status, meldet Widersprüche), `ghidra/import_binary.py --symbols-only`, `ghidra/inventory.py`, Subsystem-Doku in `docs/<subsystem>.md` ergänzen, committen.
 
 ## Symbolformat
 
@@ -78,7 +78,9 @@ Befund beim ersten Export: Die sechs Projekte des Community-Patches enthalten ke
 
 ## Regeln
 
-- Privates Repo auf dem Server (`git@server:maluramichael/re-stta.git`), Basisbranch `master`, direkt darauf arbeiten. Nur eigene Dateien per Pfad committen (`git add <pfade>`, nie `-A` oder `.`). Pushen zum Server ist die Auslieferung, ein Deploy gibt es nicht.
+- Repo auf dem Server (`git@server:maluramichael/re-stta.git`) und öffentlich auf GitHub (`github.com/maluramichael/re-stta`, seit 29.11.2026). `origin` hat beide als Push-URL, ein `git push` geht in beide (neuer Klon: `git remote set-url --add --push origin git@server:maluramichael/re-stta.git` und dasselbe mit `https://github.com/maluramichael/re-stta.git`). Basisbranch `master`, direkt darauf arbeiten. Nur eigene Dateien per Pfad committen (`git add <pfade>`, nie `-A` oder `.`). Pushen ist die Auslieferung, ein Deploy gibt es nicht. Öffentlich heißt: nichts einchecken, was nicht jeder sehen darf, Spieltexte nur als kurze Belege.
+- Fortschritt bei jedem Push: `tools/progress.py` schreibt `progress/verlauf.csv`, `docs/fortschritt.svg` und den Statusblock der README. Der Hook `.githooks/pre-push` lässt einen Push mit veraltetem Stand nicht durch (einschalten je Klon: `git config core.hooksPath .githooks`). Meldet er "Fortschritt veraltet": die genannten Dateien committen, erneut pushen.
+- README englisch (GitHub), alles andere in `docs/` bleibt deutsch.
 - Nie einchecken: Spieldateien, Exes, DLLs, Speicherabbilder, Ghidra-Projektordner (`*.gpr`, `*.rep`), Zugangsdaten. `.gitignore` deckt das ab, vor jedem Commit `git status` prüfen.
 - Fremden Code nur lesen, nichts kopieren. Belegt und vermutet immer trennen; nur Belegtes kommt in `symbols/`.
 - Andere Repos nur lesen. In `stta-community-patch` arbeiten andere Sessions: dort nichts ändern, die Ghidra-Projekte in `work/ghidra/` nur mit `-readOnly` öffnen.
