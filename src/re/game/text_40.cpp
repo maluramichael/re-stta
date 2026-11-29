@@ -4,8 +4,10 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstring>
 
 namespace {
+int& global_5d2224 = re::global<int>(0x5d2224);
 template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
@@ -258,7 +260,7 @@ RE_HOOK(0x4041a0, input_dispatch_1014_4041a0, "83 ec 10 8b 4c 24 14 8b 54 24 18"
 // Nachricht 0x814 an das Objekt in 0x5d2224; bei Antwort oder flag != 0 wird es vergessen. Ergebnis 1, wenn nichts offen ist.
 // FUNCTION: STTA 0x404300
 int __cdecl message_deliver_814_404300(int flag) {
-    int& g = re::global<int>(0x5d2224);
+    int& g = global_5d2224;
     int p = g;
     if (!p) return 1;
     int r = message_deliver(at<int>(as_ptr(p), 0xc), at<int>(as_ptr(p), 0x68), 0x814, p, flag);
@@ -416,3 +418,614 @@ int __cdecl obj_reset_407a80(void* p) {
     return 1;
 }
 RE_HOOK(0x407a80, obj_reset_407a80, "56 8b 74 24 08 8b 46 10 85 c0");
+
+namespace {
+auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
+auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0);
+auto* const renderer_table = re::orig<uint8_t* __cdecl()>(0x402460);
+auto* const display_get = re::orig<int __cdecl()>(0x402450);
+auto* const global_5b7e94_get = re::orig<int __cdecl()>(0x4f0000);
+auto* const list_push_back = re::orig<int __cdecl(void*, void*)>(0x53c0e0);
+using TimeGetFn = DWORD(WINAPI*)();
+TimeGetFn& time_get_55c230 = re::global<TimeGetFn>(0x55c230);  // IAT-Eintrag timeGetTime
+const float& g_float_55c2f0 = re::global<const float>(0x55c2f0);
+int& g_560788 = re::global<int>(0x560788);
+int& g_560790 = re::global<int>(0x560790);
+int& g_560794 = re::global<int>(0x560794);
+int& g_560798 = re::global<int>(0x560798);
+const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+uint8_t* bytes_at(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+}  // namespace
+
+// Terrain vorladen: Meldungen ins Log, Texturen über Eintrag +0x90 der Renderer-Tabelle laden, Dauer in Sekunden.
+// FUNCTION: STTA 0x4024e0
+int __cdecl terrain_precache_4024e0(const char* name) {
+    bt_log(str_at(0x560768));
+    const DWORD t0 = time_get_55c230();
+    const char* path = va_format(str_at(0x560754), name);
+    bt_log(str_at(0x560738), path);
+    uint8_t* table = renderer_table();
+    const int display = display_get();
+    const int cached = reinterpret_cast<int(__cdecl*)(int, const char*, int)>(at<void*>(table, 0x90))(display, path, 0);
+    bt_log(str_at(0x560720), cached);
+    const DWORD t1 = time_get_55c230();
+    bt_log(str_at(0x5606ec), static_cast<double>(static_cast<int64_t>(static_cast<uint32_t>(t1 - t0))) *
+                                 static_cast<double>(g_float_55c2f0));
+    return 1;
+}
+RE_HOOK(0x4024e0, terrain_precache_4024e0, "83 ec 08 53 55 56 57 68 68 07 56 00");
+
+// Terrain-LOD setzen (0, 2, sonst 1): Vorgabe aus Renderer-Eintrag +0x78 holen, Feld +0x54 je nach Stufe füllen,
+// über Eintrag +0x74 zurückgeben. Rückgabe: alter Wert.
+// FUNCTION: STTA 0x403070
+int __cdecl terrain_lod_set_403070(int mode) {
+    bt_log(str_at(0x560948), mode);
+    const int old = g_560788;
+    const int handle = global_5b7e94_get();
+    const int display = display_get();
+    uint8_t* table = renderer_table();
+    if (display != 0 && table != nullptr && handle != 0) {
+        g_560788 = mode;
+        uint32_t desc[24] = {};
+        reinterpret_cast<void(__cdecl*)(uint32_t*)>(at<void*>(table, 0x78))(desc);
+        desc[0] = 0x402000;
+        desc[21] = static_cast<uint32_t>(mode == 0 ? g_560790 : (mode == 2 ? g_560798 : g_560794));
+        reinterpret_cast<void(__cdecl*)(int, uint32_t*)>(at<void*>(table, 0x74))(handle, desc);
+    }
+    return old;
+}
+RE_HOOK(0x403070, terrain_lod_set_403070, "83 ec 60 53 55 56 57 8b 7c 24 74");
+
+// Pfad anhängen: erst der String bei 0x5604e8 an das Ziel (zweites Stapelargument), dann der String in EDX,
+// außer er ist genau ".". EDX ist ein Registerargument, das erste Stapelargument bleibt unbenutzt. Rückgabe 1.
+// FUNCTION: STTA 0x4038fc
+__declspec(naked) int __cdecl path_append_4038fc(int, char* dest) {
+    __asm {
+        push ebx
+        push ebp
+        push esi
+        push edi
+        mov edi, 0x5604e8
+        or ecx, 0xffffffff
+        xor eax, eax
+        mov ebx, [esp + 0x18]
+        repne scasb
+        not ecx
+        sub edi, ecx
+        mov esi, edi
+        mov ebp, ecx
+        mov edi, ebx
+        or ecx, 0xffffffff
+        repne scasb
+        mov ecx, ebp
+        dec edi
+        shr ecx, 2
+        rep movsd
+        mov ecx, ebp
+        and ecx, 3
+        rep movsb
+        cmp byte ptr [edx], 0x2e
+        jnz Lcopy
+        mov al, [edx + 1]
+        test al, al
+        jz Ldone
+    Lcopy:
+        mov edi, edx
+        or ecx, 0xffffffff
+        xor eax, eax
+        repne scasb
+        not ecx
+        sub edi, ecx
+        mov esi, edi
+        mov edx, ecx
+        mov edi, ebx
+        or ecx, 0xffffffff
+        repne scasb
+        mov ecx, edx
+        dec edi
+        shr ecx, 2
+        rep movsd
+        mov ecx, edx
+        and ecx, 3
+        rep movsb
+    Ldone:
+        pop edi
+        pop esi
+        pop ebp
+        mov eax, 1
+        pop ebx
+        ret
+    }
+}
+RE_HOOK(0x4038fc, path_append_4038fc, "53 55 56 57 bf e8 04 56 00 83 c9 ff");
+
+// Knoten (0x60 Byte) am Ende der Liste anlegen: +8 Liste, +0xc Name, +0x4c/+0x50 Werte, +0x54 Unterliste, Zähler +8 der Liste.
+// FUNCTION: STTA 0x404cd0
+void* __cdecl list_node_create_404cd0(void* list, const char* name, int a, int b) {
+    void* n = heap_alloc_zero(g_main_heap, 0x60);
+    if (!n) return nullptr;
+    list_init(n);
+    list_push_back(list, n);
+    at<void*>(n, 8) = list;
+    std::memcpy(bytes_at(n, 0xc), name, std::strlen(name) + 1);
+    at<int>(n, 0x5c) = 0;
+    at<int>(n, 0x4c) = a;
+    at<int>(n, 0x50) = b;
+    at<int>(list, 8) += 1;
+    list_init(bytes_at(n, 0x54));
+    return n;
+}
+RE_HOOK(0x404cd0, list_node_create_404cd0, "a1 3c 9d 86 00 53 6a 60 50");
+
+// Unterknoten (0x6c Byte) an die Unterliste +0x54 des Elternknotens anhängen, Name (64 Zeichen) kopieren, Zähler +0x5c erhöhen.
+// FUNCTION: STTA 0x404d60
+void* __cdecl list_subnode_create_404d60(void* parent, const char* name, int a, int b, int c, int d) {
+    void* n = heap_alloc_zero(g_main_heap, 0x6c);
+    if (!n) return nullptr;
+    list_push_back(bytes_at(parent, 0x54), n);
+    at<int>(n, 0x10) = b;
+    at<int>(n, 0x14) = c;
+    at<int>(n, 0xc) = a;
+    at<int>(n, 8) = 0;
+    at<int>(n, 0x18) = d;
+    at<int>(n, 0x1c) = 0;
+    strncpy_crt(reinterpret_cast<char*>(bytes_at(n, 0x20)), name, 0x40);
+    at<int>(parent, 0x5c) += 1;
+    return n;
+}
+RE_HOOK(0x404d60, list_subnode_create_404d60, "a1 3c 9d 86 00 56 6a 6c 50");
+
+// Alle Knoten der Liste: Rechteck aus Mitte (+0x20/+0x24 plus Versatz des Elternobjekts +0x1c) und Halbgrößen
+// (+0x28/+0x2c mal Konstante) berechnen, dazu zwei Gleitkomma-Versätze als Argumente. x87 bitgleich.
+// FUNCTION: STTA 0x405600
+__declspec(naked) int __cdecl rect_update_all_405600(void* list, float dx, float dy) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        push esi
+        mov eax, 0x53c140
+        call eax
+        add esp, 4
+        test eax, eax
+        jz Lend
+    Lloop:
+        mov ecx, [eax + 8]
+        push eax
+        push esi
+        fild dword ptr [ecx + 0x28]
+        mov edx, [ecx + 0x1c]
+        fmul dword ptr ds:[0x55c308]
+        fild dword ptr [ecx + 0x2c]
+        fmul dword ptr ds:[0x55c308]
+        fild dword ptr [ecx + 0x20]
+        fadd dword ptr [edx + 0x10]
+        fadd st(0), st(2)
+        fadd dword ptr [esp + 0x14]
+        fstp dword ptr [ecx + 0x40]
+        fild dword ptr [ecx + 0x24]
+        fadd dword ptr [edx + 0x14]
+        fadd st(0), st(1)
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [ecx + 0x44]
+        fld st(0)
+        fchs
+        fstp dword ptr [ecx + 0x34]
+        fld st(1)
+        fchs
+        fstp dword ptr [ecx + 0x30]
+        fstp dword ptr [ecx + 0x3c]
+        fstp dword ptr [ecx + 0x38]
+        mov eax, 0x53bf90
+        call eax
+        add esp, 8
+        test eax, eax
+        jnz Lloop
+    Lend:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x405600, rect_update_all_405600, "56 8b 74 24 08 56 e8 35 6b 13 00");
+
+// Objekt einmalig initialisieren (nicht, wenn +0 schon 1): Felder setzen, 0x200 Byte Tabelle (16 Einträge je 0x20 Byte)
+// anlegen und die Listen in den Einträgen (+4) löschen. Rückgabe 1, 0 bei Fehlschlag oder wenn schon initialisiert.
+// FUNCTION: STTA 0x407f40
+int __cdecl obj_init_table_407f40(void* obj, int* src) {
+    if (at<int>(obj, 0) == 1) return 0;
+    at<int>(obj, 0x24) = 1;
+    at<int>(obj, 0x20) = 0x3f800000;
+    at<int>(obj, 4) = 0;
+    at<int>(obj, 8) = src[0];
+    at<int>(obj, 0x30) = src[1];
+    at<int>(obj, 0x34) = 0;
+    if (at<int>(obj, 0x2c) == 0) {
+        void* t = heap_alloc_zero(g_main_heap, 0x200);
+        at<void*>(obj, 0x2c) = t;
+        if (!t) return 0;
+    }
+    uint32_t i = 0;
+    do {
+        void* table = at<void*>(obj, 0x2c);
+        at<int>(table, i) = 0;
+        const int list = at<int>(at<void*>(obj, 0x2c), i + 4);
+        if (list) list_delete_safe(list);
+        at<int>(at<void*>(obj, 0x2c), i + 4) = 0;
+        i += 0x20;
+    } while (i < 0x200);
+    at<int>(obj, 0) = 1;
+    return 1;
+}
+RE_HOOK(0x407f40, obj_init_table_407f40, "53 56 8b 74 24 0c 83 3e 01");
+
+// Tabelle (+0x1c, +0x18 Einträge je 0x28 Byte): Listen in den Einträgen (+0x24) löschen, Tabelle freigeben.
+// FUNCTION: STTA 0x409850
+int __cdecl obj_free_table_409850(void* obj) {
+    if (at<int>(obj, 0x1c) == 0) return 1;
+    uint32_t i = 0;
+    if (at<uint32_t>(obj, 0x18) != 0) {
+        uint32_t off = 0;
+        do {
+            const int list = at<int>(at<void*>(obj, 0x1c), off + 0x24);
+            if (list) {
+                list_delete_safe(list);
+                at<int>(at<void*>(obj, 0x1c), off + 0x24) = 0;
+            }
+            ++i;
+            off += 0x28;
+        } while (i < at<uint32_t>(obj, 0x18));
+    }
+    heap_free(at<void*>(obj, 0x1c));
+    at<int>(obj, 0x1c) = 0;
+    return 1;
+}
+RE_HOOK(0x409850, obj_free_table_409850, "56 8b 74 24 08 8b 46 1c 85 c0");
+
+// ---- Paket w8_0: kleine Funktionen bis 250 Byte im Bereich 0x40xxxx ----
+namespace {
+auto* const driver_unload = re::orig<int __cdecl(int)>(0x531b50);
+auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
+auto* const input_device_find_by_mask_5337b0 = re::orig<int __cdecl(int, int)>(0x5337b0);
+auto* const field488_set_533530 = re::orig<int __cdecl(int)>(0x533530);
+auto* const node_reparent_537f10 = re::orig<int __cdecl(int, int)>(0x537f10);
+auto* const list_last_or_dispatch_12a_49ae40 = re::orig<int __cdecl(int)>(0x49ae40);
+auto* const entry_pop_last_49afd0 = re::orig<int __cdecl(int)>(0x49afd0);
+auto* const list_remove = re::orig<int __cdecl(void*)>(0x53c030);
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+auto* const dispatch_113_49ade0 = re::orig<int __cdecl(int, int)>(0x49ade0);
+auto* const table_560990_entry = re::orig<void* __cdecl(int)>(0x403600);
+int& global_5d222c = re::global<int>(0x5d222c);
+const float& g_float_55c35c = re::global<const float>(0x55c35c);
+}  // namespace
+
+int __cdecl locale_find_by_ext(const char* ext);  // locale.cpp
+
+// FUNCTION: STTA 0x4014d0
+int __cdecl driver_unload_4014d0(int a) { return driver_unload(a); }
+RE_HOOK(0x4014d0, driver_unload_4014d0, "8b 44 24 04 50");
+
+// FUNCTION: STTA 0x4041f0
+int __cdecl input_dispatch_1014_zero_4041f0() { return input_dispatch_1014_4041a0(0, 0, 0, 0, 0); }
+RE_HOOK(0x4041f0, input_dispatch_1014_zero_4041f0, "6a 00 6a 00 6a 00 6a 00 6a 00");
+
+// FUNCTION: STTA 0x405590
+int __cdecl find_next_by_key_405590(int a, int b) { return list_58_find_next_by_key_539f20(a, 0, b); }
+RE_HOOK(0x405590, find_next_by_key_405590, "8b 44 24 08 8b 4c 24 04 50 6a 00");
+
+// Wie 0x4041a0 mit d = 1 und einem Block {?, d, e} als Gerät (das erste Feld bleibt im Original unbelegt).
+// FUNCTION: STTA 0x404210
+int __cdecl input_dispatch_1014_p4_404210(int a, int b, int c, int d, int e) {
+    int dev[3] = {0, d, e};
+    return input_dispatch_1014_4041a0(a, b, c, 1, reinterpret_cast<int>(dev));
+}
+RE_HOOK(0x404210, input_dispatch_1014_p4_404210, "83 ec 0c 8b 44 24 1c 8b 4c 24 20");
+
+// FUNCTION: STTA 0x401ad0
+int __cdecl field488_set_from_flag_401ad0(int a) {
+    return field488_set_533530(input_device_find_by_mask_5337b0(2, a == 1 ? 0x401a90 : 0));
+}
+RE_HOOK(0x401ad0, field488_set_from_flag_401ad0, "83 7c 24 04 01 75 19 68 90 1a 40 00");
+
+// Für jeden Knoten der Liste obj_set_flag4_4056e0(Knoten +8, flag).
+// FUNCTION: STTA 0x4056a0
+int __cdecl obj_set_flag4_list_4056a0(void* list, int flag) {
+    for (void* n = list_first(list); n; n = list_next(list, n)) obj_set_flag4_4056e0(at<void*>(n, 8), flag);
+    return 0;
+}
+RE_HOOK(0x4056a0, obj_set_flag4_list_4056a0, "56 57 8b 7c 24 0c 57");
+
+// Tabelle aus Einträgen zu 12 Byte {Ergebnis, Index, Schlüssel}: Ergebnis = list_58_find_next_by_key(src[+0xc][Index], 0, Schlüssel).
+// FUNCTION: STTA 0x4037b0
+int __cdecl table_resolve_4037b0(void* base, void* src, int count) {
+    int r = 0;
+    if (count > 0) {
+        int* e = reinterpret_cast<int*>(static_cast<uint8_t*>(base) + 4);
+        do {
+            r = list_58_find_next_by_key_539f20(at<int*>(src, 0xc)[e[0]], 0, e[1]);
+            e[-1] = r;
+            e += 3;
+        } while (--count);
+    }
+    return r;
+}
+RE_HOOK(0x4037b0, table_resolve_4037b0, "57 8b 7c 24 10 85 ff 7e 2f");
+
+// Für jeden Knoten der Liste node_reparent_537f10(Knoten +8 -> +0xc, b).
+// FUNCTION: STTA 0x405710
+int __cdecl node_reparent_list_405710(void* list, int b) {
+    for (void* n = list_first(list); n; n = list_next(list, n)) node_reparent_537f10(at<int>(at<void*>(n, 8), 0xc), b);
+    return 0;
+}
+RE_HOOK(0x405710, node_reparent_list_405710, "56 57 8b 7c 24 0c 57");
+
+// FUNCTION: STTA 0x405820
+int __cdecl input_dispatch_826_405820(int a, int b, int c, int d) {
+    input_dispatch_825_405800(a, b, as_ptr(c));
+    int target = at<int>(at<void*>(as_ptr(d), 0xc), 0x14);
+    return target ? input_dispatch(target, 0x826, as_ptr(c), as_ptr(d)) : 0;
+}
+RE_HOOK(0x405820, input_dispatch_826_405820, "8b 44 24 08 8b 4c 24 04 56");
+
+// FUNCTION: STTA 0x40dec0
+int __cdecl obj_reset_if_state_40dec0(void* p) {
+    int n = list_last_or_dispatch_12a_49ae40(at<int>(p, 0x26c));
+    if (n && at<int>(as_ptr(n), 8) == 0xf && at<int>(as_ptr(n), 0x14) == 1) {
+        at<int>(p, 0x7c) = 0;
+        at<int>(p, 0x1bc) = 0;
+        return entry_pop_last_49afd0(at<int>(p, 0x26c));
+    }
+    return n;
+}
+RE_HOOK(0x40dec0, obj_reset_if_state_40dec0, "56 8b 74 24 08 8b 86 6c 02 00 00");
+
+// Merkt p in 0x5d2224 und schickt 0x813, wenn das vorige Objekt dort losgelassen werden konnte (404300). Das letzte
+// Argument der Nachricht ist im Original ein Stapelrest, hier 0.
+// FUNCTION: STTA 0x404360
+int __cdecl message_813_if_changed_404360(int p) {
+    if (global_5d2224 == p) return p;
+    if (message_deliver_814_404300(0) == 0) return 0;
+    global_5d2224 = p;
+    return message_deliver(at<int>(as_ptr(p), 0xc), at<int>(as_ptr(p), 0x68), 0x813, p, 0);
+}
+RE_HOOK(0x404360, message_813_if_changed_404360, "a1 24 22 5d 00 83 ec 0c 56");
+
+// Nachricht 0x124 mit "Computer" an das Ziel aus global_5b7ec4_get, mit der Antwort (+8) Block {0x23, Wert, ..., 1} per 0x49ade0.
+// FUNCTION: STTA 0x4080a0
+int __cdecl dispatch_computer_23_4080a0() {
+    int d = input_dispatch(global_5b7ec4_get(), 0x124, as_ptr(0x56107c), nullptr);
+    int msg[16] = {};
+    msg[0] = 0x23;
+    msg[1] = at<int>(as_ptr(d), 8);
+    msg[10] = 1;
+    return dispatch_113_49ade0(reinterpret_cast<int>(msg), 0);
+}
+RE_HOOK(0x4080a0, dispatch_computer_23_4080a0, "83 ec 40 57 6a 00 68 7c 10 56 00");
+
+// Knoten samt Unterknoten (Liste +0x54) freigeben, Referenzzähler an +0x68 herunterzählen.
+// FUNCTION: STTA 0x404b50
+int __cdecl node_destroy_404b50(int p) {
+    if (!p) return 0;
+    if (p == global_5d2224) message_deliver_814_404300(1);
+    if (p == global_5d222c) global_5d222c = 0;
+    void* list = static_cast<uint8_t*>(as_ptr(p)) + 0x54;
+    while (void* n = list_first(list)) node_destroy_404b50(reinterpret_cast<int>(n));
+    list_remove(as_ptr(p));
+    int* rc = at<int*>(as_ptr(p), 0x68);
+    heap_free(as_ptr(p));
+    if (rc && --*rc == 0) {
+        heap_free(as_ptr(rc[2]));
+        heap_free(rc);
+    }
+    return 1;
+}
+RE_HOOK(0x404b50, node_destroy_404b50, "56 8b 74 24 08 33 c0 85 f6");
+
+// FUNCTION: STTA 0x4098c0
+int __cdecl obj_init_from_desc_4098c0(int* a, int* b) {
+    if (b[0] != 0) {
+        if (a[0] == 1) return 0;
+        a[6] = b[0];
+        a[5] = b[3];
+        a[2] = b[4];
+        a[3] = b[5];
+        a[1] = 0;
+        a[4] = b[6];
+        float f;
+        std::memcpy(&f, &a[4], 4);
+        f = f + g_float_55c35c;
+        std::memcpy(&a[4], &f, 4);
+        a[8] = b[2];
+        uint8_t* t = static_cast<uint8_t*>(heap_alloc_zero(g_main_heap, a[6] * 0x28));
+        a[7] = reinterpret_cast<int>(t);
+        if (!t) return 0;
+        for (uint32_t i = 0; i < static_cast<uint32_t>(a[6]); ++i) {
+            *reinterpret_cast<int*>(t + i * 0x28) = 0;
+            *reinterpret_cast<int*>(t + i * 0x28 + 0x24) = 0;
+        }
+        a[0] = 1;
+    }
+    return 1;
+}
+RE_HOOK(0x4098c0, obj_init_from_desc_4098c0, "8b 44 24 08 56 8b 08 85 c9");
+
+// Nachricht 0x35fff an den Handler (Tabelle über +0x50 -> +0x74 -> +8, Slot +0x74) mit Block aus table_560990_entry(1).
+// FUNCTION: STTA 0x404040
+int __cdecl msg_35fff_404040(int a, int b) {
+    uint32_t blk[24] = {};
+    typedef int(__cdecl * HandlerFn)(int, void*);
+    int vt = at<int>(at<void*>(at<void*>(as_ptr(a), 0x50), 0x74), 8);
+    blk[5] = 0x3f800000;
+    blk[6] = 0x3f800000;
+    blk[7] = at<uint32_t>(as_ptr(b), 0x14);
+    blk[8] = at<uint32_t>(as_ptr(b), 0x18);
+    blk[1] = at<uint32_t>(table_560990_entry(1), 0);
+    blk[2] = at<uint32_t>(table_560990_entry(1), 4);
+    blk[3] = at<uint32_t>(table_560990_entry(1), 8);
+    blk[4] = at<uint32_t>(table_560990_entry(1), 0xc);
+    blk[0] = 0x35fff;
+    reinterpret_cast<HandlerFn>(at<void*>(as_ptr(vt), 0x74))(a, blk);
+    return 1;
+}
+RE_HOOK(0x404040, msg_35fff_404040, "83 ec 60 53 56 57 8b 7c 24 70");
+
+// Liest HKLM\software\BTS\Locale\CurrentLocale und gibt das passende Locale zurück (0 bei Fehler).
+// FUNCTION: STTA 0x4019a0
+int __cdecl locale_registry_read_4019a0() {
+    int result = 0;
+    HKEY created = nullptr, opened = nullptr;
+    DWORD disp = 0, type = 0, size = 0;
+    BYTE buf[256];
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, reinterpret_cast<LPCSTR>(0x560054), 0, 0x2001f, &opened) == 0 &&
+        RegCreateKeyExA(opened, reinterpret_cast<LPCSTR>(0x560380), 0, nullptr, 0, 0x2001f, nullptr, &created, &disp) == 0) {
+        size = 0x100;
+        if (RegQueryValueExA(created, reinterpret_cast<LPCSTR>(0x560370), nullptr, &type, buf, &size) == 0)
+            result = locale_find_by_ext(reinterpret_cast<const char*>(buf));
+    }
+    if (created) RegCloseKey(created);
+    created = nullptr;
+    if (opened) RegCloseKey(opened);
+    return result;
+}
+RE_HOOK(0x4019a0, locale_registry_read_4019a0, "81 ec 14 01 00 00 56 8d 44 24 08 57");
+
+// ---- Funktionen bis 300 Byte (Paket w9_11)
+namespace {
+auto* const registry_set_binary_bts_531740 = re::orig<int __cdecl(const char*, const void*, uint32_t)>(0x531740);
+auto* const view_point_to_root_5359a0 = re::orig<int __cdecl(void*, const float*, float*)>(0x5359a0);
+auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
+auto* const global_5b7ee4_get = re::orig<int __cdecl()>(0x4eff80);
+auto* const table_5bb148_int = re::orig<int __cdecl(int)>(0x4febf0);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const fields58_5c_set_538ee0 = re::orig<void* __cdecl(void*, int, int)>(0x538ee0);
+float& g_const_55c32c = re::global<float>(0x55c32c);
+
+struct TableEntry {
+    int w[13];
+};
+auto* const table_entry_set_537960 = re::orig<int __cdecl(TableEntry)>(0x537960);
+
+// Tabelleneintrag (Kennung, Callback, w2, Größe, 0, tail ab Wort 5) über 0x537960 eintragen.
+int table_entry_call(int id, uint32_t callback, int w2, int size, const void* tail, size_t tail_len) {
+    TableEntry e = {};
+    e.w[0] = id;
+    e.w[1] = static_cast<int>(callback);
+    e.w[2] = w2;
+    e.w[3] = size;
+    e.w[4] = 0;
+    if (tail) std::memcpy(&e.w[5], tail, tail_len);
+    return table_entry_set_537960(e);
+}
+const char* game_str(uint32_t addr) { return &re::global<const char>(addr); }
+}  // namespace
+
+// Schreibt 0x3c Byte unter dem Namen "Options" (0x560940) in die Registry.
+// FUNCTION: STTA 0x402f70
+int __cdecl options_registry_save_402f70(const void* data) {
+    return registry_set_binary_bts_531740(game_str(0x560940), data, 0x3c);
+}
+RE_HOOK(0x402f70, options_registry_save_402f70, "8b 44 24 04 6a 3c 50 68 40 09 56 00");
+
+// Punkt b ins Wurzelsystem von a+0x1c bringen (Ursprung a+0x40), danach den Versatz (+0x30, +0x34) addieren.
+// Rückgabe: Ergebnis von view_point_to_root_5359a0.
+// FUNCTION: STTA 0x405500
+int __cdecl view_point_offset_405500(void* a, float* b) {
+    const int r = view_point_to_root_5359a0(at<void*>(a, 0x1c), &at<float>(a, 0x40), b);
+    b[0] = at<float>(a, 0x30) + b[0];
+    b[1] = at<float>(a, 0x34) + b[1];
+    return r;
+}
+RE_HOOK(0x405500, view_point_offset_405500, "56 8b 74 24 0c 57 8b 7c 24 0c");
+
+// Tabelleneintrag 0x3a (Rückruf 0x403b00, 8, 0x34).
+// FUNCTION: STTA 0x403aa0
+int __cdecl table_entry_set_3a_403aa0() { return table_entry_call(0x3a, 0x403b00, 8, 0x34, nullptr, 0) != 0; }
+RE_HOOK(0x403aa0, table_entry_set_3a_403aa0, "83 ec 34 56 57 83 ec 34 33 c0");
+
+// Tabelleneintrag 0xf6 (Rückruf 0x40e190, 4, 4), Byte hinter dem Eintrag aus Global 0x5b188c.
+// FUNCTION: STTA 0x40e130
+int __cdecl table_entry_set_f6_40e130() {
+    return table_entry_call(0xf6, 0x40e190, 4, 4, &re::global<uint8_t>(0x5b188c), 1) != 0;
+}
+RE_HOOK(0x40e130, table_entry_set_f6_40e130, "83 ec 34 56 57 b8 04 00 00 00");
+
+// Meldung 0x1c14 mit +0x2e8 in die Warteschlange, +0x2e8 löschen und die drei Wörter ab +0x2ec nach +0x128 des Objekts
+// +0x270 kopieren. Rückgabe: 0 oder 0x134 (der letzte Stand von EAX im Original).
+// FUNCTION: STTA 0x40e0d0
+int __cdecl message_1c14_flush_40e0d0(void* p) {
+    if (!at<int>(p, 0x2e8)) return 0;
+    message_queue_add_norc_5381f0(global_5b7ee4_get(), 0x1c14, at<int>(p, 0x2e8), 1);
+    at<int>(p, 0x2e8) = 0;
+    void* dst = at<void*>(p, 0x270);
+    if (!dst) return 0;
+    for (uint32_t off = 0x128; off < 0x134; off += 4) at<int>(dst, off) = at<int>(p, 0x2ec + (off - 0x128));
+    return 0x134;
+}
+RE_HOOK(0x40e0d0, message_1c14_flush_40e0d0, "56 8b 74 24 08 8b 86 e8 02 00 00");
+
+// Erzeugt die Sprites light/torchlight/fx_01 (Anzeigeobjekt +0x74 -> +8, Funktion +0x7c) und einen auf 0 gesetzten
+// Eintragsblock (0x20 Byte je Eintrag, Zahl a[1]). 1 bei Erfolg, 0 bei Heap-Fehler.
+// FUNCTION: STTA 0x408520
+int __cdecl sprite_effects_init_408520(void* a, void* b) {
+    at<int>(a, 0) = 0;
+    at<int>(a, 4) = at<int>(b, 8);
+    at<int>(a, 8) = at<int>(b, 0x14);
+    at<int>(a, 0x1c) = 0;
+    struct Sprite {
+        uint32_t name;
+        int slot;
+    };
+    static const Sprite sprites[] = {{0x5610b4, 0x20}, {0x561094, 0x24}, {0x561044, 0x28}};
+    for (const Sprite& s : sprites) {
+        uint8_t* vt = at<uint8_t*>(at<void*>(as_ptr(display_get()), 0x74), 8);
+        reinterpret_cast<void(__cdecl*)(int, const char*, void*, int)>(at<void*>(vt, 0x7c))(display_get(), game_str(s.name),
+                                                                                           &at<int>(a, s.slot), 1);
+    }
+    at<int>(a, 0x30) = at<int>(b, 4);
+    at<int>(a, 0x34) = 0;
+    at<int>(a, 0x2c) = at<int>(b, 0);
+    void* arr = heap_alloc_zero(g_main_heap, at<int>(a, 4) << 5);
+    at<void*>(a, 0x18) = arr;
+    if (!arr) return 0;
+    for (uint32_t i = 0; i < at<uint32_t>(a, 4); ++i) {
+        uint8_t* e = at<uint8_t*>(a, 0x18) + i * 0x20;
+        at<int>(e, 4) = at<int>(b, 0xc);
+        at<int>(e, 0) = at<int>(b, 0x10);
+        at<int>(e, 0x14) = 0;
+        at<int>(e, 0x18) = 0;
+        at<int>(e, 0x1c) = 0;
+    }
+    return 1;
+}
+RE_HOOK(0x408520, sprite_effects_init_408520, "53 55 56 8b 74 24 10 57 8b 7c 24 18");
+
+// Je nach +0xd4 die Werte +0x6c/+0x70 des Objekts +0xc4 (negiert, wenn +0xd4 == 0) nach +0x1d0/+0x1d4 und +-0x3e99999a
+// nach +0x1d8, dann einen Eintrag (Typ 0xe, Position des Objekts, z + 0x55c32c) in die Liste über 0x538f00 und den
+// Rückruf 0x40a150 setzen. Rückgabe: Ergebnis des letzten Aufrufs.
+// FUNCTION: STTA 0x40a050
+void* __cdecl effect_spawn_40a050(void* p) {
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    if (at<int>(p, 0xd4) != 0) {
+        at<int>(p, 0x1d0) = at<int>(at<void*>(obj, 0xc4), 0x6c);
+        at<int>(p, 0x1d4) = at<int>(at<void*>(obj, 0xc4), 0x70);
+        at<uint32_t>(p, 0x1d8) = 0x3e99999a;
+    } else {
+        at<float>(p, 0x1d0) = -at<float>(at<void*>(obj, 0xc4), 0x6c);
+        at<float>(p, 0x1d4) = -at<float>(at<void*>(obj, 0xc4), 0x70);
+        at<uint32_t>(p, 0x1d8) = 0xbe99999a;
+    }
+    float loc[7];
+    loc[0] = at<float>(obj, 0x20);
+    loc[1] = at<float>(obj, 0x24);
+    loc[2] = at<float>(obj, 0x28) + g_const_55c32c;
+    loc[3] = 0;
+    loc[4] = 0;
+    loc[5] = 0;
+    loc[6] = 1.0f;
+    const int id = table_5bb148_int(0xe);
+    void* e = list_d0_add_entry_538f00(global_5b7f14_get(), id, reinterpret_cast<const int*>(loc), 0x3d4ccccd, 0x3d4ccccd,
+                                       0x3f800000, nullptr, 0x80a88);
+    if (!e) return nullptr;
+    return fields58_5c_set_538ee0(e, 0x40a150, at<int>(at<void*>(p, 0), 0x10));
+}
+RE_HOOK(0x40a050, effect_spawn_40a050, "83 ec 1c 56 8b 74 24 24");

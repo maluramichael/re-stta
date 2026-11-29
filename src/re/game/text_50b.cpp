@@ -1,0 +1,226 @@
+// Nachbauten aus dem Adressbereich 0x508000 bis 0x50ffff (zweite Hälfte von Block 0x50, die erste steht in text_50.cpp),
+// Beleg ghidra/dump.py <adresse>.
+#include "re.h"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <cstring>
+
+namespace {
+auto* const table_entry_set_537960 =
+    re::orig<int __cdecl(int, int, int, int, int, int, int, int, int, int, int, int, int)>(0x537960);
+auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_release_492030 = re::orig<void __cdecl(void* n)>(0x492030);
+auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
+auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
+auto* const send_11b_49adc0 = re::orig<uint8_t* __cdecl()>(0x49adc0);
+auto* const list_first = re::orig<uint8_t* __cdecl(void* list)>(0x53c140);
+auto* const list_next = re::orig<uint8_t* __cdecl(void* list, uint8_t* node)>(0x53bf90);
+auto* const table70_contains_50fda0 = re::orig<int __cdecl(void* p, int v)>(0x50fda0);
+
+template <class T = int>
+T& at(void* p, int offset) {
+    return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
+}
+
+// Die Registrierfunktionen unten bauen je einen Eintrag aus 13 Wörtern auf dem Stapel (Index, Callback, 4 oder 8, Größe, 0,
+// dann ab Wort 5 der Name aus dem .data, len Byte) und übergeben ihn per Wert an table_entry_set_537960. 1, wenn das gelang.
+// Die nicht belegten Wörter sind im Original Stapelinhalt, hier Null.
+int register_table_entry(int id, int callback, int kind, int size, uint32_t name_addr, int name_len) {
+    int a[13] = {id, callback, kind, size, 0};
+    memcpy(&a[5], reinterpret_cast<const void*>(name_addr), name_len);
+    return table_entry_set_537960(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12]) != 0;
+}
+}  // namespace
+
+// Gibt den Knoten in Slot idx (ab +0x3c) frei und setzt den Slot auf 0. Ist danach der andere Slot leer, wird +0x74 gelöscht.
+// Rückgabe: 1, wenn idx 0 ist.
+// FUNCTION: STTA 0x50f670
+int __cdecl slot3c_release_50f670(void* p, int idx) {
+    void* n = at<void*>(p, 0x3c + idx * 4);
+    if (n) {
+        node_release_492030(n);
+        at<void*>(p, 0x3c + idx * 4) = nullptr;
+    }
+    int other = (idx == 0);
+    if (!at<void*>(p, 0x3c + other * 4)) at(p, 0x74) = 0;
+    return other;
+}
+RE_HOOK(0x50f670, slot3c_release_50f670, "56 8b 74 24 08 57");
+
+// Belegt Slot idx (ab +0x3c) per node_acquire, falls leer, und setzt je nach Slot +0x80 oder +0x84 auf 0.15, +0x74 auf 1,
+// +0x6c auf 0.75. Rückgabe: Inhalt des Slots.
+// FUNCTION: STTA 0x50f600
+void* __cdecl slot3c_acquire_50f600(int a, void* p, int idx) {
+    if (!at<void*>(p, 0x3c + idx * 4)) {
+        int list = global_5b7f1c_get();
+        at<void*>(p, 0x3c + idx * 4) = node_acquire_491fa0(list, a, nullptr, idx, 1);
+    }
+    if (idx == 0) {
+        at<uint32_t>(p, 0x80) = 0x3e19999a;
+    } else {
+        at<uint32_t>(p, 0x84) = 0x3e19999a;
+    }
+    at(p, 0x74) = 1;
+    at<uint32_t>(p, 0x6c) = 0x3f400000;
+    return at<void*>(p, 0x3c + idx * 4);
+}
+RE_HOOK(0x50f600, slot3c_acquire_50f600, "56 8b 74 24 0c 57");
+
+// Füllt die Tabelle ab +0x70 von p (Anzahl bei +0x6c, höchstens 0x18) mit Werten ohne Dubletten: je nach Bits in Byte +0x10 von q
+// aus den 0x15 Zeigern ab +0x1f4 von global_5b7e90 (Feld +0x40), aus der Liste von send_11b (Feld +0x10) und aus dem Feld
+// (+8, Anzahl +0xc) von q. 1, wenn die Tabelle nicht leer ist, 0 auch bei fehlender Quelle.
+// FUNCTION: STTA 0x50fc80
+int __cdecl table70_collect_50fc80(void* p, void* q) {
+    at(p, 0x6c) = 0;
+    if (at<uint8_t>(q, 0x10) & 1) {
+        uint8_t* g = reinterpret_cast<uint8_t*>(global_5b7e90_field_94_4f0290());
+        if (!g) return 0;
+        uint8_t** e = reinterpret_cast<uint8_t**>(g + 0x1f4);
+        for (int i = 0; i < 0x15; ++i, ++e) {
+            if (*e && !table70_contains_50fda0(p, at(*e, 0x40))) {
+                at(p, 0x70 + at(p, 0x6c) * 4) = at(*e, 0x40);
+                at(p, 0x6c) = at(p, 0x6c) + 1;
+            }
+        }
+    }
+    if (at<uint8_t>(q, 0x10) & 2) {
+        at(p, 0x6c) = 0;
+        uint8_t* s = send_11b_49adc0();
+        if (!s) return 0;
+        void* list = s + 0xc;
+        for (uint8_t* n = list_first(list); n && at<uint32_t>(p, 0x6c) < 0x18; n = list_next(list, n)) {
+            if (!table70_contains_50fda0(p, at(n, 0x10))) {
+                at(p, 0x70 + at(p, 0x6c) * 4) = at(n, 0x10);
+                at(p, 0x6c) = at(p, 0x6c) + 1;
+            }
+        }
+    }
+    if ((at<uint8_t>(q, 0x10) & 4) && at<uint32_t>(q, 0xc) != 0) {
+        uint32_t i = 0;
+        do {
+            if (at<uint32_t>(p, 0x6c) < 0x18 && !table70_contains_50fda0(p, at<int*>(q, 8)[i])) {
+                at(p, 0x70 + at(p, 0x6c) * 4) = at<int*>(q, 8)[i];
+                at(p, 0x6c) = at(p, 0x6c) + 1;
+            }
+            ++i;
+        } while (i < at<uint32_t>(q, 0xc));
+    }
+    return at(p, 0x6c) != 0;
+}
+RE_HOOK(0x50fc80, table70_collect_50fc80, "53 55 8b 6c 24 10 56");
+
+// ---- Tabelleneinträge registrieren (Aufrufer jeweils 0x51aa30); Name aus dem .data als Wörter 5 ff.
+
+// FUNCTION: STTA 0x508250
+int __cdecl table_entry_register_54_508250() { return register_table_entry(0x54, 0x5082d0, 4, 0x10, 0x588e20, 14); }
+RE_HOOK(0x508250, table_entry_register_54_508250, "83 ec 34 a1 20 8e 58 00");
+
+// FUNCTION: STTA 0x5084b0
+int __cdecl table_entry_register_62_5084b0() { return register_table_entry(0x62, 0x508520, 4, 0x20, 0x588e88, 10); }
+RE_HOOK(0x5084b0, table_entry_register_62_5084b0, "83 ec 34 8b 0d 8c 8e 58 00");
+
+// FUNCTION: STTA 0x508660
+int __cdecl table_entry_register_63_508660() { return register_table_entry(0x63, 0x5086d0, 4, 0x28, 0x588eec, 10); }
+RE_HOOK(0x508660, table_entry_register_63_508660, "83 ec 34 8b 0d f0 8e 58 00");
+
+// FUNCTION: STTA 0x508880
+int __cdecl table_entry_register_64_508880() { return register_table_entry(0x64, 0x5088f0, 4, 0x18, 0x588f5c, 10); }
+RE_HOOK(0x508880, table_entry_register_64_508880, "83 ec 34 8b 0d 60 8f 58 00");
+
+// FUNCTION: STTA 0x508b70
+int __cdecl table_entry_register_65_508b70() { return register_table_entry(0x65, 0x508be0, 4, 0x18, 0x588fb8, 10); }
+RE_HOOK(0x508b70, table_entry_register_65_508b70, "83 ec 34 8b 0d bc 8f 58 00");
+
+// FUNCTION: STTA 0x508e20
+int __cdecl table_entry_register_4d_508e20() { return register_table_entry(0x4d, 0x508ea0, 4, 0x14, 0x589024, 15); }
+RE_HOOK(0x508e20, table_entry_register_4d_508e20, "83 ec 34 a1 24 90 58 00");
+
+// FUNCTION: STTA 0x509110
+int __cdecl table_entry_register_4e_509110() { return register_table_entry(0x4e, 0x509190, 4, 0x24, 0x589090, 15); }
+RE_HOOK(0x509110, table_entry_register_4e_509110, "83 ec 34 a1 90 90 58 00");
+
+// FUNCTION: STTA 0x5096f0
+int __cdecl table_entry_register_4f_5096f0() { return register_table_entry(0x4f, 0x509760, 4, 0x18, 0x589128, 10); }
+RE_HOOK(0x5096f0, table_entry_register_4f_5096f0, "83 ec 34 8b 0d 2c 91 58 00");
+
+// FUNCTION: STTA 0x509990
+int __cdecl table_entry_register_52_509990() { return register_table_entry(0x52, 0x509a10, 4, 0x18, 0x5891a0, 15); }
+RE_HOOK(0x509990, table_entry_register_52_509990, "83 ec 34 a1 a0 91 58 00");
+
+// FUNCTION: STTA 0x509c10
+int __cdecl table_entry_register_4a_509c10() { return register_table_entry(0x4a, 0x509c80, 4, 0x1c, 0x589268, 10); }
+RE_HOOK(0x509c10, table_entry_register_4a_509c10, "83 ec 34 8b 0d 6c 92 58 00");
+
+// FUNCTION: STTA 0x509ee0
+int __cdecl table_entry_register_4b_509ee0() { return register_table_entry(0x4b, 0x509f50, 4, 0x18, 0x589310, 10); }
+RE_HOOK(0x509ee0, table_entry_register_4b_509ee0, "83 ec 34 8b 0d 14 93 58 00");
+
+// FUNCTION: STTA 0x50a150
+int __cdecl table_entry_register_4c_50a150() { return register_table_entry(0x4c, 0x50a1c0, 4, 0x30, 0x589340, 10); }
+RE_HOOK(0x50a150, table_entry_register_4c_50a150, "83 ec 34 8b 0d 44 93 58 00");
+
+// FUNCTION: STTA 0x50a4b0
+int __cdecl table_entry_register_e7_50a4b0() { return register_table_entry(0xe7, 0x50a5c0, 4, 0x24, 0x589400, 15); }
+RE_HOOK(0x50a4b0, table_entry_register_e7_50a4b0, "83 ec 34 8b 0d 04 94 58 00");
+
+// FUNCTION: STTA 0x50aa00
+int __cdecl table_entry_register_69_50aa00() { return register_table_entry(0x69, 0x50aa70, 4, 0x10, 0x5895a8, 10); }
+RE_HOOK(0x50aa00, table_entry_register_69_50aa00, "83 ec 34 8b 0d ac 95 58 00");
+
+// FUNCTION: STTA 0x50aca0
+int __cdecl table_entry_register_6a_50aca0() { return register_table_entry(0x6a, 0x50ad10, 4, 0x20, 0x5895f8, 10); }
+RE_HOOK(0x50aca0, table_entry_register_6a_50aca0, "83 ec 34 8b 0d fc 95 58 00");
+
+// FUNCTION: STTA 0x50b130
+int __cdecl table_entry_register_6c_50b130() { return register_table_entry(0x6c, 0x50b1a0, 4, 0x24, 0x5896e8, 10); }
+RE_HOOK(0x50b130, table_entry_register_6c_50b130, "83 ec 34 8b 0d ec 96 58 00");
+
+// FUNCTION: STTA 0x50b370
+int __cdecl table_entry_register_f9_50b370() { return register_table_entry(0xf9, 0x50b490, 4, 0x44, 0x5897c4, 18); }
+RE_HOOK(0x50b370, table_entry_register_f9_50b370, "83 ec 34 8b 0d c8 97 58 00");
+
+// FUNCTION: STTA 0x50b400
+int __cdecl table_entry_register_fa_50b400() { return register_table_entry(0xfa, 0x50b790, 4, 0x44, 0x5897d8, 19); }
+RE_HOOK(0x50b400, table_entry_register_fa_50b400, "83 ec 34 8b 0d dc 97 58 00");
+
+// FUNCTION: STTA 0x50bf10
+int __cdecl table_entry_register_70_50bf10() { return register_table_entry(0x70, 0x50bf90, 4, 0x14, 0x589a24, 15); }
+RE_HOOK(0x50bf10, table_entry_register_70_50bf10, "83 ec 34 a1 24 9a 58 00");
+
+// FUNCTION: STTA 0x50c0a0
+int __cdecl table_entry_register_71_50c0a0() { return register_table_entry(0x71, 0x50c110, 4, 0x10, 0x589a60, 10); }
+RE_HOOK(0x50c0a0, table_entry_register_71_50c0a0, "83 ec 34 8b 0d 64 9a 58 00");
+
+// FUNCTION: STTA 0x50c300
+int __cdecl table_entry_register_6d_50c300() { return register_table_entry(0x6d, 0x50c370, 4, 0x30, 0x589b64, 10); }
+RE_HOOK(0x50c300, table_entry_register_6d_50c300, "83 ec 34 8b 0d 68 9b 58 00");
+
+// FUNCTION: STTA 0x50cb90
+int __cdecl table_entry_register_6e_50cb90() { return register_table_entry(0x6e, 0x50cc00, 4, 0x38, 0x589c50, 10); }
+RE_HOOK(0x50cb90, table_entry_register_6e_50cb90, "83 ec 34 8b 0d 54 9c 58 00");
+
+// FUNCTION: STTA 0x50d0a0
+int __cdecl table_entry_register_6f_50d0a0() { return register_table_entry(0x6f, 0x50d110, 4, 0x1c, 0x589d10, 10); }
+RE_HOOK(0x50d0a0, table_entry_register_6f_50d0a0, "83 ec 34 8b 0d 14 9d 58 00");
+
+// FUNCTION: STTA 0x50d340
+int __cdecl table_entry_register_79_50d340() { return register_table_entry(0x79, 0x50d3b0, 4, 0x38, 0x589d9c, 8); }
+RE_HOOK(0x50d340, table_entry_register_79_50d340, "83 ec 34 8b 0d a0 9d 58 00");
+
+// FUNCTION: STTA 0x50ddc0
+int __cdecl table_entry_register_ba_50ddc0() { return register_table_entry(0xba, 0x50de30, 4, 0x88, 0x589ea0, 12); }
+RE_HOOK(0x50ddc0, table_entry_register_ba_50ddc0, "83 ec 34 8b 0d a4 9e 58 00");
+
+// FUNCTION: STTA 0x50f6b0
+int __cdecl table_entry_register_f4_50f6b0() { return register_table_entry(0xf4, 0x50f730, 4, 0xf4, 0x589f08, 16); }
+RE_HOOK(0x50f6b0, table_entry_register_f4_50f6b0, "83 ec 34 8b 0d 0c 9f 58 00");
+
+// FUNCTION: STTA 0x50fdd0
+int __cdecl table_entry_register_77_50fdd0() { return register_table_entry(0x77, 0x50fec0, 8, 0xa0, 0x58a068, 13); }
+RE_HOOK(0x50fdd0, table_entry_register_77_50fdd0, "83 ec 34 a1 68 a0 58 00");
+
+// FUNCTION: STTA 0x50fe50
+int __cdecl table_entry_register_76_50fe50() { return register_table_entry(0x76, 0x510080, 8, 0xa0, 0x58a078, 12); }
+RE_HOOK(0x50fe50, table_entry_register_76_50fe50, "83 ec 34 8b 0d 7c a0 58 00");

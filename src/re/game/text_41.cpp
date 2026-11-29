@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstring>
 
 namespace {
 template <class T = int>
@@ -126,3 +127,365 @@ int __cdecl input_dispatch_262_416530(void* p) {
     return r;
 }
 RE_HOOK(0x416530, input_dispatch_262_416530, "56 8b 74 24 08 6a 00 6a 00");
+
+namespace {
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+}  // namespace
+
+// Nächstes Ziel suchen: Nachricht 0x12b mit Rückruf 0x4164a0 an das Ziel aus global_5b7ec4_get, Suchblock
+// {x, y, z (aus Objekt +0x26c, +0x20..+0x28), bester Abstand im Quadrat (Start 0x5bb1a2bc), Treffer}. Dem Treffer
+// wird Nachricht 0x1c15 mit Wert +0x10 des Objekts +0x26c geschickt. Rückgabe: Treffer oder 0.
+// FUNCTION: STTA 0x416410
+int __cdecl find_nearest_416410(void* obj) {
+    void* src = at<void*>(obj, 0x26c);
+    uint32_t search[5];
+    search[0] = at<uint32_t>(src, 0x20);
+    search[1] = at<uint32_t>(src, 0x24);
+    search[2] = at<uint32_t>(src, 0x28);
+    search[3] = 0x5bb1a2bc;
+    search[4] = 0;
+    input_dispatch(global_5b7ec4_get(), 0x12b, reinterpret_cast<void*>(0x4164a0), search);
+    const int hit = static_cast<int>(search[4]);
+    if (hit != 0) {
+        input_dispatch(at<int>(reinterpret_cast<void*>(hit), 0xcc), 0x1c15, reinterpret_cast<void*>(1),
+                       reinterpret_cast<void*>(static_cast<intptr_t>(at<int>(at<void*>(obj, 0x26c), 0x10))));
+    }
+    return hit;
+}
+RE_HOOK(0x416410, find_nearest_416410, "83 ec 14 56 8b 74 24 1c");
+
+// Rückruf zu find_nearest_416410: Objekte vom Typ 0xc6/0xc7 mit Abstand im Quadrat unter der Konstante bei 0x55c3b8,
+// für die Nachricht 0x1c14 0 liefert, merken sich als bisher nächster Treffer (Block +0xc Abstand, +0x10 Objekt).
+// Das Quadrat steht kurz auf dem ersten Stapelargument (x87 bitgleich). Rückgabe 1.
+// FUNCTION: STTA 0x4164a0
+__declspec(naked) int __cdecl find_nearest_cb_4164a0(void* obj, void* search) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        push edi
+        mov eax, [esi + 0x1c]
+        cmp eax, 0xc6
+        jz Ltype
+        cmp eax, 0xc7
+        jnz Lend
+    Ltype:
+        mov edi, [esp + 0x10]
+        fld dword ptr [esi + 0x20]
+        fsub dword ptr [edi]
+        fld dword ptr [esi + 0x24]
+        fsub dword ptr [edi + 4]
+        fld dword ptr [esi + 0x28]
+        fsub dword ptr [edi + 8]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        faddp st(1), st(0)
+        fld st(3)
+        fmul st(0), st(4)
+        faddp st(1), st(0)
+        fst dword ptr [esp + 0xc]
+        fstp st(3)
+        fstp st(0)
+        fstp st(0)
+        fcomp dword ptr ds:[0x55c3b8]
+        fnstsw ax
+        test ah, 1
+        jz Lend
+        mov eax, [esi + 0xcc]
+        push 0
+        push 0
+        push 0x1c14
+        push eax
+        mov eax, 0x5381c0
+        call eax
+        add esp, 0x10
+        test eax, eax
+        jnz Lend
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr [edi + 0xc]
+        fnstsw ax
+        test ah, 1
+        jz Lend
+        mov ecx, [esp + 0xc]
+        mov [edi + 0x10], esi
+        mov [edi + 0xc], ecx
+    Lend:
+        pop edi
+        mov eax, 1
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4164a0, find_nearest_cb_4164a0, "56 8b 74 24 08 57 8b 46 1c");
+
+// ---- Paket w8_0: kleine Funktionen bis 250 Byte im Bereich 0x41xxxx ----
+namespace {
+auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
+auto* const list_next = re::orig<void* __cdecl(void*, void*)>(0x53bf90);
+auto* const fill_bytes_backward_5455a0 = re::orig<void* __cdecl(void*, int, int)>(0x5455a0);
+void* as_ptr(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
+void* ptr_at(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+
+// 1, wenn (e - c) im Quadrat (x, y, z ab +0x20) kleiner als der Wert bei 0x55c318 ist (NaN ebenfalls, wie C0 im Original).
+__declspec(naked) int __cdecl dist2_below_55c318(void* e, void* c) {
+    __asm {
+        mov edx, [esp + 4]
+        mov ecx, [esp + 8]
+        fld dword ptr [edx + 0x20]
+        fsub dword ptr [ecx + 0x20]
+        fld dword ptr [edx + 0x24]
+        fsub dword ptr [ecx + 0x24]
+        fld dword ptr [edx + 0x28]
+        fsub dword ptr [ecx + 0x28]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        faddp st(1), st(0)
+        fld st(3)
+        fmul st(0), st(4)
+        faddp st(1), st(0)
+        mov eax, 0x55c318
+        fcomp dword ptr [eax]
+        fstp st(0)
+        fnstsw ax
+        fstp st(0)
+        test ah, 1
+        fstp st(0)
+        jz Lno
+        mov eax, 1
+        ret
+    Lno:
+        xor eax, eax
+        ret
+    }
+}
+}  // namespace
+
+// Allen Objekten der Liste (+0xf0, Anzahl +0xf4) des Ziels +0x26c, deren Maske (+0x14) mit der Antwort auf 0x123
+// übereinstimmt und die nah genug sind, Nachricht 0x41a (0x1e, Wert +0x10) schicken.
+// FUNCTION: STTA 0x41b650
+void __cdecl proximity_notify_41b650(void* p) {
+    int d = input_dispatch(global_5b7ec4_get(), 0x123, as_ptr(at<int>(at<void*>(p, 0x26c), 0x14)), nullptr);
+    void* o = at<void*>(p, 0x26c);
+    if (at<uint32_t>(o, 0xf4) == 0) return;
+    uint32_t i = 0;
+    do {
+        void* e = at<void**>(o, 0xf0)[i];
+        if ((at<uint32_t>(as_ptr(d), 0x14) & at<uint32_t>(e, 0x14)) != 0 && dist2_below_55c318(e, o))
+            input_dispatch(at<int>(e, 0xcc), 0x41a, as_ptr(0x1e), as_ptr(at<int>(o, 0x10)));
+        o = at<void*>(p, 0x26c);
+        ++i;
+    } while (i < at<uint32_t>(o, 0xf4));
+}
+RE_HOOK(0x41b650, proximity_notify_41b650, "53 56 57 8b 7c 24 10 6a 00");
+
+// Nachricht 0x113 mit Block {a2, Wert +0x14, Position +0x20..0x28, 0, 0, 0, Liste +0xd8, Objekt, 1, 0, 1.0f, 0} an
+// global_5b7ec4_get, dann 0x216 an das Ziel; Antwort nach +0x270.
+// FUNCTION: STTA 0x416750
+int __cdecl send_113_416750(void* p, int a2) {
+    void* o = at<void*>(p, 0x26c);
+    int m[16] = {};
+    m[0] = a2;
+    m[1] = at<int>(o, 0x14);
+    m[2] = at<int>(o, 0x20);
+    m[3] = at<int>(o, 0x24);
+    m[4] = at<int>(o, 0x28);
+    m[8] = reinterpret_cast<int>(o) + 0xd8;
+    m[9] = reinterpret_cast<int>(o);
+    m[10] = 1;
+    m[12] = 0x3f800000;
+    fill_bytes_backward_5455a0(&m[5], 0, 0xc);
+    input_dispatch(global_5b7ec4_get(), 0x113, m, nullptr);
+    int r = input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x216, nullptr, nullptr);
+    at<int>(p, 0x270) = r;
+    return r;
+}
+RE_HOOK(0x416750, send_113_416750, "83 ec 40 56 8b 74 24 48 8b 54 24 4c");
+
+// Hat das erste Element der Liste +0xd8 Bit 31, werden alle Einträge der Liste +0x30 des Ziels mit Bit 0x40 markiert
+// und danach die Einträge der Liste +0x30 des ersten Elements zurückgesetzt; Rückgabe: dessen erster Eintrag (+8), sonst p.
+// Ohne Bit 31: erster Eintrag (+8) der Liste +0x30.
+// FUNCTION: STTA 0x41b830
+int __cdecl list_pick_first_41b830(int p) {
+    void* o = at<void*>(as_ptr(p), 0x26c);
+    void* f = list_first(ptr_at(o, 0xd8));
+    if (f && (at<uint32_t>(f, 0x18) & 0x80000000u) != 0) {
+        for (void* n = list_first(ptr_at(o, 0x30)); n; n = list_next(ptr_at(o, 0x30), n))
+            at<uint32_t>(at<void*>(n, 8), 0xc) |= 0x40;
+        void* g = list_first(ptr_at(at<void*>(as_ptr(p), 0x26c), 0xd8));
+        int result = p;
+        if (!g) return result;
+        void* list = ptr_at(g, 0x30);
+        void* n = list_first(list);
+        if (!n) return result;
+        int idx = 0;
+        do {
+            void* it = at<void*>(n, 8);
+            if (idx == 0) result = reinterpret_cast<int>(it);
+            ++idx;
+            at<uint32_t>(it, 0xc) &= 0xffffffbfu;
+            n = list_next(list, n);
+        } while (n);
+        return result;
+    }
+    void* n = list_first(ptr_at(at<void*>(as_ptr(p), 0x26c), 0x30));
+    return at<int>(n, 8);
+}
+RE_HOOK(0x41b830, list_pick_first_41b830, "56 8b 74 24 08 57 8b 86 6c 02 00 00");
+
+// Lautstärke-Rampe in +0x1a8: mit Bit 4 in +0x2c abwärts (bei Unterschreiten von g_volume_min Nachricht 0x242 und
+// Wert 0), sonst aufwärts bis 1.0. Rate nach id_class_41fae0 des Typs +0x1c, x87 bitgleich.
+// FUNCTION: STTA 0x410c00
+__declspec(naked) void __cdecl volume_ramp_410c00(void* p) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        test byte ptr [esi + 0x2c], 4
+        jz Lup
+        mov eax, [esi]
+        mov ecx, [eax + 0x1c]
+        push ecx
+        call id_class_41fae0
+        add esp, 4
+        dec eax
+        jz Ldown1
+        dec eax
+        jnz Lend
+        mov dword ptr [esp + 8], 0x3d4ccccd
+        jmp Ldownc
+    Ldown1:
+        mov dword ptr [esp + 8], 0x3ccccccd
+    Ldownc:
+        mov eax, 0x533f10
+        call eax
+        fmul dword ptr [esp + 8]
+        fsubr dword ptr [esi + 0x1a8]
+        fst dword ptr [esi + 0x1a8]
+        mov eax, 0x55c324
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 1
+        jz Lend
+        mov edx, [esi]
+        push 0
+        push 0
+        push 0x242
+        mov eax, [edx + 0xcc]
+        push eax
+        mov eax, 0x5381c0
+        call eax
+        add esp, 0x10
+        mov dword ptr [esi + 0x1a8], 0
+        pop esi
+        ret
+    Lup:
+        mov ecx, [esi]
+        mov edx, [ecx + 0x1c]
+        push edx
+        call id_class_41fae0
+        add esp, 4
+        dec eax
+        jz Lup1
+        dec eax
+        jnz Lend
+        mov dword ptr [esp + 8], 0x3dcccccd
+        jmp Lupc
+    Lup1:
+        mov dword ptr [esp + 8], 0x3d4ccccd
+    Lupc:
+        fld dword ptr [esi + 0x1a8]
+        mov eax, 0x55c30c
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 1
+        jz Lend
+        mov eax, 0x533f10
+        call eax
+        fmul dword ptr [esp + 8]
+        fadd dword ptr [esi + 0x1a8]
+        fst dword ptr [esi + 0x1a8]
+        mov eax, 0x55c30c
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lend
+        mov dword ptr [esi + 0x1a8], 0x3f800000
+    Lend:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x410c00, volume_ramp_410c00, "56 8b 74 24 08 f6 46 2c 04");
+
+// ---- Funktionen bis 300 Byte (Paket w9_11)
+namespace {
+auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
+const float& g_volume_min = re::global<const float>(0x55c324);
+const float& g_float_55c3d0 = re::global<const float>(0x55c3d0);
+const float& g_float_55c3d4 = re::global<const float>(0x55c3d4);
+
+struct TableEntry {
+    int w[13];
+};
+auto* const table_entry_set_537960 = re::orig<int __cdecl(TableEntry)>(0x537960);
+
+// Tabelleneintrag (Kennung, Callback, 4, Größe, 0, Byte) über 0x537960 eintragen.
+int table_entry_call(int id, uint32_t callback, int size, uint8_t flag) {
+    TableEntry e = {};
+    e.w[0] = id;
+    e.w[1] = static_cast<int>(callback);
+    e.w[2] = 4;
+    e.w[3] = size;
+    e.w[4] = 0;
+    e.w[5] = flag;
+    return table_entry_set_537960(e);
+}
+}  // namespace
+
+// Tabelleneintrag 0xf5 (Rückruf 0x41e420, 4, 0x4c), Byte hinter dem Eintrag aus Global 0x5b188c.
+// FUNCTION: STTA 0x41e3c0
+int __cdecl table_entry_set_f5_41e3c0() {
+    return table_entry_call(0xf5, 0x41e420, 0x4c, re::global<uint8_t>(0x5b188c)) != 0;
+}
+RE_HOOK(0x41e3c0, table_entry_set_f5_41e3c0, "83 ec 34 a0 8c 18 5b 00 56 57");
+
+// Wert +0x8c des Objekts (p[0]) abbauen (Bit 4 in +0x2c: bei < 0 Nachricht 0x25b und Wert 0; Bit 0x800 in +0x28: bei < 0
+// Bit löschen und Wert 0) oder sonst bis +0x264 aufbauen. Die Rückgabe im Original ist ein Rest von EAX (Flags, FPU-
+// Status), hier: neue +0x28-Flags beim Löschen von Bit 0x800, sonst 0.
+// FUNCTION: STTA 0x41b710
+int __cdecl fade_field8c_41b710(void* p) {
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    bool decayed = false;
+    if (at<uint8_t>(p, 0x2c) & 4) {
+        const double d = static_cast<double>(frame_seconds_avg());
+        at<float>(obj, 0x8c) = static_cast<float>(static_cast<double>(at<float>(obj, 0x8c)) -
+                                                  d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d4));
+        if (!(at<float>(obj, 0x8c) >= g_volume_min)) {
+            input_dispatch(at<int>(obj, 0xcc), 0x25b, nullptr, nullptr);
+            at<int>(at<void*>(p, 0), 0x8c) = 0;
+        }
+        decayed = true;
+    }
+    if (at<uint32_t>(p, 0x28) & 0x800) {
+        const double d = static_cast<double>(frame_seconds_avg());
+        obj = at<uint8_t*>(p, 0);
+        at<float>(obj, 0x8c) = static_cast<float>(static_cast<double>(at<float>(obj, 0x8c)) -
+                                                  d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d4));
+        if (!(at<float>(obj, 0x8c) >= g_volume_min)) {
+            at<uint32_t>(p, 0x28) &= ~0x800u;
+            at<int>(obj, 0x8c) = 0;
+            return static_cast<int>(at<uint32_t>(p, 0x28));
+        }
+    } else if (!decayed) {
+        if (!(at<float>(obj, 0x8c) >= at<float>(p, 0x264))) {
+            const double d = static_cast<double>(frame_seconds_avg());
+            at<float>(obj, 0x8c) = static_cast<float>(d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d0) +
+                                                      static_cast<double>(at<float>(obj, 0x8c)));
+            if (at<float>(obj, 0x8c) > at<float>(p, 0x264)) at<float>(obj, 0x8c) = at<float>(p, 0x264);
+        }
+    }
+    return 0;
+}
+RE_HOOK(0x41b710, fade_field8c_41b710, "53 56 8b 74 24 0c 57 33 ff");

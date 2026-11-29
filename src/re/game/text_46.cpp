@@ -11,14 +11,14 @@ T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
 auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
-float& g_volume_max = re::global<float>(0x55c30c);
+float& g_float_one = re::global<float>(0x55c30c);
 }  // namespace
 
-// Erster Knoten der Liste ab +0xe0: Feld +0x98 um g_volume_max verringern.
+// Erster Knoten der Liste ab +0xe0: Feld +0x98 um g_float_one verringern.
 // FUNCTION: STTA 0x46b940
 void* __cdecl first_sub_98_46b940(void* p) {
     void* n = list_first(static_cast<uint8_t*>(p) + 0xe0);
-    if (n) at<float>(n, 0x98) = at<float>(n, 0x98) - g_volume_max;
+    if (n) at<float>(n, 0x98) = at<float>(n, 0x98) - g_float_one;
     return n;
 }
 RE_HOOK(0x46b940, first_sub_98_46b940, "8b 44 24 04 05 e0 00 00 00 50");
@@ -53,9 +53,9 @@ RE_HOOK(0x46d090, timer_advance_46d090, "56 8b 74 24 08 e8 76 6e 0c 00");
 
 namespace {
 auto* const global_5b7b3c_get = re::orig<int __cdecl()>(0x4b08d0);
-auto* const list_remove_46 = re::orig<int __cdecl(void*)>(0x53c030);
+auto* const list_remove = re::orig<int __cdecl(void*)>(0x53c030);
 auto* const send_114_49ae00 = re::orig<int __cdecl(void*)>(0x49ae00);
-auto* const input_dispatch_46 = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
+auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
 float& g_volume_min = re::global<float>(0x55c324);
 float& g_5c5e8 = re::global<float>(0x55c5e8);
 }  // namespace
@@ -82,9 +82,348 @@ int __cdecl first_node_expire_46b970(void** pp) {
     void* n = list_first(static_cast<uint8_t*>(obj) + 0xe0);
     if (n) {
         if (at<float>(n, 0x98) > g_5c5e8) return 0;
-        list_remove_46(n);
+        list_remove(n);
         send_114_49ae00(n);
     }
-    return input_dispatch_46(at<int>(obj, 0xcc), 0x244, 0, 0);
+    return input_dispatch(at<int>(obj, 0xcc), 0x244, 0, 0);
 }
 RE_HOOK(0x46b970, first_node_expire_46b970, "56 57 8b 7c 24 0c 8b 07");
+
+namespace {
+auto* const send_11a_49ad60 = re::orig<void* __cdecl(int)>(0x49ad60);
+auto* const send_122_49ab00 = re::orig<void* __cdecl()>(0x49ab00);
+auto* const list_next = re::orig<void* __cdecl(void*, void*)>(0x53bf90);
+void* ptr_at(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+}  // namespace
+
+// Ziel +0x15c (über send_11a) fragen (Nachricht 0x216): am Antwortobjekt Bit 25 in +0xc löschen und die vier Werte
+// +0x190 bis +0x19c nach +0x128 bis +0x134 kopieren. Rückgabe: Antwortobjekt oder 0.
+// FUNCTION: STTA 0x46b7e0
+int __cdecl copy_fields_46b7e0(void* p) {
+    void* target = send_11a_49ad60(at<int>(p, 0x15c));
+    if (!target) return 0;
+    const int r = input_dispatch(at<int>(target, 0xcc), 0x216, 0, 0);
+    if (r != 0) {
+        void* obj = reinterpret_cast<void*>(static_cast<intptr_t>(r));
+        at<uint32_t>(obj, 0xc) &= 0xfdffffff;
+        at<int>(obj, 0x128) = at<int>(p, 0x190);
+        at<int>(obj, 0x12c) = at<int>(p, 0x194);
+        at<int>(obj, 0x130) = at<int>(p, 0x198);
+        at<int>(obj, 0x134) = at<int>(p, 0x19c);
+    }
+    return r;
+}
+RE_HOOK(0x46b7e0, copy_fields_46b7e0, "56 8b 74 24 08 8b 86 5c 01 00 00 50");
+
+// Ersten Eintrag der Liste a+0xe0 suchen, dessen Id (+0x1c) mit einem Eintrag der Liste send_122()->+0xa0 + 0x84 +
+// b->+0x1c * 0x9c übereinstimmt (Eintrag +8 zeigt auf die Id); Rückgabe: der Eintrag aus a oder 0.
+// FUNCTION: STTA 0x46cf30
+void* __cdecl entry_in_slot_list_46cf30(void* a, void* b) {
+    void* g = send_122_49ab00();
+    void* own = ptr_at(a, 0xe0);
+    for (void* e = list_first(own); e; e = list_next(own, e)) {
+        for (void* it = list_first(ptr_at(at<void*>(g, 0xa0), 0x84 + at<int>(b, 0x1c) * 0x9c)); it;
+             it = list_next(ptr_at(at<void*>(g, 0xa0), 0x84 + at<int>(b, 0x1c) * 0x9c), it)) {
+            if (at<int>(at<void*>(it, 8), 0) == at<int>(e, 0x1c)) return e;
+        }
+    }
+    return nullptr;
+}
+RE_HOOK(0x46cf30, entry_in_slot_list_46cf30, "53 55 56 57 e8 c7 db 02 00 8b f0");
+
+// Wie 0x4561e0: Geschwindigkeit vel und Dauer t für die Strecke von b nach a.
+// FUNCTION: STTA 0x464180
+__declspec(naked) void __cdecl launch_vel_464180(const float* a, const float* b, float* vel, float* t) {
+    __asm {
+        push esi
+        mov esi, dword ptr [esp + 0xc]
+        push edi
+        mov edi, dword ptr [esp + 0xc]
+        fld dword ptr [esi]
+        fsub dword ptr [edi]
+        fld dword ptr [esi + 0x4]
+        fsub dword ptr [edi + 0x4]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        push ecx
+        faddp st(1), st(0)
+        fstp dword ptr [esp]
+        fstp st(0)
+        fstp st(0)
+        mov eax, 0x53c9f0
+        call eax
+        fmul dword ptr ds:[0x55c6d4]
+        fld dword ptr [esi]
+        fsub dword ptr [edi]
+        mov eax, dword ptr [esp + 0x18]
+        add esp, 0x4
+        fdiv st(0), st(1)
+        fstp dword ptr [eax]
+        fld dword ptr [esi + 0x4]
+        fsub dword ptr [edi + 0x4]
+        fdiv st(0), st(1)
+        fstp dword ptr [eax + 0x4]
+        fld dword ptr [esi + 0x8]
+        fsub dword ptr [edi + 0x8]
+        pop edi
+        pop esi
+        fdiv st(0), st(1)
+        fld st(1)
+        fmul dword ptr ds:[0x55c558]
+        fsubp st(1), st(0)
+        fstp dword ptr [eax + 0x8]
+        mov eax, dword ptr [esp + 0x10]
+        fstp dword ptr [eax]
+        ret
+    }
+}
+RE_HOOK(0x464180, launch_vel_464180, "56 8b 74 24 0c 57 8b 7c 24 0c d9 06");
+
+// Sichtfeld aus p->+0x1a0 berechnen und in den Datenblock (global_5b7e94 +0x54 -> +8) schreiben: +0x9c/0xa0 Winkel, +0xa4/0xa8 Tangens.
+// FUNCTION: STTA 0x46b860
+__declspec(naked) void __cdecl view_fov_set_46b860(void* p) {
+    __asm {
+        push ecx
+        mov eax, dword ptr [esp + 0x8]
+        push esi
+        fld dword ptr [eax + 0x1a0]
+        fmul dword ptr ds:[0x55c3ec]
+        fsubr dword ptr ds:[0x55c4c4]
+        fmul dword ptr ds:[0x55c368]
+        fstp dword ptr [esp + 0xc]
+        mov ecx, dword ptr [esp + 0xc]
+        push ecx
+        mov eax, 0x402450
+        call eax
+        push eax
+        mov eax, 0x535640
+        call eax
+        fstp dword ptr [esp + 0xc]
+        mov eax, 0x4f0000
+        call eax
+        fld dword ptr [esp + 0xc]
+        mov edx, dword ptr [eax + 0x54]
+        mov eax, dword ptr [esp + 0xc]
+        fmul dword ptr ds:[0x55c308]
+        mov esi, dword ptr [edx + 0x8]
+        mov ecx, dword ptr [esp + 0x14]
+        add esp, 0x4
+        mov dword ptr [esi + 0x9c], eax
+        mov dword ptr [esi + 0xa0], ecx
+        fstp dword ptr [esp]
+        mov eax, 0x53c5b0
+        call eax
+        fstp dword ptr [esi + 0xa4]
+        fld dword ptr [esp + 0x10]
+        fmul dword ptr ds:[0x55c308]
+        fstp dword ptr [esp]
+        mov eax, 0x53c5b0
+        call eax
+        fstp dword ptr [esi + 0xa8]
+        add esp, 0x4
+        pop esi
+        pop ecx
+        ret
+    }
+}
+RE_HOOK(0x46b860, view_fov_set_46b860, "51 8b 44 24 08 56 d9 80 a0 01 00 00");
+
+
+// ---- Runde w9_12 (Adressen 0x46xxxx)
+
+#include <cstring>
+
+namespace {
+const char (&s_NerveGas_5654bc)[9] = re::global<const char[9]>(0x5654bc);
+const char (&s_NovaBomb_5654c8)[9] = re::global<const char[9]>(0x5654c8);
+const char (&g_str_565688)[12] = re::global<const char[12]>(0x565688);
+const char (&g_str_56560c)[8] = re::global<const char[8]>(0x56560c);
+const char (&g_str_565634)[5] = re::global<const char[5]>(0x565634);
+
+struct TableEntry {
+    int w[13];
+};
+auto* const table_entry_set_537960 = re::orig<int __cdecl(TableEntry)>(0x537960);
+
+// Tabelleneintrag (Kennung, Callback, 4, Größe, 0) vorbereiten; der Rest bleibt 0.
+TableEntry table_entry_base(int id, uint32_t callback, int size) {
+    TableEntry e = {};
+    e.w[0] = id;
+    e.w[1] = static_cast<int>(callback);
+    e.w[2] = 4;
+    e.w[3] = size;
+    return e;
+}
+}  // namespace
+
+// Tabelleneintrag 0xed (Rückruf 0x468020, 4, 0x16c) setzen. Rückgabe: Ergebnis von 0x537960.
+// FUNCTION: STTA 0x468b30
+int __cdecl table_entry_ed_468b30() { return table_entry_set_537960(table_entry_base(0xed, 0x468020, 0x16c)); }
+RE_HOOK(0x468b30, table_entry_ed_468b30, "83 ec 34 56 57 b8 34 00 00 00");
+
+// Tabelleneintrag 0xec (Rückruf 0x469b30, 4, 0x1b4) setzen. Rückgabe: Ergebnis von 0x537960.
+// FUNCTION: STTA 0x46a370
+int __cdecl table_entry_ec_46a370() { return table_entry_set_537960(table_entry_base(0xec, 0x469b30, 0x1b4)); }
+RE_HOOK(0x46a370, table_entry_ec_46a370, "83 ec 34 56 57 b8 34 00 00 00");
+
+// Tabelleneintrag 0xc0 (Rückruf 0x46dbb0, 4, 0x34, acht Byte aus 0x56560c) setzen. Rückgabe: Ergebnis != 0.
+// FUNCTION: STTA 0x46db40
+int __cdecl table_entry_c0_46db40() {
+    TableEntry e = table_entry_base(0xc0, 0x46dbb0, 0x34);
+    memcpy(&e.w[5], g_str_56560c, 8);
+    return table_entry_set_537960(e) != 0;
+}
+RE_HOOK(0x46db40, table_entry_c0_46db40, "83 ec 34 8b 0d 10 56 56 00");
+
+// Tabelleneintrag 0xe2 (Rückruf 0x46e050, 4, 0x78, fünf Byte aus 0x565634) setzen. Rückgabe: Ergebnis != 0.
+// FUNCTION: STTA 0x46dfe0
+int __cdecl table_entry_e2_46dfe0() {
+    TableEntry e = table_entry_base(0xe2, 0x46e050, 0x78);
+    memcpy(&e.w[5], g_str_565634, 5);
+    return table_entry_set_537960(e) != 0;
+}
+RE_HOOK(0x46dfe0, table_entry_e2_46dfe0, "83 ec 34 8a 0d 38 56 56 00");
+
+// Tabelleneintrag 0xe3 (Rückruf 0x463ba0, 4, 0x40, Name "NerveGas") setzen. Rückgabe: Ergebnis != 0.
+// FUNCTION: STTA 0x463b30
+int __cdecl table_entry_e3_nervegas_463b30() {
+    TableEntry e = table_entry_base(0xe3, 0x463ba0, 0x40);
+    memcpy(&e.w[5], s_NerveGas_5654bc, 9);
+    return table_entry_set_537960(e) != 0;
+}
+RE_HOOK(0x463b30, table_entry_e3_nervegas_463b30, "83 ec 34 8b 0d c0 54 56 00");
+
+// Tabelleneintrag 0xe4 (Rückruf 0x4642e0, 4, 0x54, Name "NovaBomb") setzen. Rückgabe: Ergebnis != 0.
+// FUNCTION: STTA 0x464270
+int __cdecl table_entry_e4_novabomb_464270() {
+    TableEntry e = table_entry_base(0xe4, 0x4642e0, 0x54);
+    memcpy(&e.w[5], s_NovaBomb_5654c8, 9);
+    return table_entry_set_537960(e) != 0;
+}
+RE_HOOK(0x464270, table_entry_e4_novabomb_464270, "83 ec 34 8b 0d cc 54 56 00");
+
+// Tabelleneintrag 0xc1 (Rückruf 0x46f6c0, 4, 0x78, zwölf Byte aus 0x565688) setzen. Rückgabe: Ergebnis != 0.
+// FUNCTION: STTA 0x46f650
+int __cdecl table_entry_c1_46f650() {
+    TableEntry e = table_entry_base(0xc1, 0x46f6c0, 0x78);
+    memcpy(&e.w[5], g_str_565688, 12);
+    return table_entry_set_537960(e) != 0;
+}
+RE_HOOK(0x46f650, table_entry_c1_46f650, "83 ec 34 8b 0d 8c 56 56 00");
+
+// Mit a und dem Objekt b (bei Typ +0x1c == 0xc2 das Objekt aus Nachricht 0x427 an +0xcc) den Typ bestimmen: erster
+// Eintrag der Liste +0xe0, sonst Nachricht 0x245, sonst entry_in_slot_list_46cf30; Vorgabe 0xd6. Typ nach *out;
+// Rückgabe: Typ != 0xd6. Ohne a oder out: Rückgabe 0, *out unverändert.
+// FUNCTION: STTA 0x46cfd0
+int __cdecl slot_type_lookup_46cfd0(void* a, void* b, int* out) {
+    int r = 0xd6;
+    if (a == nullptr || out == nullptr) return 0;
+    send_122_49ab00();
+    void* obj = b;
+    if (at<int>(b, 0x1c) == 0xc2) {
+        obj = reinterpret_cast<void*>(static_cast<intptr_t>(input_dispatch(at<int>(b, 0xcc), 0x427, 0, 0)));
+    }
+    if (obj != nullptr) {
+        bool ask = true;
+        void* e = list_first(ptr_at(obj, 0xe0));
+        if (e != nullptr) {
+            r = at<int>(e, 0x1c);
+            if (r != 0xd6) ask = false;
+        }
+        if (ask) {
+            r = input_dispatch(at<int>(obj, 0xcc), 0x245, 0, 0);
+            if (r == 0xd6) {
+                void* f = entry_in_slot_list_46cf30(a, obj);
+                if (f != nullptr) r = at<int>(f, 0x1c);
+            }
+        }
+    }
+    *out = r;
+    return r != 0xd6;
+}
+RE_HOOK(0x46cfd0, slot_type_lookup_46cfd0, "53 8b 5c 24 08 55 56 57");
+
+// Effekt in die Liste global_5b7f14 eintragen: Position = Objekt(+0)->+0x20/+0x24/+0x28 plus +0x30 mal Eintrag aus der
+// Tabelle +0xc (Index aus Tabelle +0x10, +0x18, Art +0x48: 2 -> +0x58, 3 -> +0x58 - 1, sonst der Zeiger p selbst wie
+// im Original), z dazu minus Konstante 0x55c34c; Farbe +0x60, Flags 0x180a88. x87 bitgleich.
+// FUNCTION: STTA 0x46f180
+__declspec(naked) void* __cdecl effect_add_46f180(void* p) {
+    __asm {
+        mov eax, dword ptr [esp + 4]
+        sub esp, 0x1c
+        mov ecx, dword ptr [eax + 0x48]
+        sub ecx, 2
+        jz mode2
+        dec ecx
+        jnz mode_other
+        mov ecx, dword ptr [eax + 0x58]
+        dec ecx
+        jmp mode_done
+    mode2:
+        mov ecx, dword ptr [eax + 0x58]
+        jmp mode_done
+    mode_other:
+        mov ecx, dword ptr [esp + 0x20]
+    mode_done:
+        mov edx, dword ptr [eax + 0x18]
+        lea ecx, [ecx + ecx * 8]
+        add ecx, edx
+        mov edx, dword ptr [eax + 0x10]
+        fld dword ptr [eax + 0x30]
+        mov ecx, dword ptr [edx + ecx * 4 + 0x10]
+        mov edx, dword ptr [eax + 0xc]
+        lea ecx, [ecx + ecx * 8]
+        push 0x180a88
+        lea ecx, [edx + ecx * 4]
+        mov edx, dword ptr [ecx]
+        mov dword ptr [esp + 4], edx
+        fmul dword ptr [esp + 4]
+        mov edx, dword ptr [ecx + 4]
+        mov dword ptr [esp + 8], edx
+        mov edx, dword ptr [eax + 0x60]
+        mov ecx, dword ptr [ecx + 8]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [eax + 0x30]
+        fmul dword ptr [esp + 8]
+        mov dword ptr [esp + 0xc], ecx
+        mov ecx, dword ptr [eax]
+        fstp dword ptr [esp + 8]
+        fld dword ptr [eax + 0x30]
+        fmul dword ptr [esp + 0xc]
+        mov eax, dword ptr [eax + 0x74]
+        fstp dword ptr [esp + 0xc]
+        fld dword ptr [esp + 4]
+        fadd dword ptr [ecx + 0x20]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [esp + 8]
+        fadd dword ptr [ecx + 0x24]
+        fstp dword ptr [esp + 8]
+        fld dword ptr [esp + 0xc]
+        fadd dword ptr [ecx + 0x28]
+        lea ecx, [esp + 0x24]
+        mov dword ptr [esp + 0x24], edx
+        push ecx
+        push 0x3f800000
+        fsub dword ptr ds:[0x55c34c]
+        push 0x3f800000
+        lea edx, [esp + 0x10]
+        push 0x3f800000
+        push edx
+        push eax
+        mov dword ptr [esp + 0x28], 0
+        fstp dword ptr [esp + 0x24]
+        mov dword ptr [esp + 0x2c], 0
+        mov dword ptr [esp + 0x30], 0
+        mov dword ptr [esp + 0x34], 0x3f800000
+        mov eax, 0x4f0080
+        call eax
+        push eax
+        mov eax, 0x538f00
+        call eax
+        add esp, 0x3c
+        ret
+    }
+}
+RE_HOOK(0x46f180, effect_add_46f180, "8b 44 24 04 83 ec 1c 8b 48 48");

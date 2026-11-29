@@ -59,14 +59,14 @@ RE_HOOK(0x50fda0, table70_contains_50fda0, "8b 4c 24 04 33 c0 56 8b 51 6c");
 
 // ---- Welle 6, Paket 3 (65 bis 100 Byte)
 namespace {
-auto* const unit_type_entry_w6 = re::orig<char** __cdecl(int)>(0x49b770);
+auto* const unit_type_entry = re::orig<char** __cdecl(int)>(0x49b770);
 }  // namespace
 
 // Index (0 bis 0xd5) des Eintrags in der Einheitentabelle, dessen Name gleich name ist; sonst -1.
 // FUNCTION: STTA 0x5036e0
 int __cdecl unit_type_index_by_name_5036e0(const char* name) {
     for (uint32_t i = 0; i < 0xd6; i++) {
-        const char* entry = *unit_type_entry_w6(static_cast<int>(i));
+        const char* entry = *unit_type_entry(static_cast<int>(i));
         if (strcmp(entry, name) == 0) return static_cast<int>(i);
     }
     return -1;
@@ -120,3 +120,278 @@ __declspec(naked) void __cdecl set_heading_sin_cos_50bc20(void*, const float*) {
     }
 }
 RE_HOOK(0x50bc20, set_heading_sin_cos_50bc20, "56 8b 74 24 08 57 33 ff 39 7e 1c");
+
+// ---- Welle 7, Paket 3 (101 bis 160 Byte)
+
+// Zieht 16 Bytes ab +0x48 je 15 ab (nur wenn +0x4b != 0), skaliert die Floats +0x40, +0x44, +0x1c mit 0x55c944
+// und setzt bei +0x4b < 2 Bit 0x80000 und löscht Bit 6 in +0x10. Gibt 1 zurück.
+// FUNCTION: STTA 0x500910
+int __cdecl bytes48_sub15_scale_floats_500910(uint8_t* p) {
+    if (p[0x4b] != 0) {
+        for (int i = 0x48; i < 0x58; ++i) p[i] = static_cast<uint8_t>(p[i] + 0xf1);
+    }
+    const float& k = re::global<const float>(0x55c944);
+    at<float>(p, 0x40) = at<float>(p, 0x40) * k;
+    at<float>(p, 0x44) = at<float>(p, 0x44) * k;
+    at<float>(p, 0x1c) = at<float>(p, 0x1c) * k;
+    if (p[0x4b] < 2) at<uint32_t>(p, 0x10) = (at<uint32_t>(p, 0x10) & 0xffffffbfu) | 0x80000u;
+    return 1;
+}
+RE_HOOK(0x500910, bytes48_sub15_scale_floats_500910, "56 8b 74 24 08 8a 46 4b 84 c0");
+
+// ---- Welle 9, Paket 6 (bis 300 Byte, 0x500000 bis 0x507fff)
+namespace {
+auto* const table_entry_set_537960 =
+    re::orig<int __cdecl(int, int, int, int, int, int, int, int, int, int, int, int, int)>(0x537960);
+auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
+auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const global_5b7ee4_get = re::orig<int __cdecl()>(0x4eff80);
+auto* const table_5bb148_int = re::orig<int __cdecl(int)>(0x4febf0);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const fields58_5c_set_538ee0 = re::orig<void* __cdecl(void*, int, int)>(0x538ee0);
+auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
+auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
+
+// Ruft table_entry_set_537960 mit den 13 Stapelwörtern der Originale auf: Index, Rückruf, 4, Größe, 0, danach der Name
+// (name_len Bytes ab name_addr, aus dem Datenbereich der Exe). 1, wenn der Eintrag angelegt wurde.
+int table_entry_init(int id, uint32_t callback, int size, uint32_t name_addr, int name_len) {
+    int w[13] = {};
+    w[0] = id;
+    w[1] = static_cast<int>(callback);
+    w[2] = 4;
+    w[3] = size;
+    w[4] = 0;
+    memcpy(&w[5], reinterpret_cast<const void*>(name_addr), static_cast<size_t>(name_len));
+    return table_entry_set_537960(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12]) != 0;
+}
+}  // namespace
+
+// Gibt den Knoten in p[0x14 + idx * 4] frei und löscht ihn; fehlt der andere Knoten (Index 1 - idx), wird +0x4c auf 0 gesetzt.
+// Gibt idx == 0 zurück (EAX nach SETZ).
+// FUNCTION: STTA 0x506000
+int __cdecl node_slot_release_506000(uint8_t* p, int idx) {
+    void*& slot = at<void*>(p, 0x14 + idx * 4);
+    if (slot) {
+        node_release_492030(slot);
+        slot = nullptr;
+    }
+    int other = (idx == 0);
+    if (!at<void*>(p, 0x14 + other * 4)) at(p, 0x4c) = 0;
+    return other;
+}
+RE_HOOK(0x506000, node_slot_release_506000, "56 8b 74 24 08 57 8b 7c 24 10");
+
+// Legt, falls leer, den Knoten in p[0x14 + idx * 4] an (Liste aus 0x5b7f1c, Flags 1) und setzt je nach idx (0 oder 1)
+// +0x58 oder +0x5c auf 0.15f, +0x4c auf 1 und +0x44 auf 0.75f. Gibt den Knoten zurück.
+// FUNCTION: STTA 0x505f90
+void* __cdecl node_slot_acquire_505f90(int a, uint8_t* p, int idx) {
+    void*& slot = at<void*>(p, 0x14 + idx * 4);
+    if (!slot) slot = node_acquire_491fa0(global_5b7f1c_get(), a, 0, idx, 1);
+    at<uint32_t>(p, idx == 0 ? 0x58 : 0x5c) = 0x3e19999a;
+    at(p, 0x4c) = 1;
+    at<uint32_t>(p, 0x44) = 0x3f400000;
+    return slot;
+}
+RE_HOOK(0x505f90, node_slot_acquire_505f90, "56 8b 74 24 0c 57 8b 7c 24 14");
+
+// Legt für Zeiger p (p[1] = Block) einen Listeneintrag an (Typ 0x15 der Tabelle 0x5bb148, Flags 0x100ac8), trägt die
+// Vektoren a (3 Werte) und b (2 Werte) in den Block ein und hängt scale_floats_500910 als Rückruf an. Gibt den Eintrag zurück.
+// FUNCTION: STTA 0x500830
+void* __cdecl block_entry_create_500830(int* p, const int* a, const int* b) {
+    if (p[0] == 0) p[0] = 1;
+    int* blk = reinterpret_cast<int*>(p[1]);
+    blk[1] = a[0];
+    blk[2] = a[1];
+    blk[3] = a[2];
+    int* blk2 = reinterpret_cast<int*>(p[1]);
+    blk2[4] = b[0];
+    blk2[5] = b[1];
+    int src7[7] = {a[0], a[1], a[2], 0, 0, 0, 0x3f800000};
+    int q = table_5bb148_int(0x15);
+    void* e = list_d0_add_entry_538f00(global_5b7f14_get(), q, src7, b[0], b[1], 0x3f800000, nullptr, 0x100ac8);
+    *reinterpret_cast<void**>(p[1]) = e;
+    e = *reinterpret_cast<void**>(p[1]);
+    if (e) e = fields58_5c_set_538ee0(e, reinterpret_cast<int>(&bytes48_sub15_scale_floats_500910), 0);
+    return e;
+}
+RE_HOOK(0x500830, block_entry_create_500830, "83 ec 1c 56 8b 74 24 24 57 83 3e 00");
+
+// Rauchwolke "C1M2: Smoke created": bei vorhandener Tabelle 6 und Position p (3 Floats) Log und Nachricht 0x1c13 an das
+// Ziel 0x5b7ee4 mit einem Parameterblock (Kennung 0x2e2, Position, Farb- und Größenwerte).
+// FUNCTION: STTA 0x501250
+int __cdecl smoke_created_501250(const float* p) {
+    int t = table_5bb148_int(6);
+    if (!t || !p) return t;
+    bt_log(reinterpret_cast<const char*>(0x58784c), static_cast<double>(p[0]), static_cast<double>(p[1]),
+           static_cast<double>(p[2]));
+    uint32_t b[0x1c] = {};
+    b[0x00 / 4] = 0x2e2;
+    memcpy(&b[1], p, 12);
+    b[0x1c / 4] = 0;
+    b[0x20 / 4] = 0;
+    b[0x24 / 4] = 0x3f800000;
+    b[0x28 / 4] = 0x3e19999a;
+    b[0x2c / 4] = 0x40accccd;
+    b[0x30 / 4] = 0x3ecccccd;
+    b[0x34 / 4] = 0x3fc00000;
+    b[0x38 / 4] = 0x3e99999a;
+    b[0x40 / 4] = static_cast<uint32_t>(t);
+    b[0x44 / 4] = 0x10;
+    b[0x48 / 4] = 0x41c80000;
+    b[0x4c / 4] = 0x3fe66666;
+    b[0x5c / 4] = 0x3f4ccccd;
+    b[0x64 / 4] = 0xc0800000;
+    b[0x68 / 4] = 0x40800000;
+    b[0x6c / 4] = 0x3f666666;
+    return input_dispatch(global_5b7ee4_get(), 0x1c13, static_cast<int>(reinterpret_cast<intptr_t>(b)), 0);
+}
+RE_HOOK(0x501250, smoke_created_501250, "83 ec 74 56 57 6a 06");
+
+// Trägt Tabelleneintrag 0x83 ein (Rückruf 0x500a20, Größe 0x8, Name 9 Bytes ab 0x587408). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x500990
+int __cdecl table_entry_init_id83_500990() { return table_entry_init(0x83, 0x500a20, 0x8, 0x587408, 9); }
+RE_HOOK(0x500990, table_entry_init_id83_500990, "83 ec 34 8b 0d 0c 74 58 00");
+
+// Trägt Tabelleneintrag 0x40 ein (Rückruf 0x500c90, Größe 0x20, Name 10 Bytes ab 0x5877c4). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x500c20
+int __cdecl table_entry_init_id40_500c20() { return table_entry_init(0x40, 0x500c90, 0x20, 0x5877c4, 10); }
+RE_HOOK(0x500c20, table_entry_init_id40_500c20, "83 ec 34 8b 0d c8 77 58 00");
+
+// Trägt Tabelleneintrag 0x41 ein (Rückruf 0x501120, Größe 0x10, Name 10 Bytes ab 0x58782c). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5010b0
+int __cdecl table_entry_init_id41_5010b0() { return table_entry_init(0x41, 0x501120, 0x10, 0x58782c, 10); }
+RE_HOOK(0x5010b0, table_entry_init_id41_5010b0, "83 ec 34 8b 0d 30 78 58 00");
+
+// Trägt Tabelleneintrag 0x42 ein (Rückruf 0x5013d0, Größe 0x10, Name 10 Bytes ab 0x587908). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x501360
+int __cdecl table_entry_init_id42_501360() { return table_entry_init(0x42, 0x5013d0, 0x10, 0x587908, 10); }
+RE_HOOK(0x501360, table_entry_init_id42_501360, "83 ec 34 8b 0d 0c 79 58 00");
+
+// Trägt Tabelleneintrag 0x5c ein (Rückruf 0x501610, Größe 0x1c, Name 10 Bytes ab 0x58796c). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5015a0
+int __cdecl table_entry_init_id5c_5015a0() { return table_entry_init(0x5c, 0x501610, 0x1c, 0x58796c, 10); }
+RE_HOOK(0x5015a0, table_entry_init_id5c_5015a0, "83 ec 34 8b 0d 70 79 58 00");
+
+// Trägt Tabelleneintrag 0x5e ein (Rückruf 0x501bc0, Größe 0xc, Name 10 Bytes ab 0x587dd8). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x501b50
+int __cdecl table_entry_init_id5e_501b50() { return table_entry_init(0x5e, 0x501bc0, 0xc, 0x587dd8, 10); }
+RE_HOOK(0x501b50, table_entry_init_id5e_501b50, "83 ec 34 8b 0d dc 7d 58 00");
+
+// Trägt Tabelleneintrag 0x5f ein (Rückruf 0x501d10, Größe 0x14, Name 10 Bytes ab 0x587e24). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x501ca0
+int __cdecl table_entry_init_id5f_501ca0() { return table_entry_init(0x5f, 0x501d10, 0x14, 0x587e24, 10); }
+RE_HOOK(0x501ca0, table_entry_init_id5f_501ca0, "83 ec 34 8b 0d 28 7e 58 00");
+
+// Trägt Tabelleneintrag 0x60 ein (Rückruf 0x501ec0, Größe 0x10, Name 10 Bytes ab 0x587e94). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x501e50
+int __cdecl table_entry_init_id60_501e50() { return table_entry_init(0x60, 0x501ec0, 0x10, 0x587e94, 10); }
+RE_HOOK(0x501e50, table_entry_init_id60_501e50, "83 ec 34 8b 0d 98 7e 58 00");
+
+// Trägt Tabelleneintrag 0x61 ein (Rückruf 0x5020a0, Größe 0x14, Name 10 Bytes ab 0x587ec8). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x502030
+int __cdecl table_entry_init_id61_502030() { return table_entry_init(0x61, 0x5020a0, 0x14, 0x587ec8, 10); }
+RE_HOOK(0x502030, table_entry_init_id61_502030, "83 ec 34 8b 0d cc 7e 58 00");
+
+// Trägt Tabelleneintrag 0x44 ein (Rückruf 0x502480, Größe 0x20, Name 10 Bytes ab 0x587f64). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x502410
+int __cdecl table_entry_init_id44_502410() { return table_entry_init(0x44, 0x502480, 0x20, 0x587f64, 10); }
+RE_HOOK(0x502410, table_entry_init_id44_502410, "83 ec 34 8b 0d 68 7f 58 00");
+
+// Trägt Tabelleneintrag 0x45 ein (Rückruf 0x5028d0, Größe 0x38, Name 10 Bytes ab 0x588090). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x502860
+int __cdecl table_entry_init_id45_502860() { return table_entry_init(0x45, 0x5028d0, 0x38, 0x588090, 10); }
+RE_HOOK(0x502860, table_entry_init_id45_502860, "83 ec 34 8b 0d 94 80 58 00");
+
+// Trägt Tabelleneintrag 0x48 ein (Rückruf 0x503290, Größe 0x1c, Name 10 Bytes ab 0x588270). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x503220
+int __cdecl table_entry_init_id48_503220() { return table_entry_init(0x48, 0x503290, 0x1c, 0x588270, 10); }
+RE_HOOK(0x503220, table_entry_init_id48_503220, "83 ec 34 8b 0d 74 82 58 00");
+
+// Trägt Tabelleneintrag 0x49 ein (Rückruf 0x503430, Größe 0x38, Name 10 Bytes ab 0x5882c4). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5033c0
+int __cdecl table_entry_init_id49_5033c0() { return table_entry_init(0x49, 0x503430, 0x38, 0x5882c4, 10); }
+RE_HOOK(0x5033c0, table_entry_init_id49_5033c0, "83 ec 34 8b 0d c8 82 58 00");
+
+// Trägt Tabelleneintrag 0x55 ein (Rückruf 0x507350, Größe 0x1c, Name 10 Bytes ab 0x588c00). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5072e0
+int __cdecl table_entry_init_id55_5072e0() { return table_entry_init(0x55, 0x507350, 0x1c, 0x588c00, 10); }
+RE_HOOK(0x5072e0, table_entry_init_id55_5072e0, "83 ec 34 8b 0d 04 8c 58 00");
+
+// Trägt Tabelleneintrag 0x56 ein (Rückruf 0x507640, Größe 0x18, Name 10 Bytes ab 0x588c50). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5075d0
+int __cdecl table_entry_init_id56_5075d0() { return table_entry_init(0x56, 0x507640, 0x18, 0x588c50, 10); }
+RE_HOOK(0x5075d0, table_entry_init_id56_5075d0, "83 ec 34 8b 0d 54 8c 58 00");
+
+// Trägt Tabelleneintrag 0x57 ein (Rückruf 0x5079d0, Größe 0x14, Name 10 Bytes ab 0x588ce8). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x507960
+int __cdecl table_entry_init_id57_507960() { return table_entry_init(0x57, 0x5079d0, 0x14, 0x588ce8, 10); }
+RE_HOOK(0x507960, table_entry_init_id57_507960, "83 ec 34 8b 0d ec 8c 58 00");
+
+// Trägt Tabelleneintrag 0x58 ein (Rückruf 0x507c60, Größe 0x14, Name 10 Bytes ab 0x588d38). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x507bf0
+int __cdecl table_entry_init_id58_507bf0() { return table_entry_init(0x58, 0x507c60, 0x14, 0x588d38, 10); }
+RE_HOOK(0x507bf0, table_entry_init_id58_507bf0, "83 ec 34 8b 0d 3c 8d 58 00");
+
+// Trägt Tabelleneintrag 0x5b ein (Rückruf 0x506320, Größe 0x18, Name 16 Bytes ab 0x588924). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5062a0
+int __cdecl table_entry_init_id5b_5062a0() { return table_entry_init(0x5b, 0x506320, 0x18, 0x588924, 16); }
+RE_HOOK(0x5062a0, table_entry_init_id5b_5062a0, "83 ec 34 a1 24 89 58 00");
+
+// Trägt Tabelleneintrag 0x43 ein (Rückruf 0x502300, Größe 0x10, Name 11 Bytes ab 0x587f00). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x502280
+int __cdecl table_entry_init_id43_502280() { return table_entry_init(0x43, 0x502300, 0x10, 0x587f00, 11); }
+RE_HOOK(0x502280, table_entry_init_id43_502280, "83 ec 34 a1 00 7f 58 00");
+
+// Trägt Tabelleneintrag 0x47 ein (Rückruf 0x502e40, Größe 0x1c, Name 11 Bytes ab 0x588230). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x502dc0
+int __cdecl table_entry_init_id47_502dc0() { return table_entry_init(0x47, 0x502e40, 0x1c, 0x588230, 11); }
+RE_HOOK(0x502dc0, table_entry_init_id47_502dc0, "83 ec 34 a1 30 82 58 00");
+
+// Trägt Tabelleneintrag 0x66 ein (Rückruf 0x503800, Größe 0xd8, Name 11 Bytes ab 0x58844c). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x503780
+int __cdecl table_entry_init_id66_503780() { return table_entry_init(0x66, 0x503800, 0xd8, 0x58844c, 11); }
+RE_HOOK(0x503780, table_entry_init_id66_503780, "83 ec 34 a1 4c 84 58 00");
+
+// Trägt Tabelleneintrag 0x67 ein (Rückruf 0x5040a0, Größe 0x24, Name 11 Bytes ab 0x5884c8). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x504020
+int __cdecl table_entry_init_id67_504020() { return table_entry_init(0x67, 0x5040a0, 0x24, 0x5884c8, 11); }
+RE_HOOK(0x504020, table_entry_init_id67_504020, "83 ec 34 a1 c8 84 58 00");
+
+// Trägt Tabelleneintrag 0x50 ein (Rückruf 0x5060c0, Größe 0x84, Name 14 Bytes ab 0x5888f8). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x506040
+int __cdecl table_entry_init_id50_506040() { return table_entry_init(0x50, 0x5060c0, 0x84, 0x5888f8, 14); }
+RE_HOOK(0x506040, table_entry_init_id50_506040, "83 ec 34 a1 f8 88 58 00");
+
+// Trägt Tabelleneintrag 0x53 ein (Rückruf 0x506fb0, Größe 0x20, Name 11 Bytes ab 0x588b80). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x506f30
+int __cdecl table_entry_init_id53_506f30() { return table_entry_init(0x53, 0x506fb0, 0x20, 0x588b80, 11); }
+RE_HOOK(0x506f30, table_entry_init_id53_506f30, "83 ec 34 a1 80 8b 58 00");
+
+// Trägt Tabelleneintrag 0x59 ein (Rückruf 0x507f00, Größe 0x18, Name 11 Bytes ab 0x588d90). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x507e80
+int __cdecl table_entry_init_id59_507e80() { return table_entry_init(0x59, 0x507f00, 0x18, 0x588d90, 11); }
+RE_HOOK(0x507e80, table_entry_init_id59_507e80, "83 ec 34 a1 90 8d 58 00");
+
+// Trägt Tabelleneintrag 0x5d ein (Rückruf 0x501850, Größe 0x44, Name 17 Bytes ab 0x587d9c). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5017c0
+int __cdecl table_entry_init_id5d_5017c0() { return table_entry_init(0x5d, 0x501850, 0x44, 0x587d9c, 17); }
+RE_HOOK(0x5017c0, table_entry_init_id5d_5017c0, "83 ec 34 8b 0d a0 7d 58 00");
+
+// Trägt Tabelleneintrag 0x51 ein (Rückruf 0x504780, Größe 0x84, Name 15 Bytes ab 0x5887e0). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5046f0
+int __cdecl table_entry_init_id51_5046f0() { return table_entry_init(0x51, 0x504780, 0x84, 0x5887e0, 15); }
+RE_HOOK(0x5046f0, table_entry_init_id51_5046f0, "83 ec 34 8b 0d e4 87 58 00");
+
+// Trägt Tabelleneintrag 0xe6 ein (Rückruf 0x5065e0, Größe 0x1c, Name 15 Bytes ab 0x588a04). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x506500
+int __cdecl table_entry_init_ide6_506500() { return table_entry_init(0xe6, 0x5065e0, 0x1c, 0x588a04, 15); }
+RE_HOOK(0x506500, table_entry_init_ide6_506500, "83 ec 34 8b 0d 08 8a 58 00");
+
+// Trägt Tabelleneintrag 0xe8 ein (Rückruf 0x506ad0, Größe 0x1c, Name 18 Bytes ab 0x588ae8). 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x5069f0
+int __cdecl table_entry_init_ide8_5069f0() { return table_entry_init(0xe8, 0x506ad0, 0x1c, 0x588ae8, 18); }
+RE_HOOK(0x5069f0, table_entry_init_ide8_5069f0, "83 ec 34 8b 0d ec 8a 58 00");
+
