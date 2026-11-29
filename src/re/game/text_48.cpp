@@ -2241,3 +2241,635 @@ void* __cdecl pool_group_create_48af90(uint8_t* ctx, uint32_t n, int c3, int c4,
     return node;
 }
 RE_HOOK(0x48af90, pool_group_create_48af90, "51 53 55 56 57 8b 7c 24 1c 33 c0");
+
+namespace {
+auto* const heap_reset = re::orig<int __cdecl(int)>(0x5322c0);
+auto* const bt_fatal = re::orig<void __cdecl(const char*, ...)>(0x531f30);
+auto* const list_is_empty = re::orig<int __cdecl(void*)>(0x53c1a0);
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+auto* const dispatch_113_49ade0 = re::orig<int __cdecl(const void*, int)>(0x49ade0);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+const float& g_float_55c4ac = re::global<const float>(0x55c4ac);
+const float& g_scale_55c568 = re::global<const float>(0x55c568);
+
+// Gleich oder unordnet (x87 TEST AH,0x40 nach FCOMP): wahr bei a == b und bei NaN.
+bool eq_or_unordered(float a, float b) { return !(a < b) && !(a > b); }
+
+// Aus der Liste l den Eintrag mit dem kleinsten radius_blend_489e40 zu x wählen (erster Eintrag gewinnt bei Gleichstand
+// oder wenn der bisher beste Wert 0 ist). Gemeinsamer Teil von 0x4897a0, 0x489ed0 und 0x48a080.
+void* tree_nearest_pick(int a, void* l, void* x) {
+    void* best = nullptr;
+    float best_value = 0.0f;
+    for (void* it = list_first(l); it; it = list_next(l, it)) {
+        const double v = radius_blend_489e40(a, it, x);
+        if (eq_or_unordered(best_value, g_volume_min) || best_value > v) {
+            best_value = static_cast<float>(v);
+            best = it;
+        }
+    }
+    return best;
+}
+
+// x aus l schon entnommen: solange l nicht leer ist, den nächsten Eintrag mit x zu einer umschließenden Kugel verschmelzen,
+// das Ergebnis hinten in l einhängen und das erste Element als neues x nehmen. false, wenn die Allokation scheitert.
+bool tree_merge_loop(int a, void* l, void*& x) {
+    while (!list_is_empty(l)) {
+        void* best = tree_nearest_pick(a, l, x);
+        list_remove(best);
+        void* n = bounding_sphere_merge_489c90(reinterpret_cast<uint8_t*>(a), static_cast<uint8_t*>(x), static_cast<uint8_t*>(best));
+        if (!n) return false;
+        list_push_back(l, n);
+        x = list_first(l);
+        list_remove(x);
+    }
+    return true;
+}
+
+// (a / b) * s mit x87-Genauigkeit nach int abschneiden (FLD, FDIV, FMUL, __ftol 0x54dd50).
+__declspec(naked) int __cdecl ftol_ratio_scaled_helper(float, float, float) {
+    __asm {
+        fld dword ptr [esp + 4]
+        fdiv dword ptr [esp + 8]
+        fmul dword ptr [esp + 0xc]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+
+// Zeiger auf die Kante (Eintrag +0xc oder +0x10 des Eintrags es) anpassen, wenn dessen Knoten node (+8) trifft.
+void edge_fix_flags(uint8_t* es, uint8_t* node, int value) {
+    if (at<int>(at<uint8_t*>(es, 0xc), 8) == at<int>(node, 8) && (at<uint32_t>(es, 0x14) & 2)) {
+        at<uint32_t>(es, 0x14) &= ~2u;
+        at<int>(es, 0) = value;
+    }
+    if (at<int>(at<uint8_t*>(es, 0x10), 8) == at<int>(node, 8) && (at<uint32_t>(es, 0x14) & 1)) {
+        at<uint32_t>(es, 0x14) &= ~1u;
+        at<int>(es, 4) = value;
+    }
+}
+}  // namespace
+
+// Heap des Graphen a (+4) zurücksetzen, neuen Kopf (0x3c3c Byte) darin anlegen, Zeiger auf den Heap und die drei Felder
+// +0x10, +0x14, +0x18 nullen, die Poolgruppe bei +0x3c34 (falls vorhanden) neu anlegen, Listen initialisieren. 0 bei Fehler.
+// FUNCTION: STTA 0x48b7b0
+void* __cdecl heap_graph_reset_48b7b0(uint8_t* a) {
+    if (!a) return nullptr;
+    const int heap = at<int>(a, 4);
+    if (!heap) return nullptr;
+    heap_reset(heap);
+    uint8_t* const n = static_cast<uint8_t*>(heap_alloc(heap, 0x3c3c));
+    if (!n) return nullptr;
+    void* const old = at<void*>(n, 0x3c34);
+    at<int>(n, 4) = heap;
+    at<int>(n, 0x18) = 0;
+    at<int>(n, 0x14) = 0;
+    at<int>(n, 0x10) = 0;
+    if (old) {
+        const uint32_t c0 = at<uint32_t>(old, 0x40);
+        const int c1 = at<int>(old, 0x44);
+        const int c2 = at<int>(old, 0x48);
+        const int c3 = at<int>(old, 0x4c);
+        free_with_two_buffers_48b160(old);
+        at<void*>(n, 0x3c34) = pool_group_create_48af90(n, c0, c1, c3, c2);
+    }
+    lists_init_48a220(n);
+    list_init(n + 8);
+    return n;
+}
+RE_HOOK(0x48b7b0, heap_graph_reset_48b7b0, "8b 4c 24 04 53 33 db 33 c0");
+
+// Strahl (Ursprung origin, Richtung dir, Länge *len) gegen den Kugelbaum a (Liste +0x24, Wurzel wird übersprungen) laufen
+// lassen: Treffer in 0x5b2938 (Kennung) und 0x5b3128 (Länge). Bei Treffer *id, *len und der Trefferpunkt hit = origin + len * dir, Rückgabe 1.
+// FUNCTION: STTA 0x489650
+int __cdecl tree_ray_cast_489650(uint8_t* a, float* origin, float* dir, float* len, int* id, float* hit) {
+    uint8_t* const l = a + 0x24;
+    void* it = list_first(l);
+    if (!it) return 0;
+    g_5b2938 = 0;
+    g_5b3124 = reinterpret_cast<int>(origin);
+    g_5b3120 = reinterpret_cast<int>(a);
+    g_5b311c = reinterpret_cast<int>(dir);
+    at<int>(&g_5b3128, 0) = *reinterpret_cast<int*>(len);
+    for (it = list_next(l, it); it; it = list_next(l, it)) ray_sphere_collect_4894b0(static_cast<uint8_t*>(it));
+    if (!g_5b2938) return 0;
+    *id = g_5b2938;
+    at<int>(len, 0) = at<int>(&g_5b3128, 0);
+    const double t = g_5b3128;
+    const float y = static_cast<float>(t * dir[1]);
+    const float z = static_cast<float>(t * dir[2]);
+    hit[0] = static_cast<float>(t * dir[0] + origin[0]);
+    hit[1] = static_cast<float>(static_cast<double>(y) + origin[1]);
+    hit[2] = static_cast<float>(static_cast<double>(z) + origin[2]);
+    return 1;
+}
+RE_HOOK(0x489650, tree_ray_cast_489650, "83 ec 0c 53 55 56 8b 74 24 1c");
+
+// Kugelbaum (Liste +0x24) neu aufbauen, wenn +0x3c38 gesetzt ist: erster und zweiter Eintrag werden entnommen, die übrigen
+// freigegeben (tree_release), dann wird aus dem Rest wie in tree_build_24_489ed0 verschmolzen. Bei Allokationsfehler Rückkehr
+// ohne +0x3c38 zu löschen.
+// FUNCTION: STTA 0x4897a0
+void __cdecl tree_rebuild_4897a0(uint8_t* a) {
+    if (!at<int>(a, 0x3c38)) return;
+    uint8_t* const l = a + 0x24;
+    void* const first = list_first(l);
+    if (first) {
+        list_remove(first);
+        void* it = list_first(l);
+        while (it) {
+            void* const next = list_next(l, it);
+            list_remove(it);
+            tree_release_489740(l, it);
+            it = next;
+        }
+        void* x = list_first(l);
+        if (x) {
+            list_remove(x);
+            if (!tree_merge_loop(reinterpret_cast<int>(a), l, x)) return;
+            list_push_front(l, x);
+        }
+        list_push_front(l, first);
+    }
+    at<int>(a, 0x3c38) = 0;
+}
+RE_HOOK(0x4897a0, tree_rebuild_4897a0, "83 ec 08 53 55 56 8b 74 24 18");
+
+// Kugelbaum Liste +0x1c aufbauen: für jeden Eintrag der Liste +8, dessen Objekt in +0xc keine Bits 16 bis 23 hat, einen
+// Blattknoten (0x24 Byte) mit Mittelpunkt und Radius (poly_centroid_radius) anlegen, dann paarweise verschmelzen.
+// 1 bei Erfolg, -1 bei Speichermangel (bt_fatal, Texte 0x56a8a8 und 0x56a87c).
+// FUNCTION: STTA 0x48a080
+int __cdecl tree_build_1c_48a080(uint8_t* a) {
+    uint8_t* const l = a + 0x1c;
+    if (!list_is_empty(l)) tree_free_list_1c_489c30(a);
+    for (void* it = list_first(a + 8); it; it = list_next(a + 8, it)) {
+        uint8_t* const o = at<uint8_t*>(it, 8);
+        if ((at<uint32_t>(o, 0xc) & 0xff0000) == 0) {
+            uint8_t* const n = static_cast<uint8_t*>(heap_alloc(at<int>(a, 4), 0x24));
+            if (!n) {
+                bt_fatal(reinterpret_cast<const char*>(0x56a8a8));
+                return -1;
+            }
+            at<int>(n, 0x1c) = 0;
+            at<int>(n, 0x18) = 0;
+            at<void*>(n, 0x20) = o;
+            poly_centroid_radius_489ac0(a, o, reinterpret_cast<float*>(n + 8), reinterpret_cast<float*>(n + 0x14));
+            list_push_back(l, n);
+        }
+    }
+    void* x = list_first(l);
+    if (x) {
+        list_remove(x);
+        if (!tree_merge_loop(reinterpret_cast<int>(a), l, x)) {
+            bt_fatal(reinterpret_cast<const char*>(0x56a87c));
+            return -1;
+        }
+        list_push_front(l, x);
+    }
+    return 1;
+}
+RE_HOOK(0x48a080, tree_build_1c_48a080, "51 53 55 56 8b 74 24 14 57");
+
+// Wie tree_build_1c_48a080 für die Liste +0x24: nur Objekte mit (Flags +0xc & 0xff0000) == 0x20000, Kugel direkt aus
+// Objekt +0x10..+0x18 (Mitte) und +0x1c (Radius).
+// FUNCTION: STTA 0x489ed0
+int __cdecl tree_build_24_489ed0(uint8_t* a) {
+    uint8_t* const l = a + 0x24;
+    if (!list_is_empty(l)) tree_free_list_24_489c60(a);
+    for (void* it = list_first(a + 8); it; it = list_next(a + 8, it)) {
+        uint8_t* const o = at<uint8_t*>(it, 8);
+        if ((at<uint32_t>(o, 0xc) & 0xff0000) == 0x20000) {
+            uint8_t* const n = static_cast<uint8_t*>(heap_alloc(at<int>(a, 4), 0x24));
+            if (!n) {
+                bt_fatal(reinterpret_cast<const char*>(0x56a8a8));
+                return -1;
+            }
+            at<int>(n, 0x1c) = 0;
+            at<int>(n, 0x18) = 0;
+            at<void*>(n, 0x20) = o;
+            at<int>(n, 0x14) = at<int>(o, 0x1c);
+            at<int>(n, 8) = at<int>(o, 0x10);
+            at<int>(n, 0xc) = at<int>(o, 0x14);
+            at<int>(n, 0x10) = at<int>(o, 0x18);
+            list_push_back(l, n);
+        }
+    }
+    void* x = list_first(l);
+    if (x) {
+        list_remove(x);
+        if (!tree_merge_loop(reinterpret_cast<int>(a), l, x)) {
+            bt_fatal(reinterpret_cast<const char*>(0x56a87c));
+            return -1;
+        }
+        list_push_front(l, x);
+    }
+    return 1;
+}
+RE_HOOK(0x489ed0, tree_build_24_489ed0, "51 53 55 56 8b 74 24 14 57");
+
+// Bewegte Einträge der Liste p+0x18 fortschreiben: Alter (+0x34) += Frame-Zeit * Faktor (Definition +0xa0), Position =
+// Start (+0xc) + Richtung (+0x18) * Alter in das Ziel (+0x24 bei Bit 2 in p+4, sonst Objekt +0x38 +0x14). Abgelaufene
+// Einträge (Alter >= Dauer +0x30) setzen mit Bit 0 in +8 und jedem fünften Zufall einen Effekt (Nachricht 0x1c13 an das
+// Objekt p+0x4c, das bei Bedarf über Nachricht 0x4f angelegt wird), und wandern mit entry_move_to_list20_48f860 in Liste +0x20.
+// FUNCTION: STTA 0x48fc80
+void __cdecl moving_entries_update_48fc80(uint8_t* p) {
+    uint8_t* prev = nullptr;
+    uint8_t* e = static_cast<uint8_t*>(list_first(p + 0x18));
+    while (e) {
+        uint8_t* const def = at<uint8_t*>(p, 0);
+        const float dt = frame_seconds_avg();
+        at<float>(e, 0x34) = static_cast<float>(static_cast<double>(dt) * at<float>(def, 0xa0) + at<float>(e, 0x34));
+        float* dst;
+        if (at<uint8_t>(p, 4) & 4) {
+            dst = &at<float>(e, 0x24);
+            at<int>(e, 0x44) = ftol_ratio_scaled_helper(at<float>(e, 0x34), at<float>(e, 0x30), g_scale_55c568);
+        } else {
+            dst = reinterpret_cast<float*>(at<uint8_t*>(e, 0x38) + 0x14);
+        }
+        if (at<float>(e, 0x34) < at<float>(e, 0x30)) {
+            for (int i = 0; i < 3; ++i)
+                dst[i] = static_cast<float>(static_cast<double>(at<float>(e, 0x18 + 4 * i)) * at<float>(e, 0x34) + at<float>(e, 0xc + 4 * i));
+            prev = e;
+            e = static_cast<uint8_t*>(list_next(p + 0x18, e));
+            continue;
+        }
+        if ((at<uint8_t>(e, 8) & 1) && at<int>(def, 0x1c) != 0x98 && crt_rand_54e0bf() % 5 == 0) {
+            for (int i = 0; i < 3; ++i)
+                dst[i] = static_cast<float>(static_cast<double>(at<float>(e, 0x18 + 4 * i)) * at<float>(e, 0x30) + at<float>(e, 0xc + 4 * i));
+            const int r = crt_rand_54e0bf();
+            float v[8];
+            v[0] = dst[0];
+            v[1] = dst[1];
+            v[2] = dst[2];
+            v[7] = 0.0f;
+            v[6] = static_cast<float>(static_cast<double>(at<float>(def, 0x80)) * x7_const_55c308);
+            v[5] = static_cast<float>(static_cast<double>(at<float>(def, 0x84)) * x7_const_55c308);
+            const double t = static_cast<double>(r) * g_float_55c4ac;
+            v[3] = static_cast<float>(t + t + g_float_one);
+            at<int>(&v[4], 0) = 0x41200000;
+            v[2] = static_cast<float>(static_cast<double>(v[2]) + v[3]);
+            int obj = send_11a_49ad60(at<int>(p, 0x4c));
+            bool ok = true;
+            if (!obj) {
+                const int dev = global_5b7ec4_get();
+                uint8_t* const q = reinterpret_cast<uint8_t*>(input_dispatch(dev, 0x123, at<int>(def, 0x14), 0));
+                int s[14] = {};
+                s[0] = 0x4f;
+                s[1] = at<int>(q, 8);
+                s[2] = at<int>(def, 0x20);
+                s[3] = at<int>(def, 0x24);
+                s[4] = at<int>(def, 0x28);
+                s[8] = reinterpret_cast<int>(q + 0xc);
+                s[9] = 0;
+                s[10] = 1;
+                s[11] = 0x3f800000;
+                s[12] = 0;
+                s[13] = 0;
+                obj = dispatch_113_49ade0(s, 0);
+                at<int>(p, 0x4c) = 0;
+                if (obj) at<int>(p, 0x4c) = at<int>(reinterpret_cast<void*>(obj), 0x10);
+                else ok = false;
+            }
+            if (ok) input_dispatch(at<int>(reinterpret_cast<void*>(obj), 0xcc), 0x1c13, reinterpret_cast<int>(v), 0);
+        }
+        entry_move_to_list20_48f860(p, e, 1);
+        e = static_cast<uint8_t*>(prev ? list_next(p + 0x18, prev) : list_first(p + 0x18));
+    }
+}
+RE_HOOK(0x48fc80, moving_entries_update_48fc80, "83 ec 6c 53 55 8b 6c 24 78");
+
+// Knoten mit Kennung tmpl[0] (+8) im Graphen g (Liste +8) suchen oder anlegen (Vorlage tmpl, 0x54 Byte, wird bei vorhandenem
+// Knoten mit Flag +0xc Bit 1 und ohne dieses Bit in tmpl[1] übernommen). Dann für jede der count Kanten (je 0x18 Byte: Ende,
+// ?, Flags, Wert, +0x10, +0x14) die Kante zum Knoten anlegen oder deren Flags und Werte nachziehen, ggf. den Gegenknoten
+// rekursiv anlegen. Rückgabe der Knoten.
+// FUNCTION: STTA 0x48bc80
+void* __cdecl graph_node_find_or_add_48bc80(uint8_t* g, const int* tmpl, uint8_t* edges, uint32_t count) {
+    uint8_t* node = nullptr;
+    void* it = list_first(g + 8);
+    while (it) {
+        node = at<uint8_t*>(it, 8);
+        if (at<int>(node, 8) == tmpl[0]) {
+            if ((at<uint8_t>(node, 0xc) & 2) && !(tmpl[1] & 2)) {
+                for (int i = 0; i < 0x15; ++i) at<int>(node, 8 + 4 * i) = tmpl[i];
+            }
+            break;
+        }
+        it = list_next(g + 8, it);
+    }
+    const int heap = at<int>(g, 4);
+    if (!it) {
+        node = static_cast<uint8_t*>(heap_alloc(heap, 0x5c));
+        uint8_t* const cell = static_cast<uint8_t*>(heap_alloc(heap, 0xc));
+        if (node && cell) {
+            at<void*>(cell, 8) = node;
+            for (int i = 0; i < 0x15; ++i) at<int>(node, 8 + 4 * i) = tmpl[i];
+            list_init(node);
+            list_push_back(g + 8, cell);
+        }
+    }
+    if (!edges || !count) return node;
+    do {
+        const int value = at<int>(edges, 0xc);
+        uint8_t* edge = static_cast<uint8_t*>(find_edge_by_end_48b840(node, at<int>(edges, 0)));
+        if (edge) {
+            edge_fix_flags(edge, node, value);
+        } else {
+            int buf[0x15];
+            fill_bytes_backward_5455a0(buf, 0, 0x54);
+            buf[0] = at<int>(edges, 0);
+            buf[1] = 2;
+            buf[4] = 0;
+            buf[3] = 0;
+            buf[2] = 0;
+            uint8_t* const other = static_cast<uint8_t*>(graph_node_find_or_add_48bc80(g, buf, nullptr, 0));
+            if (other) edge = static_cast<uint8_t*>(find_edge_by_end_48b840(other, at<int>(node, 8)));
+            uint8_t* const cell_b = static_cast<uint8_t*>(heap_alloc(heap, 0xc));
+            if (!edge) {
+                edge = static_cast<uint8_t*>(heap_alloc_zero(heap, 0x1c));
+                const uint32_t flags = at<uint32_t>(edges, 8);
+                at<uint32_t>(edge, 0x14) = flags;
+                at<int>(edge, 0) = 0x447a0000;
+                at<int>(edge, 4) = 0x447a0000;
+                if (!(flags & 1)) at<int>(edge, 4) = value;
+                if (!(flags & 2)) at<int>(edge, 0) = value;
+                at<int>(edge, 8) = at<int>(edges, 0x10);
+                at<void*>(edge, 0xc) = node;
+                at<void*>(edge, 0x10) = other;
+                at<int>(edge, 0x18) = at<int>(edges, 0x14);
+                uint8_t* const cell_a = static_cast<uint8_t*>(heap_alloc(heap, 0xc));
+                if (cell_a && other && edge) {
+                    at<void*>(cell_a, 8) = edge;
+                    list_push_back(other, cell_a);
+                }
+            } else {
+                edge_fix_flags(edge, node, value);
+            }
+            if (edge && cell_b && other) {
+                at<void*>(cell_b, 8) = edge;
+                list_push_back(node, cell_b);
+            } else {
+                bt_log(reinterpret_cast<const char*>(0x56a964));
+            }
+        }
+        edges += 0x18;
+    } while (--count);
+    return node;
+}
+RE_HOOK(0x48bc80, graph_node_find_or_add_48bc80, "83 ec 54 53 55 8b 6c 24 60");
+
+// Strahl (Ursprung param_4, Richtung param_5) gegen die Kante des Eintrags e (Endpunkte e+0xc und e+0x10, Flags +0x14 Bit 5
+// überspringt) mit Radius r testen; bei Treffer unter dem bisherigen Quadrat-Bestwert *best Trefferpunkt nach out und
+// Rückgabe 1. x87 bitgleich, 1:1 aus dem Maschinencode (Stapelplätze wie im Original, auch die ungenutzten).
+// FUNCTION: STTA 0x48d250
+__declspec(naked) int __cdecl segment_ray_hit_48d250(int, void*, float, const float*, const float*, float*, float*) {
+    __asm {
+        sub esp, 0x34
+        push ebx
+        mov ebx, [esp + 0x40]
+        push esi
+        push edi
+        test byte ptr [ebx + 0x14], 0x20
+        jnz L_52c
+        mov eax, [ebx + 0x10]
+        mov ecx, [ebx + 0xc]
+        fld dword ptr [eax + 0x10]
+        fsub dword ptr [ecx + 0x10]
+        fstp dword ptr [esp + 0x10]
+        fld dword ptr [eax + 0x14]
+        fsub dword ptr [ecx + 0x14]
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [eax + 0x18]
+        fsub dword ptr [ecx + 0x18]
+        fst dword ptr [esp + 0x18]
+        fmul dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x14]
+        faddp st(1), st(0)
+        fld dword ptr [esp + 0x10]
+        fmul dword ptr [esp + 0x10]
+        faddp st(1), st(0)
+        fstp dword ptr [esp + 0xc]
+        mov eax, [esp + 0xc]
+        push eax
+        mov eax, 0x53c9f0
+        call eax
+        fdivr dword ptr ds:[0x55c30c]
+        mov esi, [esp + 0x58]
+        fld st(0)
+        fmul dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 0x14]
+        fld st(0)
+        fmul dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x18]
+        fmul dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 0x1c]
+        fld dword ptr [esp + 0x1c]
+        fmul dword ptr [esi + 4]
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr [esi + 8]
+        fsubp st(1), st(0)
+        fstp dword ptr [esp + 0x20]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esi + 8]
+        fld dword ptr [esp + 0x1c]
+        fmul dword ptr [esi]
+        fsubp st(1), st(0)
+        fstp dword ptr [esp + 0x24]
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr [esi]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esi + 4]
+        fsubp st(1), st(0)
+        fst dword ptr [esp + 0x28]
+        fmul dword ptr [esp + 0x28]
+        fld dword ptr [esp + 0x24]
+        fmul dword ptr [esp + 0x24]
+        faddp st(1), st(0)
+        fld dword ptr [esp + 0x20]
+        fmul dword ptr [esp + 0x20]
+        faddp st(1), st(0)
+        fstp dword ptr [esp + 0x4c]
+        mov ecx, [esp + 0x4c]
+        push ecx
+        mov eax, 0x53c9f0
+        call eax
+        fcom dword ptr ds:[0x55c5f8]
+        add esp, 8
+        fnstsw ax
+        test ah, 0x41
+        jnz L_52a
+        fdivr dword ptr ds:[0x55c30c]
+        mov edi, [esp + 0x50]
+        mov eax, [ebx + 0xc]
+        fld st(0)
+        fmul dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 0x34]
+        fld st(0)
+        fmul dword ptr [esp + 0x20]
+        fstp dword ptr [esp + 0x38]
+        fmul dword ptr [esp + 0x24]
+        fld dword ptr [edi]
+        fsub dword ptr [eax + 0x10]
+        fstp dword ptr [esp + 0x28]
+        fld dword ptr [edi + 4]
+        fsub dword ptr [eax + 0x14]
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [edi + 8]
+        fsub dword ptr [eax + 0x18]
+        fst dword ptr [esp + 0x30]
+        fmulp st(1), st(0)
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr [esp + 0x38]
+        faddp st(1), st(0)
+        fld dword ptr [esp + 0x28]
+        fmul dword ptr [esp + 0x34]
+        faddp st(1), st(0)
+        fcom dword ptr [esp + 0x4c]
+        fnstsw ax
+        test ah, 1
+        jz L_52a
+        fld dword ptr [esp + 0x4c]
+        fchs
+        fxch st(1)
+        fcompp
+        fnstsw ax
+        test ah, 0x41
+        jnz L_52c
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x30]
+        fmul dword ptr [esp + 0x14]
+        mov edx, [esp + 0x48]
+        push ecx
+        mov [esp + 0x58], edx
+        fsubp st(1), st(0)
+        fld dword ptr [esp + 0x34]
+        fmul dword ptr [esp + 0x14]
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr [esp + 0x1c]
+        fsubp st(1), st(0)
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x30]
+        fmul dword ptr [esp + 0x14]
+        fsubp st(1), st(0)
+        fld st(0)
+        fmul dword ptr [esp + 0x28]
+        fld st(2)
+        fmul dword ptr [esp + 0x24]
+        faddp st(1), st(0)
+        fld st(3)
+        fmul dword ptr [esp + 0x20]
+        faddp st(1), st(0)
+        fstp dword ptr [esp + 0x4c]
+        fld dword ptr [esp + 0x50]
+        fmul dword ptr [esp + 0x50]
+        fld st(1)
+        fmul st(0), st(2)
+        fld st(3)
+        fmul st(0), st(4)
+        faddp st(1), st(0)
+        fld st(4)
+        fmul st(0), st(5)
+        faddp st(1), st(0)
+        fsubp st(1), st(0)
+        fmul dword ptr [esp + 0x58]
+        fld dword ptr [esp + 0x4c]
+        fmul dword ptr [esp + 0x4c]
+        faddp st(1), st(0)
+        fstp dword ptr [esp]
+        fstp st(0)
+        fstp st(0)
+        fstp st(0)
+        mov eax, 0x53c9f0
+        call eax
+        fld dword ptr [esp + 0x4c]
+        fchs
+        fcom st(1)
+        add esp, 4
+        fnstsw ax
+        test ah, 0x41
+        jnz L_469
+        fsubrp st(1), st(0)
+        jmp L_46f
+    L_469:
+        fstp st(0)
+        fsub dword ptr [esp + 0x48]
+    L_46f:
+        fdiv dword ptr [esp + 0x54]
+        mov ecx, [esp + 0x5c]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(0)
+        fcomp dword ptr [ecx]
+        fnstsw ax
+        test ah, 1
+        jz L_528
+        fld st(1)
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 1
+        jnz L_528
+        fstp dword ptr [ecx]
+        mov eax, [esp + 0x58]
+        fld st(0)
+        fmul dword ptr [esi]
+        fstp dword ptr [eax]
+        fld st(0)
+        fmul dword ptr [esi + 4]
+        fstp dword ptr [eax + 4]
+        fmul dword ptr [esi + 8]
+        fstp dword ptr [eax + 8]
+        fld dword ptr [edi]
+        fadd dword ptr [eax]
+        fstp dword ptr [eax]
+        fld dword ptr [edi + 4]
+        fadd dword ptr [eax + 4]
+        fstp dword ptr [eax + 4]
+        fld dword ptr [edi + 8]
+        fadd dword ptr [eax + 8]
+        fst dword ptr [eax + 8]
+        mov ecx, [ebx + 0xc]
+        fld dword ptr [eax]
+        fsub dword ptr [ecx + 0x10]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [eax + 4]
+        fsub dword ptr [ecx + 0x14]
+        fstp dword ptr [esp + 0x38]
+        fsub dword ptr [ecx + 0x18]
+        fmul dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x38]
+        fmul dword ptr [esp + 0x14]
+        faddp st(1), st(0)
+        fld dword ptr [esp + 0x34]
+        fmul dword ptr [esp + 0x10]
+        faddp st(1), st(0)
+        fld st(0)
+        fmul st(0), st(1)
+        fcomp dword ptr [esp + 0xc]
+        fnstsw ax
+        test ah, 0x41
+        jz L_52a
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 1
+        jnz L_52c
+        pop edi
+        pop esi
+        mov eax, 1
+        pop ebx
+        add esp, 0x34
+        ret
+    L_528:
+        fstp st(0)
+    L_52a:
+        fstp st(0)
+    L_52c:
+        pop edi
+        pop esi
+        xor eax, eax
+        pop ebx
+        add esp, 0x34
+        ret
+    }
+}
+RE_HOOK(0x48d250, segment_ray_hit_48d250, "83 ec 34 53 8b 5c 24 40 56 57");

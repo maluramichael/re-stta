@@ -516,3 +516,73 @@ void __cdecl spw_slot_select_speed_443630(void* p, float speed, int* slot) {
     }
 }
 RE_HOOK(0x443630, spw_slot_select_speed_443630, "d9 44 24 08 d8 1d 24 c3 55 00 56");
+
+// ---- Paket w13_0 (Funktionen bis 800 Byte)
+namespace {
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const send_122_49ab00 = re::orig<void* __cdecl()>(0x49ab00);
+auto* const list_remove = re::orig<int __cdecl(void*)>(0x53c030);
+}  // namespace
+
+// Wählt per Zufall einen der Einträge (+0x19c, Zahl +0x1ec) und schickt ihn (Nachricht 0x33b) an das erste Ziel vom Typ 0x10
+// in der Liste von +0x198, das innerhalb des Radius +0x34 von +0x28 liegt. Rückgabe wie EAX: Ergebnis der Nachricht, bei
+// fehlender Auswahl der Quotient des Zufalls, bei leerer Liste der Listenzeiger, sonst 0.
+// FUNCTION: STTA 0x441450
+int __cdecl random_entry_dispatch_441450(void* p) {
+    void* list = at<void*>(p, 0x198);
+    if (!list) return 0;
+    const int count_entries = at<int>(p, 0x1ec);
+    if (!count_entries) return 0;
+    const int r = crt_rand_54e0bf();
+    const int sel = at<int>(p, 0x19c + (r % count_entries) * 4);
+    if (!sel) return r / count_entries;
+    int i = 0;
+    int off = 0x48;
+    if (at<int>(list, 0x98) <= 0) return reinterpret_cast<int>(list);
+    for (;;) {
+        uint8_t* t = static_cast<uint8_t*>(send_11a_49ad60(at<int>(at<void*>(p, 0x198), off)));
+        if (t && at<int>(t, 0xcc) != 0 && at<int>(t, 0x1c) == 0x10) {
+            void* l = at<void*>(p, 0x198);
+            const float radius = at<float>(l, 0x34);
+            const double d = vec3_dist_sq_53c960(&at<float>(t, 0x20), &at<float>(l, 0x28));
+            const double rr = static_cast<double>(radius) * static_cast<double>(radius);
+            if (rr > d) return input_dispatch(at<int>(t, 0xcc), 0x33b, as_ptr(sel), nullptr);
+        }
+        list = at<void*>(p, 0x198);
+        ++i;
+        off += 4;
+        if (!(i < at<int>(list, 0x98))) return reinterpret_cast<int>(list);
+    }
+}
+RE_HOOK(0x441450, random_entry_dispatch_441450, "51 53 55 56 57 8b 7c 24 18 8b 87 98 01 00 00");
+
+// Setzt die Listenknoten von p+0x184 (Werte +8, +0x18 auf 0) nach p+0x18c um, fragt über die Nachricht 0x123 den Besitzer
+// ab und ruft für jedes passende Kind (Typ-Bit 0x400000 und 0x10000 gesetzt, 0x10040c8 frei, Nachricht 0x21c verneint)
+// position_cluster_add_441660; danach entry_weights_4417d0. Ohne Besitzer passiert nichts.
+// FUNCTION: STTA 0x441540
+void __cdecl cluster_collect_441540(void* p) {
+    void* owner_list = send_122_49ab00();
+    void* o = as_ptr(input_dispatch(global_5b7ec4_get(), 0x123, as_ptr(at<int>(at<void*>(p, 0x2c), 0x14)), nullptr));
+    if (!o) return;
+    void* in_list = &at<uint8_t>(p, 0x184);
+    void* out_list = &at<uint8_t>(p, 0x18c);
+    for (void* n = list_first(in_list); n; n = list_first(in_list)) {
+        at<int>(n, 8) = 0;
+        at<int>(n, 0x18) = 0;
+        list_remove(n);
+        list_push_front(out_list, n);
+    }
+    void* head = &at<uint8_t>(owner_list, 0xc);
+    for (void* g = list_first(head); g; g = list_next(head, g)) {
+        if ((at<uint32_t>(o, 0x18) & at<uint32_t>(g, 8)) == 0) continue;
+        void* sub = &at<uint8_t>(g, 0xc);
+        for (void* c = list_first(sub); c; c = list_next(sub, c)) {
+            const uint32_t f = at<uint32_t>(c, 0x18);
+            if ((f & 0x400000) && !(f & 0x10040c8) && (f & 0x10000) &&
+                input_dispatch(at<int>(c, 0xcc), 0x21c, nullptr, nullptr) == 0)
+                position_cluster_add_441660(p, c);
+        }
+    }
+    entry_weights_4417d0(p);
+}
+RE_HOOK(0x441540, cluster_collect_441540, "51 53 55 e8 b8 95 05 00 8b 5c 24 10");

@@ -1364,3 +1364,665 @@ void __cdecl send_1c13_light_4b4ae0(void* obj, int idx, const int* pos, float a,
     }
 }
 RE_HOOK(0x4b4ae0, send_1c13_light_4b4ae0, "83 ec 28 53 8b 5c 24 34 56 8b 74 24 34");
+
+// ---- Paket w13_5 ----------------------------------------------------------------------------------------------------
+namespace {
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const strncpy_crt = re::orig<char* __cdecl(char*, const char*, size_t)>(0x54d500);
+auto* const strncat_crt = re::orig<char* __cdecl(char*, const char*, size_t)>(0x54e8d0);
+auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
+auto* const grid_visit_cells_4a6e40 =
+    re::orig<int __cdecl(int(__cdecl*)(int, int, int), int, void*, int, const float*, float, uint32_t, uint32_t)>(0x4a6e40);
+auto* const world_icon_add_4948e0 = re::orig<int __cdecl(uint32_t, const int*, const int*, const int*, int)>(0x4948e0);
+auto* const global_5b7e94_get = re::orig<int __cdecl()>(0x4f0000);
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+auto* const __ftol = re::orig<int __cdecl()>(0x54dd50);  // Argument und Ergebnis über ST0 / EAX
+auto* const send_11b_49adc0 = re::orig<uint8_t* __cdecl()>(0x49adc0);
+const float& g_float_one = re::global<const float>(0x55c30c);  // 1.0
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_float_55c370 = re::global<const float>(0x55c370);
+const float& g_float_55c418 = re::global<const float>(0x55c418);
+const float& g_float_55c424 = re::global<const float>(0x55c424);
+const float& g_float_55c484 = re::global<const float>(0x55c484);
+const float& g_float_55c488 = re::global<const float>(0x55c488);
+const float& g_float_55c4ac = re::global<const float>(0x55c4ac);
+const float& g_float_55c688 = re::global<const float>(0x55c688);
+const float& g_float_55c780 = re::global<const float>(0x55c780);
+const float& g_float_55c840 = re::global<const float>(0x55c840);
+const char* (&g_name_table_592098)[0x4f] = re::global<const char*[0x4f]>(0x592098);
+const char* (&g_name_table_5921d4)[0x4f] = re::global<const char*[0x4f]>(0x5921d4);
+const char* (&g_name_table_592310)[0x2f] = re::global<const char*[0x2f]>(0x592310);
+const char* (&g_name_table_5923cc)[0x2f] = re::global<const char*[0x2f]>(0x5923cc);
+uint8_t& g_name_buffer_5b7afc = re::global<uint8_t>(0x5b7afc);
+
+inline int bits_of_float(float f) {
+    int i;
+    std::memcpy(&i, &f, sizeof i);
+    return i;
+}
+}  // namespace
+
+// rand() % 2 mit der Vorzeichenbehandlung des Compilers (rand() ist nie negativ, also rand() & 1)
+// FUNCTION: STTA 0x4b0230
+int __cdecl rand_mod2_4b0230() {
+    uint32_t v = static_cast<uint32_t>(crt_rand_54e0bf()) & 0x80000001u;
+    if (static_cast<int32_t>(v) < 0) v = ((v - 1) | 0xfffffffeu) + 1;
+    return static_cast<int>(v);
+}
+RE_HOOK(0x4b0230, rand_mod2_4b0230, "e8 8a de 09 00 25 01 00 00 80");
+
+// Wie slot_swap_best_4b07e0 mit count = 6
+// FUNCTION: STTA 0x4b0830
+int __cdecl slot_swap_best_count6_4b0830(void* p, int start, int mode) { return slot_swap_best_4b07e0(p, start, 6, mode); }
+RE_HOOK(0x4b0830, slot_swap_best_count6_4b0830, "8b 44 24 0c 8b 4c 24 08 8b 54 24 04");
+
+// Zellen des Rasters global_5b7ff4 um pos mit Radius 150.0 besuchen (Rückruf 0x4cfd00, Maske 0x400000, Ausschluss 0xc8)
+// FUNCTION: STTA 0x4bdb70
+int __cdecl grid_visit_cells_radius150_4bdb70(const float* pos) {
+    return grid_visit_cells_4a6e40(reinterpret_cast<int(__cdecl*)(int, int, int)>(0x4cfd00), reinterpret_cast<int>(pos),
+                                   x7_ptr(global_5b7ff4_get()), 0, pos, 150.0f, 0x400000, 0xc8);
+}
+RE_HOOK(0x4bdb70, grid_visit_cells_radius150_4bdb70, "56 8b 74 24 08 68 c8 00 00 00");
+
+// Zufallszahl: a == 0: rand() % 60 + 22, sonst rand() % 22 + 84
+// FUNCTION: STTA 0x4b0250
+int __cdecl random_range_4b0250(int a) {
+    if (a == 0) return crt_rand_54e0bf() % 0x3c + 0x16;
+    return crt_rand_54e0bf() % 0x16 + 0x54;
+}
+RE_HOOK(0x4b0250, random_range_4b0250, "8b 44 24 04 85 c0 75 13");
+
+// Zeilen der Typtabelle des Objekts eintragen: Felder +0x88/+0x8c zurücksetzen, dann je Typeintrag-Feld +0x10 (Index 0) und
+// +0x14 (Index 1, benutzt wie im Original ebenfalls den Zeilenindex aus +0x10) row_slot_set_4b1180 mit der Zeile aus 0x5b7b3c.
+// Rückgabe wie EAX: Ergebnis des letzten row_slot_set, sonst Typeintrag +0x10.
+// FUNCTION: STTA 0x4b0420
+int __cdecl unit_apply_type_rows_4b0420(int obj) {
+    void* const objp = x7_ptr(obj);
+    void* const e = x7_ptr(unit_type_entry(last_not_minus1_of3_at48_4aea90(obj)));
+    fields88_8c_reset_4b1160(objp);
+    int r = at<int>(e, 0x10);
+    if (r != -1) {
+        r = row_slot_set_4b1180(objp, reinterpret_cast<const int*>(global_5b7b3c_get() + at<int>(e, 0x10) * 0x9c), 0);
+    }
+    if (at<int>(e, 0x14) != -1) {
+        r = row_slot_set_4b1180(objp, reinterpret_cast<const int*>(global_5b7b3c_get() + at<int>(e, 0x10) * 0x9c), 1);
+    }
+    return r;
+}
+RE_HOOK(0x4b0420, unit_apply_type_rows_4b0420, "56 57 8b 7c 24 0c 57 e8 64 e6 ff ff");
+
+// Mission C2M6: Ereignis-Symbole anlegen. +0xb4/+0xb8/+0xbc = -1, dann je ein Weltsymbol (0x4948e0) an den Positionen der
+// Listeneinträge 0x56dd68 (Typ 2, nach +0xb8) und 0x56fc4c (Typ 0, nach +0xbc). Rückgabe: Nummer des zweiten Symbols.
+// FUNCTION: STTA 0x4b9dc0
+int __cdecl c2m6_init_event_icons_4b9dc0(void* obj) {
+    bt_log(w_str(0x5701e8));
+    at<int>(obj, 0xb4) = -1;
+    at<int>(obj, 0xb8) = -1;
+    at<int>(obj, 0xbc) = -1;
+    int r = foreach_result_488110(g_node_5d20fc, w_str(0x56dd68));
+    at<int>(obj, 0xb8) = world_icon_add_4948e0(2, nullptr, nullptr, reinterpret_cast<const int*>(r + 0x10), 0);
+    r = foreach_result_488110(g_node_5d20fc, w_str(0x56fc4c));
+    const int icon = world_icon_add_4948e0(0, nullptr, nullptr, reinterpret_cast<const int*>(r + 0x10), 0);
+    at<int>(obj, 0xbc) = icon;
+    return icon;
+}
+RE_HOOK(0x4b9dc0, c2m6_init_event_icons_4b9dc0, "56 68 e8 01 57 00 e8 35 80 07 00");
+
+// Zeit +0x54 um die Frame-Zeit erhöhen; erreicht sie 0x55c780, auf 0 setzen und bei den 4 Zeigern ab +0x13c, die nicht 0 sind,
+// field70_set_reciprocal mit rand() * 0x55c4ac * w * 0x55c424 + w * 0x55c418 aufrufen (w = Wert 0x10 Byte hinter dem Zeiger).
+// FUNCTION: STTA 0x4b4bc0
+void __cdecl field70_set_reciprocal_timer4_4b4bc0(void* p) {
+    const double t = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p, 0x54));
+    at<float>(p, 0x54) = static_cast<float>(t);
+    if (!(t >= static_cast<double>(g_float_55c780))) return;
+    at<float>(p, 0x54) = 0.0f;
+    for (int i = 0; i < 4; ++i) {
+        const int q = at<int>(p, 0x13c + i * 4);
+        if (q == 0) continue;
+        const float w = at<float>(p, 0x14c + i * 4);
+        const float base = w * g_float_55c418;
+        const int r = crt_rand_54e0bf();
+        field70_set_reciprocal_53f2c0(q, static_cast<float>(r) * g_float_55c4ac * w * g_float_55c424 + base);
+    }
+}
+RE_HOOK(0x4b4bc0, field70_set_reciprocal_timer4_4b4bc0, "51 56 8b 74 24 0c e8 35 f3 07 00");
+
+// Wie field70_set_reciprocal_timer4_4b4bc0 für den einen Zeiger +0x110, Zeit +0x118, Grenze +0x11c, Wert +0x114
+// FUNCTION: STTA 0x4b9f50
+void __cdecl field70_set_reciprocal_timer1_4b9f50(void* p) {
+    const int target = at<int>(p, 0x110);
+    if (target == 0) return;
+    const double t = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p, 0x118));
+    at<float>(p, 0x118) = static_cast<float>(t);
+    if (!(t >= static_cast<double>(at<float>(p, 0x11c)))) return;
+    at<float>(p, 0x118) = 0.0f;
+    const float base = at<float>(p, 0x114) * g_float_55c418;
+    const int r = crt_rand_54e0bf();
+    field70_set_reciprocal_53f2c0(
+        target, static_cast<float>(r) * g_float_55c4ac * at<float>(p, 0x114) * g_float_55c424 + base);
+}
+RE_HOOK(0x4b9f50, field70_set_reciprocal_timer1_4b9f50, "51 56 8b 74 24 0c 8b 86 10 01 00 00");
+
+// Zufälliger Name "Vorname Nachname" in den Puffer 0x5b7afc (je nach Feld +4 des Eintrags aus 0x592488 aus den Tabellen
+// 0x592098/0x5921d4 mit 79 Einträgen oder 0x592310/0x5923cc mit 47 Einträgen; Trenntext 0x56dcb4). Rückgabe: der Puffer.
+// FUNCTION: STTA 0x4b0280
+char* __cdecl random_name_4b0280(int a) {
+    void* const e = table_592488_entry(a);
+    const char* first;
+    const char* second;
+    if (at<int>(e, 4) == 0) {
+        first = g_name_table_592098[crt_rand_54e0bf() % 0x4f];
+        second = g_name_table_5921d4[crt_rand_54e0bf() % 0x4f];
+    } else {
+        first = g_name_table_592310[crt_rand_54e0bf() % 0x2f];
+        second = g_name_table_5923cc[crt_rand_54e0bf() % 0x2f];
+    }
+    char* const buf = reinterpret_cast<char*>(&g_name_buffer_5b7afc);
+    strncpy_crt(buf, first, 0x40);
+    strncat_crt(buf, w_str(0x56dcb4), 0x40);
+    strncat_crt(buf, second, 0x40);
+    return buf;
+}
+RE_HOOK(0x4b0280, random_name_4b0280, "8b 44 24 04 56 57 50 e8 b4 fd ff ff");
+
+// Die Felder +0x88 bis +0x94 von b prüfen (Flags +0x44 werden gelöscht; Bit 2 ohne Bit 8: Rückgabe 0). Ist a nicht 0, jeden
+// Eintrag != -1, dessen Tabellenzeile (0x56d318) für a den Wert 1 liefert und dessen Feld 0 gleich dem Eintrag ist: bei Index 0
+// und 1 die Zeile aus 0x5b7b3c mit row_slot_set_4b1180 setzen, sonst Feld 1 der Tabellenzeile eintragen. Rückgabe 1.
+// FUNCTION: STTA 0x4b1560
+int __cdecl slots88_revalidate_4b1560(void* a, void* b) {
+    const uint32_t flags = at<uint32_t>(b, 0x44);
+    at<uint32_t>(b, 0x44) = 0;
+    if ((flags & 2) && !(flags & 8)) return 0;
+    if (!a) return 1;
+    for (int i = 0; i < 4; ++i) {
+        const int slot = at<int>(b, 0x88 + i * 4);
+        if (slot == -1) continue;
+        uint8_t* const e = find_entry_56d318_4b17a0(slot);
+        if (!e) continue;
+        if (value_248_by_entry_4b1750(a, slot) != 1) continue;
+        const int first = at<int>(e, 0);
+        if (slot != first) continue;
+        at<int>(b, 0x88 + i * 4) = first;
+        if (i <= 1)
+            row_slot_set_4b1180(b, reinterpret_cast<const int*>(global_5b7b3c_get() + at<int>(e, 4) * 0x9c), i);
+        else
+            at<int>(b, 0x88 + i * 4) = at<int>(e, 4);
+    }
+    return 1;
+}
+RE_HOOK(0x4b1560, slots88_revalidate_4b1560, "53 55 8b 6c 24 10 33 db 8b 45 44");
+
+// Block +0x5c (7 Floats) aus der Zeile +0x48 von 0x5b7b3c kopieren und mit einem Faktor skalieren: bei mode == 1
+// (0x55c840 - rand() % 10) * 0x55c370, sonst 1.0. Rückgabe: Ergebnis von 0x4b1430.
+// FUNCTION: STTA 0x4b04e0
+void* __cdecl block_5c_copy_scaled_4b04e0(void* obj, int mode) {
+    float s;
+    if (mode == 1) {
+        const int r = crt_rand_54e0bf() % 10;
+        s = (g_float_55c840 - static_cast<float>(r)) * g_float_55c370;
+    } else {
+        s = 1.0f;
+    }
+    void* const blk = static_cast<uint8_t*>(obj) + 0x5c;
+    void* const ret = copy_fields_38_to_block_4b1430(blk, global_5b7b3c_get() + at<int>(obj, 0x48) * 0x9c);
+    at<float>(obj, 0x60) = s * at<float>(obj, 0x60);
+    at<float>(obj, 0x74) = s * at<float>(obj, 0x74);
+    at<float>(obj, 0x68) = s * at<float>(obj, 0x68);
+    at<float>(obj, 0x64) = s * at<float>(obj, 0x64);
+    at<float>(obj, 0x70) = s * at<float>(obj, 0x70);
+    at<float>(obj, 0x6c) = s * at<float>(obj, 0x6c);
+    at<float>(obj, 0x5c) = s * at<float>(obj, 0x5c);
+    return ret;
+}
+RE_HOOK(0x4b04e0, block_5c_copy_scaled_4b04e0, "83 7c 24 08 01 75 27");
+
+// Erster Slot (18 ab +0x1f4) mit Objekt, ohne Bit 2 in +0x44, dessen Zeile row (0x5b7b3c) row_check_4b1050 == 0 liefert und der
+// frei (+0x8c == -1) oder mode == 1 ist: Passt er in die Tabelle 0x5b7b3c + 0x7bb4, Zeile mit Index 1 setzen, bei mode == 1
+// sonst mit Index 0. Rückgabe Slotindex + 0x24, sonst -1.
+// FUNCTION: STTA 0x4b00e0
+int __cdecl slot_try_assign_row_4b00e0(void* p, int row, int mode) {
+    uint8_t* const rowp = global_5b7b3c_get() + row * 0x9c;
+    for (int i = 0; i < 0x12; ++i) {
+        void* const o = at<void*>(p, 0x1f4 + i * 4);
+        if (!o) continue;
+        if (at<uint8_t>(o, 0x44) & 2) continue;
+        if (row_check_4b1050(o, rowp) != 0) continue;
+        if (at<int>(o, 0x8c) != -1 && mode != 1) continue;
+        const int probe = find_slot_table88_4b1330(o, reinterpret_cast<const int*>(global_5b7b3c_get() + 0x7bb4));
+        if (probe == 1) {
+            row_slot_set_4b1180(o, reinterpret_cast<const int*>(rowp), 1);
+            return i + 0x24;
+        }
+        if (mode == 1) {
+            row_slot_set_4b1180(o, reinterpret_cast<const int*>(rowp), 0);
+            return i + 0x24;
+        }
+    }
+    return -1;
+}
+RE_HOOK(0x4b00e0, slot_try_assign_row_4b00e0, "53 55 56 57 e8 e7 07 00 00");
+
+// Mission C1M3: Ereignis-Symbole anlegen. +0x64 = -1, die 6 Paare ab +0x84 auf (-1, 0), dann für jedes der +0xe4 Objekte ab
+// +0xcc (send_11a) ein Weltsymbol (Typ 2, Position +0x20/+0x24, z = +0x2c * 0x55c344 + +0x28) nach +0x84 + i * 8 und die
+// Nummer +0x10 des Objekts nach +0x88 + i * 8. Rückgabe im Original unbestimmt (EAX), hier keine.
+// FUNCTION: STTA 0x4b4270
+void __cdecl c1m3_init_event_icons_4b4270(void* obj) {
+    bt_log(w_str(0x56e850));
+    at<int>(obj, 0x64) = -1;
+    for (int i = 0; i < 6; ++i) {
+        at<int>(obj, 0x84 + i * 8) = -1;
+        at<int>(obj, 0x88 + i * 8) = 0;
+    }
+    for (uint32_t i = 0; i < at<uint32_t>(obj, 0xe4); ++i) {
+        const int r = send_11a_49ad60(at<int>(obj, 0xcc + i * 4));
+        if (!r) continue;
+        void* const rp = x7_ptr(r);
+        int pos[3];
+        pos[0] = at<int>(rp, 0x20);
+        pos[1] = at<int>(rp, 0x24);
+        pos[2] = bits_of_float(at<float>(rp, 0x2c) * g_float_55c344 + at<float>(rp, 0x28));
+        at<int>(obj, 0x84 + i * 8) = world_icon_add_4948e0(2, nullptr, nullptr, pos, 1);
+        at<int>(obj, 0x88 + i * 8) = at<int>(rp, 0x10);
+    }
+}
+RE_HOOK(0x4b4270, c1m3_init_event_icons_4b4270, "83 ec 0c 53 55 57 68 50 e8 56 00");
+
+// Nachricht 0x13 (Objekt anlegen, dispatch_113) mit Position (192, 484), Wert rand() % 100 + 0x55c484 und der Nummer
+// (+8) des Eintrags der Nachricht 0x124 ("Computer"). Rückgabe: Ergebnis von 0x49ade0.
+// FUNCTION: STTA 0x4b80b0
+int __cdecl dispatch_113_computer_4b80b0() {
+    void* const list = x7_ptr(input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0));
+    int msg[16] = {};
+    msg[2] = bits_of_float(192.0f);
+    msg[3] = bits_of_float(484.0f);
+    msg[4] = bits_of_float(static_cast<float>(crt_rand_54e0bf() % 100) + g_float_55c484);
+    msg[10] = 1;
+    msg[12] = bits_of_float(1.0f);
+    msg[1] = at<int>(list, 8);
+    msg[0] = 0x13;
+    return dispatch_113_49ade0(reinterpret_cast<int>(msg), 0);
+}
+RE_HOOK(0x4b80b0, dispatch_113_computer_4b80b0, "83 ec 44 56 57 6a 00 68 7c 10 56 00");
+
+// Pulsierende Helligkeit des Objekts +0x208: Zeit +0x210 um die mittlere Frame-Zeit erhöhen; bei +0x20c != 0 zufällig
+// (rand() * 0x55c4ac * 0x55c5b8), sonst aus einer Kosinuswelle (Zeit mod 0x55c358 * 0x55c308 * 0x55c47c, FCOS); nach oben
+// auf 0x55c5b8, nach unten auf 0x55c324 bzw. 0x55c418 klemmen, mit +0x144 von +0xdc des Objekts malnehmen nach +0x134 und
+// Bit 0x2000000 in +0xc setzen. Rückgabe wie EAX: das Objekt +0x208 (0 ohne). Naked asm (FCOS, x87-Vergleiche).
+// FUNCTION: STTA 0x4bcf50
+__declspec(naked) int __cdecl pulse_value_134_4bcf50(void* p) {
+    __asm {
+        push esi
+        mov esi,dword ptr [esp + 8]
+        mov eax,dword ptr [esi + 0x208]
+        test eax,eax
+        jz Ldone
+        call dword ptr [frame_seconds_avg]
+        fadd dword ptr [esi + 0x210]
+        fstp dword ptr [esp + 8]
+        mov eax,dword ptr [esp + 8]
+        mov dword ptr [esi + 0x210],eax
+        mov eax,dword ptr [esi + 0x20c]
+        test eax,eax
+        jz Lwave
+        call dword ptr [crt_rand_54e0bf]
+        mov dword ptr [esp + 8],eax
+        fild dword ptr [esp + 8]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c5b8]
+        jmp Lclamp
+    Lwave:
+        fld dword ptr [esp + 8]
+        fcomp dword ptr ds:[0x55c358]
+        fnstsw ax
+        test ah,0x41
+        jnz Lnowrap
+        fld dword ptr [esp + 8]
+        fsub dword ptr ds:[0x55c358]
+        fstp dword ptr [esi + 0x210]
+    Lnowrap:
+        fld dword ptr [esi + 0x210]
+        fmul dword ptr ds:[0x55c308]
+        fmul dword ptr ds:[0x55c47c]
+        fcos
+        fadd dword ptr ds:[0x55c30c]
+        fmul dword ptr ds:[0x55c320]
+        fsubr dword ptr ds:[0x55c5b8]
+    Lclamp:
+        fcom dword ptr ds:[0x55c5b8]
+        fnstsw ax
+        test ah,0x41
+        jnz Lhigh_ok
+        fstp st(0)
+        fld dword ptr ds:[0x55c5b8]
+    Lhigh_ok:
+        mov eax,dword ptr [esi + 0x20c]
+        test eax,eax
+        jz Llow_b
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah,1
+        jz Lstore
+        fstp st(0)
+        fld dword ptr ds:[0x55c324]
+        jmp Lstore
+    Llow_b:
+        fcom dword ptr ds:[0x55c418]
+        fnstsw ax
+        test ah,1
+        jz Lstore
+        fstp st(0)
+        fld dword ptr ds:[0x55c418]
+    Lstore:
+        mov eax,dword ptr [esi + 0x208]
+        mov ecx,dword ptr [eax + 0xdc]
+        fmul dword ptr [ecx + 0x144]
+        fstp dword ptr [eax + 0x134]
+        mov esi,dword ptr [esi + 0x208]
+        or dword ptr [esi + 0xc],0x2000000
+    Ldone:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4bcf50, pulse_value_134_4bcf50, "56 8b 74 24 08 8b 86 08 02 00 00");
+
+// Nachrichten 0x1915 und 0x1914 an das Objekt +0x120 mit je einem Vektor (3 Werte, Floats ab v[0]) und Werten in v[6], v[7].
+// mode 0: erst zufällige Werte (Tabelle nach +0x140 = 0, 1, sonst), danach +0x140 um 1 erhöhen (ab 3 auf 0); dann wie bei
+// mode 1 die festen Endwerte senden. Andere mode: Rückgabe mode - 1 ohne Nachricht, ohne Objekt +0x120: 0.
+// FUNCTION: STTA 0x4baa80
+int __cdecl msgs_1914_1915_4baa80(void* obj, int mode) {
+    if (at<int>(obj, 0x120) == 0) return 0;
+    uint32_t v[8] = {};
+    auto set_f = [&](int i, float f) { v[i] = static_cast<uint32_t>(bits_of_float(f)); };
+    auto pick = [](int sel) { return sel == 0 ? 0 : (sel == 1 ? 1 : 2); };
+    if (mode == 0) {
+        static const uint32_t a[3][3] = {{0x43e80000, 0x446e0000, 0x42d00000},
+                                         {0x43b70000, 0x445a399a, 0x42ff0000},
+                                         {0x43b94000, 0x44632ccd, 0x42e93333}};
+        static const uint32_t b[3][3] = {{0x43b00000, 0x4462d99a, 0x42bd999a},
+                                         {0x43b40000, 0x44620000, 0x42ce0000},
+                                         {0x43d70000, 0x444a4000, 0x42d00000}};
+        const int s1 = pick(at<int>(obj, 0x140));
+        v[0] = a[s1][0];
+        v[1] = a[s1][1];
+        v[2] = a[s1][2];
+        set_f(7, static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac + g_float_one);
+        set_f(6, static_cast<float>(crt_rand_54e0bf() % 0x4b) + g_float_55c488);
+        input_dispatch(at<int>(obj, 0x120), 0x1915, reinterpret_cast<int>(v), 0);
+        const int s2 = pick(at<int>(obj, 0x140));
+        v[0] = b[s2][0];
+        v[1] = b[s2][1];
+        v[2] = b[s2][2];
+        set_f(7, static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c424 + g_float_one);
+        set_f(6, static_cast<float>(crt_rand_54e0bf() % 0x32) + g_float_55c688);
+        input_dispatch(at<int>(obj, 0x120), 0x1914, reinterpret_cast<int>(v), 0);
+        const uint32_t next = at<uint32_t>(obj, 0x140) + 1;
+        at<uint32_t>(obj, 0x140) = next;
+        if (next >= 3) at<int>(obj, 0x140) = 0;
+    } else if (mode != 1) {
+        return mode - 1;
+    }
+    set_f(7, 1.0f);
+    set_f(6, 40.0f);
+    v[0] = 0x44580000;
+    v[1] = 0x44228000;
+    v[2] = 0x42cccccd;
+    input_dispatch(at<int>(obj, 0x120), 0x1915, reinterpret_cast<int>(v), 0);
+    set_f(7, 0.5f);
+    set_f(6, 50.0f);
+    v[0] = 0x44526000;
+    v[1] = 0x442d8000;
+    v[2] = 0x42b20000;
+    return input_dispatch(at<int>(obj, 0x120), 0x1914, reinterpret_cast<int>(v), 0);
+}
+RE_HOOK(0x4baa80, msgs_1914_1915_4baa80, "83 ec 20 56 8b 74 24 28");
+
+// Sechs Objekte per Nachricht (dispatch_113) anlegen und im Objekt ablegen: 3 mal Typ 0x74 (Objekte +0xb0, +0xb4, +0xb8, ihre
+// Nummern +0x98, +0x9c, +0xa0), dann Typ 0x6f (+0xc4, Nummer +0xbc), 0x8e (+0xc8, +0xc0) und 0x24 (+0xd0, +0xcc, mit Position
+// (0, 0, -300) und Wert Eintrag(0x49adc0) + 0xc). Bei den Typ-0x6f/0x8e-Objekten wird das Kind +0xc4 des Objekts +0xb0
+// bzw. +0xb4 (Bit 7 aus, Bit 3 an in +0x7c) angepasst, überall Bits in +0x18 gelöscht. Zuletzt Nachricht 0x23c an +0xcc des
+// letzten Objekts. Rückgabe: deren Ergebnis.
+// FUNCTION: STTA 0x4b7dc0
+int __cdecl dispatch_113_create_6_objects_4b7dc0(void* obj) {
+    uint8_t* const s = send_11b_49adc0();
+    int msg[16] = {};
+    msg[0] = 0x74;
+    msg[1] = at<int>(s, 8);
+    msg[4] = static_cast<int>(0xc2c80000u);
+    msg[10] = 1;
+    msg[12] = bits_of_float(1.0f);
+    const int mp = reinterpret_cast<int>(msg);
+    for (int i = 0; i < 3; ++i) {
+        msg[8] = 0;
+        const int o = dispatch_113_49ade0(mp, 0);
+        at<int>(obj, 0xb0 + i * 4) = o;
+        at<uint32_t>(x7_ptr(o), 0x18) &= 0xefbfffffu;
+        at<int>(obj, 0x98 + i * 4) = at<int>(x7_ptr(o), 0x10);
+    }
+    msg[8] = 0;
+    msg[0] = 0x6f;
+    const int n1 = dispatch_113_49ade0(mp, 0);
+    at<int>(obj, 0xc4) = n1;
+    {
+        void* const child = x7_ptr(at<int>(x7_ptr(at<int>(obj, 0xb0)), 0xc4));
+        at<uint32_t>(child, 0x7c) &= 0xffffff7fu;
+        at<uint32_t>(child, 0x7c) |= 8;
+    }
+    at<uint32_t>(x7_ptr(n1), 0x18) &= 0xef9fffffu;  // nacheinander 0xffbfffff, 0xffdfffff, 0xefffffff
+    at<int>(obj, 0xbc) = at<int>(x7_ptr(n1), 0x10);
+    msg[8] = 0;
+    msg[0] = 0x8e;
+    const int n2 = dispatch_113_49ade0(mp, 0);
+    at<int>(obj, 0xc8) = n2;
+    {
+        void* const child = x7_ptr(at<int>(x7_ptr(at<int>(obj, 0xb4)), 0xc4));
+        at<uint32_t>(child, 0x7c) &= 0xffffff7fu;
+        at<uint32_t>(child, 0x7c) |= 8;
+    }
+    at<uint32_t>(x7_ptr(n2), 0x18) &= 0xef9fffffu;  // nacheinander 0xffbfffff, 0xffdfffff, 0xefffffff
+    at<int>(obj, 0xc0) = at<int>(x7_ptr(n2), 0x10);
+    msg[2] = 0;
+    msg[3] = 0;
+    msg[4] = static_cast<int>(0xc3960000u);
+    msg[8] = static_cast<int>(reinterpret_cast<uintptr_t>(s)) + 0xc;
+    msg[0] = 0x24;
+    msg[14] = 1;
+    msg[15] = 0;
+    const int n3 = dispatch_113_49ade0(mp, 0);
+    at<int>(obj, 0xd0) = n3;
+    at<int>(obj, 0xcc) = at<int>(x7_ptr(n3), 0x10);
+    at<uint32_t>(x7_ptr(n3), 0x18) &= 0xef1fffffu;  // nacheinander 0xff7fffff, 0xffbfffff, 0xffdfffff, 0xefffffff
+    return input_dispatch(at<int>(x7_ptr(n3), 0xcc), 0x23c, 0, 0);
+}
+RE_HOOK(0x4b7dc0, dispatch_113_create_6_objects_4b7dc0, "83 ec 44 53 55 56 57 e8 f4 2f fe ff");
+
+// Aufgeklapptes Viereck am Bildschirmpunkt der Einheit (send_11a von +0x88): Weltposition (+0x20/+0x24/+0x28 + 0x55c3ec) mit
+// der Matrix 0x5cee40 transformieren, bei Tiefe vor der Nahebene aus der Größe (Eintrag +0xd8 bzw. +0xdc, je nach Zustand
+// +0xc8) und den Kamerawerten 4 Eckpunkte (je 0x1c Byte, Farbe weiß) bauen und über die Methode +0xd4 des Geräts
+// (global_5b7e94 +0x50) zeichnen. Naked asm (x87-Stapel mit __ftol), Befehl für Befehl wie im Original.
+// FUNCTION: STTA 0x4b67e0
+__declspec(naked) void __cdecl billboard_quad_draw_4b67e0(void* obj) {
+    __asm {
+        mov eax,dword ptr [esp + 4]
+        sub esp,0xa4
+        mov ecx,dword ptr [eax + 0xc8]
+        push ebx
+        push esi
+        cmp ecx,1
+        push edi
+        jz L6805
+        cmp ecx,8
+        jz L6805
+        mov esi,dword ptr [eax + 0xdc]
+        jmp L680b
+    L6805:
+        mov esi,dword ptr [eax + 0xd8]
+    L680b:
+        test esi,esi
+        jz Lend
+        mov eax,dword ptr [eax + 0x88]
+        push eax
+        call dword ptr [send_11a_49ad60]
+        mov edi,eax
+        add esp,4
+        test edi,edi
+        jz Lend
+        mov eax,dword ptr [edi + 0xcc]
+        test eax,eax
+        jz Lend
+        push 0
+        push 0
+        push 0x21c
+        push eax
+        call dword ptr [input_dispatch]
+        add esp,0x10
+        cmp eax,1
+        jz Lend
+        add edi,0x20
+        mov ecx,dword ptr [edi]
+        mov dword ptr [esp + 0x18],ecx
+        mov edx,dword ptr [edi + 4]
+        mov dword ptr [esp + 0x1c],edx
+        mov eax,dword ptr [edi + 8]
+        mov dword ptr [esp + 0x20],eax
+        fld dword ptr [esp + 0x20]
+        fadd dword ptr ds:[0x55c3ec]
+        fstp dword ptr [esp + 0x20]
+        call dword ptr [global_5b7e94_get]
+        mov edi,eax
+        push 0x5cee40
+        mov dword ptr [esp + 0x40],edi
+        mov ecx,dword ptr [edi + 0x54]
+        mov ebx,dword ptr [ecx + 8]
+        call dword ptr [stack_top_53c8f0]
+        lea edx,[esp + 0x28]
+        lea ecx,[esp + 0x1c]
+        push edx
+        push ecx
+        push eax
+        call dword ptr [vec3_transform]
+        fld dword ptr [ebx + 0x14]
+        fchs
+        fcomp dword ptr [esp + 0x3c]
+        add esp,0x10
+        fnstsw ax
+        test ah,0x41
+        jnz Lend
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr [ebx + 0x14]
+        mov eax,dword ptr [edi + 0x50]
+        push ebp
+        fchs
+        fld st(0)
+        fmul dword ptr [eax + 0x18]
+        fstp dword ptr [esp + 0x18]
+        fmul dword ptr [eax + 0x1c]
+        fld dword ptr [esp + 0x28]
+        fdiv dword ptr [esp + 0x18]
+        call dword ptr [__ftol]
+        mov dword ptr [esp + 0x10],eax
+        fild dword ptr [esp + 0x10]
+        fmul dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x2c]
+        fdiv st(0),st(1)
+        call dword ptr [__ftol]
+        mov dword ptr [esp + 0x10],eax
+        mov edx,dword ptr [esp + 0x30]
+        fild dword ptr [esp + 0x10]
+        mov dword ptr [esp + 0x3c],edx
+        lea eax,[esp + 0x48]
+        mov edx,4
+        mov cl,0xff
+        fmul st(0),st(1)
+        fstp dword ptr [esp + 0x38]
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr ds:[0x55c568]
+        mov edi,dword ptr [esp + 0x38]
+        fstp dword ptr [esp + 0x10]
+        fmul dword ptr ds:[0x55c3f0]
+    Lloop:
+        mov ebp,dword ptr [esp + 0x34]
+        lea ebx,[eax + 4]
+        add eax,0x1c
+        dec edx
+        mov dword ptr [ebx],ebp
+        mov ebp,dword ptr [esp + 0x3c]
+        mov dword ptr [ebx + 4],edi
+        mov dword ptr [ebx + 8],ebp
+        mov byte ptr [eax - 0x1c],cl
+        mov byte ptr [eax - 0x1b],cl
+        mov byte ptr [eax - 0x1a],cl
+        mov byte ptr [eax - 0x19],cl
+        jnz Lloop
+        fld dword ptr [esp + 0x4c]
+        fsub dword ptr [esp + 0x10]
+        push -1
+        push 0
+        fstp dword ptr [esp + 0x54]
+        fld dword ptr [esp + 0x58]
+        fadd st(0),st(1)
+        fstp dword ptr [esp + 0x58]
+        fld dword ptr [esp + 0x70]
+        fsub dword ptr [esp + 0x18]
+        mov eax,dword ptr [esi + 0x10]
+        mov dword ptr [esp + 0x60],eax
+        mov ecx,dword ptr [esi + 0x14]
+        mov dword ptr [esp + 0x64],ecx
+        mov ecx,dword ptr [esp + 0x48]
+        fstp dword ptr [esp + 0x70]
+        fld dword ptr [esp + 0x74]
+        fsub st(0),st(1)
+        fstp dword ptr [esp + 0x74]
+        mov edx,dword ptr [esi + 0x10]
+        mov dword ptr [esp + 0x7c],edx
+        fld dword ptr [esi + 0x14]
+        fadd dword ptr [esi + 0x2c]
+        fstp dword ptr [esp + 0x80]
+        fld dword ptr [esp + 0x8c]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x8c]
+        fld dword ptr [esp + 0x90]
+        fsub st(0),st(1)
+        fstp dword ptr [esp + 0x90]
+        fld dword ptr [esi + 0x28]
+        fadd dword ptr [esi + 0x10]
+        fstp dword ptr [esp + 0x98]
+        fld dword ptr [esi + 0x14]
+        fadd dword ptr [esi + 0x2c]
+        fstp dword ptr [esp + 0x9c]
+        fld dword ptr [esp + 0xa8]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0xa8]
+        fld dword ptr [esp + 0xac]
+        fadd st(0),st(1)
+        fstp dword ptr [esp + 0xac]
+        fstp st(0)
+        fld dword ptr [esi + 0x28]
+        fadd dword ptr [esi + 0x10]
+        fstp dword ptr [esp + 0xb4]
+        mov eax,dword ptr [esi + 0x14]
+        mov dword ptr [esp + 0xb8],eax
+        mov eax,dword ptr [ecx + 0x50]
+        mov edx,dword ptr [eax + 0x74]
+        mov ecx,dword ptr [edx + 8]
+        mov edx,dword ptr [esi + 8]
+        push edx
+        push 1
+        lea edx,[esp + 0x54]
+        push 4
+        push edx
+        push eax
+        call dword ptr [ecx + 0xd4]
+        add esp,0x1c
+        pop ebp
+    Lend:
+        pop edi
+        pop esi
+        pop ebx
+        add esp,0xa4
+        ret
+    }
+}
+RE_HOOK(0x4b67e0, billboard_quad_draw_4b67e0, "8b 44 24 04 81 ec a4 00 00 00");

@@ -2126,3 +2126,790 @@ __declspec(naked) void __cdecl draw_quad_at_object_4dc2f0(void*) {
     }
 }
 RE_HOOK(0x4dc2f0, draw_quad_at_object_4dc2f0, "81 ec a4 00 00 00 53 56");
+
+// ---- Paket w13_7
+namespace {
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const world_icon_add_4948e0 = re::orig<int __cdecl(int, int, int, int, int)>(0x4948e0);
+auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
+auto* const grid_visit_cells_4a6e40 = re::orig<void __cdecl(int, int, int, int, int, float, uint32_t, uint32_t)>(0x4a6e40);
+auto* const table_instance_new_1f_51ba50 = re::orig<void* __cdecl(int, int, int)>(0x51ba50);
+
+// Wählt aus count Punkten (12 Byte je Punkt) ab tab zufällig einen und schickt ihn p->+0xcc mit Nachricht 0x266.
+// Bei p == 0 ist EAX im Original unbestimmt, hier 0.
+int send_266_random_point(void* p, uint32_t tab, int count) {
+    if (!p) return 0;
+    const int r = crt_rand_54e0bf() % count;
+    return input_dispatch(at(p, 0xcc), 0x266, static_cast<int>(tab) + (r + r * 2) * 4, 0);
+}
+
+// Zufälliger belegter Platz im Array ab arr_off (Anzahl bei cnt_off), Log, assign(p, Wert), danach Platz leeren.
+template <class F>
+int free_random_slot(void* p, int cnt_off, int arr_off, uint32_t fmt, F assign) {
+    const uint32_t n = at<uint32_t>(p, cnt_off);
+    if (!n) return 0;
+    uint32_t i = static_cast<uint32_t>(crt_rand_54e0bf()) % n;
+    uint32_t k = 0;
+    while (at(p, arr_off + i * 4) == 0 && k < n) {
+        ++k;
+        if (++i >= n) i = 0;
+    }
+    if (!at(p, arr_off + i * 4)) return 0;
+    bt_log(str_4d(fmt), i);
+    const int r = assign(p, at(p, arr_off + i * 4));
+    at(p, arr_off + i * 4) = 0;
+    return r;
+}
+}  // namespace
+
+// Schickt p3->+0xcc die Nachricht 0x266 mit einem zufälligen von 7 Punkten ab 0x576578 (12 Byte je Punkt).
+// FUNCTION: STTA 0x4dcc10
+int __cdecl send_266_random_point7_4dcc10(int, int, void* p) { return send_266_random_point(p, 0x576578, 7); }
+RE_HOOK(0x4dcc10, send_266_random_point7_4dcc10, "56 8b 74 24 10 85 f6 74 2e");
+
+// Wie 4dcc10 mit 3 Punkten ab 0x5765d0.
+// FUNCTION: STTA 0x4dcc50
+int __cdecl send_266_random_point3_4dcc50(int, int, void* p) { return send_266_random_point(p, 0x5765d0, 3); }
+RE_HOOK(0x4dcc50, send_266_random_point3_4dcc50, "56 8b 74 24 10 85 f6 74 2e");
+
+// C3M4 "Spawn consort": schickt einem zufälligen Eintrag aus +0x1d8 (Anzahl +0x1e4) die Nachricht 0x341 (0x12).
+// FUNCTION: STTA 0x4dfcd0
+int __cdecl c3m4_send_341_random_consort_4dfcd0(void* p) {
+    uint32_t* g = global_5b8374_addr();
+    const int r = bt_log(str_4d(0x57901c));
+    if (!g) return r;
+    const uint32_t i = static_cast<uint32_t>(crt_rand_54e0bf()) % at<uint32_t>(p, 0x1e4);
+    void* o = send_11a_49ad60(at(p, 0x1d8 + i * 4));
+    if (!o) return 0;
+    return input_dispatch(at(o, 0xcc), 0x341, 0x12, 0);
+}
+RE_HOOK(0x4dfcd0, c3m4_send_341_random_consort_4dfcd0, "56 e8 ca 1b 01 00 68 1c 90 57 00");
+
+// C1M7 "Initialise Event icons": +0x6c/+0x70 = -1, dann zwei Weltsymbole (Knoten 0x570d4c bzw. "RZone").
+// FUNCTION: STTA 0x4d0e50
+int __cdecl c1m7_init_event_icons_4d0e50(void* p) {
+    bt_log(str_4d(0x575354));
+    at(p, 0x6c) = -1;
+    at(p, 0x70) = -1;
+    at(p, 0x6c) = world_icon_add_4948e0(2, 0, 0, foreach_result_488110(g_node_5d20fc, 0x570d4c) + 0x10, 0);
+    const int r = world_icon_add_4948e0(0, 0, 0, foreach_result_488110(g_node_5d20fc, 0x56ddcc) + 0x10, 0);
+    at(p, 0x70) = r;
+    return r;
+}
+RE_HOOK(0x4d0e50, c1m7_init_event_icons_4d0e50, "56 57 68 54 53 57 00 e8 a4 0f 06 00");
+
+// C3M4: freien Patrouillenknoten aus dem Array +0x294 (Anzahl +0x304) zufällig zuweisen und den Platz leeren.
+// FUNCTION: STTA 0x4df7e0
+int __cdecl c3m4_free_random_patrol_node_4df7e0(void* p) {
+    return free_random_slot(p, 0x304, 0x294, 0x578ec4, assign_slot_294_4df690);
+}
+RE_HOOK(0x4df7e0, c3m4_free_random_patrol_node_4df7e0, "56 57 8b 7c 24 0c 8b 87 04 03 00 00");
+
+// C3M4: wie 4df7e0 für Bounce-Knoten (Array +0x2e8, Anzahl +0x310).
+// FUNCTION: STTA 0x4df8f0
+int __cdecl c3m4_free_random_bounce_node_4df8f0(void* p) {
+    return free_random_slot(p, 0x310, 0x2e8, 0x578f04, assign_slot_2e8_4df770);
+}
+RE_HOOK(0x4df8f0, c3m4_free_random_bounce_node_4df8f0, "56 57 8b 7c 24 0c 8b 87 10 03 00 00");
+
+// C3M4 "Update battle nodes": die vier Einträge ab +0x1c8 bekommen je einen zufälligen Knoten aus +0x208 (Anzahl +0x300).
+// Rückgabe 0 (EAX = Schleifenzähler am Ende).
+// FUNCTION: STTA 0x4ded30
+int __cdecl c3m4_update_battle_nodes_4ded30(void* p) {
+    bt_log(str_4d(0x578d9c));
+    for (int k = 0; k < 4; ++k) {
+        const int id = at(p, 0x1c8 + k * 4);
+        if (!id) continue;
+        void* o = send_11a_49ad60(id);
+        if (!o) continue;
+        const uint32_t i = static_cast<uint32_t>(crt_rand_54e0bf()) % at<uint32_t>(p, 0x300);
+        input_dispatch(at(o, 0xcc), 0x266, at(p, 0x208 + i * 4) + 0x10, 0);
+        input_dispatch(at(o, 0xcc), 0x361, static_cast<int>(i), 0);
+        bt_log(str_4d(0x578cbc), at(o, 0x10), i);
+    }
+    return 0;
+}
+RE_HOOK(0x4ded30, c3m4_update_battle_nodes_4ded30, "53 55 56 57 68 9c 8d 57 00");
+
+// Zwei Rasterabfragen (Rückrufe 0x4d2040 und 0x4d20e0) um Punkt 0x574c68 bzw. 0x574c78, Radius 40.0, an Einheit +0x8c.
+// Kontext {p, Ergebnis}. Rückgabe: Ergebnis, bei 1 nur wenn +0xc4 != 0.
+// FUNCTION: STTA 0x4d1f90
+int __cdecl grid_zone_query_4d1f90(void* p) {
+    void* o = send_11a_49ad60(at(p, 0x8c));
+    if (!o) return 0;
+    int ctx[2] = {reinterpret_cast<int>(p), 0};
+    at(p, 0xc4) = 0;
+    grid_visit_cells_4a6e40(0x4d2040, reinterpret_cast<int>(ctx), global_5b7ff4_get(), reinterpret_cast<int>(o), 0x574c68, 40.0f,
+                            0x400000, 0x10140cc);
+    grid_visit_cells_4a6e40(0x4d20e0, reinterpret_cast<int>(ctx), global_5b7ff4_get(), reinterpret_cast<int>(o), 0x574c78, 40.0f,
+                            0x400000, 0x10140cc);
+    if (ctx[1] != 1) return ctx[1];
+    return at(p, 0xc4) != 0 ? 1 : 0;
+}
+RE_HOOK(0x4d1f90, grid_zone_query_4d1f90, "83 ec 08 56 57 8b 7c 24 14");
+
+// C3M4 "Initialise Event icons": Felder ab +0x8c auf -1, zwei Weltsymbole, danach die Liste 0x56dd80 durchlaufen (Rückruf 0x4de690).
+// FUNCTION: STTA 0x4de4d0
+int __cdecl c3m4_init_event_icons_4de4d0(void* p) {
+    bt_log(str_4d(0x578a60));
+    at(p, 0x8c) = -1;
+    at(p, 0x90) = -1;
+    at(p, 0x94) = -1;
+    for (int i = 0; i < 8; ++i) at(p, 0x98 + i * 4) = -1;
+    for (int i = 0; i < 8; ++i) at(p, 0xc4 + i * 4) = -1;
+    for (int i = 0; i < 10; ++i) at(p, 0xe8 + i * 4) = -1;
+    for (int i = 0; i < 8; ++i) at(p, 0x114 + i * 4) = -1;
+    at(p, 0x90) = world_icon_add_4948e0(0, 0, 0, foreach_result_488110(g_node_5d20fc, 0x56fc4c) + 0x10, 0);
+    at(p, 0x94) = world_icon_add_4948e0(0, 0, 0, 0x578200, 0);
+    return list_foreach_named_488170(g_node_5d20fc, str_4d(0x56dd80), 0x4de690, reinterpret_cast<int>(p));
+}
+RE_HOOK(0x4de4d0, c3m4_init_event_icons_4de4d0, "56 57 68 60 8a 57 00 e8 24 39 05 00");
+
+// C3M3 Truck-Ereignis (code 2: zum Abholen der Studenten, 4: bereit, 0x10: zur Rückholung). Sonst Rückgabe code - 0x10.
+// FUNCTION: STTA 0x4d9fd0
+int __cdecl c3m3_truck_event_4d9fd0(int, void* p, int code) {
+    if (code == 2) {
+        bt_log(str_4d(0x5778b4));
+        at<uint32_t>(p, 0x10) |= 2;
+        void* e = table_instance_new_1f_51ba50(at(p, 0x40), 0, 0);
+        at(p, 0x6c) = reinterpret_cast<int>(e);
+        field30_exchangef_51cbf0(e, 0x3f200000);
+        c3m3_truck_attach_4dc0e0(p, 9);
+        const int r = c3m3_enable_truck_4dc540(p, 0);
+        at(p, 0x9c) = 0;
+        return r;
+    }
+    if (code == 4) {
+        bt_log(str_4d(0x5778dc));
+        at<uint32_t>(p, 0x10) |= 4;
+        c3m3_truck_release_4dc160(p);
+        const int r = c3m3_enable_truck_passengers_4dc7d0(p);
+        at(p, 0x9c) = 0;
+        return r;
+    }
+    if (code != 0x10) return code - 0x10;
+    bt_log(str_4d(0x577904));
+    at<uint32_t>(p, 0x10) |= 0x10;
+    void* e = table_instance_new_1f_51ba50(at(p, 0x44), 0, 0);
+    at(p, 0x70) = reinterpret_cast<int>(e);
+    field30_exchangef_51cbf0(e, 0);
+    c3m3_truck_attach_4dc0e0(p, 10);
+    const int r = c3m3_enable_truck_4dc540(p, 1);
+    at(p, 0x9c) = 0;
+    return r;
+}
+RE_HOOK(0x4d9fd0, c3m3_truck_event_4d9fd0, "8b 44 24 0c 56 83 e8 02 74 78");
+
+// Ab hier x87 bitgleich als Assembler (Zwischenwerte im FPU-Stapel, Argumentslots werden überschrieben).
+
+// Zeitgeber +0x50 (Schwelle 0x55c780): bei Ablauf für vier Einträge ab +0xc8 (nicht 0) Wert +0xd8.. = 15.0 + rand * Faktoren,
+// dann field70_set_reciprocal_53f2c0(Eintrag, Wert).
+// FUNCTION: STTA 0x4d2950
+__declspec(naked) void __cdecl icon_timers_tick_4_4d2950(void*) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        mov eax, 0x533f00
+        call eax
+        fadd dword ptr [esi + 0x50]
+        fst dword ptr [esi + 0x50]
+        fcomp dword ptr ds:[0x55c780]
+        fnstsw ax
+        test ah, 1
+        jnz Lend
+        push edi
+        mov dword ptr [esi + 0x50], 0
+        add esi, 0xd8
+        mov edi, 4
+    L1:
+        mov eax, [esi - 0x10]
+        test eax, eax
+        jz L3
+        mov dword ptr [esi], 0x41700000
+        mov eax, 0x54e0bf
+        call eax
+        mov [esp + 0xc], eax
+        fild dword ptr [esp + 0xc]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c564]
+        fadd dword ptr [esi]
+        fst dword ptr [esp + 0xc]
+        fstp dword ptr [esi]
+        mov eax, [esp + 0xc]
+        mov ecx, [esi - 0x10]
+        push eax
+        push ecx
+        mov eax, 0x53f2c0
+        call eax
+        add esp, 8
+    L3:
+        add esi, 4
+        dec edi
+        jnz L1
+        pop edi
+    Lend:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4d2950, icon_timers_tick_4_4d2950, "56 8b 74 24 08 e8 a6 15 06 00");
+
+// Wie 4d2950 mit Zeitgeber +0x364, zwei Einträgen ab +0x368 und Werten ab +0x370.
+// FUNCTION: STTA 0x4d4ff0
+__declspec(naked) void __cdecl icon_timers_tick_2_4d4ff0(void*) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        mov eax, 0x533f00
+        call eax
+        fadd dword ptr [esi + 0x364]
+        fst dword ptr [esi + 0x364]
+        fcomp dword ptr ds:[0x55c780]
+        fnstsw ax
+        test ah, 1
+        jnz Lend
+        push edi
+        mov dword ptr [esi + 0x364], 0
+        add esi, 0x370
+        mov edi, 2
+    L1:
+        mov eax, [esi - 8]
+        test eax, eax
+        jz L3
+        mov dword ptr [esi], 0x41700000
+        mov eax, 0x54e0bf
+        call eax
+        mov [esp + 0xc], eax
+        fild dword ptr [esp + 0xc]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c564]
+        fadd dword ptr [esi]
+        fst dword ptr [esp + 0xc]
+        fstp dword ptr [esi]
+        mov eax, [esp + 0xc]
+        mov ecx, [esi - 8]
+        push eax
+        push ecx
+        mov eax, 0x53f2c0
+        call eax
+        add esp, 8
+    L3:
+        add esi, 4
+        dec edi
+        jnz L1
+        pop edi
+    Lend:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4d4ff0, icon_timers_tick_2_4d4ff0, "56 8b 74 24 08 e8 06 ef 05 00");
+
+// Legt für drei Punkte ab 0x574a88 (12 Byte, z + 0x55c384) je einen Effekt an (global_5b7f14_get, Größe rand-abhängig),
+// trägt ihn in die Liste ein (list_d0_add_entry_538f00, Ergebnis nach +0x128..) und setzt den Rückruf 0x4d3160.
+// Nur für Einträge, deren Vorbedingung bei +0xc8.. nicht 0 ist.
+// FUNCTION: STTA 0x4d3070
+__declspec(naked) void __cdecl spawn_effects_table_4d3070(void*) {
+    __asm {
+        sub esp, 0x1c
+        push ebx
+        mov ebx, [esp + 0x24]
+        push esi
+        push edi
+        mov dword ptr [esp + 0x18], 0
+        mov dword ptr [esp + 0x1c], 0
+        mov dword ptr [esp + 0x20], 0
+        mov dword ptr [esp + 0x24], 0x3f800000
+        mov esi, 0x574a88
+        lea edi, [ebx + 0x128]
+    L1:
+        mov eax, [edi - 0x60]
+        test eax, eax
+        jz L3
+        mov eax, esi
+        mov ecx, [eax]
+        mov [esp + 0xc], ecx
+        mov edx, [eax + 4]
+        mov [esp + 0x10], edx
+        mov eax, [eax + 8]
+        mov [esp + 0x14], eax
+        fld dword ptr [esp + 0x14]
+        fadd dword ptr ds:[0x55c384]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x54e0bf
+        call eax
+        mov [esp + 0x2c], eax
+        mov edx, [ebx + 0x124]
+        fild dword ptr [esp + 0x2c]
+        push 0x180a88
+        push 0
+        push 0x3f800000
+        lea ecx, [esp + 0x18]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c308]
+        fadd dword ptr ds:[0x55c3f4]
+        fstp dword ptr [esp + 0x38]
+        mov eax, [esp + 0x38]
+        push eax
+        push eax
+        push ecx
+        push edx
+        mov eax, 0x4f0080
+        call eax
+        push eax
+        mov eax, 0x538f00
+        call eax
+        add esp, 0x20
+        mov [edi], eax
+        test eax, eax
+        jz L3
+        push ebx
+        push 0x4d3160
+        push eax
+        mov eax, 0x538ee0
+        call eax
+        add esp, 0xc
+    L3:
+        add esi, 0xc
+        add edi, 4
+        cmp esi, 0x574ab8
+        jb L1
+        pop edi
+        pop esi
+        pop ebx
+        add esp, 0x1c
+        ret
+    }
+}
+RE_HOOK(0x4d3070, spawn_effects_table_4d3070, "83 ec 1c 53 8b 5c 24 24 56 57");
+
+// Wie 4d3070 mit Punkten ab 0x575bb0 (bis 0x575bc8), Ziel +0x35c.., Vorbedingung +0x368.., Rückruf 0x4d5220, Basis +0x358.
+// FUNCTION: STTA 0x4d5130
+__declspec(naked) void __cdecl spawn_effects_table_4d5130(void*) {
+    __asm {
+        sub esp, 0x1c
+        push ebx
+        mov ebx, [esp + 0x24]
+        push esi
+        push edi
+        mov dword ptr [esp + 0x18], 0
+        mov dword ptr [esp + 0x1c], 0
+        mov dword ptr [esp + 0x20], 0
+        mov dword ptr [esp + 0x24], 0x3f800000
+        mov esi, 0x575bb0
+        lea edi, [ebx + 0x35c]
+    L1:
+        mov eax, [edi + 0xc]
+        test eax, eax
+        jz L3
+        mov eax, esi
+        mov ecx, [eax]
+        mov [esp + 0xc], ecx
+        mov edx, [eax + 4]
+        mov [esp + 0x10], edx
+        mov eax, [eax + 8]
+        mov [esp + 0x14], eax
+        fld dword ptr [esp + 0x14]
+        fadd dword ptr ds:[0x55c384]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x54e0bf
+        call eax
+        mov [esp + 0x2c], eax
+        mov edx, [ebx + 0x358]
+        fild dword ptr [esp + 0x2c]
+        push 0x180a88
+        push 0
+        push 0x3f800000
+        lea ecx, [esp + 0x18]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c308]
+        fadd dword ptr ds:[0x55c3f4]
+        fstp dword ptr [esp + 0x38]
+        mov eax, [esp + 0x38]
+        push eax
+        push eax
+        push ecx
+        push edx
+        mov eax, 0x4f0080
+        call eax
+        push eax
+        mov eax, 0x538f00
+        call eax
+        add esp, 0x20
+        mov [edi], eax
+        test eax, eax
+        jz L3
+        push ebx
+        push 0x4d5220
+        push eax
+        mov eax, 0x538ee0
+        call eax
+        add esp, 0xc
+    L3:
+        add esi, 0xc
+        add edi, 4
+        cmp esi, 0x575bc8
+        jb L1
+        pop edi
+        pop esi
+        pop ebx
+        add esp, 0x1c
+        ret
+    }
+}
+RE_HOOK(0x4d5130, spawn_effects_table_4d5130, "83 ec 1c 53 8b 5c 24 24 56 57");
+
+// Pulsierende Helligkeit des Objekts +0x164 (Zeit +0xa8; bei Bit 0x80 in +8 Zufall, sonst Kosinus), nach oben und unten
+// begrenzt, mal Wert +0x144 der Vorlage (+0xdc) nach +0x134, Bit 0x2000000 in +0xc gesetzt.
+// FUNCTION: STTA 0x4da940
+__declspec(naked) void __cdecl light_pulse_update_4da940(void*) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        mov eax, [esi + 0x164]
+        test eax, eax
+        jz Lend
+        mov eax, 0x533f10
+        call eax
+        fadd dword ptr [esi + 0xa8]
+        fstp dword ptr [esp + 8]
+        mov eax, [esp + 8]
+        mov [esi + 0xa8], eax
+        mov al, byte ptr [esi + 8]
+        test al, 0x80
+        jz Lb
+        mov eax, 0x54e0bf
+        call eax
+        mov [esp + 8], eax
+        fild dword ptr [esp + 8]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c5b8]
+        jmp Lc
+    Lb:
+        fld dword ptr [esp + 8]
+        fcomp dword ptr ds:[0x55c358]
+        fnstsw ax
+        test ah, 0x41
+        jnz Ld
+        fld dword ptr [esp + 8]
+        fsub dword ptr ds:[0x55c358]
+        fstp dword ptr [esi + 0xa8]
+    Ld:
+        fld dword ptr [esi + 0xa8]
+        fmul dword ptr ds:[0x55c308]
+        fmul dword ptr ds:[0x55c47c]
+        fcos
+        fadd dword ptr ds:[0x55c30c]
+        fmul dword ptr ds:[0x55c320]
+        fsubr dword ptr ds:[0x55c5b8]
+    Lc:
+        fcom dword ptr ds:[0x55c5b8]
+        fnstsw ax
+        test ah, 0x41
+        jnz Lend2
+        fstp st(0)
+        fld dword ptr ds:[0x55c5b8]
+    Lend2:
+        test byte ptr [esi + 8], 0x80
+        jz Lf
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 1
+        jz Lh
+        fstp st(0)
+        fld dword ptr ds:[0x55c324]
+        jmp Lh
+    Lf:
+        fcom dword ptr ds:[0x55c418]
+        fnstsw ax
+        test ah, 1
+        jz Lh
+        fstp st(0)
+        fld dword ptr ds:[0x55c418]
+    Lh:
+        mov eax, [esi + 0x164]
+        mov ecx, [eax + 0xdc]
+        fmul dword ptr [ecx + 0x144]
+        fstp dword ptr [eax + 0x134]
+        mov esi, [esi + 0x164]
+        or dword ptr [esi + 0xc], 0x2000000
+    Lend:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4da940, light_pulse_update_4da940, "56 8b 74 24 08 8b 86 64 01 00 00");
+
+// C3M3 "Create egg fall explosion": baut aus Position p3 (3 Floats) und Skalierung f einen 0x44-Byte-Block auf
+// (Typ 0x47, 0x2d, 2, zufällige Streuung) und schickt ihn über global_5b7ef8_get mit Nachricht 0x1c13.
+// FUNCTION: STTA 0x4dbca0
+__declspec(naked) void __cdecl c3m3_egg_fall_explosion_4dbca0(int, int, void*, float) {
+    __asm {
+        fld dword ptr [esp + 0x10]
+        sub esp, 0x44
+        push esi
+        sub esp, 8
+        fstp qword ptr [esp]
+        push 0x577f14
+        mov eax, 0x531e00
+        call eax
+        mov esi, [esp + 0x60]
+        add esp, 0xc
+        test esi, esi
+        jz Lend
+        fld dword ptr [esp + 0x58]
+        fmul dword ptr ds:[0x55c554]
+        push edi
+        mov ecx, 0x11
+        xor eax, eax
+        lea edi, [esp + 8]
+        rep stosd
+        fstp dword ptr [esp + 0x14]
+        mov dword ptr [esp + 8], 0x47
+        mov dword ptr [esp + 0xc], 0x2d
+        mov dword ptr [esp + 0x10], 2
+        mov eax, 0x54e0bf
+        call eax
+        cdq
+        mov ecx, 0x64
+        mov dword ptr [esp + 0x20], 0x40400000
+        idiv ecx
+        mov eax, [esi + 4]
+        mov ecx, [esi + 8]
+        mov dword ptr [esp + 0x18], 0x3f000000
+        mov dword ptr [esp + 0x1c], 0x3f800000
+        mov [esp + 0x38], eax
+        mov [esp + 0x3c], ecx
+        mov [esp + 0x58], edx
+        mov edx, [esi]
+        fild dword ptr [esp + 0x58]
+        mov [esp + 0x34], edx
+        fmul dword ptr ds:[0x55c370]
+        fadd dword ptr ds:[0x55c30c]
+        fmul dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 0x14]
+        mov eax, 0x54e0bf
+        call eax
+        cdq
+        mov ecx, 0x64
+        push 0
+        idiv ecx
+        lea eax, [esp + 0xc]
+        mov dword ptr [esp + 0x34], 0x3f000000
+        push eax
+        push 0x1c13
+        mov [esp + 0x64], edx
+        mov edx, [esp + 0x68]
+        fild dword ptr [esp + 0x64]
+        mov [esp + 0x38], edx
+        fmul dword ptr ds:[0x55c370]
+        fadd dword ptr ds:[0x55c30c]
+        fadd st(0), st(0)
+        fadd dword ptr [esp + 0x48]
+        fstp dword ptr [esp + 0x48]
+        mov eax, 0x4effc0
+        call eax
+        push eax
+        mov eax, 0x5381c0
+        call eax
+        add esp, 0x10
+        pop edi
+    Lend:
+        pop esi
+        add esp, 0x44
+        ret
+    }
+}
+RE_HOOK(0x4dbca0, c3m3_egg_fall_explosion_4dbca0, "d9 44 24 10 83 ec 44 56 83 ec 08");
+
+// C3M3 "Initialise Event icons": +0xcc/+0xd0/+0xd4 = -1, dann je ein Weltsymbol an Knoten 0x5690b8 (Flag 1),
+// 0x5746e4 und 0x56fc48 (Position, z + 0x55c30c).
+// FUNCTION: STTA 0x4da540
+__declspec(naked) void __cdecl c3m3_init_event_icons_4da540(void*) {
+    __asm {
+        sub esp, 0xc
+        push esi
+        push edi
+        push 0x5779e0
+        mov eax, 0x531e00
+        call eax
+        mov esi, [esp + 0x1c]
+        or eax, 0xffffffff
+        push 0x5690b8
+        lea edi, [esi + 0xcc]
+        mov ecx, edi
+        mov [ecx], eax
+        mov [ecx + 4], eax
+        mov [ecx + 8], eax
+        mov edx, dword ptr ds:[0x5d20fc]
+        push edx
+        mov eax, 0x488110
+        call eax
+        add eax, 0x10
+        push 1
+        mov ecx, [eax]
+        mov [esp + 0x18], ecx
+        lea ecx, [esp + 0x18]
+        mov edx, [eax + 4]
+        push ecx
+        mov [esp + 0x20], edx
+        push 0
+        mov eax, [eax + 8]
+        push 0
+        mov [esp + 0x2c], eax
+        push 0
+        fld dword ptr [esp + 0x30]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0x30]
+        mov eax, 0x4948e0
+        call eax
+        mov [edi], eax
+        mov edx, dword ptr ds:[0x5d20fc]
+        push 0x5746e4
+        push edx
+        mov eax, 0x488110
+        call eax
+        add eax, 0x10
+        push 0
+        mov ecx, [eax]
+        mov [esp + 0x34], ecx
+        lea ecx, [esp + 0x34]
+        mov edx, [eax + 4]
+        push ecx
+        mov [esp + 0x3c], edx
+        push 0
+        mov eax, [eax + 8]
+        push 0
+        mov [esp + 0x48], eax
+        push 0
+        fld dword ptr [esp + 0x4c]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0x4c]
+        mov eax, 0x4948e0
+        call eax
+        mov [esi + 0xd0], eax
+        mov edx, dword ptr ds:[0x5d20fc]
+        push 0x56fc48
+        push edx
+        mov eax, 0x488110
+        call eax
+        add eax, 0x10
+        add esp, 0x44
+        mov ecx, [eax]
+        push 0
+        mov [esp + 0xc], ecx
+        lea ecx, [esp + 0xc]
+        mov edx, [eax + 4]
+        push ecx
+        mov [esp + 0x14], edx
+        push 0
+        mov eax, [eax + 8]
+        push 0
+        mov [esp + 0x20], eax
+        push 0
+        fld dword ptr [esp + 0x24]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0x24]
+        mov eax, 0x4948e0
+        call eax
+        add esp, 0x14
+        mov [esi + 0xd4], eax
+        pop edi
+        pop esi
+        add esp, 0xc
+        ret
+    }
+}
+RE_HOOK(0x4da540, c3m3_init_event_icons_4da540, "83 ec 0c 56 57 68 e0 79 57 00");
+
+// C1M7: Licht +0xf8 ausblenden: Zeit +0x1c += dt, Höhe z über grid_tri_height_544540, Helligkeit (0x55c8a4 - Zeit) * 0x55c8a0,
+// nach unten auf g_volume_min begrenzt, in +0x114 und (mal Werte +0x138..0x144 der Vorlage) nach +0x128..0x134;
+// ist Bit 0x10000 in *p nicht gesetzt: c1m7_send_zim_to_exit_4d2900.
+// FUNCTION: STTA 0x4d27d0
+__declspec(naked) void __cdecl c1m7_light_fade_4d27d0(void*, float) {
+    __asm {
+        sub esp, 0xc
+        push esi
+        mov esi, [esp + 0x14]
+        mov eax, [esi + 0xf8]
+        test eax, eax
+        jz Lend
+        fld dword ptr [esp + 0x18]
+        fadd dword ptr [eax + 0x1c]
+        fstp dword ptr [eax + 0x1c]
+        mov eax, [esi + 0xf8]
+        add eax, 0x18
+        mov ecx, [eax]
+        mov [esp + 4], ecx
+        lea ecx, [esp + 4]
+        mov edx, [eax + 4]
+        push ecx
+        mov [esp + 0xc], edx
+        mov eax, [eax + 8]
+        mov [esp + 0x10], eax
+        mov eax, 0x4f0080
+        call eax
+        push eax
+        mov eax, 0x544540
+        call eax
+        mov edx, [esi + 0xf8]
+        mov eax, [esp + 0x14]
+        fld dword ptr ds:[0x55c8a4]
+        mov [edx + 0x20], eax
+        mov ecx, [esi + 0xf8]
+        add esp, 8
+        fsub dword ptr [ecx + 0x1c]
+        fcom dword ptr ds:[0x55c6b8]
+        fnstsw ax
+        test ah, 1
+        jz Lpop
+        fmul dword ptr ds:[0x55c8a0]
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 1
+        jz L2
+        fstp st(0)
+        fld dword ptr ds:[0x55c324]
+    L2:
+        fst dword ptr [esi + 0x114]
+        mov edx, [ecx + 0xdc]
+        fld st(0)
+        fmul dword ptr [edx + 0x138]
+        fstp dword ptr [ecx + 0x128]
+        mov eax, [esi + 0xf8]
+        fld st(0)
+        mov ecx, [eax + 0xdc]
+        fmul dword ptr [ecx + 0x13c]
+        fstp dword ptr [eax + 0x12c]
+        mov eax, [esi + 0xf8]
+        fld st(0)
+        mov edx, [eax + 0xdc]
+        fmul dword ptr [edx + 0x140]
+        fstp dword ptr [eax + 0x130]
+        mov eax, [esi + 0xf8]
+        mov ecx, [eax + 0xdc]
+        fmul dword ptr [ecx + 0x144]
+        fstp dword ptr [eax + 0x134]
+        mov eax, [esi + 0xf8]
+        mov ecx, [eax + 0xc]
+        or ecx, 0x2000000
+        mov [eax + 0xc], ecx
+        mov eax, [esi]
+        test eax, 0x10000
+        jnz Lend
+        push esi
+        mov eax, 0x4d2900
+        call eax
+        add esp, 4
+        pop esi
+        add esp, 0xc
+        ret
+    Lpop:
+        fstp st(0)
+    Lend:
+        pop esi
+        add esp, 0xc
+        ret
+    }
+}
+RE_HOOK(0x4d27d0, c1m7_light_fade_4d27d0, "83 ec 0c 56 8b 74 24 14");

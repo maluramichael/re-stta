@@ -2682,3 +2682,259 @@ void __cdecl object_message_tree_497d00(uint8_t* p1, int p2, uint8_t* c) {
     }
 }
 RE_HOOK(0x497d00, object_message_tree_497d00, "53 55 56 8b 74 24 18");
+
+namespace {
+auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
+auto* const grid_visit_cells_4a6e40 = re::orig<int __cdecl(uint32_t, ...)>(0x4a6e40);
+auto* const vec3_normalize_to_53cac0 = re::orig<float __cdecl(const float*, float*)>(0x53cac0);
+auto* const chain_140_move_front_8_4a6c40 = re::orig<int __cdecl(void*, void*)>(0x4a6c40);
+}  // namespace
+
+// Wie list_free_objects_492d90 für die Liste bei a+0x250.
+// FUNCTION: STTA 0x492dd0
+int __cdecl list_free_objects_at_250_492dd0(int a, int b) {
+    return list_free_objects_492d90(a, b, reinterpret_cast<void*>(a + 0x250));
+}
+RE_HOOK(0x492dd0, list_free_objects_at_250_492dd0, "8b 44 24 04 8b 54 24 08");
+
+// Rasterzellen-Besuch (grid_visit_cells_4a6e40) mit Rückruf 0x4900f0 für Objekt p: Rasterkopf global_5b7ff4, Ausdehnung
+// p+0x30, Wert p+0x3c, Basis 0x400000, 200. Rückgabe wie das Original das Ergebnis des Besuchs.
+// FUNCTION: STTA 0x4900c0
+int __cdecl grid_visit_cells_at_30_4900c0(uint8_t* p) {
+    return grid_visit_cells_4a6e40(0x4900f0, p, global_5b7ff4_get(), 0, p + 0x30, at<int>(p, 0x3c), 0x400000, 200);
+}
+RE_HOOK(0x4900c0, grid_visit_cells_at_30_4900c0, "56 8b 74 24 08 68 c8 00 00 00");
+
+// Rasterzellen-Besuch mit Rückruf 0x495850, Ergebnisfeld (anfangs 0) als Benutzerwert, Werte 100.0f, 0x10000, 0x4000 (b und a
+// dahinter). Rückgabe das Ergebnisfeld.
+// FUNCTION: STTA 0x495810
+int __cdecl grid_visit_cells_collect_495810(int a, int b) {
+    int result = 0;
+    grid_visit_cells_4a6e40(0x495850, &result, global_5b7ff4_get(), b, a, 0x42c80000, 0x10000, 0x4000);
+    return result;
+}
+RE_HOOK(0x495810, grid_visit_cells_collect_495810, "51 8b 44 24 08 8b 4c 24 0c");
+
+// Zwei Listen leeren: alle Knoten aus 0x5b3c04 an node_recycle_to_pool übergeben, die zehn Einträge der Tabelle 0x5b3194
+// zurücksetzen (soweit belegt), dann die Liste 0x5b3c0c freigeben. Rückgabe wie list_free_all.
+// FUNCTION: STTA 0x493c10
+int __cdecl pools_and_slots_clear_493c10() {
+    for (void* n = list_take_first(&g_5b3c04); n; n = list_take_first(&g_5b3c04)) node_recycle_to_pool_493de0(n);
+    for (uint32_t i = 0; i < 10; ++i) {
+        if (slot_used_5b3194_493b40(i)) slot_reset_5b3194_493b10(static_cast<int>(i));
+    }
+    return list_free_all(&g_5b3c0c);
+}
+RE_HOOK(0x493c10, pools_and_slots_clear_493c10, "68 04 3c 5b 00 e8 e6 84 0a 00");
+
+// Rasterzellen-Besuch mit Rückruf 0x497ac0 für Objekt b (Welt a): Benutzerwert ist ein Vierer (b, c, out, 0), danach
+// *out = viertes Feld. Rückgabe das vierte Feld.
+// FUNCTION: STTA 0x497a60
+int __cdecl grid_visit_cells_497a60(int a, int b, int c, int* out) {
+    int local[4] = {b, c, reinterpret_cast<int>(out), 0};
+    grid_visit_cells_4a6e40(0x497ac0, local, at<int>(a, 0x25c), b, b + 0x20, at<int>(b, 0x88), at<int>(b, 0x38), at<int>(b, 0x3c));
+    *reinterpret_cast<int*>(local[2]) = local[3];
+    return local[3];
+}
+RE_HOOK(0x497a60, grid_visit_cells_497a60, "83 ec 10 8b 44 24 20 8b 4c 24 1c");
+
+// Ausrichtung des Objekts o aus seiner Geschwindigkeit (+0x34) ableiten: normieren, bei Länge ungleich 0 object_set_heading.
+// FUNCTION: STTA 0x49c650
+void __cdecl object_heading_from_velocity_49c650(uint8_t* o) {
+    float heading[3];
+    const float len = vec3_normalize_to_53cac0(reinterpret_cast<const float*>(o + 0x34), heading);
+    if (len < g_volume_min || len > g_volume_min) object_set_heading_49c470(o, heading);
+}
+RE_HOOK(0x49c650, object_heading_from_velocity_49c650, "83 ec 0c 8d 44 24 00 56");
+
+// Bewegungsbefehl c auf Objekt o anwenden: Bit 0 Position (+0x1c) += c+4, Bit 2 object_set_heading mit c+0x10, Bit 1
+// Geschwindigkeit (+0x34) = c[0x1c] * Richtung (+0x54).
+// FUNCTION: STTA 0x49cfd0
+void __cdecl object_apply_motion_command_49cfd0(uint8_t* o, uint8_t* c) {
+    const uint8_t flags = c[0];
+    if (flags & 1) {
+        at<float>(o, 0x1c) = at<float>(c, 4) + at<float>(o, 0x1c);
+        at<float>(o, 0x20) = at<float>(c, 8) + at<float>(o, 0x20);
+        at<float>(o, 0x24) = at<float>(c, 0xc) + at<float>(o, 0x24);
+    }
+    if (flags & 4) object_set_heading_49c470(o, reinterpret_cast<float*>(c + 0x10));
+    if (flags & 2) {
+        at<float>(o, 0x34) = at<float>(c, 0x1c) * at<float>(o, 0x54);
+        at<float>(o, 0x38) = at<float>(c, 0x1c) * at<float>(o, 0x58);
+        at<float>(o, 0x3c) = at<float>(c, 0x1c) * at<float>(o, 0x5c);
+    }
+}
+RE_HOOK(0x49cfd0, object_apply_motion_command_49cfd0, "56 8b 74 24 08 57 8b 7c 24 10");
+
+// Objekt o auf das Ziel t (3 Float) zusteuern: Richtung zum Ziel (bei Bit 0 in +0x7c ohne z) normieren, mit der Ausrichtung
+// (+0x54) per 0x53c3e0 um einen Betrag (0x5cee10 * +0x84) drehen, Geschwindigkeit (+0x34) auf den Wert zwischen +0x44 und 0
+// (Beschleunigung +0x40 * +0x18 * 0x5cee10) anpassen und als Betrag mal Richtung speichern. x87 bitgleich, 1:1 aus dem
+// Maschinencode. Zweck aus dem Rechenmuster geschlossen, nicht belegt.
+// FUNCTION: STTA 0x49c720
+__declspec(naked) void __cdecl object_steer_toward_49c720(void*, const float*) {
+    __asm {
+        sub esp, 0x1c
+        mov eax, ds:[0x5cee10]
+        push esi
+        mov esi, [esp + 0x24]
+        mov [esp + 4], eax
+        mov eax, [esp + 0x28]
+        fld dword ptr [eax]
+        fsub dword ptr [esi + 0x1c]
+        fstp dword ptr [esp + 8]
+        fld dword ptr [eax + 4]
+        fsub dword ptr [esi + 0x20]
+        fstp dword ptr [esp + 0xc]
+        fld dword ptr [eax + 8]
+        fsub dword ptr [esi + 0x24]
+        test byte ptr [esi + 0x7c], 1
+        fstp dword ptr [esp + 0x10]
+        jz L_760
+        mov dword ptr [esp + 0x10], 0
+    L_760:
+        lea ecx, [esp + 8]
+        push ecx
+        mov eax, 0x53ca50
+        call eax
+        fstp st(0)
+        fld dword ptr [esp + 8]
+        fmul dword ptr [esi + 0x84]
+        add esp, 4
+        lea edx, [esp + 0x14]
+        lea eax, [esp + 8]
+        push edx
+        push ecx
+        lea ecx, [esi + 0x54]
+        fstp dword ptr [esp]
+        push eax
+        push ecx
+        mov eax, 0x53c3e0
+        call eax
+        fld dword ptr [esp + 0x28]
+        fmul dword ptr [esp + 0x1c]
+        fld dword ptr [esp + 0x24]
+        fmul dword ptr [esp + 0x18]
+        faddp st(1), st(0)
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esi + 0x3c]
+        fld dword ptr [esi + 0x38]
+        fld dword ptr [esi + 0x34]
+        fld st(0)
+        fmul st(0), st(1)
+        fld st(2)
+        fmul st(0), st(3)
+        faddp st(1), st(0)
+        fld st(3)
+        fmul st(0), st(4)
+        faddp st(1), st(0)
+        fstp dword ptr [esp + 0x38]
+        mov edx, [esp + 0x38]
+        fstp st(0)
+        fstp st(0)
+        fstp st(0)
+        push edx
+        mov eax, 0x53c9f0
+        call eax
+        fld dword ptr [esp + 0x38]
+        fcomp dword ptr ds:[0x55c324]
+        add esp, 0x14
+        fnstsw ax
+        test ah, 0x41
+        jnz L_821
+        fcom dword ptr [esi + 0x44]
+        fld dword ptr [esi + 0x40]
+        fmul dword ptr [esi + 0x18]
+        fnstsw ax
+        fmul dword ptr [esp + 4]
+        test ah, 1
+        jz L_80e
+        faddp st(1), st(0)
+        fcom dword ptr [esi + 0x44]
+        fnstsw ax
+        test ah, 0x41
+        jnz L_850
+        fstp st(0)
+        fld dword ptr [esi + 0x44]
+        jmp L_850
+    L_80e:
+        fsubp st(1), st(0)
+        fcom dword ptr [esi + 0x44]
+        fnstsw ax
+        test ah, 1
+        jz L_850
+        fstp st(0)
+        fld dword ptr [esi + 0x44]
+        jmp L_850
+    L_821:
+        fld dword ptr [esi + 0x40]
+        fmul dword ptr [esi + 0x18]
+        fmul dword ptr [esp + 4]
+        fsubp st(1), st(0)
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x41
+        jz L_850
+        lea eax, [esp + 0x14]
+        push eax
+        push esi
+        fstp st(0)
+        mov eax, 0x49c470
+        call eax
+        fld dword ptr ds:[0x55c324]
+        add esp, 8
+    L_850:
+        fld st(0)
+        fmul dword ptr [esp + 0x14]
+        fstp dword ptr [esi + 0x34]
+        fld st(0)
+        fmul dword ptr [esp + 0x18]
+        fstp dword ptr [esi + 0x38]
+        fld dword ptr [esp + 0x1c]
+        fmul st(0), st(1)
+        fstp dword ptr [esi + 0x3c]
+        pop esi
+        fstp st(0)
+        add esp, 0x1c
+        ret
+    }
+}
+RE_HOOK(0x49c720, object_steer_toward_49c720, "83 ec 1c a1 10 ee 5c 00 56");
+
+// Objekt p abbauen: Nachricht 0x217 an die Ziele der vier Kinderlisten (+0xd8, +0xd0, +0xe8, +0xe0), p aus seiner Liste
+// lösen, Zusatzliste +0x44 in die Welt umhängen, Nachricht 2 an +0xc8 und +0xcc, die Kinder rekursiv abbauen und p in die
+// Freiliste der Welt (+4) hängen (+0x1c = 0xd6). Das letzte Argument der Nachrichten und im Fall leerer Listen das
+// vorletzte sind im Original unbeschriebene Stapelplätze, hier 0.
+// FUNCTION: STTA 0x4999e0
+void __cdecl object_destroy_4999e0(uint8_t* p) {
+    uint8_t* const g = reinterpret_cast<uint8_t*>(send_122_49ab00());
+    chain_140_move_front_8_4a6c40(at<void*>(g, 0x25c), p);
+    if (!p || !g) return;
+    const int junk = 0;
+    int last = 0;
+    static const int offs[4] = {0xd8, 0xd0, 0xe8, 0xe0};
+    for (int off : offs) {
+        for (void* n = list_first(p + off); n && at<int>(n, 0xcc); n = list_next(p + off, n)) {
+            message_deliver(at<int>(n, 0xcc), 0, 0x217, reinterpret_cast<int>(n), junk);
+            last = reinterpret_cast<int>(n);
+        }
+    }
+    list_remove(p);
+    at<int>(p, 0xf8) = 0;
+    list_move_all_1c_4973d0(g, p + 0x44);
+    dispatch_12a_pop_until_49ae30(p);
+    if (const int d = at<int>(p, 0xc8)) {
+        message_deliver(d, 0, 2, last, junk);
+        at<int>(p, 0xc8) = 0;
+    }
+    if (const int d = at<int>(p, 0xcc)) {
+        message_deliver(d, 0, 2, last, junk);
+        at<int>(p, 0xcc) = 0;
+    }
+    for (int off : offs) {
+        while (void* n = list_first(p + off)) object_destroy_4999e0(static_cast<uint8_t*>(n));
+    }
+    list_remove(p);
+    list_push_back(g + 4, p);
+    at<int>(p, 0x1c) = 0xd6;
+}
+RE_HOOK(0x4999e0, object_destroy_4999e0, "83 ec 10 53 56 57 e8 15 11 00 00");

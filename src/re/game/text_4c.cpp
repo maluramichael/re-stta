@@ -1291,3 +1291,400 @@ void __cdecl spw_types_blend_step_4c9ae0(uint8_t* p) {
     spw_types_scroll_field20_4ca820(static_cast<int>(reinterpret_cast<uintptr_t>(p)), at<uint8_t*>(p, 0x5d0), scale);
 }
 RE_HOOK(0x4c9ae0, spw_types_blend_step_4c9ae0, "56 8b 74 24 08 68 00 00 80 3e");
+
+// ---- Paket w13_6
+namespace {
+auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
+auto* const grid_visit_cells_4a6e40 =
+    re::orig<int __cdecl(void*, void*, int, int, const void*, float, uint32_t, uint32_t)>(0x4a6e40);
+auto* const table_instance_new_1f_51ba50 = re::orig<uint8_t* __cdecl(int, const int*, int)>(0x51ba50);
+auto* const obj_inner_set_1c_51cb70 = re::orig<int __cdecl(void*, const int*)>(0x51cb70);
+auto* const list_delete_by_key_4f9c20 = re::orig<int __cdecl(int)>(0x4f9c20);
+auto* const world_icon_add_4948e0 = re::orig<int __cdecl(uint32_t, const int*, const int*, const int*, int)>(0x4948e0);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const target_in_range_4f16d0 = re::orig<int __cdecl(int, int, const float*, float)>(0x4f16d0);
+auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
+const float& g_float_one = re::global<const float>(0x55c30c);
+const float& g_float_55c354 = re::global<const float>(0x55c354);
+const float& g_float_55c4ac = re::global<const float>(0x55c4ac);
+
+inline int i32_of(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+
+// Boot aus Tabelle anlegen: Name, Position (3 Ints ab Feld pos_off) von p, Tabellenfeld tab_off; Instanz nach out_off.
+// Gibt das Ergebnis von obj_inner_set zurück.
+int make_boat(void* p, uint32_t name, int pos_off, int tab_off, int out_off) {
+    int st[5] = {static_cast<int>(name), at(p, pos_off), at(p, pos_off + 4), at(p, pos_off + 8), 0};
+    uint8_t* r = table_instance_new_1f_51ba50(at(p, tab_off), st, 0);
+    at<uint8_t*>(p, out_off) = r;
+    return obj_inner_set_1c_51cb70(r, &st[1]);
+}
+
+// Gemeinsamer Teil von 0x4c8790 und 0x4c8820: Objekt C2M4Ship01 an HPad idx anlegen.
+int farm_ship_create(uint8_t* a, int idx, int tab_in, int tab_out) {
+    uint8_t* n = foreach_result_488110(g_node_5d20fc, reinterpret_cast<const void* const*>(0x572490)[idx]);
+    uint8_t* pos = n + 0x10;
+    int st[5];
+    st[4] = reinterpret_cast<const int*>(0x572538)[idx];
+    st[1] = at(pos, 0);
+    st[0] = reinterpret_cast<const int*>(0x5724a8)[idx];
+    st[2] = at(pos, 4);
+    st[3] = at(pos, 8);
+    uint8_t* r = table_instance_new_1f_51ba50(at(a, tab_in + idx * 4), st, 0);
+    at<uint8_t*>(a, tab_out + idx * 4) = r;
+    return obj_inner_set_1c_51cb70(r, reinterpret_cast<const int*>(pos));
+}
+}  // namespace
+
+// Gitterbesuch (Radius 150, Maske 0x400000, Skip 0xc8) um das Objekt a mit Rückruf 0x4cfd00.
+// FUNCTION: STTA 0x4cfcd0
+int __cdecl grid_visit_radius150_4cfcd0(void* a) {
+    const int g = global_5b7ff4_get();
+    return grid_visit_cells_4a6e40(reinterpret_cast<void*>(0x4cfd00), a, g, 0, a, 150.0f, 0x400000, 0xc8);
+}
+RE_HOOK(0x4cfcd0, grid_visit_radius150_4cfcd0, "56 8b 74 24 08 68 c8 00 00 00");
+
+// Gitterbesuch (Radius 300, Maske 0x20000, Skip 0x100c8) um das Objekt a mit Rückruf 0x4cfe90.
+// FUNCTION: STTA 0x4cfe60
+int __cdecl grid_visit_radius300_4cfe60(void* a) {
+    const int g = global_5b7ff4_get();
+    return grid_visit_cells_4a6e40(reinterpret_cast<void*>(0x4cfe90), a, g, 0, a, 300.0f, 0x20000, 0x100c8);
+}
+RE_HOOK(0x4cfe60, grid_visit_radius300_4cfe60, "56 8b 74 24 08 68 c8 00 01 00");
+
+// Legt "OilWorkersBoat" (Name 0x5722b4) an der Position ab +0x300 an (Tabellenfeld +0x114), Instanz nach +0x130.
+// Rückgabe wie EAX: z-Komponente der Position (Ergebnis von obj_inner_set).
+// FUNCTION: STTA 0x4c4c30
+int __cdecl oilworkers_boat_create_114_4c4c30(void* p) { return make_boat(p, 0x5722b4, 0x300, 0x114, 0x130); }
+RE_HOOK(0x4c4c30, oilworkers_boat_create_114_4c4c30, "83 ec 14 56 8b 74 24 1c 6a 00");
+
+// Wie 0x4c4c30 mit Tabellenfeld +0x118, Instanz nach +0x134.
+// FUNCTION: STTA 0x4c4c90
+int __cdecl oilworkers_boat_create_118_4c4c90(void* p) { return make_boat(p, 0x5722b4, 0x300, 0x118, 0x134); }
+RE_HOOK(0x4c4c90, oilworkers_boat_create_118_4c4c90, "83 ec 14 56 8b 74 24 1c 6a 00");
+
+// Legt "ScientistsBoat" (Name 0x571bec) an der Position ab +0x2f8 an (Tabellenfeld +0x4c), Instanz nach +0x94,
+// danach list_delete_by_key mit Feld +0x384. Rückgabe wie EAX (Rest von list_delete_by_key).
+// FUNCTION: STTA 0x4c2bc0
+int __cdecl scientists_boat_create_4c2bc0(void* p) {
+    make_boat(p, 0x571bec, 0x2f8, 0x4c, 0x94);
+    return list_delete_by_key_4f9c20(at(p, 0x384));
+}
+RE_HOOK(0x4c2bc0, scientists_boat_create_4c2bc0, "83 ec 14 56 8b 74 24 1c 6a 00");
+
+// C2M4: Logzeile "Play_SSFarmIn", legt das Schiff an HPad idx an (Tabellenfeld +0x3c, Instanz nach +0x54).
+// Rückgabe wie EAX: Ergebnis von obj_inner_set.
+// FUNCTION: STTA 0x4c8790
+int __cdecl c2m4_farm_ship_arrive_4c8790(void* a, int idx) {
+    bt_log(str_at(0x573798), idx + 1);
+    return farm_ship_create(static_cast<uint8_t*>(a), idx, 0x3c, 0x54);
+}
+RE_HOOK(0x4c8790, c2m4_farm_ship_arrive_4c8790, "83 ec 14 53 56 8b 74 24 24 57");
+
+// C2M4: Logzeile "dropship_takeoff", wie 0x4c8790 mit Tabellenfeld +0x6c und Instanz nach +0x84.
+// FUNCTION: STTA 0x4c8820
+int __cdecl c2m4_farm_dropship_takeoff_4c8820(void* a, int idx) {
+    bt_log(str_at(0x5736cc), idx + 1);
+    return farm_ship_create(static_cast<uint8_t*>(a), idx, 0x6c, 0x84);
+}
+RE_HOOK(0x4c8820, c2m4_farm_dropship_takeoff_4c8820, "83 ec 14 53 56 8b 74 24 24 57");
+
+// Legt "ScientistsBoat" an (Tabellenfeld +0x48, Instanz nach +0x90), löscht in den 5 Objekten ab +0x10c die Bits
+// 0x10600000 aus +0x18 und setzt die Position der Instanz. Rückgabe wie EAX: Ergebnis von obj_inner_set.
+// FUNCTION: STTA 0x4c2b30
+int __cdecl scientists_boat_create_clear_flags_4c2b30(void* p) {
+    int st[5] = {0x571bec, at(p, 0x2f8), at(p, 0x2fc), at(p, 0x300), 0};
+    at<uint8_t*>(p, 0x90) = table_instance_new_1f_51ba50(at(p, 0x48), st, 0);
+    for (int i = 0; i < 5; ++i) {
+        uint8_t* o = static_cast<uint8_t*>(send_11a_49ad60(at(p, 0x10c + i * 4)));
+        if (o) at<uint32_t>(o, 0x18) &= 0xef9fffff;
+    }
+    return obj_inner_set_1c_51cb70(at<void*>(p, 0x90), &st[1]);
+}
+RE_HOOK(0x4c2b30, scientists_boat_create_clear_flags_4c2b30, "83 ec 14 53 56 57 8b 7c 24 24");
+
+// Objekt aus send_11a(Feld +0x120) bekommt Nachrichten 0x226 und 0x41c; an seiner Position (y plus 1.0, z plus
+// 0x55c354) wird ein Weltsymbol (Index 0) angelegt, Handle nach +0xdc, dann list_set_flag1. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4c9ce0
+int __cdecl world_icon_at_object_4c9ce0(void* p) {
+    uint8_t* o = static_cast<uint8_t*>(send_11a_49ad60(at(p, 0x120)));
+    if (!o) return 0;
+    input_dispatch(at(o, 0xcc), 0x226, 0, 0);
+    input_dispatch(at(o, 0xcc), 0x41c, 0x80000, 0);
+    float v[3];
+    v[0] = at<float>(o, 0x20);
+    v[1] = at<float>(o, 0x24) + g_float_one;
+    v[2] = at<float>(o, 0x28) + g_float_55c354;
+    const int h = world_icon_add_4948e0(0, nullptr, nullptr, reinterpret_cast<const int*>(v), 1);
+    at(p, 0xdc) = h;
+    return i32_of(list_set_flag1_5b7edc_494a90(h));
+}
+RE_HOOK(0x4c9ce0, world_icon_at_object_4c9ce0, "83 ec 0c 56 57 8b 7c 24 18");
+
+// Für Eintrag idx (Größe 0xac ab +0x15c): Objekte der Liste des "Computer"-Objekts (Nachricht 0x124) mit Flags &0xc8 == 0,
+// Bit 0x4000 nicht gesetzt und im Radius 60 um 0x5724f0 + idx*12 bekommen Nachricht 0x266 mit einem zufälligen Ziel
+// aus der Liste ab +0x84, höchstens rand() % Anzahl(+0x80) Mal. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4c9860
+int __cdecl computer_units_send_266_4c9860(uint8_t* a, int idx) {
+    uint8_t* const e = a + 0x15c + idx * 0xac;
+    uint32_t count = 0;
+    const uint32_t limit = static_cast<uint32_t>(crt_rand_54e0bf()) % at<uint32_t>(e, 0x80);
+    uint8_t* const o = reinterpret_cast<uint8_t*>(input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0));
+    if (!o) return 0;
+    void* const list = o + 0xc;
+    uint8_t* it = static_cast<uint8_t*>(list_first(list));
+    if (!it) return 0;
+    do {
+        const uint32_t f = at<uint32_t>(it, 0x18);
+        if (!(f & 0xc8) && !(f & 0x4000) &&
+            target_in_range_4f16d0(at(it, 0x10), 0, reinterpret_cast<const float*>(0x5724f0 + idx * 12), 60.0f) == 1) {
+            const uint32_t k = static_cast<uint32_t>(crt_rand_54e0bf()) % at<uint32_t>(e, 0x80);
+            input_dispatch(at(it, 0xcc), 0x266, at(e, 0x84 + k * 4) + 0x10, 0);
+            ++count;
+            if (count >= limit) return static_cast<int>(limit);
+        }
+        it = static_cast<uint8_t*>(list_next(list, it));
+    } while (it);
+    return 0;
+}
+RE_HOOK(0x4c9860, computer_units_send_266_4c9860, "53 8b 5c 24 0c 8b 54 24 08 55");
+
+// x87 (FCOS): Eintrag idx (Größe 0xac ab +0x15c) vorrücken: Zeit +0xc += frame_seconds_avg, Lautstärke aus Zufall
+// (Flags +0x2000/+0x4000) oder 0x55c5b8 - (cos(t * 0x55c308 * 0x55c47c) + 1.0) * 0x55c320, nach oben auf 0x55c5b8, nach unten
+// auf 0x55c418 (bzw. 0x55c324 bei Flags &0x6000) begrenzt, mit Feld +0x144 des Objekts +0xdc multipliziert nach Objekt(+0x64)+0x134,
+// Bit 0x2000000 in dessen +0xc gesetzt. Naked asm, Original wortgleich.
+// FUNCTION: STTA 0x4c9560
+__declspec(naked) void __cdecl entry_volume_update_4c9560(int a, int idx) {
+    __asm {
+        mov ecx,dword ptr [esp + 0x8]
+        mov edx,dword ptr [esp + 0x4]
+        push esi
+        lea eax,[ecx*8]
+        sub eax,ecx
+        lea eax,[eax + eax*2]
+        lea ecx,[ecx + eax*2]
+        lea esi,[edx + ecx*4 + 0x15c]
+        test esi,esi
+        jz L_done
+        call dword ptr [frame_seconds_avg]
+        fadd dword ptr [esi + 0xc]
+        fstp dword ptr [esp + 0xc]
+        mov eax,dword ptr [esp + 0xc]
+        mov dword ptr [esi + 0xc],eax
+        mov eax,dword ptr [esi]
+        test ah,0x20
+        jz L_test40
+        call dword ptr [crt_rand_54e0bf]
+        mov dword ptr [esp + 0xc],eax
+        fild dword ptr [esp + 0xc]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c5b8]
+        jmp L_clamp_hi
+      L_test40:
+        test ah,0x40
+        jz L_cos
+        call dword ptr [crt_rand_54e0bf]
+        mov dword ptr [esp + 0xc],eax
+        fild dword ptr [esp + 0xc]
+        fmul dword ptr ds:[0x55c4ac]
+        fmul dword ptr ds:[0x55c5b8]
+        jmp L_clamp_hi
+      L_cos:
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr ds:[0x55c358]
+        fnstsw ax
+        test ah,0x41
+        jnz L_nowrap
+        fld dword ptr [esp + 0xc]
+        fsub dword ptr ds:[0x55c358]
+        fstp dword ptr [esi + 0xc]
+      L_nowrap:
+        fld dword ptr [esi + 0xc]
+        fmul dword ptr ds:[0x55c308]
+        fmul dword ptr ds:[0x55c47c]
+        fcos
+        fadd dword ptr ds:[0x55c30c]
+        fmul dword ptr ds:[0x55c320]
+        fsubr dword ptr ds:[0x55c5b8]
+      L_clamp_hi:
+        fcom dword ptr ds:[0x55c5b8]
+        fnstsw ax
+        test ah,0x41
+        jnz L_hi_ok
+        fstp st(0)
+        fld dword ptr ds:[0x55c5b8]
+      L_hi_ok:
+        mov eax,dword ptr [esi]
+        test ah,0x60
+        jnz L_lo_alt
+        fcom dword ptr ds:[0x55c418]
+        fnstsw ax
+        test ah,0x1
+        jz L_store
+        fstp st(0)
+        fld dword ptr ds:[0x55c418]
+        jmp L_store
+      L_lo_alt:
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah,0x1
+        jz L_store
+        fstp st(0)
+        fld dword ptr ds:[0x55c324]
+      L_store:
+        mov eax,dword ptr [esi + 0x64]
+        mov ecx,dword ptr [eax + 0xdc]
+        fmul dword ptr [ecx + 0x144]
+        fstp dword ptr [eax + 0x134]
+        mov esi,dword ptr [esi + 0x64]
+        or dword ptr [esi + 0xc],0x2000000
+      L_done:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4c9560, entry_volume_update_4c9560, "8b 4c 24 08 8b 54 24 04 56 8d 04 cd");
+
+// C2M2: Bit 4 in +0x20 der 14 benannten Objekte (Tabelle ab 0x572224) setzen, bei c2m2Nuked01..08 löschen,
+// dann Gitterbesuch (Radius 90, Maske 0x400000) um die Position des Knotens 0x5690b8 mit Rückruf 0x4c4870.
+// Rückgabe wie EAX: Ergebnis des Gitterbesuchs.
+// FUNCTION: STTA 0x4c4650
+int __cdecl c2m2_hide_objects_visit_grid_4c4650(int a) {
+    uint8_t* const n = foreach_result_488110(g_node_5d20fc, ptr_of(0x5690b8));
+    int st[5];
+    st[1] = a;
+    st[2] = at(n, 0x10);
+    st[3] = at(n, 0x14);
+    st[4] = at(n, 0x18);
+    st[0] = i32_of(send_11b_49adc0());
+    static const uint32_t names[14] = {0x572224, 0x572214, 0x572204, 0x5721f8, 0x5721ec, 0x5721e0, 0x5721d0,
+                                       0x5721c0, 0x5721b0, 0x57219c, 0x57218c, 0x572184, 0x572174, 0x572164};
+    for (int i = 0; i < 14; ++i) {
+        uint8_t* r = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str_at(names[i]));
+        if (r) at<uint32_t>(r, 0x20) |= 4;
+    }
+    for (uint32_t k = 1; k <= 8; ++k) {
+        const char* s = va_format(str_at(0x5718b4), str_at(0x572158), k);
+        uint8_t* r = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), s);
+        if (r) at<uint32_t>(r, 0x20) &= 0xfffffffb;
+    }
+    const int g = global_5b7ff4_get();
+    return grid_visit_cells_4a6e40(reinterpret_cast<void*>(0x4c4870), st, g, 0, &st[2], 90.0f, 0x400000, 0);
+}
+RE_HOOK(0x4c4650, c2m2_hide_objects_visit_grid_4c4650, "83 ec 14 a1 fc 20 5d 00 56 68 b8 90");
+
+// C2M4: erzeugt 3 bis 5 Siedler (Logzeilen "creating settle", "creating settler type") am Knoten send_11b für
+// Eintrag idx (Größe 0xac ab +0x15c); Typen aus Tabelle 0x572448 (6 Stück), 0x8e für die ersten k, bei idx 2 einmal 0x71.
+// Rückgabe wie EAX: 0.
+// FUNCTION: STTA 0x4c8a80
+int __cdecl c2m4_farm_create_settlers_4c8a80(uint8_t* a, int idx) {
+    int flag = 0;
+    uint8_t* const e = a + 0x15c + idx * 0xac;
+    uint8_t* const node = send_11b_49adc0();
+    const int rem = crt_rand_54e0bf() % 3;
+    uint32_t n = static_cast<uint32_t>(rem + 3);
+    uint32_t k;
+    if (static_cast<uint32_t>(rem + 1) != 0)
+        k = static_cast<uint32_t>(crt_rand_54e0bf()) % (n - 1);
+    else
+        k = 0;
+    bt_log(str_at(0x573828), idx + 1, n, k);
+    const int* const types = reinterpret_cast<const int*>(0x572448);
+    for (; n != 0; --n) {
+        uint32_t s[16] = {};
+        if (k) {
+            s[0] = 0x8e;
+            --k;
+        } else if (idx == 2) {
+            if (!flag) {
+                flag = 1;
+                s[0] = 0x71;
+            } else {
+                s[0] = types[crt_rand_54e0bf() % 6];
+                if (s[0] == 0x71) s[0] = 0x6f;
+            }
+        } else {
+            s[0] = types[crt_rand_54e0bf() % 6];
+        }
+        bt_log(str_at(0x573808), s[0]);
+        s[1] = at<uint32_t>(node, 8);
+        s[8] = static_cast<uint32_t>(i32_of(node + 0xc));
+        s[10] = 1;
+        s[12] = 0x3f800000;
+        uint8_t* const o = dispatch_113_49ade0(s, 0);
+        const uint32_t c = at<uint32_t>(e, 0x30);
+        at<uint32_t>(e, 0x1c + c * 4) = at<uint32_t>(o, 0x10);
+        at<uint32_t>(e, 0x30) = at<uint32_t>(e, 0x30) + 1;
+        at<uint32_t>(o, 0x18) &= 0xef7fffff;
+        at<uint32_t>(at<uint8_t*>(o, 0xc4), 0x7c) &= 0xffffff7f;
+        at<uint32_t>(at<uint8_t*>(o, 0xc4), 0x7c) |= 8;
+        input_dispatch(at(o, 0xcc), 0x225, 1, 0);
+        input_dispatch(at(o, 0xcc), 0x228, 0, 0);
+        at<uint32_t>(o, 0xbc) = 0x40800000;
+        input_dispatch(at(o, 0xc8), 0x20, 4, 0);
+    }
+    return 0;
+}
+RE_HOOK(0x4c8a80, c2m4_farm_create_settlers_4c8a80, "83 ec 48 53 55 56 57 8b 7c 24 60");
+
+// C2M4: nächsten belegten Siedler-Platz ab +0x44 (Liste ab +0x1c, Anzahl +0x30) von Eintrag idx (Größe 0xac ab +0x15c)
+// freigeben (Zähler +0x38 bei kind 0, +0x3c bei kind 1) und ihn je nach mode (0 zum "Computer"-Objekt aus Feld +0x120
+// mit zufälligem Versatz, 1 und 2 zwischen HPad und farmH1) losschicken. flag == 1 sendet vorher noch 0x24b.
+// Rückgabe ungefähr wie EAX, siehe Zweige.
+// FUNCTION: STTA 0x4c8ca0
+int __cdecl c2m4_farm_release_settler_4c8ca0(uint8_t* a, int idx, int flag, int mode, int kind) {
+    uint8_t* const e = a + 0x15c + idx * 0xac;
+    if (at<int>(e, 0x34) == 0) return 0;
+    uint32_t i = at<uint32_t>(e, 0x44) + 1;
+    const uint32_t cnt = at<uint32_t>(e, 0x30);
+    if (i >= cnt) return static_cast<int>(i);
+    while (at<int>(e, 0x1c + i * 4) == 0) {
+        if (++i >= cnt) return static_cast<int>(i);
+    }
+    at<uint32_t>(e, 0x44) = i;
+    if (kind == 0)
+        --at<int>(e, 0x38);
+    else if (kind == 1)
+        --at<int>(e, 0x3c);
+    uint8_t* const o = static_cast<uint8_t*>(send_11a_49ad60(at(e, 0x1c + i * 4)));
+    if (!o) return 0;
+    at<uint32_t>(o, 0x18) |= 0x4000000;
+    input_dispatch(at(o, 0xcc), 0x225, 0, 0);
+    input_dispatch(at(o, 0xcc), 0x228, 1, 0);
+    const char* const* const hpad = reinterpret_cast<const char* const*>(0x572490);
+    const char* const* const farm = reinterpret_cast<const char* const*>(0x572460);
+    if (mode == 1 || mode == 2) {
+        const char* const first = mode == 1 ? hpad[idx] : farm[idx];
+        const char* const second = mode == 1 ? farm[idx] : hpad[idx];
+        at<uint32_t>(o, 0x18) &= 0xefffffff;
+        if (flag == 1) {
+            uint8_t* n = foreach_result_488110(g_node_5d20fc, first);
+            input_dispatch(at(o, 0xcc), 0x24b, i32_of(n + 0x10), 0);
+        }
+        uint8_t* n = foreach_result_488110(g_node_5d20fc, second);
+        return input_dispatch(at(o, 0xcc), 0x266, i32_of(n + 0x10), 1);
+    }
+    if (mode != 0) return mode - 2;
+    uint8_t* const p = static_cast<uint8_t*>(send_11a_49ad60(at(a, 0x120)));
+    at<uint32_t>(o, 0x18) &= 0xefbfffff;
+    if (flag == 1) {
+        uint8_t* n = foreach_result_488110(g_node_5d20fc, hpad[idx]);
+        input_dispatch(at(o, 0xcc), 0x24b, i32_of(n + 0x10), 0);
+    }
+    float v[3] = {at<float>(p, 0x20), at<float>(p, 0x24), at<float>(p, 0x28)};
+    for (int c = 0; c < 2; ++c) {
+        const float sign = (crt_rand_54e0bf() & 1) ? -1.0f : 1.0f;
+        const int r = crt_rand_54e0bf();
+        const double t = static_cast<double>(r) * static_cast<double>(g_float_55c4ac) * static_cast<double>(sign) +
+                         static_cast<double>(g_float_one);
+        v[c] = static_cast<float>(t + t + static_cast<double>(v[c]));
+    }
+    input_dispatch(at(o, 0xcc), 0x266, i32_of(v), 1);
+    input_dispatch(at(p, 0xc8), 0x17, 0, 0);
+    input_dispatch(at(p, 0xc8), 0x1b, 0, 0);
+    uint8_t* const q = at<uint8_t*>(p, 0xc4);
+    at<float>(q, 0x54) = 1.0f;
+    at<uint32_t>(q, 0x58) = 0;
+    at<uint32_t>(q, 0x5c) = 0;
+    return i32_of(q);
+}
+RE_HOOK(0x4c8ca0, c2m4_farm_release_settler_4c8ca0, "83 ec 0c 55 8b 6c 24 18 56 57");

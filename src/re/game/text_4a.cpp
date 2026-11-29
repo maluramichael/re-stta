@@ -3291,3 +3291,232 @@ __declspec(naked) int* __cdecl grid_new_4a69d0(int heap, const float* min, const
     }
 }
 RE_HOOK(0x4a69d0, grid_new_4a69d0, "83 ec 0c 53 8b 5c 24 18");
+
+// ---- Paket w13_4 ----------------------------------------------------------------------------------------------------
+namespace {
+void*& g_node_5d20fc = re::global<void*>(0x5d20fc);
+auto* const point_in_polygon_489230 = re::orig<int __cdecl(void*, void*, const float*)>(0x489230);
+auto* const copy_4_from_4c_48d9b0 = re::orig<int __cdecl(int, void*, int*)>(0x48d9b0);
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
+auto* const object_clone_87_49e870 = re::orig<void* __cdecl(void*, int)>(0x49e870);
+auto* const send_msg2_530c50 = re::orig<int __cdecl(void*)>(0x530c50);
+auto* const add_slot_block_4b1470 = re::orig<int __cdecl(void*, float*)>(0x4b1470);
+const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
+const float& g_float_55c5d0 = re::global<const float>(0x55c5d0);
+const float& g_float_55c608 = re::global<const float>(0x55c608);
+float (&g_float_pairs_5b7918)[42] = re::global<float[42]>(0x5b7918);
+float (&g_float_pairs_5b78f8)[6] = re::global<float[6]>(0x5b78f8);
+
+void copy_13_dwords_4ad2a0(void* dst, const void* src) {
+    for (int k = 0; k < 13; ++k) at<uint32_t>(dst, k * 4) = at<uint32_t>(const_cast<void*>(src), k * 4);
+}
+uint8_t* slot_list_head_4a7090(void* grid, uint8_t* e) { return at<uint8_t*>(grid, 0x10) + at(e, 0xc) * 8; }
+}  // namespace
+
+// Gitterbesuch um die Position p+0x18 mit Radius, Callback 0x4a6060, a2 = {radius, p, c}; want 0x10400000, skip 0x40c8.
+// FUNCTION: STTA 0x4a6010
+void __cdecl grid_visit_radius_cb4a6060_4a6010(void* p, float radius, int c) {
+    int local[3];
+    local[0] = at(&radius, 0);
+    local[1] = reinterpret_cast<int>(p);
+    local[2] = c;
+    grid_visit_cells_4a6e40(reinterpret_cast<int(__cdecl*)(int, int, int)>(0x4a6060), reinterpret_cast<int>(local),
+                            reinterpret_cast<void*>(global_5b7ff4_get()), 0,
+                            reinterpret_cast<const float*>(static_cast<uint8_t*>(p) + 0x18), radius, 0x10400000, 0x40c8);
+}
+RE_HOOK(0x4a6010, grid_visit_radius_cb4a6060_4a6010, "83 ec 0c 8b 44 24 14 8b 54 24 14");
+
+// Wie 0x4a6010, aber Callback 0x4a6900 mit quadriertem Radius; nichts bei p == 0 oder c == 0.
+// FUNCTION: STTA 0x4a6970
+void __cdecl grid_visit_radius_sq_cb4a6900_4a6970(void* p, float radius, int c, uint32_t want, uint32_t skip) {
+    if (!p || !c) return;
+    float sq = radius * radius;
+    int local[3];
+    local[0] = at(&sq, 0);
+    local[1] = reinterpret_cast<int>(p);
+    local[2] = c;
+    grid_visit_cells_4a6e40(reinterpret_cast<int(__cdecl*)(int, int, int)>(0x4a6900), reinterpret_cast<int>(local),
+                            reinterpret_cast<void*>(global_5b7ff4_get()), 0, reinterpret_cast<const float*>(p), radius,
+                            want, skip);
+}
+RE_HOOK(0x4a6970, grid_visit_radius_sq_cb4a6900_4a6970, "8b 44 24 04 83 ec 0c 85 c0");
+
+// Zufallspunkt im Rechteck (a+0x4c bis a+0x58), z aus a+0x18, danach point_in_polygon. Rückgabe wie dort.
+// FUNCTION: STTA 0x4a5930
+int __cdecl random_point_in_rect_4a5930(void* a, float* out) {
+    int rect[4];
+    copy_4_from_4c_48d9b0(reinterpret_cast<int>(g_node_5d20fc), a, rect);
+    const float* const r = reinterpret_cast<const float*>(rect);
+    const float f1 = static_cast<float>(crt_rand_54e0bf()) * g_float_55c5d0;
+    const float f2 = static_cast<float>(crt_rand_54e0bf()) * g_float_55c5d0;
+    out[0] = (r[2] - r[0]) * f1 + r[0];
+    out[1] = (r[3] - r[1]) * f2 + r[1];
+    at(out, 8) = at(a, 0x18);
+    return point_in_polygon_489230(g_node_5d20fc, a, out);
+}
+RE_HOOK(0x4a5930, random_point_in_rect_4a5930, "83 ec 14 8b 0d fc 20 5d 00 56");
+
+// Größte ratio_bucket-Stufe über die vier Tabellenwerte (zwei bei Bit 0x80 in +0xd8) für das größere von +0x2c/+0x30 (Bit 1).
+// FUNCTION: STTA 0x4a2690
+uint32_t __cdecl max_ratio_bucket_4a2690(void* p) {
+    const uint32_t flags = at<uint32_t>(p, 0xd8);
+    float v;
+    if (flags & 1) {
+        const float a = at<float>(p, 0x2c);
+        const float b = at<float>(p, 0x30);
+        v = (b >= a) ? b : a;
+    } else {
+        v = at<float>(p, 0x2c);
+    }
+    uint32_t r = ratio_bucket_4a24e0(g_spline_a_5b7688[2], v);
+    uint32_t t = ratio_bucket_4a24e0(g_spline_b_5b76c0[2], v);
+    if (r < t) r = t;
+    if (!(flags & 0x80)) {
+        t = ratio_bucket_4a24e0(g_spline_a_5b7688[5], v);
+        if (r < t) r = t;
+        t = ratio_bucket_4a24e0(g_spline_b_5b76c0[5], v);
+        if (r < t) return t;
+    }
+    return r;
+}
+RE_HOOK(0x4a2690, max_ratio_bucket_4a2690, "53 8b 5c 24 08 56 57");
+
+// Gedrehtes Quad für den Slot von p+0x30, Anteil r = Wert(+0x84) / Block-Wert (höchstens 1), Winkel (1 - r) * Konstante.
+// FUNCTION: STTA 0x4ac960
+void __cdecl slot_fade_quad_4ac960(int dev, void* p) {
+    uint8_t* const blk = reinterpret_cast<uint8_t*>(send_11a_49ad60(at(p, 0x30)));
+    if (!blk) return;
+    uint8_t* const slot = reinterpret_cast<uint8_t*>(at(p, 0xdbc + at(p, 0x38) * 0x14));
+    if (!slot) return;
+    float buf[7];
+    add_slot_block_4b1470(slot, buf);
+    uint8_t* const slot2 = reinterpret_cast<uint8_t*>(at(p, 0xdbc + at(p, 0x38) * 0x14));
+    if (at<uint8_t>(slot2, 0x44) & 1) return;
+    float r = 1.0f;
+    const float e84 = at<float>(blk, 0x84);
+    if (!(e84 >= buf[3])) {
+        r = e84 / buf[3];
+        if (r > g_float_one) r = 1.0f;
+    }
+    draw_rotated_quad_flat_4aca20(dev, at(p, 0x1b6c), (g_float_one - r) * g_float_55c608, r);
+}
+RE_HOOK(0x4ac960, slot_fade_quad_4ac960, "83 ec 1c 56 8b 74 24 28 57");
+
+// Für jeden Knoten der Gitterlisten, dessen Objekt zu obj (+0x38) passt, cb(e[8], n[8], arg) aufrufen; cb != 1 bricht die Liste ab.
+// Ohne Listenkette (obj+0x140 == 0) direkt grid_visit_cells.
+// FUNCTION: STTA 0x4a7090
+void __cdecl visit_matching_nodes_4a7090(int(__cdecl* cb)(int, int, int), int arg, void* grid, void* obj) {
+    counter_inc_dispatch_12b_4a7000(grid);
+    uint8_t* e = at<uint8_t*>(obj, 0x140);
+    if (!e) {
+        grid_visit_cells_4a6e40(cb, arg, grid, reinterpret_cast<int>(obj),
+                                reinterpret_cast<const float*>(static_cast<uint8_t*>(obj) + 0x20), at<float>(obj, 0x2c),
+                                at<uint32_t>(obj, 0x38), at<uint32_t>(obj, 0x3c));
+        return;
+    }
+    for (;;) {
+        void* n = list_first(slot_list_head_4a7090(grid, e));
+        while (n) {
+            if (n != e) {
+                uint8_t* const o = at<uint8_t*>(n, 8);
+                const uint32_t m = at<uint32_t>(o, 0x18);
+                if ((m & at<uint32_t>(obj, 0x38)) && !(at<uint32_t>(o, 0x3c) & m)) {
+                    if (field150_eq_4c_4a7070(grid, o) == 0) {
+                        field4c_copy_4a7050(grid, obj);
+                        if (cb(at(e, 8), at(n, 8), arg) != 1) break;
+                    }
+                }
+            }
+            n = list_next(slot_list_head_4a7090(grid, e), n);
+        }
+        e = at<uint8_t*>(e, 0x10);
+        if (!e) return;
+    }
+}
+RE_HOOK(0x4a7090, visit_matching_nodes_4a7090, "53 8b 5c 24 10 55 57 53");
+
+// Objekt aus dem Klon von src+0xc8 an Position pos setzen (z plus Konstante), Richtung skalieren, Knotenpaar anhängen;
+// ohne Treffer von 0x49e9e0 das Objekt wieder freigeben (0x530c50) und +0xa0 leeren.
+// FUNCTION: STTA 0x4a4800
+void __cdecl marker_obj_create_4a4800(void* self, void* src, const int* pos) {
+    void* const h = object_clone_87_49e870(at<void*>(src, 0xc8), reinterpret_cast<int>(pos));
+    at<void*>(self, 0xa0) = h;
+    at(self, 0xa4) = pos[0];
+    at(self, 0xa8) = pos[1];
+    const int z = pos[2];
+    at(self, 0x98) = 0;
+    at(self, 0xb0) = 0;
+    at(self, 0xac) = z;
+    at<float>(self, 0xac) = at<float>(self, 0xac) + g_const_55c388;
+    float dir[3];
+    float p3[3];
+    const int r = obj_pos_dir_get_49e9e0(reinterpret_cast<int>(h), 0x3ecccccd, p3, dir);
+    dir[0] = dir[0] * g_float_55c3b0;
+    dir[1] = dir[1] * g_float_55c3b0;
+    dir[2] = dir[2] * g_float_55c3b0;
+    p3[2] = p3[2] + g_const_55c388;
+    node_add_pos_pair_4a46f0(self, reinterpret_cast<const int*>(p3), reinterpret_cast<const int*>(dir));
+    if (!r) {
+        send_msg2_530c50(at<void*>(self, 0xa0));
+        at<void*>(self, 0xa0) = nullptr;
+    }
+}
+RE_HOOK(0x4a4800, marker_obj_create_4a4800, "83 ec 18 8b 44 24 20 56 57");
+
+// Oberfläche aufbauen: 21 Objekte (Listenschlüssel 0 bis 20) samt je 3 Strukturkopien nach self+0x98 (Schritt 0xa0),
+// Mittelpunkte der Elemente 1000+i / 2000+i in zwei Float-Tabellen, 5 Listenköpfe nach +0xf5c, 8 Einträge nach +0xf80. Rückgabe 0.
+// FUNCTION: STTA 0x4ad2a0
+int __cdecl panel_build_4ad2a0(void* self, int parent) {
+    uint8_t* const hdr = at<uint8_t*>(self, 0x10);
+    uint8_t* const obj = *at<uint8_t**>(hdr, 0x10);
+    uint8_t* const res = *at<uint8_t**>(hdr, 0xc);
+    at<uint8_t*>(self, 0x40) = obj;
+    obj_set_flag4_list_4056a0(obj, 1);
+    input_dispatch_82f_all_4055b0(obj, 1);
+    const float y = at<float>(display_get(0, nullptr, 0), 0x14) - static_cast<float>(at(res, 0x50));
+    const float x = at<float>(display_get(0, nullptr, 0), 0x10) - static_cast<float>(at(res, 0x4c));
+    rect_update_all_405600(obj, x, y);
+    list_set_obj_48_405670(obj, 0x3fc00000);
+    node_reparent_list_405710(obj, parent);
+    for (int i = 0; i < 21; ++i) {
+        uint8_t* const e = static_cast<uint8_t*>(find_next_by_key_405590(reinterpret_cast<int>(res), 1000 + i));
+        g_float_pairs_5b7918[i * 2] = static_cast<float>(static_cast<double>(at(e, 0x14) / 2) + static_cast<double>(at(e, 0xc)));
+        g_float_pairs_5b7918[i * 2 + 1] = static_cast<float>(static_cast<double>(at(e, 0x18) / 2) + static_cast<double>(at(e, 0x10)));
+    }
+    for (int i = 0; i < 3; ++i) {
+        uint8_t* const e = static_cast<uint8_t*>(find_next_by_key_405590(reinterpret_cast<int>(res), 2000 + i));
+        g_float_pairs_5b78f8[i * 2] = static_cast<float>(static_cast<double>(at(e, 0x14) / 2) + static_cast<double>(at(e, 0xc)));
+        g_float_pairs_5b78f8[i * 2 + 1] = static_cast<float>(static_cast<double>(at(e, 0x18) / 2) + static_cast<double>(at(e, 0x10)));
+    }
+    uint8_t* const base = static_cast<uint8_t*>(self);
+    for (int i = 0; i < 0x15; ++i) {
+        uint8_t* const o = static_cast<uint8_t*>(list_find_obj_by_10_405530(obj, i));
+        at<uint8_t*>(self, 0x44 + i * 4) = o;
+        uint8_t* const slot = base + 0x98 + i * 0xa0;
+        at<uint8_t*>(o, 0x64) = slot;
+        uint8_t* const c = reinterpret_cast<uint8_t*>(chain_405570(reinterpret_cast<int>(o)));
+        at(slot, 0x9c) = i + 0x24;
+        copy_13_dwords_4ad2a0(slot, c + 0x2c);
+        copy_13_dwords_4ad2a0(slot + 0x34, c + 0x60);
+        copy_13_dwords_4ad2a0(slot + 0x68, c + 0x94);
+        at<uint32_t>(c, 0x24) = 0xffc8c8c8;
+        at<uint32_t>(c, 0x20) = 0xffc8c8ff;
+        at<uint32_t>(c, 8) = (at<uint32_t>(c, 8) & 0xfffffeff) | 0x200;
+    }
+    at<void*>(self, 0xf5c) = list_first(at<uint8_t*>(at<uint8_t*>(hdr, 0xc), 0x1c) + 0x58);
+    at<void*>(self, 0xf60) = list_first(at<uint8_t*>(at<uint8_t*>(hdr, 0xc), 0x44) + 0x58);
+    at<void*>(self, 0xf64) = list_first(at<uint8_t*>(at<uint8_t*>(hdr, 0xc), 0x4c) + 0x58);
+    at<void*>(self, 0xf68) = list_first(at<uint8_t*>(at<uint8_t*>(hdr, 0xc), 0x50) + 0x58);
+    at<void*>(self, 0xf6c) = list_first(at<uint8_t*>(at<uint8_t*>(hdr, 0xc), 0x54) + 0x58);
+    const int key = at(at<uint8_t*>(hdr, 0xc), 0x30);
+    for (int i = 0; i < 8; ++i) {
+        uint8_t* const e = base + 0xf80 + i * 0x34;
+        copy_13_dwords_4ad2a0(e, find_next_by_key_405590(key, i));
+        at<uint32_t>(e, 8) = 0x64;
+        at<uint32_t>(e, 0xc) = 0;
+        at<uint32_t>(e, 0x10) = 0;
+    }
+    return 0;
+}
+RE_HOOK(0x4ad2a0, panel_build_4ad2a0, "51 53 55 8b 6c 24 10 56 57 6a 01");
