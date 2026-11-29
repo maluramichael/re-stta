@@ -170,3 +170,19 @@ Dritte Runde (24 bis 27 Byte, `small.cpp`, #3168): 63 Funktionen.
 | Sonstiges | `frame_seconds_capped` `0x47bd30`, `renderer_call_104` `0x5284e0`, `dlg_set_text_433`/`dlg_get_text_433`, `strlen_or_0` `0x5454d0`, `bit_mask_53c5c0` | `frame_seconds_avg` nach oben begrenzt auf `0x55c77c`; Renderer-Eintrag `+0x104` mit `display_get`; Dialogfeld `0x433` mit `p+0x44` |
 
 Geprüft am 29.11.2026: `tools/check_hooks.py` passt, `tools/run.ps1 -Mission` mit 421 Ersetzungen und mit `-Off` der 63 (358), gleiche Szene bei 95 s.
+
+## Blätter in Wellen (nachgebaut, `src/re/game/text_XX.cpp`, #3168, #3170)
+
+Ab der vierten Runde liegen die Nachbauten nach Adressbereich: `text_XX.cpp` enthält die Funktionen aus `0xXX0000` bis `0xXXffff`. Die Übersetzungseinheiten des Originals liegen im `.text` zusammenhängend, ein 64-KB-Block fasst also benachbarte Quelldateien zusammen; Subsystemdateien (`renderer.cpp`, `objects.cpp` ...) bleiben für Funktionen, deren Zweck belegt ist. Namen tragen die Adresse als Suffix, solange die Bedeutung nur aus Aufrufern und Konstanten erschlossen ist (`send_b14_via_5b7f00_4f5980`, `c1m1d_halt_mission_4ecbd0`).
+
+Vorgehen je Welle: Kandidaten aus `tools/progress.py --blaetter 1000` nach Größe, ein `ghidra/dump.py`-Lauf, Aufteilung nach Block auf mehrere Schreiber (`work/split_dump.py`, nicht eingecheckt), dann zentral Build, `re_tests`, `tools/check_hooks.py`, `tools/run.ps1 -Mission` und Gegenprobe mit `-Off` der ganzen Welle.
+
+Regeln, die beim Nachbau aus der Disassembly gelten: Rückgabe ist, was beim `RET` in EAX bzw. ST0 steht, auch wo Ghidra `void` zeigt (Ergebnis des letzten Calls, durchgereichter Parameter). Rechnungen auf dem x87-Stapel mit Zwischenergebnis in erweiterter Genauigkeit (Skalarprodukte, `FSQRT`, `__ftol`) als naked-Funktionen mit denselben Befehlen. NaN-Verhalten folgt dem `TEST AH,...`-Muster des Originals. Weiterreichungen, bei denen ein Parameter als zusätzliches Stapelargument liegen bleibt (`set_flag1000_4ea8e0` gibt `param_3` an `send_1713_530c70` weiter), sind so übernommen.
+
+| Welle | Größe | Funktionen | Geprüft (29.11.2026) |
+|---|---|---|---|
+| 4 | 28 bis 40 Byte | 160 | `-Mission` 581 ersetzt, `-Off` der Welle 421, gleiche Szene bei 95 s |
+| 5 | 41 bis 64 Byte | 182 | `-Mission` 763 ersetzt, `-Off` der Welle 581, gleiche Szene bei 95 s |
+| 6 | 65 bis 100 Byte | 177 | `-Mission` 940 ersetzt, `-Off` der Welle 763, gleiche Szene bei 95 s |
+
+Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.
