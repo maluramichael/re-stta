@@ -1209,3 +1209,920 @@ int __cdecl c3m3_load_truck_sprites_4dc1c0(void* p) {
     return 1;
 }
 RE_HOOK(0x4dc1c0, c3m3_load_truck_sprites_4dc1c0, "83 ec 1c 56 e8 87 62 f2 ff");
+
+// Welle 10, Paket 6.
+namespace {
+auto* const unit_send_263_clear_flags_4f3a40 = re::orig<int __cdecl(int)>(0x4f3a40);
+auto* const foreach_result_488110 = re::orig<int __cdecl(int, int)>(0x488110);
+auto* const table_add_entry_4f2a80 = re::orig<int __cdecl(int, int, int)>(0x4f2a80);
+auto* const unit_count_flag_filter_497ba0 = re::orig<int __cdecl(int, uint32_t, uint32_t)>(0x497ba0);
+auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const tree_find_by_key_field_ec_54a410 = re::orig<void* __cdecl(int, const char*)>(0x54a410);
+auto* const flag7c_bit10_update_49ebc0 = re::orig<int __cdecl(void*, int)>(0x49ebc0);
+auto* const flag7c_bit8_update_49eb90 = re::orig<int __cdecl(void*, int)>(0x49eb90);
+auto* const field8_of_field2c_of_dispatch_43fb00 = re::orig<int __cdecl()>(0x43fb00);
+auto* const array30_get_43fb10 = re::orig<int __cdecl(int, int)>(0x43fb10);
+auto* const table_set_flag80_4f33e0 = re::orig<int __cdecl(int)>(0x4f33e0);
+auto* const global_5b7ee4_get = re::orig<int __cdecl()>(0x4eff80);
+auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4a71c0);
+auto* const id_in_set_41f9f0 = re::orig<int __cdecl(int)>(0x41f9f0);
+const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
+const float& g_float_55c3bc = re::global<const float>(0x55c3bc);
+const float& g_float_one = re::global<const float>(0x55c30c);
+const float& const_55c8b4 = re::global<const float>(0x55c8b4);
+
+void* ptr_4d(int v) { return reinterpret_cast<void*>(v); }
+
+// Knoten "RZone" suchen.
+int rzone_node() { return foreach_result_488110(g_node_5d20fc, 0x56ddcc); }
+
+// Wie 4d4bd0/4d4c30: Knoten name suchen, Callback cb auf die anderen Knoten der Liste anwenden. Rückgabe immer 1.
+int node_foreach_others(int name, int cb) {
+    const int n = foreach_result_488110(g_node_5d20fc, name);
+    if (n != 0) list_foreach_others_48d950(g_node_5d20fc, ptr_4d(n), cb, 0);
+    return 1;
+}
+
+// Sigma5-Aufstellung: Flag 0x18 umsetzen, +0xbc = 4.0, Nachrichten 0x20 (an +0xc8), 0x225, 0x266 (pos), 0x260 (an +0xcc).
+int sigma5_prep(void* u, int pos) {
+    at<uint32_t>(u, 0x18) = (at<uint32_t>(u, 0x18) & 0xefbfffffu) | 0x200000u;
+    at<uint32_t>(u, 0xbc) = 0x40800000u;
+    input_dispatch(at(u, 0xc8), 0x20, 4, 0);
+    input_dispatch(at(u, 0xcc), 0x225, 0, 0);
+    input_dispatch(at(u, 0xcc), 0x266, pos, 0);
+    return input_dispatch(at(u, 0xcc), 0x260, 0, 0);
+}
+
+// Leuchtsignal ("CreateFlare"): Ereignisblock (29 Dwords) mit Sprite, Positionen a/b und Konstanten, Nachricht 0x1c13.
+int create_flare(const int* a, const int* b, uint32_t f2c, uint32_t f30, uint32_t err_null, uint32_t err_sprite) {
+    if (!a || !b) return bt_log(str_4d(err_null));
+    uint32_t buf[29] = {0};
+    void* sprite = load_smoke_sprite_4d54f0(0);
+    buf[0x40 / 4] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(sprite));
+    if (!sprite) return bt_log(str_4d(err_sprite));
+    buf[0x1c / 4] = static_cast<uint32_t>(b[0]);
+    buf[0x20 / 4] = static_cast<uint32_t>(b[1]);
+    buf[0x24 / 4] = static_cast<uint32_t>(b[2]);
+    buf[0x04 / 4] = static_cast<uint32_t>(a[0]);
+    buf[0x08 / 4] = static_cast<uint32_t>(a[1]);
+    buf[0x0c / 4] = static_cast<uint32_t>(a[2]);
+    buf[0x34 / 4] = 0x3f066666;
+    buf[0x2c / 4] = f2c;
+    buf[0x28 / 4] = 0x3dcccccd;
+    buf[0x38 / 4] = 0x3e19999a;
+    buf[0x30 / 4] = f30;
+    buf[0x44 / 4] = 0xe;
+    buf[0x48 / 4] = 0x41480000;
+    buf[0x4c / 4] = 0x3fa00000;
+    buf[0x64 / 4] = 0xc0800000;
+    buf[0x68 / 4] = 0x40800000;
+    buf[0x5c / 4] = 0x3f800000;
+    buf[0x6c / 4] = 0x3f4ccccd;
+    buf[0] = 0xf2;
+    return input_dispatch(global_5b7ee4_get(), 0x1c13, static_cast<int>(reinterpret_cast<uintptr_t>(buf)), 0);
+}
+
+// Strike-Team-Plätze ab Offset off bis end (im Besitzer 0x4f0290): loggt "Slot=%d UnitID=%d" und schickt 0x260.
+// Rückgabe wie EAX der letzten Runde.
+int strike_team_non_passive(uint32_t off, uint32_t end, uint32_t fmt) {
+    int ret = 0;
+    int idx = 0;
+    do {
+        const int e = at(ptr_4d(global_5b7e90_field_94_4f0290()), static_cast<int>(off));
+        ret = e;
+        if (e != 0) {
+            void* u = send_11a_49ad60(at(ptr_4d(e), 0x40));
+            ret = static_cast<int>(reinterpret_cast<uintptr_t>(u));
+            if (u) {
+                bt_log(str_4d(fmt), idx, at(u, 0x10));
+                ret = input_dispatch(at(u, 0xcc), 0x260, 0, 0);
+            }
+        }
+        off += 4;
+        ++idx;
+    } while (off < end);
+    return ret;
+}
+}  // namespace
+
+// Ist Bit 0x200 in +0x28 gesetzt: Einheit +0x180 mit 0x263 bereinigen, Bit löschen. Rückgabe: Flags +0x28.
+// FUNCTION: STTA 0x4d4fc0
+uint32_t __cdecl unit_clear_flag200_send_263_4d4fc0(int, void* p) {
+    uint32_t f = at<uint32_t>(p, 0x28);
+    if (f & 0x200) {
+        unit_send_263_clear_flags_4f3a40(at(p, 0x180));
+        f = at<uint32_t>(p, 0x28) & 0xfffffdffu;
+        at<uint32_t>(p, 0x28) = f;
+    }
+    return f;
+}
+RE_HOOK(0x4d4fc0, unit_clear_flag200_send_263_4d4fc0, "56 8b 74 24 0c 8b 46 28");
+
+// FUNCTION: STTA 0x4de610
+int __cdecl c3m4_set_retrieval_zone_4de610(void* p) {
+    bt_log(str_4d(0x578a80));
+    const int n = rzone_node();
+    at(p, 0x454) = n;
+    return table_add_entry_4f2a80(n, 0, 0);
+}
+RE_HOOK(0x4de610, c3m4_set_retrieval_zone_4de610, "68 80 8a 57 00 e8 e6 37 05 00");
+
+// FUNCTION: STTA 0x4d4bd0
+int __cdecl foreach_node_cb_4d4c10_4d4bd0(int name) { return node_foreach_others(name, 0x4d4c10); }
+RE_HOOK(0x4d4bd0, foreach_node_cb_4d4c10_4d4bd0, "8b 44 24 04 8b 0d fc 20 5d 00");
+
+// FUNCTION: STTA 0x4d4c30
+int __cdecl foreach_node_cb_4d4c70_4d4c30(int name) { return node_foreach_others(name, 0x4d4c70); }
+RE_HOOK(0x4d4c30, foreach_node_cb_4d4c70_4d4c30, "8b 44 24 04 8b 0d fc 20 5d 00");
+
+// FUNCTION: STTA 0x4d0f30
+int __cdecl c1m7_set_retrieval_zone_4d0f30(void* p) {
+    bt_log(str_4d(0x575374));
+    const int n = rzone_node();
+    at(p, 0x13c) = n;
+    const int ret = table_add_entry_4f2a80(n, 1, 1);
+    at<float>(p, 0x38) = at<float>(ptr_4d(n), 0x10);
+    at<float>(p, 0x3c) = at<float>(ptr_4d(n), 0x14);
+    at<float>(p, 0x40) = at<float>(ptr_4d(n), 0x18);
+    return ret;
+}
+RE_HOOK(0x4d0f30, c1m7_set_retrieval_zone_4d0f30, "56 57 68 74 53 57 00 e8 c4 0e 06 00");
+
+// Ermittelt über Nachricht 0x11b die Zahl passender Einheiten nach +0x30; 0 setzt zusätzlich Bit 0x80 in +0x2c.
+// Rückgabe wie EAX: Anzahl, bei 0 die neuen Flags, ohne Antwort p.
+// FUNCTION: STTA 0x4d40d0
+uint32_t __cdecl count_units_set_30_4d40d0(int, void* p) {
+    const int r = input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0);
+    if (r == 0) {
+        const uint32_t f = at<uint32_t>(p, 0x2c) | 0x80;
+        at(p, 0x30) = 0;
+        at<uint32_t>(p, 0x2c) = f;
+        return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+    }
+    const int n = unit_count_flag_filter_497ba0(at(ptr_4d(r), 8), 0, 0x10000000);
+    at(p, 0x30) = n;
+    if (n != 0) return static_cast<uint32_t>(n);
+    const uint32_t f = at<uint32_t>(p, 0x2c) | 0x80;
+    at<uint32_t>(p, 0x2c) = f;
+    return f;
+}
+RE_HOOK(0x4d40d0, count_units_set_30_4d40d0, "6a 00 6a 00 68 1b 01 00 00");
+
+// FUNCTION: STTA 0x4d0ec0
+int __cdecl c1m7_init_list_entries_74_4d0ec0(void* p) {
+    at(p, 0x74) = -1;
+    at(p, 0x78) = -1;
+    const int n = foreach_result_488110(g_node_5d20fc, 0x570d4c);
+    at(p, 0x74) = list_entry_add_4f9b40(reinterpret_cast<int*>(n + 0x10), 0, 0x11, 0x400, 0xffff0000, 0);
+    const int r = list_entry_add_4f9b40(reinterpret_cast<int*>(0x574ca8), 0, 0xf, 0x400, 0xffffa800, 0);
+    at(p, 0x78) = r;
+    return r;
+}
+RE_HOOK(0x4d0ec0, c1m7_init_list_entries_74_4d0ec0, "56 57 8b 7c 24 0c 83 c8 ff");
+
+// Rückgabe wie EAX: je nach Pfad 0, Ergebnis der Nachricht 0x21c oder von 0x4f3a40.
+// FUNCTION: STTA 0x4d3680
+int __cdecl c1m7_resurrect_ensign_4d3680(int, void* p) {
+    int ret = 0;
+    void* u = send_11a_49ad60(at(p, 0x88));
+    if (u) {
+        ret = input_dispatch(at(u, 0xcc), 0x21c, 0, 0);
+        if (ret == 1) {
+            bt_log(str_4d(0x575b6c), at(u, 0x10));
+            ret = unit_send_263_clear_flags_4f3a40(at(p, 0x88));
+        }
+    }
+    at(p, 0x48) = at(p, 0x5c);
+    at(p, 0x64) = at(p, 0x68);
+    return ret;
+}
+RE_HOOK(0x4d3680, c1m7_resurrect_ensign_4d3680, "56 57 8b 7c 24 10 8b 87 88 00 00 00");
+
+// FUNCTION: STTA 0x4de5a0
+int __cdecl c3m4_init_list_entries_b8_4de5a0(void* p) {
+    at(p, 0xb8) = -1;
+    at(p, 0xbc) = -1;
+    const int n = foreach_result_488110(g_node_5d20fc, 0x56fc4c);
+    at(p, 0xb8) = list_entry_add_4f9b40(reinterpret_cast<int*>(n + 0x10), 0, 0xf, 0x400, 0xffffa800, 0);
+    const int r = list_entry_add_4f9b40(reinterpret_cast<int*>(0x578200), 0, 0xf, 0x400, 0xffffa800, 0);
+    at(p, 0xbc) = r;
+    return r;
+}
+RE_HOOK(0x4de5a0, c3m4_init_list_entries_b8_4de5a0, "56 57 8b 7c 24 0c 83 c8 ff");
+
+// FUNCTION: STTA 0x4da660
+int __cdecl c3m3_init_list_entries_d8_4da660(void* p) {
+    at(p, 0xd8) = -1;
+    at(p, 0xdc) = -1;
+    const int n = foreach_result_488110(g_node_5d20fc, 0x56fc48);
+    at(p, 0xd8) = list_entry_add_4f9b40(reinterpret_cast<int*>(n + 0x10), 0, 0xf, 0x400, 0xffffa800, 0);
+    const int r = list_entry_add_4f9b40(reinterpret_cast<int*>(at(p, 0x1cc) + 0x10), 0, 0xf, 0x400, 0xffffa800, 0);
+    at(p, 0xdc) = r;
+    return r;
+}
+RE_HOOK(0x4da660, c3m3_init_list_entries_d8_4da660, "56 8b 74 24 08 57 83 c8 ff");
+
+// Hat +0x16c: Flag 0x40 in +0xc löschen, Feld +0x178 auf 0 setzen, Einträge setzen. Danach Bit 4 in +0x20 des
+// Knotens "c3m5Hand". Rückgabe: gefundener Knoten oder 0.
+// FUNCTION: STTA 0x4db680
+void* __cdecl c3m3_hand_node_setup_4db680(void* p) {
+    void* q = at<void*>(p, 0x16c);
+    if (q) {
+        at<uint32_t>(q, 0xc) &= 0xffffffbfu;
+        spw_field_set_float_scaled_5402d0(at<void*>(p, 0x16c), at<uint32_t>(p, 0x178), 0.0f);
+        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x16c), at(p, 0x178), 0xffffffffu, 0x53f5d0, 0, 9,
+                                            0x3f800000u);
+    }
+    void* r = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str_4d(0x577e98));
+    if (r) at<uint32_t>(r, 0x20) |= 4;
+    return r;
+}
+RE_HOOK(0x4db680, c3m3_hand_node_setup_4db680, "56 8b 74 24 08 8b 86 6c 01 00 00");
+
+// FUNCTION: STTA 0x4d2230
+int __cdecl c1m7_send_escorts_to_retrieval_zone_4d2230(void* p) {
+    bt_log(str_4d(0x5758c0));
+    const int z = rzone_node();
+    for (uint32_t i = 0; at<uint32_t>(p, 0xb8) > 0 && i < at<uint32_t>(p, 0xb8); ++i) {
+        void* u = send_11a_49ad60(at(p, 0xa8 + static_cast<int>(i) * 4));
+        if (u) input_dispatch(at(u, 0xcc), 0x266, z + 0x10, 0);
+    }
+    return at(p, 0xb8);
+}
+RE_HOOK(0x4d2230, c1m7_send_escorts_to_retrieval_zone_4d2230, "53 55 56 68 c0 58 57 00");
+
+// FUNCTION: STTA 0x4de220
+int __cdecl c3m4_find_special_units_4de220(void* p) {
+    bt_log(str_4d(0x5789e4));
+    input_dispatch(global_5b7ec4_get(), 0x12b, 0x4de2b0, reinterpret_cast<int>(p));
+    bt_log(str_4d(0x5789cc), at(p, 0x1b4));
+    bt_log(str_4d(0x5789b4), at(p, 0x1b8));
+    bt_log(str_4d(0x578984), at(p, 0x190));
+    bt_log(str_4d(0x578954), at(p, 0x1b0));
+    bt_log(str_4d(0x578924), at(p, 0x164));
+    c3m4_check_computer_units_4dfe70(p);
+    return send_227_to_object_4df480(p);
+}
+RE_HOOK(0x4de220, c3m4_find_special_units_4de220, "56 68 e4 89 57 00 e8 d5 3b 05 00");
+
+// Rückgabe wie EAX: Ergebnis des letzten Knotensuchens.
+// FUNCTION: STTA 0x4da400
+void* __cdecl c3m3_find_special_units_4da400(void* p) {
+    bt_log(str_4d(0x5779a8));
+    input_dispatch(global_5b7ec4_get(), 0x12b, 0x4da4a0, reinterpret_cast<int>(p));
+    void* r = nullptr;
+    static const uint32_t names[4] = {0x577998, 0x57798c, 0x577980, 0x577970};
+    for (int i = 0; i < 4; ++i) {
+        r = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str_4d(names[i]));
+        if (r) at<uint32_t>(r, 0x20) |= 4;
+    }
+    return r;
+}
+RE_HOOK(0x4da400, c3m3_find_special_units_4da400, "56 68 a8 79 57 00 e8 f5 79 05 00");
+
+// FUNCTION: STTA 0x4df050
+int __cdecl c3m4_resend_consort_to_ramp_4df050(void* p) {
+    bt_log(str_4d(0x578df8));
+    void* u = send_11a_49ad60(at(p, 0x1c4));
+    if (!u) return 0;
+    if (at(u, 0xc4) != 0) {
+        flag7c_bit10_update_49ebc0(at<void*>(u, 0xc4), 0);
+        flag7c_bit8_update_49eb90(at<void*>(u, 0xc4), 0);
+    }
+    input_dispatch(at(u, 0xcc), 0x340, 1, 0);
+    input_dispatch(at(u, 0xcc), 0x31b, 0, 0);
+    const int a = at(p, 0x200);
+    if (a != 0) return input_dispatch(at(u, 0xcc), 0x322, a, at(p, 0x204));
+    const int v = array30_get_43fb10(field8_of_field2c_of_dispatch_43fb00(), 0);
+    return input_dispatch(at(u, 0xcc), 0x322, v, 0);
+}
+RE_HOOK(0x4df050, c3m4_resend_consort_to_ramp_4df050, "56 57 68 f8 8d 57 00 e8 a4 2d 05 00");
+
+// FUNCTION: STTA 0x4de7d0
+void* __cdecl c3m4_find_user_nodes_4de7d0(void* p) {
+    bt_log(str_4d(0x578bb4));
+    static const uint32_t names[5] = {0x578bac, 0x578ba4, 0x578688, 0x578b9c, 0x578b94};
+    for (int i = 0; i < 5; ++i)
+        list_foreach_named_488170(g_node_5d20fc, str_4d(names[i]), 0x4de8c0, reinterpret_cast<int>(p));
+    bt_log(str_4d(0x578b74), at(p, 0x300));
+    bt_log(str_4d(0x578b54), at(p, 0x304));
+    bt_log(str_4d(0x578b34), at(p, 0x308));
+    bt_log(str_4d(0x578b14), at(p, 0x30c));
+    bt_log(str_4d(0x578af4), at(p, 0x310));
+    return c3m4_repair_node_directions_4dfa80(p);
+}
+RE_HOOK(0x4de7d0, c3m4_find_user_nodes_4de7d0, "56 68 b4 8b 57 00 e8 25 36 05 00");
+
+// Mit mode == 1: Eskorte zum Knoten (0x56fc4c) schicken (0x266, Position mit z - 55c3b0), dann jeden Eintrag ab +0x144
+// (Anzahl +0x164) einem Slot-Array zuordnen. Rückgabe wie EAX: mode, bei mode 1 die Anzahl +0x164.
+// FUNCTION: STTA 0x4df590
+int __cdecl c3m4_assign_slots_4df590(void* p, int mode) {
+    if (mode != 1) return mode;
+    void* u = send_11a_49ad60(at(p, 0x140));
+    if (u) {
+        const int n = foreach_result_488110(g_node_5d20fc, 0x56fc4c);
+        int loc[3];
+        loc[0] = at(ptr_4d(n), 0x10);
+        loc[1] = at(ptr_4d(n), 0x14);
+        at<float>(loc, 8) = at<float>(ptr_4d(n), 0x18) - g_float_55c3b0;
+        input_dispatch(at(u, 0xcc), 0x266, static_cast<int>(reinterpret_cast<uintptr_t>(loc)), 0);
+    }
+    for (uint32_t i = 0; at<uint32_t>(p, 0x164) > 0 && i < at<uint32_t>(p, 0x164); ++i) {
+        const int id = at(p, 0x144 + static_cast<int>(i) * 4);
+        void* e = send_11a_49ad60(id);
+        if (!e) continue;
+        const int code = at(e, 0x1c);
+        if (code == 0x74 || code == 0x75) {
+            assign_slot_2bc_4df700(p, id);
+        } else if (is_code_in_set_4dfba0(code) == 1 && at(p, 0x310) != 0) {
+            assign_slot_2e8_4df770(p, id);
+        } else {
+            assign_slot_294_4df690(p, id);
+        }
+    }
+    return at(p, 0x164);
+}
+RE_HOOK(0x4df590, c3m4_assign_slots_4df590, "8b 44 24 08 83 ec 0c 83 f8 01");
+
+// C1M7: Einträge vom Typ 0x18 in der Liste des Besitzers 0x124 (Name "Computer") nahe 0x574c98 bekommen 0x317 mit
+// dem Knoten links oder rechts. Rückgabe wie EAX: Ergebnis des letzten bt_log.
+// FUNCTION: STTA 0x4d34f0
+int __cdecl c1m7_spitters_attack_sigma_4d34f0() {
+    int nl = 0, nr = 0;
+    const int left = foreach_result_488110(g_node_5d20fc, 0x575b4c);
+    const int right = foreach_result_488110(g_node_5d20fc, 0x575b44);
+    const int owner = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);
+    void* head = ptr_4d(owner + 0xc);
+    const float* ref = reinterpret_cast<const float*>(0x574c98);
+    for (void* e = list_first(head); e; e = list_next(head, e)) {
+        if (at(e, 0x1c) != 0x18) continue;
+        const double d = vec3_dist_sq_53c960(ref, &at<float>(e, 0x20));
+        if (d > static_cast<double>(const_55c8b4)) continue;
+        if (at<float>(e, 0x20) > *ref) {
+            ++nr;
+            input_dispatch(at(e, 0xcc), 0x317, right, 0);
+        } else {
+            ++nl;
+            input_dispatch(at(e, 0xcc), 0x317, left, 0);
+        }
+    }
+    bt_log(str_4d(0x575b18), nl);
+    return bt_log(str_4d(0x575aec), nr);
+}
+RE_HOOK(0x4d34f0, c1m7_spitters_attack_sigma_4d34f0, "83 ec 0c a1 fc 20 5d 00 53 55 56");
+
+// FUNCTION: STTA 0x4da6d0
+int __cdecl c3m3_set_retrieval_zones_4da6d0(void* p) {
+    bt_log(str_4d(0x577a10));
+    int local = 0;
+    list_foreach_others_48d950(g_node_5d20fc, ptr_4d(foreach_result_488110(g_node_5d20fc, 0x56ef7c)), 0x4b8230,
+                               reinterpret_cast<int>(&local));
+    at(p, 0x1c8) = local;
+    table_add_entry_4f2a80(local, 1, 0);
+    at<float>(p, 0x8c) = at<float>(ptr_4d(local), 0x10);
+    at<float>(p, 0x90) = at<float>(ptr_4d(local), 0x14);
+    at<float>(p, 0x94) = at<float>(ptr_4d(local), 0x18);
+    local = 0;
+    list_foreach_others_48d950(g_node_5d20fc, ptr_4d(foreach_result_488110(g_node_5d20fc, 0x577a08)), 0x4b8230,
+                               reinterpret_cast<int>(&local));
+    at(p, 0x1cc) = local;
+    table_add_entry_4f2a80(local, 0, 0);
+    table_set_flag80_4f33e0(at(p, 0x1cc));
+    local = 0;
+    list_foreach_others_48d950(g_node_5d20fc, ptr_4d(foreach_result_488110(g_node_5d20fc, 0x577a00)), 0x4b8230,
+                               reinterpret_cast<int>(&local));
+    at(p, 0x1d0) = local;
+    return table_add_entry_4f2a80(local, 0, 0);
+}
+RE_HOOK(0x4da6d0, c3m3_set_retrieval_zones_4da6d0, "51 56 68 10 7a 57 00 e8 24 77 05 00");
+
+// FUNCTION: STTA 0x4d29d0
+int __cdecl c1m7_create_flare_4d29d0(const int* a, const int* b) {
+    return create_flare(a, b, 0x40600000, 0x3da3d70b, 0x57597c, 0x5759c8);
+}
+RE_HOOK(0x4d29d0, c1m7_create_flare_4d29d0, "83 ec 74 53 8b 5c 24 7c 85 db");
+
+// FUNCTION: STTA 0x4d53d0
+int __cdecl c3m1_create_flare_4d53d0(const int* a, const int* b) {
+    return create_flare(a, b, 0x40a00000, 0x3dcccccd, 0x575d6c, 0x575db8);
+}
+RE_HOOK(0x4d53d0, c3m1_create_flare_4d53d0, "83 ec 74 53 8b 5c 24 7c 85 db");
+
+// FUNCTION: STTA 0x4d1c00
+int __cdecl c1m7_enable_sigma5_4d1c00(void* p) {
+    bt_log(str_4d(0x575768));
+    void* u = send_11a_49ad60(at(p, 0x8c));
+    if (u) sigma5_prep(u, 0x574be8);
+    int ret = 0;
+    uint32_t pos = 0x574b28;
+    int off = 0x90;
+    do {
+        u = send_11a_49ad60(at(p, off));
+        ret = u ? sigma5_prep(u, static_cast<int>(pos)) : 0;
+        pos += 0xc;
+        off += 4;
+    } while (pos < 0x574b64);
+    return ret;
+}
+RE_HOOK(0x4d1c00, c1m7_enable_sigma5_4d1c00, "53 56 57 68 68 57 57 00");
+
+// FUNCTION: STTA 0x4d1e10
+int __cdecl c1m7_make_strike_team_non_passive_4d1e10() {
+    bt_log(str_4d(0x575884));
+    strike_team_non_passive(0x1f4, 0x20c, 0x575850);
+    strike_team_non_passive(0x20c, 0x224, 0x57581c);
+    strike_team_non_passive(0x224, 0x23c, 0x5757e8);
+    return strike_team_non_passive(0x23c, 0x248, 0x5757b0);
+}
+RE_HOOK(0x4d1e10, c1m7_make_strike_team_non_passive_4d1e10, "53 56 57 68 84 58 57 00");
+
+// Egg-Cluster-Schaden: jeder Eintrag mit Bit 0x10000 (außer p+0xf0) bekommt 0x219 mit Kraft aus +0x84 und 0x27e (7, 7);
+// der Eintrag, der dem Ergebnis von 0x71d entspricht, nur 0x27e. Rückgabe immer 0.
+// FUNCTION: STTA 0x4db160
+int __cdecl c3m3_knock_terrans_4db160(void* p) {
+    bt_log(str_4d(0x577df0));
+    const int major = input_dispatch(global_5b7f08_get(), 0x71d, 0, 0);
+    void* head = send_11b_49adc0() + 0xc;
+    for (void* e = list_first(head); e; e = list_next(head, e)) {
+        if (!(at<uint32_t>(e, 0x18) & 0x10000)) continue;
+        if (at(e, 0x10) == at(p, 0xf0)) continue;
+        if (at(e, 0x10) == major) {
+            bt_log(str_4d(0x577dc0));
+            input_dispatch(at(e, 0xcc), 0x27e, 7, 7);
+            continue;
+        }
+        float v;
+        if (id_in_set_41f9f0(at(e, 0x1c)) == 1) {
+            v = 30.0f;
+        } else {
+            const double d = static_cast<double>(at<float>(e, 0x84)) - static_cast<double>(g_float_one);
+            if (!(d >= static_cast<double>(g_float_55c3bc)))
+                v = static_cast<float>(d);
+            else
+                v = 30.0f;
+        }
+        bt_log(str_4d(0x577d74), static_cast<double>(v), static_cast<double>(at<float>(e, 0x84)));
+        int w[16] = {0};
+        at<float>(w, 0) = -v;
+        at<uint32_t>(w, 4) = 0xc1200000u;
+        w[12] = -1;
+        input_dispatch(at(e, 0xcc), 0x219, at(e, 0x10), static_cast<int>(reinterpret_cast<uintptr_t>(w)));
+        input_dispatch(at(e, 0xcc), 0x27e, 7, 7);
+    }
+    return 0;
+}
+RE_HOOK(0x4db160, c3m3_knock_terrans_4db160, "55 8b ec 83 e4 f8 83 ec 40");
+
+// ---- Welle 11, Paket 3 (419 bis 580 Byte)
+namespace {
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const fields58_5c_set_538ee0 = re::orig<void* __cdecl(void*, int, int)>(0x538ee0);
+auto* const list_entry_set_flag1_496e90 = re::orig<void* __cdecl(int)>(0x496e90);
+const float& g_float_55c340 = re::global<const float>(0x55c340);
+const float& g_float_55c318 = re::global<const float>(0x55c318);
+const float& g_float_55c418 = re::global<const float>(0x55c418);
+const float& g_float_55c380 = re::global<const float>(0x55c380);
+
+// Trägt obj in die Tabelle ab arr_off ein (Zähler bei cnt_off, höchstens max Einträge), sonst Logzeile.
+void c3m4_table_add(void* ctx, int cnt_off, int arr_off, uint32_t max, uint32_t err, void* obj) {
+    const uint32_t n = at<uint32_t>(ctx, cnt_off);
+    if (n >= max) {
+        bt_log(str_4d(err));
+        return;
+    }
+    at(ctx, arr_off + static_cast<int>(n) * 4) = reinterpret_cast<int>(obj);
+    at<uint32_t>(ctx, cnt_off) = at<uint32_t>(ctx, cnt_off) + 1;
+}
+}  // namespace
+
+// Aufzählungs-Callback (C3M4): sortiert das Objekt nach Name (+0x44) in die Tabellen von ctx ein. Rückgabe immer 1.
+// FUNCTION: STTA 0x4de8c0
+int __cdecl c3m4_collect_by_name_4de8c0(int, void* obj, int, void* ctx) {
+    const char* name = static_cast<const char*>(obj) + 0x44;
+    if (strcmpi_crt(name, str_4d(0x578bac)) == 0) {
+        c3m4_table_add(ctx, 0x300, 0x208, 8, 0x578c8c, obj);
+        return 1;
+    }
+    if (strcmpi_crt(name, str_4d(0x578ba4)) == 0) {
+        c3m4_table_add(ctx, 0x304, 0x228, 10, 0x578c5c, obj);
+        return 1;
+    }
+    if (strcmpi_crt(name, str_4d(0x578688)) == 0) {
+        c3m4_table_add(ctx, 0x308, 0x250, 8, 0x578c2c, obj);
+        return 1;
+    }
+    if (strcmpi_crt(name, str_4d(0x578b9c)) != 0) {
+        if (strcmpi_crt(name, str_4d(0x578b94)) == 0) c3m4_table_add(ctx, 0x310, 0x27c, 6, 0x578bcc, obj);
+        return 1;
+    }
+    c3m4_table_add(ctx, 0x30c, 0x270, 3, 0x578bfc, obj);
+    return 1;
+}
+RE_HOOK(0x4de8c0, c3m4_collect_by_name_4de8c0, "56 8b 74 24 0c 57 68 ac 8b 57 00");
+
+// Sucht in der Liste "Computer" den Eintrag vom Typ 0x22 mit Antwort 2 auf Nachricht 0x34e und legt an seiner Position
+// drei Listeneinträge (über 0x538f00) an. Rückgabe wie EAX (0, wenn nichts gefunden).
+// FUNCTION: STTA 0x4d48f0
+int __cdecl computer_spawn_markers_4d48f0(void* p) {
+    uint8_t* head = reinterpret_cast<uint8_t*>(input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0)) + 0xc;
+    void* e = list_first(head);
+    if (!e) return 0;
+    while (!(at(e, 0x1c) == 0x22 && input_dispatch(at(e, 0xcc), 0x34e, 0, 0) == 2)) {
+        e = list_next(head, e);
+        if (!e) return 0;
+    }
+    int v[7];
+    v[0] = at(e, 0x20);
+    v[1] = at(e, 0x24);
+    v[2] = at(e, 0x28);
+    v[3] = 0;
+    v[4] = 0;
+    v[5] = 0;
+    v[6] = 0x3f800000;
+    list_d0_add_entry_538f00(global_5b7f14_get(), at(p, 0x18c), v, 0x41700000, 0x41700000, 0x3f800000, nullptr,
+                             0x180a88);
+    at<float>(v, 8) = at<float>(v, 8) + g_float_55c380;
+    void* r = list_d0_add_entry_538f00(global_5b7f14_get(), at(p, 0x188), v, 0x41200000, 0x41200000, 0x3f800000,
+                                       nullptr, 0x180a88);
+    at<float>(v, 0) = at<float>(v, 0) + g_float_55c340;
+    at<float>(v, 4) = at<float>(v, 4) - g_float_55c340;
+    list_d0_add_entry_538f00(global_5b7f14_get(), at(p, 0x18c), v, 0x41500000, 0x41500000, 0x3f800000, nullptr,
+                             0x180a88);
+    if (r) fields58_5c_set_538ee0(r, 0x4d4aa0, 0);
+    input_dispatch(at(e, 0xcc), 0x342, 0, 0);
+    return input_dispatch(at(e, 0xcc), 0x344, 0, 0);
+}
+RE_HOOK(0x4d48f0, computer_spawn_markers_4d48f0, "83 ec 1c 53 56 57 6a 00");
+
+// C3M3: weist jedem Eintrag der Tabelle (global_5b8374) einen freien Bug-Hole-Platz zu, erst Student (Positionen ab
+// 0x576528, Slots +0x14c), sonst Retrieval (ab 0x576550, Slots +0x158), je nach Abstand. Rückgabe wie EAX (letztes bt_log).
+// FUNCTION: STTA 0x4dc8b0
+int __cdecl c3m3_assign_bug_holes_4dc8b0(void* p) {
+    uint32_t* t = global_5b8374_addr();
+    int students = 0;
+    int retrievals = 0;
+    if (t && *t != 0) {
+        uint32_t* slot = t + 0xb;
+        for (uint32_t n = 0; n < *t; ++n, slot += 3) {
+            void* o = send_11a_49ad60(static_cast<int>(slot[-1]));
+            if (!o) continue;
+            const float* pos = reinterpret_cast<const float*>(static_cast<uint8_t*>(o) + 0x20);
+            bool done = false;
+            for (int i = 0, a = 0x576528; a < 0x57654c; a += 0xc, ++i) {
+                if (at(p, 0x14c + i * 4) == 0 &&
+                    !(vec3_dist_sq_53c960(pos, reinterpret_cast<const float*>(a)) > g_float_55c318)) {
+                    bt_log(str_4d(0x5780fc), at(o, 0x10));
+                    at(p, 0x14c + i * 4) = at(o, 0x10);
+                    *slot = 5;
+                    input_dispatch(at(o, 0xcc), 0x352, 0x4dcc10, 0);
+                    ++students;
+                    done = true;
+                    break;
+                }
+            }
+            if (done) continue;
+            for (int i = 0, a = 0x576550; a < 0x576574; a += 0xc, ++i) {
+                if (at(p, 0x158 + i * 4) == 0 &&
+                    !(vec3_dist_sq_53c960(pos, reinterpret_cast<const float*>(a)) > g_float_55c318)) {
+                    bt_log(str_4d(0x5780cc), at(o, 0x10));
+                    at(p, 0x158 + i * 4) = at(o, 0x10);
+                    *slot = 5;
+                    input_dispatch(at(o, 0xcc), 0x352, 0x4dcc50, 0);
+                    ++retrievals;
+                    break;
+                }
+            }
+        }
+    }
+    bt_log(str_4d(0x5780a4), students);
+    return bt_log(str_4d(0x57807c), retrievals);
+}
+RE_HOOK(0x4dc8b0, c3m3_assign_bug_holes_4dc8b0, "83 ec 14 e8 e8 4f 01 00 33 c9");
+
+// Legt für das Objekt (+0xc0) an der Position pos einen Listeneintrag über 0x538f00 an, Farbe nach kind (0 bis 8, sonst
+// weiß, vier gleiche RGBA-Werte). Der Eintrag bekommt Callback 0x4d75d0 und &kind als Datenzeiger (+0x58/+0x5c).
+// FUNCTION: STTA 0x4d73c0
+void* __cdecl marker_spawn_color_4d73c0(void* obj, const int* pos, uint32_t kind) {
+    static const uint8_t colors[9][4] = {{0xff, 0x00, 0xff, 0xff}, {0x00, 0x00, 0xff, 0xff}, {0x00, 0xff, 0x00, 0xff},
+                                         {0xff, 0x00, 0x00, 0xff}, {0xff, 0xff, 0x00, 0xff}, {0x2d, 0x2d, 0xeb, 0xff},
+                                         {0xeb, 0x2d, 0x2d, 0xff}, {0xeb, 0x2d, 0xff, 0xff}, {0x2d, 0xeb, 0x2d, 0xff}};
+    int v[7];
+    v[0] = pos[0];
+    v[1] = pos[1];
+    v[2] = pos[2];
+    v[3] = 0;
+    v[4] = 0;
+    v[5] = 0;
+    v[6] = 0x3f800000;
+    uint8_t col[16];
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) col[i * 4 + j] = kind > 8 ? 0xff : colors[kind][j];
+    }
+    void* e = list_d0_add_entry_538f00(global_5b7f14_get(), at(obj, 0xc0), v, 0x3f800000, 0x3f800000, 0x3f800000,
+                                       reinterpret_cast<const int*>(col), 0x8ac8);
+    return fields58_5c_set_538ee0(e, 0x4d75d0, reinterpret_cast<int>(&kind));
+}
+RE_HOOK(0x4d73c0, marker_spawn_color_4d73c0, "83 ec 2c 8b 44 24 34 56");
+
+// C3M4: nimmt den ersten Eintrag aus der Tabelle +0x1c8 (4 Plätze) als Sieger-Consort nach +0x1c4 und schickt ihn mit
+// einer Reihe von Nachrichten zur Rampe, Werte +0x90/+0x84/+0x88 aus der Tabelle von send_122 (Stride 0x9c).
+// Rückgabe wie EAX (0, wenn kein Consort oder Objekt fehlt, sonst Ergebnis der letzten Nachricht).
+// FUNCTION: STTA 0x4dee50
+int __cdecl c3m4_send_victor_consort_4dee50(void* p) {
+    at(p, 0x1c4) = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (at(p, 0x1c8 + i * 4) != 0) {
+            bt_log(str_4d(0x578dd4));
+            at(p, 0x1c4) = at(p, 0x1c8 + i * 4);
+            at(p, 0x1c8 + i * 4) = 0;
+            at(p, 0x1bc) = 0;
+            break;
+        }
+    }
+    if (at(p, 0x1c4) == 0) return 0;
+    bt_log(str_4d(0x578db8));
+    at<uint32_t>(p, 0) |= 0x2000;
+    void* o = send_11a_49ad60(at(p, 0x1c4));
+    if (!o) return 0;
+    at(o, 0xbc) = 0x40a00000;
+    input_dispatch(at(o, 0xc8), 0x20, 5, 0);
+    if (at(o, 0xc4)) {
+        flag7c_bit10_update_49ebc0(at<void*>(o, 0xc4), 0);
+        flag7c_bit8_update_49eb90(at<void*>(o, 0xc4), 0);
+    }
+    input_dispatch(at(o, 0xcc), 0x340, 1, 0);
+    input_dispatch(at(o, 0xcc), 0x332, 0, 0);
+    input_dispatch(at(o, 0xcc), 0x32a, 1, 0);
+    uint8_t* g = send_122_49ab00();
+    at<float>(o, 0x90) = at<float>(at<uint8_t*>(g, 0xa0), 0x50 + at(o, 0x1c) * 0x9c) * g_float_55c418;
+    at<float>(at<void*>(o, 0xc4), 0x44) = at<float>(at<void*>(o, 0xc4), 0x44) * g_float_55c418;
+    g = send_122_49ab00();
+    at<float>(o, 0x84) = at<float>(at<uint8_t*>(g, 0xa0), 0x44 + at(o, 0x1c) * 0x9c) * g_float_55c340;
+    g = send_122_49ab00();
+    at<float>(o, 0x88) = at<float>(at<uint8_t*>(g, 0xa0), 0x48 + at(o, 0x1c) * 0x9c) * x7_const_55c308;
+    input_dispatch(at(o, 0xcc), 0x326, 0x4df2f0, 0);
+    input_dispatch(at(o, 0xcc), 0x327, 1, 0);
+    const int a = array30_get_43fb10(field8_of_field2c_of_dispatch_43fb00(), 0);
+    return input_dispatch(at(o, 0xcc), 0x322, a, 0);
+}
+RE_HOOK(0x4dee50, c3m4_send_victor_consort_4dee50, "56 8b 74 24 08 57 33 ff");
+
+// Aufzählungs-Callback (C3M4, Nachricht 0x12b aus c3m4_find_special_units_4de220): verteilt Objekte nach Typ (+0x1c)
+// und Flag 0x10000 (+0x18) auf Zähler und Listen von ctx. Rückgabe immer 1.
+// FUNCTION: STTA 0x4de2b0
+int __cdecl c3m4_find_special_units_cb_4de2b0(void* obj, void* ctx) {
+    const int type = at(obj, 0x1c);
+    if (!(at<uint32_t>(obj, 0x18) & 0x10000)) {
+        if (type == 0x15) {
+            at(ctx, 0x1b4) = at(ctx, 0x1b4) + 1;
+            return 1;
+        }
+        if (type == 0x12) {
+            at(obj, 0xbc) = 0;
+            input_dispatch(at(obj, 0xc8), 0x20, 0, 0);
+            input_dispatch(at(obj, 0xcc), 0x32a, 1, 0);
+            at(ctx, 0x1b8) += 1;
+            c3m4_check_computer_units_4dfe70(ctx);
+            return 1;
+        }
+        if (type == 0x22) input_dispatch(at(obj, 0xcc), 0x352, 0x4df370, 0);
+        return 1;
+    }
+    if (type == 0x84) {
+        bt_log(str_4d(0x578a44));
+        const int id = at(obj, 0x10);
+        at(ctx, 0x140) = id;
+        list_entry_set_flag1_496e90(id);
+    } else {
+        const char* name = static_cast<const char*>(obj) + 0x100;
+        if (strcmpi_crt(name, str_4d(0x578a3c)) == 0) {
+            if (at<uint32_t>(ctx, 0x164) >= 8) bt_log(str_4d(0x578a08));
+            at(ctx, 0x144 + at(ctx, 0x164) * 4) = at(obj, 0x10);
+            at(ctx, 0x164) = at(ctx, 0x164) + 1;
+            if (at(obj, 0x1c) == 0x74 || at(obj, 0x1c) == 0x75) {
+                list_entry_set_flag1_496e90(at(obj, 0x10));
+                c3m4_push_list_194_4dfa00(ctx, at(obj, 0x10));
+            } else {
+                c3m4_push_list_16c_4dfa40(ctx, at(obj, 0x10));
+            }
+        } else {
+            if (strcmpi_crt(name, str_4d(0x578a00)) != 0) return 1;
+            if (at(obj, 0x1c) != 0x74 && at(obj, 0x1c) != 0x75)
+                c3m4_push_list_16c_4dfa40(ctx, at(obj, 0x10));
+            else
+                c3m4_push_list_194_4dfa00(ctx, at(obj, 0x10));
+            return 1;
+        }
+    }
+    input_dispatch(at(obj, 0xcc), 0x225, 1, 0);
+    input_dispatch(at(obj, 0xcc), 0x41c, 0xc0000, 0);
+    input_dispatch(at(obj, 0xcc), 0x228, 0, 0);
+    input_dispatch(at(obj, 0xcc), 0x423, 1, 0);
+    input_dispatch(at(obj, 0xcc), 0x226, 1, 0);
+    return 1;
+}
+RE_HOOK(0x4de2b0, c3m4_find_special_units_cb_4de2b0, "56 8b 74 24 08 57");
+
+// C3M3 "Destroy PowerStation": setzt Bit 4 in +0x20 der 18 Kraftwerk-Knoten (per Name), löscht Bit 0x40 in +0xc des
+// Objekts p+0x168 und Bit 4 beim Knoten "Eggfall01", dann Einrichtung der Hand. Rückgabe wie EAX (Knoten oder 0).
+// FUNCTION: STTA 0x4daec0
+void* __cdecl c3m3_destroy_power_station_4daec0(void* p) {
+    static const uint32_t names[18] = {0x577ce8, 0x577cd4, 0x577cc4, 0x577cb4, 0x577ca4, 0x577c94,
+                                       0x577c84, 0x577c74, 0x577c64, 0x577c54, 0x577c44, 0x577c34,
+                                       0x577c24, 0x577c14, 0x577c04, 0x577bf4, 0x577be4, 0x577bd8};
+    bt_log(str_4d(0x577cf8));
+    for (int i = 0; i < 18; ++i) {
+        void* n = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str_4d(names[i]));
+        if (n) at<uint32_t>(n, 0x20) |= 4;
+    }
+    if (at(p, 0x168)) at<uint32_t>(at<void*>(p, 0x168), 0xc) &= 0xffffffbfu;
+    void* n = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str_4d(0x57798c));
+    if (n) at<uint32_t>(n, 0x20) &= 0xfffffffbu;
+    return c3m3_hand_node_setup_4db680(p);
+}
+RE_HOOK(0x4daec0, c3m3_destroy_power_station_4daec0, "56 68 f8 7c 57 00 e8 35 6f 05 00");
+
+// Zeichnet ein Viereck (vier Eckpunkte à 0x1c Byte) um die Projektion der Position von Objekt +0xf4 auf den Bildschirm,
+// zum Knoten +0x1d8 bzw. +0x1dc (je nach +0x204); Ausgabe über Slot +0xd4 der Tabelle bei g+0x50->+0x74->+8.
+// x87 bitgleich (Zwischenwerte bleiben auf dem FPU-Stapel), darum Assembler mit den Originalbefehlen.
+// FUNCTION: STTA 0x4dc2f0
+__declspec(naked) void __cdecl draw_quad_at_object_4dc2f0(void*) {
+    __asm {
+        sub esp, 0xa4
+        push ebx
+        push esi
+        mov esi, [esp + 0xb0]
+        push edi
+        mov eax, [esi + 0xf4]
+        push eax
+        mov eax, 0x49ad60
+        call eax
+        add esp, 4
+        test eax, eax
+        jz Lend
+        cmp dword ptr [esi + 0x204], 1
+        jnz L1
+        mov esi, [esi + 0x1d8]
+        jmp L2
+    L1:
+        mov esi, [esi + 0x1dc]
+    L2:
+        test esi, esi
+        jz Lend
+        add eax, 0x20
+        mov ecx, [eax]
+        mov [esp + 0x18], ecx
+        mov edx, [eax + 4]
+        mov [esp + 0x1c], edx
+        mov eax, [eax + 8]
+        mov [esp + 0x20], eax
+        fld dword ptr [esp + 0x20]
+        fadd dword ptr ds:[0x55c3ec]
+        fstp dword ptr [esp + 0x20]
+        mov eax, 0x4f0000
+        call eax
+        mov edi, eax
+        push 0x5cee40
+        mov [esp + 0x40], edi
+        mov ecx, [edi + 0x54]
+        mov ebx, [ecx + 8]
+        mov eax, 0x53c8f0
+        call eax
+        lea edx, [esp + 0x28]
+        lea ecx, [esp + 0x1c]
+        push edx
+        push ecx
+        push eax
+        mov eax, 0x53c760
+        call eax
+        fld dword ptr [ebx + 0x14]
+        fchs
+        fcomp dword ptr [esp + 0x3c]
+        add esp, 0x10
+        fnstsw ax
+        test ah, 0x41
+        jnz Lend
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr [ebx + 0x14]
+        mov eax, [edi + 0x50]
+        push ebp
+        fchs
+        fld st(0)
+        fmul dword ptr [eax + 0x18]
+        fstp dword ptr [esp + 0x18]
+        fmul dword ptr [eax + 0x1c]
+        fld dword ptr [esp + 0x28]
+        fdiv dword ptr [esp + 0x18]
+        mov eax, 0x54dd50
+        call eax
+        mov [esp + 0x10], eax
+        fild dword ptr [esp + 0x10]
+        fmul dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x2c]
+        fdiv st(0), st(1)
+        mov eax, 0x54dd50
+        call eax
+        mov [esp + 0x10], eax
+        mov edx, [esp + 0x30]
+        fild dword ptr [esp + 0x10]
+        mov [esp + 0x3c], edx
+        lea eax, [esp + 0x48]
+        mov edx, 4
+        mov cl, 0xff
+        fmul st(0), st(1)
+        fstp dword ptr [esp + 0x38]
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr ds:[0x55c568]
+        mov edi, [esp + 0x38]
+        fstp dword ptr [esp + 0x10]
+        fmul dword ptr ds:[0x55c3f0]
+    Lloop:
+        mov ebp, [esp + 0x34]
+        lea ebx, [eax + 4]
+        add eax, 0x1c
+        dec edx
+        mov [ebx], ebp
+        mov ebp, [esp + 0x3c]
+        mov [ebx + 4], edi
+        mov [ebx + 8], ebp
+        mov byte ptr [eax - 0x1c], cl
+        mov byte ptr [eax - 0x1b], cl
+        mov byte ptr [eax - 0x1a], cl
+        mov byte ptr [eax - 0x19], cl
+        jnz Lloop
+        fld dword ptr [esp + 0x4c]
+        fsub dword ptr [esp + 0x10]
+        push -1
+        push 0
+        fstp dword ptr [esp + 0x54]
+        fld dword ptr [esp + 0x58]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0x58]
+        fld dword ptr [esp + 0x70]
+        fsub dword ptr [esp + 0x18]
+        mov eax, [esi + 0x10]
+        mov [esp + 0x60], eax
+        mov ecx, [esi + 0x14]
+        mov [esp + 0x64], ecx
+        mov ecx, [esp + 0x48]
+        fstp dword ptr [esp + 0x70]
+        fld dword ptr [esp + 0x74]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x74]
+        mov edx, [esi + 0x10]
+        mov [esp + 0x7c], edx
+        fld dword ptr [esi + 0x14]
+        fadd dword ptr [esi + 0x2c]
+        fstp dword ptr [esp + 0x80]
+        fld dword ptr [esp + 0x8c]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x8c]
+        fld dword ptr [esp + 0x90]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x90]
+        fld dword ptr [esi + 0x28]
+        fadd dword ptr [esi + 0x10]
+        fstp dword ptr [esp + 0x98]
+        fld dword ptr [esi + 0x14]
+        fadd dword ptr [esi + 0x2c]
+        fstp dword ptr [esp + 0x9c]
+        fld dword ptr [esp + 0xa8]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0xa8]
+        fld dword ptr [esp + 0xac]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0xac]
+        fstp st(0)
+        fld dword ptr [esi + 0x28]
+        fadd dword ptr [esi + 0x10]
+        fstp dword ptr [esp + 0xb4]
+        mov eax, [esi + 0x14]
+        mov [esp + 0xb8], eax
+        mov eax, [ecx + 0x50]
+        mov edx, [eax + 0x74]
+        mov ecx, [edx + 8]
+        mov edx, [esi + 8]
+        push edx
+        push 1
+        lea edx, [esp + 0x54]
+        push 4
+        push edx
+        push eax
+        call dword ptr [ecx + 0xd4]
+        add esp, 0x1c
+        pop ebp
+    Lend:
+        pop edi
+        pop esi
+        pop ebx
+        add esp, 0xa4
+        ret
+    }
+}
+RE_HOOK(0x4dc2f0, draw_quad_at_object_4dc2f0, "81 ec a4 00 00 00 53 56");

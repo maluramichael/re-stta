@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -1621,3 +1622,661 @@ int __cdecl box_sphere_test_549de0(const float* b) {
     return !((d2 - proj * proj) >= r) ? 1 : 0;
 }
 RE_HOOK(0x549de0, box_sphere_test_549de0, "83 ec 10 8b 44 24 14 d9 00 d8 40 0c");
+
+// ---- Welle 10, Paket 9
+namespace {
+auto* const anim_release_spw_block_5346b0 = re::orig<int __cdecl(int)>(0x5346b0);
+const float& g_float_one = re::global<const float>(0x55c30c);  // 1.0
+uint32_t& g_dim_862794 = re::global<uint32_t>(0x862794);
+uint32_t& g_dim_862798 = re::global<uint32_t>(0x862798);
+void*& g_tails_5d2240 = re::global<void*>(0x5d2240);  // Feld ab 0x5d2240, Index g_index_5c7dd0
+}  // namespace
+
+// Gibt eine Art der Tabelle g_spw_types frei (Index 700 und nicht belegte oder noch benutzte Arten ausgenommen). Rückgabe wie
+// im Original das, was zuletzt in EAX stand: g_spw_types, Feld +0x54 oder das Ergebnis von anim_release_spw_block.
+// FUNCTION: STTA 0x546f10
+int __cdecl spw_type_release_546f10(int idx) {
+    uint8_t* tbl = g_spw_types;
+    uint8_t* p = tbl + idx * 0x60;
+    if (idx == 700 || !(at<uint8_t>(p, 0x38) & 1)) return reinterpret_cast<int>(tbl);
+    const uint32_t f54 = at<uint32_t>(p, 0x54);
+    if (f54 != 0) return static_cast<int>(f54);
+    if (at<int>(p, 0x30) != 0) return anim_release_spw_block_5346b0(idx);
+    spw_type_free_tables_548910(idx);
+    if (at<int>(p, 0x28) != 0) {
+        if (at<uint32_t>(p, 0x20) != 0) {
+            uint32_t i = 0;
+            do {
+                spw_entry_release_548550(idx, static_cast<int>(i));
+                i++;
+            } while (i < at<uint32_t>(p, 0x20));
+        }
+        heap_free(at<void*>(p, 0x28));
+        at<int>(p, 0x28) = 0;
+    }
+    at<int>(p, 0x20) = 0;
+    at<int>(p, 0x1c) = 0;
+    if (at<void*>(p, 0x40)) {
+        heap_free(at<void*>(p, 0x40));
+        at<int>(p, 0x40) = 0;
+    }
+    at<uint32_t>(g_spw_types, idx * 0x60 + 0x38) &= ~1u;
+    return reinterpret_cast<int>(g_spw_types);
+}
+RE_HOOK(0x546f10, spw_type_release_546f10, "a1 24 9d 86 00 53 8b 5c 24 08");
+
+// Kleinster und größter Wert (Float +4 je 16-Byte-Element der Tabelle +0x1dcc) im 4x4-Block ab Zeile node+8 (Zeilenbreite
+// +0x1d9c) und, je nach Bit 2 und 4 in node+0x44, den Zusatzzeilen. Ergebnis nach node+0x5c (Maximum) und node+0x60 (Minimum).
+// FUNCTION: STTA 0x543e20
+void __cdecl grid_min_max_543e20(uint8_t* ctx, uint8_t* node) {
+    float mn = 1e10f;
+    float mx = -1e10f;
+    auto upd = [&](float v) {
+        if (!(v >= mn)) mn = v;
+        if (v > mx) mx = v;
+    };
+    uint8_t* base = at<uint8_t*>(ctx, 0x1dcc);
+    const int w = at<int>(ctx, 0x1d9c);
+    int r = at<int>(node, 8);
+    for (int k = 0; k < 4; k++) {
+        uint8_t* p = base + r * 16 + 4;
+        for (int j = 0; j < 4; j++) {
+            upd(at<float>(p, 0));
+            p += 16;
+        }
+        r += w;
+    }
+    const uint32_t flags = at<uint32_t>(node, 0x44);
+    if (flags & 2) {
+        uint8_t* p = base + (r + 1) * 16 + 4;
+        for (int j = 0; j < 3; j++) {
+            upd(at<float>(p, 0));
+            p += 16;
+        }
+    }
+    if (flags & 4) {
+        uint8_t* p = base + (w + at<int>(node, 8) + 4) * 16 + 4;
+        for (int j = 0; j < 3; j++) {
+            upd(at<float>(p, 0));
+            p += w * 16;
+        }
+    }
+    at<float>(node, 0x5c) = mx;
+    at<float>(node, 0x60) = mn;
+}
+RE_HOOK(0x543e20, grid_min_max_543e20, "83 ec 10 8b 44 24 18");
+
+// Siebt die Knoten der Liste g_ctx_5c725c+0xf0 (Anzahl g_counts_5d2580[g_index], Ende g_tails_5d2240[g_index]): Knoten mit
+// Maske in m = mask & a[0], deren Kugel (Radius a[6] + Knoten+0x70) den Punkt a+0xc nicht erreicht, gehen ans Listenende
+// (list_push_back). Gibt die Masken der gebliebenen Knoten (und m) zurück, ein Eintrag je Aufruf (g_index + 1).
+// FUNCTION: STTA 0x54b8d0
+uint32_t __cdecl prune_nodes_outside_sphere_54b8d0(uint8_t* a, uint32_t mask) {
+    int cnt = (&g_counts_5d2580)[g_index_5c7dd0];
+    const uint32_t m = mask & at<uint32_t>(a, 0);
+    if (cnt == 0 || m == 0) {
+        g_index_5c7dd0 += 1;
+        (&g_counts_5d2580)[g_index_5c7dd0] = 0;
+        return m;
+    }
+    void* tail = (&g_tails_5d2240)[g_index_5c7dd0];
+    const float r1 = at<float>(a, 0x18);
+    uint32_t hit = 0;
+    g_index_5c7dd0 += 1;
+    uint8_t* node = static_cast<uint8_t*>(list_first(g_ctx_5c725c + 0xf0));
+    int live = cnt;
+    for (int k = cnt; k != 0; --k) {
+        const float r2 = static_cast<float>(static_cast<double>(r1) + static_cast<double>(at<float>(node, 0x70)));
+        uint8_t* next = static_cast<uint8_t*>(list_next(g_ctx_5c725c + 0xf0, node));
+        const uint32_t f = at<uint32_t>(node, 0x18);
+        if (m & f) {
+            const double dx = static_cast<double>(at<float>(node, 0x28)) - static_cast<double>(at<float>(a, 0xc));
+            const double dy = static_cast<double>(at<float>(node, 0x2c)) - static_cast<double>(at<float>(a, 0x10));
+            const double dz = static_cast<double>(at<float>(node, 0x30)) - static_cast<double>(at<float>(a, 0x14));
+            const double sum = (dz * dz + dy * dy) + dx * dx;
+            const double lim = static_cast<double>(r2) * static_cast<double>(r2);
+            if (lim >= sum) {
+                hit |= f;
+            } else {
+                list_remove(node);
+                list_push_back(tail, node);
+                live--;
+                tail = node;
+            }
+        }
+        node = next;
+    }
+    (&g_counts_5d2580)[g_index_5c7dd0] = live;
+    (&g_tails_5d2240)[g_index_5c7dd0] = tail;
+    return m & hit;
+}
+RE_HOOK(0x54b8d0, prune_nodes_outside_sphere_54b8d0, "8b 4c 24 04 a1 d0 7d 5c 00 83 ec 10");
+
+// Halbiert ein Raster aus *pw mal *ph Elementen (je 0x20 Byte, ab data): je 2x2 Elemente ein Knoten (0x20 Byte, aus
+// pool_alloc_zeroed), der in +0x14, +0x10, +0x18, +0x1c den Zeiger auf das Element der Ecke hält; range_narrow und neighbor_sum
+// je Element. *pw und *ph werden auf die halbe (aufgerundete) Größe gesetzt, Rückgabe ist der Knotenblock.
+// FUNCTION: STTA 0x543a70
+void* __cdecl grid_downsample_543a70(int ctx, uint32_t* pw, uint32_t* ph, uint8_t* data) {
+    const uint32_t w = *pw;
+    const uint32_t h = *ph;
+    const uint32_t nw = (w + 1) >> 1;
+    const uint32_t nh = (h + 1) >> 1;
+    uint8_t* pool = static_cast<uint8_t*>(pool_alloc_zeroed_543460(nw * nh));
+    for (uint32_t y = 0; y < h; y++) {
+        uint8_t* v = data;
+        for (uint32_t x = 0; x < w; x++, v += 0x20) {
+            uint8_t* node = pool + ((x >> 1) + (y >> 1) * nw) * 0x20;
+            switch (2 * (y & 1) + (x & 1)) {
+            case 0: at<uint8_t*>(node, 0x14) = v; break;
+            case 1: at<uint8_t*>(node, 0x10) = v; break;
+            case 2: at<uint8_t*>(node, 0x18) = v; break;
+            default: at<uint8_t*>(node, 0x1c) = v; break;
+            }
+            range_narrow_543740(reinterpret_cast<float*>(node), reinterpret_cast<const float*>(v));
+            neighbor_sum_543680(ctx, node);
+        }
+        data += w * 0x20;
+    }
+    *pw = nw;
+    *ph = nh;
+    return pool;
+}
+RE_HOOK(0x543a70, grid_downsample_543a70, "83 ec 20 8b 4c 24 2c 8b 44 24 28");
+
+// Sucht zu den Koordinaten uv (Float, mindestens g_volume_min, höchstens Grenze 0x862794/0x862798 mal Skala +0x1db0) die Zelle
+// im Raster (Zeilenbreite +0x1d9c, Skala +0x1dac) und wählt je nach Lage im Quadrat eines der beiden Dreiecke (24 Byte je
+// Zelle, Hälfte +0 oder +0xc). Kopiert dessen 3 Werte nach out, 1 bei Treffer, sonst 0.
+// FUNCTION: STTA 0x543f60
+int __cdecl grid_tri_vec3_543f60(uint8_t* p1, float* uv, uint32_t* out) {
+    uint8_t* ctx = at<uint8_t*>(p1, 0xe0);
+    if (!(uv[0] >= g_volume_min)) return 0;
+    if (!(uv[1] >= g_volume_min)) return 0;
+    const double lim = static_cast<double>(at<float>(ctx, 0x1db0));
+    if (!(static_cast<double>(g_dim_862794) * lim >= static_cast<double>(uv[0]))) return 0;
+    if (!(static_cast<double>(g_dim_862798) * lim >= static_cast<double>(uv[1]))) return 0;
+    const double s = static_cast<double>(at<float>(ctx, 0x1dac));
+    const double a = s * static_cast<double>(uv[0]);
+    const float bf = static_cast<float>(s * static_cast<double>(uv[1]));
+    const int x = static_cast<int>(a);
+    const int y = static_cast<int>(bf);
+    const int idx = (at<int>(ctx, 0x1d9c) - 1) * y + x;
+    const double fx = a - static_cast<double>(x);
+    const double fy = static_cast<double>(bf) - static_cast<double>(static_cast<uint32_t>(y));
+    uint8_t* cell = at<uint8_t*>(ctx, 0x1dd0) + idx * 0x18;
+    bool first;
+    if ((x ^ y) & 1) first = fy >= static_cast<double>(g_float_one) - fx;
+    else first = fy >= fx;
+    const uint32_t* src = reinterpret_cast<const uint32_t*>(first ? cell : cell + 0xc);
+    out[0] = src[0];
+    out[1] = src[1];
+    out[2] = src[2];
+    return 1;
+}
+RE_HOOK(0x543f60, grid_tri_vec3_543f60, "8b 4c 24 08 8b 44 24 04 83 ec 08");
+
+// ---- Welle 11, Paket 7 (0x540000 bis 0x54ffff) ----
+namespace {
+auto* const heap_alloc_zero = re::orig<void* __cdecl(void*, int)>(0x5323e0);
+void*& g_event_heap = re::global<void*>(0x869d30);
+auto* const list_is_empty = re::orig<int __cdecl(void*)>(0x53c1a0);
+auto* const list_last = re::orig<void* __cdecl(void*)>(0x53c160);
+auto* const euler_xz_to_quat_53d0e0 = re::orig<void __cdecl(const float*, float*)>(0x53d0e0);
+auto* const quat_mul_53cef0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53cef0);
+auto* const tqs_stack_push_53d780 = re::orig<float* __cdecl(int*, const float*)>(0x53d780);
+auto* const tqs_stack_pop_53d750 = re::orig<int __cdecl(int*)>(0x53d750);
+auto* const pack_floats_to_rgba_53c640 = re::orig<int __cdecl(const float*, uint32_t*)>(0x53c640);
+const float& g_float_55ca14 = re::global<const float>(0x55ca14);
+const float& g_float_55ca10 = re::global<const float>(0x55ca10);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& g_float_55c418 = re::global<const float>(0x55c418);
+const float& g_float_55c9c8 = re::global<const float>(0x55c9c8);
+const float& g_volume_scale = re::global<const float>(0x55c314);
+uint32_t (&g_matrix_8628a0)[16] = re::global<uint32_t[16]>(0x8628a0);
+uint32_t (&g_matrix_5d28c0)[16] = re::global<uint32_t[16]>(0x5d28c0);
+float& g_offset_862850 = re::global<float>(0x862850);
+float& g_offset_862854 = re::global<float>(0x862854);
+uint32_t& g_ctx_5c7aa0 = re::global<uint32_t>(0x5c7aa0);
+uint8_t*& g_ctx_5c6f38 = re::global<uint8_t*>(0x5c6f38);
+uint8_t*& g_ctx_5c4f48 = re::global<uint8_t*>(0x5c4f48);
+int& g_flag_5ad10c = re::global<int>(0x5ad10c);
+uint32_t& g_data_5c69ec = re::global<uint32_t>(0x5c69ec);
+uint8_t& g_data_5c69f0 = re::global<uint8_t>(0x5c69f0);
+uint32_t& g_data_5be674 = re::global<uint32_t>(0x5be674);
+uint32_t& g_index_5c0110 = re::global<uint32_t>(0x5c0110);
+uint32_t& g_limit_5c6b8c = re::global<uint32_t>(0x5c6b8c);
+}  // namespace
+
+// Gibt alle belegten Arten der Tabelle g_spw_types frei (Index 698 und 700 ausgenommen) und löscht ihr Bit 0 in +0x38.
+// Rückgabe wie im Original: g_spw_types.
+// FUNCTION: STTA 0x546fc0
+int __cdecl spw_types_release_all_546fc0() {
+    uint32_t i = 0;
+    for (uint32_t off = 0; off < 0x10680; off += 0x60, ++i) {
+        if (!(at<uint8_t>(g_spw_types, off + 0x38) & 1)) continue;
+        if (off == 0x10620 || off == 0x105c0) continue;
+        spw_type_release_546f10(static_cast<int>(i));
+        at<uint32_t>(g_spw_types, off + 0x38) &= ~1u;
+    }
+    return reinterpret_cast<int>(g_spw_types);
+}
+RE_HOOK(0x546fc0, spw_types_release_all_546fc0, "56 57 33 ff 33 f6 a1 24 9d 86 00 f6");
+
+// Knoten (0x28 Byte) mit der Kugel (Mittelpunkt +0xc, Radius +0x18), die die beiden Kugeln a und b umschließt; trägt
+// sich in +0x1c von a und b ein. Gibt den Knoten zurück, 0 bei fehlendem Speicher.
+// FUNCTION: STTA 0x54a520
+uint8_t* __cdecl bounding_sphere_merge_54a520(void* heap, uint8_t* a, uint8_t* b) {
+    uint8_t* n = static_cast<uint8_t*>(heap_alloc_zero(heap, 0x28));
+    if (!n) return nullptr;
+    const float ra = at<float>(a, 0x18);
+    const float rb = at<float>(b, 0x18);
+    const float dx = static_cast<float>(static_cast<double>(at<float>(b, 0xc)) - at<float>(a, 0xc));
+    const float dy = static_cast<float>(static_cast<double>(at<float>(b, 0x10)) - at<float>(a, 0x10));
+    const double dzd = static_cast<double>(at<float>(b, 0x14)) - at<float>(a, 0x14);
+    const float dzf = static_cast<float>(dzd);
+    const float d = static_cast<float>(
+        std::sqrt(dzd * dzf + static_cast<double>(dy) * dy + static_cast<double>(dx) * dx));
+    const double D = d;
+    enum { General, CopyA, CopyB } mode;
+    if (ra >= rb) {
+        if (static_cast<double>(ra) - rb > D) mode = CopyA;
+        else if (!(D < g_volume_min) && !(D > g_volume_min)) mode = CopyA;
+        else mode = General;
+    } else {
+        if (!(static_cast<double>(rb) - ra > D)) mode = General;
+        else mode = CopyB;
+    }
+    at<int>(n, 8) = 0;
+    if (mode == General) {
+        const double t = (static_cast<double>(rb) - ra) / D;
+        const float x1 = static_cast<float>((static_cast<double>(at<float>(b, 0xc)) + at<float>(a, 0xc)) + t * dx);
+        const float y1 = static_cast<float>((static_cast<double>(at<float>(a, 0x10)) + at<float>(b, 0x10)) + t * dy);
+        const double z1 = t * dzf + (static_cast<double>(at<float>(a, 0x14)) + at<float>(b, 0x14));
+        at<float>(n, 0xc) = static_cast<float>(static_cast<double>(x1) * x7_const_55c308);
+        at<float>(n, 0x10) = static_cast<float>(static_cast<double>(y1) * x7_const_55c308);
+        at<float>(n, 0x14) = static_cast<float>(z1 * x7_const_55c308);
+        at<float>(n, 0x18) = static_cast<float>(((D + rb) + ra) * x7_const_55c308);
+    } else {
+        uint8_t* s = (mode == CopyA) ? a : b;
+        at<uint32_t>(n, 0xc) = at<uint32_t>(s, 0xc);
+        at<uint32_t>(n, 0x10) = at<uint32_t>(s, 0x10);
+        at<uint32_t>(n, 0x14) = at<uint32_t>(s, 0x14);
+        at<uint32_t>(n, 0x18) = at<uint32_t>(s, 0x18);
+    }
+    at<int>(n, 0x1c) = 0;
+    at<void*>(n, 0x20) = a;
+    at<void*>(n, 0x24) = b;
+    at<void*>(a, 0x1c) = n;
+    at<void*>(b, 0x1c) = n;
+    return n;
+}
+RE_HOOK(0x54a520, bounding_sphere_merge_54a520, "8b 44 24 04 83 ec 0c 53 56 57 6a 28");
+
+// Legt einen Ereigniseintrag (0x24 Byte, Schlüssel key bei +8) an und fügt ihn in die nach key sortierte Liste idx der Tabelle
+// obj+0xd4 ein; pflegt dabei den Zeiger obj+0xd8[idx] (Schwelle obj+0xe0[idx*5+2]). Gibt 1 zurück, 0 bei fehlendem Speicher.
+// FUNCTION: STTA 0x541fc0
+int __cdecl event_insert_sorted_541fc0(uint8_t* obj, float key, uint32_t a, int idx, uint32_t b, const uint32_t* src) {
+    uint8_t* n = static_cast<uint8_t*>(heap_alloc(g_event_heap, 0x24));
+    if (!n) return 0;
+    at<uint32_t>(n, 0x18) = b;
+    at<float>(n, 8) = key;
+    at<uint32_t>(n, 0xc) = a;
+    at<uint8_t*>(n, 0x10) = obj;
+    at<int>(n, 0x14) = idx;
+    at<uint32_t>(n, 0x1c) = src[0];
+    at<uint32_t>(n, 0x20) = src[1];
+    uint8_t* list = at<uint8_t*>(obj, 0xd4) + idx * 8;
+    void* c = list_first(list);
+    while (c) {
+        if (at<float>(c, 8) > key) {
+            void** tbl = at<void**>(obj, 0xd8);
+            if (c == tbl[idx]) {
+                const float* arr = at<float*>(obj, 0xe0);
+                if (!(arr[idx * 5 + 2] >= key)) tbl[idx] = n;
+            }
+            list_push_back(c, n);
+            return 1;
+        }
+        c = list_next(list, c);
+    }
+    void** tbl = at<void**>(obj, 0xd8);
+    if (!list_is_empty(list)) {
+        void* f = list_first(list);
+        if (tbl[idx] == f) {
+            void* l = list_last(list);
+            const float e = at<float*>(obj, 0xe0)[idx * 5 + 2];
+            if (!(at<float>(l, 8) > e) && !(e >= key)) tbl[idx] = n;
+        }
+    } else {
+        tbl[idx] = n;
+    }
+    list_push_back(list, n);
+    return 1;
+}
+RE_HOOK(0x541fc0, event_insert_sorted_541fc0, "a1 30 9d 86 00 53 55 56 57 6a 24 50");
+
+// Zeichnet für jeden Block des Eintrags (obj+0xb4)->+0x64 + obj+0xb8 * 0x38 die Dreiecke: Eckpunkte (0x1c Byte, Position über
+// obj+0x2c und die Matrix 0x5d28c0 umgerechnet) bauen und an die Funktion +0xd4 der Tabelle 0x5c6f38 übergeben.
+// Rückgabe wie im Original die Zahl der Blöcke (0 ohne Objekt).
+// FUNCTION: STTA 0x54b020
+uint32_t __cdecl object_draw_batches_54b020(uint8_t* obj, uint32_t arg) {
+    if (!obj) return 0;
+    memcpy(g_matrix_5d28c0, g_matrix_8628a0, sizeof(g_matrix_5d28c0));
+    const float offx = g_offset_862850;
+    const float offy = g_offset_862854;
+    uint8_t* e = at<uint8_t*>(at<uint8_t*>(obj, 0xb4), 0x64) + at<int>(obj, 0xb8) * 0x38;
+    uint32_t outer = 0;
+    if (at<uint32_t>(e, 8) == 0) return 0;
+    do {
+        alignas(4) uint8_t buf[0x54];
+        uint8_t* idxarr = at<uint8_t*>(e, 0x2c);
+        for (uint32_t j = 0; j < at<uint32_t>(e, 0xc); ++j) {
+            uint8_t* v = buf + j * 0x1c;
+            at<uint32_t>(v, 0) = 0;
+            v[4] = 0xff;
+            v[5] = 0xff;
+            v[6] = 0xff;
+            v[7] = 0xff;
+            const uint32_t k = at<uint32_t>(idxarr, outer * 0x24 + 0x14 + j * 4);
+            uint8_t* src = at<uint8_t*>(e, 0x28) + k * 0x14;
+            float tmp[3] = {at<float>(src, 0), at<float>(src, 4), at<float>(src, 8)};
+            vec3_transform(reinterpret_cast<const float*>(obj + 0x2c), tmp, tmp);
+            tmp[0] = tmp[0] + offx;
+            tmp[1] = tmp[1] + offy;
+            vec3_transform(reinterpret_cast<const float*>(&g_matrix_5d28c0[0]), tmp, reinterpret_cast<float*>(v + 8));
+            at<uint32_t>(v, 0x14) = at<uint32_t>(src, 0xc);
+            at<uint32_t>(v, 0x18) = at<uint32_t>(src, 0x10);
+        }
+        using DrawFn = int(__cdecl*)(uint32_t, void*, uint32_t, int, uint32_t, int, uint32_t);
+        reinterpret_cast<DrawFn>(at<uint32_t>(g_ctx_5c6f38, 0xd4))(
+            g_ctx_5c7aa0, buf, at<uint32_t>(e, 0xc) | 0x80000000u, 1, at<uint32_t>(idxarr, outer * 0x24), 0, arg);
+        ++outer;
+    } while (outer < at<uint32_t>(e, 8));
+    return outer;
+}
+RE_HOOK(0x54b020, object_draw_batches_54b020, "8b 44 24 04 83 ec 78 53 33 db 55 56");
+
+// Füllt zwei Tabellen im Datensatz s: 5x5 Einträge (0x1c Byte) ab +0x145c (Koordinaten, Index, Maske) und 8x5x5 Float-Paare
+// ab +0x1718 (Spiegelung nach Bit 29 bis 31 von k << 29). Rückgabe wie im Original das Ende der zweiten Tabelle.
+// FUNCTION: STTA 0x543c70
+float* __cdecl grid_tables_init_543c70(uint8_t* s) {
+    float* cur = reinterpret_cast<float*>(s + 0x145c);
+    for (uint32_t i = 0; i < 5; ++i) {
+        const double fi = i;
+        const float fv = static_cast<float>(fi * g_float_55ca14);
+        const double A = fi - g_float_55c358;
+        const int bit = 1 << (i + 5);
+        for (uint32_t j = 0; j < 5; ++j) {
+            const double fj = j;
+            at<int>(cur, 0x14) = at<int>(s, 0x1d9c) * static_cast<int>(i) + static_cast<int>(j);
+            at<float>(cur, 0) = static_cast<float>(fj * g_float_55ca10);
+            at<float>(cur, 4) = fv;
+            at<float>(cur, 8) = static_cast<float>((fj - g_float_55c358) * at<float>(s, 0x1da8));
+            at<float>(cur, 0xc) = static_cast<float>(A * at<float>(s, 0x1da8));
+            at<int>(cur, 0x10) = 0;
+            at<int>(cur, 0x18) = (1 << j) + bit;
+            cur += 7;
+        }
+    }
+    float* p = reinterpret_cast<float*>(s + 0x1718);
+    const double vmax = g_float_one;
+    for (uint32_t k = 0; k < 8; ++k) {
+        const uint32_t kk = k << 29;
+        for (uint32_t m = 0; m < 5; ++m) {
+            const double M = static_cast<double>(m) * g_float_55c418;
+            for (uint32_t n = 0; n < 5; ++n) {
+                const double N = static_cast<double>(n) * g_float_55c418;
+                const float u = static_cast<float>(M);
+                double X;
+                float Y;
+                if (kk & 0x20000000) {
+                    const double Np = vmax - N;
+                    X = vmax - static_cast<double>(u);
+                    Y = static_cast<float>(vmax - Np);
+                } else {
+                    X = N;
+                    Y = u;
+                }
+                if (kk & 0x80000000u) X = vmax - X;
+                if (kk & 0x40000000) Y = static_cast<float>(vmax - static_cast<double>(Y));
+                p[0] = static_cast<float>(X);
+                p[1] = static_cast<float>(vmax - static_cast<double>(Y));
+                p += 2;
+            }
+        }
+    }
+    return p;
+}
+RE_HOOK(0x543c70, grid_tables_init_543c70, "83 ec 1c 53 55 56 8b 74 24 2c 57 33");
+
+// Wie 0x543f60: Rasterzelle zu uv suchen, aber statt der drei Werte wird aus der Ebene des Dreiecks (p0, p1, p2) die Höhe
+// uv[2] berechnet. 1 bei Treffer, 0 sonst.
+// FUNCTION: STTA 0x544540
+int __cdecl grid_tri_height_544540(uint8_t* p1, float* uv) {
+    uint8_t* ctx = at<uint8_t*>(p1, 0xe0);
+    if (!(uv[0] >= g_volume_min)) return 0;
+    if (!(uv[1] >= g_volume_min)) return 0;
+    const double lim = at<float>(ctx, 0x1db0);
+    if (!(static_cast<double>(g_dim_862794) * lim >= static_cast<double>(uv[0]))) return 0;
+    if (!(static_cast<double>(g_dim_862798) * lim >= static_cast<double>(uv[1]))) return 0;
+    const double s = at<float>(ctx, 0x1dac);
+    const double a = s * static_cast<double>(uv[0]);
+    const float bf = static_cast<float>(s * static_cast<double>(uv[1]));
+    const int x = static_cast<int>(a);
+    const int y = static_cast<int>(static_cast<double>(bf));
+    const int width = at<int>(ctx, 0x1d9c);
+    const int idx = width * y + x;
+    const float xf = static_cast<float>(static_cast<uint32_t>(x));
+    const double fa = a - static_cast<double>(xf);
+    const float yf = static_cast<float>(static_cast<uint32_t>(y));
+    const double by = static_cast<double>(bf) - static_cast<double>(yf);
+    const int dy = idx - y;
+    uint8_t* tri = at<uint8_t*>(ctx, 0x1dd0);
+    const float* arr = at<float*>(ctx, 0x1dcc);
+    const double scale = at<float>(ctx, 0x1da8);
+    const double vmax = g_float_one;
+    const float* p;
+    double X, Y;
+    float h;
+    bool special = false;
+    if ((x ^ y) & 1) {
+        if (by >= vmax - fa) {
+            special = true;
+            p = reinterpret_cast<const float*>(tri + dy * 0x18);
+            X = static_cast<double>(static_cast<uint32_t>(x + 1)) * scale;
+            Y = static_cast<double>(static_cast<uint32_t>(y + 1)) * scale;
+            h = arr[(width + idx + 1) * 4];
+        } else {
+            p = reinterpret_cast<const float*>(tri + dy * 0x18 + 0xc);
+        }
+    } else {
+        p = reinterpret_cast<const float*>(tri + dy * 0x18 + (by >= fa ? 0 : 0xc));
+    }
+    if (!special) {
+        X = static_cast<double>(xf) * scale;
+        Y = static_cast<double>(yf) * scale;
+        h = arr[idx * 4];
+    }
+    double S = X * p[0] + static_cast<double>(h) * p[2];
+    S = S + Y * p[1];
+    const double Dt = static_cast<double>(p[0]) * uv[0] + static_cast<double>(uv[1]) * p[1];
+    uv[2] = static_cast<float>((S - Dt) / p[2]);
+    return 1;
+}
+RE_HOOK(0x544540, grid_tri_height_544540, "8b 4c 24 08 8b 44 24 04 83 ec 10 d9");
+
+// Zeichnet die Dreiecke jedes Knotens der Liste a+0x10 (Knoten: Anzahl +8, Eckpunkte ab +0xc, je 0x1c Byte, drei pro Dreieck)
+// über die Funktion +0xdc der Tabelle von b. Rückgabe 0 wie im Original (letztes list_next).
+// FUNCTION: STTA 0x54b4b0
+int __cdecl batch_draw_triangles_54b4b0(uint8_t* a, uint8_t* b, uint32_t arg) {
+    uint8_t* dev = at<uint8_t*>(b, 0x50);
+    uint8_t* m = at<uint8_t*>(at<uint8_t*>(b, 0x54), 8) + 0x5c;
+    uint8_t* vt = at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8);
+    void* list = a + 0x10;
+    uint8_t* node = static_cast<uint8_t*>(list_first(list));
+    uint8_t* e = at<uint8_t*>(a, 0xc);
+    const uint32_t u = at<uint32_t>(e, 0xa0);
+    using DrawFn = int(__cdecl*)(void*, int, void*, int, int, uint32_t, int, uint32_t);
+    while (node) {
+        uint8_t* src = node + 0xc;
+        if (at<uint32_t>(node, 8) != 0) {
+            uint32_t done = 0;
+            do {
+                alignas(4) uint8_t buf[0x54];
+                uint8_t* v = buf;
+                for (int k = 0; k < 3; ++k) {
+                    vec3_transform(reinterpret_cast<const float*>(m), reinterpret_cast<const float*>(src + 8),
+                                   reinterpret_cast<float*>(v + 8));
+                    at<uint32_t>(v, 0x14) = at<uint32_t>(src, 0x14);
+                    at<uint32_t>(v, 0x18) = at<uint32_t>(src, 0x18);
+                    if (at<uint8_t>(e, 0xc) & 0x80) {
+                        at<float>(v, 0x14) = at<float>(e, 0xd4) + at<float>(v, 0x14);
+                        at<float>(v, 0x18) = at<float>(e, 0xd8) + at<float>(v, 0x18);
+                    }
+                    if (at<uint32_t>(e, 0xc) & 0x100) {
+                        const uint32_t val = at<uint32_t>(src, 4);
+                        const uint32_t sub = at<uint32_t>(e, 0xdc);
+                        at<uint32_t>(v, 4) = (val > sub) ? (val - sub) : (val & 0xffffff);
+                    } else {
+                        at<uint32_t>(v, 4) = at<uint32_t>(src, 4);
+                    }
+                    at<uint32_t>(v, 0) = at<uint32_t>(src, 0);
+                    src += 0x1c;
+                    v += 0x1c;
+                }
+                const int mode = at<int>(e, 0x14);
+                const DrawFn fn = reinterpret_cast<DrawFn>(at<uint32_t>(vt, 0xdc));
+                if (mode == 1 || mode == 3) fn(dev, 8, buf, 3, 1, u, 0, arg);
+                else if (mode == 2) fn(dev, 0xb, buf, 3, 1, u, 0, arg);
+                done += 3;
+            } while (done < at<uint32_t>(node, 8));
+        }
+        node = static_cast<uint8_t*>(list_next(list, node));
+    }
+    return 0;
+}
+RE_HOOK(0x54b4b0, batch_draw_triangles_54b4b0, "83 ec 68 8b 44 24 70 53 55 56 8b 58");
+
+// Rekursives Zeichnen einer Gelenkhierarchie (Tabelle g_spw_types, Art obj+0x14): Eintrag idx der Liste, Orientierung über den
+// TQS-Stapel tqs, Aufruf der Funktion +0xf4 der Tabelle 0x5c4f48; Kinder (node[0]) rekursiv, danach ggf. die Unterart +0x44.
+// Gibt den fortgeschriebenen Index zurück.
+// FUNCTION: STTA 0x541200
+int __cdecl spw_instance_draw_recursive_541200(int idx, uint8_t* obj, int* tqs, uint32_t p4) {
+    uint8_t* info = nullptr;
+    uint8_t* tp = at<uint8_t*>(g_spw_types, at<int>(obj, 0x14) * 0x60 + 0x28);
+    uint8_t* rec = tp + g_index_5c0110 * 16;
+    uint8_t* tbl2 = at<uint8_t*>(tp, 0xc);
+    const int off = idx * 0x7c;
+    uint8_t* node = at<uint8_t*>(rec, 0xc) + off;
+    alignas(4) uint32_t buf[8];
+    float q[4];
+    const float* vec;
+    if (idx == 0) {
+        vec = reinterpret_cast<const float*>(obj + 0x18);
+    } else {
+        info = at<uint8_t*>(obj, 0xe4) + at<int>(tbl2 + off, 4) * 0x4c;
+        reinterpret_cast<void(__cdecl*)(void*, void*, int, int)>(at<uint32_t>(info, 0x14))(obj, info, 0, 0);
+        if (at<int>(obj, 0x110) == at<int>(tbl2 + off, 4)) {
+            memcpy(buf, info + 0x1c, 32);
+            euler_xz_to_quat_53d0e0(reinterpret_cast<const float*>(obj + 0x114), q);
+            quat_mul_53cef0(q, reinterpret_cast<const float*>(info + 0x28), reinterpret_cast<float*>(&buf[3]));
+            vec = reinterpret_cast<const float*>(buf);
+        } else {
+            vec = reinterpret_cast<const float*>(info + 0x1c);
+        }
+    }
+    const uint32_t flags = at<uint32_t>(obj, 0xc);
+    float t[4];
+    const float* mat;
+    if (flags & 0x2000000) {
+        if (flags & 0x80000000u) {
+            mat = reinterpret_cast<const float*>(obj + 0x128);
+        } else {
+            for (int k = 0; k < 4; ++k)
+                t[k] = static_cast<float>(static_cast<double>(at<float>(obj, 0x138 + k * 4)) * at<float>(obj, 0x128 + k * 4) *
+                                          g_float_55c9c8);
+            mat = t;
+        }
+    } else {
+        mat = reinterpret_cast<const float*>(at<uint8_t*>(obj, 0xdc) + 0x138);
+    }
+    uint8_t* top = reinterpret_cast<uint8_t*>(tqs_stack_push_53d780(tqs, vec));
+    if (g_flag_5ad10c == 1) {
+        if (at<uint8_t>(obj, 0xc) & 8) at<uint32_t>(node, 0x2c) |= 4;
+        using Fn = int(__cdecl*)(uint32_t, void*, void*, const float*, uint32_t, uint32_t, void*, uint32_t);
+        reinterpret_cast<Fn>(at<uint32_t>(g_ctx_5c4f48, 0xf4))(g_data_5c69ec, node, top + 0x20, mat, p4, at<uint32_t>(rec, 4),
+                                                              &g_data_5c69f0, g_data_5be674);
+    }
+    for (int i = 0; i < at<int>(node, 0); ++i) idx = spw_instance_draw_recursive_541200(idx + 1, obj, tqs, 0xffffffffu);
+    if (!(at<uint32_t>(obj, 0xc) & 0x100000) && at<int>(node, 0x28) == 2) {
+        uint8_t* sub = at<uint8_t*>(info, 0x44);
+        if (sub) {
+            const uint32_t e = at<uint32_t>(g_spw_types, at<int>(sub, 0x14) * 0x60 + 0x20) - 1;
+            const uint32_t lim = g_limit_5c6b8c;
+            g_index_5c0110 = lim;
+            if (!(lim < e)) g_index_5c0110 = e;
+            spw_instance_draw_recursive_541200(2, sub, tqs, 0xffffffffu);
+        }
+    }
+    tqs_stack_pop_53d750(tqs);
+    return idx;
+}
+RE_HOOK(0x541200, spw_instance_draw_recursive_541200, "83 ec 48 53 8b 5c 24 54 8b 0d 24 9d");
+
+// Farbe *color (0x00RRGGBB) plus die Beiträge der Lichter der Liste g_ctx_5c725c+0xf0 (Anzahl g_counts_5d2580[g_index_5c7dd0])
+// an der Position pos, auf 255 begrenzt, gepackt nach out+4 (pack_floats_to_rgba). Ohne Lichter wird *color nach out+4 kopiert.
+// FUNCTION: STTA 0x54ba30
+int __cdecl vertex_light_color_54ba30(const float* pos, const uint32_t* color, uint8_t* out) {
+    uint32_t n = (&g_counts_5d2580)[g_index_5c7dd0];
+    if (n == 0) {
+        at<uint32_t>(out, 4) = *color;
+        return reinterpret_cast<int>(out);
+    }
+    const uint32_t c = *color;
+    float f[4];
+    f[0] = static_cast<float>((c >> 16) & 0xff);
+    f[1] = static_cast<float>((c >> 8) & 0xff);
+    f[2] = static_cast<float>(c & 0xff);
+    f[3] = 255.0f;
+    uint8_t* node = static_cast<uint8_t*>(list_first(g_ctx_5c725c + 0xf0));
+    for (; n != 0; --n) {
+        const float dxf = static_cast<float>(static_cast<double>(at<float>(node, 0x4c)) - pos[0]);
+        const float dyf = static_cast<float>(static_cast<double>(at<float>(node, 0x50)) - pos[1]);
+        const double dzd = static_cast<double>(at<float>(node, 0x54)) - pos[2];
+        const float dzf = static_cast<float>(dzd);
+        const double sum = dzd * dzf + static_cast<double>(dyf) * dyf + static_cast<double>(dxf) * dxf;
+        const float sf = static_cast<float>(sum);
+        if (!(sum >= static_cast<double>(at<float>(node, 0x84)))) {
+            const double fac = static_cast<double>(g_float_one) - static_cast<double>(sf) * at<float>(node, 0x88);
+            const float facf = static_cast<float>(fac);
+            if (fac > static_cast<double>(g_volume_min)) {
+                double w = facf;
+                bool apply = true;
+                if (at<int>(node, 0x98) == 3) {
+                    const double dot = static_cast<double>(dzf) * at<float>(node, 0x3c) +
+                                       static_cast<double>(dyf) * at<float>(node, 0x38) +
+                                       static_cast<double>(dxf) * at<float>(node, 0x34);
+                    apply = false;
+                    if (!(dot >= static_cast<double>(g_volume_min))) {
+                        const double dot2 = dot * dot;
+                        const double sk = static_cast<double>(sf) * at<float>(node, 0x64);
+                        if (dot2 > sk) {
+                            w = ((dot2 / static_cast<double>(sf) - at<float>(node, 0x64)) * at<float>(node, 0x6c)) *
+                                static_cast<double>(facf);
+                            apply = true;
+                        }
+                    }
+                }
+                if (apply) {
+                    f[2] = static_cast<float>(w * at<float>(node, 0xa8) + f[2]);
+                    f[1] = static_cast<float>(w * at<float>(node, 0xa4) + f[1]);
+                    f[0] = static_cast<float>(w * at<float>(node, 0xa0) + f[0]);
+                }
+            }
+        }
+        node = static_cast<uint8_t*>(list_next(g_ctx_5c725c + 0xf0, node));
+    }
+    if (f[0] > g_volume_scale) f[0] = 255.0f;
+    if (f[1] > g_volume_scale) f[1] = 255.0f;
+    if (f[2] > g_volume_scale) f[2] = 255.0f;
+    return pack_floats_to_rgba_53c640(f, reinterpret_cast<uint32_t*>(out + 4));
+}
+RE_HOOK(0x54ba30, vertex_light_color_54ba30, "a1 d0 7d 5c 00 83 ec 1c 8b 4c 24 24");

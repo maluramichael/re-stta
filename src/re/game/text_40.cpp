@@ -1029,3 +1029,322 @@ void* __cdecl effect_spawn_40a050(void* p) {
     return fields58_5c_set_538ee0(e, 0x40a150, at<int>(at<void*>(p, 0), 0x10));
 }
 RE_HOOK(0x40a050, effect_spawn_40a050, "83 ec 1c 56 8b 74 24 24");
+
+// ---- Paket w10_0 (Funktionen bis 400 Byte)
+namespace {
+auto* const locale_set_language = re::orig<int __cdecl(int)>(0x401760);
+auto* const list_869d20_add_entry_539020 =
+    re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
+}  // namespace
+
+// Sprachindex aus der Registry lesen, setzen und zurückgeben.
+// FUNCTION: STTA 0x401a70
+int __cdecl sub_401a70() {
+    const int lang = locale_registry_read_4019a0();
+    locale_set_language(lang);
+    return lang;
+}
+RE_HOOK(0x401a70, sub_401a70, "56 e8 2a ff ff ff 8b f0 56");
+
+// Sprache 0 setzen, Eingabegerät-Feld mit Flag 0 setzen, Rückgabe 1.
+// FUNCTION: STTA 0x401700
+int __cdecl sub_401700() {
+    locale_set_language(0);
+    field488_set_from_flag_401ad0(0);
+    return 1;
+}
+RE_HOOK(0x401700, sub_401700, "6a 00 e8 59 00 00 00 6a 00");
+
+// Nachricht 2 an das Ziel +0xc des Knotens (Daten +0x68), danach den Knoten zerstören. Die beiden letzten Argumente der
+// Nachricht sind im Original nicht initialisierte Stapelreste (hier 0).
+// FUNCTION: STTA 0x404be0
+int __cdecl message_2_node_destroy_404be0(int p) {
+    if (!p) return 0;
+    message_deliver(at<int>(as_ptr(p), 0xc), at<int>(as_ptr(p), 0x68), 2, 0, 0);
+    return node_destroy_404b50(p);
+}
+RE_HOOK(0x404be0, message_2_node_destroy_404be0, "83 ec 0c 33 c0 56 8b 74 24 14");
+
+// Nachricht 0x82b an a4 und a3 (je an deren Ziel +0xc), dann, wenn a4 nicht der aktuelle Knoten (0x5d2224) ist, 0x813
+// (wenn geändert) und 0x815 an a4. Rückgabe 1, wenn 0x815 gesendet wurde. Das letzte Argument der 0x82b-Nachrichten ist im
+// Original ein nicht initialisierter Stapelrest (hier 0).
+// FUNCTION: STTA 0x406a10
+int __cdecl message_82b_815_406a10(int, int a2, int a3, int a4) {
+    if (a4 == 0 && a3 == 0) return 0;
+    if (a4) message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x82b, a4, 0);
+    if (a3) message_deliver(at<int>(as_ptr(a3), 0xc), 0, 0x82b, a3, 0);
+    if (a4 == global_5d2224 || a4 == 0) return 0;
+    message_813_if_changed_404360(a4);
+    message_deliver(at<int>(as_ptr(a4), 0xc), a2, 0x815, a3, a4);
+    return 1;
+}
+RE_HOOK(0x406a10, message_82b_815_406a10, "83 ec 0c 53 8b 5c 24 1c 55 56");
+
+// Zwei Effekt-Sprites über den Renderer laden (sprites/effects/Effects.ppm und fx_01.ppm) und je einen Eintrag in der
+// Liste 0x539020 anlegen: Handle nach p+0xc und p+0x28. Danach Felder +0x10, +0x24, +0x20, +0x2c, +0 und +4 setzen.
+// Rückgabe 0, wenn ein Eintrag fehlt, sonst 1.
+// FUNCTION: STTA 0x407910
+int __cdecl effects_sprites_init_407910(void* p) {
+    using LoadFn = int(__cdecl*)(int display, const char* name, void* dst, int flag);
+    auto load = [](uint32_t path) {
+        int handle = 0;
+        void* iface = at<void*>(at<void*>(as_ptr(display_get()), 0x74), 8);
+        reinterpret_cast<LoadFn>(at<uintptr_t>(iface, 0x7c))(display_get(), reinterpret_cast<const char*>(path), &handle, 1);
+        return handle;
+    };
+    {
+        const int handle = load(0x561060);
+        const float uv[2] = {0.75f, 0.25f};
+        const float sc[2] = {1.0f, 0.5f};
+        const float off[2] = {0.25f, 0.25f};
+        const float x[2] = {0.25f, 0.25f};
+        void* e = list_869d20_add_entry_539020(handle, 0x666, reinterpret_cast<const int*>(uv), reinterpret_cast<const int*>(sc),
+                                               reinterpret_cast<const int*>(off), reinterpret_cast<const int*>(x), 0x40000000);
+        at<void*>(p, 0xc) = e;
+        if (!e) return 0;
+    }
+    {
+        const int handle = load(0x561044);
+        const float uv[2] = {0.0f, 0.0f};
+        const float sc[2] = {0.5f, 0.5f};
+        const float off[2] = {0.5f, 0.5f};
+        const float x[2] = {0.5f, 0.5f};
+        void* e = list_869d20_add_entry_539020(handle, 0x666, reinterpret_cast<const int*>(uv), reinterpret_cast<const int*>(sc),
+                                               reinterpret_cast<const int*>(off), reinterpret_cast<const int*>(x), 0x40000000);
+        at<void*>(p, 0x28) = e;
+        if (!e) return 0;
+    }
+    at<int>(p, 0x10) = 0;
+    at<int>(p, 0x24) = 1;
+    at<float>(p, 0x20) = 1.0f;
+    at<int>(p, 0x2c) = 0;
+    at<int>(p, 0) = 0;
+    at<int>(p, 4) = 0;
+    return 1;
+}
+RE_HOOK(0x407910, effects_sprites_init_407910, "83 ec 24 56 e8 37 ab ff ff 8b 40 74");
+
+// ---- Paket w11_8
+namespace {
+void*& to = re::global<void*>(0x5b1b24);
+void*& global_5d2228 = re::global<void*>(0x5d2228);
+auto* const table_instance_new_5379f0 = re::orig<void* __cdecl(int, void*, int, int, int)>(0x5379f0);
+auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
+auto* const main_window_center = re::orig<void __cdecl()>(0x403a20);
+auto* const global_5b1b24_get = re::orig<int __cdecl()>(0x402db0);
+auto* const message_deliver_recursive_nodata_538250 = re::orig<int __cdecl(void*, int, int, int)>(0x538250);
+auto* const frame_stats_warmup = re::orig<void __cdecl()>(0x533f50);
+auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
+auto* const node_move_children_and_requeue_53f1f0 = re::orig<int __cdecl(void*)>(0x53f1f0);
+auto* const tess_node_recycle_53e5b0 = re::orig<int __cdecl(void*)>(0x53e5b0);
+auto* const quad_submit_53a900 = re::orig<int __cdecl(int, void*, int, int, int, int)>(0x53a900);
+auto* const field8_set_53bee0 = re::orig<int __cdecl(void*, int)>(0x53bee0);
+auto* const list_insert_sorted = re::orig<int __cdecl(void*, void*)>(0x53c050);
+}  // namespace
+
+// Tabelleneintrag 1 (Rückruf 0x4025f0, 4, 1) eintragen, Instanz 1 anlegen und in to (0x5b1b24) merken. Rückgabe: Instanz da.
+// FUNCTION: STTA 0x402580
+int __cdecl table_entry_1_register_402580() {
+    table_entry_call(1, 0x4025f0, 4, 1, nullptr, 0);
+    to = table_instance_new_5379f0(1, nullptr, 0, 0, 0);
+    return to != nullptr;
+}
+RE_HOOK(0x402580, table_entry_1_register_402580, "83 ec 34 56 57 83 ec 34");
+
+// Auflösung 640x480 ("Changing to user defined resolution"): Treiber über renderer_table +0x1c neu starten (sonst bt_fatal),
+// Fenster zentrieren, Nachricht 0xe13 an to, Instanz 0x3b anlegen und nach p+0x2c schreiben. Rückgabe: die neue Instanz.
+// FUNCTION: STTA 0x402e80
+void* __cdecl change_resolution_640x480_402e80(void* p) {
+    using ReinitFn = int(__cdecl*)(int display, int zero, HWND window, int flags);
+    bt_log(reinterpret_cast<const char*>(0x560904), 0x280, 0x1e0);
+    uint8_t* rt = renderer_table();
+    const HWND window = get_main_window();
+    const int display = display_get();
+    if (reinterpret_cast<ReinitFn>(at<void*>(rt, 0x1c))(display, 0, window, 0x40) != 1) {
+        bt_fatal(reinterpret_cast<const char*>(0x5605ac));
+    }
+    main_window_center();
+    message_deliver_recursive_nodata_538250(as_ptr(global_5b1b24_get()), 0xe13, 0, 0);
+    frame_stats_warmup();
+    void* r = table_instance_new_5379f0(0x3b, at<void*>(p, 0), 0, 0x22, 0);
+    at<void*>(p, 0x2c) = r;
+    return r;
+}
+RE_HOOK(0x402e80, change_resolution_640x480_402e80, "56 68 e0 01 00 00 68 80 02 00 00");
+
+// Rechteck-Block (Struktur +0x50 des Objekts a1: Position +0x10/+0x14 abgeschnitten, Maßstab 1.0, a3) bauen und
+// an 0x53a900 geben. Die nicht gesetzten Wörter 0, 1, 7 sind im Original Stapelreste (hier 0).
+// FUNCTION: STTA 0x404100
+int __cdecl view_call_53a900_404100(int a1, int a2, int a3, int a4) {
+    int s[13] = {};
+    void* o = at<void*>(as_ptr(a1), 0x50);
+    s[5] = static_cast<int>(static_cast<int64_t>(at<float>(o, 0x10)));
+    s[6] = static_cast<int>(static_cast<int64_t>(at<float>(o, 0x14)));
+    s[10] = 0x3f800000;
+    s[11] = 0x3f800000;
+    s[12] = a3;
+    return quad_submit_53a900(a1, s, 0, 0, a4, a2);
+}
+RE_HOOK(0x404100, view_call_53a900_404100, "83 ec 34 8b 44 24 40 56 57");
+
+// Knoten +0x34 freigeben, je Eintrag (0x20 Byte, Anzahl +4) des Feldes +0x18 die Zeiger +0x14 und +0x1c abbauen, dann das
+// Feld freigeben. Rückgabe 1.
+// FUNCTION: STTA 0x408730
+int __cdecl obj_release_nodes_408730(void* p) {
+    if (at<int>(p, 0x34)) {
+        node_release_492030(at<void*>(p, 0x34));
+        at<int>(p, 0x34) = 0;
+    }
+    if (at<uint32_t>(p, 4) != 0) {
+        uint32_t off = 0;
+        for (uint32_t i = 0; i < at<uint32_t>(p, 4); ++i, off += 0x20) {
+            uint8_t* arr = at<uint8_t*>(p, 0x18);
+            if (void* a = at<void*>(arr, off + 0x14)) {
+                node_move_children_and_requeue_53f1f0(a);
+                at<int>(at<uint8_t*>(p, 0x18), off + 0x14) = 0;
+            }
+            if (void* b = at<void*>(at<uint8_t*>(p, 0x18), off + 0x1c)) {
+                tess_node_recycle_53e5b0(b);
+                at<int>(at<uint8_t*>(p, 0x18), off + 0x1c) = 0;
+            }
+        }
+    }
+    if (at<int>(p, 0x18)) heap_free(at<void*>(p, 0x18));
+    at<int>(p, 0x18) = 0;
+    return 1;
+}
+RE_HOOK(0x408730, obj_release_nodes_408730, "53 56 8b 74 24 0c 33 db 8b 46 34");
+
+// Kindknoten (0x6c Byte) anlegen: Besitzer p1 (oder +0x1c des Elternknotens), Elternknoten, Liste (Eltern +0x54, sonst
+// 0x5d2228), Rechtecke p7 (+0x30, 4 Wörter) und p6 (+0x40, 2 Wörter), Flags aus p9, Instanz über 0x5379f0, nach p8 sortiert
+// einhängen. Zähler *p10 wird erhöht. Rückgabe: der Knoten, 0 ohne Besitzer oder bei Speichermangel.
+// FUNCTION: STTA 0x404a30
+void* __cdecl child_node_create_404a30(int p1, void* parent, int p3, int p4, int p5, const uint32_t* p6, const uint32_t* p7,
+                                       int p8, int p9, int* p10) {
+    void* list;
+    if (!parent) {
+        list = global_5d2228;
+        if (!p1) return nullptr;
+    } else {
+        p1 = at<int>(parent, 0x1c);
+        list = &at<uint8_t>(parent, 0x54);
+    }
+    if (p10) ++*p10;
+    void* n = heap_alloc_zero(g_main_heap, 0x6c);
+    if (!n) return nullptr;
+    at<void*>(n, 0x50) = parent;
+    at<int>(n, 0x10) = 0;
+    at<int>(n, 0x14) = 0;
+    at<int>(n, 0x18) = 0;
+    at<int>(n, 0x4c) = 0;
+    at<int*>(n, 0x68) = p10;
+    at<int>(n, 0xc) = 0;
+    at<int>(n, 0x64) = 0;
+    at<int>(n, 0x5c) = p9;
+    if (p9) at<int>(n, 0x4c) = 2;
+    at<uint32_t>(n, 0x4c) |= 4;
+    if (p7) {
+        at<uint32_t>(n, 0x30) = p7[0];
+        at<uint32_t>(n, 0x34) = p7[1];
+        at<uint32_t>(n, 0x38) = p7[2];
+        at<uint32_t>(n, 0x3c) = p7[3];
+    }
+    if (p6) {
+        at<uint32_t>(n, 0x40) = p6[0];
+        at<uint32_t>(n, 0x44) = p6[1];
+    }
+    at<int>(n, 0x1c) = p1;
+    list_init(&at<uint8_t>(n, 0x54));
+    at<void*>(n, 0xc) = table_instance_new_5379f0(p4, as_ptr(p3), reinterpret_cast<int>(p10), reinterpret_cast<int>(n), p5);
+    field8_set_53bee0(n, p8);
+    list_insert_sorted(list, n);
+    return n;
+}
+RE_HOOK(0x404a30, child_node_create_404a30, "53 8b 5c 24 0c 57 33 ff 3b df");
+
+// Wie message_82b_815_406a10: Nachricht 0x82b an a4 und a3 (Antwort von a4 = Flags), danach je nach Flags 0x819, 0x81a,
+// 0x845 oder 0x824 (über 405860). Rückgabe: 1, wenn gehandelt, bei a4 == aktuellem Knoten Bit 6 der Flags, sonst 0. Das letzte
+// Argument der Nachrichten ist im Original ein Stapelrest (hier 0).
+// FUNCTION: STTA 0x405890
+int __cdecl message_82b_819_dispatch_405890(int a1, int a2, int a3, int a4) {
+    if (a4 == 0 && a3 == 0) return 0;
+    uint32_t flags = 0;
+    int ref = 0;
+    if (a4) {
+        flags = static_cast<uint32_t>(message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x82b, a4, 0));
+        ref = a4;
+    }
+    if (a3) {
+        message_deliver(at<int>(as_ptr(a3), 0xc), 0, 0x82b, a3, 0);
+        ref = a3;
+    }
+    if (!a1 || !a2) return 0;
+    if (a4 && a4 == global_5d2224) {
+        if (flags & 0x10) return 1;
+        return (flags & 0xff) >> 6 & 1;
+    }
+    if (flags & 0x10) {
+        message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x819, a4, 0);
+        message_813_if_changed_404360(a4);
+        if (flags & 0x100) input_dispatch_824_405860(a1, as_ptr(a2), as_ptr(a3));
+        return 1;
+    }
+    if (flags & 8) {
+        if (!(flags & 4)) {
+            message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x819, a4, 0);
+            ref = a4;
+        }
+        message_deliver(at<int>(as_ptr(a4), 0xc), a2, 0x845, ref, 0);
+        return 1;
+    }
+    if (flags & 0x20) {
+        message_deliver(at<int>(as_ptr(a4), 0xc), 0, (flags & 4) ? 0x81a : 0x819, a4, 0);
+        return 1;
+    }
+    if (flags & 0x40) {
+        if (flags & 4) return 1;
+        message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x819, a4, 0);
+        message_813_if_changed_404360(a4);
+        return 1;
+    }
+    return 0;
+}
+RE_HOOK(0x405890, message_82b_819_dispatch_405890, "83 ec 0c 8b 4c 24 18 53 55 56");
+
+// Gegenstück zu 405890 für das Loslassen: 0x82b an a4 (Antwort r4) und a3 (r3), dann 0x81a/0x818, 0x814 (über 404300),
+// 0x823 und 0x825/0x826 (über 405800/405820). Rückgabe 1, wenn gehandelt, bei a4 == aktuellem Knoten ohne Bit 4 der Antwort
+// Bit 6 von r4, sonst 0. Letztes Nachrichtenargument ist im Original ein Stapelrest (hier 0).
+// FUNCTION: STTA 0x405a80
+int __cdecl message_82b_81a_dispatch_405a80(int a1, int a2, int a3, int a4) {
+    if (a4 == 0 && a3 == 0) return 0;
+    const uint32_t r4 = a4 ? static_cast<uint32_t>(message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x82b, a4, 0)) : 0;
+    const uint32_t r3 = a3 ? static_cast<uint32_t>(message_deliver(at<int>(as_ptr(a3), 0xc), 0, 0x82b, a3, 0)) : 0;
+    if (!a1 || !a2) return 0;
+    if (a4 && a4 == global_5d2224) {
+        if (!(r4 & 0x10)) return (r4 & 0xff) >> 6 & 1;
+        message_deliver(at<int>(as_ptr(a4), 0xc), 0, 0x81a, a4, 0);
+        message_deliver_814_404300(1);
+        if (r4 & 0x100) input_dispatch_825_405800(a1, a2, as_ptr(a3));
+        const int t = at<int>(at<void*>(as_ptr(a4), 0xc), 0x14);
+        if (t) message_deliver(t, 0, 0x823, a4, 0);
+        return 1;
+    }
+    if (!global_5d2224) return 0;
+    if (!(r3 & 0x10)) return 0;
+    if (r3 & 0x100) {
+        if (a4 != 0 && (r4 & 0x200) &&
+            (at<uint32_t>(as_ptr(a4), 0x18) & (1u << (at<uint32_t>(as_ptr(a3), 0x14) & 31)))) {
+            input_dispatch_826_405820(a1, a2, a3, a4);
+        } else {
+            input_dispatch_825_405800(a1, a2, as_ptr(a3));
+        }
+    }
+    if (!(r3 & 0x400) && a4 == a3) {
+        const int t = at<int>(at<void*>(as_ptr(a3), 0xc), 0x14);
+        if (t) message_deliver(t, 0, 0x823, a3, 0);
+    }
+    message_deliver(at<int>(as_ptr(a3), 0xc), 0, a3 == a4 ? 0x81a : 0x818, a3, 0);
+    message_deliver_814_404300(1);
+    return 1;
+}
+RE_HOOK(0x405a80, message_82b_81a_dispatch_405a80, "83 ec 0c 53 55 56 8b 74 24 24");

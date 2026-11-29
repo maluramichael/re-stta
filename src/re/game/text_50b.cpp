@@ -224,3 +224,93 @@ RE_HOOK(0x50fdd0, table_entry_register_77_50fdd0, "83 ec 34 a1 68 a0 58 00");
 // FUNCTION: STTA 0x50fe50
 int __cdecl table_entry_register_76_50fe50() { return register_table_entry(0x76, 0x510080, 8, 0xa0, 0x58a078, 12); }
 RE_HOOK(0x50fe50, table_entry_register_76_50fe50, "83 ec 34 8b 0d 7c a0 58 00");
+
+// ---- Paket w10_8
+namespace {
+auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
+auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
+auto* const quat_rotate_vec3_53d050 = re::orig<float* __cdecl(const float*, const float*, float*)>(0x53d050);
+auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
+auto* const cast_vector_set_4942c0 = re::orig<void __cdecl(void*, const float*)>(0x4942c0);
+const float& g_volume_min = re::global<const float>(0x55c324);  // 0.0
+}  // namespace
+
+// Dreht (0, -1, 0) mit dem Quaternion bei (+8)+0x24, setzt z auf 0, normiert; ist die Länge > 0, geht der Vektor an
+// cast_vector_set_4942c0 des Objekts +0x34. Ohne +8 oder +0x34 nichts.
+// FUNCTION: STTA 0x50dd40
+void __cdecl cast_vector_from_quat_50dd40(uint8_t* p) {
+    uint8_t* a = at<uint8_t*>(p, 8);
+    if (!a || !at<void*>(p, 0x34)) return;
+    const float in[3] = {0.0f, -1.0f, 0.0f};
+    float out[3];
+    quat_rotate_vec3_53d050(reinterpret_cast<const float*>(a + 0x24), in, out);
+    out[2] = 0.0f;
+    const double len = vec3_normalize_53ca50(out);
+    if (!(len > g_volume_min)) return;
+    cast_vector_set_4942c0(at<void*>(p, 0x34), out);
+}
+RE_HOOK(0x50dd40, cast_vector_from_quat_50dd40, "83 ec 18 56 8b 74 24 20 8b 46 08");
+
+// Legt über Nachricht 0x113 an 5b7ec4 drei Objekte an (Block aus 16 Wörtern: Art 0x19, Eigentümer und Zeiger aus dem
+// "Computer"-Eintrag, Position und Richtung als Float-Bitmuster) und trägt sie in p+0x2c, +0x30, +0x34 ein; je Objekt
+// danach Nachricht 0x319 (4, 4) an dessen +0xcc. Rückgabe: Ergebnis der letzten Nachricht.
+// FUNCTION: STTA 0x50cf10
+int __cdecl objects_create_3_50cf10(uint8_t* p) {
+    const int comp = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);
+    uint32_t m[16] = {};
+    m[2] = 0x4484b336;
+    m[3] = 0x430eaf06;
+    m[4] = 0x426157e2;
+    m[11] = 0xbecbd35f;
+    m[12] = 0xbf6ad6fe;
+    m[13] = 0;
+    m[14] = 2;
+    m[15] = 0;
+    m[1] = at<uint32_t>(reinterpret_cast<void*>(comp), 8);
+    m[10] = 1;
+    m[0] = 0x19;
+    m[8] = static_cast<uint32_t>(comp + 0xc);
+    int o = input_dispatch(global_5b7ec4_get(), 0x113, reinterpret_cast<int>(m), 0);
+    at(p, 0x2c) = o;
+    input_dispatch(at(reinterpret_cast<void*>(o), 0xcc), 0x319, 4, 4);
+    m[2] = 0x447f992f;
+    m[3] = 0x42cf4e94;
+    m[4] = 0x42663154;
+    m[11] = 0x3f57fc11;
+    m[12] = 0x3f096dc2;
+    m[13] = 0;
+    o = input_dispatch(global_5b7ec4_get(), 0x113, reinterpret_cast<int>(m), 0);
+    at(p, 0x30) = o;
+    input_dispatch(at(reinterpret_cast<void*>(o), 0xcc), 0x319, 4, 4);
+    m[2] = 0x4488dda1;
+    m[3] = 0x42b2fc10;
+    m[4] = 0x4268f0f0;
+    m[11] = 0xbf62a1d7;
+    m[12] = 0x3eee1b8f;
+    m[13] = 0;
+    o = input_dispatch(global_5b7ec4_get(), 0x113, reinterpret_cast<int>(m), 0);
+    at(p, 0x34) = o;
+    return input_dispatch(at(reinterpret_cast<void*>(o), 0xcc), 0x319, 4, 4);
+}
+RE_HOOK(0x50cf10, objects_create_3_50cf10, "83 ec 40 56 57 6a 00 68 7c 10 56 00");
+
+// ---- Paket w11_11
+namespace {
+auto* const entry_create_493ca0 =
+    re::orig<void* __cdecl(int, int, uint32_t, int, int, int, int, int, int, const int*)>(0x493ca0);
+}  // namespace
+
+// Legt (falls +0x8 gesetzt und +0x34 leer) per entry_create je nach Modus (0: Typ 9, 1: Typ 5, sonst 4) einen Eintrag an und
+// speichert ihn in +0x34. Rückgabe wie EAX: Ergebnis des Aufrufs, sonst +0x8.
+// FUNCTION: STTA 0x50dc40
+void* __cdecl entry_create_by_mode_50dc40(void* p, int mode) {
+    void* const a = at<void*>(p, 8);
+    if (!a || at(p, 0x34) != 0) return a;
+    const int local[2] = {0, static_cast<int>(0xbf800000)};
+    const int type = mode == 0 ? 9 : mode == 1 ? 5 : 4;
+    void* e = entry_create_493ca0(type, reinterpret_cast<int>(a), 0x701, 0x41000000, 0x3dcccccd, 0x41700000, 0x431b0000, 0, 0,
+                                  local);
+    at<void*>(p, 0x34) = e;
+    return e;
+}
+RE_HOOK(0x50dc40, entry_create_by_mode_50dc40, "83 ec 08 56 8b 74 24 10 8b 46 08");

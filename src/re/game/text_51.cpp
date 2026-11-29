@@ -7,6 +7,7 @@
 #include <cstring>
 
 namespace {
+int& g_5bb1a0 = re::global<int>(0x5bb1a0);
 auto* const input_dispatch = re::orig<int __cdecl(int target, int kind, int a, int b)>(0x5381c0);
 auto* const array164_get_4b0650 = re::orig<int __cdecl(int p, int i)>(0x4b0650);
 
@@ -19,7 +20,7 @@ T& at(void* p, int offset) {
 // Schickt Nachricht 2 an das Objekt in 0x5bb1a0 und leert die Variable.
 // FUNCTION: STTA 0x51ac50
 int __cdecl send_2_and_clear_5bb1a0_51ac50() {
-    int& g = re::global<int>(0x5bb1a0);
+    int& g = g_5bb1a0;
     if (g == 0) return 0;
     const int r = input_dispatch(g, 2, 0, 0);
     g = 0;
@@ -747,3 +748,220 @@ __declspec(naked) int __cdecl curve_eval_51c5a0(const void* p1, float* p2, float
     }
 }
 RE_HOOK(0x51c5a0, curve_eval_51c5a0, "83 ec 18 8b 44 24 1c");
+
+// ---- Paket w10_8
+namespace {
+auto* const strcmpi_crt = re::orig<int __cdecl(const char*, const char*)>(0x54e130);
+auto* const obj_set_flag4_list_4056a0 = re::orig<int __cdecl(void*, int)>(0x4056a0);
+auto* const list_find_obj_by_10_405530 = re::orig<void* __cdecl(void*, int)>(0x405530);
+auto* const obj_set_flag4_4056e0 = re::orig<uint32_t __cdecl(void*, int)>(0x4056e0);
+int& g_5cee08 = re::global<int>(0x5cee08);
+}  // namespace
+
+// Setzt +0x2d8 = 2 und +0x300 = 0 (mit Flag 4 der Liste +0x24 gelöscht), wenn der Name (+0x14)->4 einer von zwei festen
+// Texten ist oder 0x5cee08 != 0, sonst +0x300 = 1; danach Flag 4 des Objekts 0x11 in der Liste
+// (((p+4)->0x10)->0x10)->0x34 setzen. Rückgabe wie EAX: alter Bitwert.
+// FUNCTION: STTA 0x51fd40
+uint32_t __cdecl obj_mode_init_51fd40(uint8_t* p) {
+    at(p, 0x2d8) = 2;
+    const char* name = at<const char*>(at<uint8_t*>(p, 0x14), 4);
+    bool same = strcmpi_crt(reinterpret_cast<const char*>(0x58b214), name) == 0;
+    if (!same) same = strcmpi_crt(reinterpret_cast<const char*>(0x56d458), at<const char*>(at<uint8_t*>(p, 0x14), 4)) == 0;
+    if (same || g_5cee08 != 0) {
+        at(p, 0x300) = 0;
+        obj_set_flag4_list_4056a0(at<void*>(p, 0x24), 0);
+    } else {
+        at(p, 0x300) = 1;
+    }
+    uint8_t* l = at<uint8_t*>(at<uint8_t*>(at<uint8_t*>(p, 4), 0x10), 0x10);
+    void* o = list_find_obj_by_10_405530(at<void*>(l, 0x34), 0x11);
+    return obj_set_flag4_4056e0(o, 1);
+}
+RE_HOOK(0x51fd40, obj_mode_init_51fd40, "56 8b 74 24 08 8b 46 14");
+
+// ---- Paket w11_11
+namespace {
+auto* const table_instance_new_5379f0 = re::orig<uint8_t* __cdecl(int, void*, int, int, int)>(0x5379f0);
+auto* const global_5bb1a0_get = re::orig<int __cdecl()>(0x51ac80);
+auto* const list_find_5b3c04_493c70 = re::orig<void* __cdecl(int)>(0x493c70);
+auto* const entry_create_493ca0 =
+    re::orig<void* __cdecl(int, int, uint32_t, int, int, int, int, int, int, const int*)>(0x493ca0);
+auto* const table_entry_register_f4_50f6b0 = re::orig<int __cdecl()>(0x50f6b0);
+auto* const table_entry_register_76_50fe50 = re::orig<int __cdecl()>(0x50fe50);
+auto* const table_entry_register_77_50fdd0 = re::orig<int __cdecl()>(0x50fdd0);
+auto* const table_entry_init_id40_500c20 = re::orig<int __cdecl()>(0x500c20);
+auto* const table_entry_init_id41_5010b0 = re::orig<int __cdecl()>(0x5010b0);
+auto* const table_entry_init_id42_501360 = re::orig<int __cdecl()>(0x501360);
+auto* const table_entry_init_id43_502280 = re::orig<int __cdecl()>(0x502280);
+auto* const table_entry_init_id44_502410 = re::orig<int __cdecl()>(0x502410);
+auto* const table_entry_init_id45_502860 = re::orig<int __cdecl()>(0x502860);
+auto* const table_entry_init_id47_502dc0 = re::orig<int __cdecl()>(0x502dc0);
+auto* const table_entry_init_id48_503220 = re::orig<int __cdecl()>(0x503220);
+auto* const table_entry_init_id49_5033c0 = re::orig<int __cdecl()>(0x5033c0);
+auto* const table_entry_register_4a_509c10 = re::orig<int __cdecl()>(0x509c10);
+auto* const table_entry_register_4b_509ee0 = re::orig<int __cdecl()>(0x509ee0);
+auto* const table_entry_register_4c_50a150 = re::orig<int __cdecl()>(0x50a150);
+auto* const table_entry_register_4d_508e20 = re::orig<int __cdecl()>(0x508e20);
+auto* const table_entry_register_4e_509110 = re::orig<int __cdecl()>(0x509110);
+auto* const table_entry_register_4f_5096f0 = re::orig<int __cdecl()>(0x5096f0);
+auto* const table_entry_register_52_509990 = re::orig<int __cdecl()>(0x509990);
+auto* const table_entry_init_id66_503780 = re::orig<int __cdecl()>(0x503780);
+auto* const table_entry_init_id67_504020 = re::orig<int __cdecl()>(0x504020);
+auto* const table_entry_init_id50_506040 = re::orig<int __cdecl()>(0x506040);
+auto* const table_entry_init_id51_5046f0 = re::orig<int __cdecl()>(0x5046f0);
+auto* const table_entry_init_id53_506f30 = re::orig<int __cdecl()>(0x506f30);
+auto* const table_entry_register_54_508250 = re::orig<int __cdecl()>(0x508250);
+auto* const table_entry_init_id55_5072e0 = re::orig<int __cdecl()>(0x5072e0);
+auto* const table_entry_init_id56_5075d0 = re::orig<int __cdecl()>(0x5075d0);
+auto* const table_entry_init_id57_507960 = re::orig<int __cdecl()>(0x507960);
+auto* const table_entry_init_id58_507bf0 = re::orig<int __cdecl()>(0x507bf0);
+auto* const table_entry_init_id59_507e80 = re::orig<int __cdecl()>(0x507e80);
+auto* const table_entry_init_ide6_506500 = re::orig<int __cdecl()>(0x506500);
+auto* const table_entry_init_ide8_5069f0 = re::orig<int __cdecl()>(0x5069f0);
+auto* const table_entry_init_id5b_5062a0 = re::orig<int __cdecl()>(0x5062a0);
+auto* const table_entry_init_id5c_5015a0 = re::orig<int __cdecl()>(0x5015a0);
+auto* const table_entry_init_id5d_5017c0 = re::orig<int __cdecl()>(0x5017c0);
+auto* const table_entry_init_id5e_501b50 = re::orig<int __cdecl()>(0x501b50);
+auto* const table_entry_init_id5f_501ca0 = re::orig<int __cdecl()>(0x501ca0);
+auto* const table_entry_init_id60_501e50 = re::orig<int __cdecl()>(0x501e50);
+auto* const table_entry_init_id61_502030 = re::orig<int __cdecl()>(0x502030);
+auto* const table_entry_register_62_5084b0 = re::orig<int __cdecl()>(0x5084b0);
+auto* const table_entry_register_63_508660 = re::orig<int __cdecl()>(0x508660);
+auto* const table_entry_register_64_508880 = re::orig<int __cdecl()>(0x508880);
+auto* const table_entry_register_65_508b70 = re::orig<int __cdecl()>(0x508b70);
+auto* const table_entry_register_69_50aa00 = re::orig<int __cdecl()>(0x50aa00);
+auto* const table_entry_register_6a_50aca0 = re::orig<int __cdecl()>(0x50aca0);
+auto* const table_entry_register_e7_50a4b0 = re::orig<int __cdecl()>(0x50a4b0);
+auto* const table_entry_register_6c_50b130 = re::orig<int __cdecl()>(0x50b130);
+auto* const table_entry_register_f9_50b370 = re::orig<int __cdecl()>(0x50b370);
+auto* const table_entry_register_fa_50b400 = re::orig<int __cdecl()>(0x50b400);
+auto* const table_entry_register_6d_50c300 = re::orig<int __cdecl()>(0x50c300);
+auto* const table_entry_register_6e_50cb90 = re::orig<int __cdecl()>(0x50cb90);
+auto* const table_entry_register_6f_50d0a0 = re::orig<int __cdecl()>(0x50d0a0);
+auto* const table_entry_register_70_50bf10 = re::orig<int __cdecl()>(0x50bf10);
+auto* const table_entry_register_71_50c0a0 = re::orig<int __cdecl()>(0x50c0a0);
+auto* const table_entry_init_id1d_4ecbf0 = re::orig<int __cdecl()>(0x4ecbf0);
+auto* const table_entry_register_79_50d340 = re::orig<int __cdecl()>(0x50d340);
+}  // namespace
+
+// Legt Instanz 0x1e der Tabellenvorlage an (Parent = a) und merkt sie in 0x5bb1a0. Rückgabe: Instanz gesetzt.
+// FUNCTION: STTA 0x51ac20
+int __cdecl table_instance_new_1e_51ac20(void* a) {
+    uint8_t* r = table_instance_new_5379f0(0x1e, a, 0, 0, 0);
+    g_5bb1a0 = reinterpret_cast<int>(r);
+    return r != nullptr;
+}
+RE_HOOK(0x51ac20, table_instance_new_1e_51ac20, "33 c9 33 c0 51 50 8b 44 24 0c");
+
+// Legt Instanz 0x1f an: Parent ist das Objekt aus 0x5bb1a0, a und ein Zeiger auf {b, c} gehen als weitere Argumente mit.
+// FUNCTION: STTA 0x51ba50
+uint8_t* __cdecl table_instance_new_1f_51ba50(int a, int b, int c) {
+    int local[2] = {b, c};
+    int g = global_5bb1a0_get();
+    return table_instance_new_5379f0(0x1f, reinterpret_cast<void*>(g), 0, a, reinterpret_cast<int>(local));
+}
+RE_HOOK(0x51ba50, table_instance_new_1f_51ba50, "83 ec 08 8b 4c 24 14 8b 44 24 10");
+
+// Eintrag zur id in der Liste 0x5b3c04 suchen, sonst je nach Modus (1: Typ 3 mit 12.0, 2/3/5: Typ 5, 4: Typ 3, sonst Typ 4)
+// per entry_create anlegen. Ergebnis geht nach *out und zurück. Ohne id wird *out auf 0 gesetzt.
+// FUNCTION: STTA 0x511c10
+int __cdecl entry_find_or_create_511c10(int id, int* out, int mode) {
+    if (id == 0) {
+        if (out) *out = 0;
+        return reinterpret_cast<int>(out);
+    }
+    if (!out) return 0;
+    int found = reinterpret_cast<int>(list_find_5b3c04_493c70(id));
+    *out = found;
+    if (found != 0) return found;
+    const int local[2] = {0, static_cast<int>(0xbf800000)};
+    int type = 4;
+    int size = 0x41000000;
+    switch (static_cast<uint32_t>(mode - 1)) {
+        case 0: type = 3; size = 0x41400000; break;
+        case 1: type = 5; break;
+        case 2: type = 5; break;
+        case 3: type = 3; break;
+        case 4: type = 5; break;
+        default: break;
+    }
+    int e = reinterpret_cast<int>(
+        entry_create_493ca0(type, id, 0x701, size, 0x3dcccccd, 0x41700000, 0x431b0000, 0, 0, local));
+    *out = e;
+    return e;
+}
+RE_HOOK(0x511c10, entry_find_or_create_511c10, "83 ec 08 56 57 8b 7c 24 14 85 ff");
+
+// Registriert die Tabelleneinträge 0x1e und 0x1f und ruft dann alle Registrierfunktionen der Objekttypen auf; setzt 0x5bb1a0 auf 0.
+// Rückgabe: 1, bei Fehlschlag eines der beiden ersten Einträge 0.
+// FUNCTION: STTA 0x51aa30
+int __cdecl tables_register_all_51aa30() {
+    if (!register_entry(0x1e, 0x51ac90, 4, 4, nullptr, 0)) return 0;
+    if (!register_entry(0x1f, 0x51bbc0, 4, 0x34, nullptr, 0)) return 0;
+    table_register_3c_511b90();
+    table_register_3d_511b20();
+    table_register_3e_5141d0();
+    table_entry_register_f4_50f6b0();
+    table_register_72_518cf0();
+    table_register_73_51a770();
+    table_register_74_5144a0();
+    table_register_75_514430();
+    table_entry_register_76_50fe50();
+    table_entry_register_77_50fdd0();
+    table_entry_init_id40_500c20();
+    table_entry_init_id41_5010b0();
+    table_entry_init_id42_501360();
+    table_entry_init_id43_502280();
+    table_entry_init_id44_502410();
+    table_entry_init_id45_502860();
+    table_entry_init_id47_502dc0();
+    table_entry_init_id48_503220();
+    table_entry_init_id49_5033c0();
+    table_entry_register_4a_509c10();
+    table_entry_register_4b_509ee0();
+    table_entry_register_4c_50a150();
+    table_entry_register_4d_508e20();
+    table_entry_register_4e_509110();
+    table_entry_register_4f_5096f0();
+    table_entry_register_52_509990();
+    table_entry_init_id66_503780();
+    table_entry_init_id67_504020();
+    table_entry_init_id50_506040();
+    table_entry_init_id51_5046f0();
+    table_entry_init_id53_506f30();
+    table_entry_register_54_508250();
+    table_entry_init_id55_5072e0();
+    table_entry_init_id56_5075d0();
+    table_entry_init_id57_507960();
+    table_entry_init_id58_507bf0();
+    table_entry_init_id59_507e80();
+    table_entry_init_ide6_506500();
+    table_entry_init_ide8_5069f0();
+    table_entry_init_id5b_5062a0();
+    table_entry_init_id5c_5015a0();
+    table_entry_init_id5d_5017c0();
+    table_entry_init_id5e_501b50();
+    table_entry_init_id5f_501ca0();
+    table_entry_init_id60_501e50();
+    table_entry_init_id61_502030();
+    table_entry_register_62_5084b0();
+    table_entry_register_63_508660();
+    table_entry_register_64_508880();
+    table_entry_register_65_508b70();
+    table_entry_register_69_50aa00();
+    table_entry_register_6a_50aca0();
+    table_entry_register_e7_50a4b0();
+    table_entry_register_6c_50b130();
+    table_entry_register_f9_50b370();
+    table_entry_register_fa_50b400();
+    table_entry_register_6d_50c300();
+    table_entry_register_6e_50cb90();
+    table_entry_register_6f_50d0a0();
+    table_entry_register_70_50bf10();
+    table_entry_register_71_50c0a0();
+    table_entry_init_id1d_4ecbf0();
+    table_entry_register_79_50d340();
+    g_5bb1a0 = 0;
+    return 1;
+}
+RE_HOOK(0x51aa30, tables_register_all_51aa30, "83 ec 34 53 56 57 33 db 83 ec 34");

@@ -1532,3 +1532,606 @@ void __cdecl quad_draw_4f7260(uint8_t* a, uint8_t* b, float x, float y, int z, c
     at<DrawFn>(at<uint8_t*>(at<uint8_t*>(disp, 0x74), 8), 0xec)(disp, vt, 4, 1, at(b, 0x30));
 }
 RE_HOOK(0x4f7260, quad_draw_4f7260, "83 ec 78 56 8b b4 24 84 00 00 00");
+
+// ---- Paket w10_8
+namespace {
+auto* const bug_holes_collect_49b5e0 = re::orig<int __cdecl(void*)>(0x49b5e0);
+auto* const foreach_result_488110 = re::orig<int __cdecl(void*, int)>(0x488110);
+auto* const set_flag_bit31_4884e0 = re::orig<void* __cdecl(void*, int)>(0x4884e0);
+auto* const input_dispatch_1014_p4_404210 = re::orig<int __cdecl(int, int, int, int, int)>(0x404210);
+auto* const global_5b7ecc_get = re::orig<int __cdecl()>(0x4f0030);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4a71c0);
+auto* const send_1213_to_5b7ffc_52cf50 = re::orig<int __cdecl(int, int)>(0x52cf50);
+
+// FMOD-Importe (Zeiger in der Importtabelle)
+auto& fsound_is_playing = re::global<char(__stdcall*)(int)>(0x55c23c);
+auto& fsound_3d_set_attributes = re::global<int(__stdcall*)(int, const float*, const float*)>(0x55c25c);
+auto& fsound_stream_open_mpeg = re::global<int(__stdcall*)(const char*, unsigned)>(0x55c298);
+auto& fsound_stream_open_wav = re::global<int(__stdcall*)(const char*, unsigned)>(0x55c2a8);
+
+int& g_5b7ec8 = re::global<int>(0x5b7ec8);
+int& g_5b86a0 = re::global<int>(0x5b86a0);
+int& g_5b8698 = re::global<int>(0x5b8698);
+const float& g_float_55c51c = re::global<const float>(0x55c51c);
+const float& g_float_55c688 = re::global<const float>(0x55c688);
+const float& g_float_587000 = re::global<const float>(0x587000);
+const float& g_float_587004 = re::global<const float>(0x587004);
+}  // namespace
+
+// Sammelt über 0x5b8374 (bug_holes_collect_49b5e0) und gibt dessen erstes Wort (Zähler) zurück.
+// FUNCTION: STTA 0x4f1860
+int __cdecl bug_holes_collect_5b8374_4f1860() {
+    bug_holes_collect_49b5e0(&g_handles_5b8374);
+    return at(&g_handles_5b8374, 0);
+}
+RE_HOOK(0x4f1860, bug_holes_collect_5b8374_4f1860, "68 74 83 5b 00 e8 76 9d fa ff");
+
+// FUNCTION: STTA 0x4f2140
+int __cdecl input_dispatch_1014_5b7e88_4f2140(int a) {
+    return input_dispatch_1014_p4_404210(re::global<int>(0x5b7e88), 1, a, 0, re::global<int>(0x5b7f10));
+}
+RE_HOOK(0x4f2140, input_dispatch_1014_5b7e88_4f2140, "a1 10 7f 5b 00 8b 4c 24 04");
+
+// Zum Knoten mit Namen "RZone": Callback 0x4d4c70 auf die Gegenstellen anwenden. Rückgabe: dessen Ergebnis, ohne Knoten 0.
+// FUNCTION: STTA 0x4f0510
+int __cdecl rzone_foreach_others_4d4c70_4f0510() {
+    const int r = foreach_result_488110(g_node_5d20fc, 0x56ddcc);
+    if (!r) return 0;
+    return list_foreach_others_48d950(g_node_5d20fc, reinterpret_cast<void*>(r), reinterpret_cast<Cb4>(0x4d4c70), 0);
+}
+RE_HOOK(0x4f0510, rzone_foreach_others_4d4c70_4f0510, "a1 fc 20 5d 00 68 cc dd 56 00");
+
+// Zum Knoten mit Namen b: Callback 0x4d4c10 auf die Gegenstellen, danach Bit 31 setzen. Rückgabe 1.
+// FUNCTION: STTA 0x4f15d0
+int __cdecl node_foreach_others_set_flag31_4f15d0(void* a, int b) {
+    const int r = foreach_result_488110(a, b);
+    if (r) {
+        list_foreach_others_48d950(a, reinterpret_cast<void*>(r), reinterpret_cast<Cb4>(0x4d4c10), 0);
+        set_flag_bit31_4884e0(reinterpret_cast<void*>(r), 1);
+    }
+    return 1;
+}
+RE_HOOK(0x4f15d0, node_foreach_others_set_flag31_4f15d0, "8b 44 24 08 56 57 8b 7c 24 0c");
+
+// Liegt der Punkt (aus dem Knoten key, sonst pos) höchstens radius vom Objekt a (send_11a, +0x20) entfernt? Quadrat, NaN: 0.
+// FUNCTION: STTA 0x4f16d0
+int __cdecl target_in_range_4f16d0(int a, int key, const float* pos, float radius) {
+    if (key) {
+        const int n = foreach_result_488110(g_node_5d20fc, key);
+        if (!n) return 0;
+        pos = reinterpret_cast<const float*>(n + 0x10);
+    }
+    if (!pos) return 0;
+    uint8_t* o = static_cast<uint8_t*>(send_11a_49ad60(a));
+    if (!o) return 0;
+    const float d = vec3_dist_sq_53c960(pos, reinterpret_cast<const float*>(o + 0x20));
+    return static_cast<double>(d) <= static_cast<double>(radius) * static_cast<double>(radius) ? 1 : 0;
+}
+RE_HOOK(0x4f16d0, target_in_range_4f16d0, "8b 44 24 08 56 57 33 ff 85 c0");
+
+// Öffnet den Musikstrom i (Tabelle ab 0x59e218, Schritt 0x20; Bits 0..1 von +8: 1 WAV, 2 MPEG) und legt das Handle in
+// g_channel_flags[i] ab. Fehler: bt_fatal, Rückgabe 0. Ohne Sound 1.
+// FUNCTION: STTA 0x4f50f0
+int __cdecl sound_stream_open_4f50f0(int i) {
+    if (g_sound_enabled == 0) return 1;
+    const uint32_t kind = re::global<uint32_t>(0x59e220 + i * 0x20) & 3;
+    const unsigned mode = re::global<uint32_t>(0x59e21c + i * 0x20);
+    if (kind != 1 && kind != 2) {
+        const char* bad = music_path_4f4260(i);
+        bt_fatal(reinterpret_cast<const char*>(0x586d80), bad);
+        return 0;
+    }
+    const char* path = music_path_4f4260(i);
+    g_channel_flags[i] = (kind == 1 ? fsound_stream_open_wav : fsound_stream_open_mpeg)(path, mode);
+    if (g_channel_flags[i] != 0) return 1;
+    const char* err = sound_error_text_current_4f4040();
+    path = music_path_4f4260(i);
+    bt_fatal(reinterpret_cast<const char*>(0x586d50), path, err);
+    return 0;
+}
+RE_HOOK(0x4f50f0, sound_stream_open_4f50f0, "a1 34 af 5b 00 56 85 c0");
+
+// Setzt Bit 0x800000 in +0x18 des Objekts zu a2 (sonst des Objekts aus Nachricht 0x71d), sendet eine Reihe Nachrichten
+// an 5b7ec4/5b7ecc und merkt a3 in 0x5b8698. Rückgabe: Ergebnis der letzten Nachricht (0x62d).
+// FUNCTION: STTA 0x4f3840
+int __cdecl units_flag_800000_dispatch_4f3840(int, int a2, int a3) {
+    const int h_ecc = global_5b7ecc_get();
+    const int h_ec4 = global_5b7ec4_get();
+    send_1213_to_5b7ffc_52cf50(1, 0x3f000000);
+    g_5b86a0 = 1;
+    uint8_t* o = static_cast<uint8_t*>(send_11a_49ad60(a2));
+    if (!o) o = static_cast<uint8_t*>(send_11a_49ad60(input_dispatch(global_5b7f08_get(), 0x71d, 0, 0)));
+    units_collect_21c_4f1740();
+    input_dispatch(h_ec4, 0x11e, 0, 0);
+    at<uint32_t>(o, 0x18) |= 0x800000;
+    const int r = input_dispatch(h_ecc, 0x63c, 0, 0);
+    if (r && at(reinterpret_cast<void*>(r), 8) != at(o, 0x14)) {
+        const int n = input_dispatch(global_5b7ec4_get(), 0x123, at(o, 0x14), 0);
+        input_dispatch(h_ecc, 0x63b, n, 0);
+    }
+    input_dispatch(h_ecc, 0x62c, 0, 0);
+    input_dispatch(global_5b7ecc_get(), 0x631, 7, 0);
+    const int ret = input_dispatch(h_ecc, 0x62d, 0, 0);
+    g_5b8698 = a3;
+    return ret;
+}
+RE_HOOK(0x4f3840, units_flag_800000_dispatch_4f3840, "53 56 57 e8 e8 c7 ff ff");
+
+// Aktualisiert die 3D-Attribute (Position mit negiertem x, Geschwindigkeit aus der Differenz zur letzten Position durch
+// die Bilddauer) aller laufenden Samples (56 Einträge ab 0x5cdd60) relativ zu listener; beendet nicht mehr laufende. Das
+// Ergebnis von sqrt_guarded im Original wird verworfen und ist hier weggelassen.
+// FUNCTION: STTA 0x4f4df0
+void __cdecl sound_3d_update_4f4df0(const float* listener) {
+    if (g_sound_enabled == 0) return;
+    for (int i = 0; i < 56; ++i) {
+        uint8_t* e = sample_at(i);
+        if (!(at<uint8_t>(e, 4) & 1)) continue;
+        if (!fsound_is_playing(at(e, 0))) {
+            sample_stop_4f4c70(i);
+            continue;
+        }
+        const float vol = at<float>(e, 0x40);
+        if (!(vol > g_volume_min || vol < g_volume_min)) continue;
+        if (!listener) continue;
+        const float px = at<float>(e, 0xc), py = at<float>(e, 0x10), pz = at<float>(e, 0x14);
+        const float pos[3] = {-px, py, pz};
+        float vel[3];
+        float diff = static_cast<float>(static_cast<double>(px) - static_cast<double>(at<float>(e, 0x18)));
+        vel[0] = static_cast<float>(-(static_cast<double>(diff) / static_cast<double>(frame_seconds_get())));
+        diff = static_cast<float>(static_cast<double>(py) - static_cast<double>(at<float>(e, 0x1c)));
+        vel[1] = static_cast<float>(static_cast<double>(diff) / static_cast<double>(frame_seconds_get()));
+        diff = static_cast<float>(static_cast<double>(pz) - static_cast<double>(at<float>(e, 0x20)));
+        vel[2] = static_cast<float>(static_cast<double>(diff) / static_cast<double>(frame_seconds_get()));
+        fsound_3d_set_attributes(at(e, 0), pos, vel);
+        at(e, 0x18) = at(e, 0xc);
+        at(e, 0x1c) = at(e, 0x10);
+        at(e, 0x20) = at(e, 0x14);
+    }
+}
+RE_HOOK(0x4f4df0, sound_3d_update_4f4df0, "a1 34 af 5b 00 83 ec 18 85 c0");
+
+// Zeichnet ein Rechteck mit Textur aus dem Objekt (a+0x2c)->8 (UV-Rahmen +0x4c..+0x58) über die Anzeige-Funktion +0xec.
+// b liefert Anzeige (+0x50) und Verschiebung (+0x10/+0x14/+0x20/+0x24), c die Größe (+0xc/+0x10) und Textur (+0x30),
+// x, y Versatz, z Tiefenwert (Bitmuster). Rückgabe wie EAX: Ergebnis des Zeichenaufrufs. Zwischenwerte in double.
+// FUNCTION: STTA 0x4f9780
+int __cdecl quad_draw_textured_4f9780(uint8_t* a, uint8_t* b, uint8_t* c, float x, float y, uint32_t z) {
+    uint8_t* q = at<uint8_t*>(at<uint8_t*>(a, 0x2c), 8);
+    const float ox = static_cast<float>(static_cast<double>(at<float>(b, 0x20)) + static_cast<double>(at<float>(b, 0x10)) +
+                                        static_cast<double>(x));
+    const double sum_y = static_cast<double>(at<float>(b, 0x24)) + static_cast<double>(at<float>(b, 0x14)) +
+                         static_cast<double>(y);
+    const int w = at(c, 0xc);
+    const int h = at(c, 0x10);
+    const double wf = static_cast<float>(w);
+    const double hf = static_cast<float>(h);
+    const float x0 = static_cast<float>(static_cast<double>(w) + static_cast<double>(ox));
+    const float y0 = static_cast<float>(static_cast<double>(h) + sum_y);
+    const float y1 = static_cast<float>(sum_y + (hf + static_cast<double>(g_float_55c51c)));
+    const float x2 = static_cast<float>((wf + static_cast<double>(g_float_55c688)) + static_cast<double>(ox));
+    struct Vtx {
+        uint32_t unused;
+        int color;
+        float x, y;
+        uint32_t z;
+        uint32_t u, v;
+    };
+    const uint32_t u0 = at<uint32_t>(q, 0x4c), v0 = at<uint32_t>(q, 0x50);
+    const uint32_t u1 = at<uint32_t>(q, 0x54), v1 = at<uint32_t>(q, 0x58);
+    const Vtx vt[4] = {{0, -1, x0, y0, z, u0, v0},
+                       {0, -1, x0, y1, z, u0, v1},
+                       {0, -1, x2, y1, z, u1, v1},
+                       {0, -1, x2, y0, z, u1, v0}};
+    uint8_t* disp = at<uint8_t*>(b, 0x50);
+    typedef int(__cdecl * DrawFn)(void*, const void*, int, int, int);
+    return at<DrawFn>(at<uint8_t*>(at<uint8_t*>(disp, 0x74), 8), 0xec)(disp, vt, 4, 1, at(c, 0x30));
+}
+RE_HOOK(0x4f9780, quad_draw_textured_4f9780, "83 ec 7c 8b 84 24 80 00 00 00");
+
+// Zählt in der Tabelle ab 0x5b8620 (Schritt 0x14) den Wert (+8) der Zone (Knoten RZone, bei RWall die zugehörige) um
+// +1 (add != 0) oder -1 und sendet bei passenden Flags (+0: Bit 2, dazu Bit 5 oder Bit 1 mit +0xc == 1) Meldungen
+// für die Einheit unit (muss Bit 0x10000 in +0x18 haben, oder 0 sein).
+// FUNCTION: STTA 0x4f2b10
+void __cdecl rzone_table_update_4f2b10(uint8_t* node, uint8_t* unit, int add) {
+    if (unit && !(at<uint32_t>(unit, 0x18) & 0x10000)) return;
+    if (!node) return;
+    void* zone = nullptr;
+    int is_zone = 0;
+    const char* name = reinterpret_cast<const char*>(node + 0x44);
+    if (strcmpi_crt(name, reinterpret_cast<const char*>(0x56ddcc)) == 0) {
+        zone = node;
+        is_zone = 1;
+    } else if (strcmpi_crt(name, reinterpret_cast<const char*>(0x56ed5c)) == 0) {
+        list_foreach_others_48d950(g_node_5d20fc, node, reinterpret_cast<Cb4>(0x4f2c90), reinterpret_cast<int>(&zone));
+    }
+    if (!zone) return;
+    for (int i = 0; i < g_table_count_5b8684; ++i) {
+        uint8_t* e = table_entry(i);
+        if (at(e, 4) != reinterpret_cast<int>(zone)) continue;
+        at(e, 8) += add ? 1 : -1;
+        const uint32_t fl = at<uint32_t>(e, 0);
+        if (!(fl & 4) || is_zone != 1) continue;
+        if (!((fl & 0x20) || ((fl & 2) && at(e, 0xc) == 1))) continue;
+        if (add) at(e, 8) -= 1;
+        const int r = input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0);
+        if (!r) continue;
+        if (at(unit, 0x14) != at(reinterpret_cast<void*>(r), 8)) continue;
+        const uint32_t fl2 = at<uint32_t>(e, 0);
+        if (fl2 & 1) {
+            unit_mark_and_copy_4f26e0(unit);
+            continue;
+        }
+        if (fl2 & 0x80) continue;
+        if (g_5b7ec8) input_dispatch(g_5b7ec8, 0x938, at(unit, 0x10), 0);
+        message_queue_add_norc_5381f0(global_5b7ec4_get(), 0x114, reinterpret_cast<int>(unit), 0);
+    }
+}
+RE_HOOK(0x4f2b10, rzone_table_update_4f2b10, "83 ec 08 53 55 8b 6c 24 18 33 db");
+
+// Hängt einen Punkt an die Liste (Zähler +0xa8, höchstens 250 Einträge zu 0x14 Byte ab +0xac): x = v[0] * s, y = Höhe -
+// v[1] * s (s in +0x1444, Höhe in +0x14e4), auf [0, +0x14e0] bzw. [0, +0x14e4] begrenzt, plus Versatz +0x14e8/+0x14ec;
+// dazu c, d, e. Rückgabe 1.
+// FUNCTION: STTA 0x4f7440
+int __cdecl point_add_scaled_4f7440(uint8_t* p, const float* v, int c, int d, int e) {
+    const int n = at(p, 0xa8);
+    if (n >= 0xfa) return 1;
+    uint8_t* en = p + 0xac + n * 0x14;
+    at(en, 8) = c;
+    const double s = at<float>(p, 0x1444);
+    float x = static_cast<float>(static_cast<double>(v[0]) * s);
+    float y = static_cast<float>(static_cast<double>(at<float>(p, 0x14e4)) - static_cast<double>(v[1]) * s);
+    if (!(x >= g_volume_min)) x = 0.0f;
+    if (x > at<float>(p, 0x14e0)) x = at<float>(p, 0x14e0);
+    if (!(y >= g_volume_min)) y = 0.0f;
+    if (y > at<float>(p, 0x14e4)) y = at<float>(p, 0x14e4);
+    at<float>(en, 0) = static_cast<float>(static_cast<double>(at<float>(p, 0x14e8)) + static_cast<double>(x));
+    at<float>(en, 4) = static_cast<float>(static_cast<double>(at<float>(p, 0x14ec)) + static_cast<double>(y));
+    at(en, 0xc) = d;
+    at(en, 0x10) = e;
+    at(p, 0xa8) = n + 1;
+    return 1;
+}
+RE_HOOK(0x4f7440, point_add_scaled_4f7440, "8b 4c 24 04 8b 81 a8 00 00 00");
+
+// Wie 0x4f7440, aber nur für Punkte im Rechteck (+0x5c, +0x60) bis (+0x64, +0x68) (sonst 0); Liste ab +0x70, Zähler +0x6c.
+// x = (v[0] - links) * s, y = (unten - v[1]) * s (s aus (+0x40)->0xe0 +0x1dac), begrenzt auf [0, 0x55c688] bzw.
+// [0, 0x55c51c] (bei Überschreitung 160 bzw. 120), plus (0x587000 - 1) bzw. (0x587004 - 1).
+// FUNCTION: STTA 0x4f7910
+int __cdecl point_add_clipped_4f7910(uint8_t* p, const float* v, int c, int d, int e) {
+    const int n = at(p, 0x6c);
+    if (n >= 0xfa) return 1;
+    if (!(v[0] >= at<float>(p, 0x5c))) return 0;
+    if (v[0] > at<float>(p, 0x64)) return 0;
+    if (!(v[1] >= at<float>(p, 0x60))) return 0;
+    if (v[1] > at<float>(p, 0x68)) return 0;
+    uint8_t* en = p + 0x70 + n * 0x14;
+    at(en, 8) = c;
+    const double s = at<float>(at<uint8_t*>(at<uint8_t*>(p, 0x40), 0xe0), 0x1dac);
+    float x = static_cast<float>((static_cast<double>(v[0]) - static_cast<double>(at<float>(p, 0x5c))) * s);
+    float y = static_cast<float>((static_cast<double>(at<float>(p, 0x68)) - static_cast<double>(v[1])) * s);
+    if (!(x >= g_volume_min)) x = 0.0f;
+    if (x > g_float_55c688) x = 160.0f;
+    if (!(y >= g_volume_min)) y = 0.0f;
+    if (y > g_float_55c51c) y = 120.0f;
+    at<float>(en, 0) = static_cast<float>((static_cast<double>(g_float_587000) - static_cast<double>(g_float_one)) +
+                                          static_cast<double>(x));
+    at<float>(en, 4) = static_cast<float>((static_cast<double>(g_float_587004) - static_cast<double>(g_float_one)) +
+                                          static_cast<double>(y));
+    at(en, 0xc) = d;
+    at(en, 0x10) = e;
+    at(p, 0x6c) = n + 1;
+    return 1;
+}
+RE_HOOK(0x4f7910, point_add_clipped_4f7910, "8b 4c 24 04 56 8b 71 6c");
+
+// ---- Paket w11_11
+namespace {
+auto* const table_instance_new_5379f0 = re::orig<uint8_t* __cdecl(int, void*, int, int, int)>(0x5379f0);
+auto* const tess_node_recycle_53e5b0 = re::orig<int __cdecl(uint8_t*)>(0x53e5b0);
+auto* const global_5b82c8_get = re::orig<int __cdecl()>(0x4f0cc0);
+auto* const input_dispatch_1718_530d00 = re::orig<int __cdecl(int)>(0x530d00);
+auto* const input_dispatch_1715_if_1718_530cb0 = re::orig<int __cdecl(int)>(0x530cb0);
+auto* const global_5b7e84_exchange = re::orig<int __cdecl(int)>(0x4f3a20);
+auto* const engine_noop = re::orig<void __cdecl()>(0x53f5c0);
+auto* const send_11b_49adc0 = re::orig<uint8_t* __cdecl()>(0x49adc0);
+auto* const dispatch_113_49ade0 = re::orig<uint8_t* __cdecl(int*, int)>(0x49ade0);
+auto* const last_not_minus1_of3_at48_4aea90 = re::orig<int __cdecl(int)>(0x4aea90);
+auto* const add_slot_block_4b1470 = re::orig<int __cdecl(void*, float*)>(0x4b1470);
+auto* const tree_call_by_name1c_field_ec_54ac20 =
+    re::orig<int __cdecl(uint8_t*, const char*, void(__cdecl*)(void*, void*), void*)>(0x54ac20);
+
+int (&g_5b86c8)[4] = re::global<int[4]>(0x5b86c8);
+int& g_5b7bb0 = re::global<int>(0x5b7bb0);
+int& g_5b7bac = re::global<int>(0x5b7bac);
+int& g_5b7e88 = re::global<int>(0x5b7e88);
+
+using Cb2 = void(__cdecl*)(void*, void*);
+const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+}  // namespace
+
+// Gibt die vier Knoten ab 0x5b86c8 frei (Slot auf 0) und setzt 0x5b7bb0 auf 0. Rückgabe wie EAX: letzter Slotwert bzw. Ergebnis.
+// FUNCTION: STTA 0x4f0bf0
+int __cdecl slots_5b86c8_recycle_4f0bf0() {
+    int eax = 0;
+    for (int* p = g_5b86c8; p < g_5b86c8 + 4; ++p) {
+        eax = *p;
+        if (eax != 0) {
+            eax = tess_node_recycle_53e5b0(reinterpret_cast<uint8_t*>(eax));
+            *p = 0;
+        }
+    }
+    g_5b7bb0 = 0;
+    return eax;
+}
+RE_HOOK(0x4f0bf0, slots_5b86c8_recycle_4f0bf0, "56 be c8 86 5b 00 8b 06 85 c0");
+
+// Nachrichten 0x1718/0x1715 an global_5b82c8, Austausch von 0x5b7e84 gegen 0, Instanz 0x35 der Tabellenvorlage aus 5b7e88.
+// FUNCTION: STTA 0x4f2100
+uint8_t* __cdecl table_instance_new_35_4f2100(int a) {
+    g_5b7bac = input_dispatch_1718_530d00(global_5b82c8_get());
+    input_dispatch_1715_if_1718_530cb0(global_5b82c8_get());
+    global_5b7e84_exchange(0);
+    uint8_t* r = table_instance_new_5379f0(0x35, reinterpret_cast<void*>(g_5b7e88), 0, a, 0);
+    engine_noop();
+    return r;
+}
+RE_HOOK(0x4f2100, table_instance_new_35_4f2100, "e8 bb eb ff ff 50 e8 f5 eb 03 00");
+
+// Gibt die bis zu +0x7f4 Knoten ab +0x7a0 (Schritt 0x14) aus global_5b7e90 frei. Rückgabe wie EAX: der Zähler +0x7f4.
+// FUNCTION: STTA 0x4f2530
+int __cdecl entries_7a0_recycle_4f2530() {
+    uint8_t* b = global_5b7e90_addr();
+    int i = 0;
+    if (at(b, 0x7f4) > 0) {
+        int* p = reinterpret_cast<int*>(b + 0x7a0);
+        do {
+            if (*p != 0) {
+                tess_node_recycle_53e5b0(reinterpret_cast<uint8_t*>(*p));
+                *p = 0;
+            }
+            ++i;
+            p += 5;
+        } while (i < at(b, 0x7f4));
+    }
+    return at(b, 0x7f4);
+}
+RE_HOOK(0x4f2530, entries_7a0_recycle_4f2530, "53 57 e8 b9 da ff ff 8b d8 33 ff");
+
+// Tabelleneintrag mit der id suchen, Bit 2 der Flags löschen, die Knoten der Liste 0x5d20fc dazu durchgehen und, wenn
+// kein Eintrag mehr aktiv ist, den Knoten +0x10 des Eintrags freigeben. Rückgabe wie EAX (ohne id undefiniert, hier 0).
+// FUNCTION: STTA 0x4f2da0
+int __cdecl table_entry_deactivate_4f2da0(int id) {
+    if (id == 0) return 0;
+    const int n = g_table_count_5b8684;
+    int i = 0;
+    if (n <= 0) return 0;
+    while (at(table_entry(i), 4) != id) {
+        ++i;
+        if (i >= n) return i;
+    }
+    uint8_t* e = table_entry(i);
+    at(e, 0) = at(e, 0) & ~4;
+    list_foreach_others_48d950(g_node_5d20fc, reinterpret_cast<void*>(id),
+                               reinterpret_cast<Cb4>(rwall_foreach_others_4d4c70_4f2e20), 0);
+    int r = static_cast<int>(table_active_flag2_4f33b0());
+    if (r != 0) return r;
+    int node = at(table_entry(i), 0x10);
+    if (node == 0) return 0;
+    return tess_node_recycle_53e5b0(reinterpret_cast<uint8_t*>(node));
+}
+RE_HOOK(0x4f2da0, table_entry_deactivate_4f2da0, "56 57 8b 7c 24 0c 85 ff 74 66");
+
+// Legt für die Einträge 0x24 bis 0x38 (Zeiger ab +0x1f4 von obj+0x94) je ein Objekt an ("MISSCONT: Creating Unit"), schickt die
+// Slotblöcke und Nachrichten 0x233/0x23c/0x240 und meldet es mit 0x11f. Rückgabe: Feld obj+0x94.
+// FUNCTION: STTA 0x4f00e0
+int __cdecl misscont_create_units_4f00e0(uint8_t* obj) {
+    const int mc = at(obj, 0x94);
+    uint8_t* a = send_11b_49adc0();
+    input_dispatch(global_5b7ec4_get(), 0x11e, 0, 0);
+    int s[16] = {};
+    s[1] = at(a, 8);
+    s[8] = reinterpret_cast<int>(a + 0xc);
+    s[10] = 1;
+    s[12] = 0x3f800000;
+    int* slot = reinterpret_cast<int*>(mc + 0x1f4);
+    for (int ebx = 0x24; ebx < 0x39; ++ebx, ++slot) {
+        void* const u = reinterpret_cast<void*>(*slot);
+        if (u == nullptr) continue;
+        s[0] = last_not_minus1_of3_at48_4aea90(*slot);
+        bt_log(str_at(0x5854a0), ebx, *slot, at(u, 0x40));
+        uint8_t* o = dispatch_113_49ade0(s, 0);
+        float buf[7];
+        add_slot_block_4b1470(u, buf);
+        input_dispatch(at(o, 0xcc), 0x233, reinterpret_cast<int>(buf), 0);
+        if (at(u, 0x88) != -1) input_dispatch(at(o, 0xcc), 0x23c, at(u, 0x88), 0);
+        if (at(u, 0x8c) != -1) input_dispatch(at(o, 0xcc), 0x23c, at(u, 0x8c), 0);
+        if (at(u, 0x90) != -1) input_dispatch(at(o, 0xcc), 0x240, at(u, 0x90), 0);
+        if (at(u, 0x94) != -1) input_dispatch(at(o, 0xcc), 0x240, at(u, 0x94), 0);
+        at(reinterpret_cast<void*>(*slot), 0x40) = at(o, 0x10);
+        input_dispatch(global_5b7ec4_get(), 0x11f, reinterpret_cast<int>(o), at(o, 0x14));
+    }
+    return mc;
+}
+RE_HOOK(0x4f00e0, misscont_create_units_4f00e0, "83 ec 5c 8b 44 24 60 53 55 56");
+
+// Lädt die drei Blitz-Sprites (LIGHTING1 bis 3) über den Grafiktreiber und legt je einen Eintrag (0x670) in der Liste 0x869d20
+// an, abgelegt in +0 / +4 / +8 des Objekts. Rückgabe: der letzte Eintrag.
+// FUNCTION: STTA 0x4fbaf0
+void* __cdecl lighting_sprites_load_4fbaf0(void* self) {
+    at<float>(self, 0x10) = 1.5707964f;
+    at(self, 0xc) = 0;
+    at(self, 0x30) = 0;
+    static const uint32_t names[3] = {0x587348, 0x587328, 0x587308};
+    void* p = self;
+    void* r = nullptr;
+    for (int k = 0; k < 3; ++k) {
+        uint8_t* inner = at<uint8_t*>(at<uint8_t*>(display_get(), 0x74), 8);
+        auto load = at<int(__cdecl*)(uint8_t*, const char*, void**, int)>(inner, 0x7c);
+        load(display_get(), str_at(names[k]), &p, 1);
+        const int one[2] = {0x3f800000, 0x3f800000};
+        const int zero[2] = {0, 0};
+        r = list_869d20_add_entry_539020(reinterpret_cast<int>(p), 0x670, zero, one, one, one, 0x3f800000);
+        at<void*>(self, k * 4) = r;
+    }
+    return r;
+}
+RE_HOOK(0x4fbaf0, lighting_sprites_load_4fbaf0, "83 ec 20 56 8b 74 24 28 33 c0");
+
+// Hängt an die Objekte TelePort_Gate, Twin50_Base, Twin80_Base, GeoThermalGenerator, Target_Red/Green/Blue und WindMillShaft
+// die Rückruffunktionen 0x4f0d40 (WindMillShaft: 0x4f0cf0) mit {id, 1, Objekt} als Argument. Rückgabe: Ergebnis des letzten Aufrufs.
+// FUNCTION: STTA 0x4f0df0
+int __cdecl mission_object_callbacks_register_4f0df0() {
+    int l[3];
+    const Cb2 cb = reinterpret_cast<Cb2>(0x4f0d40);
+    l[1] = 1;
+    l[2] = input_dispatch(global_5b7ec4_get(), 0x124, reinterpret_cast<int>(str_at(0x56107c)), 0);
+    l[0] = 0x3f;
+    tree_call_by_name1c_field_ec_54ac20(reinterpret_cast<uint8_t*>(global_5b7f14_get()), str_at(0x565b74), cb, l);
+    l[1] = 1;
+    l[0] = 0xc6;
+    l[2] = reinterpret_cast<int>(send_11b_49adc0());
+    tree_call_by_name1c_field_ec_54ac20(reinterpret_cast<uint8_t*>(global_5b7f14_get()), str_at(0x5855d4), cb, l);
+    l[1] = 1;
+    l[0] = 0xc7;
+    l[2] = reinterpret_cast<int>(send_11b_49adc0());
+    tree_call_by_name1c_field_ec_54ac20(reinterpret_cast<uint8_t*>(global_5b7f14_get()), str_at(0x5855c8), cb, l);
+    l[0] = 0x47;
+    tree_call_by_name1c_field_ec_54ac20(reinterpret_cast<uint8_t*>(global_5b7f14_get()), str_at(0x5855b4), cb, l);
+    static const struct {
+        int id;
+        uint32_t name;
+    } targets[3] = {{0x2c, 0x5855a8}, {0x2b, 0x585598}, {0x2a, 0x58558c}};
+    for (const auto& t : targets) {
+        l[1] = 1;
+        l[2] = input_dispatch(global_5b7ec4_get(), 0x124, reinterpret_cast<int>(str_at(0x56107c)), 0);
+        l[0] = t.id;
+        tree_call_by_name1c_field_ec_54ac20(reinterpret_cast<uint8_t*>(global_5b7f14_get()), str_at(t.name), cb, l);
+    }
+    return tree_call_by_name1c_field_ec_54ac20(reinterpret_cast<uint8_t*>(global_5b7f14_get()), str_at(0x58557c),
+                                               reinterpret_cast<Cb2>(0x4f0cf0), nullptr);
+}
+RE_HOOK(0x4f0df0, mission_object_callbacks_register_4f0df0, "83 ec 0c 56 6a 00 be 01 00 00 00");
+
+// Vier Eckpunkte um (arg3, arg4) + Objektposition, gedreht um arg7 (sin/cos), als Polygon (4 Punkte, 1, Feld +0x30) an die
+// Zeichenfunktion +0xec des Grafiktreibers von obj1+0x50. Wörtlich nachgebildet (x87 mit Zwischenwerten in ST).
+// FUNCTION: STTA 0x4f98e0
+__declspec(naked) void __cdecl rotated_quad_draw_4f98e0(int, int, float, float, int, int, float) {
+    __asm {
+        sub esp, 0x84
+        push esi
+        mov esi, [esp + 0x8c]
+        push edi
+        mov edi, [esp + 0xa8]
+        fld dword ptr [esi + 0x20]
+        fadd dword ptr [esi + 0x10]
+        push edi
+        fadd dword ptr [esp + 0x9c]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0x9c]
+        fld dword ptr [esi + 0x24]
+        fadd dword ptr [esi + 0x14]
+        fadd dword ptr [esp + 0xa0]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0xa0]
+        mov eax, fpu_sin
+        call eax
+        fstp dword ptr [esp + 0xc]
+        push edi
+        mov eax, fpu_cos
+        call eax
+        mov eax, [esp + 0x9c]
+        fild dword ptr [eax + 0x14]
+        mov ecx, [eax + 0x20]
+        mov edx, [eax + 0x24]
+        mov [esp + 0x38], ecx
+        mov ecx, [esp + 0xa8]
+        fmul dword ptr ds:[0x55c308]
+        fild dword ptr [eax + 0x18]
+        mov [esp + 0x3c], edx
+        mov edx, [eax + 0x20]
+        mov [esp + 0x34], ecx
+        mov ecx, [esp + 0xac]
+        fmul dword ptr ds:[0x55c308]
+        mov [esp + 0x54], edx
+        mov edx, [esp + 0xa8]
+        mov [esp + 0x28], ecx
+        mov [esp + 0x50], edx
+        mov [esp + 0x44], ecx
+        fstp dword ptr [esp + 0x14]
+        fld st(0)
+        fmul dword ptr [esp + 0x10]
+        fstp dword ptr [esp + 0x20]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x10]
+        fstp dword ptr [esp + 0x18]
+        fmul st(0), st(1)
+        fstp dword ptr [esp + 0x10]
+        fmul dword ptr [esp + 0x14]
+        fld dword ptr [esp + 0xa0]
+        fsub dword ptr [esp + 0x10]
+        fst dword ptr [esp + 0x14]
+        fadd dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [esp + 0xa4]
+        fsub dword ptr [esp + 0x20]
+        fst dword ptr [esp + 0x1c]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x30]
+        fld dword ptr [eax + 0x2c]
+        fadd dword ptr [eax + 0x24]
+        fst dword ptr [esp + 0x58]
+        fld dword ptr [esp + 0x14]
+        fsub dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x48]
+        fld dword ptr [esp + 0x1c]
+        fadd st(0), st(2)
+        fstp dword ptr [esp + 0x4c]
+        fld dword ptr [eax + 0x28]
+        fadd dword ptr [eax + 0x20]
+        fst dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 0x70]
+        fstp dword ptr [esp + 0x74]
+        fld dword ptr [esp + 0x10]
+        fadd dword ptr [esp + 0xa0]
+        fsub dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x64]
+        fld st(0)
+        fadd dword ptr [esp + 0x20]
+        mov esi, [esi + 0x50]
+        mov [esp + 0x6c], edx
+        mov edx, [esp + 0x1c]
+        mov [esp + 0x60], ecx
+        fadd dword ptr [esp + 0xa4]
+        mov [esp + 0x8c], edx
+        mov edx, [eax + 0x24]
+        mov eax, [eax + 0x30]
+        mov [esp + 0x90], edx
+        fstp dword ptr [esp + 0x68]
+        fld dword ptr [esp + 0x10]
+        fadd dword ptr [esp + 0x18]
+        mov edx, [esp + 0xa8]
+        mov [esp + 0x7c], ecx
+        mov [esp + 0x88], edx
+        push eax
+        fadd dword ptr [esp + 0xa4]
+        push 1
+        push 4
+        fstp dword ptr [esp + 0x8c]
+        fld dword ptr [esp + 0x2c]
+        fadd dword ptr [esp + 0xb0]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x90]
+        mov ecx, [esi + 0x74]
+        fstp st(0)
+        mov edx, [ecx + 8]
+        lea ecx, [esp + 0x30]
+        push ecx
+        push esi
+        call dword ptr [edx + 0xec]
+        add esp, 0x1c
+        pop edi
+        pop esi
+        add esp, 0x84
+        ret
+    }
+}
+RE_HOOK(0x4f98e0, rotated_quad_draw_4f98e0, "81 ec 84 00 00 00 56");

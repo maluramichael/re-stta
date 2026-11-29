@@ -574,3 +574,378 @@ RE_HOOK(0x52d670, register_entry_21_52d670, "83 ec 34 56 57 83 ec 34 33 c0");
 // FUNCTION: STTA 0x52de40
 int __cdecl register_entry_f3_52de40() { return register_table_entry(0xf3, 0x52deb0, 4, 0x489c, g_58cfc8, g_58cfcc); }
 RE_HOOK(0x52de40, register_entry_f3_52de40, "83 ec 34 8b 0d cc cf 58 00");
+
+// ---- Welle 10, Paket 9
+namespace {
+auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
+auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
+auto* const frame_stats_warmup = re::orig<void __cdecl()>(0x533f50);
+auto* const global_5b1b24_get = re::orig<int __cdecl()>(0x402db0);
+auto* const message_deliver_recursive_nodata_538250 = re::orig<int __cdecl(void*, int, int, int)>(0x538250);
+auto* const options_get = re::orig<uint8_t* __cdecl()>(0x402fd0);
+auto* const sub_402f70 = re::orig<void __cdecl(void*)>(0x402f70);
+auto* const sub_402fe0 = re::orig<void __cdecl(void*)>(0x402fe0);
+auto* const count_slots_of_type_4b05d0 = re::orig<int __cdecl(void*, int, int)>(0x4b05d0);
+auto* const table_register_29_51cc10 = re::orig<int __cdecl()>(0x51cc10);
+auto* const table_register_2a_51e4f0 = re::orig<int __cdecl()>(0x51e4f0);
+auto* const record_with_flags_9_4b0c70 = re::orig<uint8_t* __cdecl(int)>(0x4b0c70);
+auto* const row_check_4b1050 = re::orig<int __cdecl(void*, void*)>(0x4b1050);
+auto* const entry_56d318_matches_4b17e0 = re::orig<int __cdecl(void*, int)>(0x4b17e0);
+auto* const entry52_unless_dead_4aead0 = re::orig<void* __cdecl(void*, int)>(0x4aead0);
+auto* const entry_by_flags_4aeaf0 = re::orig<void* __cdecl(void*, int)>(0x4aeaf0);
+auto* const chain_405570 = re::orig<uint8_t* __cdecl(void*)>(0x405570);
+}  // namespace
+
+// Zählt je nach Bit 0x28 im Byte +0x94 des Datensatzes idx (Größe 0x9c, Tabelle 0x5b7b3c) mit count_matching_88_all oder
+// count_slots_of_type (Modus 1).
+// FUNCTION: STTA 0x529280
+int __cdecl count_slots_or_matching_529280(int, void* a, int idx) {
+    uint8_t* g = global_5b7b3c_get();
+    if (!(at<uint8_t>(g, idx * 0x9c + 0x94) & 0x28)) return count_slots_of_type_4b05d0(a, idx, 1);
+    return count_matching_88_all_5220a0(static_cast<uint8_t*>(a), idx);
+}
+RE_HOOK(0x529280, count_slots_or_matching_529280, "e8 4b 76 f8 ff 8b 4c 24 0c");
+
+// Trägt Eintrag 0x22 ein und ruft bei Erfolg die übrigen Eintragsfunktionen auf, 1 bei Erfolg.
+// FUNCTION: STTA 0x52ab50
+int __cdecl register_entries_all_52ab50() {
+    if (!register_table_entry(0x22, 0x52abf0, 8, 0x1818)) return 0;
+    table_register_29_51cc10();
+    table_register_2a_51e4f0();
+    register_entry_28_528810();
+    register_entry_2c_520170();
+    register_entry_23_529ba0();
+    register_entry_2b_520b00();
+    register_entry_2e_5220e0();
+    register_entry_2d_5247a0();
+    register_entry_27_5293c0();
+    register_entry_24_526690();
+    register_entry_31_52a3f0();
+    register_entry_25_525b10();
+    register_entry_36_527070();
+    return 1;
+}
+RE_HOOK(0x52ab50, register_entries_all_52ab50, "83 ec 34 56 57 83 ec 34 33 c0");
+
+// Wie collect_matching_records_523ab0, aber mit record_with_flags_9, row_check_4b1050 und Zusatzprüfung über
+// entry1c_field14 (Wert 1 ergibt -1) und den Eintrag 0x56d318 (kein Treffer ergibt 3). 1, wenn es mehr Treffer als count gab.
+// FUNCTION: STTA 0x523ba0
+int __cdecl collect_matching_records_9_523ba0(uint8_t* p1, void* p2, void* obj, int* arr, int count, int skip) {
+    for (int i = 0; i < count; i++) {
+        arr[i * 2] = 0;
+        arr[i * 2 + 1] = -1;
+    }
+    int matched = 0;
+    int hits = 0;
+    int* cur = arr;
+    for (uint8_t* rec = record_with_flags_9_4b0c70(0); rec; rec = record_with_flags_9_4b0c70(at<int>(rec, 0) + 1)) {
+        int rule = row_check_4b1050(obj, rec);
+        if (rule == 0) {
+            const int key = at<int>(rec, 0);
+            if (entry1c_field14_52b5b0(p1, key) == 1) {
+                rule = -1;
+            } else if (find_entry_56d318_4b17a0(key) && entry_56d318_matches_4b17e0(p2, key) == 0) {
+                rule = 3;
+            }
+        }
+        int idx = last_not_minus1_of3_at48_4aea90(reinterpret_cast<int>(obj));
+        uint8_t* g = global_5b7b3c_get();
+        if (!(at<uint8_t>(g, idx * 0x9c + 0x94) & 0x10) && rule == 0) {
+            if (matched >= skip) {
+                if (hits < count) {
+                    cur[1] = rule;
+                    cur[0] = reinterpret_cast<int>(rec);
+                }
+                hits++;
+                cur += 2;
+            }
+            matched++;
+        }
+    }
+    return hits > count;
+}
+RE_HOOK(0x523ba0, collect_matching_records_9_523ba0, "51 53 8b 5c 24 1c 55 33 ed");
+
+// Für die 0x24 Objekte ab p3+0x1c (Kette über chain_405570) wird der Zustand aus dem Eintrag in p2+0x164 (je Objekt)
+// oder aus dem Datensatz des Objekts (+0x64) übernommen. Ohne Eintrag (0) wird aus dem Datensatz kopiert, sonst über
+// entry_by_flags / entry52_unless_dead nach Modus (*p3)+0x1814 gewählt. src behält seinen Wert über die Durchläufe.
+// FUNCTION: STTA 0x5208e0
+void __cdecl copy_entry_states_5208e0(int, uint8_t* p2, int* p3) {
+    void* src = p2;
+    int* pb = reinterpret_cast<int*>(p2 + 0x164);
+    for (int i = 0; i < 0x24; i++) {
+        uint8_t* o = reinterpret_cast<uint8_t*>(p3[7 + i]);
+        uint8_t* e = chain_405570(o);
+        uint8_t* rec = at<uint8_t*>(o, 0x64);
+        at<int>(rec, 0x9c) = i;
+        uint8_t* ent = reinterpret_cast<uint8_t*>(pb[i]);
+        if (!ent) {
+            memcpy(e + 0x2c, rec, 0x34);
+            memcpy(e + 0x60, rec + 0x34, 0x34);
+            memcpy(e + 0x94, rec + 0x68, 0x34);
+            at<uint32_t>(e, 8) &= ~0x100u;
+        } else {
+            uint8_t* ctx = reinterpret_cast<uint8_t*>(p3[0]);
+            const int mode = at<int>(ctx, 0x1814);
+            if (mode == 0) {
+                src = entry_by_flags_4aeaf0(at<void*>(ctx, 0x1c), reinterpret_cast<int>(ent));
+            } else if (mode >= 1 && mode <= 4) {
+                const int v = at<int>(ent, 0x84 + mode * 4);
+                src = (v != -1) ? entry52_unless_dead_4aead0(at<void*>(ctx, 0x1c), v) : nullptr;
+            }
+            if (src) memcpy(e + 0x2c, src, 0x34);
+            else at<int>(e, 0x34) = 0;
+            at<int>(e, 0x68) = 0;
+            at<int>(e, 0x9c) = 0;
+            at<uint32_t>(e, 8) |= 0x100;
+        }
+    }
+}
+RE_HOOK(0x5208e0, copy_entry_states_5208e0, "83 ec 08 8b 44 24 10 8b 4c 24 14");
+
+// Für count Objekte (h = p4[k], Paar = p2[2k], p2[2k+1]) die Zustandskopie des Objekts in der Kette: ohne Eintrag (p2[2k] == 0)
+// aus dem Datensatz (+0x64) und Wert -1 in +0x9c, sonst aus entry52_unless_dead. p6 und p7 setzen Bit 0x100 und 0x200.
+// FUNCTION: STTA 0x524510
+void __cdecl set_entry_states_524510(void* base, int* p2, int, int* p4, int count, int p6, int p7) {
+    for (int k = 0; k < count; k++) {
+        uint8_t* h = reinterpret_cast<uint8_t*>(p4[k]);
+        uint8_t* e = chain_405570(h);
+        uint8_t* rec = at<uint8_t*>(h, 0x64);
+        obj_set_flag4_4056e0(h, 0);
+        const uint32_t fl = at<uint32_t>(e, 8) & 0xfffffcffu;
+        at<uint32_t>(e, 8) = fl;
+        int* pair = p2 + k * 2;
+        if (pair[0] == 0) {
+            memcpy(e + 0x2c, rec, 0x34);
+            memcpy(e + 0x60, rec + 0x34, 0x34);
+            memcpy(e + 0x94, rec + 0x68, 0x34);
+            if (p7 == 1) at<uint32_t>(e, 8) = fl | 0x200;
+            at<int>(rec, 0x9c) = -1;
+        } else {
+            const int v = at<int>(reinterpret_cast<void*>(pair[0]), 0);
+            void* src = entry52_unless_dead_4aead0(base, v);
+            memcpy(e + 0x2c, src, 0x34);
+            at<int>(e, 0x68) = 0;
+            at<int>(e, 0x9c) = 0;
+            if (p6 == 1) at<uint32_t>(e, 8) |= 0x100;
+            if (p7 == 1) at<uint32_t>(e, 8) |= 0x200;
+            if (pair[1] == 0) obj_set_flag4_4056e0(h, 1);
+            at<int>(rec, 0x9c) = at<int>(reinterpret_cast<void*>(pair[0]), 0);
+        }
+    }
+}
+RE_HOOK(0x524510, set_entry_states_524510, "51 8b 44 24 18 85 c0");
+
+// Übernimmt die Optionen aus p+0x2c (0x3c Byte) in die Spieloptionen, speichert sie in die Registry, wendet sie an und
+// initialisiert bei gesetzten Anzeigeschaltern (+0x20, +0x24, +0x28 gleich 1) die Anzeige über die Renderertabelle (+0x1c) neu.
+// FUNCTION: STTA 0x5286b0
+void __cdecl options_apply_reinit_5286b0(uint8_t* p) {
+    memcpy(options_get(), p + 0x2c, 0x3c);
+    sub_402f70(p + 0x2c);
+    sub_402fe0(options_get());
+    if (!(at<int>(p, 0x20) == 1 || at<int>(p, 0x24) == 1 || at<int>(p, 0x28) == 1)) return;
+    display_mode_has_32_528460(1);
+    unsigned flags = 0;
+    if (at<int>(p, 0x20) == 1) flags = 3;
+    if (at<int>(p, 0x24) == 1) flags |= 4;
+    if (at<int>(p, 0x28) == 1) flags |= 8;
+    using InitFn = int(__cdecl*)(void*, void*, void*, int);
+    uint8_t* rt = renderer_table();
+    flags |= 0x20;
+    HWND win = get_main_window();
+    void* disp = display_get();
+    int r = at<InitFn>(rt, 0x1c)(disp, p + 0x68, win, static_cast<int>(flags));
+    if (r != 1) {
+        bt_fatal(reinterpret_cast<const char*>(0x5605ac));
+        return;
+    }
+    if (at<int>(p, 0x24) == 1 || at<int>(p, 0x28) == 1) {
+        bt_log(reinterpret_cast<const char*>(0x5605d0), 0x280, 0x1e0);
+        int dims[2] = {0x280, 0x1e0};
+        rt = renderer_table();
+        win = get_main_window();
+        disp = display_get();
+        r = at<InitFn>(rt, 0x1c)(disp, dims, win, 0x83);
+        if (r != 1) bt_fatal(reinterpret_cast<const char*>(0x5605ac));
+        bt_log(reinterpret_cast<const char*>(0x5607d0));
+        message_deliver_recursive_nodata_538250(reinterpret_cast<void*>(global_5b1b24_get()), 0xe13, 0, 0);
+        bt_log(reinterpret_cast<const char*>(0x5607c4));
+        frame_stats_warmup();
+    }
+}
+RE_HOOK(0x5286b0, options_apply_reinit_5286b0, "83 ec 14 53 8b 5c 24 1c 55 56 57");
+
+// ---- Welle 11, Paket 5
+
+namespace {
+auto* const unk_5b18a8_set = re::orig<void __cdecl(int)>(0x402470);
+auto* const receivers_unblock_538370 = re::orig<int __cdecl(void*)>(0x538370);
+auto* const swap_5b1cd0_47a520 = re::orig<int __cdecl(int)>(0x47a520);
+auto* const swap_5b1cd4_47a540 = re::orig<int __cdecl(int)>(0x47a540);
+auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
+auto* const global_5b7ff8_get = re::orig<int __cdecl()>(0x4f0ca0);
+auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
+auto* const quad_submit_offset_53ad60 = re::orig<int __cdecl(void*, int, float, float, float, uint32_t)>(0x53ad60);
+auto* const quad_submit_rect_53aeb0 = re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t)>(0x53aeb0);
+auto* const table_entry_4aeb50 = re::orig<void* __cdecl(void*, int)>(0x4aeb50);
+auto* const table_entry_4aeb70 = re::orig<void* __cdecl(void*, int)>(0x4aeb70);
+auto* const owner_flag40000_set_4ae280 = re::orig<int __cdecl(int)>(0x4ae280);
+auto* const obj_set_flag40_4812c0 = re::orig<int __cdecl(int)>(0x4812c0);
+auto* const send_b2c_then_b21_4f9f30 = re::orig<int __cdecl(int)>(0x4f9f30);
+auto* const dispatch_d14_0_496ed0 = re::orig<int __cdecl()>(0x496ed0);
+auto* const dispatch_d14_1_496eb0 = re::orig<int __cdecl()>(0x496eb0);
+auto* const global_5b7f08_get = re::orig<int __cdecl()>(0x4a71c0);
+auto* const global_5b7ed0_get = re::orig<int __cdecl()>(0x4f0040);
+auto* const send_15_479fc0 = re::orig<int __cdecl(int)>(0x479fc0);
+auto* const send_126_49ac20 = re::orig<int __cdecl(int, int, int)>(0x49ac20);
+auto* const send_126_computer_49ac80 = re::orig<int __cdecl(int, int, int)>(0x49ac80);
+auto* const record_with_flags_21_4b0cb0 = re::orig<uint8_t* __cdecl(int)>(0x4b0cb0);
+auto* const find_slot_table164_4b0010 = re::orig<int __cdecl(void*, int)>(0x4b0010);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& g_float_55c6a0 = re::global<const float>(0x55c6a0);
+
+// Symbol des Eintrags edi an der Position von Objekt si, bei Treffer des Eingabeziels (Art 0x17) zusätzlich ein Rahmen
+// (Tabelle 0x4aeb70, Eintrag 0). Rechnung in double (Original: x87).
+void draw_slot_icon(void* p1, uint8_t* self, uint8_t* si, int edi) {
+    void* tab = at<void*>(at<void*>(self, 0), 0x1c);
+    void* e = table_entry_4aeb50(tab, at<int>(reinterpret_cast<void*>(edi), 0x54));
+    double y = static_cast<double>(at<float>(si, 0x44)) + at<float>(si, 0x34) + g_float_55c358;
+    double x = static_cast<double>(at<int>(si, 0x28)) + at<float>(si, 0x40) + at<float>(si, 0x30) - at<int>(e, 0x14) -
+               g_float_55c358;
+    quad_submit_rect_53aeb0(p1, e, static_cast<float>(x), static_cast<float>(y), 0x3fc00000, 0xffffffff);
+    if (input_dispatch(at<int>(at<void*>(self, 0x10), 0x14), 0x17, 0, 0) == edi) {
+        void* f = table_entry_4aeb70(at<void*>(at<void*>(self, 0), 0x1c), 0);
+        float y2 = static_cast<float>(static_cast<double>(at<float>(si, 0x44)) + at<float>(si, 0x34));
+        float x2 = static_cast<float>(static_cast<double>(at<float>(si, 0x40)) + at<float>(si, 0x30));
+        quad_submit_rect_53aeb0(p1, f, x2, y2, 0x3f800000, 0x46ff0000);
+    }
+}
+}  // namespace
+
+// FUNCTION: STTA 0x52c360
+int __cdecl enter_screen_52c360(uint8_t* a, int b) {
+    unk_5b18a8_set(0);
+    receivers_unblock_538370(at<void*>(at<void*>(a, 0x24), 0x14));
+    swap_5b1cd0_47a520(1);
+    return message_queue_add_norc_5381f0(at<int>(a, 0x24), 2, b, 0);
+}
+RE_HOOK(0x52c360, enter_screen_52c360, "56 6a 00 e8 08 61 ed ff");
+
+// 1, wenn die Zahl aus 0x529280 für den Eintrag den Mindestwert (Feld +0x10 des Eintrags, Größe 0x1c) erreicht.
+// FUNCTION: STTA 0x5292c0
+int __cdecl entry_count_reached_5292c0(uint8_t* a, int b, int c) {
+    int e = entry_first_or_self_521a40(b, c);
+    int n = count_slots_or_matching_529280(reinterpret_cast<int>(a), reinterpret_cast<void*>(b), e);
+    return n >= at<int>(a, e * 0x1c + 0x10);
+}
+RE_HOOK(0x5292c0, entry_count_reached_5292c0, "8b 44 24 0c 56 57 8b 7c 24 10");
+
+// Zeichnet zwei Vierecke mit Eintrag 0x65 der Liste 58, Größe p->+0x10 * 0x55c6a0 (oben und unten).
+// FUNCTION: STTA 0x52cec0
+int __cdecl draw_bars_52cec0(uint8_t* p) {
+    int g = global_5b7ff8_get();
+    int list = list_58_find_next_by_key_539f20(at<int>(at<void*>(reinterpret_cast<void*>(g), 0xc), 4), 0, 0x65);
+    float s = at<float>(p, 0x10) * g_float_55c6a0;
+    uint32_t v1 = at<uint32_t>(display_get(), 0x10);
+    quad_submit_offset_53ad60(at<void*>(p, 0), list, 0.0f, 0.0f, 1.0f, v1);
+    display_get();
+    uint32_t v2 = at<uint32_t>(display_get(), 0x10);
+    float h = static_cast<float>(static_cast<double>(at<float>(display_get(), 0x14)) - s);
+    return quad_submit_offset_53ad60(at<void*>(p, 0), list, 0.0f, h, 1.0f, v2);
+}
+RE_HOOK(0x52cec0, draw_bars_52cec0, "53 56 57 e8 d8 3d fc ff");
+
+// a == 0: Eingabe sperren, sonst freigeben.
+// FUNCTION: STTA 0x52cfe0
+int __cdecl set_input_locked_52cfe0(int a) {
+    if (a == 0) {
+        swap_5b1cd4_47a540(0);
+        owner_flag40000_set_4ae280(1);
+        obj_set_flag40_4812c0(1);
+        send_b2c_then_b21_4f9f30(1);
+        dispatch_d14_0_496ed0();
+        input_dispatch(global_5b7f08_get(), 0x72e, 0, 0);
+        input_dispatch(global_5b7f08_get(), 0x72f, 0, 0);
+        send_126_49ac20(0x260, 1, 0);
+        return send_126_computer_49ac80(0x260, 1, 0);
+    }
+    swap_5b1cd4_47a540(1);
+    owner_flag40000_set_4ae280(0);
+    send_b2c_then_b21_4f9f30(0);
+    obj_set_flag40_4812c0(0);
+    dispatch_d14_1_496eb0();
+    swap_5b1cd0_47a520(1);
+    send_15_479fc0(global_5b7ed0_get());
+    send_126_49ac20(0x260, 0, 0);
+    return send_126_computer_49ac80(0x260, 0, 0);
+}
+RE_HOOK(0x52cfe0, set_input_locked_52cfe0, "8b 44 24 04 85 c0 75 6f");
+
+// Zeichnet je belegtem Zeiger ab self+0x1f4 (Schritt 4, bis 0x248) das Symbol; Objekt si = *(self + local - 0x1d8).
+// FUNCTION: STTA 0x521840
+void __cdecl draw_slot_icons_521840(void* p1, uint8_t* self) {
+    for (int local = 500; local < 0x248; local += 4) {
+        uint8_t* si = at<uint8_t*>(self, local - 0x1d8);
+        int edi = at<int>(at<void*>(at<void*>(self, 0), 0x18), local);
+        if (edi) draw_slot_icon(p1, self, si, edi);
+    }
+}
+RE_HOOK(0x521840, draw_slot_icons_521840, "51 53 8b 5c 24 10 55 8b 6c 24 10");
+
+// Wie 0x521840, aber 0x24 Objekte aus den Zeigern ab self+0x1c; der Eintrag kommt aus Tabelle +0x164 des Besitzers.
+// FUNCTION: STTA 0x520a00
+void __cdecl draw_slot_icons_520a00(void* p1, uint8_t* self) {
+    uint8_t** ptr = reinterpret_cast<uint8_t**>(self + 0x1c);
+    for (int n = 0x24; n != 0; n--, ptr++) {
+        uint8_t* si = *ptr;
+        int edi = at<int>(at<void*>(at<void*>(self, 0), 0x18), at<int>(at<void*>(si, 0x64), 0x9c) * 4 + 0x164);
+        if (edi) draw_slot_icon(p1, self, si, edi);
+    }
+}
+RE_HOOK(0x520a00, draw_slot_icons_520a00, "51 53 8b 5c 24 10 55 8b 6c 24 10");
+
+// Füllt p4 (p5 Paare {Flag, Zeiger}) mit den zulässigen Datensätzen ab Index 0; die ersten p6 passenden werden
+// übersprungen. Flag -1 bei gesperrtem Eintrag. Ergebnis: mehr passende als p5.
+// FUNCTION: STTA 0x523cc0
+int __cdecl collect_entries_523cc0(uint8_t* p1, uint8_t* p2, uint8_t* p3, int* p4, int p5, int p6) {
+    for (int i = 0; i < p5; i++) {
+        p4[i * 2] = 0;
+        p4[i * 2 + 1] = -1;
+    }
+    int local_4 = 0, local_8 = 0;
+    int* ptr = p4 + 1;
+    uint8_t* rec = record_with_flags_21_4b0cb0(0);
+    while (rec) {
+        int id = at<int>(rec, 0);
+        int flag = -1;
+        if (entry1c_if_state1_52b580(p1, id)) {
+            flag = 0;
+            if (find_entry_56d318_4b17a0(id) && !entry_56d318_matches_4b17e0(p2, id)) flag = -1;
+        }
+        int idx = last_not_minus1_of3_at48_4aea90(reinterpret_cast<int>(p3));
+        uint8_t* g = global_5b7b3c_get();
+        if (!(at<uint8_t>(g, idx * 0x9c + 0x94) & 0x10) && flag == 0) {
+            if (local_4 >= p6) {
+                if (local_8 < p5) {
+                    bool b = false;
+                    uint8_t* ent = static_cast<uint8_t*>(entry1c_if_state1_52b580(p1, id));
+                    int cnt = count_matching_88_all_5220a0(p2, id);
+                    if (cnt >= at<int>(ent, 8) && find_slot_table164_4b0010(p2, reinterpret_cast<int>(p3)) >= 0x24) b = true;
+                    if (id == 0xcb && (at<int>(p3, 0x4c) != -1 || count_matching_88_522050(p3, 0xcb) > 0)) b = true;
+                    if ((id == 0xce || id == 0xcf) && count_matching_88_522050(p3, id) > 0) b = true;
+                    if (((id == 0xcc || id == 0xcd) && count_matching_88_522050(p3, id) > 0) || b)
+                        *ptr = -1;
+                    else
+                        *ptr = 0;
+                    ptr[-1] = reinterpret_cast<int>(rec);
+                }
+                local_8++;
+                ptr += 2;
+            }
+            local_4++;
+        }
+        rec = record_with_flags_21_4b0cb0(id + 1);
+    }
+    return local_8 > p5;
+}
+RE_HOOK(0x523cc0, collect_entries_523cc0, "83 ec 08 53 8b 5c 24 20 55 33 ed");

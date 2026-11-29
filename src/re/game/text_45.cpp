@@ -814,3 +814,365 @@ int __cdecl obj_init_452480(void* p, void* q) {
     return 1;
 }
 RE_HOOK(0x452480, obj_init_452480, "83 ec 0c 33 c0 56 8b 74 24 14");
+
+namespace {
+auto* const input_dispatch = re::orig<int __cdecl(int target, int kind, int a, int b)>(0x5381c0);
+auto* const point_in_polygon_489230 = re::orig<int __cdecl(void*, void*, const float*)>(0x489230);
+}  // namespace
+
+// reset_fields_4592c0 und release_node_and_buffer_459280, Rückgabe 1.
+// FUNCTION: STTA 0x458f00
+int __cdecl reset_and_release_458f00(void* p) {
+    reset_fields_4592c0(p);
+    release_node_and_buffer_459280(p);
+    return 1;
+}
+RE_HOOK(0x458f00, reset_and_release_458f00, "56 8b 74 24 08 56");
+
+// Knoten in p+0x48 freigeben (und löschen), dann release_node_and_buffer_459280, Rückgabe 1.
+// FUNCTION: STTA 0x458f20
+int __cdecl release_node48_and_buffer_458f20(void* p) {
+    if (at<int>(p, 0x48) != 0) {
+        node_release_492030(at<void*>(p, 0x48));
+        at<int>(p, 0x48) = 0;
+    }
+    release_node_and_buffer_459280(p);
+    return 1;
+}
+RE_HOOK(0x458f20, release_node48_and_buffer_458f20, "56 8b 74 24 08 8b 46 48 85 c0");
+
+// arc_move_update_452580 für alle belegten der 5 Einträge (je 0x38 Byte), Rückgabe 1.
+// FUNCTION: STTA 0x452390
+int __cdecl arc_move_update_all_452390(float* p) {
+    uint8_t* e = reinterpret_cast<uint8_t*>(p);
+    for (int i = 5; i != 0; --i, e += 0x38) {
+        if (*reinterpret_cast<int*>(e) != 0) arc_move_update_452580(reinterpret_cast<float*>(e));
+    }
+    return 1;
+}
+RE_HOOK(0x452390, arc_move_update_all_452390, "56 8b 74 24 08 57 bf 05 00 00 00");
+
+// Ersten freien Eintrag (erstes Feld 0) der 5 Einträge je 0x38 Byte mit obj_init_452480 füllen. 1 bei Erfolg, sonst 0.
+// FUNCTION: STTA 0x452350
+int __cdecl obj_init_free_slot_452350(void* p, void* q) {
+    uint32_t i = 0;
+    uint8_t* e = static_cast<uint8_t*>(p);
+    for (;;) {
+        if (*reinterpret_cast<int*>(e) == 0) break;
+        ++i;
+        e += 0x38;
+        if (i >= 5) return 0;
+    }
+    obj_init_452480(e, q);
+    return 1;
+}
+RE_HOOK(0x452350, obj_init_free_slot_452350, "8b 54 24 04 33 c0 8b ca 83 39 00");
+
+// Liegt Punkt b im Polygon bei **d+0x20, input_dispatch(**d+0xcc, 0x426, b, 0) und Rückgabe 0, sonst 1.
+// FUNCTION: STTA 0x457790
+int __cdecl polygon_hit_dispatch_457790(void* a, void* b, void*, int* d) {
+    uint8_t* const s = reinterpret_cast<uint8_t*>(*d);
+    if (point_in_polygon_489230(a, b, reinterpret_cast<const float*>(s + 0x20)) != 0) {
+        input_dispatch(at<int>(s, 0xcc), 0x426, reinterpret_cast<int>(b), 0);
+        return 0;
+    }
+    return 1;
+}
+RE_HOOK(0x457790, polygon_hit_dispatch_457790, "56 8b 74 24 14 8b 4c 24 08 57");
+
+// ---- Paket w11_0
+namespace {
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
+auto* const list_find_5b3c04_493c70 = re::orig<void* __cdecl(int)>(0x493c70);
+auto* const entry_create_493ca0 =
+    re::orig<void* __cdecl(int, int, uint32_t, int, int, int, int, int, int, const int*)>(0x493ca0);
+auto* const display_get = re::orig<int __cdecl()>(0x402450);
+const char* const s_sprites_effects_CherryBomberExpl_565300 = &re::global<const char>(0x565300);
+auto* const table_instance_new_5379f0 = re::orig<void* __cdecl(int, void*, int, void*, int)>(0x5379f0);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const table_5bb148_int = re::orig<int __cdecl(int)>(0x4febf0);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const fields58_5c_set_538ee0 = re::orig<void* __cdecl(void*, int, int)>(0x538ee0);
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const send_122_49ab00 = re::orig<void* __cdecl()>(0x49ab00);
+auto* const set_packed_bytes_to_floats_9c_53f280 = re::orig<int __cdecl(void*, uint32_t)>(0x53f280);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+const float& g_float_55c658 = re::global<const float>(0x55c658);
+const float& g_float_55c5fc = re::global<const float>(0x55c5fc);
+const float& g_float_55c360 = re::global<const float>(0x55c360);
+const float& g_volume_scale = re::global<const float>(0x55c314);  // 255.0
+const float& g_float_55c3a8 = re::global<const float>(0x55c3a8);
+}  // namespace
+
+// Objekt in p+4 freigeben und nullen. Rückgabe wie EAX im Original (Ergebnis der Freigabe, sonst 0).
+// FUNCTION: STTA 0x452680
+int __cdecl free_field4_452680(void* p) {
+    int r = 0;
+    if (at<int>(p, 4) != 0) {
+        r = spw_object_free_53f970(at<void*>(p, 4));
+        at<int>(p, 4) = 0;
+    }
+    return r;
+}
+RE_HOOK(0x452680, free_field4_452680, "56 8b 74 24 08 8b 46 04 85 c0");
+
+// Alle n Einträge (je 0x94 Byte) mit Zustand 1 über reset_and_release_458f00 zurücksetzen. Rückgabe 1, ohne Feld 0.
+// FUNCTION: STTA 0x4588b0
+int __cdecl reset_array_4588b0(void* p, uint32_t n) {
+    if (p == nullptr) return 0;
+    uint8_t* e = static_cast<uint8_t*>(p);
+    for (; n != 0; --n, e += 0x94) {
+        if (at<int>(e, 0) == 1) reset_and_release_458f00(e);
+    }
+    return 1;
+}
+RE_HOOK(0x4588b0, reset_array_4588b0, "56 8b 74 24 08 85 f6 75 04");
+
+// Alle n Einträge (je 0x94 Byte) des Felds **pp freigeben (458f20), das Feld freigeben und *pp nullen. Rückgabe 1, ohne Feld 0.
+// FUNCTION: STTA 0x4588f0
+int __cdecl free_array_4588f0(void** pp, uint32_t n) {
+    if (*pp == nullptr) return 0;
+    if (n != 0) {
+        int off = 0;
+        do {
+            release_node48_and_buffer_458f20(static_cast<uint8_t*>(*pp) + off);
+            off += 0x94;
+        } while (--n != 0);
+    }
+    heap_free(*pp);
+    *pp = nullptr;
+    return 1;
+}
+RE_HOOK(0x4588f0, free_array_4588f0, "53 8b 5c 24 08 83 3b 00");
+
+// Eintrag zu Kennung a suchen (list_find_5b3c04_493c70), nach *out; fehlt er, Art 9 neu anlegen.
+// FUNCTION: STTA 0x459e20
+int __cdecl entry_find_or_create_459e20(int a, int* out) {
+    if (a == 0) {
+        if (out != nullptr) *out = 0;
+        return reinterpret_cast<int>(out);
+    }
+    if (out == nullptr) return 0;
+    void* const found = list_find_5b3c04_493c70(a);
+    *out = reinterpret_cast<int>(found);
+    if (found != nullptr) return *out;
+    const int local[2] = {0, static_cast<int>(0xbf800000u)};
+    void* const r = entry_create_493ca0(9, a, 0x701, 0x41000000, 0x3dcccccd, 0x41700000, 0x431b0000, 0, 0, local);
+    *out = reinterpret_cast<int>(r);
+    return *out;
+}
+RE_HOOK(0x459e20, entry_find_or_create_459e20, "83 ec 08 56 57 8b 7c 24 14 85 ff");
+
+// Sprite "sprites/effects/CherryBomberExpl..." über die Zeichnertabelle (+0x7c) laden und mit der Parameterliste (26
+// Wörter, Position aus (*p)+0x20) als Tabellenobjekt 0xf1 anlegen. Rückgabe: das neue Objekt.
+// FUNCTION: STTA 0x45bfd0
+void* __cdecl cherry_bomber_effect_45bfd0(void* p) {
+    uint32_t s[26];
+    uint8_t* const disp = reinterpret_cast<uint8_t*>(display_get());
+    uint8_t* const rt = at<uint8_t*>(at<void*>(disp, 0x74), 8);
+    using LoadFn = int(__cdecl*)(int display, const char* name, void* dst, int flag);
+    reinterpret_cast<LoadFn>(at<uintptr_t>(rt, 0x7c))(display_get(), s_sprites_effects_CherryBomberExpl_565300, &s[13], 1);
+    uint8_t* const o = at<uint8_t*>(p, 0);
+    s[0] = 0x3f800000;
+    s[1] = at<uint32_t>(o, 0x88);
+    s[3] = at<uint32_t>(o, 0x88);
+    s[2] = 0x3f800000;
+    s[15] = 0x1e;
+    s[4] = 0x437f0000;
+    s[5] = 0x437f0000;
+    s[6] = 0x437f0000;
+    s[7] = 0x437f0000;
+    s[8] = 0x43160000;
+    s[9] = 0x43160000;
+    s[10] = 0x437f0000;
+    s[11] = 0x437f0000;
+    s[24] = 0;
+    s[25] = 3;
+    s[14] = 0x3b83126f;
+    s[12] = 0x3e99999a;
+    s[23] = 0x3f800000;
+    s[19] = 0;
+    s[20] = 0;
+    s[21] = 0;
+    s[22] = 0x3f800000;
+    s[16] = at<uint32_t>(o, 0x20);
+    s[17] = at<uint32_t>(o, 0x24);
+    s[18] = at<uint32_t>(o, 0x28);
+    return table_instance_new_5379f0(0xf1, nullptr, 0, s, 0);
+}
+RE_HOOK(0x45bfd0, cherry_bomber_effect_45bfd0, "83 ec 68 56 e8 77 64 fa ff");
+
+// Die Einträge (je 0x34 Byte, Feld +0x28 des Besitzers p, Anzahl +0x24) mit Zustand 0 um die Frame-Zeit +4 weiterbewegen
+// (Position +0x1c, Geschwindigkeit, Alter +0x30); läuft der Zeitgeber über, wird ein Effekt (Art 0x14) angelegt. Fällt
+// +0x24 unter 0, wird der Eintrag beendet (+0x2c des Besitzers zählt hoch). Rückgabe 1.
+// FUNCTION: STTA 0x4592e0
+int __cdecl entries_step_4592e0(void* p) {
+    if (at<uint32_t>(p, 0x24) == 0) return 1;
+    uint32_t i = 0;
+    int off = 0;
+    auto entry = [&]() { return at<uint8_t*>(p, 0x28) + off; };
+    do {
+        if (at<int>(entry(), 0) == 0) {
+            const double dt = at<float>(p, 4);
+            at<float>(entry(), 0x1c) = static_cast<float>(static_cast<double>(at<float>(entry(), 4)) * dt +
+                                                          static_cast<double>(at<float>(entry(), 0x10)));
+            at<float>(entry(), 0x20) = static_cast<float>(static_cast<double>(at<float>(entry(), 8)) * dt +
+                                                          static_cast<double>(at<float>(entry(), 0x14)));
+            at<float>(entry(), 0x24) = static_cast<float>(
+                (static_cast<double>(at<float>(entry(), 0xc)) - dt * static_cast<double>(g_float_55c658)) * dt +
+                static_cast<double>(at<float>(entry(), 0x18)));
+            at<float>(entry(), 0x28) =
+                static_cast<float>(static_cast<double>(at<float>(entry(), 0x28)) + static_cast<double>(g_float_55c5fc));
+            float* const age = &at<float>(entry(), 0x30);
+            *age = static_cast<float>(static_cast<double>(frame_seconds_avg()) + static_cast<double>(*age));
+            if (at<float>(entry(), 0x30) > g_float_55c360) {
+                at<float>(entry(), 0x30) = at<float>(entry(), 0x30) - g_float_55c360;
+                float vec[7] = {};
+                memcpy(vec, &at<uint8_t>(entry(), 0x1c), 12);
+                vec[6] = 1.0f;
+                void* ent;
+                if (at<uint32_t>(p, 0x14) & 0x400) {
+                    const int color = static_cast<int>(0xff1898ffu);
+                    const int t = table_5bb148_int(0x14);
+                    ent = list_d0_add_entry_538f00(global_5b7f14_get(), t, reinterpret_cast<const int*>(vec), 0x3f4ccccd,
+                                                   0x3fd9999a, 0x3f800000, &color, 0x180a88);
+                } else {
+                    const int e2c = at<int>(entry(), 0x2c);
+                    const int t = table_5bb148_int(0x14);
+                    ent = list_d0_add_entry_538f00(global_5b7f14_get(), t, reinterpret_cast<const int*>(vec), e2c, e2c,
+                                                   0x3f800000, nullptr, 0x180a88);
+                }
+                if (ent != nullptr) fields58_5c_set_538ee0(ent, 0x459790, 0);
+            }
+            if (!(at<float>(entry(), 0x24) >= g_volume_min)) {
+                at<int>(entry(), 0) = 1;
+                at<int>(p, 0x2c) = at<int>(p, 0x2c) + 1;
+            }
+        }
+        ++i;
+        off += 0x34;
+    } while (i < at<uint32_t>(p, 0x24));
+    return 1;
+}
+RE_HOOK(0x4592e0, entries_step_4592e0, "83 ec 24 56 8b 74 24 2c 57 33 ff");
+
+// Zeichnet die Zeilen (je 0x24 Byte, Anzahl +0x38, von hinten bis +0x40) des Polygonsatzes b über die Zeichnermethode
+// +0xd4: Eckpunkte aus dem Vertexfeld +0x30, Index-Feld +0x34, mit Versatz +0x4c/+0x50, Skalierung +0x2c, Ursprung
+// (*b)+0x20 und Matrix der Stapelspitze; Alpha aus (*b)+0x84 / Tabellenwert. Rückgabe 1.
+// FUNCTION: STTA 0x453480
+int __cdecl polys_submit_453480(void* a1, void* b) {
+    void* const v4 = at<void*>(at<void*>(at<void*>(a1, 8), 0x10), 0x50);
+    uint8_t* const v5 = at<uint8_t*>(at<void*>(v4, 0x74), 8);
+    const float* const matrix = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    void* const sr = send_122_49ab00();
+    void* const tbl = at<void*>(sr, 0xa0);
+    void* const obj = at<void*>(b, 0);
+    const int k = at<int>(obj, 0x1c);
+    const double q = static_cast<double>(at<float>(obj, 0x84)) * static_cast<double>(g_volume_scale) /
+                     static_cast<double>(at<float>(tbl, k * 0x9c + 0x44));
+    const uint32_t alpha = static_cast<uint32_t>(static_cast<int32_t>(q));
+    if (alpha < 0x20) {
+        if (at<uint8_t>(b, 4) & 0x10) {
+            set_packed_bytes_to_floats_9c_53f280(at<void*>(b, 0x60), 0xff000000u);
+            return 1;
+        }
+        set_packed_bytes_to_floats_9c_53f280(at<void*>(b, 0x60), 0xffb0ffb0u);
+    }
+    const uint32_t color = (alpha << 24) | 0xffffffu;
+    int row = at<int>(b, 0x38) - 1;
+    if (row < at<int>(b, 0x40)) return 1;
+    int off = row * 0x24;
+    uint32_t buf[7 * 16];
+    do {
+        const int prim = at<int>(at<void*>(b, 0x34), off);
+        int count = at<int>(b, 0x3c);
+        if (count > 0) {
+            int idxoff = off + 0x14;
+            int j = 0;
+            do {
+                uint32_t* const v = buf + 7 * j;
+                const int idx = at<int>(at<void*>(b, 0x34), idxoff);
+                uint8_t* const vert = at<uint8_t*>(b, 0x30) + idx * 0x24;
+                v[5] = at<uint32_t>(vert, 0x1c);
+                v[6] = at<uint32_t>(vert, 0x20);
+                float* const uv = reinterpret_cast<float*>(v + 5);
+                uv[0] = at<float>(b, 0x4c) + uv[0];
+                uv[1] = at<float>(b, 0x50) + uv[1];
+                float* const xyz = reinterpret_cast<float*>(v + 2);
+                v[2] = at<uint32_t>(vert, 0);
+                v[3] = at<uint32_t>(vert, 4);
+                v[4] = at<uint32_t>(vert, 8);
+                void* const o = at<void*>(b, 0);
+                const float sc = at<float>(b, 0x2c);
+                xyz[0] = sc * xyz[0];
+                xyz[1] = sc * xyz[1];
+                xyz[2] = sc * xyz[2];
+                xyz[0] = at<float>(o, 0x20) + xyz[0];
+                xyz[1] = at<float>(o, 0x24) + xyz[1];
+                xyz[2] = at<float>(o, 0x28) + xyz[2];
+                float out[3];
+                vec3_transform(matrix, xyz, out);
+                xyz[0] = out[0];
+                xyz[1] = out[1];
+                xyz[2] = out[2];
+                v[1] = color;
+                count = at<int>(b, 0x3c);
+                idxoff += 4;
+                ++j;
+            } while (j < count);
+        }
+        using DrawFn = int(__cdecl*)(void* dev, void* verts, int count, int one, int prim, void* idx, int m1);
+        reinterpret_cast<DrawFn>(at<uintptr_t>(v5, 0xd4))(v4, buf, at<int>(b, 0x3c), 1, prim, at<uint8_t*>(b, 0x34) + off + 4, -1);
+        --row;
+        off -= 0x24;
+    } while (row >= at<int>(b, 0x40));
+    return 1;
+}
+RE_HOOK(0x453480, polys_submit_453480, "81 ec 9c 00 00 00");
+
+// Liegt Punkt pt im Sichtbereich des Objekts (*a)->+0xf8? Drei Halbebenen-Tests (dot_ge_45b210) mit der Blickrichtung
+// (+0xc4)+0x54, dann (+0xc4)+0x6c in voller und in mit Konstante skalierter Länge, zuletzt Abstand <= Radius (*a)+0x88.
+// FUNCTION: STTA 0x45b250
+int __cdecl point_visible_45b250(void* a, const float* pt) {
+    {
+        uint8_t* const t = at<uint8_t*>(at<void*>(a, 0), 0xf8);
+        const float A[3] = {at<float>(t, 0x20), at<float>(t, 0x24), at<float>(t, 0x28)};
+        uint8_t* const q = at<uint8_t*>(t, 0xc4);
+        const float B[3] = {at<float>(q, 0x54), at<float>(q, 0x58), at<float>(q, 0x5c)};
+        if (dot_ge_45b210(pt, B, A) == 0) return 0;
+    }
+    auto test = [&](const float* V) -> int {
+        uint8_t* const t = at<uint8_t*>(at<void*>(a, 0), 0xf8);
+        const float r = at<float>(t, 0xa4);
+        const float m1 = r * V[1];
+        const float m2 = r * V[2];
+        const float A[3] = {static_cast<float>(static_cast<double>(r) * static_cast<double>(V[0]) +
+                                               static_cast<double>(at<float>(t, 0x20))),
+                            static_cast<float>(static_cast<double>(m1) + static_cast<double>(at<float>(t, 0x24))),
+                            static_cast<float>(static_cast<double>(m2) + static_cast<double>(at<float>(t, 0x28)))};
+        return dot_ge_45b210(pt, V, A);
+    };
+    {
+        uint8_t* const q = at<uint8_t*>(at<uint8_t*>(at<void*>(a, 0), 0xf8), 0xc4);
+        const float V[3] = {at<float>(q, 0x6c), at<float>(q, 0x70), at<float>(q, 0x74)};
+        if (test(V) == 1) return 0;
+    }
+    {
+        uint8_t* const q = at<uint8_t*>(at<uint8_t*>(at<void*>(a, 0), 0xf8), 0xc4);
+        const double k = g_float_55c3a8;
+        const float V[3] = {static_cast<float>(static_cast<double>(at<float>(q, 0x6c)) * k),
+                            static_cast<float>(static_cast<double>(at<float>(q, 0x70)) * k),
+                            static_cast<float>(static_cast<double>(at<float>(q, 0x74)) * k)};
+        if (test(V) == 1) return 0;
+    }
+    uint8_t* const o = at<uint8_t*>(a, 0);
+    uint8_t* const t = at<uint8_t*>(o, 0xf8);
+    const double dx = static_cast<double>(pt[0]) - static_cast<double>(at<float>(t, 0x20));
+    const double dy = static_cast<double>(pt[1]) - static_cast<double>(at<float>(t, 0x24));
+    const double dz = static_cast<double>(pt[2]) - static_cast<double>(at<float>(t, 0x28));
+    const double R = at<float>(o, 0x88);
+    const double sum = (dz * dz + dy * dy) + dx * dx;
+    return (R * R >= sum) ? 1 : 0;
+}
+RE_HOOK(0x45b250, point_visible_45b250, "83 ec 24 53 56 57 8b 7c 24 34");

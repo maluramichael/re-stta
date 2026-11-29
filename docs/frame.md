@@ -185,6 +185,12 @@ Regeln, die beim Nachbau aus der Disassembly gelten: Rückgabe ist, was beim `RE
 | 5 | 41 bis 64 Byte | 182 | `-Mission` 763 ersetzt, `-Off` der Welle 581, gleiche Szene bei 95 s |
 | 6 | 65 bis 100 Byte | 177 | `-Mission` 940 ersetzt, `-Off` der Welle 763, gleiche Szene bei 95 s |
 | 7 bis 9 | 101 bis 300 Byte | 844 | `-Mission` 1784 ersetzt, `-Off` der Wellen 940, siehe unten |
+| 10 und 11 | 301 bis 600 Byte und neue Blätter | 342 | nur Build, `re_tests`, `check_hooks.py`; Spieltest offen (Bildschirm gesperrt, siehe unten) |
+| 12 (CRT) | CRT-Blätter ab 0x54d000 | 61 von 87 | wie 10 und 11; ausgelassen: Startcode, SEH, `_chkstk`, Heap-Interna, Fragmente |
+
+Die CRT-Nachbauten liegen in `crt_54.cpp` (ab 0x54d000), `crt_55a.cpp`, `crt_55b.cpp` und `crt_55c.cpp`, geschrieben nur aus der Disassembly (kein CRT-Quelltext übernommen).
+
+Spieltest bei gesperrtem Bildschirm: Ist die Arbeitsstation gesperrt (`LogonUI` läuft, `OpenInputDesktop` scheitert), legt das Spiel sein Fenster an, kann es aber nie sichtbar machen; `run.ps1` meldet "kein Spielfenster", auch mit `-Original`. Das ist kein Fehler im Nachbau.
 
 Ab Welle 7 tauchen neue Blätter auf, deren Aufgerufene erst in den Wellen davor nachgebaut wurden (Aufrufer wie `0x51aa30`, die 28 bis 40 gleichartige Registrierfunktionen rufen). Größter Block: 0x50 (64 Kandidaten), darum zweigeteilt in `text_50.cpp` (0x500000 bis 0x507fff) und `text_50b.cpp` (0x508000 bis 0x50ffff).
 
