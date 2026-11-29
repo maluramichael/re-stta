@@ -395,3 +395,26 @@ RE_HOOK(0x506500, table_entry_init_ide6_506500, "83 ec 34 8b 0d 08 8a 58 00");
 int __cdecl table_entry_init_ide8_5069f0() { return table_entry_init(0xe8, 0x506ad0, 0x1c, 0x588ae8, 18); }
 RE_HOOK(0x5069f0, table_entry_init_ide8_5069f0, "83 ec 34 8b 0d ec 8a 58 00");
 
+
+// ---- Welle 11, Paket 1 (Funktionen bis 600 Byte, Bereich 0x50) ---------------------------------------------------
+namespace {
+auto* const table_entry_set_81_4fc6e0 = re::orig<int __cdecl()>(0x4fc6e0);
+auto* const table_entry_set_7d_4fb330 = re::orig<int __cdecl()>(0x4fb330);
+auto* const table_entry_ef_470370 = re::orig<int __cdecl()>(0x470370);
+auto* const table_entry_set_7c_4fb2c0 = re::orig<int __cdecl()>(0x4fb2c0);
+}  // namespace
+
+// Trägt die Tabelleneinträge 0x7a, 0x78, 0x7b, 0x7e (Namen ab 0x587780, 0x58776c, 0x587758, 0x587744) ein, danach
+// 0x81, 0x7d, 0xef, 0x7c über deren Einträge. 1 bei Erfolg, beim ersten Fehlschlag 0.
+// FUNCTION: STTA 0x5005e0
+int __cdecl table_entries_init_5005e0() {
+    if (!table_entry_init(0x7a, 0x4fac30, 0x1c, 0x587780, 16)) return 0;
+    if (!table_entry_init(0x78, 0x4fd430, 0x84, 0x58776c, 18)) return 0;
+    if (!table_entry_init(0x7b, 0x4fd8a0, 0x84, 0x587758, 17)) return 0;
+    if (!table_entry_init(0x7e, 0x4fc0d0, 0x30, 0x587744, 17)) return 0;
+    if (!table_entry_set_81_4fc6e0()) return 0;
+    if (!table_entry_set_7d_4fb330()) return 0;
+    if (!table_entry_ef_470370()) return 0;
+    return table_entry_set_7c_4fb2c0() != 0;
+}
+RE_HOOK(0x5005e0, table_entries_init_5005e0, "83 ec 34 a1 80 77 58 00");

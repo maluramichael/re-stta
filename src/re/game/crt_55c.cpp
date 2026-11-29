@@ -1,0 +1,612 @@
+// CRT-Funktionen der Exe aus 0x556000 bis 0x55ffff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
+// Enthalten: 96-Bit-Schiebehilfen und Null-Tests der Gleitkomma-Umwandlung, x87-Status und -Steuerwort, Umrechnung
+// Doppel- nach Erweiterungsformat, Zeichenumwandlung (wctomb, mbtowc), mbcs-strrchr, setmode, gmtime, Datumsberechnung
+// der Zeitzone, MessageBox-Zugriff, Suche in der Umgebung.
+// Nicht nachgebaut: 0x558e5d (3 Byte, zu kurz für den 5-Byte-Hook), 0x55702c (Aufruf von __amsg_exit, Programmende),
+// 0x558ea0 (löst x87-Ausnahmen absichtlich aus).
+#include "re.h"
+
+#include <windows.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace {
+auto* const mbsnbicoll_559038 = re::orig<int __cdecl(const unsigned char*, const unsigned char*, size_t)>(0x559038);
+auto* const crt_strrchr_558170 = re::orig<char* __cdecl(const char*, int)>(0x558170);
+
+int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);
+int& g_codepage_5caa58 = re::global<int>(0x5caa58);
+int& g_mb_codepage_flag = re::global<int>(0x86afbc);  // ungleich 0: Doppelbyte-Zeichensatz
+uint8_t& g_ctype_table_86b0c0 = re::global<uint8_t>(0x86b0c0);  // Zeichenklassen, Index Zeichen + 1, Bit 2 = Führungsbyte
+uintptr_t* const g_osfile_table = reinterpret_cast<uintptr_t*>(0x86b1e0);
+unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
+
+int& g_mb_active_5caa48 = re::global<int>(0x5caa48);
+int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
+uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+const uint16_t* const g_ctype16_5ad7ea = &re::global<uint16_t>(0x5ad7ea);
+char**& g_environ_5ca9d4 = re::global<char**>(0x5ca9d4);
+
+void*& g_messagebox_5caccc = re::global<void*>(0x5caccc);
+void*& g_getactivewindow_5cacd0 = re::global<void*>(0x5cacd0);
+void*& g_getlastactivepopup_5cacd4 = re::global<void*>(0x5cacd4);
+
+// struct tm der Exe
+int& g_tm_sec_5caca8 = re::global<int>(0x5caca8);
+int& g_tm_min_5cacac = re::global<int>(0x5cacac);
+int& g_tm_hour_5cacb0 = re::global<int>(0x5cacb0);
+int& g_tm_mday_5cacb4 = re::global<int>(0x5cacb4);
+int& g_tm_mon_5cacb8 = re::global<int>(0x5cacb8);
+int& g_tm_year_5cacbc = re::global<int>(0x5cacbc);
+int& g_tm_wday_5cacc0 = re::global<int>(0x5cacc0);
+int& g_tm_yday_5cacc4 = re::global<int>(0x5cacc4);
+int& g_tm_isdst_5cacc8 = re::global<int>(0x5cacc8);
+
+// Tage vor Monatsbeginn, Schaltjahr und Normaljahr
+const int* const g_daytab_leap_5b031c = &re::global<int>(0x5b031c);
+const int* const g_daytab_5b0350 = &re::global<int>(0x5b0350);
+
+// Beginn und Ende der Sommerzeit
+int& g_dst_start_year_5b0300 = re::global<int>(0x5b0300);
+int& g_dst_start_yday_5b0304 = re::global<int>(0x5b0304);
+int& g_dst_start_ms_5b0308 = re::global<int>(0x5b0308);
+int& g_dst_end_year_5b0310 = re::global<int>(0x5b0310);
+int& g_dst_end_yday_5b0314 = re::global<int>(0x5b0314);
+int& g_dst_end_ms_5b0318 = re::global<int>(0x5b0318);
+int& g_timezone_bias_5b0270 = re::global<int>(0x5b0270);
+
+uint8_t* osfile_flags(unsigned fd) {
+    return reinterpret_cast<uint8_t*>(g_osfile_table[static_cast<int>(fd) >> 5] + 4 + (fd & 0x1f) * 8);
+}
+}  // namespace
+
+// ---- 96-Bit-Hilfen (drei Doppelwörter, niedrigstes zuerst)
+
+// FUNCTION: STTA 0x556bf5
+int __cdecl crt_zero3_556bf5(uint32_t* p) {
+    p[0] = 0;
+    p[1] = 0;
+    p[2] = 0;
+    return 0;
+}
+RE_HOOK(0x556bf5, crt_zero3_556bf5, "57 8b 7c 24 08 33 c0 ab");
+
+// FUNCTION: STTA 0x556bda
+const uint32_t* __cdecl crt_copy3_556bda(uint32_t* dst, const uint32_t* src) {
+    for (int i = 0; i < 3; i++) dst[i] = src[i];
+    return src + 3;
+}
+RE_HOOK(0x556bda, crt_copy3_556bda, "8b 44 24 08 8b 4c 24 04 56");
+
+// FUNCTION: STTA 0x556c01
+int __cdecl crt_is_zero3_556c01(const int* p) {
+    for (int i = 0; i < 3; i++) {
+        if (p[i] != 0) return 0;
+    }
+    return 1;
+}
+RE_HOOK(0x556c01, crt_is_zero3_556c01, "8b 44 24 04 33 c9 83 38 00");
+
+// Addition mit Übertragsmeldung: Ergebnis nach *out, Rückgabe 1 bei Überlauf.
+// FUNCTION: STTA 0x558197
+int __cdecl crt_add_carry_558197(uint32_t a, uint32_t b, uint32_t* out) {
+    const uint32_t sum = a + b;
+    const int carry = (sum < a || sum < b) ? 1 : 0;
+    *out = sum;
+    return carry;
+}
+RE_HOOK(0x558197, crt_add_carry_558197, "8b 54 24 04 56 8b 74 24 0c");
+
+// Ein Bit nach rechts durch alle 96 Bit, Rückgabe der Adresse.
+// FUNCTION: STTA 0x558244
+uint32_t* __cdecl crt_shr1_96_558244(uint32_t* p) {
+    const uint32_t lo = p[0], mid = p[1], hi = p[2];
+    p[1] = (mid >> 1) | (hi << 31);
+    p[2] = hi >> 1;
+    p[0] = (lo >> 1) | (mid << 31);
+    return p;
+}
+RE_HOOK(0x558244, crt_shr1_96_558244, "8b 44 24 04 56 57 8b 50 08");
+
+// FUNCTION: STTA 0x558216
+uint32_t* __cdecl crt_shl1_96_558216(uint32_t* p) {
+    const uint32_t lo = p[0], mid = p[1], hi = p[2];
+    p[0] = lo + lo;
+    p[1] = (mid + mid) | (lo >> 31);
+    p[2] = (hi << 1) | (mid >> 31);
+    return p;
+}
+RE_HOOK(0x558216, crt_shl1_96_558216, "8b 44 24 04 56 57 8b 30");
+
+// Prüft, ob unterhalb von Bit n (von oben gezählt) alles null ist.
+// FUNCTION: STTA 0x556aaf
+int __cdecl crt_fn_556aaf(const uint32_t* p, int n) {
+    int idx = n / 32;
+    const int rem = n % 32;
+    const uint32_t mask = ~(0xffffffffu << ((0x1f - rem) & 31));
+    if (p[idx] & mask) return 0;
+    idx++;
+    if (idx < 3) {
+        const uint32_t* q = p + idx;
+        do {
+            if (*q != 0) return 0;
+            idx++;
+            q++;
+        } while (idx < 3);
+    }
+    return 1;
+}
+RE_HOOK(0x556aaf, crt_fn_556aaf, "8b 44 24 08 56 6a 20 99 59");
+
+// Um n Bit nach rechts durch alle 96 Bit.
+// FUNCTION: STTA 0x556c1c
+int __cdecl crt_shr96_556c1c(uint32_t* p, int n) {
+    const int words = n / 32;
+    const int bits = n % 32;
+    const uint32_t mask = ~(0xffffffffu << (bits & 31));
+    const int back = 32 - bits;
+    uint32_t carry = 0;
+    uint32_t* q = p;
+    for (int i = 0; i < 3; i++) {
+        const uint32_t v = *q;
+        const uint32_t kept = v & mask;
+        *q = (v >> (bits & 31)) | carry;
+        q++;
+        carry = kept << (back & 31);
+    }
+    int result = 0;
+    int i = 2;
+    int off = 8;
+    do {
+        uint8_t* base = reinterpret_cast<uint8_t*>(p);
+        if (i < words) {
+            *reinterpret_cast<uint32_t*>(base + off) = 0;
+            result = static_cast<int>(reinterpret_cast<uintptr_t>(p));
+        } else {
+            const uint32_t v = *reinterpret_cast<uint32_t*>(base + off - words * 4);
+            *reinterpret_cast<uint32_t*>(base + off) = v;
+            result = static_cast<int>(v);
+        }
+        i--;
+        off -= 4;
+    } while (off >= 0);
+    return result;
+}
+RE_HOOK(0x556c1c, crt_shr96_556c1c, "55 8b ec 83 ec 0c 8b 45 0c");
+
+// Doppelt (8 Byte) in Erweiterungsformat (10 Byte) umwandeln, Rückgabe: out.
+// FUNCTION: STTA 0x556f76
+uint32_t* __cdecl crt_dbl_to_ext_556f76(uint32_t* out, const uint32_t* in) {
+    const uint16_t top = *reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(in) + 6);
+    const uint32_t sign = top & 0x8000;
+    const uint32_t exp = (top >> 4) & 0x7ff;
+    uint32_t mant_hi = in[1] & 0xfffff;
+    const uint32_t mant_lo = in[0];
+    uint32_t lead = 0x80000000u;
+    uint32_t e;
+    if (exp == 0) {
+        if (mant_hi == 0 && mant_lo == 0) {
+            out[1] = 0;
+            out[0] = 0;
+            *reinterpret_cast<uint16_t*>(out + 2) = 0;
+            return out;
+        }
+        e = exp + 0x3c01;
+        lead = 0;
+    } else if (exp == 0x7ff) {
+        e = 0x7fff;
+    } else {
+        e = exp + 0x3c00;
+    }
+    uint32_t hi = (mant_lo >> 21) | (mant_hi << 11) | lead;
+    out[1] = hi;
+    out[0] = mant_lo << 11;
+    while ((hi & 0x80000000u) == 0) {
+        const uint32_t lo = out[0];
+        hi = (lo >> 31) | (hi + hi);
+        out[0] = lo + lo;
+        out[1] = hi;
+        e += 0xffff;
+    }
+    *reinterpret_cast<uint16_t*>(out + 2) = static_cast<uint16_t>(sign | e);
+    return out;
+}
+RE_HOOK(0x556f76, crt_dbl_to_ext_556f76, "55 8b ec 51 8b 55 0c");
+
+// ---- x87
+
+// FUNCTION: STTA 0x558e60
+__declspec(naked) int __cdecl crt_fstsw_558e60() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push ecx
+        fstsw word ptr [ebp - 2]
+        movsx eax, word ptr [ebp - 2]
+        leave
+        ret
+    }
+}
+RE_HOOK(0x558e60, crt_fstsw_558e60, "55 8b ec 51 9b dd 7d fe");
+
+// FUNCTION: STTA 0x558e6e
+__declspec(naked) int __cdecl crt_fnstsw_fnclex_558e6e() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push ecx
+        fnstsw word ptr [ebp - 2]
+        fnclex
+        movsx eax, word ptr [ebp - 2]
+        leave
+        ret
+    }
+}
+RE_HOOK(0x558e6e, crt_fnstsw_fnclex_558e6e, "55 8b ec 51 dd 7d fe db e2");
+
+// Steuerwort ändern: neu = (alt & ~mask) | (bits & mask), Rückgabe: altes Steuerwort.
+// FUNCTION: STTA 0x558e7d
+__declspec(naked) int __cdecl crt_fldcw_mask_558e7d(int bits, int mask) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push ecx
+        fstcw word ptr [ebp - 4]
+        mov eax, [ebp + 0xc]
+        mov ecx, eax
+        and eax, [ebp + 8]
+        not ecx
+        and ecx, [ebp - 4]
+        or ecx, eax
+        mov [ebp + 0xc], ecx
+        fldcw word ptr [ebp + 0xc]
+        movsx eax, word ptr [ebp - 4]
+        leave
+        ret
+    }
+}
+RE_HOOK(0x558e7d, crt_fldcw_mask_558e7d, "55 8b ec 51 9b d9 7d fc");
+
+// Exponent einsetzen: setzt im Doppelten den Exponentenanteil auf (e + 0x3fe), Vorzeichen und obere Mantisse bleiben.
+// FUNCTION: STTA 0x5590e5
+double __cdecl crt_fn_5590e5(double x, int e) {
+    uint64_t bits;
+    std::memcpy(&bits, &x, sizeof bits);
+    const uint32_t cx = static_cast<uint32_t>(bits >> 48) & 0x800f;
+    const uint32_t top = (static_cast<uint32_t>(e + 0x3fe) << 4) | cx;
+    bits = (bits & 0x0000ffffffffffffull) | (static_cast<uint64_t>(top & 0xffff) << 48);
+    double r;
+    std::memcpy(&r, &bits, sizeof r);
+    return r;
+}
+RE_HOOK(0x5590e5, crt_fn_5590e5, "55 8b ec 51 51 8b 45 10");
+
+// Steuerwort-Bits der CRT in Bits des x87-Steuerworts umsetzen (und zurück in 0x556994).
+// FUNCTION: STTA 0x556a26
+uint32_t __cdecl crt_fn_556a26(uint32_t v) {
+    uint32_t r = (v & 0x10) ? 1 : 0;
+    if (v & 8) r |= 4;
+    if (v & 4) r |= 8;
+    if (v & 2) r |= 0x10;
+    if (v & 1) r |= 0x20;
+    if (v & 0x80000) r |= 2;
+    const uint32_t rc = v & 0x300;
+    if (rc != 0) {
+        if (rc == 0x100) r |= 0x400;
+        else if (rc == 0x200) r |= 0x800;
+        else if (rc == 0x300) r |= 0xc00;
+    }
+    const uint32_t pc = v & 0x30000;
+    if (pc == 0) r |= 0x300;
+    else if (pc == 0x10000) r |= 0x200;
+    if (v & 0x40000) r |= 0x1000;
+    return r;
+}
+RE_HOOK(0x556a26, crt_fn_556a26, "53 8b 5c 24 08 33 c0 56");
+
+// FUNCTION: STTA 0x556994
+uint32_t __cdecl crt_fn_556994(uint32_t v) {
+    uint32_t r = (v & 1) ? 0x10 : 0;
+    if (v & 4) r |= 8;
+    if (v & 8) r |= 4;
+    if (v & 0x10) r |= 2;
+    if (v & 0x20) r |= 1;
+    if (v & 2) r |= 0x80000;
+    const uint32_t rc = v & 0xc00;
+    if (rc != 0) {
+        if (rc == 0x400) r |= 0x100;
+        else if (rc == 0x800) r |= 0x200;
+        else if (rc == 0xc00) r |= 0x300;
+    }
+    const uint32_t pc = v & 0x300;
+    if (pc == 0) r |= 0x20000;
+    else if (pc == 0x200) r |= 0x10000;
+    if (v & 0x1000) r |= 0x40000;
+    return r;
+}
+RE_HOOK(0x556994, crt_fn_556994, "53 8b 5c 24 08 33 c0 55");
+
+// ---- Dateideskriptoren
+
+// Flag 0x40 im Eintrag des Deskriptors (0 bei ungültigem Deskriptor).
+// FUNCTION: STTA 0x556167
+int __cdecl crt_fn_556167(unsigned fd) {
+    if (fd >= g_osfile_count) return 0;
+    return *osfile_flags(fd) & 0x40;
+}
+RE_HOOK(0x556167, crt_fn_556167, "8b 44 24 04 3b 05 e0 b2 86 00");
+
+// Text-/Binärmodus eines Deskriptors setzen (0x8000 binär, 0x4000 Text), Rückgabe: alter Modus.
+// FUNCTION: STTA 0x558fc2
+int __cdecl crt_setmode_558fc2(unsigned fd, int mode) {
+    if (fd < g_osfile_count) {
+        uint8_t* fl = osfile_flags(fd);
+        const uint8_t f = *fl;
+        if (f & 1) {
+            uint8_t nf;
+            if (mode == 0x8000) {
+                nf = f & 0x7f;
+            } else if (mode == 0x4000) {
+                nf = f | 0x80;
+            } else {
+                g_dos_error_5ca9ac = 0x16;
+                return -1;
+            }
+            *fl = nf;
+            return (f & 0x80) ? 0x4000 : 0x8000;
+        }
+    }
+    g_dos_error_5ca9ac = 9;
+    return -1;
+}
+RE_HOOK(0x558fc2, crt_setmode_558fc2, "8b 44 24 04 56 3b 05 e0 b2 86 00");
+
+// Setzt den Fehlercode: 1 -> 0x21, 2 und 3 -> 0x22; Rückgabe: Argument.
+// FUNCTION: STTA 0x558e37
+int __cdecl crt_fn_558e37(int kind) {
+    if (kind == 1) {
+        g_dos_error_5ca9ac = 0x21;
+    } else if (kind > 1 && kind <= 3) {
+        g_dos_error_5ca9ac = 0x22;
+    }
+    return kind;
+}
+RE_HOOK(0x558e37, crt_fn_558e37, "8b 44 24 04 83 f8 01");
+
+// ---- Zeichen
+
+// Zeichenklasse: Treffer in der Klassentabelle (bits) oder in der 16-Bit-Tabelle (mask).
+// FUNCTION: STTA 0x557c3f
+int __cdecl crt_fn_557c3f(uint8_t c, uint32_t mask, uint8_t bits) {
+    if ((&g_ctype_table_86b0c0)[c + 1] & bits) return 1;
+    const uint32_t r = mask ? (g_ctype16_5ad7ea[c] & mask) : 0;
+    return r != 0 ? 1 : 0;
+}
+RE_HOOK(0x557c3f, crt_fn_557c3f, "0f b6 44 24 04 8a 4c 24 0c");
+
+// wctomb: schreibt das Zeichen nach p, Rückgabe Byteanzahl oder -1.
+// FUNCTION: STTA 0x55618d
+int __cdecl crt_wctomb_55618d(char* p, uint16_t wc) {
+    if (p == nullptr) return 0;
+    if (g_mb_active_5caa48 == 0) {
+        if (wc < 0x100) {
+            *p = static_cast<char>(wc);
+            return 1;
+        }
+    } else {
+        BOOL used = 0;
+        const int r = WideCharToMultiByte(static_cast<UINT>(g_codepage_5caa58), 0x220, reinterpret_cast<LPCWSTR>(&wc), 1,
+                                          p, g_mb_cur_max_5ad9ec, nullptr, &used);
+        if (r != 0 && used == 0) return r;
+    }
+    g_dos_error_5ca9ac = 0x2a;
+    return -1;
+}
+RE_HOOK(0x55618d, crt_wctomb_55618d, "55 8b ec 8b 45 08 85 c0");
+
+// mbtowc: wandelt höchstens n Byte ab src in ein Zeichen nach dst, Rückgabe Byteanzahl, 0 bei Nullzeichen, -1 bei Fehler.
+// FUNCTION: STTA 0x5562e5
+int __cdecl crt_mbtowc_5562e5(uint16_t* dst, const uint8_t* src, uint32_t n) {
+    if (src == nullptr || n == 0) return 0;
+    const uint8_t c = *src;
+    if (c == 0) {
+        if (dst) *dst = 0;
+        return 0;
+    }
+    if (g_mb_active_5caa48 == 0) {
+        if (dst) *dst = c;
+        return 1;
+    }
+    if (g_lead_table_5ad7e0[c * 2 + 1] & 0x80) {
+        const int mx = g_mb_cur_max_5ad9ec;
+        if (mx > 1) {
+            if (static_cast<int>(n) < mx) {
+                g_dos_error_5ca9ac = 0x2a;
+                return -1;
+            }
+            if (MultiByteToWideChar(static_cast<UINT>(g_codepage_5caa58), 9, reinterpret_cast<LPCSTR>(src), mx,
+                                    reinterpret_cast<LPWSTR>(dst), dst != nullptr ? 1 : 0) != 0) {
+                return g_mb_cur_max_5ad9ec;
+            }
+        }
+        if (n >= static_cast<uint32_t>(g_mb_cur_max_5ad9ec) && src[1] != 0) return g_mb_cur_max_5ad9ec;
+    } else {
+        if (MultiByteToWideChar(static_cast<UINT>(g_codepage_5caa58), 9, reinterpret_cast<LPCSTR>(src), 1,
+                                reinterpret_cast<LPWSTR>(dst), dst != nullptr ? 1 : 0) != 0) {
+            return 1;
+        }
+    }
+    g_dos_error_5ca9ac = 0x2a;
+    return -1;
+}
+RE_HOOK(0x5562e5, crt_mbtowc_5562e5, "55 8b ec 53 56 8b 75 0c");
+
+// strrchr mit Doppelbyte-Zeichen; ohne Doppelbyte-Zeichensatz geht es an die einfache Version bei 0x558170.
+// FUNCTION: STTA 0x556506
+char* __cdecl crt_strrchr_mb_556506(const char* s, unsigned c) {
+    if (g_mb_codepage_flag == 0) return crt_strrchr_558170(s, static_cast<int>(c));
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(s);
+    char* res = nullptr;
+    for (;;) {
+        uint8_t b = *p;
+        unsigned cx = b;
+        if ((&g_ctype_table_86b0c0)[cx + 1] & 4) {
+            b = p[1];
+            p++;
+            if (b == 0) {
+                if (res == nullptr) res = const_cast<char*>(reinterpret_cast<const char*>(p));
+            } else {
+                cx = (cx << 8) | b;
+                if (c == cx) res = const_cast<char*>(reinterpret_cast<const char*>(p - 1));
+            }
+        } else if (c == cx) {
+            res = const_cast<char*>(reinterpret_cast<const char*>(p));
+        }
+        p++;
+        if (b == 0) break;
+    }
+    return res;
+}
+RE_HOOK(0x556506, crt_strrchr_mb_556506, "55 8b ec 33 c0 39 05 bc af 86 00");
+
+// ---- Umgebung
+
+// Sucht name (len Zeichen) in der Umgebungstabelle: Index bei Treffer, sonst negierte Anzahl der Einträge.
+// FUNCTION: STTA 0x5595d3
+int __cdecl crt_fn_5595d3(const unsigned char* name, size_t len) {
+    char** const base = g_environ_5ca9d4;
+    char** it = base;
+    const char* s = *it;
+    while (s != nullptr) {
+        if (mbsnbicoll_559038(name, reinterpret_cast<const unsigned char*>(s), len) == 0) {
+            const char ch = (*it)[len];
+            if (ch == '=' || ch == '\0') return static_cast<int>(it - base);
+        }
+        it++;
+        s = *it;
+    }
+    return -static_cast<int>(it - base);
+}
+RE_HOOK(0x5595d3, crt_fn_5595d3, "56 8b 35 d4 a9 5c 00 57");
+
+// ---- MessageBox (user32 wird erst beim ersten Aufruf geladen)
+
+// FUNCTION: STTA 0x557e8f
+int __cdecl crt_messagebox_557e8f(int text, int caption, int type) {
+    using GetWnd = int(__stdcall*)();
+    using GetPopup = int(__stdcall*)(int);
+    using MsgBox = int(__stdcall*)(int, int, int, int);
+    int owner = 0;
+    if (g_messagebox_5caccc == nullptr) {
+        HMODULE user32 = LoadLibraryA("user32.dll");
+        if (user32 == nullptr) return 0;
+        g_messagebox_5caccc = reinterpret_cast<void*>(GetProcAddress(user32, "MessageBoxA"));
+        if (g_messagebox_5caccc == nullptr) return 0;
+        g_getactivewindow_5cacd0 = reinterpret_cast<void*>(GetProcAddress(user32, "GetActiveWindow"));
+        g_getlastactivepopup_5cacd4 = reinterpret_cast<void*>(GetProcAddress(user32, "GetLastActivePopup"));
+    }
+    if (g_getactivewindow_5cacd0 != nullptr) {
+        owner = reinterpret_cast<GetWnd>(g_getactivewindow_5cacd0)();
+        if (owner != 0 && g_getlastactivepopup_5cacd4 != nullptr) {
+            owner = reinterpret_cast<GetPopup>(g_getlastactivepopup_5cacd4)(owner);
+        }
+    }
+    return reinterpret_cast<MsgBox>(g_messagebox_5caccc)(owner, text, caption, type);
+}
+RE_HOOK(0x557e8f, crt_messagebox_557e8f, "53 33 db 39 1d cc ac 5c 00");
+
+// ---- Zeit
+
+// gmtime: zerlegt die Sekunden seit 1970 in die struct tm der Exe (0x5caca8), Rückgabe: deren Adresse, 0 bei negativer Zeit.
+// FUNCTION: STTA 0x557594
+int* __cdecl crt_gmtime_557594(const int* tp) {
+    const int t = *tp;
+    if (t < 0) return nullptr;
+    const int quad = t / 0x7861f80;
+    int r = t + quad * -0x7861f80;
+    int year = quad * 4 + 0x46;
+    bool leap = false;
+    if (r >= 0x1e13380) {
+        r -= 0x1e13380;
+        year++;
+        if (r >= 0x1e13380) {
+            r -= 0x1e13380;
+            year++;
+            if (r >= 0x1e28500) {
+                year++;
+                r -= 0x1e28500;
+            } else {
+                leap = true;
+            }
+        }
+    }
+    g_tm_year_5cacbc = year;
+    const int yday = r / 0x15180;
+    g_tm_yday_5cacc4 = yday;
+    r += yday * -0x15180;
+    const int* tab = leap ? g_daytab_leap_5b031c : g_daytab_5b0350;
+    int mon = 1;
+    const int* q = tab + 1;
+    while (*q < yday) {
+        mon++;
+        q++;
+    }
+    mon--;
+    g_tm_mon_5cacb8 = mon;
+    g_tm_mday_5cacb4 = yday - tab[mon];
+    g_tm_wday_5cacc0 = (t / 0x15180 + 4) % 7;
+    const int hour = r / 0xe10;
+    g_tm_hour_5cacb0 = hour;
+    r += hour * -0xe10;
+    const int minute = r / 0x3c;
+    g_tm_min_5cacac = minute;
+    g_tm_sec_5caca8 = r - minute * 0x3c;
+    g_tm_isdst_5cacc8 = 0;
+    return &g_tm_sec_5caca8;
+}
+RE_HOOK(0x557594, crt_gmtime_557594, "55 8b 6c 24 08 56 33 f6");
+
+// Rechnet einen Umschaltzeitpunkt der Sommerzeit (Jahr, Monat, Woche/Wochentag oder Tag, Uhrzeit) in Tag im Jahr und
+// Millisekunden um. which == 1: Beginn (0x5b0300 bis 0x5b0308), sonst Ende (0x5b0310 bis 0x5b0318).
+// FUNCTION: STTA 0x557454
+void __cdecl crt_fn_557454(int which, int by_weekday, int year, int month, int week, int dow, int date, int hour, int minute,
+                           int sec, int ms) {
+    const bool leap_year = (year & 3) == 0;
+    int yday;
+    if (by_weekday == 1) {
+        const int base = leap_year ? g_daytab_leap_5b031c[month - 1] : g_daytab_5b0350[month - 1];
+        yday = base + 1;
+        const int rem = (year * 0x16d + (yday + ((year - 1) >> 2)) - 0x63db) % 7;
+        if (rem > dow) yday += week * 7 - rem + dow;
+        else yday += week * 7 - rem + dow - 7;
+        if (week == 5) {
+            const int limit = leap_year ? g_daytab_leap_5b031c[month] : g_daytab_5b0350[month];
+            if (yday > limit) yday -= 7;
+        }
+    } else {
+        const int base = leap_year ? g_daytab_leap_5b031c[month - 1] : g_daytab_5b0350[month - 1];
+        yday = base + date;
+    }
+    if (which == 1) {
+        g_dst_start_yday_5b0304 = yday;
+        g_dst_start_year_5b0300 = year;
+        g_dst_start_ms_5b0308 = (((hour * 0x3c + minute) * 0x3c) + sec) * 1000 + ms;
+    } else {
+        g_dst_end_yday_5b0314 = yday;
+        int v = (((hour * 0x3c + minute) * 0x3c) + g_timezone_bias_5b0270 + sec) * 1000 + ms;
+        g_dst_end_ms_5b0318 = v;
+        if (v < 0) {
+            g_dst_end_ms_5b0318 = v + 86400000;
+            yday--;
+            g_dst_end_yday_5b0314 = yday;
+        } else if (v >= 86400000) {
+            g_dst_end_ms_5b0318 = v - 86400000;
+            yday++;
+            g_dst_end_yday_5b0314 = yday;
+        }
+        g_dst_end_year_5b0310 = year;
+    }
+}
+RE_HOOK(0x557454, crt_fn_557454, "55 8b ec 83 7d 0c 01");

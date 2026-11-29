@@ -489,3 +489,57 @@ int __cdecl fade_field8c_41b710(void* p) {
     return 0;
 }
 RE_HOOK(0x41b710, fade_field8c_41b710, "53 56 8b 74 24 0c 57 33 ff");
+
+// ---- Paket w11_0
+namespace {
+auto* const fpu_atan2 = re::orig<double __cdecl(float, float)>(0x53c590);  // Ergebnis in ST0
+auto* const fpu_cos = re::orig<float __cdecl(float)>(0x53c9d0);
+auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);
+const float& g_float_55c3c0 = re::global<const float>(0x55c3c0);
+const float& g_float_55c3c4 = re::global<const float>(0x55c3c4);
+}  // namespace
+
+// Schwenk-Eingabe: Delta (a4 waagerecht, a3 senkrecht, durch a5 * Konstante geteilt) auf die Felder +0x114/+0x11c von
+// p2 addieren bzw. abziehen und je auf +-p1[0xb8]/p1[0xbc] begrenzen. Überschreitet die senkrechte Summe die Grenze,
+// geht der Rest als Winkel in die Blickrichtung (*p1)->+0xc4 +0x54..0x5c und wird per input_dispatch gemeldet.
+// FUNCTION: STTA 0x418d20
+int __cdecl look_delta_clamp_418d20(void* p1, void* p2, int a3, int a4, float a5) {
+    const double s = static_cast<double>(a5) * static_cast<double>(g_float_55c3c4);
+    const float t = static_cast<float>(static_cast<double>(a4) / s + static_cast<double>(at<float>(p2, 0x114)));
+    at<float>(p2, 0x114) = t;
+    const double u = static_cast<double>(at<float>(p2, 0x11c)) - static_cast<double>(a3) / s;
+    at<float>(p2, 0x11c) = static_cast<float>(u);
+    const float lim1 = at<float>(p1, 0xb8);
+    const float lim2 = at<float>(p1, 0xbc);
+    const double at_ = !(t >= g_volume_min) ? -static_cast<double>(t) : static_cast<double>(t);
+    if (at_ > static_cast<double>(lim1)) {
+        if (!(t >= g_volume_min))
+            at<float>(p2, 0x114) = -lim1;
+        else
+            at<float>(p2, 0x114) = lim1;
+    }
+    const bool uneg = !(u >= static_cast<double>(g_volume_min));
+    const double au = uneg ? -u : u;
+    if (!(au > static_cast<double>(lim2))) return 0;
+    float d;
+    if (uneg) {
+        d = static_cast<float>(static_cast<double>(lim2) - au);
+        at<float>(p2, 0x11c) = -lim2;
+    } else {
+        d = static_cast<float>(u - static_cast<double>(lim2));
+        at<float>(p2, 0x11c) = lim2;
+    }
+    void* const o = at<void*>(p1, 0);
+    uint8_t* q = at<uint8_t*>(o, 0xc4);
+    const double ang0 = fpu_atan2(-at<float>(q, 0x54), at<float>(q, 0x58));
+    const float ang = static_cast<float>(ang0 + static_cast<double>(d) + static_cast<double>(g_float_55c3c0));
+    const float c = fpu_cos(ang);
+    const float sn = fpu_sin(ang);
+    q = at<uint8_t*>(at<void*>(p1, 0), 0xc4);
+    at<float>(q, 0x54) = c;
+    at<float>(q, 0x58) = sn;
+    at<int>(q, 0x5c) = 0;
+    input_dispatch(at<int>(at<void*>(p1, 0), 0xc8), 0x1f, q + 0x54, nullptr);
+    return input_dispatch(at<int>(at<void*>(p1, 0), 0xc8), 0x1b, nullptr, nullptr);
+}
+RE_HOOK(0x418d20, look_delta_clamp_418d20, "83 ec 0c d9 44 24 20 d8 0d");

@@ -427,3 +427,26 @@ __declspec(naked) void* __cdecl effect_add_46f180(void* p) {
     }
 }
 RE_HOOK(0x46f180, effect_add_46f180, "8b 44 24 04 83 ec 1c 8b 48 48");
+
+// ---- Paket w11_0
+namespace {
+auto* const list_move_back_14_497300 = re::orig<int __cdecl(void*, void*)>(0x497300);
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
+}  // namespace
+
+// Ersten Knoten der Liste (*p)+0x30 über list_move_back_14_497300 abräumen (send_122_49ab00() als Ziel), dessen Objekt
+// (+8) freigeben und p[1] nullen. Rückgabe: Ergebnis der Freigabe, ohne Knoten 0.
+// FUNCTION: STTA 0x464110
+int __cdecl list_first_release_464110(void* p) {
+    void* const target = send_122_49ab00();
+    void* const n = list_first(at<uint8_t*>(p, 0) + 0x30);
+    int r = 0;
+    if (n != nullptr) {
+        void* const obj = at<void*>(n, 8);
+        list_move_back_14_497300(target, n);
+        r = spw_object_free_53f970(obj);
+    }
+    at<int>(p, 4) = 0;
+    return r;
+}
+RE_HOOK(0x464110, list_first_release_464110, "53 56 e8 e9 69 03 00 8b 74 24 0c");

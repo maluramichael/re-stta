@@ -809,3 +809,485 @@ void __cdecl c2m4_smoke_create_4ca330(void* p, const float* v) {
     at(p, 0x624) = input_dispatch(global_5b7ee4_get(), 0x1c13, reinterpret_cast<int>(s), 0);
 }
 RE_HOOK(0x4ca330, c2m4_smoke_create_4ca330, "83 ec 74 56 57 6a 06 e8 b4 48 03 00");
+
+// ---- Paket w10_5
+namespace {
+auto* const unit_send_263_clear_flags_4f3a40 = re::orig<int __cdecl(int)>(0x4f3a40);
+auto* const foreach_result_488110 = re::orig<uint8_t* __cdecl(void*, const void*)>(0x488110);
+auto* const set_flag_bit31_4884e0 = re::orig<void* __cdecl(void*, int)>(0x4884e0);
+auto* const global_5b7f14_get = re::orig<uint8_t* __cdecl()>(0x4f0080);
+auto* const obj_nearest_by_name8_54ad00 = re::orig<int __cdecl(void*, const char*, const float*, void**)>(0x54ad00);
+auto* const list_foreach_named_488170 = re::orig<int __cdecl(void*, const char*, void*, int)>(0x488170);
+auto* const tree_find_by_key_field_ec_54a410 = re::orig<uint8_t* __cdecl(void*, const void*)>(0x54a410);
+auto* const list_entry_add_4f9b40 = re::orig<int __cdecl(void*, int, int, uint32_t, uint32_t, int)>(0x4f9b40);
+auto* const table_add_entry_4f2a80 = re::orig<int __cdecl(int, int, int)>(0x4f2a80);
+auto* const send_127_49ad10 = re::orig<int __cdecl(int, int, int, int, int)>(0x49ad10);
+auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0);
+auto* const dispatch_113_49ade0 = re::orig<uint8_t* __cdecl(void*, int)>(0x49ade0);
+const float& g_float_55c340 = re::global<const float>(0x55c340);
+
+// Objekt zu name im Baum von global_5b7f14 suchen (Position 1,1,1) und Bit 4 in +0x20 seines Feldes +8 setzen
+// bzw. löschen.
+void nearest_flag4(const char* name, bool set) {
+    struct {
+        void* out;
+        float pos[3];
+    } l = {nullptr, {1.0f, 1.0f, 1.0f}};
+    if (obj_nearest_by_name8_54ad00(global_5b7f14_get(), name, l.pos, &l.out) && l.out) {
+        uint32_t& f = at<uint32_t>(at<void*>(l.out, 8), 0x20);
+        if (set) f |= 4; else f &= 0xfffffffb;
+    }
+}
+
+// C2M4: Farm-Schalter (Bit 0x2000000 in +0xc des Objekts zu Name tab[idx]) mit Logzeile. Rückgabe wie EAX: das Objekt.
+void* farm_toggle(int idx, int flag, uint32_t fmt, uint32_t tab) {
+    bt_log(str_at(fmt), idx + 1, str_at(flag ? 0x570324 : 0x570318));
+    uint8_t* o = foreach_result_488110(g_node_5d20fc, ptr_of(at<int>(ptr_of(tab), idx * 4)));
+    if (o) {
+        uint32_t& f = at<uint32_t>(o, 0xc);
+        if (flag == 1) f |= 0x2000000; else f &= 0xfdffffff;
+    }
+    return o;
+}
+
+// x87: Schwelle = (float)((f * K)^2) mit f = Feld +0x1c von node und K = Konstante 0x55c354 (ein Rundungsschritt).
+float range_sq_thr(const void* node) {
+    float thr;
+    __asm {
+        mov eax, node
+        fld dword ptr [eax + 0x1c]
+        fmul dword ptr ds:[0x55c354]
+        fld st(0)
+        fmul st(0), st(1)
+        fstp thr
+        fstp st(0)
+    }
+    return thr;
+}
+
+// vec3_dist_sq_53c960(a, b) <= thr (FCOMP + TEST AH,0x41: NaN zählt als wahr).
+bool dist_sq_le(const float* a, const float* b, float thr) {
+    int r;
+    __asm {
+        push b
+        push a
+        mov eax, 0x53c960
+        call eax
+        add esp, 8
+        fcomp thr
+        fnstsw ax
+        test ah, 0x41
+        setnz al
+        movzx eax, al
+        mov r, eax
+    }
+    return r != 0;
+}
+}  // namespace
+
+// C2M4: ruft c2m4_create_water_4ca8f0 für die 9 Einträge ab 0x572580 (Schritt 0xc) mit dem Ziel 0x572570.
+// FUNCTION: STTA 0x4ca8c0
+void __cdecl c2m4_create_water_all_4ca8c0() {
+    for (uint32_t e = 0x572580; e < 0x5725ec; e += 0xc)
+        c2m4_create_water_4ca8f0(reinterpret_cast<const float*>(e), reinterpret_cast<const float*>(0x572570));
+}
+RE_HOOK(0x4ca8c0, c2m4_create_water_all_4ca8c0, "56 be 80 25 57 00 68 70 25 57 00 56");
+
+// Zustand +0x100 = 2, Bit 15 in +0x2e8 löschen und dann 0x263 an +0x124 senden. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4c2d20
+int __cdecl set_state_2_clear_flag_4c2d20(int, void* p) {
+    const int f = at(p, 0x2e8);
+    at(p, 0x100) = 2;
+    if (f & 0x8000) {
+        at(p, 0x2e8) = f & ~0x8000;
+        return unit_send_263_clear_flags_4f3a40(at(p, 0x124));
+    }
+    return f;
+}
+RE_HOOK(0x4c2d20, set_state_2_clear_flag_4c2d20, "8b 4c 24 08 8b 81 e8 02 00 00");
+
+// Wie 0x4c2d20 mit Zustand +0x14c, Bit 7 in +0x1b4, Senden an +0x150; zusätzlich +8 = 0. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4c5250
+int __cdecl set_state_2_clear_flag_4c5250(int, void* p) {
+    const int f = at(p, 0x1b4);
+    at(p, 0x14c) = 2;
+    at(p, 8) = 0;
+    if (f & 0x80) {
+        at(p, 0x1b4) = f & ~0x80;
+        return unit_send_263_clear_flags_4f3a40(at(p, 0x150));
+    }
+    return reinterpret_cast<int>(p);
+}
+RE_HOOK(0x4c5250, set_state_2_clear_flag_4c5250, "8b 44 24 08 8b 88 b4 01 00 00");
+
+// Objekt zu name suchen, die anderen Einträge mit Callback 0x4d4c10 bearbeiten und Bit 31 setzen. Rückgabe 1.
+// FUNCTION: STTA 0x4cf470
+int __cdecl node_flag31_set_by_name_4cf470(const void* name) {
+    uint8_t* o = foreach_result_488110(g_node_5d20fc, name);
+    if (o) {
+        list_foreach_others_48d950(g_node_5d20fc, o, ptr_of(0x4d4c10), 0);
+        set_flag_bit31_4884e0(o, 1);
+    }
+    return 1;
+}
+RE_HOOK(0x4cf470, node_flag31_set_by_name_4cf470, "8b 44 24 04 8b 0d fc 20 5d 00 56 50");
+
+// Wie 0x4cf470 mit Callback 0x4d4c70 und Bit 31 löschen. Rückgabe 1.
+// FUNCTION: STTA 0x4cf4c0
+int __cdecl node_flag31_clear_by_name_4cf4c0(const void* name) {
+    uint8_t* o = foreach_result_488110(g_node_5d20fc, name);
+    if (o) {
+        list_foreach_others_48d950(g_node_5d20fc, o, ptr_of(0x4d4c70), 0);
+        set_flag_bit31_4884e0(o, 0);
+    }
+    return 1;
+}
+RE_HOOK(0x4cf4c0, node_flag31_clear_by_name_4cf4c0, "8b 44 24 04 8b 0d fc 20 5d 00 56 50");
+
+// C2M4 "Set HeliPad ability": für die 6 Namen ab 0x572490 Callback 0x4c79c0 mit Argument 4 über die anderen Einträge.
+// FUNCTION: STTA 0x4c7a00
+void __cdecl c2m4_set_heli_pad_ability_4c7a00() {
+    volatile int arg = 4;
+    bt_log(str_at(0x5734bc));
+    for (uint32_t t = 0x572490; t < 0x5724a8; t += 4) {
+        uint8_t* o = foreach_result_488110(g_node_5d20fc, ptr_of(at<int>(ptr_of(t), 0)));
+        if (o) list_foreach_others_48d950(g_node_5d20fc, o, ptr_of(0x4c79c0), reinterpret_cast<int>(&arg));
+    }
+}
+RE_HOOK(0x4c7a00, c2m4_set_heli_pad_ability_4c7a00, "51 56 68 bc 34 57 00");
+
+// C2M2: Bit 4 (+0x20 im Feld +8) der 44 Objekte mit den Namen ab 0x573e74 setzen.
+// FUNCTION: STTA 0x4cfa30
+void __cdecl c2m2_base_d_flag4_set_4cfa30() {
+    for (uint32_t t = 0x573e74; t < 0x573f24; t += 4) nearest_flag4(str_at(at<uint32_t>(ptr_of(t), 0)), true);
+}
+RE_HOOK(0x4cfa30, c2m2_base_d_flag4_set_4cfa30, "83 ec 10 56 c7 44 24 08 00 00 80 3f");
+
+// Zwei Namenslisten: je Index Bit 4 beim Objekt der ersten Liste setzen, beim Objekt der zweiten löschen.
+// FUNCTION: STTA 0x4cfa90
+void __cdecl c2m2_base_flag4_toggle_4cfa90() {
+    for (uint32_t o = 0; o < 0xc; o += 4) {
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573dc4 + o), 0)), true);
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573e74 + o), 0)), false);
+    }
+}
+RE_HOOK(0x4cfa90, c2m2_base_flag4_toggle_4cfa90, "83 ec 10 56 c7 44 24 08 00 00 80 3f");
+
+// FUNCTION: STTA 0x4cfb20
+void __cdecl c2m2_corridor18_flag4_toggle_4cfb20() {
+    for (uint32_t o = 0; o < 0x38; o += 4) {
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573dd0 + o), 0)), true);
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573e80 + o), 0)), false);
+    }
+}
+RE_HOOK(0x4cfb20, c2m2_corridor18_flag4_toggle_4cfb20, "83 ec 10 56 c7 44 24 08 00 00 80 3f");
+
+// FUNCTION: STTA 0x4cfbb0
+void __cdecl c2m2_corridor12_flag4_toggle_4cfbb0() {
+    for (uint32_t o = 0; o < 0x24; o += 4) {
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573e08 + o), 0)), true);
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573eb8 + o), 0)), false);
+    }
+}
+RE_HOOK(0x4cfbb0, c2m2_corridor12_flag4_toggle_4cfbb0, "83 ec 10 56 c7 44 24 08 00 00 80 3f");
+
+// FUNCTION: STTA 0x4cfc40
+void __cdecl c2m2_corridor01_flag4_toggle_4cfc40() {
+    for (uint32_t o = 0; o < 0x48; o += 4) {
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573e2c + o), 0)), true);
+        nearest_flag4(str_at(at<uint32_t>(ptr_of(0x573edc + o), 0)), false);
+    }
+}
+RE_HOOK(0x4cfc40, c2m2_corridor01_flag4_toggle_4cfc40, "83 ec 10 56 c7 44 24 08 00 00 80 3f");
+
+// C2M2: Einträge "inFEN" mit Callback 0x4c4f50, die anderen zu +0x1bc mit 0x4d4c70, Sample +0x1b8 stoppen, dann Bit 4
+// beim Objekt "c2m2Laser01" setzen. Rückgabe wie EAX: das Objekt oder 0.
+// FUNCTION: STTA 0x4c4ee0
+void* __cdecl c2m2_laser01_flag4_4c4ee0(void* p) {
+    list_foreach_named_488170(g_node_5d20fc, str_at(0x5722d0), ptr_of(0x4c4f50), reinterpret_cast<int>(p));
+    list_foreach_others_48d950(g_node_5d20fc, ptr_of(at(p, 0x1bc)), ptr_of(0x4d4c70), 0);
+    sample_stop_4f4c70(at(p, 0x1b8));
+    uint8_t* o = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), str_at(0x5722c4));
+    if (o) at<uint32_t>(o, 0x20) |= 4;
+    return o;
+}
+RE_HOOK(0x4c4ee0, c2m2_laser01_flag4_4c4ee0, "a1 fc 20 5d 00 56 8b 74 24 08 56");
+
+// C2M4 Farm-Trigger an/aus (Index, Flag).
+// FUNCTION: STTA 0x4c8930
+void* __cdecl c2m4_farm_trigger_toggle_4c8930(int idx, int flag) { return farm_toggle(idx, flag, 0x5737b0, 0x572460); }
+RE_HOOK(0x4c8930, c2m4_farm_trigger_toggle_4c8930, "57 8b 7c 24 0c 85 ff b8 24 03 57 00");
+
+// C2M4 Farm-Beacon an/aus (Index, Flag).
+// FUNCTION: STTA 0x4c89a0
+void* __cdecl c2m4_farm_beacon_toggle_4c89a0(int idx, int flag) { return farm_toggle(idx, flag, 0x5737cc, 0x572478); }
+RE_HOOK(0x4c89a0, c2m4_farm_beacon_toggle_4c89a0, "57 8b 7c 24 0c 85 ff b8 24 03 57 00");
+
+// C2M4 Farm-Landezone an/aus (Index, Flag).
+// FUNCTION: STTA 0x4c8a10
+void* __cdecl c2m4_farm_landing_zone_toggle_4c8a10(int idx, int flag) { return farm_toggle(idx, flag, 0x5737e8, 0x572490); }
+RE_HOOK(0x4c8a10, c2m4_farm_landing_zone_toggle_4c8a10, "57 8b 7c 24 0c 85 ff b8 24 03 57 00");
+
+// Setzt +0x100, +0x104, +0x108 auf -1 und trägt je einen Listeneintrag für drei benannte Objekte ein (Ergebnis in
+// +0x104, +0x108, +0x100). Rückgabe wie EAX: das letzte Ergebnis.
+// FUNCTION: STTA 0x4c7750
+int __cdecl c2m4_list_entries_add_4c7750(void* p) {
+    at(p, 0x100) = -1;
+    at(p, 0x104) = -1;
+    at(p, 0x108) = -1;
+    uint8_t* o = foreach_result_488110(g_node_5d20fc, ptr_of(0x56dd80));
+    at(p, 0x104) = list_entry_add_4f9b40(o + 0x10, 0, 0x12, 0x400, 0xffff0000, 0);
+    o = foreach_result_488110(g_node_5d20fc, ptr_of(0x56fc4c));
+    at(p, 0x108) = list_entry_add_4f9b40(o + 0x10, 0, 0xf, 0x400, 0xffffa800, 0);
+    o = foreach_result_488110(g_node_5d20fc, ptr_of(at<int>(ptr_of(0x572480), 0)));
+    const int r = list_entry_add_4f9b40(o + 0x10, 0, 0xf, 0x400, 0xffffa800, 0);
+    at(p, 0x100) = r;
+    return r;
+}
+RE_HOOK(0x4c7750, c2m4_list_entries_add_4c7750, "56 8b 74 24 08 57 83 c8 ff");
+
+// Gibt die Einheiten aus +0x120 und (wenn Bit 9 in +0 nicht gesetzt und keine 0x74/0x75-Einheit zählt) +0x14c frei,
+// sofern Nachricht 0x21c an sie 1 ergibt; kopiert danach +0xcc nach +0xc4 und +0xd4 nach +0xd0. Rückgabe wie EAX: +0xcc.
+// FUNCTION: STTA 0x4ca660
+int __cdecl send_21c_release_units_4ca660(int, void* p) {
+    void* o = send_11a_49ad60(at(p, 0x120));
+    if (o && input_dispatch(at(o, 0xcc), 0x21c, 0, 0) == 1) unit_send_263_clear_flags_4f3a40(at(p, 0x120));
+    if (!(at<uint32_t>(p, 0) & 0x200) && count_units_74_75_no_21c_4c9950() == 0) {
+        o = send_11a_49ad60(at(p, 0x14c));
+        if (o && input_dispatch(at(o, 0xcc), 0x21c, 0, 0) == 1) {
+            unit_send_263_clear_flags_4f3a40(at(p, 0x14c));
+            at(p, 0x14c) = 0;
+        }
+    }
+    const int a = at(p, 0xcc);
+    const int b = at(p, 0xd4);
+    at(p, 0xc4) = a;
+    at(p, 0xd0) = b;
+    return a;
+}
+RE_HOOK(0x4ca660, send_21c_release_units_4ca660, "56 8b 74 24 0c 8b 86 20 01 00 00 50");
+
+// C2M4 "Set retrieval zones": Objekte "RDoor" und "MDoor" suchen, jeweils per Callback 0x4b8230 den Knoten holen
+// (+0x628 bzw. +0x62c), in die Tabelle eintragen; Position von RDoor nach +0xb4..+0xbc. Rückgabe: Ergebnis des
+// letzten Tabelleneintrags.
+// FUNCTION: STTA 0x4c78c0
+int __cdecl c2m4_set_retrieval_zones_4c78c0(void* p) {
+    volatile int node = 0;
+    bt_log(str_at(0x573478));
+    uint8_t* o = foreach_result_488110(g_node_5d20fc, ptr_of(0x56ef7c));
+    list_foreach_others_48d950(g_node_5d20fc, o, ptr_of(0x4b8230), reinterpret_cast<int>(&node));
+    int n = node;
+    at(p, 0x628) = n;
+    table_add_entry_4f2a80(n, 1, 0);
+    n = node;
+    at<float>(p, 0xb4) = at<float>(ptr_of(n), 0x10);
+    at<float>(p, 0xb8) = at<float>(ptr_of(n), 0x14);
+    at<float>(p, 0xbc) = at<float>(ptr_of(n), 0x18);
+    o = foreach_result_488110(g_node_5d20fc, ptr_of(0x573470));
+    node = 0;
+    list_foreach_others_48d950(g_node_5d20fc, o, ptr_of(0x4b8230), reinterpret_cast<int>(&node));
+    n = node;
+    at(p, 0x62c) = n;
+    return table_add_entry_4f2a80(n, 0, 0);
+}
+RE_HOOK(0x4c78c0, c2m4_set_retrieval_zones_4c78c0, "51 56 68 78 34 57 00");
+
+// C2M4: sucht in Eintrag k (Größe 0xac ab +0x15c, Bit 0 gesetzt) die erste noch nicht markierte Einheit (Ids ab +0x1c,
+// Anzahl +0x30, Maske +0x7c), deren Abstand² zum Farm-Objekt (Namen ab 0x572460) <= (Radiusfeld * K)² ist. Markiert sie
+// und gibt ihre Id zurück, sonst 0.
+// FUNCTION: STTA 0x4c9e60
+int __cdecl c2m4_farm_find_unit_in_range_4c9e60(void* p, int k) {
+    uint8_t* const e = static_cast<uint8_t*>(p) + 0x15c + k * 0xac;
+    if (!(at<uint8_t>(e, 0) & 1)) return 0;
+    uint8_t* const n = foreach_result_488110(g_node_5d20fc, ptr_of(at<int>(ptr_of(0x572460), k * 4)));
+    if (!n) return 0;
+    const float thr = range_sq_thr(n);
+    if (at<uint32_t>(e, 0x30) == 0) return 0;
+    uint32_t i = 0;
+    do {
+        const int id = at(e, 0x1c + i * 4);
+        if (id && !(at<uint32_t>(e, 0x7c) & (1u << (i & 31)))) {
+            uint8_t* const o = static_cast<uint8_t*>(send_11a_49ad60(id));
+            if (o && dist_sq_le(reinterpret_cast<const float*>(o + 0x20), reinterpret_cast<const float*>(n + 0x10), thr)) {
+                at<uint32_t>(e, 0x7c) |= 1u << (i & 31);
+                return at(e, 0x1c + i * 4);
+            }
+        }
+        ++i;
+    } while (i < at<uint32_t>(e, 0x30));
+    return 0;
+}
+RE_HOOK(0x4c9e60, c2m4_farm_find_unit_in_range_4c9e60, "8b 4c 24 08 53 55 56");
+
+// Computer-Einrichtung: Schlüssel (5 Byte, je nach Wert +0x1f4 aus 0x5746e4/0x574710/0x574718) suchen, +0x2cc/+0x2c8/
+// +0x24/+0x18 setzen, Nachricht 0x124 "Computer" und send_127, danach 0x342 an die Objekte +0x298 und +0x29c.
+// Rückgabe wie EAX.
+// FUNCTION: STTA 0x4ceb50
+int __cdecl c2_computer_setup_4ceb50(void* p) {
+    uint8_t key[8] = {};
+    const int16_t m = at<int16_t>(p, 0x1f4);
+    if (m == 0) {
+        memcpy(key, ptr_of(0x5746e4), 4);
+        key[4] = at<uint8_t>(ptr_of(0x5746e8), 0);
+    }
+    if (m == 1) {
+        memcpy(key, ptr_of(0x574710), 4);
+        key[4] = at<uint8_t>(ptr_of(0x574714), 0);
+    }
+    if (m == 2) {
+        memcpy(key, ptr_of(0x574718), 4);
+        key[4] = at<uint8_t>(ptr_of(0x57471c), 0);
+    }
+    at(p, 0x2cc) = reinterpret_cast<int>(foreach_result_488110(g_node_5d20fc, key));
+    at(p, 0x2c8) = 1;
+    at(p, 0x24) = 5;
+    at(p, 0x18) = 0;
+    const int d = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);
+    send_127_49ad10(0x1a, at(ptr_of(d), 8), 0x317, at(p, 0x2cc), 0);
+    int r = at(p, 0x298);
+    if (r) r = input_dispatch(at(ptr_of(r), 0xcc), 0x342, 0, 0);
+    const int q = at(p, 0x29c);
+    if (q) r = input_dispatch(at(ptr_of(q), 0xcc), 0x342, 0, 0);
+    return r;
+}
+RE_HOOK(0x4ceb50, c2_computer_setup_4ceb50, "81 ec 00 01 00 00 56");
+
+// C2M2: legt vier Objekte (Nachricht 0x72 an send_11b-Knoten, Position aus +0x30c plus 0/3/6/9) an, löscht Bits
+// 0x10e00000 in +0x18 und merkt die Ids ab +0x1c0; setzt dann Bit 4 bei den Objekten "c2m2Nuked01".."c2m2Nuked08".
+// Rückgabe wie EAX: das zuletzt gefundene Objekt oder 0.
+// FUNCTION: STTA 0x4c4d50
+void* __cdecl c2m2_nuked_setup_4c4d50(void* p) {
+    uint8_t* const q = send_11b_49adc0();
+    const float* const pa = reinterpret_cast<const float*>(static_cast<uint8_t*>(p) + 0x30c);
+    uint32_t* pb = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(p) + 0x1c0);
+    for (int i = 0; i < 12; i += 3) {
+        uint32_t s[16] = {};
+        s[0] = 0x72;
+        s[1] = at<uint32_t>(q, 8);
+        s[8] = reinterpret_cast<uint32_t>(q + 0xc);
+        s[10] = 1;
+        s[12] = 0x3f800000;
+        float x = pa[1];
+        int j = i;
+        if (i > 9) {
+            x += g_float_55c340;
+            j = i - 12;
+        }
+        const float z = static_cast<float>(j) + pa[0];
+        memcpy(&s[2], &z, 4);
+        memcpy(&s[3], &x, 4);
+        memcpy(&s[4], pa + 2, 4);
+        uint8_t* const r = dispatch_113_49ade0(s, 0);
+        if (r) {
+            at<uint32_t>(r, 0x18) &= 0xef1fffff;
+            *pb = at<uint32_t>(r, 0x10);
+        }
+        ++pb;
+    }
+    uint8_t* r = nullptr;
+    for (int n = 1; n <= 8; ++n) {
+        r = tree_find_by_key_field_ec_54a410(global_5b7f14_get(), va_format(str_at(0x5718b4), str_at(0x572158), n));
+        if (r) at<uint32_t>(r, 0x20) |= 4;
+    }
+    return r;
+}
+RE_HOOK(0x4c4d50, c2m2_nuked_setup_4c4d50, "83 ec 48 53 55 56 57");
+
+// Drei Objekte (Nachricht 0x41 an send_11b-Knoten) an festen Positionen anlegen, Bit 0x400000 in +0x18 löschen
+// und die Ids nach +0x204, +0x208, +0x20c schreiben (0 ohne Objekt). Rückgabe wie EAX: das dritte Objekt.
+// FUNCTION: STTA 0x4cdb80
+uint8_t* __cdecl spawn_three_units_4cdb80(void* p) {
+    uint32_t s[16] = {};
+    uint8_t* const q = send_11b_49adc0();
+    static const uint32_t pos[3][3] = {{0x44226000, 0x44569333, 0x41a26666},
+                                       {0x43ae6666, 0x44627333, 0x41a8cccd},
+                                       {0x435b8000, 0x44725333, 0x41980000}};
+    uint8_t* r = nullptr;
+    for (int k = 0; k < 3; ++k) {
+        s[2] = pos[k][0];
+        s[3] = pos[k][1];
+        s[4] = pos[k][2];
+        s[9] = 0;
+        s[1] = at<uint32_t>(q, 8);
+        s[10] = 1;
+        s[8] = 0;
+        s[0] = 0x41;
+        s[14] = 1;
+        s[15] = 0;
+        r = dispatch_113_49ade0(s, 0);
+        at<uint32_t>(r, 0x18) &= 0xffbfffff;
+        at(p, 0x204 + k * 4) = r ? at<int>(r, 0x10) : 0;
+    }
+    return r;
+}
+RE_HOOK(0x4cdb80, spawn_three_units_4cdb80, "83 ec 40 53 55 56 57 b9 10 00 00 00");
+
+// ---- Welle 11, Paket 1 (Funktionen bis 600 Byte, Bereich 0x4c) ---------------------------------------------------
+namespace {
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
+auto* const quat_spin_4f1e30 = re::orig<void __cdecl(uint8_t*, float)>(0x4f1e30);
+const float& const_55c55c = re::global<const float>(0x55c55c);
+const float& const_55c660 = re::global<const float>(0x55c660);
+const float& g_float_55c3f4 = re::global<const float>(0x55c3f4);
+}  // namespace
+
+// Gibt die sechs Objektzeiger ab +0x338 frei und nullt sie. Rückgabe wie EAX (Ergebnis des letzten Aufrufs, sonst 0).
+// FUNCTION: STTA 0x4c4c00
+int __cdecl spw_slots6_free_4c4c00(uint8_t* p) {
+    int r = 0;
+    for (int i = 0; i < 6; ++i) {
+        void*& slot = at<void*>(p, 0x338 + i * 4);
+        r = 0;
+        if (slot) {
+            r = spw_object_free_53f970(slot);
+            slot = nullptr;
+        }
+    }
+    return r;
+}
+RE_HOOK(0x4c4c00, spw_slots6_free_4c4c00, "8b 44 24 04 56 57 bf 06 00 00 00");
+
+// Schritt eines Objekts mit Überblendwert +0x5d4 (0..1): Quaternion drehen; beim ersten Aufruf Flags setzen und die
+// Felder +0x128..+0x134 des Objekts +0x5d0 nullen, danach Werte aus +0xdc (+0x138..) mal Überblendwert eintragen,
+// Überblendwert um Frame-Zeit mal Konstante erhöhen (bei > Grenze auf 1.0 und Flag 4), ab der Schwelle Flag 2 und
+// c2m4_create_water_all, zuletzt scrollen. Rückgabe im Original unbestimmt (kein Aufrufer), hier void.
+// FUNCTION: STTA 0x4c9ae0
+void __cdecl spw_types_blend_step_4c9ae0(uint8_t* p) {
+    quat_spin_4f1e30(p + 0x564, 0.25f);
+    uint8_t* obj = at<uint8_t*>(p, 0x5d0);
+    if (!obj) return;
+    uint32_t flags = at<uint32_t>(p, 4);
+    if (!(flags & 1)) {
+        at<uint32_t>(p, 4) = flags | 1;
+        at<uint32_t>(obj, 0xc) &= 0xffffffbf;
+        at<uint32_t>(obj, 0xc) |= 0x2000000;
+        at<uint32_t>(obj, 0x128) = 0;
+        at<uint32_t>(obj, 0x12c) = 0;
+        at<uint32_t>(obj, 0x130) = 0;
+        at<uint32_t>(obj, 0x134) = 0;
+        return;
+    }
+    if (!(flags & 4)) {
+        const float t = at<float>(p, 0x5d4);
+        at<float>(obj, 0x128) = at<float>(at<uint8_t*>(obj, 0xdc), 0x138) * t;
+        at<float>(obj, 0x12c) = at<float>(at<uint8_t*>(obj, 0xdc), 0x13c) * t;
+        at<float>(obj, 0x130) = at<float>(at<uint8_t*>(obj, 0xdc), 0x140) * t;
+        at<float>(obj, 0x134) = at<float>(at<uint8_t*>(obj, 0xdc), 0x144) * t;
+        const double v = static_cast<double>(frame_seconds_get()) * static_cast<double>(const_55c55c) + t;
+        at<float>(p, 0x5d4) = static_cast<float>(v);
+        if (v > static_cast<double>(const_55c660)) {  // NaN: nicht
+            at<float>(p, 0x5d4) = 1.0f;
+            at<uint32_t>(p, 4) |= 4;
+        }
+        uint32_t f = at<uint32_t>(p, 4);
+        if (!(f & 2) && at<float>(p, 0x5d4) > g_float_55c3f4) {
+            at<uint32_t>(p, 4) = f | 2;
+            c2m4_create_water_all_4ca8c0();
+        }
+    }
+    const uint32_t k = 0x3e9eb852;
+    float scale;
+    memcpy(&scale, &k, 4);
+    spw_types_scroll_field20_4ca820(static_cast<int>(reinterpret_cast<uintptr_t>(p)), at<uint8_t*>(p, 0x5d0), scale);
+}
+RE_HOOK(0x4c9ae0, spw_types_blend_step_4c9ae0, "56 8b 74 24 08 68 00 00 80 3e");

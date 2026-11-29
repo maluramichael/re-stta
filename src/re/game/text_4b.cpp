@@ -1025,3 +1025,342 @@ int __cdecl load_truck_sprites_4b66b0(void* p) {
     return 1;
 }
 RE_HOOK(0x4b66b0, load_truck_sprites_4b66b0, "83 ec 1c 56 e8 97 bd f4 ff 8b 40 74");
+
+// ---- Paket w10_4 ----------------------------------------------------------------------------------------------------
+namespace {
+auto* const unit_send_263_clear_flags_4f3a40 = re::orig<int __cdecl(int)>(0x4f3a40);
+auto* const foreach_result_488110 = re::orig<int __cdecl(void*, const char*)>(0x488110);
+auto* const table_add_entry_4f2a80 = re::orig<int __cdecl(int, int, int)>(0x4f2a80);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const tree_find_by_key_field_ec_54a410 = re::orig<void* __cdecl(uint8_t*, const void*)>(0x54a410);
+auto* const vec3_dist_sq_53c960 = re::orig<double __cdecl(const float*, const float*)>(0x53c960);
+auto* const bt_fatal = re::orig<void __cdecl(const char*)>(0x531f30);
+auto* const fields88_8c_reset_4b1160 = re::orig<void* __cdecl(void*)>(0x4b1160);
+auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
+const float& g_float_55c534 = re::global<const float>(0x55c534);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& g_float_55c560 = re::global<const float>(0x55c560);
+const float& g_float_55c570 = re::global<const float>(0x55c570);
+}  // namespace
+
+// Zustand +0x10 = 2; bei Bit 1 in +0x94 die Flags der Verknüpfung (+0x128) löschen. Rückgabe wie im Original: Ergebnis des Aufrufs, sonst b.
+// FUNCTION: STTA 0x4b8200
+int __cdecl state2_clear_flags_4b8200(int, void* b) {
+    at(b, 0x10) = 2;
+    if (at<uint8_t>(b, 0x94) & 2) return unit_send_263_clear_flags_4f3a40(at(b, 0x128));
+    return static_cast<int>(reinterpret_cast<uintptr_t>(b));
+}
+RE_HOOK(0x4b8200, state2_clear_flags_4b8200, "8b 44 24 08 b9 02 00 00 00");
+
+// Nur bei mode == 1: den Slot start der Tabelle ab +0x164 mit dem besten Slot (best_slot_range_to39_4b0760) tauschen.
+// Rückgabe: mode, bei mode 1 der gefundene Index (oder -1).
+// FUNCTION: STTA 0x4b07e0
+int __cdecl slot_swap_best_4b07e0(void* p, int start, int count, int mode) {
+    if (mode != 1) return mode;
+    const int best = best_slot_range_to39_4b0760(p, start, count);
+    if (best != -1) {
+        const int a = at(p, 0x164 + start * 4);
+        const int b = at(p, 0x164 + best * 4);
+        at(p, 0x164 + best * 4) = a;
+        at(p, 0x164 + start * 4) = b;
+    }
+    return best;
+}
+RE_HOOK(0x4b07e0, slot_swap_best_4b07e0, "8b 44 24 10 56 83 f8 01 57");
+
+// Mission C1M3: Rückholzone "RZone" suchen, in +0x16c merken, eintragen und ihre Position (+0x10 bis +0x18) nach +0x3c bis +0x44 kopieren.
+// FUNCTION: STTA 0x4b4410
+int __cdecl c1m3_set_retrieval_zone_4b4410(void* a) {
+    bt_log(w_str(0x56e870));
+    const int z = foreach_result_488110(g_node_5d20fc, w_str(0x56ddcc));
+    at(a, 0x16c) = z;
+    const int r = table_add_entry_4f2a80(z, 1, 0);
+    void* zp = x7_ptr(z);
+    at<float>(a, 0x3c) = at<float>(zp, 0x10);
+    at<float>(a, 0x40) = at<float>(zp, 0x14);
+    at<float>(a, 0x44) = at<float>(zp, 0x18);
+    return r;
+}
+RE_HOOK(0x4b4410, c1m3_set_retrieval_zone_4b4410, "56 57 68 70 e8 56 00");
+
+// Wie 4b4410 für Mission C2M6: Zone in +0x144, Position nach +0x7c bis +0x84.
+// FUNCTION: STTA 0x4b9ec0
+int __cdecl c2m6_set_retrieval_zone_4b9ec0(void* a) {
+    bt_log(w_str(0x570208));
+    const int z = foreach_result_488110(g_node_5d20fc, w_str(0x56ddcc));
+    at(a, 0x144) = z;
+    const int r = table_add_entry_4f2a80(z, 1, 0);
+    void* zp = x7_ptr(z);
+    at<float>(a, 0x7c) = at<float>(zp, 0x10);
+    at<float>(a, 0x80) = at<float>(zp, 0x14);
+    at<float>(a, 0x84) = at<float>(zp, 0x18);
+    return r;
+}
+RE_HOOK(0x4b9ec0, c2m6_set_retrieval_zone_4b9ec0, "56 57 68 08 02 57 00");
+
+// Flag 0x80 (nur mit Flag 0x10) und Flag 0x100 in +0x12c löschen und je das Handle (+0xdc bzw. +0x160) mit 0x4f3a40 bedienen.
+// Rückgabe: Ergebnis des zweiten Aufrufs, sonst der Flagwert.
+// FUNCTION: STTA 0x4bfee0
+int __cdecl linked_flags_clear_4bfee0(int, void* b) {
+    uint32_t f = at<uint32_t>(b, 0x12c);
+    if ((f & 0x10) && (f & 0x80)) {
+        at<uint32_t>(b, 0x12c) = f & ~0x80u;
+        unit_send_263_clear_flags_4f3a40(at(b, 0xdc));
+    }
+    f = at<uint32_t>(b, 0x12c);
+    if (f & 0x100) {
+        at<uint32_t>(b, 0x12c) = f & ~0x100u;
+        return unit_send_263_clear_flags_4f3a40(at(b, 0x160));
+    }
+    return static_cast<int>(f);
+}
+RE_HOOK(0x4bfee0, linked_flags_clear_4bfee0, "56 8b 74 24 0c 8b 86 2c 01 00 00");
+
+// Mission C2M6: Brücke name loggen ("enabled"/"disabled" nach mode == 1) und für die Gegenstellen des Knotens name den Rückruf
+// 0x4d3340 mit Zeiger auf mode ausführen. Ohne Name 0 (das Original lässt EAX unverändert).
+// FUNCTION: STTA 0x4ba1a0
+int __cdecl c2m6_bridge_links_4ba1a0(const char* name, int mode) {
+    if (!name) return 0;
+    bt_log(w_str(0x5702fc), name, mode == 1 ? w_str(0x570324) : w_str(0x570318));
+    const int n = foreach_result_488110(g_node_5d20fc, name);
+    return list_foreach_others_48d950(g_node_5d20fc, x7_ptr(n), reinterpret_cast<void*>(0x4d3340),
+                                      static_cast<int>(reinterpret_cast<uintptr_t>(&mode)));
+}
+RE_HOOK(0x4ba1a0, c2m6_bridge_links_4ba1a0, "56 8b 74 24 08 85 f6 74 45");
+
+// Feld +0x14 der Zeile des Objekts, wenn die Zeile des Eintrags +0x88 passt (row_check_4b1050 == 0), sonst 0.
+// FUNCTION: STTA 0x4b12d0
+int __cdecl row_field14_4b12d0(void* obj) {
+    const int i = at(obj, 0x88);
+    if (i == -1) return 0;
+    uint8_t* e = global_5b7b3c_get() + i * 0x9c;
+    int r = 0;
+    if (row_check_4b1050(obj, e) == 0) {
+        unit_type_flags_and_49b780(last_not_minus1_of3_at48_4aea90(reinterpret_cast<int>(obj)), at(e, 0));
+        r = at(table_row_for_object_4b0ff0(obj), 0x14);
+    }
+    return r;
+}
+RE_HOOK(0x4b12d0, row_field14_4b12d0, "56 57 8b 7c 24 0c 8b b7 88 00 00 00");
+
+// 1, solange der Zeilenwert des höchsten gemeinsamen Typbits kleiner als der Wert in Feld 0 der Zeile ist (oder ohne Zeile), sonst 0.
+// FUNCTION: STTA 0x4b1250
+int __cdecl row_below_limit_4b1250(void* obj) {
+    const int i = at(obj, 0x88);
+    if (i == -1) return 1;
+    uint8_t* e = global_5b7b3c_get() + i * 0x9c;
+    int r = 1;
+    if (row_check_4b1050(obj, e) == 0) {
+        const int flags = unit_type_flags_and_49b780(last_not_minus1_of3_at48_4aea90(reinterpret_cast<int>(obj)), at(e, 0));
+        void* row = table_row_for_object_4b0ff0(obj);
+        const int bit = highest_bit(static_cast<uint32_t>(flags));
+        if (at(row, bit * 4 + 4) >= at(row, 0)) r = 0;
+    }
+    return r;
+}
+RE_HOOK(0x4b1250, row_below_limit_4b1250, "56 8b 74 24 08 57 8b be 88 00 00 00");
+
+// +0xc0 und +0xc4 auf -1, dann je einen Listeneintrag an den Knoten 0x56dd68 (Typ 0x11, Farbe 0xffff0000) und 0x56fc4c
+// (Typ 0xf, Farbe 0xffffa800) anlegen. Rückgabe: der zweite Eintrag.
+// FUNCTION: STTA 0x4b9e40
+int __cdecl list_entries_c0_c4_4b9e40(void* a) {
+    at(a, 0xc0) = -1;
+    at(a, 0xc4) = -1;
+    int n = foreach_result_488110(g_node_5d20fc, w_str(0x56dd68));
+    at(a, 0xc0) = list_entry_add_4f9b40(reinterpret_cast<int*>(static_cast<uintptr_t>(n) + 0x10), 0, 0x11, 0x400,
+                                        static_cast<int>(0xffff0000u), 0);
+    n = foreach_result_488110(g_node_5d20fc, w_str(0x56fc4c));
+    const int r = list_entry_add_4f9b40(reinterpret_cast<int*>(static_cast<uintptr_t>(n) + 0x10), 0, 0xf, 0x400,
+                                        static_cast<int>(0xffffa800u), 0);
+    at(a, 0xc4) = r;
+    return r;
+}
+RE_HOOK(0x4b9e40, list_entries_c0_c4_4b9e40, "56 57 8b 7c 24 0c 83 c8 ff");
+
+// 1, wenn die Ziele +0xe8 und +0xf0 (über 0x49ad60) beide höchstens g_float_55c534 (Abstand zum Quadrat) vom Knoten 0x56fc4c entfernt sind.
+// FUNCTION: STTA 0x4ba690
+int __cdecl zone_targets_near_4ba690(void* a) {
+    uint8_t* z = static_cast<uint8_t*>(x7_ptr(foreach_result_488110(g_node_5d20fc, w_str(0x56fc4c))));
+    uint8_t* t = static_cast<uint8_t*>(x7_ptr(send_11a_49ad60(at(a, 0xe8))));
+    if (!t) return 0;
+    if (vec3_dist_sq_53c960(reinterpret_cast<const float*>(z + 0x10), reinterpret_cast<const float*>(t + 0x20)) >
+        g_float_55c534)
+        return 0;
+    t = static_cast<uint8_t*>(x7_ptr(send_11a_49ad60(at(a, 0xf0))));
+    if (!t) return 0;
+    if (vec3_dist_sq_53c960(reinterpret_cast<const float*>(z + 0x10), reinterpret_cast<const float*>(t + 0x20)) >
+        g_float_55c534)
+        return 0;
+    return 1;
+}
+RE_HOOK(0x4ba690, zone_targets_near_4ba690, "a1 fc 20 5d 00 56 57 68 4c fc 56 00");
+
+// Mission C2M6: Nachricht 0x12b mit Rückruf 0x4b9cb0 senden, die Weltobjekte (Liste global_5b7f14 +0xe4) loggen und bei den
+// Objekten c2m8BridgeBroke08/05/01 das Bit 4 in +0x20 setzen. Rückgabe: letztes gefundenes Objekt (oder 0).
+// FUNCTION: STTA 0x4b9be0
+int __cdecl c2m6_find_special_units_4b9be0(int a) {
+    bt_log(w_str(0x570178));
+    input_dispatch(global_5b7ec4_get(), 0x12b, 0x4b9cb0, a);
+    bt_log(w_str(0x570154));
+    void* head = static_cast<uint8_t*>(x7_ptr(global_5b7f14_get())) + 0xe4;
+    for (void* n = list_first(head); n; n = list_next(head, n))
+        bt_log(w_str(0x57011c), static_cast<uint8_t*>(n) + 8, static_cast<uint8_t*>(n) + 0x1c);
+    static const uint32_t keys[3] = {0x570108, 0x5700f4, 0x5700e0};
+    void* p = nullptr;
+    for (const uint32_t k : keys) {
+        p = tree_find_by_key_field_ec_54a410(static_cast<uint8_t*>(x7_ptr(global_5b7f14_get())), w_str(k));
+        if (p) at<uint32_t>(p, 0x20) |= 4;
+    }
+    return static_cast<int>(reinterpret_cast<uintptr_t>(p));
+}
+RE_HOOK(0x4b9be0, c2m6_find_special_units_4b9be0, "56 57 68 78 01 57 00");
+
+// Wert idx der Zeile eintragen: Ist die Zeilenzahl für das höchste Typbit 1, Feld +0x88+idx*4 setzen (vorher bei Zeilenwert > 1
+// 0x4b1160); bei 2 Feld +0x88 und +0x8c (je nach Zeilenfeld +0x14 == 1 gleich oder -1), sonst "Too many slots" melden.
+// Rückgabe 1, bei 2 Zeilen 0.
+// FUNCTION: STTA 0x4b1180
+int __cdecl row_slot_set_4b1180(void* obj, const int* e, int idx) {
+    if (row_check_4b1050(obj, const_cast<int*>(e)) != 0) return 1;
+    const int flags = unit_type_flags_and_49b780(last_not_minus1_of3_at48_4aea90(reinterpret_cast<int>(obj)), *e);
+    void* row = table_row_for_object_4b0ff0(obj);
+    const int v = at(row, highest_bit(static_cast<uint32_t>(flags)) * 4 + 4);
+    if (v == 1) {
+        if (row_value_by_type_bit_4b1100(obj) > 1) fields88_8c_reset_4b1160(obj);
+        at(obj, 0x88 + idx * 4) = *e;
+        return 1;
+    }
+    if (v != 2) {
+        bt_fatal(w_str(0x56dcb8));
+        return 1;
+    }
+    at(obj, 0x88) = *e;
+    at(obj, 0x8c) = at(row, 0x14) == 1 ? *e : -1;
+    return 0;
+}
+RE_HOOK(0x4b1180, row_slot_set_4b1180, "53 56 8b 74 24 0c 57 8b 7c 24 14");
+
+// Mission C2M6: die Ziele +0xe8, +0xec, +0xf0 (Major Bishop, Commander Chavez, Lt. Kursov) wiederbeleben, wenn Nachricht 0x21c
+// an das Objekt (+0xcc) 1 liefert (loggen, Flags löschen); danach +0x8c = +0x90 und +0xac = +0xb0. Rückgabe +0x90.
+// FUNCTION: STTA 0x4ba930
+int __cdecl c2m6_resurrect_targets_4ba930(int, void* b) {
+    static const struct {
+        int off;
+        uint32_t fmt;
+    } t[3] = {{0xe8, 0x570428}, {0xec, 0x5703f4}, {0xf0, 0x5703c8}};
+    for (const auto& e : t) {
+        void* u = x7_ptr(send_11a_49ad60(at(b, e.off)));
+        if (!u) continue;
+        if (input_dispatch(at(u, 0xcc), 0x21c, 0, 0) == 1) {
+            bt_log(w_str(e.fmt), at(u, 0x10));
+            unit_send_263_clear_flags_4f3a40(at(b, e.off));
+        }
+    }
+    at(b, 0x8c) = at(b, 0x90);
+    at(b, 0xac) = at(b, 0xb0);
+    return at(b, 0x90);
+}
+RE_HOOK(0x4ba930, c2m6_resurrect_targets_4ba930, "56 57 8b 7c 24 10 8b 87 e8 00 00 00");
+
+// Mission C2M6: Zeitzähler +0xa4 um die Bildzeit erhöhen; ab den Schwellen 0x55c358, 0x55c560 und 0x55c570 nacheinander die
+// Stufen 2, 4 und 8 in +4 setzen und den Zielen +0xe8, +0xec, +0xf0 Nachrichten (0x266, bei +0xec auch 0x228 und 0x225) schicken.
+// Rückgabe: im Original je nach Pfad unterschiedlich (EAX nicht belegt), hier keine.
+// FUNCTION: STTA 0x4bad10
+void __cdecl c2m6_timer_stages_4bad10(void* a) {
+    const double t = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(a, 0xa4));
+    at<float>(a, 0xa4) = static_cast<float>(t);
+    uint32_t f = at<uint32_t>(a, 4);
+    if (!(f & 2) && t > g_float_55c358) {
+        at<uint32_t>(a, 4) = f | 2;
+        const int h = send_11a_49ad60(at(a, 0xe8));
+        if (h) input_dispatch(at(x7_ptr(h), 0xcc), 0x266, 0x56f390, 0);
+    }
+    f = at<uint32_t>(a, 4);
+    if (!(f & 4) && (f & 2) && at<float>(a, 0xa4) > g_float_55c560) {
+        at<uint32_t>(a, 4) = f | 4;
+        const int h = send_11a_49ad60(at(a, 0xec));
+        if (h) {
+            void* u = x7_ptr(h);
+            input_dispatch(at(u, 0xcc), 0x228, 1, 0);
+            input_dispatch(at(u, 0xcc), 0x225, 0, 0);
+            input_dispatch(at(u, 0xcc), 0x266, 0x56f3a0, 0);
+        }
+    }
+    f = at<uint32_t>(a, 4);
+    if (!(f & 8) && (f & 4) && at<float>(a, 0xa4) > g_float_55c570) {
+        at<uint32_t>(a, 4) = f | 8;
+        const int h = send_11a_49ad60(at(a, 0xf0));
+        if (h) input_dispatch(at(x7_ptr(h), 0xcc), 0x266, 0x56f3b0, 0);
+    }
+}
+RE_HOOK(0x4bad10, c2m6_timer_stages_4bad10, "56 8b 74 24 08 e8 e6 91 07 00");
+
+// Für die Knoten DGATE1 und DGATE2 (Namen im 0x100-Raster ab 0x570a10) den Rückruf 0x4d4c70 auf die Gegenstellen anwenden.
+// Rückgabe: Ergebnis des letzten Aufrufs.
+// FUNCTION: STTA 0x4bcc90
+int __cdecl dgate_foreach_cb4d4c70_4bcc90() {
+    int r = 0;
+    for (uint32_t s = 0x570a10; s < 0x570c10; s += 0x100) {
+        const int n = foreach_result_488110(g_node_5d20fc, w_str(s));
+        r = list_foreach_others_48d950(g_node_5d20fc, x7_ptr(n), reinterpret_cast<void*>(0x4d4c70), 0);
+    }
+    return r;
+}
+RE_HOOK(0x4bcc90, dgate_foreach_cb4d4c70_4bcc90, "56 be 10 0a 57 00 a1 fc 20 5d 00");
+
+// Wie dgate_foreach_cb4d4c70_4bcc90 mit Rückruf 0x4d4c10.
+// FUNCTION: STTA 0x4bccd0
+int __cdecl dgate_foreach_cb4d4c10_4bccd0() {
+    int r = 0;
+    for (uint32_t s = 0x570a10; s < 0x570c10; s += 0x100) {
+        const int n = foreach_result_488110(g_node_5d20fc, w_str(s));
+        r = list_foreach_others_48d950(g_node_5d20fc, x7_ptr(n), reinterpret_cast<void*>(0x4d4c10), 0);
+    }
+    return r;
+}
+RE_HOOK(0x4bccd0, dgate_foreach_cb4d4c10_4bccd0, "56 be 10 0a 57 00 a1 fc 20 5d 00");
+
+// ---- Paket w11_10 ---------------------------------------------------------------------------------------------------
+namespace {
+auto* const list_remove_by_key_494b10 = re::orig<int __cdecl(int)>(0x494b10);
+auto* const light_entry_add_53ed30 = re::orig<uint8_t* __cdecl(uint8_t*, const uint32_t*, float, uint32_t, int, int)>(0x53ed30);
+}  // namespace
+
+// Tabelle ab p+0x84 (6 Paare zu je 8 Byte, Schlüssel im zweiten Feld +0x88): das Paar mit Schlüssel key suchen, das Objekt aus dem
+// ersten Feld entfernen (0x494b10) und das Paar auf -1 / 0 setzen. Rückgabe wie EAX: Ergebnis von 0x494b10, ohne Treffer der Zeiger
+// hinter der Tabelle (p+0xb8).
+// FUNCTION: STTA 0x4b43c0
+int __cdecl slot_clear_by_key_4b43c0(void* p, int key) {
+    for (int i = 0; i < 6; ++i) {
+        if (at(p, 0x88 + i * 8) == key) {
+            const int r = list_remove_by_key_494b10(at(p, 0x84 + i * 8));
+            at(p, 0x84 + i * 8) = -1;
+            at(p, 0x88 + i * 8) = 0;
+            return r;
+        }
+    }
+    return static_cast<int>(reinterpret_cast<uintptr_t>(static_cast<uint8_t*>(p) + 0x88 + 6 * 8));
+}
+RE_HOOK(0x4b43c0, slot_clear_by_key_4b43c0, "8b 4c 24 08 56 57 8b 7c 24 0c");
+
+// Nachricht 0x1c13 mit Position pos (3 Werte) und Wert a an das Objekt send_11a(obj+0x12c+idx*4)+0xcc; bei flag == 1 zusätzlich einen
+// Lichteintrag (0x53ed30, Farbe 0xfff0670e) mit Radius a * b auf global_5b7f14 anlegen und in obj+0x13c+idx*4 (Eintrag) und +0x14c+idx*4 (a * b) merken.
+// FUNCTION: STTA 0x4b4ae0
+void __cdecl send_1c13_light_4b4ae0(void* obj, int idx, const int* pos, float a, int flag, float b) {
+    const int r = send_11a_49ad60(at(obj, 0x12c + idx * 4));
+    if (!r) return;
+    void* rp = reinterpret_cast<void*>(r);
+    int msg[10] = {};
+    msg[0] = pos[0];
+    msg[1] = pos[1];
+    msg[2] = pos[2];
+    std::memcpy(&msg[3], &a, sizeof a);
+    msg[4] = static_cast<int>(0xbf800000);
+    input_dispatch(at(rp, 0xcc), 0x1c13, reinterpret_cast<int>(msg), 0);
+    if (flag == 1) {
+        const float radius = a * b;
+        uint8_t* e = light_entry_add_53ed30(reinterpret_cast<uint8_t*>(global_5b7f14_get()), reinterpret_cast<const uint32_t*>(pos), radius, 0xfff0670e, 1, 0);
+        at<uint8_t*>(obj, 0x13c + idx * 4) = e;
+        at<float>(obj, 0x14c + idx * 4) = radius;
+    }
+}
+RE_HOOK(0x4b4ae0, send_1c13_light_4b4ae0, "83 ec 28 53 8b 5c 24 34 56 8b 74 24 34");
