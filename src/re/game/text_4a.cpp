@@ -3524,6 +3524,9 @@ RE_HOOK(0x4ad2a0, panel_build_4ad2a0, "51 53 55 8b 6c 24 10 56 57 6a 01");
 // ---- Welle 14, Paket w14_4 (Adressen 0x4axxxx): Einheiten anlegen, Linien und Kreise, Texte an Weltpositionen ---------
 #include <cstring>
 
+// 0x4a6340 ist weiter unten in dieser Datei nachgebaut (Welle 15).
+int __cdecl fn_4a6340(float*, float*, const float*, const float*, int, int);
+
 namespace {
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, int)>(0x4f4870);
 auto* const promote_table_load = re::orig<int __cdecl()>(0x4aff40);
@@ -3542,7 +3545,6 @@ auto* const prog0_setup_48ec20 = re::orig<int __cdecl(int)>(0x48ec20);
 auto* const view_vfunc_64_call_535150 = re::orig<int __cdecl(int)>(0x535150);
 auto* const working_dir_copy_533c60 = re::orig<int __cdecl(char*, int, int)>(0x533c60);
 auto* const spw_visit_named_children_541970 = re::orig<int __cdecl(int, const char*, int*, int*, void*, void*)>(0x541970);
-auto* const fn_4a6340 = re::orig<int __cdecl(float*, float*, const float*, const float*, int, int)>(0x4a6340);
 auto* const fn_49fc60 =
     re::orig<int __cdecl(void*, int, int, int, const float*, const float*, const float*, int, void*, void*, int)>(0x49fc60);
 auto* const string_glyphs_draw_minus_scaled_width_538e70 = re::orig<int __cdecl(int, int, int, float, float, float, float, uint32_t, void*)>(0x538e70);
@@ -3856,3 +3858,963 @@ int __cdecl ini_uuid_check_4af3b0(int arg) {
     return uuid_equal(reinterpret_cast<const void*>(0x55c830), uuid) == 1 ? 1 : 0;
 }
 RE_HOOK(0x4af3b0, ini_uuid_check_4af3b0, "8b 44 24 04 81 ec 78 01 00 00");
+
+// ---- Welle 15, Paket 5: Bewegungs- und Strahltests (x87, naked asm 1:1), Icon-Tabellen, vorgefertigte Züge ----
+
+// Bewegungstest: Start pos, Weg delta und Radius in die Globals ab 0x5b4678 (Start, Ende, Weg, Radius², 1 / |delta|², |delta| über
+// 0x53c9f0, Senkrechte (y, -x) / |delta|, a2 nach 0x5b46f4). Enthält ein Eintrag von g_node_5d20fc den Start (0x488dc0), Kollision über
+// 0x488fd0 (ctx, Knoten, 0x49f560(Eintrag), Endpunkt 0x5b46e8) und Flag des Eintrags zurücksetzen (0x488ee0). out = Endpunkt, Rückgabe 1.
+// x87 1:1.
+// FUNCTION: STTA 0x4a0350
+__declspec(naked) int __cdecl trace_point_move_4a0350(int /*ctx*/, int /*a2*/, const float* /*pos*/, float /*radius*/, const float* /*delta*/, float* /*out*/) {
+    __asm {
+        mov eax, dword ptr ds:[0x5d20fc]
+        push esi
+        push edi
+        mov edi, dword ptr [esp + 0x14]
+        mov ecx, edi
+        mov dword ptr ds:[0x5b46fc], eax
+        mov esi, dword ptr [esp + 0x1c]
+        mov edx, dword ptr [ecx]
+        mov dword ptr ds:[0x5b4688], edx
+        mov edx, edi
+        mov eax, dword ptr [ecx + 0x4]
+        mov dword ptr ds:[0x5b468c], eax
+        mov ecx, dword ptr [ecx + 0x8]
+        mov dword ptr ds:[0x5b4690], ecx
+        mov eax, dword ptr [edx]
+        mov dword ptr ds:[0x5b4698], eax
+        mov eax, esi
+        mov ecx, dword ptr [edx + 0x4]
+        fld dword ptr ds:[0x5b4698]
+        mov dword ptr ds:[0x5b469c], ecx
+        mov edx, dword ptr [edx + 0x8]
+        mov dword ptr ds:[0x5b46a0], edx
+        fadd dword ptr [esi]
+        fstp dword ptr ds:[0x5b4698]
+        fld dword ptr ds:[0x5b469c]
+        fadd dword ptr [esi + 0x4]
+        fstp dword ptr ds:[0x5b469c]
+        fld dword ptr ds:[0x5b46a0]
+        fadd dword ptr [esi + 0x8]
+        fstp dword ptr ds:[0x5b46a0]
+        mov ecx, dword ptr [eax]
+        fld dword ptr [esp + 0x18]
+        fmul dword ptr [esp + 0x18]
+        mov dword ptr ds:[0x5b4678], ecx
+        mov edx, dword ptr [eax + 0x4]
+        mov dword ptr ds:[0x5b467c], edx
+        mov ecx, dword ptr [esp + 0x18]
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr ds:[0x5b7480], ecx
+        fstp dword ptr ds:[0x5b46b4]
+        mov dword ptr ds:[0x5b4680], eax
+        fld dword ptr ds:[0x5b4680]
+        fmul dword ptr ds:[0x5b4680]
+        fld dword ptr ds:[0x5b467c]
+        fmul dword ptr ds:[0x5b467c]
+        faddp st(1), st
+        fld dword ptr ds:[0x5b4678]
+        fmul dword ptr ds:[0x5b4678]
+        faddp st(1), st
+        fstp dword ptr ds:[0x5b6c88]
+        fld dword ptr ds:[0x55c30c]
+        fdiv dword ptr ds:[0x5b6c88]
+        mov edx, dword ptr ds:[0x5b6c88]
+        push edx
+        fstp dword ptr ds:[0x5b46cc]
+        mov eax, 0x53c9f0
+        call eax  // sqrt_guarded_53c9f0
+        fstp dword ptr ds:[0x5b747c]
+        fld dword ptr ds:[0x5b4678]
+        fchs
+        fld dword ptr ds:[0x5b467c]
+        fdiv dword ptr ds:[0x5b747c]
+        mov eax, dword ptr [esp + 0x14]
+        mov dword ptr ds:[0x5b46f8], 0x3f800000
+        mov dword ptr ds:[0x5b46e4], 0x0
+        mov dword ptr ds:[0x5b46f4], eax
+        fstp dword ptr ds:[0x5b6c90]
+        fdiv dword ptr ds:[0x5b747c]
+        fstp dword ptr ds:[0x5b6c94]
+        fld dword ptr [edi]
+        fadd dword ptr [esi]
+        fstp dword ptr ds:[0x5b46e8]
+        fld dword ptr [edi + 0x4]
+        fadd dword ptr [esi + 0x4]
+        fstp dword ptr ds:[0x5b46ec]
+        fld dword ptr [edi + 0x8]
+        fadd dword ptr [esi + 0x8]
+        mov ecx, dword ptr ds:[0x5b46fc]
+        push edi
+        push ecx
+        fstp dword ptr ds:[0x5b46f0]
+        mov eax, 0x488dc0
+        call eax  // FUN_00488dc0
+        mov esi, eax
+        add esp, 0xc
+        test esi, esi
+        jz L_4a0532
+        push esi
+        mov eax, 0x49f560
+        call eax  // FUN_0049f560
+        mov edx, dword ptr ds:[0x5b46fc]
+        push 0x0
+        push 0x0
+        push 0x5b46e8
+        push eax
+        mov eax, dword ptr [esp + 0x20]
+        push edx
+        push eax
+        mov eax, 0x488fd0
+        call eax  // FUN_00488fd0
+        add esp, 0x1c
+        test eax, eax
+        jz L_4a0522
+        mov ecx, dword ptr [esp + 0x20]
+        mov edx, dword ptr ds:[0x5b46e8]
+        push esi
+        mov dword ptr [ecx], edx
+        mov eax, dword ptr ds:[0x5b46ec]
+        mov dword ptr [ecx + 0x4], eax
+        mov edx, dword ptr ds:[0x5b46f0]
+        mov dword ptr [ecx + 0x8], edx
+        mov eax, dword ptr ds:[0x5b46fc]
+        push eax
+        mov eax, 0x488ee0
+        call eax  // clear_flag1_rec_488ee0
+        add esp, 0x8
+        mov eax, 0x1
+        pop edi
+        pop esi
+        ret
+    L_4a0522:
+        mov ecx, dword ptr ds:[0x5b46fc]
+        push esi
+        push ecx
+        mov eax, 0x488ee0
+        call eax  // clear_flag1_rec_488ee0
+        add esp, 0x8
+    L_4a0532:
+        mov edx, dword ptr [esp + 0x20]
+        mov eax, dword ptr ds:[0x5b46e8]
+        pop edi
+        pop esi
+        mov dword ptr [edx], eax
+        mov ecx, dword ptr ds:[0x5b46ec]
+        mov dword ptr [edx + 0x4], ecx
+        mov eax, dword ptr ds:[0x5b46f0]
+        mov dword ptr [edx + 0x8], eax
+        mov eax, 0x1
+        ret
+    }
+}
+RE_HOOK(0x4a0350, trace_point_move_4a0350, "a1 fc 20 5d 00 56");
+
+// Schrittzahl für die Kurve 0x5b7688..0x5b76d4: bei Bit 0x80 in +0xd8 Quadratabstand Anfang-Ende mal 0x55c80c, sonst Summe der drei
+// Teilstrecken zum Quadrat mal 0x55c808; ohne Bit 0x20 mindestens 1.0 (0x55c30c). Wert * 0x4a2690(p) + 0.5 (0x55c800) über die
+// Mantisse (+ 0x5ad044, Bits & 0xffffff) zur Ganzzahl, höchstens +0xb4, mindestens 1. x87 1:1.
+// FUNCTION: STTA 0x4a2760
+__declspec(naked) uint32_t __cdecl spline_step_count_4a2760(void* /*p*/) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        sub esp, 0xc
+        push esi
+        mov esi, dword ptr [ebp + 0x8]
+        mov eax, dword ptr [esi + 0xd8]
+        test al, 0x80
+        jz L_4a27b6
+        fld dword ptr ds:[0x5b76c0]
+        fsub dword ptr ds:[0x5b7688]
+        fld dword ptr ds:[0x5b76c4]
+        fsub dword ptr ds:[0x5b768c]
+        fld dword ptr ds:[0x5b76c8]
+        fsub dword ptr ds:[0x5b7690]
+        fld st(0)
+        fmul st, st(1)
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fld st(3)
+        fmul st, st(4)
+        faddp st(1), st
+        fmul dword ptr ds:[0x55c80c]
+        fstp dword ptr [ebp + 0x8]
+        jmp L_4a286d
+    L_4a27b6:
+        fld dword ptr ds:[0x5b7694]
+        fsub dword ptr ds:[0x5b7688]
+        fld dword ptr ds:[0x5b7698]
+        fsub dword ptr ds:[0x5b768c]
+        fld dword ptr ds:[0x5b769c]
+        fsub dword ptr ds:[0x5b7690]
+        fld st(0)
+        fmul st, st(1)
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fld st(3)
+        fmul st, st(4)
+        faddp st(1), st
+        fstp st(3)
+        fstp st(0)
+        fstp st(0)
+        fld dword ptr ds:[0x5b76cc]
+        fsub dword ptr ds:[0x5b7694]
+        fld dword ptr ds:[0x5b76d0]
+        fsub dword ptr ds:[0x5b7698]
+        fld dword ptr ds:[0x5b76d4]
+        fsub dword ptr ds:[0x5b769c]
+        fld st(0)
+        fmul st, st(1)
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fld st(3)
+        fmul st, st(4)
+        faddp st(1), st
+        faddp st(4), st
+        fstp st(0)
+        fstp st(0)
+        fstp st(0)
+        fld dword ptr ds:[0x5b76c0]
+        fsub dword ptr ds:[0x5b76cc]
+        fld dword ptr ds:[0x5b76c4]
+        fsub dword ptr ds:[0x5b76d0]
+        fld dword ptr ds:[0x5b76c8]
+        fsub dword ptr ds:[0x5b76d4]
+        fld st(0)
+        fmul st, st(1)
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fld st(3)
+        fmul st, st(4)
+        faddp st(1), st
+        fadd st, st(4)
+        fmul dword ptr ds:[0x55c808]
+        fstp dword ptr [ebp + 0x8]
+        fstp st(0)
+    L_4a286d:
+        fstp st(0)
+        fstp st(0)
+        test al, 0x20
+        fstp st(0)
+        jnz L_4a288e
+        fld dword ptr [ebp + 0x8]
+        fcomp dword ptr ds:[0x55c30c]
+        fnstsw ax
+        test ah, 0x1
+        jz L_4a288e
+        mov dword ptr [ebp + 0x8], 0x3f800000
+    L_4a288e:
+        push esi
+        mov eax, 0x4a2690
+        call eax  // FUN_004a2690
+        mov dword ptr [ebp - 0xc], eax
+        mov dword ptr [ebp - 0x8], 0x0
+        fild qword ptr [ebp - 0xc]
+        add esp, 0x4
+        mov dword ptr [ebp - 0x4], eax
+        fmul dword ptr [ebp + 0x8]
+        fadd qword ptr ds:[0x55c800]
+        fstp dword ptr [ebp + 0x8]
+        fld dword ptr ds:[0x5ad044]
+        fadd dword ptr [ebp + 0x8]
+        fstp dword ptr [ebp - 0x4]
+        mov eax, dword ptr [ebp - 0x4]
+        and eax, 0xffffff
+        mov dword ptr [ebp - 0x4], eax
+        mov ecx, dword ptr [esi + 0xb4]
+        mov eax, dword ptr [ebp - 0x4]
+        cmp eax, ecx
+        pop esi
+        jbe L_4a28da
+        mov eax, ecx
+    L_4a28da:
+        cmp eax, 0x1
+        jnc L_4a28e4
+        mov eax, 0x1
+    L_4a28e4:
+        mov esp, ebp
+        pop ebp
+        ret
+    }
+}
+RE_HOOK(0x4a2760, spline_step_count_4a2760, "55 8b ec 83 ec 0c");
+
+// Strahl von pos in Richtung dir (Länge len), hit_obj ist int* (0 erlaubt). len == 0 (0x55c324): 0. flags & 1: zuerst Knotengitter
+// g_node_5d20fc (0x489650); dann Szene (0x549500 über global_5b7f14); flags & 2 verwirft einen Szenentreffer mit +0xc8 == ignore (!= 0).
+// Knotentreffer: hit, normal = (0, 0, 1) (die vorher zum Knoten normierte Richtung wird überschrieben), 1. Szenentreffer: hit,
+// *hit_obj, 1. Sonst Boden unter dem Endpunkt (0x544540, Start -1e17): liegt der Endpunkt nicht darüber, hit und Normale (0x543f60), 1.
+// Sonst 0. x87 1:1.
+// FUNCTION: STTA 0x4a59c0
+__declspec(naked) int __cdecl fn_4a59c0(const float* /*pos*/, const float* /*dir*/, float /*len*/, float* /*hit*/, float* /*normal*/, int /*hit_obj*/, int /*flags*/, int /*ignore*/) {
+    __asm {
+        sub esp, 0x4c
+        mov eax, dword ptr [esp + 0x64]
+        push ebp
+        xor ebp, ebp
+        push esi
+        cmp eax, ebp
+        push edi
+        mov dword ptr [esp + 0xc], ebp
+        jz L_4a59d6
+        mov dword ptr [eax], ebp
+    L_4a59d6:
+        mov eax, dword ptr [esp + 0x60]
+        mov ecx, dword ptr [eax]
+        mov dword ptr [esp + 0x1c], ecx
+        mov ecx, dword ptr [esp + 0x64]
+        fld dword ptr [esp + 0x1c]
+        fmul dword ptr [esp + 0x64]
+        mov edx, dword ptr [eax + 0x4]
+        mov dword ptr [esp + 0x60], ecx
+        mov dword ptr [esp + 0x20], edx
+        fstp dword ptr [esp + 0x40]
+        fld dword ptr [esp + 0x20]
+        fmul dword ptr [esp + 0x64]
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr [esp + 0x24], eax
+        fstp dword ptr [esp + 0x44]
+        fld dword ptr [esp + 0x24]
+        fmul dword ptr [esp + 0x64]
+        fstp dword ptr [esp + 0x48]
+        fld dword ptr [esp + 0x64]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x40
+        jnz L_4a5bf1
+        mov edi, dword ptr [esp + 0x5c]
+        push ebx
+        mov bl, byte ptr [esp + 0x78]
+        test bl, 0x1
+        jz L_4a5a62
+        lea edx, [esp + 0x2c]
+        lea eax, [esp + 0x10]
+        push edx
+        lea ecx, [esp + 0x68]
+        push eax
+        mov eax, dword ptr ds:[0x5d20fc]
+        lea edx, [esp + 0x28]
+        push ecx
+        push edx
+        push edi
+        push eax
+        mov eax, 0x489650
+        call eax  // FUN_00489650
+        add esp, 0x18
+        mov ebp, eax
+    L_4a5a62:
+        mov esi, dword ptr [esp + 0x70]
+        mov eax, dword ptr [esp + 0x64]
+        fld dword ptr [esp + 0x64]
+        fmul dword ptr [esp + 0x64]
+        lea ecx, [esp + 0x68]
+        push esi
+        lea edx, [esp + 0x54]
+        push ecx
+        push edx
+        lea ecx, [esp + 0x2c]
+        fstp dword ptr [esp + 0x74]
+        push eax
+        push ecx
+        push edi
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x549500
+        call eax  // FUN_00549500
+        add esp, 0x1c
+        test bl, 0x2
+        pop ebx
+        jz L_4a5ab8
+        test eax, eax
+        jz L_4a5ab8
+        mov ecx, dword ptr [eax + 0xc8]
+        test ecx, ecx
+        jz L_4a5ab8
+        mov edx, dword ptr [esp + 0x78]
+        test edx, edx
+        jz L_4a5ab8
+        cmp ecx, edx
+        jnz L_4a5ab8
+        xor eax, eax
+    L_4a5ab8:
+        cmp ebp, 0x1
+        jnz L_4a5b25
+        mov edx, dword ptr [esp + 0x68]
+        mov eax, dword ptr [esp + 0x28]
+        mov ecx, dword ptr [esp + 0x2c]
+        mov dword ptr [edx], eax
+        mov eax, dword ptr [esp + 0x30]
+        mov dword ptr [edx + 0x4], ecx
+        mov dword ptr [edx + 0x8], eax
+        mov eax, dword ptr [esp + 0xc]
+        test eax, eax
+        jz L_4a5b05
+        fld dword ptr [esp + 0x28]
+        fsub dword ptr [eax + 0x10]
+        push esi
+        fstp dword ptr [esi]
+        fld dword ptr [esp + 0x30]
+        fsub dword ptr [eax + 0x14]
+        fstp dword ptr [esi + 0x4]
+        fld dword ptr [esp + 0x34]
+        fsub dword ptr [eax + 0x18]
+        fstp dword ptr [esi + 0x8]
+        mov eax, 0x53ca50
+        call eax  // vec3_normalize_53ca50
+        fstp st(0)
+        add esp, 0x4
+    L_4a5b05:
+        mov dword ptr [esi], 0x0
+        mov dword ptr [esi + 0x4], 0x0
+        mov dword ptr [esi + 0x8], 0x3f800000
+        pop edi
+        pop esi
+        mov eax, 0x1
+        pop ebp
+        add esp, 0x4c
+        ret
+    L_4a5b25:
+        test eax, eax
+        jz L_4a5b57
+        mov ecx, dword ptr [esp + 0x70]
+        test ecx, ecx
+        jz L_4a5b33
+        mov dword ptr [ecx], eax
+    L_4a5b33:
+        mov ecx, dword ptr [esp + 0x68]
+        mov edx, dword ptr [esp + 0x4c]
+        mov eax, dword ptr [esp + 0x50]
+        pop edi
+        mov dword ptr [ecx], edx
+        mov edx, dword ptr [esp + 0x50]
+        pop esi
+        pop ebp
+        mov dword ptr [ecx + 0x4], eax
+        mov eax, 0x1
+        mov dword ptr [ecx + 0x8], edx
+        add esp, 0x4c
+        ret
+    L_4a5b57:
+        fld dword ptr [esp + 0x40]
+        fadd dword ptr [edi]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x44]
+        fadd dword ptr [edi + 0x4]
+        mov eax, dword ptr [esp + 0x34]
+        mov dword ptr [esp + 0x10], eax
+        lea eax, [esp + 0x10]
+        fstp dword ptr [esp + 0x38]
+        fld dword ptr [esp + 0x48]
+        fadd dword ptr [edi + 0x8]
+        mov ecx, dword ptr [esp + 0x38]
+        push eax
+        mov dword ptr [esp + 0x18], ecx
+        fstp dword ptr [esp + 0x40]
+        mov edx, dword ptr [esp + 0x40]
+        mov dword ptr [esp + 0x1c], edx
+        mov dword ptr [esp + 0x1c], 0xdbb1a2bc
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x544540
+        call eax  // FUN_00544540
+        fld dword ptr [esp + 0x20]
+        fcomp dword ptr [esp + 0x44]
+        add esp, 0x8
+        fnstsw ax
+        test ah, 0x1
+        jnz L_4a5bf1
+        mov ecx, dword ptr [esp + 0x68]
+        mov edx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [esp + 0x14]
+        push esi
+        mov dword ptr [ecx], edx
+        mov edx, dword ptr [esp + 0x1c]
+        mov dword ptr [ecx + 0x4], eax
+        lea eax, [esp + 0x14]
+        push eax
+        mov dword ptr [ecx + 0x8], edx
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x543f60
+        call eax  // FUN_00543f60
+        add esp, 0xc
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        add esp, 0x4c
+        ret
+    L_4a5bf1:
+        pop edi
+        pop esi
+        xor eax, eax
+        pop ebp
+        add esp, 0x4c
+        ret
+    }
+}
+RE_HOOK(0x4a59c0, fn_4a59c0, "83 ec 4c 8b 44 24 64");
+
+// Wie 0x4a59c0 mit anderer Reihenfolge: len == 0: 0. flags & 1: Knotengitter (0x489650) merken; Szene (0x549500, flags & 2 verwirft
+// +0xc8 == ignore); dann Hüllen (0x54a280): Treffer gibt hit und Normale (0x543f60), 1. Sonst Szenentreffer (hit, *hit_obj), 1. Sonst
+// Knotentreffer: hit, normal = (0, 0, 1), 1. Sonst 0. x87 1:1.
+// FUNCTION: STTA 0x4a5c00
+__declspec(naked) int __cdecl ray_cast_bounds_4a5c00(const float* /*pos*/, const float* /*dir*/, float /*len*/, float* /*hit*/, float* /*normal*/, int* /*hit_obj*/, int /*flags*/, int /*ignore*/) {
+    __asm {
+        sub esp, 0x38
+        mov eax, dword ptr [esp + 0x50]
+        xor ecx, ecx
+        cmp eax, ecx
+        mov dword ptr [esp], ecx
+        mov dword ptr [esp + 0x4], ecx
+        jz L_4a5c17
+        mov dword ptr [eax], ecx
+    L_4a5c17:
+        mov eax, dword ptr [esp + 0x40]
+        push esi
+        fld dword ptr [esp + 0x48]
+        mov ecx, dword ptr [eax]
+        push edi
+        fcomp dword ptr ds:[0x55c324]
+        mov edx, dword ptr [eax + 0x4]
+        mov dword ptr [esp + 0x1c], ecx
+        mov ecx, dword ptr [esp + 0x4c]
+        mov dword ptr [esp + 0x20], edx
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr [esp + 0x48], ecx
+        mov dword ptr [esp + 0x24], eax
+        fnstsw ax
+        test ah, 0x40
+        jnz L_4a5ddb
+        push ebx
+        mov bl, byte ptr [esp + 0x60]
+        push ebp
+        mov ebp, dword ptr [esp + 0x4c]
+        test bl, 0x1
+        jz L_4a5c84
+        lea edx, [esp + 0x18]
+        lea eax, [esp + 0x14]
+        push edx
+        lea ecx, [esp + 0x54]
+        push eax
+        mov eax, dword ptr ds:[0x5d20fc]
+        lea edx, [esp + 0x2c]
+        push ecx
+        push edx
+        push ebp
+        push eax
+        mov eax, 0x489650
+        call eax  // FUN_00489650
+        add esp, 0x18
+        mov dword ptr [esp + 0x10], eax
+    L_4a5c84:
+        mov esi, dword ptr [esp + 0x5c]
+        mov eax, dword ptr [esp + 0x50]
+        fld dword ptr [esp + 0x50]
+        fmul dword ptr [esp + 0x50]
+        lea ecx, [esp + 0x54]
+        push esi
+        lea edx, [esp + 0x40]
+        push ecx
+        push edx
+        lea ecx, [esp + 0x30]
+        fstp dword ptr [esp + 0x60]
+        push eax
+        push ecx
+        push ebp
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x549500
+        call eax  // FUN_00549500
+        add esp, 0x1c
+        mov edi, eax
+        test bl, 0x2
+        jz L_4a5cdb
+        test edi, edi
+        jz L_4a5cdb
+        mov eax, dword ptr [edi + 0xc8]
+        test eax, eax
+        jz L_4a5cdb
+        mov ecx, dword ptr [esp + 0x68]
+        test ecx, ecx
+        jz L_4a5cdb
+        cmp eax, ecx
+        jnz L_4a5cdb
+        xor edi, edi
+    L_4a5cdb:
+        mov ecx, dword ptr [esp + 0x50]
+        lea edx, [esp + 0x54]
+        lea eax, [esp + 0x30]
+        push edx
+        push eax
+        lea edx, [esp + 0x2c]
+        push ecx
+        push edx
+        push ebp
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x54a280
+        call eax  // FUN_0054a280
+        add esp, 0x18
+        cmp eax, 0x1
+        pop ebp
+        pop ebx
+        jnz L_4a5d3c
+        lea eax, [esp + 0x28]
+        push esi
+        push eax
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x543f60
+        call eax  // FUN_00543f60
+        mov ecx, dword ptr [esp + 0x5c]
+        mov edx, dword ptr [esp + 0x34]
+        mov eax, dword ptr [esp + 0x38]
+        add esp, 0xc
+        mov dword ptr [ecx], edx
+        mov edx, dword ptr [esp + 0x30]
+        pop edi
+        pop esi
+        mov dword ptr [ecx + 0x4], eax
+        mov eax, 0x1
+        mov dword ptr [ecx + 0x8], edx
+        add esp, 0x38
+        ret
+    L_4a5d3c:
+        test edi, edi
+        jz L_4a5d6d
+        mov eax, dword ptr [esp + 0x58]
+        test eax, eax
+        jz L_4a5d4a
+        mov dword ptr [eax], edi
+    L_4a5d4a:
+        mov eax, dword ptr [esp + 0x50]
+        mov ecx, dword ptr [esp + 0x34]
+        mov edx, dword ptr [esp + 0x38]
+        pop edi
+        mov dword ptr [eax], ecx
+        mov ecx, dword ptr [esp + 0x38]
+        pop esi
+        mov dword ptr [eax + 0x4], edx
+        mov dword ptr [eax + 0x8], ecx
+        mov eax, 0x1
+        add esp, 0x38
+        ret
+    L_4a5d6d:
+        cmp dword ptr [esp + 0x8], 0x1
+        jnz L_4a5ddb
+        mov edx, dword ptr [esp + 0x50]
+        mov eax, dword ptr [esp + 0x10]
+        mov ecx, dword ptr [esp + 0x14]
+        mov dword ptr [edx], eax
+        mov eax, dword ptr [esp + 0x18]
+        mov dword ptr [edx + 0x4], ecx
+        mov dword ptr [edx + 0x8], eax
+        mov eax, dword ptr [esp + 0xc]
+        test eax, eax
+        jz L_4a5dbc
+        fld dword ptr [esp + 0x10]
+        fsub dword ptr [eax + 0x10]
+        push esi
+        fstp dword ptr [esi]
+        fld dword ptr [esp + 0x18]
+        fsub dword ptr [eax + 0x14]
+        fstp dword ptr [esi + 0x4]
+        fld dword ptr [esp + 0x1c]
+        fsub dword ptr [eax + 0x18]
+        fstp dword ptr [esi + 0x8]
+        mov eax, 0x53ca50
+        call eax  // vec3_normalize_53ca50
+        fstp st(0)
+        add esp, 0x4
+    L_4a5dbc:
+        mov dword ptr [esi], 0x0
+        mov dword ptr [esi + 0x4], 0x0
+        mov dword ptr [esi + 0x8], 0x3f800000
+        pop edi
+        mov eax, 0x1
+        pop esi
+        add esp, 0x38
+        ret
+    L_4a5ddb:
+        pop edi
+        xor eax, eax
+        pop esi
+        add esp, 0x38
+        ret
+    }
+}
+RE_HOOK(0x4a5c00, ray_cast_bounds_4a5c00, "83 ec 38 8b 44 24 50");
+
+// Sichtlinie von origin (Richtung dir, Länge *len): Hülle getroffen (0x54a280): 0. Kein Szenentreffer (0x549420): 1. Treffer ist ein
+// Eintrag der Liste ((self+0xf8)+0xc4)+0x9c)+0x28 mit Typname (+0xb4)+0x1c FORT_WALL oder FORT_WALL_DESTROYED: 1. Sonst nur bei
+// +0xc8 des Treffers == target (!= 0) Trefferpunkt nach out (wird trotz const beschrieben) und 1, andernfalls 0. 1:1 aus dem Maschinencode.
+// FUNCTION: STTA 0x4a6340
+__declspec(naked) int __cdecl fn_4a6340(float* /*dir*/, float* /*len*/, const float* /*origin*/, const float* /*out*/, int /*target*/, int /*self*/) {
+    __asm {
+        sub esp, 0x18
+        mov eax, dword ptr [esp + 0x20]
+        mov edx, dword ptr [esp + 0x1c]
+        push ebx
+        push ebp
+        mov ecx, dword ptr [eax]
+        mov eax, dword ptr [edx]
+        mov dword ptr [esp + 0x28], ecx
+        mov dword ptr [esp + 0x8], eax
+        mov ecx, dword ptr [edx + 0x4]
+        push esi
+        fld dword ptr [esp + 0x2c]
+        mov edx, dword ptr [edx + 0x8]
+        mov esi, dword ptr [esp + 0x2c]
+        fmul dword ptr [esp + 0x2c]
+        mov dword ptr [esp + 0x10], ecx
+        lea eax, [esp + 0x28]
+        push edi
+        mov edi, dword ptr [esp + 0x34]
+        lea ecx, [esp + 0x1c]
+        mov dword ptr [esp + 0x18], edx
+        fstp dword ptr [esp + 0x2c]
+        push eax
+        push ecx
+        lea edx, [esp + 0x18]
+        push esi
+        push edx
+        push edi
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x54a280
+        call eax  // FUN_0054a280
+        add esp, 0x18
+        cmp eax, 0x1
+        jnz L_4a63ab
+    L_4a63a1:
+        pop edi
+        pop esi
+        pop ebp
+        xor eax, eax
+        pop ebx
+        add esp, 0x18
+        ret
+    L_4a63ab:
+        lea eax, [esp + 0x2c]
+        lea ecx, [esp + 0x1c]
+        push eax
+        push ecx
+        lea edx, [esp + 0x18]
+        push esi
+        push edx
+        push edi
+        mov eax, 0x4f0080
+        call eax  // global_5b7f14_get
+        push eax
+        mov eax, 0x549420
+        call eax  // FUN_00549420
+        mov esi, eax
+        add esp, 0x18
+        test esi, esi
+        jz L_4a648a
+        mov eax, dword ptr [esp + 0x40]
+        mov eax, dword ptr [eax + 0xf8]
+        test eax, eax
+        jz L_4a6450
+        mov eax, dword ptr [eax + 0xc4]
+        test eax, eax
+        jz L_4a6450
+        mov ebp, dword ptr [eax + 0x9c]
+        test ebp, ebp
+        jz L_4a6450
+        mov eax, dword ptr [ebp + 0x28]
+        test eax, eax
+        jz L_4a6450
+        mov ecx, dword ptr [eax]
+        xor edi, edi
+        test ecx, ecx
+        jbe L_4a6450
+        mov ebx, 0x4
+    L_4a640a:
+        cmp dword ptr [ebx + eax*1], esi
+        jnz L_4a6445
+        mov ecx, dword ptr [esi + 0xb4]
+        push 0x56bcec
+        add ecx, 0x1c
+        push ecx
+        mov eax, 0x54e130
+        call eax  // strcmpi_crt
+        add esp, 0x8
+        test eax, eax
+        jz L_4a648a
+        mov edx, dword ptr [esi + 0xb4]
+        push 0x56bcd8
+        add edx, 0x1c
+        push edx
+        mov eax, 0x54e130
+        call eax  // strcmpi_crt
+        add esp, 0x8
+        test eax, eax
+        jz L_4a648a
+    L_4a6445:
+        mov eax, dword ptr [ebp + 0x28]
+        inc edi
+        add ebx, 0x4
+        cmp edi, dword ptr [eax]
+        jc L_4a640a
+    L_4a6450:
+        mov esi, dword ptr [esi + 0xc8]
+        test esi, esi
+        jz L_4a63a1
+        mov eax, dword ptr [esp + 0x3c]
+        test eax, eax
+        jz L_4a63a1
+        cmp esi, eax
+        jnz L_4a63a1
+        mov eax, dword ptr [esp + 0x38]
+        mov ecx, dword ptr [esp + 0x1c]
+        mov edx, dword ptr [esp + 0x20]
+        mov dword ptr [eax], ecx
+        mov ecx, dword ptr [esp + 0x24]
+        mov dword ptr [eax + 0x4], edx
+        mov dword ptr [eax + 0x8], ecx
+    L_4a648a:
+        pop edi
+        pop esi
+        pop ebp
+        mov eax, 0x1
+        pop ebx
+        add esp, 0x18
+        ret
+    }
+}
+RE_HOOK(0x4a6340, fn_4a6340, "83 ec 18 8b 44 24 20");
+
+namespace {
+auto* const fn_53a030 = re::orig<void* __cdecl(const char*, void*, int)>(0x53a030);
+auto* const list_4_find_by_name_539ed0 = re::orig<void* __cdecl(void*, const char*)>(0x539ed0);
+auto* const list_58_advance_539fe0 = re::orig<void* __cdecl(void*, int)>(0x539fe0);
+auto* const object_with_children_free_539ca0 = re::orig<void __cdecl(void*)>(0x539ca0);
+auto* const row_slot_set_4b1180 = re::orig<int __cdecl(int, int, int)>(0x4b1180);
+
+// Einen Icon-Block (0x34 Byte) aus src übernehmen: +8 = 100, +0xc und +0x10 auf 0.
+void icon_entry_copy(uint8_t* e, const void* src) {
+    std::memcpy(e, src, 0x34);
+    at(e, 8) = 100;
+    at(e, 0x10) = 0;
+    at(e, 0xc) = 0;
+}
+}  // namespace
+
+// Icon-Tabelle (0x3810 Byte, Heap 0x869f38) aus common/common.b2d (0x56665c) aufbauen: je Zeile der Typtabelle global_5b7b3c
+// (214 zu 0x9c) das UnitTypeIcons-Kind mit Index +0x20 (0x539fe0, danach gelöscht) oder bei -1 +8 = 0xdeaddead, +0x30 = 0; dann
+// RankIcons (9, Schlüssel 0..8), MiscIcons (8), InsigniaIcons (10, Schlüssel 1..10), TalkingHeadIcons (27), MedalIcons (8) über
+// 0x405590. Je Eintrag 0x34 Byte, +0xc und +0x10 auf 0. Rückgabe Tabelle.
+// FUNCTION: STTA 0x4ae7e0
+void* __cdecl icon_tables_load_4ae7e0() {
+    uint8_t* const t = static_cast<uint8_t*>(heap_alloc_zero(re::global<int>(0x869f38), 0x3810));
+    void* const root = fn_53a030(str_at(0x56665c), reinterpret_cast<void*>(display_get(1, nullptr, 0)), 1);
+    void* list = list_4_find_by_name_539ed0(root, str_at(0x56d448));
+    uint8_t* e = t;
+    for (int off = 0; off < 0x8268; off += 0x9c, e += 0x34) {
+        const int idx = at(global_5b7b3c_get(), off + 0x20);
+        if (idx == -1) {
+            at<uint32_t>(e, 8) = 0xdeaddead;
+            at(e, 0x30) = 0;
+        } else {
+            void* const src = list_58_advance_539fe0(list, idx);
+            std::memcpy(e, src, 0x34);
+            at(e, 8) = 100;
+            list_delete(src);
+        }
+        at(e, 0x10) = 0;
+        at(e, 0xc) = 0;
+    }
+    struct Group {
+        uint32_t name;
+        int count;
+        int first_key;
+    };
+    static const Group groups[] = {{0x56d43c, 9, 0}, {0x56d430, 8, 0}, {0x56d420, 10, 1}, {0x56d40c, 27, 0}, {0x56d400, 8, 0}};
+    for (const Group& g : groups) {
+        list = list_4_find_by_name_539ed0(root, str_at(g.name));
+        for (int i = 0; i < g.count; ++i, e += 0x34)
+            icon_entry_copy(e, find_next_by_key_405590(reinterpret_cast<int>(list), g.first_key + i));
+    }
+    object_with_children_free_539ca0(root);
+    return t;
+}
+RE_HOOK(0x4ae7e0, icon_tables_load_4ae7e0, "83 ec 0c a1 38 9f 86 00");
+
+// Vorgefertigten Zug anlegen: which 0..3 wählt Name (Zeiger 0x59647c, 0x59660c, 0x5966d4, 0x596544) und Einheitentabelle (0x593060,
+// 0x593310, 0x5935c0, 0x593870; Fälle aus der Sprungtabelle 0x4af398), sonst dient which selbst als Name und Tabelle. Je der 57
+// Einträge (Name, +0x54, +0x84) eine Einheit wie in 0x4af050; Führer aus 0x4affd0 nach +0x50, "OCS Team" (0x56d4c0) nach +0x90, +0xd4 =
+// +0x84 des Führers, +0xd0 = 9. Bei which 1 und 3 die zwölf Slots +0x1f4..+0x220 über 0x4b1180 mit den Zeilen 0x73c8 (fünf), 0x6798,
+// 0x65c4 (fünf), 0x6798 der Tabelle global_5b7b3c besetzen.
+// FUNCTION: STTA 0x4af160
+void* __cdecl platoon_new_preset_4af160(int which) {
+    uint8_t* const pl = static_cast<uint8_t*>(platoon_new_4aedc0());
+    const char* name;
+    const uint32_t* e;
+    switch (which) {
+    case 0:
+        name = *reinterpret_cast<const char* const*>(0x59647c);
+        e = reinterpret_cast<const uint32_t*>(0x593060);
+        break;
+    case 1:
+        name = *reinterpret_cast<const char* const*>(0x59660c);
+        e = reinterpret_cast<const uint32_t*>(0x593310);
+        break;
+    case 2:
+        name = *reinterpret_cast<const char* const*>(0x5966d4);
+        e = reinterpret_cast<const uint32_t*>(0x5935c0);
+        break;
+    case 3:
+        name = *reinterpret_cast<const char* const*>(0x596544);
+        e = reinterpret_cast<const uint32_t*>(0x593870);
+        break;
+    default:
+        name = reinterpret_cast<const char*>(which);
+        e = reinterpret_cast<const uint32_t*>(which);
+        break;
+    }
+    strncpy_crt(reinterpret_cast<char*>(pl + 0xd8), name, 0x40);
+    for (int idx = 0; idx < 0x39; ++idx, e += 3) {
+        at(pl, 0x164 + idx * 4) = 0;
+        if (e[0] == 0) continue;
+        uint8_t* const u = static_cast<uint8_t*>(unit_new_4aef70());
+        at(pl, 0x164 + idx * 4) = reinterpret_cast<int>(u);
+        at(u, 0x40) = idx;
+        strncpy64_4aef50(reinterpret_cast<char*>(u), reinterpret_cast<const char*>(e[0]));
+        at<uint32_t>(u, 0x84) = e[2];
+        at<uint32_t>(u, 0x54) = e[1];
+        if (u == nullptr) continue;
+        const int mode = at(table_592488_entry(static_cast<int>(e[2])), 4) == 1 ? 0x7b : 0x7a;
+        unit_slot_assign_4aeec0(reinterpret_cast<int>(pl), u, mode);
+        block_5c_copy_scaled_4b04e0(u, 1);
+        table_level_reset_4ae7b0(u);
+    }
+    const int lead = best_slot_le6_4affd0(pl);
+    strncpy_crt(reinterpret_cast<char*>(pl + 0x50), reinterpret_cast<const char*>(lead), 0x40);
+    strncpy_crt(reinterpret_cast<char*>(pl + 0x90), str_at(0x56d4c0), 0x40);
+    at(pl, 0xd4) = at(lead, 0x84);
+    at(pl, 0xd0) = 9;
+    if (which == 1 || which == 3) {
+        const int a = global_5b7b3c_get() + 0x73c8;
+        const int b = global_5b7b3c_get() + 0x65c4;
+        const int c = global_5b7b3c_get() + 0x6798;
+        for (int i = 0; i < 5; ++i) row_slot_set_4b1180(at(pl, 0x1f4 + i * 4), a, 0);
+        row_slot_set_4b1180(at(pl, 0x208), c, 0);
+        for (int i = 0; i < 5; ++i) row_slot_set_4b1180(at(pl, 0x20c + i * 4), b, 0);
+        row_slot_set_4b1180(at(pl, 0x220), c, 0);
+    }
+    return pl;
+}
+RE_HOOK(0x4af160, platoon_new_preset_4af160, "51 53 55 56 57 e8 56 fc ff ff");

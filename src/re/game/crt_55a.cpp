@@ -287,3 +287,526 @@ void* __cdecl crt_memmove_5517a0(void* dest, const void* src, size_t count) {
     return dest;
 }
 RE_HOOK(0x5517a0, crt_memmove_5517a0, "55 8b ec 57 56 8b 75 0c 8b 4d 10");
+
+// ---- Welle 15: scanf-Hilfen, Programmstart mit Endungssuche, Gleitkomma-Ausgabe (e, f, g), asctime, localtime,
+// Zeitberechnung, lseek, write (Paket w15_11). Nicht nachgebaut: 0x550c00 und 0x550c50 (Gleitkomma-Initialisierung
+// beim Start, 0x550c50 springt am Ende in 0x550c12).
+
+namespace {
+auto* const crt_isctype_54e73f = re::orig<int __cdecl(int, int)>(0x54e73f);
+auto* const crt_ungetc_54e860 = re::orig<int __cdecl(int, void*)>(0x54e860);
+auto* const crt_fill_buffer_551ad5 = re::orig<int __cdecl(void*)>(0x551ad5);
+auto* const crt_isspace_556408 = re::orig<int __cdecl(int)>(0x556408);
+auto* const crt_strrchr_mb_556506 = re::orig<char* __cdecl(const char*, unsigned)>(0x556506);
+auto* const crt_mbschr_556493 = re::orig<char* __cdecl(const char*, int)>(0x556493);
+auto* const crt_access_55644f = re::orig<int __cdecl(const char*, int)>(0x55644f);
+auto* const crt_strlen_550920 = re::orig<size_t __cdecl(const char*)>(0x550920);
+auto* const crt_strcpy_555b80 = re::orig<char* __cdecl(char*, const char*)>(0x555b80);
+auto* const crt_strcat_555b90 = re::orig<char* __cdecl(char*, const char*)>(0x555b90);
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT
+auto* const crt_fn_556745 = re::orig<int __cdecl(void*, void*, void**, void**, const char*)>(0x556745);
+auto* const crt_spawn_556566 = re::orig<int __cdecl(int, const char*, void*, void*)>(0x556566);
+auto* const fn_54e2c2 = re::orig<int __cdecl(int)>(0x54e2c2);
+auto* const crt_fltout_556f12 = re::orig<int* __cdecl(double)>(0x556f12);  // Vorzeichen, Exponent, Flag, Ziffern
+auto* const crt_fptostr_556e9b = re::orig<int __cdecl(char*, int, int*)>(0x556e9b);
+auto* const crt_memset_5563b0 = re::orig<void* __cdecl(void*, int, size_t)>(0x5563b0);
+auto* const crt_memmove_54dd80 = re::orig<void* __cdecl(void*, const void*, size_t)>(0x54dd80);
+auto* const crt_fn_557035 = re::orig<void __cdecl()>(0x557035);
+auto* const crt_gmtime_557594 = re::orig<int* __cdecl(const int*)>(0x557594);
+auto* const crt_fn_5572a8 = re::orig<int __cdecl(int*)>(0x5572a8);
+auto* const crt_get_osfhandle_555e71 = re::orig<int __cdecl(unsigned)>(0x555e71);
+
+int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
+uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+char& g_decimal_point_5ad9f0 = re::global<char>(0x5ad9f0);
+uint8_t& g_cvt_flag_5ca9fc = re::global<uint8_t>(0x5ca9fc);   // 1 während 0x550ff4/0x55101b: Ziffern liegen schon vor
+int*& g_cvt_strflt_5ca9f8 = re::global<int*>(0x5ca9f8);       // Ergebnis von 0x556f12 aus 0x550f59
+int& g_cvt_exp_5caa00 = re::global<int>(0x5caa00);            // Exponent - 1
+uint8_t& g_cvt_rounded_5caa04 = re::global<uint8_t>(0x5caa04);  // Rundung hat den Exponenten erhöht
+int& g_spawn_mode_5b0230 = re::global<int>(0x5b0230);
+int& g_timezone_5b0268 = re::global<int>(0x5b0268);
+int& g_daylight_5b026c = re::global<int>(0x5b026c);
+int& g_timezone_bias_5b0270 = re::global<int>(0x5b0270);
+const int* const g_daytab_5b0350 = &re::global<int>(0x5b0350);
+char* const g_asctime_buf_5caa08 = &re::global<char>(0x5caa08);
+const char* const g_day_names_55cee8 = &re::global<const char>(0x55cee8);    // "SunMonTueWedThuFriSat"
+const char* const g_month_names_55cf00 = &re::global<const char>(0x55cf00);  // "JanFebMar..."
+const char* const g_exp_template_55cb10 = &re::global<const char>(0x55cb10);  // "e+000"
+const char* const g_str_55cad0 = &re::global<const char>(0x55cad0);           // Vorsatz vor Namen ohne Pfad
+const char* const* const g_exec_ext_5ada30 = &re::global<const char*>(0x5ada30);  // 4 Endungen, von hinten probiert
+int* const g_osfile_table = reinterpret_cast<int*>(0x86b1e0);
+unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
+
+int ctype_test(int c, int mask) {
+    if (g_mb_cur_max_5ad9ec > 1) return crt_isctype_54e73f(c, mask);
+    return g_lead_table_5ad7e0[c * 2] & mask;
+}
+
+uint8_t* osfile_entry(unsigned fd) {
+    return reinterpret_cast<uint8_t*>(g_osfile_table[static_cast<int>(fd) >> 5]) + (fd & 0x1f) * 8;
+}
+
+int bad_descriptor() {
+    g_dos_error_5ca9b0 = 0;
+    g_dos_error_5ca9ac = 9;
+    return -1;
+}
+}  // namespace
+
+// scanf-Hilfe: Hexziffer vorbereiten, Nicht-Dezimalziffern werden groß geschrieben und um 7 verschoben
+// FUNCTION: STTA 0x55088e
+int __cdecl crt_hexdigit_55088e(int c) {
+    if (ctype_test(c, 4) == 0) c = (c & ~0x20) - 7;
+    return c;
+}
+RE_HOOK(0x55088e, crt_hexdigit_55088e, "83 3d ec d9 5a 00 01");
+
+// getc wie 0x54e4e8 (Kopie für den scanf-Kern)
+// FUNCTION: STTA 0x5508c5
+int __cdecl crt_getc_5508c5(void* f) {
+    int& cnt = *reinterpret_cast<int*>(static_cast<uint8_t*>(f) + 4);
+    uint8_t*& ptr = *reinterpret_cast<uint8_t**>(f);
+    if (--cnt >= 0) {
+        const int c = *ptr;
+        ++ptr;
+        return c;
+    }
+    return crt_fill_buffer_551ad5(f);
+}
+RE_HOOK(0x5508c5, crt_getc_5508c5, "8b 54 24 04 ff 4a 04");
+
+// scanf-Hilfe: ungetc außer bei -1. Bei -1 lässt das Original EAX unverändert, hier kommt -1 zurück.
+// FUNCTION: STTA 0x5508df
+int __cdecl crt_ungetc_if_5508df(int c, void* f) {
+    if (c != -1) return crt_ungetc_54e860(c, f);
+    return c;
+}
+RE_HOOK(0x5508df, crt_ungetc_if_5508df, "83 7c 24 04 ff 74 0f");
+
+// scanf-Hilfe: Zeichen lesen (Zähler je Zeichen erhöhen), solange 0x556408 sie als Leerraum meldet
+// FUNCTION: STTA 0x5508f6
+int __cdecl crt_skip_space_5508f6(int* pcount, void* f) {
+    int c;
+    do {
+        ++*pcount;
+        c = crt_getc_5508c5(f);
+    } while (crt_isspace_556408(c) != 0);
+    return c;
+}
+RE_HOOK(0x5508f6, crt_skip_space_5508f6, "56 8b 74 24 08 57");
+
+// Programm über 0x556745/0x556566 starten, Rückgabe -1 bei Fehler; beide Blöcke aus 0x556745 danach freigeben
+// FUNCTION: STTA 0x550bac
+int __cdecl crt_spawn_env_550bac(const char* name, void* argv, void* envp) {
+    if (crt_fn_556745(argv, envp, &envp, &argv, name) == -1) return -1;
+    const int r = crt_spawn_556566(g_spawn_mode_5b0230, name, envp, argv);
+    fn_54ed2b(envp);
+    fn_54ed2b(argv);
+    return r;
+}
+RE_HOOK(0x550bac, crt_spawn_env_550bac, "55 8b ec ff 75 08");
+
+// Programm starten: ohne Pfadanteil Vorsatz 0x55cad0 davor, ohne Punkt im Namen die vier Endungen aus 0x5ada30
+// (letzte zuerst) per 0x55644f probieren. -1 bei Fehler; scheitert das zweite malloc, bleibt der erste Puffer
+// wie im Original liegen.
+// FUNCTION: STTA 0x550a6c
+int __cdecl crt_spawn_ext_550a6c(const char* path, const char* const* argv, const char* const* envp) {
+    void* const av = const_cast<char**>(argv);
+    void* const ev = const_cast<char**>(envp);
+    const char* name = path;
+    const char* fname = crt_strrchr_mb_556506(path, '\\');
+    const char* fs = crt_strrchr_mb_556506(path, '/');
+    if (fs != nullptr) {
+        if (fname == nullptr || fs > fname) fname = fs;
+    } else if (fname == nullptr) {
+        fname = crt_mbschr_556493(path, ':');
+        if (fname == nullptr) {
+            char* p = static_cast<char*>(crt_malloc(crt_strlen_550920(path) + 3));
+            if (p == nullptr) return -1;
+            crt_strcpy_555b80(p, g_str_55cad0);
+            crt_strcat_555b90(p, path);
+            name = p;
+            fname = p + 2;
+        }
+    }
+    int result = -1;
+    if (crt_strrchr_mb_556506(fname, '.') != nullptr) {
+        if (crt_access_55644f(name, 0) != -1) result = crt_spawn_env_550bac(name, av, ev);
+    } else {
+        char* buf = static_cast<char*>(crt_malloc(crt_strlen_550920(name) + 5));
+        if (buf == nullptr) return -1;
+        crt_strcpy_555b80(buf, name);
+        char* end = buf + crt_strlen_550920(name);
+        for (int i = 3; i >= 0; --i) {
+            crt_strcpy_555b80(end, g_exec_ext_5ada30[i]);
+            if (crt_access_55644f(buf, 0) != -1) {
+                result = crt_spawn_env_550bac(buf, av, ev);
+                break;
+            }
+        }
+        fn_54ed2b(buf);
+    }
+    if (name != path) fn_54ed2b(const_cast<char*>(name));
+    return result;
+}
+RE_HOOK(0x550a6c, crt_spawn_ext_550a6c, "55 8b ec 51 51 53 8b 5d 08");
+
+// Dezimalpunkt einfügen: hinter die führenden Ziffern (oder vor ein 'e' am Anfang), Rest um ein Zeichen verschieben
+// FUNCTION: STTA 0x550c79
+void __cdecl crt_insert_decpt_550c79(char* s) {
+    if (fn_54e2c2(*s) != 'e') {
+        do {
+            ++s;
+        } while (ctype_test(*s, 4) != 0);
+    }
+    char prev = *s;
+    *s = g_decimal_point_5ad9f0;
+    char stored;
+    do {
+        ++s;
+        const char next = *s;
+        *s = prev;
+        stored = *s;
+        prev = next;
+    } while (stored != 0);
+}
+RE_HOOK(0x550c79, crt_insert_decpt_550c79, "56 8b 74 24 08 0f be 06");
+
+// Zeichenkette ab s um n Zeichen nach hinten schieben (mit Abschluss). Bei n == 0 lässt das Original EAX
+// unverändert, hier kommt 0 zurück.
+// FUNCTION: STTA 0x55108f
+char* __cdecl crt_shift_right_55108f(char* s, int n) {
+    if (n == 0) return nullptr;
+    return static_cast<char*>(crt_memmove_54dd80(s + n, s, crt_strlen_550920(s) + 1));
+}
+RE_HOOK(0x55108f, crt_shift_right_55108f, "57 8b 7c 24 0c 85 ff");
+
+// Ausgabe im e-Format: Ziffern über 0x556f12/0x556e9b (oder schon vorhanden, Flag 0x5ca9fc), Dezimalpunkt hinter die
+// erste Ziffer, Exponent aus "e+000" mit bis zu drei Stellen; caps setzt 'E'
+// FUNCTION: STTA 0x550d77
+char* __cdecl crt_cftoe_550d77(const double* pd, char* buf, int prec, int caps) {
+    const int* flt;
+    if (g_cvt_flag_5ca9fc != 0) {
+        flt = g_cvt_strflt_5ca9f8;
+        crt_shift_right_55108f(buf + (flt[0] == '-'), prec > 0);
+    } else {
+        int* f = crt_fltout_556f12(*pd);
+        flt = f;
+        crt_fptostr_556e9b(buf + (prec > 0) + (f[0] == '-'), prec + 1, f);
+    }
+    char* p = buf;
+    if (flt[0] == '-') *p++ = '-';
+    if (prec > 0) {
+        p[0] = p[1];
+        ++p;
+        *p = g_decimal_point_5ad9f0;
+    }
+    char* e = crt_strcpy_555b80(p + prec + (g_cvt_flag_5ca9fc == 0), g_exp_template_55cb10);
+    if (caps != 0) *e = 'E';
+    char* q = e + 1;
+    if (*reinterpret_cast<const char*>(flt[3]) != '0') {
+        int x = flt[1] - 1;
+        if (x < 0) {
+            x = -x;
+            *q = '-';
+        }
+        ++q;
+        if (x >= 100) {
+            *q = static_cast<char>(*q + x / 100);
+            x %= 100;
+        }
+        ++q;
+        if (x >= 10) {
+            *q = static_cast<char>(*q + x / 10);
+            x %= 10;
+        }
+        q[1] = static_cast<char>(q[1] + x);
+    }
+    return buf;
+}
+RE_HOOK(0x550d77, crt_cftoe_550d77, "55 8b ec 80 3d fc a9 5c 00 00");
+
+// Ausgabe im f-Format: Ganzzahlteil (oder "0"), Dezimalpunkt, führende Nullen bei negativem Exponenten
+// FUNCTION: STTA 0x550e7b
+char* __cdecl crt_cftof_550e7b(const double* pd, char* buf, int prec) {
+    const int* flt;
+    if (g_cvt_flag_5ca9fc != 0) {
+        flt = g_cvt_strflt_5ca9f8;
+        if (g_cvt_exp_5caa00 == prec) {
+            char* z = buf + (flt[0] == '-') + g_cvt_exp_5caa00;
+            z[0] = '0';
+            z[1] = 0;
+        }
+    } else {
+        int* f = crt_fltout_556f12(*pd);
+        flt = f;
+        crt_fptostr_556e9b(buf + (f[0] == '-'), f[1] + prec, f);
+    }
+    char* p = buf;
+    if (flt[0] == '-') {
+        *buf = '-';
+        p = buf + 1;
+    }
+    if (flt[1] > 0) {
+        p += flt[1];
+    } else {
+        crt_shift_right_55108f(p, 1);
+        *p++ = '0';
+    }
+    if (prec > 0) {
+        crt_shift_right_55108f(p, 1);
+        *p++ = g_decimal_point_5ad9f0;
+        const int d = flt[1];
+        if (d < 0) {
+            int n = prec;
+            if (g_cvt_flag_5ca9fc != 0 || n >= -d) n = -d;
+            crt_shift_right_55108f(p, n);
+            crt_memset_5563b0(p, '0', static_cast<size_t>(n));
+        }
+    }
+    return buf;
+}
+RE_HOOK(0x550e7b, crt_cftof_550e7b, "80 3d fc a9 5c 00 00 53");
+
+// e-Format mit schon umgewandelten Ziffern (Flag 0x5ca9fc für die Dauer des Aufrufs)
+// FUNCTION: STTA 0x550ff4
+char* __cdecl crt_cftoe_g_550ff4(const double* pd, char* buf, int prec, int caps) {
+    g_cvt_flag_5ca9fc = 1;
+    char* r = crt_cftoe_550d77(pd, buf, prec, caps);
+    g_cvt_flag_5ca9fc = 0;
+    return r;
+}
+RE_HOOK(0x550ff4, crt_cftoe_g_550ff4, "ff 74 24 10 c6 05 fc a9 5c 00 01");
+
+// f-Format mit schon umgewandelten Ziffern
+// FUNCTION: STTA 0x55101b
+char* __cdecl crt_cftof_g_55101b(const double* pd, char* buf, int prec) {
+    g_cvt_flag_5ca9fc = 1;
+    char* r = crt_cftof_550e7b(pd, buf, prec);
+    g_cvt_flag_5ca9fc = 0;
+    return r;
+}
+RE_HOOK(0x55101b, crt_cftof_g_55101b, "ff 74 24 0c c6 05 fc a9 5c 00 01");
+
+// Ausgabe im g-Format: Ziffern einmal umwandeln, dann e-Format bei Exponent < -4 oder >= prec, sonst f-Format
+// (hat die Rundung den Exponenten erhöht, fällt die letzte Ziffer weg)
+// FUNCTION: STTA 0x550f59
+char* __cdecl crt_cftog_550f59(const double* pd, char* buf, int prec, int caps) {
+    int* flt = crt_fltout_556f12(*pd);
+    g_cvt_strflt_5ca9f8 = flt;
+    g_cvt_exp_5caa00 = flt[1] - 1;
+    char* p = buf + (flt[0] == '-');
+    crt_fptostr_556e9b(p, prec, flt);
+    flt = g_cvt_strflt_5ca9f8;
+    const bool rounded = g_cvt_exp_5caa00 < flt[1] - 1;
+    g_cvt_rounded_5caa04 = rounded;
+    g_cvt_exp_5caa00 = flt[1] - 1;
+    if (g_cvt_exp_5caa00 < -4 || g_cvt_exp_5caa00 >= prec) return crt_cftoe_g_550ff4(pd, buf, prec, caps);
+    if (rounded) {
+        while (*p++ != 0) {
+        }
+        p[-2] = 0;
+    }
+    return crt_cftof_g_55101b(pd, buf, prec);
+}
+RE_HOOK(0x550f59, crt_cftog_550f59, "55 8b ec 53 56 57 8b 7d 08");
+
+// asctime: "Www Mmm dd hh:mm:ss yyyy\n" in den festen Puffer 0x5caa08
+// FUNCTION: STTA 0x5510b4
+char* __cdecl crt_asctime_5510b4(const int* tm) {
+    char* const buf = g_asctime_buf_5caa08;
+    const int wd = tm[6] * 3;
+    const int mo = tm[4] * 3;
+    for (int i = 0; i < 3; ++i) {
+        buf[i] = g_day_names_55cee8[wd + i];
+        buf[4 + i] = g_month_names_55cf00[mo + i];
+    }
+    buf[3] = ' ';
+    buf[7] = ' ';
+    char* p = crt_put_two_digits_551162(buf + 8, tm[3]);
+    *p++ = ' ';
+    p = crt_put_two_digits_551162(p, tm[2]);
+    *p++ = ':';
+    p = crt_put_two_digits_551162(p, tm[1]);
+    *p++ = ':';
+    p = crt_put_two_digits_551162(p, tm[0]);
+    *p++ = ' ';
+    p = crt_put_two_digits_551162(p, tm[5] / 100 + 19);
+    p = crt_put_two_digits_551162(p, tm[5] % 100);
+    p[0] = '\n';
+    p[1] = 0;
+    return buf;
+}
+RE_HOOK(0x5510b4, crt_asctime_5510b4, "53 55 56 8b 74 24 10");
+
+// localtime: Zeitzone (0x5b0268) abziehen, Sommerzeit über 0x5572a8 und 0x5b0270. Nahe an den Grenzen des
+// Wertebereichs wird von gmtime aus von Hand normalisiert. 0 bei negativer Zeit.
+// FUNCTION: STTA 0x55118a
+int* __cdecl crt_localtime_55118a(const int* ptime) {
+    if (*ptime < 0) return nullptr;
+    crt_fn_557035();
+    const int t = *ptime;
+    int* tm;
+    if (t > 0x3f480 && t < 0x7ffc0b7f) {
+        int lt = t - g_timezone_5b0268;
+        tm = crt_gmtime_557594(&lt);
+        if (g_daylight_5b026c != 0 && crt_fn_5572a8(tm) != 0) {
+            lt -= g_timezone_bias_5b0270;
+            tm = crt_gmtime_557594(&lt);
+            tm[8] = 1;
+        }
+        return tm;
+    }
+    tm = crt_gmtime_557594(ptime);
+    const int dst = crt_fn_5572a8(tm);
+    int lt = tm[0];
+    if (dst != 0) lt -= g_timezone_bias_5b0270;
+    lt -= g_timezone_5b0268;
+    int r = lt % 60;
+    tm[0] = r;
+    if (r < 0) {
+        tm[0] = r + 60;
+        lt -= 60;
+    }
+    lt = lt / 60 + tm[1];
+    r = lt % 60;
+    tm[1] = r;
+    if (r < 0) {
+        tm[1] = r + 60;
+        lt -= 60;
+    }
+    lt = lt / 60 + tm[2];
+    r = lt % 24;
+    tm[2] = r;
+    if (r < 0) {
+        tm[2] = r + 24;
+        lt -= 24;
+    }
+    const int days = lt / 24;
+    if (days > 0) {
+        tm[6] = (tm[6] + days) % 7;
+        tm[3] += days;
+        tm[7] += days;
+    } else if (days < 0) {
+        tm[6] = (tm[6] + days + 7) % 7;
+        tm[3] += days;
+        if (tm[3] > 0) {
+            tm[7] += days;
+        } else {
+            tm[3] += 31;
+            tm[5] -= 1;
+            tm[7] = 364;
+            tm[4] = 11;
+        }
+    }
+    return tm;
+}
+RE_HOOK(0x55118a, crt_localtime_55118a, "55 8b ec 56 8b 75 08");
+
+// Ortszeit (Jahr 1970 bis 2038, Monat ab 1) in Sekunden seit 1970: Zeitzone addieren, Sommerzeit bei dst == 1 oder
+// bei dst == -1 laut 0x5572a8. -1 außerhalb des Bereichs.
+// FUNCTION: STTA 0x5512ea
+int __cdecl crt_loctotime_5512ea(int yr, int mo, int dy, int hr, int mn, int sec, int dst) {
+    const int y = yr - 0x76c;
+    if (y < 0x46 || y > 0x8a) return -1;
+    int yday = g_daytab_5b0350[mo - 1] + dy;
+    if ((y & 3) == 0 && mo > 2) ++yday;
+    crt_fn_557035();
+    const uint32_t days = static_cast<uint32_t>(y) * 0x16d + static_cast<uint32_t>(yday) +
+                          static_cast<uint32_t>((y - 1) >> 2);
+    uint32_t t = (days * 24 + static_cast<uint32_t>(hr)) * 60;
+    t = (t + static_cast<uint32_t>(mn)) * 60;
+    t += static_cast<uint32_t>(g_timezone_5b0268) + static_cast<uint32_t>(sec) + 0x7c558180u;
+    int tmv[9] = {};
+    tmv[2] = hr;
+    tmv[4] = mo - 1;
+    tmv[5] = y;
+    tmv[7] = yday;
+    if (dst == 1 || (dst == -1 && g_daylight_5b026c != 0 && crt_fn_5572a8(tmv) != 0)) {
+        t += static_cast<uint32_t>(g_timezone_bias_5b0270);
+    }
+    return static_cast<int>(t);
+}
+RE_HOOK(0x5512ea, crt_loctotime_5512ea, "55 8b ec 83 ec 24 53");
+
+// lseek: Dateizeiger per SetFilePointer setzen, Flag 0x02 im Eintrag löschen; -1 bei Fehler
+// FUNCTION: STTA 0x5513ac
+int __cdecl fn_5513ac(unsigned fd, long off, int origin) {
+    if (fd >= g_osfile_count || !(osfile_entry(fd)[4] & 1)) return bad_descriptor();
+    const int h = crt_get_osfhandle_555e71(fd);
+    if (h == -1) {
+        g_dos_error_5ca9ac = 9;
+        return -1;
+    }
+    const DWORD pos = SetFilePointer(reinterpret_cast<HANDLE>(h), off, nullptr, static_cast<DWORD>(origin));
+    const DWORD err = pos == 0xffffffff ? GetLastError() : 0;
+    if (err != 0) {
+        crt_map_oserr_551da4(err);
+        return -1;
+    }
+    osfile_entry(fd)[4] &= 0xfd;
+    return static_cast<int>(pos);
+}
+RE_HOOK(0x5513ac, fn_5513ac, "8b 44 24 04 53 3b 05 e0 b2 86 00");
+
+// write: im Textmodus (Flag 0x80) '\n' als "\r\n" über einen 1-KB-Puffer, Rückgabe ohne die eingefügten '\r';
+// bei Anhängen (0x20) vorher ans Ende. Fehler 5 wird zu 9, ein Ctrl-Z am Anfang bei Geräten zählt als Erfolg.
+// FUNCTION: STTA 0x5515f1
+int __cdecl crt_write_5515f1(unsigned fd, const char* buf, unsigned cnt) {
+    if (fd >= g_osfile_count) return bad_descriptor();
+    const uint8_t fl = osfile_entry(fd)[4];
+    if (!(fl & 1)) return bad_descriptor();
+    DWORD total = 0;
+    int lfcount = 0;
+    DWORD err = 0;
+    DWORD written = 0;
+    if (cnt == 0) return 0;
+    if (fl & 0x20) fn_5513ac(fd, 0, 2);
+    if (osfile_entry(fd)[4] & 0x80) {
+        const char* p = buf;
+        for (;;) {
+            char lbuf[0x404];  // Original: 0x400 Byte plus 4 Byte Reserve, ein '\r' am Ende kann darüber schreiben
+            char* q = lbuf;
+            while (static_cast<unsigned>(p - buf) < cnt) {
+                const char c = *p++;
+                if (c == '\n') {
+                    ++lfcount;
+                    *q++ = '\r';
+                }
+                *q++ = c;
+                if (q - lbuf >= 0x400) break;
+            }
+            const int n = static_cast<int>(q - lbuf);
+            HANDLE h = reinterpret_cast<HANDLE>(*reinterpret_cast<int*>(osfile_entry(fd)));
+            if (!WriteFile(h, lbuf, static_cast<DWORD>(n), &written, nullptr)) {
+                err = GetLastError();
+                break;
+            }
+            total += written;
+            if (static_cast<int>(written) < n) break;
+            if (static_cast<unsigned>(p - buf) >= cnt) break;
+        }
+    } else {
+        HANDLE h = reinterpret_cast<HANDLE>(*reinterpret_cast<int*>(osfile_entry(fd)));
+        if (WriteFile(h, buf, cnt, &written, nullptr)) {
+            total = written;
+        } else {
+            err = GetLastError();
+        }
+    }
+    if (total != 0) return static_cast<int>(total - static_cast<DWORD>(lfcount));
+    if (err != 0) {
+        if (err == 5) {
+            g_dos_error_5ca9ac = 9;
+            g_dos_error_5ca9b0 = 5;
+            return -1;
+        }
+        crt_map_oserr_551da4(err);
+        return -1;
+    }
+    if ((osfile_entry(fd)[4] & 0x40) && *buf == 0x1a) return 0;
+    g_dos_error_5ca9ac = 0x1c;
+    g_dos_error_5ca9b0 = 0;
+    return -1;
+}
+RE_HOOK(0x5515f1, crt_write_5515f1, "55 8b ec 81 ec 14 04 00 00");

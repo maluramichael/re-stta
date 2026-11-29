@@ -1826,3 +1826,225 @@ int __cdecl lights_state_set_408650(void* p, int mode, const float* pos, const f
     return 1;
 }
 RE_HOOK(0x408650, lights_state_set_408650, "53 56 8b 74 24 0c 83 3e 01 75 7b");
+
+#include <bit>
+
+namespace {
+template <class F>
+F* iat_fn(uint32_t slot) {
+    return *reinterpret_cast<F**>(static_cast<uintptr_t>(slot));
+}
+auto* const bt_malloc = re::orig<void* __cdecl(int)>(0x531de0);
+auto* const bt_free_531df0 = re::orig<int __cdecl(void*)>(0x531df0);
+void*& g_driver_list_5b1898 = re::global<void*>(0x5b1898);
+void*& g_driver_current_5b189c = re::global<void*>(0x5b189c);
+void*& g_node_5d20fc = re::global<void*>(0x5d20fc);
+uint8_t& g_5b188c = re::global<uint8_t>(0x5b188c);
+const float& g_float_55c348 = re::global<const float>(0x55c348);
+const float& g_float_55c354 = re::global<const float>(0x55c354);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const net_object_add_489930 = re::orig<void* __cdecl(void*, const void*, float, const void*)>(0x489930);
+auto* const tree_rebuild_4897a0 = re::orig<void __cdecl(void*)>(0x4897a0);
+auto* const list_remove_item_clear_20_489900 = re::orig<int __cdecl(void*, void*)>(0x489900);
+auto* const pow_slot_set_first_free_4587e0 = re::orig<int __cdecl(int, const void*, unsigned)>(0x4587e0);
+
+// Abstand im Quadrat zwischen e+0x20 und p+0x20 kleiner als g_float_55c348 (NaN zählt als kleiner, wie FCOMP/TEST AH,1).
+bool dist2_below_55c348(void* e, void* p) {
+    const float dx = at<float>(e, 0x20) - at<float>(p, 0x20);
+    const float dy = at<float>(e, 0x24) - at<float>(p, 0x24);
+    const float dz = at<float>(e, 0x28) - at<float>(p, 0x28);
+    const float s = dz * dz + dy * dy + dx * dx;
+    return !(s >= g_float_55c348);
+}
+
+// Nachricht 0x242 (Wert v) an alle Einträge der Liste +0xf0/+0xf4 von p, deren Maske +0x14 sich mit der von m
+// überschneidet und die näher als die Grenze bei 0x55c348 liegen; ohne Einträge direkt an p selbst.
+void notify_242_nearby(void* p, void* m, int v) {
+    void* const val = reinterpret_cast<void*>(static_cast<intptr_t>(v));
+    if (at<uint32_t>(p, 0xf4) == 0) {
+        input_dispatch(at<int>(p, 0xcc), 0x242, val, nullptr);
+        return;
+    }
+    for (uint32_t i = 0; i < at<uint32_t>(p, 0xf4); ++i) {
+        void* e = at<void**>(p, 0xf0)[i];
+        if ((at<uint32_t>(m, 0x14) & at<uint32_t>(e, 0x14)) == 0) continue;
+        if (dist2_below_55c348(e, p)) input_dispatch(at<int>(e, 0xcc), 0x242, val, nullptr);
+    }
+}
+}  // namespace
+
+// Sucht im Spielordner nach d3d.dll mit den Exporten SPPD_DriverInfo, SPPD_GUID und SPPD_Configure und legt je Treiber
+// einen 0x214-Byte-Knoten (Dateiname, Beschreibung, GUID) in die Liste 0x5b1898. Bei p1 == 1 oder p2 == 0 kommt die GUID
+// des ersten Treibers nach *guid_out (Rückgabe 1, sonst -1); danach wird die Liste wieder freigegeben.
+// FUNCTION: STTA 0x401500
+int __cdecl driver_enumerate(int p1, int p2, uint32_t* guid_out) {
+    if (!guid_out) return -1;
+    int result = -1;
+    g_driver_list_5b1898 = nullptr;
+    WIN32_FIND_DATAA fd;
+    HANDLE find = iat_fn<decltype(FindFirstFileA)>(0x55c088)(reinterpret_cast<const char*>(0x56026c), &fd);
+    if (find != INVALID_HANDLE_VALUE) {
+        auto* const get_proc = iat_fn<decltype(GetProcAddress)>(0x55c074);
+        do {
+            if (strcmpi_crt(fd.cFileName, reinterpret_cast<const char*>(0x560264)) != 0) continue;
+            HMODULE mod = iat_fn<decltype(LoadLibraryExA)>(0x55c084)(fd.cFileName, nullptr, 0);
+            if (!mod) continue;
+            auto* const info =
+                reinterpret_cast<int(__cdecl*)(char*, int)>(get_proc(mod, reinterpret_cast<const char*>(0x560254)));
+            auto* const guid = reinterpret_cast<const uint32_t*>(get_proc(mod, reinterpret_cast<const char*>(0x560248)));
+            FARPROC conf = get_proc(mod, reinterpret_cast<const char*>(0x560238));
+            if (info && guid && conf) {
+                char desc[0x100];
+                result = info(desc, 0x100);
+                if (result == 1) {
+                    auto* node = static_cast<uint8_t*>(bt_malloc(0x214));
+                    if (node) {
+                        strncpy_crt(reinterpret_cast<char*>(node + 4), fd.cFileName, 0x100);
+                        strncpy_crt(reinterpret_cast<char*>(node + 0x104), desc, 0x100);
+                        for (int i = 0; i < 4; ++i) at<uint32_t>(node, 0x204 + i * 4) = guid[i];
+                        at<void*>(node, 0) = g_driver_list_5b1898;
+                        g_driver_list_5b1898 = node;
+                    }
+                }
+            }
+            iat_fn<decltype(FreeLibrary)>(0x55c080)(mod);
+        } while (iat_fn<decltype(FindNextFileA)>(0x55c07c)(find, &fd));
+        if (p1 == 1 || p2 == 0) {
+            result = -1;
+            if (g_driver_list_5b1898) {
+                g_driver_current_5b189c = g_driver_list_5b1898;
+                result = 1;
+                for (int i = 0; i < 4; ++i) guid_out[i] = at<uint32_t>(g_driver_list_5b1898, 0x204 + i * 4);
+            }
+        }
+        while (void* node = g_driver_list_5b1898) {
+            g_driver_list_5b1898 = at<void*>(node, 0);
+            bt_free_531df0(node);
+        }
+        g_driver_current_5b189c = nullptr;
+    }
+    // Wie im Original auch mit INVALID_HANDLE_VALUE (nur 0 wird ausgelassen).
+    if (find) iat_fn<decltype(FindClose)>(0x55c078)(find);
+    return result;
+}
+RE_HOOK(0x401500, driver_enumerate, "81 ec 48 02 00 00 57");
+
+// Nachricht 0x1c16 an p1 (1: Rückgabe 1); bei Art 0x5c-0x5f bzw. 0x7e/0x7f/0x84 von p2 Nachricht 0x1c14 mit Wirkdaten
+// (Position, Stufe 3/4, Flags 0x22/0x42) an p1. Gelingt sie: Ton 0x196/0x19d, Maske über Nachricht 0x123, Nachricht
+// 0x242(3) an Nahe, Netzobjekt über 0x489930 nach *p3, 0x4897a0. Rückgabe das Ergebnis von 0x1c14 (0 bei Abbruch).
+// FUNCTION: STTA 0x408110
+int __cdecl hit_message_1c14_408110(void* p1, void* p2, void** p3) {
+    if (!p1 || !p2) return 0;
+    if (input_dispatch_1c16_4084f0(p1) == 1) return 1;
+    uint32_t level;
+    uint32_t flags;
+    bool big = false;
+    switch (at<int>(p2, 0x1c)) {
+        case 0x5c: case 0x5d: case 0x5e: case 0x5f:
+            level = 3;
+            flags = 0x20;
+            break;
+        case 0x7e: case 0x7f: case 0x84:
+            level = 4;
+            flags = 0x40;
+            big = true;
+            break;
+        default:
+            return 0;
+    }
+    uint32_t s[9];
+    s[0] = 0x44160000;
+    s[1] = level;
+    s[2] = 2;
+    s[3] = at<uint32_t>(p2, 0x20);
+    s[4] = at<uint32_t>(p2, 0x24);
+    s[5] = at<uint32_t>(p2, 0x28);
+    s[6] = 0;
+    s[7] = flags | 2;
+    s[8] = at<uint32_t>(p2, 0x10);
+    const int r = input_dispatch(at<int>(p1, 0xcc), 0x1c14, s, nullptr);
+    if (r != 1) return r;
+    sound_play_slot_plain_4f4870(big ? 0x19d : 0x196, static_cast<uint8_t*>(p1) + 0x20);
+    void* m = reinterpret_cast<void*>(
+        input_dispatch(global_5b7ec4_get(), 0x123, reinterpret_cast<void*>(at<intptr_t>(p2, 0x14)), nullptr));
+    notify_242_nearby(p2, m, 3);
+    *p3 = net_object_add_489930(g_node_5d20fc, static_cast<uint8_t*>(p2) + 0x20, std::bit_cast<float>(0x40d00000u),
+                                &g_5b188c);
+    tree_rebuild_4897a0(g_node_5d20fc);
+    return r;
+}
+RE_HOOK(0x408110, hit_message_1c14_408110, "83 ec 2c 55 56 57 8b 7c 24 3c");
+
+// Gegenstück zu 0x408110: antwortet 0x1c16 mit 0, Rückgabe 1; sonst bei denselben Arten Nachricht 0x1c15 {2}, Ton 0x197,
+// Nachricht 0x242(4) an Nahe und das Netzobjekt *p3 über 0x489900 entfernen. Rückgabe 1, bei anderen Arten 0.
+// FUNCTION: STTA 0x408350
+int __cdecl hit_message_1c15_408350(void* p1, void* p2, void** p3) {
+    if (!p1) return 0;
+    if (input_dispatch_1c16_4084f0(p1) == 0) return 1;
+    switch (at<int>(p2, 0x1c)) {
+        case 0x5c: case 0x5d: case 0x5e: case 0x5f: case 0x7e: case 0x7f: case 0x84:
+            break;
+        default:
+            return 0;
+    }
+    uint32_t s[2] = {2, 0};
+    input_dispatch(at<int>(p1, 0xcc), 0x1c15, s, nullptr);
+    sound_play_slot_plain_4f4870(0x197, static_cast<uint8_t*>(p1) + 0x20);
+    void* m = reinterpret_cast<void*>(
+        input_dispatch(global_5b7ec4_get(), 0x123, reinterpret_cast<void*>(at<intptr_t>(p2, 0x14)), nullptr));
+    notify_242_nearby(p2, m, 4);
+    if (p3) list_remove_item_clear_20_489900(g_node_5d20fc, *p3);
+    return 1;
+}
+RE_HOOK(0x408350, hit_message_1c15_408350, "83 ec 08 56 57 8b 7c 24 14");
+
+// Legt einmalig (+0x2e8 leer) über Nachricht 0x1c13 (Art 0x2e2) einen Effekt über dem Objekt +0x26c an, ersetzt drei
+// Werte ab +0x128 des Objekts +0x270 durch 48.0 (alte nach +0x2ec), setzt dort +0x134 = 255.0 und trägt über 0x4587e0
+// einen Eintrag (Art 0xc, Position etwas höher) in +0x1b0 ein. Rückgabe wie EAX: +0x2e8 bzw. das Ergebnis von 0x4587e0.
+// FUNCTION: STTA 0x40df00
+int __cdecl effect_spawn_once_40df00(void* p) {
+    if (at<int>(p, 0x2e8) != 0) return at<int>(p, 0x2e8);
+    void* o = at<void*>(p, 0x26c);
+    uint32_t a[29] = {};
+    a[1] = at<uint32_t>(o, 0x20);
+    a[2] = at<uint32_t>(o, 0x24);
+    at<float>(a, 0xc) = at<float>(o, 0x28) + g_float_one;
+    crt_rand_54e0bf();
+    a[13] = 0x3f000000;
+    a[11] = 0x40000000;
+    a[10] = 0x3dcccccd;
+    a[14] = 0x3e99999a;
+    a[12] = 0x3ecccccd;
+    a[7] = 0;
+    a[8] = 0;
+    a[9] = 0x3f800000;
+    a[16] = static_cast<uint32_t>(table_5bb148_int(6));
+    a[17] = 0x10;
+    a[18] = 0x40800000;
+    a[19] = 0x40266666;
+    a[25] = 0xc0800000;
+    a[26] = 0x40800000;
+    a[23] = 0x3ecccccd;
+    a[27] = 0x3f8ccccd;
+    a[0] = 0x2e2;
+    at<int>(p, 0x2e8) = input_dispatch(global_5b7ee4_get(), 0x1c13, a, nullptr);
+    if (at<void*>(p, 0x270)) {
+        for (int off = 0x128; off < 0x134; off += 4) {
+            at<uint32_t>(p, 0x2ec + (off - 0x128)) = at<uint32_t>(at<void*>(p, 0x270), off);
+            at<uint32_t>(at<void*>(p, 0x270), off) = 0x42400000;
+        }
+        at<uint32_t>(at<void*>(p, 0x270), 0x134) = 0x437f0000;
+    }
+    o = at<void*>(p, 0x26c);
+    uint32_t b[19] = {};
+    b[7] = 0xc;
+    b[11] = 0x19;
+    b[9] = 0x40a00000;
+    b[10] = 0;
+    b[8] = 0x3f19999a;
+    b[16] = at<uint32_t>(o, 0x20);
+    b[17] = at<uint32_t>(o, 0x24);
+    at<float>(b, 0x48) = at<float>(o, 0x28) + g_float_55c354;
+    return pow_slot_set_first_free_4587e0(at<int>(p, 0x1b0), b, 3);
+}
+RE_HOOK(0x40df00, effect_spawn_once_40df00, "81 ec c0 00 00 00 56");

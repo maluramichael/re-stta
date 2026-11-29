@@ -3265,3 +3265,207 @@ int __cdecl align_prog_to_entry_48edf0(int target, const char* name) {
     return 1;
 }
 RE_HOOK(0x48edf0, align_prog_to_entry_48edf0, "8b 44 24 08 83 ec 30 53 56 57");
+
+// ---- Welle 15 (Paket w15_3)
+// Text als Quads zeichnen: je Zeichen Atlas-Koordinaten aus den Halbbytes (Schritt 0x55c780), Größe arg5,
+// Tab und Zeilenumbruch, Farbe *arg4 oder -1. x87 bitgleich.
+// FUNCTION: STTA 0x4813a0
+__declspec(naked) int __cdecl text_draw_quads_4813a0(void*, void*, const char*, int*, float) {
+    __asm {
+        mov eax, dword ptr [esp + 0x4]
+        sub esp, 0xf8
+        push ebx
+        xor ebx, ebx
+        cmp eax, ebx
+        push esi
+        jz L481551
+        mov esi, dword ptr [eax + 0x50]
+        push eax
+        mov eax, 0x535150
+        call eax
+        add esp, 0x4
+    L4813c2:
+        mov eax, dword ptr [esi + 0x74]
+        lea edx, [esp + 0xa0]
+        push edx
+        mov ecx, dword ptr [eax + 0x8]
+        call dword ptr [ecx + 0x78]
+        mov ecx, dword ptr [esp + 0x110]
+        mov edx, dword ptr [esp + 0xcc]
+        lea eax, [esp + 0x20]
+        push eax
+        push ecx
+        push edx
+        mov eax, 0x53c760  // vec3_transform
+        call eax
+        mov eax, dword ptr [esp + 0x118]
+        add esp, 0x10
+        mov dword ptr [esp + 0xc], ebx
+        cmp byte ptr [eax], 0x0
+        jz L4815c8
+        push ebp
+        push edi
+        mov dword ptr [esp + 0x18], ebx
+        mov ebx, dword ptr [esp + 0x118]
+        mov edi, eax
+        or ebp, 0xffffffff
+    L481416:
+        mov al, byte ptr [edi]
+        cmp al, 0xa
+        jz L48159f
+        cmp al, 0x9
+        jz L4815a3
+        mov cl, al
+        and cl, 0xf
+        movsx edx, cl
+        sar al, 0x4
+        mov dword ptr [esp + 0x10], edx
+        and al, 0xf
+        fild dword ptr [esp + 0x10]
+        movsx eax, al
+        fmul dword ptr ds:[0x55c780]
+        mov dword ptr [esp + 0x10], eax
+        mov edx, dword ptr [esp + 0x2c]
+        fild dword ptr [esp + 0x10]
+        mov dword ptr [esp + 0x48], edx
+        mov dword ptr [esp + 0x64], edx
+        mov dword ptr [esp + 0x80], edx
+        fmul dword ptr ds:[0x55c780]
+        test ebx, ebx
+        fst dword ptr [esp + 0x30]
+        fld st(1)
+        fadd dword ptr ds:[0x55c780]
+        fld st(1)
+        fadd dword ptr ds:[0x55c780]
+        fild dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x11c]
+        fadd dword ptr [esp + 0x24]
+        fst dword ptr [esp + 0x34]
+        fild dword ptr [esp + 0x18]
+        fmul dword ptr [esp + 0x11c]
+        fadd dword ptr [esp + 0x28]
+        fstp dword ptr [esp + 0x1c]
+        mov ecx, dword ptr [esp + 0x1c]
+        fld st(0)
+        fadd dword ptr [esp + 0x11c]
+        mov dword ptr [esp + 0x44], ecx
+        mov dword ptr [esp + 0x60], ecx
+        fstp dword ptr [esp + 0x20]
+        fld dword ptr [esp + 0x1c]
+        fadd dword ptr [esp + 0x11c]
+        mov eax, dword ptr [esp + 0x20]
+        mov dword ptr [esp + 0x5c], eax
+        mov dword ptr [esp + 0x78], eax
+        mov eax, dword ptr [esp + 0x30]
+        fstp dword ptr [esp + 0x10]
+        fld st(4)
+        mov ecx, dword ptr [esp + 0x10]
+        mov edx, dword ptr [esp + 0x10]
+        fstp dword ptr [esp + 0x4c]
+        fld st(1)
+        mov dword ptr [esp + 0x7c], ecx
+        mov ecx, dword ptr [esp + 0x34]
+        fstp dword ptr [esp + 0x50]
+        mov dword ptr [esp + 0xa4], eax
+        mov eax, dword ptr [esp + 0x2c]
+        fstp dword ptr [esp + 0x40]
+        fld st(1)
+        mov dword ptr [esp + 0x94], ecx
+        mov dword ptr [esp + 0x98], edx
+        fstp dword ptr [esp + 0x68]
+        mov dword ptr [esp + 0x9c], eax
+        fstp dword ptr [esp + 0x6c]
+        fstp dword ptr [esp + 0x84]
+        fstp dword ptr [esp + 0x88]
+        fstp dword ptr [esp + 0xa0]
+        jnz L48155d
+        mov dword ptr [esp + 0x3c], ebp
+        mov dword ptr [esp + 0x58], ebp
+        mov dword ptr [esp + 0x74], ebp
+        mov dword ptr [esp + 0x90], ebp
+        jmp L481572
+    L481551:
+        mov eax, 0x402450  // display_get
+        call eax
+        mov esi, eax
+        jmp L4813c2
+    L48155d:
+        mov eax, dword ptr [ebx]
+        mov dword ptr [esp + 0x3c], eax
+        mov dword ptr [esp + 0x58], eax
+        mov dword ptr [esp + 0x74], eax
+        mov dword ptr [esp + 0x90], eax
+    L481572:
+        mov ecx, dword ptr [esi + 0x74]
+        mov eax, dword ptr ds:[0x5b1ed8]
+        push ebp
+        push 0x0
+        mov edx, dword ptr [ecx + 0x8]
+        push eax
+        push 0x1
+        lea ecx, [esp + 0x48]
+        push 0x4
+        push ecx
+        push esi
+        call dword ptr [edx + 0xd4]
+        mov eax, dword ptr [esp + 0x30]
+        add esp, 0x1c
+        inc eax
+        mov dword ptr [esp + 0x14], eax
+        jmp L4815ba
+    L48159f:
+        cmp al, 0x9
+        jnz L4815a9
+    L4815a3:
+        inc dword ptr [esp + 0x14]
+        jmp L4815ba
+    L4815a9:
+        mov eax, dword ptr [esp + 0x18]
+        mov dword ptr [esp + 0x14], 0x0
+        dec eax
+        mov dword ptr [esp + 0x18], eax
+    L4815ba:
+        mov al, byte ptr [edi + 0x1]
+        inc edi
+        test al, al
+        jnz L481416
+        pop edi
+        pop ebp
+    L4815c8:
+        pop esi
+        pop ebx
+        add esp, 0xf8
+        ret
+    }
+}
+RE_HOOK(0x4813a0, text_draw_quads_4813a0, "8b 44 24 04 81 ec f8 00 00 00");
+
+// KI-Editor: Knoten in die Registry schreiben, Schlüssel HKLM\software (0x560054), "BTS\AI_Edit\v1.00.000" (0x56a300),
+// Text 1 der Ressourcen, "Node Type %d" mit dem Byte +0xe; Werte fFlags (+0xc), fRadius (+0x1c), szNote (+0x44, REG_SZ).
+// Rückgabe 1, 0 bei jedem Fehler. Schlüssel in der Reihenfolge des Originals schließen.
+// FUNCTION: STTA 0x485b40
+int __cdecl ai_edit_node_save_registry_485b40(const uint8_t* node) {
+    HKEY node_key = nullptr, type_key = nullptr, edit_key = nullptr, software = nullptr;
+    DWORD disp = 0;
+    int ok = 0;
+    char name[0x100];
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, str_at(0x560054), 0, 0x2001f, &software) == 0 &&
+        RegCreateKeyExA(software, str_at(0x56a300), 0, nullptr, 0, 0x2001f, nullptr, &edit_key, &disp) == 0 &&
+        LoadStringA(get_instance(), 1, name, 0x100) != 0 &&
+        RegCreateKeyExA(edit_key, name, 0, nullptr, 0, 0x2001f, nullptr, &type_key, &disp) == 0) {
+        crt_sprintf(name, str_at(0x56a2f0), node[0xe]);
+        if (RegCreateKeyExA(type_key, name, 0, nullptr, 0, 0x2001f, nullptr, &node_key, &disp) == 0) {
+            ok = 1;
+            if (RegSetValueExA(node_key, str_at(0x56a2e8), 0, REG_DWORD, node + 0xc, 4) != 0) ok = 0;
+            if (RegSetValueExA(node_key, str_at(0x56a2e0), 0, REG_DWORD, node + 0x1c, 4) != 0) ok = 0;
+            const DWORD len = static_cast<DWORD>(std::strlen(reinterpret_cast<const char*>(node + 0x44)) + 1);
+            if (RegSetValueExA(node_key, str_at(0x56a2d8), 0, REG_SZ, node + 0x44, len) != 0) ok = 0;
+        }
+    }
+    if (node_key) RegCloseKey(node_key);
+    if (type_key) RegCloseKey(type_key);
+    if (edit_key) RegCloseKey(edit_key);
+    if (software) RegCloseKey(software);
+    return ok;
+}
+RE_HOOK(0x485b40, ai_edit_node_save_registry_485b40, "81 ec 18 01 00 00 53 55 56");

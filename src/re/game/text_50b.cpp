@@ -405,3 +405,108 @@ float __cdecl ground_height_max_50ba30(const float* p) {
     return h;
 }
 RE_HOOK(0x50ba30, ground_height_max_50ba30, "83 ec 28 56 8b 74 24 30 8b c6 8b 08");
+
+// ---- Welle 15, Paket 8
+
+namespace {
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const sound_effect_slots_init_4fa6d0 = re::orig<int __cdecl(void*, uint32_t)>(0x4fa6d0);
+auto* const sound_effect_slot_add_4fa750 =
+    re::orig<void __cdecl(void*, uint32_t, const float*, const float*, float)>(0x4fa750);
+const float& g_float_55c2f0 = re::global<const float>(0x55c2f0);
+const float& g_float_55c310 = re::global<const float>(0x55c310);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& g_float_55c4b0 = re::global<const float>(0x55c4b0);
+const float& g_float_55c570 = re::global<const float>(0x55c570);
+
+// x87 wie im Original (Zwischenwerte in Erweiterung, eine Rundung beim FSTP)
+float x87_lerp_50b(int r, float c, float lo, float hi) {  // r * c * (hi - lo) + lo
+    float res;
+    __asm {
+        fild dword ptr [r]
+        fmul c
+        fld hi
+        fsub lo
+        fmulp st(1), st
+        fadd lo
+        fstp res
+    }
+    return res;
+}
+float x87_mul2_add_50b(int r, float c, float m, float a) {  // r * c * m + a
+    float res;
+    __asm {
+        fild dword ptr [r]
+        fmul c
+        fmul m
+        fadd a
+        fstp res
+    }
+    return res;
+}
+// v = r * c * m + a gerundet nach *first, Rückgabe v (ungerundet) + z
+float x87_mul2_add_then_add_50b(int r, float c, float m, float a, float* first, float z) {
+    float res, f1;
+    __asm {
+        fild dword ptr [r]
+        fmul c
+        fmul m
+        fadd a
+        fst f1
+        fadd z
+        fstp res
+    }
+    *first = f1;
+    return res;
+}
+
+// Gruppe von 22 Sound-Effekt-Plätzen (0x4fa6d0) füllen, wenn sie neu angelegt wird (1): zwei Plätze an festen Punkten
+// (Tabelle fixed, z + z_add, Größe w x h), 20 an Zufallspunkten im Quader box (lo xyz, hi xyz); Größe dort
+// rand % 1000 * 0x55c2f0 * m + add_w bzw. + add_h, z um die Höhe angehoben; Marke je Platz rand % 16.
+void sound_effect_slots_fill_50b(uint8_t* grp, uintptr_t fixed, float z_add, float w, float h, uintptr_t box, float m,
+                                 float add_w, float add_h) {
+    if (sound_effect_slots_init_4fa6d0(grp, 0x16) != 1) return;
+    float v[5];  // Größe (2), Position (3), Lage wie im Original
+    const float* t = reinterpret_cast<const float*>(fixed);
+    for (uint32_t i = 0; i < 2; ++i, t += 3) {
+        v[2] = t[0];
+        v[3] = t[1];
+        v[4] = t[2] + z_add;
+        v[0] = w;
+        v[1] = h;
+        const int r = crt_rand_54e0bf();
+        sound_effect_slot_add_4fa750(grp, i, v + 2, v, static_cast<float>(r % 16));
+    }
+    const float* b = reinterpret_cast<const float*>(box);
+    for (uint32_t i = 2; i < 0x16; ++i) {
+        const float lo0 = b[0], lo1 = b[1], lo2 = b[2], hi0 = b[3], hi1 = b[4], hi2 = b[5];
+        v[2] = x87_lerp_50b(crt_rand_54e0bf() % 1000, g_float_55c2f0, lo0, hi0);
+        v[3] = x87_lerp_50b(crt_rand_54e0bf() % 1000, g_float_55c2f0, lo1, hi1);
+        v[4] = x87_lerp_50b(crt_rand_54e0bf() % 1000, g_float_55c2f0, lo2, hi2);
+        v[0] = x87_mul2_add_50b(crt_rand_54e0bf() % 1000, g_float_55c2f0, m, add_w);
+        const int rh = crt_rand_54e0bf() % 1000;
+        v[4] = x87_mul2_add_then_add_50b(rh, g_float_55c2f0, m, add_h, &v[1], v[4]);
+        const int r = crt_rand_54e0bf();
+        sound_effect_slot_add_4fa750(grp, i, v + 2, v, static_cast<float>(r % 16));
+    }
+}
+}  // namespace
+
+// Sound-Effekt-Gruppe an p + 0x18: feste Punkte 0x589aa8 (z + 0x55c358, Größe 2 x 2), Quader 0x589a90, Größe mit 0x55c344
+// skaliert plus 0x55c358. Rückgabe: EAX im Original nicht belegt.
+// FUNCTION: STTA 0x50c800
+void __cdecl sound_effect_slots_setup_50c800(uint8_t* p) {
+    sound_effect_slots_fill_50b(p + 0x18, 0x589aa8, g_float_55c358, 2.0f, 2.0f, 0x589a90, g_float_55c344, g_float_55c358,
+                                g_float_55c358);
+}
+RE_HOOK(0x50c800, sound_effect_slots_setup_50c800, "8b 44 24 04 83 ec 2c 53 8d 58 18");
+
+// Wie 0x50c800 an p + 0x14: feste Punkte 0x589ba0 (z + 0x55c4b0, Größe 10 x 6), Quader 0x589b88, Größe mit 0x55c310
+// skaliert plus 0x55c570 (Breite) bzw. 0x55c344 (Höhe).
+// FUNCTION: STTA 0x50cd10
+void __cdecl sound_effect_slots_setup_50cd10(uint8_t* p) {
+    sound_effect_slots_fill_50b(p + 0x14, 0x589ba0, g_float_55c4b0, 10.0f, 6.0f, 0x589b88, g_float_55c310, g_float_55c570,
+                                g_float_55c344);
+}
+RE_HOOK(0x50cd10, sound_effect_slots_setup_50cd10, "8b 44 24 04 83 ec 2c 53 8d 58 14");

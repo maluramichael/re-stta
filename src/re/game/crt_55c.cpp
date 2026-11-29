@@ -610,3 +610,152 @@ void __cdecl crt_fn_557454(int which, int by_weekday, int year, int month, int w
     }
 }
 RE_HOOK(0x557454, crt_fn_557454, "55 8b ec 83 7d 0c 01");
+
+// ---- Welle 15 (Paket w15_12): isspace, access, mbschr, Prozess starten.
+
+namespace {
+auto* const crt_map_oserr_551da4 = re::orig<void __cdecl(unsigned)>(0x551da4);
+auto* const crt_isctype_54e73f = re::orig<int __cdecl(int, int)>(0x54e73f);
+auto* const crt_strchr_5509b0 = re::orig<char* __cdecl(const char*, int)>(0x5509b0);
+auto* const fn_557f18 = re::orig<void* __cdecl(size_t, size_t)>(0x557f18);
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);
+auto* const __exit = re::orig<void __cdecl(int)>(0x54f178);
+
+int& g_dos_error_5ca9b0 = re::global<int>(0x5ca9b0);
+}  // namespace
+
+// Leerraum-Test: bei mehr als einem Byte je Zeichen über 0x54e73f(c, 8), sonst Bit 3 des ersten Tabellenbytes.
+// FUNCTION: STTA 0x556408
+int __cdecl crt_isspace_556408(int c) {
+    if (g_mb_cur_max_5ad9ec > 1) return crt_isctype_54e73f(c, 8);
+    return g_lead_table_5ad7e0[c * 2] & 8;
+}
+RE_HOOK(0x556408, crt_isspace_556408, "83 3d ec d9 5a 00 01 7e 0e");
+
+// Prüft, ob eine Datei existiert (GetFileAttributesA); mit Bit 2 in mode auch, ob sie beschreibbar ist (sonst Fehler
+// 0xd/5). 0 oder -1.
+// FUNCTION: STTA 0x55644f
+int __cdecl crt_access_55644f(const char* path, int mode) {
+    const DWORD attr = GetFileAttributesA(path);
+    if (attr == 0xffffffff) {
+        crt_map_oserr_551da4(GetLastError());
+        return -1;
+    }
+    if ((attr & 1) != 0 && (mode & 2) != 0) {
+        g_dos_error_5ca9ac = 0xd;
+        g_dos_error_5ca9b0 = 5;
+        return -1;
+    }
+    return 0;
+}
+RE_HOOK(0x55644f, crt_access_55644f, "ff 74 24 04 ff 15 64 c0 55 00");
+
+// Sucht ein Ein- oder Doppelbyte-Zeichen (Doppelbyte als Führungsbyte << 8 | Folgebyte); ohne Doppelbyte-Zeichensatz
+// über 0x5509b0. Ein Führungsbyte ohne Folgebyte beendet die Suche erfolglos, c == 0 findet das Ende.
+// FUNCTION: STTA 0x556493
+unsigned char* __cdecl crt_mbschr_556493(unsigned char* s, unsigned c) {
+    if (g_mb_codepage_flag == 0) return reinterpret_cast<unsigned char*>(crt_strchr_5509b0(reinterpret_cast<char*>(s), static_cast<int>(c)));
+    unsigned ch;
+    for (;;) {
+        ch = *s;
+        if (ch == 0) break;
+        if ((&g_ctype_table_86b0c0)[ch + 1] & 4) {
+            const unsigned next = s[1];
+            ++s;
+            if (next == 0) return nullptr;
+            if (c == ((ch << 8) | next)) return s - 1;
+        } else if (c == ch) {
+            break;
+        }
+        ++s;
+    }
+    return (c == ch) ? s : nullptr;
+}
+RE_HOOK(0x556493, crt_mbschr_556493, "55 8b ec 83 3d bc af 86 00 00");
+
+// Startet einen Prozess (CreateProcessA) und reicht die Deskriptortabelle über lpReserved2 weiter (Anzahl, je ein
+// Flagbyte, je ein Handle). args: durch Nullbytes getrennte Liste, wird zu einer Zeile mit Leerzeichen. mode 0: warten
+// und Exitcode, 1/3: Prozesshandle, 2: Programmende (__exit(0)), 4: ohne Konsole, ohne Standardhandles, Rückgabe 0.
+// FUNCTION: STTA 0x556566
+int __cdecl crt_spawn_556566(int mode, const char* name, char* args, void* env) {
+    bool detach = false;
+    DWORD creation_flags = 0;
+    if (mode != 0 && mode != 1) {
+        if (mode < 1 || mode > 4) {
+            g_dos_error_5ca9ac = 0x16;
+            g_dos_error_5ca9b0 = 0;
+            return -1;
+        }
+        if (mode == 4) detach = true;
+    }
+    char* const cmdline = args;
+    char* p = args;
+    while (*p != 0) {
+        do {
+            ++p;
+        } while (*p != 0);
+        if (p[1] == 0) break;
+        *p = ' ';
+        ++p;
+    }
+
+    STARTUPINFOA si;
+    std::memset(&si, 0, 0x44);
+    si.cb = 0x44;
+    unsigned n = g_osfile_count;
+    while (n != 0 && *osfile_flags(n - 1) == 0) --n;
+    si.cbReserved2 = static_cast<WORD>(n * 5 + 4);
+    uint8_t* const reserved = static_cast<uint8_t*>(fn_557f18(si.cbReserved2, 1));
+    si.lpReserved2 = reserved;
+    *reinterpret_cast<unsigned*>(reserved) = n;
+    uint8_t* fl = reserved + 4;
+    int* hp = reinterpret_cast<int*>(reserved + n + 4);
+    for (int i = 0; i < static_cast<int>(n); ++i, ++fl, ++hp) {
+        const uint8_t* e = reinterpret_cast<const uint8_t*>(g_osfile_table[i >> 5]) + (i & 0x1f) * 8;
+        if ((e[4] & 0x10) == 0) {
+            *fl = e[4];
+            *hp = *reinterpret_cast<const int*>(e);
+        } else {
+            *fl = 0;
+            *hp = -1;
+        }
+    }
+    if (detach) {
+        fl = reserved + 4;
+        hp = reinterpret_cast<int*>(reserved + n + 4);
+        const int limit = static_cast<int>(n) < 3 ? static_cast<int>(n) : 3;
+        for (int i = 0; i < limit; ++i, ++fl, ++hp) {
+            *fl = 0;
+            *hp = -1;
+        }
+        creation_flags = 8;
+    }
+
+    g_dos_error_5ca9ac = 0;
+    g_dos_error_5ca9b0 = 0;
+    PROCESS_INFORMATION pi;
+    const BOOL ok = CreateProcessA(name, cmdline, nullptr, nullptr, TRUE, creation_flags, env, nullptr, &si, &pi);
+    const DWORD err = GetLastError();
+    fn_54ed2b(si.lpReserved2);
+    if (!ok) {
+        crt_map_oserr_551da4(err);
+        return -1;
+    }
+    if (mode == 2) __exit(0);
+    int result;
+    if (mode == 0) {
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        DWORD code = reinterpret_cast<DWORD>(args);  // Original: Exitcode landet im Parameter args
+        GetExitCodeProcess(pi.hProcess, &code);
+        result = static_cast<int>(code);
+        CloseHandle(pi.hProcess);
+    } else if (mode == 4) {
+        CloseHandle(pi.hProcess);
+        result = 0;
+    } else {
+        result = reinterpret_cast<int>(pi.hProcess);
+    }
+    CloseHandle(pi.hThread);
+    return result;
+}
+RE_HOOK(0x556566, crt_spawn_556566, "55 8b ec 83 ec 60 8b 45 08");

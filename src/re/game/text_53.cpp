@@ -6882,7 +6882,7 @@ auto* const fn_54f059 = re::orig<int __cdecl(char*, int, int)>(0x54f059);
 auto* const fn_55bacd = re::orig<char* __cdecl(char*)>(0x55bacd);
 auto* const fn_53a030 = re::orig<uint8_t* __cdecl(const char*, u32, u32)>(0x53a030);
 auto* const fn_53f2e0 = re::orig<int __cdecl(void*)>(0x53f2e0);
-auto* const fn_538550 = re::orig<int __cdecl(u32, u32, u32, u32, u32, u32, u32, u32)>(0x538550);
+auto* const sub_538550 = re::orig<int __cdecl(u32, u32, u32, u32, u32, u32, u32, u32)>(0x538550);
 auto* const fn_538a30 = re::orig<int __cdecl(int, int*, int, int, u32, u32, u32, u32)>(0x538a30);
 auto* const fn_534d80 = re::orig<int __cdecl(void*, void*, int)>(0x534d80);
 auto* const free_list_and_two_blocks_543c20 = re::orig<void __cdecl(uint8_t*)>(0x543c20);
@@ -7166,7 +7166,7 @@ RE_HOOK(0x538d30, repeat_538a30_until_done_538d30, "8b 44 24 08 56 33 f6 85 c0")
 // Zeichnet die Zeichenkette s mit ihrer Länge über 0x538550; die Argumente 4 bis 7 gehen unverändert durch.
 // FUNCTION: STTA 0x5386a0
 int __cdecl string_draw_5386a0(u32 a1, u32 a2, const char* s, u32 a4, u32 a5, u32 a6, u32 a7) {
-    return fn_538550(a1, a2, reinterpret_cast<u32>(s), static_cast<u32>(strlen(s)), a4, a5, a6, a7);
+    return sub_538550(a1, a2, reinterpret_cast<u32>(s), static_cast<u32>(strlen(s)), a4, a5, a6, a7);
 }
 RE_HOOK(0x5386a0, string_draw_5386a0, "8b 44 24 1c 8b 4c 24 18 8b 54 24 14");
 
@@ -7238,7 +7238,7 @@ int __cdecl text_lines_draw_538950(u32 a1, u32 a2, uint8_t* a3, int count, float
     if (count > 0) {
         uint8_t* e = a3 + 4;
         do {
-            r = fn_538550(a1, a2, at<u32>(e, -4), at<u32>(e, 0), f_bits(y), a7, a8, at<u32>(e, 8));
+            r = sub_538550(a1, a2, at<u32>(e, -4), at<u32>(e, 0), f_bits(y), a7, a8, at<u32>(e, 8));
             y = x87_add_int2(at<int>(e, 4), a5, y);
             e += 0x10;
             --count;
@@ -7361,7 +7361,7 @@ int __cdecl text_lines_draw_spaced_5388d0(u32 a1, uint8_t* a2, uint8_t* a3, int 
     if (count > 0) {
         uint8_t* e = a3 + 4;
         do {
-            fn_538550(a1, reinterpret_cast<u32>(a2), at<u32>(e, -4), at<u32>(e, 0), f_bits(y), a6, a7, at<u32>(e, 8));
+            sub_538550(a1, reinterpret_cast<u32>(a2), at<u32>(e, -4), at<u32>(e, 0), f_bits(y), a6, a7, at<u32>(e, 8));
             r = at<int>(e, 4) + spacing;
             e += 0x10;
             --count;
@@ -7573,3 +7573,165 @@ int __cdecl driver_load(const void* guid, HMODULE* out) {
     return result;
 }
 RE_HOOK(0x531a30, driver_load, "8b 44 24 04 81 ec 48 01 00 00");
+
+// ---- Welle 15, Paket 8
+
+namespace {
+// Win32 über die Importtabelle
+auto& reg_open_key_ex_a = re::global<LONG(__stdcall*)(HKEY, const char*, DWORD, DWORD, HKEY*)>(0x55c000);
+auto& reg_close_key = re::global<LONG(__stdcall*)(HKEY)>(0x55c004);
+auto& reg_query_value_ex_a = re::global<LONG(__stdcall*)(HKEY, const char*, DWORD*, DWORD*, BYTE*, DWORD*)>(0x55c008);
+auto& reg_create_key_ex_a =
+    re::global<LONG(__stdcall*)(HKEY, const char*, DWORD, char*, DWORD, DWORD, void*, HKEY*, DWORD*)>(0x55c00c);
+auto& multi_byte_to_wide_char = re::global<int(__stdcall*)(UINT, DWORD, const char*, int, wchar_t*, int)>(0x55c15c);
+auto& clsid_from_string = re::global<long(__stdcall*)(const wchar_t*, void*)>(0x55c2d8);
+// Pfad zerlegen (Pfad, Laufwerk, Ordner, Name, Endung) und wieder zusammensetzen (Ziel, Laufwerk, Ordner, Name, Endung)
+auto* const crt_splitpath_54e9f3 = re::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x54e9f3);
+auto* const crt_makepath_54d460 = re::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x54d460);
+auto* const spw_find_type_by_name_5456e0 = re::orig<int __cdecl(const char*, int*)>(0x5456e0);
+auto* const fn_5340e0 = re::orig<int __cdecl(void*, uint8_t*, void*, void*, int)>(0x5340e0);
+auto* const bt_message = re::orig<void __cdecl(const char*, ...)>(0x531e60);
+int& g_5bca60 = re::global<int>(0x5bca60);
+const float& g_5bcb08 = re::global<const float>(0x5bcb08);  // Rahmen (4 Floats) für 0x53b120
+const float& g_5bcb10 = re::global<const float>(0x5bcb10);
+const float& g_5bcb18 = re::global<const float>(0x5bcb18);  // Drehwinkel, 0 ohne Drehung
+}  // namespace
+
+// Gespeicherte Treiber-GUID aus HKLM\software\BTS\SPPD\v1.00.000\Display\General, Wert "Driver" (Text, über
+// MultiByteToWideChar und CLSIDFromString). guid wird zuerst genullt. 1 bei Erfolg (*created = 0), -1 ohne guid, bei
+// Fehlern oder wenn der Schlüssel "General" neu angelegt wurde (dann *created = 1). Schlüssel werden geschlossen.
+// FUNCTION: STTA 0x5318b0
+int __cdecl registry_driver_guid_read_5318b0(void* guid, int* created) {
+    HKEY display = nullptr;
+    HKEY general = nullptr;
+    HKEY software = nullptr;
+    if (!guid) return -1;
+    memset(guid, 0, 16);
+    int result = -1;
+    DWORD disposition = 0;
+    if (reg_open_key_ex_a(reinterpret_cast<HKEY>(static_cast<uintptr_t>(0x80000002)), reinterpret_cast<const char*>(0x560054), 0,
+                          0x2001f, &software) == 0 &&
+        reg_create_key_ex_a(software, reinterpret_cast<const char*>(0x5ac450), 0, nullptr, 0, 0x2001f, nullptr, &display,
+                            &disposition) == 0 &&
+        reg_create_key_ex_a(display, reinterpret_cast<const char*>(0x5ac474), 0, nullptr, 0, 0x2001f, nullptr, &general,
+                            &disposition) == 0) {
+        if (disposition == 1) {
+            if (created) *created = 1;
+            result = -1;
+        } else {
+            char buf[0x800];
+            wchar_t wbuf[0x800];
+            DWORD type = 0;
+            DWORD size = 0x800;
+            if (reg_query_value_ex_a(general, reinterpret_cast<const char*>(0x5ac46c), nullptr, &type, reinterpret_cast<BYTE*>(buf),
+                                     &size) == 0) {
+                multi_byte_to_wide_char(0, 0, buf, -1, wbuf, 0x800);
+                clsid_from_string(wbuf, guid);
+                if (created) *created = 0;
+                result = 1;
+            }
+        }
+    }
+    if (display) reg_close_key(display);
+    if (general) reg_close_key(general);
+    if (software) reg_close_key(software);
+    return result;
+}
+RE_HOOK(0x5318b0, registry_driver_guid_read_5318b0, "b8 18 18 00 00 e8 56 ce 01 00");
+
+// SPW_PACKDOBJ_LoadObjectFile: Objektart zum Dateinamen von path suchen (0x5456e0, Index nach *out_idx; gefunden: 1).
+// Sonst Datei mit Endung 0x5aca0c öffnen, Größe (4 Byte) und Rest in einen Block aus g_main_heap lesen, freien Platz
+// in g_spw_types (von 699 abwärts, Bit 0 in +0x38) belegen (g_anim_table +0xa4 Bit 0) und über 0x5340e0 aufbauen.
+// Rückgabe: Ergebnis des letzten fread (1/0), 0 ohne Datei (Meldung). Mit g_5bca60 wird die Methode +0x9c des
+// Zeichners (obj +0x74 +8) davor mit 1 und danach mit ihrem alten Wert aufgerufen.
+// FUNCTION: STTA 0x5344a0
+int __cdecl spw_object_file_load_5344a0(const char* path, uint8_t* obj, int* out_idx, int a4) {
+    using LockFn = int __cdecl(void*, int);
+    uint8_t* const drv = at<uint8_t*>(at<uint8_t*>(obj, 0x74), 8);
+    int saved = 0;
+    if (g_5bca60) saved = at<LockFn*>(drv, 0x9c)(obj, 1);
+    int result = 0;
+    char drive[260], dir[260], fname[260], full[260];
+    crt_splitpath_54e9f3(path, drive, dir, fname, nullptr);
+    if (spw_find_type_by_name_5456e0(fname, out_idx)) {
+        result = 1;
+    } else {
+        crt_makepath_54d460(full, drive, dir, fname, reinterpret_cast<const char*>(0x5aca0c));
+        void* const fp = crt_fopen(full, reinterpret_cast<const char*>(0x560a74));
+        if (!fp) {
+            bt_message(reinterpret_cast<const char*>(0x5ac9d4), full);
+        } else {
+            bool closed = false;
+            int size = 0;
+            result = crt_fread(&size, 4, 1, fp) == 1;
+            if (result) {
+                int* const mem = static_cast<int*>(heap_alloc(g_main_heap, size));
+                if (mem) {
+                    uint32_t i = 699;
+                    const uint8_t* f = g_spw_types + 0x10658;
+                    for (;;) {
+                        if (!(*f & 1)) break;
+                        --i;
+                        f -= 0x60;
+                        if (i == 0) break;
+                    }
+                    if (i < 700) {
+                        *out_idx = static_cast<int>(i);
+                        at<uint32_t>(g_anim_table, static_cast<int>(0xa4 + i * 0xb4)) |= 1;
+                        uint8_t* const type = g_spw_types + i * 0x60;
+                        mem[0] = size;
+                        result = crt_fread(mem + 1, size - 4, 1, fp) == 1;
+                        if (result) {
+                            fn_5340e0(obj, type, mem, g_dat_5bc1d4, a4);
+                            crt_fclose(fp);
+                            closed = true;
+                        } else {
+                            heap_free(mem);
+                        }
+                    }
+                }
+            }
+            if (!closed) crt_fclose(fp);
+        }
+    }
+    if (g_5bca60) at<LockFn*>(drv, 0x9c)(obj, saved);
+    return result;
+}
+RE_HOOK(0x5344a0, spw_object_file_load_5344a0, "81 ec 1c 04 00 00 8b 0d 60 ca 5b 00");
+
+// Zeichnet count Zeichen von s mit der Schrift font (je Zeichen 0x34 Byte, Bild ab +8, nur mit +0x10 und +0x38), x rückt
+// um die Breite +0x1c vor. Rahmen 0x5bcb08..0x5bcb14 mit Breite ungleich 0 (NaN zählt als 0): 0x53b120; sonst ohne
+// Drehwinkel g_5bcb18 0x53a900, mit Drehwinkel 0x53aa40, wobei (x, y) dann der Drehpunkt ist und die Zeichen ab 0 laufen.
+// Rückgabe wie EAX: 13 * letztes Zeichen, count bei count <= 0.
+// FUNCTION: STTA 0x538550
+int __cdecl glyphs_draw_538550(uint8_t* view, uint8_t* font, const uint8_t* s, int count, float x, float y, uint32_t a7,
+                               uint32_t a8) {
+    float tx = 0.0f;
+    float ty = 0.0f;
+    if (g_5bcb18 < g_volume_min || g_5bcb18 > g_volume_min) {
+        tx = x;
+        ty = y;
+        x = 0.0f;
+        y = 0.0f;
+    }
+    if (count <= 0) return count;
+    int r = 0;
+    for (int i = 0; i < count;) {
+        uint8_t* const g = font + s[i] * 0x34;
+        if (at(g, 0x10) && at(g, 0x38)) {
+            const float w = g_5bcb10 - g_5bcb08;
+            if (w < g_volume_min || w > g_volume_min)
+                sprite_quad_clipped_in_rect_53b120(view, g + 8, x, y, static_cast<int>(a7), static_cast<int>(a8), &g_5bcb08);
+            else if (!(g_5bcb18 < g_volume_min || g_5bcb18 > g_volume_min))
+                quad_submit_53a900(view, g + 8, x, y, a7, a8);
+            else
+                quad_rotated_draw_53aa40(view, g + 8, x, y, bits_f(a7), a8, g_5bcb18, tx, ty);
+        }
+        const int c = s[i];
+        ++i;
+        r = c * 13;
+        x = x87_add_int(at(font, c * 0x34 + 0x1c), x);
+    }
+    return r;
+}
+RE_HOOK(0x538550, glyphs_draw_538550, "d9 05 18 cb 5b 00 d8 1d 24 c3 55 00");

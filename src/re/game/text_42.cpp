@@ -3243,3 +3243,607 @@ int __cdecl locator_resolve_checked_42d5d0(void* p1, int* p2, uint32_t* p3, uint
     return reinterpret_cast<int>(p4);
 }
 RE_HOOK(0x42d5d0, locator_resolve_checked_42d5d0, "56 8b 74 24 08 57 8b 7c 24 10");
+
+#include <bit>
+
+namespace {
+template <class F>
+F* iat_fn(uint32_t slot) {
+    return *reinterpret_cast<F**>(static_cast<uintptr_t>(slot));
+}
+int fbits(float f) { return std::bit_cast<int>(f); }
+auto* const vec3_rotate_toward_53c3e0 = re::orig<void __cdecl(const float*, const float*, float, float*)>(0x53c3e0);
+auto* const find_entry_containing_point_488dc0 = re::orig<void* __cdecl(void*, const void*)>(0x488dc0);
+auto* const crt_atof_54e0dd = re::orig<double __cdecl(int)>(0x54e0dd);
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+auto* const fn_4a6340 = re::orig<int __cdecl(const float*, float*, const float*, const float*, int, void*)>(0x4a6340);
+auto* const unit_type_entry = re::orig<char** __cdecl(int)>(0x49b770);
+auto* const unit_type_flags_and_49b780 = re::orig<int __cdecl(int, int)>(0x49b780);
+auto* const pow_path_numbered_49b7f0 = re::orig<char* __cdecl(int, uint32_t, const char*, const void*)>(0x49b7f0);
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+auto* const fn_53e0d0 = re::orig<int __cdecl(void*, float, int, int, int, int, int, int, int, float, float)>(0x53e0d0);
+auto* const list_delete_safe = re::orig<int __cdecl(void*)>(0x539000);
+auto* const fn_4a59c0 = re::orig<int __cdecl(const float*, const float*, float, float*, float*, int*, int, int)>(0x4a59c0);
+uint8_t& g_5b188c = re::global<uint8_t>(0x5b188c);
+const float& g_float_55c31c = re::global<const float>(0x55c31c);
+const float& g_float_55c310 = re::global<const float>(0x55c310);
+const float& g_float_55c380 = re::global<const float>(0x55c380);
+const float& g_float_55c440 = re::global<const float>(0x55c440);
+const float& g_float_55c460 = re::global<const float>(0x55c460);
+const float& g_float_55c4a4 = re::global<const float>(0x55c4a4);
+const float& g_float_55c4a8 = re::global<const float>(0x55c4a8);
+const float& g_float_55c4b4 = re::global<const float>(0x55c4b4);
+
+uint8_t* obj_of(void* p) { return at<uint8_t*>(p, 0); }
+}  // namespace
+
+// Setzt Bit 0x1000000 in +0x28, wenn der Zielpunkt (p2, bei p3 der Ankerpunkt über 0x42d5d0) im Radius des ersten Eintrags
+// der Liste +0xd0 liegt (Radius +0x88, bei p4 minus 0x55c358 und quadriert, sonst Quadrat minus 1.0; bei p6 zählt die Höhe
+// als g_volume_min). Rückgabe 1 bei gesetztem Bit, sonst 0 (Bit gelöscht).
+// FUNCTION: STTA 0x4235f0
+int __cdecl range_flag_update_4235f0(void* p1, const float* p2, int p3, int p4, int p5, int p6) {
+    float v[3] = {};
+    if (p3 == 0) {
+        if (!p2) {
+            if (at<uint32_t>(p1, 0x28) & 0x1000000) at<uint32_t>(p1, 0x28) &= 0xfeffffff;
+            return 0;
+        }
+        v[0] = p2[0];
+        v[1] = p2[1];
+        v[2] = p2[2];
+    } else {
+        locator_resolve_checked_42d5d0(reinterpret_cast<void*>(static_cast<intptr_t>(p3)),
+                                       reinterpret_cast<int*>(static_cast<intptr_t>(p5)), reinterpret_cast<uint32_t*>(v),
+                                       nullptr);
+    }
+    void* n = list_first(obj_of(p1) + 0xd0);
+    if (n) {
+        uint8_t* o = obj_of(p1);
+        const float dx = v[0] - at<float>(o, 0x20);
+        const float dy = v[1] - at<float>(o, 0x24);
+        float dz = v[2] - at<float>(o, 0x28);
+        if (p6 != 0) dz = g_volume_min;
+        const float s = dz * dz + dy * dy + dx * dx;
+        const float r = at<float>(n, 0x88);
+        float lim;
+        if (p4 != 0) {
+            const float t = r - g_float_55c358;
+            lim = t * t;
+        } else {
+            lim = r * r - g_float_one;
+        }
+        if (!(s >= lim)) {
+            at<uint32_t>(p1, 0x28) |= 0x1000000;
+            return 1;
+        }
+    }
+    if (at<uint32_t>(p1, 0x28) & 0x1000000) at<uint32_t>(p1, 0x28) &= 0xfeffffff;
+    return 0;
+}
+RE_HOOK(0x4235f0, range_flag_update_4235f0, "8b 44 24 0c 83 ec 0c 85 c0");
+
+// Dreht p1 über 0x42ba00 schrittweise zum Punkt p3 (Bezug p5/p6 bei p4 != 0, sonst die eigene Position). Die Ausgaben von
+// 0x42ba00 landen wie im Original in den Stapelplätzen von p5, p1, p3 und p4. Ist der Winkel nicht 0: Richtung in der Ebene
+// über 0x53c3e0 nachführen (nach p8, *p7 = 1), Nachricht 0x1f und 0x1b; bei kleinem Rest +0x114..+0x11c von p2 wiederherstellen.
+// Rückgabe 1, wenn der Platz von p1 danach 0 ist.
+// FUNCTION: STTA 0x423eb0
+int __cdecl turn_toward_point_423eb0(void* p1, void* p2, const float* p3, float p4, const float* p5, const float* p6, int* p7,
+                                     float* p8) {
+    void* const self = p1;
+    const float* const target = p3;
+    const uint32_t saved[3] = {at<uint32_t>(p2, 0x114), at<uint32_t>(p2, 0x118), at<uint32_t>(p2, 0x11c)};
+    float d[3];
+    const float* ref = nullptr;
+    if (std::bit_cast<uint32_t>(p4) != 0) {
+        d[0] = target[0] - p5[0];
+        d[1] = target[1] - p5[1];
+        d[2] = target[2] - p5[2];
+        ref = p6;
+    } else {
+        uint8_t* o = obj_of(self);
+        d[0] = target[0] - at<float>(o, 0x20);
+        d[1] = target[1] - at<float>(o, 0x24);
+        d[2] = target[2] - at<float>(o, 0x28);
+    }
+    uint32_t slot1 = reinterpret_cast<uint32_t>(p1);
+    uint32_t slot3 = reinterpret_cast<uint32_t>(p3);
+    uint32_t slot4 = std::bit_cast<uint32_t>(p4);
+    uint32_t slot5 = reinterpret_cast<uint32_t>(p5);
+    const float c = fpu_cos(at<float>(self, 0xbc));
+    turn_step_42ba00(p2, at<int>(self, 0xb4), reinterpret_cast<const float*>(at<uint8_t*>(obj_of(self), 0xc4) + 0x54), ref, d,
+                     at<float>(self, 0xb8), at<int>(self, 0xbc), c, &slot5, &slot1, reinterpret_cast<float*>(&slot3),
+                     reinterpret_cast<float*>(&slot4));
+    if (p7) *p7 = 0;
+    const float ang = std::bit_cast<float>(slot3);
+    if (ang < g_volume_min || ang > g_volume_min) {
+        uint8_t* o = obj_of(self);
+        float dd[3] = {target[0] - at<float>(o, 0x20), target[1] - at<float>(o, 0x24), 0.0f};
+        if (vec3_normalize_53ca50(dd) > static_cast<double>(g_float_one)) {
+            const float step = frame_seconds_avg() * g_float_55c344;
+            vec3_rotate_toward_53c3e0(reinterpret_cast<const float*>(at<uint8_t*>(obj_of(self), 0xc4) + 0x54), dd, step, dd);
+            if (p7) {
+                p8[0] = dd[0];
+                p8[1] = dd[1];
+                p8[2] = dd[2];
+                *p7 = 1;
+            }
+            input_dispatch(at<int>(obj_of(self), 0xc8), 0x1f, dd, nullptr);
+            if (at<int>(self, 0x3c) != 5) input_dispatch(at<int>(obj_of(self), 0xc8), 0x1b, nullptr, nullptr);
+        }
+        if (!(std::bit_cast<float>(slot4) >= g_float_55c358)) {
+            at<uint32_t>(p2, 0x114) = saved[0];
+            at<uint32_t>(p2, 0x118) = saved[1];
+            at<uint32_t>(p2, 0x11c) = saved[2];
+        }
+    }
+    return slot1 == 0;
+}
+RE_HOOK(0x423eb0, turn_toward_point_423eb0, "83 ec 18 8b 44 24 20 53 55");
+
+// Bewegungsschritt zum Punkt p3: Drehung über 0x4240b0 (ggf. erst 0x423eb0), Richtung über 0x422fa0, Nachricht 0x23c/0x23d
+// an den ersten Eintrag der Liste +0xd0 und Auswertung der Antwortbits: 0x10 nächster Eintrag (0x423a40), 4: 5, 8: 3,
+// 2: 4 (ggf. 0x424bf0), 1: Ankunft (0x4213a0, Flag 2, 0x42e340), sonst Nachricht 0x1f mit der Richtung. Rückgabe wie EAX.
+// FUNCTION: STTA 0x424940
+int __cdecl move_to_point_step_424940(int p1, void* p2, const float* p3, int p4, int p5) {
+    int turned = 0;
+    const int last = list_last_or_dispatch_12a_49ae40(at<int>(p2, 0));
+    const int h = input_dispatch(at<int>(obj_of(p2), 0xcc), 0x216, nullptr, nullptr);
+    void* const hp = reinterpret_cast<void*>(static_cast<intptr_t>(h));
+    void* n = list_first(obj_of(p2) + 0xd0);
+    if (!n) return 0;
+    uint32_t ang[3];
+    float d[3];
+    float out[3];
+    int r = turn_step_vec_4240b0(p2, hp, p3, ang, 0, nullptr, nullptr);
+    if (r == 0 && at<int>(p2, 0x3c) != 5) {
+        turn_toward_point_423eb0(p2, hp, p3, 0.0f, nullptr, nullptr, &turned, out);
+        r = turn_step_vec_4240b0(p2, hp, p3, ang, 0, nullptr, nullptr);
+    }
+    dir_from_angles_422fa0(h, reinterpret_cast<float*>(at<uint8_t*>(obj_of(p2), 0xc4) + 0x54), d,
+                           reinterpret_cast<float*>(ang));
+    if (p4 != 0) {
+        turn_toward_point_423eb0(p2, hp, p3, 0.0f, nullptr, nullptr, nullptr, nullptr);
+        at<int>(p2, 0x38) = 0x1c;
+        at<int>(p2, 0xc0) = 0;
+        at<int>(p2, 0x80) = 0;
+        at<int>(p2, 0x48) = 0;
+        at<int>(p2, 0x50) = 0;
+        fn_4213a0(p1, h, p2);
+    }
+    const uint32_t res = static_cast<uint32_t>(
+        input_dispatch(at<int>(n, 0xcc), p5 != 0 ? 0x23d : 0x23c, const_cast<float*>(p3), d));
+    if (!(res & 8) && turned != 0) input_dispatch(at<int>(obj_of(p2), 0xc8), 0x13, nullptr, out);
+    if (res & 0x10) return list_select_next_423a40(p2) ? 0 : 1;
+    if (res & 4) return 5;
+    if (res & 8) return 3;
+    if (res & 2) {
+        if (at<int>(reinterpret_cast<void*>(static_cast<intptr_t>(last)), 8) != 0xb) move_dir_set_424bf0(p2, p3);
+        return 4;
+    }
+    if ((res & 1) && r != 0) {
+        turn_toward_point_423eb0(p2, hp, p3, 0.0f, nullptr, nullptr, nullptr, nullptr);
+        at<int>(p2, 0x38) = 0x1c;
+        at<int>(p2, 0xc0) = 0;
+        at<int>(p2, 0x80) = 0;
+        at<int>(p2, 0x48) = 0;
+        at<int>(p2, 0x50) = 0;
+        fn_4213a0(p1, h, p2);
+        at<uint32_t>(p2, 0x2c) |= 2;
+        if (!dispatch_248_42e340(at<int>(p2, 0))) list_select_next_423a40(p2);
+        return 1;
+    }
+    uint8_t* o = obj_of(p2);
+    float dd[3] = {p3[0] - at<float>(o, 0x20), p3[1] - at<float>(o, 0x24), p3[2] - at<float>(o, 0x28)};
+    input_dispatch(at<int>(o, 0xc8), 0x1f, dd, nullptr);
+    return 0;
+}
+RE_HOOK(0x424940, move_to_point_step_424940, "83 ec 2c 53 55 56 8b 74 24 40");
+
+// Prüft eine Wurfbahn von p1+0x18c (Richtung p2, Gefälle p4) in Schritten von g_float_55c31c bis p3 mit zwei
+// Strahltests (0x54a280, 0x549420) je Schritt. Rückgabe 1 bei Treffer oder zu kurzer Bahn (p3 < g_const_55c32c), sonst 0.
+// FUNCTION: STTA 0x426e80
+int __cdecl arc_path_blocked_426e80(const float* p1, const float* p2, float p3, float p4) {
+    if (!(p3 >= g_const_55c32c)) return 1;
+    float t = 0.0f;
+    float d2 = std::bit_cast<float>(0x3eb851ebu);
+    float org[3] = {p1[0], p1[1], p1[2] + g_float_55c440};
+    const float lim = p3 - g_float_55c31c;
+    if (g_volume_min >= lim) return 0;
+    const float step_len = std::bit_cast<float>(0x3f199999u);
+    for (;;) {
+        const float tp4 = t * p4;
+        float dir[3] = {p2[0], p2[1], tp4 + p2[2]};
+        vec3_normalize_53ca50(dir);
+        float out[3];
+        d2 = std::bit_cast<float>(0x3eb851ebu);
+        const int r1 = ray_vs_bounds_54a280(global_5b7f14_get(), org, dir, step_len, out, &d2);
+        const int r2 = ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, step_len, out, &d2);
+        if (r1 == 1 || r2 != 0) return 1;
+        org[0] = t * p2[0] + p1[0];
+        org[1] = t * p2[1] + p1[1];
+        org[2] = (tp4 * x7_const_55c308 + p2[2]) * t + p1[2] + g_float_55c440;
+        t = t + g_float_55c31c;
+        if (t >= lim) return 0;
+    }
+}
+RE_HOOK(0x426e80, arc_path_blocked_426e80, "d9 44 24 0c d8 1d 2c c3 55 00");
+
+// Richtet einen Sprung zum Punkt p2 ein: Flugzeit aus der waagerechten Entfernung (Wurzel mal g_float_55c3d4) nach +0x178,
+// Steigwert nach +0x17c, Start (+0x18c, +0x198) und Geschwindigkeit (+0x180..+0x188); Bahn über 0x426e80 prüfen. Frei und
+// Ziel über 0x488dc0 gültig: Nachricht 0x13 mit p2 und 0x17, sonst +0x178 = -1.0. Rückgabe wie EAX.
+// FUNCTION: STTA 0x424d90
+int __cdecl jump_arc_setup_424d90(void* p1, const float* p2) {
+    uint8_t* o = obj_of(p1);
+    at<int>(p1, 0x174) = 0;
+    const float dx = p2[0] - at<float>(o, 0x20);
+    const float dy = p2[1] - at<float>(o, 0x24);
+    const float s = dy * dy + dx * dx;
+    const float t = static_cast<float>(sqrt_guarded_53c9f0(s)) * g_float_55c3d4;
+    const float u = t * x7_const_55c308;
+    at<float>(p1, 0x178) = u;
+    if (t > g_float_55c358)
+        at<float>(p1, 0x17c) = g_float_55c42c / (t * const_55c34c);
+    else
+        at<uint32_t>(p1, 0x17c) = 0xc21ccccd;
+    o = obj_of(p1);
+    for (int i = 0; i < 3; ++i) at<uint32_t>(p1, 0x18c + i * 4) = at<uint32_t>(o, 0x20 + i * 4);
+    for (int i = 0; i < 3; ++i) at<uint32_t>(p1, 0x198 + i * 4) = at<uint32_t>(o, 0x20 + i * 4);
+    const float k = at<float>(p1, 0x17c);
+    at<float>(p1, 0x180) = (p2[0] - at<float>(p1, 0x18c)) / t;
+    at<float>(p1, 0x184) = (p2[1] - at<float>(p1, 0x190)) / t;
+    at<int>(p1, 0x170) = 0;
+    at<float>(p1, 0x188) = (p2[2] - at<float>(p1, 0x194)) / t - k * t * x7_const_55c308;
+    const int r = arc_path_blocked_426e80(&at<float>(p1, 0x18c), &at<float>(p1, 0x180), u + u, k);
+    void* f = find_entry_containing_point_488dc0(g_node_5d20fc, p2);
+    if (!f || r == 1) {
+        at<uint32_t>(p1, 0x178) = 0xbf800000;
+        return reinterpret_cast<int>(f);
+    }
+    input_dispatch(at<int>(obj_of(p1), 0xc8), 0x13, const_cast<float*>(p2), nullptr);
+    return input_dispatch(at<int>(obj_of(p1), 0xc8), 0x17, nullptr, nullptr);
+}
+RE_HOOK(0x424d90, jump_arc_setup_424d90, "53 55 56 8b 74 24 10 57");
+
+// Zeichnet ein bildschirmparalleles Viereck am Punkt p3: Projektion über den Matrixstapel 0x5cee40 und die Kamera
+// (p1+0x54)->+8, Raster der Ausgabe p1+0x50, Farben zwischen den Tabellen 0x561cb0 und 0x561cac nach 0x54e0dd(p2), Aufruf
+// über Funktionstabelle +0xd4. Hinter der Kamera nichts. Rückgabe das Ergebnis des Zeichenaufrufs, sonst 0.
+// FUNCTION: STTA 0x427540
+int __cdecl screen_quad_draw_427540(void* p1, int p2, const float* p3) {
+    const float a = static_cast<float>(crt_atof_54e0dd(p2)) * g_float_55c460;
+    void* cam = at<void*>(at<void*>(p1, 0x54), 8);
+    float v[3];
+    vec3_transform(static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40))), p3, v);
+    const float n = at<float>(cam, 0x14);
+    if (!(-n > v[2])) return 0;
+    void* r = at<void*>(p1, 0x50);
+    const float k = -(v[2] * n);
+    const float kx = k * at<float>(r, 0x18);
+    const float ky = k * at<float>(r, 0x1c);
+    const int ix = static_cast<int>(v[0] / kx);
+    const float x = static_cast<float>(ix) * kx;
+    const int iy = static_cast<int>(v[1] / ky);
+    const float y = static_cast<float>(iy) * ky;
+    const float z = v[2];
+    const float hx = kx * g_float_55c310;
+    const float h2 = ky + ky;
+    uint32_t q[28] = {};
+    const auto* const tb0 = reinterpret_cast<const uint8_t*>(0x561cb0);
+    const auto* const tb1 = reinterpret_cast<const uint8_t*>(0x561cac);
+    for (int i = 0; i < 4; ++i) {
+        const int b0 = tb0[i];
+        const int diff = static_cast<int>(tb1[i]) - b0;
+        const uint8_t c = static_cast<uint8_t>(static_cast<int>(static_cast<float>(diff) * a + static_cast<float>(b0)));
+        reinterpret_cast<uint8_t*>(&q[0 * 7 + 1])[i] = static_cast<uint8_t>(b0);
+        reinterpret_cast<uint8_t*>(&q[1 * 7 + 1])[i] = static_cast<uint8_t>(b0);
+        reinterpret_cast<uint8_t*>(&q[2 * 7 + 1])[i] = c;
+        reinterpret_cast<uint8_t*>(&q[3 * 7 + 1])[i] = c;
+    }
+    for (int j = 0; j < 4; ++j) {
+        at<float>(q, j * 0x1c + 8) = x;
+        at<float>(q, j * 0x1c + 0xc) = y;
+        at<float>(q, j * 0x1c + 0x10) = z;
+        at<uint32_t>(q, j * 0x1c + 0x14) = 0;
+        at<uint32_t>(q, j * 0x1c + 0x18) = 0;
+    }
+    const float sx = (hx + x) * a + (x - hx) * (g_float_one - a);
+    at<float>(q, 0x00 + 8) = x - hx;
+    at<float>(q, 0x00 + 0xc) = y + h2;
+    at<float>(q, 0x1c + 8) = x - hx;
+    at<float>(q, 0x1c + 0xc) = y - h2;
+    at<float>(q, 0x38 + 8) = sx;
+    at<float>(q, 0x38 + 0xc) = y - h2;
+    at<float>(q, 0x54 + 8) = sx;
+    at<float>(q, 0x54 + 0xc) = y + h2;
+    using draw_fn = int(__cdecl*)(void*, void*, int, int, int, int, int);
+    const draw_fn draw = *reinterpret_cast<const draw_fn*>(at<uint8_t*>(at<void*>(r, 0x74), 8) + 0xd4);
+    return draw(r, q, 4, 1, 0, 0, -1);
+}
+RE_HOOK(0x427540, screen_quad_draw_427540, "81 ec a0 00 00 00");
+
+// Wie nearest_hit_42d320 mit drittem Kandidaten 0x42d260 (Ziel nach *p6, *p7): Treffer 1/2 kopieren (Rückgabe 1) bzw. beim
+// Ziel den Punkt p1 + Wurzel(Abstand) * p2 berechnen (Rückgabe 2). Quadrat des Abstands nach *p5; nichts gefunden: 0.
+// FUNCTION: STTA 0x42d0a0
+int __cdecl nearest_hit_or_target_42d0a0(const float* p1, const float* p2, float p3, float* p4, float* p5, int* p6, int* p7) {
+    const float sq = p3 * p3;
+    float d2a = sq;
+    float d2b = sq;
+    float best = sq;
+    int sel = 0;
+    *p7 = 0;
+    float out1[3];
+    float out2[3];
+    uint32_t out3[3];
+    const int r1 = ray_vs_bounds_54a280(global_5b7f14_get(), p1, p2, p3, out1, &d2a);
+    const int r2 = ray_sphere_tree_trace_549420(global_5b7f14_get(), p1, p2, p3, out2, &d2b);
+    if (r1) {
+        sel = 1;
+        best = d2a;
+    }
+    if (r2 && !(d2b >= d2a)) {
+        sel = 2;
+        best = d2b;
+    }
+    const int r3 = find_target_121_42d260(reinterpret_cast<int>(p1), reinterpret_cast<int>(p2), reinterpret_cast<int>(&best),
+                                          reinterpret_cast<int>(out3), p7);
+    *p6 = r3;
+    if (r3 && !(best >= d2b)) sel = 3;
+    if (sel == 1) {
+        p4[0] = out1[0];
+        p4[1] = out1[1];
+        p4[2] = out1[2];
+        *p5 = d2a;
+        return 1;
+    }
+    if (sel == 2) {
+        p4[0] = out2[0];
+        p4[1] = out2[1];
+        p4[2] = out2[2];
+        *p5 = d2b;
+        return 1;
+    }
+    if (sel != 3) return 0;
+    p4[0] = static_cast<float>(sqrt_guarded_53c9f0(best)) * p2[0];
+    p4[1] = static_cast<float>(sqrt_guarded_53c9f0(best)) * p2[1];
+    p4[2] = static_cast<float>(sqrt_guarded_53c9f0(best)) * p2[2];
+    p4[0] = p1[0] + p4[0];
+    p4[1] = p1[1] + p4[1];
+    p4[2] = p1[2] + p4[2];
+    *p5 = best;
+    return 2;
+}
+RE_HOOK(0x42d0a0, nearest_hit_or_target_42d0a0, "83 ec 34 d9 44 24 40 d8 4c 24 40");
+
+// Sammelt Hinderungsgründe als Bits: 4 zu weit (p1 > p3+0x88), 2 zu nah (p1 < p13), 0x10 kein Ziel (Liste +0xe0 bzw.
+// Nachricht 0x244; sonst Art nach *p4), 0x20 Winkel (p2 * p7 < p12), 0x40 (p10 < p11), 8 wenn 0x4a6340 ablehnt, 0x80 bei
+// verfehltem Zufallswurf (p14 + 40 gegen 1..100). Ohne Hindernis außer 0x80: Nachricht 0x235 an p15. Rückgabe die Bits.
+// FUNCTION: STTA 0x42d650
+int __cdecl attack_check_flags_42d650(float p1, const float* p2, void* p3, int* p4, void** p5, const float* p6, const float* p7,
+                                      const float* p8, int p9, float p10, float p11, float p12, float p13, float p14, void* p15) {
+    uint32_t flags = 0;
+    if (p1 > at<float>(p3, 0x88)) flags = 4;
+    if (!(p1 >= p13)) flags |= 2;
+    *p5 = list_first(static_cast<uint8_t*>(p3) + 0xe0);
+    if (!*p5) *p5 = reinterpret_cast<void*>(input_dispatch(at<int>(p3, 0xcc), 0x244, nullptr, nullptr));
+    void* e = *p5;
+    if (!e)
+        flags |= 0x10;
+    else
+        *p4 = at<int>(e, 0x1c);
+    const float dot = p2[2] * p7[2] + p2[1] * p7[1] + p2[0] * p7[0];
+    if (!(dot >= p12)) flags |= 0x20;
+    if (!(p10 >= p11)) flags |= 0x40;
+    if (!fn_4a6340(p2, &p1, p6, p8, p9, p3)) flags |= 8;
+    uint32_t s[8] = {};
+    const int roll = crt_rand_54e0bf() % 100 + 1;
+    if (static_cast<int>(p14) + 0x28 < roll) {
+        flags |= 0x80;
+        s[7] = 1;
+    } else {
+        s[6] = 1;
+    }
+    if (p15 && (flags == 0 || flags == 0x80)) input_dispatch(at<int>(p15, 0xcc), 0x235, s, nullptr);
+    return static_cast<int>(flags);
+}
+RE_HOOK(0x42d650, attack_check_flags_42d650, "d9 44 24 04 83 ec 20 53");
+
+// Lädt das Modell der Waffe von *p1 (Art +0x3c: 1/2 Waffe aus +0x24 -> +0xf8, sonst +0x24): passt sie nicht zur Einheit
+// (0x49b780), Meldung "Unit/Weapon Combination Error". Pfad über 0x49b7f0, Laden über 0x545d20. Rückgabe der Ausgabewert.
+// FUNCTION: STTA 0x42d7d0
+int __cdecl unit_weapon_model_load_42d7d0(int* p1, void* p2) {
+    char msg[0x100];
+    auto report = [&](int weapon) {
+        char* const unit_name = *unit_type_entry(p1[0]);
+        char* const weapon_name = *unit_type_entry(weapon);
+        crt_sprintf(msg, cstr_at(0x563474), weapon_name, unit_name);
+        iat_fn<decltype(MessageBoxA)>(0x55c20c)(nullptr, msg, cstr_at(0x563454), 0);
+    };
+    const int kind = p1[0xf];
+    char* path;
+    if (kind == 1 || kind == 2) {
+        if (!unit_type_flags_and_49b780(at<int>(at<void*>(reinterpret_cast<void*>(p1[9]), 0xf8), 0x1c), p1[0]))
+            report(at<int>(at<void*>(reinterpret_cast<void*>(p1[9]), 0xf8), 0x1c));
+        path = pow_path_numbered_49b7f0(p1[0], 8, cstr_at(0x563450), cstr_at(kind == 1 ? 0x563448 : 0x56344c));
+    } else {
+        const int bits = unit_type_flags_and_49b780(at<int>(reinterpret_cast<void*>(p1[9]), 0x1c), p1[0]);
+        if (!bits) report(at<int>(reinterpret_cast<void*>(p1[9]), 0x1c));
+        path = pow_path_numbered_49b7f0(p1[0], static_cast<uint32_t>(bits), cstr_at(0x563450), &g_5b188c);
+    }
+    int out = 0;
+    file_load_dispatch_wrapper_545d20(path, display_get(), &out, at<int>(p2, 0xa4));
+    return out;
+}
+RE_HOOK(0x42d7d0, unit_weapon_model_load_42d7d0, "81 ec 04 01 00 00 56");
+
+// Erzeugt bis zu p3 Blutspritzer (Bildtabelle 0/1/2 nach p5) an p2: Knoten aus Liste p1+0x10 bzw. 0x24 Byte vom Heap, vorn
+// in p1+8, Geschwindigkeit Richtung (0x42e970) mal Restwert (p2+0x2c, je Spritzer um den Zähler kleiner), Sprite über
+// 0x538f00 (Größe zufällig mal p2+0x28) mit Rückruf 0x42eda0. Beim ersten mit p4 == 1 in einem Drittel Flag 1.
+// FUNCTION: STTA 0x42e760
+void __cdecl gib_blood_spawn_42e760(void* p1, const float* p2, int p3, int p4, int p5) {
+    int idx;
+    if (p5 == 0)
+        idx = 0;
+    else if (p5 == 1)
+        idx = 1;
+    else if (p5 == 2)
+        idx = 2;
+    else
+        return;
+    const int tbl = table_5bb148_int(idx);
+    int src[7] = {std::bit_cast<int>(p2[0]), std::bit_cast<int>(p2[1]), std::bit_cast<int>(p2[2]), 0, 0, 0, 0x3f800000};
+    float rem = at<float>(const_cast<float*>(p2), 0x2c);
+    float dir[3];
+    vec_jitter_rotate_42e970(p2 + 3, p2 + 6, at<float>(const_cast<float*>(p2), 0x30), dir);
+    if (p3 <= 0) return;
+    for (int i = 0;;) {
+        if (!(rem > g_float_55c33c)) return;
+        void* g = list_take_first(static_cast<uint8_t*>(p1) + 0x10);
+        if (!g) {
+            g = heap_alloc(g_main_heap, 0x24);
+            if (!g) {
+                bt_message(cstr_at(0x5634d8));
+                return;
+            }
+        }
+        list_push_front(static_cast<uint8_t*>(p1) + 8, g);
+        at<int>(g, 0x18) = 0;
+        at<void*>(g, 0x1c) = p1;
+        at<int>(g, 8) = 0;
+        at<int>(g, 0x20) = p5;
+        at<float>(g, 0xc) = dir[0] * rem;
+        at<float>(g, 0x10) = dir[1] * rem;
+        at<float>(g, 0x14) = dir[2] * rem;
+        if (i == 0 && p4 == 1 && crt_rand_54e0bf() % 3 == 0) at<uint32_t>(g, 8) |= 1;
+        const int rnd = crt_rand_54e0bf();
+        const float size = ((static_cast<float>(rnd) * g_float_55c4ac) * g_const_55c32c + g_float_55c4a8) *
+                           at<float>(const_cast<float*>(p2), 0x28) * g_float_55c4a4;
+        void* e = list_d0_add_entry_538f00(global_5b7f14_get(), tbl, src, fbits(size), fbits(size), 0x3e99999a, nullptr,
+                                           0x4008c8);
+        if (!e) {
+            bt_message(cstr_at(0x5634ac));
+            list_delete(g);
+            return;
+        }
+        fields58_5c_set_538ee0(e, 0x42eda0, reinterpret_cast<int>(g));
+        rem = rem - static_cast<float>(i);
+        ++i;
+        if (i >= p3) return;
+    }
+}
+RE_HOOK(0x42e760, gib_blood_spawn_42e760, "8b 44 24 14 83 ec 34 83 e8 00");
+
+// Erzeugt ein Gib-Sprite (Bildtabelle 3/4/5 nach p5) an p2: Knoten aus Liste p1+0x20 bzw. 0x14 Byte vom Heap, vorn in
+// p1+0x18, Sprite über 0x538f00 (Drehung und Größe zufällig, Größe mal p4), Fläche über 0x53e0d0, Rückruf 0x42f0b0.
+// FUNCTION: STTA 0x42ef10
+void __cdecl gib_sprite_spawn_42ef10(void* p1, const float* p2, int, float p4, int p5) {
+    int idx;
+    if (p5 == 0)
+        idx = 3;
+    else if (p5 == 1)
+        idx = 4;
+    else if (p5 == 2)
+        idx = 5;
+    else
+        return;
+    const int tbl = table_5bb148_int(idx);
+    void* g = list_take_first(static_cast<uint8_t*>(p1) + 0x20);
+    if (!g) {
+        g = heap_alloc(g_main_heap, 0x14);
+        if (!g) {
+            bt_message(cstr_at(0x5635dc));
+            return;
+        }
+    }
+    list_push_front(static_cast<uint8_t*>(p1) + 0x18, g);
+    const int r1 = crt_rand_54e0bf();
+    int src[7] = {std::bit_cast<int>(p2[0]), std::bit_cast<int>(p2[1]), std::bit_cast<int>(p2[2]),
+                  fbits(static_cast<float>(r1) * g_float_55c4b4), 0, 0, 0};
+    const int r2 = crt_rand_54e0bf();
+    const float size = ((static_cast<float>(r2) * g_float_55c4ac) * g_float_55c380 + g_float_55c4b0) * p4 * g_float_55c320;
+    src[6] = fbits(size);
+    void* e = list_d0_add_entry_538f00(global_5b7f14_get(), tbl, src, fbits(size), fbits(size), 0x3f800000, nullptr, 0x1048);
+    if (!e) {
+        bt_log(cstr_at(0x56359c));
+        return;
+    }
+    const int surf = fn_53e0d0(e, 2.0f, 0x109, 2, -1, 0, 0, 5, 0x10, 1.0f, 1.0f);
+    if (!surf) {
+        bt_log(cstr_at(0x563574));
+        list_delete_safe(e);
+        return;
+    }
+    at<int>(g, 8) = 0;
+    at<void*>(g, 0x10) = p1;
+    at<int>(g, 0xc) = surf;
+    fields58_5c_set_538ee0(e, 0x42f0b0, reinterpret_cast<int>(g));
+}
+RE_HOOK(0x42ef10, gib_sprite_spawn_42ef10, "8b 44 24 14 83 ec 1c 83 e8 00");
+
+// Bewegungsschritt mit Abprallen: Beschleunigung (0x42fac0, +4..+0xc mal Bildzeit) auf die Geschwindigkeit +0x10..+0x18,
+// Betrag nach +0x1c, Strahltest 0x4a59c0 von +0x2c. Treffer: bis zu 5 Abpraller an flachen Flächen (Nachricht 0x361,
+// Geschwindigkeit = Betrag mal Normale, +0x4c erhöht), sonst Halt (0x360). Neue Position über 0x42fd80 nach +0x20, alte
+// nach +0x2c. Rückgabe wie EAX: p + 0x20.
+// FUNCTION: STTA 0x42fe10
+int __cdecl bounce_step_42fe10(void* p) {
+    motion_accel_42fac0(p);
+    const float a = frame_seconds_avg() * at<float>(p, 4);
+    const float b = frame_seconds_avg() * at<float>(p, 8);
+    const float c = frame_seconds_avg() * at<float>(p, 0xc);
+    const float vx = a + at<float>(p, 0x10);
+    at<float>(p, 0x10) = vx;
+    const float vy = b + at<float>(p, 0x14);
+    at<float>(p, 0x14) = vy;
+    const float vz = c + at<float>(p, 0x18);
+    at<float>(p, 0x18) = vz;
+    const float s = vz * vz + vy * vy + vx * vx;
+    at<float>(p, 0x1c) = static_cast<float>(sqrt_guarded_53c9f0(s));
+    float m[3];
+    m[0] = frame_seconds_avg() * at<float>(p, 0x10);
+    m[1] = frame_seconds_avg() * at<float>(p, 0x14);
+    m[2] = frame_seconds_avg() * at<float>(p, 0x18);
+    float dir[3] = {m[0], m[1], m[2]};
+    const float len = static_cast<float>(vec3_normalize_53ca50(dir));
+    float hit[3];
+    float nrm[3];
+    int obj = 0;
+    float pos[3];
+    if (fn_4a59c0(&at<float>(p, 0x2c), dir, len, hit, nrm, &obj, 1, 0) == 1) {
+        pos[0] = hit[0];
+        pos[1] = hit[1];
+        pos[2] = hit[2];
+        bool bounce;
+        if (at<int>(p, 0xb8) > 4)
+            bounce = false;
+        else if (!(nrm[2] > g_float_55c33c))
+            bounce = true;
+        else if (!obj)
+            bounce = false;
+        else
+            bounce = at<int>(reinterpret_cast<void*>(static_cast<intptr_t>(obj)), 0x24) == 0;
+        if (bounce) {
+            input_dispatch(at<int>(at<void*>(p, 0xa0), 0xcc), 0x361, nullptr, nullptr);
+            at<float>(p, 0x10) = at<float>(p, 0x1c) * nrm[0];
+            at<int>(p, 0xb8) += 1;
+            at<float>(p, 0x14) = at<float>(p, 0x1c) * nrm[1];
+            at<float>(p, 0x18) = at<float>(p, 0x1c) * nrm[2];
+            at<float>(p, 0x4c) = at<float>(p, 0x4c) + g_float_55c338;
+        } else {
+            input_dispatch(at<int>(at<void*>(p, 0xa0), 0xcc), 0x360, nullptr, nullptr);
+            at<int>(p, 0xb8) = 0;
+        }
+    } else {
+        pos[0] = m[0] + at<float>(p, 0x20);
+        pos[1] = m[1] + at<float>(p, 0x24);
+        pos[2] = m[2] + at<float>(p, 0x28);
+        at<int>(p, 0xb8) = 0;
+    }
+    clamp_to_camera_42fd80(pos);
+    at<uint32_t>(p, 0x2c) = at<uint32_t>(p, 0x20);
+    at<uint32_t>(p, 0x30) = at<uint32_t>(p, 0x24);
+    at<uint32_t>(p, 0x34) = at<uint32_t>(p, 0x28);
+    at<float>(p, 0x20) = pos[0];
+    at<float>(p, 0x24) = pos[1];
+    at<float>(p, 0x28) = pos[2];
+    return reinterpret_cast<int>(static_cast<uint8_t*>(p) + 0x20);
+}
+RE_HOOK(0x42fe10, bounce_step_42fe10, "83 ec 44 56 8b 74 24 4c 57");

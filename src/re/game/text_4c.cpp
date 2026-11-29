@@ -1690,9 +1690,10 @@ int __cdecl c2m4_farm_release_settler_4c8ca0(uint8_t* a, int idx, int flag, int 
 RE_HOOK(0x4c8ca0, c2m4_farm_release_settler_4c8ca0, "83 ec 0c 55 8b 6c 24 18 56 57");
 
 // ---- Paket w14_6
+// 0x4cf720 und 0x4c7e50 sind weiter unten nachgebaut (Paket w15_6), hier nur vorab deklariert.
+int __cdecl fn_4cf720(int p, uint32_t idx);
+int __cdecl fn_4c7e50(int, void* p, uint32_t idx, int flag);
 namespace {
-auto* const fn_4cf720 = re::orig<int __cdecl(int, uint32_t)>(0x4cf720);
-auto* const fn_4c7e50 = re::orig<int __cdecl(int, void*, uint32_t, int)>(0x4c7e50);
 auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
 auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
@@ -2226,3 +2227,411 @@ int __cdecl derrick_swing_arms_create_4c4b00(void* p) {
     return ret;
 }
 RE_HOOK(0x4c4b00, derrick_swing_arms_create_4c4b00, "53 56 57 8b 7c 24 10 6a 00 6a 00");
+
+// ---- Paket w15_6: C2M4 (Farmen, Siedler, Ausleger, Ereignissymbole), C2M1 (Schneehügel), Schmelzbrücke
+namespace {
+auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
+auto* const list_take_first_14_497330 = re::orig<void* __cdecl(void*)>(0x497330);
+auto* const send_122_49ab00 = re::orig<void* __cdecl()>(0x49ab00);
+auto* const slot_default_ac_4b1650 = re::orig<int __cdecl(int)>(0x4b1650);
+auto* const noop_4c9850 = re::orig<void __cdecl(void*, uint32_t)>(0x4c9850);
+auto* const global_5b7ec8_get = re::orig<int __cdecl()>(0x4edae0);
+auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
+auto* const sound_effect_slots_init_4fa6d0 = re::orig<int __cdecl(void*, uint32_t)>(0x4fa6d0);
+auto* const sound_effect_slot_add_4fa750 =
+    re::orig<void __cdecl(void*, uint32_t, const float*, const float*, float)>(0x4fa750);
+auto* const entries_set_callback_4fa860 = re::orig<void __cdecl(void*)>(0x4fa860);
+auto* const list_push_back = re::orig<int __cdecl(void*, void*)>(0x53c0e0);
+auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(void*, uint32_t, int, uint32_t, const void*)>(0x5421a0);
+const float& g_float_55c2f0 = re::global<const float>(0x55c2f0);
+const float& g_float_55c310 = re::global<const float>(0x55c310);
+const float& g_volume_min = re::global<const float>(0x55c324);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_scale_55c568 = re::global<const float>(0x55c568);
+const float& g_float_55c570 = re::global<const float>(0x55c570);
+
+// (r % 1000) * g_float_55c2f0 * (hi - lo) + lo, Reihenfolge wie im Original (x87, hier über double)
+float rand_lerp_w156(int r, float lo, float hi) {
+    return static_cast<float>(static_cast<double>(r % 1000) * g_float_55c2f0 * (static_cast<double>(hi) - lo) + lo);
+}
+
+// Ereignissymbol am Knoten name (Position +0x10, z + 0x55c354) über 0x4948e0 anlegen
+int icon_at_node_w156(const void* name, uint32_t kind) {
+    uint8_t* const n = foreach_result_488110(g_node_5d20fc, name);
+    int v[3];
+    v[0] = at<int>(n, 0x10);
+    v[1] = at<int>(n, 0x14);
+    const float z = at<float>(n, 0x18) + g_float_55c354;
+    std::memcpy(&v[2], &z, 4);
+    return world_icon_add_4948e0(kind, nullptr, nullptr, v, 0);
+}
+}  // namespace
+
+// C2M4: fünf Feuer-Effektgruppen (je 0x18 Byte ab +0x200, je 25 Plätze): wenn 0x4fa6d0 die Gruppe neu anlegt (1), fünf
+// Plätze an festen Punkten (Tabelle 0x571c78, Größe aus 0x571da4, z + Größe[1], je mit Staubeffekt 0x4c5010) und 20 Plätze an
+// Zufallspunkten im Quader der Tabelle 0x571c00 füllen. Rückgabe: EAX im Original nicht belegt.
+// FUNCTION: STTA 0x4c4150
+void __cdecl c2m4_fire_effect_groups_fill_4c4150(void* p) {
+    for (uint32_t g = 0; g < 5; ++g) {
+        uint8_t* const grp = static_cast<uint8_t*>(p) + 0x200 + g * 0x18;
+        if (sound_effect_slots_init_4fa6d0(grp, 0x19) != 1) continue;
+        float v[5];  // Größe (2), Position (3), Lage wie im Original
+        const float* t = reinterpret_cast<const float*>(0x571c7c + g * 0x3c);
+        const float* s = reinterpret_cast<const float*>(0x571da8 + g * 0x28);
+        for (uint32_t i = 0; i < 5; ++i, t += 3, s += 2) {
+            v[2] = t[-1];
+            v[3] = t[0];
+            std::memcpy(&v[0], s - 1, 4);
+            std::memcpy(&v[1], s, 4);
+            v[4] = t[1] + s[0];
+            const int r = crt_rand_54e0bf();
+            sound_effect_slot_add_4fa750(grp, i, v + 2, v, static_cast<float>(r % 16));
+            effect_dust_1c13_4c5010(p, v + 2);
+        }
+        const float* const b = reinterpret_cast<const float*>(0x571c00 + g * 0x18);
+        for (uint32_t i = 5; i < 0x19; ++i) {
+            const float lo0 = b[0], lo1 = b[1], lo2 = b[2], hi0 = b[3], hi1 = b[4], hi2 = b[5];
+            v[2] = rand_lerp_w156(crt_rand_54e0bf(), lo0, hi0);
+            v[3] = rand_lerp_w156(crt_rand_54e0bf(), lo1, hi1);
+            v[4] = rand_lerp_w156(crt_rand_54e0bf(), lo2, hi2);
+            const int r0 = crt_rand_54e0bf();
+            v[0] = static_cast<float>(static_cast<double>(r0 % 1000) * g_float_55c2f0 * g_float_55c310 + g_float_55c570);
+            const int r1 = crt_rand_54e0bf();
+            const double h = static_cast<double>(r1 % 1000) * g_float_55c2f0 * g_float_55c310 + g_float_55c344;
+            v[1] = static_cast<float>(h);
+            v[4] = static_cast<float>(h + v[4]);
+            const int r2 = crt_rand_54e0bf();
+            sound_effect_slot_add_4fa750(grp, i, v + 2, v, static_cast<float>(r2 % 16));
+        }
+    }
+}
+RE_HOOK(0x4c4150, c2m4_fire_effect_groups_fill_4c4150, "83 ec 3c 8b 44 24 40 53 55 56 57");
+
+// C2M4: fünf Ausleger-Zeitgeber (+0x180 aktiv, +0x194 Restzeit). Läuft einer ab: +0x158 = 1, Einheit +0x16c (0x11a)
+// befreien (0x272, Sound 0x192, Bits 0x10e00000), Sprachmeldung je nach Zähler +0x1b0, fünf Nachrichten 0x1c14 aus +0x278,
+// 0x936 an 0x5b7ec8, Effektgruppe abschalten, Zähler +0x1b0 verringern und als "%d %s" melden (bei 0: +0x154 = 2, Text, Bit
+// 0x10 in +0x1b4), Sound +0x320 (bei 3 auch +0x334) stoppen, Ausleger aus Tabelle 0x571ee0 (bei 3 auch +0x348) mit Bit 8.
+// Rückgabe: EAX im Original nicht belegt.
+// FUNCTION: STTA 0x4c43a0
+void __cdecl c2m4_derrick_timers_tick_4c43a0(void* p) {
+    for (uint32_t i = 0; i < 5; ++i) {
+        if (at<int>(p, 0x180 + i * 4) != 1) continue;
+        const double t = static_cast<double>(at<float>(p, 0x194 + i * 4)) - static_cast<double>(frame_seconds_avg());
+        at<float>(p, 0x194 + i * 4) = static_cast<float>(t);
+        if (t >= g_volume_min) continue;  // NaN läuft wie im Original durch
+        at<int>(p, 0x158 + i * 4) = 1;
+        at<int>(p, 0x180 + i * 4) = 0;
+        uint8_t* const u =
+            static_cast<uint8_t*>(ptr_of(input_dispatch(global_5b7ec4_get(), 0x11a, at<int>(p, 0x16c + i * 4), 0)));
+        if (u) {
+            send_272_to_field_cc_4c4630(reinterpret_cast<int>(p), u);
+            sound_play_slot_plain_4f4870(0x192, u + 0x20);
+        }
+        at<uint32_t>(u, 0x18) |= 0x10e00000;
+        static const uint32_t speech[5] = {0x571f40, 0x571f58, 0x571f70, 0x571f88, 0x571fa0};
+        const int k = 5 - at<int>(p, 0x1b0);
+        if (k >= 0 && k < 5) send_1713_530c70(global_5b82c8_get(), static_cast<int>(speech[k]));
+        for (uint32_t j = 0; j < 5; ++j) {
+            int& m = at<int>(p, 0x278 + i * 0x14 + j * 4);
+            message_queue_add_norc_5381f0(global_5b7ee4_get(), 0x1c14, m, 1);
+            m = 0;
+        }
+        input_dispatch(global_5b7ec8_get(), 0x936, 0, 0);
+        entries_set_callback_4fa860(static_cast<uint8_t*>(p) + 0x200 + i * 0x18);
+        --at<int>(p, 0x1b0);
+        const char* const word = locale_get_string(0x2e4);
+        char* const text = static_cast<char*>(p) + 0x10;
+        crt_sprintf(text, str_at(0x572150), at<int>(p, 0x1b0), word);
+        send_72b_4add70(text, 1);
+        if (at<int>(p, 0x1b0) == 0) {
+            at<int>(p, 0x154) = 2;
+            send_72b_4add70(locale_get_string_offset(0x2dd, 2), 1);
+            at<uint32_t>(p, 0x1b4) |= 0x10;
+        }
+        const int ch = at<int>(p, 0x320 + i * 4);
+        if (ch >= 0) {
+            sample_stop_4f4c70(ch);
+            at<int>(p, 0x320 + i * 4) = -1;
+            if (i == 3 && at<int>(p, 0x334) >= 0) {
+                sample_stop_4f4c70(at<int>(p, 0x334));
+                at<int>(p, 0x334) = -1;
+            }
+        }
+        if (at<int>(p, 0x338 + i * 4)) {
+            const int arm = reinterpret_cast<const int*>(0x571ee0)[i];
+            spw_field_flags_or_540350(at<void*>(p, 0x338 + arm * 4), 0, 8);
+            if (i == 3 && at<void*>(p, 0x348)) spw_field_flags_or_540350(at<void*>(p, 0x348), 0, 8);
+        }
+    }
+}
+RE_HOOK(0x4c43a0, c2m4_derrick_timers_tick_4c43a0, "53 55 56 8b 74 24 10 57 33 ff");
+
+// C2M4 "Initialise Event icons": +0xd8 bis +0xfc und +0x5d8 bis +0x5fc auf -1, Symbole an den Knoten SS3 (Art 4, nach
+// +0xe0), SS5 (nach +0xe4) und den sechs HPad-Knoten (Zeigertabelle 0x572478, nach +0xe8), +0x600 und +0x604 = 0, dann
+// 0x4c9fa0. Rückgabe wie EAX: Ergebnis von 0x4c9fa0.
+// FUNCTION: STTA 0x4c75f0
+int __cdecl c2m4_init_event_icons_4c75f0(void* p) {
+    bt_log(str_at(0x573450));
+    for (uint32_t k = 0; k < 10; ++k) at<int>(p, 0xd8 + k * 4) = -1;
+    at<int>(p, 0xe0) = icon_at_node_w156(ptr_of(0x56dd80), 4);
+    at<int>(p, 0xe4) = icon_at_node_w156(ptr_of(0x56fc4c), 0);
+    for (uint32_t i = 0; i < 6; ++i)
+        at<int>(p, 0xe8 + i * 4) = icon_at_node_w156(reinterpret_cast<const char* const*>(0x572478)[i], 0);
+    for (uint32_t k = 0; k < 10; ++k) at<int>(p, 0x5d8 + k * 4) = -1;
+    at<int>(p, 0x600) = 0;
+    at<int>(p, 0x604) = 0;
+    return c2m4_find_camera_nodes_4c9fa0(p);
+}
+RE_HOOK(0x4c75f0, c2m4_init_event_icons_4c75f0, "83 ec 0c 53 56 57 68 50 34 57 00");
+
+// C2M4 "Initialising farm %d%s": Farmeintrag idx (0xac Byte ab +0x15c). flag == 1 (Abholung): Zustand 3, Bit 0x1000
+// behalten, Beacon +0xe8 + idx * 4 markieren und 0x4c89a0(idx, 1). Sonst Eintrag leeren, Siedler anlegen (0x4c8a80),
+// Zähler aus +0x30 übernehmen, 0x4c9850. Rückgabe wie EAX: Ergebnis von 0x4c89a0 bzw. 0. Name wie der Platzhalter beim
+// Aufrufer 0x4c7ce0.
+// FUNCTION: STTA 0x4c7e50
+int __cdecl fn_4c7e50(int, void* p, uint32_t idx, int flag) {
+    uint8_t* const e = static_cast<uint8_t*>(p) + 0x15c + idx * 0xac;
+    bt_log(str_at(0x573628), idx + 1, flag ? str_at(0x573590) : str_at(0x5b188c));
+    if (flag == 1) {
+        const uint32_t f = (at<uint32_t>(e, 0) & 0x1000) | 1;
+        at<int>(e, 4) = 0;
+        at<uint32_t>(e, 0) = f;
+        at<int>(e, 0x10) = 0;
+        at<uint32_t>(e, 0x14) = 0x3fc00000;
+        at<int>(e, 0x18) = 3;
+        at<int>(e, 0x48) = -1;
+        at<int>(e, 0x38) = at<int>(e, 0x34);
+        at<int>(e, 0x3c) = 0;
+        at<int>(e, 0x44) = -1;
+        at<int>(e, 0x7c) = 0;
+        list_set_flag1_5b7edc_494a90(at<int>(p, 0xe8 + idx * 4));
+        return reinterpret_cast<int>(c2m4_farm_beacon_toggle_4c89a0(static_cast<int>(idx), 1));
+    }
+    at<int>(e, 0x18) = 1;
+    at<int>(e, 0) = 0;
+    at<int>(e, 4) = 0;
+    at<int>(e, 8) = 0;
+    at<int>(e, 0xc) = 0;
+    at<int>(e, 0x10) = 0;
+    at<uint32_t>(e, 0x14) = 0x3fc00000;
+    at<int>(e, 0x48) = -1;
+    at<int>(e, 0x4c) = -1;
+    for (uint32_t k = 0; k < 5; ++k) {
+        at<int>(e, 0x1c + k * 4) = 0;
+        at<int>(e, 0x50 + k * 4) = -1;
+    }
+    at<int>(e, 0x30) = 0;
+    at<int>(e, 0x34) = 0;
+    at<int>(e, 0x38) = 0;
+    at<int>(e, 0x3c) = 0;
+    at<int>(e, 0x40) = 0;
+    at<int>(e, 0x44) = -1;
+    at<int>(e, 0x68) = 0;
+    c2m4_farm_create_settlers_4c8a80(static_cast<uint8_t*>(p), static_cast<int>(idx));
+    const int n = at<int>(e, 0x30);
+    at<int>(e, 0x64) = 0;
+    at<int>(e, 0x34) = n;
+    at<int>(e, 0x3c) = n;
+    at<int>(e, 0x6c) = 0;
+    at<int>(e, 0x70) = 0;
+    at<int>(e, 0x74) = 0;
+    at<int>(e, 0x78) = 0;
+    at<int>(e, 0x68) = 0;
+    at<int>(e, 0x7c) = 0;
+    at<int>(e, 0x80) = 0;
+    for (uint32_t k = 0; k < 10; ++k) at<int>(e, 0x84 + k * 4) = 0;
+    noop_4c9850(p, idx);
+    return 0;
+}
+RE_HOOK(0x4c7e50, fn_4c7e50, "53 8b 5c 24 10 55 8b 6c 24 10");
+
+// C2M4: Siedler id in Farm idx (Liste +0x1c, Anzahl +0x30) suchen; nicht gefunden: 0. Gefunden: Einheit (0x11a) zur Ruhe
+// bringen (Bit 0x4000000 aus, 0x27b, 0x24b mit Nullvektor, 0x17, 0x1b, Feld +0xc4 auf 1/0/0, 0x225, 0x228). mode 2 zählt
+// +0x38, mode 3 zählt +0x3c (je bis +0x34, dann +4 = 0); bei 3 zusätzlich Sprachsound je Einheitentyp 0x6e bis 0x73
+// (Tabellen 0x572418/0x572430 im Wechsel) und 0x4b1650. Rückgabe 1.
+// FUNCTION: STTA 0x4c8f90
+int __cdecl c2m4_farm_settler_done_4c8f90(void* p, uint32_t idx, int id, int mode) {
+    uint8_t* const e = static_cast<uint8_t*>(p) + 0x15c + idx * 0xac;
+    const uint32_t n = at<uint32_t>(e, 0x30);
+    uint32_t i = 0;
+    while (i < n && at<int>(e, 0x1c + i * 4) != id) ++i;
+    if (i >= n) return 0;
+    uint8_t* const u = static_cast<uint8_t*>(send_11a_49ad60(id));
+    int buf[6];  // Nullvektor (0x24b), Position der Einheit (Sound)
+    if (u) {
+        buf[3] = at<int>(u, 0x20);
+        buf[4] = at<int>(u, 0x24);
+        buf[5] = at<int>(u, 0x28);
+        buf[0] = 0;
+        buf[1] = 0;
+        buf[2] = 0;
+        at<uint32_t>(u, 0x18) &= 0xfbffffff;
+        input_dispatch(at<int>(u, 0xcc), 0x27b, 0, 0);
+        input_dispatch(at<int>(u, 0xcc), 0x24b, reinterpret_cast<int>(buf), 0);
+        input_dispatch(at<int>(u, 0xc8), 0x17, 0, 0);
+        input_dispatch(at<int>(u, 0xc8), 0x1b, 0, 0);
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x54) = 0x3f800000;
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x58) = 0;
+        at<uint32_t>(at<uint8_t*>(u, 0xc4), 0x5c) = 0;
+        input_dispatch(at<int>(u, 0xcc), 0x225, 1, 0);
+        input_dispatch(at<int>(u, 0xcc), 0x228, 0, 0);
+    }
+    if (mode == 2) {
+        const int c = ++at<int>(e, 0x38);
+        if (c == at<int>(e, 0x34)) at<int>(e, 4) = 0;
+        return 1;
+    }
+    if (mode != 3) return 1;
+    const int c = ++at<int>(e, 0x3c);
+    if (c == at<int>(e, 0x34)) at<int>(e, 4) = 0;
+    int snd = -1;
+    bool play = true;
+    switch (at<int>(u, 0x1c)) {  // wie im Original ohne Prüfung auf u
+    case 0x6e:
+    case 0x70:
+    case 0x72: {
+        const uint32_t k = at<uint32_t>(p, 0x61c);
+        snd = reinterpret_cast<const int*>(0x572418)[k];
+        at<uint32_t>(p, 0x61c) = k + 1 >= 2 ? 0 : k + 1;
+        break;
+    }
+    case 0x6f:
+    case 0x71:
+    case 0x73: {
+        const uint32_t k = at<uint32_t>(p, 0x620);
+        snd = reinterpret_cast<const int*>(0x572430)[k];
+        at<uint32_t>(p, 0x620) = k + 1 >= 2 ? 0 : k + 1;
+        break;
+    }
+    default:
+        play = false;
+        break;
+    }
+    if (play && snd != -1) sound_play_slot_plain_4f4870(snd, buf + 3);
+    slot_default_ac_4b1650(global_5b7e90_field_94_4f0290());
+    return 1;
+}
+RE_HOOK(0x4c8f90, c2m4_farm_settler_done_4c8f90, "8b 4c 24 08 83 ec 18");
+
+// C2M4 "Settler %d screaming for farm %d": für den ersten Siedler der Farm idx ohne Ruf (+0x50 == -1) mit lebender Einheit
+// einen Ruf (Tabellen 0x572408/0x572420 im Viererwechsel je Einheitentyp 0x6e bis 0x73) über 0x4c7860 starten, bei mode 1
+// an einem zufällig verschobenen Punkt der Tabelle 0x5724f0, sonst an der Einheit. Bei Erfolg +0x40 erhöhen und melden.
+// Rückgabe wie EAX: Ergebnis von bt_log bzw. der Schleifenzähler.
+// FUNCTION: STTA 0x4c9230
+int __cdecl c2m4_settler_scream_4c9230(int a0, void* p, uint32_t idx, int mode) {
+    uint8_t* const e = static_cast<uint8_t*>(p) + 0x15c + idx * 0xac;
+    if (at<uint32_t>(e, 0x30) == 0) return 0;
+    uint32_t i = 0;
+    do {
+        int& slot = at<int>(e, 0x50 + i * 4);
+        const int id = at<int>(e, 0x1c + i * 4);
+        uint8_t* u = nullptr;
+        if (slot == -1 && id != 0 && (u = static_cast<uint8_t*>(send_11a_49ad60(id))) != nullptr) {
+            const void* pos = u + 0x20;
+            float v[3];
+            if (mode == 1) {
+                const float* const t = reinterpret_cast<const float*>(0x5724f0 + idx * 12);
+                const float sx = (crt_rand_54e0bf() & 1) ? -1.0f : 1.0f;
+                const int r0 = crt_rand_54e0bf();
+                v[0] = static_cast<float>(static_cast<double>(r0) * g_float_55c4ac * sx * g_scale_55c568 + t[0]);
+                const float sy = (crt_rand_54e0bf() & 1) ? -1.0f : 1.0f;
+                const int r1 = crt_rand_54e0bf();
+                std::memcpy(&v[2], &t[2], 4);
+                v[1] = static_cast<float>(static_cast<double>(r1) * g_float_55c4ac * sy * g_scale_55c568 + t[1]);
+                pos = v;
+            }
+            int snd = -1;
+            bool play = true;
+            switch (at<int>(u, 0x1c)) {
+            case 0x6e:
+            case 0x70:
+            case 0x72: {
+                const uint32_t k = at<uint32_t>(p, 0x614);
+                snd = reinterpret_cast<const int*>(0x572408)[k];
+                at<uint32_t>(p, 0x614) = k + 1 >= 4 ? 0 : k + 1;
+                break;
+            }
+            case 0x6f:
+            case 0x71:
+            case 0x73: {
+                const uint32_t k = at<uint32_t>(p, 0x618);
+                snd = reinterpret_cast<const int*>(0x572420)[k];
+                at<uint32_t>(p, 0x618) = k + 1 >= 4 ? 0 : k + 1;
+                break;
+            }
+            default:
+                play = false;
+                break;
+            }
+            if (play && snd != -1) slot = sound_start_at_node_4c7860(a0, p, snd, nullptr, pos, 1);
+            if (slot != -1) {
+                ++at<int>(e, 0x40);
+                return bt_log(str_at(0x5738ac), i + 1, idx + 1);
+            }
+        }
+        ++i;
+    } while (i < at<uint32_t>(e, 0x30));
+    return static_cast<int>(i);
+}
+RE_HOOK(0x4c9230, c2m4_settler_scream_4c9230, "83 ec 1c 8b 4c 24 28 53 55 56");
+
+// Schmelzbrücke which (0/1): Pow-Datei MeltingBridge1/2 laden, Objekt mit Lage aus +0x210 bzw. +0x230 (8 Werte) anlegen,
+// nach +0x278 + which * 4, +0x280 = 0, Ereignis mit Rückruf 0x4cf510 und Kontext (p, +0x250 bzw. +0x254) eintragen, Bits
+// 0x8000000, 0x40, 0x200, 0x2000000 setzen. Rückgabe wie EAX: neue Flags des Objekts.
+// FUNCTION: STTA 0x4cf5b0
+uint32_t __cdecl melting_bridge_create_4cf5b0(void* p, int which) {
+    int xf[8] = {0, 0, 0, 0, 0, 0x3f800000, 0, 0x3f800000};
+    int out;
+    const uint8_t* src;
+    if (which == 0) {
+        file_load_dispatch_wrapper_545d20(str_at(0x574900), display_get(), &out, 1.0f);
+        src = static_cast<uint8_t*>(p) + 0x210;
+    } else {
+        file_load_dispatch_wrapper_545d20(str_at(0x5748e0), display_get(), &out, 1.0f);
+        src = static_cast<uint8_t*>(p) + 0x230;
+    }
+    std::memcpy(xf, src, sizeof xf);
+    at<uint8_t*>(p, 0x278 + which * 4) = dynamic_object_create_5400b0(global_5b7f14_get(), out, 0, 0, xf, 0);
+    at<int>(p, 0x280) = 0;
+    int ctx[2];
+    ctx[0] = reinterpret_cast<int>(p);
+    ctx[1] = which == 0 ? at<int>(p, 0x250) : at<int>(p, 0x254);
+    event_insert_type_field_5421a0(at<void*>(p, 0x278 + which * 4), 0, at<int>(p, 0x280), 0x4cf510, ctx);
+    at<uint32_t>(at<uint8_t*>(p, 0x278 + which * 4), 0xc) |= 0x8000000;
+    at<uint32_t>(at<uint8_t*>(p, 0x278 + which * 4), 0xc) |= 0x40;
+    at<uint32_t>(at<uint8_t*>(p, 0x278 + which * 4), 0xc) |= 0x200;
+    return at<uint32_t>(at<uint8_t*>(p, 0x278 + which * 4), 0xc) |= 0x2000000;
+}
+RE_HOOK(0x4cf5b0, melting_bridge_create_4cf5b0, "83 ec 28 53 55 8b 6c 24 38");
+
+// C2M1: Schneehügel idx (0 bis 8): Pow-Datei ice1-01 bis ice4-01 (Sprungtabelle 0x4cf88c) laden, Objekt am Ursprung
+// anlegen und nach +0x300 + idx * 4; Fehler: Logzeile. Sonst Listeneintrag aus 0x122 mit dem Objekt an die Liste +0x324
+// hängen und Bits 0x200, 0x40, 0x8000000 setzen. Rückgabe wie EAX: neue Flags bzw. Ergebnis von bt_log. Name wie der
+// Platzhalter beim Aufrufer 0x4cf700.
+// FUNCTION: STTA 0x4cf720
+int __cdecl fn_4cf720(int pi, uint32_t idx) {
+    uint8_t* const p = static_cast<uint8_t*>(ptr_of(pi));
+    at<int>(p, 0x300 + idx * 4) = 0;
+    static const uint32_t names[9] = {0x57499c, 0x57499c, 0x57499c, 0x574984, 0x574984,
+                                      0x57496c, 0x57496c, 0x574954, 0x574954};
+    char path[100];
+    if (idx <= 8)
+        std::memcpy(path, str_at(names[idx]), 24);
+    else
+        path[0] = 0;  // im Original uninitialisiert, kommt beim Aufrufer 0x4cf700 nicht vor
+    int out;
+    file_load_dispatch_wrapper_545d20(path, display_get(), &out, 1.0f);
+    const int xf[8] = {0, 0, 0, 0, 0, 0, 0x3f800000, 0x3f800000};
+    uint8_t* const o = dynamic_object_create_5400b0(global_5b7f14_get(), out, 0, 0, xf, 0);
+    at<uint8_t*>(p, 0x300 + idx * 4) = o;
+    if (!o) return bt_log(str_at(0x574920));
+    void* const n = list_take_first_14_497330(send_122_49ab00());
+    if (n) {
+        at<uint8_t*>(n, 8) = at<uint8_t*>(p, 0x300 + idx * 4);
+        list_push_back(p + 0x324, n);
+    }
+    at<uint32_t>(at<uint8_t*>(p, 0x300 + idx * 4), 0xc) |= 0x200;
+    at<uint32_t>(at<uint8_t*>(p, 0x300 + idx * 4), 0xc) |= 0x40;
+    return static_cast<int>(at<uint32_t>(at<uint8_t*>(p, 0x300 + idx * 4), 0xc) |= 0x8000000);
+}
+RE_HOOK(0x4cf720, fn_4cf720, "81 ec 88 00 00 00 53");

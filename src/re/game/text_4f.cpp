@@ -2678,9 +2678,8 @@ namespace {
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 auto* const global_5b861c_get = re::orig<int __cdecl()>(0x4f0740);
-auto* const fn_4f0590 = re::orig<int __cdecl(const char*)>(0x4f0590);
-auto* const fn_4f45d0 = re::orig<int __cdecl(int)>(0x4f45d0);
-auto* const fn_4f42d0 = re::orig<int __cdecl(int)>(0x4f42d0);
+auto* const voice_samples_load_4f45d0 = re::orig<int __cdecl(int)>(0x4f45d0);
+auto* const sound_effect_load_4f42d0 = re::orig<int __cdecl(int)>(0x4f42d0);
 auto* const fn_4f4910 = re::orig<int __cdecl(int, int, int, void*, int, int)>(0x4f4910);
 auto* const table_592488_entry = re::orig<uint8_t* __cdecl(int)>(0x4b0040);
 auto* const find_free_slot_table23c_4b01b0 = re::orig<int __cdecl(void*)>(0x4b01b0);
@@ -2769,6 +2768,8 @@ int sound_play_slot(int id, int a, int flag, int vol) {
 }
 }  // namespace
 
+int __cdecl fn_4f0590(const char* name);  // Nachbau weiter unten (Paket w15_7)
+
 // Gruppen-Ereignis mit Präfix prefix: wenn der Name des Knotens "<prefix>Zone" oder "<prefix>Wall" ist und c gesetzt ist,
 // dann Einheit a markieren, falls ihr Feld +0x14 dem Feld +8 der Antwort auf Nachricht 0x11b entspricht.
 // FUNCTION: STTA 0x4f0430
@@ -2855,7 +2856,7 @@ RE_HOOK(0x4f4c30, sound_play_dialogue_4f4c30, "a1 dc 86 5b 00 8b 4c 24 04 56 57"
 // FUNCTION: STTA 0x4f4810
 int __cdecl sound_table_592498_each_4f4810() {
     if (g_sound_enabled == 0) return 1;
-    for (uintptr_t p = 0x592498; p < 0x592dbc; p += 0x14) fn_4f45d0(*reinterpret_cast<int*>(p));
+    for (uintptr_t p = 0x592498; p < 0x592dbc; p += 0x14) voice_samples_load_4f45d0(*reinterpret_cast<int*>(p));
     return 1;
 }
 RE_HOOK(0x4f4810, sound_table_592498_each_4f4810, "a1 34 af 5b 00 85 c0 75 06");
@@ -2866,7 +2867,7 @@ int __cdecl sound_table_597c80_by_mask_4f4550(uint32_t mask) {
     if (g_sound_enabled == 0) return 1;
     int i = 0;
     for (uintptr_t p = 0x597c80; p < 0x59e200; p += 0x20, ++i) {
-        if (*reinterpret_cast<uint32_t*>(p) & mask) fn_4f42d0(i);
+        if (*reinterpret_cast<uint32_t*>(p) & mask) sound_effect_load_4f42d0(i);
     }
     return 1;
 }
@@ -3092,7 +3093,7 @@ int __cdecl sound_effect_slots_init_4fa6d0(uint8_t* p, uint32_t n) {
     at<void*>(p, 8) = mem;
     if (mem == nullptr) return 0;
     at<uint32_t>(p, 4) = n;
-    fn_4f42d0(0xc3);
+    sound_effect_load_4f42d0(0xc3);
     for (uint32_t k = 0; k < n; ++k) at<int>(at<uint8_t*>(p, 8), 4 + k * 0x1c) = 0;
     at<int>(p, 0) = 0;
     at<uint32_t>(p, 0x14) = 0xbf800000;
@@ -3314,3 +3315,274 @@ int __cdecl nodes_type_8_params_msg_4fe6e0() {
     return 0;
 }
 RE_HOOK(0x4fe6e0, nodes_type_8_params_msg_4fe6e0, "a1 fc 20 5d 00 83 ec 78 56 57 6a 08");
+
+// ---- Paket w15_7: Missionssteuerung aus 0x4f0000 bis 0x4fffff ----
+namespace {
+auto* const field9c_of_c4_if_flag80000_4972e0 = re::orig<int __cdecl(void*)>(0x4972e0);
+auto* const quat_nlerp_53cde0 = re::orig<void __cdecl(const float*, const float*, float*, float)>(0x53cde0);
+auto* const tess_object_create_53e340 =
+    re::orig<int __cdecl(int, const void*, int, int, float, int, int, int, int, float, int, int, float, float)>(0x53e340);
+auto* const random_name_4b0280 = re::orig<char* __cdecl(int)>(0x4b0280);
+auto* const unit_new_named_4aeff0 = re::orig<void* __cdecl(int, int, int, const char*)>(0x4aeff0);
+auto* const slots88_revalidate_4b1560 = re::orig<int __cdecl(void*, void*)>(0x4b1560);
+auto* const record_with_flags_9_4b0c70 = re::orig<uint8_t* __cdecl(int)>(0x4b0c70);
+auto* const row_check_4b1050 = re::orig<int __cdecl(void*, void*)>(0x4b1050);
+auto* const global_5b7b3c_get = re::orig<uint8_t* __cdecl()>(0x4b08d0);
+
+const float& g_float_55c3ec = re::global<const float>(0x55c3ec);
+int& g_5b8604 = re::global<int>(0x5b8604);
+
+int w157_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+}  // namespace
+
+// Gruppe name öffnen: Namen "<name>Zone", "<name>Wall", "<name>Door" nach 0x5b86a8, 0x5b7bc4, 0x5b7bb4 schreiben,
+// Wände per Rückruf 0x4f0540 und 0x4f06f0 bearbeiten, dann bei allen passenden Einheiten (Bit 0x10000, nicht 0xc8,
+// nicht 0x4000 in +0x18) den Wert +0xbc als Ganzzahl melden (Nachricht 0x20) und Einheiten in Zone oder Wand
+// markieren (0x4f26e0). Rückgabe 1.
+// FUNCTION: STTA 0x4f0590
+int __cdecl fn_4f0590(const char* name) {
+    char* const zone = reinterpret_cast<char*>(0x5b86a8);
+    char* const wall = reinterpret_cast<char*>(0x5b7bc4);
+    char* const door = reinterpret_cast<char*>(0x5b7bb4);
+    crt_sprintf(zone, str_at(0x585500), name);
+    crt_sprintf(wall, str_at(0x5854f8), name);
+    crt_sprintf(door, str_at(0x585508), name);
+    list_foreach_named_488170(g_node_5d20fc, wall, reinterpret_cast<Cb4>(0x4f0540), 0);
+    if (const int z = foreach_result_488110(g_node_5d20fc, w157_i32(zone)))
+        list_foreach_others_48d950(g_node_5d20fc, reinterpret_cast<void*>(static_cast<uintptr_t>(z)),
+                                   reinterpret_cast<Cb4>(0x4f06f0), w157_i32(wall));
+    const int l = input_dispatch(global_5b7ec4_get(), 0x11b, 0, 0);
+    if (!l) return 1;
+    uint8_t* const list = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(l)) + 0xc;
+    for (uint8_t* u = list_first(list); u; u = list_next(list, u)) {
+        const uint32_t f = at<uint32_t>(u, 0x18);
+        if (!(f & 0x10000) || (f & 0xc8) || (f & 0x4000)) continue;
+        if (const int h = at(u, 0xc8)) {
+            const int v = static_cast<int>(at<float>(u, 0xbc));  // __ftol
+            input_dispatch(h, 0x20, v, 0);
+            bt_log(str_at(0x585510), v);
+        }
+        if (const int r = field9c_of_c4_if_flag80000_4972e0(u)) {
+            const char* const nm = reinterpret_cast<const char*>(static_cast<uintptr_t>(r)) + 0x44;
+            if (strcmpi_crt(nm, zone) == 0 || strcmpi_crt(nm, wall) == 0) unit_mark_and_copy_4f26e0(u);
+        }
+    }
+    return 1;
+}
+RE_HOOK(0x4f0590, fn_4f0590, "55 56 8b 74 24 0c 56");
+
+// Missionssteuerung: für alle Knoten mit Byte 9 (Wanzenlöcher) mit Bit 0x1000000 in obj+0xc eine Einheit anlegen
+// (Nachricht 0x113, Typ 0x22, Besitzer "Computer"); mit Bit 0x4000000 ein Uber-Wanzenloch, dessen Name "%d %d %d" die
+// Anzahl (zweite Zahl) angibt, Kandidaten per Rückruf 0x4f1300, zufällig ausgewählt. Rückgabe 0 (EAX).
+// FUNCTION: STTA 0x4f1330
+int __cdecl misscont_spawn_uber_bugholes_4f1330() {
+    uint8_t* const comp = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(
+        input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0)));
+    void* n = list_find_byte_e_488520(g_node_5d20fc, 9);
+    if (!n) return 0;
+    // Stack-Anordnung wie im Original (esp+0x1c bis esp+0x10c). Nicht gesetzte Felder der Nachricht 0x113 behält
+    // das Original vom vorigen Durchlauf bzw. vom Stack, hier anfangs 0.
+    struct {
+        int k;
+        int msg[16];
+        int x;
+        int y;
+        uint32_t holes[41];  // Anzahl, dann Einträge
+    } s = {};
+    const auto spawn = [&](uint8_t* obj) {
+        s.msg[2] = at(obj, 0x10);
+        s.msg[3] = at(obj, 0x14);
+        s.msg[10] = 1;
+        s.msg[4] = at(obj, 0x18);
+        s.msg[9] = 0;
+        s.msg[0] = 0x22;
+        s.msg[1] = at(comp, 8);
+        s.msg[8] = 0;
+        s.msg[14] = w157_i32(obj);
+        return input_dispatch(global_5b7ec4_get(), 0x113, w157_i32(s.msg), 0);
+    };
+    do {
+        uint8_t* const obj = at<uint8_t*>(n, 8);
+        const uint32_t f = at<uint32_t>(obj, 0xc);
+        if (f & 0x1000000) {
+            if (!(f & 0x4000000)) {
+                if (!spawn(obj)) bt_log(str_at(0x5856d4));
+            } else {
+                memset(s.holes, 0, sizeof s.holes);
+                const char* const name = reinterpret_cast<const char*>(obj + 0x44);
+                if (crt_sscanf_54d6d9(name, str_at(0x585714), &s.x, &s.k, &s.y) != 3) {
+                    bt_log(str_at(0x58564c));
+                    bt_message(str_at(0x5855e0), name);
+                } else {
+                    const uint32_t k = static_cast<uint32_t>(s.k);
+                    list_foreach_others_48d950(g_node_5d20fc, obj, reinterpret_cast<Cb4>(0x4f1300), w157_i32(s.holes));
+                    if (s.holes[0] < k) {
+                        bt_log(str_at(0x58568c));
+                    } else {
+                        for (uint32_t left = k; left != 0; --left) {
+                            const uint32_t idx = static_cast<uint32_t>(crt_rand_54e0bf()) % s.holes[0];
+                            if (!spawn(obj)) bt_log(str_at(0x5856d4));
+                            --s.holes[0];
+                            for (uint32_t i = idx; i < s.holes[0]; ++i) s.holes[1 + i] = s.holes[2 + i];
+                        }
+                    }
+                }
+            }
+        }
+        n = next_same_byte_488560(g_node_5d20fc, n);
+    } while (n);
+    return 0;
+}
+RE_HOOK(0x4f1330, misscont_spawn_uber_bugholes_4f1330, "81 ec fc 00 00 00 53 55 33 ed");
+
+// Kamerasteuerung je Bild (Zustand 0x5b859c): Bit 2 meldet Bildzeit-Anteile (0x627, 0x62c, 0x62e); Bit 4 und 8 fährt
+// die Kamera über die Zeit 0x5b8600 von 0x5b85b4 entlang 0x5b85ec (Länge 0x5b85f8) und dreht per nlerp zu 0x5b85dc;
+// am Ende Bit 8 löschen, ggf. Meldung 0x931 und Kamerasteuerung beenden. Rückgabe wie EAX nur bei Aufruf belegt.
+// FUNCTION: STTA 0x4f1c20
+int __cdecl camera_control_update_4f1c20() {
+    float& elapsed = reinterpret_cast<float&>(g_5b85fc);
+    uint32_t c = g_5b859c;
+    if (c & 2) {
+        int t[2];  // esp+0, esp+4
+        t[0] = static_cast<int>(frame_seconds_avg() * reinterpret_cast<float&>(g_5b85a4));  // __ftol
+        t[1] = static_cast<int>(frame_seconds_avg() * reinterpret_cast<float&>(g_5b85a8));
+        input_dispatch(global_5b7ecc_get(), 0x627, w157_i32(&t[1]), w157_i32(&t[0]));
+        const int r = input_dispatch(global_5b7ecc_get(), 0x62c, 0, 0);
+        if (static_cast<uint8_t>(g_5b859c) & 0x10) return input_dispatch(global_5b7ecc_get(), 0x62e, 0, 0);
+        return r;
+    }
+    if (!(c & 4)) return 0;
+    if (c & 8) {
+        elapsed = frame_seconds_avg() + elapsed;
+        float v = g_float_one - (g_5b8600 - elapsed) / g_5b8600;
+        if (!(v >= g_volume_min))
+            v = 0.0f;
+        else if (v > g_float_one)
+            v = 1.0f;
+        float cam[7];  // Position, Quaternion (esp+8 bis esp+0x24)
+        quat_nlerp_53cde0(&g_5b85b4[3], g_5b85dc, &cam[3], v);
+        cam[0] = g_5b85ec[0] * g_5b85f8 * v + g_5b85b4[0];
+        cam[1] = g_5b85ec[1] * g_5b85f8 * v + g_5b85b4[1];
+        cam[2] = g_5b85ec[2] * g_5b85f8 * v + g_5b85b4[2];
+        if (const int o = global_5b7f18_get()) memcpy(reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(o)) + 0x18, cam, 28);
+        c = g_5b859c;
+    }
+    if (elapsed >= g_5b8600) {
+        c &= 0xfffffff7;
+        g_5b859c = c;
+        if (c & 0x40) {
+            input_dispatch(g_5b7ec8, 0x931, g_5b8604, 0);
+            c = g_5b859c;
+        }
+        if (!(c & 0x80)) return camera_control_end_4f1bc0();
+    }
+    return 0;
+}
+RE_HOOK(0x4f1c20, camera_control_update_4f1c20, "8b 0d 9c 85 5b 00 83 ec 24");
+
+// Missionssteuerung: Rückholpunkt unit loggen, Symbol "Sprites/Icons/retrieval.ppm" laden und als Quadrat (Seite
+// 2 * 0x55c3ec, Farbe 0xff64ff64) an der Position anlegen (0x53e340); Ergebnis in den Eintrag der Einheit in der
+// Tabelle mc+0x794 (je 0x14 Byte, Feld +0xc). Rückgabe 1.
+// FUNCTION: STTA 0x4f2360
+int __cdecl misscont_add_retrieval_icon_4f2360(int, void* unit, void* mc) {
+    int idx = -1;
+    const int count = at(mc, 0x7f4);
+    for (int i = 0; i < count; ++i)
+        if (at<void*>(mc, 0x794 + i * 0x14) == unit) {
+            idx = i;
+            break;
+        }
+    bt_log(str_at(0x585888), static_cast<uint8_t*>(unit) + 0x44, static_cast<double>(at<float>(unit, 0x10)),
+           static_cast<double>(at<float>(unit, 0x14)), static_cast<double>(at<float>(unit, 0x18)));
+    // Stack-Anordnung wie im Original: Handle (esp+0x18), dann 4 Ecken zu je 7 Worten (erstes Wort im Original
+    // ungesetzt, hier 0; Farbe, x, y, z, u, v).
+    struct {
+        int h;
+        int v[28];
+    } s = {};
+    typedef int(__cdecl * LoadFn)(void*, const char*, int*, int);
+    uint8_t* const loader = at<uint8_t*>(at<uint8_t*>(display_get(), 0x74), 8);
+    at<LoadFn>(loader, 0x7c)(display_get(), str_at(0x58586c), &s.h, 1);
+    const float c = g_float_55c3ec;
+    const float x0 = at<float>(unit, 0x10) - c;
+    const float y1 = at<float>(unit, 0x14) + c;
+    const float y0 = at<float>(unit, 0x14) - c;
+    const float x1 = at<float>(unit, 0x10) + c;
+    const int z = at(unit, 0x18);
+    const float corners[4][4] = {{x0, y1, 0.0f, 0.0f}, {x0, y0, 0.0f, 1.0f}, {x1, y0, 1.0f, 1.0f}, {x1, y1, 1.0f, 0.0f}};
+    for (int k = 0; k < 4; ++k) {
+        int* const e = &s.v[k * 7];
+        e[1] = static_cast<int>(0xff64ff64);
+        memcpy(&e[2], &corners[k][0], 4);
+        memcpy(&e[3], &corners[k][1], 4);
+        e[4] = z;
+        memcpy(&e[5], &corners[k][2], 4);
+        memcpy(&e[6], &corners[k][3], 4);
+    }
+    const int r = tess_object_create_53e340(global_5b7f14_get(), s.v, 4, s.h, 20.0f, 0x110, 2, -1, 0, 20.0f, 0, 0, 1.0f, 1.0f);
+    at(mc, 0x7a0 + idx * 0x14) = r;
+    return 1;
+}
+RE_HOOK(0x4f2360, misscont_add_retrieval_icon_4f2360, "83 ec 7c 33 c0 53");
+
+// Missionssteuerung "CreateUnit": Einheit anlegen (0x4aeff0, Name sonst zufällig), bei body == 1 Körper über
+// Nachricht 0x113 an pos/dir für Besitzer owner erzeugen, Plätze und Rekord rec (0x23c/0x240) übertragen; bei
+// create == 1 in einen freien Platz der Tabelle field94+0x164 eintragen. Rückgabe die Einheit (EAX).
+// FUNCTION: STTA 0x4f2740
+void* __cdecl fn_4f2740(int type, int b, int c, const char* name, const int* pos, const int* dir, uint8_t* owner,
+                        int create, int body, int rec) {
+    uint8_t* const slots = at<uint8_t*>(global_5b7e90_addr(), 0x94);
+    if (!name) name = random_name_4b0280(b);
+    uint8_t* const u = static_cast<uint8_t*>(unit_new_named_4aeff0(type, c, b, name));
+    slots88_revalidate_4b1560(reinterpret_cast<void*>(static_cast<uintptr_t>(global_5b7e90_field_94_4f0290())), u);
+    if (u) at<uint32_t>(u, 0x44) |= 4;
+    if (body == 1) {
+        int m[16] = {};
+        m[10] = 1;
+        m[2] = pos[0];
+        m[7] = 0;
+        m[6] = 0;
+        m[3] = pos[1];
+        m[5] = 0;
+        m[4] = pos[2];
+        m[11] = dir[0];
+        m[9] = 0;
+        m[0] = type;
+        m[12] = dir[1];
+        m[13] = dir[2];
+        m[1] = at(owner, 8);
+        m[8] = w157_i32(owner + 0xc);
+        uint8_t* const body_obj = dispatch_113_49ade0(m, 0);
+        at(u, 0x40) = at(body_obj, 0x10);
+        float block[7];
+        add_slot_block_4b1470(u, block);
+        input_dispatch(at(body_obj, 0xcc), 0x233, w157_i32(block), 0);
+        if (rec) {
+            if (row_check_4b1050(u, record_with_flags_9_4b0c70(rec))) {
+                bt_log(str_at(0x585968));
+            } else {
+                at(u, 0x88) = rec;
+                at(u, 0x8c) = -1;
+            }
+        }
+        if (at(u, 0x88) != -1) input_dispatch(at(body_obj, 0xcc), 0x23c, at(u, 0x88), 0);
+        if (at(u, 0x8c) != -1) input_dispatch(at(body_obj, 0xcc), 0x23c, at(u, 0x8c), 0);
+        if (at(u, 0x90) != -1) input_dispatch(at(body_obj, 0xcc), 0x240, at(u, 0x90), 0);
+        if (at(u, 0x94) != -1) input_dispatch(at(body_obj, 0xcc), 0x240, at(u, 0x94), 0);
+    }
+    if (create == 1) {
+        if (body != 1) {
+            bt_fatal(str_at(0x5858ec));
+            return u;
+        }
+        const uint8_t* const table = global_5b7b3c_get();
+        const int s = (table[0x94 + type * 0x9c] & 0x10) ? find_free_slot_table23c_4b01b0(slots)
+                                                         : find_free_slot_36_4b0050(slots, 0);
+        if (s != -1)
+            at<uint8_t*>(slots, 0x164 + s * 4) = u;
+        else
+            bt_fatal(str_at(0x585934));
+    }
+    return u;
+}
+RE_HOOK(0x4f2740, fn_4f2740, "83 ec 60 55 56 57");

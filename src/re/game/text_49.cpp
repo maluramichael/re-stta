@@ -2959,7 +2959,6 @@ auto* const visit_matching_nodes_4a7090 = re::orig<void __cdecl(void*, void*, in
 auto* const color_approach_544dd0 = re::orig<int __cdecl(void*, float, int, const void*, const void*)>(0x544dd0);
 auto* const list_append_all_at30_48aef0 = re::orig<void* __cdecl(void*, void*)>(0x48aef0);
 auto* const fn_48b3c0 = re::orig<int __cdecl(int, int, int, int, void*, int, int, int*, int)>(0x48b3c0);
-auto* const fn_490dc0 = re::orig<int __cdecl(int, void*)>(0x490dc0);
 auto* const fn_493e20 = re::orig<int __cdecl(int, void*, int, float*)>(0x493e20);
 auto* const fn_49ed70 = re::orig<int __cdecl(void*)>(0x49ed70);
 auto* const fn_49f560 = re::orig<int __cdecl(void*)>(0x49f560);
@@ -2998,6 +2997,8 @@ bool is_space_char(int c) {
     return (g_lead_table_5ad7e0[c * 2] & 8) != 0;
 }
 }  // namespace
+
+void __cdecl fn_490dc0(int a, void* p);  // Nachbau weiter unten (0x490dc0)
 
 // Gerufen von 0x49b770-Pfaden: Pfad der Pow-Datei zu einem Einheitentyp (Format 0x56b980) in den statischen Puffer 0x5b4520 schreiben.
 // FUNCTION: STTA 0x49b850
@@ -3444,3 +3445,300 @@ int __cdecl weapon_mods_load_495d00() {
     return r;
 }
 RE_HOOK(0x495d00, weapon_mods_load_495d00, "51 53 55 56 57 68 78 0a 56 00 68 c8 b4 56 00");
+
+// ---- Paket w15_4
+namespace {
+auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const float*, float, float, int, const void*, uint32_t)>(0x538f00);
+auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);
+auto* const fpu_cos = re::orig<float __cdecl(float)>(0x53c9d0);
+auto* const fpu_atan2 = re::orig<float __cdecl(float, float)>(0x53c590);
+auto* const dynamic_object_create_5400b0 = re::orig<void* __cdecl(int, int, int, int, void*, int)>(0x5400b0);
+auto* const spw_field_flags_or_540350 = re::orig<int __cdecl(void*, uint32_t, uint32_t)>(0x540350);
+auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const quat_from_vectors_fallback_53c220 =
+    re::orig<void __cdecl(const float*, const float*, const float*, float*)>(0x53c220);
+auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const fn_54e534 = re::orig<int __cdecl(void*, int, int, void*)>(0x54e534);  // qsort
+auto* const trace_point_move_4a0350 = re::orig<int __cdecl(int, int, void*, int, const float*, float*)>(0x4a0350);
+auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
+auto* const global_5b7e94_get = re::orig<int __cdecl()>(0x4f0000);
+auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, int, int, int)>(0x538140);
+const float& g_float_55c370 = re::global<const float>(0x55c370);
+const float& g_float_55c33c = re::global<const float>(0x55c33c);
+const float& g_float_55c338 = re::global<const float>(0x55c338);
+const float& g_const_55c32c = re::global<const float>(0x55c32c);
+const float& g_float_55c798 = re::global<const float>(0x55c798);  // pi/360
+}  // namespace
+
+// Effekt eines Auslösers p (Bitmaske +0xc wählt bis zu 6 Effekttypen aus a+0x28): einen Eintrag an +0x24 mit Größe +0x1c
+// in die Liste 0x538f00 hängen (bei Bit 3 in +8 Farbe +0x30), bei Bit 2 in +8 weitere +0x10 - 1 Einträge mit zufälliger
+// Größe und Versatz (+0x20), je Typ zufällig gewählt. Bei Bits 5/6 in +8 jeweils Druckwelle 0x490fd0.
+// FUNCTION: STTA 0x490dc0
+void __cdecl fn_490dc0(int a, void* p) {
+    uint8_t* const src = static_cast<uint8_t*>(p);
+    uint32_t idx[6];
+    uint32_t count = 0;
+    uint32_t bits = at<uint32_t>(src, 0xc);
+    for (uint32_t i = 0; i < 6; ++i, bits >>= 1) {
+        if (bits & 1) idx[count++] = i;
+    }
+    if (!count) return;
+    uint32_t flags = 0x180888;
+    const void* col = nullptr;
+    if (src[8] & 8) {
+        col = src + 0x30;
+        flags = 0x180a88;
+    }
+    float v[7] = {at<float>(src, 0x24), at<float>(src, 0x28), at<float>(src, 0x2c), 0.0f, 0.0f, 0.0f, 1.0f};
+    const uint32_t first = count > 1 ? idx[static_cast<uint32_t>(crt_rand_54e0bf()) % count] : idx[0];
+    const float size = at<float>(src, 0x1c);
+    list_d0_add_entry_538f00(global_5b7f14_get(), at<int>(a, static_cast<int>(0x28 + first * 4)), v, size, size,
+                             at<int>(src, 0x34), col, flags);
+    if (src[8] & 0x60) shockwave_spawn_490fd0(reinterpret_cast<void*>(a), src, 1.0f, reinterpret_cast<const int*>(src + 0x24));
+    if (!(src[8] & 4)) return;
+    for (uint32_t k = 1; k < at<uint32_t>(src, 0x10); ++k) {
+        const uint32_t pick = idx[static_cast<uint32_t>(crt_rand_54e0bf()) % count];
+        const float scale = static_cast<float>(crt_rand_54e0bf() % 60) * g_float_55c370 + g_float_55c33c;
+        const float sz = scale * at<float>(src, 0x1c);
+        float off = static_cast<float>(crt_rand_54e0bf() % 90) * g_float_55c370;
+        off = off + g_float_55c33c;
+        off = off - x7_const_55c308;
+        off = off * at<float>(src, 0x20);
+        v[0] = off + at<float>(src, 0x24);
+        v[1] = off + at<float>(src, 0x28);
+        v[2] = off + at<float>(src, 0x2c);
+        list_d0_add_entry_538f00(global_5b7f14_get(), at<int>(a, static_cast<int>(0x28 + pick * 4)), v, sz, sz,
+                                 at<int>(src, 0x34), col, flags);
+        if (src[8] & 0x60) shockwave_spawn_490fd0(reinterpret_cast<void*>(a), src, scale, reinterpret_cast<const int*>(v));
+    }
+}
+RE_HOOK(0x490dc0, fn_490dc0, "83 ec 44 53 55 56 8b 74 24 58");
+
+// Fassexplosion: Eintrag (0x14 Byte) anlegen, Objekt "Export/Pows/DrumExplode.pow" an pos (z minus g_const_55c32c) mit
+// zufälliger Drehung um z (halber Winkel 0..359 * pi/360) erzeugen, Feld 0 Bit 3; brennend: +0xc = 2.5, +8 = 1 und Bit 25
+// im Objekt. In die Liste owner+0x20 hängen. Rückgabe 1, 0 ohne Speicher oder Objekt.
+// FUNCTION: STTA 0x491300
+int __cdecl drum_explode_spawn_491300(uint8_t* owner, const float* pos, int burning) {
+    uint8_t* const e = static_cast<uint8_t*>(heap_alloc(g_main_heap, 0x14));
+    if (!e) return 0;
+    float v[8] = {};
+    v[0] = pos[0];
+    v[1] = pos[1];
+    v[2] = pos[2] - g_const_55c32c;
+    const float ang = static_cast<float>(crt_rand_54e0bf() % 360) * g_float_55c798;
+    v[3] = 0.0f;
+    v[4] = 0.0f;
+    v[5] = fpu_sin(ang);
+    v[6] = fpu_cos(ang);
+    v[7] = 0.5f;
+    int h = 0;
+    file_load_dispatch_wrapper_545d20(str_at(0x56ae38), display_get(), &h, 0x3f000000);
+    void* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, v, 0);
+    at<void*>(e, 0x10) = obj;
+    if (!obj) {
+        heap_free(e);
+        return 0;
+    }
+    spw_field_flags_or_540350(obj, 0, 8);
+    at<int>(e, 8) = 0;
+    if (burning) {
+        at<uint32_t>(e, 0xc) = 0x40200000;
+        at<int>(e, 8) = 1;
+        at<uint32_t>(at<uint8_t*>(e, 0x10), 0xc) |= 0x2000000;
+    }
+    list_push_back(owner + 0x20, e);
+    return 1;
+}
+RE_HOOK(0x491300, drum_explode_spawn_491300, "a1 3c 9d 86 00 83 ec 24 56");
+
+// Formation des Progs name (Nachricht 0x12f an to) auf die Einheiten der Gruppe (0x11b, Bit 23 in +0x18, höchstens 24)
+// anwenden: Anführer (+0x10 == leader_key oder größtes +0x58) nach vorn und an pos setzen, übrige sortieren (qsort 0x492370),
+// Formationsplätze (prog+0x48) mit der Drehung facing in Welt umrechnen, Ziel per 0x4a0350 (sonst Anführer + Versatz),
+// Nachricht 0x24b an jede Einheit, höchstens prog+0x68 viele. Rückgabe 1, 0 ohne passende Einheit.
+// FUNCTION: STTA 0x492390
+int __cdecl formation_apply_492390(int /*unbenutzt*/, int to, int name, int leader_key, const float* pos,
+                                   const float* facing) {
+    uint8_t* const prog = reinterpret_cast<uint8_t*>(input_dispatch(to, 0x12f, name, 0));
+    if (!prog) return 1;
+    uint8_t* const group = reinterpret_cast<uint8_t*>(input_dispatch(to, 0x11b, 0, 0));
+    void* const list = group + 0xc;
+    uint8_t* units[24];
+    uint32_t n = 0;
+    void* e = list_first(list);
+    if (!e) return 0;
+    do {
+        if (n >= 0x18) break;
+        if (at<uint32_t>(e, 0x18) & 0x800000) units[n++] = static_cast<uint8_t*>(e);
+        e = list_next(list, e);
+    } while (e);
+    if (!n) return 0;
+    uint8_t* lead = units[0];
+    for (uint32_t i = 0; i < n; ++i) {
+        uint8_t* const u = units[i];
+        if (at<int>(u, 0x10) == leader_key || at<int>(u, 0x58) > at<int>(lead, 0x58)) {
+            units[i] = lead;
+            lead = u;
+            units[0] = lead;
+        }
+    }
+    const float fallback[3] = {0.0f, 0.0f, 1.0f};
+    float quat[4];
+    float mat[16];
+    quat_from_vectors_fallback_53c220(at<float*>(prog, 0x48), facing, fallback, quat);
+    quat_to_matrix4_53cb90(mat, quat);
+    std::memcpy(units[0] + 0x20, pos, 12);
+    if (n > 1) fn_54e534(&units[1], static_cast<int>(n - 1), 4, reinterpret_cast<void*>(0x492370));
+    for (uint32_t i = 0; i < n; ++i) {
+        if (i == at<uint32_t>(prog, 0x68)) return 1;
+        float pa[3];
+        float pb[3];
+        float pc[3];
+        matrix_transform_vec3_53c7d0(mat, reinterpret_cast<float*>(at<uint8_t*>(prog, 0x48) + i * 0x20), pa);
+        matrix_transform_vec3_53c7d0(mat, reinterpret_cast<float*>(at<uint8_t*>(prog, 0x48) + i * 0x20 + 0xc), pb);
+        uint8_t* const head = units[0];
+        const int key = at<int>(at<uint8_t*>(head, 0xc4), 0x10);
+        const int r = input_dispatch(at<int>(head, 0xc8), 0x21, 0, 0);
+        if (!trace_point_move_4a0350(global_5b7f14_get(), r, head + 0x20, key, pb, pc)) {
+            pc[0] = pb[0] + at<float>(units[0], 0x20);
+            pc[1] = pb[1] + at<float>(units[0], 0x24);
+            pc[2] = pb[2] + at<float>(units[0], 0x28);
+        }
+        message_deliver(at<int>(units[i], 0xcc), 0, 0x24b, reinterpret_cast<int>(pc), reinterpret_cast<int>(pa));
+    }
+    return 1;
+}
+RE_HOOK(0x492390, formation_apply_492390, "81 ec e4 00 00 00");
+
+// Nachrichten der Symbolliste (Daten in obj+0x2c, +8): 1 anlegen (Liste, Knoten 0x491fa0, Bit 0), 2 alle Einträge entfernen
+// und Knoten freigeben, 6 Eintrag mit +0x20 == a3 lösen (0x494b10), 16 Billboards der Einträge mit Bit 0 zeichnen. Danach
+// immer 0x538140, dessen Ergebnis die Rückgabe ist. Original mit Sprungtabelle 0x4948b0/0x4948c4.
+// FUNCTION: STTA 0x494750
+int __cdecl icon_list_message_494750(uint8_t* obj, int a1, int msg, int a3, int a4) {
+    uint8_t* const d = at<uint8_t*>(at<uint8_t*>(obj, 0x2c), 8);
+    switch (msg) {
+    case 1:
+        fill_bytes_backward_5455a0(d, 0, 0x14);
+        list_init(d + 4);
+        at<void*>(d, 0xc) =
+            node_acquire_491fa0(reinterpret_cast<void*>(global_5b7f1c_get()), reinterpret_cast<int>(obj), nullptr, 0, 1);
+        at<uint32_t>(d, 0x10) |= 1;
+        break;
+    case 2: {
+        void* const list = d + 4;
+        for (void* e = list_first(list); e; e = list_next(list, e)) object_remove_and_timer_delete_494530(e);
+        list_free_all(list);
+        node_release_492030(at<void*>(d, 0xc));
+        break;
+    }
+    case 6:
+        for (void* e = list_first(d + 4); e; e = list_next(d + 4, e)) {
+            if (at<int>(e, 0x20) == a3) {
+                at<int>(e, 0x20) = 0;
+                at<uint32_t>(e, 0x28) &= 0xfffffffd;
+                list_remove_by_key_494b10(at<int>(e, 0x10));
+                break;
+            }
+        }
+        break;
+    case 0x10:
+        if (d[0x10] & 1) {
+            const int g = global_5b7e94_get();
+            for (void* e = list_first(d + 4); e; e = list_next(d + 4, e)) {
+                if (at<uint8_t>(e, 0x28) & 1) icon_billboard_draw_494570(reinterpret_cast<void*>(g), reinterpret_cast<int>(d), e);
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, a3, a4);
+}
+RE_HOOK(0x494750, icon_list_message_494750, "53 8b 4c 24 10 55 56 57");
+
+// Gebäude einer Einheit p erzeugen (bei Bit 1 in +0x10): Modell aus der Namenstabelle 0x58d840 (Typ +0x1c von p[0]) laden,
+// Objekt an +0x28 anlegen (p[1]), Eintrag in p[0]+0x30, Objektbits 6, 9 und 27; bei Bit 5 in +0x10 Werte +0x128..+0x134
+// des Objekts auf 0x4f7feff1 und nach p+0x44, +0x54 = 100, +0x40 = 0. Ohne Objekt Protokoll und Bit 1 löschen.
+// FUNCTION: STTA 0x495500
+void __cdecl feature_unit_create_495500(int* p) {
+    p[1] = 0;
+    if (!(p[4] & 2)) return;
+    const char* const* const names = reinterpret_cast<const char* const*>(0x58d840);
+    int h = 0;
+    file_load_dispatch_wrapper_545d20(names[at<int>(p[0], 0x1c)], display_get(), &h, 0x3f800000);
+    float v[8] = {at<float>(p, 0x28), at<float>(p, 0x2c), at<float>(p, 0x30), 0.0f, 0.0f, 0.0f, 1.0f, 1.0f};
+    p[1] = reinterpret_cast<int>(dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, v, 0));
+    if (!p[1]) {
+        bt_log(str_at(0x56b360), names[at<int>(p[0], 0x1c)]);
+        p[4] &= ~2;
+        return;
+    }
+    uint8_t* const e = static_cast<uint8_t*>(list_take_first_14_497330(reinterpret_cast<void*>(send_122_49ab00())));
+    if (e) {
+        at<int>(e, 8) = p[1];
+        list_push_back(reinterpret_cast<uint8_t*>(p[0]) + 0x30, e);
+    }
+    at<uint32_t>(p[1], 0xc) |= 0x200;
+    at<uint32_t>(p[1], 0xc) |= 0x40;
+    at<uint32_t>(p[1], 0xc) |= 0x8000000;
+    if (p[4] & 0x20) {
+        p[0x15] = 0x42c80000;
+        p[0x10] = 0;
+        for (int off = 0x128; off < 0x138; off += 4) {
+            at<uint32_t>(p[1], off) = 0x4f7feff1;
+            at<uint32_t>(p, off - 0xe4) = at<uint32_t>(p[1], off);
+        }
+    }
+}
+RE_HOOK(0x495500, feature_unit_create_495500, "83 ec 20 56 8b 74 24 28");
+
+// Bauteil einer Einheit p erzeugen (bei Bit 4 in +0x10): Modell aus der Tabelle 0x58e5a0 laden (Protokoll), mit p[2] um z
+// nach -atan2(+0x34, +0x38) gedreht, Objekt an +0x28 nach +0x64 und +0x68, Eintrag vorn in p[0]+0x30, Objektbit 27,
+// Feld 0 auf 0 und bei Erfolg Feldeinträge 0x5405b0 (Funktion 0x53f5d0). Ohne Objekt Protokoll und Bit 1 löschen.
+// FUNCTION: STTA 0x495660
+void __cdecl feature_component_create_495660(int* p) {
+    p[0x19] = 0;
+    p[0x1a] = 0;
+    if (!(p[4] & 0x10)) return;
+    const char* const* const names = reinterpret_cast<const char* const*>(0x58e5a0);
+    int h = 0;
+    file_load_dispatch_wrapper_545d20(names[at<int>(p[0], 0x1c)], display_get(), &h, 0x3f800000);
+    bt_log(str_at(0x56b3e0), names[at<int>(p[0], 0x1c)]);
+    float v[8];
+    v[3] = 0.0f;
+    v[4] = 0.0f;
+    if (p[2]) {
+        const float ang = (fpu_atan2(-at<float>(p, 0x34), at<float>(p, 0x38)) + g_float_55c338) * x7_const_55c308;
+        v[5] = fpu_sin(ang);
+        v[6] = fpu_cos(ang);
+    } else {
+        v[5] = 0.0f;
+        v[6] = 1.0f;
+    }
+    v[7] = 1.0f;
+    v[0] = at<float>(p, 0x28);
+    v[1] = at<float>(p, 0x2c);
+    v[2] = at<float>(p, 0x30);
+    p[0x19] = reinterpret_cast<int>(dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, v, 0));
+    if (!p[0x19]) {
+        bt_log(str_at(0x56b3a0), names[at<int>(p[0], 0x1c)]);
+        p[4] &= ~2;
+        return;
+    }
+    uint8_t* const e = static_cast<uint8_t*>(list_take_first_14_497330(reinterpret_cast<void*>(send_122_49ab00())));
+    if (e) {
+        at<int>(e, 8) = p[0x19];
+        list_push_front(reinterpret_cast<uint8_t*>(p[0]) + 0x30, e);
+    }
+    const int obj = p[0x19];
+    p[0x1a] = obj;
+    at<uint32_t>(obj, 0xc) |= 0x8000000;
+    if (spw_field_set_float_scaled_5402d0(reinterpret_cast<void*>(p[0x19]), 0, 0.0f)) {
+        spw_entries_set_fields_flags_5405b0(reinterpret_cast<void*>(p[0x19]), 0, 0xffffffff, 0x53f5d0, 0, 1, 0x3f800000);
+    }
+}
+RE_HOOK(0x495660, feature_component_create_495660, "83 ec 24 56 8b 74 24 2c");
