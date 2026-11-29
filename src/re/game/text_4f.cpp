@@ -2712,7 +2712,6 @@ auto* const spw_find_trace_by_name_5401a0 = re::orig<uint32_t __cdecl(void*, con
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
 auto* const spw_entries_set_fields_flags_5405b0 =
     re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
-auto* const fn_4fcd20 = re::orig<void __cdecl(void*, void*)>(0x4fcd20);
 
 float& g_volume_plain = re::global<float>(0x5b86d8);
 float& g_volume_flag4 = re::global<float>(0x5b86dc);
@@ -2769,6 +2768,7 @@ int sound_play_slot(int id, int a, int flag, int vol) {
 }  // namespace
 
 int __cdecl fn_4f0590(const char* name);  // Nachbau weiter unten (Paket w15_7)
+void* __cdecl fn_4fcd20(uint8_t* owner, uint8_t* em);  // Nachbau weiter unten (Paket w16_6)
 
 // Gruppen-Ereignis mit Präfix prefix: wenn der Name des Knotens "<prefix>Zone" oder "<prefix>Wall" ist und c gesetzt ist,
 // dann Einheit a markieren, falls ihr Feld +0x14 dem Feld +8 der Antwort auf Nachricht 0x11b entspricht.
@@ -3586,3 +3586,315 @@ void* __cdecl fn_4f2740(int type, int b, int c, const char* name, const int* pos
     return u;
 }
 RE_HOOK(0x4f2740, fn_4f2740, "83 ec 60 55 56 57");
+
+// ---- Paket w16_6
+namespace {
+auto* const options_get = re::orig<uint8_t* __cdecl()>(0x402fd0);
+auto* const list_init = re::orig<int __cdecl(void*)>(0x53bf30);
+auto* const list_free_all = re::orig<int __cdecl(void*)>(0x53bf50);
+auto* const list_take_first = re::orig<void* __cdecl(void*)>(0x53c100);
+auto* const timer_delete = re::orig<int __cdecl(int)>(0x537560);
+auto* const timer_add_537610 = re::orig<int __cdecl(void*, int, int, int)>(0x537610);
+auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, uint32_t, void*, void*)>(0x538140);
+auto* const quat_rotate_vec3_53d050 = re::orig<float* __cdecl(const float*, const float*, float*)>(0x53d050);
+auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
+auto* const matrix_stack_push_mul_53c870 = re::orig<void* __cdecl(void*, const void*)>(0x53c870);
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+auto* const stack64_pop_53c8d0 = re::orig<int __cdecl(void*)>(0x53c8d0);
+const float& g_float_55c93c = re::global<const float>(0x55c93c);
+
+int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+float float_from_bits(uint32_t b) {
+    float f;
+    std::memcpy(&f, &b, sizeof f);
+    return f;
+}
+
+// fpu_cos(a) * m und fpu_sin(a) * m wie im Original: das x87-Ergebnis wird ungerundet multipliziert.
+__declspec(naked) float __cdecl cos_times_4f9f60(float, float) {
+    __asm {
+        push dword ptr [esp + 4]
+        mov eax, 0x53c9d0
+        call eax
+        add esp, 4
+        fmul dword ptr [esp + 8]
+        ret
+    }
+}
+__declspec(naked) float __cdecl sin_times_4f9f60(float, float) {
+    __asm {
+        push dword ptr [esp + 4]
+        mov eax, 0x53c9e0
+        call eax
+        add esp, 4
+        fmul dword ptr [esp + 8]
+        ret
+    }
+}
+
+// Eckpunkt der Zeichenfunktion in Tabelle +0xf0 (7 Wörter): 0, Farbe, x, y, z, u, v
+struct SphereVertex {
+    uint32_t w0;
+    uint32_t color;
+    float x, y, z, u, v;
+};
+using QuadDrawFn = int(__cdecl*)(void*, void*, int, int, int, int, int);
+}  // namespace
+
+// Ellipsoid aus Vierecken zeichnen: Matrix aus Quaternion (obj+0x2c -> +8) +0x8c und Lage +0x80 auf den Stapel mstack,
+// n_rings/2 Ringe ab Breite -1.4907963 (Radius rx * cos, Höhe rz * sin), je n_around Segmente; Texturkoordinate u
+// läuft rückwärts, v aufwärts. Jedes Viereck geht transformiert an die Funktion in (dev+0x74 -> +8) +0xf0. Rückgabe wie
+// EAX: Ergebnis von stack64_pop_53c8d0.
+// FUNCTION: STTA 0x4f9f60
+int __cdecl sphere_quads_draw_4f9f60(uint8_t* dev, void* mstack, uint8_t* obj, int, int, int, float rx, float rz,
+                                     uint32_t n_around, uint32_t n_rings, int a10, uint32_t color) {
+    const float s8 = g_float_one / static_cast<float>(n_around);
+    const uint32_t half = n_rings >> 1;
+    uint8_t* const table = at<uint8_t*>(at<void*>(dev, 0x74), 8);
+    const float s9 = g_float_one / static_cast<float>(half);
+    const float d8 = s8 * g_float_55c47c;
+    const float d9 = s9 * g_float_55c93c;
+    float m[16];
+    quat_to_matrix4_53cb90(m, reinterpret_cast<const float*>(at<uint8_t*>(at<void*>(obj, 0x2c), 8) + 0x8c));
+    uint8_t* const o = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
+    m[12] = at<float>(o, 0x80);
+    m[13] = at<float>(o, 0x84);
+    m[14] = at<float>(o, 0x88);
+    matrix_stack_push_mul_53c870(mstack, m);
+    SphereVertex vtx[4];
+    for (SphereVertex& p : vtx) {
+        p.color = color;
+        p.w0 = 0;
+    }
+    // Das Original hat Platz für 101 Einträge je Tabelle.
+    float ring_r[256], ring_z[256], seg_c[256], seg_s[256];
+    float ang = float_from_bits(0xbfbed26a);  // -1.4907963
+    for (uint32_t i = 0; i < half + 1; ++i) {
+        ring_r[i] = cos_times_4f9f60(ang, rx);
+        ring_z[i] = sin_times_4f9f60(ang, rz);
+        ang = ang + d9;
+    }
+    ang = 0.0f;
+    uint32_t i = 0;
+    do {
+        seg_c[i] = fpu_cos(ang);
+        seg_s[i] = fpu_sin(ang);
+        ang = ang + d8;
+        ++i;
+    } while (i <= n_around);
+    float v = 0.0f;
+    for (uint32_t j = 0; j < half; ++j) {
+        const float r0 = ring_r[j];
+        const float z0 = ring_z[j];
+        const float r1 = ring_r[j + 1];
+        const float z1 = ring_z[j + 1];
+        float u = 0.0f;
+        if (n_around != 0) {
+            const float v1 = v + s9;
+            for (uint32_t k = 0; k < n_around; ++k) {
+                const float c0 = seg_c[k];
+                const float s0 = seg_s[k];
+                const float c1 = seg_c[k + 1];
+                const float s1 = seg_s[k + 1];
+                vtx[0].z = z0;
+                vtx[3].z = z1;
+                vtx[2].z = z1;
+                vtx[1].z = z0;
+                vtx[0].v = v;
+                vtx[1].v = v;
+                vtx[2].v = v1;
+                vtx[3].v = v1;
+                vtx[0].x = c0 * r0;
+                vtx[0].y = s0 * r0;
+                vtx[3].x = c0 * r1;
+                vtx[3].y = s0 * r1;
+                vtx[1].x = c1 * r0;
+                vtx[1].y = s1 * r0;
+                vtx[2].x = c1 * r1;
+                vtx[2].y = s1 * r1;
+                const float u_next = u + s8;
+                vtx[0].u = g_float_one - u;
+                vtx[1].u = g_float_one - u_next;
+                vtx[2].u = vtx[1].u;
+                vtx[3].u = vtx[0].u;
+                for (SphereVertex& p : vtx)
+                    vec3_transform(static_cast<const float*>(stack_top_53c8f0(mstack)), &p.x, &p.x);
+                at<QuadDrawFn>(table, 0xf0)(dev, vtx, 4, 1, a10, 0, -1);
+                u = u_next;
+            }
+        }
+        v = v + s9;
+    }
+    return stack64_pop_53c8d0(mstack);
+}
+RE_HOOK(0x4f9f60, sphere_quads_draw_4f9f60, "81 ec 4c 07 00 00 53 55");
+
+// Nachrichtenempfänger der Partikel-Emitter (Zustand st = (obj+0x2c) -> +8: Liste +0 aktiv, +8 frei, +0x10 Partikel frei,
+// Timer +0x18, Faktor +0x1c). 1 legt an, 2 räumt ab, 8 setzt den Faktor nach Detailstufe (options+0x18: 0.3, 0.6, 1)
+// und ruft für jeden Emitter 0x4fcb10 und 0x4fcc00; 0x1c13 legt einen Emitter (0x94 Byte) aus der Vorlage p4 an und gibt
+// ihn zurück; 0x1c14 gibt Emitter p4 frei; 0x1c15 gibt alle mit Flag 0x400 frei; 0x1c16 setzt die Lage p4+0x14 = p5.
+// Sonst weiter an 0x538140, Rückgabe dessen Ergebnis.
+// FUNCTION: STTA 0x4fc750
+int __cdecl emitter_mgr_on_message_4fc750(uint8_t* obj, int a1, uint32_t msg, uint8_t* p4, uint8_t* p5) {
+    uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
+    if (msg > 0x1c13) {
+        if (msg == 0x1c14) {
+            if (p4) {
+                for (uint8_t* n = list_first(p4 + 8); n; n = list_first(p4 + 8))
+                    node_move_to_list_10_4fcac0(st, to_i32(p4), n, to_i32(p5));
+                list_remove(p4);
+                list_push_front(st + 8, p4);
+            }
+        } else if (msg == 0x1c15) {
+            uint8_t* prev = nullptr;
+            uint8_t* n = list_first(st);
+            while (n) {
+                if (at<uint32_t>(n, 0x10) & 0x400) {
+                    input_dispatch(to_i32(obj), 0x1c14, to_i32(n), 1);
+                    n = prev ? list_next(st, prev) : list_first(st);
+                } else {
+                    prev = n;
+                    n = list_next(st, n);
+                }
+            }
+        } else if (msg == 0x1c16) {
+            at(p4, 0x14) = at(p5, 0);
+            at(p4, 0x18) = at(p5, 4);
+            at(p4, 0x1c) = at(p5, 8);
+        }
+    } else if (msg == 0x1c13) {
+        if (!p4) return 0;
+        uint8_t* e = static_cast<uint8_t*>(list_take_first(st + 8));
+        if (!e) {
+            e = static_cast<uint8_t*>(
+                heap_alloc(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(g_main_heap)), 0x94));
+            if (!e) return 0;
+        }
+        list_push_back(st, e);
+        for (int k = 0; k < 0x4c; k += 4) at(e, 0x10 + k) = at(p4, k);
+        for (int k = 0x4c; k < 0x70; k += 4) at(e, 0x14 + k) = at(p4, k);
+        at(e, 0x88) = at(p4, 0x70);
+        at(e, 0x5c) = 0;
+        at<uint32_t>(e, 0x84) = 0x3f800000;
+        at<uint8_t*>(e, 0x90) = st;
+        at(e, 0x8c) = 0;
+        list_init(e + 8);
+        return to_i32(e);
+    } else if (msg == 1) {
+        list_init(st);
+        list_init(st + 8);
+        list_init(st + 0x10);
+        at<uint32_t>(st, 0x1c) = 0x3f800000;
+        at(st, 0x18) = timer_add_537610(obj, 1, 0, 1);
+    } else if (msg == 2) {
+        for (uint8_t* n = list_first(st); n; n = list_first(st)) input_dispatch(to_i32(obj), 0x1c14, to_i32(n), 1);
+        list_free_all(st + 8);
+        list_free_all(st + 0x10);
+        if (at(st, 0x18) != 0) {
+            timer_delete(at(st, 0x18));
+            at(st, 0x18) = 0;
+        }
+    } else if (msg == 8) {
+        const int level = at(options_get(), 0x18);
+        if (level == 0)
+            at<uint32_t>(st, 0x1c) = 0x3e99999a;
+        else if (level == 1)
+            at<uint32_t>(st, 0x1c) = 0x3f19999a;
+        else if (level == 2)
+            at<uint32_t>(st, 0x1c) = 0x3f800000;
+        for (uint8_t* n = list_first(st); n; n = list_next(st, n)) {
+            sound_distance_factor_4fcb10(to_i32(st), n);
+            emitter_tick_4fcc00(st, n);
+        }
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, p4, p5);
+}
+RE_HOOK(0x4fc750, emitter_mgr_on_message_4fc750, "53 8b 5c 24 08 55 8b 6c 24 14");
+
+// Ein Partikel für Emitter em anlegen (Knoten 0x24 Byte aus owner+0x10 oder dem Heap, hinten an em+8): Lage em+0x14
+// (Flag 0x4000: zufällig zwischen +0x14 und +0x20), Werte +0x44 mit Streuung +0x48 und +0x4c, Eintrag über 0x538f00
+// (Lage plus Einheitsquaternion), Geschwindigkeit em+0x2c um zufällige Winkel (Streuung +0x38) gedreht und mit +0x3c
+// (Streuung +0x40) skaliert, bei Flag 0x20 Feld +0x20 zufällig zwischen +0x78 und +0x7c; Rückruf 0x4fd080. Ohne Eintrag
+// geht der Knoten über 0x4fcac0 zurück. Rückgabe wie EAX.
+// FUNCTION: STTA 0x4fcd20
+void* __cdecl fn_4fcd20(uint8_t* owner, uint8_t* em) {
+    uint8_t* p = static_cast<uint8_t*>(list_take_first(owner + 0x10));
+    if (!p) {
+        p = static_cast<uint8_t*>(heap_alloc(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(g_main_heap)), 0x24));
+        if (!p) return nullptr;
+    }
+    list_push_back(em + 8, p);
+    float xf[7] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};  // Lage, Quaternion (0, 0, 0, 1)
+    if (at<uint32_t>(em, 0x10) & 0x4000) {
+        const float t = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+        xf[0] = (at<float>(em, 0x20) - at<float>(em, 0x14)) * t + at<float>(em, 0x14);
+        xf[1] = (at<float>(em, 0x24) - at<float>(em, 0x18)) * t + at<float>(em, 0x18);
+        xf[2] = (at<float>(em, 0x28) - at<float>(em, 0x1c)) * t + at<float>(em, 0x1c);
+    } else {
+        xf[0] = at<float>(em, 0x14);
+        xf[1] = at<float>(em, 0x18);
+        xf[2] = at<float>(em, 0x1c);
+    }
+    float a = at<float>(em, 0x44);
+    float b = a;
+    if (at<float>(em, 0x48) > g_volume_min) {
+        const float t = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+        a = ((t + t) - g_float_one) * at<float>(em, 0x48) + a;
+    }
+    if (at<float>(em, 0x4c) > g_volume_min) {
+        if (at<uint32_t>(em, 0x10) & 0x100) {
+            const float t = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+            b = ((t + t) - g_float_one) * at<float>(em, 0x4c) + b;
+        } else {
+            b = a;
+        }
+    }
+    const uint32_t flags = (at<uint32_t>(em, 0x10) & 0x200) ? 0xac8u : 0x100ac8u;
+    void* const entry = list_d0_add_entry_538f00(global_5b7f14_get(), at(em, 0x50), reinterpret_cast<const int*>(xf),
+                                                 float_bits(a), float_bits(b), 0x3f800000, nullptr, flags);
+    at<void*>(p, 8) = entry;
+    if (!entry) return reinterpret_cast<void*>(static_cast<intptr_t>(node_move_to_list_10_4fcac0(owner, to_i32(em), p, 0)));
+    at<uint8_t*>(p, 0x18) = em;
+    at(p, 0x1c) = 0;
+    float* const vel = reinterpret_cast<float*>(p + 0xc);
+    if (at<float>(em, 0x38) > g_volume_min) {
+        const float t1 = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+        const float r1 = ((t1 + t1) - g_float_one) * (at<float>(em, 0x38) * g_float_55c338);
+        const float t2 = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+        const float r2 = ((t2 + t2) - g_float_one) * (at<float>(em, 0x38) * g_float_55c338);
+        const float a1 = r1 * x7_const_55c308;
+        float qa[4];
+        qa[0] = fpu_sin(a1);
+        qa[1] = 0.0f;
+        qa[2] = 0.0f;
+        qa[3] = fpu_cos(a1);
+        const float a2 = r2 * x7_const_55c308;
+        float qb[4];
+        qb[0] = 0.0f;
+        qb[1] = fpu_sin(a2);
+        qb[2] = 0.0f;
+        qb[3] = fpu_cos(a2);
+        float q[4];
+        quat_mul_53cef0(qa, qb, q);
+        quat_rotate_vec3_53d050(q, reinterpret_cast<const float*>(em + 0x2c), vel);
+    } else {
+        at(p, 0xc) = at(em, 0x2c);
+        at(p, 0x10) = at(em, 0x30);
+        at(p, 0x14) = at(em, 0x34);
+    }
+    float s = at<float>(em, 0x3c);
+    if (at<float>(em, 0x40) > g_volume_min) {
+        const float t = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+        s = ((t + t) - g_float_one) * at<float>(em, 0x40) + s;
+    }
+    vel[0] = s * vel[0];
+    vel[1] = s * vel[1];
+    vel[2] = s * vel[2];
+    if (at<uint8_t>(em, 0x10) & 0x20) {
+        const float t = static_cast<float>(crt_rand_54e0bf()) * g_float_55c4ac;
+        at<float>(p, 0x20) = (at<float>(em, 0x7c) - at<float>(em, 0x78)) * t + at<float>(em, 0x78);
+    }
+    return fields58_5c_set_538ee0(at<void*>(p, 8), 0x4fd080, to_i32(p));
+}
+RE_HOOK(0x4fcd20, fn_4fcd20, "83 ec 50 53 8b 5c 24 58 56 57");

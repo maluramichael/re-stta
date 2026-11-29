@@ -1729,3 +1729,51 @@ int __cdecl effect_fade_update_52f030(void* p1, uint8_t* p2) {
     return r;
 }
 RE_HOOK(0x52f030, effect_fade_update_52f030, "55 56 8b 74 24 10 e8 c5 4e 00 00");
+
+// ---- Welle 16, Paket 7
+
+namespace {
+auto* const list58_call_53a780_53b030 = re::orig<int __cdecl(void*, void*, float, float, uint32_t)>(0x53b030);
+auto* const input_dispatch_833_all_4054b0 = re::orig<int __cdecl(void*, void*, void*)>(0x4054b0);
+auto* const string_draw_minus_scaled_width_shadow_5387f0 =
+    re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x5387f0);
+}  // namespace
+
+// Tonseite der Optionen: Tabelle 0x560990 senden (0x52c2a0), Hintergrund (0x53b030, Versatz a3+8 +0x1c/+0x20) und
+// Eingabeelemente zeichnen, dann mit Schatten (Größe 1.5, Farbe 0xffcfe1ff) die Texte 0x1ed, 0x1ef, 0x1ee an den Rechtecken
+// 1, 2, 3 der Liste und mittig an den Rechtecken 10 bis 15 "SFX Volume", "Music Volume", "Dialogue Volume" mit den Werten
+// der Optionen +0x2c, +0x30, +0x34 (0x528680). Gibt 1 zurück.
+// FUNCTION: STTA 0x52bf70
+int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
+    uint8_t* const s = at<uint8_t*>(a3, 8);
+    uint8_t* const g = reinterpret_cast<uint8_t*>(global_5b7ff8_get());
+    send_35fff_table560990_0_52c2a0(view, a2);
+    const int list = at(at<uint8_t*>(g, 0xc), 0);
+    list58_call_53a780_53b030(view, reinterpret_cast<void*>(list), at<float>(s, 0x1c), at<float>(s, 0x20), 0x40000000);
+    input_dispatch_833_all_4054b0(view, at<void*>(at<uint8_t*>(g, 0x10), 0), reinterpret_cast<void*>(-1));
+    static const int labels[3][2] = {{1, 0x1ed}, {2, 0x1ef}, {3, 0x1ee}};
+    for (const auto& l : labels) {
+        uint8_t* const e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(list, 0, l[0]));
+        const float y = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
+        const float x = x87_int_add_52(at(e, 0xc), at<float>(s, 0x1c));
+        string_draw_with_shadow_538780(view, reinterpret_cast<int*>(global_5b1910_get()), locale_get_string(l[1]), x, y, 1.5f,
+                                       0xffcfe1ff);
+    }
+    static const uint32_t names[3] = {0x58ceb0, 0x58cea0, 0x58ce90};
+    for (int i = 0; i < 3; ++i) {
+        uint8_t* e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(list, 0, 10 + 2 * i));
+        float y = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
+        float x = x87_int_add_52(at(e, 0x14) / 2 + at(e, 0xc), at<float>(s, 0x1c));
+        string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()),
+                                                     reinterpret_cast<const char*>(static_cast<uintptr_t>(names[i])), x, y,
+                                                     1.5f, 0xffcfe1ff);
+        e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(list, 0, 11 + 2 * i));
+        y = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
+        x = x87_int_add_52(at(e, 0x14) / 2 + at(e, 0xc), at<float>(s, 0x1c));
+        const char* const value = format_scaled_int_528680(at<float>(options_get(), 0x2c + 4 * i));
+        string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()), value, x, y, 1.5f,
+                                                     0xffcfe1ff);
+    }
+    return 1;
+}
+RE_HOOK(0x52bf70, options_sound_draw_52bf70, "53 55 56 57 8b 7c 24 1c");

@@ -468,3 +468,181 @@ int __cdecl c2m6_ss3_on_message_501bc0(void* a0, int a1, uint32_t code, int a3, 
     return message_on_2_release_notify_538140(a0, a1, code, a3, a4);
 }
 RE_HOOK(0x501bc0, c2m6_ss3_on_message_501bc0, "53 8b 5c 24 10 55 56 8b 6c 24 1c 57");
+
+// ---- Paket w16_6
+namespace {
+auto* const obj_inner_get_14_18_51cb40 = re::orig<int __cdecl(void*, int*, int*)>(0x51cb40);
+auto* const table_entry_by_name_51bb70 = re::orig<char* __cdecl(uint8_t*, const char*)>(0x51bb70);
+auto* const send_11a_49ad60 = re::orig<uint8_t* __cdecl(int)>(0x49ad60);
+auto* const global_5b7ec8_get = re::orig<int __cdecl()>(0x4edae0);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+auto* const state_name_index_427880 = re::orig<int __cdecl(const char*)>(0x427880);
+auto* const anim_name_index_427990 = re::orig<int __cdecl(const char*)>(0x427990);
+int& g_c1m5_ss2_obj_5bb154 = re::global<int>(0x5bb154);
+int& g_c2m5_ss4_obj_5bb164 = re::global<int>(0x5bb164);
+int& g_c2m5_ss6b_obj_5bb170 = re::global<int>(0x5bb170);
+
+const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+
+// Einheit u (Ergebnis von 0x49ad60) an den Tabelleneintrag ent hängen: Meldung 0x13 an u+0xc8 mit Ziel (st+0xc)+0x44,
+// ent+0x40 Bits 0..2 = 4, ent+0x90 = u.
+void unit_attach(uint8_t* st, char* ent, uint8_t* u) {
+    input_dispatch(at(u, 0xc8), 0x13, at(st, 0xc) + 0x44, 0);
+    at<uint8_t*>(ent, 0x90) = u;
+    at<uint32_t>(ent, 0x40) = (at<uint32_t>(ent, 0x40) & ~3u) | 4;
+}
+void unit_detach(char* ent) {
+    at<uint32_t>(ent, 0x40) &= ~4u;
+    at(ent, 0x90) = 0;
+}
+void log_unit_pos(uint32_t fmt, uint8_t* u) {
+    bt_log(str(fmt), static_cast<double>(at<float>(u, 0x20)), static_cast<double>(at<float>(u, 0x24)),
+           static_cast<double>(at<float>(u, 0x28)));
+}
+
+// STSS_MESS_SETUNITMODE (Art 0 in a4+0xc): Text a4+0x18 "Zustand Animation" an die Einheit (a3+0x90) melden (0x27e).
+void set_unit_mode(int a3, const int* a4) {
+    char state[64], anim[64];
+    if (crt_sscanf_54d6d9(reinterpret_cast<const char*>(a4[6]), str(0x56c64c), state, anim) == 2) {
+        const int s = state_name_index_427880(state);
+        const int an = anim_name_index_427990(anim);
+        if (s >= 0 && an >= 0) input_dispatch(at(at<void*>(reinterpret_cast<void*>(a3), 0x90), 0xcc), 0x27e, s, an);
+    }
+}
+
+// Gemeinsamer Rumpf der Skripte mit zwei Einheiten (0x507640, 0x507f00).
+struct TwoUnitScript {
+    int* obj_global;
+    uint32_t table;      // Tabelle für 0x51ca70
+    int table_count;
+    uint32_t killed;     // Logzeile bei 2
+    uint32_t name1, fmt1, name2, fmt2;
+    uint32_t mode_log;   // Logzeile bei Art 1
+    int kind2_msg;       // Meldung an 0x4edae0 bei Art 2, 0 = keine
+};
+int two_unit_script(const TwoUnitScript& s, uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
+    uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
+    if (msg > 0xc13) {
+        if (msg == 0xc14) {
+            const int kind = a4[3];
+            if (kind == 0) {
+                set_unit_mode(a3, a4);
+                bt_log(str(0x587940));
+            } else if (kind == 1) {
+                char mode[64];
+                if (crt_sscanf_54d6d9(reinterpret_cast<const char*>(a4[6]), str(0x56477c), mode) == 1) {
+                    void* const u = at<void*>(reinterpret_cast<void*>(a3), 0x90);
+                    if (u) {
+                        const int target = at(u, 0xcc);
+                        if (target) input_dispatch(target, 0x1c13, to_i32(mode), 0);
+                    }
+                }
+                bt_log(str(s.mode_log));
+            } else if (kind == 2 && s.kind2_msg != 0) {
+                input_dispatch(global_5b7ec8_get(), s.kind2_msg, 0, 0);
+            }
+            bt_log(str(0x5872a0), a4[6]);
+        }
+    } else if (msg == 0xc13) {
+        input_dispatch(at(at<void*>(st, 0x10), 0xcc), 0x27f, 0, 0);
+        unit_detach(table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(s.name1)));
+        unit_detach(table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(s.name2)));
+        message_queue_add_norc_5381f0(to_i32(obj), 2, 0, 0);
+    } else if (msg == 1) {
+        *s.obj_global = to_i32(obj);
+        at(st, 8) = a3;
+        at(st, 0xc) = a4[0];
+        entries_resolve_type8_pairs_51ca70(a3, s.table, s.table_count);
+        int u1 = 0, u2 = 0;
+        obj_inner_get_14_18_51cb40(at<void*>(obj, 0x14), &u1, &u2);
+        char* ent = table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(s.name1));
+        at<uint8_t*>(st, 0x10) = send_11a_49ad60(u1);
+        unit_attach(st, ent, at<uint8_t*>(st, 0x10));
+        log_unit_pos(s.fmt1, at<uint8_t*>(st, 0x10));
+        ent = table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(s.name2));
+        at<uint8_t*>(st, 0x14) = send_11a_49ad60(u2);
+        unit_attach(st, ent, at<uint8_t*>(st, 0x14));
+        log_unit_pos(s.fmt2, at<uint8_t*>(st, 0x14));
+    } else if (msg == 2) {
+        *s.obj_global = 0;
+        bt_log(str(s.killed));
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, a3, to_i32(a4));
+}
+}  // namespace
+
+// Nachrichtenempfänger C1M5SS2 (Zustand st = (obj+0x2c) -> +8): 1 merkt das Objekt in 0x5bb154, löst die Tabelle 0x587f30
+// auf und setzt die drei Pioniere Eng01..Eng03 (st+0x10..+0x18) und die Kapseltür (st+0x1c); 2 löscht 0x5bb154; 0xc13
+// meldet 0x27f an die Pioniere, löst sie von den Einträgen und reiht Nachricht 2 ein; 0xc14 (Art a4+0xc): 0 Einheitenmodus
+// setzen, 1 Tür öffnen (0x23b), 2 Meldung 0x93a. Danach weiter an 0x538140, Rückgabe dessen Ergebnis.
+// FUNCTION: STTA 0x502480
+int __cdecl c1m5_ss2_on_message_502480(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
+    uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
+    if (msg > 0xc13) {
+        if (msg == 0xc14) {
+            const int kind = a4[3];
+            if (kind == 0) {
+                set_unit_mode(a3, a4);
+                bt_log(str(0x587f70), at(at<void*>(reinterpret_cast<void*>(a3), 0x90), 0x10));
+            } else if (kind == 1) {
+                uint8_t* const door = at<uint8_t*>(st, 0x1c);
+                if (door) input_dispatch(at(door, 0xcc), 0x23b, 1, 0);
+            } else if (kind == 2) {
+                input_dispatch(global_5b7ec8_get(), 0x93a, 0, 0);
+            }
+            bt_log(str(0x5872a0), a4[6]);
+        }
+    } else if (msg == 0xc13) {
+        for (int k = 0; k < 3; ++k) input_dispatch(at(at<void*>(st, 0x10 + k * 4), 0xcc), 0x27f, 0, 0);
+        unit_detach(table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(0x56ee70)));
+        unit_detach(table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(0x56ee68)));
+        unit_detach(table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(0x56ee60)));
+        message_queue_add_norc_5381f0(to_i32(obj), 2, 0, 0);
+    } else if (msg == 1) {
+        g_c1m5_ss2_obj_5bb154 = to_i32(obj);
+        at(st, 8) = a3;
+        at(st, 0xc) = a4[0];
+        entries_resolve_type8_pairs_51ca70(a3, 0x587f30, 3);
+        int units = 0, door = 0;
+        obj_inner_get_14_18_51cb40(at<void*>(obj, 0x14), &units, &door);
+        const int* const ids = reinterpret_cast<const int*>(units);
+        static const uint32_t names[3] = {0x56ee70, 0x56ee68, 0x56ee60};
+        static const uint32_t fmts[3] = {0x588018, 0x587fe8, 0x587fb8};
+        for (int k = 0; k < 3; ++k) {
+            char* const ent = table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(names[k]));
+            uint8_t* const u = send_11a_49ad60(ids[k]);
+            at<uint8_t*>(st, 0x10 + k * 4) = u;
+            unit_attach(st, ent, u);
+            log_unit_pos(fmts[k], u);
+        }
+        uint8_t* const d = send_11a_49ad60(door);
+        at<uint8_t*>(st, 0x1c) = d;
+        log_unit_pos(0x587f8c, d);
+    } else if (msg == 2) {
+        g_c1m5_ss2_obj_5bb154 = 0;
+        bt_log(str(0x588048));
+    }
+    return message_on_2_release_notify_538140(obj, a1, msg, a3, to_i32(a4));
+}
+RE_HOOK(0x502480, c1m5_ss2_on_message_502480, "55 8b ec 83 e4 f8 83 ec 5c 53 56 57");
+
+// Nachrichtenempfänger C2M5SS4: wie 0x502480 mit zwei Einheiten Bishop und ColShimdt (Tabelle 0x588c20, 3 Einträge,
+// Objekt in 0x5bb164); Art 1 setzt den Modus (STSS_MESS_SETSCHMIDTMODE, Meldung 0x1c13), Art 2 meldet 0x941.
+// FUNCTION: STTA 0x507640
+int __cdecl c2m5_ss4_on_message_507640(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
+    const TwoUnitScript s = {&g_c2m5_ss4_obj_5bb164, 0x588c20, 3, 0x588ccc, 0x571948, 0x588ca4,
+                             0x588b98, 0x588c78, 0x588c5c, 0x941};
+    return two_unit_script(s, obj, a1, msg, a3, a4);
+}
+RE_HOOK(0x507640, c2m5_ss4_on_message_507640, "55 8b ec 83 e4 f8 83 ec 5c 53");
+
+// Nachrichtenempfänger C2M5SS6B: Bishop und CondemendTrooper (Tabelle 0x588d80, 2 Einträge, Objekt in 0x5bb170); Art 1
+// setzt den Modus (STSS_MESS_SETVOLUNTEERMODE), Art 2 gibt es hier nicht.
+// FUNCTION: STTA 0x507f00
+int __cdecl c2m5_ss6b_on_message_507f00(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
+    const TwoUnitScript s = {&g_c2m5_ss6b_obj_5bb170, 0x588d80, 2, 0x588e08, 0x571948, 0x588ddc,
+                             0x588dc8, 0x588d9c, 0x588934, 0};
+    return two_unit_script(s, obj, a1, msg, a3, a4);
+}
+RE_HOOK(0x507f00, c2m5_ss6b_on_message_507f00, "55 8b ec 83 e4 f8 83 ec 5c 53");

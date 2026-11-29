@@ -61,6 +61,7 @@ global_56078c_get 0x00403020 f
 global_56078c_exchange 0x00403030 f
 options_apply_56078c_403040 0x00403040 f
 terrain_lod_set_403070 0x00403070 f
+tables_register_all_403110 0x00403110 f
 file_length 0x00403410 f
 checksum_bytes 0x00403450 f
 file_append_checksum 0x00403470 f
@@ -109,7 +110,7 @@ list_node_create_404cd0 0x00404cd0 f
 list_subnode_create_404d60 0x00404d60 f
 node_delete_404de0 0x00404de0 f
 list_find_name_404e00 0x00404e00 f
-fn_404e50 0x00404e50 f
+b2d_ini_load_404e50 0x00404e50 f
 name_table_lookup_4051e0 0x004051e0 f
 child_nodes_create_405230 0x00405230 f
 list_node_new_4053b0 0x004053b0 f
@@ -152,7 +153,8 @@ state1_forward_409500_408620 0x00408620 f
 lights_state_set_408650 0x00408650 f
 obj_release_nodes_408730 0x00408730 f
 lights_setup_408ea0 0x00408ea0 f
-fn_409500 0x00409500 f
+light_cone_quad_create_409140 0x00409140 f
+lights_place_409500 0x00409500 f
 fields_clear_409830 0x00409830 f
 obj_free_table_409850 0x00409850 f
 obj_init_from_desc_4098c0 0x004098c0 f
@@ -189,6 +191,7 @@ id_node_not_flagged_41fbd0 0x0041fbd0 f
 field3c_in_10_14 0x0041fc40 f
 field3c_in_10_12 0x0041fc60 f
 entity_create_7b_41fc80 0x0041fc80 f
+unit_order_step_41fce0 0x0041fce0 f
 id_names_lookup_420050 0x00420050 f
 bone_list_lookup_420160 0x00420160 f
 timer_wrap_420920 0x00420920 f
@@ -205,6 +208,7 @@ near_check_423090 0x00423090 f
 dist2_less_4230e0 0x004230e0 f
 ramp_value_80_423120 0x00423120 f
 ramp_value_84_4231c0 0x004231c0 f
+target_find_nearest_423260 0x00423260 f
 range_flag_update_4235f0 0x004235f0 f
 field1c_not_10_1b 0x00423720 f
 object_near_and_aligned_423740 0x00423740 f
@@ -221,6 +225,8 @@ kind_class_423db0 0x00423db0 f
 locator_pos_dir_get_423de0 0x00423de0 f
 turn_toward_point_423eb0 0x00423eb0 f
 turn_step_vec_4240b0 0x004240b0 f
+cmd_target_step_4241d0 0x004241d0 f
+turn_to_target_send_23b_424590 0x00424590 f
 move_to_point_step_424940 0x00424940 f
 move_dir_set_424bf0 0x00424bf0 f
 table_entry_read_424cd0 0x00424cd0 f
@@ -232,14 +238,17 @@ display_call_e4_426e30 0x00426e30 f
 arc_path_blocked_426e80 0x00426e80 f
 motion_update_427010 0x00427010 f
 locator_pos_get_427130 0x00427130 f
+anim_quad_draw_427180 0x00427180 f
 screen_quad_draw_427540 0x00427540 f
 draw_dir_line_427740 0x00427740 f
 draw_dir_line_4277e0 0x004277e0 f
 state_name_index_427880 0x00427880 f
 anim_name_index_427990 0x00427990 f
 follow_target_4296c0 0x004296c0 f
+unit_ai_init_4299a0 0x004299a0 f
 debug_num_attackers_429d00 0x00429d00 f
 cmd_allowed_for_type_429d40 0x00429d40 f
+dispatch_by_mode64_429e90 0x00429e90 f
 near_check_42a1b0 0x0042a1b0 f
 list3_add_42a200 0x0042a200 f
 target_list_prune_42a290 0x0042a290 f
@@ -253,6 +262,7 @@ ramp_clamp_42b290 0x0042b290 f
 float_decay_42b310 0x0042b310 f
 scale_by_mode_42b370 0x0042b370 f
 select_entry_c8_42b3a0 0x0042b3a0 f
+dispatch_248_entries_42b3f0 0x0042b3f0 f
 scan_list_d0_42b7c0 0x0042b7c0 f
 select_best_entry_42b8b0 0x0042b8b0 f
 input_dispatch_13b_42b9b0 0x0042b9b0 f
@@ -357,6 +367,7 @@ ambush_zone_send_335_431d30 0x00431d30 f
 fn_433260 0x00433260 f
 slots_foreach_4336d0 0x004336d0 f
 state_reset_433750 0x00433750 f
+unit_tick_433970 0x00433970 f
 toggle_state_1c_433c90 0x00433c90 f
 field_c_20_clear_433ce0 0x00433ce0 f
 state_toggle_f8_433d10 0x00433d10 f
@@ -367,6 +378,7 @@ random_pick_1_2_5_6_433eb0 0x00433eb0 f
 state_24_random_advance_433ee0 0x00433ee0 f
 release_target_effects_433f10 0x00433f10 f
 candidate_offer_433fc0 0x00433fc0 f
+orient_and_glow_4340e0 0x004340e0 f
 state_name_index_434410 0x00434410 f
 node_init_434540 0x00434540 f
 reset_state_4345f0 0x004345f0 f
@@ -384,6 +396,7 @@ dispatch_by_10c_434d30 0x00434d30 f
 spray_from_target_434d60 0x00434d60 f
 chase_target_434f10 0x00434f10 f
 pick_target_435180 0x00435180 f
+fn_435240 0x00435240 f
 pursue_done_435770 0x00435770 f
 set_state_1_stop_435810 0x00435810 f
 fn_435830 0x00435830 f
@@ -394,6 +407,7 @@ approach_target_435c10 0x00435c10 f
 face_entity_435cc0 0x00435cc0 f
 approach_or_wander_435e00 0x00435e00 f
 leap_forward_436080 0x00436080 f
+target_state_step_4361e0 0x004361e0 f
 count_bucket_4364e0 0x004364e0 f
 fn_436590 0x00436590 f
 classify_436780 0x00436780 f
@@ -469,6 +483,7 @@ dispatch_123_cmp_43b3c0 0x0043b3c0 f
 timer_slot_sync_43b400 0x0043b400 f
 check_32c_43b450 0x0043b450 f
 fade_step_43b4c0 0x0043b4c0 f
+cleanup_spawn_effects_43b540 0x0043b540 f
 query_541970_ctx2_43b920 0x0043b920 f
 bughole_text_parse_43b990 0x0043b990 f
 fn_43bae0 0x0043bae0 f
@@ -582,7 +597,9 @@ list_defaults_init_446930 0x00446930 f
 vectors_copy_446b80 0x00446b80 f
 fn_447cb0 0x00447cb0 f
 lists_init_448bd0 0x00448bd0 f
+plasma_explode_4496f0 0x004496f0 f
 query_pow_cb_449a20_4499e0 0x004499e0 f
+spawn_part_1c13_449a30 0x00449a30 f
 query_pow_cb_43b970_449d20 0x00449d20 f
 list_d0_add_from_541a60_449d70 0x00449d70 f
 fn_449e10 0x00449e10 f
@@ -591,6 +608,7 @@ fn_44b1d0 0x0044b1d0 f
 neighbor_contacts_44c5c0 0x0044c5c0 f
 fn_44c730 0x0044c730 f
 list_defaults_init_44d890 0x0044d890 f
+orient_quat_update_44ec70 0x0044ec70 f
 tanker_explode_44ef90 0x0044ef90 f
 query_pow_cb_449a20_44f230 0x0044f230 f
 fn_44f270 0x0044f270 f
@@ -620,9 +638,11 @@ debug_lines_453c30 0x00453c30 f
 grid_visit_cb_453d90_453d50 0x00453d50 f
 table_entry_ea_455450 0x00455450 f
 copy_vec3_to_14_4554b0 0x004554b0 f
+spawn_effect_1313_4554e0 0x004554e0 f
 dist_inv_set_455ae0 0x00455ae0 f
 launch_init_4561e0 0x004561e0 f
 nearby_objects_notify_456290 0x00456290 f
+draw_beam_quad_4563c0 0x004563c0 f
 polygon_hit_dispatch_457790 0x00457790 f
 pow_slots_alloc_458780 0x00458780 f
 pow_slot_set_first_free_4587e0 0x004587e0 f
@@ -663,7 +683,10 @@ nearest_target_register_45c620 0x0045c620 f
 nearest_unit_cb_45c700 0x0045c700 f
 line_subdivide_45c7b0 0x0045c7b0 f
 target_state_reset_45ca00 0x0045ca00 f
+draw_beam_quad_45ca70 0x0045ca70 f
 table_entry_a3_45ede0 0x0045ede0 f
+draw_beam_quad_45f450 0x0045f450 f
+draw_beam_quad_461b70 0x00461b70 f
 draw_quad_line_4628f0 0x004628f0 f
 input_11a_clear_3c_462c10 0x00462c10 f
 table_entry_e3_nervegas_463b30 0x00463b30 f
@@ -671,10 +694,15 @@ list_first_release_464110 0x00464110 f
 fields_c_14_init_464160 0x00464160 f
 launch_vel_464180 0x00464180 f
 table_entry_e4_novabomb_464270 0x00464270 f
+draw_beam_quad_464e30 0x00464e30 f
+draw_beam_quad_467100 0x00467100 f
+draw_beam_quad_467c50 0x00467c50 f
 input_11a_clear_48_467fc0 0x00467fc0 f
 table_entry_ed_468b30 0x00468b30 f
+draw_quad_seg_468b90 0x00468b90 f
 input_11a_clear_4c_468f00 0x00468f00 f
 table_entry_ec_46a370 0x0046a370 f
+trace_hit_effect_46a3d0 0x0046a3d0 f
 obj_track_update_46a700 0x0046a700 f
 copy_fields_46b7e0 0x0046b7e0 f
 view_fov_set_46b860 0x0046b860 f
@@ -721,12 +749,17 @@ list_8c_process_474e70 0x00474e70 f
 tele_reset_list_474fe0 0x00474fe0 f
 tele_reset_gate_475130 0x00475130 f
 light_entries_update_475280 0x00475280 f
+teleporter_init_475370 0x00475370 f
 table_entry_f0_4770f0 0x004770f0 f
+child_quads_update_477150 0x00477150 f
+child_quads_update_4774b0 0x004774b0 f
 draw_quad_vec_477820 0x00477820 f
 draw_quad_slot_477ac0 0x00477ac0 f
 view_ahead_hit_flag20_477d70 0x00477d70 f
 view_ahead_hit_flag40_477e60 0x00477e60 f
+aim_track_target_477f50 0x00477f50 f
 angle_inside_cone_478440 0x00478440 f
+follow_heading_anim_478fb0 0x00478fb0 f
 effect_spawn_479370 0x00479370 f
 table_entry_02_479520 0x00479520 f
 nodes_destroy_479a00 0x00479a00 f
@@ -797,6 +830,7 @@ reset_state_9_47df50 0x0047df50 f
 state_input_messages_47dfe0 0x0047dfe0 f
 state_select_47e0f0 0x0047e0f0 f
 mode_set_47e8a0 0x0047e8a0 f
+input_state_select_47e910 0x0047e910 f
 input_flags_dispatch_47ec40 0x0047ec40 f
 send_626_by_sign_47ece0 0x0047ece0 f
 input_update_47ed40 0x0047ed40 f
@@ -836,6 +870,7 @@ free_lists_and_post_2_481ba0 0x00481ba0 f
 init_entry_by_mode_481bc0 0x00481bc0 f
 unlink_clear_bits_481d20 0x00481d20 f
 dialog_93_485260 0x00485260 f
+dlg_axis_values_validate_4852b0 0x004852b0 f
 ai_edit_node_save_registry_485b40 0x00485b40 f
 ai_edit_node_load_registry_485d00 0x00485d00 f
 dlg_flags_check_485f80 0x00485f80 f
@@ -853,6 +888,7 @@ refcount_release_487500 0x00487500 f
 field8_inc_487540 0x00487540 f
 list_5b2458_entry_set_487560 0x00487560 f
 list_name_lookup_487640 0x00487640 f
+placement_file_export_4876c0 0x004876c0 f
 unit_send_pos_488000 0x00488000 f
 foreach_result_488110 0x00488110 f
 list_foreach_named_488170 0x00488170 f
@@ -866,8 +902,10 @@ set_flag_bit31_4884e0 0x004884e0 f
 global_56a858_exchange 0x00488510 f
 list_find_byte_e_488520 0x00488520 f
 next_same_byte_488560 0x00488560 f
+edge_nearest_point_4885b0 0x004885b0 f
 orient_cmp_4888f0 0x004888f0 f
 segments_intersect_4889c0 0x004889c0 f
+nearest_edge_point_488a30 0x00488a30 f
 find_entry_containing_point_488dc0 0x00488dc0 f
 find_node_containing_488e30 0x00488e30 f
 clear_flag1_rec_488ee0 0x00488ee0 f
@@ -895,6 +933,7 @@ tree_build_1c_48a080 0x0048a080 f
 lists_init_48a220 0x0048a220 f
 fn_48a240 0x0048a240 f
 edge_matches_48a7e0 0x0048a7e0 f
+edge_loop_trace_48a830 0x0048a830 f
 field24_nonzero_48abf0 0x0048abf0 f
 unlink_back_refs_48ac00 0x0048ac00 f
 obj_link_pair_48ad00 0x0048ad00 f
@@ -972,11 +1011,14 @@ prog_sync_from_prog0_48ef10 0x0048ef10 f
 fn_48f060 0x0048f060 f
 progs_assign_units_48f270 0x0048f270 f
 particle_init_48f4c0 0x0048f4c0 f
+generic_flame_emit_48f550 0x0048f550 f
 entry_move_to_list20_48f860 0x0048f860 f
+generic_flame_on_message_48f8b0 0x0048f8b0 f
 moving_entries_update_48fc80 0x0048fc80 f
 list_move_unflagged_48ff00 0x0048ff00 f
 centroid_radius_48ff80 0x0048ff80 f
 grid_visit_cells_at_30_4900c0 0x004900c0 f
+fn_490360 0x00490360 f
 table_entry_set_82_490780 0x00490780 f
 timer_accumulate_490d30 0x00490d30 f
 timer_accum_over_490d90 0x00490d90 f
@@ -1001,6 +1043,7 @@ list_release_all_492130 0x00492130 f
 timer_258_replace_492270 0x00492270 f
 timer_expire_4922e0 0x004922e0 f
 formation_apply_492390 0x00492390 f
+unitman_formation_create_492a40 0x00492a40 f
 list_free_objects_492d90 0x00492d90 f
 list_free_objects_at_250_492dd0 0x00492dd0 f
 read_line_492df0 0x00492df0 f
@@ -1039,6 +1082,7 @@ feature_unit_create_495500 0x00495500 f
 feature_component_create_495660 0x00495660 f
 grid_visit_cells_collect_495810 0x00495810 f
 unit_lists_clear_495890 0x00495890 f
+unit_db_attr_load_495990 0x00495990 f
 weapon_mods_load_495d00 0x00495d00 f
 file_skip_whitespace_495e00 0x00495e00 f
 table_entry_set_d6_495e40 0x00495e40 f
@@ -1075,6 +1119,7 @@ object_message_tree_497d00 0x00497d00 f
 file_read_line_497ef0 0x00497ef0 f
 object_destroy_4999e0 0x004999e0 f
 named_array_add_499cd0 0x00499cd0 f
+fn_499db0 0x00499db0 f
 send_122_49ab00 0x0049ab00 f
 field260_of_dispatch_122_49ab20 0x0049ab20 f
 field264_of_dispatch_122_49ab50 0x0049ab50 f
@@ -1140,6 +1185,7 @@ node_list_rebuild_49cef0 0x0049cef0 f
 dist2_sq_49cfa0 0x0049cfa0 f
 object_apply_motion_command_49cfd0 0x0049cfd0 f
 object_follow_route_49d030 0x0049d030 f
+object_follow_route_ahead_49d180 0x0049d180 f
 object_step_to_best_link_49d500 0x0049d500 f
 obj9c_flag_one_or_three_49d6c0 0x0049d6c0 f
 obj9c_has_flag_80000000_49d6f0 0x0049d6f0 f
@@ -1186,6 +1232,7 @@ obj_flag1_copy_3c_to_40_4a42d0 0x004a42d0 f
 send_1314_4a4300 0x004a4300 f
 node_take_or_alloc_34_4a4320 0x004a4320 f
 list_move_front_14_4a4350 0x004a4350 f
+trail_points_update_4a4370 0x004a4370 f
 node_add_pos_pair_4a46f0 0x004a46f0 f
 obj_pos_dir_add_pair_4a4770 0x004a4770 f
 marker_obj_create_4a4800 0x004a4800 f
@@ -1236,6 +1283,7 @@ slots_scan_best_4a9820 0x004a9820 f
 slots_refresh_4ab0c0 0x004ab0c0 f
 entry_flag1_or_minus1_4ab320 0x004ab320 f
 reply_value_4ab350 0x004ab350 f
+panel_slots_refresh_4ab3c0 0x004ab3c0 f
 slot_icons_submit_4abdb0 0x004abdb0 f
 draw_quad_scaled_4ac4b0 0x004ac4b0 f
 draw_quad_scaled_flipv_4ac610 0x004ac610 f
@@ -1249,6 +1297,7 @@ slot_ready_bit10_4acf10 0x004acf10 f
 slot_flags_collect_4acf70 0x004acf70 f
 rects_update_screen_4ad1f0 0x004ad1f0 f
 panel_build_4ad2a0 0x004ad2a0 f
+panel_init_1644_4ad520 0x004ad520 f
 panel_init_obj_slots_4ad880 0x004ad880 f
 panel_slots_init_4ada40 0x004ada40 f
 draw_rotated_quad_4adbc0 0x004adbc0 f
@@ -1493,6 +1542,8 @@ sound_effect_groups_fill_4bd840 0x004bd840 f
 spawn_effect_2e2_4bda70 0x004bda70 f
 grid_visit_cells_radius150_4bdb70 0x004bdb70 f
 table_register_19_4bdba0 0x004bdba0 f
+mission_create_units_bishop_4bf560 0x004bf560 f
+mission_create_warriors_bsw_4bf910 0x004bf910 f
 c2m5_request_selected_volunteer_4bfc60 0x004bfc60 f
 linked_flags_clear_4bfee0 0x004bfee0 f
 table_register_21_4bff30 0x004bff30 f
@@ -1545,6 +1596,7 @@ c2m4_settlers_for_farm_protection_4c7c50 0x004c7c50 f
 c2m4_init_farms_4c7ce0 0x004c7ce0 f
 c2m4_find_attack_nodes_4c7d40 0x004c7d40 f
 fn_4c7e50 0x004c7e50 f
+c2m4_farm_event_4c83f0 0x004c83f0 f
 c2m4_farm_ship_arrive_4c8790 0x004c8790 f
 c2m4_farm_dropship_takeoff_4c8820 0x004c8820 f
 c2m4_ship_pad_init_4c88b0 0x004c88b0 f
@@ -1594,11 +1646,14 @@ obj_120_within_radius_4caa00 0x004caa00 f
 table_entry_set_0f_4caa40 0x004caa40 f
 send_cmd_35fff_4cdac0 0x004cdac0 f
 spawn_three_units_4cdb80 0x004cdb80 f
+ice_blocks_update_pos_4cdd00 0x004cdd00 f
+effect_spawn_at_573be0_4ce0d0 0x004ce0d0 f
 unit_spawn_named_npc_4ce8a0 0x004ce8a0 f
 set_flags_and_1dc_4ce940 0x004ce940 f
 computer_register_units_352_4ce980 0x004ce980 f
 collect_units_c7_4cea30 0x004cea30 f
 c2_computer_setup_4ceb50 0x004ceb50 f
+props_reset_by_variant_4cec70 0x004cec70 f
 unit_check_11b_count_4cf3f0 0x004cf3f0 f
 node_flag31_set_by_name_4cf470 0x004cf470 f
 node_flag31_clear_by_name_4cf4c0 0x004cf4c0 f
@@ -1687,12 +1742,14 @@ c3m2_change_state_4d6d30 0x004d6d30 f
 fn_4d6d70 0x004d6d70 f
 set_flag20_if_no_blocker_4d6fa0 0x004d6fa0 f
 c3m2_check_unit_group_4d7020 0x004d7020 f
+spawn_4f_scatter_1c13_4d7080 0x004d7080 f
 marker_spawn_color_4d73c0 0x004d73c0 f
 c3m2_generate_bug_4d7610 0x004d7610 f
 table_entry_set_18_4d77f0 0x004d77f0 f
 c3m3_begin_mission_4d9510 0x004d9510 f
 c3m3_trigger_4d9d30 0x004d9d30 f
 c3m3_truck_event_4d9fd0 0x004d9fd0 f
+c3m3_create_in_game_units_4da0b0 0x004da0b0 f
 c3m3_find_special_units_4da400 0x004da400 f
 c3m3_special_unit_cheng_4da4a0 0x004da4a0 f
 c3m3_init_event_icons_4da540 0x004da540 f
@@ -1924,6 +1981,7 @@ c1m1d_enable_major_reid_4ecb20 0x004ecb20 f
 clear_state_bits_4ecb50 0x004ecb50 f
 c1m1d_halt_mission_4ecbd0 0x004ecbd0 f
 table_entry_init_id1d_4ecbf0 0x004ecbf0 f
+name_list_draw_4ed240 0x004ed240 f
 dispatch_effect_1c13_4ed5b0 0x004ed5b0 f
 ships_set_flag4_4ed6b0 0x004ed6b0 f
 orbit_camera_update_4ed6e0 0x004ed6e0 f
@@ -2155,6 +2213,7 @@ send_b27_then_b1c_4f9e80 0x004f9e80 f
 send_b28_then_b1e_4f9eb0 0x004f9eb0 f
 send_b29_via_5b7efc_4f9f00 0x004f9f00 f
 send_b2c_then_b21_4f9f30 0x004f9f30 f
+sphere_quads_draw_4f9f60 0x004f9f60 f
 sound_effect_slots_init_4fa6d0 0x004fa6d0 f
 sound_effect_slot_add_4fa750 0x004fa750 f
 entries_set_callback_4fa860 0x004fa860 f
@@ -2173,6 +2232,7 @@ strike_stop_4fbf20 0x004fbf20 f
 pulse_color_4fbfb0 0x004fbfb0 f
 height_raise_z_4fc030 0x004fc030 f
 table_entry_set_81_4fc6e0 0x004fc6e0 f
+emitter_mgr_on_message_4fc750 0x004fc750 f
 node_move_to_list_10_4fcac0 0x004fcac0 f
 sound_distance_factor_4fcb10 0x004fcb10 f
 emitter_tick_4fcc00 0x004fcc00 f
@@ -2203,6 +2263,7 @@ table_entry_init_id60_501e50 0x00501e50 f
 table_entry_init_id61_502030 0x00502030 f
 table_entry_init_id43_502280 0x00502280 f
 table_entry_init_id44_502410 0x00502410 f
+c1m5_ss2_on_message_502480 0x00502480 f
 table_entry_init_id45_502860 0x00502860 f
 table_entry_init_id47_502dc0 0x00502dc0 f
 table_entry_init_id48_503220 0x00503220 f
@@ -2222,9 +2283,11 @@ table_entry_init_ide8_5069f0 0x005069f0 f
 table_entry_init_id53_506f30 0x00506f30 f
 table_entry_init_id55_5072e0 0x005072e0 f
 table_entry_init_id56_5075d0 0x005075d0 f
+c2m5_ss4_on_message_507640 0x00507640 f
 table_entry_init_id57_507960 0x00507960 f
 table_entry_init_id58_507bf0 0x00507bf0 f
 table_entry_init_id59_507e80 0x00507e80 f
+c2m5_ss6b_on_message_507f00 0x00507f00 f
 table_entry_register_54_508250 0x00508250 f
 table_entry_register_62_5084b0 0x005084b0 f
 table_entry_register_63_508660 0x00508660 f
@@ -2243,7 +2306,9 @@ table_entry_register_6a_50aca0 0x0050aca0 f
 table_entry_register_6c_50b130 0x0050b130 f
 table_entry_register_f9_50b370 0x0050b370 f
 table_entry_register_fa_50b400 0x0050b400 f
+c3m4_dropship_on_message_50b490 0x0050b490 f
 ground_height_max_50ba30 0x0050ba30 f
+fn_50baf0 0x0050baf0 f
 set_heading_sin_cos_50bc20 0x0050bc20 f
 spw_fields_init_flag8_50bc80 0x0050bc80 f
 spw_fields_init_flag10_50bce0 0x0050bce0 f
@@ -2287,6 +2352,7 @@ node_slot_release_30_5165f0 0x005165f0 f
 node_slot_acquire_20_516d90 0x00516d90 f
 node_slot_release_20_516de0 0x00516de0 f
 call_5421a0_cb516e40_516e10 0x00516e10 f
+thrustmain_draw_516ff0 0x00516ff0 f
 table_register_bb_5173c0 0x005173c0 f
 node_slot_acquire_38_518c40 0x00518c40 f
 node_slot_release_38_clear_70_518cb0 0x00518cb0 f
@@ -2324,8 +2390,11 @@ table_register_29_51cc10 0x0051cc10 f
 send_35fff_table560990_7_51d490 0x0051d490 f
 draw_list_rects_51d550 0x0051d550 f
 tacmap_load_51d660 0x0051d660 f
+panel_434_draw_51d900 0x0051d900 f
+crossfade_texts_draw_51dc70 0x0051dc70 f
 locale_split_colon_51e040 0x0051e040 f
 set_mode_b30_51e0c0 0x0051e0c0 f
+mission_text_load_51e130 0x0051e130 f
 free_block_with_5_fields_51e4b0 0x0051e4b0 f
 table_register_2a_51e4f0 0x0051e4f0 f
 draw_list_rects_51ef50 0x0051ef50 f
@@ -2336,6 +2405,7 @@ debriefing_score_platoon_51f9b0 0x0051f9b0 f
 slots_add_score_promote_51fad0 0x0051fad0 f
 replace_field18_by_field304_51fce0 0x0051fce0 f
 obj_mode_init_51fd40 0x0051fd40 f
+rows_14_draw_51fdd0 0x0051fdd0 f
 register_entry_2c_520170 0x00520170 f
 copy_entry_states_5208e0 0x005208e0 f
 draw_slot_icons_520a00 0x00520a00 f
@@ -2409,6 +2479,7 @@ table_58cd38_entry 0x0052b940 f
 table_58cd38_get4 0x0052b950 f
 table_58cd38_set4 0x0052b970 f
 register_entry_34_52b990 0x0052b990 f
+options_sound_draw_52bf70 0x0052bf70 f
 send_35fff_table560990_0_52c2a0 0x0052c2a0 f
 enter_screen_52c360 0x0052c360 f
 register_entry_3b_52c3a0 0x0052c3a0 f
@@ -2542,7 +2613,7 @@ va_format 0x00533ff0 f
 loaded_block_5bc1cc_set_534020 0x00534020 f
 loaded_block_5bc1d0_set_534060 0x00534060 f
 loaded_block_5bc1d4_set_5340a0 0x005340a0 f
-fn_5340e0 0x005340e0 f
+spw_type_build_5340e0 0x005340e0 f
 global_5bca60_exchange 0x00534490 f
 spw_object_file_load_5344a0 0x005344a0 f
 anim_release_spw_block_5346b0 0x005346b0 f
@@ -2564,7 +2635,7 @@ profile_clock_reset 0x00534bf0 f
 profile_checkpoint 0x00534c10 f
 node_matrix 0x00534cc0 f
 release_slot20_534d20 0x00534d20 f
-fn_534d80 0x00534d80 f
+view_driver_call_74_534d80 0x00534d80 f
 view_vfunc_64_call_535150 0x00535150 f
 atan_ratio_tan_tan_535640 0x00535640 f
 view_create_535680 0x00535680 f
@@ -2703,6 +2774,7 @@ child_find_by_name_539f70 0x00539f70 f
 list_58_advance_539fe0 0x00539fe0 f
 call_53a030_zero_53a010 0x0053a010 f
 fn_53a030 0x0053a030 f
+named_node_load_ini_53a460 0x0053a460 f
 quad_submit_rect_53a780 0x0053a780 f
 quad_submit_53a900 0x0053a900 f
 quad_rotated_draw_53aa40 0x0053aa40 f
@@ -2714,6 +2786,7 @@ list58_call_53ad60_scaled_53b090 0x0053b090 f
 sprite_quad_clipped_in_rect_53b120 0x0053b120 f
 sprite_quad_clipped_centered_53b3e0 0x0053b3e0 f
 sprite_quad_clipped_scaled_53b680 0x0053b680 f
+sprite_quad_clipped_xy_scaled_53b920 0x0053b920 f
 sprite_quad_clipped_53bc60 0x0053bc60 f
 field8_set_53bee0 0x0053bee0 f
 list_node_data 0x0053bf00 f
@@ -2825,6 +2898,7 @@ return_zero_53f4f0 0x0053f4f0 f
 inverse_pos_quat_to_matrix4_53f500 0x0053f500 f
 pos_quat_to_matrix4_53f580 0x0053f580 f
 engine_noop 0x0053f5c0 f
+anim_track_sample_53f5d0 0x0053f5d0 f
 field60_one_53f960 0x0053f960 f
 spw_object_free_53f970 0x0053f970 f
 fn_53faa0 0x0053faa0 f
@@ -2856,6 +2930,7 @@ spw_visit_named_children_541970 0x00541970 f
 spw_find_named_child_then_541430_541a60 0x00541a60 f
 partner_release_541ac0 0x00541ac0 f
 partners_release_all_541ba0 0x00541ba0 f
+spw_attach_by_locator_541c60 0x00541c60 f
 event_insert_sorted_541fc0 0x00541fc0 f
 event_insert_scaled_542160 0x00542160 f
 event_insert_type_field_5421a0 0x005421a0 f
@@ -2866,6 +2941,8 @@ spw_animate_object 0x005422a0 f
 spw_find_bone_by_name_542690 0x00542690 f
 set_name_field_148_542720 0x00542720 f
 list_28_find_by_name_542750 0x00542750 f
+fn_5427a0 0x005427a0 f
+grid_build_neighbors_542e30 0x00542e30 f
 terrain_roughness_543140 0x00543140 f
 pool_alloc_zeroed_543460 0x00543460 f
 grid_cell_init_5434c0 0x005434c0 f
@@ -2882,6 +2959,7 @@ grid_tables_init_543c70 0x00543c70 f
 grid_min_max_543e20 0x00543e20 f
 grid_tri_vec3_543f60 0x00543f60 f
 rect_within_limit_5440c0 0x005440c0 f
+objects_in_sphere_5441b0 0x005441b0 f
 grid_tri_height_544540 0x00544540 f
 fn_544720 0x00544720 f
 grid_color_bilerp_544c60 0x00544c60 f
@@ -3200,6 +3278,7 @@ reg_open_key_ex_a 0x0055c000 l
 reg_close_key 0x0055c004 l
 reg_query_value_ex_a 0x0055c008 l
 reg_create_key_ex_a 0x0055c00c l
+get_private_profile_string_a 0x0055c08c l
 multi_byte_to_wide_char 0x0055c15c l
 time_get_55c230 0x0055c230 l
 fsound_sample_set_defaults 0x0055c238 l
@@ -3263,6 +3342,7 @@ g_double_55c3e0 0x0055c3e0 l
 g_float_55c3ec 0x0055c3ec l
 g_float_55c3f0 0x0055c3f0 l
 g_float_55c3f4 0x0055c3f4 l
+g_float_55c404 0x0055c404 l
 g_dat_55c408 0x0055c408 l
 g_float_55c410 0x0055c410 l
 g_float_55c418 0x0055c418 l
@@ -3273,8 +3353,15 @@ g_float_55c438 0x0055c438 l
 g_float_55c43c 0x0055c43c l
 g_float_55c440 0x0055c440 l
 g_float_55c444 0x0055c444 l
+g_float_55c448 0x0055c448 l
+g_float_55c44c 0x0055c44c l
+g_float_55c450 0x0055c450 l
+g_float_55c454 0x0055c454 l
+g_float_55c458 0x0055c458 l
+g_float_55c45c 0x0055c45c l
 g_float_55c460 0x0055c460 l
 g_float_55c464 0x0055c464 l
+g_float_55c468 0x0055c468 l
 g_float_55c470 0x0055c470 l
 g_float_55c474 0x0055c474 l
 g_float_55c47c 0x0055c47c l
@@ -3309,6 +3396,7 @@ g_float_55c510 0x0055c510 l
 const_55c514 0x0055c514 l
 g_float_55c51c 0x0055c51c l
 add 0x0055c524 l
+g_float_55c528 0x0055c528 l
 const_55c52c 0x0055c52c l
 x7_const_55c530 0x0055c530 l
 g_float_55c534 0x0055c534 l
@@ -3328,12 +3416,15 @@ g_float_55c570 0x0055c570 l
 g_float_55c584 0x0055c584 l
 g_double_55c590 0x0055c590 l
 g_float_55c598 0x0055c598 l
+g_float_55c5a8 0x0055c5a8 l
+g_float_55c5ac 0x0055c5ac l
 g_float_55c5b0 0x0055c5b0 l
 x7_const_55c5bc 0x0055c5bc l
 g_float_55c5d0 0x0055c5d0 l
 g_5c5e8 0x0055c5e8 l
 g_float_55c5fc 0x0055c5fc l
 g_float_55c608 0x0055c608 l
+g_float_55c63c 0x0055c63c l
 g_float_55c658 0x0055c658 l
 const_55c660 0x0055c660 l
 g_float_55c688 0x0055c688 l
@@ -3343,10 +3434,15 @@ g_float_55c6e8 0x0055c6e8 l
 g_float_55c6f8 0x0055c6f8 l
 g_float_55c724 0x0055c724 l
 g_float_55c740 0x0055c740 l
+g_float_55c754 0x0055c754 l
 g_const_55c758 0x0055c758 l
+g_float_55c75c 0x0055c75c l
 g_55c77c 0x0055c77c l
 g_float_55c780 0x0055c780 l
+g_float_55c788 0x0055c788 l
 g_float_55c78c 0x0055c78c l
+g_float_55c790 0x0055c790 l
+g_float_55c794 0x0055c794 l
 g_float_55c798 0x0055c798 l
 g_float_55c7b4 0x0055c7b4 l
 g_float_55c7b8 0x0055c7b8 l
@@ -3371,9 +3467,15 @@ g_float_55c8e0 0x0055c8e0 l
 const_55c8e4 0x0055c8e4 l
 g_double_55c900 0x0055c900 l
 const_55c908 0x0055c908 l
+g_float_55c90c 0x0055c90c l
+g_float_55c914 0x0055c914 l
 g_float_55c918 0x0055c918 l
 g_float_55c91c 0x0055c91c l
+g_float_55c93c 0x0055c93c l
 k 0x0055c944 l
+g_float_55c94c 0x0055c94c l
+g_float_55c958 0x0055c958 l
+g_float_55c960 0x0055c960 l
 g_float_55c9c8 0x0055c9c8 l
 g_double_55c9f0 0x0055c9f0 l
 g_dat_55c9f8 0x0055c9f8 l
@@ -3393,10 +3495,15 @@ g_build_date 0x00560b84 l
 g_build_time 0x00560b88 l
 g_build_type 0x00560b8c l
 g_build_version 0x00560bb0 l
+g_float_561088 0x00561088 l
+g_float_56108c 0x0056108c l
+g_float_561090 0x00561090 l
 g_str_5610d4 0x005610d4 l
 g_name_table_5613a8 0x005613a8 l
 g_ptr_bugholeexplode_563b34 0x00563b34 l
 g_keyword_table_563b40 0x00563b40 l
+g_ptr_564e14 0x00564e14 l
+g_ptr_explode_564e18 0x00564e18 l
 g_ptr_564ff4 0x00564ff4 l
 g_ptr_explode_564ff8 0x00564ff8 l
 s_NerveGas_5654bc 0x005654bc l
@@ -3410,6 +3517,7 @@ s_SolarCollector_565b54 0x00565b54 l
 g_str_569208 0x00569208 l
 g_str_56a388 0x0056a388 l
 g_56a854 0x0056a854 l
+g_56a858 0x0056a858 l
 g_56a85c 0x0056a85c l
 v 0x0056bad0 l
 g_56bb20 0x0056bb20 l
@@ -3421,6 +3529,11 @@ g_table_56e040 0x0056e040 l
 g_table_56f3e8 0x0056f3e8 l
 g_table_56f568 0x0056f568 l
 g_float_56f6e8 0x0056f6e8 l
+g_float_570f70 0x00570f70 l
+g_float_570f74 0x00570f74 l
+g_float_570f78 0x00570f78 l
+g_name_ptr_570f84 0x00570f84 l
+g_name_ptr_570f88 0x00570f88 l
 g5 0x00571648 l
 g6 0x0057164c l
 g7 0x00571650 l
@@ -3446,6 +3559,8 @@ vec_57c0b8 0x0057c0b8 l
 g_float_57ca80 0x0057ca80 l
 g_float_57ca84 0x0057ca84 l
 g_float_57ca88 0x0057ca88 l
+g_names_57cabc 0x0057cabc l
+g_name_groups_57cc38 0x0057cc38 l
 g_float_584588 0x00584588 l
 g_int_58458c 0x0058458c l
 c 0x005857d8 l
@@ -3460,6 +3575,7 @@ g_name_5872dc 0x005872dc l
 g_name_587398 0x00587398 l
 g_name_587408 0x00587408 l
 s_Camera_0058a344 0x0058a344 l
+g_thrust_names_58a454 0x0058a454 l
 g_58af28 0x0058af28 l
 g_58af34 0x0058af34 l
 g_58cfc8 0x0058cfc8 l
@@ -3484,6 +3600,7 @@ g_color_table_5acee4 0x005acee4 l
 s_sprites_effects_generalGlow_ppm_005ad0e0 0x005ad0e0 l
 g_flag_5ad10c 0x005ad10c l
 g_str_5ad18c 0x005ad18c l
+g_str_5ad1cc 0x005ad1cc l
 g_str_5ad254 0x005ad254 l
 g_str_5ad270 0x005ad270 l
 g_str_5ad2a4 0x005ad2a4 l
@@ -3492,6 +3609,20 @@ g_str_5ad300 0x005ad300 l
 g_str_5ad33c 0x005ad33c l
 g_str_5ad374 0x005ad374 l
 g_str_5ad37c 0x005ad37c l
+g_str_5ad384 0x005ad384 l
+g_str_5ad3c0 0x005ad3c0 l
+g_str_5ad3e8 0x005ad3e8 l
+g_str_5ad408 0x005ad408 l
+g_str_5ad450 0x005ad450 l
+g_str_5ad490 0x005ad490 l
+g_str_5ad4d0 0x005ad4d0 l
+g_str_5ad510 0x005ad510 l
+g_str_5ad518 0x005ad518 l
+g_str_5ad520 0x005ad520 l
+g_str_5ad528 0x005ad528 l
+g_str_5ad530 0x005ad530 l
+g_str_5ad56c 0x005ad56c l
+g_str_5ad574 0x005ad574 l
 g_str_5ad648 0x005ad648 l
 g_str_5ad650 0x005ad650 l
 g_str_5ad700 0x005ad700 l
@@ -3606,6 +3737,8 @@ x7_g_5b7488 0x005b7488 l
 g_spline_a_5b7688 0x005b7688 l
 g_spline_b_5b76c0 0x005b76c0 l
 g_float_pairs_5b78f8 0x005b78f8 l
+g_float_5b7910 0x005b7910 l
+g_float_5b7914 0x005b7914 l
 g_float_pairs_5b7918 0x005b7918 l
 g_obj_5b79c0 0x005b79c0 l
 g_5b79c8 0x005b79c8 l
@@ -3667,6 +3800,9 @@ g_sound_latency 0x005baf38 l
 g_sound_cd_path 0x005baf3c l
 g_music_cd_path 0x005bb040 l
 g_5bb148 0x005bb148 l
+g_c1m5_ss2_obj_5bb154 0x005bb154 l
+g_c2m5_ss4_obj_5bb164 0x005bb164 l
+g_c2m5_ss6b_obj_5bb170 0x005bb170 l
 g_5bb1a0 0x005bb1a0 l
 name 0x005bb2ac l
 g_video_cd_path 0x005bb3b0 l
@@ -3712,6 +3848,7 @@ g_5bcb08 0x005bcb08 l
 g_5bcb10 0x005bcb10 l
 g_5bcb18 0x005bcb18 l
 g_dat_5be668 0x005be668 l
+g_dat_5be670 0x005be670 l
 g_data_5be674 0x005be674 l
 g_index_5c0110 0x005c0110 l
 g_bone_matrices_5c1bb0 0x005c1bb0 l
@@ -3738,9 +3875,11 @@ g_dat_5c6bd4 0x005c6bd4 l
 g_ctx_5c6be0 0x005c6be0 l
 g_offset_x_5c6be8 0x005c6be8 l
 g_offset_y_5c6bec 0x005c6bec l
+g_dat_5c6bf0 0x005c6bf0 l
 g_dat_5c6bf4 0x005c6bf4 l
 g_dat_5c6c00 0x005c6c00 l
 g_dat_5c6c04 0x005c6c04 l
+g_dat_5c6c0c 0x005c6c0c l
 g_walk2_arg_b_5c6c10 0x005c6c10 l
 g_walk2_arg_c_5c6c14 0x005c6c14 l
 g_walk_radius_5c6c18 0x005c6c18 l
@@ -3864,6 +4003,9 @@ g_messagebox_5caccc 0x005caccc l
 g_getactivewindow_5cacd0 0x005cacd0 l
 g_getlastactivepopup_5cacd4 0x005cacd4 l
 g_fmode_5cacd8 0x005cacd8 l
+g_weapon_mods_5cb020 0x005cb020 l
+g_weapon_mod_col_5cd660 0x005cd660 l
+g_weapon_mod_row_5cd9c0 0x005cd9c0 l
 g_dat_5cdd28 0x005cdd28 l
 g_dat_5cdd2c 0x005cdd2c l
 g_dat_5cdd48 0x005cdd48 l
@@ -3893,6 +4035,7 @@ g_dat_5d28a8 0x005d28a8 l
 g_dat_5d28ac 0x005d28ac l
 g_matrix_5d28c0 0x005d28c0 l
 g_pool_count_5d2900 0x005d2900 l
+g_dat_5d2920 0x005d2920 l
 g_cells_5d2b80 0x005d2b80 l
 g_dim_862794 0x00862794 l
 g_dim_862798 0x00862798 l

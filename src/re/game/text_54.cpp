@@ -3486,7 +3486,6 @@ auto* const bt_free_531df0 = re::orig<int __cdecl(void*)>(0x531df0);
 auto* const fn_55a9e0 = re::orig<int __cdecl(int, int, char*)>(0x55a9e0);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 auto* const spw_object_file_load_5344a0 = re::orig<int __cdecl(const char*, int, void*, uint32_t)>(0x5344a0);
-auto* const fn_5457f0 = re::orig<int __cdecl(const char*, int, void*, uint32_t, int)>(0x5457f0);
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, uint32_t)>(0x55ba20);
 void* __cdecl fn_543820(int ctx, uint32_t* out_w, uint32_t* out_h);  // nachgebaut weiter unten
 auto* const fn_541430 = re::orig<int __cdecl(void*, uint32_t, int, int, int, int)>(0x541430);
@@ -3495,7 +3494,6 @@ int __cdecl fn_5492c0(void* node);           // nachgebaut weiter unten
 int __cdecl fn_540810(void* obj, void* unused);  // nachgebaut weiter unten
 int __cdecl fn_548fb0(uint32_t obj, uint32_t origin, uint32_t dir, uint32_t a4, uint32_t out_point, uint32_t best,
                       uint32_t out_tri);  // nachgebaut weiter unten
-auto* const fn_549ee0 = re::orig<int __cdecl(void*, void*)>(0x549ee0);
 auto* const fn_54bc90 = re::orig<int __cdecl(void*, uint32_t)>(0x54bc90);
 
 char (&g_buf_5c7ddc)[0x1000] = re::global<char[0x1000]>(0x5c7ddc);
@@ -3566,6 +3564,8 @@ float& g_dat_5c6d38 = re::global<float>(0x5c6d38);
 
 using SpwVisitCb = int(__cdecl*)(uint8_t*, uint32_t, int);
 }  // namespace
+int __cdecl fn_5457f0(const char* name, int a2, void* out, uint32_t scale_bits, int share);  // nachgebaut weiter unten
+int __cdecl fn_549ee0(void* node, void* rect);                                                // nachgebaut weiter unten
 
 // Schreibt die Fehlermeldung zu err nach 0x5c7ddc (0x1000 Byte) und gibt den Puffer zurück.
 // FUNCTION: STTA 0x54ce20
@@ -4258,7 +4258,6 @@ namespace {
 auto* const heap_realloc_zero_532600 = re::orig<void* __cdecl(void*, int)>(0x532600);
 auto* const pos_quat_to_matrix4_53f580 = re::orig<int __cdecl(const void*, float*)>(0x53f580);
 auto* const matrix4_multiply_53c6c0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c6c0);
-auto* const fn_540eb0 = re::orig<int __cdecl(void*, uint32_t, uint32_t)>(0x540eb0);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const working_dir_copy_533c60 = re::orig<char* __cdecl(char*, const char*, const char*)>(0x533c60);
 auto* const field14_or_zero_54ccc0 = re::orig<int __cdecl(void*, void*)>(0x54ccc0);
@@ -4317,6 +4316,7 @@ uint8_t*& g_dat_5c6db4 = re::global<uint8_t*>(0x5c6db4);
 
 using DevQueryFn = int(__cdecl*)(void*);
 }  // namespace
+int __cdecl fn_540eb0(void* obj, uint32_t tqs, uint32_t mask);  // nachgebaut weiter unten
 
 // Sammelt für jeden Namen aus names (names[0] = Anzahl, dann Zeiger) die Knochen der Art von obj (Liste +0x28,
 // 0x7c Byte je Knochen, Name bei +0xc, Vergleich 0x55ba20 über 0x14 Zeichen) und legt obj+0xe4 + n*0x4c in einem
@@ -5128,3 +5128,665 @@ void __cdecl bsp_render_walk_54aeb0(uint32_t node) {
     if (g_5c7dc4) object_draw_batches_54b020(g_5c7dc4, mask);
 }
 RE_HOOK(0x54aeb0, bsp_render_walk_54aeb0, "8b 0d 38 6f 5c 00");
+
+// ---- Welle 16, Paket 8
+namespace {
+auto* const list_append_all = re::orig<void* __cdecl(void*, void*)>(0x53c1b0);
+auto* const ceil_to_int_53c1f0 = re::orig<int __cdecl(float)>(0x53c1f0);
+auto* const vec3_normalize_to_53cac0 = re::orig<float __cdecl(const float*, float*)>(0x53cac0);
+auto* const vec3_dist_sq_53c960 = re::orig<float __cdecl(const float*, const float*)>(0x53c960);
+auto* const fn_54e534 = re::orig<int __cdecl(void*, int, int, void*)>(0x54e534);
+auto* const level_by_threshold_535860 = re::orig<uint32_t __cdecl(void*, float, uint32_t)>(0x535860);
+auto* const fn_5427a0 = re::orig<int __cdecl(void*)>(0x5427a0);
+auto* const crt_splitpath_54e9f3 = re::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x54e9f3);
+auto* const heap_stats_532750 = re::orig<uint32_t* __cdecl(uint32_t*, uint8_t*)>(0x532750);
+const float& g_float_55c310 = re::global<const float>(0x55c310);
+uint32_t& g_dat_5c6bf0 = re::global<uint32_t>(0x5c6bf0);
+void*& g_dat_5be670 = re::global<void*>(0x5be670);
+uint32_t& g_dat_5c6c0c = re::global<uint32_t>(0x5c6c0c);
+// Nachbartabelle von 0x542e30: je (x, y) zwei Einträge zu 12 Byte (dx, dy, Art als Wort).
+int32_t& g_dat_5d2920 = re::global<int32_t>(0x5d2920);
+const char& g_str_5ad1cc = re::global<const char>(0x5ad1cc);  // "%s has more than %d locator!! (..."
+const char& g_str_5ad490 = re::global<const char>(0x5ad490);  // "Fail to load dynamic object: %s L..."
+const char& g_str_5ad450 = re::global<const char>(0x5ad450);  // "Old style animation sharing atte..."
+const char& g_str_5ad408 = re::global<const char>(0x5ad408);  // "Fail to load dynamic object: %s a..."
+const char& g_str_5ad3e8 = re::global<const char>(0x5ad3e8);  // "DOBJ [%s]: %d procs, %d used"
+const char& g_str_5ad3c0 = re::global<const char>(0x5ad3c0);  // "OldLoading function on dobject [..."
+const char& g_str_5ad384 = re::global<const char>(0x5ad384);  // "Fail to load dynamic object: %s (..."
+const char& g_str_5ad574 = re::global<const char>(0x5ad574);  // Blockkennungen (4 Zeichen) für 0x545d60
+const char& g_str_5ad56c = re::global<const char>(0x5ad56c);
+const char& g_str_5ad528 = re::global<const char>(0x5ad528);
+const char& g_str_5ad520 = re::global<const char>(0x5ad520);
+const char& g_str_5ad518 = re::global<const char>(0x5ad518);
+const char& g_str_5ad510 = re::global<const char>(0x5ad510);
+const char& g_str_5ad530 = re::global<const char>(0x5ad530);  // "Fail to find the terrain: %s (po..."
+const char& g_str_5ad4d0 = re::global<const char>(0x5ad4d0);  // "POW_ERROR: The terrain pow file [..."
+
+float u32_as_float(uint32_t u) {
+    float f;
+    std::memcpy(&f, &u, 4);
+    return f;
+}
+}  // namespace
+
+// Sammelt die Objekte der Liste scene+0xf0 (Bit 4 in +0x14), deren Kugel (Mitte +0x28, Radius +0x70) die Kugel um pos mit
+// Radius r schneidet, nach out (höchstens *count Einträge, *count danach die Anzahl). Ab r >= 0x55c310 über die ganze Liste,
+// sonst über die Zellen des Gitters scene+0xe0 (0x5440c0 als Vorprüfung, Bit 8 gegen Doppelte, getroffene Objekte wandern
+// über eine Hilfsliste ans Ende von scene+0xf0). Rückgabe nur im Gitterweg sinnvoll (0x53c1b0), der Aufrufer liest sie nicht.
+// FUNCTION: STTA 0x5441b0
+void* __cdecl objects_in_sphere_5441b0(uint8_t* scene, const float* pos, float r, uint8_t** out, uint32_t* count) {
+    const float rr = r * r;
+    g_offset_x_5c6be8 = pos[0];
+    g_offset_y_5c6bec = pos[1];
+    g_limit_5c6bc8 = r;
+    const float r2 = r + r;
+    g_dat_5c6bf0 = reinterpret_cast<const uint32_t*>(pos)[2];
+    const uint32_t cap = *count;
+    *count = 0;
+    void* tmp[2];
+    list_init(tmp);
+    g_ctx_5c6be0 = at<uint8_t*>(scene, 0xe0);
+    auto inside = [&](uint8_t* o) {
+        const float dx = pos[0] - at<float>(o, 0x28);
+        const float dy = pos[1] - at<float>(o, 0x2c);
+        const float dz = pos[2] - at<float>(o, 0x30);
+        const float s = dz * dz + dy * dy + dx * dx;
+        const float t = (r2 + at<float>(o, 0x70)) * at<float>(o, 0x70) + rr;
+        return t > s;  // TEST AH,0x41: gleich oder NaN zählt nicht
+    };
+    if (r >= g_float_55c310) {
+        uint8_t* const list = scene + 0xf0;
+        uint8_t* o = static_cast<uint8_t*>(list_first(list));
+        while (o) {
+            uint8_t* next = static_cast<uint8_t*>(list_next(list, o));
+            if ((at<uint8_t>(o, 0x14) & 4) && inside(o)) {
+                if (*count >= cap) return nullptr;
+                out[*count] = o;
+                ++*count;
+            }
+            o = next;
+        }
+        return nullptr;
+    }
+    uint8_t* const ctx = at<uint8_t*>(scene, 0xe0);
+    const float s = at<float>(ctx, 0x1db4);
+    const float xmax = r + pos[0];
+    const float ymin = pos[1] - r;
+    const float ymax = r + pos[1];
+    const uint32_t ix0 = static_cast<uint32_t>(static_cast<int>((pos[0] - r) * s));  // __ftol
+    uint32_t iy = static_cast<uint32_t>(static_cast<int>(ymin * s));
+    const uint32_t ix1 = static_cast<uint32_t>(ceil_to_int_53c1f0(xmax * s));
+    const uint32_t iy1 = static_cast<uint32_t>(ceil_to_int_53c1f0(ymax * s));
+    const uint32_t w = at<uint32_t>(at<uint8_t*>(scene, 0xe0), 0x1d94);
+    uint32_t idx = w * iy + ix0;
+    const uint32_t skip = w - ix1 + ix0;
+    for (; iy < iy1; ++iy) {
+        if (ix0 < ix1) {
+            uint32_t off = idx * 0x74;
+            for (uint32_t ix = ix0; ix < ix1; ++ix, ++idx, off += 0x74) {
+                uint8_t* const c = at<uint8_t*>(scene, 0xe0);
+                if (iy >= at<uint32_t>(c, 0x1d98) || ix >= at<uint32_t>(c, 0x1d94)) continue;
+                uint8_t* const cell = at<uint8_t*>(c, 0x1dd8) + off;
+                if (rect_within_limit_5440c0(cell) == 0) continue;
+                uint8_t* const cl = cell + 0x64;
+                for (uint8_t* nd = static_cast<uint8_t*>(list_first(cl)); nd; nd = static_cast<uint8_t*>(list_next(cl, nd))) {
+                    uint8_t* o = at<uint8_t*>(nd, 0x10);
+                    const uint32_t fl = at<uint32_t>(o, 0x14);
+                    if ((fl & 8) || !(fl & 4)) continue;
+                    list_remove(o);
+                    list_push_back(tmp, o);
+                    at<uint32_t>(at<uint8_t*>(nd, 0x10), 0x14) |= 8;
+                    o = at<uint8_t*>(nd, 0x10);
+                    if (inside(o)) {
+                        if (*count >= cap) goto done;
+                        out[*count] = o;
+                        ++*count;
+                    }
+                }
+            }
+        }
+        idx += skip;
+    }
+done:
+    for (uint8_t* o = static_cast<uint8_t*>(list_first(tmp)); o; o = static_cast<uint8_t*>(list_next(tmp, o))) {
+        at<uint32_t>(o, 0x14) &= 0xfffffff7u;
+    }
+    return list_append_all(scene + 0xf0, tmp);
+}
+RE_HOOK(0x5441b0, objects_in_sphere_5441b0, "83 ec 44 d9 44 24 50");
+
+// Vorbereitung je Objekt vor dem Zeichnen (Aufrufer 0x540ce0, rekursiv für die Kinder obj+0xac mit +0xa8 == -1): bei Bit
+// 0x20000000 und ohne Elternteil sucht 0x5441b0 bis zu 100 Objekte um den Mittelpunkt 0x5c6b80 (Radius +0xcc) nach 0x5c69f0;
+// je Treffer Abstand (+0x34), bei Bit 0x40000000 Quadrat (+0x58) und Sortierung (0x54e534, Vergleich 0x540e90). Danach
+// höchstens 4 übernommen, Stärke +0x5c aus dem Abstand (Art 3 zusätzlich über die Richtung +0x1c, Schwelle +0x60, Faktor
+// +0x68). Stufe 0x5c0110 aus dem Abstand zur Kamera 0x862850 (0x535860), dann Zeichnen über 0x541200. Mit Bit 0x40 sofort
+// zurück (Rückgabe dann die Flags +0xc wie im Original).
+// FUNCTION: STTA 0x540eb0
+int __cdecl fn_540eb0(void* obj_, uint32_t tqs, uint32_t mask) {
+    uint8_t* const obj = static_cast<uint8_t*>(obj_);
+    const uint32_t flags = at<uint32_t>(obj, 0xc);
+    if (flags & 0x40) return static_cast<int>(flags);
+    uint8_t** const lst = reinterpret_cast<uint8_t**>(&g_data_5c69f0);
+    if (!(flags & 0x20000000)) {
+        g_data_5be674 = 0;
+    } else if (at<int>(obj, 0xa4) == 0) {
+        g_data_5be674 = 100;
+        objects_in_sphere_5441b0(at<uint8_t*>(obj, 0xdc), &g_dat_5c6b80, at<float>(obj, 0xcc), lst, &g_data_5be674);
+        if (g_data_5be674 != 0) {
+            const bool sq = (at<uint32_t>(obj, 0xc) & 0x40000000) != 0;
+            uint32_t i = 0;
+            do {
+                uint8_t* const e = lst[i++];
+                at<float>(e, 0x34) = g_dat_5c6b80 - at<float>(e, 0x28);
+                at<float>(e, 0x38) = g_dat_5c6b84 - at<float>(e, 0x2c);
+                at<float>(e, 0x3c) = g_dat_5c6b88 - at<float>(e, 0x30);
+                if (sq) {
+                    const float z = at<float>(e, 0x3c);
+                    const float y = at<float>(e, 0x38);
+                    const float x = at<float>(e, 0x34);
+                    at<float>(e, 0x58) = x * x + y * y + z * z;
+                }
+            } while (i < g_data_5be674);
+            if (g_data_5be674 > 4 && (at<uint32_t>(obj, 0xc) & 0x40000000)) {
+                fn_54e534(lst, static_cast<int>(g_data_5be674), 4, reinterpret_cast<void*>(0x540e90));
+            }
+            uint32_t kept = 0;
+            uint8_t** dst = lst;
+            for (uint32_t k = 0; k < g_data_5be674; ++k) {
+                float v[3];
+                const float dist = vec3_normalize_to_53cac0(reinterpret_cast<const float*>(lst[k] + 0x34), v);
+                matrix_transform_vec3_53c7d0(reinterpret_cast<const float*>(g_matrix_8628a0), v,
+                                             reinterpret_cast<float*>(lst[k] + 0x34));
+                uint8_t* e = lst[k];
+                const float cc = at<float>(obj, 0xcc);
+                if (dist >= cc) {  // TEST AH,1: kleiner oder NaN ergibt 1.0
+                    at<float>(e, 0x5c) = g_float_one - (dist - cc) / (at<float>(e, 0x70) - cc);
+                    if (!(at<float>(lst[k], 0x5c) > g_volume_min)) continue;
+                } else {
+                    at<uint32_t>(e, 0x5c) = 0x3f800000;
+                }
+                e = lst[k];
+                if (at<int>(e, 0x98) == 3) {
+                    const float d = v[2] * at<float>(e, 0x24) + v[1] * at<float>(e, 0x20) + v[0] * at<float>(e, 0x1c);
+                    if (d > at<float>(e, 0x60)) {
+                        ++kept;
+                        at<float>(e, 0x5c) = (d - at<float>(e, 0x60)) * at<float>(e, 0x68) * at<float>(e, 0x5c);
+                        *dst++ = lst[k];
+                    }
+                } else {
+                    *dst++ = e;
+                    ++kept;
+                }
+                if (dst >= lst + 4) break;
+            }
+            g_data_5be674 = kept;
+        }
+    }
+    uint8_t* const children = obj + 0xac;
+    for (uint8_t* c = static_cast<uint8_t*>(list_first(children)); c && at<int>(c, 0xa8) == -1;
+         c = static_cast<uint8_t*>(list_next(children, c))) {
+        fn_540eb0(c, tqs, 0xffffffffu);
+    }
+    if (at<uint32_t>(at<uint8_t*>(obj, 0xdc), 0x68) & 0x200) {
+        g_index_5c0110 = 0;
+    } else if (!(at<uint32_t>(obj, 0xc) & 0x1000000)) {
+        if (at<uint32_t>(g_spw_types, at<int>(obj, 0x14) * 0x60 + 0x20) < 2) {
+            g_index_5c0110 = 0;
+        } else {
+            const float d = vec3_dist_sq_53c960(&g_offset_862850, reinterpret_cast<const float*>(obj + 0x18));
+            const uint32_t lv = level_by_threshold_535860(
+                g_dat_5be670, d, at<uint32_t>(g_spw_types, at<int>(obj, 0x14) * 0x60 + 0x20) - 1);
+            g_index_5c0110 = lv;
+            g_limit_5c6b8c = lv;
+        }
+    }
+    return spw_instance_draw_recursive_541200(0, obj, reinterpret_cast<int*>(tqs), mask);
+}
+RE_HOOK(0x540eb0, fn_540eb0, "83 ec 14 55 8b 6c 24 1c");
+
+// Hängt child an parent: sucht in Satz pset der Art von parent die Locatoren (Eintrag 0x7c Byte, +0x28 == 2) mit Namen
+// parent_loc und in Satz cset der Art von child die mit Namen child_loc (je 20 Zeichen, 0x55ba20), höchstens 50 je Seite
+// (sonst bt_fatal). Für das erste Paar, dessen Platz in parent+0xe4 (0x4c Byte je Platz, +0x44) frei ist, werden Platz,
+// child+0xa4 (Elternteil), Bit 0x100000 in child+0xc und der Gegenplatz in child+0xe4 gesetzt. 1, wenn Paare gefunden wurden.
+// FUNCTION: STTA 0x541c60
+int __cdecl spw_attach_by_locator_541c60(uint8_t* parent, uint8_t* child, uint32_t pset, uint32_t cset,
+                                         const char* parent_loc, const char* child_loc) {
+    if (!parent || !child) return 0;
+    uint8_t* const ta = g_spw_types + at<int>(parent, 0x14) * 0x60;
+    if (pset > at<uint32_t>(ta, 0x20)) return 0;
+    uint8_t* const tb = g_spw_types + at<int>(child, 0x14) * 0x60;
+    if (cset > at<uint32_t>(tb, 0x20)) return 0;
+    uint8_t* const reca = at<uint8_t*>(ta, 0x28) + pset * 16;
+    uint8_t* const recb = at<uint8_t*>(tb, 0x28) + cset * 16;
+    if (at<uint32_t>(reca, 0) == 0) return 0;
+    uint32_t buf[50 + 50 + 200];  // wie im Original hintereinander: Liste A, Liste B, Paare (a, b)
+    uint32_t* const la = buf;
+    uint32_t* const lb = buf + 50;
+    uint32_t* const pairs = buf + 100;
+    uint32_t na = 0;
+    for (uint32_t i = 0; i < at<uint32_t>(reca, 0); ++i) {
+        if (at<int>(at<uint8_t*>(reca, 0xc), i * 0x7c + 0x28) == 2) {
+            la[na++] = i;
+            if (na >= 0x32) bt_fatal(&g_str_5ad1cc, g_spw_types + at<int>(parent, 0x14) * 0x60 + 8, na);
+        }
+    }
+    if (na == 0) return 0;
+    if (at<uint32_t>(recb, 0) == 0) return 0;
+    uint32_t nb = 0;
+    for (uint32_t i = 0; i < at<uint32_t>(recb, 0); ++i) {
+        if (at<int>(at<uint8_t*>(recb, 0xc), i * 0x7c + 0x28) == 2) {
+            lb[nb++] = i;
+            if (nb >= 0x32) bt_fatal(&g_str_5ad1cc, g_spw_types + at<int>(child, 0x14) * 0x60 + 8, nb);
+        }
+    }
+    if (nb == 0) return 0;
+    uint32_t np = 0;
+    for (uint32_t ia = 0; ia < na; ++ia) {
+        const uint32_t a = la[ia];
+        if (fn_55ba20(reinterpret_cast<const char*>(at<uint8_t*>(reca, 0xc) + a * 0x7c + 0xc), parent_loc, 0x14) != 0) {
+            continue;
+        }
+        for (uint32_t ib = 0; ib < nb; ++ib) {
+            const uint32_t b = lb[ib];
+            if (fn_55ba20(reinterpret_cast<const char*>(at<uint8_t*>(recb, 0xc) + b * 0x7c + 0xc), child_loc, 0x14) == 0) {
+                pairs[np * 2] = a;
+                pairs[np * 2 + 1] = b;
+                ++np;
+            }
+        }
+    }
+    if (np == 0) return 0;
+    uint8_t* const slots = at<uint8_t*>(parent, 0xe4);
+    uint8_t* const loca =
+        at<uint8_t*>(at<uint8_t*>(g_spw_types + at<int>(parent, 0x14) * 0x60, 0x28) + pset * 16, 0xc);
+    for (uint32_t i = 0; i < np; ++i) {
+        uint8_t* const slot = slots + at<int>(loca, pairs[i * 2] * 0x7c + 4) * 0x4c;
+        if (at<void*>(slot, 0x44) != nullptr) continue;
+        const uint32_t a = pairs[i * 2];
+        const uint32_t b = pairs[i * 2 + 1];
+        at<uint32_t>(child, 0xc) |= 0x100000;
+        at<uint8_t*>(slot, 0x44) = child;
+        at<uint32_t>(slot, 0x40) = a;
+        at<uint32_t>(slot, 0x48) = b;
+        at<uint8_t*>(child, 0xa4) = parent;
+        uint8_t* const locb =
+            at<uint8_t*>(at<uint8_t*>(g_spw_types + at<int>(child, 0x14) * 0x60, 0x28) + cset * 16, 0xc);
+        at<uint32_t>(at<uint8_t*>(child, 0xe4) + at<int>(locb, b * 0x7c + 4) * 0x4c, 0x40) = a;
+        return 1;
+    }
+    return 1;
+}
+RE_HOOK(0x541c60, spw_attach_by_locator_541c60, "81 ec 44 03 00 00");
+
+// Baut nach 0x5427a0 für 9 x 9 Zellen (k = 0..80, 0x40 Byte ab p+0x1c, je zwei Einträge zu 0x20 Byte) die Nachbarbezüge auf:
+// Versatz und Art aus der Tabelle 0x5d2920, Kennung (+0), Art (+2), Versatz über die Zeilenbreite p+0x1d9c (+4), Randbits
+// (+0x1c) und bis zu vier Sprungweiten über p+0x1d94 (+0xc, Anzahl +8). Rückgabe wie im Original der Endwert 0x4f.
+// FUNCTION: STTA 0x542e30
+int __cdecl grid_build_neighbors_542e30(uint8_t* p) {
+    fn_5427a0(p);
+    int k = 0;
+    int gy = -2;
+    int base = -2;
+    do {
+        for (int gx = -2; gx < 7; ++gx, ++k) {
+            int ex = gx;
+            if (gx < 0) ex = gx + 4;
+            if (gx >= 5) ex -= 4;
+            int ey = gy;
+            if (base < 0x10) ey = gy + 4;
+            if (base >= 0x3d) ey -= 4;
+            const int32_t* const tbl = &g_dat_5d2920 + (ey * 5 + ex) * 6;
+            for (int j = 0; j < 2; ++j) {
+                const int32_t* const rec = tbl + j * 3;
+                const int dx = rec[0];
+                const int dy = rec[1];
+                const int nx = gx + dx;
+                const int ny = gy + dy;
+                uint8_t fl = 0;
+                if (nx < 0) fl = 8;
+                if (nx >= 5) fl |= 4;
+                if (ny < 0) fl |= 1;
+                if (ny >= 5) fl |= 2;
+                uint8_t* const e = p + 0x1c + (2 * k + j) * 0x20;
+                const uint16_t type = *reinterpret_cast<const uint16_t*>(rec + 2);
+                at<uint16_t>(e, 2) = type;
+                if (ny < -2 || nx < -2 || ny >= 7 || nx >= 7 || type == 4) {
+                    at<uint16_t>(e, 0) = 0;
+                    at<int>(e, 4) = 0;
+                } else {
+                    at<uint16_t>(e, 0) = static_cast<uint16_t>(dx + dy * 9 + base + gx + 4);
+                    at<int>(e, 4) = at<int>(p, 0x1d9c) * dy + dx;
+                }
+                at<uint8_t>(e, 0x1c) = fl;
+                int32_t* const slot = reinterpret_cast<int32_t*>(e + 0xc);
+                int n = 0;
+                if (gx <= 0) {
+                    if (base <= 0x10) slot[n++] = -1 - at<int>(p, 0x1d94);
+                    if (base >= 0x34) slot[n++] = at<int>(p, 0x1d94) - 1;
+                }
+                if (gx >= 4) {
+                    if (base <= 0x10) slot[n++] = 1 - at<int>(p, 0x1d94);
+                    if (base >= 0x34) slot[n++] = at<int>(p, 0x1d94) + 1;
+                }
+                if (base <= 0x10 && gx >= 0 && gx <= 4) slot[n++] = -at<int>(p, 0x1d94);
+                if (base >= 0x34 && gx >= 0 && gx <= 4) slot[n++] = at<int>(p, 0x1d94);
+                if (gx <= 0 && base >= 0x10 && base <= 0x34) slot[n++] = -1;
+                if (gx >= 4 && base >= 0x10 && base <= 0x34) slot[n++] = 1;
+                if (base >= 0x10 && base <= 0x34 && gx >= 0 && gx <= 4) slot[n++] = 0;
+                at<int>(e, 8) = n;
+            }
+        }
+        ++gy;
+        base += 9;
+    } while (base < 0x4f);
+    return base;
+}
+RE_HOOK(0x542e30, grid_build_neighbors_542e30, "83 ec 2c 53 55 56 8b 74 24 3c");
+
+// Lädt das dynamische Objekt name (Grundname per _splitpath): schon vorhanden (0x5456e0) -> 1. Sonst mit Block (0x545740)
+// über 0x5472f0/0x5487d0, ohne Block (bt_fatal "OldLoading") über 0x547010/0x5485c0; danach ggf. Bruchstellen (0x548c10,
+// im neuen Weg mit Heap-Statistik "DOBJ"), *out = Index, 0x545b00. 0 bei Fehler (Index 700 oder Ladefehler).
+// FUNCTION: STTA 0x5457f0
+int __cdecl fn_5457f0(const char* name, int a2, void* out_, uint32_t scale_bits, int share) {
+    int* const out = static_cast<int*>(out_);
+    char base[0x400];
+    crt_splitpath_54e9f3(name, nullptr, nullptr, base, nullptr);
+    if (spw_find_type_by_name_5456e0(base, out) != 0) return 1;
+    const float scale = u32_as_float(scale_bits);
+    uint32_t idx;
+    int loaded;
+    if (pow_file_has_chunk_545740(working_dir_copy_533c60(nullptr, nullptr, name)) != 0) {
+        idx = spw_load_object_type_5472f0(a2, base, working_dir_copy_533c60(nullptr, nullptr, name), scale);
+        if (idx == 700) {
+            bt_log(&g_str_5ad384, base);
+            return 0;
+        }
+        if (spw_type_load_bones_5487d0(a2, idx, working_dir_copy_533c60(nullptr, nullptr, name),
+                                       reinterpret_cast<uint32_t*>(&loaded), scale_bits) == 0) {
+            bt_log(&g_str_5ad490, base);
+            return 0;
+        }
+        if (share) bt_fatal(&g_str_5ad450);
+        if (loaded == 0) {
+            uint32_t before[9];
+            uint32_t after[9];
+            std::memmove(before, heap_stats_532750(before, static_cast<uint8_t*>(g_main_heap)), sizeof(before));
+            if (spw_type_load_breakpoints_548c10(idx, loaded, working_dir_copy_533c60(nullptr, nullptr, name), scale) == 0) {
+                bt_log(&g_str_5ad408, base);
+                return 0;
+            }
+            std::memmove(after, heap_stats_532750(after, static_cast<uint8_t*>(g_main_heap)), sizeof(after));
+            if (after[2] - before[2] != 0) bt_log(&g_str_5ad3e8, name, after[4] - before[4], after[2] - before[2]);
+            at<uint32_t>(g_spw_types, idx * 0x60 + 0x30) = 0;
+        }
+    } else {
+        bt_fatal(&g_str_5ad3c0, name);
+        idx = spw_load_dynamic_object_type_547010(a2, base, working_dir_copy_533c60(nullptr, nullptr, name), scale);
+        if (idx == 700) {
+            bt_log(&g_str_5ad384, base);
+            return 0;
+        }
+        if (spw_type_load_bone_set_5485c0(a2, idx, working_dir_copy_533c60(nullptr, nullptr, name), &loaded,
+                                          scale_bits) == 0) {
+            bt_log(&g_str_5ad490, base);
+            return 0;
+        }
+        if (share) bt_fatal(&g_str_5ad450);
+        if (loaded == 0) {
+            if (spw_type_load_breakpoints_548c10(idx, loaded, working_dir_copy_533c60(nullptr, nullptr, name), scale) == 0) {
+                bt_log(&g_str_5ad408, base);
+                return 0;
+            }
+            at<uint32_t>(g_spw_types, idx * 0x60 + 0x30) = 0;
+        }
+    }
+    *out = static_cast<int>(idx);
+    spw_collect_sorted_values_545b00(idx);
+    return 1;
+}
+RE_HOOK(0x5457f0, fn_5457f0, "81 ec 4c 04 00 00 8d 44 24 4c");
+
+// Lädt aus der POW-Datei f die Geländedaten nach out: Kopf (Block 0x5ad574/0x5ad56c, 7 Werte und Anzahl der Einträge),
+// Feld out[7] (0x5ad528) und Feld out[8] (0x5ad520, Heap 0x869d48), Einträge 0x5ad518/0x5ad510 (0x128 Byte, Heap 0x869f10);
+// je Wert von out[8] wird die Datei des Eintrags über obj+0x74 -> +8 -> +0x7c geladen und der Index in die unteren 29 Bit
+// geschrieben ("POW_ERROR" ohne Datei: letzter Index 0x5c6c0c). 1 oder 0 (Fehler). Wie im Original: ohne Block 0x5ad518 dient
+// f selbst als Eintragsfeld und wird am Ende freigegeben; ohne Kopf ist die Anzahl im Original uninitialisiert (hier 0).
+// FUNCTION: STTA 0x545d60
+int __cdecl fn_545d60(void* f_, const char* name, int* out_, void* obj_) {
+    using LoadFileFn = int(__cdecl*)(void*, const char*, uint32_t*, int);
+    uint8_t* const f = static_cast<uint8_t*>(f_);
+    uint32_t* const out = reinterpret_cast<uint32_t*>(out_);
+    uint8_t* const obj = static_cast<uint8_t*>(obj_);
+    const int fi = reinterpret_cast<int>(f);
+    int result = 1;
+    if (!f) return 1;
+    uint32_t* src = out;  // ESI vor der Suche: ohne Treffer wird aus out selbst kopiert
+    uint8_t* chunk = reinterpret_cast<uint8_t*>(chain_114_find_by_key_54cc00(f, &g_str_5ad574));
+    bool found = false;
+    while (chunk) {
+        uint32_t* const e = chain_find_by_key_54cc50(fi, chunk, &g_str_5ad56c);
+        if (e) {
+            src = reinterpret_cast<uint32_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+            if (src) {
+                found = true;
+                break;
+            }
+        }
+        chunk = reinterpret_cast<uint8_t*>(field1c_or_zero_54cc40(f, chunk));
+    }
+    if (!found) {
+        bt_log(&g_str_5ad530, name);
+        result = 0;
+    }
+    uint32_t n = 0;
+    if (src) {
+        for (int i = 0; i < 7; ++i) out[i] = src[4 + i];
+        n = src[11];
+    }
+    uint32_t* e = chain_find_by_key_54cc50(fi, chunk, &g_str_5ad528);
+    if (e) {
+        uint32_t* const d = reinterpret_cast<uint32_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+        if (d) {
+            void* const m = heap_alloc_zero(g_dat_869d48, static_cast<int>(d[0] << 2));
+            at<void*>(out, 0x1c) = m;
+            if (m) {
+                memcpy_backward_545550(static_cast<uint8_t*>(m), reinterpret_cast<const uint8_t*>(d + 1), static_cast<int>(d[0] << 2));
+            } else {
+                result = 0;
+            }
+        }
+    }
+    uint8_t* faces = nullptr;  // im Original ohne Block uninitialisiert
+    e = chain_find_by_key_54cc50(fi, chunk, &g_str_5ad520);
+    if (e) {
+        faces = reinterpret_cast<uint8_t*>(pow_chunk_load_data_checked_548da0(f, reinterpret_cast<uint8_t*>(e)));
+        if (faces) {
+            void* const m = heap_alloc_zero(g_dat_869d48, at<int>(faces, 0x14) << 2);
+            at<void*>(out, 0x20) = m;
+            if (m) {
+                memcpy_backward_545550(static_cast<uint8_t*>(m), faces + 0x18, at<int>(faces, 0x14) << 2);
+            } else {
+                result = 0;
+            }
+        }
+    }
+    uint8_t* table = f;
+    uint8_t* const ents = reinterpret_cast<uint8_t*>(chain_114_find_by_key_54cc00(f, &g_str_5ad518));
+    if (ents) {
+        table = static_cast<uint8_t*>(heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(n * 0x128)));
+        if (!table) return 0;
+        uint32_t cnt = 0;
+        uint8_t* it = reinterpret_cast<uint8_t*>(chain_find_by_key_54cc50(fi, ents, &g_str_5ad510));
+        if (it) {
+            uint8_t* slot = table;
+            do {
+                uint8_t* const d = reinterpret_cast<uint8_t*>(pow_chunk_load_data_checked_548da0(f, it));
+                if (d) {
+                    if (cnt >= n) break;
+                    at<uint32_t>(slot, 0) = at<uint32_t>(d, 0);
+                    memcpy_backward_545550(slot + 4, d + 4, 0x104);
+                    memcpy_backward_545550(slot + 0x108, d + 0x44, 0x18);
+                    const uint32_t k = at<uint32_t>(d, 0x5c);
+                    at<uint32_t>(slot, 0x120) = k;
+                    at<void*>(slot, 0x124) = heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(k * 0x108));
+                    if (at<uint32_t>(slot, 0x120) == 0) {
+                        at<void*>(slot, 0x124) = nullptr;
+                    } else {
+                        void* const m = heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(at<uint32_t>(slot, 0x120) * 0x108));
+                        at<void*>(slot, 0x124) = m;
+                        if (!m) return 0;
+                        memcpy_backward_545550(static_cast<uint8_t*>(m), d + 0x60, 0x108);
+                    }
+                    ++cnt;
+                    slot += 0x128;
+                }
+                it = reinterpret_cast<uint8_t*>(field14_or_zero_54ccc0(f, it));
+            } while (it);
+        }
+    }
+    uint8_t* const vt = at<uint8_t*>(at<uint8_t*>(obj, 0x74), 8);
+    uint32_t idx = 0;
+    for (uint32_t i = 0; i < at<uint32_t>(faces, 0x14); ++i) {
+        uint32_t* const v = at<uint32_t*>(out, 0x20) + i;
+        uint8_t* const ent = at<uint8_t*>(table, static_cast<int>((*v & 0x1fffffff) * 0x128 + 0x124));
+        if (ent) {
+            char* const path = working_dir_copy_533c60(nullptr, reinterpret_cast<const char*>(f),
+                                                       reinterpret_cast<const char*>(ent + 4));
+            at<LoadFileFn>(vt, 0x7c)(obj, path, &idx, 1);
+            g_dat_5c6c0c = idx;
+        } else {
+            idx = g_dat_5c6c0c;
+            bt_log(&g_str_5ad4d0, name);
+        }
+        uint32_t* const w = at<uint32_t*>(out, 0x20) + i;
+        *w = (*w & 0xe0000000u) | idx;
+    }
+    for (uint32_t i = 0; i < n; ++i) heap_free(at<void*>(table, static_cast<int>(i * 0x128 + 0x124)));
+    heap_free(table);
+    return result;
+}
+RE_HOOK(0x545d60, fn_545d60, "83 ec 18 53 55 8b 6c 24 24");
+
+// Rekursiver Lauf durch den Begrenzungsbaum (Kinder +0x14, +0x10, +0x18, +0x1c; Rechteck rect: x0, y0, ?, x1, y1) für den
+// Strahltest von 0x54a280: innere Knoten (+8 >= 0) bilden je Kind den Kasten aus Rechteckkante und Kindmaß (+8 Breite mit
+// Vorzeichen, +0xc Höhe, +0/+4 Höhenbereich) und steigen bei Treffer (0x549de0) ab; Blätter (+8 < 0 oder NaN) prüfen ihre vier
+// Felder (Kantenlänge 0x5c6d74+0x1db0, Höhen +0xc/+0x10) über 0x549af0 und setzen bei Treffer 0x5c6d9c = 1. Rückgabe wie im
+// Original das Ergebnis des letzten Aufrufs (der Aufrufer liest sie nicht).
+// FUNCTION: STTA 0x549ee0
+int __cdecl fn_549ee0(void* node_, void* rect_) {
+    uint8_t* const n = static_cast<uint8_t*>(node_);
+    const float* const p = static_cast<const float*>(rect_);
+    const uint32_t* const pu = static_cast<const uint32_t*>(rect_);
+    uint32_t loc[6];
+    const float* const box = reinterpret_cast<const float*>(loc);
+    int last = 0;
+    if (at<float>(n, 8) >= g_volume_min) {
+        uint8_t* c = at<uint8_t*>(n, 0x14);
+        if (c) {
+            const float c8 = at<float>(c, 8);
+            at<float>(loc, 0xc) = (c8 > g_volume_min) ? c8 + p[0] : p[0] - c8;
+            loc[0] = pu[0];
+            loc[1] = pu[1];
+            at<float>(loc, 0x10) = at<float>(c, 0xc) + p[1];
+            loc[2] = at<uint32_t>(c, 0);
+            loc[5] = at<uint32_t>(c, 4);
+            last = box_sphere_test_549de0(box);
+            if (last) last = fn_549ee0(c, loc);
+        }
+        c = at<uint8_t*>(n, 0x10);
+        if (c) {
+            const float c8 = at<float>(c, 8);
+            at<float>(loc, 0) = (c8 > g_volume_min) ? p[3] - c8 : c8 + p[3];
+            loc[1] = pu[1];
+            loc[2] = at<uint32_t>(c, 0);
+            loc[3] = pu[3];
+            at<float>(loc, 0x10) = at<float>(c, 0xc) + p[1];
+            loc[5] = at<uint32_t>(c, 4);
+            last = box_sphere_test_549de0(box);
+            if (last) last = fn_549ee0(c, loc);
+        }
+        c = at<uint8_t*>(n, 0x18);
+        if (c) {
+            const float c8 = at<float>(c, 8);
+            at<float>(loc, 0xc) = (c8 > g_volume_min) ? c8 + p[0] : p[0] - c8;
+            loc[0] = pu[0];
+            at<float>(loc, 4) = p[4] - at<float>(c, 0xc);
+            loc[4] = pu[4];
+            loc[2] = at<uint32_t>(c, 0);
+            loc[5] = at<uint32_t>(c, 4);
+            last = box_sphere_test_549de0(box);
+            if (last) last = fn_549ee0(c, loc);
+        }
+        c = at<uint8_t*>(n, 0x1c);
+        if (c) {
+            const float c8 = at<float>(c, 8);
+            at<float>(loc, 0) = (c8 > g_volume_min) ? p[3] - c8 : c8 + p[3];
+            at<float>(loc, 4) = p[4] - at<float>(c, 0xc);
+            loc[3] = pu[3];
+            loc[2] = at<uint32_t>(c, 0);
+            loc[4] = pu[4];
+            loc[5] = at<uint32_t>(c, 4);
+            last = box_sphere_test_549de0(box);
+            if (last) last = fn_549ee0(c, loc);
+        }
+        return last;
+    }
+    uint8_t* c = at<uint8_t*>(n, 0x14);
+    if (c) {
+        loc[0] = pu[0];
+        loc[1] = pu[1];
+        loc[2] = at<uint32_t>(c, 0xc);
+        at<float>(loc, 0xc) = p[0] + at<float>(g_dat_5c6d74, 0x1db0);
+        at<float>(loc, 0x10) = p[1] + at<float>(g_dat_5c6d74, 0x1db0);
+        loc[5] = at<uint32_t>(c, 0x10);
+        last = box_sphere_test_549de0(box);
+        if (last) {
+            last = grid_patch_ray_hit_549af0(c);
+            if (last) g_dat_5c6d9c = 1;
+        }
+    }
+    c = at<uint8_t*>(n, 0x10);
+    if (c) {
+        at<float>(loc, 0) = p[3] - at<float>(g_dat_5c6d74, 0x1db0);
+        loc[1] = pu[1];
+        loc[2] = at<uint32_t>(c, 0xc);
+        loc[3] = pu[3];
+        at<float>(loc, 0x10) = p[1] + at<float>(g_dat_5c6d74, 0x1db0);
+        loc[5] = at<uint32_t>(c, 0x10);
+        last = box_sphere_test_549de0(box);
+        if (last) {
+            last = grid_patch_ray_hit_549af0(c);
+            if (last) g_dat_5c6d9c = 1;
+        }
+    }
+    c = at<uint8_t*>(n, 0x18);
+    if (c) {
+        loc[0] = pu[0];
+        at<float>(loc, 4) = p[4] - at<float>(g_dat_5c6d74, 0x1db0);
+        loc[2] = at<uint32_t>(c, 0xc);
+        at<float>(loc, 0xc) = p[0] + at<float>(g_dat_5c6d74, 0x1db0);
+        loc[4] = pu[4];
+        loc[5] = at<uint32_t>(c, 0x10);
+        last = box_sphere_test_549de0(box);
+        if (last) {
+            last = grid_patch_ray_hit_549af0(c);
+            if (last) g_dat_5c6d9c = 1;
+        }
+    }
+    c = at<uint8_t*>(n, 0x1c);
+    if (c) {
+        at<float>(loc, 0) = p[3] - at<float>(g_dat_5c6d74, 0x1db0);
+        at<float>(loc, 4) = p[4] - at<float>(g_dat_5c6d74, 0x1db0);
+        loc[2] = at<uint32_t>(c, 0xc);
+        loc[3] = pu[3];
+        loc[4] = pu[4];
+        loc[5] = at<uint32_t>(c, 0x10);
+        last = box_sphere_test_549de0(box);
+        if (last) {
+            last = grid_patch_ray_hit_549af0(c);
+            if (last) g_dat_5c6d9c = 1;
+        }
+    }
+    return last;
+}
+RE_HOOK(0x549ee0, fn_549ee0, "83 ec 18 53 8b 5c 24 20");

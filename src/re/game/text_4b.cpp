@@ -3115,3 +3115,127 @@ int __cdecl mission_transports_launch_4b6a60(int, void* p) {
     return r;
 }
 RE_HOOK(0x4b6a60, mission_transports_launch_4b6a60, "83 ec 4c 55 8b 6c 24 58");
+
+// ---- Paket w16_5: Einheiten und Krieger einer Mission anlegen
+namespace {
+auto* const sub_4f2740 = re::orig<void* __cdecl(int, int, int, const char*, const int*, const int*, uint8_t*, int, int,
+                                               int)>(0x4f2740);
+auto* const list_find_obj_field8_48bc40 = re::orig<uint8_t* __cdecl(int, uint32_t)>(0x48bc40);
+auto* const message_deliver = re::orig<int __cdecl(int, int, int, int, int)>(0x537db0);
+const float& const_55c514 = re::global<const float>(0x55c514);
+const float& g_float_570f70 = re::global<const float>(0x570f70);
+const float& g_float_570f74 = re::global<const float>(0x570f74);
+const float& g_float_570f78 = re::global<const float>(0x570f78);
+const char* const& g_name_ptr_570f84 = re::global<const char* const>(0x570f84);
+const char* const& g_name_ptr_570f88 = re::global<const char* const>(0x570f88);
+}  // namespace
+
+// Sechs Einheiten um den Punkt 0x570f70 anlegen (0x4f2740: "Alexander Bishop" Typ 0x80, "Karl Nixon" Typ 0xd4 einen
+// Schritt 0x55c514 in x, dann vier Typ-0x7a-Einheiten ringsum), je Einheit +0xc4/+0xac/+0xdc + i * 4 setzen und die
+// Position per 0x13 schicken; danach zwei Objekte 0x82/0x83 bei (0, 0, -100) über 0x49ade0 nach +0xf4/+0x124.
+// Sprungtabelle 0x4bf8f8 (sechs Fälle in Adressreihenfolge, aus der Exe gelesen). Rückgabe EAX = Objekt +0x124.
+// FUNCTION: STTA 0x4bf560
+int __cdecl mission_create_units_bishop_4bf560(uint8_t* p) {
+    uint8_t* const sel = send_11b_49adc0();
+    int msg[16] = {};
+    float pd[6] = {0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f};  // Position, Richtung (0, -1, 0)
+    msg[1] = at(sel, 8);
+    msg[10] = 1;
+    msg[12] = 0x3f800000;  // 1.0f
+    uint8_t* const owner = send_11b_49adc0();
+    const int* const pos = reinterpret_cast<const int*>(pd);
+    const int* const dir = reinterpret_cast<const int*>(pd + 3);
+    for (int i = 0; i < 6; ++i) {
+        uint8_t* u;
+        if (i == 0) {
+            pd[0] = g_float_570f70;
+            pd[1] = g_float_570f74;
+            pd[2] = g_float_570f78;
+            u = static_cast<uint8_t*>(
+                sub_4f2740(0x80, 0x6e, 7, reinterpret_cast<const char*>(0x570394), pos, dir, owner, 0, 1, 0));
+        } else {
+            int type = 0x7a, b = 0, c = 0;
+            const char* name = nullptr;
+            float x = g_float_570f70, y = g_float_570f74;
+            if (i == 1) {
+                x = g_float_570f70 + const_55c514;
+                type = 0xd4;
+                b = 0x73;
+                c = 3;
+                name = reinterpret_cast<const char*>(0x5713b4);
+            } else if (i == 2) {
+                x = g_float_570f70 + const_55c514;
+                y = g_float_570f74 + const_55c514;
+                b = 0x22;
+            } else if (i == 3) {
+                y = g_float_570f74 + const_55c514;
+                b = 0x19;
+            } else if (i == 4) {
+                y = g_float_570f74 - const_55c514;
+                b = 0x1e;
+            } else {
+                x = g_float_570f70 - const_55c514;
+                b = 0x20;
+            }
+            pd[0] = x;
+            pd[1] = y;
+            pd[2] = g_float_570f78;
+            u = static_cast<uint8_t*>(sub_4f2740(type, b, c, name, pos, dir, owner, 0, 1, 0));
+            at<uint32_t>(u, 0x44) &= 0xfffffffbu;
+        }
+        at<uint8_t*>(p, 0xc4 + i * 4) = u;
+        uint8_t* const s = reinterpret_cast<uint8_t*>(send_11a_49ad60(at(u, 0x40)));
+        at<uint8_t*>(p, 0xac + i * 4) = s;
+        if (s) {
+            input_dispatch(at(s, 0xc8), 0x13, reinterpret_cast<int>(pd), 0);
+            at<uint32_t>(s, 0x18) &= 0xef9fffffu;
+            at(p, 0xdc + i * 4) = at(u, 0x40);
+        }
+    }
+    for (int k = 0; k < 2; ++k) {
+        const int off = k ? 0x124 : 0xf4;
+        msg[2] = 0;
+        msg[3] = 0;
+        msg[4] = static_cast<int>(0xc2c80000u);  // -100.0f
+        msg[0] = k ? 0x83 : 0x82;
+        uint8_t* const o = reinterpret_cast<uint8_t*>(dispatch_113_49ade0(reinterpret_cast<int>(msg), 0));
+        at<uint8_t*>(p, off) = o;
+        at<uint32_t>(at<uint8_t*>(o, 0xc4), 0x7c) &= 0xffffff7fu;
+        at<uint32_t>(at<uint8_t*>(at<uint8_t*>(p, off), 0xc4), 0x7c) |= 8u;
+        at<uint32_t>(at<uint8_t*>(p, off), 0x18) &= 0xefbfffffu;
+        at(p, k ? 0x120 : 0xf8) = at(at<uint8_t*>(p, off), 0x10);
+    }
+    return at(p, 0x124);
+}
+RE_HOOK(0x4bf560, mission_create_units_bishop_4bf560, "83 ec 5c 53 55 56 57");
+
+// Vier Krieger (Nachricht 0x1a über message_deliver 0x113) abwechselnd an den Punkten BSW3 (Name *0x570f84) und
+// BSW2 (Name *0x570f88) anlegen, Kennung +0x10 nach +0x100..+0x10c, je 0x317 mit dem Objekt 0x59a, Protokoll
+// "Create WArrior[%d] at BSW3/BSW4". Rückgabe EAX = +0x12c nach dem Setzen von Bit 1.
+// FUNCTION: STTA 0x4bf910
+int __cdecl mission_create_warriors_bsw_4bf910(uint8_t* p) {
+    const int comp = input_dispatch(global_5b7ec4_get(), 0x124, 0x56107c, 0);  // "Computer"
+    int msg[16] = {};
+    msg[1] = at(reinterpret_cast<uint8_t*>(comp), 8);
+    msg[10] = 1;
+    msg[12] = 0x3f800000;  // 1.0f
+    msg[14] = 1;
+    const int target = reinterpret_cast<int>(list_find_obj_field8_48bc40(reinterpret_cast<int>(g_node_5d20fc), 0x59a));
+    for (int i = 0; i < 4; ++i) {
+        const bool bsw2 = (i & 1) != 0;
+        const char* const name = bsw2 ? g_name_ptr_570f88 : g_name_ptr_570f84;
+        uint8_t* const q = reinterpret_cast<uint8_t*>(foreach_result_488110(g_node_5d20fc, name));
+        std::memcpy(&msg[2], q + 0x10, 12);
+        bt_log(reinterpret_cast<const char*>(bsw2 ? 0x5713dc : 0x57140c), static_cast<double>(at<float>(q, 0x10)),
+               static_cast<double>(at<float>(q, 0x14)), static_cast<double>(at<float>(q, 0x18)));
+        msg[14] = 1;
+        msg[0] = 0x1a;
+        uint8_t* const w =
+            reinterpret_cast<uint8_t*>(message_deliver(global_5b7ec4_get(), 0, 0x113, reinterpret_cast<int>(msg), 0));
+        at(p, 0x100 + i * 4) = at(w, 0x10);
+        input_dispatch(at(w, 0xcc), 0x317, target, 0);
+        bt_log(reinterpret_cast<const char*>(bsw2 ? 0x5713c0 : 0x5713f0), at(w, 0x10));
+    }
+    return at(p, 0x12c) |= 2;
+}
+RE_HOOK(0x4bf910, mission_create_warriors_bsw_4bf910, "55 8b ec 83 e4 f8 83 ec 44");

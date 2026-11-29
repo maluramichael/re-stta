@@ -693,3 +693,126 @@ void __cdecl clamp_to_bounds_ground_41ed80(void* p1, float* p2) {
     if (p2[2] > at<float>(p1, 0x40)) p2[2] = at<float>(p1, 0x40);
 }
 RE_HOOK(0x41ed80, clamp_to_bounds_ground_41ed80, "83 ec 30 56 8b 74 24 3c");
+
+// ---- Paket w16_0
+namespace {
+auto* const global_5b7e84_get = re::orig<int __cdecl()>(0x4f3a30);
+auto* const global_5b7e88_get = re::orig<int __cdecl()>(0x4effd0);
+auto* const vec3_dist_sq_53c960 = re::orig<double __cdecl(const float*, const float*)>(0x53c960);  // ST0
+auto* const prog0_setup_48ec20 = re::orig<int __cdecl(int)>(0x48ec20);
+auto* const dispatch_723_if_marked_4a7270 = re::orig<int __cdecl()>(0x4a7270);
+auto* const list_last_or_dispatch_12a_49ae40 = re::orig<int __cdecl(int)>(0x49ae40);
+auto* const entry_pop_last_49afd0 = re::orig<int __cdecl(int)>(0x49afd0);
+auto* const list_node_add_33_4a0630 = re::orig<void* __cdecl(void*, int, int, uint32_t)>(0x4a0630);
+auto* const move_value_42b260 = re::orig<void __cdecl(void*)>(0x42b260);
+auto* const yaw_sincos_set_420980 = re::orig<void* __cdecl(void*, void*)>(0x420980);
+auto* const dispatch_by_mode64_429e90 = re::orig<int __cdecl(int*, const float*)>(0x429e90);
+const float& g_float_55c318 = re::global<const float>(0x55c318);
+const float& g_float_55c404 = re::global<const float>(0x55c404);
+}  // namespace
+
+// Schritt einer Einheit p (*p = Einheit): Ist sie markiert (+0x18 Bit 0x1000000), p+0x228 frei und 0x4f3a30 == 1, wird
+// die erste andere Einheit der Liste (+0xf0, Zahl +0xf4) gesucht, deren Maske +0x14 sich mit a1+8 überschneidet, deren
+// Id +0x10 nicht in der Liste p+0x22c (Zahl p+0x24c) steht und deren Position im Quadrat höchstens 0x55c318 entfernt ist;
+// für sie Meldung 0x41e (p+0x2c Bit 0x20) bzw. 0x7b-Objekt, 0x927, 0x225 und 0x11f an target. Danach den letzten
+// Befehl der Einheit (0x49ae40) ausführen: Typ 3 (Ziel erreicht unter 0x55c404 im Quadrat: anhalten, sonst 0x15 und
+// 0x429e90) oder Typ 0x16 (Blickrichtung setzen, Code wie 0x420980). Rückgabe 1 nur bei Typ 0x16 mit Bit 8, sonst 0.
+// FUNCTION: STTA 0x41fce0
+int __cdecl unit_order_step_41fce0(int, void* a1, int target, int* p) {
+    uint8_t* u = static_cast<uint8_t*>(as_ptr(p[0]));
+    if ((at<uint32_t>(u, 0x18) & 0x1000000) && p[0x8a] == 0 && global_5b7e84_get() == 1) {
+        u = static_cast<uint8_t*>(as_ptr(p[0]));
+        uint32_t i = 0;
+        bool found = false;
+        if (at<uint32_t>(u, 0xf4) != 0) {
+            do {
+                uint8_t* const o = at<uint8_t**>(u, 0xf0)[i];
+                if (at<uint32_t>(a1, 8) & at<uint32_t>(o, 0x14)) {
+                    bool listed = false;
+                    const uint32_t n = static_cast<uint32_t>(p[0x93]);
+                    const int id = at<int>(o, 0x10);
+                    for (uint32_t k = 0; k < n; ++k) {
+                        if (id == p[0x8b + k]) {
+                            listed = true;
+                            break;
+                        }
+                    }
+                    // FCOMP, TEST AH,0x41: kleiner, gleich oder NaN.
+                    if (!listed && o != u &&
+                        !(vec3_dist_sq_53c960(&at<float>(o, 0x20), &at<float>(u, 0x20)) > static_cast<double>(g_float_55c318))) {
+                        found = true;
+                        break;
+                    }
+                }
+                u = static_cast<uint8_t*>(as_ptr(p[0]));
+                ++i;
+            } while (i < at<uint32_t>(u, 0xf4));
+        }
+        if (found) {
+            if (at<uint8_t>(p, 0x2c) & 0x20) {
+                input_dispatch(target, 0x41e, nullptr, nullptr);
+            } else {
+                if (!(p[10] & 0x40000)) entity_create_7b_41fc80(target, p);
+                if (p[10] & 0x80000)
+                    input_dispatch(global_5b7e88_get(), 0x927, as_ptr(at<int>(as_ptr(p[0]), 0x10)), nullptr);
+                input_dispatch(target, 0x225, nullptr, nullptr);
+                if (!(p[10] & 0x40000)) {
+                    input_dispatch(global_5b7ec4_get(), 0x11f, as_ptr(p[0]), as_ptr(at<int>(as_ptr(p[0]), 0x14)));
+                    prog0_setup_48ec20(global_5b7ec4_get());
+                    dispatch_723_if_marked_4a7270();
+                }
+            }
+        }
+    }
+    p[0xb] &= ~3;
+    uint8_t* const cmd = static_cast<uint8_t*>(as_ptr(list_last_or_dispatch_12a_49ae40(p[0])));
+    const int type = at<int>(cmd, 8);
+    if (type == 3) {
+        p[0x31] = 0;
+        p[0x30] = 0;
+        p[0x14] = 0;
+        if (at<uint8_t>(cmd, 0x34) & 8) {
+            entry_pop_last_49afd0(p[0]);
+            return 0;
+        }
+        uint8_t* const unit = static_cast<uint8_t*>(as_ptr(p[0]));
+        float* const goal = &at<float>(cmd, 0x18);
+        uint8_t* const body = at<uint8_t*>(unit, 0xc4);
+        const float dx = at<float>(body, 0x1c) - goal[0];
+        const float dy = at<float>(body, 0x20) - goal[1];
+        const float dz = at<float>(body, 0x24) - goal[2];
+        // FCOMP, TEST AH,1: kleiner oder NaN.
+        if (!(dz * dz + dy * dy + dx * dx >= g_float_55c404)) {
+            p[0xf] = 1;
+            if (p[0xe] != 0x1c) p[0xe] = 1;
+            entry_pop_last_49afd0(reinterpret_cast<int>(unit));
+            input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x17, nullptr, nullptr);
+            move_value_42b260(p);
+            return 0;
+        }
+        input_dispatch(at<int>(unit, 0xc8), 0x15, goal, nullptr);
+        dispatch_by_mode64_429e90(p, goal);
+        return 0;
+    }
+    if (type == 0x16) {
+        if (at<uint8_t>(cmd, 0x34) & 8) {
+            entry_pop_last_49afd0(p[0]);
+            return 1;
+        }
+        if (at<int>(cmd, 0x10) != 0) return 0;
+        p[0x24] = at<int>(cmd, 0x24);
+        p[0x25] = at<int>(cmd, 0x28);
+        p[0x26] = at<int>(cmd, 0x2c);
+        input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x17, nullptr, nullptr);
+        input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x1f, &at<int>(cmd, 0x24), nullptr);
+        input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x1b, nullptr, nullptr);
+        if (p[0x22] == 0) p[0x22] = reinterpret_cast<int>(list_node_add_33_4a0630(at<void*>(as_ptr(p[0]), 0xc4), 1, 0, 0));
+        p[0xf] = 0x19;
+        p[0xe] = 0x19;
+        // Im Original eingebettet, Befehl für Befehl gleich 0x420980 (atan2, sin, cos auf dem x87-Stapel).
+        yaw_sincos_set_420980(p, at<void*>(cmd, 0x14));
+        return 0;
+    }
+    return 0;
+}
+RE_HOOK(0x41fce0, unit_order_step_41fce0, "53 55 56 8b 74 24 1c 57");

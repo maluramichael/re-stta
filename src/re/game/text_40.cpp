@@ -1626,9 +1626,9 @@ auto* const font_frames_copy_5383e0 = re::orig<int __cdecl(const char* file, con
 auto* const display_call_rom_ppm_4815e0 = re::orig<int __cdecl()>(0x4815e0);
 auto* const list_4_find_by_name_539ed0 = re::orig<void* __cdecl(void*, const char*)>(0x539ed0);
 auto* const call_53a030_zero_53a010 = re::orig<void* __cdecl(int, int)>(0x53a010);
-auto* const fn_404e50 = re::orig<void* __cdecl(int, int, void*)>(0x404e50);
+auto* const sub_404e50 = re::orig<void* __cdecl(int, int, void*)>(0x404e50);
 auto* const object_with_children_free_539ca0 = re::orig<void __cdecl(void*)>(0x539ca0);
-auto* const fn_409500 = re::orig<int __cdecl(void*, int, int, int)>(0x409500);
+auto* const sub_409500 = re::orig<int __cdecl(void*, int, int, int)>(0x409500);
 auto* const global_5d2224_get = re::orig<int __cdecl()>(0x4042f0);
 auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
 auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
@@ -1671,7 +1671,7 @@ void* __cdecl names_lists_create_403610(int p1, int p2, void* p3, uint8_t* p4, i
     at<int>(s, 0) = count;
     void* list = call_53a030_zero_53a010(p1, at<int>(p3, 0x50));
     at<void*>(s, 4) = list;
-    if (p5) at<void*>(s, 8) = fn_404e50(p1, p5, list);
+    if (p5) at<void*>(s, 8) = sub_404e50(p1, p5, list);
     uint8_t* e = p4;
     for (int i = 0; i < count; ++i, e += 0xc) {
         reinterpret_cast<void**>(at<void*>(s, 0xc))[i] = list_4_find_by_name_539ed0(at<void*>(s, 4), at<const char*>(e, 0));
@@ -1779,7 +1779,7 @@ RE_HOOK(0x404700, hit_test_dispatch_404700, "8b 44 24 08 8b 48 08 8b 09 49");
 // Gibt immer 1 zurück; ruft 0x409500, wenn der Zustand (*p1) 1 ist.
 // FUNCTION: STTA 0x408620
 int __cdecl state1_forward_409500_408620(int* p1, int p2, int p3, int p4) {
-    if (*p1 == 1) fn_409500(p1, p2, p3, p4);
+    if (*p1 == 1) sub_409500(p1, p2, p3, p4);
     return 1;
 }
 RE_HOOK(0x408620, state1_forward_409500_408620, "8b 44 24 04 83 38 01 75 18");
@@ -2048,3 +2048,341 @@ int __cdecl effect_spawn_once_40df00(void* p) {
     return pow_slot_set_first_free_4587e0(at<int>(p, 0x1b0), b, 3);
 }
 RE_HOOK(0x40df00, effect_spawn_once_40df00, "81 ec c0 00 00 00 56");
+
+// ---- Paket w16_0
+namespace {
+auto* const table_entry_set_d6_495e40 = re::orig<int __cdecl()>(0x495e40);
+auto* const table_entry_set_e9_4944d0 = re::orig<int __cdecl()>(0x4944d0);
+auto* const table_entry_set_e1_4936a0 = re::orig<int __cdecl()>(0x4936a0);
+auto* const table_entry_cf_47ab40 = re::orig<int __cdecl()>(0x47ab40);
+auto* const table_entry_d0_47b390 = re::orig<int __cdecl()>(0x47b390);
+auto* const table_entry_02_479520 = re::orig<int __cdecl()>(0x479520);
+auto* const fn_499db0 = re::orig<int __cdecl()>(0x499db0);
+auto* const table_entry_set_c5_4a7160 = re::orig<int __cdecl()>(0x4a7160);
+auto* const table_entry_set_c6_4f7730 = re::orig<int __cdecl()>(0x4f7730);
+auto* const table_entry_set_c7_4f58a0 = re::orig<int __cdecl()>(0x4f58a0);
+auto* const tables_register_all_4ed8e0 = re::orig<int __cdecl()>(0x4ed8e0);
+auto* const tables_register_all_51aa30 = re::orig<int __cdecl()>(0x51aa30);
+auto* const table_entries_init_5005e0 = re::orig<int __cdecl()>(0x5005e0);
+auto* const register_entries_all_52ab50 = re::orig<int __cdecl()>(0x52ab50);
+auto* const register_entry_3b_52c3a0 = re::orig<int __cdecl()>(0x52c3a0);
+auto* const register_entry_32_52d140 = re::orig<int __cdecl()>(0x52d140);
+auto* const table_entry_set_7f_42e4d0 = re::orig<int __cdecl()>(0x42e4d0);
+auto* const table_entry_set_80_430f20 = re::orig<int __cdecl()>(0x430f20);
+auto* const register_entry_21_52d670 = re::orig<int __cdecl()>(0x52d670);
+auto* const register_entry_f3_52de40 = re::orig<int __cdecl()>(0x52de40);
+auto* const table_entry_register_20_5306a0 = re::orig<int __cdecl()>(0x5306a0);
+auto* const table_entry_init_id83_500990 = re::orig<int __cdecl()>(0x500990);
+auto* const table_entry_set_84_4feb80 = re::orig<int __cdecl()>(0x4feb80);
+auto* const table_entry_register_fb_5313c0 = re::orig<int __cdecl()>(0x5313c0);
+auto* const working_dir_copy_533c60 = re::orig<char* __cdecl(char*, const char*, const char*)>(0x533c60);
+auto* const copy_working_dir_533cd0 = re::orig<int __cdecl()>(0x533cd0);
+auto* const set_working_directory = re::orig<void __cdecl(const char*)>(0x533b60);
+auto* const workdir_restore = re::orig<void __cdecl()>(0x533d00);
+auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
+auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
+using GetPrivateProfileStringFn = DWORD(WINAPI*)(LPCSTR, LPCSTR, LPCSTR, LPSTR, DWORD, LPCSTR);
+GetPrivateProfileStringFn& get_private_profile_string_a = re::global<GetPrivateProfileStringFn>(0x55c08c);
+auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
+auto* const tess_object_create_53e340 = re::orig<int __cdecl(int, const void*, int, int, float, int, int, uint32_t,
+                                                             const float*, float, int, int, float, float)>(0x53e340);
+auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int, const char*, void*, int*)>(0x541a60);
+auto* const copy3_to_28_53f260 = re::orig<void* __cdecl(void*, const int*)>(0x53f260);
+const float& g_float_55c318 = re::global<const float>(0x55c318);
+const float& g_float_55c340 = re::global<const float>(0x55c340);
+const float& g_volume_scale = re::global<const float>(0x55c314);
+const float& g_float_561088 = re::global<const float>(0x561088);
+const float& g_float_56108c = re::global<const float>(0x56108c);
+const float& g_float_561090 = re::global<const float>(0x561090);
+
+// Eckpunkt der Vierecke für 0x53e340 (28 Byte): Wort 0, Farbe, Position, Texturkoordinaten.
+struct QuadVertex {
+    uint32_t w0;
+    uint32_t color;
+    float pos[3];
+    float s;
+    float t;
+};
+}  // namespace
+
+// Zehn Tabelleneinträge (0x88, 0x87, 0x89, 0xc3 mit dem Namen bei 0x56097c, 0xc4 mit den 12 Byte bei 0x560970, 0xd1 bis
+// 0xd3, 0xf1, 0xf2; Wort 2 jeweils 4) über 0x537960 eintragen, danach 25 weitere Registrierfunktionen. Der Eintragspuffer
+// wird wie im Original zwischen den Einträgen nicht geleert: gesetzt werden nur die Wörter 0 bis 4 und das erste Byte ab
+// Wort 5 (bzw. die kopierten Namensbytes). Rückgabe: Ergebnis der letzten Registrierung (0x5313c0).
+// FUNCTION: STTA 0x403110
+int __cdecl tables_register_all_403110() {
+    TableEntry e = {};
+    auto put = [&e](int id, uint32_t callback, int size) {
+        e.w[0] = id;
+        e.w[1] = static_cast<int>(callback);
+        e.w[2] = 4;
+        e.w[3] = size;
+        e.w[4] = 0;
+        table_entry_set_537960(e);
+    };
+    auto put0 = [&](int id, uint32_t callback, int size) {
+        reinterpret_cast<uint8_t*>(&e.w[5])[0] = 0;
+        put(id, callback, size);
+    };
+    put0(0x88, 0x49b920, 0x6c);
+    put0(0x87, 0x49d710, 0x6c);
+    put0(0x89, 0x497f50, 0x270);
+    std::memcpy(&e.w[5], game_str(0x56097c), 15);
+    put(0xc3, 0x405c90, 0xe0);
+    std::memcpy(&e.w[5], game_str(0x560970), 12);
+    put(0xc4, 0x407060, 0x344);
+    put0(0xd1, 0x480d40, 0x140);
+    put0(0xd2, 0x481da0, 4);
+    put0(0xd3, 0x491a20, 0x5c);
+    put0(0xf1, 0x4fa300, 0xa4);
+    put0(0xf2, 0x4a4b10, 0x24);
+    table_entry_set_d6_495e40();
+    table_entry_set_e9_4944d0();
+    table_entry_set_e1_4936a0();
+    table_entry_cf_47ab40();
+    table_entry_d0_47b390();
+    table_entry_02_479520();
+    fn_499db0();
+    table_entry_set_c5_4a7160();
+    table_entry_set_c6_4f7730();
+    table_entry_set_c7_4f58a0();
+    tables_register_all_4ed8e0();
+    tables_register_all_51aa30();
+    table_entries_init_5005e0();
+    register_entries_all_52ab50();
+    table_entry_set_3a_403aa0();
+    register_entry_3b_52c3a0();
+    register_entry_32_52d140();
+    table_entry_set_7f_42e4d0();
+    table_entry_set_80_430f20();
+    register_entry_21_52d670();
+    register_entry_f3_52de40();
+    table_entry_register_20_5306a0();
+    table_entry_init_id83_500990();
+    table_entry_set_84_4feb80();
+    return table_entry_register_fb_5313c0();
+}
+RE_HOOK(0x403110, tables_register_all_403110, "83 ec 34 53 55 56 57 83 ec 34");
+
+// Liest die Ini-Datei path (Arbeitsverzeichnis vorübergehend auf path): Abschnitte nach Format 0x560c3c mit Nummer ab 0,
+// Schlüssel 0x560c38 ("Name" Zahl Zahl) ergibt je einen Listenknoten (0x404cd0); darin Schlüssel nach 0x560c20 ab 0
+// ("Name" "Name" und fünf Zahlen) je einen Unterknoten (0x404d60) mit Wert +8, Namensindex +0x1c (0x4051e0 in table) und
+// den Schlüsseln 0x64 bis 0x66 des zweiten Namens aus lists (+0x60 bis +0x68). Die Zeit der Ini-Zugriffe wird gemessen
+// und mit der Gesamtzeit ins Log geschrieben (0x560bb4, "[B2D]"). Rückgabe: die Liste (0, wenn sie nicht angelegt wurde).
+// FUNCTION: STTA 0x404e50
+void* __cdecl b2d_ini_load_404e50(const char* path, int* table, void* lists) {
+    char file[0x108] = {};
+    char section[0x104];
+    char key[0x64];
+    char value[0x400];
+    working_dir_copy_533c60(file, nullptr, path);
+    copy_working_dir_533cd0();
+    set_working_directory(path);
+    const DWORD start = time_get_55c230();
+    void* const list = list_new_404c30();
+    DWORD ini_ms = 0;
+    const char* const empty = reinterpret_cast<const char*>(&g_5b188c);
+    auto read = [&](const char* sec, const char* k) {
+        const DWORD t = time_get_55c230();
+        const DWORD n = get_private_profile_string_a(sec, k, empty, value, 0x400, file);
+        ini_ms += time_get_55c230() - t;
+        return n;
+    };
+    if (list) {
+        int sec_index = 0;
+        crt_sprintf(section, game_str(0x560c3c), sec_index);
+        DWORD n = read(section, game_str(0x560c38));
+        while (n) {
+            char name[0x40];
+            int a = 0;
+            int b = 0;
+            if (crt_sscanf_54d6d9(value, game_str(0x560c28), name, &a, &b) != 3) break;
+            void* const node = list_node_create_404cd0(list, name, a, b);
+            if (!node) break;
+            int key_index = 0;
+            crt_sprintf(key, game_str(0x560c20), key_index);
+            n = read(section, key);
+            while (n) {
+                char name1[0x40];
+                char name2[0x40];
+                int v8 = 0;
+                int c1 = 0;
+                int c2 = 0;
+                int c3 = 0;
+                int c4 = 0;
+                if (crt_sscanf_54d6d9(value, game_str(0x560c00), name1, name2, &v8, &c1, &c2, &c3, &c4) != 7) break;
+                void* const sub = list_subnode_create_404d60(node, name1, c1, c2, c3, c4);
+                if (sub) {
+                    at<int>(sub, 8) = v8;
+                    at<int>(sub, 0x1c) = name_table_lookup_4051e0(name1, table);
+                    void* const found = list_4_find_by_name_539ed0(lists, name2);
+                    if (found) {
+                        const int f = reinterpret_cast<int>(found);
+                        at<int>(sub, 0x60) = list_58_find_next_by_key_539f20(f, 0, 0x64);
+                        at<int>(sub, 0x64) = list_58_find_next_by_key_539f20(f, 0, 0x65);
+                        at<int>(sub, 0x68) = list_58_find_next_by_key_539f20(f, 0, 0x66);
+                    } else {
+                        at<int>(sub, 0x60) = 0;
+                        at<int>(sub, 0x64) = 0;
+                        at<int>(sub, 0x68) = 0;
+                    }
+                }
+                ++key_index;
+                crt_sprintf(key, game_str(0x560c20), key_index);
+                n = read(section, key);
+            }
+            ++sec_index;
+            crt_sprintf(section, game_str(0x560c3c), sec_index);
+            n = read(section, game_str(0x560c38));
+        }
+    }
+    const DWORD total = time_get_55c230() - start;
+    // x87 mit 24 Bit Mantisse: Produkt und Quotient runden auf float, erst dann double für das Log.
+    const float seconds = static_cast<float>(total) * g_float_55c2f0;
+    const float share = static_cast<float>(ini_ms) / static_cast<float>(total) * g_float_55c318;
+    bt_log(game_str(0x560bb4), path, static_cast<double>(seconds), static_cast<double>(share));
+    workdir_restore();
+    return list;
+}
+RE_HOOK(0x404e50, b2d_ini_load_404e50, "81 ec 64 07 00 00 53 55 56");
+
+// Lichtkegel als Viereck: Breite w quer zu dir (Kreuzprodukt des Vektors bei 0x561088 mit dir), Länge len entlang dir ab
+// pos. Ein altes Objekt in *slot wird über 0x53e5b0 zurückgegeben. Trifft die Kegelspitze den Boden (0x544540), richtet
+// sich die Deckkraft nach der Höhe pos.z - Spitze.z, sonst ist sie die z-Komponente des Querversatzes (wie im Original).
+// Neues Objekt über 0x53e340 nach *slot, Rückgabe dasselbe. Vergleiche mit NaN-Verhalten des Originals.
+// FUNCTION: STTA 0x409140
+int __cdecl light_cone_quad_create_409140(int* slot, int a1, const float* pos, const float* dir, float, float w, float len,
+                                          int, uint32_t color) {
+    const float cx = g_float_561090 * dir[1] - g_float_56108c * dir[2];
+    const float cy = g_float_561088 * dir[2] - g_float_561090 * dir[0];
+    const float cz = g_float_56108c * dir[0] - g_float_561088 * dir[1];
+    const float side[3] = {cx * w, cy * w, cz * w};
+    const float fwd[3] = {len * dir[0], len * dir[1], len * dir[2]};
+    if (*slot) {
+        tess_node_recycle_53e5b0(as_ptr(*slot));
+        *slot = 0;
+    }
+    float tip[3] = {len * dir[0] + pos[0], len * dir[1] + pos[1], len * dir[2] + pos[2]};
+    auto argb_of = [](float a) {
+        const uint32_t v = static_cast<uint32_t>(static_cast<int64_t>(a * g_volume_scale));  // __ftol
+        uint32_t t = (v | 0xffffff00u) << 8;
+        t = (t | v) << 8;
+        return v | t;
+    };
+    // FCOM mit 1.0, TEST AH,0x40: gleich oder NaN.
+    auto is_one = [](float a) { return !(a < g_float_one || a > g_float_one); };
+    float alpha;
+    uint32_t argb;
+    if (grid_tri_height_544540(global_5b7f14_get(), tip)) {
+        const float h = pos[2] - tip[2];
+        if (!(h >= g_volume_min) || w + w >= h) {
+            alpha = g_float_one;
+            argb = 0xffffffff;
+        } else if (!(w * g_float_55c340 > h) || !(w < g_volume_min || w > g_volume_min)) {
+            alpha = g_volume_min;
+            argb = argb_of(alpha);
+        } else {
+            alpha = g_float_55c340 - h / w;
+            argb = is_one(alpha) ? 0xffffffff : argb_of(alpha);
+        }
+    } else {
+        alpha = side[2];
+        argb = is_one(alpha) ? 0xffffffff : argb_of(alpha);
+    }
+    QuadVertex v[4] = {};
+    for (int i = 0; i < 3; ++i) {
+        v[0].pos[i] = side[i] + pos[i];
+        v[1].pos[i] = fwd[i] + (side[i] + pos[i]);
+        v[2].pos[i] = fwd[i] + (pos[i] - side[i]);
+        v[3].pos[i] = pos[i] - side[i];
+    }
+    v[0].color = 0xff000000;
+    v[0].s = 1.0f;
+    v[0].t = 1.0f;
+    v[1].color = color;
+    v[1].s = 1.0f;
+    v[1].t = 0.0f;
+    v[2].color = color;
+    v[2].s = 0.0f;
+    v[2].t = 0.0f;
+    v[3].color = 0xff000000;
+    v[3].s = 0.0f;
+    v[3].t = 1.0f;
+    const int flags = !(alpha < g_volume_min || alpha > g_volume_min) ? 0x20 : 0;
+    const int r = tess_object_create_53e340(global_5b7f14_get(), v, 4, a1, 2.0f, flags, 3, argb, dir, 10.0f, 0x28, 4, 0.5f,
+                                            1.0f);
+    *slot = r;
+    return r;
+}
+RE_HOOK(0x409140, light_cone_quad_create_409140, "81 ec a8 00 00 00 d9 05 90 10 56 00");
+
+// Lichtobjekt p neu ausrichten: Basis und Richtung aus der Matrix des Kindknotens 0x5610d0 von spw (falls vorhanden), sonst
+// pos (z + 0x55c358) und dir; Basis nach p+0xc. Quer dazu (-dir.y, dir.x, 0). Bei ungerader Anzahl p+4 liegt Eintrag 0 in
+// der Mitte (Ausrichtung über 0x53cac0), die übrigen abwechselnd im Abstand -/+ p+8 quer versetzt. Die Kegel (0x409140)
+// nutzen wie im Original immer die Basis, den Platz und die Länge von Eintrag 0. Rückgabe 1.
+// FUNCTION: STTA 0x409500
+int __cdecl lights_place_409500(void* p, const float* pos, const float* dir, int spw) {
+    float base[3];
+    float d[3];
+    float mat[16];
+    int scratch = 0;
+    if (spw && spw_find_named_child_then_541430_541a60(spw, game_str(0x5610d0), mat, &scratch)) {
+        base[0] = mat[12];
+        base[1] = mat[13];
+        base[2] = mat[14];
+        at<float>(p, 0xc) = base[0];
+        at<float>(p, 0x10) = base[1];
+        at<float>(p, 0x14) = base[2];
+        d[0] = mat[0];
+        d[1] = mat[1];
+        d[2] = mat[2];
+    } else {
+        base[0] = pos[0];
+        base[1] = pos[1];
+        base[2] = pos[2];
+        at<float>(p, 0xc) = base[0];
+        at<float>(p, 0x10) = base[1];
+        base[2] = base[2] + g_float_55c358;
+        at<float>(p, 0x14) = base[2];
+        d[0] = dir[0];
+        d[1] = dir[1];
+        d[2] = dir[2];
+    }
+    const float side[3] = {g_volume_min - dir[1], dir[0] - g_volume_min, 0.0f};
+    uint32_t i = 0;
+    if (at<uint8_t>(p, 4) & 1) {
+        uint8_t* e = at<uint8_t*>(p, 0x18);
+        light_cone_quad_create_409140(&at<int>(e, 0x1c), at<int>(p, 0x24), base, d, 2.0f, 5.0f, at<float>(e, 0), at<int>(e, 4),
+                                      at<uint32_t>(e, 4));
+        e = at<uint8_t*>(p, 0x18);
+        const float s[3] = {at<float>(e, 0) * d[0], at<float>(e, 0) * d[1], at<float>(e, 0) * d[2]};
+        if (at<void*>(e, 0x14)) {
+            const float c[3] = {base[0], base[1], base[2]};
+            vec3_normalize_to_53cac0(s, &at<float>(at<void*>(e, 0x14), 0x1c));
+            e = at<uint8_t*>(p, 0x18);
+            at<float>(e, 8) = c[0];
+            at<float>(e, 0xc) = c[1];
+            at<float>(e, 0x10) = c[2];
+            copy3_to_28_53f260(at<void*>(at<uint8_t*>(p, 0x18), 0x14), reinterpret_cast<const int*>(c));
+        }
+        i = 1;
+    }
+    for (uint32_t off = i << 5; i < at<uint32_t>(p, 4); ++i, off += 0x20) {
+        const float k = (i & 1) ? at<float>(p, 8) : -at<float>(p, 8);
+        const float q[3] = {k * side[0] + base[0], k * side[1] + base[1], k * side[2] + base[2]};
+        uint8_t* e = at<uint8_t*>(p, 0x18);
+        light_cone_quad_create_409140(&at<int>(e, 0x1c), at<int>(p, 0x24), base, d, 2.0f, 5.0f, at<float>(e, 0), 0,
+                                      at<uint32_t>(e + off, 4));
+        e = at<uint8_t*>(p, 0x18) + off;
+        const float s[3] = {at<float>(e, 0) * d[0], at<float>(e, 0) * d[1], at<float>(e, 0) * d[2]};
+        if (at<void*>(e, 0x14)) {
+            const float c[3] = {q[0] + s[0], q[1] + s[1], q[2] + s[2]};
+            at<float>(e, 8) = c[0];
+            at<float>(e, 0xc) = c[1];
+            at<float>(e, 0x10) = c[2];
+            copy3_to_28_53f260(at<void*>(at<uint8_t*>(p, 0x18) + off, 0x14), reinterpret_cast<const int*>(c));
+        }
+    }
+    return 1;
+}
+RE_HOOK(0x409500, lights_place_409500, "8b 44 24 10 81 ec 8c 00 00 00");

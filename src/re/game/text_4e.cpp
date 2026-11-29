@@ -2881,3 +2881,77 @@ int __cdecl terrain_load_4efc80(void* p) {
     return 1;
 }
 RE_HOOK(0x4efc80, terrain_load_4efc80, "81 ec 40 02 00 00 55 56 57");
+
+// ---- Paket w16_6
+namespace {
+auto* const font_get_402d70 = re::orig<int* __cdecl(int)>(0x402d70);
+auto* const string_glyphs_draw_minus_scaled_width_538e70 =
+    re::orig<int __cdecl(int, int, int, float, float, float, float, uint32_t, void*)>(0x538e70);
+const float& g_scale_55c568 = re::global<const float>(0x55c568);
+const float& g_float_55c75c = re::global<const float>(0x55c75c);
+const float& g_float_55c90c = re::global<const float>(0x55c90c);
+const float& g_float_55c914 = re::global<const float>(0x55c914);
+// 80 Gruppen zu 0x61 Wörtern: [0] Locale-Kennung der Überschrift, danach Indizes in g_names_57cabc, Ende mit < 0.
+// Die Gruppen enden bei 0x584578.
+const int (&g_name_groups_57cc38)[7760] = re::global<const int[7760]>(0x57cc38);
+const char* const (&g_names_57cabc)[95] = re::global<const char* const[95]>(0x57cabc);
+
+// Text in Schrift 3 an ctx+8 -> +0x10 zeichnen (Skalierung 1, 1), Clip-Rechteck rect.
+int glyphs_draw_4ed240(void* ctx, int text, float x, float y, uint32_t color, float* rect) {
+    const int font = to_i32(font_get_402d70(3));
+    return string_glyphs_draw_minus_scaled_width_538e70(at(at<void*>(ctx, 8), 0x10), font, text, x, y, 1.0f, 1.0f, color,
+                                                        rect);
+}
+}  // namespace
+
+// Namensliste zeichnen (Tabelle 0x57cabc beginnt mit "Chris Mosely"). Flag 0x10 in st+8: ab Gruppe st+0x20, Eintrag st+0x28
+// (-1 = Überschrift aus Locale) und Höhe st+0x40 nach unten, bis die Bildschirmhöhe erreicht ist; jede Zeile erst
+// schwarz um (-1, +1) versetzt, dann farbig. Flag 0x40: nur Locale 0x3e9 mit Alpha st+0x24 * 0x55c914.
+// Rückgabe wie EAX: bei 0x40 das Ergebnis des letzten Zeichnens, ohne Flag die Flags; bei 0x10 steht im Original ein
+// Rest von FNSTSW in EAX, hier 0.
+// FUNCTION: STTA 0x4ed240
+int __cdecl name_list_draw_4ed240(void* ctx, void* st) {
+    int idx = at(st, 0x28);
+    float y = at<float>(st, 0x40);
+    const int group = at(st, 0x20);
+    const uint32_t flags = at<uint32_t>(st, 8);
+    if (flags & 0x10) {
+        const float x = at<float>(display_get(), 0x10) * x7_const_55c308;
+        const float h = at<float>(display_get(), 0x14);
+        float rect[4] = {0.0f, 0.0f, x + x, h};
+        if (y >= h) return 0;
+        const int* const tab = g_name_groups_57cc38;
+        int base = group * 0x61;
+        do {
+            if (idx < 0) {
+                glyphs_draw_4ed240(ctx, locale_get_string(tab[base]), x - g_float_one, y + g_float_one, 0, rect);
+                glyphs_draw_4ed240(ctx, locale_get_string(tab[base]), x, y, 0xffff3030, rect);
+                y = y + g_scale_55c568;
+            } else {
+                glyphs_draw_4ed240(ctx, to_i32(g_names_57cabc[tab[base + 1 + idx]]), x - g_float_one, y + g_float_one, 0,
+                                   rect);
+                glyphs_draw_4ed240(ctx, to_i32(g_names_57cabc[tab[base + 1 + idx]]), x, y, 0xe0ffffff, rect);
+            }
+            y = y + g_float_55c75c;
+            ++idx;
+            if (idx >= 0 && tab[base + 1 + idx] < 0) {
+                y = y + g_float_55c90c;
+                base += 0x61;
+                idx = -1;
+                if (base >= 7760) y = h + y;
+            }
+        } while (!(y >= h));
+        return 0;
+    }
+    if (flags & 0x40) {
+        const float x = at<float>(display_get(), 0x10) * x7_const_55c308;
+        const float h = at<float>(display_get(), 0x14);
+        float rect[4] = {0.0f, 0.0f, x + x, h};
+        const float y1 = h * x7_const_55c308 + g_float_one;
+        const uint32_t alpha = static_cast<uint32_t>(static_cast<int>(at<float>(st, 0x24) * g_float_55c914)) << 24;
+        glyphs_draw_4ed240(ctx, locale_get_string(0x3e9), x - g_float_one, y1 + g_float_one, alpha, rect);
+        return glyphs_draw_4ed240(ctx, locale_get_string(0x3e9), x, y1, alpha + 0xff3030, rect);
+    }
+    return static_cast<int>(flags);
+}
+RE_HOOK(0x4ed240, name_list_draw_4ed240, "83 ec 1c 56 57 8b 7c 24 2c");

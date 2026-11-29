@@ -4818,3 +4818,245 @@ void* __cdecl platoon_new_preset_4af160(int which) {
     return pl;
 }
 RE_HOOK(0x4af160, platoon_new_preset_4af160, "51 53 55 56 57 e8 56 fc ff ff");
+
+// ---- Welle 16, Paket w16_4 (Adressen 0x4axxxx): Spurpunkte altern lassen, Schaden zufügen ----------------------------------
+namespace {
+const float& g_float_55c33c = re::global<const float>(0x55c33c);
+const float& const_55c34c = re::global<const float>(0x55c34c);
+const float& g_float_55c344 = re::global<const float>(0x55c344);
+const float& g_float_55c360 = re::global<const float>(0x55c360);
+const float& g_const_55c4cc = re::global<const float>(0x55c4cc);
+const float& const_55c514 = re::global<const float>(0x55c514);
+// Tabellen aus units/ST_WeaponMods.txt (Lader 0x495d00): 48 Zeilen zu 51 Faktoren, Zeile je Typ der Quelle,
+// Spalte je Typ des Ziels.
+const float& g_weapon_mods_5cb020 = re::global<const float>(0x5cb020);
+const int& g_weapon_mod_col_5cd660 = re::global<const int>(0x5cd660);
+const int& g_weapon_mod_row_5cd9c0 = re::global<const int>(0x5cd9c0);
+auto* const send_1314_4a4300 = re::orig<int __cdecl(void*)>(0x4a4300);
+auto* const field260_of_dispatch_122_49ab20 = re::orig<int __cdecl()>(0x49ab20);
+auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
+auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
+
+// __ftol (0x54dd50): abschneiden über 64 Bit, Ergebnis das untere Wort.
+uint32_t trunc_ftol(float f) { return static_cast<uint32_t>(static_cast<int64_t>(f)); }
+}  // namespace
+
+// Spurpunkte (Liste p+0x18, Zeit +0x20) um dt altern lassen (Uhr +0x3c, +0x9c). Bei Lebensdauer +0x44 != 0: ohne Bit 0x40 in +0xd8
+// zu alte Punkte (Alter - +0x38 > +0x44) in die freie Liste +0x24 (0x4a4350); mit Bit 0x40 Punkte älter als +0x44 + 0x55c33c
+// entfernen, sonst Anteil f = (Alter - +0x48) / (+0x44 - +0x48) (bei Abstand zum ersten Punkt unter 0x55c34c mindestens
+// 1 - Abstand * 0x55c514), auf 1 begrenzt, und bei f > 0 Farbe +0x2c = gepackt (+0x54..+0x60 + f * +0x64..+0x70, Alpha >= 0).
+// Liste leer: 0x4a4300. Mit Bit 0x200 alle 0x55c360 Sekunden (+0x98) einen Punkt erzeugen (0x4a4770 bzw. 0x4a46f0), sonst bei
+// Bit 1 in +0xd4 und Uhr über +0x40 + +0x38: 0x4a4300. Zweck aus dem Rechenmuster geschlossen. EAX beim RET ist meist das
+// FPU-Statuswort, darum void.
+// FUNCTION: STTA 0x4a4370
+void __cdecl trail_points_update_4a4370(uint8_t* p, float dt) {
+    at<float>(p, 0x3c) = dt + at<float>(p, 0x3c);
+    at<float>(p, 0x9c) = dt + at<float>(p, 0x9c);
+    void* const pts = p + 0x18;
+    const float life = at<float>(p, 0x44);
+    // FCOMP + TEST AH,0x40: gleich oder ungeordnet überspringt.
+    if (life < g_volume_min || life > g_volume_min) {
+        void* it = list_first(pts);
+        if (at<uint8_t>(p, 0xd8) & 0x40) {
+            while (it) {
+                const float age = at<float>(p, 0x3c) - at<float>(it, 0x20);
+                if (age > at<float>(p, 0x44) + g_float_55c33c) {
+                    list_move_front_14_4a4350(at<void*>(p, 0x24), it);
+                    it = list_first(pts);
+                    continue;
+                }
+                float f = (age - at<float>(p, 0x48)) / (at<float>(p, 0x44) - at<float>(p, 0x48));
+                const float gap = at<float>(at<void*>(p, 0x20), 0x20) - at<float>(it, 0x20);
+                if (!(gap >= const_55c34c)) {
+                    if (f > g_volume_min) {
+                        const float h = g_float_one - gap * const_55c514;
+                        if (h > f) f = h;
+                    } else {
+                        f = g_float_one - gap * const_55c514;
+                    }
+                }
+                bool draw = true;
+                if (f > g_float_one) {
+                    f = g_float_one;
+                } else if (!(f > g_volume_min)) {
+                    draw = false;
+                }
+                if (draw) {
+                    const float c0 = f * at<float>(p, 0x6c) + at<float>(p, 0x5c);
+                    const float c1 = f * at<float>(p, 0x68) + at<float>(p, 0x58);
+                    const float c2 = f * at<float>(p, 0x64) + at<float>(p, 0x54);
+                    float c3 = f * at<float>(p, 0x70) + at<float>(p, 0x60);
+                    if (!(c3 >= g_volume_min)) c3 = g_volume_min;
+                    uint32_t v = trunc_ftol(c3) << 8;
+                    v = (v | trunc_ftol(c2)) << 8;
+                    v = (v | trunc_ftol(c1)) << 8;
+                    v |= trunc_ftol(c0);
+                    at<uint32_t>(it, 0x2c) = v;
+                }
+                it = list_next(pts, it);
+            }
+        } else {
+            while (it && (at<float>(p, 0x3c) - at<float>(it, 0x20)) - at<float>(p, 0x38) > at<float>(p, 0x44)) {
+                list_move_front_14_4a4350(at<void*>(p, 0x24), it);
+                it = list_first(pts);
+            }
+        }
+        if (!list_first(pts)) {
+            send_1314_4a4300(p);
+            return;
+        }
+    }
+    if (at<uint32_t>(p, 0xd8) & 0x200) {
+        const float acc = dt + at<float>(p, 0x98);
+        at<float>(p, 0x98) = acc;
+        if (!(acc > g_float_55c360)) return;
+        do {
+            at<float>(p, 0x98) = at<float>(p, 0x98) - g_float_55c360;
+            if (at<void*>(p, 0xa0)) {
+                if (!obj_pos_dir_add_pair_4a4770(p)) {
+                    send_msg2_530c50(at<void*>(p, 0xa0));
+                    at<void*>(p, 0xa0) = nullptr;
+                }
+            } else if (!(at<uint32_t>(p, 0xd4) & 2)) {
+                float d[3] = {0.0f, 0.0f, 0.0f};
+                uint8_t* const o = at<uint8_t*>(p, 0x20);
+                if (o) {
+                    d[0] = at<float>(p, 0xa4) - at<float>(o, 8);
+                    d[1] = at<float>(p, 0xa8) - at<float>(o, 0xc);
+                    d[2] = at<float>(p, 0xac) - at<float>(o, 0x10);
+                }
+                node_add_pos_pair_4a46f0(p, reinterpret_cast<const int*>(p + 0xa4), reinterpret_cast<const int*>(d));
+                at<uint32_t>(p, 0xd4) |= 2;
+            } else if (at<uint32_t>(p, 0xd4) & 1) {
+                void* const first = list_first(p + 0x18);
+                if (!first) {
+                    send_1314_4a4300(p);
+                    return;
+                }
+                list_move_front_14_4a4350(at<void*>(p, 0x24), first);
+            }
+            if (at<float>(p, 0x3c) > g_float_55c344) {
+                if (at<void*>(p, 0xa0)) {
+                    send_msg2_530c50(at<void*>(p, 0xa0));
+                    at<void*>(p, 0xa0) = nullptr;
+                }
+                at<uint32_t>(p, 0xd4) |= 2;
+            }
+        } while (at<float>(p, 0x98) > g_float_55c360);
+        return;
+    }
+    if ((at<uint8_t>(p, 0xd4) & 1) && !(at<float>(p, 0x40) + at<float>(p, 0x38) >= at<float>(p, 0x3c))) send_1314_4a4300(p);
+}
+RE_HOOK(0x4a4370, trail_points_update_4a4370, "d9 44 24 08 83 ec 14 53 55 56");
+
+// Schaden von src an dst ("[InflictDamage]"): nur wenn dst ein Ziel (+0xcc) hat, src Bit 0x88 trägt, dst nicht, und 0x21a an dst
+// 0 liefert. Stärke = 0x55c4cc / src+0x88 * amount + 1 (amount auf +0x88 begrenzt, ohne +0x88 1), Faktor aus der Waffentabelle
+// (Typen +0x1c, negativ: 1). Werte src+0x84 / +0x80 mal Faktor und Stärke, ohne Bit 0x100 durch +0x90 bzw. mal Framezeit; ohne
+// Schutz (0x49ab00 +0x80 Bit 0x40/0x80 gegen dst Bit 0x10000/0x20000) über 0x4a5660 an dst. Ort pos (sonst dst+0x20), Richtung
+// dir (sonst normiert von src+0x20), Normale up (sonst 0,0,1); Nachrichten 0x1c15/0x1c14/0x1c13 bei gemeinsamen Bits
+// 0x800/0x1000/0x2000, Rückgabe die Nachricht 0x219 an dst. Name nach dem Repo (fn_4a5280 in text_44/45/46_w161).
+// FUNCTION: STTA 0x4a5280
+int __cdecl fn_4a5280(uint8_t* src, uint8_t* dst, float amount, const float* pos, const float* dir, const int* up) {
+    if (!at<int>(dst, 0xcc)) return 0;
+    if (!(at<uint8_t>(src, 0x18) & 0x88)) {
+        bt_log(str_at(0x56bc90), at<int>(src, 0x1c));
+        return 0;
+    }
+    if (at<uint8_t>(dst, 0x18) & 0x88) return 0;
+    if (input_dispatch(at<int>(dst, 0xcc), 0x21a, 0, 0)) return 0;
+    float scale;
+    if (!(at<float>(src, 0x88) > g_volume_min)) {
+        scale = 1.0f;
+    } else {
+        if (amount > at<float>(src, 0x88)) {
+            bt_log(str_at(0x56bc34));
+            amount = at<float>(src, 0x88);
+        }
+        scale = g_const_55c4cc / at<float>(src, 0x88) * amount + g_float_one;
+    }
+    // Stapelbild des Originals ab +0x10: Nachricht für 0x1c13..0x1c15 und daran anschließend der Satz für 0x219.
+    struct {
+        float pos[3];
+        float dir[3];
+        int up[3];
+        uint8_t* target;
+        float one;
+        float six;
+        float tenth;
+        float val_a;
+        float val_b;
+        int flag400;
+        float push[3];
+        float at_pos[3];
+        float at_dir[3];
+        int type;
+        uint32_t flags;
+    } m;
+    const int row = (&g_weapon_mod_row_5cd9c0)[at<int>(src, 0x1c)];
+    const int col = (&g_weapon_mod_col_5cd660)[at<int>(dst, 0x1c)];
+    const float mod = (row < 0 || col < 0) ? 1.0f : (&g_weapon_mods_5cb020)[row * 0x33 + col];
+    m.val_a = mod * at<float>(src, 0x84) * scale;
+    m.val_b = mod * at<float>(src, 0x80) * scale;
+    if (!(at<uint32_t>(src, 0x18) & 0x100)) {
+        if (at<float>(src, 0x90) > g_volume_min) {
+            m.val_a = m.val_a / at<float>(src, 0x90);
+            m.val_b = m.val_b / at<float>(src, 0x90);
+        } else {
+            m.val_a = frame_seconds_avg() * m.val_a;
+            m.val_b = frame_seconds_avg() * m.val_b;
+        }
+    }
+    if (!((at<uint8_t>(send_122_49ab00(), 0x80) & 0x40) && (at<uint32_t>(dst, 0x18) & 0x10000)) &&
+        !((at<uint8_t>(send_122_49ab00(), 0x80) & 0x80) && (at<uint32_t>(dst, 0x18) & 0x20000))) {
+        float_pair_step_4a5660(dst, &m.val_a, 0);
+    }
+    m.type = at<int>(src, 0x1c);
+    if (pos) {
+        for (int i = 0; i < 3; ++i) at<uint32_t>(m.at_pos, 4 * i) = at<uint32_t>(const_cast<float*>(pos), 4 * i);
+    } else {
+        for (int i = 0; i < 3; ++i) at<uint32_t>(m.at_pos, 4 * i) = at<uint32_t>(dst, 0x20 + 4 * i);
+    }
+    if (dir) {
+        for (int i = 0; i < 3; ++i) at<uint32_t>(m.at_dir, 4 * i) = at<uint32_t>(const_cast<float*>(dir), 4 * i);
+    } else {
+        m.at_dir[0] = m.at_pos[0] - at<float>(src, 0x20);
+        m.at_dir[1] = m.at_pos[1] - at<float>(src, 0x24);
+        m.at_dir[2] = m.at_pos[2] - at<float>(src, 0x28);
+        vec3_normalize_53ca50(m.at_dir);
+    }
+    for (int i = 0; i < 3; ++i) {
+        at<uint32_t>(m.pos, 4 * i) = at<uint32_t>(m.at_pos, 4 * i);
+        at<uint32_t>(m.dir, 4 * i) = at<uint32_t>(m.at_dir, 4 * i);
+    }
+    if (up) {
+        for (int i = 0; i < 3; ++i) m.up[i] = up[i];
+    } else {
+        m.up[0] = 0;
+        m.up[1] = 0;
+        m.up[2] = 0x3f800000;
+    }
+    const float k = scale * at<float>(src, 0x94);
+    m.six = 6.0f;      // 0x40c00000
+    m.tenth = 0.1f;    // 0x3dcccccd
+    m.flag400 = 0;
+    m.push[0] = k * m.at_dir[0];
+    m.push[1] = k * m.at_dir[1];
+    m.push[2] = k * m.at_dir[2];
+    if ((at<uint32_t>(src, 0x18) & 0x400) && (at<uint32_t>(dst, 0x18) & 0x400)) m.flag400 = 1;
+    m.target = dst;
+    m.one = 1.0f;
+    const int msg_ptr = reinterpret_cast<int>(&m);
+    const int dst_a4 = reinterpret_cast<int>(dst + 0xa4);
+    if ((at<uint32_t>(src, 0x18) & 0x800) && (at<uint32_t>(dst, 0x18) & 0x800)) {
+        input_dispatch(field260_of_dispatch_122_49ab20(), 0x1c15, msg_ptr, dst_a4);
+    }
+    if ((at<uint32_t>(src, 0x18) & 0x1000) && (at<uint32_t>(dst, 0x18) & 0x1000)) {
+        input_dispatch(field260_of_dispatch_122_49ab20(), 0x1c14, msg_ptr, dst_a4);
+    }
+    if ((at<uint32_t>(src, 0x18) & 0x2000) && (at<uint32_t>(dst, 0x18) & 0x2000)) {
+        input_dispatch(field260_of_dispatch_122_49ab20(), 0x1c13, msg_ptr, dst_a4);
+    }
+    m.flags = at<uint32_t>(src, 0x18);
+    return input_dispatch(at<int>(dst, 0xcc), 0x219, at<int>(src, 0x10), reinterpret_cast<int>(&m.val_a));
+}
+RE_HOOK(0x4a5280, fn_4a5280, "83 ec 74 56 57 8b bc 24 84 00 00 00");
