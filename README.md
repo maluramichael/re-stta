@@ -1,22 +1,41 @@
 # re-stta
 
-Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, Blue Tongue / Hasbro Interactive, 2000, englische Fassung). Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt. Weg: `stta.exe` lädt die Original-Exe und ersetzt ihre Funktionen Stück für Stück durch Nachbauten (`docs/architektur.md`), Stand in `docs/fortschritt.md`.
+<!-- links:start -->
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-stta)
+[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-stta)
+<!-- links:end -->
 
-Privat (vault), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe einchecken.
+A full reverse engineering of **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000, English PC version). The goal is a working executable built from our own code that runs the game with the assets of an existing installation, plus a fully named Ghidra project.
 
-## Ausgangslage
+How it gets there: `stta.exe` loads the original executable and replaces its functions one by one with rebuilt code from `stta-re.dll`. Every rebuilt function is checked in the running game. Once everything is replaced, the original executable is no longer needed. Details in `docs/architektur.md`.
 
-- Community-Patch [stta-community-patch](https://github.com/maluramichael/stta-community-patch), lokal `D:\development\projects\re\stta-community-patch`: `docs/` erklärt die gefundenen Ursachen (Menütexte aus `localedata.eng`, Zeitmessung, Maus), mit Adressen und Hashes.
-- Ghidra-Projekte für drei Stände liegen dort in `work/ghidra/` (nicht im Repo): `v1.0`, `v1.1` und `nvidia`, je `StarshipTroopers` und `D3D`.
-- Laufzeit-Analyse dort mit Frida, Tests auf usagi (Windows XP) und mit dgVoodoo2 unter Windows 11.
+This repository contains no game files. You need your own copy of the game (the Nvidia patch from 29 Oct 2001 is the main target).
 
-## Aufbau
+## Progress
 
-- `ghidra/`: Skripte, die das Ghidra-Projekt reproduzierbar aufbauen und Symbole exportieren und importieren (Anleitung in `CLAUDE.md`).
-- `symbols/`: Symbollisten (`Name 0xADRESSE f|l`) je Stand und Modul, Hauptbasis ist der Nvidia-Patch.
-- `src/`, `tests/`, `tools/`: Launcher, Nachbau-DLL, Tests, Test- und Fortschrittsskripte. Bauen und Testen: `CLAUDE.md`.
-- `progress/`: Funktionslisten aus Ghidra, Grundlage der Fortschrittsmessung.
-- `docs/start.md`: was schon benannt ist und was fehlt.
-- `docs/`: Notizen je Subsystem (Renderer `D3D.dll`, Eingabe, Missionen, Dateiformate).
+<!-- status:start -->
+**Rebuilt: 421 of 3439 functions (12.24 %), 24468 of 818886 bytes (2.99 %). D3D.dll: 3 of 74 exports.** As of 2026-11-29 00:14, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
 
-Tickets: Kanboard-Board "RE STTA".
+![Progress](docs/fortschritt.svg)
+<!-- status:end -->
+
+## Layout
+
+- `src/launcher`: `stta.exe`, starts the game and injects the rebuild.
+- `src/re`: `stta-re.dll`, the rebuilt functions (`src/re/game/<subsystem>.cpp`), each marked with its original address.
+- `src/d3d`: own `D3D.dll`, forwards to the original renderer until its exports are rebuilt.
+- `ghidra/`: scripts that rebuild the Ghidra project reproducibly and import and export symbols.
+- `symbols/`: symbol lists (`Name 0xADDRESS f|l`) per game version and module.
+- `progress/`: function lists from Ghidra and the progress history, the basis for the numbers above.
+- `docs/`: notes per subsystem, every claim with address and evidence (German).
+- `tests/`, `tools/`: unit tests, test runner for the game, progress script.
+
+Building and testing: `CLAUDE.md` (German).
+
+## Related
+
+- [stta-community-patch](https://github.com/maluramichael/stta-community-patch): unofficial patch that restores missing menu texts and fixes the mouse and the startup crash. Its findings are the starting point here.
+
+## License
+
+MIT for the code in this repository. Starship Troopers: Terran Ascendancy and its assets belong to their respective owners.
