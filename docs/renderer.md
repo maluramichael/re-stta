@@ -93,6 +93,15 @@ Stand 28.11.2026: Das CMake-Ziel `d3d` baut eine `D3D.dll` mit allen 74 Exporten
   - Ein Alias auf gemangelte Namen wird in DEF-Datei und `/EXPORT` am `@` abgeschnitten. Die sechs `SPPD_RenderNode*`-Thunks haben deshalb ihre echte C++-Signatur (`void __cdecl f(tag_spw_dobjnode*, float*[, unsigned long])`).
 - Einrichtung: `pwsh tools/setup_d3d.ps1` prüft die Original-DLL im Testordner (SHA256), sichert sie als `D3D.dll.original` und legt sie als `D3D_orig.dll` ab. Die CMake-Installation bricht ab, wenn `D3D_orig.dll` fehlt.
 
+### Nachbauten in der Original-DLL (D3D_HOOK)
+
+Stand 30.11.2026: 507 von 575 Funktionen der Original-DLL laufen als eigener Code (`src/d3d/game`, Bauweise in `src/d3d/hook.h`, Prüfung `tools/check_d3d_hooks.py`).
+
+- Hooks rechnen relativ zur Ladeadresse von `D3D_orig.dll` (unter dgVoodoo verschoben). Absolute Adressen in naked asm laufen über Zellen mit Adresse + delta. Die Zellen füllt `fill_va()` aus der C++-Hülle oder, für naked-Nachbauten mit Registerkonvention ohne Hülle, eine per `D3D_INIT` registrierte Funktion, die nach dem Laden der DLL und vor dem Setzen der Hooks läuft (`src/d3d/hook.cpp`, `install_all`).
+- Die großen x87-Treiberfunktionen (`0x1000f5a0`, `0x1000fd10`, `0x10011f10`, `0x10014430`, `0x10014cb0`, `0x10016d20`) sind naked asm Befehl für Befehl, je Funktion gegen die DLL verglichen (`src/d3d/game/d3d_d5_*.cpp`). `0x10015250` (Videostrom über AMMultiMediaStream) ist C++.
+- Die CRT der DLL ab `0x10017000` steht in `src/d3d/game/crt_d3d_0.cpp` bis `crt_d3d_4.cpp`. 105 Funktionen gleichen bis auf Adressen einem CRT-Nachbau der Exe (Bytevergleich mit ausmaskierten Relocations und Call-Zielen) und sind von dort übernommen. Die DLL hat ihren eigenen Heap, ihre eigene Dateitabelle und Locale: Nachbauten greifen darauf über `d3d::global`/`d3d::orig` zu, nie über die Laufzeit von unserer DLL.
+- Original bleiben 68 Funktionen, aus denselben Gründen wie in der Exe (`docs/frame.md`, "Was per Hook original bleibt"): DLL-Startcode (`entry` `0x100185c3`, `_CRT_INIT` `0x1001850b` und alles, was nur von dort läuft, z.B. Heap-Anlage, Doppelbyte-Tabellen, Umgebung, Kommandozeile), Exit-Pfade, SEH und Unwinding (`0x10020e08`, `0x10020e4a`, Filter `0x10022dd2`, `0x1001ef5c` mit `fs:[0]` und `_alloca`), Locale-Hülle mit SEH-Rahmen um `_alloca` `0x1001ed0d`), `_chkstk` `0x100175e0`, Small-Block-Heap und Regionen (`0x10019823` bis `0x1001a7ee`) samt Kern von malloc/free/calloc, der Kern von pow `0x10017d92` (Register- und x87-Konvention, springt in fremde Funktionen), `DllMain` `0x10003ed0`, die eigenen Exporte aus `d3d.cpp` (`SPPD_GetRequirements`, `SPPD_DriverInfo`), vier Sprung-Thunks (`SPPD_GetLastErrorString`, `DirectDrawEnumerateExA`, `DirectDrawCreateEx`, `RtlUnwind`). Dazu drei Fragmente: `0x1001c1ce` springt vor den eigenen Anfang und arbeitet im Rahmen des Aufrufers, `0x1001c378` hat einen Sprung (`0x1001c382`) in die 5 Byte, die der Hook überschreiben würde, `0x100214c8` ist 3 Byte lang.
+
 Nächste Schritte:
 
 1. Exporte nach und nach nachbauen, jeweils `// EXPORT: name` setzen und `tools/gen_d3d_def.py` laufen lassen.

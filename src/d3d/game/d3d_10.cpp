@@ -2015,32 +2015,32 @@ float& g_100231bc() { return d3d::global<float>(0x100231bc); }
 // 0x10018a43 dem Code nach CRT free, 0x10018852/0x1001834e fflush/fclose, 0x100183c4 fopen, 0x1001895f fprintf,
 // 0x10017460 _vsnprintf, 0x1001883b abort (vgl. src/re/game/btlog.cpp); nicht von Function ID benannt.
 auto fn_10018a43() { return d3d::orig<int __cdecl(void*)>(0x10018a43); }
-auto _malloc() { return d3d::orig<void* __cdecl(uint32_t)>(0x10018991); }
-auto fn_1001895f() { return d3d::orig<int __cdecl(uint32_t, const char*)>(0x1001895f); }
-auto fn_10018852() { return d3d::orig<int __cdecl(uint32_t)>(0x10018852); }
-auto fn_1001834e() { return d3d::orig<int __cdecl(uint32_t)>(0x1001834e); }
-auto fn_100183c4() { return d3d::orig<uint32_t __cdecl(const char*, const char*)>(0x100183c4); }
-auto fn_100173e0() { return d3d::orig<const char* __cdecl(const char*, const char*)>(0x100173e0); }
-auto fn_100173d0() { return d3d::orig<uint32_t __cdecl()>(0x100173d0); }
-auto fn_10017460() { return d3d::orig<int __cdecl(char*, uint32_t, const char*, va_list)>(0x10017460); }
+auto crt_malloc_10018991() { return d3d::orig<void* __cdecl(uint32_t)>(0x10018991); }
+auto crt_fprintf_1001895f() { return d3d::orig<int __cdecl(uint32_t, const char*)>(0x1001895f); }
+auto crt_fflush_10018852() { return d3d::orig<int __cdecl(uint32_t)>(0x10018852); }
+auto crt_fclose_1001834e() { return d3d::orig<int __cdecl(uint32_t)>(0x1001834e); }
+auto crt_fopen_100183c4() { return d3d::orig<uint32_t __cdecl(const char*, const char*)>(0x100183c4); }
+auto format_static_100173e0() { return d3d::orig<const char* __cdecl(const char*, const char*)>(0x100173e0); }
+auto get_dword_100bdab8_100173d0() { return d3d::orig<uint32_t __cdecl()>(0x100173d0); }
+auto crt_vsnprintf_10017460() { return d3d::orig<int __cdecl(char*, uint32_t, const char*, va_list)>(0x10017460); }
 auto fn_1001883b() { return d3d::orig<void __cdecl()>(0x1001883b); }
-auto fn_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
-auto fn_10017aee() {
+auto crt_splitpath_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
+auto crt_makepath_10017aee() {
     return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee);
 }
-auto fn_100173b0() { return d3d::orig<int __cdecl(uint32_t)>(0x100173b0); }
-auto fn_100173c0() { return d3d::orig<int __cdecl(uint32_t)>(0x100173c0); }
-auto fn_10017390() { return d3d::orig<int __cdecl(uint32_t)>(0x10017390); }
+auto crt_enter_critsec_100173b0() { return d3d::orig<int __cdecl(uint32_t)>(0x100173b0); }
+auto crt_leave_critsec_100173c0() { return d3d::orig<int __cdecl(uint32_t)>(0x100173c0); }
+auto crt_delete_critsec_10017390() { return d3d::orig<int __cdecl(uint32_t)>(0x10017390); }
 auto fn_10015040() { return d3d::orig<DWORD __stdcall(void*)>(0x10015040); }
-auto fn_10017200() { return d3d::orig<int __cdecl(uint32_t, uint32_t)>(0x10017200); }
+auto list_drain_10017200() { return d3d::orig<int __cdecl(uint32_t, uint32_t)>(0x10017200); }
 // hooked_X: Aufruf über die Originaladresse, landet über den Hook im Nachbau X (bei STTA_D3D_OFF im Original).
 auto hooked_patch_emit_node_10012ae0() { return d3d::orig<int __cdecl(uint32_t)>(0x10012ae0); }
-auto fn_10017230() { return d3d::orig<int __cdecl(uint32_t, uint32_t)>(0x10017230); }
+auto node_detach_10017230() { return d3d::orig<int __cdecl(uint32_t, uint32_t)>(0x10017230); }
 auto hooked_node_draw_triangles_10013300() { return d3d::orig<int __cdecl(uint32_t, int, uint32_t)>(0x10013300); }
 auto hooked_terrain_cell_update_10013c00() { return d3d::orig<uint32_t __cdecl(uint32_t, int, uint32_t)>(0x10013c00); }
 auto hooked_terrain_cell_propagate_100139b0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(0x100139b0); }
-auto fn_10014430() { return d3d::orig<uint32_t __cdecl(uint32_t, float*, uint32_t)>(0x10014430); }
-auto fn_10011f10() { return d3d::orig<uint32_t __cdecl(int, uint32_t)>(0x10011f10); }
+auto terrain_tree_cull_10014430() { return d3d::orig<uint32_t __cdecl(uint32_t, float*, uint32_t)>(0x10014430); }
+auto patch_tri_emit_projected_10011f10() { return d3d::orig<uint32_t __cdecl(int, uint32_t)>(0x10011f10); }
 auto hooked_patch_edge_subdivide_10012630() { return d3d::orig<uint32_t __cdecl(int, uint32_t, uint32_t, int)>(0x10012630); }
 auto hooked_patch_vertex_plane_10012d10() { return d3d::orig<uint32_t __cdecl(int, uint32_t)>(0x10012d10); }
 auto hooked_patch_edge_subdivide_alt_10013130() { return d3d::orig<uint32_t __cdecl(int, uint32_t, uint32_t, int)>(0x10013130); }
@@ -2190,9 +2190,9 @@ __declspec(naked) void __cdecl box_relative_x87(const float* /*q*/, const float*
 int __cdecl mem_free_10016450(void* p) { return fn_10018a43()(p); }
 D3D_HOOK(0x10016450, mem_free_10016450, "8b 44 24 04 50 e8 e9 25 00 00");
 
-// Wrapper um _malloc (0x10018991).
+// Wrapper um crt_malloc_10018991 (0x10018991).
 // FUNCTION: D3D 0x10016440
-void* __cdecl mem_alloc_10016440(uint32_t size) { return _malloc()(size); }
+void* __cdecl mem_alloc_10016440(uint32_t size) { return crt_malloc_10018991()(size); }
 D3D_HOOK(0x10016440, mem_alloc_10016440, "8b 44 24 04 50 e8 47 25 00 00");
 
 // Pfad der Logdatei: Laufwerk und Ordner der Exe (GetModuleFileNameA(0)), Name "btlog", Endung aus 0x10028838,
@@ -2205,8 +2205,8 @@ char* __cdecl log_file_path_10016160() {
     char ext[256];
     char fname[256];
     GetModuleFileNameA(nullptr, path, 0x104);
-    fn_10017b7f()(path, drive, dir, fname, ext);
-    fn_10017aee()(path, drive, dir, g_str_btlog_10028830(), g_log_ext_10028838());
+    crt_splitpath_10017b7f()(path, drive, dir, fname, ext);
+    crt_makepath_10017aee()(path, drive, dir, g_str_btlog_10028830(), g_log_ext_10028838());
     return path;
 }
 D3D_HOOK(0x10016160, log_file_path_10016160, "81 ec 04 03 00 00 68 04 01 00 00");
@@ -2218,9 +2218,9 @@ int __cdecl log_open_100161d0() {
     const char* path = log_file_path_10016160();
     if (g_log_file_100bc408()) return 1;
     const char* mode = g_log_open_mode_1002886c();
-    g_log_file_100bc408() = fn_100183c4()(log_file_path_10016160(), mode);
+    g_log_file_100bc408() = crt_fopen_100183c4()(log_file_path_10016160(), mode);
     if (g_log_file_100bc408()) return 1;
-    MessageBoxA(nullptr, fn_100173e0()(g_str_unable_to_create_logfile_1002883c(), path),
+    MessageBoxA(nullptr, format_static_100173e0()(g_str_unable_to_create_logfile_1002883c(), path),
                 g_str_log_file_error_1002885c(), 0x30);
     return 0;
 }
@@ -2232,8 +2232,8 @@ D3D_HOOK(0x100161d0, log_open_100161d0, "56 e8 8a ff ff ff 8b f0");
 int __cdecl log_close_10016230() {
     const uint32_t f = g_log_file_100bc408();
     if (!f) return 0;
-    fn_10018852()(f);
-    const int r = fn_1001834e()(g_log_file_100bc408());
+    crt_fflush_10018852()(f);
+    const int r = crt_fclose_1001834e()(g_log_file_100bc408());
     g_log_file_100bc408() = 0;
     return r;
 }
@@ -2245,7 +2245,7 @@ D3D_HOOK(0x10016230, log_close_10016230, "a1 08 c4 0b 10 85 c0");
 int __cdecl log_append_10016260(const char* text) {
     const int r = log_open_100161d0();
     if (r != 1) return r;
-    fn_1001895f()(g_log_file_100bc408(), text);
+    crt_fprintf_1001895f()(g_log_file_100bc408(), text);
     return log_close_10016230();
 }
 D3D_HOOK(0x10016260, log_append_10016260, "e8 6b ff ff ff 83 f8 01");
@@ -2259,7 +2259,7 @@ uint32_t __cdecl debug_printf_10016040(const char* fmt, ...) {
     char buf[0x400];
     va_list ap;
     va_start(ap, fmt);
-    fn_10017460()(buf, 0x400, fmt, ap);
+    crt_vsnprintf_10017460()(buf, 0x400, fmt, ap);
     va_end(ap);
     OutputDebugStringA(buf);
     return static_cast<uint32_t>(log_append_10016260(buf));
@@ -2274,9 +2274,9 @@ uint32_t __cdecl debug_message_box_100160a0(const char* fmt, ...) {
     char buf[0x400];
     va_list ap;
     va_start(ap, fmt);
-    fn_10017460()(buf, 0x400, fmt, ap);
+    crt_vsnprintf_10017460()(buf, 0x400, fmt, ap);
     va_end(ap);
-    MessageBoxA(reinterpret_cast<HWND>(static_cast<uintptr_t>(fn_100173d0()())), buf,
+    MessageBoxA(reinterpret_cast<HWND>(static_cast<uintptr_t>(get_dword_100bdab8_100173d0()())), buf,
                 g_str_debug_message_10028820(), 0x30);
     return static_cast<uint32_t>(log_append_10016260(buf));
 }
@@ -2292,7 +2292,7 @@ uint32_t __cdecl debug_fatal_10016100(const char* fmt, ...) {
     char buf[0x400];
     va_list ap;
     va_start(ap, fmt);
-    fn_10017460()(buf, 0x400, fmt, ap);
+    crt_vsnprintf_10017460()(buf, 0x400, fmt, ap);
     va_end(ap);
     debug_printf_10016040(buf);
     debug_message_box_100160a0(buf);
@@ -2381,11 +2381,11 @@ D3D_HOOK(0x10016c60, sphere_list_cull_10016c60, "8b 44 24 0c 53 8b 5c 24 08");
 int __cdecl stream_surface_stop_10015800(uint8_t* s) {
     if (!s) return 0;
     if (at<uint8_t>(s, 0xc) & 2) {
-        fn_100173b0()(at(s, 0x58));
+        crt_enter_critsec_100173b0()(at(s, 0x58));
         com_call1(at(s, 0x10), 0x1c, 0);
         at(s, 0xc) &= ~2u;
         CoFreeUnusedLibraries();
-        fn_100173c0()(at(s, 0x58));
+        crt_leave_critsec_100173c0()(at(s, 0x58));
         SetEvent(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x44))));
     }
     return 1;
@@ -2408,7 +2408,7 @@ int __cdecl video_frame_destroy_10015740(uint8_t* s) {
     }
     CloseHandle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x44))));
     CloseHandle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x48))));
-    fn_10017390()(at(s, 0x58));
+    crt_delete_critsec_10017390()(at(s, 0x58));
     at(s, 0x58) = 0;
     return heap_free_10016620(u(s));
 }
@@ -2422,7 +2422,7 @@ D3D_HOOK(0x10015740, video_frame_destroy_10015740, "56 8b 74 24 08 57 33 ff");
 int __cdecl stream_surface_play_10015920(uint8_t* s, int loop) {
     if (!s) return 1;
     int started = 0;
-    fn_100173b0()(at(s, 0x58));
+    crt_enter_critsec_100173b0()(at(s, 0x58));
     if (!(at<uint8_t>(s, 0xc) & 2)) {
         com_call1(at(s, 0x10), 0x1c, 1);
         at(s, 0xc) = (loop != 0 ? 1u : 0u) | (at(s, 0xc) & ~1u) | 2u;
@@ -2436,7 +2436,7 @@ int __cdecl stream_surface_play_10015920(uint8_t* s, int loop) {
         }
         started = 1;
     }
-    fn_100173c0()(at(s, 0x58));
+    crt_leave_critsec_100173c0()(at(s, 0x58));
     if (started && !(at<uint8_t>(s, 0xc) & 8)) com_call4(at(s, 0x2c), 0x18, 1, at(s, 0x48), 0, 0);
     return 1;
 }
@@ -2451,10 +2451,10 @@ uint32_t __cdecl node_list_update_10013490(uint8_t* obj, int a, uint32_t b) {
     uint32_t n = list_first_10015fd0(head);
     while (n) {
         if (*ptr(n + 0x18) & 1) {
-            fn_10017200()(g_100bb3b8(), n + 0x10);
+            list_drain_10017200()(g_100bb3b8(), n + 0x10);
             if (hooked_patch_emit_node_10012ae0()(n) == 0) {
                 const uint32_t next = list_next_10015ea0(u(head), up(n));
-                fn_10017230()(g_100bb3b8(), n);
+                node_detach_10017230()(g_100bb3b8(), n);
                 n = next;
                 continue;
             }
@@ -2579,7 +2579,7 @@ uint32_t __cdecl terrain_box_query_100148e0(uint8_t* t, int, int, int, int, int,
     box_relative_x87(&at<float>(t, 0x1dbc), reinterpret_cast<const float*>(c), g_point_100bb274(), box);
     uint32_t m = 1;
     for (uint32_t k = depth; k; --k) m += m;
-    return fn_10014430()(c, box, m - 1);
+    return terrain_tree_cull_10014430()(c, box, m - 1);
 }
 D3D_HOOK(0x100148e0, terrain_box_query_100148e0, "83 ec 18 8b 44 24 1c");
 
@@ -2589,7 +2589,7 @@ D3D_HOOK(0x100148e0, terrain_box_query_100148e0, "83 ec 18 8b 44 24 1c");
 // EAX: dessen Ergebnis. Bedeutung nicht belegt (Aufrufer 0x100128b0).
 // FUNCTION: D3D 0x10012800
 uint32_t __cdecl patch_edge_emit_10012800(int i, uint32_t a, uint32_t b, int n, int keep) {
-    if (keep == 0) fn_10011f10()(i, w(g_100d2400(), 0x1470 + i * 0x1c) + w(g_100bb3bc(), 8));
+    if (keep == 0) patch_tri_emit_projected_10011f10()(i, w(g_100d2400(), 0x1470 + i * 0x1c) + w(g_100bb3bc(), 8));
     if (!(g_100bbe40() & 1)) {
         g_100bbc78() = g_100bbca0();
         g_100bbc7c() = g_100bbc98();
@@ -2651,7 +2651,7 @@ uint32_t __cdecl patch_emit_100128b0(uint32_t a1, uint8_t* p, uint32_t a3, uint3
     patch_edge_emit_10012800(0, 0xc, 0x14, 5, 0);
     patch_edge_emit_10012800(0x14, 0xc, 0x18, 5, 0);
     patch_edge_emit_10012800(0x18, 0xc, 4, 5, 0);
-    const uint32_t r = fn_10011f10()(4, at(p, 8) + 4);
+    const uint32_t r = patch_tri_emit_projected_10011f10()(4, at(p, 8) + 4);
     ++g_100bb2da();
     return r;
 }
@@ -3061,7 +3061,7 @@ D3D_HOOK(0x10013300, node_draw_triangles_10013300, "83 ec 64 8b 44 24 6c");
 // FUNCTION: D3D 0x10012630
 uint32_t __cdecl patch_edge_subdivide_10012630(int a, int apex, int b, int depth) {
     const EdgeTarget g{g_100bbc78(), g_100bbca0(), g_100bbe40(), g_100bbc98(), g_100bbc7c(), g_100bbc8c(),
-                       fn_10011f10()};
+                       patch_tri_emit_projected_10011f10()};
     return edge_subdivide(g, a, apex, b, depth);
 }
 D3D_HOOK(0x10012630, patch_edge_subdivide_10012630, "b8 14 27 00 00 e8 a6 4f 00 00");
@@ -3168,7 +3168,7 @@ D3D_HOOK(0x10014220, terrain_tree_collect_10014220, "83 ec 0c 55 56 57 8b 7c 24 
 
 namespace {
 
-auto fn_10014cb0() {
+auto video_frame_blit_entry_10014cb0() {
     return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, int32_t*, uint32_t)>(0x10014cb0);
 }
 
@@ -3267,11 +3267,11 @@ D3D_HOOK(0x10014970, terrain_block_classify_10014970, "83 ec 0c 8b 4c 24 10");
 // FUNCTION: D3D 0x10015580
 uint32_t __cdecl video_frame_update_10015580(uint8_t* s) {
     if (!(at<uint8_t>(s, 0xc) & 2)) return u(s);
-    fn_100173b0()(at(s, 0x58));
+    crt_enter_critsec_100173b0()(at(s, 0x58));
     if (com_call4(at(s, 0x2c), 0x18, 0, 0, 0, 0) == 0x40003) {
         if (!(at<uint8_t>(s, 0xc) & 1)) {
             stream_surface_stop_10015800(s);
-            return static_cast<uint32_t>(fn_100173c0()(at(s, 0x58)));
+            return static_cast<uint32_t>(crt_leave_critsec_100173c0()(at(s, 0x58)));
         }
         com_call2(at(s, 0x10), 0x28, 0, 0);
         com_call4(at(s, 0x2c), 0x18, 0, 0, 0, 0);
@@ -3305,17 +3305,17 @@ uint32_t __cdecl video_frame_update_10015580(uint8_t* s) {
             if (com_call0(surf, 0x60) == 0x887601c2) com_call0(w(slot, 8), 0x6c);
             const uint32_t dst = at(s, 0x28);
             if (dst && com_call0(dst, 0x60) == 0x887601c2) com_call0(at(s, 0x28), 0x6c);
-            fn_10014cb0()(ctx, at(s, 0x28), w(slot, 8), e, rc, (at(s, 0xc) >> 2) & 1);
+            video_frame_blit_entry_10014cb0()(ctx, at(s, 0x28), w(slot, 8), e, rc, (at(s, 0xc) >> 2) & 1);
         }
         e = list_next_10015ea0(at(s, 4) + 0x58, up(e));
     }
-    return static_cast<uint32_t>(fn_100173c0()(at(s, 0x58)));
+    return static_cast<uint32_t>(crt_leave_critsec_100173c0()(at(s, 0x58)));
 }
 D3D_HOOK(0x10015580, video_frame_update_10015580, "83 ec 10 56 8b 74 24 18");
 
 namespace {
 
-auto fn_10016d20() {
+auto polygon_clip_to_boundary_10016d20() {
     return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t*, uint32_t*, uint32_t, uint32_t, uint32_t,
                                       uint32_t)>(0x10016d20);
 }
@@ -3458,7 +3458,7 @@ uint32_t __cdecl patch_vertex_plane_10012d10(int i, uint32_t j) {
             w(v, 0x10) = plane_eval_bits(pl, ptr(v));
         }
     }
-    const uint32_t res = fn_10016d20()(g_100bc098(), 1, &count, &area[4], 3, g_100bc240(), 0x3f800000u, 0x3f800000u);
+    const uint32_t res = polygon_clip_to_boundary_10016d20()(g_100bc098(), 1, &count, &area[4], 3, g_100bc240(), 0x3f800000u, 0x3f800000u);
     if (count > 2) {
         uint32_t node = g_100bc090();
         if (w(node, 8) + count * 3 - 6 > 0x80) {

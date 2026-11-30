@@ -866,15 +866,15 @@ auto texture_slot_unload_10010e80() { return d3d::orig<int __cdecl(uint8_t*, uin
 auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }  // Debugausgabe (printf-Format)
 // CRT der Original-DLL (Bedeutung aus dem Gebrauch, nicht belegt): strncpy, _splitpath, _makepath, _strlwr, strstr,
 // strncmp, sscanf.
-auto fn_10017cc6() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6); }
-auto fn_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
-auto fn_10017aee() {
+auto crt_fullpath_10017cc6() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6); }
+auto crt_splitpath_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
+auto crt_makepath_10017aee() {
     return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee);
 }
 auto fn_10022ad0() { return d3d::orig<char* __cdecl(char*)>(0x10022ad0); }
-auto fn_10017970() { return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970); }
-auto _strncmp() { return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10017930); }
-auto fn_100178f2() { return d3d::orig<int __cdecl(const char*, const char*, ...)>(0x100178f2); }
+auto crt_strstr_10017970() { return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970); }
+auto crt_strncmp_10017930() { return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10017930); }
+auto crt_sscanf_100178f2() { return d3d::orig<int __cdecl(const char*, const char*, ...)>(0x100178f2); }
 
 uint32_t& g_10039f9c() { return d3d::global<uint32_t>(0x10039f9c); }
 void*& g_10039fa0() { return d3d::global<void*>(0x10039fa0); }
@@ -937,8 +937,8 @@ int __cdecl text_read_hex_value_10008460(const char* text, uint32_t len, const c
     if (len == 0) return 0;
     uint32_t i = 0;
     for (;;) {
-        if (_strncmp()(text, key, static_cast<uint32_t>(std::strlen(key))) == 0 &&
-            fn_100178f2()(text, str_at(0x1002836c), name, value) == 2) {
+        if (crt_strncmp_10017930()(text, key, static_cast<uint32_t>(std::strlen(key))) == 0 &&
+            crt_sscanf_100178f2()(text, str_at(0x1002836c), name, value) == 2) {
             break;
         }
         ++i;
@@ -984,11 +984,11 @@ int __cdecl texture_cache_file_current_10008b20(const char* path, const FILETIME
     char full[264];
     char out[260];
     int result = 0;
-    fn_10017cc6()(full, path, 0x104);
-    fn_10017b7f()(full, drive, dir, fname, ext);
+    crt_fullpath_10017cc6()(full, path, 0x104);
+    crt_splitpath_10017b7f()(full, drive, dir, fname, ext);
     const char* sub = str_at(0x10028404);  // strcat wie im Original inline (REPNE SCASB, REP MOVSD/MOVSB)
     std::memcpy(dir + std::strlen(dir), sub, std::strlen(sub) + 1);
-    fn_10017aee()(out, drive, dir, fname, str_at(0x10028400));
+    crt_makepath_10017aee()(out, drive, dir, fname, str_at(0x10028400));
     HANDLE h = CreateFileA(out, 0x80000000, 1, nullptr, 3, 0x80, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
         BY_HANDLE_FILE_INFORMATION info;
@@ -1056,7 +1056,7 @@ int __cdecl count_ppm_files_recursive_10008f90() {
                 count += count_ppm_files_recursive_10008f90();
                 SetCurrentDirectoryA(str_at(0x10028418));
             }
-        } else if (fn_10017970()(fd.cFileName, str_at(0x1002840c))) {
+        } else if (crt_strstr_10017970()(fd.cFileName, str_at(0x1002840c))) {
             ++count;
         }
     } while (FindNextFileA(h, &fd));
@@ -1314,11 +1314,11 @@ float& g_100231c8() { return d3d::global<float>(0x100231c8); }
 float& g_100231cc() { return d3d::global<float>(0x100231cc); }
 float& g_100231d0() { return d3d::global<float>(0x100231d0); }
 
-// Noch nicht nachgebaute Originalfunktionen. 0x100179f0 laut Function ID _strncpy, 0x100174b0 dem Gebrauch nach
+// Noch nicht nachgebaute Originalfunktionen. 0x100179f0 laut Function ID crt_strncpy_100179f0, 0x100174b0 dem Gebrauch nach
 // sprintf (nicht belegt). 0x1000b970 ist der Export SPPD_RenderFVFPolygonAlpha.
-auto fn_1000f5a0() { return d3d::orig<int __cdecl(uint8_t*, const char*, uint32_t, int)>(0x1000f5a0); }
-auto _strncpy() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0); }
-auto fn_100174b0() { return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0); }
+auto texture_cache_update_txf_1000f5a0() { return d3d::orig<int __cdecl(uint8_t*, const char*, uint32_t, int)>(0x1000f5a0); }
+auto crt_strncpy_100179f0() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0); }
+auto crt_sprintf_100174b0() { return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0); }
 auto render_fvf_polygon_alpha_1000b970() {
     return d3d::orig<uint32_t __cdecl(uint8_t*, uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(
         0x1000b970);
@@ -1788,14 +1788,14 @@ int __cdecl precache_ppm_files_recursive_10008c20() {
                 count += precache_ppm_files_recursive_10008c20();
                 SetCurrentDirectoryA(str_at(0x10028418));
             }
-        } else if (fn_10017970()(fd.cFileName, str_at(0x1002840c))) {
+        } else if (crt_strstr_10017970()(fd.cFileName, str_at(0x1002840c))) {
             const uint32_t flag = g_10039f9c();
             const int current = texture_cache_file_current_10008b20(fd.cFileName, &fd.ftLastWriteTime);
             if (flag == 0) {
-                fn_1000f5a0()(s, fd.cFileName, at<uint32_t>(s, 0x1b0), current == 0 ? 1 : 0);
+                texture_cache_update_txf_1000f5a0()(s, fd.cFileName, at<uint32_t>(s, 0x1b0), current == 0 ? 1 : 0);
                 ++count;
             } else if (current == 0) {
-                fn_1000f5a0()(s, fd.cFileName, at<uint32_t>(s, 0x1b0), 1);
+                texture_cache_update_txf_1000f5a0()(s, fd.cFileName, at<uint32_t>(s, 0x1b0), 1);
                 ++count;
             }
         }
@@ -1815,8 +1815,8 @@ uint8_t* __cdecl texture_cache_desc_read_10008600(void* dev, const char* dir) {
     char key[0x20];  // im Original 16 Byte direkt vor dem Pfad
     char path[0x104];
     int ok = 0;
-    _strncpy()(path, dir, 0x104);
-    if (!fn_10017970()(path, str_at(0x100283ac))) {
+    crt_strncpy_100179f0()(path, dir, 0x104);
+    if (!crt_strstr_10017970()(path, str_at(0x100283ac))) {
         // zweimal strcat wie im Original inline (REPNE SCASB, REP MOVSD/MOVSB)
         const char* sep = str_at(0x100283a8);
         std::memcpy(path + std::strlen(path), sep, std::strlen(sep) + 1);
@@ -1857,7 +1857,7 @@ uint8_t* __cdecl texture_cache_desc_read_10008600(void* dev, const char* dir) {
                         size = 0x10;
                         if (text_read_hex_value_10008460(t, len, str_at(0x10028388), d + 8, &size) && size == 0x10) {
                             for (uint32_t i = 0, off = 0; i < at<uint32_t>(d, 0x28); ++i, off += 0x20) {
-                                fn_100174b0()(key, str_at(0x10028378), i);
+                                crt_sprintf_100174b0()(key, str_at(0x10028378), i);
                                 uint32_t sz = 0x20;
                                 if (!text_read_hex_value_10008460(t, len, key, at<uint8_t*>(d, 0x2c) + off, &sz) ||
                                     sz != 0x20) {
@@ -1895,14 +1895,14 @@ int __cdecl texture_cache_desc_write_10008920(void* /*dev*/, const char* path, u
     if (h == INVALID_HANDLE_VALUE) return 0;
     text[0] = 0;
     bytes_to_hex_low_first_100085a0(desc + 0x10, 0x10, hex);
-    fn_100174b0()(text + std::strlen(text), str_at(0x100283f0), hex);
+    crt_sprintf_100174b0()(text + std::strlen(text), str_at(0x100283f0), hex);
     bytes_to_hex_low_first_100085a0(desc, 0x10, hex);
-    fn_100174b0()(text + std::strlen(text), str_at(0x100283e0), hex);
+    crt_sprintf_100174b0()(text + std::strlen(text), str_at(0x100283e0), hex);
     bytes_to_hex_low_first_100085a0(desc + 0x20, 4, hex);
-    fn_100174b0()(text + std::strlen(text), str_at(0x100283cc), hex);
+    crt_sprintf_100174b0()(text + std::strlen(text), str_at(0x100283cc), hex);
     for (uint32_t i = 0, off = 0; i < at<uint32_t>(desc, 0x20); ++i, off += 0x20) {
         bytes_to_hex_low_first_100085a0(at<uint8_t*>(desc, 0x24) + off, 0x20, hex);
-        fn_100174b0()(text + std::strlen(text), str_at(0x100283b8), i, hex);
+        crt_sprintf_100174b0()(text + std::strlen(text), str_at(0x100283b8), i, hex);
     }
     DWORD written;
     if (WriteFile(h, text, static_cast<DWORD>(std::strlen(text) + 1), &written, nullptr) &&
