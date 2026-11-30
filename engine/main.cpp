@@ -1,67 +1,32 @@
 // restta: eigene Engine für Starship Troopers: Terran Ascendancy. Liegt im Ordner einer Installation und spielt
-// das Spiel mit deren Dateien. Stand: Grundlage (Fenster, OpenGL, Eingabe, Ton, feste Taktung, Dateischicht).
+// das Spiel mit deren Dateien. Stand: Welle 3 (Startablauf mit Logmarken, Hauptschleife mit festen Ticks und
+// Zwischenbildern, Dienste in app::Engine).
 //
-// Aufruf: restta [--frames N] [--data ORDNER] [--fullscreen] [--background] [--tone] [--nosound] [--debug]
-//   --frames N     nach N Bildern beenden (Tests ohne Eingabe)
-//   --data ORDNER  Spielordner; sonst Ordner der Exe, dann RESTTA_DATA, dann Arbeitsverzeichnis
-//   --background   Fenster ohne Fokus öffnen (Testläufe)
-//   --tone         0,5 s Sinuston 440 Hz zum Prüfen des Tons
-#include "core/clock.h"
-#include "core/files.h"
+// Aufruf: restta [Originalschalter] [--frames N] [--ticks N] [--data ORDNER] [--fullscreen] [--background] [--tone]
+//                [--nosound] [--novsync] [--debug]
+// Alle Schalter: engine/app/command_line.h.
+//
+// Takt (Entscheidung 30.11., docs/engine/architektur.md 4): Die Logik tickt fest mit 30 Hz, gezeichnet wird
+// so oft wie der Bildschirm (vsync; ohne vsync höchstens 250 Bilder je Sekunde), Bewegungen werden zwischen den Ticks
+// interpoliert. Das Original hat keine feste Rate (game_winmain 0x401b10 zeichnet so oft es kann), sein Zeitfaktor
+// der Welt ist ms / 30 je Bild (set_time_scale 0x536630). Gründe für den festen Takt:
+//   - gleiche Weltgeschwindigkeit wie das Original: 30 Ticks mit Zeitfaktor 33,33 / 30 = 1,111 ergeben je Sekunde
+//     dieselbe Summe 33,3 wie das Original bei jeder Bildrate;
+//   - Tick-Zeitgeber und Sprite-Animation zählen im Original Bilder und laufen je nach Rechner verschieden schnell,
+//     mit festen Ticks immer gleich (dass das Spiel auf etwa 30 Bilder abgestimmt war, ist vermutet: Startwerte
+//     0x3d088889 = 1/30 in engine_init 0x533910);
+//   - Tests und Vergleichsläufe sind wiederholbar, weil die Logik nur an Ticks hängt;
+//   - flüssige Kamera auf schnellen Bildschirmen über Zwischenbilder statt schnellerer Logik.
+#include "app/command_line.h"
+#include "app/engine.h"
 #include "core/log.h"
-#include "core/tone.h"
 #include "platform/gl.h"
 #include "platform/platform.h"
-
-#include <atomic>
-#include <cstdlib>
-#include <cstring>
-#include <memory>
-#include <string>
 
 namespace {
 
 namespace pf = restta::platform;
 namespace rlog = restta::log;
-
-struct Options {
-    int max_frames = 0;
-    std::string data_dir;
-    bool fullscreen = false;
-    bool background = false;
-    bool tone = false;
-    bool sound = true;
-    bool debug = false;
-};
-
-Options parse_args(int argc, char** argv) {
-    Options o;
-    for (int i = 1; i < argc; ++i) {
-        const char* a = argv[i];
-        if (!std::strcmp(a, "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(a, "--data") && i + 1 < argc) o.data_dir = argv[++i];
-        else if (!std::strcmp(a, "--fullscreen")) o.fullscreen = true;
-        else if (!std::strcmp(a, "--background")) o.background = true;
-        else if (!std::strcmp(a, "--tone")) o.tone = true;
-        else if (!std::strcmp(a, "--nosound")) o.sound = false;
-        else if (!std::strcmp(a, "--debug")) o.debug = true;
-        else rlog::warn("Unbekanntes Argument: %s", a);
-    }
-    return o;
-}
-
-// Spielordner erkennen: Locale, units und missions müssen da sein (Schreibweise egal, auf der Platte klein).
-bool looks_like_game_dir(const std::string& dir) {
-    const restta::files::FileSystem fs(dir);
-    return fs.is_dir("Locale") && fs.is_dir("units") && fs.is_dir("missions");
-}
-
-std::string find_game_dir(const Options& o) {
-    if (!o.data_dir.empty()) return o.data_dir;
-    if (looks_like_game_dir(pf::exe_dir())) return pf::exe_dir();
-    if (const char* env = std::getenv("RESTTA_DATA"); env && *env && looks_like_game_dir(env)) return env;
-    return pf::current_dir();
-}
 
 const char* event_name(pf::EventType t) {
     switch (t) {
@@ -85,70 +50,34 @@ const char* event_name(pf::EventType t) {
 
 int restta_main(int argc, char** argv) {
     rlog::open(pf::exe_dir() + "restta.log");
-    const Options opt = parse_args(argc, argv);
-    if (opt.debug) rlog::set_level(rlog::Level::Debug);
+    const restta::app::CommandLine cmd = restta::app::parse_command_line(argc, argv);
+    if (cmd.debug) rlog::set_level(rlog::Level::Debug);
 
-    const std::string dir = find_game_dir(opt);
-    restta::files::FileSystem fs(dir);
-    rlog::info("restta, Spielordner %s", dir.c_str());
-    if (!looks_like_game_dir(dir)) rlog::warn("Kein Spielordner (Locale, units, missions fehlen), weiter ohne Daten");
-
-    pf::WindowConfig wc;
-    wc.fullscreen = opt.fullscreen;
-    wc.activate = !opt.background;
-    pf::Window window;
-    if (!window.open(wc)) return 1;
-    const pf::GlInfo gl = window.gl_info();
-    rlog::info("OpenGL: %s | %s | %s", gl.vendor.c_str(), gl.renderer.c_str(), gl.version.c_str());
-    rlog::info("OpenGL 2.0 (glCreateShader): %s", pf::gl_proc("glCreateShader") ? "da" : "fehlt");
-
-    // Ton: Gerät immer öffnen (Stille), Sinuston nur mit --tone.
-    // Beide Backends liefern Rate und Kanalzahl wie verlangt (SDL wandelt selbst), nur die Puffergröße kann abweichen.
-    std::atomic<int> tone_frames{0};  // vor audio anlegen: der Ton-Thread greift bis audio.close() darauf zu
-    pf::AudioDevice audio;
-    if (opt.sound) {
-        const pf::AudioSpec want;
-        auto tone = std::make_shared<restta::SineTone>(440.0, want.rate);
-        const int ch = want.channels;
-        if (audio.open(want, [tone, ch, &tone_frames](int16_t* out, int frames) {
-                const int left = tone_frames.load();
-                const int n = left < frames ? left : frames;
-                tone->render(out, n, ch);
-                std::memset(out + n * ch, 0, static_cast<size_t>(frames - n) * ch * sizeof(int16_t));
-                tone_frames -= n;
-            })) {
-            if (opt.tone) tone_frames = want.rate / 2;
+    int exit_code = 1;
+    {
+        restta::app::Engine engine(cmd);
+        if (engine.start()) {
+            restta::app::MainLoop& loop = engine.loop();
+            // Bis die Eingabe (input::InputSampler) eingehängt ist: Ereignisse nur ins Debug-Log, Esc beendet.
+            loop.set_event_sink([&loop](const pf::Event& e) {
+                if (e.type == pf::EventType::MouseDelta) {
+                    rlog::debug("Ereignis MouseDelta dx=%d dy=%d", e.dx, e.dy);
+                } else {
+                    rlog::debug("Ereignis %s key=0x%02x text=%u x=%d y=%d button=%u wheel=%d", event_name(e.type),
+                                static_cast<unsigned>(e.key), e.codepoint, e.x, e.y, e.button, e.wheel);
+                }
+                if (e.type == pf::EventType::KeyDown && e.key == pf::Key::Escape) loop.request_quit();
+            });
+            // Einziger Zeichner bis zur Integration des Renderers: Bild schwarz löschen.
+            loop.add_draw([](const restta::DrawTime&) {
+                glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            });
+            exit_code = engine.run();
         }
+        engine.stop();
+        rlog::info("Ende, Exit-Code %d", exit_code);
     }
-
-    // Das Spiel tickt mit 30 Hz (docs/start-und-schleife.md); bis die Spiellogik da ist, nur als Takt der Schleife.
-    restta::FixedClock clock(1.0 / 30.0);
-    clock.reset(pf::now_seconds());
-    int frames = 0;
-    bool running = true;
-    while (running && window.pump()) {
-        pf::Event e;
-        while (window.poll_event(e)) {
-            rlog::debug("Ereignis %s key=0x%02x text=%u x=%d y=%d button=%u wheel=%d", event_name(e.type),
-                       static_cast<unsigned>(e.key), e.codepoint, e.x, e.y, e.button, e.wheel);
-            if (e.type == pf::EventType::KeyDown && e.key == pf::Key::Escape) running = false;  // bis es Menüs gibt
-        }
-        const double now = pf::now_seconds();
-        const int steps = clock.advance(now);
-        if (steps == 0) {
-            const int ms = static_cast<int>(clock.wait_seconds(now) * 1000.0);
-            pf::sleep_ms(ms < 1 ? 1 : ms);  // nie Sleep(0), sonst dreht die Schleife kurz vor jedem Schritt leer
-            continue;
-        }
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        window.swap();
-        if (opt.max_frames > 0 && ++frames >= opt.max_frames) break;
-    }
-    audio.close();
-    window.close();
-    rlog::info("Ende nach %d Bildern (%llu Schritte, %llu verworfen)", frames,
-              static_cast<unsigned long long>(clock.steps()), static_cast<unsigned long long>(clock.dropped()));
     rlog::close();
-    return 0;
+    return exit_code;
 }
