@@ -1,8 +1,7 @@
 // CRT-Funktionen der D3D.dll aus 0x10018c00 bis 0x1001ae4a, nachgebaut aus der Disassembly, Beleg ghidra/dump.py
 // <adresse> --modul D3D. Enthalten: Gleitkomma-Ausgabe (e, f, g), Formatierungskern hinter _vsnprintf/fprintf mit
 // seinen Schreibhilfen, memset, Speichermangel-Handler, lseek, write, Puffer anlegen, isatty.
-// Nicht nachgebaut: Heap-Start und -Ende (0x10019823, 0x10019998, 0x100199f5), Heap-Interna (0x10019a9d bis
-// 0x1001a5e6), Handle-Tabelle beim Laden und Entladen (0x1001a9ac, 0x1001ab57).
+// Heap-Start, -Ende und -Interna sowie die Handle-Tabelle stehen seit #3175 in crt_d3d_5.cpp und crt_d3d_6.cpp.
 #include <windows.h>
 
 #include <cstdarg>

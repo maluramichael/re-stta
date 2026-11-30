@@ -8,6 +8,7 @@ Aufruf: uv run --no-project python -I tools/check_d3d_hooks.py [--dll <D3D.dll>]
 from __future__ import annotations
 
 import argparse
+import csv
 import re
 import struct
 import sys
@@ -46,13 +47,16 @@ def main() -> int:
         for s in a.show:
             print(s, read(int(s, 16), 16).hex(" "))
         return 0
+    # Weniger als 5 erwartete Bytes nur für Fragmente, die ganz angegeben sind (Größe laut Ghidra-Funktionsliste).
+    with open(REPO / "progress/nvidia-D3D-functions.csv", encoding="utf-8") as fh:
+        sizes = {int(r["adresse"], 16): int(r["bytes"]) for r in csv.DictReader(fh)}
     bad = seen = 0
     for f in sorted((REPO / "src/d3d").rglob("*.cpp")):
         for m in HOOK.finditer(f.read_text(encoding="utf-8")):
             va, name, want = int(m.group(1), 16), m.group(2), bytes.fromhex(m.group(3).replace(" ", ""))
             seen += 1
             got = read(va, len(want))
-            if len(want) < 5 or got != want:
+            if (len(want) < 5 and sizes.get(va) != len(want)) or got != want:
                 bad += 1
                 print(f"FALSCH {va:#x} {name}: erwartet {want.hex(' ')}, Original {got.hex(' ')} ({f.name})")
     print("alle D3D-Hooks passen" if not bad else f"{bad} von {seen} D3D-Hooks falsch", f"({seen} geprüft)")

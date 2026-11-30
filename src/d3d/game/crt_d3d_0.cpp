@@ -1,9 +1,8 @@
 // CRT-Funktionen der D3D.dll aus 0x10017000 bis 0x10018c00 (davor bis 0x100173e0 die letzten Treiberfunktionen),
 // nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse> --modul D3D.
 // Vorlage für Funktionen mit Gegenstück in der Exe: src/re/game/crt_54.cpp, crt_55a.cpp, crt_55c.cpp (eigener Code).
-// Weggelassen: 0x1001752b (calloc, Heap-Kern), 0x100175e0 (_chkstk), 0x10017d92 (Kern von pow, springt in fremde
-// Funktionen), 0x1001850b und 0x100185c3 (DLL-Startcode), 0x10018660 (__amsg_exit, Exit), 0x100189cf und 0x10018a43
-// (Kern von malloc/free), 0x10018aea, 0x10018afc und 0x10018b3a (nur aus der Gleitkomma-Initialisierung 0x10017410).
+// Startcode, Exit, Heap-Kern, _chkstk und Kern von pow stehen seit #3175 in crt_d3d_5.cpp bis crt_d3d_7.cpp und
+// crt_d3d_entry.cpp.
 #include <cstdarg>
 #include <cstdint>
 

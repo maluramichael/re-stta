@@ -94,8 +94,8 @@ std::vector<uint32_t> highlow_relocs(HMODULE mod) {
 // zurückrechnen, dann mit den Bytes der Datei vergleichen (reloc.h). Fehler werden geloggt.
 bool bytes_match(const Hook& h, const uint8_t* target, const std::vector<uint32_t>& relocs) {
     std::vector<uint8_t> want;
-    if (!parse_hex(h.expect, want) || want.size() < 5) {
-        log("FEHLER 0x%08x %s: erwartete Bytes ungültig oder kürzer als 5\n", h.va, h.name);
+    if (!parse_hex(h.expect, want) || want.empty()) {
+        log("FEHLER 0x%08x %s: erwartete Bytes ungültig\n", h.va, h.name);
         return false;
     }
     std::vector<uint8_t> win(want.size() + 6);
@@ -121,6 +121,12 @@ void install_all(bool wiped) {
             continue;
         }
         if (!wiped && !bytes_match(h, target, relocs)) continue;
+        if (std::vector<uint8_t> want; parse_hex(h.expect, want) && want.size() < 5) {
+            // Fragment kürzer als ein JMP (die ganze Funktion, weniger als 5 Byte; check_d3d_hooks.py prüft das gegen
+            // die Funktionsliste): nicht patchen. Die Aufrufer sind nachgebaut und rufen den Nachbau über ihre Zelle.
+            log("geprüft 0x%08x %s (Fragment, nicht gepatcht)\n", h.va, h.name);
+            continue;
+        }
         DWORD old = 0;
         if (!VirtualProtect(target, 5, PAGE_EXECUTE_READWRITE, &old)) {
             log("FEHLER 0x%08x %s: VirtualProtect %lu\n", h.va, h.name, GetLastError());
