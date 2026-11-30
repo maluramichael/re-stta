@@ -120,6 +120,8 @@ public:
     void destroy_now(TaskId self, int64_t result);
     // Sperre für einen Teilbaum (0x538320 / 0x538370): gesperrte Tasks nehmen nur passes_block-Arten an.
     void set_blocked(TaskId subtree, bool blocked);
+    // Ergänzt (w2-kern): Ist der Task gesperrt? false für unbekannte Ids. Braucht MsTimers (0x5377d0 prüft +0x28).
+    bool is_blocked(TaskId id) const;
 
     Task* get(TaskId id);
     const Task* get(TaskId id) const;
@@ -128,6 +130,10 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+
+    int64_t deliver(TaskId to, Msg msg, const MsgArgs& args);
+    int64_t destroy(TaskId id, const MsgArgs& args);
+    void broadcast_rec(TaskId id, Msg msg, const MsgArgs& args);
 };
 
 }  // namespace restta

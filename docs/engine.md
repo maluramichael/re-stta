@@ -121,9 +121,77 @@ Wichtigste Entscheidungen: Logik fest mit 30 Hz und Zeitfaktor 1,111 (gleiche We
 
 Bauen seit diesem Schritt: `engine/CMakeLists.txt` sammelt Quellen je Modulordner ein (`engine/<modul>/**/*.cpp`, Tests in `engine/tests/<modul>/`, Werkzeuge in `engine/tools/<modul>/`), kein Paket ändert CMake. `-DRESTTA_ONLY="<regex>;..."` baut nur Grundlage und passende Dateien, damit parallele Pakete sich nicht stören. Neue Bibliotheken `restta_platform` (Fenster, Ton, Einstieg) und `restta_gl` (OpenGL-Teil des Renderers). Gemeinsame Header (eingefroren, Liste in architektur.md Abschnitt 7) mit Übersetzungsprüfung `engine/tests/test_schnittstellen.cpp`; `platform.h` deklariert zusätzlich `EventType::MouseDelta`, `CursorMode` und `display_modes()` (Umsetzung Paket `w2-plattform`).
 
+## Welle 2 (30.11.)
+
+16 Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle 16 fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine.
+
+| Paket | Ergebnis |
+|---|---|
+| `w2-kern` | `FrameClock`, `SubStepper`, `TaskKernel` (Slots mit Generation, Destroy in Vorordnung, Freigabe in Nachordnung), `FrameTimers`, `MsTimers`; Stresstest 10000 zufällige Operationen |
+| `w2-ini` | `data::Ini` und `data/scan.h` (CRT-Regeln für `%d`, `%f`, `%s`, Textmodus); Differenztests gegen `GetPrivateProfileStringA` (95 Dateien, 62445 Vergleiche) und `sscanf` von msvcrt.dll/UCRT, 0 Abweichungen |
+| `w2-pow` | `data::PowFile`, `data::TextCache`; alle 25 `terrain.ter` |
+| `w2-ppm` | PPM P6/P7, Mip-Kette, Stufenzahl wie die D3D.dll; alle 5558 Bilder |
+| `w2-modelle` | `data/blob.h`, PDO, Schlüsselpools, Materialliste; 322/322 PDO, 297995 Schlüssel |
+| `w2-gl` | `render/blend_state.*`, `gl_api.*`, `gl_backend.*`, Werkzeug `restta_gltest` (14 Fälle, 274 Prüfungen per Pixel) |
+| `w2-rmath` | Ansichtszustand, Projektion, Nebel, Clipping (feste Puffer), Licht |
+| `w2-queue` | Durchgangstabelle, `DrawQueue` mit Sortierfächern |
+| `w2-wav` | WAV, MS ADPCM; alle 1050 Dateien bitgleich zum ACM (msacm32) |
+| `w2-mixer` | Räumlichkeit, Mischer für 56 Stimmen, Warteschlangen ohne Sperren zum Ton-Thread; 0,9 % Echtzeit auf Beast |
+| `w2-avi` | AVI-Demuxer über `files::Stream`; die drei Videos der Installation |
+| `w2-eingabe` | `InputFrame`/`InputSampler`, Cursor-Abbildung, `HoverTimer`, Tastaturlage, `TextEdit` |
+| `w2-plattform` | Raw Input (`MouseDelta`), Cursormodi, `display_modes()`; Win32 und SDL2, Werkzeug `restta_platformtest` |
+| `w2-welt` | `world/units.h`, Höhenfeld mit Viererbaum, Kugelbaum, Sichtpyramide |
+| `w2-einheiten` | `st_db_attr.txt` (Format `0x56b428`, 37 Umwandlungen), `st_weaponmods.txt`, `st_promote.txt` |
+| `w2-nav` | Wegnetz-Datei lesen und schreiben (alle 25 Dateien), `formations.txt` |
+
+### Prüfung der Integration (Beast, 30.11.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release), Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, mit `--clean-first`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 312 ok, 0 Fehler, 24 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 336 ok, 0 Fehler, 0 übersprungen.
+- `tools/check_xp.py ../re-stta/work/xp` für alle vier Exes: XP ok; bei `restta_tests.exe` mit dem Zusatz "nicht geprüft: msacm32.dll" (siehe Offen).
+- `restta.exe --frames 60 --background` in `D:/Games/stta/restta`: Exit 0, Log mit Spielordner, Raw-Input-Zeile, OpenGL 4.6 (RTX 3090), `waveOut` 22050 Hz, 60 Bilder.
+- `restta_gltest --frames 60 --background`: Exit 0, 274 Prüfungen ok, 0 Fälle fehlen. `restta_platformtest --frames 30 --background`: Exit 0, Ergebnis ok.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`). `restta_tests` ohne Daten 305 ok, 22 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 327 ok, 0 Fehler. Die 9 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (`GetPrivateProfileStringA`, msvcrt.dll/UCRT `sscanf`, ACM msacm32, `CreateThread`), die nur unter `_WIN32` übersetzt werden.
+
+### Behobene Brüche
+
+- `engine/world/heightfield.cpp` (`Heightfield::ray_node`): g++ 13 meldete mit `-O2` `-Warray-bounds` in `std::sort` über das feste Feld `Child kids[4]` (falscher Alarm aus dem Zweig für mehr als 16 Elemente; das Paket hatte unter WSL nur `-fsyntax-only` geprüft, die Warnung entsteht erst beim Optimieren). Ersetzt durch eine Einfügesortierung; das Ergebnis ist gleich, weil MSVC und libstdc++ so kleine Felder ebenfalls per Einfügen sortieren. Danach beide Plattformen ohne Warnung, alle Tests grün.
+- Sonst keine Brüche: Kein Paket hat ein anderes eingebunden, die Typnamen, die in mehreren Paketen vorkommen (`Node`, `Plane`, `Slot`, `Scan`, `Entry`, `Expect` ...), sind verschachtelt, in verschiedenen Namensräumen oder in anonymen Namensräumen. Der halbe Pixel ist zwischen `w2-gl` (+0,5 im Vertex-Shader) und `w2-rmath` (`ScreenVertex` in Direct3D-7-Koordinaten) stimmig.
+
+### Ergänzungen an eingefrorenen Headern (alle additiv, nach Abschnitt 7 erlaubt)
+
+- `core/frame_clock.h`: `time_scale_for_ms(ms, previous)`, Konstanten `SubStepper::kLower30`, `kUpper30`, `kStep30`, `kLower15`, `kUpper15`, `kStep15`, `kMinRemaining`; private Felder.
+- `core/tasks.h`: `TaskKernel::is_blocked(TaskId)` (für `MsTimers`, `0x5377d0` prüft die Sperre); private Helfer.
+- Wünsche an Header-Kommentare (nicht geändert): `FrameTime::seconds` ("unter 0,001 oder über 1,0 wird 0,001" statt "geklemmt auf [0,001, 1,0]"), `TaskKernel::set_blocked` (die Sperre ist ein Zähler), `data/ini.h` (auch `'` wird entfernt, Leerraum ist jedes Byte bis `0x20`, Regeln von `for_each_line` nach `0x403820`). Wünsche an `platform.h`: `Window::raw_input_ready()`, `current_display_mode()`, Hinweis auf die Sortierung des Originals (Tiefe zuerst).
+
+### Befunde für den nächsten Architektur-Schritt (Spezifikationen nicht geändert, Abschnitt 11)
+
+Einzelheiten und Belege stehen in den Berichten der Pakete und in den Kommentaren am Code.
+
+- `start-schleife.md`: Klemme (5, 3.6.1 ist richtig); 3.6.4 auch `t` gleich der unteren Grenze ergibt den festen Schritt; `ticks_in_period` zeigt im abschließenden Tick noch N; Skizze 4.3 an den eingefrorenen Header angleichen.
+- `dateien-formate.md`: 5: `3758161984` ist `0xE0010040` (kein Überlauf); 49 `missiontext.*`, nicht 50; 2.9 POW-Felder `+0x0c`, `+0x14`, `+0x108` belegt; Kopf `+0x128` = `0x130`; 2.6 acht Verweise ist richtig; 4.2 Skizzen auf `Result<T>`.
+- `grafik-assets.md`: 5.1 Positionsindex hat 16 Bit (`0x7fff8 = 0xffff << 3`), nicht 12; 4.2 auf `Result<T>`.
+- `renderer.md`: 4.2 Shader mit +0,5; 3.5 Flag `0x1000000` zeichnet volle Batches sofort; 3.8 Entfernungsausblendung ist Wert `0x4` (Bit 2), Licht rechnet schon in 0..255, Gegenlicht macht heller; 5.1 Nebelbeginn bei Eintrag 6 ist 177,99; Alpha-Bits `0x8000`/`0x20000` in 3.3; Kommentar in `src/d3d/game/d3d_08.cpp:1098` benennt `0xe`/`0x2f` falsch (ZWRITEENABLE/ZBIAS); 4.3 Pass-Skizze gegen `render/types.h`.
+- `ton-video.md`: 5.2/T1 bei 227 von 1050 WAV nennt `fact` einen Frame mehr als die Blöcke; 2.2 Vorhersage mit `>> 8` (abrunden); 2.1 Dateiname `fem tacfighter.wav` ohne Leerzeichen; 2.7 AVI-Befunde (`strh` 64 Byte, RECT als 4 x int32, `idx1` ab `movi`); 3.4 Ausschluss bei negativer Reichweite und NaN; 4.2 Skizzen auf `restta::vec3`.
+- `eingabe.md`: 2.3 DE-Umschalttabelle `0x560f40` hat `!@#$%&/()=`, US-Umschalt 48 belegte Codes (`0x28` fehlt, Apostroph im Original nicht tippbar); Abweichungen von Skizze 4.3.
+- `welt-terrain.md`: 3.2 `grid_min_max_543e20` liest Feld `+4`, nicht die Höhe; 3.4 doppelter Tangens in `0x535640`; 4.3/W4 der Kugelbaum fasst den Listenkopf mit seinem nächsten Partner zusammen, nicht das global nächste Paar; Konstanten `0x55c5bc`, `0x55c3e8` belegt; W1 nennt noch `formats/pow.h`.
+- `objekte-einheiten.md`: 2.2 37 Umwandlungen, 8 Verweise; Aufrufer von `0x495990` und `0x495d00` ist `0x497f50` (O Frage 4); Leerzeile in CRLF-Dateien beendet das Lesen nicht.
+- `ki-missionen.md`: 2.2 Maske `& 7` trifft Feld 3, Kantenbit 256 kommt nie im Laufzeitnetz an; Notizfeld 23 Zeichen; 2.10 Formationspuffer 40 Plätze, Plätze erben vom vorigen Abschnitt.
+
+### Offen nach Welle 2
+
+- `msacm32.dll` fehlt in `work/xp` (`restta_tests.exe` importiert sie für den ACM-Vergleich, `restta.exe` nicht). `xpctl` war in der Integrations-Session nicht im PATH; nachholen mit `xpctl get C:/WINDOWS/system32/msacm32.dll`.
+- Linux: SDL2 fehlt in WSL, darum sind `restta`, `restta_gl`, `sdl2.cpp` und die Werkzeuge unter Linux nicht gebaut; `gl_*.cpp` hat g++ noch nicht gesehen (`sdl2.cpp` nur per `-fsyntax-only`). macOS nicht gebaut.
+- usagi: `restta_gltest` (Rückpuffer ohne Fokus, Nebel-Attribut, ZBIAS bei 24 Bit Tiefe), `restta_platformtest`, Messung des Mischers (Ziel unter 5 % CPU).
+- Von Hand: `restta_platformtest` ohne `--background` (Deltas am Bildrand), `--capture`, Vollbild mit `Captured`.
+- Nahtstellen für Welle 3: drei Nachbauten der CRT-Leseregeln (`data/scan.h`, `game::units::detail::CrtScanner` in `attr_table.h`, die kleinen `sscanf`-Leser in `nav_file.cpp` und `formation_file.cpp`) auf `data/scan.h` zusammenführen; zwei `FourCC` (`data`, `video`) zu einem in `core`; AVI `coefs[32][2]` gegen `audio::adpcm::Coef` (Umwandlung in `movie.h`) und ein `fmt`-Leser für einzelne Blöcke in `audio/wav.h`; `nav`/`ai`-Parser liefern Wert plus `Diagnostics` statt `Result<T>` (Abschnitt 9, Entscheidung offen); `TypeId`/`kTypeCount` aus `attr_table.h` nach `unit_types.h`, sobald der Typkatalog kommt; `main.cpp` loggt `MouseDelta` im Debug-Log noch nicht (`w3-loop`).
+- Offene Fragen der Pakete: gesperrter Elter verpasst `ChildEnded` (originalgetreu, `w3-flow` prüfen), sofortiger Zeitabzug bei im Rückruf angelegten ms-Zeitgebern, `settle` je Uhr; `kZBiasUnits` ist eine Annahme; Faktor `k` der Sortierung (renderer.md 7 Frage 6); Zusatzwert `0x100bc2f8` als 0 angenommen; Bedeutung von `unknown_14` bis `unknown_19`; Annahmen für Dämpfung, Panorama, Doppler und Kanalraub bis zur Messung T12; Zeichenquelle Layout oder System (eingabe.md Frage 6); Wirkung des doppelten Tangens (Bildvergleich W6).
+- Build-Ordner: Die Pakete bauten in `build-w2-<paket>` statt `build/<paket>` (Auftrag gegen `welle2.json`). Alle sind gelöscht; für Welle 3 eine Form festlegen.
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
 - 30.11.: Meilenstein 0 fertig: `restta.exe` (Fenster 640x480, WGL-Kontext, 30-Hz-Schleife, `restta.log`, Spielordner erkannt, `--frames N` beendet ohne Eingabe). Beast: OpenGL 4.6, 60 Bilder, Exit 0. usagi: GeForce 7800 GTX, OpenGL 2.1.2, 90 Bilder. `check_xp.py`: XP ok.
 - 30.11.: Grundlage (Abschnitt oben): Kern, Plattformschicht mit Eingabe, Ton und Vollbild, SDL2-Backend, Testrahmen `restta_tests`, Linux-Build von Kern und Tests in WSL.
 - 30.11.: Spezifikationen der neun Subsysteme (`docs/engine/*.md`), Architektur und Wellenplan (`docs/engine/architektur.md`), gemeinsame Schnittstellen-Header, CMake je Modulordner. Geprüft: Build ohne Warnung, `restta_tests` 31 ok mit `RESTTA_DATA` (26 ok, 5 übersprungen ohne), `check_xp.py` XP ok für `restta.exe` und `restta_tests.exe`, `restta.exe --frames 20 --background` Exit 0. Nächster Schritt: Welle 2. Offen: Methodik-Dokument `docs/methodik.md` (Wunsch Michael, Meilenstein 9, Paket `w4-methodik`).
+- 30.11.: Welle 2 integriert: alle 16 Pakete fertig (Abschnitt Welle 2). Voller Build ohne Warnung, `restta_tests` 336 ok mit `RESTTA_DATA` (312 ok, 24 übersprungen ohne), Linux 327 ok, `check_xp.py` XP ok, `restta.exe --frames 60 --background` Exit 0. Nächster Schritt: Architektur-Schritt für Welle 3 (Befunde eintragen, Nahtstellen festlegen).

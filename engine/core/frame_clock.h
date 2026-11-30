@@ -50,14 +50,31 @@ private:
     FpsStats fps_;
     double last_ = 0.0;
     double history_[3] = {1.0 / 30.0, 1.0 / 30.0, 1.0 / 30.0};
-    double pending_scale_ = 1000.0 / 900.0;
+    uint32_t history_pos_ = 0;    // nächster Platz in history_ (0x5bc820)
+    uint32_t frames_ = 0;         // Ticks der laufenden FPS-Periode, fällt nach der Periode auf 0 (0x5bca58)
     double period_start_ = 0.0;
     uint32_t periods_ = 0;
+    bool fps_min_set_ = false;    // Original: fps_min startet mit FLT_MAX
+    double total_seconds_ = 0.0;  // Summe der Tick-Dauern ohne Klemme, Quelle von total_ms
 };
+
+// Zeitfaktor der Welt aus der Tick-Dauer in ms (set_time_scale 0x536630): ms / 30, höchstens 10; bei ms <= 0 bleibt
+// der bisherige Faktor stehen.
+constexpr double time_scale_for_ms(double ms, double previous) {
+    if (!(ms > 0.0)) return previous;
+    const double s = ms / 30.0;
+    return s > 10.0 ? 10.0 : s;
+}
 
 // Zerlegt eine Restzeit in Teilschritte (time_step 0x49bdf0 mit 1/30, 0x49ea90 mit 1/15).
 class SubStepper {
 public:
+    // Konstanten der beiden Nutzer im Original (float in der Exe): 0x49bdf0 mit 0x55c6f8 (1/30), 0x55c7b4
+    // (0x3d317e4b, 13/300), Schritt 1/30; 0x49ea90 mit 0x55c7bc (1/15), 0x55c7b8 (0x3d9d036a, 23/300), Schritt 1/15.
+    static constexpr double kLower30 = 1.0 / 30.0, kUpper30 = 13.0 / 300.0, kStep30 = 1.0 / 30.0;
+    static constexpr double kLower15 = 1.0 / 15.0, kUpper15 = 23.0 / 300.0, kStep15 = 1.0 / 15.0;
+    static constexpr double kMinRemaining = 0.0001;  // darunter ist Schluss (0x55c474)
+
     SubStepper(double lower, double upper, double fixed_step);
     void start(double remaining);
     // false, wenn nichts mehr übrig ist; sonst Schrittweite und Kehrwert.
