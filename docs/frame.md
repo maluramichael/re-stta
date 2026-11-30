@@ -219,7 +219,7 @@ Fehler in früheren Nachbauten, beim Lesen der Disassembly in den Wellen 15 bis 
 
 ## Welle X: der Rest, der per Hook original blieb (30.11.2026, #3174)
 
-Bis Welle 22 blieben 57 Funktionen bewusst Originalcode: Startcode und Programmende, SEH und Unwinding, `_chkstk`, Small-Block-Heap samt Kern von malloc/free und `realloc`, ein 3-Byte-Fragment. Seit Welle X sind auch sie eigener Code, die Exe ist damit zu 100 % nachgebaut (3439 von 3439 Funktionen laut `tools/progress.py`). Dateien `src/re/game/crt_rest_0.cpp` bis `crt_rest_4.cpp`.
+Bis Welle 22 blieben 57 Funktionen bewusst Originalcode: Startcode und Programmende, SEH und Unwinding, `_chkstk`, Small-Block-Heap samt Kern von malloc/free und `realloc`, ein 3-Byte-Fragment. Seit Welle X sind auch sie eigener Code. Damit war jede Funktion ersetzt, die Ghidra kannte (3439). Die Liste war aber unvollständig, siehe unten. Dateien `src/re/game/crt_rest_0.cpp` bis `crt_rest_4.cpp`.
 
 Warum die alten Gründe nicht mehr gelten:
 
@@ -229,7 +229,7 @@ Warum die alten Gründe nicht mehr gelten:
 - **Sprünge in die Hook-Bytes:** Für jede Funktion ist die ganze Exe nach Sprüngen, Calls und absoluten Werten auf +1 bis +4 durchsucht. Kein echter Treffer, alle Funde lagen mitten in anderen Befehlen.
 - **Fragment 0x558e5d** (`XOR EAX,EAX` / `RET`, direkt dahinter beginnt 0x558e60): Der einzige Aufrufer 0x557b5e ist nachgebaut und ruft den Nachbau direkt. `RE_HOOK` mit weniger als 5 Byte prüft nur die Bytes und patcht nicht (`src/re/hook.cpp`); `check_hooks.py` erlaubt das nur, wenn die Bytes die ganze Funktion abdecken.
 
-"100 %" heißt: jeder Funktionsanfang ist gehookt. Originalbytes laufen trotzdem noch, wo Scope-Tabellen, Rücksprungziele, Rückrufe auf von Ghidra nicht erkannte Funktionen oder Datentabellen im Codeabschnitt hinzeigen; die Liste dazu ist Schritt 1 des Plans in `docs/architektur.md` (#3175).
+**Nachtrag 30.11.2026: 469 Funktionen fehlten in der Ghidra-Liste.** Die 3439 Funktionen deckten nur 818.886 von 1.420.460 Byte `.text` ab. Die Bestandsaufnahme zu #3175 (`work/x_inventory.txt`, Hülle aller Rückrufe per Ghidra-Skript) fand 469 weitere Funktionen mit rund 546 KB, die Ghidra nie angelegt hat, weil sie nur als Direktwert im Code vorkommen: Rückrufe für `table_entry_call`, `list_foreach_*`, `event_insert_*`, DLGPROCs, `ini_read_section`, dazu CRT-Teile wie `_except_handler3` (0x554460) und `__initstdio` (0x555abc). Sie liefen die ganze Zeit im Original, aufgerufen aus nachgebautem Code. Ihre Anfänge stehen in `symbols/nvidia-StarshipTroopers-entries.txt`, `ghidra/CreateFunctions.java` legt sie beim Import an. Neuer Stand laut `tools/progress.py`: 3439 von 3908 Funktionen, 60 % der Byte. Außerdem laufen weiter Originalbytes, wo Scope-Tabellen, Rücksprungziele oder Datentabellen im Codeabschnitt hinzeigen (Schritt 1 des Plans in `docs/architektur.md`).
 
 Offen: Spieltest (beast war gesperrt) und Gegenprobe mit `-Off` der neuen Namen. Die Exe läuft weiter im Prozess der Original-Exe; Globals, Tabellen und Ressourcen übernimmt erst #3175.
 

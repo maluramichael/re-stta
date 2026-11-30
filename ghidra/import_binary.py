@@ -73,10 +73,14 @@ def main() -> int:
             if p.exists():
                 sym_args.append(f"{p}@{source}")
         source_args = ["-process", fname, "-noanalysis"] if args.symbols_only else ["-import", str(binary)]
+        # Funktionsanfänge, die die Analyse nicht findet (nur per Direktwert erreichbar), vor den Namen anlegen
+        entries = REPO / "symbols" / f"{args.stand}-{modul}-entries.txt"
+        entry_args = ["-postScript", "CreateFunctions.java", str(entries)] if entries.exists() else []
         cmd = [
             str(args.ghidra), str(args.project_dir), f"{args.project}/{args.stand}",
             *source_args,
             "-scriptPath", str(REPO / "ghidra"),
+            *entry_args,
             "-postScript", "ImportSymbols.java", *sym_args,
         ]
         if args.overwrite and not args.symbols_only:
@@ -93,6 +97,11 @@ def main() -> int:
             print(f"  fehlgeschlagen (rc={rc}, {reason})", file=sys.stderr)
             failed = True
             continue
+        c = re.search(r"CreateFunctions: .*?(?= \(GhidraScript\)|$)", text, re.M)
+        if c:
+            print(f"  {c.group(0)}")
+            if not c.group(0).endswith("Fehler 0"):
+                failed = True
         print(f"  {m.group(0)}")
         if not m.group(0).endswith("Fehler 0"):
             failed = True
