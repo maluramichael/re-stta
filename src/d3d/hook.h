@@ -19,8 +19,11 @@ namespace d3d {
 
 constexpr uint32_t kGhidraBase = 0x10000000;
 
-// D3D_orig.dll laden (einmal) und alle Hooks setzen. Liefert das Modul, nullptr wenn es fehlt.
+// D3D_orig.dll selbst anlegen (einmal, hook.cpp map_dll) und alle Hooks setzen. Liefert die Basis, nullptr wenn
+// die Datei fehlt. Kein Modul des Windows-Laders: GetProcAddress und FreeLibrary gehen darauf nicht.
 HMODULE ensure_orig();
+// Export der Original-DLL per Name (Ersatz für GetProcAddress), nullptr wenn er fehlt.
+void* orig_export(const char* name);
 // Ladeadresse von D3D_orig.dll minus 0x10000000 (0, solange sie nicht geladen ist).
 intptr_t delta();
 // true, wenn name in STTA_D3D_OFF steht oder STTA_D3D_OFF=all.
