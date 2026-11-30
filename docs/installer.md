@@ -24,7 +24,7 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 
 ## Sicherung und Community-Patch
 
-Sicherung und Manifest liegen wie beim Community-Patch in `sttafix-backup\files.txt` (Format von 0.1.0: `B <pfad>` gesichert, `N <pfad>` neu). Folge: Beide schließen sich aus. Das re-stta-Setup entfernt einen installierten Community-Patch vor der eigenen Installation (samt `dinput.dll`, `sttalauncher.exe` und dessen Apps-Eintrag), das Setup des Community-Patches umgekehrt re-stta. Eigene Namen: Apps-Eintrag `HKCU\...\Uninstall\re-stta`, Einstellungen `HKCU\Software\re-stta`, Verknüpfung "Starship Troopers (re-stta)". Die Deinstallation löscht auch `stta-re.log` und `stta-d3d.log`.
+Sicherung und Manifest liegen wie beim Community-Patch in `sttafix-backup\files.txt` (Format von 0.1.0: `B <pfad>` gesichert, `N <pfad>` neu). Folge: Beide schließen sich aus. Das re-stta-Setup entfernt einen installierten Community-Patch vor der eigenen Installation (samt `dinput.dll`, `sttalauncher.exe` und dessen Apps-Eintrag). Das Setup des Community-Patches 0.2.0 entfernt umgekehrt alle re-stta-Dateien, lässt aber den Apps-Eintrag `re-stta` (Deinstallation zeigt dann auf eine fehlende Exe), eine re-stta-Verknüpfung sowie `stta-re.log` und `stta-d3d.log` stehen: Sein `core_undo` kennt nur den eigenen Eintrag und `sttafix.log`. Beheben lässt sich das nur in einer neuen Fassung des Community-Patches. Eigene Namen: Apps-Eintrag `HKCU\...\Uninstall\re-stta`, Einstellungen `HKCU\Software\re-stta`, Verknüpfung "Starship Troopers (re-stta)". Die Deinstallation löscht auch `stta-re.log` und `stta-d3d.log`.
 
 Gegen doppelte Zieldateien prüft `core_install` vor dem Schreiben, ob jede Datei nur einmal vorkommt (sonst würde die Sicherung mit dem neuen Stand überschrieben). Test: `src/setup/test_patchcore.c` (ctest `patchcore`).
 
@@ -51,6 +51,8 @@ Kopien der unveränderten Installationen `fresh10` und `fresh11` nach `D:/Games/
 | 1.0, Spiel über `StarshipTroopers.exe` (`tools/run.ps1 -Launcher StarshipTroopers.exe`) | Hauptmenü nach 20 s, `stta-re.log`: 3930 von 3940 Funktionen ersetzt, kein FEHLER |
 | 1.0, `restta-launcher.exe /uninstall ... /quiet` | alle 7636 Dateien byte-gleich mit vorher außer `btlog.log` (schreibt das Spiel), Apps-Eintrag weg |
 | 1.1 mit Community-Patch 0.2.0 (`sttafix-setup-0.2.0.exe /install`), dann `restta-setup /install` | entfernt erst 0.2.0 (`dinput.dll`, `sttalauncher.exe`, dessen Apps-Eintrag), installiert dann re-stta |
+| 1.1, `restta-setup /install` zweimal (Weg jeder künftigen Aktualisierung) | Rückgabe 0 und 0, der zweite Lauf entfernt erst re-stta, die Sicherung bleibt die 1.1-Exe (`9681f204...`), Spiel bis ins Hauptmenü, 3930 von 3940 ersetzt |
+| 1.1, Community-Patch 0.2.0 über re-stta | Rückgabe 0, re-stta-Dateien entfernt, übrig bleiben Apps-Eintrag `re-stta`, `stta-re.log`, `stta-d3d.log` (siehe oben, von Hand entfernt) |
 | Setup-Fenster, Ordner `restta-inst11` | Anzeige "re-stta or the community patch is installed in this folder" |
 | Launcher, Play (per `WM_COMMAND IDOK`) | Spiel läuft als `StarshipTroopers.orig.exe` bis ins Hauptmenü, 3930 von 3940 ersetzt, kein FEHLER |
 | 1.1, Deinstallation über den Launcher | byte-gleich außer `btlog.log` und `interface\textures\tcache\*.txf` (legt das Spiel an) |
@@ -59,3 +61,9 @@ Kopien der unveränderten Installationen `fresh10` und `fresh11` nach `D:/Games/
 Bilder: `~/.claude/screenshots/re-stta/installer-*.png`.
 
 **Nicht getestet:** Spielordner unter `C:\Program Files` mit UAC (runas-Weg wie in 0.2.0), Windows XP, Desktop-Verknüpfung über die Oberfläche (Code unverändert aus 0.2.0).
+
+**Grenzen:**
+
+- Windows 10/11: Das Spiel startet nur mit einem DirectDraw-Wrapper wie dgVoodoo2. Das Setup bringt keinen mit (wie 0.2.0), für die Tests lagen die Dateien von Hand im Ordner.
+- `StarshipTroopers.exe` (der Starter) hat kein Icon, im Explorer und in der Startmenü-Verknüpfung der CD-Installation erscheint das Standard-Icon.
+- Fehlermeldungen von `stta.exe` sind deutsch.
