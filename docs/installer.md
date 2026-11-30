@@ -30,7 +30,14 @@ Gegen doppelte Zieldateien prüft `core_install` vor dem Schreiben, ob jede Date
 
 ## Windows XP
 
-Das Setup läuft unter XP (`check_xp.py` des Community-Patches: "XP ok"), die re-stta-Dateien nicht: `stta.exe`, `stta-re.dll` und `D3D.dll` importieren über die statische C-Laufzeit von VS 2022 `FlsAlloc`, `InitializeCriticalSectionEx` und weitere Vista-Funktionen (`check_xp.py`, 30.11.). Unter XP lehnt das Setup die Installation deshalb mit Hinweis auf den Community-Patch ab. Nicht auf dem XP-Testrechner getestet.
+Seit #3248 (30.11.2026) laufen auch die re-stta-Dateien unter XP SP3:
+
+- Die statische C-Laufzeit von VS 2022 importiert zehn Funktionen, die es erst ab Vista gibt (`FlsAlloc`, `FlsFree`, `FlsGetValue`, `FlsSetValue`, `InitializeCriticalSectionEx`, `LCMapStringEx`, `AcquireSRWLockExclusive`, `ReleaseSRWLockExclusive`, `SleepConditionVariableSRW`, `WakeAllConditionVariable`). `src/xp/xp_imp.asm` legt deren Importzeiger selbst an, `src/xp/xp_thunks.c` ruft die echte Funktion, wenn kernel32 sie hat, sonst einen XP-Ersatz (Tls statt Fls, `InitializeCriticalSectionAndSpinCount`, `LCMapStringW`, Spinlock statt SRW). Gelinkt in `stta.exe`, `stta-re.dll` und `D3D.dll`, alle mit Subsystem 5.01.
+- `/Zc:threadSafeInit-` für allen C++-Code: Die threadsichere Initialisierung lokaler Statics braucht implizites TLS, und XP richtet das für per `LoadLibrary` geladene DLLs nicht ein (`stta-re.dll`). Alle drei Dateien haben jetzt kein TLS-Verzeichnis mehr.
+- Prüfung: `tools/check_xp.py work/xp <dateien>` vergleicht jeden Import mit den Exporten der echten XP-SP3-DLLs vom XP-Testrechner (geholt mit `xpctl get C:/WINDOWS/system32/<dll>`), dazu Subsystem- und OS-Version. Ergebnis 30.11.: `stta.exe`, `stta-re.dll`, `D3D.dll` und `restta-setup.exe` "XP ok".
+- Falle im Setup: `UpdateResourceW` von XP SP3 hängt beim Icon-Einbau an den Starter (der kein `.rsrc` hat) einen leeren Abschnitt und setzt `SizeOfImage` auf 0, danach startet der Starter nicht mehr. Unter XP überspringt das Setup den Icon-Einbau (`copy_icon`); Verknüpfungen und Uninstall-Eintrag nehmen das Icon aus `StarshipTroopers.orig.exe`.
+
+Test auf dem XP-Testrechner (XP SP3, Pentium 4, 30.11.) in einer Kopie `C:/Games/Starship Troopers/restta-test` des Nvidia-Stands, ohne `dinput.dll` des Community-Patches: `restta-setup.exe /install ... /noshortcut /quiet` installiert, der Starter lädt `StarshipTroopers.orig.exe` mit `stta-re.dll`, 3930 von 3940 Funktionen ersetzt, btlog mit `debuglog` bis in den Sound-Init (ohne CD, #3247). Weiter kam der Lauf nicht, und Bilder gingen nicht: Der Desktop vom XP-Testrechner war gesperrt oder ohne Konsole (`BitBlt` scheitert, DirectInput meldet keinen Kooperationslevel). Die Original-Exe kam im selben Zustand nur bis zum Kopf des btlog, auch mit eingehängter CD. Offen: Lauf bis ins Menü an einem entsperrten XP-Testrechner.
 
 ## Bauen
 
@@ -61,7 +68,7 @@ Kopien der unveränderten Installationen `fresh10` und `fresh11` nach `D:/Games/
 
 Bilder: `~/.claude/screenshots/re-stta/installer-*.png`.
 
-**Nicht getestet:** Spielordner unter `C:\Program Files` mit UAC (runas-Weg wie in 0.2.0), Windows XP, Desktop-Verknüpfung über die Oberfläche (Code unverändert aus 0.2.0).
+**Nicht getestet:** Spielordner unter `C:\Program Files` mit UAC (runas-Weg wie in 0.2.0), Spiellauf bis ins Menü unter Windows XP, Desktop-Verknüpfung über die Oberfläche (Code unverändert aus 0.2.0).
 
 **Grenzen:**
 

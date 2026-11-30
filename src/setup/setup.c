@@ -18,9 +18,8 @@
  * in der Exe (payload.h und payload-<config>.rc erzeugt CMake). Jede Payload-Datei außer *.dlt landet unter
  * ihrem Namen im Spielordner.
  *
- * Das Setup selbst läuft ab XP SP3 (wie 0.2.0), stta-re.dll, D3D.dll und stta.exe brauchen aber Vista oder
- * neuer (statische C-Laufzeit von VS 2022 importiert FlsAlloc, InitializeCriticalSectionEx). Unter XP
- * lehnt das Setup die Installation deshalb ab.
+ * Setup und re-stta-Dateien laufen ab XP SP3 (#3248: stta.exe, stta-re.dll und D3D.dll bringen eigene Thunks
+ * für die Vista-Importe der VS-2022-Laufzeit mit, src/xp).
  *
  * Rechte und Einstellungen wie in 0.2.0: asInvoker, bei Bedarf runas; der Launcher schreibt die Werte des
  * Konfigurationsprogramms in den VirtualStore des Spiels und nach HKLM.
@@ -339,6 +338,10 @@ static void copy_icon(const wchar_t *dir)
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     struct icon_copy c;
     HMODULE m;
+    /* Unter XP nicht: UpdateResourceW von XP SP3 hängt an den Starter (ohne .rsrc) einen leeren Abschnitt und setzt
+       SizeOfImage auf 0, danach startet er nicht mehr (XP-Testrechner, 30.11.2026, #3248). Verknüpfungen und Uninstall-Eintrag
+       nehmen ihr Icon ohnehin aus StarshipTroopers.orig.exe. */
+    if (!is_vista()) return;
     c.n = 0;
     join(src, dir, ORIG_EXE);
     join(dst, dir, L"StarshipTroopers.exe");
@@ -359,10 +362,6 @@ static int do_install(const wchar_t *dir, int shortcut)
     struct todo extra[MAX_TODO];
     wchar_t lnk[MAX_PATH];
     int rc, i, n = 0;
-    if (!is_vista()) {
-        say(L"re-stta needs Windows Vista or newer.");
-        return 2;
-    }
     /* Payload: alles außer den Deltas kommt unter seinem Namen in den Spielordner */
     for (i = 0; i < (int)(sizeof payload / sizeof payload[0]) && n < MAX_TODO - 1; i++) {
         int len = lstrlenW(payload[i].name);
@@ -521,9 +520,7 @@ static void setup_refresh(HWND dlg)
     int can = 0, installed = 0;
     GetDlgItemTextW(dlg, IDC_DIR, dir, MAX_PATH);
     trim_dir(dir);
-    if (!is_vista()) {
-        lstrcpyW(status, L"re-stta needs Windows Vista or newer. On Windows XP, use the STTA Community Patch instead.");
-    } else if (!game_ok(dir)) {
+    if (!game_ok(dir)) {
         lstrcpyW(status, L"Choose the folder where Starship Troopers is installed (the one with StarshipTroopers.exe).");
     } else if (core_is_installed(dir)) {
         lstrcpyW(status, L"re-stta or the community patch is installed in this folder. Reinstall re-stta, or uninstall to get the original files back.");

@@ -9,8 +9,17 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-add_compile_options(/utf-8 "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive->")
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>" "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive->")
+# Ohne threadsichere Initialisierung lokaler Statics (#3248): die braucht implizites TLS, und das richtet Windows XP
+# für per LoadLibrary geladene DLLs nicht ein (stta-re.dll; D3D.dll im Image-Betrieb).
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/Zc:threadSafeInit->")
 add_compile_definitions(NOMINMAX)
+
+# Windows XP (#3248): Thunks für die Vista-Importe der VS-2022-Laufzeit, in stta.exe, stta-re.dll und D3D.dll.
+# Subsystem 5.01 setzt jedes Ziel selbst; tools/check_xp.py prüft das Ergebnis.
+enable_language(ASM_MASM)
+add_library(xp_thunks OBJECT src/xp/xp_thunks.c src/xp/xp_imp.asm)
+set_source_files_properties(src/xp/xp_imp.asm PROPERTIES COMPILE_OPTIONS /safeseh)
 
 set(STTA_GAME_DIR "D:/Games/stta/restta" CACHE PATH "Spielordner (Nvidia-Stand), in den stta.exe und stta-re.dll kopiert werden")
 
@@ -20,7 +29,8 @@ target_include_directories(re_core PUBLIC src/re)
 # Nachbauten: jede Datei unter src/re/game registriert ihre Funktionen per RE_HOOK.
 file(GLOB RE_GAME_SOURCES CONFIGURE_DEPENDS src/re/game/*.cpp)
 add_library(stta_re SHARED src/re/dllmain.cpp src/re/image.cpp ${RE_GAME_SOURCES})
-target_link_libraries(stta_re PRIVATE re_core)
+target_link_libraries(stta_re PRIVATE re_core xp_thunks)
+target_link_options(stta_re PRIVATE /SUBSYSTEM:WINDOWS,5.01)
 set_target_properties(stta_re PROPERTIES OUTPUT_NAME stta-re)
 
 add_executable(stta src/launcher/launcher.cpp)
@@ -28,7 +38,8 @@ add_executable(stta src/launcher/launcher.cpp)
 # DEP und SafeSEH aus wie bei der Original-Exe (Linker 6): Die SEH-Handler des Images liegen in privatem Speicher.
 # Kein Manifest wie beim Original: Das Spiel schreibt nach HKLM\Software\BTS und braucht dafür die
 # UAC-Registry-Virtualisierung (Werte im VirtualStore), die ein Manifest mit requestedExecutionLevel abschaltet.
-target_link_options(stta PRIVATE /SUBSYSTEM:WINDOWS /BASE:0x20000000 /DYNAMICBASE:NO /FIXED /NXCOMPAT:NO /SAFESEH:NO
+target_link_libraries(stta PRIVATE xp_thunks)
+target_link_options(stta PRIVATE /SUBSYSTEM:WINDOWS,5.01 /BASE:0x20000000 /DYNAMICBASE:NO /FIXED /NXCOMPAT:NO /SAFESEH:NO
                     /MANIFEST:NO)
 
 add_executable(re_tests tests/tests.cpp)
@@ -43,6 +54,8 @@ install(TARGETS stta stta_re RUNTIME DESTINATION "${STTA_GAME_DIR}")
 file(GLOB D3D_SOURCES CONFIGURE_DEPENDS src/d3d/*.cpp src/d3d/game/*.cpp)
 add_library(d3d SHARED ${D3D_SOURCES} src/d3d/d3d.def)
 set_target_properties(d3d PROPERTIES OUTPUT_NAME D3D)
+target_link_libraries(d3d PRIVATE xp_thunks)
+target_link_options(d3d PRIVATE /SUBSYSTEM:WINDOWS,5.01)
 install(CODE "if(NOT EXISTS \"${STTA_GAME_DIR}/D3D_orig.dll\")
   message(FATAL_ERROR \"D3D_orig.dll fehlt in ${STTA_GAME_DIR}: erst pwsh tools/setup_d3d.ps1\")
 endif()")
