@@ -6,6 +6,7 @@
 #include <bit>
 #include <cstdint>
 #include <cstring>
+#include "switch_tables.h"
 
 namespace {
 template <class T = int>
@@ -5762,7 +5763,7 @@ __declspec(naked) int __cdecl bug_message_431da0(void* /*self*/, int /*a2*/, uin
         cmp eax, 0x2d
         ja L_431fbd
         xor edx, edx
-        mov dl, byte ptr [eax + 0x432ffc]
+        mov dl, byte ptr [eax + re_sw_432ffc]
         cmp edx, 0
         je L_431e1f
         cmp edx, 1
@@ -6208,7 +6209,7 @@ __declspec(naked) int __cdecl bug_message_431da0(void* /*self*/, int /*a2*/, uin
         cmp eax, 0x23
         ja L_431fbd
         xor edx, edx
-        mov dl, byte ptr [eax + 0x433050]
+        mov dl, byte ptr [eax + re_sw_433050]
         cmp edx, 0
         je L_4322a3
         cmp edx, 1
@@ -6403,7 +6404,7 @@ __declspec(naked) int __cdecl bug_message_431da0(void* /*self*/, int /*a2*/, uin
         cmp eax, 0xcf
         ja L_431fbd
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4330bc]
+        mov cl, byte ptr [eax + re_sw_4330bc]
         cmp ecx, 0
         je L_432d96
         cmp ecx, 1

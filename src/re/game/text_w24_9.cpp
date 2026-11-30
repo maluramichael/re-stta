@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const terrain_render_setup_get = re::orig<int __cdecl()>(0x4014e0);
@@ -1892,7 +1893,7 @@ __declspec(naked) int __cdecl fn_4edb00() {
         cmp eax, 0xf
         ja L_4ef08a
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4ef998]
+        mov dl, byte ptr [eax + re_sw_4ef998]
         cmp edx, 0
         je L_4ef0ce
         cmp edx, 1
@@ -3773,7 +3774,7 @@ __declspec(naked) int __cdecl entry_c7_message_4f5a10(void* /*self*/, int /*a2*/
         cmp eax, 0x15
         ja L_4f6b2f
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4f6b90]
+        mov dl, byte ptr [eax + re_sw_4f6b90]
         cmp edx, 0
         je L_4f68da
         cmp edx, 1
@@ -6512,7 +6513,7 @@ __declspec(naked) int __cdecl entry_f1_message_4fa300(void* /*self*/, int /*a2*/
         cmp eax, 0xf
         ja L_4fa66b
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4fa6b8]
+        mov dl, byte ptr [eax + re_sw_4fa6b8]
         cmp edx, 0
         je L_4fa330
         cmp edx, 1

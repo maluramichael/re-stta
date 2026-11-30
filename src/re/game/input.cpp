@@ -45,13 +45,39 @@ auto* const list_first = re::orig<uint8_t* __cdecl(void* list)>(0x53c140);
 auto* const list_next = re::orig<uint8_t* __cdecl(void* list, void* node)>(0x53bf90);
 auto* const input_dispatch = re::orig<void __cdecl(int target, int kind, void* listener, void* device)>(0x5381c0);
 
-// GUIDs und Datenformate liegen in der Exe (.rdata): GUID_SysMouse/Keyboard, IID_IDirectInputDevice7A,
-// c_dfDIMouse/c_dfDIKeyboard.
+// GUIDs liegen in der Exe (.rdata): GUID_SysMouse/Keyboard, IID_IDirectInputDevice7A.
 const void* const kGuidSysMouse = reinterpret_cast<const void*>(0x55d090);
 const void* const kGuidSysKeyboard = reinterpret_cast<const void*>(0x55d080);
 const void* const kIidDevice7 = reinterpret_cast<const void*>(0x55d0e0);
-const void* const kFormatMouse = reinterpret_cast<const void*>(0x55d050);
-const void* const kFormatKeyboard = reinterpret_cast<const void*>(0x55d068);
+
+// Datenformate c_dfDIMouse (0x55d050) und c_dfDIKeyboard (0x55d068) als eigene Kopie (#3175): Ihre Objektlisten
+// liegen im Original in .text (0x559970, 0x5599e0, aus dinput.lib) und fehlen im Image mit gelöschtem .text
+// (STTA_WIPE_TEXT=exe: SetDataFormat ohne Fehler, aber keine Maustasten). Werte 1:1 aus der Exe, die GUID-Zeiger
+// zeigen weiter auf .rdata: X 0x55d0d0, Y 0x55d0c0, Z 0x55d0b0, Key 0x55d0a0.
+struct ObjFormat {
+    const void* guid;
+    DWORD ofs, type, flags;
+};
+struct DataFormat {
+    DWORD size, obj_size, flags, data_size, count;
+    const ObjFormat* objs;
+};
+const void* guid_at(uint32_t a) { return reinterpret_cast<const void*>(static_cast<uintptr_t>(a)); }
+const ObjFormat kMouseObjs[7] = {
+    {guid_at(0x55d0d0), 0x0, 0x00ffff03, 0}, {guid_at(0x55d0c0), 0x4, 0x00ffff03, 0},
+    {guid_at(0x55d0b0), 0x8, 0x80ffff03, 0}, {nullptr, 0xc, 0x00ffff0c, 0},
+    {nullptr, 0xd, 0x00ffff0c, 0},           {nullptr, 0xe, 0x80ffff0c, 0},
+    {nullptr, 0xf, 0x80ffff0c, 0},
+};
+const ObjFormat* keyboard_objs() {
+    static ObjFormat objs[256];
+    for (DWORD i = 0; i < 256; ++i) objs[i] = {guid_at(0x55d0a0), i, 0x8000000c | (i << 8), 0};
+    return objs;
+}
+const DataFormat kMouseFormat = {0x18, 0x10, 0x2, 0x10, 7, kMouseObjs};
+const DataFormat kKeyboardFormat = {0x18, 0x10, 0x2, 0x100, 0x100, keyboard_objs()};
+const void* const kFormatMouse = &kMouseFormat;
+const void* const kFormatKeyboard = &kKeyboardFormat;
 
 constexpr DWORD kNonExclusive = 0x2, kForeground = 0x4, kBackground = 0x8, kNoWinKey = 0x10;
 

@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 template <class T = int>
@@ -202,7 +203,7 @@ __declspec(naked) void __cdecl command_buttons_update_4a98f0() {
         cmp eax, 0x17
         ja L_4a9aab
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4aaf9c]
+        mov cl, byte ptr [eax + re_sw_4aaf9c]
         cmp ecx, 0
         je L_4a9a8f
         cmp ecx, 1
@@ -703,7 +704,7 @@ __declspec(naked) void __cdecl command_buttons_update_4a98f0() {
         cmp ecx, 0x20
         ja L_4aaebd
         xor edx, edx
-        mov dl, byte ptr [ecx + 0x4ab034]
+        mov dl, byte ptr [ecx + re_sw_4ab034]
         cmp edx, 0
         je L_4aa04d
         cmp edx, 1
@@ -910,7 +911,7 @@ __declspec(naked) void __cdecl command_buttons_update_4a98f0() {
         cmp eax, 0xf
         ja L_4aa284
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4ab060]
+        mov cl, byte ptr [eax + re_sw_4ab060]
         cmp ecx, 0
         je L_4aa286
         cmp ecx, 1

@@ -3245,6 +3245,7 @@ int __cdecl locator_resolve_checked_42d5d0(void* p1, int* p2, uint32_t* p3, uint
 RE_HOOK(0x42d5d0, locator_resolve_checked_42d5d0, "56 8b 74 24 08 57 8b 7c 24 10");
 
 #include <bit>
+#include "switch_tables.h"
 
 namespace {
 template <class F>
@@ -9494,7 +9495,7 @@ __declspec(naked) int __cdecl unit_anim_event_cb_420a00(int /*a1*/, int* /*ev*/)
         mov dword ptr [esp + 0x10], eax
         ja L_42117a
         xor ecx, ecx
-        mov cl, byte ptr [ebx + 0x421264]
+        mov cl, byte ptr [ebx + re_sw_421264]
         cmp ecx, 0
         je L_420a51
         cmp ecx, 1

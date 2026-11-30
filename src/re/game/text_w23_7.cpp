@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
@@ -3149,7 +3150,7 @@ __declspec(naked) int __cdecl larval_phlegm_message_461110(void* /*self*/, int /
         cmp eax, 0x10
         ja L_461164
         xor edx, edx
-        mov dl, byte ptr [eax + 0x46143c]
+        mov dl, byte ptr [eax + re_sw_46143c]
         cmp edx, 0
         je L_46132d
         cmp edx, 1

@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const sub_402450 = re::orig<void* __cdecl()>(0x402450);
@@ -3478,7 +3479,7 @@ __declspec(naked) int __cdecl entry_9d_message_461ef0(void* /*self*/, int /*a2*/
         cmp eax, 0xe
         ja L_462871
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4628d8]
+        mov cl, byte ptr [eax + re_sw_4628d8]
         cmp ecx, 0
         je L_462690
         cmp ecx, 1
@@ -5715,7 +5716,7 @@ __declspec(naked) int __cdecl fn_4642e0() {
         cmp eax, 0x3a
         ja L_4643e6
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4649dc]
+        mov cl, byte ptr [eax + re_sw_4649dc]
         cmp ecx, 0
         je L_4643e6
         cmp ecx, 1
@@ -6573,7 +6574,7 @@ __declspec(naked) int __cdecl entry_9f_message_4651c0(void* /*self*/, int /*a2*/
         cmp eax, 0xe
         ja L_465c5b
         xor edx, edx
-        mov dl, byte ptr [eax + 0x465cbc]
+        mov dl, byte ptr [eax + re_sw_465cbc]
         cmp edx, 0
         je L_465a82
         cmp edx, 1
@@ -7455,7 +7456,7 @@ __declspec(naked) int __cdecl entry_da_message_465cd0(void* /*self*/, int /*a2*/
         cmp eax, 0xe
         ja L_466714
         xor edx, edx
-        mov dl, byte ptr [eax + 0x466770]
+        mov dl, byte ptr [eax + re_sw_466770]
         cmp edx, 0
         je L_46653a
         cmp edx, 1

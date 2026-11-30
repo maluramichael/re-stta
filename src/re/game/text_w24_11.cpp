@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
@@ -928,7 +929,7 @@ __declspec(naked) int __cdecl fn_51cc70() {
         cmp eax, 0x13
         ja L_51d2a3
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x51d2f4]
+        mov cl, byte ptr [eax + re_sw_51d2f4]
         cmp ecx, 0
         je L_51ccbb
         cmp ecx, 1
@@ -1333,7 +1334,7 @@ __declspec(naked) int __cdecl fn_51cc70() {
         cmp eax, 0xd
         ja L_51d2a3
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x51d31c]
+        mov cl, byte ptr [eax + re_sw_51d31c]
         cmp ecx, 0
         je L_51d2a3
         cmp ecx, 1
@@ -1352,7 +1353,7 @@ __declspec(naked) int __cdecl fn_51cc70() {
         cmp eax, 0x13
         ja L_51d2a3
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x51d350]
+        mov cl, byte ptr [eax + re_sw_51d350]
         cmp ecx, 0
         je L_51d1ee
         cmp ecx, 1
@@ -1497,7 +1498,7 @@ __declspec(naked) int __cdecl entry_2a_message_51e550(void* /*self*/, int /*a2*/
         cmp eax, 0x13
         ja L_51ec11
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x51ec68]
+        mov cl, byte ptr [eax + re_sw_51ec68]
         cmp ecx, 0
         je L_51e598
         cmp ecx, 1
@@ -1949,7 +1950,7 @@ __declspec(naked) int __cdecl entry_2a_message_51e550(void* /*self*/, int /*a2*/
         cmp eax, 0xd
         ja L_51ec11
         xor edx, edx
-        mov dl, byte ptr [eax + 0x51ec90]
+        mov dl, byte ptr [eax + re_sw_51ec90]
         cmp edx, 0
         je L_51ec0c
         cmp edx, 1
@@ -1968,7 +1969,7 @@ __declspec(naked) int __cdecl entry_2a_message_51e550(void* /*self*/, int /*a2*/
         cmp eax, 0xf
         ja L_51ec11
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x51ecac]
+        mov cl, byte ptr [eax + re_sw_51ecac]
         cmp ecx, 0
         je L_51eb6c
         cmp ecx, 1
@@ -2349,7 +2350,7 @@ __declspec(naked) int __cdecl entry_2c_message_5201d0(void* /*self*/, int /*a2*/
         cmp eax, 0xc
         ja L_5202d6
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x5207b8]
+        mov cl, byte ptr [eax + re_sw_5207b8]
         cmp ecx, 0
         je L_5202d6
         cmp ecx, 1
@@ -2818,7 +2819,7 @@ __declspec(naked) int __cdecl entry_2b_message_520b60(void* /*self*/, int /*a2*/
         cmp eax, 0xc
         ja L_52130b
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x521360]
+        mov cl, byte ptr [eax + re_sw_521360]
         cmp ecx, 0
         je L_52130b
         cmp ecx, 1
@@ -2841,7 +2842,7 @@ __declspec(naked) int __cdecl entry_2b_message_520b60(void* /*self*/, int /*a2*/
         cmp esi, 0xb
         ja L_52130b
         xor ecx, ecx
-        mov cl, byte ptr [esi + 0x521388]
+        mov cl, byte ptr [esi + re_sw_521388]
         cmp ecx, 0
         je L_520f11
         cmp ecx, 1
@@ -4318,7 +4319,7 @@ __declspec(naked) int __cdecl entry_2e_message_522140(void* /*self*/, int /*a2*/
         cmp eax, 0x88
         ja L_523415
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x5234d0]
+        mov cl, byte ptr [eax + re_sw_5234d0]
         cmp ecx, 0
         je L_52306a
         cmp ecx, 1
@@ -5002,7 +5003,7 @@ __declspec(naked) int __cdecl entry_2d_message_524800(void* /*self*/, int /*a2*/
         cmp eax, 0x89
         ja L_524cbf
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x524d0c]
+        mov cl, byte ptr [eax + re_sw_524d0c]
         cmp ecx, 0
         je L_524ad9
         cmp ecx, 1
@@ -5718,7 +5719,7 @@ __declspec(naked) int __cdecl entry_25_message_525b70(void* /*self*/, int /*a2*/
         cmp eax, 0xe
         ja L_526215
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x526390]
+        mov cl, byte ptr [eax + re_sw_526390]
         cmp ecx, 0
         je L_52617e
         cmp ecx, 1
@@ -7787,7 +7788,7 @@ __declspec(naked) int __cdecl entry_28_message_528870(void* /*self*/, int /*a2*/
         cmp eax, 0x15
         ja L_528f5f
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x528fb0]
+        mov cl, byte ptr [eax + re_sw_528fb0]
         cmp ecx, 0
         je L_5288af
         cmp ecx, 1

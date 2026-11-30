@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
@@ -837,7 +838,7 @@ __declspec(naked) int __cdecl entry_22_message_52abf0(void* /*self*/, int /*a2*/
         cmp eax, 0x13
         ja L_52b40a
         xor edx, edx
-        mov dl, byte ptr [eax + 0x52b498]
+        mov dl, byte ptr [eax + re_sw_52b498]
         cmp edx, 0
         je L_52af59
         cmp edx, 1

@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const sub_402450 = re::orig<void* __cdecl()>(0x402450);
@@ -2819,7 +2820,7 @@ __declspec(naked) int __cdecl entry_d7_message_478510(void* /*self*/, int /*a2*/
         cmp eax, 0x3e
         ja L_478eea
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x478f5c]
+        mov cl, byte ptr [eax + re_sw_478f5c]
         cmp ecx, 0
         je L_478c17
         cmp ecx, 1
@@ -11918,7 +11919,7 @@ __declspec(naked) int __cdecl entry_d6_message_4966e0(void* /*self*/, int /*a2*/
         cmp eax, 0xf
         ja L_496b77
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x496bc0]
+        mov cl, byte ptr [eax + re_sw_496bc0]
         cmp ecx, 0
         je L_49671f
         cmp ecx, 1
@@ -12383,7 +12384,7 @@ __declspec(naked) int __cdecl entry_89_message_497f50(void* /*self*/, int /*a2*/
         cmp eax, 0x29
         ja L_499154
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x499910]
+        mov cl, byte ptr [eax + re_sw_499910]
         cmp ecx, 0
         je L_4981cf
         cmp ecx, 1

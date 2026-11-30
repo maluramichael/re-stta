@@ -554,6 +554,7 @@ RE_HOOK(0x48f860, entry_move_to_list20_48f860, "8b 44 24 0c 56 8b 74 24 0c 85 c0
 // ---- Funktionen von 101 bis 160 Byte (Paket w7_1) ----------------------------------------------------------------
 #include <cmath>
 #include <cstring>
+#include "switch_tables.h"
 
 namespace {
 inline void* x7_ptr(int v) { return reinterpret_cast<void*>(static_cast<uintptr_t>(static_cast<uint32_t>(v))); }
@@ -4332,7 +4333,7 @@ __declspec(naked) int __cdecl placement_dlg_apply_fields_486430(HWND /*dlg*/, vo
         mov dword ptr [esp + 0x28], eax
         ja L_486913
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x486968]
+        mov cl, byte ptr [eax + re_sw_486968]
         cmp ecx, 0
         je L_4864db
         cmp ecx, 1
@@ -4588,7 +4589,7 @@ __declspec(naked) int __cdecl placement_dlg_apply_fields_486430(HWND /*dlg*/, vo
         jz L_48693c
         mov eax, dword ptr [esp + 0x28]
         xor edx, edx
-        mov dl, byte ptr [eax + 0x48699c]
+        mov dl, byte ptr [eax + re_sw_48699c]
         cmp edx, 0
         je L_4868c6
         cmp edx, 1
@@ -4806,7 +4807,7 @@ __declspec(naked) int __cdecl placement_file_import_487a90(const char* /*mission
         cmp eax, 0xf
         ja L_487e55
         xor edx, edx
-        mov dl, byte ptr [eax + 0x487f24]
+        mov dl, byte ptr [eax + re_sw_487f24]
         cmp edx, 0
         je L_487e48
         cmp edx, 1
@@ -5017,7 +5018,7 @@ __declspec(naked) int __cdecl placement_file_import_487a90(const char* /*mission
         cmp eax, 0xbf
         ja L_487e55
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x487f3c]
+        mov cl, byte ptr [eax + re_sw_487f3c]
         cmp ecx, 0
         je L_487e18
         cmp ecx, 1

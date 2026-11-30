@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
@@ -2276,7 +2277,7 @@ __declspec(naked) int __cdecl c2m7_find_units_4c27c0(uint8_t* /*unit*/, uint8_t*
         cmp eax, 0x77
         ja L_4c28c2
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4c28e0]
+        mov cl, byte ptr [eax + re_sw_4c28e0]
         cmp ecx, 0
         je L_4c280d
         cmp ecx, 1

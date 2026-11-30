@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 template <class T = int>
@@ -726,7 +727,7 @@ __declspec(naked) int __cdecl unit_message_427ad0(void* /*self*/, int /*a2*/, ui
         cmp eax, 0x15
         ja L_42959f
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x429638]
+        mov cl, byte ptr [eax + re_sw_429638]
         cmp ecx, 0
         je L_4283d0
         cmp ecx, 1
@@ -1288,7 +1289,7 @@ __declspec(naked) int __cdecl unit_message_427ad0(void* /*self*/, int /*a2*/, ui
         cmp eax, 0x14
         ja L_42959f
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x42966c]
+        mov cl, byte ptr [eax + re_sw_42966c]
         cmp ecx, 0
         je L_42884e
         cmp ecx, 1
