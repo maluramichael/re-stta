@@ -43,6 +43,7 @@ std::vector<void (*)()>& inits() {
 }
 
 HMODULE g_orig = nullptr;
+bool g_mapped = false;  // g_orig selbst angelegt (stta-d3d-image.bin), sonst vom Windows-Lader
 intptr_t g_delta = 0;
 FILE* g_log = nullptr;
 
@@ -143,7 +144,7 @@ using DllEntry = BOOL(WINAPI*)(HINSTANCE, DWORD, LPVOID);
 // GetProcAddress und FreeLibrary darauf nicht (orig_export, DllMain unten). TLS hat die DLL nicht, ihre CRT ist
 // single-threaded (Thread-Meldungen wirkungslos), hInstance nutzen nur die Dialoge von SPPD_Configure.
 // ponytail: alles PAGE_EXECUTE_READWRITE statt Schutz je Abschnitt; Schutz setzen, falls je etwas darauf baut.
-uint8_t* map_dll(const char* path, bool wiped) {
+uint8_t* map_dll(const char* path) {
     std::vector<uint8_t> file;
     if (FILE* f = nullptr; fopen_s(&f, path, "rb") == 0 && f) {
         std::fseek(f, 0, SEEK_END);
@@ -173,7 +174,7 @@ uint8_t* map_dll(const char* path, bool wiped) {
         for (uint32_t at : highlow_relocs(reinterpret_cast<HMODULE>(base))) {
             auto& cell = *reinterpret_cast<uint32_t*>(base + (at - kGhidraBase));
             // In gelöschten Rümpfen bleibt 0xCC stehen (Falle für den Fänger unten), keine gültige Adresse der DLL.
-            if (!(wiped && cell == 0xCCCCCCCC)) cell += static_cast<uint32_t>(delta);
+            if (cell != 0xCCCCCCCC) cell += static_cast<uint32_t>(delta);
         }
     }
     const auto& imports = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
@@ -298,11 +299,22 @@ HMODULE ensure_orig() {
     GetEnvironmentVariableA("STTA_IMAGE", image_env, sizeof image_env);
     const bool d3d_off = GetEnvironmentVariableA("STTA_D3D_OFF", nullptr, 0) > 1;
     bool wiped = launcher::use_image(GetFileAttributesA(kImageFile) != INVALID_FILE_ATTRIBUTES, image_env, d3d_off);
-    uint8_t* base = wiped ? map_dll(kImageFile, true) : nullptr;
+    uint8_t* base = wiped ? map_dll(kImageFile) : nullptr;
+    if (!base && wiped) log("FEHLER: %s nicht angelegt, weiter mit D3D_orig.dll\n", kImageFile);
+    g_mapped = base != nullptr;
     if (!base) {
-        if (wiped) log("FEHLER: %s nicht angelegt, weiter mit D3D_orig.dll\n", kImageFile);
+        // Ohne Image der Windows-Lader wie vor #3175 (Startcode läuft dabei im LoadLibraryA, Hooks danach): Hook-Betrieb
+        // und Gegenproben bleiben so auch unter XP beim geprüften Weg.
         wiped = false;
-        base = map_dll("D3D_orig.dll", false);
+        g_orig = LoadLibraryA("D3D_orig.dll");
+        if (!g_orig) {
+            log("FEHLER: D3D_orig.dll nicht geladen (%lu)\n", GetLastError());
+            return nullptr;
+        }
+        g_delta = reinterpret_cast<intptr_t>(g_orig) - static_cast<intptr_t>(kGhidraBase);
+        log("D3D_orig.dll bei %p, delta %+lld\n", static_cast<void*>(g_orig), static_cast<long long>(g_delta));
+        install_all(false);
+        return g_orig;
     }
     if (!base) {
         log("FEHLER: D3D_orig.dll nicht angelegt (%lu)\n", GetLastError());
@@ -310,20 +322,16 @@ HMODULE ensure_orig() {
     }
     g_orig = reinterpret_cast<HMODULE>(base);
     g_delta = reinterpret_cast<intptr_t>(g_orig) - static_cast<intptr_t>(kGhidraBase);
-    log("%s selbst angelegt bei %p, delta %+lld, Dialog 0x65 %s\n", wiped ? kImageFile : "D3D_orig.dll",
-        static_cast<void*>(g_orig), static_cast<long long>(g_delta),
-        FindResourceA(g_orig, MAKEINTRESOURCEA(0x65), RT_DIALOG) ? "da" : "FEHLT");
-    // Mit D3D_orig.dll wie beim LoadLibraryA erst der Startcode der DLL (_CRT_INIT, DllMain), dann die Hooks. Im
-    // Image sind die Rümpfe der Nachbauten gelöscht, die der Startcode ruft: dort erst die Hooks.
-    if (wiped) {
-        watch_code(base);
-        install_all(true);
-    }
+    log("%s selbst angelegt bei %p, delta %+lld, Dialog 0x65 %s\n", kImageFile, static_cast<void*>(g_orig),
+        static_cast<long long>(g_delta), FindResourceA(g_orig, MAKEINTRESOURCEA(0x65), RT_DIALOG) ? "da" : "FEHLT");
+    // Im Image sind die Rümpfe der Nachbauten gelöscht, die der Startcode der DLL ruft: erst die Hooks, dann
+    // _CRT_INIT und DllMain der DLL.
+    watch_code(base);
+    install_all(true);
     if (!entry_of(g_orig)(reinterpret_cast<HINSTANCE>(g_orig), DLL_PROCESS_ATTACH, nullptr)) {
         log("FEHLER: Startcode der DLL meldet Fehler\n");
         return g_orig = nullptr;
     }
-    if (!wiped) install_all(false);
     return g_orig;
 }
 
@@ -375,7 +383,8 @@ namespace d3d {
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     // Statt FreeLibrary: Ende-Code der selbst angelegten DLL (CRT: Dateien schließen, Heap freigeben).
-    if (reason == DLL_PROCESS_DETACH && d3d::g_orig) {
+    if (reason == DLL_PROCESS_DETACH && d3d::g_orig && !d3d::g_mapped) FreeLibrary(d3d::g_orig);
+    if (reason == DLL_PROCESS_DETACH && d3d::g_orig && d3d::g_mapped) {
         d3d::entry_of(d3d::g_orig)(reinterpret_cast<HINSTANCE>(d3d::g_orig), DLL_PROCESS_DETACH, nullptr);
     }
     return TRUE;
