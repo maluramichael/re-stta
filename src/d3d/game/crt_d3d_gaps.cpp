@@ -91,3 +91,29 @@ void __cdecl crt_restore_filter_10022e29() {
     SetUnhandledExceptionFilter(g_prev_filter_100caff8());
 }
 D3D_HOOK(0x10022e29, crt_restore_filter_10022e29, "ff 35 f8 af 0c 10 ff 15");
+
+// _cropzeros (Zeiger 0x10028954, von 0x10017428 gesetzt, aus der Gleitkomma-Ausgabe von printf): nach dem
+// Dezimalzeichen [0x1002b150] die Nullen vor dem Exponenten bzw. dem Ende streichen, ein dann letztes
+// Dezimalzeichen mit; Rest (Exponent) nachrücken. Ohne Dezimalzeichen unverändert.
+// FUNCTION: D3D 0x10018bbd
+void __cdecl crt_cropzeros_10018bbd(char* s) {
+    const char dp = d3d::global<char>(0x1002b150);
+    while (*s && *s != dp) ++s;
+    if (!*s++) return;
+    char* e = s;
+    while (*e && *e != 'e' && *e != 'E') ++e;
+    char* d = e - 1;
+    while (*d == '0') --d;
+    if (*d == dp) --d;
+    do {
+        *++d = *e;
+    } while (*e++);
+}
+D3D_HOOK(0x10018bbd, crt_cropzeros_10018bbd, "8b 44 24 04 8a 15 50 b1 02 10");
+
+// _positive (Zeiger 0x10028960): 1, wenn *x >= 0.0 (auch -0.0), sonst 0; NaN wie im Original (FCOMP, JB) 0.
+// FUNCTION: D3D 0x10018c0b
+int __cdecl crt_positive_10018c0b(const double* x) {
+    return *x >= 0.0 ? 1 : 0;
+}
+D3D_HOOK(0x10018c0b, crt_positive_10018c0b, "8b 44 24 04 dd 00 dc 1d 58 33 02 10");

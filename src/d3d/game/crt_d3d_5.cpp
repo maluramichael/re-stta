@@ -21,6 +21,8 @@ extern const ScopeEntry g_scope_1001ef5c[1];
 extern const ScopeEntry g_scope_10022d7c[2];
 int __cdecl crt_except_handler3_10020f00(EXCEPTION_RECORD*, void*, CONTEXT*, void*);
 int __cdecl crt_unwind_handler_10020e28(EXCEPTION_RECORD*, void*, CONTEXT*, void**);
+void __cdecl crt_cropzeros_10018bbd(char*);
+int __cdecl crt_positive_10018c0b(const double*);
 
 namespace {
 
@@ -302,8 +304,8 @@ void fill_cells_d3d5() {
     va_10018afc = static_cast<uint32_t>(0x10018afc + d);
     va_10018b3a = static_cast<uint32_t>(0x10018b3a + d);
     va_10018b63 = static_cast<uint32_t>(0x10018b63 + d);
-    va_10018bbd = static_cast<uint32_t>(0x10018bbd + d);
-    va_10018c0b = static_cast<uint32_t>(0x10018c0b + d);
+    va_10018bbd = reinterpret_cast<uint32_t>(&crt_cropzeros_10018bbd);  // eigener Nachbau (#3175)
+    va_10018c0b = reinterpret_cast<uint32_t>(&crt_positive_10018c0b);  // eigener Nachbau (#3175)
     va_10018c23 = static_cast<uint32_t>(0x10018c23 + d);
     va_10018f28 = static_cast<uint32_t>(0x10018f28 + d);
     va_100197b0 = static_cast<uint32_t>(0x100197b0 + d);
