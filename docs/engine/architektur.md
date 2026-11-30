@@ -211,7 +211,17 @@ Text: Bytes bleiben cp1252 von der Datei bis zur Schrift (eine Glyphe je Byte, G
 | Optionsfeld `+0x18` | S Partikel-Detail, D Ton-Entfernungsstufe | Name neutral `level_18` | beide nur über Nutzer belegt, Klärung im Optionsmenü |
 | Ton-Ausgabe | T schlägt `win32_audio.cpp` vor | vorhanden (Grundlage, `waveOut`), Paket T7 entfällt | |
 
-## 13. Offene Entscheidungen (der Auftraggeber)
+## 13. Entscheidungen (30.11.2026)
+
+Entschieden im Chat, gelten für alle Pakete ab Welle 3:
+
+1. Tabellen, die nur in der Exe stehen: eigene Tabellen im Repo mit Quellenadresse (Weg a). Nur abgeleitete Namen, Pfade und Zahlen, keine Spieltexte.
+2. Zwischenbilder: Logik fest 30 Hz, gezeichnet wird so schnell wie der Bildschirm, Kamera und Bewegungen werden zwischen den Logikschritten interpoliert.
+3. Videos: eigener Indeo-5-Dekoder, aber erst in Meilenstein 7; bis dahin werden Videos übersprungen.
+4. Einstellungen: `restta.ini` im Spielordner; vorhandene Registry-Werte des Originals werden beim ersten Start nur gelesen.
+5. Originalfehler: Abstürze und fehlende Prüfungen beheben, Spielregeln und Dateiformate unverändert (Vorgabe, vom Auftraggeber nicht widersprochen).
+
+Ursprüngliche Fragestellung:
 
 1. **Tabellen, die nur in der Exe stehen**: Typkatalog (214 Einträge, `0x58e9f0`), Ton- und Videotabellen (943 Pfade, `0x597c78`, `0x59e218`, `0x5a3398`, `0x58cf04`), Leveltabelle (25 Einträge, `0x596478`), Klassentabelle der Kartenobjekte (71 Namen, `0x5abd28`), Cursortabelle (`0x565e98`), Stufen- und Ranglisten (`0x56ccb8`, `0x56cfd8`). Wege: (a) eigene kleine Tabellen im Repo mit Quellenadresse (abgeleitete Namen, keine Spieltexte), (b) zur Laufzeit aus der installierten `StarshipTroopers.exe` lesen (Adressen je Stand verschieden, Ordner ohne Exe möglich). Bis zur Entscheidung sind die betroffenen Pakete gesperrt (Abschnitt 14); Parser und Logik bauen gegen Schnittstellen mit Attrappen.
 2. **Zwischenbilder**: 30 Bilder pro Sekunde reichen, oder Interpolation für die Kamera?
