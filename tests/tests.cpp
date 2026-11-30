@@ -8,6 +8,7 @@
 #include "../src/re/game/tsc.h"
 #include "../src/d3d/reloc.h"
 #include "image.h"
+#include "../src/launcher/mode.h"
 
 #include <cstdio>
 #include <cstring>
@@ -191,6 +192,15 @@ int main() {
         CHECK(file[0x0f] == 0x11 && file[0x10] == 0xcc && file[0x13] == 0xcc && file[0x14] == 0x11);
         CHECK(file[0x18] == 0x11 && file[0x21] == 0x11 && file[0x22] == 0xcc && file[0x25] == 0xcc);
         CHECK(file[0x26] == 0x11 && file[0x30] == 0x11 && file[0x31] == 0x11);
+    }
+
+    // Startweg von stta.exe (#3175): Image, sobald stta-image.bin da ist; STTA_IMAGE=0, Off und Poison erzwingen Hooks
+    {
+        using launcher::use_image;
+        CHECK(use_image(true, "", false) && !use_image(false, "", false));
+        CHECK(use_image(false, "1", false) && !use_image(true, "0", false));
+        CHECK(!use_image(true, "", true) && !use_image(true, "1", true));
+        CHECK(use_image(true, "10", false) && !use_image(false, "10", false));
     }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);

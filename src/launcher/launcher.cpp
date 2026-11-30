@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+#include "mode.h"
+
 namespace {
 
 void fail(const char* what) {
@@ -70,17 +72,17 @@ FARPROC re_export(const std::string& dir, const char* name) {
     ExitProcess(0);
 }
 
-// stta-image.bin aus der Original-Exe erzeugen (Rümpfe der ersetzten Funktionen gelöscht, image.cpp).
+// stta-image.bin aus der Original-Exe erzeugen (Rümpfe der ersetzten Funktionen gelöscht, image.cpp). Ohne
+// Meldungsfenster: Das Setup ruft das mit /quiet auf, der Grund eines Fehlers steht in stta-re.log.
 int make_image(const std::string& dir, const std::string& exe) {
     auto make = reinterpret_cast<int(__cdecl*)(const char*, const char*)>(re_export(dir, "re_make_image"));
     const std::string out = dir + "stta-image.bin";
-    if (make(exe.c_str(), out.c_str()) > 0) return 0;
-    MessageBoxA(nullptr, "stta-image.bin nicht erzeugt, Grund in stta-re.log", "stta", MB_ICONERROR);
-    return 1;
+    return make(exe.c_str(), out.c_str()) > 0 ? 0 : 1;
 }
 
-// Sich selbst als Wirt angehalten starten, den Bereich des Images reservieren, fortsetzen.
-int run_image(const std::string& dir, LPSTR args) {
+// Sich selbst als Wirt angehalten starten, den Bereich des Images reservieren, fortsetzen. false: Image lief nicht
+// an, bevor Spielcode lief, dann Hook-Betrieb versuchen. Sonst steht in rc der Exitcode des Spiels.
+bool run_image(const std::string& dir, LPSTR args, int& rc) {
     char self[MAX_PATH];
     GetModuleFileNameA(nullptr, self, MAX_PATH);
     std::string cmdline = std::string("\"") + self + "\" " + args;
@@ -96,8 +98,11 @@ int run_image(const std::string& dir, LPSTR args) {
     void* got = VirtualAllocEx(pi.hProcess, reinterpret_cast<void*>(static_cast<uintptr_t>(kImageBase)),
                                kImageEnd - kImageBase, MEM_RESERVE, PAGE_NOACCESS);
     if (got != reinterpret_cast<void*>(static_cast<uintptr_t>(kImageBase))) {
+        // Unter XP nicht gemessen (#3175 Schritt 2): dann wie vor dem Image über die Original-Exe.
         TerminateProcess(pi.hProcess, 1);
-        fail("Bereich 0x400000..0x871000 im Wirt belegt");
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return false;
     }
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
@@ -105,8 +110,9 @@ int run_image(const std::string& dir, LPSTR args) {
     DWORD exit_code = 0;
     GetExitCodeProcess(pi.hProcess, &exit_code);
     CloseHandle(pi.hProcess);
-    if (exit_code == 0xDEAD0002) MessageBoxA(nullptr, "Image nicht angelegt, Grund in stta-re.log", "stta", MB_ICONERROR);
-    return static_cast<int>(exit_code);
+    // 0xDEAD0002: re_image_start gescheitert (Grund in stta-re.log), noch kein Spielcode gelaufen.
+    rc = static_cast<int>(exit_code);
+    return exit_code != 0xDEAD0002;
 }
 
 bool env_is(const char* name, const char* value) {
@@ -119,8 +125,18 @@ bool env_is(const char* name, const char* value) {
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int) {
     const std::string dir = dir_of_self();
     if (env_is("STTA_HOST", "1")) host_main(dir);
-    // Eigenes Image statt Original-Exe, vorerst nur auf Wunsch (STTA_IMAGE=1), bis es eine Mission erreicht.
-    if (env_is("STTA_IMAGE", "1") && lstrcmpA(args, "--make-image") != 0) return run_image(dir, args);
+    // Eigenes Image statt Original-Exe, sobald stta-image.bin da ist (Setup legt sie an). Regeln: mode.h.
+    char image_env[4] = {};
+    GetEnvironmentVariableA("STTA_IMAGE", image_env, sizeof image_env);
+    const bool off_or_poison = GetEnvironmentVariableA("STTA_RE_OFF", nullptr, 0) > 1 ||
+                               GetEnvironmentVariableA("STTA_RE_POISON", nullptr, 0) > 1;
+    const bool image_file = GetFileAttributesA((dir + "stta-image.bin").c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (lstrcmpA(args, "--make-image") != 0 && launcher::use_image(image_file, image_env, off_or_poison)) {
+        int rc = 0;
+        if (run_image(dir, args, rc)) return rc;
+        // Grund des Rückfalls aufheben, der Hook-Betrieb schreibt stta-re.log neu.
+        MoveFileExA((dir + "stta-re.log").c_str(), (dir + "stta-re-image.log").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
     // Nach dem Setup (src/setup) steht dieser Starter selbst unter StarshipTroopers.exe, das Original des
     // Nvidia-Stands liegt als StarshipTroopers.orig.exe daneben. Im Entwicklungsordner fehlt die .orig.exe.
     std::string exe = dir + "StarshipTroopers.orig.exe";
