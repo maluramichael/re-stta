@@ -309,7 +309,7 @@ Architektur-Schritt vor Welle 4 (kein Paket):
 | `w4-ton` (optional, Meilenstein 4) | Tontabellen `0x597c78`, `0x59e218`, `0x5a3398` als Exe-Tabellen, `audio::SoundSystem` mit Musik und Knopfklick | `audio/sound_system.*`, `audio/sound_tables.*`, `tests/audio/test_sound_system.cpp` | Datentest gegen die Exe; Menümusik spielt in `restta` (von Hand angehört) |
 | `w4-methodik` | erster Stand von `docs/methodik.md` (Meilenstein 9) | `docs/methodik.md` | von Michael gelesen |
 
-`w4-frontend` hängt von `ui/screen.h`, `ui/text.h`, `ui/cursor.h` und `mission/level_table.h` nur über die eingefrorenen Header ab und kann darum parallel zu `w4-bildschirme`, `w4-canvas`, `w4-cursor` und `w4-level` laufen; der Einbau ins Fenster folgt in der Integration von Welle 4.
+`w4-frontend` hängt von `ui/screen.h`, `ui/text.h`, `ui/cursor.h` und `mission/level_table.h` nur über die eingefrorenen Header ab und kann darum parallel zu `w4-bildschirme`, `w4-canvas`, `w4-cursor` und `w4-level` laufen. Das gilt fürs Übersetzen, nicht fürs Linken: Unter dem eigenen `RESTTA_ONLY` fehlen die Umsetzungen der Nachbarpakete. Darum testen `w4-frontend` und `w4-zusammenbau` gegen eigene Attrappen in ihren Testdateien (`ScreenManager`, `Canvas`, Leveltabelle), und das echte Zusammenspiel samt Klickfolge im Fenster prüft erst die Integration von Welle 4.
 
 ## Stand
 
