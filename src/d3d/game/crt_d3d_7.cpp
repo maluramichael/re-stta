@@ -5,8 +5,8 @@
 // und der Unhandled-Exception-Filter für C++-Ausnahmen. Alle als naked asm 1:1 (Zellen für absolute Adressen, Init
 // über D3D_INIT, Konvention wie in crt_d3d_4.cpp, Vorlagen der Exe: crt_rest_0.cpp, crt_rest_2.cpp, crt_rest_4.cpp,
 // crt_w23.cpp).
-// C4733 (FS:0 im Inline-asm): Die Rahmen registrieren wie im Original die Handler der Original-DLL
-// (_except_handler3 0x10020f00, Abwickel-Handler 0x10020e28), keinen Handler dieser DLL.
+// C4733 (FS:0 im Inline-asm): Die Rahmen registrieren Handler über Zellen; seit #3175 zeigen sie auf die eigenen
+// Kopien von _except_handler3 0x10020f00 und dem Abwickel-Handler 0x10020e28 (crt_d3d_seh.cpp).
 #include "../hook.h"
 
 #include <cstdint>
@@ -18,6 +18,14 @@
 // Speicheroperanden als push r / mov r, va_X / Befehl mit [r] / pop r, Laden eines 32-Bit-Registers als
 // mov r, va_X / mov r, [r], Aufrufe als call [va_X], Direktwerte als push va_X bzw. mov r, va_X, Sprünge nach X als
 // jmp [va_X] (bedingte über ein Sprungbrett X_<adr> am Ende der Funktion). Alle übrigen Befehle sind bytegleich.
+
+// Eigene SEH-Teile (crt_d3d_seh.cpp), #3175.
+struct ScopeEntry;
+extern const ScopeEntry g_scope_1001ed0d[2];
+extern const ScopeEntry g_scope_1001ef5c[1];
+extern const ScopeEntry g_scope_10022d7c[2];
+int __cdecl crt_except_handler3_10020f00(EXCEPTION_RECORD*, void*, CONTEXT*, void*);
+int __cdecl crt_unwind_handler_10020e28(EXCEPTION_RECORD*, void*, CONTEXT*, void**);
 
 namespace {
 
@@ -71,17 +79,17 @@ void fill_cells_dc7() {
     va_1001c599 = static_cast<uint32_t>(0x1001c599 + d);
     va_1001c63c = static_cast<uint32_t>(0x1001c63c + d);
     va_1001ef31 = static_cast<uint32_t>(0x1001ef31 + d);
-    va_10020e28 = static_cast<uint32_t>(0x10020e28 + d);
+    va_10020e28 = reinterpret_cast<uint32_t>(&crt_unwind_handler_10020e28);  // eigener Handler (#3175)
     va_10020e4a = static_cast<uint32_t>(0x10020e4a + d);
     va_10020ed5 = static_cast<uint32_t>(0x10020ed5 + d);
     va_10020ede = static_cast<uint32_t>(0x10020ede + d);
-    va_10020f00 = static_cast<uint32_t>(0x10020f00 + d);
+    va_10020f00 = reinterpret_cast<uint32_t>(&crt_except_handler3_10020f00);  // eigener Handler (#3175)
     va_10022d7c = static_cast<uint32_t>(0x10022d7c + d);
     va_10022e36 = static_cast<uint32_t>(0x10022e36 + d);
     va_10023784 = static_cast<uint32_t>(0x10023784 + d);
     va_10023788 = static_cast<uint32_t>(0x10023788 + d);
-    va_10023790 = static_cast<uint32_t>(0x10023790 + d);
-    va_10023960 = static_cast<uint32_t>(0x10023960 + d);
+    va_10023790 = reinterpret_cast<uint32_t>(g_scope_1001ed0d);  // eigene Scope-Tabelle (#3175)
+    va_10023960 = reinterpret_cast<uint32_t>(g_scope_10022d7c);  // eigene Scope-Tabelle (#3175)
     va_10028928 = static_cast<uint32_t>(0x10028928 + d);
     va_1002aea0 = static_cast<uint32_t>(0x1002aea0 + d);
     va_1002af10 = static_cast<uint32_t>(0x1002af10 + d);
@@ -309,10 +317,9 @@ D3D_HOOK(0x10017d92, crt_pow_core_10017d92, "8b c8 50 9b d9 3c 24");
 // MB_ERR_INVALID_CHARS) in einen Stapelpuffer (_alloca 0x100175e0), Länge per LCMapStringW; bei LCMAP_SORTKEY (0x400)
 // direkt in dst (dstlen 0: nur Länge, zu klein: 0), sonst in einen zweiten Stapelpuffer und per WideCharToMultiByte
 // (0x220) zurück. Rückgabe Länge bzw. 0.
-// SEH-Rahmen mit _except_handler3 0x10020f00 und Scope-Tabelle 0x10023790 (über Zellen). Die Tabelle zeigt auf
-// Filter/Handler 0x1001ee1d/0x1001ee21 und 0x1001eed1/0x1001eed5 im Original; die laufen bei einer Ausnahme in
-// _alloca dort und gehen im Originalrest ab 0x1001ee30 bzw. 0x1001eee3 weiter (Originalbytes ab +5 unverändert).
-// Darum fehlen sie hier, die Sprünge über sie hinweg (jmp L_1001ee30, jmp L_1001eee3) bleiben stehen.
+// SEH-Rahmen mit _except_handler3 0x10020f00 und Scope-Tabelle 0x10023790 (über Zellen). Seit #3175 zeigen die
+// Zellen auf die eigenen Gegenstücke in crt_d3d_seh.cpp (Filter und __except-Blöcke 0x1001ee21/0x1001eed5 mit dem
+// Rest der Funktion als Kopie); die Sprünge über die Blöcke hinweg (jmp L_1001ee30, jmp L_1001eee3) bleiben stehen.
 // FUNCTION: D3D 0x1001ed0d
 __declspec(naked) int __cdecl crt_lcmap_string_1001ed0d(int /*lcid*/, int /*flags*/, const char* /*src*/, int /*srclen*/,
                                                        char* /*dst*/, int /*dstlen*/, int /*codepage*/, int /*fehler*/) {
@@ -703,8 +710,8 @@ D3D_HOOK(0x10022d30, crt_call_setting_frame_10022d30, "55 8b ec 83 ec 04");
 // terminate: ruft den Handler aus 0x100caff4 (falls gesetzt) unter einem SEH-Rahmen auf, danach abort 0x1001883b.
 // _except_handler3 0x10020f00 und Scope-Tabelle 0x10023960 über Zellen. Die Tabelle zeigt auf den Abschlussblock
 // 0x10022dcd (jmp abort, Ebene 0), den der Code auch selbst per call anspringt (hier als eigene Kopie), und auf
-// Filter/Handler 0x10022db9/0x10022dbd (Ebene 1; laufen im Original und gehen im Originalrest ab 0x10022dc0 weiter,
-// darum fehlen sie hier).
+// Filter/Handler 0x10022db9/0x10022dbd (Ebene 1). Seit #3175 zeigen die Zellen auf die eigenen Gegenstücke in
+// crt_d3d_seh.cpp (Tabelle, Abschlussblock und __except-Block als Kopie).
 // FUNCTION: D3D 0x10022d7c
 __declspec(naked) void __cdecl crt_terminate_10022d7c() {
     __asm {
