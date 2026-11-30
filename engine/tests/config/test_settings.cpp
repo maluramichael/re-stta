@@ -1,0 +1,406 @@
+// Tests für config/settings.h (restta.ini) und config/legacy_registry.h (Altwerte, nur lesen).
+// Alle Schreibtests arbeiten in test::temp_dir, nie im Spielordner aus RESTTA_DATA.
+#include "test.h"
+
+#include "config/legacy_registry.h"
+#include "config/settings.h"
+#include "core/files.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+using namespace restta;
+using config::GameOptions;
+using config::LegacyValues;
+using config::Settings;
+
+namespace {
+
+// Attrappe der Registry: zählt die Lesezugriffe.
+class FakeSource final : public config::LegacySource {
+public:
+    LegacyValues values;
+    int calls = 0;
+    LegacyValues read() override {
+        ++calls;
+        return values;
+    }
+};
+
+bool has_code(const Diagnostics& d, std::string_view code) {
+    for (const Diagnostic& x : d)
+        if (x.code == code) return true;
+    return false;
+}
+
+bool has_text(const Diagnostics& d, std::string_view part) {
+    for (const Diagnostic& x : d)
+        if (x.text.find(part) != std::string::npos) return true;
+    return false;
+}
+
+bool same(const Settings& a, const Settings& b) {
+    return a.options.to_blob() == b.options.to_blob() && a.language == b.language &&
+           a.display.width == b.display.width && a.display.height == b.display.height &&
+           a.display.fullscreen == b.display.fullscreen && a.display.vsync == b.display.vsync &&
+           a.display.max_fps == b.display.max_fps && a.no_movies == b.no_movies && a.cd_dir == b.cd_dir;
+}
+
+Settings sample() {
+    Settings s;
+    s.options.detail_10 = 1;
+    s.options.level_18 = 0;
+    s.options.sound_quality = 2;
+    s.options.value_28 = 0.75f;
+    s.options.volume_effects = 0.1f;
+    s.options.volume_music = 1.0f / 3.0f;  // braucht 9 Stellen
+    s.options.volume_speech = 0.0f;
+    s.options.unknown_38 = 4000000000u;
+    s.options.unknown_14 = -2;
+    s.language = "ger";
+    s.display = {1024, 768, true, false, 120};
+    s.no_movies = true;
+    s.cd_dir = " D:/CD Ersatz/Troopers ";  // Leerzeichen am Rand bleiben erhalten
+    return s;
+}
+
+}  // namespace
+
+TEST("config: Einstellungen überleben Schreiben und Lesen") {
+    const std::string dir = test::temp_dir("config_rund");
+    files::FileSystem fs(dir);
+    const Settings a = sample();
+    REQUIRE(config::save_settings(fs, a));
+    files::FileSystem fs2(dir);  // frische Dateischicht wie bei einem Neustart
+    Diagnostics diag;
+    auto b = config::load_settings(fs2, &diag);
+    REQUIRE(b.ok());
+    CHECK(same(a, *b));
+    CHECK(diag.empty());
+    for (const Diagnostic& d : diag) std::printf("    %s: %s\n", d.code.c_str(), d.text.c_str());
+    // Vorgaben ebenso.
+    REQUIRE(config::save_settings(fs, Settings{}));
+    files::FileSystem fs3(dir);
+    auto c = config::load_settings(fs3);
+    REQUIRE(c.ok());
+    CHECK(same(*c, Settings{}));
+}
+
+TEST("config: restta.ini mit CRLF, Abschnitten und Kommentarkopf") {
+    const std::string t = config::format_settings(Settings{});
+    CHECK_EQ(t.rfind(";", 0), size_t{0});
+    CHECK(t.find("\r\n[Game]\r\n") != std::string::npos);
+    CHECK(t.find("\r\n[Display]\r\n") != std::string::npos);
+    CHECK(t.find("\r\n[Options]\r\n") != std::string::npos);
+    CHECK(t.find("\r\nvolume_music=0.3\r\n") != std::string::npos);  // kürzeste Form, die genau 0.3f ergibt
+    for (size_t i = 0; i < t.size(); ++i) {
+        if (t[i] == '\n') CHECK(i > 0 && t[i - 1] == '\r');
+        if (t[i] == '\r') CHECK(i + 1 < t.size() && t[i + 1] == '\n');
+    }
+    CHECK_EQ(std::string_view(config::kSettingsFile), std::string_view("restta.ini"));
+}
+
+TEST("config: erster Start liest die Altwerte genau einmal und legt restta.ini an") {
+    const std::string dir = test::temp_dir("config_erststart");
+    FakeSource legacy;
+    GameOptions o;
+    o.volume_music = 0.5f;
+    o.sound_quality = 0;
+    const auto blob = o.to_blob();
+    legacy.values.options = std::vector<uint8_t>(blob.begin(), blob.end());
+    legacy.values.current_locale = "GER";  // _strcmpi wie locale_find_by_ext 0x401960
+    legacy.values.width = 800;
+    legacy.values.height = 600;
+    legacy.values.full_screen = 1;
+    legacy.values.bpp = 16;
+
+    files::FileSystem fs(dir);
+    REQUIRE(!fs.exists(config::kSettingsFile));
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings(fs, legacy, &diag);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK(diag.empty());
+    CHECK(s.options.to_blob() == blob);
+    CHECK_EQ(s.language, std::string("ger"));
+    CHECK_EQ(s.display.width, 800);
+    CHECK_EQ(s.display.height, 600);
+    CHECK(s.display.fullscreen);
+    CHECK(s.display.vsync);                // nicht in der Registry: Vorgabe
+    CHECK_EQ(s.display.max_fps, 250);
+    files::FileSystem check(dir);
+    REQUIRE(check.exists(config::kSettingsFile));
+
+    // Zweiter Start: nur restta.ini, die Registry bleibt unberührt, auch wenn sie inzwischen anderes sagt.
+    legacy.values.width = 1600;
+    legacy.values.current_locale = "eng";
+    files::FileSystem fs2(dir);
+    Diagnostics diag2;
+    const Settings s2 = config::load_or_create_settings(fs2, legacy, &diag2);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK(diag2.empty());
+    CHECK(same(s, s2));
+}
+
+TEST("config: erster Start ohne Altwerte schreibt Vorgaben") {
+    const std::string dir = test::temp_dir("config_leer");
+    FakeSource legacy;
+    files::FileSystem fs(dir);
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings(fs, legacy, &diag);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK(same(s, Settings{}));
+    CHECK(has_code(diag, "legacy.none"));
+    files::FileSystem fs2(dir);
+    auto r = config::load_settings(fs2);
+    REQUIRE(r.ok());
+    CHECK(same(*r, Settings{}));
+}
+
+TEST("config: kaputte Altwerte ergeben Vorgaben mit Diagnose") {
+    const std::string dir = test::temp_dir("config_altwerte_kaputt");
+    FakeSource legacy;
+    auto blob = GameOptions{}.to_blob();
+    blob[3] = 0;  // Kennung kaputt
+    blob[0x10] = 9;
+    legacy.values.options = std::vector<uint8_t>(blob.begin(), blob.end());
+    legacy.values.current_locale = "xyz";
+    legacy.values.width = 320;          // kleiner als das Front End
+    legacy.values.height = 0xffffffffu;
+    files::FileSystem fs(dir);
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings(fs, legacy, &diag);
+    CHECK(same(s, Settings{}));
+    CHECK(has_code(diag, "options.guid"));
+    CHECK(has_code(diag, "legacy.locale"));
+    CHECK(has_text(diag, "Width"));
+    CHECK(has_text(diag, "Height"));
+}
+
+TEST("config: unbekannte Sprache des Originals ergibt eng (ORIGINAL)") {
+    // locale_find_by_ext 0x401960 liefert ohne Treffer Index 0 = eng.
+    LegacyValues v;
+    v.current_locale = "deu";
+    Diagnostics diag;
+    // apply_legacy lässt die Sprache stehen; ausgehend von den Vorgaben ist das eng.
+    Settings fresh;
+    config::apply_legacy(fresh, v, &diag);
+    CHECK_EQ(fresh.language, std::string("eng"));
+    CHECK(has_code(diag, "legacy.locale"));
+    CHECK(config::normalize_language("Spa").value_or("") == "spa");
+    CHECK(!config::normalize_language("").has_value());
+    CHECK(!config::normalize_language("en").has_value());
+}
+
+TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
+    const char* text =
+        "; Test\r\n"
+        "[Game]\r\n"
+        "Language=klingon\r\n"
+        "NoMovies=vielleicht\r\n"
+        "Colour=blau\r\n"
+        "[Display]\r\n"
+        "Width=12abc\r\n"
+        "Height=100\r\n"
+        "Fullscreen=1\r\n"
+        "MaxFps=-5\r\n"
+        "[Options]\r\n"
+        "detail_10=1\r\n"
+        "level_18=x\r\n"
+        "volume_music=nan\r\n"
+        "volume_speech=0.5\r\n"
+        "unknown_38=-1\r\n";
+    Diagnostics diag;
+    auto r = config::parse_settings(text, &diag);
+    REQUIRE(r.ok());
+    const Settings& s = *r;
+    const Settings d;
+    CHECK_EQ(s.language, d.language);
+    CHECK_EQ(s.no_movies, d.no_movies);
+    CHECK_EQ(s.display.width, d.display.width);
+    CHECK_EQ(s.display.height, d.display.height);
+    CHECK(s.display.fullscreen);  // gültig gelesen
+    CHECK_EQ(s.display.max_fps, d.display.max_fps);
+    CHECK_EQ(s.options.detail_10, 1);
+    CHECK_EQ(s.options.level_18, d.options.level_18);
+    CHECK_EQ(s.options.volume_music, d.options.volume_music);
+    CHECK_EQ(s.options.volume_speech, 0.5f);
+    CHECK_EQ(s.options.unknown_38, d.options.unknown_38);
+    // Kaputt: Language, NoMovies, Width, Height, MaxFps, level_18, volume_music, unknown_38.
+    int bad = 0, missing = 0, unknown = 0;
+    for (const Diagnostic& x : diag) {
+        bad += x.code == "settings.bad_value";
+        missing += x.code == "settings.missing";
+        unknown += x.code == "settings.unknown_key";
+        CHECK_EQ(x.line, 0);
+    }
+    CHECK_EQ(bad, 8);
+    // Fehlend: CdDir, VSync, unknown_14, flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
+    CHECK_EQ(missing, 8);
+    CHECK_EQ(unknown, 1);
+    CHECK(has_text(diag, "[Game] Colour"));
+    CHECK(has_text(diag, "[Display] Width"));
+}
+
+TEST("config: Groß-/Kleinschreibung und Anführungszeichen in restta.ini") {
+    const char* text =
+        "[game]\n"
+        "LANGUAGE = Fre\n"
+        "cddir = \"  C:/cd  \"\n";
+    Diagnostics diag;
+    auto r = config::parse_settings(text, &diag);
+    REQUIRE(r.ok());
+    CHECK_EQ(r->language, std::string("fre"));
+    CHECK_EQ(r->cd_dir, std::string("  C:/cd  "));
+    CHECK(!has_code(diag, "settings.bad_value"));
+}
+
+TEST("config: Datei ohne eigene Abschnitte ist ein Fehler") {
+    Diagnostics diag;
+    CHECK(!config::parse_settings("", &diag).ok());
+    CHECK(!config::parse_settings("[Fremd]\r\nx=1\r\n", &diag).ok());
+    CHECK(!config::parse_settings(std::string_view("\x00\x01\x02garbage", 10), &diag).ok());
+}
+
+TEST("config: vorhandene kaputte restta.ini liest keine Altwerte und bleibt stehen") {
+    const std::string dir = test::temp_dir("config_kaputt");
+    const std::string garbage = "kein ini\r\n";
+    {
+        files::FileSystem fs(dir);
+        REQUIRE(fs.write_text(config::kSettingsFile, garbage));
+    }
+    FakeSource legacy;
+    legacy.values.current_locale = "ger";
+    files::FileSystem fs(dir);
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings(fs, legacy, &diag);
+    CHECK_EQ(legacy.calls, 0);
+    CHECK(same(s, Settings{}));
+    CHECK(has_code(diag, "settings.unusable"));
+    files::FileSystem check(dir);
+    CHECK(check.read_text(config::kSettingsFile).value_or("") == garbage);
+
+    // Leere Datei ebenso: vorhanden heißt keine Registry.
+    const std::string dir2 = test::temp_dir("config_leer_datei");
+    files::FileSystem fs2(dir2);
+    REQUIRE(fs2.write_text(config::kSettingsFile, ""));
+    files::FileSystem fs3(dir2);
+    Diagnostics diag2;
+    config::load_or_create_settings(fs3, legacy, &diag2);
+    CHECK_EQ(legacy.calls, 0);
+    CHECK(has_code(diag2, "settings.unusable"));
+}
+
+TEST("config: restta.ini nicht schreibbar ergibt Diagnose, Werte bleiben") {
+    const std::string dir = test::temp_dir("config_schreibfehler");
+    {
+        files::FileSystem fs(dir);
+        REQUIRE(fs.write_text("sperre", "x"));  // Datei statt Ordner: darunter lässt sich nichts anlegen
+    }
+    files::FileSystem fs(dir + "sperre/");
+    FakeSource legacy;
+    legacy.values.current_locale = "spa";
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings(fs, legacy, &diag);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK_EQ(s.language, std::string("spa"));
+    CHECK(has_code(diag, "settings.write"));
+}
+
+#ifdef _WIN32
+namespace {
+
+// Unabhängige Gegenprobe zu RegistrySource: dieselbe Suche wie bts_open/bts_read in src/setup/setup.c, direkt über
+// die W-API, nur lesend (KEY_READ). BTS_PREFS des Setups nennt den Treiber fest.
+bool bts_read(const wchar_t* sub, const wchar_t* name, void* out, DWORD size, DWORD* got) {
+    for (int i = 0; i < 2; ++i) {
+        wchar_t path[300];
+        BOOL wow = FALSE;
+        HKEY k = nullptr;
+        if (i == 0) {
+            IsWow64Process(GetCurrentProcess(), &wow);
+            wsprintfW(path, L"Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\%sBTS\\%s",
+                      wow ? L"WOW6432Node\\" : L"", sub);
+        } else {
+            wsprintfW(path, L"SOFTWARE\\BTS\\%s", sub);
+        }
+        if (RegOpenKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, KEY_READ, &k) != ERROR_SUCCESS)
+            continue;
+        DWORD s = size;
+        const bool ok = RegQueryValueExW(k, name, nullptr, nullptr, static_cast<BYTE*>(out), &s) == ERROR_SUCCESS;
+        RegCloseKey(k);
+        if (ok) {
+            if (got) *got = s;
+            return true;
+        }
+    }
+    return false;
+}
+
+const wchar_t* kPrefs = L"SPPD\\v1.00.000\\Display\\{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}\\Preferences";
+
+void compare_dword(const wchar_t* name, const std::optional<uint32_t>& got, const char* label) {
+    DWORD v = 0, n = 0;
+    const bool have = bts_read(kPrefs, name, &v, sizeof v, &n);
+    CHECK_EQ(got.has_value(), have);
+    if (have && got) CHECK_EQ(*got, static_cast<uint32_t>(v));
+    if (got) std::printf("    %s = %u\n", label, *got);
+}
+
+}  // namespace
+
+TEST("config: Registry des Originals wie bts_read (nur lesen)") {
+    const LegacyValues v = config::RegistrySource{}.read();
+    if (v.empty()) SKIP("keine Registry-Werte des Originals auf diesem Rechner");
+
+    uint8_t blob[256] = {};
+    DWORD n = 0;
+    const bool have_options = bts_read(L"Stuff", L"Options", blob, sizeof blob, &n);
+    CHECK_EQ(v.options.has_value(), have_options);
+    if (have_options && v.options) {
+        CHECK_EQ(v.options->size(), static_cast<size_t>(n));
+        CHECK(std::equal(v.options->begin(), v.options->end(), blob));
+    }
+    if (v.options) {
+        Diagnostics diag;
+        const GameOptions o = config::options_or_defaults(*v.options, &diag);
+        CHECK(diag.empty());
+        std::printf("    Options: %zu Byte, detail_10=%d unknown_14=%d level_18=%d flag_1c=%d sound_quality=%d "
+                    "hardware_sound=%d value_28=%g volume=%g/%g/%g unknown_38=%u\n",
+                    v.options->size(), o.detail_10, o.unknown_14, o.level_18, o.flag_1c, o.sound_quality,
+                    o.hardware_sound, static_cast<double>(o.value_28), static_cast<double>(o.volume_effects),
+                    static_cast<double>(o.volume_music), static_cast<double>(o.volume_speech), o.unknown_38);
+    }
+
+    wchar_t loc[64] = {};
+    const bool have_loc = bts_read(L"Locale", L"CurrentLocale", loc, sizeof loc - sizeof(wchar_t), nullptr);
+    CHECK_EQ(v.current_locale.has_value(), have_loc);
+    if (have_loc && v.current_locale) {
+        std::string narrow;
+        for (const wchar_t* p = loc; *p; ++p) narrow += static_cast<char>(*p);
+        CHECK_EQ(*v.current_locale, narrow);
+    }
+    if (v.current_locale) std::printf("    CurrentLocale = %s\n", v.current_locale->c_str());
+    if (v.display_driver) std::printf("    Driver = %s\n", v.display_driver->c_str());
+
+    // Das Setup liest die Anzeige-Werte unter dem fest genannten Treiber; RegistrySource unter General\Driver.
+    // Gleich sind sie nur, wenn Driver fehlt oder dieser Treiber ist.
+    if (!v.display_driver || *v.display_driver == config::kDefaultDisplayDriver) {
+        compare_dword(L"Width", v.width, "Width");
+        compare_dword(L"Height", v.height, "Height");
+        compare_dword(L"BPP", v.bpp, "BPP");
+        compare_dword(L"Full Screen", v.full_screen, "Full Screen");
+    }
+}
+#else
+TEST("config: ohne Windows keine Registry") {
+    CHECK(config::RegistrySource{}.read().empty());
+}
+#endif

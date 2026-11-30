@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/math.h"
+#include "render/blend_state.h"  // kDefaultFogColour (eine Definition für beide Header)
 #include "render/clip.h"
 #include "render/types.h"
 
@@ -50,8 +51,7 @@ inline constexpr uint32_t kViewDetailDefault = 0x400000;  // Feld 21 = 0.72 beim
 
 // Vorgabe der Terrain-Detailstufe (0x3f3851ec).
 inline constexpr float kDefaultTerrainDetail = 0.72f;
-// Nebelfarbe des Grundzustands (set_default_render_states_100058d0).
-inline constexpr Argb kDefaultFogColour = 0x00ca6138;
+// Nebelfarbe des Grundzustands (set_default_render_states_100058d0): kDefaultFogColour aus render/blend_state.h.
 
 // Clip-Ebene wie im Block: Normale (Feld 12) und Punkt (Feld 13), im Sichtraum.
 struct ClipPlaneDef {

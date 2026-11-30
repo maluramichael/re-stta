@@ -20,6 +20,8 @@
 #include "game/units/unit_types.h"
 #include "game_data/unit_type_lookup.h"
 #include "platform/platform.h"
+#include "render/blend_state.h"
+#include "render/scene_state.h"  // zusammen mit blend_state.h: kDefaultFogColour nur einmal definiert
 #include "render/types.h"
 
 #include <cstdlib>
