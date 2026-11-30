@@ -110,6 +110,53 @@ int __cdecl query_d3d7_interface_10004b90(void* ctx) {
 }
 D3D_HOOK(0x10004b90, query_d3d7_interface_10004b90, "8b 4c 24 04 8b 81 54 03 00 00");
 
+// Rückruf von IDirect3D7::EnumDevices (Code ohne Ghidra-Funktion, #3175): je Gerät einen Knoten vorn in die Liste
+// ctx+0x390. Knoten: +0 next, +4 Beschreibung und +8 Name (Kopien hinter +0x130), +0xc D3DDEVICEDESC7 (0xec Byte),
+// +0xf8 Geräte-GUID, +0x108 Hardware-Rasterung (dwDevCaps Bit 19), +0x10c Bit 16, +0x110 ctx+0x1e0 Bit 19,
+// +0x114 ctx+0x344 Bit 17, +0x118 Desc+0x44 Bit 18, +0x11c/+0x11e Wörter aus Desc+0xb8/+0xba, +0x120..+0x12c Floats
+// aus Desc+0x98, +0xa0, +0x9c, +0xa4. Hardware-Geräte schreiben eine Beschreibung ins Debug-Log. Kein Speicher: 0.
+// FUNCTION: D3D 0x10004be0
+HRESULT __stdcall d3d_device_callback_10004be0(const char* desc, const char* name, const void* dd, void* ctx) {
+    const size_t desc_len = std::strlen(desc) + 1;
+    const size_t name_len = std::strlen(name) + 1;
+    auto* node = static_cast<uint8_t*>(d3d::orig<void* __cdecl(size_t, size_t)>(0x1001752b)(desc_len + name_len + 0x130, 1));
+    if (!node) return 0;
+    at<void*>(node, 0) = at<void*>(ctx, 0x390);
+    at<void*>(ctx, 0x390) = node;
+    std::memcpy(node + 0xc, dd, 0x3b * 4);
+    std::memcpy(node + 0xf8, node + 0xd0, 16);
+    char* desc_copy = reinterpret_cast<char*>(node + 0x130);
+    at<char*>(node, 4) = desc_copy;
+    at<char*>(node, 8) = desc_copy + desc_len;
+    std::memcpy(desc_copy, desc, desc_len);
+    std::memcpy(desc_copy + desc_len, name, name_len);
+    const uint32_t caps = at<uint32_t>(node, 0xc);
+    at<uint32_t>(node, 0x108) = (caps >> 19) & 1;
+    at<uint32_t>(node, 0x10c) = (caps >> 16) & 1;
+    at<uint32_t>(node, 0x114) = (at<uint32_t>(ctx, 0x344) >> 17) & 1;
+    at<uint32_t>(node, 0x118) = (at<uint32_t>(node, 0x50) >> 18) & 1;
+    at<uint32_t>(node, 0x110) = (at<uint32_t>(ctx, 0x1e0) >> 19) & 1;
+    at<uint16_t>(node, 0x11c) = at<uint16_t>(node, 0xc4);
+    at<uint16_t>(node, 0x11e) = at<uint16_t>(node, 0xc6);
+    at<uint32_t>(node, 0x120) = at<uint32_t>(node, 0xa4);
+    at<uint32_t>(node, 0x124) = at<uint32_t>(node, 0xac);
+    at<uint32_t>(node, 0x128) = at<uint32_t>(node, 0xa8);
+    at<uint32_t>(node, 0x12c) = at<uint32_t>(node, 0xb0);
+    if (at<uint32_t>(node, 0x108)) {
+        debug_printf_10016040()(str(0x10027360), at<char*>(node, 8), at<char*>(node, 4));
+        if (at<uint32_t>(node, 0x10c)) debug_printf_10016040()(str(0x10027340));
+        if (at<uint32_t>(node, 0x118)) debug_printf_10016040()(str(0x1002731c));
+        debug_printf_10016040()(str(0x100272e0), static_cast<unsigned>(at<uint16_t>(node, 0x11c)),
+                                static_cast<unsigned>(at<uint16_t>(node, 0x11e)));
+        debug_printf_10016040()(str(0x100272a4), static_cast<double>(at<float>(node, 0x120)),
+                                static_cast<double>(at<float>(node, 0x124)), static_cast<double>(at<float>(node, 0x128)),
+                                static_cast<double>(at<float>(node, 0x12c)));
+        debug_printf_10016040()(str(0x10027294));
+    }
+    return 1;
+}
+D3D_HOOK(0x10004be0, d3d_device_callback_10004be0, "51 53 57 8b 7c 24 10 83 c9 ff");
+
 // Geräteliste leeren, dann IDirect3D7::EnumDevices (Vtable +0xc) mit dem Rückruf 0x10004be0.
 // FUNCTION: D3D 0x10004eb0
 int __cdecl enumerate_d3d_devices_10004eb0(void* ctx) {
@@ -130,6 +177,23 @@ int __cdecl enumerate_texture_formats_10005880(void* ctx) {
     return 1;
 }
 D3D_HOOK(0x10005880, enumerate_texture_formats_10005880, "56 8b 74 24 08 56");
+
+// Rückruf von EnumDisplayModes (Code ohne Ghidra-Funktion, #3175): je Modus einen Knoten (0x14 Byte) vorn in die
+// Liste ctx+0x388 hängen: +0 next, +4 Breite (DDSURFACEDESC2 +0xc), +8 Höhe (+8), +0xc Bittiefe (+0x54), +0x10 0.
+// Kein Speicher: 0 (Aufzählung abbrechen), sonst 1.
+// FUNCTION: D3D 0x100048f0
+HRESULT __stdcall display_mode_callback_100048f0(void* desc, void* ctx) {
+    auto* node = static_cast<uint32_t*>(mem_alloc_10016440()(0x14));
+    if (!node) return 0;
+    node[1] = at<uint32_t>(desc, 0xc);
+    node[2] = at<uint32_t>(desc, 0x8);
+    node[3] = at<uint32_t>(desc, 0x54);
+    node[4] = 0;
+    node[0] = at<uint32_t>(ctx, 0x388);
+    at<uint32_t*>(ctx, 0x388) = node;
+    return 1;
+}
+D3D_HOOK(0x100048f0, display_mode_callback_100048f0, "6a 14 e8 49 1b 01 00");
 
 // Modusliste leeren (0x10003ff0), dann IDirectDraw7::EnumDisplayModes (Vtable +0x20) mit dem Rückruf 0x100048f0.
 // FUNCTION: D3D 0x10004ae0
