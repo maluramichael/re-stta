@@ -246,3 +246,15 @@ Weggelassen, mit Grund:
 Geprüft: Build, `re_tests`, `check_hooks.py`, `work/check_retn.py`, Missionslauf (Wegmarke bei 95 s) und Gegenprobe mit den 294 Namen aus.
 
 Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.
+
+## Welle 24: die übrigen 163 großen Rückrufe (30.11.2026, #3170)
+
+Die restlichen 163 Funktionen aus der Liste der fehlenden (806 bis 13130 Byte, zusammen rund 474 KB, meist Nachrichtenfunktionen von Tabelleneinträgen) sind als naked asm 1:1 nachgebaut, in `text_w24_1.cpp` bis `text_w24_12.cpp`. Diesmal im Stapel statt je Funktion: `work/asm24/batch.py` (Listing je Funktion, Callee-Namen aus `src/re/game`) und `work/asm24/emit.py` (Dateien schreiben, prüfen). Namen: `entry_<id>_message_<adresse>`, wenn die Fundstelle im Code die Funktion als Tabelleneintrag `<id>` registriert, sonst ein schon vorhandener Name oder `fn_<adresse>`. Der Kommentar je Funktion nennt Fundstelle, Aufgerufene, Texte und die Zahl der Sprungtabellen.
+
+Ghidra hatte in drei Funktionen Code ausgelassen (Ziele von Sprungtabellen in 0x465cd0 und 0x454b10, Code hinter einem Call in 0x454b10, dort zusätzlich ein falsch ausgerichteter Befehl der Analyse bei 0x454c5b). `ghidra/Disassemble.java` disassembliert solche Stellen und nimmt sie in den Funktionsrumpf auf, Aufruf mit Adressen oder Bereichen (`0x454c52-0x454c6e` leert vorher).
+
+Je Funktion geprüft: `verify3.py` (Befehl für Befehl gegen die Exe, alle Sprungtabelleneinträge), `flow2.py` (ECX/EDX/Flags nach Calls, FPU-Tiefe), `calls.py` (jeder Call auf das Symbol der richtigen Adresse), Sprünge von außen auf +1 bis +4 (keine). 163 von 163 ohne Befund. Dafür nachgezogen: `test r,r` mit vertauschten Operanden (MSVC kodiert das ModRM umgekehrt), Stringbefehle (`repne scasb`, `movsw`), Grenze einer Sprungtabelle in EBX (0x40e1c0, 0x410cf0: `MOV EBX,0x5`), float-Rückgaben aller Aufgerufenen aus den Signaturen im Repo, ST-Argumente von `__ftol`, `_CIpow`, `asin` und `acos` (alle selbst naked 1:1), `MUL` schreibt EDX, `PUSH ECX` als Platz für `FSTP double`.
+
+Geprüft im Spiel: Missionslauf mit 3895 von 3896 ersetzten Hooks (Wegmarke bei 95 s, sauberes Ende, keine FEHLER) und Gegenprobe mit den 163 neuen Namen aus (dieselbe Szene). Stand laut `tools/progress.py`: 3896 von 3906 Funktionen, 99,99 % der Byte. Grenze wie bei Welle 23: Die meisten dieser Rückrufe gehören zu Kampagnenmissionen und laufen im Missionslauf nicht; für sie belegen nur Bytevergleich und `check_hooks.py` den Nachbau.
+
+Offen: die zehn Stücke aus Welle 23 (0x4038f0 und neun unter 5 Byte bzw. mit Sprüngen in die Hook-Bytes, Gründe oben).
