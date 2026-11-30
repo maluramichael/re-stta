@@ -61,6 +61,13 @@ inline F* orig(uint32_t addr) {
     return reinterpret_cast<F*>(static_cast<uintptr_t>(addr));
 }
 
+// Modul, aus dem das Spiel seine Ressourcen lädt (String-Tabelle 1/2, Icon 0x90, Dialoge 0x91 bis 0x94).
+// Hook-Betrieb: hInstance der Original-Exe (Global 0x5bc838, gesetzt von set_instance 0x533ac0). Im eigenen Image ist
+// hInstance der Wirt (stta.exe), die Ressourcen liegen dann in stta-image.bin, das set_resource_module als
+// Datendatei-Modul einträgt. docs/architektur.md, Schritt 4.
+void* resource_module();
+void set_resource_module(void* module);
+
 // Testmodus STTA_RE_BACKGROUND=1 (tools/run.ps1 setzt ihn): Fenster ohne Aktivierung öffnen und das Spiel immer als
 // aktiv behandeln, damit Testläufe dem Benutzer nicht den Fokus nehmen und trotzdem weiterzeichnen.
 inline bool background_mode() {

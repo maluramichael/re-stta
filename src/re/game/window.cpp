@@ -77,19 +77,19 @@ RE_HOOK(0x4021b0, main_wndproc, "83 ec 40 56 57 8b 7c 24 50");
 // FUNCTION: STTA 0x401fe0
 int __cdecl create_main_window() {
     char class_name[256], title[256];
-    LoadStringA(get_instance(), 1, class_name, sizeof class_name);
-    LoadStringA(get_instance(), 2, title, sizeof title);
+    LoadStringA(static_cast<HINSTANCE>(re::resource_module()), 1, class_name, sizeof class_name);
+    LoadStringA(static_cast<HINSTANCE>(re::resource_module()), 2, title, sizeof title);
     WNDCLASSEXA wc{};
     wc.cbSize = sizeof wc;
     wc.style = CS_HREDRAW | CS_VREDRAW;
     // Zeigt auf die Originaladresse: der Hook dort leitet auf main_wndproc um (und bleibt bei STTA_RE_OFF original).
     wc.lpfnWndProc = reinterpret_cast<WNDPROC>(static_cast<uintptr_t>(0x4021b0));
     wc.hInstance = get_instance();
-    wc.hIcon = LoadIconA(get_instance(), MAKEINTRESOURCEA(0x90));
+    wc.hIcon = LoadIconA(static_cast<HINSTANCE>(re::resource_module()), MAKEINTRESOURCEA(0x90));
     wc.hCursor = nullptr;
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = class_name;
-    wc.hIconSm = LoadIconA(get_instance(), MAKEINTRESOURCEA(0x90));
+    wc.hIconSm = LoadIconA(static_cast<HINSTANCE>(re::resource_module()), MAKEINTRESOURCEA(0x90));
     RegisterClassExA(&wc);
     SetCursor(nullptr);
     HWND window = CreateWindowExA(0, class_name, title, WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480, nullptr,
