@@ -187,6 +187,20 @@ Regeln, die beim Nachbau aus der Disassembly gelten: Rückgabe ist, was beim `RE
 | 7 bis 9 | 101 bis 300 Byte | 844 | `-Mission` 1784 ersetzt, `-Off` der Wellen 940, siehe unten |
 | 10 und 11 | 301 bis 600 Byte und neue Blätter | 342 | nur Build, `re_tests`, `check_hooks.py`; Spieltest offen (Bildschirm gesperrt, siehe unten) |
 | 12 (CRT) | CRT-Blätter ab 0x54d000 | 61 von 87 | wie 10 und 11; ausgelassen: Startcode, SEH, `_chkstk`, Heap-Interna, Fragmente |
+| 13 | bis 800 Byte | 180 | wie 10 und 11 |
+| 14 | die 440 kleinsten offenen, auch Nicht-Blätter (Aufgerufene über `re::orig`) | 437 | wie 10 und 11 |
+| 15 | bis 738 Byte, davon 127 CRT | 295 | wie 10 und 11 (30.11.2026, Bildschirm weiter gesperrt) |
+| 16 | bis 990 Byte | 92 | wie 10 und 11 |
+| 17 | bis 1382 Byte | 58 | wie 10 und 11 |
+| 18 | bis 1880 Byte, dazu `crt_output_54f65f` (printf-Kern) | 28 | wie 10 und 11 |
+| 19 | bis 2946 Byte, dazu `crt_input_54fe69` (scanf-Kern) | 17 | wie 10 und 11 |
+| 20 | die 21 größten (bis 7753 Byte), naked asm 1:1 | 21 | wie 10 und 11, je Funktion Befehlsvergleich gegen die Exe |
+| 21 | die bisher ausgelassenen (Sprungtabellen, Epiloge, x87-Ketten) | 26 von 67 | wie 20 |
+| 22 | CRT mit Function-ID-Namen | 42 von 49 | wie 20 |
+
+Ab Welle 15 liegt der zweite Teil eines 64-KB-Blocks, der auf zwei Schreiber fällt, in `text_XX_w15N.cpp` bzw. `crt_XX_w15N.cpp` (Welle 16: `_w161` ...), damit nie zwei Schreiber dieselbe Datei bearbeiten.
+
+Ab Welle 18 sind große, x87-lastige Funktionen naked asm 1:1 aus dem Listing: per Skript übersetzt (Calls als `mov eax, imm; call eax` bzw. über den `re::orig`-Zeiger, Sprungtabellen als `cmp/je`-Kette mit den Zielen aus den Exe-Bytes, Bytetabellen weiter aus der Exe gelesen), dann mit `cl /c` übersetzt und per `dumpbin` Befehl für Befehl gegen die Exe verglichen. Erlaubte Abweichungen: DS-Präfix 0x3E vor absoluten Adressen, Kodierung der Calls, Sprunglängen bei gleichem Ziel. Wo `cl` einen Befehl anders kodiert (`test ebp, eax` als `85 e8` statt `85 c5`), steht `_emit` mit den Originalbytes. Eine Ablaufprüfung je Call stellt sicher, dass danach weder ECX/EDX noch Flags vor dem Schreiben gelesen werden und die x87-Stapeltiefe stimmt. `__ftol` (0x54dd50) wird von solchen Funktionen mit bis zu sechs belegten x87-Registern gerufen und ist darum selbst naked asm mit den Originalbefehlen. Werkzeuge: `work/asm/`, Anleitung `work/brief_asm.md` (nicht eingecheckt).
 
 Die CRT-Nachbauten liegen in `crt_54.cpp` (ab 0x54d000), `crt_55a.cpp`, `crt_55b.cpp` und `crt_55c.cpp`, geschrieben nur aus der Disassembly (kein CRT-Quelltext übernommen).
 
@@ -197,5 +211,22 @@ Ab Welle 7 tauchen neue Blätter auf, deren Aufgerufene erst in den Wellen davor
 Fehler, die erst im Spiel sichtbar wurden, gefunden per Halbierung der `-Off`-Liste (`work/bisect_*.sh`, nicht eingecheckt):
 
 - `tess_link_create_53e5f0` (0x53e5f0): Zugriffsverletzung beim Missionsstart. Das Original überschreibt den Stapelplatz des ersten Arguments mit `p+0x120` (`MOV [ESP+0x1c],EAX` nach zwei Pushes) und liest danach `[ESP+0x1c]` nach dem Abbau als drittes Argument `b` für `node+0xc`. Der erste Nachbau schrieb `p+0x120` nach `node+0xc`.
+
+Fehler in früheren Nachbauten, beim Lesen der Disassembly in den Wellen 15 bis 21 gefunden (noch ohne Spieltest):
+
+- `crt_fn_552158` (0x552158): Die acos/asin-Hüllen 0x54e1c0 und 0x54e390 springen danach in die Kerne 0x54e1dd/0x54e3ad, deren erster Sprung (`JZ` nach `PUSH EDX`, `FSTCW`) das ZF aus dem `CMP EAX,0x7ff00000` in 0x552158 auswertet (gesetzt bei NaN oder Unendlich). Der C++-Nachbau garantierte dieses Flag nicht; jetzt naked asm.
+- `dx_error_string_55a9e0` (0x55a9e0): endet mit `RET 0xC`, der Original-Aufrufer `dierr_string` (0x54ce2f) räumt den Stapel nicht ab. Der nachgebaute `dierr_string` rief die Funktion als `__cdecl` und hätte bei jedem DirectInput-Fehler den Stapel um 12 Byte verschoben; jetzt `__stdcall`.
+
+## Was per Hook original bleibt (Stand 30.11.2026, 57 Funktionen)
+
+Diese Funktionen bleiben bewusst Originalcode. Ein Hook ist dort nicht sicher oder wirkungslos:
+
+- **Startcode und Programmende:** `entry` (0x54eb3a), initterm, exit/doexit, `__exit`, `abort`, `__amsg_exit`, Gleitkomma- und Locale-Init, Kommandozeile und Umgebung beim Start (0x553d06, 0x553d5e, 0x553e17). Laufen vor dem Laden von `stta-re.dll` oder beenden den Prozess.
+- **SEH und Unwinding:** `RtlUnwind`-Thunk, `__global_unwind2`, `__local_unwind2`, `__NLG_Notify1`, `__CallSettingFrame@12`, Ausnahmefilter 0x553b82 und die Locale-Hüllen mit SEH-Rahmen um `_alloca` (0x55323b, 0x553554, 0x5591cf). Ein zusätzlicher Rahmen zwischen Unwinder und Handler bricht die Kette.
+- **`_chkstk`** (0x54e710): verändert ESP und springt zurück.
+- **Small-Block-Heap und Regionen** (0x5546df bis 0x55584a, Kern von malloc/free 0x54ecb7/0x54ed2b, `realloc` 0x559692): bleiben original, solange Blöcke im Umlauf sind. Ein Nachbau ließe sich nur als C++ ohne Befehlsvergleich schreiben.
+- **Fragmente:** 0x558e5d (3 Byte, direkt dahinter beginnt die nächste Funktion).
+
+Diesen Rest ersetzt erst eine eigene Laufzeit (#3174) bzw. die eigenständige Exe (#3175), nicht ein weiterer Hook.
 
 Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.
