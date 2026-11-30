@@ -16,10 +16,6 @@ constexpr uint32_t kMaxIdx1Size = 64u << 20;   // idx1 der Installation: höchst
 
 bool fourcc_eq(const FourCC& a, const FourCC& b) { return a == b; }
 
-FourCC fourcc_at(const uint8_t* p) {
-    return {static_cast<char>(p[0]), static_cast<char>(p[1]), static_cast<char>(p[2]), static_cast<char>(p[3])};
-}
-
 // Kennungen bestehen aus druckbaren ASCII-Zeichen (auch Leerzeichen, "rec ", "AVI "). Grundlage der Prüfung, ob an
 // einer Stelle ein Chunk-Kopf steht (fehlendes Füllbyte, Index gegen movi).
 bool plausible_id(const FourCC& f) {
@@ -39,15 +35,6 @@ int stream_of(const FourCC& id) {
 std::string num(int64_t v) { return std::to_string(v); }
 
 }  // namespace
-
-std::string fourcc_text(const FourCC& f) {
-    std::string s(4, '.');
-    for (size_t i = 0; i < 4; ++i) {
-        const auto u = static_cast<unsigned char>(f[i]);
-        if (u >= 0x20 && u <= 0x7e) s[i] = f[i];
-    }
-    return s;
-}
 
 // Liest Kopf und Index in ein AviFile. Alle Längen werden gegen das Ende des Elternblocks geprüft.
 class AviParser {

@@ -1,6 +1,7 @@
 #include "nav/nav_file.h"
 
 #include "core/text.h"
+#include "data/scan.h"
 
 #include <cstdio>
 #include <unordered_map>
@@ -8,118 +9,6 @@
 namespace restta::nav {
 
 namespace {
-
-// Kleiner Leser nach den Regeln von sscanf der MSVC-CRT, nur was die Formate dieser Datei brauchen: Leerraum im Format
-// überspringt beliebig viel Leerraum, %c liest ein Zeichen ohne Überspringen, %d/%f/%s überspringen Leerraum zuerst.
-// fields() zählt die gelungenen Umwandlungen bis zum ersten Fehlschlag, wie der Rückgabewert von sscanf.
-class Scan {
-public:
-    explicit Scan(std::string_view s) : s_(s) {}
-
-    int fields() const { return fields_; }
-
-    void ws() {
-        while (pos_ < s_.size() && text::is_space(s_[pos_])) ++pos_;
-    }
-    void lit(char c) {
-        if (failed_) return;
-        if (pos_ < s_.size() && s_[pos_] == c) {
-            ++pos_;
-        } else {
-            failed_ = true;
-        }
-    }
-    void word(std::string_view w) {
-        for (char c : w) lit(c);
-    }
-    void chr(char& out) {
-        if (failed_) return;
-        if (pos_ >= s_.size()) {
-            failed_ = true;
-            return;
-        }
-        out = s_[pos_++];
-        ++fields_;
-    }
-    // %d: Vorzeichen und Ziffern; zu große Werte laufen wie im Original modulo 2^32 über.
-    void integer(int32_t& out) {
-        if (failed_) return;
-        ws();
-        size_t p = pos_;
-        bool neg = false;
-        if (p < s_.size() && (s_[p] == '+' || s_[p] == '-')) neg = s_[p++] == '-';
-        const size_t digits = p;
-        uint32_t v = 0;
-        while (p < s_.size() && s_[p] >= '0' && s_[p] <= '9') v = v * 10u + static_cast<uint32_t>(s_[p++] - '0');
-        if (p == digits) {
-            failed_ = true;
-            return;
-        }
-        pos_ = p;
-        out = static_cast<int32_t>(neg ? 0u - v : v);
-        ++fields_;
-    }
-    // %f: [+-] Ziffern [. Ziffern] [e [+-] Ziffern], mindestens eine Ziffer vor dem Exponenten.
-    void real(float& out) {
-        if (failed_) return;
-        ws();
-        size_t p = pos_;
-        if (p < s_.size() && (s_[p] == '+' || s_[p] == '-')) ++p;
-        size_t mant = 0;
-        while (p < s_.size() && is_digit(s_[p])) {
-            ++p;
-            ++mant;
-        }
-        if (p < s_.size() && s_[p] == '.') {
-            ++p;
-            while (p < s_.size() && is_digit(s_[p])) {
-                ++p;
-                ++mant;
-            }
-        }
-        if (mant == 0) {
-            failed_ = true;
-            return;
-        }
-        if (p < s_.size() && (s_[p] == 'e' || s_[p] == 'E')) {
-            size_t q = p + 1;
-            if (q < s_.size() && (s_[q] == '+' || s_[q] == '-')) ++q;
-            if (q < s_.size() && is_digit(s_[q])) {
-                while (q < s_.size() && is_digit(s_[q])) ++q;
-                p = q;
-            }
-        }
-        float v = 0;
-        if (!text::parse_float(s_.substr(pos_, p - pos_), v)) {
-            failed_ = true;
-            return;
-        }
-        pos_ = p;
-        out = v;
-        ++fields_;
-    }
-    // %s: Lauf ohne Leerraum.
-    void str(std::string& out) {
-        if (failed_) return;
-        ws();
-        const size_t start = pos_;
-        while (pos_ < s_.size() && !text::is_space(s_[pos_])) ++pos_;
-        if (pos_ == start) {
-            failed_ = true;
-            return;
-        }
-        out.assign(s_.substr(start, pos_ - start));
-        ++fields_;
-    }
-
-private:
-    static bool is_digit(char c) { return c >= '0' && c <= '9'; }
-
-    std::string_view s_;
-    size_t pos_ = 0;
-    int fields_ = 0;
-    bool failed_ = false;
-};
 
 void add(Diagnostics& diag, int line, const char* code, std::string text) {
     diag.push_back(Diagnostic{line, code, std::move(text)});
@@ -133,25 +22,25 @@ std::string show(std::string_view line) {
 
 // N-Zeile wie 0x48c040: sieben Felder und Kennbuchstabe 'N'.
 bool scan_node(std::string_view line, FileNode& n) {
-    Scan s(line);
+    data::Scanner s(line);
     char ch = 0;
     int32_t flags = 0;
-    s.ws();
+    s.space();
     s.chr(ch);
-    s.integer(n.id);
-    s.integer(flags);
-    s.ws();
-    s.lit('(');
-    s.real(n.pos.x);
-    s.ws();
-    s.lit(',');
-    s.real(n.pos.y);
-    s.ws();
-    s.lit(',');
-    s.real(n.pos.z);
-    s.ws();
-    s.lit(')');
-    s.real(n.radius);
+    s.i32(n.id);
+    s.i32(flags);
+    s.space();
+    s.literal('(');
+    s.f32(n.pos.x);
+    s.space();
+    s.literal(',');
+    s.f32(n.pos.y);
+    s.space();
+    s.literal(',');
+    s.f32(n.pos.z);
+    s.space();
+    s.literal(')');
+    s.f32(n.radius);
     n.flags = static_cast<uint32_t>(flags);
     return s.fields() == 7 && ch == 'N';
 }
@@ -159,15 +48,15 @@ bool scan_node(std::string_view line, FileNode& n) {
 // L-Zeile wie 0x48c0a0: erst mit Klasse, sonst ohne (dann 1); Kennbuchstabe 'L'.
 bool scan_link(std::string_view line, FileLink& l) {
     const auto attempt = [&](bool with_class, FileLink& out, char& ch) {
-        Scan s(line);
+        data::Scanner s(line);
         int32_t flags = 0;
-        s.ws();
+        s.space();
         s.chr(ch);
-        s.integer(out.from);
-        s.integer(out.to);
-        s.integer(flags);
-        s.real(out.weight);
-        if (with_class) s.integer(out.cost_class);
+        s.i32(out.from);
+        s.i32(out.to);
+        s.i32(flags);
+        s.f32(out.weight);
+        if (with_class) s.i32(out.cost_class);
         out.flags = static_cast<uint32_t>(flags);
         return s.fields();
     };
@@ -187,28 +76,28 @@ bool scan_link(std::string_view line, FileLink& l) {
 
 // Fußzeile des Schreibers 0x48c5d0.
 bool scan_footer(std::string_view line, NavFooter& f) {
-    Scan s(line);
-    s.ws();
-    s.word("//");
-    s.ws();
-    s.word("Nodes");
-    s.ws();
-    s.lit('=');
-    s.integer(f.nodes);
-    s.ws();
-    s.lit(',');
-    s.ws();
-    s.word("Links");
-    s.ws();
-    s.lit('=');
-    s.integer(f.links);
-    s.ws();
-    s.lit(',');
-    s.ws();
-    s.word("FConnections");
-    s.ws();
-    s.lit('=');
-    s.integer(f.fconnections);
+    data::Scanner s(line);
+    s.space();
+    s.literal("//");
+    s.space();
+    s.literal("Nodes");
+    s.space();
+    s.literal('=');
+    s.i32(f.nodes);
+    s.space();
+    s.literal(',');
+    s.space();
+    s.literal("Links");
+    s.space();
+    s.literal('=');
+    s.i32(f.links);
+    s.space();
+    s.literal(',');
+    s.space();
+    s.literal("FConnections");
+    s.space();
+    s.literal('=');
+    s.i32(f.fconnections);
     return s.fields() == 3;
 }
 
@@ -282,7 +171,9 @@ int32_t NavFile::count_objects() const {
     return static_cast<int32_t>(n);
 }
 
-NavFile parse_nav_file(std::string_view text, Diagnostics& diag) {
+Result<NavFile> parse_nav_file(std::string_view text, Diagnostics* diag_out) {
+    Diagnostics local;
+    Diagnostics& diag = diag_out ? *diag_out : local;
     NavFile file;
     std::unordered_map<int32_t, int> first_line;  // Kennung -> Zeile der ersten N-Zeile
     FileNode* cur = nullptr;                       // gültiger Knoten, zu dem L/F/B/A gehören (have in fn_48c240)
@@ -339,12 +230,12 @@ NavFile parse_nav_file(std::string_view text, Diagnostics& diag) {
                     break;
                 }
                 // 0x48c150: " %c %s", zwei Felder; der Kennbuchstabe wird nicht geprüft.
-                Scan s(line);
+                data::Scanner s(line);
                 char ch = 0;
                 std::string name;
-                s.ws();
+                s.space();
                 s.chr(ch);
-                s.str(name);
+                s.word(name);
                 if (s.fields() != 2) {
                     add(diag, line_no, "bstar.object", "F-Zeile ohne Namen");
                     break;
@@ -359,13 +250,13 @@ NavFile parse_nav_file(std::string_view text, Diagnostics& diag) {
                     break;
                 }
                 // 0x48c1a0: drei Felder und erste Zahl gleich der Knotenkennung; fn_48c240 übernimmt nur Werte != 0.
-                Scan s(line);
+                data::Scanner s(line);
                 char ch = 0;
                 int32_t id = 0, value = 0;
-                s.ws();
+                s.space();
                 s.chr(ch);
-                s.integer(id);
-                s.integer(value);
+                s.i32(id);
+                s.i32(value);
                 if (s.fields() != 3 || id != cur->id) {
                     add(diag, line_no, "bstar.binding", "B-Zeile passt nicht zu Knoten " + std::to_string(cur->id));
                     break;
@@ -380,14 +271,14 @@ NavFile parse_nav_file(std::string_view text, Diagnostics& diag) {
                 }
                 // 0x48c1f0: drei Felder und Zahl gleich der Knotenkennung, sonst wird die Notiz per sprintf aus dem
                 // Text bei 0x5b188c überschrieben (in der Exe-Datei leer, zur Laufzeit vermutet leer).
-                Scan s(line);
+                data::Scanner s(line);
                 char ch = 0;
                 int32_t id = 0;
                 std::string note;
-                s.ws();
+                s.space();
                 s.chr(ch);
-                s.integer(id);
-                s.str(note);
+                s.i32(id);
+                s.word(note);
                 if (s.fields() != 3 || id != cur->id) {
                     // ORIGINAL: eine unpassende A-Zeile löscht die Notiz.
                     cur->note.clear();
@@ -430,6 +321,16 @@ NavFile parse_nav_file(std::string_view text, Diagnostics& diag) {
                 std::to_string(file.footer.fconnections) + ", gelesen " + std::to_string(file.count_nodes()) + "/" +
                 std::to_string(file.count_links()) + "/" + std::to_string(file.count_objects()));
     }
+    if (file.nodes.empty()) return Error{"Wegnetz ohne lesbare N-Zeile"};
+    return file;
+}
+
+Result<NavFile> load_nav_file(const files::FileSystem& fs, std::string_view mission, Diagnostics* diag) {
+    const std::string path = "missions/" + std::string(mission) + "/bstarnetwork.txt";
+    const auto text = fs.read_text(path);
+    if (!text) return Error{path + " fehlt"};
+    auto file = parse_nav_file(*text, diag);
+    if (!file) return Error{path + ": " + file.error()};
     return file;
 }
 

@@ -1,8 +1,8 @@
 #include "game/units/attr_table.h"
 
 #include "core/text.h"
+#include "data/scan.h"
 
-#include <cstdlib>
 #include <string>
 
 namespace restta::game::units {
@@ -26,94 +26,11 @@ constexpr Kind kind_of(int field) {
     return Kind::Int;                                     // Type .. NumHarnessClips, Class, Flags, Verweise
 }
 
-constexpr bool is_digit(int c) { return c >= '0' && c <= '9'; }
-
-bool valid_type(int32_t id) { return id >= 0 && id < kTypeCount; }
-
 void note(Diagnostics* diag, int line, std::string text) {
     if (diag) diag->push_back(Diagnostic{line, "st_db_attr", std::move(text)});
 }
 
 }  // namespace
-
-namespace detail {
-
-void CrtScanner::skip_space() {
-    while (pos_ < text_.size() && text::is_space(text_[pos_])) ++pos_;
-}
-
-bool CrtScanner::at_end() {
-    skip_space();
-    return pos_ >= text_.size();
-}
-
-CrtScanner::Got CrtScanner::scan_int(uint32_t& out) {
-    skip_space();
-    if (peek() < 0) return Got::End;
-    bool negative = false;
-    if (peek() == '-' || peek() == '+') {
-        negative = peek() == '-';
-        ++pos_;
-    }
-    uint32_t v = 0;
-    int digits = 0;
-    while (is_digit(peek())) {
-        // ORIGINAL: keine Überlaufprüfung, Rechnung in 32 Bit (crt_input_54fe69).
-        v = v * 10u + static_cast<uint32_t>(peek() - '0');
-        ++pos_;
-        ++digits;
-    }
-    if (digits == 0) return peek() < 0 ? Got::End : Got::Mismatch;
-    out = negative ? 0u - v : v;
-    return Got::Value;
-}
-
-CrtScanner::Got CrtScanner::scan_float(float& out) {
-    skip_space();
-    if (peek() < 0) return Got::End;
-    std::string buf;
-    if (peek() == '-' || peek() == '+') {
-        buf.push_back(static_cast<char>(peek()));
-        ++pos_;
-    }
-    int digits = 0;
-    while (is_digit(peek())) {
-        buf.push_back(static_cast<char>(peek()));
-        ++pos_;
-        ++digits;
-    }
-    if (peek() == '.') {  // Dezimalpunkt der C-Lokale (0x5ad9f0)
-        buf.push_back('.');
-        ++pos_;
-        while (is_digit(peek())) {
-            buf.push_back(static_cast<char>(peek()));
-            ++pos_;
-            ++digits;
-        }
-    }
-    if (digits == 0) return peek() < 0 ? Got::End : Got::Mismatch;
-    if (peek() == 'e' || peek() == 'E') {
-        // Das 'e' wird auch ohne folgende Ziffern verbraucht; ohne Ziffern zählt nur die Mantisse.
-        std::string exp = "e";
-        ++pos_;
-        if (peek() == '-' || peek() == '+') {
-            exp.push_back(static_cast<char>(peek()));
-            ++pos_;
-        }
-        int exp_digits = 0;
-        while (is_digit(peek())) {
-            exp.push_back(static_cast<char>(peek()));
-            ++pos_;
-            ++exp_digits;
-        }
-        if (exp_digits > 0) buf += exp;
-    }
-    // strtof rundet direkt auf float wie die float-Zuweisung des Originals; das Programm setzt kein Gebietsschema.
-    out = std::strtof(buf.c_str(), nullptr);
-    return Got::Value;
-}
-
-}  // namespace detail
 
 const AttrRecord& AttrTable::operator[](TypeId id) const {
     static const AttrRecord kEmpty;
@@ -158,19 +75,16 @@ Result<AttrTable> parse_db_attr(std::string_view text, Diagnostics* diag) {
 
         uint32_t iv[kAttrMaxFields] = {};
         float fv[kAttrMaxFields] = {};
-        detail::CrtScanner sc(line);
-        int got = 0;
-        bool input_end = false;
-        for (int f = 0; f < kAttrMaxFields; ++f) {
-            const auto r = kind_of(f) == Kind::Int ? sc.scan_int(iv[f]) : sc.scan_float(fv[f]);
-            if (r == detail::CrtScanner::Got::Value) {
-                ++got;
-                continue;
+        data::Scanner sc(line);
+        for (int f = 0; f < kAttrMaxFields && !sc.failed(); ++f) {
+            if (kind_of(f) == Kind::Int) {
+                sc.u32_wrap(iv[f]);
+            } else {
+                sc.f32(fv[f]);
             }
-            input_end = r == detail::CrtScanner::Got::End;
-            break;
         }
-        if (got == 0 && input_end) {
+        const int got = sc.fields();
+        if (sc.result() == -1) {
             // ORIGINAL: Zeile nur aus Leerraum (etwa "\r" einer Leerzeile mit CRLF): sscanf liefert -1, der Vergleich
             // mit 0x1d ist vorzeichenlos (jc), die Zeile gilt als gelesen. Kennung und Werte bleiben die der Vorzeile,
             // es ändert sich nichts. Das Lesen geht weiter.

@@ -167,32 +167,6 @@ TEST("game: st_db_attr ohne Datensatz ist ein Fehler") {
     CHECK(!parse_db_attr("\n" + row(1)).ok());  // erste Zeile leer: sofort Ende
 }
 
-TEST("game: CrtScanner liest wie %d und %f") {
-    detail::CrtScanner a("3.5  -.5e1 1e +7 1e-1x");
-    uint32_t i = 0;
-    float f = 0;
-    CHECK(a.scan_int(i) == detail::CrtScanner::Got::Value);
-    CHECK_EQ(i, 3u);
-    CHECK(a.scan_float(f) == detail::CrtScanner::Got::Value);  // ".5" nach der 3
-    CHECK_EQ(f, 0.5f);
-    CHECK(a.scan_float(f) == detail::CrtScanner::Got::Value);
-    CHECK_EQ(f, -5.0f);
-    CHECK(a.scan_float(f) == detail::CrtScanner::Got::Value);  // "1e": 'e' verbraucht, Wert 1
-    CHECK_EQ(f, 1.0f);
-    CHECK(a.scan_int(i) == detail::CrtScanner::Got::Value);
-    CHECK_EQ(i, 7u);
-    CHECK(a.scan_float(f) == detail::CrtScanner::Got::Value);
-    CHECK_NEAR(f, 0.1, 1e-7);
-    CHECK(a.scan_int(i) == detail::CrtScanner::Got::Mismatch);  // 'x'
-    detail::CrtScanner b("  \r\n");
-    CHECK(b.scan_int(i) == detail::CrtScanner::Got::End);
-    CHECK(b.at_end());
-    detail::CrtScanner c("-");
-    CHECK(c.scan_int(i) == detail::CrtScanner::Got::End);
-    detail::CrtScanner e(".x");
-    CHECK(e.scan_float(f) == detail::CrtScanner::Got::Mismatch);
-}
-
 // ---------------------------------------------------------------- mit Spieldateien (RESTTA_DATA)
 
 TEST("game: st_db_attr der Installation") {

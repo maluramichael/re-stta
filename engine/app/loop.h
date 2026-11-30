@@ -1,20 +1,30 @@
 // Hauptschleife: ein Tick in der Reihenfolge von game_frame 0x402240 (docs/engine/start-schleife.md 3.4), feste
-// Taktung 30 Hz (Entscheidung docs/engine/architektur.md, Abschnitt Zeit). Subsysteme hängen sich über Phasen ein,
-// die Schleife selbst kennt keinen Spielcode.
+// Logik-Taktung 30 Hz, gezeichnet wird so oft wie der Bildschirm mit Zwischenbildern (Entscheidungen
+// docs/engine/architektur.md 4 und 13.2). Subsysteme hängen sich über Phasen und Zeichner ein, die Schleife selbst
+// kennt keinen Spielcode.
 //
-// Ablauf je Tick (Original-Schritt in Klammern), nach jedem Schritt mit (F) kernel.flush() und Abbruch bei Ende:
-//   1 FrameClock.begin_tick(logische Zeit) (1 frame_stats_update)
-//   2 MsTimers.update                      (2, 3 time_update, timers_ms_update)  (F)
-//   3 Phase::Input                         (4 input_poll)                         (F)
-//   4 FrameTimers.update                   (5 timers_update)                      (F)
-//   5 Phase::WorldA .. WorldE, nur ohne Pause der Welt   (6 Objektphasen a..e)    je (F)
-//   6 FrameClock.commit_scale, nur ohne Pause            (7 set_time_scale)
-// Nach den fälligen Ticks einmal: Phase::Render (9 views_render) (F), dann Window::swap.
+// Ablauf je Durchlauf:
+//   Window::pump, poll_event -> Event-Sink (die Eingabe sammelt bis zum nächsten Tick)
+//   je fälligem Tick (FixedClock, höchstens max_catch_up, Rest verworfen), nach jedem Schritt mit (F) kernel.flush()
+//   und Abbruch bei Ende:
+//     1 Spiel-Uhr FrameClock.begin_tick(logische Zeit) (1 frame_stats_update)
+//     2 MsTimers.update                      (2, 3 time_update, timers_ms_update)  (F)
+//     3 Phase::Input                         (4 input_poll)                         (F)
+//     4 FrameTimers.update                   (5 timers_update)                      (F)
+//     5 Phase::WorldA .. WorldE, nur ohne Pause der Welt   (6 Objektphasen a..e)    je (F)
+//     6 FrameClock.commit_scale, nur ohne Pause            (7 set_time_scale)
+//   einmal je Durchlauf, auch ohne fälligen Tick: Zeichner mit DrawTime (alpha = FixedClock::alpha), in
+//   Reihenfolge des Einhängens (9 views_render) (F), dann Window::swap. Die Mess-Uhr zählt die Bilder.
+//
+// Zwischenbilder: Wer Sichtbares bewegt, hält es als restta::Interpolated<T> (core/interp.h) und speichert es im Tick
+// mit store(tick, wert); Zeichner lesen es mit at(draw_time). Ticknummer: ticks() nach dem laufenden Tick, also
+// 1 im ersten Tick; DrawTime::tick ist die Nummer des zuletzt ausgeführten Ticks.
 //
 // Umsetzung: Welle 3 (Paket w3-loop). Öffentliche Schnittstelle eingefroren, private Teile frei.
 #pragma once
 
 #include "core/frame_clock.h"
+#include "core/interp.h"
 #include "core/tasks.h"
 #include "core/timers.h"
 #include "platform/platform.h"
@@ -25,16 +35,20 @@
 
 namespace restta::app {
 
-enum class Phase : uint8_t { Input, WorldA, WorldB, WorldC, WorldD, WorldE, Render };
-inline constexpr int kPhaseCount = 7;
+// Phasen eines Ticks. Gezeichnet wird nicht in einer Phase, sondern über add_draw.
+enum class Phase : uint8_t { Input, WorldA, WorldB, WorldC, WorldD, WorldE };
+inline constexpr int kPhaseCount = 6;
 
 using PhaseFn = std::function<void(const FrameTime&)>;
+using DrawFn = std::function<void(const DrawTime&)>;
 
 struct LoopConfig {
-    double tick_hz = 30.0;  // Entscheidung, nicht Beleg (architektur.md)
+    double tick_hz = 30.0;  // Entscheidung, nicht Beleg (architektur.md 4)
     int max_catch_up = 5;   // höchstens so viele Ticks je Durchlauf nachholen, Rest verwerfen
-    bool vsync = false;
-    int max_ticks = 0;      // > 0: nach so vielen Ticks beenden (Tests, --frames)
+    bool vsync = true;      // Bildrate des Bildschirms (13.2); ohne vsync bremst max_fps
+    int max_fps = 250;      // > 0: höchstens so viele Bilder je Sekunde (schläft bis zum nächsten Bild), 0 = frei
+    int max_ticks = 0;      // > 0: nach so vielen Ticks beenden (Tests)
+    int max_frames = 0;     // > 0: nach so vielen gezeichneten Bildern beenden (restta --frames N)
 };
 
 class MainLoop {
@@ -46,7 +60,10 @@ public:
     // Mehrere Einhänger je Phase erlaubt, Aufruf in Reihenfolge des Einhängens. Rückgabe: Griff (> 0) zum Abmelden;
     // Front-End- und Einsatz-Task melden ihre Einhänger beim Beenden ab (architektur.md Abschnitt 3).
     uint32_t add_phase(Phase phase, PhaseFn fn);
-    // Abmelden ist auch aus einem laufenden Einhänger heraus erlaubt; wirkt spätestens ab dem nächsten Aufruf der Phase.
+    // Zeichner (Welt, Effekte, HUD und Oberfläche, Blende) in dieser Reihenfolge einhängen. Griff wie add_phase.
+    uint32_t add_draw(DrawFn fn);
+    // Abmelden (Phase oder Zeichner) ist auch aus einem laufenden Einhänger heraus erlaubt; wirkt spätestens ab dem
+    // nächsten Aufruf.
     void remove_phase(uint32_t handle);
     // Plattform-Ereignisse gehen vor Schritt 1 an diesen Empfänger (die Eingabe sammelt sie für den nächsten Tick).
     void set_event_sink(std::function<void(const platform::Event&)> sink);
@@ -56,17 +73,17 @@ public:
     void request_quit();                 // quit_request 0x533f60
     bool quit_requested() const;
 
-    // Läuft bis request_quit, Fenster zu oder max_ticks. Rückgabe: Exit-Code.
+    // Läuft bis request_quit, Fenster zu, max_ticks oder max_frames. Rückgabe: Exit-Code.
     int run(const LoopConfig& config);
-    // Kleiner Frame beim Laden (frame_step_402410): Uhr, Phase::Render, swap, flush. Keine Eingabe, keine Zeitgeber,
-    // keine Welt. false, wenn beendet werden soll.
+    // Kleiner Frame beim Laden (frame_step_402410): Zeichner mit alpha 1, swap, flush. Keine Eingabe, keine
+    // Zeitgeber, keine Welt. false, wenn beendet werden soll.
     bool loading_frame();
     // frame_stats_warmup 0x533f50: Historie der Uhr auffüllen und den Tick-Plan auf jetzt setzen, damit nach dem
     // Laden nicht max_catch_up Ticks nachgeholt werden.
     void settle_clock();
 
-    uint64_t ticks() const;
-    uint64_t frames() const;
+    uint64_t ticks() const;   // ausgeführte Ticks
+    uint64_t frames() const;  // gezeichnete Bilder
 
 private:
     struct Impl;

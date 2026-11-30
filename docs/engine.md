@@ -184,9 +184,45 @@ Einzelheiten und Belege stehen in den Berichten der Pakete und in den Kommentare
 - Linux: SDL2 fehlt in WSL, darum sind `restta`, `restta_gl`, `sdl2.cpp` und die Werkzeuge unter Linux nicht gebaut; `gl_*.cpp` hat g++ noch nicht gesehen (`sdl2.cpp` nur per `-fsyntax-only`). macOS nicht gebaut.
 - XP-Testrechner: `restta_gltest` (Rückpuffer ohne Fokus, Nebel-Attribut, ZBIAS bei 24 Bit Tiefe), `restta_platformtest`, Messung des Mischers (Ziel unter 5 % CPU).
 - Von Hand: `restta_platformtest` ohne `--background` (Deltas am Bildrand), `--capture`, Vollbild mit `Captured`.
-- Nahtstellen für Welle 3: drei Nachbauten der CRT-Leseregeln (`data/scan.h`, `game::units::detail::CrtScanner` in `attr_table.h`, die kleinen `sscanf`-Leser in `nav_file.cpp` und `formation_file.cpp`) auf `data/scan.h` zusammenführen; zwei `FourCC` (`data`, `video`) zu einem in `core`; AVI `coefs[32][2]` gegen `audio::adpcm::Coef` (Umwandlung in `movie.h`) und ein `fmt`-Leser für einzelne Blöcke in `audio/wav.h`; `nav`/`ai`-Parser liefern Wert plus `Diagnostics` statt `Result<T>` (Abschnitt 9, Entscheidung offen); `TypeId`/`kTypeCount` aus `attr_table.h` nach `unit_types.h`, sobald der Typkatalog kommt; `main.cpp` loggt `MouseDelta` im Debug-Log noch nicht (`w3-loop`).
+- Nahtstellen für Welle 3: erledigt in der Vorbereitung (Abschnitt unten) bis auf AVI `coefs[32][2]` gegen `audio::adpcm::Coef` und einen `fmt`-Leser für einzelne Blöcke in `audio/wav.h` (gehört zum Filmspieler, Meilenstein 7) und `MouseDelta` im Debug-Log (Auftrag `w3-loop`).
 - Offene Fragen der Pakete: gesperrter Elter verpasst `ChildEnded` (originalgetreu, `w3-flow` prüfen), sofortiger Zeitabzug bei im Rückruf angelegten ms-Zeitgebern, `settle` je Uhr; `kZBiasUnits` ist eine Annahme; Faktor `k` der Sortierung (renderer.md 7 Frage 6); Zusatzwert `0x100bc2f8` als 0 angenommen; Bedeutung von `unknown_14` bis `unknown_19`; Annahmen für Dämpfung, Panorama, Doppler und Kanalraub bis zur Messung T12; Zeichenquelle Layout oder System (eingabe.md Frage 6); Wirkung des doppelten Tangens (Bildvergleich W6).
-- Build-Ordner: Die Pakete bauten in `build-w2-<paket>` statt `build/<paket>` (Auftrag gegen `welle2.json`). Alle sind gelöscht; für Welle 3 eine Form festlegen.
+- Build-Ordner: Die Pakete bauten in `build-w2-<paket>` statt `build/<paket>` (Auftrag gegen `welle2.json`). Alle sind gelöscht; für Welle 3 festgelegt: `build/<paket>` (architektur.md 11).
+
+## Vorbereitung Welle 3 (30.11.)
+
+Architektur-Schritt vor 14 parallelen Paketen: Nahtstellen aus Welle 2 geschlossen, Entscheidungen (architektur.md 13) eingearbeitet, Aufträge geschrieben (`work/welle3.json` im Haupt-Checkout, nicht im Repo).
+
+### Nahtstellen (Verhalten unverändert)
+
+| Nahtstelle | Lösung |
+|---|---|
+| drei Nachbauten der CRT-Leseregeln | `data::Scanner` in `data/scan.h` (ein `sscanf`-Aufruf Schritt für Schritt: `space`, `literal`, `chr`, `i32`, `u32_wrap`, `f32`, `word`, `quoted`; `fields()`, `result()` mit -1 wie `sscanf`, `input_end()`), dazu `scan_char` und `at_end`. `game::units::detail::CrtScanner` und die Klassen `Scan` in `nav_file.cpp` und `formation_file.cpp` entfallen. `data/scan.cpp` gehört jetzt zur Grundlage jedes Builds (`_restta_base` in `engine/CMakeLists.txt`). |
+| zwei `FourCC` | `core/fourcc.h` (`FourCC`, `fourcc`, `fourcc_at`, `fourcc_is`, `fourcc_text`); `data/pow.h` und `video/avi.h` nutzen ihn. Fehlertexte des POW-Lesers zeigen nicht druckbare Bytes jetzt als `.` statt `?`. |
+| `nav`/`ai`-Parser ohne `Result<T>` | `Result<NavFile> parse_nav_file(text, Diagnostics*)` (Fehler ohne lesbare N-Zeile), `load_nav_file(fs, mission, Diagnostics*)`; `Result<FormationFile> parse_formation_file(text, Diagnostics*)` (Fehler ohne Abschnitt), `load_formation_file(fs, Diagnostics*)`. Signaturregel für alle Parser in architektur.md 9. |
+| `TypeId`/`kTypeCount` in `attr_table.h` | `game/units/unit_types.h` (`TypeId`, `kNoType`, `kTypeCount` aus `game_data::kUnitTypeCount`, `valid_type`). |
+| Build-Ordner | `build/<paket>`, Linux `build/<paket>-linux`, Integration `build/` und `build/linux` (architektur.md 11). |
+
+Beleg "Verhalten unverändert" für den Zahlenleser: Einmaliger Differenzlauf vor dem Umbau über alle Zahlen mit Dezimalpunkt in `st_db_attr.txt`, `st_promote.txt`, `ST_WeaponMods.txt`, `formations.txt` und den 25 `bstarnetwork.txt` (205122 Zahlen): `data::scan_float` (Rundung des Originals) gleich `strtof` (alter Weg in `CrtScanner`) und gleich `text::parse_float` (alter Weg in `nav`/`ai`), 0 Abweichungen, keine Zahl mit Exponent, kein Nullbyte. Gleitkommafelder ohne Punkt mit mehr als 7 Ziffern gibt es in diesen Dateien nicht; die 471 langen Ganzzahlen stehen in `%d`-Feldern, die alle drei Wege gleich modulo 2^32 lesen. Die Randfälle, in denen die Wege verschieden waren ("1e" ohne Exponentziffern, Nullbyte als Ende, Rundung bei mehr als 8 Stellen), folgen jetzt überall der CRT des Originals. Neuer Differenztest `data: Scanner gegen sscanf (msvcrt.dll)`: 100000 Zufallszeilen mit dem N-Format der Wegnetz-Datei und einem Format mit Wort und Literal, Rückgabewert (auch -1) und Werte gleich (Gleitkomma auf ein Bit, weil msvcrt.dll in wenigen Fällen anders rundet als das Original).
+
+### Neue gemeinsame Header (architektur.md 7)
+
+- `core/interp.h`: `DrawTime`, `Interpolated<T>` (`store(tick, wert)`, `at(draw_time)`, `reset`), `interpolate`, `interpolate_angle` für Zwischenbilder (Entscheidung 13.2); Test `tests/core/test_interp.cpp`.
+- `app/loop.h` geändert (Umsetzung `w3-loop`): `Phase` nur noch mit Tick-Phasen, `add_draw(DrawFn)` mit `DrawTime`, `LoopConfig` mit `vsync = true`, `max_fps = 250`, `max_ticks`, `max_frames` (`restta --frames N` zählt Bilder).
+- `tests/exe_image.h`: `test::ExeImage` für Datentests der Exe-Tabellen (Entscheidung 13.1, architektur.md 15); prüft den PE-Zeitstempel der Nvidia-Exe `0x3bdd24e3`. Test `tests/core/test_exe_image.cpp` liest den ersten Namen des Typkatalogs `0x58e9f0` und die Höchstzahl 57 für Rang 0 bei `0x56cfd8`.
+
+### Architektur
+
+`docs/engine/architektur.md` nachgeführt: Abschnitte 3 und 4 (Zwischenbilder, Bildrate, Zählung), 2 und 6 (`restta.ini`, Videos), 7 (Header), 9 (Parser-Signatur, Zahlenleser, Originalfehler, Videos überspringen), 10, 11 (Build-Ordner, Prüfung der Filter), 13 (wo jede Entscheidung eingearbeitet ist), 14 (Welle 3 mit Dateien, Sperren aufgehoben), neu 15 (Tabellen aus der Exe) und 16 (Korrekturen an den Spezifikationen aus den Befunden von Welle 2; gilt vor dem Text der Spezifikationen, die selbst unverändert bleiben).
+
+### Aufträge Welle 3
+
+14 Pakete (`w3-loop`, `w3-flow`, `w3-text`, `w3-plt`, `w3-config`, `w3-b2d`, `w3-tex`, `w3-sound`, `w3-terrain`, `w3-renderer`, `w3-ui`, `w3-belegung`, `w3-soldat`, `w3-navnetz`), Dateien überschneidungsfrei (Liste in architektur.md 14). Neu gegenüber dem Plan: `w3-soldat` legt die Exe-Tabellen Tragfähigkeit, Aufrüstungen, Stufen und Ränge an, `w3-terrain` die Klassentabelle der Kartenobjekte; jedes Paket prüft auch den Linux-Kern in WSL. Alle 14 `RESTTA_ONLY`-Ausdrücke wurden mit den vorhandenen Dateien trocken gebaut (`restta_tests`, bei `w3-loop` auch `restta`): 14 von 14 ohne Warnung, Tests grün.
+
+### Prüfung (Build-Rechner, 30.11.)
+
+- Windows: voller Build ohne `RESTTA_ONLY` in `build/` mit `--clean-first` (`restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`): 0 Warnungen (`/W4`), 0 Fehler. `restta_tests` ohne `RESTTA_DATA`: 318 ok, 0 Fehler, 27 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 345 ok, 0 Fehler, 0 übersprungen.
+- `restta.exe --frames 60 --background --data D:/Games/stta/restta` aus `build/Release`: Exit 0. `restta_gltest --frames 60 --background` und `restta_platformtest --frames 30 --background`: Exit 0. `tools/check_xp.py` für alle vier Exes: XP ok.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`); `restta_tests` ohne Daten 310 ok, 25 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 335 ok, 0 Fehler (die 10 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken).
 
 ## Stand
 
@@ -195,3 +231,4 @@ Einzelheiten und Belege stehen in den Berichten der Pakete und in den Kommentare
 - 30.11.: Grundlage (Abschnitt oben): Kern, Plattformschicht mit Eingabe, Ton und Vollbild, SDL2-Backend, Testrahmen `restta_tests`, Linux-Build von Kern und Tests in WSL.
 - 30.11.: Spezifikationen der neun Subsysteme (`docs/engine/*.md`), Architektur und Wellenplan (`docs/engine/architektur.md`), gemeinsame Schnittstellen-Header, CMake je Modulordner. Geprüft: Build ohne Warnung, `restta_tests` 31 ok mit `RESTTA_DATA` (26 ok, 5 übersprungen ohne), `check_xp.py` XP ok für `restta.exe` und `restta_tests.exe`, `restta.exe --frames 20 --background` Exit 0. Nächster Schritt: Welle 2. Offen: Methodik-Dokument `docs/methodik.md` (Wunsch, Meilenstein 9, Paket `w4-methodik`).
 - 30.11.: Welle 2 integriert: alle 16 Pakete fertig (Abschnitt Welle 2). Voller Build ohne Warnung, `restta_tests` 336 ok mit `RESTTA_DATA` (312 ok, 24 übersprungen ohne), Linux 327 ok, `check_xp.py` XP ok, `restta.exe --frames 60 --background` Exit 0. Nächster Schritt: Architektur-Schritt für Welle 3 (Befunde eintragen, Nahtstellen festlegen).
+- 30.11.: Vorbereitung Welle 3 (Abschnitt oben): Nahtstellen geschlossen, Entscheidungen eingearbeitet, Aufträge `work/welle3.json`. Nächster Schritt: Welle 3.

@@ -11,6 +11,14 @@ using namespace restta::ai;
 
 namespace {
 
+// parse_formation_file muss gelingen; Diagnosen gehen nach diag.
+FormationFile parse_ok(std::string_view text, Diagnostics& diag) {
+    auto r = parse_formation_file(text, &diag);
+    REQUIRE(r.ok());
+    return r.take();
+}
+
+
 bool has_code(const Diagnostics& diag, const std::string& code, int line = -1) {
     for (const Diagnostic& d : diag) {
         if (d.code == code && (line < 0 || d.line == line)) return true;
@@ -38,7 +46,7 @@ TEST("ai: Formationen mit Indizes aus den Klammern") {
         "Offset[ 0] = ( 1, 2, 3)\r\n"
         "Orientation[ 0] = ( 0, 0, 1)\r\n";
     Diagnostics diag;
-    const FormationFile f = parse_formation_file(text, diag);
+    const FormationFile f = parse_ok(text, diag);
     CHECK(diag.empty());
     REQUIRE(f.formations.size() == 2u);
     const Formation& a = f.formations[0];
@@ -73,7 +81,7 @@ TEST("ai: Formationen erben Puffer und Count des vorigen Abschnitts") {
         "[ B ]\n"
         "Offset[ 1] = ( 5, 5, 5)\n";
     Diagnostics diag;
-    const FormationFile f = parse_formation_file(text, diag);
+    const FormationFile f = parse_ok(text, diag);
     CHECK(diag.empty());
     REQUIRE(f.formations.size() == 2u);
     const Formation& b = f.formations[1];
@@ -90,7 +98,7 @@ TEST("ai: Formationen erben Puffer und Count des vorigen Abschnitts") {
 TEST("ai: Abschnittsname wie sscanf %s") {
     // ORIGINAL: " [ %s ] " liest bis zum Leerraum, die schließende Klammer gehört ohne Leerzeichen zum Namen.
     Diagnostics diag;
-    const FormationFile f = parse_formation_file("[Dicht]\nCount = 0\n  [  Weit   ]  \n", diag);
+    const FormationFile f = parse_ok("[Dicht]\nCount = 0\n  [  Weit   ]  \n", diag);
     REQUIRE(f.formations.size() == 2u);
     CHECK_EQ(f.formations[0].name, std::string("Dicht]"));
     CHECK_EQ(f.formations[1].name, std::string("Weit"));
@@ -111,7 +119,7 @@ TEST("ai: Formationen, Fehlerzeilen ergeben Diagnosen") {
                              "[ C ]\n"                          // 10
                              + long_line + "\n";                // 11 gekürzt, Count 1
     Diagnostics diag;
-    const FormationFile f = parse_formation_file(text, diag);
+    const FormationFile f = parse_ok(text, diag);
     CHECK(has_code(diag, "formation.orphan", 1));
     CHECK(has_code(diag, "formation.index", 3));
     CHECK(has_code(diag, "formation.index", 4));
@@ -157,7 +165,7 @@ TEST("ai: formations.txt der Installation") {
     const auto text = fs.read_text("formations.txt");
     REQUIRE(text.has_value());
     Diagnostics diag;
-    const FormationFile f = parse_formation_file(*text, diag);
+    const FormationFile f = parse_ok(*text, diag);
     CHECK(diag.empty());
     const char* const names[] = {"Launch_V",      "TPL_ArrowHead", "TPL_SingleFile", "TPL_ExtendedLine", "TPL_Spearhead",
                                  "TPL_TwinFile",  "TPL_Circle",    "TPL_SemiCircle", "TPL_Scatter"};
@@ -179,4 +187,15 @@ TEST("ai: formations.txt der Installation") {
         CHECK(near3(p.slots[0].offset, {0, 0, 0}));
         for (const FormationSlot& s : p.slots) CHECK(near_equal(dot(s.orientation, s.orientation), 1.0f, 1e-4f));
     }
+}
+
+TEST("ai: Formationen ohne Abschnitt sind ein Fehler, load_formation_file") {
+    CHECK(!parse_formation_file("").ok());
+    CHECK(!parse_formation_file("Count = 3\n").ok());
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    files::FileSystem fs(dir);
+    const auto f = load_formation_file(fs);
+    REQUIRE(f.ok());
+    CHECK_EQ(f->formations.size(), size_t{9});
 }

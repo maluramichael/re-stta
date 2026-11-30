@@ -41,12 +41,6 @@ std::string hex(uint64_t v) {
     return "0x" + s;
 }
 
-std::string tag_text(const FourCC& t) {
-    std::string s;
-    for (char c : t) s += (c >= 0x20 && c < 0x7f) ? c : '?';
-    return s;
-}
-
 FourCC read_tag(BinaryReader& r) {
     FourCC t{};
     for (char& c : t) c = static_cast<char>(r.u8());
@@ -94,7 +88,7 @@ Result<PowFile> PowFile::parse(std::vector<uint8_t> file) {
         r.skip(8);  // +0x18, +0x1c: im Speicher Listenzeiger
         if (!r.ok()) return Error{"POW: Blockkopf " + std::to_string(b) + " nicht lesbar"};
 
-        const std::string where = "POW: Block " + std::to_string(b) + " (" + tag_text(block.tag) + ")";
+        const std::string where = "POW: Block " + std::to_string(b) + " (" + fourcc_text(block.tag) + ")";
         if (block.offset != r.pos())
             return Error{where + ": Position +0x14 " + hex(block.offset) + " statt " + hex(r.pos())};
         if (!range_ok(block.offset, block.size, n))
@@ -115,7 +109,7 @@ Result<PowFile> PowFile::parse(std::vector<uint8_t> file) {
             r.skip(8);                // +0x10, +0x14: im Speicher Verkettung und Datenpuffer
             if (!r.ok()) return Error{where + ": Eintragskopf " + std::to_string(e) + " nicht lesbar"};
 
-            const std::string ewhere = where + ", Eintrag " + std::to_string(e) + " (" + tag_text(entry.tag) + ")";
+            const std::string ewhere = where + ", Eintrag " + std::to_string(e) + " (" + fourcc_text(entry.tag) + ")";
             if (!range_ok(entry.offset, entry.size, n))
                 return Error{ewhere + ": Daten " + hex(entry.size) + " Byte ab " + hex(entry.offset) +
                              " reichen hinter das Dateiende " + hex(n)};

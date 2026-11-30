@@ -12,6 +12,7 @@
 // Umsetzung: Paket w2-pow (pow.cpp). Öffentliche Schnittstelle eingefroren, private Teile frei.
 #pragma once
 
+#include "core/fourcc.h"
 #include "core/result.h"
 
 #include <array>
@@ -28,10 +29,7 @@ inline constexpr size_t kPowHeaderSize = 0x130;
 inline constexpr size_t kPowBlockHeaderSize = 0x20;
 inline constexpr size_t kPowEntryHeaderSize = 0x18;
 
-using FourCC = std::array<char, 4>;
-constexpr bool fourcc_is(const FourCC& f, std::string_view s) {
-    return s.size() == 4 && f[0] == s[0] && f[1] == s[1] && f[2] == s[2] && f[3] == s[3];
-}
+// Kennungen: restta::FourCC und fourcc_is aus core/fourcc.h.
 
 struct PowEntry {
     FourCC tag{};

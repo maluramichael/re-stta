@@ -42,8 +42,59 @@ bool scan_quoted(std::string_view& in, std::string& out);
 // %s: Leerraum, dann alles bis zum nächsten Leerraum (mindestens ein Zeichen).
 bool scan_word(std::string_view& in, std::string& out);
 
+// %c: genau ein Zeichen, ohne Leerraum zu überspringen.
+bool scan_char(std::string_view& in, char& out);
+
+// Nur noch Leerraum (oder ein Nullbyte) übrig.
+bool at_end(std::string_view in);
+
 // Textmodus der CRT beim Lesen ("rt", "r"): "\r\n" wird "\n", ein einzelnes '\r' bleibt, 0x1a beendet die Datei.
 std::string text_mode(std::string_view raw);
+
+// Ein sscanf-Aufruf Schritt für Schritt: jede Methode ist ein Teil des Formats, in Reihenfolge des Formats gerufen.
+// Einziger Weg der Engine, Formate der Original-CRT nachzulesen (Entscheidung docs/engine/architektur.md 9); Parser
+// bauen keinen eigenen Zahlenleser.
+//
+//   " %c %d %d ( %f , %f ) "  ->  Scanner s(zeile); s.space().chr(c).i32(a).i32(b).space().literal('(').f32(x)
+//                                     .space().literal(',').f32(y).space().literal(')');  if (s.fields() == 5) ...
+//
+// - Nach dem ersten Fehlschlag tun alle weiteren Schritte nichts (sscanf hört dort auf).
+// - fields() zählt die gelungenen Zuweisungen; result() ist der Rückgabewert von sscanf: -1, wenn die Eingabe vor
+//   der ersten Zuweisung zu Ende war (crt_input_54fe69, error_return mit EOF), sonst fields().
+// - input_end(): der Fehlschlag geschah am Ende der Eingabe (nach Leerraum bzw. nach einem Vorzeichen oder Punkt
+//   ohne Ziffer kam nichts mehr), nicht an einem unpassenden Zeichen.
+class Scanner {
+public:
+    explicit Scanner(std::string_view in) : in_(in) {}
+
+    Scanner& space();                       // Leerraum im Format: beliebig viel Leerraum, auch keiner
+    Scanner& literal(char c);               // Zeichen im Format (ohne Leerraum davor)
+    Scanner& literal(std::string_view s);   // mehrere Zeichen im Format
+    Scanner& chr(char& out);                // %c
+    Scanner& i32(int32_t& out);             // %d (Überlauf modulo 2^32 wie scan_i32_wrap)
+    Scanner& u32_wrap(uint32_t& out);       // %d als Bitmuster (Flagspalten über int32)
+    Scanner& f32(float& out);               // %f (Rundung des Originals)
+    Scanner& word(std::string& out);        // %s
+    Scanner& quoted(std::string& out);      // "\"%[^\"]\""
+
+    int fields() const { return fields_; }
+    bool failed() const { return failed_; }
+    bool input_end() const { return input_end_; }
+    int result() const { return input_end_ && fields_ == 0 ? -1 : fields_; }
+    std::string_view rest() const { return in_; }   // noch nicht gelesener Text
+    bool at_end() const { return data::at_end(in_); }
+
+private:
+    // Fehlschlag merken. skip_chars: was die Umwandlung vor der ersten Ziffer verbraucht ("+" ein Vorzeichen,
+    // "." ein Punkt), danach entscheidet das Textende über input_end().
+    void fail(std::string_view skip_chars);
+    bool done(bool ok, std::string_view skip_chars);
+
+    std::string_view in_;
+    int fields_ = 0;
+    bool failed_ = false;
+    bool input_end_ = false;
+};
 
 namespace detail {
 
