@@ -276,3 +276,33 @@ Neu ist `RE_REDIRECT(zeiger, funktion, alter_wert, owner)` (`src/re/re.h`, `src/
 Der Scan-Treffer auf 0x559386+1 (0x5593a9) liegt mitten in einem PUSH, er ist kein Sprung. Wer `crt_terminate_55bc3c` per `STTA_RE_OFF` ausschaltet, muss `crt_terminate_handler_55bc7d` mit ausschalten.
 
 Geprüft: Build, `re_tests`, `check_hooks.py`, `work/check_retn.py`, Missionslauf mit 3898 JMP-Hooks, acht geprüften Fragmenten und 18 umgeleiteten Zeigern (Wegmarke 95 s, keine FEHLER), Gegenprobe mit den zehn Namen aus (dieselbe Szene). Grenze: Filter und Handler laufen nur bei einer Ausnahme, die x87-Hilfe nur bei einer Gleitkomma-Ausnahme. Für sie belegen Bytevergleich und die Prüfung der Zeiger beim Laden den Nachbau, nicht der Spieltest.
+
+## Welle 26: Wo läuft noch Originalcode? (30.11.2026, #3170, #3174)
+
+Nach Welle 25 hatte jede Funktion aus Ghidras Liste einen Nachbau. Offen war, ob trotzdem noch Bytes der Exe ausgeführt werden: über Code, den Ghidra keiner Funktion zugeordnet hat, über Tabellen in `.data`/`.rdata`, die mitten in Rümpfe zeigen, oder über Direktwerte im Nachbau. Vier Prüfungen:
+
+- `work/gaps.py`, `work/gaps2.py`: Code in `.text` außerhalb jedes Ghidra-Rumpfs (rund 3,6 KB, siehe unten).
+- `work/srcrefs.py`: jeder Direktwert im Nachbau (`src/re`, `.cpp` und `.h`), der auf `.text` zeigt und kein RE_HOOK-Eingang ist. Übrig bleiben nur Bytetabellen der Sprungtabellen-Ersatzketten (Lesen, kein Code), zwei Zahlen (`0x402000` in einem Deskriptor, `0x420000` als Größe) und `push 0x554380` (siehe unten).
+- `work/seh.py`: alle Scope-Tabellen der Exe (`push tabelle` vor `push 0x554460` = `_except_handler3`, genau fünf: 0x55ca30, 0x55cba8, 0x55cbc0, 0x55d038, 0x55e940), jeder Filter und Handler muss RE_HOOK-Eingang oder umgebogen sein. Ergebnis: 0 offen.
+- Die beiden Verteiler mit `jmp dword ptr [ebx]` (`__trandisp1`, `__trandisp2`, `crt_55a.cpp`) springen über die Tabellen 0x5ad770, 0x5ad780, 0x5ad7d0: alle Einträge 0x5ad790 bis 0x5ad7cc sind Hook-Eingänge oder seit Welle 25 umgebogen. `work/reach.py` (alle 4-Byte-Werte außerhalb `.text`) taugt nur als Grobsuche: auch auf Befehlsanfänge beschränkt bleiben 373 Zufallstreffer (ASCII, runde Zahlen wie 0x430000).
+
+Gefunden und behoben:
+
+| Stelle | Problem | Lösung |
+|---|---|---|
+| `crt_54.cpp`, Kerne von acos/asin (0x54e1dd, 0x54e3ad) | `push 0x55216e; ret` in den gemeinsamen Epilog, ein Stück von 0x54e3ad ohne Hook | Epilog (5 Befehle) in beiden Kernen als Kopie |
+| `crt_55a.cpp`, `crt_two_arg_error_handling_552070` | `push 0x552090; ret` mitten in den Rumpf von 0x552087 | gemeinsamer Körper 0x552090 bis 0x5520c2 als Kopie |
+| Scope-Tabelle 0x55ca30, Filter 0x55ca34 | zeigte auf 0x54ec11 im Rumpf von `crt_entry_54eb3a` | `crt_entry_filter_54ec11` (`crt_w25.cpp`), Zeiger umgebogen |
+| Scope-Tabelle 0x55e940, Handler 0x55e948 | zeigte auf 0x55bc8d (`jmp abort`) im Rumpf von 0x55bc7d | `crt_terminate_finally_55bc8d`, Zeiger umgebogen |
+
+`push 0x554380` in `crt_rest_2.cpp` (globales Abwickeln) ist der TargetIp-Parameter von `RtlUnwind`. Auf x86 wird er nicht benutzt: In Wine (`dlls/ntdll/signal_i386.c`, `__regs_RtlUnwind`) kommt `targetIp` im Rumpf nicht vor, die Funktion endet mit `NtContinue` auf dem beim Aufruf eingefangenen Kontext, also hinter dem `call` im Nachbau.
+
+Die Code-Lücken außerhalb der Ghidra-Rümpfe:
+
+- Spielcode 0x420c6e bis 0x420ce5: Ziele der Sprungtabelle 0x4212bc in `unit_anim_event_cb_420a00`. Der Nachbau hat sie schon (Label `L_420c6e`, `text_42.cpp`).
+- Spielcode 0x444971 bis 0x444a50: die letzten vier Einträge der dritten Liste in `fn_444590`. Ghidras Rumpf endet bei 0x444970, der Nachbau (`text_44.cpp`) enthält sie.
+- 0x54ec52 (`pop ecx; pop ecx; ret`) und 0x54ec78 (`ret`): Reste hinter dem nicht zurückkehrenden `_exit` in 0x54ec30 und 0x54ec55.
+- 0x554458 (`VC20XC00`) und ab 0x55996c: Daten.
+- Toter CRT-Code ohne jeden Verweis (rel32 aus ganz `.text` per `work/relrefs.py`, Datenzeiger per `work/reach.py`, Nachbau per `work/srcrefs.py`): 0x54e1d4, 0x54e290, 0x54e3a4, 0x551f93, 0x551fab bis 0x551fdc, 0x552063, 0x5520d0, 0x552115, 0x5521a5, 0x5524b0 bis 0x552cb5 (FDIV-/FPREM-Hilfen mit Tabelle 0x5adc5e), 0x552f6e bis 0x55323a, 0x554412, 0x55bb6c. Sie werden als eigene Funktionen angelegt und nachgebaut (folgt).
+
+Neu ist der Prüfmodus `STTA_RE_POISON=<datei>` (`tools/run.ps1 -Poison work/bodies.txt`): Nach dem Setzen der Hooks füllt `re::poison_bodies` (`src/re/hook.cpp`) jeden Rumpf einer ersetzten Funktion mit 0xCC, außer dem JMP am Eingang. Führt das Spiel danach noch Originalcode aus, hält es an genau dieser Adresse an. Die Bytetabellen, die der Nachbau liest, liegen alle außerhalb der Rümpfe (geprüft). Missionslauf damit: 3946 Bereiche, 1 341 292 Byte vergiftet, Trainingseinsatz bei 95 s erreicht wie ohne. Grenze: Das belegt nur die Wege, die der Lauf nimmt; Ausnahme- und Fehlerpfade belegen die statischen Prüfungen oben.

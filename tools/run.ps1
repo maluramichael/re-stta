@@ -12,6 +12,7 @@ param(
     [switch] $Close,                 # am Ende WM_CLOSE schicken und auf sauberes Ende warten statt hart beenden
     [switch] $Focus,                 # Spielfenster vorn halten statt Hintergrund-Modus (nimmt dem Benutzer den Fokus)
     [switch] $Mission,               # Testklicks bis in den ersten Trainingseinsatz (setzt STTA_RE_CLICK)
+    [string] $Poison = '',           # STTA_RE_POISON: Rumpfliste (wie work/bodies.txt), Rümpfe ersetzter Funktionen mit 0xCC füllen
     [switch] $Screen,              # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
@@ -50,6 +51,7 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 if (-not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 
 $env:STTA_RE_OFF = $Off
+$env:STTA_RE_POISON = if ($Poison) { (Resolve-Path $Poison).Path } else { '' }
 # Klickfolge Hauptmenü > Training > Physical Fitness > Besprechung > Start > Laufbefehl (docs/eingabe.md): Einsatz ab etwa 60 s, Trooper läuft ab etwa 72 s
 if ($Mission) { $env:STTA_RE_CLICK = '380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' }
 # Standard: Hintergrund-Modus (Fenster ohne Aktivierung, Spiel gilt als aktiv), damit kein Fokus gestohlen wird

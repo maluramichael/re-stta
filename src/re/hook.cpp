@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <cstring>
+#include <fstream>
+#include <unordered_map>
 
 namespace re {
 
@@ -61,6 +63,12 @@ bool listed(std::string_view list, std::string_view name) {
     return false;
 }
 
+// Eingänge, die install_all ersetzt (true: JMP gesetzt) oder als Fragment geprüft hat (false), für poison_bodies.
+static std::unordered_map<uint32_t, bool>& installed() {
+    static std::unordered_map<uint32_t, bool> m;
+    return m;
+}
+
 int install_all(std::string_view disabled) {
     int ok = 0;
     std::vector<uint8_t> want;
@@ -83,6 +91,7 @@ int install_all(std::string_view disabled) {
             // nicht patchen. Die Aufrufer sind nachgebaut und rufen den Nachbau direkt.
             log("geprüft 0x%06x %s (Fragment, %u Byte, nicht gepatcht)\n", h.addr, h.name,
                 static_cast<unsigned>(want.size()));
+            installed()[h.addr] = false;
             continue;
         }
         DWORD old = 0;
@@ -96,6 +105,7 @@ int install_all(std::string_view disabled) {
         VirtualProtect(target, 5, old, &old);
         FlushInstructionCache(GetCurrentProcess(), target, 5);
         log("ersetzt 0x%06x %s\n", h.addr, h.name);
+        installed()[h.addr] = true;
         ++ok;
     }
     for (const Redirect& r : redirects()) {
@@ -115,6 +125,36 @@ int install_all(std::string_view disabled) {
         log("umgeleitet Zeiger 0x%06x (0x%06x -> %s)\n", r.ref, r.old, r.owner);
     }
     return ok;
+}
+
+int poison_bodies(const char* path) {
+    std::ifstream in(path);
+    if (!in) {
+        log("FEHLER STTA_RE_POISON: %s nicht lesbar\n", path);
+        return 0;
+    }
+    uint32_t entry = 0, lo = 0, hi = 0, bytes = 0, ranges = 0, skipped = 0;
+    while (in >> std::hex >> entry >> lo >> hi) {
+        auto it = installed().find(entry);
+        if (it == installed().end() || hi < lo) {
+            ++skipped;
+            continue;
+        }
+        if (it->second && lo == entry) lo += 5;  // JMP am Eingang bleibt
+        if (lo > hi) continue;
+        auto* p = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(lo));
+        size_t n = hi - lo + 1;
+        DWORD old = 0;
+        if (!VirtualProtect(p, n, PAGE_EXECUTE_READWRITE, &old)) continue;
+        std::memset(p, 0xCC, n);
+        VirtualProtect(p, n, old, &old);
+        bytes += static_cast<uint32_t>(n);
+        ++ranges;
+    }
+    FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
+    log("STTA_RE_POISON: %u Bereiche, %u Byte mit 0xCC gefüllt, %u ohne ersetzten Eingang übersprungen\n", ranges,
+        bytes, skipped);
+    return static_cast<int>(ranges);
 }
 
 }  // namespace re

@@ -2085,8 +2085,8 @@ finish_eof:
 RE_HOOK(0x54fe69, crt_input_54fe69, "55 8b ec 81 ec c4 01 00 00");
 
 // ---- Welle 21 (Paket w21_2): Kerne von acos und asin, naked asm 1:1 aus dem Maschinencode.
-// Externe Sprünge in den gemeinsamen Epilog 0x55216e und nach __math_exit 0x55217b als push/ret (Register, Flags und
-// ESP wie beim Original-Sprung). Nicht nachgebaut aus diesem Bereich: siehe Welle 15 oben.
+// Der gemeinsame Epilog 0x55216e (Stück von 0x54e3ad ohne eigenen Eingang) steht in beiden Kernen als Kopie (Welle 26),
+// der Sprung nach __math_exit 0x55217b als push/ret (Register, Flags und ESP wie beim Original-Sprung). Nicht nachgebaut aus diesem Bereich: siehe Welle 15 oben.
 
 namespace {
 auto* const crt_fpu_set_control_5520e5 = re::orig<void __cdecl()>(0x5520e5);  // Register-Konvention, nur aus asm
@@ -2157,8 +2157,12 @@ __declspec(naked) void crt_acos_core_54e1dd() {
         call dword ptr [crt_start_one_arg_error_552087]
         pop edx
         ret
-    X_55216e:
-        push 0x55216e
+    X_55216e:  // gemeinsamer Epilog 0x55216e (Stück von 0x54e3ad): Steuerwort zurück, wenn nicht 0x27f
+        cmp word ptr [esp], 0x27f
+        jz X_552179
+        fldcw word ptr [esp]
+    X_552179:
+        pop edx
         ret
     X_55217b:
         push 0x55217b
@@ -2226,8 +2230,12 @@ __declspec(naked) void crt_asin_core_54e3ad() {
         call dword ptr [crt_start_one_arg_error_552087]
         pop edx
         ret
-    X_55216e:
-        push 0x55216e
+    X_55216e:  // gemeinsamer Epilog 0x55216e (Stück von 0x54e3ad): Steuerwort zurück, wenn nicht 0x27f
+        cmp word ptr [esp], 0x27f
+        jz X_552179
+        fldcw word ptr [esp]
+    X_552179:
+        pop edx
         ret
     X_55217b:
         push 0x55217b
