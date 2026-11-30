@@ -1690,7 +1690,7 @@ auto features_flush_opaque_10009eb0() { return d3d::orig<int __cdecl(void*)>(0x1
 auto feature_flush_hud_10009f50() { return d3d::orig<int __cdecl(void*)>(0x10009f50); }
 auto features_flush_sorted_10009f70() { return d3d::orig<int __cdecl(void*)>(0x10009f70); }
 auto feature_flush_10009dc0() { return d3d::orig<int __cdecl(uint32_t, int)>(0x10009dc0); }
-// Original des Exports SPPD_DriverInfo (in d3d.cpp nachgebaut, 0x10003ea0 selbst bleibt ungehookt).
+// Innenseite des Exports SPPD_DriverInfo (Nachbau in crt_d3d_entry.cpp, der Export selbst in d3d.cpp).
 auto driver_info_10003ea0() { return d3d::orig<int __cdecl(char*, int)>(0x10003ea0); }
 auto crt_vsnprintf_10017460() { return d3d::orig<int __cdecl(char*, int, const char*, va_list)>(0x10017460); }
 auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }

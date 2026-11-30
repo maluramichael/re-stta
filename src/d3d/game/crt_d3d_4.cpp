@@ -4,7 +4,7 @@
 // strcmpi, strnicmp, strrchr. Ganzzahllogik als C++, x87-Funktionen und die übrigen größeren Rümpfe als naked asm 1:1
 // (Zellen für absolute Adressen, Init über D3D_INIT, siehe unten).
 // Nicht nachgebaut: 0x10020e08 (__global_unwind2, SEH über RtlUnwind), 0x10020e4a (__local_unwind2, SEH über fs:[0]),
-// 0x10021a50 (Import-Thunk RtlUnwind), 0x10022dd2 (Ausnahmefilter für C++-Ausnahmen 0xe06d7363, SEH, endet mit Sprung
+// 0x10021a50 (Import-Thunk RtlUnwind, in crt_d3d_entry.cpp), 0x10022dd2 (Ausnahmefilter für C++-Ausnahmen 0xe06d7363, SEH, endet mit Sprung
 // nach 0x10022d7c).
 #include "../hook.h"
 
@@ -577,6 +577,14 @@ int __cdecl crt_is_valid_code_ptr_10022e36(FARPROC p) {
 }
 D3D_HOOK(0x10022e36, crt_is_valid_code_ptr_10022e36, "56 6a 01 5e ff 74 24 08");
 
+// Leerer Haken der Gleitkomma-Fehlerbehandlung (Aufruf aus 0x1001fe3b mit dem Fehlerblock): immer 0. Nur 3 Byte, für
+// einen 5-Byte-Hook ist kein Platz (dahinter beginnt 0x100214cb); der Aufrufer ruft den Nachbau über seine Zelle.
+// FUNCTION: D3D 0x100214c8
+int __cdecl crt_fp_error_hook_100214c8(int*) {
+    return 0;
+}
+D3D_HOOK(0x100214c8, crt_fp_error_hook_100214c8, "33 c0 c3");
+
 // ---- Naked Rümpfe 1:1 aus der Disassembly (erzeugt, Befehl für Befehl gegen die DLL geprüft).
 // Absolute Adressen X der Original-DLL gehen über die Zellen va_X (X + delta) bzw. iat_X (Inhalt der IAT):
 // Speicheroperanden als push r / mov r, va_X / Befehl mit [r] / pop r, Laden eines 32-Bit-Registers als
@@ -666,7 +674,8 @@ void fill_cells_dc4() {
     va_10020fd8 = static_cast<uint32_t>(0x10020fd8 + d);
     va_1002128b = static_cast<uint32_t>(0x1002128b + d);
     va_100214a2 = static_cast<uint32_t>(0x100214a2 + d);
-    va_100214c8 = static_cast<uint32_t>(0x100214c8 + d);
+    // Fragment (3 Byte, wird nicht gepatcht): die Zelle zeigt direkt auf den Nachbau.
+    va_100214c8 = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&crt_fp_error_hook_100214c8));
     va_100214cb = static_cast<uint32_t>(0x100214cb + d);
     va_100214d9 = static_cast<uint32_t>(0x100214d9 + d);
     va_100214e8 = static_cast<uint32_t>(0x100214e8 + d);
