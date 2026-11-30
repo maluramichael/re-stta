@@ -205,6 +205,7 @@ yaw_sincos_set_420980 0x00420980 f
 events_insert_all_4212e0 0x004212e0 f
 input_dispatch_17_421370 0x00421370 f
 fn_4213a0 0x004213a0 f
+unit_state_sound_421ec0 0x00421ec0 f
 set_value_a0_422f10 0x00422f10 f
 dir_from_angles_422fa0 0x00422fa0 f
 table_entry_423010 0x00423010 f
@@ -240,6 +241,7 @@ index_pingpong_424d30 0x00424d30 f
 jump_arc_setup_424d90 0x00424d90 f
 clear_fields_424f10 0x00424f10 f
 reset_state_424f30 0x00424f30 f
+unit_command_update_424f70 0x00424f70 f
 display_call_e4_426e30 0x00426e30 f
 arc_path_blocked_426e80 0x00426e80 f
 motion_update_427010 0x00427010 f
@@ -250,6 +252,7 @@ draw_dir_line_427740 0x00427740 f
 draw_dir_line_4277e0 0x004277e0 f
 state_name_index_427880 0x00427880 f
 anim_name_index_427990 0x00427990 f
+unit_message_427ad0 0x00427ad0 f
 follow_target_4296c0 0x004296c0 f
 unit_ai_init_4299a0 0x004299a0 f
 debug_num_attackers_429d00 0x00429d00 f
@@ -372,6 +375,7 @@ ring_probe_431940 0x00431940 f
 ambush_zone_update_431b00 0x00431b00 f
 ambush_zone_check_431cd0 0x00431cd0 f
 ambush_zone_send_335_431d30 0x00431d30 f
+bug_message_431da0 0x00431da0 f
 fn_433260 0x00433260 f
 slots_foreach_4336d0 0x004336d0 f
 state_reset_433750 0x00433750 f
@@ -478,6 +482,7 @@ add_target_439b00 0x00439b00 f
 weighted_pick_439bd0 0x00439bd0 f
 limit_scale_439c20 0x00439c20 f
 table_entry_set_b5_439cb0 0x00439cb0 f
+tex 0x00439cb0 l
 near_check_toggle_43ac00 0x0043ac00 f
 toggle_flag_1000000_43ade0 0x0043ade0 f
 spawn_marker_43ae40 0x0043ae40 f
@@ -718,6 +723,7 @@ input_11a_clear_4c_468f00 0x00468f00 f
 table_entry_ec_46a370 0x0046a370 f
 trace_hit_effect_46a3d0 0x0046a3d0 f
 obj_track_update_46a700 0x0046a700 f
+panel_draw_46a9c0 0x0046a9c0 f
 copy_fields_46b7e0 0x0046b7e0 f
 view_fov_set_46b860 0x0046b860 f
 first_value_46b8f0 0x0046b8f0 f
@@ -840,6 +846,7 @@ orbit_pos_47c790 0x0047c790 f
 name_easter_egg_47c840 0x0047c840 f
 dir_dist_clamp_send_47c8b0 0x0047c8b0 f
 state_reset_47ca20 0x0047ca20 f
+st_user_input_47ca70 0x0047ca70 f
 fn_47dab0 0x0047dab0 f
 hover_target_update_47dce0 0x0047dce0 f
 max_ftol_check_47de00 0x0047de00 f
@@ -868,6 +875,7 @@ vec3_from_screen_47fac0 0x0047fac0 f
 select_release_47fb50 0x0047fb50 f
 pick_under_cursor_47fc30 0x0047fc30 f
 pick_ground_point_47fd70 0x0047fd70 f
+screen_rect_select_47fe40 0x0047fe40 f
 vec_test_480c20 0x00480c20 f
 vec_test4_480ca0 0x00480ca0 f
 set_flag40_slots_480d10 0x00480d10 f
@@ -1311,6 +1319,7 @@ obj_5b7f08_field30 0x004a7250 f
 dispatch_723_if_marked_4a7270 0x004a7270 f
 screen_point_test_4a72b0 0x004a72b0 f
 slots_scan_best_4a9820 0x004a9820 f
+command_buttons_update_4a98f0 0x004a98f0 f
 slots_refresh_4ab0c0 0x004ab0c0 f
 entry_flag1_or_minus1_4ab320 0x004ab320 f
 reply_value_4ab350 0x004ab350 f
@@ -2385,6 +2394,7 @@ entry_create_by_mode_50dc40 0x0050dc40 f
 node_recycle_field_34_50dd20 0x0050dd20 f
 cast_vector_from_quat_50dd40 0x0050dd40 f
 table_entry_register_ba_50ddc0 0x0050ddc0 f
+thrust_effects_50e6b0 0x0050e6b0 f
 slot3c_acquire_50f600 0x0050f600 f
 slot3c_release_50f670 0x0050f670 f
 table_entry_register_f4_50f6b0 0x0050f6b0 f
@@ -2393,13 +2403,15 @@ table70_contains_50fda0 0x0050fda0 f
 table_entry_register_77_50fdd0 0x0050fdd0 f
 table_entry_register_76_50fe50 0x0050fe50 f
 cargoship_on_message_510080 0x00510080 f
-fn_510a20 0x00510a20 f
+cargoship_thrusters_draw_510a20 0x00510a20 f
 node_slot_acquire_30_511a70 0x00511a70 f
 node_slot_release_30_clear_68_511ae0 0x00511ae0 f
 table_register_3d_511b20 0x00511b20 f
 table_register_3c_511b90 0x00511b90 f
 entry_find_or_create_511c10 0x00511c10 f
 node_recycle_by_key_511d90 0x00511d90 f
+dropship_on_message_512180 0x00512180 f
+dropship_thrusters_draw_512e90 0x00512e90 f
 node_slot_acquire_34_513f60 0x00513f60 f
 node_slot_release_34_513fb0 0x00513fb0 f
 call_5421a0_cb514010_513fe0 0x00513fe0 f
@@ -2407,6 +2419,8 @@ table_register_3e_5141d0 0x005141d0 f
 table_register_75_514430 0x00514430 f
 table_register_74_5144a0 0x005144a0 f
 table_register_b8_514520 0x00514520 f
+ds10ship_message_514780 0x00514780 f
+ds10ship_thrusters_5155d0 0x005155d0 f
 node_slot_acquire_30_5165a0 0x005165a0 f
 node_slot_release_30_5165f0 0x005165f0 f
 node_slot_acquire_20_516d90 0x00516d90 f
@@ -2414,9 +2428,11 @@ node_slot_release_20_516de0 0x00516de0 f
 call_5421a0_cb516e40_516e10 0x00516e10 f
 thrustmain_draw_516ff0 0x00516ff0 f
 table_register_bb_5173c0 0x005173c0 f
+thrusters_update_517d00 0x00517d00 f
 node_slot_acquire_38_518c40 0x00518c40 f
 node_slot_release_38_clear_70_518cb0 0x00518cb0 f
 table_register_72_518cf0 0x00518cf0 f
+thrust_flames_draw_5195e0 0x005195e0 f
 node_slot_acquire_2c_51a5d0 0x0051a5d0 f
 node_slot_release_2c_clear_64_51a640 0x0051a640 f
 dispatch_1c13_store_84_51a680 0x0051a680 f
@@ -2570,6 +2586,7 @@ effect_fade_update_52f030 0x0052f030 f
 effect_at_camera_type4_52f180 0x0052f180 f
 effect_at_camera_type8_52f2a0 0x0052f2a0 f
 effect_at_camera_offset_52f3c0 0x0052f3c0 f
+timed_entries_update_52f4c0 0x0052f4c0 f
 object_init_10_list_entries_530460 0x00530460 f
 clear_10_lists_4694_530500 0x00530500 f
 view_entry_add_4854_530540 0x00530540 f
@@ -3340,7 +3357,7 @@ crt_copy_environ_55962b 0x0055962b f
 crt_realloc_559692 0x00559692 f
 crt_strdup_559932 0x00559932 f
 dinput_create_ex 0x00559966 f
-fn_55a9e0 0x0055a9e0 f
+dx_error_string_55a9e0 0x0055a9e0 f
 fn_55ba20 0x0055ba20 f
 fn_55bacd 0x0055bacd f
 reg_open_key_ex_a 0x0055c000 l

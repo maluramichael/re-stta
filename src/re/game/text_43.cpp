@@ -5715,3 +5715,1830 @@ void __cdecl bughole_read_key_43bae0(int target, void* p, int key, const char* l
     }
 }
 RE_HOOK(0x43bae0, bughole_read_key_43bae0, "8b 44 24 0c 81 ec 34 08 00 00");
+
+// ---- Welle 20, Paket 1: große Funktion als naked asm 1:1 ----
+namespace {
+auto* const keyed_list_remove_49b3d0 = re::orig<int __cdecl(void* owner, int value, int key)>(0x49b3d0);
+auto* const list_move_back_14_497300 = re::orig<int __cdecl(void*, void*)>(0x497300);
+auto* const field78_shift_43dd20 = re::orig<void* __cdecl(void* p)>(0x43dd20);
+auto* const velocity_step_43d890 = re::orig<void __cdecl(void* p, float dt)>(0x43d890);
+auto* const dispatch_a13_4918e0 = re::orig<void* __cdecl(const void*, int)>(0x4918e0);
+auto* const send_a16_a18_491990 = re::orig<int __cdecl(int a)>(0x491990);
+auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int, const char*, void*, int*)>(0x541a60);
+auto* const __ftol = re::orig<int __cdecl()>(0x54dd50);  // Argument in ST0, Ergebnis in EDX:EAX
+}  // namespace
+
+// Nachrichtenfunktion eines Bugs (Daten in self+0x2c -> +0x8, Meldungen "[PLASMA_OR_OTHER_BUG] Destructor" über bt_log):
+// verzweigt nach msg (Vergleichskette und fünf Sprungtabellen, hier als cmp/je-Ketten); unbehandelte Nachrichten gehen an 0x538140.
+// Rückgabe: EAX wie im Original.
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
+// FUNCTION: STTA 0x431da0
+__declspec(naked) int __cdecl bug_message_431da0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*p1*/, void* /*p2*/) {
+    __asm {
+        mov eax, dword ptr [esp + 0x4]
+        sub esp, 0x50
+        mov ecx, dword ptr [eax + 0x2c]
+        push ebx
+        push ebp
+        mov ebp, dword ptr [esp + 0x64]
+        push esi
+        mov esi, dword ptr [ecx + 0x8]
+        push edi
+        mov edi, dword ptr [esp + 0x70]
+        cmp ebp, 0x31a
+        ja L_4329dd
+        cmp ebp, 0x31a
+        jz L_4329c1
+        cmp ebp, 0x23c
+        ja L_43248e
+        jz L_432483
+        cmp ebp, 0x216
+        ja L_432285
+        jz L_43225f
+        cmp ebp, 0x30
+        ja L_43212a
+        jz L_4320d6
+        lea eax, dword ptr [ebp - 0x2]
+        cmp eax, 0x2d
+        ja L_431fbd
+        xor edx, edx
+        mov dl, byte ptr [eax + 0x432ffc]
+        cmp edx, 0
+        je L_431e1f
+        cmp edx, 1
+        je L_431feb
+        cmp edx, 2
+        je L_432050
+        cmp edx, 3
+        je L_432068
+        cmp edx, 4
+        je L_431fbd
+        int 3  // Sprungtabelle dword ptr [EDX*0x4 + 0x432fe8] (5 Einträge), vorher geprüft
+    L_431e1f:
+        mov eax, dword ptr [esi + 0x144]
+        xor ebx, ebx
+        cmp eax, ebx
+        jz L_431e3a
+        push eax
+        call dword ptr [tess_node_recycle_53e5b0]
+        add esp, 0x4
+        mov dword ptr [esi + 0x144], ebx
+    L_431e3a:
+        mov eax, dword ptr [esi + 0xe8]
+        cmp eax, ebx
+        jz L_431e7e
+        push eax
+        call dword ptr [send_11a_49ad60]
+        mov ebp, eax
+        add esp, 0x4
+        cmp ebp, ebx
+        jz L_431e7e
+        mov eax, dword ptr [ebp + 0x1c]
+        push eax
+        call dword ptr [is_33_36_or_39_3b_4a5730]
+        add esp, 0x4
+        test eax, eax
+        jz L_431e7e
+        push ebx
+        push ebp
+        push 0x114
+        call dword ptr [global_5b7ec4_get]
+        push eax
+        call dword ptr [message_queue_add_norc_5381f0]
+        add esp, 0x10
+        mov dword ptr [esi + 0xe8], ebx
+    L_431e7e:
+        push esi
+        call dispatch_22b_clear_dc_434c90
+        mov eax, dword ptr [esi + 0x134]
+        add esp, 0x4
+        cmp eax, ebx
+        jz L_431ea0
+        push eax
+        call dword ptr [dispatch_a14_491910]
+        add esp, 0x4
+        mov dword ptr [esi + 0x134], ebx
+    L_431ea0:
+        mov eax, dword ptr [esi + 0x104]
+        cmp eax, ebx
+        jz L_431eb9
+        push eax
+        call dword ptr [node_recycle_to_pool_493de0]
+        add esp, 0x4
+        mov dword ptr [esi + 0x104], ebx
+    L_431eb9:
+        call dword ptr [send_122_49ab00]
+        mov ebp, eax
+        mov eax, dword ptr [esi + 0xb8]
+        cmp eax, ebx
+        jz L_431ed8
+        mov ecx, dword ptr [esi + 0x2c]
+        push eax
+        push ecx
+        push ebp
+        call dword ptr [keyed_list_remove_49b3d0]
+        add esp, 0xc
+    L_431ed8:
+        mov edx, dword ptr [esi + 0x2c]
+        push ebx
+        mov eax, dword ptr [edx + 0x10]
+        push eax
+        push 0x1c16
+        call dword ptr [global_5b7f04_get]
+        push eax
+        call dword ptr [input_dispatch]
+        mov ecx, dword ptr [esp + 0x74]
+        push ebx
+        push ebx
+        push 0x338
+        push ecx
+        call dword ptr [input_dispatch]
+        push esi
+        call reset_state_4345f0
+        mov eax, dword ptr [esi + 0x30]
+        add esp, 0x24
+        cmp eax, ebx
+        jz L_431f3d
+        push eax
+        call dword ptr [send_11a_49ad60]
+        add esp, 0x4
+        cmp eax, ebx
+        jz L_431f3d
+        mov ecx, dword ptr [esi + 0x2c]
+        mov edx, dword ptr [ecx + 0x1c]
+        mov ecx, dword ptr [ecx + 0x10]
+        push edx
+        mov edx, dword ptr [eax + 0xcc]
+        push ecx
+        push 0x349
+        push edx
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+    L_431f3d:
+        push esi
+        call dword ptr [list_free_all_4392c0]
+        mov eax, dword ptr [esi + 0xc4]
+        add esp, 0x4
+        cmp eax, ebx
+        jz L_431f59
+        push eax
+        call dword ptr [timer_delete]
+        add esp, 0x4
+    L_431f59:
+        mov eax, dword ptr [esi + 0x2c]
+        mov ecx, dword ptr [eax + 0x10]
+        push ecx
+        push 0x5637ec
+        call dword ptr [bt_log]
+        mov edx, dword ptr [esi + 0x2c]
+        add edx, 0x30
+        push edx
+        call dword ptr [list_first]
+        add esp, 0xc
+        cmp eax, ebx
+        jz L_431fb9
+    L_431f7d:
+        mov edi, dword ptr [eax + 0x8]
+        push eax
+        push ebp
+        call dword ptr [list_move_back_14_497300]
+        mov ecx, dword ptr [esi + 0x2c]
+        mov eax, dword ptr [edi + 0x10]
+        push eax
+        mov edx, dword ptr [ecx + 0x10]
+        push edx
+        push 0x56378c
+        call dword ptr [bt_log]
+        push edi
+        call dword ptr [spw_object_free_53f970]
+        mov eax, dword ptr [esi + 0x2c]
+        add eax, 0x30
+        push eax
+        call dword ptr [list_first]
+        add esp, 0x1c
+        cmp eax, ebx
+        jnz L_431f7d
+        mov edi, dword ptr [esp + 0x70]
+    L_431fb9:
+        mov ebp, dword ptr [esp + 0x6c]
+    L_431fbd:
+        sub esp, 0xc
+        mov eax, dword ptr [esp + 0x80]
+        mov edx, esp
+        mov ecx, dword ptr [esp + 0x74]
+        push ecx
+        mov dword ptr [edx], ebp
+        mov dword ptr [edx + 0x4], edi
+        mov dword ptr [edx + 0x8], eax
+        mov edx, dword ptr [esp + 0x74]
+        push edx
+        call dword ptr [message_on_2_release_notify_538140]
+        add esp, 0x14
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_431feb:
+        mov eax, dword ptr [esi + 0x60]
+        cmp eax, 0xc
+        jz L_432043
+        cmp eax, 0xb
+        jz L_432043
+        mov ecx, dword ptr [esi + 0xc8]
+        inc ecx
+        mov eax, ecx
+        mov dword ptr [esi + 0xc8], ecx
+        cmp eax, 0xf
+        jl L_43201f
+        push esi
+        mov dword ptr [esi + 0xc8], 0x0
+        call pick_nearest_unless_43dda0
+        add esp, 0x4
+    L_43201f:
+        mov eax, dword ptr [esi + 0xc8]
+        mov ecx, 0x5
+        cdq
+        idiv ecx
+        test edx, edx
+        jnz L_43203a
+        push esi
+        call flags_update_43dd40
+        add esp, 0x4
+    L_43203a:
+        push esi
+        call dword ptr [field78_shift_43dd20]
+        add esp, 0x4
+    L_432043:
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432050:
+        mov eax, dword ptr [esi + 0x58]
+        and eax, 0xfffeffff
+        mov dword ptr [esi + 0x58], eax
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432068:
+        mov edx, dword ptr [esp + 0x74]
+        xor ebx, ebx
+        push ebx
+        push ebx
+        mov eax, dword ptr [edx + 0x8]
+        push 0x118
+        mov ecx, dword ptr [eax + 0x14]
+        push ecx
+        call dword ptr [input_dispatch]
+        mov edx, dword ptr [esi + 0x5c]
+        add esp, 0x10
+        or dh, 0x8
+        cmp eax, ebx
+        mov dword ptr [esi + 0x5c], edx
+        jz L_432d96
+        mov ecx, dword ptr [esi + 0x60]
+        cmp ecx, 0x1
+        jz L_4320a6
+        cmp ecx, 0x2
+        jnz L_432d96
+    L_4320a6:
+        cmp dword ptr [esi + 0xe4], ebx
+        jnz L_432d96
+        mov edx, dword ptr [esi + 0x2c]
+        fld dword ptr [eax + 0x9c]
+        fcomp dword ptr [edx + 0x9c]
+        fnstsw ax
+        test ah, 0x1
+        jnz L_432d96
+        xor eax, eax
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4320d6:
+        mov eax, dword ptr [esi + 0x5c]
+        test ah, 0x40
+        jz L_4320eb
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4320eb:
+        mov eax, dword ptr [esp + 0x74]
+        test eax, eax
+        jz L_432117
+        push 0x3
+        add eax, 0x44
+        push 0x563788
+        push eax
+        call dword ptr [strncmp_545470]
+        add esp, 0xc
+        test eax, eax
+        jnz L_432117
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432117:
+        mov eax, dword ptr [esi + 0x5c]
+        or ah, 0x4
+        mov dword ptr [esi + 0x5c], eax
+        xor eax, eax
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43212a:
+        cmp ebp, 0x12c
+        ja L_4321b6
+        jz L_43219b
+        cmp ebp, 0x35
+        jz L_432154
+        cmp ebp, 0x118
+        jnz L_431fbd
+        mov eax, dword ptr [esi + 0x2c]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432154:
+        mov ecx, dword ptr [esp + 0x70]
+        mov eax, dword ptr [ecx + 0x8]
+        dec eax
+        jz L_43216b
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43216b:
+        fld dword ptr [esi + 0x80]
+        fmul dword ptr [ecx + 0x18]
+        mov eax, dword ptr [esp + 0x74]
+        fstp dword ptr [eax + 0x4]
+        fld dword ptr [esi + 0x84]
+        fmul dword ptr [ecx + 0x18]
+        mov dword ptr [eax + 0x1c], 0x0
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43219b:
+        mov eax, dword ptr [esp + 0x70]
+        push eax
+        push esi
+        call parse_state_lines_43e670
+        add esp, 0x8
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4321b6:
+        cmp ebp, 0x214
+        jnz L_431fbd
+        test dword ptr [esi + 0x58], 0x400000
+        jz L_43223f
+        mov ecx, dword ptr [esi + 0x2c]
+        cmp dword ptr [ecx + 0x1c], 0x13
+        jnz L_43223f
+        mov edi, dword ptr [esi + 0x100]
+        call dword ptr [send_122_49ab00]
+        mov edx, dword ptr [esi + 0x2c]
+        test dword ptr [edx + 0x18], 0x800000
+        jz L_432202
+        mov ecx, dword ptr [eax + 0x88]
+        mov edx, dword ptr [eax + 0x84]
+        push ecx
+        lea eax, dword ptr [edi + 0x190]
+        push edx
+        push eax
+        jmp L_43220d
+    L_432202:
+        xor ebx, ebx
+        lea ecx, dword ptr [edi + 0x190]
+        push ebx
+        push ebx
+        push ecx
+    L_43220d:
+        call motion_init_430ec0
+        add esp, 0xc
+        add edi, 0x1b0
+        lea edx, dword ptr [esi + 0x90]
+        mov eax, dword ptr [edi]
+        mov dword ptr [edx], eax
+        mov ecx, dword ptr [edi + 0x4]
+        mov dword ptr [edx + 0x4], ecx
+        mov eax, dword ptr [edi + 0x8]
+        mov dword ptr [edx + 0x8], eax
+        lea eax, dword ptr [esi + 0x90]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43223f:
+        call dword ptr [frame_seconds_avg]
+        push ecx
+        fstp dword ptr [esp]
+        push esi
+        call dword ptr [velocity_step_43d890]
+        add esp, 0x8
+        lea eax, dword ptr [esi + 0x90]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43225f:
+        mov ecx, dword ptr [esi + 0x2c]
+        add ecx, 0x30
+        push ecx
+        call dword ptr [list_first]
+        add esp, 0x4
+        test eax, eax
+        jnz L_43227a
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43227a:
+        mov eax, dword ptr [eax + 0x8]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432285:
+        lea eax, dword ptr [ebp - 0x218]
+        cmp eax, 0x23
+        ja L_431fbd
+        xor edx, edx
+        mov dl, byte ptr [eax + 0x433050]
+        cmp edx, 0
+        je L_4322a3
+        cmp edx, 1
+        je L_4322d0
+        cmp edx, 2
+        je L_4322eb
+        cmp edx, 3
+        je L_432472
+        cmp edx, 4
+        je L_43241f
+        cmp edx, 5
+        je L_43244b
+        cmp edx, 6
+        je L_43236d
+        cmp edx, 7
+        je L_432324
+        cmp edx, 8
+        je L_431fbd
+        int 3  // Sprungtabelle dword ptr [EDX*0x4 + 0x43302c] (9 Einträge), vorher geprüft
+    L_4322a3:
+        mov eax, dword ptr [esi + 0x2c]
+        mov edx, dword ptr [esp + 0x70]
+        mov ecx, dword ptr [eax + 0xc4]
+        add ecx, 0x54
+        mov eax, dword ptr [ecx]
+        mov dword ptr [edx], eax
+        mov eax, dword ptr [ecx + 0x4]
+        mov dword ptr [edx + 0x4], eax
+        mov eax, 0x1
+        mov ecx, dword ptr [ecx + 0x8]
+        mov dword ptr [edx + 0x8], ecx
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4322d0:
+        mov edx, dword ptr [esp + 0x74]
+        mov eax, dword ptr [esp + 0x70]
+        push edx
+        push eax
+        push esi
+        call msg_335_handle_43db70
+        add esp, 0xc
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4322eb:
+        mov ecx, dword ptr [esi + 0x2c]
+        fld dword ptr [ecx + 0x84]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x41
+        jnz L_432d96
+        mov esi, dword ptr [esi + 0x60]
+        cmp esi, 0xb
+        jz L_432d96
+        cmp esi, 0xc
+        jz L_432d96
+        xor eax, eax
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432324:
+        mov eax, dword ptr [esi + 0x30]
+        xor ebx, ebx
+        cmp eax, ebx
+        jz L_432359
+        push eax
+        call dword ptr [send_11a_49ad60]
+        add esp, 0x4
+        cmp eax, ebx
+        jz L_432359
+        mov ecx, dword ptr [esi + 0x2c]
+        mov edx, dword ptr [ecx + 0x1c]
+        mov ecx, dword ptr [ecx + 0x10]
+        push edx
+        mov edx, dword ptr [eax + 0xcc]
+        push ecx
+        push 0x349
+        push edx
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+    L_432359:
+        mov eax, dword ptr [esp + 0x70]
+        mov dword ptr [esi + 0x30], eax
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43236d:
+        mov ecx, dword ptr [esp + 0x64]
+        xor ebx, ebx
+        push ebx
+        push ebx
+        push 0x321
+        push ecx
+        call dword ptr [input_dispatch]
+        mov dword ptr [esp + 0x20], edi
+        mov dword ptr [esp + 0x24], ebx
+        fild qword ptr [esp + 0x20]
+        mov eax, dword ptr [esi + 0x58]
+        mov edx, 0x800000
+        add esp, 0x10
+        fadd dword ptr [esi + 0x118]
+        test eax, edx
+        fstp dword ptr [esi + 0x118]
+        jnz L_431fbd
+        mov eax, dword ptr [esi + 0x2c]
+        mov ebp, dword ptr [esp + 0x74]
+        mov ecx, dword ptr [eax + 0x14]
+        cmp ebp, ecx
+        jz L_431fb9
+        mov dword ptr [esi + 0x114], ecx
+        mov dword ptr [eax + 0x14], ebp
+        mov ecx, dword ptr [esi + 0x58]
+        or ecx, edx
+        mov dword ptr [esi + 0x58], ecx
+        mov eax, dword ptr [esi + 0x134]
+        cmp eax, ebx
+        jnz L_431fb9
+        mov edx, dword ptr [esi + 0x2c]
+        push ebx
+        add edx, 0x20
+        push edx
+        call dword ptr [dispatch_a13_4918e0]
+        add esp, 0x8
+        cmp eax, ebx
+        mov dword ptr [esi + 0x134], eax
+        jz L_431fb9
+        lea ecx, dword ptr [esp + 0x18]
+        push 0x3
+        push ecx
+        push eax
+        mov dword ptr [esp + 0x24], 0x41300000
+        mov dword ptr [esp + 0x28], 0x3f333333
+        call dword ptr [send_a16_a18_491990]
+        add esp, 0xc
+        jmp L_431fb9
+    L_43241f:
+        mov eax, dword ptr [esi + 0x58]
+        mov dword ptr [esp + 0x18], edi
+        mov dword ptr [esp + 0x1c], 0x0
+        or eax, 0x1000000
+        fild qword ptr [esp + 0x18]
+        mov dword ptr [esi + 0x58], eax
+        fadd dword ptr [esi + 0x11c]
+        fstp dword ptr [esi + 0x11c]
+        jmp L_431fbd
+    L_43244b:
+        mov edx, dword ptr [esi + 0x2c]
+        mov dword ptr [esi + 0xe4], edi
+        push 0x0
+        mov eax, dword ptr [edx + 0x10]
+        push eax
+        push 0x91d
+        call dword ptr [global_5b7e88_get]
+        push eax
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+        jmp L_431fbd
+    L_432472:
+        mov eax, dword ptr [esi + 0x58]
+        shr eax, 0xe
+        and eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432483:
+        mov eax, dword ptr [esi + 0x30]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43248e:
+        lea eax, dword ptr [ebp - 0x24a]
+        cmp eax, 0xcf
+        ja L_431fbd
+        xor ecx, ecx
+        mov cl, byte ptr [eax + 0x4330bc]
+        cmp ecx, 0
+        je L_432d96
+        cmp ecx, 1
+        je L_432717
+        cmp ecx, 2
+        je L_432725
+        cmp ecx, 3
+        je L_43257c
+        cmp ecx, 4
+        je L_432824
+        cmp ecx, 5
+        je L_4328eb
+        cmp ecx, 6
+        je L_432503
+        cmp ecx, 7
+        je L_4324ae
+        cmp ecx, 8
+        je L_432541
+        cmp ecx, 9
+        je L_43287f
+        cmp ecx, 10
+        je L_432832
+        cmp ecx, 11
+        je L_432864
+        cmp ecx, 12
+        je L_4325fe
+        cmp ecx, 13
+        je L_432644
+        cmp ecx, 14
+        je L_43265d
+        cmp ecx, 15
+        je L_432671
+        cmp ecx, 16
+        je L_4326f4
+        cmp ecx, 17
+        je L_431fbd
+        int 3  // Sprungtabelle dword ptr [ECX*0x4 + 0x433074] (18 Einträge), vorher geprüft
+    L_4324ae:
+        mov eax, dword ptr [esp + 0x70]
+        mov edx, dword ptr [eax]
+        mov dword ptr [esi + 0xec], edx
+        mov ecx, dword ptr [eax + 0x4]
+        mov dword ptr [esi + 0xf0], ecx
+        fld dword ptr [eax + 0x8]
+        mov eax, dword ptr [esi + 0x58]
+        fst dword ptr [esi + 0xf4]
+        test eax, 0x400000
+        jz L_4324e4
+        fadd dword ptr ds:[0x55c358]
+        fstp dword ptr [esi + 0xf4]
+        jmp L_4324e6
+    L_4324e4:
+        fstp st
+    L_4324e6:
+        push 0x43d030
+        push 0x1c
+        push esi
+        call find_and_update_439480
+        add esp, 0xc
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432503:
+        push edi
+        push esi
+        call replace_id_434cd0
+        push esi
+        call dword ptr [field_dc_get_434d20]
+        mov ecx, dword ptr [esi + 0xe0]
+        add esp, 0xc
+        cmp eax, ecx
+        jz L_431fbd
+        mov ebx, dword ptr [esi + 0x58]
+        push esi
+        or ebx, 0x2000000
+        mov dword ptr [esi + 0x58], ebx
+        call dword ptr [field_dc_get_434d20]
+        add esp, 0x4
+        mov dword ptr [esi + 0xe0], eax
+        jmp L_431fbd
+    L_432541:
+        mov eax, dword ptr [esp + 0x70]
+        push 0x43d030
+        push 0x1d
+        push esi
+        mov edx, dword ptr [eax]
+        mov dword ptr [esi + 0xec], edx
+        mov ecx, dword ptr [eax + 0x4]
+        mov dword ptr [esi + 0xf0], ecx
+        mov edx, dword ptr [eax + 0x8]
+        mov dword ptr [esi + 0xf4], edx
+        call find_and_update_439480
+        add esp, 0xc
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43257c:
+        mov eax, dword ptr [esp + 0x70]
+        mov ecx, dword ptr [esi + 0x58]
+        cmp eax, 0x1
+        jnz L_4325c3
+        or ecx, 0x4001
+        xor ebx, ebx
+        mov dword ptr [esi + 0x58], ecx
+        mov eax, dword ptr [esi + 0x2c]
+        push ebx
+        mov ecx, dword ptr [eax + 0xc4]
+        push ecx
+        call dword ptr [flag7c_bit8_update_49eb90]
+        mov edx, dword ptr [esi + 0x2c]
+        push ebx
+        mov eax, dword ptr [edx + 0xc4]
+        push eax
+        call dword ptr [flag7c_bit10_update_49ebc0]
+        add esp, 0x10
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4325c3:
+        and ecx, 0xffffbffe
+        push 0x1
+        mov dword ptr [esi + 0x58], ecx
+        mov ecx, dword ptr [esi + 0x2c]
+        mov edx, dword ptr [ecx + 0xc4]
+        push edx
+        call dword ptr [flag7c_bit8_update_49eb90]
+        mov eax, dword ptr [esi + 0x2c]
+        push 0x1
+        mov ecx, dword ptr [eax + 0xc4]
+        push ecx
+        call dword ptr [flag7c_bit10_update_49ebc0]
+        add esp, 0x10
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4325fe:
+        mov edx, dword ptr [esp + 0x74]
+        push edx
+        push esi
+        call candidate_offer_433fc0
+        mov ecx, dword ptr [esi + 0x58]
+        add esp, 0x8
+        or ecx, 0x20
+        mov eax, ecx
+        mov dword ptr [esi + 0x58], ecx
+        test eax, 0x10000000
+        jnz L_432639
+        push 0x43d030
+        push 0x11
+        push esi
+        call find_and_update_439480
+        add esp, 0xc
+        test eax, eax
+        jz L_432639
+        mov ecx, dword ptr [esp + 0x70]
+        mov dword ptr [eax + 0x1c], ecx
+    L_432639:
+        lea eax, dword ptr [esi + 0x3c]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432644:
+        mov edx, dword ptr [esp + 0x74]
+        push edx
+        push esi
+        call candidate_offer_433fc0
+        add esp, 0x8
+    L_432652:
+        lea eax, dword ptr [esi + 0x3c]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43265d:
+        mov eax, dword ptr [esp + 0x70]
+        mov dword ptr [esi + 0x34], eax
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432671:
+        mov edi, dword ptr [esp + 0x70]
+        mov ecx, dword ptr [esi + 0x1c]
+        push edi
+        push ecx
+        call dword ptr [spw_find_trace_by_name_5401a0]
+        mov ebx, dword ptr [esi + 0x58]
+        mov edx, dword ptr [esi + 0x1c]
+        or ebx, 0x1
+        mov ebp, eax
+        mov dword ptr [esi + 0x58], ebx
+        xor ebx, ebx
+        push ebx
+        push ebp
+        push edx
+        mov dword ptr [esi + 0x60], ebx
+        call dword ptr [spw_field_set_float_scaled_5402d0]
+        mov eax, dword ptr [edi + 0x24]
+        add esp, 0x14
+        cmp eax, ebx
+        jz L_4326cc
+        mov eax, dword ptr [edi + 0x20]
+        mov ecx, dword ptr [esi + 0x1c]
+        push eax
+        push 0x1
+        push ebx
+        push 0x53f5d0
+        push -0x1
+        push ebp
+        push ecx
+        call dword ptr [spw_entries_set_fields_flags_5405b0]
+        add esp, 0x1c
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4326cc:
+        mov edx, dword ptr [edi + 0x20]
+        mov eax, dword ptr [esi + 0x1c]
+        push edx
+        push 0x9
+        push ebx
+        push 0x53f5d0
+        push -0x1
+        push ebp
+        push eax
+        call dword ptr [spw_entries_set_fields_flags_5405b0]
+        add esp, 0x1c
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4326f4:
+        mov ecx, dword ptr [esp + 0x70]
+        mov edx, dword ptr [esp + 0x74]
+        mov dword ptr [esi + 0x60], ecx
+        mov eax, dword ptr [esi + 0x58]
+        or al, 0x3
+        mov dword ptr [esi + 0x64], edx
+        mov dword ptr [esi + 0x58], eax
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432717:
+        mov eax, dword ptr [esi + 0xe4]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432725:
+        mov eax, dword ptr [esi + 0x2c]
+        add eax, 0x20
+        mov ecx, eax
+        mov eax, dword ptr [esp + 0x70]
+        mov edx, eax
+        mov edi, dword ptr [ecx]
+        mov dword ptr [edx], edi
+        mov edi, dword ptr [ecx + 0x4]
+        mov dword ptr [edx + 0x4], edi
+        mov ecx, dword ptr [ecx + 0x8]
+        mov dword ptr [edx + 0x8], ecx
+        mov edx, dword ptr [esi + 0x2c]
+        mov ecx, dword ptr [edx + 0x1c]
+        add ecx, -0xd
+        cmp ecx, 0xe
+        ja L_43280b
+        cmp ecx, 0
+        je L_43275c
+        cmp ecx, 1
+        je L_43275c
+        cmp ecx, 2
+        je L_432775
+        cmp ecx, 3
+        je L_4327f2
+        cmp ecx, 4
+        je L_4327a7
+        cmp ecx, 5
+        je L_43278e
+        cmp ecx, 6
+        je L_43280b
+        cmp ecx, 7
+        je L_4327a7
+        cmp ecx, 8
+        je L_4327c0
+        cmp ecx, 9
+        je L_43278e
+        cmp ecx, 10
+        je L_43280b
+        cmp ecx, 11
+        je L_4327a7
+        cmp ecx, 12
+        je L_4327c0
+        cmp ecx, 13
+        je L_4327d9
+        cmp ecx, 14
+        je L_4327f2
+        int 3  // Sprungtabelle dword ptr [ECX*0x4 + 0x43318c] (15 Einträge), vorher geprüft
+    L_43275c:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c4b0]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432775:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c518]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43278e:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c3b0]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4327a7:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c358]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4327c0:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c3ec]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4327d9:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c514]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4327f2:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43280b:
+        fld dword ptr [eax + 0x8]
+        fadd dword ptr ds:[0x55c340]
+        fstp dword ptr [eax + 0x8]
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432824:
+        lea eax, dword ptr [esi + 0xd8]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432832:
+        xor ebx, ebx
+        cmp edi, ebx
+        jnz L_43284e
+        mov eax, dword ptr [esi + 0x58]
+        mov dword ptr [esi + 0xfc], ebx
+        and eax, 0xfffbffff
+        mov dword ptr [esi + 0x58], eax
+        jmp L_431fbd
+    L_43284e:
+        mov eax, dword ptr [esi + 0x58]
+        mov dword ptr [esi + 0xfc], edi
+        or eax, 0x40000
+        mov dword ptr [esi + 0x58], eax
+        jmp L_431fbd
+    L_432864:
+        test dword ptr [esi + 0x58], 0x40000
+        jz L_432d2c
+        mov eax, dword ptr [esi + 0xfc]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_43287f:
+        mov edi, dword ptr [esp + 0x70]
+        xor ebx, ebx
+        mov dword ptr [esi + 0x50], ebx
+        mov edx, edi
+        mov eax, dword ptr [edi + 0x10]
+        mov dword ptr [esi + 0x48], ebx
+        mov dword ptr [esi + 0x4c], eax
+        mov eax, dword ptr [edx]
+        lea ecx, dword ptr [esi + 0x3c]
+        mov dword ptr [esi + 0x3c], eax
+        mov eax, dword ptr [edx + 0x4]
+        mov dword ptr [ecx + 0x4], eax
+        mov edx, dword ptr [edx + 0x8]
+        mov dword ptr [ecx + 0x8], edx
+    L_4328a7:
+        mov eax, dword ptr [esi + 0x1c]
+        lea ecx, dword ptr [esp + 0x64]
+        lea edx, dword ptr [esp + 0x20]
+        push ecx
+        push edx
+        push 0x563784
+        push eax
+        call dword ptr [spw_find_named_child_then_541430_541a60]
+        add esp, 0x10
+        test eax, eax
+        jz L_432d2c
+        mov eax, dword ptr [esp + 0x58]
+        mov ecx, dword ptr [esp + 0x50]
+        mov edx, dword ptr [esp + 0x54]
+        mov dword ptr [edi + 0x8], eax
+        mov dword ptr [edi], ecx
+        mov dword ptr [edi + 0x4], edx
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4328eb:
+        mov eax, dword ptr [esi + 0x5c]
+        cmp edi, 0x1
+        jnz L_4329ad
+        or al, 0x28
+        push esi
+        mov dword ptr [esi + 0x5c], eax
+        call dispatch_22b_clear_dc_434c90
+        mov eax, dword ptr [esp + 0x78]
+        mov ecx, dword ptr [esi + 0x58]
+        xor ebx, ebx
+        mov dword ptr [esp + 0x1c], eax
+        mov dword ptr [esp + 0x20], ebx
+        and ch, 0xdf
+        fild qword ptr [esp + 0x1c]
+        mov dword ptr [esi + 0x58], ecx
+        mov eax, dword ptr [esi + 0x2c]
+        mov dword ptr [esi + 0xf8], 0x1
+        push esi
+        fstp dword ptr [esi + 0x140]
+        mov ecx, dword ptr [eax + 0xc4]
+        mov edx, dword ptr [eax + 0xb8]
+        mov dword ptr [ecx + 0x50], edx
+        mov eax, dword ptr [esi + 0x2c]
+        fld dword ptr [eax + 0x90]
+        fmul dword ptr ds:[0x55c4a0]
+        mov eax, dword ptr [eax + 0xc4]
+        fstp dword ptr [eax + 0x44]
+        mov eax, dword ptr [esi + 0x2c]
+        mov ecx, dword ptr [eax + 0xc4]
+        mov edx, dword ptr [eax + 0xc0]
+        mov dword ptr [ecx + 0x48], edx
+        mov eax, dword ptr [esi + 0x2c]
+        mov ecx, dword ptr [eax + 0xc4]
+        mov edx, dword ptr [eax + 0xac]
+        mov dword ptr [ecx + 0x84], edx
+        call target_stop_43e890
+        mov eax, dword ptr [esi + 0x2c]
+        add esp, 0x8
+        cmp dword ptr [eax + 0x1c], 0x13
+        jnz L_431fbd
+        mov esi, dword ptr [esi + 0x100]
+        cmp esi, ebx
+        jz L_431fbd
+        mov dword ptr [esi + 0x21c], ebx
+        jmp L_431fbd
+    L_4329ad:
+        and al, 0xd7
+        mov dword ptr [esi + 0x140], 0x0
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_4329c1:
+        mov ecx, dword ptr [esp + 0x70]
+        mov eax, 0x1
+        mov dword ptr [esi + 0x60], ecx
+        mov ecx, dword ptr [esi + 0x58]
+        or ecx, eax
+        mov dword ptr [esi + 0x58], ecx
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_4329dd:
+        cmp ebp, 0xc15
+        ja L_431fbd
+        jz L_432fc7
+        lea eax, dword ptr [ebp - 0x31b]
+        cmp eax, 0x25
+        ja L_431fbd
+        cmp eax, 0
+        je L_432a44
+        cmp eax, 1
+        je L_431fbd
+        cmp eax, 2
+        je L_432652
+        cmp eax, 3
+        je L_432a85
+        cmp eax, 4
+        je L_432a27
+        cmp eax, 5
+        je L_4328a7
+        cmp eax, 6
+        je L_432ab1
+        cmp eax, 7
+        je L_432ad0
+        cmp eax, 8
+        je L_432ae4
+        cmp eax, 9
+        je L_432b13
+        cmp eax, 10
+        je L_432b21
+        cmp eax, 11
+        je L_432b2f
+        cmp eax, 12
+        je L_432b3a
+        cmp eax, 13
+        je L_432b45
+        cmp eax, 14
+        je L_432b79
+        cmp eax, 15
+        je L_432b90
+        cmp eax, 16
+        je L_432bb2
+        cmp eax, 17
+        je L_432a05
+        cmp eax, 18
+        je L_432bd4
+        cmp eax, 19
+        je L_432c01
+        cmp eax, 20
+        je L_432c14
+        cmp eax, 21
+        je L_432c29
+        cmp eax, 22
+        je L_432c7a
+        cmp eax, 23
+        je L_432c96
+        cmp eax, 24
+        je L_432cb2
+        cmp eax, 25
+        je L_432cc3
+        cmp eax, 26
+        je L_432cdf
+        cmp eax, 27
+        je L_431fbd
+        cmp eax, 28
+        je L_432cfc
+        cmp eax, 29
+        je L_432d6e
+        cmp eax, 30
+        je L_432da3
+        cmp eax, 31
+        je L_432de5
+        cmp eax, 32
+        je L_432e32
+        cmp eax, 33
+        je L_432e89
+        cmp eax, 34
+        je L_432ecb
+        cmp eax, 35
+        je L_432f2a
+        cmp eax, 36
+        je L_432f43
+        cmp eax, 37
+        je L_432fa9
+        int 3  // Sprungtabelle dword ptr [EAX*0x4 + 0x4331c8] (38 Einträge), vorher geprüft
+    L_432a05:
+        cmp edi, 0x1
+        jnz L_432a12
+        mov eax, dword ptr [esi + 0x5c]
+        or al, 0x2
+        mov dword ptr [esi + 0x5c], eax
+    L_432a12:
+        push 0x43d030
+        push 0x1f
+        push esi
+        call find_and_update_439480
+        add esp, 0xc
+        jmp L_431fbd
+    L_432a27:
+        push 0x43d030
+        push 0x1e
+        push esi
+        call find_and_update_439480
+        add esp, 0xc
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432a44:
+        mov ecx, dword ptr [esi + 0x58]
+        mov edi, 0x1
+        and ecx, 0xfffffffc
+        mov dword ptr [esi + 0x64], edi
+        mov dword ptr [esi + 0x58], ecx
+        mov dword ptr [esi + 0x60], edi
+        mov edx, dword ptr [esi + 0x2c]
+        push edi
+        mov eax, dword ptr [edx + 0xc4]
+        push eax
+        call dword ptr [flag7c_bit8_update_49eb90]
+        mov ecx, dword ptr [esi + 0x2c]
+        push edi
+        mov edx, dword ptr [ecx + 0xc4]
+        push edx
+        call dword ptr [flag7c_bit10_update_49ebc0]
+        add esp, 0x10
+        mov eax, edi
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432a85:
+        test dword ptr [esi + 0x58], 0x40000
+        jz L_432d2c
+        mov eax, dword ptr [esi + 0xfc]
+        mov ecx, dword ptr [esp + 0x70]
+        cmp eax, ecx
+        jnz L_432d2c
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432ab1:
+        push esi
+        call dword ptr [list_free_all_4392c0]
+        push 0x43d030
+        push esi
+        call list_update_unset_4392d0
+        push esi
+        call dispatch_22b_clear_dc_434c90
+        add esp, 0x10
+        jmp L_431fbd
+    L_432ad0:
+        mov ecx, dword ptr [esp + 0x74]
+        mov dword ptr [esi + 0x120], edi
+        mov dword ptr [esi + 0x124], ecx
+        test edi, edi
+        jmp L_432b01
+    L_432ae4:
+        mov edx, dword ptr [esi + 0x2c]
+        add edx, 0x20
+        push edx
+        call field8_of_field2c_of_dispatch_43fb00
+        push eax
+        call nearest_in_array30_43fb30
+        add esp, 0x8
+        mov dword ptr [esi + 0x120], eax
+        test eax, eax
+    L_432b01:
+        jz L_431fbd
+        or dword ptr [esi + 0x58], 0x4000000
+        jmp L_431fbd
+    L_432b13:
+        mov eax, dword ptr [esi + 0x120]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432b21:
+        mov eax, dword ptr [esi + 0x124]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432b2f:
+        mov dword ptr [esi + 0x128], edi
+        jmp L_431fbd
+    L_432b3a:
+        mov dword ptr [esi + 0x12c], edi
+        jmp L_431fbd
+    L_432b45:
+        mov ecx, dword ptr [esi + 0x58]
+        cmp edi, 0x1
+        jnz L_432b63
+        mov eax, dword ptr [esi + 0x5c]
+        or ecx, 0x8000000
+        or al, 0x80
+        mov dword ptr [esi + 0x58], ecx
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432b63:
+        mov eax, dword ptr [esi + 0x5c]
+        and ecx, 0xf7ffffff
+        and al, 0x7f
+        mov dword ptr [esi + 0x58], ecx
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432b79:
+        push 0x43d030
+        push edi
+        push esi
+        mov dword ptr [esi + 0x18], edi
+        call list_reset_set_14_439510
+        add esp, 0xc
+        jmp L_431fbd
+    L_432b90:
+        mov eax, dword ptr [esi + 0x58]
+        cmp edi, 0x1
+        jnz L_432ba5
+        or eax, 0x10000000
+        mov dword ptr [esi + 0x58], eax
+        jmp L_431fbd
+    L_432ba5:
+        and eax, 0xefffffff
+        mov dword ptr [esi + 0x58], eax
+        jmp L_431fbd
+    L_432bb2:
+        mov eax, dword ptr [esi + 0x58]
+        cmp edi, 0x1
+        jnz L_432bc7
+        or eax, 0x20000000
+        mov dword ptr [esi + 0x58], eax
+        jmp L_431fbd
+    L_432bc7:
+        and eax, 0xdfffffff
+        mov dword ptr [esi + 0x58], eax
+        jmp L_431fbd
+    L_432bd4:
+        xor ebx, ebx
+        push 0x43d030
+        mov dword ptr [esi + 0x30], ebx
+        mov eax, dword ptr [esi + 0x58]
+        or al, 0x20
+        push 0x11
+        push esi
+        mov dword ptr [esi + 0x58], eax
+        call find_and_update_439480
+        add esp, 0xc
+        cmp eax, ebx
+        jz L_431fbd
+        mov dword ptr [eax + 0x1c], ebx
+        jmp L_431fbd
+    L_432c01:
+        fld dword ptr [esi + 0x13c]
+        call dword ptr [__ftol]
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432c14:
+        test edi, edi
+        jz L_431fbd
+        mov eax, dword ptr [edi]
+        mov dword ptr [esi + 0x13c], eax
+        jmp L_431fbd
+    L_432c29:
+        mov eax, dword ptr [esi + 0x60]
+        cmp eax, 0xb
+        jz L_431fbd
+        cmp eax, 0xc
+        jz L_431fbd
+        test edi, edi
+        jz L_431fbd
+        mov ecx, dword ptr [esi + 0x2c]
+        fld dword ptr [edi]
+        fdiv dword ptr [ecx + 0x9c]
+        fadd dword ptr [esi + 0x138]
+        fst dword ptr [esi + 0x138]
+        fcomp dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 0x41
+        jnz L_431fbd
+        or dword ptr [esi + 0x58], 0x80000000
+        jmp L_431fbd
+    L_432c7a:
+        mov eax, dword ptr [esi + 0x5c]
+        cmp edi, 0x1
+        jnz L_432c8c
+        or al, 0x1
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432c8c:
+        and al, 0xfe
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432c96:
+        mov eax, dword ptr [esi + 0x5c]
+        cmp edi, 0x1
+        jnz L_432ca8
+        or al, 0x4
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432ca8:
+        and al, 0xfb
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432cb2:
+        mov eax, dword ptr [esi + 0x5c]
+        shr eax, 0x2
+        and eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432cc3:
+        mov eax, dword ptr [esi + 0x5c]
+        cmp edi, 0x1
+        jnz L_432cd5
+        or al, 0x2
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432cd5:
+        and al, 0xfd
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432cdf:
+        mov edx, dword ptr [esp + 0x70]
+        push 0x43d030
+        push edx
+        push esi
+        call find_and_update_439480
+        add esp, 0xc
+        xor eax, eax
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432cfc:
+        mov eax, dword ptr [esp + 0x74]
+        mov edx, dword ptr [esp + 0x70]
+        mov ebp, 0x1
+        cmp eax, ebp
+        mov eax, dword ptr [esi + 0x2c]
+        mov ecx, dword ptr [eax + 0x10]
+        push ecx
+        push edx
+        jnz L_432d1c
+        call array_add_by_kind_43eeb0
+        jmp L_432d21
+    L_432d1c:
+        call array_add_unique_43edf0
+    L_432d21:
+        mov edi, eax
+        xor ebx, ebx
+        add esp, 0x8
+        cmp edi, ebx
+        jnz L_432d36
+    L_432d2c:
+        xor eax, eax
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432d36:
+        mov eax, dword ptr [esi + 0x10c]
+        cmp eax, ebx
+        jz L_432d50
+        mov ecx, dword ptr [esi + 0x2c]
+        mov edx, dword ptr [ecx + 0x10]
+        push edx
+        push eax
+        call array_remove_43ee40
+        add esp, 0x8
+    L_432d50:
+        mov eax, dword ptr [esi + 0x5c]
+        mov dword ptr [esi + 0x10c], edi
+        and al, 0xbf
+        mov dword ptr [esi + 0xf8], ebp
+        mov dword ptr [esi + 0x5c], eax
+        mov eax, edi
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432d6e:
+        mov eax, dword ptr [esi + 0x10c]
+        xor ebx, ebx
+        cmp eax, ebx
+        jz L_432d2c
+        mov ecx, dword ptr [esi + 0x2c]
+        mov dword ptr [esi + 0x110], eax
+        mov edx, dword ptr [ecx + 0x10]
+        push edx
+        push eax
+        call array_remove_43ee40
+        add esp, 0x8
+        mov dword ptr [esi + 0x10c], ebx
+    L_432d96:
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    L_432da3:
+        lea eax, dword ptr [esp + 0x20]
+        push 0x43d030
+        xor ebx, ebx
+        push eax
+        push esi
+        mov dword ptr [esp + 0x34], 0x3
+        mov dword ptr [esp + 0x38], 0x13
+        mov dword ptr [esp + 0x3c], 0x0
+        mov dword ptr [esp + 0x44], ebx
+        mov dword ptr [esp + 0x48], ebx
+        mov dword ptr [esp + 0x40], 0xf
+        call list_update_or_add_4391a0
+        add esp, 0xc
+        jmp L_431fbd
+    L_432de5:
+        lea ecx, dword ptr [esp + 0x20]
+        push 0x43d030
+        xor ebx, ebx
+        push ecx
+        push esi
+        mov dword ptr [esp + 0x34], 0x4
+        mov dword ptr [esp + 0x38], 0x14
+        mov dword ptr [esp + 0x3c], 0x0
+        mov dword ptr [esp + 0x44], ebx
+        mov dword ptr [esp + 0x48], ebx
+        mov dword ptr [esp + 0x40], 0xf
+        call list_update_or_add_4391a0
+        add esp, 0xc
+        cmp eax, ebx
+        jz L_431fbd
+        mov dword ptr [eax + 0x1c], edi
+        jmp L_431fbd
+    L_432e32:
+        lea edx, dword ptr [esp + 0x20]
+        push 0x43d030
+        xor ebx, ebx
+        push edx
+        push esi
+        mov dword ptr [esp + 0x34], 0x20
+        mov dword ptr [esp + 0x38], 0x2b
+        mov dword ptr [esp + 0x3c], 0x0
+        mov dword ptr [esp + 0x44], ebx
+        mov dword ptr [esp + 0x48], ebx
+        mov dword ptr [esp + 0x40], 0x6
+        call list_update_or_add_4391a0
+        add esp, 0xc
+        cmp eax, ebx
+        jz L_431fbd
+        mov dword ptr [eax + 0x20], edi
+        mov dword ptr [eax + 0x1c], 0x1
+        mov dword ptr [eax + 0x24], ebx
+        jmp L_431fbd
+    L_432e89:
+        lea eax, dword ptr [esp + 0x20]
+        push 0x43d030
+        xor ebx, ebx
+        push eax
+        push esi
+        mov dword ptr [esp + 0x34], 0x6
+        mov dword ptr [esp + 0x38], 0x28
+        mov dword ptr [esp + 0x3c], 0x0
+        mov dword ptr [esp + 0x44], ebx
+        mov dword ptr [esp + 0x48], ebx
+        mov dword ptr [esp + 0x40], 0xb
+        call list_update_or_add_4391a0
+        add esp, 0xc
+        jmp L_431fbd
+    L_432ecb:
+        xor ebx, ebx
+        cmp edi, ebx
+        jz L_431fbd
+        lea ecx, dword ptr [esp + 0x20]
+        push 0x43d030
+        push ecx
+        push esi
+        mov dword ptr [esp + 0x34], ebx
+        mov dword ptr [esp + 0x38], 0x2c
+        mov dword ptr [esp + 0x3c], ebx
+        mov dword ptr [esp + 0x44], ebx
+        mov dword ptr [esp + 0x48], ebx
+        mov dword ptr [esp + 0x40], 0x4
+        call list_update_or_add_4391a0
+        add esp, 0xc
+        cmp eax, ebx
+        jz L_431fbd
+        mov edx, edi
+        add eax, 0x1c
+        mov ecx, dword ptr [edx]
+        mov dword ptr [eax], ecx
+        mov ecx, dword ptr [edx + 0x4]
+        mov dword ptr [eax + 0x4], ecx
+        mov edx, dword ptr [edx + 0x8]
+        mov dword ptr [eax + 0x8], edx
+        jmp L_431fbd
+    L_432f2a:
+        cmp dword ptr [esi + 0x38], 0x12
+        jnz L_431fbd
+        mov dword ptr [esi + 0xf8], 0x1
+        jmp L_431fbd
+    L_432f43:
+        cmp edi, 0x1
+        jnz L_432f8f
+        mov edx, dword ptr [esi + 0x58]
+        mov ebx, dword ptr [esi + 0x5c]
+        or edx, 0x10
+        or ebx, 0x2028
+        mov dword ptr [esi + 0x58], edx
+        push esi
+        mov dword ptr [esi + 0x5c], ebx
+        mov dword ptr [esi + 0x60], 0x8
+        mov dword ptr [esi + 0x64], edi
+        call dispatch_22b_clear_dc_434c90
+        mov eax, dword ptr [esp + 0x78]
+        mov dword ptr [esp + 0x20], 0x0
+        mov dword ptr [esp + 0x1c], eax
+        add esp, 0x4
+        fild qword ptr [esp + 0x18]
+        fstp dword ptr [esi + 0x140]
+        jmp L_431fbd
+    L_432f8f:
+        mov eax, dword ptr [esi + 0x5c]
+        mov dword ptr [esi + 0x140], 0x0
+        and eax, 0xffffdfd7
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432fa9:
+        mov eax, dword ptr [esi + 0x5c]
+        cmp edi, 0x1
+        jnz L_432fbc
+        or ah, 0x40
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432fbc:
+        and ah, 0xbf
+        mov dword ptr [esi + 0x5c], eax
+        jmp L_431fbd
+    L_432fc7:
+        mov ecx, dword ptr [esp + 0x70]
+        add ecx, 0x44
+        push ecx
+        push esi
+        call dispatch_14_dir_43e110
+        add esp, 0x8
+        mov eax, 0x1
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x50
+        ret
+    }
+}
+RE_HOOK(0x431da0, bug_message_431da0, "8b 44 24 04 83 ec 50 8b 48 2c");
