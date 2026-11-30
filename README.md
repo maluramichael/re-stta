@@ -17,7 +17,7 @@ This repository contains no game files. You need your own copy of the game (the 
 2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases) and run it. It finds the game folder, brings it to the Nvidia patch, backs up every file it replaces and adds a launcher with display settings.
 3. Start the game from the launcher or the desktop shortcut. Uninstall from the launcher or from "Apps" restores the original files.
 
-Needs Windows Vista or newer. On Windows 10/11 the game itself needs a DirectDraw wrapper such as dgVoodoo2, the setup does not include one. The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
+Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt files load, a full game run there is not confirmed yet). On Windows 10/11 the game itself needs a DirectDraw wrapper such as dgVoodoo2, the setup does not include one. The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
 
 ## Progress
 
