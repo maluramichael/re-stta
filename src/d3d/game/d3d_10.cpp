@@ -1274,3 +1274,704 @@ int __cdecl box_plane_side_10013ff0(const float* box, int i) {
     return box_plane_side_x87(box, g_plane_normals_100baaec() + i * 3, g_plane_dists_100bb16c()[i]);
 }
 D3D_HOOK(0x10013ff0, box_plane_side_10013ff0, "83 ec 10 8b 44 24 18");
+
+namespace {
+
+uint32_t* up(uint32_t addr) { return reinterpret_cast<uint32_t*>(addr); }
+uint32_t u(const void* p) { return reinterpret_cast<uint32_t>(p); }
+
+uint32_t& g_100bc470() { return d3d::global<uint32_t>(0x100bc470); }
+uint32_t& g_plane_count_100baaac() { return d3d::global<uint32_t>(0x100baaac); }
+uint32_t& g_100bb21c() { return d3d::global<uint32_t>(0x100bb21c); }
+uint32_t& g_100bb220() { return d3d::global<uint32_t>(0x100bb220); }
+uint32_t& g_100bb224() { return d3d::global<uint32_t>(0x100bb224); }
+
+// COM-Methode ohne weitere Argumente über den Vtable-Offset off (__stdcall, this auf dem Stapel).
+uint32_t com_call0(uint32_t obj, int off) {
+    auto* vtbl = *reinterpret_cast<uint8_t**>(obj);
+    return (*reinterpret_cast<uint32_t(__stdcall**)(uint32_t)>(vtbl + off))(obj);
+}
+
+// Rumpf von 0x10013570 1:1, die Absolutadressen durch Stapelargumente ersetzt. Nach sub esp,0x24 (L = esp):
+// [L+0x28] node, [L+0x2c] out1, [L+0x30] out2 wie im Original, dazu [L+0x34] [0x100bb21c], [L+0x38] [0x100bb220],
+// [L+0x3c] [0x100bb224], [L+0x40] [0x100d2400], [L+0x44] Adresse der Konstanten 0x100231b0 (0x10023208 = +0x58,
+// double 0x10023210 = +0x60). Die Zugriffe darauf rechnen die jeweils gepushten Register und Argumente mit ein.
+// EDX ist an allen eingefügten Stellen frei (wird im Original danach neu geladen oder nicht mehr gelesen).
+__declspec(naked) void __cdecl terrain_node_metrics_x87(const uint8_t* /*node*/, float* /*out1*/, float* /*out2*/,
+                                                        uint32_t, uint32_t, uint32_t, uint32_t, const float*) {
+    __asm {
+        sub esp, 0x24
+        mov eax, dword ptr [esp + 0x34]
+        mov ecx, dword ptr [esp + 0x38]
+        mov dword ptr [esp + 0x4], eax
+        mov eax, dword ptr [esp + 0x28]
+        mov dword ptr [esp], ecx
+        mov ecx, dword ptr [esp + 0x40]
+        fld dword ptr [eax + 0x14]
+        fadd dword ptr [ecx + 0x1db8]
+        mov edx, dword ptr [esp + 0x3c]
+        push ebx
+        mov dword ptr [esp + 0x1c], edx
+        mov edx, dword ptr [eax + 0x10]
+        push esi
+        push edi
+        fstp dword ptr [esp + 0x1c]
+        fld dword ptr [eax + 0x18]
+        fadd dword ptr [ecx + 0x1db8]
+        mov dword ptr [esp + 0x28], edx
+        fstp dword ptr [esp + 0x14]
+        fld dword ptr [eax + 0x14]
+        fsub dword ptr [ecx + 0x1db8]
+        fstp dword ptr [esp + 0x20]
+        fld dword ptr [eax + 0x18]
+        fsub dword ptr [ecx + 0x1db8]
+        mov ecx, dword ptr [eax + 0xc]
+        mov dword ptr [esp + 0x2c], ecx
+        fstp dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x10]
+        fcomp dword ptr [esp + 0x20]
+        fnstsw ax
+        test ah, 0x1
+        jz l_100136a1
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr [esp + 0x18]
+        fnstsw ax
+        test ah, 0x1
+        jz l_1001363b
+        mov eax, dword ptr [esp + 0x18]
+        mov ecx, dword ptr [esp + 0x20]
+        mov esi, dword ptr [esp + 0xc]
+        mov edi, dword ptr [esp + 0x10]
+        push eax
+        push ecx
+        push esi
+        push edi
+        call distance_2d_10013540
+        mov edx, dword ptr [esp + 0x24]
+        mov eax, dword ptr [esp + 0x2c]
+        fstp dword ptr [esp + 0x44]
+        push edx
+        push eax
+        push esi
+        push edi
+        call distance_2d_10013540
+        fstp dword ptr [esp + 0x30]
+        add esp, 0x20
+        jmp l_10013810
+    l_1001363b:
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr [esp + 0x14]
+        fnstsw ax
+        test ah, 0x41
+        jnz l_10013684
+        mov ecx, dword ptr [esp + 0x14]
+        mov edx, dword ptr [esp + 0x20]
+        mov esi, dword ptr [esp + 0xc]
+        mov edi, dword ptr [esp + 0x10]
+        push ecx
+        push edx
+        push esi
+        push edi
+        call distance_2d_10013540
+        mov eax, dword ptr [esp + 0x28]
+        mov ecx, dword ptr [esp + 0x2c]
+        fstp dword ptr [esp + 0x44]
+        push eax
+        push ecx
+        push esi
+        push edi
+        call distance_2d_10013540
+        fstp dword ptr [esp + 0x30]
+        add esp, 0x20
+        jmp l_10013810
+    l_10013684:
+        fld dword ptr [esp + 0x20]
+        fsub dword ptr [esp + 0x10]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x1c]
+        fsub dword ptr [esp + 0x10]
+        fstp dword ptr [esp + 0x10]
+        jmp l_10013810
+    l_100136a1:
+        fld dword ptr [esp + 0x10]
+        fcomp dword ptr [esp + 0x1c]
+        fld dword ptr [esp + 0xc]
+        fnstsw ax
+        fcomp dword ptr [esp + 0x14]
+        test ah, 0x41
+        fnstsw ax
+        jnz l_10013763
+        test ah, 0x41
+        jnz l_100136fd
+        mov edx, dword ptr [esp + 0x14]
+        mov eax, dword ptr [esp + 0x1c]
+        mov esi, dword ptr [esp + 0xc]
+        mov edi, dword ptr [esp + 0x10]
+        push edx
+        push eax
+        push esi
+        push edi
+        call distance_2d_10013540
+        mov ecx, dword ptr [esp + 0x28]
+        mov edx, dword ptr [esp + 0x30]
+        fstp dword ptr [esp + 0x44]
+        push ecx
+        push edx
+        push esi
+        push edi
+        call distance_2d_10013540
+        fstp dword ptr [esp + 0x30]
+        add esp, 0x20
+        jmp l_10013810
+    l_100136fd:
+        fld dword ptr [esp + 0xc]
+        fcomp dword ptr [esp + 0x18]
+        fnstsw ax
+        test ah, 0x1
+        jz l_10013746
+        mov eax, dword ptr [esp + 0x18]
+        mov ecx, dword ptr [esp + 0x1c]
+        mov esi, dword ptr [esp + 0xc]
+        mov edi, dword ptr [esp + 0x10]
+        push eax
+        push ecx
+        push esi
+        push edi
+        call distance_2d_10013540
+        mov edx, dword ptr [esp + 0x24]
+        mov eax, dword ptr [esp + 0x30]
+        fstp dword ptr [esp + 0x44]
+        push edx
+        push eax
+        push esi
+        push edi
+        call distance_2d_10013540
+        fstp dword ptr [esp + 0x30]
+        add esp, 0x20
+        jmp l_10013810
+    l_10013746:
+        fld dword ptr [esp + 0x10]
+        fsub dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x10]
+        fsub dword ptr [esp + 0x20]
+        fstp dword ptr [esp + 0x10]
+        jmp l_10013810
+    l_10013763:
+        fld dword ptr [esp + 0xc]
+        test ah, 0x41
+        jnz l_10013785
+        fsub dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0xc]
+        fsub dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x10]
+        jmp l_10013810
+    l_10013785:
+        fcomp dword ptr [esp + 0x18]
+        fnstsw ax
+        test ah, 0x1
+        jz l_100137aa
+        fld dword ptr [esp + 0x18]
+        fsub dword ptr [esp + 0xc]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x14]
+        fsub dword ptr [esp + 0xc]
+        fstp dword ptr [esp + 0x10]
+        jmp l_10013810
+    l_100137aa:
+        fld dword ptr [esp + 0x1c]
+        fsub dword ptr [esp + 0x10]
+        fld dword ptr [esp + 0x10]
+        fsub dword ptr [esp + 0x20]
+        mov dword ptr [esp + 0x34], 0x0
+        fstp dword ptr [esp + 0x20]
+        fcom dword ptr [esp + 0x20]
+        fnstsw ax
+        test ah, 0x41
+        jz l_100137d7
+        fstp st(0)
+        fld dword ptr [esp + 0x20]
+    l_100137d7:
+        fld dword ptr [esp + 0x14]
+        fsub dword ptr [esp + 0xc]
+        fld dword ptr [esp + 0xc]
+        fsub dword ptr [esp + 0x18]
+        fstp dword ptr [esp + 0x20]
+        fcom dword ptr [esp + 0x20]
+        fnstsw ax
+        test ah, 0x41
+        jz l_100137fc
+        fstp st(0)
+        fld dword ptr [esp + 0x20]
+    l_100137fc:
+        fld st(0)
+        fmul st, st(1)
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fsqrt
+        fstp dword ptr [esp + 0x10]
+        fstp st(0)
+        fstp st(0)
+    l_10013810:
+        mov esi, dword ptr [esp + 0x2c]
+        mov edi, dword ptr [esp + 0x24]
+        mov ebx, dword ptr [esp + 0x28]
+        push esi
+        push edi
+        push ebx
+        call clamp_float_10013510
+        fsubr dword ptr [esp + 0x30]
+        add esp, 0xc
+        mov edx, dword ptr [esp + 0x50]
+        fcomp dword ptr [edx]
+        push esi
+        push edi
+        push ebx
+        fnstsw ax
+        test ah, 0x1
+        jnz l_10013849
+        call clamp_float_10013510
+        fsubr dword ptr [esp + 0x30]
+        add esp, 0xc
+        jmp l_10013857
+    l_10013849:
+        call clamp_float_10013510
+        fsubr dword ptr [esp + 0x30]
+        add esp, 0xc
+        fchs
+    l_10013857:
+        mov ecx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [esp + 0x34]
+        fstp dword ptr [esp + 0x20]
+        mov edx, dword ptr [esp + 0x20]
+        push ecx
+        push edx
+        push eax
+        call clamp_float_10013510
+        mov edx, dword ptr [esp + 0x5c]
+        fcom dword ptr [edx]
+        add esp, 0xc
+        pop edi
+        pop esi
+        fnstsw ax
+        pop ebx
+        test ah, 0x40
+        jz l_10013890
+        mov ecx, dword ptr [esp + 0x2c]
+        fstp st(0)
+        mov dword ptr [ecx], 0x0
+        jmp l_100138b4
+    l_10013890:
+        fld st(0)
+        fmul st, st(1)
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr [esp + 0x14]
+        mov ecx, dword ptr [esp + 0x40]
+        faddp st(1), st
+        fmul dword ptr [ecx + 0x1dd4]
+        mov ecx, dword ptr [esp + 0x2c]
+        fdiv st, st(1)
+        fstp dword ptr [ecx]
+        fstp st(0)
+    l_100138b4:
+        fld dword ptr [ecx]
+        mov edx, dword ptr [esp + 0x44]
+        fcomp qword ptr [edx + 0x60]
+        fnstsw ax
+        test ah, 0x41
+        jnz l_100138c9
+        mov dword ptr [ecx], 0x41a00000
+    l_100138c9:
+        fld dword ptr [esp + 0x18]
+        fsub dword ptr [esp + 0x1c]
+        fcom dword ptr [edx]
+        fld st(0)
+        fnstsw ax
+        test ah, 0x1
+        jz l_100138e2
+        fchs
+    l_100138e2:
+        fld dword ptr [esp + 0x18]
+        fsub dword ptr [esp + 0x20]
+        fcom dword ptr [edx]
+        fst dword ptr [esp + 0x2c]
+        fnstsw ax
+        test ah, 0x1
+        jz l_100138fd
+        fchs
+    l_100138fd:
+        fxch st(1)
+        fcomp st(1)
+        fnstsw ax
+        test ah, 0x41
+        fstp st(0)
+        jnz l_10013919
+        fcom dword ptr [edx]
+        fnstsw ax
+        test ah, 0x1
+        jz l_10013932
+        jmp l_10013930
+    l_10013919:
+        fstp st(0)
+        fld dword ptr [esp + 0x2c]
+        fcomp dword ptr [edx]
+        fld dword ptr [esp + 0x2c]
+        fnstsw ax
+        test ah, 0x1
+        jz l_10013932
+    l_10013930:
+        fchs
+    l_10013932:
+        fld dword ptr [esp + 0x28]
+        fcomp dword ptr [edx]
+        fnstsw ax
+        test ah, 0x40
+        jz l_1001394d
+        fstp st(0)
+        fld dword ptr [edx + 0x58]
+        jmp l_10013984
+    l_1001394d:
+        fld st(0)
+        fmulp st(1), st
+        fld dword ptr [esp + 0x28]
+        fmul dword ptr [esp + 0x28]
+        fadd st, st(1)
+        fdiv dword ptr [esp + 0x28]
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [esp + 0x4]
+        fmul dword ptr [esp + 0x4]
+        faddp st(1), st
+        fdiv dword ptr [esp + 0x4]
+        fld dword ptr [esp + 0x2c]
+        fcomp st(1)
+        fnstsw ax
+        test ah, 0x41
+        jnz l_10013984
+        fstp st(0)
+        fld dword ptr [esp + 0x2c]
+    l_10013984:
+        mov edx, dword ptr [esp + 0x40]
+        mov ecx, dword ptr [esp + 0x30]
+        fmul dword ptr [edx + 0x1dd4]
+        fld st(0)
+        fstp dword ptr [ecx]
+        mov edx, dword ptr [esp + 0x44]
+        fcomp qword ptr [edx + 0x60]
+        fnstsw ax
+        test ah, 0x41
+        jnz l_100139ab
+        mov dword ptr [ecx], 0x41a00000
+    l_100139ab:
+        add esp, 0x24
+        ret
+    }
+}
+
+}  // namespace
+
+// Verwaltungsaufwand eines Heaps: 2 * [0x10016820] (Blockköpfe) + 0x48 (Heapkopf) = 0x68, passt zu len - 0x68 in
+// heap_create 0x10016460. Zweck daraus geschlossen.
+// FUNCTION: D3D 0x10016830
+int __cdecl heap_overhead_10016830() { return return_0x10_10016820() * 2 + 0x48; }
+D3D_HOOK(0x10016830, heap_overhead_10016830, "e8 eb ff ff ff 8d 44 00 48");
+
+// Löst node aus seiner Liste (ohne ihn auf sich zeigen zu lassen) und gibt ihn frei; Ergebnis von heap_free.
+// FUNCTION: D3D 0x10015ee0
+int __cdecl list_remove_free_10015ee0(uint32_t* node) {
+    w(node[0], 4) = node[1];
+    w(node[1], 0) = node[0];
+    return heap_free_10016620(u(node));
+}
+D3D_HOOK(0x10015ee0, list_remove_free_10015ee0, "8b 44 24 04 50 8b 08");
+
+// Gibt node an die Freiliste obj+0x128 zurück (vorn eingehängt). Gegenstück zu 0x10016cb0.
+// FUNCTION: D3D 0x10016d00
+int __cdecl pool_release_node_10016d00(uint8_t* obj, uint32_t* node) {
+    list_unlink_10015f00(node);
+    return list_push_front_10015f90(reinterpret_cast<uint32_t*>(obj + 0x128), node);
+}
+D3D_HOOK(0x10016d00, pool_release_node_10016d00, "56 8b 74 24 0c 56");
+
+// Gibt alle Knoten der Liste frei (bricht ab, sobald heap_free nicht 1 liefert) und leert den Kopf.
+// Gibt das letzte Ergebnis von heap_free zurück, 1 bei leerer Liste (EAX beim RET).
+// FUNCTION: D3D 0x10015e70
+int __cdecl list_free_all_10015e70(uint32_t* head) {
+    int r = 1;
+    uint32_t n = head[0];
+    while (n != u(head) && r == 1) {
+        const uint32_t cur = n;
+        n = w(cur, 0);
+        r = heap_free_10016620(cur);
+    }
+    head[1] = u(head);
+    head[0] = u(head);
+    return r;
+}
+D3D_HOOK(0x10015e70, list_free_all_10015e70, "56 57 8b 7c 24 0c");
+
+// heap_alloc und (size + 3) / 4 Worte nullen; gibt den Block zurück (0 ohne Speicher).
+// FUNCTION: D3D 0x100165e0
+uint32_t __cdecl heap_alloc_zeroed_100165e0(uint32_t heap, uint32_t size) {
+    const uint32_t p = heap_alloc_10016510(heap, size);
+    if (p) {
+        const uint32_t n = (size + 3) >> 2;
+        for (uint32_t i = 0; i < n; ++i) up(p)[i] = 0;
+    }
+    return p;
+}
+D3D_HOOK(0x100165e0, heap_alloc_zeroed_100165e0, "8b 44 24 04 56 8b 74 24 0c");
+
+// Knoten aus der Freiliste [0x100bc458]+0x1dfc holen (ausgehängt), sonst 0x18 Byte aus dem Heap [0x100bc470].
+// FUNCTION: D3D 0x10016840
+uint32_t __cdecl node_acquire_10016840() {
+    const uint32_t n = list_first_10015fd0(up(g_100bc458() + 0x1dfc));
+    if (!n) return heap_alloc_10016510(g_100bc470(), 0x18);
+    list_unlink_10015f00(up(n));
+    return n;
+}
+D3D_HOOK(0x10016840, node_acquire_10016840, "a1 58 c4 0b 10 56");
+
+// Knoten aus der Freiliste obj+0x128 holen, sonst 0xe0c Byte aus dem Heap [obj+0x100]; +8 = 0, ans Ende von head.
+// Gibt den Knoten zurück, 0 ohne Speicher.
+// FUNCTION: D3D 0x10016cb0
+uint32_t __cdecl pool_acquire_node_10016cb0(uint8_t* obj, uint32_t* head) {
+    uint32_t n = list_pop_front_10015fb0(reinterpret_cast<uint32_t*>(obj + 0x128));
+    if (!n) {
+        n = heap_alloc_10016510(at(obj, 0x100), 0xe0c);
+        if (!n) return 0;
+    }
+    w(n, 8) = 0;
+    list_push_back_10015ec0(head, up(n));
+    return n;
+}
+D3D_HOOK(0x10016cb0, pool_acquire_node_10016cb0, "56 57 8b 7c 24 0c");
+
+// Fügt node vor dem ersten Knoten mit größerem Feld +8 (vorzeichenlos) ein, sonst ans Ende. 0 bei Nullzeiger,
+// sonst Ergebnis von list_push_back.
+// FUNCTION: D3D 0x10015f20
+int __cdecl list_insert_sorted_10015f20(uint32_t* head, uint32_t* node) {
+    if (!head || !node) return 0;
+    uint32_t p = list_first_10015fd0(head);
+    if (p) {
+        for (;;) {
+            if (w(p, 8) > node[2]) return list_push_back_10015ec0(up(p), node);
+            p = list_next_10015ea0(u(head), up(p));
+            if (!p) return list_push_back_10015ec0(head, node);
+        }
+    }
+    return list_push_back_10015ec0(head, node);
+}
+D3D_HOOK(0x10015f20, list_insert_sorted_10015f20, "56 8b 74 24 08 33 c0");
+
+// Normiert v (3 floats) mit [0x100231b4] / Länge, Länge aus 0x10015d20 kommt in ST0 zurück; ist |v|² gleich
+// [0x100231b0] (oder NaN), bleibt v und |v|² (als float) kommt zurück. 1:1 aus dem Maschinencode, schreibt |v|² wie
+// das Original in den eigenen Argumentplatz; [0x100231b4] liegt während des Aufrufs auf dem Stapel.
+// FUNCTION: D3D 0x10015d40
+__declspec(naked) double __cdecl vec3_normalize_10015d40(float* /*v*/) {
+    __asm {
+        push esi
+        mov esi, [esp + 8]
+        fld dword ptr [esi + 8]
+        fld dword ptr [esi + 4]
+        fld dword ptr [esi]
+        fld st(0)
+        fmul st, st(1)
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fld st(3)
+        fmul st, st(4)
+        faddp st(1), st
+        fstp dword ptr [esp + 8]
+        fstp st(0)
+        fstp st(0)
+        fstp st(0)
+        call consts_100231b0
+        mov ecx, eax
+        fld dword ptr [esp + 8]
+        fcomp dword ptr [ecx]
+        fnstsw ax
+        test ah, 0x40
+        jnz ret_len
+        push dword ptr [ecx + 4]
+        mov eax, [esp + 0xc]
+        push eax
+        call sqrt_or_default_10015d20
+        add esp, 4
+        fld st(0)
+        fdivr dword ptr [esp]
+        fld st(0)
+        fmul dword ptr [esi]
+        fstp dword ptr [esi]
+        fld st(0)
+        fmul dword ptr [esi + 4]
+        fstp dword ptr [esi + 4]
+        fmul dword ptr [esi + 8]
+        fstp dword ptr [esi + 8]
+        add esp, 4
+        pop esi
+        ret
+    ret_len:
+        fld dword ptr [esp + 8]
+        pop esi
+        ret
+    }
+}
+D3D_HOOK(0x10015d40, vec3_normalize_10015d40, "56 8b 74 24 08 d9 46 08");
+
+// Hängt alle Knoten der Liste obj+8 (Verkettung an Knoten+8) aus ihrer Liste an Knoten+0 und gibt sie an die
+// Freiliste [0x100bc458]+0x1dfc zurück; wird die Liste an [Knoten+0x14]+0x64 leer, Bit 0x40 in [Knoten+0x14]+0x44
+// löschen. Danach obj+8 leeren; gibt das Ergebnis von list_init zurück.
+// FUNCTION: D3D 0x100169c0
+int __cdecl node_list_release_all_100169c0(uint8_t* obj) {
+    uint32_t* head = reinterpret_cast<uint32_t*>(obj + 8);
+    for (uint32_t p = list_first_10015fd0(head); p; p = list_next_10015ea0(u(head), up(p))) {
+        uint32_t* n = up(p - 8);
+        list_unlink_10015f00(n);
+        list_push_back_10015ec0(up(g_100bc458() + 0x1dfc), n);
+        if (list_is_empty_10015ff0(up(n[5] + 0x64))) at(ptr(n[5]), 0x44) &= ~0x40u;
+    }
+    return list_init_10015e50(head);
+}
+D3D_HOOK(0x100169c0, node_list_release_all_100169c0, "8b 44 24 04 53 57");
+
+// Prüft box gegen die Ebenen i < [0x100baaac], deren Bit in mask gesetzt ist (0x10013ff0): keine Ecke davor -> 0
+// zurück, node bleibt draußen; ganz davor -> Bit in mask löschen. Sonst node+0x48 = Restmaske, node+0x44 |= 0x10,
+// node ans Ende der Liste [0x100d2400]+0x1ddc (Rückgabe 1). Sichtbarkeitstest, Zweck aus dem Muster geschlossen.
+// FUNCTION: D3D 0x100141a0
+int __cdecl node_cull_planes_100141a0(uint8_t* node, const float* box, uint32_t mask) {
+    uint32_t result = mask;
+    uint32_t bits = mask;
+    uint32_t bit = 1;
+    for (uint32_t i = 0; i < g_plane_count_100baaac(); ++i) {
+        if (bits & 1) {
+            const int r = box_plane_side_10013ff0(box, static_cast<int>(i));
+            if (r == 0) return 0;
+            if (r == 1) result ^= bit;
+        }
+        bit <<= 1;
+        bits >>= 1;
+    }
+    at(node, 0x48) = result;
+    at(node, 0x44) |= 0x10;
+    return list_push_back_10015ec0(up(g_100d2400() + 0x1ddc), reinterpret_cast<uint32_t*>(node));
+}
+D3D_HOOK(0x100141a0, node_cull_planes_100141a0, "a1 ac aa 0b 10 53");
+
+// Alle Gruppen der Liste obj+0x8000 nach obj+0x8008 umhängen; von jeder Gruppe die Einträge der Liste Gruppe+8
+// aushängen, ihren Tabellenplatz [Eintrag+0x34] freigeben (0x10011120), +0x34 = 0, Eintrag freigeben.
+// Danach obj+0x8014 = 1. EAX beim RET: 0 (letztes list_first), ohne obj nicht gesetzt.
+// FUNCTION: D3D 0x10011160
+int __cdecl slot_groups_release_all_10011160(uint8_t* obj) {
+    if (!obj) return 0;
+    uint32_t* groups = reinterpret_cast<uint32_t*>(obj + 0x8000);
+    uint32_t g;
+    while ((g = list_first_10015fd0(groups)) != 0) {
+        list_unlink_10015f00(up(g));
+        list_push_back_10015ec0(reinterpret_cast<uint32_t*>(obj + 0x8008), up(g));
+        uint32_t* items = up(g + 8);
+        uint32_t e;
+        while ((e = list_first_10015fd0(items)) != 0) {
+            list_unlink_10015f00(up(e));
+            slot_release_com_10011120(obj, static_cast<int>(w(e, 0x34)));
+            w(e, 0x34) = 0;
+            heap_free_10016620(e);
+        }
+    }
+    at(obj, 0x8014) = 1;
+    return 0;
+}
+D3D_HOOK(0x10011160, slot_groups_release_all_10011160, "53 8b 5c 24 08 55");
+
+// Für jeden Knoten der Liste [s+4]+0x58: Oberfläche [Tabelle + [Knoten+0x30]*12 + 8] mit Tabelle
+// [[[[s+8]+0x74]+8]+0x178]+0x8018; IsLost (Vtable +0x60) == DDERR_SURFACELOST -> Restore (+0x6c), dann Blt (+0x14)
+// mit DDBLT_COLORFILL (0x400) und Farbe 0. Gibt immer 0 zurück. Das Original setzt in der DDBLTFX nur dwSize und
+// dwFillColor (Rest Stapelinhalt), hier ist der Rest 0.
+// FUNCTION: D3D 0x10015860
+int __cdecl stream_surfaces_restore_clear_10015860(uint8_t* s) {
+    const uint32_t owner = w(w(at(s, 8), 0x74), 8);
+    uint32_t p = list_first_10015fd0(up(at(s, 4) + 0x58));
+    if (!p) return 0;
+    do {
+        const uint32_t entry = w(w(owner, 0x178), 0x8018) + w(p, 0x30) * 12;
+        if (w(entry, 8)) {
+            if (com_call0(w(entry, 8), 0x60) == 0x887601c2u) com_call0(w(entry, 8), 0x6c);
+            const uint32_t surf = w(entry, 8);
+            uint32_t fx[25] = {};
+            fx[0] = 0x64;
+            fx[0x50 / 4] = 0;
+            auto* vtbl = *reinterpret_cast<uint8_t**>(surf);
+            using Blt = uint32_t(__stdcall*)(uint32_t, void*, uint32_t, void*, uint32_t, void*);
+            (*reinterpret_cast<Blt*>(vtbl + 0x14))(surf, nullptr, 0, nullptr, 0x400, fx);
+        }
+        p = list_next_10015ea0(at(s, 4) + 0x58, up(p));
+    } while (p);
+    return 0;
+}
+D3D_HOOK(0x10015860, stream_surfaces_restore_clear_10015860, "83 ec 64 53 55 8b 6c 24 70");
+
+// realloc im Heap von 0x10016510: 0 bei p == 0; size == 0 gibt p frei (Rückgabe 0); passt die neue Größe
+// ((size+3)&~3) in den Block, p zurück. Sonst den freien Folgeblock anhängen (Rest > 0x10 wird neuer freier Block
+// vorn in der Freiliste) oder neu belegen, kopieren und p freigeben. Der Zuwachs wird genullt.
+// FUNCTION: D3D 0x100166d0
+uint32_t __cdecl heap_realloc_100166d0(uint32_t p, uint32_t size) {
+    if (!p) return 0;
+    if (!size) {
+        heap_free_10016620(p);
+        return 0;
+    }
+    const uint32_t blk = p - 0x10;
+    const uint32_t old_size = w(blk, 4) & ~3u;
+    const uint32_t new_size = (size + 3) & ~3u;
+    if (old_size >= new_size) return p;
+    const uint32_t next = old_size + blk + 0x10;
+    const uint32_t next_size = w(next, 4);
+    const uint32_t heap = w(blk, 0);
+    if (!(next_size & 1)) {
+        const uint32_t total = next_size + old_size + 0x10;
+        if (total >= new_size) {
+            const uint32_t prev_free = w(next, 8);
+            if (prev_free) {
+                w(prev_free, 0) = w(next, 0);
+            } else {
+                w(heap, 0xc) = w(next, 0);
+            }
+            if (w(next, 0)) w(w(next, 0), 8) = w(next, 8);
+            if (total - new_size > 0x10) {
+                const uint32_t rest = blk + new_size + 0x10;
+                w(rest, 4) = next_size - new_size + old_size;
+                w(blk, 4) = g_heap_alloc_flags_100bc410() | new_size | 1;
+                w(rest, 0xc) = blk;
+                const uint32_t head = w(heap, 0xc);
+                w(rest, 0) = head;
+                if (head) w(head, 8) = rest;
+                w(rest, 8) = 0;
+                w(heap, 0xc) = rest;
+                w(rest, static_cast<int>(w(rest, 4) + 0x1c)) = rest;
+            } else {
+                w(next, static_cast<int>(next_size + 0x1c)) = blk;
+                w(blk, 4) = w(blk, 4) + next_size + 0x10;
+            }
+            mem_fill_100163b0(ptr(p + old_size), 0, static_cast<int>(new_size - old_size));
+            return p;
+        }
+    }
+    const uint32_t q = heap_alloc_10016510(heap, new_size);
+    mem_copy_backward_10016360(ptr(q), ptr(p), static_cast<int>(old_size));
+    mem_fill_100163b0(ptr(q + old_size), 0, static_cast<int>(new_size - old_size));
+    heap_free_10016620(p);
+    return q;
+}
+D3D_HOOK(0x100166d0, heap_realloc_100166d0, "53 55 8b 6c 24 0c");
+
+// Aus Knoten (+0xc, +0x10: y-Bereich, +0x14/+0x18: Mitte, halbe Kante [[0x100d2400]+0x1db8]) und dem Punkt
+// 0x100bb21c/0x100bb220/0x100bb224 zwei Werte (Faktor [[0x100d2400]+0x1dd4], über [0x10023210] -> 20.0) nach
+// out1/out2. Bedeutung nicht belegt (Aufrufer SPPD_TERRAIN_RenderTerrainDataSetup). Rechnung im naked Helfer.
+// FUNCTION: D3D 0x10013570
+void __cdecl terrain_node_metrics_10013570(const uint8_t* node, float* out1, float* out2) {
+    terrain_node_metrics_x87(node, out1, out2, g_100bb21c(), g_100bb220(), g_100bb224(), g_100d2400(),
+                             consts_100231b0());
+}
+D3D_HOOK(0x10013570, terrain_node_metrics_10013570, "83 ec 24 a1 1c b2 0b 10");
