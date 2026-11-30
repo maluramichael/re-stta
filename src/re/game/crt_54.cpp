@@ -384,9 +384,8 @@ __declspec(naked) void __cdecl matrix_euler_54d260(float* out, const float* m, u
 RE_HOOK(0x54d260, matrix_euler_54d260, "83 ec 14 8b 44 24 20 53");
 
 // ---- Welle 15: Pfade, Streams, Zeichenklassen, qsort, Datei-Deskriptoren (Paket w15_11)
-// Nicht nachgebaut: 0x54d7a4 (Gleitkomma-Initialisierung beim Start), 0x54ec55 (Programmende mit ExitProcess),
-// 0x54ecb7 und 0x54ed2b (malloc- und free-Kern mit Small-Block-Heap), 0x54f13a (initterm-Aufrufe beim Start),
-// 0x54f167 und 0x54f189 (exit, doexit). Die Kerne von acos und asin (0x54e1dd, 0x54e3ad) stehen seit Welle 21
+// 0x54d7a4, 0x54ec55, 0x54ecb7, 0x54ed2b, 0x54f13a, 0x54f167 und 0x54f189 (Startcode, Programmende, Kern von
+// malloc und free) stehen seit Welle X (#3174) in crt_rest_0.cpp. Die Kerne von acos und asin (0x54e1dd, 0x54e3ad) stehen seit Welle 21
 // als naked asm am Dateiende.
 
 int __cdecl crt_isctype_54e73f(int c, int mask);

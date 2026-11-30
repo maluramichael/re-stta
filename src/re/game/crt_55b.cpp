@@ -145,8 +145,8 @@ int __cdecl crt_alloc_osfhnd_555ceb() {
 RE_HOOK(0x555ceb, crt_alloc_osfhnd_555ceb, "53 56 57 83 cb ff 33 ff 33 f6");
 
 // ---- Welle 15 (Paket w15_12): Meldung bei Laufzeitfehler, raise, commit, mbctoupper, sopen.
-// Nicht nachgebaut: 0x5541c3 und 0x55430b (Heap-Init, _chkstk), 0x554064 seit Welle 21 am Dateiende,
-// 0x5553c0, 0x5554d9, 0x55551e (Heap-Interna).
+// 0x554064 seit Welle 21 am Dateiende. Heap-Init (0x5541c3, 0x55430b) und Heap-Interna (0x5553c0, 0x5554d9,
+// 0x55551e) seit Welle X (#3174) in crt_rest_1.cpp bis crt_rest_3.cpp.
 
 namespace {
 auto* const crt_map_oserr_551da4 = re::orig<void __cdecl(unsigned)>(0x551da4);
@@ -427,9 +427,8 @@ int __cdecl crt_sopen_555eae(const char* path, unsigned oflag, int shflag, int p
 }
 RE_HOOK(0x555eae, crt_sopen_555eae, "55 8b ec 83 ec 1c 8b 4d 0c");
 
-// ---- Welle 21 (Paket w21_2): Umgebungsblock. Nicht nachgebaut aus diesem Bereich: Heap-Interna (0x5546df,
-// 0x554727, 0x554d84, 0x554e35, 0x554f30, 0x555226, 0x55536a, 0x5553c0, 0x555482, 0x5554d9, 0x55551e, 0x555726,
-// 0x55584a), Heap-Init (0x554196, 0x5541c3, 0x55430b), SEH (0x55443e, 0x55451d).
+// ---- Welle 21 (Paket w21_2): Umgebungsblock. Heap-Interna, Heap-Init und SEH aus diesem Bereich stehen seit
+// Welle X (#3174) in crt_rest_1.cpp bis crt_rest_4.cpp.
 
 namespace {
 auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT

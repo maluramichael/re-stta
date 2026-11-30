@@ -217,16 +217,18 @@ Fehler in früheren Nachbauten, beim Lesen der Disassembly in den Wellen 15 bis 
 - `crt_fn_552158` (0x552158): Die acos/asin-Hüllen 0x54e1c0 und 0x54e390 springen danach in die Kerne 0x54e1dd/0x54e3ad, deren erster Sprung (`JZ` nach `PUSH EDX`, `FSTCW`) das ZF aus dem `CMP EAX,0x7ff00000` in 0x552158 auswertet (gesetzt bei NaN oder Unendlich). Der C++-Nachbau garantierte dieses Flag nicht; jetzt naked asm.
 - `dx_error_string_55a9e0` (0x55a9e0): endet mit `RET 0xC`, der Original-Aufrufer `dierr_string` (0x54ce2f) räumt den Stapel nicht ab. Der nachgebaute `dierr_string` rief die Funktion als `__cdecl` und hätte bei jedem DirectInput-Fehler den Stapel um 12 Byte verschoben; jetzt `__stdcall`.
 
-## Was per Hook original bleibt (Stand 30.11.2026, 57 Funktionen)
+## Welle X: der Rest, der per Hook original blieb (30.11.2026, #3174)
 
-Diese Funktionen bleiben bewusst Originalcode. Ein Hook ist dort nicht sicher oder wirkungslos:
+Bis Welle 22 blieben 57 Funktionen bewusst Originalcode: Startcode und Programmende, SEH und Unwinding, `_chkstk`, Small-Block-Heap samt Kern von malloc/free und `realloc`, ein 3-Byte-Fragment. Seit Welle X sind auch sie eigener Code, die Exe ist damit zu 100 % nachgebaut (3439 von 3439 Funktionen laut `tools/progress.py`). Dateien `src/re/game/crt_rest_0.cpp` bis `crt_rest_4.cpp`.
 
-- **Startcode und Programmende:** `entry` (0x54eb3a), initterm, exit/doexit, `__exit`, `abort`, `__amsg_exit`, Gleitkomma- und Locale-Init, Kommandozeile und Umgebung beim Start (0x553d06, 0x553d5e, 0x553e17). Laufen vor dem Laden von `stta-re.dll` oder beenden den Prozess.
-- **SEH und Unwinding:** `RtlUnwind`-Thunk, `__global_unwind2`, `__local_unwind2`, `__NLG_Notify1`, `__CallSettingFrame@12`, Ausnahmefilter 0x553b82 und die Locale-Hüllen mit SEH-Rahmen um `_alloca` (0x55323b, 0x553554, 0x5591cf). Ein zusätzlicher Rahmen zwischen Unwinder und Handler bricht die Kette.
-- **`_chkstk`** (0x54e710): verändert ESP und springt zurück.
-- **Small-Block-Heap und Regionen** (0x5546df bis 0x55584a, Kern von malloc/free 0x54ecb7/0x54ed2b, `realloc` 0x559692): bleiben original, solange Blöcke im Umlauf sind. Ein Nachbau ließe sich nur als C++ ohne Befehlsvergleich schreiben.
-- **Fragmente:** 0x558e5d (3 Byte, direkt dahinter beginnt die nächste Funktion).
+Warum die alten Gründe nicht mehr gelten:
 
-Diesen Rest ersetzt erst eine eigene Laufzeit (#3174) bzw. die eigenständige Exe (#3175), nicht ein weiterer Hook.
+- **Zeitpunkt:** `stta.exe` schreibt am Einsprungpunkt zuerst die Originalbytes zurück und lädt dann `stta-re.dll` (`src/launcher/launcher.cpp`). Alle Hooks stehen, bevor irgendein Startcode der Exe läuft: kein Heap-Block im Umlauf, keine Datei offen, kein SEH-Rahmen gesetzt. Auch `entry` (0x54eb3a) ist damit per Hook ersetzbar; vorher hat der Stub den Hook beim Zurückschreiben überschrieben.
+- **1:1 naked asm:** Jede der 56 Funktionen ist Befehl für Befehl aus dem Listing übernommen und per `verify2.py`, `flow.py` und `calls.py` gegen die Exe geprüft. Kein Compiler-Prolog, kein zusätzlicher Stapelrahmen: `_chkstk` verändert ESP wie das Original, Unwinder und Handler stehen in derselben SEH-Kette, der Heap arbeitet auf denselben Datenstrukturen und Globals. Nicht auf unsere eigene Laufzeit umgeleitet, weil Heap, Dateitabelle, errno und Locale der Exe-CRT von den übrigen Nachbauten weiter benutzt werden.
+- **SEH-Rahmen:** Handler (`_except_handler3` 0x554460) und Scope-Tabellen (z.B. 0x55ca30 in `entry`, 0x55cba8 in 0x55323b) bleiben Exe-Adressen. Filter- und `__except`-Blöcke laufen im Original und setzen hinter den Hook-Bytes im Originalcode fort; das geht, weil der Nachbau denselben Rahmen aufbaut. `RtlUnwind` bekommt als Ziel weiter die Exe-Adresse 0x554380 (`__global_unwind2`), der Epilog dort ist bytegleich.
+- **Sprünge in die Hook-Bytes:** Für jede Funktion ist die ganze Exe nach Sprüngen, Calls und absoluten Werten auf +1 bis +4 durchsucht. Kein echter Treffer, alle Funde lagen mitten in anderen Befehlen.
+- **Fragment 0x558e5d** (`XOR EAX,EAX` / `RET`, direkt dahinter beginnt 0x558e60): Der einzige Aufrufer 0x557b5e ist nachgebaut und ruft den Nachbau direkt. `RE_HOOK` mit weniger als 5 Byte prüft nur die Bytes und patcht nicht (`src/re/hook.cpp`); `check_hooks.py` erlaubt das nur, wenn die Bytes die ganze Funktion abdecken.
+
+Offen: Spieltest (beast war gesperrt) und Gegenprobe mit `-Off` der neuen Namen. Die Exe läuft weiter im Prozess der Original-Exe; Globals, Tabellen und Ressourcen übernimmt erst #3175.
 
 Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.

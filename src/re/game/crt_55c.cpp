@@ -2,9 +2,8 @@
 // Enthalten: 96-Bit-Schiebehilfen und Null-Tests der Gleitkomma-Umwandlung, x87-Status und -Steuerwort, Umrechnung
 // Doppel- nach Erweiterungsformat, Zeichenumwandlung (wctomb, mbtowc), mbcs-strrchr, setmode, gmtime, Datumsberechnung
 // der Zeitzone, MessageBox-Zugriff, Suche in der Umgebung, Abbruch mit Laufzeitfehler 2, x87-Ausnahmen auslösen.
-// Nicht nachgebaut: 0x558e5d (3 Byte, direkt dahinter beginnt 0x558e60, zu kurz für den 5-Byte-Hook), 0x559692 (realloc,
-// arbeitet direkt im Small-Block-Heap; Heap-Interna bleiben original, solange Blöcke im Umlauf sind), 0x55bbf0
-// (__CallSettingFrame@12, SEH).
+// 0x558e5d (3-Byte-Fragment) steht in crt_55c_w151.cpp, realloc 0x559692 und __CallSettingFrame@12 0x55bbf0 seit
+// Welle X (#3174) in crt_rest_4.cpp.
 #include "re.h"
 
 #include <windows.h>
