@@ -13,6 +13,7 @@
  * Nach der Installation: StarshipTroopers.exe ist der Starter (stta.exe), das Original des Nvidia-Stands liegt
  * als StarshipTroopers.orig.exe daneben, D3D.dll ist die eigene, D3D_orig.dll die des Nvidia-Stands. Alte
  * Verknüpfungen auf StarshipTroopers.exe starten damit re-stta. Icons kommen aus StarshipTroopers.orig.exe.
+ * Zum Schluss erzeugt der Starter stta-image.bin (make_image), damit startet das Spiel im eigenen Image (#3175).
  *
  * Payload: Deltas (Daten des Nvidia-Stands aus dem Community-Patch) und die re-stta-Dateien stecken als RCDATA
  * in der Exe (payload.h und payload-<config>.rc erzeugt CMake). Jede Payload-Datei außer *.dlt landet unter
@@ -357,6 +358,47 @@ static void copy_icon(const wchar_t *dir)
     if (!c.n) say(L"Could not copy the game icon to StarshipTroopers.exe (the game works anyway).");
 }
 
+/* stta-image.bin (#3175): Der installierte Starter erzeugt sie aus StarshipTroopers.orig.exe, danach läuft das Spiel
+   im eigenen Image. Erst ins Manifest ("N"), dann erzeugen: core_undo löscht sie so beim Entfernen und vor jeder
+   Neuinstallation, ein neues stta-re.dll bekommt immer ein passendes Image. Scheitert es, startet der Starter das
+   Spiel wie bisher über die Original-Exe. */
+#define IMAGE_FILE L"stta-image.bin"
+
+static void make_image(const wchar_t *dir)
+{
+    wchar_t path[MAX_PATH], cmd[MAX_PATH + 32];
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    unsigned char *m, *out;
+    DWORD len, code = 1;
+    int pos;
+    join(path, dir, MANIFEST);
+    if (!(m = read_file(path, &len))) return;
+    out = HeapAlloc(GetProcessHeap(), 0, len + 64);
+    if (!out) return;
+    CopyMemory(out, m, len);
+    HeapFree(GetProcessHeap(), 0, m);
+    pos = (int)len;
+    manifest_add((char *)out, &pos, (int)len + 64, 'N', IMAGE_FILE);
+    if (!write_file(path, out, (DWORD)pos)) {
+        HeapFree(GetProcessHeap(), 0, out);
+        return;
+    }
+    HeapFree(GetProcessHeap(), 0, out);
+    join(path, dir, L"StarshipTroopers.exe");
+    wsprintfW(cmd, L"\"%s\" --make-image", path);
+    ZeroMemory(&si, sizeof si);
+    si.cb = sizeof si;
+    if (CreateProcessW(path, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 60000);
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    if (code) say(L"Could not prepare %s (details in stta-re.log). The game starts the old way.", IMAGE_FILE);
+    else say(L"Prepared %s.", IMAGE_FILE);
+}
+
 static int do_install(const wchar_t *dir, int shortcut)
 {
     struct todo extra[MAX_TODO];
@@ -386,6 +428,7 @@ static int do_install(const wchar_t *dir, int shortcut)
     rc = core_install(dir, extra, n, NULL);
     if (rc) return rc;
     copy_icon(dir);
+    make_image(dir);
     if (shortcut && !make_shortcut(dir, lnk)) {
         say(L"Could not create the desktop shortcut.");
         shortcut = 0;

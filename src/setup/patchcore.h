@@ -422,6 +422,8 @@ static int core_undo(const wchar_t *game, const wchar_t *skip)
     DeleteFileW(path);
     join(path, game, L"stta-d3d.log");
     DeleteFileW(path);
+    join(path, game, L"stta-re-image.log");   /* Rückfall des Starters aus dem Image (#3175) */
+    DeleteFileW(path);
     remove_setup_traces(game);
     say(L"Done. The original files are back.");
     return 0;

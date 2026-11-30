@@ -174,6 +174,7 @@ extern "C" __declspec(dllexport) int __cdecl re_image_start() {
     }
     if (!resolve_imports(base)) return 0;
     HMODULE res = LoadLibraryExA(path.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!res) res = LoadLibraryExA(path.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);  // XP kennt das zweite Flag nicht
     char class_name[64] = {};
     const int n = res ? LoadStringA(res, 1, class_name, sizeof class_name) : 0;
     re::log("IMAGE: Ressourcen-Modul %p (%lu), String 1 hat %d Zeichen\n", static_cast<void*>(res),
