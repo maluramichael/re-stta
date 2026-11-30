@@ -2674,13 +2674,13 @@ int __cdecl params_init_by_type_4fe3f0(void* p, unsigned idx) {
 RE_HOOK(0x4fe3f0, params_init_by_type_4fe3f0, "8b 44 24 08 53 56 83 f8 09 57");
 
 // ---- Paket w14_9
+int __cdecl sound_sample_play_4f4910(int, int, int, void*, int, int);  // Nachbau weiter unten (0x4f4910)
 namespace {
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 auto* const global_5b861c_get = re::orig<int __cdecl()>(0x4f0740);
 auto* const voice_samples_load_4f45d0 = re::orig<int __cdecl(int)>(0x4f45d0);
 auto* const sound_effect_load_4f42d0 = re::orig<int __cdecl(int)>(0x4f42d0);
-auto* const fn_4f4910 = re::orig<int __cdecl(int, int, int, void*, int, int)>(0x4f4910);
 auto* const table_592488_entry = re::orig<uint8_t* __cdecl(int)>(0x4b0040);
 auto* const find_free_slot_table23c_4b01b0 = re::orig<int __cdecl(void*)>(0x4b01b0);
 auto* const find_free_slot_36_4b0050 = re::orig<int __cdecl(void*, int)>(0x4b0050);
@@ -2756,7 +2756,7 @@ int sound_play_slot(int id, int a, int flag, int vol) {
     int& used = re::global<int>(0x5b92b0 + id * 4);
     int result = -1;
     if (used < re::global<int>(0x597c94 + id * 0x20)) {
-        result = fn_4f4910(sample, a, re::global<int>(0x597c90 + id * 0x20),
+        result = sound_sample_play_4f4910(sample, a, re::global<int>(0x597c90 + id * 0x20),
                            reinterpret_cast<void*>(0x597c78 + id * 0x20), flag, vol);
         if (result >= 0) {
             re::global<int>(0x5cdd68 + result * 19 * 4) = id;
@@ -2880,7 +2880,7 @@ int __cdecl sound_say_channel_4f5350(int a, int b, int c) {
     const int sample = re::global<int>(0x5b87e4 + (a + b * 10) * 4);
     if (sample == 0) return -1;
     const int base = re::global<int>(0x5a3398 + a * 4) + b * 0x20;
-    const int ch = fn_4f4910(sample, c, at<int>(reinterpret_cast<void*>(base), 0x18), reinterpret_cast<void*>(base), 1,
+    const int ch = sound_sample_play_4f4910(sample, c, at<int>(reinterpret_cast<void*>(base), 0x18), reinterpret_cast<void*>(base), 1,
                              float_bits(g_volume_plain));
     bt_log(reinterpret_cast<const char*>(0x586dd8), ch);
     if (ch >= 0) re::global<int>(0x5cdd68 + ch * 19 * 4) = a;
@@ -4022,3 +4022,216 @@ int __cdecl ground_decal_update_4f0750(void* self) {
     return 1;
 }
 RE_HOOK(0x4f0750, ground_decal_update_4f0750, "55 8b ec 83 e4 f8 81 ec 1c 01 00 00");
+
+// ---- Welle 21, Paket 0: Funktionen mit Sprungtabellen als naked asm 1:1 ----
+namespace {
+auto* const __ftol = re::orig<int __cdecl()>(0x54dd50);  // Argument in ST0, Ergebnis in EDX:EAX
+auto* const global_5b7e88_nonzero = re::orig<int __cdecl()>(0x4effe0);
+auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);
+}  // namespace
+
+// FSOUND-Sample abspielen: Standardwerte holen, Lautstärke = Eintrag +0x10 mal Faktor (__ftol), bei Position 3D (Abstand zum Hörer
+// 0x4f0090 gegen Reichweite) sonst 2D; Kanal in g_samples eintragen. Rückgabe: Kanal, -1 oder 1 (Ton aus).
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// FUNCTION: STTA 0x4f4910
+__declspec(naked) int __cdecl sound_sample_play_4f4910(int, int, int, void*, int, int) {
+    __asm {
+        sub esp, 0x34
+        mov eax, dword ptr ds:[0x5baf34]
+        push ebx
+        push ebp
+        push esi
+        push edi
+        mov edi, 0x1
+        test eax, eax
+        mov dword ptr [esp + 0x10], edi
+        jnz L_4f4933
+        mov eax, edi
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x34
+        ret
+    L_4f4933:
+        mov ebx, dword ptr [esp + 0x48]
+        lea eax, dword ptr [esp + 0x18]
+        lea ecx, dword ptr [esp + 0x48]
+        push eax
+        lea edx, dword ptr [esp + 0x20]
+        push ecx
+        lea eax, dword ptr [esp + 0x1c]
+        push edx
+        push eax
+        push ebx
+        call dword ptr ds:[0x55c28c]
+        mov esi, dword ptr [esp + 0x54]
+        fild dword ptr [esi + 0x10]
+        fmul dword ptr [esp + 0x5c]
+        call dword ptr [__ftol]
+        fld dword ptr [esp + 0x50]
+        fcomp dword ptr ds:[0x55c324]
+        mov ebp, eax
+        mov dword ptr [esp + 0x20], 0x0
+        mov dword ptr [esp + 0x24], 0x0
+        mov dword ptr [esp + 0x28], 0x0
+        fnstsw ax
+        test ah, 0x40
+        jnz L_4f4a4a
+        call dword ptr [global_5b7e88_nonzero]
+        cmp eax, edi
+        jnz L_4f4a3d
+        mov eax, dword ptr [esp + 0x58]
+        cmp eax, edi
+        mov edi, dword ptr [esp + 0x4c]
+        jnz L_4f4a1b
+        test edi, edi
+        jz L_4f4a1b
+        call dword ptr [global_5b7f18_get]
+        test eax, eax
+        jz L_4f4a1b
+        call dword ptr [global_5b7f18_get]
+        fld dword ptr [eax + 0x18]
+        fsub dword ptr [edi]
+        fstp dword ptr [esp + 0x38]
+        call dword ptr [global_5b7f18_get]
+        fld dword ptr [eax + 0x1c]
+        fsub dword ptr [edi + 0x4]
+        fstp dword ptr [esp + 0x3c]
+        call dword ptr [global_5b7f18_get]
+        fld dword ptr [eax + 0x20]
+        fsub dword ptr [edi + 0x8]
+        fld st
+        fmul st, st(1)
+        fld dword ptr [esp + 0x3c]
+        fmul dword ptr [esp + 0x3c]
+        push ecx
+        faddp st(1), st
+        fld dword ptr [esp + 0x3c]
+        fmul dword ptr [esp + 0x3c]
+        faddp st(1), st
+        fstp dword ptr [esp]
+        fstp st
+        call dword ptr [sqrt_guarded_53c9f0]
+        fcomp dword ptr [esp + 0x54]
+        add esp, 0x4
+        fnstsw ax
+        test ah, 0x41
+        jnz L_4f4a1b
+        pop edi
+        pop esi
+        pop ebp
+        or eax, 0xffffffff
+        pop ebx
+        add esp, 0x34
+        ret
+    L_4f4a1b:
+        mov dword ptr [esp + 0x20], 0x0
+        mov dword ptr [esp + 0x24], 0x0
+        mov dword ptr [esp + 0x28], 0x0
+        mov dword ptr [esp + 0x10], 0x0
+        jmp L_4f4a4e
+    L_4f4a3d:
+        push 0x586bb4
+        call dword ptr [bt_fatal]
+        add esp, 0x4
+    L_4f4a4a:
+        mov edi, dword ptr [esp + 0x4c]
+    L_4f4a4e:
+        test edi, edi
+        jz L_4f4aeb
+        fld dword ptr [edi]
+        mov ecx, dword ptr [edi + 0x4]
+        mov edx, dword ptr [edi + 0x8]
+        fchs
+        fstp dword ptr [esp + 0x2c]
+        mov dword ptr [esp + 0x30], ecx
+        mov dword ptr [esp + 0x34], edx
+    L_4f4a6c:
+        mov ecx, dword ptr [esp + 0x48]
+        lea edx, dword ptr [esp + 0x20]
+        lea eax, dword ptr [esp + 0x2c]
+        push edx
+        mov edx, dword ptr [esp + 0x18]
+        push eax
+        push ecx
+        push ebp
+        push edx
+        push ebx
+        push -0x1
+        call dword ptr ds:[0x55c244]
+    L_4f4a8a:
+        mov ebp, eax
+        test ebp, ebp
+        jl L_4f4b66
+        mov edi, ebp
+        and ebp, 0xfff
+        push ebp
+        lea eax, dword ptr [ebp + ebp*8]
+        lea ecx, dword ptr [ebp + eax*2]
+        lea ebx, dword ptr [ecx*4 + 0x5cdd60]
+        call sample_stop_4f4c70
+        mov dword ptr [ebx], edi
+        lea edi, dword ptr [ebx + 0x28]
+        mov ecx, 0x8
+        mov dword ptr [ebx + 0x24], esi
+        rep movsd
+        mov ecx, dword ptr [esp + 0x50]
+        xor edx, edx
+        add esp, 0x4
+        cmp ecx, edx
+        mov dword ptr [ebx + 0x4], 0x1
+        lea eax, dword ptr [ebx + 0xc]
+        jz L_4f4b41
+        mov edi, dword ptr [ecx]
+        mov esi, eax
+        mov dword ptr [esi], edi
+        mov edi, dword ptr [ecx + 0x4]
+        mov dword ptr [esi + 0x4], edi
+        mov ecx, dword ptr [ecx + 0x8]
+        mov dword ptr [esi + 0x8], ecx
+        jmp L_4f4b49
+    L_4f4aeb:
+        mov eax, dword ptr [esp + 0x10]
+        mov dword ptr [esp + 0x2c], 0x0
+        cmp eax, 0x1
+        mov dword ptr [esp + 0x30], 0x0
+        mov dword ptr [esp + 0x34], 0x0
+        mov dword ptr [esp + 0x20], 0x0
+        mov dword ptr [esp + 0x24], 0x0
+        mov dword ptr [esp + 0x28], 0x0
+        jnz L_4f4a6c
+        mov eax, dword ptr [esp + 0x48]
+        mov ecx, dword ptr [esp + 0x14]
+        push eax
+        push ebp
+        push ecx
+        push ebx
+        push -0x1
+        call dword ptr ds:[0x55c248]
+        jmp L_4f4a8a
+    L_4f4b41:
+        mov dword ptr [eax], edx
+        mov dword ptr [ebx + 0x10], edx
+        mov dword ptr [ebx + 0x14], edx
+    L_4f4b49:
+        mov esi, dword ptr [eax]
+        lea ecx, dword ptr [ebx + 0x18]
+        mov dword ptr [ebx + 0x8], 0xffffffff
+        mov dword ptr [ebx + 0x48], edx
+        mov dword ptr [ecx], esi
+        mov esi, dword ptr [eax + 0x4]
+        mov eax, dword ptr [eax + 0x8]
+        mov dword ptr [ecx + 0x4], esi
+        mov dword ptr [ecx + 0x8], eax
+    L_4f4b66:
+        pop edi
+        mov eax, ebp
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0x34
+        ret
+    }
+}
+RE_HOOK(0x4f4910, sound_sample_play_4f4910, "83 ec 34 a1 34 af 5b 00");

@@ -2961,7 +2961,6 @@ RE_HOOK(0x4ed240, name_list_draw_4ed240, "83 ec 1c 56 57 8b 7c 24 2c");
 namespace {
 auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
 auto* const owner_flags3060_test_4ae2e0 = re::orig<int __cdecl(uint32_t)>(0x4ae2e0);
-auto* const fn_4ec8c0 = re::orig<int __cdecl(int, void*)>(0x4ec8c0);
 auto* const global_5b7f08_thunk_4a71c0 = re::orig<int __cdecl()>(0x4a71c0);
 auto* const set_string_copy_4f25b0 = re::orig<char* __cdecl(int)>(0x4f25b0);
 auto* const table_entry_flag4_set_4f2d00 = re::orig<int __cdecl(int)>(0x4f2d00);
@@ -3000,6 +2999,7 @@ bool c1m1a_timer_over(uint32_t* p, float limit) {
     return s > static_cast<double>(limit);
 }
 }  // namespace
+int __cdecl c1m1d_stage_advance_4ec8c0(int, void*);  // Nachbau weiter unten (0x4ec8c0)
 
 // C3M5: Ereignis ev (ein Bit) in *p setzen und die Aktion dazu ausführen (Dialoge, Nova-Schlag, Rückholung, Missionsende).
 // Sprungtabelle 0x4e1688/0x4e169c für 4, 8, 0x10, 0x20. Rückgabe wie EAX: Ergebnis des letzten Aufrufs, bei 4 p, bei
@@ -3438,11 +3438,11 @@ void c1m1d_step_event(int ctx, uint32_t* p, uint32_t bit, int& eax) {
     eax = c1m1d_event_4ebe80(ctx, p, static_cast<int>(bit));
 }
 
-// Bei Bit 0x200000 im Stand f: Zeit +0x3c > limit -> fn_4ec8c0, sonst bei Bit 0x400000 Ereignis ev.
+// Bei Bit 0x200000 im Stand f: Zeit +0x3c > limit -> c1m1d_stage_advance_4ec8c0, sonst bei Bit 0x400000 Ereignis ev.
 void c1m1d_step_timeout(int ctx, uint32_t* p, uint32_t f, float limit, uint32_t ev, int& eax) {
     if (!(f & 0x200000)) return;
     if (at<float>(p, 0x3c) > limit) {
-        eax = fn_4ec8c0(ctx, p);
+        eax = c1m1d_stage_advance_4ec8c0(ctx, p);
         return;
     }
     eax = 0;
@@ -3522,7 +3522,7 @@ int __cdecl c1m1d_update_4eb8a0(int ctx, void* pv) {
         if (!(f & 0x400)) return eax;
         if (f & 0x200000) {
             if (at<float>(p, 0x3c) > g_float_55c3f0) {
-                eax = fn_4ec8c0(ctx, p);
+                eax = c1m1d_stage_advance_4ec8c0(ctx, p);
             } else {
                 eax = 0;
                 if ((f & 0x80000) && (f & 0x100000) && !(f & 0x800)) eax = c1m1d_event_4ebe80(ctx, p, 0x800);
@@ -4772,3 +4772,235 @@ __declspec(naked) int __cdecl c1m1a_message_4e6b20(void* /*self*/, int /*a2*/, u
     }
 }
 RE_HOOK(0x4e6b20, c1m1a_message_4e6b20, "55 8b ec 83 e4 f8 83 ec 14");
+
+// ---- Welle 21, Paket 0: Funktionen mit Sprungtabellen als naked asm 1:1 ----
+namespace {
+auto* const sound_get_volume_4f9dd0 = re::orig<double __cdecl()>(0x4f9dd0);
+}  // namespace
+
+// Ablauf c1m1b nach Zustand p+0xc4 (Tabelle 0x4e991c): 0 Start (0x4e9760), 1 Lautstärkeschwellen 0x55c8f8/f0/e8 je
+// einmal melden (0x4e9980), 2 Abschluss bei Flag 0x80, 4 Text 0x276 zeigen und Zustand 3. Rückgabe: EAX wie im Original.
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// FUNCTION: STTA 0x4e9810
+__declspec(naked) int __cdecl c1m1b_state_step_4e9810(int /*ctx*/, void* /*p*/) {
+    __asm {
+        push esi
+        mov esi, dword ptr [esp + 0xc]
+        mov eax, dword ptr [esi + 0xc4]
+        cmp eax, 0x4
+        ja L_4e9917
+        cmp eax, 0
+        je L_4e982b
+        cmp eax, 1
+        je L_4e983b
+        cmp eax, 2
+        je L_4e98ff
+        cmp eax, 3
+        je L_4e9917
+        cmp eax, 4
+        je L_4e98c9
+        int 3  // Sprungtabelle 0x4e991c (5 Einträge), eax vorher geprüft
+    L_4e982b:
+        mov eax, dword ptr [esp + 0x8]
+        push esi
+        push eax
+        call c1m1b_launch_v_start_4e9760
+        add esp, 0x8
+        pop esi
+        ret
+    L_4e983b:
+        call dword ptr [sound_get_volume_4f9dd0]
+        fst dword ptr [esp + 0x8]
+        fcomp qword ptr ds:[0x55c8f8]
+        fnstsw ax
+        test ah, 0x41
+        jz L_4e986d
+        mov eax, dword ptr [esi + 0x6c]
+        test eax, eax
+        jnz L_4e986d
+        push 0x57b4d0
+        push esi
+        mov dword ptr [esi + 0x6c], 0x1
+        call set_flag1_send_1713_4e9980
+        add esp, 0x8
+    L_4e986d:
+        fld dword ptr [esp + 0x8]
+        fcomp qword ptr ds:[0x55c8f0]
+        fnstsw ax
+        test ah, 0x41
+        jz L_4e989a
+        mov eax, dword ptr [esi + 0x70]
+        test eax, eax
+        jnz L_4e989a
+        push 0x57b4e8
+        push esi
+        mov dword ptr [esi + 0x70], 0x1
+        call set_flag1_send_1713_4e9980
+        add esp, 0x8
+    L_4e989a:
+        fld dword ptr [esp + 0x8]
+        fcomp qword ptr ds:[0x55c8e8]
+        fnstsw ax
+        test ah, 0x41
+        jz L_4e9917
+        mov eax, dword ptr [esi + 0x74]
+        test eax, eax
+        jnz L_4e9917
+        push 0x57b500
+        push esi
+        mov dword ptr [esi + 0x74], 0x1
+        call set_flag1_send_1713_4e9980
+        add esp, 0x8
+        pop esi
+        ret
+    L_4e98c9:
+        push 0x276
+        call dword ptr [locale_get_string]
+        push eax
+        call dword ptr [set_string_copy_4f25b0]
+        add esp, 0x8
+        push 0x0
+        push 0x2
+        push 0x924
+        call dword ptr [global_5b7e88_get]
+        push eax
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x3
+        pop esi
+        ret
+    L_4e98ff:
+        test byte ptr [esi], 0x80
+        jz L_4e9917
+        mov ecx, dword ptr [esp + 0x8]
+        push 0x80
+        push esi
+        push ecx
+        call c1m1b_mission_completed_4e9930
+        add esp, 0xc
+    L_4e9917:
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4e9810, c1m1b_state_step_4e9810, "56 8b 74 24 0c 8b 86 c4 00 00 00");
+
+// c1m1d: Ereignis für Stufe p[0x1b] (0x10000/0x20000/0x40000), Stufe erhöhen, unter 2 je nach p[0x11] (Tabelle
+// 0x4ec9a4) ein Flagbit in p[0] löschen; p[0xf] = 0. Rückgabe: EAX wie im Original.
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// FUNCTION: STTA 0x4ec8c0
+__declspec(naked) int __cdecl c1m1d_stage_advance_4ec8c0(int, void*) {
+    __asm {
+        push esi
+        call dword ptr [owner_flags3060_take_4ae310]
+        mov esi, dword ptr [esp + 0xc]
+        mov eax, dword ptr [esi + 0x6c]
+        sub eax, 0x0
+        jz L_4ec8f2
+        dec eax
+        jz L_4ec8e5
+        dec eax
+        jnz L_4ec905
+        mov eax, dword ptr [esp + 0x8]
+        push 0x40000
+        push esi
+        push eax
+        jmp L_4ec8fd
+    L_4ec8e5:
+        mov ecx, dword ptr [esp + 0x8]
+        push 0x20000
+        push esi
+        push ecx
+        jmp L_4ec8fd
+    L_4ec8f2:
+        mov edx, dword ptr [esp + 0x8]
+        push 0x10000
+        push esi
+        push edx
+    L_4ec8fd:
+        call c1m1d_event_4ebe80
+        add esp, 0xc
+    L_4ec905:
+        mov eax, dword ptr [esi + 0x6c]
+        cmp eax, 0x2
+        lea ecx, dword ptr [eax + 0x1]
+        mov dword ptr [esi + 0x6c], ecx
+        jnc L_4ec998
+        mov ecx, dword ptr [esi + 0x44]
+        mov eax, dword ptr [esi]
+        add ecx, -0x2
+        and eax, 0xff9fffff
+        cmp ecx, 0x8
+        mov dword ptr [esi], eax
+        ja L_4ec998
+        cmp ecx, 0
+        je L_4ec932
+        cmp ecx, 1
+        je L_4ec93f
+        cmp ecx, 2
+        je L_4ec94c
+        cmp ecx, 3
+        je L_4ec959
+        cmp ecx, 4
+        je L_4ec967
+        cmp ecx, 5
+        je L_4ec967
+        cmp ecx, 6
+        je L_4ec977
+        cmp ecx, 7
+        je L_4ec985
+        cmp ecx, 8
+        je L_4ec993
+        int 3  // Sprungtabelle 0x4ec9a4 (9 Einträge), ecx vorher geprüft
+    L_4ec932:
+        and al, 0xf7
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec93f:
+        and al, 0xdf
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec94c:
+        and al, 0x7f
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec959:
+        and ah, 0xfe
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec967:
+        and eax, 0xffe7fbff
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec977:
+        and ah, 0xef
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec985:
+        and ah, 0xdf
+        mov dword ptr [esi + 0x3c], 0x0
+        mov dword ptr [esi], eax
+        pop esi
+        ret
+    L_4ec993:
+        and ah, 0xbf
+        mov dword ptr [esi], eax
+    L_4ec998:
+        mov dword ptr [esi + 0x3c], 0x0
+        pop esi
+        ret
+    }
+}
+RE_HOOK(0x4ec8c0, c1m1d_stage_advance_4ec8c0, "56 e8 4a 1a fc ff 8b 74 24 0c");

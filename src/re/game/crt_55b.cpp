@@ -1,6 +1,7 @@
 // CRT-Funktionen der Exe aus 0x554000 bis 0x555fff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
 // Enthalten: strcpy, strcat, Rückruf bei Speichermangel, Zugriff auf die Handle-Tabelle der Dateideskriptoren.
-// Nicht nachgebaut: Heap-Interna (0x554727 bis 0x555a20, 0x5546df bis 0x55584a), SEH (0x55443e, 0x55451d), Startcode (0x554196).
+// Nicht nachgebaut: Heap-Interna (0x5546df bis 0x55584a), SEH (0x55443e, 0x55451d), Startcode (0x554196). 0x555a20 (Suche in der
+// Signaltabelle für raise) steht in crt_55b_w211.cpp.
 #include "re.h"
 
 #include <windows.h>
@@ -144,7 +145,7 @@ int __cdecl crt_alloc_osfhnd_555ceb() {
 RE_HOOK(0x555ceb, crt_alloc_osfhnd_555ceb, "53 56 57 83 cb ff 33 ff 33 f6");
 
 // ---- Welle 15 (Paket w15_12): Meldung bei Laufzeitfehler, raise, commit, mbctoupper, sopen.
-// Nicht nachgebaut: 0x554064 (Startcode, Umgebungsblock), 0x5541c3 und 0x55430b (Heap-Init, _chkstk),
+// Nicht nachgebaut: 0x5541c3 und 0x55430b (Heap-Init, _chkstk), 0x554064 seit Welle 21 am Dateiende,
 // 0x5553c0, 0x5554d9, 0x55551e (Heap-Interna).
 
 namespace {
@@ -425,3 +426,96 @@ int __cdecl crt_sopen_555eae(const char* path, unsigned oflag, int shflag, int p
     return fh;
 }
 RE_HOOK(0x555eae, crt_sopen_555eae, "55 8b ec 83 ec 1c 8b 4d 0c");
+
+// ---- Welle 21 (Paket w21_2): Umgebungsblock. Nicht nachgebaut aus diesem Bereich: Heap-Interna (0x5546df,
+// 0x554727, 0x554d84, 0x554e35, 0x554f30, 0x555226, 0x55536a, 0x5553c0, 0x555482, 0x5554d9, 0x55551e, 0x555726,
+// 0x55584a), Heap-Init (0x554196, 0x5541c3, 0x55430b), SEH (0x55443e, 0x55451d).
+
+namespace {
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT
+auto* const crt_memmove_5517a0 = re::orig<void* __cdecl(void*, const void*, size_t)>(0x5517a0);
+
+int& g_env_strings_mode_5cab88 = re::global<int>(0x5cab88);  // 0 unbekannt, 1 Unicode-Block, 2 ANSI-Block
+
+template <class F>
+F* iat_fn(uint32_t slot) {
+    return *reinterpret_cast<F**>(static_cast<uintptr_t>(slot));
+}
+using GetEnvW = wchar_t* WINAPI();
+using GetEnvA = char* WINAPI();
+using FreeEnvW = BOOL WINAPI(wchar_t*);
+using FreeEnvA = BOOL WINAPI(char*);
+}  // namespace
+
+// Umgebungsblock als ANSI-Kopie im CRT-Heap. Beim ersten Aufruf wird GetEnvironmentStringsW probiert (Modus 1,
+// Umwandlung per WideCharToMultiByte), sonst GetEnvironmentStrings (Modus 2, Kopie); der Modus steht in 0x5cab88.
+// Länge jeweils bis hinter die doppelte Null. 0 bei Fehler oder unbekanntem Modus. API über die IAT der Exe.
+// FUNCTION: STTA 0x554064
+char* __cdecl crt_fn_554064() {
+    wchar_t* wenv = nullptr;
+    char* aenv = nullptr;
+    int mode = g_env_strings_mode_5cab88;
+    if (mode == 0) {
+        wenv = iat_fn<GetEnvW>(0x55c0bc)();
+        if (wenv != nullptr) {
+            g_env_strings_mode_5cab88 = 1;
+            mode = 1;
+        } else {
+            aenv = iat_fn<GetEnvA>(0x55c0c0)();
+            if (aenv == nullptr) return nullptr;
+            g_env_strings_mode_5cab88 = 2;
+            mode = 2;
+        }
+    }
+    if (mode == 1) {
+        if (wenv == nullptr) {
+            wenv = iat_fn<GetEnvW>(0x55c0bc)();
+            if (wenv == nullptr) return nullptr;
+        }
+        const wchar_t* e = wenv;
+        if (*e != 0) {
+            for (;;) {
+                ++e;
+                if (*e != 0) continue;
+                ++e;
+                if (*e == 0) break;
+            }
+        }
+        const int count = static_cast<int>(e - wenv) + 1;
+        auto* const to_mb = iat_fn<decltype(WideCharToMultiByte)>(0x55c034);
+        char* result = nullptr;
+        const int size = to_mb(0, 0, wenv, count, nullptr, 0, nullptr, nullptr);
+        if (size != 0) {
+            char* buf = static_cast<char*>(crt_malloc(static_cast<size_t>(size)));
+            if (buf != nullptr) {
+                if (to_mb(0, 0, wenv, count, buf, size, nullptr, nullptr) == 0) {
+                    fn_54ed2b(buf);
+                    buf = nullptr;
+                }
+                result = buf;
+            }
+        }
+        iat_fn<FreeEnvW>(0x55c0c4)(wenv);
+        return result;
+    }
+    if (mode != 2) return nullptr;
+    if (aenv == nullptr) {
+        aenv = iat_fn<GetEnvA>(0x55c0c0)();
+        if (aenv == nullptr) return nullptr;
+    }
+    const char* e = aenv;
+    if (*e != 0) {
+        for (;;) {
+            ++e;
+            if (*e != 0) continue;
+            ++e;
+            if (*e == 0) break;
+        }
+    }
+    const size_t size = static_cast<size_t>(e - aenv) + 1;
+    char* copy = static_cast<char*>(crt_malloc(size));
+    if (copy != nullptr) crt_memmove_5517a0(copy, aenv, size);
+    iat_fn<FreeEnvA>(0x55c0c8)(aenv);
+    return copy;
+}
+RE_HOOK(0x554064, crt_fn_554064, "51 51 a1 88 ab 5c 00");

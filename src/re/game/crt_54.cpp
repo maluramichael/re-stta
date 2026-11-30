@@ -385,9 +385,9 @@ RE_HOOK(0x54d260, matrix_euler_54d260, "83 ec 14 8b 44 24 20 53");
 
 // ---- Welle 15: Pfade, Streams, Zeichenklassen, qsort, Datei-Deskriptoren (Paket w15_11)
 // Nicht nachgebaut: 0x54d7a4 (Gleitkomma-Initialisierung beim Start), 0x54ec55 (Programmende mit ExitProcess),
-// 0x54ecb7 und 0x54ed2b (malloc- und free-Kern mit Small-Block-Heap), 0x54e1dd und 0x54e3ad (Kern von acos und
-// asin: Eingabe in ZF, EAX und ST0, Sprung in den gemeinsamen Epilog 0x55216e und nach __math_exit), 0x54f13a
-// (initterm-Aufrufe beim Start), 0x54f167 und 0x54f189 (exit, doexit).
+// 0x54ecb7 und 0x54ed2b (malloc- und free-Kern mit Small-Block-Heap), 0x54f13a (initterm-Aufrufe beim Start),
+// 0x54f167 und 0x54f189 (exit, doexit). Die Kerne von acos und asin (0x54e1dd, 0x54e3ad) stehen seit Welle 21
+// als naked asm am Dateiende.
 
 int __cdecl crt_isctype_54e73f(int c, int mask);
 void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag, void* stream);
@@ -402,8 +402,6 @@ auto* const crt_localtime_55118a = re::orig<int* __cdecl(const int*)>(0x55118a);
 auto* const crt_asctime_5510b4 = re::orig<char* __cdecl(const int*)>(0x5510b4);
 auto* const crt_fn_551e0b = re::orig<const uint8_t* __cdecl(const char*, size_t, int, int)>(0x551e0b);
 auto* const crt_fn_552158 = re::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x552158);
-auto* const crt_acos_core_54e1dd = re::orig<void __cdecl()>(0x54e1dd);  // Register-Konvention, nur aus asm
-auto* const crt_asin_core_54e3ad = re::orig<void __cdecl()>(0x54e3ad);  // Register-Konvention, nur aus asm
 auto* const fn_55323b =
     re::orig<int __cdecl(int, unsigned, const uint8_t*, int, uint8_t*, int, int, int)>(0x55323b);
 auto* const crt_getstringtype_553554 =
@@ -451,6 +449,8 @@ using CmpFn = int(__cdecl*)(const void*, const void*);
 
 int __cdecl crt_output_54f65f(void* stream, const char* fmt, va_list ap);  // printf-Kern, Nachbau am Dateiende
 int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap);   // scanf-Kern, Nachbau am Dateiende
+void crt_acos_core_54e1dd();  // Kern von acos, Register-Konvention, Nachbau am Dateiende
+void crt_asin_core_54e3ad();  // Kern von asin, Register-Konvention, Nachbau am Dateiende
 
 // Pfad aus Laufwerk, Verzeichnis, Name und Endung zusammensetzen (Trenner und Punkt nur bei Bedarf)
 // FUNCTION: STTA 0x54d460
@@ -569,7 +569,7 @@ __declspec(naked) double crt_acos_54e1c0() {
         sub esp, 8
         fst qword ptr [esp]
         call dword ptr [crt_fn_552158]
-        call dword ptr [crt_acos_core_54e1dd]
+        call crt_acos_core_54e1dd
         add esp, 8
         ret
     }
@@ -614,7 +614,7 @@ __declspec(naked) double crt_asin_54e390() {
         sub esp, 8
         fst qword ptr [esp]
         call dword ptr [crt_fn_552158]
-        call dword ptr [crt_asin_core_54e3ad]
+        call crt_asin_core_54e3ad
         add esp, 8
         ret
     }
@@ -2083,3 +2083,155 @@ finish_eof:
     return assigned;
 }
 RE_HOOK(0x54fe69, crt_input_54fe69, "55 8b ec 81 ec c4 01 00 00");
+
+// ---- Welle 21 (Paket w21_2): Kerne von acos und asin, naked asm 1:1 aus dem Maschinencode.
+// Externe Sprünge in den gemeinsamen Epilog 0x55216e und nach __math_exit 0x55217b als push/ret (Register, Flags und
+// ESP wie beim Original-Sprung). Nicht nachgebaut aus diesem Bereich: siehe Welle 15 oben.
+
+namespace {
+auto* const crt_fpu_set_control_5520e5 = re::orig<void __cdecl()>(0x5520e5);  // Register-Konvention, nur aus asm
+auto* const crt_fn_5520fc = re::orig<void __cdecl()>(0x5520fc);               // Register-Konvention, nur aus asm
+auto* const crt_start_one_arg_error_552087 = re::orig<void __cdecl()>(0x552087);  // ECX Tabelle, EDX Nummer, ST0
+}  // namespace
+
+// Kern von acos: Argument in ST0 und auf dem Stapel des Aufrufers, EAX = obere Hälfte aus 0x552158, ZF = NaN/Inf.
+// |x| < 1: atan2(sqrt((1 + x) * (1 - x)), x), |x| = 1: 0 oder pi, sonst Fehlerpfad über 0x552087.
+// FUNCTION: STTA 0x54e1dd
+__declspec(naked) void crt_acos_core_54e1dd() {
+    __asm {
+        push edx
+        fstcw word ptr [esp]
+        jz L_54e251
+        cmp word ptr [esp], 0x27f
+        jz L_54e1f1
+        call dword ptr [crt_fpu_set_control_5520e5]
+    L_54e1f1:
+        cmp eax, 0x3ff00000
+        jnc L_54e225
+        fld1
+        fadd st, st(1)
+        fld1
+        fsub st, st(2)
+        fmulp st(1), st
+        fsqrt
+        fxch st(1)
+        fpatan
+    L_54e208:
+        cmp dword ptr ds:[0x5ca97c], 0x0
+        jnz X_55216e
+        mov edx, 0xd
+        lea ecx, dword ptr ds:[0x5ad770]
+        jmp X_55217b
+    L_54e225:
+        ja L_54e25f
+        mov eax, dword ptr [esp + 0xc]
+        mov ecx, eax
+        and eax, 0xfffff
+        or eax, dword ptr [esp + 0x8]
+        jnz L_54e25f
+        and ecx, 0x80000000
+        fstp st
+        jz L_54e246
+        fldpi
+        jmp L_54e208
+    L_54e246:
+        fldz
+        jmp L_54e208
+    L_54e24a:
+        call dword ptr [crt_fn_5520fc]
+        jmp L_54e26c
+    L_54e251:
+        test eax, 0xfffff
+        jnz L_54e24a
+        cmp dword ptr [esp + 0x8], 0x0
+        jnz L_54e24a
+    L_54e25f:
+        fstp st
+        fld tbyte ptr ds:[0x5adbd0]
+        mov eax, 0x1
+    L_54e26c:
+        cmp dword ptr ds:[0x5ca97c], 0x0
+        jnz X_55216e
+        mov edx, 0xd
+        lea ecx, dword ptr ds:[0x5ad770]
+        call dword ptr [crt_start_one_arg_error_552087]
+        pop edx
+        ret
+    X_55216e:
+        push 0x55216e
+        ret
+    X_55217b:
+        push 0x55217b
+        ret
+    }
+}
+RE_HOOK(0x54e1dd, crt_acos_core_54e1dd, "52 9b d9 3c 24 74 6d");
+
+// Kern von asin wie 0x54e1dd: |x| < 1: atan2(x, sqrt((1 + x) * (1 - x))), |x| = 1: +-Konstante 0x5adbda.
+// FUNCTION: STTA 0x54e3ad
+__declspec(naked) void crt_asin_core_54e3ad() {
+    __asm {
+        push edx
+        fstcw word ptr [esp]
+        jz L_54e421
+        cmp word ptr [esp], 0x27f
+        jz L_54e3c1
+        call dword ptr [crt_fpu_set_control_5520e5]
+    L_54e3c1:
+        cmp eax, 0x3ff00000
+        jnc L_54e3f3
+        fld1
+        fadd st, st(1)
+        fld1
+        fsub st, st(2)
+        fmulp st(1), st
+        fsqrt
+        fpatan
+    L_54e3d6:
+        cmp dword ptr ds:[0x5ca97c], 0x0
+        jnz X_55216e
+        mov edx, 0xe
+        lea ecx, dword ptr ds:[0x5ad7d0]
+        jmp X_55217b
+    L_54e3f3:
+        ja L_54e42f
+        mov eax, dword ptr [esp + 0xc]
+        mov ecx, eax
+        and eax, 0xfffff
+        or eax, dword ptr [esp + 0x8]
+        jnz L_54e42f
+        and ecx, 0x80000000
+        fstp st
+        fld tbyte ptr ds:[0x5adbda]
+        jz L_54e3d6
+        fchs
+        jmp L_54e3d6
+    L_54e41a:
+        call dword ptr [crt_fn_5520fc]
+        jmp L_54e43c
+    L_54e421:
+        test eax, 0xfffff
+        jnz L_54e41a
+        cmp dword ptr [esp + 0x8], 0x0
+        jnz L_54e41a
+    L_54e42f:
+        fstp st
+        fld tbyte ptr ds:[0x5adbd0]
+        mov eax, 0x1
+    L_54e43c:
+        cmp dword ptr ds:[0x5ca97c], 0x0
+        jnz X_55216e
+        mov edx, 0xe
+        lea ecx, dword ptr ds:[0x5ad7d0]
+        call dword ptr [crt_start_one_arg_error_552087]
+        pop edx
+        ret
+    X_55216e:
+        push 0x55216e
+        ret
+    X_55217b:
+        push 0x55217b
+        ret
+    }
+}
+RE_HOOK(0x54e3ad, crt_asin_core_54e3ad, "52 9b d9 3c 24 74 6d");

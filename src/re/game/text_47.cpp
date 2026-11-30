@@ -2861,10 +2861,10 @@ auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float
 auto* const global_5ad720_exchange = re::orig<int __cdecl(int)>(0x54a4a0);
 auto* const ctrl_down_533890 = re::orig<int __cdecl(void*)>(0x533890);
 auto* const sub_47fc30 = re::orig<int __cdecl(int, float*, int*, int*)>(0x47fc30);
-auto* const fn_47dab0 = re::orig<void* __cdecl(void*, int, int)>(0x47dab0);
 auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0);
 const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
 }  // namespace
+void* __cdecl pick_object_at_cursor_47dab0(void*, int, int);  // Nachbau weiter unten (0x47dab0)
 
 // Eintrag unter dem Punkt pos im Knoten global_5b7f20+0x28 (0x488dc0).
 // FUNCTION: STTA 0x47f4b0
@@ -3919,7 +3919,7 @@ void __cdecl hover_target_update_47dce0(void* obj, int arg2) {
             if (b && at<float>(b, 0x84) > g_volume_min) fallback = b;
         }
     }
-    void* target = fn_47dab0(obj, arg2, slot);
+    void* target = pick_object_at_cursor_47dab0(obj, arg2, slot);
     if (!target) target = fallback;
     if (target) {
         void* viewer = send_11b_49adc0();
@@ -9509,3 +9509,346 @@ __declspec(naked) void* __cdecl screen_rect_select_47fe40(void* /*p*/, void* /*a
     }
 }
 RE_HOOK(0x47fe40, screen_rect_select_47fe40, "81 ec e4 01 00 00 53 55 56");
+
+// ---- Welle 21, Paket 0: Funktionen mit Sprungtabellen als naked asm 1:1 ----
+namespace {
+auto* const global_5b7ef8_get = re::orig<int __cdecl()>(0x4effc0);
+auto* const owner_flags28_8000_and_4_4ae1e0 = re::orig<int __cdecl()>(0x4ae1e0);
+}  // namespace
+
+// Einmalig (Flag 8 in obj[2]): Effekt 0x1c13 (Wert 3.0 mal und z der Position plus Zufallsanteil aus crt_rand % 100), +0x80/+0x84 = -100.0, Flags +0x18 setzen,
+// Zellen besuchen (0x4a6e40), Nachricht 0x114, dann einen von sechs Tönen (crt_rand % 6, Tabelle 0x4739d8).
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// FUNCTION: STTA 0x473780
+__declspec(naked) int __cdecl obj_kill_fx_sound_473780(int* /*obj*/) {
+    __asm {
+        sub esp, 0x44
+        push esi
+        mov esi, dword ptr [esp + 0x4c]
+        test byte ptr [esi + 0x8], 0x8
+        jnz L_4739d0
+        mov dword ptr [esp + 0x4], 0x187
+        mov dword ptr [esp + 0x8], 0x2d
+        mov dword ptr [esp + 0xc], 0x3
+        mov dword ptr [esp + 0x10], 0x40400000
+        call dword ptr [crt_rand_54e0bf]
+        cdq
+        mov ecx, 0x64
+        mov dword ptr [esp + 0x1c], 0x40400000
+        idiv ecx
+        mov dword ptr [esp + 0x14], 0x3f000000
+        mov dword ptr [esp + 0x18], 0x3f800000
+        mov dword ptr [esp + 0x4c], edx
+        mov edx, dword ptr [esi]
+        fild dword ptr [esp + 0x4c]
+        add edx, 0x20
+        fmul dword ptr ds:[0x55c370]
+        fadd dword ptr ds:[0x55c30c]
+        fmul dword ptr [esp + 0x10]
+        fstp dword ptr [esp + 0x10]
+        mov eax, dword ptr [edx]
+        mov dword ptr [esp + 0x30], eax
+        mov ecx, dword ptr [edx + 0x4]
+        mov dword ptr [esp + 0x34], ecx
+        mov edx, dword ptr [edx + 0x8]
+        mov dword ptr [esp + 0x38], edx
+        call dword ptr [crt_rand_54e0bf]
+        cdq
+        mov ecx, 0x64
+        push 0x0
+        idiv ecx
+        mov dword ptr [esp + 0x50], edx
+        mov edx, dword ptr [esi]
+        fild dword ptr [esp + 0x50]
+        add edx, 0x20
+        fmul dword ptr ds:[0x55c370]
+        fadd dword ptr ds:[0x55c30c]
+        fadd dword ptr [esp + 0x3c]
+        fstp dword ptr [esp + 0x3c]
+        mov eax, dword ptr [edx]
+        mov dword ptr [esp + 0x40], eax
+        lea eax, dword ptr [esp + 0x8]
+        mov ecx, dword ptr [edx + 0x4]
+        push eax
+        mov dword ptr [esp + 0x48], ecx
+        push 0x1c13
+        mov edx, dword ptr [edx + 0x8]
+        mov dword ptr [esp + 0x50], edx
+        call dword ptr [global_5b7ef8_get]
+        push eax
+        call dword ptr [input_dispatch]
+        mov ecx, dword ptr [esi]
+        mov eax, 0xc2c80000
+        add esp, 0x10
+        mov dword ptr [ecx + 0x84], eax
+        mov edx, dword ptr [esi]
+        mov dword ptr [edx + 0x80], eax
+        mov eax, dword ptr [esi]
+        mov edx, dword ptr [eax + 0x18]
+        or dl, 0x80
+        mov dword ptr [eax + 0x18], edx
+        mov eax, dword ptr [esi]
+        mov ecx, dword ptr [eax + 0x18]
+        or ch, 0x1
+        mov dword ptr [eax + 0x18], ecx
+        mov eax, dword ptr [esi]
+        mov edx, dword ptr [eax + 0x18]
+        or dh, 0x4
+        mov dword ptr [eax + 0x18], edx
+        mov eax, dword ptr [esi]
+        mov ecx, dword ptr [eax + 0x18]
+        or ch, 0x2
+        mov dword ptr [eax + 0x18], ecx
+        mov eax, dword ptr [esi]
+        mov edx, dword ptr [eax + 0x18]
+        or dh, 0x8
+        mov dword ptr [eax + 0x18], edx
+        mov eax, dword ptr [esi]
+        mov dword ptr [esp + 0x4c], 0x41000000
+        mov ecx, dword ptr [eax + 0x18]
+        or ch, 0x20
+        mov dword ptr [eax + 0x18], ecx
+        mov eax, dword ptr [esi]
+        mov edx, dword ptr [eax + 0x18]
+        and edx, 0xffbfffff
+        mov dword ptr [eax + 0x18], edx
+        mov eax, dword ptr [esi]
+        cmp dword ptr [eax + 0x1c], 0x3a
+        jnz L_4738e5
+        mov dword ptr [esp + 0x4c], 0x41800000
+    L_4738e5:
+        mov ecx, dword ptr [esp + 0x4c]
+        push 0x0
+        push 0x400000
+        lea edx, dword ptr [eax + 0x20]
+        push ecx
+        push edx
+        push eax
+        call dword ptr [global_5b7ff4_get]
+        push eax
+        push 0x0
+        push 0x472190
+        call dword ptr [grid_visit_cells_4a6e40]
+        mov eax, dword ptr [esi]
+        add esp, 0x20
+        push 0x0
+        push eax
+        push 0x114
+        call dword ptr [global_5b7ec4_get]
+        push eax
+        call dword ptr [message_queue_add_norc_5381f0]
+        mov ecx, dword ptr [esi + 0x8]
+        add esp, 0x10
+        or ecx, 0x8
+        mov dword ptr [esi + 0x8], ecx
+        call dword ptr [crt_rand_54e0bf]
+        cdq
+        mov ecx, 0x6
+        idiv ecx
+        cmp edx, 0x4
+        ja L_4739bd
+        cmp edx, 0
+        je L_473945
+        cmp edx, 1
+        je L_47395d
+        cmp edx, 2
+        je L_473975
+        cmp edx, 3
+        je L_47398d
+        cmp edx, 4
+        je L_4739a5
+        int 3  // Sprungtabelle 0x4739d8 (5 Einträge), edx vorher geprüft
+    L_473945:
+        mov edx, dword ptr [esi]
+        add edx, 0x20
+        push edx
+        push 0x2bc
+        call dword ptr [sound_play_slot_plain_4f4870]
+        add esp, 0x8
+        pop esi
+        add esp, 0x44
+        ret
+    L_47395d:
+        mov eax, dword ptr [esi]
+        add eax, 0x20
+        push eax
+        push 0x2bd
+        call dword ptr [sound_play_slot_plain_4f4870]
+        add esp, 0x8
+        pop esi
+        add esp, 0x44
+        ret
+    L_473975:
+        mov ecx, dword ptr [esi]
+        add ecx, 0x20
+        push ecx
+        push 0x2be
+        call dword ptr [sound_play_slot_plain_4f4870]
+        add esp, 0x8
+        pop esi
+        add esp, 0x44
+        ret
+    L_47398d:
+        mov edx, dword ptr [esi]
+        add edx, 0x20
+        push edx
+        push 0x2e4
+        call dword ptr [sound_play_slot_plain_4f4870]
+        add esp, 0x8
+        pop esi
+        add esp, 0x44
+        ret
+    L_4739a5:
+        mov eax, dword ptr [esi]
+        add eax, 0x20
+        push eax
+        push 0x2e5
+        call dword ptr [sound_play_slot_plain_4f4870]
+        add esp, 0x8
+        pop esi
+        add esp, 0x44
+        ret
+    L_4739bd:
+        mov ecx, dword ptr [esi]
+        add ecx, 0x20
+        push ecx
+        push 0x2e6
+        call dword ptr [sound_play_slot_plain_4f4870]
+        add esp, 0x8
+    L_4739d0:
+        pop esi
+        add esp, 0x44
+        ret
+    }
+}
+RE_HOOK(0x473780, obj_kill_fx_sound_473780, "83 ec 44 56 8b 74 24 4c");
+
+// Objekt unter dem Mauszeiger: Bildschirmpunkt über vec3_from_screen_47fac0, Abfrage 0x121; Treffer nach Kennung +0x1c
+// (Bytetabelle 0x47dc38, Sprungtabelle 0x47dc28) und Flags gefiltert. Rückgabe: Objekt oder 0.
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// FUNCTION: STTA 0x47dab0
+__declspec(naked) void* __cdecl pick_object_at_cursor_47dab0(void*, int, int) {
+    __asm {
+        sub esp, 0x9c
+        push esi
+        call dword ptr [global_5b7e94_get]
+        push eax
+        call dword ptr [view_vfunc_64_call_535150]
+        call dword ptr [display_get]
+        mov eax, dword ptr [eax + 0x74]
+        lea ecx, dword ptr [esp + 0x44]
+        push ecx
+        mov eax, dword ptr [eax + 0x8]
+        call dword ptr [eax + 0x78]
+        mov esi, dword ptr [esp + 0xb0]
+        lea edx, dword ptr [esp + 0x48]
+        lea eax, dword ptr [esp + 0x30]
+        push edx
+        fld dword ptr [esi + 0x4]
+        push eax
+        call dword ptr [__ftol]
+        fld dword ptr [esi]
+        push eax
+        call dword ptr [__ftol]
+        push eax
+        call vec3_from_screen_47fac0
+        mov eax, dword ptr [esp + 0x7c]
+        mov esi, dword ptr [esp + 0xbc]
+        add esp, 0x18
+        mov ecx, dword ptr [eax + 0x30]
+        mov dword ptr [esp + 0x1c], ecx
+        mov edx, dword ptr [eax + 0x34]
+        mov ecx, dword ptr [esp + 0xac]
+        mov dword ptr [esp + 0x20], edx
+        mov eax, dword ptr [eax + 0x38]
+        lea edx, dword ptr [esp + 0x18]
+        mov dword ptr [esp + 0x24], eax
+        lea eax, dword ptr [esp + 0x34]
+        mov dword ptr [esp + 0x8], eax
+        lea eax, dword ptr [esp + 0x4]
+        mov dword ptr [esp + 0x18], ecx
+        mov dword ptr [esp + 0x10], edx
+        push 0x0
+        lea ecx, dword ptr [esp + 0x20]
+        lea edx, dword ptr [esp + 0x2c]
+        push eax
+        push 0x121
+        mov dword ptr [esi + 0xf4], 0x0
+        mov dword ptr [esp + 0x20], 0x0
+        mov dword ptr [esp + 0x18], ecx
+        mov dword ptr [esp + 0x10], edx
+        call dword ptr [global_5b7ec4_get]
+        push eax
+        call dword ptr [input_dispatch]
+        mov eax, dword ptr [esp + 0x24]
+        add esp, 0x10
+        test eax, eax
+        jz L_47dc1c
+        mov ecx, dword ptr [eax + 0x1c]
+        push ecx
+        call dword ptr [is_33_36_or_39_3b_4a5730]
+        add esp, 0x4
+        cmp eax, 0x1
+        jnz L_47dba8
+        mov edx, dword ptr [esp + 0x14]
+        mov eax, dword ptr [edx + 0x1c]
+        push eax
+        call dword ptr [in_range_33_36_or_3b_4a5760]
+        add esp, 0x4
+        cmp eax, 0x1
+        jz L_47dc1c
+    L_47dba8:
+        mov eax, dword ptr [esp + 0x14]
+        test dword ptr [eax + 0x18], 0x400000
+        jnz L_47dc1e
+        mov ecx, dword ptr [eax + 0x1c]
+        add ecx, -0x22
+        cmp ecx, 0xa7
+        ja L_47dc1c
+        xor edx, edx
+        mov dl, byte ptr [ecx + 0x47dc38]
+        cmp edx, 0
+        je L_47dc1e
+        cmp edx, 1
+        je L_47dbd2
+        cmp edx, 2
+        je L_47dbe8
+        cmp edx, 3
+        je L_47dc1c
+        int 3  // Sprungtabelle 0x47dc28 (4 Einträge), edx vorher geprüft
+    L_47dbd2:
+        call dword ptr [owner_flags28_8000_and_4_4ae1e0]
+        cmp eax, 0x1
+        jnz L_47dc1c
+        mov eax, dword ptr [esp + 0x14]
+        pop esi
+        add esp, 0x9c
+        ret
+    L_47dbe8:
+        mov ecx, dword ptr [esi + 0x5c]
+        test ch, 0x1
+        jz L_47dc1c
+        mov eax, dword ptr [eax + 0xcc]
+        test eax, eax
+        jz L_47dc1c
+        push 0x0
+        push 0x0
+        push 0x21c
+        push eax
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+        test eax, eax
+        jnz L_47dc1c
+        mov eax, dword ptr [esp + 0x14]
+        pop esi
+        add esp, 0x9c
+        ret
+    L_47dc1c:
+        xor eax, eax
+    L_47dc1e:
+        pop esi
+        add esp, 0x9c
+        ret
+    }
+}
+RE_HOOK(0x47dab0, pick_object_at_cursor_47dab0, "81 ec 9c 00 00 00 56 e8 44 25 07 00");

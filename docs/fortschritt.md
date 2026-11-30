@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3439 | | 818886 | |
-| nachgebaut (`RE_HOOK`) | 3315 | 96.39 % | 785762 | 95.95 % |
-| benannt (Code oder Ghidra) | 3384 | 98.40 % | | |
+| nachgebaut (`RE_HOOK`) | 3340 | 97.12 % | 803712 | 98.15 % |
+| benannt (Code oder Ghidra) | 3403 | 98.95 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
@@ -220,9 +220,10 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4201d0` | `obj_spawn_once_8000_4201d0` | nachgebaut | 1267 | `src/re/game/text_42.cpp` |
 | `0x420920` | `timer_wrap_420920` | nachgebaut | 96 | `src/re/game/text_42.cpp` |
 | `0x420980` | `yaw_sincos_set_420980` | nachgebaut | 121 | `src/re/game/text_42.cpp` |
+| `0x420a00` | `unit_anim_event_cb_420a00` | nachgebaut | 1949 | `src/re/game/text_42.cpp` |
 | `0x4212e0` | `events_insert_all_4212e0` | nachgebaut | 134 | `src/re/game/text_42.cpp` |
 | `0x421370` | `input_dispatch_17_421370` | nachgebaut | 35 | `src/re/game/text_42.cpp` |
-| `0x4213a0` | `fn_4213a0` | original | 2627 | `src/re/game/text_42.cpp` |
+| `0x4213a0` | `unit_anim_state_update_4213a0` | nachgebaut | 2627 | `src/re/game/text_42.cpp` |
 | `0x421ec0` | `unit_state_sound_421ec0` | nachgebaut | 3749 | `src/re/game/text_42.cpp` |
 | `0x422f10` | `set_value_a0_422f10` | nachgebaut | 136 | `src/re/game/text_42.cpp` |
 | `0x422fa0` | `dir_from_angles_422fa0` | nachgebaut | 105 | `src/re/game/text_42.cpp` |
@@ -780,6 +781,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x472110` | `table_entry_e0_472110` | nachgebaut | 97 | `src/re/game/text_47.cpp` |
 | `0x4722c0` | `spawn_random_debris_4722c0` | nachgebaut | 382 | `src/re/game/text_47.cpp` |
 | `0x473760` | `message_queue_114_473760` | nachgebaut | 29 | `src/re/game/text_47.cpp` |
+| `0x473780` | `obj_kill_fx_sound_473780` | nachgebaut | 597 | `src/re/game/text_47.cpp` |
 | `0x4739f0` | `flag_toggle_4739f0` | nachgebaut | 162 | `src/re/game/text_47.cpp` |
 | `0x473aa0` | `table_entry_f7_poptarget_473aa0` | nachgebaut | 112 | `src/re/game/text_47.cpp` |
 | `0x474480` | `mitarg_damaged_effect_create_474480` | nachgebaut | 453 | `src/re/game/text_47.cpp` |
@@ -865,7 +867,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x47c8b0` | `dir_dist_clamp_send_47c8b0` | nachgebaut | 365 | `src/re/game/text_47.cpp` |
 | `0x47ca20` | `state_reset_47ca20` | nachgebaut | 71 | `src/re/game/text_47.cpp` |
 | `0x47ca70` | `st_user_input_47ca70` | nachgebaut | 4107 | `src/re/game/text_47.cpp` |
-| `0x47dab0` | `fn_47dab0` | original | 374 | `src/re/game/text_47.cpp` |
+| `0x47dab0` | `pick_object_at_cursor_47dab0` | nachgebaut | 374 | `src/re/game/text_47.cpp` |
 | `0x47dce0` | `hover_target_update_47dce0` | nachgebaut | 288 | `src/re/game/text_47.cpp` |
 | `0x47de00` | `max_ftol_check_47de00` | nachgebaut | 160 | `src/re/game/text_47.cpp` |
 | `0x47dec0` | `state_flag1_clear_dispatch_47dec0` | nachgebaut | 132 | `src/re/game/text_47.cpp` |
@@ -925,6 +927,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x486070` | `dlg_flags_read_486070` | nachgebaut | 185 | `src/re/game/text_48.cpp` |
 | `0x486130` | `dialog_91_486130` | nachgebaut | 86 | `src/re/game/text_48.cpp` |
 | `0x486280` | `binding_dialog_apply_486280` | nachgebaut | 417 | `src/re/game/text_48_w151.cpp` |
+| `0x486430` | `placement_dlg_apply_fields_486430` | nachgebaut | 1308 | `src/re/game/text_48.cpp` |
 | `0x4872d0` | `file_read_all_4872d0` | nachgebaut | 204 | `src/re/game/text_48.cpp` |
 | `0x4873a0` | `lists_init_4873a0` | nachgebaut | 33 | `src/re/game/text_48.cpp` |
 | `0x4873d0` | `free_lists_4873d0` | nachgebaut | 77 | `src/re/game/text_48.cpp` |
@@ -935,6 +938,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x487560` | `list_5b2458_entry_set_487560` | nachgebaut | 209 | `src/re/game/text_48.cpp` |
 | `0x487640` | `list_name_lookup_487640` | nachgebaut | 113 | `src/re/game/text_48.cpp` |
 | `0x4876c0` | `placement_file_export_4876c0` | nachgebaut | 763 | `src/re/game/text_48.cpp` |
+| `0x487a90` | `placement_file_import_487a90` | nachgebaut | 1148 | `src/re/game/text_48.cpp` |
 | `0x488000` | `unit_send_pos_488000` | nachgebaut | 268 | `src/re/game/text_48.cpp` |
 | `0x488110` | `foreach_result_488110` | nachgebaut | 45 | `src/re/game/text_48.cpp` |
 | `0x488170` | `list_foreach_named_488170` | nachgebaut | 90 | `src/re/game/text_48.cpp` |
@@ -2020,6 +2024,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4e8d70` | `c1m1a_halt_mission_4e8d70` | nachgebaut | 31 | `src/re/game/text_4e.cpp` |
 | `0x4e8d90` | `table_entry_init_id06_4e8d90` | nachgebaut | 83 | `src/re/game/text_4e.cpp` |
 | `0x4e9760` | `c1m1b_launch_v_start_4e9760` | nachgebaut | 167 | `src/re/game/text_4e.cpp` |
+| `0x4e9810` | `c1m1b_state_step_4e9810` | nachgebaut | 265 | `src/re/game/text_4e.cpp` |
 | `0x4e9930` | `c1m1b_mission_completed_4e9930` | nachgebaut | 78 | `src/re/game/text_4e.cpp` |
 | `0x4e9980` | `set_flag1_send_1713_4e9980` | nachgebaut | 27 | `src/re/game/text_4e.cpp` |
 | `0x4e99a0` | `computer_types_2a_2c_collect_4e99a0` | nachgebaut | 265 | `src/re/game/text_4e.cpp` |
@@ -2053,7 +2058,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4ec5f0` | `three_units_in_rect_4ec5f0` | nachgebaut | 157 | `src/re/game/text_4e.cpp` |
 | `0x4ec690` | `c1m1d_deploy_squads_4ec690` | nachgebaut | 435 | `src/re/game/text_4e.cpp` |
 | `0x4ec850` | `group_flag_800000_consistent_4ec850` | nachgebaut | 107 | `src/re/game/text_4e.cpp` |
-| `0x4ec8c0` | `fn_4ec8c0` | original | 225 | `src/re/game/text_4e.cpp` |
+| `0x4ec8c0` | `c1m1d_stage_advance_4ec8c0` | nachgebaut | 225 | `src/re/game/text_4e.cpp` |
 | `0x4ec9d0` | `advance_state_44_4ec9d0` | nachgebaut | 93 | `src/re/game/text_4e.cpp` |
 | `0x4eca50` | `draw_quad_4eca50` | nachgebaut | 198 | `src/re/game/text_4e.cpp` |
 | `0x4ecb20` | `c1m1d_enable_major_reid_4ecb20` | nachgebaut | 38 | `src/re/game/text_4e.cpp` |
@@ -2217,7 +2222,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4f4810` | `sound_table_592498_each_4f4810` | nachgebaut | 50 | `src/re/game/text_4f.cpp` |
 | `0x4f4850` | `sample_entry` | nachgebaut | 25 | `src/re/game/small.cpp` |
 | `0x4f4870` | `sound_play_slot_plain_4f4870` | nachgebaut | 150 | `src/re/game/text_4f.cpp` |
-| `0x4f4910` | `fn_4f4910` | original | 608 | `src/re/game/text_4f.cpp` |
+| `0x4f4910` | `sound_sample_play_4f4910` | nachgebaut | 608 | `src/re/game/text_4f.cpp` |
 | `0x4f4b70` | `sound_play_slot_4f4b70` | nachgebaut | 149 | `src/re/game/text_4f.cpp` |
 | `0x4f4c10` | `sound_play_plain_volume_4f4c10` | nachgebaut | 25 | `src/re/game/text_4f.cpp` |
 | `0x4f4c30` | `sound_play_dialogue_4f4c30` | nachgebaut | 61 | `src/re/game/text_4f.cpp` |
@@ -2393,7 +2398,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x50b400` | `table_entry_register_fa_50b400` | nachgebaut | 141 | `src/re/game/text_50b.cpp` |
 | `0x50b490` | `c3m4_dropship_on_message_50b490` | nachgebaut | 757 | `src/re/game/text_50b.cpp` |
 | `0x50ba30` | `ground_height_max_50ba30` | nachgebaut | 192 | `src/re/game/text_50b.cpp` |
-| `0x50baf0` | `fn_50baf0` | original | 290 | `src/re/game/text_50b.cpp` |
+| `0x50baf0` | `c3m4_dropship_create_50baf0` | nachgebaut | 290 | `src/re/game/text_50b.cpp` |
 | `0x50bc20` | `set_heading_sin_cos_50bc20` | nachgebaut | 96 | `src/re/game/text_50.cpp` |
 | `0x50bc80` | `spw_fields_init_flag8_50bc80` | nachgebaut | 87 | `src/re/game/text_50b.cpp` |
 | `0x50bce0` | `spw_fields_init_flag10_50bce0` | nachgebaut | 87 | `src/re/game/text_50b.cpp` |
@@ -2408,6 +2413,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x50cf10` | `objects_create_3_50cf10` | nachgebaut | 388 | `src/re/game/text_50b.cpp` |
 | `0x50d0a0` | `table_entry_register_6f_50d0a0` | nachgebaut | 112 | `src/re/game/text_50b.cpp` |
 | `0x50d340` | `table_entry_register_79_50d340` | nachgebaut | 100 | `src/re/game/text_50b.cpp` |
+| `0x50d940` | `fx_1313_pair_spawn_50d940` | nachgebaut | 760 | `src/re/game/text_50b.cpp` |
 | `0x50dc40` | `entry_create_by_mode_50dc40` | nachgebaut | 217 | `src/re/game/text_50b.cpp` |
 | `0x50dd20` | `node_recycle_field_34_50dd20` | nachgebaut | 30 | `src/re/game/text_50b.cpp` |
 | `0x50dd40` | `cast_vector_from_quat_50dd40` | nachgebaut | 121 | `src/re/game/text_50b.cpp` |
@@ -3045,7 +3051,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x542690` | `spw_find_bone_by_name_542690` | nachgebaut | 136 | `src/re/game/text_54.cpp` |
 | `0x542720` | `set_name_field_148_542720` | nachgebaut | 42 | `src/re/game/text_54.cpp` |
 | `0x542750` | `list_28_find_by_name_542750` | nachgebaut | 77 | `src/re/game/text_54.cpp` |
-| `0x5427a0` | `fn_5427a0` | original | 1678 | `src/re/game/text_54.cpp` |
+| `0x5427a0` | `grid_build_table_normals_5427a0` | nachgebaut | 1678 | `src/re/game/text_54.cpp` |
 | `0x542e30` | `grid_build_neighbors_542e30` | nachgebaut | 783 | `src/re/game/text_54.cpp` |
 | `0x543140` | `terrain_roughness_543140` | nachgebaut | 788 | `src/re/game/text_54.cpp` |
 | `0x543460` | `pool_alloc_zeroed_543460` | nachgebaut | 83 | `src/re/game/text_54.cpp` |
@@ -3101,7 +3107,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x547010` | `spw_load_dynamic_object_type_547010` | nachgebaut | 723 | `src/re/game/text_54.cpp` |
 | `0x5472f0` | `spw_load_object_type_5472f0` | nachgebaut | 687 | `src/re/game/text_54.cpp` |
 | `0x5475a0` | `entry_buffers_free_5475a0` | nachgebaut | 105 | `src/re/game/text_54.cpp` |
-| `0x547630` | `fn_547630` | original | 1577 | `src/re/game/text_54.cpp` |
+| `0x547630` | `spw_bone_set_fill_547630` | nachgebaut | 1577 | `src/re/game/text_54.cpp` |
 | `0x547c60` | `tree_flatten_547c60` | nachgebaut | 193 | `src/re/game/text_54.cpp` |
 | `0x547d30` | `fn_547d30` | nachgebaut | 2067 | `src/re/game/text_54.cpp` |
 | `0x548550` | `spw_entry_release_548550` | nachgebaut | 101 | `src/re/game/text_54.cpp` |
@@ -3156,7 +3162,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54b8d0` | `prune_nodes_outside_sphere_54b8d0` | nachgebaut | 324 | `src/re/game/text_54.cpp` |
 | `0x54ba20` | `global_5c7dd0_dec` | nachgebaut | 7 | `src/re/game/small.cpp` |
 | `0x54ba30` | `vertex_light_color_54ba30` | nachgebaut | 597 | `src/re/game/text_54.cpp` |
-| `0x54bc90` | `fn_54bc90` | original | 2683 | `src/re/game/text_54.cpp` |
+| `0x54bc90` | `bsp_leaf_process_54bc90` | nachgebaut | 2683 | `src/re/game/text_54.cpp` |
 | `0x54c7d0` | `tree_free_54c7d0` | nachgebaut | 69 | `src/re/game/text_54.cpp` |
 | `0x54c820` | `alloc_named_record_54c820` | nachgebaut | 143 | `src/re/game/text_54.cpp` |
 | `0x54c8b0` | `pow_read_header_54c8b0` | nachgebaut | 171 | `src/re/game/text_54.cpp` |
@@ -3200,11 +3206,11 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54e0dd` | `crt_atof_54e0dd` | nachgebaut | 77 | `src/re/game/crt_54.cpp` |
 | `0x54e130` | `strcmpi_crt` | original | 140 | `src/re/game/text_40.cpp` |
 | `0x54e1c0` | `crt_acos_54e1c0` | nachgebaut | 20 | `src/re/game/crt_54.cpp` |
-| `0x54e1dd` | `crt_acos_core_54e1dd` | original | 174 | `src/re/game/crt_54.cpp` |
+| `0x54e1dd` | `crt_acos_core_54e1dd` | nachgebaut | 174 | `src/re/game/crt_54.cpp` |
 | `0x54e29a` | `crt_cintrindisp2_stub_54e29a` | nachgebaut | 10 | `src/re/game/crt_54.cpp` |
 | `0x54e2c2` | `fn_54e2c2` | nachgebaut | 203 | `src/re/game/crt_54.cpp` |
 | `0x54e390` | `crt_asin_54e390` | nachgebaut | 20 | `src/re/game/crt_54.cpp` |
-| `0x54e3ad` | `crt_asin_core_54e3ad` | original | 187 | `src/re/game/crt_54.cpp` |
+| `0x54e3ad` | `crt_asin_core_54e3ad` | nachgebaut | 187 | `src/re/game/crt_54.cpp` |
 | `0x54e45b` | `crt_vsnprintf` | original | 80 | `src/re/game/profile.cpp` |
 | `0x54e4b0` | `strncmp_54e4b0` | original | 56 | `src/re/game/text_48.cpp` |
 | `0x54e4e8` | `fn_54e4e8` | nachgebaut | 26 | `src/re/game/crt_54.cpp` |
@@ -3219,7 +3225,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54e860` | `crt_ungetc_54e860` | nachgebaut | 110 | `src/re/game/crt_54.cpp` |
 | `0x54e8d0` | `strncat_crt` | original | 291 | `src/re/game/text_4b.cpp` |
 | `0x54e9f3` | `crt_splitpath_54e9f3` | nachgebaut | 327 | `src/re/game/crt_54.cpp` |
-| `0x54ec30` | `crt_amsg_exit_54ec30` | original | 34 | `src/re/game/crt_55c_w151.cpp` |
+| `0x54ec30` | `crt_amsg_exit_54ec30` | original | 34 | `src/re/game/crt_55c.cpp` |
 | `0x54ec79` | `crt_malloc` | original | 18 | `src/re/game/crt_54.cpp` |
 | `0x54ed2b` | `fn_54ed2b` | original | 105 | `src/re/game/crt_54.cpp` |
 | `0x54ed94` | `crt_abort` | original | 23 | `src/re/game/btlog.cpp` |
@@ -3273,9 +3279,15 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x551bae` | `crt_read_551bae` | nachgebaut | 502 | `src/re/game/crt_55a_w151.cpp` |
 | `0x551da4` | `crt_map_oserr_551da4` | nachgebaut | 103 | `src/re/game/crt_55a.cpp` |
 | `0x551e0b` | `crt_fn_551e0b` | nachgebaut | 145 | `src/re/game/crt_55a_w151.cpp` |
+| `0x552070` | `crt_two_arg_error_handling_552070` | nachgebaut | 23 | `src/re/game/crt_55a.cpp` |
+| `0x552087` | `crt_start_one_arg_error_552087` | original | 60 | `src/re/game/crt_54.cpp` |
 | `0x5520e5` | `crt_fpu_set_control_5520e5` | nachgebaut | 23 | `src/re/game/crt_55a.cpp` |
 | `0x5520fc` | `crt_fn_5520fc` | nachgebaut | 25 | `src/re/game/crt_55a.cpp` |
 | `0x552158` | `crt_fn_552158` | nachgebaut | 22 | `src/re/game/crt_55a.cpp` |
+| `0x55230e` | `crt_fn_55230e` | nachgebaut | 7 | `src/re/game/crt_55a.cpp` |
+| `0x552315` | `crt_fp_check_result_552315` | nachgebaut | 304 | `src/re/game/crt_55a.cpp` |
+| `0x552cb6` | `crt_fprem_core_552cb6` | nachgebaut | 518 | `src/re/game/crt_55a.cpp` |
+| `0x552ebc` | `crt_fprem_552ebc` | nachgebaut | 178 | `src/re/game/crt_55a.cpp` |
 | `0x55323b` | `fn_55323b` | original | 511 | `src/re/game/crt_54.cpp` |
 | `0x55345f` | `crt_strnlen_55345f` | nachgebaut | 43 | `src/re/game/crt_55a.cpp` |
 | `0x55348a` | `crt_set_temp_buffer_55348a` | nachgebaut | 141 | `src/re/game/crt_55a_w151.cpp` |
@@ -3286,14 +3298,20 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5538fb` | `crt_codepage_to_langid_5538fb` | nachgebaut | 51 | `src/re/game/crt_55a.cpp` |
 | `0x553af8` | `crt_mbs_strncpy_553af8` | nachgebaut | 138 | `src/re/game/crt_55a.cpp` |
 | `0x553cc3` | `crt_table_find_553cc3` | nachgebaut | 67 | `src/re/game/crt_55a.cpp` |
-| `0x554064` | `crt_fn_554064` | original | 306 | `src/re/game/crt_55c_w151.cpp` |
+| `0x554064` | `crt_fn_554064` | nachgebaut | 306 | `src/re/game/crt_55b.cpp` |
 | `0x554538` | `crt_fn_554538` | nachgebaut | 57 | `src/re/game/crt_55b.cpp` |
 | `0x554571` | `crt_fn_554571` | nachgebaut | 339 | `src/re/game/crt_55b.cpp` |
 | `0x5546c4` | `crt_call_new_handler_5546c4` | nachgebaut | 27 | `src/re/game/crt_55b.cpp` |
-| `0x554a7b` | `crt_fn_554a7b` | original | 777 | `src/re/game/crt_55c_w151.cpp` |
-| `0x55551e` | `crt_fn_55551e` | original | 520 | `src/re/game/crt_55c_w151.cpp` |
+| `0x554727` | `crt_fn_554727` | original | 43 | `src/re/game/crt_55c.cpp` |
+| `0x554752` | `crt_fn_554752` | original | 809 | `src/re/game/crt_55c.cpp` |
+| `0x554a7b` | `crt_fn_554a7b` | original | 777 | `src/re/game/crt_55c.cpp` |
+| `0x554f30` | `crt_fn_554f30` | original | 758 | `src/re/game/crt_55c.cpp` |
+| `0x555482` | `crt_fn_555482` | original | 87 | `src/re/game/crt_55c.cpp` |
+| `0x5554d9` | `crt_fn_5554d9` | original | 69 | `src/re/game/crt_55c.cpp` |
+| `0x55551e` | `crt_fn_55551e` | original | 520 | `src/re/game/crt_55c.cpp` |
+| `0x55584a` | `crt_fn_55584a` | original | 169 | `src/re/game/crt_55c.cpp` |
 | `0x5558f3` | `crt_raise_5558f3` | nachgebaut | 301 | `src/re/game/crt_55b.cpp` |
-| `0x555a20` | `fn_555a20` | original | 69 | `src/re/game/crt_55b.cpp` |
+| `0x555a20` | `fn_555a20` | nachgebaut | 69 | `src/re/game/crt_55b_w211.cpp` |
 | `0x555a65` | `crt_commit_555a65` | nachgebaut | 87 | `src/re/game/crt_55b.cpp` |
 | `0x555b80` | `crt_strcpy_555b80` | nachgebaut | 7 | `src/re/game/crt_55b.cpp` |
 | `0x555b90` | `crt_strcat_555b90` | nachgebaut | 224 | `src/re/game/crt_55b.cpp` |
@@ -3332,6 +3350,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x556e9b` | `crt_fptostr_556e9b` | nachgebaut | 119 | `src/re/game/crt_55c_w151.cpp` |
 | `0x556f12` | `crt_fltout_556f12` | nachgebaut | 100 | `src/re/game/crt_55c_w151.cpp` |
 | `0x556f76` | `crt_dbl_to_ext_556f76` | nachgebaut | 182 | `src/re/game/crt_55c.cpp` |
+| `0x55702c` | `crt_amsg_exit_2_55702c` | nachgebaut | 9 | `src/re/game/crt_55c.cpp` |
 | `0x557035` | `crt_fn_557035` | nachgebaut | 21 | `src/re/game/crt_55c_w151.cpp` |
 | `0x55704a` | `crt_init_timezone_55704a` | nachgebaut | 606 | `src/re/game/crt_55c_w151.cpp` |
 | `0x5572a8` | `crt_fn_5572a8` | nachgebaut | 428 | `src/re/game/crt_55c_w151.cpp` |
@@ -3363,6 +3382,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x558e60` | `crt_fstsw_558e60` | nachgebaut | 14 | `src/re/game/crt_55c.cpp` |
 | `0x558e6e` | `crt_fnstsw_fnclex_558e6e` | nachgebaut | 15 | `src/re/game/crt_55c.cpp` |
 | `0x558e7d` | `crt_fldcw_mask_558e7d` | nachgebaut | 35 | `src/re/game/crt_55c.cpp` |
+| `0x558ea0` | `crt_fpu_raise_exceptions_558ea0` | nachgebaut | 86 | `src/re/game/crt_55c.cpp` |
 | `0x558ef6` | `crt_toupper_558ef6` | nachgebaut | 204 | `src/re/game/crt_55c_w151.cpp` |
 | `0x558fc2` | `crt_setmode_558fc2` | nachgebaut | 118 | `src/re/game/crt_55c.cpp` |
 | `0x559038` | `mbsnbicoll_559038` | original | 63 | `src/re/game/crt_55c.cpp` |
@@ -3804,7 +3824,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5aded4` | `g_xcpt_count_5aded4` | global | - | `src/re/game/crt_55b.cpp` |
 | `0x5aded8` | `g_keyed_table_count_5aded8` | global | - | `src/re/game/crt_55a.cpp` |
 | `0x5adedc` | `g_fpe_code_5adedc` | global | - | `src/re/game/crt_55b.cpp` |
-| `0x5affac` | `g_heap_limit_5affac` | global | - | `src/re/game/crt_55c_w151.cpp` |
+| `0x5affac` | `g_heap_limit_5affac` | global | - | `src/re/game/crt_55c.cpp` |
 | `0x5b0230` | `g_spawn_mode_5b0230` | global | - | `src/re/game/crt_55a.cpp` |
 | `0x5b0268` | `g_timezone_5b0268` | global | - | `src/re/game/crt_55a.cpp` |
 | `0x5b026c` | `g_daylight_5b026c` | global | - | `src/re/game/crt_55a.cpp` |
@@ -4154,8 +4174,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5caa58` | `g_codepage_5caa58` | global | - | `src/re/game/crt_55a.cpp` |
 | `0x5caa7c` | `g_codepage_is_system_5caa7c` | global | - | `src/re/game/crt_55a.cpp` |
 | `0x5caa80` | `g_exception_pointers_5caa80` | global | - | `src/re/game/crt_55b.cpp` |
+| `0x5cab88` | `g_env_strings_mode_5cab88` | global | - | `src/re/game/crt_55b.cpp` |
 | `0x5cab8c` | `g_msg_callback_5cab8c` | global | - | `src/re/game/crt_55b.cpp` |
-| `0x5cab90` | `g_new_mode_5cab90` | global | - | `src/re/game/crt_55c_w151.cpp` |
+| `0x5cab90` | `g_new_mode_5cab90` | global | - | `src/re/game/crt_55c.cpp` |
 | `0x5cab94` | `g_new_handler` | global | - | `src/re/game/crt_55b.cpp` |
 | `0x5cab9c` | `g_signal_handler_2_5cab9c` | global | - | `src/re/game/crt_55b.cpp` |
 | `0x5caba0` | `g_signal_handler_21_5caba0` | global | - | `src/re/game/crt_55b.cpp` |
@@ -4311,9 +4332,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x869f70` | `g_time_prev` | global | - | `src/re/game/frame.cpp` |
 | `0x869f74` | `g_stream_table` | global | - | `src/re/game/crt_54.cpp` |
 | `0x86af80` | `g_stream_count` | global | - | `src/re/game/crt_54.cpp` |
-| `0x86af9c` | `g_sbh_threshold_86af9c` | global | - | `src/re/game/crt_55c_w151.cpp` |
-| `0x86afa0` | `g_crt_heap_86afa0` | global | - | `src/re/game/crt_55c_w151.cpp` |
-| `0x86afa4` | `g_heap_mode_86afa4` | global | - | `src/re/game/crt_55c_w151.cpp` |
+| `0x86af9c` | `g_sbh_threshold_86af9c` | global | - | `src/re/game/crt_55c.cpp` |
+| `0x86afa0` | `g_crt_heap_86afa0` | global | - | `src/re/game/crt_55c.cpp` |
+| `0x86afa4` | `g_heap_mode_86afa4` | global | - | `src/re/game/crt_55c.cpp` |
 | `0x86afa8` | `g_mb_codepage_86afa8` | global | - | `src/re/game/crt_55b.cpp` |
 | `0x86afbc` | `g_mb_codepage_flag` | global | - | `src/re/game/crt_54.cpp` |
 | `0x86b0c0` | `g_ctype_table_86b0c0` | global | - | `src/re/game/crt_55a.cpp` |
