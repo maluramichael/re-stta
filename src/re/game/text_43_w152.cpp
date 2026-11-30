@@ -65,7 +65,7 @@ auto* const global_5b7ee4_get = re::orig<int __cdecl()>(0x4eff80);
 auto* const fn_54e2c2 = re::orig<int __cdecl(int)>(0x54e2c2);
 auto* const strlen_or_0 = re::orig<uint32_t __cdecl(const char*)>(0x5454d0);
 auto* const strncmp_545470 = re::orig<int __cdecl(const char*, const char*, uint32_t)>(0x545470);
-auto* const fn_43bae0 = re::orig<int __cdecl(int, int, int, const char*)>(0x43bae0);
+auto* const bughole_read_key_43bae0 = re::orig<int __cdecl(int, int, int, const char*)>(0x43bae0);
 auto* const display_get = re::orig<void* __cdecl()>(0x402450);
 auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
 auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
@@ -537,7 +537,7 @@ int __cdecl random_child_effect_43b130(void* p) {
 RE_HOOK(0x43b130, random_child_effect_43b130, "81 ec b8 00 00 00 56");
 
 // Text (cfg+0x114, Länge cfg+0x110) zeilenweise in Kleinbuchstaben lesen; Zeilen über 2 Zeichen, die nicht gleich
-// dem String 0x5604e8 sind, gegen die 22 Schlüsselwörter der Tabelle 0x563b40 prüfen und fn_43bae0(a1, a2, Index,
+// dem String 0x5604e8 sind, gegen die 22 Schlüsselwörter der Tabelle 0x563b40 prüfen und bughole_read_key_43bae0(a1, a2, Index,
 // Zeile) aufrufen (vor dem ersten Index 4 einmal Nachricht 0x34a an a1), sonst Logeintrag.
 // FUNCTION: STTA 0x43b990
 void __cdecl bughole_text_parse_43b990(int a1, int a2, void* cfg) {
@@ -563,7 +563,7 @@ void __cdecl bughole_text_parse_43b990(int a1, int a2, void* cfg) {
                         input_dispatch(a1, 0x34a, 0, 0);
                         sent = true;
                     }
-                    fn_43bae0(a1, a2, k, buf);
+                    bughole_read_key_43bae0(a1, a2, k, buf);
                 } else {
                     bt_log(s_BUGHOLE_Fail_to_recognise_stri_563f64, buf);
                 }

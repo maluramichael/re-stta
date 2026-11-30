@@ -4263,7 +4263,6 @@ auto* const working_dir_copy_533c60 = re::orig<char* __cdecl(char*, const char*,
 auto* const field14_or_zero_54ccc0 = re::orig<int __cdecl(void*, void*)>(0x54ccc0);
 auto* const list_count = re::orig<int __cdecl(void*)>(0x53c180);
 auto* const fn_547630 = re::orig<int __cdecl(void*, uint32_t, void*, void*, uint32_t, uint32_t)>(0x547630);
-auto* const fn_547d30 = re::orig<int __cdecl(void*, void*, void*, uint32_t, uint32_t)>(0x547d30);
 const float& const_55c55c = re::global<const float>(0x55c55c);
 void*& g_main_heap = re::global<void*>(0x869d3c);
 uint32_t& g_dat_869d80 = re::global<uint32_t>(0x869d80);  // Feld: Typindex je Kennung (Typ +0)
@@ -4317,6 +4316,7 @@ uint8_t*& g_dat_5c6db4 = re::global<uint8_t*>(0x5c6db4);
 using DevQueryFn = int(__cdecl*)(void*);
 }  // namespace
 int __cdecl fn_540eb0(void* obj, uint32_t tqs, uint32_t mask);  // nachgebaut weiter unten
+int __cdecl fn_547d30(void* a1v, void* a2v, void* a3, uint32_t a4, uint32_t a5bits);  // nachgebaut weiter unten
 
 // Sammelt für jeden Namen aus names (names[0] = Anzahl, dann Zeiger) die Knochen der Art von obj (Liste +0x28,
 // 0x7c Byte je Knochen, Name bei +0xc, Vergleich 0x55ba20 über 0x14 Zeichen) und legt obj+0xe4 + n*0x4c in einem
@@ -6011,3 +6011,540 @@ void* __cdecl fn_544720(uint8_t* desc, uint32_t arg2, const char* dir, const uin
     return &g_dat_860a00;
 }
 RE_HOOK(0x544720, fn_544720, "83 ec 3c 53 55 56 57 33 db");
+
+// ---- Paket w19_4: große Funktionen aus 0x540000 bis 0x54ffff ----
+namespace {
+auto* const bt_message = re::orig<void __cdecl(const char*, ...)>(0x531e60);
+auto* const basis_orthonormal_check_53d470 = re::orig<int __cdecl(const float*)>(0x53d470);
+auto* const field10_or_zero_54ce10 = re::orig<int __cdecl(void*)>(0x54ce10);
+auto* const list_push_front = re::orig<int __cdecl(void*, void*)>(0x53c0c0);
+using TexLoadFn = int(__cdecl*)(const char*);
+TexLoadFn& g_dat_5c6c08 = re::global<TexLoadFn>(0x5c6c08);
+
+float bits_to_float_w194(uint32_t u) {
+    float f;
+    std::memcpy(&f, &u, 4);
+    return f;
+}
+
+// (a * b) * c in x87, Ergebnis ungerundet in ST0 (eine Rundung beim Speichern).
+__declspec(naked) float __cdecl x87_mul2_w194(float /*a*/, float /*b*/, float /*c*/) {
+    __asm {
+        fld dword ptr [esp + 4]
+        fmul dword ptr [esp + 8]
+        fmul dword ptr [esp + 0xc]
+        ret
+    }
+}
+
+// Wie im Original (0x5482db): out[i] = (mx[i] + mn[i]) * 0x55c308 für i < 3, out[3] = größte Ausdehnung mx[i] - mn[i]
+// (erste ungerundet, die beiden anderen als float verglichen, kleiner oder NaN übernimmt) mal 0x55c308.
+__declspec(naked) void __cdecl x87_bounds_w194(const float* /*mx*/, const float* /*mn*/, float* /*out*/) {
+    __asm {
+        push esi
+        push edi
+        push ebx
+        mov esi, [esp + 0x10]
+        mov edi, [esp + 0x14]
+        mov edx, [esp + 0x18]
+        mov ebx, 0x55c308
+        fld dword ptr [esi]
+        fadd dword ptr [edi]
+        fmul dword ptr [ebx]
+        fstp dword ptr [edx]
+        fld dword ptr [esi + 4]
+        fadd dword ptr [edi + 4]
+        fmul dword ptr [ebx]
+        fstp dword ptr [edx + 4]
+        fld dword ptr [esi + 8]
+        fadd dword ptr [edi + 8]
+        fmul dword ptr [ebx]
+        fstp dword ptr [edx + 8]
+        sub esp, 4
+        fld dword ptr [esi]
+        fsub dword ptr [edi]
+        fld dword ptr [esi + 4]
+        fsub dword ptr [edi + 4]
+        fstp dword ptr [esp]
+        fcom dword ptr [esp]
+        fnstsw ax
+        test ah, 1
+        jz keep1
+        fstp st(0)
+        fld dword ptr [esp]
+    keep1:
+        fld dword ptr [esi + 8]
+        fsub dword ptr [edi + 8]
+        fstp dword ptr [esp]
+        fcom dword ptr [esp]
+        fnstsw ax
+        test ah, 1
+        jz keep2
+        fstp st(0)
+        fld dword ptr [esp]
+    keep2:
+        fmul dword ptr [ebx]
+        fstp dword ptr [edx + 0xc]
+        add esp, 4
+        pop ebx
+        pop edi
+        pop esi
+        ret
+    }
+}
+
+// Eine Zeile (3 Floats) wie im Original: ((m0*m0 + m1*m1) + m2*m2) in x87, als float an sqrt_guarded_53c9f0, Ergebnis
+// ungerundet gegen *mx (größer und geordnet: *mx = Wert) und *mn (*mn gleich g_volume_min oder NaN, sonst Wert kleiner
+// oder NaN: *mn = Wert).
+__declspec(naked) void __cdecl x87_axis_minmax_w194(const float* /*row*/, float* /*mx*/, float* /*mn*/) {
+    __asm {
+        mov ecx, [esp + 4]
+        fld dword ptr [ecx + 4]
+        fld dword ptr [ecx + 8]
+        fld dword ptr [ecx]
+        fld st(0)
+        fmul st, st(1)
+        fld st(3)
+        fmul st, st(4)
+        push ecx
+        faddp st(1), st
+        fld st(2)
+        fmul st, st(3)
+        faddp st(1), st
+        fstp dword ptr [esp]
+        fstp st(0)
+        fstp st(0)
+        fstp st(0)
+        mov eax, 0x53c9f0
+        call eax
+        add esp, 4
+        mov ecx, [esp + 8]
+        fcom dword ptr [ecx]
+        fnstsw ax
+        test ah, 0x41
+        jnz skip_max
+        fst dword ptr [ecx]
+    skip_max:
+        mov ecx, [esp + 0xc]
+        fld dword ptr [ecx]
+        mov eax, 0x55c324
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 0x40
+        jz not_zero
+        fstp dword ptr [ecx]
+        ret
+    not_zero:
+        fcom dword ptr [ecx]
+        fnstsw ax
+        test ah, 1
+        jz drop
+        fstp dword ptr [ecx]
+        ret
+    drop:
+        fstp st(0)
+        ret
+    }
+}
+
+// Wie im Original: d = mn - mx in x87, Betrag über den Vergleich mit dem float -d, dann gegen 0x55c33c. 1, wenn größer.
+__declspec(naked) int __cdecl x87_spread_over_w194(float /*mn*/, float /*mx*/) {
+    __asm {
+        fld dword ptr [esp + 4]
+        fsub dword ptr [esp + 8]
+        fld st(0)
+        fchs
+        fstp dword ptr [esp + 4]
+        fcom dword ptr [esp + 4]
+        fnstsw ax
+        test ah, 0x41
+        jz keep
+        fstp st(0)
+        fld dword ptr [esp + 4]
+    keep:
+        mov eax, 0x55c33c
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 0x41
+        jnz not_over
+        mov eax, 1
+        ret
+    not_over:
+        xor eax, eax
+        ret
+    }
+}
+}  // namespace
+
+// Lädt aus der POW-Datei f die Feature-Daten: je Kette 0x5ad640 die Modelle (0x5ad638, Eintrag in der Tabelle 0x869d5c über
+// list_e4_find_slot_546140, neu mit Namen, Maßen mal 0x55c31c und Liste p2+0xe4, Daten über model_data_load_546210) und die
+// Instanzen (0x5ad630, 0xd0 Byte mit zwei Matrizen, Achsenlängen-Prüfung, Textur-Indextabellen) in die Liste +0x68 des
+// Modells; danach die Texturtabelle (0x5ad518/0x5ad510, 0x128 Byte je Eintrag) und für alle belegten Modelle der Liste die
+// Texturen über (p3+0x74)->8 +0x7c laden. Rückgabe 1, bei Fehlern 0. Die Felder [ESP+0x1c] (Datensatz, dann Anzahl) und
+// [ESP+0x34] (Ladeergebnis) des Originals sind hier mit 0 vorbelegt, im Original ohne Vorbelegung ([ESP+0x1c] ohne f gelesen).
+// FUNCTION: STTA 0x546480
+int __cdecl fn_546480(uint8_t* f, uint8_t* p2, uint8_t* p3) {
+    uint32_t idx = 0;
+    uint8_t* arr = nullptr;
+    uint32_t count = 0;
+    uint32_t s1c = 0;
+    int out = 0;  // [ESP+0x34], bleibt zwischen den Ladeaufrufen stehen
+    if (!p3) return 0;
+    uint8_t* const o74 = at<uint8_t*>(p3, 0x74);
+    if (!o74) return 0;
+    uint8_t* const iface = at<uint8_t*>(o74, 8);
+    if (!iface) return 0;
+    auto rec = [&]() { return static_cast<uint8_t*>(g_records_869d5c) + idx * 0x70; };
+    const int fi = static_cast<int>(reinterpret_cast<uintptr_t>(f));
+    if (f) {
+        uint8_t* outer = reinterpret_cast<uint8_t*>(chain_114_find_by_key_54cc00(f, reinterpret_cast<const void*>(0x5ad640)));
+        if (!outer) return 0;
+        do {
+            uint8_t* e = reinterpret_cast<uint8_t*>(chain_find_by_key_54cc50(fi, outer, reinterpret_cast<const void*>(0x5ad638)));
+            while (e) {
+                uint8_t* const r = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(pow_chunk_load_data_checked_548da0(f, e)));
+                if (r) {
+                    if (!list_e4_find_slot_546140(p2, reinterpret_cast<const char*>(r), &idx)) {
+                        if (idx >= 0x1f4) return 0;
+                        strncpy_nullsafe_545400(reinterpret_cast<char*>(rec() + 8), reinterpret_cast<const char*>(r), 0x14);
+                        strncpy_nullsafe_545400(reinterpret_cast<char*>(rec() + 0x1c), reinterpret_cast<const char*>(r + 0x14), 0x14);
+                        at<uint32_t>(rec(), 0x30) = at<uint32_t>(r, 0x28);
+                        at<uint32_t>(rec(), 0x34) = at<uint32_t>(r, 0x2c);
+                        at<uint32_t>(rec(), 0x38) = at<uint32_t>(r, 0x34);
+                        at<uint32_t>(rec(), 0x3c) = 1;
+                        strncpy_nullsafe_545400(reinterpret_cast<char*>(rec() + 0x44), reinterpret_cast<const char*>(r + 0x3c), 0x10);
+                        at<float>(rec(), 0x54) = at<float>(r, 0x70) * g_float_55c31c;
+                        at<float>(rec(), 0x58) = at<float>(r, 0x74) * g_float_55c31c;
+                        at<float>(rec(), 0x5c) = at<float>(r, 0x78) * g_float_55c31c;
+                        at<float>(rec(), 0x60) = at<float>(r, 0x7c) * g_float_55c31c;
+                        at<void*>(rec(), 0x64) = heap_alloc_zero(g_heap_869f10_w7, at<int>(rec(), 0x34) * 0x38);
+                        if (!at<void*>(rec(), 0x64)) return 0;
+                        list_init(rec() + 0x68);
+                        list_push_back(p2 + 0xe4, rec());
+                    }
+                    uint8_t* const dst = at<uint8_t*>(rec(), 0x64) + at<int>(r, 0x30) * 0x38;
+                    if (!model_data_load_546210(reinterpret_cast<uint32_t*>(dst), r)) return 0;
+                }
+                e = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(field14_or_zero_54ccc0(f, e)));
+            }
+            e = reinterpret_cast<uint8_t*>(chain_find_by_key_54cc50(fi, outer, reinterpret_cast<const void*>(0x5ad630)));
+            while (e) {
+                s1c = pow_chunk_load_data_checked_548da0(f, e);
+                uint8_t* const r = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(s1c));
+                if (r) {
+                    uint8_t* const b = static_cast<uint8_t*>(heap_alloc_zero(g_heap_869f10_w7, 0xd0));
+                    if (!b) return 0;
+                    memcpy_backward_545550(b + 8, r, 0x14);
+                    at<uint32_t>(b, 0x1c) = at<uint32_t>(r, 0x30);
+                    std::memcpy(b + 0x2c, r + 0x34, 0x40);
+                    at<float>(b, 0x5c) = at<float>(b, 0x5c) * g_float_55c31c;
+                    at<float>(b, 0x60) = at<float>(b, 0x60) * g_float_55c31c;
+                    at<float>(b, 0x64) = at<float>(b, 0x64) * g_float_55c31c;
+                    std::memcpy(b + 0x6c, r + 0x74, 0x40);
+                    at<float>(b, 0x9c) = at<float>(b, 0x9c) * g_float_55c31c;
+                    at<float>(b, 0xa0) = at<float>(b, 0xa0) * g_float_55c31c;
+                    at<float>(b, 0xa4) = at<float>(b, 0xa4) * g_float_55c31c;
+                    at<uint8_t*>(b, 0xb4) = rec();
+                    float mx = 0.0f;
+                    float mn = 0.0f;
+                    for (int k = 0; k < 3; ++k) {
+                        x87_axis_minmax_w194(reinterpret_cast<const float*>(b + 0x2c + k * 0x10), &mx, &mn);
+                    }
+                    if (x87_spread_over_w194(mn, mx)) {
+                        uint8_t* const m = at<uint8_t*>(b, 0xb4);
+                        bt_message(reinterpret_cast<const char*>(0x5ad5e0), m + 8, m + 0x1c,
+                                   static_cast<double>(at<float>(b, 0x5c)), static_cast<double>(at<float>(b, 0x60)),
+                                   static_cast<double>(at<float>(b, 0x64)));
+                    }
+                    if (!(mx < g_volume_min) && !(mx > g_volume_min)) {  // gleich oder NaN
+                        at<uint32_t>(b, 0xac) = 0x3f800000;
+                        at<uint32_t>(b, 0xb0) = 0x3f800000;
+                    } else {
+                        const float inv = g_float_one / mx;
+                        at<float>(b, 0xac) = mx;
+                        at<float>(b, 0xb0) = inv;
+                    }
+                    if (!basis_orthonormal_check_53d470(reinterpret_cast<const float*>(b + 0x2c))) {
+                        bt_message(reinterpret_cast<const char*>(0x5ad57c), b + 8, at<uint32_t>(b, 0x1c));
+                    }
+                    at<uint32_t>(b, 0xb8) = 0;
+                    uint8_t* src = r + 0xb4;
+                    list_init(b + 0xbc);
+                    at<void*>(b, 0xc4) = heap_alloc_zero(g_heap_869f10_w7, at<int>(r, 0x2c) * 4);
+                    if (!at<void*>(b, 0xc4)) return 0;
+                    for (uint32_t k = 0; k < at<uint32_t>(r, 0x2c); ++k) {
+                        const int n1 = at<int>(at<uint8_t*>(rec(), 0x64) + k * 0x38, 4);
+                        at<void**>(b, 0xc4)[k] = heap_alloc_zero(g_heap_869f10_w7, n1 * 4);
+                        void* const d = at<void**>(b, 0xc4)[k];
+                        if (!d) return 0;
+                        memcpy_backward_545550(static_cast<uint8_t*>(d), src, at<int>(at<uint8_t*>(rec(), 0x64) + k * 0x38, 4) * 4);
+                        src += at<int>(at<uint8_t*>(rec(), 0x64) + k * 0x38, 4) * 4;
+                    }
+                    list_push_back(rec() + 0x68, b);
+                    ++count;
+                }
+                e = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(field14_or_zero_54ccc0(f, e)));
+            }
+            outer = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(field1c_or_zero_54cc40(f, outer)));
+        } while (outer);
+        if (!count) return 0;
+        uint8_t* const c = reinterpret_cast<uint8_t*>(chain_114_find_by_key_54cc00(f, reinterpret_cast<const void*>(0x5ad518)));
+        if (c) {
+            s1c = static_cast<uint32_t>(field10_or_zero_54ce10(c));
+            if (!s1c) return 0;
+            arr = static_cast<uint8_t*>(heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(s1c * 0x128)));
+            if (!arr) return 0;
+            count = 0;
+            uint8_t* d = arr + 0x108;
+            for (uint8_t* e = reinterpret_cast<uint8_t*>(chain_find_by_key_54cc50(fi, c, reinterpret_cast<const void*>(0x5ad510)));
+                 e; e = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(field14_or_zero_54ccc0(f, e)))) {
+                uint8_t* const r = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(pow_chunk_load_data_checked_548da0(f, e)));
+                if (!r) continue;
+                if (count >= s1c) return 0;
+                at<uint32_t>(d, -0x108) = at<uint32_t>(r, 0);
+                memcpy_backward_545550(d - 0x104, r + 4, 0x104);
+                memcpy_backward_545550(d, r + 0x44, 0x18);
+                const uint32_t n = at<uint32_t>(r, 0x5c);
+                at<uint32_t>(d, 0x18) = n;
+                if (n) {
+                    void* const m = heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(n * 0x108));
+                    at<void*>(d, 0x1c) = m;
+                    if (!m) return 0;
+                    memcpy_backward_545550(static_cast<uint8_t*>(m), r + 0x60, 0x108);
+                } else {
+                    at<void*>(d, 0x1c) = nullptr;
+                }
+                ++count;
+                d += 0x128;
+            }
+        }
+    }
+    uint8_t* const list = p2 + 0xe4;
+    for (uint8_t* n = static_cast<uint8_t*>(list_first(list)); n; n = static_cast<uint8_t*>(list_next(list, n))) {
+        if (!(at<uint8_t>(n, 0x3c) & 1)) continue;
+        for (uint32_t j = 0; j < at<uint32_t>(n, 0x34); ++j) {
+            for (uint32_t m = 0; m < at<uint32_t>(at<uint8_t*>(n, 0x64) + j * 0x38, 8); ++m) {
+                int* const slot = reinterpret_cast<int*>(at<uint8_t*>(at<uint8_t*>(n, 0x64) + j * 0x38, 0x2c) + m * 0x24);
+                const int k = *slot;
+                if (k == -1) {
+                    *slot = 0;
+                    continue;
+                }
+                uint8_t* const tex = at<uint8_t*>(arr, k * 0x128 + 0x124);
+                if (!tex) {
+                    *slot = 0;
+                    continue;
+                }
+                const uint32_t cnt = at<uint32_t>(arr, k * 0x128 + 0x120);
+                uint32_t i = 0;
+                while (i < cnt && at<int>(tex, static_cast<int>(i * 0x108)) != 1) ++i;
+                if (i >= cnt) i = 0;
+                char* const path = working_dir_copy_533c60(nullptr, reinterpret_cast<const char*>(f),
+                                                           reinterpret_cast<const char*>(tex + i * 0x108 + 4));
+                at<int(__cdecl*)(void*, char*, int*, int)>(iface, 0x7c)(p3, path, &out, 1);
+                at<int>(at<uint8_t*>(at<uint8_t*>(n, 0x64) + j * 0x38, 0x2c), static_cast<int>(m * 0x24)) = out;
+            }
+        }
+    }
+    for (uint32_t i = 0; i < s1c; ++i) heap_free(at<void*>(arr, static_cast<int>(i * 0x128 + 0x124)));
+    if (arr) heap_free(arr);
+    return 1;
+}
+RE_HOOK(0x546480, fn_546480, "55 8b ec 83 e4 f8 83 ec 2c");
+
+// Lädt die Knochen-Knoten der Art a1 aus der POW-Datei f (Aufrufer spw_type_load_bones_5487d0): Texturtabelle
+// (0x5ad518/0x5ad510, 0x128 Byte je Eintrag), dann je Gruppe i < a1+0x20 (a1+0x28, 0x10 Byte je Gruppe) die Datensätze der
+// Kette a3/0x5ad6f8 mit Gruppe i als Baum (Eltern +0x20), abgeflacht in die Knoten (0x7c Byte, sortiert mit 0x54e534 und
+// 0x547610), Eltern- und Bruderzeiger, je Knoten Eckpunkte (0x24 Byte, Position mal a5 mal 0x55c31c, Normale
+// normalisiert), Mitte und Ausdehnung, Flächen mit Textur über (a4+0x74)->8 +0x7c oder den Rückruf 0x5c6c08. Rückgabe 1, bei
+// Fehlern 0. Die Stapelwerte [ESP+0x10], [ESP+0x18] und [ESP+0x2c] des Originals sind hier mit 0 vorbelegt (im Original ohne
+// f oder ohne Kette 0x5ad518 uninitialisiert). Typen wie die vorhandenen Aufrufer: a4 Zeiger, a5 float-Bits.
+// FUNCTION: STTA 0x547d30
+int __cdecl fn_547d30(void* a1v, void* a2v, void* a3, uint32_t a4, uint32_t a5bits) {
+    uint8_t* const a1 = static_cast<uint8_t*>(a1v);
+    uint8_t* const f = static_cast<uint8_t*>(a2v);
+    uint8_t* const owner = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(a4));
+    const float a5 = bits_to_float_w194(a5bits);
+    const int fi = static_cast<int>(reinterpret_cast<uintptr_t>(f));
+    uint32_t cnt = 0;
+    uint8_t* arr = nullptr;
+    int out = 0;
+    if (f) {
+        uint8_t* const iface = owner ? at<uint8_t*>(at<uint8_t*>(owner, 0x74), 8) : nullptr;
+        uint8_t* const c = reinterpret_cast<uint8_t*>(chain_114_find_by_key_54cc00(f, reinterpret_cast<const void*>(0x5ad518)));
+        if (c) {
+            cnt = static_cast<uint32_t>(field10_or_zero_54ce10(c));
+            if (!cnt) return 0;
+            arr = static_cast<uint8_t*>(heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(cnt * 0x128)));
+            if (!arr) return 0;
+            uint32_t idx = 0;
+            uint8_t* d = arr + 0x108;
+            for (uint8_t* e = reinterpret_cast<uint8_t*>(chain_find_by_key_54cc50(fi, c, reinterpret_cast<const void*>(0x5ad510)));
+                 e; e = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(field14_or_zero_54ccc0(f, e)))) {
+                uint8_t* const r = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(pow_chunk_load_data_checked_548da0(f, e)));
+                if (!r) continue;
+                if (idx >= cnt) return 0;
+                at<uint32_t>(d, -0x108) = at<uint32_t>(r, 0);
+                memcpy_backward_545550(d - 0x104, r + 4, 0x104);
+                memcpy_backward_545550(d, r + 0x44, 0x18);
+                const uint32_t n = at<uint32_t>(r, 0x5c);
+                at<uint32_t>(d, 0x18) = n;
+                if (n) {
+                    void* const m = heap_alloc_zero(g_heap_869f10_w7, static_cast<int>(n * 0x108));
+                    at<void*>(d, 0x1c) = m;
+                    if (!m) return 0;
+                    memcpy_backward_545550(static_cast<uint8_t*>(m), r + 0x60, 0x108);
+                } else {
+                    at<void*>(d, 0x1c) = nullptr;
+                }
+                ++idx;
+                d += 0x128;
+            }
+        }
+        for (uint32_t i = 0; i < at<uint32_t>(a1, 0x20); ++i) {
+            const int off = static_cast<int>(i * 0x10);
+            uint32_t list[4];
+            list_init(list);
+            for (uint8_t* e = reinterpret_cast<uint8_t*>(
+                     chain_find_by_key_54cc50(fi, static_cast<uint8_t*>(a3), reinterpret_cast<const void*>(0x5ad6f8)));
+                 e; e = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(field14_or_zero_54ccc0(f, e)))) {
+                uint8_t* const r = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(pow_chunk_load_data_checked_548da0(f, e)));
+                if (at<uint32_t>(r, 4) != i) continue;
+                uint8_t* const it = static_cast<uint8_t*>(heap_alloc(g_dat_869d48, 0x20));
+                if (!it) return 0;
+                at<uint8_t*>(it, 0x10) = r;
+                at<uint32_t>(it, 0x18) = at<uint32_t>(r, 0x20);
+                at<uint32_t>(it, 0x14) = at<uint32_t>(r, 0);
+                at<uint32_t>(it, 0x1c) = 0;
+                at<uint32_t>(it, 8) = 0;
+                list_push_front(list, it);
+            }
+            // Baum: Eintrag mit +0x18 == -1 ist die Wurzel (der letzte gewinnt), sonst als erstes Kind (+0x1c, Bruder +8)
+            // an den Eintrag mit +0x14 == +0x18 hängen.
+            uint8_t* root = nullptr;
+            for (uint8_t* n = static_cast<uint8_t*>(list_first(list)); n; n = static_cast<uint8_t*>(list_next(list, n))) {
+                if (at<int>(n, 0x18) == -1) {
+                    root = n;
+                    continue;
+                }
+                for (uint8_t* q = static_cast<uint8_t*>(list_first(list)); q; q = static_cast<uint8_t*>(list_next(list, q))) {
+                    if (at<uint32_t>(q, 0x14) == at<uint32_t>(n, 0x18)) {
+                        at<uint32_t>(n, 8) = at<uint32_t>(q, 0x1c);
+                        at<uint8_t*>(q, 0x1c) = n;
+                        break;
+                    }
+                }
+            }
+            int counter = 0;
+            tree_flatten_547c60(root, at<uint8_t*>(at<uint8_t*>(a1, 0x28) + off, 0xc), nullptr, &counter);
+            uint8_t* const nodes = at<uint8_t*>(at<uint8_t*>(a1, 0x28) + off, 0xc);
+            fn_54e534(nodes, at<int>(at<uint8_t*>(a1, 0x28) + off, 0), 0x7c, reinterpret_cast<void*>(0x547610));
+            auto ncount = [&]() { return at<uint32_t>(at<uint8_t*>(a1, 0x28) + off, 0); };
+            for (uint32_t b = 0; b < ncount(); ++b) {
+                uint8_t* const nb = nodes + b * 0x7c;
+                for (uint32_t k = 0; k < ncount(); ++k) {
+                    if (at<uint32_t>(nb, 0x30) == at<uint32_t>(nodes + k * 0x7c, 8)) at<uint8_t*>(nb, 0x24) = nodes + k * 0x7c;
+                }
+            }
+            for (uint32_t b = 0; b < ncount(); ++b) {
+                uint8_t* const nb = nodes + b * 0x7c;
+                if (at<uint32_t>(nb, 0) == 0) continue;
+                const uint32_t total = ncount();
+                for (uint32_t k = b + 1; k < total; ++k) {
+                    if (at<uint32_t>(nb, 8) == at<uint32_t>(nodes + k * 0x7c, 0x30)) {
+                        at<uint8_t*>(nb, 0x20) = nodes + k * 0x7c;
+                        break;
+                    }
+                }
+            }
+            for (uint8_t* it = static_cast<uint8_t*>(list_first(list)); it; it = static_cast<uint8_t*>(list_next(list, it))) {
+                uint8_t* const entry = at<uint8_t*>(a1, 0x28) + off;
+                uint32_t ni = 0;
+                if (at<uint32_t>(entry, 0)) {
+                    uint8_t* q = at<uint8_t*>(entry, 0xc) + 8;
+                    const uint32_t key = at<uint32_t>(it, 0x14);
+                    while (at<uint32_t>(q, 0) != key) {
+                        ++ni;
+                        q += 0x7c;
+                        if (ni >= at<uint32_t>(entry, 0)) break;
+                    }
+                }
+                uint8_t* const node = at<uint8_t*>(entry, 0xc) + ni * 0x7c;
+                const int n1 = at<int>(node, 0x3c) * 4;
+                const int n2 = at<int>(node, 0x40) * 8;
+                at<void*>(node, 0x64) = heap_alloc_zero(g_dat_869d48, at<int>(node, 0x34) * 0x24);
+                void* const faces = heap_alloc_zero(g_dat_869d48, at<int>(node, 0x38) * 0x24);
+                at<void*>(node, 0x68) = faces;
+                at<float>(node, 0x44) = x87_mul2_w194(a5, at<float>(node, 0x44), g_float_55c31c);
+                at<float>(node, 0x48) = x87_mul2_w194(a5, at<float>(node, 0x48), g_float_55c31c);
+                at<float>(node, 0x4c) = x87_mul2_w194(a5, at<float>(node, 0x4c), g_float_55c31c);
+                if (!at<void*>(node, 0x64) || !faces) {
+                    if (at<int>(node, 0x40) != 0 && at<int>(node, 0x3c) != 0) {
+                        bt_fatal(reinterpret_cast<const char*>(0x5ad68c), a1 + 8);  // "Fail to allocate pCurNode->pVert..."
+                        return 0;
+                    }
+                    continue;
+                }
+                uint8_t* data = at<uint8_t*>(it, 0x10) + 0x5c;
+                float mx[3];
+                float mn[3];
+                for (int a = 0; a < 3; ++a) {
+                    mx[a] = bits_to_float_w194(0xe0ad78ec);  // -1e20
+                    mn[a] = bits_to_float_w194(0x60ad78ec);  // 1e20
+                }
+                for (uint32_t k = 0; k < at<uint32_t>(node, 0x34); ++k) {
+                    float* const v = reinterpret_cast<float*>(at<uint8_t*>(node, 0x64) + k * 0x24);
+                    memcpy_backward_545550(reinterpret_cast<uint8_t*>(v), data, 0x1c);
+                    v[0] = x87_mul2_w194(a5, v[0], g_float_55c31c);
+                    v[1] = x87_mul2_w194(a5, v[1], g_float_55c31c);
+                    v[2] = x87_mul2_w194(a5, v[2], g_float_55c31c);
+                    for (int a = 0; a < 3; ++a) {
+                        if (v[a] > mx[a]) mx[a] = v[a];
+                    }
+                    for (int a = 0; a < 3; ++a) {
+                        if (!(v[a] >= mn[a])) mn[a] = v[a];
+                    }
+                    vec3_normalize_53ca50(v + 3);
+                    data += 0x1c;
+                    memcpy_backward_545550(reinterpret_cast<uint8_t*>(v) + 0x1c, data, n2);
+                    data += n2;
+                }
+                x87_bounds_w194(mx, mn, reinterpret_cast<float*>(node + 0x6c));
+                for (uint32_t k = 0; k < at<uint32_t>(node, 0x38); ++k) {
+                    memcpy_backward_545550(at<uint8_t*>(node, 0x68) + k * 0x24, data, 0x14);
+                    data += 0x14;
+                    memcpy_backward_545550(at<uint8_t*>(node, 0x68) + k * 0x24 + 0x14, data, n1);
+                    data += n1;
+                    uint8_t* const t = at<uint8_t*>(node, 0x68) + k * 0x24;
+                    const uint32_t ti = at<uint32_t>(t, 0);
+                    if (ti >= cnt) {
+                        at<uint32_t>(t, 0) = 0;
+                        continue;
+                    }
+                    uint8_t* const tex = at<uint8_t*>(arr, static_cast<int>(ti * 0x128 + 0x124));
+                    if (!tex) {
+                        at<uint32_t>(t, 0) = 0;
+                        continue;
+                    }
+                    const uint32_t tc = at<uint32_t>(arr, static_cast<int>(ti * 0x128 + 0x120));
+                    uint32_t j = 0;
+                    while (j < tc && at<int>(tex, static_cast<int>(j * 0x108)) != 1) ++j;
+                    if (j >= tc) j = 0;
+                    const char* const name = reinterpret_cast<const char*>(tex + j * 0x108 + 4);
+                    if (iface) {
+                        char* const path = working_dir_copy_533c60(nullptr, reinterpret_cast<const char*>(f), name);
+                        at<int(__cdecl*)(void*, char*, int*, int)>(iface, 0x7c)(owner, path, &out, 1);
+                    } else if (g_dat_5c6c08) {
+                        out = g_dat_5c6c08(name);
+                    }
+                    at<int>(at<uint8_t*>(node, 0x68), static_cast<int>(k * 0x24)) = out;
+                }
+            }
+            list_free_all(list);
+        }
+    }
+    for (uint32_t i = 0; i < cnt; ++i) heap_free(at<void*>(arr, static_cast<int>(i * 0x128 + 0x124)));
+    if (arr) heap_free(arr);
+    return 1;
+}
+RE_HOOK(0x547d30, fn_547d30, "83 ec 44 53 55 56 57");

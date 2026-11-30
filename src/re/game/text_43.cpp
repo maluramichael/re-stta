@@ -5455,3 +5455,263 @@ int __cdecl fn_43c3a0(void* p, float scale) {
     return object_sample_rgb_4970c0(at<void*>(p, 0x34));
 }
 RE_HOOK(0x43c3a0, fn_43c3a0, "81 ec b8 00 00 00 55 56");
+
+// ---- Paket w19_0
+namespace {
+auto* const strcmp_5454f0 = re::orig<int __cdecl(const char*, const char*)>(0x5454f0);
+auto* const erupt_start_43afc0 = re::orig<int __cdecl(void*, int, int)>(0x43afc0);
+const float& g_float_55c560 = re::global<const float>(0x55c560);
+const char* const s_fmt_s_eq_i_d_564450 = &re::global<const char>(0x564450);  // "%s = %i %d"
+const char* const s_fmt_s_eq_s_d_564444 = &re::global<const char>(0x564444);  // "%s = %s %d"
+const char* const s_worker_56443c = &re::global<const char>(0x56443c);
+const char* const s_BUGHOLE_Worker_bug_found_5643e8 = &re::global<const char>(0x5643e8);
+const char* const& g_brain_level_names_563b98 = re::global<const char* const>(0x563b98);  // 15 Einträge zu 8 Byte
+const char* const s_fmt_s_eq_s_5643e0 = &re::global<const char>(0x5643e0);  // "%s = %s"
+const char* const s_true_5643d8 = &re::global<const char>(0x5643d8);
+const char* const s_false_5643d0 = &re::global<const char>(0x5643d0);
+const char* const s_fmt_s_eq_d_5643c8 = &re::global<const char>(0x5643c8);  // "%s = %d"
+const char* const s_BUGHOLE_Cannot_make_a_feature_564380 = &re::global<const char>(0x564380);
+const char* const s_fmt_s_eq_f_564378 = &re::global<const char>(0x564378);  // "%s = %f"
+const char* const s_BUGHOLE_Failed_to_read_thresho_56434c = &re::global<const char>(0x56434c);
+const char* const s_fmt_s_eq_i_564344 = &re::global<const char>(0x564344);  // "%s = %i"
+const char* const s_BUGHOLE_Failed_to_read_NumWork_564318 = &re::global<const char>(0x564318);
+const char* const s_BUGHOLE_Failed_to_read_CentreB_5642ec = &re::global<const char>(0x5642ec);
+const char* const s_BUGHOLE_Failed_to_read_TotalBu_5642c0 = &re::global<const char>(0x5642c0);
+const char* const s_BUGHOLE_Designator_cage_not_564268 = &re::global<const char>(0x564268);
+const char* const s_BUGHOLE_Designator_cage_used_564228 = &re::global<const char>(0x564228);
+const char* const s_BUGHOLE_Designator_hopper_cage_not_5641c8 = &re::global<const char>(0x5641c8);
+const char* const s_BUGHOLE_Designator_hopper_cage_used_564180 = &re::global<const char>(0x564180);
+const char* const s_BUGHOLE_Designator_training_cage_not_564120 = &re::global<const char>(0x564120);
+const char* const s_BUGHOLE_Designator_training_cage_used_5640d8 = &re::global<const char>(0x5640d8);
+const char* const s_BUGHOLE_Designator_queen_not_564080 = &re::global<const char>(0x564080);
+const char* const s_BUGHOLE_Designator_queen_used_564040 = &re::global<const char>(0x564040);
+const char* const s_BUGHOLE_Bughole_text_file_cont_563fec = &re::global<const char>(0x563fec);
+const char* const s_BUGHOLE_Identifier_wall_used_563f8c = &re::global<const char>(0x563f8c);
+
+
+// Designator 'cage' / 'hopper cage' (0x43bff3, 0x43c091): Lage des Objekts +0x20 mit z + 10 an dispatch_a19_491960.
+void bughole_cage_dispatch(void* p) {
+    uint8_t* obj = at<uint8_t*>(p, 0);
+    float v[3];
+    std::memcpy(v, obj + 0x20, sizeof v);
+    v[2] = v[2] + g_float_55c3ec;
+    dispatch_a19_491960(at<void*>(p, 0x50), v);
+}
+}  // namespace
+
+// Eine Zeile der Bughole-Textdatei auswerten (Schlüsselnummer key 1 bis 21 aus dem Aufrufer 0x43b990, Sprungtabelle
+// 0x43c348 aus der Exe gelesen: Fall n springt auf den n-ten Block in Adressreihenfolge). line wird per sscanf mit dem
+// Format des Schlüssels gelesen; Ergebnisse gehen an input_dispatch (Nachrichten 0x345/0x346/0x34b), in Felder von p
+// oder in Bits von p+0x18. Fehler und doppelte Designatoren melden bt_log/bt_message. Das Original lässt in EAX je nach
+// Pfad Zufälliges stehen, darum void.
+// FUNCTION: STTA 0x43bae0
+void __cdecl bughole_read_key_43bae0(int target, void* p, int key, const char* line) {
+    char name[1024];
+    char text[1024];
+    int a = 0;
+    int b = 0;
+    switch (key) {
+        case 1:
+        case 2:
+        case 3:
+            // 0x43bafd, 0x43bb6c, 0x43bbdb: zwei Werte, Nachricht 0x346 mit dem ersten, 0x345 mit dem zweiten (wenn != 0)
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_i_d_564450, name, &a, &b) != 3) return;
+            input_dispatch(target, 0x346, as_ptr(a), as_ptr(key - 1));
+            if (b != 0) input_dispatch(target, 0x345, as_ptr(b), as_ptr(key - 1));
+            return;
+        case 4: {  // 0x43bc4a: Gehirnstufe per Namenspräfix aus der Tabelle 0x563b98
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_s_d_564444, name, text, &a);
+            if (strcmp_5454f0(text, s_worker_56443c) == 0) {
+                bt_message(s_BUGHOLE_Worker_bug_found_5643e8);
+                return;
+            }
+            const char* const* e = &g_brain_level_names_563b98;
+            for (int i = 0; i < 15; ++i, e += 2) {
+                if (strncmp_545470(text, *e, strlen_or_0(*e)) == 0) {
+                    input_dispatch(target, 0x34b, as_ptr(i), as_ptr(a));
+                    return;
+                }
+            }
+            return;
+        }
+        case 5:  // 0x43bcfd: "true" löscht Bit 0 von +0x18, "false" setzt es
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_s_5643e0, name, text);
+            if (strncmp_545470(text, s_true_5643d8, 4) == 0) {
+                at<uint32_t>(p, 0x18) &= 0xfffffffe;
+                return;
+            }
+            if (strncmp_545470(text, s_false_5643d0, 5) == 0) at<uint32_t>(p, 0x18) |= 1;
+            return;
+        case 6:  // 0x43bd75
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &at<int>(p, 4));
+            return;
+        case 7:  // 0x43bda3: nur Werte 0 bis 2 (vorzeichenlos geprüft)
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &a) == 2 && static_cast<uint32_t>(a) < 3)
+                at<int>(p, 0x90) = a;
+            return;
+        case 8: {  // 0x43bdee
+            if (at<int>(p, 0x10) == 0) {
+                bt_log(s_BUGHOLE_Cannot_make_a_feature_564380);
+                return;
+            }
+            at<int>(p, 0x10) = 2;
+            at<int>(p, 0xc) = 2;
+            at<uint32_t>(at<void*>(p, 0x50), 0x40) |= 1;
+            int f = at<int>(p, 0x50);
+            at<int>(p, 0x124) = 0;
+            if (f == 0) return;
+            dispatch_a14_491910(f);
+            at<int>(p, 0x50) = 0;
+            return;
+        }
+        case 9:  // 0x43be5a
+            at<uint32_t>(p, 0x18) |= 0x4000;
+            return;
+        case 10:  // 0x43be73
+            at<uint32_t>(p, 0x18) |= 0x8000;
+            return;
+        case 11: {  // 0x43be8c
+            float f = 0.0f;
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_f_564378, name, &f) != 2) {
+                bt_log(s_BUGHOLE_Failed_to_read_thresho_56434c);
+                return;
+            }
+            at<float>(p, 0xc0) = f;
+            return;
+        }
+        case 12:  // 0x43bee0
+            at<uint32_t>(p, 0x18) |= 0x80000;
+            return;
+        case 13:  // 0x43bef7
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &a) != 2) {
+                bt_log(s_BUGHOLE_Failed_to_read_NumWork_564318);
+                return;
+            }
+            at<int>(p, 0x124) = a;
+            return;
+        case 14:  // 0x43bf4b
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &a) != 2) {
+                bt_log(s_BUGHOLE_Failed_to_read_CentreB_5642ec);
+                return;
+            }
+            at<int>(p, 0x1f4) = a;
+            return;
+        case 15:  // 0x43bf9f
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &a) != 2) {
+                bt_log(s_BUGHOLE_Failed_to_read_TotalBu_5642c0);
+                return;
+            }
+            at<int>(p, 0x140) = a;
+            return;
+        case 16: {  // 0x43bff3: 'cage', Größe +0x84 des Objekts verdoppeln
+            if (at<int>(p, 0x10) != 1) {
+                bt_message(s_BUGHOLE_Designator_cage_not_564268);
+                return;
+            }
+            uint32_t fl = at<uint32_t>(p, 0x18);
+            if (fl & 0x2000000) {
+                bt_message(s_BUGHOLE_Designator_cage_used_564228);
+                return;
+            }
+            at<uint32_t>(p, 0x18) = fl | 0x2000000;
+            float& s = at<float>(at<void*>(p, 0), 0x84);
+            s = s + s;
+            bughole_cage_dispatch(p);
+            return;
+        }
+        case 17: {  // 0x43c091: 'hopper cage', Größe +0x84 mal 1,5
+            if (at<int>(p, 0x10) != 1) {
+                bt_message(s_BUGHOLE_Designator_hopper_cage_not_5641c8);
+                return;
+            }
+            uint32_t fl = at<uint32_t>(p, 0x18);
+            if (fl & 0x4000000) {
+                bt_message(s_BUGHOLE_Designator_hopper_cage_used_564180);
+                return;
+            }
+            at<uint32_t>(p, 0x18) = fl | 0x4000000;
+            float& s = at<float>(at<void*>(p, 0), 0x84);
+            s = s * g_float_55c354;
+            bughole_cage_dispatch(p);
+            return;
+        }
+        case 18: {  // 0x43c133: 'training cage'
+            if (at<int>(p, 0x10) != 1) {
+                bt_message(s_BUGHOLE_Designator_training_cage_not_564120);
+                return;
+            }
+            uint32_t fl = at<uint32_t>(p, 0x18);
+            if (fl & 0x8000000) {
+                bt_message(s_BUGHOLE_Designator_training_cage_used_5640d8);
+                return;
+            }
+            at<uint32_t>(p, 0x18) = fl | 0x8000000;
+            return;
+        }
+        case 19: {  // 0x43c187: 'queen'
+            if (at<int>(p, 0x10) != 1) {
+                bt_message(s_BUGHOLE_Designator_queen_not_564080);
+                return;
+            }
+            uint32_t fl = at<uint32_t>(p, 0x18);
+            if (fl & 0x10000000) {
+                bt_message(s_BUGHOLE_Designator_queen_used_564040);
+                return;
+            }
+            at<uint32_t>(p, 0x18) = fl | 0x10000000;
+            return;
+        }
+        case 20:  // 0x43c1db
+            if (at<int>(p, 0x10) != 1) {
+                bt_log(s_BUGHOLE_Bughole_text_file_cont_563fec);
+                return;
+            }
+            erupt_start_43afc0(p, 0, 1);
+            return;
+        case 21: {  // 0x43c214: 'wall', Objekt um das Doppelte der Einheitsrichtung zu p+0x64 verschieben (z + 5,5)
+            uint8_t* obj = at<uint8_t*>(p, 0);
+            if (at<int>(p, 0x10) != 0) {
+                bt_message(s_BUGHOLE_Identifier_wall_used_563f8c, static_cast<double>(at<float>(obj, 0x20)),
+                           static_cast<double>(at<float>(obj, 0x24)));
+                return;
+            }
+            at<uint32_t>(p, 0x18) |= 0x20000000;
+            float d[3];
+            d[0] = at<float>(p, 0x64) - at<float>(obj, 0x20);
+            d[1] = at<float>(p, 0x68) - at<float>(obj, 0x24);
+            d[2] = at<float>(p, 0x6c) - at<float>(obj, 0x28);
+            vec3_normalize_53ca50(d);  // Länge in ST0, verworfen
+            obj = at<uint8_t*>(p, 0);
+            float t[3];
+            t[0] = d[0] * g_float_55c4b0;
+            t[1] = d[1] * g_float_55c4b0;
+            t[2] = d[2] * g_float_55c4b0;
+            t[0] = t[0] + at<float>(obj, 0x20);
+            t[1] = t[1] + at<float>(obj, 0x24);
+            t[2] = t[2] + at<float>(obj, 0x28);
+            dispatch_a19_491960(at<void*>(p, 0x50), t);
+            obj = at<uint8_t*>(p, 0);
+            const float x = d[0] + d[0];
+            const float y = d[1] + d[1];
+            const float z2 = d[2] + d[2];
+            const float ox = x + at<float>(obj, 0x20);
+            const float oy = y + at<float>(obj, 0x24);
+            const float oz = at<float>(obj, 0x28);
+            const float k = g_float_55c560;
+            float rz;
+            __asm {  // (z2 + oz) + 5,5 ohne Rundung dazwischen, wie 0x43c2f0
+                fld z2
+                fadd oz
+                fadd k
+                fstp rz
+            }
+            at<float>(obj, 0x20) = ox;
+            at<float>(obj, 0x24) = oy;
+            at<float>(obj, 0x28) = rz;
+            return;
+        }
+        default:
+            return;
+    }
+}
+RE_HOOK(0x43bae0, bughole_read_key_43bae0, "8b 44 24 0c 81 ec 34 08 00 00");
