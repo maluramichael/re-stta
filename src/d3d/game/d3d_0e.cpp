@@ -1026,6 +1026,26 @@ int __cdecl texture_get_id_10011450(uint8_t* obj, const char* name, uint32_t* ou
 }
 D3D_HOOK(0x10011450, texture_get_id_10011450, "81 ec 20 06 00 00 57");
 
+// Rückruf von EnumAttachedSurfaces (Code ohne Ghidra-Funktion, #3175), ctx = Ausgangsoberfläche: für jede andere
+// angehängte Oberfläche erst deren Anhänge (rekursiv, wieder dieser Rückruf), dann Blt von ctx mit DDBLT_WAIT | 0x800
+// und genullter DDBLTFX. Fehler: Debug-Meldung mit DirectX-Text, Rückgabe des Fehlers (Aufzählung endet), sonst 1.
+// FUNCTION: D3D 0x10010540
+HRESULT __stdcall copy_to_attached_surface_10010540(void* surf, void* /*desc*/, void* ctx) {
+    const uint32_t s = reinterpret_cast<uint32_t>(surf);
+    if (surf == ctx) return 1;
+    vfn<HRESULT __stdcall(uint32_t, void*, void*)>(s, 0x24)(s, ctx, reinterpret_cast<void*>(fn_10010540()));
+    uint32_t fx[25] = {};
+    fx[0] = 0x64;
+    const HRESULT hr =
+        vfn<HRESULT __stdcall(uint32_t, void*, void*, void*, uint32_t, void*)>(s, 0x14)(s, nullptr, ctx, nullptr, 0x1000800, fx);
+    if (hr < 0) {
+        debug_printf_10016040()(&d3d::global<const char>(0x100285fc), dx_error_string_10002250()(hr));
+        return hr;
+    }
+    return 1;
+}
+D3D_HOOK(0x10010540, copy_to_attached_surface_10010540, "83 ec 64 53 8b 5c 24 74");
+
 // Textur aus Pixeln im Speicher: Breite/Höhe müssen Zweierpotenzen sein (sonst Meldung, -1). Bei Bit 0 in hdr+0x18
 // Palette aus colours (IDirectDraw7::CreatePalette, DDPCAPS_8BIT|ALLOW256), Oberfläche (CreateSurface, Mipmaps
 // bei owner+0x1a4 ohne Bit 1), sperren, w*h*Bytes (hdr+0x10) kopieren, entsperren, Palette setzen, entry+8 =

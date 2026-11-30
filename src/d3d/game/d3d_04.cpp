@@ -167,6 +167,55 @@ int __cdecl enumerate_d3d_devices_10004eb0(void* ctx) {
 }
 D3D_HOOK(0x10004eb0, enumerate_d3d_devices_10004eb0, "56 8b 74 24 08 56");
 
+// Breite des niedrigsten zusammenhängenden Bitblocks einer Farbmaske (Nullen unten überspringen, Einsen zählen).
+static uint32_t mask_bits(uint32_t m) {
+    if (!m) return 0;
+    while (!(m & 1)) m >>= 1;
+    uint32_t n = 0;
+    for (; m & 1; m >>= 1) ++n;
+    return n;
+}
+
+// Rückruf von EnumTextureFormats (Code ohne Ghidra-Funktion, #3175). Filter: Mit ctx+0x1b0 == 1 nur palettierte
+// Formate (DDPF_PALETTEINDEXED8), sonst nur die Bittiefe ctx+0x1d4. Knoten (0x3c Byte, genullt) vorn in die Liste
+// ctx+0x3a0: +4 DDPIXELFORMAT (0x20 Byte); palettiert +0x34 = 8, +0x38 = 1; RGB +0x24..+0x30 Bitbreiten von Rot,
+// Grün, Blau, Alpha (Alpha nur mit DDPF_ALPHAPIXELS). Weder palettiert noch RGB: Knoten freigeben. Kein Speicher: 0.
+// FUNCTION: D3D 0x100056a0
+HRESULT __stdcall texture_format_callback_100056a0(const void* pf, void* ctx) {
+    const uint32_t flags = at<uint32_t>(const_cast<void*>(pf), 4);
+    if (at<uint32_t>(ctx, 0x1b0) == 1) {
+        if (!(flags & 0x20)) return 1;
+    } else if (at<uint32_t>(const_cast<void*>(pf), 0xc) != at<uint32_t>(ctx, 0x1d4)) {
+        return 1;
+    }
+    auto* node = static_cast<uint8_t*>(mem_alloc_10016440()(0x3c));
+    if (!node) return 0;
+    std::memset(node, 0, 0x3c);
+    std::memcpy(node + 4, pf, 0x20);
+    if (flags & 0x20) {
+        at<uint32_t>(node, 0x38) = 1;
+        at<uint32_t>(node, 0x34) = 8;
+        debug_printf_10016040()(str(0x10027b8c));
+    } else if (flags & 0x40) {
+        const uint32_t r = mask_bits(at<uint32_t>(node, 0x14));
+        const uint32_t g = mask_bits(at<uint32_t>(node, 0x18));
+        const uint32_t b = mask_bits(at<uint32_t>(node, 0x1c));
+        const uint32_t a = (flags & 1) ? mask_bits(at<uint32_t>(node, 0x20)) : 0;
+        at<uint32_t>(node, 0x24) = r;
+        at<uint32_t>(node, 0x28) = g;
+        at<uint32_t>(node, 0x2c) = b;
+        at<uint32_t>(node, 0x30) = a;
+        debug_printf_10016040()(str(0x10027b5c), r, g, b, a);
+    } else {
+        mem_free_10016450()(node);
+        return 1;
+    }
+    at<void*>(node, 0) = at<void*>(ctx, 0x3a0);
+    at<void*>(ctx, 0x3a0) = node;
+    return 1;
+}
+D3D_HOOK(0x100056a0, texture_format_callback_100056a0, "8b 44 24 08 53 8b 5c 24 08");
+
 // Texturformatliste freigeben, dann IDirect3DDevice7::EnumTextureFormats (Vtable +0x10) mit dem Rückruf
 // 0x100056a0. Erfolg nur bei Ergebnis 0 (JZ, nicht JGE).
 // FUNCTION: D3D 0x10005880
@@ -206,6 +255,23 @@ int __cdecl enumerate_display_modes_10004ae0(void* ctx) {
 }
 D3D_HOOK(0x10004ae0, enumerate_display_modes_10004ae0, "56 8b 74 24 08 56");
 
+// Rückruf von EnumZBufferFormats (Code ohne Ghidra-Funktion, #3175): je Format einen Knoten (0x30 Byte) vorn in die
+// Liste ctx+0x398: +0 next, +4 DDPIXELFORMAT (0x20 Byte), +0x24 Z-Bits ohne Stencil (+0x10 minus +0x14), +0x28
+// Stencil-Bits, +0x2c 0. Kein Speicher: 0, sonst 1.
+// FUNCTION: D3D 0x100053c0
+HRESULT __stdcall zbuffer_format_callback_100053c0(const void* pf, void* ctx) {
+    auto* node = static_cast<uint8_t*>(mem_alloc_10016440()(0x30));
+    if (!node) return 0;
+    at<void*>(node, 0) = at<void*>(ctx, 0x398);
+    at<void*>(ctx, 0x398) = node;
+    std::memcpy(node + 4, pf, 0x20);
+    at<uint32_t>(node, 0x2c) = 0;
+    at<uint32_t>(node, 0x24) = at<uint32_t>(node, 0x10) - at<uint32_t>(node, 0x14);
+    at<uint32_t>(node, 0x28) = at<uint32_t>(node, 0x14);
+    return 1;
+}
+D3D_HOOK(0x100053c0, zbuffer_format_callback_100053c0, "6a 30 e8 79 10 01 00");
+
 // Z-Pufferformatliste leeren, dann IDirect3D7::EnumZBufferFormats (Vtable +0x18) für das Gerät +0x180 mit dem
 // Rückruf 0x100053c0.
 // FUNCTION: D3D 0x10005420
@@ -216,6 +282,18 @@ int __cdecl enumerate_zbuffer_formats_10005420(void* ctx) {
     return 1;
 }
 D3D_HOOK(0x10005420, enumerate_zbuffer_formats_10005420, "56 8b 74 24 08 56");
+
+// Rückruf von EnumTextureFormats (Code ohne Ghidra-Funktion, #3175): nicht palettiertes Format mit 32 Bit gefunden,
+// dann *found = 1 und Aufzählung beenden (0), sonst weiter (1).
+// FUNCTION: D3D 0x100076f0
+HRESULT __stdcall texture_32bit_callback_100076f0(const void* pf, uint32_t* found) {
+    if (!(at<uint8_t>(const_cast<void*>(pf), 4) & 0x20) && at<uint32_t>(const_cast<void*>(pf), 0xc) == 0x20) {
+        *found = 1;
+        return 0;
+    }
+    return 1;
+}
+D3D_HOOK(0x100076f0, texture_32bit_callback_100076f0, "8b 44 24 04 b9 20 00 00 00");
 
 // IDirect3DDevice7::EnumTextureFormats (Vtable +0x10) mit dem Rückruf 0x100076f0, der einen Wert (Start 0) setzt;
 // der Wert kommt nach +0x1c0 und in EAX. Bei Ergebnis != 0 Fehlermeldung und 0. Aufrufer u. a.
@@ -844,6 +922,312 @@ int __cdecl prefs_load_10005cc0(void* ctx) {
     return result;
 }
 D3D_HOOK(0x10005cc0, prefs_load_10005cc0, "b8 20 18 00 00 e8 16 19 01 00");
+
+// Dialogprozeduren von SPPD_Configure (Code ohne Ghidra-Funktion, #3175). Gemeinsam: Listenfeld füllen (LB_ADDSTRING
+// mit laufendem Index als wParam, wie im Original), erste Zeile wählen; OK (1) übernimmt die gewählte Zeile, Abbruch
+// (2) beendet mit 0; Befehl 3 setzt LB_SETCURSEL 3 und meldet 0 (nicht behandelt), wie im Original.
+namespace {
+
+auto crt_sprintf_100174b0() { return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0); }
+auto display_mode_find_100066c0() { return d3d::orig<uint32_t* __cdecl(uint32_t, uint32_t, uint32_t)>(0x100066c0); }
+auto list398_pick_max_100069e0() { return d3d::orig<uint32_t* __cdecl()>(0x100069e0); }
+auto crt_qsort_1001760f() {
+    return d3d::orig<void __cdecl(void*, size_t, size_t, int(__cdecl*)(const void*, const void*))>(0x1001760f);
+}
+
+// Eintrag Nummer sel der Liste ab head; mit flag_off >= 0 zählen nur Einträge, deren Wort +flag_off nicht 0 ist.
+uint8_t* list_nth(void* head, LRESULT sel, int flag_off) {
+    LRESULT i = 0;
+    for (auto* e = static_cast<uint8_t*>(head); e; e = at<uint8_t*>(e, 0)) {
+        if (flag_off >= 0 && !at<uint32_t>(e, flag_off)) continue;
+        if (i == sel) return e;
+        ++i;
+    }
+    return nullptr;
+}
+
+// OK im Dialog: gewählte Zeile des Listenfelds item, dann Eintrag dazu (nullptr: nichts gewählt).
+uint8_t* selected_entry(HWND dlg, int item, int list_off, int flag_off) {
+    HWND box = GetDlgItem(dlg, item);
+    if (!box) return nullptr;
+    const LRESULT sel = SendMessageA(box, LB_GETCURSEL, 0, 0);
+    if (sel == -1) return nullptr;
+    return list_nth(at<void*>(g_display_context(), list_off), sel, flag_off);
+}
+
+// Befehl 3: LB_SETCURSEL 3 auf das Listenfeld, Nachricht als nicht behandelt melden.
+INT_PTR select_third(HWND dlg, int item) {
+    if (HWND box = GetDlgItem(dlg, item)) SendMessageA(box, LB_SETCURSEL, 3, 0);
+    return 0;
+}
+
+// Zeile "Breite x Höhe x Tiefe" bzw. "Tiefe-Bit-Z-Puffer" mit drei Formaten je nach Tiefe (> 16, == 16, < 16).
+const char* depth_format(uint32_t depth, uint32_t above, uint32_t equal, uint32_t below) {
+    return str(depth > 16 ? above : depth == 16 ? equal : below);
+}
+
+// Vergleich für qsort der Moduszeiger: Tiefe (+0xc), dann Breite (+4), dann Höhe (+8), vorzeichenlos.
+// FUNCTION: D3D 0x10006670
+int __cdecl display_mode_compare_10006670(const void* a, const void* b) {
+    const auto* x = *static_cast<uint32_t* const*>(a);
+    const auto* y = *static_cast<uint32_t* const*>(b);
+    static const int order[] = {3, 1, 2};
+    for (int k : order) {
+        if (x[k] != y[k]) return x[k] < y[k] ? -1 : 1;
+    }
+    return 0;
+}
+D3D_HOOK(0x10006670, display_mode_compare_10006670, "8b 44 24 04 8b 4c 24 08 56");
+
+}  // namespace
+
+// Dialog 0x65: Vollbild (Knopf 0x3e9) und 32 Bit (0x3f0). lParam 0 übernimmt ohne Anzeige die Vorgaben
+// (+0x1a0 = 1, +0x1a4 = 1, +0x1a8 = 0, +0x1b0 = 0, +0x1d4 = 16 Bit). OK schreibt die Häkchen, löscht 0x100382f4.
+// FUNCTION: D3D 0x10006160
+INT_PTR __stdcall configure_mode_dialog_10006160(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam) {
+    void* ctx = g_display_context();
+    if (msg == WM_INITDIALOG) {
+        if (lparam == 0) {
+            at<uint32_t>(ctx, 0x1a0) = 1;
+            at<uint32_t>(ctx, 0x1d4) = 0x10;
+            at<uint32_t>(ctx, 0x1b0) = 0;
+            at<uint32_t>(ctx, 0x1a4) = 1;
+            at<uint32_t>(ctx, 0x1a8) = 0;
+            EndDialog(dlg, 1);
+            return 1;
+        }
+        SendMessageA(GetDlgItem(dlg, 0x3e9), BM_SETCHECK, 1, 0);
+        return 1;
+    }
+    if (msg != WM_COMMAND) return 0;
+    switch (LOWORD(wparam)) {
+    case 1:
+        at<uint32_t>(ctx, 0x1a0) = 1;
+        at<uint32_t>(ctx, 0x1a4) = SendMessageA(GetDlgItem(dlg, 0x3e9), BM_GETCHECK, 0, 0) != 0;
+        at<uint32_t>(ctx, 0x1a8) = 0;
+        d3d::global<uint32_t>(0x100382f4) = 0;
+        at<uint32_t>(ctx, 0x1d4) = SendMessageA(GetDlgItem(dlg, 0x3f0), BM_GETCHECK, 0, 0) ? 0x20 : 0x10;
+        at<uint32_t>(ctx, 0x1b0) = 0;
+        EndDialog(dlg, 1);
+        return 1;
+    case 2:
+        EndDialog(dlg, 0);
+        return 1;
+    default:
+        return 0;
+    }
+}
+D3D_HOOK(0x10006160, configure_mode_dialog_10006160, "8b 44 24 08 55 2d 10 01 00 00");
+
+// Dialog 0x66: DirectDraw-Treiber (Liste +0x380, Name +0x14) im Listenfeld 0x3ec. OK kopiert die GUID (+4) nach
+// +0x190; ist es nicht der primäre Treiber (GUID 0x10026ef0), fragt ein Ja/Nein-Fenster, ob Vollbild (+0x1a4).
+// FUNCTION: D3D 0x100062d0
+INT_PTR __stdcall configure_driver_dialog_100062d0(HWND dlg, UINT msg, WPARAM wparam, LPARAM /*lparam*/) {
+    void* ctx = g_display_context();
+    if (msg == WM_INITDIALOG) {
+        if (HWND box = GetDlgItem(dlg, 0x3ec)) {
+            WPARAM i = 0;
+            for (auto* e = at<uint8_t*>(ctx, 0x380); e; e = at<uint8_t*>(e, 0))
+                SendMessageA(box, LB_ADDSTRING, i++, reinterpret_cast<LPARAM>(at<char*>(e, 0x14)));
+            SendMessageA(box, LB_SETCURSEL, 0, 0);
+        }
+        return 1;
+    }
+    if (msg != WM_COMMAND) return 0;
+    switch (LOWORD(wparam)) {
+    case 1: {
+        uint8_t* e = selected_entry(dlg, 0x3ec, 0x380, -1);
+        if (!e) {
+            EndDialog(dlg, 0);
+            return 1;
+        }
+        std::memcpy(&at<uint8_t>(ctx, 0x190), e + 4, 16);
+        if (std::memcmp(&at<uint8_t>(ctx, 0x190), guid(0x10026ef0), 16) != 0) {
+            const int answer = MessageBoxA(dlg, str(0x10027e78), str(0x10027edc), MB_YESNO | MB_ICONQUESTION);
+            at<uint32_t>(g_display_context(), 0x1a4) = answer == IDYES;
+        }
+        EndDialog(dlg, 1);
+        return 1;
+    }
+    case 2:
+        EndDialog(dlg, 0);
+        return 1;
+    case 3:
+        return select_third(dlg, 0x3ec);
+    default:
+        return 0;
+    }
+}
+D3D_HOOK(0x100062d0, configure_driver_dialog_100062d0, "8b 44 24 08 53 56 2d 10 01 00 00");
+
+// Dialog 0x67: Direct3D-Gerät (Liste +0x390, nur Hardware-Geräte +0x108 == 1, Name +8) im Listenfeld 0x3ed. lParam 0
+// nimmt ohne Anzeige das erste Hardware-Gerät ohne Bit +0x10c; fehlt es, Warnung und Liste. OK kopiert die
+// Geräte-GUID (+0xf8) nach +0x180; die gewählte Zeile zählt dabei alle Geräte, nicht nur die angezeigten (Original).
+// FUNCTION: D3D 0x100064a0
+INT_PTR __stdcall configure_device_dialog_100064a0(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam) {
+    void* ctx = g_display_context();
+    if (msg == WM_INITDIALOG) {
+        if (lparam == 0) {
+            for (auto* e = at<uint8_t*>(ctx, 0x390); e; e = at<uint8_t*>(e, 0)) {
+                if (at<uint32_t>(e, 0x108) == 1 && at<uint32_t>(e, 0x10c) == 0) {
+                    std::memcpy(&at<uint8_t>(ctx, 0x180), e + 0xf8, 16);
+                    EndDialog(dlg, 1);
+                    return 1;
+                }
+            }
+            MessageBoxA(dlg, str(0x10027efc), str(0x10027f50), MB_ICONEXCLAMATION);
+        }
+        if (HWND box = GetDlgItem(dlg, 0x3ed)) {
+            WPARAM i = 0;
+            for (auto* e = at<uint8_t*>(g_display_context(), 0x390); e; e = at<uint8_t*>(e, 0)) {
+                if (at<uint32_t>(e, 0x108) == 1)
+                    SendMessageA(box, LB_ADDSTRING, i++, reinterpret_cast<LPARAM>(at<char*>(e, 8)));
+            }
+            SendMessageA(box, LB_SETCURSEL, 0, 0);
+        }
+        return 1;
+    }
+    if (msg != WM_COMMAND) return 0;
+    switch (LOWORD(wparam)) {
+    case 1: {
+        uint8_t* e = selected_entry(dlg, 0x3ed, 0x390, -1);
+        if (!e) {
+            EndDialog(dlg, 0);
+            return 1;
+        }
+        std::memcpy(&at<uint8_t>(g_display_context(), 0x180), e + 0xf8, 16);
+        EndDialog(dlg, 1);
+        return 1;
+    }
+    case 2:
+        EndDialog(dlg, 0);
+        return 1;
+    case 3:
+        return select_third(dlg, 0x3ed);
+    default:
+        return 0;
+    }
+}
+D3D_HOOK(0x100064a0, configure_device_dialog_100064a0, "8b 44 24 08 56 2d 10 01 00 00");
+
+// Dialog 0x68: Anzeigemodus (Liste +0x388, nur Einträge mit +0x10 != 0) im Listenfeld 0x3ee, Zeilen per sprintf in
+// den Puffer 0x10037eec. lParam 0 nimmt ohne Anzeige 640x480 in der Tiefe +0x1d4, sonst 640x480x16. Sonst wird die
+// Liste vorher nach Tiefe, Breite, Höhe sortiert (Zeigerfeld bleibt wie im Original belegt). OK schreibt Breite,
+// Höhe, Tiefe nach +0x1c4/+0x1c8/+0x1cc.
+// FUNCTION: D3D 0x10006700
+INT_PTR __stdcall configure_display_mode_dialog_10006700(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam) {
+    void* ctx = g_display_context();
+    auto take = [](const uint32_t* m) {
+        at<uint32_t>(g_display_context(), 0x1c4) = m[1];
+        at<uint32_t>(g_display_context(), 0x1c8) = m[2];
+        at<uint32_t>(g_display_context(), 0x1cc) = m[3];
+    };
+    if (msg == WM_INITDIALOG) {
+        auto* head = at<uint32_t*>(ctx, 0x388);
+        if (lparam == 0) {
+            uint32_t* m = display_mode_find_100066c0()(640, 480, at<uint32_t>(ctx, 0x1d4));
+            if (!m) m = display_mode_find_100066c0()(640, 480, 16);
+            if (m) {
+                take(m);
+                EndDialog(dlg, 1);
+                return 1;
+            }
+        } else if (head) {
+            size_t n = 0;
+            for (auto* e = head; e; e = reinterpret_cast<uint32_t*>(e[0])) ++n;
+            auto** arr = n > 1 ? static_cast<uint32_t**>(mem_alloc_10016440()(static_cast<uint32_t>(n * 4))) : nullptr;
+            if (arr) {
+                size_t k = 0;
+                for (auto* e = at<uint32_t*>(g_display_context(), 0x388); e; e = reinterpret_cast<uint32_t*>(e[0]))
+                    arr[k++] = e;
+                crt_qsort_1001760f()(arr, k, 4, display_mode_compare_10006670);
+                at<uint32_t*>(g_display_context(), 0x388) = arr[0];
+                for (size_t j = 0; j + 1 < k; ++j) arr[j][0] = reinterpret_cast<uint32_t>(arr[j + 1]);
+                arr[k - 1][0] = 0;
+            }
+        }
+        if (HWND box = GetDlgItem(dlg, 0x3ee)) {
+            char* buf = &d3d::global<char>(0x10037eec);
+            WPARAM i = 0;
+            for (auto* e = at<uint32_t*>(g_display_context(), 0x388); e; e = reinterpret_cast<uint32_t*>(e[0])) {
+                if (!e[4]) continue;
+                crt_sprintf_100174b0()(buf, depth_format(e[3], 0x10027f98, 0x10027f7c, 0x10027f60), e[1], e[2], e[3]);
+                SendMessageA(box, LB_ADDSTRING, i++, reinterpret_cast<LPARAM>(buf));
+            }
+            SendMessageA(box, LB_SETCURSEL, 0, 0);
+        }
+        return 1;
+    }
+    if (msg != WM_COMMAND) return 0;
+    switch (LOWORD(wparam)) {
+    case 1: {
+        uint8_t* e = selected_entry(dlg, 0x3ee, 0x388, 0x10);
+        if (!e) {
+            EndDialog(dlg, 0);
+            return 1;
+        }
+        take(reinterpret_cast<uint32_t*>(e));
+        EndDialog(dlg, 1);
+        return 1;
+    }
+    case 2:
+        EndDialog(dlg, 0);
+        return 1;
+    case 3:
+        return select_third(dlg, 0x3ee);
+    default:
+        return 0;
+    }
+}
+D3D_HOOK(0x10006700, configure_display_mode_dialog_10006700, "8b 44 24 08 53 56 2d 10 01 00 00");
+
+// Dialog 0x69: Z-Pufferformat (Liste +0x398, nur Einträge mit +0x2c != 0, Tiefe +0x10) im Listenfeld 0x3ef, Zeilen
+// per sprintf in den Puffer 0x100380f4. lParam 0 nimmt ohne Anzeige das Format von 0x100069e0. OK schreibt die
+// Tiefe nach +0x1d0.
+// FUNCTION: D3D 0x10006a20
+INT_PTR __stdcall configure_zbuffer_dialog_10006a20(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == WM_INITDIALOG) {
+        if (lparam == 0) {
+            if (uint32_t* z = list398_pick_max_100069e0()()) {
+                at<uint32_t>(g_display_context(), 0x1d0) = z[4];
+                EndDialog(dlg, 1);
+                return 1;
+            }
+        }
+        if (HWND box = GetDlgItem(dlg, 0x3ef)) {
+            char* buf = &d3d::global<char>(0x100380f4);
+            WPARAM i = 0;
+            for (auto* e = at<uint32_t*>(g_display_context(), 0x398); e; e = reinterpret_cast<uint32_t*>(e[0])) {
+                if (!e[11]) continue;
+                crt_sprintf_100174b0()(buf, depth_format(e[4], 0x10027fe8, 0x10027fcc, 0x10027fb4), e[4]);
+                SendMessageA(box, LB_ADDSTRING, i++, reinterpret_cast<LPARAM>(buf));
+            }
+            SendMessageA(box, LB_SETCURSEL, 0, 0);
+        }
+        return 1;
+    }
+    if (msg != WM_COMMAND) return 0;
+    switch (LOWORD(wparam)) {
+    case 1: {
+        uint8_t* e = selected_entry(dlg, 0x3ef, 0x398, 0x2c);
+        if (!e) {
+            EndDialog(dlg, 0);
+            return 1;
+        }
+        at<uint32_t>(g_display_context(), 0x1d0) = at<uint32_t>(e, 0x10);
+        EndDialog(dlg, 1);
+        return 1;
+    }
+    case 2:
+        EndDialog(dlg, 0);
+        return 1;
+    case 3:
+        return select_third(dlg, 0x3ef);
+    default:
+        return 0;
+    }
+}
+D3D_HOOK(0x10006a20, configure_zbuffer_dialog_10006a20, "8b 44 24 08 53 56 2d 10 01 00 00");
 
 // Treiber per Dialogen einrichten (Export SPPD_Configure über 0x10002f50): Bit 0 von options[1] löschen, einen
 // leeren Display-Kontext (0x3bc Byte) auf dem Stapel nach 0x100380ec (zeigt nach der Rückkehr ins Leere, wie im
