@@ -45,3 +45,8 @@ install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")
 
 # Setup und Launcher für Spieler (docs/installer.md), bettet stta.exe, stta-re.dll und D3D.dll ein.
 add_subdirectory(src/setup)
+
+# Messung zu #3175 (docs/architektur.md, Schritt 3): Bereich der Original-Exe im eigenen Prozess belegen.
+# Eigene Basis außerhalb 0x400000..0x871000, ohne ASLR.
+add_executable(reserve_probe tools/reserve_probe.cpp)
+target_link_options(reserve_probe PRIVATE /BASE:0x20000000 /DYNAMICBASE:NO /FIXED)
