@@ -14,6 +14,14 @@
 // Original-DLL) wie das Original, kein Handler dieser DLL.
 #pragma warning(disable : 4733)
 
+// Eigene SEH-Teile (crt_d3d_seh.cpp), #3175.
+struct ScopeEntry;
+extern const ScopeEntry g_scope_1001ed0d[2];
+extern const ScopeEntry g_scope_1001ef5c[1];
+extern const ScopeEntry g_scope_10022d7c[2];
+int __cdecl crt_except_handler3_10020f00(EXCEPTION_RECORD*, void*, CONTEXT*, void*);
+int __cdecl crt_unwind_handler_10020e28(EXCEPTION_RECORD*, void*, CONTEXT*, void**);
+
 namespace {
 
 // Originalfunktionen außerhalb dieser Datei (Namen wie in src/d3d).
@@ -317,7 +325,7 @@ void fill_cells_d3d5() {
     va_1001db1c = static_cast<uint32_t>(0x1001db1c + d);
     va_1001ed0d = static_cast<uint32_t>(0x1001ed0d + d);
     va_1001ef5c = static_cast<uint32_t>(0x1001ef5c + d);
-    va_10020f00 = static_cast<uint32_t>(0x10020f00 + d);
+    va_10020f00 = reinterpret_cast<uint32_t>(&crt_except_handler3_10020f00);  // eigener Handler (#3175)
     va_100231e0 = static_cast<uint32_t>(0x100231e0 + d);
     va_10023368 = static_cast<uint32_t>(0x10023368 + d);
     va_10023370 = static_cast<uint32_t>(0x10023370 + d);
@@ -325,7 +333,7 @@ void fill_cells_d3d5() {
     va_10023394 = static_cast<uint32_t>(0x10023394 + d);
     va_10023784 = static_cast<uint32_t>(0x10023784 + d);
     va_10023788 = static_cast<uint32_t>(0x10023788 + d);
-    va_100237a8 = static_cast<uint32_t>(0x100237a8 + d);
+    va_100237a8 = reinterpret_cast<uint32_t>(g_scope_1001ef5c);  // eigene Scope-Tabelle (#3175)
     va_10025000 = static_cast<uint32_t>(0x10025000 + d);
     va_10025004 = static_cast<uint32_t>(0x10025004 + d);
     va_10025008 = static_cast<uint32_t>(0x10025008 + d);
@@ -1894,10 +1902,9 @@ D3D_HOOK(0x1001be58, crt_mbctype_init_once_1001be58, "83 3d 08 24 0d 10 00");
 // feststellen, ob GetStringTypeW geht (0x100cad4c = 1) oder nur GetStringTypeA (= 2), sonst 0 zurück. A-Fall mit lcid
 // (0: 0x100cad30). W-Fall: Text per MultiByteToWideChar (Codepage, 0: 0x100cad40; Fehlerflag setzt
 // MB_ERR_INVALID_CHARS) in einen Stapelpuffer (_chkstk 0x100175e0, mit 0x100197b0 genullt), dann GetStringTypeW.
-// SEH-Rahmen mit Handler 0x10020f00 und Scope-Tabelle 0x100237a8 (Direktwerte über Zellen). Die Tabelle zeigt auf
-// Filter/Handler 0x1001f055/0x1001f059 im Original; die laufen nur bei einer Ausnahme im _chkstk und springen in den
-// Originalrest ab 0x1001f060 (gleicher Rahmen einschließlich [ebp-0x18]), darum fehlen sie hier. Im Image-Betrieb ist
-// dieser Rest gelöscht: eine solche Ausnahme endet dann im VEH der D3D.dll.
+// SEH-Rahmen mit Handler 0x10020f00 und Scope-Tabelle 0x100237a8 (Direktwerte über Zellen). Seit #3175 zeigen die
+// Zellen auf die eigenen Gegenstücke in crt_d3d_seh.cpp (Handler, Tabelle mit Filter und __except-Block 0x1001f059,
+// der den Rest der Funktion als Kopie enthält).
 // FUNCTION: D3D 0x1001ef5c
 __declspec(naked) int __cdecl crt_getstringtype_1001ef5c(int, const uint8_t*, int, uint16_t*, int, int, int) {
     __asm {
