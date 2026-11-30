@@ -86,13 +86,13 @@ Wo Subsysteme einhängen:
 | `WorldA..E` | Einsatz-Task (`mission`) | A: Einheiten und Effekte bewegen, B: KI und Wegsuche, C: Kollision und Schaden, D: Missionsskript und Ziele, E: Aufräumen. Die genaue Zuordnung der Original-Phasen a bis e liefert das Objekt-Paket; bis dahin gilt diese Vorgabe |
 | `Render` | `app` ruft der Reihe nach: Welt (`world`), Effekte, HUD und Bildschirme (`ui`), Blende (`game/fade`) | alles über `render::Renderer`, niemand sonst ruft GL |
 
-Front End und Einsatz laufen nie gleichzeitig. Ihre Tasks (`0x22` und `4`) melden ihre Einhänger beim Anlegen an und beim Beenden ab (`MainLoop::add_phase` gibt dafür in Welle 3 einen Griff zurück, falls nötig; Wunsch an `w3-loop`).
+Front End und Einsatz laufen nie gleichzeitig. Ihre Tasks (`0x22` und `4`) melden ihre Einhänger beim Anlegen an (`MainLoop::add_phase` liefert einen Griff) und beim Beenden ab (`remove_phase`).
 
 ## 4. Zeit (Entscheidung)
 
 Belegt (S 3.3): Das Original hat keine feste Rate. Die Schleife zeichnet so oft sie kann, getaktet nur vom Present der D3D.dll. Der Zeitfaktor der Welt ist `ms / 30` je Bild, höchstens 10 (`set_time_scale` `0x536630`), mit einem Bild Verzug.
 
-Entscheidung: Die Logik tickt fest mit 30 Hz (`FixedClock`, schon in der Grundlage), gezeichnet wird einmal nach den fälligen Ticks. `FrameClock` bekommt die logische Zeit (n mal 1/30 s), nicht die gemessene; die FPS-Statistik misst getrennt die echte Zeit.
+Entscheidung: Die Logik tickt fest mit 30 Hz (`FixedClock`, schon in der Grundlage), gezeichnet wird einmal nach den fälligen Ticks. Die Schleife hält zwei `FrameClock`: Die Spiel-Uhr bekommt die logische Zeit (n mal 1/30 s), ihre `FrameTime` nutzen Logik und Zeitgeber; die Mess-Uhr bekommt je gezeichnetem Bild die echte Zeit, nur ihre FPS-Statistik zählt (Log, Debug-Anzeige).
 
 Begründung:
 

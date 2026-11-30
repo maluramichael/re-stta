@@ -22,8 +22,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission ui app)
 set(RESTTA_ONLY "" CACHE STRING "Nur Dateien, deren Pfad relativ zu engine/ auf einen dieser Ausdrücke passt (leer: alle)")
 # Grundlage (Welle 1), immer dabei.
-set(_restta_base core/log.cpp core/files.cpp core/text.cpp core/math.cpp tests/main.cpp tests/test_files.cpp
-    tests/test_readers.cpp tests/test_math.cpp tests/test_schnittstellen.cpp)
+set(_restta_base core/log.cpp core/files.cpp core/text.cpp core/math.cpp platform/input_state.cpp
+    platform/win32_system.cpp platform/posix.cpp tests/main.cpp tests/test_files.cpp tests/test_readers.cpp
+    tests/test_math.cpp tests/test_schnittstellen.cpp)
 
 function(restta_keep out_var)
   set(_kept)
@@ -81,6 +82,7 @@ if(WIN32)
 else()
   file(GLOB _p CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/platform/posix*.cpp)
 endif()
+restta_keep(_p ${_p})
 list(APPEND _restta_core_src ${_p})
 add_library(restta_core STATIC ${_restta_core_src})
 target_include_directories(restta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
