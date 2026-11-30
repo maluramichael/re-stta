@@ -728,3 +728,276 @@ int __cdecl c2m3_init_on_message_5040a0(uint8_t* obj, int a1, uint32_t msg, int 
     return message_on_2_release_notify_538140(obj, a1, msg, a3, to_i32(a4));
 }
 RE_HOOK(0x5040a0, c2m3_init_on_message_5040a0, "55 8b ec 83 e4 f8 83 ec 4c 53");
+
+// ---- Welle 19, Paket 3 (große Funktionen, 0x500000 bis 0x507fff)
+namespace {
+auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int, const char*, void*, int*)>(0x541a60);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const cast_vector_from_quat_4704a0 = re::orig<void __cdecl(int, int)>(0x4704a0);
+auto* const sample_stop_4f4c70 = re::orig<void __cdecl(int)>(0x4f4c70);
+auto* const node_move_children_and_requeue_53f1f0 = re::orig<int __cdecl(int)>(0x53f1f0);
+auto* const timer_delete = re::orig<int __cdecl(int)>(0x537560);
+auto* const display_get = re::orig<int __cdecl()>(0x402450);
+auto* const timer_add_537610 = re::orig<int __cdecl(int, int, int, int)>(0x537610);
+auto* const fn_505050 = re::orig<int __cdecl(int, uint8_t*, int)>(0x505050);
+auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(int, int, float)>(0x5402d0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(int, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const global_5b7e88_get = re::orig<int __cdecl()>(0x4effd0);
+auto* const list_28_find_by_name_542750 = re::orig<void* __cdecl(uint8_t*, const char*)>(0x542750);
+auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, int, int*, float)>(0x545d20);
+auto* const dynamic_object_create_5400b0 = re::orig<uint8_t* __cdecl(int, int, int, int, const float*, int)>(0x5400b0);
+auto* const set_name_field_148_542720 = re::orig<char* __cdecl(int, const char*)>(0x542720);
+auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(int, const char*)>(0x5401a0);
+auto* const entry_find_or_create_511c10 = re::orig<int __cdecl(int, int*, int)>(0x511c10);
+auto* const entries_clear_bit1_by_key_51cba0 = re::orig<int __cdecl(int, int)>(0x51cba0);
+auto* const node_recycle_by_key_511d90 = re::orig<int __cdecl(int)>(0x511d90);
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(int)>(0x53f970);
+const char* const& g_thrustbrake2_name_588614 = re::global<const char* const>(0x588614);
+const char* const (&g_retboat_trace_names_588600)[5] = re::global<const char* const[5]>(0x588600);  // geardown, gearup, ...
+int (&g_retboat_traces_5cdd40)[5] = re::global<int[5]>(0x5cdd40);
+
+// Sprite name über die Ladefunktion der Anzeige (Tabelle +0x74, +8, Eintrag +0x7c) nach dst laden.
+void display_load_sprite_5048a0(const char* name, void* dst) {
+    uint8_t* const vt = at<uint8_t*>(at<uint8_t*>(reinterpret_cast<uint8_t*>(display_get()), 0x74), 8);
+    reinterpret_cast<int(__cdecl*)(int, const char*, void*, int)>(at<void*>(vt, 0x7c))(display_get(), name, dst, 1);
+}
+
+// d = *a - *b (x87), bei d < 0.0 (oder NaN) Vorzeichen umdrehen; ist d < 0x55c3b0 (oder NaN), *dst = (d - 1.0) * 0x55c418.
+__declspec(naked) void __cdecl brake_volume_5048a0(const float* a, const float* b, float* dst) {
+    __asm {
+        mov eax, [esp + 4]
+        mov ecx, [esp + 8]
+        fld dword ptr [eax]
+        fsub dword ptr [ecx]
+        fcom dword ptr ds:[0x55c324]
+        fnstsw ax
+        test ah, 1
+        jz not_negative
+        fchs
+    not_negative:
+        fcom dword ptr ds:[0x55c3b0]
+        fnstsw ax
+        test ah, 1
+        jz keep
+        fsub dword ptr ds:[0x55c30c]
+        fmul dword ptr ds:[0x55c418]
+        mov ecx, [esp + 12]
+        fstp dword ptr [ecx]
+        ret
+    keep:
+        fstp st(0)
+        ret
+    }
+}
+
+// *acc += frame_seconds_avg() (Summe ungerundet verglichen wie im Original); 1, wenn sie größer als 0x55c424 ist (NaN: 0).
+__declspec(naked) int __cdecl frame_accum_gt_55c424_5048a0(float* acc) {
+    __asm {
+        mov eax, 0x533f10  // frame_seconds_avg
+        call eax
+        mov ecx, [esp + 4]
+        fadd dword ptr [ecx]
+        fst dword ptr [ecx]
+        fcomp dword ptr ds:[0x55c424]
+        fnstsw ax
+        test ah, 0x41
+        jnz not_greater
+        mov eax, 1
+        ret
+    not_greater:
+        xor eax, eax
+        ret
+    }
+}
+
+// Spur g_retboat_traces_5cdd40[i] am Objekt +0x64 starten (0x5402d0 mit 0.0, danach 0x5405b0 mit Rückruf 0x53f5d0).
+void retboat_trace_start_5048a0(uint8_t* p, int i, uint32_t flags, uint32_t scale) {
+    spw_field_set_float_scaled_5402d0(at<int>(p, 0x64), g_retboat_traces_5cdd40[i], 0.0f);
+    spw_entries_set_fields_flags_5405b0(at<int>(p, 0x64), g_retboat_traces_5cdd40[i], 0xffffffffu, 0x53f5d0, 0, flags, scale);
+}
+
+// Meldung fmt mit der Position (+0x18, +0x1c, +0x20) des Objekts q als double.
+void retboat_log_pos_5048a0(uint32_t fmt, uint8_t* q) {
+    bt_log(str(fmt), static_cast<double>(at<float>(q, 0x18)), static_cast<double>(at<float>(q, 0x1c)),
+           static_cast<double>(at<float>(q, 0x20)));
+}
+}  // namespace
+
+// Nachrichten des Rückholboots (Meldungen STSS_MESS_RETRIEVALBOAT_*): 1 Init (Sprites, Zeitgeber), 2 Abbau, 8 Triebwerkslautstärke
+// über den Knoten thrustbrake2 und die Bodenhöhe, 0x10 weiter an 0x505050, 0xc13 Nachricht 2, 0xc14 Skriptbefehl a5[3] (0 bis 13:
+// Slots, Fahrwerk, Tür, Flug, Landung, Anlegen/Entfernen des Objekts retboat.pow). Rückgabe immer 0.
+// FUNCTION: STTA 0x5048a0
+int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, int a4, int* a5) {
+    (void)a2;
+    uint8_t* const p = at<uint8_t*>(at<uint8_t*>(obj, 0x2c), 8);
+    const int self = to_i32(obj);
+    if (msg > 0x10) {
+        if (msg == 0xc13) {
+            message_queue_add_norc_5381f0(self, 2, 0, 0);
+            return 0;
+        }
+        if (msg != 0xc14) return 0;
+        switch (static_cast<uint32_t>(a5[3])) {
+            case 0:
+                node_slot_acquire_505f90(self, p, 1);
+                break;
+            case 1:
+                node_slot_release_506000(p, 1);
+                break;
+            case 2:
+                node_slot_acquire_505f90(self, p, 0);
+                break;
+            case 3:
+                node_slot_release_506000(p, 0);
+                for (int i = 0; i < 2; i++) {
+                    int& n = at<int>(p, 0x50 + i * 4);
+                    if (n) node_move_children_and_requeue_53f1f0(n);
+                    n = 0;
+                }
+                break;
+            case 4:
+                retboat_trace_start_5048a0(p, 0, 9, 0x3f800000);
+                sound_play_slot_plain_4f4870(0x300, at<uint8_t*>(p, 0x64) + 0x18);
+                bt_log(str(0x5888b0));
+                break;
+            case 5:
+                retboat_trace_start_5048a0(p, 1, 9, 0x3f800000);
+                sound_play_slot_plain_4f4870(0x2ff, at<uint8_t*>(p, 0x64) + 0x18);
+                bt_log(str(0x5888d4));
+                break;
+            case 6:
+                retboat_trace_start_5048a0(p, 2, 9, 0x3f800000);
+                sound_play_slot_plain_4f4870(0x303, at<uint8_t*>(p, 0x64) + 0x18);
+                bt_log(str(0x58888c));
+                break;
+            case 7:
+                retboat_trace_start_5048a0(p, 3, 9, 0x3f800000);
+                sound_play_slot_plain_4f4870(0x304, at<uint8_t*>(p, 0x64) + 0x18);
+                retboat_log_pos_5048a0(0x58885c, at<uint8_t*>(p, 0x64));
+                break;
+            case 8:
+                retboat_trace_start_5048a0(p, 4, 1, 0);
+                bt_log(str(0x58883c));
+                break;
+            case 9:
+                retboat_log_pos_5048a0(0x588810, at<uint8_t*>(p, 0x64));
+                input_dispatch(global_5b7e88_get(), 0x917, at<int>(p, 0x64) + 0x18, 0);
+                break;
+            case 10:
+                message_queue_add_norc_5381f0(self, 2, 0, 0);
+                at<int>(p, 0x64) = 0;
+                break;
+            case 11: {
+                at<void*>(p, 0x64) =
+                    list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()), at<const char*>(p, 0x68));
+                if (!at<void*>(p, 0x64)) {
+                    int h = 0;
+                    file_load_dispatch_wrapper_545d20(str(0x56de48), display_get(), &h, 1.0f);  // Export/Pows/retboat.pow
+                    const float t[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f};
+                    uint8_t* const r = dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, t, 0);
+                    at<uint8_t*>(p, 0x64) = r;
+                    if (r) at<uint32_t>(r, 0xc) |= 0x8000000;
+                    spw_entries_set_fields_flags_5405b0(at<int>(p, 0x64), 0, 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+                    set_name_field_148_542720(at<int>(p, 0x64), at<const char*>(p, 0x68));
+                    bt_log(str(0x5887f0), at<int>(p, 0x64));
+                }
+                for (int i = 0; i < 5; i++)
+                    g_retboat_traces_5cdd40[i] = spw_find_trace_by_name_5401a0(at<int>(p, 0x64), g_retboat_trace_names_588600[i]);
+                char nm[256];
+                crt_sscanf_54d6d9(reinterpret_cast<const char*>(a5[6]), str(0x56477c), nm);
+                char* const e = table_entry_by_name_51bb70(at<uint8_t*>(p, 0xc), nm);
+                at<uint32_t>(e, 0x40) = (at<uint32_t>(e, 0x40) & ~5u) | 2u;
+                at<int>(e, 0x8c) = at<int>(p, 0x64);
+                entry_find_or_create_511c10(at<int>(p, 0x64), &at<int>(p, 0x80), 2);
+                break;
+            }
+            case 12: {
+                void* const q =
+                    list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()), at<const char*>(p, 0x68));
+                if (q) {
+                    entries_clear_bit1_by_key_51cba0(at<int>(obj, 0x14), to_i32(q));
+                    node_recycle_by_key_511d90(to_i32(q));
+                    spw_object_free_53f970(to_i32(q));
+                }
+                at<int>(p, 0x64) = 0;
+                at<int>(p, 0x80) = 0;
+                break;
+            }
+            case 13: {
+                void* const q =
+                    list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()), at<const char*>(p, 0x68));
+                if (q) entries_clear_bit1_by_key_51cba0(at<int>(obj, 0x14), to_i32(q));
+                break;
+            }
+            default:
+                break;
+        }
+        bt_log(str(0x5872a0), a5[6]);  // "[%s]"
+        return 0;
+    }
+    if (msg == 0x10) {
+        if (at<int>(p, 0x64) == 0) return 0;
+        const int k = at<int>(reinterpret_cast<uint8_t*>(a4), 0x10);
+        if (k == 0) {
+            if (at<int>(p, 0x14)) fn_505050(a4, p, 0);
+        } else if (k == 1) {
+            if (at<int>(p, 0x18)) fn_505050(a4, p, 1);
+        }
+        return 0;
+    }
+    if (msg == 1) {
+        at<int>(p, 0xc) = a4;
+        at<int>(p, 0x10) = *a5;
+        entries_resolve_type8_pairs_51ca70(a4, 0x588628, 0xe);  // StartBackThrusters ...
+        at<int>(p, 0x64) = 0;
+        at<int>(p, 0x4c) = 0;
+        at<int>(p, 0x14) = 0;
+        at<int>(p, 0x18) = 0;
+        at<int>(p, 0x38) = 0;
+        at<int>(p, 0x3c) = 0;
+        at<uint32_t>(p, 0x48) = 0x3f800000;
+        at<int>(p, 0x50) = 0;
+        at<int>(p, 0x54) = 0;
+        display_load_sprite_5048a0(str(0x561218), p + 0x1c);  // sprites/effects/thrusters2.ppm
+        display_load_sprite_5048a0(str(0x561044), p + 0x40);  // sprites/effects/fx_01.ppm
+        at<int>(p, 0) = timer_add_537610(self, 1, 0, 1);
+        at<int>(p, 0x60) = -1;
+        return 0;
+    }
+    if (msg == 2) {
+        if (at<int>(p, 0x60) >= 0) {
+            sample_stop_4f4c70(at<int>(p, 0x60));
+            at<int>(p, 0x60) = -1;
+        }
+        for (int i = 0; i < 2; i++) {
+            if (at<int>(p, 0x50 + i * 4)) node_move_children_and_requeue_53f1f0(at<int>(p, 0x50 + i * 4));
+        }
+        for (int i = 0; i < 2; i++) node_slot_release_506000(p, i);
+        if (at<int>(p, 0) == 0) return 0;
+        timer_delete(at<int>(p, 0));
+        at<int>(p, 0) = 0;
+        return 0;
+    }
+    if (msg == 8) {
+        if (at<int>(p, 0x64) == 0) return 0;
+        uint32_t m[16];
+        int scratch;
+        if (!spw_find_named_child_then_541430_541a60(at<int>(p, 0x64), g_thrustbrake2_name_588614, m, &scratch)) {
+            at<uint32_t>(p, 0x48) = 0x3f800000;
+            return 0;
+        }
+        uint32_t a[3] = {m[12], m[13], m[14]};
+        uint32_t b[3] = {m[12], m[13], m[14]};
+        if (!grid_tri_height_544540(global_5b7f14_get(), reinterpret_cast<float*>(b))) at<uint32_t>(p, 0x48) = 0x3f800000;
+        brake_volume_5048a0(reinterpret_cast<const float*>(&a[2]), reinterpret_cast<const float*>(&b[2]), &at<float>(p, 0x48));
+        if (at<int>(p, 0x4c) == 1 && frame_accum_gt_55c424_5048a0(&at<float>(p, 0x44))) {
+            at<int>(p, 0x44) = 0;
+            if (at<int>(p, 0x60) == -1) at<int>(p, 0x60) = sound_play_slot_plain_4f4870(0x301, a);
+        }
+        cast_vector_from_quat_4704a0(at<int>(p, 0x64), at<int>(p, 0x80));
+        return 0;
+    }
+    return 0;
+}
+RE_HOOK(0x5048a0, retrievalboat_on_message_5048a0, "81 ec 5c 01 00 00 53 55 56 57");

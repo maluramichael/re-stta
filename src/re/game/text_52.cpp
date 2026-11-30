@@ -2513,3 +2513,154 @@ int __cdecl unit_hires_view_setup_523f00(void* pv) {
     return spw_entries_set_fields_flags_5405b0(vp(p[0x2e1]), idx, 0xffffffff, 0x53f5d0, 0, 1, 0x3f800000);
 }
 RE_HOOK(0x523f00, unit_hires_view_setup_523f00, "83 ec 40 53 55 56 8b 74 24 50");
+
+// ---- Paket w19_4: große Funktionen aus 0x520000 bis 0x52ffff ----
+namespace {
+auto* const add_slot_block_4b1470 = re::orig<int __cdecl(void*, float*)>(0x4b1470);
+auto* const entry_kind_check_4aeca0 = re::orig<int __cdecl(void*)>(0x4aeca0);
+auto* const renderer_view_reset_4aebb0 = re::orig<void* __cdecl(void*, void*, int)>(0x4aebb0);
+auto* const table_entry_4aec80 = re::orig<void* __cdecl(void*, int)>(0x4aec80);
+auto* const table_entry_4aeb90 = re::orig<void* __cdecl(void*, int)>(0x4aeb90);
+auto* const quad_submit_53a900 = re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t)>(0x53a900);
+auto* const locale_text_1b1 = re::orig<const char* __cdecl(int)>(0x4aecf0);
+auto* const string_draw_5386a0 = re::orig<int __cdecl(uint8_t*, int, const char*, float, float, float, uint32_t)>(0x5386a0);
+auto* const string_sum_table_1c_5384b0 = re::orig<int __cdecl(int, const char*)>(0x5384b0);
+
+// Zeiger aus der Layouttabelle (Rechteck x +0xc, y +0x10, Breite +0x14).
+uint8_t* layout_w194(uint32_t addr) { return re::global<uint8_t*>(addr); }
+
+// FILD a, FIADD b, FSTP float wie im Original.
+float x87_iadd_w194(int a, int b) {
+    float r;
+    __asm {
+        fild dword ptr [a]
+        fiadd dword ptr [b]
+        fstp r
+    }
+    return r;
+}
+
+// d = a - b in x87 (ungerundet), Vergleich mit g_volume_min (0x55c324) wie im Original: 1 bei d > 0, -1 bei d < 0 oder
+// NaN (dann *v = __ftol(d) über 0x54dd50), 0 bei Gleichheit (d wird verworfen, *v bleibt 0).
+int x87_delta_w194(float a, float b, int* v) {
+    int r = 0;
+    int t = 0;
+    __asm {
+        fld a
+        fsub b
+        mov eax, 0x55c324
+        fcom dword ptr [eax]
+        fnstsw ax
+        test ah, 0x41
+        jnz not_greater
+        mov r, 1
+        jmp do_ftol
+    not_greater:
+        test ah, 1
+        jz equal
+        mov r, -1
+    do_ftol:
+        mov eax, 0x54dd50
+        call eax
+        jmp done
+    equal:
+        fstp st(0)
+        xor eax, eax
+    done:
+        mov t, eax
+    }
+    *v = t;
+    return r;
+}
+}  // namespace
+
+// Vergleichsseite des ausgewählten Eintrags u (input_dispatch Art 0x17 auf (*p)+0x14): Bild, Bilder für +0x88, +0x4c und
+// die drei Felder p+0x24.., Kopfzeilen 0x408..0x40c mit den Werten aus u, dann sieben Werte u+0x5c.. (Beschriftung
+// 0x40d..0x413) mit der Abweichung zur Summe aus 0x4b1470 dahinter: grün bei größer, rot bei kleiner oder NaN, nichts bei
+// gleich. x87 wie im Original. Rückgabe wie EAX (Ergebnis der letzten Zeichnung, bei Gleichheit nicht bitgleich).
+// FUNCTION: STTA 0x524e90
+int __cdecl unit_stats_compare_draw_524e90(uint8_t* view, uint8_t* p) {
+    const int font = global_5b1910_get();
+    uint8_t* const u =
+        reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(input_dispatch(at<int>(at<uint8_t*>(p, 0), 0x14), 0x17, 0, 0)));
+    if (!u) return 0;
+    float sum[7];
+    add_slot_block_4b1470(u, sum);
+
+    auto quad = [&](uint8_t* row, void* img) {
+        const float y = static_cast<float>(at<int>(row, 0x10));
+        const float x = static_cast<float>(at<int>(row, 0xc));
+        quad_submit_53a900(view, img, x, y, 0x3f800000, 0xffffffff);
+    };
+    uint8_t* row = layout_w194(0x58b4d8);
+    const int kind = entry_kind_check_4aeca0(u + 0x48);
+    void* const ent = table_592488_entry(at<int>(u, 0x84));
+    quad(row, renderer_view_reset_4aebb0(at<void*>(at<uint8_t*>(p, 4), 0x1c), ent, kind));
+
+    row = layout_w194(0x58b4e4);
+    {
+        uint8_t* const o = at<uint8_t*>(p, 4);
+        quad(row, table_entry_4aec80(at<void*>(o, 0x1c), at<int>(at<uint8_t*>(o, 0x18), 0xd0)));
+    }
+    row = layout_w194(0x58b4f0);
+    if (at<int>(u, 0x88) != -1) quad(row, entry52_unless_dead_4aead0(at<void*>(at<uint8_t*>(p, 4), 0x1c), at<int>(u, 0x88)));
+    row = layout_w194(0x58b4fc);
+    if (at<int>(u, 0x4c) != -1) quad(row, entry52_unless_dead_4aead0(at<void*>(at<uint8_t*>(p, 4), 0x1c), at<int>(u, 0x4c)));
+    for (int i = 0; i < 3; ++i) {
+        row = layout_w194(0x58b628 + i * 0xc);
+        const int v = at<int>(p, 0x24 + i * 4);
+        if (v != -1) quad(row, table_entry_4aeb90(at<void*>(at<uint8_t*>(p, 4), 0x1c), v));
+    }
+
+    // Kopfzeilen über 0x538730, x = Rechteck x + Breite
+    auto head = [&](uint32_t addr, const char* s, uint32_t color) {
+        uint8_t* const g = layout_w194(addr);
+        const float y = static_cast<float>(at<int>(g, 0x10));
+        const float x = x87_iadd_w194(at<int>(g, 0x14), at<int>(g, 0xc));
+        string_draw_minus_width_538730(view, font, s, x, y, 1.0f, color);
+    };
+    head(0x58b508, locale_get_string(0x408), 0xffff0000);
+    head(0x58b514, locale_text_1b1(at<int>(u, 0x54)), 0xffcfe1ff);
+    head(0x58b520, locale_get_string(0x409), 0xffff0000);
+    {
+        const int n = at<int>(at<uint8_t*>(u, 0x58), 0);
+        head(0x58b52c, va_format(locale_get_string(0x1bb), n), 0xffcfe1ff);
+    }
+    head(0x58b538, locale_get_string(0x40a), 0xffff0000);
+    head(0x58b544, va_format(str(0x5610d4), at<int>(u, 0x78)), 0xffcfe1ff);
+    head(0x58b550, locale_get_string(0x40b), 0xffff0000);
+    head(0x58b55c, va_format(str(0x5610d4), at<int>(u, 0x80)), 0xffcfe1ff);
+    head(0x58b568, locale_get_string(0x40c), 0xffff0000);
+    head(0x58b574, va_format(str(0x5610d4), at<int>(u, 0x7c)), 0xffcfe1ff);
+
+    // Sieben Werte: Beschriftung, Wert (ganzzahlig), Abweichung zur Summe
+    static const uint32_t fmt_val[7] = {0x5610d4, 0x58b660, 0x58b654, 0x5610d4, 0x5610d4, 0x5610d4, 0x5610d4};
+    static const uint32_t fmt_up[7] = {0x58b668, 0x58b658, 0x58b64c, 0x58b668, 0x58b668, 0x58b668, 0x58b668};
+    int ret = 0;
+    for (int i = 0; i < 7; ++i) {
+        uint8_t* const g = layout_w194(0x58b580 + i * 0xc);
+        {
+            const float y = static_cast<float>(at<int>(g, 0x10));
+            const float x = static_cast<float>(at<int>(g, 0xc));
+            string_draw_5386a0(view, font, locale_get_string(0x40d + i), x, y, 1.0f, 0xffff0000);
+        }
+        uint8_t* const vr = layout_w194(0x58b5d4 + i * 0xc);
+        const char* const s = va_format(str(fmt_val[i]), ftol_52(at<float>(u, 0x5c + i * 4)));
+        const int w = string_sum_table_1c_5384b0(font, s);
+        {
+            const float y = static_cast<float>(at<int>(vr, 0x10));
+            const float x = static_cast<float>(at<int>(vr, 0xc));
+            ret = string_draw_5386a0(view, font, s, x, y, 1.0f, 0xffcfe1ff);
+        }
+        int dv = 0;
+        const int c = x87_delta_w194(sum[i], at<float>(u, 0x5c + i * 4), &dv);
+        if (c != 0) {
+            const float y = static_cast<float>(at<int>(vr, 0x10));
+            const float x = x87_iadd_w194(at<int>(vr, 0xc), w);
+            ret = string_draw_5386a0(view, font, va_format(str(c > 0 ? fmt_up[i] : fmt_val[i]), dv), x, y, 1.0f,
+                                     c > 0 ? 0xff00ff00 : 0xffff0000);
+        }
+    }
+    return ret;
+}
+RE_HOOK(0x524e90, unit_stats_compare_draw_524e90, "83 ec 20 53 55 56 57");

@@ -3076,3 +3076,90 @@ int __cdecl unit_refill_in_range_46d0d0(void* p) {
     return result;
 }
 RE_HOOK(0x46d0d0, unit_refill_in_range_46d0d0, "83 ec 2c 53 55 56 57");
+
+// ---- Welle 19, Paket w19_1 (0x46e8e0)
+
+namespace {
+const float& g_float_55c3a8 = re::global<const float>(0x55c3a8);  // -1.0
+
+// Zeichenfunktion des Geräts (+0xd4 bzw. +0xf0): Kontext, Eckpunkte, Anzahl, 1, Textur, Normale, Farbe.
+using StripDrawFn_46e8e0 = int(__cdecl*)(void* ctx, void* verts, int count, int one, int tex, const float* normal, int color);
+
+// Eckpunkt fürs Zeichnen (0x1c Byte): +4 Farbe, +8 Position, +0x14 UV; +0 bleibt ungeschrieben.
+struct StripVertex46e8e0 {
+    uint32_t unused;
+    int color;
+    float pos[3];
+    float uv[2];
+};
+
+// Eckpunkt aus dem Index bei Zeilen-Offset off (Tabelle p+0x10): Ecke p+0xc + Index * 0x24 (Position +0, UV +0x1c),
+// UV + (p+0x34, p+0x38), Position * p+0x30 + (p+0x24, +0x28, +0x2c), dann mit m transformiert.
+void strip_vertex_46e8e0(uint8_t* p, int off, const float* m, int color, StripVertex46e8e0* out) {
+    const int idx = *reinterpret_cast<int*>(at<uint8_t*>(p, 0x10) + off);
+    uint8_t* corner = at<uint8_t*>(p, 0xc) + idx * 0x24;
+    out->uv[0] = at<float>(corner, 0x1c);
+    out->uv[1] = at<float>(corner, 0x20);
+    out->uv[0] = out->uv[0] + at<float>(p, 0x34);
+    out->uv[1] = out->uv[1] + at<float>(p, 0x38);
+    out->pos[0] = at<float>(corner, 0);
+    out->pos[1] = at<float>(corner, 4);
+    out->pos[2] = at<float>(corner, 8);
+    out->pos[0] = at<float>(p, 0x30) * out->pos[0];
+    out->pos[1] = at<float>(p, 0x30) * out->pos[1];
+    out->pos[2] = at<float>(p, 0x30) * out->pos[2];
+    out->pos[0] = out->pos[0] + at<float>(p, 0x24);
+    out->pos[1] = out->pos[1] + at<float>(p, 0x28);
+    out->pos[2] = out->pos[2] + at<float>(p, 0x2c);
+    float t[3];
+    vec3_transform(m, out->pos, t);
+    out->pos[0] = t[0];
+    out->pos[1] = t[1];
+    out->pos[2] = t[2];
+    out->color = color;
+}
+
+// Zeile i (0x24 Byte ab p+0x10: +0 Textur, +4 Normale, +0x14 Eckindizes) vorwärts mit Normale und rückwärts mit
+// Normale * g_float_55c3a8 zeichnen.
+void strip_row_46e8e0(uint8_t* p, int i, void* ctx, StripDrawFn_46e8e0 draw, const float* m, int color,
+                      StripVertex46e8e0* verts) {
+    const int row = i * 0x24;
+    const int tex = *reinterpret_cast<int*>(at<uint8_t*>(p, 0x10) + row);
+    for (int j = 0; j < at<int>(p, 0x18); ++j) strip_vertex_46e8e0(p, row + 0x14 + j * 4, m, color, &verts[j]);
+    draw(ctx, verts, at<int>(p, 0x18), 1, tex, reinterpret_cast<const float*>(at<uint8_t*>(p, 0x10) + row + 4), color);
+    const int last = row + 0x14 + (at<int>(p, 0x18) - 1) * 4;
+    for (int j = 0; j < at<int>(p, 0x18); ++j) strip_vertex_46e8e0(p, last - j * 4, m, color, &verts[j]);
+    const float* n = reinterpret_cast<const float*>(at<uint8_t*>(p, 0x10) + row + 4);
+    float back[3];
+    back[0] = n[0] * g_float_55c3a8;
+    back[1] = n[1] * g_float_55c3a8;
+    back[2] = n[2] * g_float_55c3a8;
+    draw(ctx, verts, at<int>(p, 0x18), 1, tex, back, color);
+}
+}  // namespace
+
+// Gitterzeilen zweiseitig zeichnen (Zeichen-Rückruf, kein direkter Aufrufer): Kontext scene+8 -> +0x10 -> +0x50, Gerät
+// Kontext+0x74 -> +8, Zeichenfunktion Gerät+0xd4 (+0xf0 bei Bit 8 in grid+0x4c), Matrix oben auf dem Stapel 0x5cee40,
+// Farbe grid+0x60. grid+0x3c == 1: nichts. Reihenfolge nach grid+0x48: 2 = Zeilen +0x14-1 abwärts bis +0x58, 3 = 0 bis
+// unter +0x58, sonst 0 bis unter +0x14. Je Zeile höchstens 4 Ecken (+0x18). Rückgabe immer 1.
+// FUNCTION: STTA 0x46e8e0
+int __cdecl grid_rows_draw_two_sided_46e8e0(void* scene, void* grid) {
+    uint8_t* p = static_cast<uint8_t*>(grid);
+    void* ctx = at<void*>(at<void*>(at<void*>(scene, 8), 0x10), 0x50);
+    void* dev = at<void*>(at<void*>(ctx, 0x74), 8);
+    const float* m = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    const StripDrawFn_46e8e0 draw = at<StripDrawFn_46e8e0>(dev, (at<uint8_t>(p, 0x4c) & 8) ? 0xf0 : 0xd4);
+    if (at<int>(p, 0x3c) == 1) return 1;
+    const int color = at<int>(p, 0x60);
+    StripVertex46e8e0 verts[4];
+    const int mode = at<int>(p, 0x48);
+    if (mode == 2) {
+        for (int i = at<int>(p, 0x14) - 1; i >= at<int>(p, 0x58); --i) strip_row_46e8e0(p, i, ctx, draw, m, color, verts);
+    } else if (mode == 3) {
+        for (int i = 0; i < at<int>(p, 0x58); ++i) strip_row_46e8e0(p, i, ctx, draw, m, color, verts);
+    } else {
+        for (int i = 0; i < at<int>(p, 0x14); ++i) strip_row_46e8e0(p, i, ctx, draw, m, color, verts);
+    }
+    return 1;
+}
+RE_HOOK(0x46e8e0, grid_rows_draw_two_sided_46e8e0, "81 ec a0 00 00 00");

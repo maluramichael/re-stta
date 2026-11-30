@@ -2889,7 +2889,6 @@ auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, int)>(0x5
 auto* const fn_48e9d0 = re::orig<int __cdecl(int, int, void*, int)>(0x48e9d0);
 auto* const fn_48c240 = re::orig<int __cdecl(int, void*, const char*)>(0x48c240);
 auto* const fn_48ec90 = re::orig<int __cdecl(void*, int)>(0x48ec90);
-auto* const fn_48dcb0 = re::orig<int __cdecl(int, void*, int, const float*, const float*, int, int)>(0x48dcb0);
 auto* const heap_stats_532750 = re::orig<uint32_t* __cdecl(uint32_t*, uint8_t*)>(0x532750);
 uint32_t& g_5b3138 = re::global<uint32_t>(0x5b3138);
 void* (&g_5b2944)[500] = re::global<void*[500]>(0x5b2944);
@@ -2899,6 +2898,8 @@ const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(static_
 }  // namespace
 
 int __cdecl fn_48a240(void* mesh);  // Nachbau weiter unten (0x48a240, Welle 18)
+int __cdecl fn_48dcb0(int target, void* group, int msg, const float* pos, const float* dir, int scale_bits,
+                      int propagate);  // Nachbau weiter unten (0x48dcb0, Welle 19)
 
 // Alle Einträge der Liste node+0x1c im Radius um pos (Sammler 0x489170) nach out[] legen und mit 0x4893c0 sortieren.
 // Rückgabe: Anzahl (g_5b2940), ohne Liste 0. x87 bitgleich.
@@ -4068,3 +4069,212 @@ int __cdecl fn_48a240(void* mesh) {
     return foreach_unvisited_48d810(mesh, reinterpret_cast<ListCb4>(0x488400), 0);
 }
 RE_HOOK(0x48a240, fn_48a240, "55 8b ec 83 e4 f8 b8 54 4e 00 00");
+
+// ---- Welle 19, Paket w19_1 (0x48dcb0)
+
+namespace {
+auto* const list_take_first = re::orig<void* __cdecl(void*)>(0x53c100);
+auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
+auto* const timer_258_replace_492270 = re::orig<int __cdecl(void*, int, int, int)>(0x492270);
+auto* const quat_from_vectors_fallback_53c220 =
+    re::orig<void __cdecl(const float*, const float*, const float*, float*)>(0x53c220);
+auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const fn_49fc60 =
+    re::orig<int __cdecl(void*, int, int, int, const void*, const void*, const void*, void*, void*, int*, int)>(0x49fc60);
+auto* const ground_height_objects_488fd0 = re::orig<int __cdecl(int, void*, int, float*, float*, int)>(0x488fd0);
+auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
+auto* const quat_from_vectors_53c310 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c310);
+auto* const effect_spawn_pair_vec_42bc90 = re::orig<int __cdecl(void*, float*, int)>(0x42bc90);
+auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
+auto* const dynamic_object_create_5400b0 = re::orig<void* __cdecl(int, int, int, int, void*, int)>(0x5400b0);
+auto* const quat_mul_53cef0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53cef0);
+auto* const list_free_objects_492d90 = re::orig<int __cdecl(void*, int, void*)>(0x492d90);
+const float& g_float_55c320 = re::global<const float>(0x55c320);
+float (&g_5b3160)[3] = re::global<float[3]>(0x5b3160);  // Zielpunkt des besten Eintrags
+}  // namespace
+
+// Gruppe group (Einträge +0x48, je 0x20 Byte: +0 Punkt, +0xc Versatz, +0x1c Einheit; Anzahl +0x68) auf pos mit Richtung
+// dir ausrichten. Objekte der Liste mgr+0x250 (mgr = target+0x2c -> +8) nach Art (+8 -> +0x14) sortieren: mgr+0x240,
+// mgr+0x244, sonst Objekt freigeben und den Knoten merken; dann 0x492270. Drehung von (0,-1,0) nach dir als Matrix; je
+// Eintrag Punkt a und Versatz b drehen, b * scale (Float-Bits), Ziel c = pos + b, über 0x49fc60 (Nachricht 0x21 der
+// Einheit +0xc8) auf den Boden im Bereich von pos (0x488dc0) legen: Treffer -> Bodenpunkt und Normale (0x488fd0),
+// Drehung von (0,0,1) zur Normalen; ohne Treffer pos + b und keine Drehung. msg 0x26e: Punkte merken, Abstand über 0x280
+// melden (Antwort 0: 0x42bc90(..., 1), 2: 0x42bc90(..., 0), 1 und 2: am Ende nichts senden); sonst bei propagate 0x1f (a)
+// und msg (Ziel) an die Einheit. Markierungsobjekt je Eintrag aus den sortierten Listen oder neu (Vorlage mgr+0x248 bzw.
+// +0x24c), Lage und Ziel setzen, zurück in mgr+0x250. Beim besten Eintrag das Ziel nach 0x5b3160. Am Ende bei msg 0x26e,
+// propagate und ohne Abbruch alle gemerkten Punkte senden; übrige Knoten über 0x492d90 entsorgen (Rückgabe des letzten
+// Aufrufs, 0 ohne besten Eintrag oder Bereich).
+// FUNCTION: STTA 0x48dcb0
+int __cdecl fn_48dcb0(int target, void* group, int msg, const float* pos, const float* dir, int scale_bits,
+                      int propagate) {
+    int ok = 1;
+    void* best = best_entry_48e740(group, nullptr);
+    if (!best) return 0;
+    void* area = find_entry_containing_point_488dc0(at<void*>(at<void*>(at<void*>(best, 0xc4), 0xc), 0x28), pos);
+    if (!area) return 0;
+    uint8_t* mgr = at<uint8_t*>(at<void*>(reinterpret_cast<void*>(target), 0x2c), 8);
+    float fwd[3] = {0.0f, -1.0f, 0.0f};
+    const float up[3] = {0.0f, 0.0f, 1.0f};
+    uint32_t list_244[2];
+    uint32_t list_240[2];
+    uint32_t list_free[2];
+    list_init(list_244);
+    list_init(list_240);
+    list_init(list_free);
+    for (void* node = list_take_first(mgr + 0x250); node; node = list_take_first(mgr + 0x250)) {
+        void* obj = at<void*>(node, 8);
+        const int kind = at<int>(obj, 0x14);
+        if (kind == at<int>(mgr, 0x240)) {
+            list_push_front(list_240, node);
+        } else if (kind == at<int>(mgr, 0x244)) {
+            list_push_front(list_244, node);
+        } else {
+            spw_object_free_53f970(obj);
+            at<void*>(node, 8) = nullptr;
+            list_push_front(list_free, node);
+        }
+    }
+    timer_258_replace_492270(mgr, target, 1, 0);
+    float z_axis[3] = {0.0f, 0.0f, 1.0f};
+    float quat[4];
+    struct {
+        uint8_t scratch[12];  // Puffer für 0x49fc60, wie im Original direkt vor der Matrix
+        float matrix[16];
+    } fr;
+    float* const matrix = fr.matrix;
+    quat_from_vectors_fallback_53c220(fwd, dir, z_axis, quat);
+    quat_to_matrix4_53cb90(matrix, quat);
+    float scale;
+    std::memcpy(&scale, &scale_bits, sizeof scale);
+    float a[3], b[3], c[3], d[3], e[3], n[3], q[4];
+    float init[8];  // Startwerte für 0x5400b0; init + 3 dient danach als Drehung zum Eintrag (wie im Original)
+    float* const q_entry = init + 3;
+    int flag = 0;
+    int use_240 = 0;
+    float saved_a[40][3];
+    float saved_d[40][3];
+    for (uint32_t i = 0; i < at<uint32_t>(group, 0x68); ++i) {
+        matrix_transform_vec3_53c7d0(matrix, reinterpret_cast<const float*>(at<uint8_t*>(group, 0x48) + i * 0x20), a);
+        matrix_transform_vec3_53c7d0(matrix, reinterpret_cast<const float*>(at<uint8_t*>(group, 0x48) + i * 0x20 + 0xc), b);
+        b[0] = b[0] * scale;
+        b[1] = b[1] * scale;
+        b[2] = b[2] * scale;
+        c[0] = b[0] + pos[0];
+        void* unit = at<void*>(at<uint8_t*>(group, 0x48) + i * 0x20, 0x1c);
+        c[1] = b[1] + pos[1];
+        c[2] = b[2] + pos[2];
+        uint8_t* info = at<uint8_t*>(unit, 0xc4);
+        const int disp = input_dispatch(at<int>(unit, 0xc8), 0x21, 0, 0);
+        const int hit = fn_49fc60(at<void*>(at<void*>(info, 0xc), 0x28), reinterpret_cast<int>(area), at<int>(info, 0x10),
+                                  disp, pos, c, info + 0x34, d, fr.scratch, &flag, 3);
+        if (hit == 0) {
+            e[0] = b[0] + pos[0];
+            use_240 = 0;
+            q[0] = 0.0f;
+            q[1] = 0.0f;
+            q[2] = 0.0f;
+            q[3] = 1.0f;
+            e[1] = b[1] + pos[1];
+            d[0] = e[0];
+            e[2] = b[2] + pos[2];
+            d[1] = e[1];
+            d[2] = e[2];
+        } else {
+            e[0] = b[0] + pos[0];
+            use_240 = flag == 0;
+            e[1] = b[1] + pos[1];
+            e[2] = b[2] + pos[2];
+            void* world = at<void*>(at<void*>(at<void*>(unit, 0xc4), 0xc), 0x28);
+            ground_height_objects_488fd0(at<int>(world, 0x3c30), world, hit, e, n, 0);
+            if (flag != 0) {
+                world = at<void*>(at<void*>(at<void*>(unit, 0xc4), 0xc), 0x28);
+                ground_height_objects_488fd0(at<int>(world, 0x3c30), world, hit, d, nullptr, 0);
+            } else {
+                d[2] = e[2];
+            }
+            if (!(n[2] >= g_float_55c320)) {  // kleiner oder NaN
+                n[0] = 0.0f;
+                n[1] = 0.0f;
+                n[2] = 1.0f;
+            } else {
+                vec3_normalize_53ca50(n);
+            }
+            quat_from_vectors_53c310(up, n, q);
+        }
+        if (msg == 0x26e) {
+            std::memcpy(saved_a[i], a, sizeof a);
+            std::memcpy(saved_d[i], d, sizeof d);
+            float dist = vec3_distance_53c990(&at<float>(unit, 0x20), d);
+            const int r = input_dispatch(at<int>(unit, 0xcc), 0x280, reinterpret_cast<int>(&dist), 0);
+            if (r == 0) {
+                effect_spawn_pair_vec_42bc90(unit, d, 1);
+            } else if (r == 1 || r == 2) {
+                if (r == 2) effect_spawn_pair_vec_42bc90(unit, d, 0);
+                ok = 0;
+                use_240 = 0;
+            }
+        } else if (propagate != 0) {
+            input_dispatch(at<int>(unit, 0xc8), 0x1f, reinterpret_cast<int>(a), 0);
+            input_dispatch(at<int>(unit, 0xcc), msg, reinterpret_cast<int>(d), 0);
+        }
+        if (unit == best) {
+            g_5b3160[0] = d[0];
+            g_5b3160[1] = d[1];
+            g_5b3160[2] = d[2];
+        }
+        void* node = list_take_first(use_240 ? list_240 : list_244);
+        if (!node) {
+            node = list_take_first(list_free);
+            if (!node) node = heap_alloc_zero(at<int>(mgr, 0), 0xc);
+            if (node) {
+                init[3] = 0.0f;
+                init[4] = 0.0f;
+                init[5] = 0.0f;
+                init[6] = 1.0f;
+                init[0] = 0.0f;
+                init[1] = 0.0f;
+                init[2] = 0.0f;
+                init[7] = 1.0f;
+                const int templ = at<int>(mgr, use_240 ? 0x248 : 0x24c);
+                const int scene = global_5b7f14_get();
+                void* obj = dynamic_object_create_5400b0(scene, templ, 0, 0, init, 0);
+                at<void*>(node, 8) = obj;
+                if (obj) {
+                    at<uint32_t>(obj, 0xc) |= 0x82000000u;
+                    at<uint32_t>(at<void*>(node, 8), 0x128) = 0x43340000u;  // 180.0
+                    at<uint32_t>(at<void*>(node, 8), 0x12c) = 0x43340000u;
+                    at<uint32_t>(at<void*>(node, 8), 0x130) = 0x43340000u;
+                    at<uint32_t>(at<void*>(node, 8), 0x134) = 0x43340000u;
+                }
+            }
+        }
+        if (node) {
+            if (at<void*>(node, 8)) {
+                z_axis[0] = 0.0f;
+                z_axis[1] = 0.0f;
+                z_axis[2] = 1.0f;
+                vec3_normalize_53ca50(fwd);
+                vec3_normalize_53ca50(a);
+                quat_from_vectors_fallback_53c220(fwd, a, z_axis, q_entry);
+                quat_mul_53cef0(q, q_entry, &at<float>(at<void*>(node, 8), 0x24));
+                at<uint32_t>(at<void*>(node, 8), 0x34) = 0x3f800000u;  // 1.0
+                std::memcpy(at<uint8_t*>(node, 8) + 0x18, e, sizeof e);
+            }
+            list_push_back(mgr + 0x250, node);
+            uint8_t* obj = at<uint8_t*>(node, 8);
+            at<float>(obj, 0x20) = at<float>(obj, 0x20) + g_float_55c320;
+        }
+    }
+    if (propagate != 0 && msg == 0x26e && ok != 0) {
+        for (uint32_t i = 0; i < at<uint32_t>(group, 0x68); ++i) {
+            void* unit = at<void*>(at<uint8_t*>(group, 0x48) + i * 0x20, 0x1c);
+            input_dispatch(at<int>(unit, 0xc8), 0x1f, reinterpret_cast<int>(saved_a[i]), 0);
+            input_dispatch(at<int>(unit, 0xcc), 0x26e, reinterpret_cast<int>(saved_d[i]), 0);
+        }
+    }
+    list_free_objects_492d90(mgr, target, list_244);
+    list_free_objects_492d90(mgr, target, list_240);
+    return list_free_objects_492d90(mgr, target, list_free);
+}
+RE_HOOK(0x48dcb0, fn_48dcb0, "81 ec f4 04 00 00 53 57");

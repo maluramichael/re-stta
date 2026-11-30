@@ -183,6 +183,7 @@ list_pick_first_41b830 0x0041b830 f
 table_entry_set_f5_41e3c0 0x0041e3c0 f
 ray_or_ground_check_41ebe0 0x0041ebe0 f
 clamp_to_bounds_ground_41ed80 0x0041ed80 f
+snooper_hud_draw_41eed0 0x0041eed0 f
 id_in_set_41f900 0x0041f900 f
 id_in_set_41f960 0x0041f960 f
 id_in_set_41f9b0 0x0041f9b0 f
@@ -494,7 +495,7 @@ fade_step_43b4c0 0x0043b4c0 f
 cleanup_spawn_effects_43b540 0x0043b540 f
 query_541970_ctx2_43b920 0x0043b920 f
 bughole_text_parse_43b990 0x0043b990 f
-fn_43bae0 0x0043bae0 f
+bughole_read_key_43bae0 0x0043bae0 f
 fn_43c3a0 0x0043c3a0 f
 query_541970_ctx1_43c870 0x0043c870 f
 bughole_explode_create_43c8b0 0x0043c8b0 f
@@ -730,6 +731,7 @@ unit_refill_in_range_46d0d0 0x0046d0d0 f
 table_entry_c0_46db40 0x0046db40 f
 table_entry_e2_46dfe0 0x0046dfe0 f
 pow_fields_load_46e820 0x0046e820 f
+grid_rows_draw_two_sided_46e8e0 0x0046e8e0 f
 effect_add_46f180 0x0046f180 f
 spw_fade_set_46f280 0x0046f280 f
 spw_fade_set_46f3c0 0x0046f3c0 f
@@ -746,6 +748,7 @@ plane_slot_spawn_470c10 0x00470c10 f
 dir_sincos_set_4712e0 0x004712e0 f
 node_slot_acquire_471350 0x00471350 f
 node_slot_release_4713a0 0x004713a0 f
+thrust_flames_draw_4713d0 0x004713d0 f
 state2_set_471c20 0x00471c20 f
 foreach_named_pair_471c70 0x00471c70 f
 named_cb_others_471cb0 0x00471cb0 f
@@ -1108,6 +1111,7 @@ unit_db_attr_load_495990 0x00495990 f
 weapon_mods_load_495d00 0x00495d00 f
 file_skip_whitespace_495e00 0x00495e00 f
 table_entry_set_d6_495e40 0x00495e40 f
+object_overlay_draw_495ea0 0x00495ea0 f
 status_code_by_key_496be0 0x00496be0 f
 icon_add_496d70 0x00496d70 f
 list_find_5b7ed8_496e00 0x00496e00 f
@@ -1246,6 +1250,7 @@ fieldc_bit25_4a0be0 0x004a0be0 f
 vehicle_set_node_4a0bf0 0x004a0bf0 f
 spline_eval_4a0cf0 0x004a0cf0 f
 spline_eval_4a0dd0 0x004a0dd0 f
+fn_4a0eb0 0x004a0eb0 f
 mix_curve_4a2490 0x004a2490 f
 ratio_bucket_4a24e0 0x004a24e0 f
 max_ratio_bucket_4a2690 0x004a2690 f
@@ -1253,6 +1258,7 @@ clamped_ratio_bucket_4a2730 0x004a2730 f
 spline_step_count_4a2760 0x004a2760 f
 draw_shaded_tris6_4a28f0 0x004a28f0 f
 draw_shaded_tris7_4a3080 0x004a3080 f
+spline_draw_4a3780 0x004a3780 f
 obj_flag1_copy_3c_to_40_4a42d0 0x004a42d0 f
 send_1314_4a4300 0x004a4300 f
 node_take_or_alloc_34_4a4320 0x004a4320 f
@@ -1955,6 +1961,7 @@ count_type_c4_to_2a8_4e6910 0x004e6910 f
 timers_pulse_4e6980 0x004e6980 f
 dispatch_637_161d_at_5b7f18_4e6a10 0x004e6a10 f
 table_entry_init_id05_4e6ac0 0x004e6ac0 f
+c1m1a_message_4e6b20 0x004e6b20 f
 c1m1a_update_4e7680 0x004e7680 f
 c1m1a_begin_mission_4e7ab0 0x004e7ab0 f
 fn_4e7bd0 0x004e7bd0 f
@@ -2321,6 +2328,8 @@ table_entry_init_id66_503780 0x00503780 f
 table_entry_init_id67_504020 0x00504020 f
 c2m3_init_on_message_5040a0 0x005040a0 f
 table_entry_init_id51_5046f0 0x005046f0 f
+retrievalboat_on_message_5048a0 0x005048a0 f
+fn_505050 0x00505050 f
 node_slot_acquire_505f90 0x00505f90 f
 node_slot_release_506000 0x00506000 f
 table_entry_init_id50_506040 0x00506040 f
@@ -2383,6 +2392,8 @@ table70_collect_50fc80 0x0050fc80 f
 table70_contains_50fda0 0x0050fda0 f
 table_entry_register_77_50fdd0 0x0050fdd0 f
 table_entry_register_76_50fe50 0x0050fe50 f
+cargoship_on_message_510080 0x00510080 f
+fn_510a20 0x00510a20 f
 node_slot_acquire_30_511a70 0x00511a70 f
 node_slot_release_30_clear_68_511ae0 0x00511ae0 f
 table_register_3d_511b20 0x00511b20 f
@@ -2416,6 +2427,7 @@ table_instance_new_1e_51ac20 0x0051ac20 f
 send_2_and_clear_5bb1a0_51ac50 0x0051ac50 f
 global_5bb1a0_get 0x0051ac80 f
 scripted_sequence_message_51ac90 0x0051ac90 f
+scripted_sequence_load_51ad50 0x0051ad50 f
 list_alloc_with_key_51b900 0x0051b900 f
 free_entries_and_self_51b960 0x0051b960 f
 table_instance_new_1f_51ba50 0x0051ba50 f
@@ -2488,6 +2500,7 @@ clear_28_524730 0x00524730 f
 copy7_28_to_44_524750 0x00524750 f
 copy_fields_44_to_28_call_523f00_524770 0x00524770 f
 register_entry_2d_5247a0 0x005247a0 f
+unit_stats_compare_draw_524e90 0x00524e90 f
 list_slots_update_by_17_525a10 0x00525a10 f
 list_slots_update_525a40 0x00525a40 f
 register_entry_25_525b10 0x00525b10 f
@@ -3569,6 +3582,7 @@ g_float_55c93c 0x0055c93c l
 k 0x0055c944 l
 g_float_55c94c 0x0055c94c l
 g_float_55c958 0x0055c958 l
+g_float_55c95c 0x0055c95c l
 g_float_55c960 0x0055c960 l
 g_float_55c9c8 0x0055c9c8 l
 g_double_55c9f0 0x0055c9f0 l
@@ -3597,6 +3611,7 @@ g_name_table_5613a8 0x005613a8 l
 g_ptr_bugholeexplode_563b34 0x00563b34 l
 g_ptr_bugholeopen_563b38 0x00563b38 l
 g_keyword_table_563b40 0x00563b40 l
+g_brain_level_names_563b98 0x00563b98 l
 g_ptr_564e14 0x00564e14 l
 g_ptr_explode_564e18 0x00564e18 l
 g_ptr_564ff4 0x00564ff4 l
@@ -3675,6 +3690,10 @@ g_name_5872d0 0x005872d0 l
 g_name_5872dc 0x005872dc l
 g_name_587398 0x00587398 l
 g_name_587408 0x00587408 l
+g_retboat_trace_names_588600 0x00588600 l
+g_thrustbrake2_name_588614 0x00588614 l
+g_cargoship_trace_names_589f18 0x00589f18 l
+g_thrustbrake1_name_589f2c 0x00589f2c l
 s_Camera_0058a344 0x0058a344 l
 g_thrust_names_58a454 0x0058a454 l
 g_58af28 0x0058af28 l
@@ -3743,6 +3762,7 @@ g_null_str_5ada10 0x005ada10 l
 g_null_wstr_5ada14 0x005ada14 l
 g_fp_format_5ada40 0x005ada40 l
 g_fp_crop_zeros_5ada44 0x005ada44 l
+g_fp_assign_5ada48 0x005ada48 l
 g_fp_force_point_5ada4c 0x005ada4c l
 g_fltin_result_5adbc8 0x005adbc8 l
 g_xcpt_first_5aded0 0x005aded0 l
@@ -3824,6 +3844,7 @@ g_5b3138 0x005b3138 l
 x7_g_5b313c 0x005b313c l
 x7_g_5b3140 0x005b3140 l
 g_5b3144 0x005b3144 l
+g_5b3160 0x005b3160 l
 g_5b3170 0x005b3170 l
 x7_g_5b3180 0x005b3180 l
 g_5b3188 0x005b3188 l
@@ -4001,6 +4022,7 @@ g_dat_5c6bf0 0x005c6bf0 l
 g_dat_5c6bf4 0x005c6bf4 l
 g_dat_5c6c00 0x005c6c00 l
 g_dat_5c6c04 0x005c6c04 l
+g_dat_5c6c08 0x005c6c08 l
 g_dat_5c6c0c 0x005c6c0c l
 g_walk2_arg_b_5c6c10 0x005c6c10 l
 g_walk2_arg_c_5c6c14 0x005c6c14 l
@@ -4130,6 +4152,7 @@ g_weapon_mod_col_5cd660 0x005cd660 l
 g_weapon_mod_row_5cd9c0 0x005cd9c0 l
 g_dat_5cdd28 0x005cdd28 l
 g_dat_5cdd2c 0x005cdd2c l
+g_retboat_traces_5cdd40 0x005cdd40 l
 g_dat_5cdd48 0x005cdd48 l
 g_samples 0x005cdd60 l
 g_sound_entry_5cdda8 0x005cdda8 l

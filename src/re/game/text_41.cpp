@@ -816,3 +816,760 @@ int __cdecl unit_order_step_41fce0(int, void* a1, int target, int* p) {
     return 0;
 }
 RE_HOOK(0x41fce0, unit_order_step_41fce0, "53 55 56 8b 74 24 1c 57");
+
+// ---- Paket w19_0
+// Snooper-Anzeige (Befehl für Befehl wie das Original, x87 bitgleich): halbtransparenter Hintergrund (0x30e0e0e0) und
+// farbige Vierecke über die Zeichenfunktion +0xec der Schnittstelle (Breiten über fpu_sin), Rahmenlinien über +0xe8 und
+// screen_ray_dir_481330, dann zwei Koordinatenzeilen "%04.06f %04.06f %04.06f", "Snooper" und die Versionszeile per
+// string_draw_5386a0. Rückgabe: Ergebnis des letzten string_draw_5386a0.
+// FUNCTION: STTA 0x41eed0
+__declspec(naked) int __cdecl snooper_hud_draw_41eed0(void* /*ctx*/, int* /*obj*/) {
+    __asm {
+        sub esp, 0xf8
+        mov eax, dword ptr [esp + 0xfc]
+        push ebx
+        push ebp
+        push esi
+        mov ecx, dword ptr [eax + 0x8]
+        push edi
+        mov esi, dword ptr [ecx + 0x10]
+        mov edx, dword ptr [esi + 0x50]
+        mov eax, dword ptr [edx + 0x74]
+        mov edi, dword ptr [eax + 0x8]
+        mov eax, 0x402450  // display_get
+        call eax
+        mov ecx, dword ptr [eax + 0x10]
+        mov dword ptr [esp + 0x48], ecx
+        mov eax, 0x402450  // display_get
+        call eax
+        mov edx, dword ptr [eax + 0x14]
+        mov dword ptr [esp + 0x14], edx
+        mov eax, 0x49ab00  // send_122_49ab00
+        call eax
+        mov ebp, dword ptr [esp + 0x110]
+        mov eax, dword ptr [eax + 0xa0]
+        mov dword ptr [esp + 0x28], 0xff00ff00
+        mov dword ptr [esp + 0x2c], 0xffff0000
+        mov edx, dword ptr [ebp]
+        mov dword ptr [esp + 0x20], 0x3f800000
+        mov ecx, dword ptr [edx + 0x1c]
+        fld dword ptr [edx + 0x84]
+        lea ebx, [ecx + ecx*4]
+        shl ebx, 0x3
+        sub ebx, ecx
+        mov ecx, 0x4
+        fdiv dword ptr [eax + ebx*4 + 0x44]
+        lea eax, [esp + 0x64]
+        fstp dword ptr [esp + 0x38]
+        fld dword ptr [esp + 0x48]
+        fmul dword ptr ds:[0x55c308]
+        fst dword ptr [esp + 0x4c]
+        fstp dword ptr [esp + 0x18]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr ds:[0x55c400]
+        fstp dword ptr [esp + 0x1c]
+        fld dword ptr [esp + 0x48]
+        fmul dword ptr ds:[0x55c3fc]
+        fstp dword ptr [esp + 0x30]
+        fld dword ptr [esp + 0x14]
+        fmul dword ptr ds:[0x55c3f8]
+    L_41ef8f:
+        mov ebx, dword ptr [esp + 0x18]
+        lea edx, [eax - 0xc]
+        add eax, 0x1c
+        dec ecx
+        mov dword ptr [edx], ebx
+        mov ebx, dword ptr [esp + 0x1c]
+        mov dword ptr [edx + 0x4], ebx
+        mov ebx, dword ptr [esp + 0x20]
+        mov dword ptr [edx + 0x8], ebx
+        mov dword ptr [eax - 0x1c], 0x0
+        mov dword ptr [eax - 0x18], 0x0
+        mov dword ptr [eax - 0x2c], 0x30e0e0e0
+        jnz L_41ef8f
+        fld dword ptr [esp + 0x58]
+        fsub dword ptr [esp + 0x30]
+        push 0x0
+        push 0x1
+        lea eax, [esp + 0x58]
+        push 0x4
+        push eax
+        fstp dword ptr [esp + 0x68]
+        fld dword ptr [esp + 0x6c]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0x6c]
+        fld dword ptr [esp + 0x84]
+        fsub dword ptr [esp + 0x40]
+        fstp dword ptr [esp + 0x84]
+        fld dword ptr [esp + 0x88]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x88]
+        fld dword ptr [esp + 0xa0]
+        fadd dword ptr [esp + 0x40]
+        fstp dword ptr [esp + 0xa0]
+        fld dword ptr [esp + 0xa4]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0xa4]
+        fld dword ptr [esp + 0xbc]
+        fadd dword ptr [esp + 0x40]
+        fstp dword ptr [esp + 0xbc]
+        fld dword ptr [esp + 0xc0]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0xc0]
+        mov ecx, dword ptr [esi + 0x50]
+        push ecx
+        fstp st(0)
+        call dword ptr [edi + 0xec]
+        add esp, 0x14
+        xor ebx, ebx
+    L_41f059:
+        mov al, byte ptr [esp + ebx*1 + 0x2c]
+        xor edx, edx
+        mov dl, byte ptr [esp + ebx*1 + 0x28]
+        mov byte ptr [esp + ebx*1 + 0x54], al
+        mov byte ptr [esp + ebx*1 + 0x70], al
+        and eax, 0xff
+        sub edx, eax
+        mov dword ptr [esp + 0x24], eax
+        mov dword ptr [esp + 0x10], edx
+        fild dword ptr [esp + 0x10]
+        fmul dword ptr [esp + 0x38]
+        fild dword ptr [esp + 0x24]
+        faddp st(1), st(0)
+        mov eax, 0x54dd50  // __ftol
+        call eax
+        mov byte ptr [esp + ebx*1 + 0x8c], al
+        mov byte ptr [esp + ebx*1 + 0xc0], al
+        mov byte ptr [esp + ebx*1 + 0xa8], al
+        inc ebx
+        cmp ebx, 0x4
+        jc L_41f059
+        fld dword ptr [esp + 0x18]
+        fsub dword ptr [esp + 0x30]
+        fld dword ptr ds:[0x55c30c]
+        fsub dword ptr [esp + 0x38]
+        push 0x0
+        push 0x1
+        fmulp st(1), st(0)
+        fld dword ptr [esp + 0x38]
+        fadd dword ptr [esp + 0x20]
+        lea eax, [esp + 0x58]
+        push 0x4
+        push eax
+        fmul dword ptr [esp + 0x48]
+        faddp st(1), st(0)
+        fst dword ptr [esp + 0xa0]
+        fstp dword ptr [esp + 0xbc]
+        mov ecx, dword ptr [esi + 0x50]
+        push ecx
+        call dword ptr [edi + 0xec]
+        fld dword ptr [esp + 0x28]
+        fmul dword ptr ds:[0x55c32c]
+        mov edx, dword ptr [ebp + 0x18]
+        push edx
+        fst dword ptr [esp + 0x50]
+        fstp dword ptr [esp + 0x30]
+        fld dword ptr [esp + 0x2c]
+        fsub dword ptr [esp + 0x30]
+        fstp dword ptr [esp + 0x34]
+        fld dword ptr [esp + 0x30]
+        fmul dword ptr ds:[0x55c308]
+        fstp dword ptr [esp + 0x4c]
+        mov eax, 0x53c9e0  // fpu_sin
+        call eax
+        fmul dword ptr [esp + 0x4c]
+        add esp, 0x18
+        lea eax, [esp + 0x54]
+        mov ecx, 0x4
+    L_41f132:
+        mov ebx, dword ptr [esp + 0x18]
+        lea edx, [eax + 0x4]
+        add eax, 0x1c
+        dec ecx
+        mov dword ptr [edx], ebx
+        mov ebx, dword ptr [esp + 0x1c]
+        mov dword ptr [edx + 0x4], ebx
+        mov ebx, dword ptr [esp + 0x20]
+        mov dword ptr [edx + 0x8], ebx
+        mov dword ptr [eax - 0x1c], 0xff00ff00
+        jnz L_41f132
+        fld dword ptr [esp + 0x58]
+        fsub st(0), st(1)
+        mov eax, dword ptr [ebp + 0x30]
+        mov dword ptr [esp + 0x64], 0x0
+        push eax
+        mov dword ptr [esp + 0x6c], 0x0
+        mov dword ptr [esp + 0x84], 0x0
+        mov dword ptr [esp + 0x88], 0x3f800000
+        fstp dword ptr [esp + 0x5c]
+        fld dword ptr [esp + 0x60]
+        fadd dword ptr [esp + 0x38]
+        mov dword ptr [esp + 0xa0], 0x3f800000
+        mov dword ptr [esp + 0xa4], 0x3f800000
+        mov dword ptr [esp + 0xbc], 0x3f800000
+        mov dword ptr [esp + 0xc0], 0x0
+        push 0x1
+        lea ecx, [esp + 0x58]
+        fstp dword ptr [esp + 0x64]
+        fld dword ptr [esp + 0x7c]
+        fsub st(0), st(1)
+        push 0x4
+        push ecx
+        fstp dword ptr [esp + 0x84]
+        fld dword ptr [esp + 0x88]
+        fsub dword ptr [esp + 0x44]
+        fstp dword ptr [esp + 0x88]
+        fld dword ptr [esp + 0xa0]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0xa0]
+        fld dword ptr [esp + 0xa4]
+        fsub dword ptr [esp + 0x44]
+        fstp dword ptr [esp + 0xa4]
+        fld dword ptr [esp + 0xbc]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0xbc]
+        fstp st(0)
+        fld dword ptr [esp + 0xc0]
+        fadd dword ptr [esp + 0x44]
+        fstp dword ptr [esp + 0xc0]
+        mov edx, dword ptr [esi + 0x50]
+        push edx
+        call dword ptr [edi + 0xec]
+        add esp, 0x14
+        lea eax, [esp + 0x54]
+        mov ecx, 0x4
+    L_41f246:
+        mov dword ptr [eax], 0xff00ff50
+        add eax, 0x1c
+        dec ecx
+        jnz L_41f246
+        fld dword ptr [ebp + 0x18]
+        fadd dword ptr ds:[0x55c3c0]
+        push ecx
+        fstp dword ptr [esp]
+        mov eax, 0x53c9e0  // fpu_sin
+        call eax
+        fmul dword ptr [esp + 0x38]
+        fld dword ptr [esp + 0x1c]
+        mov eax, dword ptr [ebp + 0x30]
+        lea ecx, [esp + 0x54]
+        fsub st(0), st(1)
+        push eax
+        push 0x1
+        push 0x4
+        push ecx
+        fst dword ptr [esp + 0x6c]
+        fstp dword ptr [esp + 0x88]
+        fadd dword ptr [esp + 0x2c]
+        fst dword ptr [esp + 0xa4]
+        fstp dword ptr [esp + 0xc0]
+        mov edx, dword ptr [esi + 0x50]
+        push edx
+        call dword ptr [edi + 0xec]
+        mov eax, dword ptr [esp + 0x50]
+        mov ecx, dword ptr [ebp + 0x10]
+        fld dword ptr [esp + 0x2c]
+        mov dword ptr [esp + 0x30], eax
+        push ecx
+        fsub dword ptr [esp + 0x34]
+        fstp dword ptr [esp + 0x38]
+        fld dword ptr [esp + 0x34]
+        fmul dword ptr ds:[0x55c308]
+        fstp dword ptr [esp + 0x4c]
+        mov eax, 0x53c9e0  // fpu_sin
+        call eax
+        fmul dword ptr [esp + 0x4c]
+        add esp, 0x1c
+        lea eax, [esp + 0x54]
+        mov ecx, 0x4
+    L_41f2dd:
+        mov ebx, dword ptr [esp + 0x18]
+        lea edx, [eax + 0x4]
+        add eax, 0x1c
+        dec ecx
+        mov dword ptr [edx], ebx
+        mov ebx, dword ptr [esp + 0x1c]
+        mov dword ptr [edx + 0x4], ebx
+        mov ebx, dword ptr [esp + 0x20]
+        mov dword ptr [edx + 0x8], ebx
+        mov dword ptr [eax - 0x1c], 0xffff0000
+        jnz L_41f2dd
+        fld dword ptr [esp + 0x58]
+        fsub dword ptr [esp + 0x30]
+        mov eax, dword ptr [ebp + 0x30]
+        mov dword ptr [esp + 0x64], 0x0
+        push eax
+        mov dword ptr [esp + 0x6c], 0x0
+        mov dword ptr [esp + 0x84], 0x0
+        mov dword ptr [esp + 0x88], 0x3f800000
+        fstp dword ptr [esp + 0x5c]
+        fld dword ptr [esp + 0x60]
+        fadd st(0), st(1)
+        mov dword ptr [esp + 0xa0], 0x3f800000
+        mov dword ptr [esp + 0xa4], 0x3f800000
+        mov dword ptr [esp + 0xbc], 0x3f800000
+        mov dword ptr [esp + 0xc0], 0x0
+        push 0x1
+        lea ecx, [esp + 0x58]
+        fstp dword ptr [esp + 0x64]
+        fld dword ptr [esp + 0x7c]
+        fsub dword ptr [esp + 0x38]
+        push 0x4
+        push ecx
+        fstp dword ptr [esp + 0x84]
+        fld dword ptr [esp + 0x88]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0x88]
+        fld dword ptr [esp + 0xa0]
+        fadd dword ptr [esp + 0x40]
+        fstp dword ptr [esp + 0xa0]
+        fld dword ptr [esp + 0xa4]
+        fsub st(0), st(1)
+        fstp dword ptr [esp + 0xa4]
+        fld dword ptr [esp + 0xbc]
+        fadd dword ptr [esp + 0x40]
+        fstp dword ptr [esp + 0xbc]
+        fld dword ptr [esp + 0xc0]
+        fadd st(0), st(1)
+        fstp dword ptr [esp + 0xc0]
+        mov edx, dword ptr [esi + 0x50]
+        push edx
+        fstp st(0)
+        call dword ptr [edi + 0xec]
+        add esp, 0x14
+        lea eax, [esp + 0x54]
+        mov ecx, 0x4
+    L_41f3f1:
+        mov dword ptr [eax], 0xffff0050
+        add eax, 0x1c
+        dec ecx
+        jnz L_41f3f1
+        fld dword ptr [ebp + 0x10]
+        fadd dword ptr ds:[0x55c3c0]
+        push ecx
+        fstp dword ptr [esp]
+        mov eax, 0x53c9e0  // fpu_sin
+        call eax
+        fmul dword ptr [esp + 0x34]
+        mov eax, dword ptr [ebp + 0x30]
+        lea ecx, [esp + 0x54]
+        push eax
+        push 0x1
+        push 0x4
+        push ecx
+        fst dword ptr [esp + 0x48]
+        fadd dword ptr [esp + 0x30]
+        fst dword ptr [esp + 0x70]
+        fld dword ptr [esp + 0x30]
+        fsub dword ptr [esp + 0x48]
+        fst dword ptr [esp + 0x8c]
+        fstp dword ptr [esp + 0xa8]
+        fstp dword ptr [esp + 0xc4]
+        mov edx, dword ptr [esi + 0x50]
+        push edx
+        call dword ptr [edi + 0xec]
+        fld dword ptr [esp + 0x2c]
+        fmul dword ptr ds:[0x55c360]
+        lea eax, [esp + 0x54]
+        mov dword ptr [esp + 0x44], 0xff00ff00
+        push eax
+        fst dword ptr [esp + 0x4c]
+        fstp dword ptr [esp + 0x2c]
+        fld dword ptr [esp + 0x30]
+        fmul dword ptr ds:[0x55c33c]
+        mov ebx, dword ptr [esp + 0x2c]
+        push ebx
+        push ebx
+        fst dword ptr [esp + 0xe4]
+        fstp dword ptr [esp + 0x4c]
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        fld dword ptr [esp + 0x4c]
+        fadd dword ptr [esp + 0x34]
+        lea ecx, [esp + 0x3c]
+        push ecx
+        push ebx
+        fstp dword ptr [esp + 0x64]
+        mov edx, dword ptr [esp + 0x64]
+        push edx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea eax, [esp + 0x5c]
+        push 0x0
+        lea ecx, [esp + 0x4c]
+        push eax
+        mov eax, dword ptr [esi + 0x50]
+        lea edx, [esp + 0x74]
+        push ecx
+        push edx
+        push eax
+        call dword ptr [edi + 0xe8]
+        mov edx, dword ptr [esp + 0x7c]
+        add esp, 0x44
+        lea ecx, [esp + 0x18]
+        push ecx
+        push edx
+        push ebx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea eax, [esp + 0x38]
+        push 0x0
+        lea ecx, [esp + 0x28]
+        push eax
+        mov eax, dword ptr [esi + 0x50]
+        lea edx, [esp + 0x50]
+        push ecx
+        push edx
+        push eax
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [esp + 0x68]
+        fsub dword ptr [esp + 0x30]
+        lea ecx, [esp + 0x5c]
+        push ecx
+        push ebx
+        fst dword ptr [esp + 0xec]
+        fstp dword ptr [esp + 0x4c]
+        mov edx, dword ptr [esp + 0x4c]
+        push edx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        fld dword ptr [esp + 0x50]
+        fsub dword ptr [esp + 0x54]
+        add esp, 0x2c
+        lea eax, [esp + 0x18]
+        push eax
+        push ebx
+        push ecx
+        fstp dword ptr [esp]
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea ecx, [esp + 0x38]
+        push 0x0
+        lea edx, [esp + 0x28]
+        push ecx
+        mov ecx, dword ptr [esi + 0x50]
+        lea eax, [esp + 0x50]
+        push edx
+        push eax
+        push ecx
+        call dword ptr [edi + 0xe8]
+        mov eax, dword ptr [esp + 0x58]
+        mov ecx, dword ptr [esp + 0x44]
+        lea edx, [esp + 0x38]
+        push edx
+        push eax
+        push ecx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea edx, [esp + 0x58]
+        push 0x0
+        lea eax, [esp + 0x48]
+        push edx
+        mov edx, dword ptr [esi + 0x50]
+        lea ecx, [esp + 0x70]
+        push eax
+        push ecx
+        push edx
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [esp + 0x54]
+        fsub dword ptr [esp + 0x50]
+        add esp, 0x40
+        lea eax, [esp + 0x3c]
+        push eax
+        fst dword ptr [esp + 0xcc]
+        fstp dword ptr [esp + 0x14]
+        mov ecx, dword ptr [esp + 0x14]
+        push ecx
+        push ebx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        mov eax, dword ptr [esp + 0x1c]
+        mov ecx, dword ptr [esp + 0x44]
+        lea edx, [esp + 0x24]
+        push edx
+        push eax
+        push ecx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea edx, [esp + 0x44]
+        push 0x0
+        lea eax, [esp + 0x34]
+        push edx
+        mov edx, dword ptr [esi + 0x50]
+        lea ecx, [esp + 0x5c]
+        push eax
+        push ecx
+        push edx
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [esp + 0x3c]
+        fsub dword ptr [esp + 0x54]
+        add esp, 0x2c
+        lea eax, [esp + 0x18]
+        push eax
+        push ecx
+        fstp dword ptr [esp]
+        push ebx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea ecx, [esp + 0x38]
+        push 0x0
+        lea edx, [esp + 0x28]
+        push ecx
+        push edx
+        mov ecx, dword ptr [esi + 0x50]
+        lea eax, [esp + 0x54]
+        push eax
+        push ecx
+        call dword ptr [edi + 0xe8]
+        mov eax, dword ptr [esp + 0xe8]
+        mov edx, dword ptr [esp + 0xe4]
+        lea ecx, [esp + 0x5c]
+        mov ebx, eax
+        push ecx
+        push ebx
+        push edx
+        mov dword ptr [esp + 0x50], edx
+        mov dword ptr [esp + 0x3c], eax
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        fld dword ptr [esp + 0x50]
+        fsub dword ptr [esp + 0x54]
+        add esp, 0x2c
+        lea eax, [esp + 0x18]
+        push eax
+        push ebx
+        push ecx
+        fstp dword ptr [esp]
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea ecx, [esp + 0x38]
+        push 0x0
+        lea edx, [esp + 0x28]
+        push ecx
+        mov ecx, dword ptr [esi + 0x50]
+        lea eax, [esp + 0x50]
+        push edx
+        push eax
+        push ecx
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [esp + 0x30]
+        fsub dword ptr [esp + 0x48]
+        mov eax, dword ptr [esp + 0x44]
+        add esp, 0x20
+        lea edx, [esp + 0x18]
+        push edx
+        push ecx
+        fstp dword ptr [esp]
+        push eax
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea ecx, [esp + 0x38]
+        push 0x0
+        lea edx, [esp + 0x28]
+        push ecx
+        mov ecx, dword ptr [esi + 0x50]
+        lea eax, [esp + 0x50]
+        push edx
+        push eax
+        push ecx
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [esp + 0x34]
+        fmul dword ptr ds:[0x55c308]
+        mov eax, dword ptr [esp + 0x6c]
+        mov edx, dword ptr [esp + 0x50]
+        mov dword ptr [esp + 0x44], eax
+        add esp, 0x20
+        lea ecx, [esp + 0x3c]
+        mov dword ptr [esp + 0x28], edx
+        fstp dword ptr [esp + 0x10]
+        fld dword ptr [esp + 0x24]
+        mov ebx, dword ptr [esp + 0x10]
+        push ecx
+        fsub dword ptr [esp + 0x2c]
+        push ebx
+        push ecx
+        fstp dword ptr [esp]
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        fld dword ptr [esp + 0x30]
+        fadd dword ptr [esp + 0x34]
+        add esp, 0xc
+        lea edx, [esp + 0x18]
+        push edx
+        push ebx
+        push ecx
+        fstp dword ptr [esp]
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        push 0x0
+        lea eax, [esp + 0x3c]
+        lea ecx, [esp + 0x28]
+        push eax
+        mov eax, dword ptr [esi + 0x50]
+        lea edx, [esp + 0x50]
+        push ecx
+        push edx
+        push eax
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [esp + 0x30]
+        fsub dword ptr [esp + 0x48]
+        mov ebx, dword ptr [esp + 0x44]
+        add esp, 0x20
+        lea ecx, [esp + 0x3c]
+        push ecx
+        push ecx
+        fstp dword ptr [esp]
+        push ebx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        fld dword ptr [esp + 0x1c]
+        fadd dword ptr [esp + 0x34]
+        add esp, 0xc
+        lea edx, [esp + 0x18]
+        push edx
+        push ecx
+        fstp dword ptr [esp]
+        push ebx
+        mov eax, 0x481330  // screen_ray_dir_481330
+        call eax
+        lea eax, [esp + 0x38]
+        push 0x0
+        lea ecx, [esp + 0x28]
+        push eax
+        mov eax, dword ptr [esi + 0x50]
+        lea edx, [esp + 0x50]
+        push ecx
+        push edx
+        push eax
+        call dword ptr [edi + 0xe8]
+        fld dword ptr [ebp + 0x18]
+        add esp, 0x18
+        lea ecx, [esp + 0xd4]
+        fstp qword ptr [esp]
+        fld dword ptr [ebp + 0x14]
+        fadd dword ptr [ebp + 0x10]
+        sub esp, 0x8
+        sub esp, 0x8
+        fstp qword ptr [esp + 0x8]
+        fld dword ptr [ebp + 0x10]
+        fstp qword ptr [esp]
+        push 0x561390
+        push ecx
+        mov eax, 0x54d687  // crt_sprintf
+        call eax
+        fld dword ptr [esp + 0x68]
+        fmul dword ptr ds:[0x55c3f4]
+        add esp, 0x20
+        lea eax, [esp + 0xcc]
+        fadd dword ptr ds:[0x55c30c]
+        push 0xff00ff00
+        push 0x3f800000
+        fstp dword ptr [esp + 0x54]
+        fld dword ptr [esp + 0x1c]
+        fmul dword ptr ds:[0x55c330]
+        mov esi, dword ptr [esp + 0x54]
+        fadd dword ptr ds:[0x55c30c]
+        fstp dword ptr [esp + 0x1c]
+        mov edx, dword ptr [esp + 0x1c]
+        push edx
+        push esi
+        push eax
+        mov eax, 0x402da0  // global_5b1910_get
+        call eax
+        mov edi, dword ptr [esp + 0x120]
+        push eax
+        mov ecx, dword ptr [edi + 0x8]
+        mov edx, dword ptr [ecx + 0x10]
+        push edx
+        mov eax, 0x5386a0  // string_draw_5386a0
+        call eax
+        mov ebp, dword ptr [ebp + 0x4]
+        add esp, 0x14
+        fld dword ptr [ebp + 0x20]
+        fstp qword ptr [esp]
+        fld dword ptr [ebp + 0x1c]
+        sub esp, 0x8
+        lea eax, [esp + 0xdc]
+        fstp qword ptr [esp]
+        fld dword ptr [ebp + 0x18]
+        sub esp, 0x8
+        fstp qword ptr [esp]
+        push 0x561390
+        push eax
+        mov eax, 0x54d687  // crt_sprintf
+        call eax
+        fld dword ptr [esp + 0x34]
+        fadd dword ptr ds:[0x55c3f0]
+        add esp, 0x20
+        push 0xff00ff00
+        push 0x3f800000
+        push ecx
+        lea ecx, [esp + 0xd8]
+        fstp dword ptr [esp]
+        push esi
+        push ecx
+        mov eax, 0x402da0  // global_5b1910_get
+        call eax
+        mov edx, dword ptr [edi + 0x8]
+        push eax
+        mov eax, dword ptr [edx + 0x10]
+        push eax
+        mov eax, 0x5386a0  // string_draw_5386a0
+        call eax
+        fld dword ptr [esp + 0xdc]
+        fadd dword ptr ds:[0x55c30c]
+        lea ecx, [esp + 0xe8]
+        push 0x561388
+        push ecx
+        fstp dword ptr [esp + 0x38]
+        mov eax, 0x54d687  // crt_sprintf
+        call eax
+        mov edx, dword ptr [esp + 0x38]
+        add esp, 0x24
+        lea eax, [esp + 0xcc]
+        push 0xff00ff00
+        push 0x3f800000
+        push edx
+        push esi
+        push eax
+        mov eax, 0x402da0  // global_5b1910_get
+        call eax
+        mov ecx, dword ptr [edi + 0x8]
+        push eax
+        mov edx, dword ptr [ecx + 0x10]
+        push edx
+        mov eax, 0x5386a0  // string_draw_5386a0
+        call eax
+        lea eax, [esp + 0xe8]
+        push 0x561368
+        push eax
+        mov eax, 0x54d687  // crt_sprintf
+        call eax
+        fld dword ptr [esp + 0x38]
+        fadd dword ptr ds:[0x55c3f0]
+        add esp, 0x24
+        push 0xff00ff00
+        push 0x3f800000
+        push ecx
+        lea ecx, [esp + 0xd8]
+        fstp dword ptr [esp]
+        push esi
+        push ecx
+        mov eax, 0x402da0  // global_5b1910_get
+        call eax
+        mov edx, dword ptr [edi + 0x8]
+        push eax
+        mov eax, dword ptr [edx + 0x10]
+        push eax
+        mov eax, 0x5386a0  // string_draw_5386a0
+        call eax
+        add esp, 0x1c
+        pop edi
+        pop esi
+        pop ebp
+        pop ebx
+        add esp, 0xf8
+        ret
+    }
+}
+RE_HOOK(0x41eed0, snooper_hud_draw_41eed0, "81 ec f8 00 00 00");

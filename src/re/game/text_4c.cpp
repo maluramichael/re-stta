@@ -2876,7 +2876,6 @@ int __cdecl props_reset_by_variant_4cec70(uint8_t* p) {
 RE_HOOK(0x4cec70, props_reset_by_variant_4cec70, "81 ec 00 01 00 00 56");
 
 namespace {
-auto* const fn_4c6c40 = re::orig<int __cdecl(int, void*, uint32_t)>(0x4c6c40);
 auto* const list_entry_clear_flag20_4f9c90 = re::orig<int __cdecl(int)>(0x4f9c90);
 auto* const height_raise_z_4fc030 = re::orig<void __cdecl(float*)>(0x4fc030);
 const float& g_float_55c380 = re::global<const float>(0x55c380);
@@ -2885,6 +2884,7 @@ const float& g_float_55c4e4 = re::global<const float>(0x55c4e4);
 const float& g_float_55c550 = re::global<const float>(0x55c550);
 const float& g_float_55c564 = re::global<const float>(0x55c564);
 }  // namespace
+int __cdecl fn_4c6c40(int, void*, uint32_t);  // Nachbau unten (Welle 19)
 
 // C2M4: Missionsablauf nach Zustand +0xd0 (0: Start 0x4c6bd0; 1 bis 7 und 9: Ereignisse über 0x4c6c40 nach Flags in *p,
 // Zeit +0xc4, Nähe 0x4f1610/0x4caa00, Farmen +0x15c (Bit 0 je 0xac Byte), Zeit +0xc8 und Truppenzählung; 8: Zustand 9).
@@ -3571,3 +3571,637 @@ __declspec(naked) void __cdecl mission_setup_computer_bishop_4c2160(void* /*miss
     }
 }
 RE_HOOK(0x4c2160, mission_setup_computer_bishop_4c2160, "83 ec 60 53 55 56 33 f6 57");
+
+// ---- Welle 19, Paket 2: große Funktionen als naked asm 1:1 ----
+namespace {
+auto* const sound_stream_close_then_play_field_74_4f2330 = re::orig<int __cdecl()>(0x4f2330);
+auto* const handles_notify_5b8374_4f1880 = re::orig<unsigned __cdecl(int, int, int)>(0x4f1880);
+auto* const table_entry_flag4_set_4f2d00 = re::orig<int __cdecl(int)>(0x4f2d00);
+auto* const missioncont_unlock_rzone_4f3180 = re::orig<int __cdecl(int)>(0x4f3180);
+auto* const global_5b7e88_get = re::orig<void* __cdecl()>(0x4effd0);
+}  // namespace
+
+// C2M4: Ereignis ev (Bitmaske) für die Mission p ausführen: Meldung über bt_log, Bit ev in *p setzen, je Ereignis Dialog/Sound,
+// Einheiten, Kamerateam und Farmen (0x4c7800, 0x4ca2d0, 0x4c7af0, 0x4c9d90 ...), in den meisten Zweigen danach p+0xc4 = 0.
+// Rückgabe: EAX wie im Original (Ergebnis des letzten Aufrufs).
+// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// FUNCTION: STTA 0x4c6c40
+__declspec(naked) int __cdecl fn_4c6c40(int /*a*/, void* /*p*/, uint32_t /*ev*/) {
+    __asm {
+        mov eax, dword ptr [esp + 0xc]
+        push ebp
+        push esi
+        cmp eax, 0x100000
+        push edi
+        ja L_4c70a8
+        jz L_4c706f
+        cmp eax, 0x400
+        ja L_4c6ed6
+        jz L_4c6eba
+        cmp eax, 0x80
+        ja L_4c6d89
+        jz L_4c6d2e
+        cmp eax, 0x4
+        jz L_4c6cf7
+        cmp eax, 0x8
+        jz L_4c6cc2
+        cmp eax, 0x40
+        jnz L_4c7415
+        push 0x573364
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        push 0x0
+        push 0x0
+        mov eax, dword ptr [esi]
+        or al, 0x40
+        mov dword ptr [esi], eax
+        mov eax, dword ptr [esi + 0x14]
+        push eax
+        call dword ptr [table_instance_new_1f_51ba50]
+        add esp, 0x10
+        mov dword ptr [esi + 0x2c], eax
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6cc2:
+        push 0x573348
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov ecx, dword ptr [esp + 0x14]
+        push 0x572308
+        push esi
+        mov eax, dword ptr [esi]
+        push ecx
+        or al, 0x8
+        mov dword ptr [esi], eax
+        call sample_stop_send_1713_4c7800
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6cf7:
+        push 0x573330
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        push 0x573314
+        or dword ptr [esi], 0x4
+        call dword ptr [bt_log]
+        call dword ptr [sound_stream_close_then_play_field_74_4f2330]
+        push esi
+        call c2m4_spawn_warriors_4ca2d0
+        add esp, 0xc
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6d2e:
+        push 0x5732f8
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov ebp, dword ptr [esi]
+        mov edx, dword ptr [esi + 0xdc]
+        or ebp, 0x80
+        push edx
+        mov dword ptr [esi], ebp
+        call dword ptr [list_clear_flag1_5b7edc_494ad0]
+        mov eax, dword ptr [esp + 0x18]
+        push 0x572320
+        push esi
+        push eax
+        call sample_stop_send_1713_4c7800
+        push 0x1
+        push esi
+        call c2m4_set_camera_crew_ability_4c7af0
+        push esi
+        call c2m4_camera_crew_strike_4c9d90
+        push 0x0
+        push esi
+        call c2m4_camera_crew_protection_4c7bb0
+        add esp, 0x28
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6d89:
+        cmp eax, 0x100
+        jz L_4c6e43
+        cmp eax, 0x200
+        jnz L_4c7415
+        push 0x5732d0
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov edi, dword ptr [esi]
+        mov ecx, dword ptr [esi + 0x148]
+        or edi, 0x200
+        push ecx
+        mov dword ptr [esi], edi
+        call dword ptr [send_11a_49ad60]
+        mov edi, eax
+        add esp, 0x8
+        test edi, edi
+        jz L_4c6e07
+        mov edx, dword ptr [edi + 0xcc]
+        push 0x2
+        push 0x0
+        push 0x272
+        push edx
+        call dword ptr [input_dispatch]
+        lea eax, dword ptr [edi + 0x20]
+        push eax
+        push 0x192
+        call dword ptr [sound_play_slot_plain_4f4870]
+        mov eax, dword ptr [edi + 0x18]
+        add esp, 0x18
+        or eax, 0x600000
+        mov dword ptr [edi + 0x18], eax
+        mov dword ptr [esi + 0x148], 0x0
+    L_4c6e07:
+        mov eax, dword ptr [esi + 0x624]
+        test eax, eax
+        jz L_4c6e27
+        push 0x0
+        push eax
+        push 0x1c14
+        call dword ptr [global_5b7ee4_get]
+        push eax
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+    L_4c6e27:
+        mov ecx, dword ptr [esp + 0x10]
+        push esi
+        push ecx
+        call c2m4_start_hydro_water_sound_4c9a90
+        add esp, 0x8
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6e43:
+        push 0x5732a8
+        call dword ptr [bt_log]
+        mov edi, dword ptr [esp + 0x18]
+        mov edx, dword ptr [edi + 0x148]
+        push edx
+        call dword ptr [send_11a_49ad60]
+        mov esi, eax
+        add esp, 0x8
+        test esi, esi
+        jz L_4c6e91
+        mov eax, dword ptr [esi + 0xcc]
+        push 0x1
+        push 0x0
+        push 0x272
+        push eax
+        call dword ptr [input_dispatch]
+        mov ecx, dword ptr [esi + 0x18]
+        add esp, 0x10
+        and ecx, 0xff9fffff
+        mov dword ptr [esi + 0x18], ecx
+        mov eax, dword ptr [edi]
+        or ah, 0x1
+        mov dword ptr [edi], eax
+    L_4c6e91:
+        mov ecx, dword ptr [edi + 0xe0]
+        push ecx
+        call dword ptr [list_clear_flag1_5b7edc_494ad0]
+        mov edx, dword ptr [edi + 0x104]
+        push edx
+        call dword ptr [list_entry_clear_flag20_4f9c90]
+        add esp, 0x8
+        mov dword ptr [edi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6eba:
+        push 0x573284
+        call dword ptr [bt_log]
+        mov eax, dword ptr [esp + 0x18]
+        add esp, 0x4
+        mov ecx, dword ptr [eax]
+        pop edi
+        or ch, 0x4
+        pop esi
+        mov dword ptr [eax], ecx
+        pop ebp
+        ret
+    L_4c6ed6:
+        cmp eax, 0x4000
+        ja L_4c6fc7
+        jz L_4c6f76
+        cmp eax, 0x1000
+        jz L_4c6f40
+        cmp eax, 0x2000
+        jnz L_4c7415
+        push 0x573268
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov eax, dword ptr [esp + 0x14]
+        push 0x572350
+        push esi
+        mov ebp, dword ptr [esi]
+        push eax
+        or ebp, 0x2000
+        mov dword ptr [esi], ebp
+        call sample_stop_send_1713_4c7800
+        push 0x41200000
+        push 0x0
+        push 0x1
+        call dword ptr [handles_notify_5b8374_4f1880]
+        add esp, 0x1c
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6f40:
+        push 0x57324c
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov ecx, dword ptr [esp + 0x14]
+        push 0x572338
+        push esi
+        mov eax, dword ptr [esi]
+        push ecx
+        or ah, 0x10
+        mov dword ptr [esi], eax
+        call sample_stop_send_1713_4c7800
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6f76:
+        push 0x573230
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov edx, dword ptr [esp + 0x14]
+        push 0x572368
+        push esi
+        mov ebp, dword ptr [esi]
+        push edx
+        or ebp, 0x4000
+        mov dword ptr [esi], ebp
+        call sample_stop_send_1713_4c7800
+        mov eax, dword ptr [esi + 0xe4]
+        push eax
+        call dword ptr [list_clear_flag1_5b7edc_494ad0]
+        mov ecx, dword ptr [esi + 0x108]
+        push ecx
+        call dword ptr [list_entry_clear_flag20_4f9c90]
+        add esp, 0x18
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c6fc7:
+        cmp eax, 0x8000
+        jz L_4c7020
+        cmp eax, 0x80000
+        jnz L_4c7415
+        push 0x573214
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov edx, dword ptr [esp + 0x14]
+        push 0x572380
+        push esi
+        mov edi, dword ptr [esi]
+        push edx
+        or edi, 0x80000
+        mov dword ptr [esi], edi
+        call sample_stop_send_1713_4c7800
+        push 0x41200000
+        push 0x0
+        push 0x2
+        call dword ptr [handles_notify_5b8374_4f1880]
+        add esp, 0x1c
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c7020:
+        push 0x5731e8
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov ebp, dword ptr [esi]
+        mov eax, dword ptr [esi + 0x120]
+        or ebp, 0x8000
+        push eax
+        mov dword ptr [esi], ebp
+        call dword ptr [send_11a_49ad60]
+        add esp, 0x8
+        test eax, eax
+        jz L_4c740b
+        mov ecx, dword ptr [esi + 0x18]
+        push 0x0
+        push eax
+        push ecx
+        call dword ptr [table_instance_new_1f_51ba50]
+        add esp, 0xc
+        mov dword ptr [esi + 0x30], eax
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c706f:
+        push 0x5731cc
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov edx, dword ptr [esp + 0x14]
+        push 0x572398
+        push esi
+        mov ebp, dword ptr [esi]
+        push edx
+        or ebp, 0x100000
+        mov dword ptr [esi], ebp
+        call sample_stop_send_1713_4c7800
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c70a8:
+        cmp eax, 0x4000000
+        ja L_4c72c9
+        jz L_4c725a
+        cmp eax, 0x800000
+        ja L_4c71dc
+        jz L_4c7193
+        cmp eax, 0x200000
+        jz L_4c7115
+        cmp eax, 0x400000
+        jnz L_4c7415
+        push 0x5731b0
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov eax, dword ptr [esp + 0x14]
+        push 0x5723f0
+        push esi
+        mov ebp, dword ptr [esi]
+        push eax
+        or ebp, 0x400000
+        mov dword ptr [esi], ebp
+        call sample_stop_send_1713_4c7800
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c7115:
+        push 0x573188
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        push 0x2
+        push 0x1
+        push esi
+        mov eax, dword ptr [esi]
+        mov ebp, dword ptr [esi + 0x2b4]
+        or eax, 0x200000
+        or ebp, 0x1
+        mov dword ptr [esi], eax
+        mov dword ptr [esi + 0x2b4], ebp
+        mov dword ptr [esi + 0x2cc], 0x0
+        call c2m4_settlers_for_farm_protection_4c7c50
+        mov edi, dword ptr [esp + 0x20]
+        push 0x2
+        push 0x2
+        push esi
+        push edi
+        call c2m4_farm_event_4c83f0
+        push 0x2
+        push 0x20
+        push esi
+        push edi
+        call c2m4_farm_event_4c83f0
+        mov edi, dword ptr [esi + 0x154]
+        mov ecx, dword ptr [esi + 0xf0]
+        inc edi
+        push ecx
+        mov dword ptr [esi + 0x154], edi
+        call dword ptr [list_set_flag1_5b7edc_494a90]
+        add esp, 0x34
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c7193:
+        push 0x57316c
+        call dword ptr [bt_log]
+        mov edi, dword ptr [esp + 0x18]
+        add esp, 0x4
+        mov eax, dword ptr [edi]
+        lea ebp, dword ptr [edi + 0x190]
+        or eax, 0x800000
+        xor esi, esi
+        mov dword ptr [edi], eax
+    L_4c71b5:
+        cmp dword ptr [ebp], 0x0
+        jbe L_4c71cc
+        mov edx, dword ptr [esp + 0x10]
+        push 0x1
+        push esi
+        push edi
+        push edx
+        call fn_4c7e50
+        add esp, 0x10
+    L_4c71cc:
+        inc esi
+        add ebp, 0xac
+        cmp esi, 0x6
+        jc L_4c71b5
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c71dc:
+        cmp eax, 0x1000000
+        jz L_4c7227
+        cmp eax, 0x2000000
+        jnz L_4c7415
+        push 0x573150
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov eax, dword ptr [esp + 0x14]
+        push 0x5723d8
+        push esi
+        mov ebp, dword ptr [esi]
+        push eax
+        or ebp, 0x2000000
+        mov dword ptr [esi], ebp
+        call sample_stop_send_1713_4c7800
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c7227:
+        push 0x57312c
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        push 0x41200000
+        push 0x0
+        push 0x3
+        or dword ptr [esi], 0x1000000
+        call dword ptr [handles_notify_5b8374_4f1880]
+        add esp, 0x10
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c725a:
+        push 0x57310c
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov edx, dword ptr [esp + 0x14]
+        push 0x1
+        push 0x0
+        mov ecx, dword ptr [esi + 0x610]
+        push 0x0
+        add ecx, 0xed
+        push ecx
+        push esi
+        push edx
+        call sound_start_at_node_4c7860
+        mov edx, dword ptr [esi + 0x610]
+        add esp, 0x1c
+        inc edx
+        mov dword ptr [esi + 0x11c], eax
+        mov ecx, edx
+        mov dword ptr [esi + 0x610], edx
+        cmp ecx, 0x3
+        jc L_4c72ad
+        mov dword ptr [esi + 0x610], 0x0
+    L_4c72ad:
+        push eax
+        push 0x5730e0
+        call dword ptr [bt_log]
+        add esp, 0x8
+        mov dword ptr [esi + 0xc8], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c72c9:
+        cmp eax, 0x20000000
+        ja L_4c7376
+        jz L_4c734b
+        cmp eax, 0x8000000
+        jz L_4c7316
+        cmp eax, 0x10000000
+        jnz L_4c7415
+        push 0x5730c0
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        push 0x0
+        push 0x0
+        mov eax, dword ptr [esi]
+        or eax, 0x10000000
+        mov dword ptr [esi], eax
+        mov eax, dword ptr [esi + 0x1c]
+        push eax
+        call dword ptr [table_instance_new_1f_51ba50]
+        add esp, 0x10
+        mov dword ptr [esi + 0x34], eax
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c7316:
+        push 0x5730a0
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        mov edi, dword ptr [esi]
+        mov ecx, dword ptr [esi + 0x628]
+        or edi, 0x8000000
+        push ecx
+        mov dword ptr [esi], edi
+        call dword ptr [table_entry_flag4_set_4f2d00]
+        add esp, 0x8
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c734b:
+        push 0x573080
+        call dword ptr [bt_log]
+        mov eax, dword ptr [esp + 0x18]
+        mov edx, dword ptr [eax]
+        or edx, 0x20000000
+        mov dword ptr [eax], edx
+        mov edx, dword ptr [eax + 0x628]
+        push edx
+        call dword ptr [missioncont_unlock_rzone_4f3180]
+        add esp, 0x8
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c7376:
+        cmp eax, 0x40000000
+        jz L_4c73d1
+        cmp eax, 0x80000000
+        jnz L_4c7415
+        push 0x573064
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        add esp, 0x4
+        mov eax, dword ptr [esi]
+        push 0x5
+        or eax, 0x80000000
+        push 0x1
+        push 0x924
+        mov dword ptr [esi], eax
+        call dword ptr [global_5b7e88_get]
+        push eax
+        call dword ptr [input_dispatch]
+        add esp, 0x10
+        mov dword ptr [esi + 0xd0], 0xa
+        mov dword ptr [esi + 0xc4], 0x0
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    L_4c73d1:
+        push 0x573048
+        call dword ptr [bt_log]
+        mov esi, dword ptr [esp + 0x18]
+        push 0x0
+        push 0x0
+        mov ecx, dword ptr [esi]
+        mov eax, dword ptr [esi + 0x20]
+        or ecx, 0x40000000
+        push eax
+        mov dword ptr [esi], ecx
+        call dword ptr [table_instance_new_1f_51ba50]
+        push 0x57302c
+        mov dword ptr [esi + 0x38], eax
+        call dword ptr [bt_log]
+        add esp, 0x14
+        call dword ptr [sound_stream_close_then_play_8_4f2350]
+    L_4c740b:
+        mov dword ptr [esi + 0xc4], 0x0
+    L_4c7415:
+        pop edi
+        pop esi
+        pop ebp
+        ret
+    }
+}
+RE_HOOK(0x4c6c40, fn_4c6c40, "8b 44 24 0c 55 56");

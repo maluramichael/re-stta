@@ -396,7 +396,6 @@ char* __cdecl crt_getcwd_54eeb8(char* buf, int size);
 
 namespace {
 auto* const crt_strlen_550920 = re::orig<size_t __cdecl(const char*)>(0x550920);
-auto* const crt_input_54fe69 = re::orig<int __cdecl(void*, const char*, va_list)>(0x54fe69);   // scanf-Kern
 auto* const crt_spawn_ext_550a6c =
     re::orig<int __cdecl(const char*, const char* const*, const char* const*)>(0x550a6c);
 auto* const crt_localtime_55118a = re::orig<int* __cdecl(const int*)>(0x55118a);
@@ -451,6 +450,7 @@ using CmpFn = int(__cdecl*)(const void*, const void*);
 }  // namespace
 
 int __cdecl crt_output_54f65f(void* stream, const char* fmt, va_list ap);  // printf-Kern, Nachbau am Dateiende
+int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap);   // scanf-Kern, Nachbau am Dateiende
 
 // Pfad aus Laufwerk, Verzeichnis, Name und Endung zusammensetzen (Trenner und Punkt nur bei Bedarf)
 // FUNCTION: STTA 0x54d460
@@ -1579,3 +1579,507 @@ int __cdecl crt_output_54f65f(void* stream, const char* fmt, va_list ap) {
     return count;
 }
 RE_HOOK(0x54f65f, crt_output_54f65f, "55 8b ec 81 ec 48 02 00 00 53 56 57");
+
+// ---- Welle 19: Einlesekern hinter fscanf und sscanf (0x54fe69) ----
+
+namespace {
+auto* const crt_getc_5508c5 = re::orig<int __cdecl(void*)>(0x5508c5);
+auto* const crt_ungetc_if_5508df = re::orig<int __cdecl(int, void*)>(0x5508df);
+auto* const crt_skip_space_5508f6 = re::orig<int __cdecl(int*, void*)>(0x5508f6);
+auto* const crt_isspace_556408 = re::orig<int __cdecl(int)>(0x556408);
+auto* const crt_hexdigit_55088e = re::orig<int __cdecl(int)>(0x55088e);
+auto* const crt_mbtowc_5562e5 = re::orig<int __cdecl(uint16_t*, const uint8_t*, uint32_t)>(0x5562e5);
+auto* const crt_memset_5563b0 = re::orig<void* __cdecl(void*, int, size_t)>(0x5563b0);
+
+char& g_decimal_point_5ad9f0 = re::global<char>(0x5ad9f0);
+// Feste Zeichenmengen im Format von %[...] (zur Laufzeit gelesen): " \t-\r]" für %s, "]" (leer) für %c,
+// beide umgekehrt ausgewertet
+uint8_t* const g_scanset_space_5ada18 = &re::global<uint8_t>(0x5ada18);
+uint8_t* const g_scanset_empty_5ada20 = &re::global<uint8_t>(0x5ada20);
+// Gleitkomma-Zuweisung (Größe - 1, Ziel, Text), beim Start von 0x54d7bc gesetzt, darum bei jedem Aufruf frisch gelesen
+using FpAssignFn = void(__cdecl*)(int size, void* dest, char* text);
+FpAssignFn& g_fp_assign_5ada48 = re::global<FpAssignFn>(0x5ada48);
+}  // namespace
+
+// Leerraum im Format überspringt Leerraum der Eingabe, Literale müssen passen (Doppelbyte-Zeichen paarweise),
+// '%' mit Modifikatoren * Breite N F I64 L h l w, Umwandlungen c s [ e f g d i o u x p n (Groß-/Kleinschreibung
+// gleich, 'S'/'C' breit). Rückgabe: Anzahl Zuweisungen, -1 bei Eingabeende ohne Zuweisung und ohne Treffer.
+// Wie im Original bleiben Ziel, 64-Bit-Wert und letztes Zeichen über die Umwandlungen hinweg stehen (%I64n speichert
+// den 64-Bit-Wert, nicht den Zähler). Breite: Vorzeichen und Ziffern zählen bei Ganzzahlen mit Vorab-Dekrement, sonst
+// mit Nach-Dekrement, genau wie in der Disassembly.
+// FUNCTION: STTA 0x54fe69
+int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap) {
+    uint8_t* args = reinterpret_cast<uint8_t*>(ap);            // [ebp+0x10]
+    uint8_t* saved_args = args;                                // [ebp-0x44]
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(fmt);  // ESI bzw. [ebp+0xc]
+    const uint8_t* set = nullptr;                              // EDI beim Zerlegen der Zeichenmenge
+    char fbuf[0x160] = {};                                     // [ebp-0x1c4], Text der Gleitkommazahl
+    uint8_t bitmap[0x20] = {};                                 // [ebp-0x64]
+    uint8_t mb[4] = {};      // [ebp-0x38], mb[3] = [ebp-0x35] (bleibt 0, Startwert der Zeichenmenge)
+    uint16_t wc = 0;         // [ebp-0x3e]
+    int nread = 0;           // [ebp-0x4], gelesene Zeichen
+    int assigned = 0;        // [ebp-0x34]
+    uint8_t matched = 0;     // [ebp-0x15]
+    int cur = 0;             // [ebp-0x14], im Original vor dem ersten Lesen nicht gesetzt
+    void* dest = nullptr;    // [ebp-0x2c], im Original anfangs nicht gesetzt
+    uint64_t v64 = 0;        // [ebp-0x28], nur bei I64 auf 0 gesetzt
+    uint8_t reverse = 0;     // [ebp-0x18], 0 oder 0xff
+    uint8_t negative = 0;    // [ebp-0x17]
+    uint8_t suppress = 0;    // [ebp-0xe]
+    uint8_t done = 0;        // [ebp-0xf]
+    uint8_t wide = 0;        // [ebp-0x16]
+    int8_t wchar_mod = 0;    // [ebp-0x5]
+    int8_t size = 1;         // [ebp-0xd]
+    int digits = 0;          // [ebp-0x1c]
+    int width_given = 0;     // [ebp-0x20]
+    int width = 0;           // [ebp-0xc]
+    int i64 = 0;             // [ebp-0x30]
+    uint32_t ival = 0;       // EDI
+    int conv = 0;            // ESI bzw. [ebp-0x3c]
+    int c = 0;               // EBX
+    int c2 = 0;
+    int f = 0;
+    uint8_t prev = 0;        // DL beim Zerlegen der Zeichenmenge
+    uint8_t lo = 0;
+    uint8_t hi = 0;
+    unsigned k = 0;
+    char* q = nullptr;       // ESI beim Gleitkommatext
+    uint8_t* out = nullptr;  // ESI beim Schreiben der Zeichenkette
+    uintptr_t start = 0;     // [ebp-0x30] beim Schreiben der Zeichenkette
+    bool fetch = false;
+
+    if (*p == 0) goto finish;
+    for (;;) {
+        if (ctype_test(*p, 8) != 0) {
+            --nread;
+            crt_ungetc_if_5508df(crt_skip_space_5508f6(&nread, stream), stream);
+            while (crt_isspace_556408(*++p) != 0) {
+            }
+        }
+        if (*p != '%') {
+            // Literal: muss genau passen, bei Führungsbyte auch das Folgebyte
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            f = *p++;
+            cur = c;
+            if (f != c) {
+                --nread;
+                crt_ungetc_if_5508df(c, stream);
+                goto finish;
+            }
+            if (g_lead_table_5ad7e0[(c & 0xff) * 2 + 1] & 0x80) {
+                ++nread;
+                c2 = crt_getc_5508c5(stream);
+                f = *p++;
+                if (f != c2) {
+                    --nread;
+                    crt_ungetc_if_5508df(c2, stream);
+                    --nread;
+                    crt_ungetc_if_5508df(c, stream);
+                    goto finish;
+                }
+                --nread;  // wie im Original: das Folgebyte zählt nicht
+            }
+            goto next;
+        }
+
+        // '%': Modifikatoren
+        reverse = 0;
+        negative = 0;
+        suppress = 0;
+        done = 0;
+        wide = 0;
+        ival = 0;
+        wchar_mod = 0;
+        digits = 0;
+        width_given = 0;
+        width = 0;
+        size = 1;
+        i64 = 0;
+        for (;;) {
+            c = *++p;
+            if (ctype_test(c, 4) != 0) {
+                ++width_given;
+                width = static_cast<int>(static_cast<uint32_t>(width) * 10u + static_cast<uint32_t>(c) - 0x30u);
+            } else if (c == 'N' || c == 'F') {
+            } else if (c == '*') {
+                ++suppress;
+            } else if (c == 'I') {
+                if (p[1] == '6' && p[2] == '4') {
+                    ++i64;
+                    v64 = 0;
+                    p += 2;
+                } else {
+                    ++done;
+                }
+            } else if (c == 'L') {
+                ++size;
+            } else if (c == 'h') {
+                --size;
+                --wchar_mod;
+            } else if (c == 'l') {
+                ++size;
+                ++wchar_mod;
+            } else if (c == 'w') {
+                ++wchar_mod;
+            } else {
+                ++done;
+            }
+            if (done != 0) break;
+        }
+        if (suppress == 0) {
+            saved_args = args;
+            args += 4;
+            dest = *reinterpret_cast<void**>(args - 4);
+        }
+        done = 0;
+        if (wchar_mod == 0) wchar_mod = (*p == 'S' || *p == 'C') ? 1 : -1;
+        conv = *p | 0x20;
+        if (conv != 'n') {
+            if (conv == 'c' || conv == '{') {
+                ++nread;
+                cur = crt_getc_5508c5(stream);
+            } else {
+                cur = crt_skip_space_5508f6(&nread, stream);
+            }
+        }
+        if (width_given != 0 && width == 0) goto unget_finish;
+
+        if (conv == 'o' || conv == 'd' || conv == 'u') goto conv_int;
+        if (conv == 'p') {
+            size = 1;
+            goto conv_int;
+        }
+        if (conv == 'x') goto conv_x;
+        if (conv == 'i') {
+            conv = 'd';
+            goto conv_x;
+        }
+        if (conv == 'c') {
+            if (width_given == 0) {
+                ++width;
+                width_given = 1;
+            }
+            if (wchar_mod > 0) wide = 1;
+            set = g_scanset_empty_5ada20;
+            reverse = 0xff;
+            goto parse_set;
+        }
+        if (conv == 's') {
+            if (wchar_mod > 0) wide = 1;
+            set = g_scanset_space_5ada18;
+            reverse = 0xff;
+            goto parse_set;
+        }
+        if (conv == '{') {
+            if (wchar_mod > 0) wide = 1;
+            set = ++p;
+            if (*set == '^') {
+                ++set;
+                reverse = 0xff;
+            }
+            goto parse_set;
+        }
+        if (conv == 'e' || conv == 'f' || conv == 'g') goto conv_fp;
+        if (conv == 'n') {
+            ival = static_cast<uint32_t>(nread);
+            if (suppress != 0) goto directive_done;
+            goto store;
+        }
+        // sonst (auch "%%"): Formatzeichen muss dem gelesenen Zeichen entsprechen, Argument zurückgeben
+        if (*p != cur) goto unget_finish;
+        --matched;
+        if (suppress == 0) args = saved_args;
+        goto directive_done;
+
+    parse_set:
+        crt_memset_5563b0(bitmap, 0, 0x20);
+        if (conv == '{' && *set == ']') {
+            prev = ']';
+            ++set;
+            bitmap[0xb] = 0x20;  // ']' gehört zur Menge
+        } else {
+            prev = mb[3];
+        }
+        for (;;) {
+            f = *set;
+            if (f == ']') break;
+            ++set;
+            if (f == '-' && prev != 0 && *set != ']') {
+                c2 = *set++;
+                if (prev < static_cast<uint8_t>(c2)) {
+                    lo = prev;
+                    hi = static_cast<uint8_t>(c2);
+                } else {
+                    lo = static_cast<uint8_t>(c2);
+                    hi = prev;
+                }
+                if (lo <= hi) {
+                    for (k = lo; k <= hi; ++k) bitmap[k >> 3] |= static_cast<uint8_t>(1u << (k & 7));
+                }
+                prev = 0;
+            } else {
+                bitmap[f >> 3] |= static_cast<uint8_t>(1u << (f & 7));
+                prev = static_cast<uint8_t>(f);
+            }
+        }
+        if (*set == 0) goto finish;  // nie erfüllt, set steht auf ']'
+        if (conv == '{') p = set;
+        out = static_cast<uint8_t*>(dest);
+        --nread;
+        start = reinterpret_cast<uintptr_t>(out);
+        crt_ungetc_if_5508df(cur, stream);
+        for (;;) {
+            if (width_given != 0 && width-- == 0) goto set_end;
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            cur = c;
+            if (c == -1) break;
+            if (((static_cast<int>(static_cast<int8_t>(bitmap[c >> 3])) ^ static_cast<int>(static_cast<int8_t>(reverse))) &
+                 (1 << (c & 7))) == 0) {
+                break;
+            }
+            if (suppress != 0) {
+                ++start;
+                continue;
+            }
+            if (wide != 0) {
+                mb[0] = static_cast<uint8_t>(c);
+                if (g_lead_table_5ad7e0[(c & 0xff) * 2 + 1] & 0x80) {
+                    ++nread;
+                    mb[1] = static_cast<uint8_t>(crt_getc_5508c5(stream));
+                }
+                crt_mbtowc_5562e5(&wc, mb, static_cast<uint32_t>(g_mb_cur_max_5ad9ec));
+                *reinterpret_cast<uint16_t*>(out) = wc;
+                out += 2;
+            } else {
+                *out++ = static_cast<uint8_t>(c);
+            }
+            dest = out;
+        }
+        --nread;
+        crt_ungetc_if_5508df(c, stream);
+    set_end:
+        if (start == reinterpret_cast<uintptr_t>(out)) goto finish;
+        if (suppress != 0) goto directive_done;
+        ++assigned;
+        if (conv == 'c') goto directive_done;
+        if (wide != 0) {
+            *static_cast<uint16_t*>(dest) = 0;
+        } else {
+            *static_cast<uint8_t*>(dest) = 0;
+        }
+        goto directive_done;
+
+    conv_fp:
+        // Text sammeln (Breite höchstens 0x15d), dann über den Zeiger 0x5ada48 umwandeln
+        c = cur;
+        q = fbuf;
+        if (c == '-') {
+            fbuf[0] = '-';
+            q = fbuf + 1;
+        }
+        if (c == '-' || c == '+') {
+            --width;
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            cur = c;
+        }
+        if (width_given == 0 || width > 0x15d) width = 0x15d;
+        while (ctype_test(c, 4) != 0 && width-- != 0) {
+            ++digits;
+            *q++ = static_cast<char>(c);
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            cur = c;
+        }
+        if (static_cast<uint8_t>(g_decimal_point_5ad9f0) == static_cast<uint8_t>(c) && width-- != 0) {
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            *q++ = g_decimal_point_5ad9f0;
+            cur = c;
+            while (ctype_test(c, 4) != 0 && width-- != 0) {
+                ++digits;
+                *q++ = static_cast<char>(c);
+                ++nread;
+                c = crt_getc_5508c5(stream);
+                cur = c;
+            }
+        }
+        if (digits != 0 && (c == 'e' || c == 'E') && width-- != 0) {
+            *q++ = 'e';
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            cur = c;
+            fetch = false;
+            if (c == '-') *q++ = static_cast<char>(c);  // auch ohne verbleibende Breite
+            if (c == '-' || c == '+') {
+                if (width-- == 0) {
+                    width = 0;
+                } else {
+                    fetch = true;
+                }
+            }
+            for (;;) {
+                if (fetch) {
+                    ++nread;
+                    c = crt_getc_5508c5(stream);
+                    cur = c;
+                }
+                fetch = true;
+                if (ctype_test(c, 4) == 0 || width-- == 0) break;
+                ++digits;
+                *q++ = static_cast<char>(c);
+            }
+        }
+        --nread;
+        crt_ungetc_if_5508df(c, stream);
+        if (digits == 0) goto finish;
+        if (suppress != 0) goto directive_done;
+        ++assigned;
+        *q = 0;
+        g_fp_assign_5ada48(static_cast<int>(size) - 1, dest, fbuf);
+        goto directive_done;
+
+    conv_x:
+        // x und i: Vorzeichen, dann Präfix 0 (oktal bei i) bzw. 0x/0X (hex)
+        c = cur;
+        if (c == '-') negative = 1;
+        if (c == '-' || c == '+') {
+            if (--width == 0 && width_given != 0) {
+                done = 1;
+            } else {
+                ++nread;
+                c = crt_getc_5508c5(stream);
+                cur = c;
+            }
+        }
+        if (c != '0') goto number;
+        ++nread;
+        c = crt_getc_5508c5(stream);
+        cur = c;
+        if (static_cast<uint8_t>(c) == 'x' || static_cast<uint8_t>(c) == 'X') {
+            ++nread;
+            c = crt_getc_5508c5(stream);
+            cur = c;
+            conv = 'x';
+            goto number;
+        }
+        digits = 1;
+        if (conv != 'x') {
+            conv = 'o';
+            goto number;
+        }
+        --nread;
+        crt_ungetc_if_5508df(c, stream);
+        c = '0';
+        cur = c;
+        goto number;
+
+    conv_int:
+        c = cur;
+        if (c == '-') negative = 1;
+        if (c == '-' || c == '+') {
+            if (--width == 0 && width_given != 0) {
+                done = 1;
+            } else {
+                ++nread;
+                c = crt_getc_5508c5(stream);
+                cur = c;
+            }
+        }
+
+    number:
+        if (i64 != 0) {
+            if (done == 0) {
+                for (;;) {
+                    if (conv == 'x') {  // 'p' zählt hier dezimal, wie im Original
+                        if (ctype_test(c, 0x80) == 0) break;
+                        v64 <<= 4;
+                        c = crt_hexdigit_55088e(c);
+                        cur = c;
+                    } else {
+                        if (ctype_test(c, 4) == 0) break;
+                        if (conv == 'o') {
+                            if (c >= '8') break;
+                            v64 <<= 3;
+                        } else {
+                            v64 *= 10;
+                        }
+                    }
+                    ++digits;
+                    v64 += static_cast<uint64_t>(static_cast<int64_t>(c - 0x30));
+                    if (width_given != 0 && --width == 0) goto int64_end;
+                    ++nread;
+                    c = crt_getc_5508c5(stream);
+                    cur = c;
+                }
+                --nread;
+                crt_ungetc_if_5508df(c, stream);
+            }
+        int64_end:
+            if (negative != 0) v64 = 0 - v64;
+        } else {
+            if (done == 0) {
+                for (;;) {
+                    if (conv == 'x' || conv == 'p') {
+                        if (ctype_test(c, 0x80) == 0) break;
+                        ival <<= 4;
+                        c = crt_hexdigit_55088e(c);
+                        cur = c;
+                    } else {
+                        if (ctype_test(c, 4) == 0) break;
+                        if (conv == 'o') {
+                            if (c >= '8') break;
+                            ival <<= 3;
+                        } else {
+                            ival *= 10;
+                        }
+                    }
+                    ++digits;
+                    ival = ival + static_cast<uint32_t>(c) - 0x30u;
+                    if (width_given != 0 && --width == 0) goto int32_end;
+                    ++nread;
+                    c = crt_getc_5508c5(stream);
+                    cur = c;
+                }
+                --nread;
+                crt_ungetc_if_5508df(c, stream);
+            }
+        int32_end:
+            if (negative != 0) ival = 0u - ival;
+        }
+        if (conv == 'F') digits = 0;  // nie erfüllt, conv ist klein geschrieben
+        if (digits == 0) goto finish;
+        if (suppress != 0) goto directive_done;
+        ++assigned;
+
+    store:
+        if (i64 != 0) {
+            static_cast<uint32_t*>(dest)[0] = static_cast<uint32_t>(v64);
+            static_cast<uint32_t*>(dest)[1] = static_cast<uint32_t>(v64 >> 32);
+        } else if (size != 0) {
+            *static_cast<uint32_t*>(dest) = ival;
+        } else {
+            *static_cast<uint16_t*>(dest) = static_cast<uint16_t>(ival);
+        }
+
+    directive_done:
+        ++matched;
+        ++p;
+
+    next:
+        if (cur == -1 && (*p != '%' || p[1] != 'n')) goto finish_eof;
+        if (*p == 0) goto finish;
+    }
+
+unget_finish:
+    --nread;
+    crt_ungetc_if_5508df(cur, stream);
+finish:
+    if (cur != -1) return assigned;
+finish_eof:
+    if (assigned == 0 && matched == 0) return -1;
+    return assigned;
+}
+RE_HOOK(0x54fe69, crt_input_54fe69, "55 8b ec 81 ec c4 01 00 00");
