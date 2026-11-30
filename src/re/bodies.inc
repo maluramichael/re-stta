@@ -1,4 +1,4 @@
-// Erzeugt von ghidra/inventory.py: {Eingang, von, bis inklusive} je Rumpfbereich der Exe.
+// Erzeugt von ghidra/inventory.py: {Eingang, von, bis inklusive} je Rumpfbereich von StarshipTroopers.exe.
 {0x00401000, 0x00401000, 0x0040102a},
 {0x00401030, 0x00401030, 0x004010e9},
 {0x004010f0, 0x004010f0, 0x0040115f},

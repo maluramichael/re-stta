@@ -363,6 +363,7 @@ static void copy_icon(const wchar_t *dir)
    Neuinstallation, ein neues stta-re.dll bekommt immer ein passendes Image. Scheitert es, startet der Starter das
    Spiel wie bisher über die Original-Exe. */
 #define IMAGE_FILE L"stta-image.bin"
+#define D3D_IMAGE_FILE L"stta-d3d-image.bin"   /* dasselbe für D3D_orig.dll (#3175 Schritt 5) */
 
 static void make_image(const wchar_t *dir)
 {
@@ -370,7 +371,7 @@ static void make_image(const wchar_t *dir)
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     unsigned char *m, *out;
-    DWORD len, code = 1;
+    DWORD len, code = 3;   /* Starter nicht gestartet: beide fehlen */
     int pos;
     join(path, dir, MANIFEST);
     if (!(m = read_file(path, &len))) return;
@@ -380,6 +381,7 @@ static void make_image(const wchar_t *dir)
     HeapFree(GetProcessHeap(), 0, m);
     pos = (int)len;
     manifest_add((char *)out, &pos, (int)len + 64, 'N', IMAGE_FILE);
+    manifest_add((char *)out, &pos, (int)len + 64, 'N', D3D_IMAGE_FILE);
     if (!write_file(path, out, (DWORD)pos)) {
         HeapFree(GetProcessHeap(), 0, out);
         return;
@@ -395,8 +397,11 @@ static void make_image(const wchar_t *dir)
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     }
-    if (code) say(L"Could not prepare %s (details in stta-re.log). The game starts the old way.", IMAGE_FILE);
+    /* Exitcode des Starters: Bit 1 Exe-Image fehlt, Bit 2 D3D-Image fehlt (src/launcher/launcher.cpp) */
+    if (code & ~2u) say(L"Could not prepare %s (details in stta-re.log). The game starts the old way.", IMAGE_FILE);
     else say(L"Prepared %s.", IMAGE_FILE);
+    if (code & 2) say(L"Could not prepare %s (details in stta-d3d.log). The game uses D3D_orig.dll.", D3D_IMAGE_FILE);
+    else say(L"Prepared %s.", D3D_IMAGE_FILE);
 }
 
 static int do_install(const wchar_t *dir, int shortcut)
