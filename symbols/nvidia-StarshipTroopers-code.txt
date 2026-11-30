@@ -202,9 +202,10 @@ bone_list_lookup_420160 0x00420160 f
 obj_spawn_once_8000_4201d0 0x004201d0 f
 timer_wrap_420920 0x00420920 f
 yaw_sincos_set_420980 0x00420980 f
+unit_anim_event_cb_420a00 0x00420a00 f
 events_insert_all_4212e0 0x004212e0 f
 input_dispatch_17_421370 0x00421370 f
-fn_4213a0 0x004213a0 f
+unit_anim_state_update_4213a0 0x004213a0 f
 unit_state_sound_421ec0 0x00421ec0 f
 set_value_a0_422f10 0x00422f10 f
 dir_from_angles_422fa0 0x00422fa0 f
@@ -762,6 +763,7 @@ named_cb_set_flag31_471d00 0x00471d00 f
 table_entry_e0_472110 0x00472110 f
 spawn_random_debris_4722c0 0x004722c0 f
 message_queue_114_473760 0x00473760 f
+obj_kill_fx_sound_473780 0x00473780 f
 flag_toggle_4739f0 0x004739f0 f
 table_entry_f7_poptarget_473aa0 0x00473aa0 f
 mitarg_damaged_effect_create_474480 0x00474480 f
@@ -847,7 +849,7 @@ name_easter_egg_47c840 0x0047c840 f
 dir_dist_clamp_send_47c8b0 0x0047c8b0 f
 state_reset_47ca20 0x0047ca20 f
 st_user_input_47ca70 0x0047ca70 f
-fn_47dab0 0x0047dab0 f
+pick_object_at_cursor_47dab0 0x0047dab0 f
 hover_target_update_47dce0 0x0047dce0 f
 max_ftol_check_47de00 0x0047de00 f
 state_flag1_clear_dispatch_47dec0 0x0047dec0 f
@@ -907,6 +909,7 @@ dlg_get_text_433 0x00486050 f
 dlg_flags_read_486070 0x00486070 f
 dialog_91_486130 0x00486130 f
 binding_dialog_apply_486280 0x00486280 f
+placement_dlg_apply_fields_486430 0x00486430 f
 file_read_all_4872d0 0x004872d0 f
 lists_init_4873a0 0x004873a0 f
 free_lists_4873d0 0x004873d0 f
@@ -917,6 +920,7 @@ field8_inc_487540 0x00487540 f
 list_5b2458_entry_set_487560 0x00487560 f
 list_name_lookup_487640 0x00487640 f
 placement_file_export_4876c0 0x004876c0 f
+placement_file_import_487a90 0x00487a90 f
 unit_send_pos_488000 0x00488000 f
 foreach_result_488110 0x00488110 f
 list_foreach_named_488170 0x00488170 f
@@ -2002,6 +2006,7 @@ reset_field74_after_4e8920_4e8d50 0x004e8d50 f
 c1m1a_halt_mission_4e8d70 0x004e8d70 f
 table_entry_init_id06_4e8d90 0x004e8d90 f
 c1m1b_launch_v_start_4e9760 0x004e9760 f
+c1m1b_state_step_4e9810 0x004e9810 f
 c1m1b_mission_completed_4e9930 0x004e9930 f
 set_flag1_send_1713_4e9980 0x004e9980 f
 computer_types_2a_2c_collect_4e99a0 0x004e99a0 f
@@ -2035,7 +2040,7 @@ three_units_flag_800000_4ec550 0x004ec550 f
 three_units_in_rect_4ec5f0 0x004ec5f0 f
 c1m1d_deploy_squads_4ec690 0x004ec690 f
 group_flag_800000_consistent_4ec850 0x004ec850 f
-fn_4ec8c0 0x004ec8c0 f
+c1m1d_stage_advance_4ec8c0 0x004ec8c0 f
 advance_state_44_4ec9d0 0x004ec9d0 f
 draw_quad_4eca50 0x004eca50 f
 c1m1d_enable_major_reid_4ecb20 0x004ecb20 f
@@ -2199,7 +2204,7 @@ sample_free_ranges_0_to_9_4f47f0 0x004f47f0 f
 sound_table_592498_each_4f4810 0x004f4810 f
 sample_entry 0x004f4850 f
 sound_play_slot_plain_4f4870 0x004f4870 f
-fn_4f4910 0x004f4910 f
+sound_sample_play_4f4910 0x004f4910 f
 sound_play_slot_4f4b70 0x004f4b70 f
 sound_play_plain_volume_4f4c10 0x004f4c10 f
 sound_play_dialogue_4f4c30 0x004f4c30 f
@@ -2375,7 +2380,7 @@ table_entry_register_f9_50b370 0x0050b370 f
 table_entry_register_fa_50b400 0x0050b400 f
 c3m4_dropship_on_message_50b490 0x0050b490 f
 ground_height_max_50ba30 0x0050ba30 f
-fn_50baf0 0x0050baf0 f
+c3m4_dropship_create_50baf0 0x0050baf0 f
 set_heading_sin_cos_50bc20 0x0050bc20 f
 spw_fields_init_flag8_50bc80 0x0050bc80 f
 spw_fields_init_flag10_50bce0 0x0050bce0 f
@@ -2390,6 +2395,7 @@ sound_effect_slots_setup_50cd10 0x0050cd10 f
 objects_create_3_50cf10 0x0050cf10 f
 table_entry_register_6f_50d0a0 0x0050d0a0 f
 table_entry_register_79_50d340 0x0050d340 f
+fx_1313_pair_spawn_50d940 0x0050d940 f
 entry_create_by_mode_50dc40 0x0050dc40 f
 node_recycle_field_34_50dd20 0x0050dd20 f
 cast_vector_from_quat_50dd40 0x0050dd40 f
@@ -3027,7 +3033,7 @@ spw_animate_object 0x005422a0 f
 spw_find_bone_by_name_542690 0x00542690 f
 set_name_field_148_542720 0x00542720 f
 list_28_find_by_name_542750 0x00542750 f
-fn_5427a0 0x005427a0 f
+grid_build_table_normals_5427a0 0x005427a0 f
 grid_build_neighbors_542e30 0x00542e30 f
 terrain_roughness_543140 0x00543140 f
 pool_alloc_zeroed_543460 0x00543460 f
@@ -3083,7 +3089,7 @@ spw_types_release_all_546fc0 0x00546fc0 f
 spw_load_dynamic_object_type_547010 0x00547010 f
 spw_load_object_type_5472f0 0x005472f0 f
 entry_buffers_free_5475a0 0x005475a0 f
-fn_547630 0x00547630 f
+spw_bone_set_fill_547630 0x00547630 f
 tree_flatten_547c60 0x00547c60 f
 fn_547d30 0x00547d30 f
 spw_entry_release_548550 0x00548550 f
@@ -3138,7 +3144,7 @@ list_f0_move_far_entries_54b7f0 0x0054b7f0 f
 prune_nodes_outside_sphere_54b8d0 0x0054b8d0 f
 global_5c7dd0_dec 0x0054ba20 f
 vertex_light_color_54ba30 0x0054ba30 f
-fn_54bc90 0x0054bc90 f
+bsp_leaf_process_54bc90 0x0054bc90 f
 tree_free_54c7d0 0x0054c7d0 f
 alloc_named_record_54c820 0x0054c820 f
 pow_read_header_54c8b0 0x0054c8b0 f
@@ -3255,9 +3261,15 @@ crt_fill_buffer_551ad5 0x00551ad5 f
 crt_read_551bae 0x00551bae f
 crt_map_oserr_551da4 0x00551da4 f
 crt_fn_551e0b 0x00551e0b f
+crt_two_arg_error_handling_552070 0x00552070 f
+crt_start_one_arg_error_552087 0x00552087 f
 crt_fpu_set_control_5520e5 0x005520e5 f
 crt_fn_5520fc 0x005520fc f
 crt_fn_552158 0x00552158 f
+crt_fn_55230e 0x0055230e f
+crt_fp_check_result_552315 0x00552315 f
+crt_fprem_core_552cb6 0x00552cb6 f
+crt_fprem_552ebc 0x00552ebc f
 fn_55323b 0x0055323b f
 crt_strnlen_55345f 0x0055345f f
 crt_set_temp_buffer_55348a 0x0055348a f
@@ -3272,8 +3284,14 @@ crt_fn_554064 0x00554064 f
 crt_fn_554538 0x00554538 f
 crt_fn_554571 0x00554571 f
 crt_call_new_handler_5546c4 0x005546c4 f
+crt_fn_554727 0x00554727 f
+crt_fn_554752 0x00554752 f
 crt_fn_554a7b 0x00554a7b f
+crt_fn_554f30 0x00554f30 f
+crt_fn_555482 0x00555482 f
+crt_fn_5554d9 0x005554d9 f
 crt_fn_55551e 0x0055551e f
+crt_fn_55584a 0x0055584a f
 crt_raise_5558f3 0x005558f3 f
 fn_555a20 0x00555a20 f
 crt_commit_555a65 0x00555a65 f
@@ -3314,6 +3332,7 @@ crt_str_to_float_556e6e 0x00556e6e f
 crt_fptostr_556e9b 0x00556e9b f
 crt_fltout_556f12 0x00556f12 f
 crt_dbl_to_ext_556f76 0x00556f76 f
+crt_amsg_exit_2_55702c 0x0055702c f
 crt_fn_557035 0x00557035 f
 crt_init_timezone_55704a 0x0055704a f
 crt_fn_5572a8 0x005572a8 f
@@ -3345,6 +3364,7 @@ crt_fn_558e5d 0x00558e5d f
 crt_fstsw_558e60 0x00558e60 f
 crt_fnstsw_fnclex_558e6e 0x00558e6e f
 crt_fldcw_mask_558e7d 0x00558e7d f
+crt_fpu_raise_exceptions_558ea0 0x00558ea0 f
 crt_toupper_558ef6 0x00558ef6 f
 crt_setmode_558fc2 0x00558fc2 f
 mbsnbicoll_559038 0x00559038 f
@@ -4136,6 +4156,7 @@ g_mb_active_5caa48 0x005caa48 l
 g_codepage_5caa58 0x005caa58 l
 g_codepage_is_system_5caa7c 0x005caa7c l
 g_exception_pointers_5caa80 0x005caa80 l
+g_env_strings_mode_5cab88 0x005cab88 l
 g_msg_callback_5cab8c 0x005cab8c l
 g_new_mode_5cab90 0x005cab90 l
 g_new_handler 0x005cab94 l

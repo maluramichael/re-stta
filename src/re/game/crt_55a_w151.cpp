@@ -1,9 +1,8 @@
 // CRT-Funktionen der Exe aus 0x550000 bis 0x553fff (Welle 15, Paket w15_12), nachgebaut aus der Disassembly, Beleg
 // ghidra/dump.py <adresse>. Enthalten: Puffer eines Datenstroms füllen, Lesen aus einem Deskriptor mit Textumwandlung,
 // Zahl aus Text lesen (Ergebnisblock), temporärer Puffer für Standardausgabe und Fehlerausgabe.
-// Nicht nachgebaut: 0x552315 (Fragment auf dem EBP und ST0 des Aufrufers), 0x552ebc (x87-Register-Konvention, ruft
-// 0x552cb6), 0x553718/0x553957/0x553adc (Code-Seite und Locale-Init), 0x553b82 (Ausnahmefilter, SEH), 0x553d06/
-// 0x553d5e/0x553e17 (Startcode: Kommandozeile, Umgebung, argv).
+// Nicht nachgebaut: 0x553718/0x553957/0x553adc (Code-Seite und Locale-Init), 0x553b82 (Ausnahmefilter, SEH), 0x553d06/
+// 0x553d5e/0x553e17 (Startcode: Kommandozeile, Umgebung, argv). 0x552315 und 0x552ebc stehen in crt_55a.cpp (Welle 21).
 #include "re.h"
 
 #include <windows.h>

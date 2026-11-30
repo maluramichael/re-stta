@@ -1,9 +1,9 @@
 // CRT-Funktionen der Exe aus 0x556000 bis 0x55ffff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
 // Enthalten: 96-Bit-Schiebehilfen und Null-Tests der Gleitkomma-Umwandlung, x87-Status und -Steuerwort, Umrechnung
 // Doppel- nach Erweiterungsformat, Zeichenumwandlung (wctomb, mbtowc), mbcs-strrchr, setmode, gmtime, Datumsberechnung
-// der Zeitzone, MessageBox-Zugriff, Suche in der Umgebung.
-// Nicht nachgebaut: 0x558e5d (3 Byte, zu kurz für den 5-Byte-Hook), 0x55702c (Aufruf von __amsg_exit, Programmende),
-// 0x558ea0 (löst x87-Ausnahmen absichtlich aus).
+// der Zeitzone, MessageBox-Zugriff, Suche in der Umgebung, Abbruch mit Laufzeitfehler 2, x87-Ausnahmen auslösen.
+// Nicht nachgebaut: 0x558e5d (3 Byte, direkt dahinter beginnt 0x558e60, zu kurz für den 5-Byte-Hook), 0x559692 (realloc,
+// arbeitet direkt im Small-Block-Heap; Heap-Interna bleiben original, solange Blöcke im Umlauf sind).
 #include "re.h"
 
 #include <windows.h>
@@ -1052,3 +1052,91 @@ done:
     return result;
 }
 RE_HOOK(0x55768d, fn_55768d, "55 8b ec 83 ec 5c 53 56 57");
+
+// ---- Welle 21, Paket 3: Abbruch mit Laufzeitfehler 2, x87-Ausnahmen auslösen, realloc.
+
+namespace {
+auto* const crt_amsg_exit_54ec30 = re::orig<void __cdecl(int)>(0x54ec30);
+auto* const crt_malloc = re::orig<void* __cdecl(size_t)>(0x54ec79);  // malloc der Exe-CRT
+auto* const crt_memmove_5517a0 = re::orig<void* __cdecl(void*, const void*, size_t)>(0x5517a0);
+auto* const crt_call_new_handler_5546c4 = re::orig<int __cdecl(size_t)>(0x5546c4);
+// Small-Block-Heap (Modus 3): Kopf zum Block suchen, Block freigeben, Block an Ort und Stelle ändern, neu anlegen.
+auto* const crt_fn_554727 = re::orig<void* __cdecl(void*)>(0x554727);
+auto* const crt_fn_554752 = re::orig<void __cdecl(void*, void*)>(0x554752);
+auto* const crt_fn_554f30 = re::orig<int __cdecl(void*, void*, size_t)>(0x554f30);
+auto* const crt_fn_554a7b = re::orig<void* __cdecl(size_t)>(0x554a7b);
+// Small-Block-Heap (Modus 2): Block suchen (liefert Region und Seite), an Ort und Stelle ändern, neu anlegen, freigeben.
+auto* const crt_fn_555482 = re::orig<uint8_t* __cdecl(void*, void**, void**)>(0x555482);
+auto* const crt_fn_55584a = re::orig<int __cdecl(void*, void*, uint8_t*, unsigned)>(0x55584a);
+auto* const crt_fn_55551e = re::orig<void* __cdecl(size_t)>(0x55551e);
+auto* const crt_fn_5554d9 = re::orig<void __cdecl(void*, void*, uint8_t*)>(0x5554d9);
+
+int& g_heap_mode_86afa4 = re::global<int>(0x86afa4);
+unsigned& g_sbh_threshold_86af9c = re::global<unsigned>(0x86af9c);
+HANDLE& g_crt_heap_86afa0 = re::global<HANDLE>(0x86afa0);
+unsigned& g_heap_limit_5affac = re::global<unsigned>(0x5affac);
+int& g_new_mode_5cab90 = re::global<int>(0x5cab90);  // ungleich 0: bei Fehlschlag den new-Handler rufen
+
+// Größe für HeapAlloc/HeapReAlloc: 0 wird 1, dann auf 16 Byte aufrunden.
+unsigned round16_w213(unsigned sz) {
+    if (sz == 0) sz = 1;
+    return (sz + 0xf) & 0xfffffff0u;
+}
+}  // namespace
+
+// Abbruch über __amsg_exit (0x54ec30) mit Laufzeitfehler 2.
+// FUNCTION: STTA 0x55702c
+void __cdecl crt_amsg_exit_2_55702c() { crt_amsg_exit_54ec30(2); }
+RE_HOOK(0x55702c, crt_amsg_exit_2_55702c, "6a 02 e8 fd 7b ff ff");
+
+// Löst die x87-Ausnahmen aus, deren Bits in flags gesetzt sind: 1 ungültig (FISTP der Konstante 0x5b046c), 8 Überlauf
+// (Konstante 0x5b046c als double), 0x10 Unterlauf (0x5b0478 als double), 4 Division durch null (1/0), 0x20 Genauigkeit
+// (Pi als double). Die Reihenfolge und die WAITs bestimmen, wann die Ausnahmen gemeldet werden, darum 1:1 übernommen.
+// FUNCTION: STTA 0x558ea0
+__declspec(naked) void __cdecl crt_fpu_raise_exceptions_558ea0(int /*flags*/) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push ecx
+        push ecx
+        mov cl, byte ptr [ebp + 8]
+        test cl, 1
+        jz no_invalid
+        fld tbyte ptr ds:[0x5b046c]
+        fistp dword ptr [ebp + 8]
+        wait
+    no_invalid:
+        test cl, 8
+        jz no_overflow
+        fstsw ax
+        fld tbyte ptr ds:[0x5b046c]
+        fstp qword ptr [ebp - 8]
+        wait
+        fstsw ax
+    no_overflow:
+        test cl, 0x10
+        jz no_underflow
+        fld tbyte ptr ds:[0x5b0478]
+        fstp qword ptr [ebp - 8]
+        wait
+    no_underflow:
+        test cl, 4
+        jz no_zerodiv
+        fldz
+        fld1
+        fdivrp st(1), st
+        fstp st(0)
+        wait
+    no_zerodiv:
+        test cl, 0x20
+        jz no_precision
+        fldpi
+        fstp qword ptr [ebp - 8]
+        wait
+    no_precision:
+        leave
+        ret
+    }
+}
+RE_HOOK(0x558ea0, crt_fpu_raise_exceptions_558ea0, "55 8b ec 51 51 8a 4d 08");
+

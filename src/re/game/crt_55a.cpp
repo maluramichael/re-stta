@@ -1,8 +1,8 @@
 // CRT-Funktionen der Exe aus 0x550000 bis 0x553fff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
 // Enthalten: strchr, Kopieren mit Doppelbyte-Zeichen, memmove, Fehlerabbildung, Tabellensuche, x87-Hilfen.
-// Nicht nachgebaut: 0x55230e (Fragment mitten in einer Funktion, nutzt deren EBP), 0x552070 (springt in fremden Code),
-// 0x55392e (Locale-Init, löscht die Zeichentabelle), 0x551446 (Startcode, Handle-Tabelle), 0x553eb0 (Startcode,
-// Kommandozeile zerlegen), 0x552cb6 (x87-Rest-Hilfe mit FNSTENV, Register-Konvention).
+// Nicht nachgebaut: 0x55392e (Locale-Init, löscht die Zeichentabelle), 0x551446 (Startcode, Handle-Tabelle), 0x553eb0
+// (Startcode, Kommandozeile zerlegen). 0x55230e, 0x552070, 0x552315, 0x552cb6 und 0x552ebc seit Welle 21 als naked asm
+// am Dateiende.
 #include "re.h"
 
 #include <windows.h>
@@ -820,3 +820,376 @@ int __cdecl crt_write_5515f1(unsigned fd, const char* buf, unsigned cnt) {
     return -1;
 }
 RE_HOOK(0x5515f1, crt_write_5515f1, "55 8b ec 81 ec 14 04 00 00");
+
+// ---- Welle 21 (Paket w21_2): Fehlerprüfung nach x87-Intrinsics, Fehlerbehandlung mit zwei Argumenten, FPREM-Hilfe.
+// Alle naked asm 1:1 aus dem Maschinencode; Sprünge in fremden Code als push/ret (Register, Flags und ESP wie beim
+// Original-Sprung).
+
+namespace {
+auto* const crt_fp_error_dispatch_557b5e = re::orig<void __cdecl(int, void*, void*)>(0x557b5e);
+}  // namespace
+
+// Wie __startOneArgErrorHandling (0x552087), zusätzlich das zweite Argument (EBP+0x18/0x1c) in den Rahmen; danach
+// weiter im gemeinsamen Körper bei 0x552090. EAX und ST0 kommen vom Aufrufer.
+// FUNCTION: STTA 0x552070
+__declspec(naked) void crt_two_arg_error_handling_552070() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, -0x20
+        mov dword ptr [ebp - 0x20], eax
+        mov eax, dword ptr [ebp + 0x18]
+        mov dword ptr [ebp - 0x10], eax
+        mov eax, dword ptr [ebp + 0x1c]
+        mov dword ptr [ebp - 0xc], eax
+        jmp X_552090
+    X_552090:
+        push 0x552090
+        ret
+    }
+}
+RE_HOOK(0x552070, crt_two_arg_error_handling_552070, "55 8b ec 83 c4 e0");
+
+// Prüft das Ergebnis in ST0 eines x87-Intrinsics im Rahmen (EBP) des Aufrufers: Unter-/Überlauf, Fehlercode aus
+// EBP-0x90 oder Genauigkeitsbit, dann Fehlerbehandlung 0x557b5e; zum Schluss Steuerwort aus EBP-0xa4 zurück.
+// FUNCTION: STTA 0x552315
+__declspec(naked) void crt_fp_check_result_552315() {
+    __asm {
+        cmp dword ptr ds:[0x5ca97c], 0x0
+        jnz L_55236a
+        fst qword ptr ds:[0x5caa60]
+        mov al, byte ptr [ebp - 0x90]
+        or al, al
+        jz L_552348
+        cmp al, 0xff
+        jz L_552372
+        cmp al, 0xfe
+        jz L_552372
+        or al, al
+        jz L_55236a
+        movsx eax, al
+        mov dword ptr [ebp - 0x8e], eax
+        jmp L_5523e3
+    L_552348:
+        mov ax, word ptr [ebp - 0xa4]
+        and ax, 0x20
+        jnz L_55236a
+        fstsw ax
+        and ax, 0x20
+        jz L_55236a
+        mov dword ptr [ebp - 0x8e], 0x8
+        jmp L_5523e3
+    L_55236a:
+        fldcw word ptr [ebp - 0xa4]
+        fwait
+        ret
+    L_552372:
+        mov ax, word ptr ds:[0x5caa66]
+        and ax, 0x7ff0
+        or ax, ax
+        jz L_552389
+        cmp ax, 0x7ff0
+        jz L_5523b7
+        jmp L_552348
+    L_552389:
+        mov dword ptr [ebp - 0x8e], 0x4
+        fld qword ptr ds:[0x55cb88]
+        fxch st(1)
+        fscale
+        fstp st(1)
+        fld st
+        fabs
+        fcomp qword ptr ds:[0x55cb78]
+        fstsw ax
+        sahf
+        jnc L_5523e3
+        fmul qword ptr ds:[0x55cb98]
+        jmp L_5523e3
+    L_5523b7:
+        mov dword ptr [ebp - 0x8e], 0x3
+        fld qword ptr ds:[0x55cb80]
+        fxch st(1)
+        fscale
+        fstp st(1)
+        fld st
+        fabs
+        fcomp qword ptr ds:[0x55cb70]
+        fstsw ax
+        sahf
+        jbe L_5523e3
+        fmul qword ptr ds:[0x55cb90]
+    L_5523e3:
+        push esi
+        push edi
+        mov ebx, dword ptr [ebp - 0x94]
+        inc ebx
+        mov dword ptr [ebp - 0x8a], ebx
+        cmp byte ptr ds:[0x5caa68], 0x0
+        jnz L_552415
+        cld
+        lea esi, dword ptr [ebp + 0x8]
+        lea edi, dword ptr [ebp - 0x86]
+        movsd
+        movsd
+        cmp byte ptr [ebx + 0xc], 0x1
+        jz L_552415
+        lea esi, dword ptr [ebp + 0x10]
+        lea edi, dword ptr [ebp - 0x7e]
+        movsd
+        movsd
+    L_552415:
+        fstp qword ptr [ebp - 0x76]
+        lea eax, dword ptr [ebp - 0x8e]
+        lea ebx, dword ptr [ebp - 0xa4]
+        push ebx
+        push eax
+        mov ebx, dword ptr [ebp - 0x94]
+        mov al, byte ptr [ebx + 0xe]
+        movsx eax, al
+        push eax
+        call dword ptr [crt_fp_error_dispatch_557b5e]
+        add esp, 0xc
+        pop edi
+        pop esi
+        fld qword ptr [ebp - 0x76]
+        jmp L_55236a
+    }
+}
+RE_HOOK(0x552315, crt_fp_check_result_552315, "83 3d 7c a9 5c 00 00 75 4c");
+
+// Merker 0x5caa68 löschen und weiter in 0x552315 (im Original Durchfall, hier Sprung auf die Adresse).
+// FUNCTION: STTA 0x55230e
+__declspec(naked) void crt_fn_55230e() {
+    __asm {
+        mov byte ptr ds:[0x5caa68], 0x0
+        push 0x552315
+        ret
+    }
+}
+RE_HOOK(0x55230e, crt_fn_55230e, "c6 05 68 aa 5c 00 00");
+
+// Kern der FPREM-Hilfe: Dividend und Divisor als 80-Bit-Werte im Rahmen von 0x552ebc, EDX = Skalierungsbits.
+// Ergebnis in ST0, Divisor in ST1, Statuswort-Bits C0/C1/C3 wie bei FPREM.
+// FUNCTION: STTA 0x552cb6
+__declspec(naked) void crt_fprem_core_552cb6() {
+    __asm {
+        push eax
+        push ebx
+        push ecx
+        mov eax, dword ptr [esp + 0x16]
+        xor eax, 0x700
+        test eax, 0x700
+        jnz L_552e50
+        shr eax, 0xb
+        and eax, 0xf
+        cmp byte ptr [eax + 0x5adc1c], 0x0
+        jz L_552e50
+        mov eax, dword ptr [esp + 0x16]
+        and eax, 0x7fff0000
+        cmp eax, 0x7fff0000
+        jz L_552e50
+        mov eax, dword ptr [esp + 0x2e]
+        and eax, 0x7fff0000
+        jz L_552e50
+        cmp eax, 0x7fff0000
+        jz L_552e50
+        mov eax, dword ptr [esp + 0x2c]
+        add eax, eax
+        jnz L_552e50
+        mov eax, dword ptr [esp + 0x14]
+        add eax, eax
+        jnz L_552e50
+        mov eax, dword ptr [esp + 0x18]
+        and eax, 0x7fff
+        add eax, 0x3f
+        mov ebx, dword ptr [esp + 0x30]
+        and ebx, 0x7fff
+        sub ebx, eax
+        ja L_552d9e
+    L_552d40:
+        mov eax, dword ptr [esp + 0x18]
+        and eax, 0x7fff
+        add eax, 0xa
+        mov ebx, dword ptr [esp + 0x30]
+        and ebx, 0x7fff
+        sub ebx, eax
+        js L_552e50
+        fld tbyte ptr [esp + 0x28]
+        mov eax, dword ptr [esp + 0x18]
+        mov ebx, dword ptr [esp + 0x30]
+        and ebx, 0x7fff
+        mov ecx, ebx
+        sub ebx, eax
+        and ebx, 0x7
+        or ebx, 0x4
+        sub ecx, ebx
+        mov ebx, eax
+        and ebx, 0x8000
+        or ecx, ebx
+        mov dword ptr [esp + 0x18], ecx
+        fld tbyte ptr [esp + 0x10]
+        mov dword ptr [esp + 0x18], eax
+        fxch st(1)
+        fprem
+        fstp tbyte ptr [esp + 0x28]
+        fstp st
+        jmp L_552d40
+    L_552d9e:
+        test edx, 0x2
+        jnz L_552dae
+        fld tbyte ptr [esp + 0x10]
+        fstp tbyte ptr [esp + 0x1c]
+    L_552dae:
+        fnstcw word ptr [esp + 0x34]
+        mov eax, dword ptr [esp + 0x34]
+        or eax, 0x33f
+        mov dword ptr [esp + 0x38], eax
+        fldcw word ptr [esp + 0x38]
+        mov eax, dword ptr [esp + 0x18]
+        and eax, 0x7fff
+        mov ebx, dword ptr [esp + 0x30]
+        and ebx, 0x7fff
+        sub ebx, eax
+        and ebx, 0x3f
+        or ebx, 0x20
+        add ebx, 0x1
+        mov ecx, ebx
+        mov eax, dword ptr [esp + 0x18]
+        mov ebx, dword ptr [esp + 0x30]
+        and ebx, 0x7fff
+        and eax, 0x8000
+        or ebx, eax
+        mov dword ptr [esp + 0x18], ebx
+        fld tbyte ptr [esp + 0x10]
+        fabs
+        fld tbyte ptr [esp + 0x28]
+        fabs
+    L_552e08:
+        fcom st(1)
+        fnstsw ax
+        and eax, 0x100
+        jnz L_552e15
+        fsub st, st(1)
+    L_552e15:
+        fxch st(1)
+        fmul qword ptr ds:[0x5adc4c]
+        fxch st(1)
+        sub ecx, 0x1
+        jnz L_552e08
+        mov ebx, dword ptr [esp + 0x30]
+        fstp tbyte ptr [esp + 0x28]
+        fstp st
+        fld tbyte ptr [esp + 0x1c]
+        fld tbyte ptr ds:[0x5adc54]
+        fprem
+        fstp st
+        fld tbyte ptr [esp + 0x28]
+        fldcw word ptr [esp + 0x34]
+        and ebx, 0x8000
+        jz L_552e5a
+        fchs
+        jmp L_552e5a
+    L_552e50:
+        fld tbyte ptr [esp + 0x10]
+        fld tbyte ptr [esp + 0x28]
+        fprem
+    L_552e5a:
+        test edx, 0x3
+        jz L_552eb8
+        fnstsw word ptr [esp + 0x3c]
+        test edx, 0x1
+        jz L_552e8d
+        fnstcw word ptr [esp + 0x34]
+        mov eax, dword ptr [esp + 0x34]
+        or eax, 0x300
+        mov dword ptr [esp + 0x38], eax
+        fldcw word ptr [esp + 0x38]
+        fmul qword ptr ds:[0x5adc3c]
+        fldcw word ptr [esp + 0x34]
+    L_552e8d:
+        mov eax, dword ptr [esp + 0x3c]
+        fxch st(1)
+        fstp st
+        fld tbyte ptr [esp + 0x1c]
+        fxch st(1)
+        and eax, 0x4300
+        sub esp, 0x1c
+        fnstenv [esp]
+        and dword ptr [esp + 0x4], 0xbcff
+        or dword ptr [esp + 0x4], eax
+        fldenv [esp]
+        add esp, 0x1c
+    L_552eb8:
+        pop ecx
+        pop ebx
+        pop eax
+        ret
+    }
+}
+RE_HOOK(0x552cb6, crt_fprem_core_552cb6, "50 53 51 8b 44 24 16");
+
+// FPREM-Ersatz: ST0 Dividend, ST1 Divisor, Ergebnis wie FPREM. Kleine Exponenten werden vorher hochskaliert.
+// FUNCTION: STTA 0x552ebc
+__declspec(naked) void crt_fprem_552ebc() {
+    __asm {
+        push edx
+        sub esp, 0x30
+        fstp tbyte ptr [esp + 0x18]
+        fstp tbyte ptr [esp]
+        xor edx, edx
+        mov eax, dword ptr [esp + 0x6]
+        test eax, 0x7fff0000
+        jz L_552ede
+        call crt_fprem_core_552cb6
+        add esp, 0x30
+        pop edx
+        ret
+    L_552ede:
+        fld tbyte ptr [esp]
+        fld tbyte ptr [esp + 0x18]
+        mov eax, dword ptr [esp]
+        or eax, dword ptr [esp + 0x4]
+        jz L_552f67
+        fxch st(1)
+        fstp tbyte ptr [esp + 0xc]
+        fld tbyte ptr [esp]
+        fxch st(1)
+        or edx, 0x2
+        fnstcw word ptr [esp + 0x24]
+        mov eax, dword ptr [esp + 0x24]
+        or eax, 0x33f
+        mov dword ptr [esp + 0x28], eax
+        fldcw word ptr [esp + 0x28]
+        mov eax, dword ptr [esp + 0x20]
+        and eax, 0x7fff
+        cmp eax, 0x7fbe
+        ja L_552f39
+        or edx, 0x1
+        fmul qword ptr ds:[0x5adc34]
+        fstp tbyte ptr [esp + 0x18]
+        fmul qword ptr ds:[0x5adc34]
+        fstp tbyte ptr [esp]
+        jmp L_552f59
+    L_552f39:
+        fnstcw word ptr [esp + 0x24]
+        mov eax, dword ptr [esp + 0x24]
+        or eax, 0x300
+        mov dword ptr [esp + 0x28], eax
+        fldcw word ptr [esp + 0x28]
+        fstp st
+        fmul qword ptr ds:[0x5adc34]
+        fstp tbyte ptr [esp]
+    L_552f59:
+        fldcw word ptr [esp + 0x24]
+        call crt_fprem_core_552cb6
+        add esp, 0x30
+        pop edx
+        ret
+    L_552f67:
+        fprem
+        add esp, 0x30
+        pop edx
+        ret
+    }
+}
+RE_HOOK(0x552ebc, crt_fprem_552ebc, "52 83 ec 30 db 7c 24 18");
