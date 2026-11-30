@@ -3,8 +3,13 @@
 // Texturformate aufzählen, filtern und anlegen. Ergebnis jedes DirectX-Aufrufs nach 0x10037ee4.
 #include "../hook.h"
 
+#include <objbase.h>
+
 #include <cstdint>
 #include <cstring>
+
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "advapi32.lib")
 
 namespace {
 
@@ -33,7 +38,6 @@ auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0
 auto mem_alloc_10016440() { return d3d::orig<void* __cdecl(uint32_t)>(0x10016440); }
 auto mem_free_10016450() { return d3d::orig<int __cdecl(void*)>(0x10016450); }
 auto bpp_to_ddbd_100043a0() { return d3d::orig<uint32_t __cdecl(int)>(0x100043a0); }
-auto fn_10004110() { return d3d::orig<int __cdecl(void*)>(0x10004110); }
 auto free_display_modes_10003ff0() { return d3d::orig<int __cdecl(void*)>(0x10003ff0); }
 auto free_driver_list_10003fa0() { return d3d::orig<int __cdecl(void*)>(0x10003fa0); }
 // Import-Thunks (JMP [IAT]) der DLL.
@@ -57,10 +61,12 @@ void free_list(uint32_t* e) {
 
 }  // namespace
 
-// BeginScene des Geräts (0x10004110), wenn +0x1ac == 1, sonst 1. Aufrufer: SPPD_BeginScene.
+int __cdecl present_10004110(void* ctx);  // weiter unten
+
+// Fertiges Bild zeigen (Flip bzw. Blt, 0x10004110), wenn +0x1ac == 1, sonst 1. Aufrufer: SPPD_BeginScene.
 // FUNCTION: D3D 0x10004300
 int __cdecl device_begin_scene_10004300(void* ctx) {
-    if (at(ctx, 0x1ac) == 1) return fn_10004110()(ctx);
+    if (at(ctx, 0x1ac) == 1) return present_10004110(ctx);
     return 1;
 }
 D3D_HOOK(0x10004300, device_begin_scene_10004300, "8b 44 24 04 83 b8 ac 01 00 00 01");
@@ -332,3 +338,576 @@ int __cdecl display_modes_filter_100049c0(int, int, int, int, void* ctx) {
     return 1;
 }
 D3D_HOOK(0x100049c0, display_modes_filter_100049c0, "57 8b 7c 24 18 8b 87 94 03 00 00");
+
+// Welle D4: Anlegen und Freigeben des Treibers (SPPD_Create, SPPD_Destroy, SPPD_Configure), Oberflächen und
+// Einstellungen in der Registry.
+namespace {
+
+void*& g_display_context() { return d3d::global<void*>(0x100380ec); }
+int& g_surface_error_count_10038300() { return d3d::global<int>(0x10038300); }
+uint32_t& g_driver_heap_10038304() { return d3d::global<uint32_t>(0x10038304); }
+
+auto get_dx_version_10002b00() { return d3d::orig<void __cdecl(DWORD*, DWORD*)>(0x10002b00); }
+auto purge_textures_100032d0() { return d3d::orig<int __cdecl(void*)>(0x100032d0); }
+auto display_mode_select_10004b30() { return d3d::orig<int __cdecl(void*)>(0x10004b30); }
+auto update_client_area_10004e20() { return d3d::orig<int __cdecl(void*)>(0x10004e20); }
+auto list390_select_by_guid_10004f00() { return d3d::orig<int __cdecl(void*)>(0x10004f00); }
+auto set_display_mode_10005000() { return d3d::orig<int __cdecl(void*)>(0x10005000); }
+auto list398_select_10005480() { return d3d::orig<int __cdecl(void*)>(0x10005480); }
+auto set_default_render_states_100058d0() { return d3d::orig<int __cdecl(void*)>(0x100058d0); }
+auto texture_table_free_10011390() { return d3d::orig<int __cdecl(uint32_t)>(0x10011390); }
+auto texture_set_preload_100116c0() { return d3d::orig<uint32_t __cdecl(uint32_t)>(0x100116c0); }
+auto list_init_10015e50() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50); }
+auto list_free_all_10015e70() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e70); }
+auto heap_create_10016460() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, const char*)>(0x10016460); }
+auto heap_alloc_10016510() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510); }
+auto return_0x10_10016820() { return d3d::orig<int __cdecl()>(0x10016820); }
+auto heap_overhead_10016830() { return d3d::orig<int __cdecl()>(0x10016830); }
+
+constexpr HRESULT kSurfaceLost = static_cast<HRESULT>(0x887601c2);         // DDERR_SURFACELOST
+constexpr HRESULT kOutOfMemory = static_cast<HRESULT>(0x8007000e);         // E_OUTOFMEMORY
+constexpr HRESULT kOutOfVideoMemory = static_cast<HRESULT>(0x8876017c);    // DDERR_OUTOFVIDEOMEMORY
+constexpr HRESULT kWasStillDrawing = static_cast<HRESULT>(0x8876021c);     // DDERR_WASSTILLDRAWING
+constexpr HRESULT kBltStatusBusy = static_cast<HRESULT>(0x887601ae);
+
+// Display-Kontext des Anzeigeobjekts: [[obj + 0x74] + 8].
+uint8_t* display_of(void* obj) { return at<uint8_t*>(at<void*>(obj, 0x74), 8); }
+
+// COM-Zeiger im Feld offset freigeben (Release, Vtable +8) und das Feld auf 0.
+void release_field(void* obj, int offset) {
+    if (void* p = at<void*>(obj, offset)) {
+        vcall<ULONG>(p, 0x8);
+        at<void*>(obj, offset) = nullptr;
+    }
+}
+
+// Fehler beim Anlegen einer Oberfläche: bei E_OUTOFMEMORY und DDERR_OUTOFVIDEOMEMORY nur der Speichertext, sonst
+// der Fehlertext mit dem Text zum Code. Immer 0.
+int create_surface_failure(HRESULT hr, uint32_t message, uint32_t out_of_memory) {
+    if (hr == kOutOfMemory || hr == kOutOfVideoMemory) {
+        driver_log_error_10002ac0()(str(out_of_memory));
+        return 0;
+    }
+    return report_failure(message, hr);
+}
+
+// Fehler in 0x10004430: Zähler 0x10038300 hochzählen, der alte Stand und der Text zum Code in die Meldung. 0.
+int surface_failure(uint32_t message, HRESULT hr) {
+    const int n = g_surface_error_count_10038300()++;
+    const char* text = dx_error_string_10002250()(hr);
+    driver_log_error_10002ac0()(str(message), n, text);
+    return 0;
+}
+
+// Ruft fn mit der GUID +0x180 (vier Dwords, als Wert auf dem Stapel) und ctx, wie 0x100049c0 und 0x10004940
+// aufgerufen werden.
+int call_with_device_guid(int(__cdecl* fn)(int, int, int, int, void*), void* ctx) {
+    const int* g = &at<int>(ctx, 0x180);
+    return fn(g[0], g[1], g[2], g[3], ctx);
+}
+
+}  // namespace
+
+// Vorder- (+0x364) und Rückpuffer (+0x368) schwarz füllen: verlorene Oberfläche wiederherstellen (IsLost +0x60,
+// Restore +0x6c), GetSurfaceDesc (+0x58) in eine DDSURFACEDESC2 und Blt (+0x14) mit DDBLT_COLORFILL | DDBLT_WAIT über
+// Breite x Höhe. Fehler zählen 0x10038300 hoch und geben 0, sonst 1. Aufrufer: 0x10004110, 0x10005040.
+// FUNCTION: D3D 0x10004430
+int __cdecl clear_surfaces_10004430(void* ctx) {
+    uint32_t desc[0x1f] = {};
+    desc[0] = 0x7c;
+    const int fields[2] = {0x364, 0x368};
+    const uint32_t desc_failed[2] = {0x10026fd0, 0x10026f50};  // "[%d] Failure getting the surface ...", "... while ..."
+    for (int k = 0; k < 2; ++k) {
+        const int field = fields[k];
+        if (!at<void*>(ctx, field)) continue;
+        if (vcall(at<void*>(ctx, field), 0x60) == kSurfaceLost) vcall(at<void*>(ctx, field), 0x6c);
+        HRESULT hr = g_last_result() = vcall(at<void*>(ctx, field), 0x58, desc);
+        if (hr < 0) return surface_failure(desc_failed[k], hr);
+        uint32_t fx[0x19] = {};  // DDBLTFX, Füllfarbe 0
+        fx[0] = 0x64;
+        RECT rect;
+        SetRect(&rect, 0, 0, static_cast<int>(desc[3]), static_cast<int>(desc[2]));
+        hr = g_last_result() = vcall(at<void*>(ctx, field), 0x14, &rect, static_cast<void*>(nullptr),
+                                     static_cast<void*>(nullptr), 0x1000400u, fx);
+        if (hr < 0) return surface_failure(0x10026f00, hr);  // "[%d] Clearing the front buffer f..."
+    }
+    return 1;
+}
+D3D_HOOK(0x10004430, clear_surfaces_10004430, "81 ec f0 00 00 00 53 56");
+
+// Bild zeigen: im Vollbild (+0x1a0) Flip (+0x2c) des Vorderpuffers +0x364 mit dem Rückpuffer +0x368 und DDFLIP_WAIT,
+// im Fenster Blt (+0x14) des Rückpuffers (Größe aus dem Modus +0x38c: +4, +8) in die Client-Fläche des Fensters +0x370
+// in Bildschirmkoordinaten, dann warten, solange GetBltStatus (+0x34) WASSTILLDRAWING oder 0x887601ae liefert.
+// Bei DDERR_SURFACELOST beide wiederherstellen (+0x6c), leeren (0x10004430) und 1. Sonst 1 bei Erfolg, 0 ohne
+// Gerät (+0x1ac) oder bei Fehler.
+// FUNCTION: D3D 0x10004110
+int __cdecl present_10004110(void* ctx) {
+    if (at(ctx, 0x1ac) == 0) return 0;
+    HRESULT hr;
+    if (at(ctx, 0x1a0) != 0) {
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x364), 0x2c, at<void*>(ctx, 0x368), 8u);
+    } else {
+        uint8_t* mode = at<uint8_t*>(ctx, 0x38c);
+        RECT src;
+        SetRect(&src, 0, 0, at(mode, 4), at(mode, 8));
+        RECT dst;
+        GetClientRect(at<HWND>(ctx, 0x370), &dst);
+        POINT origin;
+        origin.y = 0;
+        origin.x = 0;
+        ClientToScreen(at<HWND>(ctx, 0x370), &origin);
+        dst.left += origin.x;
+        dst.right += origin.x;
+        dst.top += origin.y;
+        dst.bottom += origin.y;
+        g_last_result() = vcall(at<void*>(ctx, 0x364), 0x14, &dst, at<void*>(ctx, 0x368), &src, 0x1000000u,
+                                static_cast<void*>(nullptr));
+        for (;;) {
+            const HRESULT status = vcall(at<void*>(ctx, 0x364), 0x34, 2u);
+            if (status != kWasStillDrawing && status != kBltStatusBusy) break;
+            Sleep(1);
+        }
+        hr = g_last_result();
+    }
+    if (hr == kSurfaceLost) {
+        vcall(at<void*>(ctx, 0x364), 0x6c);
+        vcall(at<void*>(ctx, 0x368), 0x6c);
+        clear_surfaces_10004430(ctx);
+        return 1;
+    }
+    return hr >= 0 ? 1 : 0;
+}
+D3D_HOOK(0x10004110, present_10004110, "83 ec 28 56 8b 74 24 30");
+
+// Oberflächen neu anlegen: Clipper +0x360, Rückpuffer +0x368 und Vorderpuffer +0x364 freigeben, Größe +0x1c4/+0x1c8
+// nach +0x3ac/+0x3b0. Vollbild (+0x1a0 == 1): Primary mit Flip-Kette und einem Rückpuffer (Caps 0x2218), Rückpuffer
+// über GetAttachedSurface (Caps DDSCAPS_BACKBUFFER). Fenster: Primary (Caps 0x200), Rückpuffer als Offscreen-Fläche
+// Breite x Höhe (Caps 0x2040), Clipper (CreateClipper +0x10) am Fenster +0x370 (SetHWnd +0x20) und am Vorderpuffer
+// (SetClipper +0x70). Danach leeren (0x10004430). 0 bei Fehler, sonst 1.
+// FUNCTION: D3D 0x10005040
+int __cdecl create_surfaces_10005040(void* ctx) {
+    release_field(ctx, 0x360);
+    release_field(ctx, 0x368);
+    release_field(ctx, 0x364);
+    const uint32_t width = at<uint32_t>(ctx, 0x1c4);
+    const uint32_t height = at<uint32_t>(ctx, 0x1c8);
+    at<uint32_t>(ctx, 0x3ac) = width;
+    at<uint32_t>(ctx, 0x3b0) = height;
+    void** front = &at<void*>(ctx, 0x364);
+    uint32_t desc[0x1f] = {};  // DDSURFACEDESC2
+    HRESULT hr;
+    if (at(ctx, 0x1a0) == 1) {
+        desc[0] = 0x7c;
+        desc[1] = 0x21;  // DDSD_CAPS | DDSD_BACKBUFFERCOUNT
+        desc[0x1a] = 0x2218;
+        desc[5] = 1;
+        desc[3] = width;
+        desc[2] = height;
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, front, static_cast<void*>(nullptr));
+        // "CreateSurface for fullscreen fli...", "There was not enough video memor..."
+        if (hr < 0) return create_surface_failure(hr, 0x10027898, 0x100277f0);
+        uint32_t caps[4] = {4, 0, 0, 0};
+        hr = g_last_result() = vcall(*front, 0x30, caps, &at<void*>(ctx, 0x368));
+        if (hr < 0) return report_failure(0x100277bc, hr);  // "GetAttachedSurface failed to get..."
+    } else {
+        desc[0] = 0x7c;
+        desc[1] = 1;  // DDSD_CAPS
+        desc[0x1a] = 0x200;
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, front, static_cast<void*>(nullptr));
+        // "CreateSurface for window front b...", "There was not enough video memor..."
+        if (hr < 0) return create_surface_failure(hr, 0x10027764, 0x1002768c);
+        desc[2] = at<uint32_t>(ctx, 0x1c8);
+        desc[3] = at<uint32_t>(ctx, 0x1c4);
+        desc[1] = 7;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
+        desc[0x1a] = 0x2040;
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, &at<void*>(ctx, 0x368),
+                                     static_cast<void*>(nullptr));
+        // "CreateSurface for window back bu...", "There was not enough video memor..."
+        if (hr < 0) return create_surface_failure(hr, 0x10027634, 0x10027550);
+        void** clipper = &at<void*>(ctx, 0x360);
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x10, 0u, clipper, static_cast<void*>(nullptr));
+        if (hr < 0) return report_failure(0x10027510, hr);  // "CreateClipper failed (%s) in(man..."
+        hr = g_last_result() = vcall(*clipper, 0x20, 0u, at<uint32_t>(ctx, 0x370));
+        if (hr < 0) return report_failure(0x100274c0, hr);  // "Attaching clipper to window fail..."
+        hr = g_last_result() = vcall(*front, 0x70, *clipper);
+        if (hr < 0) return report_failure(0x1002746c, hr);  // "Attaching clipper to front buffe..."
+    }
+    clear_surfaces_10004430(ctx);
+    return 1;
+}
+D3D_HOOK(0x10005040, create_surfaces_10005040, "81 ec 8c 00 00 00 53 55 56");
+
+// Z-Puffer +0x36c freigeben und neu anlegen: 0 ohne gewähltes Gerät (+0x394); nur wenn das Gerät +0x114 und ein
+// Z-Pufferformat (+0x39c) hat: Oberfläche Breite x Höhe mit Caps DDSCAPS_ZBUFFER | VIDEOMEMORY, Pixelformat
+// DDPF_ZBUFFER mit Tiefe (+0x10) und Maske (+0x18) des Formats, dann AddAttachedSurface (+0xc) am Rückpuffer +0x368.
+// 0 bei Fehler, sonst 1.
+// FUNCTION: D3D 0x100054c0
+int __cdecl create_zbuffer_100054c0(void* ctx) {
+    release_field(ctx, 0x36c);
+    uint8_t* device = at<uint8_t*>(ctx, 0x394);
+    if (!device) return 0;
+    uint8_t* format = at<uint8_t*>(ctx, 0x39c);
+    if (at(device, 0x114) == 0 || !format) return 1;
+    uint32_t desc[0x1f] = {};
+    desc[2] = at<uint32_t>(ctx, 0x1c8);
+    desc[3] = at<uint32_t>(ctx, 0x1c4);
+    desc[0] = 0x7c;
+    desc[1] = 0x1007;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT
+    desc[0x1a] = 0x24000;
+    desc[0x13] = 0x400;  // ddpfPixelFormat.dwFlags = DDPF_ZBUFFER
+    desc[0x12] = 0x20;
+    desc[0x15] = at<uint32_t>(format, 0x10);
+    desc[0x17] = at<uint32_t>(format, 0x18);
+    void** zbuffer = &at<void*>(ctx, 0x36c);
+    HRESULT hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, zbuffer, static_cast<void*>(nullptr));
+    // "CreateSurface for Z-buffer faile...", "There was not enough video memor..."
+    if (hr < 0) return create_surface_failure(hr, 0x10027a7c, 0x1002799c);
+    hr = g_last_result() = vcall(at<void*>(ctx, 0x368), 0xc, *zbuffer);
+    if (hr < 0) return report_failure(0x10027948, hr);  // "AddAttachedBuffer failed for Z-B..."
+    return 1;
+}
+D3D_HOOK(0x100054c0, create_zbuffer_100054c0, "83 ec 7c 53 56 8b b4 24 88 00 00 00");
+
+// Einstellungen in die Registry: HKLM\software\BTS\SPPD\v1.00.000\Display\<SPPD_GUID>\Preferences, Dwords
+// "Full Screen" (+0x1a0), "Width" (+0x1c4), "Height" (+0x1c8), 0x10027c48 (+0x1cc), 0x10027c40 (+0x1d4), "Z Depth"
+// (+0x1d0), "Palette" (+0x1b0), "AutoMipMap" (+0x1a4), dazu die GUIDs +0x190 ("DirectDraw") und +0x180 ("D3D Driver")
+// als Text (Länge = Zeichen samt Null aus StringFromGUID2). 1, wenn alles bis dahin klappt, sonst -1.
+// FUNCTION: D3D 0x100059d0
+int __cdecl prefs_save_100059d0(void* ctx) {
+    HKEY prefs = nullptr;
+    HKEY guid_key = nullptr;
+    HKEY display = nullptr;
+    HKEY software = nullptr;
+    int result = -1;
+    DWORD disposition;
+    char text[0x800];
+    wchar_t wide_dd[0x800];
+    wchar_t wide_d3d[0x800];
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, str(0x10027c90), 0, 0x2001f, &software) == 0 &&
+        RegCreateKeyExA(software, str(0x10027c74), 0, nullptr, 0, 0x2001f, nullptr, &display, &disposition) == 0 &&
+        StringFromGUID2(*guid(0x10026ee0), wide_dd, 0x800) != 0) {
+        WideCharToMultiByte(0, 0, wide_dd, -1, text, 0x800, nullptr, nullptr);
+        if (RegCreateKeyExA(display, text, 0, nullptr, 0, 0x2001f, nullptr, &guid_key, &disposition) == 0 &&
+            RegCreateKeyExA(guid_key, str(0x10027c68), 0, nullptr, 0, 0x2001f, nullptr, &prefs, &disposition) == 0) {
+            const int dd_len = StringFromGUID2(at<GUID>(ctx, 0x190), wide_dd, 0x800);
+            if (dd_len != 0) {
+                const int d3d_len = StringFromGUID2(at<GUID>(ctx, 0x180), wide_d3d, 0x800);
+                if (d3d_len != 0) {
+                    const uint32_t values[8][2] = {{0x10027c5c, 0x1a0}, {0x10027c54, 0x1c4}, {0x10027c4c, 0x1c8},
+                                                   {0x10027c48, 0x1cc}, {0x10027c40, 0x1d4}, {0x10027c38, 0x1d0},
+                                                   {0x10027c30, 0x1b0}, {0x10027c24, 0x1a4}};
+                    for (const auto& v : values) {
+                        RegSetValueExA(prefs, str(v[0]), 0, REG_DWORD, &at<BYTE>(ctx, static_cast<int>(v[1])), 4);
+                    }
+                    WideCharToMultiByte(0, 0, wide_dd, -1, text, 0x800, nullptr, nullptr);
+                    RegSetValueExA(prefs, str(0x10027c18), 0, REG_SZ, reinterpret_cast<const BYTE*>(text),
+                                   static_cast<DWORD>(dd_len));
+                    WideCharToMultiByte(0, 0, wide_d3d, -1, text, 0x800, nullptr, nullptr);
+                    RegSetValueExA(prefs, str(0x10027c0c), 0, REG_SZ, reinterpret_cast<const BYTE*>(text),
+                                   static_cast<DWORD>(d3d_len));
+                    result = 1;
+                }
+            }
+        }
+    }
+    if (prefs) RegCloseKey(prefs);
+    if (guid_key) RegCloseKey(guid_key);
+    if (display) RegCloseKey(display);
+    if (software) RegCloseKey(software);
+    return result;
+}
+D3D_HOOK(0x100059d0, prefs_save_100059d0, "b8 1c 28 00 00 e8 06 1c 01 00");
+
+// Einstellungen aus der Registry (Schlüssel und Werte wie 0x100059d0), jeder Wert samt Ergebnis ins Log. Fehlt ein
+// Wert, bleibt das Feld und das Ergebnis wird -1; die GUIDs per CLSIDFromString nach +0x190 und +0x180. -1, wenn ein
+// Schlüssel fehlt oder ein Wert nicht gelesen werden konnte, sonst 1. Aufrufer: 0x10007020, SPPD_GetDefaultMode.
+// FUNCTION: D3D 0x10005cc0
+int __cdecl prefs_load_10005cc0(void* ctx) {
+    HKEY prefs = nullptr;
+    HKEY guid_key = nullptr;
+    HKEY display = nullptr;
+    HKEY software = nullptr;
+    int result = -1;
+    DWORD disposition;
+    DWORD type;
+    DWORD size;
+    char text[0x800];
+    wchar_t wide[0x800];
+    debug_printf_10016040()(str(0x10027e48));  // "[D3D]: Reading Preferences from r..."
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, str(0x10027c90), 0, 0x2001f, &software) == 0) {
+        debug_printf_10016040()(str(0x10027e28), str(0x10027c90));  // "[D3D]: SPW_PATH_SOFTWARE: [%s]"
+        if (RegCreateKeyExA(software, str(0x10027c74), 0, nullptr, 0, 0x2001f, nullptr, &display, &disposition) == 0) {
+            debug_printf_10016040()(str(0x10027e08), str(0x10027c74));  // "[D3D]: SPW_PATH_DISPLAY: [%s]"
+            if (StringFromGUID2(*guid(0x10026ee0), wide, 0x800) != 0) {
+                WideCharToMultiByte(0, 0, wide, -1, text, 0x800, nullptr, nullptr);
+                debug_printf_10016040()(str(0x10027dec), text);  // "[D3D]: Driver GUID: [%s]"
+                if (RegCreateKeyExA(display, text, 0, nullptr, 0, 0x2001f, nullptr, &guid_key, &disposition) == 0 &&
+                    RegCreateKeyExA(guid_key, str(0x10027c68), 0, nullptr, 0, 0x2001f, nullptr, &prefs,
+                                    &disposition) == 0) {
+                    int r = 1;
+                    // Name, Feld, Logzeile ("[D3D]: REG> FULLSCREEN: [%d]" usw.)
+                    const uint32_t values[8][3] = {
+                        {0x10027c5c, 0x1a0, 0x10027dcc}, {0x10027c54, 0x1c4, 0x10027db0},
+                        {0x10027c4c, 0x1c8, 0x10027d94}, {0x10027c48, 0x1cc, 0x10027d7c},
+                        {0x10027c40, 0x1d4, 0x10027d64}, {0x10027c38, 0x1d0, 0x10027d48},
+                        {0x10027c30, 0x1b0, 0x10027d2c}, {0x10027c24, 0x1a4, 0x10027d0c}};
+                    for (const auto& v : values) {
+                        size = 4;
+                        if (RegQueryValueExA(prefs, str(v[0]), nullptr, &type, &at<BYTE>(ctx, static_cast<int>(v[1])),
+                                             &size) != 0) {
+                            r = -1;
+                        }
+                        debug_printf_10016040()(str(v[2]), at(ctx, static_cast<int>(v[1])));
+                    }
+                    size = 0x800;
+                    if (RegQueryValueExA(prefs, str(0x10027c18), nullptr, &type, reinterpret_cast<BYTE*>(text),
+                                         &size) == 0) {
+                        MultiByteToWideChar(0, 0, text, -1, wide, 0x800);
+                        CLSIDFromString(wide, &at<CLSID>(ctx, 0x190));
+                        debug_printf_10016040()(str(0x10027cec), text);  // "[D3D]: REG> DirectDraw: [%s]"
+                    } else {
+                        r = -1;
+                    }
+                    size = 0x800;
+                    if (RegQueryValueExA(prefs, str(0x10027c0c), nullptr, &type, reinterpret_cast<BYTE*>(text),
+                                         &size) == 0) {
+                        MultiByteToWideChar(0, 0, text, -1, wide, 0x800);
+                        CLSIDFromString(wide, &at<CLSID>(ctx, 0x180));
+                        debug_printf_10016040()(str(0x10027ccc), text);  // "[D3D]: REG> D3D Driver: [%s]"
+                    } else {
+                        r = -1;
+                    }
+                    result = r;
+                }
+            }
+        }
+    }
+    debug_printf_10016040()(str(0x10027c9c));  // "[D3D]: ~Reading Preferences from..."
+    if (prefs) RegCloseKey(prefs);
+    if (guid_key) RegCloseKey(guid_key);
+    if (display) RegCloseKey(display);
+    if (software) RegCloseKey(software);
+    return result;
+}
+D3D_HOOK(0x10005cc0, prefs_load_10005cc0, "b8 20 18 00 00 e8 16 19 01 00");
+
+// Treiber per Dialogen einrichten (Export SPPD_Configure über 0x10002f50): Bit 0 von options[1] löschen, einen
+// leeren Display-Kontext (0x3bc Byte) auf dem Stapel nach 0x100380ec (zeigt nach der Rückkehr ins Leere, wie im
+// Original), dann Dialoge 0x65 bis 0x69 (Rückrufe 0x10006160, 0x100062d0, 0x100064a0, 0x10006700, 0x10006a20) im
+// Wechsel mit Aufzählen und Auswählen von Treiber, Modi, Gerät und Z-Pufferformat. Danach Gerät, D3D und DirectDraw
+// freigeben, Listen leeren und die Auswahl speichern (0x100059d0, dessen Ergebnis). -1, wenn ein Schritt scheitert.
+// FUNCTION: D3D 0x10006be0
+int __cdecl configure_driver_dialogs_10006be0(HINSTANCE instance, uint32_t /*unused*/, uint32_t* options) {
+    if (options && (options[1] & 1)) options[1] &= ~1u;
+    uint32_t context[0xef] = {};
+    g_display_context() = context;
+    auto dialog = [instance](int id, uint32_t proc) {
+        return DialogBoxParamA(instance, MAKEINTRESOURCEA(id), nullptr, reinterpret_cast<DLGPROC>(code(proc)), 0);
+    };
+    if (dialog(0x65, 0x10006160) == 0) return -1;
+    if (!enumerate_ddraw_drivers_10004730(g_display_context())) return -1;
+    if (dialog(0x66, 0x100062d0) == 0) return -1;
+    if (!create_ddraw_for_driver_10004790(g_display_context())) return -1;
+    if (!enumerate_display_modes_10004ae0(g_display_context())) return -1;
+    if (!query_d3d7_interface_10004b90(g_display_context())) return -1;
+    if (!enumerate_d3d_devices_10004eb0(g_display_context())) return -1;
+    if (dialog(0x67, 0x100064a0) == 0) return -1;
+    if (!list390_select_by_guid_10004f00()(g_display_context())) return -1;
+    if (!call_with_device_guid(display_modes_filter_100049c0, g_display_context())) return -1;
+    if (dialog(0x68, 0x10006700) == 0) return -1;
+    if (!enumerate_zbuffer_formats_10005420(g_display_context())) return -1;
+    if (!call_with_device_guid(zbuffer_formats_validate_10004940, g_display_context())) return -1;
+    if (dialog(0x69, 0x10006a20) == 0) return -1;
+    release_field(g_display_context(), 0x35c);
+    release_field(g_display_context(), 0x358);
+    release_field(g_display_context(), 0x354);
+    free_display_modes_10003ff0()(g_display_context());
+    zbuffer_format_list_clear_10004040(g_display_context());
+    device_list_clear_10004090(g_display_context());
+    free_driver_list_10003fa0()(g_display_context());
+    return prefs_save_100059d0(g_display_context());
+}
+D3D_HOOK(0x10006be0, configure_driver_dialogs_10006be0, "8b 4c 24 0c 81 ec bc 03 00 00");
+
+// Betriebssystem und DirectX-Version (0x10002b00) als Text ins Log. Rückgabe: Ergebnis des letzten Log-Aufrufs.
+// FUNCTION: D3D 0x10006ec0
+int __cdecl log_dx_version_10006ec0() {
+    DWORD version = 0;
+    DWORD platform = 0;
+    get_dx_version_10002b00()(&version, &platform);
+    // "OS: Windows 9x", "OS: Windows NT", "Error!"
+    const char* os = str(platform == 1 ? 0x100280fc : platform == 2 ? 0x1002810c : 0x1002811c);
+    uint32_t dx;
+    switch (version) {
+        case 0: dx = 0x100280d0; break;      // "Dx: No DirectX installed"
+        case 0x100: dx = 0x100280ec; break;  // "Dx: DirectX 1"
+        case 0x200: dx = 0x100280c0; break;
+        case 0x300: dx = 0x100280b0; break;
+        case 0x500: dx = 0x100280a0; break;
+        case 0x600: dx = 0x10028040; break;
+        case 0x601: dx = 0x10028050; break;  // "Dx: DirectX 6.1"
+        case 0x700: dx = 0x10028060; break;  // "Dx: DirectX 7 or better"
+        default: dx = 0x10028078; break;     // "Unknown version of DirectX insta..."
+    }
+    char text[0x100];
+    const size_t os_len = std::strlen(os);
+    std::memcpy(text, os, os_len + 1);
+    std::memcpy(text + os_len, str(dx), std::strlen(str(dx)) + 1);
+    debug_printf_10016040()(str(0x1002801c), version, platform);  // "[D3D] DirectX Version [%X : %X]:"
+    debug_printf_10016040()(str(0x10028018), text);
+    return debug_printf_10016040()(str(0x10028000));  // "[D3D] ~DirectX Version"
+}
+D3D_HOOK(0x10006ec0, log_dx_version_10006ec0, "81 ec 08 01 00 00 8d 44 24 04");
+
+// Treiber anlegen (aus SPPD_Create): Version ins Log, Kontextfelder +0x108 bis +0x3bb auf 0, Heaps anlegen (Treiber
+// 0x387520 + Verwaltung in mem_alloc, darin General, TextureNames und Texture nach +0x10c/+0x110/+0x114; der Haupt-Heap
+// auch nach 0x10038304), Vorgaben (Vollbild, 640 x 480, 16 Bit, Texturen 32 Bit, Z 16 Bit), fünf Listen, dann
+// Einstellungen laden und DirectDraw, Modus, D3D, Gerät, Oberflächen, Z-Puffer und Texturformate einrichten. Im
+// Fenster wird das Fenster vorher auf die Modusgröße samt Rahmen gebracht; eine Z-Tiefe über der Farbtiefe des
+// Desktops wird gekürzt; ohne 32-Bit-Texturen (0x10007720) werden 16 Bit gespeichert. 1 bei Erfolg, 0 wenn
+// GetDisplayMode scheitert, sonst -1.
+// FUNCTION: D3D 0x10007020
+int __cdecl driver_create_10007020(void* obj, uint32_t window) {
+    log_dx_version_10006ec0();
+    uint8_t* ctx = display_of(obj);
+    if (!ctx) return -1;
+    std::memset(ctx + 0x108, 0, 0xad * 4);
+    const int overhead = heap_overhead_10016830()();
+    const int unit = return_0x10_10016820()();
+    const uint32_t driver_size = static_cast<uint32_t>(unit * 3 + overhead * 4 + 0x387520);
+    const uint32_t driver_mem = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(mem_alloc_10016440()(driver_size)));
+    at<uint32_t>(ctx, 0x108) = heap_create_10016460()(driver_mem, driver_size, str(0x10028270));  // "SPPDD3D_DriverBlock"
+    const uint32_t blocks[3][3] = {{0x927c0, 0x10028258, 0x10c},    // "SPPDD3D_GeneralBlock"
+                                   {0x186a0, 0x1002823c, 0x110},    // "SPPDD3D_TextureNamesBlock"
+                                   {0x2dc6c0, 0x10028224, 0x114}};  // "SPPDD3D_TextureBlock"
+    for (const auto& b : blocks) {
+        const uint32_t size = static_cast<uint32_t>(heap_overhead_10016830()()) + b[0];
+        const uint32_t alloc_size = static_cast<uint32_t>(heap_overhead_10016830()()) + b[0];
+        const uint32_t mem = heap_alloc_10016510()(at<uint32_t>(ctx, 0x108), alloc_size);
+        at<uint32_t>(ctx, static_cast<int>(b[2])) = heap_create_10016460()(mem, size, str(b[1]));
+    }
+    g_driver_heap_10038304() = at<uint32_t>(ctx, 0x108);
+    if (at<uint32_t>(ctx, 0x108) == 0) {
+        driver_log_error_10002ac0()(str(0x100281b8), 0x1e8480);  // "Failed to allocate the %d bytes o..."
+        return -1;
+    }
+    at<uint32_t>(ctx, 0x370) = window;
+    at<uint32_t>(ctx, 0x1a0) = 1;
+    at<uint32_t>(ctx, 0x1c4) = 0x280;
+    at<uint32_t>(ctx, 0x1c8) = 0x1e0;
+    at<uint32_t>(ctx, 0x1cc) = 0x10;
+    at<uint32_t>(ctx, 0x1d4) = 0x20;
+    at<uint32_t>(ctx, 0x1d0) = 0x10;
+    at<uint32_t>(ctx, 0x1a4) = 0;
+    at<uint32_t>(ctx, 0x1a8) = 0;
+    at<uint32_t>(ctx, 0x1b4) = 0;
+    list_init_10015e50()(&at<uint32_t>(ctx, 0x118));
+    list_init_10015e50()(&at<uint32_t>(ctx, 0x120));
+    list_init_10015e50()(&at<uint32_t>(ctx, 0x128));
+    list_init_10015e50()(&at<uint32_t>(ctx, 0x130));
+    list_init_10015e50()(&at<uint32_t>(ctx, 0x170));
+    at<uint32_t*>(ctx, 0x138) = &at<uint32_t>(ctx, 0x130);
+    if (prefs_load_10005cc0(ctx) != 1) return -1;
+    at<uint32_t>(ctx, 0x1ac) = 1;
+    if (!enumerate_ddraw_drivers_10004730(ctx)) return -1;
+    if (!create_ddraw_for_driver_10004790(ctx)) return -1;
+    if (!query_current_display_mode_10004860(ctx)) return -1;
+    if (!enumerate_display_modes_10004ae0(ctx)) return -1;
+    if (!display_mode_select_10004b30()(ctx)) return -1;
+    if (!query_d3d7_interface_10004b90(ctx)) return -1;
+    if (!enumerate_d3d_devices_10004eb0(ctx)) return -1;
+    if (!list390_select_by_guid_10004f00()(ctx)) return -1;
+    if (!call_with_device_guid(display_modes_filter_100049c0, ctx)) return -1;
+    if (at(at<uint8_t*>(ctx, 0x38c), 0x10) == 0) return -1;
+    if (!update_client_area_10004e20()(ctx)) return -1;
+    if (at(ctx, 0x1a0) == 0) {
+        if (at(ctx, 0x1c4) != at(ctx, 0x3a4) || at(ctx, 0x1c8) != at(ctx, 0x3a8)) {
+            const int frame_x = GetSystemMetrics(SM_CXFRAME) * 2;
+            int frame_y = GetSystemMetrics(SM_CYFRAME) * 2;
+            frame_y += GetSystemMetrics(SM_CYMENU);
+            frame_y += GetSystemMetrics(SM_CYCAPTION);
+            frame_y += at(ctx, 0x1c8);
+            SetWindowPos(at<HWND>(ctx, 0x370), nullptr, 0, 0, frame_x + at(ctx, 0x1c4), frame_y, SWP_NOMOVE);
+            if (!update_client_area_10004e20()(ctx)) return -1;
+        }
+        if (!set_cooperative_level_10004f80(ctx)) return -1;
+    } else {
+        if (!set_cooperative_level_10004f80(ctx)) return -1;
+        if (!set_display_mode_10005000()(ctx)) return -1;
+    }
+    if (!create_surfaces_10005040(ctx)) return -1;
+    uint32_t desc[0x1f] = {};
+    desc[0] = 0x7c;
+    const HRESULT hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x30, desc);
+    if (hr < 0) return report_failure(0x100270e0, hr);  // "Getting the current display mode...", Ergebnis 0
+    const uint32_t bpp = desc[0x15];
+    if (at<uint32_t>(ctx, 0x1d0) > bpp) {
+        debug_printf_10016040()(str(0x10028124), at<uint32_t>(ctx, 0x1d0), bpp, bpp);  // "[D3D DRIVER][WARNING:] ..."
+        at<uint32_t>(ctx, 0x1d0) = bpp;
+    }
+    if (!enumerate_zbuffer_formats_10005420(ctx)) return -1;
+    if (!call_with_device_guid(zbuffer_formats_validate_10004940, ctx)) return -1;
+    if (!list398_select_10005480()(ctx)) return -1;
+    if (!create_zbuffer_100054c0(ctx)) return -1;
+    if (!create_d3d_device_10005610(ctx)) return -1;
+    if (at(ctx, 0x394) != 0) {
+        if (texture_format_probe_10007720(ctx) == 0 && at<uint32_t>(ctx, 0x1d4) > 0x10) {
+            at<uint32_t>(ctx, 0x1d4) = 0x10;
+            prefs_save_100059d0(ctx);
+        }
+        if (!enumerate_texture_formats_10005880(ctx)) return -1;
+    }
+    at<uint32_t>(ctx, 0x1ac) = 1;
+    if (!set_default_render_states_100058d0()(ctx)) return -1;
+    texture_set_preload_100116c0()(1);
+    return 1;
+}
+D3D_HOOK(0x10007020, driver_create_10007020, "83 ec 7c 53 55 56 57");
+
+// Treiber freigeben (SPPD_Destroy, Fehlerpfad von SPPD_Create): -1 ohne Display-Kontext. Texturen leeren
+// (SPPD_PurgeTextures), Texturtabelle +0x178, Gerät, Z-Puffer, Clipper, Rück- und Vorderpuffer freigeben; im Vollbild
+// RestoreDisplayMode (+0x4c) und SetCooperativeLevel normal (+0x50, 8), Fehler dort ergeben -1. Dann D3D und DirectDraw
+// freigeben, alle Listen leeren und den Treiber-Heap +0x108 freigeben. 1, sonst -1.
+// FUNCTION: D3D 0x10007560
+int __cdecl driver_release_10007560(void* obj) {
+    uint8_t* ctx = display_of(obj);
+    if (!ctx) return -1;
+    purge_textures_100032d0()(obj);
+    if (const uint32_t table = at<uint32_t>(ctx, 0x178)) {
+        texture_table_free_10011390()(table);
+        at<uint32_t>(ctx, 0x178) = 0;
+    }
+    int result = 1;
+    release_field(ctx, 0x35c);
+    release_field(ctx, 0x36c);
+    release_field(ctx, 0x360);
+    release_field(ctx, 0x368);
+    release_field(ctx, 0x364);
+    if (at(ctx, 0x1a0) != 0) {
+        HRESULT hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x4c);
+        if (hr < 0) {
+            report_failure(0x100282d0, hr);  // "RestoreDisplayMode failed (%s) i..."
+            result = -1;
+        } else {
+            hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x50, at<uint32_t>(ctx, 0x370), 8u);
+            if (hr < 0) {
+                report_failure(0x10028284, hr);  // "SetCooperativeLevel to normal fa..."
+                result = -1;
+            }
+        }
+    }
+    release_field(ctx, 0x358);
+    release_field(ctx, 0x354);
+    free_display_modes_10003ff0()(ctx);
+    zbuffer_format_list_clear_10004040(ctx);
+    device_list_clear_10004090(ctx);
+    texture_format_list_free_100040e0(ctx);
+    free_driver_list_10003fa0()(ctx);
+    list_free_all_10015e70()(&at<uint32_t>(ctx, 0x128));
+    if (void* heap = at<void*>(ctx, 0x108)) {
+        mem_free_10016450()(heap);
+        at<void*>(ctx, 0x108) = nullptr;
+    }
+    return result;
+}
+D3D_HOOK(0x10007560, driver_release_10007560, "8b 44 24 04 56 57 33 ff");

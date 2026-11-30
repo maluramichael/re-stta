@@ -2676,3 +2676,805 @@ uint32_t* __cdecl colour_modulate_10015ae0(uint32_t a, uint32_t b, uint32_t* out
     return out;
 }
 D3D_HOOK(0x10015ae0, colour_modulate_10015ae0, "83 ec 08 53 55 56 8b 74 24 18");
+
+// ---- Welle D4, Paket d4_5: größere Funktionen aus 0x10012000 bis 0x10017fff (auch Nicht-Blätter).
+namespace {
+
+float& g_100bc248() { return d3d::global<float>(0x100bc248); }
+float& g_100bc24c() { return d3d::global<float>(0x100bc24c); }
+uint32_t& g_100bb3f0() { return d3d::global<uint32_t>(0x100bb3f0); }
+uint32_t& g_100bbe58() { return d3d::global<uint32_t>(0x100bbe58); }
+uint32_t& g_100bc090() { return d3d::global<uint32_t>(0x100bc090); }
+uint32_t& g_100bc240() { return d3d::global<uint32_t>(0x100bc240); }
+uint32_t& g_100bbff8() { return d3d::global<uint32_t>(0x100bbff8); }
+uint32_t& g_100bc000() { return d3d::global<uint32_t>(0x100bc000); }
+uint32_t& g_100bc244() { return d3d::global<uint32_t>(0x100bc244); }
+uint32_t& g_100bc098() { return d3d::global<uint32_t>(0x100bc098); }
+float* g_matrix_100bb22c() { return &d3d::global<float>(0x100bb22c); }
+
+auto render_polygon_biased_1000aa00() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                                      uint32_t)>(0x1000aa00);
+}
+
+uint16_t& h(uint32_t addr, int offset) { return *reinterpret_cast<uint16_t*>(addr + offset); }
+
+// COM-Methode mit zwei Argumenten über den Vtable-Offset off (__stdcall, this auf dem Stapel).
+uint32_t com_call2(uint32_t obj, int off, uint32_t a, uint32_t b) {
+    auto* vtbl = *reinterpret_cast<uint8_t**>(obj);
+    return (*reinterpret_cast<uint32_t(__stdcall**)(uint32_t, uint32_t, uint32_t)>(vtbl + off))(obj, a, b);
+}
+
+// Grenzen aus 0x10016a30 mit Mitte (c, d), Radius r und Maßstab k, jede Kette im Register wie im Original:
+// out[0] = ftol((c - r) * k) ohne Zwischenrundung, out[1] = ftol(float(d - r) * k), out[2] = float(float(r + c) * k),
+// out[3] = float(float(d + r) * k) (Bitmuster). ftol wie __ftol: Rundungsmodus "chop", FISTP qword, unteres Dword.
+__declspec(naked) void __cdecl sphere_cell_bounds_x87(float /*c*/, float /*d*/, float /*r*/, float /*k*/,
+                                                      uint32_t* /*out*/) {
+    __asm {
+        push esi
+        mov esi, [esp + 0x18]
+        sub esp, 0xc
+        fnstcw word ptr [esp]
+        mov ax, word ptr [esp]
+        or ah, 0xc
+        mov word ptr [esp + 2], ax
+        fld dword ptr [esp + 0x14]
+        fsub dword ptr [esp + 0x1c]
+        fmul dword ptr [esp + 0x20]
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        mov eax, [esp + 4]
+        mov [esi], eax
+        fld dword ptr [esp + 0x18]
+        fsub dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [esp + 4]
+        fmul dword ptr [esp + 0x20]
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        mov eax, [esp + 4]
+        mov [esi + 4], eax
+        fld dword ptr [esp + 0x1c]
+        fadd dword ptr [esp + 0x14]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [esp + 4]
+        fmul dword ptr [esp + 0x20]
+        fstp dword ptr [esi + 8]
+        fld dword ptr [esp + 0x18]
+        fadd dword ptr [esp + 0x1c]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [esp + 4]
+        fmul dword ptr [esp + 0x20]
+        fstp dword ptr [esi + 0xc]
+        add esp, 0xc
+        pop esi
+        ret
+    }
+}
+
+// FLD a, FADD b, FSUB c, FSTP float: Bitmuster (beide Schritte im Register, 0x10014970).
+__declspec(naked) uint32_t __cdecl x87_add_sub_bits(float /*a*/, float /*b*/, float /*c*/) {
+    __asm {
+        fld dword ptr [esp + 4]
+        fadd dword ptr [esp + 8]
+        fsub dword ptr [esp + 0xc]
+        fstp dword ptr [esp + 4]
+        mov eax, [esp + 4]
+        ret
+    }
+}
+
+// FLD a, FSUB b, FADD c, FSTP float: Bitmuster (0x10014970).
+__declspec(naked) uint32_t __cdecl x87_sub_add_bits(float /*a*/, float /*b*/, float /*c*/) {
+    __asm {
+        fld dword ptr [esp + 4]
+        fsub dword ptr [esp + 8]
+        fadd dword ptr [esp + 0xc]
+        fstp dword ptr [esp + 4]
+        mov eax, [esp + 4]
+        ret
+    }
+}
+
+// Ein Eintrag des Kantenstapels von 0x10012630/0x10013130 (0x14 Byte wie im Original).
+struct EdgeRec {
+    int32_t a;
+    int32_t b;
+    int32_t mid;
+    uint32_t vtx;
+    int32_t depth;
+};
+
+// Globals und Ausgabefunktion, in denen sich 0x10012630 und 0x10013130 unterscheiden.
+struct EdgeTarget {
+    uint32_t& last;
+    uint32_t& cur;
+    uint32_t& depth;
+    uint16_t& cur_vtx;
+    uint16_t& last_vtx;
+    uint32_t& parity;
+    uint32_t(__cdecl* emit)(int, uint32_t);
+};
+
+// Gemeinsamer Rumpf von 0x10012630 und 0x10013130: Kante (a, b) mit Spitze apex bis zur Tiefe depth teilen,
+// solange das Zellbit 0x80 ([[0x100d2400]+0x1dcc] + vtx*16 + 8) gesetzt ist; jede Spitze einmal ausgeben.
+// t, Zellbasis und [[0x100bb3bc]+8] werden an denselben Stellen gelesen wie im Original. EAX beim RET im Original:
+// Adresse des ersten Stapeleintrags (zeigt auf freigegebenen Stapel, kein Aufrufer liest sie), hier 0.
+uint32_t edge_subdivide(const EdgeTarget& g, int a, int apex, int b, int depth) {
+    EdgeRec st[500];
+    uint32_t t = g_100d2400();
+    const uint8_t* cells = ptr(w(t, 0x1dcc));
+    uint32_t base = w(g_100bb3bc(), 8);
+    st[0].a = a;
+    st[0].b = b;
+    st[0].mid = apex;
+    st[0].vtx = w(t, 0x1470 + apex * 0x1c) + base;
+    st[0].depth = depth;
+    EdgeRec* r = &st[0];
+    EdgeRec* top = r + 1;
+    const auto marked = [cells](uint32_t v) { return (cells[v * 16 + 8] & 0x80) != 0; };
+    for (;;) {
+        bool process = marked(r->vtx);
+        if (process) {
+            while (r->depth > 1) {
+                EdgeRec* n = top;
+                n->a = r->a;
+                n->b = r->mid;
+                const int m = (r->b + r->a) >> 1;
+                n->mid = m;
+                n->depth = r->depth - 1;
+                n->vtx = w(t, 0x1470 + m * 0x1c) + base;
+                r = n;
+                ++top;
+                if (!marked(n->vtx)) {
+                    process = false;
+                    break;
+                }
+            }
+        }
+        for (;;) {
+            if (process) {
+                const int m = r->mid;
+                if (g.last != static_cast<uint32_t>(m) && g.cur != static_cast<uint32_t>(m)) {
+                    g.emit(m, r->vtx);
+                    if ((static_cast<uint32_t>(r->depth) + g.depth) & 1) {
+                        g.last = g.cur;
+                        g.last_vtx = g.cur_vtx;
+                        g.parity ^= 1;
+                    }
+                    t = g_100d2400();
+                    const uint16_t v = g_100bb2da();
+                    g.cur_vtx = v;
+                    g_100bb2da() = static_cast<uint16_t>(v + 1);
+                    g.cur = static_cast<uint32_t>(m);
+                    g.depth = static_cast<uint32_t>(r->depth);
+                }
+                if (r->depth > 1) break;
+            }
+            --top;
+            if (top == &st[0]) return 0;
+            r = top - 1;
+            process = true;
+        }
+        const int m = (r->b + r->a) >> 1;
+        r->a = r->mid;
+        base = w(g_100bb3bc(), 8);
+        --r->depth;
+        r->mid = m;
+        r->vtx = w(t, 0x1470 + m * 0x1c) + base;
+    }
+}
+
+}  // namespace
+
+// Zelle idx abwärts durch die Gruppen (0x40 Byte ab [0x100d2400]+0x1c) verfolgen: Bit "bit" in den Flags (+8) setzen
+// bzw. löschen; ohne Bit 0x20 je nach unterem Nibble Bit 0x80 löschen (Nibble 0, nur ohne 0x10) oder setzen (nur
+// wenn noch frei), dann Bit 0x100 in [0x100bc250] + k*0x74 + 0x44 für die Liste der Gruppe, rekursiv in die erste
+// Untergruppe (+0x1c, falls ihr Maskenbyte mask nicht enthält) und mit der zweiten (+0x3c) weiter. EAX wie im
+// Original: Zellzahl, 0, group oder mask je nach Ausstieg. Bedeutung nicht belegt.
+// FUNCTION: D3D 0x100139b0
+uint32_t __cdecl terrain_cell_propagate_100139b0(uint32_t idx, uint32_t group, uint32_t bit, uint32_t set,
+                                                 uint32_t mask) {
+    uint32_t t = g_100d2400();
+    if (idx >= w(t, 0x1da4)) return w(t, 0x1da4);
+    const uint8_t m = static_cast<uint8_t>(mask);
+    for (;;) {
+        if (group == 0) return 0;
+        uint8_t* e = ptr(w(t, 0x1dcc) + idx * 16);
+        const uint8_t b = static_cast<uint8_t>(1u << (bit & 0x1f));
+        const uint8_t f = static_cast<uint8_t>(set ? (e[8] | b) : (e[8] & ~b));
+        e[8] = f;
+        if (f & 0x20) return group;
+        uint32_t nset;
+        if (!(f & 0xf)) {
+            if (f & 0x10) return group;
+            e[8] = static_cast<uint8_t>(f & 0x7f);
+            nset = 0;
+        } else {
+            if (f & 0x80) return group;
+            e[8] = static_cast<uint8_t>(f | 0x80);
+            nset = 1;
+        }
+        const uint32_t off = group << 6;
+        t = g_100d2400();
+        const uint32_t rec = t + off + 0x1c;
+        if (static_cast<int>(w(rec, 8)) > 0) {
+            int i = 0;
+            uint32_t p = rec + 0xc;
+            do {
+                const uint32_t k = w(p, 0);
+                p += 4;
+                w(g_100bc250() + k * 0x74, 0x44) |= 0x100;
+                ++i;
+            } while (i < static_cast<int>(w(rec, 8)));
+            t = g_100d2400();
+        }
+        if (!(m & *ptr(rec + 0x1c))) {
+            terrain_cell_propagate_100139b0(w(rec, 4) + idx, h(rec, 0), h(rec, 2), nset, mask);
+            t = g_100d2400();
+        }
+        if (*ptr(t + off + 0x58) & m) return mask;
+        bit = h(t + off, 0x3e);
+        idx += w(t + off, 0x40);
+        group = h(t + off, 0x3c);
+        set = nset;
+        if (idx >= w(t, 0x1da4)) return group;
+    }
+}
+D3D_HOOK(0x100139b0, terrain_cell_propagate_100139b0, "8b 15 00 24 0d 10 53 8b 5c 24 08");
+
+// Wie 0x10013d40, aber Flag 0x10 der Zelle idx erst neu aus dem Abstandstest 0x10013b80 (Punkt [0x100bc248],
+// [0x100bc24c], Zelle +0/+4) gesetzt; nur ohne Bits 0x2f. EAX wie im Original ([0x100d2400], Flags im unteren Byte
+// über dem Testergebnis oder Ergebnis von 0x100139b0).
+// FUNCTION: D3D 0x10013c00
+uint32_t __cdecl terrain_cell_update_10013c00(uint32_t idx, int group, uint32_t mask) {
+    const uint32_t t = g_100d2400();
+    if (idx >= w(t, 0x1da4)) return t;
+    uint8_t* e = ptr(w(t, 0x1dcc) + idx * 16);
+    if (e[8] & 0x2f) return t;
+    const int hit = point_distance_test_10013b80(g_100bc248(), g_100bc24c(), at<float>(e, 0), at<float>(e, 4));
+    const uint8_t f = static_cast<uint8_t>(hit ? (e[8] | 0x10) : (e[8] & 0xef));
+    e[8] = f;
+    const uint32_t early = (static_cast<uint32_t>(hit) & ~0xffu) | f;
+    const uint8_t hi = f & 0x80;
+    if (hi && (f & 0x10)) return early;
+    if (!hi && !(f & 0x10)) return early;
+    e[8] = static_cast<uint8_t>(f ^ 0x80);
+    uint32_t g = g_100d2400();
+    const uint32_t off = static_cast<uint32_t>(group) << 6;
+    const uint32_t rec = off + g + 0x1c;
+    if (static_cast<int>(w(rec, 8)) > 0) {
+        int i = 0;
+        uint32_t p = rec + 0xc;
+        do {
+            const uint32_t k = w(p, 0);
+            p += 4;
+            w(g_100bc250() + k * 0x74, 0x44) |= 0x100;
+            ++i;
+        } while (i < static_cast<int>(w(rec, 8)));
+        g = g_100d2400();
+    }
+    const uint8_t m = static_cast<uint8_t>(mask);
+    if (!(m & *ptr(rec + 0x1c))) {
+        terrain_cell_propagate_100139b0(w(rec, 4) + idx, h(rec, 0), h(rec, 2), static_cast<uint32_t>(e[8] >> 7),
+                                        mask);
+        g = g_100d2400();
+    }
+    const uint32_t q = off + g;
+    if (*ptr(q + 0x58) & m) return g;
+    return terrain_cell_propagate_100139b0(w(q, 0x40) + idx, h(q, 0x3c), h(q, 0x3e),
+                                           static_cast<uint32_t>(e[8] >> 7), mask);
+}
+D3D_HOOK(0x10013c00, terrain_cell_update_10013c00, "a1 00 24 0d 10 53 55 56");
+
+// Kugel aus 0x10016b90 (Mitte [0x100bc460]/[0x100bc464], Radius [0x100bc42c]) auf das Blockraster von
+// s = [0x100bc458] (Maßstab s+0x1db4, Breite s+0x1d94, Höhe s+0x1d98, Blöcke 0x74 Byte ab [s+0x1dd8]) abbilden und
+// jeden Block im Rechteck, der den Kreistest 0x10016880 besteht, mit 0x10016970 einhängen. EAX: laufender
+// Blockindex am Ende wie im Original.
+// FUNCTION: D3D 0x10016a30
+uint32_t __cdecl sphere_cells_link_10016a30() {
+    const uint32_t s0 = g_100bc458();
+    uint32_t lim[4];
+    sphere_cell_bounds_x87(g_100bc460(), g_100bc464(), reinterpret_cast<float&>(g_100bc42c()),
+                           at<float>(ptr(s0), 0x1db4), lim);
+    const uint32_t x0 = lim[0];
+    const uint32_t y0 = lim[1];
+    const uint32_t x1 = ceil_to_int_100159f0(reinterpret_cast<const float&>(lim[2]));
+    const uint32_t y1 = ceil_to_int_100159f0(reinterpret_cast<const float&>(lim[3]));
+    const uint32_t width = w(g_100bc458(), 0x1d94);
+    const uint32_t stride = width - x1 + x0;
+    uint32_t idx = width * y0 + x0;
+    for (uint32_t y = y0; y < y1; ++y) {
+        if (x0 < x1) {
+            uint32_t off = idx * 0x74;
+            idx += x1 - x0;
+            for (uint32_t x = x0; x < x1; ++x, off += 0x74) {
+                const uint32_t s = g_100bc458();
+                if (y < w(s, 0x1d98) && x < w(s, 0x1d94)) {
+                    uint8_t* cell = ptr(w(s, 0x1dd8) + off);
+                    if (square_circle_test_10016880(cell)) node_link_10016970(cell);
+                }
+            }
+        }
+        idx += stride;
+    }
+    return idx;
+}
+D3D_HOOK(0x10016a30, sphere_cells_link_10016a30, "83 ec 2c d9 05 60 c4 0b 10");
+
+// Für jeden Knoten der Liste node+0x10: je drei Einträge (0x1c Byte ab Knoten+0xc) zu Ecken umrechnen (Punkt +8
+// mit der Matrix [[a+0x54]+8]+0x5c über 0x10015c30, Farbe +4 je nach Flag 0x100 von [node+0xc] um [p+0xdc]
+// gemindert bzw. auf 24 Bit gekürzt, UV +0x14/+0x18 mit Flag 0x80 um p+0xd4/+0xd8 verschoben) und je nach Modus
+// [p+0x14] (1, 3: Textur [[0x100bb3f0]+0x140], 2: +0x148) über 0x1000aa00 zeichnen. EAX: 0. Bedeutung aus den
+// Aufgerufenen geschlossen, nicht belegt.
+// FUNCTION: D3D 0x10013300
+uint32_t __cdecl node_draw_triangles_10013300(uint8_t* node, uint8_t* a, uint32_t b) {
+    const uint32_t ctx = at(a, 0x50);
+    const float* m = reinterpret_cast<const float*>(w(at(a, 0x54), 8) + 0x5c);
+    uint32_t* head = reinterpret_cast<uint32_t*>(node + 0x10);
+    uint32_t item = list_first_10015fd0(head);
+    uint8_t* p = ptr(at(node, 0xc));
+    const uint32_t tex_arg = at(p, 0xa0);
+    if (!item) return 0;
+    do {
+        uint8_t* src = ptr(item + 0xc);
+        for (uint32_t j = 0; j < w(item, 8); j += 3) {
+            uint8_t verts[3 * 0x1c];
+            for (int k = 0; k < 3; ++k) {
+                uint8_t* v = verts + k * 0x1c;
+                vec3_transform_affine_10015c30(m, reinterpret_cast<const float*>(src + 8),
+                                               reinterpret_cast<float*>(v + 8));
+                at(v, 0x14) = at(src, 0x14);
+                at(v, 0x18) = at(src, 0x18);
+                if (at<uint8_t>(p, 0xc) & 0x80) {
+                    at<float>(v, 0x14) = at<float>(p, 0xd4) + at<float>(v, 0x14);
+                    at<float>(v, 0x18) = at<float>(p, 0xd8) + at<float>(v, 0x18);
+                }
+                if (at(p, 0xc) & 0x100) {
+                    const uint32_t c = at(src, 4);
+                    const uint32_t d = at(p, 0xdc);
+                    at(v, 4) = c > d ? c - d : (c & 0xffffff);
+                } else {
+                    at(v, 4) = at(src, 4);
+                }
+                at(v, 0) = at(src, 0);
+                src += 0x1c;
+            }
+            const uint32_t mode = at(p, 0x14);
+            if (mode == 1 || mode == 3) {
+                render_polygon_biased_1000aa00()(ctx, w(g_100bb3f0(), 0x140), u(verts), 3, 1, tex_arg, 0, b);
+            } else if (mode == 2) {
+                render_polygon_biased_1000aa00()(ctx, w(g_100bb3f0(), 0x148), u(verts), 3, 1, tex_arg, 0, b);
+            }
+        }
+        item = list_next_10015ea0(u(head), up(item));
+    } while (item);
+    return 0;
+}
+D3D_HOOK(0x10013300, node_draw_triangles_10013300, "83 ec 64 8b 44 24 6c");
+
+// Kante (a, b) mit Spitze apex teilen und die Spitzen über 0x10011f10 ausgeben (Globals 0x100bbc78, 0x100bbca0,
+// 0x100bbe40, 0x100bbc98, 0x100bbc7c, 0x100bbc8c); Rumpf in edge_subdivide. Aufrufer 0x10012800.
+// FUNCTION: D3D 0x10012630
+uint32_t __cdecl patch_edge_subdivide_10012630(int a, int apex, int b, int depth) {
+    const EdgeTarget g{g_100bbc78(), g_100bbca0(), g_100bbe40(), g_100bbc98(), g_100bbc7c(), g_100bbc8c(),
+                       fn_10011f10()};
+    return edge_subdivide(g, a, apex, b, depth);
+}
+D3D_HOOK(0x10012630, patch_edge_subdivide_10012630, "b8 14 27 00 00 e8 a6 4f 00 00");
+
+// Wie 0x10012630 mit 0x10012d10 und den Globals 0x100bbe50, 0x100bc09c, 0x100bc238, 0x100bc094, 0x100bbe54,
+// 0x100bbffc. Aufrufer 0x10013080.
+// FUNCTION: D3D 0x10013130
+uint32_t __cdecl patch_edge_subdivide_alt_10013130(int a, int apex, int b, int depth) {
+    const EdgeTarget g{g_100bbe50(), g_100bc09c(), g_100bc238(), g_100bc094(), g_100bbe54(), g_100bbffc(),
+                       fn_10012d10()};
+    return edge_subdivide(g, a, apex, b, depth);
+}
+D3D_HOOK(0x10013130, patch_edge_subdivide_alt_10013130, "b8 14 27 00 00 e8 a6 44 00 00");
+
+// Wie 0x100128b0 für den Knoten obj (Globals 0x100bbe58, 0x100bc090 = Poolknoten aus 0x10016cb0 für obj+0x10,
+// 0x100bc240, 0x100bbff8, 0x100bc000, 0x100bc244, 0x100bc098), Ecken über 0x100129d0, Eintrag 4 über 0x10012cb0,
+// vier Kanten über 0x10013080, dann 0x10012d10(4, [[0x100bb3bc]+8] + 4). Ohne Flag 8 in [obj+0xc]+0xc: Bit 0 von
+// obj+0x18 löschen und 0 zurück, wenn die Liste obj+0x10 leer ist; sonst 1. Aufrufer 0x10013490.
+// FUNCTION: D3D 0x10012ae0
+int __cdecl patch_emit_node_10012ae0(uint8_t* obj) {
+    g_100bbe58() = u(obj);
+    uint32_t* head = reinterpret_cast<uint32_t*>(obj + 0x10);
+    g_100bc090() = pool_acquire_node_10016cb0(ptr(g_100bb3b8()), head);
+    if (!g_100bc090()) return 1;
+    g_100bc240() = 1;
+    g_100bbff8() = w(at(obj, 0xc), 0xa0);
+    g_100bc000() = w(at(obj, 0xc), 8);
+    g_100bb2da() = 0;
+    g_100bb3c0() = 0;
+    const uint32_t p = at(obj, 8);
+    g_100bb3bc() = p;
+    g_100bbffc() = 1;
+    uint32_t* dst = reinterpret_cast<uint32_t*>(&g_100bb3e0());
+    dst[0] = w(p, 0x4c);
+    dst[1] = w(p, 0x50);
+    dst[2] = w(p, 0x54);
+    uint32_t t = g_100d2400();
+    g_100bb3d8() = t + 0x145c;
+    g_100bb2d0() = w(t, 0x1dcc);
+    g_100bc244() = w(at(obj, 0xc), 0x14);
+    uint8_t* q = ptr(at(obj, 0xc));
+    g_100bc098() = u(q + 0x18);
+    uint32_t pp = p;
+    if (at(q, 8)) {
+        quad_fill_vertices_100129d0(q, q + 0x18);
+        pp = g_100bb3bc();
+        t = g_100d2400();
+    }
+    g_100bc238() = 0;
+    g_100bc09c() = 4;
+    entry_set_from_tables_10012cb0(4, static_cast<int>(w(t, 0x14e0) + w(pp, 8)));
+    g_100bc094() = g_100bb2da();
+    patch_edge_emit_alt_10013080(4, 0xc, 0, 5, 1);
+    patch_edge_emit_alt_10013080(0, 0xc, 0x14, 5, 0);
+    patch_edge_emit_alt_10013080(0x14, 0xc, 0x18, 5, 0);
+    patch_edge_emit_alt_10013080(0x18, 0xc, 4, 5, 0);
+    fn_10012d10()(4, w(g_100bb3bc(), 8) + 4);
+    if (!(at<uint8_t>(q, 0xc) & 8)) at<uint8_t>(obj, 0x18) &= 0xfe;
+    ++g_100bb2da();
+    const uint32_t n = g_100bc090();
+    if (n && w(n, 8) == 0) pool_release_node_10016d00(ptr(g_100bb3b8()), up(n));
+    if (q && !(at<uint8_t>(q, 0xc) & 8)) {
+        if (list_is_empty_10015ff0(head)) return 0;
+    }
+    return 1;
+}
+D3D_HOOK(0x10012ae0, patch_emit_node_10012ae0, "56 57 8b 7c 24 0c");
+
+// Baumknoten n: ist n+8 > [0x100231b0] (geordnet), rekursiv in die Kinder +0x10, +0x14, +0x1c, +0x18; sonst jedes
+// vorhandene Kind c (+0x14, +0x10, +0x18, +0x1c): Punkt (c+0x14 - k, c+0x18 - k, 0) mit k = [[0x100d2400]+0x1db8]
+// über die Matrix 0x100bb22c nach c+0x4c (0x10015c30), c+0x48 = 0, c+0x44 |= 0x10, hinten an [0x100d2400]+0x1ddc
+// hängen. EAX wie im Original: Ergebnis des letzten Aufrufs bzw. 0; ohne jedes Kind im Blattzweig steht im Original
+// das FNSTSW-Ergebnis in EAX (hier 0).
+// FUNCTION: D3D 0x10014220
+uint32_t __cdecl terrain_tree_collect_10014220(uint8_t* n) {
+    if (at<float>(n, 8) > g_float_zero_100231b0()) {
+        uint32_t r = 0;
+        if (at(n, 0x10)) r = terrain_tree_collect_10014220(ptr(at(n, 0x10)));
+        if (at(n, 0x14)) r = terrain_tree_collect_10014220(ptr(at(n, 0x14)));
+        r = at(n, 0x1c);
+        if (r) r = terrain_tree_collect_10014220(ptr(at(n, 0x1c)));
+        if (at(n, 0x18)) r = terrain_tree_collect_10014220(ptr(at(n, 0x18)));
+        return r;
+    }
+    uint32_t r = 0;
+    static const int kChildren[] = {0x14, 0x10, 0x18, 0x1c};
+    for (const int off : kChildren) {
+        uint8_t* c = ptr(at(n, off));
+        if (!c) continue;
+        const float k = at<float>(ptr(g_100d2400()), 0x1db8);
+        float v[3];
+        v[0] = at<float>(c, 0x14) - k;
+        v[1] = at<float>(c, 0x18) - k;
+        reinterpret_cast<uint32_t&>(v[2]) = 0;
+        vec3_transform_affine_10015c30(g_matrix_100bb22c(), v, reinterpret_cast<float*>(c + 0x4c));
+        at(c, 0x48) = 0;
+        at(c, 0x44) |= 0x10;
+        r = static_cast<uint32_t>(
+            list_push_back_10015ec0(reinterpret_cast<uint32_t*>(g_100d2400() + 0x1ddc), reinterpret_cast<uint32_t*>(c)));
+    }
+    return r;
+}
+D3D_HOOK(0x10014220, terrain_tree_collect_10014220, "83 ec 0c 55 56 57 8b 7c 24 1c");
+
+namespace {
+
+auto fn_10014cb0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, int32_t*, uint32_t)>(0x10014cb0);
+}
+
+// Höhe f = e+4 einer Zelle gegen die Schwellen c+0x34, +0x3c, +0x40, +0x38 des Blocks c (Verzweigung aus 0x10014970,
+// NaN wie im Original: jedes "f > x" ist bei NaN falsch). Flag 0x10 in e+8 löschen bzw. setzen, dann 0x10013d40,
+// oder 0x10013c00.
+void terrain_cell_classify_height(const uint8_t* c, uint8_t* e, uint32_t idx, int grp, uint32_t mask) {
+    const float f = at<float>(e, 4);
+    if (f > at<float>(c, 0x34)) {
+        if (!(f > at<float>(c, 0x3c))) {
+            e[8] &= 0xef;
+            terrain_cell_toggle_10013d40(idx, grp, mask);
+        } else if (!(f > at<float>(c, 0x40))) {
+            terrain_cell_update_10013c00(idx, grp, mask);
+        } else if (!(f > at<float>(c, 0x38))) {
+            e[8] |= 0x10;
+            terrain_cell_toggle_10013d40(idx, grp, mask);
+        }
+    } else if (f > at<float>(c, 0x3c)) {
+        terrain_cell_update_10013c00(idx, grp, mask);
+    }
+}
+
+}  // namespace
+
+// Block c (0x74 Byte, [0x100bc250] = c): die 4x4 Zellen ab Index c+8 (Zeilenlänge [t+0x1d9c], t = [0x100d2400],
+// Zellen 16 Byte ab [t+0x1dcc]) mit den Gruppen 0x14.. nach Höhe einordnen; dabei [0x100bc248]/[0x100bc24c] als
+// Zellposition (Start c+0x14/c+0x18 - [t+0x1db8], Schritt [t+0x1da8]) mitführen. Ohne Bit 2 in c+0x44 und mit Bit 0x10
+// im Block eine Zeile tiefer ([t+0x1d94] Blöcke) entfällt die 5. Zeile (3 Zellen), ohne Bit 4 und mit Bit 0x10 in
+// c+0xb8 die 5. Spalte (3 Zellen ab Gruppe 0x21). mask = c+0x44 & 0xf. EAX wie im Original ([0x100d2400], 0 oder
+// 29 * [t+0x1d94]). Aufrufer SPPD_TERRAIN_RenderTerrainDataSetup, Bedeutung nicht belegt.
+// FUNCTION: D3D 0x10014970
+uint32_t __cdecl terrain_block_classify_10014970(uint8_t* c) {
+    g_100bc250() = u(c);
+    uint32_t t = g_100d2400();
+    g_100bc248() = at<float>(c, 0x14) - at<float>(ptr(t), 0x1db8);
+    const uint32_t cells = w(t, 0x1dcc);
+    int grp = 0x14;
+    g_100bc24c() = at<float>(c, 0x18) - at<float>(ptr(t), 0x1db8);
+    uint32_t idx = at(c, 8);
+    const uint32_t mask = at<uint8_t>(c, 0x44) & 0xfu;
+    for (int row = 0; row < 4; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            terrain_cell_classify_height(c, ptr(cells + idx * 16), idx, grp, mask);
+            t = g_100d2400();
+            g_100bc248() = g_100bc248() + at<float>(ptr(t), 0x1da8);
+            ++idx;
+            ++grp;
+        }
+        g_100bc24c() = g_100bc24c() + at<float>(ptr(t), 0x1da8);
+        grp += 5;
+        g_100bc248() = at<float>(c, 0x14) - at<float>(ptr(t), 0x1db8);
+        idx = idx + w(t, 0x1d9c) - 4;
+    }
+    uint32_t eax;
+    if ((at<uint8_t>(c, 0x44) & 2) || !(at<uint8_t>(c, static_cast<int>(w(t, 0x1d94) * 0x74 + 0x44)) & 0x10)) {
+        g_100bc248() = g_100bc248() + at<float>(ptr(t), 0x1da8);
+        ++idx;
+        ++grp;
+        for (int k = 0; k < 3; ++k) {
+            terrain_cell_classify_height(c, ptr(cells + idx * 16), idx, grp, mask);
+            t = g_100d2400();
+            g_100bc248() = g_100bc248() + at<float>(ptr(t), 0x1da8);
+            ++idx;
+            ++grp;
+        }
+        eax = 0;
+    } else {
+        eax = w(t, 0x1d94) * 29;
+    }
+    if (!(at<uint8_t>(c, 0x44) & 4) && (at<uint8_t>(c, 0xb8) & 0x10)) return eax;
+    reinterpret_cast<uint32_t&>(g_100bc248()) =
+        x87_add_sub_bits(at<float>(c, 0x14), at<float>(ptr(t), 0x1db8), at<float>(ptr(t), 0x1da8));
+    idx = w(t, 0x1d9c) + at(c, 8) + 4;
+    grp = 0x21;
+    reinterpret_cast<uint32_t&>(g_100bc24c()) =
+        x87_sub_add_bits(at<float>(c, 0x18), at<float>(ptr(t), 0x1db8), at<float>(ptr(t), 0x1da8));
+    for (int k = 0; k < 3; ++k) {
+        terrain_cell_classify_height(c, ptr(cells + idx * 16), idx, grp, mask);
+        t = g_100d2400();
+        grp += 9;
+        g_100bc24c() = g_100bc24c() + at<float>(ptr(t), 0x1da8);
+        idx += w(t, 0x1d9c);
+    }
+    return t;
+}
+D3D_HOOK(0x10014970, terrain_block_classify_10014970, "83 ec 0c 8b 4c 24 10");
+
+// Export-Rumpf von SPPD_UpdateVideoFrame: läuft der Stream (Bit 2 in s+0xc), unter dem Lock s+0x58 das Sample s+0x2c
+// aktualisieren (Update, Vtable +0x18); am Streamende (MS_S_ENDOFSTREAM 0x40003) mit Bit 0 zurückspulen (Seek(0) auf
+// s+0x10, Vtable +0x28) und erneut Update, sonst 0x10015800 und Ende. Dann das umschließende Rechteck aller Einträge
+// der Liste [s+4]+0x58 (+0xc/+0x10 Ecke, +0x14/+0x18 Größe) bilden und für jeden Eintrag mit Oberfläche
+// [[[ctx+0x178]+0x8018] + [e+0x30]*12 + 8] (ctx = [[s+8]+0x74]+8) verlorene Oberflächen (DDERR_SURFACELOST) wieder
+// herstellen und 0x10014cb0(ctx, [s+0x28], Oberfläche, e, Rechteck, Bit 2 von s+0xc) aufrufen. EAX: Ergebnis von
+// 0x100173c0; ohne Bit 2 im Original unverändert (aus SPPD_UpdateVideoFrame: s).
+// FUNCTION: D3D 0x10015580
+uint32_t __cdecl video_frame_update_10015580(uint8_t* s) {
+    if (!(at<uint8_t>(s, 0xc) & 2)) return u(s);
+    fn_100173b0()(at(s, 0x58));
+    if (com_call4(at(s, 0x2c), 0x18, 0, 0, 0, 0) == 0x40003) {
+        if (!(at<uint8_t>(s, 0xc) & 1)) {
+            stream_surface_stop_10015800(s);
+            return static_cast<uint32_t>(fn_100173c0()(at(s, 0x58)));
+        }
+        com_call2(at(s, 0x10), 0x28, 0, 0);
+        com_call4(at(s, 0x2c), 0x18, 0, 0, 0, 0);
+    }
+    int32_t rc[4];
+    uint32_t* head = reinterpret_cast<uint32_t*>(at(s, 4) + 0x58);
+    uint32_t e = list_first_10015fd0(head);
+    if (e) {
+        rc[1] = static_cast<int32_t>(w(e, 0x10));
+        rc[0] = static_cast<int32_t>(w(e, 0xc));
+        rc[3] = static_cast<int32_t>(w(e, 0x18) + w(e, 0x10));
+        rc[2] = static_cast<int32_t>(w(e, 0x14) + w(e, 0xc));
+        do {
+            const int32_t top = static_cast<int32_t>(w(e, 0x10));
+            const int32_t left = static_cast<int32_t>(w(e, 0xc));
+            const int32_t bottom = static_cast<int32_t>(w(e, 0x18)) + top;
+            const int32_t right = static_cast<int32_t>(w(e, 0x14)) + left;
+            if (left < rc[0]) rc[0] = left;
+            if (right > rc[2]) rc[2] = right;
+            if (top < rc[1]) rc[1] = top;
+            if (bottom > rc[3]) rc[3] = bottom;
+            e = list_next_10015ea0(at(s, 4) + 0x58, up(e));
+        } while (e);
+    }
+    const uint32_t ctx = w(w(at(s, 8), 0x74), 8);
+    e = list_first_10015fd0(reinterpret_cast<uint32_t*>(at(s, 4) + 0x58));
+    while (e) {
+        const uint32_t slot = w(w(ctx, 0x178), 0x8018) + w(e, 0x30) * 12;
+        const uint32_t surf = w(slot, 8);
+        if (surf) {
+            if (com_call0(surf, 0x60) == 0x887601c2) com_call0(w(slot, 8), 0x6c);
+            const uint32_t dst = at(s, 0x28);
+            if (dst && com_call0(dst, 0x60) == 0x887601c2) com_call0(at(s, 0x28), 0x6c);
+            fn_10014cb0()(ctx, at(s, 0x28), w(slot, 8), e, rc, (at(s, 0xc) >> 2) & 1);
+        }
+        e = list_next_10015ea0(at(s, 4) + 0x58, up(e));
+    }
+    return static_cast<uint32_t>(fn_100173c0()(at(s, 0x58)));
+}
+D3D_HOOK(0x10015580, video_frame_update_10015580, "83 ec 10 56 8b 74 24 18");
+
+namespace {
+
+auto fn_10016d20() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t*, uint32_t*, uint32_t, uint32_t, uint32_t,
+                                      uint32_t)>(0x10016d20);
+}
+
+// Ebene durch die Punkte p0, p1, p2 (je 3 floats) aus 0x10012d10, 1:1 aus dem Maschinencode (Zwischenwerte im
+// Register, e0/e1 als float auf dem Stapel). out[0] = a, out[1] = b, out[2] = *k / c (c ungerundet aus dem Register),
+// out[3] = a*p0x + c*p0z + b*p0y.
+__declspec(naked) void __cdecl plane_from_points_x87(const float* /*p0*/, const float* /*p1*/, const float* /*p2*/,
+                                                     const float* /*k*/, float* /*out*/) {
+    __asm {
+        push esi
+        push edi
+        sub esp, 8
+        mov eax, [esp + 0x14]
+        mov edx, [esp + 0x18]
+        mov ecx, [esp + 0x1c]
+        mov esi, [esp + 0x20]
+        mov edi, [esp + 0x24]
+        fld dword ptr [edx]
+        fsub dword ptr [eax]
+        fld dword ptr [edx + 4]
+        fsub dword ptr [eax + 4]
+        fld dword ptr [edx + 8]
+        fsub dword ptr [eax + 8]
+        fld dword ptr [ecx]
+        fsub dword ptr [eax]
+        fstp dword ptr [esp]
+        fld dword ptr [ecx + 4]
+        fsub dword ptr [eax + 4]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [ecx + 8]
+        fsub dword ptr [eax + 8]
+        fld st(0)
+        fmul st, st(3)
+        fld dword ptr [esp + 4]
+        fmul st, st(3)
+        fsubp st(1), st
+        fstp dword ptr [edi]
+        fld dword ptr [esp]
+        fmul st, st(2)
+        fxch st(1)
+        fmul st, st(4)
+        fsubp st(1), st
+        fstp dword ptr [edi + 4]
+        fstp st(0)
+        fld dword ptr [esp + 4]
+        fmulp st(2), st
+        fld dword ptr [esp]
+        fmul st, st(1)
+        fsubp st(2), st
+        fstp st(0)
+        fld dword ptr [esi]
+        fdiv st, st(1)
+        fstp dword ptr [edi + 8]
+        fld dword ptr [edi]
+        fmul dword ptr [eax]
+        fxch st(1)
+        fmul dword ptr [eax + 8]
+        faddp st(1), st
+        fld dword ptr [edi + 4]
+        fmul dword ptr [eax + 4]
+        faddp st(1), st
+        fstp dword ptr [edi + 0xc]
+        add esp, 8
+        pop edi
+        pop esi
+        ret
+    }
+}
+
+// (pl[3] - (pl[1] * v[0xc] + pl[0] * v[8])) * pl[2] im Register, als float gespeichert; Bitmuster (0x10012d10).
+__declspec(naked) uint32_t __cdecl plane_eval_bits(const float* /*pl*/, const uint8_t* /*v*/) {
+    __asm {
+        mov eax, [esp + 4]
+        mov ecx, [esp + 8]
+        fld dword ptr [eax + 4]
+        fmul dword ptr [ecx + 0xc]
+        fld dword ptr [eax]
+        fmul dword ptr [ecx + 8]
+        faddp st(1), st
+        fsubr dword ptr [eax + 0xc]
+        fmul dword ptr [eax + 8]
+        fstp dword ptr [esp + 4]
+        mov eax, [esp + 4]
+        ret
+    }
+}
+
+// 0x1c Byte von src an den Poolknoten [0x100bc090] anhängen (Knoten+0xc + n*0x1c, n = Knoten+8, danach n + 1).
+void pool_node_append(uint32_t src) {
+    const uint32_t node = g_100bc090();
+    std::memcpy(ptr(node + 0xc + w(node, 8) * 0x1c), ptr(src), 0x1c);
+    ++w(g_100bc090(), 8);
+}
+
+}  // namespace
+
+// Wie 0x10012cb0(i, j); ist dabei [0x100bbe50] != [0x100bc09c], zusätzlich aus den Ecken 0x100bbe60 + k*12 der
+// Einträge [0x100bbe54]/[0x100bc094] (Reihenfolge nach [0x100bbffc]) und [0x100bb2da] eine Ebene bilden, damit
+// Feld +0x10 der [[[0x100bbe58]+0xc]+0x9c] Ecken ab [0x100bc098] (0x1c Byte) setzen, mit [q+0xbc] != -1 die Farben
+// +4 vorübergehend über 0x10015ae0 modulieren, das Ergebnis über 0x10016d20 zuschneiden und als Dreiecksfächer an den
+// Poolknoten [0x100bc090] hängen (neuer Knoten über 0x10016cb0, wenn mehr als 0x80 Ecken). Die gesicherten Farben
+// liegen wie im Original direkt vor den drei Eckzeigern (ab der 5. Ecke überschreiben sie diese). EAX: Ergebnis von
+// 0x10012cb0, [[0x100bbe58]+0xc] oder wie im Original eine Stapeladresse hinter den gesicherten Farben.
+// FUNCTION: D3D 0x10012d10
+uint32_t __cdecl patch_vertex_plane_10012d10(int i, uint32_t j) {
+    if (g_100bbe50() == g_100bc09c()) return entry_set_from_tables_10012cb0(i, static_cast<int>(j));
+    entry_set_from_tables_10012cb0(i, static_cast<int>(j));
+    uint8_t* tab = g_entries_100bbe60();
+    uint32_t i0;
+    uint32_t i1;
+    if (g_100bbffc()) {
+        i0 = g_100bbe54();
+        i1 = g_100bc094();
+    } else {
+        i0 = g_100bc094();
+        i1 = g_100bbe54();
+    }
+    uint32_t area[7];
+    area[4] = u(tab + i0 * 12);
+    area[5] = u(tab + i1 * 12);
+    area[6] = u(tab + g_100bb2da() * 12u);
+    const uint32_t q = w(g_100bbe58(), 0xc);
+    uint32_t count = w(q, 0x9c);
+    float pl[4];
+    plane_from_points_x87(reinterpret_cast<const float*>(area[4]), reinterpret_cast<const float*>(area[5]),
+                          reinterpret_cast<const float*>(area[6]), consts_100231b0() + 1, pl);
+    if (w(q, 0xbc) != 0xffffffffu) {
+        for (uint32_t k = 0; k < count; ++k) {
+            const uint32_t v = g_100bc098() + k * 0x1c;
+            w(v, 0x10) = plane_eval_bits(pl, ptr(v));
+            const uint32_t v2 = g_100bc098() + k * 0x1c;
+            const uint32_t c = w(v2, 4);
+            if (k < 7) area[k] = c;
+            colour_modulate_10015ae0(c, w(w(g_100bbe58(), 0xc), 0xbc), up(v2 + 4));
+        }
+    } else {
+        for (uint32_t k = 0; k < count; ++k) {
+            const uint32_t v = g_100bc098() + k * 0x1c;
+            w(v, 0x10) = plane_eval_bits(pl, ptr(v));
+        }
+    }
+    const uint32_t res = fn_10016d20()(g_100bc098(), 1, &count, &area[4], 3, g_100bc240(), 0x3f800000u, 0x3f800000u);
+    if (count > 2) {
+        uint32_t node = g_100bc090();
+        if (w(node, 8) + count * 3 - 6 > 0x80) {
+            node = pool_acquire_node_10016cb0(ptr(g_100bb3b8()), up(g_100bbe58() + 0x10));
+            g_100bc090() = node;
+        }
+        if (node) {
+            for (uint32_t k = 2; k < count; ++k) {
+                pool_node_append(w(res, 0));
+                pool_node_append(w(res, static_cast<int>((k - 1) * 8)));
+                pool_node_append(w(res, static_cast<int>(k * 8)));
+            }
+        }
+    }
+    const uint32_t q2 = w(g_100bbe58(), 0xc);
+    if (w(q2, 0xbc) == 0xffffffffu) return q2;
+    for (uint32_t k = 0; k < count && k < 7; ++k) w(g_100bc098() + k * 0x1c, 4) = area[k];
+    return u(area) + count * 4;
+}
+D3D_HOOK(0x10012d10, patch_vertex_plane_10012d10, "a1 50 be 0b 10 8b 0d 9c c0 0b 10");
