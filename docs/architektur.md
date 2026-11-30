@@ -69,4 +69,4 @@ Entscheidung: Ein Einrichtungsschritt wie `tools/setup_d3d.ps1` liest die Startw
 | [OpenBarnyard](https://github.com/InfiniteC0re/OpenBarnyard), [OpenJPOG](https://github.com/AdventureT/OpenJPOG) (Blue Tongue, TOSHI) | Fortschritt aus einer Ghidra-Funktionsliste (CSV) gegen Marker im Code; Nachfolge-Engine desselben Studios, Formate teils verwandt (`.ppm`) |
 | [ghidra-delinker-extension](https://github.com/boricj/ghidra-delinker-extension) | Möglicher Notausgang am Ende: Restfunktionen als COFF-Objekte exportieren und mitlinken (experimentell, ungetestet) |
 
-Rechtliches: re3/reVC wurden per DMCA gesperrt. Wir liefern nur eigenen Code, keine Assets und keine Originaldateien; das Repo ist privat.
+Rechtliches: re3/reVC wurden per DMCA gesperrt. Wir liefern nur eigenen Code, keine Assets und keine Originaldateien; das Repo ist seit 29.11.2026 öffentlich (GitHub), darum gilt das ohne Ausnahme.

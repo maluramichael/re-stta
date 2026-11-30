@@ -32,6 +32,20 @@ int main() {
     CHECK(!re::listed("locale_load_x", "locale_load"));
     CHECK(!re::listed("", "locale_load"));
 
+    // RE_REDIRECT: Zeiger wird nur umgebogen, wenn er den Originalwert hat und der owner nicht per STTA_RE_OFF aus ist.
+    {
+        static uint32_t ok_slot = 0x551fdd, wrong_slot = 0x123456, off_slot = 0x551fdd;
+        static int target = 0;
+        const auto at = [](uint32_t& s) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&s)); };
+        re::register_redirect(at(ok_slot), &target, 0x551fdd, "redir_ok");
+        re::register_redirect(at(wrong_slot), &target, 0x551fdd, "redir_wrong");
+        re::register_redirect(at(off_slot), &target, 0x551fdd, "redir_off");
+        re::install_all("redir_off");
+        CHECK(ok_slot == static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&target)));
+        CHECK(wrong_slot == 0x123456);
+        CHECK(off_slot == 0x551fdd);
+    }
+
     // D3D_HOOK-Byteprüfung bei verschoben geladener DLL: SPPD_SetTerrainAmbientColour 0x1000e8d0 mit Rand 3 Byte,
     // absolute Adresse 0x1002847c an 0x1000e8d5 (ganz im Fenster) und eine zweite an 0x1000e8db (ragt hinaus).
     {
