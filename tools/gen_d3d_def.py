@@ -56,7 +56,7 @@ def thunk_source(table: list[tuple[int, str]], thunks: list[tuple[int, str]]) ->
         "// erzeugt von tools/gen_d3d_def.py, nicht von Hand ändern",
         "// Sprung-Thunks für Exporte, die noch nicht nachgebaut sind: beim ersten Aufruf D3D_orig.dll laden und alle",
         "// Zeiger auflösen (pushad/popad, Register und Stapel bleiben unberührt), dann ins Original springen.",
-        "#include <windows.h>",
+        "#include \"hook.h\"",
         "",
         "namespace {",
         f"void* g_fwd[{size}];",
@@ -67,7 +67,7 @@ def thunk_source(table: list[tuple[int, str]], thunks: list[tuple[int, str]]) ->
     out += [
         "};",
         "void __cdecl resolve_all() {",
-        f"    HMODULE orig = LoadLibraryA({QUOTE}D3D_orig.dll{QUOTE});",
+        "    HMODULE orig = d3d::ensure_orig();  // lädt D3D_orig.dll einmal und setzt die D3D_HOOKs",
         f"    for (int i = 0; i < {size}; ++i) {{",
         "        if (kNames[i]) g_fwd[i] = reinterpret_cast<void*>(GetProcAddress(orig, kNames[i]));",
         "    }",

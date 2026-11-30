@@ -1,31 +1,19 @@
 // Eigene D3D.dll (SPPD-Renderer-Treiber). Nachgebaute Exporte stehen hier und sind mit "// EXPORT: name"
 // markiert; alle übrigen leitet src/d3d/d3d.def (erzeugt von tools/gen_d3d_def.py) an D3D_orig.dll weiter, die
 // umbenannte Original-DLL. STTA_D3D_OFF=all oder eine Komma-Liste schickt auch nachgebaute Exporte ans Original.
-// Beleg: ghidra/dump.py --modul D3D <adresse>, Beschreibung in docs/renderer.md.
-#include <windows.h>
+// Nachbauten innerhalb der DLL (D3D_HOOK) siehe hook.h. Beleg: ghidra/dump.py --modul D3D <adresse>,
+// Beschreibung in docs/renderer.md.
+#include "hook.h"
 
-#include <cstdlib>
 #include <cstring>
 
 namespace {
 
-HMODULE g_orig = nullptr;
-
-bool off(const char* name) {
-    char v[512] = {};
-    size_t n = 0;
-    getenv_s(&n, v, sizeof v, "STTA_D3D_OFF");
-    if (!std::strcmp(v, "all")) return true;
-    for (char* ctx = nullptr, *t = strtok_s(v, ",", &ctx); t; t = strtok_s(nullptr, ",", &ctx)) {
-        if (!std::strcmp(t, name)) return true;
-    }
-    return false;
-}
+using d3d::off;
 
 template <class F>
 F* orig(const char* name) {
-    if (!g_orig) g_orig = LoadLibraryA("D3D_orig.dll");
-    return reinterpret_cast<F*>(GetProcAddress(g_orig, name));
+    return reinterpret_cast<F*>(GetProcAddress(d3d::ensure_orig(), name));
 }
 
 }  // namespace
@@ -54,8 +42,3 @@ int __cdecl SPPD_GetRequirements() {
 }
 
 }  // extern "C"
-
-BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_DETACH && g_orig) FreeLibrary(g_orig);
-    return TRUE;
-}

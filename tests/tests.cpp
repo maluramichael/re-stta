@@ -6,6 +6,7 @@
 #include "../src/re/game/list.h"
 #include "../src/re/game/motion.h"
 #include "../src/re/game/tsc.h"
+#include "../src/d3d/reloc.h"
 
 #include <cstdio>
 #include <cstring>
@@ -30,6 +31,24 @@ int main() {
     CHECK(re::listed("a,locale_load,b", "locale_load"));
     CHECK(!re::listed("locale_load_x", "locale_load"));
     CHECK(!re::listed("", "locale_load"));
+
+    // D3D_HOOK-Byteprüfung bei verschoben geladener DLL: SPPD_SetTerrainAmbientColour 0x1000e8d0 mit Rand 3 Byte,
+    // absolute Adresse 0x1002847c an 0x1000e8d5 (ganz im Fenster) und eine zweite an 0x1000e8db (ragt hinaus).
+    {
+        const intptr_t delta = 0x1340000 - 0x10000000;
+        const uint32_t moved = 0x1002847c + static_cast<uint32_t>(delta);
+        uint8_t win[15] = {0xcc, 0xcc, 0xcc, 0x8b, 0x4c, 0x24, 0x04, 0xa1, 0, 0, 0, 0, 0x89, 0x0d, 0x11};
+        std::memcpy(win + 8, &moved, 4);
+        const std::vector<uint32_t> relocs = {0x1000e8d5, 0x1000e8db};
+        d3d::unrelocate(win, sizeof win, 0x1000e8cd, relocs, delta);
+        const uint8_t file[] = {0x8b, 0x4c, 0x24, 0x04, 0xa1, 0x7c, 0x84, 0x02, 0x10};
+        CHECK(std::memcmp(win + 3, file, sizeof file) == 0);
+        CHECK(win[12] == 0x89 && win[13] == 0x0d && win[14] == 0x11);  // ragt hinaus: unverändert
+        uint8_t same[15];
+        std::memcpy(same, win, sizeof same);
+        d3d::unrelocate(same, sizeof same, 0x1000e8cd, relocs, 0);
+        CHECK(std::memcmp(same, win, sizeof same) == 0);  // delta 0: nichts zu tun
+    }
 
     // Windows 10/11: QPC 10 MHz, 10 ms, TSC 3,39 GHz
     CHECK(re::tsc_rate(33'930'000, 10'000'000, 100'000) == 3'393'000'000u);

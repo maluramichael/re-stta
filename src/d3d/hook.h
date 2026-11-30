@@ -1,0 +1,50 @@
+// Nachbauten innerhalb der Original-D3D.dll: Hooks, Originalfunktionen und Globals relativ zur Ladeadresse.
+//
+// Die Original-DLL liegt als D3D_orig.dll neben unserer D3D.dll und wird beim ersten Bedarf geladen
+// (ensure_orig, auch aus den Sprung-Thunks in forward.cpp). Adressen stehen wie in Ghidra (Basis 0x10000000);
+// unter dgVoodoo lädt die DLL verschoben, darum rechnet alles mit delta() = Ladeadresse - 0x10000000.
+//   D3D_HOOK(0x10003ea0, funktion, "erwartete Bytes am Anfang");
+// setzt beim Laden einen JMP von der Originalfunktion auf den Nachbau. Die erwarteten Bytes werden vor dem
+// Vergleich um delta() korrigiert, wo die Relocation-Tabelle der DLL eine absolute Adresse ausweist.
+// STTA_D3D_OFF=all oder eine Komma-Liste von Namen lässt Hooks und nachgebaute Exporte beim Original.
+// Anders als in der Exe nie als statische Initialisierung verwenden (T& g = d3d::global<T>(...)): Das liefe beim
+// Laden unserer DLL unter dem Loader-Lock und vor der Registrierung aller Hooks. Globals und Originalfunktionen
+// darum als Zugriffsfunktion: uint32_t& g_name() { return d3d::global<uint32_t>(0x1002847c); }
+#pragma once
+#include <windows.h>
+
+#include <cstdint>
+
+namespace d3d {
+
+constexpr uint32_t kGhidraBase = 0x10000000;
+
+// D3D_orig.dll laden (einmal) und alle Hooks setzen. Liefert das Modul, nullptr wenn es fehlt.
+HMODULE ensure_orig();
+// Ladeadresse von D3D_orig.dll minus 0x10000000 (0, solange sie nicht geladen ist).
+intptr_t delta();
+// true, wenn name in STTA_D3D_OFF steht oder STTA_D3D_OFF=all.
+bool off(const char* name);
+int register_hook(uint32_t va, void* fn, const char* name, const char* expect);
+void log(const char* fmt, ...);
+
+// Originalfunktion an der Ghidra-Adresse va, z.B. d3d::orig<int __cdecl(int)>(0x10003ea0)(5).
+template <class F>
+inline F* orig(uint32_t va) {
+    ensure_orig();
+    return reinterpret_cast<F*>(static_cast<uintptr_t>(va) + delta());
+}
+
+// Global der Original-DLL an der Ghidra-Adresse va.
+template <class T>
+inline T& global(uint32_t va) {
+    ensure_orig();
+    return *reinterpret_cast<T*>(static_cast<uintptr_t>(va) + delta());
+}
+
+}  // namespace d3d
+
+#define D3D_CAT2(a, b) a##b
+#define D3D_CAT(a, b) D3D_CAT2(a, b)
+#define D3D_HOOK(va, fn, expect) \
+    static const int D3D_CAT(d3d_hook_, __LINE__) = ::d3d::register_hook(va, reinterpret_cast<void*>(&fn), #fn, expect)
