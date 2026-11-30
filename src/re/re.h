@@ -38,8 +38,9 @@ int register_redirect(uint32_t ref, void* fn, uint32_t old, const char* owner);
 
 // Hex-Bytes wie "e8 9b 00 00 00" oder "e89b000000" lesen; false bei ungültiger Eingabe.
 bool parse_hex(std::string_view text, std::vector<uint8_t>& out);
-// true, wenn name in der Komma-Liste steht oder die Liste "all" ist.
-bool listed(std::string_view list, std::string_view name);
+// true, wenn name in der Komma-Liste steht, die Liste "all" ist oder addr in einem Eintrag "0xVON-0xBIS" liegt (VON
+// einschließlich, BIS ausschließlich; zum Halbieren ganzer Adressbereiche).
+bool listed(std::string_view list, std::string_view name, uint32_t addr = 0);
 // Alle registrierten Hooks prüfen und setzen. disabled: Komma-Liste (Umgebungsvariable STTA_RE_OFF).
 // image: eigenes Image aus stta-image.bin, dort sind die Rümpfe gelöscht; der Bytevergleich entfällt (die
 // SHA256-Prüfung in re_make_image steht dafür).

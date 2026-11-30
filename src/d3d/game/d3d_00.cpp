@@ -3,6 +3,7 @@
 // aus 256 Einträgen zu je vier int (0x10038708) mit Häufigkeit, Bias, Index und Radiustabelle; vermutlich der
 // Farbquantisierer NeuQuant (Dekker 1994), benannt ist sie nach dem, was der Code tut.
 #include "../hook.h"
+#include "../letterbox.h"
 
 #include <objbase.h>
 
@@ -194,8 +195,11 @@ D3D_HOOK(0x100066c0, display_mode_find_100066c0, "a1 ec 80 03 10 56");
 // IDirectDraw7::SetDisplayMode (Vtable +0x54) mit Breite, Höhe, Farbtiefe aus +0x1c4/+0x1c8/+0x1cc; Ergebnis nach
 // 0x10037ee4, Rückgabe immer 1.
 // FUNCTION: D3D 0x10005000
+// ABWEICHUNG (#3248): Menü ohne Strecken, dann Desktop-Auflösung statt +0x1c4/+0x1c8 (d3d_04.cpp, restta_letterbox).
 int __cdecl set_display_mode_10005000(void* ctx) {
-    g_last_result() = vcall(at<void*>(ctx, 0x354), 0x54, at<uint32_t>(ctx, 0x1c4), at<uint32_t>(ctx, 0x1c8),
+    int w = at<int>(ctx, 0x1c4), h = at<int>(ctx, 0x1c8);
+    d3d::letterbox_screen(ctx, &w, &h);
+    g_last_result() = vcall(at<void*>(ctx, 0x354), 0x54, static_cast<uint32_t>(w), static_cast<uint32_t>(h),
                             at<uint32_t>(ctx, 0x1cc), 0u, 0u);
     return 1;
 }

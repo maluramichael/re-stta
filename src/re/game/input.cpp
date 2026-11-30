@@ -307,6 +307,17 @@ void __cdecl input_read_devices() {
 }
 RE_HOOK(0x532e30, input_read_devices, "83 ec 28 53 e8 d7 0c 00 00");
 
+// Rechteck des Spielbilds, solange unsere D3D.dll das Menü mit Rand zeigt (Export restta_letterbox); sonst false.
+static bool letterbox_rect(RECT* r) {
+    using Fn = int(__cdecl*)(RECT*);
+    static Fn fn = nullptr;
+    if (!fn) {
+        HMODULE d3d = GetModuleHandleA("d3d.dll");
+        if (d3d) fn = reinterpret_cast<Fn>(GetProcAddress(d3d, "restta_letterbox"));
+    }
+    return fn && fn(r) != 0;
+}
+
 // Pro Frame: Geräte lesen, Ereignisse an die Empfänger verteilen.
 // ABWEICHUNG (Mausfix): Nach dem Lesen folgt der Spielcursor dem Windows-Cursor im Fenster (das Original rechnet
 // rohe DirectInput-Deltas, mit Zeigerbeschleunigung x2/x4, auf heutigen Mäusen unbedienbar), und der
@@ -320,7 +331,15 @@ void __cdecl input_poll() {
     for (int i = 0; i < input_device_count(); ++i) {
         auto* dev = static_cast<int*>(input_device_at(i));
         if (!dev || dev[kType] != 1 || !window) continue;
-        if (!GetCursorPos(&pt) || !ScreenToClient(window, &pt) || !GetClientRect(window, &rc)) continue;
+        if (!GetCursorPos(&pt)) continue;
+        if (letterbox_rect(&rc)) {
+            // Menü mit Rand im Vollbild (src/d3d/game/d3d_04.cpp): Bildschirmkoordinaten relativ zum Spielbild.
+            pt.x -= rc.left;
+            pt.y -= rc.top;
+            OffsetRect(&rc, -rc.left, -rc.top);
+        } else if (!ScreenToClient(window, &pt) || !GetClientRect(window, &rc)) {
+            continue;
+        }
         auto p = re::cursor_to_game(pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top, dev[kMouseMinX],
                                     dev[kMouseMinY], dev[kMouseW], dev[kMouseH]);
         dev[kMouseX] = p.x;

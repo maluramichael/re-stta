@@ -2,6 +2,7 @@
 // Einrichtung des Treibers auf dem Display-Kontext: DirectDraw-Treiber, D3D-Geräte, Anzeigemodi, Z-Puffer- und
 // Texturformate aufzählen, filtern und anlegen. Ergebnis jedes DirectX-Aufrufs nach 0x10037ee4.
 #include "../hook.h"
+#include "../letterbox.h"
 
 #include <objbase.h>
 
@@ -435,6 +436,70 @@ int __cdecl clear_surfaces_10004430(void* ctx) {
 }
 D3D_HOOK(0x10004430, clear_surfaces_10004430, "81 ec f0 00 00 00 53 56");
 
+// ---- ABWEICHUNG (#3248, Michael): Menü ohne Strecken. Verlangt das Spiel im Vollbild einen kleineren Modus mit
+// anderem Seitenverhältnis als der Desktop (das Front End stellt fest 640x480 ein, SPPD_Modify), bleibt der Bildschirm
+// in der Desktop-Auflösung: set_display_mode_10005000 setzt sie, create_surfaces_10005040 legt wie im Fenster einen
+// Vorderpuffer ohne Flip-Kette und einen Rückpuffer in Spielgröße an, present_10004110 kopiert ihn per Blt mittig mit
+// schwarzem Rand (d3d::letterbox). Der Mausfix (src/re/game/input.cpp) holt das Rechteck über den Export
+// restta_letterbox. STTA_D3D_OFF schaltet mit den Nachbauten auch das ab (Original: Monitor streckt).
+
+namespace {
+bool g_box_active = false;
+d3d::Box g_box{};
+
+// Wie display_mode_find_100066c0, aber in der Modusliste +0x388 von ctx: Der globale Display-Kontext 0x100380ec ist
+// beim ersten Setzen des Modus noch 0 (Absturz auf usagi, 30.11.).
+bool mode_listed(void* ctx, uint32_t width, uint32_t height, uint32_t bpp) {
+    for (uint32_t* mode = at<uint32_t*>(ctx, 0x388); mode; mode = reinterpret_cast<uint32_t*>(mode[0])) {
+        if (mode[1] == width && mode[2] == height && mode[3] == bpp) return true;
+    }
+    return false;
+}
+
+// Desktop-Auflösung aus der Registry (nicht der gerade gesetzte Modus), einmal gelesen.
+bool desktop_size(int* w, int* h) {
+    static int dw = -1, dh = 0;
+    if (dw < 0) {
+        DEVMODEA dm{};
+        dm.dmSize = sizeof dm;
+        dw = EnumDisplaySettingsA(nullptr, ENUM_REGISTRY_SETTINGS, &dm) ? static_cast<int>(dm.dmPelsWidth) : 0;
+        dh = dw ? static_cast<int>(dm.dmPelsHeight) : 0;
+    }
+    *w = dw;
+    *h = dh;
+    return dw > 0 && dh > 0;
+}
+}  // namespace
+
+bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
+    const int w = at(ctx, 0x1c4), h = at(ctx, 0x1c8);
+    int dw = 0, dh = 0;
+    desktop_size(&dw, &dh);
+    const char* why = nullptr;
+    if (at(ctx, 0x1a0) != 1) why = "kein Vollbild";
+    else if (dw <= 0 || w <= 0 || h <= 0 || w > dw || h > dh) why = "Modus nicht kleiner als der Desktop";
+    else if (static_cast<long long>(w) * dh == static_cast<long long>(h) * dw) why = "gleiches Seitenverhältnis";
+    else if (!mode_listed(ctx, static_cast<uint32_t>(dw), static_cast<uint32_t>(dh), at<uint32_t>(ctx, 0x1cc)))
+        why = "Desktop-Auflösung in dieser Farbtiefe nicht in der Modusliste";  // dann wie im Original strecken
+    static int last = -1;  // Entscheidung nur bei Wechsel ins Log
+    const int key = why ? 0 : 1;
+    if (key != last) {
+        d3d::log("Menü mit Rand: %s (Modus %dx%d, Desktop %dx%d)\n", why ? why : "an", w, h, dw, dh);
+        last = key;
+    }
+    if (why) return false;
+    *screen_w = dw;
+    *screen_h = dh;
+    return true;
+}
+
+// Rechteck des Spielbilds auf dem Bildschirm, solange das Menü mit Rand läuft: 1 und *r, sonst 0.
+extern "C" __declspec(dllexport) int __cdecl restta_letterbox(RECT* r) {
+    if (!g_box_active || !r) return 0;
+    SetRect(r, g_box.x, g_box.y, g_box.x + g_box.w, g_box.y + g_box.h);
+    return 1;
+}
+
 // Bild zeigen: im Vollbild (+0x1a0) Flip (+0x2c) des Vorderpuffers +0x364 mit dem Rückpuffer +0x368 und DDFLIP_WAIT,
 // im Fenster Blt (+0x14) des Rückpuffers (Größe aus dem Modus +0x38c: +4, +8) in die Client-Fläche des Fensters +0x370
 // in Bildschirmkoordinaten, dann warten, solange GetBltStatus (+0x34) WASSTILLDRAWING oder 0x887601ae liefert.
@@ -444,7 +509,15 @@ D3D_HOOK(0x10004430, clear_surfaces_10004430, "81 ec f0 00 00 00 53 56");
 int __cdecl present_10004110(void* ctx) {
     if (at(ctx, 0x1ac) == 0) return 0;
     HRESULT hr;
-    if (at(ctx, 0x1a0) != 0) {
+    if (g_box_active) {
+        RECT src;
+        SetRect(&src, 0, 0, at(ctx, 0x3ac), at(ctx, 0x3b0));
+        RECT dst;
+        SetRect(&dst, g_box.x, g_box.y, g_box.x + g_box.w, g_box.y + g_box.h);
+        g_last_result() = vcall(at<void*>(ctx, 0x364), 0x14, &dst, at<void*>(ctx, 0x368), &src, 0x1000000u,
+                                static_cast<void*>(nullptr));  // DDBLT_WAIT
+        hr = g_last_result();
+    } else if (at(ctx, 0x1a0) != 0) {
         hr = g_last_result() = vcall(at<void*>(ctx, 0x364), 0x2c, at<void*>(ctx, 0x368), 8u);
     } else {
         uint8_t* mode = at<uint8_t*>(ctx, 0x38c);
@@ -496,7 +569,24 @@ int __cdecl create_surfaces_10005040(void* ctx) {
     void** front = &at<void*>(ctx, 0x364);
     uint32_t desc[0x1f] = {};  // DDSURFACEDESC2
     HRESULT hr;
-    if (at(ctx, 0x1a0) == 1) {
+    int screen_w = 0, screen_h = 0;
+    g_box_active = d3d::letterbox_screen(ctx, &screen_w, &screen_h);
+    if (g_box_active) {
+        // Menü mit Rand (ABWEICHUNG oben): Vorderpuffer ohne Flip-Kette, Rückpuffer Spielgröße mit 3D-Gerät.
+        g_box = d3d::letterbox(screen_w, screen_h, static_cast<int>(width), static_cast<int>(height));
+        desc[0] = 0x7c;
+        desc[1] = 1;  // DDSD_CAPS
+        desc[0x1a] = 0x200;  // DDSCAPS_PRIMARYSURFACE
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, front, static_cast<void*>(nullptr));
+        if (hr < 0) return create_surface_failure(hr, 0x10027764, 0x1002768c);
+        desc[2] = height;
+        desc[3] = width;
+        desc[1] = 7;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
+        desc[0x1a] = 0x2040;  // DDSCAPS_OFFSCREENPLAIN | DDSCAPS_3DDEVICE
+        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, &at<void*>(ctx, 0x368),
+                                     static_cast<void*>(nullptr));
+        if (hr < 0) return create_surface_failure(hr, 0x10027634, 0x10027550);
+    } else if (at(ctx, 0x1a0) == 1) {
         desc[0] = 0x7c;
         desc[1] = 0x21;  // DDSD_CAPS | DDSD_BACKBUFFERCOUNT
         desc[0x1a] = 0x2218;

@@ -7373,8 +7373,9 @@ int __cdecl text_lines_draw_spaced_5388d0(u32 a1, uint8_t* a2, uint8_t* a3, int 
 RE_HOOK(0x5388d0, text_lines_draw_spaced_5388d0, "51 8b 44 24 0c 57 8b 7c 24 18");
 
 // Zeichnet Zeilen über 0x538a30, solange (Breite *font + bisherige Summe) unter dem Grenzwert (Argument 5) liegt. Argument 9 geht in die
-// Globals 0x5bcb00 und 0x5acfa4 und als letztes Argument an 0x538a30. Das Original lässt den x87-Stapel bei jedem Durchlauf um einen Wert
-// wachsen (ein FILD bleibt übrig), darum 1:1 aus dem Maschinencode. Gibt 0 zurück.
+// Globals 0x5bcb00 und 0x5acfa4 und als letztes Argument an 0x538a30. 1:1 aus dem Maschinencode: Die Schleife springt hinter das erste FILD
+// (0x538c74) und rechnet mit der Zeilenhöhe weiter, die FILD/FLD ST0 am Schleifenende liegen lassen; der x87-Stapel bleibt ausgeglichen.
+// Gibt 0 zurück.
 // FUNCTION: STTA 0x538c40
 __declspec(naked) int __cdecl text_draw_until_width_538c40(void*, int*, int, int, float, int, float, int, float) {
     __asm {
@@ -7393,8 +7394,8 @@ __declspec(naked) int __cdecl text_draw_until_width_538c40(void*, int*, int, int
         mov edi, dword ptr [esp + 0x30]
         mov ebx, dword ptr [esp + 0x28]
         mov ebp, dword ptr [esp + 0x20]
-    top:
         fild dword ptr [esi]
+    top:
         fadd dword ptr [esp + 0x34]
         fcomp dword ptr [esp + 0x24]
         fnstsw ax
