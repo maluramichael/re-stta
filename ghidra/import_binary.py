@@ -76,6 +76,12 @@ def main() -> int:
         # Funktionsanfänge, die die Analyse nicht findet (nur per Direktwert erreichbar), vor den Namen anlegen
         entries = REPO / "symbols" / f"{args.stand}-{modul}-entries.txt"
         entry_args = ["-postScript", "CreateFunctions.java", str(entries)] if entries.exists() else []
+        # Code, den die Analyse ausgelassen hat (Sprungtabellenziele, Reste hinter nicht zurückkehrenden Aufrufen):
+        # disassemblieren und in den Rumpf der davorliegenden Funktion aufnehmen
+        disasm = REPO / "symbols" / f"{args.stand}-{modul}-disasm.txt"
+        if disasm.exists():
+            entry_args += ["-postScript", "Disassemble.java",
+                           *[a for a in disasm.read_text(encoding="utf-8").split() if a]]
         cmd = [
             str(args.ghidra), str(args.project_dir), f"{args.project}/{args.stand}",
             *source_args,
