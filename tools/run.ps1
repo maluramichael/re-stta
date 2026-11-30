@@ -1,7 +1,7 @@
 # Startet das Spiel über stta.exe (Nachbauten aktiv), macht Screenshots nur vom Spielfenster und beendet es.
 #   pwsh tools/run.ps1 -Name locale -Shots '10,20' [-GameArgs 'nomovies'] [-Off all] [-Original]
 # -Off setzt STTA_RE_OFF (Komma-Liste, all oder @datei für lange Listen), -Original startet StarshipTroopers.exe direkt ohne Nachbauten.
-# Voraussetzungen: Spielordner wie in docs/testaufbau.md, ISO eingebunden (Laufwerk "Troopers").
+# Voraussetzungen: Spielordner wie in docs/testaufbau.md, ISO eingebunden (Laufwerk "Troopers") nur für -Original und -Off, der Nachbau startet ohne CD (#3247).
 param(
     [Parameter(Mandatory)] [string] $Name,
     [string] $Dir = 'D:\Games\stta\restta',
@@ -50,7 +50,7 @@ public static class W {
 }
 '@
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-if (-not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
+if (($Original -or $Off) -and -not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 
 $env:STTA_RE_OFF = $Off
 $env:STTA_IMAGE = if ($Image) { '1' } else { '' }
