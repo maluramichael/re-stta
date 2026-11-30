@@ -250,6 +250,74 @@ TEST("data: text_mode wie fopen rt") {
     CHECK_EQ(text_mode(std::string_view("a\0b", 3)), std::string("a\0b", 3));
 }
 
+// Früher detail::CrtScanner in game/units/attr_table.h (Welle 2), jetzt data::Scanner.
+TEST("data: Scanner liest wie %d und %f nacheinander") {
+    Scanner a("3.5  -.5e1 1e +7 1e-1x");
+    int32_t i = 0;
+    float f[4] = {};
+    a.i32(i).f32(f[0]).f32(f[1]).f32(f[2]);
+    CHECK_EQ(i, 3);
+    CHECK_EQ(f[0], 0.5f);   // ".5" nach der 3
+    CHECK_EQ(f[1], -5.0f);
+    CHECK_EQ(f[2], 1.0f);   // "1e": 'e' verbraucht, Wert 1
+    a.i32(i).f32(f[3]);
+    CHECK_EQ(i, 7);
+    CHECK_NEAR(f[3], 0.1, 1e-7);
+    CHECK_EQ(a.fields(), 6);
+    a.i32(i);  // 'x'
+    CHECK(a.failed());
+    CHECK(!a.input_end());
+    CHECK_EQ(a.result(), 6);
+    CHECK_EQ(a.rest(), std::string_view("x"));
+
+    Scanner b("  \r\n");
+    b.i32(i);
+    CHECK(b.input_end());
+    CHECK_EQ(b.result(), -1);  // Zeile nur aus Leerraum: sscanf liefert EOF
+    CHECK(b.at_end());
+    Scanner c("-");
+    c.i32(i);
+    CHECK(c.input_end());
+    Scanner e(".x");
+    e.f32(f[0]);
+    CHECK(e.failed());
+    CHECK(!e.input_end());
+    CHECK_EQ(e.result(), 0);
+}
+
+TEST("data: Scanner mit Literalen, %c und %s") {
+    char ch = 0;
+    int32_t id = 0;
+    float x = 0, y = 0;
+    std::string w;
+    Scanner s("  N 12 ( 1.5 ,-2 ) rest");
+    s.space().chr(ch).i32(id).space().literal('(').f32(x).space().literal(',').f32(y).space().literal(')').word(w);
+    CHECK_EQ(s.fields(), 5);
+    CHECK_EQ(ch, 'N');
+    CHECK_EQ(id, 12);
+    CHECK_EQ(x, 1.5f);
+    CHECK_EQ(y, -2.0f);
+    CHECK_EQ(w, std::string("rest"));
+    CHECK(s.at_end());
+
+    Scanner t("N 1 (");
+    t.space().chr(ch).i32(id).space().literal('(').f32(x);
+    CHECK_EQ(t.fields(), 2);
+    CHECK(t.input_end());
+    CHECK_EQ(t.result(), 2);  // Ende nach Zuweisungen: Zahl der Zuweisungen, nicht EOF
+
+    Scanner u("Count = 4");
+    uint32_t n = 0;
+    u.space().literal("Count").space().literal('=').u32_wrap(n);
+    CHECK_EQ(u.fields(), 1);
+    CHECK_EQ(n, 4u);
+    Scanner v("Coun");
+    v.space().literal("Count");
+    CHECK(v.failed());
+    CHECK(v.input_end());
+    CHECK_EQ(v.result(), -1);
+}
+
 #ifdef _WIN32
 
 namespace {
@@ -493,6 +561,62 @@ TEST("data: text_mode gegen fopen rt (msvcrt.dll, UCRT)") {
         }
         const std::string mine = text_mode(raw);
         if ((mine != got_ms || mine != got_ucrt) && ++mismatches <= 5) test::fail(__FILE__, __LINE__, "Fall " + std::to_string(i));
+    }
+    CHECK_EQ(mismatches, 0);
+}
+
+// Gleich oder ein Bit Abstand: msvcrt.dll rundet in wenigen Fällen anders als das Original (detail::FloatRounding).
+static bool same_float(float a, float b) {
+    uint32_t x = 0, y = 0;
+    std::memcpy(&x, &a, 4);
+    std::memcpy(&y, &b, 4);
+    return x == y || x + 1 == y || y + 1 == x;
+}
+
+// Rückgabewert (auch -1) und Werte des Scanners gegen sscanf aus msvcrt.dll, mit dem N-Format der Wegnetz-Datei
+// (0x48c040) und einem Format mit Wort und Literal am Ende.
+TEST("data: Scanner gegen sscanf (msvcrt.dll)") {
+    const Msvcrt& ms = msvcrt();
+    if (!ms.sscanf) SKIP("msvcrt.dll ohne sscanf");
+    restta::MsvcRand rnd(3251);
+    int mismatches = 0;
+    for (int i = 0; i < 100000; ++i) {
+        const std::string s = random_text(rnd, " \t\r\nNL()+-.,=ab0123456789e", 24);
+        {
+            char c = 0, mc = 0;
+            int32_t a = 0, b = 0, ma = 0, mb = 0;
+            float x = 0, y = 0, z = 0, r = 0, mx = 0, my = 0, mz = 0, mr = 0;
+            const int want = ms.sscanf(s.c_str(), " %c %d %d ( %f , %f , %f ) %f ", &mc, &ma, &mb, &mx, &my, &mz, &mr);
+            Scanner sc(s);
+            sc.space().chr(c).i32(a).i32(b).space().literal('(').f32(x).space().literal(',').f32(y).space()
+                .literal(',').f32(z).space().literal(')').f32(r).space();
+            bool same = sc.result() == want;
+            const int n = sc.fields();
+            if (same && n >= 1) same = c == mc;
+            if (same && n >= 2) same = a == ma;
+            if (same && n >= 3) same = b == mb;
+            if (same && n >= 4) same = same_float(x, mx);
+            if (same && n >= 5) same = same_float(y, my);
+            if (same && n >= 6) same = same_float(z, mz);
+            if (same && n >= 7) same = same_float(r, mr);
+            if (!same && ++mismatches <= 10)
+                test::fail(__FILE__, __LINE__, "N-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " +
+                                                   std::to_string(sc.result()));
+        }
+        {
+            char buf[64];
+            int32_t a = 0, ma = 0;
+            const int want = ms.sscanf(s.c_str(), " %d %s =", &ma, buf);
+            std::string w;
+            Scanner sc(s);
+            sc.space().i32(a).word(w).space().literal('=');
+            bool same = sc.result() == want;
+            if (same && sc.fields() >= 1) same = a == ma;
+            if (same && sc.fields() >= 2) same = w == buf;
+            if (!same && ++mismatches <= 10)
+                test::fail(__FILE__, __LINE__, "Wort-Format '" + s + "': sscanf " + std::to_string(want) +
+                                                   ", Scanner " + std::to_string(sc.result()));
+        }
     }
     CHECK_EQ(mismatches, 0);
 }

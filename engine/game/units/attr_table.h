@@ -11,6 +11,7 @@
 
 #include "core/files.h"
 #include "core/result.h"
+#include "game/units/unit_types.h"
 
 #include <array>
 #include <cstddef>
@@ -19,10 +20,6 @@
 #include <vector>
 
 namespace restta::game::units {
-
-// Typindex 0..213, -1 = keiner. Gehört später in den Typkatalog (unit_types.h, Paket E1, gesperrt).
-using TypeId = int16_t;
-inline constexpr int kTypeCount = 214;  // 0xd6, Schleife am Ende von 0x495990, Tabelle 0x8268 = 214 * 0x9c Byte
 
 // Format 0x56b428 hat 37 Umwandlungen: 28 Wertespalten, Flagspalte, 8 Verweise. Weniger als 29 Treffer beenden
 // das Lesen (cmp eax, 0x1d in fn_4b0980).
@@ -106,36 +103,11 @@ struct AttrTable {
 // - Neue Kennung (ungleich der Vorzeile) belegt den Satz neu; gleiche Kennung wie die Vorzeile überschreibt die
 //   Werte, behält die Flags und hängt die Verweise an. Höchstens 8 Verweise je Zeile.
 // - Flagspalte als uint32 (siehe attr_table.cpp, Format 0x56b428).
+// - Zahlen nach den Regeln von sscanf der Original-CRT (data::Scanner, data/scan.h).
 // Fehler nur, wenn kein einziger Satz gelesen wurde. Auffälligkeiten gehen nach diag.
 Result<AttrTable> parse_db_attr(std::string_view text, Diagnostics* diag = nullptr);
 
 // units/st_db_attr.txt (0x56b4b0) über die Dateischicht lesen und parsen.
 Result<AttrTable> load_db_attr(const files::FileSystem& fs, Diagnostics* diag = nullptr);
-
-namespace detail {
-
-// Leser nach den Regeln der %d- und %f-Umwandlung im Einlesekern der statisch gelinkten MSVC-CRT (crt_input_54fe69,
-// hinter sscanf 0x54d6d9 und fscanf 0x54e84a; Nachbau src/re/game/crt_54.cpp). Gemeinsam für die drei Tabellen.
-// Später durch data/scan.h (Paket w2-ini) ersetzbar.
-class CrtScanner {
-public:
-    enum class Got { Value, Mismatch, End };
-
-    explicit CrtScanner(std::string_view text) : text_(text) {}
-    // %d: Leerraum, Vorzeichen, Dezimalziffern. Ohne Überlaufprüfung, Rechnung modulo 2^32 (Bitmuster).
-    Got scan_int(uint32_t& out);
-    // %f: Leerraum, Vorzeichen, Ziffern, Dezimalpunkt, Ziffern, Exponent nach mindestens einer Ziffer.
-    Got scan_float(float& out);
-    void skip_space();
-    bool at_end();  // nur noch Leerraum
-    size_t pos() const { return pos_; }
-
-private:
-    int peek() const { return pos_ < text_.size() ? static_cast<unsigned char>(text_[pos_]) : -1; }
-    std::string_view text_;
-    size_t pos_ = 0;
-};
-
-}  // namespace detail
 
 }  // namespace restta::game::units

@@ -8,7 +8,7 @@
 
 #include "core/files.h"
 #include "core/result.h"
-#include "game/units/attr_table.h"
+#include "game/units/unit_types.h"
 
 #include <array>
 #include <cstdint>

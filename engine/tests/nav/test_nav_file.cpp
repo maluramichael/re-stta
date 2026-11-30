@@ -12,6 +12,14 @@ using namespace restta::nav;
 
 namespace {
 
+// parse_nav_file muss gelingen; Diagnosen gehen nach diag.
+NavFile parse_ok(std::string_view text, Diagnostics& diag) {
+    auto r = parse_nav_file(text, &diag);
+    REQUIRE(r.ok());
+    return r.take();
+}
+
+
 bool has_code(const Diagnostics& diag, const std::string& code, int line = -1) {
     for (const Diagnostic& d : diag) {
         if (d.code == code && (line < 0 || d.line == line)) return true;
@@ -78,7 +86,7 @@ TEST("nav: Zeilenart wie 0x48bf90") {
 
 TEST("nav: alle Zeilenarten als Daten") {
     Diagnostics diag;
-    const NavFile f = parse_nav_file(kSmall, diag);
+    const NavFile f = parse_ok(kSmall, diag);
     CHECK(diag.empty());
     REQUIRE(f.nodes.size() == 2u);
     const FileNode& a = f.nodes[0];
@@ -122,7 +130,7 @@ TEST("nav: alle Zeilenarten als Daten") {
 
 TEST("nav: Schreiben im Format von 0x48c5d0") {
     Diagnostics diag;
-    const NavFile f = parse_nav_file(kSmall, diag);
+    const NavFile f = parse_ok(kSmall, diag);
     CHECK_EQ(write_nav_file(f), std::string(kSmall));
     const std::string lf = write_nav_file(f, false);
     CHECK(lf.find('\r') == std::string::npos);
@@ -133,7 +141,7 @@ TEST("nav: Schreiben im Format von 0x48c5d0") {
     g.nodes[0].objects.push_back("Zweites");
     CHECK(write_nav_file(g).find("// Nodes = 2, Links = 2, FConnections=2") != std::string::npos);
     Diagnostics d2;
-    const NavFile back = parse_nav_file(write_nav_file(g, false), d2);
+    const NavFile back = parse_ok(write_nav_file(g, false), d2);
     CHECK(d2.empty());
     CHECK(same_values(g, back));
 }
@@ -166,7 +174,7 @@ TEST("nav: %f rundet die Mitte vom Betrag her auf") {
 
 TEST("nav: L ohne Klasse gilt 1, Feld 3 roh") {
     Diagnostics diag;
-    const NavFile f = parse_nav_file("N 1 0 (0,0,0) 1\n\tL 1 2 263 3.5\n\tL 1 3 4 1e1 6\n", diag);
+    const NavFile f = parse_ok("N 1 0 (0,0,0) 1\n\tL 1 2 263 3.5\n\tL 1 3 4 1e1 6\n", diag);
     REQUIRE(f.nodes.size() == 1u);
     REQUIRE(f.nodes[0].links.size() == 2u);
     CHECK_EQ(f.nodes[0].links[0].cost_class, 1);
@@ -203,7 +211,7 @@ TEST("nav: Fehlerzeilen ergeben Diagnosen statt Abbruch") {
         "N 3 0 (0,0,0) 1\n"                  // nicht mehr gelesen
         "// Nodes = 9, Links = 9, FConnections=9\n";
     Diagnostics diag;
-    const NavFile f = parse_nav_file(text, diag);
+    const NavFile f = parse_ok(text, diag);
     CHECK(has_code(diag, "bstar.orphan", 1));
     CHECK(has_code(diag, "bstar.node", 2));
     CHECK(has_code(diag, "bstar.orphan", 3));
@@ -232,7 +240,7 @@ TEST("nav: Fehlerzeilen ergeben Diagnosen statt Abbruch") {
 
 TEST("nav: Fußzeile weicht ab") {
     Diagnostics diag;
-    const NavFile f = parse_nav_file("N 1 0 (0,0,0) 1\n// Nodes = 2, Links = 0, FConnections=0", diag);
+    const NavFile f = parse_ok("N 1 0 (0,0,0) 1\n// Nodes = 2, Links = 0, FConnections=0", diag);
     CHECK(f.footer.present);
     CHECK_EQ(f.footer.nodes, 2);
     REQUIRE(diag.size() == 1u);
@@ -241,7 +249,7 @@ TEST("nav: Fußzeile weicht ab") {
 
 TEST("nav: Zusammenhang der Kanten") {
     Diagnostics diag;
-    const NavFile f = parse_nav_file(
+    const NavFile f = parse_ok(
         "N 1 0 (0,0,0) 1\n\tL 1 2 0 1 1\n\tL 1 3 0 1 1\nN 2 0 (0,0,0) 1\n// Nodes = 2, Links = 2, FConnections=0\n",
         diag);
     CHECK(diag.empty());
@@ -268,7 +276,7 @@ TEST("nav: alle 25 Wegnetze der Installation") {
         if (!text) continue;
         ++files_found;
         Diagnostics diag;
-        const NavFile f = parse_nav_file(*text, diag);
+        const NavFile f = parse_ok(*text, diag);
         if (!diag.empty()) test::fail(__FILE__, __LINE__, path + dump(diag));
         CHECK(f.footer.present);
         CHECK_EQ(f.footer.nodes, f.count_nodes());
@@ -291,7 +299,7 @@ TEST("nav: alle 25 Wegnetze der Installation") {
         // Rundlauf: lesen, schreiben, lesen ergibt dieselben Werte.
         const std::string written = write_nav_file(f);
         Diagnostics d2;
-        const NavFile back = parse_nav_file(written, d2);
+        const NavFile back = parse_ok(written, d2);
         CHECK(d2.empty());
         if (!same_values(f, back)) test::fail(__FILE__, __LINE__, path + ": Rundlauf mit Wertunterschied");
 
@@ -321,4 +329,17 @@ TEST("nav: alle 25 Wegnetze der Installation") {
     const std::map<uint32_t, int> expect_flags = {{0u, 59818}, {4u, 148}, {256u, 17814}};
     CHECK(link_flags == expect_flags);
     CHECK(max_class <= 6);
+}
+
+TEST("nav: Wegnetz ohne lesbare N-Zeile ist ein Fehler, load_nav_file") {
+    CHECK(!parse_nav_file("").ok());
+    CHECK(!parse_nav_file("// Generated network file\nN kaputt\n").ok());
+    CHECK(parse_nav_file("N 1 0 (0,0,0) 1\n").ok());
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    files::FileSystem fs(dir);
+    const auto f = load_nav_file(fs, "c1m1a");
+    REQUIRE(f.ok());
+    CHECK(f->count_nodes() > 0);
+    CHECK(!load_nav_file(fs, "gibtsnicht").ok());
 }

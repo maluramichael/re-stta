@@ -104,11 +104,11 @@ TEST("data: pow gültige synthetische Datei") {
     const PowFile& pow = *r;
     CHECK_EQ(pow.name(), std::string("terrain.ter"));
     REQUIRE(pow.blocks().size() == size_t{4});
-    CHECK(data::fourcc_is(pow.blocks()[0].tag, "TERR"));
+    CHECK(fourcc_is(pow.blocks()[0].tag, "TERR"));
     CHECK_EQ(pow.blocks()[0].offset, static_cast<uint32_t>(0x150));
     CHECK_EQ(pow.blocks()[0].size, static_cast<uint32_t>(2 * 0x18 + 3 + 4));
     REQUIRE(pow.blocks()[0].entries.size() == size_t{2});
-    CHECK(data::fourcc_is(pow.blocks()[0].entries[1].tag, "TZFD"));
+    CHECK(fourcc_is(pow.blocks()[0].entries[1].tag, "TZFD"));
     CHECK_EQ(pow.blocks()[0].entries[0].offset, static_cast<uint32_t>(0x150 + 0x18));
     CHECK_EQ(bytes_of(pow.data(pow.blocks()[0].entries[0])), (std::vector<uint8_t>{1, 2, 3}));
     CHECK_EQ(bytes_of(pow.data(pow.blocks()[0].entries[1])), (std::vector<uint8_t>{4, 5, 6, 7}));

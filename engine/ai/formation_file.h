@@ -14,6 +14,7 @@
 // Die Formationen Prog_0 ... Prog_9 legt derselbe Rumpf ohne Datei an; sie gehören nicht hierher.
 #pragma once
 
+#include "core/files.h"
 #include "core/math.h"
 #include "core/result.h"
 
@@ -56,7 +57,12 @@ struct FormationFile {
 //   formation.line     sonstige nicht leere Zeile (übergangen)
 //   formation.long     Zeile über 255 Zeichen (gekürzt wie file_read_line_497ef0)
 // Die Logzeile "Formation %s loaded" schreibt der Aufrufer je Eintrag von formations.
-FormationFile parse_formation_file(std::string_view text, Diagnostics& diag);
+// Fehler nur, wenn kein einziger Abschnitt "[ Name ]" gelesen wurde. Signatur wie alle Parser (architektur.md 9).
+Result<FormationFile> parse_formation_file(std::string_view text, Diagnostics* diag = nullptr);
+
+// formations.txt im Spielordner (0x56b880) über die Dateischicht lesen und parsen. Bytes wie gelesen: CR vor LF
+// zählt beim Lesen als Leerraum; das Original öffnet mit "r" (Textmodus), das ändert nur die Grenze von 255 Zeichen.
+Result<FormationFile> load_formation_file(const files::FileSystem& fs, Diagnostics* diag = nullptr);
 
 // Wie die Schleife ab 0x4994ec nach dem Laden: Blickrichtung jedes Platzes auf Länge 1 bringen (Länge 0 bleibt, wie
 // vec3_normalize_53ca50), Versatz jedes Platzes minus Versatz von Platz 0. Ohne Plätze keine Wirkung.

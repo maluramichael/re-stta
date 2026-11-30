@@ -543,6 +543,100 @@ bool scan_word(std::string_view& in, std::string& out) {
     return true;
 }
 
+bool scan_char(std::string_view& in, char& out) {
+    const int c = peek(in, 0);
+    if (c == -1) return false;
+    out = static_cast<char>(c);
+    in.remove_prefix(1);
+    return true;
+}
+
+bool at_end(std::string_view in) { return peek(in, skip_space_at(in, 0)) == -1; }
+
+void Scanner::fail(std::string_view skip_chars) {
+    failed_ = true;
+    // Höchstens ein Zeichen je Art aus skip_chars in dieser Reihenfolge (Vorzeichen, dann Punkt), wie die Umwandlung
+    // sie vor der ersten Ziffer liest: "-" am Ende ist Ende der Eingabe, "--" ein unpassendes Zeichen.
+    size_t i = skip_space_at(in_, 0);
+    for (char want : skip_chars) {
+        const int c = peek(in_, i);
+        if (want == '+' && (c == '+' || c == '-')) ++i;
+        if (want == '.' && c == '.') ++i;
+    }
+    input_end_ = peek(in_, i) == -1;
+}
+
+bool Scanner::done(bool ok, std::string_view skip_chars) {
+    if (ok) {
+        ++fields_;
+    } else {
+        fail(skip_chars);
+    }
+    return ok;
+}
+
+Scanner& Scanner::space() {
+    if (!failed_) skip_space(in_);
+    return *this;
+}
+
+Scanner& Scanner::literal(char c) {
+    if (failed_) return *this;
+    if (!scan_literal(in_, c)) {
+        failed_ = true;
+        input_end_ = peek(in_, 0) == -1;
+    }
+    return *this;
+}
+
+Scanner& Scanner::literal(std::string_view s) {
+    for (char c : s) literal(c);
+    return *this;
+}
+
+Scanner& Scanner::chr(char& out) {
+    if (failed_) return *this;
+    if (scan_char(in_, out)) {
+        ++fields_;
+    } else {
+        failed_ = true;
+        input_end_ = true;
+    }
+    return *this;
+}
+
+Scanner& Scanner::i32(int32_t& out) {
+    if (!failed_) done(scan_i32(in_, out), "+");
+    return *this;
+}
+
+Scanner& Scanner::u32_wrap(uint32_t& out) {
+    if (!failed_) done(scan_i32_wrap(in_, out), "+");
+    return *this;
+}
+
+Scanner& Scanner::f32(float& out) {
+    if (!failed_) done(scan_float(in_, out), "+.");
+    return *this;
+}
+
+Scanner& Scanner::word(std::string& out) {
+    if (!failed_) done(scan_word(in_, out), "");
+    return *this;
+}
+
+Scanner& Scanner::quoted(std::string& out) {
+    if (failed_) return *this;
+    if (scan_quoted(in_, out)) {
+        ++fields_;
+    } else {
+        failed_ = true;
+        // Ohne Leerraum davor: Ende nur, wenn gar nichts oder nur das öffnende Anführungszeichen da ist.
+        input_end_ = peek(in_, 0) == -1 || (peek(in_, 0) == '"' && peek(in_, 1) == -1);
+    }
+    return *this;
+}
+
 std::string text_mode(std::string_view raw) {
     std::string out;
     out.reserve(raw.size());

@@ -1,6 +1,7 @@
 #include "ai/formation_file.h"
 
 #include "core/text.h"
+#include "data/scan.h"
 
 #include <cmath>
 
@@ -8,150 +9,51 @@ namespace restta::ai {
 
 namespace {
 
-// sscanf-Regeln der MSVC-CRT für die vier Formate des Lesers (wie in nav/nav_file.cpp; zusammenlegen, sobald es einen
-// gemeinsamen CRT-Leser gibt). fields() entspricht dem Rückgabewert von sscanf.
-class Scan {
-public:
-    explicit Scan(std::string_view s) : s_(s) {}
-
-    int fields() const { return fields_; }
-
-    void ws() {
-        while (pos_ < s_.size() && text::is_space(s_[pos_])) ++pos_;
-    }
-    void lit(char c) {
-        if (failed_) return;
-        if (pos_ < s_.size() && s_[pos_] == c) {
-            ++pos_;
-        } else {
-            failed_ = true;
-        }
-    }
-    void word(std::string_view w) {
-        for (char c : w) lit(c);
-    }
-    void integer(int& out) {
-        if (failed_) return;
-        ws();
-        size_t p = pos_;
-        bool neg = false;
-        if (p < s_.size() && (s_[p] == '+' || s_[p] == '-')) neg = s_[p++] == '-';
-        const size_t digits = p;
-        uint32_t v = 0;
-        while (p < s_.size() && is_digit(s_[p])) v = v * 10u + static_cast<uint32_t>(s_[p++] - '0');
-        if (p == digits) {
-            failed_ = true;
-            return;
-        }
-        pos_ = p;
-        out = static_cast<int>(neg ? 0u - v : v);
-        ++fields_;
-    }
-    void real(float& out) {
-        if (failed_) return;
-        ws();
-        size_t p = pos_;
-        if (p < s_.size() && (s_[p] == '+' || s_[p] == '-')) ++p;
-        size_t mant = 0;
-        while (p < s_.size() && is_digit(s_[p])) {
-            ++p;
-            ++mant;
-        }
-        if (p < s_.size() && s_[p] == '.') {
-            ++p;
-            while (p < s_.size() && is_digit(s_[p])) {
-                ++p;
-                ++mant;
-            }
-        }
-        if (mant == 0) {
-            failed_ = true;
-            return;
-        }
-        if (p < s_.size() && (s_[p] == 'e' || s_[p] == 'E')) {
-            size_t q = p + 1;
-            if (q < s_.size() && (s_[q] == '+' || s_[q] == '-')) ++q;
-            if (q < s_.size() && is_digit(s_[q])) {
-                while (q < s_.size() && is_digit(s_[q])) ++q;
-                p = q;
-            }
-        }
-        float v = 0;
-        if (!text::parse_float(s_.substr(pos_, p - pos_), v)) {
-            failed_ = true;
-            return;
-        }
-        pos_ = p;
-        out = v;
-        ++fields_;
-    }
-    void str(std::string& out) {
-        if (failed_) return;
-        ws();
-        const size_t start = pos_;
-        while (pos_ < s_.size() && !text::is_space(s_[pos_])) ++pos_;
-        if (pos_ == start) {
-            failed_ = true;
-            return;
-        }
-        out.assign(s_.substr(start, pos_ - start));
-        ++fields_;
-    }
-
-private:
-    static bool is_digit(char c) { return c >= '0' && c <= '9'; }
-
-    std::string_view s_;
-    size_t pos_ = 0;
-    int fields_ = 0;
-    bool failed_ = false;
-};
-
 void add(Diagnostics& diag, int line, const char* code, std::string text) {
     diag.push_back(Diagnostic{line, code, std::move(text)});
 }
 
 // " [ %s ] " (0x56b7fc): ein Feld genügt, die schließende Klammer prüft sscanf nicht mehr.
 bool scan_section(std::string_view line, std::string& name) {
-    Scan s(line);
-    s.ws();
-    s.lit('[');
-    s.str(name);
+    data::Scanner s(line);
+    s.space();
+    s.literal('[');
+    s.word(name);
     return s.fields() == 1;
 }
 
 // " Orientation [ %d ] = ( %f , %f , %f) " (0x56b7d4) bzw. " Offset [ ... " (0x56b7b0).
 bool scan_vector(std::string_view line, std::string_view key, int& index, vec3& v) {
-    Scan s(line);
-    s.ws();
-    s.word(key);
-    s.ws();
-    s.lit('[');
-    s.integer(index);
-    s.ws();
-    s.lit(']');
-    s.ws();
-    s.lit('=');
-    s.ws();
-    s.lit('(');
-    s.real(v.x);
-    s.ws();
-    s.lit(',');
-    s.real(v.y);
-    s.ws();
-    s.lit(',');
-    s.real(v.z);
+    data::Scanner s(line);
+    s.space();
+    s.literal(key);
+    s.space();
+    s.literal('[');
+    s.i32(index);
+    s.space();
+    s.literal(']');
+    s.space();
+    s.literal('=');
+    s.space();
+    s.literal('(');
+    s.f32(v.x);
+    s.space();
+    s.literal(',');
+    s.f32(v.y);
+    s.space();
+    s.literal(',');
+    s.f32(v.z);
     return s.fields() == 4;
 }
 
 // " Count = %d " (0x56b7a0).
 bool scan_count(std::string_view line, int& count) {
-    Scan s(line);
-    s.ws();
-    s.word("Count");
-    s.ws();
-    s.lit('=');
-    s.integer(count);
+    data::Scanner s(line);
+    s.space();
+    s.literal("Count");
+    s.space();
+    s.literal('=');
+    s.i32(count);
     return s.fields() == 1;
 }
 
@@ -164,7 +66,9 @@ const Formation* FormationFile::find(std::string_view name) const {
     return nullptr;
 }
 
-FormationFile parse_formation_file(std::string_view text, Diagnostics& diag) {
+Result<FormationFile> parse_formation_file(std::string_view text, Diagnostics* diag_out) {
+    Diagnostics local;
+    Diagnostics& diag = diag_out ? *diag_out : local;
     FormationFile file;
     // ORIGINAL: ein Puffer und ein Count für die ganze Datei, nur einmal vorbelegt (0x4991fc). Ein Abschnitt ohne eigene
     // Werte erbt Plätze und Count des vorigen.
@@ -246,7 +150,14 @@ FormationFile parse_formation_file(std::string_view text, Diagnostics& diag) {
         }
     }
     if (have) finish();
+    if (file.formations.empty()) return Error{"formations.txt ohne Abschnitt"};
     return file;
+}
+
+Result<FormationFile> load_formation_file(const files::FileSystem& fs, Diagnostics* diag) {
+    const auto text = fs.read_text("formations.txt");  // 0x56b880
+    if (!text) return Error{"formations.txt fehlt"};
+    return parse_formation_file(*text, diag);
 }
 
 void prepare_formation(Formation& formation) {

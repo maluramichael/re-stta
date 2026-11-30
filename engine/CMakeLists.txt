@@ -21,8 +21,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission ui app)
 set(RESTTA_ONLY "" CACHE STRING "Nur Dateien, deren Pfad relativ zu engine/ auf einen dieser Ausdrücke passt (leer: alle)")
-# Grundlage (Welle 1), immer dabei.
-set(_restta_base core/log.cpp core/files.cpp core/text.cpp core/math.cpp platform/input_state.cpp
+# Grundlage (Welle 1), immer dabei. data/scan.cpp seit Welle 3: einziger Leser für Zahlen nach den Regeln der
+# Original-CRT, von Parsern in mehreren Modulen genutzt (architektur.md 9).
+set(_restta_base core/log.cpp core/files.cpp core/text.cpp core/math.cpp data/scan.cpp platform/input_state.cpp
     platform/win32_system.cpp platform/posix.cpp tests/main.cpp tests/test_files.cpp tests/test_readers.cpp
     tests/test_math.cpp tests/test_schnittstellen.cpp)
 

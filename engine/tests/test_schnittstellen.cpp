@@ -7,13 +7,17 @@
 #include "assets/image.h"
 #include "audio/pcm.h"
 #include "config/options.h"
+#include "core/fourcc.h"
 #include "core/frame_clock.h"
+#include "core/interp.h"
 #include "core/random.h"
 #include "core/result.h"
 #include "core/tasks.h"
 #include "core/timers.h"
 #include "data/ini.h"
 #include "data/pow.h"
+#include "data/scan.h"
+#include "game/units/unit_types.h"
 #include "game_data/unit_type_lookup.h"
 #include "platform/platform.h"
 #include "render/types.h"
@@ -58,11 +62,18 @@ TEST("schnittstellen: Typen und Konstanten") {
     CHECK(restta::passes_block(restta::Msg::Destroy));
     CHECK(!restta::passes_block(restta::Msg::ChildEnded));
     CHECK(restta::passes_block(restta::Msg::GraphicsReload));
-    CHECK(restta::data::fourcc_is(restta::data::FourCC{'T', 'E', 'R', 'R'}, "TERR"));
+    CHECK(restta::fourcc_is(restta::fourcc("TERR"), "TERR"));
+    CHECK_EQ(restta::fourcc_text(restta::FourCC{'0', '0', 'd', '\x01'}), std::string("00d."));
     CHECK_EQ(restta::config::kOptionsBlobSize, size_t{0x3c});
     restta::audio::PcmBuffer pcm;
     pcm.channels = 2;
     pcm.samples.resize(10);
     CHECK_EQ(pcm.frames(), size_t{5});
     CHECK(!restta::TaskId{});
+    CHECK_EQ(restta::app::kPhaseCount, 6);
+    CHECK_EQ(restta::app::LoopConfig{}.tick_hz, 30.0);
+    CHECK_EQ(restta::game::units::kTypeCount, restta::game_data::kUnitTypeCount);
+    CHECK(!restta::game::units::valid_type(restta::game::units::kNoType));
+    restta::Interpolated<float> x(1.0f);
+    CHECK_EQ(x.at(restta::DrawTime{}), 1.0f);
 }

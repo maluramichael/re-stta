@@ -16,6 +16,7 @@
 #pragma once
 
 #include "core/files.h"
+#include "core/fourcc.h"
 #include "core/result.h"
 
 #include <array>
@@ -28,10 +29,7 @@
 
 namespace restta::video {
 
-using FourCC = std::array<char, 4>;
-constexpr FourCC fourcc(const char (&s)[5]) { return {s[0], s[1], s[2], s[3]}; }
-// Lesbare Form für Log und Fehlertexte; nicht druckbare Bytes werden '.'.
-std::string fourcc_text(const FourCC& f);
+// Kennungen: restta::FourCC, fourcc, fourcc_at, fourcc_text aus core/fourcc.h.
 
 // avih (AVIMAINHEADER ohne die 8 Byte Chunk-Kopf, 56 Byte).
 struct AviMainHeader {

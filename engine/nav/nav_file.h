@@ -13,6 +13,7 @@
 // was das Original beim Laden wegmaskiert (loaded_node_flags, loaded_link_flags), steht als Hilfsfunktion daneben.
 #pragma once
 
+#include "core/files.h"
 #include "core/math.h"
 #include "core/result.h"
 
@@ -81,7 +82,12 @@ struct NavFile {
 //   bstar.after_end  Inhalt nach einer '*'-Zeile (Original hört dort auf)
 //   bstar.footer     Fußzeile fehlt oder Zähler weichen von den gelesenen Zeilen ab
 //   bstar.line       sonstige nicht leere Zeile (übergangen)
-NavFile parse_nav_file(std::string_view text, Diagnostics& diag);
+// Fehler nur, wenn keine einzige N-Zeile lesbar ist (das Original lädt dann ein leeres Netz; ohne Knoten ist die
+// Datei für die Engine unbrauchbar). Signatur wie alle Parser (architektur.md 9).
+Result<NavFile> parse_nav_file(std::string_view text, Diagnostics* diag = nullptr);
+
+// missions/<mission>/bstarnetwork.txt über die Dateischicht lesen (Bytes wie gelesen) und parsen.
+Result<NavFile> load_nav_file(const files::FileSystem& fs, std::string_view mission, Diagnostics* diag = nullptr);
 
 // Text im Format von 0x48c5d0 (Kopf, Knoten mit L/F/B/A, Fußzeile mit den aktuellen Zählern). crlf: Zeilenende "\r\n"
 // wie die Dateien der Installation (Textmodus), sonst "\n". F, B, A nur, wo vorhanden.
