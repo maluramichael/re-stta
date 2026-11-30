@@ -79,7 +79,7 @@ static std::unordered_map<uint32_t, bool>& installed() {
     return m;
 }
 
-int install_all(std::string_view disabled) {
+int install_all(std::string_view disabled, bool image) {
     int ok = 0;
     std::vector<uint8_t> want;
     for (const Hook& h : hooks()) {
@@ -92,7 +92,7 @@ int install_all(std::string_view disabled) {
             log("FEHLER 0x%06x %s: erwartete Bytes ungültig\n", h.addr, h.name);
             continue;
         }
-        if (std::memcmp(target, want.data(), want.size()) != 0) {
+        if (!image && std::memcmp(target, want.data(), want.size()) != 0) {
             log("FEHLER 0x%06x %s: Bytes am Original stimmen nicht, Original bleibt aktiv\n", h.addr, h.name);
             continue;
         }

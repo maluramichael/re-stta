@@ -1,7 +1,10 @@
 // Schreibt alle Funktionen als CSV: adresse,bytes,name,quelle,thunk,aufrufer,ruft
 // Grundlage der Fortschrittsmessung (tools/progress.py). Aufruf über ghidra/inventory.py.
+// Optionales zweites Argument: Rumpfliste, je Adressbereich einer Funktion "eingang von bis" (hex, bis inklusive),
+// Grundlage von src/re/bodies.inc (Image ohne Originalcode, docs/architektur.md).
 //@category re-stta
 import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.AddressRange;
 import ghidra.program.model.listing.Function;
 import java.io.PrintWriter;
 
@@ -28,5 +31,19 @@ public class ExportFunctionList extends GhidraScript {
             }
         }
         println("ExportFunctionList: " + n + " Funktionen nach " + out);
+        if (getScriptArgs().length < 2) return;
+        String bodies = getScriptArgs()[1];
+        int r = 0;
+        try (PrintWriter w = new PrintWriter(bodies, "UTF-8")) {
+            for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
+                if (f.isExternal()) continue;
+                for (AddressRange a : f.getBody()) {
+                    w.printf("%08x %08x %08x%n", f.getEntryPoint().getOffset(), a.getMinAddress().getOffset(),
+                            a.getMaxAddress().getOffset());
+                    r++;
+                }
+            }
+        }
+        println("ExportFunctionList: " + r + " Rumpfbereiche nach " + bodies);
     }
 }

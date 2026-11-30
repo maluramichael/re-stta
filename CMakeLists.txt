@@ -19,12 +19,17 @@ target_include_directories(re_core PUBLIC src/re)
 
 # Nachbauten: jede Datei unter src/re/game registriert ihre Funktionen per RE_HOOK.
 file(GLOB RE_GAME_SOURCES CONFIGURE_DEPENDS src/re/game/*.cpp)
-add_library(stta_re SHARED src/re/dllmain.cpp ${RE_GAME_SOURCES})
+add_library(stta_re SHARED src/re/dllmain.cpp src/re/image.cpp ${RE_GAME_SOURCES})
 target_link_libraries(stta_re PRIVATE re_core)
 set_target_properties(stta_re PROPERTIES OUTPUT_NAME stta-re)
 
 add_executable(stta src/launcher/launcher.cpp)
-target_link_options(stta PRIVATE /SUBSYSTEM:WINDOWS)
+# Feste Basis außerhalb 0x400000..0x871000 (Wirt des eigenen Images, #3175, gemessen mit reserve_probe).
+# DEP und SafeSEH aus wie bei der Original-Exe (Linker 6): Die SEH-Handler des Images liegen in privatem Speicher.
+# Kein Manifest wie beim Original: Das Spiel schreibt nach HKLM\Software\BTS und braucht dafür die
+# UAC-Registry-Virtualisierung (Werte im VirtualStore), die ein Manifest mit requestedExecutionLevel abschaltet.
+target_link_options(stta PRIVATE /SUBSYSTEM:WINDOWS /BASE:0x20000000 /DYNAMICBASE:NO /FIXED /NXCOMPAT:NO /SAFESEH:NO
+                    /MANIFEST:NO)
 
 add_executable(re_tests tests/tests.cpp)
 target_link_libraries(re_tests PRIVATE re_core)

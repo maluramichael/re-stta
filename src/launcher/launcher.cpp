@@ -50,10 +50,77 @@ void put32(std::vector<uint8_t>& v, uint32_t x) {
     for (int i = 0; i < 4; ++i) v.push_back(static_cast<uint8_t>(x >> (8 * i)));
 }
 
+// Eigenes Image (#3175, docs/architektur.md): Bereich der Original-Exe. stta.exe liegt dafür fest bei 0x20000000.
+constexpr uint32_t kImageBase = 0x400000, kImageEnd = 0x871000;
+
+FARPROC re_export(const std::string& dir, const char* name) {
+    HMODULE re = LoadLibraryA((dir + "stta-re.dll").c_str());
+    if (!re) fail("stta-re.dll lässt sich nicht laden");
+    FARPROC fn = GetProcAddress(re, name);
+    if (!fn) fail("stta-re.dll ist zu alt (Export fehlt)");
+    return fn;
+}
+
+// Wirt (STTA_HOST=1): Der Starter hat 0x400000..0x871000 reserviert. stta-re.dll legt dort das Image aus
+// stta-image.bin an und setzt die Hooks, danach geht es am Einsprungpunkt der Exe weiter wie beim Original.
+[[noreturn]] void host_main(const std::string& dir) {
+    auto start = reinterpret_cast<int(__cdecl*)()>(re_export(dir, "re_image_start"));
+    if (!start()) ExitProcess(0xDEAD0002);
+    reinterpret_cast<void(__cdecl*)()>(static_cast<uintptr_t>(0x54eb3a))();
+    ExitProcess(0);
+}
+
+// stta-image.bin aus der Original-Exe erzeugen (Rümpfe der ersetzten Funktionen gelöscht, image.cpp).
+int make_image(const std::string& dir, const std::string& exe) {
+    auto make = reinterpret_cast<int(__cdecl*)(const char*, const char*)>(re_export(dir, "re_make_image"));
+    const std::string out = dir + "stta-image.bin";
+    if (make(exe.c_str(), out.c_str()) > 0) return 0;
+    MessageBoxA(nullptr, "stta-image.bin nicht erzeugt, Grund in stta-re.log", "stta", MB_ICONERROR);
+    return 1;
+}
+
+// Sich selbst als Wirt angehalten starten, den Bereich des Images reservieren, fortsetzen.
+int run_image(const std::string& dir, LPSTR args) {
+    char self[MAX_PATH];
+    GetModuleFileNameA(nullptr, self, MAX_PATH);
+    std::string cmdline = std::string("\"") + self + "\" " + args;
+    SetEnvironmentVariableA("STTA_HOST", "1");
+    STARTUPINFOA si{};
+    si.cb = sizeof si;
+    GetStartupInfoA(&si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessA(self, cmdline.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, dir.c_str(), &si,
+                        &pi)) {
+        fail("Wirt lässt sich nicht starten");
+    }
+    void* got = VirtualAllocEx(pi.hProcess, reinterpret_cast<void*>(static_cast<uintptr_t>(kImageBase)),
+                               kImageEnd - kImageBase, MEM_RESERVE, PAGE_NOACCESS);
+    if (got != reinterpret_cast<void*>(static_cast<uintptr_t>(kImageBase))) {
+        TerminateProcess(pi.hProcess, 1);
+        fail("Bereich 0x400000..0x871000 im Wirt belegt");
+    }
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD exit_code = 0;
+    GetExitCodeProcess(pi.hProcess, &exit_code);
+    CloseHandle(pi.hProcess);
+    if (exit_code == 0xDEAD0002) MessageBoxA(nullptr, "Image nicht angelegt, Grund in stta-re.log", "stta", MB_ICONERROR);
+    return static_cast<int>(exit_code);
+}
+
+bool env_is(const char* name, const char* value) {
+    char v[16] = {};
+    return GetEnvironmentVariableA(name, v, sizeof v) > 0 && lstrcmpA(v, value) == 0;
+}
+
 }  // namespace
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int) {
     const std::string dir = dir_of_self();
+    if (env_is("STTA_HOST", "1")) host_main(dir);
+    // Eigenes Image statt Original-Exe, vorerst nur auf Wunsch (STTA_IMAGE=1), bis es eine Mission erreicht.
+    if (env_is("STTA_IMAGE", "1") && lstrcmpA(args, "--make-image") != 0) return run_image(dir, args);
     // Nach dem Setup (src/setup) steht dieser Starter selbst unter StarshipTroopers.exe, das Original des
     // Nvidia-Stands liegt als StarshipTroopers.orig.exe daneben. Im Entwicklungsordner fehlt die .orig.exe.
     std::string exe = dir + "StarshipTroopers.orig.exe";
@@ -65,6 +132,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int) {
     }
     const std::string dll = dir + "stta-re.dll";
     if (GetFileAttributesA(dll.c_str()) == INVALID_FILE_ATTRIBUTES) fail("stta-re.dll fehlt neben stta.exe");
+    if (lstrcmpA(args, "--make-image") == 0) return make_image(dir, exe);
     const uint32_t entry = entry_point_of(exe);
 
     std::string cmdline = "\"" + exe + "\" " + args;
