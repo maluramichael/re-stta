@@ -19,7 +19,7 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 - Alte Verknüpfungen auf `StarshipTroopers.exe` (Startmenü der CD-Installation) starten damit re-stta.
 - `stta.exe` startet `StarshipTroopers.orig.exe`, wenn sie neben ihm liegt, sonst wie bisher `StarshipTroopers.exe` (Entwicklungsordner `D:/Games/stta/restta`). Liegt keine `.orig.exe` daneben und heißt der Starter selbst `StarshipTroopers.exe`, bricht er mit Meldung ab, statt sich selbst zu starten.
 - Das Spiel läuft als `StarshipTroopers.orig.exe` (Test 30.11. 09:02, Kartenkommentar #3243). `tools/run.ps1 -Launcher StarshipTroopers.exe -Dir <ordner>` testet einen installierten Ordner und findet den Spielprozess unter beiden Namen.
-- Icons (Kopfzeile, Verknüpfung, Apps-Eintrag) kommen aus `StarshipTroopers.orig.exe`: Der Starter hat kein Icon, und das Spiel-Icon gehört nicht ins Repo.
+- Icons: Nach dem Schreiben kopiert das Setup `RT_ICON` und `RT_GROUP_ICON` aus `StarshipTroopers.orig.exe` in den Starter (`copy_icon`, `UpdateResourceW`), das Spiel-Icon kommt so aus der Installation des Spielers und nie ins Repo. Kopfzeile, Verknüpfung und Apps-Eintrag nehmen es direkt aus der `.orig.exe`.
 - Keine `dinput.dll`: Mit ihr laufen die drei Fixes des Community-Patches vor den re-stta-Hooks, `input_poll` (`0x533660`), `locale_get_string` und `cpu_measure_tsc_rate` blieben Original (Test 30.11. 08:58, `stta-re.log` meldet drei FEHLER). Maus-, Text- und Zeitfix hat der Nachbau selbst.
 
 ## Sicherung und Community-Patch
@@ -57,6 +57,7 @@ Kopien der unveränderten Installationen `fresh10` und `fresh11` nach `D:/Games/
 | Launcher, Play (per `WM_COMMAND IDOK`) | Spiel läuft als `StarshipTroopers.orig.exe` bis ins Hauptmenü, 3930 von 3940 ersetzt, kein FEHLER |
 | 1.1, Deinstallation über den Launcher | byte-gleich außer `btlog.log` und `interface\textures\tcache\*.txf` (legt das Spiel an) |
 | VirtualStore `BTS` nach allen Tests | unverändert |
+| 1.1, Setup 0.1.0 mit Icon-Kopie | Icon von `StarshipTroopers.exe` bildgleich mit dem der `.orig.exe`, Spiel bis ins Hauptmenü (3930 von 3940, kein FEHLER), Deinstallation byte-gleich bis auf Dateien des Spiels |
 
 Bilder: `~/.claude/screenshots/re-stta/installer-*.png`.
 
@@ -65,5 +66,4 @@ Bilder: `~/.claude/screenshots/re-stta/installer-*.png`.
 **Grenzen:**
 
 - Windows 10/11: Das Spiel startet nur mit einem DirectDraw-Wrapper wie dgVoodoo2. Das Setup bringt keinen mit (wie 0.2.0), für die Tests lagen die Dateien von Hand im Ordner.
-- `StarshipTroopers.exe` (der Starter) hat kein Icon, im Explorer und in der Startmenü-Verknüpfung der CD-Installation erscheint das Standard-Icon.
 - Fehlermeldungen von `stta.exe` sind deutsch.
