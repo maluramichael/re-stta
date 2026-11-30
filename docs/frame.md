@@ -229,6 +229,8 @@ Warum die alten Gründe nicht mehr gelten:
 - **Sprünge in die Hook-Bytes:** Für jede Funktion ist die ganze Exe nach Sprüngen, Calls und absoluten Werten auf +1 bis +4 durchsucht. Kein echter Treffer, alle Funde lagen mitten in anderen Befehlen.
 - **Fragment 0x558e5d** (`XOR EAX,EAX` / `RET`, direkt dahinter beginnt 0x558e60): Der einzige Aufrufer 0x557b5e ist nachgebaut und ruft den Nachbau direkt. `RE_HOOK` mit weniger als 5 Byte prüft nur die Bytes und patcht nicht (`src/re/hook.cpp`); `check_hooks.py` erlaubt das nur, wenn die Bytes die ganze Funktion abdecken.
 
+"100 %" heißt: jeder Funktionsanfang ist gehookt. Originalbytes laufen trotzdem noch, wo Scope-Tabellen, Rücksprungziele, Rückrufe auf von Ghidra nicht erkannte Funktionen oder Datentabellen im Codeabschnitt hinzeigen; die Liste dazu ist Schritt 1 des Plans in `docs/architektur.md` (#3175).
+
 Offen: Spieltest (beast war gesperrt) und Gegenprobe mit `-Off` der neuen Namen. Die Exe läuft weiter im Prozess der Original-Exe; Globals, Tabellen und Ressourcen übernimmt erst #3175.
 
 Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.

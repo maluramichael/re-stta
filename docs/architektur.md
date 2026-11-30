@@ -16,6 +16,40 @@ Die Original-Exe hat keine Relocations und muss bei `0x400000` liegen. Deshalb l
 
 Nicht gewählt: Matching-Decomp (byte-gleiches Rekompilat mit MSVC 6). Das wäre genauer, aber um ein Vielfaches teurer und für das Ziel nicht nötig. Einzelne schwierige Funktionen lassen sich trotzdem gegen MSVC 6 abgleichen (decomp.me bietet msvc6.0 bis 6.6).
 
+## Plan: eigenständige stta.exe ohne Original-Image (#3175, Stand 30.11.2026)
+
+Ausgangslage: Alle 3439 Funktionen der Exe sind per `RE_HOOK` ersetzt (`docs/frame.md`, Welle X), von der D3D.dll 507 von 575 (`docs/renderer.md`). Das Spiel läuft aber weiter im Prozess der Original-Exe bzw. mit `D3D_orig.dll`. Ziel der Karte: Das Spiel läuft mit `stta.exe` bis in eine Mission, ohne `StarshipTroopers.exe` und ohne `D3D_orig.dll` im Ordner.
+
+### Feste Bedingung: das Adresslayout bleibt
+
+Der Nachbau setzt Daten und Einsprünge an den Originaladressen voraus: 13132 verschiedene absolute Adressen im naked asm, 1136 `re::global`, 1401 `re::orig`, Aufrufe über die IAT (`call dword ptr ds:[0x55c...]`), Vtables und Funktionszeiger in `.data`. Darum wird nichts verschoben. `stta.exe` baut selbst ein Image an der Originaladresse:
+
+- `0x400000` bis `0x871000` reservieren, bevor irgendetwas anderes den Bereich belegt (Messung zuerst, siehe Schritt 2).
+- `.text` (`0x401000` bis `0x55bcac`): INT3, an jeder `RE_HOOK`-Adresse der JMP auf den Nachbau (dieselbe Liste wie heute in `install_all`).
+- `.rdata` (`0x55c000`, 0x3b72 Byte) und `.data` (`0x560000`, 0x52000 Byte belegt, Rest bis 0x30b2f8 BSS) an der Originaladresse, BSS genullt.
+- IAT bei `0x55c000` selbst befüllt: 175 Importe aus 11 DLLs (fmod.dll 39, KERNEL32 81, USER32 37, ADVAPI32 6, RPCRT4 4, ole32 3, je einer aus GDI32, WINMM, D3D.dll, DINPUT, SHLWAPI) per `LoadLibrary`/`GetProcAddress`.
+- Danach `crt_entry_54eb3a` rufen, wie heute der Einsprungpunkt.
+
+### Woher die Startwerte kommen
+
+Die Karte sagt "Werte aus der Exe lesen und als eigene Definitionen anlegen". Dem stehen zwei Regeln entgegen: Das Repo ist öffentlich (CLAUDE.md: Spieltexte nur als kurze Belege), und `stta.exe` soll weitergebbar sein, der Spieler bringt seine Installation mit (Abschnitt "Ziel"). 328 KB Startwerte aus `.data` (Texte, Tabellen, Vtables) gehören darum weder ins Repo noch in die gebaute `stta.exe`.
+
+Entscheidung: Ein Einrichtungsschritt wie `tools/setup_d3d.ps1` liest die Startwerte aus der vorhandenen Installation (SHA256-Prüfung der Nvidia-Exe und -DLL) und legt sie als `stta-image.bin` in den Spielordner (`.rdata`, `.data`, `.rsrc`, Importliste, für die DLL zusätzlich die Relocation-Tabelle). Zur Laufzeit braucht das Spiel dann weder Exe noch Original-DLL. Eigene Definitionen ersetzen die Startwerte Global für Global, wo es kein Spielinhalt ist (Konstanten, CRT-Tabellen, Vtables aus eigenen Funktionen); ein Zähler in `tools/progress.py` zeigt, wie viele Byte noch aus `stta-image.bin` kommen. Das weicht vom Kartentext ab und steht so im Kartenkommentar.
+
+### Schritte
+
+1. **Bestandsaufnahme: welcher Originalcode trotz 100 % noch läuft.** "100 %" heißt: jeder Funktionsanfang ist gehookt. Ohne Original-Image fehlen aber auch:
+   - Filter- und `__except`-Blöcke, auf die Scope-Tabellen zeigen (`0x55ca30` in `entry`, `0x55cba8`, `0x55cbc0`, `0x55d038`, `0x55e940`); in Welle X laufen sie bewusst im Original.
+   - Das `RtlUnwind`-Ziel `0x554380`, der Handler `0x554388` zwischen zwei Funktionen, der Endsprung von `0x550c50` auf `0x550c12`; in der D3D.dll der Sprung von `0x1001c450` in den Rumpf ab `0x1001c470`.
+   - 371 Codeadressen in `src/re/game`, die keine Hook-Adresse sind (`work/x_textrefs.txt`, Stand 30.11.): Rückrufe auf Funktionen, die Ghidra nicht als eigene Funktion kennt (z.B. `0x4025f0`), Datentabellen im Codeabschnitt (z.B. Bytetabelle `0x421264`), zufällige Konstanten.
+   - In den Daten 15 Zeiger auf Funktionsanfänge und rund 250 Werte, die mitten in Funktionen zeigen (`.rdata` 73, `.data` 177), noch nicht eingeteilt.
+   Ergebnis: Liste je Adresse mit Art und Lösung (eigene Funktion in Ghidra anlegen und nachbauen, Datentabelle in `stta-image.bin` bzw. als Definition, Sprungziel als JMP-Stub im Image).
+2. **Laufzeitprobe, noch mit Original-Exe:** Schalter `STTA_RE_STRICT=1` füllt nach `install_all` alle übrigen Bytes von `.text` mit INT3, ein Vectored Exception Handler loggt die Adresse. Läuft damit eine Mission, ist belegt, dass im Missionslauf kein Originalcode mehr läuft. Ausnahmepfade deckt nur Schritt 1 ab.
+3. **Bereich reservieren, gemessen:** Kandidat ist das vorhandene Launcher-Muster. Eine kleine Wirts-Exe mit fester hoher Basis ohne ASLR wird angehalten gestartet, `0x400000` bis `0x871000` per `VirtualAllocEx` belegt und mit `VirtualQueryEx` geprüft, 20 Starts. Erst danach das Image bauen.
+4. **Modulidentität:** Im eigenen Image liefert `GetModuleHandleA(NULL)` den Wirt, nicht `0x400000`. Stellen einzeln entscheiden: hInstance für Fensterklasse und `Load*`-Ressourcen, `GetModuleFileNameA(NULL)` (Spielordner), das Lesen des PE-Kopfs (`0x554196` Linker-Version, `0x5541c3` Heap-Wahl), die CD-Prüfung `0x4012b0`. Ressourcen (`.rsrc`, 0x43d8 Byte) aus `stta-image.bin` oder als eigene, je nach Inhalt.
+5. **D3D.dll:** dasselbe Schema relativ zu delta. Unsere `D3D.dll` legt ein Image der Original-DLL an beliebiger Adresse an (JMP-Stubs an jeder `D3D_HOOK`-Adresse, `.rdata`/`.data` aus `stta-image.bin`, Zeiger in den Daten per Relocation-Tabelle um delta verschoben, IAT selbst befüllt). Die Zellen funktionieren unverändert. Weil im eigenständigen Betrieb vor unserem Code nichts läuft, gilt das Argument aus Welle X dann auch für die 68 D3D-Reste (Startcode, Heap, SEH): 1:1 als naked asm mit Zellen, `_CRT_INIT`-Nachbau als Initialisierung. Die Exporte zeigen direkt auf die Nachbauten.
+6. **Prüfung:** Testordner ohne `StarshipTroopers.exe` und ohne `D3D_orig.dll`, `stta-image.bin` vorhanden, `tools/run.ps1 -Mission`, Screenshot nach `~/.claude/screenshots/re-stta/`, Gegenprobe mit dem Original-Weg.
+
 ## Regeln für Nachbauten
 
 - Gleiche Aufrufkonvention und Signatur wie das Original (`__cdecl`, `__stdcall`, `__thiscall` aus dem Disassembly ablesen: `ret` vs. `ret N`, `ecx` als `this`).
