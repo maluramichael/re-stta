@@ -13,6 +13,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <unordered_set>
@@ -74,8 +75,16 @@ LONG CALLBACK image_veh(EXCEPTION_POINTERS* e) {
     }
     if (logged < 50) {
         ++logged;
-        re::log("IMAGE: Ausnahme 0x%08lx bei 0x%08x (Ziel 0x%08lx)\n", r->ExceptionCode, at,
-                r->NumberParameters > 1 ? static_cast<unsigned long>(r->ExceptionInformation[1]) : 0ul);
+        // Modul der Stelle und Rücksprung [esp], damit Treffer außerhalb der Exe zuzuordnen sind.
+        char mod[MAX_PATH] = "?";
+        HMODULE h = nullptr;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               static_cast<LPCSTR>(r->ExceptionAddress), &h)) {
+            GetModuleFileNameA(h, mod, sizeof mod);
+        }
+        re::log("IMAGE: Ausnahme 0x%08lx bei 0x%08x (Ziel 0x%08lx) in %s, Basis %p, [esp] 0x%08x\n", r->ExceptionCode, at,
+                r->NumberParameters > 1 ? static_cast<unsigned long>(r->ExceptionInformation[1]) : 0ul, mod,
+                static_cast<void*>(h), *reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(e->ContextRecord->Esp)));
     }
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -115,6 +124,13 @@ bool resolve_imports(uint8_t* base) {
 
 }  // namespace
 
+// Testschalter STTA_WIPE_TEXT=exe|d3d|all (#3175): ganzen Codeabschnitt dieses Moduls im Image löschen.
+static bool wipe_text(const char* module) {
+    char v[16] = {};
+    GetEnvironmentVariableA("STTA_WIPE_TEXT", v, sizeof v);
+    return std::strcmp(v, "all") == 0 || std::strcmp(v, module) == 0;
+}
+
 // Rückgabe: Zahl der gelöschten Byte, 0 bei Fehler (Grund im stta-re.log).
 extern "C" __declspec(dllexport) int __cdecl re_make_image(const char* exe, const char* out) {
     std::vector<uint8_t> file;
@@ -137,6 +153,13 @@ extern "C" __declspec(dllexport) int __cdecl re_make_image(const char* exe, cons
         if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
         wiped += re::wipe_bodies(file.data(), file.size(), kBase + sec->VirtualAddress, sec->PointerToRawData,
                                  sec->SizeOfRawData, kBodies, [&](uint32_t e) { return hooked.count(e) != 0; });
+        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit, liest
+        // und führt kein Nachbau mehr Originalbytes aus .text aus.
+        if (wipe_text("exe") && sec->PointerToRawData < file.size()) {
+            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData), static_cast<size_t>(file.size() - sec->PointerToRawData));
+            std::memset(file.data() + sec->PointerToRawData, 0xCC, len);
+            wiped = len;
+        }
     }
     FILE* f = nullptr;
     if (fopen_s(&f, out, "wb") != 0 || !f || std::fwrite(file.data(), 1, file.size(), f) != file.size()) {
