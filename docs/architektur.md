@@ -38,7 +38,7 @@ Entscheidung: Ein Einrichtungsschritt wie `tools/setup_d3d.ps1` liest die Startw
 
 ### Schritte
 
-1. **Bestandsaufnahme: welcher Originalcode trotz 100 % noch läuft.** "100 %" heißt: jeder Funktionsanfang ist gehookt. Ohne Original-Image fehlen aber auch:
+1. **Bestandsaufnahme: welcher Originalcode noch läuft.** Erledigt am 30.11. (`work/x_inventory.txt`): 469 Funktionen fehlten in der Ghidra-Liste (`docs/frame.md`, Nachtrag zu Welle X), sie werden wie bisher nachgebaut. Ohne Original-Image fehlen außerdem:
    - Filter- und `__except`-Blöcke, auf die Scope-Tabellen zeigen (`0x55ca30` in `entry`, `0x55cba8`, `0x55cbc0`, `0x55d038`, `0x55e940`); in Welle X laufen sie bewusst im Original.
    - Das `RtlUnwind`-Ziel `0x554380`, der Handler `0x554388` zwischen zwei Funktionen, der Endsprung von `0x550c50` auf `0x550c12`; in der D3D.dll der Sprung von `0x1001c450` in den Rumpf ab `0x1001c470`.
    - 371 Codeadressen in `src/re/game`, die keine Hook-Adresse sind (`work/x_textrefs.txt`, Stand 30.11.): Rückrufe auf Funktionen, die Ghidra nicht als eigene Funktion kennt (z.B. `0x4025f0`), Datentabellen im Codeabschnitt (z.B. Bytetabelle `0x421264`), zufällige Konstanten.
