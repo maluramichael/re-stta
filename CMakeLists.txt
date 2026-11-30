@@ -47,6 +47,9 @@ target_link_libraries(re_tests PRIVATE re_core)
 enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
 
+# Probe für SPPD_Configure (ruft das Spiel nie): Aufruf mit dem Spielordner, siehe Kopf der Datei.
+add_executable(d3d_configure_probe tests/d3d_configure_probe.cpp)
+
 install(TARGETS stta stta_re RUNTIME DESTINATION "${STTA_GAME_DIR}")
 
 # Eigene D3D.dll: nachgebaute Exporte in src/d3d, alle übrigen leitet d3d.def an D3D_orig.dll weiter
