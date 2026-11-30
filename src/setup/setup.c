@@ -315,6 +315,45 @@ static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
     RegCloseKey(k);
 }
 
+/* Spiel-Icon in den Starter übernehmen: RT_ICON und RT_GROUP_ICON aus StarshipTroopers.orig.exe nach
+   StarshipTroopers.exe. Die Icon-Daten kommen so aus der Installation des Spielers, nicht aus dem Repo. */
+struct icon_copy { HANDLE upd; int n; };
+
+static BOOL CALLBACK icon_lang(HMODULE m, LPCWSTR type, LPCWSTR name, WORD lang, LONG_PTR p)
+{
+    struct icon_copy *c = (struct icon_copy *)p;
+    HRSRC r = FindResourceExW(m, type, name, lang);
+    HGLOBAL g = r ? LoadResource(m, r) : NULL;
+    if (g && UpdateResourceW(c->upd, type, name, lang, LockResource(g), SizeofResource(m, r))) c->n++;
+    return TRUE;
+}
+
+static BOOL CALLBACK icon_name(HMODULE m, LPCWSTR type, LPWSTR name, LONG_PTR p)
+{
+    EnumResourceLanguagesW(m, type, name, icon_lang, p);
+    return TRUE;
+}
+
+static void copy_icon(const wchar_t *dir)
+{
+    wchar_t src[MAX_PATH], dst[MAX_PATH];
+    struct icon_copy c;
+    HMODULE m;
+    c.n = 0;
+    join(src, dir, ORIG_EXE);
+    join(dst, dir, L"StarshipTroopers.exe");
+    m = LoadLibraryExW(src, NULL, LOAD_LIBRARY_AS_DATAFILE);
+    if (!m) return;
+    c.upd = BeginUpdateResourceW(dst, FALSE);
+    if (c.upd) {
+        EnumResourceNamesW(m, (LPCWSTR)RT_ICON, icon_name, (LONG_PTR)&c);
+        EnumResourceNamesW(m, (LPCWSTR)RT_GROUP_ICON, icon_name, (LONG_PTR)&c);
+        if (!EndUpdateResourceW(c.upd, c.n == 0)) c.n = 0;
+    }
+    FreeLibrary(m);
+    if (!c.n) say(L"Could not copy the game icon to StarshipTroopers.exe (the game works anyway).");
+}
+
 static int do_install(const wchar_t *dir, int shortcut)
 {
     struct todo extra[MAX_TODO];
@@ -347,6 +386,7 @@ static int do_install(const wchar_t *dir, int shortcut)
     }
     rc = core_install(dir, extra, n, NULL);
     if (rc) return rc;
+    copy_icon(dir);
     if (shortcut && !make_shortcut(dir, lnk)) {
         say(L"Could not create the desktop shortcut.");
         shortcut = 0;

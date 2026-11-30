@@ -11,6 +11,14 @@ How it gets there: `stta.exe` loads the original executable and replaces its fun
 
 This repository contains no game files. You need your own copy of the game (the Nvidia patch from 29 Oct 2001 is the main target).
 
+## Install
+
+1. Install the game from CD as usual (1.0, patch 1.1 or the Nvidia patch).
+2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases) and run it. It finds the game folder, brings it to the Nvidia patch, backs up every file it replaces and adds a launcher with display settings.
+3. Start the game from the launcher or the desktop shortcut. Uninstall from the launcher or from "Apps" restores the original files.
+
+Needs Windows Vista or newer. On Windows 10/11 the game itself needs a DirectDraw wrapper such as dgVoodoo2, the setup does not include one. The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
+
 ## Progress
 
 <!-- status:start -->
@@ -22,6 +30,7 @@ This repository contains no game files. You need your own copy of the game (the 
 ## Layout
 
 - `src/launcher`: `stta.exe`, starts the game and injects the rebuild.
+- `src/setup`: `restta-setup.exe`, setup and launcher for players (`docs/installer.md`).
 - `src/re`: `stta-re.dll`, the rebuilt functions (`src/re/game/<subsystem>.cpp`), each marked with its original address.
 - `src/d3d`: own `D3D.dll`, forwards to the original renderer until its exports are rebuilt.
 - `ghidra/`: scripts that rebuild the Ghidra project reproducibly and import and export symbols.
