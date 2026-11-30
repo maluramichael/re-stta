@@ -47,6 +47,13 @@ target_link_libraries(re_tests PRIVATE re_core)
 enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
 
+# Eigene Engine (Branch engine, #3251, docs/engine.md): restta.exe, Plattformcode nur in engine/platform.
+add_executable(restta WIN32 engine/main.cpp engine/platform/win32.cpp)
+target_include_directories(restta PRIVATE engine)
+target_compile_definitions(restta PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_link_libraries(restta PRIVATE xp_thunks)
+target_link_options(restta PRIVATE /SUBSYSTEM:WINDOWS,5.01)
+
 # Probe für SPPD_Configure (ruft das Spiel nie): Aufruf mit dem Spielordner, siehe Kopf der Datei.
 add_executable(d3d_configure_probe tests/d3d_configure_probe.cpp)
 
