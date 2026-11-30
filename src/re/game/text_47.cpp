@@ -899,6 +899,7 @@ RE_HOOK(0x479ed0, vtbl_ec_call_479ed0, "83 ec 70 8b 8c 24 80 00 00 00 53 56");
 // ---- Runde w9_12 (Adressen 0x47xxxx)
 
 #include <cstring>
+#include "switch_tables.h"
 
 namespace {
 auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
@@ -6849,7 +6850,7 @@ __declspec(naked) int __cdecl st_user_input_47ca70(uint32_t* /*st*/, void* /*inp
         cmp eax, 0x1f
         ja L_47cbd5
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x47da84]
+        mov cl, byte ptr [eax + re_sw_47da84]
         cmp ecx, 0
         je L_47cbbb
         cmp ecx, 1
@@ -8594,7 +8595,7 @@ __declspec(naked) void* __cdecl screen_rect_select_47fe40(void* /*p*/, void* /*a
         cmp eax, 0x9
         ja L_4802cb
         xor edx, edx
-        mov dl, byte ptr [eax + 0x480c10]
+        mov dl, byte ptr [eax + re_sw_480c10]
         cmp edx, 0
         je L_48028a
         cmp edx, 1
@@ -9806,7 +9807,7 @@ __declspec(naked) void* __cdecl pick_object_at_cursor_47dab0(void*, int, int) {
         cmp ecx, 0xa7
         ja L_47dc1c
         xor edx, edx
-        mov dl, byte ptr [ecx + 0x47dc38]
+        mov dl, byte ptr [ecx + re_sw_47dc38]
         cmp edx, 0
         je L_47dc1e
         cmp edx, 1

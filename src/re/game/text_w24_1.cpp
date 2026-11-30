@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
@@ -1512,7 +1513,7 @@ __declspec(naked) int __cdecl entry_c3_message_405c90(void* /*self*/, int /*a2*/
         cmp eax, 0x23
         ja L_406909
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x406994]
+        mov cl, byte ptr [eax + re_sw_406994]
         cmp ecx, 0
         je L_406647
         cmp ecx, 1
@@ -2322,7 +2323,7 @@ __declspec(naked) int __cdecl entry_c4_message_407060(void* /*self*/, int /*a2*/
         cmp eax, 0x7e
         ja L_4077eb
         xor edx, edx
-        mov dl, byte ptr [eax + 0x407890]
+        mov dl, byte ptr [eax + re_sw_407890]
         cmp edx, 0
         je L_4075c2
         cmp edx, 1
@@ -2752,7 +2753,7 @@ __declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/
         cmp eax, 0x2e
         ja L_40b7b6
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x40b800]
+        mov cl, byte ptr [eax + re_sw_40b800]
         cmp ecx, 0
         je L_40a318
         cmp ecx, 1
@@ -2775,7 +2776,7 @@ __declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/
         cmp ecx, 0x20
         ja L_40a391
         xor edx, edx
-        mov dl, byte ptr [ecx + 0x40b840]
+        mov dl, byte ptr [ecx + re_sw_40b840]
         cmp edx, 0
         je L_40a349
         cmp edx, 1
@@ -3821,7 +3822,7 @@ __declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/
         cmp eax, 0x24
         ja L_40b7b6
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x40b8d8]
+        mov cl, byte ptr [eax + re_sw_40b8d8]
         cmp ecx, 0
         je L_40b12f
         cmp ecx, 1
@@ -4143,7 +4144,7 @@ __declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/
         cmp eax, 0x10
         ja L_40b7b6
         xor edx, edx
-        mov dl, byte ptr [eax + 0x40b914]
+        mov dl, byte ptr [eax + re_sw_40b914]
         cmp edx, 0
         je L_40b4c8
         cmp edx, 1
@@ -4513,7 +4514,7 @@ __declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/
         cmp eax, 0x34
         ja L_40dcf0
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x40dd54]
+        mov cl, byte ptr [eax + re_sw_40dd54]
         cmp ecx, 0
         je L_40b9a6
         cmp ecx, 1
@@ -5568,7 +5569,7 @@ __declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/
         cmp eax, 0x2c
         ja L_40dcf0
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x40ddd8]
+        mov cl, byte ptr [eax + re_sw_40ddd8]
         cmp ecx, 0
         je L_40beba
         cmp ecx, 1
@@ -6057,7 +6058,7 @@ __declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/
         cmp eax, 0x22
         ja L_40dcf0
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x40de6c]
+        mov cl, byte ptr [eax + re_sw_40de6c]
         cmp ecx, 0
         je L_40d275
         cmp ecx, 1
@@ -6696,7 +6697,7 @@ __declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/
         cmp eax, 0xc
         ja L_40dcf0
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x40dea8]
+        mov cl, byte ptr [eax + re_sw_40dea8]
         cmp ecx, 0
         je L_40d80a
         cmp ecx, 1
@@ -7330,7 +7331,7 @@ __declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/
         cmp eax, 0x2f
         ja L_410918
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x410978]
+        mov cl, byte ptr [eax + re_sw_410978]
         cmp ecx, 0
         je L_40e231
         cmp ecx, 1
@@ -7985,7 +7986,7 @@ __declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/
         cmp eax, 0xfe
         ja L_410918
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4109d8]
+        mov dl, byte ptr [eax + re_sw_4109d8]
         cmp edx, 0
         je L_40ea87
         cmp edx, 1
@@ -8258,7 +8259,7 @@ __declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/
         cmp eax, 0x2a
         ja L_410918
         xor edx, edx
-        mov dl, byte ptr [eax + 0x410b08]
+        mov dl, byte ptr [eax + re_sw_410b08]
         cmp edx, 0
         je L_40eee5
         cmp edx, 1
@@ -9296,7 +9297,7 @@ __declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/
         cmp eax, 0x26
         ja L_410918
         xor edx, edx
-        mov dl, byte ptr [eax + 0x410ba8]
+        mov dl, byte ptr [eax + re_sw_410ba8]
         cmp edx, 0
         je L_40fa50
         cmp edx, 1
@@ -9871,7 +9872,7 @@ __declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/
         cmp eax, 0x10
         ja L_410918
         xor edx, edx
-        mov dl, byte ptr [eax + 0x410be8]
+        mov dl, byte ptr [eax + re_sw_410be8]
         cmp edx, 0
         je L_41045c
         cmp edx, 1
@@ -10477,7 +10478,7 @@ __declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/
         cmp eax, 0x2f
         ja L_41342b
         xor edx, edx
-        mov dl, byte ptr [eax + 0x413488]
+        mov dl, byte ptr [eax + re_sw_413488]
         cmp edx, 0
         je L_410d61
         cmp edx, 1
@@ -11111,7 +11112,7 @@ __declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/
         cmp eax, 0xfe
         ja L_41342b
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4134e8]
+        mov dl, byte ptr [eax + re_sw_4134e8]
         cmp edx, 0
         je L_41155d
         cmp edx, 1
@@ -11381,7 +11382,7 @@ __declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/
         cmp eax, 0x2a
         ja L_41342b
         xor edx, edx
-        mov dl, byte ptr [eax + 0x413618]
+        mov dl, byte ptr [eax + re_sw_413618]
         cmp edx, 0
         je L_4119b5
         cmp edx, 1
@@ -12309,7 +12310,7 @@ __declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/
         cmp eax, 0x26
         ja L_41342b
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4136a4]
+        mov cl, byte ptr [eax + re_sw_4136a4]
         cmp ecx, 0
         je L_4123ef
         cmp ecx, 1
@@ -12897,7 +12898,7 @@ __declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/
         cmp eax, 0xe
         ja L_41342b
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4136e4]
+        mov dl, byte ptr [eax + re_sw_4136e4]
         cmp edx, 0
         je L_412d12
         cmp edx, 1
@@ -13602,7 +13603,7 @@ __declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/
         cmp eax, 0x34
         ja L_415f91
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4161d0]
+        mov dl, byte ptr [eax + re_sw_4161d0]
         cmp edx, 0
         je L_4139a3
         cmp edx, 1
@@ -13649,7 +13650,7 @@ __declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/
         cmp ecx, 0x5d
         ja L_413ca9
         xor edx, edx
-        mov dl, byte ptr [ecx + 0x416220]
+        mov dl, byte ptr [ecx + re_sw_416220]
         cmp edx, 0
         je L_413a40
         cmp edx, 1
@@ -13779,7 +13780,7 @@ __declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/
         cmp eax, 0x5b
         ja L_413beb
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x416288]
+        mov cl, byte ptr [eax + re_sw_416288]
         cmp ecx, 0
         je L_413bd7
         cmp ecx, 1
@@ -14676,7 +14677,7 @@ __declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/
         cmp eax, 0x2f
         ja L_415f91
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x416338]
+        mov cl, byte ptr [eax + re_sw_416338]
         cmp ecx, 0
         je L_4148c0
         cmp ecx, 1
@@ -15263,7 +15264,7 @@ __declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/
         cmp eax, 0x21
         ja L_415f91
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4163d0]
+        mov dl, byte ptr [eax + re_sw_4163d0]
         cmp edx, 0
         je L_413fc1
         cmp edx, 1
@@ -16788,7 +16789,7 @@ __declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/
         cmp eax, 0x34
         ja L_418b59
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x418bbc]
+        mov cl, byte ptr [eax + re_sw_418bbc]
         cmp ecx, 0
         je L_416886
         cmp ecx, 1
@@ -17790,7 +17791,7 @@ __declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/
         cmp eax, 0x2c
         ja L_418b59
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x418c40]
+        mov cl, byte ptr [eax + re_sw_418c40]
         cmp ecx, 0
         je L_416d96
         cmp ecx, 1
@@ -18325,7 +18326,7 @@ __declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/
         cmp eax, 0x10
         ja L_418b59
         xor edx, edx
-        mov dl, byte ptr [eax + 0x418cc0]
+        mov dl, byte ptr [eax + re_sw_418cc0]
         cmp edx, 0
         je L_417b59
         cmp edx, 1
@@ -18590,7 +18591,7 @@ __declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/
         cmp eax, 0x13
         ja L_418b59
         xor edx, edx
-        mov dl, byte ptr [eax + 0x418d08]
+        mov dl, byte ptr [eax + re_sw_418d08]
         cmp edx, 0
         je L_417e87
         cmp edx, 1
@@ -19598,7 +19599,7 @@ __declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/
         cmp eax, 0x34
         ja L_41b237
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41b298]
+        mov cl, byte ptr [eax + re_sw_41b298]
         cmp ecx, 0
         je L_418f46
         cmp ecx, 1
@@ -20629,7 +20630,7 @@ __declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/
         cmp eax, 0x2a
         ja L_41b237
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41b318]
+        mov cl, byte ptr [eax + re_sw_41b318]
         cmp ecx, 0
         je L_419d3f
         cmp ecx, 1
@@ -21131,7 +21132,7 @@ __declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/
         cmp eax, 0x1f
         ja L_41b237
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41b3a8]
+        mov cl, byte ptr [eax + re_sw_41b3a8]
         cmp ecx, 0
         je L_41a459
         cmp ecx, 1
@@ -21482,7 +21483,7 @@ __declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/
         cmp eax, 0x7d
         ja L_41a673
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41b3d0]
+        mov cl, byte ptr [eax + re_sw_41b3d0]
         cmp ecx, 0
         je L_41a666
         cmp ecx, 1
@@ -21838,7 +21839,7 @@ __declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/
         cmp eax, 0xf
         ja L_41b237
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41b468]
+        mov cl, byte ptr [eax + re_sw_41b468]
         cmp ecx, 0
         je L_41ab94
         cmp ecx, 1
@@ -22420,7 +22421,7 @@ __declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/
         cmp eax, 0x34
         ja L_41e200
         xor edx, edx
-        mov dl, byte ptr [eax + 0x41e264]
+        mov dl, byte ptr [eax + re_sw_41e264]
         cmp edx, 0
         je L_41b993
         cmp edx, 1
@@ -23792,7 +23793,7 @@ __declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/
         cmp eax, 0x2a
         ja L_41e200
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41e2fc]
+        mov cl, byte ptr [eax + re_sw_41e2fc]
         cmp ecx, 0
         je L_41c1f4
         cmp ecx, 1
@@ -24334,7 +24335,7 @@ __declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/
         cmp eax, 0xd
         ja L_41e200
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x41e378]
+        mov cl, byte ptr [eax + re_sw_41e378]
         cmp ecx, 0
         je L_41d117
         cmp ecx, 1
@@ -24635,7 +24636,7 @@ __declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/
         cmp eax, 0x13
         ja L_41e200
         xor edx, edx
-        mov dl, byte ptr [eax + 0x41e3ac]
+        mov dl, byte ptr [eax + re_sw_41e3ac]
         cmp edx, 0
         je L_41d4cb
         cmp edx, 1
@@ -26348,7 +26349,7 @@ __declspec(naked) int __cdecl fn_42a710() {
         cmp eax, 0x15
         ja L_42ac4e
         xor edx, edx
-        mov dl, byte ptr [eax + 0x42ac7c]
+        mov dl, byte ptr [eax + re_sw_42ac7c]
         cmp edx, 0
         je L_42a844
         cmp edx, 1

@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "switch_tables.h"
 
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
@@ -381,7 +382,7 @@ __declspec(naked) int __cdecl entry_88_message_49b920(void* /*self*/, int /*a2*/
         cmp eax, 0x1a
         ja L_49ba25
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x49bdac]
+        mov cl, byte ptr [eax + re_sw_49bdac]
         cmp ecx, 0
         je L_49bbf3
         cmp ecx, 1
@@ -818,7 +819,7 @@ __declspec(naked) int __cdecl entry_87_message_49d710(void* /*self*/, int /*a2*/
         cmp eax, 0x26
         ja L_49d88a
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x49e840]
+        mov cl, byte ptr [eax + re_sw_49e840]
         cmp ecx, 0
         je L_49e560
         cmp ecx, 1
@@ -2417,7 +2418,7 @@ __declspec(naked) int __cdecl entry_f2_message_4a4b10(void* /*self*/, int /*a2*/
         cmp eax, 0xf
         ja L_4a5222
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4a526c]
+        mov cl, byte ptr [eax + re_sw_4a526c]
         cmp ecx, 0
         je L_4a4b4f
         cmp ecx, 1
@@ -4703,7 +4704,7 @@ __declspec(naked) int __cdecl fn_4a73d0() {
         cmp eax, 0x25
         ja L_4a8f63
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4a9084]
+        mov dl, byte ptr [eax + re_sw_4a9084]
         cmp edx, 0
         je L_4a87c2
         cmp edx, 1
@@ -4886,7 +4887,7 @@ __declspec(naked) int __cdecl fn_4a73d0() {
         cmp ecx, 0xe
         ja L_4a8a79
         xor edx, edx
-        mov dl, byte ptr [ecx + 0x4a90bc]
+        mov dl, byte ptr [ecx + re_sw_4a90bc]
         cmp edx, 0
         je L_4a89f1
         cmp edx, 1
@@ -8062,7 +8063,7 @@ __declspec(naked) int __cdecl fn_4b2fe0() {
         cmp eax, 0x11
         ja L_4b3b2f
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4b3b88]
+        mov cl, byte ptr [eax + re_sw_4b3b88]
         cmp ecx, 0
         je L_4b378e
         cmp ecx, 1
@@ -9388,7 +9389,7 @@ __declspec(naked) int __cdecl fn_4b5460() {
         cmp eax, 0xe
         ja L_4b64c9
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4b6540]
+        mov dl, byte ptr [eax + re_sw_4b6540]
         cmp edx, 0
         je L_4b6199
         cmp edx, 1
@@ -10266,7 +10267,7 @@ __declspec(naked) int __cdecl fn_4b6d20() {
         cmp eax, 0xb
         ja L_4b7d20
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4b7d80]
+        mov cl, byte ptr [eax + re_sw_4b7d80]
         cmp ecx, 0
         je L_4b7510
         cmp ecx, 1
@@ -10732,7 +10733,7 @@ __declspec(naked) int __cdecl fn_4b6d20() {
         cmp eax, 0x16
         ja L_4b7d20
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4b7da0]
+        mov cl, byte ptr [eax + re_sw_4b7da0]
         cmp ecx, 0
         je L_4b7ba3
         cmp ecx, 1
@@ -11495,7 +11496,7 @@ __declspec(naked) int __cdecl fn_4b82f0() {
         cmp eax, 0xe
         ja L_4b91f5
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4b923c]
+        mov cl, byte ptr [eax + re_sw_4b923c]
         cmp ecx, 0
         je L_4b8c0e
         cmp ecx, 1
@@ -11666,7 +11667,7 @@ __declspec(naked) int __cdecl fn_4b82f0() {
         cmp eax, 0xd
         ja L_4b91f5
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4b9260]
+        mov cl, byte ptr [eax + re_sw_4b9260]
         cmp ecx, 0
         je L_4b8cbe
         cmp ecx, 1
@@ -12117,7 +12118,7 @@ __declspec(naked) int __cdecl fn_4baeb0() {
         cmp eax, 0xf
         ja L_4bcb75
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4bcbc0]
+        mov dl, byte ptr [eax + re_sw_4bcbc0]
         cmp edx, 0
         je L_4baf0d
         cmp edx, 1
@@ -12838,7 +12839,7 @@ __declspec(naked) int __cdecl fn_4baeb0() {
         cmp eax, 0xf
         ja L_4bcb75
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4bcbe4]
+        mov dl, byte ptr [eax + re_sw_4bcbe4]
         cmp edx, 0
         je L_4bcb75
         cmp edx, 1
@@ -13745,7 +13746,7 @@ __declspec(naked) int __cdecl fn_4baeb0() {
         cmp eax, 0xb
         ja L_4bcb75
         xor edx, edx
-        mov dl, byte ptr [eax + 0x4bcc20]
+        mov dl, byte ptr [eax + re_sw_4bcc20]
         cmp edx, 0
         je L_4bc776
         cmp edx, 1
@@ -15626,7 +15627,7 @@ __declspec(naked) int __cdecl fn_4bdc00() {
         cmp eax, 0x12
         ja L_4bf485
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4bf520]
+        mov cl, byte ptr [eax + re_sw_4bf520]
         cmp ecx, 0
         je L_4bef08
         cmp ecx, 1
@@ -16946,7 +16947,7 @@ __declspec(naked) int __cdecl fn_4bffa0() {
         cmp eax, 0x13
         ja L_4c0fd7
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4c210c]
+        mov cl, byte ptr [eax + re_sw_4c210c]
         cmp ecx, 0
         je L_4c0c3d
         cmp ecx, 1
@@ -17859,7 +17860,7 @@ __declspec(naked) int __cdecl fn_4bffa0() {
         cmp eax, 0x12
         ja L_4c2082
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x4c2144]
+        mov cl, byte ptr [eax + re_sw_4c2144]
         cmp ecx, 0
         je L_4c1a22
         cmp ecx, 1

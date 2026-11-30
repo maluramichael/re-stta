@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include "switch_tables.h"
 
 namespace {
 int& g_5bb1a0 = re::global<int>(0x5bb1a0);
@@ -4913,7 +4914,7 @@ __declspec(naked) int __cdecl dropship_on_message_512180(uint8_t* /*obj*/, int /
         cmp eax, 0xf
         ja L_512dd9
         xor ecx, ecx
-        mov cl, byte ptr [eax + 0x512e24]
+        mov cl, byte ptr [eax + re_sw_512e24]
         cmp ecx, 0
         je L_5121d4
         cmp ecx, 1
