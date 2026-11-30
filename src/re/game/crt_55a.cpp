@@ -1193,3 +1193,334 @@ __declspec(naked) void crt_fprem_552ebc() {
     }
 }
 RE_HOOK(0x552ebc, crt_fprem_552ebc, "52 83 ec 30 db 7c 24 18");
+
+// ---- Welle 22 (Paket w22_1): __cfltcvt, x87-Verteiler der Mathe-Intrinsics, 64-Bit-Multiplikation.
+// Die asm-Funktionen sind naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe
+// verglichen; abweichend nur DS-Präfix und Call-Kodierung). Die Verteiler arbeiten im EBP-Rahmen des Aufrufers
+// (0x2a0 Byte: EBP-0xa4 Steuerwort, EBP-0x94 Tabellenzeiger, EBP-0x90 Fehlercode) mit EDX = Tabelle des Intrinsics
+// und den Werten in ST0/ST1.
+
+// Gleitkommazahl formatieren: 'e'/'E' wissenschaftlich, 'f' Festkomma, sonst %g.
+// FUNCTION: STTA 0x55103e
+char* __cdecl __cfltcvt(const double* arg, char* buf, int fmt, int prec, int caps) {
+    if (fmt == 'e' || fmt == 'E') return crt_cftoe_550d77(arg, buf, prec, caps);
+    if (fmt == 'f') return crt_cftof_550e7b(arg, buf, prec);
+    return crt_cftog_550f59(arg, buf, prec, caps);
+}
+RE_HOOK(0x55103e, __cfltcvt, "55 8b ec 83 7d 10 65");
+
+// Verteiler für Intrinsics mit einem Argument: Steuerwort setzen, ST0 per FXAM klassifizieren, über die Tabelle
+// 0x5adbed den Eintrag der Tabelle in EDX wählen und dorthin springen.
+// FUNCTION: STTA 0x551ea0
+__declspec(naked) void __trandisp1() {
+    __asm {
+        cmp byte ptr [edx + 0xe], 0x5
+        jnz L_551eb7
+        mov bx, word ptr [ebp - 0xa4]
+        or bh, 0x2
+        and bh, 0xfe
+        mov bl, 0x3f
+        jmp L_551ebb
+    L_551eb7:
+        mov bx, 0x133f
+    L_551ebb:
+        mov word ptr [ebp - 0xa2], bx
+        fldcw word ptr [ebp - 0xa2]
+        mov ebx, 0x5adbed
+        fxam
+        mov dword ptr [ebp - 0x94], edx
+        fstsw word ptr [ebp - 0xa0]
+        mov byte ptr [ebp - 0x90], 0x0
+        fwait
+        mov cl, byte ptr [ebp - 0x9f]
+        shl cl, 0x1
+        sar cl, 0x1
+        rol cl, 0x1
+        mov al, cl
+        and al, 0xf
+        xlat
+        movsx eax, al
+        and ecx, 0x404
+        mov ebx, edx
+        add ebx, eax
+        add ebx, 0x10
+        jmp dword ptr [ebx]
+    }
+}
+RE_HOOK(0x551ea0, __trandisp1, "80 7a 0e 05 75 11");
+
+// Wie __trandisp1 für zwei Argumente: ST0 und ST1 klassifizieren, Index aus beiden Klassen.
+// FUNCTION: STTA 0x551f07
+__declspec(naked) void __trandisp2() {
+    __asm {
+        cmp byte ptr [edx + 0xe], 0x5
+        jnz L_551f1e
+        mov bx, word ptr [ebp - 0xa4]
+        or bh, 0x2
+        and bh, 0xfe
+        mov bl, 0x3f
+        jmp L_551f22
+    L_551f1e:
+        mov bx, 0x133f
+    L_551f22:
+        mov word ptr [ebp - 0xa2], bx
+        fldcw word ptr [ebp - 0xa2]
+        mov ebx, 0x5adbed
+        fxam
+        mov dword ptr [ebp - 0x94], edx
+        fstsw word ptr [ebp - 0xa0]
+        mov byte ptr [ebp - 0x90], 0x0
+        fxch st(1)
+        mov cl, byte ptr [ebp - 0x9f]
+        fxam
+        fstsw word ptr [ebp - 0xa0]
+        fxch st(1)
+        mov ch, byte ptr [ebp - 0x9f]
+        shl ch, 0x1
+        sar ch, 0x1
+        rol ch, 0x1
+        mov al, ch
+        and al, 0xf
+        xlat
+        mov ah, al
+        shl cl, 0x1
+        sar cl, 0x1
+        rol cl, 0x1
+        mov al, cl
+        and al, 0xf
+        xlat
+        shl ah, 0x1
+        shl ah, 0x1
+        or al, ah
+        movsx eax, al
+        and ecx, 0x404
+        mov ebx, edx
+        add ebx, eax
+        add ebx, 0x10
+        jmp dword ptr [ebx]
+    }
+}
+RE_HOOK(0x551f07, __trandisp2, "80 7a 0e 05 75 11");
+
+// Fehlerbehandlung mit einem Argument: EAX Fehlertyp, ECX Name, EDX Nummer, ST0 Ergebnis, Steuerwort auf dem
+// Stapel; ruft 0x557b5e, lädt das Ergebnis zurück und stellt das Steuerwort wieder her.
+// FUNCTION: STTA 0x552087
+__declspec(naked) void crt_start_one_arg_error_552087() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, -0x20
+        mov dword ptr [ebp - 0x20], eax
+        fstp qword ptr [ebp - 0x8]
+        mov dword ptr [ebp - 0x1c], ecx
+        mov eax, dword ptr [ebp + 0x10]
+        mov ecx, dword ptr [ebp + 0x14]
+        mov dword ptr [ebp - 0x18], eax
+        mov dword ptr [ebp - 0x14], ecx
+        lea eax, dword ptr [ebp + 0x8]
+        lea ecx, dword ptr [ebp - 0x20]
+        push eax
+        push ecx
+        push edx
+        call dword ptr [crt_fp_error_dispatch_557b5e]
+        add esp, 0xc
+        fld qword ptr [ebp - 0x8]
+        cmp word ptr [ebp + 0x8], 0x27f
+        jz L_5520c1
+        fldcw word ptr [ebp + 0x8]
+    L_5520c1:
+        leave
+        ret
+    }
+}
+RE_HOOK(0x552087, crt_start_one_arg_error_552087, "55 8b ec 83 c4 e0");
+
+// Ende eines Mathe-Intrinsics: gesichertes Steuerwort auf dem Stapel, bei Genauigkeitsfehler (0x20)
+// Fehlerbehandlung, sonst Steuerwort zurück; nimmt das Steuerwort vom Stapel.
+// FUNCTION: STTA 0x55217b
+__declspec(naked) void __math_exit() {
+    __asm {
+        mov ax, word ptr [esp]
+        cmp ax, 0x27f
+        jz L_5521a3
+        and ax, 0x20
+        jz L_5521a0
+        fstsw ax
+        and ax, 0x20
+        jz L_5521a0
+        mov eax, 0x8
+        call crt_start_one_arg_error_552087
+        pop edx
+        ret
+    L_5521a0:
+        fldcw word ptr [esp]
+    L_5521a3:
+        pop edx
+        ret
+    }
+}
+RE_HOOK(0x55217b, __math_exit, "66 8b 04 24 66 3d 7f 02");
+
+// double vom Stapel nach ST0 laden; Unendlich und NaN als 80-Bit-Wert mit gleicher Mantisse (ohne Signal
+// bei signalisierendem NaN).
+// FUNCTION: STTA 0x552471
+__declspec(naked) void __fload() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, -0xc
+        push ebx
+        mov ax, word ptr [ebp + 0xe]
+        mov bx, ax
+        and ax, 0x7ff0
+        cmp ax, 0x7ff0
+        jnz L_5524a7
+        or bx, 0x7fff
+        mov word ptr [ebp - 0x2], bx
+        mov eax, dword ptr [ebp + 0xc]
+        mov ebx, dword ptr [ebp + 0x8]
+        shld eax, ebx, 0xb
+        mov dword ptr [ebp - 0x6], eax
+        mov dword ptr [ebp - 0xa], ebx
+        fld tbyte ptr [ebp - 0xa]
+        jmp L_5524aa
+    L_5524a7:
+        fld qword ptr [ebp + 0x8]
+    L_5524aa:
+        pop ebx
+        leave
+        ret
+    }
+}
+RE_HOOK(0x552471, __fload, "55 8b ec 83 c4 f4");
+
+// Intrinsic mit zwei Argumenten in ST0/ST1: Rahmen anlegen, Argumente sichern (wenn 0x5b0468 = 0), verteilen,
+// Ergebnis prüfen.
+// FUNCTION: STTA 0x552260
+__declspec(naked) void __cintrindisp2() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, 0xfffffd60
+        push ebx
+        fstcw word ptr [ebp - 0xa4]
+        fwait
+        cmp dword ptr ds:[0x5b0468], 0x0
+        jz L_55228f
+    L_55227b:
+        call __trandisp2
+        mov byte ptr ds:[0x5caa68], 0x1
+        call crt_fp_check_result_552315
+        pop ebx
+        leave
+        ret
+    L_55228f:
+        fxch st(1)
+        fst qword ptr [ebp - 0x86]
+        fxch st(1)
+        fst qword ptr [ebp - 0x7e]
+        jmp L_55227b
+    }
+}
+RE_HOOK(0x552260, __cintrindisp2, "55 8b ec 81 c4 60 fd ff ff");
+
+// Intrinsic mit einem Argument in ST0: wie __cintrindisp2.
+// FUNCTION: STTA 0x55229e
+__declspec(naked) void __cintrindisp1() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, 0xfffffd60
+        push ebx
+        fstcw word ptr [ebp - 0xa4]
+        cmp dword ptr ds:[0x5b0468], 0x0
+        jz L_5522cc
+    L_5522b8:
+        call __trandisp1
+        mov byte ptr ds:[0x5caa68], 0x1
+        call crt_fp_check_result_552315
+        pop ebx
+        leave
+        ret
+    L_5522cc:
+        fst qword ptr [ebp - 0x86]
+        jmp L_5522b8
+    }
+}
+RE_HOOK(0x55229e, __cintrindisp1, "55 8b ec 81 c4 60 fd ff ff");
+
+// Mathe-Funktion mit zwei double-Argumenten auf dem Stapel: laden, verteilen, Ergebnis prüfen (ST0).
+// FUNCTION: STTA 0x5522d4
+__declspec(naked) void __ctrandisp2() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, 0xfffffd60
+        push ebx
+        push dword ptr [ebp + 0xc]
+        push dword ptr [ebp + 0x8]
+        call __fload
+        add esp, 0x8
+        push dword ptr [ebp + 0x14]
+        push dword ptr [ebp + 0x10]
+        call __fload
+        add esp, 0x8
+        fstcw word ptr [ebp - 0xa4]
+        call __trandisp2
+        call crt_fn_55230e
+        pop ebx
+        leave
+        ret
+    }
+}
+RE_HOOK(0x5522d4, __ctrandisp2, "55 8b ec 81 c4 60 fd ff ff");
+
+// Mathe-Funktion mit einem double-Argument auf dem Stapel: laden, verteilen, Ergebnis prüfen (ST0).
+// FUNCTION: STTA 0x552445
+__declspec(naked) void __ctrandisp1() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, 0xfffffd60
+        push ebx
+        push dword ptr [ebp + 0xc]
+        push dword ptr [ebp + 0x8]
+        call __fload
+        add esp, 0x8
+        fstcw word ptr [ebp - 0xa4]
+        call __trandisp1
+        call crt_fn_55230e
+        pop ebx
+        leave
+        ret
+    }
+}
+RE_HOOK(0x552445, __ctrandisp1, "55 8b ec 81 c4 60 fd ff ff");
+
+// 64-Bit-Multiplikation, Ergebnis EDX:EAX, räumt 16 Byte ab.
+// FUNCTION: STTA 0x5536a0
+__declspec(naked) long long __stdcall __allmul(long long, long long) {
+    __asm {
+        mov eax, dword ptr [esp + 0x8]
+        mov ecx, dword ptr [esp + 0x10]
+        or ecx, eax
+        mov ecx, dword ptr [esp + 0xc]
+        jnz L_5536b9
+        mov eax, dword ptr [esp + 0x4]
+        mul ecx
+        ret 0x10
+    L_5536b9:
+        push ebx
+        mul ecx
+        mov ebx, eax
+        mov eax, dword ptr [esp + 0x8]
+        mul dword ptr [esp + 0x14]
+        add ebx, eax
+        mov eax, dword ptr [esp + 0x8]
+        mul ecx
+        add edx, ebx
+        pop ebx
+        ret 0x10
+    }
+}
+RE_HOOK(0x5536a0, __allmul, "8b 44 24 08 8b 4c 24 10");

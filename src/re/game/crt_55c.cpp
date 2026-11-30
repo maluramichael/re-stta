@@ -3,7 +3,8 @@
 // Doppel- nach Erweiterungsformat, Zeichenumwandlung (wctomb, mbtowc), mbcs-strrchr, setmode, gmtime, Datumsberechnung
 // der Zeitzone, MessageBox-Zugriff, Suche in der Umgebung, Abbruch mit Laufzeitfehler 2, x87-Ausnahmen auslösen.
 // Nicht nachgebaut: 0x558e5d (3 Byte, direkt dahinter beginnt 0x558e60, zu kurz für den 5-Byte-Hook), 0x559692 (realloc,
-// arbeitet direkt im Small-Block-Heap; Heap-Interna bleiben original, solange Blöcke im Umlauf sind).
+// arbeitet direkt im Small-Block-Heap; Heap-Interna bleiben original, solange Blöcke im Umlauf sind), 0x55bbf0
+// (__CallSettingFrame@12, SEH).
 #include "re.h"
 
 #include <windows.h>
@@ -13,8 +14,6 @@
 #include <cstring>
 
 namespace {
-auto* const mbsnbicoll_559038 = re::orig<int __cdecl(const unsigned char*, const unsigned char*, size_t)>(0x559038);
-auto* const crt_strrchr_558170 = re::orig<char* __cdecl(const char*, int)>(0x558170);
 
 int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);
 int& g_codepage_5caa58 = re::global<int>(0x5caa58);
@@ -61,6 +60,9 @@ uint8_t* osfile_flags(unsigned fd) {
     return reinterpret_cast<uint8_t*>(g_osfile_table[static_cast<int>(fd) >> 5] + 4 + (fd & 0x1f) * 8);
 }
 }  // namespace
+
+int __cdecl mbsnbicoll_559038(const unsigned char* s1, const unsigned char* s2, size_t n);
+char* __cdecl crt_strrchr_558170(const char* s, int c);
 
 // ---- 96-Bit-Hilfen (drei Doppelwörter, niedrigstes zuerst)
 
@@ -1140,3 +1142,327 @@ __declspec(naked) void __cdecl crt_fpu_raise_exceptions_558ea0(int /*flags*/) {
 }
 RE_HOOK(0x558ea0, crt_fpu_raise_exceptions_558ea0, "55 8b ec 51 51 8a 4d 08");
 
+
+// ---- Welle 22 (Paket w22_1): 64-Bit-Division und -Schieben, memset, strrchr, strcmp, 96-Bit-Addition, mbsnbicoll.
+// Die asm-Funktionen sind naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe
+// verglichen; abweichend nur DS-Präfix).
+
+namespace {
+auto* const fn_5591cf = re::orig<int __cdecl(int, int, const unsigned char*, int, const unsigned char*, int, int)>(0x5591cf);
+
+int& g_mb_lcid_86b1c4 = re::global<int>(0x86b1c4);
+int& g_mb_codepage_86afa8 = re::global<int>(0x86afa8);
+}  // namespace
+
+// 64-Bit-Division ohne Vorzeichen, Ergebnis EDX:EAX, räumt 16 Byte ab.
+// FUNCTION: STTA 0x556200
+__declspec(naked) unsigned long long __stdcall __aulldiv(unsigned long long, unsigned long long) {
+    __asm {
+        push ebx
+        push esi
+        mov eax, dword ptr [esp + 0x18]
+        or eax, eax
+        jnz L_556222
+        mov ecx, dword ptr [esp + 0x14]
+        mov eax, dword ptr [esp + 0x10]
+        xor edx, edx
+        div ecx
+        mov ebx, eax
+        mov eax, dword ptr [esp + 0xc]
+        div ecx
+        mov edx, ebx
+        jmp L_556263
+    L_556222:
+        mov ecx, eax
+        mov ebx, dword ptr [esp + 0x14]
+        mov edx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [esp + 0xc]
+    L_556230:
+        shr ecx, 0x1
+        rcr ebx, 0x1
+        shr edx, 0x1
+        rcr eax, 0x1
+        or ecx, ecx
+        jnz L_556230
+        div ebx
+        mov esi, eax
+        mul dword ptr [esp + 0x18]
+        mov ecx, eax
+        mov eax, dword ptr [esp + 0x14]
+        mul esi
+        add edx, ecx
+        jc L_55625e
+        cmp edx, dword ptr [esp + 0x10]
+        ja L_55625e
+        jc L_55625f
+        cmp eax, dword ptr [esp + 0xc]
+        jbe L_55625f
+    L_55625e:
+        dec esi
+    L_55625f:
+        xor edx, edx
+        mov eax, esi
+    L_556263:
+        pop esi
+        pop ebx
+        ret 0x10
+    }
+}
+RE_HOOK(0x556200, __aulldiv, "53 56 8b 44 24 18");
+
+// 64-Bit-Rest ohne Vorzeichen, Ergebnis EDX:EAX, räumt 16 Byte ab.
+// FUNCTION: STTA 0x556270
+__declspec(naked) unsigned long long __stdcall __aullrem(unsigned long long, unsigned long long) {
+    __asm {
+        push ebx
+        mov eax, dword ptr [esp + 0x14]
+        or eax, eax
+        jnz L_556291
+        mov ecx, dword ptr [esp + 0x10]
+        mov eax, dword ptr [esp + 0xc]
+        xor edx, edx
+        div ecx
+        mov eax, dword ptr [esp + 0x8]
+        div ecx
+        mov eax, edx
+        xor edx, edx
+        jmp L_5562e1
+    L_556291:
+        mov ecx, eax
+        mov ebx, dword ptr [esp + 0x10]
+        mov edx, dword ptr [esp + 0xc]
+        mov eax, dword ptr [esp + 0x8]
+    L_55629f:
+        shr ecx, 0x1
+        rcr ebx, 0x1
+        shr edx, 0x1
+        rcr eax, 0x1
+        or ecx, ecx
+        jnz L_55629f
+        div ebx
+        mov ecx, eax
+        mul dword ptr [esp + 0x14]
+        xchg eax, ecx
+        mul dword ptr [esp + 0x10]
+        add edx, ecx
+        jc L_5562ca
+        cmp edx, dword ptr [esp + 0xc]
+        ja L_5562ca
+        jc L_5562d2
+        cmp eax, dword ptr [esp + 0x8]
+        jbe L_5562d2
+    L_5562ca:
+        sub eax, dword ptr [esp + 0x10]
+        sbb edx, dword ptr [esp + 0x14]
+    L_5562d2:
+        sub eax, dword ptr [esp + 0x8]
+        sbb edx, dword ptr [esp + 0xc]
+        neg edx
+        neg eax
+        sbb edx, 0x0
+    L_5562e1:
+        pop ebx
+        ret 0x10
+    }
+}
+RE_HOOK(0x556270, __aullrem, "53 8b 44 24 14 0b c0");
+
+// Speicher mit einem Byte füllen, Rückgabe Ziel.
+// FUNCTION: STTA 0x5563b0
+__declspec(naked) void* __cdecl crt_memset_5563b0(void*, int, size_t) {
+    __asm {
+        mov edx, dword ptr [esp + 0xc]
+        mov ecx, dword ptr [esp + 0x4]
+        test edx, edx
+        jz L_556403
+        xor eax, eax
+        mov al, byte ptr [esp + 0x8]
+        push edi
+        mov edi, ecx
+        cmp edx, 0x4
+        jc L_5563f7
+        neg ecx
+        and ecx, 0x3
+        jz L_5563d9
+        sub edx, ecx
+    L_5563d3:
+        mov byte ptr [edi], al
+        inc edi
+        dec ecx
+        jnz L_5563d3
+    L_5563d9:
+        mov ecx, eax
+        shl eax, 0x8
+        add eax, ecx
+        mov ecx, eax
+        shl eax, 0x10
+        add eax, ecx
+        mov ecx, edx
+        and edx, 0x3
+        shr ecx, 0x2
+        jz L_5563f7
+        rep stosd
+        test edx, edx
+        jz L_5563fd
+    L_5563f7:
+        mov byte ptr [edi], al
+        inc edi
+        dec edx
+        jnz L_5563f7
+    L_5563fd:
+        mov eax, dword ptr [esp + 0x8]
+        pop edi
+        ret
+    L_556403:
+        mov eax, dword ptr [esp + 0x4]
+        ret
+    }
+}
+RE_HOOK(0x5563b0, crt_memset_5563b0, "8b 54 24 0c 8b 4c 24 04");
+
+// 64-Bit-Linksschieben von EDX:EAX um CL, ab 64 Ergebnis 0.
+// FUNCTION: STTA 0x556430
+__declspec(naked) void __allshl() {
+    __asm {
+        cmp cl, 0x40
+        jnc L_55644a
+        cmp cl, 0x20
+        jnc L_556440
+        shld edx, eax, cl
+        shl eax, cl
+        ret
+    L_556440:
+        mov edx, eax
+        xor eax, eax
+        and cl, 0x1f
+        shl edx, cl
+        ret
+    L_55644a:
+        xor eax, eax
+        xor edx, edx
+        ret
+    }
+}
+RE_HOOK(0x556430, __allshl, "80 f9 40 73 15 80 f9 20");
+
+// Letztes Vorkommen eines Zeichens (Endnull zählt mit), rückwärts per REPNE SCASB mit gesetztem Richtungsflag.
+// FUNCTION: STTA 0x558170
+__declspec(naked) char* __cdecl crt_strrchr_558170(const char*, int) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push edi
+        mov edi, dword ptr [ebp + 0x8]
+        xor eax, eax
+        or ecx, 0xffffffff
+        repne scasb
+        inc ecx
+        neg ecx
+        dec edi
+        mov al, byte ptr [ebp + 0xc]
+        std
+        repne scasb
+        inc edi
+        cmp byte ptr [edi], al
+        jz L_558191
+        xor eax, eax
+        jmp L_558193
+    L_558191:
+        mov eax, edi
+    L_558193:
+        cld
+        pop edi
+        leave
+        ret
+    }
+}
+RE_HOOK(0x558170, crt_strrchr_558170, "55 8b ec 57 8b 7d 08");
+
+// 96-Bit-Addition b auf a (drei Wörter, niederwertiges zuerst), Rückgabe Übertrag aus dem obersten Wort.
+// FUNCTION: STTA 0x5581b8
+int __cdecl crt_add12_5581b8(uint32_t* a, const uint32_t* b) {
+    if (crt_add_carry_558197(a[0], b[0], &a[0]) != 0) {
+        if (crt_add_carry_558197(a[1], 1, &a[1]) != 0) a[2]++;
+    }
+    if (crt_add_carry_558197(a[1], b[1], &a[1]) != 0) a[2]++;
+    return crt_add_carry_558197(a[2], b[2], &a[2]);
+}
+RE_HOOK(0x5581b8, crt_add12_5581b8, "56 8b 74 24 08 57");
+
+// Zeichenketten byteweise ohne Vorzeichen vergleichen: 0, -1 oder 1.
+// FUNCTION: STTA 0x5585d0
+__declspec(naked) int __cdecl _strcmp(const char*, const char*) {
+    __asm {
+        mov edx, dword ptr [esp + 0x4]
+        mov ecx, dword ptr [esp + 0x8]
+        test edx, 0x3
+        jnz L_55861c
+    L_5585e0:
+        mov eax, dword ptr [edx]
+        cmp al, byte ptr [ecx]
+        jnz L_558614
+        or al, al
+        jz L_558610
+        cmp ah, byte ptr [ecx + 0x1]
+        jnz L_558614
+        or ah, ah
+        jz L_558610
+        shr eax, 0x10
+        cmp al, byte ptr [ecx + 0x2]
+        jnz L_558614
+        or al, al
+        jz L_558610
+        cmp ah, byte ptr [ecx + 0x3]
+        jnz L_558614
+        add ecx, 0x4
+        add edx, 0x4
+        or ah, ah
+        jnz L_5585e0
+        mov edi, edi
+    L_558610:
+        xor eax, eax
+        ret
+    L_558614:
+        sbb eax, eax
+        shl eax, 0x1
+        inc eax
+        ret
+    L_55861c:
+        test edx, 0x1
+        jz L_558638
+        mov al, byte ptr [edx]
+        inc edx
+        cmp al, byte ptr [ecx]
+        jnz L_558614
+        inc ecx
+        or al, al
+        jz L_558610
+        test edx, 0x2
+        jz L_5585e0
+    L_558638:
+        mov ax, word ptr [edx]
+        add edx, 0x2
+        cmp al, byte ptr [ecx]
+        jnz L_558614
+        or al, al
+        jz L_558610
+        cmp ah, byte ptr [ecx + 0x1]
+        jnz L_558614
+        or ah, ah
+        jz L_558610
+        add ecx, 0x2
+        jmp L_5585e0
+    }
+}
+RE_HOOK(0x5585d0, _strcmp, "8b 54 24 04 8b 4c 24 08");
+
+// Vergleich ohne Groß-/Kleinschreibung der ersten n Bytes über 0x5591cf (Locale 0x86b1c4, Flag 1, Codepage 0x86afa8):
+// n = 0 ergibt 0, Fehler 0x7fffffff, sonst Ergebnis - 2.
+// FUNCTION: STTA 0x559038
+int __cdecl mbsnbicoll_559038(const unsigned char* s1, const unsigned char* s2, size_t n) {
+    if (n == 0) return 0;
+    const int r = fn_5591cf(g_mb_lcid_86b1c4, 1, s1, static_cast<int>(n), s2, static_cast<int>(n), g_mb_codepage_86afa8);
+    if (r == 0) return 0x7fffffff;
+    return r - 2;
+}
+RE_HOOK(0x559038, mbsnbicoll_559038, "55 8b ec 83 7d 10 00");

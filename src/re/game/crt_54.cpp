@@ -11,8 +11,6 @@
 #include <cstring>
 
 namespace {
-auto* const crt_malloc = re::orig<void* __cdecl(size_t)>(0x54ec79);  // malloc der Exe-CRT
-
 int& g_rand_seed = re::global<int>(0x5ad760);
 int& g_stream_count = re::global<int>(0x86af80);
 void**& g_stream_table = re::global<void**>(0x869f74);
@@ -24,6 +22,8 @@ T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
 }  // namespace
+
+void* __cdecl crt_malloc(size_t size);  // malloc der Exe-CRT, Nachbau am Dateiende (Welle 22)
 
 // Startwert des Zufallsgenerators setzen
 // FUNCTION: STTA 0x54e0b5
@@ -411,7 +411,6 @@ auto* const crt_stream_alloc_buffer_5536d4 = re::orig<void* __cdecl(void*)>(0x55
 auto* const crt_mbs_strncpy_553af8 = re::orig<char* __cdecl(char*, const char*, unsigned)>(0x553af8);
 auto* const crt_write_5515f1 = re::orig<int __cdecl(unsigned, const void*, unsigned)>(0x5515f1);
 auto* const fn_5513ac = re::orig<int __cdecl(unsigned, long, int)>(0x5513ac);
-auto* const crt_fflush = re::orig<int __cdecl(void*)>(0x54edab);
 auto* const crt_strcpy_555b80 = re::orig<char* __cdecl(char*, const char*)>(0x555b80);
 auto* const crt_mbctoupper_555c70 = re::orig<int __cdecl(int)>(0x555c70);
 auto* const crt_map_oserr_551da4 = re::orig<void __cdecl(unsigned)>(0x551da4);
@@ -446,6 +445,8 @@ uint8_t* osfile_entry(unsigned fd) {
 
 using CmpFn = int(__cdecl*)(const void*, const void*);
 }  // namespace
+
+int __cdecl crt_fflush(void* f);  // Nachbau am Dateiende (Welle 22)
 
 int __cdecl crt_output_54f65f(void* stream, const char* fmt, va_list ap);  // printf-Kern, Nachbau am Dateiende
 int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap);   // scanf-Kern, Nachbau am Dateiende
@@ -2235,3 +2236,563 @@ __declspec(naked) void crt_asin_core_54e3ad() {
     }
 }
 RE_HOOK(0x54e3ad, crt_asin_core_54e3ad, "52 9b d9 3c 24 74 6d");
+
+// ---- Welle 22 (Paket w22_0): Datei-Streams, malloc-Hülle, sprintf/fprintf/fscanf-Hüllen, Zeichenketten, __ftol.
+// Nicht nachgebaut: 0x54f178 (__exit), 0x54ed94 (abort), 0x54ec30 (__amsg_exit): Programmende/Abbruch.
+
+namespace {
+auto* const fn_54ecb7 = re::orig<void* __cdecl(size_t)>(0x54ecb7);  // malloc-Kern mit Small-Block-Heap
+auto* const crt_call_new_handler_5546c4 = re::orig<int __cdecl(size_t)>(0x5546c4);
+auto* const crt_set_temp_buffer_55348a = re::orig<int __cdecl(void*)>(0x55348a);
+auto* const crt_release_temp_buffer_553517 = re::orig<int __cdecl(int, void*)>(0x553517);
+auto* const crt_commit_555a65 = re::orig<int __cdecl(unsigned)>(0x555a65);
+auto* const crt_memmove_5517a0 = re::orig<void* __cdecl(void*, const void*, size_t)>(0x5517a0);
+auto* const crt_read_551bae = re::orig<int __cdecl(unsigned, char*, unsigned)>(0x551bae);
+auto* const crt_loctotime_5512ea = re::orig<int __cdecl(int, int, int, int, int, int, int)>(0x5512ea);
+
+int& g_new_mode_5cab90 = re::global<int>(0x5cab90);  // ungleich 0: bei Fehlschlag den new-Handler rufen
+int& g_dst_cache_5ca988 = re::global<int>(0x5ca988);  // Sommerzeit-Ergebnis zur zwischengespeicherten UTC-Zeit
+SYSTEMTIME& g_systime_cache_5ca990 = re::global<SYSTEMTIME>(0x5ca990);  // UTC-Zeit der letzten Zeitzonenabfrage
+}  // namespace
+
+// Puffer eines Streams freigeben, wenn er offen ist (Flags 0x83) und einen eigenen Puffer hat (0x8); Flags 0x8 und
+// 0x400 löschen, Zeiger und Zähler auf 0. EAX bleibt sonst das Flagwort.
+// FUNCTION: STTA 0x54f337
+int __cdecl __freebuf(void* f) {
+    const int flag = at(f, 0xc);
+    if ((flag & 0x83) == 0 || (flag & 8) == 0) return flag;
+    fn_54ed2b(at<void*>(f, 8));
+    at<uint16_t>(f, 0xc) &= 0xfbf7;
+    at<void*>(f, 0) = nullptr;
+    at<void*>(f, 8) = nullptr;
+    at(f, 4) = 0;
+    return 0;
+}
+RE_HOOK(0x54f337, __freebuf, "56 8b 74 24 08 8b 46 0c");
+
+// malloc-Kern rufen; bei Fehlschlag und nhflag != 0 den new-Handler, solange er ungleich 0 liefert. Über 0xffffffe0: 0.
+// FUNCTION: STTA 0x54ec8b
+void* __cdecl __nh_malloc(size_t size, int nhflag) {
+    if (size > 0xffffffe0u) return nullptr;
+    for (;;) {
+        void* p = fn_54ecb7(size);
+        if (p != nullptr) return p;
+        if (nhflag == 0) return nullptr;
+        if (crt_call_new_handler_5546c4(size) == 0) return nullptr;
+    }
+}
+RE_HOOK(0x54ec8b, __nh_malloc, "83 7c 24 04 e0 77 22");
+
+// FUNCTION: STTA 0x54ec79
+void* __cdecl crt_malloc(size_t size) { return __nh_malloc(size, g_new_mode_5cab90); }
+RE_HOOK(0x54ec79, crt_malloc, "ff 35 90 ab 5c 00 ff 74 24 08");
+
+// fclose: Stream mit Flag 0x40 (Zeichenkette) liefert -1; sonst leeren, Puffer freigeben, Deskriptor schließen, Name
+// der temporären Datei (+0x1c) freigeben. Flags immer auf 0.
+// FUNCTION: STTA 0x54d5fe
+int __cdecl crt_fclose(void* f) {
+    int r = -1;
+    const int flag = at(f, 0xc);
+    if (flag & 0x40) {
+        at(f, 0xc) = 0;
+        return -1;
+    }
+    if (flag & 0x83) {
+        r = fn_54ede6(f);
+        __freebuf(f);
+        if (fn_54f284(at<unsigned>(f, 0x10)) < 0) {
+            r = -1;
+        } else if (at<void*>(f, 0x1c) != nullptr) {
+            fn_54ed2b(at<void*>(f, 0x1c));
+            at<void*>(f, 0x1c) = nullptr;
+        }
+    }
+    at(f, 0xc) = 0;
+    return r;
+}
+RE_HOOK(0x54d5fe, crt_fclose, "56 8b 74 24 08 57 83 cf ff");
+
+// fopen: _fsopen mit Freigabemodus 0x40
+// FUNCTION: STTA 0x54d674
+void* __cdecl crt_fopen(const char* name, const char* mode) { return crt_fsopen_54d654(name, mode, 0x40); }
+RE_HOOK(0x54d674, crt_fopen, "6a 40 ff 74 24 0c ff 74 24 0c");
+
+// sprintf: Schreib-Stream auf den Puffer (Flags 0x42, Zähler 0x7fffffff), Abschluss 0 nur, wenn noch Platz ist
+// FUNCTION: STTA 0x54d687
+int __cdecl crt_sprintf(char* buf, const char* fmt, ...) {
+    uint8_t str[0x20] = {};
+    at<char*>(str, 8) = buf;
+    at<char*>(str, 0) = buf;
+    at(str, 0xc) = 0x42;
+    at(str, 4) = 0x7fffffff;
+    va_list ap;
+    va_start(ap, fmt);
+    const int r = crt_output_54f65f(str, fmt, ap);
+    va_end(ap);
+    if (--at(str, 4) < 0) {
+        crt_flsbuf_54f54a(0, str);
+    } else {
+        *at<char*>(str, 0) = 0;
+    }
+    return r;
+}
+RE_HOOK(0x54d687, crt_sprintf, "55 8b ec 83 ec 20 8b 45 08");
+
+// time: Ortszeit in Sekunden über 0x5512ea. Die Sommerzeit-Angabe (-1 unbekannt, 1 aktiv, 0 sonst) wird nur neu
+// bestimmt, wenn sich die UTC-Zeit bis auf die Minute geändert hat. Ergebnis auch nach *t, wenn t != 0.
+// FUNCTION: STTA 0x54d80d
+int __cdecl crt_time(int* t) {
+    SYSTEMTIME local;
+    SYSTEMTIME utc;
+    GetLocalTime(&local);
+    GetSystemTime(&utc);
+    SYSTEMTIME& c = g_systime_cache_5ca990;
+    int dst;
+    if (utc.wMinute == c.wMinute && utc.wHour == c.wHour && utc.wDay == c.wDay && utc.wMonth == c.wMonth &&
+        utc.wYear == c.wYear) {
+        dst = g_dst_cache_5ca988;
+    } else {
+        TIME_ZONE_INFORMATION tz;
+        const DWORD r = GetTimeZoneInformation(&tz);
+        if (r == 0xffffffff) {
+            dst = -1;
+        } else if (r == 2 && tz.DaylightDate.wMonth != 0 && tz.DaylightBias != 0) {
+            dst = 1;
+        } else {
+            dst = 0;
+        }
+        c = utc;
+        g_dst_cache_5ca988 = dst;
+    }
+    const int v = crt_loctotime_5512ea(local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond,
+                                       dst);
+    if (t != nullptr) *t = v;
+    return v;
+}
+RE_HOOK(0x54d80d, crt_time, "55 8b ec 81 ec cc 00 00 00");
+
+// ftell: Position des Deskriptors (lseek 0, 1) minus ungelesene bzw. plus ungeschriebene Bytes im Puffer; im
+// Textmodus (Deskriptor-Bit 0x80) zählt jedes '\n' im Puffer doppelt. Ohne Lese-/Schreibflag und ohne 0x80: errno 0x16.
+// FUNCTION: STTA 0x54d975
+long __cdecl crt_ftell(void* f) {
+    const unsigned fd = at<unsigned>(f, 0x10);
+    if (at(f, 4) < 0) at(f, 4) = 0;
+    int pos = fn_5513ac(fd, 0, 1);
+    if (pos < 0) return -1;
+    const int flag = at(f, 0xc);
+    if ((flag & 0x108) == 0) return pos - at(f, 4);
+    const uint8_t* const ptr = at<uint8_t*>(f, 0);
+    const uint8_t* const base = at<uint8_t*>(f, 8);
+    int offset = static_cast<int>(ptr - base);
+    if ((flag & 3) != 0) {
+        if (osfile_entry(fd)[4] & 0x80) {
+            for (const uint8_t* p = base; p < ptr; ++p) {
+                if (*p == '\n') ++offset;
+            }
+        }
+    } else if ((flag & 0x80) == 0) {
+        g_dos_error_5ca9ac = 0x16;
+        return -1;
+    }
+    if (pos == 0) return offset;
+    if (at<uint8_t>(f, 0xc) & 1) {
+        const int cnt = at(f, 4);
+        if (cnt == 0) {
+            offset = 0;
+        } else {
+            int n = static_cast<int>(ptr - base) + cnt;
+            if (osfile_entry(fd)[4] & 0x80) {
+                if (fn_5513ac(fd, 0, 2) == pos) {
+                    const uint8_t* p = at<uint8_t*>(f, 8);
+                    const uint8_t* const end = p + n;
+                    for (; p < end; ++p) {
+                        if (*p == '\n') ++n;
+                    }
+                    if (at<uint8_t>(f, 0xd) & 0x20) ++n;
+                } else {
+                    fn_5513ac(fd, pos, 0);
+                    unsigned v = 0x200;
+                    const int fl = at(f, 0xc);
+                    if (static_cast<unsigned>(n) > 0x200 || (fl & 8) == 0 || (fl & 0x400) != 0) {
+                        v = at<unsigned>(f, 0x18);
+                    }
+                    n = static_cast<int>(v);
+                    if (osfile_entry(fd)[4] & 4) ++n;
+                }
+            }
+            pos -= n;
+        }
+    }
+    return offset + pos;
+}
+RE_HOOK(0x54d975, crt_ftell, "55 8b ec 83 ec 0c 53 56 57");
+
+// fseek: nur offene Streams (0x83) und Herkunft 0, 1, 2, sonst errno 0x16 und -1. EOF-Flag 0x10 löschen, Herkunft 1
+// über ftell in 0 umrechnen, leeren; Lese-/Schreibstream (0x80) verliert die Richtung, sonst Puffergröße 0x200 bei
+// eigenem Standardpuffer. 0 bei Erfolg, -1, wenn lseek scheitert.
+// FUNCTION: STTA 0x54d8e9
+int __cdecl crt_fseek(void* f, long off, int whence) {
+    int flag = at(f, 0xc);
+    if ((flag & 0x83) == 0 || (whence != 0 && whence != 1 && whence != 2)) {
+        g_dos_error_5ca9ac = 0x16;
+        return -1;
+    }
+    at(f, 0xc) = flag & ~0x10;
+    if (whence == 1) {
+        off += crt_ftell(f);
+        whence = 0;
+    }
+    fn_54ede6(f);
+    flag = at(f, 0xc);
+    if (flag & 0x80) {
+        at(f, 0xc) = flag & ~3;
+    } else if ((flag & 1) != 0 && (flag & 8) != 0 && (flag & 0x400) == 0) {
+        at(f, 0x18) = 0x200;
+    }
+    return fn_5513ac(at<unsigned>(f, 0x10), off, whence) == -1 ? -1 : 0;
+}
+RE_HOOK(0x54d8e9, crt_fseek, "56 8b 74 24 08 57 8b 46 0c");
+
+// fwrite: erst in den freien Puffer kopieren, große Reste in ganzen Puffergrößen direkt schreiben, Einzelbytes über
+// _flsbuf. Bei Fehler Flag 0x20 und Anzahl der vollständig geschriebenen Elemente.
+// FUNCTION: STTA 0x54dacd
+size_t __cdecl crt_fwrite(const void* buf, size_t size, size_t count, void* f) {
+    const unsigned total = size * count;
+    unsigned remaining = total;
+    if (total == 0) return 0;
+    const uint8_t* src = static_cast<const uint8_t*>(buf);
+    unsigned bufsiz = (at<uint16_t>(f, 0xc) & 0x10c) != 0 ? at<unsigned>(f, 0x18) : 0x1000;
+    do {
+        const int bufmode = at(f, 0xc) & 0x108;
+        if (bufmode != 0 && at(f, 4) != 0) {
+            const unsigned cnt = at<unsigned>(f, 4);
+            const unsigned n = remaining < cnt ? remaining : cnt;
+            crt_memmove_5517a0(at<uint8_t*>(f, 0), src, n);
+            at<unsigned>(f, 4) -= n;
+            at<uint8_t*>(f, 0) += n;
+            remaining -= n;
+            src += n;
+        } else if (remaining >= bufsiz) {
+            if (bufmode != 0 && fn_54ede6(f) != 0) return (total - remaining) / size;
+            const unsigned n = bufsiz != 0 ? remaining - remaining % bufsiz : remaining;
+            const int w = crt_write_5515f1(at<unsigned>(f, 0x10), src, n);
+            if (w == -1) {
+                at(f, 0xc) |= 0x20;
+                return (total - remaining) / size;
+            }
+            src += w;
+            remaining -= static_cast<unsigned>(w);
+            if (static_cast<unsigned>(w) < n) {
+                at(f, 0xc) |= 0x20;
+                return (total - remaining) / size;
+            }
+        } else {
+            if (crt_flsbuf_54f54a(static_cast<int8_t>(*src), f) == -1) return (total - remaining) / size;
+            ++src;
+            --remaining;
+            bufsiz = at<unsigned>(f, 0x18);
+            if (static_cast<int>(bufsiz) <= 0) bufsiz = 1;
+        }
+    } while (remaining != 0);
+    return count;
+}
+RE_HOOK(0x54dacd, crt_fwrite, "55 8b ec 51 53 56 57 8b 7d 0c");
+
+// fread: erst aus dem Puffer kopieren, große Reste in ganzen Puffergrößen direkt lesen, Einzelbytes über _filbuf.
+// Dateiende: Flag 0x10, Lesefehler: Flag 0x20; dann Anzahl der vollständig gelesenen Elemente.
+// FUNCTION: STTA 0x54dbd7
+size_t __cdecl crt_fread(void* buf, size_t size, size_t count, void* f) {
+    const unsigned total = size * count;
+    unsigned remaining = total;
+    if (total == 0) return 0;
+    uint8_t* dst = static_cast<uint8_t*>(buf);
+    unsigned bufsiz = (at<uint16_t>(f, 0xc) & 0x10c) != 0 ? at<unsigned>(f, 0x18) : 0x1000;
+    do {
+        if ((at<uint16_t>(f, 0xc) & 0x10c) != 0 && at(f, 4) != 0) {
+            const unsigned cnt = at<unsigned>(f, 4);
+            const unsigned n = remaining < cnt ? remaining : cnt;
+            crt_memmove_5517a0(dst, at<uint8_t*>(f, 0), n);
+            remaining -= n;
+            at<unsigned>(f, 4) -= n;
+            at<uint8_t*>(f, 0) += n;
+            dst += n;
+        } else if (remaining >= bufsiz) {
+            const unsigned n = bufsiz != 0 ? remaining - remaining % bufsiz : remaining;
+            const int r = crt_read_551bae(at<unsigned>(f, 0x10), reinterpret_cast<char*>(dst), n);
+            if (r == 0) {
+                at(f, 0xc) |= 0x10;
+                return (total - remaining) / size;
+            }
+            if (r == -1) {
+                at(f, 0xc) |= 0x20;
+                return (total - remaining) / size;
+            }
+            remaining -= static_cast<unsigned>(r);
+            dst += r;
+        } else {
+            const int c = crt_fill_buffer_551ad5(f);
+            if (c == -1) return (total - remaining) / size;
+            *dst++ = static_cast<uint8_t>(c);
+            --remaining;
+            bufsiz = at<unsigned>(f, 0x18);
+        }
+    } while (remaining != 0);
+    return count;
+}
+RE_HOOK(0x54dbd7, crt_fread, "55 8b ec 51 53 56 57 8b 7d 0c");
+
+// chmod: Bit 0x80 im Modus (Schreibrecht) löscht das Schreibschutz-Attribut, sonst wird es gesetzt. 0 oder -1 mit
+// errno aus GetLastError.
+// FUNCTION: STTA 0x54dcbf
+int __cdecl crt_chmod(const char* path, int mode) {
+    DWORD a = GetFileAttributesA(path);
+    if (a != 0xffffffff) {
+        if (mode & 0x80) {
+            a &= ~1u;
+        } else {
+            a |= 1;
+        }
+        if (SetFileAttributesA(path, a)) return 0;
+    }
+    crt_map_oserr_551da4(GetLastError());
+    return -1;
+}
+RE_HOOK(0x54dcbf, crt_chmod, "ff 74 24 04 ff 15 64 c0 55 00");
+
+// _vsnprintf: wie 0x54dcfe mit fertiger Argumentliste
+// FUNCTION: STTA 0x54e45b
+int __cdecl crt_vsnprintf(char* buf, int count, const char* fmt, va_list ap) {
+    uint8_t str[0x20] = {};
+    at<char*>(str, 8) = buf;
+    at<char*>(str, 0) = buf;
+    at(str, 4) = count;
+    at(str, 0xc) = 0x42;
+    const int r = crt_output_54f65f(str, fmt, ap);
+    if (--at(str, 4) < 0) {
+        crt_flsbuf_54f54a(0, str);
+    } else {
+        *at<char*>(str, 0) = 0;
+    }
+    return r;
+}
+RE_HOOK(0x54e45b, crt_vsnprintf, "55 8b ec 83 ec 20 8b 45 08");
+
+// fprintf: für die Dauer der Ausgabe einen temporären Puffer setzen (0x55348a / 0x553517)
+// FUNCTION: STTA 0x54e502
+int __cdecl crt_fprintf(void* f, const char* fmt, ...) {
+    const int temp = crt_set_temp_buffer_55348a(f);
+    va_list ap;
+    va_start(ap, fmt);
+    const int r = crt_output_54f65f(f, fmt, ap);
+    va_end(ap);
+    crt_release_temp_buffer_553517(temp, f);
+    return r;
+}
+RE_HOOK(0x54e502, crt_fprintf, "55 8b ec 56 57 ff 75 08");
+
+// fscanf: Argumente an den scanf-Kern
+// FUNCTION: STTA 0x54e84a
+int __cdecl crt_fscanf(void* f, const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const int r = crt_input_54fe69(f, fmt, ap);
+    va_end(ap);
+    return r;
+}
+RE_HOOK(0x54e84a, crt_fscanf, "8d 44 24 0c 50 ff 74 24 0c");
+
+// fflush: Stream 0 leert alle (0x54ee4b); sonst leeren, bei Fehler -1; mit Commit-Flag (0x4000) zusätzlich
+// _commit, dessen Fehler -1 ergibt.
+// FUNCTION: STTA 0x54edab
+int __cdecl crt_fflush(void* f) {
+    if (f == nullptr) return crt_flsall_54ee4b(0);
+    if (fn_54ede6(f) != 0) return -1;
+    if (at<uint8_t>(f, 0xd) & 0x40) return crt_commit_555a65(at<unsigned>(f, 0x10)) != 0 ? -1 : 0;
+    return 0;
+}
+RE_HOOK(0x54edab, crt_fflush, "56 8b 74 24 08 85 f6");
+
+// strncpy: höchstens count Zeichen kopieren, nach dem Ende der Quelle bis count mit 0 auffüllen; gibt dest zurück
+// FUNCTION: STTA 0x54d500
+char* __cdecl strncpy_crt(char* dest, const char* src, size_t count) {
+    char* d = dest;
+    while (count != 0) {
+        const char c = *src++;
+        *d++ = c;
+        --count;
+        if (c == 0) {
+            for (; count != 0; --count) *d++ = 0;
+            break;
+        }
+    }
+    return dest;
+}
+RE_HOOK(0x54d500, strncpy_crt, "8b 4c 24 0c 57 85 c9");
+
+// strncat: höchstens count Zeichen anhängen, Abschluss-0 immer (bei count 0 bleibt dest unverändert); gibt dest zurück
+// FUNCTION: STTA 0x54e8d0
+char* __cdecl strncat_crt(char* dest, const char* src, size_t count) {
+    if (count == 0) return dest;
+    char* d = dest;
+    while (*d != 0) ++d;
+    for (; count != 0; --count) {
+        const char c = *src++;
+        if (c == 0) break;
+        *d++ = c;
+    }
+    *d = 0;
+    return dest;
+}
+RE_HOOK(0x54e8d0, strncat_crt, "8b 4c 24 0c 57 85 c9");
+
+// __ftol: ST0 mit Rundungsart "abschneiden" nach EDX:EAX, verbraucht genau ST0, Steuerwort danach wie vorher.
+// Register-Konvention, darum 1:1 aus dem Maschinencode.
+// FUNCTION: STTA 0x54dd50
+__declspec(naked) void __ftol() {
+    __asm {
+        push ebp
+        mov ebp, esp
+        add esp, -0xc
+        fstcw word ptr [ebp - 0x2]
+        wait
+        mov ax, word ptr [ebp - 0x2]
+        or ah, 0xc
+        mov word ptr [ebp - 0x4], ax
+        fldcw word ptr [ebp - 0x4]
+        fistp qword ptr [ebp - 0xc]
+        fldcw word ptr [ebp - 0x2]
+        mov eax, dword ptr [ebp - 0xc]
+        mov edx, dword ptr [ebp - 0x8]
+        leave
+        ret
+    }
+}
+RE_HOOK(0x54dd50, __ftol, "55 8b ec 83 c4 f4");
+
+// strncmp: s1 bis zur 0 oder count Zeichen, Vergleich als vorzeichenlose Bytes, Ergebnis -1, 0 oder 1.
+// 1:1 aus dem Maschinencode (REPNE SCASB / REPE CMPSB).
+// FUNCTION: STTA 0x54e4b0
+__declspec(naked) int __cdecl strncmp_54e4b0(const char*, const char*, size_t) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push edi
+        push esi
+        push ebx
+        mov ecx, dword ptr [ebp + 0x10]
+        jecxz L_54e4e1
+        mov ebx, ecx
+        mov edi, dword ptr [ebp + 0x8]
+        mov esi, edi
+        xor eax, eax
+        repne scasb
+        neg ecx
+        add ecx, ebx
+        mov edi, esi
+        mov esi, dword ptr [ebp + 0xc]
+        repe cmpsb
+        mov al, byte ptr [esi - 0x1]
+        xor ecx, ecx
+        cmp al, byte ptr [edi - 0x1]
+        ja L_54e4df
+        jz L_54e4e1
+        dec ecx
+        dec ecx
+    L_54e4df:
+        not ecx
+    L_54e4e1:
+        mov eax, ecx
+        pop ebx
+        pop esi
+        pop edi
+        leave
+        ret
+    }
+}
+RE_HOOK(0x54e4b0, strncmp_54e4b0, "55 8b ec 57 56 53 8b 4d 10");
+
+// _strcmpi: ohne Locale (0x5caa48 == 0) A bis Z klein, sonst über tolower 0x54e2c2. 1:1 aus dem Maschinencode, weil
+// der Locale-Zweig die oberen Bits von EAX/EBX aus dem letzten tolower-Ergebnis weiterreicht und das zweite tolower
+// das schon früher gepushte Argument nutzt.
+// FUNCTION: STTA 0x54e130
+__declspec(naked) int __cdecl strcmpi_crt(const char*, const char*) {
+    __asm {
+        push ebp
+        mov ebp, esp
+        push edi
+        push esi
+        push ebx
+        mov esi, dword ptr [ebp + 0xc]
+        mov edi, dword ptr [ebp + 0x8]
+        lea eax, dword ptr ds:[0x5caa40]
+        cmp dword ptr [eax + 0x8], 0x0
+        jnz L_54e183
+        mov al, 0xff
+        mov edi, edi
+    L_54e14c:
+        or al, al
+        jz L_54e17e
+        mov al, byte ptr [esi]
+        inc esi
+        mov ah, byte ptr [edi]
+        inc edi
+        _emit 0x38  // cmp ah, al in der Originalkodierung 38 c4
+        _emit 0xc4
+        jz L_54e14c
+        sub al, 0x41
+        cmp al, 0x1a
+        sbb cl, cl
+        and cl, 0x20
+        add al, cl
+        add al, 0x41
+        _emit 0x86  // xchg al, ah in der Originalkodierung 86 e0
+        _emit 0xe0
+        sub al, 0x41
+        cmp al, 0x1a
+        sbb cl, cl
+        and cl, 0x20
+        add al, cl
+        add al, 0x41
+        _emit 0x38  // cmp al, ah in der Originalkodierung 38 e0
+        _emit 0xe0
+        jz L_54e14c
+        sbb al, al
+        sbb al, 0xff
+    L_54e17e:
+        movsx eax, al
+        jmp L_54e1b7
+    L_54e183:
+        mov eax, 0xff
+        xor ebx, ebx
+        mov edi, edi
+    L_54e18c:
+        or al, al
+        jz L_54e1b7
+        mov al, byte ptr [esi]
+        inc esi
+        mov bl, byte ptr [edi]
+        inc edi
+        _emit 0x38  // cmp al, bl in der Originalkodierung 38 d8
+        _emit 0xd8
+        jz L_54e18c
+        push eax
+        push ebx
+        call fn_54e2c2
+        mov ebx, eax
+        add esp, 0x4
+        call fn_54e2c2
+        add esp, 0x4
+        _emit 0x38  // cmp bl, al in der Originalkodierung 38 c3
+        _emit 0xc3
+        jz L_54e18c
+        sbb eax, eax
+        sbb eax, -0x1
+    L_54e1b7:
+        pop ebx
+        pop esi
+        pop edi
+        leave
+        ret
+    }
+}
+RE_HOOK(0x54e130, strcmpi_crt, "55 8b ec 57 56 53 8b 75 0c");
