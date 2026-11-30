@@ -25,6 +25,11 @@ std::vector<Hook>& hooks() {
     return list;
 }
 
+std::vector<void (*)()>& inits() {
+    static std::vector<void (*)()> list;
+    return list;
+}
+
 HMODULE g_orig = nullptr;
 intptr_t g_delta = 0;
 FILE* g_log = nullptr;
@@ -73,6 +78,7 @@ std::vector<uint32_t> highlow_relocs(HMODULE mod) {
 }
 
 void install_all() {
+    for (auto* fn : inits()) fn();  // Zellen der naked-Nachbauten füllen (delta steht fest), vor dem ersten Hook
     std::vector<uint32_t> relocs = g_delta ? highlow_relocs(g_orig) : std::vector<uint32_t>{};
     int ok = 0;
     std::vector<uint8_t> want;
@@ -141,6 +147,11 @@ bool off(const char* name) {
 int register_hook(uint32_t va, void* fn, const char* name, const char* expect) {
     hooks().push_back({va, fn, name, expect});
     return static_cast<int>(hooks().size());
+}
+
+int register_init(void (*fn)()) {
+    inits().push_back(fn);
+    return static_cast<int>(inits().size());
 }
 
 intptr_t delta() {

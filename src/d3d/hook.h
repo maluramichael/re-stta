@@ -26,6 +26,9 @@ intptr_t delta();
 // true, wenn name in STTA_D3D_OFF steht oder STTA_D3D_OFF=all.
 bool off(const char* name);
 int register_hook(uint32_t va, void* fn, const char* name, const char* expect);
+// fn läuft einmal nach dem Laden von D3D_orig.dll, bevor die Hooks gesetzt werden (delta() steht dann fest).
+// Für Zellen mit Adresse + delta, die naked-Nachbauten ohne C++-Hülle brauchen: D3D_INIT(fill_cells);
+int register_init(void (*fn)());
 void log(const char* fmt, ...);
 
 // Originalfunktion an der Ghidra-Adresse va, z.B. d3d::orig<int __cdecl(int)>(0x10003ea0)(5).
@@ -48,3 +51,4 @@ inline T& global(uint32_t va) {
 #define D3D_CAT(a, b) D3D_CAT2(a, b)
 #define D3D_HOOK(va, fn, expect) \
     static const int D3D_CAT(d3d_hook_, __LINE__) = ::d3d::register_hook(va, reinterpret_cast<void*>(&fn), #fn, expect)
+#define D3D_INIT(fn) static const int D3D_CAT(d3d_init_, __LINE__) = ::d3d::register_init(&fn)
