@@ -2,7 +2,7 @@
 // Enthalten: Argument- und Umgebungsblock, x87-Steuerwort, 12-Byte-Gleitkomma (Rundung, Umwandlung, Multiplikation,
 // Ziffern), Zeitzone und Sommerzeit, strtol, calloc, chsize, Umgebung (getenv, setenv), toupper, strnicmp, strlwr,
 // Gleitkomma-Ausnahmen, Import-Thunk DirectInputCreateEx.
-// Nicht nachgebaut: 0x559692 (realloc, Heap-Interna mit Small-Block-Heap und Regionen).
+// realloc 0x559692 seit Welle X (#3174) in crt_rest_4.cpp.
 #include "re.h"
 
 #include <windows.h>

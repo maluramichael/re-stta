@@ -1,7 +1,7 @@
 // CRT-Funktionen der Exe aus 0x550000 bis 0x553fff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
 // Enthalten: strchr, Kopieren mit Doppelbyte-Zeichen, memmove, Fehlerabbildung, Tabellensuche, x87-Hilfen.
-// Nicht nachgebaut: 0x55392e (Locale-Init, löscht die Zeichentabelle), 0x551446 (Startcode, Handle-Tabelle), 0x553eb0
-// (Startcode, Kommandozeile zerlegen). 0x55230e, 0x552070, 0x552315, 0x552cb6 und 0x552ebc seit Welle 21 als naked asm
+// 0x55392e, 0x551446 und 0x553eb0 (Locale-Init und Startcode) stehen seit Welle X (#3174) in crt_rest_0.cpp und
+// crt_rest_1.cpp. 0x55230e, 0x552070, 0x552315, 0x552cb6 und 0x552ebc seit Welle 21 als naked asm
 // am Dateiende.
 #include "re.h"
 
