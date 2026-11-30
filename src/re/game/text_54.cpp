@@ -3483,7 +3483,7 @@ auto* const field190_reset_53c940 = re::orig<void* __cdecl(void*)>(0x53c940);
 auto* const matrix_stack_reset_53c850 = re::orig<void* __cdecl(void*)>(0x53c850);
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
 auto* const bt_free_531df0 = re::orig<int __cdecl(void*)>(0x531df0);
-auto* const fn_55a9e0 = re::orig<int __cdecl(int, int, char*)>(0x55a9e0);
+auto* const dx_error_string_55a9e0 = re::orig<int __stdcall(int, uint32_t, char*)>(0x55a9e0);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 auto* const spw_object_file_load_5344a0 = re::orig<int __cdecl(const char*, int, void*, uint32_t)>(0x5344a0);
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, uint32_t)>(0x55ba20);
@@ -3570,7 +3570,7 @@ int __cdecl fn_549ee0(void* node, void* rect);                                  
 // Schreibt die Fehlermeldung zu err nach 0x5c7ddc (0x1000 Byte) und gibt den Puffer zurück.
 // FUNCTION: STTA 0x54ce20
 const char* __cdecl dierr_string(int err) {
-    fn_55a9e0(err, 0x1000, g_buf_5c7ddc);
+    dx_error_string_55a9e0(err, 0x1000, g_buf_5c7ddc);
     return g_buf_5c7ddc;
 }
 RE_HOOK(0x54ce20, dierr_string, "8b 44 24 04 68 dc 7d 5c 00");

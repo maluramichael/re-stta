@@ -6149,3 +6149,148 @@ __declspec(naked) int __cdecl fn_49fc60(void* /*ctx*/, int /*node*/, int /*radiu
     }
 }
 RE_HOOK(0x49fc60, fn_49fc60, "83 ec 24 8b 44 24 50 53");
+
+namespace {
+auto* const table_entry_set_b5_439cb0 = re::orig<int __cdecl()>(0x439cb0);
+auto* const table_entry_c0_46db40 = re::orig<int __cdecl()>(0x46db40);
+auto* const table_entry_c1_46f650 = re::orig<int __cdecl()>(0x46f650);
+auto* const table_entry_register_ba_50ddc0 = re::orig<int __cdecl()>(0x50ddc0);
+auto* const table_register_bb_5173c0 = re::orig<int __cdecl()>(0x5173c0);
+auto* const table_entry_df_solarcollector_474720 = re::orig<int __cdecl()>(0x474720);
+auto* const table_entry_e0_472110 = re::orig<int __cdecl()>(0x472110);
+auto* const table_entry_e2_46dfe0 = re::orig<int __cdecl()>(0x46dfe0);
+auto* const table_entry_e3_nervegas_463b30 = re::orig<int __cdecl()>(0x463b30);
+auto* const table_entry_e4_novabomb_464270 = re::orig<int __cdecl()>(0x464270);
+auto* const table_register_b8_514520 = re::orig<int __cdecl()>(0x514520);
+auto* const table_entry_ea_455450 = re::orig<int __cdecl()>(0x455450);
+auto* const table_entry_ec_46a370 = re::orig<int __cdecl()>(0x46a370);
+auto* const table_entry_ed_468b30 = re::orig<int __cdecl()>(0x468b30);
+auto* const table_entry_ee_45a820 = re::orig<int __cdecl()>(0x45a820);
+auto* const table_entry_ef_470370 = re::orig<int __cdecl()>(0x470370);
+auto* const table_entry_f0_4770f0 = re::orig<int __cdecl()>(0x4770f0);
+auto* const table_entry_c2_474890 = re::orig<int __cdecl()>(0x474890);
+auto* const table_entry_set_f5_41e3c0 = re::orig<int __cdecl()>(0x41e3c0);
+auto* const table_entry_a3_45ede0 = re::orig<int __cdecl()>(0x45ede0);
+auto* const table_entry_set_f6_40e130 = re::orig<int __cdecl()>(0x40e130);
+auto* const table_entry_f7_poptarget_473aa0 = re::orig<int __cdecl()>(0x473aa0);
+auto* const table_entry_set_85_43fa90 = re::orig<int __cdecl()>(0x43fa90);
+auto* const table_entry_set_86_4313e0 = re::orig<int __cdecl()>(0x4313e0);
+
+struct TableEntryInit {
+    int id;
+    uint32_t callback;
+    int size;
+};
+// Einträge von 0x499db0 vor dem Aufruf von 0x439cb0 (Wort 2 jeweils 4, Wort 4 und Byte ab Wort 5 jeweils 0).
+const TableEntryInit k_entries_499db0_a[] = {
+    {0xc8, 0x413930, 0x318},
+    {0xc9, 0x416810, 0x304},
+    {0xca, 0x410cf0, 0x308},
+    {0xcb, 0x40e1c0, 0x314},
+    {0xcc, 0x41b920, 0x30c},
+    {0xd5, 0x40b930, 0x2fc},
+    {0xe5, 0x40a2b0, 0x284},
+    {0xcd, 0x418ed0, 0x304},
+    {0x8c, 0x440190, 0x314},
+    {0x8d, 0x4427b0, 0x19c},
+    {0x8e, 0x443c90, 0x178},
+    {0x8f, 0x444bf0, 0x190},
+    {0x90, 0x445dc0, 0x180},
+    {0x91, 0x446f20, 0x250},
+    {0x92, 0x44fc80, 0x194},
+    {0x93, 0x450da0, 0x18c},
+    {0x94, 0x44a700, 0x180},
+    {0x95, 0x44b840, 0x1a0},
+    {0x96, 0x44cdc0, 0x180},
+    {0x97, 0x44dd00, 0x1c0},
+    {0x98, 0x448e60, 0x188},
+    {0x99, 0x448230, 0x17c},
+    {0xd4, 0x45e770, 0x18},
+    {0x9a, 0x46c360, 0x14},
+    {0x9b, 0x4601e0, 0x10},
+    {0x9c, 0x462c80, 0x4c},
+    {0x9d, 0x461ef0, 0x168},
+    {0x9e, 0x45dcf0, 0x50},
+    {0x9f, 0x4651c0, 0x188},
+    {0xa0, 0x468f70, 0x174},
+    {0xa1, 0x467470, 0x44},
+    {0xa2, 0x45f7a0, 0x80},
+    {0xa4, 0x46c1e0, 0x78},
+    {0xa5, 0x461110, 0x5c},
+    {0xa6, 0x45b800, 0x4},
+    {0xa7, 0x45b580, 0x80},
+    {0xa8, 0x45bb50, 0x30},
+    {0xa9, 0x45c2c0, 0x78},
+    {0xaa, 0x45cdd0, 0x54},
+    {0xab, 0x45d1f0, 0xc},
+    {0xac, 0x45c490, 0x4},
+    {0xad, 0x456710, 0x3c},
+    {0xae, 0x456ad0, 0x78},
+    {0xaf, 0x4577f0, 0x60},
+    {0xb0, 0x453ec0, 0x60},
+    {0xb2, 0x451d10, 0x98},
+    {0xb3, 0x4537c0, 0x1b0},
+    {0xb4, 0x46ced0, 0x4},
+};
+// Einträge von 0x499db0 nach dem Aufruf von 0x439cb0.
+const TableEntryInit k_entries_499db0_b[] = {
+    {0xbc, 0x472440, 0x6c},
+    {0xbd, 0x475760, 0x14},
+    {0xbe, 0x46d730, 0x380},
+    {0xbf, 0x471d50, 0x1c},
+    {0xd7, 0x478510, 0x8c},
+    {0xd8, 0x46b9d0, 0x10},
+    {0xd9, 0x4526a0, 0x70},
+    {0xdc, 0x463580, 0x10},
+    {0xdd, 0x455b60, 0x58},
+    {0xda, 0x465cd0, 0x180},
+    {0xdb, 0x466ef0, 0x8},
+    {0xde, 0x413700, 0xc},
+};
+}  // namespace
+
+// 60 Tabelleneinträge über 0x537960 eintragen (dazwischen 0x439cb0), danach 25 weitere Registrierfunktionen. Der
+// Eintragspuffer wird wie im Original zwischen den Einträgen nicht geleert, gesetzt werden nur Wort 0 bis 4 und das
+// erste Byte ab Wort 5. Rückgabe: Ergebnis der letzten Registrierung (0x4313e0).
+// FUNCTION: STTA 0x499db0
+int __cdecl fn_499db0() {
+    TableEntry e = {};
+    auto put = [&e](const TableEntryInit& t) {
+        e.w[0] = t.id;
+        e.w[1] = static_cast<int>(t.callback);
+        e.w[2] = 4;
+        e.w[3] = t.size;
+        e.w[4] = 0;
+        reinterpret_cast<uint8_t*>(&e.w[5])[0] = 0;
+        table_entry_set_537960(e);
+    };
+    for (const TableEntryInit& t : k_entries_499db0_a) put(t);
+    table_entry_set_b5_439cb0();
+    for (const TableEntryInit& t : k_entries_499db0_b) put(t);
+    table_entry_c0_46db40();
+    table_entry_c1_46f650();
+    table_entry_register_ba_50ddc0();
+    table_register_bb_5173c0();
+    table_entry_df_solarcollector_474720();
+    table_entry_e0_472110();
+    table_entry_e2_46dfe0();
+    table_entry_e3_nervegas_463b30();
+    table_entry_e4_novabomb_464270();
+    table_register_b8_514520();
+    table_entry_ea_455450();
+    table_entry_set_eb_494c90();
+    table_entry_ec_46a370();
+    table_entry_ed_468b30();
+    table_entry_ee_45a820();
+    table_entry_ef_470370();
+    table_entry_f0_4770f0();
+    table_entry_c2_474890();
+    table_entry_set_f5_41e3c0();
+    table_entry_a3_45ede0();
+    table_entry_set_f6_40e130();
+    table_entry_f7_poptarget_473aa0();
+    table_entry_set_82_490780();
+    table_entry_set_85_43fa90();
+    return table_entry_set_86_4313e0();
+}
+RE_HOOK(0x499db0, fn_499db0, "83 ec 34 53 55 56 57 33 c9");
