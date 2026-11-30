@@ -1,5 +1,5 @@
 // stta-re.dll: wird vom Launcher (stta.exe) am Einsprungpunkt der Original-Exe geladen, bevor Spielcode läuft.
-// Setzt die Hooks aller Nachbauten. STTA_RE_OFF=all oder eine Komma-Liste von Funktionsnamen schaltet
+// Setzt die Hooks aller Nachbauten. STTA_RE_OFF=all, eine Komma-Liste von Funktionsnamen oder @datei schaltet
 // Nachbauten ab (Gegenprobe mit dem Original).
 #include "re.h"
 
@@ -7,6 +7,8 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 namespace {
@@ -54,6 +56,15 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     // wurde stillschweigend nichts abgeschaltet).
     std::string off(GetEnvironmentVariableA("STTA_RE_OFF", nullptr, 0), '\0');
     if (!off.empty()) off.resize(GetEnvironmentVariableA("STTA_RE_OFF", off.data(), static_cast<DWORD>(off.size())));
+    // STTA_RE_OFF=@datei: Namen aus der Datei (Komma, Leerzeichen oder Zeilenumbruch getrennt). Umgebungsvariablen
+    // sind auf 32767 Zeichen begrenzt, die Liste ganzer Wellen ist länger.
+    if (off.size() > 1 && off[0] == '@') {
+        std::ifstream in(off.substr(1), std::ios::binary);
+        off.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        for (char& c : off)
+            if (c == '\r' || c == '\n' || c == ' ' || c == '\t') c = ',';
+        re::log("STTA_RE_OFF aus Datei, %zu Zeichen\n", off.size());
+    }
     int ok = re::install_all(off.c_str());
     if (re::background_mode()) {
         auto* base = reinterpret_cast<uint8_t*>(dos);

@@ -1,6 +1,6 @@
 # Startet das Spiel über stta.exe (Nachbauten aktiv), macht Screenshots nur vom Spielfenster und beendet es.
 #   pwsh tools/run.ps1 -Name locale -Shots '10,20' [-GameArgs 'nomovies'] [-Off all] [-Original]
-# -Off setzt STTA_RE_OFF (Komma-Liste oder all), -Original startet StarshipTroopers.exe direkt ohne Nachbauten.
+# -Off setzt STTA_RE_OFF (Komma-Liste, all oder @datei für lange Listen), -Original startet StarshipTroopers.exe direkt ohne Nachbauten.
 # Voraussetzungen: Spielordner wie in docs/testaufbau.md, ISO eingebunden (Laufwerk "Troopers").
 param(
     [Parameter(Mandatory)] [string] $Name,
