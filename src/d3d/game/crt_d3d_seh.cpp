@@ -5,6 +5,10 @@
 // (crt_d3d_5.cpp, crt_d3d_7.cpp). Die __except-Blöcke springen im Original in den Rest ihrer Funktion; jeder Block
 // hier enthält diesen Rest als eigene Kopie (wie crt_w23.cpp auf der Exe-Seite), naked asm 1:1 bis auf die
 // Aufrufe über Zeiger. Vorlage der Exe: crt_except_handler3_554460, crt_unwind_handler_554388 (crt_w23.cpp).
+// Die Rahmen tragen als Handler weiter die Originaladressen 0x10020f00/0x10020e28 ein (Zellen), deren D3D_HOOK in die
+// Kopien hier springt: Unsere D3D.dll hat eine SafeSEH-Tabelle (18 Einträge), ein naked-Handler darin fehlt und würde
+// von Windows abgewiesen; Code im selbst angelegten Original-Image gehört zu keinem Modul und wird nicht geprüft.
+// Filter und Blöcke der Scope-Tabellen ruft _except_handler3 selbst, die prüft Windows nicht.
 #include "../hook.h"
 
 #include <cstdint>
