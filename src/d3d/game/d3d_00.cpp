@@ -6,6 +6,7 @@
 
 #include <objbase.h>
 
+#include <cstdarg>
 #include <cstdint>
 #include <cstring>
 
@@ -1664,3 +1665,383 @@ int __cdecl set_render_state_10003810(void* obj, const uint32_t* state) {
     return 1;
 }
 D3D_HOOK(0x10003810, set_render_state_10003810, "83 ec 18 53 8b 5c 24 24");
+
+namespace {
+auto fn_10015580() { return d3d::orig<int __cdecl(int)>(0x10015580); }
+auto video_frame_destroy_10015740() { return d3d::orig<int __cdecl(uint32_t)>(0x10015740); }
+auto stream_surface_stop_10015800() { return d3d::orig<int __cdecl(int)>(0x10015800); }
+auto stream_surfaces_restore_clear_10015860() { return d3d::orig<int __cdecl(uint8_t*)>(0x10015860); }
+auto stream_surface_play_10015920() { return d3d::orig<int __cdecl(void*, int)>(0x10015920); }
+auto fn_10015250() { return d3d::orig<int __cdecl(int, int, int, int)>(0x10015250); }
+auto fn_10007560() { return d3d::orig<int __cdecl(void*)>(0x10007560); }
+auto precache_count_100090a0() { return d3d::orig<int __cdecl(uint32_t, const char*)>(0x100090a0); }
+auto precache_textures_call_10008f70() { return d3d::orig<int __cdecl(int*, const char*, uint32_t)>(0x10008f70); }
+auto texture_format_probe_10007720() { return d3d::orig<int __cdecl(void*)>(0x10007720); }
+auto fn_10006be0() { return d3d::orig<int __cdecl(uint32_t, uint32_t, int)>(0x10006be0); }
+// __thiscall mit einem Stapelargument (der Aufrufer 0x10002fd0 kehrt ohne ADD ESP zurück; d3d_0e.cpp baut sie als
+// __fastcall mit unbenutztem EDX nach, gleiche Aufrufkonvention).
+auto tex_paths_set_l4_100118f0() { return d3d::orig<int __thiscall(void*, const char*)>(0x100118f0); }
+auto features_flush_no_hud_10009f00() { return d3d::orig<int __cdecl(void*)>(0x10009f00); }
+auto features_flush_opaque_10009eb0() { return d3d::orig<int __cdecl(void*)>(0x10009eb0); }
+auto feature_flush_hud_10009f50() { return d3d::orig<int __cdecl(void*)>(0x10009f50); }
+auto features_flush_sorted_10009f70() { return d3d::orig<int __cdecl(void*)>(0x10009f70); }
+auto feature_flush_10009dc0() { return d3d::orig<int __cdecl(uint32_t, int)>(0x10009dc0); }
+// Original des Exports SPPD_DriverInfo (in d3d.cpp nachgebaut, 0x10003ea0 selbst bleibt ungehookt).
+auto driver_info_10003ea0() { return d3d::orig<int __cdecl(char*, int)>(0x10003ea0); }
+auto fn_10017460() { return d3d::orig<int __cdecl(char*, int, const char*, va_list)>(0x10017460); }
+auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
+auto fn_100059d0() { return d3d::orig<int __cdecl(void*)>(0x100059d0); }
+auto mem_free_10016450() { return d3d::orig<int __cdecl(void*)>(0x10016450); }
+auto device_begin_scene_10004300() { return d3d::orig<int __cdecl(void*)>(0x10004300); }
+auto listeners_call_begin_scene_10009fc0() { return d3d::orig<int __cdecl(uint8_t*)>(0x10009fc0); }
+auto listeners_call_end_scene_1000a000() { return d3d::orig<int __cdecl(uint8_t*)>(0x1000a000); }
+auto fn_10010c00() { return d3d::orig<int __cdecl(void*, int, int, int, int)>(0x10010c00); }
+auto fn_10005cc0() { return d3d::orig<int __cdecl(void*)>(0x10005cc0); }
+auto list_remove_free_10015ee0() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015ee0); }
+auto texture_table_free_10011390() { return d3d::orig<int __cdecl(uint32_t)>(0x10011390); }
+auto fn_10011240() { return d3d::orig<uint32_t __cdecl(void*, int)>(0x10011240); }
+auto sppd_create_10003110() { return d3d::orig<int __cdecl(void*, int)>(0x10003110); }
+
+uint32_t& g_10037ee8() { return d3d::global<uint32_t>(0x10037ee8); }
+uint32_t& g_10037250() { return d3d::global<uint32_t>(0x10037250); }
+int& g_vertex_buffer_count() { return d3d::global<int>(0x10037254); }
+uint32_t& g_100bb3f4() { return d3d::global<uint32_t>(0x100bb3f4); }
+float& g_float_one_100231b4() { return d3d::global<float>(0x100231b4); }  // 1.0f
+
+// Gemeinsamer Rumpf von SPPD_Flush, SPPD_FlushNoHud, SPPD_FlushHUD, SPPD_FlushAlpha: obj, [obj+0x74] und der
+// Display-Kontext müssen gesetzt sein, sonst -1; das Ergebnis von fn wird verworfen, Rückgabe 1.
+int flush_display(void* obj, int(__cdecl* fn)(void*)) {
+    if (!obj) return -1;
+    void* p = at<void*>(obj, 0x74);
+    if (!p) return -1;
+    void* display = at<void*>(p, 8);
+    if (!display) return -1;
+    fn(display);
+    return 1;
+}
+
+}  // namespace
+
+// Export SPPD_UpdateVideoFrame: reicht das Argument an 0x10015580 weiter.
+// FUNCTION: D3D 0x10003000
+int __cdecl video_frame_update_10003000(int frame) { return fn_10015580()(frame); }
+D3D_HOOK(0x10003000, video_frame_update_10003000, "8b 44 24 04 50 e8 76 25 01 00");
+
+// Export SPPD_DestroyVideoFrame: reicht das Argument an 0x10015740 weiter.
+// FUNCTION: D3D 0x10003010
+int __cdecl video_frame_destroy_10003010(uint32_t frame) { return video_frame_destroy_10015740()(frame); }
+D3D_HOOK(0x10003010, video_frame_destroy_10003010, "8b 44 24 04 50 e8 26 27 01 00");
+
+// Export SPPD_StreamSurfaceStop: reicht das Argument an 0x10015800 weiter.
+// FUNCTION: D3D 0x10003040
+int __cdecl stream_surface_stop_10003040(int surface) { return stream_surface_stop_10015800()(surface); }
+D3D_HOOK(0x10003040, stream_surface_stop_10003040, "8b 44 24 04 50 e8 b6 27 01 00");
+
+// Export SPPD_StreamSurfaceRestore: reicht das Argument an 0x10015860 weiter.
+// FUNCTION: D3D 0x10003050
+int __cdecl stream_surface_restore_10003050(uint8_t* surface) {
+    return stream_surfaces_restore_clear_10015860()(surface);
+}
+D3D_HOOK(0x10003050, stream_surface_restore_10003050, "8b 44 24 04 50 e8 06 28 01 00");
+
+// Export SPPD_Destroy: reicht das Anzeigeobjekt an 0x10007560 weiter. Aufrufer: SPPD_Modify.
+// FUNCTION: D3D 0x10003390
+int __cdecl display_destroy_10003390(void* obj) { return fn_10007560()(obj); }
+D3D_HOOK(0x10003390, display_destroy_10003390, "8b 44 24 04 50 e8 c6 41 00 00");
+
+// Export SPPD_StreamSurfacePlay: reicht beide Argumente an 0x10015920 weiter.
+// FUNCTION: D3D 0x10003020
+int __cdecl stream_surface_play_10003020(void* surface, int arg) {
+    return stream_surface_play_10015920()(surface, arg);
+}
+D3D_HOOK(0x10003020, stream_surface_play_10003020, "8b 44 24 08 8b 4c 24 04");
+
+// Export SPPD_PreCacheCount: reicht beide Argumente an 0x100090a0 weiter.
+// FUNCTION: D3D 0x10003750
+int __cdecl precache_count_10003750(uint32_t a, const char* path) { return precache_count_100090a0()(a, path); }
+D3D_HOOK(0x10003750, precache_count_10003750, "8b 44 24 08 8b 4c 24 04");
+
+// Export SPPD_DoesSupport32BitTextures: 0x10007720 mit dem Display-Kontext.
+// FUNCTION: D3D 0x10003f80
+int __cdecl supports_32bit_textures_10003f80(void* obj) {
+    return texture_format_probe_10007720()(display_of(obj));
+}
+D3D_HOOK(0x10003f80, supports_32bit_textures_10003f80, "8b 44 24 04 8b 48 74");
+
+// Export SPPD_PreCacheTextures: reicht drei Argumente an 0x10008f70 weiter (Ghidra zeigt nur zwei).
+// FUNCTION: D3D 0x10003730
+int __cdecl precache_textures_10003730(int* a, const char* path, uint32_t c) { return precache_textures_call_10008f70()(a, path, c); }
+D3D_HOOK(0x10003730, precache_textures_10003730, "8b 44 24 0c 8b 4c 24 08");
+
+// Export SPPD_Configure: 0x10006be0 mit dem Global 0x10037ee8 vor beiden Argumenten.
+// FUNCTION: D3D 0x10002f50
+int __cdecl display_configure_10002f50(uint32_t a, int b) { return fn_10006be0()(g_10037ee8(), a, b); }
+D3D_HOOK(0x10002f50, display_configure_10002f50, "8b 44 24 08 8b 4c 24 04");
+
+// Export SPPD_CreateVideoFrame: reicht vier Argumente an 0x10015250 weiter.
+// FUNCTION: D3D 0x10002f70
+int __cdecl video_frame_create_10002f70(int a, int b, int c, int d) { return fn_10015250()(a, b, c, d); }
+D3D_HOOK(0x10002f70, video_frame_create_10002f70, "8b 44 24 10 8b 4c 24 0c");
+
+// Export SPPD_SetL4Path: 0x100118f0 (thiscall) auf [[display + 0x178] + 0x8028] mit path.
+// FUNCTION: D3D 0x10002fd0
+int __cdecl set_l4_path_10002fd0(void* obj, const char* path) {
+    void* target = at<void*>(at<void*>(display_of(obj), 0x178), 0x8028);
+    return tex_paths_set_l4_100118f0()(target, path);
+}
+D3D_HOOK(0x10002fd0, set_l4_path_10002fd0, "8b 4c 24 04 8b 44 24 08");
+
+// Export SPPD_FlushNoHud: 0x10009f00 mit dem Display-Kontext.
+// FUNCTION: D3D 0x10003de0
+int __cdecl flush_no_hud_10003de0(void* obj) { return flush_display(obj, features_flush_no_hud_10009f00()); }
+D3D_HOOK(0x10003de0, flush_no_hud_10003de0, "8b 44 24 04 85 c0 74 1d 8b 40 74");
+
+// Export SPPD_Flush: 0x10009eb0 mit dem Display-Kontext.
+// FUNCTION: D3D 0x10003e10
+int __cdecl flush_10003e10(void* obj) { return flush_display(obj, features_flush_opaque_10009eb0()); }
+D3D_HOOK(0x10003e10, flush_10003e10, "8b 44 24 04 85 c0 74 1d 8b 40 74");
+
+// Export SPPD_FlushHUD: 0x10009f50 mit dem Display-Kontext.
+// FUNCTION: D3D 0x10003e40
+int __cdecl flush_hud_10003e40(void* obj) { return flush_display(obj, feature_flush_hud_10009f50()); }
+D3D_HOOK(0x10003e40, flush_hud_10003e40, "8b 44 24 04 85 c0 74 1d 8b 40 74");
+
+// Export SPPD_FlushAlpha: 0x10009f70 mit dem Display-Kontext.
+// FUNCTION: D3D 0x10003e70
+int __cdecl flush_alpha_10003e70(void* obj) { return flush_display(obj, features_flush_sorted_10009f70()); }
+D3D_HOOK(0x10003e70, flush_alpha_10003e70, "8b 44 24 04 85 c0 74 1d 8b 40 74");
+
+// Debug-Info zurücksetzen: 0x19 Dwords ab 0x10037248 und Index 0x10037244 = 0, Treiberbeschreibung
+// (SPPD_DriverInfo) nach 0x10037140, dann debug_info_flip. Aufrufer: SPPD_Create. EAX beim RET: Ergebnis von
+// debug_info_flip.
+// FUNCTION: D3D 0x10001fe0
+uint32_t __cdecl debug_info_init_10001fe0() {
+    std::memset(&g_10037248(), 0, 0x19 * 4);
+    g_debug_info_index() = 0;
+    driver_info_10003ea0()(g_data_10037140(), 0x100);
+    return debug_info_flip_10002030();
+}
+D3D_HOOK(0x10001fe0, debug_info_init_10001fe0, "57 b9 19 00 00 00 33 c0");
+
+// Fehlermeldung im printf-Format: Text nach 0x10037ce4 (0x200 Byte, über 0x10017460 mit va_list), dann
+// "[D3D_DRIVER][ERROR:] %s" an 0x10016040. 16 Aufrufer in der DLL. EAX beim RET: Ergebnis von 0x10016040.
+// FUNCTION: D3D 0x10002ac0
+int __cdecl driver_log_error_10002ac0(const char* fmt, ...) {
+    char* text = reinterpret_cast<char*>(g_data_10037ce4());
+    va_list args;
+    va_start(args, fmt);
+    fn_10017460()(text, 0x200, fmt, args);
+    va_end(args);
+    return debug_printf_10016040()(str(0x10026d78), text);
+}
+D3D_HOOK(0x10002ac0, driver_log_error_10002ac0, "8b 4c 24 04 8d 44 24 08");
+
+// Übernimmt einen Modus (5 Dwords wie aus SPPD_GetDefaultMode: Breite, Höhe, Farbtiefe, +0x1d4, Fensterflag)
+// in den Display-Kontext (+0x1c4, +0x1c8, +0x1cc, +0x1d4, +0x1a0) und ruft 0x100059d0. Aufrufer: SPPD_Modify.
+// FUNCTION: D3D 0x100033b0
+int __cdecl display_apply_mode_100033b0(uint8_t* ctx, const uint32_t* mode) {
+    at<uint32_t>(ctx, 0x1c4) = mode[0];
+    at<uint32_t>(ctx, 0x1c8) = mode[1];
+    at<uint32_t>(ctx, 0x1cc) = mode[2];
+    at<uint32_t>(ctx, 0x1d4) = mode[3];
+    at<uint32_t>(ctx, 0x1a0) = mode[4];
+    return fn_100059d0()(ctx);
+}
+D3D_HOOK(0x100033b0, display_apply_mode_100033b0, "8b 4c 24 08 8b 44 24 04");
+
+// Gibt die Treiberliste +0x380 frei (über +0 verkettet, gefüllt per DirectDrawEnumerateExA in 0x10004730;
+// 0x10016450 je Eintrag) und setzt +0x384 und +0x380 auf 0. EAX beim RET immer 0.
+// FUNCTION: D3D 0x10003fa0
+int __cdecl free_driver_list_10003fa0(uint8_t* ctx) {
+    for (uint32_t* e = at<uint32_t*>(ctx, 0x380); e;) {
+        uint32_t* next = uptr(e[0]);
+        mem_free_10016450()(e);
+        e = next;
+    }
+    at<uint32_t>(ctx, 0x384) = 0;
+    at<uint32_t>(ctx, 0x380) = 0;
+    return 0;
+}
+D3D_HOOK(0x10003fa0, free_driver_list_10003fa0, "53 57 8b 7c 24 0c 33 db");
+
+// Gibt die Modusliste +0x388 (siehe display_mode_find) frei und setzt +0x38c und +0x388 auf 0. EAX beim RET immer 0.
+// FUNCTION: D3D 0x10003ff0
+int __cdecl free_display_modes_10003ff0(uint8_t* ctx) {
+    for (uint32_t* e = at<uint32_t*>(ctx, 0x388); e;) {
+        uint32_t* next = uptr(e[0]);
+        mem_free_10016450()(e);
+        e = next;
+    }
+    at<uint32_t>(ctx, 0x38c) = 0;
+    at<uint32_t>(ctx, 0x388) = 0;
+    return 0;
+}
+D3D_HOOK(0x10003ff0, free_display_modes_10003ff0, "53 57 8b 7c 24 0c 33 db");
+
+// Export SPPD_BeginScene: verlorene Oberflächen wiederherstellen, 0x10004300, Listener, dann BeginScene des Geräts.
+// -1, sobald eine der ersten beiden Stufen 0 liefert; zum Schluss 1, wenn BeginScene nicht 0 lieferte, sonst -1.
+// FUNCTION: D3D 0x10003620
+int __cdecl begin_scene_10003620(void* obj) {
+    uint8_t* display = display_of(obj);
+    if (!restore_lost_surfaces_10004280(display)) return -1;
+    if (!device_begin_scene_10004300()(display)) return -1;
+    listeners_call_begin_scene_10009fc0()(display);
+    return device_begin_scene_10004320(display) ? 1 : -1;
+}
+D3D_HOOK(0x10003620, begin_scene_10003620, "8b 44 24 04 56 8b 48 74");
+
+// Export SPPD_ForceTextureL2: Texturtabelle [[display + 0x178] + 0x8018], 12 Byte je Eintrag. Stehen in den Bits 0-1
+// des Eintrags texture 2 oder 3, werden sie für den Aufruf 0x10010c00(display, texture, 0, 0, 0) gelöscht und danach
+// wieder gesetzt; Rückgabe dessen Ergebnis, sonst -1.
+// FUNCTION: D3D 0x10003080
+int __cdecl force_texture_l2_10003080(void* obj, int texture) {
+    if (!texture) return -1;
+    uint8_t* display = display_of(obj);
+    const uint32_t table = at<uint32_t>(at<void*>(display, 0x178), 0x8018);
+    uint32_t& entry = *uptr(table + static_cast<uint32_t>(texture) * 12u);
+    const uint32_t bits = entry & 3;
+    if (bits == 0 || bits == 1) return -1;
+    entry ^= bits;
+    const int result = fn_10010c00()(display, texture, 0, 0, 0);
+    entry ^= bits;
+    return result;
+}
+D3D_HOOK(0x10003080, force_texture_l2_10003080, "8b 54 24 08 53 83 c8 ff");
+
+// Export SPPD_GetDefaultMode: füllt einen Display-Kontext auf dem Stapel (0x3bc Byte) über 0x10005cc0; liefert der 1,
+// gehen +0x1c4, +0x1c8, +0x1cc, +0x1d4, +0x1a0 nach out[0..4]. Rückgabe Ergebnis von 0x10005cc0, -1 bei out == 0.
+// FUNCTION: D3D 0x10003530
+int __cdecl get_default_mode_10003530(uint32_t* out) {
+    if (!out) return -1;
+    uint8_t ctx[0x3bc];
+    const int result = fn_10005cc0()(ctx);
+    if (result == 1) {
+        out[1] = at<uint32_t>(ctx, 0x1c8);
+        out[0] = at<uint32_t>(ctx, 0x1c4);
+        out[2] = at<uint32_t>(ctx, 0x1cc);
+        out[3] = at<uint32_t>(ctx, 0x1d4);
+        out[4] = at<uint32_t>(ctx, 0x1a0);
+    }
+    return result;
+}
+D3D_HOOK(0x10003530, get_default_mode_10003530, "81 ec bc 03 00 00 56");
+
+// printf in den aktuellen Debug-Info-Eintrag: Text (0x400 Byte auf dem Stapel, über 0x10017460) in einen Block aus
+// debug_info_alloc, kopiert ab Block + 8. EAX beim RET: Textlänge + 1, 0 wenn kein Platz war.
+// FUNCTION: D3D 0x10002110
+uint32_t __cdecl debug_info_printf_10002110(const char* fmt, ...) {
+    uint8_t* info = static_cast<uint8_t*>(debug_info_current_10002010());
+    char text[0x400];
+    va_list args;
+    va_start(args, fmt);
+    fn_10017460()(text, 0x400, fmt, args);
+    va_end(args);
+    const uint32_t len = static_cast<uint32_t>(std::strlen(text));
+    uint8_t* block = debug_info_alloc_100020b0(info, static_cast<int>(len));
+    if (!block) return 0;
+    std::memcpy(block + 8, text, len + 1);
+    return len + 1;
+}
+D3D_HOOK(0x10002110, debug_info_printf_10002110, "81 ec 00 04 00 00 56 57");
+
+// Schreibt die Zähler in den Debug-Info-Eintrag: "Driver: %s" (Text des Eintrags +4), "nt", "nat", "tt" (Summe),
+// "nab" (0x10037250), "nvb" (Anzahl Vertexpuffer). Aufrufer: SPPD_EndScene. EAX beim RET: Ergebnis des letzten
+// debug_info_printf.
+// FUNCTION: D3D 0x10002190
+uint32_t __cdecl debug_info_print_stats_10002190() {
+    debug_info_printf_10002110(str(0x10025068), static_cast<uint8_t*>(debug_info_current_10002010()) + 4);
+    debug_info_printf_10002110(str(0x10025060), g_10037248());
+    debug_info_printf_10002110(str(0x10025058), g_1003724c());
+    debug_info_printf_10002110(str(0x10025050), g_1003724c() + g_10037248());
+    debug_info_printf_10002110(str(0x10025048), g_10037250());
+    return debug_info_printf_10002110(str(0x10025040), g_vertex_buffer_count());
+}
+D3D_HOOK(0x10002190, debug_info_print_stats_10002190, "e8 7b fe ff ff 83 c0 04");
+
+// Export SPPD_PurgeTextures: 0x10009eb0 und 0x10009f70, dann alle Knoten der Liste +0x170 als Linie zeichnen
+// (je Knoten SetTexture(0, 0) und DrawPrimitive(D3DPT_LINESTRIP, FVF 0x1c4, Knoten + 8, 2, 0)) und freigeben;
+// 0x10011390 auf +0x178, EvictManagedTextures (IDirect3D7 in +0x358, Vtable +0x1c), +0x178 = 0x10011240(display,
+// 0x400), 0x100bb3f4 = 0. Immer 1. Aufrufer: 0x10007560.
+// FUNCTION: D3D 0x100032d0
+int __cdecl purge_textures_100032d0(void* obj) {
+    uint8_t* display = display_of(obj);
+    features_flush_opaque_10009eb0()(display);
+    features_flush_sorted_10009f70()(display);
+    uint32_t* lines = reinterpret_cast<uint32_t*>(display + 0x170);
+    for (uint32_t node = list_first_10015fd0()(lines); node; node = list_first_10015fd0()(lines)) {
+        vcall(at<void*>(display, 0x35c), 0x8c, 0u, 0u);
+        vcall(at<void*>(display, 0x35c), 0x64, 3u, 0x1c4u, uptr(node + 8), 2u, 0u);
+        list_remove_free_10015ee0()(uptr(node));
+    }
+    texture_table_free_10011390()(at<uint32_t>(display, 0x178));
+    if (void* d3d7 = at<void*>(display, 0x358)) vcall(d3d7, 0x1c);
+    at<uint32_t>(display, 0x178) = fn_10011240()(display, 0x400);
+    g_100bb3f4() = 0;
+    return 1;
+}
+D3D_HOOK(0x100032d0, purge_textures_100032d0, "8b 44 24 04 53 56 57");
+
+// Export SPPD_EndScene: 0x10009eb0, 0x10009f70, 0x10009dc0([display + 0x164], 1), einmal SetTexture(0, 0), dann alle
+// Knoten der Liste +0x170 als Linie zeichnen und freigeben (wie SPPD_PurgeTextures), EndScene des Geräts, Listener.
+// Liefert EndScene 0: -1. Sonst Zähler in die Debug-Info, Eintrag wechseln, 1. 0x10004360 liefert nur 1 oder -1,
+// der Zweig -1 ist darum tot; wie im Original nur gegen 0 geprüft.
+// FUNCTION: D3D 0x10003670
+int __cdecl end_scene_10003670(void* obj) {
+    uint8_t* display = display_of(obj);
+    features_flush_opaque_10009eb0()(display);
+    features_flush_sorted_10009f70()(display);
+    feature_flush_10009dc0()(at<uint32_t>(display, 0x164), 1);
+    uint32_t* lines = reinterpret_cast<uint32_t*>(display + 0x170);
+    uint32_t node = list_first_10015fd0()(lines);
+    vcall(at<void*>(display, 0x35c), 0x8c, 0u, 0u);
+    for (; node; node = list_first_10015fd0()(lines)) {
+        vcall(at<void*>(display, 0x35c), 0x64, 3u, 0x1c4u, uptr(node + 8), 2u, 0u);
+        list_remove_free_10015ee0()(uptr(node));
+    }
+    const int ended = device_end_scene_10004360(display);
+    listeners_call_end_scene_1000a000()(display);
+    if (!ended) return -1;
+    debug_info_print_stats_10002190();
+    debug_info_flip_10002030();
+    return 1;
+}
+D3D_HOOK(0x10003670, end_scene_10003670, "8b 44 24 04 53 56 57");
+
+// Export SPPD_Modify: holt den Standardmodus (SPPD_GetDefaultMode, sonst dessen Ergebnis zurück), übernimmt daraus
+// die Felder von mode nach den Bits 0x01 bis 0x10 von flags (bei 0x40 nur, wenn mode != 0) und setzt den Modus am
+// Display-Kontext (außer bei 0x100). Ohne 0x20: Breite, Höhe und deren Kehrwerte als float nach obj+0x10/+0x14/
+// +0x18/+0x1c, EvictManagedTextures, SPPD_Destroy und SPPD_Create(obj, create_arg), bei Fehlschlag wieder
+// SPPD_Destroy. Mit 0x80 zum Schluss wieder den Standardmodus am (vorher gelesenen) Display-Kontext. Rückgabe:
+// Ergebnis von SPPD_Create bzw. 1.
+// FUNCTION: D3D 0x100033f0
+int __cdecl modify_100033f0(void* obj, const uint32_t* mode, int create_arg, uint32_t flags) {
+    uint32_t saved[5];
+    int result = get_default_mode_10003530(saved);
+    if (result != 1) return result;
+    uint8_t* display = display_of(obj);
+    uint32_t cur[5];
+    std::memcpy(cur, saved, sizeof cur);
+    if (!(flags & 0x40) || mode) {
+        for (int k = 0; k < 5; ++k) {
+            if (flags & (1u << k)) cur[k] = mode[k];
+        }
+    }
+    if (!(flags & 0x100)) display_apply_mode_100033b0(display, cur);
+    if (!(flags & 0x20)) {
+        // Original: FILD (vorzeichenlos, exakt), FST float bzw. FLD 1.0f / FDIV / FSTP float. Hier die Division in
+        // double und dann nach float: für Werte unter 2^24 bitgleich mit der x87-Division in jeder Genauigkeit.
+        const double width = static_cast<double>(cur[0]);
+        const double height = static_cast<double>(cur[1]);
+        at<float>(obj, 0x10) = static_cast<float>(width);
+        at<float>(obj, 0x18) = static_cast<float>(static_cast<double>(g_float_one_100231b4()) / width);
+        at<float>(obj, 0x14) = static_cast<float>(height);
+        at<float>(obj, 0x1c) = static_cast<float>(static_cast<double>(g_float_one_100231b4()) / height);
+        vcall(at<void*>(display, 0x358), 0x1c);
+        display_destroy_10003390(obj);
+        result = sppd_create_10003110()(obj, create_arg);
+        if (result != 1) display_destroy_10003390(obj);
+    }
+    if (flags & 0x80) display_apply_mode_100033b0(display, saved);
+    return result;
+}
+D3D_HOOK(0x100033f0, modify_100033f0, "83 ec 30 8d 44 24 1c 53");

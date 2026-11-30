@@ -1,6 +1,7 @@
 // Nachbauten aus D3D.dll, 0x10010000 bis 0x10017fff, Beleg ghidra/dump.py --modul D3D <adresse>.
 // x87-Ketten (Zwischenwerte im Register) bitgleich als naked asm; wo das Original absolute Adressen liest, liest
 // ein C++-Rahmen die Globals und reicht sie als Stapelargumente an einen naked Helfer weiter.
+#include <cstdarg>
 #include <cstdint>
 #include <cstring>
 
@@ -1975,3 +1976,703 @@ void __cdecl terrain_node_metrics_10013570(const uint8_t* node, float* out1, flo
                              consts_100231b0());
 }
 D3D_HOOK(0x10013570, terrain_node_metrics_10013570, "83 ec 24 a1 1c b2 0b 10");
+
+namespace {
+
+uint32_t& g_debug_enabled_100bc404() { return d3d::global<uint32_t>(0x100bc404); }
+uint32_t& g_log_file_100bc408() { return d3d::global<uint32_t>(0x100bc408); }
+char* g_log_path_100bc300() { return &d3d::global<char>(0x100bc300); }
+const char* g_log_open_mode_1002886c() { return &d3d::global<char>(0x1002886c); }
+const char* g_str_log_file_error_1002885c() { return &d3d::global<char>(0x1002885c); }
+const char* g_str_unable_to_create_logfile_1002883c() { return &d3d::global<char>(0x1002883c); }
+const char* g_str_btlog_10028830() { return &d3d::global<char>(0x10028830); }
+const char* g_log_ext_10028838() { return &d3d::global<char>(0x10028838); }
+const char* g_str_debug_message_10028820() { return &d3d::global<char>(0x10028820); }
+uint32_t& g_100bc428() { return d3d::global<uint32_t>(0x100bc428); }
+uint32_t& g_100bc42c() { return d3d::global<uint32_t>(0x100bc42c); }
+uint32_t& g_100bc468() { return d3d::global<uint32_t>(0x100bc468); }
+uint32_t& g_100bb3b8() { return d3d::global<uint32_t>(0x100bb3b8); }
+uint32_t& g_100bc250() { return d3d::global<uint32_t>(0x100bc250); }
+uint32_t& g_100bbe40() { return d3d::global<uint32_t>(0x100bbe40); }
+uint32_t& g_100bbc78() { return d3d::global<uint32_t>(0x100bbc78); }
+uint16_t& g_100bbc7c() { return d3d::global<uint16_t>(0x100bbc7c); }
+uint32_t& g_100bbc8c() { return d3d::global<uint32_t>(0x100bbc8c); }
+uint16_t& g_100bbc98() { return d3d::global<uint16_t>(0x100bbc98); }
+uint32_t& g_100bbca0() { return d3d::global<uint32_t>(0x100bbca0); }
+uint32_t& g_100bbe50() { return d3d::global<uint32_t>(0x100bbe50); }
+uint16_t& g_100bbe54() { return d3d::global<uint16_t>(0x100bbe54); }
+uint32_t& g_100bbffc() { return d3d::global<uint32_t>(0x100bbffc); }
+uint16_t& g_100bc094() { return d3d::global<uint16_t>(0x100bc094); }
+uint32_t& g_100bc09c() { return d3d::global<uint32_t>(0x100bc09c); }
+uint32_t& g_100bc238() { return d3d::global<uint32_t>(0x100bc238); }
+uint32_t& g_100bbe48() { return d3d::global<uint32_t>(0x100bbe48); }
+uint32_t& g_100bbc88() { return d3d::global<uint32_t>(0x100bbc88); }
+uint32_t& g_100bbc80() { return d3d::global<uint32_t>(0x100bbc80); }
+uint32_t& g_100bbc90() { return d3d::global<uint32_t>(0x100bbc90); }
+uint16_t& g_100bb3c0() { return d3d::global<uint16_t>(0x100bb3c0); }
+float& g_100231bc() { return d3d::global<float>(0x100231bc); }
+
+// 0x10018a43 dem Code nach CRT free, 0x10018852/0x1001834e fflush/fclose, 0x100183c4 fopen, 0x1001895f fprintf,
+// 0x10017460 _vsnprintf, 0x1001883b abort (vgl. src/re/game/btlog.cpp); nicht von Function ID benannt.
+auto fn_10018a43() { return d3d::orig<int __cdecl(void*)>(0x10018a43); }
+auto _malloc() { return d3d::orig<void* __cdecl(uint32_t)>(0x10018991); }
+auto fn_1001895f() { return d3d::orig<int __cdecl(uint32_t, const char*)>(0x1001895f); }
+auto fn_10018852() { return d3d::orig<int __cdecl(uint32_t)>(0x10018852); }
+auto fn_1001834e() { return d3d::orig<int __cdecl(uint32_t)>(0x1001834e); }
+auto fn_100183c4() { return d3d::orig<uint32_t __cdecl(const char*, const char*)>(0x100183c4); }
+auto fn_100173e0() { return d3d::orig<const char* __cdecl(const char*, const char*)>(0x100173e0); }
+auto fn_100173d0() { return d3d::orig<uint32_t __cdecl()>(0x100173d0); }
+auto fn_10017460() { return d3d::orig<int __cdecl(char*, uint32_t, const char*, va_list)>(0x10017460); }
+auto fn_1001883b() { return d3d::orig<void __cdecl()>(0x1001883b); }
+auto fn_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
+auto fn_10017aee() {
+    return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee);
+}
+auto fn_100173b0() { return d3d::orig<int __cdecl(uint32_t)>(0x100173b0); }
+auto fn_100173c0() { return d3d::orig<int __cdecl(uint32_t)>(0x100173c0); }
+auto fn_10017390() { return d3d::orig<int __cdecl(uint32_t)>(0x10017390); }
+auto fn_10015040() { return d3d::orig<DWORD __stdcall(void*)>(0x10015040); }
+auto fn_10017200() { return d3d::orig<int __cdecl(uint32_t, uint32_t)>(0x10017200); }
+auto fn_10012ae0() { return d3d::orig<int __cdecl(uint32_t)>(0x10012ae0); }
+auto fn_10017230() { return d3d::orig<int __cdecl(uint32_t, uint32_t)>(0x10017230); }
+auto fn_10013300() { return d3d::orig<int __cdecl(uint32_t, int, uint32_t)>(0x10013300); }
+auto fn_10013c00() { return d3d::orig<uint32_t __cdecl(uint32_t, int, uint32_t)>(0x10013c00); }
+auto fn_100139b0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(0x100139b0); }
+auto fn_10014430() { return d3d::orig<uint32_t __cdecl(uint32_t, float*, uint32_t)>(0x10014430); }
+auto fn_10011f10() { return d3d::orig<uint32_t __cdecl(int, uint32_t)>(0x10011f10); }
+auto fn_10012630() { return d3d::orig<uint32_t __cdecl(int, uint32_t, uint32_t, int)>(0x10012630); }
+auto fn_10012d10() { return d3d::orig<uint32_t __cdecl(int, uint32_t)>(0x10012d10); }
+auto fn_10013130() { return d3d::orig<uint32_t __cdecl(int, uint32_t, uint32_t, int)>(0x10013130); }
+auto fn_10016a30() { return d3d::orig<uint32_t __cdecl()>(0x10016a30); }
+
+// COM-Methode mit einem bzw. vier Argumenten über den Vtable-Offset off (__stdcall, this auf dem Stapel).
+uint32_t com_call1(uint32_t obj, int off, uint32_t a) {
+    auto* vtbl = *reinterpret_cast<uint8_t**>(obj);
+    return (*reinterpret_cast<uint32_t(__stdcall**)(uint32_t, uint32_t)>(vtbl + off))(obj, a);
+}
+uint32_t com_call4(uint32_t obj, int off, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    auto* vtbl = *reinterpret_cast<uint8_t**>(obj);
+    using F = uint32_t(__stdcall*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+    return (*reinterpret_cast<F*>(vtbl + off))(obj, a, b, c, d);
+}
+
+// FLD float, Abschneiden wie __ftol (Rundungsmodus kurz auf "chop", FISTP qword); unteres Dword.
+__declspec(naked) uint32_t __cdecl x87_ftol_low(float /*x*/) {
+    __asm {
+        fld dword ptr [esp + 4]
+        sub esp, 0xc
+        fnstcw word ptr [esp]
+        mov ax, word ptr [esp]
+        or ah, 0xc
+        mov word ptr [esp + 2], ax
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        mov eax, [esp + 4]
+        add esp, 0xc
+        ret
+    }
+}
+
+// FILD qword a, FILD qword b, FMULP, FMUL float *k, dann wie __ftol abgeschnitten; unteres Dword (0x10015ae0).
+__declspec(naked) uint32_t __cdecl x87_mul_mul_ftol_low(uint32_t /*a*/, uint32_t /*b*/, const float* /*k*/) {
+    __asm {
+        push 0
+        push dword ptr [esp + 8]
+        fild qword ptr [esp]
+        mov eax, [esp + 0x10]
+        mov [esp], eax
+        fild qword ptr [esp]
+        fmulp st(1), st
+        mov eax, [esp + 0x14]
+        fmul dword ptr [eax]
+        sub esp, 4
+        fnstcw word ptr [esp]
+        mov ax, word ptr [esp]
+        or ah, 0xc
+        mov word ptr [esp + 2], ax
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        mov eax, [esp + 4]
+        add esp, 0xc
+        ret
+    }
+}
+
+// r * r im Register, als float gespeichert; Bitmuster (0x10016b90).
+__declspec(naked) uint32_t __cdecl x87_square_bits(float /*r*/) {
+    __asm {
+        fld dword ptr [esp + 4]
+        fld st(0)
+        fmul st, st(1)
+        fstp dword ptr [esp + 4]
+        fstp st(0)
+        mov eax, [esp + 4]
+        ret
+    }
+}
+
+// Ebenentest aus der Schleife von 0x10016b90: e zeigt auf den Ebenenpunkt + 4 (Punkt e-4..e+4, Normale
+// e-0x484..e-0x47c), Kugel s+0x28..0x30 mit Radius s+0x70. 1 wenn Abstand + Radius < *zero (oder NaN).
+__declspec(naked) int __cdecl sphere_plane_behind_x87(const uint8_t* /*s*/, const uint8_t* /*e*/,
+                                                      const float* /*zero*/) {
+    __asm {
+        mov edx, [esp + 4]
+        mov ecx, [esp + 8]
+        mov eax, [esp + 0xc]
+        fld dword ptr [edx + 0x28]
+        fsub dword ptr [ecx - 4]
+        fld dword ptr [edx + 0x2c]
+        fsub dword ptr [ecx]
+        fld dword ptr [edx + 0x30]
+        fsub dword ptr [ecx + 4]
+        fmul dword ptr [ecx - 0x47c]
+        fxch st(1)
+        fmul dword ptr [ecx - 0x480]
+        faddp st(1), st
+        fxch st(1)
+        fmul dword ptr [ecx - 0x484]
+        faddp st(1), st
+        fadd dword ptr [edx + 0x70]
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 1
+        jnz behind
+        xor eax, eax
+        ret
+    behind:
+        mov eax, 1
+        ret
+    }
+}
+
+// Box aus 0x100148e0: q = t+0x1dbc (2 floats), c = [t+0x18] (4 floats), p = Punkt 0x100bb274 (3 floats).
+// out = {q0-p0, q1-p1, c0-p2, c2+q0-p0, c3+q1-p1, c1-p2}, jede Kette im Register, als float gespeichert.
+__declspec(naked) void __cdecl box_relative_x87(const float* /*q*/, const float* /*c*/, const float* /*p*/,
+                                                float* /*out*/) {
+    __asm {
+        push esi
+        mov eax, [esp + 8]
+        mov ecx, [esp + 0xc]
+        mov edx, [esp + 0x10]
+        mov esi, [esp + 0x14]
+        fld dword ptr [eax]
+        fsub dword ptr [edx]
+        fstp dword ptr [esi]
+        fld dword ptr [eax + 4]
+        fsub dword ptr [edx + 4]
+        fstp dword ptr [esi + 4]
+        fld dword ptr [ecx]
+        fsub dword ptr [edx + 8]
+        fstp dword ptr [esi + 8]
+        fld dword ptr [ecx + 8]
+        fadd dword ptr [eax]
+        fsub dword ptr [edx]
+        fstp dword ptr [esi + 0xc]
+        fld dword ptr [ecx + 0xc]
+        fadd dword ptr [eax + 4]
+        fsub dword ptr [edx + 4]
+        fstp dword ptr [esi + 0x10]
+        fld dword ptr [ecx + 4]
+        fsub dword ptr [edx + 8]
+        fstp dword ptr [esi + 0x14]
+        pop esi
+        ret
+    }
+}
+
+}  // namespace
+
+// Wrapper um 0x10018a43 (dem Code nach CRT free); EAX beim RET ist dessen Ergebnis.
+// FUNCTION: D3D 0x10016450
+int __cdecl mem_free_10016450(void* p) { return fn_10018a43()(p); }
+D3D_HOOK(0x10016450, mem_free_10016450, "8b 44 24 04 50 e8 e9 25 00 00");
+
+// Wrapper um _malloc (0x10018991).
+// FUNCTION: D3D 0x10016440
+void* __cdecl mem_alloc_10016440(uint32_t size) { return _malloc()(size); }
+D3D_HOOK(0x10016440, mem_alloc_10016440, "8b 44 24 04 50 e8 47 25 00 00");
+
+// Pfad der Logdatei: Laufwerk und Ordner der Exe (GetModuleFileNameA(0)), Name "btlog", Endung aus 0x10028838,
+// zusammengesetzt in 0x100bc300 (0x10017b7f/0x10017aee dem Muster nach _splitpath/_makepath). Gibt 0x100bc300 zurück.
+// FUNCTION: D3D 0x10016160
+char* __cdecl log_file_path_10016160() {
+    char* path = g_log_path_100bc300();
+    char drive[4];
+    char dir[256];
+    char ext[256];
+    char fname[256];
+    GetModuleFileNameA(nullptr, path, 0x104);
+    fn_10017b7f()(path, drive, dir, fname, ext);
+    fn_10017aee()(path, drive, dir, g_str_btlog_10028830(), g_log_ext_10028838());
+    return path;
+}
+D3D_HOOK(0x10016160, log_file_path_10016160, "81 ec 04 03 00 00 68 04 01 00 00");
+
+// Öffnet die Logdatei nach 0x100bc408 (Modus aus 0x1002886c), falls noch nicht offen. Fehler: MessageBox
+// "Unable to create logfile [%s]!" und 0, sonst 1.
+// FUNCTION: D3D 0x100161d0
+int __cdecl log_open_100161d0() {
+    const char* path = log_file_path_10016160();
+    if (g_log_file_100bc408()) return 1;
+    const char* mode = g_log_open_mode_1002886c();
+    g_log_file_100bc408() = fn_100183c4()(log_file_path_10016160(), mode);
+    if (g_log_file_100bc408()) return 1;
+    MessageBoxA(nullptr, fn_100173e0()(g_str_unable_to_create_logfile_1002883c(), path),
+                g_str_log_file_error_1002885c(), 0x30);
+    return 0;
+}
+D3D_HOOK(0x100161d0, log_open_100161d0, "56 e8 8a ff ff ff 8b f0");
+
+// Schließt die Logdatei (erst 0x10018852, dann 0x1001834e) und nullt 0x100bc408. EAX: 0 ohne Datei, sonst das
+// Ergebnis von 0x1001834e.
+// FUNCTION: D3D 0x10016230
+int __cdecl log_close_10016230() {
+    const uint32_t f = g_log_file_100bc408();
+    if (!f) return 0;
+    fn_10018852()(f);
+    const int r = fn_1001834e()(g_log_file_100bc408());
+    g_log_file_100bc408() = 0;
+    return r;
+}
+D3D_HOOK(0x10016230, log_close_10016230, "a1 08 c4 0b 10 85 c0");
+
+// Öffnet die Logdatei, schreibt text (wie im Original als Format an 0x1001895f) und schließt sie wieder.
+// EAX: Ergebnis von log_close, ohne Datei das von log_open.
+// FUNCTION: D3D 0x10016260
+int __cdecl log_append_10016260(const char* text) {
+    const int r = log_open_100161d0();
+    if (r != 1) return r;
+    fn_1001895f()(g_log_file_100bc408(), text);
+    return log_close_10016230();
+}
+D3D_HOOK(0x10016260, log_append_10016260, "e8 6b ff ff ff 83 f8 01");
+
+// Nur wenn [0x100bc404] == 1: printf in einen Puffer von 0x400 Byte, OutputDebugStringA und in die Logdatei.
+// EAX: sonst [0x100bc404].
+// FUNCTION: D3D 0x10016040
+uint32_t __cdecl debug_printf_10016040(const char* fmt, ...) {
+    const uint32_t enabled = g_debug_enabled_100bc404();
+    if (enabled != 1) return enabled;
+    char buf[0x400];
+    va_list ap;
+    va_start(ap, fmt);
+    fn_10017460()(buf, 0x400, fmt, ap);
+    va_end(ap);
+    OutputDebugStringA(buf);
+    return static_cast<uint32_t>(log_append_10016260(buf));
+}
+D3D_HOOK(0x10016040, debug_printf_10016040, "a1 04 c4 0b 10 81 ec 00 04 00 00");
+
+// Wie 0x10016040, aber MessageBox "Debug Message" (Fenster aus 0x100173d0) statt OutputDebugStringA.
+// FUNCTION: D3D 0x100160a0
+uint32_t __cdecl debug_message_box_100160a0(const char* fmt, ...) {
+    const uint32_t enabled = g_debug_enabled_100bc404();
+    if (enabled != 1) return enabled;
+    char buf[0x400];
+    va_list ap;
+    va_start(ap, fmt);
+    fn_10017460()(buf, 0x400, fmt, ap);
+    va_end(ap);
+    MessageBoxA(reinterpret_cast<HWND>(static_cast<uintptr_t>(fn_100173d0()())), buf,
+                g_str_debug_message_10028820(), 0x30);
+    return static_cast<uint32_t>(log_append_10016260(buf));
+}
+D3D_HOOK(0x100160a0, debug_message_box_100160a0, "a1 04 c4 0b 10 81 ec 00 04 00 00");
+
+// Fataler Fehler: nur wenn [0x100bc404] == 1 Text formatieren, über 0x10016040 und 0x100160a0 ausgeben (der Text
+// wird dort wie im Original erneut als Format benutzt) und 0x1001883b (abort, kehrt nicht zurück). Sonst EAX =
+// [0x100bc404].
+// FUNCTION: D3D 0x10016100
+uint32_t __cdecl debug_fatal_10016100(const char* fmt, ...) {
+    const uint32_t enabled = g_debug_enabled_100bc404();
+    if (enabled != 1) return enabled;
+    char buf[0x400];
+    va_list ap;
+    va_start(ap, fmt);
+    fn_10017460()(buf, 0x400, fmt, ap);
+    va_end(ap);
+    debug_printf_10016040(buf);
+    debug_message_box_100160a0(buf);
+    fn_1001883b()();
+    return 0;
+}
+D3D_HOOK(0x10016100, debug_fatal_10016100, "a1 04 c4 0b 10 81 ec 00 04 00 00");
+
+// Aufrunden: n = x abgeschnitten (wie __ftol, unteres Dword); ist n (vorzeichenlos gelesen) != x, n + 1.
+// Bei NaN (FCOMP ungeordnet, C3 gesetzt) bleibt n.
+// FUNCTION: D3D 0x100159f0
+uint32_t __cdecl ceil_to_int_100159f0(float x) {
+    uint32_t n = x87_ftol_low(x);
+    const double v = static_cast<double>(n);
+    const double xd = x;
+    if (v != xd && xd == xd) ++n;
+    return n;
+}
+D3D_HOOK(0x100159f0, ceil_to_int_100159f0, "83 ec 08 d9 44 24 0c");
+
+// Knoten holen (0x10016840) und zweifach einhängen: Knoten+8 vorn in [0x100bc428]+8, Knoten vorn in obj+0x64;
+// obj+0x44 |= 0x40, Knoten+0x14 = obj, Knoten+0x10 = [0x100bc428]. EAX: [0x100bc428], 0 ohne Knoten.
+// FUNCTION: D3D 0x10016970
+uint32_t __cdecl node_link_10016970(uint8_t* obj) {
+    const uint32_t n = node_acquire_10016840();
+    if (!n) return 0;
+    list_push_front_10015f90(up(g_100bc428() + 8), up(n + 8));
+    list_push_front_10015f90(reinterpret_cast<uint32_t*>(obj + 0x64), up(n));
+    at(obj, 0x44) |= 0x40;
+    const uint32_t cur = g_100bc428();
+    w(n, 0x14) = u(obj);
+    w(n, 0x10) = cur;
+    return cur;
+}
+D3D_HOOK(0x10016970, node_link_10016970, "56 e8 ca fe ff ff 8b f0");
+
+// Gibt die Knotenliste von s frei (0x100169c0) und prüft die Kugel s+0x28 (Radius s+0x70) gegen die [planes+0x2c]
+// Ebenen ab planes+0x4ec (Normalen ab planes+0x6c). Liegt sie vor keiner Ebene dahinter: Radius², Mitte, Radius,
+// s und [ctx+0xe0] in die Globals 0x100bc440..0x100bc468, 0x100bc428, 0x100bc458, 0x10016a30 aufrufen,
+// s+0x14 |= 4; sonst s+0x14 &= ~4. EAX: neuer Wert von s+0x14. Zweck aus dem Rechenmuster geschlossen.
+// FUNCTION: D3D 0x10016b90
+uint32_t __cdecl sphere_cull_dispatch_10016b90(uint8_t* ctx, uint8_t* planes, uint8_t* s) {
+    node_list_release_all_100169c0(s);
+    const uint32_t cnt = at(planes, 0x2c);
+    uint32_t i = 0;
+    if (cnt) {
+        const uint8_t* e = planes + 0x4f0;
+        do {
+            if (sphere_plane_behind_x87(s, e, &g_float_zero_100231b0())) break;
+            ++i;
+            e += 12;
+        } while (i < cnt);
+    }
+    if (i != cnt) return at(s, 0x14) &= ~4u;
+    reinterpret_cast<uint32_t&>(g_100bc440()) = x87_square_bits(at<float>(s, 0x70));
+    reinterpret_cast<uint32_t&>(g_100bc460()) = at(s, 0x28);
+    reinterpret_cast<uint32_t&>(g_100bc464()) = at(s, 0x2c);
+    g_100bc468() = at(s, 0x30);
+    g_100bc42c() = at(s, 0x70);
+    g_100bc428() = u(s);
+    g_100bc458() = at(ctx, 0xe0);
+    fn_10016a30()();
+    return at(s, 0x14) |= 4;
+}
+D3D_HOOK(0x10016b90, sphere_cull_dispatch_10016b90, "56 8b 74 24 10 57 56");
+
+// [0x100bc470] = heap (Heap von 0x10016840), dann 0x10016b90 für jeden Knoten der Liste ctx+0xf0.
+// EAX: 0 (letztes list_next bzw. list_first).
+// FUNCTION: D3D 0x10016c60
+uint32_t __cdecl sphere_list_cull_10016c60(uint8_t* ctx, uint8_t* planes, uint32_t heap) {
+    g_100bc470() = heap;
+    uint32_t* head = reinterpret_cast<uint32_t*>(ctx + 0xf0);
+    uint32_t n = list_first_10015fd0(head);
+    while (n) {
+        sphere_cull_dispatch_10016b90(ctx, planes, ptr(n));
+        n = list_next_10015ea0(u(head), up(n));
+    }
+    return n;
+}
+D3D_HOOK(0x10016c60, sphere_list_cull_10016c60, "8b 44 24 0c 53 8b 5c 24 08");
+
+// Stoppt einen laufenden Stream (Bit 2 in s+0xc): unter dem Lock s+0x58 (0x100173b0/0x100173c0) SetState(0)
+// auf dem IMultiMediaStream s+0x10 (Vtable +0x1c), Bit löschen, CoFreeUnusedLibraries, danach SetEvent(s+0x44).
+// 1 zurück, 0 bei s == 0 (Aufrufer SPPD_StreamSurfaceStop).
+// FUNCTION: D3D 0x10015800
+int __cdecl stream_surface_stop_10015800(uint8_t* s) {
+    if (!s) return 0;
+    if (at<uint8_t>(s, 0xc) & 2) {
+        fn_100173b0()(at(s, 0x58));
+        com_call1(at(s, 0x10), 0x1c, 0);
+        at(s, 0xc) &= ~2u;
+        CoFreeUnusedLibraries();
+        fn_100173c0()(at(s, 0x58));
+        SetEvent(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x44))));
+    }
+    return 1;
+}
+D3D_HOOK(0x10015800, stream_surface_stop_10015800, "56 8b 74 24 08 85 f6 74 44");
+
+// Stoppt (0x10015800) und zerstört den Stream: Release auf s+0x24, +0x30, +0x14, +0x1c, +0x2c, +0x10, +0x20 (je
+// genullt), CloseHandle s+0x44 und s+0x48, Lock s+0x58 freigeben (0x10017390), s im Heap freigeben (0x10016620).
+// EAX: Ergebnis von heap_free; bei s == 0 im Original unverändert (hier 0). Aufrufer SPPD_DestroyVideoFrame.
+// FUNCTION: D3D 0x10015740
+int __cdecl video_frame_destroy_10015740(uint8_t* s) {
+    if (!s) return 0;
+    stream_surface_stop_10015800(s);
+    static const int kComFields[] = {0x24, 0x30, 0x14, 0x1c, 0x2c, 0x10, 0x20};
+    for (const int off : kComFields) {
+        if (at(s, off)) {
+            com_release(at(s, off));
+            at(s, off) = 0;
+        }
+    }
+    CloseHandle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x44))));
+    CloseHandle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x48))));
+    fn_10017390()(at(s, 0x58));
+    at(s, 0x58) = 0;
+    return heap_free_10016620(u(s));
+}
+D3D_HOOK(0x10015740, video_frame_destroy_10015740, "56 8b 74 24 08 57 33 ff");
+
+// Startet den Stream, falls er nicht läuft: unter dem Lock SetState(1) (Vtable +0x1c auf s+0x10), s+0xc = Bit 2 |
+// (loop != 0) | (alt & ~1), beide Events zurücksetzen; ohne Bit 8 Thread 0x10015040 mit Priorität 15 starten (Handle
+// nach s+0x50). Danach ohne Bit 8 Update(1, [s+0x48], 0, 0) auf dem Sample s+0x2c (Vtable +0x18). Immer 1
+// (Aufrufer SPPD_StreamSurfacePlay). Die Thread-ID landet hier in einer lokalen Variable statt im Argumentplatz.
+// FUNCTION: D3D 0x10015920
+int __cdecl stream_surface_play_10015920(uint8_t* s, int loop) {
+    if (!s) return 1;
+    int started = 0;
+    fn_100173b0()(at(s, 0x58));
+    if (!(at<uint8_t>(s, 0xc) & 2)) {
+        com_call1(at(s, 0x10), 0x1c, 1);
+        at(s, 0xc) = (loop != 0 ? 1u : 0u) | (at(s, 0xc) & ~1u) | 2u;
+        ResetEvent(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x44))));
+        ResetEvent(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x48))));
+        if (!(at<uint8_t>(s, 0xc) & 8)) {
+            DWORD tid = 0;
+            const HANDLE h = CreateThread(nullptr, 0, fn_10015040(), s, 0, &tid);
+            at(s, 0x50) = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(h));
+            SetThreadPriority(h, 0xf);
+        }
+        started = 1;
+    }
+    fn_100173c0()(at(s, 0x58));
+    if (started && !(at<uint8_t>(s, 0xc) & 8)) com_call4(at(s, 0x2c), 0x18, 1, at(s, 0x48), 0, 0);
+    return 1;
+}
+D3D_HOOK(0x10015920, stream_surface_play_10015920, "56 8b 74 24 08 57 33 ff");
+
+// Für jeden Knoten der Liste obj+0x6c: mit Bit 0 in +0x18 erst 0x10017200([0x100bb3b8], Knoten+0x10) und
+// 0x10012ae0(Knoten); liefert das 0, Knoten über 0x10017230 entfernen und weiter. Sonst 0x10013300(Knoten, a, b).
+// EAX: 0. Bedeutung nicht belegt (Aufrufer 0x1000e180).
+// FUNCTION: D3D 0x10013490
+uint32_t __cdecl node_list_update_10013490(uint8_t* obj, int a, uint32_t b) {
+    uint32_t* head = reinterpret_cast<uint32_t*>(obj + 0x6c);
+    uint32_t n = list_first_10015fd0(head);
+    while (n) {
+        if (*ptr(n + 0x18) & 1) {
+            fn_10017200()(g_100bb3b8(), n + 0x10);
+            if (fn_10012ae0()(n) == 0) {
+                const uint32_t next = list_next_10015ea0(u(head), up(n));
+                fn_10017230()(g_100bb3b8(), n);
+                n = next;
+                continue;
+            }
+        }
+        fn_10013300()(n, a, b);
+        n = list_next_10015ea0(u(head), up(n));
+    }
+    return n;
+}
+D3D_HOOK(0x10013490, node_list_update_10013490, "8b 44 24 04 56 57 8d 78 6c");
+
+// Zelle idx (16 Byte ab [[0x100d2400]+0x1dcc], Flags +8): nur wenn idx < [[0x100d2400]+0x1da4], keine Bits 0x2f und
+// genau eins von 0x80/0x10 gesetzt, Bit 0x80 umschalten; dann in Gruppe group (0x40 Byte ab [0x100d2400]+0x1c)
+// Bit 0x100 in [0x100bc250] + k*0x74 + 0x44 für jedes k der Liste setzen und zweimal 0x100139b0 aufrufen, wenn
+// das Maskenbyte der Gruppe (+0x1c bzw. +0x3c) mask nicht enthält. EAX wie im Original (Flags im unteren Byte,
+// [0x100d2400] oder Ergebnis von 0x100139b0).
+// FUNCTION: D3D 0x10013d40
+uint32_t __cdecl terrain_cell_toggle_10013d40(uint32_t idx, int group, uint32_t mask) {
+    const uint32_t t = g_100d2400();
+    uint8_t* e = ptr(w(t, 0x1dcc) + idx * 16);
+    const uint8_t f = e[8];
+    const uint32_t early = ((idx << 4) & ~0xffu) | f;
+    if (idx >= w(t, 0x1da4)) return early;
+    if (f & 0x2f) return early;
+    const uint8_t hi = f & 0x80;
+    if (hi && (f & 0x10)) return early;
+    if (!hi && !(f & 0x10)) return early;
+    e[8] = static_cast<uint8_t>(f ^ 0x80);
+    uint32_t g = g_100d2400();
+    const uint32_t off = static_cast<uint32_t>(group) << 6;
+    const uint32_t rec = off + g + 0x1c;
+    if (static_cast<int>(w(rec, 8)) > 0) {
+        int i = 0;
+        uint32_t p = rec + 0xc;
+        do {
+            const uint32_t k = w(p, 0);
+            p += 4;
+            w(g_100bc250() + k * 0x74, 0x44) |= 0x100;
+            ++i;
+        } while (i < static_cast<int>(w(rec, 8)));
+        g = g_100d2400();
+    }
+    const uint8_t m = static_cast<uint8_t>(mask);
+    if (!(m & *ptr(rec + 0x1c))) {
+        fn_100139b0()(w(rec, 4) + idx, *reinterpret_cast<uint16_t*>(rec), *reinterpret_cast<uint16_t*>(rec + 2),
+                      static_cast<uint32_t>(e[8] >> 7), mask);
+        g = g_100d2400();
+    }
+    const uint32_t q = off + g;
+    if (*ptr(q + 0x58) & m) return g;
+    return fn_100139b0()(w(q, 0x40) + idx, *reinterpret_cast<uint16_t*>(q + 0x3c),
+                         *reinterpret_cast<uint16_t*>(q + 0x3e), static_cast<uint32_t>(e[8] >> 7), mask);
+}
+D3D_HOOK(0x10013d40, terrain_cell_toggle_10013d40, "8b 0d 00 24 0d 10 53 55 56");
+
+// [0x100bc250] = cell; Höhe cells[idx]+4 <= cell+0x34 (oder NaN): Flag 0x10 löschen und 0x10013d40, > cell+0x38:
+// Flag 0x10 setzen und 0x10013d40, sonst 0x10013c00. EAX: Ergebnis des Aufgerufenen.
+// FUNCTION: D3D 0x10013e50
+uint32_t __cdecl terrain_cell_classify_10013e50(uint8_t* cells, uint8_t* cell, uint32_t idx, int group,
+                                                uint32_t mask) {
+    g_100bc250() = u(cell);
+    uint8_t* e = cells + idx * 16;
+    const float f = at<float>(e, 4);
+    if (!(f > at<float>(cell, 0x34))) {
+        e[8] &= 0xef;
+        return terrain_cell_toggle_10013d40(idx, group, mask);
+    }
+    if (f > at<float>(cell, 0x38)) {
+        e[8] |= 0x10;
+        return terrain_cell_toggle_10013d40(idx, group, mask);
+    }
+    return fn_10013c00()(idx, group, mask);
+}
+D3D_HOOK(0x10013e50, terrain_cell_classify_10013e50, "8b 4c 24 04 8b 54 24 08");
+
+// [0x100d2400] = t, dann für jede Zeile < [t+0x1da0] und Spalte < [t+0x1d9c] 0x10013e50 mit dem Block
+// (Zeile/4, Spalte/4, am Rand eins zurück) aus [t+0x1dd8] (0x74 Byte), laufendem Index und der Gruppe aus der
+// Rechnung des Originals; mask = unteres Nibble von Block+0x44, die oberen 24 Bit wie im Original aus [t+0x1dd8].
+// EAX: [t+0x1da0]. Aufrufer SPPD_InitTerrain.
+// FUNCTION: D3D 0x10013ee0
+uint32_t __cdecl terrain_init_cells_10013ee0(uint8_t* t) {
+    g_100d2400() = u(t);
+    uint32_t idx = 0;
+    const int w4 = static_cast<int>(at(t, 0x1d94) * 4 - 4);
+    const int h4 = static_cast<int>(at(t, 0x1d98) * 4 - 4);
+    uint32_t rows = at(t, 0x1da0);
+    if (static_cast<int>(rows) <= 0) return rows;
+    int row = 0;
+    do {
+        int col = 0;
+        if (static_cast<int>(at(t, 0x1d9c)) > 0) {
+            do {
+                const int cx = col + (col < w4 ? 0 : -1);
+                const int ry = row + (row < h4 ? 0 : -1);
+                const int by = ry / 4;
+                const int bx = cx / 4;
+                const uint32_t cell = static_cast<uint32_t>(by) * at(t, 0x1d94) + static_cast<uint32_t>(bx);
+                const uint32_t base = at(t, 0x1dd8);
+                const uint32_t cellp = base + cell * 0x74;
+                const uint32_t group = (static_cast<uint32_t>(bx) * 0x1c71c71cu + static_cast<uint32_t>(row)) * 9 -
+                                       static_cast<uint32_t>(by) * 36 + static_cast<uint32_t>(col) + 0x14;
+                const uint32_t mask = (base & 0xffffff00u) | (*ptr(cellp + 0x44) & 0xfu);
+                terrain_cell_classify_10013e50(ptr(at(t, 0x1dcc)), ptr(cellp), idx, static_cast<int>(group), mask);
+                ++col;
+                ++idx;
+            } while (col < static_cast<int>(at(t, 0x1d9c)));
+        }
+        rows = at(t, 0x1da0);
+        ++row;
+    } while (row < static_cast<int>(rows));
+    return rows;
+}
+D3D_HOOK(0x10013ee0, terrain_init_cells_10013ee0, "83 ec 08 55 57 8b 7c 24 14");
+
+// Box relativ zum Punkt 0x100bb274 aus t+0x1dbc und [t+0x18] (naked Helfer), dann 0x10014430([t+0x18], box,
+// 2^depth - 1). Nutzt nur das 1. und 9. Argument. EAX: Ergebnis von 0x10014430. Aufrufer
+// SPPD_TERRAIN_RenderTerrainDataSetup, Bedeutung nicht belegt.
+// FUNCTION: D3D 0x100148e0
+uint32_t __cdecl terrain_box_query_100148e0(uint8_t* t, int, int, int, int, int, int, int, uint32_t depth) {
+    const uint32_t c = at(t, 0x18);
+    float box[6];
+    box_relative_x87(&at<float>(t, 0x1dbc), reinterpret_cast<const float*>(c), g_point_100bb274(), box);
+    uint32_t m = 1;
+    for (uint32_t k = depth; k; --k) m += m;
+    return fn_10014430()(c, box, m - 1);
+}
+D3D_HOOK(0x100148e0, terrain_box_query_100148e0, "83 ec 18 8b 44 24 1c");
+
+// Ohne keep zuerst 0x10011f10(i, [[0x100d2400]+0x1470+i*0x1c] + [[0x100bb3bc]+8]). Ist Bit 0 von [0x100bbe40]
+// frei: 0x100bbc78 = [0x100bbca0], 0x100bbc7c = [0x100bbc98] (u16), [0x100bbc8c] ^= 1. Dann 0x100bbc98 = Zähler
+// [0x100bb2da] (danach +1), [0x100bbe40] = n, [0x100bbca0] = i und 0x10012630(i, a, b, n - 1).
+// EAX: dessen Ergebnis. Bedeutung nicht belegt (Aufrufer 0x100128b0).
+// FUNCTION: D3D 0x10012800
+uint32_t __cdecl patch_edge_emit_10012800(int i, uint32_t a, uint32_t b, int n, int keep) {
+    if (keep == 0) fn_10011f10()(i, w(g_100d2400(), 0x1470 + i * 0x1c) + w(g_100bb3bc(), 8));
+    if (!(g_100bbe40() & 1)) {
+        g_100bbc78() = g_100bbca0();
+        g_100bbc7c() = g_100bbc98();
+        g_100bbc8c() ^= 1;
+    }
+    const uint16_t v = g_100bb2da();
+    g_100bbc98() = v;
+    g_100bb2da() = static_cast<uint16_t>(v + 1);
+    g_100bbe40() = static_cast<uint32_t>(n);
+    g_100bbca0() = static_cast<uint32_t>(i);
+    return fn_10012630()(i, a, b, n - 1);
+}
+D3D_HOOK(0x10012800, patch_edge_emit_10012800, "8b 44 24 14 56 8b 74 24 08");
+
+// Wie 0x10012800 mit 0x10012d10, den Globals 0x100bc238/0x100bbe50/0x100bbe54/0x100bbffc/0x100bc094/0x100bc09c
+// und 0x10013130. Aufrufer 0x10012ae0.
+// FUNCTION: D3D 0x10013080
+uint32_t __cdecl patch_edge_emit_alt_10013080(int i, uint32_t a, uint32_t b, int n, int keep) {
+    if (keep == 0) fn_10012d10()(i, w(g_100d2400(), 0x1470 + i * 0x1c) + w(g_100bb3bc(), 8));
+    if (!(g_100bc238() & 1)) {
+        g_100bbe50() = g_100bc09c();
+        g_100bbe54() = g_100bc094();
+        g_100bbffc() ^= 1;
+    }
+    const uint16_t v = g_100bb2da();
+    g_100bc094() = v;
+    g_100bb2da() = static_cast<uint16_t>(v + 1);
+    g_100bc238() = static_cast<uint32_t>(n);
+    g_100bc09c() = static_cast<uint32_t>(i);
+    return fn_10013130()(i, a, b, n - 1);
+}
+D3D_HOOK(0x10013080, patch_edge_emit_alt_10013080, "8b 44 24 14 56 8b 74 24 08");
+
+// Setzt den Zustand für 0x10012800 (Globals aus a1, p, a3..a5 und [0x100d2400]), Eintrag 4 über 0x10011e90,
+// vier Kanten (4, 0, 0x14, 0x18) über 0x10012800, dann 0x10011f10(4, [p+8] + 4) und Zähler [0x100bb2da] + 1.
+// EAX: Ergebnis von 0x10011f10. Bedeutung nicht belegt (Aufrufer 0x1000e180).
+// FUNCTION: D3D 0x100128b0
+uint32_t __cdecl patch_emit_100128b0(uint32_t a1, uint8_t* p, uint32_t a3, uint32_t a4, uint32_t a5) {
+    g_100bbe48() = a5;
+    g_100bbc88() = a4;
+    g_100bbc80() = a1;
+    g_100bb2da() = 0;
+    g_100bb3c0() = 0;
+    g_100bb3bc() = u(p);
+    g_100bbc8c() = 1;
+    uint32_t* dst = reinterpret_cast<uint32_t*>(&g_100bb3e0());
+    dst[0] = at(p, 0x4c);
+    dst[1] = at(p, 0x50);
+    dst[2] = at(p, 0x54);
+    const uint32_t t = g_100d2400();
+    g_100bb3d8() = t + 0x145c;
+    g_100bb2d0() = w(t, 0x1dcc);
+    g_100bbc90() = a3;
+    g_100bbe40() = 0;
+    g_100bbca0() = 4;
+    entry_set_scaled_offset_10011e90(4, static_cast<int>(w(t, 0x14e0) + at(p, 8)));
+    g_100bbc98() = g_100bb2da();
+    patch_edge_emit_10012800(4, 0xc, 0, 5, 1);
+    patch_edge_emit_10012800(0, 0xc, 0x14, 5, 0);
+    patch_edge_emit_10012800(0x14, 0xc, 0x18, 5, 0);
+    patch_edge_emit_10012800(0x18, 0xc, 4, 5, 0);
+    const uint32_t r = fn_10011f10()(4, at(p, 8) + 4);
+    ++g_100bb2da();
+    return r;
+}
+D3D_HOOK(0x100128b0, patch_emit_100128b0, "8b 44 24 14 8b 4c 24 10");
+
+// Farben a und b kanalweise multiplizieren: c = (a_k * b_k) * [0x100231bc], abgeschnitten wie __ftol (x87).
+// Die Kanäle werden wie im Original vorzeichenerweitert (MOVSX) verodert: ((R | A << 8) << 8 | G) << 8 | B; ein
+// Kanal >= 0x80 setzt damit alle höheren Bits. Schreibt nach *out, EAX = out.
+// FUNCTION: D3D 0x10015ae0
+uint32_t* __cdecl colour_modulate_10015ae0(uint32_t a, uint32_t b, uint32_t* out) {
+    const float* k = &g_100231bc();
+    const auto chan = [k](uint32_t x, uint32_t y) {
+        return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(x87_mul_mul_ftol_low(x, y, k))));
+    };
+    const uint32_t r = chan((a >> 16) & 0xff, (b >> 16) & 0xff);
+    const uint32_t al = chan(a >> 24, b >> 24);
+    const uint32_t g = chan((a >> 8) & 0xff, (b >> 8) & 0xff);
+    const uint32_t bl = chan(a & 0xff, b & 0xff);
+    uint32_t v = r | (al << 8);
+    v = (v << 8) | g;
+    v = (v << 8) | bl;
+    *out = v;
+    return out;
+}
+D3D_HOOK(0x10015ae0, colour_modulate_10015ae0, "83 ec 08 53 55 56 8b 74 24 18");
