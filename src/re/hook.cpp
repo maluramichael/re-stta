@@ -16,6 +16,16 @@ int register_hook(uint32_t addr, void* fn, const char* name, const char* expect)
     return static_cast<int>(hooks().size());
 }
 
+std::vector<Redirect>& redirects() {
+    static std::vector<Redirect> list;
+    return list;
+}
+
+int register_redirect(uint32_t ref, void* fn, uint32_t old, const char* owner) {
+    redirects().push_back({ref, fn, old, owner});
+    return static_cast<int>(redirects().size());
+}
+
 static int hexval(char c) {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -87,6 +97,22 @@ int install_all(std::string_view disabled) {
         FlushInstructionCache(GetCurrentProcess(), target, 5);
         log("ersetzt 0x%06x %s\n", h.addr, h.name);
         ++ok;
+    }
+    for (const Redirect& r : redirects()) {
+        auto* slot = reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(r.ref));
+        if (listed(disabled, r.owner)) continue;
+        if (*slot != r.old) {
+            log("FEHLER Zeiger 0x%06x (%s): 0x%06x statt 0x%06x, bleibt\n", r.ref, r.owner, *slot, r.old);
+            continue;
+        }
+        DWORD old = 0;
+        if (!VirtualProtect(slot, 4, PAGE_READWRITE, &old)) {
+            log("FEHLER Zeiger 0x%06x (%s): VirtualProtect %lu\n", r.ref, r.owner, GetLastError());
+            continue;
+        }
+        *slot = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(r.fn));
+        VirtualProtect(slot, 4, old, &old);
+        log("umgeleitet Zeiger 0x%06x (0x%06x -> %s)\n", r.ref, r.old, r.owner);
     }
     return ok;
 }

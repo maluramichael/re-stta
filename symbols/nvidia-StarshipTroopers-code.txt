@@ -75,6 +75,7 @@ names_lists_free_403730 0x00403730 f
 table_resolve_4037b0 0x004037b0 f
 file_exists 0x004037f0 f
 ini_read_section 0x00403820 f
+path_append_nonempty_4038f0 0x004038f0 f
 path_append_4038fc 0x004038fc f
 guid_to_string_403970 0x00403970 f
 uuid_from_string_4039d0 0x004039d0 f
@@ -3610,6 +3611,7 @@ crt_sscanf_54d6d9 0x0054d6d9 f
 crt_strstr_54d710 0x0054d710 f
 fn_54d790 0x0054d790 f
 crt_fp_init_54d7a4 0x0054d7a4 f
+crt_noop_54d7bb 0x0054d7bb f
 crt_set_fp_handlers_54d7bc 0x0054d7bc f
 crt_ctime_54d7f4 0x0054d7f4 f
 crt_time 0x0054d80d f
@@ -3722,6 +3724,7 @@ crt_fn_551e0b 0x00551e0b f
 __trandisp1 0x00551ea0 f
 __trandisp2 0x00551f07 f
 crt_fp_drop2_zero_551fa4 0x00551fa4 f
+crt_fp_round_add_551fdd 0x00551fdd f
 crt_fp_nan_add_552007 0x00552007 f
 crt_fp_drop2_indefinite_552046 0x00552046 f
 crt_two_arg_error_handling_552070 0x00552070 f
@@ -3740,12 +3743,15 @@ __fload 0x00552471 f
 crt_fprem_core_552cb6 0x00552cb6 f
 crt_fprem_552ebc 0x00552ebc f
 fn_55323b 0x0055323b f
+crt_except_filter_55334b 0x0055334b f
 crt_lcmapstring_except1_55334f 0x0055334f f
+crt_except_filter_5533ff 0x005533ff f
 crt_lcmapstring_except2_553403 0x00553403 f
 crt_strnlen_55345f 0x0055345f f
 crt_set_temp_buffer_55348a 0x0055348a f
 crt_release_temp_buffer_553517 0x00553517 f
 crt_getstringtype_553554 0x00553554 f
+crt_except_filter_55364d 0x0055364d f
 crt_getstringtype_except_553651 0x00553651 f
 __allmul 0x005536a0 f
 crt_stream_alloc_buffer_5536d4 0x005536d4 f
@@ -3877,7 +3883,9 @@ crt_wenv_to_env_559077 0x00559077 f
 crt_fn_5590e5 0x005590e5 f
 crt_split_exponent_55910e 0x0055910e f
 fn_5591cf 0x005591cf f
+crt_except_filter_559386 0x00559386 f
 crt_comparestring_except1_55938a 0x0055938a f
+crt_except_filter_5593f5 0x005593f5 f
 crt_comparestring_except2_5593f9 0x005593f9 f
 crt_setenv_55944c 0x0055944c f
 crt_fn_5595d3 0x005595d3 f
@@ -3894,6 +3902,8 @@ crt_set_unhandled_filter_55bbd1 0x0055bbd1 f
 crt_restore_unhandled_filter_55bbe2 0x0055bbe2 f
 crt_call_setting_frame_55bbf0 0x0055bbf0 f
 crt_terminate_55bc3c 0x0055bc3c f
+crt_except_filter_55bc79 0x0055bc79 f
+crt_terminate_handler_55bc7d 0x0055bc7d f
 crt_is_code_ptr_55bc92 0x0055bc92 f
 reg_open_key_ex_a 0x0055c000 l
 reg_close_key 0x0055c004 l

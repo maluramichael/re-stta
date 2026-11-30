@@ -257,4 +257,22 @@ Je Funktion geprüft: `verify3.py` (Befehl für Befehl gegen die Exe, alle Sprun
 
 Geprüft im Spiel: Missionslauf mit 3895 von 3896 ersetzten Hooks (Wegmarke bei 95 s, sauberes Ende, keine FEHLER) und Gegenprobe mit den 163 neuen Namen aus (dieselbe Szene). Stand laut `tools/progress.py`: 3896 von 3906 Funktionen, 99,99 % der Byte. Grenze wie bei Welle 23: Die meisten dieser Rückrufe gehören zu Kampagnenmissionen und laufen im Missionslauf nicht; für sie belegen nur Bytevergleich und `check_hooks.py` den Nachbau.
 
-Offen: die zehn Stücke aus Welle 23 (0x4038f0 und neun unter 5 Byte bzw. mit Sprüngen in die Hook-Bytes, Gründe oben).
+Die zehn Stücke aus Welle 23 folgen in Welle 25.
+
+## Welle 25: die letzten zehn Stücke, Zeiger statt JMP (30.11.2026, #3170, #3174)
+
+Damit ist jede Funktion der Exe eigener Code: 3906 von 3906 laut `tools/progress.py`. Die zehn Stücke, die Welle 23 mit Grund ausgelassen hatte, stehen in `crt_w25.cpp`, 0x4038f0 in `text_40.cpp`. Alle Rümpfe sind per dumpbin Byte für Byte gegen die Exe verglichen. Abweichend sind nur die zwei Weitersprünge (0x4038f0 nach `path_append_4038fc`, 0x551fdd nach dem Eingang +2) und der Aufruf von `crt_abort` über den Zeiger.
+
+Neu ist `RE_REDIRECT(zeiger, funktion, alter_wert, owner)` (`src/re/re.h`, `src/re/hook.cpp`): Ein Zeiger in einer Datentabelle wird beim Laden auf den Nachbau umgebogen, aber nur, wenn er noch den Originalwert hat. Er geht per `STTA_RE_OFF` mit dem `RE_HOOK` namens owner aus. Im Log steht dann "umgeleitet Zeiger ...". Das ist für Stücke gedacht, die kein JMP ersetzen kann. Die Fundstellen hat eine Suche über die ganze Exe ergeben (alle 4-Byte-Werte und rel8/rel32-Sprünge auf +0 bis +4, `work/asm24/refs10.py`):
+
+| Stück | Art | Verweise | Lösung |
+|---|---|---|---|
+| 0x4038f0 | 12 Byte, springt mit EDX in 0x4038fc | nur Direktwert | JMP-Hook, naked mit `jmp path_append_4038fc` (naked, liest EDX) |
+| 0x54d7bb | `ret` (1 Byte) | `.data` 0x5ad74c, 0x5ad750 | Fragment-Hook, beide Zeiger umgebogen |
+| 0x55334b, 0x5533ff, 0x55364d, 0x559386, 0x5593f5, 0x55bc79 | `__except`-Filter `push 1 / pop eax / ret` | je ein Filterfeld einer Scope-Tabelle in `.rdata` (0x55cbac, 0x55cbb8, 0x55cbc4, 0x55d03c, 0x55d048, 0x55e950) | Fragment-Hook, Filterfeld umgebogen |
+| 0x551fdd | x87-Hilfe mit zwei Eingängen | `.data` +0: 0x5ad7b0, 0x5ad7b4, 0x5ad7bc; +2: 0x5ad798, 0x5ad7a8, 0x5ad7c8 | JMP-Hook auf +0, alle sechs Zeiger umgebogen (+2 auf `crt_fp_round_add_noswap_551fdf`) |
+| 0x55bc7d | `__except`-Handler von `crt_terminate_55bc3c` | Scope-Tabelle 0x55e954, `jmp short` aus 0x55bc77 auf +3 | JMP-Hook. Der Sprung auf +3 kommt nur aus dem Original von `crt_terminate_55bc3c`, dessen Nachbau eine eigene Kopie ab 0x55bc80 hat |
+
+Der Scan-Treffer auf 0x559386+1 (0x5593a9) liegt mitten in einem PUSH, er ist kein Sprung. Wer `crt_terminate_55bc3c` per `STTA_RE_OFF` ausschaltet, muss `crt_terminate_handler_55bc7d` mit ausschalten.
+
+Geprüft: Build, `re_tests`, `check_hooks.py`, `work/check_retn.py`, Missionslauf mit 3898 JMP-Hooks, acht geprüften Fragmenten und 18 umgeleiteten Zeigern (Wegmarke 95 s, keine FEHLER), Gegenprobe mit den zehn Namen aus (dieselbe Szene). Grenze: Filter und Handler laufen nur bei einer Ausnahme, die x87-Hilfe nur bei einer Gleitkomma-Ausnahme. Für sie belegen Bytevergleich und die Prüfung der Zeiger beim Laden den Nachbau, nicht der Spieltest.

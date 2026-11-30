@@ -24,6 +24,18 @@ struct Hook {
 std::vector<Hook>& hooks();
 int register_hook(uint32_t addr, void* fn, const char* name, const char* expect);
 
+// Zeiger in einer Datentabelle (Scope-Tabelle, Rückruftabelle), der auf Originalcode zeigt, auf den Nachbau umbiegen.
+// Für Stücke, die kein JMP-Hook ersetzen kann (kürzer als 5 Byte, oder die Tabelle zeigt mitten hinein).
+// Nur, wenn der Zeiger noch den Originalwert old hat. owner: Name des RE_HOOK, mit dem er per STTA_RE_OFF ausgeht.
+struct Redirect {
+    uint32_t ref;
+    void* fn;
+    uint32_t old;
+    const char* owner;
+};
+std::vector<Redirect>& redirects();
+int register_redirect(uint32_t ref, void* fn, uint32_t old, const char* owner);
+
 // Hex-Bytes wie "e8 9b 00 00 00" oder "e89b000000" lesen; false bei ungültiger Eingabe.
 bool parse_hex(std::string_view text, std::vector<uint8_t>& out);
 // true, wenn name in der Komma-Liste steht oder die Liste "all" ist.
@@ -63,3 +75,5 @@ inline bool background_mode() {
 #define RE_CAT(a, b) RE_CAT2(a, b)
 #define RE_HOOK(addr, fn, expect) \
     static const int RE_CAT(re_hook_, __LINE__) = ::re::register_hook(addr, reinterpret_cast<void*>(&fn), #fn, expect)
+#define RE_REDIRECT(ref, fn, old, owner) \
+    static const int RE_CAT(re_redirect_, __LINE__) = ::re::register_redirect(ref, reinterpret_cast<void*>(&fn), old, #owner)
