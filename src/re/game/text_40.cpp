@@ -702,8 +702,9 @@ RE_HOOK(0x409850, obj_free_table_409850, "56 8b 74 24 08 8b 46 1c 85 c0");
 namespace {
 auto* const driver_unload = re::orig<int __cdecl(int)>(0x531b50);
 auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
-auto* const input_device_find_by_mask_5337b0 = re::orig<int __cdecl(int, int)>(0x5337b0);
-auto* const field488_set_533530 = re::orig<int __cdecl(int)>(0x533530);
+auto* const input_device_find_by_mask_5337b0 = re::orig<int __cdecl(int)>(0x5337b0);
+// (Gerät, Rückruf nach dem Lesen der Tastatur, Feld +0x488)
+auto* const field488_set_533530 = re::orig<int __cdecl(int, int)>(0x533530);
 auto* const node_reparent_537f10 = re::orig<int __cdecl(int, int)>(0x537f10);
 auto* const list_last_or_dispatch_12a_49ae40 = re::orig<int __cdecl(int)>(0x49ae40);
 auto* const entry_pop_last_49afd0 = re::orig<int __cdecl(int)>(0x49afd0);
@@ -737,9 +738,12 @@ int __cdecl input_dispatch_1014_p4_404210(int a, int b, int c, int d, int e) {
 }
 RE_HOOK(0x404210, input_dispatch_1014_p4_404210, "83 ec 0c 8b 44 24 1c 8b 4c 24 20");
 
+// Rückruf der Tastatur setzen (a == 1: input_swap_keys_2c_15_401a90, sonst keiner). Das Original legt den Rückruf
+// zuerst auf den Stapel, ruft input_device_find_by_mask_5337b0(2), räumt nur dessen Argument ab und übergibt den
+// Rückruf als zweites Argument an field488_set_533530 (Stapel doppelt genutzt).
 // FUNCTION: STTA 0x401ad0
 int __cdecl field488_set_from_flag_401ad0(int a) {
-    return field488_set_533530(input_device_find_by_mask_5337b0(2, a == 1 ? 0x401a90 : 0));
+    return field488_set_533530(input_device_find_by_mask_5337b0(2), a == 1 ? 0x401a90 : 0);
 }
 RE_HOOK(0x401ad0, field488_set_from_flag_401ad0, "83 7c 24 04 01 75 19 68 90 1a 40 00");
 
@@ -2441,7 +2445,7 @@ int float_bits(float f) {
 // +0x32c, Shift hält den Anker); sonst Zeichen aus der Tabelle 0x407010 einfügen (nicht mit Strg). Rückgabe 1.
 // FUNCTION: STTA 0x406ac0
 int __cdecl text_field_keys_406ac0(uint8_t* p, int, int a3) {
-    void* const dev = as_ptr(input_device_find_by_mask_5337b0(2, 0));
+    void* const dev = as_ptr(input_device_find_by_mask_5337b0(2));
     uint8_t* const q = at<uint8_t*>(at<void*>(p, 0x2c), 8);
     int repeat = 0;
     if (table280_bit7_533480(dev, at<uint8_t>(q, 0x320)) == 0) {
