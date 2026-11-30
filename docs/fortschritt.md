@@ -10,7 +10,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | benannt (Code oder Ghidra) | 3405 | 99.01 % | | |
 | CRT laut Function ID | 36 | 1.05 % | 2872 | 0.35 % |
 
-`D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`).
+`D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`). Innerhalb der Original-DLL per `D3D_HOOK` ersetzt: 95 von 575 Funktionen (16.52 %, `src/d3d/game`, `src/d3d/hook.h`).
 
 ## Namen aus dem Code
 
