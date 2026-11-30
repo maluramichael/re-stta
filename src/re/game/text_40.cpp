@@ -476,6 +476,24 @@ int __cdecl terrain_lod_set_403070(int mode) {
 }
 RE_HOOK(0x403070, terrain_lod_set_403070, "83 ec 60 53 55 56 57 8b 7c 24 74");
 
+int __cdecl path_append_4038fc(int, char* dest);
+
+// Vorstufe von path_append_4038fc, nur als Direktwert erreichbar: EDX = erstes Stapelargument (Zeichenkette); leer
+// gibt 0 zurück, sonst weiter in 0x4038fc mit EDX als Registerargument. naked asm 1:1 bis auf den Sprung.
+// FUNCTION: STTA 0x4038f0
+__declspec(naked) int __cdecl path_append_nonempty_4038f0(const char* /*s*/, char* /*dest*/) {
+    __asm {
+        mov edx, dword ptr [esp + 4]
+        cmp byte ptr [edx], 0
+        jne L_tail
+        xor eax, eax
+        ret
+    L_tail:
+        jmp path_append_4038fc
+    }
+}
+RE_HOOK(0x4038f0, path_append_nonempty_4038f0, "8b 54 24 04 80 3a 00");
+
 // Pfad anhängen: erst der String bei 0x5604e8 an das Ziel (zweites Stapelargument), dann der String in EDX,
 // außer er ist genau ".". EDX ist ein Registerargument, das erste Stapelargument bleibt unbenutzt. Rückgabe 1.
 // FUNCTION: STTA 0x4038fc

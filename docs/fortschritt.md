@@ -6,8 +6,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | | Anzahl | Anteil | Byte | Anteil |
 |---|---:|---:|---:|---:|
 | Funktionen gesamt | 3906 | | 1360769 | |
-| nachgebaut (`RE_HOOK`) | 3896 | 99.74 % | 1360669 | 99.99 % |
-| benannt (Code oder Ghidra) | 3896 | 99.74 % | | |
+| nachgebaut (`RE_HOOK`) | 3906 | 100.00 % | 1360769 | 100.00 % |
+| benannt (Code oder Ghidra) | 3906 | 100.00 % | | |
 | CRT laut Function ID | 36 | 0.92 % | 2872 | 0.21 % |
 
 `D3D.dll` (575 Funktionen laut Ghidra): eigene DLL (`src/d3d`), 3 von 74 Exporten nachgebaut (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_GetRequirements`), die übrigen springen über Thunks in die Original-DLL (`D3D_orig.dll`). Innerhalb der Original-DLL per `D3D_HOOK` ersetzt: 507 von 575 Funktionen (88.17 %, `src/d3d/game`, `src/d3d/hook.h`).
@@ -93,6 +93,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x4037b0` | `table_resolve_4037b0` | nachgebaut | 58 | `src/re/game/text_40.cpp` |
 | `0x4037f0` | `file_exists` | nachgebaut | 40 | `src/re/game/files.cpp` |
 | `0x403820` | `ini_read_section` | nachgebaut | 194 | `src/re/game/ini.cpp` |
+| `0x4038f0` | `path_append_nonempty_4038f0` | nachgebaut | 12 | `src/re/game/text_40.cpp` |
 | `0x4038fc` | `path_append_4038fc` | nachgebaut | 111 | `src/re/game/text_40.cpp` |
 | `0x403970` | `guid_to_string_403970` | nachgebaut | 84 | `src/re/game/text_40.cpp` |
 | `0x4039d0` | `uuid_from_string_4039d0` | nachgebaut | 46 | `src/re/game/text_40.cpp` |
@@ -3628,6 +3629,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x54d710` | `crt_strstr_54d710` | nachgebaut | 133 | `src/re/game/crt_54.cpp` |
 | `0x54d790` | `fn_54d790` | nachgebaut | 20 | `src/re/game/crt_54.cpp` |
 | `0x54d7a4` | `crt_fp_init_54d7a4` | nachgebaut | 23 | `src/re/game/crt_rest_0.cpp` |
+| `0x54d7bb` | `crt_noop_54d7bb` | nachgebaut | 1 | `src/re/game/crt_w25.cpp` |
 | `0x54d7bc` | `crt_set_fp_handlers_54d7bc` | nachgebaut | 56 | `src/re/game/crt_rest_0.cpp` |
 | `0x54d7f4` | `crt_ctime_54d7f4` | nachgebaut | 25 | `src/re/game/crt_54.cpp` |
 | `0x54d80d` | `crt_time` | nachgebaut | 220 | `src/re/game/crt_54.cpp` |
@@ -3740,6 +3742,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x551ea0` | `__trandisp1` | nachgebaut | 103 | `src/re/game/crt_55a.cpp` |
 | `0x551f07` | `__trandisp2` | nachgebaut | 140 | `src/re/game/crt_55a.cpp` |
 | `0x551fa4` | `crt_fp_drop2_zero_551fa4` | nachgebaut | 7 | `src/re/game/crt_w23.cpp` |
+| `0x551fdd` | `crt_fp_round_add_551fdd` | nachgebaut | 42 | `src/re/game/crt_w25.cpp` |
 | `0x552007` | `crt_fp_nan_add_552007` | nachgebaut | 63 | `src/re/game/crt_w23.cpp` |
 | `0x552046` | `crt_fp_drop2_indefinite_552046` | nachgebaut | 29 | `src/re/game/crt_w23.cpp` |
 | `0x552070` | `crt_two_arg_error_handling_552070` | nachgebaut | 23 | `src/re/game/crt_55a.cpp` |
@@ -3758,12 +3761,15 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x552cb6` | `crt_fprem_core_552cb6` | nachgebaut | 518 | `src/re/game/crt_55a.cpp` |
 | `0x552ebc` | `crt_fprem_552ebc` | nachgebaut | 178 | `src/re/game/crt_55a.cpp` |
 | `0x55323b` | `fn_55323b` | nachgebaut | 272 | `src/re/game/crt_rest_1.cpp` |
+| `0x55334b` | `crt_except_filter_55334b` | nachgebaut | 4 | `src/re/game/crt_w25.cpp` |
 | `0x55334f` | `crt_lcmapstring_except1_55334f` | nachgebaut | 176 | `src/re/game/crt_w23.cpp` |
+| `0x5533ff` | `crt_except_filter_5533ff` | nachgebaut | 4 | `src/re/game/crt_w25.cpp` |
 | `0x553403` | `crt_lcmapstring_except2_553403` | nachgebaut | 92 | `src/re/game/crt_w23.cpp` |
 | `0x55345f` | `crt_strnlen_55345f` | nachgebaut | 43 | `src/re/game/crt_55a.cpp` |
 | `0x55348a` | `crt_set_temp_buffer_55348a` | nachgebaut | 141 | `src/re/game/crt_55a_w151.cpp` |
 | `0x553517` | `crt_release_temp_buffer_553517` | nachgebaut | 61 | `src/re/game/crt_55a_w151.cpp` |
 | `0x553554` | `crt_getstringtype_553554` | nachgebaut | 249 | `src/re/game/crt_rest_1.cpp` |
+| `0x55364d` | `crt_except_filter_55364d` | nachgebaut | 4 | `src/re/game/crt_w25.cpp` |
 | `0x553651` | `crt_getstringtype_except_553651` | nachgebaut | 76 | `src/re/game/crt_w23.cpp` |
 | `0x5536a0` | `__allmul` | nachgebaut | 52 | `src/re/game/crt_55a.cpp` |
 | `0x5536d4` | `crt_stream_alloc_buffer_5536d4` | nachgebaut | 68 | `src/re/game/crt_55a.cpp` |
@@ -3895,7 +3901,9 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x5590e5` | `crt_fn_5590e5` | nachgebaut | 41 | `src/re/game/crt_55c.cpp` |
 | `0x55910e` | `crt_split_exponent_55910e` | nachgebaut | 193 | `src/re/game/crt_55c_w151.cpp` |
 | `0x5591cf` | `fn_5591cf` | nachgebaut | 439 | `src/re/game/crt_rest_4.cpp` |
+| `0x559386` | `crt_except_filter_559386` | nachgebaut | 4 | `src/re/game/crt_w25.cpp` |
 | `0x55938a` | `crt_comparestring_except1_55938a` | nachgebaut | 107 | `src/re/game/crt_w23.cpp` |
+| `0x5593f5` | `crt_except_filter_5593f5` | nachgebaut | 4 | `src/re/game/crt_w25.cpp` |
 | `0x5593f9` | `crt_comparestring_except2_5593f9` | nachgebaut | 83 | `src/re/game/crt_w23.cpp` |
 | `0x55944c` | `crt_setenv_55944c` | nachgebaut | 391 | `src/re/game/crt_55c_w151.cpp` |
 | `0x5595d3` | `crt_fn_5595d3` | nachgebaut | 88 | `src/re/game/crt_55c.cpp` |
@@ -3912,6 +3920,8 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x55bbe2` | `crt_restore_unhandled_filter_55bbe2` | nachgebaut | 13 | `src/re/game/crt_w23.cpp` |
 | `0x55bbf0` | `crt_call_setting_frame_55bbf0` | nachgebaut | 76 | `src/re/game/crt_rest_4.cpp` |
 | `0x55bc3c` | `crt_terminate_55bc3c` | nachgebaut | 61 | `src/re/game/crt_rest_4.cpp` |
+| `0x55bc79` | `crt_except_filter_55bc79` | nachgebaut | 4 | `src/re/game/crt_w25.cpp` |
+| `0x55bc7d` | `crt_terminate_handler_55bc7d` | nachgebaut | 21 | `src/re/game/crt_w25.cpp` |
 | `0x55bc92` | `crt_is_code_ptr_55bc92` | nachgebaut | 24 | `src/re/game/crt_w23.cpp` |
 | `0x55c000` | `reg_open_key_ex_a` | global | - | `src/re/game/text_53.cpp` |
 | `0x55c004` | `reg_close_key` | global | - | `src/re/game/text_53.cpp` |
