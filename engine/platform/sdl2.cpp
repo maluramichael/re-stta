@@ -1,4 +1,5 @@
-// SDL2-Backend für Linux und macOS: Fenster, OpenGL-2.1-Kontext, Eingabe-Ereignisse, Vollbild, Ton, Einstieg main.
+// SDL2-Backend für Linux und macOS: Fenster, OpenGL-2.1-Kontext, Eingabe-Ereignisse, Rohbewegung, Cursormodus,
+// Vollbild, Bildschirmmodi, Ton, Einstieg main.
 // Wird nur außerhalb von Windows gebaut (engine/CMakeLists.txt). Zeit und Dateien kommen aus posix.cpp.
 #include "platform/platform.h"
 
@@ -8,7 +9,9 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
+#include <algorithm>
 #include <deque>
+#include <tuple>
 
 namespace restta::platform {
 namespace {
@@ -118,6 +121,17 @@ uint32_t next_utf8(const char*& p) {
 
 bool g_sdl_video = false;
 
+// Videoteil von SDL einmal starten (Fenster und Modusliste brauchen ihn).
+bool init_video() {
+    if (g_sdl_video) return true;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
+        log::error("SDL_Init(VIDEO): %s", SDL_GetError());
+        return false;
+    }
+    g_sdl_video = true;
+    return true;
+}
+
 }  // namespace
 
 struct Window::Impl {
@@ -128,10 +142,31 @@ struct Window::Impl {
     std::deque<Event> events;
     InputState input;
     WindowConfig config;
+    CursorMode cursor_mode = CursorMode::Normal;
+    bool grab = false;  // Ersatz für Captured ohne relative Maus: SDL_SetWindowGrab gesetzt
 
     void push(const Event& e) {
         apply_event(input, e);
         events.push_back(e);
+    }
+
+    // Cursormodus auf SDL abbilden. Captured: relative Maus (Zeiger versteckt und im Fenster gehalten, xrel/yrel
+    // laufen am Rand weiter). Fokuswechsel behandelt SDL selbst: ohne Fokus gibt es die Maus frei, mit Fokus nimmt
+    // es sie wieder (laut SDL-Doku, hier nicht ausprobiert).
+    void apply_cursor_mode() {
+        if (!window) return;
+        const bool captured = cursor_mode == CursorMode::Captured;
+        if (SDL_SetRelativeMouseMode(captured ? SDL_TRUE : SDL_FALSE) != 0 && captured) {
+            // Manche Systeme können keine relative Maus: dann Zeiger nur festhalten; xrel/yrel enden dort am Rand.
+            log::warn("Captured: SDL_SetRelativeMouseMode: %s, Ersatz SDL_SetWindowGrab", SDL_GetError());
+            SDL_SetWindowGrab(window, SDL_TRUE);
+            grab = true;
+        } else if (grab && !captured) {
+            SDL_SetWindowGrab(window, SDL_FALSE);
+            grab = false;
+        }
+        // Hidden: SDL_ShowCursor gilt für alle Fenster des Programms, sichtbar bleibt der Zeiger außerhalb.
+        SDL_ShowCursor(cursor_mode == CursorMode::Normal ? SDL_ENABLE : SDL_DISABLE);
     }
 };
 
@@ -141,15 +176,11 @@ Window::~Window() { close(); }
 bool Window::open(const WindowConfig& config) {
     close();
     Impl& w = *impl_;
+    const CursorMode mode = w.cursor_mode;  // ein vor open gesetzter Modus gilt weiter
     w = Impl{};
     w.config = config;
-    if (!g_sdl_video) {
-        if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
-            log::error("SDL_Init(VIDEO): %s", SDL_GetError());
-            return false;
-        }
-        g_sdl_video = true;
-    }
+    w.cursor_mode = mode;
+    if (!init_video()) return false;
     // OpenGL 2.1 (Kompatibilität); macOS liefert ohne Core-Profil genau den Legacy-Kontext 2.1.
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
@@ -173,11 +204,20 @@ bool Window::open(const WindowConfig& config) {
     w.fullscreen = config.fullscreen;
     if (config.activate) SDL_RaiseWindow(w.window);
     SDL_StartTextInput();
+    // Rohbewegung braucht unter SDL keine Anmeldung: jedes SDL_MOUSEMOTION trägt xrel/yrel.
+    log::info("Rohbewegung: bereit, SDL_MOUSEMOTION xrel/yrel");
+    w.apply_cursor_mode();
     return true;
 }
 
 void Window::close() {
     Impl& w = *impl_;
+    if (w.window && w.cursor_mode != CursorMode::Normal) {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        if (w.grab) SDL_SetWindowGrab(w.window, SDL_FALSE);
+        SDL_ShowCursor(SDL_ENABLE);
+    }
+    w.grab = false;
     if (w.context) SDL_GL_DeleteContext(w.context);
     if (w.window) SDL_DestroyWindow(w.window);
     w.context = nullptr;
@@ -221,6 +261,15 @@ bool Window::pump() {
             e.x = ev.motion.x;
             e.y = ev.motion.y;
             w.push(e);
+            // Rohbewegung: in Captured (relative Maus) ungebremst auch am Rand; sonst die Bewegung des Zeigers in
+            // Pixeln, die am Bildrand stehen bleibt (Unterschied zu Win32 mit Raw Input, siehe Bericht w2-plattform).
+            if (ev.motion.xrel || ev.motion.yrel) {
+                Event d;
+                d.type = EventType::MouseDelta;
+                d.dx = ev.motion.xrel;
+                d.dy = ev.motion.yrel;
+                w.push(d);
+            }
             break;
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
@@ -291,6 +340,44 @@ GlInfo Window::gl_info() const {
         return std::string(s ? s : "");
     };
     return {str(GL_VENDOR), str(GL_RENDERER), str(GL_VERSION)};
+}
+
+void Window::set_cursor_mode(CursorMode mode) {
+    Impl& w = *impl_;
+    if (mode == w.cursor_mode) return;
+    w.cursor_mode = mode;
+    w.apply_cursor_mode();
+}
+
+CursorMode Window::cursor_mode() const { return impl_->cursor_mode; }
+
+// Modi des ersten Bildschirms (Index 0) über SDL_GetNumDisplayModes/SDL_GetDisplayMode, ohne doppelte, sortiert
+// nach Breite, Höhe, Farbtiefe, Hz (platform.h). Farbtiefe: Formate mit 4 Byte je Pixel zählen als 32 Bit wie unter
+// Windows (SDL meldet für XRGB8888 nur 24 belegte Bits).
+std::vector<DisplayMode> display_modes() {
+    std::vector<DisplayMode> out;
+    if (!init_video()) return out;
+    const int n = SDL_GetNumDisplayModes(0);
+    if (n < 0) {
+        log::warn("SDL_GetNumDisplayModes: %s", SDL_GetError());
+        return out;
+    }
+    for (int i = 0; i < n; ++i) {
+        SDL_DisplayMode sm = {};
+        if (SDL_GetDisplayMode(0, i, &sm) != 0) continue;
+        DisplayMode m;
+        m.width = sm.w;
+        m.height = sm.h;
+        m.bits = SDL_BYTESPERPIXEL(sm.format) == 4 ? 32 : static_cast<int>(SDL_BITSPERPIXEL(sm.format));
+        m.hz = sm.refresh_rate > 0 ? sm.refresh_rate : 0;
+        out.push_back(m);
+    }
+    auto key = [](const DisplayMode& m) { return std::make_tuple(m.width, m.height, m.bits, m.hz); };
+    std::sort(out.begin(), out.end(), [&](const DisplayMode& a, const DisplayMode& b) { return key(a) < key(b); });
+    out.erase(std::unique(out.begin(), out.end(),
+                          [&](const DisplayMode& a, const DisplayMode& b) { return key(a) == key(b); }),
+              out.end());
+    return out;
 }
 
 void* gl_proc(const char* name) { return SDL_GL_GetProcAddress(name); }
