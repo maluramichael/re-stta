@@ -32,7 +32,6 @@ auto* const log_create = re::orig<int __cdecl()>(0x532000);
 auto* const options_read = re::orig<void __cdecl(void* options)>(0x402f90);        // liest "Options" aus der Registry
 auto* const sub_402fe0 = re::orig<void __cdecl(void* options)>(0x402fe0);
 auto* const cd_check = re::orig<int __cdecl()>(0x4012b0);                         // Laufwerk "Troopers" vorhanden?
-auto* const cd_missing_message = re::orig<void __cdecl()>(0x4013c0);              // "Please insert ... CD"
 auto* const install_option_cdsound = re::orig<void __cdecl()>(0x4011d0);
 auto* const install_option_cdmusic = re::orig<void __cdecl()>(0x401240);
 auto* const install_option_cdvideo = re::orig<void __cdecl()>(0x401160);
@@ -135,10 +134,10 @@ int __stdcall game_winmain(HINSTANCE instance, HINSTANCE, LPSTR cmdline, int) {
     if (std::strstr(cmdline, "nomovies")) g_no_movies = 1;
     if (std::strstr(cmdline, "debuglog")) g_log_enabled = 1;
 
-    if (!cd_check() && !g_cd_check_skip) {
-        cd_missing_message();
-        return 0;
-    }
+    // ABWEICHUNG (#3247): Ohne CD bricht das Original hier mit cd_missing_message ab. Der Nachbau startet immer:
+    // Liegt die CD "Troopers" ein, gelten die Install-Optionen (Daten von CD) wie im Original, sonst schaltet
+    // g_cd_check_skip sie ab und alles kommt aus dem Spielordner (auch CDTexture in 0x4010f0).
+    if (!cd_check()) g_cd_check_skip = 1;
     install_option_cdsound();
     install_option_cdmusic();
     install_option_cdvideo();

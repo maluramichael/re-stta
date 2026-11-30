@@ -21,7 +21,7 @@ Nachgebaut in `src/re/game/winmain.cpp`, `workdir.cpp`, `init.cpp` (engine_init,
       | `debuglog` | `g_log_enabled` `0x5bc1bc` = 1; erst ab hier schreibt `bt_log`, die Zeilen davor gehen verloren |
       | `cbugeye` | nach `game_init`: `0x52b970(4, 1)` (setzt Feld `+4` eines Eintrags aus `0x52b940(4)`, Bedeutung offen) |
 
-   4. CD-Prüfung `cd_check` `0x4012b0`; schlägt sie fehl und ist `0x5b1770` = 0: `cd_missing_message` `0x4013c0`, Ende.
+   4. CD-Prüfung `cd_check` `0x4012b0`; schlägt sie fehl und ist `0x5b1770` = 0: `cd_missing_message` `0x4013c0`, Ende. Im Nachbau seit #3247 ohne Abbruch: ohne CD setzt `game_winmain` `0x5b1770` = 1, die Install-Optionen bleiben dann aus.
    5. Install-Optionen aus der Registry: `CDSound` `0x4011d0`, `CDMusic` `0x401240`, `CDVideo` `0x401160`.
    6. `engine_init(hInstance)` `0x533910`: `CoInitialize`, Systeme `System`, `FSyncs`, `PDisplays`, `DORender`, `DObject system`, Speicherpools (`0x532870`), Arbeitsverzeichnis.
    7. Pfade `EXPORT/Pows/tset.dat`, `qtset.dat`, `materials.dat` an `0x534020`, `0x534060`, `0x5340a0`.
@@ -69,7 +69,8 @@ Prüfung 28.11.2026: Start mit `debuglog`, Hauptmenü, `WM_CLOSE` (`tools/run.ps
 - `cd_missing_message` `0x4013c0`: MessageBox "Please insert Starship Troopers CD and retry" / "Failed to find Starship Troopers CD".
 - `install_option_read(name)` `0x401030`: DWORD aus `HKLM\software\BTS\InstallOptions` (Schlüssel wird mit `RegCreateKeyExA` angelegt, Zugriff `0x2001f`), Ergebnis `!= 0`.
 - `install_option_cdvideo` `0x401160`, `..._cdsound` `0x4011d0`, `..._cdmusic` `0x401240`: Ist die Option gesetzt und `g_cd_check_skip` 0, Merker setzen (`0x5b177c`, `0x5b1774`, `0x5b1778`); ist der Merker gesetzt, `_makepath(pfad, g_cd_root, "\\")` an `0x52d0b0` (Video), `0x4f4130` (Ton), `0x4f4150` (Musik).
-- Nicht geprüft: der Pfad ohne CD. Auf beast hängt ein zweites Abbild mit Label "Troopers" einer anderen Session (`F:`), der Gegentest fand darum immer eine CD.
+- Nachbau ohne CD-Zwang (#3247, `src/re/game/winmain.cpp`, `ABWEICHUNG`): Findet `cd_check` keine CD, setzt `game_winmain` `g_cd_check_skip` `0x5b1770` = 1 statt `cd_missing_message` zu zeigen. Damit bleiben `CDSound`, `CDMusic`, `CDVideo` und `CDTexture` (`0x4010f0`) aus, alle Daten kommen aus dem Spielordner. Mit CD verhält sich das Spiel wie das Original. Geprüft am 30.11. auf beast mit ausgehängter ISO: Hauptmenü nach 12 s im Hook- und im Image-Betrieb (`w27-nocd-12s.png`, `w27-nocd-image-12s.png`); mit ISO Gegenprobe `-Off all` wie bisher. Grenze: Eine Minimalinstallation, deren Daten nur auf der CD liegen, startet ohne CD jetzt bis zum ersten fehlenden Dateizugriff statt mit der CD-Meldung.
+- `cd_missing_message` `0x4013c0` ruft der Nachbau nicht mehr, sie bleibt nachgebaut für die Gegenprobe.
 
 ## Optionen (nachgebaut, `src/re/game/options.cpp`)
 
