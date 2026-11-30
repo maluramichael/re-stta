@@ -847,3 +847,448 @@ int __cdecl colour_net_learn_100080e0() {
     return samplepixels;
 }
 D3D_HOOK(0x100080e0, colour_net_learn_100080e0, "83 ec 24 53 55 56");
+
+// Nachbauten aus dem Paket d3_2 (Texturcache, Feature-Typen und deren Flush).
+extern "C" const GUID SPPD_GUID;  // d3d.cpp, gleiche 16 Byte wie das Original an 0x10026ee0
+
+namespace {
+
+// Namen wie in d3d_00.cpp bzw. d3d_10.cpp.
+uint32_t* g_render_state() { return &d3d::global<uint32_t>(0x100baa80); }
+uint32_t& g_1003724c() { return d3d::global<uint32_t>(0x1003724c); }
+auto set_field8_10015e30() { return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10015e30); }
+auto list_insert_sorted_10015f20() { return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015f20); }
+
+// Noch nicht nachgebaute Originalfunktionen (Signatur aus PUSH und ADD ESP der Aufrufer).
+auto fn_10009b00() { return d3d::orig<int __cdecl(uint8_t*, int)>(0x10009b00); }
+auto fn_10008600() { return d3d::orig<uint8_t* __cdecl(void*, const char*)>(0x10008600); }
+auto fn_10008c20() { return d3d::orig<int __cdecl()>(0x10008c20); }
+auto fn_10008920() { return d3d::orig<int __cdecl(void*, const char*, uint8_t*)>(0x10008920); }
+auto fn_1000eb00() { return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00); }
+auto texture_slot_load_10010f40() { return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10010f40); }
+auto texture_slot_unload_10010e80() { return d3d::orig<int __cdecl(uint8_t*, uint32_t, int)>(0x10010e80); }
+auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }  // Debugausgabe (printf-Format)
+// CRT der Original-DLL (Bedeutung aus dem Gebrauch, nicht belegt): strncpy, _splitpath, _makepath, _strlwr, strstr,
+// strncmp, sscanf.
+auto fn_10017cc6() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6); }
+auto fn_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
+auto fn_10017aee() {
+    return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee);
+}
+auto fn_10022ad0() { return d3d::orig<char* __cdecl(char*)>(0x10022ad0); }
+auto fn_10017970() { return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970); }
+auto _strncmp() { return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10017930); }
+auto fn_100178f2() { return d3d::orig<int __cdecl(const char*, const char*, ...)>(0x100178f2); }
+
+uint32_t& g_10039f9c() { return d3d::global<uint32_t>(0x10039f9c); }
+void*& g_10039fa0() { return d3d::global<void*>(0x10039fa0); }
+
+// Zeichenkette der Original-DLL an va.
+const char* str_at(uint32_t va) { return &d3d::global<const char>(va); }
+
+// Rückrufe eines Feature-Typs (cdecl, die Aufrufer räumen den Stapel mit dem nächsten ADD ESP).
+using FeatureCb1 = void(__cdecl*)(uint8_t*);
+using FeatureCb2 = void(__cdecl*)(uint8_t*, uint32_t);
+
+}  // namespace
+
+// Beschreibung des aktuellen Geräts für den Texturcache: aus s = [[dev+0x74]+8] (mit s+0x384 != 0) über 0x1000eb00
+// zwei Blöcke; Kopf 0x28 Byte (16 Byte aus [s+0x384]+4, SPPD_GUID an +0x10, +0x20 = 2, +0x24 = Puffer 0x40 Byte mit
+// beiden 32-Byte-Blöcken), Heap [s+0x10c]. 0 bei Fehler.
+// FUNCTION: D3D 0x10008300
+uint8_t* __cdecl texture_cache_desc_create_10008300(void* dev) {
+    if (!dev) return nullptr;
+    uint8_t* a = at<uint8_t*>(dev, 0x74);
+    if (!a) return nullptr;
+    uint8_t* s = at<uint8_t*>(a, 8);
+    if (!s) return nullptr;
+    if (at<uint32_t>(s, 0x384) == 0) return nullptr;
+    uint8_t* blk_hi = nullptr;                     // Stapelplatz [ESP+0xc]
+    uint8_t* blk_lo = static_cast<uint8_t*>(dev);  // Parameterplatz, von 0x1000eb00 überschrieben
+    if (fn_1000eb00()(at<uint32_t>(s, 0x3a0), at<uint32_t>(s, 0x1b0), &blk_hi, &blk_lo) != 1) return nullptr;
+    uint8_t* d = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x28)));
+    if (!d) return nullptr;
+    uint8_t* buf = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x40)));
+    at<uint8_t*>(d, 0x24) = buf;
+    if (!buf) {
+        heap_free_10016620()(u32(d));
+        return nullptr;
+    }
+    std::memcpy(d + 0x10, &SPPD_GUID, 16);
+    std::memcpy(d, at<uint8_t*>(s, 0x384) + 4, 16);
+    std::memcpy(buf, blk_lo + 4, 0x20);
+    std::memcpy(at<uint8_t*>(d, 0x24) + 0x20, blk_hi + 4, 0x20);
+    at<uint32_t>(d, 0x20) = 2;
+    return d;
+}
+D3D_HOOK(0x10008300, texture_cache_desc_create_10008300, "51 8b 44 24 08 53 56 57");
+
+// Sucht in text (len Positionen) eine Stelle, an der key steht und sscanf " %s = %s " zwei Felder liest, und wandelt
+// den Wert als Hexbytes, je Byte erst das untere, dann das obere Halbbyte (Gegenstück zu 0x100085a0). Ist *size
+// kleiner als len(wert)/2 oder steht ein Nicht-Hexzeichen darin: 0 (Bytes bis dahin schon geschrieben). Sonst
+// *size = len(wert)/2 und 1. Ghidra führt sie als stdcall ohne Parameter, das Original endet mit RET ohne Operand.
+// FUNCTION: D3D 0x10008460
+int __cdecl text_read_hex_value_10008460(const char* text, uint32_t len, const char* key, uint8_t* out,
+                                         uint32_t* size) {
+    char value[0x800];
+    char name[0x800];
+    if (len == 0) return 0;
+    uint32_t i = 0;
+    for (;;) {
+        if (_strncmp()(text, key, static_cast<uint32_t>(std::strlen(key))) == 0 &&
+            fn_100178f2()(text, str_at(0x1002836c), name, value) == 2) {
+            break;
+        }
+        ++i;
+        ++text;
+        if (i >= len) return 0;
+    }
+    uint32_t vlen = static_cast<uint32_t>(std::strlen(value));
+    uint32_t half = vlen >> 1;
+    if (*size < half) return 0;
+    uint32_t phase = 0;
+    uint8_t acc = 0;
+    for (uint32_t k = 0; k < vlen; ++k) {
+        if (phase == 0) acc = 0;
+        uint8_t c = static_cast<uint8_t>(value[k]);
+        uint8_t digit;
+        if (c >= 0x61 && c <= 0x66) {
+            digit = static_cast<uint8_t>(c - 0x57);
+        } else if (c >= 0x41 && c <= 0x46) {
+            digit = static_cast<uint8_t>(c - 0x37);
+        } else if (c >= 0x30 && c <= 0x39) {
+            digit = static_cast<uint8_t>(c - 0x30);
+        } else {
+            return 0;
+        }
+        uint8_t mul = phase ? 16 : 1;
+        acc = static_cast<uint8_t>(acc + mul * digit);
+        phase ^= 1;
+        if (phase == 0) *out++ = acc;
+    }
+    *size = half;
+    return 1;
+}
+D3D_HOOK(0x10008460, text_read_hex_value_10008460, "b8 04 10 00 00 e8 76 f1 00 00");
+
+// 1, wenn die Cachedatei zu path (Verzeichnis + "tcache", gleicher Name, Endung "txf") existiert und ihr
+// Schreibzeitpunkt nicht vor *time liegt (CompareFileTime >= 0), sonst 0.
+// FUNCTION: D3D 0x10008b20
+int __cdecl texture_cache_file_current_10008b20(const char* path, const FILETIME* time) {
+    char drive[4];
+    char dir[256];
+    char fname[256];
+    char ext[256];
+    char full[264];
+    char out[260];
+    int result = 0;
+    fn_10017cc6()(full, path, 0x104);
+    fn_10017b7f()(full, drive, dir, fname, ext);
+    const char* sub = str_at(0x10028404);  // strcat wie im Original inline (REPNE SCASB, REP MOVSD/MOVSB)
+    std::memcpy(dir + std::strlen(dir), sub, std::strlen(sub) + 1);
+    fn_10017aee()(out, drive, dir, fname, str_at(0x10028400));
+    HANDLE h = CreateFileA(out, 0x80000000, 1, nullptr, 3, 0x80, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        BY_HANDLE_FILE_INFORMATION info;
+        GetFileInformationByHandle(h, &info);
+        if (CompareFileTime(&info.ftLastWriteTime, time) >= 0) result = 1;
+        CloseHandle(h);
+    }
+    return result;
+}
+D3D_HOOK(0x10008b20, texture_cache_file_current_10008b20, "8b 44 24 04 81 ec 44 05 00 00");
+
+// Texturen vorab in den Cache im Verzeichnis dir laden: Gerätebeschreibung (0x10008300) mit der gespeicherten
+// (0x10008600) vergleichen; passen sie nicht oder hat 0x10008600 das Flag 0x10039f9c zurückgesetzt, im Verzeichnis
+// tstamp.txt löschen, 0x10008c20 (Ergebnis = Rückgabe) und tstamp.txt neu schreiben (0x10008920). Sonst 0.
+// FUNCTION: D3D 0x10008e80
+int __cdecl precache_textures_10008e80(void* dev, const char* dir) {
+    int result = 0;
+    uint8_t* desc = texture_cache_desc_create_10008300(dev);
+    if (!desc) return 0;
+    g_10039f9c() = 1;
+    uint8_t* saved = fn_10008600()(dev, dir);
+    bool rebuild;
+    if (!saved || !descriptions_match_10008da0(saved, desc)) {
+        g_10039f9c() = 0;
+        rebuild = true;
+    } else {
+        rebuild = g_10039f9c() == 0;
+    }
+    if (rebuild) {
+        g_10039fa0() = dev;
+        char cwd[0x104];
+        GetCurrentDirectoryA(0x104, cwd);
+        SetCurrentDirectoryA(dir);
+        if (delete_file_if_exists_10008af0(str_at(0x100283ac)) == 1) {
+            result = fn_10008c20()();
+            fn_10008920()(dev, str_at(0x100283ac), desc);
+        }
+        SetCurrentDirectoryA(cwd);
+    }
+    if (saved) object_free_with_buffer2c_100088f0(u32(dev), saved);
+    buffer24_free_10008430(desc);
+    return result;
+}
+D3D_HOOK(0x10008e80, precache_textures_10008e80, "81 ec 08 01 00 00 55 56");
+
+// Aufruf aus SPPD_PreCacheTextures, reicht an 0x10008e80 weiter.
+// FUNCTION: D3D 0x10008f70
+int __cdecl precache_textures_call_10008f70(void* dev, const char* dir) { return precache_textures_10008e80(dev, dir); }
+D3D_HOOK(0x10008f70, precache_textures_call_10008f70, "8b 44 24 08 8b 4c 24 04");
+
+// Zählt im aktuellen Verzeichnis und rekursiv in Unterverzeichnissen (außer "." und "..") die Dateien, deren Name
+// nach 0x10022ad0 (vermutlich _strlwr) ".ppm" enthält. Das Original schließt den Suchhandle nicht.
+// FUNCTION: D3D 0x10008f90
+int __cdecl count_ppm_files_recursive_10008f90() {
+    WIN32_FIND_DATAA fd;
+    int count = 0;
+    HANDLE h = FindFirstFileA(str_at(0x1002841c), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        fn_10022ad0()(fd.cFileName);
+        if (fd.dwFileAttributes & 0x10) {
+            if (std::strcmp(fd.cFileName, str_at(0x10028418)) != 0 &&
+                std::strcmp(fd.cFileName, str_at(0x10028414)) != 0) {
+                SetCurrentDirectoryA(fd.cFileName);
+                count += count_ppm_files_recursive_10008f90();
+                SetCurrentDirectoryA(str_at(0x10028418));
+            }
+        } else if (fn_10017970()(fd.cFileName, str_at(0x1002840c))) {
+            ++count;
+        }
+    } while (FindNextFileA(h, &fd));
+    return count;
+}
+D3D_HOOK(0x10008f90, count_ppm_files_recursive_10008f90, "81 ec 40 01 00 00 8d 44 24 00");
+
+// Aufruf aus SPPD_PreCacheCount: 0x10039fa0 = dev, Anzahl der .ppm-Dateien unter dir (0x10008f90).
+// FUNCTION: D3D 0x100090a0
+int __cdecl precache_count_100090a0(void* dev, const char* dir) {
+    g_10039fa0() = dev;
+    char cwd[0x104];
+    GetCurrentDirectoryA(0x104, cwd);
+    SetCurrentDirectoryA(dir);
+    int n = count_ppm_files_recursive_10008f90();
+    SetCurrentDirectoryA(cwd);
+    return n;
+}
+D3D_HOOK(0x100090a0, precache_count_100090a0, "8b 44 24 04 81 ec 04 01 00 00");
+
+// Rückruf +0x20 eines Feature-Typs mit Flag 0x1000000 (gesetzt in 0x10009870): Typ t = [node+0x14]; mit t+0xc den
+// Rückruf t+0x18 und 0x10009b00(node, 0), sonst 0x10009a60(node, 0). Der zweite Parameter (alter Batch, so ruft
+// 0x10009950) bleibt unbenutzt. EAX beim RET: Ergebnis des letzten Aufrufs.
+// FUNCTION: D3D 0x10009360
+int __cdecl feature_node_release_10009360(uint8_t* node, uint32_t /*batch*/) {
+    uint8_t* t = at<uint8_t*>(node, 0x14);
+    if (at<uint32_t>(t, 0xc) != 0) {
+        at<FeatureCb1>(t, 0x18)(t);
+        return fn_10009b00()(node, 0);
+    }
+    return vertex_batch_detach_10009a60(node, 0);
+}
+D3D_HOOK(0x10009360, feature_node_release_10009360, "56 8b 74 24 08 8b 46 14");
+
+// Aufruf aus SPPD_Create: Feature-Typ (0x48 Byte, Heap [dev+0x114]) mit count Fächern zu 0x20 Byte anlegen,
+// +8 = key (0x10015e30), +0x10 = flags, +0x30 = count, Listen +0x34/+0x40, sortiert in die Liste dev+0x118,
+// Fächer (0x10009180), +0x3c = dev, +0xc = 1, Rückrufe +0x14..+0x28 = SPPD_RenderFeatureNode (leer), +0x18 =
+// 0x100093a0, bei flags & 0x1000000 +0x20 = 0x10009360. Codeadressen der Original-DLL (mit Ladeverschiebung).
+// FUNCTION: D3D 0x10009870
+uint8_t* __cdecl feature_create_10009870(uint8_t* dev, uint32_t key, uint32_t flags, uint32_t count) {
+    uint8_t* f = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(dev, 0x114), 0x48)));
+    if (!f) return nullptr;
+    uint32_t buckets = heap_alloc_10016510()(at<uint32_t>(dev, 0x114), count << 5);
+    at<uint32_t>(f, 0x2c) = buckets;
+    if (!buckets) {
+        heap_free_10016620()(u32(f));
+        return nullptr;
+    }
+    set_field8_10015e30()(f, key);
+    at<uint32_t>(f, 0x10) = flags;
+    at<uint32_t>(f, 0x30) = count;
+    list_init_10015e50()(&at<uint32_t>(f, 0x34));
+    list_init_10015e50()(&at<uint32_t>(f, 0x40));
+    list_insert_sorted_10015f20()(&at<uint32_t>(dev, 0x118), reinterpret_cast<uint32_t*>(f));
+    buckets_init_10009180(u32(dev), f);
+    const uint32_t empty_cb = u32(d3d::orig<void __cdecl()>(0x10009390));
+    at<uint8_t*>(f, 0x3c) = dev;
+    at<uint32_t>(f, 0xc) = 1;
+    at<uint32_t>(f, 0x14) = empty_cb;
+    at<uint32_t>(f, 0x1c) = empty_cb;
+    at<uint32_t>(f, 0x20) = empty_cb;
+    at<uint32_t>(f, 0x24) = empty_cb;
+    at<uint32_t>(f, 0x28) = empty_cb;
+    at<uint32_t>(f, 0x18) = u32(d3d::orig<void __cdecl()>(0x100093a0));
+    if (flags & 0x1000000) at<uint32_t>(f, 0x20) = u32(d3d::orig<void __cdecl()>(0x10009360));
+    return f;
+}
+D3D_HOOK(0x10009870, feature_create_10009870, "53 56 57 8b 7c 24 10");
+
+// Gibt dem Knoten node (Typ [node+0x14], Gerät g = [Typ+0x3c]) einen Vertex-Batch: einen freien aus der Liste
+// g+0x120 (gesperrt mit 0x10009280; misslingt das, neu mit 0x100091d0) oder einen neuen. Den alten Batch [node+0x10]
+// entsperren und Rückruf Typ+0x20(node, alt), ohne alten Batch node in die Liste Typ+0x34; dann neuen Batch in die
+// Liste node+8, node+0x10 = Batch, Rückruf Typ+0x1c(node, Batch), Batch+0x24 = Wort 0x100b9fd8 (danach +1).
+// Liefert den Batch oder 0.
+// FUNCTION: D3D 0x10009950
+uint8_t* __cdecl node_acquire_vertex_batch_10009950(uint8_t* node, uint32_t count, uint32_t n) {
+    uint8_t* b;
+    if (list_is_empty_10015ff0()(p32(u32(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c)) + 0x120)) == 0) {
+        uint32_t* free_list = p32(u32(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c)) + 0x120);
+        b = reinterpret_cast<uint8_t*>(p32(list_first_10015fd0()(free_list)));
+        list_unlink_10015f00()(reinterpret_cast<uint32_t*>(b));
+        if (vertex_buffer_lock_10009280(b, 0) == 0) {
+            b = vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n);
+            vertex_buffer_lock_10009280(b, 1);
+        }
+    } else {
+        b = vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n);
+        if (!b) return nullptr;
+        vertex_buffer_lock_10009280(b, 1);
+    }
+    if (!b) return nullptr;
+    uint32_t old = at<uint32_t>(node, 0x10);
+    if (old) {
+        vertex_buffer_unlock_100092e0(p32(old));
+        FeatureCb2 release = at<FeatureCb2>(at<uint8_t*>(node, 0x14), 0x20);
+        if (release) release(node, at<uint32_t>(node, 0x10));
+    } else {
+        list_push_back_10015ec0()(p32(u32(at<uint8_t*>(node, 0x14)) + 0x34), reinterpret_cast<uint32_t*>(node));
+    }
+    list_push_back_10015ec0()(&at<uint32_t>(node, 8), reinterpret_cast<uint32_t*>(b));
+    at<uint8_t*>(node, 0x10) = b;
+    FeatureCb2 bind = at<FeatureCb2>(at<uint8_t*>(node, 0x14), 0x1c);
+    if (bind) bind(node, u32(b));
+    at<uint16_t>(b, 0x24) = g_100b9fd8();
+    ++g_100b9fd8();
+    return b;
+}
+D3D_HOOK(0x10009950, node_acquire_vertex_batch_10009950, "56 8b 74 24 08 57 8b 46 14");
+
+// Zeichnet die Knoten der Fachliste bucket+0x18 als Dreiecksfächer (DrawPrimitive, FVF 0x1c4) auf dem Gerät
+// [[[bucket+0x14]+0x3c]+0x35c]. Wechselt die Textur gegenüber tex (und ist Bit 0x40000 von 0x100baa80 aus), wird sie
+// über 0x10010f40 gewählt, eine verlorene Oberfläche (IsLost == DDERR_SURFACELOST) neu geladen, dann SetTexture.
+// Mit Bit 0x40000 vorab SetTexture(0, 0). Danach Liste leeren. Zweiter Parameter unbenutzt.
+// EAX beim RET: zuletzt gesetzte Textur.
+// FUNCTION: D3D 0x10009c80
+uint32_t __cdecl bucket_draw_fans_10009c80(uint8_t* bucket, uint32_t /*unused*/, uint32_t tex) {
+    using SetTextureFn = int __stdcall(void*, uint32_t, uint32_t);
+    using DrawPrimitiveFn = int __stdcall(void*, uint32_t, uint32_t, void*, uint32_t, uint32_t);
+    uint8_t* dev = at<uint8_t*>(at<uint8_t*>(bucket, 0x14), 0x3c);
+    void* d3ddev = at<void*>(dev, 0x35c);
+    if (g_render_state()[0] & 0x40000) vfn<SetTextureFn>(d3ddev, 0x8c)(d3ddev, 0, 0);
+    uint32_t* head = &at<uint32_t>(bucket, 0x18);
+    for (uint32_t n = list_first_10015fd0()(head); n; n = list_next_10015ea0()(u32(head), p32(n))) {
+        uint8_t* node = reinterpret_cast<uint8_t*>(p32(n));
+        uint32_t t = at<uint32_t>(node, 8);
+        if (t != tex && (g_render_state()[0] & 0x40000) == 0) {
+            tex = t;
+            texture_slot_load_10010f40()(dev, tex);
+            uint8_t* entry = at<uint8_t*>(at<uint8_t*>(dev, 0x178), 0x8018) + tex * 12;
+            void* surf = at<void*>(entry, 8);
+            if (surf && vfn<int __stdcall(void*)>(surf, 0x60)(surf) == static_cast<int>(0x887601c2)) {
+                uint8_t* rec = at<uint8_t*>(entry, 4);
+                debug_printf_10016040()(str_at(0x10028428), at<uint8_t*>(rec, 0x30) + 8, rec + 8);
+                texture_slot_unload_10010e80()(dev, tex, 1);
+                at<uint32_t>(entry, 0) |= 3;
+                texture_slot_load_10010f40()(dev, tex);
+            }
+            vfn<SetTextureFn>(d3ddev, 0x8c)(d3ddev, 0, at<uint32_t>(entry, 8));
+        }
+        ++g_1003724c();
+        vfn<DrawPrimitiveFn>(d3ddev, 0x64)(d3ddev, 6, 0x1c4, node + 0x14, at<uint32_t>(node, 0xc), 0);
+    }
+    list_init_10015e50()(head);
+    return tex;
+}
+D3D_HOOK(0x10009c80, bucket_draw_fans_10009c80, "51 53 55 56 57 8b 7c 24 18");
+
+// Flush eines Feature-Typs f: Rückrufe f+0x18 und f+0x14, dann die Knoten der Liste f+0x34 abarbeiten, bis sie leer
+// ist: mit draw und f+0xc über 0x10009b00(knoten, 1), sonst 0x10009a60(knoten, 1). EAX beim RET: 0.
+// FUNCTION: D3D 0x10009dc0
+int __cdecl feature_flush_10009dc0(uint8_t* f, int draw) {
+    at<FeatureCb1>(f, 0x18)(f);
+    at<FeatureCb1>(f, 0x14)(f);
+    uint32_t* head = &at<uint32_t>(f, 0x34);
+    uint32_t n = list_first_10015fd0()(head);
+    if (draw && at<uint32_t>(f, 0xc)) {
+        while (n) {
+            fn_10009b00()(reinterpret_cast<uint8_t*>(p32(n)), 1);
+            n = list_first_10015fd0()(head);
+        }
+    } else {
+        while (n) {
+            vertex_batch_detach_10009a60(reinterpret_cast<uint8_t*>(p32(n)), 1);
+            n = list_first_10015fd0()(head);
+        }
+    }
+    return 0;
+}
+D3D_HOOK(0x10009dc0, feature_flush_10009dc0, "56 8b 74 24 08 57 56");
+
+// Flush eines sortierten Feature-Typs f (Flag 0x4000000): Rückrufe f+0x18 und f+0x14, dann die Fächer von hinten
+// nach vorn: nicht leere mit draw und f+0xc über 0x10009c80 zeichnen (Textur durchgereicht, Start -1), sonst nur
+// leeren; zum Schluss 0x10009310. EAX beim RET: dessen Ergebnis.
+// FUNCTION: D3D 0x10009e30
+int __cdecl feature_flush_sorted_10009e30(uint8_t* f, int draw) {
+    at<FeatureCb1>(f, 0x18)(f);
+    at<FeatureCb1>(f, 0x14)(f);
+    uint32_t tex = 0xffffffffu;
+    int last = at<int>(f, 0x30) - 1;
+    if (last >= 0) {
+        uint32_t off = static_cast<uint32_t>(last) << 5;
+        for (uint32_t left = static_cast<uint32_t>(last) + 1; left != 0; --left, off -= 0x20) {
+            uint8_t* e = at<uint8_t*>(f, 0x2c) + off;
+            uint32_t* head = &at<uint32_t>(e, 0x18);
+            if (*head == u32(head)) continue;
+            if (draw && at<uint32_t>(f, 0xc)) {
+                tex = bucket_draw_fans_10009c80(e, 1, tex);
+            } else {
+                list_init_10015e50()(head);
+            }
+        }
+    }
+    return list40_move_to_owner128_10009310(f);
+}
+D3D_HOOK(0x10009e30, feature_flush_sorted_10009e30, "53 56 8b 74 24 0c 56");
+
+// Flush aller Feature-Typen der Liste dev+0x118 ohne Flag 0x4000000 (0x10009dc0 mit draw = 1). Aufrufer u. a.
+// SPPD_Flush, SPPD_EndScene. EAX beim RET: 0.
+// FUNCTION: D3D 0x10009eb0
+int __cdecl features_flush_opaque_10009eb0(uint8_t* dev) {
+    uint32_t* head = &at<uint32_t>(dev, 0x118);
+    for (uint32_t n = list_first_10015fd0()(head); n; n = list_next_10015ea0()(u32(head), p32(n))) {
+        if ((p32(n)[4] & 0x4000000) == 0) feature_flush_10009dc0(reinterpret_cast<uint8_t*>(p32(n)), 1);
+    }
+    return 0;
+}
+D3D_HOOK(0x10009eb0, features_flush_opaque_10009eb0, "8b 44 24 04 56 57 8d b8 18 01 00 00");
+
+// Wie 0x10009eb0, aber ohne den Typ [dev+0x164] (Aufrufer SPPD_FlushNoHud). EAX beim RET: 0.
+// FUNCTION: D3D 0x10009f00
+int __cdecl features_flush_no_hud_10009f00(uint8_t* dev) {
+    uint32_t* head = &at<uint32_t>(dev, 0x118);
+    for (uint32_t n = list_first_10015fd0()(head); n; n = list_next_10015ea0()(u32(head), p32(n))) {
+        if ((p32(n)[4] & 0x4000000) == 0 && n != at<uint32_t>(dev, 0x164)) {
+            feature_flush_10009dc0(reinterpret_cast<uint8_t*>(p32(n)), 1);
+        }
+    }
+    return 0;
+}
+D3D_HOOK(0x10009f00, features_flush_no_hud_10009f00, "53 8b 5c 24 08 56 57");
+
+// Flush nur des Typs [dev+0x164] (Aufrufer SPPD_FlushHUD). EAX beim RET: 0 (Ergebnis von 0x10009dc0).
+// FUNCTION: D3D 0x10009f50
+int __cdecl feature_flush_hud_10009f50(uint8_t* dev) { return feature_flush_10009dc0(at<uint8_t*>(dev, 0x164), 1); }
+D3D_HOOK(0x10009f50, feature_flush_hud_10009f50, "8b 44 24 04 6a 01");
+
+// Flush aller Feature-Typen der Liste dev+0x118 mit Flag 0x4000000 (0x10009e30 mit draw = 1). Aufrufer u. a.
+// SPPD_FlushAlpha. EAX beim RET: 0.
+// FUNCTION: D3D 0x10009f70
+int __cdecl features_flush_sorted_10009f70(uint8_t* dev) {
+    uint32_t* head = &at<uint32_t>(dev, 0x118);
+    for (uint32_t n = list_first_10015fd0()(head); n; n = list_next_10015ea0()(u32(head), p32(n))) {
+        if (p32(n)[4] & 0x4000000) feature_flush_sorted_10009e30(reinterpret_cast<uint8_t*>(p32(n)), 1);
+    }
+    return 0;
+}
+D3D_HOOK(0x10009f70, features_flush_sorted_10009f70, "8b 44 24 04 56 57 8d b8 18 01 00 00");
