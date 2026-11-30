@@ -2392,6 +2392,70 @@ int __cdecl stream_surface_stop_10015800(uint8_t* s) {
 }
 D3D_HOOK(0x10015800, stream_surface_stop_10015800, "56 8b 74 24 08 85 f6 74 44");
 
+// Thread des Video-Streams s (Code ohne Ghidra-Funktion, #3175, gestartet von 0x10015920): wartet auf die Events
+// s+0x44 (Ende) und s+0x48 (Bild fertig). Je Bild unter dem Lock s+0x58, wenn Bit 2 in s+0xc gesetzt ist: Hüllrechteck
+// aller Einträge der Liste [s+4]+0x58 (x +0xc, y +0x10, Breite +0x14, Höhe +0x18, vorzeichenbehaftet), dann je
+// Eintrag mit Zieloberfläche ([[owner+0x178]+0x8018] + [e+0x30] * 12)+8 verlorene Oberflächen wiederherstellen und
+// 0x10014cb0 (owner, [s+0x28], Ziel, e, Rechteck, Bit 2 von s+0xc). Danach Update(1, [s+0x48], 0, 0) auf s+0x2c; am
+// Stream-Ende (MS_S_ENDOFSTREAM 0x40003) mit Bit 0 Seek(0) und erneutes Update, ohne Bit 0 Stopp (0x10015800) nach
+// dem Freigeben des Locks. Beim Ende-Event: s+0x50 = 0, ResetEvent(s+0x44), Rückgabe 1.
+// FUNCTION: D3D 0x10015040
+DWORD __stdcall stream_surface_thread_10015040(void* param) {
+    auto* s = static_cast<uint8_t*>(param);
+    auto events = reinterpret_cast<const HANDLE*>(&at(s, 0x44));
+    while (WaitForMultipleObjects(2, events, FALSE, INFINITE) != WAIT_OBJECT_0) {
+        crt_enter_critsec_100173b0()(at(s, 0x58));
+        if (!(at<uint8_t>(s, 0xc) & 2)) {
+            crt_leave_critsec_100173c0()(at(s, 0x58));
+            continue;
+        }
+        int32_t rc[4];  // links, oben, rechts, unten (im Original ohne ersten Eintrag ungesetzt)
+        uint32_t e = list_first_10015fd0(up(at(s, 4) + 0x58));
+        if (e) {
+            rc[0] = static_cast<int32_t>(w(e, 0xc));
+            rc[1] = static_cast<int32_t>(w(e, 0x10));
+            rc[2] = static_cast<int32_t>(w(e, 0x14) + w(e, 0xc));
+            rc[3] = static_cast<int32_t>(w(e, 0x18) + w(e, 0x10));
+            do {
+                const int32_t x = static_cast<int32_t>(w(e, 0xc));
+                const int32_t y = static_cast<int32_t>(w(e, 0x10));
+                const int32_t right = static_cast<int32_t>(w(e, 0x14) + w(e, 0xc));
+                const int32_t bottom = static_cast<int32_t>(w(e, 0x18) + w(e, 0x10));
+                if (x < rc[0]) rc[0] = x;
+                if (right > rc[2]) rc[2] = right;
+                if (y < rc[1]) rc[1] = y;
+                if (bottom > rc[3]) rc[3] = bottom;
+                e = list_next_10015ea0(at(s, 4) + 0x58, up(e));
+            } while (e);
+        }
+        const uint32_t owner = w(w(at(s, 8), 0x74), 8);
+        for (e = list_first_10015fd0(up(at(s, 4) + 0x58)); e; e = list_next_10015ea0(at(s, 4) + 0x58, up(e))) {
+            const uint32_t entry = w(w(owner, 0x178), 0x8018) + w(e, 0x30) * 12;
+            if (!w(entry, 8)) continue;
+            if (com_call0(w(entry, 8), 0x60) == 0x887601c2u) com_call0(w(entry, 8), 0x6c);
+            if (at(s, 0x28) && com_call0(at(s, 0x28), 0x60) == 0x887601c2u) com_call0(at(s, 0x28), 0x6c);
+            d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, int32_t*, uint32_t)>(0x10014cb0)(
+                owner, at(s, 0x28), w(entry, 8), e, rc, (at(s, 0xc) >> 2) & 1);
+        }
+        if (com_call4(at(s, 0x2c), 0x18, 1, at(s, 0x48), 0, 0) == 0x40003) {
+            if (at<uint8_t>(s, 0xc) & 1) {
+                const uint32_t ms = at(s, 0x10);  // IMultiMediaStream::Seek(0), Zeit als 64 Bit
+                (*reinterpret_cast<uint32_t(__stdcall**)(uint32_t, uint32_t, uint32_t)>(*up(ms) + 0x28))(ms, 0, 0);
+                com_call4(at(s, 0x2c), 0x18, 1, at(s, 0x48), 0, 0);
+            } else {
+                crt_leave_critsec_100173c0()(at(s, 0x58));
+                stream_surface_stop_10015800(s);
+                continue;
+            }
+        }
+        crt_leave_critsec_100173c0()(at(s, 0x58));
+    }
+    at(s, 0x50) = 0;
+    ResetEvent(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(at(s, 0x44))));
+    return 1;
+}
+D3D_HOOK(0x10015040, stream_surface_thread_10015040, "83 ec 10 56 8b 74 24 18 57");
+
 // Stoppt (0x10015800) und zerstört den Stream: Release auf s+0x24, +0x30, +0x14, +0x1c, +0x2c, +0x10, +0x20 (je
 // genullt), CloseHandle s+0x44 und s+0x48, Lock s+0x58 freigeben (0x10017390), s im Heap freigeben (0x10016620).
 // EAX: Ergebnis von heap_free; bei s == 0 im Original unverändert (hier 0). Aufrufer SPPD_DestroyVideoFrame.

@@ -1,6 +1,7 @@
 // Nachbauten aus D3D.dll, 0x10008000 bis 0x1000ffff, Beleg ghidra/dump.py --modul D3D <adresse>.
 #include <cstdint>
 #include <cstring>
+#include <utility>
 
 #include "../hook.h"
 
@@ -1090,6 +1091,126 @@ int __cdecl feature_node_release_10009360(uint8_t* node, uint32_t /*batch*/) {
     return vertex_batch_detach_10009a60(node, 0);
 }
 D3D_HOOK(0x10009360, feature_node_release_10009360, "56 8b 74 24 08 8b 46 14");
+
+// Rückruf Typ+0x18 (Code ohne Ghidra-Funktion, #3175): Render-Zustand für den Feature-Typ f am Gerät [[f+0x3c]+0x35c]
+// setzen. FILLMODE (8) Drahtgitter bei Bit 0x40000 von 0x100baa80, CULLMODE (0x16) 2 bei Bit 0x2000000 von f+0x10,
+// dann je Mischart (f+0x10 & 0xff, 0 bis 8) Stufe 1 aus, SRC/DESTBLEND (0x13/0x14), Stufe 0 COLOR/ALPHA-Argumente
+// und -Operationen, Nebelfarbe (0x22), ALPHABLEND (0xe), ALPHAREF (0x2f). Art 6 nimmt die Blendfaktoren aus den
+// Bytes 1 und 2 von f+0x10 und die Nebelfarbe als quadrierte Bytes von 0x100baad8 (x87 wie im Original).
+// FUNCTION: D3D 0x100093a0
+void __cdecl feature_set_render_state_100093a0(uint8_t* f) {
+    using SetRenderStateFn = int __stdcall(void*, uint32_t, uint32_t);
+    using SetTssFn = int __stdcall(void*, uint32_t, uint32_t, uint32_t);
+    const uint32_t mode = at<uint32_t>(f, 0x10) & 0xff;
+    void* d = at<void*>(at<uint8_t*>(f, 0x3c), 0x35c);
+    auto rs = [d](uint32_t state, uint32_t value) { vfn<SetRenderStateFn>(d, 0x50)(d, state, value); };
+    auto tss = [d](uint32_t stage, uint32_t type, uint32_t value) { vfn<SetTssFn>(d, 0x94)(d, stage, type, value); };
+    const uint32_t fog = g_render_state()[0x58 / 4];  // 0x100baad8
+    rs(8, (g_render_state()[0] & 0x40000) ? 2 : 3);
+    rs(0x16, (at<uint32_t>(f, 0x10) & 0x2000000) ? 2 : 1);
+    // Stufe 0: COLORARG1 (0x12) bzw. Folge 0xc, 0x11, 0x10, 0x12 wie im Original, dann ALPHAOP (4) = 4.
+    auto stage0 = [&](uint32_t c, uint32_t a11, uint32_t a10, uint32_t a12) {
+        tss(0, 0xc, c);
+        tss(0, 0x11, a11);
+        tss(0, 0x10, a10);
+        tss(0, 0x12, a12);
+    };
+    switch (mode) {
+    case 0:
+    case 1:
+        tss(1, 1, 1);
+        if (mode == 0 && at<uint32_t>(at<uint8_t*>(at<uint8_t*>(f, 0x3c), 0x150), 0xc) != 0) {
+            rs(0x13, 9);
+        } else {
+            rs(0x13, 2);
+        }
+        rs(0x14, 1);
+        stage0(3, 2, 2, 3);
+        tss(0, 4, 4);
+        rs(0x22, fog);
+        rs(0xe, 1);
+        rs(0x2f, 0);
+        return;
+    case 2:
+        tss(1, 1, 1);
+        rs(0x13, 2);
+        rs(0x14, 2);
+        stage0(3, 2, 2, 3);
+        rs(0x22, fog);
+        rs(0xe, 0);
+        tss(0, 4, 4);
+        rs(0x2f, 1);
+        return;
+    case 3:
+        tss(1, 1, 1);
+        rs(0x13, 2);
+        rs(0x14, 2);
+        stage0(3, 2, 2, 3);
+        tss(0, 4, 4);
+        rs(0x22, fog);
+        rs(0xe, 0);
+        rs(0x2f, 0x10);
+        return;
+    case 6: {
+        tss(1, 1, 1);
+        const uint32_t flags = at<uint32_t>(f, 0x10);
+        rs(0x13, (flags >> 8) & 0xff);
+        rs(0x14, (flags >> 16) & 0xff);
+        stage0(1, 2, 2, 3);
+        tss(0, 4, 4);
+        const uint8_t* bytes = &d3d::global<uint8_t>(0x100baad8);
+        static const uint32_t kInv255 = 0x3b808081;  // [0x100231bc] 1/255
+        static const float k255 = 255.0f;            // [0x100231b8]
+        // Kanal 3 ist im Original ungesetzter Stapel (Alpha der Nebelfarbe, von D3D nicht genutzt); hier 0.
+        float col[4] = {0, 0, 0, 0};
+        for (int i = 0; i < 3; ++i) {
+            int v = bytes[i];
+            float res;
+            __asm {
+                fild v
+                fmul dword ptr [kInv255]
+                fld st(0)
+                fmul st, st(1)
+                fmul k255
+                fstp res
+                fstp st(0)
+            }
+            col[i] = res;
+        }
+        std::swap(col[0], col[2]);
+        uint32_t argb = 0;
+        colour_float4_to_argb_10015a60()(col, &argb);
+        rs(0x22, argb);
+        rs(0xe, 1);
+        tss(0, 4, 4);
+        rs(0x2f, 0);
+        return;
+    }
+    case 7:
+        tss(1, 1, 1);
+        rs(0x13, 5);
+        rs(0x14, 6);
+        stage0(1, 2, 2, 3);
+        tss(0, 4, 4);
+        rs(0x22, fog);
+        rs(0xe, 0);
+        rs(0x2f, 0xf);
+        return;
+    case 8:
+        tss(1, 1, 1);
+        rs(0x13, 5);
+        rs(0x14, 6);
+        stage0(3, 1, 1, 1);
+        tss(0, 4, 4);
+        rs(0x22, fog);
+        rs(0xe, 1);
+        rs(0x2f, 0);
+        return;
+    default:
+        return;
+    }
+}
+D3D_HOOK(0x100093a0, feature_set_render_state_100093a0, "83 ec 10 53 56 57 8b 7c 24 20");
 
 // Aufruf aus SPPD_Create: Feature-Typ (0x48 Byte, Heap [dev+0x114]) mit count Fächern zu 0x20 Byte anlegen,
 // +8 = key (0x10015e30), +0x10 = flags, +0x30 = count, Listen +0x34/+0x40, sortiert in die Liste dev+0x118,
