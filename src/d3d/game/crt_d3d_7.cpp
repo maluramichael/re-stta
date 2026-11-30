@@ -5,8 +5,8 @@
 // und der Unhandled-Exception-Filter für C++-Ausnahmen. Alle als naked asm 1:1 (Zellen für absolute Adressen, Init
 // über D3D_INIT, Konvention wie in crt_d3d_4.cpp, Vorlagen der Exe: crt_rest_0.cpp, crt_rest_2.cpp, crt_rest_4.cpp,
 // crt_w23.cpp).
-// C4733 (FS:0 im Inline-asm): Die Rahmen registrieren Handler über Zellen; seit #3175 zeigen sie auf die eigenen
-// Kopien von _except_handler3 0x10020f00 und dem Abwickel-Handler 0x10020e28 (crt_d3d_seh.cpp).
+// C4733 (FS:0 im Inline-asm): Die Rahmen registrieren wie im Original die Handler 0x10020f00 und 0x10020e28 der
+// Original-DLL (Zellen); deren D3D_HOOK springt in die Kopien in crt_d3d_seh.cpp (#3175, SafeSEH-Grund dort).
 #include "../hook.h"
 
 #include <cstdint>
@@ -24,8 +24,6 @@ struct ScopeEntry;
 extern const ScopeEntry g_scope_1001ed0d[2];
 extern const ScopeEntry g_scope_1001ef5c[1];
 extern const ScopeEntry g_scope_10022d7c[2];
-int __cdecl crt_except_handler3_10020f00(EXCEPTION_RECORD*, void*, CONTEXT*, void*);
-int __cdecl crt_unwind_handler_10020e28(EXCEPTION_RECORD*, void*, CONTEXT*, void**);
 
 namespace {
 
@@ -79,11 +77,11 @@ void fill_cells_dc7() {
     va_1001c599 = static_cast<uint32_t>(0x1001c599 + d);
     va_1001c63c = static_cast<uint32_t>(0x1001c63c + d);
     va_1001ef31 = static_cast<uint32_t>(0x1001ef31 + d);
-    va_10020e28 = reinterpret_cast<uint32_t>(&crt_unwind_handler_10020e28);  // eigener Handler (#3175)
+    va_10020e28 = static_cast<uint32_t>(0x10020e28 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
     va_10020e4a = static_cast<uint32_t>(0x10020e4a + d);
     va_10020ed5 = static_cast<uint32_t>(0x10020ed5 + d);
     va_10020ede = static_cast<uint32_t>(0x10020ede + d);
-    va_10020f00 = reinterpret_cast<uint32_t>(&crt_except_handler3_10020f00);  // eigener Handler (#3175)
+    va_10020f00 = static_cast<uint32_t>(0x10020f00 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
     va_10022d7c = static_cast<uint32_t>(0x10022d7c + d);
     va_10022e36 = static_cast<uint32_t>(0x10022e36 + d);
     va_10023784 = static_cast<uint32_t>(0x10023784 + d);
