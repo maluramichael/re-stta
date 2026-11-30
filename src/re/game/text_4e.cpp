@@ -2114,7 +2114,6 @@ auto* const fn_4f2740 =
     re::orig<uint8_t* __cdecl(int, int, int, const char*, const void*, const void*, uint8_t*, int, int, int)>(0x4f2740);
 auto* const send_72b_4add70 = re::orig<int __cdecl(int, int)>(0x4add70);
 auto* const locale_get_string = re::orig<int __cdecl(int)>(0x401730);
-auto* const fn_4e35f0 = re::orig<int __cdecl(void*, int)>(0x4e35f0);
 auto* const sound_entry_find_play_4b48b0 = re::orig<int __cdecl(int, int, int, const char*, int, int)>(0x4b48b0);
 auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(int)>(0x4f1fa0);
 auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
@@ -2146,6 +2145,7 @@ int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(
 const void* addr_ptr(uint32_t a) { return reinterpret_cast<const void*>(a); }
 }  // namespace
 
+int __cdecl fn_4e35f0(void* p, int a);  // Nachbau weiter unten (Paket w18_3)
 int __cdecl fn_4e8920(int ctx, void* p);  // Nachbau weiter unten (Paket w15_7)
 int __cdecl fn_4e7bd0(int ctx, void* p, int ev);  // Nachbau weiter unten (Paket w17_5)
 
@@ -3572,3 +3572,224 @@ int __cdecl c1m1d_update_4eb8a0(int ctx, void* pv) {
     }
 }
 RE_HOOK(0x4eb8a0, c1m1d_update_4eb8a0, "56 8b 74 24 0c 57 8b 46 44");
+
+// ---- Paket w18_3: C1M6-Ablauf
+namespace {
+auto* const timer_ms_add_e0_537530 = re::orig<void* __cdecl(int, int, int*, int)>(0x537530);
+auto* const list_entry_set_flag20_4f9c70 = re::orig<int __cdecl(int)>(0x4f9c70);
+auto* const list_entry_set_flag200_4f9cb0 = re::orig<int __cdecl(int, int)>(0x4f9cb0);
+auto* const sound_stream_close_all_4f5230 = re::orig<void __cdecl()>(0x4f5230);
+auto* const sound_play_dialogue_4f4c30 = re::orig<int __cdecl(int)>(0x4f4c30);
+auto* const sample_stop_4f4c70 = re::orig<void __cdecl(int)>(0x4f4c70);
+auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
+auto* const table_value_not_positive_4f2cc0 = re::orig<int __cdecl(int)>(0x4f2cc0);
+auto* const table_active_id_4f3350 = re::orig<int __cdecl()>(0x4f3350);
+auto* const misscont_lock_rzone_4f3290 = re::orig<void __cdecl(uint8_t*)>(0x4f3290);
+auto* const slot_default_ac_4b1650 = re::orig<int __cdecl(int)>(0x4b1650);
+const float& g_float_55c564 = re::global<const float>(0x55c564);
+const float& g_float_55c864 = re::global<const float>(0x55c864);
+}  // namespace
+
+// C1M6: Ablauf nach Zustand *p (0 bis 0x14, Sprungtabelle 0x4e3d14 aus der Exe gelesen). Je nach Bits in +0xc
+// Zustandswechsel 0x4e3580, Timer +0x4c (15 s, 9 s, 23,3 s, 120 s, 20 s), Tabellenobjekte 0x51ba50 (+0x30 bis +0x44),
+// Dialoge 0x4e3e10, Nachrichten 0x936, 0x93a, 0x93b, 0x93c; Zustand 0: Niederlage (0x924, 2), 0x13/0x14: Sieg nach
+// Zeit +0xf8 (0x924, 1). Rückgabe 1 in den Zuständen 1 und 2, sonst 0.
+// FUNCTION: STTA 0x4e35f0
+int __cdecl fn_4e35f0(void* pv, int a) {
+    uint8_t* const p = static_cast<uint8_t*>(pv);
+    auto f = [p] { return at<uint32_t>(p, 0xc); };
+    auto state = [pv, a](int s) { c1m6_change_state_4e3580(pv, s, a); };
+    auto timer = [p, a](int ms) {
+        if (at(p, 0x4c) == 0) at<void*>(p, 0x4c) = timer_ms_add_e0_537530(a, ms, nullptr, 0);
+    };
+    switch (at<uint32_t>(p, 0)) {
+    case 0:
+        if (!(f() & 0x200000)) {
+            input_dispatch(global_5b7e88_get(), 0x924, 2, 0);
+            at(p, 0) = at(p, 4);
+            at<uint32_t>(p, 0xc) = f() | 0x200000;
+        }
+        return 0;
+    case 1:
+        at<uint8_t*>(p, 0x30) = table_instance_new_1f_51ba50(at(p, 0x14), 0, 0);
+        state(2);
+        return 1;
+    case 2:
+        if (f() & 1) state(3);
+        return 1;
+    case 3:
+        if (f() & 2) {
+            flag_40000_set_138_4e3e10(a, p, 0x579ed8);
+            state(4);
+        }
+        return 0;
+    case 4:
+        if (f() & 0x8000) {
+            state(5);
+            return 0;
+        }
+        timer(15000);
+        return 0;
+    case 5:
+        if (f() & 4) {
+            list_entry_set_flag20_4f9c70(at(p, 0x12c));
+            list_entry_set_flag200_4f9cb0(at(p, 0x12c), 1);
+            flag_40000_set_138_4e3e10(a, p, 0x579f50);
+            input_dispatch(global_5b7ec8_get(), 0x936, 0, 0);
+            state(6);
+        }
+        if (f() & 8) {
+            at<uint32_t>(p, 0xc) = f() | 0x400000;
+            state(7);
+        }
+        if (f() & 0x20) {
+            input_dispatch(global_5b7ec8_get(), 0x936, 0, 0);
+            at<uint8_t*>(p, 0x38) = table_instance_new_1f_51ba50(at(p, 0x1c), at(p, 0x108), a);
+            sound_stream_close_all_4f5230();
+            sound_play_dialogue_4f4c30(0x9f);
+            state(9);
+        }
+        if (f() & 0x80) {
+            input_dispatch(global_5b7ec8_get(), 0x936, 0, 0);
+            sample_stop_4f4c70(at(p, 0x118));
+            at<uint8_t*>(p, 0x3c) = table_instance_new_1f_51ba50(at(p, 0x20), at(p, 0x10c), a);
+            state(0xc);
+        }
+        return 0;
+    case 6:
+        if (f() & 8) {
+            at<uint32_t>(p, 0xc) = f() | 0x400000;
+            state(7);
+        }
+        [[fallthrough]];
+    case 7:
+        if (f() & 0x10) {
+            at<uint32_t>(p, 0xc) = f() | 0x400000;
+            flag_40000_set_138_4e3e10(a, p, 0x579f68);
+            list_entry_set_flag20_4f9c70(at(p, 0x12c));
+            list_entry_set_flag200_4f9cb0(at(p, 0x12c), 1);
+            send_72b_4add70(locale_get_string(0x2b9), 1);
+            state(8);
+        }
+        [[fallthrough]];
+    case 8:
+        if (f() & 0x20) {
+            at<uint8_t*>(p, 0x38) = table_instance_new_1f_51ba50(at(p, 0x1c), at(p, 0x108), a);
+            state(9);
+            return 0;
+        }
+        if (f() & 0x80) {
+            at<uint8_t*>(p, 0x3c) = table_instance_new_1f_51ba50(at(p, 0x20), at(p, 0x10c), a);
+            state(0xc);
+        }
+        return 0;
+    case 9:
+        if (f() & 0x40) state(10);
+        return 0;
+    case 10:
+        if (f() & 0x8000) {
+            void* const u = at<void*>(p, 0x110);
+            if (u) input_dispatch(at(u, 0xcc), 0x27f, 0, 0);
+            at(p, 0x118) = sound_play_slot_plain_4f4870(0x9e, reinterpret_cast<const void*>(0x579e78));
+            state(0xb);
+            return 0;
+        }
+        timer(9000);
+        return 0;
+    case 0xb:
+        if (f() & 0x80) {
+            sample_stop_4f4c70(at(p, 0x118));
+            at<uint8_t*>(p, 0x3c) = table_instance_new_1f_51ba50(at(p, 0x20), at(p, 0x10c), a);
+            state(0xc);
+        }
+        return 0;
+    case 0xc:
+        if (f() & 0x100) state(0xd);
+        return 0;
+    case 0xd:
+        if (f() & 0x8000) {
+            input_dispatch(a, 0x93a, 0, 0);
+            at(p, 0xf8) = 0;
+            state(0xe);
+            return 0;
+        }
+        timer(0x5b04);
+        return 0;
+    case 0xe:
+        if (f() & 0x200) {
+            flag_40000_set_138_4e3e10(a, p, 0x579f08);
+            at(p, 0xf8) = 0;
+            state(0xf);
+            at<uint32_t>(p, 0xc) = f() & 0xffff7fffu;
+            return 0;
+        }
+        if (f() & 0x10000) {
+            flag_list_entries_41_4e3d70();  // Original übergibt (a, p), der Nachbau liest sie nicht
+            flag_40000_set_138_4e3e10(a, p, 0x579f08);
+            input_dispatch(a, 0x93b, 0, 0);
+            state(0x10);
+        }
+        return 0;
+    case 0xf:
+        if (at<float>(p, 0xf8) > g_float_55c564) {
+            send_1713_530c70(global_5b82c8_get(), 0x579f20);
+            void* const u = send_11a_49ad60(at(p, 0xf0));
+            if (u) input_dispatch(at(u, 0xcc), 0x277, 0x28, at(p, 0xf0));
+            flag_list_entries_41_4e3d70();
+            input_dispatch(a, 0x93b, 0, 0);
+            state(0x10);
+            return 0;
+        }
+        if (f() & 0x10000) {
+            flag_list_entries_41_4e3d70();
+            input_dispatch(a, 0x93b, 0, 0);
+            state(0x10);
+        }
+        return 0;
+    case 0x10:
+        if (f() & 0x8000) {
+            flag_40000_set_138_4e3e10(a, p, 0x579f38);
+            at<uint32_t>(p, 0xc) = f() & 0xffff7fffu;
+            table_entry_flag4_set_4f2d00(at(p, 0x13c));
+            state(0x11);
+            return 0;
+        }
+        timer(120000);
+        return 0;
+    case 0x11:
+        if (f() & 0x8000) {
+            if (table_value_not_positive_4f2cc0(at(p, 0x13c))) {
+                misscont_lock_rzone_4f3290(reinterpret_cast<uint8_t*>(table_active_id_4f3350()));
+                at<uint8_t*>(p, 0x40) = table_instance_new_1f_51ba50(at(p, 0x24), at(p, 0x108), a);
+                input_dispatch(a, 0x93c, 0, 0);
+                state(0x12);
+            }
+            return 0;
+        }
+        timer(20000);
+        return 0;
+    case 0x12:
+        if (global_5b7e84_get()) {
+            check_units_set_flag2000_4e3db0(a, p);
+            const uint32_t v = f();
+            if (v & 0x2000) {
+                if (!(v & 0x10000)) slot_default_ac_4b1650(global_5b7e90_field_94_4f0290());
+                at(p, 0xf8) = 0;
+                at<uint8_t*>(p, 0x44) = table_instance_new_1f_51ba50(at(p, 0x28), 0, 0);
+                state(0x13);
+                sound_stream_close_then_play_8_4f2350();
+            }
+        }
+        return 0;
+    case 0x13:
+    case 0x14:
+        if (at<float>(p, 0xf8) > g_float_55c864 && !(f() & 0x200000)) {
+            input_dispatch(global_5b7e88_get(), 0x924, 1, 0);
+            at<uint32_t>(p, 0xc) = f() | 0x200000;
+        }
+        return 0;
+    default:
+        return 0;
+    }
+}
+RE_HOOK(0x4e35f0, fn_4e35f0, "56 8b 74 24 08 57 8b 06 83 f8 14");

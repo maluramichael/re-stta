@@ -2941,7 +2941,6 @@ auto* const units_collect_21c_4f1740 = re::orig<int __cdecl()>(0x4f1740);
 auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
 auto* const fn_48f060 = re::orig<int __cdecl(int, int, int, int, int, int, int, int)>(0x48f060);
 auto* const c1m7_make_strike_team_non_passive_4d1e10_p = reinterpret_cast<decltype(re::orig<int __cdecl(void*)>(0))>(0x4d1e10);
-auto* const fn_4d4170 = re::orig<int __cdecl(int, void*)>(0x4d4170);
 auto* const timer_ms_add_e0_537530 = re::orig<void* __cdecl(int, int, int*, int)>(0x537530);
 const float& g_float_576824 = re::global<const float>(0x576824);
 const float& const_55c34c = re::global<const float>(0x55c34c);
@@ -2978,6 +2977,7 @@ int release_npc_4d(void* p, int off_id, int off_obj, int off_flags) {
     return f;
 }
 }  // namespace
+int __cdecl fn_4d4170(int a, void* p);  // Nachbau unten (Paket w18_3)
 
 // C3M4: Figur "Cheng" anlegen (Objekt +0x168, Kennung +0x140).
 // FUNCTION: STTA 0x4dff20
@@ -3376,7 +3376,6 @@ RE_HOOK(0x4d7020, c3m2_check_unit_group_4d7020, "6a 00 6a 00 68 1b 01 00 00");
 namespace {
 auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
 auto* const list_remove_by_key_494b10 = re::orig<int __cdecl(int)>(0x494b10);
-auto* const fn_4d1470 = re::orig<int __cdecl(int, void*, uint32_t)>(0x4d1470);
 auto* const global_5b7ec8_get = re::orig<int __cdecl()>(0x4edae0);
 auto* const global_5b82c8_get = re::orig<int __cdecl()>(0x4f0cc0);
 auto* const global_5b7e90_set_field_410_4f22f0 = re::orig<uint8_t* __cdecl()>(0x4f22f0);
@@ -3432,6 +3431,7 @@ int flares_create_w156(uint8_t* p, uint32_t lo, uint32_t hi, uint32_t tbl, int s
     return r;
 }
 }  // namespace
+int __cdecl fn_4d1470(int a, void* p, uint32_t e);  // Nachbau unten (Paket w18_3)
 int __cdecl fn_4d2d30(void* p, int q, const int* a, const int* b, int alpha0, int alpha1);  // Nachbau unten (w16_5)
 
 // C1M7: Rückruf je Einheit (nur mit Bit 0x10000 in +0x18). Typ 0x86: Kennung nach ctx +0x88 und Nachrichten 0x225, 0x41c,
@@ -4029,3 +4029,703 @@ int __cdecl c1m7_update_4d0f80(int a, uint32_t* p) {
     }
 }
 RE_HOOK(0x4d0f80, c1m7_update_4d0f80, "56 8b 74 24 0c 57 8b 46 64");
+
+// ---- Paket w18_3: C1M7-Ereignisse, Phasen 0x4d4170, C3M3-Ablauf und C3M3-Ereignisse
+namespace {
+auto* const set_flag1_send_1713_4e8340 = re::orig<uint32_t* __cdecl(int, void*, int)>(0x4e8340);
+auto* const global_5b7ecc_get = re::orig<int __cdecl()>(0x4f0030);
+auto* const list_entry_clear_flag20_4f9c90 = re::orig<int __cdecl(int)>(0x4f9c90);
+auto* const units_set_flag_800000_4f17d0 = re::orig<void __cdecl()>(0x4f17d0);
+auto* const net_object_add_489930 = re::orig<void* __cdecl(void*, const void*, float, const void*)>(0x489930);
+auto* const tree_rebuild_4897a0 = re::orig<void __cdecl(void*)>(0x4897a0);
+auto* const table_entry_deactivate_4f2da0 = re::orig<int __cdecl(int)>(0x4f2da0);
+auto* const sound_stream_close_then_play_field_74_4f2330 = re::orig<int __cdecl()>(0x4f2330);
+auto* const handles_notify_5b8374_4f1880 = re::orig<unsigned __cdecl(int, int, int)>(0x4f1880);
+auto* const sound_stream_close_if_enabled_4f51c0 = re::orig<int __cdecl(int)>(0x4f51c0);
+auto* const c3m3_update_egg_fall_4db860 = re::orig<int __cdecl(int, void*)>(0x4db860);
+auto* const c3m3_trigger_4d9d30 = re::orig<int __cdecl(int, void*, int)>(0x4d9d30);
+auto* const sound_get_volume_4f9dd0 = re::orig<double __cdecl()>(0x4f9dd0);
+auto* const global_5b7e84_get = re::orig<int __cdecl()>(0x4f3a30);
+auto* const global_5b4634_exchange = re::orig<int __cdecl(int)>(0x4972d0);
+auto* const list_entry_set_flag20_4f9c70 = re::orig<int __cdecl(int)>(0x4f9c70);
+auto* const list_entry_set_flag200_4f9cb0 = re::orig<int __cdecl(int, int)>(0x4f9cb0);
+auto* const obj_nearest_by_name1c_54aa40 = re::orig<int __cdecl(void*, const char*, const float*, void*)>(0x54aa40);
+auto* const table_instance_new_5379f0 = re::orig<void* __cdecl(int, void*, int, void*, int)>(0x5379f0);
+uint8_t& g_5b188c = re::global<uint8_t>(0x5b188c);
+const float& g_float_55c358 = re::global<const float>(0x55c358);
+const float& g_float_55c404 = re::global<const float>(0x55c404);
+const float& g_float_55c51c = re::global<const float>(0x55c51c);
+const float& g_float_55c550 = re::global<const float>(0x55c550);
+const float& g_float_55c564 = re::global<const float>(0x55c564);
+const float& g_float_55c66c = re::global<const float>(0x55c66c);
+const float& g_float_55c840 = re::global<const float>(0x55c840);
+const float& g_float_55c8c8 = re::global<const float>(0x55c8c8);
+const float& g_float_55c8cc = re::global<const float>(0x55c8cc);
+const float& g_float_55c8d0 = re::global<const float>(0x55c8d0);
+
+void log_w183(uint32_t s) { bt_log(reinterpret_cast<const char*>(s)); }
+}  // namespace
+
+// C1M7: Ereignis e (ein Bit) auslösen: Log-Text, Bit e in *p setzen und die Aktion dazu (Dialog 0x4e8340 mit Tabelle
+// 0x5749c8 ff., Absturzgeräusch 0x30f, Tabellenobjekte 0x51ba50, DeSilva und Zim schalten Leuchtfeuer ab, Gehirn
+// abtransportieren, Leuchtfeuer 0x4d2330, Rückzug, Sieg 0x924). Meist danach +0x48 = 0. Sprungtabelle 0x4d1a98/0x4d1ab0
+// aus der Exe gelesen (4, 8, 0x10, 0x20, 0x100). Rückgabe wie EAX (nach sample_stop und tree_rebuild hier 0).
+// FUNCTION: STTA 0x4d1470
+int __cdecl fn_4d1470(int a, void* pv, uint32_t e) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    auto dialog = [a, p](uint32_t bit, uint32_t tbl) {
+        p[0] |= bit;
+        return reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, static_cast<int>(tbl)));
+    };
+    auto tbl_new = [](uint32_t x, uint32_t y, int z) {
+        return reinterpret_cast<int>(table_instance_new_1f_51ba50(static_cast<int>(x), static_cast<int>(y), z));
+    };
+    int r;
+    switch (e) {
+    case 4:
+        log_w183(0x57574c);  // "C1M7: Play SS1 dialogue"
+        r = dialog(4, 0x5749c8);
+        break;
+    case 8:
+        log_w183(0x575730);
+        r = dialog(8, 0x5749e0);
+        break;
+    case 0x10: {
+        log_w183(0x575714);  // "C1M7: Play SS3 crash sound"
+        p[0] |= 0x10;
+        sound_play_slot_plain_4f4870(0x30f, reinterpret_cast<const void*>(global_5b7f18_get() + 0x18));
+        uint32_t s[8] = {0, 0, 0, 0x3fc00000, 0x40000000, 1, 0x437a0000, 0x32};
+        const uint32_t* const g = reinterpret_cast<const uint32_t*>(global_5b7f18_get() + 0x18);
+        s[0] = g[0];
+        s[1] = g[1];
+        s[2] = g[2];
+        r = input_dispatch(global_5b7ecc_get(), 0x637, reinterpret_cast<int>(s), 0);
+        break;
+    }
+    case 0x20: {
+        log_w183(0x5756f8);
+        dialog(0x20, 0x5749f8);
+        void* const u = send_11a_49ad60(static_cast<int>(p[0x22]));
+        r = u ? input_dispatch(at(u, 0xcc), 0x228, 1, 0) : 0;
+        break;
+    }
+    case 0x100:
+        log_w183(0x5756d8);  // "C1M7: Tanker triggered (SS5)"
+        p[0] |= 0x100;
+        c1m7_wall_links_4d32d0(1);
+        r = tbl_new(p[3], p[0x21], a);
+        p[6] = static_cast<uint32_t>(r);
+        break;
+    case 0x200:
+        log_w183(0x5756b0);  // "C1M7: Rescue DeSilva triggered"
+        p[0] |= 0x200;
+        p[7] = static_cast<uint32_t>(tbl_new(p[4], p[0x22], a));
+        r = -1;
+        if (p[0x1d] != 0xffffffffu) {
+            log_w183(0x57568c);  // "C1M7: DeSilva deactivates beacon"
+            list_clear_flag1_5b7edc_494ad0(static_cast<int>(p[0x1b]));
+            list_entry_clear_flag20_4f9c90(static_cast<int>(p[0x1d]));
+            if (p[0x20] != 0xffffffffu) {
+                sample_stop_4f4c70(static_cast<int>(p[0x20]));
+                p[0x20] = 0xffffffffu;
+                r = 0;
+            }
+        }
+        break;
+    case 0x400:
+        log_w183(0x575618);
+        dialog(0x400, 0x574a28);
+        r = reinterpret_cast<int>(clear_unit_flags_ee7fffff_4d1bb0(p));
+        break;
+    case 0x800:
+        log_w183(0x575648);
+        r = dialog(0x800, 0x574a40);
+        break;
+    case 0x1000:
+        log_w183(0x5755ec);  // "C1M7: Spitters attacking Sigma5"
+        p[0] |= 0x1000;
+        return c1m7_spitters_attack_sigma_4d34f0();
+    case 0x2000:
+        log_w183(0x5755c4);  // "C1M7: Found Zim and Sigma5 troopers"
+        p[0] |= 0x2000;
+        if (p[0x1e] == 0xffffffffu) return -1;
+        log_w183(0x5755a4);
+        return list_entry_clear_flag20_4f9c90(static_cast<int>(p[0x1e]));
+    case 0x4000:
+        log_w183(0x575584);  // "C1M7: Prepare to haul brain"
+        p[0] |= 0x4000;
+        units_collect_21c_4f1740();
+        c1m7_set_5b859c_mode80_idx_4d3390(p, 1);
+        r = c1m7_enable_sigma5_4d1c00(p);
+        break;
+    case 0x8000:
+        log_w183(0x575530);
+        p[0] |= 0x8000;
+        r = c1m7_sigma5_begins_hauling_brain_4d22b0(p);
+        break;
+    case 0x20000:
+        log_w183(0x575554);
+        p[0] |= 0x20000;
+        return c1m7_set_5b859c_mode80_idx_4d3390(p, 2);
+    case 0x40000:
+        log_w183(0x5754fc);
+        p[0] |= 0x40000;
+        units_set_flag_800000_4f17d0();
+        return camera_control_end_4f1bc0();
+    case 0x80000:
+        log_w183(0x5754d8);  // "C1M7: Create flares for retrieval"
+        p[0] |= 0x80000;
+        fn_4d2330(p, 2, 3);
+        p[0x52] = reinterpret_cast<uint32_t>(net_object_add_489930(reinterpret_cast<void*>(g_node_5d20fc),
+                                                                     reinterpret_cast<const void*>(0x574aa0), 2.0f, &g_5b188c));
+        p[0x53] = reinterpret_cast<uint32_t>(net_object_add_489930(reinterpret_cast<void*>(g_node_5d20fc),
+                                                                     reinterpret_cast<const void*>(0x574aac), 2.0f, &g_5b188c));
+        tree_rebuild_4897a0(reinterpret_cast<void*>(g_node_5d20fc));
+        return 0;
+    case 0x100000:
+        log_w183(0x5754a4);
+        dialog(0x100000, 0x574a58);
+        r = table_entry_flag4_set_4f2d00(static_cast<int>(p[0x4f]));
+        break;
+    case 0x200000:
+        log_w183(0x575454);
+        return dialog(0x200000, 0x574a70);
+    case 0x800000:
+        log_w183(0x575484);  // "C1M7: Retrieval boat landed"
+        p[0] |= 0x800000;
+        return reinterpret_cast<int>(p);
+    case 0x2000000:
+        log_w183(0x575434);  // "C1M7: Retrieval escort leave"
+        p[0] |= 0x2000000;
+        table_entry_deactivate_4f2da0(static_cast<int>(p[0x4f]));
+        c1m7_set_5b859c_mode80_4d3460(p);
+        c1m7_send_escorts_to_retrieval_zone_4d2230(p);
+        log_w183(0x575418);  // "C1M7: Play victory music"
+        r = sound_stream_close_then_play_8_4f2350(0, nullptr);  // Nachbau liest keine Argumente
+        break;
+    case 0x8000000:
+        log_w183(0x5753fc);  // "C1M7: Mission completed"
+        p[0] |= 0x8000000;
+        r = input_dispatch(global_5b7e88_get(), 0x924, 1, 3);
+        p[0x19] = 7;
+        break;
+    default:
+        return static_cast<int>(e < 0x200 ? e - 4 : e);  // EAX nach dem Vergleich (unter 0x200: e - 4)
+    }
+    p[0x12] = 0;
+    return r;
+}
+RE_HOOK(0x4d1470, fn_4d1470, "8b 44 24 0c 83 ec 20 3d 00 40 00 00");
+
+// Missionsphasen (Phase +0x18, Merker +0x28, Freigaben +0x2c): nichts bei Bit 0 in +0x28 oder bei Bit 4 ohne Bit 2; sonst
+// je Phase 1 bis 12 die Aktion und Wechsel per 0x4d4b00 in die nächste (Rückgabe 1), sonst 0. Phase 3: Explosion
+// (Nachricht 0x637, Sprite airexplode.ppm, zwei Effekte 0xf1 am Objekt "Blast", drei Einträge 0x538f00), "Building" bekommt
+// Bit 4, "Horizontal Gate" verliert es. Sprungtabelle 0x4d4828 aus der Exe gelesen.
+// FUNCTION: STTA 0x4d4170
+int __cdecl fn_4d4170(int a, void* pv) {
+    uint8_t* const p = static_cast<uint8_t*>(pv);
+    const uint32_t f = at<uint32_t>(p, 0x28);
+    if (f & 1) return 0;
+    if (!(f & 2) && (f & 4)) return 0;
+    auto unlocked = [p](uint8_t bit) { return (at<uint8_t>(p, 0x2c) & bit) != 0; };
+    switch (at<uint32_t>(p, 0x18)) {
+    case 1: {
+        int t[5] = {1, 0, 0x3f000000, 0x40800000, 0x40800000};  // t[1] setzt das Original nicht
+        input_dispatch(global_5b7ef0_get(), 0x161d, reinterpret_cast<int>(t), 0);
+        at(p, 0x4c) = 0;
+        at<uint32_t>(p, 0x50) = 0x3f800000;
+        at(p, 0x54) = 0;
+        at(p, 0x70) = 1;
+        at<void*>(p, 0xc) = table_instance_new_1f_51ba50(at(p, 0), 0, 0);
+        phase_enter_set_timer_4d4b00(a, p, 2);
+        return 1;
+    }
+    case 2:
+        if (!unlocked(1)) return 0;
+        list_set_flag1_5b7edc_494a90(at(p, 0x1a0));
+        phase_enter_set_timer_4d4b00(a, p, 3);
+        return 1;
+    case 3: {
+        if (!unlocked(2)) return 0;
+        int s8[8] = {0, 0, 0, 0x40000000, 0x40000000, 1, 0x447a0000, 0x32};
+        const int* const g = reinterpret_cast<const int*>(global_5b7f18_get() + 0x18);
+        s8[0] = g[0];
+        s8[1] = g[1];
+        s8[2] = g[2];
+        input_dispatch(global_5b7ecc_get(), 0x637, reinterpret_cast<int>(s8), 0);
+        uint32_t s[26];
+        uint8_t* const disp = static_cast<uint8_t*>(display_get());
+        uint8_t* const rt = at<uint8_t*>(at<void*>(disp, 0x74), 8);
+        using LoadFn = int(__cdecl*)(void* display, const char* name, void* dst, int flag);
+        reinterpret_cast<LoadFn>(at<uintptr_t>(rt, 0x7c))(display_get(), reinterpret_cast<const char*>(0x5651b0), &s[13], 1);
+        s[0] = 0x40a00000;
+        s[1] = 0x41c80000;
+        s[2] = 0x41c80000;
+        s[3] = 0x41000000;
+        s[15] = 0x1e;
+        s[4] = 0x437f0000;
+        s[5] = 0x437f0000;
+        s[6] = 0x437f0000;
+        s[7] = 0x437f0000;
+        s[8] = 0;
+        s[9] = 0;
+        s[10] = 0x43000000;
+        s[11] = 0;
+        s[24] = 0x4d4860;  // Rückruf im Original
+        s[25] = 3;
+        s[14] = 0x3b83126f;
+        s[12] = 0x3f333333;
+        s[23] = 0x3f800000;
+        s[19] = 0;
+        s[20] = 0;
+        s[21] = 0;
+        s[22] = 0x3f800000;
+        const uint32_t* const blast = reinterpret_cast<const uint32_t*>(foreach_result_488110(g_node_5d20fc, 0x575ccc) + 0x10);
+        s[16] = blast[0];
+        s[17] = blast[1];
+        s[18] = blast[2];
+        sound_play_slot_plain_4f4870(0x2bc, &s[16]);
+        table_instance_new_5379f0(0xf1, nullptr, 0, s, 0);
+        s[0] = 0x41c80000;
+        s[1] = 0x40a00000;
+        s[2] = 0x41000000;
+        s[3] = 0x41c80000;
+        table_instance_new_5379f0(0xf1, nullptr, 0, s, 0);
+        float v[7];
+        std::memcpy(&v[0], &s[16], 4);
+        std::memcpy(&v[1], &s[17], 4);
+        float z;
+        std::memcpy(&z, &s[18], 4);
+        v[2] = z + g_float_55c3ec;
+        v[3] = 0.0f;
+        v[4] = 0.0f;
+        v[5] = 0.0f;
+        v[6] = 1.0f;
+        const int* const vi = reinterpret_cast<const int*>(v);
+        list_d0_add_entry_538f00(global_5b7f14_get(), at(p, 0x18c), vi, 0x41700000, 0x41700000, 0x3f800000, nullptr, 0x180a88);
+        v[2] = v[2] + g_float_55c380;
+        void* const e2 =
+            list_d0_add_entry_538f00(global_5b7f14_get(), at(p, 0x188), vi, 0x41200000, 0x41200000, 0x3f800000, nullptr, 0x180a88);
+        v[0] = v[0] + g_float_55c340;
+        v[1] = v[1] - g_float_55c340;
+        list_d0_add_entry_538f00(global_5b7f14_get(), at(p, 0x18c), vi, 0x41500000, 0x41500000, 0x3f800000, nullptr, 0x180a88);
+        if (e2) fields58_5c_set_538ee0(e2, 0x4d4aa0, 0);
+        uint32_t w[3] = {0x446a4000, 0x42a20000, 0x41700000};  // 937, 81, 15
+        uint8_t* obj = nullptr;
+        obj_nearest_by_name1c_54aa40(reinterpret_cast<void*>(global_5b7f14_get()), reinterpret_cast<const char*>(0x56bcf8),
+                                     reinterpret_cast<const float*>(w), &obj);  // "Building"
+        at<uint32_t>(at<uint8_t*>(obj, 8), 0x20) |= 4;
+        w[0] = 0x446a4000;
+        w[1] = 0x42a20000;
+        w[2] = 0x41700000;
+        obj_nearest_by_name1c_54aa40(reinterpret_cast<void*>(global_5b7f14_get()), reinterpret_cast<const char*>(0x575cd4),
+                                     reinterpret_cast<const float*>(w), &obj);  // "Horizontal Gate"
+        at<uint32_t>(at<uint8_t*>(obj, 8), 0x20) &= 0xfffffffbu;
+        foreach_node_cb_4d4c70_4d4c30(0x575ce4);
+        computer_spawn_markers_4d48f0(p);
+        phase_enter_set_timer_4d4b00(a, p, 4);
+        return 1;
+    }
+    case 4:
+        if (!unlocked(4)) return 0;
+        phase_enter_set_timer_4d4b00(a, p, 5);
+        return 1;
+    case 5:
+        send_72b_4add70(locale_get_string_offset(0x32f, 5), 1);
+        send_1713_530c70(global_5b82c8_get(), 0x575c40);
+        list_entry_set_flag20_4f9c70(at(p, 0x1b0));
+        list_entry_set_flag200_4f9cb0(at(p, 0x1b0), 1);
+        phase_enter_set_timer_4d4b00(a, p, 6);
+        return 1;
+    case 6:
+        if (!unlocked(0x10)) return 0;
+        list_remove_by_key_494b10(at(p, 0x1a4));
+        list_delete_by_key_4f9c20(at(p, 0x1b0));
+        global_5b4634_exchange(1);
+        at<void*>(p, 0x14) = table_instance_new_1f_51ba50(at(p, 8), at(at<uint8_t*>(p, 0x184), 0x10), 0);
+        phase_enter_set_timer_4d4b00(a, p, 7);
+        return 1;
+    case 7:
+        if (!unlocked(0x20)) return 0;
+        phase_enter_set_timer_4d4b00(a, p, 8);
+        return 1;
+    case 8:
+        phase_enter_set_timer_4d4b00(a, p, 9);
+        return 1;
+    case 9:
+        if (at<float>(p, 0x78) > at<float>(p, 0x198)) {
+            at(p, 0x78) = 0;
+            toggle_flash_entries_4d4d00(p);
+        }
+        if (!unlocked(0x40)) return 0;
+        send_1713_530c70(global_5b82c8_get(), 0x575c88);
+        phase_enter_set_timer_4d4b00(a, p, 10);
+        return 1;
+    case 10:
+        global_5b4634_exchange(0);
+        table_entry_flag4_set_4f2d00(at(p, 0x350));
+        c3m1_create_flares_4d5290(p, 0, 1);
+        phase_enter_set_timer_4d4b00(a, p, 0xb);
+        return 1;
+    case 11:
+        count_units_set_30_4d40d0(a, p);
+        if (!unlocked(0x80)) return 0;
+        sound_stream_close_then_play_8_4f2350(0, nullptr);  // Nachbau liest keine Argumente
+        phase_enter_set_timer_4d4b00(a, p, 0xc);
+        return 1;
+    case 12:
+        input_dispatch(global_5b7e88_get(), 0x924, 1, 10);
+        return 0;
+    default:
+        return 0;
+    }
+}
+RE_HOOK(0x4d4170, fn_4d4170, "81 ec c0 00 00 00 53 56");
+
+// C3M3: Ereignis e (ein Bit) auslösen: Log-Text, Bit e in *p setzen und die Aktion dazu (Dialoge 0x4e8340 mit Tabelle
+// 0x5761c8 ff., Bugloch-Wellen 0x4f1880, Bergungsboote und -zonen, Techniker, Sieg 0x924). Meist danach +0x9c = 0.
+// Sprungtabelle 0x4d9c88/0x4d9ca4 aus der Exe gelesen (4 bis 0x80). Rückgabe wie EAX (nach 0x4f3180 hier 0).
+// FUNCTION: STTA 0x4d9560
+int __cdecl c3m3_mission_event_4d9560(int a, void* pv, uint32_t e) {
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    auto dialog = [a, p](uint32_t tbl) {
+        return reinterpret_cast<int>(set_flag1_send_1713_4e8340(a, p, static_cast<int>(tbl)));
+    };
+    auto tbl_new = [](uint32_t x) { return reinterpret_cast<int>(table_instance_new_1f_51ba50(static_cast<int>(x), 0, 0)); };
+    int r;
+    switch (e) {
+    case 4:
+        log_w183(0x57774c);  // "C3M3: Dropship clear"
+        p[0] |= 4;
+        log_w183(0x577730);  // "C3M3: Play battle music"
+        r = sound_stream_close_then_play_field_74_4f2330();
+        break;
+    case 8:
+        log_w183(0x577710);  // "C3M3: Found Col Cheng (SS1)"
+        p[0] |= 8;
+        log_w183(0x5776f4);
+        dialog(0x5761c8);
+        c3m3_cheng_deactivates_psi_4db120(p);
+        release_npc_f0_fc_4db730(p);
+        r = list_clear_flag1_5b7edc_494ad0(static_cast<int>(p[0x33]));
+        break;
+    case 0x10:
+        log_w183(0x5776c4);
+        p[0] |= 0x10;
+        log_w183(0x5776a8);
+        r = dialog(0x5761e0);
+        break;
+    case 0x20:
+        log_w183(0x577680);
+        p[0] |= 0x20;
+        log_w183(0x577664);
+        r = dialog(0x5761f8);
+        break;
+    case 0x40:
+        log_w183(0x577640);
+        p[0] |= 0x40;
+        log_w183(0x577624);
+        r = dialog(0x576210);
+        break;
+    case 0x80:
+        log_w183(0x577600);
+        p[0] |= 0x80;
+        log_w183(0x5775e4);
+        r = dialog(0x576228);
+        break;
+    case 0x100:
+        log_w183(0x5775c8);
+        p[0] |= 0x100;
+        r = dialog(0x576240);
+        break;
+    case 0x200:
+        log_w183(0x57752c);  // "C3M3: Egg Fall (SS6)"
+        p[0] |= 0x200;
+        r = c3m3_pushed_units_selection_4db790(a, p);
+        break;
+    case 0x400:
+        log_w183(0x577568);
+        p[0] |= 0x400;
+        dialog(0x576258);
+        log_w183(0x577544);  // "C3M3: 2nd wave bugholes triggered"
+        r = static_cast<int>(handles_notify_5b8374_4f1880(2, 0, 0x41200000));
+        break;
+    case 0x800:
+        log_w183(0x5775a0);  // "C3M3: Arrive at Psychic Academy"
+        p[0] |= 0x800;
+        log_w183(0x577584);
+        dialog(0x576280);
+        list_clear_flag1_5b7edc_494ad0(static_cast<int>(p[0x35]));
+        r = list_entry_clear_flag20_4f9c90(static_cast<int>(p[0x36]));
+        break;
+    case 0x1000: {
+        log_w183(0x577510);
+        p[0] |= 0x1000;
+        r = dialog(0x5762b0);
+        uint32_t f1 = p[1];
+        if (!(f1 & 8)) {
+            p[1] = f1 | 8;
+            r = unit_slot_stop_14c_4dca70(p, 0);
+        }
+        f1 = p[1];
+        if (!(f1 & 0x10)) {
+            p[1] = f1 | 0x10;
+            r = unit_slot_stop_14c_4dca70(p, 1);
+        }
+        f1 = p[1];
+        if (f1 & 0x20) {
+            r = static_cast<int>(f1);
+        } else {
+            p[1] = f1 | 0x20;
+            r = unit_slot_stop_14c_4dca70(p, 2);
+        }
+        break;
+    }
+    case 0x2000:
+        log_w183(0x5774d4);  // "C3M3: Found Technicians (SS11)"
+        p[0] |= 0x2000;
+        log_w183(0x5774b8);
+        dialog(0x5762e0);
+        r = list_clear_flag1_5b7edc_494ad0(static_cast<int>(p[0x34]));
+        p[0x29] = 0;
+        return r;
+    case 0x4000:
+        log_w183(0x5774f4);
+        p[0] |= 0x4000;
+        return dialog(0x5762f8);
+    case 0x8000:
+        log_w183(0x57749c);
+        p[0] |= 0x8000;
+        return dialog(0x576310);
+    case 0x10000:
+        log_w183(0x5773fc);
+        p[0] |= 0x10000;
+        r = tbl_new(p[0xc]);
+        p[0x17] = static_cast<uint32_t>(r);
+        return r;
+    case 0x20000:
+        log_w183(0x57744c);
+        p[0] |= 0x20000;
+        log_w183(0x577424);
+        missioncont_unlock_rzone_4f3180(static_cast<int>(p[0x73]));
+        return c3m3_set_retrieval_zone_ability_4da7e0(reinterpret_cast<void*>(p[0x73]), 5);
+    case 0x40000:
+        log_w183(0x577474);
+        p[0] |= 0x40000;
+        list_entry_clear_flag20_4f9c90(static_cast<int>(p[0x37]));
+        r = tbl_new(p[0xd]);
+        p[0x18] = static_cast<uint32_t>(r);
+        return r;
+    case 0x200000:
+        log_w183(0x5773d0);
+        p[0] |= 0x200000;
+        r = tbl_new(p[0xa]);
+        p[0x15] = static_cast<uint32_t>(r);
+        return r;
+    case 0x400000:
+        log_w183(0x577378);
+        p[0] |= 0x400000;
+        log_w183(0x57734c);
+        missioncont_unlock_rzone_4f3180(static_cast<int>(p[0x74]));
+        c3m3_set_retrieval_zone_ability_4da7e0(reinterpret_cast<void*>(p[0x74]), 5);
+        r = c3m3_send_technicians_4dac70(p);
+        p[0x29] = 0;
+        return r;
+    case 0x800000:
+        log_w183(0x5773a4);
+        p[0] |= 0x800000;
+        r = tbl_new(p[0xb]);
+        p[0x16] = static_cast<uint32_t>(r);
+        return r;
+    case 0x2000000:
+        log_w183(0x577314);  // "C3M3: 4th wave bugholes triggered"
+        p[0] |= 0x2000000;
+        return static_cast<int>(handles_notify_5b8374_4f1880(4, 0, 0x40a00000));
+    case 0x8000000:
+        log_w183(0x5772d4);  // "C3M3: Cleared for retrieval"
+        p[0] |= 0x8000000;
+        r = table_entry_flag4_set_4f2d00(static_cast<int>(p[0x72]));
+        break;
+    case 0x10000000:
+        log_w183(0x5772f4);
+        p[0] |= 0x10000000;
+        r = tbl_new(p[0xe]);
+        p[0x19] = static_cast<uint32_t>(r);
+        return r;
+    case 0x20000000:
+        log_w183(0x5772b4);  // "C3M3: Retrieval boat landed"
+        p[0] |= 0x20000000;
+        missioncont_unlock_rzone_4f3180(static_cast<int>(p[0x72]));
+        return 0;
+    case 0x40000000:
+        log_w183(0x57727c);  // "C3M3: Play retrieval out"
+        p[0] |= 0x40000000;
+        p[0x1a] = static_cast<uint32_t>(tbl_new(p[0xf]));
+        log_w183(0x577260);  // "C3M3: Play victory music"
+        sound_stream_close_if_enabled_4f51c0(7);
+        r = sound_stream_close_then_play_8_4f2350(0, nullptr);  // Nachbau liest keine Argumente
+        break;
+    case 0x80000000:
+        log_w183(0x577298);  // "C3M3: Mission completed"
+        p[0] |= 0x80000000;
+        r = input_dispatch(global_5b7e88_get(), 0x924, 1, 5);
+        p[0x31] = 8;
+        break;
+    default:
+        return static_cast<int>(e < 0x100 ? e - 4 : e);  // EAX nach dem Vergleich (unter 0x100: e - 4)
+    }
+    p[0x27] = 0;
+    return r;
+}
+RE_HOOK(0x4d9560, c3m3_mission_event_4d9560, "8b 44 24 0c 56 3d 00 80 00 00");
+
+// C3M3: Missionsablauf nach Zustand +0xc4 (0: Start 0x4d9510; 2, 3, 5, 7: Ereignisse 0x4d9560 nach Bits in *p, +4, +8,
+// +0x10, +0x14 und Zeit +0x9c, Lastwagen 0x4d9fd0, Eierfall 0x4db860, Auslöser 0x4d9d30 nach Zeit +0xa0 und Lautstärke,
+// Truppen 0x4dcb30/0x4dcba0/0x4dcad0 nach Zeit +0xc0; 6: Zustand 7). Danach bei global_5b7e84 == 1 die Bergung (Zeit +0xa4).
+// Sprungtabelle 0x4d94e4 aus der Exe gelesen. Rückgabe: global_5b7e84 bzw. letzter Aufruf im Bergungsteil, sonst 1 (im
+// Original Restwert in EAX, teils das Statuswort aus FNSTSW).
+// FUNCTION: STTA 0x4d8e00
+int __cdecl c3m3_update_4d8e00(int a, void* pv) {
+    uint8_t* const b = static_cast<uint8_t*>(pv);
+    uint32_t* const p = static_cast<uint32_t*>(pv);
+    auto ev = [a, pv](uint32_t e) { return c3m3_mission_event_4d9560(a, pv, e); };
+    auto trig = [a, pv](int code) { return c3m3_trigger_4d9d30(a, pv, code); };
+    auto t9c = [b] { return at<float>(b, 0x9c); };
+    auto tick = [b](int off) {
+        const float t = frame_seconds_get() + at<float>(b, off);
+        at<float>(b, off) = t;
+        return t;
+    };
+    uint32_t f;
+    switch (p[0x31]) {
+    case 0:
+        c3m3_begin_mission_4d9510(reinterpret_cast<void*>(a), pv);
+        break;
+    case 2:
+        if (!(p[0] & 0x40) && (p[1] & 4) && t9c() > g_float_55c4b0) ev(0x40);
+        break;
+    case 3:
+        f = p[0];
+        if (!(f & 0x80) && (f & 0x40) && t9c() > g_float_55c8d0) ev(0x80);
+        f = p[0];
+        if (!(f & 0x100) && (f & 0x80) && t9c() > g_float_55c3bc) ev(0x100);
+        if ((p[0] & 0x200) && !(p[2] & 0x8000)) c3m3_update_egg_fall_4db860(a, pv);
+        if (!(p[0] & 0x400) && (p[2] & 0x8000) && t9c() > g_float_55c344) ev(0x400);
+        break;
+    case 5:
+        if (!(p[4] & 2) && (p[0] & 0x800) && t9c() > g_float_one) c3m3_truck_event_4d9fd0(a, pv, 2);
+        if (!(p[0] & 0x1000) && (p[4] & 4) && t9c() > g_float_55c344) ev(0x1000);
+        f = p[4];
+        if (!(f & 0x10) && (f & 8) && (p[5] & 2)) c3m3_truck_event_4d9fd0(a, pv, 0x10);
+        if (p[4] & 0x10) {
+            f = p[1];
+            if (!(f & 0x40) && (f & 8) && tick(0xc0) > g_float_55c344) {
+                at(b, 0xc0) = 0;
+                p[1] |= 0x40;
+                repeat_341_arr14c_4dcb30(p, 0, 2, 0x1a);
+                repeat_341_arr14c_4dcb30(p, 1, 2, 0x1a);
+                repeat_341_arr14c_4dcb30(p, 1, 1, 0x11);
+                repeat_341_arr14c_4dcb30(p, 2, 1, 0x1a);
+                repeat_341_arr14c_4dcb30(p, 2, 2, 0x11);
+            }
+            f = p[1];
+            if (!(f & 0x2000) && (f & 0x40) && tick(0xc0) > g_float_55c3b0) {
+                at(b, 0xc0) = 0;
+                p[1] |= 0x2000;
+                handles_notify_5b8374_4f1880(3, 0, 0x40a00000);
+            }
+            f = p[1];
+            if (!(f & 0x80) && (f & 0x2000) && tick(0xc0) > g_float_55c344) {
+                at(b, 0xc0) = 0;
+                p[1] |= 0x80;
+                repeat_341_arr14c_4dcb30(p, 1, 2, 0x1a);
+                repeat_341_arr14c_4dcb30(p, 2, 1, 0x1a);
+                repeat_341_arr14c_4dcb30(p, 2, 2, 0x11);
+            }
+        }
+        f = p[0];
+        if ((f & 0x20000) && !(f & 0x40000) && (p[4] & 0x20)) ev(0x40000);
+        break;
+    case 6:
+        p[0x31] = 7;
+        break;
+    case 7:
+        if (!(p[3] & 1) && (p[0] & 0x100000)) trig(1);
+        if ((p[3] & 1) && (p[5] & 0x10)) {
+            const float t = tick(0xa0);
+            if (!(p[3] & 2) && t > g_float_55c404) trig(2);
+            if (p[3] & 2) {
+                const float vol = static_cast<float>(sound_get_volume_4f9dd0());
+                // TEST AH,0x41 / JZ: weiter bei vol <= Grenze oder NaN
+                if (!(p[3] & 4) && !(vol > g_float_55c51c)) trig(4);
+                f = p[1];
+                if (!(f & 0x400) && !(vol > g_float_55c8cc)) {
+                    p[1] = f | 0x400;
+                    unit_slot_stop_158_4dcad0(p, 2);
+                }
+                f = p[1];
+                if (!(f & 0x100) && !(vol > g_float_55c8cc)) {
+                    p[1] = f | 0x100;
+                    unit_slot_stop_158_4dcad0(p, 0);
+                }
+                f = p[1];
+                if (!(f & 0x800) && !(vol > g_float_55c840)) {
+                    p[1] = f | 0x800;
+                    repeat_341_arr158_4dcba0(p, 0, 2, 0x1a);
+                    repeat_341_arr158_4dcba0(p, 0, 2, 0x11);
+                    repeat_341_arr158_4dcba0(p, 2, 2, 0x1a);
+                    repeat_341_arr158_4dcba0(p, 2, 1, 0x11);
+                }
+                if (!(p[3] & 8) && !(vol > g_float_55c4e0)) trig(8);
+                if (!(p[3] & 0x10) && !(vol > g_float_55c550)) trig(0x10);
+                f = p[1];
+                if (!(f & 0x200) && !(vol > g_float_55c564)) {
+                    p[1] = f | 0x200;
+                    unit_slot_stop_158_4dcad0(p, 1);
+                }
+                if (!(p[0] & 0x10000000) && !(vol > g_float_55c4c4)) ev(0x10000000);
+                f = p[1];
+                if (!(f & 0x1000) && !(vol > g_float_55c8c8)) {
+                    p[1] = f | 0x1000;
+                    repeat_341_arr158_4dcba0(p, 0, 2, 0x1a);
+                    repeat_341_arr158_4dcba0(p, 0, 1, 0x11);
+                    repeat_341_arr158_4dcba0(p, 1, 2, 0x1a);
+                    repeat_341_arr158_4dcba0(p, 1, 1, 0x11);
+                    repeat_341_arr158_4dcba0(p, 2, 2, 0x1a);
+                }
+                if (!(p[3] & 0x20) && !(vol > g_float_55c3bc)) trig(0x20);
+            }
+        }
+        f = p[0];
+        if (!(f & 0x40000000) && (f & 0x20000000)) {
+            uint8_t* const s = send_11b_49adc0();
+            if (s && unit_count_flag_filter_497ba0(at(s, 8), 0x1004000, 0x10000000) == 0) ev(0x40000000);
+        }
+        f = p[0];
+        if (!(f & 0x80000000) && (f & 0x40000000) && t9c() > g_float_55c380) ev(0x80000000);
+        break;
+    default:
+        break;
+    }
+    int r = global_5b7e84_get();
+    if (r != 1) return r;
+    if (!(p[5] & 4) && (p[0] & 0x2000)) {
+        if (tick(0xa4) > g_float_55c66c) {
+            at(b, 0xa4) = 0;
+            log_w183(0x57721c);  // "C3M3: Technician retrieval zone e..."
+            p[5] |= 4;
+            r = table_entry_flag4_set_4f2d00(static_cast<int>(p[0x74]));
+        }
+        if (!(p[0] & 0x2000000) && at<float>(b, 0xa4) > g_float_55c4c4) r = ev(0x2000000);
+    }
+    if (!(p[0] & 0x200000) && (p[5] & 8)) r = ev(0x200000);
+    if (p[0x45] == 0 && (p[0] & 0x400000)) {
+        if (tick(0xa4) > g_float_55c358) {
+            at(b, 0xa4) = 0;
+            if (!(p[0] & 0x800000)) r = ev(0x800000);
+        }
+    }
+    if (!(p[0] & 0x10000) && (p[5] & 2)) r = ev(0x10000);
+    return r;
+}
+RE_HOOK(0x4d8e00, c3m3_update_4d8e00, "55 8b 6c 24 08 56 8b 74 24 10");

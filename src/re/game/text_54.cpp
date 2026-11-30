@@ -3488,7 +3488,6 @@ auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, .
 auto* const spw_object_file_load_5344a0 = re::orig<int __cdecl(const char*, int, void*, uint32_t)>(0x5344a0);
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, uint32_t)>(0x55ba20);
 void* __cdecl fn_543820(int ctx, uint32_t* out_w, uint32_t* out_h);  // nachgebaut weiter unten
-auto* const fn_53faa0 = re::orig<int __cdecl(uint32_t, void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(0x53faa0);
 int __cdecl fn_5492c0(void* node);           // nachgebaut weiter unten
 int __cdecl fn_540810(void* obj, void* unused);  // nachgebaut weiter unten
 int __cdecl fn_548fb0(uint32_t obj, uint32_t origin, uint32_t dir, uint32_t a4, uint32_t out_point, uint32_t best,
@@ -3563,6 +3562,7 @@ float& g_dat_5c6d38 = re::global<float>(0x5c6d38);
 
 using SpwVisitCb = int(__cdecl*)(uint8_t*, uint32_t, int);
 }  // namespace
+int __cdecl spw_create_dynamic_object_data_53faa0(uint32_t a1, void* a2, uint32_t type, uint32_t parent, uint32_t a5, uint32_t a6, uint32_t a7);  // nachgebaut weiter unten
 int __cdecl fn_541430(void* obj_a, uint32_t idx_a, int obj_b, int idx_b, int out, int scale_out);  // nachgebaut weiter unten
 int __cdecl fn_5457f0(const char* name, int a2, void* out, uint32_t scale_bits, int share);  // nachgebaut weiter unten
 int __cdecl fn_549ee0(void* node, void* rect);                                                // nachgebaut weiter unten
@@ -3879,7 +3879,7 @@ RE_HOOK(0x540210, spw_find_trace_by_name_or_minus1_540210, "53 8b 5c 24 08 8b 0d
 void* __cdecl dynamic_object_create_5400b0(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f) {
     void* obj = heap_alloc_zero(g_dat_869d48, 0x16c);
     if (!obj) return obj;
-    if (fn_53faa0(a, obj, b, c, d, e, f) != 0) {
+    if (spw_create_dynamic_object_data_53faa0(a, obj, b, c, d, e, f) != 0) {
         spw_entries_set_fields_540510(static_cast<uint8_t*>(obj), 0, 0xffffffff, 0x53f5d0, 0);
         return obj;
     }
@@ -3893,7 +3893,7 @@ RE_HOOK(0x5400b0, dynamic_object_create_5400b0, "a1 48 9d 86 00 56 68 6c 01 00 0
 void* __cdecl dynamic_object_create_arg7_540120(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g) {
     void* obj = heap_alloc_zero(g_dat_869d48, 0x16c);
     if (!obj) return obj;
-    if (fn_53faa0(a, obj, b, c, d, e, f) != 0) {
+    if (spw_create_dynamic_object_data_53faa0(a, obj, b, c, d, e, f) != 0) {
         spw_entries_set_fields_540510(static_cast<uint8_t*>(obj), g, 0xffffffff, 0x53f5d0, 0);
         return obj;
     }

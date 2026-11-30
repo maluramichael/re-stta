@@ -8799,3 +8799,166 @@ void* __cdecl tessellate_clip_53db10(uint8_t* verts, int uv_count, uint32_t* cou
     return cur;
 }
 RE_HOOK(0x53db10, tessellate_clip_53db10, "8b 54 24 14 81 ec b4 00 00 00");
+
+// ---- Paket w18_4: große Funktionen aus 0x530000 bis 0x53ffff ----
+namespace {
+auto* const field60_one_53f960 = re::orig<void* __cdecl(void*)>(0x53f960);
+}  // namespace
+
+// SPW_CreateDynamicObjectData: Objekt a2 der Art type (< 700, Tabelle g_spw_types, Schritt 0x60) im Kontext a1
+// anlegen: Felder aus der Art, Spurtabellen +0xe0/+0xe4, Listen +0xd4/+0xd8, Einhängen unter parent (+0xac) oder in
+// a1+0x28. Arten 0x2ba/0x2bb ohne dynamische Daten (Rückgabe 1). Sonst 1 bzw. 0 nach Speicherfehler; wie im Original
+// wird am Ende a2+0x14 auch bei a2 == 0 gelesen.
+// FUNCTION: STTA 0x53faa0
+int __cdecl spw_create_dynamic_object_data_53faa0(uint32_t a1, void* a2, uint32_t type, uint32_t parent, uint32_t a5,
+                                                  uint32_t a6, uint32_t a7) {
+    uint8_t* const o = static_cast<uint8_t*>(a2);
+    uint8_t* const ctx = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(a1));
+    const uint32_t* const init = reinterpret_cast<const uint32_t*>(static_cast<uintptr_t>(a6));
+    const char* const err = reinterpret_cast<const char*>(0x5ad148);
+    int ok = 1;
+    if (a1 != 0 && type < 0x2bc && o != nullptr) {
+        const int t = static_cast<int>(type) * 0x60;
+        at<uint32_t>(o, 0xcc) = at<uint32_t>(g_spw_types + t, 0x44);
+        at<uint32_t>(o, 0xc0) = at<uint32_t>(g_spw_types + t, 0x48);
+        at<uint32_t>(o, 0xc4) = at<uint32_t>(g_spw_types + t, 0x4c);
+        at<uint32_t>(o, 0xc8) = at<uint32_t>(g_spw_types + t, 0x50);
+        if (type == 0x2bb || type == 0x2ba) {
+            at<uint32_t>(o, 0x14) = type;
+            at<uint32_t>(o, 0xa4) = parent;
+            at<uint32_t>(o, 0xa8) = a5;
+            field8_set_53bee0(o, static_cast<int>(a5));
+            for (int i = 0; i < 8; ++i) at<uint32_t>(o, 0x18 + i * 4) = init[i];
+            at<void*>(o, 0x10) = o;
+            field60_one_53f960(o + 0x38);
+            at<uint32_t>(o, 0xa0) = a7;
+            at<int>(o, 0xd0) = 0;
+            at<uint32_t>(o, 0xdc) = a1;
+            ++at<int>(ctx, 0x10);
+            at<int>(o, 0x110) = -1;
+            at<uint32_t>(o, 0xc) = at<uint32_t>(g_spw_types + t, 0x38) | 0x10000000;
+            list_init(o + 0xac);
+            if (parent != 0)
+                list_insert_sorted(reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(parent)) + 0xac, o);
+            else
+                list_push_front(ctx + 0x28, o);
+            at<int>(o, 0xf0) = 0;
+            at<int>(o, 0xf4) = 0;
+            ++at<int>(g_spw_types + t, 0x54);
+            at<uint32_t>(o, 0x120) = 0x53f5c0;  // engine_noop
+            return 1;
+        }
+        int bad = 0;
+        void* tr = heap_alloc_zero(g_dat_869d48, at<int>(g_spw_types + t, 0x24) * 0x4c);
+        at<void*>(o, 0xe4) = tr;
+        if (!tr) {
+            bad = 1;
+            bt_message(err);
+        }
+        void* nodes = heap_alloc_zero(g_dat_869d48, at<int>(g_spw_types + t, 0x1c) * 0x14);
+        at<void*>(o, 0xe0) = nodes;
+        if (!nodes) {
+            bt_message(err);
+            ok = 0;
+            bt_message(err);
+        } else if (bad) {
+            ok = 0;
+            bt_message(err);
+        } else {
+            at<uint32_t>(o, 0xa4) = parent;
+            at<int>(o, 0x168) = 0;
+            at<uint32_t>(o, 0x14) = type;
+            at<uint32_t>(o, 0xa8) = a5;
+            field8_set_53bee0(o, static_cast<int>(a5));
+            for (int i = 0; i < 8; ++i) at<uint32_t>(o, 0x18 + i * 4) = init[i];
+            at<void*>(o, 0x10) = o;
+            field60_one_53f960(o + 0x38);
+            at<uint32_t>(o, 0xa0) = a7;
+            at<int>(o, 0xd0) = 0;
+            at<uint32_t>(o, 0xdc) = a1;
+            ++at<int>(ctx, 0x10);
+            at<uint32_t>(o, 0xc) = at<uint32_t>(g_spw_types + t, 0x38);
+            at<int>(o, 0x110) = -1;
+            at<uint32_t>(o, 0x124) = 0x3e99999a;  // 0.3f
+            at<int>(o, 0x11c) = 0;
+            at<int>(o, 0x118) = 0;
+            at<int>(o, 0x114) = 0;
+            list_init(o + 0xac);
+            for (int off = 0x128; off <= 0x144; off += 4) at<uint32_t>(o, off) = 0x437f0000;  // 255.0f
+            uint32_t base24 = 0;
+            for (uint32_t i = 0, so = 0; i < at<uint32_t>(g_spw_types + t, 0x1c); ++i, so += 0x14, base24 += 0x24) {
+                at<void*>(at<uint8_t*>(o, 0xe0) + so, 4) =
+                    heap_alloc_zero(g_dat_869d48, at<int>(g_spw_types + t, 0x20) << 2);
+                if (at<int>(at<uint8_t*>(o, 0xe0) + so, 4) == 0) {
+                    ok = 0;
+                    continue;
+                }
+                for (uint32_t k = 0; k < at<uint32_t>(g_spw_types + t, 0x20); ++k) {
+                    uint32_t* const slots = at<uint32_t*>(at<uint8_t*>(o, 0xe0) + so, 4);
+                    if (k == 0)
+                        slots[0] = at<uint32_t>(g_spw_types + t, 0x2c) + base24;
+                    else
+                        slots[k] = 0;
+                }
+                at<int>(at<uint8_t*>(o, 0xe0) + so, 8) = 0;
+                at<uint32_t>(at<uint8_t*>(o, 0xe0) + so, 0xc) = 0x3f800000;  // 1.0f
+                at<int>(at<uint8_t*>(o, 0xe0) + so, 0x10) = 1;
+            }
+            const uint32_t n = at<uint32_t>(g_spw_types + t, 0x1c);
+            if (n == 0) {
+                at<void*>(o, 0xd4) = nullptr;
+                at<void*>(o, 0xd8) = nullptr;
+            } else {
+                at<void*>(o, 0xd8) = heap_alloc_zero(g_dat_869d48, static_cast<int>(n << 2));
+                void* lists = heap_alloc_zero(g_dat_869d48, at<int>(g_spw_types + t, 0x1c) << 3);
+                at<void*>(o, 0xd4) = lists;
+                if (!lists || !at<void*>(o, 0xd8)) {
+                    ok = 0;
+                    bt_message(err);
+                } else {
+                    const uint32_t cnt = at<uint32_t>(g_spw_types + t, 0x1c);
+                    for (uint32_t k = 0; k < cnt; ++k) {
+                        list_init(at<uint8_t*>(o, 0xd4) + k * 8);
+                        void* first = list_first(at<uint8_t*>(o, 0xd4) + k * 8);
+                        at<void**>(o, 0xd8)[k] = first;
+                    }
+                }
+            }
+            for (uint32_t j = 0, jo = 0; j < at<uint32_t>(g_spw_types + t, 0x20); ++j, jo += 0x10) {
+                uint32_t cnt = at<uint32_t>(at<uint8_t*>(g_spw_types + t, 0x28) + jo, 0);
+                for (uint32_t dsto = 0, srco = 0; cnt != 0; --cnt, dsto += 0x4c, srco += 0x7c) {
+                    uint8_t* const dst = at<uint8_t*>(o, 0xe4) + dsto;
+                    uint8_t* const src = at<uint8_t*>(at<uint8_t*>(g_spw_types + t, 0x28) + jo, 0xc) + srco;
+                    for (int i = 0; i < 8; ++i) at<uint32_t>(dst, 0x1c + i * 4) = at<uint32_t>(src, 0x44 + i * 4);
+                    at<int>(dst, 0x40) = -1;
+                    at<uint32_t>(dst, 0) = at<uint32_t>(src, 8);
+                    const int ref = at<int>(src, 0x24);
+                    uint8_t* link = nullptr;
+                    if (ref != 0) {
+                        const int first = at<int>(at<uint8_t*>(g_spw_types + t, 0x28) + jo, 0xc);
+                        link = at<uint8_t*>(o, 0xe4) + ((ref - first) / 0x7c) * 0x4c;
+                    }
+                    at<uint8_t*>(dst, 0x3c) = link;
+                }
+            }
+            if (parent != 0)
+                list_insert_sorted(reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(parent)) + 0xac, o);
+            else
+                list_push_front(ctx + 0x28, o);
+            if (at<uint32_t>(g_spw_types + t, 0x3c) < 1) {
+                at<int>(o, 0xf0) = 0;
+                at<int>(o, 0xf4) = 0;
+            } else {
+                bt_fatal(reinterpret_cast<const char*>(0x5ad110), g_spw_types + t + 8);
+            }
+            ++at<int>(g_spw_types + t, 0x54);
+            at<uint32_t>(o, 0x120) = 0x53f5c0;  // engine_noop
+        }
+    }
+    if (at<volatile int>(o, 0x14) == 0) {
+        ok = 0;
+        bt_message(err);
+    }
+    return ok;
+}
+RE_HOOK(0x53faa0, spw_create_dynamic_object_data_53faa0, "83 ec 08 8b 44 24 0c 53");

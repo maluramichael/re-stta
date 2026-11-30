@@ -2052,3 +2052,212 @@ int __cdecl ss_sequence_update_51be70(int a1, uint8_t* a2, uint8_t* obj, float a
     return i;
 }
 RE_HOOK(0x51be70, ss_sequence_update_51be70, "83 ec 08 53 8b 5c 24 18 55 56");
+
+// ---- Paket w18_4: große Funktionen aus 0x510000 bis 0x51ffff ----
+namespace {
+auto* const renderer_table = re::orig<uint8_t* __cdecl()>(0x402460);
+auto* const locale_text_1a7 = re::orig<const char* __cdecl(int)>(0x4aed10);
+auto* const locale_text_1c6 = re::orig<const char* __cdecl(int)>(0x4aed50);
+auto* const entry_kind_check_4aeca0 = re::orig<int __cdecl(void*)>(0x4aeca0);
+auto* const table_592488_entry = re::orig<int __cdecl(int)>(0x4b0040);
+auto* const renderer_view_reset_4aebb0 = re::orig<int __cdecl(int, int, int)>(0x4aebb0);
+auto* const table_entry_4aeb90 = re::orig<void* __cdecl(void*, int)>(0x4aeb90);
+auto* const string_draw_minus_width_538730 =
+    re::orig<int __cdecl(int, int, int, float, float, float, uint32_t)>(0x538730);
+const float& g_float_55c738 = re::global<const float>(0x55c738);
+
+// Zeiger aus der Layouttabelle (je Eintrag 12 Byte, erstes Wort: Rechteck x +0xc, y +0x10, Breite +0x14).
+uint8_t* layout_w181(uint32_t addr) { return re::global<uint8_t*>(addr); }
+
+// x87 wie im Original (ein Rundungsschritt beim FSTP), unabhängig von der FPU-Genauigkeit.
+float x87_add_int_w181(int v, float acc) {  // v + acc
+    float r;
+    __asm {
+        fild dword ptr [v]
+        fadd acc
+        fstp r
+    }
+    return r;
+}
+float x87_sub_int_w181(float a, int n) {  // a - n
+    float r;
+    __asm {
+        fild dword ptr [n]
+        fsubr a
+        fstp r
+    }
+    return r;
+}
+// Abschneiden mit dem Original-__ftol (0x54dd50), Zwischenwerte in Erweiterung.
+__declspec(naked) int __cdecl ftol_w181(float) {
+    __asm {
+        fld dword ptr [esp + 4]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+__declspec(naked) int __cdecl ftol_mul_int_w181(int, float) {  // ftol(v * f)
+    __asm {
+        fild dword ptr [esp + 4]
+        fmul dword ptr [esp + 8]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+__declspec(naked) int __cdecl ftol_mul_w181(float, float) {  // ftol(a * b)
+    __asm {
+        fld dword ptr [esp + 4]
+        fmul dword ptr [esp + 8]
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+// ftol(min(a * 255 + 0x55c52c, 255)), Vergleich wie im Original (NaN bleibt ungeklemmt).
+__declspec(naked) int __cdecl ftol_scaled_clamped_w181(float) {
+    __asm {
+        fld dword ptr [esp + 4]
+        mov eax, 0x55c314
+        fmul dword ptr [eax]
+        mov eax, 0x55c52c
+        fadd dword ptr [eax]
+        mov eax, 0x55c314
+        fcom dword ptr [eax]
+        fnstsw ax
+        test ah, 0x41
+        jnz keep
+        fstp st(0)
+        mov eax, 0x55c314
+        fld dword ptr [eax]
+    keep:
+        mov eax, 0x54dd50
+        call eax
+        ret
+    }
+}
+}  // namespace
+
+// Werteseite der Einheit p (Auswahl +0x2f4): Name, Bild, Beschriftungen 0x1e1..0x1e5 mit Werten aus p+0x34+32*i
+// (mal Faktor), acht Felder mit Farben nach den Tabellen +0x98 und +0x2f8, Zusatzbild nach Bit 1/3/4 von +0x44 und
+// Hinweis 0x3ed bei abweichendem +0x54. Rückgabe wie EAX.
+// FUNCTION: STTA 0x51f080
+int __cdecl unit_stats_screen_draw_51f080(int view, uint8_t* p) {
+    uint8_t* const obj = at<uint8_t*>(p, 4);
+    const int idx = at<int>(p, 0x2f4);
+    uint8_t* const v10 = at<uint8_t*>(obj, 0x10);
+    uint8_t* b = at<uint8_t*>(at<uint8_t*>(p, 0x304), idx * 4 + 0x1f4);
+    uint8_t* const a = at<uint8_t*>(at<uint8_t*>(obj, 0x18), idx * 4 + 0x1f4);
+    float scale;
+    if (at<uint8_t>(a, 0x44) & 2) {
+        b = a;
+        scale = 0.0f;
+    } else if (at<int>(p, 0x2dc) == 0) {
+        scale = at<float>(p, 0x2ec) * g_float_55c738;
+    } else {
+        scale = 1.0f;
+    }
+    uint8_t* const stats = p + idx * 32 + 0x34;
+    const int font = global_5b1910_get();
+    const float off = x87_sub_int_w181(g_float_55c960, at<int>(at<uint8_t*>(at<uint8_t*>(v10, 0xc), 0x74), 0x4c));
+    uint8_t* const rt = renderer_table();
+    reinterpret_cast<int(__cdecl*)(int)>(at<void*>(rt, 0x40))(display_get());
+
+    uint8_t* r = layout_w181(0x58af40);
+    float y = static_cast<float>(at<int>(r, 0x10));
+    float x = x87_add_int_w181(at<int>(r, 0xc), off);
+    const char* t = locale_text_1a7(at<int>(b, 0x54));
+    string_draw_5386a0(view, font, reinterpret_cast<int>(va_format(str_51(0x56c64c), t, b)), x, y, 1.0f, 0xffcfe1ff);
+
+    r = layout_w181(0x58afb8);
+    const int kind = entry_kind_check_4aeca0(b + 0x48);
+    const int ent = table_592488_entry(at<int>(b, 0x84));
+    const int img = renderer_view_reset_4aebb0(at<int>(at<uint8_t*>(p, 4), 0x1c), ent, kind);
+    y = static_cast<float>(at<int>(r, 0x10));
+    x = x87_add_int_w181(at<int>(r, 0xc), off);
+    quad_submit_53a900(reinterpret_cast<void*>(view), reinterpret_cast<void*>(img), x, y, 0x3f800000, 0xffffffff);
+
+    auto label = [&](uint32_t row, int id, uint32_t color) {
+        uint8_t* const g = layout_w181(row);
+        const float yy = static_cast<float>(at<int>(g, 0x10));
+        const float xx = x87_add_int_w181(at<int>(g, 0xc), off);
+        string_draw_5386a0(view, font, locale_get_string(id), xx, yy, 1.0f, color);
+    };
+    auto value = [&](uint32_t row, int v, uint32_t color) {
+        uint8_t* const g = layout_w181(row);
+        const float yy = static_cast<float>(at<int>(g, 0x10));
+        const float xx = x87_add_int_w181(at<int>(g, 0x14) + at<int>(g, 0xc), off);
+        string_draw_minus_width_538730(view, font, reinterpret_cast<int>(va_format(str_51(0x5610d4), v)), xx, yy, 1.0f,
+                                       color);
+    };
+    label(0x58afc4, 0x1e1, 0xffcfe1ff);
+    value(0x58afd0, ftol_mul_int_w181(at<int>(stats, 0x10), scale), 0xffcfe1ff);
+    label(0x58afdc, 0x1e2, 0xffcfe1ff);
+    value(0x58afe8, ftol_mul_int_w181(at<int>(stats, 0x8), scale), 0xffcfe1ff);
+    label(0x58aff4, 0x1e3, 0xffcfe1ff);
+    value(0x58b000, ftol_mul_int_w181(at<int>(stats, 0xc), scale), 0xffcfe1ff);
+    label(0x58b00c, 0x1e4, 0xffcfe1ff);
+    value(0x58b018, ftol_w181(scale), 0xffcfe1ff);
+    label(0x58b024, 0x1e5, 0xffff0000);
+    value(0x58b030, ftol_mul_int_w181(at<int>(stats, 0x14), scale), 0xffff0000);
+
+    int i = 0;
+    for (uint32_t tab = 0x58af4c; tab < 0x58afac; tab += 0xc, ++i) {
+        uint32_t color = 0xff323232;
+        if (!(at<uint8_t>(b, 0x44) & 2)) {
+            if (at<int>(a, 0x98 + i * 4) == 1) {
+                color = 0xffffffff;
+            } else if (at<int>(b, 0x98 + i * 4) == 1) {
+                const int cur = at<int>(p, 0x2f8);
+                if (cur > i) {
+                    color = 0xffffffff;
+                } else if (cur == i) {
+                    const uint32_t c = static_cast<uint8_t>(ftol_scaled_clamped_w181(at<float>(p, 0x2e0)));
+                    color = 0xff000000u | c << 16 | c << 8 | c;
+                    uint8_t* const g = layout_w181(0x58afac);
+                    const float yy = static_cast<float>(at<int>(g, 0x10));
+                    const float xx = x87_add_int_w181(at<int>(g, 0x14) / 2 + at<int>(g, 0xc), off);
+                    const int s = reinterpret_cast<int>(locale_text_1c6(i));
+                    string_draw_minus_scaled_width_5386e0(reinterpret_cast<void*>(view), global_5b1910_get(), s, xx, yy,
+                                                          0x3f800000, 0xffff0000);
+                }
+            }
+        }
+        uint8_t* const g = re::global<uint8_t*>(tab);
+        void* const pic = table_entry_4aeb90(at<void*>(at<uint8_t*>(p, 4), 0x1c), i);
+        const float yy = static_cast<float>(at<int>(g, 0x10));
+        const float xx = x87_add_int_w181(at<int>(g, 0xc), off);
+        quad_submit_53a900(reinterpret_cast<void*>(view), pic, xx, yy, 0x3f800000, color);
+    }
+
+    if (at<uint8_t>(a, 0x44) & 2) {
+        const uint32_t c = static_cast<uint8_t>(ftol_mul_w181(at<float>(p, 0x2e4), g_volume_scale));
+        const uint32_t color = 0xff000000u | c << 16 | c << 8 | c;
+        const uint32_t fl = at<uint32_t>(a, 0x44);
+        uint8_t* const g = layout_w181(0x58b048);
+        int pic;
+        if (fl & 8)
+            pic = re::global<int>(0x58b06c);
+        else
+            pic = (fl & 0x10) ? re::global<int>(0x58b060) : re::global<int>(0x58b054);
+        const float yy = static_cast<float>(at<int>(g, 0x10));
+        const float xx = x87_add_int_w181(at<int>(g, 0xc), off);
+        const int q = quad_submit_53a900(reinterpret_cast<void*>(view), reinterpret_cast<void*>(pic), xx, yy, 0x3f800000,
+                                         color);
+        const uint8_t fb = at<uint8_t>(a, 0x44);
+        if (fb & 2) return static_cast<int>((static_cast<uint32_t>(q) & 0xffffff00u) | fb);
+    }
+    const int bu = at<int>(b, 0x54);
+    const int au = at<int>(a, 0x54);
+    if (au == bu) return au;
+    uint8_t* const g = layout_w181(0x58b03c);
+    const float yy = static_cast<float>(at<int>(g, 0x10));
+    const float xx = x87_add_int_w181(at<int>(g, 0x14) / 2 + at<int>(g, 0xc), off);
+    const char* const name = locale_text_1a7(bu);
+    const char* const fmt = reinterpret_cast<const char*>(locale_get_string(0x3ed));
+    const int s = reinterpret_cast<int>(va_format(fmt, name));
+    return string_draw_minus_scaled_width_5386e0(reinterpret_cast<void*>(view), global_5b1910_get(), s, xx, yy, 0x3f800000,
+                                                 0xffff0000);
+}
+RE_HOOK(0x51f080, unit_stats_screen_draw_51f080, "83 ec 18 8b 44 24 20 53 55 56");

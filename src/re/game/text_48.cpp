@@ -2888,7 +2888,6 @@ auto* const tree_find_by_key_field_ec_54a410 = re::orig<void* __cdecl(void*, con
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, int)>(0x55ba20);
 auto* const fn_48e9d0 = re::orig<int __cdecl(int, int, void*, int)>(0x48e9d0);
 auto* const fn_48c240 = re::orig<int __cdecl(int, void*, const char*)>(0x48c240);
-auto* const fn_48a240 = re::orig<int __cdecl(void*)>(0x48a240);
 auto* const fn_48ec90 = re::orig<int __cdecl(void*, int)>(0x48ec90);
 auto* const fn_48dcb0 = re::orig<int __cdecl(int, void*, int, const float*, const float*, int, int)>(0x48dcb0);
 auto* const heap_stats_532750 = re::orig<uint32_t* __cdecl(uint32_t*, uint8_t*)>(0x532750);
@@ -2898,6 +2897,8 @@ void*& g_5d2068 = re::global<void*>(0x5d2068);
 uint8_t& g_5d2120 = re::global<uint8_t>(0x5d2120);
 const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
 }  // namespace
+
+int __cdecl fn_48a240(void* mesh);  // Nachbau weiter unten (0x48a240, Welle 18)
 
 // Alle Einträge der Liste node+0x1c im Radius um pos (Sammler 0x489170) nach out[] legen und mit 0x4893c0 sortieren.
 // Rückgabe: Anzahl (g_5b2940), ohne Liste 0. x87 bitgleich.
@@ -3911,3 +3912,159 @@ __declspec(naked) int __cdecl edge_nearest_point_4885b0(void* mesh, void* key, v
     }
 }
 RE_HOOK(0x4885b0, edge_nearest_point_4885b0, "83 ec 4c 8b 54 24 54 53 56");
+
+// ---- Welle 18, Paket w18_1 (Adressen 0x48xxxx): Kantenringe und Nachbarschaften des Netzes neu aufbauen ----------------
+namespace {
+auto* const edge_loop_trace_48a830 = re::orig<int __cdecl(void*, const float*, uint32_t, uint32_t, void**)>(0x48a830);
+
+// Grenzwert übernehmen: das Original kopiert den Wert als dword (MOV), nicht über die FPU.
+void copy_bits(void* dst, int dst_off, void* src, int src_off) { at<uint32_t>(dst, dst_off) = at<uint32_t>(src, src_off); }
+}  // namespace
+
+// Netz mesh (Knotenliste +8, Heap +4): für jeden aktiven Knoten (Bits 0xff0000 in +0xc frei) den Kantenring über 0x48a830
+// (bis 0x1388 Punkte) sammeln, Tabellen +0x14 (Punkte) und +0x18 (Flags, alle 1) neu anlegen, je Knoten +0x2c Anzahl und
+// +0x30 Start sowie die Grenzen +0x38/+0x3c (Feld +0x18), +0x4c/+0x54 (+0x10), +0x50/+0x58 (+0x14) setzen; Ringe mit 0
+// oder ab 0x28 Punkten als Fehlerzeile "N%x,L(...)" nach mesh+0x2c (60 Zeilen zu 0x100 Byte, Zähler +0x3c2c). Danach
+// gemeinsame Kanten benachbarter Knoten suchen (Kante mit Bit 0x40 in +0x14 als besucht markieren), in beiden
+// Flag-Einträgen Bit 0 löschen und Nachbarnummer << 2, Kantennummer << 22 und (Kante+0x14 >> 1) & 2 setzen, Punktpaar
+// über 0x48d810 an 0x488420; mehr als ein Treffer je Kante: Zeile "GEx%d:N%x,...". Vorher und zum Schluss 0x488400 über
+// 0x48d810. Rückgabe EAX wie im Original.
+// FUNCTION: STTA 0x48a240
+int __cdecl fn_48a240(void* mesh) {
+    void* buf[0x1388];
+    uint8_t* const list = static_cast<uint8_t*>(mesh) + 8;
+    uint32_t total = 0;
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        uint8_t* const o = at<uint8_t*>(n, 8);
+        if ((at<uint32_t>(o, 0xc) & 0xff0000) == 0) {
+            total += static_cast<uint32_t>(
+                edge_loop_trace_48a830(mesh, reinterpret_cast<const float*>(o + 0x10), 0x1388, at<uint32_t>(o, 0x40), buf));
+        }
+    }
+    if (at<void*>(mesh, 0x14)) {
+        heap_free(at<void*>(mesh, 0x14));
+        at<void*>(mesh, 0x14) = nullptr;
+    }
+    if (at<void*>(mesh, 0x18)) {
+        heap_free(at<void*>(mesh, 0x18));
+        at<void*>(mesh, 0x18) = nullptr;
+    }
+    at<int>(mesh, 0x10) = 0;
+    at<int>(mesh, 0x3c2c) = 0;
+    at<void*>(mesh, 0x14) = heap_alloc(at<int>(mesh, 4), static_cast<int>(total * 4));
+    void* const flags = heap_alloc_zero(at<int>(mesh, 4), static_cast<int>(total * 4));
+    at<void*>(mesh, 0x18) = flags;
+    if (!flags || !at<void*>(mesh, 0x14)) {
+        if (flags) {
+            heap_free(flags);
+            at<void*>(mesh, 0x18) = nullptr;
+        }
+        void* const pts = at<void*>(mesh, 0x14);
+        if (!pts) return 0;
+        const int r = heap_free(pts);
+        at<void*>(mesh, 0x14) = nullptr;
+        return r;
+    }
+
+    at<uint32_t>(mesh, 0x10) = total;
+    uint32_t base = 0;
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        uint8_t* const o = at<uint8_t*>(n, 8);
+        at<int>(o, 0x2c) = 0;
+        at<int>(o, 0x3c) = 0;
+        at<int>(o, 0x38) = 0;
+        if (at<uint32_t>(o, 0xc) & 0xff0000) continue;
+        const uint32_t cnt = static_cast<uint32_t>(
+            edge_loop_trace_48a830(mesh, reinterpret_cast<const float*>(o + 0x10), 0x1388, at<uint32_t>(o, 0x40), buf));
+        if (cnt < 0x28 && cnt != 0) {
+            at<uint32_t>(o, 0x2c) = cnt;
+            at<uint32_t>(o, 0x30) = base;
+            memcpy_backward_545550(at<void**>(mesh, 0x14) + base, buf, static_cast<int>(cnt * 4));
+            at<uint32_t>(o, 0x50) = 0x461c4000;  // 10000.0f
+            at<uint32_t>(o, 0x4c) = 0x461c4000;
+            at<uint32_t>(o, 0x38) = 0xc47a0000;  // -1000.0f
+            at<uint32_t>(o, 0x58) = 0xc61c4000;  // -10000.0f
+            at<uint32_t>(o, 0x54) = 0xc61c4000;
+            at<uint32_t>(o, 0x3c) = 0x447a0000;  // 1000.0f
+            for (uint32_t i = 0; i < cnt; ++i) {
+                void* const p = buf[i];
+                // FCOMP mit TEST AH,0x41: nur bei echt größer (NaN nie); mit TEST AH,1: bei kleiner oder NaN.
+                if (at<float>(p, 0x18) > at<float>(o, 0x38)) copy_bits(o, 0x38, p, 0x18);
+                if (!(at<float>(p, 0x18) >= at<float>(o, 0x3c))) copy_bits(o, 0x3c, p, 0x18);
+                if (!(at<float>(p, 0x10) >= at<float>(o, 0x4c))) copy_bits(o, 0x4c, p, 0x10);
+                if (at<float>(p, 0x10) > at<float>(o, 0x54)) copy_bits(o, 0x54, p, 0x10);
+                if (!(at<float>(p, 0x14) >= at<float>(o, 0x50))) copy_bits(o, 0x50, p, 0x14);
+                if (at<float>(p, 0x14) > at<float>(o, 0x58)) copy_bits(o, 0x58, p, 0x14);
+            }
+            base += cnt;
+        } else {
+            const int k = at<int>(mesh, 0x3c2c);
+            if (k != 0x3c) {
+                at<int>(mesh, 0x3c2c) = k + 1;
+                crt_sprintf(static_cast<char*>(mesh) + k * 0x100 + 0x2c, str_at(0x56a8f8), at<int>(o, 8),
+                            static_cast<double>(at<float>(o, 0x10)), static_cast<double>(at<float>(o, 0x14)),
+                            static_cast<double>(at<float>(o, 0x18)));
+            }
+            at<int>(o, 0x2c) = 0;
+            at<int>(o, 0x30) = 0;
+        }
+    }
+    for (uint32_t i = 0; i < base; ++i) at<int*>(mesh, 0x18)[i] = 1;
+    foreach_unvisited_48d810(mesh, reinterpret_cast<ListCb4>(0x488400), 0);
+
+    for (void* n = list_first(list); n; n = list_next(list, n)) {
+        uint8_t* const o = at<uint8_t*>(n, 8);
+        if (at<uint32_t>(o, 0xc) & 0xff0000) continue;
+        for (void* e = list_first(o); e; e = list_next(o, e)) {
+            uint8_t* const edge = at<uint8_t*>(e, 8);
+            const uint32_t ef = at<uint32_t>(edge, 0x14);
+            if (ef & 0x40) continue;
+            at<uint32_t>(edge, 0x14) = ef | 0x40;
+            uint8_t* other = at<uint8_t*>(edge, 0xc);
+            if (other == o) other = at<uint8_t*>(edge, 0x10);
+            const uint32_t base_a = at<uint32_t>(o, 0x30);
+            const uint32_t base_b = at<uint32_t>(other, 0x30);
+            uint32_t matches = 0;
+            const uint32_t cnt_a = at<uint32_t>(o, 0x2c);
+            if (cnt_a == 0) continue;
+            // Kante (a[i-1], a[i]) gegen (b[j], b[j-1]); Vorgänger von Index 0 ist der letzte Punkt des Rings.
+            uint32_t prev_i = cnt_a - 1;
+            for (uint32_t i = 0; i < at<uint32_t>(o, 0x2c); prev_i = i, ++i) {
+                const uint32_t cnt_b = at<uint32_t>(other, 0x2c);
+                if (cnt_b == 0) continue;
+                uint32_t prev_j = cnt_b - 1;
+                for (uint32_t j = 0; j < at<uint32_t>(other, 0x2c); prev_j = j, ++j) {
+                    const int* const pts = at<int*>(mesh, 0x14);
+                    if (pts[base_a + prev_i] != pts[base_b + j]) continue;
+                    if (pts[base_a + i] != pts[base_b + prev_j]) continue;
+                    const uint32_t ia = base_a + i;
+                    const uint32_t ib = base_b + j;
+                    at<uint32_t*>(mesh, 0x18)[ia] &= 0xfffffffe;
+                    at<uint32_t*>(mesh, 0x18)[ia] |= at<uint32_t>(other, 8) << 2;
+                    at<uint32_t*>(mesh, 0x18)[ib] &= 0xfffffffe;
+                    at<uint32_t*>(mesh, 0x18)[ib] |= at<uint32_t>(o, 8) << 2;
+                    int pair[2];
+                    pair[0] = at<int*>(mesh, 0x14)[base_a + prev_i];
+                    pair[1] = at<int*>(mesh, 0x14)[ia];
+                    foreach_unvisited_48d810(mesh, reinterpret_cast<ListCb4>(0x488420), reinterpret_cast<int>(pair));
+                    at<uint32_t*>(mesh, 0x18)[ib] |= at<uint32_t>(edge, 8) << 0x16;
+                    at<uint32_t*>(mesh, 0x18)[ia] |= at<uint32_t>(edge, 8) << 0x16;
+                    at<uint32_t*>(mesh, 0x18)[ib] |= (at<uint32_t>(edge, 0x14) >> 1) & 2;
+                    at<uint32_t*>(mesh, 0x18)[ia] |= (at<uint32_t>(edge, 0x14) >> 1) & 2;
+                    ++matches;
+                }
+            }
+            if (matches > 1) {
+                const int k = at<int>(mesh, 0x3c2c);
+                if (k != 0x3c) {
+                    at<int>(mesh, 0x3c2c) = k + 1;
+                    crt_sprintf(static_cast<char*>(mesh) + k * 0x100 + 0x2c, str_at(0x56a8d8), matches, at<int>(o, 8),
+                                static_cast<double>(at<float>(o, 0x10)), static_cast<double>(at<float>(o, 0x14)),
+                                static_cast<double>(at<float>(o, 0x18)));
+                }
+            }
+        }
+    }
+    return foreach_unvisited_48d810(mesh, reinterpret_cast<ListCb4>(0x488400), 0);
+}
+RE_HOOK(0x48a240, fn_48a240, "55 8b ec 83 e4 f8 b8 54 4e 00 00");
