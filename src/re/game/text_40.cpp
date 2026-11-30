@@ -2786,3 +2786,162 @@ int __cdecl effect_slots28_update_409980(int* p, const int* pos) {
     return 1;
 }
 RE_HOOK(0x409980, effect_slots28_update_409980, "83 ec 48 53 55 56 57");
+
+// ---- Welle 18, Paket w18_0 (Adressen 0x40xxxx): zwei Quads je Eintrag am Ankerpunkt "e"
+
+namespace {
+// __ftol der Exe: abschneiden über einen 64-Bit-Wert, EAX = unteres Wort.
+int w18_ftol(float f) { return static_cast<int>(static_cast<int64_t>(f)); }
+using QuadDrawFn = int(__cdecl*)(void* dev, const void* verts, int count, int one, int tex, const float* normal, int m1);
+auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);  // Länge in ST0
+auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
+const float& g_float_55c320 = re::global<const float>(0x55c320);  // 0.3
+const float& g_float_55c350 = re::global<const float>(0x55c350);  // -255.0
+}  // namespace
+
+// Position obj+0xc und Richtung f: mit Handle der Ankerpunkt "e" über 0x541a60 (Position Puffer +0x30, Richtung erste
+// Zeile), sonst pos (z plus 2) und fwd. Für jeden der obj+4 Einträge zwei Quads an die Methode +0xf0 des Geräts aus ctx:
+// quer zu Blickrichtung (Matrix 0x5d0760 auf (0, 0, -1)) und f (Breite 0.3/0.45, um 0.2 angehoben, Grau aus 1 - (d*f)^2,
+// Textur obj+0x20), danach senkrecht (Höhe 0.4, Textur obj+0x28, weiß); ab dem zweiten Durchlauf ist f = (0, 0, 0.4)
+// wie im Original. Ist das Kreuzprodukt 0 oder NaN, gehen die alten Eckpunkte erneut an die Methode (im ersten
+// Durchlauf im Original Stapelinhalt, hier Nullen). Rückgabe: 1.
+// FUNCTION: STTA 0x4087c0
+int __cdecl draw_anchor_quads_4087c0(void* obj, const float* pos, const float* fwd, int handle, void* ctx) {
+    void* const dev = at<void*>(at<void*>(at<void*>(ctx, 8), 0x10), 0x50);
+    void* const tbl = at<void*>(at<void*>(dev, 0x74), 8);
+    const float down[3] = {0.0f, 0.0f, -1.0f};
+    const float* const view = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5d0760)));
+    const float* const world = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    float d[3];
+    matrix_transform_vec3_53c7d0(view, down, d);
+    float* const p = &at<float>(obj, 0xc);
+    float f[3];
+    float mat[16];
+    int scratch = 0;
+    if (handle != 0 &&
+        spw_find_named_child_then_541430_541a60(handle, reinterpret_cast<const char*>(0x5610d0), mat, &scratch) != 0) {
+        p[1] = mat[13];
+        p[2] = mat[14];
+        p[0] = mat[12];
+        f[0] = mat[0];
+        f[1] = mat[1];
+        f[2] = mat[2];
+    } else {
+        p[0] = pos[0];
+        p[1] = pos[1];
+        p[2] = pos[2];
+        p[2] = p[2] + g_float_55c358;
+        f[0] = fwd[0];
+        f[1] = fwd[1];
+        f[2] = fwd[2];
+    }
+    if (at<uint32_t>(obj, 4) == 0) return 1;
+    QuadVertex v[4] = {};
+    float c[3];
+    for (uint32_t i = 0; i < at<uint32_t>(obj, 4); ++i) {
+        c[0] = d[2] * f[1] - d[1] * f[2];
+        c[1] = d[0] * f[2] - d[2] * f[0];
+        c[2] = d[1] * f[0] - d[0] * f[1];
+        const double len = vec3_normalize_53ca50(c);
+        // FCOMP, TEST AH,0x40: bei Länge 0 oder NaN keine neuen Eckpunkte.
+        if (len < static_cast<double>(g_volume_min) || len > static_cast<double>(g_volume_min)) {
+            float b[3] = {p[0], p[1], p[2]};
+            v[0].pos[0] = p[0];
+            v[1].pos[0] = p[0];
+            v[0].pos[1] = p[1];
+            v[1].pos[1] = p[1];
+            b[2] = b[2] + g_const_55c32c;
+            v[0].pos[2] = b[2];
+            v[1].pos[2] = b[2];
+            v[2].pos[0] = b[0] + f[0];
+            v[3].pos[0] = v[2].pos[0];
+            v[2].pos[1] = b[1] + f[1];
+            v[3].pos[1] = v[2].pos[1];
+            v[2].pos[2] = b[2] + f[2];
+            v[3].pos[2] = v[2].pos[2];
+            const float cx = c[0] * g_float_55c320;
+            c[1] = c[1] * g_float_55c320;
+            c[2] = c[2] * g_float_55c320;
+            v[0].pos[0] = b[0] + cx;
+            v[0].pos[1] = v[0].pos[1] + c[1];
+            v[0].pos[2] = v[0].pos[2] + c[2];
+            v[1].pos[0] = b[0] - cx;
+            v[1].pos[1] = v[1].pos[1] - c[1];
+            v[1].pos[2] = v[1].pos[2] - c[2];
+            c[0] = cx * g_float_55c354;
+            c[1] = c[1] * g_float_55c354;
+            c[2] = c[2] * g_float_55c354;
+            for (int k = 0; k < 3; ++k) {
+                v[2].pos[k] = v[2].pos[k] - c[k];
+                v[3].pos[k] = v[3].pos[k] + c[k];
+            }
+            v[1].s = 0.0f;
+            v[0].s = 0.0f;
+            v[3].s = 1.0f;
+            v[2].s = 1.0f;
+            v[3].t = 0.0f;
+            v[0].t = 0.0f;
+            v[2].t = 1.0f;
+            v[1].t = 1.0f;
+            const float dot = d[2] * f[2] + d[1] * f[1] + d[0] * f[0];
+            const int a = w18_ftol((g_float_one - dot * dot) * g_float_55c350);
+            const uint32_t color = 0xff000000u - static_cast<uint32_t>(a) * 0x10101u;
+            for (QuadVertex& qv : v) {
+                vec3_transform(world, qv.pos, b);
+                qv.pos[0] = b[0];
+                qv.pos[1] = b[1];
+                qv.pos[2] = b[2];
+                qv.color = color;
+            }
+        }
+        at<QuadDrawFn>(tbl, 0xf0)(dev, v, 4, 1, at<int>(obj, 0x20), d, -1);
+        const float cx = g_volume_min - d[1] * const_55c34c;
+        const float cy = d[0] * const_55c34c - g_volume_min;
+        c[2] = 0.0f;
+        f[0] = 0.0f;
+        f[1] = 0.0f;
+        f[2] = std::bit_cast<float>(0x3ecccccdu);  // 0.4
+        v[0].pos[0] = p[0];
+        v[0].pos[1] = p[1];
+        v[1].pos[0] = p[0];
+        v[0].pos[2] = p[2];
+        v[1].pos[1] = p[1];
+        v[1].pos[2] = p[2];
+        v[2].pos[0] = v[0].pos[0];
+        v[2].pos[1] = v[0].pos[1];
+        v[2].pos[2] = v[0].pos[2] + const_55c34c;
+        v[3].pos[0] = v[1].pos[0];
+        v[3].pos[1] = v[1].pos[1];
+        v[3].pos[2] = v[1].pos[2] + const_55c34c;
+        c[0] = cx * const_55c34c;
+        c[1] = cy * const_55c34c;
+        c[2] = c[2] * const_55c34c;
+        for (int k = 0; k < 3; ++k) {
+            v[0].pos[k] = v[0].pos[k] + c[k];
+            v[1].pos[k] = v[1].pos[k] - c[k];
+            v[2].pos[k] = v[2].pos[k] - c[k];
+            v[3].pos[k] = v[3].pos[k] + c[k];
+        }
+        v[1].s = 0.0f;
+        v[0].s = 0.0f;
+        v[3].s = 0.5f;
+        v[2].s = 0.5f;
+        v[3].t = 0.0f;
+        v[0].t = 0.0f;
+        v[2].t = 0.5f;
+        v[1].t = 0.5f;
+        for (QuadVertex& qv : v) {
+            float w[3];
+            vec3_transform(world, qv.pos, w);
+            qv.pos[0] = w[0];
+            qv.pos[1] = w[1];
+            qv.pos[2] = w[2];
+            qv.color = 0xffffffffu;
+        }
+        at<QuadDrawFn>(tbl, 0xf0)(dev, v, 4, 1, at<int>(obj, 0x28), d, -1);
+    }
+    return 1;
+}
+RE_HOOK(0x4087c0, draw_anchor_quads_4087c0, "81 ec fc 00 00 00");

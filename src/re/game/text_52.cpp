@@ -1059,7 +1059,6 @@ RE_HOOK(0x5215c0, entries_apply_5215c0, "83 ec 14 8b 44 24 20 8b 4c 24 1c 53");
 namespace {
 const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, int)>(0x4f4870);
-auto* const fn_523f00 = re::orig<int __cdecl(void*)>(0x523f00);
 auto* const unit_slot_assign_4aeec0 = re::orig<int __cdecl(void*, void*, int)>(0x4aeec0);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
@@ -1078,6 +1077,7 @@ auto* const font_get_402d70 = re::orig<int* __cdecl(int)>(0x402d70);
 auto* const string_draw_with_shadow_538780 = re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
 const float& g_volume_scale = re::global<const float>(0x55c314);
 }  // namespace
+int __cdecl unit_hires_view_setup_523f00(void* pv);  // nachgebaut weiter unten
 
 // FUNCTION: STTA 0x52b500
 int __cdecl call_4f4870_37_52b500() { return sound_play_slot_plain_4f4870(0x37, 0); }
@@ -1087,11 +1087,11 @@ RE_HOOK(0x52b500, call_4f4870_37_52b500, "6a 00 6a 37 e8 67 93 fc ff");
 int __cdecl call_4f4870_38_52b510() { return sound_play_slot_plain_4f4870(0x38, 0); }
 RE_HOOK(0x52b510, call_4f4870_38_52b510, "6a 00 6a 38 e8 57 93 fc ff");
 
-// Kopiert die sieben Dwords ab +0x44 nach +0x28 und ruft fn_523f00. Rückgabe wie EAX.
+// Kopiert die sieben Dwords ab +0x44 nach +0x28 und ruft unit_hires_view_setup_523f00. Rückgabe wie EAX.
 // FUNCTION: STTA 0x524770
 int __cdecl copy_fields_44_to_28_call_523f00_524770(void* p) {
     for (int i = 0; i < 7; ++i) at(p, 0x28 + i * 4) = at(p, 0x44 + i * 4);
-    return fn_523f00(p);
+    return unit_hires_view_setup_523f00(p);
 }
 RE_HOOK(0x524770, copy_fields_44_to_28_call_523f00_524770, "8b 54 24 04 56 b9 07 00 00 00");
 
@@ -2381,3 +2381,135 @@ __declspec(naked) int __cdecl weather_particles_spawn_52ea80(void* /*p*/, const 
     }
 }
 RE_HOOK(0x52ea80, weather_particles_spawn_52ea80, "81 ec 8c 00 00 00");
+
+// ---- Paket w18_4: große Funktionen aus 0x520000 bis 0x52ffff ----
+namespace {
+auto* const table_row_for_object_4b0ff0 = re::orig<int* __cdecl(void*)>(0x4b0ff0);
+auto* const row_below_limit_4b1250 = re::orig<int __cdecl(void*)>(0x4b1250);
+auto* const unit_type_entry = re::orig<int __cdecl(int)>(0x49b770);
+auto* const pow_path_by_unit_type_49b850 = re::orig<char* __cdecl(int, const char*, const char*)>(0x49b850);
+auto* const unit_type_flags_and_49b780 = re::orig<int __cdecl(int, int)>(0x49b780);
+auto* const bit_table_entry_49b7d0 = re::orig<int __cdecl(uint32_t)>(0x49b7d0);
+auto* const pow_path_numbered_49b7f0 = re::orig<char* __cdecl(int, uint32_t, const char*, const void*)>(0x49b7f0);
+auto* const spw_attach_by_locator_541c60 =
+    re::orig<int __cdecl(void*, void*, uint32_t, uint32_t, const char*, const char*)>(0x541c60);
+auto* const spw_find_trace_by_name_or_minus1_540210 = re::orig<uint32_t __cdecl(void*, const char*)>(0x540210);
+}  // namespace
+
+// Ansicht des ausgewählten Objekts (input_dispatch 0x17) neu aufbauen: Einträge der Listen +0x8c/+0xa8/+0xb4/+0xc0/+0xc8
+// aus den passenden Datensätzen setzen, Schalter 0x7b..0x80/0x8e/0x8f über obj_set_flag4_4056e0, dann das
+// Hires-Modell der Einheitenart ("hsetup") und ihre Waffe (Locator nach bit_table_entry_49b7d0) in +0xb84..+0xb8c
+// laden. Fehler über bt_fatal. Rückgabe wie EAX.
+// FUNCTION: STTA 0x523f00
+int __cdecl unit_hires_view_setup_523f00(void* pv) {
+    int* const p = static_cast<int*>(pv);
+    auto basep = [p]() { return reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(p[0])); };
+    auto vp = [](int v) { return reinterpret_cast<void*>(static_cast<uintptr_t>(v)); };
+    const int sel = input_dispatch(at<int>(vp(p[6]), 0x14), 0x17, 0, 0);
+    if (sel == 0) return 0;
+    uint8_t* const obj = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(sel));
+    int arr[14];
+    collect_matching_records_523ab0(at<int>(basep(), 0x18), sel, static_cast<uint8_t*>(vp(p[0x1a])), arr, 7, p[0xc]);
+    if (at<int>(obj, 0x4c) != -1) {
+        for (int i = 0; i < 7; ++i) {
+            const int e = arr[i * 2];
+            if (e != 0 && at<int>(vp(e), 0) == at<int>(obj, 0x4c))
+                arr[i * 2] = reinterpret_cast<int>(global_5b7b3c_get()) + at<int>(obj, 0x48) * 0x9c;
+        }
+    }
+    set_entry_states_524510(vp(at<int>(basep(), 0x1c)), arr, p[0x1d], p + 0x23, 7, 0, 0);
+    int flag = p[0xd];
+    int r = collect_matching_records_9_523ba0(basep() + 0xa8, vp(at<int>(basep(), 0x18)), obj, arr, 3, flag);
+    set_entry_states_524510(vp(at<int>(basep(), 0x1c)), arr, p[0x1e], p + 0x2a, 3, 1, 0);
+    {
+        void* const o7c = list_find_obj_by_10_405530(vp(p[0x1c]), 0x7c);
+        void* const o7b = list_find_obj_by_10_405530(vp(p[0x1c]), 0x7b);
+        set_flags4_pair_523eb0(o7b, o7c, flag != 0, r);
+    }
+    obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x20]), 0x8e), 0);
+    obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x20]), 0x8f), 0);
+    const int* const row = table_row_for_object_4b0ff0(obj);
+    if (row[0] >= 1) obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x20]), 0x8e), 1);
+    if (row[0] >= 2)
+        obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x20]), 0x8f), 1);
+    else
+        at<int>(obj, 0x8c) = -1;
+    flag = p[0xe];
+    r = collect_entries_523cc0(basep() + 0xa8, static_cast<uint8_t*>(vp(at<int>(basep(), 0x18))), obj, arr, 3, flag);
+    set_entry_states_524510(vp(at<int>(basep(), 0x1c)), arr, p[0x1f], p + 0x2d, 3, 1, 0);
+    {
+        void* const o7e = list_find_obj_by_10_405530(vp(p[0x1c]), 0x7e);
+        void* const o7d = list_find_obj_by_10_405530(vp(p[0x1c]), 0x7d);
+        set_flags4_pair_523eb0(o7d, o7e, flag != 0, r);
+    }
+    int* const slots = &at<int>(obj, 0x88);
+    for (int k = 0; k < 4; ++k) {
+        arr[k * 2 + 1] = 0;
+        if (slots[k] == -1)
+            arr[k * 2] = 0;
+        else
+            arr[k * 2] = reinterpret_cast<int>(global_5b7b3c_get()) + slots[k] * 0x9c;
+    }
+    set_entry_states_524510(vp(at<int>(basep(), 0x1c)), arr, p[0x20], p + 0x30, 2, 0, 1);
+    obj_set_flag4_4056e0(vp(p[0x30]), 1);
+    if (row_below_limit_4b1250(obj) == 1) obj_set_flag4_4056e0(vp(p[0x31]), 1);
+    set_entry_states_524510(vp(at<int>(basep(), 0x1c)), arr + 4, p[0x21], p + 0x32, 2, 1, 1);
+    for (int k = 0; k < 3; ++k) obj_set_flag4_4056e0(vp(p[0x32 + k]), 1);
+    obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x1c]), 0x7f), 1);
+    obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x1c]), 0x80), 1);
+    int u = last_not_minus1_of3_at48_4aea90(sel);
+    if (at<uint8_t>(global_5b7b3c_get(), u * 0x9c + 0x94) & 0x10) {
+        obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x1c]), 0x7f), 0);
+        obj_set_flag4_4056e0(list_find_obj_by_10_405530(vp(p[0x1c]), 0x80), 0);
+        obj_set_flag4_4056e0(vp(p[0x30]), 0);
+        obj_set_flag4_4056e0(vp(p[0x30]), 0);
+        obj_set_flag4_4056e0(vp(p[0x31]), 0);
+        obj_set_flag4_4056e0(vp(p[0x32]), 0);
+        obj_set_flag4_4056e0(vp(p[0x33]), 0);
+    }
+    u = last_not_minus1_of3_at48_4aea90(sel);
+    const int entry = unit_type_entry(u);
+    if (entry != 0 && at<const char*>(vp(entry), 8)[0] != '\0') {
+        const char* const kind = (at<uint8_t>(global_5b7b3c_get(), u * 0x9c + 0x94) & 2) ? str(0x56111c) : str(0x561118);
+        char* const path = pow_path_by_unit_type_49b850(u, kind, str(0x58b46c));  // "hsetup"
+        pow_create_hires_object_524650(path, vp(p[0x2df]), p + 0x2e1);
+    }
+    if (p[0x2e1] == 0) return 0;
+    int eax = 0;
+    if (p[0x2e2] != 0) {
+        spw_object_free_53f970(vp(p[0x2e2]));
+        p[0x2e2] = 0;
+    }
+    if (p[0x2e3] != 0) {
+        eax = spw_object_free_53f970(vp(p[0x2e3]));
+        p[0x2e3] = 0;
+    }
+    const int w = slots[0];
+    if (w == -1) return eax;
+    const int fl = unit_type_flags_and_49b780(u, w);
+    if (fl == 0) {
+        const int name_w = at<int>(vp(unit_type_entry(w)), 0);
+        const int name_u = at<int>(vp(unit_type_entry(u)), 0);
+        return bt_fatal(str(0x58b434), name_u, name_w);  // "Unit [%s] is unable to hold weap..."
+    }
+    const char* const loc = reinterpret_cast<const char*>(static_cast<uintptr_t>(bit_table_entry_49b7d0(fl)));
+    if (fl == 8) {
+        pow_create_hires_object_524650(pow_path_numbered_49b7f0(w, 8, str(0x563c74), str(0x563448)), vp(p[0x2df]),
+                                       p + 0x2e2);
+        spw_attach_by_locator_541c60(vp(p[0x2e1]), vp(p[0x2e2]), 0, 0, str(0x565394), loc);
+        pow_create_hires_object_524650(pow_path_numbered_49b7f0(w, 8, str(0x563c74), str(0x56344c)), vp(p[0x2df]),
+                                       p + 0x2e3);
+        spw_attach_by_locator_541c60(vp(p[0x2e1]), vp(p[0x2e3]), 0, 0, str(0x565398), loc);
+    } else {
+        pow_create_hires_object_524650(pow_path_numbered_49b7f0(w, static_cast<uint32_t>(fl), str(0x563c74), str(0x5b188c)),
+                                       vp(p[0x2df]), p + 0x2e2);
+        spw_attach_by_locator_541c60(vp(p[0x2e1]), vp(p[0x2e2]), 0, 0, str(0x561258), loc);
+    }
+    const int idx = static_cast<int>(spw_find_trace_by_name_or_minus1_540210(vp(p[0x2e1]), loc));
+    if (idx < 0) {
+        const int name_u = at<int>(vp(unit_type_entry(u)), 0);
+        bt_fatal(str(0x58b3f4), name_u, loc);  // "[%s] Does not have a valid hold p..."
+    }
+    return spw_entries_set_fields_flags_5405b0(vp(p[0x2e1]), idx, 0xffffffff, 0x53f5d0, 0, 1, 0x3f800000);
+}
+RE_HOOK(0x523f00, unit_hires_view_setup_523f00, "83 ec 40 53 55 56 8b 74 24 50");

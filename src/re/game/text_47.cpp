@@ -5985,3 +5985,175 @@ int __cdecl input_state_select_47e910(void* p, void* b) {
     return static_cast<int>(flags);
 }
 RE_HOOK(0x47e910, input_state_select_47e910, "83 ec 0c 53 55 56 bd 01 00 00 00");
+
+// ---- Welle 18, Paket w18_0 (Adressen 0x47xxxx): Ebenen-Slot mit Objekt und zwei Effekten 0x1313
+
+namespace {
+void* w18_ptr(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
+int w18_int(const void* p) { return static_cast<int>(reinterpret_cast<intptr_t>(p)); }
+// __ftol der Exe: abschneiden über einen 64-Bit-Wert, EAX = unteres Wort.
+int w18_ftol(float f) { return static_cast<int>(static_cast<int64_t>(f)); }
+auto* const bt_fatal = re::orig<void __cdecl(const char*, ...)>(0x531f30);
+auto* const global_5b7ef4_get = re::orig<int __cdecl()>(0x4effb0);
+auto* const node_add_pos_pair_4a46f0 = re::orig<int __cdecl(void*, const int*, const int*)>(0x4a46f0);
+const float& g_float_55c3a8 = re::global<const float>(0x55c3a8);   // -1.0
+const float& g_float_55c3bc = re::global<const float>(0x55c3bc);   // 30.0
+const float& g_float_55c40c = re::global<const float>(0x55c40c);   // 0.333
+const float& g_float_55c670 = re::global<const float>(0x55c670);   // 0.48
+const float& g_float_55c674 = re::global<const float>(0x55c674);   // 0.065
+const float& g_float_55c678 = re::global<const float>(0x55c678);   // -0.0325
+const float& g_float_55c680 = re::global<const float>(0x55c680);   // -8.0
+const float& g_float_55c734 = re::global<const float>(0x55c734);   // -500.0
+
+// Farbanteil wie im Original: __ftol(f) + 0x1fe als vorzeichenloses 64-Bit-Wort (FILD qword), mal 0.333, __ftol.
+uint32_t w18_color_part(float f) {
+    const uint32_t u = static_cast<uint32_t>(w18_ftol(f)) + 0x1feu;
+    return static_cast<uint32_t>(w18_ftol(static_cast<float>(static_cast<double>(u) * static_cast<double>(g_float_55c40c))));
+}
+}  // namespace
+
+// Slot idx des Ebenen-Objekts p (Art p+8: 0, 1 oder 2) einrichten: Ziel (x, y) zufällig aus den Kamerapunkten
+// (rand % 4: 1 x, 2 y, 3 beide, sonst 0), Richtung n = normalize(p+0x20 - Ziel, z 0), n * p+0x48 nach +0x88+12*idx,
+// Start +0x64+12*idx = n * -500 + p+0x20 (z bei Art 2 = p+0x28, sonst plus 30). Slot 1 und 2 versetzen +0x70 bzw. +0x7c
+// seitlich (10) und nach hinten (-8). Bei Art 2 Schluss, sonst Objekt über 0x5400b0 (+0x4c+4*idx, Eintrag 0x4703d0 mit
+// Art 0 -> 1, 1 -> 0, sonst "Unknown plane type!"), Knoten in die Liste p+0x10, Richtung -n an 0x4712e0, bei Art 1
+// 0x471350. Nur Art 0: Versatzwerte +0x26c/+0x290+12*idx, Farben aus global_5b7f14 +0x138..+0x140 und zwei Effekte
+// 0x1313 (Ergebnis nach +0x250+8*idx, Paar über 0x4a46f0); nicht gesetzte Felder der Beschreibung hier 0.
+// Rückgabe: EAX des Originals (Art 2: 0 bzw. idx - 2; Art 1: im Original der Wert von 0x471350, hier 1; sonst Art bzw.
+// p+0x294+12*idx).
+// FUNCTION: STTA 0x470c10
+int __cdecl plane_slot_spawn_470c10(void* p, int idx) {
+    float hi[3];
+    float lo[3];
+    camera_points_4f02a0(hi, lo);
+    const int r = crt_rand_54e0bf() % 4;  // AND 0x80000003 mit Vorzeichenkorrektur
+    float tx = 0.0f;
+    float ty = 0.0f;
+    if (r == 1 || r == 3) tx = lo[0];
+    if (r == 2 || r == 3) ty = lo[1];
+    float v[3];
+    v[0] = at<float>(p, 0x20) - tx;
+    v[1] = at<float>(p, 0x24) - ty;
+    v[2] = 0.0f;
+    vec3_normalize_53ca50(v);
+    float n[3] = {v[0], v[1], v[2]};
+    float s[3];
+    s[0] = at<float>(p, 0x48) * v[0];
+    s[1] = at<float>(p, 0x48) * v[1];
+    s[2] = at<float>(p, 0x48) * v[2];
+    uint8_t* const q = static_cast<uint8_t*>(p) + idx * 12;
+    at<float>(q, 0x88) = s[0];
+    at<float>(q, 0x8c) = s[1];
+    at<float>(q, 0x90) = s[2];
+    const float f = g_float_55c734 / at<float>(p, 0x48);
+    s[0] = f * s[0];
+    s[1] = f * s[1];
+    s[2] = f * s[2];
+    at<float>(q, 0x64) = s[0] + at<float>(p, 0x20);
+    at<float>(q, 0x68) = s[1] + at<float>(p, 0x24);
+    const float z = s[2] + at<float>(p, 0x28);
+    if (at<int>(p, 8) == 2) {
+        at<uint32_t>(q, 0x6c) = at<uint32_t>(p, 0x28);
+    } else {
+        at<float>(q, 0x6c) = z + g_float_55c3bc;
+    }
+    if (idx == 1 || idx == 2) {
+        float t0;
+        float t1;
+        int off;
+        if (idx == 2) {
+            t0 = g_volume_min - n[1];
+            t1 = n[0] - g_volume_min;
+            off = 0x7c;
+        } else {
+            t0 = n[1] - g_volume_min;
+            t1 = g_volume_min - n[0];
+            off = 0x70;
+        }
+        t0 = t0 * g_float_55c3ec;
+        t1 = t1 * g_float_55c3ec;
+        const float tz = 0.0f * g_float_55c3ec;
+        at<float>(p, off) = t0 + at<float>(p, off);
+        at<float>(p, off + 4) = t1 + at<float>(p, off + 4);
+        at<float>(p, off + 8) = tz + at<float>(p, off + 8);
+        const float bx = n[0] * g_float_55c680;
+        const float by = n[1] * g_float_55c680;
+        const float bz = n[2] * g_float_55c680;
+        at<float>(p, off) = bx + at<float>(p, off);
+        at<float>(p, off + 4) = by + at<float>(p, off + 4);
+        at<float>(p, off + 8) = bz + at<float>(p, off + 8);
+    }
+    if (at<int>(p, 8) == 2) return idx == 1 ? 0 : idx - 2;
+    float m[8] = {at<float>(q, 0x64), at<float>(q, 0x68), at<float>(q, 0x6c), 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    const int kind = at<int>(p, 4);
+    void* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), kind, 0, 0, m, 0);
+    at<void*>(p, 0x4c + idx * 4) = obj;
+    const int type = at<int>(p, 8);
+    if (type == 0) {
+        entry_find_or_create_4703d0(w18_int(obj), &at<int>(p, 0x58 + idx * 4), 1);
+    } else if (type == 1) {
+        entry_find_or_create_4703d0(w18_int(obj), &at<int>(p, 0x58 + idx * 4), 0);
+    } else {
+        bt_fatal(reinterpret_cast<const char*>(0x5657f4));
+    }
+    void* const node = list_take_first_14_497330(send_122_49ab00());
+    if (node) {
+        at<void*>(node, 8) = at<void*>(p, 0x4c + idx * 4);
+        list_push_back(static_cast<uint8_t*>(p) + 0x10, node);
+    }
+    n[0] = n[0] * g_float_55c3a8;
+    n[1] = n[1] * g_float_55c3a8;
+    n[2] = n[2] * g_float_55c3a8;
+    dir_sincos_set_4712e0(p, idx, n);
+    const int t8 = at<int>(p, 8);
+    if (t8 == 1) node_slot_acquire_471350(at<int>(p, 0x1c), p, 1);
+    if (at<int>(p, 8) != 0) return t8;
+    uint8_t* const g = static_cast<uint8_t*>(w18_ptr(global_5b7f14_get()));
+    at<int>(p, 0x268) = 0;
+    float a0 = n[1] - g_volume_min;
+    float a1 = g_volume_min - n[0];
+    a0 = a0 * g_float_55c3ec;
+    a1 = a1 * g_float_55c3ec;
+    const float a2 = 0.0f * g_float_55c3ec;
+    at<float>(q, 0x26c) = a0 * g_float_55c678;
+    at<float>(q, 0x270) = a1 * g_float_55c678;
+    at<float>(q, 0x274) = a2 * g_float_55c678;
+    at<float>(q, 0x290) = a0 * g_float_55c674;
+    at<float>(q, 0x294) = a1 * g_float_55c674;
+    at<float>(q, 0x298) = a2 * g_float_55c674;
+    at<float>(q, 0x274) = at<float>(q, 0x274) + g_float_55c670;
+    const float lift = at<float>(q, 0x274);  // bleibt im Original auf dem x87-Stapel und geht in die z-Position ein
+    const uint32_t cr = w18_color_part(at<float>(g, 0x138));
+    const uint32_t cg = w18_color_part(at<float>(g, 0x13c));
+    const uint32_t cb = w18_color_part(at<float>(g, 0x140));
+    uint32_t d[22] = {};
+    float* const df = reinterpret_cast<float*>(d);
+    df[0] = at<float>(q, 0x26c) + at<float>(q, 0x64);
+    df[1] = at<float>(q, 0x68) + at<float>(q, 0x270);
+    df[2] = lift + at<float>(q, 0x6c);
+    df[3] = at<float>(q, 0x88) * g_const_55c388;
+    df[4] = at<float>(q, 0x8c) * g_const_55c388;
+    df[5] = at<float>(q, 0x90) * g_const_55c388;
+    d[6] = 0x3d99999a;
+    d[7] = 0x3ecccccd;
+    d[10] = 2;
+    d[11] = 0x40800000;
+    d[12] = 0x3f2b851f;
+    d[14] = (((cr | 0xffffdc00u) << 8 | cg) << 8) | cb;
+    d[15] = ((cr << 8 | cg) << 8) | cb;
+    d[18] = 3;
+    d[19] = 6;
+    d[21] = 0xc0e4;
+    for (int k = 0; k < 2; ++k) {
+        const int fx = input_dispatch(global_5b7ef4_get(), 0x1313, w18_int(d), 0);
+        at<int>(p, 0x250 + idx * 8 + k * 4) = fx;
+        if (reinterpret_cast<uintptr_t>(p) + 0x250 != 0) {
+            node_add_pos_pair_4a46f0(w18_ptr(fx), reinterpret_cast<const int*>(df), reinterpret_cast<const int*>(df + 3));
+        }
+        df[0] = df[0] + at<float>(q, 0x290);
+        df[1] = df[1] + at<float>(q, 0x294);
+        df[2] = df[2] + at<float>(q, 0x298);
+    }
+    return w18_int(q + 0x294);
+}
+RE_HOOK(0x470c10, plane_slot_spawn_470c10, "81 ec c8 00 00 00");

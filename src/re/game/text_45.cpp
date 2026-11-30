@@ -4537,3 +4537,306 @@ __declspec(naked) int __cdecl fn_458a00(void* slot, const void* src) {
     }
 }
 RE_HOOK(0x458a00, fn_458a00, "83 ec 58 56 8b 74 24 60");
+
+// ---- Welle 18, Paket w18_0 (Adressen 0x45xxxx): Slot mit Objekt, Ton und zwei Effekten 0x1313, Segment-Quads
+
+namespace {
+struct QuadVertex {
+    uint32_t w0;
+    uint32_t color;
+    float pos[3];
+    float s;
+    float t;
+};
+using QuadDrawFn = int(__cdecl*)(void* dev, const void* verts, int count, int one, int tex, const float* normal, int m1);
+void* w18_ptr(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
+int w18_int(const void* p) { return static_cast<int>(reinterpret_cast<intptr_t>(p)); }
+// __ftol der Exe: abschneiden über einen 64-Bit-Wert, EAX = unteres Wort.
+int w18_ftol(float f) { return static_cast<int>(static_cast<int64_t>(f)); }
+auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
+auto* const list_take_first_14_497330 = re::orig<void* __cdecl(void*)>(0x497330);
+auto* const list_push_back = re::orig<int __cdecl(void*, void*)>(0x53c0e0);
+auto* const global_5b7ef4_get = re::orig<int __cdecl()>(0x4effb0);
+auto* const node_add_pos_pair_4a46f0 = re::orig<int __cdecl(void*, const int*, const int*)>(0x4a46f0);
+auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
+const float& g_float_one = re::global<const float>(0x55c30c);
+const float& g_float_55c310 = re::global<const float>(0x55c310);   // 20.0
+const float& g_float_55c320 = re::global<const float>(0x55c320);   // 0.3
+const float& g_float_55c330 = re::global<const float>(0x55c330);   // 0.8
+const float& g_const_55c388 = re::global<const float>(0x55c388);   // 0.6
+const float& g_float_55c3ec = re::global<const float>(0x55c3ec);   // 10.0
+const float& g_float_55c40c = re::global<const float>(0x55c40c);   // 0.333
+const float& g_float_55c418 = re::global<const float>(0x55c418);   // 0.25
+const float& g_float_55c4c4 = re::global<const float>(0x55c4c4);   // 40.0
+const float& g_float_55c59c = re::global<const float>(0x55c59c);   // 1.6
+const float& g_float_55c600 = re::global<const float>(0x55c600);   // 0.005
+const float& g_float_55c61c = re::global<const float>(0x55c61c);   // 1/256
+const float& g_float_55c670 = re::global<const float>(0x55c670);   // 0.48
+const float& g_float_55c674 = re::global<const float>(0x55c674);   // 0.065
+const float& g_float_55c678 = re::global<const float>(0x55c678);   // -0.0325
+const float& g_float_55c67c = re::global<const float>(0x55c67c);   // -16.0
+const float& g_float_55c680 = re::global<const float>(0x55c680);   // -8.0
+const float& g_float_55c684 = re::global<const float>(0x55c684);   // -13.75
+const float& g_float_55c688 = re::global<const float>(0x55c688);   // 160.0
+const float& g_float_55c6a0 = re::global<const float>(0x55c6a0);   // 64.0
+
+// Farbanteil wie im Original: __ftol(f) + 0x1fe als vorzeichenloses 64-Bit-Wort (FILD qword), mal 0.333, __ftol.
+uint32_t w18_color_part(float f) {
+    const uint32_t u = static_cast<uint32_t>(w18_ftol(f)) + 0x1feu;
+    return static_cast<uint32_t>(w18_ftol(static_cast<float>(static_cast<double>(u) * static_cast<double>(g_float_55c40c))));
+}
+}  // namespace
+
+// Slot idx (1..4) des Objekts p einrichten: Richtung n = normalize(p+0x10, p+0x14, 0) nach +0x1c, n*160 nach
+// +0x158+12*idx, Position P (+0x11c+12*idx) = n*160*-13.75 + p+0x10 (z plus 40), je nach Slot seitlich (10 bzw. 20)
+// und nach hinten (-8 bzw. -16) versetzt. Ton 0x30a..0x30c zufällig an P (+0x1a8+4*idx), Objekt über 0x5400b0
+// (+0xf4+4*idx, Eintrag 0x459e20 nach +0x108+4*idx, Knoten in die Liste (*p)+0x30), Richtung -n an 0x45b190, +0x28 = P.z.
+// Dann Versatzwerte +0x70/+0xac+12*idx, Farben aus global_5b7f14 +0x138..+0x140 und zwei Effekte 0x1313 (Ergebnis nach
+// +0x44+8*idx, Paar über 0x4a46f0). Felder der Effektbeschreibung, die das Original nicht setzt, sind hier 0.
+// Rückgabe: EAX des Originals (p+0xb4+12*idx).
+// FUNCTION: STTA 0x45aa20
+void* __cdecl slot_spawn_effects_45aa20(void* p, int idx) {
+    float n[3];
+    n[0] = at<float>(p, 0x10);
+    n[1] = at<float>(p, 0x14);
+    n[2] = 0.0f;
+    vec3_normalize_53ca50(n);
+    const float w0 = n[0] * g_float_55c688;
+    const float w1 = n[1] * g_float_55c688;
+    const float w2 = n[2] * g_float_55c688;
+    at<float>(p, 0x1c) = n[0];
+    at<float>(p, 0x20) = n[1];
+    at<float>(p, 0x24) = n[2];
+    uint8_t* const q = static_cast<uint8_t*>(p) + idx * 12;
+    float* const pos = reinterpret_cast<float*>(q + 0x11c);
+    at<float>(q, 0x158) = w0;
+    at<float>(q, 0x15c) = w1;
+    at<float>(q, 0x160) = w2;
+    pos[0] = w0 * g_float_55c684 + at<float>(p, 0x10);
+    pos[1] = w1 * g_float_55c684 + at<float>(p, 0x14);
+    pos[2] = w2 * g_float_55c684 + at<float>(p, 0x18) + g_float_55c4c4;
+    // Sprungtabelle 0x45b048: 1/3 seitlich (n.y, -n.x), 2/4 (-n.y, n.x); 1/2 mit 10 und -8, 3/4 mit 20 und -16.
+    if (static_cast<uint32_t>(idx - 1) <= 3u) {
+        float t0;
+        float t1;
+        if (idx == 1 || idx == 3) {
+            t0 = n[1] - g_volume_min;
+            t1 = g_volume_min - n[0];
+        } else {
+            t0 = g_volume_min - n[1];
+            t1 = n[0] - g_volume_min;
+        }
+        const float side = idx <= 2 ? g_float_55c3ec : g_float_55c310;
+        const float back = idx <= 2 ? g_float_55c680 : g_float_55c67c;
+        t0 = t0 * side;
+        t1 = t1 * side;
+        const float tz = 0.0f * side;
+        pos[0] = t0 + pos[0];
+        pos[1] = t1 + pos[1];
+        pos[2] = tz + pos[2];
+        const float bx = n[0] * back;
+        const float by = n[1] * back;
+        const float bz = n[2] * back;
+        pos[0] = bx + pos[0];
+        pos[1] = by + pos[1];
+        pos[2] = bz + pos[2];
+    }
+    const int r = crt_rand_54e0bf() % 3;
+    const int sound = r == 0 ? 0x30a : (r == 1 ? 0x30b : 0x30c);
+    at<int>(p, 0x1a8 + idx * 4) = sound_play_plain_volume_4f4c10(sound, pos);
+    float m[8] = {pos[0], pos[1], pos[2], 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    const int kind = at<int>(p, 4);
+    void* const obj = dynamic_object_create_5400b0(global_5b7f14_get(), kind, 0, 0, m, 0);
+    at<void*>(p, 0xf4 + idx * 4) = obj;
+    entry_find_or_create_459e20(w18_int(obj), &at<int>(p, 0x108 + idx * 4));
+    void* const node = list_take_first_14_497330(send_122_49ab00());
+    if (node) {
+        at<void*>(node, 8) = at<void*>(p, 0xf4 + idx * 4);
+        list_push_back(static_cast<uint8_t*>(at<void*>(p, 0)) + 0x30, node);
+    }
+    n[0] = n[0] * g_float_55c3a8;
+    n[1] = n[1] * g_float_55c3a8;
+    n[2] = n[2] * g_float_55c3a8;
+    dir_sincos_set_45b190(p, idx, n);
+    at<uint32_t>(p, 0x28) = at<uint32_t>(q, 0x124);
+    uint8_t* const g = static_cast<uint8_t*>(w18_ptr(global_5b7f14_get()));
+    at<int>(p, 0x6c) = 0;
+    float a0 = n[1] - g_volume_min;
+    float a1 = g_volume_min - n[0];
+    a0 = a0 * g_float_55c3ec;
+    a1 = a1 * g_float_55c3ec;
+    const float a2 = 0.0f * g_float_55c3ec;
+    at<float>(q, 0x70) = a0 * g_float_55c678;
+    at<float>(q, 0x74) = a1 * g_float_55c678;
+    at<float>(q, 0x78) = a2 * g_float_55c678;
+    at<float>(q, 0xac) = a0 * g_float_55c674;
+    at<float>(q, 0xb0) = a1 * g_float_55c674;
+    at<float>(q, 0xb4) = a2 * g_float_55c674;
+    at<float>(q, 0x78) = at<float>(q, 0x78) + g_float_55c670;
+    const float lift = at<float>(q, 0x78);  // bleibt im Original auf dem x87-Stapel und geht in die z-Position ein
+    const uint32_t cr = w18_color_part(at<float>(g, 0x138));
+    const uint32_t cg = w18_color_part(at<float>(g, 0x13c));
+    const uint32_t cb = w18_color_part(at<float>(g, 0x140));
+    uint32_t d[22] = {};
+    float* const df = reinterpret_cast<float*>(d);
+    df[0] = at<float>(q, 0x70) + pos[0];
+    df[1] = at<float>(q, 0x74) + pos[1];
+    df[2] = lift + pos[2];
+    df[3] = at<float>(q, 0x158) * g_const_55c388;
+    df[4] = at<float>(q, 0x15c) * g_const_55c388;
+    df[5] = at<float>(q, 0x160) * g_const_55c388;
+    d[6] = 0x3d99999a;
+    d[7] = 0x3ecccccd;
+    d[10] = 2;
+    d[11] = 0x40800000;
+    d[12] = 0x3f2b851f;
+    d[14] = (((cr | 0xffffdc00u) << 8 | cg) << 8) | cb;
+    d[15] = ((cr << 8 | cg) << 8) | cb;
+    d[18] = 3;
+    d[19] = 6;
+    d[21] = 0xc0e4;
+    for (int k = 0; k < 2; ++k) {
+        const int fx = input_dispatch(global_5b7ef4_get(), 0x1313, w18_int(d), 0);
+        at<int>(p, 0x44 + idx * 8 + k * 4) = fx;
+        if (reinterpret_cast<uintptr_t>(p) + 0x44 != 0) {
+            node_add_pos_pair_4a46f0(w18_ptr(fx), reinterpret_cast<const int*>(df), reinterpret_cast<const int*>(df + 3));
+        }
+        df[0] = df[0] + at<float>(q, 0xac);
+        df[1] = df[1] + at<float>(q, 0xb0);
+        df[2] = df[2] + at<float>(q, 0xb4);
+    }
+    return q + 0xb4;
+}
+RE_HOOK(0x45aa20, slot_spawn_effects_45aa20, "81 ec ac 00 00 00 53");
+
+// Segment o+0x14 -> o+0x20 zeichnen (Kontext ctx wie 0x4087c0): Quer zur Blickrichtung (0, 0, -1, Matrix 0x5d0760) ein
+// Quad der Länge 1.6 mit Breite 0.8 (Textur o+0xc, Spalte zufällig 0..2 in Vierteln), nur bei Kreuzprodukt ungleich 0.
+// Ist |Blickrichtung * Segmentrichtung| echt größer als 0.3, ein zweites Quad seitlich (Breite rand % 100 * 0.005 + 0.3,
+// feste Texturkoordinaten). Danach o+0x38 += Frame-Zeit, über 1.0 minus 1.0.
+// FUNCTION: STTA 0x45d680
+void __cdecl draw_segment_quads_45d680(void* ctx, void* o) {
+    const float dt = frame_seconds_get();
+    void* const dev = at<void*>(at<void*>(at<void*>(ctx, 8), 0x10), 0x50);
+    void* const tbl = at<void*>(at<void*>(dev, 0x74), 8);
+    const float down[3] = {0.0f, 0.0f, -1.0f};
+    const float* const view = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5d0760)));
+    const float* const world = static_cast<const float*>(stack_top_53c8f0(reinterpret_cast<void*>(0x5cee40)));
+    float d[3];
+    matrix_transform_vec3_53c7d0(view, down, d);
+    float e[3];
+    e[0] = at<float>(o, 0x20) - at<float>(o, 0x14);
+    e[1] = at<float>(o, 0x24) - at<float>(o, 0x18);
+    e[2] = at<float>(o, 0x28) - at<float>(o, 0x1c);
+    QuadVertex v[4] = {};
+    v[0].pos[0] = at<float>(o, 0x14);
+    v[0].pos[1] = at<float>(o, 0x18);
+    v[0].pos[2] = at<float>(o, 0x1c);
+    v[1].pos[0] = v[0].pos[0];
+    v[1].pos[1] = v[0].pos[1];
+    v[1].pos[2] = v[0].pos[2];
+    float c[3];
+    c[0] = d[2] * e[1] - d[1] * e[2];
+    c[1] = d[0] * e[2] - d[2] * e[0];
+    c[2] = d[1] * e[0] - d[0] * e[1];
+    vec3_normalize_53ca50(e);
+    const double len = vec3_normalize_53ca50(c);
+    // FCOMP, TEST AH,0x40: bei Länge 0 oder NaN kein erstes Quad.
+    if (len < static_cast<double>(g_volume_min) || len > static_cast<double>(g_volume_min)) {
+        const float gx = e[0] * g_float_55c59c;
+        const float gy = e[1] * g_float_55c59c;
+        const float gz = e[2] * g_float_55c59c;
+        v[2].pos[0] = v[0].pos[0] + gx;
+        v[2].pos[1] = v[0].pos[1] + gy;
+        v[2].pos[2] = v[0].pos[2] + gz;
+        const float x3 = gx + v[1].pos[0];
+        v[3].pos[1] = v[1].pos[1] + gy;
+        v[3].pos[2] = v[1].pos[2] + gz;
+        c[0] = c[0] * g_float_55c330;
+        c[1] = c[1] * g_float_55c330;
+        c[2] = c[2] * g_float_55c330;
+        for (int k = 0; k < 3; ++k) {
+            v[0].pos[k] = v[0].pos[k] + c[k];
+            v[1].pos[k] = v[1].pos[k] - c[k];
+            v[2].pos[k] = v[2].pos[k] - c[k];
+        }
+        v[3].pos[0] = x3 + c[0];
+        v[3].pos[1] = v[3].pos[1] + c[1];
+        v[3].pos[2] = v[3].pos[2] + c[2];
+        const int r = crt_rand_54e0bf() % 3;
+        v[3].t = 0.0f;
+        v[0].t = 0.0f;
+        v[2].t = 0.25f;
+        v[1].t = 0.25f;
+        const uint32_t col = static_cast<uint32_t>(r) % 3u;  // DIV nach IDIV, FILD qword
+        const float s0 = static_cast<float>(col) * g_float_55c6a0 * g_float_55c61c;
+        v[1].s = s0;
+        v[0].s = s0;
+        v[3].s = s0 + g_float_55c418;
+        v[2].s = v[3].s;
+        for (QuadVertex& qv : v) {
+            float w[3];
+            vec3_transform(world, qv.pos, w);
+            qv.pos[0] = w[0];
+            qv.pos[1] = w[1];
+            qv.pos[2] = w[2];
+            qv.color = 0xffffffffu;
+        }
+        at<QuadDrawFn>(tbl, 0xf0)(dev, v, 4, 1, at<int>(o, 0xc), d, -1);
+    }
+    float h[3];
+    h[0] = e[1] - g_volume_min;
+    h[1] = g_volume_min - e[0];
+    h[2] = 0.0f;
+    float dot = d[2] * e[2] + d[1] * e[1] + d[0] * e[0];
+    // FCOM, TEST AH,1: kleiner 0 oder NaN wird negiert; danach FCOMP, TEST AH,0x41: nur echt größer als 0.3.
+    if (!(dot >= g_volume_min)) dot = -dot;
+    if (dot > g_float_55c320) {
+        const float sc = static_cast<float>(crt_rand_54e0bf() % 100) * g_float_55c600 + g_float_55c320;
+        const float hx = sc * h[0];
+        h[1] = sc * h[1];
+        h[2] = sc * h[2];
+        v[0].pos[0] = at<float>(o, 0x14) - hx;
+        v[0].pos[1] = at<float>(o, 0x18) - h[1];
+        v[0].pos[2] = at<float>(o, 0x1c) - h[2];
+        v[1].pos[1] = v[0].pos[1];
+        v[1].pos[0] = v[0].pos[0];
+        v[1].pos[2] = v[0].pos[2];
+        v[2].pos[0] = hx + at<float>(o, 0x14);
+        v[2].pos[1] = h[1] + at<float>(o, 0x18);
+        v[2].pos[2] = h[2] + at<float>(o, 0x1c);
+        v[3].pos[1] = v[2].pos[1];
+        v[3].pos[0] = v[2].pos[0];
+        v[3].pos[2] = v[2].pos[2];
+        c[0] = g_volume_min;
+        c[1] = g_volume_min;
+        c[2] = sc;
+        for (int k = 0; k < 3; ++k) {
+            v[0].pos[k] = v[0].pos[k] + c[k];
+            v[1].pos[k] = v[1].pos[k] - c[k];
+            v[2].pos[k] = v[2].pos[k] - c[k];
+            v[3].pos[k] = v[3].pos[k] + c[k];
+        }
+        v[1].s = std::bit_cast<float>(0x3f460000u);
+        v[0].s = v[1].s;
+        v[3].s = std::bit_cast<float>(0x3f780000u);
+        v[2].s = v[3].s;
+        v[3].t = std::bit_cast<float>(0x3ce00000u);
+        v[0].t = v[3].t;
+        v[2].t = std::bit_cast<float>(0x3e640000u);
+        v[1].t = v[2].t;
+        for (QuadVertex& qv : v) {
+            float w[3];
+            vec3_transform(world, qv.pos, w);
+            qv.pos[0] = w[0];
+            qv.pos[1] = w[1];
+            qv.pos[2] = w[2];
+            qv.color = 0xffffffffu;
+        }
+        at<QuadDrawFn>(tbl, 0xf0)(dev, v, 4, 1, at<int>(o, 0xc), e, -1);
+    }
+    const float acc = dt + at<float>(o, 0x38);
+    at<float>(o, 0x38) = acc;
+    // FCOM, TEST AH,0x41: nur bei echt größer als 1.0 zurücksetzen.
+    if (acc > g_float_one) at<float>(o, 0x38) = acc - g_float_one;
+}
+RE_HOOK(0x45d680, draw_segment_quads_45d680, "81 ec d0 00 00 00 53 55 56 57");
