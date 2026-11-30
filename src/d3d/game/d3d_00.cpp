@@ -1672,7 +1672,7 @@ auto video_frame_destroy_10015740() { return d3d::orig<int __cdecl(uint32_t)>(0x
 auto stream_surface_stop_10015800() { return d3d::orig<int __cdecl(int)>(0x10015800); }
 auto stream_surfaces_restore_clear_10015860() { return d3d::orig<int __cdecl(uint8_t*)>(0x10015860); }
 auto stream_surface_play_10015920() { return d3d::orig<int __cdecl(void*, int)>(0x10015920); }
-auto fn_10015250() { return d3d::orig<int __cdecl(int, int, int, int)>(0x10015250); }
+auto video_stream_open_10015250() { return d3d::orig<int __cdecl(int, int, int, int)>(0x10015250); }
 auto driver_release_10007560() { return d3d::orig<int __cdecl(void*)>(0x10007560); }
 auto precache_count_100090a0() { return d3d::orig<int __cdecl(uint32_t, const char*)>(0x100090a0); }
 auto precache_textures_call_10008f70() { return d3d::orig<int __cdecl(int*, const char*, uint32_t)>(0x10008f70); }
@@ -1688,7 +1688,7 @@ auto features_flush_sorted_10009f70() { return d3d::orig<int __cdecl(void*)>(0x1
 auto feature_flush_10009dc0() { return d3d::orig<int __cdecl(uint32_t, int)>(0x10009dc0); }
 // Original des Exports SPPD_DriverInfo (in d3d.cpp nachgebaut, 0x10003ea0 selbst bleibt ungehookt).
 auto driver_info_10003ea0() { return d3d::orig<int __cdecl(char*, int)>(0x10003ea0); }
-auto fn_10017460() { return d3d::orig<int __cdecl(char*, int, const char*, va_list)>(0x10017460); }
+auto crt_vsnprintf_10017460() { return d3d::orig<int __cdecl(char*, int, const char*, va_list)>(0x10017460); }
 auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
 auto prefs_save_100059d0() { return d3d::orig<int __cdecl(void*)>(0x100059d0); }
 auto mem_free_10016450() { return d3d::orig<int __cdecl(void*)>(0x10016450); }
@@ -1783,7 +1783,7 @@ D3D_HOOK(0x10002f50, display_configure_10002f50, "8b 44 24 08 8b 4c 24 04");
 
 // Export SPPD_CreateVideoFrame: reicht vier Argumente an 0x10015250 weiter.
 // FUNCTION: D3D 0x10002f70
-int __cdecl video_frame_create_10002f70(int a, int b, int c, int d) { return fn_10015250()(a, b, c, d); }
+int __cdecl video_frame_create_10002f70(int a, int b, int c, int d) { return video_stream_open_10015250()(a, b, c, d); }
 D3D_HOOK(0x10002f70, video_frame_create_10002f70, "8b 44 24 10 8b 4c 24 0c");
 
 // Export SPPD_SetL4Path: 0x100118f0 (thiscall) auf [[display + 0x178] + 0x8028] mit path.
@@ -1833,7 +1833,7 @@ int __cdecl driver_log_error_10002ac0(const char* fmt, ...) {
     char* text = reinterpret_cast<char*>(g_data_10037ce4());
     va_list args;
     va_start(args, fmt);
-    fn_10017460()(text, 0x200, fmt, args);
+    crt_vsnprintf_10017460()(text, 0x200, fmt, args);
     va_end(args);
     return debug_printf_10016040()(str(0x10026d78), text);
 }
@@ -1937,7 +1937,7 @@ uint32_t __cdecl debug_info_printf_10002110(const char* fmt, ...) {
     char text[0x400];
     va_list args;
     va_start(args, fmt);
-    fn_10017460()(text, 0x400, fmt, args);
+    crt_vsnprintf_10017460()(text, 0x400, fmt, args);
     va_end(args);
     const uint32_t len = static_cast<uint32_t>(std::strlen(text));
     uint8_t* block = debug_info_alloc_100020b0(info, static_cast<int>(len));
