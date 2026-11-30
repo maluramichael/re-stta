@@ -15,6 +15,7 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 | `stta-re.dll`, `stta-re-locale.txt` | Nachbau und Zusatztexte | `N` |
 | `restta-launcher.exe` | Kopie des Setups, ist im Spielordner der Launcher | `N` |
 | `stta-image.bin` | zum Schluss vom installierten Starter erzeugt (`--make-image`): Nvidia-Exe mit gelöschten Rümpfen, damit läuft das Spiel im eigenen Image (#3175, `docs/architektur.md`) | `N` (vor dem Erzeugen eingetragen) |
+| `stta-d3d-image.bin` | ebenso aus `D3D_orig.dll` (`d3d_make_image` unserer `D3D.dll`), damit lädt das Spiel `D3D_orig.dll` nicht mehr | `N` (vor dem Erzeugen eingetragen) |
 | `FONTS\...` (nur 1.0) | Schriften des Nvidia-Stands per Delta | `B` bzw. `N` |
 
 - Alte Verknüpfungen auf `StarshipTroopers.exe` (Startmenü der CD-Installation) starten damit re-stta.

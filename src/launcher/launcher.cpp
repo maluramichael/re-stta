@@ -74,10 +74,16 @@ FARPROC re_export(const std::string& dir, const char* name) {
 
 // stta-image.bin aus der Original-Exe erzeugen (Rümpfe der ersetzten Funktionen gelöscht, image.cpp). Ohne
 // Meldungsfenster: Das Setup ruft das mit /quiet auf, der Grund eines Fehlers steht in stta-re.log.
+// Dazu stta-d3d-image.bin aus D3D_orig.dll (src/d3d/hook.cpp, Grund eines Fehlers in stta-d3d.log).
+// Rückgabe: 0 beide erzeugt, Bit 1 Exe-Image fehlt, Bit 2 D3D-Image fehlt.
 int make_image(const std::string& dir, const std::string& exe) {
-    auto make = reinterpret_cast<int(__cdecl*)(const char*, const char*)>(re_export(dir, "re_make_image"));
-    const std::string out = dir + "stta-image.bin";
-    return make(exe.c_str(), out.c_str()) > 0 ? 0 : 1;
+    using Make = int(__cdecl*)(const char*, const char*);
+    auto make = reinterpret_cast<Make>(re_export(dir, "re_make_image"));
+    int rc = make(exe.c_str(), (dir + "stta-image.bin").c_str()) > 0 ? 0 : 1;
+    HMODULE d3d = LoadLibraryA((dir + "D3D.dll").c_str());
+    auto make_d3d = d3d ? reinterpret_cast<Make>(GetProcAddress(d3d, "d3d_make_image")) : nullptr;
+    if (!make_d3d || make_d3d((dir + "D3D_orig.dll").c_str(), (dir + "stta-d3d-image.bin").c_str()) <= 0) rc |= 2;
+    return rc;
 }
 
 // Sich selbst als Wirt angehalten starten, den Bereich des Images reservieren, fortsetzen. false: Image lief nicht
