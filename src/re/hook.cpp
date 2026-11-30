@@ -28,6 +28,16 @@ int register_redirect(uint32_t ref, void* fn, uint32_t old, const char* owner) {
     return static_cast<int>(redirects().size());
 }
 
+static void* g_resource_module;
+
+void set_resource_module(void* module) {
+    g_resource_module = module;
+}
+
+void* resource_module() {
+    return g_resource_module ? g_resource_module : global<void*>(0x5bc838);
+}
+
 static int hexval(char c) {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;

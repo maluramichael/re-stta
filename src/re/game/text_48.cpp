@@ -276,7 +276,7 @@ auto* const global_5b7eac_get = re::orig<int __cdecl()>(0x4f0010);
 auto* const fieldc_set_535c50 = re::orig<int __cdecl(int)>(0x535c50);
 auto* const fieldc_clear_535c40 = re::orig<int __cdecl(int)>(0x535c40);
 auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
-auto* const get_instance = re::orig<HINSTANCE __cdecl()>(0x533ad0);
+auto* const resource_module = &re::resource_module;  // statt get_instance 0x533ad0 bei Ressourcen
 auto* const list_free_all = re::orig<int __cdecl(void*)>(0x53bf50);
 auto* const list_push_front = re::orig<int __cdecl(void*, void*)>(0x53c0c0);
 auto* const list_prev = re::orig<void* __cdecl(void*, void*)>(0x53bfb0);
@@ -355,7 +355,7 @@ int __cdecl dialog_93_485260(int a, int b) {
     g_5b208c = a;
     g_5b2190 = b;
     HWND w = get_main_window();
-    HINSTANCE h = get_instance();
+    HINSTANCE h = static_cast<HINSTANCE>(re::resource_module());
     return DialogBoxParamA(h, MAKEINTRESOURCEA(0x93), w, reinterpret_cast<DLGPROC>(0x4855c0), 0) != 0 ? 1 : 0;
 }
 RE_HOOK(0x485260, dialog_93_485260, "8b 4c 24 04 56 33 f6 85 c9");
@@ -368,7 +368,7 @@ int __cdecl dialog_91_486130(int a, int b, int c) {
     g_5b21f0 = b;
     g_5b21ec = c;
     HWND w = get_main_window();
-    HINSTANCE h = get_instance();
+    HINSTANCE h = static_cast<HINSTANCE>(re::resource_module());
     return DialogBoxParamA(h, MAKEINTRESOURCEA(0x91), w, reinterpret_cast<DLGPROC>(0x486a00), 0) != 0 ? 1 : 0;
 }
 RE_HOOK(0x486130, dialog_91_486130, "8b 54 24 04 56 33 f6 85 d2");
@@ -3453,7 +3453,7 @@ int __cdecl ai_edit_node_save_registry_485b40(const uint8_t* node) {
     char name[0x100];
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, str_at(0x560054), 0, 0x2001f, &software) == 0 &&
         RegCreateKeyExA(software, str_at(0x56a300), 0, nullptr, 0, 0x2001f, nullptr, &edit_key, &disp) == 0 &&
-        LoadStringA(get_instance(), 1, name, 0x100) != 0 &&
+        LoadStringA(static_cast<HINSTANCE>(re::resource_module()), 1, name, 0x100) != 0 &&
         RegCreateKeyExA(edit_key, name, 0, nullptr, 0, 0x2001f, nullptr, &type_key, &disp) == 0) {
         crt_sprintf(name, str_at(0x56a2f0), node[0xe]);
         if (RegCreateKeyExA(type_key, name, 0, nullptr, 0, 0x2001f, nullptr, &node_key, &disp) == 0) {
@@ -3522,7 +3522,7 @@ int __cdecl dlg_axis_values_validate_4852b0(HWND dlg, float* vals) {
             continue;
         }
         if (bad) {
-            if (DialogBoxParamA(get_instance(), MAKEINTRESOURCEA(0x92), dlg, reinterpret_cast<DLGPROC>(0x4851e0), 0) == 1) {
+            if (DialogBoxParamA(static_cast<HINSTANCE>(re::resource_module()), MAKEINTRESOURCEA(0x92), dlg, reinterpret_cast<DLGPROC>(0x4851e0), 0) == 1) {
                 SetFocus(item);
                 return 0;
             }
@@ -4581,7 +4581,7 @@ __declspec(naked) int __cdecl placement_dlg_apply_fields_486430(HWND /*dlg*/, vo
         push 0x486200
         push ecx
         push 0x92
-        call dword ptr [get_instance]
+        call dword ptr [resource_module]
         push eax
         call dword ptr ds:[0x55c1b4]
         cmp eax, 0x1

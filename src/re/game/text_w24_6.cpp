@@ -209,7 +209,7 @@ auto* const input_listener_free = re::orig<void __cdecl(void* listener)>(0x53378
 auto* const input_device_at = re::orig<uint32_t* __cdecl(int)>(0x5337a0);
 auto* const set_4_fields_2ac_533820 = re::orig<void* __cdecl(void* p, int a, int b, int c, int d)>(0x533820);
 auto* const shift_down_533860 = re::orig<int __cdecl(void*)>(0x533860);
-auto* const get_instance = re::orig<HINSTANCE __cdecl()>(0x533ad0);
+auto* const resource_module = &re::resource_module;  // statt get_instance 0x533ad0 bei Ressourcen
 auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
 auto* const release_capture_thunk_533b20 = re::orig<BOOL __stdcall()>(0x533b20);
 auto* const main_window_capture = re::orig<HWND __cdecl()>(0x533b30);
@@ -10334,7 +10334,7 @@ __declspec(naked) int __cdecl fn_486a00() {
         push 0x5b2350
         mov edx, dword ptr [ecx + 0x8]
         push edx
-        call dword ptr [get_instance]
+        call dword ptr [resource_module]
         push eax
         call dword ptr ds:[0x55c1e8]
         test eax, eax
@@ -10349,7 +10349,7 @@ __declspec(naked) int __cdecl fn_486a00() {
         call dword ptr [get_main_window]
         push eax
         push 0x94
-        call dword ptr [get_instance]
+        call dword ptr [resource_module]
         push eax
         call dword ptr ds:[0x55c1b4]
     L_4872ba:

@@ -21,7 +21,6 @@ const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); 
 // FCOMP + FNSTSW + TEST AH,0x40: gleich oder ungeordnet (NaN).
 bool eq_or_unordered(double a, double b) { return !(a < b) && !(a > b); }
 
-auto* const get_instance = re::orig<HINSTANCE __cdecl()>(0x533ad0);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const strncpy_crt = re::orig<char* __cdecl(char*, const char*, size_t)>(0x54d500);
 auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
@@ -106,7 +105,7 @@ int __cdecl ai_edit_node_load_registry_485d00(uint8_t* a, int want_flags, int wa
     char name[0x100];
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, str_at(0x560054), 0, 0x2001f, &software) == 0 &&
         RegCreateKeyExA(software, str_at(0x56a300), 0, nullptr, 0, 0x2001f, nullptr, &edit_key, &size) == 0 &&
-        LoadStringA(get_instance(), 1, name, 0x100) != 0 &&
+        LoadStringA(static_cast<HINSTANCE>(re::resource_module()), 1, name, 0x100) != 0 &&
         RegCreateKeyExA(edit_key, name, 0, nullptr, 0, 0x2001f, nullptr, &type_key, &size) == 0) {
         crt_sprintf(name, str_at(0x56a2f0), a[0xe]);
         if (RegCreateKeyExA(type_key, name, 0, nullptr, 0, 0x2001f, nullptr, &node_key, &size) == 0) {
