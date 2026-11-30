@@ -338,7 +338,7 @@ static void copy_icon(const wchar_t *dir)
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     struct icon_copy c;
     HMODULE m;
-    /* Unter XP nicht: UpdateResourceW von XP SP3 hängt an den Starter (ohne .rsrc) einen leeren Abschnitt und setzt
+    /* Unter XP nicht: UpdateResourceW von XP SP3 hängt an den Starter (ohne .rsrc, weil stta.exe ohne Manifest gelinkt ist) einen leeren Abschnitt und setzt
        SizeOfImage auf 0, danach startet er nicht mehr (XP-Testrechner, 30.11.2026, #3248). Verknüpfungen und Uninstall-Eintrag
        nehmen ihr Icon ohnehin aus StarshipTroopers.orig.exe. */
     if (!is_vista()) return;
