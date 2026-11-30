@@ -1,0 +1,58 @@
+# restta-setup.exe: Setup und Launcher (docs/installer.md). C ohne C-Laufzeit wie im Community-Patch 0.2.0,
+# damit das Setup auch unter XP startet und dort sauber ablehnt (die re-stta-Dateien brauchen Vista).
+set(RESTTA_VERSION "dev" CACHE STRING "Versionsnummer in Setup, Launcher und Apps-Eintrag")
+set(RESTTA_SETUP_DELTAS "D:/development/projects/re/stta-community-patch/build/package/data" CACHE PATH
+    "Deltas (*.dlt) des Community-Patches für 1.0 und 1.1 auf den Nvidia-Stand (tools/build.ps1 dort), nur lesen")
+set(RESTTA_SETUP_LOCALE "${STTA_GAME_DIR}/stta-re-locale.txt" CACHE FILEPATH
+    "stta-re-locale.txt von tools/gen_locale_extra.py, kommt mit ins Setup (nicht im Repo: Spieltexte)")
+
+# Payload als RCDATA ab ID 2000. Name = Dateiname im Spielordner, *.dlt sind Deltas. payload.h ordnet Namen zu.
+set(payload_h "/* Erzeugt von src/setup/CMakeLists.txt */\nstatic const struct { const wchar_t *name; int id; } payload[] = {\n")
+set(payload_rc "")
+set(id 2000)
+macro(payload_add name src)
+    string(APPEND payload_h "    { L\"${name}\", ${id} },\n")
+    string(APPEND payload_rc "${id} RCDATA \"${src}\"\n")
+    math(EXPR id "${id} + 1")
+endmacro()
+payload_add("StarshipTroopers.exe" "$<TARGET_FILE:stta>")
+payload_add("stta-re.dll" "$<TARGET_FILE:stta_re>")
+payload_add("D3D.dll" "$<TARGET_FILE:d3d>")
+if(EXISTS "${RESTTA_SETUP_LOCALE}")
+    payload_add("stta-re-locale.txt" "${RESTTA_SETUP_LOCALE}")
+else()
+    message(WARNING "${RESTTA_SETUP_LOCALE} fehlt: Setup ohne Zusatztexte (tools/gen_locale_extra.py)")
+endif()
+file(GLOB deltas "${RESTTA_SETUP_DELTAS}/*.dlt")
+list(SORT deltas)
+if(NOT deltas)
+    message(WARNING "keine Deltas in ${RESTTA_SETUP_DELTAS}: Setup nur für Installationen mit Nvidia-Patch")
+endif()
+foreach(d ${deltas})
+    get_filename_component(name "${d}" NAME)
+    payload_add("${name}" "${d}")
+endforeach()
+string(APPEND payload_h "};\n")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/payload.h" "${payload_h}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc" CONTENT "${payload_rc}")
+
+# XP mit VS 2022: eigener Einsprungpunkt statt CRT-Start, Subsystem 5.01, kein SSE2 (wie im Community-Patch).
+function(restta_xp target entry subsystem)
+    target_compile_options(${target} PRIVATE /GS- /arch:IA32 /W3)
+    target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0501)
+    target_link_options(${target} PRIVATE /ENTRY:${entry} /SUBSYSTEM:${subsystem},5.01 /NODEFAULTLIB
+        libcmt.lib libvcruntime.lib)
+endfunction()
+
+add_executable(restta_setup WIN32 setup.c setup.rc "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
+add_dependencies(restta_setup stta stta_re d3d)
+set_target_properties(restta_setup PROPERTIES OUTPUT_NAME restta-setup)
+target_include_directories(restta_setup PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(restta_setup PRIVATE RESTTA_VERSION="${RESTTA_VERSION}")
+target_link_libraries(restta_setup PRIVATE kernel32 user32 gdi32 shell32 ole32 advapi32 comctl32 uuid)
+restta_xp(restta_setup entry WINDOWS)
+target_link_options(restta_setup PRIVATE /MANIFEST:NO)   # eigenes Manifest steckt in setup.rc
+
+add_executable(test_patchcore test_patchcore.c)
+target_link_libraries(test_patchcore PRIVATE advapi32 user32)
+add_test(NAME patchcore COMMAND test_patchcore)
