@@ -1,7 +1,7 @@
 // erzeugt von tools/gen_d3d_def.py, nicht von Hand ändern
 // Sprung-Thunks für Exporte, die noch nicht nachgebaut sind: beim ersten Aufruf D3D_orig.dll laden und alle
 // Zeiger auflösen (pushad/popad, Register und Stapel bleiben unberührt), dann ins Original springen.
-#include <windows.h>
+#include "hook.h"
 
 namespace {
 void* g_fwd[75];
@@ -83,7 +83,7 @@ const char* const kNames[75] = {
     "SPPD_VPSet",
 };
 void __cdecl resolve_all() {
-    HMODULE orig = LoadLibraryA("D3D_orig.dll");
+    HMODULE orig = d3d::ensure_orig();  // lädt D3D_orig.dll einmal und setzt die D3D_HOOKs
     for (int i = 0; i < 75; ++i) {
         if (kNames[i]) g_fwd[i] = reinterpret_cast<void*>(GetProcAddress(orig, kNames[i]));
     }
