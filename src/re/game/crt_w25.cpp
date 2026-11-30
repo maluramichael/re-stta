@@ -139,3 +139,37 @@ __declspec(naked) void crt_terminate_handler_55bc7d() {
     }
 }
 RE_HOOK(0x55bc7d, crt_terminate_handler_55bc7d, "8b 65 e8 83 65 fc 00");
+
+// ---- Welle 26: Scope-Tabellen, die noch mitten in Originalrümpfe zeigten (work/reach.py, docs/frame.md).
+
+namespace {
+auto* const crt_exception_filter_553b82 = re::orig<int __cdecl(unsigned long, void*)>(0x553b82);
+}  // namespace
+
+// __except-Filter des Einsprungpunkts (Scope-Tabelle 0x55ca30, Feld filter 0x55ca34, Original 0x54ec11 mitten im
+// Rumpf von crt_entry_54eb3a): Ausnahmecode aus dem EXCEPTION_POINTERS-Zeiger [ebp-0x14] nach [ebp-0x68], dann
+// _XcptFilter(code, zeiger). EBP ist der Rahmen von crt_entry_54eb3a. naked asm 1:1 bis auf den Aufruf über den Zeiger.
+__declspec(naked) int crt_entry_filter_54ec11() {
+    __asm {
+        mov eax, dword ptr [ebp - 0x14]
+        mov ecx, dword ptr [eax]
+        mov ecx, dword ptr [ecx]
+        mov dword ptr [ebp - 0x68], ecx
+        push eax
+        push ecx
+        call dword ptr [crt_exception_filter_553b82]
+        pop ecx
+        pop ecx
+        ret
+    }
+}
+RE_REDIRECT(0x55ca34, crt_entry_filter_54ec11, 0x54ec11, crt_entry_54eb3a);
+
+// __finally-Block von crt_terminate_55bc3c (Scope-Tabelle 0x55e940, Feld handler 0x55e948, Original 0x55bc8d im Rumpf
+// von crt_terminate_handler_55bc7d): nur jmp abort.
+__declspec(naked) void crt_terminate_finally_55bc8d() {
+    __asm {
+        jmp dword ptr [crt_abort]
+    }
+}
+RE_REDIRECT(0x55e948, crt_terminate_finally_55bc8d, 0x55bc8d, crt_terminate_handler_55bc7d);

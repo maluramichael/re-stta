@@ -830,7 +830,7 @@ auto* const crt_fp_error_dispatch_557b5e = re::orig<void __cdecl(int, void*, voi
 }  // namespace
 
 // Wie __startOneArgErrorHandling (0x552087), zusätzlich das zweite Argument (EBP+0x18/0x1c) in den Rahmen; danach
-// weiter im gemeinsamen Körper bei 0x552090. EAX und ST0 kommen vom Aufrufer.
+// der gemeinsame Körper ab 0x552090 als Kopie. EAX und ST0 kommen vom Aufrufer.
 // FUNCTION: STTA 0x552070
 __declspec(naked) void crt_two_arg_error_handling_552070() {
     __asm {
@@ -842,9 +842,26 @@ __declspec(naked) void crt_two_arg_error_handling_552070() {
         mov dword ptr [ebp - 0x10], eax
         mov eax, dword ptr [ebp + 0x1c]
         mov dword ptr [ebp - 0xc], eax
-        jmp X_552090
-    X_552090:
-        push 0x552090
+        // ab hier Kopie des gemeinsamen Körpers 0x552090 bis 0x5520c2 von 0x552087 (Welle 26)
+        fstp qword ptr [ebp - 0x8]
+        mov dword ptr [ebp - 0x1c], ecx
+        mov eax, dword ptr [ebp + 0x10]
+        mov ecx, dword ptr [ebp + 0x14]
+        mov dword ptr [ebp - 0x18], eax
+        mov dword ptr [ebp - 0x14], ecx
+        lea eax, dword ptr [ebp + 0x8]
+        lea ecx, dword ptr [ebp - 0x20]
+        push eax
+        push ecx
+        push edx
+        call dword ptr [crt_fp_error_dispatch_557b5e]
+        add esp, 0xc
+        fld qword ptr [ebp - 0x8]
+        cmp word ptr [ebp + 0x8], 0x27f
+        jz L_5520c1
+        fldcw word ptr [ebp + 0x8]
+    L_5520c1:
+        leave
         ret
     }
 }

@@ -119,8 +119,9 @@ RE_HOOK(0x54e710, fn_54e710, "51 3d 00 10 00 00");
 // Heap 0x55430b (sonst Abbruch 0x1c), Handle-Tabelle, Kommandozeile, Umgebung, Initialisierer, dann game_winmain
 // mit SW-Wert aus GetStartupInfoA und exit(Ergebnis). Wirksam nur mit dem Launcher, der die Hooks vor dem Start setzt.
 // Ab 0x54ec11 folgt der __except-Filter (ruft 0x553b82); die Scope-Tabelle 0x55ca30 zeigt auf Filter 0x54ec11 und
-// Handler 0x54ec25 im Original. Das stimmt weiter, weil der Nachbau denselben Rahmen aufbaut; die Filterbefehle hier
-// sind toter Code (1:1 mitgenommen). PUSH 0x55ca30 und PUSH 0x554460 bleiben Exe-Adressen.
+// Handler 0x54ec25. Das stimmt weiter, weil der Nachbau denselben Rahmen aufbaut; die Filterbefehle hier sind toter
+// Code (1:1 mitgenommen), den Filter stellt crt_entry_filter_54ec11 (crt_w25.cpp, Zeiger 0x55ca34 umgebogen).
+// PUSH 0x55ca30 und PUSH 0x554460 bleiben Exe-Adressen.
 // FUNCTION: STTA 0x54eb3a
 __declspec(naked) void __cdecl crt_entry_54eb3a() {
     __asm {

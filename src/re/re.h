@@ -42,6 +42,9 @@ bool parse_hex(std::string_view text, std::vector<uint8_t>& out);
 bool listed(std::string_view list, std::string_view name);
 // Alle registrierten Hooks prüfen und setzen. disabled: Komma-Liste (Umgebungsvariable STTA_RE_OFF).
 int install_all(std::string_view disabled);
+// Prüfmodus STTA_RE_POISON=<datei>: Rümpfe ersetzter Funktionen mit 0xCC füllen (Zeilen "eingang von bis", hex,
+// wie work/bodies.txt), außer dem JMP am Eingang. Läuft danach noch Originalcode, hält das Spiel dort an.
+int poison_bodies(const char* path);
 
 void log(const char* fmt, ...);
 void log_open(const char* path);

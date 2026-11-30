@@ -66,6 +66,8 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
         re::log("STTA_RE_OFF aus Datei, %zu Zeichen\n", off.size());
     }
     int ok = re::install_all(off.c_str());
+    if (char poison[MAX_PATH] = {}; GetEnvironmentVariableA("STTA_RE_POISON", poison, MAX_PATH) > 0)
+        re::poison_bodies(poison);
     if (re::background_mode()) {
         auto* base = reinterpret_cast<uint8_t*>(dos);
         patch_import(base, "SetFocus", reinterpret_cast<void*>(&no_set_focus));
