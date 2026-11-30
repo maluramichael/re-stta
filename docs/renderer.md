@@ -109,6 +109,16 @@ Nächste Schritte:
 2. Exporte einzeln nachbauen und gegen das Original prüfen (umschaltbar wie `STTA_RE_OFF`). Reihenfolge: die Verwaltungsfunktionen (`SPPD_DriverInfo`, `SPPD_GUID`, `SPPD_Configure`, `SPPD_GetDefaultMode`, `SPPD_GetRequirements`), dann Szene (`BeginScene`/`EndScene`/`Flush*`), Materialien und Texturen, zuletzt Terrain und Polygone.
 3. Danach Wechsel auf eine heutige Grafik-API; damit entfiele dgVoodoo. Unter dgVoodoo wird die Original-DLL verschoben geladen (`0x1340000` statt `0x10000000`). Für die eigene DLL ist das egal, für Hooks in die Original-DLL müsste man relativ zur Ladeadresse rechnen.
 
+## Menü ohne Strecken (Abweichung, #3248)
+
+Das Front End verlangt fest 640x480 (`SPPD_Modify`), im Vollbild streckt der Monitor das auf 16:9. Auf Wunsch (30.11.2026) behält unsere D3D.dll dann die Desktop-Auflösung bei und zeigt das Bild mittig in 4:3 mit schwarzem Rand:
+
+- `d3d::letterbox_screen` (`src/d3d/game/d3d_04.cpp`): nur im Vollbild (`+0x1a0 == 1`), wenn der verlangte Modus kleiner ist als der Desktop (`EnumDisplaySettingsA`, `ENUM_REGISTRY_SETTINGS`), ein anderes Seitenverhältnis hat und die Desktop-Auflösung in der Farbtiefe `+0x1cc` in der Modusliste `ctx+0x388` steht. Die Entscheidung steht bei jedem Wechsel in `stta-d3d.log` ("Menü mit Rand: ...").
+- `set_display_mode_10005000` setzt dann die Desktop-Auflösung, `create_surfaces_10005040` legt wie im Fenster einen Vorderpuffer ohne Flip-Kette und einen Rückpuffer in Spielgröße an, `present_10004110` kopiert ihn per `Blt` in das Rechteck aus `d3d::letterbox` (`src/d3d/letterbox.h`, getestet in `tests/tests.cpp`).
+- Mausfix: `input_poll` (`src/re/game/input.cpp`) holt das Rechteck über den Export `restta_letterbox` der D3D.dll und rechnet den Cursor darauf um.
+- Einsätze in der gewählten Auflösung (gleiches Seitenverhältnis wie der Desktop) laufen unverändert über die Flip-Kette. Fensterbetrieb (dgVoodoo auf dem Build-Rechner) bleibt unverändert. `STTA_D3D_OFF` schaltet mit den Nachbauten auch den Rand ab.
+- Geprüft auf dem XP-Testrechner (XP, Desktop 1920x1080, Spiel auf Full HD): Hauptmenü und Briefing mittig 4:3, Testklicks treffen, Einsatz in 1920x1080.
+
 ## Offen
 
 - `display_create` `0x5351e0` nachbauen; dabei die Tabelle als Struktur mit `static_assert` festlegen und die Einträge vor `+0x1c` klären.

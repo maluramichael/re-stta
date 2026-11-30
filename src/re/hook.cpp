@@ -62,11 +62,16 @@ bool parse_hex(std::string_view text, std::vector<uint8_t>& out) {
     return hi < 0;
 }
 
-bool listed(std::string_view list, std::string_view name) {
+bool listed(std::string_view list, std::string_view name, uint32_t addr) {
     while (!list.empty()) {
         size_t comma = list.find(',');
         std::string_view item = list.substr(0, comma);
         if (item == "all" || item == name) return true;
+        if (size_t dash = item.find('-'); addr && dash != std::string_view::npos) {
+            const unsigned long lo = std::strtoul(std::string(item.substr(0, dash)).c_str(), nullptr, 16);
+            const unsigned long hi = std::strtoul(std::string(item.substr(dash + 1)).c_str(), nullptr, 16);
+            if (addr >= lo && addr < hi) return true;
+        }
         if (comma == std::string_view::npos) break;
         list.remove_prefix(comma + 1);
     }
@@ -84,7 +89,7 @@ int install_all(std::string_view disabled, bool image) {
     std::vector<uint8_t> want;
     for (const Hook& h : hooks()) {
         auto* target = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(h.addr));
-        if (listed(disabled, h.name)) {
+        if (listed(disabled, h.name, h.addr)) {
             log("aus    0x%06x %s (STTA_RE_OFF)\n", h.addr, h.name);
             continue;
         }
@@ -120,7 +125,7 @@ int install_all(std::string_view disabled, bool image) {
     }
     for (const Redirect& r : redirects()) {
         auto* slot = reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(r.ref));
-        if (listed(disabled, r.owner)) continue;
+        if (listed(disabled, r.owner, r.old)) continue;
         if (*slot != r.old) {
             log("FEHLER Zeiger 0x%06x (%s): 0x%06x statt 0x%06x, bleibt\n", r.ref, r.owner, *slot, r.old);
             continue;

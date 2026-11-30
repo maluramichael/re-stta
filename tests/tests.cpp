@@ -7,6 +7,7 @@
 #include "../src/re/game/motion.h"
 #include "../src/re/game/tsc.h"
 #include "../src/d3d/reloc.h"
+#include "../src/d3d/letterbox.h"
 #include "image.h"
 #include "../src/launcher/mode.h"
 
@@ -33,6 +34,9 @@ int main() {
     CHECK(re::listed("a,locale_load,b", "locale_load"));
     CHECK(!re::listed("locale_load_x", "locale_load"));
     CHECK(!re::listed("", "locale_load"));
+    CHECK(re::listed("a,0x500000-0x510000", "x", 0x50abcd));
+    CHECK(!re::listed("0x500000-0x510000", "x", 0x510000));
+    CHECK(!re::listed("0x500000-0x510000", "x"));
 
     // RE_REDIRECT: Zeiger wird nur umgebogen, wenn er den Originalwert hat und der owner nicht per STTA_RE_OFF aus ist.
     {
@@ -117,6 +121,18 @@ int main() {
         CHECK(p.x == 0 && p.y == 479);
         p = re::cursor_to_game(5, 5, 0, 0, 0, 0, 0, 0);                 // Größe 0 ohne Division durch 0
         CHECK(p.x == 0 && p.y == 0);
+    }
+
+    // Menü 4:3 mit Rand auf breiterem Bildschirm (d3d::letterbox)
+    {
+        auto lb = d3d::letterbox(1920, 1080, 640, 480);
+        CHECK(lb.x == 240 && lb.y == 0 && lb.w == 1440 && lb.h == 1080);
+        lb = d3d::letterbox(1280, 1024, 640, 480);  // 5:4: volle Breite, Rand oben und unten
+        CHECK(lb.x == 0 && lb.y == 32 && lb.w == 1280 && lb.h == 960);
+        lb = d3d::letterbox(1024, 768, 640, 480);   // gleiches Verhältnis: ganzer Bildschirm
+        CHECK(lb.x == 0 && lb.y == 0 && lb.w == 1024 && lb.h == 768);
+        lb = d3d::letterbox(800, 600, 0, 0);        // ungültige Quelle: ganzer Bildschirm
+        CHECK(lb.x == 0 && lb.y == 0 && lb.w == 800 && lb.h == 600);
     }
 
     // Prüfsumme der Spielstände: Summe aller Bytes
