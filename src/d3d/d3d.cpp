@@ -13,7 +13,7 @@ using d3d::off;
 
 template <class F>
 F* orig(const char* name) {
-    return reinterpret_cast<F*>(GetProcAddress(d3d::ensure_orig(), name));
+    return reinterpret_cast<F*>(d3d::orig_export(name));
 }
 
 }  // namespace

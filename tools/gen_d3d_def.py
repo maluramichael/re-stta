@@ -67,9 +67,8 @@ def thunk_source(table: list[tuple[int, str]], thunks: list[tuple[int, str]]) ->
     out += [
         "};",
         "void __cdecl resolve_all() {",
-        "    HMODULE orig = d3d::ensure_orig();  // lädt D3D_orig.dll einmal und setzt die D3D_HOOKs",
         f"    for (int i = 0; i < {size}; ++i) {{",
-        "        if (kNames[i]) g_fwd[i] = reinterpret_cast<void*>(GetProcAddress(orig, kNames[i]));",
+        "        if (kNames[i]) g_fwd[i] = d3d::orig_export(kNames[i]);  // legt D3D_orig.dll beim ersten Mal an",
         "    }",
         "}",
         "}  // namespace",
