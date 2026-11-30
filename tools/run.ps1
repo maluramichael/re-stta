@@ -5,6 +5,7 @@
 param(
     [Parameter(Mandatory)] [string] $Name,
     [string] $Dir = 'D:\Games\stta\restta',
+    [string] $Launcher = 'stta.exe',  # nach dem Setup (docs/installer.md): StarshipTroopers.exe, das Spiel läuft dann als StarshipTroopers.orig.exe
     [string] $Shots = '10',
     [string] $GameArgs = 'nomovies',
     [string] $Off = '',
@@ -58,7 +59,12 @@ if ($Mission) { $env:STTA_RE_CLICK = '380,445,400;112,318,1100;563,458,1700;156,
 $env:STTA_RE_BACKGROUND = if ($Focus) { '' } else { '1' }
 Remove-Item "$Dir\stta-re.log", "$Dir\btlog.log" -ErrorAction SilentlyContinue
 $start = Get-Date
-$exe = if ($Original) { "$Dir\StarshipTroopers.exe" } else { "$Dir\stta.exe" }
+$exe = if ($Original) { "$Dir\StarshipTroopers.exe" } else { "$Dir\$Launcher" }
+# Spielprozess: nach dem Setup StarshipTroopers.orig (StarshipTroopers ist dann der Starter ohne Fenster)
+function Get-Game {
+    Get-Process StarshipTroopers.orig, StarshipTroopers -ErrorAction SilentlyContinue | Where-Object StartTime -ge $start.AddSeconds(-1) |
+        Sort-Object { $_.ProcessName -ne 'StarshipTroopers.orig' } | Select-Object -First 1
+}
 # Hintergrund-Modus: anderen Prozessen den Fokuswechsel sperren (Windows hebt die Sperre bei Alt oder Klick selbst auf)
 if (-not $Focus) { [void][W]::LockSetForegroundWindow(1) }
 $launcher = Start-Process -FilePath $exe -ArgumentList $GameArgs -WorkingDirectory $Dir -PassThru
@@ -67,14 +73,14 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     # Spielfenster vorn halten: Ohne Fokus zeichnet das Spiel nach einem Bildschirmwechsel nicht weiter
     # (Optionsmenü per Testklick blieb dann schwarz, #3159).
     while (((Get-Date) - $start).TotalSeconds -lt $sec) {
-        $p = Get-Process StarshipTroopers -ErrorAction SilentlyContinue | Where-Object StartTime -ge $start.AddSeconds(-1) | Select-Object -First 1
+        $p = Get-Game
         if ($p -and $Focus) { [W]::Front([W]::Find($p.Id)) }
         if ($p -and -not $Focus -and [W]::GetForegroundWindow() -eq [W]::Find($p.Id) -and -not $stole) {
             $stole = $true; "WARNUNG: Spielfenster hat den Fokus bekommen (nach $([int]((Get-Date) - $start).TotalSeconds) s)"
         }
         Start-Sleep -Milliseconds 250
     }
-    $game = Get-Process StarshipTroopers -ErrorAction SilentlyContinue | Where-Object StartTime -ge $start.AddSeconds(-1) | Select-Object -First 1
+    $game = Get-Game
     if (-not $game) { "nach ${sec}s: kein Spielprozess (Launcher-Exitcode: $($launcher.ExitCode))"; break }
     $h = [W]::Find($game.Id)
     if ($h -eq [IntPtr]::Zero) { "nach ${sec}s: kein Spielfenster"; continue }

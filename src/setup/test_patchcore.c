@@ -1,0 +1,123 @@
+/* Test für patchcore.h (re-stta): core_install auf einem Spielordner im Nvidia-Stand legt Exe und D3D.dll als
+   .orig ab, setzt die Setup-Dateien darüber und schreibt das Manifest; core_undo stellt den Ordner byte-gleich
+   wieder her. Dazu: doppelte Zieldatei wird abgelehnt, ohne etwas zu schreiben. ctest oder direkt starten.
+   Statt patch_table.h eine Tabelle mit den Hashes der Testdateien. */
+#include <stdio.h>
+#include <string.h>
+#include <windows.h>
+#include "sha256.h"
+
+#define PATCH_TABLE_H
+struct patch_step { const wchar_t *dst; const wchar_t *src; const char *src_sha; const wchar_t *delta; const char *dst_sha; };
+struct patch_version { const wchar_t *name; const char *exe_sha; const char *d3d_sha; const struct patch_step *steps; int n_steps; };
+static char nv_exe_sha[65], nv_d3d_sha[65];
+static struct patch_version patch_versions[] = { { L"Nvidia patch", nv_exe_sha, nv_d3d_sha, 0, 0 } };
+
+static void say(const wchar_t *fmt, ...) { (void)fmt; }
+static unsigned char *pkg_load(const wchar_t *name, DWORD *len) { (void)name; (void)len; return NULL; }
+#include "patchcore.h"
+
+static int failures;
+
+static void check(int ok, const char *what)
+{
+    if (!ok) {
+        printf("FEHLER: %s\n", what);
+        failures++;
+    }
+}
+
+static void put(const wchar_t *dir, const wchar_t *rel, const char *text)
+{
+    wchar_t p[MAX_PATH];
+    join(p, dir, rel);
+    check(write_file(p, (const unsigned char *)text, (DWORD)strlen(text)), "Testdatei schreiben");
+}
+
+static int has(const wchar_t *dir, const wchar_t *rel, const char *text)
+{
+    wchar_t p[MAX_PATH];
+    DWORD len;
+    unsigned char *d;
+    int ok;
+    join(p, dir, rel);
+    d = read_file(p, &len);
+    if (!d) return 0;
+    ok = len == strlen(text) && !memcmp(d, text, len);
+    HeapFree(GetProcessHeap(), 0, d);
+    return ok;
+}
+
+static int gone(const wchar_t *dir, const wchar_t *rel)
+{
+    wchar_t p[MAX_PATH];
+    join(p, dir, rel);
+    return GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
+}
+
+static struct todo file(const wchar_t *rel, const char *text)
+{
+    struct todo t;
+    t.rel = rel;
+    t.len = (DWORD)strlen(text);
+    t.data = HeapAlloc(GetProcessHeap(), 0, t.len);
+    memcpy(t.data, text, t.len);
+    return t;
+}
+
+int main(void)
+{
+    wchar_t tmp[MAX_PATH], game[MAX_PATH], p[MAX_PATH];
+    struct todo extra[5];
+    GetTempPathW(MAX_PATH, tmp);
+    wsprintfW(game, L"%srestta-test-%lu", tmp, GetCurrentProcessId());
+    sha256_hex((const unsigned char *)"nv exe", 6, nv_exe_sha);
+    sha256_hex((const unsigned char *)"nv d3d", 6, nv_d3d_sha);
+    put(game, L"StarshipTroopers.exe", "nv exe");
+    put(game, L"D3D.dll", "nv d3d");
+    put(game, L"fmod.dll", "fmod");
+
+    /* doppelte Zieldatei: abgelehnt, nichts geschrieben */
+    extra[0] = file(L"StarshipTroopers.exe", "starter");
+    extra[1] = file(L"stta-re.dll", "re");
+    extra[2] = file(L"STTA-RE.DLL", "re2");
+    check(core_install(game, extra, 3, NULL) == 2, "doppelte Datei abgelehnt");
+    check(!core_is_installed(game) && gone(game, BACKUP_DIR) && has(game, L"StarshipTroopers.exe", "nv exe"),
+          "nach Ablehnung nichts geschrieben");
+
+    /* Installation wie vom Setup */
+    extra[2] = file(L"D3D.dll", "our d3d");
+    extra[3] = file(L"stta-re-locale.txt", "line1=x");
+    extra[4] = file(L"restta-launcher.exe", "launcher");
+    check(core_install(game, extra, 5, NULL) == 0, "core_install meldet Erfolg");
+    check(has(game, ORIG_EXE, "nv exe"), "Original-Exe als StarshipTroopers.orig.exe");
+    check(has(game, ORIG_D3D, "nv d3d"), "Original-D3D als D3D_orig.dll");
+    check(has(game, L"StarshipTroopers.exe", "starter"), "Starter unter StarshipTroopers.exe");
+    check(has(game, L"D3D.dll", "our d3d"), "eigene D3D.dll");
+    check(has(game, L"stta-re.dll", "re"), "stta-re.dll");
+    check(has(game, MANIFEST, "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
+                              "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\n"),
+          "Manifest: B nur für Exe und D3D.dll");
+    check(has(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe"), "Sicherung der Exe");
+
+    /* Deinstallation (Launcher läuft gerade) und Protokolle des Spiels */
+    put(game, L"stta-re.log", "log");
+    put(game, L"stta-d3d.log", "log");
+    check(core_undo(game, L"restta-launcher.exe") == 0, "core_undo meldet Erfolg");
+    check(has(game, L"StarshipTroopers.exe", "nv exe") && has(game, L"D3D.dll", "nv d3d")
+          && has(game, L"fmod.dll", "fmod"), "Originale zurück");
+    check(gone(game, ORIG_EXE) && gone(game, ORIG_D3D) && gone(game, L"stta-re.dll")
+          && gone(game, L"stta-re-locale.txt") && gone(game, L"restta-launcher.exe"), "neue Dateien entfernt");
+    check(gone(game, L"stta-re.log") && gone(game, L"stta-d3d.log"), "Protokolle entfernt");
+    check(gone(game, BACKUP_DIR), "Sicherung entfernt");
+    check(core_undo(game, NULL) == 2, "zweites Undo meldet: nicht installiert");
+
+    join(p, game, L"StarshipTroopers.exe"); DeleteFileW(p);
+    join(p, game, L"D3D.dll"); DeleteFileW(p);
+    join(p, game, L"fmod.dll"); DeleteFileW(p);
+    RemoveDirectoryW(game);
+
+    if (failures) return 1;
+    printf("patchcore ok\n");
+    return 0;
+}

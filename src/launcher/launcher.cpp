@@ -54,7 +54,15 @@ void put32(std::vector<uint8_t>& v, uint32_t x) {
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int) {
     const std::string dir = dir_of_self();
-    const std::string exe = dir + "StarshipTroopers.exe";
+    // Nach dem Setup (src/setup) steht dieser Starter selbst unter StarshipTroopers.exe, das Original des
+    // Nvidia-Stands liegt als StarshipTroopers.orig.exe daneben. Im Entwicklungsordner fehlt die .orig.exe.
+    std::string exe = dir + "StarshipTroopers.orig.exe";
+    if (GetFileAttributesA(exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        exe = dir + "StarshipTroopers.exe";
+        char self[MAX_PATH];
+        GetModuleFileNameA(nullptr, self, MAX_PATH);
+        if (lstrcmpiA(self, exe.c_str()) == 0) fail("StarshipTroopers.orig.exe fehlt (Original-Exe des Spiels)");
+    }
     const std::string dll = dir + "stta-re.dll";
     if (GetFileAttributesA(dll.c_str()) == INVALID_FILE_ATTRIBUTES) fail("stta-re.dll fehlt neben stta.exe");
     const uint32_t entry = entry_point_of(exe);
