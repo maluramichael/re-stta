@@ -1667,17 +1667,17 @@ int __cdecl set_render_state_10003810(void* obj, const uint32_t* state) {
 D3D_HOOK(0x10003810, set_render_state_10003810, "83 ec 18 53 8b 5c 24 24");
 
 namespace {
-auto fn_10015580() { return d3d::orig<int __cdecl(int)>(0x10015580); }
+auto video_frame_update_10015580() { return d3d::orig<int __cdecl(int)>(0x10015580); }
 auto video_frame_destroy_10015740() { return d3d::orig<int __cdecl(uint32_t)>(0x10015740); }
 auto stream_surface_stop_10015800() { return d3d::orig<int __cdecl(int)>(0x10015800); }
 auto stream_surfaces_restore_clear_10015860() { return d3d::orig<int __cdecl(uint8_t*)>(0x10015860); }
 auto stream_surface_play_10015920() { return d3d::orig<int __cdecl(void*, int)>(0x10015920); }
 auto fn_10015250() { return d3d::orig<int __cdecl(int, int, int, int)>(0x10015250); }
-auto fn_10007560() { return d3d::orig<int __cdecl(void*)>(0x10007560); }
+auto driver_release_10007560() { return d3d::orig<int __cdecl(void*)>(0x10007560); }
 auto precache_count_100090a0() { return d3d::orig<int __cdecl(uint32_t, const char*)>(0x100090a0); }
 auto precache_textures_call_10008f70() { return d3d::orig<int __cdecl(int*, const char*, uint32_t)>(0x10008f70); }
 auto texture_format_probe_10007720() { return d3d::orig<int __cdecl(void*)>(0x10007720); }
-auto fn_10006be0() { return d3d::orig<int __cdecl(uint32_t, uint32_t, int)>(0x10006be0); }
+auto configure_driver_dialogs_10006be0() { return d3d::orig<int __cdecl(uint32_t, uint32_t, int)>(0x10006be0); }
 // __thiscall mit einem Stapelargument (der Aufrufer 0x10002fd0 kehrt ohne ADD ESP zurück; d3d_0e.cpp baut sie als
 // __fastcall mit unbenutztem EDX nach, gleiche Aufrufkonvention).
 auto tex_paths_set_l4_100118f0() { return d3d::orig<int __thiscall(void*, const char*)>(0x100118f0); }
@@ -1690,17 +1690,16 @@ auto feature_flush_10009dc0() { return d3d::orig<int __cdecl(uint32_t, int)>(0x1
 auto driver_info_10003ea0() { return d3d::orig<int __cdecl(char*, int)>(0x10003ea0); }
 auto fn_10017460() { return d3d::orig<int __cdecl(char*, int, const char*, va_list)>(0x10017460); }
 auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
-auto fn_100059d0() { return d3d::orig<int __cdecl(void*)>(0x100059d0); }
+auto prefs_save_100059d0() { return d3d::orig<int __cdecl(void*)>(0x100059d0); }
 auto mem_free_10016450() { return d3d::orig<int __cdecl(void*)>(0x10016450); }
 auto device_begin_scene_10004300() { return d3d::orig<int __cdecl(void*)>(0x10004300); }
 auto listeners_call_begin_scene_10009fc0() { return d3d::orig<int __cdecl(uint8_t*)>(0x10009fc0); }
 auto listeners_call_end_scene_1000a000() { return d3d::orig<int __cdecl(uint8_t*)>(0x1000a000); }
-auto fn_10010c00() { return d3d::orig<int __cdecl(void*, int, int, int, int)>(0x10010c00); }
-auto fn_10005cc0() { return d3d::orig<int __cdecl(void*)>(0x10005cc0); }
+auto texture_load_surface_10010c00() { return d3d::orig<int __cdecl(void*, int, int, int, int)>(0x10010c00); }
+auto prefs_load_10005cc0() { return d3d::orig<int __cdecl(void*)>(0x10005cc0); }
 auto list_remove_free_10015ee0() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015ee0); }
 auto texture_table_free_10011390() { return d3d::orig<int __cdecl(uint32_t)>(0x10011390); }
-auto fn_10011240() { return d3d::orig<uint32_t __cdecl(void*, int)>(0x10011240); }
-auto sppd_create_10003110() { return d3d::orig<int __cdecl(void*, int)>(0x10003110); }
+auto texture_table_create_10011240() { return d3d::orig<uint32_t __cdecl(void*, int)>(0x10011240); }
 
 uint32_t& g_10037ee8() { return d3d::global<uint32_t>(0x10037ee8); }
 uint32_t& g_10037250() { return d3d::global<uint32_t>(0x10037250); }
@@ -1722,9 +1721,11 @@ int flush_display(void* obj, int(__cdecl* fn)(void*)) {
 
 }  // namespace
 
+int __cdecl display_create_10003110(void* obj, int window);  // weiter unten
+
 // Export SPPD_UpdateVideoFrame: reicht das Argument an 0x10015580 weiter.
 // FUNCTION: D3D 0x10003000
-int __cdecl video_frame_update_10003000(int frame) { return fn_10015580()(frame); }
+int __cdecl video_frame_update_10003000(int frame) { return video_frame_update_10015580()(frame); }
 D3D_HOOK(0x10003000, video_frame_update_10003000, "8b 44 24 04 50 e8 76 25 01 00");
 
 // Export SPPD_DestroyVideoFrame: reicht das Argument an 0x10015740 weiter.
@@ -1746,7 +1747,7 @@ D3D_HOOK(0x10003050, stream_surface_restore_10003050, "8b 44 24 04 50 e8 06 28 0
 
 // Export SPPD_Destroy: reicht das Anzeigeobjekt an 0x10007560 weiter. Aufrufer: SPPD_Modify.
 // FUNCTION: D3D 0x10003390
-int __cdecl display_destroy_10003390(void* obj) { return fn_10007560()(obj); }
+int __cdecl display_destroy_10003390(void* obj) { return driver_release_10007560()(obj); }
 D3D_HOOK(0x10003390, display_destroy_10003390, "8b 44 24 04 50 e8 c6 41 00 00");
 
 // Export SPPD_StreamSurfacePlay: reicht beide Argumente an 0x10015920 weiter.
@@ -1775,7 +1776,9 @@ D3D_HOOK(0x10003730, precache_textures_10003730, "8b 44 24 0c 8b 4c 24 08");
 
 // Export SPPD_Configure: 0x10006be0 mit dem Global 0x10037ee8 vor beiden Argumenten.
 // FUNCTION: D3D 0x10002f50
-int __cdecl display_configure_10002f50(uint32_t a, int b) { return fn_10006be0()(g_10037ee8(), a, b); }
+int __cdecl display_configure_10002f50(uint32_t a, int b) {
+    return configure_driver_dialogs_10006be0()(g_10037ee8(), a, b);
+}
 D3D_HOOK(0x10002f50, display_configure_10002f50, "8b 44 24 08 8b 4c 24 04");
 
 // Export SPPD_CreateVideoFrame: reicht vier Argumente an 0x10015250 weiter.
@@ -1845,7 +1848,7 @@ int __cdecl display_apply_mode_100033b0(uint8_t* ctx, const uint32_t* mode) {
     at<uint32_t>(ctx, 0x1cc) = mode[2];
     at<uint32_t>(ctx, 0x1d4) = mode[3];
     at<uint32_t>(ctx, 0x1a0) = mode[4];
-    return fn_100059d0()(ctx);
+    return prefs_save_100059d0()(ctx);
 }
 D3D_HOOK(0x100033b0, display_apply_mode_100033b0, "8b 4c 24 08 8b 44 24 04");
 
@@ -1902,7 +1905,7 @@ int __cdecl force_texture_l2_10003080(void* obj, int texture) {
     const uint32_t bits = entry & 3;
     if (bits == 0 || bits == 1) return -1;
     entry ^= bits;
-    const int result = fn_10010c00()(display, texture, 0, 0, 0);
+    const int result = texture_load_surface_10010c00()(display, texture, 0, 0, 0);
     entry ^= bits;
     return result;
 }
@@ -1914,7 +1917,7 @@ D3D_HOOK(0x10003080, force_texture_l2_10003080, "8b 54 24 08 53 83 c8 ff");
 int __cdecl get_default_mode_10003530(uint32_t* out) {
     if (!out) return -1;
     uint8_t ctx[0x3bc];
-    const int result = fn_10005cc0()(ctx);
+    const int result = prefs_load_10005cc0()(ctx);
     if (result == 1) {
         out[1] = at<uint32_t>(ctx, 0x1c8);
         out[0] = at<uint32_t>(ctx, 0x1c4);
@@ -1975,7 +1978,7 @@ int __cdecl purge_textures_100032d0(void* obj) {
     }
     texture_table_free_10011390()(at<uint32_t>(display, 0x178));
     if (void* d3d7 = at<void*>(display, 0x358)) vcall(d3d7, 0x1c);
-    at<uint32_t>(display, 0x178) = fn_10011240()(display, 0x400);
+    at<uint32_t>(display, 0x178) = texture_table_create_10011240()(display, 0x400);
     g_100bb3f4() = 0;
     return 1;
 }
@@ -2038,10 +2041,189 @@ int __cdecl modify_100033f0(void* obj, const uint32_t* mode, int create_arg, uin
         at<float>(obj, 0x1c) = static_cast<float>(static_cast<double>(g_float_one_100231b4()) / height);
         vcall(at<void*>(display, 0x358), 0x1c);
         display_destroy_10003390(obj);
-        result = sppd_create_10003110()(obj, create_arg);
+        result = display_create_10003110(obj, create_arg);
         if (result != 1) display_destroy_10003390(obj);
     }
     if (flags & 0x80) display_apply_mode_100033b0(display, saved);
     return result;
 }
 D3D_HOOK(0x100033f0, modify_100033f0, "83 ec 30 8d 44 24 1c 53");
+
+// Welle D4: SPPD_Create und das Clipping der Mesh-Flächen.
+namespace {
+
+auto driver_create_10007020() { return d3d::orig<int __cdecl(void*, uint32_t)>(0x10007020); }
+auto table_10039fd8_clear_1000bd60() { return d3d::orig<int __cdecl()>(0x1000bd60); }
+auto feature_create_10009870() { return d3d::orig<uint8_t* __cdecl(uint8_t*, uint32_t, uint32_t, uint32_t)>(0x10009870); }
+auto light_colour_for_normal_1000bd90() { return d3d::orig<uint32_t __cdecl(const float*)>(0x1000bd90); }
+
+// Mesh, dessen Flächen 0x10001b40 schneidet: Matrix und Vertexsätze zu je 0x24 Byte (Position +0, Normale +0xc,
+// Texturkoordinaten +0x1c/+0x20).
+const float*& g_mesh_matrix_100b9fe8() { return d3d::global<const float*>(0x100b9fe8); }
+uint8_t*& g_mesh_vertices_100b9fec() { return d3d::global<uint8_t*>(0x100b9fec); }
+uint8_t* g_clip_mesh_verts_10033d40() { return &d3d::global<uint8_t>(0x10033d40); }  // umgerechnete Eck-Vertices
+
+// *out = ((n[1] * p[1]) + (n[2] * p[2])) + (n[0] * p[0]) - *d, Kette im Register, eine Rundung beim FSTP.
+// Abstand des vorigen Vertex zur Ebene in 0x10001b40.
+__declspec(naked) void __cdecl plane_dist_prev_x87(const float* /*p*/, const float* /*n*/, const float* /*d*/,
+                                                   float* /*out*/) {
+    __asm {
+        mov eax, [esp + 4]
+        mov ecx, [esp + 8]
+        mov edx, [esp + 0xc]
+        fld dword ptr [ecx + 4]
+        fmul dword ptr [eax + 4]
+        fld dword ptr [ecx + 8]
+        fmul dword ptr [eax + 8]
+        faddp st(1), st
+        fld dword ptr [ecx]
+        fmul dword ptr [eax]
+        faddp st(1), st
+        fsub dword ptr [edx]
+        mov edx, [esp + 0x10]
+        fstp dword ptr [edx]
+        ret
+    }
+}
+
+// *out = ((n[2] * p[2]) + (p[0] * n[0])) + (n[1] * p[1]) - *d, Kette im Register, eine Rundung beim FSTP.
+// Abstand des aktuellen Vertex zur Ebene in 0x10001b40 (andere Reihenfolge als beim vorigen, wie im Original).
+__declspec(naked) void __cdecl plane_dist_cur_x87(const float* /*p*/, const float* /*n*/, const float* /*d*/,
+                                                  float* /*out*/) {
+    __asm {
+        mov eax, [esp + 4]
+        mov ecx, [esp + 8]
+        mov edx, [esp + 0xc]
+        fld dword ptr [ecx + 8]
+        fmul dword ptr [eax + 8]
+        fld dword ptr [eax]
+        fmul dword ptr [ecx]
+        faddp st(1), st
+        fld dword ptr [ecx + 4]
+        fmul dword ptr [eax + 4]
+        faddp st(1), st
+        fsub dword ptr [edx]
+        mov edx, [esp + 0x10]
+        fstp dword ptr [edx]
+        ret
+    }
+}
+
+}  // namespace
+
+// Wie 0x10001320, aber für eine Mesh-Fläche: die Eckpunkte kommen über die Indizes ab face + 0x14 (int) aus den
+// Vertexsätzen 0x100b9fec, Position mit der Matrix 0x100b9fe8 umgerechnet (0x10015c30) nach 0x10033d40 (Abstand
+// ntex * 8 + 0x14, Position +8, erstes Texturkoordinatenpaar +0x14), Farbe aus der Beleuchtung der Normale
+// (0x1000bd90) als floats R, G, B, A. Abstände des vorigen und des aktuellen Vertex mit verschiedener
+// Rechenreihenfolge (plane_dist_prev_x87, plane_dist_cur_x87). Texturkoordinaten paarweise geschnitten. Am Ende jede
+// Farbe nach Vertex +4. *count = Anzahl, Rückgabe: Liste. Aufrufer: 0x1000c410, 0x1000c610, 0x1000c790.
+// FUNCTION: D3D 0x10001b40
+ClipRef* __cdecl clip_mesh_face_10001b40(const uint8_t* face, uint32_t ntex, uint32_t* count, uint32_t planes,
+                                         uint8_t flags) {
+    const uint32_t stride = ntex * 8 + 0x14;
+    ClipRef* cur = g_clip_list_a_10033528();
+    ClipRef* other = g_clip_list_b_10032d28();
+    uint32_t newv = u32(g_clip_new_verts_1002c928());
+    float* newcol = g_clip_colours_10031d28();
+    uint32_t n = *count;
+    uint32_t out_n = 0;
+    const int32_t* indices = reinterpret_cast<const int32_t*>(face + 0x14);
+    uint32_t src = u32(g_clip_mesh_verts_10033d40());
+    for (uint32_t k = 0; k < n; ++k) {
+        const uint32_t rec = u32(g_mesh_vertices_100b9fec()) + static_cast<uint32_t>(indices[k]) * 0x24;
+        vec3_transform_affine_10015c30()(g_mesh_matrix_100b9fe8(), fptr(rec), fptr(src + 8));
+        const uint32_t c = light_colour_for_normal_1000bd90()(fptr(rec + 0xc));
+        cur[k].col = u32(newcol);
+        newcol[0] = static_cast<float>(static_cast<int>((c >> 16) & 0xff));
+        newcol[1] = static_cast<float>(static_cast<int>((c >> 8) & 0xff));
+        newcol[2] = static_cast<float>(static_cast<int>(c & 0xff));
+        newcol[3] = static_cast<float>(static_cast<int>(c >> 24));
+        w(src, 0x14) = w(rec, 0x1c);
+        w(src, 0x18) = w(rec, 0x20);
+        cur[k].v = src;
+        src += stride;
+        newcol += 4;
+    }
+    const float zero = g_float_zero_100231b0();
+    uint32_t bit = 1;
+    for (uint32_t i = 0; i < g_plane_count_100baaac(); ++i, bit <<= 1) {
+        if (!(planes & bit)) continue;
+        const float* nrm = g_plane_normals_in_100bac6c() + i * 3;
+        const float d = g_plane_dists_100bb16c()[i];
+        ClipRef* out = other;
+        for (uint32_t j = 0; j < n; ++j) {
+            const ClipRef prev = cur[j ? j - 1 : n - 1];
+            const ClipRef c = cur[j];
+            float dp, dc;
+            plane_dist_prev_x87(fptr(prev.v + 8), nrm, &d, &dp);
+            plane_dist_cur_x87(fptr(c.v + 8), nrm, &d, &dc);
+            const int side = (!(dc >= zero) ? 2 : 0) | (!(dp >= zero) ? 1 : 0);  // FCOMP, C0: NaN zählt als < 0
+            if (side == 3) continue;
+            if (side == 0) {
+                *out++ = c;
+                ++out_n;
+                continue;
+            }
+            *out++ = ClipRef{newv, u32(newcol)};
+            ++out_n;
+            if (side == 1) {
+                *out++ = c;
+                ++out_n;
+            }
+            float t;
+            clip_t_x87(&dp, &dc, &t);
+            clip_lerp_position(prev.v, c.v, &t, newv);
+            if (flags & 1) {
+                for (int k = 0; k < 4; ++k) lerp_x87(fptr(prev.col) + k, fptr(c.col) + k, &t, newcol + k);
+            } else {
+                std::memcpy(newcol, fptr(prev.col), 16);
+            }
+            for (uint32_t k = 0; k < ntex; ++k) {
+                lerp_x87(fptr(prev.v + 0x14 + k * 8), fptr(c.v + 0x14 + k * 8), &t, fptr(newv + 0x14 + k * 8));
+                lerp_x87(fptr(prev.v + 0x18 + k * 8), fptr(c.v + 0x18 + k * 8), &t, fptr(newv + 0x18 + k * 8));
+            }
+            newv += stride;
+            newcol += 4;
+        }
+        ClipRef* swap = cur;
+        cur = other;
+        other = swap;
+        n = out_n;
+        out_n = 0;
+    }
+    for (uint32_t k = 0; k < n; ++k) colour_float4_to_argb_10015a60()(fptr(cur[k].col), uptr(cur[k].v + 4));
+    *count = n;
+    return cur;
+}
+D3D_HOOK(0x10001b40, clip_mesh_face_10001b40, "83 ec 4c 8b 54 24 58 8b 44 24 54");
+
+// Export SPPD_Create: Tabelle 0x10039fd8 leeren, Debug-Info anlegen (0x10001fe0), Treiber anlegen (0x10007020; bei
+// Fehlschlag freigeben, 0x10007560, und -1). Danach 13 Feature-Listen (0x10009870, Schlüssel und Flags wie im
+// Original, je 0x400) nach +0x13c bis +0x16c, +0x1b8 = 0, +0x1bc = 1 und die Texturtabelle (0x10011240, 0x400) nach
+// +0x178. Sonst 1, auch ohne Display-Kontext. Aufrufer: SPPD_Modify.
+// FUNCTION: D3D 0x10003110
+int __cdecl display_create_10003110(void* obj, int window) {
+    table_10039fd8_clear_1000bd60()();
+    debug_info_init_10001fe0();
+    if (driver_create_10007020()(obj, static_cast<uint32_t>(window)) != 1) {
+        driver_release_10007560()(obj);
+        return -1;
+    }
+    uint8_t* ctx = display_of(obj);
+    if (ctx) {
+        // Schlüssel, Flags, Feld
+        const uint32_t features[13][3] = {
+            {5, 0x3000001, 0x13c},    {10, 0x2000002, 0x140},   {0xf, 0x2000000, 0x144}, {0x14, 0x2000007, 0x148},
+            {0x19, 0x2000003, 0x14c}, {0x32, 0x1000001, 0x150}, {100, 2, 0x154},         {200, 0, 0x158},
+            {400, 0x60506, 0x160},    {500, 7, 0x168},          {600, 3, 0x15c},         {700, 0x4060506, 0x16c},
+            {800, 8, 0x164}};
+        for (const auto& f : features) {
+            at<uint8_t*>(ctx, static_cast<int>(f[2])) = feature_create_10009870()(ctx, f[0], f[1], 0x400);
+        }
+        at<uint32_t>(ctx, 0x1b8) = 0;
+        at<uint32_t>(ctx, 0x1bc) = 1;
+        at<uint32_t>(ctx, 0x178) = texture_table_create_10011240()(ctx, 0x400);
+    }
+    return 1;
+}
+D3D_HOOK(0x10003110, display_create_10003110, "56 e8 4a 8c 00 00 e8 c5 ee ff ff");

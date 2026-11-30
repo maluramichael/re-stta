@@ -860,11 +860,7 @@ auto set_field8_10015e30() { return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0
 auto list_insert_sorted_10015f20() { return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015f20); }
 
 // Noch nicht nachgebaute Originalfunktionen (Signatur aus PUSH und ADD ESP der Aufrufer).
-auto fn_10009b00() { return d3d::orig<int __cdecl(uint8_t*, int)>(0x10009b00); }
-auto fn_10008600() { return d3d::orig<uint8_t* __cdecl(void*, const char*)>(0x10008600); }
-auto fn_10008c20() { return d3d::orig<int __cdecl()>(0x10008c20); }
-auto fn_10008920() { return d3d::orig<int __cdecl(void*, const char*, uint8_t*)>(0x10008920); }
-auto fn_1000eb00() { return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00); }
+auto format_list_pick_1000eb00() { return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00); }
 auto texture_slot_load_10010f40() { return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10010f40); }
 auto texture_slot_unload_10010e80() { return d3d::orig<int __cdecl(uint8_t*, uint32_t, int)>(0x10010e80); }
 auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }  // Debugausgabe (printf-Format)
@@ -892,6 +888,12 @@ using FeatureCb2 = void(__cdecl*)(uint8_t*, uint32_t);
 
 }  // namespace
 
+// Nachbauten weiter unten in dieser Datei, von den Funktionen hier direkt gerufen.
+uint8_t* __cdecl texture_cache_desc_read_10008600(void* dev, const char* dir);
+int __cdecl texture_cache_desc_write_10008920(void* dev, const char* path, uint8_t* desc);
+int __cdecl precache_ppm_files_recursive_10008c20();
+int __cdecl node_draw_batches_10009b00(uint8_t* node, int detach);
+
 // Beschreibung des aktuellen Geräts für den Texturcache: aus s = [[dev+0x74]+8] (mit s+0x384 != 0) über 0x1000eb00
 // zwei Blöcke; Kopf 0x28 Byte (16 Byte aus [s+0x384]+4, SPPD_GUID an +0x10, +0x20 = 2, +0x24 = Puffer 0x40 Byte mit
 // beiden 32-Byte-Blöcken), Heap [s+0x10c]. 0 bei Fehler.
@@ -905,7 +907,7 @@ uint8_t* __cdecl texture_cache_desc_create_10008300(void* dev) {
     if (at<uint32_t>(s, 0x384) == 0) return nullptr;
     uint8_t* blk_hi = nullptr;                     // Stapelplatz [ESP+0xc]
     uint8_t* blk_lo = static_cast<uint8_t*>(dev);  // Parameterplatz, von 0x1000eb00 überschrieben
-    if (fn_1000eb00()(at<uint32_t>(s, 0x3a0), at<uint32_t>(s, 0x1b0), &blk_hi, &blk_lo) != 1) return nullptr;
+    if (format_list_pick_1000eb00()(at<uint32_t>(s, 0x3a0), at<uint32_t>(s, 0x1b0), &blk_hi, &blk_lo) != 1) return nullptr;
     uint8_t* d = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x28)));
     if (!d) return nullptr;
     uint8_t* buf = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x40)));
@@ -1007,7 +1009,7 @@ int __cdecl precache_textures_10008e80(void* dev, const char* dir) {
     uint8_t* desc = texture_cache_desc_create_10008300(dev);
     if (!desc) return 0;
     g_10039f9c() = 1;
-    uint8_t* saved = fn_10008600()(dev, dir);
+    uint8_t* saved = texture_cache_desc_read_10008600(dev, dir);
     bool rebuild;
     if (!saved || !descriptions_match_10008da0(saved, desc)) {
         g_10039f9c() = 0;
@@ -1021,8 +1023,8 @@ int __cdecl precache_textures_10008e80(void* dev, const char* dir) {
         GetCurrentDirectoryA(0x104, cwd);
         SetCurrentDirectoryA(dir);
         if (delete_file_if_exists_10008af0(str_at(0x100283ac)) == 1) {
-            result = fn_10008c20()();
-            fn_10008920()(dev, str_at(0x100283ac), desc);
+            result = precache_ppm_files_recursive_10008c20();
+            texture_cache_desc_write_10008920(dev, str_at(0x100283ac), desc);
         }
         SetCurrentDirectoryA(cwd);
     }
@@ -1083,7 +1085,7 @@ int __cdecl feature_node_release_10009360(uint8_t* node, uint32_t /*batch*/) {
     uint8_t* t = at<uint8_t*>(node, 0x14);
     if (at<uint32_t>(t, 0xc) != 0) {
         at<FeatureCb1>(t, 0x18)(t);
-        return fn_10009b00()(node, 0);
+        return node_draw_batches_10009b00(node, 0);
     }
     return vertex_batch_detach_10009a60(node, 0);
 }
@@ -1212,7 +1214,7 @@ int __cdecl feature_flush_10009dc0(uint8_t* f, int draw) {
     uint32_t n = list_first_10015fd0()(head);
     if (draw && at<uint32_t>(f, 0xc)) {
         while (n) {
-            fn_10009b00()(reinterpret_cast<uint8_t*>(p32(n)), 1);
+            node_draw_batches_10009b00(reinterpret_cast<uint8_t*>(p32(n)), 1);
             n = list_first_10015fd0()(head);
         }
     } else {
@@ -1292,3 +1294,816 @@ int __cdecl features_flush_sorted_10009f70(uint8_t* dev) {
     return 0;
 }
 D3D_HOOK(0x10009f70, features_flush_sorted_10009f70, "8b 44 24 04 56 57 8d b8 18 01 00 00");
+
+namespace {
+
+// Namen wie in d3d_00.cpp.
+uint32_t& g_10037248() { return d3d::global<uint32_t>(0x10037248); }      // Zähler gezeichneter Dreiecke
+float& g_float_one_100231b4() { return d3d::global<float>(0x100231b4); }  // 1.0f
+auto clip_line_10001000() {
+    return d3d::orig<float* __cdecl(const uint32_t*, const uint32_t*, uint32_t, uint32_t, const uint8_t*, uint32_t*)>(
+        0x10001000);
+}
+auto clip_polygon_10001320() {
+    return d3d::orig<uint32_t* __cdecl(uint8_t*, uint32_t, uint32_t*, uint32_t, uint8_t)>(0x10001320);
+}
+
+// Konstanten der Polygon-Exporte (Bedeutung nicht belegt).
+float& g_100231c4() { return d3d::global<float>(0x100231c4); }
+float& g_100231c8() { return d3d::global<float>(0x100231c8); }
+float& g_100231cc() { return d3d::global<float>(0x100231cc); }
+float& g_100231d0() { return d3d::global<float>(0x100231d0); }
+
+// Noch nicht nachgebaute Originalfunktionen. 0x100179f0 laut Function ID _strncpy, 0x100174b0 dem Gebrauch nach
+// sprintf (nicht belegt). 0x1000b970 ist der Export SPPD_RenderFVFPolygonAlpha.
+auto fn_1000f5a0() { return d3d::orig<int __cdecl(uint8_t*, const char*, uint32_t, int)>(0x1000f5a0); }
+auto _strncpy() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0); }
+auto fn_100174b0() { return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0); }
+auto render_fvf_polygon_alpha_1000b970() {
+    return d3d::orig<uint32_t __cdecl(uint8_t*, uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(
+        0x1000b970);
+}
+
+// Projektion wie in den Render-Exporten: w = *c / t[2] im Register; out[0] = vp[0]*t[0]*w + vp[2],
+// out[1] = vp[1]*t[1]*w + vp[3], out[2] = vp[0x14] - vp[0x15]*w, out[3] = w (vp = 0x100baa94). Anders als
+// x87_project_vertex ohne Rückschreiben nach t[2].
+__declspec(naked) void __cdecl x87_project_screen(const float* /*t*/, const float* /*c*/, const float* /*vp*/,
+                                                  float* /*out*/) {
+    __asm {
+        mov ecx, [esp + 4]
+        mov eax, [esp + 8]
+        mov edx, [esp + 12]
+        fld dword ptr [eax]
+        fdiv dword ptr [ecx + 8]
+        mov eax, [esp + 16]
+        fld dword ptr [edx]
+        fmul dword ptr [ecx]
+        fmul st, st(1)
+        fadd dword ptr [edx + 8]
+        fstp dword ptr [eax]
+        fld dword ptr [edx + 4]
+        fmul dword ptr [ecx + 4]
+        fmul st, st(1)
+        fadd dword ptr [edx + 0xc]
+        fstp dword ptr [eax + 4]
+        fld dword ptr [edx + 0x54]
+        fmul st, st(1)
+        fsubr dword ptr [edx + 0x50]
+        fstp dword ptr [eax + 8]
+        fstp dword ptr [eax + 0xc]
+        ret
+    }
+}
+
+// Wie x87_project_screen, z aber mit Vorspannung (0x1000aa00): FST z, FCOMP *bias mit dem Registerwert; z <= *bias
+// oder NaN (TEST AH,0x41): out[2] = 0, sonst out[2] = out[2] - *bias (vom gespeicherten float).
+__declspec(naked) void __cdecl x87_project_bias(const float* /*t*/, const float* /*c*/, const float* /*vp*/,
+                                                const float* /*bias*/, float* /*out*/) {
+    __asm {
+        mov ecx, [esp + 4]
+        mov eax, [esp + 8]
+        mov edx, [esp + 12]
+        fld dword ptr [eax]
+        fdiv dword ptr [ecx + 8]
+        mov eax, [esp + 20]
+        fld dword ptr [edx]
+        fmul dword ptr [ecx]
+        fmul st, st(1)
+        fadd dword ptr [edx + 8]
+        fstp dword ptr [eax]
+        fld dword ptr [edx + 4]
+        fmul dword ptr [ecx + 4]
+        fmul st, st(1)
+        fadd dword ptr [edx + 0xc]
+        fstp dword ptr [eax + 4]
+        fld dword ptr [edx + 0x54]
+        fmul st, st(1)
+        fsubr dword ptr [edx + 0x50]
+        fst dword ptr [eax + 8]
+        mov ecx, eax
+        mov edx, [esp + 16]
+        fcomp dword ptr [edx]
+        fnstsw ax
+        test ah, 0x41
+        jnz zero
+        fld dword ptr [ecx + 8]
+        fsub dword ptr [edx]
+        fstp dword ptr [ecx + 8]
+        jmp done
+    zero:
+        mov dword ptr [ecx + 8], 0
+    done:
+        fstp dword ptr [ecx + 0xc]
+        ret
+    }
+}
+
+// SPPD_RenderFVFPolygonAdditive, ein Vertex v (x +8, y +0xc, z +0x10, Farbe BGRA +4): w = *c / v[+0x10] als float
+// im Speicher, x/y/z daraus wie x87_project_screen, out[3] = w. z <= *thr oder NaN: Rückgabe 0. Sonst
+// k = (*one - out[2]) * *scale im Register, col = {R, G, B, A} * k (Bytes +6, +5, +4, +7) und Rückgabe 1.
+__declspec(naked) int __cdecl x87_project_additive(const uint8_t* /*v*/, const float* /*c*/, const float* /*vp*/,
+                                                   const float* /*thr*/, const float* /*one*/,
+                                                   const float* /*scale*/, float* /*out*/, float* /*col*/) {
+    __asm {
+        push ebx
+        push esi
+        sub esp, 8
+        mov ecx, [esp + 20]
+        mov eax, [esp + 24]
+        mov edx, [esp + 28]
+        mov esi, [esp + 44]
+        fld dword ptr [eax]
+        fdiv dword ptr [ecx + 0x10]
+        fstp dword ptr [esp + 4]
+        fld dword ptr [edx]
+        fmul dword ptr [ecx + 8]
+        fmul dword ptr [esp + 4]
+        fadd dword ptr [edx + 8]
+        fstp dword ptr [esi]
+        fld dword ptr [edx + 4]
+        fmul dword ptr [ecx + 0xc]
+        fmul dword ptr [esp + 4]
+        fadd dword ptr [edx + 0xc]
+        fstp dword ptr [esi + 4]
+        fld dword ptr [edx + 0x54]
+        fmul dword ptr [esp + 4]
+        fsubr dword ptr [edx + 0x50]
+        fst dword ptr [esi + 8]
+        mov eax, [esp + 32]
+        fcomp dword ptr [eax]
+        fnstsw ax
+        test ah, 0x41
+        jnz nolight
+        mov eax, [esp + 36]
+        fld dword ptr [eax]
+        fsub dword ptr [esi + 8]
+        mov eax, [esp + 40]
+        fmul dword ptr [eax]
+        mov ebx, [esp + 48]
+        movzx eax, byte ptr [ecx + 6]
+        mov [esp], eax
+        fild dword ptr [esp]
+        fmul st, st(1)
+        fstp dword ptr [ebx]
+        movzx eax, byte ptr [ecx + 5]
+        mov [esp], eax
+        fild dword ptr [esp]
+        fmul st, st(1)
+        fstp dword ptr [ebx + 4]
+        movzx eax, byte ptr [ecx + 4]
+        mov [esp], eax
+        fild dword ptr [esp]
+        fmul st, st(1)
+        fstp dword ptr [ebx + 8]
+        movzx eax, byte ptr [ecx + 7]
+        mov [esp], eax
+        fild dword ptr [esp]
+        fmul st, st(1)
+        fstp dword ptr [ebx + 0xc]
+        fstp st(0)
+        mov eax, 1
+        jmp done
+    nolight:
+        xor eax, eax
+    done:
+        mov edx, [esp + 4]
+        mov [esi + 0xc], edx
+        add esp, 8
+        pop esi
+        pop ebx
+        ret
+    }
+}
+
+// SPPD_RenderFVFPolygon mit Nebel: x/y/z/w wie x87_project_screen. reload == 0 (geschnittene Liste): FST z, Vergleich
+// mit dem Registerwert; reload != 0: FSTP z, FSTP w, FLD z. z > *thr: f = (*one - out[2]) * *scale, sonst (auch NaN)
+// f = *fog. Liefert f abgeschnitten wie __ftol (unteres Dword), bei reload == 0 danach out[3] = w.
+__declspec(naked) uint32_t __cdecl x87_project_fog(const float* /*t*/, const float* /*c*/, const float* /*vp*/,
+                                                   const float* /*thr*/, const float* /*one*/, const float* /*scale*/,
+                                                   const float* /*fog*/, float* /*out*/, int /*reload*/) {
+    __asm {
+        push esi
+        sub esp, 0xc
+        mov ecx, [esp + 0x14]
+        mov eax, [esp + 0x18]
+        mov edx, [esp + 0x1c]
+        mov esi, [esp + 0x30]
+        fld dword ptr [eax]
+        fdiv dword ptr [ecx + 8]
+        fld dword ptr [edx]
+        fmul dword ptr [ecx]
+        fmul st, st(1)
+        fadd dword ptr [edx + 8]
+        fstp dword ptr [esi]
+        fld dword ptr [edx + 4]
+        fmul dword ptr [ecx + 4]
+        fmul st, st(1)
+        fadd dword ptr [edx + 0xc]
+        fstp dword ptr [esi + 4]
+        fld dword ptr [edx + 0x54]
+        fmul st, st(1)
+        fsubr dword ptr [edx + 0x50]
+        mov ecx, [esp + 0x20]
+        cmp dword ptr [esp + 0x34], 0
+        jne reload_z
+        fst dword ptr [esi + 8]
+        jmp compare
+    reload_z:
+        fstp dword ptr [esi + 8]
+        fstp dword ptr [esi + 0xc]
+        fld dword ptr [esi + 8]
+    compare:
+        fcomp dword ptr [ecx]
+        fnstsw ax
+        test ah, 0x41
+        jnz fogconst
+        mov eax, [esp + 0x24]
+        fld dword ptr [eax]
+        fsub dword ptr [esi + 8]
+        mov eax, [esp + 0x28]
+        fmul dword ptr [eax]
+        jmp to_int
+    fogconst:
+        mov eax, [esp + 0x2c]
+        fld dword ptr [eax]
+    to_int:
+        fnstcw word ptr [esp]
+        mov ax, word ptr [esp]
+        or ah, 0xc
+        mov word ptr [esp + 2], ax
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        cmp dword ptr [esp + 0x34], 0
+        jne done
+        fstp dword ptr [esi + 0xc]
+    done:
+        mov eax, [esp + 4]
+        add esp, 0xc
+        pop esi
+        ret
+    }
+}
+
+// SPPD_RenderFVFPolygonPhysical, ein Vertex (t = v + 8): w = *one / t[2] im Register; out[0] = ftol(t[0]) - *k,
+// out[1] = ftol(t[1]) - *k (FILD des unteren Dwords, ftol abgeschnitten wie __ftol), out[2] = vp[0x14] - vp[0x15]*w,
+// out[3] = w.
+__declspec(naked) void __cdecl x87_physical_vertex(const float* /*t*/, const float* /*one*/, const float* /*k*/,
+                                                   const float* /*vp*/, float* /*out*/) {
+    __asm {
+        push esi
+        sub esp, 0xc
+        mov ecx, [esp + 0x14]
+        mov eax, [esp + 0x18]
+        mov edx, [esp + 0x1c]
+        mov esi, [esp + 0x24]
+        fld dword ptr [eax]
+        fdiv dword ptr [ecx + 8]
+        fnstcw word ptr [esp]
+        mov ax, word ptr [esp]
+        or ah, 0xc
+        mov word ptr [esp + 2], ax
+        fld dword ptr [ecx]
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        fild dword ptr [esp + 4]
+        fsub dword ptr [edx]
+        fstp dword ptr [esi]
+        fld dword ptr [ecx + 4]
+        fldcw word ptr [esp + 2]
+        fistp qword ptr [esp + 4]
+        fldcw word ptr [esp]
+        fild dword ptr [esp + 4]
+        fsub dword ptr [edx]
+        fstp dword ptr [esi + 4]
+        mov edx, [esp + 0x20]
+        fld dword ptr [edx + 0x54]
+        fmul st, st(1)
+        fsubr dword ptr [edx + 0x50]
+        fstp dword ptr [esi + 8]
+        fstp dword ptr [esi + 0xc]
+        add esp, 0xc
+        pop esi
+        ret
+    }
+}
+
+// Batch für n Vertices im Fach bucket: b (vorher aus [bucket+0x10] gelesen), wenn vorhanden und Platz für n Vertices
+// (+0xc - +0x10) und n Indizes (+0x1c - +0x20) ist, sonst neu über 0x10009950(bucket, 1000, 3000); misslingt das,
+// erst 0x10009eb0 auf dem Gerät [[bucket+0x14]+0x3c], dann noch einmal. 0, wenn keiner.
+uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
+    if (b && n <= at<uint32_t>(b, 0xc) - at<uint32_t>(b, 0x10) && n <= at<uint32_t>(b, 0x1c) - at<uint32_t>(b, 0x20)) {
+        return b;
+    }
+    b = node_acquire_vertex_batch_10009950(bucket, 1000, 3000);
+    if (b) return b;
+    features_flush_opaque_10009eb0(at<uint8_t*>(at<uint8_t*>(bucket, 0x14), 0x3c));
+    return node_acquire_vertex_batch_10009950(bucket, 1000, 3000);
+}
+
+// Dreiecksfächer über die n neuen Vertices: für i = 1 bis n - 2 die Wörter (base, base + i, base + i + 1) mit
+// base = Wort [b+0x10] in den Puffer [b+0x2c] ab Position [b+0x20] (beides je Wort neu gelesen). Schleife wie im
+// Original nur bei n - 1 > 1 (vorzeichenlos, n = 0 läuft also fast endlos). Liefert die neue Position.
+uint32_t fan_indices(uint8_t* b, uint32_t n) {
+    uint32_t pos = at<uint32_t>(b, 0x20);
+    const uint32_t last = n - 1;
+    if (last <= 1) return pos;
+    uint32_t off = pos * 2 + 4;
+    for (uint32_t i = 1; i < last; ++i, off += 6) {
+        *reinterpret_cast<uint16_t*>(static_cast<uintptr_t>(at<uint32_t>(b, 0x2c) + off - 4)) = at<uint16_t>(b, 0x10);
+        *reinterpret_cast<uint16_t*>(static_cast<uintptr_t>(at<uint32_t>(b, 0x2c) + off - 2)) =
+            static_cast<uint16_t>(i + at<uint16_t>(b, 0x10));
+        *reinterpret_cast<uint16_t*>(static_cast<uintptr_t>(at<uint32_t>(b, 0x2c) + off)) =
+            static_cast<uint16_t>(i + at<uint16_t>(b, 0x10) + 1);
+        pos += 3;
+    }
+    return pos;
+}
+
+// Fach idx (0x20 Byte) eines Feature-Typs.
+uint8_t* type_bucket(uint8_t* type, uint32_t idx) { return at<uint8_t*>(type, 0x2c) + (idx << 5); }
+
+// Strecke für SPPD_RenderLine/SPPD_RenderLineV: an allen Ebenen schneiden (0x10001000; mit c1 die Farben *c0/*c1
+// mitschneiden, sonst beide *c0), beide Endpunkte projizieren (x87_project_screen), Glanz 0xff000000, Textur 0/0.
+// Mit [s+0x1b4] sofort zeichnen (bei blend vorher SetRenderState 0x13 = 2, 0x14 = 1, 0x2f = 2; SetTexture(0, 0),
+// DrawPrimitive LINELIST, FVF 0x1c4), sonst als Knoten (0x48 Byte, Heap [s+0x10c], Vertices ab +8) in die Liste
+// s+0x170. EAX beim RET: Ergebnis von DrawPrimitive bzw. 0x10015ec0, 0 ohne Strecke oder Speicher.
+uint32_t line_emit(uint8_t* s, const uint32_t* p0, const uint32_t* p1, const uint32_t* c0, const uint32_t* c1,
+                   bool blend) {
+    using SetRenderStateFn = int __stdcall(void*, uint32_t, uint32_t);
+    using SetTextureFn = int __stdcall(void*, uint32_t, uint32_t);
+    using DrawPrimitiveFn = int __stdcall(void*, uint32_t, uint32_t, void*, uint32_t, uint32_t);
+    float* pts;
+    uint32_t col0;
+    uint32_t col1;
+    if (!c1) {
+        pts = clip_line_10001000()(p0, p1, 0xffffffffu, 0, nullptr, nullptr);
+        col0 = *c0;
+        col1 = col0;
+    } else {
+        uint32_t c[2] = {*c0, *c1};  // Ein- und Ausgabe der Farben im selben Platz wie im Original
+        pts = clip_line_10001000()(p0, p1, 0xffffffffu, 1, reinterpret_cast<const uint8_t*>(c), c);
+        col0 = c[0];
+        col1 = c[1];
+    }
+    if (!pts) return 0;
+    uint32_t v[16];
+    x87_project_screen(pts, &g_100231c0(), g_100baa94(), reinterpret_cast<float*>(v));
+    v[4] = col0;
+    v[5] = 0xff000000u;
+    v[6] = 0;
+    v[7] = 0;
+    x87_project_screen(pts + 3, &g_100231c0(), g_100baa94(), reinterpret_cast<float*>(v + 8));
+    v[12] = col1;
+    v[13] = 0xff000000u;
+    v[14] = 0;
+    v[15] = 0;
+    if (at<uint32_t>(s, 0x1b4) == 0) {
+        uint8_t* n = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x48)));
+        if (!n) return 0;
+        std::memcpy(n + 8, v, 0x40);
+        return static_cast<uint32_t>(list_push_back_10015ec0()(p32(u32(s) + 0x170), reinterpret_cast<uint32_t*>(n)));
+    }
+    void* d;
+    if (blend) {
+        d = at<void*>(s, 0x35c);
+        vfn<SetRenderStateFn>(d, 0x50)(d, 0x13, 2);
+        d = at<void*>(s, 0x35c);
+        vfn<SetRenderStateFn>(d, 0x50)(d, 0x14, 1);
+        d = at<void*>(s, 0x35c);
+        vfn<SetRenderStateFn>(d, 0x50)(d, 0x2f, 2);
+    }
+    d = at<void*>(s, 0x35c);
+    vfn<SetTextureFn>(d, 0x8c)(d, 0, 0);
+    d = at<void*>(s, 0x35c);
+    return static_cast<uint32_t>(vfn<DrawPrimitiveFn>(d, 0x64)(d, 3, 0x1c4, v, 2, 0));
+}
+
+// Ein Vertex von SPPD_RenderFVFPolygonAdditive: Texturpaar, x87_project_additive; liegt z über [0x100231cc], die
+// Farbe mit (1 - z) * [0x100231c8] skaliert (0x10015a60), sonst unverändert; Glanz 0xff000000.
+void additive_vertex(uint8_t* v, uint8_t* out) {
+    at<uint32_t>(out, 0x18) = at<uint32_t>(v, 0x14);
+    at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
+    float col[4];
+    if (x87_project_additive(v, &g_100231c0(), g_100baa94(), &g_100231cc(), &g_float_one_100231b4(), &g_100231c8(),
+                             reinterpret_cast<float*>(out), col)) {
+        colour_float4_to_argb_10015a60()(col, &at<uint32_t>(out, 0x10));
+    } else {
+        at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
+    }
+    at<uint32_t>(out, 0x14) = 0xff000000u;
+}
+
+// Ein Vertex von SPPD_RenderFVFPolygon: Texturpaar, Farbe v+4; mit Nebel Glanz = (unteres Byte von
+// x87_project_fog) << 24, ohne Nebel x87_project_screen und Glanz 0xff000000.
+void polygon_vertex(uint8_t* v, uint8_t* out, bool fog, int reload) {
+    at<uint32_t>(out, 0x18) = at<uint32_t>(v, 0x14);
+    at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
+    at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
+    if (fog) {
+        const uint32_t f = x87_project_fog(reinterpret_cast<const float*>(v + 8), &g_100231c0(), g_100baa94(),
+                                           &g_100231cc(), &g_float_one_100231b4(), &g_100231d0(), &g_100231b8(),
+                                           reinterpret_cast<float*>(out), reload);
+        at<uint32_t>(out, 0x14) = (f & 0xff) << 24;
+    } else {
+        x87_project_screen(reinterpret_cast<const float*>(v + 8), &g_100231c0(), g_100baa94(),
+                           reinterpret_cast<float*>(out));
+        at<uint32_t>(out, 0x14) = 0xff000000u;
+    }
+}
+
+}  // namespace
+
+// Zeichnet die Vertex-Batches des Knotens node (Typ [node+0x14], Gerät g = [Typ+0x3c], D3D-Gerät [g+0x35c]): mit detach
+// node erst aus seiner Liste lösen; aktuellen Batch [node+0x10] entsperren (0x100092e0), ist er leer (+0x20 == 0) in
+// die Freiliste g+0x120; node+0x10 = 0. Dann Textur des Fachs (Index (node - [Typ+0x2c]) >> 5, vorzeichenbehaftet)
+// laden (0x10010f40) und wie 0x10009c80 setzen (verlorene Oberfläche neu laden, keine Debugausgabe), bei Bit 0x40000
+// von 0x100baa80 SetTexture(0, 0). Jeden Batch der Liste node+8 lösen, mit DrawIndexedPrimitiveVB (Dreiecksliste)
+// zeichnen, 0x10037248 += Indizes / 3, Batch geleert (+0x20, +0x10) in die Liste [g+0x138]. EAX beim RET: 0.
+// FUNCTION: D3D 0x10009b00
+int __cdecl node_draw_batches_10009b00(uint8_t* node, int detach) {
+    using SetTextureFn = int __stdcall(void*, uint32_t, uint32_t);
+    using DrawIndexedVbFn = int __stdcall(void*, uint32_t, void*, uint32_t, uint32_t, void*, uint32_t, uint32_t);
+    if (at<uint32_t>(node, 0x10) == 0) return 0;
+    uint8_t* dev = at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c);
+    void* d3ddev = at<void*>(dev, 0x35c);
+    if (detach) list_unlink_10015f00()(reinterpret_cast<uint32_t*>(node));
+    vertex_buffer_unlock_100092e0(at<void*>(node, 0x10));
+    uint8_t* cur = at<uint8_t*>(node, 0x10);
+    if (at<uint32_t>(cur, 0x20) == 0) {
+        list_unlink_10015f00()(reinterpret_cast<uint32_t*>(cur));
+        list_push_back_10015ec0()(p32(u32(dev) + 0x120), at<uint32_t*>(node, 0x10));
+    }
+    at<uint32_t>(node, 0x10) = 0;
+    uint32_t* head = &at<uint32_t>(node, 8);
+    uint32_t bn = list_first_10015fd0()(head);
+    if (!bn) return 0;
+    const int32_t idx = static_cast<int32_t>(u32(node) - at<uint32_t>(at<uint8_t*>(node, 0x14), 0x2c)) >> 5;
+    uint8_t* entry = reinterpret_cast<uint8_t*>(
+        p32(at<uint32_t>(at<uint8_t*>(dev, 0x178), 0x8018) + static_cast<uint32_t>(idx) * 12));
+    texture_slot_load_10010f40()(dev, static_cast<uint32_t>(idx));
+    if (g_render_state()[0] & 0x40000) {
+        vfn<SetTextureFn>(d3ddev, 0x8c)(d3ddev, 0, 0);
+    } else {
+        void* surf = at<void*>(entry, 8);
+        if (surf && vfn<int __stdcall(void*)>(surf, 0x60)(surf) == static_cast<int>(0x887601c2)) {
+            texture_slot_unload_10010e80()(dev, static_cast<uint32_t>(idx), 1);
+            at<uint32_t>(entry, 0) |= 3;
+            texture_slot_load_10010f40()(dev, static_cast<uint32_t>(idx));
+        }
+        vfn<SetTextureFn>(d3ddev, 0x8c)(d3ddev, 0, at<uint32_t>(entry, 8));
+    }
+    do {
+        uint8_t* b = reinterpret_cast<uint8_t*>(p32(bn));
+        g_10037248() += at<uint32_t>(b, 0x20) / 3;
+        list_unlink_10015f00()(p32(bn));
+        vfn<DrawIndexedVbFn>(d3ddev, 0x80)(d3ddev, 4, at<void*>(b, 0x28), 0, at<uint32_t>(b, 0xc), at<void*>(b, 0x2c),
+                                           at<uint32_t>(b, 0x20), 0);
+        at<uint32_t>(b, 0x20) = 0;
+        at<uint32_t>(b, 0x10) = 0;
+        list_push_back_10015ec0()(at<uint32_t*>(dev, 0x138), p32(bn));
+        bn = list_first_10015fd0()(head);
+    } while (bn);
+    return 0;
+}
+D3D_HOOK(0x10009b00, node_draw_batches_10009b00, "53 55 56 57 8b 7c 24 14");
+
+// Wie 0x10008f90 (rekursiv über das aktuelle Verzeichnis, ohne "." und ".."), aber für jede .ppm-Datei den Texturcache
+// pflegen (s = [[0x10039fa0+0x74]+8], r = 0x10008b20 für die Datei): mit Flag 0x10039f9c == 0 immer
+// 0x1000f5a0(s, name, [s+0x1b0], r == 0) und zählen, mit Flag nur bei r == 0 mit 1 und zählen. Liefert die Anzahl.
+// FUNCTION: D3D 0x10008c20
+int __cdecl precache_ppm_files_recursive_10008c20() {
+    WIN32_FIND_DATAA fd;
+    int count = 0;
+    uint8_t* s = at<uint8_t*>(at<uint8_t*>(g_10039fa0(), 0x74), 8);
+    HANDLE h = FindFirstFileA(str_at(0x1002841c), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        fn_10022ad0()(fd.cFileName);
+        if (fd.dwFileAttributes & 0x10) {
+            if (std::strcmp(fd.cFileName, str_at(0x10028418)) != 0 &&
+                std::strcmp(fd.cFileName, str_at(0x10028414)) != 0) {
+                SetCurrentDirectoryA(fd.cFileName);
+                count += precache_ppm_files_recursive_10008c20();
+                SetCurrentDirectoryA(str_at(0x10028418));
+            }
+        } else if (fn_10017970()(fd.cFileName, str_at(0x1002840c))) {
+            const uint32_t flag = g_10039f9c();
+            const int current = texture_cache_file_current_10008b20(fd.cFileName, &fd.ftLastWriteTime);
+            if (flag == 0) {
+                fn_1000f5a0()(s, fd.cFileName, at<uint32_t>(s, 0x1b0), current == 0 ? 1 : 0);
+                ++count;
+            } else if (current == 0) {
+                fn_1000f5a0()(s, fd.cFileName, at<uint32_t>(s, 0x1b0), 1);
+                ++count;
+            }
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return count;
+}
+D3D_HOOK(0x10008c20, precache_ppm_files_recursive_10008c20, "81 ec 44 01 00 00");
+
+// Gespeicherte Gerätebeschreibung lesen (Gegenstück zu 0x10008920): dir (ohne "tstamp.txt" darin wird
+// 0x100283a8 + "tstamp.txt" angehängt) ganz einlesen (Heap [s+0x10c], s = [[dev+0x74]+8]); Beschreibung 0x30 Byte:
+// +0/+4 Schreibzeit, D3DPFSETSIZE (4 Byte) nach +0x28, Puffer +0x2c = Anzahl * 0x20, BTGUID (16) nach +0x18, D3DGUID
+// (16) nach +8, dann je D3DPFSET(i) 32 Byte (Abbruch beim ersten Fehler gilt als Erfolg). 0 bei Fehler. Der Textpuffer
+// wird bei Erfolg nicht freigegeben (wie im Original).
+// FUNCTION: D3D 0x10008600
+uint8_t* __cdecl texture_cache_desc_read_10008600(void* dev, const char* dir) {
+    char key[0x20];  // im Original 16 Byte direkt vor dem Pfad
+    char path[0x104];
+    int ok = 0;
+    _strncpy()(path, dir, 0x104);
+    if (!fn_10017970()(path, str_at(0x100283ac))) {
+        // zweimal strcat wie im Original inline (REPNE SCASB, REP MOVSD/MOVSB)
+        const char* sep = str_at(0x100283a8);
+        std::memcpy(path + std::strlen(path), sep, std::strlen(sep) + 1);
+        const char* name = str_at(0x100283ac);
+        std::memcpy(path + std::strlen(path), name, std::strlen(name) + 1);
+    }
+    if (!dev) return nullptr;
+    uint8_t* a = at<uint8_t*>(dev, 0x74);
+    if (!a) return nullptr;
+    uint8_t* s = at<uint8_t*>(a, 8);
+    if (!s) return nullptr;
+    uint8_t* d = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x30)));
+    if (!d) return nullptr;
+    HANDLE h = CreateFileA(path, 0x80000000, 1, nullptr, 3, 1, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        heap_free_10016620()(u32(d));
+        return nullptr;
+    }
+    BY_HANDLE_FILE_INFORMATION info;
+    if (GetFileInformationByHandle(h, &info)) {
+        const uint32_t len = info.nFileSizeLow;
+        const uint32_t text = heap_alloc_10016510()(at<uint32_t>(s, 0x10c), len);
+        if (text) {
+            at<uint32_t>(d, 0x2c) = 0;
+            DWORD got;
+            ReadFile(h, p32(text), len, &got, nullptr);
+            const char* t = reinterpret_cast<const char*>(p32(text));
+            uint32_t size = 4;
+            if (got == len && text_read_hex_value_10008460(t, len, str_at(0x10028398), d + 0x28, &size) &&
+                size == 4) {
+                const uint32_t sets = heap_alloc_10016510()(at<uint32_t>(s, 0x10c), at<uint32_t>(d, 0x28) << 5);
+                at<uint32_t>(d, 0x2c) = sets;
+                if (sets) {
+                    at<uint32_t>(d, 0) = info.ftLastWriteTime.dwLowDateTime;
+                    at<uint32_t>(d, 4) = info.ftLastWriteTime.dwHighDateTime;
+                    size = 0x10;
+                    if (text_read_hex_value_10008460(t, len, str_at(0x10028390), d + 0x18, &size) && size == 0x10) {
+                        size = 0x10;
+                        if (text_read_hex_value_10008460(t, len, str_at(0x10028388), d + 8, &size) && size == 0x10) {
+                            for (uint32_t i = 0, off = 0; i < at<uint32_t>(d, 0x28); ++i, off += 0x20) {
+                                fn_100174b0()(key, str_at(0x10028378), i);
+                                uint32_t sz = 0x20;
+                                if (!text_read_hex_value_10008460(t, len, key, at<uint8_t*>(d, 0x2c) + off, &sz) ||
+                                    sz != 0x20) {
+                                    break;
+                                }
+                            }
+                            ok = 1;
+                        }
+                    }
+                }
+            }
+            if (!ok) {
+                heap_free_10016620()(text);
+                if (at<uint32_t>(d, 0x2c)) heap_free_10016620()(at<uint32_t>(d, 0x2c));
+            }
+        }
+    }
+    CloseHandle(h);
+    if (ok) return d;
+    heap_free_10016620()(u32(d));
+    return nullptr;
+}
+D3D_HOOK(0x10008600, texture_cache_desc_read_10008600, "81 ec 60 01 00 00");
+
+// Gerätebeschreibung desc (aus 0x10008300) als Text nach path schreiben (OPEN_ALWAYS): "BTGUID = ..." (desc+0x10),
+// "D3DGUID = ..." (desc), "D3DPFSETSIZE = ..." (desc+0x20, 4 Byte), je Satz "D3DPFSET(i) = ..." (32 Byte ab
+// [desc+0x24]), Hex über 0x100085a0. Geschrieben werden strlen + 1 Byte; 1, wenn alle geschrieben, sonst 0. Erster
+// Parameter unbenutzt.
+// FUNCTION: D3D 0x10008920
+int __cdecl texture_cache_desc_write_10008920(void* /*dev*/, const char* path, uint8_t* desc) {
+    char text[0x800];
+    char hex[0x800];
+    int result = 0;
+    HANDLE h = CreateFileA(path, 0x40000000, 0, nullptr, 4, 0x80, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    text[0] = 0;
+    bytes_to_hex_low_first_100085a0(desc + 0x10, 0x10, hex);
+    fn_100174b0()(text + std::strlen(text), str_at(0x100283f0), hex);
+    bytes_to_hex_low_first_100085a0(desc, 0x10, hex);
+    fn_100174b0()(text + std::strlen(text), str_at(0x100283e0), hex);
+    bytes_to_hex_low_first_100085a0(desc + 0x20, 4, hex);
+    fn_100174b0()(text + std::strlen(text), str_at(0x100283cc), hex);
+    for (uint32_t i = 0, off = 0; i < at<uint32_t>(desc, 0x20); ++i, off += 0x20) {
+        bytes_to_hex_low_first_100085a0(at<uint8_t*>(desc, 0x24) + off, 0x20, hex);
+        fn_100174b0()(text + std::strlen(text), str_at(0x100283b8), i, hex);
+    }
+    DWORD written;
+    if (WriteFile(h, text, static_cast<DWORD>(std::strlen(text) + 1), &written, nullptr) &&
+        written == std::strlen(text) + 1) {
+        result = 1;
+    }
+    CloseHandle(h);
+    return result;
+}
+D3D_HOOK(0x10008920, texture_cache_desc_write_10008920, "b8 10 10 00 00 e8 b6 ec 00 00");
+
+// Export SPPD_RenderLineV (Ordinal 54): Linie p0-p1 (schon im Sichtraum) über line_emit, ohne Blendzustände.
+// FUNCTION: D3D 0x1000a050
+uint32_t __cdecl render_line_view_1000a050(uint8_t* dev, const uint32_t* p0, const uint32_t* p1, const uint32_t* c0,
+                                           const uint32_t* c1) {
+    return line_emit(at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8), p0, p1, c0, c1, false);
+}
+D3D_HOOK(0x1000a050, render_line_view_1000a050, "8b 44 24 04 83 ec 48");
+
+// Export SPPD_RenderLine (Ordinal 53): p0 und p1 erst mit der Sichtmatrix 0x100bb22c (0x10015c30) transformieren, dann
+// über line_emit mit den Blendzuständen 0x13 = 2, 0x14 = 1, 0x2f = 2.
+// FUNCTION: D3D 0x1000a220
+uint32_t __cdecl render_line_1000a220(uint8_t* dev, const float* p0, const float* p1, const uint32_t* c0,
+                                      const uint32_t* c1) {
+    uint8_t* s = at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8);
+    const float* view = reinterpret_cast<const float*>(g_render_state() + 491);
+    float t0[3];
+    float t1[3];
+    vec3_transform_affine_10015c30()(view, p0, t0);
+    vec3_transform_affine_10015c30()(view, p1, t1);
+    return line_emit(s, reinterpret_cast<const uint32_t*>(t0), reinterpret_cast<const uint32_t*>(t1), c0, c1, true);
+}
+D3D_HOOK(0x1000a220, render_line_1000a220, "8b 44 24 04 83 ec 60");
+
+// Export SPPD_RenderFVFPolygonPhysical (Ordinal 51): Polygon aus count Vertices (Abstand ntex * 8 + 0x14, ohne
+// Schneiden) in den Batch des Fachs idx des Typs [s+0x164] (s = [[dev+0x74]+8]); Vertex über x87_physical_vertex,
+// Farbe v+4, Glanz 0xff000000, erstes Texturpaar, Indizes als Fächer. EAX beim RET: neue Vertexzahl [b+0x10], 0 ohne
+// Batch.
+// FUNCTION: D3D 0x1000a450
+uint32_t __cdecl render_fvf_polygon_physical_1000a450(uint8_t* dev, uint8_t* verts, uint32_t count, uint32_t ntex,
+                                                      uint32_t idx) {
+    const uint32_t stride = ntex * 8 + 0x14;
+    uint8_t* s = at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8);
+    uint8_t* bucket = type_bucket(at<uint8_t*>(s, 0x164), idx);
+    uint8_t* b = batch_with_room(bucket, at<uint8_t*>(bucket, 0x10), count);
+    if (!b) return 0;
+    uint8_t* out = at<uint8_t*>(b, 0x18);
+    uint8_t* v = verts;
+    for (uint32_t k = count; k != 0; --k, v += stride, out += 0x20) {
+        at<uint32_t>(out, 0x18) = at<uint32_t>(v, 0x14);
+        at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
+        x87_physical_vertex(reinterpret_cast<const float*>(v + 8), &g_float_one_100231b4(), &g_100231c4(),
+                            g_100baa94(), reinterpret_cast<float*>(out));
+        at<uint32_t>(out, 0x14) = 0xff000000u;
+        at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
+        at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+    }
+    at<uint32_t>(b, 0x20) = fan_indices(b, count);
+    at<uint32_t>(b, 0x10) += count;
+    return at<uint32_t>(b, 0x10);
+}
+D3D_HOOK(0x1000a450, render_fvf_polygon_physical_1000a450, "51 8b 44 24 14 8b 54 24 08");
+
+// Polygon aus count Vertices (Bit 31 ignoriert, Abstand ntex * 8 + 0x14) in den Batch des Fachs idx des Typs type;
+// mit planes erst über 0x10001320 geschnitten (höchstens 2 übrig: nichts). z mit Vorspannung nach [type+0x10] & 0xff
+// (2: 0x399d4952, 7: 0x38d1b717, sonst 0) über x87_project_bias. Aufrufer u. a. SPPD_RenderFVFPolygonLayer.
+// EAX beim RET: mit planes die Vertexzahl nach dem Schneiden (höchstens 2: die Liste aus 0x10001320), ohne planes die
+// neue Vertexzahl [b+0x10]; 0 ohne Batch.
+// FUNCTION: D3D 0x1000aa00
+uint32_t __cdecl render_polygon_biased_1000aa00(uint32_t /*p1*/, uint8_t* type, uint8_t* verts, uint32_t count,
+                                                uint32_t ntex, uint32_t idx, uint32_t /*p7*/, uint32_t planes) {
+    const uint32_t stride = ntex * 8 + 0x14;
+    count &= 0x7fffffffu;
+    uint8_t* bucket = type_bucket(type, idx);
+    const uint32_t kind = at<uint32_t>(type, 0x10) & 0xff;
+    uint8_t* b = at<uint8_t*>(bucket, 0x10);
+    uint32_t bias_bits = 0;
+    if (kind == 2) {
+        bias_bits = 0x399d4952u;
+    } else if (kind == 7) {
+        bias_bits = 0x38d1b717u;
+    }
+    float bias;
+    std::memcpy(&bias, &bias_bits, 4);
+    if (planes) {
+        const uint32_t* list = clip_polygon_10001320()(verts, ntex, &count, planes, 1);
+        if (count <= 2) return u32(list);
+        b = batch_with_room(bucket, b, count);
+        if (!b) return 0;
+        uint8_t* out = at<uint8_t*>(b, 0x18);
+        for (uint32_t k = 0; k < count; ++k, out += 0x20) {
+            uint8_t* v = reinterpret_cast<uint8_t*>(p32(list[k * 2]));
+            at<uint32_t>(out, 0x18) = at<uint32_t>(v, 0x14);
+            at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
+            x87_project_bias(reinterpret_cast<const float*>(v + 8), &g_100231c0(), g_100baa94(), &bias,
+                             reinterpret_cast<float*>(out));
+            at<uint32_t>(out, 0x14) = 0xff000000u;
+            at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
+            at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+        }
+        at<uint32_t>(b, 0x20) = fan_indices(b, count);
+        at<uint32_t>(b, 0x10) += count;
+        return count;
+    }
+    b = batch_with_room(bucket, b, count);
+    if (!b) return 0;
+    uint8_t* out = at<uint8_t*>(b, 0x18);
+    uint8_t* v = verts;
+    for (uint32_t k = 0; k < count; ++k, v += stride, out += 0x20) {
+        at<uint32_t>(out, 0x18) = at<uint32_t>(v, 0x14);
+        at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
+        x87_project_bias(reinterpret_cast<const float*>(v + 8), &g_100231c0(), g_100baa94(), &bias,
+                         reinterpret_cast<float*>(out));
+        at<uint32_t>(out, 0x14) = 0xff000000u;
+        at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
+        at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+    }
+    at<uint32_t>(b, 0x20) = fan_indices(b, count);
+    at<uint32_t>(b, 0x10) += count;
+    return at<uint32_t>(b, 0x10);
+}
+D3D_HOOK(0x1000aa00, render_polygon_biased_1000aa00, "51 8b 4c 24 18 8b 54 24 1c");
+
+// Export SPPD_RenderFVFPolygonAdditive (Ordinal 47): wie 0x1000aa00 in den Typ [s+0x15c] (s = [[dev+0x74]+8]), Vertex
+// über additive_vertex. EAX beim RET: Vertexzahl (nach dem Schneiden), höchstens 2 nach dem Schneiden: die Liste aus
+// 0x10001320, 0 ohne Batch.
+// FUNCTION: D3D 0x1000a5e0
+uint32_t __cdecl render_fvf_polygon_additive_1000a5e0(uint8_t* dev, uint8_t* verts, uint32_t count, uint32_t ntex,
+                                                      uint32_t idx, uint32_t /*p6*/, uint32_t planes) {
+    const uint32_t stride = ntex * 8 + 0x14;
+    uint8_t* s = at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8);
+    count &= 0x7fffffffu;
+    uint8_t* bucket = type_bucket(at<uint8_t*>(s, 0x15c), idx);
+    uint8_t* b = at<uint8_t*>(bucket, 0x10);
+    if (planes) {
+        const uint32_t* list = clip_polygon_10001320()(verts, ntex, &count, planes, 1);
+        if (count <= 2) return u32(list);
+        b = batch_with_room(bucket, b, count);
+        if (!b) return 0;
+        uint8_t* out = at<uint8_t*>(b, 0x18);
+        for (uint32_t k = 0; k < count; ++k, out += 0x20) {
+            additive_vertex(reinterpret_cast<uint8_t*>(p32(list[k * 2])), out);
+            at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+        }
+    } else {
+        b = batch_with_room(bucket, b, count);
+        if (!b) return 0;
+        uint8_t* out = at<uint8_t*>(b, 0x18);
+        uint8_t* v = verts;
+        for (uint32_t k = 0; k < count; ++k, v += stride, out += 0x20) {
+            additive_vertex(v, out);
+            at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+        }
+    }
+    at<uint32_t>(b, 0x20) = fan_indices(b, count);
+    at<uint32_t>(b, 0x10) += count;
+    return count;
+}
+D3D_HOOK(0x1000a5e0, render_fvf_polygon_additive_1000a5e0, "83 ec 14 8b 54 24 24");
+
+// Export SPPD_RenderFVFPolygon (Ordinal 46): hat die Textur idx Flag 0x10 ([[s+0x178]+0x8018] + idx * 12, s =
+// [[dev+0x74]+8]), alles an SPPD_RenderFVFPolygonAlpha (0x1000b970). Sonst in den Typ [s+0x160] wie 0x1000aa00; ohne
+// Bit 31 in count mit Nebel (x87_project_fog: geschnitten mit Registervergleich, sonst mit dem gespeicherten z), mit
+// Bit 31 ohne. EAX beim RET: geschnitten die neue Vertexzahl [b+0x10] (höchstens 2: die Liste aus 0x10001320), sonst
+// die Vertexzahl; 0 ohne Batch.
+// FUNCTION: D3D 0x1000ad80
+uint32_t __cdecl render_fvf_polygon_1000ad80(uint8_t* dev, uint8_t* verts, uint32_t count, uint32_t ntex, uint32_t idx,
+                                             uint32_t p6, uint32_t planes) {
+    uint8_t* s = at<uint8_t*>(at<uint8_t*>(dev, 0x74), 8);
+    if (at<uint8_t>(at<uint8_t*>(at<uint8_t*>(s, 0x178), 0x8018), static_cast<int>(idx * 12)) & 0x10) {
+        return render_fvf_polygon_alpha_1000b970()(dev, verts, count, ntex, idx, p6, planes);
+    }
+    const uint32_t stride = ntex * 8 + 0x14;
+    const bool fog = (count & 0x80000000u) == 0;
+    count &= 0x7fffffffu;
+    uint8_t* bucket = type_bucket(at<uint8_t*>(s, 0x160), idx);
+    uint8_t* b = at<uint8_t*>(bucket, 0x10);
+    if (planes) {
+        const uint32_t* list = clip_polygon_10001320()(verts, ntex, &count, planes, 1);
+        if (count <= 2) return u32(list);
+        b = batch_with_room(bucket, b, count);
+        if (!b) return 0;
+        uint8_t* out = at<uint8_t*>(b, 0x18);
+        for (uint32_t k = 0; k < count; ++k, out += 0x20) {
+            polygon_vertex(reinterpret_cast<uint8_t*>(p32(list[k * 2])), out, fog, 0);
+            at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+        }
+        at<uint32_t>(b, 0x20) = fan_indices(b, count);
+        at<uint32_t>(b, 0x10) += count;
+        return at<uint32_t>(b, 0x10);
+    }
+    b = batch_with_room(bucket, b, count);
+    if (!b) return 0;
+    uint8_t* out = at<uint8_t*>(b, 0x18);
+    uint8_t* v = verts;
+    for (uint32_t k = 0; k < count; ++k, v += stride, out += 0x20) {
+        polygon_vertex(v, out, fog, 1);
+        at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);
+    }
+    at<uint32_t>(b, 0x20) = fan_indices(b, count);
+    at<uint32_t>(b, 0x10) += count;
+    return count;
+}
+D3D_HOOK(0x1000ad80, render_fvf_polygon_1000ad80, "8b 54 24 04 53 55 56");
