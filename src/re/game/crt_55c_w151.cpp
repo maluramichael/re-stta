@@ -32,7 +32,6 @@ auto* const crt_fn_557454 =
 auto* const crt_isctype_54e73f = re::orig<int __cdecl(int, int)>(0x54e73f);
 auto* const crt_fn_557c3f = re::orig<int __cdecl(uint8_t, uint32_t, uint8_t)>(0x557c3f);
 auto* const crt_fldcw_mask_558e7d = re::orig<int __cdecl(int, int)>(0x558e7d);
-auto* const crt_fn_558e5d = re::orig<int __cdecl(int*)>(0x558e5d);  // 3 Byte: xor eax, eax; ret
 auto* const crt_fn_558e37 = re::orig<int __cdecl(int)>(0x558e37);
 auto* const crt_fn_554a7b = re::orig<void* __cdecl(size_t)>(0x554a7b);
 auto* const crt_fn_55551e = re::orig<void* __cdecl(size_t)>(0x55551e);
@@ -614,6 +613,15 @@ RE_HOOK(0x5572a8, crt_fn_5572a8, "53 56 57 33 ff 39 3d 6c 02 5b 00");
 
 // ---- Gleitkomma-Fehler
 
+// Fragment von 3 Byte (XOR EAX,EAX / RET): meldet "keine Behandlung" an crt_fp_error_dispatch_557b5e. Direkt
+// dahinter beginnt 0x558e60, für einen 5-Byte-Hook ist kein Platz. Der einzige Aufrufer (0x557b5e) ist nachgebaut und
+// ruft diesen Nachbau direkt; RE_HOOK prüft nur die Bytes (Fragment, siehe src/re/hook.cpp).
+// FUNCTION: STTA 0x558e5d
+int __cdecl crt_return_zero_558e5d(int*) {
+    return 0;
+}
+RE_HOOK(0x558e5d, crt_return_zero_558e5d, "33 c0 c3");
+
 // Fehlerart info[0] in Ausnahmeursache umsetzen, maskierte Ausnahme über 0x558c20 behandeln, sonst über 0x55896d
 // auslösen; danach Steuerwort zurück und Fehlercode setzen.
 // FUNCTION: STTA 0x557b5e
@@ -646,7 +654,7 @@ int __cdecl crt_fp_error_dispatch_557b5e(int op, int* info, const uint16_t* pcw)
     }
     crt_fldcw_mask_558e7d(static_cast<int>(cw), 0xffff);
     if (info[0] != 8 && g_fp_flag_5b0468 == 0) {
-        const int r = crt_fn_558e5d(info);
+        const int r = crt_return_zero_558e5d(info);
         if (r != 0) return r;
     }
     return crt_fn_558e37(info[0]);
