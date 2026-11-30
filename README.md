@@ -14,7 +14,7 @@ This repository contains no game files. You need your own copy of the game (the 
 ## Progress
 
 <!-- status:start -->
-**Rebuilt: 3439 of 3908 functions (88.00 %), 818402 of 1363843 bytes (60.01 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 06:07, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
+**Rebuilt: 3733 of 3906 functions (95.57 %), 885089 of 1359738 bytes (65.09 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 06:47, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
 
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->

@@ -233,4 +233,16 @@ Warum die alten Gründe nicht mehr gelten:
 
 Offen: Spieltest (Build-Rechner war gesperrt) und Gegenprobe mit `-Off` der neuen Namen. Die Exe läuft weiter im Prozess der Original-Exe; Globals, Tabellen und Ressourcen übernimmt erst #3175.
 
+## Welle 23: die ersten 294 der fehlenden Funktionen (30.11.2026, #3170, #3174)
+
+294 der 467 Funktionen, die in der Ghidra-Liste fehlten, sind nachgebaut: 141 kleine Rückrufe bis 100 Byte (`text_w23_1.cpp`), 132 größere Rückrufe, Nachrichtenempfänger der Missionsskripte und Zeichenrückrufe (`text_w23_2.cpp` bis `text_w23_7.cpp`, meist naked asm 1:1, Sprungtabellen als cmp/je-Ketten), 21 CRT-Funktionen (`crt_w23.cpp`: `_except_handler3` 0x554460, `__initstdio` 0x555abc, `__except`-Blöcke mit eigener Kopie des Rests ihrer Elternfunktion, x87-Hilfen mit Registerkonvention). Stand laut `tools/progress.py`: 3733 von 3906 Funktionen, 65 % der Byte.
+
+Weggelassen, mit Grund:
+- 0x4038f0: springt mit EDX als Registerargument in 0x4038fc (schon nachgebaut).
+- 0x54d7bb (1 Byte, `RET`), sechs `__except`-Filter mit 4 Byte (`push 1 / pop eax / ret`: 0x55334b, 0x5533ff, 0x55364d, 0x559386, 0x5593f5, 0x55bc79): kürzer als ein JMP, direkt dahinter beginnt der nächste Block. Nur über Scope-Tabellen erreichbar; ein Fragment-Hook wie bei 0x558e5d hilft hier nicht, weil kein nachgebauter Aufrufer den Nachbau direkt ruft.
+- 0x551fdd: die x87-Tabelle 0x5ad790 zeigt auf +2. 0x55bc7d: `jmp 0x55bc80` aus 0x55bc3c trifft +3.
+- 0x559970 und 0x5599e0 sind Daten (DirectInput-Formate), keine Funktionen; aus `symbols/nvidia-StarshipTroopers-entries.txt` entfernt.
+
+Geprüft: Build, `re_tests`, `check_hooks.py`, `work/check_retn.py`, Missionslauf (Wegmarke bei 95 s) und Gegenprobe mit den 294 Namen aus.
+
 Grenze der Prüfung: Der Missionslauf deckt Hauptmenü, Training und die ersten Sekunden des Einsatzes ab. Funktionen aus Kampagnenmissionen (`c1m1d_*`, `c3m5_*`), Sound-Lautstärke oder Mehrspieler laufen dabei nicht; für sie belegt nur `check_hooks.py` die Adresse und der Nachbau die Bytes.
