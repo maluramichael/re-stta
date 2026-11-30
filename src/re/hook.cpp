@@ -60,12 +60,19 @@ int install_all(std::string_view disabled) {
             log("aus    0x%06x %s (STTA_RE_OFF)\n", h.addr, h.name);
             continue;
         }
-        if (!parse_hex(h.expect, want) || want.size() < 5) {
-            log("FEHLER 0x%06x %s: erwartete Bytes ungültig oder kürzer als 5\n", h.addr, h.name);
+        if (!parse_hex(h.expect, want) || want.empty()) {
+            log("FEHLER 0x%06x %s: erwartete Bytes ungültig\n", h.addr, h.name);
             continue;
         }
         if (std::memcmp(target, want.data(), want.size()) != 0) {
             log("FEHLER 0x%06x %s: Bytes am Original stimmen nicht, Original bleibt aktiv\n", h.addr, h.name);
+            continue;
+        }
+        if (want.size() < 5) {
+            // Fragment kürzer als ein JMP (die ganze Funktion; check_hooks.py prüft das gegen die Funktionsliste):
+            // nicht patchen. Die Aufrufer sind nachgebaut und rufen den Nachbau direkt.
+            log("geprüft 0x%06x %s (Fragment, %u Byte, nicht gepatcht)\n", h.addr, h.name,
+                static_cast<unsigned>(want.size()));
             continue;
         }
         DWORD old = 0;

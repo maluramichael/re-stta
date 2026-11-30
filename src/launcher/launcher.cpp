@@ -1,8 +1,8 @@
 // stta.exe: startet StarshipTroopers.exe aus demselben Ordner und lädt stta-re.dll hinein, bevor Spielcode läuft.
 //
 // Ablauf: Prozess angehalten starten, an den Einsprungpunkt der Exe einen JMP auf einen Stub im Zielprozess
-// schreiben, fortsetzen. Der Stub ruft LoadLibraryA("...stta-re.dll") (die DLL setzt in DllMain ihre Hooks),
-// stellt die 5 Originalbytes am Einsprungpunkt wieder her und springt dorthin. Zu diesem Zeitpunkt hat der
+// schreiben, fortsetzen. Der Stub stellt die 5 Originalbytes am Einsprungpunkt wieder her, ruft
+// LoadLibraryA("...stta-re.dll") (die DLL setzt in DllMain ihre Hooks, auch einen am Einsprungpunkt) und springt dorthin. Zu diesem Zeitpunkt hat der
 // Windows-Loader alle Importe der Exe aufgelöst (D3D.dll, fmod.dll, ...). Scheitert LoadLibrary, beendet der Stub
 // den Prozess mit Code 0xDEAD0001.
 //
@@ -89,6 +89,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int) {
 
     std::vector<uint8_t> code;
     code.push_back(0x60);                         // pushad
+    // Originalbytes zuerst zurück: so findet stta-re.dll in DllMain den echten Einsprungpunkt vor und darf ihn
+    // selbst per RE_HOOK ersetzen (CRT-Startcode, #3174).
+    code.push_back(0xBE); put32(code, saved_at);  // mov esi, saved
+    code.push_back(0xBF); put32(code, entry);     // mov edi, entry
+    code.push_back(0xB9); put32(code, 5);         // mov ecx, 5
+    code.insert(code.end(), {0xF3, 0xA4});        // rep movsb
     code.push_back(0x68); put32(code, path_at);   // push dll_path
     code.push_back(0xB8); put32(code, load_library);  // mov eax, LoadLibraryA
     code.insert(code.end(), {0xFF, 0xD0});        // call eax
@@ -97,10 +103,6 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int) {
     code.push_back(0x68); put32(code, 0xDEAD0001);    // push exitcode
     code.push_back(0xB8); put32(code, exit_process);  // mov eax, ExitProcess
     code.insert(code.end(), {0xFF, 0xD0});        // call eax
-    code.push_back(0xBE); put32(code, saved_at);  // mov esi, saved
-    code.push_back(0xBF); put32(code, entry);     // mov edi, entry
-    code.push_back(0xB9); put32(code, 5);         // mov ecx, 5
-    code.insert(code.end(), {0xF3, 0xA4});        // rep movsb
     code.push_back(0x61);                         // popad
     code.push_back(0x68); put32(code, entry);     // push entry
     code.push_back(0xC3);                         // ret

@@ -9,6 +9,7 @@ Aufruf: uv run --no-project python -I tools/check_hooks.py [--show 0xADR ...]
 from __future__ import annotations
 
 import argparse
+import csv
 import re
 import struct
 import sys
@@ -48,13 +49,16 @@ def main() -> int:
         for a in args.show:
             print(a, read(int(a, 16), 12).hex(" "))
         return 0
+    # Größe je Funktion laut Ghidra: weniger als 5 erwartete Bytes nur für Fragmente, die genau so lang sind
+    with open(REPO / "progress/nvidia-StarshipTroopers-functions.csv", encoding="utf-8") as f:
+        sizes = {int(r["adresse"], 16): int(r["bytes"]) for r in csv.DictReader(f)}
     bad = 0
     for src in sorted((REPO / "src" / "re" / "game").glob("*.cpp")):
         for addr, name, want in HOOK.findall(src.read_text(encoding="utf-8")):
             exp = bytes.fromhex(want.replace(" ", ""))
             got = read(int(addr, 16), len(exp))
-            if len(exp) < 5:
-                print(f"FEHLER {name} {addr}: weniger als 5 Bytes")
+            if len(exp) < 5 and sizes.get(int(addr, 16)) != len(exp):
+                print(f"FEHLER {name} {addr}: weniger als 5 Bytes (nur für ein Fragment erlaubt, das ganz angegeben ist)")
                 bad += 1
             elif got != exp:
                 print(f"FEHLER {name} {addr}: erwartet {exp.hex(' ')}, Exe hat {got.hex(' ')}")
