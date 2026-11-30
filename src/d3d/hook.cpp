@@ -345,6 +345,13 @@ HMODULE ensure_orig() {
 
 // stta-d3d-image.bin aus D3D_orig.dll erzeugen (Nvidia-Stand, SHA256-Prüfung), Rümpfe aller per D3D_HOOK ersetzten
 // Funktionen mit 0xCC gefüllt. Aufruf: stta.exe --make-image. Rückgabe: Zahl der gelöschten Byte, 0 bei Fehler
+// Testschalter STTA_WIPE_TEXT=exe|d3d|all (#3175): ganzen Codeabschnitt dieses Moduls im Image löschen.
+static bool wipe_text(const char* module) {
+    char v[16] = {};
+    GetEnvironmentVariableA("STTA_WIPE_TEXT", v, sizeof v);
+    return std::strcmp(v, "all") == 0 || std::strcmp(v, module) == 0;
+}
+
 // (Grund in stta-d3d.log).
 extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, const char* out) {
     using namespace d3d;
@@ -371,6 +378,13 @@ extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, con
         if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
         wiped += re::wipe_bodies(file.data(), file.size(), kGhidraBase + sec->VirtualAddress, sec->PointerToRawData,
                                  sec->SizeOfRawData, kBodies, [&](uint32_t e) { return hooked.count(e) != 0; });
+        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit, liest
+        // und führt kein Nachbau mehr Originalbytes aus .text aus.
+        if (wipe_text("d3d") && sec->PointerToRawData < file.size()) {
+            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData), static_cast<size_t>(file.size() - sec->PointerToRawData));
+            std::memset(file.data() + sec->PointerToRawData, 0xCC, len);
+            wiped = len;
+        }
     }
     FILE* f = nullptr;
     if (fopen_s(&f, out, "wb") != 0 || !f || std::fwrite(file.data(), 1, file.size(), f) != file.size()) {
