@@ -30,7 +30,7 @@ public:
     explicit ExeImage(const std::string& game_dir, const char* name = "StarshipTroopers.exe") {
         const restta::files::FileSystem fs(game_dir);
         auto bytes = fs.read_all(name);
-        if (!bytes || bytes->size() < 0x40) return;
+        if (!bytes || bytes->size() < 0x200) return;  // kleiner als ein PE-Kopf: keine Exe
         bytes_ = std::move(*bytes);
         const uint32_t pe = restta::load_le32(bytes_.data() + 0x3c);
         if (pe > bytes_.size() - 0xf8 || std::memcmp(bytes_.data() + pe, "PE\0\0", 4) != 0) return;
