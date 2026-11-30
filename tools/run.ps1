@@ -14,6 +14,7 @@ param(
     [switch] $Focus,                 # Spielfenster vorn halten statt Hintergrund-Modus (nimmt dem Benutzer den Fokus)
     [switch] $Mission,               # Testklicks bis in den ersten Trainingseinsatz (setzt STTA_RE_CLICK)
     [string] $Poison = '',           # STTA_RE_POISON: Rumpfliste (wie work/bodies.txt), Rümpfe ersetzter Funktionen mit 0xCC füllen
+    [switch] $Image,               # eigenes Image statt Original-Exe (STTA_IMAGE=1, braucht stta-image.bin: stta.exe --make-image)
     [switch] $Screen,              # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
@@ -52,6 +53,7 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 if (-not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 
 $env:STTA_RE_OFF = $Off
+$env:STTA_IMAGE = if ($Image) { '1' } else { '' }
 $env:STTA_RE_POISON = if ($Poison) { (Resolve-Path $Poison).Path } else { '' }
 # Klickfolge Hauptmenü > Training > Physical Fitness > Besprechung > Start > Laufbefehl (docs/eingabe.md): Einsatz ab etwa 60 s, Trooper läuft ab etwa 72 s
 if ($Mission) { $env:STTA_RE_CLICK = '380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' }
@@ -62,8 +64,10 @@ $start = Get-Date
 $exe = if ($Original) { "$Dir\StarshipTroopers.exe" } else { "$Dir\$Launcher" }
 # Spielprozess: nach dem Setup StarshipTroopers.orig (StarshipTroopers ist dann der Starter ohne Fenster)
 function Get-Game {
-    Get-Process StarshipTroopers.orig, StarshipTroopers -ErrorAction SilentlyContinue | Where-Object StartTime -ge $start.AddSeconds(-1) |
-        Sort-Object { $_.ProcessName -ne 'StarshipTroopers.orig' } | Select-Object -First 1
+    # Image-Betrieb (-Image): Spielprozess ist der Wirt, eine zweite stta.exe neben dem Starter
+    Get-Process StarshipTroopers.orig, StarshipTroopers, stta -ErrorAction SilentlyContinue |
+        Where-Object { $_.StartTime -ge $start.AddSeconds(-1) -and $_.Id -ne $launcher.Id } |
+        Sort-Object { [W]::Find($_.Id) -eq [IntPtr]::Zero }, { $_.ProcessName -ne 'StarshipTroopers.orig' } | Select-Object -First 1
 }
 # Hintergrund-Modus: anderen Prozessen den Fokuswechsel sperren (Windows hebt die Sperre bei Alt oder Klick selbst auf)
 if (-not $Focus) { [void][W]::LockSetForegroundWindow(1) }

@@ -7,6 +7,7 @@
 #include "../src/re/game/motion.h"
 #include "../src/re/game/tsc.h"
 #include "../src/d3d/reloc.h"
+#include "image.h"
 
 #include <cstdio>
 #include <cstring>
@@ -172,6 +173,24 @@ int main() {
         float v[3] = {1, 2, 3};
         re::motion::vec3_transform(m, v, v);
         CHECK(v[0] == 8 && v[1] == 21 && v[2] == 36);
+    }
+
+    // stta-image.bin (#3175): nur Rümpfe ersetzter Funktionen im Abschnitt löschen, Rest bleibt
+    {
+        uint8_t file[0x40];
+        std::memset(file, 0x11, sizeof file);
+        const re::Body bodies[] = {
+            {0x1000, 0x1000, 0x1003},  // ersetzt: Datei 0x10..0x13
+            {0x1008, 0x1008, 0x100b},  // nicht ersetzt
+            {0x1000, 0x1012, 0x1015},  // zweiter Bereich derselben Funktion: Datei 0x22..0x25
+            {0x1030, 0x1030, 0x1031},  // außerhalb des Abschnitts (0x1000 + 0x20)
+        };
+        size_t n = re::wipe_bodies(file, sizeof file, 0x1000, 0x10, 0x20, bodies,
+                                   [](uint32_t e) { return e == 0x1000 || e == 0x1030; });
+        CHECK(n == 8);
+        CHECK(file[0x0f] == 0x11 && file[0x10] == 0xcc && file[0x13] == 0xcc && file[0x14] == 0x11);
+        CHECK(file[0x18] == 0x11 && file[0x21] == 0x11 && file[0x22] == 0xcc && file[0x25] == 0xcc);
+        CHECK(file[0x26] == 0x11 && file[0x30] == 0x11 && file[0x31] == 0x11);
     }
 
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);

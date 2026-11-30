@@ -41,7 +41,9 @@ bool parse_hex(std::string_view text, std::vector<uint8_t>& out);
 // true, wenn name in der Komma-Liste steht oder die Liste "all" ist.
 bool listed(std::string_view list, std::string_view name);
 // Alle registrierten Hooks prüfen und setzen. disabled: Komma-Liste (Umgebungsvariable STTA_RE_OFF).
-int install_all(std::string_view disabled);
+// image: eigenes Image aus stta-image.bin, dort sind die Rümpfe gelöscht; der Bytevergleich entfällt (die
+// SHA256-Prüfung in re_make_image steht dafür).
+int install_all(std::string_view disabled, bool image = false);
 // Prüfmodus STTA_RE_POISON=<datei>: Rümpfe ersetzter Funktionen mit 0xCC füllen (Zeilen "eingang von bis", hex,
 // wie work/bodies.txt), außer dem JMP am Eingang. Läuft danach noch Originalcode, hält das Spiel dort an.
 int poison_bodies(const char* path);
@@ -67,6 +69,9 @@ inline F* orig(uint32_t addr) {
 // Datendatei-Modul einträgt. docs/architektur.md, Schritt 4.
 void* resource_module();
 void set_resource_module(void* module);
+
+// Im Hintergrund-Modus SetFocus und SetWindowPos in der Importtabelle der Exe bei base umbiegen (dllmain.cpp).
+void background_imports(uint8_t* base);
 
 // Testmodus STTA_RE_BACKGROUND=1 (tools/run.ps1 setzt ihn): Fenster ohne Aktivierung öffnen und das Spiel immer als
 // aktiv behandeln, damit Testläufe dem Benutzer nicht den Fokus nehmen und trotzdem weiterzeichnen.
