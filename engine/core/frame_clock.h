@@ -4,8 +4,11 @@
 //
 // Abgrenzung zu core/clock.h: FixedClock entscheidet, WANN ein Tick fällig ist (feste 30 Hz, Entscheidung in
 // docs/engine/architektur.md). FrameClock beschreibt, WIE LANG ein Tick für die Spiellogik dauert und liefert die
-// Größen, die das Original je Frame bereitstellt. Die Schleife füttert FrameClock mit der logischen Zeit
-// (n * Tickdauer), die FPS-Statistik mit der echten Zeit.
+// Größen, die das Original je Frame bereitstellt.
+//
+// Zwei Instanzen in der Schleife (app/loop.h): Die Spiel-Uhr bekommt in begin_tick die logische Zeit
+// (n * 1/30 s); ihre FrameTime nutzen Spiellogik und Zeitgeber, ihr scale ist damit fest 1,111. Die Mess-Uhr bekommt
+// je gezeichnetem Bild die echte Zeit (platform::now_seconds); nur ihre FpsStats zählen (Log, Debug-Anzeige).
 //
 // Reine Logik, ruft keine Uhr. Umsetzung: Paket w2-kern (frame_clock.cpp).
 #pragma once

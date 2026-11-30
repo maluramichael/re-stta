@@ -3,7 +3,7 @@
 // die Schleife selbst kennt keinen Spielcode.
 //
 // Ablauf je Tick (Original-Schritt in Klammern), nach jedem Schritt mit (F) kernel.flush() und Abbruch bei Ende:
-//   1 FrameClock.begin_tick                (1 frame_stats_update)
+//   1 FrameClock.begin_tick(logische Zeit) (1 frame_stats_update)
 //   2 MsTimers.update                      (2, 3 time_update, timers_ms_update)  (F)
 //   3 Phase::Input                         (4 input_poll)                         (F)
 //   4 FrameTimers.update                   (5 timers_update)                      (F)
@@ -43,8 +43,11 @@ public:
              FrameClock& clock);
     ~MainLoop();
 
-    // Mehrere Einhänger je Phase erlaubt, Aufruf in Reihenfolge des Einhängens.
-    void add_phase(Phase phase, PhaseFn fn);
+    // Mehrere Einhänger je Phase erlaubt, Aufruf in Reihenfolge des Einhängens. Rückgabe: Griff (> 0) zum Abmelden;
+    // Front-End- und Einsatz-Task melden ihre Einhänger beim Beenden ab (architektur.md Abschnitt 3).
+    uint32_t add_phase(Phase phase, PhaseFn fn);
+    // Abmelden ist auch aus einem laufenden Einhänger heraus erlaubt; wirkt spätestens ab dem nächsten Aufruf der Phase.
+    void remove_phase(uint32_t handle);
     // Plattform-Ereignisse gehen vor Schritt 1 an diesen Empfänger (die Eingabe sammelt sie für den nächsten Tick).
     void set_event_sink(std::function<void(const platform::Event&)> sink);
 
