@@ -28,6 +28,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace restta::platform {
 class Window;
@@ -144,8 +145,14 @@ public:
     // SPPD_RenderLineV: Punkte im Sichtraum.
     void draw_line_view(vec3 a, vec3 b, Argb colour_a, Argb colour_b);
 
-    // Welle 4 (renderer.md 4.3): draw_mesh (Modelle, R8) und submit_terrain_batch mit set_terrain_ambient
-    // (Terrain-Stapel, R10) kommen hier dazu.
+    // Terrain und Modelle (Vorbereitung Welle 5, architektur.md 10): Das Terrain zeichnet render::TerrainRenderer
+    // (render/terrain_renderer.h, eigener GL-Teil mit festen Netzen) mitten im Bild in die Tiefe dieses Renderers;
+    // danach ruft er restore_gl_state(). Kartenobjekte und Modelle gehen als Polygone über submit_polygon (CPU-Weg),
+    // erzeugt über die Zeichenschnittstelle render::SceneSink (render/scene_sink.h).
+    //
+    // Gemerkten GL-Zustand verwerfen und den Grundzustand des Bildes neu setzen (GlBackend::invalidate_state), ohne
+    // zu löschen und ohne Gesammeltes zu verwerfen. Pflicht nach jedem fremden GL-Zeichnen innerhalb eines Bildes.
+    void restore_gl_state();
 
     // ---------------------------------------------------------------- Abschicken
     void flush(bool include_hud);  // SPPD_Flush (true) bzw. SPPD_FlushNoHud (false): unsortierte Durchgänge
@@ -158,6 +165,10 @@ public:
     Argb read_pixel(int window_x, int window_y) const;
     // Farbe des logischen Pixels (x, y): Fensterpixel unter seiner Mitte.
     Argb read_logical_pixel(int x, int y) const;
+    // Die ganze logische Fläche am Stück (seit Vorbereitung Welle 5): RGB, logische Breite · Höhe · 3 Byte, Zeilen von
+    // oben, je logischem Pixel das Fensterpixel unter seiner Mitte wie read_logical_pixel, aber mit einem einzigen
+    // Lesen des Rückpuffers. Leer ohne Bild.
+    std::vector<uint8_t> read_logical_rgb() const;
 
 private:
     struct Impl;

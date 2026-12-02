@@ -493,8 +493,9 @@ void Engine::take_shot(uint64_t frame) {
     const double t0 = platform::now_seconds();
     const render::Display& d = renderer_.display();
     const int w = d.logical_width(), h = d.logical_height();
-    const std::vector<uint8_t> rgb =
-        capture_rgb(w, h, [this](int x, int y) { return renderer_.read_logical_pixel(x, y); });
+    // Fläche am Stück (Renderer::read_logical_rgb, seit Vorbereitung Welle 5); gleiche Pixelwahl wie
+    // read_logical_pixel, das capture_rgb Pixel für Pixel las (7 bis 10 s je Foto).
+    const std::vector<uint8_t> rgb = renderer_.read_logical_rgb();
     const std::string path = write_shot(platform::exe_dir(), frame, w, h, rgb);
     if (path.empty()) {
         log::error("Bildschirmfoto Bild %llu: nicht geschrieben", static_cast<unsigned long long>(frame));

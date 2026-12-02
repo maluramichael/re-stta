@@ -60,6 +60,15 @@ public:
     virtual void play_effect(int effect_id) { (void)effect_id; }  // Index in sounddef.txt (Effekttabelle 0x597c78)
     virtual void play_music(int track) { (void)track; }          // Index der Musiktabelle 0x59e218
     virtual void stop_music() {}
+    // Ladegruppen der Effekte (seit Vorbereitung Welle 5, additiv): Das Front End lädt beim Anlegen die Effekte der
+    // Gruppe 8 und gibt sie beim Beenden frei (0x4f4550 bzw. 0x4f4590 aus 0x52abf0; Maske belegt w5-oberflaeche).
+    virtual void load_effects(uint32_t mask) { (void)mask; }
+    virtual void free_effects(uint32_t mask) { (void)mask; }
+
+    // ---------------------------------------------------------------- Mauszeiger (seit Vorbereitung Welle 5, additiv)
+    // Tooltip am Mauszeiger (ui::MouseCursor::set_tooltip in der Engine, Tooltip nach 0,15 s); leerer Text löscht.
+    // Der Text kommt aus der Locale (Zeile 0xd8 + 1 + Kennung des Knopfs, Befund w4-frontend).
+    virtual void set_tooltip(std::string_view text) { (void)text; }
 
     // ---------------------------------------------------------------- Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

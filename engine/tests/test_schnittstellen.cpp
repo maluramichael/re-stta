@@ -22,18 +22,25 @@
 #include "game/units/unit_types.h"
 #include "game_data/unit_type_lookup.h"
 #include "mission/level_table.h"
+#include "mission/mission_task.h"
 #include "platform/display_mode.h"
 #include "platform/platform.h"
 #include "render/blend_state.h"
 #include "render/canvas_renderer.h"
 #include "render/display.h"
+#include "render/scene_sink.h"
 #include "render/scene_state.h"  // zusammen mit blend_state.h: kDefaultFogColour nur einmal definiert
+#include "render/terrain_batch.h"
+#include "render/terrain_renderer.h"
 #include "render/types.h"
 #include "ui/cursor.h"
 #include "ui/frontend/front_end.h"
 #include "ui/screen.h"
 #include "ui/text.h"
 #include "video/video_table.h"
+#include "world/camera.h"
+#include "world/terrain_mesh.h"
+#include "world/world.h"
 
 #include <cstdlib>
 
@@ -119,4 +126,49 @@ TEST("schnittstellen: Header von Welle 4") {
     CHECK(restta::mission::level_by_name(levels, "Endgame") == &levels[2]);
     CHECK(restta::mission::next_level(levels, levels[0]) == &levels[1]);
     CHECK(restta::mission::next_level(levels, levels[2]) == nullptr);
+}
+
+TEST("schnittstellen: Header von Welle 5") {
+    // Nur Header-Inhalte: die Umsetzungen kommen von den Paketen der Welle 5 (architektur.md 7, 14).
+    namespace r = restta::render;
+    CHECK_EQ(r::kTerrainTileCells, 8);
+    CHECK_EQ(r::kTerrainVerticesPerCell, 25);
+    CHECK_EQ(r::kTerrainTrianglesPerCell, 32);
+    CHECK_EQ(r::kDefaultTerrainAmbient, 0xffffffffu);
+    const r::TerrainBatch batch;
+    CHECK(batch.empty());
+    const r::TerrainVertex tv;
+    CHECK_EQ(tv.edge_fade, uint8_t{0});
+
+    // Der Aufzeichner der Zeichenschnittstelle ist ganz inline und merkt sich die Reihenfolge.
+    r::RecordingSceneSink sink;
+    r::SceneSink& s = sink;
+    r::ViewParams v;
+    v.far_z = 500.0f;
+    s.set_view(v);
+    const r::PolyVertex tri[3] = {};
+    CHECK(s.submit_polygon(r::PolyKind::World, tri, 7));
+    const uint32_t tiles[2] = {3, 4};
+    s.draw_terrain(tiles);
+    s.flush(false);
+    s.flush_alpha();
+    REQUIRE(sink.calls.size() == size_t{5});
+    CHECK(sink.calls[0] == r::RecordingSceneSink::Call::SetView);
+    CHECK(sink.calls[2] == r::RecordingSceneSink::Call::Terrain);
+    CHECK_EQ(s.view().far_z, 500.0f);
+    CHECK_EQ(sink.polygons[0].texture, 7u);
+    CHECK_EQ(sink.polygons[0].vertices.size(), size_t{3});
+    CHECK_EQ(sink.terrain[0].size(), size_t{2});
+    CHECK_EQ(sink.flushes, 1);
+    CHECK_EQ(sink.alpha_flushes, 1);
+
+    CHECK_EQ(restta::world::kMissionDepthLayer, 6);
+    CHECK_EQ(restta::world::kCameraGroundClearance, 2.0f);
+    const restta::world::CameraView cv;
+    CHECK_EQ(cv.width, 0);
+    CHECK_EQ(cv.frustum.plane_count(), 0);
+    const restta::world::WorldHit hit;
+    CHECK_EQ(hit.instance, -1);
+    CHECK_EQ(restta::world::kInstanceNoRayTest, 0x4u);
+    CHECK(restta::mission::MissionOutcome::Running != restta::mission::MissionOutcome::Won);
 }

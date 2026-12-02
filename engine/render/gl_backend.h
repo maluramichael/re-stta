@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace restta::render {
 
@@ -64,11 +65,21 @@ public:
 
     // Farbe eines Fensterpixels (y von oben) im Rückpuffer, vor dem swap. Für Testprogramme und Bildvergleich.
     Argb read_pixel(int window_x, int window_y) const;
+    // Ganzer Rückpuffer am Stück (seit Vorbereitung Welle 5, Wunsch aus Welle 4: --shot las Pixel einzeln, 7 bis
+    // 10 s je Foto): RGBA8, window_w * window_h * 4 Byte, Zeilen von oben. Leer ohne Bild.
+    std::vector<uint8_t> read_window_rgba() const;
+
+    // Gemerkten GL-Zustand verwerfen und den Grundzustand von begin_frame ohne Löschen neu setzen (seit Vorbereitung
+    // Welle 5): Shaderpaar, Briefkasten, Mischen, Tiefe, Weißtextur, keine Puffer gebunden. Aufrufen, nachdem ein
+    // anderer GL-Teil mitten im Bild gezeichnet hat (render::TerrainRenderer), sonst hält das Backend fremde Bindungen
+    // für die eigenen.
+    void invalidate_state();
 
     ViewportRect viewport() const { return viewport_; }
     unsigned white_texture() const { return white_; }
 
 private:
+    void apply_base_state();  // Briefkasten, Grundzustand, Shaderpaar (begin_frame ohne Löschen)
     void apply_texture_params();
     void draw_indexed(unsigned mode, size_t per_primitive, std::span<const ScreenVertex> vertices,
                       std::span<const uint16_t> indices);
@@ -80,6 +91,7 @@ private:
     GLint u_scale_ = -1, u_tex_ = -1, u_fog_ = -1;
 
     int window_w_ = 0, window_h_ = 0;
+    int logical_w_ = 0, logical_h_ = 0;
     ViewportRect viewport_;
 
     BlendState state_;

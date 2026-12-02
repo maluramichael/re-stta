@@ -107,7 +107,9 @@ CommandLine parse_command_line(std::span<const std::string_view> args);
 CommandLine parse_command_line(int argc, const char* const* argv);
 
 // Tastenname für --key ohne Groß-/Kleinschreibung: Esc/Escape, Enter/Return, Space, Tab, Backspace, Up, Down, Left,
-// Right, Home, End, PageUp, PageDown, Insert, Delete, F1 bis F12, A bis Z, 0 bis 9. nullopt bei unbekanntem Namen.
+// Right, Home, End, PageUp, PageDown, Insert, Delete, F1 bis F12, A bis Z, 0 bis 9; seit Vorbereitung Welle 5 auch
+// der Ziffernblock (Kp0 bis Kp9, KpPlus, KpMinus, KpMultiply, KpDivide, KpPeriod, KpEnter) und Shift, Ctrl, Alt (je
+// die linke Taste). nullopt bei unbekanntem Namen.
 std::optional<platform::Key> key_from_name(std::string_view name);
 
 // Ereignisse der Schalter --click und --key nach dem Zeichnen von Bild frame, in dieser Reihenfolge: erst das

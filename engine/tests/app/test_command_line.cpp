@@ -149,6 +149,12 @@ TEST("app: Tastennamen für --key") {
     CHECK(restta::app::key_from_name("z") == Key::Z);
     CHECK(restta::app::key_from_name("0") == Key::D0);
     CHECK(restta::app::key_from_name("PageDown") == Key::PageDown);
+    CHECK(restta::app::key_from_name("KpMinus") == Key::KpMinus);
+    CHECK(restta::app::key_from_name("kpplus") == Key::KpPlus);
+    CHECK(restta::app::key_from_name("Kp7") == Key::Kp7);
+    CHECK(restta::app::key_from_name("KpEnter") == Key::KpEnter);
+    CHECK(restta::app::key_from_name("Shift") == Key::LeftShift);
+    CHECK(!restta::app::key_from_name("Kp10").has_value());
     CHECK(!restta::app::key_from_name("").has_value());
     CHECK(!restta::app::key_from_name("F13").has_value());
 }

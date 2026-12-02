@@ -184,6 +184,13 @@ std::optional<platform::Key> key_from_name(std::string_view name) {
         {"V", Key::V}, {"W", Key::W}, {"X", Key::X}, {"Y", Key::Y}, {"Z", Key::Z},
         {"0", Key::D0}, {"1", Key::D1}, {"2", Key::D2}, {"3", Key::D3}, {"4", Key::D4},
         {"5", Key::D5}, {"6", Key::D6}, {"7", Key::D7}, {"8", Key::D8}, {"9", Key::D9},
+        // Ziffernblock (seit Vorbereitung Welle 5): Kamera im Einsatz ohne Einheiten (Zoomstufen über Kp-/Kp+,
+        // Voreinstellungen Kp1 bis Kp9, input/bindings.h).
+        {"Kp0", Key::Kp0}, {"Kp1", Key::Kp1}, {"Kp2", Key::Kp2}, {"Kp3", Key::Kp3}, {"Kp4", Key::Kp4},
+        {"Kp5", Key::Kp5}, {"Kp6", Key::Kp6}, {"Kp7", Key::Kp7}, {"Kp8", Key::Kp8}, {"Kp9", Key::Kp9},
+        {"KpPlus", Key::KpPlus}, {"KpMinus", Key::KpMinus}, {"KpMultiply", Key::KpMultiply},
+        {"KpDivide", Key::KpDivide}, {"KpPeriod", Key::KpPeriod}, {"KpEnter", Key::KpEnter},
+        {"Shift", Key::LeftShift}, {"Ctrl", Key::LeftCtrl}, {"Alt", Key::LeftAlt},
     };
     for (const Named& n : kNames)
         if (files::iequals(name, n.name)) return n.key;
