@@ -259,7 +259,7 @@ Text: Bytes bleiben cp1252 von der Datei bis zur Schrift (eine Glyphe je Byte, G
 
 ## 13. Entscheidungen
 
-Entscheidungen 1 bis 5: 30.11.2026, im Chat; sie gelten für alle Pakete ab Welle 3. Entscheidungen 6 bis 8: vom Orchestrator gesetzt (30.11.), noch nicht vom Auftraggeber bestätigt; sie gelten für Welle 4, bis der Auftraggeber anders entscheidet:
+Entscheidungen 1 bis 5: 30.11.2026, im Chat; sie gelten für alle Pakete ab Welle 3. Entscheidungen 6 bis 8: vom Orchestrator gesetzt (30.11.), vom Auftraggeber am 2.12.2026 bestätigt:
 
 | Nr | Entscheidung | eingearbeitet in |
 |---|---|---|
@@ -268,9 +268,9 @@ Entscheidungen 1 bis 5: 30.11.2026, im Chat; sie gelten für alle Pakete ab Well
 | 3 | Videos: eigener Indeo-5-Dekoder, aber erst in Meilenstein 7; bis dahin werden Videos übersprungen. | Abschnitte 2, 9, 10, 14; `w3-loop`, `w3-flow`, `w3-config` |
 | 4 | Einstellungen: `restta.ini` im Spielordner; vorhandene Registry-Werte des Originals werden beim ersten Start nur gelesen. | Abschnitte 2, 6; `w3-config`, `w3-loop` |
 | 5 | Originalfehler: Abstürze und fehlende Prüfungen beheben, Spielregeln und Dateiformate unverändert (Vorgabe, vom Auftraggeber nicht widersprochen). | Abschnitte 1, 9 |
-| 6 | Vom Orchestrator gesetzt, Bestätigung offen: Ist der Spielordner nicht beschreibbar, liegt `restta.ini` im Benutzerprofil (Windows `%APPDATA%/restta`, sonst `$XDG_CONFIG_HOME/restta` bzw. `~/.config/restta`, macOS `~/Library/Application Support/restta`). | Abschnitte 2, 6; `platform::user_config_dir()` (Vorbereitung Welle 4); Wahl des Orts in `config/settings` (`w4-zusammenbau`) |
-| 7 | Vom Orchestrator gesetzt, Bestätigung offen: Der Kopfkommentar von `restta.ini` ist englisch. | `config/settings.cpp` (`format_settings` schreibt ihn seit `w3-config` englisch und in ASCII) |
-| 8 | Vom Orchestrator gesetzt, Bestätigung offen: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante im Repo, damit Spielstände byte-gleich geschrieben werden. offene Frage offen. | `game_data/platoon_file.cpp` (`kCopyrightLine`) |
+| 6 | 2.12.: Ist der Spielordner nicht beschreibbar, liegt `restta.ini` im Benutzerprofil (Windows `%APPDATA%/restta`, sonst `$XDG_CONFIG_HOME/restta` bzw. `~/.config/restta`, macOS `~/Library/Application Support/restta`). | Abschnitte 2, 6; `platform::user_config_dir()` (Vorbereitung Welle 4); Wahl des Orts in `config/settings` (`w4-zusammenbau`) |
+| 7 | 2.12.: Der Kopfkommentar von `restta.ini` ist englisch. | `config/settings.cpp` (`format_settings` schreibt ihn seit `w3-config` englisch und in ASCII) |
+| 8 | 2.12.: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante im öffentlichen Repo, damit Spielstände byte-gleich geschrieben werden. | `game_data/platoon_file.cpp` (`kCopyrightLine`) |
 
 Ursprüngliche Fragestellung:
 
