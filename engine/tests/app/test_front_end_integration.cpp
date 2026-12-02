@@ -7,6 +7,7 @@
 #include "test.h"
 
 #include "app/front_end_host.h"
+#include "app/mission_host.h"
 #include "core/files.h"
 #include "core/tasks.h"
 #include "game/flow.h"
@@ -169,6 +170,12 @@ TEST("app: Welle 4 zusammen: Hauptmenü bis Trainingseinsatz mit echter Bildschi
     CHECK(s.host.selection()->training);
     REQUIRE(s.ended.size() == 1);
     CHECK_EQ(s.ended[0], game::kFrontEndStartMission);
+    // Welle 5: der MissionHost der Engine wählt den Einsatz aus dieser Wahl (Klasse 4 liest selected_level).
+    app::EngineMissionHost mission_host(s.host);
+    mission_host.links().levels = [] { return mission::level_table(); };
+    REQUIRE(mission_host.selected_level() != nullptr);
+    CHECK(mission_host.selected_level() == &mission::level_table()[0]);
+    CHECK(mission_host.training());
     CHECK(s.kernel.get(s.front) == nullptr);
     CHECK_EQ(s.host.input_count(), size_t{0});
     CHECK_EQ(s.host.draw_count(), size_t{0});
@@ -190,4 +197,33 @@ TEST("app: Welle 4 zusammen: Weiterspielen bis zur Einsatzbesprechung der Kampag
     CHECK_EQ(s.top_kind(), kCampaign);
     CHECK(!s.host.selection().has_value());
     CHECK(s.ended.empty());
+}
+
+TEST("app: FrontEndHost der Engine: Tooltip und Ladegruppen an die Einhänger (Welle 5)") {
+    // Ohne Spieldateien: die Einhänger der Engine (ui::MouseCursor::set_tooltip, audio::SoundSystem::load_effects,
+    // free_effects) als Aufzeichnung; ohne Einhänger keine Wirkung.
+    const files::FileSystem fs(test::temp_dir("app_front_end_links"));
+    const game_data::LocaleTable locale;
+    app::EngineFrontEndHost host(fs, locale);
+    ui::frontend::FrontEndHost& base = host;
+    base.set_tooltip("ohne Einhänger");
+    base.load_effects(8);
+    base.free_effects(8);
+
+    std::vector<std::string> tips;
+    std::vector<uint32_t> loaded, freed;
+    host.links().set_tooltip = [&](std::string_view t) { tips.emplace_back(t); };
+    host.links().load_effects = [&](uint32_t m) { loaded.push_back(m); };
+    host.links().free_effects = [&](uint32_t m) { freed.push_back(m); };
+    base.set_tooltip("Launch");
+    base.set_tooltip("");
+    base.load_effects(0x8);
+    base.free_effects(0x8);
+    REQUIRE(tips.size() == 2);
+    CHECK_EQ(tips[0], std::string("Launch"));
+    CHECK(tips[1].empty());
+    REQUIRE(loaded.size() == 1);
+    CHECK_EQ(loaded[0], uint32_t{0x8});
+    REQUIRE(freed.size() == 1);
+    CHECK_EQ(freed[0], uint32_t{0x8});
 }

@@ -5,7 +5,10 @@
 // mission::level_table(), Bildschirmverwaltung ui::ScreenManager, audio::SoundSystem, Zeichenfläche
 // render::CanvasRenderer), steckt die Integration als std::function in links() ein; dieses Paket baut ohne sie.
 // Ohne Einhänger: text() misst und zeichnet nichts, levels() und training_levels() sind leer, make_screens() liefert
-// nullptr mit Fehler im Log, Ton ist stumm, gezeichnet wird nichts.
+// nullptr mit Fehler im Log, Ton ist stumm, gezeichnet wird nichts, Tooltip und Ladegruppen haben keine Wirkung.
+// Seit Welle 5 (w5-zusammenbau) setzt die Engine Tooltip (ui::MouseCursor) und Ladegruppen (audio::SoundSystem) ein;
+// aufgerufen werden sie erst mit der Front-End-Nacharbeit in Welle 6. Die Wahl aus mission_selected liest
+// EngineMissionHost (app/mission_host.h) für den Einsatz.
 //
 // Eingabe und Zeichnen: Der Task meldet seine Empfänger mit add_input und add_draw an und mit remove ab (architektur.md
 // 3). Die Engine ruft je Tick deliver_input (alle Eingabe-Empfänger in Reihenfolge des Anmeldens) und je Bild
@@ -40,6 +43,11 @@ public:
         std::function<void()> settle_clock;  // Engine: MainLoop::settle_clock
         // Zeichenfläche je Bild (Integration: render::CanvasRenderer, begin_frame darin). nullptr: nichts zeichnen.
         std::function<ui::Canvas*()> canvas;
+        // Seit Welle 5 (w5-zusammenbau): Tooltip am Mauszeiger (Engine: ui::MouseCursor::set_tooltip) und
+        // Ladegruppen der Effekte (Engine: audio::SoundSystem::load_effects, free_effects).
+        std::function<void(std::string_view)> set_tooltip;
+        std::function<void(uint32_t)> load_effects;
+        std::function<void(uint32_t)> free_effects;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -72,8 +80,11 @@ public:
     void play_effect(int effect_id) override;
     void play_music(int track) override;
     void stop_music() override;
+    void load_effects(uint32_t mask) override;
+    void free_effects(uint32_t mask) override;
+    void set_tooltip(std::string_view text) override;
 
-    // Merkt sich die Wahl und schreibt eine Logzeile. Laden und Einsatz folgen in späteren Wellen.
+    // Merkt sich die Wahl und schreibt eine Logzeile; den Einsatz wählt danach EngineMissionHost::selected_level.
     void mission_selected(std::string_view level_name, bool training) override;
 
     // ---------------------------------------------------------------- für die Engine

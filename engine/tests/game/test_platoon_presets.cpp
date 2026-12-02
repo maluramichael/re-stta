@@ -1,0 +1,347 @@
+// Neuer Zug aus einer Vorlage (game/units/platoon_presets.h): Aufbau mit erfundenen Werten ohne Spieldateien,
+// byte-gleicher Rundlauf über game_data::write_platoon, parse_platoon und load_platoon, Abgleich mit
+// platoons/training.plt der Installation (RESTTA_DATA).
+#include "test.h"
+
+#include "core/files.h"
+#include "core/random.h"
+#include "exe_image.h"
+#include "game/units/platoon_presets.h"
+#include "game/units/type_catalog.h"
+#include "game_data/platoon_file.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <ctime>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace restta;
+using namespace restta::game::units;
+
+namespace {
+
+// Erfundene Tabellen: Grundtypen 122 und 123, die drei Waffen der Vorlagen, Beförderung mit festen Zuwächsen.
+struct FakeData {
+    AttrTable attr;
+    PromoteTable promote;
+    LoadoutCatalog catalog = loadout_catalog(type_table());
+    TypeCatalog types{type_table()};
+
+    FakeData() {
+        auto add = [&](TypeId id, uint32_t flags, float base) {
+            AttrRecord& r = attr.rows[static_cast<size_t>(id)];
+            r.id = id;
+            r.flags = flags;
+            r.stats.str = base;
+            r.stats.acc = base + 1;
+            r.stats.range = base + 2;
+            r.stats.hp = base + 3;
+            r.stats.spd = base + 4;
+            r.stats.psi = base + 5;
+            r.stats.arm = base + 6;
+            attr.present[static_cast<size_t>(id)] = true;
+        };
+        add(122, 0, 20);
+        add(123, 0, 19);
+        const TypeId weapons[] = {190, 167, 170};
+        for (TypeId w : weapons) add(w, kFlagPlayerItem | kFlagWeapon, 0);
+        for (int r = 1; r <= kPromoteRanks; ++r)
+            for (int c = 0; c < kPromoteColumns; ++c)
+                promote.rows[static_cast<size_t>(r)][static_cast<size_t>(c)] = static_cast<float>(r + c);
+    }
+};
+
+// Text "T<Adresse>" für jeden Eintrag.
+std::optional<std::string> fake_name(const PresetText& t) { return "T" + std::to_string(t.source); }
+
+std::tm fixed_time() {
+    std::tm t{};
+    t.tm_year = 2026 - 1900;
+    t.tm_mon = 10;  // November
+    t.tm_mday = 30;
+    t.tm_hour = 15;
+    t.tm_min = 55;
+    t.tm_sec = 49;
+    t.tm_wday = 1;  // Montag
+    return t;
+}
+
+int used(const PresetUnits& u) {
+    int n = 0;
+    for (const PresetUnit& e : u) n += e.used() ? 1 : 0;
+    return n;
+}
+
+// Schreiben, lesen, schreiben: dieselben Bytes, Lesen ohne Diagnose, Typnamen bekannt.
+void check_round_trip(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types, const std::string& what) {
+    Diagnostics d;
+    const std::vector<uint8_t> bytes = game_data::write_platoon(p, p.created, &d);
+    for (const auto& x : d) test::fail(__FILE__, __LINE__, what + " schreiben: " + x.code + " " + x.text);
+    Diagnostics r;
+    auto back = game_data::parse_platoon(bytes, &r);
+    if (!back.ok()) {
+        test::fail(__FILE__, __LINE__, what + ": " + back.error());
+        return;
+    }
+    for (const auto& x : r) test::fail(__FILE__, __LINE__, what + " lesen: " + x.code + " " + x.text);
+    Diagnostics c;
+    CHECK(game_data::check_platoon_types(*back, types, &c).ok());
+    for (const auto& x : c) test::fail(__FILE__, __LINE__, what + " Typen: " + x.code + " " + x.text);
+    const std::vector<uint8_t> again = game_data::write_platoon(*back, back->created);
+    if (again != bytes) test::fail(__FILE__, __LINE__, what + ": Bytes nach dem Rundlauf verschieden");
+
+    // Über die Dateischicht als training.plt und mit load_platoon zurück.
+    const std::string dir = test::temp_dir("platoon_presets");
+    files::FileSystem fs(dir);
+    CHECK(game_data::save_platoon(fs, game_data::kSlotTraining, p, p.created).ok());
+    auto loaded = game_data::load_platoon(fs, game_data::kSlotTraining);
+    REQUIRE(loaded.ok());
+    CHECK(game_data::write_platoon(*loaded, loaded->created) == bytes);
+}
+
+}  // namespace
+
+TEST("game: Vorlagenzug, Aufbau und Zufall wie 0x4af160") {
+    const FakeData f;
+    const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, fake_name};
+    for (int w = 0; w < kPresetCount; ++w) {
+        const PlatoonPreset& v = platoon_presets()[static_cast<size_t>(w)];
+        MsvcRand rng(1234);
+        Diagnostics d;
+        auto p = new_platoon_from_preset(w, ctx, rng, fixed_time(), &d);
+        REQUIRE(p.ok());
+        for (const auto& x : d) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
+
+        // zwei rand() je Soldat
+        MsvcRand expect(1234);
+        for (int i = 0; i < 2 * used(v.units); ++i) expect.next();
+        CHECK_EQ(rng.state(), expect.state());
+
+        CHECK_EQ(p->created, std::string("Mon Nov 30 15:55:49 2026\n"));
+        CHECK_EQ(p->save_name, std::string("NoName"));
+        CHECK_EQ(p->current_level, std::string(v.level));
+        CHECK_EQ(p->lieutenant, "T" + std::to_string(v.units[36].name.source));  // Johnny führt
+        CHECK_EQ(p->profile, 2);
+        CHECK_EQ(p->insignia, 9);
+        CHECK_EQ(p->platoon_name, "T" + std::to_string(kPresetPlatoonName.source));
+        CHECK_EQ(p->upgrade_points, 0);
+        CHECK(p->upgrades.empty());
+        for (int s = 0; s < kPresetSlots; ++s) {
+            const PresetUnit& e = v.units[static_cast<size_t>(s)];
+            const auto& u = p->units[static_cast<size_t>(s)];
+            CHECK_EQ(u.has_value(), e.used());
+            if (!u) continue;
+            CHECK_EQ(u->name, "T" + std::to_string(e.name.source));
+            CHECK_EQ(u->flags, 0u);
+            CHECK_EQ(u->ints_a[0], e.rank);
+            CHECK_EQ(u->ints_a[4], e.face);
+            CHECK_EQ(u->type_names[0], std::string(face_is_female(e.face) ? "ST_UNIT_TYPE_TERRAN_MI_0_FEM"
+                                                                         : "ST_UNIT_TYPE_TERRAN_MI_0"));
+            CHECK_EQ(u->type_names[1], std::string("NULL"));
+            CHECK_EQ(u->type_names[2], std::string("NULL"));
+        }
+        check_round_trip(*p, f.types, "Vorlage " + std::to_string(w));
+    }
+}
+
+TEST("game: Vorlagenzug ohne Namensquelle nimmt die Vorgaben") {
+    const FakeData f;
+    const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, {}};
+    MsvcRand rng(1);
+    Diagnostics d;
+    auto p = new_platoon_from_preset(0, ctx, rng, fixed_time(), &d);
+    REQUIRE(p.ok());
+    REQUIRE(p->units[36].has_value());
+    CHECK_EQ(p->units[36]->name, std::string("Name"));
+    CHECK_EQ(p->lieutenant, std::string("Name"));
+    CHECK_EQ(p->platoon_name, std::string("PlatName"));
+    CHECK_EQ(d.size(), 2u);
+    for (const auto& x : d) CHECK_EQ(x.code, std::string(kPresetDiagNoText));
+
+    // Locale-Quelle: Zeile 471 trägt Johnny, der Zugname hat keine Zeile.
+    game_data::LocaleTable locale;
+    locale.set_line(471, "Johnny");
+    const PresetContext lctx{f.attr, f.promote, f.catalog, f.types, locale_name_source(locale)};
+    Diagnostics d2;
+    auto q = new_platoon_from_preset(0, lctx, rng, fixed_time(), &d2);
+    REQUIRE(q.ok());
+    CHECK_EQ(q->lieutenant, std::string("Johnny"));
+    CHECK_EQ(q->platoon_name, std::string("PlatName"));
+    CHECK_EQ(d2.size(), 1u);
+}
+
+TEST("game: Vorlagenzug, unbekannte Vorlage ist ein Fehler") {
+    const FakeData f;
+    const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, fake_name};
+    MsvcRand rng(1);
+    CHECK(!new_platoon_from_preset(-1, ctx, rng, fixed_time()).ok());
+    CHECK(!new_platoon_from_preset(kPresetCount, ctx, rng, fixed_time()).ok());
+    CHECK_EQ(rng.state(), 1u);  // nichts gezogen
+}
+
+TEST("game: Führer des Vorlagenzugs wie best_slot_le6_4affd0") {
+    PlatoonSoldiers s;
+    CHECK_EQ(preset_leader_slot(s), -1);
+    auto put = [&](int slot, int rank) {
+        Soldier x;
+        x.rank = rank;
+        s[static_cast<size_t>(slot)] = x;
+    };
+    put(3, 2);
+    put(7, 3);
+    put(9, 7);   // über 6: nie gewählt, wenn nicht erster
+    put(12, 3);  // nicht höher als 3: bleibt bei 7
+    CHECK_EQ(preset_leader_slot(s), 7);
+    // ORIGINAL: der erste belegte Platz gilt auch mit Rang über 6, ein späterer muss ihn übertreffen.
+    PlatoonSoldiers t;
+    Soldier a;
+    a.rank = 8;
+    t[0] = a;
+    Soldier b;
+    b.rank = 6;
+    t[5] = b;
+    CHECK_EQ(preset_leader_slot(t), 0);
+}
+
+TEST("game: Kampagnenzug wie 0x4af050") {
+    const FakeData f;
+    const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, fake_name};
+    const PlatoonTemplate block{"Lt Block", "Zug Block", 5, 86};
+    MsvcRand rng(99);
+    Diagnostics d;
+    const game_data::PlatoonFile p = new_platoon_from_template(block, ctx, rng, fixed_time(), &d);
+    for (const auto& x : d) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
+    MsvcRand expect(99);
+    for (int i = 0; i < 2 * 19; ++i) expect.next();
+    CHECK_EQ(rng.state(), expect.state());
+    CHECK_EQ(p.current_level, std::string("c1m2"));
+    CHECK_EQ(p.lieutenant, std::string("Lt Block"));
+    CHECK_EQ(p.platoon_name, std::string("Zug Block"));
+    CHECK_EQ(p.insignia, 5);
+    CHECK_EQ(p.profile, 86);
+    REQUIRE(p.units[36].has_value());
+    CHECK_EQ(p.units[36]->name, std::string("Lt Block"));  // nicht der Platzhalter 0x593b2c
+    CHECK_EQ(p.units[36]->ints_a[4], 86);
+    CHECK_EQ(p.units[36]->ints_a[0], 4);
+    CHECK_EQ(p.units[36]->type_names[0], std::string("ST_UNIT_TYPE_TERRAN_MI_0_FEM"));  // Gesicht 86 weiblich
+    int n = 0;
+    for (const auto& u : p.units) n += u ? 1 : 0;
+    CHECK_EQ(n, 19);
+    check_round_trip(p, f.types, "Kampagnenzug");
+}
+
+TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Texte der Vorlagen)");
+    const files::FileSystem fs(dir);
+    auto attr = load_db_attr(fs);
+    auto promote = load_promote(fs);
+    REQUIRE(attr.ok());
+    REQUIRE(promote.ok());
+    const LoadoutCatalog catalog = loadout_catalog(type_table());
+    const TypeCatalog types(type_table());
+    const PresetContext ctx{*attr, *promote, catalog, types,
+                            [&exe](const PresetText& t) -> std::optional<std::string> {
+                                return exe.cstring(t.source, 64);
+                            }};
+    for (int w = 0; w < kPresetCount; ++w) {
+        MsvcRand rng(static_cast<uint32_t>(w) + 1);
+        Diagnostics d;
+        auto p = new_platoon_from_preset(w, ctx, rng, fixed_time(), &d);
+        REQUIRE(p.ok());
+        for (const auto& x : d) test::fail(__FILE__, __LINE__, "Vorlage " + std::to_string(w) + ": " + x.text);
+        CHECK_EQ(p->platoon_name, std::string("OCS Team"));  // kurzer Beleg
+        CHECK_EQ(p->lieutenant, std::string("Johnny"));
+        check_round_trip(*p, types, "Vorlage " + std::to_string(w));
+        // Zusatzwaffen (Vorlagen 1 und 3): Platz 0 jedes Soldaten 36..47 trägt den Typ der Tabelle.
+        if (platoon_presets()[static_cast<size_t>(w)].extra_weapons) {
+            for (const PresetWeapon& wp : preset_extra_weapons()) {
+                const auto& u = p->units[static_cast<size_t>(wp.slot)];
+                REQUIRE(u.has_value());
+                CHECK_EQ(u->type_names[3], std::string(types.name_of(wp.item)));
+            }
+        }
+    }
+    MsvcRand rng(7);
+    Diagnostics d;
+    const game_data::PlatoonFile c = new_platoon_from_template({"Johnny", "Apache", 0, 2}, ctx, rng, fixed_time(), &d);
+    for (const auto& x : d) test::fail(__FILE__, __LINE__, "Kampagnenzug: " + x.text);
+    check_round_trip(c, types, "Kampagnenzug");
+}
+
+TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Texte der Vorlagen)");
+    const files::FileSystem fs(dir);
+    auto bytes = fs.read_all(game_data::platoon_path(game_data::kSlotTraining));
+    if (!bytes) SKIP("platoons/training.plt fehlt");
+    auto file = game_data::parse_platoon(*bytes);
+    REQUIRE(file.ok());
+    int preset = -1;
+    for (int w = 0; w < kPresetCount; ++w)
+        if (files::iequals(file->current_level, platoon_presets()[static_cast<size_t>(w)].level)) preset = w;
+    if (preset < 0) SKIP("training.plt gehört zu keiner Vorlage (CurrentLevel " + file->current_level + ")");
+
+    auto attr = load_db_attr(fs);
+    auto promote = load_promote(fs);
+    REQUIRE(attr.ok());
+    REQUIRE(promote.ok());
+    const LoadoutCatalog catalog = loadout_catalog(type_table());
+    const TypeCatalog types(type_table());
+    const PresetContext ctx{*attr, *promote, catalog, types,
+                            [&exe](const PresetText& t) -> std::optional<std::string> {
+                                return exe.cstring(t.source, 64);
+                            }};
+    MsvcRand rng(1);
+    Diagnostics d;
+    auto gen = new_platoon_from_preset(preset, ctx, rng, fixed_time(), &d);
+    REQUIRE(gen.ok());
+    CHECK(d.empty());
+    Diagnostics c;
+    CHECK(game_data::check_platoon_types(*gen, types, &c).ok());
+    CHECK(c.empty());
+
+    // Zufällig sind nur die sieben Werte je Soldat: Grundwerte mal (105 - rand() % 10) * 0.01, dann die Ränge. Der Wert
+    // der Datei muss einer der zehn möglichen sein; dann gilt er für den Vergleich.
+    int matched = 0;
+    for (int s = 0; s < kPresetSlots; ++s) {
+        auto& g = gen->units[static_cast<size_t>(s)];
+        const auto& f = file->units[static_cast<size_t>(s)];
+        REQUIRE(g.has_value() == f.has_value());
+        if (!g) continue;
+        const Soldier so = soldier_from_saved(*g, s, types);
+        int hit = -1;
+        bool gen_ok = false;
+        for (int k = 0; k < 10; ++k) {
+            Soldier x;
+            x.base = so.base;
+            x.rank = so.rank;
+            copy_scaled_stats(x, *attr, (105.0f - static_cast<float>(k)) * 0.01f);
+            reset_level(x, *promote);
+            if (x.stats == f->values) hit = k;
+            if (x.stats == g->values) gen_ok = true;
+        }
+        CHECK(gen_ok);
+        if (hit < 0) {
+            test::fail(__FILE__, __LINE__, "Unit" + std::to_string(s) + ": Werte der Datei passen zu keinem Faktor");
+            continue;
+        }
+        g->values = f->values;
+        ++matched;
+    }
+    CHECK(matched > 0);
+    // Zeit: nur die Kopfzeile l2.
+    gen->created = file->created;
+    CHECK(*gen == *file);
+    const std::vector<uint8_t> again = game_data::write_platoon(*gen, gen->created);
+    CHECK_EQ(again.size(), bytes->size());
+    CHECK(again == *bytes);
+    std::printf("    Vorlage %d (%s), %d Soldaten bis auf die Werte gleich\n", preset, file->current_level.c_str(),
+                matched);
+}

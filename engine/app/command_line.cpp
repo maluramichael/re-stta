@@ -78,9 +78,11 @@ void parse_click(CommandLine& cl, std::string_view name, std::string_view value)
 void parse_key(CommandLine& cl, std::string_view name, std::string_view value) {
     const std::vector<std::string_view> f = text::split(value, ',');
     ScriptedKey k;
-    if (f.size() != 2 || !field_int(f[1], 1, k.frame)) return bad_value(cl, name, value, "NAME,BILD");
+    if ((f.size() != 2 && f.size() != 3) || !field_int(f[1], 1, k.frame) ||
+        (f.size() == 3 && !field_int(f[2], 1, k.hold)))
+        return bad_value(cl, name, value, "NAME,BILD[,BILDER]");
     const auto key = key_from_name(text::trim(f[0]));
-    if (!key) return bad_value(cl, name, value, "bekannter Tastenname,BILD");
+    if (!key) return bad_value(cl, name, value, "bekannter Tastenname,BILD[,BILDER]");
     k.key = *key;
     cl.keys.push_back(k);
 }
@@ -223,7 +225,7 @@ std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t fra
         out.push_back(up);
     }
     for (const ScriptedKey& k : cl.keys) {
-        if (static_cast<uint64_t>(k.frame) + 1 != frame) continue;
+        if (static_cast<uint64_t>(k.frame) + static_cast<uint64_t>(k.hold) != frame) continue;
         Event up;
         up.type = EventType::KeyUp;
         up.key = k.key;
@@ -257,7 +259,7 @@ bool wants_shot(const CommandLine& cl, uint64_t frame) {
 int last_scripted_frame(const CommandLine& cl) {
     int last = 0;
     for (const ScriptedClick& c : cl.clicks) last = std::max(last, c.frame + 1);
-    for (const ScriptedKey& k : cl.keys) last = std::max(last, k.frame + 1);
+    for (const ScriptedKey& k : cl.keys) last = std::max(last, k.frame + k.hold);
     for (const int s : cl.shots) last = std::max(last, s);
     return last;
 }

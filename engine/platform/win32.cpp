@@ -531,6 +531,36 @@ void Window::size(int& width, int& height) const {
     height = impl_->height;
 }
 
+// main_window_center 0x403a20: GetWindowRect(GetDesktopWindow()) und des Fensters, SetWindowPos(desk.right / 2 -
+// Breite / 2, desk.bottom / 2 - Höhe / 2) mit 0x305 (SWP_NOSIZE | SWP_NOZORDER | SWP_NOCOPYBITS |
+// SWP_NOOWNERZORDER).
+// ABWEICHUNG: Mitte des Arbeitsbereichs (rcWork, ohne Taskleiste) des Bildschirms, auf dem das Fenster liegt, statt
+// der Mitte des Hauptbildschirms; sonst ragt das Fenster bei kleinen Bildschirmen unter die Taskleiste und landet
+// bei mehreren Bildschirmen immer auf dem ersten. Dazu SWP_NOACTIVATE: Zentrieren holt nie den Fokus (Testläufe mit
+// --background). Nur XP-Funktionen (MonitorFromWindow, GetMonitorInfoA, SetWindowPos).
+bool Window::center() {
+    Impl& w = *impl_;
+    if (!w.hwnd || w.fullscreen) return false;
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
+        log::warn("Fenster zentrieren: GetMonitorInfoA Fehler %lu", GetLastError());
+        return false;
+    }
+    RECT win = {};
+    GetWindowRect(w.hwnd, &win);
+    const RECT& area = mi.rcWork;
+    const int x = area.left + ((area.right - area.left) - (win.right - win.left)) / 2;
+    const int y = area.top + ((area.bottom - area.top) - (win.bottom - win.top)) / 2;
+    if (!SetWindowPos(w.hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)) {
+        log::warn("Fenster zentrieren: SetWindowPos Fehler %lu", GetLastError());
+        return false;
+    }
+    log::info("Fenster zentriert: %d,%d (%ldx%ld) im Arbeitsbereich %ld,%ld bis %ld,%ld", x, y, win.right - win.left,
+              win.bottom - win.top, area.left, area.top, area.right, area.bottom);
+    return true;
+}
+
 GlInfo Window::gl_info() const { return {gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION)}; }
 
 // Hidden und Captured verstecken den Zeiger über WM_SETCURSOR, Captured beschränkt ihn zusätzlich per ClipCursor

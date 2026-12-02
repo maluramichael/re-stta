@@ -94,6 +94,18 @@ void EngineFrontEndHost::stop_music() {
     if (links_.stop_music) links_.stop_music();
 }
 
+void EngineFrontEndHost::load_effects(uint32_t mask) {
+    if (links_.load_effects) links_.load_effects(mask);
+}
+
+void EngineFrontEndHost::free_effects(uint32_t mask) {
+    if (links_.free_effects) links_.free_effects(mask);
+}
+
+void EngineFrontEndHost::set_tooltip(std::string_view text) {
+    if (links_.set_tooltip) links_.set_tooltip(text);
+}
+
 void EngineFrontEndHost::mission_selected(std::string_view level_name, bool training) {
     selection_ = Selection{std::string(level_name), training};
     log::info("Front End: Einsatz gewählt: %.*s%s", static_cast<int>(level_name.size()), level_name.data(),

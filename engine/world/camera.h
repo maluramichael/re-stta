@@ -58,6 +58,19 @@ struct CameraView {
 // in der Mitte der Fläche.
 CameraView make_camera_view(const input::CameraPose& pose, int width, int height);
 
+// Werte des Einsatzes aus der Leveltabelle 0x596478 (Ergänzung w5-kamera). fn_4edb00 kopiert den Eintrag nach
+// 0x5b7f28 und übergibt +0x58 (0x5b7f80) als ferne Ebene an view_create_535680; Eintrag 6 der Tabelle 0x560990 liefert
+// nur nah, Tiefe und Priorität. view_driver_call_74_534d80 setzt je Bild fern = sqrt(Augpunkt z² + Sichtweite²) und die
+// Nebelfarbe aus Level +0x24 (über 0x5b7f4c und field58_exchange_5365d0, umgerechnet wie mission_fog_colour).
+// make_camera_view mit drei Argumenten nimmt die Vorgaben dieser Struktur.
+struct MissionViewSettings {
+    float view_distance = 500.0f;  // Level +0x58 (C1M1A 1200, häufigster Wert 500 bei 12 von 25); Vorgabe = Eintrag 6 fern
+    render::Argb fog_colour = render::kDefaultFogColour;  // Feld 22 des Blocks; mission_fog_colour(Level +0x24)
+};
+CameraView make_camera_view(const input::CameraPose& pose, int width, int height, const MissionViewSettings& settings);
+// Nebelfarbe aus der Levelfarbe wie view_driver_call_74_534d80: je Kanal trunc(sqrt(c / 255) · 255), Alpha 0.
+render::Argb mission_fog_colour(render::Argb level_colour);
+
 // Bodenhöhe mit Kartenobjekten (Brücken, ground_height_max_5061e0) an (x, y); leer außerhalb der Karte.
 using GroundHeightFn = std::function<std::optional<float>(float x, float y)>;
 

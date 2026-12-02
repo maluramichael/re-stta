@@ -7,8 +7,10 @@
 #include "core/log.h"
 #include "core/tone.h"
 #include "game/fade.h"
+#include "input/input_task.h"
 #include "input/keyboard_layout.h"
 #include "mission/level_table.h"
+#include "mission/mission_task.h"
 #include "ui/cursor_table.h"
 #include "ui/frontend/front_end.h"
 #include "ui/screen_manager.h"
@@ -71,6 +73,7 @@ Engine::Engine(const CommandLine& command_line)
       has_game_data_(looks_like_game_dir(game_dir_)),
       files_(game_dir_),
       textures_(files_, &gl_textures_),
+      loading_(files_, [this](std::string_view path) { return textures_.get_id(path); }),
       loop_(window_, kernel_, frame_timers_, ms_timers_, game_clock_),
       front_end_(files_, locale_),
       startup_(profiler_) {
@@ -82,6 +85,8 @@ Engine::Engine(const CommandLine& command_line)
     fl.request_quit = [this] { loop_.request_quit(); };
     fl.set_world_paused = [this](bool paused) { loop_.set_world_paused(paused); };
     fl.settle_clock = [this] { loop_.settle_clock(); };
+    // main_window_center 0x403a20 (game_init 0x401e70, Wurzel bei jedem Wechsel der Anzeige); Lage im Log.
+    fl.center_window = [this] { window_.center(); };
     // Ton-Gerät: Wurzel Art 1 öffnet den Ton (sound_init_4f3ab0 vor "ROOT: Platman Init"), Art 2 schließt ihn
     // (0x55c290). Die Integration hängt audio::SoundSystem davor bzw. dahinter.
     fl.init_sound = [this] { open_audio(); };
@@ -97,11 +102,17 @@ Engine::Engine(const CommandLine& command_line)
     // ---------------------------------------------------------------- Hauptschleife
     loop_.set_event_sink([this](const platform::Event& e) { on_event(e); });
     loop_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });
-    // Zeichenebenen in dieser Reihenfolge (architektur.md 3; renderer.md 3.2).
-    loop_.add_draw([this](const DrawTime&) {
+    // Zeichenebenen in dieser Reihenfolge (architektur.md 3; renderer.md 3.2; app/mission_host.h DrawLayers).
+    DrawLayers layers;
+    layers.begin_frame = [this](const DrawTime&) {
         if (renderer_.ready()) renderer_.begin_frame();
-    });
-    loop_.add_draw([this](const DrawTime&) {
+    };
+    layers.world = [this](const DrawTime& t) {
+        // Welt des Einsatzes (Kartenobjekte, Terrain über render::SceneSink, später Modelle); die Szene schickt ihre
+        // Durchgänge selbst ab (flush, flush_alpha), bevor die Oberfläche kommt.
+        if (renderer_.ready()) mission_host_.draw_world(t);
+    };
+    layers.surface = [this](const DrawTime&) {
         // Oberfläche und HUD; danach wie am Ende eines Ansichtsknotens (view_draw 0x5363c0) alles abschicken, damit
         // die Blende darüber liegt (der HUD-Durchgang sortiert nach Textur, nicht nach Einreichung).
         if (!renderer_.ready()) return;
@@ -110,23 +121,25 @@ Engine::Engine(const CommandLine& command_line)
             renderer_.flush_alpha();
             renderer_.flush_hud();
         }
-    });
-    loop_.add_draw([this](const DrawTime&) { draw_fade(); });
-    loop_.add_draw([this](const DrawTime&) { draw_cursor(); });
-    loop_.add_draw([this](const DrawTime&) {
+    };
+    layers.loading = [this](const DrawTime& t) { draw_loading_screen(t); };
+    layers.fade = [this](const DrawTime&) { draw_fade(); };
+    layers.cursor = [this](const DrawTime&) { draw_cursor(); };
+    layers.end_frame = [this](const DrawTime&) {
         if (renderer_.ready()) renderer_.end_frame();
-    });
-    loop_.add_draw([this](const DrawTime& t) {
+    };
+    layers.shot = [this](const DrawTime& t) {
         if (wants_shot(command_line_, t.frame)) take_shot(t.frame);
-    });
-    loop_.add_draw([this](const DrawTime& t) {
+    };
+    layers.scripted = [this](const DrawTime& t) {
         // Testschalter --click und --key: Ereignisse nach diesem Bild, die Eingabe sieht sie im nächsten Tick.
         if (command_line_.clicks.empty() && command_line_.keys.empty()) return;
         for (const platform::Event& e : scripted_events(command_line_, t.frame, renderer_.display())) {
             log_event("Testschalter: ", e);
             on_event(e);
         }
-    });
+    };
+    add_draw_layers([this](DrawFn fn) { return loop_.add_draw(std::move(fn)); }, layers);
 
     // ---------------------------------------------------------------- Startschritte
     startup_.set(StartStep::Settings, [this] { return load_settings(); });
@@ -203,6 +216,55 @@ void Engine::link_services() {
         if (!renderer_.ready()) return nullptr;
         canvas_.begin_frame();
         return &canvas_;
+    };
+    // Welle 5: Tooltip am Mauszeiger und Ladegruppen der Effekte (0x4f4550, 0x4f4590 aus 0x52abf0). Die feste
+    // Ladegruppe 8 in open_audio bleibt, bis ui/frontend load_effects und free_effects selbst ruft (Welle 6).
+    fe.set_tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
+    fe.load_effects = [this](uint32_t mask) {
+        if (!sound_live_) return;
+        const int n = sound_.load_effects(mask);
+        log::info("Tonsystem: %d Effekte der Ladegruppe 0x%x geladen", n, mask);
+    };
+    fe.free_effects = [this](uint32_t mask) {
+        if (sound_live_) sound_.free_effects(mask);
+    };
+
+    // ---------------------------------------------------------------- MissionHost (Klasse 4)
+    EngineMissionHost::Links& ml = mission_host_.links();
+    ml.levels = [] { return mission::level_table(); };
+    ml.loading_frame = [this] { return loop_.loading_frame(); };
+    ml.settle_clock = [this] { loop_.settle_clock(); };
+    ml.set_world_paused = [this](bool paused) { loop_.set_world_paused(paused); };
+    ml.add_phase = [this](Phase phase, PhaseFn fn) { return loop_.add_phase(phase, std::move(fn)); };
+    ml.remove_phase = [this](uint32_t handle) { loop_.remove_phase(handle); };
+    ml.set_input_receiver = [this](InputReceiver receiver) {
+        log::info("Eingabe-Phase: %s", receiver ? "Einsatz" : "Front End");
+        set_input_receiver(std::move(receiver));
+    };
+    ml.transition = [this] { return flow_ ? flow_->transition() : TaskId{}; };
+    ml.log = [](std::string_view line) { log::info("%.*s", static_cast<int>(line.size()), line.data()); };
+    ml.checkpoint = [this](std::string_view name) {
+        profiler_.checkpoint("%.*s", static_cast<int>(name.size()), name.data());
+    };
+    // Integration Welle 5 (architektur.md 14, Verbindungen 1 und 2): Einsatz-Task Klasse 4, Eingabe-Task Klasse 2 und
+    // die Szene des Einsatzes (Welt, Terrain, Kamera, Eingabe).
+    add_class_registrar([this](TaskKernel& k) { mission::register_mission_class(k, mission_host_); });
+    // Klasse 2: Zeigerbild und Tooltip gehen an den Mauszeiger. Die Bilder lädt load_surface bei "ROOT: Load Fonts"
+    // (darum kein reload_graphics); die Eingabe-Phase läuft weiter über set_input_receiver, nicht über
+    // InputTask::deliver (offen, docs/engine.md Welle 5).
+    add_class_registrar([this](TaskKernel& k) {
+        input::InputTaskHooks hooks;
+        hooks.cursor_shape = [this](int shape) { cursor_.set_shape(shape); };
+        hooks.tooltip = [this](std::string_view text) { cursor_.set_tooltip(text); };
+        input::register_input_task_class(k, std::move(hooks));
+    });
+    ml.make_scene = [this](const mission::LevelEntry& level) -> std::unique_ptr<mission::MissionScene> {
+        MissionSceneServices s;
+        s.files = &files_;
+        s.renderer = &renderer_;
+        s.terrain = terrain_.get();
+        s.textures = [this](std::string_view path) { return textures_.get_id(path); };
+        return std::make_unique<EngineMissionScene>(s, level, &active_scene_);
     };
 
     FlowLinks& fl = flow_host_.links();
@@ -344,12 +406,11 @@ bool Engine::open_window() {
     // Anzeige für die Wurzel (Front End bzw. Benutzerauflösung über SPPD_Modify), erst mit laufendem Renderer.
     flow_host_.links().display = &renderer_.display();
     // Texturen des Spiels über das Register (texture_slot_load_10010f40 erst beim Zeichnen).
-    renderer_.set_texture_resolver([this](render::TextureId id) -> render::GlTextureRef {
-        if (!textures_.ensure_loaded(id)) return {};
-        return render::GlTextureRef{render::GlTextureBackend::gl_name(textures_.backend_handle(id)),
-                                    textures_.has_mipmaps(id)};
-    });
+    renderer_.set_texture_resolver(texture_resolver());
     renderer_.set_texture_alpha_query([this](render::TextureId id) { return textures_.is_alpha(id); });
+    // Terrain des Einsatzes: eigener GL-Teil neben dem Renderer, gleicher Texturrückruf (architektur.md 10).
+    terrain_ = std::make_unique<render::TerrainRenderer>(renderer_);
+    terrain_->set_texture_resolver(texture_resolver());
     if (own_cursor_) set_own_cursor(true);
     return true;
 }
@@ -428,7 +489,11 @@ void Engine::close_graphics() {
     // Solange der GL-Kontext lebt: erst die Texturen des Registers (Kennungen bleiben, unload_all), dann alles, was
     // das Backend noch hält, dann der Renderer, zuletzt das Fenster. Danach zeichnet niemand mehr; darum braucht
     // es hier kein GlBackend::invalidate_texture (der Renderer bietet es nur für eigene Hilfstexturen an).
+    loading_.clear();
     if (renderer_.ready()) {
+        // Puffer und Shader des Terrains, solange der GL-Kontext lebt (der Einsatz gibt sie beim Beenden der Wurzel
+        // schon frei; hier für den Fall, dass er noch lebt).
+        if (terrain_) terrain_->release();
         textures_.unload_all();
         gl_textures_.shutdown();
         renderer_.shutdown();
@@ -462,8 +527,34 @@ void Engine::on_input(const FrameTime& t) {
         log::debug("Eingabe Tick %u: Maus gedrückt 0x%x losgelassen 0x%x gehalten 0x%x, %zu Tasten, Spielcursor %d,%d",
                    t.tick, static_cast<unsigned>(m.pressed), static_cast<unsigned>(m.released),
                    static_cast<unsigned>(m.buttons), in.presses().size(), m.x, m.y);
-    if (input_receiver_) input_receiver_(in, static_cast<float>(t.seconds));
-    else front_end_.deliver_input(in, static_cast<float>(t.seconds));
+    if (input_receiver_) {
+        // Kopie: der Einsatz darf im Rückruf seinen letzten Eingabe-Griff abmelden, das setzt input_receiver_ neu.
+        const InputReceiver receiver = input_receiver_;
+        receiver(in, t);
+    } else {
+        front_end_.deliver_input(in, static_cast<float>(t.seconds));
+    }
+}
+
+void Engine::draw_loading_screen(const DrawTime& t) {
+    // Ladebildschirm 0x3b (Zeichenrückruf ui_draw_progress_panel_52c760), solange der Übergang der Wurzel lebt: nach
+    // der Oberfläche, vor der Blende der Wurzel, die ihn ein- und ausblendet. Läuft auch in MainLoop::loading_frame
+    // (frame_step_402410), dort mit dem Fortschritt aus TransitionFlagA/B.
+    if (!renderer_.ready()) return;
+    const TaskId id = flow_ ? flow_->transition() : TaskId{};
+    const game::TransitionState* s = flow_ ? game::transition_state(kernel_, id) : nullptr;
+    const bool was = loading_.active();
+    const bool now = loading_.update(s, id, fonts_.loaded() ? &fonts_ : nullptr);
+    if (now != was) {
+        log::info("Ladebildschirm %s (Bild %llu)", now ? "an" : "aus", static_cast<unsigned long long>(t.frame));
+    }
+    if (!now) return;
+    const render::Display& d = renderer_.display();
+    canvas_.begin_frame();
+    loading_.draw(canvas_, d.logical_width(), d.logical_height());
+    renderer_.flush(false);
+    renderer_.flush_alpha();
+    renderer_.flush_hud();
 }
 
 void Engine::draw_fade() {
@@ -503,6 +594,27 @@ void Engine::take_shot(uint64_t frame) {
     }
     log::info("Bildschirmfoto Bild %llu: %s (%dx%d, %.2f s)", static_cast<unsigned long long>(frame), path.c_str(),
               w, h, platform::now_seconds() - t0);
+    // Im Einsatz: Zählungen des Bildes (architektur.md 14 Verbindungen 4).
+    if (const EngineMissionScene* s = active_scene_; s && s->started()) {
+        const MissionSceneStats& st = s->stats();
+        const render::FrameStats& rs = renderer_.stats();
+        log::info("Einsatz %s, Bild %llu (Tick %llu): Terrain %u sichtbare Kacheln, %u gezeichnet, %u Aufrufe, %u "
+                  "Dreiecke; Kartenobjekte %u gezeichnet, %u verworfen, %u Polygone, Himmel %s; Renderer im Bild %u "
+                  "Polygone, %u ganz weggeschnitten; Kamera Ziel (%.1f, %.1f, %.1f) Abstand %.1f",
+                  s->map_name().c_str(), static_cast<unsigned long long>(frame),
+                  static_cast<unsigned long long>(st.frame_tick), st.visible_tiles, st.terrain.tiles, st.terrain.draws,
+                  st.terrain.triangles, st.world.instances_drawn, st.world.instances_culled, st.world.polygons,
+                  st.world.sky ? "ja" : "nein", rs.polygons, rs.culled, st.pose.target.x, st.pose.target.y,
+                  st.pose.target.z, st.pose.distance);
+    }
+}
+
+render::TextureResolver Engine::texture_resolver() {
+    return [this](render::TextureId id) -> render::GlTextureRef {
+        if (!textures_.ensure_loaded(id)) return {};
+        return render::GlTextureRef{render::GlTextureBackend::gl_name(textures_.backend_handle(id)),
+                                    textures_.has_mipmaps(id)};
+    };
 }
 
 }  // namespace restta::app

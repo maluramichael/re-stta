@@ -91,6 +91,11 @@ public:
     // Mitte der Hüllkugeln aller Instanzen außer dem Himmel (Startpose der Kamera, Entscheidung 13.9); Mitte der
     // Karte, wenn es keine gibt.
     vec3 objects_centre() const;
+    // Mitte der Hüllkugel der Instanz (ohne Himmel) mit Radius höchstens max_radius, die xy in der Ebene am nächsten
+    // liegt; bei gleichem Abstand die erste in Dateireihenfolge. Leer ohne solche Instanz. Ergänzung der Integration
+    // Welle 5 für die Startpose der Kamera (Entscheidung 13.9 in der Fassung der Integration): über objects_centre
+    // allein liegt in c1m1a nur freier Hallenboden im Bild.
+    std::optional<vec3> nearest_object(vec2 xy, float max_radius) const;
 
     // ---------------------------------------------------------------- Zeichnen
     // Kartenobjekte (Instanzbaum gegen view.frustum, Instanzen mit kInstanceHidden übergangen, Detailstufe nach
