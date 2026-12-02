@@ -445,4 +445,38 @@ Argb Renderer::read_logical_pixel(int x, int y) const {
     return read_pixel(static_cast<int>(std::floor(c.x)), static_cast<int>(std::floor(c.y)));
 }
 
+std::vector<uint8_t> Renderer::read_logical_rgb() const {
+    const Impl& m = *impl_;
+    std::vector<uint8_t> out;
+    if (!m.ready) return out;
+    int ww = 0, wh = 0;
+    m.window->size(ww, wh);
+    const std::vector<uint8_t> rgba = m.backend.read_window_rgba();
+    if (ww <= 0 || wh <= 0 || rgba.size() != static_cast<size_t>(ww) * static_cast<size_t>(wh) * 4) return out;
+    const int w = m.display.logical_width(), h = m.display.logical_height();
+    if (w < 1 || h < 1) return out;
+    out.reserve(static_cast<size_t>(w) * static_cast<size_t>(h) * 3);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            // Gleiche Wahl wie read_logical_pixel: Fensterpixel unter der Mitte, außerhalb schwarz (read_pixel gibt 0).
+            const vec2 c = m.display.logical_pixel_centre(x, y);
+            const int px = static_cast<int>(std::floor(c.x)), py = static_cast<int>(std::floor(c.y));
+            if (px < 0 || py < 0 || px >= ww || py >= wh) {
+                out.insert(out.end(), {0, 0, 0});
+                continue;
+            }
+            const size_t i = (static_cast<size_t>(py) * static_cast<size_t>(ww) + static_cast<size_t>(px)) * 4;
+            out.insert(out.end(), {rgba[i], rgba[i + 1], rgba[i + 2]});
+        }
+    }
+    return out;
+}
+
+void Renderer::restore_gl_state() {
+    Impl& m = *impl_;
+    if (!m.ready) return;
+    m.backend.invalidate_state();
+    m.backend.set_fog_colour(m.view.fog_colour);
+}
+
 }  // namespace restta::render

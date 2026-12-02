@@ -3,6 +3,7 @@
 
 #include "core/log.h"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace restta::render {
@@ -142,7 +143,6 @@ void GlBackend::shutdown() {
 
 void GlBackend::begin_frame(int window_w, int window_h, int logical_w, int logical_h) {
     if (!gl_) return;
-    const GlApi& gl = *gl_;
     window_w_ = window_w;
     window_h_ = window_h;
     viewport_ = letterbox(window_w, window_h, logical_w, logical_h);
@@ -155,6 +155,43 @@ void GlBackend::begin_frame(int window_w, int window_h, int logical_w, int logic
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClearDepth(1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    logical_w_ = logical_w;
+    logical_h_ = logical_h;
+    apply_base_state();
+}
+
+void GlBackend::invalidate_state() {
+    if (!gl_ || window_w_ <= 0 || window_h_ <= 0) return;
+    // Was ein fremder GL-Teil verändert haben kann: Puffer, Zeichenmodus, Farbmaske, Vorspannung.
+    gl_->BindBuffer(GL_ARRAY_BUFFER, 0);
+    gl_->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_POLYGON_OFFSET_LINE);
+    texture_ = 0;
+    texture_mips_ = false;
+    apply_base_state();
+}
+
+std::vector<uint8_t> GlBackend::read_window_rgba() const {
+    std::vector<uint8_t> out;
+    if (!gl_ || window_w_ <= 0 || window_h_ <= 0) return out;
+    const size_t row = static_cast<size_t>(window_w_) * 4;
+    std::vector<uint8_t> up(row * static_cast<size_t>(window_h_));
+    glReadPixels(0, 0, window_w_, window_h_, GL_RGBA, GL_UNSIGNED_BYTE, up.data());
+    // GL liefert die unterste Zeile zuerst.
+    out.resize(up.size());
+    for (int y = 0; y < window_h_; ++y) {
+        const size_t src = static_cast<size_t>(window_h_ - 1 - y) * row;
+        std::copy(up.begin() + static_cast<std::ptrdiff_t>(src), up.begin() + static_cast<std::ptrdiff_t>(src + row),
+                  out.begin() + static_cast<std::ptrdiff_t>(static_cast<size_t>(y) * row));
+    }
+    return out;
+}
+
+void GlBackend::apply_base_state() {
+    const GlApi& gl = *gl_;
+    const int logical_w = logical_w_, logical_h = logical_h_;
 
     // Briefkasten.
     glViewport(viewport_.x, viewport_.y, viewport_.width, viewport_.height);

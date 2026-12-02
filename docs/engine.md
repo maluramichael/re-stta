@@ -492,6 +492,55 @@ Architektur-Schritt vor Welle 5 (kein Paket): Header einfrieren für den Einsatz
 
 Unabhängig baubar: Jedes Paket hängt nur an den eingefrorenen Headern und an Welle 2 bis 4. `w5-welt` und `w5-einsatz` testen gegen Attrappen von Terrain, Kamera und Modellbibliothek; die Integration von Welle 5 steckt sie zusammen und fährt `restta --click ...` bis zur Karte. Optional: `w5-ton-einsatz` (Sprachgruppen, 3D-Hörer, Ende-Empfänger; T) für Meilenstein 6.
 
+## Vorbereitung Welle 5 (2.12.)
+
+Architektur-Schritt vor elf parallelen Paketen. Ziel der Welle ist Meilenstein 5 nach dem Kriterium der Schleife: `restta --click ...` vom Hauptmenü über Training bis C1M1A, nach dem Ladebildschirm zeigt ein `--shot` die Karte mit Terrain und Kartenobjekten (nicht schwarz, nicht einfarbig), ein zweiter `--shot` nach Kamerabewegung per `--key` ist sichtbar anders. Sieben Pakete tragen den Meilenstein, vier bereiten Meilenstein 6 und 7 vor (Modelle, Animation, Missionsdateien, Zugvorlagen). Aufträge mit vollständigem Text: `work/welle5.json` im Haupt-Checkout (nicht im Repo); Übersicht und Verbindungen der Integration in `docs/engine/architektur.md` 14. Meilenstein 4 (Ton) ist unabhängig bestätigt; offen bleibt dort nur das Anhören durch Michael.
+
+### Eingefrorene Header (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `render/terrain_batch.h` | Terrain-Stapel als Datentyp: je Zelle 25 Ecken, zwei Stapel (Großtextur, Oberfläche), Kacheln bis 8 x 8 Zellen, 16-Bit-Indizes je Kachel | fertig (nur Typen) |
+| `render/terrain_renderer.h` | `TerrainRenderer`: feste Puffer je Karte, sichtbare Kacheln mitten im Bild in die Tiefe des Renderers, Umgebungsfarbe; Vertrag: Tiefe und Nebel wie `render/projection.h`, danach `restore_gl_state` | `w5-terrain-gl` |
+| `render/scene_sink.h` | `SceneSink` mit `RendererSceneSink` und `RecordingSceneSink` | fertig (inline) |
+| `world/terrain_mesh.h` | `build_terrain_batch`, `visible_tiles`, Texturpfade | `w5-terrainnetz` |
+| `world/camera.h` | Konvention (Sichtraum, Bildschirm, 40 Grad, Tiefenebene 6), `CameraView`, `make_camera_view`, `GameCamera` als `input::CameraWorld` | `w5-kamera` |
+| `world/world.h` | `World`: Laden, Bodenhöhe, Strahltest, Instanzflags, `objects_centre`, Kartenobjekte und Himmel über `SceneSink` | `w5-welt` |
+| `mission/mission_task.h` | `MissionScene`, `MissionHost`, `MissionOutcome`, `outcome_result`, `register_mission_class` | `w5-einsatz`, `MissionHost` von `w5-zusammenbau`, `MissionScene` bei der Integration |
+
+`tests/test_schnittstellen.cpp` übersetzt alle neuen Header in jedem Build und prüft ihre Konstanten und den Aufzeichner der Zeichenschnittstelle.
+
+### Nahtstellen und Wünsche aus Welle 4
+
+| Nahtstelle | Lösung |
+|---|---|
+| `--shot` las 307200 Pixel einzeln (7 bis 10 s je Foto) | `Renderer::read_logical_rgb()` über `GlBackend::read_window_rgba()` (ein `glReadPixels`), `Engine::take_shot` nutzt es. Gemessen: 0,05 s je Foto; Hauptmenü bei Bild 60 Pixel für Pixel gleich `welle4-hauptmenue.png` (mittlere Abweichung 0,000, 0 verschiedene Pixel) |
+| Terrain bräuchte `Renderer::Impl` aus `gl_renderer.cpp`, und `GlBackend` hält Programm, Zustand und Textur für gebunden | eigener GL-Teil `TerrainRenderer` (architektur.md 10) und `Renderer::restore_gl_state()` mit `GlBackend::invalidate_state()` (Grundzustand von `begin_frame` ohne Löschen, Shaderpaar, Briefkasten, Weißtextur, Puffer gelöst) |
+| Welt und Modelle sollen ohne GL testbar sein | Zeichenschnittstelle `render::SceneSink` |
+| `--key` kannte keinen Ziffernblock (Kamera im Einsatz ohne Einheiten nur über Zoomstufen und Voreinstellungen) | `key_from_name` mit Kp0 bis Kp9, KpPlus, KpMinus, KpMultiply, KpDivide, KpPeriod, KpEnter, Shift, Ctrl, Alt (Test in `tests/app/test_command_line.cpp`) |
+| `FrontEndHost` ohne Tooltip und Ladegruppen | `set_tooltip`, `load_effects`, `free_effects` mit leerer Vorgabe; Engine-Seite `w5-zusammenbau`, Aufrufe im Front End mit der Front-End-Nacharbeit in Welle 6 |
+| Fenster zentrieren ohne Plattformfunktion | `platform::Window::center()` in `w5-zusammenbau` |
+| Ferne Ebene des Einsatzes offen (W 7 Frage 4) | belegt: `fn_4edb00` nimmt Eintrag 6 der Tabelle `0x560990` (nah 1 m, fern 500 m, Tiefe 0,2 bis 0,9999), festgeschrieben in `world/camera.h` |
+
+### Abweichungen vom Vorschlag oben (mit Grund)
+
+- Terrain nicht als `Renderer::submit_terrain_batch`, sondern als eigener `TerrainRenderer`: Sonst hätten `w5-terrain-gl` und alle Pakete, die `restta` bauen, gleichzeitig an `gl_renderer.cpp` gehangen.
+- Kartenobjekte zeichnet `w5-welt` selbst (FOBJ/FOBI aus `terrain.ter` sind keine PDO); `render/mesh_draw` ist der Weg für PDO-Modelle und gehört zu `w5-modellbib` (Meilenstein 6). Dafür kein eigenes Paket `w5-kartenobjekte` und kein `w5-modelle-gl`.
+- Kein Paket `w5-oberflaeche` in dieser Welle: Es hätte `ui/frontend/*` und `ui/text.cpp` geändert, während `w5-zusammenbau` `restta` mit genau diesen Dateien baut. Die Nacharbeit (Kommas, Seiten der Besprechung, Tooltips, Versionszeile, Züge schreiben) kommt in Welle 6; `w5-zugvorlagen` bereitet das Schreiben der Züge vor.
+- Neu: `w5-einsatz-eingabe` (Einsatz-Eingabe und Eingabe-Task Klasse 2), `w5-missionsdateien`, `w5-zugvorlagen`.
+- Die Szene des Einsatzes (Welt, Terrain, Kamera und Eingabe zusammen) schreibt die Integration (architektur.md 14, Verbindungen): Kein Paket kann sie allein bauen, weil sie die Umsetzungen von vier Paketen derselben Welle braucht.
+- Entscheidung 13.9 (Startpose der Kamera ohne Einheiten) vom Orchestrator gesetzt, Bestätigung Michael offen.
+
+### Prüfung (Beast, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 727 ok, 0 Fehler, 88 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 815 ok, 0 Fehler, 0 übersprungen (neu: Header von Welle 5, Ziffernblock-Namen).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle neun Exes: XP ok.
+- `restta_gltest --frames 60 --background` 274 Prüfungen ok, `restta_scenetest --frames 30 --background` 1234 Prüfungen ok (Backend nach dem Umbau von `begin_frame` unverändert).
+- `restta.exe --frames 260 --background --data D:/Games/stta/restta --settings <Temp>` mit der Klickfolge Training aus Welle 4 und `--shot 60,200`: Exit 0, "Front End: Einsatz gewählt: C1M1A (Training)", danach "Klasse 0x4 unbekannt" (die Stelle, an der die Integration den Einsatz einsteckt); Fotos je 0,05 s, 0 Ticks verworfen (in Welle 4 hielten die Fotos die Schleife 7 bis 10 s an). Im Spielordner keine `restta.ini` und keine PNG.
+- Trockenbau aller elf `RESTTA_ONLY`-Ausdrücke (je eigener Ordner, danach gelöscht): 11 von 11 ohne Warnung, `restta_tests` ohne und mit Daten grün, bei `w5-zusammenbau` auch `restta`, bei `w5-terrain-gl` auch `restta_scenetest` und `restta_gltest`. Zusätzlich für neun Pakete ein Probe-Test, der die Abhängigkeiten des Pakets wirklich linkt (Aufrufe in einem nie genommenen Zweig, danach gelöscht): 9 von 9 gebaut und gelaufen; dabei fehlte `w5-einsatz` zuerst `input/cursor.cpp` und `input/keyboard_layout.cpp` (gebraucht von `InputSampler`), der Ausdruck ist erweitert. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Welle-5-Pakets, jeder trifft die eigenen.
+- Andere Systeme und usagi nicht gebaut bzw. nicht gelaufen (ausgesetzt, Michael 30.11. und 2.12.).
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -503,3 +552,4 @@ Unabhängig baubar: Jedes Paket hängt nur an den eingefrorenen Headern und an W
 - 30.11.: Welle 3 integriert: alle 14 Pakete fertig (Abschnitt Welle 3). Voller Build ohne Warnung, `restta_tests` 655 ok mit `RESTTA_DATA` (595 ok, 60 übersprungen ohne), Linux 642 ok, `check_xp.py` XP ok für sieben Exes, `restta.exe --frames 120 --background` Exit 0 mit Startmarken (Fenster noch schwarz). Ein Bruch behoben (`kDefaultFogColour`). Nächster Schritt: Architektur-Schritt und Welle 4 (Vorschlag oben).
 - 2.12.: Vorbereitung Welle 4 (Abschnitt oben): acht Header eingefroren (dazu Videotabelle und `display_mode.h` fertig), Nahtstellen aus Welle 3 geschlossen, Entscheidungen 13.6 bis 13.8 vom Orchestrator gesetzt, Aufträge `work/welle4.json` (zehn Pakete). Nächster Schritt: Welle 4.
 - 2.12.: Welle 4 integriert: alle zehn Pakete fertig und zusammengebaut (Abschnitt Welle 4). Meilenstein 3 erreicht: Hauptmenü mit Schrift, Mauszeiger, Blenden und Menümusik, Training und Kampagne per `--click` bis zur Einsatzbesprechung, LaunchTeam wählt C1M1A. Vier Brüche behoben (Front End nicht eingesteckt, Ton ohne Tonsystem, keine Zeiger-Ebene, Schrift der Überschriften). Voller Build ohne Warnung, `restta_tests` 814 ok mit `RESTTA_DATA` (726 ok, 88 übersprungen ohne), `check_xp.py` XP ok für neun Exes. Nächster Schritt: Architektur-Schritt und Welle 5 (Vorschlag oben).
+- 2.12.: Vorbereitung Welle 5 (Abschnitt oben): sieben Header für Einsatz, Welt, Kamera, Terrain und Zeichenschnittstelle eingefroren, Terrain über einen eigenen GL-Teil, Bildschirmfoto am Stück, Ziffernblock für `--key`, Entscheidung 13.9 vom Orchestrator gesetzt, Befunde aus Welle 4 in architektur.md 16, Aufträge `work/welle5.json` (elf Pakete, Ziel Meilenstein 5). Nächster Schritt: Welle 5.
