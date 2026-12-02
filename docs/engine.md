@@ -311,6 +311,71 @@ Architektur-Schritt vor Welle 4 (kein Paket):
 
 `w4-frontend` hängt von `ui/screen.h`, `ui/text.h`, `ui/cursor.h` und `mission/level_table.h` nur über die eingefrorenen Header ab und kann darum parallel zu `w4-bildschirme`, `w4-canvas`, `w4-cursor` und `w4-level` laufen. Das gilt fürs Übersetzen, nicht fürs Linken: Unter dem eigenen `RESTTA_ONLY` fehlen die Umsetzungen der Nachbarpakete. Darum testen `w4-frontend` und `w4-zusammenbau` gegen eigene Attrappen in ihren Testdateien (`ScreenManager`, `Canvas`, Leveltabelle), und das echte Zusammenspiel samt Klickfolge im Fenster prüft erst die Integration von Welle 4.
 
+## Vorbereitung Welle 4 (2.12.)
+
+Architektur-Schritt vor zehn parallelen Paketen (Meilenstein 3, erster Ton, Methodik). Aufträge mit vollständigem Text: `work/welle4.json` im Haupt-Checkout (nicht im Repo); Übersicht in `docs/engine/architektur.md` 14.
+
+### Eingefrorene Header (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `ui/text.h` | `FontId`, `TextStyle`, `TextureLookup`, `TextRenderer` (abstrakt), `FontSet` | `w4-canvas` |
+| `render/canvas_renderer.h` | `CanvasRenderer`: `ui::Canvas` über `submit_screen_polygon` | `w4-canvas` |
+| `ui/screen.h` | `Screen` (vollständig im Header), `ScreenHost` (abstrakt), `NameId`, `FrameSpec`, `FrameRefs` | `ScreenManager` (`w4-bildschirme`) |
+| `ui/cursor.h` | `MouseCursor` | `w4-cursor` |
+| `ui/frontend/front_end.h` | `FrontEndHost` (abstrakt), `register_front_end_class` | `w4-frontend`, `FrontEndHost` von der Engine (`w4-zusammenbau`) |
+| `mission/level_table.h` | `LevelEntry`, `level_table()`, `training_levels()`, Suche inline | `w4-level` |
+| `game/units/type_catalog.h` | `TypeEntry`, `type_table()`, `TypeCatalog` | `w4-typkatalog` |
+| `audio/sound_system.h` | `SoundSystem`, `SoundConfig`, `Channel` | `w4-ton` |
+| `video/video_table.h` | Videotabelle `0x58cf04` | fertig |
+| `platform/display_mode.h` | `DisplayMode` als reiner Datentyp | fertig |
+
+`tests/test_schnittstellen.cpp` übersetzt alle neuen Header in jedem Build und prüft ihre Konstanten und die inline-Suche der Leveltabelle.
+
+### Nahtstellen aus Welle 3 (Verhalten unverändert, wo nicht anders gesagt)
+
+| Nahtstelle | Lösung |
+|---|---|
+| Diagnosen ohne Zeilennummer (vier Pakete) | `data::Ini::line_of(section, key)`: Zeile des Schlüssels, den `get` findet, CR LF zählt einmal; Test in `tests/data/test_ini.cpp` |
+| `GlBackend` hält gelöschte Texturnamen für gebunden | `GlBackend::invalidate_texture()`; `Renderer::destroy_texture` ruft es nach `glDeleteTextures` |
+| Linien als Band aus zwei Dreiecken | `GlBackend::draw_lines` (`GL_LINES` wie `D3DPT_LINELIST`); `render/gl_renderer.cpp` zeichnet Linien damit. `restta_scenetest` (Lage, Breite, Schnitt der Linien) und `restta_gltest` unverändert grün |
+| `adpcm_block_frames` doppelt | einmal öffentlich in `audio/wav.h`, mit der Klemme auf 0 aus dem Musikstrom (`parse_wav` lehnt `wSamplesPerBlock` unter 2 ohnehin ab); alle Ton-Tests mit Daten bitgleich grün |
+| `render/display.h` band `platform/platform.h` ein | `platform::DisplayMode` in `platform/display_mode.h`, `platform.h` bindet ihn ein |
+| zwei Videolisten (`game/flow.h`, `app/startup.cpp`) | Videotabelle `video/video_table.h/.cpp` mit Datentest gegen die Exe; `game::kIntroMovies` entfällt, die Wurzel nutzt `video::intro_movies()`. `app::intro_movies()` stellt `w4-zusammenbau` um |
+| PNG-Schreiber nur im Werkzeug `restta_b2d_compose` | `assets/png.h/.cpp` (RGB und RGBA, Test `tests/assets/test_png.cpp`), `restta_b2d_compose` nutzt ihn; gebraucht von `restta_menushot` und `restta --shot` |
+| Einstellungen bei nicht beschreibbarem Spielordner | `platform::user_config_dir()` (Entscheidung 13.6), Wahl des Orts in `w4-zusammenbau` |
+| `RESTTA_ONLY` von `w3-navnetz` ohne `frustum.cpp` | Korrektur in architektur.md 11 |
+| Build-Ordner uneinheitlich | eine Regel in architektur.md 11: `build/<paket>`, am Ende genau dieser Ordner mit vollem Pfad gelöscht |
+
+### Abweichungen vom Vorschlag oben (mit Grund)
+
+- Alle Tests landen bei der Integration in einem `restta_tests`. Darum hängen parallele Pakete nur an abstrakten Schnittstellen, Daten, inline-Funktionen und übergebenen `std::span`/`std::function`; Attrappen dürfen kein Symbol eines eingefrorenen Headers definieren (Regel in architektur.md 7). Folgen: `ui/screen.h` ist nur Header (`Screen` vollständig, `ScreenHost` abstrakt mit `build_frame`), `ScreenManager` steht in `ui/screen_manager.h` von `w4-bildschirme`; `ui/text.h` trennt `TextRenderer` (abstrakt) von `FontSet`; die Suche in der Leveltabelle ist inline und arbeitet auf einer übergebenen Tabelle.
+- Neuer gemeinsamer Header `ui/frontend/front_end.h` mit `FrontEndHost`: Das Front End braucht Dienste der Engine, `ui` darf `app` aber nicht kennen (Modulkarte). `w4-zusammenbau` setzt ihn mit Einhängern um, die die Integration füllt.
+- Der Canvas-Adapter bleibt in `render` (architektur.md 10); dafür steht in der Modulkarte die einzige Ausnahme: `render/canvas_renderer` bindet `ui/canvas.h` ein.
+- `w4-level` ohne `mission/campaign.*`: Die Debriefing-Punkte brauchen Einsätze und kommen später; Suche und `next_level` stehen inline in `level_table.h`.
+- `w4-zug` ohne `data/print.*`: `game` darf `game_data` nutzen (Modulkarte), `format_crt_f6` bleibt in `game_data/platoon_file`. `platoon_file.*` ändert in Welle 4 niemand, damit Front End und Typkatalog parallel dagegen bauen.
+- Videotabelle schon im Architektur-Schritt statt in `w4-ton`: Ihr einziger Nutzer ist die Wurzel, und so muss kein Welle-4-Paket `game/flow.*` ändern (das Front End liest dort nur Konstanten).
+- Den Systemzeiger versteckt `w4-zusammenbau` (Plattform), nicht `w4-cursor`.
+- `w4-zusammenbau` bekommt die Startschalter `--click`, `--key`, `--shot` und `--settings`, damit die Integration die Klickfolge bis zur Missionsauswahl ohne Fokus fahren, Bilder ansehen und `restta.ini` vom Testordner fernhalten kann.
+- Abnahmen ohne Handgriffe: Logzeilen statt Anhören (`restta_soundtest`), Klickfolgen-Tests gegen Attrappen und `--click` statt Klicks von Hand, Prüfskript für `docs/methodik.md`.
+- Keine Builds für andere Systeme in dieser Welle (30.11.: vorerst nur Windows auf dem Build-Rechner); der Code bleibt plattformneutral.
+
+### Entscheidungen 13.6 bis 13.8 (vom Orchestrator gesetzt, Bestätigung offen)
+
+- 13.6: Ist der Spielordner nicht beschreibbar, liegt `restta.ini` im Benutzerprofil (Windows `%APPDATA%/restta`, sonst `$XDG_CONFIG_HOME/restta` bzw. `~/.config/restta`, macOS `~/Library/Application Support/restta`).
+- 13.7: Der Kopfkommentar von `restta.ini` ist englisch (so schreibt ihn `config/settings.cpp` seit Welle 3).
+- 13.8: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante (byte-gleiche Spielstände). offene Frage offen.
+
+### Prüfung (Build-Rechner, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 601 ok, 0 Fehler, 62 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 663 ok, 0 Fehler, 0 übersprungen (neu: `line_of`, Benutzerordner, PNG, Videotabelle, Header von Welle 4).
+- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_scenetest --frames 30` 1234 Prüfungen ok (Linien jetzt als `GL_LINES`), `restta_platformtest --frames 30` ok, `restta_texview --frames 30 --data D:/Games/stta/restta` 2244 Prüfungen ok, `restta_b2d_compose` schreibt sein PNG über `assets/png.h`; alle Exit 0.
+- `restta.exe --frames 120 --background --data D:/Games/stta/restta`: Exit 0, Marken und drei Zeilen "Video übersprungen" wie nach Welle 3; im Spielordner entsteht keine `restta.ini` (Settings sind noch nicht eingebunden).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle sieben Exes: XP ok.
+- Trockenbau aller neun `RESTTA_ONLY`-Ausdrücke der Aufträge mit den vorhandenen Dateien (je eigener Ordner, danach gelöscht): 9 von 9 ohne Warnung, `restta_tests` ohne und mit Daten grün, bei `w4-zusammenbau` auch `restta`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Datei oder ein Präfix eines anderen Welle-4-Pakets, jeder Ausdruck trifft die eigenen Quellen und Tests.
+- Andere Systeme nicht gebaut (ausgesetzt,30.11.); `platform/posix.cpp` (`user_config_dir`) ist darum ungeprüft übersetzt.
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -320,3 +385,4 @@ Architektur-Schritt vor Welle 4 (kein Paket):
 - 30.11.: Welle 2 integriert: alle 16 Pakete fertig (Abschnitt Welle 2). Voller Build ohne Warnung, `restta_tests` 336 ok mit `RESTTA_DATA` (312 ok, 24 übersprungen ohne), Linux 327 ok, `check_xp.py` XP ok, `restta.exe --frames 60 --background` Exit 0. Nächster Schritt: Architektur-Schritt für Welle 3 (Befunde eintragen, Nahtstellen festlegen).
 - 30.11.: Vorbereitung Welle 3 (Abschnitt oben): Nahtstellen geschlossen, Entscheidungen eingearbeitet, Aufträge `work/welle3.json`. Nächster Schritt: Welle 3.
 - 30.11.: Welle 3 integriert: alle 14 Pakete fertig (Abschnitt Welle 3). Voller Build ohne Warnung, `restta_tests` 655 ok mit `RESTTA_DATA` (595 ok, 60 übersprungen ohne), Linux 642 ok, `check_xp.py` XP ok für sieben Exes, `restta.exe --frames 120 --background` Exit 0 mit Startmarken (Fenster noch schwarz). Ein Bruch behoben (`kDefaultFogColour`). Nächster Schritt: Architektur-Schritt und Welle 4 (Vorschlag oben).
+- 2.12.: Vorbereitung Welle 4 (Abschnitt oben): zehn Header eingefroren, Nahtstellen aus Welle 3 geschlossen, Entscheidungen 13.6 bis 13.8 vom Orchestrator gesetzt, Aufträge `work/welle4.json` (zehn Pakete). Nächster Schritt: Welle 4.

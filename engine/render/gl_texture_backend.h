@@ -12,7 +12,8 @@
 //
 // Bindung: Anlegen und Aktualisieren stellen die vorher gebundene Textur wieder her, damit der Zwischenspeicher der
 // Bindung in GlBackend stimmt. Nach destroy() kann GL den Namen neu vergeben, während GlBackend ihn noch für gebunden
-// hält: vor dem Freigeben einer gebundenen Textur GlBackend::bind_texture(0, false) rufen.
+// hält: nach dem Freigeben GlBackend::invalidate_texture() rufen (seit Vorbereitung Welle 4; vorher
+// bind_texture(0, false) vor dem Freigeben, das bleibt ebenfalls richtig).
 #pragma once
 
 #include "gfx/texture_registry.h"

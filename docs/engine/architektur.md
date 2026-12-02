@@ -1,6 +1,6 @@
 # Architektur der Engine `restta` (Branch `engine`, #3251)
 
-Stand 30.11.2026, nachgeführt für Welle 3 (Entscheidungen aus Abschnitt 13 eingearbeitet, Nahtstellen aus Welle 2 geschlossen, Korrekturen an den Spezifikationen in Abschnitt 16). Grundlage: der Plan in `docs/engine.md`, das Gerüst unter `engine/` und die neun Spezifikationen in diesem Ordner:
+Stand 30.11.2026, nachgeführt für Welle 3 (Entscheidungen aus Abschnitt 13 eingearbeitet, Nahtstellen aus Welle 2 geschlossen, Korrekturen an den Spezifikationen in Abschnitt 16) und am 2.12.2026 für Welle 4 (Header der Oberfläche, der Leveltabelle, des Typkatalogs und des Tonsystems eingefroren, Nahtstellen aus Welle 3 geschlossen, Entscheidungen 13.6 bis 13.8 vom Orchestrator gesetzt, Befunde aus Welle 3 in Abschnitt 16). Grundlage: der Plan in `docs/engine.md`, das Gerüst unter `engine/` und die neun Spezifikationen in diesem Ordner:
 
 | Kürzel | Datei | Subsystem |
 |---|---|---|
@@ -36,21 +36,21 @@ Verzeichnis gleich Modul. Namensraum `restta::<modul>`, Unterordner bekommen ein
 | `data` | formatneutrale Leser: INI, CRT-Leseregeln (`data/scan.h`, einziger Leser für sscanf-Formate des Originals), POW, Längenwort-Dateien, Textdatei-Zwischenspeicher | D 4 | `core` |
 | `assets` | Spielformate ohne Logik: PPM, B2D, Schrifttabelle, PDO, Schlüsselpools, Materialliste | G 4 | `core`, `data` |
 | `gfx` | Texturregister (Name zu Kennung, Low-Res-Regeln), Modellbibliothek; ohne OpenGL | G 4, R 3.9 | `core`, `data`, `assets`, `render/types.h` |
-| `render` | CPU-Pipeline (Ansicht, Projektion, Nebel, Clipping, Licht, Durchgänge), GL-Teil in `gl_*.cpp`, Renderer-Fassade, Anzeige | R 4 | `core`, `assets`, `gfx`, `platform` (nur GL-Teil) |
+| `render` | CPU-Pipeline (Ansicht, Projektion, Nebel, Clipping, Licht, Durchgänge), GL-Teil in `gl_*.cpp`, Renderer-Fassade, Anzeige, Canvas-Adapter der Oberfläche | R 4 | `core`, `assets`, `gfx`, `platform` (GL-Teil; der Nicht-GL-Teil nur den Datentyp `platform/display_mode.h`), `ui/canvas.h` (nur `render/canvas_renderer`, Abschnitt 10) |
 | `audio` | WAV, MS ADPCM, sounddef, Räumlichkeit, Mischer, Musikstrom, `SoundSystem` | T 4 | `core`, `data` |
-| `video` | AVI; Indeo 5 und Filmspieler erst in Meilenstein 7, bis dahin werden Videos übersprungen (13.3) | T 4 | `core`, `audio` |
+| `video` | Videotabelle der Exe (`video/video_table.h`), AVI; Indeo 5 und Filmspieler erst in Meilenstein 7, bis dahin werden Videos übersprungen (13.3) | T 4 | `core`, `audio` |
 | `input` | Takt-Abtastung, Cursor-Abbildung, Tastaturlage, Textfeld-Logik, Belegung, Kamerasteuerung, Einsatz-Eingabe | E 4 | `core`, `platform/platform.h` (nur Typen) |
 | `world` | Kartendatei, Höhenfeld, Kartenobjekte, Kugelbaum, Sichtpyramide, Kamera, Terrainnetz, Welt-Fassade | W 4 | `core`, `data`, `assets`, `gfx`, `render` (nur Fassade) |
 | `game_data` | Spielformate mit Text: Locale, Missionstexte, `interface.txt`, Spielstand `.plt`, `UnitTypeLookup` | D 4 | `core`, `data` |
-| `config` | `GameOptions`, Einstellungsdatei `restta.ini` im Spielordner, Altwerte aus der Registry nur lesend und nur, solange `restta.ini` fehlt (13.4) | D 4, S 2.4 | `core`, `data`, `platform` |
-| `game` | Ablaufsteuerung (Wurzel, Blende, Übergang), `game/units` (Typen `unit_types.h`, Einheiten, Schaden, Beförderung, Exe-Tabellen der Einheiten), `game/anim` | S 4, O 4 | `core`, `data`, `assets`, `game_data` |
+| `config` | `GameOptions`, Einstellungsdatei `restta.ini` im Spielordner (nicht beschreibbar: im Benutzerordner, 13.6), Altwerte aus der Registry nur lesend und nur, solange `restta.ini` fehlt (13.4) | D 4, S 2.4 | `core`, `data`, `platform` |
+| `game` | Ablaufsteuerung (Wurzel, Blende, Übergang), `game/units` (Typen `unit_types.h`, Einheiten, Schaden, Beförderung, Exe-Tabellen der Einheiten, Typkatalog), `game/anim` | S 4, O 4 | `core`, `data`, `assets`, `game_data`, `video` (nur die Videotabelle, Wurzel) |
 | `nav` | Wegnetz-Datei, Navigationsnetz, Wegsuche | K 4 | `core`, `world` (nur Abfragen) |
 | `ai` | Wanzenlöcher, Einheiten-KI, Formationen | K 4 | `core`, `nav`, `game` |
 | `mission` | Leveltabelle, Missionsdateien, Missionssteuerung, Skripte, Kampagne | K 4 | `core`, `game_data`, `game`, `nav`, `ai`, `world` |
-| `ui` | Widgets, Knöpfe, Eingabefeld, Schrift-Layout, Canvas, Bildschirme (`ui/frontend`, `ui/ingame`), Mauszeiger | U 4 | `core`, `assets`, `input`, `render/types.h`, `game_data` |
+| `ui` | Widgets, Knöpfe, Eingabefeld, Schrift-Layout, Canvas, Bildschirme (`ui/frontend`, `ui/ingame`), Mauszeiger | U 4 | `core`, `assets`, `input`, `render/types.h`, `game_data`, `game` (Blende `game/fade.h`, Klassen und Ergebnisse aus `game/flow.h`), `mission` (Leveltabelle) |
 | `app` | Startschalter, Startablauf, Hauptschleife, Logmarken, Zusammenbau aller Dienste | S 4 | alles |
 
-Abhängigkeiten laufen nur von unten nach oben in dieser Reihenfolge: `platform` < `core` < `data` < `assets` < `gfx` < `render`, `audio` < `video`, `input`, `game_data`, `config` < `world` < `game` < `nav` < `ai` < `mission` < `ui` < `app`. `ui` steht über `mission`, weil HUD und Taktikkarten Einsatzdaten zeigen; umgekehrt kennt `mission` die Oberfläche nur über Schnittstellen, die `ui` implementiert (`MissionSink` aus E 4.3, Dialoge). Ein Modul, das etwas von einem höheren braucht, definiert eine Schnittstelle bei sich; das höhere implementiert sie (Beispiel `UnitTypeLookup` in `game_data`, umgesetzt von `game/units`; `CameraWorld` in `input`, umgesetzt von `world`).
+Abhängigkeiten laufen nur von unten nach oben in dieser Reihenfolge: `platform` < `core` < `data` < `assets` < `gfx` < `render`, `audio` < `video`, `input`, `game_data`, `config` < `world` < `game` < `nav` < `ai` < `mission` < `ui` < `app`. `ui` steht über `mission`, weil HUD und Taktikkarten Einsatzdaten zeigen; umgekehrt kennt `mission` die Oberfläche nur über Schnittstellen, die `ui` implementiert (`MissionSink` aus E 4.3, Dialoge). Ein Modul, das etwas von einem höheren braucht, definiert eine Schnittstelle bei sich; das höhere implementiert sie (Beispiel `UnitTypeLookup` in `game_data`, umgesetzt von `game/units`; `CameraWorld` in `input`, umgesetzt von `world`; `FrontEndHost` in `ui/frontend`, umgesetzt von `app`). Einzige Ausnahme (seit Welle 4): `render/canvas_renderer` bindet `ui/canvas.h` ein, die abstrakte Zeichenschnittstelle der Oberfläche, die selbst nur `render/types.h` braucht; so liegt der Adapter beim Renderer, wie Abschnitt 10 es vorsieht, und `ui` kennt den Renderer nicht.
 
 ## 3. Ablauf eines Ticks und eines Bildes
 
@@ -130,8 +130,8 @@ Blende: eine Logik (`game/fade.h`, `FadeState`, `fade_step`, `fade_overlay_alpha
 
 - Keine globalen Variablen außer dem Log. Alles andere gehört einem Objekt mit klarer Lebensdauer.
 - `app::Engine` (Welle 3, `w3-loop`) besitzt die Dienste für die ganze Laufzeit und baut sie in der Startreihenfolge von S 3.1 auf, beim Beenden umgekehrt ab: `files::FileSystem`, `config::Settings`, `game_data::LocaleTable`, `platform::Window`, `render::Renderer` (mit `gfx::TextureRegistry`), `audio::SoundSystem` (mit `platform::AudioDevice`), `input::InputSampler`, `TaskKernel`, `FrameTimers`, `MsTimers`, `FrameClock` (Spiel-Uhr und Mess-Uhr), `MainLoop`. Subsysteme bekommen Referenzen auf genau die Dienste, die sie brauchen, nie die ganze `Engine`.
-- Einstellungen (Entscheidung 13.4): `config::Settings` liest beim Start `restta.ini` im Spielordner (Name als eine Konstante in `config/settings.h`). Fehlt die Datei, liest `config::legacy_registry` einmal die Werte des Originals aus der Registry (nur lesen, nie schreiben), danach schreibt `Settings` sofort `restta.ini`; ab dann ist die Registry ohne Bedeutung. Startschalter (`app/command_line.h`) überschreiben Einstellungen nur für diesen Lauf.
-- Der Front-End-Task besitzt `ui::ScreenManager` und die Bildschirme.
+- Einstellungen (Entscheidung 13.4): `config::Settings` liest beim Start `restta.ini` im Spielordner (Name als eine Konstante in `config/settings.h`). Fehlt die Datei, liest `config::legacy_registry` einmal die Werte des Originals aus der Registry (nur lesen, nie schreiben), danach schreibt `Settings` sofort `restta.ini`; ab dann ist die Registry ohne Bedeutung. Startschalter (`app/command_line.h`) überschreiben Einstellungen nur für diesen Lauf. Ist der Spielordner nicht beschreibbar (Installation unter Program Files), liegt `restta.ini` im Benutzerordner `platform::user_config_dir()` (Entscheidung 13.6, vom Orchestrator gesetzt, Bestätigung offen; Umsetzung `w4-zusammenbau`).
+- Der Front-End-Task besitzt `ui::ScreenManager` und die Bildschirme. Er bekommt die Verwaltung als `ui::ScreenHost` über `FrontEndHost::make_screens()` (Welle 4), damit Front End und Verwaltung getrennt bauen.
 - Der Einsatz-Task besitzt für einen Einsatz: `world::World`, `nav::NavMesh`, die Einheiten, `ai`-Objekte, `mission::Controller` und Skript, den Zufall (`MsvcRand`, eine Instanz je Einsatz, Saat setzbar für Vergleichsläufe) und `gfx::ModelLibrary`-Einträge. Mit dem Task endet alles davon.
 - Spielstand und Zug (`game_data::PlatoonFile` und daraus `game::units::Platoon`) gehören der Wurzel, weil sie Front End und Einsatz überdauern.
 - Exe-Tabellen (Abschnitt 15) sind `constexpr`-Daten ohne Zustand; wer sie braucht, bekommt sie als Parameter oder liest sie direkt.
@@ -157,11 +157,25 @@ Diese Header gibt es seit dem Architektur-Schritt vor Welle 2 bzw. seit der Vorb
 | `render/types.h` | `TextureId` (0 = keine), `Argb`, `PolyVertex`, `ScreenVertex`, `BlendMode`, `Pass` | fertig (nur Typen) |
 | `audio/pcm.h` | `audio::PcmBuffer` | fertig (nur Typ) |
 | `config/options.h` | `config::GameOptions` (0x3c-Byte-Optionen mit Namen) | `w3-config` |
-| `game_data/unit_type_lookup.h` | `game_data::UnitTypeLookup`, `kUnitTypeCount` | Typkatalog (Exe-Tabelle, Welle 4) |
+| `game_data/unit_type_lookup.h` | `game_data::UnitTypeLookup`, `kUnitTypeCount` | `game::units::TypeCatalog` (`w4-typkatalog`) |
 | `game/units/unit_types.h` | `TypeId`, `kNoType`, `kTypeCount`, `valid_type` (aus `attr_table.h` herausgelöst) | fertig (nur Header); der Typkatalog kommt in Welle 4 dazu |
 | `app/loop.h` | `app::MainLoop` (`add_phase`, `add_draw`, `remove_phase`), `Phase` (nur Tick-Phasen), `LoopConfig` (`vsync`, `max_fps`, `max_ticks`, `max_frames`), `DrawFn` | `w3-loop` |
 | `platform/platform.h` (Ergänzung) | `EventType::MouseDelta` mit `dx`, `dy`; `CursorMode`, `Window::set_cursor_mode`; `DisplayMode`, `display_modes()` | `w2-plattform` (fertig) |
 | `tests/exe_image.h` | nur Tests: `test::ExeImage` liest Bytes der Original-Exe an virtuellen Adressen, `is_nvidia()` | fertig (nur Header, Test `tests/core/test_exe_image.cpp`) |
+| `platform/display_mode.h` | `platform::DisplayMode` als reiner Datentyp (aus `platform.h` herausgelöst, damit `render/display.h` ohne die Plattform auskommt) | fertig (Vorbereitung Welle 4) |
+| `video/video_table.h` | Videotabelle `0x58cf04` (`intro_movies()`), einzige Liste der Intro-Filme | fertig (Vorbereitung Welle 4, Test `tests/video/test_video_table.cpp`) |
+| `ui/text.h` | `FontId`, `TextAlign`, `TextStyle`, `TextureLookup`, `TextRenderer` (abstrakt), `FontSet` (die vier Schriften) | `w4-canvas` |
+| `render/canvas_renderer.h` | `render::CanvasRenderer`: `ui::Canvas` über `Renderer::submit_screen_polygon` | `w4-canvas` |
+| `ui/screen.h` | `Screen` (vollständig im Header), `ScreenHost` (abstrakt: öffnen, schließen, B2D-Rahmen bauen, Tick, Zeichnen, Blende), `NameId`, `FrameSpec`, `FrameRefs` | `ScreenHost`: `ui::ScreenManager` in `ui/screen_manager.h` (`w4-bildschirme`) |
+| `ui/cursor.h` | `ui::MouseCursor` (31 Zeigerbilder, Animation, Tooltip), `kCursorCount` | `w4-cursor` |
+| `ui/frontend/front_end.h` | `FrontEndHost` (abstrakt: Dienste, Einhänger, Ton, Ergebnis), `register_front_end_class` | `w4-frontend`; `FrontEndHost` setzt die Engine um (`w4-zusammenbau`, verbunden bei der Integration) |
+| `mission/level_table.h` | `LevelEntry`, `level_table()`, `training_levels()`, inline `level_index`, `level_by_name`, `next_level` | `w4-level` |
+| `game/units/type_catalog.h` | `TypeEntry`, `type_table()`, `TypeCatalog` (setzt `game_data::UnitTypeLookup` um) | `w4-typkatalog` |
+| `audio/sound_system.h` | `audio::SoundSystem` (Effekte, Musik, Lautstärken), `SoundConfig`, `Channel` | `w4-ton` |
+
+Ergänzungen der Vorbereitung von Welle 4 an vorhandenen Headern (additiv, Umsetzung gleich mit): `data::Ini::line_of(section, key)` (Zeile eines Schlüssels für Diagnosen, Test in `tests/data/test_ini.cpp`), `render::GlBackend::invalidate_texture()` und `draw_lines()` (Linien als `GL_LINES` wie `D3DPT_LINELIST`, genutzt von `render/gl_renderer.cpp`), `audio::adpcm_block_frames()` in `audio/wav.h` (eine Regel für `decode_wav` und den Musikstrom), `platform::user_config_dir()` (Entscheidung 13.6). Neu und fertig: `assets/png.h` (einziger PNG-Schreiber für Bildvergleiche und Bildschirmfotos, aus `restta_b2d_compose` herausgelöst, Test `tests/assets/test_png.cpp`).
+
+Regel für Abhängigkeiten innerhalb einer Welle (seit Welle 4): Bei der Integration landen alle Tests in einem `restta_tests`. Ein Paket, das einen Header nutzt, dessen Umsetzung ein paralleles Paket schreibt, hängt darum nur an abstrakten Schnittstellen, reinen Daten, inline-Funktionen oder übergebenen `std::span`/`std::function`. Attrappen stehen in der Testdatei im anonymen Namensraum und setzen eine Schnittstelle um; eine Funktion oder Klasse aus einem eingefrorenen Header in einer Testdatei zu definieren, ist verboten (doppelte Symbole bei der Integration).
 
 Gemeinsame Typen aus Welle 2, die Welle 3 nutzt: `input/input_frame.h` (`InputFrame`), `input/text_edit.h`, `input/cursor.h`, `render/scene_state.h` (`ViewParams`), `render/passes.h`, `render/draw_queue.h`, `render/gl_api.h`, `render/gl_backend.h`, `world/units.h`, `world/heightfield.h`, `world/sphere_tree.h`, `audio/wav.h`, `audio/adpcm.h`, `audio/mixer.h`, `game/units/attr_table.h`, `weapon_mods.h`, `promote_table.h`, `nav/nav_file.h`, `ai/formation_file.h`. Sie gehören ihrem Welle-2-Paket und werden in Welle 3 nicht geändert; Änderungswünsche in den Bericht.
 
@@ -203,13 +217,16 @@ Text: Bytes bleiben cp1252 von der Datei bis zur Schrift (eine Glyphe je Byte, G
   2. Feste Netze für das Terrain: Kacheln zu 8 mal 8 Zellen als VBO mit 16-Bit-Indizes (W 4.1), Umrechnung und Nebel im Shader. Grund: Im Original gehört das Terrain zum eigenen Code der D3D.dll (R 3.11), und die größte Karte hat 66049 Punkte; sie je Bild über die CPU zu schicken, wäre auf der 7800 GTX unnötig teuer. Ob Modelle später auch diesen Weg nehmen, entscheidet die Messung auf dem XP-Testrechner.
 - Bildrate: Der Renderer zeichnet je Durchlauf der Schleife ein Bild (Abschnitt 3); die Ansicht (`set_view`) bekommt die interpolierte Kamera, Positionen kommen interpoliert vom Aufrufer. Der Renderer selbst hat keinen Zustand zwischen zwei Bildern außer GL-Objekten und Texturen.
 - Texturen: Bilder dekodiert `assets/image.h`, Namen und Kennungen verwaltet `gfx::TextureRegistry` (ohne GL, Schnittstelle `TextureBackend`), hochgeladen wird in `render/gl_texture_backend.cpp`. Die Renderer-Spezifikation sah dafür `render/ppm.h`, `render/mipmap.h`, `render/texture_names.h` und `render/textures.h` vor; die Aufgaben wandern nach `assets` und `gfx`, weil auch Werkzeuge und Tests ohne GL sie brauchen. Die Streaming-Textur fürs Video (`TextureBackend`) wird in Welle 3 nur als Schnittstelle angelegt, genutzt erst vom Filmspieler (Meilenstein 7).
-- Bildschirm-2D der Oberfläche: `ui::Canvas` (abstrakt, mit `RecordingCanvas` für Tests), ein Adapter in `render` setzt ihn auf `submit_screen_polygon` um.
+- Bildschirm-2D der Oberfläche: `ui::Canvas` (abstrakt, mit `RecordingCanvas` für Tests), ein Adapter in `render` setzt ihn auf `submit_screen_polygon` um (`render/canvas_renderer.h`, Welle 4; einzige Stelle, an der `render` einen ui-Header einbindet, Abschnitt 2).
+- Linien (`SPPD_RenderLine`, `SPPD_RenderLineV`) zeichnet `GlBackend::draw_lines` als `GL_LINES` wie `D3DPT_LINELIST` (seit Vorbereitung Welle 4; vorher ein Band aus zwei Dreiecken). `restta_scenetest` prüft Lage und Breite.
 
 ## 11. Bauen und paralleles Arbeiten
 
 - `engine/CMakeLists.txt` sammelt Quellen je Modulordner ein (Kopf der Datei). Kein Paket ändert CMake.
 - `-DRESTTA_ONLY="<regex>;<regex>"` baut nur die Grundlage (Welle 1, `data/scan.cpp` und `tests/test_schnittstellen.cpp`) und die Quellen, Tests und Werkzeuge, deren Pfad relativ zu `engine/` auf einen der Ausdrücke passt, z.B. `"^data/ini;^tests/data/"`. Jedes Paket baut so, mit seinen eigenen Dateien und denen der Pakete, von denen es abhängt. Damit stören halbfertige Dateien paralleler Pakete und gleichzeitige Builds nicht (geprüft: eine absichtlich kaputte Datei unter `engine/data/` bricht den Build nur, wenn der Ausdruck sie einschließt). Ohne `RESTTA_ONLY` wird alles gebaut (Integration).
-- Build-Ordner (festgelegt für Welle 3, in Welle 2 uneinheitlich): Integration in `build/` (Windows) und `build/linux` (WSL). Jedes Paket baut unter Windows nur in `build/<paket>` (z.B. `build/w3-loop`), unter Linux, falls nötig, in `build/<paket>-linux`. Alles unter `build/` ignoriert git; Ordner wie `build-w3-loop` neben `build/` sind verboten (nicht ignoriert). Paketordner bleiben nach der Welle liegen, bis die Integration sie löscht.
+- Build-Ordner (eine Regel ab Welle 4; Welle 2 baute neben `build/`, in Welle 3 löschten die Pakete ihre Ordner entgegen der damaligen Regel selbst): Architektur-Schritt und Integration bauen in `build/`. Jedes Paket baut nur in `build/<paket>` (z.B. `build/w4-canvas`), nie in `build/` selbst und nie in einem Ordner neben `build/` (`build-<paket>` ignoriert git nicht). Nach dem letzten Prüfschritt löscht das Paket genau seinen Ordner mit vollem Pfad (`rm -rf D:/development/projects/re/re-stta-engine/build/<paket>`), nie per Muster und nie einen anderen Ordner. Builds für andere Systeme sind ausgesetzt (30.11.: vorerst nur Windows auf dem Build-Rechner); der Code bleibt trotzdem plattformneutral (Windows-API nur in `engine/platform`, kein MSVC-eigenes C++).
+- `RESTTA_ONLY` ab Welle 4: Jeder Ausdruck trifft keine Datei eines anderen Pakets derselben Welle (genaue Dateinamen oder ein eigenes Präfix wie `^ui/frontend/`, `^tests/ui/test_frontend_`); der Architektur-Schritt prüft das maschinell gegen die Dateilisten. Tests liegen flach in `tests/<modul>/` (CMake sammelt dort nicht rekursiv; ein Unterordner würde still nicht gebaut).
+- Korrektur zu Welle 3: Der Ausdruck von `w3-navnetz` brauchte zusätzlich `^world/frustum[.]cpp` (`SphereTree::frustum_walk` ruft `world::classify`). Wer `nav/nav_mesh.cpp` mitbaut, nimmt `world/(sphere_tree|frustum)[.]cpp` mit.
 - Systemnahe Plattformdateien kommen über die Muster `platform/win32_system*.cpp` bzw. `platform/posix*.cpp` in `restta_core`, Fenster und Ton (`platform/win32.cpp`, `win32_audio.cpp`, `sdl2.cpp`) in `restta_platform`.
 - Prüfung je Paket: Build ohne Warnung (`/W4`), `restta_tests` mit und ohne `RESTTA_DATA`, bei Exe-Änderungen `tools/check_xp.py`. Vor der Welle prüft der Architektur-Schritt jeden `RESTTA_ONLY`-Ausdruck der Aufträge einmal mit den vorhandenen Dateien (Abhängigkeiten vollständig).
 - Spezifikationen werden während einer Welle nicht geändert (mehrere Pakete teilen eine Datei). Befunde, die eine Spezifikation korrigieren, stehen im Bericht des Pakets; der Architektur-Schritt der nächsten Welle trägt sie in Abschnitt 16 ein, der vor dem Text der Spezifikationen gilt.
@@ -240,9 +257,9 @@ Text: Bytes bleiben cp1252 von der Datei bis zur Schrift (eine Glyphe je Byte, G
 | Optionsfeld `+0x18` | S Partikel-Detail, D Ton-Entfernungsstufe | Name neutral `level_18` | beide nur über Nutzer belegt, Klärung im Optionsmenü |
 | Ton-Ausgabe | T schlägt `win32_audio.cpp` vor | vorhanden (Grundlage, `waveOut`), Paket T7 entfällt | |
 
-## 13. Entscheidungen (30.11.2026)
+## 13. Entscheidungen
 
-Entschieden im Chat, gelten für alle Pakete ab Welle 3:
+Entscheidungen 1 bis 5: 30.11.2026, im Chat; sie gelten für alle Pakete ab Welle 3. Entscheidungen 6 bis 8: vom Orchestrator gesetzt (30.11.), noch nicht vom Auftraggeber bestätigt; sie gelten für Welle 4, bis der Auftraggeber anders entscheidet:
 
 | Nr | Entscheidung | eingearbeitet in |
 |---|---|---|
@@ -251,6 +268,9 @@ Entschieden im Chat, gelten für alle Pakete ab Welle 3:
 | 3 | Videos: eigener Indeo-5-Dekoder, aber erst in Meilenstein 7; bis dahin werden Videos übersprungen. | Abschnitte 2, 9, 10, 14; `w3-loop`, `w3-flow`, `w3-config` |
 | 4 | Einstellungen: `restta.ini` im Spielordner; vorhandene Registry-Werte des Originals werden beim ersten Start nur gelesen. | Abschnitte 2, 6; `w3-config`, `w3-loop` |
 | 5 | Originalfehler: Abstürze und fehlende Prüfungen beheben, Spielregeln und Dateiformate unverändert (Vorgabe, vom Auftraggeber nicht widersprochen). | Abschnitte 1, 9 |
+| 6 | Vom Orchestrator gesetzt, Bestätigung offen: Ist der Spielordner nicht beschreibbar, liegt `restta.ini` im Benutzerprofil (Windows `%APPDATA%/restta`, sonst `$XDG_CONFIG_HOME/restta` bzw. `~/.config/restta`, macOS `~/Library/Application Support/restta`). | Abschnitte 2, 6; `platform::user_config_dir()` (Vorbereitung Welle 4); Wahl des Orts in `config/settings` (`w4-zusammenbau`) |
+| 7 | Vom Orchestrator gesetzt, Bestätigung offen: Der Kopfkommentar von `restta.ini` ist englisch. | `config/settings.cpp` (`format_settings` schreibt ihn seit `w3-config` englisch und in ASCII) |
+| 8 | Vom Orchestrator gesetzt, Bestätigung offen: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante im Repo, damit Spielstände byte-gleich geschrieben werden. offene Frage offen. | `game_data/platoon_file.cpp` (`kCopyrightLine`) |
 
 Ursprüngliche Fragestellung:
 
@@ -308,9 +328,28 @@ Aufträge mit vollständigem Text: `work/welle3.json` des Haupt-Checkouts (nicht
 | `w3-soldat` | Soldat und Unit-Zeile, Ausrüstung, Schaden, Exe-Tabellen der Einheiten (Tragfähigkeit, Aufrüstungen, Stufen, Ränge) | `game/units/soldier.*`, `game/units/loadout.*`, `game/units/damage.*`, `game/units/loadout_table.*`, `game/units/rank_table.*`, `tests/game/test_soldier.cpp`, `test_loadout.cpp`, `test_damage.cpp`, `test_unit_tables.cpp` | `w2-einheiten` |
 | `w3-navnetz` | Navigationsnetz aus der Wegnetz-Datei | `nav/nav_mesh.*`, `tests/nav/test_nav_mesh.cpp` | `w2-nav` |
 
+### Welle 4 (10 Pakete, baut auf Welle 3, Meilenstein 3 und erster Ton)
+
+Ziel: `restta` zeigt das Hauptmenü und lässt sich mit Maus und Tastatur durch die Menüs bis zur Missionsauswahl bedienen (Training und Kampagne), mit Schrift, Bildern, Cursor, Blende und möglichst Menüton. Aufträge mit vollständigem Text: `work/welle4.json` des Haupt-Checkouts (nicht im Repo). Die Dateilisten sind überschneidungsfrei; jedes Paket baut allein (Abhängigkeiten auf Nachbarpakete nur über die eingefrorenen Header aus Abschnitt 7 und Attrappen). Das echte Zusammenspiel samt Klickfolge im Fenster prüft die Integration von Welle 4.
+
+| Paket | Inhalt | Dateien (unter `engine/`) | hängt ab von |
+|---|---|---|---|
+| `w4-zusammenbau` | `app::Engine` setzt `FlowHost` um (Wurzel aus `game/flow`, Startablauf nutzt die Videotabelle), besitzt `Settings` (`restta.ini`, Benutzerordner nach 13.6), `LocaleTable`, Renderer mit `TextureRegistry` und `GlTextureBackend`, `InputSampler`; Eingabe-Phase an einen Empfänger, Zeichenebenen Oberfläche und Blende, `FrontEndHost` der Engine, Startschalter `--click`, `--settings`; Wünsche an `loop.h` | `app/engine.*`, `app/startup.*`, `app/flow_host.*`, `app/front_end_host.*`, `app/command_line.*`, `app/loop.h`, `app/loop.cpp`, `main.cpp`, `config/settings.*`, `tests/app/test_engine_flow.cpp`, `test_startup.cpp`, `test_command_line.cpp`, `tests/config/test_settings.cpp` | `w3-loop`, `w3-flow`, `w3-config`, `w3-text`, `w3-tex`, `w3-renderer` |
+| `w4-canvas` | Canvas-Adapter auf den Renderer, Schrift-Layout und Zeichnen (`FontSet`), Werkzeug `restta_menushot` | `render/canvas_renderer.cpp`, `render/canvas_clip.*`, `ui/text.cpp`, `tests/ui/test_text.cpp`, `tests/render/test_canvas_clip.cpp`, `tools/render/menushot.cpp` | `w3-b2d`, `w3-tex`, `w3-renderer`, `w3-ui` |
+| `w4-bildschirme` | `ui::ScreenManager` (setzt `ScreenHost` um: Stapel, Blende, Schließen mit Ergebnis, B2D-Rahmen als Widgets), Ladebildschirm | `ui/screen_manager.*`, `ui/frame_widget.*`, `ui/loading_screen.*`, `tests/ui/test_screen_manager.cpp`, `test_frame_widget.cpp`, `test_loading_screen.cpp` | `w3-ui`, `w3-b2d`, `w3-flow` |
+| `w4-frontend` | Front-End-Task `0x22`, Hauptmenü `0x23`, Trainingsauswahl `0x31`, Kampagnenseiten bis zur Missionsauswahl, Knopfnamen `0x58bb28` und Rahmenliste `0x58b948` als Exe-Tabellen | `ui/frontend/*` (Präfix), `tests/ui/test_frontend_*.cpp` (Präfix) | `w3-ui`, `w3-text`, `w3-plt`, `w3-flow` |
+| `w4-cursor` | Cursortabelle `0x565e98`, Animation, Zeichnen, Tooltip | `ui/cursor.cpp`, `ui/cursor_table.*`, `tests/ui/test_cursor.cpp` | `w3-ui`, `w3-b2d`, `w2-eingabe` |
+| `w4-level` | Leveltabelle `0x596478`, Levelnamen der Trainingsknöpfe | `mission/level_table.cpp`, `tests/mission/test_level_table.cpp` | `w3-text` |
+| `w4-typkatalog` | Typkatalog `0x58e9f0`, `TypeCatalog`, Modellnamen | `game/units/type_catalog.cpp`, `game/units/type_catalog_table.cpp`, `game/units/model_names.*`, `tests/game/test_type_catalog.cpp`, `test_model_names.cpp` | `w3-plt`, `w3-text` |
+| `w4-zug` | ein Leser der Unit-Zeile: `Soldier` aus und nach `game_data::SavedUnit`, der Textcodec in `soldier` entfällt | `game/units/soldier.*`, `tests/game/test_soldier.cpp`, `test_platoon_soldier.cpp` | `w3-soldat`, `w3-plt` |
+| `w4-ton` | Effekt-, Musik- und Sprachtabellen der Exe, `audio::SoundSystem`, Werkzeug `restta_soundtest` | `audio/sound_system.cpp`, `audio/sound_tables.*`, `tests/audio/test_sound_system.cpp`, `test_sound_tables.cpp`, `tools/audio/soundtest.cpp` | `w3-sound`, `w2-mixer`, `w2-wav` |
+| `w4-methodik` | erste Fassung von `docs/methodik.md` (Meilenstein 9) | `docs/methodik.md` | keine |
+
+Verbindungen, die erst die Integration von Welle 4 herstellt (jedes Paket baut allein): `register_front_end_class` und `ScreenManager` in `FrontEndHost::make_screens`, `FontSet` und `CanvasRenderer` als Text und Zeichenfläche, `MouseCursor` als oberste Ebene, `SoundSystem` am Ton-Gerät und hinter `FrontEndHost::play_effect`/`play_music`, `TypeCatalog` für `check_platoon_types`, `level_table()` und `training_levels()` hinter `FrontEndHost`.
+
 ### Danach (Planung, Pakete werden im Architektur-Schritt der jeweiligen Welle ausgearbeitet)
 
-- Welle 4: Bildschirmverwaltung, Ladebildschirm und Front End bis zur Trainingsauswahl (U U4, U6, U7, Meilenstein 3), Mauszeiger mit Cursortabelle (Exe) und Tooltips (U U9), Renderer-Anzeige und Modi (R R9), Modelle zeichnen (R R8), Terrain-Stapel (R R10), Kamera und Terrainnetz (W W6, W7), Modellbibliothek (G), Typkatalog und Modellnamen als Exe-Tabellen (O E1, E9, setzt `game_data::UnitTypeLookup` um), Tontabellen als Exe-Tabelle (T T3) und `SoundSystem` (T T8, Meilenstein 4), Wegsuche (K P3), Animationswiedergabe (O E8), Missionsdateien (K P4, P5), Leveltabelle und Kampagne als Exe-Tabelle (K P6).
+- Aus dem alten Plan für Welle 4 nach Welle 5 verschoben (Welle 4 bleibt bei Meilenstein 3): Modelle zeichnen (R R8), Terrain-Stapel (R R10), Kamera und Terrainnetz (W W6, W7), Modellbibliothek (G), Wegsuche (K P3), Animationswiedergabe (O E8), Missionsdateien (K P4, P5), Debriefing-Punkte der Kampagne (K P6, `0x4b18f0`), Optionen (U U8).
 - Welle 5: Terrain und Kartenobjekte zeichnen, Welt-Fassade (W W8 bis W10, Meilenstein 5), Laufzeiteinheit (O E10), Einsatz-Eingabe (E E7), Missionssteuerung und Trainingsskripte (K P8 bis P13), HUD (U U13), Optionen (U U8).
 - Welle 6 und folgende: übrige Missionsskripte (K P14 bis P34), Kampagnenseiten, Laden/Speichern, Taktikkarten (U U10, U11, U14), Vergleichswerkzeuge (R R11, T T12).
 - Meilenstein 7: Indeo-5-Dekoder (T T10) und Filmspieler (T T11) mit Streaming-Textur; offen dafür aus Welle 2: AVI `coefs[32][2]` gegen `audio::adpcm::Coef` und ein `fmt`-Leser für einzelne Blöcke in `audio/wav.h`.
@@ -329,11 +368,11 @@ Tabellen, die nur in `StarshipTroopers.exe` stehen (keine Datei der Installation
 - Entstehung: von Hand aus Ghidra, `docs/` und dem Nachbau oder mit einem Skript, das die Werte ausgibt; Skripte nur über `uv run --no-project python -I` und nicht ins Repo, wenn sie Spieldaten in Dateien schreiben. Abgelegt wird nur die `.cpp`.
 - Stände: Die Tabellen gelten für alle drei Stände, solange die Docs keinen Unterschied der Werte belegen; Unterschiede kommen als eigene Spalte oder eigener Kommentar dazu.
 
-In Welle 3: Tragfähigkeit `0x56d288` bis `0x56d300`, Aufrüstungen `0x56d318`, Stufentabelle `0x56ccb8`, Höchstzahl je Rang `0x56cfd8` (`w3-soldat`), Klassentabelle der Kartenobjekte `0x5abd28` (`w3-terrain`). Danach (Welle 4): Typkatalog `0x58e9f0`, Modellnamen, Tontabellen `0x597c78`, `0x59e218`, `0x5a3398`, `0x58cf04`, Leveltabelle `0x596478`, Cursortabelle `0x565e98`.
+In Welle 3: Tragfähigkeit `0x56d288` bis `0x56d300`, Aufrüstungen `0x56d318`, Stufentabelle `0x56ccb8`, Höchstzahl je Rang `0x56cfd8` (`w3-soldat`), Klassentabelle der Kartenobjekte `0x5abd28` (`w3-terrain`). In der Vorbereitung von Welle 4: Videotabelle `0x58cf04` (`video/video_table.cpp`). In Welle 4: Typkatalog `0x58e9f0` und Modellnamen (`w4-typkatalog`), Effekt-, Musik- und Sprachtabellen `0x597c78`, `0x59e218`, `0x5a3398` (`w4-ton`), Leveltabelle `0x596478` und Levelnamen der Trainingsknöpfe (`w4-level`), Cursortabelle `0x565e98` (`w4-cursor`), Knopfnamen `0x58bb28` und Rahmenliste `0x58b948` des Front Ends (`w4-frontend`).
 
-## 16. Korrekturen an den Spezifikationen (Befunde aus Welle 2)
+## 16. Korrekturen an den Spezifikationen (Befunde aus Welle 2 und 3)
 
-Die neun Spezifikationen bleiben als Text unverändert; was die Pakete von Welle 2 am Original nachgemessen haben, gilt vor ihrem Text. Einzelheiten und Belege stehen in den Kommentaren am Code der genannten Dateien.
+Die neun Spezifikationen bleiben als Text unverändert; was die Pakete von Welle 2 und 3 am Original nachgemessen haben, gilt vor ihrem Text. Einzelheiten und Belege stehen in den Kommentaren am Code der genannten Dateien.
 
 | Spezifikation | Stelle | gilt jetzt | Beleg im Code |
 |---|---|---|---|
@@ -373,3 +412,43 @@ Die neun Spezifikationen bleiben als Text unverändert; was die Pakete von Welle
 | K `ki-missionen.md` | 2.2 | Maske `& 7` trifft Feld 3; Kantenbit 256 kommt nie im Laufzeitnetz an; Notizfeld 23 Zeichen | `nav/nav_file.h` |
 | K | 2.10 | Formationspuffer 40 Plätze, Plätze erben vom vorigen Abschnitt | `ai/formation_file.h` |
 | alle | Zahlenleser | `sscanf`-Formate nur über `data/scan.h` (Abschnitt 9) | `data/scan.h` |
+
+Befunde aus Welle 3 (eingetragen in der Vorbereitung von Welle 4):
+
+| Spezifikation | Stelle | gilt jetzt | Beleg im Code |
+|---|---|---|---|
+| S `start-schleife.md` | 4.3 | `loading_frame` holt Systemnachrichten (`pump`, ohne Auslieferung); maßgeblich für `FlowHost` ist `game/flow.h` | `app/loop.cpp`, `game/flow.h` |
+| S | 3.7 | Spalte "Film" gilt nur für die Wurzel Art 1 über das Front End (Modus 4 zeigt Bildschirm `0x32`, dann `0x23`) | `game/flow.h` |
+| S | 3.8 | im Tick, in dem die Blende ihr Ziel erreicht, wird keine Lautstärke gesetzt | `game/fade.h` |
+| S | 3.5.4, 3.7 Art 2 | die Wurzel ruft `0x538140` nicht auf | `game/flow.cpp` |
+| S | 3.2 | die Marke `START` folgt direkt auf `profile_clock_reset` (Anteil 0/0 im Original) | `app/startup.cpp` |
+| T `ton-video.md` | 2.4 | Videotabelle `0x58cf04`: drei Zeiger ohne abschließende 0 | `video/video_table.cpp` |
+| T | 3.3 | eine kaputte `sounddef.txt` lässt `game_init` scheitern (Spiel startet nicht); "Spiel läuft weiter" gilt nur für einzelne Töne | `audio/sound_def.h` |
+| T | 4.2 Skizzen | maßgeblich sind `SoundDefTable`, `MusicData`, `MusicStream` und `audio/sound_system.h` | `audio/*.h` |
+| D `dateien-formate.md` | 3.5 | die GUID-Meldungen `0x56d830` und `0x56d7cc` werden nie erreicht (immer `0x56d890`) | `game_data/platoon_file.h` |
+| D | 3.5 | Pflichtfelder und Vorgaben in `fn_4af440`: fehlender Name ergibt "UnNamed", `-1` als Wert wird abgelehnt | `game_data/platoon_file.cpp` |
+| D | 2.7 | `%f` der CRT rundet erst auf 17 gültige Stellen, dann auf 6 Nachkommastellen | `game_data/platoon_file.h` (`format_crt_f6`) |
+| D | 2.5 | `missiontext.ger` enthält Bytes über `0x7f`; in allen 24 `.ger`-Missionstexten enden Abschnitte an leeren Werten (297 Schlüssel nie gelesen) | `game_data/mission_text.h` |
+| D | 4.2 Skizzen | `Settings` als freie Funktionen, Registry in `platform/registry.h` | `config/settings.h` |
+| G `grafik-assets.md`, U `oberflaeche.md` | G 2.5, U 3.3 | die Bildliste eines Rahmens steht umgekehrt zur Datei (`0x539e90` hängt vorn an); `find_id` und `box_by_id` liefern bei doppelter Kennung das letzte Bild der Datei; Rahmen werden in umgekehrter Dateireihenfolge gezeichnet (`0x53b030`) | `assets/b2d.h`, `tools/assets/b2d_compose.cpp` |
+| G | 2.5 | 8 Bilder in `interface.b2d [F70]` verweisen auf die fehlende UId 261 | `tests/assets/test_b2d.cpp` |
+| U | 3.4, 7 Frage 4 | Knopfboxen: 100 normal, 101 gedrückt, 102 Zeiger darüber | `ui/button.h` |
+| U | 3.3, 4.3 | Knotenbit 0 heißt unsichtbar, Bit 2 aktiv | `ui/widget.h` |
+| U | 3.4, 7 Frage 6 | B2D-Knöpfe lösen ohne Verzögerung beim Loslassen aus; die Verzögerung 2 gilt nur für Anlegeflag 8 (im Nvidia-Stand ungenutzt) | `ui/button.h` |
+| U | 7 Frage 5 | Ereignisarten des Treffertests 3 bis 8 belegt | `ui/widget.h` |
+| G, R `renderer.md` | G 3.1, R 3.9 | Texturkennungen ab 1, `purge` macht alle Kennungen ungültig; Detailwerte außer 0, 1, 2 ändern nichts | `gfx/texture_registry.h` |
+| R | 3.6 | NearBlend nimmt den Bezugswert aus Punkt 0 der Clip-Ebenen (`0x100badf4` geschnitten, `0x100baf74` ungeschnitten) | `render/gl_renderer.cpp` |
+| R | 3.6 | `render_line_view_1000a050` (`SPPD_RenderLineV`) setzt keine Mischzustände | `render/gl_renderer.cpp` |
+| R | 3.12 | Streaming-Textur als `create_streaming`/`update_rgba` | `gfx/texture_registry.h` |
+| W `welt-terrain.md` | 2.4 | MATS-Texturverweis ist 0x104 Byte, nicht 0x108 | `world/terrain_file.cpp` |
+| W | 2.5 | FOBI+0x00 ist der Instanzname, FOBJ+0x38 fehlt in der Tabelle, der Klassenwert ist u32 | `world/terrain_file.cpp` |
+| W | 3.7 | `ray_triangle_hit_549880` ist einseitig und liefert die quadrierte Entfernung, `fn_548fb0` prüft nur Teil 0 | `world/model_tree.h` |
+| W | Bodenhöhe | Brücken über Kartenobjekte mit Maske `0x40` sollten einbezogen werden (offen, Welt-Fassade) | Bericht `w3-terrain` |
+| E `eingabe.md` | 3.10 | Grundwinkel der Voreinstellung ist `acos(y/Länge)`, negiert bei `x > 0`; Winkel in (-2pi, 2pi]; `+0x28..+0x30` ist der Augpunkt | `input/camera_control.cpp` |
+| E | 3.8 | mit Bit `0x200` kehrt `st_user_input_47ca70` in jedem Bild zurück | `input/bindings.cpp` |
+| E | 4.3 | das Rad zählt nur das Vorzeichen (±10 je Takt) | `input/camera_control.cpp` |
+| O `objekte-einheiten.md` | Frage 6 | Leser der Unit-Zeile ist `fn_4af440` | `game_data/platoon_file.h` |
+| O | 2.7 | Tragfähigkeitszeilen 0 und 1 korrigiert, `TooMany` mit den Daten unerreichbar; Rangnamen vermutlich `line424` bis `line432` | `game/units/loadout.h`, `game/units/rank_table.h` |
+| K `ki-missionen.md` | 2.2 | Kantenbit 256 ist die Portalmarke aus dem Editor (8906 von 8907 Paaren); ein Ring hat höchstens 39 Ecken; `region_at` ist 3D | `nav/nav_file.cpp`, `nav/nav_mesh.h` |
+| K | 2.7 | Absatzregel der Missionstexte: eine Zeile `.` ergibt nur einen Zeilenumbruch | `game_data/mission_text.h` |
+| K | 2.8 | `visitors` ist in 4 Dateien belegt; `0x52b5d0` nullt nicht alle Felder | `game_data/mission_interface.h` |

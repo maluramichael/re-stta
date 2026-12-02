@@ -552,3 +552,18 @@ TEST("data: Ini gegen GetPrivateProfileStringA (Installation)") {
 }
 
 #endif  // _WIN32
+
+TEST("data: Ini line_of zählt Zeilen wie get findet") {
+    // CR LF zählt einmal, CR und LF allein ebenso; Kommentare, Leerzeilen und Zeilen ohne '=' zählen mit.
+    const Ini ini = Ini::parse("; Kopf\r\n[A]\r\nx=1\r\n\r\n  Y = 2\rz\n[b]\nx=3\n[a]\nw=4\n");
+    CHECK_EQ(ini.line_of("A", "x"), 3);
+    CHECK_EQ(ini.line_of("a", "y"), 5);   // ohne Groß-/Kleinschreibung, getrimmter Schlüssel
+    CHECK_EQ(ini.line_of(" A ", "x"), 3);  // Abfrage um Leerzeichen gekürzt wie get
+    CHECK_EQ(ini.line_of("B", "X"), 8);
+    CHECK_EQ(ini.line_of("A", "z"), 0);   // Zeile ohne '=' ist kein Schlüssel
+    CHECK_EQ(ini.line_of("A", "w"), 0);   // zweiter Abschnitt [a] bleibt unsichtbar wie bei get
+    CHECK_EQ(ini.line_of("C", "x"), 0);
+    CHECK_EQ(Ini{}.line_of("A", "x"), 0);
+    // Gleiche Antwort wie get: wo get nullopt liefert, ist die Zeile 0, sonst größer 0.
+    for (const char* key : {"x", "y", "z", "w", "q"}) CHECK_EQ(ini.line_of("A", key) > 0, ini.get("A", key).has_value());
+}

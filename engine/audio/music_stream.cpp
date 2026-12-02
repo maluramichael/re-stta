@@ -17,12 +17,6 @@ constexpr size_t kPcmChunk = 1024;  // Frames je Nachladen bei PCM-Dateien (Musi
 
 bool is_adpcm(const WavInfo& info) { return info.format == static_cast<uint16_t>(WavFormat::MsAdpcm); }
 
-// Frames eines ADPCM-Blocks von bytes Byte unter der Grenze aus fmt; dieselbe Regel wie decode_wav.
-size_t block_frames(const WavInfo& info, size_t bytes) {
-    const int cap = adpcm::frames_in_block(bytes, info.channels);
-    return static_cast<size_t>(std::max(0, std::min(cap, info.samples_per_block)));
-}
-
 }  // namespace
 
 Result<std::shared_ptr<const MusicData>> parse_music(std::vector<uint8_t>&& file, Diagnostics* diag) {
@@ -94,7 +88,7 @@ bool MusicStream::fill() {
     if (is_adpcm(info)) {
         const size_t align = static_cast<size_t>(info.block_align);
         const size_t bytes = std::min(align, info.data_size - offset_);
-        const size_t limit = std::min(want, block_frames(info, bytes));
+        const size_t limit = std::min(want, adpcm_block_frames(info, bytes));
         int n = adpcm::decode_block(data + offset_, bytes, info.channels, info.samples_per_block, info.coefs.data(),
                                     static_cast<int>(info.coefs.size()), buf_.data(), static_cast<int>(limit));
         if (n == adpcm::kBadBlock) {

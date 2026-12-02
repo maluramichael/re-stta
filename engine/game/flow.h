@@ -53,13 +53,7 @@ inline constexpr int kLastCampaignLevel = 0x18;
 // Locale-Zeile des Übergangs nach einem Einsatz (locale_get_string(0x414) bei 0x402ae5).
 inline constexpr int kReturningToHqLine = 1044;
 
-// Intro-Filme, Videotabelle 0x58cf04 (drei Zeiger auf 0x58cf44, 0x58cf2c, 0x58cf10, Reihenfolge der Tabelle).
-// Datentest in tests/game/test_flow.cpp gegen die Exe. Gehört später zur Videotabelle (Welle 4, architektur.md 15).
-inline constexpr std::array<const char*, 3> kIntroMovies = {
-    "FMV/Hasbro Logo.avi",
-    "FMV/Bluetongue Logo.avi",
-    "FMV/Starship Troopers.avi",
-};
+// Die Intro-Filme stehen seit der Vorbereitung von Welle 4 nur noch in der Videotabelle video/video_table.h.
 
 // Was die Ablaufsteuerung von außen braucht. Umgesetzt von app::Engine (w3-loop) bzw. Attrappen im Test.
 class FlowHost {

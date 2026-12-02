@@ -494,17 +494,12 @@ TEST("game: Flow Fehler beim Moduswechsel wird gemeldet, Ablauf geht weiter") {
     CHECK(h.flow.transition());
 }
 
-TEST("game: Flow Intro-Filme wie die Videotabelle 0x58cf04 der Exe") {
+TEST("game: Flow Logzeilen und Marken wie die Exe") {
+    // Die Intro-Filme prüft seit der Vorbereitung von Welle 4 tests/video/test_video_table.cpp (eine Videoliste).
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const restta::files::FileSystem fs(dir);
-    for (const char* path : kIntroMovies) CHECK(fs.exists(path));
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    for (size_t i = 0; i < kIntroMovies.size(); ++i) {
-        const uint32_t p = exe.u32(0x58cf04 + static_cast<uint32_t>(4 * i));
-        CHECK_EQ(exe.cstring(p), std::string(kIntroMovies[i]));
-    }
     // Logzeilen und Marken wie im Original (Stichproben).
     CHECK_EQ(exe.cstring(0x560824), std::string("[ROOT]: Play movies!\n"));
     CHECK_EQ(exe.cstring(0x560894), std::string("ROOT: START"));

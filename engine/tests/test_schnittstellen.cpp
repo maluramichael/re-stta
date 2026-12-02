@@ -6,6 +6,7 @@
 #include "app/loop.h"
 #include "assets/image.h"
 #include "audio/pcm.h"
+#include "audio/sound_system.h"
 #include "config/options.h"
 #include "core/fourcc.h"
 #include "core/frame_clock.h"
@@ -17,12 +18,22 @@
 #include "data/ini.h"
 #include "data/pow.h"
 #include "data/scan.h"
+#include "game/units/type_catalog.h"
 #include "game/units/unit_types.h"
 #include "game_data/unit_type_lookup.h"
+#include "mission/level_table.h"
+#include "platform/display_mode.h"
 #include "platform/platform.h"
 #include "render/blend_state.h"
+#include "render/canvas_renderer.h"
+#include "render/display.h"
 #include "render/scene_state.h"  // zusammen mit blend_state.h: kDefaultFogColour nur einmal definiert
 #include "render/types.h"
+#include "ui/cursor.h"
+#include "ui/frontend/front_end.h"
+#include "ui/screen.h"
+#include "ui/text.h"
+#include "video/video_table.h"
 
 #include <cstdlib>
 
@@ -78,4 +89,34 @@ TEST("schnittstellen: Typen und Konstanten") {
     CHECK(!restta::game::units::valid_type(restta::game::units::kNoType));
     restta::Interpolated<float> x(1.0f);
     CHECK_EQ(x.at(restta::DrawTime{}), 1.0f);
+}
+
+TEST("schnittstellen: Header von Welle 4") {
+    // Nur Header-Inhalte: die Umsetzungen kommen von den Paketen der Welle 4 (architektur.md 7, 14).
+    CHECK_EQ(restta::ui::kFontCount, 4);
+    CHECK_EQ(restta::ui::kCursorCount, 31);
+    CHECK_EQ(restta::mission::kLevelCount, 25);
+    CHECK_EQ(restta::mission::kTrainingLevelCount, 4);
+    CHECK_EQ(restta::video::kIntroMovieCount, 3);
+    CHECK_EQ(restta::audio::kNoChannel, restta::audio::kNoVoice);
+    const restta::ui::TextStyle style;
+    CHECK(style.font == restta::ui::FontId::FrontEnd);
+    CHECK_EQ(style.scale, 1.0f);
+    const restta::ui::FrameRefs none;
+    CHECK(!none);
+    CHECK(none.button(3) == nullptr);
+    const restta::game::units::TypeEntry type;
+    CHECK_EQ(type.default_weapon, restta::game::units::kNoType);
+    const restta::platform::DisplayMode mode;
+    CHECK_EQ(mode.hz, 0);
+    // Suchfunktionen der Leveltabelle sind inline und arbeiten auf jeder Tabelle.
+    restta::mission::LevelEntry levels[3];
+    levels[0].name = "C1M1A";
+    levels[1].name = "C1M1D";
+    levels[2].name = "ENDGAME";
+    CHECK_EQ(restta::mission::level_index(levels, "c1m1d"), 1);
+    CHECK_EQ(restta::mission::level_index(levels, "C1M2"), -1);
+    CHECK(restta::mission::level_by_name(levels, "Endgame") == &levels[2]);
+    CHECK(restta::mission::next_level(levels, levels[0]) == &levels[1]);
+    CHECK(restta::mission::next_level(levels, levels[2]) == nullptr);
 }

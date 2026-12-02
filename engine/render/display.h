@@ -17,7 +17,7 @@
 #pragma once
 
 #include "core/math.h"
-#include "platform/platform.h"
+#include "platform/display_mode.h"  // nur der Datentyp, nicht die Plattform (Modulkarte, architektur.md 2)
 
 #include <optional>
 #include <span>
