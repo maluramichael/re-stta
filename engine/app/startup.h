@@ -26,7 +26,8 @@
 //   Platman         Ton-Init, Gitter, Knotenpool                                               -> "ROOT: Platman Init"
 //   Fade            Blende, Task 0x3a                                             -> "ROOT: Transition controller"
 //   InputTask       Eingabe, Task 2                                                            -> "ROOT: Input task"
-//   IntroMovies     ohne nomovies: "[ROOT]: Play movies!"; Videos werden übersprungen (Entscheidung 13.3)
+//   IntroMovies     ohne nomovies: "[ROOT]: Play movies!"; Videos der Videotabelle video/video_table.h werden
+//                   übersprungen (Entscheidung 13.3)
 //   FirstTask       Front End, Task 0x22                                          -> "ROOT: First task created"
 //   RootDone        Ton ans Fenster, Uhr warmlaufen (0x533f50)                                 -> "ROOT: Done"
 //   GameCreated     Wurzel angelegt (table_entry_1_register_402580)                            -> "CREATEGAME"
@@ -87,10 +88,6 @@ struct StartStepInfo {
 // Alle Schritte in Reihenfolge.
 std::span<const StartStepInfo> start_steps();
 const StartStepInfo& start_step_info(StartStep step);
-
-// Intro-Filme, die das Original ohne "nomovies" zeigt, in der Reihenfolge der Videotabelle 0x58cf04
-// (docs/engine/ton-video.md 2.4). Vorläufig hier, bis die Videotabelle als Exe-Tabelle kommt (Welle 4).
-std::span<const char* const> intro_movies();
 
 // Einhänger eines Startschritts. false bricht den Start ab (Exit-Code ungleich 0).
 using StartFn = std::function<bool()>;

@@ -1,9 +1,9 @@
 // Soldat des Platoons (Satz 0xbc Byte im Original, unit_new_4aef70) und seine Zeile im Spielstand
 // (docs/engine/objekte-einheiten.md 2.5, 3.2, 3.3; docs/engine/dateien-formate.md 2.7).
 //
-// Den INI-Rahmen der .plt, die Prüfsumme und die Plätze Unit0..Unit56 liest und schreibt game_data/platoon_file.h; hier
-// steht nur die Bedeutung eines Werts "Unit%d=<wert>": parse_unit_value (Leser fn_4af440, sscanf mit dem Format
-// 0x56d6a8) und format_unit_value (Schreiber fn_4afa00, fprintf mit dem Format 0x56d974).
+// Die .plt samt Unit-Zeile liest und schreibt nur game_data/platoon_file.h (29 Felder roh in game_data::SavedUnit, %f
+// über game_data::format_crt_f6). Hier steht die Bedeutung der Felder: soldier_from_saved (was fn_4af440 nach dem
+// sscanf mit dem Satz macht) und to_saved bzw. save_slot und soldiers_to_platoon (was fn_4afa00 vor dem fprintf tut).
 #pragma once
 
 #include "core/random.h"
@@ -11,10 +11,13 @@
 #include "game/units/attr_table.h"
 #include "game/units/promote_table.h"
 #include "game/units/unit_types.h"
+#include "game_data/platoon_file.h"
 #include "game_data/unit_type_lookup.h"
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -31,20 +34,22 @@ using SoldierStats = std::array<float, kSoldierStatCount>;
 // Flags +0x44 (objekte-einheiten.md 2.5; slots88_revalidate_4b1560, fn_4afa00).
 enum SoldierFlag : uint32_t {
     kSoldierDead = 0x2,       // tot; ohne kSoldierFlag8 verwirft slots88_revalidate_4b1560 den Soldaten
-    kSoldierNotSaved = 0x4,   // der Platz wird als "Unit%d=" (leer) geschrieben
+    kSoldierNotSaved = 0x4,   // der Platz wird als "Unit%d=" (leer) geschrieben (fn_4afa00)
     kSoldierFlag8 = 0x8,      // hält einen toten Soldaten im Platoon (0x4b1560), Bedeutung sonst offen
 };
-inline constexpr uint32_t kSoldierSaveMask = 0x21a;  // fn_4afa00 maskiert +0x44 vor dem Schreiben
+// Maske des Schreibers (u+0x44 &= 0x21a) steht als game_data::kSavedFlagsMask in platoon_file.h.
+static_assert(kSoldierNotSaved == game_data::kFlagNotSaved);
 
 inline constexpr TypeId kDefaultSoldierType = 122;     // 0x7a, Grundtyp in unit_new_4aef70 (Katalog: MI, männlich)
 inline constexpr TypeId kDefaultSoldierTypeFem = 123;  // 0x7b, Grundtyp weiblich (unit_slot_assign_4aeec0)
 inline constexpr TypeId kReserveBaseType = 116;        // 0x74, Grundtyp der Plätze 54..56 ohne Grundtyp (fn_4afa00)
+inline constexpr int kReserveFirstSlot = 54;           // 0x36, fn_4afa00
+inline constexpr int kReserveLastSlot = 56;            // 0x38
 inline constexpr int kDefaultFace = 22;                // 0x16, unit_new_4aef70
 inline constexpr int kSoldierNameMax = 63;             // Puffer +0x00 mit 64 Byte (strncpy64_4aef50)
 inline constexpr std::string_view kDefaultSoldierName = "Name";  // 0x56afd4, unit_new_4aef70
 inline constexpr int kAwardCount = 8;
 inline constexpr int kEquipmentSlots = 4;
-inline constexpr int kUnitLineFields = 29;             // fn_4af440: sscanf muss genau 0x1d liefern
 
 // Ausrüstungsplätze +0x88..+0x94 (row_slot_set_4b1180 schreibt +0x88 + Index * 4).
 enum EquipmentSlot : int { kWeapon0 = 0, kWeapon1 = 1, kTech0 = 2, kTech1 = 3 };
@@ -126,35 +131,65 @@ struct RecruitRoll {
 };
 RecruitRoll roll_recruit(MsvcRand& rng);
 
-// ---- Spielstandzeile (Format 0x56d974 / 0x56d6a8) ----
-//   "%[^"]" %d %f %f %f %f %f %f %f %d %d %d %d %d %s %s %s %s %s %s %s %d %d %d %d %d %d %d %d
-//   Name, Flags, 7 Werte, Rang, Abschüsse, Erfahrung, Einsätze, Gesicht, Grundtyp, Anzug, Spezialist, 4 Ausrüstung,
-//   8 Auszeichnungen. Typen als Typname des Katalogs, -1 als "NULL" (0x56da1c).
+// ---- Spielstand: Soldat aus und nach game_data::SavedUnit ----
+// Zuordnung der 29 Felder der Unit-Zeile (Formate 0x56d974 und 0x56d6a8, objekte-einheiten.md 2.5):
+//   name = Feld 1 (+0x00), flags = Feld 2 (+0x44), stats = Felder 3..9 (+0x5c..+0x74),
+//   ints_a = rank, kills, experience, missions, face (Felder 10..14: +0x54, +0x78, +0x7c, +0x80, +0x84),
+//   type_names = base, suit, specialist, equipment[0..3] (Felder 15..21: +0x48, +0x4c, +0x50, +0x88..+0x94),
+//   ints_b = awards (Felder 22..29: +0x98..+0xb4). Typen als Typname des Katalogs, -1 als "NULL" (0x56da1c).
 
-// Wert nach "Unit%d=" lesen wie fn_4af440: sscanf mit 0x56d6a8 über data::Scanner, Typnamen über types (ohne
-// Groß-/Kleinschreibung, unit_type_index_by_name_49b890; unbekannt und "NULL" werden -1), danach level aus der
-// Erfahrung (table_56cca8_by_threshold_4ae580).
-// Fehler, wenn sscanf nicht genau 29 Felder liefert (das Original bricht dann das Laden des ganzen Platoons ab,
-// Meldung 0x56d55c). Diagnosen: kein Typ (Code "0x56d644"), kein Grundtyp ("0x56d5e0"), unbekannter Typname
-// ("typname", nur hier), gekürzter Name ("name").
-// slot bleibt 0 (der Lader setzt den Platz). Hinweis für den Lader: Das Original legt jede gelesene Einheit mit
-// unit_new_4aef70 an und zieht dabei ein rand(); wer die Zufallsfolge des Originals braucht, zieht es dort.
-// ABWEICHUNG: Name über 63 Zeichen wird gekürzt (Original: Überlauf des 64-Byte-Puffers in +0x40 und folgende),
-// Typnamen beliebiger Länge (Original: Stapelpuffer).
-Result<Soldier> parse_unit_value(std::string_view value, const game_data::UnitTypeLookup& types,
-                                 Diagnostics* diag = nullptr);
+// Kennungen der Diagnostics dieser Umwandlung. Beim Lesen meldet soldier_from_saved außerdem
+// game_data::kPltDiagNoTypes (0x56d644) und kPltDiagNoBase (0x56d5e0) wie game_data::check_platoon_types.
+inline constexpr std::string_view kSoldierDiagTypeName = "unit.type_name";   // unbekannter Typname, als -1 gelesen
+inline constexpr std::string_view kSoldierDiagNameCut = "unit.name_cut";     // Name über 63 Zeichen gekürzt
+inline constexpr std::string_view kSoldierDiagBadType = "unit.bad_type";     // Typ ohne Namen im Katalog, als NULL
+inline constexpr std::string_view kSoldierDiagSaveNoTypes = "unit.save_no_types";  // Schreiber: drei Typen NULL
+                                                                                   // (0x56d9f4)
+inline constexpr std::string_view kSoldierDiagSaveNoBase = "unit.save_no_base";    // Schreiber: Grundtyp NULL
+                                                                                   // (0x56d9d8)
 
-// Wert nach "Unit%d=" schreiben wie fn_4afa00 (ohne Zeilenende): Flags wie gespeichert (prepare_for_save vorher),
-// Werte mit "%f", Typen als Name oder "NULL". Diagnosen wie im Schreiber: drei Typen leer ("0x56d9f4"), kein Grundtyp
-// ("0x56d9d8").
-// ABWEICHUNG: Ein Typ, den types nicht kennt (außerhalb 0..213), wird "NULL" (Original: Zeiger außerhalb des Katalogs).
-std::string format_unit_value(const Soldier& s, const game_data::UnitTypeLookup& types, Diagnostics* diag = nullptr);
+// Satz eines belegten Platzes wie fn_4af440 nach dem sscanf mit 29 Feldern: Felder übernehmen, +0x40 = slot (der
+// Leser setzt den Schleifenindex vor sscanf), Typnamen über types (ohne Groß-/Kleinschreibung wie
+// unit_type_index_by_name_49b890; "NULL" und unbekannte Namen werden -1), level aus der Erfahrung
+// (table_56cca8_by_threshold_4ae580). Alle drei Grundtypen -1: kPltDiagNoTypes (Meldung 0x56d644), erster -1:
+// kPltDiagNoBase (0x56d5e0); das Original meldet nur und lädt weiter. unknown_b8 bleibt 0 (unit_new_4aef70).
+// Hinweis für den Lader: Das Original legt jede gelesene Einheit mit unit_new_4aef70 an und zieht dabei ein rand();
+// wer die Zufallsfolge des Originals braucht, zieht es dort.
+// ABWEICHUNG: Name über 63 Zeichen wird gekürzt (Original: Überlauf des 64-Byte-Puffers in +0x40 und folgende).
+Soldier soldier_from_saved(const game_data::SavedUnit& u, int slot, const game_data::UnitTypeLookup& types,
+                           Diagnostics* diag = nullptr);
 
-// Schreibt fn_4afa00 den Platz als leer ("Unit%d=")? Leer bei Flag 4 oder leerem Namen.
-bool saved_as_empty(const Soldier& s);
-// Änderungen, die fn_4afa00 vor dem Schreiben am Soldaten selbst macht (bleiben im Speicher): Flags & 0x21a; auf den
-// Plätzen 54..56 ohne Grundtyp wird er 116 + weiblich (table_592488_field4_of_84_4aeab0 + 0x74). female: Gesicht
-// weiblich laut Tabelle 0x592488 (Exe-Tabelle, später).
-void prepare_for_save(Soldier& s, int slot, bool female);
+// Felder des Soldaten in die Reihenfolge der Unit-Zeile, Typen als Name oder "NULL" (fn_4afa00 vor dem fprintf
+// mit 0x56d974), ohne die Regeln für den Platz (save_slot). Diagnosen wie im Schreiber: drei Typen NULL
+// (kSoldierDiagSaveNoTypes, Meldung 0x56d9f4), Grundtyp NULL (kSoldierDiagSaveNoBase, 0x56d9d8); geschrieben wird
+// trotzdem.
+// ABWEICHUNG: Ein Typ, den types nicht kennt (außerhalb 0..213), wird "NULL" mit kSoldierDiagBadType (Original:
+// Zeiger außerhalb des Katalogs).
+game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup& types, Diagnostics* diag = nullptr);
+
+// Ein Platz wie die Schleife in fn_4afa00: nullopt (Platz "Unit%d=", 0x56d968) bei Flag 4 oder leerem Namen. Sonst
+// ändert es den Soldaten selbst, wie das Original (bleibt im Speicher): flags &= game_data::kSavedFlagsMask (0x21a);
+// auf den Plätzen 54..56 wird ein fehlender Grundtyp 116 + weiblich (table_592488_field4_of_84_4aeab0 + 0x74). Dann
+// to_saved. female: Gesicht weiblich laut Tabelle 0x592488 (Exe-Tabelle, später), gefragt nur in diesem Fall.
+std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female,
+                                              const game_data::UnitTypeLookup& types, Diagnostics* diag = nullptr);
+
+// Die 57 Plätze des Zugs (+0x164, 0x39 Zeiger); leer = kein Soldat.
+using PlatoonSoldiers = std::array<std::optional<Soldier>, game_data::kPlatoonUnitSlots>;
+
+// Ob ein Gesicht weiblich ist (Feld +4 der Gesichtertabelle 0x592488, table_592488_field4_of_84_4aeab0).
+using FaceIsFemale = std::function<bool(int face)>;
+
+// Alle belegten Plätze von p.units über soldier_from_saved (Schleife Unit0..Unit56 in fn_4af440). Die Texte der
+// Diagnostics beginnen mit "Unit<n>: ".
+PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
+                                      Diagnostics* diag = nullptr);
+
+// Alle Plätze über save_slot nach out.units (Schleife in fn_4afa00); die übrigen Felder von out bleiben. Ändert die
+// Soldaten wie das Original. face_female wird nur für die Plätze 54..56 ohne Grundtyp gefragt; leer gilt als
+// männlich. Die Texte der Diagnostics beginnen mit "Unit<n>: ".
+void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out,
+                         const game_data::UnitTypeLookup& types, const FaceIsFemale& face_female,
+                         Diagnostics* diag = nullptr);
 
 }  // namespace restta::game::units

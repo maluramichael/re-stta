@@ -10,9 +10,17 @@
 // Danach liest die Engine die Registry nie wieder. Startschalter (app/command_line.h) überschreiben Einstellungen nur
 // für einen Lauf und gehören nicht hierher.
 //
+// Ort der Datei (Entscheidung 13.6, vom Orchestrator gesetzt; Umsetzung w4-zusammenbau): choose_settings_location
+// wählt ihn je Lauf, load_or_create_settings_at liest bzw. legt die Datei dort an. Reihenfolge:
+//   1. Startschalter --settings DATEI: genau diese Datei (Ordner wird angelegt), sonst nichts geprüft.
+//   2. restta.ini im Spielordner vorhanden: dort (auch wenn der Ordner nicht beschreibbar ist; lesen geht).
+//   3. Spielordner beschreibbar: dort anlegen.
+//   4. restta.ini im Benutzerordner (platform::user_config_dir(), Ordner wird angelegt).
+//   5. Kein Benutzerordner bekannt: Spielordner (das Schreiben scheitert dann mit Diagnose settings.write).
+//
 // Fehlerbedingung von parse_settings: Error nur, wenn keiner der drei Abschnitte vorkommt (dann ist es keine
-// restta.ini); alles andere ist eine Diagnose mit Vorgabe. Zeilennummern kennt data::Ini nicht, darum steht in jeder
-// Diagnose line = 0 und Abschnitt und Schlüssel im Text.
+// restta.ini); alles andere ist eine Diagnose mit Vorgabe. Zeile über data::Ini::line_of (seit Welle 4): kaputte
+// und unbekannte Schlüssel tragen ihre Zeile, fehlende Zeile 0; Abschnitt und Schlüssel stehen immer im Text.
 #pragma once
 
 #include "config/legacy_registry.h"
@@ -20,6 +28,7 @@
 #include "core/files.h"
 #include "core/result.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -68,5 +77,47 @@ bool save_settings(files::FileSystem& fs, const Settings& s);
 // Ob die Datei vorhanden ist, entscheidet den Weg, nicht ob sie lesbar ist: Eine kaputte restta.ini ergibt Vorgaben
 // mit Diagnose, die Registry bleibt dann unberührt und die Datei wird nicht überschrieben.
 Settings load_or_create_settings(files::FileSystem& fs, LegacySource& legacy, Diagnostics* diag = nullptr);
+
+// Dasselbe mit anderem Dateinamen in der ersten Wurzel (Startschalter --settings mit eigenem Namen).
+Result<Settings> load_settings(const files::FileSystem& fs, std::string_view file, Diagnostics* diag = nullptr);
+bool save_settings(files::FileSystem& fs, std::string_view file, const Settings& s);
+Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, LegacySource& legacy,
+                                 Diagnostics* diag = nullptr);
+
+// ---------------------------------------------------------------- Ort der Datei (Entscheidung 13.6)
+
+enum class SettingsPlace : uint8_t {
+    CommandLine,  // --settings DATEI
+    GameDir,      // Spielordner (Entscheidung 13.4)
+    UserDir,      // Benutzerordner, weil der Spielordner nicht beschreibbar ist (13.6)
+};
+const char* settings_place_name(SettingsPlace p);  // für das Log
+
+struct SettingsLocation {
+    std::string dir;   // nativer Ordner mit Trenner am Ende ("./" für eine Datei ohne Ordner)
+    std::string file;  // Dateiname, ohne --settings kSettingsFile
+    SettingsPlace place = SettingsPlace::GameDir;
+    std::string path() const { return dir + file; }
+};
+
+// Prüfer, ob in einen Ordner geschrieben werden darf. In der Engine dir_writable, in Tests eine Attrappe (die Wahl
+// des Orts hängt so nicht an echten Schreibrechten).
+using WritableCheck = std::function<bool(const std::string& dir)>;
+
+// Wahl nach der Reihenfolge oben. game_dir und user_dir sind native Ordner (Trenner am Ende optional), user_dir leer,
+// wenn das System keinen nennt; override_path ist der Wert von --settings (leer = nicht angegeben). writable wird
+// höchstens einmal und nur für game_dir gerufen, nie mit --settings und nie, wenn restta.ini dort schon liegt.
+SettingsLocation choose_settings_location(const std::string& game_dir, const std::string& user_dir,
+                                          std::string_view override_path, const WritableCheck& writable);
+
+// Echte Prüfung: legt im Ordner eine kleine Probedatei an und löscht sie wieder. false, wenn der Ordner fehlt oder
+// das Anlegen scheitert.
+bool dir_writable(const std::string& dir);
+// Name der Probedatei von dir_writable.
+inline constexpr const char* kWriteProbeFile = "restta_write_probe.tmp";
+
+// load_or_create_settings an loc: legt loc.dir an, falls er fehlt (eine Ebene, wie platform::make_dir), und liest
+// bzw. schreibt loc.file nur dort, nie im Spielordner (außer loc zeigt dorthin).
+Settings load_or_create_settings_at(const SettingsLocation& loc, LegacySource& legacy, Diagnostics* diag = nullptr);
 
 }  // namespace restta::config

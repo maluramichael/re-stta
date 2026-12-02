@@ -39,6 +39,8 @@ bool MainLoop::quit_requested() const { return impl_->runner.quit_requested(); }
 
 uint64_t MainLoop::ticks() const { return impl_->runner.ticks(); }
 uint64_t MainLoop::frames() const { return impl_->runner.frames(); }
+uint64_t MainLoop::dropped_ticks() const { return impl_->runner.dropped_ticks(); }
+const FpsStats& MainLoop::fps() const { return impl_->runner.measure_clock().fps(); }
 
 int MainLoop::run(const LoopConfig& config) {
     Impl& m = *impl_;

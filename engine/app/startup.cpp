@@ -2,6 +2,7 @@
 #include "app/startup.h"
 
 #include "core/log.h"
+#include "video/video_table.h"
 
 namespace restta::app {
 
@@ -33,11 +34,6 @@ constexpr StartStepInfo kSteps[kStartStepCount] = {
     {StartStep::Cbugeye, "cbugeye", nullptr, false, "0x52b970(4, 1)"},
 };
 
-// Videotabelle 0x58cf04 (ton-video.md 2.4): genau drei Zeiger, ohne Endmarke (hinter dem dritten Zeiger beginnt der
-// Text, Datentest in tests/app/test_command_line.cpp). Dass das Front End die Filme beim Start in dieser Reihenfolge
-// zeigt, ist vermutet (ton-video.md 3.8).
-constexpr const char* kIntroMovies[] = {"FMV/Hasbro Logo.avi", "FMV/Bluetongue Logo.avi", "FMV/Starship Troopers.avi"};
-
 constexpr int index_of(StartStep s) { return static_cast<int>(s); }
 
 }  // namespace
@@ -45,8 +41,6 @@ constexpr int index_of(StartStep s) { return static_cast<int>(s); }
 std::span<const StartStepInfo> start_steps() { return kSteps; }
 
 const StartStepInfo& start_step_info(StartStep step) { return kSteps[index_of(step)]; }
-
-std::span<const char* const> intro_movies() { return kIntroMovies; }
 
 Startup::Startup(Profiler& profiler) : profiler_(profiler) {}
 
@@ -68,7 +62,9 @@ bool Startup::run_default(StartStep step) {
         // (0x40284b, Text 0x560824), dann je Film "Video übersprungen" und weiter wie nach dem Ende der Filme.
         if (!options_.no_movies) {
             log::info("[ROOT]: Play movies!");
-            for (const char* path : kIntroMovies) log::info("Video übersprungen: %s", path);
+            // Seit Welle 4 nur noch die Videotabelle 0x58cf04 (video/video_table.h), keine eigene Liste mehr.
+            for (const std::string_view path : video::intro_movies())
+                log::info("Video übersprungen: %.*s", static_cast<int>(path.size()), path.data());
         }
         return true;
     case StartStep::Cbugeye:

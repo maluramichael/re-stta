@@ -1,0 +1,309 @@
+// Front-End-Task, Klasse 0x22 (entry_22_message_52abf0 0x52abf0; docs/engine/oberflaeche.md 3.1, 3.2;
+// docs/engine/start-schleife.md 3.5, 3.7). Schnittstelle in front_end.h.
+//
+// Belegt am Nachbau (src/re/game/text_w24_12.cpp, naked asm 1:1):
+//   Art 1 (Create, a = Modus, b weitergereicht): Block 0x1818 Byte nullen; sound_stream_close_all_4f5230,
+//     sound_table_597c80_by_mask_4f4550(8) (Effekte der Ladegruppe 8); Ansicht mit Ebene 7 der Tabelle 0x560990
+//     und Zeichenrückruf send_35fff_7_cb_52b4e0 (setzt nur die Ansicht, zeichnet selbst nichts);
+//     names_lists_create_403610("Interface/Interface.b2d", self, Ansicht, 0x58b948, 0x58bb28, 0x28) nach +0x10;
+//     BugIcon-Rahmen (0x58b9c0) prüfen: je Bild muss unit_type_index_by_name_49b890 einen Typ finden, sonst bt_fatal
+//     0x58cac8; icon_tables_load_4ae7e0 nach +0x1c; Zeitgeber je Bild; send_15_479fc0(self); swap_5b1cd4_47a540(1).
+//     Dann nach a (Sprungtabelle 0x52b460): 0 -> 0x23 Hauptmenü; 1 -> Zug aus 0x5bb1a8 laden (fn_4af440), 0x28 mit
+//     b anlegen, 0x13 mit Seite 2 und b an 0x28; 2 -> nichts; 3 -> 0x31 Trainingsauswahl; 4 -> 0x32 Filmspieler.
+//     Am Ende input_dispatch_14_479fe0(0), frame_stats_warmup, field488_set_from_flag_401ad0(1).
+//   Art 2: Zeitgeber, Icon-Tabellen, Rahmen, Ansicht frei; sample_free_by_mask_4f4590(8).
+//   Art 5 (ein Kind ist fertig, Klasse in Kind+0xc, Ergebnis b), Tabelle 0x52b498 mit Index Klasse - 0x23:
+//     0x23 Hauptmenü (Fall 0, Tabelle 0x52b4ac): 0 Weiterspielen: Zug aus 0x5bb1a8 laden, 0x27 anlegen (Debugschalter
+//       0x58cd38 setzt den Level aus der Tabelle); 1 -> 0x24; 2 -> 0x25 (a = 0); 3 -> 0x36; 4 -> Art 2 mit 0 an sich
+//       selbst über die Warteschlange (Ende, Ergebnis 0 an die Wurzel); 5 -> 0x31.
+//     0x24 neuer Zug (Fall 1): 1 -> platoon_new_from_template_4af050(Block +0x20), Zug nach 0x5bb1a8 schreiben
+//       (fn_4afa00), 0x27; sonst 0x23.
+//     0x25 Laden (Fall 2): 0xa4, 0xa6, 0xa7 -> wie Art 5 von 0x23 mit 0 (Weiterspielen); 0xa5 -> wie Art 5 von 0x27
+//       mit 0x1c (zurück).
+//     0x27 Übersicht (Fall 3): 0x1a -> Zug frei, 0x25 (a = 1, Speichern); 0x1b -> ist der Level "endgame" (0x58caa8),
+//       wie Art 5 von 0x28 mit 9, sonst 0x28 anlegen, 0x13 mit Seite 1 an 0x28; 0x1c -> Zug frei, 0x31 bei Training
+//       (0x5bb1a4 == 1), sonst 0x23.
+//     0x28 Kampagne (Fall 4): 9 -> Zug nach 0x5bb1a8 schreiben, Art 2 mit 1 an sich selbst (Ende, Einsatz);
+//       0xa, 0x11 -> Zug neu laden, 0x27.
+//     0x31 Trainingsauswahl (Fall 5): 0x92 -> 0x23; 0x93 bis 0x96 -> 0x5bb1a4 = 1, 0x5bb1a8 = "platoons/training.plt",
+//       platoon_new_preset_4af160(Tabelle 0x58bf4c + Kennung * 4), Zug schreiben, 0x27.
+//     0x32 Filme (Fall 6): 0 -> 0x32 mit b = 1, 1 -> 0x32 mit b = 2, 2 -> 0x23.
+//     0x36 Optionen (Fall 7): 0x23.
+//   0x82e: Tooltip, 0xe13 (Grafik neu laden): Rahmen und Icon-Tabellen neu.
+//
+// Abbildung: Der Task besitzt die Bildschirmverwaltung (FrontEndHost::make_screens) und den FrontEndContext. Die
+// Wurzel der Verwaltung ist FrontEndRoot (Klasse 0x22), alle Bildschirme liegen als Kinder darüber; Art 5 ist
+// FrontEndRoot::on_child_closed. Die Mission ist der Level des Zugs; mission_selected kommt direkt vor dem Ende mit 1.
+// ABWEICHUNG (vorläufig, Wunsch im Bericht): Züge werden nicht geschrieben (inplay.plt, training.plt); der Zug lebt
+// im FrontEndContext. Die Vorgabezüge des Trainings (platoon_new_preset_4af160) und der Vorlage
+// (platoon_new_from_template_4af050) werden nicht gebaut, nur ihr Level gesetzt.
+#include "ui/frontend/front_end.h"
+
+#include "core/files.h"
+#include "core/log.h"
+#include "game/flow.h"
+#include "ui/frontend/campaign.h"
+#include "ui/frontend/frontend_screen.h"
+#include "ui/frontend/main_menu.h"
+#include "ui/frontend/training_select.h"
+
+#include <memory>
+#include <string>
+
+namespace restta::ui::frontend {
+
+namespace {
+
+constexpr int kMoviesKind = 0x32;
+constexpr std::string_view kEndgameLevel = "endgame";  // 0x58caa8
+constexpr std::string_view kNewPlatoonLevel = "c1m2";  // 0x56d458, Level eines neuen Zugs (0x4af050)
+
+// Wurzel der Bildschirmverwaltung: der Block des Front Ends mit der Auswertung von Art 5.
+class FrontEndRoot final : public Screen {
+public:
+    explicit FrontEndRoot(FrontEndContext& ctx) : Screen(game::kFrontEndClass), ctx_(ctx) {}
+
+    void start(int64_t mode, int64_t b) {
+        switch (mode) {
+        case game::kFrontEndMainMenu:
+            open_main_menu();
+            break;
+        case game::kFrontEndCampaign:
+            // Zug aus 0x5bb1a8; im Modus 1 ist das immer inplay.plt (das Training kommt als Modus 3 zurück).
+            if (!load_inplay()) {
+                open_main_menu();
+                break;
+            }
+            open(std::make_unique<CampaignScreen>(ctx_, CampaignScreen::kPageDebriefing, b));
+            break;
+        case game::kFrontEndTraining:
+            open(std::make_unique<TrainingSelectScreen>(ctx_));
+            break;
+        case game::kFrontEndMovies:
+            // Videos bis Meilenstein 7 übersprungen (13.3); die Liste kennt die Wurzel (video/video_table.h).
+            log::info("Front End: Filmspieler 0x32 übersprungen, weiter mit dem Hauptmenü");
+            open_main_menu();
+            break;
+        default:
+            // ABWEICHUNG: Modus 2 und unbekannte Modi legen im Original nichts an (Front End ohne Bildschirm).
+            log::warn("Front End: unbekannter Modus %lld, Hauptmenü", static_cast<long long>(mode));
+            open_main_menu();
+            break;
+        }
+    }
+
+    void on_child_closed(int child_kind, int64_t result) override {
+        switch (child_kind) {
+        case MainMenuScreen::kKind:
+            main_menu_result(result);
+            break;
+        case NewPlatoonScreen::kKind:
+            if (result == 1) {
+                // platoon_new_from_template_4af050: Level 0x56d458; Namen aus der Vorlage.
+                ctx_.campaign.platoon.reset();
+                ctx_.campaign.level = std::string(kNewPlatoonLevel);
+                open_overview();
+            } else {
+                open_main_menu();
+            }
+            break;
+        case LoadSaveScreen::kKind:
+            // Original: 0xa4, 0xa6, 0xa7 laden inplay.plt neu (Fall 0 von 0x23). inplay.plt ist dort immer der laufende
+            // Zug (geschrieben bei NP_OK, beim Laden kopiert); hier lebt er im Speicher, LoadSaveScreen setzt ihn beim
+            // Laden.
+            if (result == kLoadCancel) {
+                overview_result(kOverviewBack);
+            } else {
+                open_overview();
+            }
+            break;
+        case OverviewScreen::kKind:
+            overview_result(result);
+            break;
+        case CampaignScreen::kKind:
+            if (result == kLaunchTeam) {
+                launch();
+            } else {
+                open_overview();  // 0xa, 0x11: Zug neu laden (hier unverändert im Speicher), 0x27
+            }
+            break;
+        case TrainingSelectScreen::kKind:
+            if (result >= kTraining1 && result <= kTraining4) {
+                const auto names = ctx_.host.training_levels();
+                const size_t k = static_cast<size_t>(result - kTraining1);
+                if (k >= names.size()) {
+                    log::error("Front End: kein Level für Trainingsknopf %lld", static_cast<long long>(result));
+                    open(std::make_unique<TrainingSelectScreen>(ctx_));
+                    break;
+                }
+                ctx_.campaign = CampaignState{};
+                ctx_.campaign.training = true;
+                ctx_.campaign.level = std::string(names[k]);
+                open_overview();
+            } else {
+                open_main_menu();
+            }
+            break;
+        case OptionsScreen::kKind:
+            open_main_menu();
+            break;
+        default:
+            break;
+        }
+    }
+
+private:
+    void open_main_menu() { open(std::make_unique<MainMenuScreen>(ctx_)); }
+    void open_overview() { open(std::make_unique<OverviewScreen>(ctx_)); }
+
+    bool load_inplay() {
+        auto p = game_data::load_platoon(ctx_.host.files(), game_data::kSlotInPlay);
+        if (!p) {
+            // ABWEICHUNG: Das Original legt 0x27 auch ohne Zug an und liest dann hinter einem Nullzeiger.
+            log::error("Front End: Zug %s nicht lesbar: %s",
+                       std::string(game_data::platoon_path(game_data::kSlotInPlay)).c_str(), p.error().c_str());
+            return false;
+        }
+        ctx_.campaign = CampaignState{};
+        ctx_.campaign.platoon = p.take();
+        ctx_.campaign.level = ctx_.campaign.platoon->current_level;
+        return true;
+    }
+
+    void main_menu_result(int64_t result) {
+        switch (result) {
+        case kContinueGame:
+            if (load_inplay()) {
+                open_overview();
+            } else {
+                open_main_menu();
+            }
+            break;
+        case kNewGame:
+            open(std::make_unique<NewPlatoonScreen>(ctx_));
+            break;
+        case kLoadGame:
+            open(std::make_unique<LoadSaveScreen>(ctx_, false));
+            break;
+        case kGameOptions:
+            open(std::make_unique<OptionsScreen>(ctx_));
+            break;
+        case kExitGame:
+            if (ctx_.finish) ctx_.finish(game::kFrontEndQuit);
+            break;
+        case kTraining:
+            open(std::make_unique<TrainingSelectScreen>(ctx_));
+            break;
+        default:
+            break;
+        }
+    }
+
+    void overview_result(int64_t result) {
+        switch (result) {
+        case kOverviewSave:
+            // Original gibt den Zug frei und lädt ihn nach dem Speichern aus inplay.plt neu; hier bleibt er im Speicher.
+            open(std::make_unique<LoadSaveScreen>(ctx_, true));
+            break;
+        case kOverviewLaunch:
+            if (files::iequals(ctx_.campaign.level, kEndgameLevel)) {
+                launch();
+            } else {
+                open(std::make_unique<CampaignScreen>(ctx_, CampaignScreen::kPageBriefing));
+            }
+            break;
+        case kOverviewBack: {
+            const bool training = ctx_.campaign.training;
+            ctx_.campaign.platoon.reset();
+            if (training) {
+                open(std::make_unique<TrainingSelectScreen>(ctx_));
+            } else {
+                open_main_menu();
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+
+    // 0x28 mit 9: Zug schreiben (fn_4afa00), Ende mit 1. Der Name kommt aus der Leveltabelle, wenn es den Level gibt.
+    void launch() {
+        const mission::LevelEntry* e = ctx_.level_entry();
+        const std::string name = e ? std::string(e->name) : ctx_.campaign.level;
+        ctx_.stop_music();  // Art 2 von 0x28: sound_stream_close_all_4f5230
+        ctx_.host.mission_selected(name, ctx_.campaign.training);
+        if (ctx_.finish) ctx_.finish(game::kFrontEndStartMission);
+    }
+
+    FrontEndContext& ctx_;
+};
+
+class FrontEndTask final : public Task {
+public:
+    explicit FrontEndTask(FrontEndHost& host) : host_(host) {}
+    ~FrontEndTask() override { shut_down(); }
+
+    int64_t on_message(TaskKernel& k, Msg msg, const MsgArgs& args) override {
+        switch (msg) {
+        case Msg::Create:
+            create(k, args);
+            break;
+        case Msg::Destroy:
+            shut_down();
+            break;
+        default:
+            break;
+        }
+        return 0;
+    }
+
+private:
+    void create(TaskKernel& k, const MsgArgs& args) {
+        ctx_ = std::make_unique<FrontEndContext>(host_);
+        const TaskId self = id();
+        ctx_->finish = [&k, self](int64_t result) { k.finish(self, result); };
+        ctx_->stop_music();  // sound_stream_close_all_4f5230
+        screens_ = host_.make_screens();
+        if (!screens_) {
+            log::error("Front End: keine Bildschirmverwaltung");
+            k.finish(self, game::kFrontEndQuit);
+            return;
+        }
+        input_ = host_.add_input([this](const input::InputFrame& in, float tick_seconds) {
+            if (screens_) screens_->update(in, tick_seconds);
+        });
+        draw_ = host_.add_draw([this](Canvas& canvas) {
+            if (screens_) screens_->draw(canvas);
+        });
+        auto root = std::make_unique<FrontEndRoot>(*ctx_);
+        FrontEndRoot* r = root.get();
+        screens_->set_root(std::move(root));
+        r->start(args.a, args.b);
+        host_.settle_clock();  // frame_stats_warmup
+    }
+
+    void shut_down() {
+        if (input_) host_.remove(input_);
+        if (draw_) host_.remove(draw_);
+        input_ = draw_ = 0;
+        screens_.reset();
+        ctx_.reset();
+    }
+
+    FrontEndHost& host_;
+    std::unique_ptr<FrontEndContext> ctx_;
+    std::unique_ptr<ScreenHost> screens_;
+    uint32_t input_ = 0;
+    uint32_t draw_ = 0;
+};
+
+}  // namespace
+
+void register_front_end_class(TaskKernel& kernel, FrontEndHost& host) {
+    kernel.register_class(
+        game::kFrontEndClass, [&host]() -> std::unique_ptr<Task> { return std::make_unique<FrontEndTask>(host); },
+        "FrontEnd");
+}
+
+}  // namespace restta::ui::frontend

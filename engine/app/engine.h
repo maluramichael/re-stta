@@ -2,33 +2,69 @@
 // start-schleife.md 3.1) und beim Beenden umgekehrt ab (architektur.md 6). Subsysteme bekommen Referenzen auf genau
 // die Dienste, die sie brauchen, nie die ganze Engine.
 //
-// Stand Welle 3: Dateien, Fenster, Ton-Gerät, Task-Kern, Zeitgeber, Spiel-Uhr, Hauptschleife, Profiler, Startablauf.
-// Dienste paralleler Pakete (config::Settings mit restta.ini, game_data::LocaleTable, render::Renderer,
-// audio::SoundSystem, input::InputSampler, Ablaufsteuerung) kommen bei der Integration dazu: als Mitglieder an der
-// Stelle aus architektur.md 6 und als Einhänger der Startschritte (startup().set(...)). Darum bindet dieser Header
-// kein Welle-3-Modul ein.
+// Stand Welle 4 (w4-zusammenbau): Dateien, Einstellungen (restta.ini, Ort nach Entscheidung 13.6), Locale, Fenster,
+// Renderer mit Texturregister und GL-Texturbackend, Ton-Gerät, Eingabe-Abtastung, Task-Kern, Zeitgeber, Spiel-Uhr,
+// Hauptschleife, Profiler, Startablauf, Ablaufsteuerung (game/flow.h, Wurzel mit Blende und Übergang) über
+// EngineFlowHost, FrontEndHost der Engine. Die Oberfläche der Nachbarpakete (Front-End-Klasse 0x22, ScreenManager,
+// Schrift, Canvas-Adapter, Mauszeiger, Tonsystem) steckt die Integration über add_class_registrar, front_end().links(),
+// flow_host().links() und set_own_cursor ein.
 //
-// Vorgaben der Engine für Startschritte:
-//   CommandLine  Warnungen der Startschalter ins Log
+// Integration Welle 4 (link_services in engine.cpp): Klasse 0x22 (ui::frontend::register_front_end_class), Schrift
+// ui::FontSet (geladen bei "ROOT: Load Fonts", zusammen mit den Zeigerbildern und dem Tooltip-Rahmen), Zeichenfläche
+// render::CanvasRenderer, Bildschirmverwaltung ui::ScreenManager, Leveltabelle mission::level_table(), Mauszeiger
+// ui::MouseCursor (Systemzeiger versteckt) und audio::SoundSystem am Ton-Gerät (Effekte, Musik, Lautstärke der
+// Blenden). Der Mauszeiger ist eine eigene Ebene nach der Blende der Wurzel.
+//
+// Startschritte (Einhänger der Engine, sonst gilt die Vorgabe aus app/startup.cpp):
+//   Settings     restta.ini lesen bzw. anlegen (config::choose_settings_location, load_or_create_settings_at);
+//                Registry nur lesend und nur ohne restta.ini (13.4)
+//   CommandLine  Warnungen der Startschalter ins Log; Startschalter überschreiben Einstellungen für diesen Lauf
 //   EngineInit   Uhr beruhigen (frame_stats_warmup 0x533f50 am Ende von engine_init 0x533910)
-//   Window       Fenster 640x480 mit OpenGL öffnen, OpenGL-Version ins Log; scheitert es, endet der Start
-//   Platman      Ton-Gerät öffnen (Stille, mit --tone 0,5 s Sinus 440 Hz), außer mit --nosound oder "sound 0"
-//   RootDone     Uhr beruhigen (0x533f50 in der Wurzel)
-// und für das Herunterfahren: Root schließt das Ton-Gerät (Wurzel Art 2 schließt den Ton), Display das Fenster.
+//   Language     Locale in der Sprache der Einstellungen (0x401700, 0x401a70); Fehler: Log, leere Tabelle, weiter
+//   Window       Fenster 640x480 (create_main_window 0x401fe0), danach Renderer (OpenGL 2.1); scheitert eins, endet
+//                der Start mit Exit-Code ungleich 0 (architektur.md 9)
+//   Display      Front End 640x480 über den FlowHost, Fenster zentrieren (game_init 0x401e70)
+//   RootStart    Ablaufsteuerung anlegen, Klassen eintragen, Wurzel anlegen (connect_root); alle ROOT-Marken und die
+//                Zeilen "Video übersprungen" schreibt die Wurzel, genau einmal
+// Herunterfahren: Root beendet die Wurzel und schließt das Ton-Gerät; Display gibt Texturen, Renderer und Fenster frei
+// (in dieser Reihenfolge, solange der GL-Kontext lebt).
+//
+// Je Tick (Phase::Input): InputSampler::end_tick mit dem Cursorbereich der logischen Fläche und dem Briefkasten der
+// Anzeige, der InputFrame geht an genau einen Empfänger (set_input_receiver, Vorgabe: das Front End).
+// Je Bild (add_draw, in dieser Reihenfolge): Renderer::begin_frame, Oberfläche (FrontEndHost-Zeichner auf dem Canvas
+// der Integration, danach Flush wie am Ende eines Ansichtsknotens), Blende der Wurzel (fadeblank.ppm, nur wenn
+// game::fade_draws), Mauszeiger samt Tooltip, Renderer::end_frame, Bildschirmfoto (--shot), Ereignisse der
+// Testschalter (--click, --key).
 #pragma once
 
 #include "app/command_line.h"
+#include "app/flow_host.h"
+#include "app/front_end_host.h"
 #include "app/loop.h"
 #include "app/startup.h"
+#include "audio/sound_system.h"
+#include "config/settings.h"
 #include "core/files.h"
 #include "core/frame_clock.h"
 #include "core/profile.h"
 #include "core/tasks.h"
 #include "core/timers.h"
+#include "game/flow.h"
+#include "game_data/locale.h"
+#include "gfx/texture_registry.h"
+#include "input/input_frame.h"
 #include "platform/platform.h"
+#include "render/canvas_renderer.h"
+#include "render/gl_texture_backend.h"
+#include "render/renderer.h"
+#include "ui/cursor.h"
+#include "ui/text.h"
 
 #include <atomic>
+#include <functional>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace restta::app {
 
@@ -39,6 +75,9 @@ std::string find_game_dir(const std::string& data_dir);
 
 class Engine {
 public:
+    // Empfänger des InputFrame je Tick (Front End oder später der Einsatz).
+    using InputReceiver = std::function<void(const input::InputFrame& in, float tick_seconds)>;
+
     explicit Engine(const CommandLine& command_line);
     ~Engine();  // ruft stop()
     Engine(const Engine&) = delete;
@@ -46,32 +85,71 @@ public:
 
     // Startablauf. false: ein Schritt ist gescheitert (Log), Exit-Code ungleich 0.
     bool start();
-    // Hauptschleife mit den Grenzen aus den Startschaltern (--frames, --ticks, --novsync). Rückgabe: Exit-Code.
+    // Hauptschleife mit den Grenzen aus Startschaltern und Einstellungen. Rückgabe: Exit-Code.
     int run();
     // Herunterfahren (einmalig, auch nach gescheitertem Start).
     void stop();
 
-    // Einstellungen der Schleife aus den Startschaltern.
+    // Einstellungen der Schleife: Startschalter (--frames, --ticks, --novsync) vor restta.ini ([Display] VSync,
+    // MaxFps).
     LoopConfig loop_config() const;
 
+    // ---------------------------------------------------------------- Einhänger für die Integration
+    // Klasse beim Kern eintragen, bevor die Wurzel angelegt wird (z.B. ui::frontend::register_front_end_class).
+    void add_class_registrar(ClassRegistrar registrar) { registrars_.push_back(std::move(registrar)); }
+    // Empfänger der Eingabe-Phase; leer = das Front End (front_end().deliver_input).
+    void set_input_receiver(InputReceiver receiver) { input_receiver_ = std::move(receiver); }
+    // Eigener Mauszeiger der Oberfläche (ui::MouseCursor): versteckt den Systemzeiger über dem Fenster wie
+    // main_wndproc 0x4021b0 (SetCursor(nullptr)); aus zeigt ihn wieder. Vorgabe aus, bis die Integration den Zeiger
+    // zeichnet. Wirkt sofort bzw. beim Öffnen des Fensters.
+    void set_own_cursor(bool on);
+    bool own_cursor() const { return own_cursor_; }
+
+    // ---------------------------------------------------------------- Zustand und Dienste
     const CommandLine& command_line() const { return command_line_; }
     const std::string& game_dir() const { return game_dir_; }
     bool has_game_data() const { return has_game_data_; }
+    const config::Settings& settings() const { return settings_; }
+    const config::SettingsLocation& settings_location() const { return settings_location_; }
+    bool no_movies() const { return command_line_.no_movies || settings_.no_movies; }
 
     Profiler& profiler() { return profiler_; }
     files::FileSystem& files() { return files_; }
+    const game_data::LocaleTable& locale() const { return locale_; }
+    game_data::Language language() const { return language_; }
     platform::Window& window() { return window_; }
+    render::Renderer& renderer() { return renderer_; }
+    gfx::TextureRegistry& textures() { return textures_; }
     platform::AudioDevice& audio() { return audio_; }
+    input::InputSampler& input() { return input_; }
     TaskKernel& kernel() { return kernel_; }
     FrameTimers& frame_timers() { return frame_timers_; }
     MsTimers& ms_timers() { return ms_timers_; }
     FrameClock& game_clock() { return game_clock_; }
     MainLoop& loop() { return loop_; }
     Startup& startup() { return startup_; }
+    EngineFlowHost& flow_host() { return flow_host_; }
+    game::Flow* flow() { return flow_.get(); }  // ab dem Startschritt RootStart
+    EngineFrontEndHost& front_end() { return front_end_; }
+    const ui::FontSet& fonts() const { return fonts_; }
+    ui::MouseCursor& cursor() { return cursor_; }
+    audio::SoundSystem& sound() { return sound_; }
+    bool sound_ready() const { return sound_live_.load(); }
 
 private:
+    void link_services();
+    void load_surface();
+    bool load_settings();
+    void load_locale();
     bool open_window();
-    bool open_audio();
+    void open_audio();
+    void close_audio();
+    void close_graphics();
+    void on_event(const platform::Event& e);
+    void on_input(const FrameTime& t);
+    void draw_fade();
+    void draw_cursor();
+    void take_shot(uint64_t frame);
 
     // Reihenfolge der Mitglieder = Reihenfolge des Aufbaus (architektur.md 6), Abbau umgekehrt.
     CommandLine command_line_;
@@ -79,15 +157,37 @@ private:
     bool has_game_data_ = false;
     Profiler profiler_;
     files::FileSystem files_;
+    config::Settings settings_;
+    config::SettingsLocation settings_location_;
+    game_data::LocaleTable locale_;
+    game_data::Language language_ = game_data::Language::English;
     platform::Window window_;
+    render::Renderer renderer_;
+    render::CanvasRenderer canvas_{renderer_};  // Zeichenfläche der Oberfläche (begin_frame je Bild)
+    render::GlTextureBackend gl_textures_;  // vor textures_: das Register hält einen Zeiger darauf
+    gfx::TextureRegistry textures_;
+    ui::FontSet fonts_;       // die vier Schriften, geladen bei "ROOT: Load Fonts"
+    ui::MouseCursor cursor_;  // eigener Mauszeiger, Bilder mit den Schriften geladen
     std::atomic<int> tone_frames_{0};  // vor audio_: der Ton-Thread liest es bis audio_.close()
+    // Vor audio_: der Ton-Thread ruft sound_.mixer().render, solange sound_live_ gesetzt ist (bis audio_.close()).
+    audio::SoundSystem sound_;
+    std::atomic<bool> sound_live_{false};
     platform::AudioDevice audio_;
+    input::InputSampler input_;
     TaskKernel kernel_;
     FrameTimers frame_timers_;
     MsTimers ms_timers_;
     FrameClock game_clock_;  // Spiel-Uhr, logische Zeit ab 0 (app/tick_runner.h)
     MainLoop loop_;
+    EngineFlowHost flow_host_;
+    std::unique_ptr<game::Flow> flow_;  // nach Kern, Zeitgebern und Uhr: die Wurzel hängt daran
+    EngineFrontEndHost front_end_;
+    std::vector<ClassRegistrar> registrars_;
+    InputReceiver input_receiver_;
     Startup startup_;
+    bool own_cursor_ = false;
+    // sprites/effects/fadeblank.ppm, beim ersten Zeichnen bzw. bei GraphicsReload angemeldet
+    render::TextureId fade_texture_ = render::kNoTexture;
 };
 
 }  // namespace restta::app

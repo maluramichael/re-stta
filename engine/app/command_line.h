@@ -27,15 +27,46 @@
 //   --nosound         kein Ton-Gerät
 //   --novsync         ohne vsync (dann höchstens LoopConfig::max_fps Bilder je Sekunde)
 //   --debug           Log-Stufe Debug, jedes Ereignis ins Log
+//   --settings DATEI  Einstellungsdatei für diesen Lauf (statt restta.ini im Spielordner bzw. Benutzerordner,
+//                     config::choose_settings_location); der Ordner wird angelegt
+//
+// Schalter für Testläufe ohne Fokus (Welle 4, w4-zusammenbau). BILD ist die Nummer des gezeichneten Bildes ab 1
+// (DrawTime::frame); die Ereignisse gehen nach dem Zeichnen dieses Bildes in den Event-Sink, die Eingabe sieht sie
+// also im nächsten Tick. Mehrfach erlaubt.
+//   --click X,Y,BILD  linke Maustaste an X,Y (logische Pixel der Spielfläche, 640x480 im Front End): Bewegen und
+//                     Drücken nach Bild BILD, Loslassen nach Bild BILD + 1; über render::Display in Fensterpixel
+//   --key NAME,BILD   Taste (Name wie Esc, Enter, Space, Up, F1, A, 0; key_from_name) drücken nach Bild BILD,
+//                     loslassen nach Bild BILD + 1
+//   --shot BILD[,BILD...]  Rückpuffer nach dem Zeichnen von Bild BILD (vor dem swap) als restta_shot_<BILD>.png
+//                     neben die Exe (app/screenshot.h)
 #pragma once
 
+#include "platform/platform.h"
+
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+namespace restta::render {
+class Display;
+}
+
 namespace restta::app {
+
+// --click X,Y,BILD
+struct ScriptedClick {
+    int x = 0, y = 0;  // logische Pixel
+    int frame = 0;     // Bild, nach dem gedrückt wird (ab 1)
+};
+
+// --key NAME,BILD
+struct ScriptedKey {
+    platform::Key key = platform::Key::Unknown;
+    int frame = 0;
+};
 
 struct CommandLine {
     // Originalschalter. Nicht angegeben: std::nullopt bzw. false (dann gilt die Einstellung oder die Vorgabe).
@@ -58,6 +89,10 @@ struct CommandLine {
     bool no_sound = false;  // --nosound
     bool no_vsync = false;  // --novsync
     bool debug = false;
+    std::string settings_path;           // --settings DATEI, leer = Ort nach Entscheidung 13.6
+    std::vector<ScriptedClick> clicks;   // --click, in Reihenfolge der Angabe
+    std::vector<ScriptedKey> keys;       // --key
+    std::vector<int> shots;              // --shot, aufsteigend ohne doppelte
 
     // Was nicht passte: unbekannte Argumente und fehlerhafte Werte als fertiger Text für das Log.
     std::vector<std::string> warnings;
@@ -70,5 +105,19 @@ struct CommandLine {
 CommandLine parse_command_line(std::span<const std::string_view> args);
 // argv wie an main: argv[0] (Programmname) wird übersprungen.
 CommandLine parse_command_line(int argc, const char* const* argv);
+
+// Tastenname für --key ohne Groß-/Kleinschreibung: Esc/Escape, Enter/Return, Space, Tab, Backspace, Up, Down, Left,
+// Right, Home, End, PageUp, PageDown, Insert, Delete, F1 bis F12, A bis Z, 0 bis 9. nullopt bei unbekanntem Namen.
+std::optional<platform::Key> key_from_name(std::string_view name);
+
+// Ereignisse der Schalter --click und --key nach dem Zeichnen von Bild frame, in dieser Reihenfolge: erst das
+// Loslassen aus Bild frame - 1, dann die neuen Drücke (Maus: Bewegen, dann Drücken). Mauspunkte sind Fensterpixel im
+// Briefkasten der Anzeige (render::Display::viewport): das erste Fensterpixel, das die Eingabe (input::window_to_game)
+// wieder auf den logischen Pixel abbildet; bei Fenstern ab der logischen Größe genau dieser Pixel.
+std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t frame, const render::Display& display);
+// Bild frame soll als Bildschirmfoto gespeichert werden (--shot).
+bool wants_shot(const CommandLine& cl, uint64_t frame);
+// Letztes Bild, für das ein Testschalter etwas vorhat (0 ohne): Klicks und Tasten bis Bild + 1, Fotos.
+int last_scripted_frame(const CommandLine& cl);
 
 }  // namespace restta::app

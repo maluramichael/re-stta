@@ -1,22 +1,20 @@
-// Tests für game/units/soldier (Soldat, Werteblock 0x4b04e0/0x4b1430, Anlegen 0x4aef70/0x4aeff0, Unit-Zeile
-// 0x56d6a8/0x56d974). Erfundene Typen und Namen; die Spielstände der Installation nur zur Laufzeit (RESTTA_DATA).
+// Tests für game/units/soldier (Soldat, Werteblock 0x4b04e0/0x4b1430, Anlegen 0x4aef70/0x4aeff0, Soldat aus und nach
+// game_data::SavedUnit wie fn_4af440/fn_4afa00). Erfundene Typen und Namen; die Spielstände der Installation nur zur
+// Laufzeit (RESTTA_DATA). Den Rundlauf ganzer Spielstände prüft test_platoon_soldier.cpp.
 #include "test.h"
 
 #include "core/files.h"
 #include "core/random.h"
-#include "core/text.h"
 #include "exe_image.h"
 #include "game/units/attr_table.h"
 #include "game/units/loadout.h"
 #include "game/units/promote_table.h"
 #include "game/units/rank_table.h"
 #include "game/units/soldier.h"
+#include "game_data/platoon_file.h"
 #include "game_data/unit_type_lookup.h"
 
-#include <cstdio>
-#include <limits>
-#include <map>
-#include <memory>
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -74,32 +72,9 @@ private:
     std::vector<std::string> names_;
 };
 
-// Ohne Exe: vergibt Indizes in der Reihenfolge des ersten Auftretens (reicht für den Rundlauf).
-class GrowingLookup : public game_data::UnitTypeLookup {
-public:
-    std::optional<int> index_of(std::string_view name) const override {
-        for (size_t i = 0; i < names_.size(); ++i)
-            if (upper(names_[i]) == upper(name)) return static_cast<int>(i);
-        if (name == "NULL" || names_.size() >= static_cast<size_t>(kTypeCount)) return std::nullopt;
-        names_.emplace_back(name);
-        return static_cast<int>(names_.size() - 1);
-    }
-    std::string_view name_of(int index) const override {
-        return index >= 0 && static_cast<size_t>(index) < names_.size() ? std::string_view(names_[static_cast<size_t>(index)])
-                                                                          : "";
-    }
+std::string f6(float v) { return game_data::format_crt_f6(v); }
 
-private:
-    mutable std::vector<std::string> names_;
-};
-
-std::string f6(float v) {
-    char b[64];
-    std::snprintf(b, sizeof b, "%f", static_cast<double>(v));
-    return b;
-}
-
-bool has_code(const Diagnostics& d, const char* code) {
+bool has_code(const Diagnostics& d, std::string_view code) {
     for (const auto& x : d)
         if (x.code == code) return true;
     return false;
@@ -146,9 +121,20 @@ struct World {
     SoldierTables tables() const { return {attr, catalog, promote}; }
 };
 
-const char* kLine =
-    "\"Max Muster\" 0 19.400000 19.400000 77.599998 48.500000 29.099998 19.400000 0.000000 0 3 120 2 23 TYPE_122 NULL "
-    "NULL TYPE_190 NULL TYPE_203 NULL 1 0 0 0 0 2 0 0";
+// Satz der erfundenen Zeile
+//   "Max Muster" 0 19.400000 19.400000 77.599998 48.500000 29.099998 19.400000 0.000000 0 3 120 2 23 TYPE_122 NULL
+//   NULL TYPE_190 NULL TYPE_203 NULL 1 0 0 0 0 2 0 0
+// so, wie game_data::parse_platoon ihn liefert.
+game_data::SavedUnit saved_line() {
+    game_data::SavedUnit u;
+    u.name = "Max Muster";
+    u.flags = 0;
+    u.values = {19.4f, 19.4f, 77.599998f, 48.5f, 29.099998f, 19.4f, 0.0f};
+    u.ints_a = {0, 3, 120, 2, 23};
+    u.type_names = {"TYPE_122", "NULL", "NULL", "TYPE_190", "NULL", "TYPE_203", "NULL"};
+    u.ints_b = {1, 0, 0, 0, 0, 2, 0, 0};
+    return u;
+}
 
 }  // namespace
 
@@ -302,171 +288,241 @@ TEST("game: Ränge hochzählen und Stufe zurücksetzen wie 0x4ae720 und 0x4ae7b0
     CHECK_EQ(s.stats[6], 7.0f);
 }
 
-TEST("game: Unit-Zeile Rundlauf mit erfundener Zeile (Format 0x56d6a8/0x56d974)") {
+
+TEST("game: Soldat aus SavedUnit wie fn_4af440 (jedes Feld an seinem Platz)") {
     FakeLookup types;
     Diagnostics d;
-    auto s = parse_unit_value(kLine, types, &d);
-    REQUIRE(s.ok());
+    const Soldier s = soldier_from_saved(saved_line(), 7, types, &d);
     CHECK(d.empty());
-    CHECK_EQ(s->name, std::string("Max Muster"));
-    CHECK_EQ(s->flags, 0u);
-    CHECK_NEAR(s->stats[2], 77.599998, 1e-5);
-    CHECK_EQ(s->rank, 0);
-    CHECK_EQ(s->kills, 3);
-    CHECK_EQ(s->experience, 120);
-    CHECK_EQ(s->level, 2);  // aus der Erfahrung (0x4ae580)
-    CHECK_EQ(s->missions, 2);
-    CHECK_EQ(s->face, 23);
-    CHECK_EQ(s->base, TypeId{122});
-    CHECK_EQ(s->suit, kNoType);
-    CHECK_EQ(s->equipment[kWeapon0], TypeId{190});
-    CHECK_EQ(s->equipment[kTech0], TypeId{203});
-    CHECK_EQ(s->awards[0], 1);
-    CHECK_EQ(s->awards[5], 2);
-    CHECK_EQ(format_unit_value(*s, types), std::string(kLine));
+    CHECK_EQ(s.name, std::string("Max Muster"));
+    CHECK_EQ(s.slot, 7);  // +0x40 = Schleifenindex
+    CHECK_EQ(s.flags, 0u);
+    CHECK_EQ(f6(s.stats[2]), std::string("77.599998"));
+    CHECK_EQ(s.rank, 0);
+    CHECK_EQ(s.kills, 3);
+    CHECK_EQ(s.experience, 120);
+    CHECK_EQ(s.level, 2);  // aus der Erfahrung (0x4ae580)
+    CHECK_EQ(s.missions, 2);
+    CHECK_EQ(s.face, 23);
+    CHECK_EQ(s.base, TypeId{122});
+    CHECK_EQ(s.suit, kNoType);
+    CHECK_EQ(s.specialist, kNoType);
+    CHECK_EQ(s.equipment[kWeapon0], TypeId{190});
+    CHECK_EQ(s.equipment[kWeapon1], kNoType);
+    CHECK_EQ(s.equipment[kTech0], TypeId{203});
+    CHECK_EQ(s.equipment[kTech1], kNoType);
+    CHECK_EQ(s.awards[0], 1);
+    CHECK_EQ(s.awards[5], 2);
+    CHECK_EQ(s.unknown_b8, 0);
+    // Zurück ergibt denselben Satz.
+    Diagnostics w;
+    CHECK(to_saved(s, types, &w) == saved_line());
+    CHECK(w.empty());
+
+    // Jedes Feld mit eigenem Wert: Reihenfolge der Felder 10..14, 15..21 und 22..29.
+    game_data::SavedUnit u;
+    u.name = "A";
+    u.flags = 0x218;
+    u.values = {1, 2, 3, 4, 5, 6, 7};
+    u.ints_a = {3, 11, 1800, 13, 14};
+    u.type_names = {"type_122", "TYPE_92", "TYPE_116", "TYPE_190", "TYPE_191", "TYPE_203", "TYPE_204"};
+    u.ints_b = {21, 22, 23, 24, 25, 26, 27, -28};
+    const Soldier x = soldier_from_saved(u, 0, types);
+    CHECK_EQ(x.flags, 0x218u);
+    for (size_t i = 0; i < 7; ++i) CHECK_EQ(x.stats[i], static_cast<float>(i + 1));
+    CHECK_EQ(x.rank, 3);
+    CHECK_EQ(x.kills, 11);
+    CHECK_EQ(x.experience, 1800);
+    CHECK_EQ(x.level, 10);
+    CHECK_EQ(x.missions, 13);
+    CHECK_EQ(x.face, 14);
+    CHECK_EQ(x.base, TypeId{122});  // ohne Groß-/Kleinschreibung
+    CHECK_EQ(x.suit, TypeId{92});
+    CHECK_EQ(x.specialist, TypeId{116});
+    CHECK_EQ(x.equipment[kWeapon0], TypeId{190});
+    CHECK_EQ(x.equipment[kWeapon1], TypeId{191});
+    CHECK_EQ(x.equipment[kTech0], TypeId{203});
+    CHECK_EQ(x.equipment[kTech1], TypeId{204});
+    for (size_t i = 0; i < 7; ++i) CHECK_EQ(x.awards[i], static_cast<int32_t>(21 + i));
+    CHECK_EQ(x.awards[7], -28);
 }
 
-TEST("game: Unit-Zeile Randfälle") {
+TEST("game: Soldat nach SavedUnit wie fn_4afa00 (jedes Feld an seinem Platz)") {
     FakeLookup types;
-    // Leerraum wie sscanf, Typnamen ohne Groß-/Kleinschreibung; Ausgabe normalisiert.
-    const std::string messy =
-        "\"A\"\t2  1 2 3 4 5 6 7\r\n 1 0 0 0 22 type_122 TYPE_92 TYPE_116 NULL NULL NULL NULL 0 0 0 0 0 0 0 0 ";
-    auto s = parse_unit_value(messy, types);
-    REQUIRE(s.ok());
-    CHECK_EQ(s->flags, 2u);
-    CHECK_EQ(s->suit, TypeId{92});
-    CHECK_EQ(s->specialist, TypeId{116});
-    CHECK_EQ(format_unit_value(*s, types),
-             std::string("\"A\" 2 1.000000 2.000000 3.000000 4.000000 5.000000 6.000000 7.000000 1 0 0 0 22 TYPE_122 "
-                         "TYPE_92 TYPE_116 NULL NULL NULL NULL 0 0 0 0 0 0 0 0"));
-
-    // 28 Felder: Fehler (Original bricht das Laden des Platoons ab, 0x56d55c).
-    std::string short_line = kLine;
-    short_line.resize(short_line.rfind(' '));
-    CHECK(!parse_unit_value(short_line, types).ok());
-    CHECK(!parse_unit_value("", types).ok());
-    CHECK(!parse_unit_value("\"\" 0 1 2 3 4 5 6 7 0 0 0 0 0 A B C D E F G 0 0 0 0 0 0 0 0", types).ok());
-    CHECK(!parse_unit_value(" \"A\" 0 1 2 3 4 5 6 7 0 0 0 0 0 A B C D E F G 0 0 0 0 0 0 0 0", types).ok());
-
-    // Unbekannte Typen werden -1, alle drei leer: beide Meldungen.
+    Soldier s;
+    s.name = "B";
+    s.flags = 0x10;  // to_saved maskiert nicht, das tut save_slot
+    s.stats = {-1.5f, 1234567.0f, 0.0000004f, 0.0000006f, 5, 6, 7};
+    s.rank = 4;
+    s.kills = 41;
+    s.experience = 42;
+    s.missions = 43;
+    s.face = 44;
+    s.base = 123;
+    s.suit = 92;
+    s.specialist = kNoType;
+    s.equipment = {190, kNoType, 203, 204};
+    s.awards = {1, 2, 3, 4, 5, 6, 7, -8};
     Diagnostics d;
-    auto n = parse_unit_value("\"A\" 0 1 2 3 4 5 6 7 0 0 0 0 0 NULL FOO NULL NULL NULL NULL NULL 0 0 0 0 0 0 0 0", types,
-                              &d);
-    REQUIRE(n.ok());
-    CHECK_EQ(n->base, kNoType);
-    CHECK_EQ(n->suit, kNoType);
-    CHECK(has_code(d, "typname"));
-    CHECK(has_code(d, "0x56d644"));
-    CHECK(has_code(d, "0x56d5e0"));
+    const game_data::SavedUnit u = to_saved(s, types, &d);
+    CHECK(d.empty());
+    CHECK_EQ(u.name, std::string("B"));
+    CHECK_EQ(u.flags, 0x10u);
+    CHECK(u.values == s.stats);
+    CHECK(u.ints_a == (std::array<int32_t, 5>{4, 41, 42, 43, 44}));
+    CHECK(u.type_names == (std::array<std::string, 7>{"TYPE_123", "TYPE_92", "NULL", "TYPE_190", "NULL", "TYPE_203",
+                                                      "TYPE_204"}));
+    CHECK(u.ints_b == s.awards);
+    // Rückweg über den Text der .plt (einziger Leser und Schreiber: game_data/platoon_file).
+    game_data::PlatoonFile p;
+    p.save_name = "S";
+    p.lieutenant = "L";
+    p.platoon_name = "P";
+    p.current_level = "C1M1A";
+    p.units[3] = u;
+    const auto bytes = game_data::write_platoon(p, "Thu Jan 01 00:00:00 1970\n");
+    const std::string text(bytes.begin(), bytes.end() - 4);
+    CHECK(text.find("Unit3=\"B\" 16 -1.500000 1234567.000000 0.000000 0.000001 5.000000 6.000000 7.000000 4 41 42 43 "
+                    "44 TYPE_123 TYPE_92 NULL TYPE_190 NULL TYPE_203 TYPE_204 1 2 3 4 5 6 7 -8\r\n") !=
+          std::string::npos);
+    auto back = game_data::parse_platoon(bytes);
+    REQUIRE(back.ok());
+    REQUIRE(back->units[3].has_value());
+    const Soldier t = soldier_from_saved(*back->units[3], 3, types);
+    CHECK(back->units[3]->type_names == u.type_names);
+    CHECK_EQ(t.stats[0], -1.5f);
+    CHECK_EQ(t.stats[1], 1234567.0f);
+    CHECK_EQ(t.stats[2], 0.0f);       // %f mit 6 Nachkommastellen
+    CHECK_EQ(t.stats[3], 0.000001f);
+    CHECK_EQ(t.face, 44);
+    CHECK_EQ(t.awards[7], -8);
+}
+
+TEST("game: Typnamen und Namen beim Umwandeln (Diagnostics)") {
+    FakeLookup types;
+    // Unbekannte Typen werden -1 mit Meldung, "NULL" in jeder Schreibweise ohne; alle drei Grundtypen -1: beide
+    // Meldungen wie fn_4af440 (0x56d644, dann 0x56d5e0).
+    game_data::SavedUnit u = saved_line();
+    u.type_names = {"null", "FOO", "NULL", "NULL", "NULL", "NULL", "NULL"};
+    Diagnostics d;
+    const Soldier s = soldier_from_saved(u, 5, types, &d);
+    CHECK_EQ(s.base, kNoType);
+    CHECK_EQ(s.suit, kNoType);
+    int type_name_notes = 0;
+    for (const auto& x : d) {
+        if (x.code == kSoldierDiagTypeName) ++type_name_notes;
+        CHECK(x.text.rfind("Unit5: ", 0) == 0);
+    }
+    CHECK_EQ(type_name_notes, 1);  // nur FOO
+    CHECK(has_code(d, game_data::kPltDiagNoTypes));
+    CHECK(has_code(d, game_data::kPltDiagNoBase));
+    // Dieselbe Prüfung in game_data kommt zum selben Ergebnis.
+    game_data::PlatoonFile p;
+    p.units[5] = u;
+    Diagnostics c;
+    CHECK(game_data::check_platoon_types(p, types, &c).ok());
+    CHECK(has_code(c, game_data::kPltDiagNoTypes));
+    CHECK(has_code(c, game_data::kPltDiagNoBase));
+
+    // Nur der Grundtyp fehlt: nur 0x56d5e0.
+    u.type_names[1] = "TYPE_92";
+    Diagnostics d2;
+    soldier_from_saved(u, 0, types, &d2);
+    CHECK(!has_code(d2, game_data::kPltDiagNoTypes));
+    CHECK(has_code(d2, game_data::kPltDiagNoBase));
+
+    // Schreiber: drei Typen NULL meldet beide (0x56d9f4, 0x56d9d8), geschrieben wird trotzdem.
     Diagnostics w;
-    CHECK(format_unit_value(*n, types, &w).find(" NULL NULL NULL NULL NULL NULL NULL ") != std::string::npos);
-    CHECK(has_code(w, "0x56d9f4"));
-    CHECK(has_code(w, "0x56d9d8"));
+    const game_data::SavedUnit back = to_saved(s, types, &w);
+    CHECK_EQ(back.type_names[0], std::string("NULL"));
+    CHECK(has_code(w, kSoldierDiagSaveNoTypes));
+    CHECK(has_code(w, kSoldierDiagSaveNoBase));
+    // ABWEICHUNG: Typ außerhalb des Katalogs wird NULL mit Meldung.
+    Soldier bad;
+    bad.equipment[kTech1] = 300;
+    Diagnostics wb;
+    CHECK_EQ(to_saved(bad, types, &wb).type_names[6], std::string("NULL"));
+    CHECK(has_code(wb, kSoldierDiagBadType));
+    CHECK(!has_code(wb, kSoldierDiagSaveNoBase));
 
     // Name über 63 Zeichen: gekürzt (ABWEICHUNG).
+    u.name = std::string(70, 'n');
     Diagnostics dn;
-    auto lng = parse_unit_value("\"" + std::string(70, 'n') + "\"" + std::string(kLine).substr(12), types, &dn);
-    REQUIRE(lng.ok());
-    CHECK_EQ(lng->name.size(), size_t{63});
-    CHECK(has_code(dn, "name"));
-
-    // Negative und große Werte, Flags als %d.
-    Soldier x;
-    x.flags = 0x21a;
-    x.stats = {-1.5f, 1234567.0f, 0.0000004f, 0.0000006f, 0, 0, 0};
-    x.awards[7] = -3;
-    const std::string out = format_unit_value(x, types);
-    CHECK(out.find("\"Name\" 538 -1.500000 1234567.000000 0.000000 0.000001 ") == 0);
-    CHECK(out.rfind(" -3") == out.size() - 3);
-    auto back = parse_unit_value(out, types);
-    REQUIRE(back.ok());
-    CHECK_EQ(format_unit_value(*back, types), out);
-    // ABWEICHUNG: nicht endliche Werte werden 0.000000.
-    x.stats[0] = std::numeric_limits<float>::quiet_NaN();
-    CHECK(format_unit_value(x, types).find("\"Name\" 538 0.000000 ") == 0);
+    CHECK_EQ(soldier_from_saved(u, 0, types, &dn).name.size(), size_t{63});
+    CHECK(has_code(dn, kSoldierDiagNameCut));
 }
 
-TEST("game: Vorbereitung zum Schreiben wie fn_4afa00") {
+TEST("game: Regeln des Schreibers je Platz wie fn_4afa00") {
+    FakeLookup types;
     Soldier s;
-    s.flags = 0xffffffffu;
+    s.flags = 0xfffffffbu;  // alles außer Bit 2
     s.base = kNoType;
-    prepare_for_save(s, 53, true);
-    CHECK_EQ(s.flags, 0x21au);
-    CHECK_EQ(s.base, kNoType);
-    prepare_for_save(s, 54, false);
+    Diagnostics d;
+    auto u = save_slot(s, 53, true, types, &d);
+    REQUIRE(u.has_value());
+    CHECK_EQ(s.flags, 0x21au);  // bleibt am Soldaten
+    CHECK_EQ(u->flags, 0x21au);
+    CHECK_EQ(s.base, kNoType);  // Platz 53: kein Ersatz
+    CHECK(has_code(d, kSoldierDiagSaveNoBase));
+    CHECK(d.front().text.rfind("Unit53: ", 0) == 0);
+    u = save_slot(s, 54, false, types);
     CHECK_EQ(s.base, TypeId{116});
+    CHECK_EQ(u->type_names[0], std::string("TYPE_116"));
     s.base = kNoType;
-    prepare_for_save(s, 56, true);
+    save_slot(s, 56, true, types);
     CHECK_EQ(s.base, TypeId{117});
     s.base = 122;
-    prepare_for_save(s, 55, true);
+    save_slot(s, 55, true, types);
     CHECK_EQ(s.base, TypeId{122});
-    CHECK(!saved_as_empty(s));
-    s.flags = kSoldierNotSaved;
-    CHECK(saved_as_empty(s));
-    s.flags = 0;
+    // Bit 2 oder leerer Name: Platz leer, Soldat unverändert.
+    s.flags = kSoldierNotSaved | 0x1;
+    CHECK(!save_slot(s, 0, false, types).has_value());
+    CHECK_EQ(s.flags, kSoldierNotSaved | 0x1u);
+    s.flags = 0x1;
     s.name.clear();
-    CHECK(saved_as_empty(s));
+    CHECK(!save_slot(s, 0, false, types).has_value());
+    CHECK_EQ(s.flags, 0x1u);
 }
 
-namespace {
+TEST("game: ganzer Zug aus und nach PlatoonFile") {
+    FakeLookup types;
+    game_data::PlatoonFile p;
+    p.units[0] = saved_line();
+    p.units[54] = saved_line();
+    p.units[54]->type_names[0] = "NULL";
+    p.units[54]->ints_a[4] = 90;  // Gesicht
+    p.units[55] = saved_line();
+    p.units[55]->flags = 0x4;     // gelesen wird er, geschrieben nicht
+    Diagnostics d;
+    PlatoonSoldiers soldiers = soldiers_from_platoon(p, types, &d);
+    CHECK(soldiers[0].has_value());
+    CHECK(!soldiers[1].has_value());
+    REQUIRE(soldiers[54].has_value());
+    CHECK_EQ(soldiers[54]->slot, 54);
+    CHECK(has_code(d, game_data::kPltDiagNoBase));
+    CHECK(soldiers[55].has_value());
 
-// Werte "Unit%d=" aller Spielstände der Installation (Zeilen, die mit "Unit" beginnen und einen Wert haben).
-struct UnitLine {
-    std::string file;
-    std::string key;
-    std::string value;
-};
-
-std::vector<UnitLine> unit_lines(const files::FileSystem& fs) {
-    std::vector<UnitLine> out;
-    for (const std::string& name : fs.list("platoons")) {
-        if (name.size() < 4 || upper(name.substr(name.size() - 4)) != ".PLT") continue;
-        const auto text = fs.read_text("platoons/" + name);
-        if (!text) continue;
-        text::LineReader lr(*text);
-        std::string_view line;
-        while (lr.next(line)) {
-            if (line.substr(0, 4) != "Unit") continue;
-            const size_t eq = line.find('=');
-            if (eq == std::string_view::npos) continue;
-            const std::string_view v = text::trim(line.substr(eq + 1));
-            if (v.empty()) continue;
-            out.push_back({name, std::string(line.substr(0, eq)), std::string(v)});
-        }
-    }
-    return out;
-}
-
-}  // namespace
-
-TEST("game: Unit-Zeilen aller Spielstände laufen rund (RESTTA_DATA)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    const test::ExeImage exe(dir);
-    std::unique_ptr<game_data::UnitTypeLookup> types;
-    if (exe.is_nvidia())
-        types = std::make_unique<ExeLookup>(exe);
-    else
-        types = std::make_unique<GrowingLookup>();
-    const auto lines = unit_lines(fs);
-    REQUIRE(!lines.empty());
-    int ok = 0;
-    for (const UnitLine& l : lines) {
-        Diagnostics d;
-        auto s = parse_unit_value(l.value, *types, &d);
-        if (!s.ok()) {
-            test::fail(__FILE__, __LINE__, l.file + " " + l.key + ": " + s.error());
-            continue;
-        }
-        if (exe.is_nvidia()) CHECK(d.empty());
-        if (format_unit_value(*s, *types) == l.value)
-            ++ok;
-        else
-            test::fail(__FILE__, __LINE__, l.file + " " + l.key + " läuft nicht rund");
-    }
-    CHECK_EQ(ok, static_cast<int>(lines.size()));
+    std::vector<int> asked;
+    game_data::PlatoonFile out;
+    out.units[1] = saved_line();  // wird überschrieben (Platz 1 ist leer)
+    soldiers_to_platoon(
+        soldiers, out, types,
+        [&](int face) {
+            asked.push_back(face);
+            return face >= 84;
+        },
+        nullptr);
+    CHECK(asked == std::vector<int>{90});  // nur Platz 54 ohne Grundtyp
+    CHECK(out.units[0] == p.units[0]);
+    CHECK(!out.units[1].has_value());
+    REQUIRE(out.units[54].has_value());
+    CHECK_EQ(out.units[54]->type_names[0], std::string("TYPE_117"));
+    CHECK_EQ(soldiers[54]->base, TypeId{117});  // bleibt am Soldaten
+    CHECK(!out.units[55].has_value());
+    // Ohne Gesichtertabelle gilt männlich.
+    soldiers[54]->base = kNoType;
+    soldiers_to_platoon(soldiers, out, types, nullptr);
+    CHECK_EQ(out.units[54]->type_names[0], std::string("TYPE_116"));
 }
 
 TEST("game: Werte von Unit1 in inplay.plt sind 0.97 mal Zeile 123 (RESTTA_DATA)") {
@@ -478,23 +534,22 @@ TEST("game: Werte von Unit1 in inplay.plt sind 0.97 mal Zeile 123 (RESTTA_DATA)"
     auto attr = load_db_attr(fs);
     REQUIRE(attr.ok());
     const ExeLookup types(exe);
-    std::optional<Soldier> unit1;
-    for (const UnitLine& l : unit_lines(fs)) {
-        if (upper(l.file) != "INPLAY.PLT" || l.key != "Unit1") continue;
-        auto s = parse_unit_value(l.value, types);
-        REQUIRE(s.ok());
-        unit1 = *s;
-    }
-    REQUIRE(unit1.has_value());
-    CHECK_EQ(unit1->base, TypeId{123});
-    CHECK_EQ(unit1->rank, 0);
+    auto plt = game_data::load_platoon(fs, game_data::kSlotInPlay);
+    REQUIRE(plt.ok());
+    Diagnostics d;
+    const PlatoonSoldiers soldiers = soldiers_from_platoon(*plt, types, &d);
+    CHECK(d.empty());  // alle Typnamen der Installation stehen im Katalog der Exe
+    REQUIRE(soldiers[1].has_value());
+    const Soldier& unit1 = *soldiers[1];
+    CHECK_EQ(unit1.base, TypeId{123});
+    CHECK_EQ(unit1.rank, 0);
     // Faktor suchen, mit dem copy_scaled_stats dieselben Zahlen schreibt wie der Spielstand.
     int match = -1;
     for (int r = 0; r < 10; ++r) {
-        Soldier t = *unit1;
+        Soldier t = unit1;
         copy_scaled_stats(t, *attr, (105.0f - static_cast<float>(r)) * 0.01f);
         bool same = true;
-        for (size_t i = 0; i < 7; ++i) same = same && f6(t.stats[i]) == f6(unit1->stats[i]);
+        for (size_t i = 0; i < 7; ++i) same = same && f6(t.stats[i]) == f6(unit1.stats[i]);
         if (same) match = r;
     }
     CHECK_EQ(match, 8);  // (105 - 8) * 0.01 = 0.97

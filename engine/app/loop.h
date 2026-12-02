@@ -84,6 +84,10 @@ public:
 
     uint64_t ticks() const;   // ausgeführte Ticks
     uint64_t frames() const;  // gezeichnete Bilder
+    // Ergänzt in Welle 4 (w4-zusammenbau, Wunsch aus Welle 3): verworfene Ticks (Rückstand über max_catch_up) und
+    // FPS-Statistik der Mess-Uhr (echte Zeit je gezeichnetem Bild; Debug-Anzeige, Log).
+    uint64_t dropped_ticks() const;
+    const FpsStats& fps() const;
 
 private:
     struct Impl;
