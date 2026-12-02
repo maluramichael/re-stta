@@ -27,6 +27,20 @@ Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt fil
 ![Progress](docs/fortschritt.svg)
 <!-- status:end -->
 
+## Engine rewrite
+
+<!-- engine:start -->
+With every function rebuilt, work has moved to a clean engine written from scratch in the [`engine`](https://github.com/maluramichael/re-stta/tree/engine) branch: modern C++, OpenGL 2.1 (runs on Windows XP), one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild above serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](https://github.com/maluramichael/re-stta/blob/engine/docs/engine.md) (German).
+
+**Status (wave 4, 2 Dec 2026):** milestone 3 of 9. The main menu, training selection, campaign pages and mission briefing work, with menu music. Missions don't run yet.
+
+| Main menu | Training selection | Mission briefing (unfinished) |
+|---|---|---|
+| ![Main menu](docs/screenshots/engine-welle4-hauptmenue.jpg) | ![Training selection](docs/screenshots/engine-welle4-trainingsauswahl.jpg) | ![Mission briefing](docs/screenshots/engine-welle4-training-einsatzbesprechung.jpg) |
+
+Screenshots taken by `restta.exe --shot` with the assets of a retail installation.
+<!-- engine:end -->
+
 ## Layout
 
 - `src/launcher`: `stta.exe`, starts the game and injects the rebuild.
