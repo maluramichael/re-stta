@@ -360,11 +360,11 @@ Architektur-Schritt vor zehn parallelen Paketen (Meilenstein 3, erster Ton, Meth
 - Abnahmen ohne Handgriffe: Logzeilen statt Anhören (`restta_soundtest`), Klickfolgen-Tests gegen Attrappen und `--click` statt Klicks von Hand, Prüfskript für `docs/methodik.md`.
 - Keine Builds für andere Systeme in dieser Welle (Michael 30.11.: vorerst nur Windows auf Beast); der Code bleibt plattformneutral.
 
-### Entscheidungen 13.6 bis 13.8 (vom Orchestrator gesetzt, Bestätigung Michael offen)
+### Entscheidungen 13.6 bis 13.8 (vom Orchestrator gesetzt, von Michael am 2.12. bestätigt)
 
 - 13.6: Ist der Spielordner nicht beschreibbar, liegt `restta.ini` im Benutzerprofil (Windows `%APPDATA%/restta`, sonst `$XDG_CONFIG_HOME/restta` bzw. `~/.config/restta`, macOS `~/Library/Application Support/restta`).
 - 13.7: Der Kopfkommentar von `restta.ini` ist englisch (so schreibt ihn `config/settings.cpp` seit Welle 3).
-- 13.8: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante (byte-gleiche Spielstände). Frage an Michael offen.
+- 13.8: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante (byte-gleiche Spielstände), auch im öffentlichen Repo.
 
 ### Prüfung (Beast, 2.12.)
 
@@ -468,7 +468,7 @@ Einzelheiten in den Kommentaren am Code der genannten Dateien; in der Vorbereitu
 - Schriften und Zeigerbilder werden beim Wechsel auf die Benutzerauflösung noch einmal geladen (die Wurzel ruft `load_fonts` erneut); harmlos, die Kennungen bleiben.
 - `restta.exe` ohne `--settings` legt beim Prüfen der Schreibrechte kurz eine Probedatei im Spielordner an; Testläufe darum immer mit `--settings`.
 - Fremde Docs nachführen (Befund `w4-methodik`): `docs/installer.md` und `docs/architektur.md` führen den XP-Lauf noch als offen; `docs/methodik.md` Abschnitte 5.7, 6 und 8 um Welle 4 ergänzen.
-- Fragen an Michael: Entscheidungen 13.6 bis 13.8; zweiter Text des Ladebildschirms wie im Original weglassen oder anzeigen (`w4-bildschirme`); darf der Dateiname der Arbeitsanweisung für Agenten in `docs/methodik.md` stehen (`w4-methodik`)?
+- Antworten Michael (2.12.): Entscheidungen 13.6 bis 13.8 bestätigt; der zweite Text des Ladebildschirms bleibt wie im Original weg (`ui/loading_screen.cpp`, `ORIGINAL`); `docs/methodik.md` nennt die Arbeitsanweisung für Agenten beim Dateinamen (`CLAUDE.md`).
 - Nicht gelaufen: usagi, Linux, macOS.
 
 ## Vorschlag Welle 5: Meilenstein 4 und 5 bis "Trainingskarte sichtbar"
