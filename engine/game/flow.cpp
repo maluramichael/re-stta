@@ -13,6 +13,7 @@
 #include "game/flow.h"
 
 #include "core/log.h"
+#include "video/video_table.h"
 
 #include <cstdio>
 #include <memory>
@@ -135,7 +136,8 @@ void RootTask::on_create(TaskKernel& k) {
         host.log_line("[ROOT]: Play movies!");
         // ABWEICHUNG (Entscheidung 13.3): Filme übersprungen; das Front End startet wie nach dem letzten Film im
         // Hauptmenü (Modus 4 zeigt 0x32 für die drei Filme, danach 0x23 wie Modus 0).
-        for (const char* path : kIntroMovies) host.log_line(std::string("Video übersprungen: ") + path);
+        for (const std::string_view path : video::intro_movies())
+            host.log_line(std::string("Video übersprungen: ") + std::string(path));
     }
     k.spawn(kFrontEndClass, id(), ab(kFrontEndMainMenu, 0));
     host.checkpoint("ROOT: First task created");

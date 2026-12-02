@@ -16,12 +16,6 @@ void note(Diagnostics* diag, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{0, code, std::move(text)});
 }
 
-// Frames eines ADPCM-Blocks von bytes Byte unter der Grenze aus fmt.
-size_t adpcm_block_frames(const WavInfo& info, size_t bytes) {
-    const int cap = adpcm::frames_in_block(bytes, info.channels);
-    return static_cast<size_t>(std::min(cap, info.samples_per_block));
-}
-
 // Liest den fmt-Block. Fehlertext oder leer.
 std::string parse_fmt(std::span<const uint8_t> chunk, WavInfo& info, Diagnostics* diag) {
     if (chunk.size() < 16) return "fmt-Block zu kurz (" + std::to_string(chunk.size()) + " Byte)";
@@ -77,6 +71,11 @@ std::string parse_fmt(std::span<const uint8_t> chunk, WavInfo& info, Diagnostics
 }
 
 }  // namespace
+
+size_t adpcm_block_frames(const WavInfo& info, size_t bytes) {
+    const int cap = adpcm::frames_in_block(bytes, info.channels);
+    return static_cast<size_t>(std::max(0, std::min(cap, info.samples_per_block)));
+}
 
 size_t WavInfo::data_frames() const {
     if (channels <= 0 || block_align <= 0) return 0;

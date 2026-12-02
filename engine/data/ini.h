@@ -44,6 +44,11 @@ public:
     // Wie GetPrivateProfileIntA: führende Ziffern mit Vorzeichen, sonst def.
     int32_t get_int(std::string_view section, std::string_view key, int32_t def) const;
 
+    // Zeile (1-basiert, CR LF zählt als ein Zeilenende, CR und LF allein ebenso) des Schlüssels, den get()
+    // findet; 0, wenn get() nullopt liefert. Nur für Diagnosen mit Zeilennummer (seit Vorbereitung Welle 4; gleiche
+    // Zählung wie game_data::detail::ini_key_line).
+    int line_of(std::string_view section, std::string_view key) const;
+
     // Abschnittsnamen und Schlüssel eines Abschnitts in Dateireihenfolge (für Prüfungen und Differenztests).
     std::vector<std::string_view> sections() const;
     std::vector<std::string_view> keys(std::string_view section) const;

@@ -64,4 +64,15 @@ std::string current_dir() {
     return dir;
 }
 
+std::string user_config_dir() {
+    // %APPDATA% (Roaming) gibt es ab Windows 2000; GetEnvironmentVariableA statt SHGetFolderPath, damit restta_core
+    // ohne shell32 auskommt.
+    char path[MAX_PATH] = {};
+    const DWORD n = GetEnvironmentVariableA("APPDATA", path, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return {};
+    std::string dir(path, n);
+    if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
+    return dir + "restta\\";
+}
+
 }  // namespace restta::platform

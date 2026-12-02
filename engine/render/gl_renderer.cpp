@@ -149,29 +149,11 @@ struct Renderer::Impl {
         const ScreenVertex p0 = line_vertex(derived.terms, seg->a, seg->colour_a);
         const ScreenVertex p1 = line_vertex(derived.terms, seg->b, seg->colour_b);
 
-        // ABWEICHUNG: Das Original zeichnet D3DPT_LINELIST. GlBackend kennt nur Dreiecke; die Linie wird ein Band
-        // von einem Pixel Breite (je 0,5 Pixel zu beiden Seiten der Strecke), so deckt eine waagrechte oder
-        // senkrechte Linie genau eine Pixelreihe. Kanten schräger Linien können um ein Pixel von D3D abweichen.
-        float dx = p1.x - p0.x, dy = p1.y - p0.y;
-        const float len = std::sqrt(dx * dx + dy * dy);
-        if (!(len > 1e-6f)) {
-            dx = 1.0f;  // Punkt: ein Pixel breit nach rechts
-            dy = 0.0f;
-        } else {
-            dx /= len;
-            dy /= len;
-        }
-        const float nx = -dy * 0.5f, ny = dx * 0.5f;
-        ScreenVertex q[4] = {p0, p1, p1, p0};
-        if (!(len > 1e-6f)) {
-            q[1].x = q[2].x = p0.x + 1.0f;
-            q[1].y = q[2].y = p0.y;
-        }
-        q[0].x += nx; q[0].y += ny;
-        q[1].x += nx; q[1].y += ny;
-        q[2].x -= nx; q[2].y -= ny;
-        q[3].x -= nx; q[3].y -= ny;
-        static constexpr uint16_t kQuad[6] = {0, 1, 2, 0, 2, 3};
+        // D3DPT_LINELIST wie das Original, über GlBackend::draw_lines (GL_LINES, ein Pixel breit; seit Vorbereitung
+        // Welle 4, vorher ein Band aus zwei Dreiecken). Endpunkte und schräge Kanten folgen der Rasterregel von GL
+        // (Raute), Direct3D 7 nutzt dieselbe Regel für Linien (vermutet, nicht am Original gemessen).
+        const ScreenVertex q[2] = {p0, p1};
+        static constexpr uint16_t kLine[2] = {0, 1};
 
         BlendState st = blend_state(BlendMode::Opaque1, false);  // ONE / ZERO
         // ZBIAS 2 nur bei SPPD_RenderLine. ABWEICHUNG: SPPD_RenderLineV setzt keinen Zustand und erbt den des
@@ -180,7 +162,7 @@ struct Renderer::Impl {
         backend.set_wireframe(false);
         backend.set_state(st, false);
         backend.bind_texture(0, false);
-        backend.draw_triangles(std::span<const ScreenVertex>(q, 4), std::span<const uint16_t>(kQuad, 6));
+        backend.draw_lines(std::span<const ScreenVertex>(q, 2), std::span<const uint16_t>(kLine, 2));
         ++stats.lines;
     }
 };
@@ -266,9 +248,9 @@ void Renderer::destroy_texture(GlTextureRef texture) {
     Impl& m = *impl_;
     const auto it = std::find(m.own_textures.begin(), m.own_textures.end(), texture.name);
     if (!m.ready || texture.name == 0 || it == m.own_textures.end()) return;
-    m.backend.bind_texture(0, false);  // das Backend darf keinen gelöschten Namen für gebunden halten
     const GLuint name = texture.name;
     glDeleteTextures(1, &name);
+    m.backend.invalidate_texture();  // GL darf den Namen neu vergeben; das Backend darf ihn nicht für gebunden halten
     m.own_textures.erase(it);
 }
 

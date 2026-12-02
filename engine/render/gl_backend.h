@@ -51,9 +51,16 @@ public:
     // Textur für die folgenden Dreiecke; 0 = Weißtextur. has_mipmaps: Textur hat alle Mip-Stufen (sonst Filter ohne
     // Mipmaps, damit die Textur vollständig bleibt).
     void bind_texture(unsigned texture, bool has_mipmaps);
+    // Vergisst die gemerkte Bindung und bindet die Weißtextur (seit Vorbereitung Welle 4). Aufrufen, nachdem eine
+    // Textur außerhalb des Backends gelöscht wurde: GL darf ihren Namen neu vergeben, und bind_texture würde sonst das
+    // Binden des neuen Objekts überspringen.
+    void invalidate_texture();
 
     // Dreiecksliste: je drei Indizes ein Dreieck. Indizes außerhalb von vertices: nichts zeichnen, Fehler im Log.
     void draw_triangles(std::span<const ScreenVertex> vertices, std::span<const uint16_t> indices);
+    // Linienliste wie D3DPT_LINELIST (seit Vorbereitung Welle 4): je zwei Indizes eine Linie von einem Pixel Breite.
+    // Indizes außerhalb von vertices: nichts zeichnen, Fehler im Log.
+    void draw_lines(std::span<const ScreenVertex> vertices, std::span<const uint16_t> indices);
 
     // Farbe eines Fensterpixels (y von oben) im Rückpuffer, vor dem swap. Für Testprogramme und Bildvergleich.
     Argb read_pixel(int window_x, int window_y) const;
@@ -63,6 +70,8 @@ public:
 
 private:
     void apply_texture_params();
+    void draw_indexed(unsigned mode, size_t per_primitive, std::span<const ScreenVertex> vertices,
+                      std::span<const uint16_t> indices);
 
     const GlApi* gl_ = nullptr;
     GLuint program_ = 0, vs_ = 0, fs_ = 0;

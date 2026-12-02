@@ -6,6 +6,8 @@
 //   Fenster, Eingabe, Ton, Einstieg: win32.cpp + win32_audio.cpp (Windows) | sdl2.cpp (Linux, macOS) -> nur restta
 #pragma once
 
+#include "platform/display_mode.h"
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -45,6 +47,10 @@ bool remove_dir(const std::string& path);  // nur leere Ordner
 // Ordner der laufenden Exe bzw. das Arbeitsverzeichnis, jeweils mit abschließendem '/' (Windows: '\').
 std::string exe_dir();
 std::string current_dir();
+// Ordner für Einstellungen des Benutzers, nativer Pfad mit abschließendem Trenner, ohne ihn anzulegen (Entscheidung
+// 13.6, vom Orchestrator gesetzt): Windows %APPDATA%/restta, macOS ~/Library/Application Support/restta, sonst
+// $XDG_CONFIG_HOME/restta bzw. ~/.config/restta. Leer, wenn die Umgebung keinen Ort nennt.
+std::string user_config_dir();
 // Trenner des Systems ('\\' unter Windows, sonst '/'); '/' geht unter Windows ebenso.
 constexpr char kPathSep =
 #ifdef _WIN32
@@ -139,13 +145,7 @@ enum class CursorMode {
     Captured,  // unsichtbar, auf das Fenster beschränkt, nur MouseDelta zählt
 };
 
-// Bildschirmmodus für Optionsmenü und Vollbild (docs/engine/renderer.md R9, XP: EnumDisplaySettings).
-struct DisplayMode {
-    int width = 0;
-    int height = 0;
-    int bits = 0;  // Farbtiefe
-    int hz = 0;    // 0 = unbekannt
-};
+// DisplayMode (Bildschirmmodus) steht in platform/display_mode.h, damit render/display.h ohne diese Datei auskommt.
 
 struct GlInfo {
     std::string vendor;

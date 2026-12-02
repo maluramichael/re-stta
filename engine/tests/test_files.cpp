@@ -167,3 +167,12 @@ TEST("files: Spielordner (RESTTA_DATA)") {
     const auto units = fs.list("UNITS");
     CHECK(units.size() >= 3);  // st_db_attr.txt, st_promote.txt, st_weaponmods.txt
 }
+
+TEST("files: Ordner für Benutzereinstellungen") {
+    // Entscheidung 13.6 (vom Orchestrator gesetzt): <Ort des Systems>/restta mit abschließendem Trenner.
+    const std::string dir = platform::user_config_dir();
+    if (dir.empty()) SKIP("Umgebung nennt keinen Ort (APPDATA bzw. HOME fehlt)");
+    REQUIRE(dir.size() > 7);
+    CHECK(dir.back() == '/' || dir.back() == platform::kPathSep);
+    CHECK_EQ(dir.substr(dir.size() - 7, 6), std::string("restta"));
+}

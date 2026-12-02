@@ -257,6 +257,14 @@ void GlBackend::bind_texture(unsigned texture, bool has_mipmaps) {
     apply_texture_params();
 }
 
+void GlBackend::invalidate_texture() {
+    if (!gl_) return;
+    texture_ = 0;
+    texture_mips_ = false;
+    glBindTexture(GL_TEXTURE_2D, white_);
+    tex_params_valid_ = false;
+}
+
 // Adressierung und Filter sind in GL Teil des Texturobjekts, in Direct3D Zustand der Stufe: darum nach jedem
 // Textur- oder Zustandswechsel neu setzen.
 void GlBackend::apply_texture_params() {
@@ -274,7 +282,16 @@ void GlBackend::apply_texture_params() {
 }
 
 void GlBackend::draw_triangles(std::span<const ScreenVertex> vertices, std::span<const uint16_t> indices) {
-    if (!gl_ || vertices.empty() || indices.size() < 3) return;
+    draw_indexed(GL_TRIANGLES, 3, vertices, indices);
+}
+
+void GlBackend::draw_lines(std::span<const ScreenVertex> vertices, std::span<const uint16_t> indices) {
+    draw_indexed(GL_LINES, 2, vertices, indices);
+}
+
+void GlBackend::draw_indexed(unsigned mode, size_t per_primitive, std::span<const ScreenVertex> vertices,
+                             std::span<const uint16_t> indices) {
+    if (!gl_ || vertices.empty() || indices.size() < per_primitive) return;
     // ABWEICHUNG: Das Original prüft Indizes nicht (node_draw_batches_10009b00); hier wird ein falscher Stapel
     // verworfen statt fremden Speicher zu lesen.
     for (const uint16_t i : indices) {
@@ -288,7 +305,7 @@ void GlBackend::draw_triangles(std::span<const ScreenVertex> vertices, std::span
     }
     if (!state_valid_) set_state(blend_state(BlendMode::Opaque1, false), false);
     const GlApi& gl = *gl_;
-    const size_t count = indices.size() - indices.size() % 3;
+    const size_t count = indices.size() - indices.size() % per_primitive;
 
     // Streaming: Inhalt je Aufruf neu, glBufferData mit GL_STREAM_DRAW gibt dem Treiber jedes Mal frischen Speicher.
     gl.BindBuffer(GL_ARRAY_BUFFER, vbo_);
@@ -310,7 +327,7 @@ void GlBackend::draw_triangles(std::span<const ScreenVertex> vertices, std::span
     gl.VertexAttribPointer(kAttrFog, 1, GL_UNSIGNED_BYTE, GL_TRUE, stride, at(offsetof(ScreenVertex, fog)));
     gl.VertexAttribPointer(kAttrUv, 2, GL_FLOAT, GL_FALSE, stride, at(offsetof(ScreenVertex, u)));
 
-    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(count), GL_UNSIGNED_SHORT, nullptr);
+    glDrawElements(static_cast<GLenum>(mode), static_cast<GLsizei>(count), GL_UNSIGNED_SHORT, nullptr);
 
     gl.DisableVertexAttribArray(kAttrPos);
     gl.DisableVertexAttribArray(kAttrColour);

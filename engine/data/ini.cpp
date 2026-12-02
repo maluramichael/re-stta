@@ -64,6 +64,7 @@ struct Ini::Impl {
     struct Entry {
         std::string_view key;
         std::string_view value;  // getrimmt, Anführungszeichen entfernt
+        int line = 0;            // 1-basiert, CR LF zählt einmal (line_of)
     };
     struct Section {
         std::string_view name;
@@ -81,15 +82,29 @@ struct Ini::Impl {
         return nullptr;
     }
 
+    const Entry* find_entry(std::string_view section, std::string_view key) const {
+        const Section* s = find_section(section);
+        if (!s) return nullptr;
+        key = trim_query(key);
+        for (const auto& e : s->entries) {
+            if (name_equal(e.key, key)) return &e;
+        }
+        return nullptr;
+    }
+
     void parse() {
         std::string_view all(text);
         Section* current = nullptr;
         size_t pos = 0;
+        int line_no = 0;
         while (pos < all.size()) {
             size_t end = pos;
             while (end < all.size() && all[end] != '\r' && all[end] != '\n') ++end;
             const std::string_view line = trim_ini(all.substr(pos, end - pos));
+            ++line_no;
             pos = end + 1;
+            // CR LF ist ein Zeilenende; die leere Zeile dazwischen zählte für Schlüssel ohnehin nicht.
+            if (end < all.size() && all[end] == '\r' && pos < all.size() && all[pos] == '\n') ++pos;
             if (line.empty() || line.front() == ';') continue;
             if (line.front() == '[') {
                 std::string_view name = line.substr(1);
@@ -100,7 +115,8 @@ struct Ini::Impl {
             }
             const size_t eq = line.find('=');
             if (eq == std::string_view::npos || !current) continue;
-            current->entries.push_back({trim_ini(line.substr(0, eq)), unquote_ini(trim_ini(line.substr(eq + 1)))});
+            current->entries.push_back(
+                {trim_ini(line.substr(0, eq)), unquote_ini(trim_ini(line.substr(eq + 1))), line_no});
         }
     }
 };
@@ -121,13 +137,15 @@ bool Ini::has_section(std::string_view section) const { return impl_ && impl_->f
 
 std::optional<std::string_view> Ini::get(std::string_view section, std::string_view key) const {
     if (!impl_) return std::nullopt;
-    const Impl::Section* s = impl_->find_section(section);
-    if (!s) return std::nullopt;
-    key = trim_query(key);
-    for (const auto& e : s->entries) {
-        if (name_equal(e.key, key)) return e.value;
-    }
-    return std::nullopt;
+    const Impl::Entry* e = impl_->find_entry(section, key);
+    if (!e) return std::nullopt;
+    return e->value;
+}
+
+int Ini::line_of(std::string_view section, std::string_view key) const {
+    if (!impl_) return 0;
+    const Impl::Entry* e = impl_->find_entry(section, key);
+    return e ? e->line : 0;
 }
 
 std::string Ini::get_string(std::string_view section, std::string_view key, std::string_view def, size_t max_len) const {
