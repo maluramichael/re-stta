@@ -29,18 +29,33 @@
 // Herunterfahren: Root beendet die Wurzel und schließt das Ton-Gerät; Display gibt Texturen, Renderer und Fenster frei
 // (in dieser Reihenfolge, solange der GL-Kontext lebt).
 //
+// Welle 5 (w5-zusammenbau): EngineMissionHost (app/mission_host.h) setzt mission::MissionHost um (Wahl des Einsatzes
+// aus dem Front End, loading_frame, Eingabe-Empfänger, Welt-Phasen, Zeichenebene Welt); der Ladebildschirm 0x3b
+// erscheint, solange der Übergang der Wurzel lebt (LoadingLayer); das Fenster wird über platform::Window::center
+// zentriert (FlowLinks::center_window); Tooltip und Ladegruppen des FrontEndHost gehen an Mauszeiger und Tonsystem.
+// Integration Welle 5 (architektur.md 14, Verbindungen; link_services in engine.cpp): Klasse 4 über
+// mission::register_mission_class(kernel, mission_host()), Klasse 2 über input::register_input_task_class(kernel) mit
+// Zeigerbild und Tooltip am Mauszeiger, Szene app::EngineMissionScene (app/mission_scene.h) über
+// mission_host().links().make_scene, render::TerrainRenderer als Mitglied (angelegt nach Renderer::init, Freigabe in
+// close_graphics vor Renderer::shutdown). Die Eingabe-Phase geht weiter über set_input_receiver (EngineMissionHost),
+// nicht über input::InputTask::deliver.
+//
 // Je Tick (Phase::Input): InputSampler::end_tick mit dem Cursorbereich der logischen Fläche und dem Briefkasten der
-// Anzeige, der InputFrame geht an genau einen Empfänger (set_input_receiver, Vorgabe: das Front End).
-// Je Bild (add_draw, in dieser Reihenfolge): Renderer::begin_frame, Oberfläche (FrontEndHost-Zeichner auf dem Canvas
-// der Integration, danach Flush wie am Ende eines Ansichtsknotens), Blende der Wurzel (fadeblank.ppm, nur wenn
-// game::fade_draws), Mauszeiger samt Tooltip, Renderer::end_frame, Bildschirmfoto (--shot), Ereignisse der
-// Testschalter (--click, --key).
+// Anzeige, der InputFrame geht an genau einen Empfänger (set_input_receiver, Vorgabe: das Front End; der Einsatz
+// schaltet über EngineMissionHost::add_input auf sich und mit dem letzten remove zurück).
+// Je Bild (add_draw_layers, in dieser Reihenfolge): Renderer::begin_frame, Welt (EngineMissionHost::draw_world, die
+// Zeichner des Einsatzes), Oberfläche (FrontEndHost-Zeichner auf dem Canvas der Integration, danach Flush wie am Ende
+// eines Ansichtsknotens), Ladebildschirm des Übergangs (ui::LoadingScreen, danach Flush), Blende der Wurzel
+// (fadeblank.ppm, nur wenn game::fade_draws), Mauszeiger samt Tooltip, Renderer::end_frame, Bildschirmfoto (--shot),
+// Ereignisse der Testschalter (--click, --key). Dieselben Ebenen zeichnet MainLoop::loading_frame beim Laden.
 #pragma once
 
 #include "app/command_line.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
 #include "app/loop.h"
+#include "app/mission_host.h"
+#include "app/mission_scene.h"
 #include "app/startup.h"
 #include "audio/sound_system.h"
 #include "config/settings.h"
@@ -75,8 +90,8 @@ std::string find_game_dir(const std::string& data_dir);
 
 class Engine {
 public:
-    // Empfänger des InputFrame je Tick (Front End oder später der Einsatz).
-    using InputReceiver = std::function<void(const input::InputFrame& in, float tick_seconds)>;
+    // Empfänger des InputFrame je Tick (Front End oder Einsatz) mit der Zeit des Ticks (app/mission_host.h).
+    using InputReceiver = app::InputReceiver;
 
     explicit Engine(const CommandLine& command_line);
     ~Engine();  // ruft stop()
@@ -131,6 +146,7 @@ public:
     EngineFlowHost& flow_host() { return flow_host_; }
     game::Flow* flow() { return flow_.get(); }  // ab dem Startschritt RootStart
     EngineFrontEndHost& front_end() { return front_end_; }
+    EngineMissionHost& mission_host() { return mission_host_; }
     const ui::FontSet& fonts() const { return fonts_; }
     ui::MouseCursor& cursor() { return cursor_; }
     audio::SoundSystem& sound() { return sound_; }
@@ -147,9 +163,11 @@ private:
     void close_graphics();
     void on_event(const platform::Event& e);
     void on_input(const FrameTime& t);
+    void draw_loading_screen(const DrawTime& t);
     void draw_fade();
     void draw_cursor();
     void take_shot(uint64_t frame);
+    render::TextureResolver texture_resolver();
 
     // Reihenfolge der Mitglieder = Reihenfolge des Aufbaus (architektur.md 6), Abbau umgekehrt.
     CommandLine command_line_;
@@ -168,6 +186,12 @@ private:
     gfx::TextureRegistry textures_;
     ui::FontSet fonts_;       // die vier Schriften, geladen bei "ROOT: Load Fonts"
     ui::MouseCursor cursor_;  // eigener Mauszeiger, Bilder mit den Schriften geladen
+    LoadingLayer loading_;    // Ladebildschirm des Übergangs 0x3b (Rahmen und Texturen je Übergang neu)
+    // Terrain des Einsatzes (render/terrain_renderer.h, w5-terrain-gl): angelegt in open_window nach Renderer::init,
+    // Puffer frei in close_graphics vor Renderer::shutdown; Texturrückruf wie beim Renderer (texture_resolver).
+    std::unique_ptr<render::TerrainRenderer> terrain_;
+    // Szene des laufenden Einsatzes (gehört dem Einsatz-Task; setzt und löscht sich selbst), für die Logzeile je --shot.
+    EngineMissionScene* active_scene_ = nullptr;
     std::atomic<int> tone_frames_{0};  // vor audio_: der Ton-Thread liest es bis audio_.close()
     // Vor audio_: der Ton-Thread ruft sound_.mixer().render, solange sound_live_ gesetzt ist (bis audio_.close()).
     audio::SoundSystem sound_;
@@ -182,6 +206,7 @@ private:
     EngineFlowHost flow_host_;
     std::unique_ptr<game::Flow> flow_;  // nach Kern, Zeitgebern und Uhr: die Wurzel hängt daran
     EngineFrontEndHost front_end_;
+    EngineMissionHost mission_host_{front_end_};  // MissionHost für Klasse 4 (Integration Welle 5)
     std::vector<ClassRegistrar> registrars_;
     InputReceiver input_receiver_;
     Startup startup_;

@@ -176,6 +176,11 @@ public:
     bool set_fullscreen(bool on);
     bool fullscreen() const;
     void size(int& width, int& height) const;  // Fensterinhalt in Pixeln
+    // Fenster mittig auf den Bildschirm wie main_window_center 0x403a20 (game_init 0x401e70 und Wurzel bei jedem
+    // Wechsel der Anzeige), ohne Größe, Z-Reihenfolge und Fokus zu ändern; die Lage steht danach im Log. Win32: Mitte
+    // des Arbeitsbereichs des Bildschirms, auf dem das Fenster liegt; SDL2: SDL_WINDOWPOS_CENTERED. false, wenn kein
+    // Fenster offen ist oder es Vollbild zeigt (dann nichts getan). Seit Welle 5 (w5-zusammenbau, additiv).
+    bool center();
     GlInfo gl_info() const;
     // Umsetzung Paket w2-plattform; bis dahin nur deklariert.
     void set_cursor_mode(CursorMode mode);

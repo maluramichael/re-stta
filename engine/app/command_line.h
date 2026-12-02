@@ -35,8 +35,10 @@
 // also im nächsten Tick. Mehrfach erlaubt.
 //   --click X,Y,BILD  linke Maustaste an X,Y (logische Pixel der Spielfläche, 640x480 im Front End): Bewegen und
 //                     Drücken nach Bild BILD, Loslassen nach Bild BILD + 1; über render::Display in Fensterpixel
-//   --key NAME,BILD   Taste (Name wie Esc, Enter, Space, Up, F1, A, 0; key_from_name) drücken nach Bild BILD,
-//                     loslassen nach Bild BILD + 1
+//   --key NAME,BILD[,BILDER]  Taste (Name wie Esc, Enter, Space, Up, F1, A, 0, KpMinus; key_from_name) drücken nach
+//                     Bild BILD, loslassen nach Bild BILD + BILDER (Vorgabe 1; seit Welle 5, w5-zusammenbau: gehaltene
+//                     Tasten wie Bildlauf und Drehen der Kamera im Einsatz). Die Eingabe sieht die Taste in jedem
+//                     Tick dazwischen als gehalten (InputFrame::down), den Druck einmal (pressed).
 //   --shot BILD[,BILD...]  Rückpuffer nach dem Zeichnen von Bild BILD (vor dem swap) als restta_shot_<BILD>.png
 //                     neben die Exe (app/screenshot.h)
 #pragma once
@@ -62,10 +64,11 @@ struct ScriptedClick {
     int frame = 0;     // Bild, nach dem gedrückt wird (ab 1)
 };
 
-// --key NAME,BILD
+// --key NAME,BILD[,BILDER]
 struct ScriptedKey {
     platform::Key key = platform::Key::Unknown;
     int frame = 0;
+    int hold = 1;  // Bilder bis zum Loslassen (ab 1)
 };
 
 struct CommandLine {
@@ -113,13 +116,14 @@ CommandLine parse_command_line(int argc, const char* const* argv);
 std::optional<platform::Key> key_from_name(std::string_view name);
 
 // Ereignisse der Schalter --click und --key nach dem Zeichnen von Bild frame, in dieser Reihenfolge: erst das
-// Loslassen aus Bild frame - 1, dann die neuen Drücke (Maus: Bewegen, dann Drücken). Mauspunkte sind Fensterpixel im
+// Loslassen (Klick aus Bild frame - 1, Taste aus Bild frame - BILDER), dann die neuen Drücke (Maus: Bewegen, dann
+// Drücken). Mauspunkte sind Fensterpixel im
 // Briefkasten der Anzeige (render::Display::viewport): das erste Fensterpixel, das die Eingabe (input::window_to_game)
 // wieder auf den logischen Pixel abbildet; bei Fenstern ab der logischen Größe genau dieser Pixel.
 std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t frame, const render::Display& display);
 // Bild frame soll als Bildschirmfoto gespeichert werden (--shot).
 bool wants_shot(const CommandLine& cl, uint64_t frame);
-// Letztes Bild, für das ein Testschalter etwas vorhat (0 ohne): Klicks und Tasten bis Bild + 1, Fotos.
+// Letztes Bild, für das ein Testschalter etwas vorhat (0 ohne): Klicks bis Bild + 1, Tasten bis Bild + BILDER, Fotos.
 int last_scripted_frame(const CommandLine& cl);
 
 }  // namespace restta::app

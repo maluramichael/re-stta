@@ -334,6 +334,18 @@ void Window::size(int& width, int& height) const {
     if (impl_->window) SDL_GL_GetDrawableSize(impl_->window, &width, &height);
 }
 
+// main_window_center 0x403a20 über SDL: SDL legt das Fenster mittig auf seinen Bildschirm (ohne Fokuswechsel).
+bool Window::center() {
+    Impl& w = *impl_;
+    if (!w.window || w.fullscreen) return false;
+    SDL_SetWindowPosition(w.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    int x = 0, y = 0, cx = 0, cy = 0;
+    SDL_GetWindowPosition(w.window, &x, &y);
+    SDL_GetWindowSize(w.window, &cx, &cy);
+    log::info("Fenster zentriert: %d,%d (%dx%d)", x, y, cx, cy);
+    return true;
+}
+
 GlInfo Window::gl_info() const {
     auto str = [](GLenum name) {
         const auto* s = reinterpret_cast<const char*>(glGetString(name));

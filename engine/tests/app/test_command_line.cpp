@@ -240,6 +240,78 @@ TEST("app: --click über den InputSampler: Drücken und Loslassen mit Spielcurso
     CHECK_EQ(b.mouse().y, 240);
 }
 
+TEST("app: --key mit Haltedauer NAME,BILD,BILDER") {
+    CommandLine a = parse({"--key", "Left,50,12", "--key", "KpMinus,40", "--key", "Up, 7 , 3 "});
+    CHECK(a.warnings.empty());
+    REQUIRE(a.keys.size() == 3);
+    CHECK(a.keys[0].key == Key::Left);
+    CHECK_EQ(a.keys[0].frame, 50);
+    CHECK_EQ(a.keys[0].hold, 12);
+    CHECK_EQ(a.keys[1].hold, 1);  // Vorgabe wie vor Welle 5
+    CHECK_EQ(a.keys[2].frame, 7);
+    CHECK_EQ(a.keys[2].hold, 3);
+    CHECK_EQ(restta::app::last_scripted_frame(a), 62);
+
+    restta::render::Display d;
+    const std::vector<Event> e50 = restta::app::scripted_events(a, 50, d);
+    REQUIRE(e50.size() == 1);
+    CHECK(e50[0].type == EventType::KeyDown);
+    CHECK(e50[0].key == Key::Left);
+    for (uint64_t f = 51; f < 62; ++f) {
+        for (const Event& e : restta::app::scripted_events(a, f, d)) CHECK(e.key != Key::Left);
+    }
+    const std::vector<Event> e62 = restta::app::scripted_events(a, 62, d);
+    REQUIRE(e62.size() == 1);
+    CHECK(e62[0].type == EventType::KeyUp);
+    CHECK(e62[0].key == Key::Left);
+
+    // Kaputte Haltedauer: Warnung, Taste nicht übernommen.
+    CommandLine b = parse({"--key", "Left,5,0", "--key", "Left,5,x", "--key", "Left,5,2,1"});
+    CHECK(b.keys.empty());
+    CHECK_EQ(b.warnings.size(), size_t{3});
+}
+
+TEST("app: --key mit Ziffernblock kommt als Taste im InputFrame an (Einsatz)") {
+    // Wie Engine::on_input: Testschalter -> InputSampler -> InputFrame je Tick; der Empfänger (Front End oder Einsatz)
+    // bekommt denselben InputFrame. KpMinus zoomt im Einsatz beim Drücken (input/bindings.cpp, L_47ccba), Kp4 und Kp6
+    // wählen Voreinstellungen; gehaltene Tasten sehen jeden Tick down().
+    CommandLine cl = parse({"--key", "KpMinus,10", "--key", "Kp4,10,3", "--key", "KpEnter,10"});
+    REQUIRE(cl.warnings.empty());
+    restta::render::Display d;
+    restta::input::InputSampler s;
+    for (const Event& e : restta::app::scripted_events(cl, 10, d)) s.on_event(e);
+    const restta::input::InputFrame a = s.end_tick(1.0 / 30.0);
+    CHECK(a.pressed(Key::KpMinus));
+    CHECK(a.down(Key::KpMinus));
+    CHECK(a.pressed(Key::Kp4));
+    CHECK(a.pressed(Key::KpEnter));
+    REQUIRE(a.presses().size() == 3);
+    CHECK(a.presses()[0] == Key::KpMinus);
+
+    for (const Event& e : restta::app::scripted_events(cl, 11, d)) s.on_event(e);
+    const restta::input::InputFrame b = s.end_tick(1.0 / 30.0);
+    CHECK(b.released(Key::KpMinus));
+    CHECK(!b.down(Key::KpMinus));
+    CHECK(b.down(Key::Kp4));  // noch gehalten
+    CHECK(!b.pressed(Key::Kp4));
+
+    for (const Event& e : restta::app::scripted_events(cl, 12, d)) s.on_event(e);
+    CHECK(s.end_tick(1.0 / 30.0).down(Key::Kp4));
+    for (const Event& e : restta::app::scripted_events(cl, 13, d)) s.on_event(e);
+    const restta::input::InputFrame c = s.end_tick(1.0 / 30.0);
+    CHECK(c.released(Key::Kp4));
+    CHECK(!c.down(Key::Kp4));
+
+    // Drücken und Loslassen zwischen zwei Ticks (Bildrate über 30 Hz): beide Kanten im selben InputFrame, der Druck
+    // geht nicht verloren (input/input_frame.h).
+    restta::input::InputSampler q;
+    for (const Event& e : restta::app::scripted_events(cl, 10, d)) q.on_event(e);
+    for (const Event& e : restta::app::scripted_events(cl, 11, d)) q.on_event(e);
+    const restta::input::InputFrame f = q.end_tick(1.0 / 30.0);
+    CHECK(f.pressed(Key::KpMinus));
+    CHECK(f.released(Key::KpMinus));
+}
+
 TEST("app: Bildschirmfoto als PNG (--shot)") {
     // Leser mit erfundenem Bild: Rot = x, Grün = y, Blau 7, Alpha wird verworfen.
     const auto read = [](int x, int y) -> restta::render::Argb {
