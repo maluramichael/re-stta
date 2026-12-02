@@ -1,9 +1,10 @@
 // restta: eigene Engine für Starship Troopers: Terran Ascendancy. Liegt im Ordner einer Installation und spielt
-// das Spiel mit deren Dateien. Stand: Welle 3 (Startablauf mit Logmarken, Hauptschleife mit festen Ticks und
-// Zwischenbildern, Dienste in app::Engine).
+// das Spiel mit deren Dateien. Stand: Welle 4 (app::Engine mit Einstellungen, Locale, Renderer samt Texturen,
+// Eingabe und Ablaufsteuerung; die Oberfläche steckt die Integration ein).
 //
 // Aufruf: restta [Originalschalter] [--frames N] [--ticks N] [--data ORDNER] [--fullscreen] [--background] [--tone]
-//                [--nosound] [--novsync] [--debug]
+//                [--nosound] [--novsync] [--debug] [--settings DATEI] [--click X,Y,BILD] [--key NAME,BILD]
+//                [--shot BILD[,BILD...]]
 // Alle Schalter: engine/app/command_line.h.
 //
 // Takt (Entscheidung 30.11., docs/engine/architektur.md 4): Die Logik tickt fest mit 30 Hz, gezeichnet wird
@@ -20,33 +21,10 @@
 #include "app/command_line.h"
 #include "app/engine.h"
 #include "core/log.h"
-#include "platform/gl.h"
 #include "platform/platform.h"
-
-namespace {
 
 namespace pf = restta::platform;
 namespace rlog = restta::log;
-
-const char* event_name(pf::EventType t) {
-    switch (t) {
-    case pf::EventType::Quit: return "Quit";
-    case pf::EventType::KeyDown: return "KeyDown";
-    case pf::EventType::KeyUp: return "KeyUp";
-    case pf::EventType::Text: return "Text";
-    case pf::EventType::MouseMove: return "MouseMove";
-    case pf::EventType::MouseDown: return "MouseDown";
-    case pf::EventType::MouseUp: return "MouseUp";
-    case pf::EventType::MouseWheel: return "MouseWheel";
-    case pf::EventType::FocusGained: return "FocusGained";
-    case pf::EventType::FocusLost: return "FocusLost";
-    case pf::EventType::Resized: return "Resized";
-    case pf::EventType::MouseDelta: return "MouseDelta";
-    }
-    return "?";
-}
-
-}  // namespace
 
 int restta_main(int argc, char** argv) {
     rlog::open(pf::exe_dir() + "restta.log");
@@ -55,26 +33,9 @@ int restta_main(int argc, char** argv) {
 
     int exit_code = 1;
     {
+        // Die Engine hängt Eingabe (Event-Sink, Phase::Input) und Zeichenebenen selbst ein (app/engine.h).
         restta::app::Engine engine(cmd);
-        if (engine.start()) {
-            restta::app::MainLoop& loop = engine.loop();
-            // Bis die Eingabe (input::InputSampler) eingehängt ist: Ereignisse nur ins Debug-Log, Esc beendet.
-            loop.set_event_sink([&loop](const pf::Event& e) {
-                if (e.type == pf::EventType::MouseDelta) {
-                    rlog::debug("Ereignis MouseDelta dx=%d dy=%d", e.dx, e.dy);
-                } else {
-                    rlog::debug("Ereignis %s key=0x%02x text=%u x=%d y=%d button=%u wheel=%d", event_name(e.type),
-                                static_cast<unsigned>(e.key), e.codepoint, e.x, e.y, e.button, e.wheel);
-                }
-                if (e.type == pf::EventType::KeyDown && e.key == pf::Key::Escape) loop.request_quit();
-            });
-            // Einziger Zeichner bis zur Integration des Renderers: Bild schwarz löschen.
-            loop.add_draw([](const restta::DrawTime&) {
-                glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-            });
-            exit_code = engine.run();
-        }
+        if (engine.start()) exit_code = engine.run();
         engine.stop();
         rlog::info("Ende, Exit-Code %d", exit_code);
     }

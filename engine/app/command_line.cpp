@@ -1,9 +1,12 @@
 // Startschalter (app/command_line.h).
 #include "app/command_line.h"
 
+#include "core/files.h"
 #include "core/text.h"
 #include "data/scan.h"
+#include "render/display.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace restta::app {
@@ -40,6 +43,58 @@ bool next_own_int(std::span<const std::string_view> args, size_t& i, int& out, C
     out = v;
     ++i;
     return true;
+}
+
+// Ganze Zahl eines Felds (getrimmt) mit Untergrenze.
+bool field_int(std::string_view f, int lo, int& out) {
+    int32_t v = 0;
+    if (!text::parse_int(f, v) || v < lo) return false;
+    out = v;
+    return true;
+}
+
+// Wert eines Testschalters: das nächste Argument, sonst Warnung.
+std::optional<std::string_view> next_value(std::span<const std::string_view> args, size_t& i, CommandLine& cl) {
+    if (i + 1 >= args.size()) {
+        cl.warnings.push_back("Startschalter " + std::string(args[i]) + " ohne Wert");
+        return std::nullopt;
+    }
+    return args[++i];
+}
+
+void bad_value(CommandLine& cl, std::string_view name, std::string_view value, const char* form) {
+    cl.warnings.push_back("Startschalter " + std::string(name) + ": kein gültiger Wert: " + std::string(value) +
+                          " (erwartet " + form + ")");
+}
+
+void parse_click(CommandLine& cl, std::string_view name, std::string_view value) {
+    const std::vector<std::string_view> f = text::split(value, ',');
+    ScriptedClick c;
+    if (f.size() != 3 || !field_int(f[0], 0, c.x) || !field_int(f[1], 0, c.y) || !field_int(f[2], 1, c.frame))
+        return bad_value(cl, name, value, "X,Y,BILD");
+    cl.clicks.push_back(c);
+}
+
+void parse_key(CommandLine& cl, std::string_view name, std::string_view value) {
+    const std::vector<std::string_view> f = text::split(value, ',');
+    ScriptedKey k;
+    if (f.size() != 2 || !field_int(f[1], 1, k.frame)) return bad_value(cl, name, value, "NAME,BILD");
+    const auto key = key_from_name(text::trim(f[0]));
+    if (!key) return bad_value(cl, name, value, "bekannter Tastenname,BILD");
+    k.key = *key;
+    cl.keys.push_back(k);
+}
+
+void parse_shots(CommandLine& cl, std::string_view name, std::string_view value) {
+    std::vector<int> frames;
+    for (const std::string_view f : text::split(value, ',')) {
+        int n = 0;
+        if (!field_int(f, 1, n)) return bad_value(cl, name, value, "BILD[,BILD...]");
+        frames.push_back(n);
+    }
+    cl.shots.insert(cl.shots.end(), frames.begin(), frames.end());
+    std::sort(cl.shots.begin(), cl.shots.end());
+    cl.shots.erase(std::unique(cl.shots.begin(), cl.shots.end()), cl.shots.end());
 }
 
 }  // namespace
@@ -88,6 +143,14 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             cl.no_vsync = true;
         } else if (a == "--debug") {
             cl.debug = true;
+        } else if (a == "--settings") {
+            if (const auto s = next_value(args, i, cl)) cl.settings_path = std::string(*s);
+        } else if (a == "--click") {
+            if (const auto s = next_value(args, i, cl)) parse_click(cl, a, *s);
+        } else if (a == "--key") {
+            if (const auto s = next_value(args, i, cl)) parse_key(cl, a, *s);
+        } else if (a == "--shot") {
+            if (const auto s = next_value(args, i, cl)) parse_shots(cl, a, *s);
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
         }
@@ -99,6 +162,97 @@ CommandLine parse_command_line(int argc, const char* const* argv) {
     std::vector<std::string_view> args;
     for (int i = 1; i < argc; ++i) args.emplace_back(argv[i] ? argv[i] : "");
     return parse_command_line(std::span<const std::string_view>(args));
+}
+
+std::optional<platform::Key> key_from_name(std::string_view name) {
+    using platform::Key;
+    struct Named {
+        const char* name;
+        Key key;
+    };
+    static constexpr Named kNames[] = {
+        {"Esc", Key::Escape},   {"Escape", Key::Escape}, {"Enter", Key::Enter},   {"Return", Key::Enter},
+        {"Space", Key::Space},  {"Tab", Key::Tab},       {"Backspace", Key::Backspace},
+        {"Up", Key::Up},        {"Down", Key::Down},     {"Left", Key::Left},     {"Right", Key::Right},
+        {"Home", Key::Home},    {"End", Key::End},       {"PageUp", Key::PageUp}, {"PageDown", Key::PageDown},
+        {"Insert", Key::Insert}, {"Delete", Key::Delete},
+        {"F1", Key::F1},  {"F2", Key::F2},  {"F3", Key::F3},  {"F4", Key::F4},  {"F5", Key::F5},  {"F6", Key::F6},
+        {"F7", Key::F7},  {"F8", Key::F8},  {"F9", Key::F9},  {"F10", Key::F10}, {"F11", Key::F11}, {"F12", Key::F12},
+        {"A", Key::A}, {"B", Key::B}, {"C", Key::C}, {"D", Key::D}, {"E", Key::E}, {"F", Key::F}, {"G", Key::G},
+        {"H", Key::H}, {"I", Key::I}, {"J", Key::J}, {"K", Key::K}, {"L", Key::L}, {"M", Key::M}, {"N", Key::N},
+        {"O", Key::O}, {"P", Key::P}, {"Q", Key::Q}, {"R", Key::R}, {"S", Key::S}, {"T", Key::T}, {"U", Key::U},
+        {"V", Key::V}, {"W", Key::W}, {"X", Key::X}, {"Y", Key::Y}, {"Z", Key::Z},
+        {"0", Key::D0}, {"1", Key::D1}, {"2", Key::D2}, {"3", Key::D3}, {"4", Key::D4},
+        {"5", Key::D5}, {"6", Key::D6}, {"7", Key::D7}, {"8", Key::D8}, {"9", Key::D9},
+    };
+    for (const Named& n : kNames)
+        if (files::iequals(name, n.name)) return n.key;
+    return std::nullopt;
+}
+
+std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t frame, const render::Display& display) {
+    using platform::Event;
+    using platform::EventType;
+    std::vector<Event> out;
+    // Erstes Fensterpixel im Briefkasten, das input::window_to_game (ganzzahlig, abgeschnitten) auf den logischen
+    // Pixel v abbildet: ceil(v * Größe / logisch), ganzzahlig gerechnet. Die Mitte des logischen Pixels taugt nicht:
+    // bei Maßstäben wie 1,25 fällt ihr Fensterpixel auf den linken Nachbarn zurück.
+    const render::DisplayRect r = display.viewport();
+    const auto edge = [](int v, int size, int logical) {
+        if (logical < 1) return 0;
+        return static_cast<int>((static_cast<int64_t>(v) * size + logical - 1) / logical);
+    };
+    const auto window_point = [&](int x, int y, Event& e) {
+        e.x = r.x + edge(x, r.width, display.logical_width());
+        e.y = r.y + edge(y, r.height, display.logical_height());
+    };
+    // Erst das Loslassen aus dem vorigen Bild, dann die neuen Drücke.
+    for (const ScriptedClick& c : cl.clicks) {
+        if (static_cast<uint64_t>(c.frame) + 1 != frame) continue;
+        Event up;
+        up.type = EventType::MouseUp;
+        up.button = platform::MouseLeft;
+        window_point(c.x, c.y, up);
+        out.push_back(up);
+    }
+    for (const ScriptedKey& k : cl.keys) {
+        if (static_cast<uint64_t>(k.frame) + 1 != frame) continue;
+        Event up;
+        up.type = EventType::KeyUp;
+        up.key = k.key;
+        out.push_back(up);
+    }
+    for (const ScriptedClick& c : cl.clicks) {
+        if (static_cast<uint64_t>(c.frame) != frame) continue;
+        Event move;
+        move.type = EventType::MouseMove;
+        window_point(c.x, c.y, move);
+        out.push_back(move);
+        Event down = move;
+        down.type = EventType::MouseDown;
+        down.button = platform::MouseLeft;
+        out.push_back(down);
+    }
+    for (const ScriptedKey& k : cl.keys) {
+        if (static_cast<uint64_t>(k.frame) != frame) continue;
+        Event down;
+        down.type = EventType::KeyDown;
+        down.key = k.key;
+        out.push_back(down);
+    }
+    return out;
+}
+
+bool wants_shot(const CommandLine& cl, uint64_t frame) {
+    return std::find(cl.shots.begin(), cl.shots.end(), static_cast<int>(frame)) != cl.shots.end();
+}
+
+int last_scripted_frame(const CommandLine& cl) {
+    int last = 0;
+    for (const ScriptedClick& c : cl.clicks) last = std::max(last, c.frame + 1);
+    for (const ScriptedKey& k : cl.keys) last = std::max(last, k.frame + 1);
+    for (const int s : cl.shots) last = std::max(last, s);
+    return last;
 }
 
 }  // namespace restta::app

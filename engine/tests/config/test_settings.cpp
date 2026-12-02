@@ -5,6 +5,7 @@
 #include "config/legacy_registry.h"
 #include "config/settings.h"
 #include "core/files.h"
+#include "platform/platform.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -239,7 +240,16 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
         bad += x.code == "settings.bad_value";
         missing += x.code == "settings.missing";
         unknown += x.code == "settings.unknown_key";
-        CHECK_EQ(x.line, 0);
+        // Seit Welle 4 mit Zeile (data::Ini::line_of): kaputte und unbekannte Schlüssel haben eine, fehlende nicht.
+        if (x.code == "settings.missing") CHECK_EQ(x.line, 0);
+        else CHECK(x.line > 0);
+    }
+    // Zeilen genau: Language steht in Zeile 3, Colour in 5, Width in 7, unknown_38 in 16.
+    for (const Diagnostic& x : diag) {
+        if (x.text.find("[Game] Language") != std::string::npos) CHECK_EQ(x.line, 3);
+        if (x.text.find("[Game] Colour") != std::string::npos) CHECK_EQ(x.line, 5);
+        if (x.text.find("[Display] Width") != std::string::npos) CHECK_EQ(x.line, 7);
+        if (x.text.find("[Options] unknown_38") != std::string::npos) CHECK_EQ(x.line, 16);
     }
     CHECK_EQ(bad, 8);
     // Fehlend: CdDir, VSync, unknown_14, flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
@@ -312,6 +322,148 @@ TEST("config: restta.ini nicht schreibbar ergibt Diagnose, Werte bleiben") {
     CHECK_EQ(legacy.calls, 1);
     CHECK_EQ(s.language, std::string("spa"));
     CHECK(has_code(diag, "settings.write"));
+}
+
+// ---------------------------------------------------------------- Ort der Datei (Entscheidung 13.6)
+// Die Wahl hängt an einem eingespeisten Prüfer statt an echten Schreibrechten; Benutzer- und Spielordner sind
+// Ordner in test::temp_dir, nie das echte Benutzerprofil.
+
+TEST("config: restta.ini im beschreibbaren Spielordner") {
+    const std::string game = test::temp_dir("config_ort_spiel");
+    const std::string user = test::temp_dir("config_ort_benutzer") + "restta/";
+    int asked = 0;
+    const config::SettingsLocation loc =
+        config::choose_settings_location(game, user, "", [&](const std::string& dir) {
+            ++asked;
+            CHECK_EQ(dir, game);
+            return true;
+        });
+    CHECK_EQ(asked, 1);
+    CHECK(loc.place == config::SettingsPlace::GameDir);
+    CHECK_EQ(loc.dir, game);
+    CHECK_EQ(loc.file, std::string(config::kSettingsFile));
+
+    FakeSource legacy;
+    legacy.values.current_locale = "ger";
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings_at(loc, legacy, &diag);
+    CHECK_EQ(s.language, std::string("ger"));
+    CHECK(files::FileSystem(game).exists(config::kSettingsFile));
+    CHECK(platform::path_kind(user) == platform::PathKind::None);  // Benutzerordner unberührt
+}
+
+TEST("config: nicht beschreibbarer Spielordner: restta.ini im Benutzerordner") {
+    const std::string game = test::temp_dir("config_ort_nur_lesen");
+    const std::string user = test::temp_dir("config_ort_profil") + "restta";  // ohne Trenner, wird angelegt
+    const config::SettingsLocation loc =
+        config::choose_settings_location(game, user, "", [](const std::string&) { return false; });
+    CHECK(loc.place == config::SettingsPlace::UserDir);
+    CHECK_EQ(loc.dir, user + platform::kPathSep);
+    CHECK_EQ(loc.path(), user + platform::kPathSep + config::kSettingsFile);
+
+    FakeSource legacy;
+    legacy.values.width = 800;
+    legacy.values.height = 600;
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings_at(loc, legacy, &diag);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK(!has_code(diag, "settings.write"));
+    CHECK_EQ(s.display.width, 800);
+    CHECK(platform::path_kind(user) == platform::PathKind::Dir);  // Ordner angelegt
+    CHECK(files::FileSystem(user).exists(config::kSettingsFile));
+    CHECK(!files::FileSystem(game).exists(config::kSettingsFile));  // Spielordner unberührt
+
+    // Zweiter Start: wieder der Benutzerordner, die Registry bleibt unberührt.
+    const config::SettingsLocation again =
+        config::choose_settings_location(game, user, "", [](const std::string&) { return false; });
+    CHECK(again.place == config::SettingsPlace::UserDir);
+    const Settings s2 = config::load_or_create_settings_at(again, legacy, &diag);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK(same(s, s2));
+}
+
+TEST("config: vorhandene restta.ini im Spielordner gilt auch ohne Schreibrecht") {
+    const std::string game = test::temp_dir("config_ort_vorhanden");
+    {
+        files::FileSystem fs(game);
+        Settings s;
+        s.language = "spa";
+        REQUIRE(config::save_settings(fs, s));
+    }
+    bool asked = false;
+    const config::SettingsLocation loc =
+        config::choose_settings_location(game, test::temp_dir("config_ort_unbenutzt"), "", [&](const std::string&) {
+            asked = true;
+            return false;
+        });
+    CHECK(!asked);  // Datei da: kein Prüfen nötig
+    CHECK(loc.place == config::SettingsPlace::GameDir);
+    FakeSource legacy;
+    const Settings s = config::load_or_create_settings_at(loc, legacy, nullptr);
+    CHECK_EQ(s.language, std::string("spa"));
+    CHECK_EQ(legacy.calls, 0);
+}
+
+TEST("config: ohne Benutzerordner bleibt der Spielordner") {
+    const std::string game = test::temp_dir("config_ort_kein_profil");
+    const config::SettingsLocation loc =
+        config::choose_settings_location(game, "", "", [](const std::string&) { return false; });
+    CHECK(loc.place == config::SettingsPlace::GameDir);
+    CHECK_EQ(loc.dir, game);
+}
+
+TEST("config: --settings legt den Ort fest, ohne den Spielordner zu prüfen") {
+    const std::string game = test::temp_dir("config_ort_schalter_spiel");
+    const std::string other = test::temp_dir("config_ort_schalter");
+    bool asked = false;
+    const auto never = [&](const std::string&) {
+        asked = true;
+        return true;
+    };
+    // Eigener Name in einem Ordner, der erst angelegt wird.
+    const std::string path = other + "neu/eigene.ini";
+    const config::SettingsLocation loc = config::choose_settings_location(game, "", path, never);
+    CHECK(!asked);
+    CHECK(loc.place == config::SettingsPlace::CommandLine);
+    CHECK_EQ(loc.dir, other + "neu/");
+    CHECK_EQ(loc.file, std::string("eigene.ini"));
+    CHECK_EQ(loc.path(), path);
+    FakeSource legacy;
+    legacy.values.current_locale = "fre";
+    Diagnostics diag;
+    const Settings s = config::load_or_create_settings_at(loc, legacy, &diag);
+    CHECK_EQ(s.language, std::string("fre"));
+    CHECK(!has_code(diag, "settings.write"));
+    files::FileSystem check(other + "neu/");
+    CHECK(check.exists("eigene.ini"));
+    CHECK(!check.exists(config::kSettingsFile));
+    CHECK(!files::FileSystem(game).exists(config::kSettingsFile));
+    // Und wieder lesen: keine Registry.
+    const Settings s2 = config::load_or_create_settings_at(loc, legacy, &diag);
+    CHECK_EQ(legacy.calls, 1);
+    CHECK(same(s, s2));
+
+    // Nur ein Ordner (Trenner am Ende): restta.ini darin. Ohne Ordner: Arbeitsverzeichnis.
+    const config::SettingsLocation d = config::choose_settings_location(game, "", other + "x/", never);
+    CHECK_EQ(d.dir, other + "x/");
+    CHECK_EQ(d.file, std::string(config::kSettingsFile));
+    const config::SettingsLocation n = config::choose_settings_location(game, "", "nur.ini", never);
+    CHECK_EQ(n.dir, std::string("./"));
+    CHECK_EQ(n.file, std::string("nur.ini"));
+    CHECK(!asked);
+}
+
+TEST("config: Schreibprüfung legt die Probedatei an und räumt sie weg") {
+    const std::string dir = test::temp_dir("config_probe");
+    CHECK(config::dir_writable(dir));
+    CHECK(!files::FileSystem(dir).exists(config::kWriteProbeFile));
+    files::FileSystem fs(dir);
+    std::vector<platform::DirEntry> entries;
+    REQUIRE(platform::list_dir(dir, entries));
+    CHECK(entries.empty());
+    CHECK(!config::dir_writable(dir + "fehlt/"));
+    REQUIRE(fs.write_text("datei", "x"));
+    CHECK(!config::dir_writable(dir + "datei/"));  // eine Datei ist kein Ordner
 }
 
 #ifdef _WIN32

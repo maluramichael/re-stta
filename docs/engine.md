@@ -110,12 +110,12 @@ Befund beim Testen: `units/st_db_attr.txt` enthält Werte wie `2684420160`, die 
 - Vollbild auf dem Build-Rechner und XP-Testrechner nicht ausprobiert (Moduswechsel am Arbeitsplatz vermieden).
 - `--tone` nicht angehört; belegt ist der Ton-Weg bis zum geöffneten Gerät, die Erzeugung durch den Test `tone: Sinus mit richtiger Frequenz`.
 - Lauf auf dem XP-Testrechner mit der neuen Grundlage steht aus (Win32-Teile nur mit XP-API, `check_xp.py` passt).
-- Je Subsystem eine Spezifikation liegt in `docs/engine/` (neun Dateien), die gemeinsamen Schnittstellen-Header und der Wellenplan in `docs/engine/architektur.md`.
+- Je Subsystem eine Spezifikation liegt in `docs/engine/` (zehn Dateien), die gemeinsamen Schnittstellen-Header und der Wellenplan in `docs/engine/architektur.md`.
 - Spielcursor: Das Fenster zeigt den Windows-Pfeil; das Original versteckt ihn (`main_wndproc` `0x4021b0`, `SetCursor(nullptr)`) und zeichnet einen eigenen. Gehört zur Oberfläche (Meilenstein 3).
 
 ## Architektur und Wellen (30.11.)
 
-`docs/engine/architektur.md`: Modulkarte, Abhängigkeiten, Ablauf eines Ticks, Besitz von Zustand, Namens- und Fehlerregeln, Auflösung der Widersprüche zwischen den neun Spezifikationen in `docs/engine/`, offene Entscheidungen für den Auftraggeber und der Wellenplan (Welle 2 mit 16, Welle 3 mit 14 Paketen).
+`docs/engine/architektur.md`: Modulkarte, Abhängigkeiten, Ablauf eines Ticks, Besitz von Zustand, Namens- und Fehlerregeln, Auflösung der Widersprüche zwischen den zehn Spezifikationen in `docs/engine/`, offene Entscheidungen für den Auftraggeber und der Wellenplan (Welle 2 mit 16, Welle 3 mit 14 Paketen).
 
 Wichtigste Entscheidungen: Logik fest mit 30 Hz und Zeitfaktor 1,111 (gleiche Weltgeschwindigkeit wie das Original), Task-Kern nur für die großen Spielzustände und ihre Protokolle, innerhalb der Subsysteme typisierte Schnittstellen, OpenGL nur in `engine/render/gl_*.cpp`, jedes Format genau ein Leser (`data/ini.h`, `data/pow.h`, `assets/image.h` ...).
 
@@ -376,13 +376,130 @@ Architektur-Schritt vor zehn parallelen Paketen (Meilenstein 3, erster Ton, Meth
 - Trockenbau aller neun `RESTTA_ONLY`-Ausdrücke der Aufträge mit den vorhandenen Dateien (je eigener Ordner, danach gelöscht): 9 von 9 ohne Warnung, `restta_tests` ohne und mit Daten grün, bei `w4-zusammenbau` auch `restta`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Datei oder ein Präfix eines anderen Welle-4-Pakets, jeder Ausdruck trifft die eigenen Quellen und Tests.
 - Andere Systeme nicht gebaut (ausgesetzt,30.11.); `platform/posix.cpp` (`user_config_dir`) ist darum ungeprüft übersetzt.
 
+## Welle 4 (2.12.)
+
+Zehn Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle zehn fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine. Anders als nach Welle 3 ist jetzt alles zusammengebaut: `restta` zeigt das Hauptmenü, spielt die Menümusik und lässt sich mit dem eigenen Mauszeiger über Training oder Kampagne bis zur Einsatzbesprechung bedienen; LaunchTeam wählt den Einsatz und beendet das Front End mit dem Ergebnis "Einsatz starten". Meilenstein 3 ist damit erreicht (geprüft mit `--click` ohne Fokus, nicht mit der Hand), Meilenstein 4 bis auf das Anhören.
+
+| Paket | Ergebnis |
+|---|---|
+| `w4-zusammenbau` | `app::Engine` mit Einstellungen (`restta.ini`, Ort nach 13.6, `--settings`), Locale, Renderer mit Texturregister und GL-Texturbackend, `InputSampler`; Wurzel aus `game/flow` über `EngineFlowHost` (`root_from_flow`, eine Videoliste); `EngineFrontEndHost`; Startschalter `--click`, `--key`, `--shot`, `--settings`; `MainLoop::dropped_ticks()`, `fps()` |
+| `w4-canvas` | `render::CanvasRenderer` (Ebenen über die Tabelle `0x560990`, Beschneiden mit UV, Drehung), `ui::FontSet` (Umbruch, Blocksatz, Farbcodes `0x5acee4`, Schatten), Werkzeug `restta_menushot`; Willkommenszeile pixelgenau gegen das Original |
+| `w4-bildschirme` | `ui::ScreenManager` (Stapel, Blende in Ticks, Schließen mit Ergebnis), `ui::FrameWidget` (B2D-Rahmen mit Knöpfen), Ladebildschirm `0x3b` mit Rahmenliste `0x58cec0` |
+| `w4-frontend` | Front-End-Task `0x22` mit Modi 0, 1, 3, 4; Hauptmenü `0x23`, Trainingsauswahl `0x31`, neuer Zug `0x24`, Laden `0x25`, Übersicht `0x27`, Kampagnenseiten `0x28`, Optionen `0x36`; Exe-Tabellen Knopfnamen `0x58bb28` und Rahmenliste `0x58b948` |
+| `w4-cursor` | Cursortabelle `0x565e98` (31 Einträge), Animation in Ticks wie auf dem x87, Zeichnen, Tooltip mit `ToolTipBox` |
+| `w4-level` | Leveltabelle `0x596478` (25 Einträge, jedes Feld gegen die Exe), `training_levels()` = C1M1A, C1M1D, C1M1B, C1M1C |
+| `w4-typkatalog` | Typkatalog `0x58e9f0` (214 Einträge), `TypeCatalog`, Modellnamen der Soldaten und Waffen |
+| `w4-zug` | ein Leser der Unit-Zeile: `soldier_from_saved`, `to_saved`, `save_slot`, `soldiers_from_platoon`/`soldiers_to_platoon` über `game_data::SavedUnit`; Rundlauf aller `.plt` byte-gleich |
+| `w4-ton` | Tontabellen `0x597c78` (812), `0x59e218` (31), `0x5a3398` (Sprachgruppen), `audio::SoundSystem` (Effekte, Musik, Lautstärken), Werkzeug `restta_soundtest` |
+| `w4-methodik` | erste Fassung von `docs/methodik.md` (Meilenstein 9) |
+
+### Prüfung der Integration (Build-Rechner, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release). Mit `--clean-first` neu gebaut die neun Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler. (Die Warnungen des alten Nachbaus unter `src/re` gehören nicht zur Engine.)
+- `restta_tests` ohne `RESTTA_DATA`: 726 ok, 0 Fehler, 88 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 814 ok, 0 Fehler, 0 übersprungen. Neu von der Integration: `tests/app/test_front_end_integration.cpp` (zwei Tests, siehe unten).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle neun Exes: XP ok.
+- `restta.exe --frames 300 --background --settings <Temp>/restta.ini` im Testordner `D:/Games/stta/restta`: Exit 0, Marken wie nach Welle 3, "Tonsystem: 44100 Hz, 2 Kanäle, 12 Effekte der Ladegruppe 0x8", "Musik 6 gestartet", Schlusszeile 300 Bilder, 281 Ticks, 0 verworfen, 31,9 Bilder/s (vsync des Remote-Display-Adapters), 29,9 Ticks/s, beim Beenden "Musik 6: 410001 Frames geliefert" (9,3 s bei 44100 Hz, also die ganze Laufzeit).
+- Klickfolge Training mit `--click 380,445,40 --click 112,318,90 --click 563,458,140 --click 156,474,190` (Punkte aus `docs/eingabe.md`): Exit 0, "Musik 3 gestartet" in der Übersicht, "Front End: Einsatz gewählt: C1M1A (Training)", danach Wechsel auf die Benutzerauflösung; 0 Ticks verworfen.
+- Klickfolge Kampagne: ContinueGame bei 431,447 (SelectOption `PB5` bei 187 + 224, 389 + 38), dann c5 bei 563,458: Übersicht und Einsatzbesprechung der laufenden Kampagne.
+- Läufe mit `--shot`: Das Foto liest 307200 Pixel einzeln und hält die Schleife je Foto 7 bis 10 s an; die Zahl der verworfenen Ticks in diesen Läufen sagt darum nichts über die Schleife.
+- `restta.ini` entstand nur im Temp-Ordner (`--settings`); im Spielordner liegen nach den Läufen weder `restta.ini` noch PNG-Dateien.
+- Bildvergleich Hauptmenü gegen `restta_menushot` von `w4-canvas` (das gegen den Screenshot des Originals geprüft ist): Fläche ohne Kopfzeile (30..640, 30..480) 0,000 je Kanal, also gleich. Feld der Willkommenszeile (70..240, 4..22): vor der Korrektur der Schrift (unten) 35,6 je Kanal, danach 2,3; der Rest ist der Schatten (siehe Offen).
+- Nicht gelaufen: XP-Testrechner (XP), Linux, macOS (ausgesetzt,30.11.).
+
+### Screenshots
+
+Unter `~/.claude/screenshots/re-stta/3251/` (nicht im Repo), alle aus `restta --shot` (Rückpuffer, 640x480, ohne Fensterrahmen):
+
+| Datei | zu sehen | fehlt oder falsch |
+|---|---|---|
+| `welle4-hauptmenue.png` | Hauptmenü komplett: Hintergrund, Federal Network, Leiste SelectOption mit sechs Knöpfen, Willkommenszeile mit dem Namen aus `inplay.plt` in der Schrift "text blocks", eigener Mauszeiger oben links | Versionszeile; Schatten der Willkommenszeile anders als im Original |
+| `welle4-hauptmenue-blende.png` | sieben Bilder nach dem Klick auf Training: Ausblende der Bildschirmverwaltung halb dunkel, Trainingsknopf im Zustand gedrückt bzw. Zeiger darüber, Mauszeiger hell über der Blende | |
+| `welle4-trainingsauswahl.png` | Trainingsauswahl `0x31`: vier Bilder mit Titeln und Haken, Überschrift, Abbrechen unten rechts | Abdunkeln der Trainingsbilder (Abweichung `w4-frontend`) |
+| `welle4-training-uebersicht.png` | Übersicht `0x27` des Trainings: Hangar-Bild aus `planets.b2d`, Datum, Story-Text, Knöpfe | |
+| `welle4-training-einsatzbesprechung.png` | Kampagnenseite `0x28` (Missionsauswahl mit LaunchTeam unten links): Rahmen der Besprechung, Karte, Zugplätze 1 bis 3, Required Items | Karte leer, Zugplätze leer, großer Textkasten leer, nur die ersten Zeilen der Besprechung im kleinen Kasten; Seiten gegenüber dem Original links und rechts vertauscht (im Original Text links, Karte rechts, `3175-brief-long-30s.png`); Kommas erscheinen als Apostroph |
+| `welle4-kampagne-uebersicht.png` | Übersicht der laufenden Kampagne: Planet, Datum, Update-Text in Rot und Weiß, Knöpfe | Kommas als Apostroph |
+| `welle4-kampagne-einsatzbesprechung.png` | Kampagnenseite `0x28` der Kampagne, wie beim Training | wie beim Training |
+| `welle4-zwischenstand-*.png` | dieselben Bildschirme vor der Korrektur der Schrift (Willkommenszeile und Überschriften in Schrift 0) | |
+
+Das erste Bild des Hauptmenüs vor der Korrektur (Bild 80) ist beim Aufräumen des Spielordners verloren gegangen; es zeigte dasselbe wie `welle4-zwischenstand-hauptmenue-schrift0.png`.
+
+### Behobene Brüche
+
+- Front End nicht eingesteckt: Die Pakete hatten `FrontEndHost`, `FlowHost`-Einhänger und Bildschirmverwaltung gegen Attrappen gebaut, `app::Engine` füllte keinen Einhänger. Folge: "Klasse 0x22 unbekannt", schwarzes Fenster. Behoben in `Engine::link_services` (`app/engine.cpp`): `register_front_end_class`, `FontSet` als Text, `level_table()`/`training_levels()`, `ScreenManager` aus `make_screens` (Texturen über das Register, Lautstärke der Blende an das Tonsystem, Blendenfläche aus der Anzeige), `CanvasRenderer` als Zeichenfläche (`begin_frame` je Bild), `level_index` für die Wurzel, Ton hinter `play_effect`/`play_music`/`stop_music`, `set_sfx_volume`, `close_sound_streams`. Schriften, Zeigerbilder und `ToolTipBox` lädt `Engine::load_surface` an der Marke "ROOT: Load Fonts" (`fonts_load_402dc0`); danach ist der Systemzeiger versteckt.
+- Ton: Das Gerät öffnete mit 22050 Hz und lieferte nur den Sinus von `--tone`, `audio::SoundSystem` wurde nie angelegt. Jetzt öffnet `Engine::open_audio` mit der Rate aus Option `+0x20` (`sound_rate_for_quality`), initialisiert das Tonsystem mit den Lautstärken aus den Optionen und schaltet den Rückruf erst danach über ein `atomic<bool>` auf `Mixer::render` (vorher Stille, wie im Werkzeug `restta_soundtest`). `close_audio` schließt erst das Gerät, dann das Tonsystem. `SoundSystem::update` läuft je Tick in der Eingabe-Phase. Die Effekte der Ladegruppe 8 werden beim Öffnen geladen.
+- Mauszeiger: Es gab keine Ebene für den Zeiger, und die Blende der Wurzel ging ohne Flush in den HUD-Durchgang, der nach Textur bündelt. Jetzt: `draw_fade` schickt die Blende sofort ab, danach zeichnet `draw_cursor` den Zeiger und den Tooltip als eigene Ebene vor `end_frame`; `MouseCursor::tick` läuft je Tick mit dem `InputFrame`.
+- Schrift der Überschriften: `w4-frontend` zeichnete die Texte über `FrontEndScreen::draw_centered` mit Schrift 0, im Kommentar als `global_5b1910_get` belegt. `0x5b1910` ist aber Schrift 1 "text blocks" (`0x402da0` liest `0x5b190c[1]`; belegt von `w4-canvas`, `w4-cursor` und `w4-bildschirme`). Korrigiert in `ui/frontend/frontend_screen.cpp/.h`; Abweichung im Feld der Willkommenszeile von 35,6 auf 2,3 je Kanal.
+- Neue Testdatei `tests/app/test_front_end_integration.cpp`: das Zusammenspiel, das die Pakete gegen Attrappen getestet haben, mit den echten Umsetzungen (`EngineFrontEndHost`, `ScreenManager` mit Blenden, `FontSet`, Leveltabelle, Task `0x22`) und den Klickpunkten der Läufe: Hauptmenü bis `mission_selected("C1M1A", true)` und Ergebnis `kFrontEndStartMission`, Weiterspielen bis zur Seite `0x28`. Ohne Fenster, mit `RecordingCanvas`.
+- Sonst keine Brüche: keine doppelten Symbole, `tests/input/test_cursor.cpp` und `tests/ui/test_cursor.cpp` bauen nebeneinander. Hinweis zum Bauen: Eine neue Testdatei sieht der Visual-Studio-Build erst nach erneutem `cmake -S . -B build`.
+
+### Ergänzungen an Headern in dieser Welle (additiv)
+
+- `audio/sound_system.h`: `music_frames(track)` (`w4-ton`; von der Integration für die Logzeile beim Beenden genutzt).
+- `app/loop.h`: `MainLoop::dropped_ticks()`, `fps()` (`w4-zusammenbau`).
+- `app/engine.h` (nicht eingefroren): `fonts()`, `cursor()`, `sound()`, `sound_ready()`, Mitglieder `CanvasRenderer`, `FontSet`, `MouseCursor`, `SoundSystem`.
+
+### Befunde für den nächsten Architektur-Schritt (Spezifikationen nicht geändert)
+
+Einzelheiten in den Kommentaren am Code der genannten Dateien; in der Vorbereitung von Welle 5 in architektur.md 16 einzutragen.
+
+- `oberflaeche.md`, `ui/screen.h`: Die Einblende ruft `0x404210(self, 0, 0, 1.0f, 0.4f)`, nicht `0x4041a0`; Ausblende `0x404210(self, 1, kennung, 0.0f, 0.4f)`; 0,4 s sind 13 Schritte, das Ziel steht im 14. Tick; Modus 2 setzt `0x52b9f0` (S 7 Frage 14); `name_table_lookup_4051e0` vergleicht mit `_strcmpi`; `0x405230` legt PB-Zeilen mit Wert ungleich 0 nicht an; `0x403610` versteckt alle Knöpfe sofort (`ui/screen_manager.h`, `ui/frame_widget.h`).
+- `oberflaeche.md` 3.6, Frage 10, `ui/canvas.h`: Größerer Ebenenschlüssel liegt weiter vorn (1100 bei 0.001, 100 bei 0.2); positiver Drehwinkel dreht im Uhrzeigersinn; `0x5386e0` zentriert und skaliert nicht; "Schatten Größe 1.5" ist das z; Schatten bei (x-1, y+1), hinter dem Text und von den Glyphenvierecken verdeckt; Umbruch- und Blocksatzregeln, Farbcodes `0x5acee4` (`render/canvas_clip.h`, `ui/text.cpp`).
+- `oberflaeche.md` 3.2, Front End: `0x27` ist die Übersicht; die Mission ist der Level des Zugs (`+0xd8`), keine Seite wählt sie; `0x58bf4c + id*4` sind Vorlagennummern 0, 3, 1, 2 für `platoon_new_preset_4af160`; der Trainingsweg läuft über `0x31`, `0x27`, `0x28`; kein Handler liest Esc; `0x5d2230` hält NewGame aktiv; Lage der Rahmen je Bildschirm (`ui/frontend/*.cpp`).
+- `ton-video.md` 7.7: Die Hauptmenümusik startet `0x529c00` mit Stück 6; Effekte `0x37`, `0x38`, `0x34`; Musikpfade enthalten schon `Sound/Music/`; Priorität 230 und Spalte 1 nur bei Modus `0x1000`; `0x4f3ab0` setzt die Master-Lautstärke nicht; `0x4f4910` spielt außerhalb des Spiels 2D (`audio/sound_tables.h`, `audio/sound_system.cpp`).
+- `eingabe.md` 2.2, `oberflaeche.md` 2.5: `select2` hat 16 Bilder, `+0x10` ist ein float-Start-u, der Zeiger ist immer 32x32; `timed_state_init_47a000` startet keine Animation; Tooltip nach 0,15 s, Nachrichten `0x14` bis `0x17` belegt (`ui/cursor_table.h`, `ui/cursor.cpp`).
+- `ki-missionen.md` 2.9, `mission/level_table.h`: `+0xc4` ist nicht überall 100 (Trainings 0, 0, 0, 20; C1M6 80; C2M1 60); Trainings 0 bis 2 haben `+0xb8/+0xbc` = 1/1; nach ENDGAME liest `copy_next_name_d8_4b1700` Text als Zeiger (`0x597800`); Vergleich über `__strcmpi` `0x54e130` (`mission/level_table.cpp`).
+- `objekte-einheiten.md` 2.6, 2.7: 214 Einträge belegt; `+0x08` nie null (leerer Text `0x5b188c`); `+0x14` überall -1; `+0x18/+0x1c` Vorgabetechnik; Tragepunkttabelle `0x56b61c`; wounded-Modelle mit festen Pfaden; Regeln der Animationsmodelle je Klasse (`game/units/type_catalog_table.cpp`, `game/units/model_names.cpp`).
+- `game/transition.h`: `text_arg` ist die Textfarbe des Ladebildschirms (`0x52c760`); dessen zweiter Text (MissionName) erscheint im Original nie (`ui/loading_screen.cpp`, als `ORIGINAL` nachgebildet).
+- Erledigt: "Zwei Leser der Unit-Zeile" (Offen nach Welle 3) durch `w4-zug`.
+
+### Offen nach Welle 4
+
+- Einsatz: Nach LaunchTeam wechselt die Wurzel auf die Benutzerauflösung, Klasse 4 (Einsatz) und Klasse 2 (Eingabe-Task, im Original auch Zeigerverwalter) gibt es nicht ("Klasse 0x2 unbekannt"). Was nach der Wahl kommt, ist Welle 5.
+- Kommas erscheinen in mehrzeiligen Texten als Apostroph (Übersicht und Besprechung); im Original stehen sie richtig (`3175-brief-long-30s.png`). Die Glyphe `,` der Schrift FrontEnd ist 3x7 wie `a`; Ursache nicht gefunden (Lage im Rahmen, Zuordnung der Kennung oder Textur).
+- Kampagnenseite `0x28`: Seiten der Besprechung und der Karte gegenüber dem Original links und rechts vertauscht (Zuordnung der Rahmen war vermutet), Karte und Zugplätze leer, langer Text nur im kleinen Kasten, Schrift der Besprechung größer als im Original.
+- Schatten: `ui/text.h` hat einen Versatz von 1,5 nach rechts unten, voll sichtbar; das Original zeichnet (x-1, y+1) verdeckt. Wunsch von `w4-canvas` (getrennte `dx`/`dy`, Verdecken), Header eingefroren. Rest der Abweichung im Feld der Willkommenszeile 2,3 je Kanal.
+- Tooltips: `MouseCursor::set_tooltip` ruft niemand, `FrontEndHost` hat keinen Weg dafür (Wunsch `w4-frontend`, Locale-Zeile `0xd8 + 1 + id`).
+- Versionszeile und Debugzeilen des Hauptmenüs fehlen.
+- Züge werden nicht geschrieben (`training.plt`, `inplay.plt`); Vorlagen- und Preset-Züge (`0x4af050`, `0x4af160`, Einheitentabellen `0x593060` bis `0x593870`) fehlen; `FaceIsFemale` wartet auf die Gesichtertabelle `0x592488`.
+- Musik nur über das Log belegt (gestartet, Frames geliefert), nicht angehört. Effekte beim Klick prüft nur der Integrationstest mit Aufzeichnung.
+- Effekte der Ladegruppe 8 werden einmal beim Öffnen des Tons geladen, nicht beim Anlegen und Beenden von `0x22` (`FrontEndHost` hat dafür keinen Einhänger).
+- Ob das Original den Mauszeiger über der Blende der Wurzel zeichnet, ist offen; hier liegt er darüber, soweit die Tiefe es zulässt (nicht im Bild geprüft, die Blende der Wurzel läuft im Front End nicht).
+- `--shot` liest Pixel einzeln (7 bis 10 s je Foto); Wunsch an den Renderer: Fläche am Stück lesen. Fenster zentrieren ohne Plattformfunktion.
+- Schriften und Zeigerbilder werden beim Wechsel auf die Benutzerauflösung noch einmal geladen (die Wurzel ruft `load_fonts` erneut); harmlos, die Kennungen bleiben.
+- `restta.exe` ohne `--settings` legt beim Prüfen der Schreibrechte kurz eine Probedatei im Spielordner an; Testläufe darum immer mit `--settings`.
+- Fremde Docs nachführen (Befund `w4-methodik`): `docs/installer.md` und `docs/architektur.md` führen den XP-Lauf noch als offen; `docs/methodik.md` Abschnitte 5.7, 6 und 8 um Welle 4 ergänzen.
+- Offene Fragen: Entscheidungen 13.6 bis 13.8; zweiter Text des Ladebildschirms wie im Original weglassen oder anzeigen (`w4-bildschirme`); darf der Dateiname der Arbeitsanweisung für Agenten in `docs/methodik.md` stehen (`w4-methodik`)?
+- Nicht gelaufen: XP-Testrechner, Linux, macOS.
+
+## Vorschlag Welle 5: Meilenstein 4 und 5 bis "Trainingskarte sichtbar"
+
+Ziel: Nach LaunchTeam im Training zeigt `restta` den Ladebildschirm und danach die Karte von C1M1A mit Terrain, Kartenobjekten und Modellen, die Kamera lässt sich per `--key` bewegen, `--shot` belegt es. Ton im Menü ist eingebaut; offen bleibt dort nur das Anhören (der Auftraggeber) und die Ladegruppe je Task.
+
+Architektur-Schritt vor Welle 5 (kein Paket): Header einfrieren für den Einsatz-Task (`mission/mission_task.h`: Klasse 4, Protokoll mit Wurzel und Übergang, Ladeschritte mit `loading_frame`), die Welt-Fassade (`world/world.h`: Laden einer Karte, Abfragen, Zeichnen über den Renderer), die Kamera (`world/camera.h`, setzt `input::CameraWorld` um), die Modellbibliothek (`gfx/model_library.h`), das Terrain im Renderer (`Renderer::submit_terrain_batch`, `set_terrain_ambient`) und Modelle (`Renderer::draw_mesh`). Dazu die Wünsche aus Welle 4: `Renderer` liest eine Fläche am Stück, `platform::Window` zentriert, `FrontEndHost` bekommt Tooltip, Ladegruppe und Zug speichern, `TextStyle` getrennten Schattenversatz; Befunde oben in architektur.md 16.
+
+| Paket | Inhalt | Dateien (unter `engine/`, Vorschlag) | Abnahme |
+|---|---|---|---|
+| `w5-einsatz` | Einsatz-Task Klasse 4 als Gerüst: Anlegen nach LaunchTeam, Ladebildschirm `0x3b` mit Fortschritt, Missionsdateien laden (K P4, P5), Ende zurück ins Front End | `mission/mission_task.cpp`, `mission/mission_files.*`, `tests/mission/test_mission_task.cpp` | Test mit erfundener Welt; Lauf bis zum Ladebildschirm |
+| `w5-terrainnetz` | Terrainnetz auf der CPU: Kacheln zu 8x8 Zellen, 16-Bit-Indizes, Texturkoordinaten, Nebelwerte (W W7) | `world/terrain_mesh.*`, `tests/world/test_terrain_mesh.cpp` | alle 25 Karten ohne Lücke, Vergleich der Höhen mit `Heightfield` |
+| `w5-terrain-gl` | Terrain-Stapel im Renderer: VBO je Kachel, Shader mit Umrechnung und Nebel (R R10) | `render/gl_terrain.cpp`, `render/terrain_batch.*`, `tools/render/terrainshot.cpp` | `restta_terrainshot` zeichnet C1M1A von oben, Prüfung per Pixel wie `restta_scenetest` |
+| `w5-kamera` | Kamera, Projektion, Grenzen, Skriptfahrten; setzt `input::CameraWorld` um (W W6) | `world/camera.*`, `tests/world/test_camera.cpp` | Tests gegen die Grenzen der Karten, Zwischenbilder über `Interpolated` |
+| `w5-modellbib` | Modellbibliothek: PDO laden, Texturen anmelden, Materialien, Zwischenspeicher je Einsatz (G) | `gfx/model_library.*`, `tests/gfx/test_model_library.cpp` | alle 322 PDO laden, Texturnamen im Register |
+| `w5-modelle-gl` | Modelle zeichnen über die CPU-Pipeline (R R8), Licht und Nebel aus `w2-rmath` | `render/mesh_draw.*`, `render/gl_mesh.cpp`, `tools/render/modelshot.cpp` | `restta_modelshot` zeichnet je Klasse ein Modell, Prüfung per Pixel |
+| `w5-kartenobjekte` | Instanzen der Kartenobjekte aus `terrain.ter` mit der Klassentabelle `0x5abd28`, Lage, Drehung, Sichtbarkeit über Kugelbaum und Sichtpyramide | `world/map_objects.*`, `tests/world/test_map_objects.cpp` | alle 25 Karten, Zahl der Objekte je Klasse |
+| `w5-anim` | Wiedergabe der Schlüsselpools (O E8) für Soldaten und Bugs, Zeit in Ticks mit `Interpolated` | `game/anim/*`, `tests/game/test_anim.cpp` | Posen gegen bekannte Schlüssel |
+| `w5-oberflaeche` | Nacharbeit Front End: Komma-Glyphe, Lage der Seiten in `0x28`, Schrift der Besprechung, Tooltips, Versionszeile, Züge schreiben mit den Preset-Tabellen `0x593060` bis `0x593870` | `ui/frontend/*`, `game/units/preset_table.*`, Tests dazu | Screenshot `0x28` gegen `3175-brief-long-30s.png`; geschriebene `.plt` lädt der Leser |
+| `w5-welt` | Welt-Fassade: Karte laden (Terrain, Objekte, Netz), Abfragen, Zeichnen in Ebenenreihenfolge (W W8 bis W10); bindet die Nachbarpakete nur über die eingefrorenen Header | `world/world.cpp`, `tests/world/test_world.cpp` | Test mit Attrappen der Nachbarn; echtes Zusammenspiel in der Integration |
+
+Unabhängig baubar: Jedes Paket hängt nur an den eingefrorenen Headern und an Welle 2 bis 4. `w5-welt` und `w5-einsatz` testen gegen Attrappen von Terrain, Kamera und Modellbibliothek; die Integration von Welle 5 steckt sie zusammen und fährt `restta --click ...` bis zur Karte. Optional: `w5-ton-einsatz` (Sprachgruppen, 3D-Hörer, Ende-Empfänger; T) für Meilenstein 6.
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
 - 30.11.: Meilenstein 0 fertig: `restta.exe` (Fenster 640x480, WGL-Kontext, 30-Hz-Schleife, `restta.log`, Spielordner erkannt, `--frames N` beendet ohne Eingabe). Build-Rechner: OpenGL 4.6, 60 Bilder, Exit 0. XP-Testrechner: GeForce 7800 GTX, OpenGL 2.1.2, 90 Bilder. `check_xp.py`: XP ok.
 - 30.11.: Grundlage (Abschnitt oben): Kern, Plattformschicht mit Eingabe, Ton und Vollbild, SDL2-Backend, Testrahmen `restta_tests`, Linux-Build von Kern und Tests in WSL.
-- 30.11.: Spezifikationen der neun Subsysteme (`docs/engine/*.md`), Architektur und Wellenplan (`docs/engine/architektur.md`), gemeinsame Schnittstellen-Header, CMake je Modulordner. Geprüft: Build ohne Warnung, `restta_tests` 31 ok mit `RESTTA_DATA` (26 ok, 5 übersprungen ohne), `check_xp.py` XP ok für `restta.exe` und `restta_tests.exe`, `restta.exe --frames 20 --background` Exit 0. Nächster Schritt: Welle 2. Offen: Methodik-Dokument `docs/methodik.md` (Wunsch, Meilenstein 9, Paket `w4-methodik`).
+- 30.11.: Spezifikationen der zehn Subsysteme (`docs/engine/*.md`), Architektur und Wellenplan (`docs/engine/architektur.md`), gemeinsame Schnittstellen-Header, CMake je Modulordner. Geprüft: Build ohne Warnung, `restta_tests` 31 ok mit `RESTTA_DATA` (26 ok, 5 übersprungen ohne), `check_xp.py` XP ok für `restta.exe` und `restta_tests.exe`, `restta.exe --frames 20 --background` Exit 0. Nächster Schritt: Welle 2. Offen: Methodik-Dokument `docs/methodik.md` (Wunsch, Meilenstein 9, Paket `w4-methodik`).
 - 30.11.: Welle 2 integriert: alle 16 Pakete fertig (Abschnitt Welle 2). Voller Build ohne Warnung, `restta_tests` 336 ok mit `RESTTA_DATA` (312 ok, 24 übersprungen ohne), Linux 327 ok, `check_xp.py` XP ok, `restta.exe --frames 60 --background` Exit 0. Nächster Schritt: Architektur-Schritt für Welle 3 (Befunde eintragen, Nahtstellen festlegen).
 - 30.11.: Vorbereitung Welle 3 (Abschnitt oben): Nahtstellen geschlossen, Entscheidungen eingearbeitet, Aufträge `work/welle3.json`. Nächster Schritt: Welle 3.
 - 30.11.: Welle 3 integriert: alle 14 Pakete fertig (Abschnitt Welle 3). Voller Build ohne Warnung, `restta_tests` 655 ok mit `RESTTA_DATA` (595 ok, 60 übersprungen ohne), Linux 642 ok, `check_xp.py` XP ok für sieben Exes, `restta.exe --frames 120 --background` Exit 0 mit Startmarken (Fenster noch schwarz). Ein Bruch behoben (`kDefaultFogColour`). Nächster Schritt: Architektur-Schritt und Welle 4 (Vorschlag oben).
 - 2.12.: Vorbereitung Welle 4 (Abschnitt oben): acht Header eingefroren (dazu Videotabelle und `display_mode.h` fertig), Nahtstellen aus Welle 3 geschlossen, Entscheidungen 13.6 bis 13.8 vom Orchestrator gesetzt, Aufträge `work/welle4.json` (zehn Pakete). Nächster Schritt: Welle 4.
+- 2.12.: Welle 4 integriert: alle zehn Pakete fertig und zusammengebaut (Abschnitt Welle 4). Meilenstein 3 erreicht: Hauptmenü mit Schrift, Mauszeiger, Blenden und Menümusik, Training und Kampagne per `--click` bis zur Einsatzbesprechung, LaunchTeam wählt C1M1A. Vier Brüche behoben (Front End nicht eingesteckt, Ton ohne Tonsystem, keine Zeiger-Ebene, Schrift der Überschriften). Voller Build ohne Warnung, `restta_tests` 814 ok mit `RESTTA_DATA` (726 ok, 88 übersprungen ohne), `check_xp.py` XP ok für neun Exes. Nächster Schritt: Architektur-Schritt und Welle 5 (Vorschlag oben).

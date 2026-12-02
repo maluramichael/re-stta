@@ -1,72 +1,31 @@
-// Tests der Startschalter (app/command_line.h) und des Startablaufs mit Logmarken (app/startup.h, core/profile.h),
-// start-schleife.md Arbeitspaket 5 "Startschalter und Startablauf".
+// Tests der Startschalter (app/command_line.h): Originalschalter, eigene Schalter, Testschalter --settings, --click,
+// --key, --shot mit ihren Ereignissen und dem Bildschirmfoto (app/screenshot.h). Die Startablauf-Tests liegen seit
+// Welle 4 in tests/app/test_startup.cpp.
 #include "test.h"
 
 #include "app/command_line.h"
-#include "app/startup.h"
-#include "core/log.h"
-#include "core/profile.h"
-#include "exe_image.h"
+#include "app/screenshot.h"
+#include "core/files.h"
+#include "input/cursor.h"
+#include "input/input_frame.h"
+#include "render/display.h"
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 using restta::app::CommandLine;
 using restta::app::parse_command_line;
-using restta::app::StartStep;
-using restta::app::Startup;
-using restta::app::StartupOptions;
-using restta::app::StopStep;
+using restta::platform::Event;
+using restta::platform::EventType;
+using restta::platform::Key;
 
 namespace {
 
 CommandLine parse(std::vector<std::string_view> args) {
     return parse_command_line(std::span<const std::string_view>(args));
 }
-
-// Fängt Logzeilen ab Stufe Info, solange das Objekt lebt.
-struct LogCapture {
-    LogCapture() : before(restta::log::level()) {
-        restta::log::set_sink([](restta::log::Level, const char* t, void* u) {
-            static_cast<std::vector<std::string>*>(u)->push_back(t);
-        }, &lines);
-        restta::log::set_level(restta::log::Level::Info);
-        restta::log::set_echo(false);
-    }
-    ~LogCapture() {
-        restta::log::set_echo(true);
-        restta::log::set_level(before);
-        restta::log::set_sink(nullptr, nullptr);
-    }
-    // Texte in [BTPROFILE]-Zeilen, in Reihenfolge.
-    std::vector<std::string> markers() const {
-        std::vector<std::string> out;
-        const std::string head = "[BTPROFILE]: [";
-        for (const std::string& l : lines) {
-            if (l.rfind(head, 0) != 0) continue;
-            const size_t end = l.find("]->");
-            if (end != std::string::npos) out.push_back(l.substr(head.size(), end - head.size()));
-        }
-        return out;
-    }
-    bool has(std::string_view text) const {
-        for (const std::string& l : lines)
-            if (l == text) return true;
-        return false;
-    }
-    size_t index(std::string_view text) const {
-        for (size_t i = 0; i < lines.size(); ++i)
-            if (lines[i] == text) return i;
-        return lines.size();
-    }
-
-    std::vector<std::string> lines;
-    restta::log::Level before;
-};
-
-double g_fake_now = 0.0;
-double fake_now() { return g_fake_now; }
 
 }  // namespace
 
@@ -146,154 +105,167 @@ TEST("app: eigene Startschalter mit --") {
     CHECK(c.no_movies);
 }
 
-TEST("app: Profiler-Marke im Format von profile_checkpoint 0x534c10") {
-    CHECK_EQ(restta::format_checkpoint("START", 2.0, 0.5),
-             std::string("[BTPROFILE]: [START]-> ET=[2.000000], DT=[0.500000], %25.000000"));
-    // ABWEICHUNG: Gesamtzeit 0 ergibt Anteil 0 statt 0/0.
-    CHECK_EQ(restta::format_checkpoint("X", 0.0, 0.0), std::string("[BTPROFILE]: [X]-> ET=[0.000000], DT=[0.000000], %0.000000"));
+TEST("app: Testschalter --settings, --click, --key, --shot") {
+    CommandLine a = parse({"--settings", "C:/tmp/x/eigene.ini", "--click", "320,240,30", "--click", " 0, 479 ,1",
+                           "--key", "Esc,40", "--key", "enter,2", "--shot", "60", "--shot", "10,60,5"});
+    CHECK(a.warnings.empty());
+    CHECK_EQ(a.settings_path, std::string("C:/tmp/x/eigene.ini"));
+    REQUIRE(a.clicks.size() == 2);
+    CHECK_EQ(a.clicks[0].x, 320);
+    CHECK_EQ(a.clicks[0].y, 240);
+    CHECK_EQ(a.clicks[0].frame, 30);
+    CHECK_EQ(a.clicks[1].x, 0);
+    CHECK_EQ(a.clicks[1].y, 479);
+    CHECK_EQ(a.clicks[1].frame, 1);
+    REQUIRE(a.keys.size() == 2);
+    CHECK(a.keys[0].key == Key::Escape);
+    CHECK_EQ(a.keys[0].frame, 40);
+    CHECK(a.keys[1].key == Key::Enter);
+    // Bilder aufsteigend ohne doppelte.
+    REQUIRE(a.shots.size() == 3);
+    CHECK_EQ(a.shots[0], 5);
+    CHECK_EQ(a.shots[1], 10);
+    CHECK_EQ(a.shots[2], 60);
+    CHECK(restta::app::wants_shot(a, 60));
+    CHECK(!restta::app::wants_shot(a, 61));
+    CHECK_EQ(restta::app::last_scripted_frame(a), 60);
 
-    g_fake_now = 10.0;
-    restta::Profiler p(&fake_now);
-    g_fake_now = 11.0;
-    LogCapture cap;
-    const std::string line = p.checkpoint("ROOT: %s", "Done");
-    CHECK_EQ(line, std::string("[BTPROFILE]: [ROOT: Done]-> ET=[1.000000], DT=[1.000000], %100.000000"));
-    g_fake_now = 11.5;
-    p.checkpoint("B");
-    REQUIRE(cap.lines.size() == 2);
-    CHECK_EQ(cap.lines[1], std::string("[BTPROFILE]: [B]-> ET=[1.500000], DT=[0.500000], %33.333333"));
-    p.reset();
-    CHECK_NEAR(p.total(), 0.0, 1e-12);
+    // Kaputte Werte: Warnung, nichts übernommen; der Wert gehört trotzdem zum Schalter.
+    CommandLine b = parse({"--click", "1,2", "--click", "-1,2,3", "--click", "1,2,0", "--key", "Hyper,3", "--key", "A",
+                           "--shot", "0", "--shot", "4,x", "--settings"});
+    CHECK(b.clicks.empty());
+    CHECK(b.keys.empty());
+    CHECK(b.shots.empty());
+    CHECK(b.settings_path.empty());
+    CHECK_EQ(b.warnings.size(), size_t{8});
 }
 
-TEST("app: Startablauf mit Logmarken in der Reihenfolge von start-schleife.md 3.2") {
-    LogCapture cap;
-    restta::Profiler prof;
-    Startup s(prof);
-    std::vector<StartStep> order;
-    for (const auto& info : restta::app::start_steps()) {
-        const StartStep step = info.step;
-        if (step == StartStep::IntroMovies || step == StartStep::Precache) continue;  // Vorgaben unten geprüft
-        s.set(step, [&order, step] {
-            order.push_back(step);
-            return true;
-        });
+TEST("app: Tastennamen für --key") {
+    CHECK(restta::app::key_from_name("Esc") == Key::Escape);
+    CHECK(restta::app::key_from_name("ESCAPE") == Key::Escape);
+    CHECK(restta::app::key_from_name("Return") == Key::Enter);
+    CHECK(restta::app::key_from_name("space") == Key::Space);
+    CHECK(restta::app::key_from_name("F12") == Key::F12);
+    CHECK(restta::app::key_from_name("z") == Key::Z);
+    CHECK(restta::app::key_from_name("0") == Key::D0);
+    CHECK(restta::app::key_from_name("PageDown") == Key::PageDown);
+    CHECK(!restta::app::key_from_name("").has_value());
+    CHECK(!restta::app::key_from_name("F13").has_value());
+}
+
+TEST("app: --click und --key ergeben Ereignisse nach ihrem Bild und Loslassen im nächsten") {
+    CommandLine cl = parse({"--click", "320,240,30", "--key", "Enter,30", "--click", "10,20,31"});
+    restta::render::Display d;  // 640x480 im Fenster 640x480
+    CHECK(restta::app::scripted_events(cl, 29, d).empty());
+
+    const std::vector<Event> e30 = restta::app::scripted_events(cl, 30, d);
+    REQUIRE(e30.size() == 3);
+    CHECK(e30[0].type == EventType::MouseMove);
+    CHECK(e30[1].type == EventType::MouseDown);
+    CHECK_EQ(e30[1].button, uint8_t{restta::platform::MouseLeft});
+    CHECK_EQ(e30[1].x, 320);
+    CHECK_EQ(e30[1].y, 240);
+    CHECK(e30[2].type == EventType::KeyDown);
+    CHECK(e30[2].key == Key::Enter);
+
+    // Bild 31: erst das Loslassen aus Bild 30, dann der neue Klick.
+    const std::vector<Event> e31 = restta::app::scripted_events(cl, 31, d);
+    REQUIRE(e31.size() == 4);
+    CHECK(e31[0].type == EventType::MouseUp);
+    CHECK_EQ(e31[0].x, 320);
+    CHECK(e31[1].type == EventType::KeyUp);
+    CHECK(e31[2].type == EventType::MouseMove);
+    CHECK(e31[3].type == EventType::MouseDown);
+    CHECK_EQ(e31[3].x, 10);
+    CHECK_EQ(e31[3].y, 20);
+    const std::vector<Event> e32 = restta::app::scripted_events(cl, 32, d);
+    REQUIRE(e32.size() == 1);
+    CHECK(e32[0].type == EventType::MouseUp);
+}
+
+TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit Briefkasten") {
+    // Fensterpixel aus dem Briefkasten der Anzeige, zurück über die Cursor-Abbildung der Eingabe wie in
+    // Engine::on_input (Briefkasten der Anzeige, Bereich der logischen Fläche).
+    const int sizes[][2] = {{640, 480}, {1280, 720}, {800, 600}, {1024, 1024}, {333, 250}};
+    for (const auto& s : sizes) {
+        restta::render::Display d;
+        d.set_window_size(s[0], s[1]);
+        const restta::render::DisplayRect v = d.viewport();
+        const restta::input::Rect view{v.x, v.y, v.width, v.height};
+        const restta::input::Rect area{0, 0, 640, 480};
+        // Bei kleineren Fenstern fallen mehrere logische Pixel auf ein Fensterpixel; geprüft wird dort nur der Rand.
+        const bool exact = v.width >= 640 && v.height >= 480;
+        for (const int x : {0, 1, 319, 320, 638, 639}) {
+            for (const int y : {0, 1, 239, 240, 478, 479}) {
+                CommandLine cl;
+                cl.clicks.push_back({x, y, 1});
+                const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
+                REQUIRE(e.size() == 2);
+                const restta::input::Point p = restta::input::window_to_game(e[1].x, e[1].y, view, area);
+                if (exact) {
+                    CHECK_EQ(p.x, x);
+                    CHECK_EQ(p.y, y);
+                } else {
+                    CHECK(p.x >= x - 2 && p.x <= x + 2);
+                    CHECK(p.y >= y - 2 && p.y <= y + 2);
+                }
+            }
+        }
     }
-    StartupOptions o;
-    o.no_movies = true;
-    REQUIRE(s.start(o));
-    CHECK(s.started());
-    const std::vector<std::string> want = {"ROOT: Sound Init",
-                                           "START",
-                                           "PRECACHE",
-                                           "ROOT: START",
-                                           "ROOT: Load Fonts",
-                                           "ROOT: Platman Init",
-                                           "ROOT: Transition controller",
-                                           "ROOT: Input task",
-                                           "ROOT: First task created",
-                                           "ROOT: Done",
-                                           "CREATEGAME"};
-    const std::vector<std::string> got = cap.markers();
-    CHECK_EQ(got.size(), want.size());
-    for (size_t i = 0; i < want.size() && i < got.size(); ++i) CHECK_EQ(got[i], want[i]);
-    // Einhänger in Reihenfolge der Schritte.
-    CHECK_EQ(order.size(), size_t{restta::app::kStartStepCount - 2});
-    for (size_t i = 1; i < order.size(); ++i) CHECK(static_cast<int>(order[i - 1]) < static_cast<int>(order[i]));
-    // STMAIN-Zeilen an ihrer Stelle, Vorladen mit seinen beiden Zeilen.
-    CHECK(cap.index("WinMain: Starting...") < cap.index("STMAIN: Initialising game..."));
-    CHECK(cap.has(">> Begin non-terrain precaching..."));
-    CHECK(cap.index("STMAIN: Game initialisation successfull.") < cap.lines.size());
-    CHECK(!cap.has("[ROOT]: Play movies!"));  // nomovies
-    for (const std::string& l : cap.lines) CHECK(l.rfind("Video übersprungen", 0) != 0);
-
-    s.stop();
-    CHECK(cap.index("WinMain: Finishing...") < cap.index("STMAIN: Game Deinitialisation successfull."));
 }
 
-TEST("app: Startablauf überspringt die Intro-Filme (Entscheidung 13.3)") {
-    LogCapture cap;
-    restta::Profiler prof;
-    Startup s(prof);
-    REQUIRE(s.start(StartupOptions{}));
-    CHECK(cap.has("[ROOT]: Play movies!"));
-    size_t skipped = 0;
-    for (const char* path : restta::app::intro_movies()) {
-        CHECK(cap.has(std::string("Video übersprungen: ") + path));
-        ++skipped;
-    }
-    CHECK_EQ(skipped, size_t{3});
-    // Filme zwischen "ROOT: Input task" und "ROOT: First task created" (Wurzel 0x4025f0, 3.1.3 Nr. 9).
-    const size_t movies = cap.index("[ROOT]: Play movies!");
-    size_t input = cap.lines.size(), first = cap.lines.size();
-    for (size_t i = 0; i < cap.lines.size(); ++i) {
-        if (cap.lines[i].find("[ROOT: Input task]") != std::string::npos) input = i;
-        if (cap.lines[i].find("[ROOT: First task created]") != std::string::npos) first = i;
-    }
-    CHECK(input < movies);
-    CHECK(movies < first);
+TEST("app: --click über den InputSampler: Drücken und Loslassen mit Spielcursor") {
+    CommandLine cl = parse({"--click", "320,240,30"});
+    restta::render::Display d;
+    restta::input::InputSampler s;
+    const restta::render::DisplayRect v = d.viewport();
+    const restta::input::Rect view{v.x, v.y, v.width, v.height};
+    s.set_view(d.window_width(), d.window_height(), &view);
+    for (const Event& e : restta::app::scripted_events(cl, 30, d)) s.on_event(e);
+    const restta::input::InputFrame a = s.end_tick(1.0 / 30.0);
+    CHECK_EQ(a.mouse().pressed, uint8_t{restta::platform::MouseLeft});
+    CHECK_EQ(a.mouse().x, 320);
+    CHECK_EQ(a.mouse().y, 240);
+    for (const Event& e : restta::app::scripted_events(cl, 31, d)) s.on_event(e);
+    const restta::input::InputFrame b = s.end_tick(1.0 / 30.0);
+    CHECK_EQ(b.mouse().released, uint8_t{restta::platform::MouseLeft});
+    CHECK_EQ(b.mouse().buttons, uint8_t{0});
+    CHECK_EQ(b.mouse().x, 320);
+    CHECK_EQ(b.mouse().y, 240);
 }
 
-TEST("app: Startablauf mit Wurzel aus der Ablaufsteuerung: ROOT-Marken kommen von dort") {
-    LogCapture cap;
-    restta::Profiler prof;
-    Startup s(prof);
-    bool root_spawned = false;
-    s.set(StartStep::RootStart, [&] {
-        root_spawned = true;  // hier legt die Integration die Wurzel an; sie schreibt "ROOT: ..." selbst
-        prof.checkpoint("ROOT: START");
-        return true;
-    });
-    StartupOptions o;
-    o.root_from_flow = true;
-    REQUIRE(s.start(o));
-    CHECK(root_spawned);
-    const std::vector<std::string> want = {"ROOT: Sound Init", "START", "PRECACHE", "ROOT: START", "CREATEGAME"};
-    const std::vector<std::string> got = cap.markers();
-    CHECK_EQ(got.size(), want.size());
-    for (size_t i = 0; i < want.size() && i < got.size(); ++i) CHECK_EQ(got[i], want[i]);
-    CHECK(!cap.has("[ROOT]: Play movies!"));  // schreibt dann die Wurzel
-}
+TEST("app: Bildschirmfoto als PNG (--shot)") {
+    // Leser mit erfundenem Bild: Rot = x, Grün = y, Blau 7, Alpha wird verworfen.
+    const auto read = [](int x, int y) -> restta::render::Argb {
+        return 0x12000007u | (static_cast<uint32_t>(x) << 16) | (static_cast<uint32_t>(y) << 8);
+    };
+    const std::vector<uint8_t> rgb = restta::app::capture_rgb(4, 3, read);
+    REQUIRE(rgb.size() == size_t{4 * 3 * 3});
+    CHECK_EQ(rgb[0], uint8_t{0});
+    CHECK_EQ(rgb[2], uint8_t{7});
+    const size_t px = (2 * 4 + 3) * 3;  // x 3, y 2
+    CHECK_EQ(rgb[px], uint8_t{3});
+    CHECK_EQ(rgb[px + 1], uint8_t{2});
+    CHECK_EQ(rgb[px + 2], uint8_t{7});
+    CHECK(restta::app::capture_rgb(0, 3, read).empty());
+    CHECK(restta::app::capture_rgb(4, 3, {}).empty());
 
-TEST("app: Startablauf bricht beim gescheiterten Schritt ab, Herunterfahren in Reihenfolge") {
-    LogCapture cap;
-    restta::Profiler prof;
-    Startup s(prof);
-    std::vector<std::string> trace;
-    s.set(StartStep::Window, [] { return false; });
-    s.set(StartStep::Fonts, [&] {
-        trace.push_back("Fonts");
-        return true;
-    });
-    s.set(StopStep::Engine, [&] { trace.push_back("Engine"); });
-    s.set(StopStep::Root, [&] { trace.push_back("Root"); });
-    s.set(StopStep::Display, [&] { trace.push_back("Display"); });
-    s.set(StopStep::Locale, [&] { trace.push_back("Locale"); });
-    CHECK(!s.start(StartupOptions{}));
-    CHECK(!s.started());
-    CHECK(cap.markers().empty());  // Abbruch vor "ROOT: Sound Init"
-    s.stop();
-    s.stop();  // einmalig
-    const std::vector<std::string> want = {"Root", "Display", "Locale", "Engine"};
-    CHECK_EQ(trace.size(), want.size());
-    for (size_t i = 0; i < want.size() && i < trace.size(); ++i) CHECK_EQ(trace[i], want[i]);
-}
-
-TEST("app: Intro-Filme wie die Videotabelle 0x58cf04 der Exe") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.ok()) SKIP("StarshipTroopers.exe fehlt");
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe ist nicht der Nvidia-Stand");
-    uint32_t at = 0x58cf04;
-    for (const char* path : restta::app::intro_movies()) {
-        CHECK_EQ(exe.cstring(exe.u32(at)), std::string(path));
-        at += 4;
-    }
-    // Befund: Hinter den drei Zeigern steht keine 0 (anders als ton-video.md 2.4 sagt), sondern gleich der Text des
-    // dritten Pfads; die Tabelle hat also genau drei Einträge ohne Endmarke.
-    CHECK_EQ(exe.u32(0x58cf04 + 8), at);
-    // Die Dateien liegen in der Installation (Suche ohne Groß-/Kleinschreibung).
+    CHECK_EQ(restta::app::shot_file_name(60), std::string("restta_shot_60.png"));
+    const std::string dir = test::temp_dir("app_shot");
+    const std::string path = restta::app::write_shot(dir, 60, 4, 3, rgb);
+    REQUIRE(!path.empty());
     const restta::files::FileSystem fs(dir);
-    for (const char* path : restta::app::intro_movies()) CHECK(fs.exists(path));
+    const auto png = fs.read_all("restta_shot_60.png");
+    REQUIRE(png.has_value());
+    const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
+    REQUIRE(png->size() > 33);
+    for (int i = 0; i < 8; ++i) CHECK_EQ((*png)[i], sig[i]);
+    // IHDR: Breite 4, Höhe 3, 8 Bit, Farbtyp 2 (RGB).
+    CHECK_EQ((*png)[19], uint8_t{4});
+    CHECK_EQ((*png)[23], uint8_t{3});
+    CHECK_EQ((*png)[24], uint8_t{8});
+    CHECK_EQ((*png)[25], uint8_t{2});
+    // Falsche Größe: nichts geschrieben.
+    CHECK(restta::app::write_shot(dir, 61, 5, 3, rgb).empty());
+    CHECK(!fs.exists("restta_shot_61.png"));
 }

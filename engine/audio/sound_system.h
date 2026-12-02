@@ -75,6 +75,9 @@ public:
     void music_stop(int track);   // sound_stream_close_4f51e0
     void music_stop_all();        // sound_stream_close_all_4f5230
     bool music_active(int track) const;
+    // Vom Strom des Platzes track bisher gelieferte Frames (Rate der Datei), 0 ohne Strom. Für Log und Tests; der
+    // Zähler läuft im Ton-Thread und ist aus dem Spielthread lesbar (Ergänzung w4-ton, additiv).
+    uint64_t music_frames(int track) const;
 
     // ---------------------------------------------------------------- Lautstärken (geben den alten Wert zurück)
     float set_sfx(float v);       // sound_set_volume_plain 0x4f5620

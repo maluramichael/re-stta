@@ -1,0 +1,112 @@
+// ui::frontend::FrontEndHost der Engine (Paket w4-zusammenbau): Dienste, Einhänger der Hauptschleife, Ton und Ergebnis
+// für den Front-End-Task 0x22 (ui/frontend/front_end.h).
+//
+// Dateien, Locale und Sprache kommen aus der Engine. Was Nachbarpakete umsetzen (Schrift ui::TextRenderer, Leveltabelle
+// mission::level_table(), Bildschirmverwaltung ui::ScreenManager, audio::SoundSystem, Zeichenfläche
+// render::CanvasRenderer), steckt die Integration als std::function in links() ein; dieses Paket baut ohne sie.
+// Ohne Einhänger: text() misst und zeichnet nichts, levels() und training_levels() sind leer, make_screens() liefert
+// nullptr mit Fehler im Log, Ton ist stumm, gezeichnet wird nichts.
+//
+// Eingabe und Zeichnen: Der Task meldet seine Empfänger mit add_input und add_draw an und mit remove ab (architektur.md
+// 3). Die Engine ruft je Tick deliver_input (alle Eingabe-Empfänger in Reihenfolge des Anmeldens) und je Bild
+// draw_surface (alle Zeichner auf dem Canvas der Integration). Abmelden ist auch aus einem laufenden Empfänger heraus
+// erlaubt; der Eintrag wird ab sofort übersprungen.
+#pragma once
+
+#include "ui/frontend/front_end.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace restta::app {
+
+class EngineFrontEndHost final : public ui::frontend::FrontEndHost {
+public:
+    // Einhänger der Integration.
+    struct Links {
+        std::function<const ui::TextRenderer*()> text;                       // FontSet (w4-canvas)
+        std::function<std::span<const mission::LevelEntry>()> levels;        // mission::level_table() (w4-level)
+        std::function<std::span<const std::string_view>()> training_levels;  // mission::training_levels()
+        std::function<std::unique_ptr<ui::ScreenHost>()> make_screens;       // ui::ScreenManager (w4-bildschirme)
+        std::function<void(int)> play_effect;                                // audio::SoundSystem (w4-ton)
+        std::function<void(int)> play_music;
+        std::function<void()> stop_music;
+        std::function<void()> settle_clock;  // Engine: MainLoop::settle_clock
+        // Zeichenfläche je Bild (Integration: render::CanvasRenderer, begin_frame darin). nullptr: nichts zeichnen.
+        std::function<ui::Canvas*()> canvas;
+    };
+
+    // Gewählter Einsatz (mission_selected).
+    struct Selection {
+        std::string level;
+        bool training = false;
+    };
+
+    // files und locale müssen länger leben als der Host (Besitz: app::Engine).
+    EngineFrontEndHost(const files::FileSystem& files, const game_data::LocaleTable& locale);
+    ~EngineFrontEndHost() override;
+
+    Links& links() { return links_; }
+    void set_language(game_data::Language language) { language_ = language; }
+
+    // ---------------------------------------------------------------- FrontEndHost
+    const files::FileSystem& files() const override { return files_; }
+    const game_data::LocaleTable& locale() const override { return locale_; }
+    game_data::Language language() const override { return language_; }
+    const ui::TextRenderer& text() const override;
+    std::span<const mission::LevelEntry> levels() const override;
+    std::span<const std::string_view> training_levels() const override;
+    std::unique_ptr<ui::ScreenHost> make_screens() override;
+
+    uint32_t add_input(InputFn fn) override;
+    uint32_t add_draw(DrawFn fn) override;
+    void remove(uint32_t handle) override;
+    void settle_clock() override;
+
+    void play_effect(int effect_id) override;
+    void play_music(int track) override;
+    void stop_music() override;
+
+    // Merkt sich die Wahl und schreibt eine Logzeile. Laden und Einsatz folgen in späteren Wellen.
+    void mission_selected(std::string_view level_name, bool training) override;
+
+    // ---------------------------------------------------------------- für die Engine
+    // Phase::Input: InputFrame des Ticks an alle angemeldeten Eingabe-Empfänger.
+    void deliver_input(const input::InputFrame& in, float tick_seconds);
+    // Oberflächen-Ebene: Canvas aus links().canvas holen und alle Zeichner darauf rufen. false ohne Canvas (dann wird
+    // nichts gezeichnet, auch kein Zeichner gerufen).
+    bool draw_surface();
+    // Alle Zeichner auf einem gegebenen Canvas (Tests, Werkzeuge).
+    void draw_on(ui::Canvas& canvas);
+
+    size_t input_count() const;  // angemeldete, nicht abgemeldete Eingabe-Empfänger
+    size_t draw_count() const;
+    const std::optional<Selection>& selection() const { return selection_; }
+
+private:
+    struct Entry {
+        uint32_t handle = 0;
+        bool alive = true;
+        InputFn input;
+        DrawFn draw;
+    };
+    void compact();
+
+    const files::FileSystem& files_;
+    const game_data::LocaleTable& locale_;
+    game_data::Language language_ = game_data::Language::English;
+    Links links_;
+    std::vector<Entry> inputs_;
+    std::vector<Entry> draws_;
+    uint32_t next_handle_ = 1;
+    int depth_ = 0;  // laufende Aufrufe (Abmelden währenddessen nur markieren)
+    std::optional<Selection> selection_;
+};
+
+}  // namespace restta::app

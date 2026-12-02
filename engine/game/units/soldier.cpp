@@ -1,63 +1,57 @@
 #include "game/units/soldier.h"
 
-#include "data/scan.h"
+#include "core/files.h"
 #include "game/units/loadout.h"
 #include "game/units/rank_table.h"
 
-#include <cmath>
-#include <cstdio>
+#include <string>
+#include <tuple>
+#include <utility>
 
 namespace restta::game::units {
 
 namespace {
 
-constexpr std::string_view kNullType = "NULL";  // 0x56da1c
 constexpr float kScaleBase = 105.0f;            // 0x55c840
 constexpr float kScaleStep = 0.01f;             // 0x55c370
-constexpr int kReserveFirstSlot = 54;           // fn_4afa00: Plätze 0x36..0x38
-constexpr int kReserveLastSlot = 56;
 
-void note(Diagnostics* diag, std::string code, std::string text) {
-    if (diag) diag->push_back(Diagnostic{0, std::move(code), std::move(text)});
+// Indizes in SavedUnit::ints_a und type_names (Feldfolge der Unit-Zeile, soldier.h).
+enum IntA : size_t { kRank, kKills, kExperience, kMissions, kFace };
+enum TypeField : size_t { kBase, kSuit, kSpecialist, kEquipment0 };
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::ints_a)> == 5);
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::type_names)> == 3 + kEquipmentSlots);
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::ints_b)> == kAwardCount);
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::values)> == kSoldierStatCount);
+
+void note(Diagnostics* diag, std::string_view code, std::string text) {
+    if (diag) diag->push_back(Diagnostic{0, std::string(code), std::move(text)});
 }
 
-std::string cap_name(std::string_view name, Diagnostics* diag) {
+std::string slot_prefix(int slot) { return "Unit" + std::to_string(slot) + ": "; }
+
+std::string cap_name(std::string_view name, Diagnostics* diag, const std::string& prefix = {}) {
     if (name.size() <= static_cast<size_t>(kSoldierNameMax)) return std::string(name);
-    note(diag, "name", "Name länger als 63 Zeichen, gekürzt");
+    note(diag, kSoldierDiagNameCut, prefix + "Name länger als 63 Zeichen, gekürzt");
     return std::string(name.substr(0, static_cast<size_t>(kSoldierNameMax)));
 }
 
-TypeId type_from_name(const std::string& name, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+TypeId type_from_name(const std::string& name, const game_data::UnitTypeLookup& types, Diagnostics* diag,
+                      const std::string& prefix) {
+    // "NULL" ist kein Typname, unit_type_index_by_name_49b890 liefert dafür -1 wie für jeden unbekannten Namen.
+    if (files::iequals(name, game_data::kNoTypeName)) return kNoType;
     const auto idx = types.index_of(name);
     if (idx && valid_type(*idx)) return static_cast<TypeId>(*idx);
-    // unit_type_index_by_name_49b890 liefert -1 ohne Meldung; "NULL" ist der Normalfall für "keiner".
-    if (name != kNullType) note(diag, "typname", "unbekannter Typname " + name);
+    note(diag, kSoldierDiagTypeName, prefix + "unbekannter Typname " + name);
     return kNoType;
 }
 
-std::string_view type_name(TypeId t, const game_data::UnitTypeLookup& types) {
-    if (t == kNoType) return kNullType;
-    const std::string_view n = types.name_of(t);
-    return n.empty() ? kNullType : n;  // ABWEICHUNG siehe soldier.h
-}
-
-void append_int(std::string& out, int32_t v) {
-    char buf[16];
-    const int n = std::snprintf(buf, sizeof buf, " %d", v);
-    out.append(buf, static_cast<size_t>(n));
-}
-
-// "%f" der CRT: sechs Nachkommastellen, gerundet. Für die Werte der Spielstände (Betrag unter 1e17) liefern die CRT
-// des Originals und heutige Laufzeiten dieselben Ziffern.
-// ABWEICHUNG: Nicht endliche Werte werden 0.000000 (VC6 schreibt "1.#QNAN0", das der eigene Leser als 1 liest und
-// danach mit weniger als 29 Feldern abbricht).
-void append_float(std::string& out, float v) {
-    if (!std::isfinite(v)) v = 0.0f;
-    char buf[80];
-    const int n = std::snprintf(buf, sizeof buf, " %f", static_cast<double>(v));
-    for (int i = 0; i < n; ++i)
-        if (buf[i] == ',') buf[i] = '.';  // Dezimalzeichen unabhängig vom Gebietsschema
-    out.append(buf, static_cast<size_t>(n));
+std::string type_name(TypeId t, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+    if (t == kNoType) return std::string(game_data::kNoTypeName);
+    const std::string_view n = valid_type(t) ? types.name_of(t) : std::string_view();
+    if (!n.empty()) return std::string(n);
+    // ABWEICHUNG siehe soldier.h (to_saved).
+    note(diag, kSoldierDiagBadType, "Typ " + std::to_string(t) + " ohne Namen, geschrieben als NULL");
+    return std::string(game_data::kNoTypeName);
 }
 
 }  // namespace
@@ -140,72 +134,98 @@ RecruitRoll roll_recruit(MsvcRand& rng) {
     return r;
 }
 
-Result<Soldier> parse_unit_value(std::string_view value, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+Soldier soldier_from_saved(const game_data::SavedUnit& u, int slot, const game_data::UnitTypeLookup& types,
+                           Diagnostics* diag) {
+    const std::string prefix = slot_prefix(slot);
     Soldier s;
-    std::string name;
-    int32_t flags = 0;
-    std::array<std::string, 7> names;
-    data::Scanner sc(value);
-    sc.quoted(name).space().i32(flags);
-    for (float& f : s.stats) sc.space().f32(f);
-    sc.space().i32(s.rank).space().i32(s.kills).space().i32(s.experience).space().i32(s.missions).space().i32(s.face);
-    for (std::string& n : names) sc.space().word(n);
-    for (int32_t& a : s.awards) sc.space().i32(a);
-    if (sc.result() != kUnitLineFields)
-        return Error{"Unit-Zeile: " + std::to_string(sc.result()) + " von 29 Feldern (Meldung 0x56d55c)"};
-
-    s.name = cap_name(name, diag);
-    s.flags = static_cast<uint32_t>(flags);
-    s.base = type_from_name(names[0], types, diag);
-    s.suit = type_from_name(names[1], types, diag);
-    s.specialist = type_from_name(names[2], types, diag);
-    for (int i = 0; i < kEquipmentSlots; ++i)
-        s.equipment[static_cast<size_t>(i)] = type_from_name(names[static_cast<size_t>(3 + i)], types, diag);
+    s.name = cap_name(u.name, diag, prefix);
+    s.slot = slot;
+    s.flags = u.flags;
+    s.stats = u.values;
+    s.rank = u.ints_a[kRank];
+    s.kills = u.ints_a[kKills];
+    s.experience = u.ints_a[kExperience];
+    s.missions = u.ints_a[kMissions];
+    s.face = u.ints_a[kFace];
+    s.base = type_from_name(u.type_names[kBase], types, diag, prefix);
+    s.suit = type_from_name(u.type_names[kSuit], types, diag, prefix);
+    s.specialist = type_from_name(u.type_names[kSpecialist], types, diag, prefix);
+    for (size_t i = 0; i < static_cast<size_t>(kEquipmentSlots); ++i)
+        s.equipment[i] = type_from_name(u.type_names[kEquipment0 + i], types, diag, prefix);
+    s.awards = u.ints_b;
+    // Meldungen wie fn_4af440: erst 0x56d644 (alle drei -1), dann unabhängig davon 0x56d5e0 (Grundtyp -1).
     if (s.base == kNoType && s.suit == kNoType && s.specialist == kNoType)
-        note(diag, "0x56d644", "kein gültiger Typ für den Soldaten");
-    if (s.base == kNoType) note(diag, "0x56d5e0", "kein gültiger Grundtyp für den Soldaten");
+        note(diag, game_data::kPltDiagNoTypes, prefix + "kein gültiger Typ für den Soldaten (0x56d644)");
+    if (s.base == kNoType) note(diag, game_data::kPltDiagNoBase, prefix + "kein gültiger Grundtyp (0x56d5e0)");
     s.level = level_for_experience(s.experience).level;
     return s;
 }
 
-std::string format_unit_value(const Soldier& s, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
-    const std::string_view n_base = type_name(s.base, types);
-    const std::string_view n_suit = type_name(s.suit, types);
-    const std::string_view n_spec = type_name(s.specialist, types);
-    if (n_base == kNullType && n_suit == kNullType && n_spec == kNullType)
-        note(diag, "0x56d9f4", "Typname zur Kennung fehlt");
-    if (n_base == kNullType) note(diag, "0x56d9d8", "kein Grundtyp");
+game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+    game_data::SavedUnit u;
+    u.name = s.name;
+    u.flags = s.flags;
+    u.values = s.stats;
+    u.ints_a[kRank] = s.rank;
+    u.ints_a[kKills] = s.kills;
+    u.ints_a[kExperience] = s.experience;
+    u.ints_a[kMissions] = s.missions;
+    u.ints_a[kFace] = s.face;
+    u.type_names[kBase] = type_name(s.base, types, diag);
+    u.type_names[kSuit] = type_name(s.suit, types, diag);
+    u.type_names[kSpecialist] = type_name(s.specialist, types, diag);
+    for (size_t i = 0; i < static_cast<size_t>(kEquipmentSlots); ++i)
+        u.type_names[kEquipment0 + i] = type_name(s.equipment[i], types, diag);
+    u.ints_b = s.awards;
+    // fn_4afa00 vergleicht die Namen mit "NULL" (ohne Groß-/Kleinschreibung) und meldet nur, geschrieben wird trotzdem.
+    auto is_null = [&](size_t k) { return files::iequals(u.type_names[k], game_data::kNoTypeName); };
+    if (is_null(kBase) && is_null(kSuit) && is_null(kSpecialist))
+        note(diag, kSoldierDiagSaveNoTypes, "Typname zur Kennung fehlt (0x56d9f4)");
+    if (is_null(kBase)) note(diag, kSoldierDiagSaveNoBase, "kein Grundtyp (0x56d9d8)");
+    return u;
+}
 
-    std::string out;
-    out.reserve(256);
-    out += '"';
-    out += s.name;
-    out += '"';
-    append_int(out, static_cast<int32_t>(s.flags));
-    for (float f : s.stats) append_float(out, f);
-    append_int(out, s.rank);
-    append_int(out, s.kills);
-    append_int(out, s.experience);
-    append_int(out, s.missions);
-    append_int(out, s.face);
-    for (std::string_view n : {n_base, n_suit, n_spec}) {
-        out += ' ';
-        out += n;
+std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female,
+                                              const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+    // fn_4afa00: Platz leer, wenn kein Satz, Bit 2 in +0x44 oder Name leer; dann "Unit%d=" (0x56d968).
+    if ((s.flags & kSoldierNotSaved) != 0 || s.name.empty()) return std::nullopt;
+    s.flags &= game_data::kSavedFlagsMask;  // u+0x44 &= 0x21a, bleibt am Soldaten
+    if (slot >= kReserveFirstSlot && slot <= kReserveLastSlot && s.base == kNoType)
+        s.base = static_cast<TypeId>(kReserveBaseType + (female ? 1 : 0));  // 0x4aeab0(u) + 0x74
+    Diagnostics own;
+    game_data::SavedUnit u = to_saved(s, types, diag ? &own : nullptr);
+    if (diag) {
+        const std::string prefix = slot_prefix(slot);
+        for (Diagnostic& d : own) {
+            d.text = prefix + d.text;
+            diag->push_back(std::move(d));
+        }
     }
-    for (TypeId e : s.equipment) {
-        out += ' ';
-        out += type_name(e, types);
+    return u;
+}
+
+PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
+                                      Diagnostics* diag) {
+    PlatoonSoldiers out;
+    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+        const auto& u = p.units[static_cast<size_t>(i)];
+        if (u) out[static_cast<size_t>(i)] = soldier_from_saved(*u, i, types, diag);
     }
-    for (int32_t a : s.awards) append_int(out, a);
     return out;
 }
 
-bool saved_as_empty(const Soldier& s) { return (s.flags & kSoldierNotSaved) != 0 || s.name.empty(); }
-
-void prepare_for_save(Soldier& s, int slot, bool female) {
-    s.flags &= kSoldierSaveMask;
-    if (slot >= kReserveFirstSlot && slot <= kReserveLastSlot && s.base == kNoType)
-        s.base = static_cast<TypeId>(kReserveBaseType + (female ? 1 : 0));
+void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out,
+                         const game_data::UnitTypeLookup& types, const FaceIsFemale& face_female, Diagnostics* diag) {
+    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+        auto& s = soldiers[static_cast<size_t>(i)];
+        auto& slot = out.units[static_cast<size_t>(i)];
+        slot.reset();
+        if (!s) continue;
+        // Gesicht nur fragen, wenn save_slot es braucht (Plätze 54..56 ohne Grundtyp).
+        const bool needs_female = i >= kReserveFirstSlot && i <= kReserveLastSlot && s->base == kNoType;
+        const bool female = needs_female && face_female && face_female(s->face);
+        slot = save_slot(*s, i, female, types, diag);
+    }
 }
 
 }  // namespace restta::game::units

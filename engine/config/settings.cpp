@@ -3,6 +3,7 @@
 
 #include "core/text.h"
 #include "data/ini.h"
+#include "platform/platform.h"
 
 #include <array>
 #include <cmath>
@@ -21,8 +22,8 @@ constexpr const char* kOptions = "Options";
 // Sprachkennungen in der Reihenfolge der Locale-Tabelle des Originals (Index 0 = eng, locale_find_by_ext 0x401960).
 constexpr std::array<const char*, 4> kLanguages = {"eng", "ger", "fre", "spa"};
 
-void add(Diagnostics* diag, const char* code, std::string text) {
-    if (diag) diag->push_back({0, code, std::move(text)});
+void add(Diagnostics* diag, const char* code, std::string text, int line = 0) {
+    if (diag) diag->push_back({line, code, std::move(text)});
 }
 
 std::string where(std::string_view section, std::string_view key) {
@@ -40,7 +41,8 @@ public:
         return v;
     }
     void bad(const char* section, const char* key, std::string_view v) {
-        add(diag_, "settings.bad_value", where(section, key) + " = \"" + std::string(v) + "\" ungültig, Vorgabe");
+        add(diag_, "settings.bad_value", where(section, key) + " = \"" + std::string(v) + "\" ungültig, Vorgabe",
+            ini_.line_of(section, key));
     }
 
     void i32(const char* section, const char* key, int32_t& out, int32_t lo = INT32_MIN, int32_t hi = INT32_MAX) {
@@ -81,7 +83,9 @@ public:
         for (const std::string_view k : ini_.keys(section)) {
             bool found = false;
             for (const char* n : known) found = found || files::iequals(k, n);
-            if (!found) add(diag_, "settings.unknown_key", where(section, k) + " unbekannt, übergangen");
+            if (!found)
+                add(diag_, "settings.unknown_key", where(section, k) + " unbekannt, übergangen",
+                    ini_.line_of(section, k));
         }
     }
 
@@ -214,16 +218,29 @@ std::string format_settings(const Settings& s) {
 }
 
 Result<Settings> load_settings(const files::FileSystem& fs, Diagnostics* diag) {
-    const auto text = fs.read_text(kSettingsFile);
-    if (!text) return Error{std::string(kSettingsFile) + " fehlt oder ist nicht lesbar"};
+    return load_settings(fs, kSettingsFile, diag);
+}
+
+Result<Settings> load_settings(const files::FileSystem& fs, std::string_view file, Diagnostics* diag) {
+    const auto text = fs.read_text(file);
+    if (!text) return Error{std::string(file) + " fehlt oder ist nicht lesbar"};
     return parse_settings(*text, diag);
 }
 
-bool save_settings(files::FileSystem& fs, const Settings& s) { return fs.write_text(kSettingsFile, format_settings(s)); }
+bool save_settings(files::FileSystem& fs, const Settings& s) { return save_settings(fs, kSettingsFile, s); }
+
+bool save_settings(files::FileSystem& fs, std::string_view file, const Settings& s) {
+    return fs.write_text(file, format_settings(s));
+}
 
 Settings load_or_create_settings(files::FileSystem& fs, LegacySource& legacy, Diagnostics* diag) {
-    if (fs.exists(kSettingsFile)) {
-        auto r = load_settings(fs, diag);
+    return load_or_create_settings(fs, kSettingsFile, legacy, diag);
+}
+
+Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, LegacySource& legacy,
+                                 Diagnostics* diag) {
+    if (fs.exists(file)) {
+        auto r = load_settings(fs, file, diag);
         if (r) return r.take();
         add(diag, "settings.unusable", r.error() + ", Vorgaben (Datei bleibt unverändert)");
         return Settings{};
@@ -238,8 +255,72 @@ Settings load_or_create_settings(files::FileSystem& fs, LegacySource& legacy, Di
     } else {
         apply_legacy(s, v, diag);
     }
-    if (!save_settings(fs, s)) add(diag, "settings.write", std::string(kSettingsFile) + " nicht geschrieben");
+    if (!save_settings(fs, file, s)) add(diag, "settings.write", std::string(file) + " nicht geschrieben");
     return s;
+}
+
+// ---------------------------------------------------------------- Ort der Datei
+
+namespace {
+
+bool is_sep(char c) { return c == '/' || c == '\\'; }
+
+std::string with_sep(std::string dir) {
+    if (!dir.empty() && !is_sep(dir.back())) dir += platform::kPathSep;
+    return dir;
+}
+
+}  // namespace
+
+const char* settings_place_name(SettingsPlace p) {
+    switch (p) {
+    case SettingsPlace::CommandLine: return "Startschalter --settings";
+    case SettingsPlace::GameDir: return "Spielordner";
+    case SettingsPlace::UserDir: return "Benutzerordner";
+    }
+    return "?";
+}
+
+SettingsLocation choose_settings_location(const std::string& game_dir, const std::string& user_dir,
+                                          std::string_view override_path, const WritableCheck& writable) {
+    SettingsLocation loc;
+    if (!override_path.empty()) {
+        // Ordner und Name am letzten Trenner; ohne Trenner relativ zum Arbeitsverzeichnis.
+        size_t cut = override_path.size();
+        while (cut > 0 && !is_sep(override_path[cut - 1])) --cut;
+        loc.place = SettingsPlace::CommandLine;
+        loc.dir = cut == 0 ? std::string("./") : std::string(override_path.substr(0, cut));
+        loc.file = std::string(override_path.substr(cut));
+        if (loc.file.empty()) loc.file = kSettingsFile;  // nur ein Ordner angegeben
+        return loc;
+    }
+    loc.file = kSettingsFile;
+    loc.dir = with_sep(game_dir);
+    loc.place = SettingsPlace::GameDir;
+    // Vorhandene Datei im Spielordner gilt, auch wenn er schreibgeschützt ist (lesen genügt, geschrieben wird sie
+    // nur beim ersten Start).
+    if (files::FileSystem(game_dir).exists(kSettingsFile)) return loc;
+    if (writable && writable(game_dir)) return loc;
+    if (user_dir.empty()) return loc;  // kein Benutzerordner: Schreiben scheitert mit Diagnose
+    loc.dir = with_sep(user_dir);
+    loc.place = SettingsPlace::UserDir;
+    return loc;
+}
+
+bool dir_writable(const std::string& dir) {
+    if (platform::path_kind(dir) != platform::PathKind::Dir) return false;
+    files::FileSystem fs(dir);
+    if (!fs.write_text(kWriteProbeFile, "restta")) return false;
+    const auto native = fs.find(kWriteProbeFile);
+    if (native) platform::remove_file(*native);
+    return true;
+}
+
+Settings load_or_create_settings_at(const SettingsLocation& loc, LegacySource& legacy, Diagnostics* diag) {
+    // Ordner anlegen (Benutzerordner beim ersten Start, Ordner von --settings); scheitert es, meldet das Schreiben.
+    if (platform::path_kind(loc.dir) == platform::PathKind::None) platform::make_dir(loc.dir);
+    files::FileSystem fs(loc.dir);
+    return load_or_create_settings(fs, loc.file, legacy, diag);
 }
 
 }  // namespace restta::config
