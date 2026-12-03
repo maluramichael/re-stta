@@ -881,8 +881,12 @@ TEST("ui: frontend Modi 3, 4, 1 und unbekannt") {
         CHECK_EQ(r.top_kind(), fe::TrainingSelectScreen::kKind);
     }
     {
+        // Seit der Vorbereitung von Welle 7: Modus 4 legt den Filmbildschirm 0x32 an (ohne Filmspieler im Test wird
+        // jeder Film im ersten Tick übersprungen), nach dem dritten Film das Hauptmenü (Art 5 Fall 6).
         Rig r(root, data);
         r.start(game::kFrontEndMovies);
+        CHECK_EQ(r.top_kind(), 0x32);
+        for (int i = 0; i < 40 && r.top_kind() != fe::MainMenuScreen::kKind; ++i) r.tick();
         CHECK_EQ(r.top_kind(), fe::MainMenuScreen::kKind);
     }
     {

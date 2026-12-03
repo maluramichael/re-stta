@@ -475,3 +475,42 @@ TEST("gfx: Installation, Alpha-Flag gleich dem Dateikopf, Hauptmenü-Hintergrund
     CHECK_EQ(be.created.back().width, 256);
     CHECK_EQ(be.created.back().mips, size_t(6));
 }
+
+TEST("gfx: Streaming-Textur als Eintrag (Filmspieler, Vorbereitung Welle 7)") {
+    Dir d("restta_tex_streaming");
+    MockBackend b;
+    TextureRegistry reg(d.fs, &b, lazy());
+    // Ohne Backend keine Kennung.
+    TextureRegistry none(d.fs, nullptr, lazy());
+    CHECK_EQ(none.create_streaming("movie:test", 4, 2), kNoTexture);
+
+    const TextureId id = reg.create_streaming("movie:FMV/Hasbro Logo.avi", 4, 2);
+    REQUIRE(id != kNoTexture);
+    CHECK(reg.state(id) == TextureState::Ready);
+    CHECK(reg.backend_handle(id) != 0);
+    CHECK(reg.info(id)->streaming);
+    CHECK_EQ(reg.info(id)->width, 4);
+    CHECK_EQ(reg.find("movie:fmv/hasbro logo.avi"), id);
+    // Name schon vergeben, leere Größe: abgelehnt.
+    CHECK_EQ(reg.create_streaming("movie:FMV/Hasbro Logo.avi", 4, 2), kNoTexture);
+    CHECK_EQ(reg.create_streaming("movie:x", 0, 2), kNoTexture);
+
+    std::vector<uint8_t> rgba(4 * 2 * 4, 0x7f);
+    CHECK(reg.update_streaming(id, rgba));
+    rgba.pop_back();
+    CHECK(!reg.update_streaming(id, rgba));  // falsche Größe
+    // Gewöhnliche Einträge sind keine Streaming-Texturen.
+    d.add("a.ppm");
+    const TextureId plain = reg.get_id("a.ppm");
+    CHECK(!reg.update_streaming(plain, std::vector<uint8_t>(8 * 8 * 4)));
+
+    // Nach unload nicht wieder ladbar, das GPU-Objekt ist frei.
+    const BackendHandle h = reg.backend_handle(id);
+    reg.unload(id);
+    CHECK(reg.state(id) == TextureState::Failed);
+    CHECK(!reg.ensure_loaded(id));
+    CHECK_EQ(b.live.count(h), size_t{0});
+    CHECK(!reg.update_streaming(id, std::vector<uint8_t>(4 * 2 * 4)));
+    reg.purge();
+    CHECK_EQ(reg.size(), size_t{0});
+}

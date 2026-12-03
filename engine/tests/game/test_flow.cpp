@@ -202,18 +202,18 @@ TEST("game: Flow Art 1 Reihenfolge und Marken (nomovies)") {
     CHECK_EQ(h.k.live_count(), size_t{4});
 }
 
-TEST("game: Flow Art 1 mit Filmen: übersprungen, Front End im Hauptmenü") {
+TEST("game: Flow Art 1 mit Filmen: Front End mit Modus 4 (Filmbildschirm 0x32)") {
+    // Seit der Vorbereitung von Welle 7 (Entscheidung 13.17): wie das Original Modus 4; die Filme spielt (oder
+    // überspringt) der Filmbildschirm im Front End, die Wurzel schreibt nur "[ROOT]: Play movies!".
     Harness h(true);
     CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
                 "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
-                "log:[ROOT]: Play movies!", "log:Video übersprungen: FMV/Hasbro Logo.avi",
-                "log:Video übersprungen: FMV/Bluetongue Logo.avi", "log:Video übersprungen: FMV/Starship Troopers.avi",
-                "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done");
+                "log:[ROOT]: Play movies!", "mark:ROOT: First task created", "bind_sound", "settle",
+                "mark:ROOT: Done");
     const auto fe = h.creates(kFrontEndClass);
     REQUIRE(fe.size() == 1);
-    // Ergebnis wie nach dem letzten Film: Modus 4 endet im Hauptmenü wie Modus 0.
-    CHECK_EQ(fe[0].a, kFrontEndMainMenu);
-    CHECK(fe[0].a != kFrontEndMovies);
+    CHECK_EQ(fe[0].a, kFrontEndMovies);
+    CHECK_EQ(fe[0].b, int64_t{0});
 }
 
 TEST("game: Flow Front End Ergebnis 0 beendet das Programm") {

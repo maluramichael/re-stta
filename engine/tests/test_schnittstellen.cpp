@@ -26,7 +26,10 @@
 #include "mission/commands.h"
 #include "mission/level_table.h"
 #include "mission/mission_task.h"
+#include "mission/mission_result.h"
 #include "mission/script.h"
+#include "mission/scripts/scripts.h"
+#include "mission/start_positions.h"
 #include "platform/display_mode.h"
 #include "platform/platform.h"
 #include "render/blend_state.h"
@@ -38,6 +41,8 @@
 #include "render/terrain_renderer.h"
 #include "render/types.h"
 #include "ui/cursor.h"
+#include "ui/movie_screen.h"
+#include "video/movie_player.h"
 #include "ui/frontend/front_end.h"
 #include "ui/screen.h"
 #include "ui/text.h"
@@ -225,4 +230,55 @@ TEST("schnittstellen: Header der Welle 6 übersetzen, Vorgaben") {
     CHECK_EQ(le.view_distance, 500.0f);
     const world::GameCamera::Member m;
     CHECK_EQ(m.unit, 0u);
+}
+
+namespace {
+// Attrappe der Filmausgabe (ui/movie_screen.h): nur übersetzen.
+class NoMovie final : public restta::ui::MovieOutput {
+public:
+    bool start(std::string_view) override { return false; }
+    bool tick(float) override { return false; }
+    void draw(restta::ui::Canvas&) const override {}
+    void stop() override {}
+    bool playing() const override { return false; }
+};
+}  // namespace
+
+TEST("schnittstellen: Header der Welle 7 übersetzen, Vorgaben") {
+    using namespace restta;
+    // Ergebnis eines Einsatzes aus dem Laufzeitzustand (inline).
+    game::units::UnitList units;
+    game::units::Unit lt;
+    lt.platoon_slot = 36;
+    lt.flags = game::units::UnitLeader | game::units::UnitStrikeTeam;
+    lt.weapons[0].shots = 7;
+    const game::units::UnitId lt_id = units.add(lt);
+    game::units::Unit bug;
+    bug.side = game::units::Side::Computer;
+    bug.kind = game::units::UnitKind::Bug;
+    bug.flags = game::units::UnitDead;
+    bug.killer = lt_id;
+    units.add(bug);
+    mission::MissionStatus st;
+    st.level = "C1M1A";
+    st.outcome = mission::MissionOutcome::Won;
+    CHECK_EQ(st.dialogue_number, -1);
+    const mission::MissionResult r = mission::make_mission_result(units, st, true);
+    CHECK_EQ(r.level, std::string("C1M1A"));
+    CHECK(r.outcome == mission::MissionOutcome::Won);
+    CHECK(r.training);
+    REQUIRE(r.soldiers.size() == size_t{1});
+    CHECK(r.soldiers[0].leader);
+    CHECK_EQ(r.soldiers[0].kills, 1);
+    CHECK_EQ(r.soldiers[0].shots, 7u);
+    CHECK_EQ(r.enemies_killed, 1);
+    CHECK_EQ(r.soldiers_killed, 0);
+
+    const mission::StartPlacement sp;
+    CHECK(sp.kind == mission::StartKind::Unknown);
+    const video::MovieInfo mi;
+    CHECK_EQ(mi.audio_rate, 0);
+    NoMovie m;
+    CHECK(!m.start("FMV/Hasbro Logo.avi"));
+    CHECK(!m.playing());
 }

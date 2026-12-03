@@ -247,7 +247,42 @@ void TextureRegistry::unload(TextureId id) {
     if (e.state == TextureState::Ready && backend_) backend_->destroy(e.handle);
     e.handle = 0;
     e.mip_levels = 0;
-    e.state = TextureState::Registered;
+    // Streaming-Texturen haben keine Datei: nach dem Freigeben nicht wieder ladbar.
+    e.state = e.streaming ? TextureState::Failed : TextureState::Registered;
+}
+
+TextureId TextureRegistry::create_streaming(std::string_view name, int width, int height) {
+    if (!backend_ || name.empty() || width <= 0 || height <= 0) return kNoTexture;
+    const std::string key = texture_key(name);
+    if (keys_.count(key)) return kNoTexture;
+    const StreamingTexture s = backend_->create_streaming(width, height);
+    if (!s.handle) {
+        log::warn("Streaming-Textur %.*s (%dx%d): Backend lehnt ab", static_cast<int>(name.size()), name.data(),
+                  width, height);
+        return kNoTexture;
+    }
+    TextureInfo e;
+    e.name = std::string(name);
+    e.state = TextureState::Ready;
+    e.alpha = false;
+    e.width = width;
+    e.height = height;
+    e.handle = s.handle;
+    e.streaming = true;
+    e.u_max = s.u_max;
+    e.v_max = s.v_max;
+    entries_.push_back(std::move(e));
+    const TextureId id = static_cast<TextureId>(entries_.size());
+    keys_.emplace(key, id);
+    return id;
+}
+
+bool TextureRegistry::update_streaming(TextureId id, std::span<const uint8_t> rgba) {
+    if (!valid(id) || !backend_) return false;
+    const TextureInfo& e = entries_[id - 1];
+    if (!e.streaming || e.state != TextureState::Ready) return false;
+    if (rgba.size() != static_cast<size_t>(e.width) * static_cast<size_t>(e.height) * 4u) return false;
+    return backend_->update_rgba(e.handle, rgba);
 }
 
 void TextureRegistry::unload_all() {

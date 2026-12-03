@@ -17,7 +17,9 @@
 #include "game_data/locale.h"
 #include "input/input_frame.h"
 #include "mission/level_table.h"
+#include "mission/mission_result.h"
 #include "ui/canvas.h"
+#include "ui/movie_screen.h"
 #include "ui/screen.h"
 #include "ui/text.h"
 
@@ -80,6 +82,14 @@ public:
         (void)bytes;
         return false;
     }
+
+    // ---------------------------------------------------------------- Filme und Kampagne (seit Vorbereitung Welle 7, additiv)
+    // Ausgabe der Filme für den Filmbildschirm 0x32 (ui/movie_screen.h; Engine-Seite app/movie_output, Paket w7-film).
+    // nullptr: kein Filmspieler, Filme werden übersprungen.
+    virtual MovieOutput* movie_output() { return nullptr; }
+    // Ergebnis des zuletzt beendeten Einsatzes (mission/mission_result.h) für die Nachbesprechung (Modus 1, Seite 2;
+    // Engine-Seite w7-ablauf, Auswertung w7-kampagne). nullptr, wenn in diesem Lauf noch kein Einsatz endete.
+    virtual const mission::MissionResult* last_mission_result() const { return nullptr; }
 
     // ---------------------------------------------------------------- Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

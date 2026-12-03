@@ -207,6 +207,9 @@ void Engine::link_services() {
     add_class_registrar([this](TaskKernel& k) { ui::frontend::register_front_end_class(k, front_end_); });
 
     EngineFrontEndHost::Links& fe = front_end_.links();
+    // Filme (Vorbereitung Welle 7): Ausgabe des Filmbildschirms 0x32.
+    movies_ = std::make_unique<EngineMovieOutput>(files_, &textures_, &sound_);
+    fe.movie_output = [this]() -> ui::MovieOutput* { return movies_.get(); };
     fe.text = [this]() -> const ui::TextRenderer* { return fonts_.loaded() ? &fonts_ : nullptr; };
     fe.levels = [] { return mission::level_table(); };
     fe.training_levels = [] { return mission::training_levels(); };

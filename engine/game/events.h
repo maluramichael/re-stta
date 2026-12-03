@@ -1,7 +1,8 @@
 // Ereignisse des Einsatzes zwischen den Systemen (Vorbereitung Welle 6, architektur.md 5 und 7).
 //
 // Eingefroren seit der Vorbereitung von Welle 6. Nur Header. Ersetzt im Einsatz die Nachrichten des Originals zwischen
-// Einheiten, Missionssteuerung, HUD und Ton (z.B. 0x93a "Move pressed" an die Mission, c1m1a_dispatch_93a_4e8360;
+// Einheiten, Missionssteuerung, HUD und Ton (z.B. 0x93a an die Mission, c1m1a_dispatch_93a_4e8360: der Stop-Knopf,
+// "Stop pressed", Befund w6-missionsskript; als OrderIssued mit OrderKind::Stop;
 // Tod einer Einheit an das Skript, "C1M1A: Worker bug killed ID=%d" 0x57ae60; Ende eines Sprechkopfs,
 // "C1M1A: TalkingHead dialogue finished" 0x57ace0). Die Nummern stehen nur als Kommentar an der Art (architektur.md 5).
 //
@@ -66,7 +67,15 @@ struct GameEvent {
 class EventQueue {
 public:
     // Am Anfang jedes Ticks (Besitzer): Ereignisse vor dem vorigen Tick fallen weg.
+    // Seit der Vorbereitung von Welle 7 (Befund Integration Welle 6): Ereignisse, die vor dem ersten begin_tick
+    // entstanden sind (Ladeschritte und Create des Skripts, Tick 0), bekommen beim ersten Aufruf dessen Tick und leben
+    // damit wie Ereignisse des ersten Ticks. Vorher verwarf der erste begin_tick des Einsatzes (globaler Tick der
+    // Spiel-Uhr, weit über 1) sie, bevor ein Leser sie sah.
     void begin_tick(uint64_t tick) {
+        if (!started_) {
+            started_ = true;
+            for (GameEvent& e : events_) e.tick = tick;
+        }
         tick_ = tick;
         while (!events_.empty() && events_.front().tick + 1 < tick) events_.pop_front();
     }
@@ -109,6 +118,7 @@ private:
     std::deque<GameEvent> events_;
     uint64_t last_seq_ = 0;
     uint64_t tick_ = 0;
+    bool started_ = false;  // erster begin_tick gelaufen
 };
 
 }  // namespace restta::game
