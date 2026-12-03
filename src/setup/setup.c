@@ -81,6 +81,7 @@ static void say(const wchar_t *fmt, ...)
 static void write_log(void);
 
 #include "patchcore.h"
+#include "dgvconf.h"
 #include "payload.h"
 
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len)
@@ -112,9 +113,7 @@ static int is_vista(void)
 
 /* dgVoodoo2 (DDraw.dll, D3DImm.dll, dgVoodoo.conf) ab Windows 7: Ohne Wrapper scheitert unter Windows 10/11 die
    D3D-Initialisierung (kein Fenster, docs/installer.md), dgVoodoo braucht Direct3D 11. Unter XP und Vista läuft das
-   Spiel über das DirectDraw des Systems, dort bleiben die Dateien weg. Unsere dgVoodoo.conf hat FullScreenMode = true:
-   Damit entscheidet der Registry-Wert "Full Screen" des Launchers (geprüft 3.12.2026: 0 ergibt ein Fenster), der
-   Launcher muss die Datei nicht ändern. Das könnte er unter Program Files ohne Adminrechte auch nicht. */
+   Spiel über das DirectDraw des Systems, dort bleiben die Dateien weg. */
 static int is_win7(void)
 {
 #pragma warning(suppress: 4996)
@@ -124,7 +123,7 @@ static int is_win7(void)
 
 static int is_wrapper_file(const wchar_t *name)
 {
-    return !lstrcmpiW(name, L"DDraw.dll") || !lstrcmpiW(name, L"D3DImm.dll") || !lstrcmpiW(name, L"dgVoodoo.conf");
+    return !lstrcmpiW(name, L"DDraw.dll") || !lstrcmpiW(name, L"D3DImm.dll") || !lstrcmpiW(name, DGV_CONF);
 }
 
 static void trim_dir(wchar_t *d)
@@ -893,6 +892,7 @@ static int launcher_save(HWND dlg)
         reg_set_dword(k, L"NoMovies", nomovies);
         RegCloseKey(k);
     }
+    dgv_set_fullscreen(game_dir, IsDlgButtonChecked(dlg, IDC_FULLSCREEN) == BST_CHECKED);
     if (bts_write(v, n)) return 1;
     MessageBoxW(dlg, L"Could not save the settings. On Windows XP this needs an administrator account.", TITLE, MB_ICONERROR);
     return 0;
