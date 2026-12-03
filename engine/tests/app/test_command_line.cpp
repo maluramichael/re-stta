@@ -5,6 +5,7 @@
 
 #include "app/command_line.h"
 #include "app/screenshot.h"
+#include "app/sweep.h"
 #include "core/files.h"
 #include "input/cursor.h"
 #include "input/input_frame.h"
@@ -467,4 +468,56 @@ TEST("app: Saat des Einsatzes aus --seed, sonst aus der Uhrzeit wie srand(time(N
     // time_t über 32 Bit: srand bekommt die unteren 32 Bit.
     const auto c = mission_seed(without, static_cast<std::time_t>(0x100000005LL));
     CHECK_EQ(c.seed, uint32_t{5});
+}
+
+TEST("app: --sweep mit und ohne Zahl, falsche Zahl, Zusammenspiel mit --mission (w7-ablauf)") {
+    using restta::app::check_sweep;
+    using restta::app::kDefaultSweepTicks;
+    // Ohne Schalter kein Durchlauf.
+    CHECK_EQ(parse({}).sweep, 0);
+    CHECK(check_sweep(parse({})).ok());
+
+    // Ohne Zahl: Vorgabe 300 (13.19); ein folgender Schalter bleibt stehen.
+    CommandLine a = parse({"--sweep"});
+    CHECK_EQ(a.sweep, kDefaultSweepTicks);
+    CHECK_EQ(a.sweep, 300);
+    CHECK(a.warnings.empty());
+    CommandLine b = parse({"--sweep", "--background", "nomovies"});
+    CHECK_EQ(b.sweep, 300);
+    CHECK(b.background);
+    CHECK(b.no_movies);
+    CHECK(b.warnings.empty());
+    CommandLine b2 = parse({"--sweep", "nomovies"});  // Originalschalter direkt dahinter: kein Wert
+    CHECK_EQ(b2.sweep, 300);
+    CHECK(b2.no_movies);
+
+    // Mit Zahl.
+    CommandLine c = parse({"--sweep", "50", "--seed", "1"});
+    CHECK_EQ(c.sweep, 50);
+    REQUIRE(c.seed.has_value());
+    CHECK(c.warnings.empty());
+    CHECK_EQ(parse({"--sweep", "+7"}).sweep, 7);
+
+    // Falsche Zahl: Warnung, Vorgabe bleibt, der Wert gehört zum Schalter (kein zweites "Unbekanntes Argument").
+    for (const std::string_view bad : {"0", "-5", "12x", "1.5", "99999999999"}) {
+        CommandLine d = parse({"--sweep", bad});
+        CHECK_EQ(d.sweep, 300);
+        REQUIRE(d.warnings.size() == 1);
+        CHECK(d.warnings[0].find("--sweep") != std::string::npos);
+        CHECK(d.warnings[0].find(std::string(bad)) != std::string::npos);
+    }
+    // Kein Zahlenanfang: das Argument bleibt stehen und ist ein unbekanntes Argument.
+    CommandLine e = parse({"--sweep", "abc"});
+    CHECK_EQ(e.sweep, 300);
+    REQUIRE(e.warnings.size() == 1);
+    CHECK(e.warnings[0].find("Unbekanntes Argument") != std::string::npos);
+
+    // Zusammen mit --mission: Fehler (Start scheitert), in beiden Reihenfolgen.
+    CHECK(check_sweep(parse({"--sweep"})).ok());
+    CHECK(check_sweep(parse({"--mission", "C1M2"})).ok());  // --mission allein betrifft check_sweep nicht
+    const auto f = check_sweep(parse({"--sweep", "10", "--mission", "C1M2"}));
+    CHECK(!f.ok());
+    CHECK(f.error().find("--mission") != std::string::npos);
+    CHECK(f.error().find("C1M2") != std::string::npos);
+    CHECK(!check_sweep(parse({"--mission", "C1M1A", "--sweep"})).ok());
 }

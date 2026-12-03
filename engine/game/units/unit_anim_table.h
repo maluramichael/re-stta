@@ -34,11 +34,14 @@
 // 1 läuft im Kreis. Für die übrigen Bug-Arten gilt dieselbe Regel nach Namen (vermutet, Code nicht einzeln gelesen).
 //
 // Fahrzeuge, Kulisse, Objekte: ein neues Objekt tastet Animation 0 zur Zeit 0 ab (0x5400b0, render/mesh_draw.h); eine
-// Animation spielen sie nur, wenn ein Skript sie startet (Käfig c1m1_bugcage "open"/"close"). Die Klappziele
-// (mitarg*.pdo: "up", "down") nennen ihre Animationen über die Liste 0x565a64 ("up", "Down", "up", "down",
-// mitarg_damaged_effect_create_474480); die Bewegung zurück ist in diesen Modellen Animation 1. Regel unten.
+// Animation spielen sie nur, wenn ihr Klassencode oder ein Skript eine Spur startet. Seit Welle 7 (w7-strukturen)
+// wählen Strukturen mit belegtem Klassencode ihre Spuren nach Namen (structure_anim, bughole_anim unten): Klappziele
+// "up"/"down" und zerstört "Down" (Liste 0x565a64), Käfig "open"/"close" (0x57a9b0), Wanzenlöcher
+// "bugholeopen"/"close" (0x563b38), Munitionslager "open" (0x565590). object_anim gilt nur noch für Objekte ohne
+// eigene Regel (Modelle der Skripte, vermutet).
 #pragma once
 
+#include "core/math.h"
 #include "game/anim/animation.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
@@ -148,5 +151,156 @@ AnimClass anim_class(UnitKind kind);
 
 // Name eines UnitAnim für Log und Debug ("Idle", "Walk", ...).
 std::string_view unit_anim_name(UnitAnim anim);
+
+// ---------------------------------------------------------------- Strukturen und feste Modelle (Paket w7-strukturen)
+//
+// Modelle der Einheiten ohne Modellkürzel im Typkatalog: Der Klassencode des Typs lädt einen festen Pfad über
+// file_load_dispatch_wrapper_545d20 und legt das Objekt mit dynamic_object_create_5400b0 an. Belege je Eintrag in
+// unit_anim_table.cpp (Klassenfunktion, Adresse der Zeichenkette, Befehl, der sie übergibt). Spuren werden wie im
+// Original über spw_find_trace_by_name_5401a0 nach Namen gesucht und mit spw_entries_set_fields_flags_5405b0(Objekt,
+// Spur, -1, 0x53f5d0, 0, Kanalflags, Tempo) und spw_field_set_float_scaled_5402d0(Objekt, Spur, 0) ab Bild 0 gestartet;
+// Kanalflags 9 hält am Ende (game/anim/animation.h EndMode::Hold), Tempo 0 zeigt Bild 0.
+
+// Zeichenkette der Exe und der Befehl, der sie übergibt (push imm32 0x68 bzw. mov esi, imm32 0xbe).
+struct ModelRef {
+    std::string_view path;  // wie im Original (".pow" bzw. ".pdo"; geladen wird immer die .pdo, model_names.h)
+    uint32_t address = 0;   // Zeichenkette
+    uint32_t site = 0;      // Befehl im Klassencode
+};
+
+// Wahl der Animation einer Struktur nach UnitAnim (Belegung in structure_anim).
+enum class StructureAnims : uint8_t {
+    None,       // keine eigene Regel (object_anim)
+    Still,      // Animation 0 auf Bild 0 (dynamic_object_create_5400b0, kein Klassencode startet eine Spur)
+    OpenClose,  // Munitionslager: Spur "open" auf Bild 0, Tempo 0 (0x46d8f0..0x46d911, Namen 0x565590)
+    PopTarget,  // Klappziel: "up"/"down" (0x473b10, flag_toggle_4739f0, Namen 0x565a6c), zerstört "Down" (0x565a68)
+    Cage,       // Käfig c1m1_bugcage: "open"/"close" (0x4e84e0, 0x4e8610, 0x4e8a90, Namen 0x57a9b0)
+    Bughole,    // Wanzenloch: "bugholeopen"/"close" (0x43c3a0, 0x43afc0, 0x43cfe0, Namen 0x563b38)
+};
+
+// Lage des Modells: Drehung um yaw + pi/2 wie die Einheiten (0x420980) oder keine Drehung (0x472440: drumsingle,
+// Felsen und Trümmer springen nicht über L_472944 und bekommen die Einheitsdrehung).
+enum class StructureRotation : uint8_t { UnitYaw, None };
+
+struct StructureModel {
+    TypeId type = kNoType;
+    int32_t class_id = 0;             // Typkatalog +0x04
+    uint32_t handler = 0;             // Klassenfunktion (Tabelle 0x869f3c)
+    std::span<const ModelRef> models;  // Varianten; mehrere nur, wo das Original per rand() wählt
+    std::span<const ModelRef> parts;   // weitere Modelle an derselben Lage (Twin80: Kanzel und zwei Rohre)
+    ModelRef damaged;                  // zerstörte Fassung (Klappziele), leer ohne
+    float scale = 1.0f;                // Maßstab beim Laden bzw. Faktor auf SIZE
+    bool scale_by_size = false;        // Maßstab = SIZE der Attributzeile (Einheit +0xa4) · scale
+    float lift = 0.0f;                 // z-Versatz zur Lage der Einheit, m
+    StructureRotation rotation = StructureRotation::UnitYaw;
+    StructureAnims anims = StructureAnims::Still;
+};
+std::span<const StructureModel> structure_models();
+const StructureModel* structure_model(TypeId type);
+
+// Warum ein Typ der Einsätze kein eigenes Modell zeichnet (Beleg in unit_anim_table.cpp).
+enum class NoModelReason : uint8_t {
+    MapObject,          // Klasse 0xeb (0x494d30): schaltet nur Kartenobjekte mit diesem Klassennamen um
+    HiddenPlaceholder,  // Festungswand 0xbf (0x471d50): Platzhalter mit Objekt +0xc |= 0x40 (verborgen, 0x471f67)
+    HiddenEffect,       // Teleporter 0xc2 (teleporter_init_475370): Effekt mit +0xc |= 0x240 bis zur Aktivierung
+    BugholeState,       // Wanzenloch: Modell erst beim Ausbruch bzw. als Käfig (0x43c3a0 nur aus 0x43afc0, 0x43cfe0)
+};
+std::string_view no_model_reason_name(NoModelReason reason);
+
+struct StructureWithoutModel {
+    TypeId type = kNoType;
+    int32_t class_id = 0;
+    uint32_t handler = 0;
+    NoModelReason reason = NoModelReason::MapObject;
+    uint32_t evidence = 0;              // Adresse des Belegs
+    std::string_view map_object;        // Klassenname der Karteninstanz (Tabelle 0x58d190 + 4 · Typ), leer ohne
+    std::string_view map_object_damaged;  // zerstörte Instanz (Tabelle 0x58d4e8 + 4 · Typ), leer ohne
+};
+inline constexpr uint32_t kMapObjectNames = 0x58d190;         // Zeiger je Typ (obj_nearest_by_name1c_c8_54ab50)
+inline constexpr uint32_t kMapObjectDamagedNames = 0x58d4e8;  // Zeiger je Typ
+std::span<const StructureWithoutModel> structures_without_model();
+const StructureWithoutModel* structure_without_model(TypeId type);
+
+// Wanzenlöcher (Typ 0x22): Modell nach den Bezeichnern der bh-Datei (fn_43c3a0, Bits in Loch +0x18).
+enum class BugholeShape : uint8_t { Dynamic, Cage, HopperCage, TrainingCage, Queen };
+// Zustand des Lochs für das Zeichnen (mission::Bugholes kennt ihn; die Integration bildet HoleState ab).
+enum class BugholePhase : uint8_t {
+    None,      // kein Modell (Feature-Loch, Erzeugungspunkt, dynamisches Loch vor dem Ausbruch, zerstört)
+    Closed,    // "bugholeopen" Bild 0, Tempo 0 (Käfige, entries_reset_if_flags_43cfe0)
+    Erupting,  // "bugholeopen" mit Tempo 0.3, hält am Ende (erupt_start_43afc0 Zustand 1)
+    Open,      // "close" Bild 0, Tempo 0 (erupt_start_43afc0 mit a3, Zustand 2); nach einem Ausbruch bleibt das Bild
+};
+struct BugholeDraw {
+    BugholeShape shape = BugholeShape::Dynamic;
+    BugholePhase phase = BugholePhase::None;
+};
+struct BugholeModel {
+    BugholeShape shape = BugholeShape::Dynamic;
+    ModelRef model;
+    float scale = 1.0f;  // Maßstab (Aufruf mit 0: 0 + 1.0; Königin mal 2.5, 0x55c514)
+};
+inline constexpr float kBugholeEruptSpeed = 0.3f;  // 0x3e99999a in erupt_start_43afc0
+std::span<const BugholeModel> bughole_models();
+const BugholeModel& bughole_model(BugholeShape shape);
+std::string_view bughole_shape_name(BugholeShape shape);
+std::string_view bughole_phase_name(BugholePhase phase);
+
+// Namenslisten der Spuren (Zeigerlisten der Exe).
+struct TraceNames {
+    uint32_t address = 0;
+    std::span<const std::string_view> names;
+};
+TraceNames pop_target_traces();   // 0x565a64: "up", "Down" (zerstört, +0x54/+0x58), "up", "down" (+0x0c/+0x10)
+TraceNames bughole_traces();      // 0x563b38: "bugholeopen", "close"
+TraceNames open_close_traces();   // 0x565590: "open", "close" (Munitionslager)
+TraceNames cage_traces();         // 0x57a9b0: "open", "close" (Käfig C1M1A)
+TraceNames wound_traces();        // 0x5613a8: "wounded", "helpMe", "getup", "pullrope" (wound_events_init_42bfd0)
+
+// Modelle, die Skripte per Pfad anlegen (Unit::model), mit eigener Regel.
+inline constexpr ModelRef kBugCageModel{"Export/Pows/c1m1_bugcage.pow", 0x57b354, 0x4e8539};  // 0x4e84e0
+
+// Regel zu einem Modellpfad (Schlüssel ohne Ordner und Endung, ohne Groß-/Kleinschreibung): Käfig, Wanzenloch-Modelle,
+// Klappziele, Munitionslager; None für alle übrigen.
+StructureAnims model_anim_rule(std::string_view model_path);
+
+// Animation einer Struktur. scripted: der Wunsch kam nach dem Anlegen (Unit::anim_since_tick > 0; zählt nur für den
+// Käfig); damaged: die zerstörte Fassung wird gezeichnet. Für Bughole gilt bughole_anim.
+AnimChoice structure_anim(StructureAnims rule, UnitAnim anim, bool scripted, bool damaged);
+AnimChoice bughole_anim(BugholePhase phase);
+// Name der Regel für Log und Debug ("klappziel", "käfig", ...).
+std::string_view structure_anims_name(StructureAnims rule);
+
+// Figuren mit festem Modell statt Animationsmodell aus dem Katalog (Klassen 0xe6, 0xe7, 0xe8; Typen 129 bis 131).
+// Maßstab SIZE wie die Soldaten (vermutet). Leer, wenn der Typ keinen hat.
+ModelRef figure_model(TypeId type);
+
+// Verwundeten-Modell (wounded_pow_load_42bef0): Typ unter 0x78 und über 0x7b "TCapMaMWounded", 0x78 und 0x79
+// "TMedicMaMWounded", 0x7b "TCapFeMWounded"; Maßstab SIZE (+0xa4). Die Laufzeiteinheit kennt den Zustand "verwundet"
+// noch nicht (Wunsch an game/units/unit.h); gezeichnet wird das Modell darum nicht.
+ModelRef wounded_model(TypeId type);
+
+// ---------------------------------------------------------------- Licht der Karte (object_sample_rgb_4970c0)
+// Versatz der Farbe je Level: Leveltabelle 0x596478 + i · 0xc8, Felder +0x28, +0x2c, +0x30 (float, Skala 0..255),
+// beim Start nach 0x5b7f28 kopiert; object_sample_rgb_4970c0 und obj_fade_497250 addieren ihn zur Bodenfarbe.
+struct LevelLight {
+    std::string_view level;  // +0x04
+    vec3 offset;
+};
+inline constexpr uint32_t kLevelTableAddress = 0x596478;
+inline constexpr uint32_t kLevelEntryBytes = 0xc8;
+inline constexpr uint32_t kLevelLightOffset = 0x28;
+std::span<const LevelLight> level_lights();  // 25 Einträge in Reihenfolge der Leveltabelle
+const LevelLight* level_light(std::string_view level);  // ohne Groß-/Kleinschreibung, nullptr ohne
+
+// Farbe am Ort aus Bodenfarbe und Versatz wie object_sample_rgb_4970c0: je Kanal (Bodenfarbe + Versatz), unter 0
+// (und NaN) 0, ab 255 255.0.
+vec3 map_light_sample(uint32_t ground_argb, vec3 offset);
+// Ziel der Angleichung je Tick wie color_approach_544dd0 mit Farbe: map_light_sample, dann (c - 120) · 0.627451 + 120
+// (0x55c51c, 0x55ca18).
+vec3 map_light_target(uint32_t ground_argb, vec3 offset);
+// Ein Schritt der Angleichung: jeder Kanal höchstens um step, bezogen auf den größten Unterschied (Richtung bleibt);
+// ist der größte Unterschied höchstens step, gleich das Ziel (color_approach_544dd0; Zusammenfassung des Nachbaus).
+vec3 map_light_approach(vec3 current, vec3 target, float step);
+inline constexpr float kMapLightStep = 10.0f;  // obj_fade_497250
 
 }  // namespace restta::game::units

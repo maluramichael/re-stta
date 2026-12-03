@@ -39,11 +39,15 @@
 // erste add_input setzt den Empfänger des Tasks (send_15_479fc0) auf deliver_input, die Engine reicht den InputFrame
 // über route_input an InputTask::deliver (Sperre 0x5b1cd4, Cursorbereich 0x5b1cd0). Das Front End bleibt beim
 // direkten Weg (EngineFrontEndHost::deliver_input), weil seine Bildschirmverwaltung Sperren selbst führt.
+//
+// Welle 7 (w7-ablauf): Ergebnis des Einsatzes (store_result, last_result, Logzeile, Debug-Befehl result) für die
+// Nachbesprechung über FrontEndHost::last_mission_result.
 #pragma once
 
 #include "app/front_end_host.h"
 #include "app/loop.h"
 #include "core/files.h"
+#include "core/debug_commands.h"
 #include "core/frame_clock.h"
 #include "core/interp.h"
 #include "core/result.h"
@@ -53,6 +57,7 @@
 #include "input/input_frame.h"
 #include "input/input_task.h"
 #include "mission/level_table.h"
+#include "mission/mission_result.h"
 #include "mission/mission_task.h"
 #include "ui/canvas.h"
 #include "ui/loading_screen.h"
@@ -61,7 +66,9 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -152,6 +159,18 @@ public:
     int loading_text_line() const { return loading_text_line_; }  // zuletzt gesetzte Zeile, -1 ohne
     bool end_fade_running() const { return end_fade_ && !end_fade_done(); }
 
+    // ---------------------------------------------------------------- Ergebnis des Einsatzes (seit Welle 7, w7-ablauf)
+    // Beim Ende eines Einsatzes (Ausgang ungleich Running, vor dem Abbau der Szene; Engine: MissionSceneServices::ended
+    // mit MissionRuntime::result) merken und als Logzeile "Ergebnis des Einsatzes: ..." (mission_result_line)
+    // schreiben. Das Front End liest es über FrontEndHost::last_mission_result (Engine: EngineFrontEndHost::Links::
+    // last_mission_result = last_result). Im Original schreibt der Einsatz seinen Stand in die Kopie des Zugs (+0x304
+    // des Front Ends, mission/mission_result.h).
+    void store_result(mission::MissionResult result);
+    // nullptr, solange in diesem Lauf kein Einsatz endete.
+    const mission::MissionResult* last_result() const { return last_result_ ? &*last_result_ : nullptr; }
+    // Debug-Befehl "result" (nur lesen, 13.13): mission_result_lines des letzten Ergebnisses, sonst "ergebnis: keins".
+    debug::Registry::Handle register_debug(debug::Registry& registry);
+
 private:
     enum class Kind : uint8_t { Input, Phase, Draw, Tick };
     struct Entry {
@@ -177,7 +196,17 @@ private:
     FrameTime tick_time_;                            // Zeit des laufenden Ticks für den Empfänger des Tasks
     int loading_text_line_ = -1;
     bool end_fade_ = false;
+    std::optional<mission::MissionResult> last_result_;
 };
+
+// Name eines Ausgangs für Log und Debug ("gewonnen", "verloren", "abgebrochen", "Neustart", "Leutnant tot", "läuft").
+const char* mission_outcome_text(mission::MissionOutcome outcome);
+// "Ergebnis des Einsatzes: LEVEL ausgang, n Soldaten (t tot), f Feinde tot, s s"
+std::string mission_result_line(const mission::MissionResult& result);
+// Zeilen "schlüssel: wert" für den Debug-Befehl result: level, ausgang, grund, training, sekunden, soldaten, tote,
+// feinde_tot, dann je Soldat eine Zeile "soldat: platz P einheit U typ T lebt ja|nein leutnant ja|nein gesundheit
+// H/M abschüsse K schüsse S".
+std::vector<std::string> mission_result_lines(const mission::MissionResult& result);
 
 // ---------------------------------------------------------------- Zug des Einsatzes
 

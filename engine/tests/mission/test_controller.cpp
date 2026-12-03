@@ -104,7 +104,8 @@ TEST("mission: Steuerung lädt das Skript nach der Klasse des Levels") {
     CHECK(c.load_script());
     CHECK_EQ(c.status().script, std::string("C1M1A"));
     CHECK_EQ(c.status().level, std::string("C1M1A"));
-    LevelEntry other{8, "C1M1D"};
+    // Seit Welle 7 hat C1M1D (Klasse 8) ein Skript; ENDGAME (Klasse 29) hat keins.
+    LevelEntry other{29, "ENDGAME"};
     MissionController d(other, f.units, f.events, f.rng, f.links());
     CHECK(!d.load_script());
     CHECK(d.script() == nullptr);

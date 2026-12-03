@@ -50,6 +50,14 @@ struct DialogueDef {
     int32_t unknown_14 = 0;    // +0x14
 };
 
+// Platz einer Einheit im Strike-Team 0..20 (Zugplatz +0x1f4 + 4 · Platz, misscont_create_units_4f00e0), -1 ohne.
+// Ergänzung der Integration Welle 7 (additiv): mission/units.cpp setzt Unit::platoon_slot auf den Platz in der
+// .plt-Datei (36..56, kStrikeTeamFirstSlot), game/units/unit.h nennt 0..20; die Skripte zählen die Plätze ab 0.
+inline int strike_team_place(const game::units::Unit& u) {
+    if (u.platoon_slot < 0) return -1;
+    return u.platoon_slot >= 36 ? u.platoon_slot - 36 : u.platoon_slot;
+}
+
 // Marken in GameEvent::text für EventKind::ScriptSignal (Ergänzung w6-missionsskript, additiv). Für Nachrichten des
 // Originals, die im Ereignissatz von game/events.h kein eigenes Gegenstück haben; Einzelheiten in mission/controller.h.
 // Skriptfahrt der Kamera zu Ende (camera_control_setup_4f18b0, Nachricht 0x931 an das Skript).

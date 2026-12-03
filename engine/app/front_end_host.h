@@ -75,6 +75,9 @@ public:
         // Einsatzes (mission/mission_result.h, Erzeugung w7-ablauf). Leer: nullptr.
         std::function<ui::MovieOutput*()> movie_output;
         std::function<const mission::MissionResult*()> last_mission_result;
+        // Seit Welle 7 (w7-ablauf, Entscheidung 13.18): Zustand 0x5bb1a4 der Wurzel (Training) setzen, bei jeder Wahl
+        // eines Einsatzes (mission_selected, preselect_mission). Engine: connect_training_flag. Leer: keine Wirkung.
+        std::function<void(bool training)> set_training;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -124,8 +127,10 @@ public:
     // ---------------------------------------------------------------- Spielstände (13.14)
     void set_save_root(const SaveRoot& root);
     const std::optional<SaveRoot>& save_root() const { return save_root_; }
-    // Startschalter --mission: Wahl ohne Front End (wie mission_selected, Logzeile mit Herkunft).
-    void preselect_mission(std::string_view level_name, bool training);
+    // Startschalter --mission bzw. --sweep: Wahl ohne Front End (wie mission_selected samt 0x5bb1a4, Logzeile mit
+    // Herkunft origin).
+    void preselect_mission(std::string_view level_name, bool training,
+                           std::string_view origin = "Startschalter --mission");
 
     // ---------------------------------------------------------------- für die Engine
     // Phase::Input: InputFrame des Ticks an alle angemeldeten Eingabe-Empfänger.
@@ -161,5 +166,15 @@ private:
     std::optional<SaveRoot> save_root_;
     files::FileSystem saves_;  // nur die Wurzel der eigenen Stände (Ziel von write_all)
 };
+
+class EngineFlowHost;
+// Training nach dem Sieg (Entscheidung 13.18, Paket w7-ablauf): Jede Wahl eines Einsatzes im Front End setzt den
+// Zustand 0x5bb1a4 der Wurzel (EngineFlowHost::exchange_campaign_fresh_start) auf ihr Training-Flag; nach einem Sieg
+// führt die Wurzel damit ins Training 0x31 (Modus 3) statt in die Kampagne (Modus 1, game/flow.cpp
+// on_transition_shown). Im Original setzt die Trainingsauswahl 1 (0x52abf0 Art 5 Fall 5, Knöpfe 0x93 bis 0x96:
+// global_5bb1a4_exchange(1) nach L_52b04a) und das Hauptmenü 0 (Create 0x529c00, global_5bb1a4_exchange(ebx = 0) bei
+// L_529e41); dazwischen ist 0x5bb1a4 genau das Training-Flag der Wahl, darum genügt hier die Wahl. Setzt
+// front_end.links().set_training; beide müssen länger leben als die Verbindung (Besitz: app::Engine).
+void connect_training_flag(EngineFrontEndHost& front_end, EngineFlowHost& flow);
 
 }  // namespace restta::app

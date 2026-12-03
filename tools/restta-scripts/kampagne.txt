@@ -1,0 +1,97 @@
+# Abnahme Meilenstein 7, Kampagne, Besprechung und Spielstände (Integration Welle 7): Hauptmenü, Weiterspielen mit
+# platoons/inplay.plt der Installation (Level C1M2), Übersicht 0x27, Besprechung C1M2 mit Karte, Text und Zugplätzen,
+# Speichern als sg1.plt (0x25, LS_SAVE_OK), zurück ins Hauptmenü, Laden (LS_LOAD_OK schreibt inplay.plt), Besprechung,
+# Start von C1M2 mit dem geladenen Zug.
+# Aufruf im Spielordner, mit dem Originalschalter nomovies (13.17); Spielstände gehen nach <Temp>/platoons (13.14):
+#   restta.exe nomovies --background --settings <Temp>/restta.ini --seed 1 \
+#              --script <Repo>/tools/restta-scripts/kampagne.txt
+# Danach <Temp>/platoons/sg1.plt und <Temp>/platoons/inplay.plt vergleichen.
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle7-kampagne-*.png.
+
+# Hauptmenü, Weiterspielen: Übersicht des Zugs aus inplay.plt.
+waitfor ui ContinueGame 900
+waitfor state "bildschirmblende: aus" 300
+click ContinueGame
+waitfor ui c5 300
+waitfor state "bildschirmblende: aus" 300
+campaign
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-uebersicht.png
+
+# Besprechung C1M2 (Kampagnenseite 0x28): Karte, Text, Zugplätze.
+click c5
+waitfor ui LaunchTeam 300
+waitfor state "bildschirmblende: aus" 300
+ui
+texts
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-c1m2-besprechung.png
+click ExitCampaign
+wait 60
+waitfor state "bildschirmblende: aus" 300
+ui
+
+# Speichern (Übersicht c4 -> 0x25): Platz 1, Name eintippen, LS_SAVE_OK schreibt sg1.plt.
+waitfor ui c4 300
+click c4
+waitfor ui LS_1 300
+waitfor state "bildschirmblende: aus" 300
+click LS_1
+wait 5
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key W
+key E
+key L
+key L
+key E
+key Space
+key 7
+wait 5
+ui
+shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-speichern.png
+click LS_SAVE_OK
+waitfor ui c6 300
+waitfor state "bildschirmblende: aus" 300
+frontend
+campaign
+
+# Zurück ins Hauptmenü, Laden: Platz 1, LS_LOAD_OK schreibt inplay.plt.
+click c6
+waitfor ui LoadGame 300
+waitfor state "bildschirmblende: aus" 300
+click LoadGame
+waitfor ui LS_1 300
+waitfor state "bildschirmblende: aus" 300
+click LS_1
+wait 5
+ui
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-laden.png
+click LS_LOAD_OK
+waitfor ui c5 300
+waitfor state "bildschirmblende: aus" 300
+frontend
+campaign
+
+# Besprechung und Start von C1M2 mit dem geladenen Zug.
+click c5
+waitfor ui LaunchTeam 300
+waitfor state "bildschirmblende: aus" 300
+click LaunchTeam
+waitfor state "einsatz: C1M2 läuft" 1800
+waitfor log "Einsatz geladen: C1M2" 900
+waitfor state "wurzelblende: aus" 300
+wait 60
+state
+start
+units
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle7-kampagne-c1m2-start.png
+quit 0

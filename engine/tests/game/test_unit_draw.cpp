@@ -1,6 +1,6 @@
-// Tests für game/units/unit_anim_table.h und game/units/unit_draw.h (Paket w6-einheit): Namenslisten gegen die Exe,
-// Regeln der Animationswahl, Modelle der Installation, UnitDrawer über render::RecordingSceneSink mit erfundenen
-// Modellen im Temp-Ordner.
+// Tests für game/units/unit_anim_table.h und game/units/unit_draw.h (Pakete w6-einheit, w7-strukturen): Namenslisten
+// und Strukturtabellen gegen die Exe, Regeln der Animationswahl, Licht der Karte, Modelle der Installation für alle
+// Typen der 25 Einsätze, UnitDrawer über render::RecordingSceneSink mit erfundenen Modellen im Temp-Ordner.
 #include "game/units/unit_anim_table.h"
 #include "game/units/unit_draw.h"
 
@@ -12,19 +12,30 @@
 #include "core/files.h"
 #include "exe_image.h"
 #include "game/anim/animation.h"
+#include "game/units/attr_table.h"
 #include "game/units/model_names.h"
+#include "game/units/soldier.h"
 #include "game/units/type_catalog.h"
+#include "game_data/platoon_file.h"
 #include "gfx/model_library.h"
+#include "mission/bughole_file.h"
+#include "mission/level_table.h"
+#include "mission/mission_files.h"
 #include "render/scene_sink.h"
 #include "render/scene_state.h"
 #include "test.h"
 #include "world/camera.h"
 #include "world/frustum.h"
+#include "world/terrain_file.h"
 #include "world/units.h"
 
 #include <bit>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <initializer_list>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -66,8 +77,9 @@ constexpr uint32_t kAnimLength = 4800;
 
 // PDO mit einem Abschnitt: Knoten nach specs, je Name in anims eine Animation der Länge kAnimLength. Hüllkugel Mitte
 // (0, 0, 0.5), Radius 1.5.
+// keyed_anims: je Animation, ob ihre Spuren Schlüssel haben (leer: alle).
 std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::string>& anims,
-                               const std::vector<NodeSpec>& specs) {
+                               const std::vector<NodeSpec>& specs, const std::vector<bool>& keyed_anims = {}) {
     const uint32_t n = static_cast<uint32_t>(specs.size());
     const std::vector<uint32_t> keys = {assets::pack_key(0, 0), assets::pack_key(0, 1)};
     PdoWriter w;
@@ -94,14 +106,15 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
     }
     for (size_t i = 0; i < anims.size(); ++i) {
         w.set(track_at[i], static_cast<uint32_t>(w.here()));
+        const bool anim_keyed = keyed_anims.empty() || keyed_anims[i];
         std::vector<size_t> key_at(n, 0);
         for (uint32_t j = 0; j < n; ++j) {
-            w.u32(specs[j].keyed ? static_cast<uint32_t>(keys.size()) : 0);
+            w.u32(specs[j].keyed && anim_keyed ? static_cast<uint32_t>(keys.size()) : 0);
             key_at[j] = w.here();
             w.u32(0);
         }
         for (uint32_t j = 0; j < n; ++j) {
-            if (!specs[j].keyed) continue;
+            if (!specs[j].keyed || !anim_keyed) continue;
             w.set(key_at[j], static_cast<uint32_t>(w.here()));
             for (uint32_t k : keys) w.u32(k);
         }
@@ -876,4 +889,614 @@ TEST("game: unit_draw Debug-Befehl unitdraw") {
     debug::Output o3;
     (*again)(debug::Args{}, o3);
     CHECK(!o3.lines().empty() && o3.lines()[0] == "einheiten: 2");
+}
+
+// ---------------------------------------------------------------- Strukturen (w7-strukturen)
+
+namespace {
+
+// Ein Modell mit einem Dreieck an einem Knoten, dessen Spur in den Animationen mit Schlüssel um z dreht (Pools aus
+// test_pools: 0 auf 90 Grad über kAnimLength). keyed: je Animation, ob sie dreht.
+void write_model(files::FileSystem& fs, const char* file, const char* name, const std::vector<std::string>& anims,
+                 const std::vector<bool>& keyed) {
+    const std::vector<NodeSpec> nodes = {
+        {"Scene Root", -1, 0, {}, false, false},
+        {"Body", 0, 0, {}, true, true},
+    };
+    REQUIRE(fs.write_all(file, build_pdo(name, anims, nodes, keyed)));
+}
+
+Unit structure_unit(TypeId type, vec3 at, UnitKind kind = UnitKind::Structure) {
+    Unit u;
+    u.kind = kind;
+    u.type = type;
+    u.place(at, 0.0f);
+    return u;
+}
+
+// Ecke 1 des ersten Polygons in der Welt (die Spur dreht sie um die Lage).
+vec3 corner1(const world::CameraView& view, const render::RecordingSceneSink& s) {
+    return transform_point(inverse(view.world_to_view), s.polygons.at(0).vertices.at(1).pos);
+}
+
+// Zeichnet und liefert die Aufzeichnung.
+render::RecordingSceneSink draw_once(UnitDrawer& drawer, const UnitList& units, const world::CameraView& view,
+                                     uint64_t tick, UnitDrawStats* st = nullptr) {
+    render::RecordingSceneSink sink;
+    drawer.draw(units, sink, view, DrawTime{tick, 1.0f, tick, 0.0}, st);
+    return sink;
+}
+
+constexpr TypeId kTypePopRed = 44;
+constexpr TypeId kTypeGeothermal = 71;
+
+}  // namespace
+
+TEST("game: unit_draw Strukturtabellen gleich der Exe (Modelle, Spuren, Kartenobjekte, Licht der Level)") {
+    // Ohne Daten: Aufbau.
+    CHECK(structure_model(kTypePopRed) != nullptr);
+    CHECK(structure_model(26) == nullptr);
+    CHECK(structure_without_model(kTypeGeothermal) != nullptr);
+    CHECK_EQ(level_lights().size(), size_t(25));
+    for (const StructureModel& s : structure_models()) CHECK(!s.models.empty());
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    // Jede Zeichenkette an ihrer Adresse, und der Befehl im Klassencode übergibt genau diese Adresse.
+    int refs = 0;
+    auto check_ref = [&](const ModelRef& r) {
+        if (r.path.empty()) return;
+        ++refs;
+        CHECK_EQ(exe.cstring(r.address), std::string(r.path));
+        const auto op = exe.bytes(r.site, 1);
+        CHECK(!op.empty() && (op[0] == 0x68 || op[0] == 0xbe));
+        CHECK_EQ(exe.u32(r.site + 1), r.address);
+    };
+    for (const StructureModel& s : structure_models()) {
+        CHECK_EQ(type_table()[static_cast<size_t>(s.type)].class_id, s.class_id);
+        for (const ModelRef& r : s.models) check_ref(r);
+        for (const ModelRef& r : s.parts) check_ref(r);
+        check_ref(s.damaged);
+    }
+    for (const BugholeModel& b : bughole_models()) check_ref(b.model);
+    check_ref(kBugCageModel);
+    for (TypeId t : std::initializer_list<TypeId>{129, 130, 131}) {
+        check_ref(figure_model(t));
+        CHECK_EQ(type_table()[static_cast<size_t>(t)].class_id, t == 129 ? 0xe7 : t == 130 ? 0xe6 : 0xe8);
+    }
+    for (TypeId t : std::initializer_list<TypeId>{100, 0x78, 0x79, 0x7a, 0x7b, 0x7c}) check_ref(wounded_model(t));
+    CHECK(refs >= 40);
+    // Typen ohne eigenes Modell: Klasse wie im Katalog, Kartenobjekte aus 0x58d190/0x58d4e8.
+    for (const StructureWithoutModel& w : structures_without_model()) {
+        CHECK_EQ(type_table()[static_cast<size_t>(w.type)].class_id, w.class_id);
+        if (w.reason != NoModelReason::MapObject) continue;
+        CHECK_EQ(exe.cstring(exe.u32(kMapObjectNames + 4 * static_cast<uint32_t>(w.type))), std::string(w.map_object));
+        CHECK_EQ(exe.cstring(exe.u32(kMapObjectDamagedNames + 4 * static_cast<uint32_t>(w.type))),
+                 std::string(w.map_object_damaged));
+    }
+    // Spurnamen.
+    for (const TraceNames& t : {pop_target_traces(), bughole_traces(), open_close_traces(), cage_traces(), wound_traces()})
+        for (size_t i = 0; i < t.names.size(); ++i)
+            CHECK_EQ(exe.cstring(exe.u32(t.address + static_cast<uint32_t>(4 * i))), std::string(t.names[i]));
+    // Konstanten: Maßstab der Königin, Felsen, Lagen der Geschütze, Angleichung.
+    CHECK_EQ(exe.f32(0x55c514), bughole_model(BugholeShape::Queen).scale);
+    CHECK_EQ(exe.f32(0x55c5f0), structure_model(51)->scale);
+    CHECK_EQ(exe.f32(0x55c748), structure_model(198)->lift);
+    CHECK_EQ(exe.f32(0x55c398), structure_model(199)->lift);
+    CHECK_EQ(exe.f32(0x55c51c), 120.0f);
+    CHECK_NEAR(exe.f32(0x55ca18), 0.627451f, 1e-6);
+    CHECK_EQ(exe.f32(0x55c314), 255.0f);
+    // Licht der Level: Name +0x04 und +0x28..+0x30 je Eintrag der Leveltabelle, gleiche Reihenfolge.
+    for (size_t i = 0; i < level_lights().size(); ++i) {
+        const uint32_t e = kLevelTableAddress + static_cast<uint32_t>(i) * kLevelEntryBytes;
+        const LevelLight& l = level_lights()[i];
+        CHECK_EQ(exe.cstring(exe.u32(e + 4)), std::string(l.level));
+        CHECK_EQ(exe.f32(e + kLevelLightOffset), l.offset.x);
+        CHECK_EQ(exe.f32(e + kLevelLightOffset + 4), l.offset.y);
+        CHECK_EQ(exe.f32(e + kLevelLightOffset + 8), l.offset.z);
+        CHECK(mission::level_table()[i].name == l.level);
+    }
+}
+
+TEST("game: unit_anim Spuren der Strukturen (Klappziel, Käfig, Wanzenloch, Lager)") {
+    // Klappziel (WeaponSystem: Idle auf, Special ab).
+    AnimChoice c = structure_anim(StructureAnims::PopTarget, UnitAnim::Idle, true, false);
+    CHECK_EQ(c.name, std::string("up"));
+    CHECK(c.mode == anim::EndMode::Hold);
+    CHECK_EQ(c.speed, 1.0f);
+    // Idle ohne vorigen Wunsch ist ebenfalls "up" (Aufklappen gleich nach Create); "down" beim Anlegen setzt
+    // WeaponSystem in seinem ersten Tick.
+    CHECK_EQ(structure_anim(StructureAnims::PopTarget, UnitAnim::Idle, false, false).name, std::string("up"));
+    CHECK_EQ(structure_anim(StructureAnims::PopTarget, UnitAnim::Special, true, false).name, std::string("down"));
+    c = structure_anim(StructureAnims::PopTarget, UnitAnim::Die, true, true);
+    CHECK_EQ(c.name, std::string("Down"));
+    CHECK_EQ(c.speed, 0.0f);
+    CHECK_EQ(structure_anim(StructureAnims::PopTarget, UnitAnim::Dead, false, false).name, std::string("Down"));
+    // Käfig: zu (Bild 0), offen, wieder zu.
+    c = structure_anim(StructureAnims::Cage, UnitAnim::Idle, false, false);
+    CHECK_EQ(c.name, std::string("open"));
+    CHECK_EQ(c.speed, 0.0f);
+    c = structure_anim(StructureAnims::Cage, UnitAnim::Special, true, false);
+    CHECK_EQ(c.name, std::string("open"));
+    CHECK_EQ(c.speed, 1.0f);
+    CHECK(c.mode == anim::EndMode::Hold);
+    CHECK_EQ(structure_anim(StructureAnims::Cage, UnitAnim::Idle, true, false).name, std::string("close"));
+    // Wanzenloch.
+    CHECK_EQ(bughole_anim(BugholePhase::Closed).name, std::string("bugholeopen"));
+    CHECK_EQ(bughole_anim(BugholePhase::Closed).speed, 0.0f);
+    CHECK_NEAR(bughole_anim(BugholePhase::Erupting).speed, 0.3f, 1e-6);
+    CHECK_EQ(bughole_anim(BugholePhase::Open).name, std::string("close"));
+    // Lager und Kulisse.
+    CHECK_EQ(structure_anim(StructureAnims::OpenClose, UnitAnim::Idle, false, false).name, std::string("open"));
+    c = structure_anim(StructureAnims::Still, UnitAnim::Special, true, false);
+    CHECK_EQ(c.model_index, 0);
+    CHECK_EQ(c.speed, 0.0f);
+    // Regel zum Modellpfad.
+    CHECK(model_anim_rule("Export/Pows/c1m1_bugcage.pow") == StructureAnims::Cage);
+    CHECK(model_anim_rule("EXPORT/POWS/DynamicBughole.pdo") == StructureAnims::Bughole);
+    CHECK(model_anim_rule("Export/Pows/mitargreddamaged.pow") == StructureAnims::PopTarget);
+    CHECK(model_anim_rule("Export/Pows/ammo_drop.pow") == StructureAnims::OpenClose);
+    CHECK(model_anim_rule("Export/Pows/Dropship.pow") == StructureAnims::None);
+    // Verwundete und Figuren.
+    CHECK_EQ(wounded_model(0x7a).path, std::string_view("Export/Pows/TCapMaMWounded.pow"));
+    CHECK_EQ(wounded_model(0x78).path, std::string_view("Export/Pows/TMedicMaMWounded.pow"));
+    CHECK_EQ(wounded_model(0x7b).path, std::string_view("Export/Pows/TCapFeMWounded.pow"));
+    CHECK(figure_model(122).path.empty());
+    CHECK(level_light("c1m2") && level_light("c1m2")->offset.z == -129.0f);
+}
+
+TEST("game: unit_anim Licht der Karte wie object_sample_rgb_4970c0 und color_approach_544dd0") {
+    // Boden (109, 111, 101) mit Versatz von C1M2: Kanäle unter 0 werden 0.
+    vec3 c = map_light_sample(0xff6d6f65u, {-28.0f, -34.0f, -129.0f});
+    CHECK_EQ(c.x, 81.0f);
+    CHECK_EQ(c.y, 77.0f);
+    CHECK_EQ(c.z, 0.0f);
+    c = map_light_sample(0xfff0f0f0u, {36.0f, 7.0f, -5.0f});
+    CHECK_EQ(c.x, 255.0f);
+    CHECK_EQ(c.y, 247.0f);
+    // Ziel der Angleichung zur Mitte 120 gestaucht.
+    const vec3 t = map_light_target(0xff787878u, {});
+    CHECK_NEAR(t.x, 120.0f, 1e-4);
+    CHECK_NEAR(map_light_target(0xffff0000u, {}).x, (255.0f - 120.0f) * 0.627451f + 120.0f, 1e-3);
+    // Schritt höchstens 10 bezogen auf den größten Unterschied.
+    vec3 a = map_light_approach({100.0f, 100.0f, 100.0f}, {140.0f, 120.0f, 100.0f}, 10.0f);
+    CHECK_NEAR(a.x, 110.0f, 1e-4);
+    CHECK_NEAR(a.y, 105.0f, 1e-4);
+    CHECK_NEAR(a.z, 100.0f, 1e-4);
+    a = map_light_approach({100.0f, 100.0f, 100.0f}, {105.0f, 95.0f, 100.0f}, 10.0f);
+    CHECK_NEAR(a.x, 105.0f, 1e-6);
+    CHECK_NEAR(a.y, 95.0f, 1e-6);
+}
+
+TEST("game: unit_draw Klappziel auf und ab zeichnet verschieden, zerstört die Fassung damaged") {
+    Scene sc("unit_draw_klappziel");
+    write_model(sc.fs, "export/pows/mitargred.pdo", "mitargred", {"up", "down"}, {true, false});
+    write_model(sc.fs, "export/pows/mitargreddamaged.pdo", "mitargreddamaged", {"up", "Down"}, {false, false});
+    UnitList units;
+    const UnitId id = units.add(structure_unit(kTypePopRed, {0, 0, 0}));
+    UnitDrawer drawer(sc.lib, type_table());
+    Diagnostics diag;
+    drawer.prepare(units, &diag);
+    CHECK(diag.empty());
+    REQUIRE(drawer.info(id) && drawer.info(id)->loaded);
+    CHECK_EQ(drawer.info(id)->model, std::string("Export/Pows/mitargred.pow"));
+    CHECK(drawer.info(id)->rule == StructureAnims::PopTarget);
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    uint64_t tick = 1;
+    // Abgeklappt (Special wie WeaponSystem::set_raised): "down" ohne Drehung.
+    units.find(id)->set_anim(UnitAnim::Special, tick);
+    for (int i = 0; i < 40; ++i) drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick), ++tick;
+    CHECK_EQ(drawer.info(id)->animation, std::string("down"));
+    const render::RecordingSceneSink down = draw_once(drawer, units, view, tick);
+    REQUIRE(down.polygons.size() == 1);
+    CHECK(near3(corner1(view, down), transform_point(unit_model_to_world({0, 0, 0}, 0.0f), {1, 0, 0})));
+    // Aufgeklappt (Idle nach dem Anlegen): "up" dreht um 90 Grad und hält am Ende.
+    units.find(id)->set_anim(UnitAnim::Idle, tick);
+    for (int i = 0; i < 40; ++i) drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick), ++tick;
+    CHECK_EQ(drawer.info(id)->animation, std::string("up"));
+    CHECK_EQ(drawer.info(id)->time, static_cast<float>(kAnimLength));
+    const render::RecordingSceneSink up = draw_once(drawer, units, view, tick);
+    REQUIRE(up.polygons.size() == 1);
+    CHECK(near3(corner1(view, up), transform_point(unit_model_to_world({0, 0, 0}, 0.0f), {0, 1, 0})));
+    CHECK(!near3(corner1(view, up), corner1(view, down)));
+    // Zerstört: andere Fassung mit "Down" auf Bild 0.
+    Unit& u = *units.find(id);
+    u.flags |= UnitDead;
+    u.set_anim(UnitAnim::Die, tick);
+    drawer.prepare(units, &diag);
+    drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick);
+    const std::optional<UnitDrawInfo> info = drawer.info(id);
+    CHECK(info->damaged);
+    CHECK_EQ(info->model, std::string("Export/Pows/mitargreddamaged.pow"));
+    CHECK_EQ(info->animation, std::string("Down"));
+    CHECK_EQ(info->time, 0.0f);
+}
+
+TEST("game: unit_draw Käfig öffnet mit Special und schließt mit Idle") {
+    Scene sc("unit_draw_kaefig");
+    write_model(sc.fs, "export/pows/c1m1_bugcage.pdo", "c1m1_bugcage", {"open", "close"}, {true, true});
+    UnitList units;
+    Unit cage;
+    cage.kind = UnitKind::Object;
+    cage.model = std::string(kBugCageModel.path);
+    cage.place({0, 0, 0}, 0.0f);
+    const UnitId id = units.add(cage);
+    UnitDrawer drawer(sc.lib, type_table());
+    drawer.prepare(units);
+    uint64_t tick = 1;
+    drawer.tick(units, tick_time(1), tick++);
+    CHECK(drawer.info(id)->rule == StructureAnims::Cage);
+    CHECK_EQ(drawer.info(id)->animation, std::string("open"));
+    CHECK_EQ(drawer.info(id)->time, 0.0f);  // zu: Bild 0, Tempo 0
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    const render::RecordingSceneSink closed = draw_once(drawer, units, view, tick);
+    units.find(id)->set_anim(UnitAnim::Special, tick);  // cage_open
+    for (int i = 0; i < 40; ++i) drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick), ++tick;
+    CHECK_EQ(drawer.info(id)->animation, std::string("open"));
+    CHECK_EQ(drawer.info(id)->time, static_cast<float>(kAnimLength));
+    const render::RecordingSceneSink open = draw_once(drawer, units, view, tick);
+    REQUIRE(closed.polygons.size() == 1 && open.polygons.size() == 1);
+    CHECK(!near3(corner1(view, closed), corner1(view, open)));
+    units.find(id)->set_anim(UnitAnim::Idle, tick);  // cage_close
+    drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick);
+    CHECK_EQ(drawer.info(id)->animation, std::string("close"));
+}
+
+TEST("game: unit_draw Wanzenloch nach Zustand, ohne Einhänger ohne eigenes Modell") {
+    Scene sc("unit_draw_loch");
+    write_model(sc.fs, "export/pows/dynamicbughole.pdo", "dynamicbughole", {"bugholeopen", "close"}, {true, false});
+    UnitList units;
+    const UnitId id = units.add(structure_unit(kBugholeType, {0, 0, 0}));
+    UnitDrawer drawer(sc.lib, type_table());
+    drawer.prepare(units);
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    UnitDrawStats st;
+    (void)draw_once(drawer, units, view, 1, &st);
+    CHECK_EQ(st.no_model, 0u);
+    CHECK_EQ(st.no_own_model, 1u);
+    REQUIRE(drawer.types_without_own_model().size() == 1);
+    CHECK(drawer.types_without_own_model()[0].reason == NoModelReason::BugholeState);
+    // Einhänger: zuerst zu (dynamisches Loch vor dem Ausbruch: kein Modell), dann Ausbruch.
+    BugholeDraw state{BugholeShape::Dynamic, BugholePhase::None};
+    drawer.set_bughole_state([&state](const Unit&) { return std::optional<BugholeDraw>(state); });
+    drawer.prepare(units);
+    CHECK(!drawer.info(id)->loaded);
+    state.phase = BugholePhase::Erupting;
+    drawer.prepare(units);
+    uint64_t tick = 1;
+    drawer.tick(units, tick_time(1), tick++);
+    std::optional<UnitDrawInfo> info = drawer.info(id);
+    CHECK(info->loaded);
+    CHECK_EQ(info->model, std::string("Export/Pows/dynamicbughole.pow"));
+    CHECK_EQ(info->animation, std::string("bugholeopen"));
+    CHECK_NEAR(info->speed, 0.3f, 1e-6);
+    // Nach dem Ausbruch Zustand offen: das Bild bleibt (kein Neustart mit "close").
+    for (int i = 0; i < 120; ++i) drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick), ++tick;
+    state.phase = BugholePhase::Open;
+    drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick++);
+    CHECK_EQ(drawer.info(id)->animation, std::string("bugholeopen"));
+    CHECK_EQ(drawer.info(id)->time, static_cast<float>(kAnimLength));
+    (void)draw_once(drawer, units, view, tick, &st);
+    CHECK_EQ(st.drawn, 1u);
+    CHECK_EQ(st.no_own_model, 0u);
+}
+
+TEST("game: unit_draw Licht der Karte wirkt auf die Farben") {
+    Scene sc("unit_draw_licht");
+    UnitList units;
+    const UnitId id = units.add(make_unit(UnitKind::Soldier, kTypeMi0, {0, 0, 0}, "Soldat"));
+    UnitDrawer drawer(sc.lib, type_table());
+    drawer.prepare(units);
+    drawer.tick(units, tick_time(1), 1);
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    // Vorgabe: Grundfarbe 255, kein Licht (Eckpunktfarbe des Testmodells ist Weiß).
+    const render::RecordingSceneSink plain = draw_once(drawer, units, view, 1);
+    REQUIRE(plain.polygons.size() == 1);
+    const render::Argb white = plain.polygons[0].vertices[0].colour;
+    // Karte: Boden (128, 128, 128), Versatz wie C1M2 (-28, -34, -129).
+    uint32_t ground = 0xff808080u;
+    MapLight light;
+    light.ground = [&ground](vec3, float) { return std::optional<uint32_t>(ground); };
+    light.offset = level_light("C1M2")->offset;
+    drawer.set_map_light(light);
+    drawer.prepare(units);
+    std::optional<UnitDrawInfo> info = drawer.info(id);
+    CHECK(info->lit);
+    CHECK_EQ(info->colour.x, 100.0f);
+    CHECK_EQ(info->colour.y, 94.0f);
+    CHECK_EQ(info->colour.z, 0.0f);
+    const render::RecordingSceneSink lit = draw_once(drawer, units, view, 2);
+    REQUIRE(lit.polygons.size() == 1);
+    const render::Argb c = lit.polygons[0].vertices[0].colour;
+    CHECK(c != white);
+    CHECK_EQ((c >> 16) & 0xffu, 100u);
+    CHECK_EQ((c >> 8) & 0xffu, 94u);
+    CHECK_EQ(c & 0xffu, 0u);
+    // Soldat auf hellerem Boden: Angleichung je Tick um höchstens 10 zum gestauchten Ziel.
+    ground = 0xffffffffu;
+    drawer.tick(units, tick_time(3), 3);
+    info = drawer.info(id);
+    CHECK_NEAR(info->colour.x, 100.0f + 10.0f * (map_light_target(ground, light.offset).x - 100.0f) /
+                                            (map_light_target(ground, light.offset).z - 0.0f), 1e-3);
+    CHECK_NEAR(info->colour.z, 10.0f, 1e-3);
+    for (int i = 0; i < 60; ++i) drawer.tick(units, tick_time(4), static_cast<uint64_t>(4 + i));
+    info = drawer.info(id);
+    CHECK_NEAR(info->colour.z, map_light_target(ground, light.offset).z, 1e-3);
+    // Zurück zur festen Farbe.
+    drawer.clear_map_light();
+    const render::RecordingSceneSink again = draw_once(drawer, units, view, 70);
+    CHECK_EQ(again.polygons[0].vertices[0].colour, white);
+}
+
+TEST("game: unit_draw Typen ohne eigenes Modell zählen getrennt, Debug nennt Typ, Grund und Licht") {
+    Scene sc("unit_draw_ohne");
+    UnitList units;
+    units.add(structure_unit(kTypeGeothermal, {0, 0, 0}));
+    units.add(structure_unit(kTypePopRed, {2, 0, 0}));  // Modelldatei fehlt im Temp-Ordner: fehlt wirklich
+    units.add(make_unit(UnitKind::Soldier, kTypeMi0, {-2, 0, 0}, "Reid"));
+    UnitDrawer drawer(sc.lib, type_table());
+    debug::Registry reg;
+    drawer.register_debug(reg);
+    Diagnostics diag;
+    drawer.prepare(units, &diag);
+    drawer.tick(units, tick_time(1), 1);
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    UnitDrawStats st;
+    (void)draw_once(drawer, units, view, 1, &st);
+    CHECK_EQ(st.drawn, 1u);
+    CHECK_EQ(st.no_own_model, 1u);
+    CHECK_EQ(st.no_model, 1u);
+    REQUIRE(drawer.missing_types().size() == 1);
+    CHECK_EQ(drawer.missing_types()[0].type, kTypePopRed);
+    debug::Output out;
+    (*reg.find("unitdraw"))(debug::Args{}, out);
+    std::string all;
+    for (const std::string& l : out.lines()) all += l + "\n";
+    CHECK(debug::contains_nocase(all, "ohne_modell: 1\n"));
+    CHECK(debug::contains_nocase(all, "ohne_eigenes_modell: 1\n"));
+    CHECK(debug::contains_nocase(all, "ohne_modell_typ 44 ST_UNIT_TYPE_PE_POPTARGET_RED: 1"));
+    CHECK(debug::contains_nocase(
+        all, "ohne_eigenes_modell_typ 71 ST_UNIT_TYPE_PE_GEOTHERMAL_GENERATOR: 1 grund=kartenobjekt GeoThermalGenerator"));
+    CHECK(debug::contains_nocase(all, "licht: fest grund=255,255,255 lichter=0"));
+    CHECK(debug::contains_nocase(all, "regel=klappziel"));
+    MapLight light;
+    light.ground = [](vec3, float) { return std::optional<uint32_t>(0xff6d6f65u); };
+    light.offset = {-28.0f, -34.0f, -129.0f};
+    drawer.set_map_light(light);
+    debug::Output out2;
+    (*reg.find("unitdraw"))(debug::Args{}, out2);
+    all.clear();
+    for (const std::string& l : out2.lines()) all += l + "\n";
+    CHECK(debug::contains_nocase(all, "licht: karte versatz=-28,-34,-129 lichter=0"));
+}
+
+// ---------------------------------------------------------------- Alle Typen der 25 Einsätze (mit Daten)
+
+namespace {
+
+// Art der Einheit wie mission::unit_kind (mission/units.cpp, Paket w7-einsatzstart); nachgebildet, weil der Test diese
+// Datei nicht linkt.
+UnitKind kind_of(TypeId t) {
+    if (t >= 13 && t <= 28) return UnitKind::Bug;
+    if ((t >= 92 && t <= 142) || (t >= 211 && t <= 213)) return UnitKind::Soldier;
+    if (t == 201 || t == 198 || t == 199) return UnitKind::Vehicle;
+    return UnitKind::Structure;
+}
+
+// Kartenobjekte mit Einheiten (mission_object_callbacks_register_4f0df0, Klassennamen 0x565b74 ff.; wie
+// mission::feature_rules in mission/units.cpp).
+struct FeatureType {
+    std::string_view class_name;
+    TypeId type;
+};
+constexpr FeatureType kFeatureTypes[] = {{"TelePort Gate", 0x3f}, {"Twin50 Base", 0xc6}, {"Twin80 Base", 0xc7},
+                                         {"GeoThermalGenerator", 0x47}, {"Target Red", 44}, {"Target Green", 43},
+                                         {"Target Blue", 42}};
+
+// Bugart der bh-Datei zum Typ wie pick_bug_type in mission/bugholes.cpp (weighted_pick_439bd0): Index + 0xd, 0x1b wird
+// 0x1c.
+TypeId bug_kind_type(int kind) {
+    const int v = kind + 0xd;
+    return static_cast<TypeId>(v == 0x1b ? 0x1c : v);
+}
+
+bool model_has_trace(const assets::PdoModel& m, std::string_view name) {
+    for (const assets::PdoAnimation& a : m.animations)
+        if (gfx::model_name_equal(a.name, name) && a.name.size() == name.size()) return true;
+    return false;
+}
+
+}  // namespace
+
+TEST("game: unit_draw Modelle aller Strukturen laden, Spurnamen in den Modellen") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    gfx::ModelLibrary lib(fs, [](std::string_view) -> render::TextureId { return 1; });
+    auto load_ok = [&](std::string_view path) -> const assets::PdoModel* {
+        auto id = lib.load(path);
+        if (!id) {
+            test::fail(__FILE__, __LINE__, std::string(path) + ": " + id.error());
+            return nullptr;
+        }
+        return &lib.get(*id)->model;
+    };
+    for (const StructureModel& s : structure_models()) {
+        for (const ModelRef& r : s.models) load_ok(r.path);
+        for (const ModelRef& r : s.parts) load_ok(r.path);
+        if (!s.damaged.path.empty()) load_ok(s.damaged.path);
+    }
+    for (TypeId t : std::initializer_list<TypeId>{129, 130, 131}) load_ok(figure_model(t).path);
+    for (TypeId t : std::initializer_list<TypeId>{0x7a, 0x78, 0x7b}) {
+        if (const assets::PdoModel* m = load_ok(wounded_model(t).path))
+            for (std::string_view n : wound_traces().names.first(1)) CHECK(model_has_trace(*m, n));
+    }
+    // Spuren, die die Regeln nach Namen suchen.
+    for (TypeId t : std::initializer_list<TypeId>{42, 43, 44}) {
+        const StructureModel& s = *structure_model(t);
+        const assets::PdoModel* m = load_ok(s.models[0].path);
+        REQUIRE(m);
+        CHECK(model_has_trace(*m, "up"));
+        CHECK(model_has_trace(*m, "down"));
+        const assets::PdoModel* d = load_ok(s.damaged.path);
+        REQUIRE(d);
+        CHECK(model_has_trace(*d, "Down"));
+    }
+    const assets::PdoModel* cage = load_ok(kBugCageModel.path);
+    REQUIRE(cage);
+    CHECK(model_has_trace(*cage, "open"));
+    CHECK(model_has_trace(*cage, "close"));
+    for (const BugholeModel& b : bughole_models()) {
+        const assets::PdoModel* m = load_ok(b.model.path);
+        REQUIRE(m);
+        CHECK(model_has_trace(*m, "bugholeopen"));
+    }
+    const assets::PdoModel* dump = load_ok(structure_model(29)->models[0].path);
+    REQUIRE(dump);
+    CHECK(model_has_trace(*dump, "open"));
+}
+
+TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    const TypeCatalog catalog(type_table());
+    gfx::ModelLibrary lib(fs, [](std::string_view) -> render::TextureId { return 1; });
+    auto attrs = load_db_attr(fs);
+    REQUIRE(attrs);
+    UnitDrawer drawer(lib, type_table());
+    drawer.set_attributes(&*attrs);
+    // Wanzenlöcher: Form aus dem Zustand des Einhängers; hier je Form ausgebrochen, damit jedes Modell geprüft wird.
+    BugholeShape shape = BugholeShape::Dynamic;
+    drawer.set_bughole_state([&shape](const Unit&) {
+        return std::optional<BugholeDraw>(BugholeDraw{shape, BugholePhase::Erupting});
+    });
+
+    std::map<TypeId, std::set<std::string>> where;  // Typ -> Level
+    std::set<BugholeShape> shapes;
+    int features = 0, twins = 0;
+    for (const mission::LevelEntry& level : mission::level_table()) {
+        const std::string lname(level.name);
+        Diagnostics diag;
+        auto mf = mission::load_mission_files(fs, level, catalog, &diag);
+        REQUIRE(mf);
+        if (mf->placement)
+            for (const mission::PlacementUnit& pu : mf->placement->units)
+                if (pu.type >= 0) where[static_cast<TypeId>(pu.type)].insert(lname);
+        if (!mf->bugholes.empty()) {
+            where[kBugholeType].insert(lname);
+            if (level.bughole_workers > 0) where[27].insert(lname);
+        }
+        for (const mission::MissionBughole& b : mf->bugholes) {
+            if (!b.file.replaces_bug_types) where[26].insert(lname);  // Vorgabe warrior 100 (0x34b(0xd, 100))
+            for (const mission::BugholeBugType& t : b.file.bug_types) where[bug_kind_type(t.kind)].insert(lname);
+            if (b.file.num_workers && *b.file.num_workers > 0) where[27].insert(lname);
+            for (const mission::BugholeDesignator& d : b.file.designators) {
+                if (d.key == mission::BugholeKey::Cage) shapes.insert(BugholeShape::Cage);
+                if (d.key == mission::BugholeKey::HopperCage) shapes.insert(BugholeShape::HopperCage);
+                if (d.key == mission::BugholeKey::TrainingCage) shapes.insert(BugholeShape::TrainingCage);
+                if (d.key == mission::BugholeKey::Queen) shapes.insert(BugholeShape::Queen);
+            }
+        }
+        auto map = world::load_map_file(fs, level.name, &diag);
+        REQUIRE(map);
+        for (const world::Instance& in : map->instances) {
+            std::string cls = in.model < map->models.size() ? map->models[in.model].class_name : std::string();
+            if (cls.empty()) cls = in.class_name;
+            for (const FeatureType& f : kFeatureTypes) {
+                if (cls != f.class_name) continue;
+                where[f.type].insert(lname);
+                ++features;
+                if (f.type == 0xc6 || f.type == 0xc7) ++twins;
+            }
+        }
+    }
+    shapes.insert(BugholeShape::Dynamic);
+    // Strike-Team: alle Typen, die ein Soldat haben kann (Anzüge, Terraner), und die Typen der beiden Züge.
+    for (TypeId t = 92; t <= 142; ++t) where[t].insert("strike-team");
+    for (TypeId t = 211; t <= 213; ++t) where[t].insert("strike-team");
+    for (int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
+        auto plt = game_data::load_platoon(fs, slot);
+        if (!plt) continue;
+        const PlatoonSoldiers soldiers = soldiers_from_platoon(*plt, catalog);
+        for (const auto& s : soldiers)
+            if (s) where[s->effective_type()].insert("zug");
+    }
+    // Skripte: Käfig C1M1A (c1m1a_create_bugcage_4e84e0).
+    std::vector<Unit> probes;
+    {
+        Unit cage;
+        cage.kind = UnitKind::Object;
+        cage.model = std::string(kBugCageModel.path);
+        probes.push_back(cage);
+    }
+
+    std::map<TypeId, NoModelReason> without;
+    int checked = 0;
+    auto check_unit = [&](const Unit& u, const std::string& what) {
+        const std::string path = drawer.model_path(u);
+        if (path.empty()) {
+            const std::optional<NoModelReason> r = drawer.no_model_reason(u);
+            if (!r) test::fail(__FILE__, __LINE__, what + ": kein Modell und kein Beleg");
+            else without[u.type] = *r;
+            return;
+        }
+        ++checked;
+        if (!fs.exists(model_file_path(path))) {
+            test::fail(__FILE__, __LINE__, what + ": Datei fehlt " + path);
+            return;
+        }
+        auto id = lib.load(path, drawer.model_scale(u));
+        if (!id) test::fail(__FILE__, __LINE__, what + ": " + path + " " + id.error());
+    };
+    for (const auto& [type, levels] : where) {
+        Unit u = structure_unit(type, {}, kind_of(type));
+        const std::string what = std::string(type_table()[static_cast<size_t>(type)].name) + " (" + *levels.begin() + ")";
+        if (type == kBugholeType) {
+            // Ohne Einhänger kein Modell (Beleg), mit Einhänger jede Form der Daten.
+            UnitDrawer plain(lib, type_table());
+            CHECK(plain.model_path(u).empty());
+            CHECK(plain.no_model_reason(u) == NoModelReason::BugholeState);
+            for (BugholeShape s : shapes) {
+                shape = s;
+                check_unit(u, what + " " + std::string(bughole_shape_name(s)));
+            }
+            continue;
+        }
+        check_unit(u, what);
+        if (const StructureModel* s = structure_model(type); s && !s->damaged.path.empty()) {
+            u.flags |= UnitDead;
+            u.anim = UnitAnim::Die;
+            check_unit(u, what + " zerstört");
+        }
+    }
+    for (const Unit& u : probes) check_unit(u, u.model);
+    CHECK(checked >= 60);
+    CHECK(features > 0);
+    // Erwartete Liste ohne eigenes Modell (Typen der Einsätze, Grund aus dem Klassencode, Belege in
+    // unit_anim_table.cpp). Typ 0x22 läuft über den Einhänger und steht hier nicht.
+    const std::map<TypeId, NoModelReason> expected = {
+        {TypeId{30}, NoModelReason::MapObject},  // Snow Mound
+        {TypeId{33}, NoModelReason::MapObject},  // Egg Fall
+        {TypeId{63}, NoModelReason::HiddenEffect},
+        {TypeId{65}, NoModelReason::HiddenPlaceholder},
+        {TypeId{71}, NoModelReason::MapObject},
+    };
+    for (const auto& [type, reason] : without) {
+        const auto it = expected.find(type);
+        if (it == expected.end() || it->second != reason)
+            test::fail(__FILE__, __LINE__, std::string("ohne Modell unerwartet: ") +
+                                               std::string(type_table()[static_cast<size_t>(type)].name) + " " +
+                                               std::string(no_model_reason_name(reason)));
+    }
+    for (const auto& [type, reason] : expected) {
+        if (!without.count(type))
+            test::fail(__FILE__, __LINE__,
+                       std::string("erwartet ohne Modell, kommt nicht vor oder hat eins: ") +
+                           std::string(type_table()[static_cast<size_t>(type)].name));
+    }
+    std::printf("unit_draw: %zu Typen, %d Modelle geprüft, %zu ohne eigenes Modell, %d Kartenobjekte mit Einheit "
+                "(Geschütze %d), %zu Formen der Wanzenlöcher\n",
+                where.size(), checked, without.size(), features, twins, shapes.size());
 }

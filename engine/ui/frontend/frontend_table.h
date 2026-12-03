@@ -101,6 +101,8 @@ enum FrameIndex : int {
     kFrameMissionBrief = 19,
     kFrameMissionDebrief = 20,
     kFrameUnitEquip = 22,
+    kFrameMissionResults = 29,  // Nachbesprechung: Werte je Soldat (0x51f080), bei (640 - w, 0)
+    kFrameUpgrades = 31,        // Nachbesprechung: Aufrüstungen (0x51e550 legt sie bei 640 - w an)
     kFrameTrainingSelect = 32,
     kFrameTrainingSelectIcons = 33,
 };
@@ -132,6 +134,8 @@ enum ButtonId : int {
     kOverviewBack = 0x1c,    // c6
     kBriefUp = 0x1d,
     kBriefDown = 0x1e,
+    kDebriefUp = 0x1f,       // Rollen der Nachbesprechung (MissionDebrief)
+    kDebriefDown = 0x20,
     kStToggleIconDisplay = 0x2f,  // Symbolart des Strike Teams im Kreis 0 bis 4 (entry_2b_message_520b60, +0x1814)
     kStrikeUp19 = 0x34,      // s19up bis s21up: 0x34 bis 0x36 (entries_apply_5215c0: Platz - 2)
     kStrikeDown19 = 0x37,    // s19down bis s21down: 0x37 bis 0x39 (Platz + 1)

@@ -26,6 +26,7 @@
 //   dieselben Ebenen in Weltkoordinaten in derselben Reihenfolge (world::Frustum::PlaneIndex).
 #pragma once
 
+#include "core/debug_commands.h"
 #include "core/math.h"
 #include "input/camera_control.h"
 #include "render/scene_state.h"
@@ -136,6 +137,30 @@ private:
     const Heightfield& ground_;
     GroundHeightFn ground_height_;
     MembersFn members_;  // Vorbereitung Welle 6 (w6-einsatzeinheiten)
+
+    // Zustand der Skriptfahrt (w7-hud-ton, world/camera_script.cpp; im Original der Block 0x5b859c bis 0x5b8604).
+    // Nur private Mitglieder mit Vorgabewerten, damit der Konstruktor in world/camera.cpp unverändert bleibt.
+    struct ScriptRide {
+        bool active = false;     // Bit 0 von 0x5b859c: Skript führt die Kamera (bis end_script)
+        bool moving = false;     // Bit 3: Fahrt läuft (Weg > 0 und Dauer > 0, camera_control_flag1_set_4f19e0)
+        bool done = false;       // Ende gemeldet, die Kamera hält die letzte Pose bis end_script
+        vec3 target_from, eye_from, target_to, eye_to;
+        vec4 rotation_from{0.0f, 0.0f, 0.0f, 1.0f};  // 0x5b85c0 (Quaternion x, y, z, w)
+        vec4 rotation_to{0.0f, 0.0f, 0.0f, 1.0f};    // 0x5b85dc
+        float target_distance_from = 0.0f, target_distance_to = 0.0f;
+        vec3 direction;          // 0x5b85ec: Augpunkt von -> nach, normiert
+        float length = 0.0f;     // 0x5b85f8
+        float seconds = 0.0f;    // 0x5b8600
+        float elapsed = 0.0f;    // 0x5b85fc
+        float progress = 0.0f;   // letzter Anteil 0..1
+        input::CameraPose pose;  // zuletzt geschriebene Pose
+        uint64_t rides = 0, ends = 0, aborts = 0, steps = 0;
+    };
+    ScriptRide script_{};
+    // Debug-Befehl "camera" (meldet sich beim ersten Aufruf einer Skriptfunktion an, wenn debug::active() gesetzt ist).
+    mutable debug::Registration script_debug_{};
+    mutable bool script_debug_tried_ = false;
+    void script_debug_register() const;
 };
 
 }  // namespace restta::world

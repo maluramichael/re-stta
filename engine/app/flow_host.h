@@ -70,8 +70,11 @@ public:
     FlowLinks& links() { return links_; }
     const FlowLinks& links() const { return links_; }
 
-    // Kampagnenzustand 0x5bb1a4 (global_5bb1a4_exchange 0x52b900: setzt und gibt den alten Wert). Setzer im
-    // Original offen; vorerst setzt ihn niemand, also false.
+    // Zustand 0x5bb1a4 der Wurzel (global_5bb1a4_exchange 0x52b900: setzt und gibt den alten Wert): 1 = der Zug ist
+    // ein Trainingszug. Setzer im Original (Befund w7-ablauf am Nachbau): Trainingsauswahl 0x31 (0x52abf0 Art 5 Fall 5,
+    // Knöpfe 0x93 bis 0x96) setzt 1, das Hauptmenü 0x23 (Create 0x529c00) setzt 0. In der Engine setzt ihn seit
+    // Welle 7 jede Wahl eines Einsatzes (connect_training_flag in app/front_end_host.h, Entscheidung 13.18); vorher
+    // setzte ihn niemand, darum zeigte die Nachbesprechung nach dem Training den Kampagnenzug (12/12).
     bool exchange_campaign_fresh_start(bool value);
 
     // ---------------------------------------------------------------- game::FlowHost

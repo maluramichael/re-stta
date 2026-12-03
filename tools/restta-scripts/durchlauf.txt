@@ -1,0 +1,50 @@
+# Abnahme Meilenstein 7, alle 25 Einsätze (Integration Welle 7, Entscheidung 13.19): begleitet einen Durchlauf
+# --sweep und liest nur (sweep, start, units, bugs, state); den Ablauf steuert der Schalter, nicht das Skript.
+# Aufruf im Spielordner:
+#   restta.exe --background --settings <Temp>/restta.ini --sweep --seed 1 \
+#              --script <Repo>/tools/restta-scripts/durchlauf.txt
+# Das Skript endet nach dem Bild von ENDGAME, der Durchlauf beendet die Engine. Ergebnis im Log: je Einsatz "Durchlauf: NAME fertig, 300 Ticks, ..." und am Ende "Durchlauf: 25 von 25 Einsätzen
+# gelaufen", Exit-Code 0. Bilder unter ~/.claude/screenshots/re-stta/3251/welle7-durchlauf-*.png.
+
+# Training C1M1C: Pflichtausrüstung (Fanggewehr) angelegt, Strike-Team nach der Tabelle abgesetzt.
+waitfor log "Durchlauf: Start 4/25 C1M1C" 3000
+waitfor log "Einsatz geladen: C1M1C" 900
+wait 150
+sweep
+start
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle7-durchlauf-c1m1c.png
+
+# C1M3: Bug-KI mit eigenen Aufträgen, Strike-Team aus inplay.plt.
+waitfor log "Durchlauf: Start 6/25 C1M3" 6000
+waitfor log "Einsatz geladen: C1M3" 900
+wait 200
+sweep
+start
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle7-durchlauf-c1m3.png
+
+# C2M1: erster Einsatz des zweiten Kapitels, ohne Skript (Startplatz Tabelle).
+waitfor log "Durchlauf: Start 11/25 C2M1" 9000
+waitfor log "Einsatz geladen: C2M1" 900
+wait 200
+sweep
+start
+shot ~/.claude/screenshots/re-stta/3251/welle7-durchlauf-c2m1.png
+
+# C3M4: Bugs greifen das Strike-Team an (Schaden und Tote aus den Ereignissen).
+waitfor log "Durchlauf: Start 21/25 C3M4" 12000
+waitfor log "Einsatz geladen: C3M4" 900
+wait 240
+sweep
+start
+units
+shot ~/.claude/screenshots/re-stta/3251/welle7-durchlauf-c3m4.png
+
+# ENDGAME: Wegnetz ohne Regionen, Strike-Team nur auf der Karte (13.21 b).
+waitfor log "Durchlauf: Start 25/25 ENDGAME" 6000
+waitfor log "Einsatz geladen: ENDGAME" 900
+wait 200
+sweep
+start
+shot ~/.claude/screenshots/re-stta/3251/welle7-durchlauf-endgame.png

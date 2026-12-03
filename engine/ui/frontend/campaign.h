@@ -8,11 +8,14 @@
 // (front_end.cpp). oberflaeche.md 3.1 nennt 0x27 "Einsatz laden"; belegt ist die Übersicht mit c4 (Speichern),
 // c5 (weiter zur Kampagne) und c6 (zurück).
 //
-// Seiten, die mehr brauchen (Strike Team, Platoon Setup, Ausrüstung, Debriefing, Optionen, Speichern), erscheinen hier
-// mit ihrem Rahmen und den Knöpfen, die zurückführen; ihr Inhalt folgt mit U8, U10, U11.
+// Seiten, die mehr brauchen (Platoon Setup, Ausrüstung, Optionen, Aufrüstungen der Nachbesprechung), erscheinen hier
+// mit ihrem Rahmen und den Knöpfen, die zurückführen; ihr Inhalt folgt mit U8, U10, U11. Seit Welle 7 (w7-kampagne):
+// Nachbesprechung mit Ergebnis und Fortschreiben des Zugs (game/campaign.h), Laden und Speichern 0x25.
 #pragma once
 
+#include "game/campaign.h"
 #include "game_data/mission_text.h"
+#include "mission/mission_result.h"
 #include "ui/editbox.h"
 #include "ui/frontend/frontend_screen.h"
 
@@ -22,6 +25,9 @@
 #include <vector>
 
 namespace restta::ui::frontend {
+
+// Name eines Ausgangs für Log und Debug-Befehle ("Sieg", "Niederlage" ...).
+const char* outcome_name(mission::MissionOutcome o);
 
 // ---------------------------------------------------------------- 0x24 neuer Zug (entry_24_message_5266f0)
 // Belegt (src/re/game/text_w24_11.cpp): Rahmen NewPlatoon (7) bei (320 - w/2, 240 - h/2). Zwei Eingabefelder
@@ -63,31 +69,64 @@ private:
 };
 
 // ---------------------------------------------------------------- 0x25 Laden und Speichern (entry_25_message_525b70)
-// Belegt: Rahmen LoadSaveCapaign (3); beim Anlegen werden LS_LOAD_OK, LS_LOAD_CANCEL, LS_SAVE_OK, LS_SAVE_CANCEL
-// versteckt (0x830) und je nach Art (a in Create: 0 Laden, 1 Speichern) zwei davon gezeigt (0x82f); Liste der
-// Spielstände über platoon_files_list_5264f0, Auswahl +0x20, Eingabefeld für den Namen. Die Ergebnisse wertet 0x22 so
-// aus, als hätte ein anderer Bildschirm geendet (front_end.cpp): LS_LOAD_OK, LS_SAVE_OK, LS_SAVE_CANCEL wie
-// "Hauptmenü mit 0" (Weiterspielen), LS_LOAD_CANCEL wie "Übersicht mit 0x1c" (zurück).
-// Vereinfacht (U10): Zeilen LS_0 bis LS_10 wählen den Spielstand sg0 bis sg10; LS_LOAD_OK ist nur mit lesbarem
-// Spielstand aktiv. ABWEICHUNG (vorläufig): Speichern fehlt; FrontEndHost::write_platoon gibt es seit Welle 6, die
-// Seite selbst (Liste, Eingabefeld, sg<n>.plt) ist noch nicht nachgebaut, LS_SAVE_OK bleibt aus.
+// Belegt (Maschinencode 0x525b70 bis 0x526380, Liste platoon_files_list_5264f0):
+//   Anlegen: Rahmen LoadSaveCapaign (3) bei (0, 0); LS_LOAD_OK, LS_LOAD_CANCEL, LS_SAVE_OK, LS_SAVE_CANCEL versteckt
+//     (0x830) und je nach Art (a in Create: 0 Laden, 1 Speichern, +0x24) zwei davon gezeigt (0x82f). Eingabefeld
+//     (child_node_add_47a1d0, Schrift 1, Grenze 0x40) an Bild 2 des Rahmens nach +0x1c, Farbe 0xffcfe1ff (0x8aa); beim
+//     Laden versteckt. Dann die Liste.
+//   Liste (0x5264f0): je Platz sg0 bis sg10 (Tabelle 0x58b66c) Datei lesen (file_exists, ini_uuid_check_4af3b0,
+//     fn_4af440); gültig: Text = Name +0x10, Tooltip = Locale 0x42e mit Leutnant, Zug und Leveltitel, Farbe
+//     0xffcfe1ff; ungültig beim Laden: Zeile aus (0x4056e0 mit 0) und leer; beim Speichern Locale 0x42c bzw. 0x42d,
+//     Farbe 0xffcf7d9b. Auswahl +0x20 = -1.
+//   Klick (Sprungtabelle 0x526380 mit Index 0x526390): LS_0 bis LS_10 wählen (+0x20, Eingabefeld = Text des Platzes,
+//     beim Speichern Fokus); LS_LOAD_OK liest sg<n>.plt (fn_4af440) und schreibt ihn als laufenden Zug (fn_4afa00 nach
+//     0x5bb1a8 = inplay.plt), Ausblende mit der Kennung; LS_SAVE_OK liest den laufenden Zug (0x5bb1a8), setzt den Namen
+//     (+0x10) aus dem Eingabefeld und schreibt ihn nach sg<n>.plt; LS_LOAD_CANCEL, LS_SAVE_CANCEL: Ausblende.
+//   Takt (Art 8): LS_LOAD_OK und LS_SAVE_OK aus, mit Auswahl und nicht leerem Eingabefeld an; Zeile der Auswahl in
+//     0xffcf7d9b mit dem Text des Eingabefelds.
+//   Tooltip (0x82e) über LS_n: Text 0x42e bzw. 0x42d des Platzes (call_47a170_47a510).
+// Die Ergebnisse wertet 0x22 so aus, als hätte ein anderer Bildschirm geendet (front_end.cpp): LS_LOAD_OK, LS_SAVE_OK,
+// LS_SAVE_CANCEL wie "Hauptmenü mit 0" (Weiterspielen), LS_LOAD_CANCEL wie "Übersicht mit 0x1c" (zurück).
+// Laden über die Dateischicht (erste Wurzel sind die eigenen Stände, Entscheidung 13.14), Schreiben über
+// FrontEndHost::write_platoon("sg<n>.plt" bzw. "inplay.plt").
+// Vereinfacht: Der laufende Zug für LS_SAVE_OK ist der im Speicher (gleich inplay.plt, Kopf von front_end.cpp); die
+// Markierung "gespeichert" (+0x28, Text 0x429 in Rot) ist nicht nachgebaut; die geschriebenen Dateien nennt der Befehl
+// campaign (Zeile gespeichert).
 class LoadSaveScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x25;
+    static constexpr int kNameBoxId = 0x25;      // eigene Kennung des Eingabefelds (das Original hält es nur in +0x1c)
+    static constexpr int kNameLimit = 0x40;      // Grenze des Eingabefelds (push 0x40 bei 0x525eac)
+    static constexpr Argb kTextColour = 0xffcfe1ff;
+    static constexpr Argb kEmptyColour = 0xffcf7d9b;
     LoadSaveScreen(FrontEndContext& ctx, bool save);
     void on_open() override;
+    void tick(const input::InputFrame& in, float tick_seconds) override;
     void draw(Canvas& canvas) const override;
 
     const FrameRefs& frame() const { return frame_; }
     int selection() const { return selection_; }
+    EditBox* name_box() const { return name_; }
+    // Text der Zeile slot wie +0x2c + slot * 0x40 (leer bei ungültigem Platz beim Laden).
+    const std::string& slot_text(int slot) const { return texts_[static_cast<size_t>(slot)]; }
+    const std::optional<game_data::PlatoonFile>& slot_platoon(int slot) const {
+        return slots_[static_cast<size_t>(slot)];
+    }
+    // Dateiname ohne Ordner wie FrontEndHost::write_platoon ihn erwartet ("sg3.plt").
+    static std::string slot_file_name(int slot);
 
 private:
     void on_click(int id) override;
+    void on_widget(const WidgetEvent& e) override;
+    void read_list();
 
     bool save_;
     FrameRefs frame_;
+    EditBox* name_ = nullptr;
     int selection_ = -1;  // +0x20
     std::array<std::optional<game_data::PlatoonFile>, game_data::kSaveSlotCount> slots_;
+    std::array<std::string, game_data::kSaveSlotCount> texts_;
+    std::array<std::string, game_data::kSaveSlotCount> infos_;
 };
 
 // ---------------------------------------------------------------- 0x27 Übersicht (entry_27_message_529420)
@@ -157,8 +196,27 @@ private:
 //   Zahl aller Zeilen (cmp/jle vor 0x51cef4). Test in tests/ui/test_frontend_flow.cpp.
 //   Offen: Xenograph (crossfade_texts_draw_51dc70, Bug-Liste über entry1c_next_state1_52b520), die Ansage des Levels
 //   (+0x1c, sound_play_dialogue_4f4c30 im ersten Takt; FrontEndHost hat dafür keinen Weg).
-// Seite 2, Nachbesprechung 0x2a: Rahmen MissionDebrief (20) rechts oben, Abschnitt DeBriefing in Bild 1 mit Schrift 1
-//   (vermutet; 0x51ef50 nimmt Rechtecke aus den Globals 0x58af28 und 0x58af34, nicht nachgebaut).
+// Seite 2, Nachbesprechung 0x2a (entry_2a_message_51e550, Zeichner unit_screen_draw_51ecc0; seit Welle 7):
+//   Anlegen: Ergebnisblock b (0x2a4 Byte ab 0x5b7bd8) nach +0x30; Rahmen MissionDebrief (20) ohne rect_update_all,
+//     also bei (0, 0) links (Korrektur zu Welle 6, dort rechts oben vermutet), Upgrades (31) bei (640 - w, 0)
+//     versteckt, Strike Team (17) versteckt, ExitDebrief versteckt; Lagen der Texte über die Tabelle 0x58af28
+//     (table_resolve_4037b0: Paare Rahmen und Bildkennung, Rahmen 20 Bild 1 und 2, Rahmen 29 MissionResults Bilder 1,
+//     20, 30 bis 41). Missionstext, Rollgrenze +0x1c wie die Besprechung (Schrift 0, ORIGINAL dort), Musik 6,
+//     debriefing_score_platoon_51f9b0 (game/campaign.h).
+//   Zeichnen: MissionDebrief, dann 0x51ef50: Leveltitel an Bild 400 (Schrift 1, 0xffcfe1ff), Ziele in Bild 1
+//     (0xffffae00), Nachbesprechungstext in Bild 2 ab Zeile +0x18 (DebriefUp 0x1f, DebriefDown 0x20). Zustand +0x2d8:
+//     außer 2 MissionResults (29) bei (640 - w, 0) mit Locale 0x421 (Schrift 2, 0xff3b3b3b) mittig über Bild 1000;
+//     in 1 der Soldat +0x2f4 (0x51f080): "Rang Name" (0x56c64c, Rang = Locale 0x1a7 + 1 + Rang) an Bild 1, die
+//     Beschriftungen 0x1e1 bis 0x1e5 an den Bildern 30, 32, 34, 36, 40 und die Werte "%d" rechtsbündig an 31
+//     (+0x10 Tötungen), 33 (+0x08 Wanzenlöcher), 35 (+0x0c Gefangene), 37 (Faktor), 41 (+0x14 Erfahrung, rot); ein
+//     Gefallener zeigt den alten Stand mit Faktor 0. In 2 Upgrades mit Locale 0x422 über Bild 1000 und ExitDebrief.
+//     Zuletzt Locale 0x424 gedreht an Bild 1000 von MissionDebrief (Schrift 2, wie 0x423 der Besprechung).
+//   Ende (Art 2): replace_field18_by_field304_51fce0, dann schreibt 0x22 nichts mehr; ExitDebrief (0x11) lädt den Zug
+//     neu und öffnet die Übersicht mit dem nächsten Level.
+//   ABWEICHUNG (vereinfacht): Die Zählung der Werte (Faktor über +0x2ec, Töne 0x3d bis 0x40, Auszeichnungen) und die
+//     Aufrüstungen auf der Seite Upgrades (0x51fdd0) sind nicht nachgebaut; je Soldat steht der Endwert
+//     kResultSeconds lang (Zeit +0x2f0 = 3.0 aus 0x51f7c5), danach Zustand 2. Ohne Ergebnis (FrontEndHost liefert
+//     nullptr, kein Sieg oder Training) bleibt die Seite wie in Welle 6: nur Text, ExitDebrief sofort, kein Schreiben.
 // Strike Team 0x2b (0x520b60, Zeichner 0x5213a0, Belegung entries_apply_5215c0), auf jeder Seite:
 //   Rahmen StrikeTeam (17) bei (640 - w, 480 - h). Knöpfe s1 bis s21 (Kennung 0x3a + i) gehören zu den Zugplätzen
 //   36 + i (Zug +0x164 + 4 * Platz); die Plätze 36 bis 41, 42 bis 47, 48 bis 53 sind die Reihen 1 bis 3, 54 bis 56 die
@@ -204,7 +262,8 @@ public:
     void on_open() override;
     void tick(const input::InputFrame& in, float tick_seconds) override;
     // Zeilen für den Befehl frontend (FrontEndContext::page_info): seite, rollen, kartenmodus, karte, marken,
-    // strike, symbolart und je belegtem Platz "platz N: Symbol, Rang R".
+    // strike, symbolart und je belegtem Platz "platz N: Symbol, Rang R"; seit Welle 7 auf Seite 1 grenze, texte und
+    // auf Seite 2 nachbesprechung, zustand, soldat und je Soldat eine Zeile.
     void debug_lines(debug::Output& out) const;
     void draw(Canvas& canvas) const override;
 
@@ -227,6 +286,21 @@ public:
     int strike_limit() const;
     int icon_mode() const { return icon_mode_; }
 
+    // ---------------------------------------------------------------- Nachbesprechung (seit Welle 7)
+    static constexpr float kResultSeconds = 3.0f;  // 0x40400000 nach +0x2f0 (0x51f7c5)
+    static constexpr Argb kObjectivesColour = 0xffffae00;
+    // Stand des Einsatzes für game/campaign aus dem Ergebnis der Engine (Platz = SoldierResult::platoon_slot; Plätze
+    // 0..20 werden wie 36..56 gelesen, siehe campaign.cpp). Felder, die MissionResult nicht trägt (Wanzenlöcher,
+    // Gefangene, Erfahrung, Wiederholungen), bleiben 0.
+    static game::CampaignResult campaign_result(const mission::MissionResult& r);
+    const std::optional<game::Debriefing>& debriefing() const { return debrief_; }
+    int debrief_state() const { return debrief_state_; }  // +0x2d8
+    int result_slot() const { return result_slot_; }      // +0x2f4: Platz 0..20 des gezeigten Soldaten, -1 keiner
+    int debrief_scroll() const { return debrief_scroll_; }
+    int debrief_scroll_max() const { return debrief_scroll_max_; }
+    const FrameRefs& results_frame() const { return results_frame_; }
+    const FrameRefs& upgrades_frame() const { return upgrades_frame_; }
+
     // ORIGINAL: Level, für die 0x528870 Briefing, Platoon Setup und Ausrüstung ausschaltet (c1m1c fehlt in der Liste).
     static bool restricted_level(std::string_view level);
     // Rollgrenze +0x20 aus Zeilen gesamt und Zeilen, die passen (fn_51cc70, ORIGINAL oben).
@@ -242,6 +316,11 @@ private:
     void draw_briefing(Canvas& canvas) const;
     void draw_map(Canvas& canvas) const;
     void draw_strike_team(Canvas& canvas) const;
+    void start_debriefing();
+    void finish_debriefing();
+    void next_result();
+    void draw_debriefing(Canvas& canvas) const;
+    void draw_results(Canvas& canvas) const;
     // Hilfsrahmen aus b2d (versteckt, nur für Texturen und Lagen ihrer Bilder).
     FrameRefs hidden_frame(std::string_view b2d, std::string_view frame, Widget* parent);
 
@@ -274,6 +353,17 @@ private:
     std::vector<Marker> markers_;
     int icon_mode_ = 0;  // Block +0x1814 des Front Ends
     std::array<StrikeSlot, kStrikeSlots> slots_{};
+    // Nachbesprechung
+    std::optional<game::Debriefing> debrief_;
+    bool debrief_tried_ = false;
+    bool debrief_finished_ = false;
+    FrameRefs results_frame_;
+    FrameRefs upgrades_frame_;
+    int debrief_state_ = 0;
+    int result_slot_ = -1;
+    float result_time_ = 0;
+    int debrief_scroll_ = 0;      // +0x18 auf Seite 2
+    int debrief_scroll_max_ = 0;  // +0x1c
 };
 
 // ---------------------------------------------------------------- 0x36 Optionen (entry_36_message_5270d0)

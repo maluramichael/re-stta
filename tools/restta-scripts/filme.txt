@@ -1,0 +1,41 @@
+# Abnahme Meilenstein 7, Videos (Integration Welle 7, docs/engine.md Abschnitt "Welle 7"): die drei Filme der
+# Videotabelle 0x58cf04 laufen beim Start im Front End (Modus 4, Bildschirm 0x32 je Film, Entscheidung 13.17) über den
+# eigenen Indeo-5-Dekoder (video/indeo5, video/movie_player). Je Film Debug "movie" und ein Bild während des Films.
+# Aufruf im Spielordner, ohne nomovies:
+#   restta.exe --background --settings <Temp>/restta.ini --script <Repo>/tools/restta-scripts/filme.txt
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle7-film-*.png. Exit-Code 0, wenn alle drei Filme liefen.
+
+# Film 1: Hasbro (640x480, 223 Bilder, 7,4 s). Bild nach etwa 3 s.
+waitfor log "Film gestartet: FMV/Hasbro" 900
+wait 90
+movie
+state
+shot ~/.claude/screenshots/re-stta/3251/welle7-film-hasbro.png
+waitfor log "Film zu Ende: FMV/Hasbro" 600
+
+# Film 2: Bluetongue (640x344, 379 Bilder, 12,6 s). Bild nach etwa 6 s.
+waitfor log "Film gestartet: FMV/Bluetongue" 600
+wait 180
+movie
+shot ~/.claude/screenshots/re-stta/3251/welle7-film-bluetongue.png
+waitfor log "Film zu Ende: FMV/Bluetongue" 900
+
+# Film 3: Starship Troopers (Vorspann mit Spielszenen, 1973 Bilder, 78,9 s). Zwei Bilder, dann Abbruch per Escape
+# (wie das Original nur über die Tastatur, Escape oder Leertaste).
+waitfor log "Film gestartet: FMV/Starship Troopers" 600
+wait 300
+movie
+shot ~/.claude/screenshots/re-stta/3251/welle7-film-intro-a.png
+wait 600
+movie
+shot ~/.claude/screenshots/re-stta/3251/welle7-film-intro-b.png
+key Escape
+waitfor log "Film abgebrochen: FMV/Starship Troopers" 300
+movie
+
+# Danach das Hauptmenü.
+waitfor ui Training 900
+waitfor state "bildschirmblende: aus" 300
+state
+shot ~/.claude/screenshots/re-stta/3251/welle7-film-hauptmenue.png
+quit 0

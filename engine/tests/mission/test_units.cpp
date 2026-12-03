@@ -28,6 +28,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <ctime>
 #include <map>
 #include <optional>
@@ -686,4 +687,97 @@ TEST("mission: alle 25 Einsätze legen ihre Einheiten an, Zahl je Typ (Daten)") 
     }
     CHECK_EQ(levels, 25);
     CHECK(total > 977);  // mehr als alle P-Zeilen der Installation (ki-missionen.md 2.3)
+}
+
+// ---- Seit w7-einsatzstart ------------------------------------------------------------------------------------
+
+TEST("mission: Bug-Daten der Platzierung an die angelegten Bugs (apply_placement_bug_data)") {
+    const units::AttrTable attr = small_attr();
+    MissionFiles files;
+    files.mission = "C9M9";
+    Placement pl;
+    PlacementUnit bug;
+    bug.type_name = "ST_UNIT_TYPE_BUG_WARRIOR";
+    bug.type = 15;
+    bug.owner_mask = 2;
+    bug.position = {10.0f, 20.0f, 0.0f};
+    PlacementUnit unknown = bug;  // Typ unbekannt: wird nicht angelegt, der Index zählt trotzdem
+    unknown.type = -1;
+    PlacementUnit trooper = bug;
+    trooper.type_name = "ST_UNIT_TYPE_TERRAN_MI_0";
+    trooper.type = 122;
+    trooper.owner_mask = 1;
+    PlacementUnit bug2 = bug;
+    bug2.position = {40.0f, 20.0f, 0.0f};
+    pl.units = {bug, unknown, trooper, bug2};
+    files.placement = pl;
+    BugData d0;
+    d0.state = 2;
+    d0.groups = {7};
+    BugData d3;
+    d3.level_54 = 4;
+    files.unit_bug_data = {d0, std::nullopt, std::nullopt, d3};
+    SpawnContext ctx{catalog(), attr};
+    ctx.files = &files;
+    Diagnostics diag;
+    ctx.diag = &diag;
+    units::UnitList list;
+    SpawnReport report;
+    CHECK_EQ(spawn_placement(list, ctx, &report), 3);
+    // Index der Platzierung zu Einheit: 0, 2, 3 (Index 1 übergangen).
+    REQUIRE(report.placement_units.size() == 3u);
+    CHECK_EQ(report.placement_units[0].first, 0u);
+    CHECK_EQ(report.placement_units[1].first, 2u);
+    CHECK_EQ(report.placement_units[2].first, 3u);
+    std::vector<std::pair<units::UnitId, BugData>> got;
+    const int n = apply_placement_bug_data(list, files, report, [&](units::Unit& u, const BugData& d) {
+        got.emplace_back(u.id, d);
+    });
+    CHECK_EQ(n, 2);
+    REQUIRE(got.size() == 2u);
+    CHECK_EQ(got[0].first, report.placement_units[0].second);
+    CHECK_EQ(*got[0].second.state, 2);
+    CHECK_EQ(got[0].second.groups.at(0), 7);
+    CHECK_EQ(got[1].first, report.placement_units[2].second);
+    CHECK_EQ(*got[1].second.level_54, 4);
+    CHECK_NEAR(list.find(got[1].first)->position.x, 40.0, 1e-6);
+    // Ohne Rückruf nichts.
+    CHECK_EQ(apply_placement_bug_data(list, files, report, {}), 0);
+}
+
+TEST("mission: Bug-Daten der Platzierung in C2M2 (Daten)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto attr = units::load_db_attr(fs);
+    REQUIRE(attr.ok());
+    const LevelEntry* level = level_by_name(level_table(), "C2M2");
+    REQUIRE(level);
+    Mission m = load_mission(fs, *level, nullptr);
+    REQUIRE(m.files.has_value());
+    REQUIRE(m.files->placement.has_value());
+    // Erwartung: Einheiten der Platzierung mit Bugdaten (Gehirn brain.txt, Rhinos rhino_*.txt).
+    int expected = 0;
+    for (const auto& d : m.files->unit_bug_data) expected += d ? 1 : 0;
+    CHECK(expected >= 10);  // c2m2/placement.txt: 14 F-Zeilen hinter BUG_-Zeilen (Zählung 3.12.)
+    SpawnContext ctx{catalog(), *attr};
+    ctx.files = &*m.files;
+    ctx.log = [](std::string_view) {};
+    units::UnitList list;
+    SpawnReport report;
+    spawn_placement(list, ctx, &report);
+    int brains = 0;
+    const int n = apply_placement_bug_data(list, *m.files, report, [&](units::Unit& u, const BugData& d) {
+        // Jede versorgte Einheit ist ein Bug; Daten wie die der gleichen Platzierungszeile.
+        CHECK(u.kind == units::UnitKind::Bug);
+        CHECK(bug_type_reads_bug_data(u.type));
+        if (d.brain_bughole_group) ++brains;
+    });
+    CHECK_EQ(n, expected);
+    for (const auto& [index, id] : report.placement_units) {
+        const units::Unit* u = list.find(id);
+        REQUIRE(u);
+        CHECK_EQ(int(u->type), m.files->placement->units[index].type);
+    }
+    std::printf("             C2M2: %d Bugs mit Daten, davon %d mit brain_bughole_group\n", n, brains);
 }

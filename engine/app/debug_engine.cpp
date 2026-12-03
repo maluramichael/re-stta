@@ -15,6 +15,8 @@
 //   state                         Bildschirme, Tasks, Einsatz, Kamera, Bild- und Tickzahl
 //   stats                         Zählungen des letzten Bildes
 //   waitfor text|ui|log|state "X" [TIMEOUT]   warten, bis die Bedingung gilt (Vorgabe 900 Bilder)
+//   sweep                         Stand des Durchlaufs (--sweep, app/sweep.h; seit Welle 7)
+//   result                        Ergebnis des zuletzt beendeten Einsatzes (app/mission_host.h; seit Welle 7)
 //
 // Seit Welle 6 (w6-zusammenbau): click, drag und waitfor ui lösen zuerst Klickziele "art:name" auf
 // (debug::Registry::add_target, resolve_target_point in app/debug_console.h), dann wie bisher. Die Engine meldet das
@@ -259,7 +261,8 @@ std::string Engine::debug_state_text() const {
         out += "dialog: " + (rt.status.dialogue.empty() ? std::string("-") : rt.status.dialogue) + "\n";
         static const char* const kOutcome[] = {"läuft", "gewonnen", "verloren", "abgebrochen", "neustart",
                                                "leutnant tot"};
-        const size_t oi = static_cast<size_t>(rt.status.outcome);
+        // Seit Welle 7: Ausgang der Szene (ein verlangtes Ende wie bei --sweep vor dem Stand der Steuerung).
+        const size_t oi = static_cast<size_t>(rt.outcome());
         out += std::string("ausgang: ") + (oi < 6 ? kOutcome[oi] : "?") +
                (rt.status.outcome_reason.empty() ? std::string() : " (" + rt.status.outcome_reason + ")") + "\n";
         std::snprintf(buf, sizeof buf, "saat: %u\n", rt.seed());
@@ -607,6 +610,10 @@ void Engine::register_debug_commands() {
               }
               return debug::Outcome::pending(std::move(cond), timeout, "waitfor " + kind + " " + quote(what));
           });
+
+    // Seit Welle 7 (w7-ablauf, nur lesen): Stand des Durchlaufs (--sweep) und Ergebnis des letzten Einsatzes.
+    register_sweep_debug(r, [this] { return sweep_.get(); });
+    mission_host_.register_debug(r);
 }
 
 }  // namespace restta::app

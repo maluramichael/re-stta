@@ -881,3 +881,153 @@ TEST("app: Laufzeitzustand des Einsatzes: Saat, Ereignisse je Tick, Phasen, Befe
     rt.status.outcome = mission::MissionOutcome::Won;
     CHECK(rt.outcome() == mission::MissionOutcome::Won);
 }
+
+namespace {
+
+// Strike-Team mit zwei Soldaten (Leutnant lebt, der zweite ist tot) und ein Bug, den der Leutnant getötet hat.
+void fill_result_units(app::MissionRuntime& rt) {
+    namespace u = game::units;
+    u::Unit lt;
+    lt.platoon_slot = 0;
+    lt.type = 3;
+    lt.flags = u::UnitStrikeTeam | u::UnitLeader;
+    lt.health = 0.75f;
+    lt.weapons[0].shots = 12;
+    const u::UnitId leader = rt.units.add(lt);
+    u::Unit second;
+    second.platoon_slot = 1;
+    second.type = 4;
+    second.flags = u::UnitStrikeTeam | u::UnitDead;
+    second.health = 0.0f;
+    rt.units.add(second);
+    u::Unit bug;
+    bug.kind = u::UnitKind::Bug;
+    bug.side = u::Side::Computer;
+    bug.flags = u::UnitDead;
+    bug.killer = leader;
+    rt.units.add(bug);
+    u::Unit reid;  // Mensch ohne Platz im Zug: nicht im Strike-Team
+    reid.label = "Reid";
+    rt.units.add(reid);
+}
+
+}  // namespace
+
+TEST("app: Ergebnis des Einsatzes nach Won und Lost an FrontEndHost::last_mission_result (w7-ablauf)") {
+    Rig r;
+    std::vector<std::string> lines;
+    r.host.links().log = [&](std::string_view l) { lines.emplace_back(l); };
+    // Wie app::Engine (link_services): das Front End liest das Ergebnis des MissionHost.
+    r.front.links().last_mission_result = [&] { return r.host.last_result(); };
+    CHECK(r.front.last_mission_result() == nullptr);  // noch kein Einsatz beendet
+
+    app::MissionRuntime rt("C1M2", 1);
+    fill_result_units(rt);
+    rt.status.outcome = mission::MissionOutcome::Won;
+    rt.status.seconds = 186.24;
+    r.host.store_result(rt.result(false));
+    const mission::MissionResult* res = r.front.last_mission_result();
+    REQUIRE(res != nullptr);
+    CHECK_EQ(res->level, std::string("C1M2"));
+    CHECK(res->outcome == mission::MissionOutcome::Won);
+    CHECK(!res->training);
+    CHECK_EQ(res->soldiers.size(), size_t{2});
+    CHECK_EQ(res->soldiers_killed, 1);
+    CHECK_EQ(res->enemies_killed, 1);
+    REQUIRE(res->soldiers.size() == 2);
+    CHECK(res->soldiers[0].leader);
+    CHECK_EQ(res->soldiers[0].kills, 1);  // Bug mit killer = Leutnant
+    CHECK_EQ(res->soldiers[0].shots, uint32_t{12});
+    CHECK(!res->soldiers[1].alive);
+    REQUIRE(!lines.empty());
+    CHECK_EQ(lines.back(), std::string("Ergebnis des Einsatzes: C1M2 gewonnen, 2 Soldaten (1 tot), 1 Feinde tot, 186.2 s"));
+
+    // Niederlage im Training: ersetzt das vorige Ergebnis.
+    app::MissionRuntime lost("C1M1A", 2);
+    fill_result_units(lost);
+    lost.status.outcome = mission::MissionOutcome::Lost;
+    lost.status.outcome_reason = "Ziel verfehlt";
+    lost.status.seconds = 12.0;
+    r.host.store_result(lost.result(true));
+    res = r.front.last_mission_result();
+    REQUIRE(res != nullptr);
+    CHECK_EQ(res->level, std::string("C1M1A"));
+    CHECK(res->outcome == mission::MissionOutcome::Lost);
+    CHECK(res->training);
+    CHECK_EQ(res->outcome_reason, std::string("Ziel verfehlt"));
+    CHECK_EQ(lines.back(),
+             std::string("Ergebnis des Einsatzes: C1M1A verloren, 2 Soldaten (1 tot), 1 Feinde tot, 12.0 s"));
+
+    // Debug-Befehl result (nur lesen): Zeilen "schlüssel: wert", je Soldat eine Zeile.
+    debug::Registry reg;
+    const debug::Registry::Handle h = r.host.register_debug(reg);
+    CHECK(h != 0);
+    const debug::Handler* cmd = reg.find("result");
+    REQUIRE(cmd != nullptr);
+    debug::Output out;
+    debug::Args args;
+    CHECK((*cmd)(args, out).kind() == debug::Outcome::Kind::Done);
+    const std::vector<std::string> want = {
+        "level: C1M1A", "ausgang: verloren", "grund: Ziel verfehlt", "training: ja", "sekunden: 12.0",
+        "soldaten: 2", "tote: 1", "feinde_tot: 1",
+        "soldat: platz 0 einheit 1 typ 3 lebt ja leutnant ja gesundheit 0.75/1.00 abschüsse 1 schüsse 12",
+        "soldat: platz 1 einheit 2 typ 4 lebt nein leutnant nein gesundheit 0.00/1.00 abschüsse 0 schüsse 0"};
+    CHECK(out.lines() == want);
+    for (const std::string& l : out.lines()) std::printf("    result| %s\n", l.c_str());
+
+    // Ohne Ergebnis.
+    EngineFrontEndHost front2(r.fs, r.locale);
+    EngineMissionHost bare(front2);
+    debug::Registry reg2;
+    bare.register_debug(reg2);
+    debug::Output out2;
+    (*reg2.find("result"))(args, out2);
+    REQUIRE(out2.lines().size() == 1);
+    CHECK(out2.lines()[0].rfind("ergebnis: keins", 0) == 0);
+}
+
+TEST("app: Training setzt 0x5bb1a4 der Wurzel, Kampagne nicht (connect_training_flag, 13.18)") {
+    const files::FileSystem fs(test::temp_dir("app_training_flag"));
+    const game_data::LocaleTable locale;
+    EngineFrontEndHost front(fs, locale);
+    app::EngineFlowHost flow;
+    // Ohne Verbindung (wie vor Welle 7): die Wahl lässt 0x5bb1a4 stehen, die Nachbesprechung zeigte den Kampagnenzug.
+    front.mission_selected("C1M1A", true);
+    CHECK(!flow.campaign_fresh_start());
+
+    app::connect_training_flag(front, flow);
+    front.mission_selected("C1M1A", true);  // Trainingsauswahl 0x52abf0 Fall 5: 1
+    CHECK(flow.campaign_fresh_start());
+    front.mission_selected("C1M2", false);  // Kampagne (Hauptmenü 0x529c00 setzte 0): 0
+    CHECK(!flow.campaign_fresh_start());
+    // --mission und --sweep wählen über preselect_mission ebenso.
+    front.preselect_mission("C1M1B", true);
+    CHECK(flow.campaign_fresh_start());
+    front.preselect_mission("C1M3", false, "Durchlauf");
+    CHECK(!flow.campaign_fresh_start());
+    REQUIRE(front.selection().has_value());
+    CHECK_EQ(front.selection()->level, std::string("C1M3"));
+}
+
+TEST("app: Ende über request_end vor dem Stand der Steuerung (w7-ablauf)") {
+    app::MissionRuntime rt("C1M3", 1);
+    CHECK(rt.outcome() == mission::MissionOutcome::Running);
+    CHECK(!rt.end_requested());
+    rt.request_end(mission::MissionOutcome::Running);  // ohne Wirkung
+    CHECK(!rt.end_requested());
+    rt.request_end(mission::MissionOutcome::Restart);
+    CHECK(rt.end_requested());
+    CHECK(rt.outcome() == mission::MissionOutcome::Restart);
+    CHECK(rt.status.outcome == mission::MissionOutcome::Running);  // der Stand der Steuerung bleibt
+    // Phase D kopiert den Stand der Steuerung je Tick: das verlangte Ende gilt weiter.
+    rt.status.outcome = mission::MissionOutcome::Won;
+    CHECK(rt.outcome() == mission::MissionOutcome::Restart);
+    rt.request_end(mission::MissionOutcome::Aborted);  // nur das erste Verlangen zählt
+    CHECK(rt.outcome() == mission::MissionOutcome::Restart);
+    // Das Ergebnis trägt den Ausgang der Szene, nicht den der Steuerung.
+    fill_result_units(rt);
+    const mission::MissionResult res = rt.result(false);
+    CHECK(res.outcome == mission::MissionOutcome::Restart);
+    CHECK_EQ(res.level, std::string("C1M3"));
+    CHECK_EQ(app::mission_result_line(res).rfind("Ergebnis des Einsatzes: C1M3 Neustart, 2 Soldaten", 0), size_t{0});
+}

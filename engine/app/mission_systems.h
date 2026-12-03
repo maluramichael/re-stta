@@ -47,6 +47,7 @@
 #include "mission/controller.h"
 #include "mission/mission_files.h"
 #include "mission/move.h"
+#include "mission/start_positions.h"
 #include "mission/units.h"
 #include "nav/nav_mesh.h"
 #include "ui/ingame/gestures.h"
@@ -103,6 +104,12 @@ private:
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
     void register_nodes_command();
+    // Seit der Integration von Welle 7: Absetzen nach der Startplatz-Tabelle (13.20), Pflichtausrüstung, Einhänger
+    // für Kamera, HUD, Ton und Zeichner.
+    void land_from_table(const char* why);
+    void after_landing(const mission::StartLanding& landing, const char* source);
+    void equip_mandatory();
+    void connect_presentation();
 
     EngineMissionScene& scene_;
     MissionSystemsServices services_;
@@ -119,6 +126,9 @@ private:
     game::units::PlatoonSoldiers soldiers_{};
     std::optional<mission::SpawnContext> spawn_ctx_;
     mission::SpawnReport report_;
+    // Debug "start" (w7-einsatzstart): nach dem Wegnetz deklariert, damit es vor ihm abgebaut wird.
+    std::unique_ptr<mission::StartDebug> start_dbg_;
+    MsvcRand audio_rng_{1};
 
     // Systeme (Abbau in umgekehrter Reihenfolge: Gesten vor HUD, Wanzenlöcher vor Bug-KI, Waffen vor Geschossen,
     // Zeichner vor der Modellbibliothek).
@@ -138,6 +148,8 @@ private:
 
     render::Light light_;
     uint64_t bridge_cursor_ = 0;
+    bool landed_ = false;            // Strike-Team abgesetzt (Skript launch_v oder Tabelle)
+    bool landing_fallback_ = false;  // Skript soll im ersten Tick landen; sonst danach nach der Tabelle
     uint32_t sound_group_ = 0;
     debug::Registration reg_nodes_;
 };

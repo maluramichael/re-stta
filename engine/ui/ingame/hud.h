@@ -33,6 +33,13 @@
 //   Sprechkopf: eigenes Objekt (fn_530700 0x530700 lädt Common/TalkingHead.b2d, Rahmen TalkingHeadPanel 264x78; Zeichner
 //     widget_draw_530ae0 rechtsbündig, Gesicht in Box 1 und Text in Box 2 eingeblendet über 0.25 s). Der Rahmen
 //     "talkhead" in hud.b2d steht in keiner Tabelle der Exe und hat in seinem Texturausschnitt Alpha 0 (nicht benutzt).
+//     Seit w7-hud-ton (fn_530700 Nachricht 0x1716, widget_draw_530ae0): Gesicht = Box mit Kennung Kopf aus dem Rahmen
+//     TalkingHeadIcons von common/common.b2d an Box 1 (Deckkraft als Alpha), Beschriftung = Locale-Zeile +0x08 des
+//     STTH_DEF rechtsbündig an der rechten Kante von Box 2 in Schrift 1 mit Schatten, Farbe 0xcfe1ff (C1M1A: line908,
+//     der Name des Sprechers; einen Untertitel des gesprochenen Texts zeichnet das Original nicht).
+//   Leiste (seit w7-hud-ton): je Platz Rangsymbol RankIcons[Rang] rechts oben (slot_icons_submit_4abdb0) und das
+//     Gesicht laut Auftrag (Befund: das Referenzbild zeigt im Platz eher ein Typsymbol aus UnitTypeIcons, offen); in
+//     UnitInfo das große Gesicht der aktuellen Einheit (fn_4a90f0).
 //
 // Zeit (architektur.md 3): Das HUD ändert sich nur in ganzen Ticks; draw ist konstant und darf je Bild beliebig oft laufen.
 //
@@ -158,10 +165,12 @@ public:
     // Rahmen und Knöpfe aus doc (hud.b2d) für eine logische Fläche width x height, dazu der Sprechkopf aus talking_head
     // (Common/TalkingHead.b2d, nullptr: ohne). false, wenn ein Rahmen der Liste fehlt, den das HUD braucht (StrikeTeam,
     // Command, UnitInfo, formation_panel); der Rest bleibt dann leer.
+    // common (common/common.b2d, Ergänzung w7-hud-ton): Rahmen TalkingHeadIcons und RankIcons; nullptr: ohne Gesicht im
+    // Sprechkopf und ohne Rangsymbole.
     bool build(const assets::B2dDocument& doc, const TextureLookup& textures, int width, int height,
-               const assets::B2dDocument* talking_head = nullptr);
-    // hud/hud.b2d (Pflicht) und Common/TalkingHead.b2d (fehlt sie: Warnung, ohne Sprechkopf) über die Dateischicht
-    // laden und bauen. Fehler: hud.b2d fehlt oder build scheitert.
+               const assets::B2dDocument* talking_head = nullptr, const assets::B2dDocument* common = nullptr);
+    // hud/hud.b2d (Pflicht), Common/TalkingHead.b2d und common/common.b2d (fehlen sie: Warnung, ohne Sprechkopf bzw.
+    // ohne Symbole) über die Dateischicht laden und bauen. Fehler: hud.b2d fehlt oder build scheitert.
     Status load(const files::FileSystem& fs, const TextureLookup& textures, int width, int height);
     // Neue Fläche (rects_update_screen_4ad1f0): Rahmen neu setzen.
     void layout(int width, int height);
@@ -172,6 +181,32 @@ public:
     void set_locale(LocaleText text) { locale_ = std::move(text); }
     // Gieren der Kamera für den Kompass (Bogenmaß); von der Integration je Tick gesetzt.
     void set_compass(float yaw) { compass_yaw_ = yaw; }
+
+    // ---------------------------------------------------------------- Ergänzung w7-hud-ton
+    // Sprechkopf, wie ihn der Ton gerade zeigt (audio::Voice: Zeile und Deckkraft, fn_530700 +0x30, +0x44, +0x38).
+    // head = Bild in TalkingHeadIcons, caption_line = Locale-Zeile unter dem Kopf, alpha 0..1. Leer: kein Sprechkopf.
+    // Ohne Quelle nimmt update() MissionStatus::dialogue_def und blendet selbst in 0,25 s ein und aus (13.11).
+    struct TalkingHeadView {
+        int head = -1;
+        int caption_line = -1;
+        float alpha = 0.0f;
+    };
+    using TalkingHeadSource = std::function<std::optional<TalkingHeadView>()>;
+    void set_talking_head_source(TalkingHeadSource source) { talking_head_source_ = std::move(source); }
+    // Gesicht (Index in game::units::face_table(), Soldat +0x84) und Rang (0..8, Soldat +0x54) einer Einheit des
+    // Strike-Teams; -1 ohne. Die Engine liefert sie aus dem Zug (Unit kennt beides nicht).
+    struct SlotPortrait {
+        int face = -1;
+        int rank = -1;
+    };
+    using SlotPortraitSource = std::function<SlotPortrait(const game::units::Unit& unit)>;
+    void set_slot_portraits(SlotPortraitSource source) { slot_portraits_ = std::move(source); }
+    // Kinobalken während einer Skriptfahrt der Kamera (camera_control_flag1_set_4f19e0 send_1213_to_5b7ffc_52cf50(1,
+    // 0.5), camera_control_end_4f1bc0 (0, 0.5); draw_bars_52cec0 zeichnet oben und unten Balken der Höhe
+    // Zustand · 64). Je update() läuft der Zustand in 0,5 s auf das Ziel.
+    void set_letterbox(bool on) { letterbox_target_ = on ? 1.0f : 0.0f; }
+    float letterbox() const { return letterbox_; }
+    const TalkingHeadView& talking_head() const { return talking_head_; }
 
     // ---------------------------------------------------------------- je Tick
     // Phase Input: Zeigerereignisse an die Knöpfe (UiRoot::update); gedrückte Knöpfe wirken sofort (0x81f).
@@ -245,6 +280,27 @@ private:
     std::array<float, kHudFrameCount> frame_w_{}, frame_h_{};
     std::vector<FrameBox> talking_head_boxes_;  // TalkingHeadPanel (Listenreihenfolge)
     float talking_head_w_ = 0;
+    // Ergänzung w7-hud-ton: Symbole aus common/common.b2d, Gesichter, Sprechkopf, Kinobalken.
+    std::vector<FrameBox> talking_head_icons_;  // TalkingHeadIcons, Box-Kennung = Kopf
+    std::vector<FrameBox> rank_icons_;          // RankIcons, Box-Kennung = Rang
+    TextureLookup textures_;
+    TalkingHeadSource talking_head_source_;
+    SlotPortraitSource slot_portraits_;
+    TalkingHeadView talking_head_;              // Stand nach dem letzten update
+    std::string talking_head_text_;             // Locale-Text von caption_line
+    int talking_head_number_ = -1;              // Dialog-Nummer (MissionStatus::dialogue_number)
+    uint64_t talking_head_ticks_ = 0;           // Ticks seit Beginn des laufenden Dialogs
+    std::array<SlotPortrait, kSlotCount> slot_portrait_{};
+    std::array<TextureId, kSlotCount> slot_face_tex_{};
+    SlotPortrait current_portrait_;
+    TextureId current_face_tex_ = kNoTexture;
+    float letterbox_ = 0.0f, letterbox_target_ = 0.0f;
+    const FrameBox* head_icon(int head) const;
+    const FrameBox* rank_icon(int rank) const;
+    TextureId face_texture(int face, bool lit);
+    void update_talking_head(const mission::MissionStatus& status);
+    void draw_portraits(Canvas& canvas) const;
+    void draw_talking_head(Canvas& canvas, const TextRenderer& text) const;
     std::array<Button*, kHudButtonCount> buttons_{};
 
     // Stand

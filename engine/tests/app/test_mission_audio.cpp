@@ -12,10 +12,15 @@
 #include "core/debug_commands.h"
 #include "core/files.h"
 #include "game/events.h"
+#include "core/random.h"
+#include "game/units/preset_table.h"
+#include "game/units/type_catalog.h"
 #include "game/units/unit.h"
 #include "mission/script.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <map>
 #include <optional>
 #include <string>
@@ -377,4 +382,300 @@ TEST("app: MissionAudio Dialoge von C1M1A (Daten)") {
     }
     audio.end();
     snd.shutdown();
+}
+
+// ------------------------------------------------------------------------------------------------ w7-hud-ton: Regeln
+
+namespace {
+
+// Typ mit der Klasse cls aus dem Typkatalog (erster Treffer), -1 ohne.
+int type_of_class(int32_t cls) {
+    const auto t = game::units::type_table();
+    for (size_t i = 0; i < t.size(); ++i)
+        if (t[i].class_id == cls) return static_cast<int>(i);
+    return -1;
+}
+
+struct RuleRig {
+    files::FileSystem fs;
+    audio::SoundSystem snd;
+    game::EventQueue q;
+    game::units::UnitList units;
+    std::unique_ptr<app::MissionAudio> audio;
+    uint64_t tick = 0;
+    explicit RuleRig(const char* name) : fs(test::temp_dir(name)) {
+        write_sounddef(fs, {});
+        for (int id = 0; id < audio::kEffectCount; ++id) {
+            const audio::EffectDef* d = audio::effect_def(id);
+            const bool wanted = (id >= 551 && id <= 563) || (id >= 578 && id <= 580) || (id >= 595 && id <= 612) ||
+                                (id >= 622 && id <= 680) || (id >= 718 && id <= 760);
+            if (wanted && !fs.read_all(d->path)) REQUIRE(fs.write_all(d->path, pcm_wav(4410, 44100)));
+        }
+        for (int e : {0xe, 0xf, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39}) {
+            const std::string_view p = audio::voice_path(0, e);
+            if (!p.empty() && !fs.read_all(p)) REQUIRE(fs.write_all(p, pcm_wav(4410, 44100)));
+        }
+        REQUIRE(snd.init(fs, audio::SoundConfig{}, 44100, 2).ok());  // Mischer ohne Gerät: Stimmen laufen bis stop
+        audio = std::make_unique<app::MissionAudio>(snd, q, fs);
+        audio->set_units(&units);
+        audio->begin();
+    }
+    ~RuleRig() { snd.shutdown(); }
+    game::units::UnitId add(int type, game::units::UnitKind kind, vec3 pos, int slot = -1) {
+        game::units::Unit u;
+        u.type = static_cast<game::units::TypeId>(type);
+        u.kind = kind;
+        u.position = pos;
+        u.platoon_slot = slot;
+        u.max_health = 10.0f;
+        u.health = 10.0f;
+        return units.add(u);
+    }
+    template <typename Fn>
+    void step(Fn&& fn) {
+        ++tick;
+        run_tick(q, *audio, tick, fn);
+    }
+    void fire(game::units::UnitId shooter, int weapon_type, vec3 muzzle) {
+        game::GameEvent f;
+        f.kind = game::EventKind::WeaponFired;
+        f.unit = shooter;
+        f.a = 0;
+        f.b = weapon_type;
+        f.pos = muzzle;
+        q.push(f);
+    }
+    void damage(game::units::UnitId target, game::units::UnitId shooter, vec3 at) {
+        game::GameEvent d;
+        d.kind = game::EventKind::UnitDamaged;
+        d.unit = target;
+        d.other = shooter;
+        d.value = 1.0f;
+        d.pos = at;
+        q.push(d);
+    }
+    void kill(game::units::UnitId victim) {
+        game::GameEvent k;
+        k.kind = game::EventKind::UnitKilled;
+        k.unit = victim;
+        k.a = units.find(victim)->type;
+        k.pos = units.find(victim)->position;
+        q.push(k);
+    }
+};
+
+}  // namespace
+
+TEST("app: MissionAudio Regeln Smart Rifle: Treffer je Zieltyp, Kanal belegt, Fehlschuss") {
+    RuleRig r("app_maudio_rifle");
+    using Cue = app::MissionAudio::Cue;
+    const int rifle = type_of_class(app::kSmartRifleClass);
+    REQUIRE(rifle >= 0);
+    const auto shooter = r.add(1, game::units::UnitKind::Soldier, {0, 0, 0}, 0);
+    const auto warrior = r.add(26, game::units::UnitKind::Bug, {10, 0, 0});
+    const auto plasma = r.add(21, game::units::UnitKind::Bug, {0, 10, 0});
+    const auto rhino = r.add(22, game::units::UnitKind::Bug, {0, -10, 0});
+    // Treffer auf einen Warrior: Moritaloop 718 (ohne Zufall die erste Variante) an der Mündung.
+    r.step([&] {
+        r.fire(shooter, rifle, {0.5f, 0, 1});
+        r.damage(warrior, shooter, {10, 0, 1});
+    });
+    CHECK_EQ(r.audio->cue(Cue::Shot).played, 1u);
+    CHECK_EQ(r.audio->last_cue_sound(), 718);
+    CHECK_EQ(r.audio->effects_last_tick(), 1);
+    // Zweiter Treffer, solange der Ton der Waffe läuft (Mischer ohne Gerät): belegt (+0x168 != -1).
+    r.step([&] {
+        r.fire(shooter, rifle, {0.5f, 0, 1});
+        r.damage(warrior, shooter, {10, 0, 1});
+    });
+    CHECK_EQ(r.audio->cue(Cue::Shot).played, 1u);
+    CHECK_EQ(r.audio->cue(Cue::Shot).busy, 1u);
+    r.snd.stop_all();
+    // Plasma-Bug: plashit 578; Rhino: ricochet 757 am Treffpunkt.
+    r.step([&] {
+        r.fire(shooter, rifle, {0.5f, 0, 1});
+        r.damage(plasma, shooter, {0, 10, 1});
+    });
+    CHECK_EQ(r.audio->last_cue_sound(), 578);
+    r.snd.stop_all();
+    r.step([&] {
+        r.fire(shooter, rifle, {0.5f, 0, 1});
+        r.damage(rhino, shooter, {0, -10, 1});
+    });
+    CHECK_EQ(r.audio->last_cue_sound(), 757);
+    CHECK_EQ(r.audio->cue(Cue::Shot).played, 3u);
+    // Fehlschuss (kein UnitDamaged): Querschläger, auch wenn der Kanal der Waffe belegt ist.
+    r.units.find(shooter)->target = warrior;
+    r.step([&] { r.fire(shooter, rifle, {0.5f, 0, 1}); });
+    CHECK_EQ(r.audio->cue(Cue::Miss).played, 1u);
+    CHECK_EQ(r.audio->last_cue_sound(), 757);
+    // Mit Zufall: Varianten im Bereich der Tabelle.
+    MsvcRand rng(7);
+    r.audio->set_rng(&rng);
+    for (int i = 0; i < 20; ++i) {
+        r.snd.stop_all();
+        r.step([&] {
+            r.fire(shooter, rifle, {0.5f, 0, 1});
+            r.damage(warrior, shooter, {10, 0, 1});
+        });
+        CHECK(r.audio->last_cue_sound() >= 718 && r.audio->last_cue_sound() <= 722);
+    }
+    // Andere Waffenklassen bleiben stumm.
+    const uint64_t before = r.audio->cue(Cue::Shot).requested;
+    r.step([&] {
+        r.fire(shooter, type_of_class(0xa6), {0, 0, 0});
+        r.damage(warrior, shooter, {10, 0, 1});
+    });
+    CHECK_EQ(r.audio->cue(Cue::Shot).requested, before);
+    r.audio->end();
+}
+
+TEST("app: MissionAudio Regeln Leichtgewehr: Ton bis 0,3 s ohne Treffer") {
+    RuleRig r("app_maudio_beam");
+    using Cue = app::MissionAudio::Cue;
+    const int beam = type_of_class(app::kLightRifleClass);
+    REQUIRE(beam >= 0);
+    const auto shooter = r.add(1, game::units::UnitKind::Soldier, {0, 0, 0}, 0);
+    const auto target = r.add(26, game::units::UnitKind::Bug, {10, 0, 0});
+    for (int i = 0; i < 5; ++i)
+        r.step([&] {
+            r.fire(shooter, beam, {0.5f, 0, 1});
+            r.damage(target, shooter, {10, 0, 1});
+        });
+    CHECK_EQ(r.audio->cue(Cue::Shot).played, 1u);  // nur der erste Treffer startet den Ton (+0x48)
+    CHECK_EQ(r.audio->cue(Cue::Shot).busy, 4u);
+    CHECK_EQ(r.audio->last_cue_sound(), 725);
+    CHECK_EQ(r.snd.active_voices(), 1);
+    // 9 Ticks ohne Treffer (0,3 s): läuft noch; im zehnten über 0,3 s: aus.
+    for (int i = 0; i < 9; ++i) r.step([] {});
+    CHECK_EQ(r.snd.active_voices(), 1);
+    r.step([] {});
+    CHECK_EQ(r.snd.active_voices(), 0);
+    // Fehlschuss des Leichtgewehrs: kein Ton.
+    r.step([&] { r.fire(shooter, beam, {0.5f, 0, 1}); });
+    CHECK_EQ(r.audio->cue(Cue::Shot).requested, 1u);
+    CHECK_EQ(r.audio->cue(Cue::Miss).requested, 0u);
+}
+
+TEST("app: MissionAudio Regeln Tod je Bug-Klasse") {
+    RuleRig r("app_maudio_death");
+    using Cue = app::MissionAudio::Cue;
+    const auto warrior = r.add(26, game::units::UnitKind::Bug, {10, 0, 0});  // Klasse 146 = 0x92
+    const auto worker = r.add(27, game::units::UnitKind::Bug, {20, 0, 0});   // 147 = 0x93
+    const auto hopper = r.add(19, game::units::UnitKind::Bug, {30, 0, 0});   // 145 = 0x91: ohne Ton
+    r.step([&] { r.kill(warrior); });
+    CHECK_EQ(r.audio->last_cue_sound(), 551);
+    r.step([&] { r.kill(worker); });
+    CHECK_EQ(r.audio->last_cue_sound(), 561);
+    r.step([&] { r.kill(hopper); });
+    CHECK_EQ(r.audio->cue(Cue::Death).requested, 2u);
+    CHECK_EQ(r.audio->cue(Cue::Death).played, 2u);
+    // Mit Zufall: Warrior 551 bis 555.
+    MsvcRand rng(3);
+    r.audio->set_rng(&rng);
+    for (int i = 0; i < 12; ++i) {
+        r.step([&] { r.kill(warrior); });
+        CHECK(r.audio->last_cue_sound() >= 551 && r.audio->last_cue_sound() <= 555);
+    }
+    // Eigene Regel ersetzt die des Originals.
+    app::MissionAudio::Rules own;
+    own.unit_killed = [](const game::GameEvent&) { return -1; };
+    r.audio->set_rules(own);
+    const uint64_t before = r.audio->cue(Cue::Death).requested;
+    r.step([&] { r.kill(warrior); });
+    CHECK_EQ(r.audio->cue(Cue::Death).requested, before);
+}
+
+TEST("app: MissionAudio Regeln Schrei und Verwundungsruf über die Sprachgruppe des Gesichts") {
+    RuleRig r("app_maudio_say");
+    using Cue = app::MissionAudio::Cue;
+    // Ohne Gesicht und ohne Zufall: keine Rufe.
+    const auto s0 = r.add(1, game::units::UnitKind::Soldier, {0, 0, 0}, 0);
+    r.units.find(s0)->health = 1.0f;
+    r.step([&] { r.damage(s0, game::units::kNoUnit, {}); });
+    CHECK_EQ(r.audio->cue(Cue::Wound).requested, 0u);
+    // Gesicht 2 (Gruppe 0): Verwundungsruf 0xe beim ersten Unterschreiten von 0,2, danach nicht mehr.
+    r.audio->set_face_source([](const game::units::Unit& u) { return u.platoon_slot >= 0 ? 2 : -1; });
+    REQUIRE(game::units::face_table()[2].voice_group == 0);
+    r.step([&] { r.damage(s0, game::units::kNoUnit, {}); });
+    CHECK_EQ(r.audio->cue(Cue::Wound).played, 1u);
+    CHECK_EQ(r.audio->last_cue_sound(), 0 * 1000 + 0xe);
+    r.snd.stop_all();
+    r.step([&] { r.damage(s0, game::units::kNoUnit, {}); });
+    CHECK_EQ(r.audio->cue(Cue::Wound).requested, 1u);
+    // Schrei: 10 % je Tod (rand() % 100 < 10), dann 0x30 + rand() % 10; nur mit Gesicht und freier Stimme.
+    MsvcRand rng(11), expect(11);
+    r.audio->set_rng(&rng);
+    int expected = 0;
+    const int soldier_type = 1;
+    const auto types = game::units::type_table();
+    const bool soldier_has_death = app::death_sound(types[soldier_type].class_id) != nullptr;
+    REQUIRE(!soldier_has_death);
+    for (int i = 0; i < 200; ++i) {
+        const auto s = r.add(soldier_type, game::units::UnitKind::Soldier, {0, 0, 0}, i % 21);
+        if (expect.next() % 100 < 10) {
+            ++expected;
+            const int entry = 0x30 + expect.next() % 10;
+            r.step([&] { r.kill(s); });
+            CHECK_EQ(r.audio->last_cue_sound(), entry);
+        } else {
+            r.step([&] { r.kill(s); });
+        }
+    }
+    CHECK(expected > 5 && expected < 40);
+    CHECK_EQ(r.audio->cue(Cue::Scream).played, static_cast<uint64_t>(expected));
+    // Zähler im Debug-Befehl.
+    debug::Registry reg;
+    r.audio->register_debug(reg);
+    debug::Output out;
+    (void)(*reg.find("sounds"))(debug::Args{}, out);
+    const std::string want = "zähler_schrei: angefordert " + std::to_string(expected) + ", gespielt " +
+                             std::to_string(expected) + ", ausgeschlossen 0, belegt 0";
+    bool found = false;
+    for (const std::string& l : out.lines()) found = found || l == want;
+    CHECK(found);
+}
+
+TEST("app: MissionAudio Regeln gegen die Exe (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    auto check_pick = [&](const app::SoundPick& p) {
+        CHECK_EQ(exe.u32(p.base_at), static_cast<uint32_t>(p.base));
+        if (p.count_at) {
+            const uint32_t v = exe.u32(p.count_at);
+            if (p.count_from_and) CHECK_EQ(v, 0x80000000u | static_cast<uint32_t>(p.count - 1));
+            else CHECK_EQ(v, static_cast<uint32_t>(p.count));
+        } else {
+            CHECK_EQ(p.count, 1);
+        }
+    };
+    const auto types = game::units::type_table();
+    for (const app::DeathSound& d : app::death_sounds()) {
+        check_pick(d.pick);
+        for (int k = 0; k < d.pick.count; ++k) {
+            const std::string_view path = audio::effect_def(d.pick.base + k)->path;
+            CHECK(path.find("die") != std::string_view::npos);
+        }
+        // Es gibt einen Bug-Typ dieser Klasse.
+        CHECK(std::any_of(types.begin(), types.end(), [&](const auto& t) { return t.class_id == d.class_id; }));
+    }
+    const app::DeathSound* worker = app::death_sound(0x93);
+    REQUIRE(worker != nullptr);
+    CHECK_EQ(exe.u32(worker->extra_at[0]), 0x232u);
+    CHECK_EQ(exe.u32(worker->extra_at[1]), 0x233u);
+    const app::RifleSounds& r = app::rifle_sounds();
+    check_pick(r.smart_hit);
+    check_pick(r.smart_plasma);
+    check_pick(r.smart_armour);
+    check_pick(r.smart_miss);
+    check_pick(r.beam_hit);
+    // Zieltypen: sub ebp,0x15 (0x469722), dec ebp, sub ebp,3 (0x46972a).
+    CHECK_EQ(static_cast<int>(exe.bytes(0x469724, 1)[0]), r.plasma_type);
+    CHECK_EQ(static_cast<int>(exe.bytes(0x46972c, 1)[0]) + r.rhino_type, r.tanker_type);
+    CHECK_NEAR(exe.f32(0x55c320), r.beam_stop_seconds, 0.0);
+    CHECK_NEAR(exe.f32(0x55c32c), app::kWoundRatio, 0.0);
+    CHECK(audio::voice_path(0, app::kScreamEntry).find("scream") != std::string_view::npos);
+    CHECK(audio::voice_path(1, app::kScreamEntry + 9).find("scream") != std::string_view::npos);
 }

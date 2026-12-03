@@ -67,6 +67,8 @@ EngineMissionScene::EngineMissionScene(const MissionSceneServices& services, con
 }
 
 EngineMissionScene::~EngineMissionScene() {
+    // Seit Welle 7: Meldung vor dem Abbau (Ladefehler oder Ende für --sweep), Laufzeitzustand noch vollständig.
+    if (services_.closing) services_.closing(*this);
     // Systeme der Integration zuerst: sie zeigen auf Welt, Kamera, Einheiten und Ereignisse dieser Szene.
     ext_.reset();
     if (active_ && *active_ == this) *active_ = nullptr;
@@ -201,6 +203,13 @@ void EngineMissionScene::input(const input::InputFrame& in, const FrameTime& t) 
     for (const InputHook& h : input_hooks_)
         if (h) h(in, t);
     camera_tick(in, t);
+    report_end();  // der Einsatz-Task fragt outcome() direkt nach der Eingabe
+}
+
+void EngineMissionScene::report_end() {
+    if (end_reported_ || runtime_.outcome() == mission::MissionOutcome::Running) return;
+    end_reported_ = true;
+    if (services_.ended) services_.ended(*this);
 }
 
 void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTime& t) {
@@ -212,7 +221,25 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
         if (action_sink_) action_sink_(e);
         else log::debug("Einsatz: Aktion %u", static_cast<unsigned>(e.action));
     };
-    input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), control_, *camera_, sink);
+    if (camera_->script_active()) {
+        // Skriptfahrt (Integration Welle 7, world/camera_script.cpp): step_script statt follow, die Eingabe der Kamera
+        // ruht (die Engine sperrt sie über set_input_enabled). Beim Beginn ein Sprung, danach Zwischenbilder. Das Ende
+        // der Fahrt meldet ScriptSignal "camera" (0x931), das Skript liest es in Phase D.
+        input::CameraPose p = control_.pose();
+        const bool done = camera_->step_script(p, t.seconds);
+        if (script_ride_) control_.set_pose(p);
+        else control_.cut(p);
+        script_ride_ = true;
+        if (done) {
+            game::GameEvent e;
+            e.kind = game::EventKind::ScriptSignal;
+            e.text = std::string(mission::kSignalCamera);
+            runtime_.events.push(std::move(e));
+        }
+    } else {
+        script_ride_ = false;
+        input_.tick(in, t.seconds, d.logical_width(), d.logical_height(), control_, *camera_, sink);
+    }
     control_.publish(pose_, t.tick);
     camera_tick_ = t.tick;
     if (control_.pose().distance != before)
@@ -232,6 +259,9 @@ void EngineMissionScene::world_phase(int phase, const FrameTime& t) {
         if (camera_tick_ != t.tick) camera_tick(input::InputFrame{}, t);
         else control_.publish(pose_, t.tick);
     }
+    // Nach der letzten Welt-Phase fragt der Einsatz-Task outcome() (mission/mission_task.cpp check_outcome): Ergebnis
+    // vorher festhalten, solange die Szene vollständig ist.
+    if (phase == 4) report_end();
 }
 
 void EngineMissionScene::draw(const DrawTime& t) {

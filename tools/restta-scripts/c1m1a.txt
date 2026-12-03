@@ -49,6 +49,13 @@ stats
 texts
 shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-start.png
 
+# Seit Welle 7 führt das Skript C1M1A die Kamera zu Beginn (zwei Kamerafahrten mit Kinobalken, Eingabe gesperrt bis zum
+# Ende des Dialogs SS1, camera_control_end_4f1bc0); erst danach wirken Ziehen und Tasten.
+waitfor log "Kamerafahrt des Skripts beendet" 1800
+wait 30
+state
+shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-nach-fahrt.png
+
 # Kamera mit gedrückter rechter Taste drehen (Ziehen), danach Zoomstufe über den Ziffernblock.
 drag 320,240 440,240 right 10
 wait 5

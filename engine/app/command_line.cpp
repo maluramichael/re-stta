@@ -1,6 +1,7 @@
 // Startschalter (app/command_line.h).
 #include "app/command_line.h"
 
+#include "app/sweep.h"
 #include "core/files.h"
 #include "core/text.h"
 #include "data/scan.h"
@@ -60,6 +61,14 @@ std::optional<std::string_view> next_value(std::span<const std::string_view> arg
         return std::nullopt;
     }
     return args[++i];
+}
+
+// Beginnt wie eine Zahl: Ziffer, oder Vorzeichen und Ziffer (Wert für --sweep, sonst bleibt das Argument stehen).
+bool looks_numeric(std::string_view s) {
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    if (s.empty()) return false;
+    if (digit(s[0])) return true;
+    return (s[0] == '-' || s[0] == '+') && s.size() > 1 && digit(s[1]);
 }
 
 void bad_value(CommandLine& cl, std::string_view name, std::string_view value, const char* form) {
@@ -166,6 +175,15 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
                 uint32_t seed_value = 0;
                 if (text::parse_u32(*s, seed_value)) cl.seed = seed_value;
                 else bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
+            }
+        } else if (a == "--sweep") {
+            // Zahl optional (Kopf von app/command_line.h): nur ein Argument, das wie eine Zahl beginnt, gehört dazu.
+            cl.sweep = kDefaultSweepTicks;
+            if (i + 1 < args.size() && looks_numeric(args[i + 1])) {
+                const std::string_view s = args[++i];
+                int32_t n = 0;
+                if (text::parse_int(s, n) && n >= 1) cl.sweep = n;
+                else bad_value(cl, a, s, "Ticks je Einsatz ab 1, es gilt die Vorgabe 300");
             }
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
@@ -299,6 +317,14 @@ Result<MissionChoice> resolve_mission(std::string_view name, std::span<const mis
     for (const std::string_view t : training)
         if (files::iequals(t, c.level->name)) c.training = true;
     return c;
+}
+
+Status check_sweep(const CommandLine& cl) {
+    if (cl.sweep <= 0) return Ok{};
+    if (!cl.mission.empty())
+        return Error{"--sweep und --mission " + cl.mission +
+                     " schließen sich aus (--sweep läuft alle Einsätze der Leveltabelle ab dem ersten)"};
+    return Ok{};
 }
 
 SeedChoice mission_seed(const CommandLine& cl, std::time_t now) {

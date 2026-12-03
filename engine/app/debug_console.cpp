@@ -220,9 +220,12 @@ bool DebugConsole::text_visible(std::string_view needle) const {
 
 // ---------------------------------------------------------------- Log
 
-void DebugConsole::log_sink(log::Level, const char* text, void* user) {
+void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
     auto* self = static_cast<DebugConsole*>(user);
     if (!self || !text || std::strncmp(text, kLogPrefix, std::strlen(kLogPrefix)) == 0) return;
+    // Seit Welle 7 (w7-ablauf): Fehlerzeilen der Engine zählen (--sweep, Spalte "Fehler"); die eigenen Zeilen "dbg| "
+    // zählen nicht.
+    if (level == log::Level::Error) self->log_errors_.fetch_add(1, std::memory_order_relaxed);
     SpinGuard g(self->log_lock_);
     if (self->log_lines_.size() >= kLogLinesMax) self->log_lines_.erase(self->log_lines_.begin());
     self->log_lines_.emplace_back(text);

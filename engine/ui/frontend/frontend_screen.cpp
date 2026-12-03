@@ -3,6 +3,7 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "ui/frontend/campaign.h"
 #include "game/units/attr_table.h"
 #include "game/units/loadout.h"
 #include "game/units/platoon_presets.h"
@@ -97,6 +98,63 @@ void FrontEndContext::register_debug(debug::Registry& registry) {
                                    if (page_info) page_info(out);
                                    return debug::Outcome::done();
                                }));
+    campaign_reg_ = debug::Registration(
+        registry, registry.add("campaign",
+                               "campaign: Kampagne (Zug, Level, nächster Level, Punkte, Plätze, letzter Einsatz, "
+                               "gespeicherte Züge)",
+                               [this](const debug::Args&, debug::Output& out) {
+                                   campaign_lines(out);
+                                   return debug::Outcome::done();
+                               }));
+}
+
+void FrontEndContext::campaign_lines(debug::Output& out) const {
+    const auto& p = campaign.platoon;
+    if (p) {
+        int n = 0;
+        for (const auto& u : p->units) n += u ? 1 : 0;
+        out.print("zug: %s, %s, %d Soldaten", p->lieutenant.c_str(), p->platoon_name.c_str(), n);
+    } else {
+        out.line("zug: keiner");
+    }
+    out.print("level: %s", campaign.level.empty() ? "-" : campaign.level.c_str());
+    const std::string next = next_level_name();
+    out.print("naechster_level: %s", next.empty() ? "-" : next.c_str());
+    out.print("training: %s", campaign.training ? "ja" : "nein");
+    if (p) {
+        out.print("punkte: %d (zuletzt %d, %s)", p->upgrade_points, campaign_info.score,
+                  campaign_info.debriefed ? (campaign_info.points_awarded ? "vergeben" : "Wiederholung")
+                                          : "keine Nachbesprechung");
+    } else {
+        out.line("punkte: -");
+    }
+    int used = 0;
+    if (p)
+        for (int i = 0; i < game::kStrikeTeamSlots; ++i)
+            used += p->units[static_cast<size_t>(game::kStrikeTeamFirstSlot + i)] ? 1 : 0;
+    const LevelTeamLimit* lim = level_team_limit(campaign.level);
+    out.print("plaetze: %d belegt, %d frei, Grenze %d", used, game::kStrikeTeamSlots - used, lim ? lim->max_units : 0);
+    const mission::MissionResult* r = host.last_mission_result();
+    out.print("letzter_einsatz: %s", r ? r->level.c_str() : "-");
+    out.print("ausgang: %s", r ? outcome_name(r->outcome) : "-");
+    if (campaign_info.debriefed)
+        out.print("nachbesprechung: Punkte %d, gefallen %d, Rekruten %d, weiter nach %s", campaign_info.score,
+                  campaign_info.fallen, campaign_info.recruits, campaign_info.next_level.c_str());
+    std::string w;
+    for (const std::string& s : written_) w += (w.empty() ? "" : ", ") + s;
+    out.print("gespeichert: %s", w.empty() ? "-" : w.c_str());
+}
+
+game::CampaignTables FrontEndContext::campaign_tables() {
+    UnitData& u = unit_data();
+    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names};
+}
+
+std::string FrontEndContext::next_level_name() const {
+    const mission::LevelEntry* e = level_entry();
+    if (!e) return {};
+    const mission::LevelEntry* n = mission::next_level(host.levels(), *e);  // copy_next_name_d8_4b1700
+    return n ? std::string(n->name) : std::string();
 }
 
 const assets::B2dDocument* FrontEndContext::planets_doc() {
@@ -164,10 +222,13 @@ game_data::PlatoonFile FrontEndContext::new_campaign_platoon() {
 }
 
 bool FrontEndContext::write_platoon(const game_data::PlatoonFile& p) {
+    return write_platoon_as(platoon_file_name(), p);
+}
+
+bool FrontEndContext::write_platoon_as(std::string_view name, const game_data::PlatoonFile& p) {
     Diagnostics diag;
     const std::vector<uint8_t> bytes = game_data::write_platoon(p, game_data::ctime_text(clock()), &diag);
     log_diagnostics("Zug schreiben", diag);
-    const std::string_view name = platoon_file_name();
     const bool ok = host.write_platoon(name, bytes);
     written_.push_back(std::string(name) + " (" + std::to_string(bytes.size()) + " Byte" + (ok ? ")" : ", abgelehnt)"));
     if (ok) {

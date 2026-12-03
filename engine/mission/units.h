@@ -152,6 +152,9 @@ struct SpawnReport {
     std::array<int, game::units::kTypeCount> per_type{};  // angelegte Einheiten je Typ
     // Name des Soldaten je Einheit des Strike-Teams (Debug-Ausgabe; das Original setzt kein Label für sie).
     std::vector<std::pair<game::units::UnitId, std::string>> names;
+    // Seit w7-einsatzstart: Index in Placement::units (= MissionFiles::unit_bug_data) je angelegter Einheit der
+    // Platzierung, in Anlegereihenfolge (spawn_placement). Grundlage für apply_placement_bug_data.
+    std::vector<std::pair<size_t, game::units::UnitId>> placement_units;
     int total() const { return placement + features + bugholes + strike_team + scripted; }
 };
 
@@ -197,9 +200,80 @@ const ai::Formation* find_formation(const ai::FormationFile& file, std::string_v
 // stehen alle an position. Rückgabe: Zahl der gesetzten Einheiten.
 int land_strike_team(game::units::UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
                      const GroundFn& ground);
+// Dasselbe mit Prüfung der Plätze gegen das Wegnetz (seit w7-einsatzstart, additiv): formation_apply_492390 schickt
+// jede Einheit an den Endpunkt von trace_point_move_4a0350 (Bewegungstest vom Führer aus um den Versatz des Platzes
+// durch die Regionen des Netzes, find_entry_containing_point_488dc0 und ground_height_objects_488fd0); liegt der Führer
+// in keiner Region, gilt Führer + Versatz ungeprüft. Näherung (vermutet, der Bewegungstest ist nicht nachgebaut): liegt
+// der Platz außerhalb des Netzes, nimmt die Engine den letzten Punkt der Strecke vom Führer zum Platz, der noch in
+// einer Region liegt (Halbierung, 16 Schritte). nav == nullptr verhält sich wie die Fassung oben.
+int land_strike_team(game::units::UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
+                     const GroundFn& ground, const nav::NavMesh* nav);
 
 // Schwerpunkt (x, y) der lebenden Einheiten mit UnitStrikeTeam, leer ohne (Startpose der Kamera, Entscheidung 13.9).
 std::optional<vec2> strike_team_centre(const game::units::UnitList& units);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Seit w7-einsatzstart (additiv)
+
+// Bug-Daten der Platzierung an die angelegten Bugs (ki-missionen.md 2.5; im Original liest parse_state_lines_43e670
+// beim Anlegen einer Einheit mit Datendatei, uniman_create_unit_497420, die gebundene Datei). Für jede Einheit aus
+// report.placement_units, deren Index in files.unit_bug_data Daten hat, ruft die Funktion configure (Integration:
+// mission::configure_bug aus mission/bugholes.h mit der Bug-KI des Einsatzes; ai::BugAi baut in diesem Modul nicht
+// mit, darum als Rückruf). Rückgabe: Zahl der versorgten Einheiten.
+using BugConfigFn = std::function<void(game::units::Unit& unit, const BugData& data)>;
+int apply_placement_bug_data(game::units::UnitList& units, const MissionFiles& files, const SpawnReport& report,
+                             const BugConfigFn& configure);
+
+// Lage des Strike-Teams für Log, Debug und Durchlauf (13.19): lebende Einheiten mit UnitStrikeTeam, davon im Wegnetz
+// (nav::NavMesh::region_at liefert eine Region) und auf der Karte (ground liefert eine Höhe; ohne ground zählt jede).
+struct StrikeTeamCheck {
+    int units = 0;
+    int in_nav = 0;
+    int on_map = 0;
+};
+StrikeTeamCheck check_strike_team(const game::units::UnitList& units, const nav::NavMesh* nav, const GroundFn& ground);
+
+// Absetzen nach der Startplatz-Tabelle (Entscheidung 13.20; Tabelle und resolve_start in mission/start_positions.h,
+// umgesetzt in mission/start_positions.cpp). Hier nur deklariert, weil start_positions.h diesen Header einbindet.
+struct StartPlacement;
+struct StartLanding {
+    bool landed = false;    // false: kein brauchbarer Startplatz (Unknown, Knoten fehlt und kein Punkt, außerhalb)
+    int units = 0;          // von land_strike_team gesetzt
+    vec3 position;          // Ort des Führers (z auf dem Boden)
+    vec3 facing;
+    std::string formation;  // Name wie in formations.txt ("Launch_V"), leer ohne Formation
+    std::string how;        // ResolvedStart::how ("knoten SS1", "punkt", "ersatzpunkt")
+    std::string log_line;   // "Strike-Team abgesetzt: n Einheiten bei (x, y, z), Formation F (quelle)"
+};
+// resolve_start, Formation über find_formation (formations darf nullptr sein: alle an einem Punkt), dann
+// land_strike_team. source steht in der Klammer der Logzeile ("Startplatz Tabelle").
+StartLanding land_at_start(game::units::UnitList& units, const StartPlacement& start, const nav::NavMesh* nav,
+                           const GroundFn& ground, const ai::FormationFile* formations,
+                           std::string_view source = "Startplatz Tabelle");
+
+// Debug-Befehl "start" (docs/engine.md Debug-Schnittstelle, Entscheidung 13.13: nur lesen): Startplatz des Levels
+// aus der Tabelle und, nach dem Absetzen, Lage und Zählung des Strike-Teams. Umsetzung in mission/start_positions.cpp.
+class StartDebug {
+public:
+    // level: Levelname wie Leveltabelle +0x04; nav darf nullptr sein. Meldet sich am aktiven Register an.
+    StartDebug(const game::units::UnitList& units, const nav::NavMesh* nav, std::string_view level);
+    StartDebug(const StartDebug&) = delete;
+    StartDebug& operator=(const StartDebug&) = delete;
+
+    // Nach dem Absetzen: Ergebnis und Herkunft ("tabelle" oder "skript launch_v").
+    void set_landing(const StartLanding& landing, std::string source);
+    void register_debug(debug::Registry& registry);
+    debug::Outcome cmd_start(const debug::Args& args, debug::Output& out) const;
+
+private:
+    const game::units::UnitList& units_;
+    const nav::NavMesh* nav_;
+    std::string level_;
+    const StartPlacement* entry_ = nullptr;
+    std::optional<StartLanding> landing_;
+    std::string landing_source_;
+    debug::Registration reg_;
+};
 
 // Quelle der Kameragruppen für world::GameCamera::set_members: lebende Einheiten mit UnitCameraGroup in Reihenfolge
 // der Kennung, Lage nach dem Tick, Blickrichtung (cos yaw, sin yaw, 0). units muss länger leben als die Kamera.

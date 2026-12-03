@@ -122,6 +122,9 @@ public:
     // ---------------------------------------------------------------- Log
     // Kommt needle seit dem Start in einer Logzeile vor (ohne die eigenen Zeilen "dbg| ")? Threadsicher.
     bool log_contains(std::string_view needle) const;
+    // Logzeilen der Stufe Error seit open() (ohne die eigenen Zeilen "dbg| "); seit Welle 7 für --sweep, weil der Log
+    // nur eine Senke hat und sie hier liegt. Threadsicher.
+    uint64_t log_errors() const { return log_errors_.load(std::memory_order_relaxed); }
 
     // ---------------------------------------------------------------- Eingaben
     void inject(const platform::Event& e);
@@ -192,6 +195,7 @@ private:
     // darum gemieden wie std::filesystem); die Senke hält sie nur für ein push_back.
     mutable std::atomic_flag log_lock_ = ATOMIC_FLAG_INIT;
     std::vector<std::string> log_lines_;
+    std::atomic<uint64_t> log_errors_{0};
 };
 
 }  // namespace restta::app

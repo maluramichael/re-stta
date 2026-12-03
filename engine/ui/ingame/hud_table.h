@@ -20,6 +20,30 @@ inline constexpr std::string_view kGreyoutSpritePath = "sprites/effects/greyout.
 // Sprechkopf (fn_530700 0x530700 lädt die Datei und sucht den Rahmen; Zeichner widget_draw_530ae0 0x530ae0).
 inline constexpr std::string_view kTalkingHeadB2dPath = "Common/TalkingHead.b2d";  // 0x58d15c
 inline constexpr std::string_view kTalkingHeadFrame = "TalkingHeadPanel";          // 0x58d148
+// Boxen des Rahmens TalkingHeadPanel (fn_530700 Nachricht 1: list_58_find_next_by_key_539f20(Rahmen, 0, 1) nach +0x2c;
+// widget_draw_530ae0 sucht die Box 2 für die Beschriftung).
+inline constexpr int kTalkingHeadFaceBox = 1;
+inline constexpr int kTalkingHeadCaptionBox = 2;
+
+// Symboltabelle des Einsatzes (icon_tables_load_4ae7e0 0x4ae7e0, Heap-Tabelle 0x3810 Byte, je Eintrag 0x34 Byte):
+// aus common/common.b2d die Rahmen UnitTypeIcons (214), RankIcons (9, Schlüssel 0..8), MiscIcons (8), InsigniaIcons
+// (10, Schlüssel 1..10), TalkingHeadIcons (27, Schlüssel 0..26), MedalIcons (8), je Eintrag die Box mit dem Schlüssel.
+// Zugriff über table_entry_4aeb(p, i, a, b) = p + 0x34 · i + 16 · a + 4 · b: table_entry_4aeb50 (a 0x282, b 0xd6,
+// Start 0x2b78 = Eintrag 214, RankIcons) und table_entry_4aec60 (a 0x2d3, b 0xf1, Start 0x30f4 = Eintrag 241,
+// TalkingHeadIcons). Gelesen von slot_icons_submit_4abdb0 (Rang des Soldaten +0x54 je Platz der Leiste) und
+// fn_530700 Nachricht 0x1716 (Kopf des Sprechkopfs).
+inline constexpr std::string_view kCommonB2dPath = "common/common.b2d";              // 0x56665c
+inline constexpr std::string_view kRankIconsFrame = "RankIcons";                     // 0x56d43c
+inline constexpr std::string_view kTalkingHeadIconsFrame = "TalkingHeadIcons";       // 0x56d40c
+inline constexpr int kRankIconCount = 9;
+inline constexpr int kTalkingHeadIconCount = 27;
+// Lage der Bilder (Belege in hud.cpp): Rangsymbol rechts oben im Platz mit 2 px Rand (0x55c358 = 2.0,
+// slot_icons_submit_4abdb0); großes Gesicht der aktuellen Einheit in UnitInfo bei (41, 56) mit 64 x 64
+// (fn_4a90f0: quad_submit_53a900 mit 0x42240000 und 0x42600000, Bildgröße 0x40 aus renderer_view_reset_4aebb0).
+inline constexpr float kRankIconMargin = 2.0f;
+inline constexpr float kUnitInfoFaceX = 41.0f;
+inline constexpr float kUnitInfoFaceY = 56.0f;
+inline constexpr float kFaceSize = 64.0f;
 
 // Eintrag der Rahmenliste 0x56bd58 (12 Byte: Zeiger auf den Namen, a, b). a und b schreibt names_lists_create_403610
 // in jeden Knopf des Rahmens (+0x14, +0x18 der Knopfinstanz); Bedeutung offen (oberflaeche.md 2.6).
