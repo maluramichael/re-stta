@@ -1,0 +1,322 @@
+// Kampagne: Zug nach einem gewonnenen Einsatz fortschreiben (Belege im Kopf von campaign.h).
+#include "game/campaign.h"
+
+#include "core/files.h"
+#include "core/log.h"
+#include "game/units/preset_table.h"
+#include "game/units/rank_table.h"
+
+#include <string>
+#include <utility>
+
+namespace restta::game {
+
+namespace u = units;
+
+namespace {
+
+// Tabelle 0x56d3c0 (Nvidia-Stand), 8 Paare int32 (Höchstzahl der Tötungen, Punkte), gelesen von score_rating_4b18f0
+// (Zeiger ab 0x56d3c0 in Schritten von 8 bis 0x56d400, Punkte bei +4).
+constexpr std::array<KillBonus, kKillBonusCount> kKillBonuses = {{
+    {9, 1},
+    {19, 2},
+    {29, 3},
+    {39, 4},
+    {49, 5},
+    {69, 7},
+    {89, 9},
+    {1000000, 15},
+}};
+
+// Level mit Sonderregeln (Namen aus der Exe, Vergleich ohne Groß-/Kleinschreibung über __strcmpi 0x54e130).
+constexpr std::string_view kLevelNoRecruitsA = "c1m2";  // 0x56d458
+constexpr std::string_view kLevelNoRecruitsB = "c3m7";  // 0x58b214
+constexpr std::string_view kLevelRecruits3A = "c1m7";   // 0x58b20c
+constexpr std::string_view kLevelRecruits3B = "c2m7";   // 0x58b204
+constexpr std::array<std::string_view, 3> kAwardLevels = {"c1m3", "c2m2", "c3m3"};  // 0x58b2d8, 0x58b2d0, 0x58b2c8
+
+constexpr std::string_view kRecruitNameSeparator = " ";  // 0x56dcb4
+
+size_t idx(int i) { return static_cast<size_t>(i); }
+
+float& stat(u::Soldier& s, u::SoldierStat k) { return s.stats[static_cast<size_t>(k)]; }
+
+// 0x4ae620: Soldaten mit diesem Rang in allen 57 Plätzen.
+int count_rank(const u::PlatoonSoldiers& soldiers, int rank) {
+    int n = 0;
+    for (const auto& s : soldiers)
+        if (s && s->rank == rank) ++n;
+    return n;
+}
+
+// 0x4b0210: belegte Plätze 0..35.
+int count_reserve(const u::PlatoonSoldiers& soldiers) {
+    int n = 0;
+    for (int i = 0; i < kReserveSlotCount; ++i) n += soldiers[idx(i)] ? 1 : 0;
+    return n;
+}
+
+// 0x4b0190: erster freier Platz 0..35, sonst -1.
+int first_free_reserve(const u::PlatoonSoldiers& soldiers) {
+    for (int i = 0; i < kReserveSlotCount; ++i)
+        if (!soldiers[idx(i)]) return i;
+    return -1;
+}
+
+// Soldaten zurück in einen Zug: Kopf und Aufrüstungen von base, Plätze über soldiers_to_platoon (Regeln von fn_4afa00).
+game_data::PlatoonFile with_soldiers(const game_data::PlatoonFile& base, u::PlatoonSoldiers& soldiers,
+                                     const CampaignTables& t, Diagnostics* diag) {
+    game_data::PlatoonFile out = base;
+    u::soldiers_to_platoon(soldiers, out, t.types, u::face_is_female, diag);
+    return out;
+}
+
+}  // namespace
+
+std::span<const KillBonus> kill_bonus_table() { return kKillBonuses; }
+
+int kill_bonus(int32_t kills) {
+    for (const KillBonus& b : kKillBonuses)
+        if (kills <= b.max_kills) return b.points;  // cmp esi, [ecx]; jle (mit Vorzeichen)
+    return 0;
+}
+
+u::PlatoonUpgrades platoon_upgrades(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types) {
+    u::PlatoonUpgrades up;
+    up.points = p.upgrade_points;
+    for (const std::string& name : p.upgrades)
+        if (const auto t = types.index_of(name); t && u::valid_type(static_cast<u::TypeId>(*t)))
+            up.unlocked[static_cast<size_t>(*t)] = true;
+    return up;
+}
+
+void mark_dead(u::PlatoonSoldiers& soldiers, const CampaignResult& r) {
+    for (int i = 0; i < kStrikeTeamSlots; ++i)
+        if (r.dead[idx(i)])
+            if (auto& s = soldiers[idx(kStrikeTeamFirstSlot + i)]) s->flags |= u::kSoldierDead;
+}
+
+int count_strike_rank_slots(const u::PlatoonSoldiers& soldiers) {
+    int n = 0;
+    for (int i = 0; i < kStrikeRankSlots; ++i) n += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
+    return n;
+}
+
+int free_unrevalidated(u::PlatoonSoldiers& soldiers, const u::PlatoonUpgrades& upgrades,
+                       const u::LoadoutContext& ctx) {
+    int freed = 0;
+    for (auto& s : soldiers) {
+        if (!s || u::revalidate_equipment(*s, &upgrades, ctx)) continue;
+        s.reset();  // heap_free_4aee60
+        ++freed;
+    }
+    return freed;
+}
+
+int score_rating(const u::PlatoonSoldiers& before, const u::PlatoonSoldiers& after, const StrikeStats& stats,
+                 int* kills_total, Diagnostics* diag) {
+    const int old_count = count_strike_rank_slots(before);
+    const int new_count = count_strike_rank_slots(after);
+    int ratio = 0;
+    if (old_count > 0) {
+        // fild, fdiv (Anzahl vorher als float), fmul 10.0 (0x55c3ec), ftol: abgeschnitten.
+        const float r = static_cast<float>(new_count) / static_cast<float>(old_count) * 10.0f;
+        ratio = static_cast<int>(r);
+    } else if (diag) {
+        diag->push_back({0, std::string(kCampaignDiagNoStart), "keine Soldaten auf den Plätzen 36..53 vor dem Einsatz"});
+    }
+    int kills = 0, bugholes = 0;
+    for (int i = 0; i < kStrikeTeamSlots; ++i) {
+        if (!after[idx(kStrikeTeamFirstSlot + i)]) continue;
+        kills += stats[idx(i)].kills;
+        bugholes += stats[idx(i)].bugholes;
+    }
+    if (kills_total) *kills_total = kills;
+    return ratio + kill_bonus(kills) + bugholes * 2;  // lea eax, [eax + ebp * 2]
+}
+
+void apply_mission(u::PlatoonSoldiers& soldiers, StrikeStats& stats, std::string_view level,
+                   const u::PlatoonUpgrades& upgrades, const CampaignTables& t) {
+    const u::LoadoutContext ctx{t.attr, t.catalog, {}};
+    for (int i = 0; i < kStrikeTeamSlots; ++i) {
+        auto& slot = soldiers[idx(kStrikeTeamFirstSlot + i)];
+        if (!slot || (slot->flags & u::kSoldierDead)) continue;
+        u::Soldier& s = *slot;
+        SlotStats& st = stats[idx(i)];
+        // 1., 2.: Erfahrung und HP nach dem Stufensprung.
+        const int level_before = u::level_for_experience(s.experience).level;
+        st.experience += kMissionExperience;
+        s.experience += st.experience;
+        const int level_after = u::level_for_experience(s.experience).level;
+        stat(s, u::SoldierStat::Hp) += static_cast<float>((level_after - level_before) * 2);
+        // 3.: Beförderung bis zum ersten Rang unter seiner Höchstzahl.
+        int target = u::level_for_experience(s.experience).rank;
+        while (target > s.rank) {
+            if (count_rank(soldiers, target) < u::rank_limit(target)) {
+                u::apply_ranks(s, target, t.promote);
+                s.suit = u::kNoType;  // unit_reset_field4c_notify_4b1390
+                u::assign_type(s, s.effective_type(), u::face_is_female(s.face), ctx, &upgrades);
+                break;
+            }
+            --target;
+        }
+        // 4.: Tötungen und Einsätze.
+        s.kills += st.kills;
+        s.missions += 1;
+        // 5.: Auszeichnungen der Level c1m3, c2m2, c3m3.
+        for (size_t k = 0; k < kAwardLevels.size(); ++k)
+            if (files::iequals(level, kAwardLevels[k])) s.awards[k] = 1;
+        // 6.: einmalige Zuwächse.
+        if (s.kills > 20 && s.awards[3] == 0) {
+            stat(s, u::SoldierStat::Str) *= kBonusFactor;
+            s.awards[3] = 1;
+        }
+        if (s.missions > 10 && s.awards[4] == 0) {
+            stat(s, u::SoldierStat::Acc) *= kBonusFactor;
+            s.awards[4] = 1;
+            stat(s, u::SoldierStat::Hp) *= kBonusFactor;
+            stat(s, u::SoldierStat::Range) *= kBonusFactor;
+        }
+        if (s.awards[5] == 2) s.awards[5] = 1;
+        if (s.awards[6] == 2) {
+            stat(s, u::SoldierStat::Hp) *= kBonusFactor;
+            s.awards[6] = 1;
+        }
+        if (s.awards[7] == 2) s.awards[7] = 1;
+    }
+}
+
+int recruits_after(std::string_view level) {
+    if (files::iequals(level, kLevelNoRecruitsA) || files::iequals(level, kLevelNoRecruitsB)) return 0;
+    // ORIGINAL: 3 nur, wenn der Name gleich c1m7 und gleich c2m7 ist (jne nach beiden Vergleichen bei 0x51fa7c und
+    // 0x51fa94); das kommt nie vor.
+    if (files::iequals(level, kLevelRecruits3A) && files::iequals(level, kLevelRecruits3B)) return 3;
+    return kRecruitsPerMission;
+}
+
+int add_recruits(u::PlatoonSoldiers& soldiers, int n, const u::PlatoonUpgrades& upgrades, const CampaignTables& t,
+                 MsvcRand& rng, Diagnostics* diag) {
+    const u::SoldierTables st{t.attr, t.catalog, t.promote};
+    const u::LoadoutContext ctx{t.attr, t.catalog, {}};
+    int added = 0;
+    for (int k = 0; k < n; ++k) {
+        if (count_reserve(soldiers) > kRecruitReserveLimit) break;
+        const int slot = first_free_reserve(soldiers);
+        if (slot < 0) continue;
+        // random_name_entry_add_4b0320: Geschlecht, Gesicht, Name (zwei rand()), Soldat (zwei rand()).
+        const u::RecruitRoll roll = u::roll_recruit(rng);
+        const bool female_name = u::face_is_female(roll.face);  // random_name_4b0280 fragt 0x4b0040(Gesicht) +4
+        const int modulo = female_name ? kRecruitFemaleNames : kRecruitMaleNames;
+        const int first = rng.next() % modulo;
+        const int last = rng.next() % modulo;
+        std::string name;
+        if (t.names) {
+            if (auto text = t.names(female_name, first, last); text && !text->empty()) name = std::move(*text);
+        }
+        if (name.empty() && diag)
+            diag->push_back({0, std::string(kCampaignDiagNoName),
+                             "Rekrut auf Platz " + std::to_string(slot) + ": Name " + std::to_string(first) + "/" +
+                                 std::to_string(last) + (female_name ? " weiblich" : " männlich") + " ohne Text"});
+        u::Soldier s = u::make_soldier(roll.type, 0, roll.face, name, st, rng);
+        u::revalidate_equipment(s, &upgrades, ctx);  // slots88_revalidate_4b1560(Zug, Soldat)
+        s.slot = slot;
+        soldiers[idx(slot)] = std::move(s);
+        ++added;
+    }
+    return added;
+}
+
+const u::Soldier& lesser_soldier(const u::Soldier& a, const u::Soldier& b) {
+    if (a.flags & u::kSoldierDead) return a;
+    if (b.flags & u::kSoldierDead) return b;
+    if (a.flags & u::kSoldierNotSaved) return a;
+    if (b.flags & u::kSoldierNotSaved) return b;
+    if (a.rank != b.rank) return a.rank < b.rank ? a : b;
+    if (a.experience != b.experience) return a.experience < b.experience ? a : b;
+    if (a.kills != b.kills) return a.kills < b.kills ? a : b;
+    const float ha = a.stat(u::SoldierStat::Hp), hb = b.stat(u::SoldierStat::Hp);
+    if (ha == hb || ha < hb) return a;  // fcomp: C3 (gleich) oder C0 (kleiner)
+    return b;
+}
+
+int best_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
+    const int end = count < 0 ? game_data::kPlatoonUnitSlots : first + count;
+    int best = -1;
+    for (int i = first; i < end && i < game_data::kPlatoonUnitSlots; ++i) {
+        const auto& s = soldiers[idx(i)];
+        if (!s) continue;
+        // Neuer Bester, wenn noch keiner gewählt ist oder der bisherige der schlechtere ist (0x4b07ad).
+        if (best < 0 || &lesser_soldier(*s, *soldiers[idx(best)]) == &*soldiers[idx(best)]) best = i;
+    }
+    return best;
+}
+
+void swap_best(u::PlatoonSoldiers& soldiers) {
+    auto front = [&](int first) {  // 0x4b07e0 mit Schalter 1
+        const int best = best_slot(soldiers, first, 6);
+        if (best >= 0) std::swap(soldiers[idx(first)], soldiers[idx(best)]);
+    };
+    for (int g = 0; g < kReserveSlotCount; g += 6) front(g);
+    // ORIGINAL: i = 0 übergibt (36, Schalter 0), nur 42 und 48 werden sortiert.
+    front(42);
+    front(48);
+}
+
+Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const CampaignResult& result,
+                            const CampaignTables& t, MsvcRand& rng, Diagnostics* diag) {
+    Debriefing d;
+    const u::LoadoutContext ctx{t.attr, t.catalog, {}};
+    // Zug, wie ihn der Einsatz mit den Gefallenen schreibt (fn_4afa00 in fn_4edb00) und das Front End liest.
+    u::PlatoonSoldiers ended = u::soldiers_from_platoon(platoon, t.types, diag);
+    mark_dead(ended, result);
+    d.before = with_soldiers(platoon, ended, t, diag);
+    const u::PlatoonSoldiers before = u::soldiers_from_platoon(d.before, t.types);
+    // 1. Kopie: unit_new_4aef70 je belegtem Platz zieht ein rand() (danach überschrieben).
+    u::PlatoonSoldiers after = before;
+    for (const auto& s : after)
+        if (s) (void)rng.next();
+    u::PlatoonUpgrades upgrades = platoon_upgrades(platoon, t.types);
+    // 2. Gefallene ohne Flag 8 entfernen, Flags löschen, Aufrüstungen eintragen.
+    d.fallen = free_unrevalidated(after, upgrades, ctx);
+    // 3. Erfahrung, Beförderung, Auszeichnungen.
+    d.stats = result.stats;
+    apply_mission(after, d.stats, result.level, upgrades, t);
+    // 4., 5. Punkte.
+    d.score = score_rating(before, after, d.stats, &d.kills_total, diag);
+    game_data::PlatoonFile out = platoon;
+    if (result.retries == 0) {
+        out.upgrade_points += d.score;
+        d.points_awarded = true;
+        log::info("[DEBRIEFING]: The new platoon was awarded [%d] more upgrade points, bringing it a total of [%d] "
+                  "points",
+                  d.score, out.upgrade_points);  // 0x58b260
+    } else {
+        log::info("[DEBRIEFING]: [%d] retries were used so no upgrade points awarded!", result.retries);  // 0x58b21c
+    }
+    upgrades.points = out.upgrade_points;
+    // 6. Nachschub.
+    d.recruits = add_recruits(after, recruits_after(result.level), upgrades, t, rng, diag);
+    d.after = with_soldiers(out, after, t, diag);
+    return d;
+}
+
+game_data::PlatoonFile finish_debriefing(const game_data::PlatoonFile& after, std::string_view next_level,
+                                         const CampaignTables& t, Diagnostics* diag) {
+    const u::LoadoutContext ctx{t.attr, t.catalog, {}};
+    u::PlatoonSoldiers soldiers = u::soldiers_from_platoon(after, t.types, diag);
+    swap_best(soldiers);
+    game_data::PlatoonFile out = after;
+    if (!next_level.empty()) out.current_level = std::string(next_level);  // copy_next_name_d8_4b1700
+    free_unrevalidated(soldiers, platoon_upgrades(out, t.types), ctx);
+    return with_soldiers(out, soldiers, t, diag);
+}
+
+game_data::PlatoonFile advance_campaign(const game_data::PlatoonFile& platoon, const CampaignResult& result,
+                                        std::string_view next_level, const CampaignTables& t, MsvcRand& rng,
+                                        Diagnostics* diag) {
+    if (!result.won) return platoon;
+    const Debriefing d = begin_debriefing(platoon, result, t, rng, diag);
+    return finish_debriefing(d.after, next_level, t, diag);
+}
+
+}  // namespace restta::game

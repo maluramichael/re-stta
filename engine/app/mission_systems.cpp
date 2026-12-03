@@ -3,6 +3,7 @@
 
 #include "app/debug_console.h"
 #include "core/log.h"
+#include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
 #include "nav/nav_file.h"
 #include "render/projection.h"
@@ -39,8 +40,18 @@ std::optional<vec2> screen_of(const world::CameraView& cv, vec3 p, float* depth 
 }  // namespace
 
 uint32_t mission_sound_group(std::string_view level) {
-    if (files::iequals(level, "C1M1A")) return 0x4000000u;
-    if (files::iequals(level, "C1M1D")) return 0x20000000u;
+    // Seit Welle 7 (Berichte der Skript-Pakete, Werte im Code von Create, Datentests): C1M1B 0x4e8df0, C1M1C 0x4e9b10,
+    // C1M2 bis C1M5 aus den Handlern fn_4b1a30, c1m3, fn_4b5460, fn_4b6d20.
+    struct Group {
+        std::string_view level;
+        uint32_t mask;
+    };
+    static constexpr Group kGroups[] = {
+        {"C1M1A", 0x4000000u}, {"C1M1B", 0x8000000u}, {"C1M1C", 0x10000000u}, {"C1M1D", 0x20000000u},
+        {"C1M2", 0x40u},       {"C1M3", 0x80u},       {"C1M4", 0x100u},       {"C1M5", 0x200u},
+    };
+    for (const Group& g : kGroups)
+        if (files::iequals(level, g.level)) return g.mask;
     return 0;
 }
 
@@ -159,6 +170,12 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
             rt_.status = controller_->status_view();
         }
         bridge_signals(t.tick);
+        // 13.20: Skripte, die selbst landen (C1M1B, C1M7: launch_v im ersten Tick), bekommen genau einen Tick; kam die
+        // Marke nicht, setzt die Tabelle das Team ab (Vorschlag w7-einsatzstart, sonst stünde es bei (0, 0)).
+        if (landing_fallback_) {
+            landing_fallback_ = false;
+            if (!landed_) land_from_table("ohne launch_v im ersten Tick");
+        }
         if (hud_) {
             hud_->set_compass(scene_.camera_control().pose().yaw);
             hud_->update(rt_.units, rt_.status);
@@ -218,6 +235,9 @@ Status MissionSystems::load_nav(Diagnostics* diag) {
     nav_.emplace(mesh.take());
     log::info("Wegnetz %s: %zu Knoten, %zu Kanten, %zu Regionen", name.c_str(), nav_->nodes().size(),
               nav_->links().size(), nav_->regions().size());
+    // Zählung "im Wegnetz" des Durchlaufs (w7-ablauf, 13.19): Punkt in einer Region (region_at ist 3D, die Einheiten
+    // stehen auf dem Boden).
+    scene_.set_nav_query([this](vec3 p) { return nav_ && nav_->region_at(p).has_value(); });
     return Ok{};
 }
 
@@ -271,9 +291,26 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     drawer_->set_attributes(&*attr_);
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
     render::MeshLighting lighting;
-    lighting.ambient = {60.0f, 60.0f, 60.0f, 255.0f};
-    lighting.lights = std::span<const render::Light>(&light_, 1);
-    drawer_->set_lighting(lighting);
+    if (const units::LevelLight* ll = units::level_light(scene_.map_name())) {
+        // Licht der Karte wie das Original (w7-strukturen, object_sample_rgb_4970c0, obj_fade_497250): Grundfarbe je
+        // Einheit aus der Bodenfarbe plus Versatz des Levels, keine gerichteten Lichter (das Original hat keine
+        // Sonne). Ohne Bodentreffer gilt die Grundfarbe 255 (Entscheidung 13.22, Bestätigung Michael offen).
+        lighting.ambient = {255.0f, 255.0f, 255.0f, 255.0f};
+        drawer_->set_lighting(lighting);
+        const world::World* w2 = &scene_.world();
+        units::MapLight ml;
+        ml.ground = [w2](vec3 p, float r) -> std::optional<uint32_t> {
+            const auto h = w2->heightfield().height_at(p.x, p.y);
+            if (!h || !(*h + r > p.z)) return std::nullopt;
+            return w2->heightfield().colour_at(p.x, p.y);
+        };
+        ml.offset = ll->offset;
+        drawer_->set_map_light(std::move(ml));
+    } else {
+        lighting.ambient = {60.0f, 60.0f, 60.0f, 255.0f};
+        lighting.lights = std::span<const render::Light>(&light_, 1);
+        drawer_->set_lighting(lighting);
+    }
     return Ok{};
 }
 
@@ -305,6 +342,14 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
     const int holes = mission::spawn_nav_objects(rt_.units, ctx, &report_);
     log::info("Einheiten %s: %d aus der Platzierung, %d an Kartenobjekten, %d an Knoten", scene_.map_name().c_str(),
               placed, feat, holes);
+    // Bug-Daten der Platzierung an die Bug-KI (w7-einsatzstart, ki-missionen.md 2.5; parse_state_lines_43e670).
+    if (files_ && bug_ai_) {
+        const int n = mission::apply_placement_bug_data(rt_.units, *files_, report_,
+                                                         [this](units::Unit& u, const mission::BugData& d) {
+                                                             mission::configure_bug(*bug_ai_, u, d);
+                                                         });
+        if (n > 0) log::info("Bug-Daten der Platzierung %s: %d Einheiten", scene_.map_name().c_str(), n);
+    }
 
     // Wanzenlöcher (w6-bugs): immer anlegen, auch ohne Löcher (Debug "bugs" mit der KI).
     mission::BugholeParams bp;
@@ -326,6 +371,29 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
         },
         bp);
     bugholes_->set_ai(bug_ai_.get());
+    // Modell und Zustand der Wanzenlöcher für den Zeichner (w7-strukturen, Abbildung aus dem Bericht).
+    if (drawer_) {
+        drawer_->set_bughole_state([this](const units::Unit& u) -> std::optional<units::BugholeDraw> {
+            const mission::Bughole* h = bugholes_ ? bugholes_->find(u.id) : nullptr;
+            if (!h) return std::nullopt;
+            units::BugholeDraw d;
+            if (h->flags & mission::kHoleCage) d.shape = units::BugholeShape::Cage;
+            else if (h->flags & mission::kHoleHopperCage) d.shape = units::BugholeShape::HopperCage;
+            else if (h->flags & mission::kHoleTrainingCage) d.shape = units::BugholeShape::TrainingCage;
+            else if (h->flags & mission::kHoleQueen) d.shape = units::BugholeShape::Queen;
+            else d.shape = units::BugholeShape::Dynamic;
+            using P = units::BugholePhase;
+            if (h->kind == mission::HoleKind::Feature || h->kind == mission::HoleKind::SpawningPoint) d.phase = P::None;
+            else if (h->state == mission::HoleState::Destroyed) d.phase = P::None;
+            else if (h->state == mission::HoleState::Closed)
+                d.phase = (h->flags & (mission::kHoleCage | mission::kHoleHopperCage | mission::kHoleTrainingCage))
+                              ? P::Closed
+                              : P::None;
+            else if (h->state == mission::HoleState::Erupting) d.phase = P::Erupting;
+            else d.phase = P::Open;
+            return d;
+        });
+    }
     if (nav_) {
         static const std::vector<mission::MissionBughole> kNone;
         const std::vector<mission::MissionBughole>& bh = files_ ? files_->bugholes : kNone;
@@ -348,7 +416,10 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     const int team = mission::spawn_strike_team(rt_.units, ctx, &report_);
     ctx.diag = nullptr;
     rt_.units.for_each([&](units::Unit& u) { equip(u); });
+    equip_mandatory();
     log::info("Strike-Team %s: %d Einheiten, Einheiten gesamt %zu", scene_.map_name().c_str(), team, rt_.units.size());
+    // Debug "start" (w7-einsatzstart); das Absetzen folgt nach Create (load_script).
+    start_dbg_ = std::make_unique<mission::StartDebug>(rt_.units, nav_ ? &*nav_ : nullptr, scene_.map_name());
 
     // Kameragruppen (Kamera folgt dem Strike-Team, architektur.md 14 Verbindungen 4).
     if (world::GameCamera* cam = scene_.camera()) cam->set_members(mission::camera_members(rt_.units));
@@ -379,6 +450,7 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     picker_ = std::make_unique<Picker>(scene_, rt_.units);
     gestures_ = std::make_unique<ui::ingame::MissionGestures>(*picker_);
     gestures_->set_hud(hud_.get());
+    connect_presentation();
 
     if (drawer_) {
         Diagnostics d;
@@ -403,8 +475,26 @@ Status MissionSystems::load_script(Diagnostics*) {
         l.play_music = [this](int track) { audio_->play_music(track); };
         l.play_effect = [this](int effect, std::optional<vec3> pos) { (void)audio_->play_effect(effect, pos); };
     }
-    // Kamerafahrten der Skripte: ohne Einhänger endet die Fahrt nach ihrer Dauer mit "camera" (Vorgabe der Steuerung);
-    // die Kamera folgt derweil dem Strike-Team (offen, Welle 7).
+    // Kamerafahrten der Skripte (Integration Welle 7, w7-hud-ton): GameCamera::begin_script, Eingabe gesperrt und
+    // Kinobalken bis camera_release (camera_control_flag1_set_4f19e0, camera_control_end_4f1bc0). Das Ende der Fahrt
+    // meldet die Szene je Tick mit ScriptSignal "camera" (EngineMissionScene::camera_tick).
+    if (scene_.camera()) {
+        l.camera_move = [this](vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) {
+            if (world::GameCamera* cam = scene_.camera()) cam->begin_script(target_from, eye_from, target_to, eye_to,
+                                                                             seconds);
+            if (services_.set_input_enabled) (void)services_.set_input_enabled(false);
+            if (hud_) hud_->set_letterbox(true);
+            log::info("Kamerafahrt des Skripts: %.1f s, Eingabe gesperrt", static_cast<double>(seconds));
+        };
+        l.camera_release = [this]() {
+            world::GameCamera* cam = scene_.camera();
+            const bool was = cam && cam->script_active();
+            if (cam) cam->end_script();
+            if (services_.set_input_enabled) (void)services_.set_input_enabled(true);
+            if (hud_) hud_->set_letterbox(false);
+            if (was) log::info("Kamerafahrt des Skripts beendet, Eingabe frei");
+        };
+    }
     if (const game_data::LocaleTable* loc = services_.locale)
         l.locale_text = [loc](int line) { return std::string(loc->line(line)); };
     controller_ = std::make_unique<mission::MissionController>(scene_.level(), rt_.units, rt_.events, rt_.rng,
@@ -428,7 +518,118 @@ Status MissionSystems::load_script(Diagnostics*) {
     // ersten Tick wirken. (Bruch Integration Welle 6: Ereignisse der Ladeschritte tragen Tick 0 und gingen beim ersten
     // EventQueue::begin_tick verloren; seit der Vorbereitung von Welle 7 behält die Warteschlange sie, game/events.h.)
     bridge_signals(0);
+    // Entscheidung 13.20: ohne Landung des Skripts nach der Tabelle absetzen, vor start() (Kamera über dem Team).
+    if (!landed_) {
+        const mission::StartPlacement* s = mission::find_start_placement(scene_.map_name());
+        if (s && s->kind == mission::StartKind::ScriptLanding && controller_->script()) landing_fallback_ = true;
+        else land_from_table(controller_->script() ? "Skript landet nicht selbst" : "ohne Skript");
+    }
     return Ok{};
+}
+
+void MissionSystems::land_from_table(const char* why) {
+    const mission::StartPlacement* s = mission::find_start_placement(scene_.map_name());
+    if (!s) {
+        log::warn("Startplatz %s: kein Eintrag in der Tabelle (%s)", scene_.map_name().c_str(), why);
+        return;
+    }
+    const mission::StartLanding out =
+        mission::land_at_start(rt_.units, *s, nav_ ? &*nav_ : nullptr, ground(), &formations_);
+    if (!out.landed) {
+        log::warn("Startplatz %s: nicht abgesetzt (%s)", scene_.map_name().c_str(), why);
+        return;
+    }
+    log::info("%s (%s)", out.log_line.c_str(), why);
+    after_landing(out, "tabelle");
+    // Landung an das Skript melden wie 0x915 nach der Landung des Schiffs (Berichte w7-skripte-c1m2, -c1m4, -c1m6):
+    // C1M2/C1M3 "dropship_landed", C1M4/C1M5 eigene Marke, C1M6/C1M7 "<level>_msg" mit a = 0x915.
+    const std::string& m = scene_.map_name();
+    game::GameEvent e;
+    e.kind = game::EventKind::ScriptSignal;
+    e.pos = out.position;
+    if (files::iequals(m, "C1M2") || files::iequals(m, "C1M3")) e.text = "dropship_landed";
+    else if (files::iequals(m, "C1M4")) e.text = "c1m4_dropship_landed";
+    else if (files::iequals(m, "C1M5")) e.text = "c1m5_dropship_landed";
+    else if (files::iequals(m, "C1M6")) e.text = "c1m6_msg", e.a = 0x915;
+    if (!e.text.empty()) rt_.events.push(std::move(e));
+}
+
+void MissionSystems::after_landing(const mission::StartLanding& landing, const char* source) {
+    landed_ = true;
+    if (start_dbg_) start_dbg_->set_landing(landing, source);
+    if (world::GameCamera* cam = scene_.camera()) cam->set_members(mission::camera_members(rt_.units));
+}
+
+// Pflichtausrüstung (missions/<level>/interface.txt [mandatory], briefing_read_mandatory_52b7a0). Im Original wählt der
+// Spieler sie im Ausrüstungsbildschirm; der Einsatz C1M1C endet sonst im ersten Bild (Typ 186/187 auf den Plätzen 0
+// bis 5, Bericht w7-skripte-training). ABWEICHUNG (Entscheidung 13.23, vom Orchestrator gesetzt, Bestätigung Michael
+// offen): Trägt kein Mitglied des Strike-Teams eine Pflichtwaffe, legt die Engine sie beim Einsatzstart an, je Typ
+// einem Soldaten der Reihe nach in den zweiten Waffenplatz, reichen die Soldaten nicht, in den ersten.
+void MissionSystems::equip_mandatory() {
+    if (!weapons_ || !services_.files) return;
+    auto mi = game_data::load_mission_interface(*services_.files, scene_.map_name());
+    if (!mi || mi->mandatory.empty()) return;
+    std::vector<units::Unit*> team;
+    rt_.units.for_each([&](units::Unit& u) {
+        if (u.alive() && u.has(units::UnitStrikeTeam)) team.push_back(&u);
+    });
+    std::sort(team.begin(), team.end(),
+              [](const units::Unit* a, const units::Unit* b) { return a->platoon_slot < b->platoon_slot; });
+    if (team.empty()) return;
+    size_t next = 0;
+    // Gefangene Bugs zählen für das Ziel, darum zuerst die Fanggeräte (Typen der letzten Zeilen zuerst).
+    for (auto it = mi->mandatory.rbegin(); it != mi->mandatory.rend(); ++it) {
+        const auto type = catalog_.index_of(it->type);
+        if (!type) continue;
+        const auto t = static_cast<units::TypeId>(*type);
+        bool carried = false;
+        for (const units::Unit* u : team)
+            for (const auto& w : u->weapons)
+                if (w.type == t) carried = true;
+        if (carried) continue;
+        const size_t round = next / team.size();
+        if (round >= 2) break;
+        units::Unit& u = *team[next % team.size()];
+        ++next;
+        std::array<units::TypeId, 2> pair{u.weapons[0].type, u.weapons[1].type};
+        pair[round == 0 ? 1 : 0] = t;
+        const int n = weapons_->equip(u, std::span<const units::TypeId>(pair.data(), 2));
+        log::info("Pflichtausrüstung %s: %s an Einheit %u (Platz %d, Waffenplatz %d), %d Waffen", scene_.map_name().c_str(),
+                  it->type.c_str(), u.id, u.platoon_slot, round == 0 ? 1 : 0, n);
+    }
+}
+
+void MissionSystems::connect_presentation() {
+    // Sprechkopf aus dem laufenden Sprachablauf (w7-hud-ton): Kopf, Beschriftung, Deckkraft.
+    if (hud_ && audio_) {
+        hud_->set_talking_head_source([this]() -> std::optional<ui::ingame::Hud::TalkingHeadView> {
+            const audio::Voice& v = audio_->voice();
+            const audio::SpeechLine* line = v.line();
+            if (!line) return std::nullopt;
+            return ui::ingame::Hud::TalkingHeadView{line->head, line->caption_line, v.alpha()};
+        });
+    }
+    // Gesicht und Rang je Platz der Leiste und Gesicht für die Rufe aus dem Zug (Soldat +0x84, +0x54).
+    const auto soldier_of = [this](const units::Unit& u) -> const units::Soldier* {
+        if (u.platoon_slot < 0 || static_cast<size_t>(u.platoon_slot) >= soldiers_.size()) return nullptr;
+        return soldiers_[u.platoon_slot] ? &*soldiers_[u.platoon_slot] : nullptr;
+    };
+    if (hud_) {
+        hud_->set_slot_portraits([soldier_of](const units::Unit& u) {
+            ui::ingame::Hud::SlotPortrait p;
+            if (const units::Soldier* s = soldier_of(u)) p = {s->face, s->rank};
+            return p;
+        });
+    }
+    if (audio_) {
+        // Eigener Zufall der Töne mit der Saat des Einsatzes (w7-hud-ton, Ton an oder aus ändert den Ablauf nicht).
+        audio_rng_ = MsvcRand(rt_.seed());
+        audio_->set_rng(&audio_rng_);
+        audio_->set_face_source([soldier_of](const units::Unit& u) {
+            const units::Soldier* s = soldier_of(u);
+            return s ? s->face : -1;
+        });
+    }
 }
 
 // ---------------------------------------------------------------- Einheiten
@@ -498,10 +699,23 @@ void MissionSystems::bridge_signals(uint64_t tick) {
     rt_.events.read(bridge_cursor_, [&](const game::GameEvent& e) {
         if (e.kind != game::EventKind::ScriptSignal) return;
         if (e.text == sc::kSignalLaunch) {
+            // Seit Welle 7: Plätze gegen das Wegnetz gekürzt (13.21 c), Blick aus der Startplatz-Tabelle (belegt je
+            // Level: C1M1A (0, 1, 0), C1M1B (1, 0, 0), C1M7 (0, 1, 0)). Das float-Feld der Marke taugt dafür nicht:
+            // C1M1A schickt 0 ohne Richtung, C1M1B atan2 von (1, 0, 0), ebenfalls 0.
+            const mission::StartPlacement* sp = mission::find_start_placement(scene_.map_name());
+            const vec3 facing = sp ? sp->facing : vec3{0.0f, 1.0f, 0.0f};
             const ai::Formation* f = mission::find_formation(formations_, mission::kLandingFormation);
-            const int n = mission::land_strike_team(rt_.units, e.pos, vec3{0.0f, 1.0f, 0.0f}, f, ground());
+            const int n = mission::land_strike_team(rt_.units, e.pos, facing, f, ground(), nav_ ? &*nav_ : nullptr);
             log::info("Strike-Team abgesetzt: %d Einheiten bei (%.1f, %.1f, %.1f), Formation %s", n, e.pos.x, e.pos.y,
                       e.pos.z, f ? "Launch_V" : "keine");
+            mission::StartLanding sl;
+            sl.landed = n > 0;
+            sl.units = n;
+            sl.position = e.pos;
+            sl.facing = facing;
+            sl.formation = f ? "Launch_V" : "";
+            sl.how = "skript";
+            after_landing(sl, "skript launch_v");
         } else if (e.text == sc::kSignalPopTarget23b) {
             if (weapons_) {
                 const int n = weapons_->raise_targets(rt_.units, static_cast<units::TypeId>(e.a), e.b != 0, tick);

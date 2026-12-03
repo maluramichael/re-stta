@@ -91,7 +91,9 @@ public:
     virtual std::string locale_text(int line) = 0;
 
     // Kampagnenzustand (0x1113 mit Herkunft 4 und Ergebnis 1).
-    virtual bool campaign_fresh_start() = 0;  // 0x5bb1a4 == 1 (Bedeutung offen)
+    // 0x5bb1a4 == 1: der Zug ist ein Trainingszug (gesetzt von der Trainingsauswahl 0x52abf0 Fall 5, gelöscht vom
+    // Hauptmenü 0x529c00; Befund w7-ablauf). Nach einem Sieg führt die Wurzel dann in die Trainingsauswahl (Modus 3).
+    virtual bool campaign_fresh_start() = 0;
     // Index der Stufe des laufenden Zugs (index_by_name_59647c_4f0380 auf den Namen +0xd8 des Objekts aus
     // 0x4af440(0x5bb1a8)); -1, wenn unbekannt.
     virtual int campaign_level_index() = 0;
@@ -113,6 +115,9 @@ struct FlowOptions {
     // Benutzerauflösung, Rundruf und Übergang von 0x22 (change_resolution_640x480_402e80); ist er eingeblendet, folgt
     // der Einsatz (Klasse 4) wie gewohnt. Welcher Level, sagt der MissionHost (gewählt vor dem Anlegen der Wurzel).
     // Nach dem Einsatz geht es nach Tabelle 3.7 ins Front End zurück. Hinten angehängt: FlowOptions{movies} bleibt.
+    // Seit Welle 7 nutzt auch --sweep diesen Weg (app/sweep.h); jeder weitere Einsatz kommt dort über Ergebnis 4
+    // (Neustart). Filme spielt die Wurzel auf diesem Weg nie, auch ohne nomovies (13.17 gilt nur für den Start im
+    // Front End).
     bool start_mission = false;
 };
 

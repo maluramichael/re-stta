@@ -23,7 +23,9 @@
 // Je Tick (MissionRuntime, Phasen wie architektur.md 3 und 14 Verbindungen 2): Phase Input beginnt mit
 // EventQueue::begin_tick, dann die Einhänger der Phase Input (HUD, Gesten), dann MissionInput mit Kamera; Phasen A bis
 // E (world_phase 0 bis 4) rufen die Einhänger ihrer Phase (A Bewegung und Geschosse, B Bug-KI und Wanzenlöcher,
-// C Waffen und Schaden, D Missionssteuerung und Skript, E Aufräumen). outcome() ist MissionStatus::outcome.
+// C Waffen und Schaden, D Missionssteuerung und Skript, E Aufräumen). outcome() ist MissionStatus::outcome, seit Welle 7
+// (w7-ablauf) davor ein von außen verlangtes Ende (request_end, --sweep); beim ersten Ausgang ungleich Running meldet die
+// Szene einmal MissionSceneServices::ended (Ergebnis des Einsatzes für die Nachbesprechung).
 // Je Bild (Zeichenebene Welt): make_camera_view aus der interpolierten Pose, set_view, Terrainkacheln, Kartenobjekte
 // und Himmel, dann die Zeichen-Einhänger (Einheiten über game/units/unit_draw, Geschosse), flush(false), flush_alpha.
 // Die zuletzt gezeichnete Ansicht (last_view) ist die Quelle der Klickziele unit: und world: (Debug-Schnittstelle).
@@ -45,6 +47,7 @@
 #include "input/mission_input.h"
 #include "mission/commands.h"
 #include "mission/level_table.h"
+#include "mission/mission_result.h"
 #include "mission/mission_task.h"
 #include "mission/script.h"
 #include "render/renderer.h"
@@ -107,7 +110,25 @@ public:
 
     uint32_t seed() const { return seed_; }
     uint64_t tick() const { return tick_; }
-    mission::MissionOutcome outcome() const { return status.outcome; }
+    // Ausgang des Einsatzes: ein von außen verlangtes Ende (request_end) vor dem Stand der Steuerung
+    // (MissionStatus::outcome, den MissionSystems je Tick in Phase D aus der Steuerung kopiert; ein Setzen dort würde
+    // überschrieben).
+    mission::MissionOutcome outcome() const {
+        return requested_ != mission::MissionOutcome::Running ? requested_ : status.outcome;
+    }
+    // Ende von außen verlangen (seit Welle 7, w7-ablauf: --sweep endet nach N Ticks mit Neustart, 13.19). Nur das erste
+    // Verlangen zählt, Running ist ohne Wirkung. Der Einsatz-Task sieht es nach dem Tick über MissionScene::outcome.
+    void request_end(mission::MissionOutcome o) {
+        if (o != mission::MissionOutcome::Running && requested_ == mission::MissionOutcome::Running) requested_ = o;
+    }
+    bool end_requested() const { return requested_ != mission::MissionOutcome::Running; }
+    // Ergebnis für die Nachbesprechung (mission/mission_result.h) mit dem Ausgang aus outcome(): bei einem verlangten
+    // Ende stünde in status.outcome noch Running.
+    mission::MissionResult result(bool training) const {
+        mission::MissionStatus s = status;
+        s.outcome = outcome();
+        return mission::make_mission_result(units, s, training);
+    }
 
     // Anfang eines Ticks (Phase Input, architektur.md 14 Verbindungen 2): EventQueue::begin_tick. Mehrfach im selben
     // Tick ohne Wirkung (die Szene ruft es auch in Phase A, falls die Eingabe gesperrt war).
@@ -165,6 +186,7 @@ private:
     uint32_t seed_ = 1;
     uint64_t tick_ = 0;
     bool begun_ = false;
+    mission::MissionOutcome requested_ = mission::MissionOutcome::Running;
     std::array<std::vector<Hook>, kMissionStageCount> hooks_;
     uint32_t next_ = 1;
     int depth_ = 0;
@@ -205,6 +227,8 @@ enum class MissionLoadStep : uint8_t {
 };
 inline constexpr int kMissionLoadSteps = 10;
 
+class EngineMissionScene;
+
 // Was die Szene von der Engine braucht; alles lebt länger als die Szene.
 struct MissionSceneServices {
     const files::FileSystem* files = nullptr;
@@ -219,6 +243,12 @@ struct MissionSceneServices {
     // Nach dem Abbau der Szene (Ende des Einsatzes): die Engine gibt danach die Texturen frei (">Purging all texture
     // data...", fn_4edb00 Destroy), beim nächsten Rundruf GraphicsReload der Wurzel.
     std::function<void()> released;
+    // Seit Welle 7 (w7-ablauf):
+    // Einmal, sobald outcome() nach einem Tick nicht mehr Running ist (Ende der Eingabe bzw. der Phase E, dort fragt
+    // auch der Einsatz-Task), vor der Schlussblende und dem Abbau: Ergebnis des Einsatzes (MissionRuntime::result).
+    std::function<void(const EngineMissionScene& scene)> ended;
+    // Am Anfang des Destruktors, vor dem Abbau der Systeme (started() unterscheidet Ladefehler und Ende; --sweep).
+    std::function<void(const EngineMissionScene& scene)> closing;
 };
 
 // Systeme der Integration, die die Szene besitzt (app/mission_systems.h, Integration Welle 6). Die Szene baut die
@@ -285,6 +315,16 @@ public:
     SceneExtension* extension() { return ext_.get(); }
     const SceneExtension* extension() const { return ext_.get(); }
     const mission::LevelEntry& level() const { return *level_; }
+    // Seit Welle 7 (w7-ablauf): Training wie beim Anlegen (MissionSceneServices::training; die Wahl des Front Ends
+    // kann beim Ende schon auf dem nächsten Einsatz stehen, --sweep).
+    bool training() const { return services_.training; }
+    // Ende von außen verlangen (MissionRuntime::request_end); outcome() liefert es vor dem Stand der Steuerung.
+    void request_end(mission::MissionOutcome o) { runtime_.request_end(o); }
+    // Abfrage "im Wegnetz" für Zählungen (--sweep). Das Wegnetz besitzt die Integration (app/mission_systems), sie
+    // setzt die Abfrage nach dem Laden (nav::NavMesh::region_at); leer: unbekannt.
+    using NavQuery = std::function<bool(vec3 p)>;
+    void set_nav_query(NavQuery q) { nav_query_ = std::move(q); }
+    const NavQuery& nav_query() const { return nav_query_; }
     MissionRuntime& runtime() { return runtime_; }
     const MissionRuntime& runtime() const { return runtime_; }
     world::World& world() { return world_; }
@@ -308,6 +348,8 @@ private:
     Status run_load_hooks(MissionLoadStep step, Diagnostics* diag);
     // MissionInput mit Kamera und Veröffentlichen der Pose; aus input() und, ohne Eingabe im Tick, aus Phase E.
     void camera_tick(const input::InputFrame& in, const FrameTime& t);
+    // Ausgang nicht mehr Running: einmal services_.ended (Ergebnis des Einsatzes).
+    void report_end();
 
     MissionSceneServices services_;
     ActiveSceneSlot active_ = nullptr;
@@ -330,9 +372,12 @@ private:
     bool has_view_ = false;
     bool started_ = false;
     uint64_t camera_tick_ = 0;  // Tick, in dem die Kamera zuletzt lief
+    bool script_ride_ = false;  // Skriptfahrt der Kamera lief im letzten Tick (Integration Welle 7)
     const mission::LevelEntry* level_ = nullptr;
     std::vector<InputHook> input_hooks_;
     input::ActionSink action_sink_;
+    NavQuery nav_query_;
+    bool end_reported_ = false;
     std::unique_ptr<SceneExtension> ext_;  // zuletzt: wird zuerst abgebaut (Destruktor setzt es zusätzlich zurück)
 };
 

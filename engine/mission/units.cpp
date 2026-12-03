@@ -198,7 +198,8 @@ int spawn_placement(UnitList& units, const SpawnContext& ctx, SpawnReport* repor
     if (!ctx.files || !ctx.files->placement) return 0;
     const MissionFiles& files = *ctx.files;
     int n = 0;
-    for (const PlacementUnit& pu : files.placement->units) {
+    for (size_t index = 0; index < files.placement->units.size(); ++index) {
+        const PlacementUnit& pu = files.placement->units[index];
         if (!game::units::valid_type(pu.type)) {
             // Der Leser legt unbekannte Typen nicht an (placement.unknown_type); hier nur zur Sicherheit.
             diagnose(ctx, "mission.spawn_type", "Platzierung Zeile " + std::to_string(pu.line) + ": Typ " +
@@ -220,7 +221,8 @@ int spawn_placement(UnitList& units, const SpawnContext& ctx, SpawnReport* repor
             // der nächsten P-Zeile entsteht (PlacementUnit::runs_hp_scale).
             if (d.hp_scale && pu.runs_hp_scale) u.health *= *d.hp_scale;
         }
-        add_unit(units, std::move(u), report);
+        const UnitId id = add_unit(units, std::move(u), report);
+        if (report) report->placement_units.emplace_back(index, id);
         ++n;
     }
     if (report) report->placement += n;
@@ -413,6 +415,11 @@ const ai::Formation* find_formation(const ai::FormationFile& file, std::string_v
 
 int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
                      const GroundFn& ground) {
+    return land_strike_team(units, position, facing, formation, ground, nullptr);
+}
+
+int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Formation* formation,
+                     const GroundFn& ground, const nav::NavMesh* nav) {
     // formation_apply_492390: Einheiten der Gruppe mit Flag 23, höchstens 24.
     std::vector<Unit*> team;
     units.for_each([&](Unit& u) {
@@ -441,6 +448,9 @@ int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Form
         }
         return p;
     };
+    // Führer im Netz? Sonst prüft das Original die Plätze nicht (trace_point_move_4a0350 liefert 0).
+    const vec3 lead = ground_at(position);
+    const bool lead_in_net = nav && nav->region_at(lead).has_value();
     int n = 0;
     for (size_t i = 0; i < team.size(); ++i) {
         vec3 p = position;
@@ -451,7 +461,18 @@ int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Form
         } else if (prepared && i >= limit) {
             continue;  // dort: Schleife endet bei prog+0x68 (Count)
         }
-        team[i]->place(ground_at(p), yaw_from_direction(dir));
+        p = ground_at(p);
+        if (lead_in_net && i > 0 && !nav->region_at(p)) {
+            // Näherung des Bewegungstests (Kopf der Funktion in units.h): letzter Punkt im Netz auf der Strecke.
+            float lo = 0.0f, hi = 1.0f;
+            for (int k = 0; k < 16; ++k) {
+                const float mid = 0.5f * (lo + hi);
+                if (nav->region_at(ground_at(lead + (p - lead) * mid))) lo = mid;
+                else hi = mid;
+            }
+            p = ground_at(lead + (p - lead) * lo);
+        }
+        team[i]->place(p, yaw_from_direction(dir));
         ++n;
     }
     return n;
@@ -468,6 +489,33 @@ std::optional<vec2> strike_team_centre(const UnitList& units) {
     });
     if (n == 0) return std::nullopt;
     return vec2{sx / static_cast<float>(n), sy / static_cast<float>(n)};
+}
+
+int apply_placement_bug_data(UnitList& units, const MissionFiles& files, const SpawnReport& report,
+                             const BugConfigFn& configure) {
+    if (!configure) return 0;
+    int n = 0;
+    for (const auto& [index, id] : report.placement_units) {
+        // unit_bug_data hat einen Eintrag je Einheit der Platzierung (load_mission_files), Daten nur für Bugs mit
+        // gefundener Datendatei (bug_type_reads_bug_data).
+        if (index >= files.unit_bug_data.size() || !files.unit_bug_data[index]) continue;
+        Unit* u = units.find(id);
+        if (!u) continue;
+        configure(*u, *files.unit_bug_data[index]);
+        ++n;
+    }
+    return n;
+}
+
+StrikeTeamCheck check_strike_team(const UnitList& units, const nav::NavMesh* nav, const GroundFn& ground) {
+    StrikeTeamCheck c;
+    units.for_each([&](const Unit& u) {
+        if (!u.alive() || !u.has(game::units::UnitStrikeTeam)) return;
+        ++c.units;
+        if (nav && nav->region_at(u.position)) ++c.in_nav;
+        if (!ground || ground(u.position.x, u.position.y)) ++c.on_map;
+    });
+    return c;
 }
 
 world::GameCamera::MembersFn camera_members(const UnitList& units) {

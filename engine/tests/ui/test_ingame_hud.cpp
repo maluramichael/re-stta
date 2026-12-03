@@ -440,6 +440,7 @@ TEST("ui: ingame HUD Zielzeile, Sprechkopf und Zeichnen") {
     b.hud.set_locale([](int line) { return line == 0x262 ? std::string("Ziel") : std::string(); });
     w.status.objective_line = 0x262;
     w.status.dialogue = "C1M1A_Dialogue_SS1";
+    w.status.dialogue_number = 1;
     b.hud.update(w.list, w.status);
     CHECK_EQ(b.hud.objective_text(), std::string("Ziel"));
     // Nach dem Blinken (30 Ticks) steht die Zeile jedes Bild.
@@ -458,8 +459,10 @@ TEST("ui: ingame HUD Zielzeile, Sprechkopf und Zeichnen") {
     const ui::RectF panel_box = ui::RectF::xywh(640 - 264, ingame::Hud::kTalkingHeadY, 32, 14);
     const auto quads = canvas.quads();
     CHECK(std::any_of(quads.begin(), quads.end(), [&](const ui::DrawCall& c) { return c.dst == panel_box; }));
-    // Ohne Dialog fehlt er.
+    // Ohne Dialog fehlt er nach dem Ausblenden (0,25 s, 8 Ticks ohne Quelle des Tons).
     w.status.dialogue.clear();
+    w.status.dialogue_number = -1;
+    for (int i = 0; i < 8; ++i) b.hud.update(w.list, w.status);
     b.hud.update(w.list, w.status);
     ui::RecordingCanvas c2;
     b.hud.draw(c2, text);

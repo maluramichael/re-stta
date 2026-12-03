@@ -447,3 +447,109 @@ TEST("app: FrontEndHost verwaltet Eingabe-Empfänger und Zeichner") {
     REQUIRE(trace.size() == 1);
     CHECK_EQ(trace[0], std::string("neu"));
 }
+
+namespace {
+
+// Einsatz (Klasse 4) als Attrappe: sperrt sich beim Anlegen wie 0x4edb00 und merkt sich seine Id.
+struct FakeMission final : Task {
+    TaskId* id_out;
+    explicit FakeMission(TaskId* id) : id_out(id) {}
+    int64_t on_message(TaskKernel& k, Msg m, const MsgArgs&) override {
+        if (m == Msg::Create) {
+            *id_out = id();
+            k.set_blocked(id(), true);
+        }
+        return 0;
+    }
+};
+
+// Rig mit Front End, Einsatz und EngineFrontEndHost, verbunden wie app::Engine (connect_training_flag); Ticks wie
+// tests/game/test_flow.cpp (Spiel-Uhr, Tick-Zeitgeber, flush).
+struct TrainingRig {
+    Rig rig;
+    files::FileSystem fs;
+    game_data::LocaleTable locale;
+    EngineFrontEndHost front{fs, locale};
+    TaskId fe, mission;
+    int64_t mode = -1;
+    int front_ends = 0;
+    double now = 0.0;
+
+    TrainingRig() {
+        app::connect_training_flag(front, rig.host);
+        rig.registrars.push_back([this](TaskKernel& k) {
+            k.register_class(game::kFrontEndClass, [this]() {
+                ++front_ends;
+                return std::make_unique<FakeFrontEnd>(&fe, &mode);
+            }, "FakeFrontEnd");
+            k.register_class(game::kMissionClass, [this]() { return std::make_unique<FakeMission>(&mission); },
+                             "FakeMission");
+        });
+    }
+    void tick() {
+        now += 1.0 / 30.0;
+        rig.clock.begin_tick(now);
+        rig.frame_timers.update(rig.kernel, rig.clock.time().ticks_in_period);
+        rig.kernel.flush();
+    }
+    template <typename Pred>
+    bool run_until(Pred pred, int limit = 600) {
+        for (int i = 0; i < limit && !pred(); ++i) tick();
+        return pred();
+    }
+    // Front End wählt den Einsatz (mission_selected wie FrontEndRoot::launch) und endet mit 1; der Einsatz wird geladen,
+    // entsperrt und endet mit result. Rückgabe: Modus des nächsten Front Ends.
+    int64_t play(std::string_view level, bool training, int64_t result) {
+        REQUIRE(static_cast<bool>(fe));
+        front.mission_selected(level, training);
+        const int before = front_ends;
+        rig.kernel.finish(fe, game::kFrontEndStartMission);
+        rig.kernel.flush();
+        REQUIRE(run_until([&] { return rig.kernel.get(mission) != nullptr && !rig.flow->transition(); }));
+        rig.kernel.finish(mission, result);
+        rig.kernel.flush();
+        REQUIRE(run_until([&] { return front_ends > before && !rig.flow->transition(); }));
+        return mode;
+    }
+};
+
+}  // namespace
+
+TEST("app: Sieg im Training führt in die Trainingsauswahl (Modus 3), in der Kampagne in die Kampagne (Modus 1)") {
+    LogCapture cap;
+    TrainingRig t;
+    t.rig.options.play_movies = false;
+    REQUIRE(t.rig.start());
+    CHECK_EQ(t.mode, game::kFrontEndMainMenu);
+    // Training C1M1A gewonnen (Ergebnis 1): 0x5bb1a4 = 1 aus der Wahl, die Wurzel legt die Trainingsauswahl an.
+    CHECK_EQ(t.play("C1M1A", true, game::kMissionWon), game::kFrontEndTraining);
+    CHECK(t.rig.host.campaign_fresh_start());
+    // Danach das nächste Training (C1M1B, Trainingsauswahl wie 13.18): wieder zurück in die Trainingsauswahl.
+    CHECK_EQ(t.play("C1M1B", true, game::kMissionWon), game::kFrontEndTraining);
+    // Kampagne C1M2 gewonnen: 0x5bb1a4 = 0, Kampagne mit der Nachbesprechung (Modus 1); ohne inplay.plt ist die
+    // Kampagnenstufe -1, also nicht die letzte (0x18).
+    CHECK_EQ(t.play("C1M2", false, game::kMissionWon), game::kFrontEndCampaign);
+    CHECK(!t.rig.host.campaign_fresh_start());
+    // Niederlage im Training: Hauptmenü (Tabelle 3.7), unabhängig von 0x5bb1a4.
+    CHECK_EQ(t.play("C1M1A", true, game::kMissionLost), game::kFrontEndMainMenu);
+}
+
+TEST("app: --mission und --sweep zeigen keine Filme, auch ohne nomovies (start_mission)") {
+    LogCapture cap;
+    Rig rig;
+    TaskId fe;
+    int64_t mode = -1;
+    rig.registrars.push_back([&](TaskKernel& k) {
+        k.register_class(game::kFrontEndClass, [&]() { return std::make_unique<FakeFrontEnd>(&fe, &mode); },
+                         "FakeFrontEnd");
+    });
+    rig.options.play_movies = true;   // kein nomovies
+    rig.options.start_mission = true;  // wie Engine bei --mission bzw. --sweep (start_mission_)
+    REQUIRE(rig.start());
+    CHECK(!static_cast<bool>(fe));  // kein Front End, also auch kein Filmbildschirm (Modus 4)
+    CHECK_EQ(mode, int64_t{-1});
+    CHECK_EQ(cap.count("[ROOT]: Play movies!"), size_t{0});
+    CHECK_EQ(cap.count_prefix("Video übersprungen"), size_t{0});
+    CHECK_EQ(cap.count("[ROOT]: Startschalter --mission: Einsatz ohne Front End"), size_t{1});
+    CHECK(static_cast<bool>(rig.flow->transition()));  // Übergang von 0x22 wie nach LaunchTeam
+}

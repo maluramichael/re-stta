@@ -1,6 +1,7 @@
 // ui::frontend::FrontEndHost der Engine (app/front_end_host.h).
 #include "app/front_end_host.h"
 
+#include "app/flow_host.h"
 #include "core/log.h"
 
 #include <algorithm>
@@ -110,12 +111,22 @@ void EngineFrontEndHost::mission_selected(std::string_view level_name, bool trai
     selection_ = Selection{std::string(level_name), training};
     log::info("Front End: Einsatz gewählt: %.*s%s", static_cast<int>(level_name.size()), level_name.data(),
               training ? " (Training)" : "");
+    // 0x5bb1a4 der Wurzel (connect_training_flag): Training 1, sonst 0.
+    if (links_.set_training) links_.set_training(training);
 }
 
-void EngineFrontEndHost::preselect_mission(std::string_view level_name, bool training) {
+void EngineFrontEndHost::preselect_mission(std::string_view level_name, bool training, std::string_view origin) {
     selection_ = Selection{std::string(level_name), training};
-    log::info("Startschalter --mission: Einsatz %.*s%s", static_cast<int>(level_name.size()), level_name.data(),
-              training ? " (Training)" : "");
+    log::info("%.*s: Einsatz %.*s%s", static_cast<int>(origin.size()), origin.data(), static_cast<int>(level_name.size()),
+              level_name.data(), training ? " (Training)" : "");
+    if (links_.set_training) links_.set_training(training);
+}
+
+void connect_training_flag(EngineFrontEndHost& front_end, EngineFlowHost& flow) {
+    front_end.links().set_training = [&flow](bool training) {
+        if (flow.exchange_campaign_fresh_start(training) != training)
+            log::info("Wurzel: Training (0x5bb1a4) %d", training ? 1 : 0);
+    };
 }
 
 void EngineFrontEndHost::set_save_root(const SaveRoot& root) {

@@ -158,8 +158,16 @@ Engine::Engine(const CommandLine& command_line)
             log::warn("Testschalter planen bis Bild %d, --frames endet nach Bild %d", last, command_line_.frames);
         // Debug-Schnittstelle: Skript lesen, Live-Ordner vorbereiten. Ohne lesbares Skript kein Start (Exit-Code 1).
         if (debug_ && !debug_->open()) return false;
-        // --mission NAME (seit Welle 6): Level und Training aus der Leveltabelle; unbekannt: kein Start (Exit-Code 1).
-        if (!command_line_.mission.empty()) {
+        // --sweep zusammen mit --mission: Fehler (app/command_line.h), kein Start (Exit-Code 1).
+        if (const Status st = check_sweep(command_line_); !st) {
+            log::error("%s", st.error().c_str());
+            return false;
+        }
+        // --sweep [N] (seit Welle 7, 13.19): erster Level wie --mission, die übrigen über den Neustart der Wurzel.
+        if (command_line_.sweep > 0) {
+            if (!start_sweep()) return false;
+        } else if (!command_line_.mission.empty()) {
+            // --mission NAME (seit Welle 6): Level und Training aus der Leveltabelle; unbekannt: kein Start (Exit 1).
             auto m = resolve_mission(command_line_.mission, mission::level_table(), mission::training_levels());
             if (!m) {
                 log::error("%s", m.error().c_str());
@@ -275,6 +283,10 @@ void Engine::link_services() {
     };
     // Welle 6: nach write_platoon findet die Dateischicht den neuen Stand (Zwischenspeicher der Ordner leeren).
     fe.files_changed = [this] { files_.clear_cache(); };
+    // Welle 7 (w7-ablauf): Ergebnis des letzten Einsatzes für die Nachbesprechung; jede Wahl eines Einsatzes setzt
+    // 0x5bb1a4 der Wurzel (Training nach dem Sieg zurück in die Trainingsauswahl, 13.18).
+    fe.last_mission_result = [this] { return mission_host_.last_result(); };
+    connect_training_flag(front_end_, flow_host_);
 
     // ---------------------------------------------------------------- MissionHost (Klasse 4)
     EngineMissionHost::Links& ml = mission_host_.links();
@@ -320,6 +332,8 @@ void Engine::link_services() {
         input::register_input_task_class(k, std::move(hooks));
     });
     ml.make_scene = [this](const mission::LevelEntry& level) -> std::unique_ptr<mission::MissionScene> {
+        // --sweep: Startzeile vor allem anderen dieses Einsatzes (Fehler zählen ab hier, auch beim Laden).
+        if (sweep_) sweep_->mission_created(level.name);
         MissionSceneServices s;
         s.files = &files_;
         s.renderer = &renderer_;
@@ -332,6 +346,13 @@ void Engine::link_services() {
         s.seed = seed.seed;
         s.seed_from_command_line = seed.from_command_line;
         s.released = [this] { purge_pending_ = true; };
+        // Welle 7 (w7-ablauf): Ergebnis beim ersten Ausgang ungleich Running (vor Schlussblende und Abbau), Training
+        // wie beim Anlegen (die Wahl kann beim Ende schon auf dem nächsten Einsatz stehen); Abbau der Szene an den
+        // Durchlauf (Ladefehler).
+        s.ended = [this](const EngineMissionScene& sc) { mission_host_.store_result(sc.runtime().result(sc.training())); };
+        s.closing = [this](const EngineMissionScene& sc) {
+            if (sweep_) sweep_->scene_closed(sc.started());
+        };
         auto scene = std::make_unique<EngineMissionScene>(s, level, &active_scene_);
         // Tooltip des Front Ends ("Launch Team!") nicht in den Einsatz mitnehmen (Bruch Integration Welle 6: der Knopf
         // meldet beim Abbau kein Verlassen, der Text blieb am Zeiger stehen).
@@ -347,6 +368,8 @@ void Engine::link_services() {
         ms.renderer = &renderer_;
         ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
         scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
+        // --sweep: Zähler nach den Einhängern der Systeme in Phase E (Ereignisse des Ticks sind dann gesammelt).
+        if (sweep_) hook_sweep(*scene);
         return scene;
     };
 
@@ -394,7 +417,11 @@ void Engine::load_surface() {
     set_own_cursor(true);
 }
 
-Engine::~Engine() { stop(); }
+Engine::~Engine() {
+    stop();
+    // Eigene Logsenke des Durchlaufs (start_sweep) vor dem Zähler freigeben.
+    if (own_log_sink_) log::set_sink(nullptr, nullptr);
+}
 
 bool Engine::start() {
     log::info("restta, Spielordner %s", game_dir_.c_str());
@@ -416,7 +443,12 @@ LoopConfig Engine::loop_config() const {
 }
 
 int Engine::run() {
-    const int code = loop_.run(loop_config());
+    int code = loop_.run(loop_config());
+    if (sweep_) {
+        // --sweep: nach der Schleife keine Meldungen mehr (Abbau beim Herunterfahren); Exit-Code des Durchlaufs.
+        sweep_->halt();
+        code = sweep_->exit_code(code);
+    }
     // Debug-Schnittstelle: quit CODE, Fehler im Skript (3) oder Skript nicht fertig (4) bestimmen den Exit-Code.
     return debug_ ? debug_->finish(code) : code;
 }
@@ -490,6 +522,44 @@ void Engine::purge_mission_textures() {
 
 const world::CameraView* Engine::mission_view() const {
     return active_scene_ ? active_scene_->last_view() : nullptr;
+}
+
+uint64_t Engine::log_errors() const {
+    if (debug_) return debug_->log_errors();
+    return own_log_sink_ ? log_errors_.count() : 0;
+}
+
+bool Engine::start_sweep() {
+    // Fehlerzeilen zählen: Der Log hat genau eine Senke. Mit Debug-Schnittstelle hält sie DebugConsole (zählt selbst),
+    // sonst setzt die Engine eine eigene (freigegeben im Destruktor).
+    if (!debug_) {
+        log::set_sink(&LogErrorCounter::sink, &log_errors_);
+        own_log_sink_ = true;
+    }
+    SweepHooks h;
+    h.errors = [this] { return log_errors(); };
+    h.select = [this](const SweepLevel& l) { front_end_.preselect_mission(l.name, l.training, "Durchlauf"); };
+    h.quit = [this] { loop_.request_quit(); };
+    sweep_ = std::make_unique<Sweep>(sweep_levels(mission::level_table(), mission::training_levels()),
+                                     command_line_.sweep, std::move(h));
+    if (!sweep_->start()) return false;
+    // Wie --mission: Wurzel ohne Front End und ohne Filme (game/flow.h FlowOptions::start_mission).
+    start_mission_ = true;
+    return true;
+}
+
+void Engine::hook_sweep(EngineMissionScene& scene) {
+    // Ende der Phase E je Tick (erst nach dem Entsperren durch die Wurzel, also ab dem ersten Tick des Einsatzes).
+    // Den Ausgang der Steuerung liest der Durchlauf aus MissionStatus (Phase D), damit ein Sieg oder eine Niederlage
+    // des Skripts vor N Ticks ebenfalls mit Neustart endet, bevor der Einsatz-Task ihn sieht.
+    EngineMissionScene* sc = &scene;
+    scene.runtime().add(MissionStage::E, [this, sc](const FrameTime&) {
+        if (!sweep_) return;
+        MissionRuntime& rt = sc->runtime();
+        if (rt.end_requested()) return;
+        if (sweep_->tick(rt.units, rt.events, rt.status.outcome, sc->nav_query()))
+            rt.request_end(mission::MissionOutcome::Restart);
+    });
 }
 
 void Engine::load_locale() {

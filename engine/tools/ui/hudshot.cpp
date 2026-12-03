@@ -1,20 +1,26 @@
 // restta_hudshot: zeichnet das HUD des Einsatzes (ui/ingame/hud.h) über einem schwarzen Bild mit einem erfundenen
 // Strike-Team (fünf Soldaten in den Plätzen 1 bis 5, zwei gewählt, Formationsleiste offen, laufender Dialog) und
-// schreibt den Rückpuffer des letzten Bildes als PNG (Paket w6-hud). Ohne Schrift: der TextRenderer zeichnet nichts.
+// schreibt den Rückpuffer des letzten Bildes als PNG (Paket w6-hud). Seit w7-hud-ton mit Schrift und Locale: Sprechkopf
+// mit Gesicht und Beschriftung (STTH_DEF SS1 von C1M1A, Zahlen wie 0x57a728), Gesicht und Rang je Platz (Gesichter 2
+// bis 6, Ränge 0 bis 4), großes Gesicht in UnitInfo; mit --letterbox die Kinobalken einer Skriptfahrt.
 // Zweck: Lage der Leisten gegen das Referenzbild des Originals (Einsatz C1M1A, 1040x827), Vergleich außerhalb des Repos.
 //
 // Aufruf: restta_hudshot [--data ORDNER] [--frames N] [--background] [--width W] [--height H] [--out DATEI]
+//                        [--letterbox] [--lang ENDUNG]
 //   --data       Spielordner (sonst RESTTA_DATA)
 //   --frames N   nach N Bildern beenden (Vorgabe 30); das PNG kommt aus dem letzten Bild
 //   --background Fenster ohne Fokus
 //   --width, --height  logische Fläche (Vorgabe 1040 x 827 wie das Referenzbild)
 //   --out DATEI  Name neben der Exe oder Pfad mit Ordner (Vorgabe restta_hudshot.png neben der Exe)
+//   --letterbox  Kinobalken an (Skriptfahrt der Kamera)
+//   --lang       Endung der Locale (Vorgabe eng)
 // Log: restta_hudshot.log neben der Exe. Exit 0 nur mit geschriebenem PNG.
 #include "assets/png.h"
 #include "core/files.h"
 #include "core/log.h"
 #include "game/events.h"
 #include "game/units/unit.h"
+#include "game_data/locale.h"
 #include "gfx/texture_registry.h"
 #include "input/input_frame.h"
 #include "mission/commands.h"
@@ -50,6 +56,8 @@ struct Options {
     int width = 1040;
     int height = 827;
     bool background = false;
+    bool letterbox = false;
+    std::string lang = "eng";
 };
 
 Options parse_args(int argc, char** argv) {
@@ -61,6 +69,8 @@ Options parse_args(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--out") && i + 1 < argc) o.out = argv[++i];
         else if (!std::strcmp(argv[i], "--width") && i + 1 < argc) o.width = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--height") && i + 1 < argc) o.height = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--letterbox")) o.letterbox = true;
+        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc) o.lang = argv[++i];
         else rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
@@ -182,6 +192,25 @@ int restta_main(int argc, char** argv) {
         rlog::error("HUD: %s", hs.error().c_str());
         code = 4;
     }
+    // Schrift und Locale für Zielzeile und Beschriftung des Sprechkopfs (w7-hud-ton).
+    ui::FontSet fonts;
+    if (const restta::Status fst =
+            fonts.load(fs, opt.lang, [&registry](std::string_view path) { return registry.get_id(path); });
+        !fst)
+        rlog::warn("Schrift: %s, Texte fehlen", fst.error().c_str());
+    const auto language = restta::game_data::language_from_ext(opt.lang);
+    auto locale = restta::game_data::load_locale(fs, language ? *language : restta::game_data::Language::English);
+    if (locale) {
+        const restta::game_data::LocaleTable* loc = &*locale;
+        hud.set_locale([loc](int line) { return std::string(loc->line(line)); });
+    } else {
+        rlog::warn("Locale: %s", locale.error().c_str());
+    }
+    // Gesicht und Rang je Platz: Gesicht 2 + Platz, Rang = Platz (erfunden, sichtbar verschieden).
+    hud.set_slot_portraits([](const units::Unit& u) {
+        return ingame::Hud::SlotPortrait{2 + u.platoon_slot, u.platoon_slot};
+    });
+    hud.set_letterbox(opt.letterbox);
 
     // Stand: fünf Soldaten, Plätze 1 und 2 gewählt, Formationsleiste offen (Knopf f), Dialog läuft, Kompass gedreht.
     units::UnitList list;
@@ -190,7 +219,10 @@ int restta_main(int argc, char** argv) {
     ingame::HudContext ctx{list, sink, events};
     restta::mission::MissionStatus status;
     status.level = "C1M1A";
-    status.dialogue = "hudshot";
+    status.dialogue = "C1M1A_Dialogue_SS1";
+    status.dialogue_number = 1;
+    status.dialogue_def = restta::mission::DialogueDef{14, 65, 908, -1, -1, 0};  // SS1 (0x57a728)
+    status.objective_line = 0x262;  // Ziel 1 von C1M1A (locale_get_string_offset(0x261, 1))
     make_team(list);
     if (code == 0) {
         hud.update(list, status);
@@ -200,12 +232,14 @@ int restta_main(int argc, char** argv) {
         hud.update(list, status);
         click(hud, ctx, ingame::kFormationIconButton, opt.width, opt.height);
         hud.set_compass(0.6f);
-        hud.update(list, status);
+        // Sprechkopf ganz eingeblendet (8 Takte), Zielzeile ausgeblinkt (30 Takte), Kinobalken ganz da (15 Takte).
+        for (int i = 0; i < 40; ++i) hud.update(list, status);
         for (const std::string& l : hud.debug_lines()) rlog::info("hud| %s", l.c_str());
     }
 
     render::CanvasRenderer canvas(renderer);
-    NullText text;
+    NullText null_text;
+    const ui::TextRenderer& text = fonts.loaded() ? static_cast<const ui::TextRenderer&>(fonts) : null_text;
     std::vector<uint8_t> rgb;
     int frame_count = 0;
     while (code == 0 && frame_count < opt.max_frames && window.pump()) {

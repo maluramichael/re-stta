@@ -1,0 +1,202 @@
+# Abnahme Meilenstein 7, "Sieg führt in den nächsten Einsatz" (Integration Welle 7, Entscheidung 13.18): vom Hauptmenü
+# über Training C1M1A (Menüweg aus c1m1a.txt), Sieg in C1M1A (Klickfolge aus c1m1a-sieg.txt, nur click, drag und
+# key, Entscheidung 13.13), zurück in die Trainingsauswahl (0x5bb1a4 = 1), dann das nächste Training C1M1B
+# (TR_3 "Weapons Proficiency", Vorlage 1 über 0x58bf4c) bis zur Karte. Dazu Besprechung und Zugplätze je Training.
+# Aufruf im Spielordner, mit dem Originalschalter nomovies (13.17):
+#   restta.exe nomovies --background --settings <Temp>/restta.ini --seed 1 \
+#              --script <Repo>/tools/restta-scripts/training-weg.txt
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle7-weg-*.png. Exit-Code 0, wenn C1M1B nach dem Sieg läuft.
+
+# Hauptmenü 0x23: warten, bis der Knopf Training anklickbar ist, dann die Einblende der Bildschirmverwaltung abwarten
+# (Bilder sonst halb dunkel; geklickt werden darf schon während der Blende).
+waitfor ui Training 900
+waitfor state "bildschirmblende: aus" 300
+texts
+ui
+state
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-hauptmenue.png
+click Training
+
+# Trainingsauswahl 0x31: erstes Training (TR_1 = C1M1A).
+waitfor ui TR_1
+waitfor state "bildschirmblende: aus" 300
+waitfor text "Training" 300
+texts
+ui
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-trainingsauswahl.png
+click TR_1
+
+# Übersicht 0x27: weiter zur Einsatzbesprechung (c5).
+waitfor ui c5
+waitfor state "bildschirmblende: aus" 300
+ui
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-uebersicht.png
+click c5
+
+# Kampagnenseite 0x28: LaunchTeam startet den Einsatz.
+waitfor ui LaunchTeam
+waitfor state "bildschirmblende: aus" 300
+ui
+texts
+state
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-einsatzbesprechung.png
+click LaunchTeam
+
+# Einsatz geladen, Blenden fertig, Strike-Team gelandet.
+waitfor state "ladebildschirm: aus" 1800
+waitfor state "wurzelblende: aus" 600
+waitfor log "C1M1A: Dropship landed" 300
+wait 30
+units
+objectives
+hud
+nodes
+stats
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-start.png
+
+# Ziel 1: Dialog SS1 nach 1 s (Sprechkopf), Ende nach der Länge der Sprache plus Ausblenden (13.11).
+waitfor log "C1M1A: Play SS1 dialogue" 600
+wait 20
+sounds
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-ss1-sprechkopf.png
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS1" 3000
+wait 60
+
+# Ziel 2: Kamera weiter weg und nach +x drehen, Spielfigur wählen, zu SS2, dann Look, dann Umsehen.
+key KpMinus
+key KpMinus
+drag 243,240 400,240 right 10
+wait 10
+click unit:13
+waitfor state "gewählt: 1" 60
+click world:238.78,280.55 right
+waitfor log "C1M1A: Play SS2 dialogue" 1200
+orders
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-ss2-bewegung.png
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS2" 3000
+wait 60
+click world:255.16,280.97 right
+waitfor log "C1M1A: Mouse look checking enabled" 1200
+wait 30
+drag 320,240 340,240 right 10
+waitfor log "C1M1A: GetRMBEvent TRUE" 600
+waitfor log "C1M1A: Play SS9 dialogue" 600
+waitfor state "dialog: -" 3000
+wait 60
+
+# Ziel 3: zu SS4 (über einen Zwischenpunkt im Bild), dort anhalten.
+click world:315,281 right
+wait 30
+click world:373.83,280.84 right
+waitfor log "Stop issued (SS4)" 1500
+waitfor log "C1M1A: Play SS4 dialogue" 3000
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS4" 3000
+
+# Ziel 4: Stealth (Knopf agg_1 im HUD), dann über Wall4 zu SS5.
+click agg_1
+waitfor log "C1M1A: Stealth mode" 120
+waitfor state "dialog: -" 3000
+wait 60
+drag 243,240 380,240 right 10
+wait 5
+click world:398,232 right
+wait 100
+click world:401.56,163.57 right
+waitfor log "Stop issued (SS5)" 1500
+
+# Ziel 5: an SS5 anhalten; danach Ziel 6: Aggressive (agg_3), über Wall5 zu SS7, unterwegs auf Klappziele feuern.
+waitfor log "C1M1A: Play SS5 dialogue" 3000
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS5" 3000
+click agg_3
+waitfor log "C1M1A: Aggressive mode" 120
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS10" 3000
+wait 60
+drag 243,240 400,240 right 10
+wait 5
+# Zwischen den blauen Klappzielen 10 und 11 stehen bleiben: Sie klappen auf, sobald ein Terraner näher als 30 m ist,
+# und der Soldat feuert im Stand (Aggressive feuert unterwegs nur bis 12 m).
+path 401.6,163.6,6.44 335,140,6.44
+click world:335,140 right
+wait 420
+weapons
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-aggressive-feuer.png
+click world:304.54,140.44 right
+wait 240
+click world:219.10,169.17 right
+waitfor log "Stop issued (SS7)" 1500
+
+# Ziel 7: an SS7 anhalten; SS7 öffnet den Käfig, Wall7 und die Brücke zu SS8.
+waitfor log "C1M1A: Play SS7 dialogue" 3000
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS7" 3000
+waitfor log "C1M1A: Open Bug cage" 60
+
+# Ziel 8: Berserk (agg_4), über Wall7 auf die Rampe zum Käfig (Knoten 75 des Wegnetzes, 23 m vor dem Bug), der Soldat
+# feuert im Berserk-Modus auf den Arbeiter-Bug (Typ 0x1b, in Stealth und Normal ausgeschlossen).
+click agg_4
+waitfor log "C1M1A: Berserk mode" 120
+waitfor state "dialog: -" 3000
+wait 60
+click world:218.35,189.83 right
+wait 120
+drag 243,240 400,240 right 10
+wait 5
+click world:200.14,216.72 right
+wait 90
+units
+weapons
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-berserk-kaefig.png
+waitfor log "C1M1A: Worker bug killed" 1500
+weapons
+units
+waitfor log "C1M1A: Play SS14 dialogue" 300
+waitfor state "dialog: -" 3000
+wait 60
+
+# Ziel 9: über die Brücke zu SS8 (Ziellinie), Dialog SS8, Sieg.
+click world:198.68,266.25 right
+waitfor log "C1M1A: Play SS8 dialogue" 1500
+unitdraw
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-ss8-ziellinie.png
+waitfor log "C1M1A: Mission completed" 3000
+waitfor log "SUCCESS!!" 300
+objectives
+state
+# Endbildschirm: Nachbesprechung des Front Ends nach der Schlussblende.
+waitfor state "einsatz: nein" 900
+waitfor state "bildschirmblende: aus" 600
+wait 60
+state
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1a-endbildschirm.png
+result
+
+# Trainingsauswahl nach dem Sieg: das nächste Training C1M1B (TR_3).
+waitfor ui TR_3 600
+ui
+click TR_3
+waitfor ui c5 900
+waitfor state "bildschirmblende: aus" 300
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1b-uebersicht.png
+click c5
+waitfor ui LaunchTeam 900
+waitfor state "bildschirmblende: aus" 300
+ui
+texts
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1b-besprechung.png
+click LaunchTeam
+waitfor state "einsatz: C1M1B läuft" 1800
+waitfor log "Ladebildschirm aus" 600
+waitfor log "Strike-Team abgesetzt" 300
+waitfor state "wurzelblende: aus" 300
+wait 30
+state
+units
+start
+objectives
+stats
+shot ~/.claude/screenshots/re-stta/3251/welle7-weg-c1m1b-start.png
+quit 0

@@ -64,6 +64,15 @@
 // Logsenke (waitfor log) und ruft je Bild in der Ebene der Testschalter DebugConsole::after_frame (nach end_frame, vor
 // dem swap: shot liest das fertige Bild). Die Befehle der Engine stehen in app/debug_engine.cpp. Ohne die Schalter gibt
 // es nichts davon.
+//
+// Welle 7 (w7-ablauf): Ergebnis jedes Einsatzes (MissionSceneServices::ended -> EngineMissionHost::store_result) geht
+// über EngineFrontEndHost::Links::last_mission_result an das Front End; jede Wahl eines Einsatzes setzt 0x5bb1a4 der
+// Wurzel (connect_training_flag), damit ein Sieg im Training in die Trainingsauswahl führt (13.18). --sweep [N]
+// (app/sweep.h, 13.19): Startschritt CommandLine legt den Durchlauf an und wählt den ersten Level wie --mission;
+// make_scene schreibt die Startzeile und hängt in Phase E der Szene den Zähler ein (nach N Ticks
+// MissionRuntime::request_end(Restart), der nächste Level ist dann schon gewählt); der Abbau der Szene meldet
+// Ladefehler; run() liefert den Exit-Code des Durchlaufs. Fehlerzeilen zählt die Debug-Konsole bzw. ohne sie eine eigene
+// Logsenke (LogErrorCounter).
 #pragma once
 
 #include "app/command_line.h"
@@ -76,6 +85,7 @@
 #include "app/mission_systems.h"
 #include "app/movie_output.h"
 #include "app/startup.h"
+#include "app/sweep.h"
 #include "audio/sound_system.h"
 #include "config/settings.h"
 #include "core/files.h"
@@ -177,6 +187,10 @@ public:
     // und world:; nullptr vor dem ersten Bild).
     EngineMissionScene* mission_scene() { return active_scene_; }
     const world::CameraView* mission_view() const;
+    // Durchlauf aller Einsätze (--sweep); nullptr ohne.
+    const Sweep* sweep() const { return sweep_.get(); }
+    // Logzeilen der Stufe Error seit dem Start (Debug-Konsole bzw. eigene Senke; ohne beide 0).
+    uint64_t log_errors() const;
 
 private:
     void link_services();
@@ -195,6 +209,10 @@ private:
     void draw_fade();
     void draw_cursor();
     void take_shot(uint64_t frame);
+    // --sweep im Startschritt CommandLine: Durchlauf anlegen, ersten Level wählen. false bei Fehler (Exit-Code 1).
+    bool start_sweep();
+    // --sweep in make_scene: Startzeile, Zähler in Phase E der Szene.
+    void hook_sweep(EngineMissionScene& scene);
     // Zählungen des Einsatzes für die Logzeile je --shot und den Befehl stats; leer ohne gestartete Szene.
     std::string mission_stats_line(uint64_t frame) const;
     // Debug-Schnittstelle (app/debug_engine.cpp).
@@ -257,6 +275,11 @@ private:
     // Debug-Schnittstelle: Bildschirmverwaltung des Front-End-Tasks (gehört dem Task; vergessen über
     // ScreenManager::set_on_destroy) und die Konsole selbst (nur mit Schalter).
     ui::ScreenManager* screens_ = nullptr;
+    // --sweep (Welle 7): Durchlauf und, ohne Debug-Konsole, eigene Logsenke für die Fehlerzählung (vor debug_: die
+    // Konsole wird zuerst abgebaut und gibt dabei die Senke frei).
+    std::unique_ptr<Sweep> sweep_;
+    LogErrorCounter log_errors_;
+    bool own_log_sink_ = false;
     std::unique_ptr<DebugConsole> debug_;
 };
 

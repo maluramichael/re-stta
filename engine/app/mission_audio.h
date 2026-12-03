@@ -20,9 +20,13 @@
 //   DialogueFinished ab; das Skript liest es im nächsten Tick in Phase D.
 // - Ende des Einsatzes: end() (oder der Zerstörer).
 //
-// Effekte zu Ereignissen: Welcher Effekt zu einem Schuss, Treffer oder Tod gehört, steht in den Daten der Waffen und
-// Einheiten (Pakete w6-waffen, w6-einsatzeinheiten), nicht im Ereignis. Die Integration setzt dafür Regeln (Rules);
-// ohne Regel bleibt das Ereignis stumm. Belegte Einzelheiten stehen am Code in mission_audio.cpp.
+// Effekte zu Ereignissen (seit w7-hud-ton): Ohne eigene Regel gelten die Regeln des Originals aus dem Klassencode der
+// Exe (Tabellen und Belege in mission_audio.cpp): Schuss und Treffer der Smart Rifle (Klasse 0xa0) und des
+// Leichtgewehrs (0x9c), Fehlschuss der Smart Rifle, Tod je Bug-Klasse, Schrei und Verwundungsruf der Soldaten über die
+// Sprachgruppe ihres Gesichts (sound_say_for_unit_4f53c0, Tabelle 0x592488 +0x10). Eine gesetzte Regel (Rules) ersetzt
+// die des Originals für ihre Ereignisart (Tests, spätere Feinheiten). Zufall der Varianten über set_rng.
+// Der Kanal einer Waffe bzw. die Stimme einer Einheit gilt als belegt, solange Mixer::playing ihn meldet; ausgelaufene
+// Stimmen gibt erst SoundSystem::update frei (je Tick in app/engine.cpp). Ohne diesen Takt bliebe jeder Kanal belegt.
 #pragma once
 
 #include "audio/listener.h"
@@ -32,19 +36,61 @@
 #include "core/debug_commands.h"
 #include "core/files.h"
 #include "core/math.h"
+#include "core/random.h"
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "mission/script.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace restta::app {
+
+// Regeln des Originals als Exe-Tabelle (Entscheidung 13.1; Werte und Fundstellen in mission_audio.cpp, Datentest jeder
+// Zeile in tests/app/test_mission_audio.cpp gegen die Exe). Ein Ton ist base + rand() % count.
+struct SoundPick {
+    int32_t base = -1;          // Effekt-ID (0x597c78)
+    int32_t count = 1;          // Zahl der Varianten
+    uint32_t base_at = 0;       // Adresse des Operanden (push imm32, add reg,imm32) im Code
+    uint32_t count_at = 0;      // Adresse von mov ecx,N bzw. and eax,0x8000000X; 0 bei einer Variante
+    bool count_from_and = false;  // count_at ist and eax,0x8000000X (count = X + 1)
+};
+// Tod je Bug-Klasse (Typkatalog +0x04): Klassencode der Bugs spielt beim Sterben base + rand() % count an der Lage.
+struct DeathSound {
+    int32_t class_id = 0;
+    uint32_t handler = 0;  // Nachrichtenfunktion der Klasse (Beleg)
+    SoundPick pick;
+    uint32_t extra_at[2] = {0, 0};  // Arbeiter: weitere push-Operanden der Sprungtabelle (0x232, 0x233)
+};
+std::span<const DeathSound> death_sounds();
+const DeathSound* death_sound(int32_t class_id);
+// Smart Rifle (Klasse 0xa0, entry_a0_message_468f70) und Leichtgewehr (0x9c, entry_9c_message_462c80).
+struct RifleSounds {
+    SoundPick smart_hit;       // Treffer: Moritaloop 718 + rand() % 5 an der Mündung
+    SoundPick smart_plasma;    // Treffer auf Typ 21 (Plasma-Bug): 578 + rand() % 3 an der Mündung
+    SoundPick smart_armour;    // Treffer auf Typ 22 oder 25 (Rhino, Tanker): Querschläger 757 + rand() % 4 am Ziel
+    SoundPick smart_miss;      // Fehlschuss (0x80): Querschläger 757 + rand() % 4 am Zielpunkt
+    SoundPick beam_hit;        // Leichtgewehr: 725 an der Waffe, solange kein Ton der Waffe läuft
+    int32_t plasma_type = 21, rhino_type = 22, tanker_type = 25;
+    float beam_stop_seconds = 0.3f;  // 0x55c320: Ton der Waffe aus, wenn so lange kein Treffer kam
+};
+const RifleSounds& rifle_sounds();
+inline constexpr int32_t kSmartRifleClass = 0xa0;
+inline constexpr int32_t kLightRifleClass = 0x9c;
+// Rufe der Soldaten (unit_voice_event_42c190 über sound_say_for_unit_4f53c0): Eintrag der Sprachgruppe des Gesichts.
+inline constexpr int kScreamEntry = 0x30;     // Fall 0x8000: 0x30 + rand() % 10 (Mscream1..10 bzw. Fscream)
+inline constexpr int kScreamVariants = 10;
+inline constexpr int kScreamChance = 10;      // low_health_notify_42c760: rand() % 100 < 10 bei Gesundheit < 0
+inline constexpr int kWoundEntry = 0xe;       // Fall 8: 0xe + rand() % 2
+inline constexpr float kWoundRatio = 0.2f;    // 0x55c32c: erstes Unterschreiten von Gesundheit / Höchstwert
 
 // Zeilen eines Sprechkopf-Ablaufs aus STTH_DEF (24 Byte = zwei Einträge zu 12 Byte, audio/voice.h): Zeile
 // {head, speech, text_line} und Abschluss {unknown_0c, unknown_10, unknown_14}. Ist unknown_0c nicht -1, ist der
@@ -76,6 +122,28 @@ public:
     void set_rules(Rules rules) { rules_ = std::move(rules); }
     // Einheiten für die Lage von UnitKilled und OrderIssued (nullptr: pos des Ereignisses).
     void set_units(const game::units::UnitList* units) { units_ = units; }
+
+    // ---------------------------------------------------------------- Ergänzung w7-hud-ton
+    // Zufall für die Wahl der Varianten (rand() % n im Klassencode) und die Rufe (rand() % 100 < 10). nullptr: immer
+    // die erste Variante, keine Rufe. ABWEICHUNG: Das Original zieht aus demselben rand() wie die Spielregeln; die
+    // Engine gibt dem Ton einen eigenen MsvcRand, damit Ton an oder aus den Ablauf nicht ändert (Vorschlag an die
+    // Integration: eigene Instanz mit der Saat des Einsatzes).
+    void set_rng(MsvcRand* rng) { rng_ = rng; }
+    // Gesicht (Index in game::units::face_table(), Soldat +0x84) einer Einheit des Strike-Teams; -1 ohne. Aus dem
+    // Gesicht folgt die Sprachgruppe (FaceEntry::voice_group) für Schrei und Verwundungsruf.
+    using FaceFn = std::function<int(const game::units::Unit& unit)>;
+    void set_face_source(FaceFn fn) { face_of_ = std::move(fn); }
+    // Zähler je Ereignisart der Regeln (für "sounds" und Tests).
+    enum class Cue : uint8_t { Shot, Miss, Death, Scream, Wound, Order, Hit, Count };
+    struct CueCount {
+        uint64_t requested = 0;  // Regel hat einen Ton gewählt
+        uint64_t played = 0;     // Kanal gestartet
+        uint64_t culled = 0;     // nach Reichweite ausgeschlossen
+        uint64_t busy = 0;       // nicht gestartet, weil der Kanal der Waffe bzw. die Stimme der Einheit noch läuft
+    };
+    const CueCount& cue(Cue c) const { return cues_[static_cast<size_t>(c)]; }
+    // Zuletzt von einer Regel gewählter Ton (Effekt-ID bzw. 1000 · Gruppe + Eintrag bei Rufen), -1 ohne.
+    int last_cue_sound() const { return last_cue_sound_; }
 
     // ---------------------------------------------------------------- Lebenslauf
     // Create des Skripts: Hörerzustand zurück (sound_init_block_4f4f40), Ereignisse ab jetzt lesen.
@@ -129,8 +197,32 @@ private:
         int played = 0;
         int culled = 0;
     };
-    void on_event(const game::GameEvent& e);
+    void on_event(const std::vector<game::GameEvent>& batch, size_t index);
     std::optional<vec3> unit_position(game::units::UnitId id) const;
+    // Regeln des Originals (mission_audio.cpp).
+    int pick(int base, int count);
+    audio::Channel cue_effect(Cue c, int effect, std::optional<vec3> pos);
+    void original_weapon(const std::vector<game::GameEvent>& batch, size_t index);
+    void original_death(const game::GameEvent& e);
+    void original_wound(const game::GameEvent& e);
+    void say(Cue c, const game::units::Unit& u, int entry);
+    void beam_tick();
+    std::shared_ptr<const audio::PcmBuffer> voice_pcm(int group, int entry);
+
+    MsvcRand* rng_ = nullptr;
+    FaceFn face_of_;
+    std::array<CueCount, static_cast<size_t>(Cue::Count)> cues_{};
+    int last_cue_sound_ = -1;
+    struct WeaponSound {
+        audio::Channel channel = audio::kNoChannel;  // Smart Rifle +0x168, Leichtgewehr +0x48
+        uint64_t last_hit_tick = 0;                   // Leichtgewehr +0x34 (Zeit seit dem letzten Treffer)
+        bool beam = false;
+    };
+    std::map<uint64_t, WeaponSound> weapon_sounds_;              // Schlüssel: Einheit · 8 + Waffenplatz
+    std::map<game::units::UnitId, audio::Channel> unit_voices_;  // Stimme je Einheit (+0x37 der Steuerung)
+    std::map<game::units::UnitId, bool> wounded_;                // Verwundungsruf gemeldet (+0x2c Bit 0x800)
+    std::map<int, std::shared_ptr<const audio::PcmBuffer>> voice_cache_;  // 1000 · Gruppe + Eintrag
+    std::map<int, bool> voice_tried_;
 
     audio::SoundSystem& sound_;
     game::EventQueue& events_;

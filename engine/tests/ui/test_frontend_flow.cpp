@@ -8,11 +8,15 @@
 #include "core/debug_commands.h"
 #include "core/files.h"
 #include "core/tasks.h"
+#include "game/campaign.h"
 #include "game/flow.h"
+#include "game/units/soldier.h"
+#include "game/units/type_catalog.h"
 #include "game_data/locale.h"
 #include "game_data/platoon_file.h"
 #include "input/input_frame.h"
 #include "mission/level_table.h"
+#include "mission/mission_result.h"
 #include "ui/button.h"
 #include "ui/editbox.h"
 #include "ui/frame_widget.h"
@@ -146,7 +150,26 @@ constexpr std::string_view kFakeInterface =
     "PB2=\"LS_LOAD_OK\" \"ok_icon\" 0 500 400 40 40\n"
     "PB3=\"LS_LOAD_CANCEL\" \"back\" 0 560 400 40 40\n"
     "PB4=\"LS_SAVE_OK\" \"ok_icon\" 0 400 400 40 40\n"
-    "PB5=\"LS_SAVE_CANCEL\" \"back\" 0 450 400 40 40\n";
+    "PB5=\"LS_SAVE_CANCEL\" \"back\" 0 450 400 40 40\n"
+    "[F16]\n"
+    "D=\"MissionDebrief\" 327 355\n"
+    "B0=\"info\" -1 400 40 5 256 8 0 0 0 0 0 0\n"
+    "B1=\"obj\" -1 1 21 42 230 37 0 0 0 0 0 0\n"
+    "B2=\"text\" -1 2 21 97 229 35 0 0 0 0 0 0\n"
+    "B3=\"vert\" -1 1000 312 85 9 208 0 0 0 0 0 0\n"
+    "PB0=\"DebriefDown\" \"scrolldn\" 0 261 301 18 19\n"
+    "PB1=\"DebriefUp\" \"scrollup\" 0 261 283 18 18\n"
+    "[F17]\n"
+    "D=\"MissionResults\" 313 301\n"
+    "B0=\"name\" -1 1 44 24 240 8 0 0 0 0 0 0\n"
+    "B1=\"l30\" -1 30 132 42 78 8 0 0 0 0 0 0\n"
+    "B2=\"v31\" -1 31 214 42 52 8 0 0 0 0 0 0\n"
+    "B3=\"l40\" -1 40 129 99 78 8 0 0 0 0 0 0\n"
+    "B4=\"v41\" -1 41 213 99 52 8 0 0 0 0 0 0\n"
+    "B5=\"title\" -1 1000 177 277 125 9 0 0 0 0 0 0\n"
+    "[F18]\n"
+    "D=\"Upgrades\" 313 301\n"
+    "B0=\"title\" -1 1000 177 277 125 9 0 0 0 0 0 0\n";
 
 // Erfundene Karten: Bild 0 kleiner als der Platz (mittig), Marke 1 und zwei Marken 3; Symbole 1 und 3.
 constexpr std::string_view kFakeTacMaps =
@@ -395,7 +418,7 @@ public:
     const game_data::LocaleTable& locale() const override { return locale_table; }
     game_data::Language language() const override { return game_data::Language::English; }
     const ui::TextRenderer& text() const override { return text_renderer; }
-    std::span<const mission::LevelEntry> levels() const override { return kFakeLevels; }
+    std::span<const mission::LevelEntry> levels() const override { return level_span; }
     std::span<const std::string_view> training_levels() const override { return kFakeTraining; }
     std::unique_ptr<ui::ScreenHost> make_screens() override {
         auto s = std::make_unique<StackScreens>(fs);
@@ -424,11 +447,18 @@ public:
     void load_effects(uint32_t mask) override { effect_groups.push_back({true, mask}); }
     void free_effects(uint32_t mask) override { effect_groups.push_back({false, mask}); }
     void set_tooltip(std::string_view text) override { tooltips.push_back(std::string(text)); }
-    // Schreibt nie in den Spielordner (RESTTA_DATA bleibt unberührt), zeichnet nur auf.
+    // Schreibt nie in den Spielordner (RESTTA_DATA bleibt unberührt), zeichnet nur auf. Mit persist zusätzlich nach
+    // platoons/ der ersten Wurzel (ein Temp-Ordner vor dem Spielordner, wie Entscheidung 13.14).
     bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) override {
         written.push_back({std::string(file_name), std::vector<uint8_t>(bytes.begin(), bytes.end())});
+        if (persist) {
+            if (!fs.write_all("platoons/" + std::string(file_name), bytes)) return false;
+            fs.clear_cache();
+        }
         return true;
     }
+    // Ergebnis des letzten Einsatzes (seit Welle 7, Engine-Seite w7-ablauf).
+    const mission::MissionResult* last_mission_result() const override { return result ? &*result : nullptr; }
 
     files::FileSystem fs;
     game_data::LocaleTable locale_table;
@@ -447,6 +477,9 @@ public:
     std::vector<std::pair<bool, uint32_t>> effect_groups;  // (laden, Maske)
     std::vector<std::string> tooltips;
     std::vector<std::pair<std::string, std::vector<uint8_t>>> written;
+    std::span<const mission::LevelEntry> level_span = kFakeLevels;
+    std::optional<mission::MissionResult> result;
+    bool persist = false;
 };
 
 // Elter des Front Ends, zeichnet ChildEnded auf.
@@ -469,14 +502,15 @@ constexpr TaskClass kProbeClass = 0x7e;
 
 // Zusammenbau: Kern, Wurzel-Attrappe, Front End, Eingabe je Takt.
 struct Rig {
+    // save_dir: eigene Wurzel vor root, in die write_platoon schreibt (Laden und Speichern, Nachbesprechung).
+    Rig(std::string root, bool with_data, const std::string& save_dir) : Rig(save_dir, with_data) {
+        host.fs.add_root(std::move(root));
+        host.persist = true;
+        if (data) load_locale();
+    }
     explicit Rig(std::string root, bool with_data) : host(std::move(root)), data(with_data) {
         if (data) {
-            // Wie die Engine: LocaleData der Sprache, dann die Ergänzung stta-re-locale.txt (Zeilen ab 1002, darunter
-            // 0x406, 0x407, 0x433 des Front Ends).
-            auto loc = game_data::load_locale(host.fs, game_data::Language::English);
-            if (loc) host.locale_table = loc.take();
-            if (auto overlay = host.fs.read_text(game_data::kLocaleOverlayFile))
-                host.locale_table.apply_overlay(*overlay);
+            load_locale();
         } else {
             host.locale_table.set_line(fe::kLineWelcome, "Willkommen");
             host.locale_table.set_line(fe::kLineWelcomeBack, "Hallo %s");
@@ -485,6 +519,14 @@ struct Rig {
         kernel.register_class(kProbeClass, [this]() { return std::make_unique<ProbeTask>(ended); }, "Probe");
         fe::register_front_end_class(kernel, host);
         probe = kernel.spawn(kProbeClass, TaskId{});
+    }
+
+    // Wie die Engine: LocaleData der Sprache, dann die Ergänzung stta-re-locale.txt (Zeilen ab 1002, darunter
+    // 0x406, 0x407, 0x433 des Front Ends).
+    void load_locale() {
+        auto loc = game_data::load_locale(host.fs, game_data::Language::English);
+        if (loc) host.locale_table = loc.take();
+        if (auto overlay = host.fs.read_text(game_data::kLocaleOverlayFile)) host.locale_table.apply_overlay(*overlay);
     }
 
     TaskId start(int64_t mode) {
@@ -1409,4 +1451,328 @@ TEST("ui: frontend Übersicht zeichnet die Geschichte mit Schrift 1 (fn_5298f0, 
         CHECK(d.font == ui::FontId::TextBlocks);
     }
     CHECK_EQ(blocks, 1);
+}
+
+// ================================================================ Kampagne (seit Welle 7, w7-kampagne)
+
+namespace {
+
+// Kampagnenzug mit vier Soldaten auf 36 bis 39 und einem auf 0 (ohne RESTTA_DATA).
+game_data::PlatoonFile campaign_platoon(std::string_view level) {
+    namespace u = game::units;
+    const u::TypeCatalog types{u::type_table()};
+    game_data::PlatoonFile p;
+    p.save_name = "Test";
+    p.lieutenant = "Rico";
+    p.platoon_name = "Alpha";
+    p.current_level = std::string(level);
+    p.upgrade_points = 4;
+    for (int i : {36, 37, 38, 39, 0}) {
+        u::Soldier s;
+        s.name = "S" + std::to_string(i);
+        s.stats = {10, 20, 30, 100, 5, 6, 7};
+        p.units[static_cast<size_t>(i)] = u::to_saved(s, types);
+    }
+    return p;
+}
+
+bool put_platoon(const std::string& root, int slot, const game_data::PlatoonFile& p) {
+    files::FileSystem fs(root);
+    return fs.write_all(game_data::platoon_path(slot), game_data::write_platoon(p, "Mon Jan 01 00:00:00 2001\n"));
+}
+
+// Ergebnis eines Sieges: alle Soldaten des Strike Teams leben, je zwei Tötungen; dead_slot fällt (-1 keiner).
+mission::MissionResult won_result(const game_data::PlatoonFile& p, std::string_view level, int dead_slot) {
+    mission::MissionResult r;
+    r.level = std::string(level);
+    r.outcome = mission::MissionOutcome::Won;
+    for (int slot = 36; slot <= 56; ++slot) {
+        if (!p.units[static_cast<size_t>(slot)]) continue;
+        mission::SoldierResult s;
+        s.platoon_slot = slot;
+        s.alive = slot != dead_slot;
+        s.kills = 2;
+        r.soldiers.push_back(s);
+        r.soldiers_killed += s.alive ? 0 : 1;
+    }
+    return r;
+}
+
+int strike_count(const game_data::PlatoonFile& p) {
+    int n = 0;
+    for (int slot = 36; slot <= 56; ++slot) n += p.units[static_cast<size_t>(slot)] ? 1 : 0;
+    return n;
+}
+
+std::string debug_text(debug::Registry& reg, const char* name) {
+    const debug::Handler* h = reg.find(name);
+    if (!h) return {};
+    debug::Output out;
+    (*h)(debug::Args{}, out);
+    std::string all;
+    for (const std::string& l : out.lines()) all += l + "\n";
+    return all;
+}
+
+}  // namespace
+
+TEST("ui: frontend Nachbesprechung schreibt inplay.plt mit dem nächsten Level (Modus 1, Sieg C1M2)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_debrief", &data);
+    if (!data) REQUIRE(put_platoon(root, game_data::kSlotInPlay, campaign_platoon("c1m2")));
+    Rig r(root, data, test::temp_dir("frontend_debrief_saves"));
+    r.host.level_span = mission::level_table();
+    const auto before = game_data::load_platoon(r.host.fs, game_data::kSlotInPlay);
+    REQUIRE(before.ok());
+    REQUIRE(files::iequals(before->current_level, "c1m2"));
+    int first = -1;
+    for (int slot = 36; slot <= 56 && first < 0; ++slot)
+        if (before->units[static_cast<size_t>(slot)]) first = slot;
+    REQUIRE(first >= 36);
+    r.host.result = won_result(*before, "C1M2", first);
+    r.start(game::kFrontEndCampaign);
+    REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+    auto* camp = static_cast<fe::CampaignScreen*>(r.top());
+    REQUIRE(camp->debriefing().has_value());
+    const game::Debriefing d = *camp->debriefing();
+    CHECK_EQ(d.fallen, 1);
+    CHECK_EQ(d.recruits, 0);  // nach C1M2 kein Nachschub (0x51fa36)
+    CHECK(d.points_awarded);
+    CHECK_EQ(d.after.upgrade_points, before->upgrade_points + d.score);
+    // Rahmen wie 0x51e550: MissionDebrief links, MissionResults rechts, Strike Team versteckt.
+    CHECK_EQ(camp->page_frame().root->rect.x0, 0.0f);
+    if (camp->results_frame()) CHECK_EQ(camp->results_frame().root->rect.x0, 640.0f - camp->results_frame().width);
+    CHECK(!camp->strike_team().root->visible());
+    CHECK_EQ(camp->debrief_state(), 1);
+    CHECK_EQ(camp->result_slot(), first - 36);
+    CHECK(r.widget(fe::kExitDebrief) == nullptr);  // erst im Zustand 2
+    // Werte des gezeigten Soldaten: Gefallener mit Faktor 0.
+    r.draw();
+    const std::string fe_text = debug_text(reg, "frontend");
+    CHECK(debug::contains_nocase(fe_text, "seite: 2 (Nachbesprechung)"));
+    CHECK(debug::contains_nocase(fe_text, "nachbesprechung: Level C1M2"));
+    CHECK(debug::contains_nocase(fe_text, "soldat " + std::to_string(first) + ": "));
+    CHECK(debug::contains_nocase(fe_text, "gefallen"));
+    for (int i = 0; i < 21 * 100 && !r.widget(fe::kExitDebrief); ++i) r.tick();
+    CHECK_EQ(camp->debrief_state(), 2);
+    REQUIRE(r.widget(fe::kExitDebrief) != nullptr);
+    REQUIRE(r.click(fe::kExitDebrief));
+    // Geschrieben: inplay.plt mit C1M3, ohne den Gefallenen, byte-gleich wieder gelesen.
+    REQUIRE(!r.host.written.empty());
+    CHECK_EQ(r.host.written.back().first, std::string("inplay.plt"));
+    const auto after = check_written(r.host.written.back().second);
+    REQUIRE(after.has_value());
+    CHECK_EQ(after->current_level, std::string("C1M3"));
+    CHECK_EQ(after->upgrade_points, before->upgrade_points + d.score);
+    CHECK_EQ(strike_count(*after), strike_count(*before) - 1);
+    // Die Dateischicht sieht den neuen Stand (erste Wurzel, 13.14).
+    const auto reread = game_data::load_platoon(r.host.fs, game_data::kSlotInPlay);
+    REQUIRE(reread.ok());
+    CHECK_EQ(reread->current_level, std::string("C1M3"));
+    // Übersicht mit dem nächsten Level, LaunchTeam meldet ihn.
+    REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+    const std::string camp_text = debug_text(reg, "campaign");
+    CHECK(debug::contains_nocase(camp_text, "level: C1M3"));
+    CHECK(debug::contains_nocase(camp_text, "naechster_level: C1M4"));
+    CHECK(debug::contains_nocase(camp_text, "training: nein"));
+    CHECK(debug::contains_nocase(camp_text, "letzter_einsatz: C1M2"));
+    CHECK(debug::contains_nocase(camp_text, "ausgang: Sieg"));
+    CHECK(debug::contains_nocase(camp_text, "gespeichert: inplay.plt ("));
+    CHECK(debug::contains_nocase(camp_text, "plaetze: " + std::to_string(strike_count(*after)) + " belegt"));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+    CHECK_EQ(static_cast<fe::CampaignScreen*>(r.top())->page(), static_cast<int>(fe::CampaignScreen::kPageBriefing));
+    REQUIRE(r.click(fe::kLaunchTeam));
+    REQUIRE(r.host.selected.size() == 1);
+    CHECK_EQ(r.host.selected[0].first, std::string("C1M3"));
+    CHECK(!r.host.selected[0].second);
+    check_ended(r, game::kFrontEndStartMission);
+}
+
+TEST("ui: frontend Nachbesprechung ohne Sieg schreibt nichts") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_debrief_lost", &data);
+    if (!data) REQUIRE(put_platoon(root, game_data::kSlotInPlay, campaign_platoon("C1M2")));
+    Rig r(root, data, test::temp_dir("frontend_debrief_lost_saves"));
+    const auto before = game_data::load_platoon(r.host.fs, game_data::kSlotInPlay);
+    REQUIRE(before.ok());
+    mission::MissionResult res = won_result(*before, "C1M2", -1);
+    res.outcome = mission::MissionOutcome::Lost;
+    r.host.result = res;
+    r.start(game::kFrontEndCampaign);
+    REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+    auto* camp = static_cast<fe::CampaignScreen*>(r.top());
+    CHECK(!camp->debriefing().has_value());
+    const std::string text = debug_text(reg, "campaign");
+    CHECK(debug::contains_nocase(text, "letzter_einsatz: C1M2"));
+    CHECK(debug::contains_nocase(text, "ausgang: Niederlage"));
+    REQUIRE(r.click(fe::kExitDebrief));  // sofort wie in Welle 6
+    CHECK(r.host.written.empty());
+    CHECK_EQ(r.top_kind(), fe::OverviewScreen::kKind);
+}
+
+TEST("ui: frontend Nachbesprechung: Ergebnis eines anderen Levels schreibt nichts fort") {
+    bool data = false;
+    const std::string root = game_root("frontend_debrief_other", &data);
+    const std::string saves = test::temp_dir("frontend_debrief_other_saves");
+    const game_data::PlatoonFile p = campaign_platoon("C1M3");
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));  // erste Wurzel: Zug schon in C1M3
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.host.result = won_result(p, "C1M2", -1);  // altes Ergebnis aus C1M2
+    r.start(game::kFrontEndCampaign);
+    REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+    CHECK(!static_cast<fe::CampaignScreen*>(r.top())->debriefing().has_value());
+    REQUIRE(r.click(fe::kExitDebrief));
+    CHECK(r.host.written.empty());
+    const auto again = game_data::load_platoon(r.host.fs, game_data::kSlotInPlay);
+    REQUIRE(again.ok());
+    CHECK_EQ(again->current_level, std::string("C1M3"));
+    CHECK_EQ(again->upgrade_points, p.upgrade_points);
+}
+
+TEST("ui: frontend Speichern unter einem Namen und Laden ergibt denselben Zug (0x25)") {
+    bool data = false;
+    const std::string root = game_root("frontend_loadsave", &data);
+    if (!data) REQUIRE(put_platoon(root, game_data::kSlotInPlay, campaign_platoon("C1M4")));
+    const std::string saves = test::temp_dir("frontend_loadsave_saves");
+    game_data::PlatoonFile saved;
+    {
+        Rig r(root, data, saves);
+        r.start(game::kFrontEndMainMenu);
+        REQUIRE(r.click(fe::kContinueGame));
+        REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+        REQUIRE(r.click(fe::kOverviewSave));
+        REQUIRE(r.top_kind() == fe::LoadSaveScreen::kKind);
+        auto* ls = static_cast<fe::LoadSaveScreen*>(r.top());
+        CHECK(!r.enabled(fe::kSaveOk));
+        REQUIRE(r.click(fe::kLoadSlot0 + 1));
+        CHECK_EQ(ls->selection(), 1);
+        REQUIRE(ls->name_box() != nullptr);
+        ls->name_box()->set_text("Mein Stand");
+        r.tick();
+        CHECK(r.enabled(fe::kSaveOk));
+        REQUIRE(r.click(fe::kSaveOk));
+        REQUIRE(!r.host.written.empty());
+        CHECK_EQ(r.host.written.back().first, std::string("sg1.plt"));
+        const auto p = check_written(r.host.written.back().second);
+        REQUIRE(p.has_value());
+        CHECK_EQ(p->save_name, std::string("Mein Stand"));
+        saved = *p;
+        CHECK_EQ(r.top_kind(), fe::OverviewScreen::kKind);  // wie Hauptmenü mit 0: Weiterspielen
+    }
+    Rig r(root, data, saves);
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kLoadGame));
+    REQUIRE(r.top_kind() == fe::LoadSaveScreen::kKind);
+    auto* ls = static_cast<fe::LoadSaveScreen*>(r.top());
+    CHECK_EQ(ls->slot_text(1), std::string("Mein Stand"));
+    CHECK(r.widget(fe::kLoadSlot0) == nullptr);  // leerer Platz beim Laden aus
+    REQUIRE(r.click(fe::kLoadSlot0 + 1));
+    r.tick();
+    CHECK(r.enabled(fe::kLoadOk));
+    REQUIRE(r.click(fe::kLoadOk));
+    REQUIRE(!r.host.written.empty());
+    CHECK_EQ(r.host.written.back().first, std::string("inplay.plt"));  // LS_LOAD_OK schreibt den laufenden Zug
+    auto loaded = check_written(r.host.written.back().second);
+    REQUIRE(loaded.has_value());
+    loaded->created.clear();
+    saved.created.clear();
+    CHECK(*loaded == saved);
+    CHECK_EQ(r.top_kind(), fe::OverviewScreen::kKind);
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    REQUIRE(r.click(fe::kLaunchTeam));
+    REQUIRE(r.host.selected.size() == 1);
+    CHECK(files::iequals(r.host.selected[0].first, saved.current_level));
+}
+
+TEST("ui: frontend Besprechung aller 25 Level: Karte, Text, Zugplätze mit Grenze +0x90") {
+    bool data = false;
+    const std::string root = game_root("frontend_briefings", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt");
+    const game_data::PlatoonFile base = campaign_platoon("C1M2");
+    int maps = 0, texts = 0;
+    for (const mission::LevelEntry& e : mission::level_table()) {
+        const std::string saves = test::temp_dir(("frontend_brief_" + std::string(e.name)).c_str());
+        game_data::PlatoonFile p = base;
+        p.current_level = std::string(e.name);
+        REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+        Rig r(root, data, saves);
+        r.host.level_span = mission::level_table();
+        r.start(game::kFrontEndMainMenu);
+        REQUIRE(r.click(fe::kContinueGame));
+        REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+        REQUIRE(r.click(fe::kOverviewLaunch));
+        if (files::iequals(e.name, "ENDGAME")) {
+            // ENDGAME springt ohne Besprechung in den Einsatz (Kopf von front_end.cpp, 0x58caa8).
+            REQUIRE(r.host.selected.size() == 1);
+            CHECK_EQ(r.host.selected[0].first, std::string("ENDGAME"));
+            continue;
+        }
+        REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
+        auto* camp = static_cast<fe::CampaignScreen*>(r.top());
+        CHECK_EQ(camp->page(), static_cast<int>(fe::CampaignScreen::kPageBriefing));
+        // Belegt: alle 24 Level außer ENDGAME haben eine Karte in FrontEndTacMaps.b2d und einen Missionstext.
+        const bool has_map = !camp->map_rect().empty();
+        maps += has_map ? 1 : 0;
+        if (!has_map) std::printf("  Karte fehlt: %s\n", std::string(e.name).c_str());
+        const fe::LevelTeamLimit* lim = fe::level_team_limit(e.name);
+        REQUIRE(lim != nullptr);
+        CHECK_EQ(camp->strike_limit(), lim->max_units);
+        CHECK_EQ(camp->strike_count(), 4);
+        r.draw();
+        bool briefing = false;
+        for (const DrawnText& t : r.host.text_renderer.drawn) briefing = briefing || t.block;
+        texts += briefing ? 1 : 0;
+        const std::string counter = "4/" + std::to_string(lim->max_units);
+        CHECK(r.host.text_renderer.find(counter) != nullptr);
+    }
+    CHECK_EQ(maps, 24);
+    CHECK_EQ(texts, 24);
+}
+
+TEST("ui: frontend Spielstände der Installation byte-gleich gelesen und geschrieben") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    files::FileSystem fs(dir);
+    int n = 0;
+    for (const std::string& name : fs.list("platoons")) {
+        if (name.size() < 4 || !files::iequals(std::string_view(name).substr(name.size() - 4), ".plt")) continue;
+        const auto bytes = fs.read_all("platoons/" + name);
+        REQUIRE(bytes.has_value());
+        CHECK(check_written(*bytes).has_value());
+        ++n;
+    }
+    CHECK(n >= 2);  // inplay.plt und training.plt
+}
+
+TEST("ui: frontend Nachbesprechung liest platoon_slot 0..20 wie 36..56") {
+    mission::MissionResult r;
+    r.level = "C1M3";
+    r.outcome = mission::MissionOutcome::Won;
+    mission::SoldierResult a;
+    a.platoon_slot = 36;
+    a.alive = false;
+    a.kills = 3;
+    mission::SoldierResult b;
+    b.platoon_slot = 2;  // Zählung von game/units/unit.h
+    b.kills = 5;
+    r.soldiers = {a, b};
+    const game::CampaignResult c = fe::CampaignScreen::campaign_result(r);
+    CHECK(c.won);
+    CHECK(c.dead[0]);
+    CHECK_EQ(c.stats[0].kills, 3);
+    CHECK(!c.dead[2]);
+    CHECK_EQ(c.stats[2].kills, 5);
+    CHECK_EQ(c.retries, 0);
 }

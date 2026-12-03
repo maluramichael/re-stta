@@ -99,6 +99,9 @@ public:
     void preset(int n, const CameraWorld& world);
     // Skriptschnitt (Kamerafahrten der Missionsskripte): Pose setzen, Sprung.
     void cut(const CameraPose& pose);
+    // Pose ohne Sprung setzen (Skriptfahrt nach dem ersten Schritt, Zwischenbilder bleiben; Ergänzung der Integration
+    // Welle 7, additiv).
+    void set_pose(const CameraPose& pose) { pose_ = pose; }
 
     // Fortschreiben am Ende des Eingabe-Teils eines Ticks (CameraWorld::follow).
     void tick(double dt, CameraWorld& world);

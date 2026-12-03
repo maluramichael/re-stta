@@ -13,7 +13,8 @@
 //   soundsoftwareonly nur Software-Ton (0x5baf30 = 1, überschreibt options_apply 0x402fe0)
 //   soundsetlatency N Ton-Latenz (0x5baf38). Ohne Zahl 0.
 //   nonexclusive      Eingabe nicht exklusiv (input_set_exclusive(0) 0x532d80)
-//   nomovies          keine Intro-Filme (0x5b1b28). Bis Meilenstein 7 laufen ohnehin keine Videos (13.3).
+//   nomovies          keine Intro-Filme (0x5b1b28): die Wurzel legt das Front End mit Modus 0 statt 4 an (13.17).
+//                     --mission und --sweep starten ohne Front End und zeigen nie Filme (game/flow.h start_mission).
 //   debuglog          Log der Engine an (0x5bc1bc). Das Log von restta ist immer an; der Schalter wird angenommen.
 //   cbugeye           nach game_init 0x52b970(4, 1), Bedeutung offen
 //
@@ -59,6 +60,19 @@
 //   --seed N          Saat des Zufalls jedes Einsatzes (ein MsvcRand je Einsatz, architektur.md 6), N von 0 bis
 //                     4294967295. Ohne Schalter die Uhrzeit wie srand(time(NULL)) in engine_init 0x533910. Die Saat
 //                     steht beim Anlegen des Einsatzes im Log ("Zufall: Saat N (--seed)" bzw. "(Uhrzeit)").
+//
+// Durchlauf aller Einsätze (seit Welle 7, w7-ablauf; Entscheidung 13.19; app/sweep.h):
+//   --sweep [N]       alle 25 Level der Leveltabelle 0x596478 in ihrer Reihenfolge in einem Prozess, je N Ticks ab
+//                     dem ersten Tick des Einsatzes (Vorgabe 300), dann Ende mit Neustart (Ergebnis 4) auf den
+//                     nächsten Level; nach dem letzten Ende mit Exit-Code 0, bei einem Ladefehler 5, bei vorzeitigem
+//                     Programmende (--frames, Fenster zu) 6. Startet wie --mission ohne Front End und ohne Filme,
+//                     Training je Level wie bei --mission. Logzeilen je Einsatz siehe app/sweep.h.
+//                     N ist das nächste Argument, wenn es mit einer Ziffer oder einem Vorzeichen und einer Ziffer
+//                     beginnt; dann muss es eine ganze Zahl ab 1 sein, sonst Warnung und Vorgabe 300 (das Argument
+//                     gehört zum Schalter). Jedes andere nächste Argument bleibt stehen ("--sweep nomovies").
+//                     Zusammen mit --mission: Fehler, der Start scheitert (Exit-Code 1, check_sweep). Grund: Beide
+//                     wählen den Einsatz; ein stiller Vorrang ließe einen Prüflauf etwas anderes tun als verlangt, und
+//                     ein Startlevel für den Durchlauf wäre ein eigener Schalter (offene Frage im Bericht).
 #pragma once
 
 #include "core/result.h"
@@ -121,6 +135,7 @@ struct CommandLine {
     std::string debug_dir;               // --debug-dir ORDNER, leer = ohne
     std::string mission;                 // --mission NAME, leer = Start im Hauptmenü
     std::optional<uint32_t> seed;        // --seed N, leer = Uhrzeit
+    int sweep = 0;                       // --sweep [N]: Ticks je Einsatz (ohne Zahl 300), 0 = kein Durchlauf
 
     // Debug-Schnittstelle an (--script oder --debug-dir).
     bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }
@@ -175,5 +190,9 @@ struct SeedChoice {
     bool from_command_line = false;
 };
 SeedChoice mission_seed(const CommandLine& cl, std::time_t now);
+
+// Startschalter --sweep mit den übrigen verträglich? Error bei --sweep zusammen mit --mission (Kopf dieser Datei);
+// Ok ohne --sweep.
+Status check_sweep(const CommandLine& cl);
 
 }  // namespace restta::app

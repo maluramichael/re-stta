@@ -22,6 +22,7 @@
 #include "assets/b2d.h"
 #include "core/debug_commands.h"
 #include "core/random.h"
+#include "game/campaign.h"
 #include "game_data/platoon_file.h"
 #include "mission/level_table.h"
 #include "ui/frontend/front_end.h"
@@ -49,6 +50,19 @@ inline constexpr int kLineTrainingHeading = 0x407;  // Überschrift im Rahmen Tr
 inline constexpr int kLineLevelTitleBase = 0x436;   // Übersicht: locale_get_string_offset(0x436, Levelindex) (0x5298f0)
 inline constexpr int kLineControlPanelTitle = 0x433; // Kopf der Kampagnenleiste (slot_list_draw_529020)
 inline constexpr int kLineTooltipBase = 0xd8;       // Tooltip: locale_get_string_offset(0xd8, Kennung)
+// Seit Welle 7 (w7-kampagne):
+inline constexpr int kLineRankBase = 0x1a7;         // Rangname: locale_get_string_offset(0x1a7, Rang) (0x4aed10)
+inline constexpr int kLineResultKills = 0x1e1;      // Nachbesprechung 0x51f080: Beschriftung der Tötungen (+0x10)
+inline constexpr int kLineResultBugholes = 0x1e2;   // Wanzenlöcher (+0x08)
+inline constexpr int kLineResultCaptured = 0x1e3;   // Gefangene (+0x0c)
+inline constexpr int kLineResultObjectives = 0x1e4; // Wert = Faktor der Zählung (0 oder 1)
+inline constexpr int kLineResultExperience = 0x1e5; // Erfahrung (+0x14), rot
+inline constexpr int kLineResultsTitle = 0x421;     // 0x51ecc0: mittig über Bild 1000 von MissionResults, Schrift 2
+inline constexpr int kLineUpgradesTitle = 0x422;    // 0x51ecc0: mittig über Bild 1000 von Upgrades, Schrift 2
+inline constexpr int kLineDebriefTitle = 0x424;     // 0x51ecc0: gedreht an Bild 1000 von MissionDebrief
+inline constexpr int kLineSaveListEntry = 0x42e;    // platoon_files_list_5264f0: Leutnant, Zug, Level (Tooltip)
+inline constexpr int kLineSaveEmpty = 0x42c;        // leerer Platz beim Speichern (Text)
+inline constexpr int kLineSaveEmptyInfo = 0x42d;    // leerer Platz beim Speichern (Tooltip)
 
 // ---------------------------------------------------------------- Ton (Index der Effekttabelle 0x597c78 bzw. der
 // Musiktabelle 0x59e218, wie FrontEndHost::play_effect und play_music)
@@ -70,6 +84,18 @@ struct CampaignState {
     std::string platoon_name;                       // Vorlage +0x40 (aus dem Eingabefeld 0x18)
     int template_80 = 0;                            // Vorlage +0x80 (NP_PlatoonLeft/Right, Bedeutung offen)
     int template_84 = 0;                            // Vorlage +0x84 (NP_NameLeft/Right, 2..0x13, Bedeutung offen)
+};
+
+// Was die Kampagne zuletzt getan hat (Befehl campaign, seit Welle 7).
+struct CampaignInfo {
+    std::string last_level;    // Level des letzten Ergebnisses (FrontEndHost::last_mission_result)
+    std::string outcome;       // Ausgang des letzten Einsatzes ("Sieg", "Niederlage" ...), leer ohne Ergebnis
+    bool debriefed = false;    // Nachbesprechung hat den Zug fortgeschrieben
+    int score = 0;             // Punkte der letzten Nachbesprechung (score_rating_4b18f0)
+    bool points_awarded = false;
+    int recruits = 0;
+    int fallen = 0;
+    std::string next_level;    // Level nach der Nachbesprechung
 };
 
 // Zustand des Front-End-Tasks, den alle Bildschirme sehen. Gehört dem Task (front_end.cpp).
@@ -120,12 +146,27 @@ public:
     game_data::PlatoonFile new_campaign_platoon();
     // Bytes wie fn_4afa00 mit der Uhrzeit von clock() in l2 an FrontEndHost::write_platoon(platoon_file_name()).
     bool write_platoon(const game_data::PlatoonFile& p);
+    // Dasselbe unter einem anderen Namen (Speichern 0x25: "sg<n>.plt").
+    bool write_platoon_as(std::string_view file_name, const game_data::PlatoonFile& p);
+
+    // ---------------------------------------------------------------- Kampagne (seit Welle 7)
+    // Tabellen für game/campaign (dieselben wie für neue Züge, beim ersten Bedarf geladen); Namen der Rekruten aus
+    // recruit_names (Entscheidung 13.10: die Namenstabellen 0x592098 bis 0x5923cc stehen nicht im Repo; leer: "Name").
+    game::CampaignTables campaign_tables();
+    game::RecruitNameSource recruit_names;
+    CampaignInfo campaign_info;
+    // Nächster Level nach dem Level des Zugs (copy_next_name_d8_4b1700, mission::next_level); leer hinter ENDGAME oder
+    // ohne Eintrag.
+    std::string next_level_name() const;
 
     // ---------------------------------------------------------------- Debug-Schnittstelle (docs/engine.md)
     // Befehl "frontend" (nur lesen, Entscheidung 13.13): Zeilen "schlüssel: wert" zu Level, Zug, geschriebenen Zügen
     // und, solange eine Seite page_info setzt, deren Zustand (Kampagnenseite: Seite, Rollen, Karte, Strike Team).
     // Der Konstruktor meldet ihn am aktiven Register an (debug::active()); Tests rufen register_debug selbst.
+    // Seit Welle 7 zusätzlich "campaign" (Zeilen zug, level, naechster_level, training, punkte, plaetze,
+    // letzter_einsatz, ausgang, gespeichert; nur lesen).
     void register_debug(debug::Registry& registry);
+    void campaign_lines(debug::Output& out) const;
     std::function<void(debug::Output&)> page_info;
     const assets::B2dFrame* interface_frame(int frame_index) const;
     // Bild mit Kennung id im Rahmen wie list_58_find_next_by_key_539f20 (bei doppelter Kennung das letzte der Datei).
@@ -153,6 +194,7 @@ private:
     std::unique_ptr<UnitData> units_;
     std::vector<std::string> written_;  // "datei (n Byte)" je write_platoon, für den Befehl frontend
     debug::Registration debug_reg_;
+    debug::Registration campaign_reg_;
 };
 
 // "%s" im Locale-Text durch arg ersetzen wie va_format bei Zeile 0x1d6 (nur %s und %%; andere Folgen bleiben).

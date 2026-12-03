@@ -6,7 +6,9 @@
 #include "ui/screen_manager.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
+#include <utility>
 
 namespace restta::app {
 
@@ -226,6 +228,71 @@ void EngineMissionHost::deliver_input(const input::InputFrame& in, const FrameTi
     }
     --depth_;
     compact();
+}
+
+// ---------------------------------------------------------------- Ergebnis des Einsatzes (Welle 7)
+
+void EngineMissionHost::store_result(mission::MissionResult result) {
+    last_result_ = std::move(result);
+    log_line(mission_result_line(*last_result_));
+}
+
+debug::Registry::Handle EngineMissionHost::register_debug(debug::Registry& registry) {
+    return registry.add("result",
+                        "result: Ergebnis des zuletzt beendeten Einsatzes (level, ausgang, grund, training, sekunden, "
+                        "soldaten, tote, feinde_tot, je Soldat eine Zeile)",
+                        [this](const debug::Args&, debug::Output& out) {
+                            if (!last_result_) {
+                                out.line("ergebnis: keins (in diesem Lauf endete noch kein Einsatz)");
+                                return debug::Outcome::done();
+                            }
+                            for (const std::string& l : mission_result_lines(*last_result_)) out.line(l);
+                            return debug::Outcome::done();
+                        });
+}
+
+const char* mission_outcome_text(mission::MissionOutcome outcome) {
+    switch (outcome) {
+        case mission::MissionOutcome::Running: return "läuft";
+        case mission::MissionOutcome::Won: return "gewonnen";
+        case mission::MissionOutcome::Lost: return "verloren";
+        case mission::MissionOutcome::Aborted: return "abgebrochen";
+        case mission::MissionOutcome::Restart: return "Neustart";
+        case mission::MissionOutcome::LieutenantDead: return "Leutnant tot";
+    }
+    return "?";
+}
+
+std::string mission_result_line(const mission::MissionResult& r) {
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "Ergebnis des Einsatzes: %s %s, %zu Soldaten (%d tot), %d Feinde tot, %.1f s",
+                  r.level.c_str(), mission_outcome_text(r.outcome), r.soldiers.size(), r.soldiers_killed,
+                  r.enemies_killed, r.seconds);
+    return buf;
+}
+
+std::vector<std::string> mission_result_lines(const mission::MissionResult& r) {
+    std::vector<std::string> out;
+    char buf[256];
+    out.push_back("level: " + r.level);
+    out.push_back(std::string("ausgang: ") + mission_outcome_text(r.outcome));
+    out.push_back("grund: " + (r.outcome_reason.empty() ? std::string("-") : r.outcome_reason));
+    out.push_back(std::string("training: ") + (r.training ? "ja" : "nein"));
+    std::snprintf(buf, sizeof buf, "sekunden: %.1f", r.seconds);
+    out.push_back(buf);
+    out.push_back("soldaten: " + std::to_string(r.soldiers.size()));
+    out.push_back("tote: " + std::to_string(r.soldiers_killed));
+    out.push_back("feinde_tot: " + std::to_string(r.enemies_killed));
+    for (const mission::SoldierResult& s : r.soldiers) {
+        std::snprintf(buf, sizeof buf,
+                      "soldat: platz %d einheit %u typ %d lebt %s leutnant %s gesundheit %.2f/%.2f abschüsse %d "
+                      "schüsse %u",
+                      static_cast<int>(s.platoon_slot), static_cast<unsigned>(s.unit), static_cast<int>(s.type),
+                      s.alive ? "ja" : "nein", s.leader ? "ja" : "nein", static_cast<double>(s.health),
+                      static_cast<double>(s.max_health), s.kills, static_cast<unsigned>(s.shots));
+        out.push_back(buf);
+    }
+    return out;
 }
 
 size_t EngineMissionHost::count(Kind kind) const {
