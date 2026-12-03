@@ -62,7 +62,7 @@ struct DrawnText {
     float width = 0, height = 0;  // gezeichnete Breite, Zeilenhöhe (beides mit scale)
     FontId font = FontId::FrontEnd;
     TextAlign align = TextAlign::Left;
-    Argb colour = 0xffffffff;
+    Argb colour = 0xffffffff;  // Farbe des Aufrufs; bei draw_block die des ersten Worts nach Farbcodes
     float scale = 1.0f;
     bool block = false;  // aus draw_block
 };

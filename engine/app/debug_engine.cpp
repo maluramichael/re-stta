@@ -67,9 +67,15 @@ std::string hex(int v) {
 
 std::string quote(std::string_view utf8) {
     std::string out = "\"";
+    // Eine Zeile je Eintrag: Steuerzeichen als Folge (Texte wie das Datum der Übersicht beginnen mit '\n').
     for (const char c : utf8) {
-        if (c == '"' || c == '\\') out += '\\';
-        out += c;
+        if (c == '\n') out += "\\n";
+        else if (c == '\r') out += "\\r";
+        else if (c == '\t') out += "\\t";
+        else {
+            if (c == '"' || c == '\\') out += '\\';
+            out += c;
+        }
     }
     return out + "\"";
 }

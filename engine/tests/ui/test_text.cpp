@@ -316,9 +316,12 @@ TEST("ui: Text Beobachter meldet jeden Aufruf und jede gezeichnete Zeile (Debug-
         std::string text;
         float x, y, w;
         bool block;
+        Argb colour;
     };
     std::vector<Seen> seen;
-    t.fonts.set_observer([&](const DrawnText& d) { seen.push_back({std::string(d.text), d.x, d.y, d.width, d.block}); });
+    t.fonts.set_observer([&](const DrawnText& d) {
+        seen.push_back({std::string(d.text), d.x, d.y, d.width, d.block, d.colour});
+    });
     TextStyle s = style(TextAlign::Center);
     s.shadow = true;  // Schatten wird nicht gemeldet
     t.fonts.draw(t.canvas, "AB", 100, 10, s);
@@ -333,6 +336,7 @@ TEST("ui: Text Beobachter meldet jeden Aufruf und jede gezeichnete Zeile (Debug-
     CHECK_EQ(seen[1].y, 20.0f);
     CHECK_EQ(seen[1].w, 12.0f + 3.0f + 6.0f);
     CHECK(seen[1].block);
+    CHECK_EQ(seen[1].colour, Argb{0xffff0000});  // Farbcode ^1 vor dem ersten Wort
     CHECK_EQ(seen[2].text, std::string("B"));
     CHECK_EQ(seen[2].y, 28.0f);
     // Leerer Beobachter: nichts gemeldet.
