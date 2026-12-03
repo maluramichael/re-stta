@@ -1,4 +1,4 @@
-# Setup und Launcher für Spieler (Stand 30.11.2026, #3243)
+# Setup und Launcher für Spieler (Stand 3.12.2026, #3243)
 
 Ziel (#3243): Der Spieler installiert das Spiel normal von CD, legt mit unserem Setup re-stta darüber, die Original-Exe wird gesichert, an ihrer Stelle steht unsere Exe. Gespielt wird über einen Launcher mit Einstellungen. Deinstallieren holt alle Originaldateien zurück.
 
@@ -17,6 +17,7 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 | `stta-image.bin` | zum Schluss vom installierten Starter erzeugt (`--make-image`): Nvidia-Exe mit gelöschten Rümpfen, damit läuft das Spiel im eigenen Image (#3175, `docs/architektur.md`) | `N` (vor dem Erzeugen eingetragen) |
 | `stta-d3d-image.bin` | ebenso aus `D3D_orig.dll` (`d3d_make_image` unserer `D3D.dll`), damit lädt das Spiel `D3D_orig.dll` nicht mehr | `N` (vor dem Erzeugen eingetragen) |
 | `FONTS\...` (nur 1.0) | Schriften des Nvidia-Stands per Delta | `B` bzw. `N` |
+| `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf` (ab Windows 7) | dgVoodoo 2.87.6 (siehe unten) | `N`, eigene Wrapper-Dateien des Spielers `B` |
 
 - Alte Verknüpfungen auf `StarshipTroopers.exe` (Startmenü der CD-Installation) starten damit re-stta.
 - Liegt `stta-image.bin` im Ordner, startet `stta.exe` das Spiel im eigenen Image, die Original-Exe wird nicht geladen. Scheitert das vor dem ersten Spielcode (Bereich `0x400000` belegt, Image defekt), fällt es auf den Weg über die Original-Exe zurück, das Log des Versuchs liegt dann als `stta-re-image.log` daneben.
@@ -24,6 +25,17 @@ Grundlage ist Setup und Launcher des Community-Patches 0.2.0 (`stta-community-pa
 - Das Spiel läuft als `StarshipTroopers.orig.exe` (Test 30.11. 09:02, Kartenkommentar #3243). `tools/run.ps1 -Launcher StarshipTroopers.exe -Dir <ordner>` testet einen installierten Ordner und findet den Spielprozess unter beiden Namen.
 - Icons: Nach dem Schreiben kopiert das Setup `RT_ICON` und `RT_GROUP_ICON` aus `StarshipTroopers.orig.exe` in den Starter (`copy_icon`, `UpdateResourceW`), das Spiel-Icon kommt so aus der Installation des Spielers und nie ins Repo. Kopfzeile, Verknüpfung und Apps-Eintrag nehmen es direkt aus der `.orig.exe`.
 - Keine `dinput.dll`: Mit ihr laufen die drei Fixes des Community-Patches vor den re-stta-Hooks, `input_poll` (`0x533660`), `locale_get_string` und `cpu_measure_tsc_rate` blieben Original (Test 30.11. 08:58, `stta-re.log` meldet drei FEHLER). Maus-, Text- und Zeitfix hat der Nachbau selbst.
+
+## dgVoodoo und unbekannte Fassungen (seit 3.12.2026)
+
+Anlass: Rückmeldung eines Spielers zu 0.1.0 auf GitHub (2.12.2026, Windows 11, Retail-CD). Drei Punkte: Das Setup lehnte seine CD-Fassung ab (nach Patch 1.1 ging es), das Spiel stürzte beim Start ab (c0000005 in `StarshipTroopers.orig.exe`, Modul unbekannt; sein `stta-re.log` endet nach `cpu_measure_tsc_rate`), dgVoodoo musste er selbst besorgen und einstellen.
+
+- **Absturz:** auf dem Build-Rechner nachgestellt, 0.1.0 auf frischer 1.1-Kopie mit dgVoodoo (`d3d11_fl11_0`): im Fenster Hauptmenü, mit `FullScreenMode = true` derselbe Absturz, Ereignis 1000 mit Fault offset `0x2`. Das ist der Fehler aus f049692 (Tastatur-Rückruf in `0x401ad0`, Feld +0x488 bekam Stapelinhalt, Sprung nach `0x00000002`), in 0.1.0 noch enthalten. Der Stand von master läuft im selben Ordner im Image- und im Hook-Betrieb bis ins Hauptmenü, ohne CD (8d93c3c).
+- **Wrapper:** Ohne `DDraw.dll` im Spielordner erscheint unter Windows 11 kein Spielfenster, der Prozess hängt (geprüft 3.12. mit dem eigenen Stand, wie in `stta-community-patch/docs/testaufbau.md` für das Original). Das Setup liefert darum ab Windows 7 (`is_win7`, dgVoodoo braucht Direct3D 11) `DDraw.dll` und `D3DImm.dll` aus `MS/x86` von `dgVoodoo2_87_6.zip` mit (SHA256 `f68cd82b...` und `85aa1d15...`, unverändert) und eine eigene knappe `src/setup/dgVoodoo.conf` (`OutputAPI = bestavailable`, `FullScreenMode = true`, `ScalingMode = stretched_ar`, kein Wasserzeichen). Unter XP und Vista bleiben die drei Dateien weg. Erlaubnis: Readme von dgVoodoo 2.87.6, Abschnitt "Redistribution rights": Spiele und Mods dürfen einzelne, unveränderte Komponenten mitliefern. Die DLLs liegen nicht im Repo, CMake nimmt sie aus `RESTTA_SETUP_DGVOODOO`.
+- **Vollbild:** Mit `FullScreenMode = true` entscheidet das Spiel selbst (Registry-Wert "Full Screen" des Launchers, geprüft: 0 ergibt ein Fenster). Der Launcher fasst die `dgVoodoo.conf` darum nicht an. Das könnte er unter Program Files ohne Adminrechte auch nicht (geprüft: Datei bleibt unverändert).
+- **Rand im Menü:** Die eigene D3D.dll bleibt im Vollbild bei kleinerem Modus in der Desktop-Auflösung und setzt einen Rand (#3248). Kommt `ddraw.dll` aus dem Spielordner (Wrapper), ist das aus (`ddraw_wrapper` in `src/d3d/game/d3d_04.cpp`), sonst skalierte dgVoodoo das schon gerahmte Bild noch einmal (Menü gestaucht in einem kleinen Kasten, Launcher mit Vollbild, Desktop 2056x1169). Ohne eigenen Rand: 4:3 mit Rand links und rechts von dgVoodoo.
+- **Unbekannte Fassung:** `core_detect` prüft jetzt auch die Quelldateien der Deltas (`core_check_steps`, bei 1.0 die Schriften), sonst fiel das erst beim Schreiben auf. Das Setup-Fenster zeigt im Protokollfeld die gefundenen SHA256 von Exe und `D3D.dll` und den Hinweis auf Patch 1.1, das Protokoll steht immer in `%TEMP%\restta-setup.log` (bisher nur mit `/quiet`). Die README hat dazu den Abschnitt "Troubleshooting". Die Fassung des Spielers kennen wir nicht, ohne seinen Hash lässt sie sich nicht aufnehmen.
+- **VirtualStore:** Unter Program Files schreibt das Spiel (ohne Manifest) seine Logs nach `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\...`. Die Deinstallation entfernt die re-stta-Logs auch dort.
 
 ## Sicherung und Community-Patch
 
@@ -71,9 +83,29 @@ Kopien der unveränderten Installationen `fresh10` und `fresh11` nach `D:/Games/
 
 Bilder: `~/.claude/screenshots/re-stta/installer-*.png`.
 
-**Nicht getestet:** Spielordner unter `C:\Program Files` mit UAC (runas-Weg wie in 0.2.0), Spiellauf bis ins Menü unter Windows XP, Desktop-Verknüpfung über die Oberfläche (Code unverändert aus 0.2.0).
+## Tests am 3.12.2026 (Build-Rechner, Windows 11, Setup 0.2.0 aus master)
+
+Kopien von `fresh10` und `fresh11`, ohne Wrapper und ohne eingehängtes ISO, Registry-Zweig `BTS` vorher gesichert und danach zurückgespielt.
+
+| Test | Ergebnis |
+|---|---|
+| 0.1.0 auf 1.1 mit dgVoodoo (`d3d11_fl11_0`) im Fenster / im Vollbild | Hauptmenü / Absturz c0000005, Fault offset `0x2` (wie beim Spieler) |
+| master auf 1.1 mit dgVoodoo im Vollbild, Image- und Hook-Betrieb | Hauptmenü, kein Absturz |
+| master ohne Wrapper im Fenster | kein Spielfenster, Prozess hängt |
+| 1.0 und 1.1, `restta-setup /install ... /quiet` | Rückgabe 0, mit `DDraw.dll`, `D3DImm.dll`, `dgVoodoo.conf` im Manifest (`N`), Images erzeugt |
+| 1.1, Launcher "Full screen" aus, Spiel ohne CD | Hauptmenü im Fenster |
+| 1.0, Launcher "Full screen" an, Play | Hauptmenü im Vollbild 4:3 mit Rand (nach dem Ausschalten des eigenen Rands bei Wrapper) |
+| 1.0, Setup erneut über die Installation | Rückgabe 0, entfernt erst die alte Installation |
+| 1.0 und 1.1, Deinstallation | byte-gleich bis auf `btlog.log` und `interface\textures\tcache\*.txf` |
+| 1.1 mit eigenen dgVoodoo-Dateien des Spielers, Installation und Deinstallation | Wrapper-Dateien als `B` gesichert, danach byte-gleich zurück |
+| Unbekannte Exe (ein Byte angehängt) | Setup-Fenster: "not supported yet", Hashes und Hinweis auf Patch 1.1, Install gesperrt, `%TEMP%\restta-setup.log` geschrieben |
+| 1.1 unter `C:\Program Files (x86)\Hasbro Interactive\Starship Troopers` (nur Admin schreibt) | Setup findet den Ordner selbst, startet per runas (UAC), installiert; Neuinstallation ebenso; Spiel ohne Adminrechte bis ins Hauptmenü, Logs im VirtualStore; Deinstallation per runas byte-gleich bis auf `btlog.log`, Apps-Eintrag weg, Logs im VirtualStore weg |
+
+Bilder: `~/.claude/screenshots/re-stta/issue1-*.png`.
+
+**Nicht getestet:** Spiellauf bis ins Menü unter Windows XP, Windows 7 und 8 mit dgVoodoo, Desktop-Verknüpfung über die Oberfläche (Code unverändert aus 0.2.0).
 
 **Grenzen:**
 
-- Windows 10/11: Das Spiel startet nur mit einem DirectDraw-Wrapper wie dgVoodoo2. Das Setup bringt keinen mit (wie 0.2.0), für die Tests lagen die Dateien von Hand im Ordner.
+- Fassungen außer der englischen 1.0-CD, 1.1 und Nvidia erkennt das Setup nicht. Abhilfe für den Spieler: Patch 1.1 einspielen (ersetzt Exe und `D3D.dll` ganz).
 - Fehlermeldungen von `stta.exe` sind deutsch.

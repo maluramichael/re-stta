@@ -14,11 +14,17 @@ This repository contains no game files. You need your own copy of the game (the 
 ## Install
 
 1. Install the game from CD as usual (1.0, patch 1.1 or the Nvidia patch).
-2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases) and run it. It finds the game folder, brings it to the Nvidia patch, backs up every file it replaces and adds a launcher with display settings.
+2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, brings it to the Nvidia patch, backs up every file it replaces and adds a launcher with display settings.
 3. Start the game from the launcher or the desktop shortcut. Uninstall from the launcher or from "Apps" restores the original files.
 
-Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt files load, a full game run there is not confirmed yet). On Windows 10/11 the game itself needs a DirectDraw wrapper such as dgVoodoo2, the setup does not include one. The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
+The CD is not needed to play. On Windows 7 and newer the setup also installs [dgVoodoo2](http://dege.fw.hu/dgVoodoo2/) by Dege (`DDraw.dll`, `D3DImm.dll` and a ready `dgVoodoo.conf` in the game folder), which the game needs on current Windows. Nothing to configure: full screen or window is the "Full screen" box in the launcher. Wrapper files you already had in the game folder are backed up and come back on uninstall.
 
+Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt files load, a full game run there is not confirmed yet). The setup replaces an installed [STTA Community Patch](https://github.com/maluramichael/stta-community-patch), whose fixes are part of the rebuild.
+
+## Troubleshooting
+
+- **"This game version is not supported yet"**: the setup knows the files of the English 1.0 CD, patch 1.1 and the Nvidia patch. Other pressings or languages have a different `StarshipTroopers.exe`. Install the official patch 1.1 over the game, it replaces `StarshipTroopers.exe` and `D3D.dll` completely, then run the setup again. If that does not help, open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta-setup.log` from your Temp folder (`%TEMP%`): it lists the checksums the setup found.
+- **The game closes right after start**: please attach `stta-re.log` and `stta-d3d.log` from the game folder to an issue. If the game is installed under `C:\Program Files`, Windows keeps them in `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\...` instead.
 ## Progress
 
 <!-- status:start -->
