@@ -9,6 +9,7 @@
 #include "core/result.h"
 #include "core/tasks.h"
 #include "core/timers.h"
+#include "exe_image.h"
 #include "game/flow.h"
 #include "game/transition.h"
 #include "input/input_frame.h"
@@ -101,6 +102,10 @@ struct Bench : FlowHost, MissionHost {
     bool no_level = false;
     int front_end_starts = 1;
     MissionOutcome outcome = MissionOutcome::Running;
+    // Welle 6: Ergänzungen an MissionHost (ohne: Vorgaben des Headers wie ein Host aus Welle 5).
+    bool with_tick = false;  // add_tick liefert einen Griff, Einhänger laufen je Tick auch bei Pause und Sperre
+    bool with_fade = false;  // begin_end_fade liefert true, fertig nach fade_ticks Ticks
+    int fade_ticks = 3;
     LevelEntry level;
 
     // Aufzeichnung (vor dem Kern deklariert: lebt länger als die Tasks, die beim Abbau noch hineinschreiben)
@@ -118,6 +123,11 @@ struct Bench : FlowHost, MissionHost {
     std::map<uint32_t, InputFn> inputs;
     std::map<uint32_t, std::pair<int, TickFn>> phases;
     std::map<uint32_t, DrawFn> draws;
+    std::map<uint32_t, TickFn> tick_hooks;
+    std::vector<int> texts;      // set_loading_text je Aufruf
+    int fades_started = 0;
+    int fade_left = -1;          // Ticks bis end_fade_done, -1 ohne Blende
+    float fade_seconds = 0.0f;
     uint32_t next_handle = 1;
 
     TaskKernel k;
@@ -191,10 +201,25 @@ struct Bench : FlowHost, MissionHost {
         return next_handle++;
     }
     void remove(uint32_t h) override {
-        const size_t n = inputs.erase(h) + phases.erase(h) + draws.erase(h);
+        const size_t n = inputs.erase(h) + phases.erase(h) + draws.erase(h) + tick_hooks.erase(h);
         if (n != 1) ++bad_removes;
     }
     TaskId transition() const override { return flow->transition(); }
+    uint32_t add_tick(TickFn fn) override {
+        if (!with_tick) return 0;
+        tick_hooks[next_handle] = std::move(fn);
+        return next_handle++;
+    }
+    void set_loading_text(int line) override { texts.push_back(line); }
+    bool begin_end_fade(float seconds) override {
+        calls.push_back("fade_start");
+        if (!with_fade) return false;
+        ++fades_started;
+        fade_seconds = seconds;
+        fade_left = fade_ticks;
+        return true;
+    }
+    bool end_fade_done() const override { return fade_left <= 0; }
 
     // ---------------------------------------------------------------- Schleife
     template <typename Map>
@@ -215,6 +240,14 @@ struct Bench : FlowHost, MissionHost {
             if (it == inputs.end()) continue;
             const InputFn fn = it->second;
             fn(in, t);
+        }
+        // add_tick: in der Engine Einhänger der Phase Input, also je Tick, auch bei Pause und Sperre.
+        if (fade_left > 0) --fade_left;
+        for (const uint32_t h : handles(tick_hooks)) {
+            const auto it = tick_hooks.find(h);
+            if (it == tick_hooks.end()) continue;
+            const TickFn fn = it->second;
+            fn(t);
         }
         k.flush();
         timers.update(k, t.ticks_in_period);
@@ -249,7 +282,7 @@ struct Bench : FlowHost, MissionHost {
     // ---------------------------------------------------------------- Abfragen
     bool mission_alive() const { return k.get(flow->mission()) != nullptr; }
     bool mission_blocked() const { return k.is_blocked(flow->mission()); }
-    size_t hooks() const { return inputs.size() + phases.size() + draws.size(); }
+    size_t hooks() const { return inputs.size() + phases.size() + draws.size() + tick_hooks.size(); }
     // Einsatz geladen, entsperrt, Übergang fertig.
     bool running() const { return mission_alive() && !mission_blocked() && !flow->transition() && !paused; }
     size_t count(std::string_view c) const {
@@ -317,6 +350,7 @@ bool has_prefix(const std::string& s, std::string_view p) { return std::string_v
 }  // namespace
 
 TEST("mission: outcome_result nach 0x924 in fn_4edb00") {
+    CHECK_EQ(mission::outcome_result(MissionOutcome::LieutenantDead), int64_t{3});
     CHECK_EQ(mission::outcome_result(MissionOutcome::Running), int64_t{-1});
     CHECK_EQ(mission::outcome_result(MissionOutcome::Aborted), int64_t{0});
     CHECK_EQ(mission::outcome_result(MissionOutcome::Won), int64_t{1});
@@ -516,4 +550,141 @@ TEST("mission: ohne gewählten Level Abbruch ohne Szene") {
     CHECK_EQ(b.scenes_made, 0);
     CHECK_EQ(b.frames, 0);
     check_abort(b, "kein Level gewählt");
+}
+
+// ---------------------------------------------------------------- Welle 6 (w6-zusammenbau)
+
+TEST("mission: Schlussblende verzögert das Ende bis end_fade_done (Einhänger über add_tick)") {
+    Bench b;
+    b.with_tick = true;
+    b.with_fade = true;
+    b.fade_ticks = 4;
+    b.start();
+    REQUIRE(b.run_until([&] { return b.running(); }));
+    CHECK_EQ(b.tick_hooks.size(), size_t{1});
+    CHECK_EQ(b.hooks(), size_t{8});
+    b.outcome = MissionOutcome::Won;
+    b.tick();
+    // Ausgang steht fest, Logzeilen sofort, Blende auf Schwarz in 1.0 s (0x5b7f10), Ende erst danach.
+    CHECK_EQ(b.fades_started, 1);
+    CHECK_NEAR(b.fade_seconds, 1.0f, 1e-6f);
+    CHECK(b.logged(">[MISSIONCONTROLLER] A mission task has informed the mission controller that the missioned "
+                   "objectives have been met! SUCCESS!! Hooray!!! :)"));
+    CHECK(b.logged("Einsatz beendet: C1M1A, gewonnen, Ergebnis 1"));
+    CHECK(b.mission_alive());
+    // Während der Blende: Welt läuft weiter, keine Eingabe mehr an die Szene, kein zweites Ende.
+    const size_t mark = b.calls.size();
+    b.tick();
+    bool world = false;
+    for (size_t i = mark; i < b.calls.size(); ++i) {
+        CHECK(b.calls[i] != "input");
+        if (b.calls[i] == "world:0") world = true;
+    }
+    CHECK(world);
+    CHECK(b.mission_alive());
+    b.outcome = MissionOutcome::Lost;  // ein späterer Ausgang zählt nicht mehr
+    REQUIRE(b.run_until([&] { return !b.mission_alive(); }, 20));
+    CHECK_EQ(b.fades_started, 1);
+    CHECK(!b.logged("Einsatz beendet: C1M1A, verloren"));
+    CHECK_EQ(b.hooks(), size_t{0});
+    CHECK_EQ(b.bad_removes, 0);
+    const TransitionState* s = game::transition_state(b.k, b.flow->transition());
+    REQUIRE(s);
+    CHECK_EQ(s->origin, int64_t{game::kMissionClass});
+    CHECK_EQ(s->result, int64_t{1});
+}
+
+TEST("mission: Schlussblende auch bei angehaltener Welt; ohne add_tick fragt die Eingabe") {
+    {
+        Bench b;
+        b.with_tick = true;
+        b.with_fade = true;
+        b.start();
+        REQUIRE(b.run_until([&] { return b.running(); }));
+        b.outcome = MissionOutcome::Aborted;
+        b.tick();
+        REQUIRE(b.mission_alive());
+        b.set_world_paused(true);  // Pausenmenü: Welt-Phasen ruhen, der Tick-Einhänger läuft
+        REQUIRE(b.run_until([&] { return !b.mission_alive(); }, 20));
+        CHECK(b.logged("Einsatz beendet: C1M1A, abgebrochen, Ergebnis 0"));
+    }
+    {
+        Bench b;  // Host ohne add_tick (Vorgabe 0): die Eingabe fragt die Blende ab
+        b.with_fade = true;
+        b.start();
+        REQUIRE(b.run_until([&] { return b.running(); }));
+        CHECK_EQ(b.hooks(), size_t{7});
+        b.outcome = MissionOutcome::Won;
+        b.tick();
+        REQUIRE(b.mission_alive());
+        REQUIRE(b.run_until([&] { return !b.mission_alive(); }, 20));
+        CHECK_EQ(b.hooks(), size_t{0});
+    }
+}
+
+TEST("mission: LieutenantDead ergibt 3, Übergang mit Stil 1") {
+    Bench b;
+    run_to_end(b, {MissionOutcome::LieutenantDead, 3, "Leutnant tot"});
+    CHECK(b.logged(">[MISSIONCONTROLLER] The HUD has informed the mission controller that the lieutenant has died!"));
+    const TransitionState* s = game::transition_state(b.k, b.flow->transition());
+    REQUIRE(s);
+    CHECK_EQ(s->result, int64_t{3});
+    CHECK_EQ(s->style, int64_t{1});
+    REQUIRE(b.run_until([&] { return b.front_ends.size() == 2 && !b.flow->transition(); }));
+    CHECK_EQ(b.front_ends[1].first, game::kFrontEndMainMenu);
+}
+
+TEST("mission: Ladetexte und Flags je Schritt wie fn_4edb00 (10 Abschnitte)") {
+    Bench b;
+    b.steps = 10;
+    b.start();
+    REQUIRE(b.run_until([&] { return b.scenes_made == 1; }));
+    // ORIGINAL: Flag A = 10; nach dem ersten Abschnitt (Zug) bleibt B 0 und Text 1 gleich, danach B = 2..10.
+    const Calls seq = b.calls_from("make_scene:C1M1A");
+    const Calls want = {"make_scene:C1M1A", "frame 10/0", "step:0", "frame 10/0", "step:1", "frame 10/2",
+                        "step:2", "frame 10/3", "step:3", "frame 10/4", "step:4", "frame 10/5",
+                        "step:5", "frame 10/6", "step:6", "frame 10/7", "step:7", "frame 10/8",
+                        "step:8", "frame 10/9", "step:9", "frame 10/10", "start"};
+    REQUIRE(seq.size() >= want.size());
+    for (size_t i = 0; i < want.size(); ++i) CHECK_EQ(seq[i], want[i]);
+    CHECK_EQ(b.frames, 11);  // wie die 11 Aufrufe von frame_step_402410
+    // Text 1: Locale 0x415 vor dem ersten Bild, dann 0x416 bis 0x41e (send_1115_to_5b191c_52c990).
+    const std::vector<int> want_texts = {0x415, 0x416, 0x417, 0x418, 0x419, 0x41a, 0x41b, 0x41c, 0x41d, 0x41e};
+    CHECK(b.texts == want_texts);
+}
+
+TEST("mission: Ladetexte bei anderer Zahl von Schritten auf die zehn Abschnitte umgerechnet") {
+    Bench b;  // 3 Schritte
+    b.start();
+    REQUIRE(b.run_until([&] { return b.scenes_made == 1; }));
+    const std::vector<int> want = {0x415, 0x417, 0x41a, 0x41e};
+    CHECK(b.texts == want);
+}
+
+TEST("mission: Destroy schreibt die Zeilen des Originals in seiner Reihenfolge") {
+    Bench b;
+    run_to_end(b, {MissionOutcome::Won, 1, "gewonnen"});
+    // L_4eea3c: ">Exiting mission controller<" ... ">!Exiting mission controller<", ">Purging all texture data...".
+    size_t exit = b.log.size(), exited = b.log.size(), purge = b.log.size();
+    for (size_t i = 0; i < b.log.size(); ++i) {
+        if (b.log[i] == ">Exiting mission controller<") exit = i;
+        if (b.log[i] == ">!Exiting mission controller<") exited = i;
+        if (b.log[i] == ">Purging all texture data...") purge = i;
+    }
+    REQUIRE(purge < b.log.size());
+    CHECK(exit < exited);
+    CHECK(exited < purge);
+}
+
+TEST("mission: Logzeilen des Endes wie die Exe (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    CHECK_EQ(exe.cstring(0x5850e0), std::string(">Purging all texture data...\n"));
+    CHECK_EQ(exe.cstring(0x585100), std::string(">!Exiting mission controller<\n"));
+    CHECK_EQ(exe.cstring(0x5851c4), std::string(">Exiting mission controller<\n"));
+    CHECK_EQ(exe.cstring(0x584ee0),
+             std::string(">[MISSIONCONTROLLER] The HUD has informed the mission controller that the lieutenant has "
+                         "died!"));  // in der Exe ohne Zeilenumbruch
 }

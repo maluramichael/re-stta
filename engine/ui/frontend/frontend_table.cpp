@@ -10,6 +10,9 @@
 //
 // Rahmenliste 0x58b948: 40 Einträge zu 12 Byte, +0 Zeiger auf den Rahmennamen (list_4_find_by_name_539ed0), +4 a,
 // +8 b (list_set_obj_14_4057a0, list_set_obj_18_4057d0). Gelesen von names_lists_create_403610.
+//
+// Seit Welle 6: Felder +0x90 und +0x94 der Leveltabelle 0x596478 (25 Einträge zu 0xc8 Byte, Schlüssel +0x04), gelesen
+// von ui_draw_slot_panel_5213a0 und entries_apply_5215c0 über die Kopie +0xd90 aus entry_2b_message_520b60.
 #include "ui/frontend/frontend_table.h"
 
 #include "core/files.h"
@@ -268,7 +271,44 @@ constexpr std::array<FrameListEntry, kFrameListCount> kFrameList = {{
     {"UnitEquipFront_r", 0, 0},  // 39
 }};
 
+// Leveltabelle 0x596478, Felder +0x04, +0x90, +0x94 (Aufbau in frontend_table.h), Eintrag i bei 0x596478 + i * 0xc8.
+constexpr std::array<LevelTeamLimit, kLevelTeamLimitCount> kLevelTeamLimits = {{
+    {"C1M1A", 1, 0},     // 0  0x596478
+    {"C1M1D", 12, 0},    // 1  0x596540
+    {"C1M1B", 12, 0},    // 2  0x596608
+    {"C1M1C", 12, 0},    // 3  0x5966d0
+    {"C1M2", 12, 0},     // 4  0x596798
+    {"C1M3", 12, 0},     // 5  0x596860
+    {"C1M4", 12, 1},     // 6  0x596928
+    {"C1M5", 12, 1},     // 7  0x5969f0
+    {"C1M6", 12, 2},     // 8  0x596ab8
+    {"C1M7", 12, 2},     // 9  0x596b80
+    {"C2M1", 12, 2},     // 10 0x596c48
+    {"C2M2", 12, 2},     // 11 0x596d10
+    {"C2M3", 12, 2},     // 12 0x596dd8
+    {"C2M4", 12, 2},     // 13 0x596ea0
+    {"C2M5", 12, 2},     // 14 0x596f68
+    {"C2M6", 12, 2},     // 15 0x597030
+    {"C2M7", 17, 2},     // 16 0x5970f8
+    {"C3M1", 17, 2},     // 17 0x5971c0
+    {"C3M2", 18, 2},     // 18 0x597288
+    {"C3M3", 18, 2},     // 19 0x597350
+    {"C3M4", 18, 2},     // 20 0x597418
+    {"C3M5", 18, 2},     // 21 0x5974e0
+    {"C3M6", 18, 3},     // 22 0x5975a8
+    {"C3M7", 18, 3},     // 23 0x597670
+    {"ENDGAME", 18, 3},  // 24 0x597738
+}};
+
 }  // namespace
+
+std::span<const LevelTeamLimit> level_team_limits() { return kLevelTeamLimits; }
+
+const LevelTeamLimit* level_team_limit(std::string_view level) {
+    for (const LevelTeamLimit& l : kLevelTeamLimits)
+        if (files::iequals(l.level, level)) return &l;
+    return nullptr;
+}
 
 std::span<const NameId> button_names() { return kButtonNames; }
 

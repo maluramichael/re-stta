@@ -112,6 +112,63 @@ void EngineFrontEndHost::mission_selected(std::string_view level_name, bool trai
               training ? " (Training)" : "");
 }
 
+void EngineFrontEndHost::preselect_mission(std::string_view level_name, bool training) {
+    selection_ = Selection{std::string(level_name), training};
+    log::info("Startschalter --mission: Einsatz %.*s%s", static_cast<int>(level_name.size()), level_name.data(),
+              training ? " (Training)" : "");
+}
+
+void EngineFrontEndHost::set_save_root(const SaveRoot& root) {
+    save_root_ = root;
+    saves_ = files::FileSystem(root.dir);
+}
+
+bool EngineFrontEndHost::write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) {
+    const std::string name(file_name);
+    if (!save_root_) {
+        log::error("Spielstand %s: kein Ort für eigene Stände", name.c_str());
+        return false;
+    }
+    if (!valid_platoon_file_name(file_name) || bytes.empty()) {
+        log::error("Spielstand %s: ungültiger Name oder leer (%zu Byte)", name.c_str(), bytes.size());
+        return false;
+    }
+    // Pfad wie im Original "platoons/<Datei>" (0x58b8ec, 0x58cab0), unter der Wurzel nach 13.14.
+    const std::string path = "platoons/" + name;
+    const bool ok = saves_.write_all(path, bytes);
+    if (ok && links_.files_changed) links_.files_changed();
+    const std::string native = ok ? saves_.find(path).value_or(path) : save_root_->dir;
+    log::info("Spielstand %s %s: %s (%s, %zu Byte)", path.c_str(), ok ? "geschrieben" : "nicht geschrieben",
+              native.c_str(), save_place_name(save_root_->place), bytes.size());
+    return ok;
+}
+
+// ---------------------------------------------------------------- Spielstände (13.14)
+
+SaveRoot choose_save_root(const std::string& game_dir, const std::string& user_dir, const std::string& settings_dir,
+                          const std::function<bool(const std::string&)>& writable) {
+    if (!settings_dir.empty()) return SaveRoot{settings_dir, SavePlace::SettingsDir};
+    if (writable && writable(game_dir)) return SaveRoot{game_dir, SavePlace::GameDir};
+    if (!user_dir.empty()) return SaveRoot{user_dir, SavePlace::UserDir};
+    return SaveRoot{game_dir, SavePlace::GameDir};
+}
+
+const char* save_place_name(SavePlace place) {
+    switch (place) {
+        case SavePlace::GameDir: return "Spielordner";
+        case SavePlace::SettingsDir: return "neben --settings";
+        case SavePlace::UserDir: return "Benutzerordner";
+    }
+    return "?";
+}
+
+bool valid_platoon_file_name(std::string_view name) {
+    if (name.empty() || name == "." || name == "..") return false;
+    for (const char c : name)
+        if (c == '/' || c == '\\' || c == ':' || c == '\0') return false;
+    return name.find("..") == std::string_view::npos;
+}
+
 void EngineFrontEndHost::deliver_input(const input::InputFrame& in, float tick_seconds) {
     ++depth_;
     // Je Eintrag eine Kopie des Empfängers: meldet er währenddessen einen neuen an, darf der Vektor wachsen.

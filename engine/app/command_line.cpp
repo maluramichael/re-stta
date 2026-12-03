@@ -157,6 +157,16 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (const auto s = next_value(args, i, cl)) cl.script_path = std::string(*s);
         } else if (a == "--debug-dir") {
             if (const auto s = next_value(args, i, cl)) cl.debug_dir = std::string(*s);
+        } else if (a == "--mission") {
+            // Prüfung gegen die Leveltabelle erst im Startablauf (resolve_mission), damit ein falscher Name den Start
+            // mit Exit-Code ungleich 0 beendet statt nur als Warnung durchzugehen.
+            if (const auto s = next_value(args, i, cl)) cl.mission = std::string(*s);
+        } else if (a == "--seed") {
+            if (const auto s = next_value(args, i, cl)) {
+                uint32_t seed_value = 0;
+                if (text::parse_u32(*s, seed_value)) cl.seed = seed_value;
+                else bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
+            }
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
         }
@@ -268,6 +278,39 @@ int last_scripted_frame(const CommandLine& cl) {
     for (const ScriptedKey& k : cl.keys) last = std::max(last, k.frame + k.hold);
     for (const int s : cl.shots) last = std::max(last, s);
     return last;
+}
+
+Result<MissionChoice> resolve_mission(std::string_view name, std::span<const mission::LevelEntry> levels,
+                                      std::span<const std::string_view> training) {
+    const std::string_view n = text::trim(name);
+    if (n.empty()) return Error{"--mission ohne Namen"};
+    MissionChoice c;
+    c.level = mission::level_by_name(levels, n);
+    if (!c.level) {
+        std::string known;
+        for (const mission::LevelEntry& e : levels) {
+            if (!known.empty()) known += ", ";
+            known += std::string(e.name);
+        }
+        return Error{"--mission: unbekannter Einsatz " + std::string(n) + " (bekannt: " +
+                     (known.empty() ? std::string("keiner") : known) + ")"};
+    }
+    // Training ist, was die Trainingsauswahl 0x31 anbietet (Levelnamen der Knöpfe TR_1 bis TR_4, 0x58bf4c).
+    for (const std::string_view t : training)
+        if (files::iequals(t, c.level->name)) c.training = true;
+    return c;
+}
+
+SeedChoice mission_seed(const CommandLine& cl, std::time_t now) {
+    SeedChoice s;
+    if (cl.seed) {
+        s.seed = *cl.seed;
+        s.from_command_line = true;
+    } else {
+        // srand(time(NULL)): srand nimmt unsigned int, time_t wird abgeschnitten.
+        s.seed = static_cast<uint32_t>(static_cast<uint64_t>(now) & 0xffffffffu);
+    }
+    return s;
 }
 
 }  // namespace restta::app

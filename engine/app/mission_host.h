@@ -25,6 +25,20 @@
 // Wurzel lebt, mit apply(game::TransitionState) je Bild. Eigene Bildschirmverwaltung, weil die des Front Ends mit
 // dem Task 0x22 endet; gezeichnet wird der Bildschirm direkt, ohne die Blende der Verwaltung (die Blende des
 // Übergangs ist die der Wurzel, Ebene danach).
+//
+// Welle 6 (w6-zusammenbau), Engine-Seite der Ergänzungen an mission::MissionHost:
+//   add_tick          links().add_phase(Phase::Input): die Eingabe-Phase läuft in jedem Tick, auch bei angehaltener
+//                     Welt, und kennt keine Sperre des Kerns (im Original der eigene Art-8-Zeitgeber des Einsatzes,
+//                     timer_add_537610(self, 1, 0, 1) in fn_4edb00; die Sperre hält ihn dort zurück, die Nutzer im
+//                     Neubau entscheiden selbst, start-schleife.md 3.5.3)
+//   set_loading_text  Text 1 des Übergangs (send_1115_to_5b191c_52c990(locale_get_string(Zeile), -1), 0x1115 an
+//                     0x5b191c) über game::transition_set_text1 mit dem Text aus links().locale_text
+//   begin_end_fade    Blende der Wurzel auf 0.0 in seconds (input_dispatch_1014_5b7e88_4f2140: 0x1014 an 0x5b1bb0,
+//   end_fade_done     Dauer 0x5b7f10 = 1.0); fertig, wenn die Blende angehalten hat (fade_step Reached)
+// Eingabe im Einsatz über den Eingabe-Task Klasse 2 (Entscheidung w6-zusammenbau, Beleg unten bei route_input): Das
+// erste add_input setzt den Empfänger des Tasks (send_15_479fc0) auf deliver_input, die Engine reicht den InputFrame
+// über route_input an InputTask::deliver (Sperre 0x5b1cd4, Cursorbereich 0x5b1cd0). Das Front End bleibt beim
+// direkten Weg (EngineFrontEndHost::deliver_input), weil seine Bildschirmverwaltung Sperren selbst führt.
 #pragma once
 
 #include "app/front_end_host.h"
@@ -32,9 +46,12 @@
 #include "core/files.h"
 #include "core/frame_clock.h"
 #include "core/interp.h"
+#include "core/result.h"
 #include "core/tasks.h"
 #include "game/transition.h"
+#include "game_data/platoon_file.h"
 #include "input/input_frame.h"
+#include "input/input_task.h"
 #include "mission/level_table.h"
 #include "mission/mission_task.h"
 #include "ui/canvas.h"
@@ -72,6 +89,13 @@ public:
         std::function<TaskId()> transition;            // game::Flow::transition
         std::function<void(std::string_view)> log;     // ohne: log::info
         std::function<void(std::string_view)> checkpoint;  // Profiler; ohne: Logzeile wie profile_checkpoint
+        // Seit Welle 6 (w6-zusammenbau):
+        TaskKernel* kernel = nullptr;                  // Übergang (Ladetext) und Blende der Wurzel; ohne: keine Wirkung
+        std::function<std::string(int)> locale_text;   // Locale-Zeile (Engine: LocaleTable::line); ohne: leerer Text
+        std::function<TaskId()> fade;                  // game::Flow::fade (0x5b1bb0); ohne: keine Schlussblende
+        std::function<input::InputTask*()> input_task;  // Klasse 2 der Wurzel; ohne: Eingabe direkt an den Einsatz
+        input::InputSampler* sampler = nullptr;        // für InputTask::deliver (Cursorbereich)
+        std::function<void(int& w, int& h)> display_size;  // logische Fläche der Anzeige (Cursorbereich)
     };
 
     // front_end muss länger leben als der Host (Besitz: app::Engine).
@@ -96,19 +120,40 @@ public:
     TaskId transition() const override;
     void log_line(std::string_view line) override;
     void checkpoint(std::string_view name) override;
+    // Seit Welle 6 (Header-Ergänzungen der Vorbereitung, Engine-Seite hier).
+    uint32_t add_tick(TickFn fn) override;  // Phase::Input, auch bei Pause und Sperre
+    void set_loading_text(int locale_line) override;
+    bool begin_end_fade(float seconds) override;
+    bool end_fade_done() const override;
 
     // ---------------------------------------------------------------- für die Engine
     // Zeichenebene Welt: alle angemeldeten Zeichner in Reihenfolge des Anmeldens.
     void draw_world(const DrawTime& t);
     // Eingabe-Phase, solange der Empfänger auf dem Einsatz steht: alle Eingabe-Empfänger des Einsatzes.
     void deliver_input(const input::InputFrame& in, const FrameTime& t);
+    // Empfänger der Engine (set_input_receiver) im Einsatz: über den Eingabe-Task Klasse 2 (InputTask::deliver: gesperrt
+    // nichts, sonst Cursorbereich und Empfänger), ohne Task direkt deliver_input.
+    // Beleg: Im Einsatz geht jede Gerätenachricht über den Task 0x479580 an st_UserInput; set_input_locked_52cfe0 sperrt
+    // (0x5b1cd4 = 0) bei Skriptfahrten der Kamera (camera_control_flag1_set_4f19e0) und gibt mit Empfänger und
+    // Cursorbereich wieder frei (camera_control_end_4f1bc0: 0x5b1cd4 = 1, 0x5b1cd0 = 1, send_15_479fc0(0x5b7ed0)).
+    // C1M1A fährt die Kamera beim Beginn 10 s (camera_control_setup_4f18b0); ohne Sperre über den Task könnte ein
+    // Prüflauf währenddessen eingreifen.
+    void route_input(const input::InputFrame& in, const FrameTime& t);
+    // Gegenstück zu set_input_locked_52cfe0 für die Integration (Skriptfahrten der Kamera über ScriptHost): false sperrt
+    // die Eingabe im Task, true gibt sie frei, lässt den Cursorbereich der Anzeige folgen und setzt den Empfänger
+    // wieder auf den Einsatz. Rückgabe: ob sie vorher frei war (ohne Task: true, keine Wirkung).
+    bool set_input_enabled(bool on);
+    bool input_enabled() const;  // ohne Task: true
     bool input_active() const { return input_active_; }  // Empfänger der Eingabe-Phase steht auf dem Einsatz
     size_t input_count() const;
     size_t draw_count() const;
     size_t phase_count() const;
+    size_t tick_count() const;
+    int loading_text_line() const { return loading_text_line_; }  // zuletzt gesetzte Zeile, -1 ohne
+    bool end_fade_running() const { return end_fade_ && !end_fade_done(); }
 
 private:
-    enum class Kind : uint8_t { Input, Phase, Draw };
+    enum class Kind : uint8_t { Input, Phase, Draw, Tick };
     struct Entry {
         uint32_t handle = 0;
         Kind kind = Kind::Draw;
@@ -119,6 +164,8 @@ private:
     };
     size_t count(Kind kind) const;
     void compact();
+    input::InputTask* task() const { return links_.input_task ? links_.input_task() : nullptr; }
+    void hook_task(input::InputTask& t);
 
     const EngineFrontEndHost& front_end_;
     Links links_;
@@ -126,7 +173,28 @@ private:
     uint32_t next_handle_ = 1;
     int depth_ = 0;  // laufende Aufrufe (Abmelden währenddessen nur markieren)
     bool input_active_ = false;
+    const input::InputTask* hooked_task_ = nullptr;  // Task, dessen Empfänger auf dem Einsatz steht
+    FrameTime tick_time_;                            // Zeit des laufenden Ticks für den Empfänger des Tasks
+    int loading_text_line_ = -1;
+    bool end_fade_ = false;
 };
+
+// ---------------------------------------------------------------- Zug des Einsatzes
+
+// Spielstand, den der Einsatz lädt (fn_4edb00: fn_4af440(0x5bb1a8); im Training schreibt das Front End vorher
+// platoons/training.plt aus der Vorlage, sonst gilt platoons/inplay.plt der Kampagne, game_data/platoon_file.h).
+int mission_platoon_slot(bool training);
+struct MissionPlatoon {
+    game_data::PlatoonFile file;
+    bool from_preset = false;  // aus der Vorlage erzeugt (training.plt fehlt)
+    std::string source;        // Pfad bzw. "Vorlage 0" für das Log
+};
+// Zug für --mission und das Laden des Einsatzes: der Spielstand nach mission_platoon_slot über fs (eigene Stände nach
+// 13.14 zuerst); im Training ohne lesbares training.plt die Vorlage 0 aus training_preset (wie TR_1 über
+// platoon_new_preset_4af160(0), 0x58bf4c). Error, wenn beides fehlt.
+Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool training,
+                                            const std::function<Result<game_data::PlatoonFile>()>& training_preset,
+                                            Diagnostics* diag = nullptr);
 
 // ---------------------------------------------------------------- Zeichenebenen der Engine
 

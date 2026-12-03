@@ -1,0 +1,174 @@
+// Bewegung der Einheiten im Einsatz (Paket w6-bewegung; docs/engine/ki-missionen.md 3.2, 3.4, 3.7;
+// docs/engine/objekte-einheiten.md 3.9).
+//
+// Im Original bewegt ein eigenes Objekt der Klasse 0x87 (Beweger, Nachrichtenfunktion entry_87_message_49d710 STTA
+// 0x49d710, angelegt in uniman_create_unit_497420 STTA 0x497420) jede Einheit. Belegt aus dem Nachbau:
+// - Zeit: Je Bild nimmt der Beweger die mittlere Bildzeit (store_frame_time_49ea60 STTA 0x49ea60 nach 0x5cee0c) und
+//   zerlegt sie in Teilschritte von höchstens 1/15 s (time_step_5cee0c_49ea90 STTA 0x49ea90, dt nach 0x5cee10). Er nutzt
+//   also Sekunden, nicht den Zeitfaktor g_time_scale. Hier: FrameTime::seconds_avg mit SubStepper(kLower15, kUpper15,
+//   kStep15); bei 30 Ticks je Sekunde ein Teilschritt von 1/30 s. Das ist dieselbe Strecke wie max_speed mal
+//   FrameTime::scale mal 0,03 (architektur.md 4).
+// - Werte (Beschreibung des Bewegers in 0x497420, Spalten aus units/st_db_attr.txt): Höchstgeschwindigkeit +0x44 = SPD
+//   der Einheit mal 0,2777778 (0x55c4a0, km/h zu m/s); Beschleunigung +0x40 mal +0x18 = FORCE / MASS des Typs; Drehrate
+//   +0x84 = NHR (rad/s); Radius +0x10 = SIZE des Typs; +0x4c = INT, +0x50 = GNT, +0x48 = ARRIVAL (siehe nav/path.h).
+// - Pro Teilschritt: Region unter der Einheit (find_entry_containing_point_488dc0), Route ab dieser Region abfahren
+//   (nav::follow_route), Steuern (object_steer_toward_49c720 STTA 0x49c720, object_steer_arrive_49c880 STTA 0x49c880),
+//   ohne Route die Geschwindigkeit um Beschleunigung mal dt verkürzen (vec3_decay_length_49c690 STTA 0x49c690), Lage +=
+//   Geschwindigkeit mal dt, Ausrichtung aus der Geschwindigkeit (object_heading_from_velocity_49c650 STTA 0x49c650).
+//   Gesteuert wird in der Ebene (Beweger +0x7c Bit 0 beim Anlegen gesetzt); die Höhe kommt vom Boden
+//   (ground_height_objects_488fd0 STTA 0x488fd0).
+// - Halt: speed_sq_below_limit_4e83a0 STTA 0x4e83a0 (C1M1A "Player stopped") prüft das Quadrat der Geschwindigkeit
+//   gegen 0,125 (0x55c55c). Darunter gilt die Einheit als stehend; das System meldet UnitStopped, sobald eine Einheit
+//   nach einer Bewegung darunter fällt.
+// - Formationen: formation_apply_492390 STTA 0x492390 (benannte Formation) und unitman_formation_create_492a40 STTA
+//   0x492a40 (ohne Formation: Anordnung um den Anführer bzw. den Schwerpunkt bleibt erhalten).
+//
+// Bugs bekommen ihre Aufträge von der KI (ai/bug_ai) und laufen über dasselbe System. Einheiten mit UnitDead, Art
+// Structure oder Object bewegen sich nicht. Das System schreibt je Einheit position, yaw, velocity, state (nur
+// Idle/Moving), anim (nur Idle/Walk/Run), order (Ankunft, Stop) und die Zwischenbilder (unit.h, Tabelle im Kopf).
+//
+// Debug (docs/engine.md, Debug-Schnittstelle; liest nur, Entscheidung 13.13):
+//   orders                  je Einheit mit Auftrag oder Bewegung eine Zeile (Auftrag, Ziel, Fortschritt der Route,
+//                           Geschwindigkeit, Lage)
+//   path X,Y,Z X,Y,Z [KLASSE] [BREITE]
+//                           Wegsuche auf dem geladenen Netz wie fn_48b3c0 (Regionen, Knoten, Länge, Kosten)
+#pragma once
+
+#include "ai/formation_file.h"
+#include "core/debug_commands.h"
+#include "core/frame_clock.h"
+#include "core/math.h"
+#include "game/events.h"
+#include "game/units/attr_table.h"
+#include "game/units/unit.h"
+#include "nav/nav_mesh.h"
+#include "nav/path.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace restta::mission {
+
+// Grenze "steht" im Quadrat der Geschwindigkeit (0x55c55c, speed_sq_below_limit_4e83a0).
+inline constexpr float kStoppedSpeedSq = 0.125f;
+// Umrechnung SPD (km/h) in m/s (0x55c4a0 = 0x3e8e38e4, uniman_create_unit_497420).
+inline constexpr float kSpeedFromSpd = 0.2777778f;
+// Größte Gruppe einer Formation (formation_apply_492390 sammelt höchstens 24 Einheiten).
+inline constexpr int kFormationGroupMax = 24;
+
+// Werte des Bewegers einer Einheit.
+struct MoveParams {
+    float max_speed = 0.0f;       // m/s (+0x44)
+    float acceleration = 10.0f;   // m/s² (+0x40 mal +0x18)
+    float turn_rate = 3.14f;      // rad/s (+0x84)
+    uint32_t max_cost_class = nav::kDefaultMaxCostClass;  // route +0x38
+    nav::FollowParams follow;     // Radius, Weiterschalten, Ankunft, Bremsweg, Vorausschau
+};
+
+// Werte aus dem Satz des Typs wie 0x497420. speed: SPD der Einheit (im Original +0x90 der Einheit, kann vom Typ
+// abweichen); negativ = SPD des Typs.
+MoveParams move_params_from_attr(const game::units::AttrRecord& rec, float spd = -1.0f);
+// Vorgabe ohne Typsatz: Unit::max_speed (m/s) und Unit::radius, übrige Werte wie die Soldatentypen 118 bis 130 von
+// st_db_attr.txt (FORCE / MASS 1120 / 85, NHR 6,94, INT 0,1, GNT 1,2, ARRIVAL 2,5). Annahme, nur für Einheiten ohne
+// Typsatz.
+MoveParams default_move_params(const game::units::Unit& u);
+
+// Steuern wie im Original (alles in der Ebene; heading und velocity mit z = 0). Für Tests offen.
+struct Mover {
+    vec3 velocity;           // +0x34
+    vec3 heading{1, 0, 0};   // +0x54, Länge 1
+};
+// object_steer_toward_49c720.
+void steer_toward(Mover& m, vec3 pos, vec3 target, const MoveParams& p, float dt);
+// object_steer_arrive_49c880 (Bremsweg brake; brake <= 0 wie steer_toward).
+void steer_arrive(Mover& m, vec3 pos, vec3 target, float brake, const MoveParams& p, float dt);
+// vec3_decay_length_49c690: Betrag um acceleration * dt kürzen, nicht unter 0.
+void decay_velocity(Mover& m, const MoveParams& p, float dt);
+// vec3_rotate_toward_53c3e0 STTA 0x53c3e0 in der Ebene: a höchstens um angle zu b drehen (reicht der Winkel, b).
+vec3 rotate_toward(vec3 a, vec3 b, float angle);
+
+// Zustand des Systems je Einheit (für Tests und Debug).
+struct UnitMove {
+    uint32_t serial = 0;        // zuletzt übernommener Auftrag (UnitOrder::serial)
+    game::units::OrderKind kind = game::units::OrderKind::None;
+    vec3 order_point;           // Punkt des übernommenen Auftrags (KI schreibt Aufträge evtl. ohne neue serial)
+    bool active = false;        // fährt einen Auftrag ab
+    bool straight = false;      // ohne Route geradeaus (kein Netz oder Punkt außerhalb)
+    bool moving = false;        // war seit dem letzten Halt schneller als die Grenze
+    vec3 target;                // eigenes Ziel (Formationsplatz)
+    vec3 facing;                // Blickrichtung am Formationsplatz (0x24b, Nullvektor = keine)
+    nav::Route route;
+    uint32_t progress = 0;      // Eintrag der Route, dessen Portal angesteuert wird
+    nav::RegionIndex region = nav::kNoIndex;  // Region unter der Einheit (Beweger +0x9c)
+    nav::Steer steer = nav::Steer::Arrived;
+    vec3 steer_point;
+    Mover mover;
+    MoveParams params;
+    uint64_t follow_tick = 0;   // Follow: Tick der letzten Zielnahme
+    bool no_path = false;       // Suche fand keinen Weg
+};
+
+class MovementSystem {
+public:
+    using GroundFn = std::function<std::optional<float>(float x, float y)>;
+    using ParamsFn = std::function<MoveParams(const game::units::Unit&)>;
+
+    // mesh: Wegnetz des Einsatzes (nullptr: geradeaus ohne Netz). ground: Bodenhöhe (World::ground_height); leer oder
+    // ohne Wert bleibt z. formations: formations.txt, wird kopiert und wie nach dem Laden vorbereitet
+    // (ai::prepare_formation). Meldet die Debug-Befehle an, wenn debug::active() gesetzt ist.
+    MovementSystem(const nav::NavMesh* mesh, GroundFn ground, const ai::FormationFile* formations = nullptr);
+    MovementSystem(const MovementSystem&) = delete;
+    MovementSystem& operator=(const MovementSystem&) = delete;
+
+    // Typsätze für die Werte des Bewegers (move_params_from_attr mit Unit::max_speed / 0,2777778 als SPD, wenn
+    // gesetzt). Ohne Tabelle oder ohne Satz: default_move_params.
+    void set_attr_table(const game::units::AttrTable* table) { attr_ = table; }
+    // Eigene Quelle für die Werte (geht vor der Tabelle; Tests).
+    void set_params_source(ParamsFn fn) { params_fn_ = std::move(fn); }
+    // Sichtlinie für Vorausschau und Direktprüfung; Vorgabe mit Netz nav::mesh_line_of_sight.
+    void set_line_of_sight(nav::LineOfSight los) { los_ = std::move(los); }
+    // Namen der Formationen 0..3 (input::Action::Formation) in formations.txt. Vorgabe leer: siehe move.cpp.
+    void set_formation_names(std::vector<std::string> names) { formation_names_ = std::move(names); }
+
+    // Phase A: Aufträge übernehmen, Routen bauen, je Einheit bewegen, Ereignisse UnitArrived und UnitStopped.
+    void tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick);
+
+    const UnitMove* state(game::units::UnitId id) const;
+    // UnitList des letzten tick (für die Debug-Befehle); nullptr vergessen lassen, bevor die Liste endet.
+    void set_units(const game::units::UnitList* units) { units_ = units; }
+
+    // Debug-Befehle "orders" und "path" an reg anmelden (Tests; die Engine meldet über debug::active() an).
+    void register_debug(debug::Registry& reg);
+    debug::Outcome debug_orders(const debug::Args& args, debug::Output& out) const;
+    debug::Outcome debug_path(const debug::Args& args, debug::Output& out) const;
+
+private:
+    MoveParams params_for(const game::units::Unit& u) const;
+    void take_orders(game::units::UnitList& units, uint64_t tick);
+    void start_move(game::units::Unit& u, UnitMove& m, vec3 target, vec3 facing);
+    void build_route(const game::units::Unit& u, UnitMove& m);
+    void step_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, float dt, uint64_t tick);
+    void finish_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, uint64_t tick, vec3 old_pos,
+                     float old_yaw);
+    const ai::Formation* formation_by_index(int index) const;
+
+    const nav::NavMesh* mesh_ = nullptr;
+    GroundFn ground_;
+    ai::FormationFile formations_;
+    std::vector<std::string> formation_names_;
+    const game::units::AttrTable* attr_ = nullptr;
+    ParamsFn params_fn_;
+    nav::LineOfSight los_;
+    nav::PathSearch search_;
+    std::unordered_map<game::units::UnitId, UnitMove> moves_;
+    const game::units::UnitList* units_ = nullptr;
+    debug::Registration reg_orders_;
+    debug::Registration reg_path_;
+};
+
+}  // namespace restta::mission

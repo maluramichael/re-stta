@@ -24,9 +24,17 @@
 //   Willkommenszeile des Screenshots gegenprobe-off-all-12s.png pixelgenau (Abweichung 0,000 im Textfeld, Hintergrund
 //   0x262a33, Schatten nur in der Zeile unter den Glyphen). Der Wert 1.5 im Optionsmenü (options_sound_draw_52bf70
 //   0x52bf70) ist das z, keine Schattengröße; 0xffcfe1ff ist die Textfarbe.
-//   ABWEICHUNG: ui/text.h (eingefroren) legt den Schatten als TextStyle::shadow_offset nach rechts unten fest und
-//   zeichnet ihn in Malerreihenfolge vor dem Text, ohne Verdecken; so ist es hier umgesetzt. Wer das Original braucht,
-//   zeichnet wie restta_menushot; Änderungswunsch an den Header steht im Bericht des Pakets.
+//   Seit Welle 6 (w6-oberflaeche, architektur.md 16) wie das Original: erst der Text, dann der Schatten bei
+//   (x - 1, y + 1), unskaliert; die Teile des Schattens, die ein Viereck des Texts verdeckt, entfallen (Rechteck minus
+//   Rechtecke, UV anteilig), statt über die Tiefe. Gleiches Bild, ohne dass ui die Ebene des Canvas kennen muss.
+//   TextStyle::shadow_offset (eingefroren, "Versatz nach rechts unten", Vorgabe 1.5) wird nicht mehr gelesen: 1.5 ist
+//   im Original das z, nicht der Versatz (Änderungswunsch an ui/text.h im Bericht).
+//   Erweiterung: draw_block zeichnet den Schatten auf dieselbe Weise (0x538c40 kennt keinen Schatten), verdeckt von
+//   allen Zeilen des Blocks.
+//
+// Kommas (Befund Welle 6, Abnahme 3.12.): Die Box ',' der Schrift FrontEnd zeigt in font.ppm den Punkt oben, die von
+// "text blocks" unten (Test in tests/ui/test_text.cpp). Das Zeichnen hier entspricht 0x538550; die Apostrophe kamen
+// von der Schriftwahl im Front End (Übersicht und Besprechung zeichnen im Original mit Schrift 1).
 //
 // Mehrzeilig (fn_538a30 0x538a30 je Zeile, Schleifen text_lines_draw_limited_538cd0 0x538cd0,
 // repeat_538a30_until_done_538d30 0x538d30, text_draw_until_width_538c40 0x538c40):
@@ -59,6 +67,10 @@
 namespace restta::ui {
 
 namespace {
+
+// Versatz des Schattens (string_draw_with_shadow_538780: x - 1, y + 1, unabhängig von der Skalierung).
+constexpr float kShadowDx = 1.0f;
+constexpr float kShadowDy = 1.0f;
 
 // Farbcodes '0' bis '9' (Tabelle 0x5acee4, Index = Zeichen; '0' = Grundfarbe des Aufrufs).
 constexpr Argb kCodeColours[10] = {0, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff,
@@ -172,8 +184,10 @@ struct FontSet::Impl {
     std::array<bool, kFontCount> set{};
     TextObserver observer;  // Debug-Schnittstelle (set_observer)
 
-    // Glyphen einer Zeile ab (x, y) zeichnen (0x538550); Rückgabe: Stift am Ende.
-    float glyphs(Canvas& canvas, int f, std::string_view s, float x, float y, float scale, Argb colour) const {
+    // Glyphen einer Zeile ab (x, y) zeichnen (0x538550); Rückgabe: Stift am Ende. covered (falls gesetzt) bekommt das
+    // Rechteck jedes gezeichneten Vierecks (für den Schatten).
+    float glyphs(Canvas& canvas, int f, std::string_view s, float x, float y, float scale, Argb colour,
+                 std::vector<RectF>* covered = nullptr) const {
         const assets::Font& font = fonts[static_cast<size_t>(f)];
         float pen = x;
         for (char ch : s) {
@@ -183,10 +197,56 @@ struct FontSet::Impl {
             if (g.present && tex != kNoTexture) {
                 const RectF dst{pen, y, pen + static_cast<float>(g.w) * scale, y + static_cast<float>(g.h) * scale};
                 canvas.quad(tex, dst, RectF{g.u, g.v, g.u + g.du, g.v + g.dv}, colour);
+                if (covered) covered->push_back(dst);
             }
             pen += static_cast<float>(g.w) * scale;
         }
         return pen;
+    }
+
+    // Schatten wie string_draw_with_shadow_538780: dieselben Glyphen bei (x - 1, y + 1) hinter dem Text. Was die
+    // Vierecke des Texts verdecken (Tiefentest des HUD-Durchgangs, Kopf der Datei), wird nicht gezeichnet: je Glyphe
+    // nur die Teilrechtecke außerhalb von covered, mit dem passenden Ausschnitt der UV.
+    void shadow(Canvas& canvas, int f, std::string_view s, float x, float y, float scale, Argb colour,
+                const std::vector<RectF>& covered) const {
+        const assets::Font& font = fonts[static_cast<size_t>(f)];
+        float pen = x;
+        std::vector<RectF> parts, next;
+        for (char ch : s) {
+            const uint8_t c = static_cast<uint8_t>(ch);
+            const assets::Glyph& g = font.glyphs[c];
+            const TextureId tex = textures[static_cast<size_t>(f)][c];
+            if (g.present && tex != kNoTexture) {
+                const RectF dst{pen, y, pen + static_cast<float>(g.w) * scale, y + static_cast<float>(g.h) * scale};
+                parts.assign(1, dst);
+                for (const RectF& t : covered) {
+                    next.clear();
+                    for (const RectF& p : parts) subtract(p, t, next);
+                    parts.swap(next);
+                    if (parts.empty()) break;
+                }
+                const float dw = dst.width(), dh = dst.height();
+                for (const RectF& p : parts) {
+                    const RectF uv{g.u + (p.x0 - dst.x0) / dw * g.du, g.v + (p.y0 - dst.y0) / dh * g.dv,
+                                   g.u + (p.x1 - dst.x0) / dw * g.du, g.v + (p.y1 - dst.y0) / dh * g.dv};
+                    canvas.quad(tex, p, uv, colour);
+                }
+            }
+            pen += static_cast<float>(g.w) * scale;
+        }
+    }
+
+    // p ohne t als höchstens vier Rechtecke (oben, unten, links, rechts) nach out.
+    static void subtract(const RectF& p, const RectF& t, std::vector<RectF>& out) {
+        RectF i;
+        if (!intersect(p, t, &i)) {
+            out.push_back(p);
+            return;
+        }
+        if (p.y0 < i.y0) out.push_back({p.x0, p.y0, p.x1, i.y0});
+        if (i.y1 < p.y1) out.push_back({p.x0, i.y1, p.x1, p.y1});
+        if (p.x0 < i.x0) out.push_back({p.x0, i.y0, i.x0, i.y1});
+        if (i.x1 < p.x1) out.push_back({i.x1, i.y0, p.x1, i.y1});
     }
 };
 
@@ -281,10 +341,11 @@ float FontSet::draw(Canvas& canvas, std::string_view text, float x, float y, con
     float x0 = x;
     if (style.align == TextAlign::Center) x0 = x - w * 0.5f;   // 0x5386e0
     else if (style.align == TextAlign::Right) x0 = x - w;      // 0x538730
+    std::vector<RectF> covered;
+    impl_->glyphs(canvas, f, s, x0, y, style.scale, style.colour, style.shadow ? &covered : nullptr);
     if (style.shadow) {
-        impl_->glyphs(canvas, f, s, x0 + style.shadow_offset, y + style.shadow_offset, style.scale, style.shadow_colour);
+        impl_->shadow(canvas, f, s, x0 - kShadowDx, y + kShadowDy, style.scale, style.shadow_colour, covered);
     }
-    impl_->glyphs(canvas, f, s, x0, y, style.scale, style.colour);
     if (impl_->observer && !s.empty()) {
         DrawnText d;
         d.text = s;
@@ -313,6 +374,13 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
     const float space = static_cast<float>(fnt.advance(' ')) * scale;
 
     float acc = 0;
+    // Schatten erst nach allen Zeilen, damit auch die Vierecke der Zeile darunter ihn verdecken (wie die Tiefe).
+    std::vector<RectF> covered;
+    struct ShadowWord {
+        std::string_view text;
+        float x, y;
+    };
+    std::vector<ShadowWord> shadow_words;
     for (const LaidLine& line : lines) {
         // ORIGINAL: nur solange bisherige Höhe + Zeilenhöhe echt kleiner als die Höhe der Fläche (0x538c40).
         if (!(acc + lh < box.height())) break;
@@ -332,17 +400,10 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
         } else {
             x = box.x1 - line_w;
         }
-        if (style.shadow) {
-            float sx = x;
-            for (const LaidWord& w : line.words) {
-                impl_->glyphs(canvas, f, w.text, sx + style.shadow_offset, y + style.shadow_offset, scale,
-                              style.shadow_colour);
-                sx += static_cast<float>(w.width) * scale + gap;
-            }
-        }
         const float line_x = x;
         for (const LaidWord& w : line.words) {
-            impl_->glyphs(canvas, f, w.text, x, y, scale, w.colour);
+            impl_->glyphs(canvas, f, w.text, x, y, scale, w.colour, style.shadow ? &covered : nullptr);
+            if (style.shadow) shadow_words.push_back({w.text, x, y});
             x += static_cast<float>(w.width) * scale + gap;
         }
         if (impl_->observer && n > 0) {
@@ -366,6 +427,8 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
         }
         acc += step;
     }
+    for (const ShadowWord& w : shadow_words)
+        impl_->shadow(canvas, f, w.text, w.x - kShadowDx, w.y + kShadowDy, scale, style.shadow_colour, covered);
     if (lines.empty()) return 0;
     return static_cast<float>(lines.size()) * lh + static_cast<float>(lines.size() - 1) * style.line_spacing;
 }

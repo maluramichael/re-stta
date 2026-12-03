@@ -1,6 +1,6 @@
 // Tests der Startschalter (app/command_line.h): Originalschalter, eigene Schalter, Testschalter --settings, --click,
-// --key, --shot mit ihren Ereignissen und dem Bildschirmfoto (app/screenshot.h). Die Startablauf-Tests liegen seit
-// Welle 4 in tests/app/test_startup.cpp.
+// --key, --shot mit ihren Ereignissen und dem Bildschirmfoto (app/screenshot.h), seit Welle 6 --mission und --seed. Die
+// Startablauf-Tests liegen seit Welle 4 in tests/app/test_startup.cpp.
 #include "test.h"
 
 #include "app/command_line.h"
@@ -8,9 +8,11 @@
 #include "core/files.h"
 #include "input/cursor.h"
 #include "input/input_frame.h"
+#include "mission/level_table.h"
 #include "render/display.h"
 
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -381,4 +383,88 @@ TEST("app: Bildschirmfoto als PNG (--shot)") {
     // Falsche Größe: nichts geschrieben.
     CHECK(restta::app::write_shot(dir, 61, 5, 3, rgb).empty());
     CHECK(!fs.exists("restta_shot_61.png"));
+}
+
+// ---------------------------------------------------------------- Welle 6: --mission, --seed
+
+TEST("app: Startschalter --mission und --seed") {
+    CommandLine a = parse({"--mission", "C1M1A", "--seed", "1", "--background"});
+    CHECK_EQ(a.mission, std::string("C1M1A"));
+    REQUIRE(a.seed.has_value());
+    CHECK_EQ(*a.seed, uint32_t{1});
+    CHECK(a.background);
+    CHECK(a.warnings.empty());
+
+    // Größte Saat (unsigned int von srand) und 0 gehen.
+    CommandLine b = parse({"--seed", "4294967295"});
+    REQUIRE(b.seed.has_value());
+    CHECK_EQ(*b.seed, uint32_t{4294967295u});
+    CHECK(parse({"--seed", "0"}).seed.has_value());
+
+    // Fehlerfälle: kein Wert, keine Zahl, negativ, zu groß. Der falsche Wert gehört zum Schalter (kein zweites
+    // "Unbekanntes Argument").
+    for (const std::string_view bad : {"x", "-1", "4294967296", "1.5", ""}) {
+        CommandLine c = parse({"--seed", bad});
+        CHECK(!c.seed.has_value());
+        CHECK_EQ(c.warnings.size(), size_t{1});
+    }
+    CommandLine d = parse({"--mission"});
+    CHECK(d.mission.empty());
+    CHECK_EQ(d.warnings.size(), size_t{1});
+    CommandLine e = parse({"--seed"});
+    CHECK(!e.seed.has_value());
+    CHECK_EQ(e.warnings.size(), size_t{1});
+}
+
+TEST("app: --mission über die Leveltabelle, Training aus den Trainingsknöpfen, unbekannt ist ein Fehler") {
+    using restta::app::resolve_mission;
+    namespace mission = restta::mission;
+    const auto levels = mission::level_table();
+    const auto training = mission::training_levels();
+    REQUIRE(!levels.empty());
+
+    auto a = resolve_mission("C1M1A", levels, training);
+    REQUIRE(a.ok());
+    REQUIRE(a->level != nullptr);
+    CHECK(a->level == &levels[0]);
+    CHECK(a->training);
+
+    // Ohne Groß-/Kleinschreibung wie index_by_name_59647c_4f0380, Leerzeichen am Rand zählen nicht.
+    auto b = resolve_mission(" c1m2 ", levels, training);
+    REQUIRE(b.ok());
+    CHECK_EQ(std::string(b->level->name), std::string("C1M2"));
+    CHECK(!b->training);
+
+    // Jedes Training der Knöpfe TR_1 bis TR_4 ist Training, jeder andere Level nicht.
+    int trainings = 0;
+    for (const mission::LevelEntry& e : levels) {
+        auto r = resolve_mission(e.name, levels, training);
+        REQUIRE(r.ok());
+        CHECK(r->level == &e);
+        if (r->training) ++trainings;
+    }
+    CHECK_EQ(trainings, static_cast<int>(training.size()));
+
+    auto c = resolve_mission("C9M9", levels, training);
+    CHECK(!c.ok());
+    CHECK(c.error().find("C9M9") != std::string::npos);
+    CHECK(c.error().find("C1M1A") != std::string::npos);  // nennt die bekannten Namen
+    CHECK(!resolve_mission("", levels, training).ok());
+    CHECK(!resolve_mission("C1M1A", {}, training).ok());  // ohne Tabelle
+}
+
+TEST("app: Saat des Einsatzes aus --seed, sonst aus der Uhrzeit wie srand(time(NULL))") {
+    using restta::app::mission_seed;
+    CommandLine with = parse({"--seed", "7"});
+    const auto a = mission_seed(with, 1700000000);
+    CHECK_EQ(a.seed, uint32_t{7});
+    CHECK(a.from_command_line);
+
+    CommandLine without = parse({});
+    const auto b = mission_seed(without, 1700000000);
+    CHECK_EQ(b.seed, uint32_t{1700000000u});
+    CHECK(!b.from_command_line);
+    // time_t über 32 Bit: srand bekommt die unteren 32 Bit.
+    const auto c = mission_seed(without, static_cast<std::time_t>(0x100000005LL));
+    CHECK_EQ(c.seed, uint32_t{5});
 }

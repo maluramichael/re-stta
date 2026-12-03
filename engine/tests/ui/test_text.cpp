@@ -8,6 +8,9 @@
 #include <string_view>
 #include <vector>
 
+#include "assets/b2d.h"
+#include "assets/font.h"
+#include "assets/image.h"
 #include "core/files.h"
 #include "ui/canvas.h"
 #include "ui/text.h"
@@ -117,17 +120,35 @@ TEST("ui: Text mittig und rechts (0x5386e0, 0x538730)") {
     CHECK_EQ(r.quads()[1].dst.x1, 100.0f);
 }
 
-TEST("ui: Text Schatten vor dem Text") {
+// Architektur 16 (Befund w4-canvas): Schatten bei (x - 1, y + 1) hinter dem Text; die Glyphenvierecke des Texts
+// verdecken ihn (0x538780, Tiefentest), sichtbar bleibt nur, was außerhalb liegt.
+TEST("ui: Text Schatten bei (x - 1, y + 1) hinter dem Text, von den Glyphen verdeckt (0x538780)") {
     Fixture t;
     TextStyle s = style();
     s.shadow = true;
     s.colour = 0xffcfe1ff;
+    s.shadow_offset = 7.0f;  // wird nicht gelesen (1.5 war im Original das z)
     t.fonts.draw(t.canvas, "AB", 10, 20, s);
     const auto q = t.quads();
-    REQUIRE(q.size() == 4);
-    CHECK(q[0].colour == 0xff000000 && q[1].colour == 0xff000000);  // erst der Schatten
-    CHECK(rect_eq(q[0].dst, 11.5f, 21.5f, 17.5f, 29.5f));          // Versatz shadow_offset 1.5
-    CHECK(q[2].colour == 0xffcfe1ff && rect_eq(q[2].dst, 10, 20, 16, 28));
+    REQUIRE(q.size() == 5);
+    // Erst der Text: A 6x8, B 5x7.
+    CHECK(q[0].colour == 0xffcfe1ff && rect_eq(q[0].dst, 10, 20, 16, 28));
+    CHECK(q[1].colour == 0xffcfe1ff && rect_eq(q[1].dst, 16, 20, 21, 27));
+    // Dann die sichtbaren Teile des Schattens: unter A, links von A, unter B (B ist eine Zeile kürzer als A).
+    for (size_t i = 2; i < 5; ++i) CHECK(q[i].colour == 0xff000000);
+    CHECK(rect_eq(q[2].dst, 9, 28, 15, 29));
+    CHECK(rect_eq(q[3].dst, 9, 21, 10, 28));
+    CHECK(rect_eq(q[4].dst, 16, 27, 20, 28));
+    // UV anteilig: unterste Zeile von A (Zeile 7 von 8), volle Breite.
+    const float u = static_cast<float>('A') / 256.0f;
+    CHECK_NEAR(q[2].uv.x0, u, 1e-6f);
+    CHECK_NEAR(q[2].uv.x1, u + 0.01f, 1e-6f);
+    CHECK_NEAR(q[2].uv.y0, 0.5f + 0.02f * 7.0f / 8.0f, 1e-6f);
+    CHECK_NEAR(q[2].uv.y1, 0.52f, 1e-6f);
+    // Ohne Schatten nur der Text.
+    Fixture n;
+    n.fonts.draw(n.canvas, "AB", 10, 20, style());
+    CHECK_EQ(n.quads().size(), size_t(2));
 }
 
 TEST("ui: Text Skalierung von Größe und Vorschub") {
@@ -243,11 +264,16 @@ TEST("ui: Text Schatten und Skalierung im Block") {
     s.scale = 2.0f;
     t.fonts.draw_block(t.canvas, "AA AA", RectF::xywh(0, 0, 60, 100), s);
     const auto q = t.quads();
-    REQUIRE(q.size() == 8);
-    CHECK(q[0].colour == 0xff000000 && q[3].colour == 0xff000000);  // ganze Zeile Schatten zuerst
-    CHECK(q[4].colour == kWhite);
-    CHECK(rect_eq(q[4].dst, 0, 0, 12, 16));
-    CHECK_EQ(q[6].dst.x0, 30.0f);  // 24 + Leerzeichen 3 * 2
+    // Vier Glyphen 12x16, dann sechs sichtbare Schattenteile (Versatz unskaliert -1, +1).
+    REQUIRE(q.size() == 10);
+    CHECK(q[0].colour == kWhite && q[3].colour == kWhite);
+    CHECK(rect_eq(q[0].dst, 0, 0, 12, 16));
+    CHECK_EQ(q[2].dst.x0, 30.0f);  // 24 + Leerzeichen 3 * 2
+    for (size_t i = 4; i < 10; ++i) CHECK(q[i].colour == 0xff000000);
+    CHECK(rect_eq(q[4].dst, -1, 16, 11, 17));  // unter dem ersten A
+    CHECK(rect_eq(q[5].dst, -1, 1, 0, 16));    // links davon
+    CHECK(rect_eq(q[6].dst, 11, 16, 23, 17));  // unter dem zweiten A (der Rest liegt unter den Glyphen)
+    CHECK(rect_eq(q[8].dst, 29, 1, 30, 16));   // in der Lücke vor dem zweiten Wort
 }
 
 TEST("ui: Text FontSet laden (Fonts_eng, Fonts_ger, fre fällt auf eng zurück)") {
@@ -343,4 +369,80 @@ TEST("ui: Text Beobachter meldet jeden Aufruf und jede gezeichnete Zeile (Debug-
     t.fonts.set_observer({});
     t.fonts.draw(t.canvas, "A", 0, 0, style());
     CHECK_EQ(seen.size(), size_t{3});
+}
+// Befund Welle 6 (Kommas als Apostroph, Abnahme 3.12.): FontSet zeichnet die Box ',' genau wie glyphs_draw_538550
+// (Größe und UV aus dem Bild, oben bündig am Stift). Die Box ',' der Schrift FrontEnd ([F0] B4, 3x7 ab Texel 68,12)
+// hält in font.ppm aber nur die beiden oberen Zeilen deckend; die Box von "text blocks" ([F1] B83, 3x8 ab Texel
+// 67,7) zeigt dieselben Texel in ihren unteren Zeilen. Das Original zeichnet Übersicht (fn_5298f0) und Besprechung
+// (draw_list_rects_51d550) mit Schrift 1 (global_5b1910_get); die Engine nahm dort Schrift 0. Behoben in
+// ui/frontend/campaign.cpp, nicht hier.
+TEST("ui: Text Komma: Box und Lage wie 0x538550, Punkt der Box in Schrift 1 unten, in Schrift 0 oben") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    std::map<std::string, TextureId> ids;
+    const TextureLookup lookup = [&ids](std::string_view path) {
+        auto it = ids.find(std::string(path));
+        if (it == ids.end()) it = ids.emplace(std::string(path), static_cast<TextureId>(ids.size() + 1)).first;
+        return it->second;
+    };
+    FontSet fonts;
+    REQUIRE(fonts.load(fs, "eng", lookup).ok());
+    const auto doc = assets::load_b2d(fs, assets::font_file_path("eng"));
+    REQUIRE(doc.ok());
+
+    // Gezeichnet: ein Viereck an (10, 20), Größe und UV der Box, oben bündig.
+    struct Want {
+        FontId font;
+        int w, h;
+        float u, v;
+        bool dot_low;  // deckende Texel nur in der unteren Hälfte der Box
+    };
+    const Want want[] = {{FontId::FrontEnd, 3, 7, 0.265625f, 0.046875f, false},
+                         {FontId::TextBlocks, 3, 8, 0.261719f, 0.027344f, true}};
+    for (const Want& w : want) {
+        const assets::Glyph& g = fonts.font(w.font).glyphs[static_cast<uint8_t>(',')];
+        REQUIRE(g.present);
+        CHECK_EQ(g.w, w.w);
+        CHECK_EQ(g.h, w.h);
+        CHECK_NEAR(g.u, w.u, 1e-6f);
+        CHECK_NEAR(g.v, w.v, 1e-6f);
+        RecordingCanvas c;
+        TextStyle s = style();
+        s.font = w.font;
+        fonts.draw(c, ",", 10, 20, s);
+        const auto q = c.quads();
+        REQUIRE(q.size() == 1);
+        CHECK(rect_eq(q[0].dst, 10, 20, 10.0f + static_cast<float>(w.w), 20.0f + static_cast<float>(w.h)));
+        CHECK(rect_eq(q[0].uv, g.u, g.v, g.u + g.du, g.v + g.dv));
+        CHECK_EQ(q[0].texture, fonts.glyph_texture(w.font, ','));
+
+        // Deckende Texel der Box in font.ppm (Zeilen der Datei, v = 0 oben).
+        const assets::B2dTexture* t = doc->find_texture(g.texture_uid);
+        REQUIRE(t != nullptr);
+        const auto bytes = fs.read_all(doc->texture_path(*t));
+        REQUIRE(bytes.has_value());
+        const auto img = assets::decode_ppm(*bytes);
+        REQUIRE(img.ok());
+        REQUIRE(img->channels() == 4);
+        const int x0 = static_cast<int>(g.u * static_cast<float>(img->width) + 0.5f);
+        const int y0 = static_cast<int>(g.v * static_cast<float>(img->height) + 0.5f);
+        int low = 0, high = 0;
+        for (int r = 0; r < g.h; ++r)
+            for (int x = x0; x < x0 + g.w; ++x) {
+                const size_t i = (static_cast<size_t>(y0 + r) * static_cast<size_t>(img->width) + static_cast<size_t>(x)) * 4;
+                if (img->pixels[i + 3] <= 128) continue;
+                (2 * r >= g.h ? low : high) += 1;
+            }
+        CHECK(low + high > 0);
+        if (w.dot_low) {
+            CHECK_EQ(high, 0);
+        } else {
+            CHECK_EQ(low, 0);
+        }
+    }
+    // Der Punkt sitzt in beiden Schriften unten (die Box ist richtig angelegt, nur das Komma von Schrift 0 nicht).
+    const assets::Glyph& dot = fonts.font(FontId::FrontEnd).glyphs[static_cast<uint8_t>('.')];
+    CHECK_EQ(dot.h, 7);
+    CHECK_NEAR(dot.v, 0.050781f, 1e-6f);
 }

@@ -3,13 +3,89 @@
 
 #include "app/screenshot.h"
 #include "core/log.h"
+#include "core/text.h"
+#include "render/projection.h"
+#include "render/scene_state.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <span>
 #include <thread>
 
 namespace restta::app {
+
+// ---------------------------------------------------------------- Klickziele
+
+TargetPoint resolve_target_point(const debug::Registry& registry, std::string_view word, int width, int height) {
+    TargetPoint r;
+    bool known = false;
+    const std::optional<debug::Point> p = registry.resolve_target(word, r.error, known);
+    r.target = known;
+    if (!known) {
+        r.error.clear();
+        return r;
+    }
+    if (!p) {
+        if (r.error.empty()) r.error = "Ziel nicht gefunden";
+        return r;
+    }
+    if (p->x < 0 || p->y < 0 || p->x >= width || p->y >= height) {
+        r.error = "Punkt " + std::to_string(p->x) + "," + std::to_string(p->y) + " außerhalb der Fläche " +
+                  std::to_string(width) + "x" + std::to_string(height);
+        return r;
+    }
+    r.ok = true;
+    r.x = p->x;
+    r.y = p->y;
+    r.error.clear();
+    return r;
+}
+
+std::optional<debug::Point> world_to_screen(const world::CameraView& cv, vec3 p, std::string& error) {
+    // Sichtraum mit Blick entlang -z (world/camera.h); die nahe Ebene liegt bei z = -near.
+    const vec3 v = transform_point(cv.world_to_view, p);
+    if (!(v.z < -cv.view.near_z)) {
+        error = "Punkt liegt nicht vor der Kamera";
+        return std::nullopt;
+    }
+    const render::ScreenVertex s = render::project(render::derive_terms(cv.view), v);
+    if (!std::isfinite(s.x) || !std::isfinite(s.y)) {
+        error = "Punkt nicht abbildbar";
+        return std::nullopt;
+    }
+    // Pixelmitten liegen auf ganzen Zahlen (render/projection.h): Runden ergibt den Pixel.
+    const long x = std::lround(s.x), y = std::lround(s.y);
+    if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) {
+        error = "Punkt außerhalb des Bildes (" + std::to_string(x) + "," + std::to_string(y) + ")";
+        return std::nullopt;
+    }
+    return debug::Point{static_cast<int>(x), static_cast<int>(y)};
+}
+
+std::optional<vec3> parse_world_point(std::string_view spec, const GroundQuery& ground, std::string& error) {
+    const std::vector<std::string_view> f = text::split(spec, ',');
+    float c[3] = {0.0f, 0.0f, 0.0f};
+    if (f.size() < 2 || f.size() > 3) {
+        error = "world:X,Y[,Z] erwartet (Meter)";
+        return std::nullopt;
+    }
+    for (size_t i = 0; i < f.size(); ++i) {
+        if (!text::parse_float(text::trim(f[i]), c[i]) || !std::isfinite(c[i])) {
+            error = "world: keine Zahl: " + std::string(f[i]);
+            return std::nullopt;
+        }
+    }
+    if (f.size() == 2) {
+        const std::optional<float> z = ground ? ground(c[0], c[1]) : std::nullopt;
+        if (!z) {
+            error = "world: keine Bodenhöhe bei " + std::string(spec);
+            return std::nullopt;
+        }
+        c[2] = *z;
+    }
+    return vec3{c[0], c[1], c[2]};
+}
 
 namespace {
 

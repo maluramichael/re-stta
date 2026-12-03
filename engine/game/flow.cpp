@@ -132,6 +132,19 @@ void RootTask::on_create(TaskKernel& k) {
     // Eingabe-Task. ABWEICHUNG: eigenes Feld; im Original landen Blende und Eingabe nacheinander in 0x5b1900.
     flow_.input_ = k.spawn(kInputTaskClass, id());
     host.checkpoint("ROOT: Input task");
+    if (flow_.options_.start_mission) {
+        // Startschalter --mission (Testläufe, eigener Weg): ohne Front End und Filme wie nach LaunchTeam weiter. Den
+        // Fall "Zustand endet in seinem eigenen Create" (architektur.md 16) trifft das nicht: Die Wurzel endet hier
+        // nicht, der Übergang entsteht wie nach ChildEnded des Front Ends, und der Einsatz verschiebt ein Ende beim
+        // Laden bis nach dem Entsperren (mission/mission_task.cpp abort_load).
+        host.log_line("[ROOT]: Startschalter --mission: Einsatz ohne Front End");
+        change_to_game_display(k);
+        host.checkpoint("ROOT: First task created");
+        host.bind_sound_to_window();
+        host.settle_clock();
+        host.checkpoint("ROOT: Done");
+        return;
+    }
     if (flow_.options_.play_movies) {
         host.log_line("[ROOT]: Play movies!");
         // ABWEICHUNG (Entscheidung 13.3): Filme übersprungen; das Front End startet wie nach dem letzten Film im

@@ -104,7 +104,8 @@ struct Harness {
     double now = 0.0;
     int ticks_run = 0;
 
-    explicit Harness(bool movies = false) : flow(k, timers, clock, host, FlowOptions{movies}) {
+    explicit Harness(bool movies = false) : Harness(FlowOptions{movies}) {}
+    explicit Harness(FlowOptions options) : flow(k, timers, clock, host, options) {
         flow.register_classes();
         for (TaskClass c : {kInputTaskClass, kMissionClass, kFrontEndClass, kDemoClass, kPauseMenu})
             k.register_class(c, [this] { return std::make_unique<Probe>(w); }, "Attrappe");
@@ -506,4 +507,76 @@ TEST("game: Flow Logzeilen und Marken wie die Exe") {
     CHECK_EQ(exe.cstring(0x5607fc), std::string("ROOT: Done"));
     CHECK_EQ(exe.cstring(0x5605ac), std::string("Unable to reinitialise the driver!\n"));
     CHECK_EQ(exe.cstring(0x560904), std::string("Changing to user defined resolution of %dx%d for the game."));
+}
+
+// ---------------------------------------------------------------- Welle 6: Startschalter --mission
+
+TEST("game: Flow --mission: Start ohne Front End direkt in den Einsatz wie nach LaunchTeam") {
+    FlowOptions o;
+    o.play_movies = true;  // Filme gehören zum Front End: mit --mission keine
+    o.start_mission = true;
+    Harness h(o);
+    REQUIRE(h.flow.root());
+    // Wurzel Create: Blende und Eingabe wie immer, dann statt Front End der Wechsel wie change_resolution_640x480_402e80
+    // (Benutzerauflösung, Rundruf, Übergang von 0x22), Marken bis "ROOT: Done".
+    CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
+                "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
+                "log:[ROOT]: Startschalter --mission: Einsatz ohne Front End",
+                "log:Changing to user defined resolution of 640x480 for the game.", "display_game", "center", "fonts",
+                "fade_image", "settle", "streams_close", "mark:ROOT: First task created", "bind_sound", "settle",
+                "mark:ROOT: Done");
+    CHECK(h.creates(kFrontEndClass).empty());
+    CHECK(h.flow.fade());
+    CHECK(h.flow.input_task());
+    const TaskId t = h.flow.transition();
+    REQUIRE(t);
+    const TransitionState* st = transition_state(h.k, t);
+    REQUIRE(st);
+    CHECK_EQ(st->origin, int64_t{kFrontEndClass});  // wie vom Front End: TransitionShown legt den Einsatz an
+    CHECK_EQ(h.fade().target, 1.0f);
+    CHECK(h.fade().request.notify == t);
+
+    // Eingeblendet: Einsatz (0, 0), TransitionNext; ausgeblendet: Welt frei, Sperre gelöst, Tonstrom.
+    REQUIRE(h.run_until([&] { return !h.flow.transition() && h.live(kMissionClass); }));
+    const auto m = h.creates(kMissionClass);
+    REQUIRE(m.size() == 1);
+    CHECK_EQ(m[0].a, int64_t{0});
+    CHECK_EQ(m[0].b, int64_t{0});
+    CHECK(h.flow.mission() == m[0].id);
+    CHECK(!h.k.is_blocked(m[0].id));
+    CHECK(h.has("pause:0"));
+    CHECK(h.has("play_stream"));
+    CHECK(h.creates(kFrontEndClass).empty());
+}
+
+TEST("game: Flow --mission: nach dem Einsatz zurück ins Front End nach Tabelle 3.7") {
+    struct Case {
+        int64_t result;
+        int64_t mode;
+    };
+    for (const Case c : {Case{kMissionWon, kFrontEndCampaign}, Case{kMissionAborted, kFrontEndMainMenu},
+                         Case{kMissionLost, kFrontEndMainMenu}, Case{kMissionLieutenantDead, kFrontEndMainMenu}}) {
+        FlowOptions o;
+        o.start_mission = true;
+        Harness h(o);
+        REQUIRE(h.run_until([&] { return !h.flow.transition() && h.live(kMissionClass); }));
+        h.host.calls.clear();
+        h.end(kMissionClass, c.result);
+        CHECK(h.has("display_front_end"));
+        REQUIRE(h.flow.transition());
+        CHECK_EQ(transition_state(h.k, h.flow.transition())->origin, int64_t{kMissionClass});
+        const auto fe = finish_transition(h, 0);
+        REQUIRE(fe.size() == 1);
+        CHECK_EQ(fe[0].a, c.mode);
+        CHECK(!h.flow.transition());
+        CHECK(!h.live(kMissionClass));
+    }
+    // Neustart: wieder wie vom Front End, ohne Front End.
+    FlowOptions o;
+    o.start_mission = true;
+    Harness h(o);
+    REQUIRE(h.run_until([&] { return !h.flow.transition() && h.live(kMissionClass); }));
+    h.end(kMissionClass, kMissionRestart);
+    REQUIRE(h.run_until([&] { return h.creates(kMissionClass).size() == 2 && !h.flow.transition(); }));
+    CHECK(h.creates(kFrontEndClass).empty());
 }

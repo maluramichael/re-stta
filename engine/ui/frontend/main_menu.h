@@ -16,7 +16,13 @@
 //     SelectOption bei (640 - w, 480 - h) mit Tiefe 1.5, dann die Knöpfe; Begrüßung mittig über Bild 1 von
 //     FederalNetwork mit Schatten: Zeile 0x1d6 mit dem Namen des Leutnants, ohne Zug Zeile 0x1d5. Danach Debugzeilen
 //     (Tabelle 0x58cd38) und "Ver: %s" (0x58b900, build_version) rechtsbündig bei x = 320.
-// ABWEICHUNG: Keine Versionszeile (die Versionsnummer gehört der Original-Exe) und keine Debugzeilen.
+// Versionszeile (seit Welle 6): Format 0x58b900 mit build_version 0x4042c0, das die Zeichenkette 0x560bb0 liefert
+// ("1.1", in allen drei Ständen gleich, docs/start-und-schleife.md); Schrift 1, Farbe 0xffffffff, oben an
+// 480 - größte Glyphenhöhe von Schrift 1. Vom Orchestrator gesetzt, Bestätigung Michael offen: restta zeigt den
+// Text des Originals, nicht eine eigene Versionsnummer.
+// Die Debugzeilen (Tabelle 0x58cd38, Einträge 0 bis 3, grün mit Schatten über level_select_list_draw_52a280) zeichnet
+// das Original nur mit gesetzten Debugschaltern; die gibt es in restta nicht, darum fehlen sie (wie im Original ohne
+// Schalter).
 // Reihenfolge der beiden Rahmen mit Tiefe 2.0 vermutet: erst der Hintergrund, dann FederalNetwork.
 #pragma once
 
@@ -36,6 +42,8 @@ public:
     // Für Tests: die Knopfleiste und ob ein Zug zum Weiterspielen geladen wurde.
     const FrameRefs& buttons() const { return select_; }
     bool can_continue() const { return inplay_.has_value(); }
+    // "Ver: 1.1" (kVersionFormat mit kBuildVersion).
+    static std::string version_line();
 
 private:
     void on_click(int id) override;

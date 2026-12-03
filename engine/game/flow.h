@@ -41,10 +41,15 @@ inline constexpr int64_t kFrontEndCampaign = 1;
 inline constexpr int64_t kFrontEndTraining = 3;
 inline constexpr int64_t kFrontEndMovies = 4;
 
-// Ergebnisse von Front End und Einsatz (b von ChildEnded). Werte belegt (0x4025f0), Bedeutung vermutet
-// (start-schleife.md 7 Frage 6).
+// Ergebnisse von Front End und Einsatz (b von ChildEnded). Werte belegt (0x4025f0). Beim Einsatz ist seit Welle 5 auch
+// die Bedeutung belegt (architektur.md 16, Befund w5-einsatz an der Nachricht 0x924 in fn_4edb00): 0 Abbruch durch den
+// Spieler, 1 Ziele erreicht, 2 Ziele verfehlt, 3 Leutnant tot, 4 Neustart.
 inline constexpr int64_t kFrontEndQuit = 0;       // Programmende
 inline constexpr int64_t kFrontEndStartMission = 1;
+inline constexpr int64_t kMissionAborted = 0;         // 0x924(0), Logzeile 0x585048
+inline constexpr int64_t kMissionWon = 1;             // 0x924(1), Logzeile 0x584fbc
+inline constexpr int64_t kMissionLost = 2;            // 0x924(2), Logzeile 0x584f40
+inline constexpr int64_t kMissionLieutenantDead = 3;  // 0x924(3), Logzeile 0x584ee0
 inline constexpr int64_t kMissionRestart = 4;     // Übergang wie vom Front End, neuer Einsatz
 // Kampagnenstufe, nach der die Wurzel ins Hauptmenü statt in die Kampagne geht (0x402c4e: Index 0x18, letzter
 // Eintrag der Leveltabelle 0x596478 mit 25 Einträgen; Bedeutung "letzter Einsatz" vermutet).
@@ -103,6 +108,12 @@ public:
 
 struct FlowOptions {
     bool play_movies = true;  // ohne Startschalter nomovies (0x5b1b28)
+    // Startschalter --mission (seit Welle 6, w6-zusammenbau; kein Gegenstück im Original): Die Wurzel legt in Create
+    // kein Front End an und spielt keine Filme, sondern startet wie nach LaunchTeam (Front End Ergebnis 1)
+    // Benutzerauflösung, Rundruf und Übergang von 0x22 (change_resolution_640x480_402e80); ist er eingeblendet, folgt
+    // der Einsatz (Klasse 4) wie gewohnt. Welcher Level, sagt der MissionHost (gewählt vor dem Anlegen der Wurzel).
+    // Nach dem Einsatz geht es nach Tabelle 3.7 ins Front End zurück. Hinten angehängt: FlowOptions{movies} bleibt.
+    bool start_mission = false;
 };
 
 // Wurzel-Task. Zustand der Wurzel aus dem Block 0x5b18f0 mit eigenen Feldern statt der Globals.

@@ -1,42 +1,144 @@
-# Abnahme Meilenstein 6: Training C1M1A bis zum Sieg (Gerüst aus der Vorbereitung von Welle 6, docs/engine.md).
-# Läuft erst, wenn die Pakete der Welle 6 integriert sind: --mission, --seed, Klickziele unit: und world:, die
-# Debug-Befehle units, orders, objectives, hud der Pakete. Die Integration füllt die Schritte aus; Zustand ändert
-# dieses Skript nur über click, drag und key (Entscheidung 13.13, keine Cheats).
+# Abnahme Meilenstein 6: Training C1M1A bis zum Sieg (Integration Welle 6, docs/engine.md Abschnitt "Welle 6").
+# Zustand ändert dieses Skript nur über click, drag und key (Entscheidung 13.13, keine Cheats); die übrigen Befehle
+# lesen nur (units, objectives, orders, weapons, hud, sounds, bugs, unitdraw, nodes, state, stats).
 # Aufruf im Spielordner:
 #   restta.exe --background --settings <Temp>/restta.ini --mission C1M1A --seed 1 \
 #              --script <Repo>/tools/restta-scripts/c1m1a-sieg.txt
-# Bilder unter ~/.claude/screenshots/re-stta/3251/. Exit-Code 0, wenn der Sieg erreicht ist.
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle6-*.png. Exit-Code 0, wenn der Sieg erreicht ist.
+#
+# Ablauf nach c1m1a_update_4e7680 (mission/scripts/c1m1a.cpp): Knoten SS2, Look, SS4, SS5, SS7, SS8 betreten, an SS4,
+# SS5, SS7 anhalten (Ankunft am Knoten reicht, die Bewegung meldet UnitStopped), Umsehen mit der rechten Maustaste nach
+# Look, Verhaltensmodi Stealth (agg_1), Aggressive (agg_3), Berserk (agg_4) jeweils nach dem Ende des Dialogs, Arbeiter-
+# Bug im Käfig im Berserk-Modus erschießen. Knotenauslöser gelten nur ohne laufenden Dialog, darum vor jedem Weg
+# "dialog: -" und eine Sekunde ("Dialog timer cleared"). Lagen der Knoten: Befehl "nodes".
+# Die Kamera folgt der Spielfigur; Ziele müssen im Bild liegen (world:X,Y), darum Zoom auf 50 m (zweimal KpMinus) und
+# Drehen mit der rechten Maustaste in Laufrichtung. Vor dem Knoten Look zählt das Drehen nicht als Umsehen.
 
-# Einsatz geladen, Blenden fertig, Strike-Team und Major Reid angelegt.
-waitfor state "einsatz: C1M1A läuft" 1800
+# Einsatz geladen, Blenden fertig, Strike-Team gelandet.
+waitfor state "ladebildschirm: aus" 1800
 waitfor state "wurzelblende: aus" 600
+waitfor log "C1M1A: Dropship landed" 300
+wait 30
 units
 objectives
 hud
-shot ~/.claude/screenshots/re-stta/3251/m6-c1m1a-start.png
+nodes
+stats
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-start.png
 
-# Ziel 1: Dialog SS1 läuft nach 1 s an und endet nach der Länge der Sprache (Entscheidung 13.11).
-waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS1" 1800
+# Ziel 1: Dialog SS1 nach 1 s (Sprechkopf), Ende nach der Länge der Sprache plus Ausblenden (13.11).
+waitfor log "C1M1A: Play SS1 dialogue" 600
+wait 20
+sounds
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-ss1-sprechkopf.png
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS1" 3000
+wait 60
 
-# Ziel 2: Umsehen mit der rechten Maustaste (c1m1a_get_rmb_event_4e8480).
-drag 320,240 440,240 right 10
-# Danach Dialog (fn_4e7bd0 Ereignis 0x200) und nächstes Ziel (c1m1a_next_objective_4e8710); genaue Marke trägt die
-# Integration ein.
+# Ziel 2: Kamera weiter weg und nach +x drehen, Spielfigur wählen, zu SS2, dann Look, dann Umsehen.
+key KpMinus
+key KpMinus
+drag 243,240 400,240 right 10
+wait 10
+click unit:13
+waitfor state "gewählt: 1" 60
+click world:238.78,280.55 right
+waitfor log "C1M1A: Play SS2 dialogue" 1200
+orders
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-ss2-bewegung.png
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS2" 3000
+wait 60
+click world:255.16,280.97 right
+waitfor log "C1M1A: Mouse look checking enabled" 1200
 wait 30
-objectives
+drag 320,240 340,240 right 10
+waitfor log "C1M1A: GetRMBEvent TRUE" 600
+waitfor log "C1M1A: Play SS9 dialogue" 600
+waitfor state "dialog: -" 3000
+wait 60
 
-# Ziele 3, 5, 7: Einheit wählen, Bewegen, Anhalten (Stop). Punkte und Knöpfe trägt die Integration ein, z.B.:
-#   click unit:<Label des Soldaten>
-#   click world:<x>,<y> right
-#   click <Steuername des Stop-Knopfs>
-# Ziele 4, 6, 8: Schießstand mit Klappzielen und Modusknöpfen (Stealth, Aggressive, Berserk).
-# Ziel 9: Arbeiter-Bug im Käfig töten, Dialog SS8.
+# Ziel 3: zu SS4 (über einen Zwischenpunkt im Bild), dort anhalten.
+click world:315,281 right
+wait 30
+click world:373.83,280.84 right
+waitfor log "Stop issued (SS4)" 1500
+waitfor log "C1M1A: Play SS4 dialogue" 3000
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS4" 3000
 
-# Sieg: Logmarke des Skripts, Meldung an die Missionssteuerung, Endbildschirm.
-waitfor log "C1M1A: Mission completed" 9000
+# Ziel 4: Stealth (Knopf agg_1 im HUD), dann über Wall4 zu SS5.
+click agg_1
+waitfor log "C1M1A: Stealth mode" 120
+waitfor state "dialog: -" 3000
+wait 60
+drag 243,240 380,240 right 10
+wait 5
+click world:398,232 right
+wait 100
+click world:401.56,163.57 right
+waitfor log "Stop issued (SS5)" 1500
+
+# Ziel 5: an SS5 anhalten; danach Ziel 6: Aggressive (agg_3), über Wall5 zu SS7, unterwegs auf Klappziele feuern.
+waitfor log "C1M1A: Play SS5 dialogue" 3000
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS5" 3000
+click agg_3
+waitfor log "C1M1A: Aggressive mode" 120
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS10" 3000
+wait 60
+drag 243,240 400,240 right 10
+wait 5
+# Zwischen den blauen Klappzielen 10 und 11 stehen bleiben: Sie klappen auf, sobald ein Terraner näher als 30 m ist,
+# und der Soldat feuert im Stand (Aggressive feuert unterwegs nur bis 12 m).
+path 401.6,163.6,6.44 335,140,6.44
+click world:335,140 right
+wait 420
+weapons
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-aggressive-feuer.png
+click world:304.54,140.44 right
+wait 240
+click world:219.10,169.17 right
+waitfor log "Stop issued (SS7)" 1500
+
+# Ziel 7: an SS7 anhalten; SS7 öffnet den Käfig, Wall7 und die Brücke zu SS8.
+waitfor log "C1M1A: Play SS7 dialogue" 3000
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS7" 3000
+waitfor log "C1M1A: Open Bug cage" 60
+
+# Ziel 8: Berserk (agg_4), über Wall7 auf die Rampe zum Käfig (Knoten 75 des Wegnetzes, 23 m vor dem Bug), der Soldat
+# feuert im Berserk-Modus auf den Arbeiter-Bug (Typ 0x1b, in Stealth und Normal ausgeschlossen).
+click agg_4
+waitfor log "C1M1A: Berserk mode" 120
+waitfor state "dialog: -" 3000
+wait 60
+click world:218.35,189.83 right
+wait 120
+drag 243,240 400,240 right 10
+wait 5
+click world:200.14,216.72 right
+wait 90
+units
+weapons
+bugs
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-berserk-kaefig.png
+waitfor log "C1M1A: Worker bug killed" 1500
+weapons
+units
+waitfor log "C1M1A: Play SS14 dialogue" 300
+waitfor state "dialog: -" 3000
+wait 60
+
+# Ziel 9: über die Brücke zu SS8 (Ziellinie), Dialog SS8, Sieg.
+click world:198.68,266.25 right
+waitfor log "C1M1A: Play SS8 dialogue" 1500
+unitdraw
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-ss8-ziellinie.png
+waitfor log "C1M1A: Mission completed" 3000
 waitfor log "SUCCESS!!" 300
 objectives
+state
+# Endbildschirm: Nachbesprechung des Front Ends nach der Schlussblende.
+waitfor state "einsatz: nein" 900
+waitfor state "bildschirmblende: aus" 600
 wait 60
 state
-shot ~/.claude/screenshots/re-stta/3251/m6-c1m1a-sieg.png
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-endbildschirm.png
 quit 0

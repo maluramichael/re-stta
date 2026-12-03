@@ -48,11 +48,25 @@
 //                     Fehler oder eine Zeitüberschreitung beendet die Engine mit Exit-Code ungleich 0
 //   --debug-dir ORDNER  Live-Kanal: je Bild ORDNER/cmd.txt lesen und löschen, Antwort nach ORDNER/out.txt (beides
 //                     über eine .tmp-Datei und Umbenennen); Client tools/restta_dbg.py
+//
+// Einsatz ohne Menü (seit Welle 6, w6-zusammenbau; Entscheidung 13.12):
+//   --mission NAME    Start direkt in den Einsatz NAME der Leveltabelle 0x596478 (ohne Groß-/Kleinschreibung wie
+//                     index_by_name_59647c_4f0380). Die Wurzel legt kein Front End an, sondern startet wie nach
+//                     LaunchTeam den Übergang von 0x22 und danach Klasse 4 (game/flow.h FlowOptions::start_mission).
+//                     Training ja/nein aus dem Level (Name unter den Trainingsknöpfen, mission::training_levels());
+//                     Zug: training.plt bzw. Vorlage 0 für Trainings, sonst inplay.plt (app/mission_host.h
+//                     mission_platoon_slot). Unbekannter Name: Fehler im Log, der Start scheitert (Exit-Code 1).
+//   --seed N          Saat des Zufalls jedes Einsatzes (ein MsvcRand je Einsatz, architektur.md 6), N von 0 bis
+//                     4294967295. Ohne Schalter die Uhrzeit wie srand(time(NULL)) in engine_init 0x533910. Die Saat
+//                     steht beim Anlegen des Einsatzes im Log ("Zufall: Saat N (--seed)" bzw. "(Uhrzeit)").
 #pragma once
 
+#include "core/result.h"
+#include "mission/level_table.h"
 #include "platform/platform.h"
 
 #include <cstdint>
+#include <ctime>
 #include <optional>
 #include <span>
 #include <string>
@@ -105,6 +119,8 @@ struct CommandLine {
     std::vector<int> shots;              // --shot, aufsteigend ohne doppelte
     std::string script_path;             // --script DATEI, leer = ohne
     std::string debug_dir;               // --debug-dir ORDNER, leer = ohne
+    std::string mission;                 // --mission NAME, leer = Start im Hauptmenü
+    std::optional<uint32_t> seed;        // --seed N, leer = Uhrzeit
 
     // Debug-Schnittstelle an (--script oder --debug-dir).
     bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }
@@ -140,5 +156,24 @@ void logical_to_window(const render::Display& display, int x, int y, int& window
 bool wants_shot(const CommandLine& cl, uint64_t frame);
 // Letztes Bild, für das ein Testschalter etwas vorhat (0 ohne): Klicks bis Bild + 1, Tasten bis Bild + BILDER, Fotos.
 int last_scripted_frame(const CommandLine& cl);
+
+// Einsatz aus --mission NAME: Eintrag der Leveltabelle und ob er ein Training ist (Name unter den Levelnamen der
+// Trainingsknöpfe, ohne Groß-/Kleinschreibung). levels und training: in der Engine mission::level_table() und
+// mission::training_levels(), im Test eigene Tabellen.
+struct MissionChoice {
+    const mission::LevelEntry* level = nullptr;
+    bool training = false;
+};
+// Error bei leerem oder unbekanntem Namen (Text nennt die bekannten Namen).
+Result<MissionChoice> resolve_mission(std::string_view name, std::span<const mission::LevelEntry> levels,
+                                      std::span<const std::string_view> training);
+
+// Saat des Einsatzes (Entscheidung 13.12): --seed N, sonst die Uhrzeit wie srand(time(NULL)) (engine_init 0x533910;
+// die CRT nimmt die unteren 32 Bit von time_t).
+struct SeedChoice {
+    uint32_t seed = 1;
+    bool from_command_line = false;
+};
+SeedChoice mission_seed(const CommandLine& cl, std::time_t now);
 
 }  // namespace restta::app

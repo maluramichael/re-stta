@@ -34,9 +34,12 @@
 // Abbildung: Der Task besitzt die Bildschirmverwaltung (FrontEndHost::make_screens) und den FrontEndContext. Die
 // Wurzel der Verwaltung ist FrontEndRoot (Klasse 0x22), alle Bildschirme liegen als Kinder darüber; Art 5 ist
 // FrontEndRoot::on_child_closed. Die Mission ist der Level des Zugs; mission_selected kommt direkt vor dem Ende mit 1.
-// ABWEICHUNG (vorläufig, Wunsch im Bericht): Züge werden nicht geschrieben (inplay.plt, training.plt); der Zug lebt
-// im FrontEndContext. Die Vorgabezüge des Trainings (platoon_new_preset_4af160) und der Vorlage
-// (platoon_new_from_template_4af050) werden nicht gebaut, nur ihr Level gesetzt.
+// Ladegruppe 8 (seit Welle 6): FrontEndHost::load_effects(8) nach sound_stream_close_all beim Anlegen,
+// free_effects(8) als letzter Schritt von Art 2 (0x52aef9).
+// Züge (seit Welle 6): Trainingszug und neuer Kampagnenzug entstehen über game::units (platoon_presets.h) und gehen
+// wie fn_4afa00 über FrontEndHost::write_platoon (Ort nach Entscheidung 13.14). Der Zug lebt zusätzlich im
+// FrontEndContext; wo das Original ihn aus 0x5bb1a8 neu lädt (Übersicht nach 0x25, Kampagne verlassen), bleibt er hier
+// im Speicher (gleicher Inhalt, die Datei ist gerade geschrieben).
 #include "ui/frontend/front_end.h"
 
 #include "core/files.h"
@@ -99,9 +102,13 @@ public:
             break;
         case NewPlatoonScreen::kKind:
             if (result == 1) {
-                // platoon_new_from_template_4af050: Level 0x56d458; Namen aus der Vorlage.
-                ctx_.campaign.platoon.reset();
-                ctx_.campaign.level = std::string(kNewPlatoonLevel);
+                // platoon_new_from_template_4af050(Block +0x20): Level 0x56d458, Namen aus der Vorlage; dann fn_4afa00
+                // nach 0x5bb1a8 (inplay.plt, 0x5bb1a4 ist 0 seit dem Hauptmenü) und 0x27.
+                ctx_.campaign.training = false;
+                ctx_.campaign.platoon = ctx_.new_campaign_platoon();
+                ctx_.campaign.level = ctx_.campaign.platoon->current_level;
+                if (ctx_.campaign.level.empty()) ctx_.campaign.level = std::string(kNewPlatoonLevel);
+                ctx_.write_platoon(*ctx_.campaign.platoon);
                 open_overview();
             } else {
                 open_main_menu();
@@ -136,9 +143,18 @@ public:
                     open(std::make_unique<TrainingSelectScreen>(ctx_));
                     break;
                 }
+                // 0x5bb1a4 = 1, 0x5bb1a8 = "platoons/training.plt", platoon_new_preset_4af160(0x58bf4c[Kennung]),
+                // fn_4afa00, 0x27. Der Level kommt aus der Vorlage; die Trainingsliste des Hosts ist dieselbe
+                // Reihenfolge (mission/level_table.cpp) und bleibt Rückfall, wenn der Zug nicht entsteht.
                 ctx_.campaign = CampaignState{};
                 ctx_.campaign.training = true;
                 ctx_.campaign.level = std::string(names[k]);
+                if (auto p = ctx_.new_training_platoon(kTrainingPresets[k])) {
+                    ctx_.campaign.platoon = std::move(*p);
+                    if (!ctx_.campaign.platoon->current_level.empty())
+                        ctx_.campaign.level = ctx_.campaign.platoon->current_level;
+                    ctx_.write_platoon(*ctx_.campaign.platoon);
+                }
                 open_overview();
             } else {
                 open_main_menu();
@@ -227,8 +243,10 @@ private:
         }
     }
 
-    // 0x28 mit 9: Zug schreiben (fn_4afa00), Ende mit 1. Der Name kommt aus der Leveltabelle, wenn es den Level gibt.
+    // 0x28 mit 9: Zug schreiben (fn_4afa00 nach 0x5bb1a8), Ende mit 1. Der Name kommt aus der Leveltabelle, wenn es den
+    // Level gibt. Ohne Zug im Speicher (Tabellen fehlten beim Anlegen) wird nichts geschrieben.
     void launch() {
+        if (ctx_.campaign.platoon) ctx_.write_platoon(*ctx_.campaign.platoon);
         const mission::LevelEntry* e = ctx_.level_entry();
         const std::string name = e ? std::string(e->name) : ctx_.campaign.level;
         ctx_.stop_music();  // Art 2 von 0x28: sound_stream_close_all_4f5230
@@ -264,6 +282,8 @@ private:
         const TaskId self = id();
         ctx_->finish = [&k, self](int64_t result) { k.finish(self, result); };
         ctx_->stop_music();  // sound_stream_close_all_4f5230
+        host_.load_effects(kEffectGroup);  // sound_table_597c80_by_mask_4f4550(8)
+        effects_loaded_ = true;
         screens_ = host_.make_screens();
         if (!screens_) {
             log::error("Front End: keine Bildschirmverwaltung");
@@ -289,13 +309,20 @@ private:
         input_ = draw_ = 0;
         screens_.reset();
         ctx_.reset();
+        // sample_free_by_mask_4f4590(8) als letzter Schritt von Art 2 (0x52aef9); nur einmal je Anlegen.
+        if (effects_loaded_) host_.free_effects(kEffectGroup);
+        effects_loaded_ = false;
     }
+
+    // Maske der Ladegruppe: push 8 vor sound_table_597c80_by_mask_4f4550 (Art 1) und bei 0x52aef9 (Art 2).
+    static constexpr uint32_t kEffectGroup = 0x8;
 
     FrontEndHost& host_;
     std::unique_ptr<FrontEndContext> ctx_;
     std::unique_ptr<ScreenHost> screens_;
     uint32_t input_ = 0;
     uint32_t draw_ = 0;
+    bool effects_loaded_ = false;
 };
 
 }  // namespace
