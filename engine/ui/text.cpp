@@ -359,7 +359,7 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
             d.height = lh;
             d.font = style.font;
             d.align = style.align;
-            d.colour = style.colour;
+            d.colour = line.words.front().colour;  // nach Farbcodes die Farbe des ersten Worts
             d.scale = scale;
             d.block = true;
             impl_->observer(d);

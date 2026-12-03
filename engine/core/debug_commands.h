@@ -15,8 +15,10 @@
 //           return debug::Outcome::done();
 //       }));
 //
-// Der Handler läuft im Spielthread nach dem Zeichnen eines Bildes (vor dem swap), also nie mitten in einem Tick.
-// Er darf Zustand lesen und Eingaben über die Engine einspeisen, aber nicht zeichnen. Ein Handler, der auf etwas
+// Der Handler läuft im Spielthread nach dem Zeichnen eines Bildes (vor dem swap). Im Normalfall liegt das zwischen
+// zwei Ticks; beim Laden eines Einsatzes aber zeichnet MainLoop::loading_frame aus dem Ladeschritt heraus, dann läuft
+// der Handler mitten im Tick, der lädt (Zustand halb aufgebaut). Er darf Zustand lesen und Eingaben über die Engine
+// einspeisen, aber nicht zeichnen. Ein Handler, der auf etwas
 // warten muss, liefert Outcome::pending; der Abarbeiter fragt dann je Bild nach.
 //
 // ABWEICHUNG von architektur.md 6 (keine Globals außer dem Log): debug::active() ist ein zweiter prozessweiter Zeiger.

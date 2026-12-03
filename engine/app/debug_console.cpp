@@ -102,7 +102,7 @@ bool DebugConsole::open() {
         live_dir_ = with_sep(config_.debug_dir);
         if (platform::path_kind(config_.debug_dir) == platform::PathKind::None) platform::make_dir(config_.debug_dir);
         // Reste eines früheren Laufs: eine alte Anfrage würde sonst sofort ausgeführt, eine alte Antwort gelesen.
-        for (const char* name : {"cmd.txt", "cmd.tmp", "out.txt", "out.tmp"}) platform::remove_file(live_dir_ + name);
+        for (const char* name : {"cmd.txt", "cmd.tmp", "out.txt", "out.txt.tmp"}) platform::remove_file(live_dir_ + name);
         log::info("Debug: Live-Kanal %scmd.txt -> out.txt", live_dir_.c_str());
     }
     if (!config_.script_path.empty()) {

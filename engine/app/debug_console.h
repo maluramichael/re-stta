@@ -8,7 +8,7 @@
 //   --debug-dir ORDNER  Live-Kanal über Dateien (ohne Sockets, auf allen Systemen gleich): Der Client schreibt
 //                       ORDNER/cmd.tmp und benennt sie in cmd.txt um. Die Engine prüft je Bild, ob cmd.txt da ist,
 //                       solange keine Anfrage läuft, liest und löscht sie und führt die Zeilen aus. Die Antwort geht
-//                       über out.tmp nach out.txt:
+//                       über out.txt.tmp nach out.txt:
 //                         @antwort <laufende Nummer> <Kennung aus "@req KENNUNG" der Anfrage oder ->
 //                         > befehl ...
 //                         Ausgabezeilen, Fehler als "FEHLER: ..."

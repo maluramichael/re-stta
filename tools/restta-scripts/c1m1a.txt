@@ -25,12 +25,16 @@ click TR_1
 # Übersicht 0x27: weiter zur Einsatzbesprechung (c5).
 waitfor ui c5
 waitfor state "bildschirmblende: aus" 300
+ui
+texts
 shot ~/.claude/screenshots/re-stta/3251/debug-uebersicht.png
 click c5
 
 # Kampagnenseite 0x28: LaunchTeam startet den Einsatz.
 waitfor ui LaunchTeam
 waitfor state "bildschirmblende: aus" 300
+ui
+texts
 state
 shot ~/.claude/screenshots/re-stta/3251/debug-einsatzbesprechung.png
 click LaunchTeam
