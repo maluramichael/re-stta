@@ -26,9 +26,11 @@
 #pragma once
 
 #include "core/debug_commands.h"
+#include "core/math.h"
 #include "platform/platform.h"
 #include "ui/debug_ui.h"
 #include "ui/text.h"
+#include "world/camera.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -40,6 +42,29 @@
 #include <vector>
 
 namespace restta::app {
+
+// ---------------------------------------------------------------- Klickziele (seit Welle 6, w6-zusammenbau)
+
+// Ergebnis der Auflösung eines Klickziels "art:name" (debug::Registry::add_target) für click, drag und waitfor ui.
+struct TargetPoint {
+    bool target = false;  // das Wort hat die Form art:name und die Art ist angemeldet (sonst: andere Formen versuchen)
+    bool ok = false;      // Punkt gefunden und in der Fläche
+    int x = 0, y = 0;     // logische Pixel
+    std::string error;    // bei target && !ok: warum nicht
+};
+// Erst die Klickziele des Registers; ein Punkt außerhalb der logischen Fläche width x height ist ein Fehler (der
+// Resolver soll nur Bildschirmpunkte liefern, Entscheidung 13.13).
+TargetPoint resolve_target_point(const debug::Registry& registry, std::string_view word, int width, int height);
+
+// Weltpunkt (m, z oben) im Bild der Ansicht cv nach der Konvention von world/camera.h: cv.world_to_view in den
+// Sichtraum, render::project mit den Werten aus cv.view (wie die CPU-Pipeline), Pixelmitten auf ganzen Zahlen,
+// gerundet. Leer mit Grund, wenn der Punkt nicht vor der nahen Ebene oder außerhalb der Fläche cv.width x cv.height
+// liegt.
+std::optional<debug::Point> world_to_screen(const world::CameraView& cv, vec3 p, std::string& error);
+// Teil nach "world:": "X,Y" oder "X,Y,Z" in m (Dezimalpunkt). Ohne Z die Bodenhöhe aus ground (Karte mit
+// Kartenobjekten); ground leer oder ohne Wert (außerhalb der Karte): Fehler.
+using GroundQuery = std::function<std::optional<float>(float x, float y)>;
+std::optional<vec3> parse_world_point(std::string_view spec, const GroundQuery& ground, std::string& error);
 
 // Ein im letzten Bild gezeichneter Text (ui::DrawnText mit eigenem Speicher).
 struct RecordedText {

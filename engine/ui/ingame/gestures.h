@@ -1,0 +1,97 @@
+// Gesten der Maus im Einsatz: Auswahl per Klick und Rahmen, Befehl per Klick, Umsehen mit der rechten Taste
+// (docs/engine/eingabe.md 3.9, input_update_47ed40 0x47ed40; architektur.md 2: liegt in ui/ingame, weil die Gesten
+// Einheiten und Befehle kennen; Paket w6-hud).
+//
+// Original (Nvidia-Stand, eingabe.md 3.9, gelesen am Nachbau text_47.cpp):
+//   - point_hit_47f430: liegt der Zeiger über HUD oder Kartenansicht, gehört der Klick dem HUD.
+//   - input_state_select_47e910: links ab beginnt das Ziehen (Startpunkt Bildschirm +0x120/+0x124), links los beendet
+//     es. Rahmenfläche bis 16 (0x55c568) gilt als Klick (rect_click_apply_47f4d0: Auswahl, Angriff 0x264, Bewegung
+//     0x266/0x283), größer als Rahmenauswahl (screen_rect_select_47fe40, bis 50 Einheiten, Strg ergänzt).
+//   - input_flags_dispatch_47ec40: nur rechts gehalten dreht die Kamera (0x627 mit der Rohbewegung); beide Tasten
+//     zoomen (0x626). Das macht input::MissionInput; die Geste meldet nur das Umsehen.
+//   - C1M1A wartet in Ziel 2 auf das Umsehen mit der rechten Taste (c1m1a_get_rmb_event_4e8480, "Mouse look").
+// Umsetzung:
+//   - Linksklick auf eine eigene Einheit wählt sie (Umschalt oder Strg fügen hinzu), auf einen Gegner mit Auswahl
+//     greift an, auf den Boden mit Auswahl bewegt (wie rect_click_apply_47f4d0). Ist im HUD ein Befehl gewählt (Move,
+//     Attack, Guard), gibt der nächste Linksklick diesen Befehl.
+//   - Rahmen (Fläche über 16): eigene, wählbare Einheiten im Rahmen werden die Auswahl (Umschalt oder Strg ergänzen).
+//   - Rechtsklick (ohne Bewegung): auf den Boden Move, auf einen Gegner Attack; mit gewähltem HUD-Befehl bricht er ihn
+//     ab. ABWEICHUNG: Im Original gibt die linke Taste den Befehl; der Rechtsklick kommt aus dem Auftrag der Welle 6
+//     (Gewohnheit heutiger Spiele), beide Wege gehen.
+//   - Rechte Taste gehalten und bewegt: GameEvent CameraRotated, einmal je Ziehen; kein Befehl beim Loslassen.
+//   - Jede Änderung der Auswahl meldet GameEvent SelectionChanged (a = Zahl der gewählten Einheiten).
+#pragma once
+
+#include "core/math.h"
+#include "game/events.h"
+#include "game/units/unit.h"
+#include "input/input_frame.h"
+#include "mission/commands.h"
+#include "ui/canvas.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace restta::ui::ingame {
+
+class Hud;
+
+// Weltabfragen unter dem Zeiger; umgesetzt von der Integration mit Kamera (world::CameraView) und Welt.
+class WorldPicker {
+public:
+    virtual ~WorldPicker() = default;
+    // Einheit unter dem Bildschirmpunkt (logische Pixel), kNoUnit ohne (pick_under_cursor_47fc30, Reichweite 1000).
+    virtual game::units::UnitId unit_at(int x, int y) const = 0;
+    // Einheiten, deren Bildschirmlage im Rechteck liegt (screen_rect_select_47fe40).
+    virtual std::vector<game::units::UnitId> units_in_rect(const RectF& screen) const = 0;
+    // Bodenpunkt unter dem Bildschirmpunkt (Strahl gegen das Terrain); leer ohne Treffer.
+    virtual std::optional<vec3> ground_at(int x, int y) const = 0;
+};
+
+class MissionGestures {
+public:
+    static constexpr float kClickArea = 16.0f;   // 0x55c568: Rahmenfläche bis hier gilt als Klick
+    static constexpr int kRotateThreshold = 3;   // Rohbewegung (Zählimpulse), ab der rechts gehalten als Umsehen gilt
+    static constexpr int kMaxBoxUnits = 50;      // screen_rect_select_47fe40
+
+    explicit MissionGestures(WorldPicker& picker) : picker_(picker) {}
+
+    // HUD für Klicktest (Hud::over_hud), Zeigermodus und Formation; nullptr: ohne HUD.
+    void set_hud(Hud* hud) { hud_ = hud; }
+
+    // Ein Tick (Phase Input, nach Hud::tick_input).
+    void tick(const input::InputFrame& in, game::units::UnitList& units, mission::CommandSink& commands,
+              game::EventQueue& events);
+    // Ziehen abbrechen (Fokusverlust, neuer Einsatz).
+    void reset();
+
+    // Rahmen, solange links gezogen wird (Bildschirm, logische Pixel); leer sonst oder solange er ein Klick wäre.
+    std::optional<RectF> drag_rect() const;
+    // Rahmen als vier Linien (Breite 1) in colour; ohne Textur.
+    void draw(Canvas& canvas, Argb colour = 0xff00ff00) const;
+
+    // Für Debug und Tests.
+    bool rotating() const { return right_down_ && rotated_; }
+    const std::string& last() const { return last_; }
+
+private:
+    void left_click(int x, int y, bool add, game::units::UnitList& units, mission::CommandSink& commands,
+                    game::EventQueue& events);
+    void right_click(int x, int y, game::units::UnitList& units, mission::CommandSink& commands,
+                     game::EventQueue& events);
+    void box_select(const RectF& r, bool add, game::units::UnitList& units, game::EventQueue& events);
+    void command(mission::Command cmd, game::units::UnitList& units, mission::CommandSink& commands,
+                 game::EventQueue& events, const char* how);
+
+    WorldPicker& picker_;
+    Hud* hud_ = nullptr;
+    bool left_down_ = false;
+    int left_x0_ = 0, left_y0_ = 0, left_x_ = 0, left_y_ = 0;
+    bool right_down_ = false;
+    bool rotated_ = false;
+    int right_moved_ = 0;
+    std::string last_;
+};
+
+}  // namespace restta::ui::ingame

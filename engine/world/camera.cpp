@@ -290,21 +290,177 @@ input::CameraPose GameCamera::start_pose(vec2 target_xy) const {
     return pose;
 }
 
+// ---------------------------------------------------------------- Kameragruppen (Paket w6-einsatzeinheiten)
+//
+// Belege (Nachbau src/re/game/text_47.cpp, text_w24_6.cpp):
+// - Takt der Verwaltung (fn_47aba0 Nachricht 8, collect_cluster_dispatch_47ab10): ohne Schalter 0x1 bzw. 0x20
+//   list_collect_flag23_47a860 (Einheiten mit Flag 23 = 0x800000 aus der Einheitenliste in Listenreihenfolge, die
+//   Quelle set_members liefert sie in Reihenfolge der Kennung) und cluster_groups_47a930, dann 0x615 an jede Kamera.
+// - cluster_groups_47a930: alle Mitglieder ohne Gruppe; der erste freie beginnt Gruppe k, jedes spätere freie Mitglied,
+//   dessen Abstand zum ersten im Quadrat unter 400.0 liegt (0x55c3b8, also 20 m, (dz² + dy²) + dx² in double), kommt
+//   dazu; das erste zu ferne beginnt Gruppe k + 1. Die Gruppenobjekte bleiben über die Takte in ihrer Reihenfolge
+//   (Liste +0x10), darum ist Gruppe k immer die k-te Häufung. Beim ersten Bilden wird Gruppe 0 zur aktuellen (Bit 7,
+//   list_filter_copy_47a5f0).
+// - Leertaste (L_47ae26): neu bilden, dann die Gruppe nach der aktuellen (list_next), nach der letzten die erste; gibt
+//   es keine, eine neue anlegen (Zähler +0x30, Bit 0x80).
+// - camera_update_47bfa0 ohne Schalter 0x1: centroid_or_cleanup_47c470 (Schwerpunkt der Mitglieder, z + 2.0 0x55c358;
+//   ohne Mitglieder bleibt das Ziel) und list_max_dist_47c670 (größter Abstand vom Ziel zu den Mitgliedern, geteilt
+//   durch die Felder +0xa4 und +0xa8 der Anzeige, das Größere, geklemmt auf [15, 50]); mit Schalter 0x4 wird das der
+//   Abstand. Mit Schalter 0x10 camera_pitch_from_list_47c3f0: Gieren +0x1c = acos(y / |v|) (0x53c580 springt nach
+//   0x54e1c0), negiert bei x > 0 (0x55c590 = 0.0, 0x55c3a8 = -1.0), plus pi (0x55c338), v = Mittel der
+//   Blickrichtungen (list_avg_vec3_47bb20: Summe der Vektoren der Einheiten +0xc4 -> +0x54..+0x5c, normiert).
+//
+// ABWEICHUNG: Die aktuelle Kamera folgt im Original der Liste, die list_filter_copy_47a5f0 beim Wechsel kopiert (+0x20,
+// auch nach späterem Auseinanderlaufen); GameCamera hat im eingefrorenen Header keinen Zustand dafür und bildet die
+// Gruppen in jedem Aufruf neu, die gewählte Gruppe folgt also ihrer Häufung im aktuellen Takt. Ebenso gibt es keine
+// leeren Gruppenobjekte aus früheren Takten (das Original räumt sie erst in 0x47c470 auf, wenn mehr als eine besteht).
+// Schalter 0x20 (ohne Gruppenbildung im Takt) wirkt darum nicht.
+namespace {
+
+// cluster_groups_47a930: Gruppe je Mitglied (gleicher Index), Zahl der Gruppen.
+constexpr double kClusterDistanceSq = 400.0;  // 0x55c3b8
+constexpr float kCentroidLift = 2.0f;         // 0x55c358
+constexpr float kDynamicMin = 15.0f;          // 0x41700000 (clamp_float_47b3f0 in 0x47c670)
+constexpr float kDynamicMax = 50.0f;          // 0x42480000
+
+int cluster_members(const std::vector<GameCamera::Member>& m, std::vector<int>& group_of) {
+    group_of.assign(m.size(), -1);
+    int groups = 0;
+    size_t cur = 0;
+    bool have = !m.empty();
+    while (have) {
+        group_of[cur] = groups;
+        size_t next_start = 0;
+        bool found_next = false;
+        for (size_t c = cur + 1; c < m.size(); ++c) {
+            if (group_of[c] >= 0) continue;
+            const double dx = static_cast<double>(m[c].position.x) - m[cur].position.x;
+            const double dy = static_cast<double>(m[c].position.y) - m[cur].position.y;
+            const double dz = static_cast<double>(m[c].position.z) - m[cur].position.z;
+            const double sum = (dz * dz + dy * dy) + dx * dx;
+            if (!(sum >= kClusterDistanceSq)) {
+                group_of[c] = groups;
+            } else if (!found_next) {
+                next_start = c;
+                found_next = true;
+            }
+        }
+        ++groups;
+        cur = next_start;
+        have = found_next;
+    }
+    return groups;
+}
+
+// Tangenten der halben Sichtfelder (Felder +0xa4/+0xa8 der Anzeige in 0x47c670, vermutet die Werte [17]/[18] des
+// Blocks aus 0x534d80). Die Kamera kennt die Fläche nicht; im Querformat ist das senkrechte Sichtfeld (40 Grad) das
+// kleinere, also gibt d / tan(20 Grad) das Größere. Für 4:3 und breitere Flächen gilt das immer.
+float dynamic_distance(float max_dist) {
+    const double t = std::tan(static_cast<double>(kMissionHfov) * 0.5);
+    double d = static_cast<double>(max_dist) / t;
+    if (d < kDynamicMin) d = kDynamicMin;
+    if (d > kDynamicMax) d = kDynamicMax;
+    return static_cast<float>(d);
+}
+
+}  // namespace
+
+void GameCamera::set_members(MembersFn fn) { members_ = std::move(fn); }
+
 int GameCamera::next_group(int current, bool& created) {
-    (void)current;
-    (void)created;
-    return -1;
+    if (!members_) return -1;  // Welle 5: ohne Quelle keine Gruppen
+    std::vector<Member> m;
+    members_(m);
+    std::vector<int> group_of;
+    const int groups = cluster_members(m, group_of);
+    if (groups == 0) {
+        // L_47ae26: keine Gruppe, eine neue anlegen. ABWEICHUNG: ohne Zustand gibt es eine leere Gruppe nur einmal
+        // (die gewählte bleibt, solange keine Einheit da ist).
+        if (current >= 0) return current;
+        created = true;
+        return 0;
+    }
+    if (current < 0) return 0;
+    const int next = current + 1;
+    return next < groups ? next : 0;
 }
 
 bool GameCamera::group_direction(int group, vec3& out) const {
-    (void)group;
-    (void)out;
-    return false;
+    if (!members_) return false;
+    std::vector<Member> m;
+    members_(m);
+    std::vector<int> group_of;
+    cluster_members(m, group_of);
+    const int g = group < 0 ? 0 : group;
+    // list_avg_vec3_47bb20: Summe als float, dann vec3_normalize_53ca50 (Länge 0 bleibt 0).
+    vec3 sum{};
+    int n = 0;
+    for (size_t i = 0; i < m.size(); ++i) {
+        if (group_of[i] != g) continue;
+        sum.x += m[i].direction.x;
+        sum.y += m[i].direction.y;
+        sum.z += m[i].direction.z;
+        ++n;
+    }
+    if (n == 0) return false;
+    const float len = length(sum);
+    out = len > 0.0f ? sum * (1.0f / len) : sum;
+    return true;
 }
 
 void GameCamera::follow(input::CameraPose& pose, uint32_t flags, int group, double dt) {
-    (void)group;  // ohne Einheiten keine Gruppe: Schwerpunkt, dynamischer Abstand und Nicken aus der Gruppe entfallen
-    (void)dt;     // nur für camera_follow_step_47c050 (Skriptfahrt), nicht nachgebildet
+    (void)dt;  // nur für camera_follow_step_47c050 (Skriptfahrt), nicht nachgebildet
+    if (members_) {
+        std::vector<Member> m;
+        members_(m);
+        std::vector<int> group_of;
+        cluster_members(m, group_of);
+        // Vor der ersten Leertaste ist Gruppe 0 die aktuelle (cluster_groups_47a930, Bit 7).
+        const int g = group < 0 ? 0 : group;
+        if (!(flags & input::CameraFree)) {
+            // centroid_or_cleanup_47c470: Summen als float, Teilung auf dem x87.
+            float sx = 0.0f, sy = 0.0f, sz = 0.0f;
+            int n = 0;
+            for (size_t i = 0; i < m.size(); ++i) {
+                if (group_of[i] != g) continue;
+                sx += m[i].position.x;
+                sy += m[i].position.y;
+                sz += m[i].position.z;
+                ++n;
+            }
+            if (n > 0) {
+                const double c = n;
+                pose.target.x = static_cast<float>(sx / c);
+                pose.target.y = static_cast<float>(sy / c);
+                pose.target.z = static_cast<float>(sz / c + kCentroidLift);
+                // list_max_dist_47c670: größter Abstand vom Ziel (mit Anhebung) zu den Mitgliedern.
+                float max_d = -1.0f;
+                for (size_t i = 0; i < m.size(); ++i) {
+                    if (group_of[i] != g) continue;
+                    const vec3 d = m[i].position - pose.target;
+                    const float d2 = dot(d, d);
+                    if (d2 > max_d) max_d = d2;
+                }
+                const float dist = static_cast<float>(sqrt_guarded(max_d));
+                if (flags & input::CameraDynamic) pose.distance = dynamic_distance(dist);
+            }
+        }
+        if (flags & input::CameraFlag10) {
+            vec3 v;
+            if (group_direction(g, v)) {
+                const double len = sqrt_guarded(static_cast<double>(v.x) * v.x + static_cast<double>(v.y) * v.y +
+                                                static_cast<double>(v.z) * v.z);
+                // ABWEICHUNG: Länge 0 ergäbe im Original 0/0; dann bleibt das Gieren.
+                if (len > 0.0) {
+                    double r = v.y / len;
+                    r = r > 1.0 ? 1.0 : (r < -1.0 ? -1.0 : r);
+                    double a = std::acos(r);
+                    if (v.x > 0.0f) a *= -1.0;
+                    pose.yaw = static_cast<float>(a + kPiF);
+                }
+            }
+        }
+    }
     follow_rules(ground_, pose, flags);
 }
 

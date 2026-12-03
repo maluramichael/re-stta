@@ -1,0 +1,145 @@
+// Systeme des Einsatzes zusammengesteckt (Integration Welle 6, architektur.md 14 Welle 6, Verbindungen 1 bis 4).
+//
+// MissionSystems hängt sich an die Einhängestellen der Szene (app/mission_scene.h) und besitzt alles, was die Pakete
+// der Welle 6 einzeln gebaut haben:
+//   Ladeschritte (Reihenfolge fn_4edb00, ki-missionen.md 3.1)
+//     Wegnetz       nav::load_nav_file, NavMesh::build
+//     Verwaltung    st_db_attr, ST_WeaponMods, formations.txt, Missionsdateien (mission::load_mission_files); danach
+//                   Bewegung (mission/move), Geschosse und Waffen (game/projectiles, game/weapons), Bug-KI (ai/bug_ai),
+//                   Modellbibliothek und Zeichner der Einheiten (gfx::ModelLibrary je Einsatz, game/units/unit_draw)
+//     Ton           MissionAudio (app/mission_audio): Ereignisse, Hörer, Sprechköpfe
+//     Objekte       Einheiten der Platzierung, an Kartenobjekten und Typ-9-Knoten (mission/units), Wanzenlöcher
+//                   (mission/bugholes)
+//     Strike-Team   Einheiten aus dem Zug, Waffen ausrüsten, Kameragruppen, HUD (ui/ingame), Debug units
+//     Skript        MissionController mit dem Skript der Leveltabelle, Create; Ladegruppe des Skripts
+//   Phasen je Tick (architektur.md 14 Verbindungen 2)
+//     Input         HUD (Knöpfe), Gesten (Auswahl, Befehle, Umsehen); Belegung über set_action_sink an das HUD
+//     A             Bewegung, Geschosse
+//     B             Wanzenlöcher, Bug-KI
+//     C             Waffen
+//     D             Missionssteuerung und Skript, Brücke der Skriptmarken (Landung launch_v, Klappziele, Käfig),
+//                   Stand nach MissionRuntime::status, HUD aus dem Stand
+//     E             Hörer und Ton, Modelle und Animation der Einheiten
+//   Zeichnen        Einheiten und Geschosse in der Welt, HUD und Auswahlrahmen in der Ebene Oberfläche
+//
+// Debug-Befehle der Pakete melden sich selbst an (debug::active()); dazu hier "nodes" (Knoten mit Notiz des
+// Wegnetzes, nur lesen, Entscheidung 13.13), damit Prüfläufe Punkte wie SS2 über world:X,Y anklicken können.
+#pragma once
+
+#include "app/mission_audio.h"
+#include "app/mission_scene.h"
+#include "ai/bug_ai.h"
+#include "ai/formation_file.h"
+#include "audio/sound_system.h"
+#include "core/debug_commands.h"
+#include "core/files.h"
+#include "game/projectiles.h"
+#include "game/units/attr_table.h"
+#include "game/units/soldier.h"
+#include "game/units/type_catalog.h"
+#include "game/units/unit_draw.h"
+#include "game/units/weapon_mods.h"
+#include "game/weapons.h"
+#include "game_data/locale.h"
+#include "gfx/model_library.h"
+#include "gfx/texture_registry.h"
+#include "mission/bugholes.h"
+#include "mission/controller.h"
+#include "mission/mission_files.h"
+#include "mission/move.h"
+#include "mission/units.h"
+#include "nav/nav_mesh.h"
+#include "ui/ingame/gestures.h"
+#include "ui/ingame/hud.h"
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace restta::app {
+
+// Was MissionSystems von der Engine braucht; alles lebt länger als der Einsatz.
+struct MissionSystemsServices {
+    const files::FileSystem* files = nullptr;
+    gfx::TextureRegistry* textures = nullptr;
+    audio::SoundSystem* sound = nullptr;
+    std::string language_ext = "eng";
+    const game_data::LocaleTable* locale = nullptr;
+    const render::Renderer* renderer = nullptr;  // logische Fläche für das HUD
+    // Eingabe sperren bzw. freigeben (EngineMissionHost::set_input_enabled); leer: keine Wirkung.
+    std::function<bool(bool on)> set_input_enabled;
+};
+
+// Ladegruppe der Effekte je Missionsskript (Create lädt, Destroy gibt frei): C1M1A 0x4000000 (c1m1a_message_4e6b20),
+// C1M1D 0x20000000 (0x4eb210), sonst keine (Bericht w6-ton-einsatz, Befund 7). 0 ohne.
+uint32_t mission_sound_group(std::string_view level);
+
+class MissionSystems final : public SceneExtension {
+public:
+    MissionSystems(EngineMissionScene& scene, MissionSystemsServices services);
+    ~MissionSystems() override;
+    MissionSystems(const MissionSystems&) = delete;
+    MissionSystems& operator=(const MissionSystems&) = delete;
+
+    void draw_surface(ui::Canvas& canvas, const ui::TextRenderer& text) override;
+    void debug_layers(std::vector<ui::DebugLayer>& out) const override;
+
+private:
+    class Picker;
+
+    Status load_nav(Diagnostics* diag);
+    Status load_managers(Diagnostics* diag);
+    Status load_sound(Diagnostics* diag);
+    Status load_objects(Diagnostics* diag);
+    Status load_strike_team(Diagnostics* diag);
+    Status load_script(Diagnostics* diag);
+
+    game::units::UnitId spawn(const mission::SpawnRequest& req);
+    bool remove(game::units::UnitId id);
+    void equip(game::units::Unit& u);
+    void bridge_signals(uint64_t tick);
+    std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
+    mission::GroundFn ground() const;
+    void register_nodes_command();
+
+    EngineMissionScene& scene_;
+    MissionSystemsServices services_;
+    MissionRuntime& rt_;
+
+    // Daten des Einsatzes (vor den Systemen: die Systeme zeigen darauf).
+    game::units::TypeCatalog catalog_;
+    std::optional<game::units::AttrTable> attr_;
+    std::optional<game::units::WeaponMods> mods_;
+    ai::FormationFile formations_;
+    std::optional<nav::NavMesh> nav_;
+    std::optional<mission::MissionFiles> files_;
+    std::vector<mission::MapFeature> features_;
+    game::units::PlatoonSoldiers soldiers_{};
+    std::optional<mission::SpawnContext> spawn_ctx_;
+    mission::SpawnReport report_;
+
+    // Systeme (Abbau in umgekehrter Reihenfolge: Gesten vor HUD, Wanzenlöcher vor Bug-KI, Waffen vor Geschossen,
+    // Zeichner vor der Modellbibliothek).
+    std::unique_ptr<gfx::ModelLibrary> models_;
+    std::unique_ptr<game::units::UnitDrawer> drawer_;
+    std::unique_ptr<mission::MovementSystem> movement_;
+    std::unique_ptr<game::ProjectileSystem> projectiles_;
+    std::unique_ptr<game::WeaponSystem> weapons_;
+    std::unique_ptr<ai::BugAi> bug_ai_;
+    std::unique_ptr<mission::Bugholes> bugholes_;
+    std::unique_ptr<mission::MissionController> controller_;
+    std::unique_ptr<MissionAudio> audio_;
+    std::unique_ptr<mission::UnitDebug> unit_debug_;
+    std::unique_ptr<ui::ingame::Hud> hud_;
+    std::unique_ptr<Picker> picker_;
+    std::unique_ptr<ui::ingame::MissionGestures> gestures_;
+
+    render::Light light_;
+    uint64_t bridge_cursor_ = 0;
+    uint32_t sound_group_ = 0;
+    debug::Registration reg_nodes_;
+};
+
+}  // namespace restta::app

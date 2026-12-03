@@ -2,6 +2,7 @@
 #include "app/mission_host.h"
 
 #include "core/log.h"
+#include "game/fade.h"
 #include "ui/screen_manager.h"
 
 #include <algorithm>
@@ -32,6 +33,7 @@ bool EngineMissionHost::training() const {
 }
 
 std::unique_ptr<mission::MissionScene> EngineMissionHost::make_scene(const mission::LevelEntry& level) {
+    end_fade_ = false;  // neuer Einsatz: keine Schlussblende des vorigen mehr melden
     std::unique_ptr<mission::MissionScene> s = links_.make_scene ? links_.make_scene(level) : nullptr;
     if (!s) {
         log::error("Einsatz %.*s: keine Szene (%s)", static_cast<int>(level.name.size()), level.name.data(),
@@ -57,12 +59,90 @@ uint32_t EngineMissionHost::add_input(InputFn fn) {
     e.input = std::move(fn);
     entries_.push_back(std::move(e));
     if (!input_active_) {
-        // Eingabe-Phase auf den Einsatz (architektur.md 3: Front End und Einsatz laufen nie gleichzeitig).
+        // Eingabe-Phase auf den Einsatz (architektur.md 3: Front End und Einsatz laufen nie gleichzeitig), über den
+        // Eingabe-Task, wenn es ihn gibt (route_input).
         input_active_ = true;
+        if (input::InputTask* t = task()) hook_task(*t);
         if (links_.set_input_receiver)
-            links_.set_input_receiver([this](const input::InputFrame& in, const FrameTime& t) { deliver_input(in, t); });
+            links_.set_input_receiver([this](const input::InputFrame& in, const FrameTime& t) { route_input(in, t); });
     }
     return entries_.back().handle;
+}
+
+void EngineMissionHost::hook_task(input::InputTask& t) {
+    // send_15_479fc0: Empfänger des Tasks ist der Einsatz (im Original st_UserInput, 0x5b7ed0). Der Task kennt keine
+    // FrameTime; route_input merkt sie sich vor InputTask::deliver.
+    t.set_receiver([this](const input::InputFrame& in) { deliver_input(in, tick_time_); });
+    hooked_task_ = &t;
+}
+
+void EngineMissionHost::route_input(const input::InputFrame& in, const FrameTime& t) {
+    input::InputTask* it = task();
+    if (!it || !links_.sampler) {
+        deliver_input(in, t);
+        return;
+    }
+    if (it != hooked_task_ || !it->has_receiver()) hook_task(*it);
+    tick_time_ = t;
+    int w = 0, h = 0;
+    if (links_.display_size) links_.display_size(w, h);
+    it->deliver(in, *links_.sampler, w, h);
+}
+
+bool EngineMissionHost::set_input_enabled(bool on) {
+    input::InputTask* it = task();
+    if (!it) return true;
+    const bool was = it->set_enabled(on);
+    if (on) {
+        // camera_control_end_4f1bc0 -> set_input_locked_52cfe0(1): frei, Cursorbereich folgt der Anzeige, Empfänger.
+        it->set_area_follows_display(true);
+        if (input_active_) hook_task(*it);
+    }
+    return was;
+}
+
+bool EngineMissionHost::input_enabled() const {
+    const input::InputTask* it = task();
+    return it ? it->enabled() : true;
+}
+
+uint32_t EngineMissionHost::add_tick(TickFn fn) {
+    Entry e;
+    e.handle = next_handle_++;
+    e.kind = Kind::Tick;
+    // Phase::Input läuft in jedem Tick (die Welt-Phasen nur ohne Pause, app/loop.h); nach dem Empfänger der Eingabe,
+    // weil die Engine ihren Einhänger zuerst anmeldet (wie timers_update nach input_poll in game_frame 0x402240).
+    if (links_.add_phase) e.loop_handle = links_.add_phase(Phase::Input, std::move(fn));
+    entries_.push_back(std::move(e));
+    return entries_.back().handle;
+}
+
+void EngineMissionHost::set_loading_text(int locale_line) {
+    loading_text_line_ = locale_line;
+    const TaskId tr = transition();
+    if (!links_.kernel || !tr) return;
+    const std::string text = links_.locale_text ? links_.locale_text(locale_line) : std::string();
+    // send_1115_to_5b191c_52c990(text, -1): Farbe -1 wie bei allen zehn Aufrufen in fn_4edb00 (bei 0x41a über esi,
+    // vorher mit "or esi, 0xffffffff" gesetzt).
+    game::transition_set_text1(*links_.kernel, tr, text, -1);
+}
+
+bool EngineMissionHost::begin_end_fade(float seconds) {
+    const TaskId f = links_.fade ? links_.fade() : TaskId{};
+    if (!links_.kernel || !f || !links_.kernel->get(f)) return false;
+    // input_dispatch_1014_5b7e88_4f2140(code): 0x1014 an die Blende, Ziel 0.0 (schwarz) in 0x5b7f10 Sekunden. Die
+    // Rückmeldung FadeDone an den Einsatz (x = 1, y = code) ersetzt end_fade_done.
+    game::fade_start(*links_.kernel, f, TaskId{}, 1, 0, 0.0f, seconds);
+    end_fade_ = true;
+    return true;
+}
+
+bool EngineMissionHost::end_fade_done() const {
+    if (!end_fade_) return true;
+    const TaskId f = links_.fade ? links_.fade() : TaskId{};
+    const game::FadeState* s = links_.kernel ? game::fade_state(*links_.kernel, f) : nullptr;
+    // Ohne Blende (abgebaut) nicht warten; sonst fertig, wenn sie angehalten hat (fade_step Reached, Modus 0).
+    return !s || s->request.mode != 1;
 }
 
 uint32_t EngineMissionHost::add_world_phase(int phase, TickFn fn) {
@@ -92,12 +172,20 @@ void EngineMissionHost::remove(uint32_t handle) {
     for (Entry& e : entries_) {
         if (e.handle != handle || !e.alive) continue;
         e.alive = false;
-        if (e.kind == Kind::Phase && e.loop_handle != 0 && links_.remove_phase) links_.remove_phase(e.loop_handle);
+        if ((e.kind == Kind::Phase || e.kind == Kind::Tick) && e.loop_handle != 0 && links_.remove_phase)
+            links_.remove_phase(e.loop_handle);
         break;
     }
     if (input_active_ && count(Kind::Input) == 0) {
         // Letzter Eingabe-Griff weg: zurück auf das Front End.
         input_active_ = false;
+        if (input::InputTask* t = task(); t && t == hooked_task_) {
+            t->set_receiver({});
+            // ABWEICHUNG: Eine Sperre, die der Einsatz hinterlässt (Ende mitten in einer Skriptfahrt), gilt nicht für
+            // den nächsten; im Original gibt erst dessen Skript frei (set_flags_clear_unit_bits_4ed860, 0x4f1bc0).
+            t->set_enabled(true);
+        }
+        hooked_task_ = nullptr;
         if (links_.set_input_receiver) links_.set_input_receiver({});
     }
     compact();
@@ -148,11 +236,39 @@ size_t EngineMissionHost::count(Kind kind) const {
 size_t EngineMissionHost::input_count() const { return count(Kind::Input); }
 size_t EngineMissionHost::draw_count() const { return count(Kind::Draw); }
 size_t EngineMissionHost::phase_count() const { return count(Kind::Phase); }
+size_t EngineMissionHost::tick_count() const { return count(Kind::Tick); }
 
 void EngineMissionHost::compact() {
     if (depth_ > 0) return;
     entries_.erase(std::remove_if(entries_.begin(), entries_.end(), [](const Entry& e) { return !e.alive; }),
                    entries_.end());
+}
+
+// ---------------------------------------------------------------- Zug des Einsatzes
+
+int mission_platoon_slot(bool training) { return training ? game_data::kSlotTraining : game_data::kSlotInPlay; }
+
+Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool training,
+                                            const std::function<Result<game_data::PlatoonFile>()>& training_preset,
+                                            Diagnostics* diag) {
+    const int slot = mission_platoon_slot(training);
+    auto plt = game_data::load_platoon(fs, slot, diag);
+    if (plt) {
+        MissionPlatoon m;
+        m.file = plt.take();
+        m.source = std::string(game_data::platoon_path(slot));
+        return m;
+    }
+    if (!training || !training_preset) return Error{plt.error()};
+    // Training ohne Spielstand (--mission vor dem ersten Training): Vorlage 0 wie der Knopf TR_1.
+    auto made = training_preset();
+    if (!made) return Error{std::string(game_data::platoon_path(slot)) + ": " + plt.error() + "; Vorlage 0: " +
+                            made.error()};
+    MissionPlatoon m;
+    m.file = made.take();
+    m.from_preset = true;
+    m.source = "Vorlage 0";
+    return m;
 }
 
 // ---------------------------------------------------------------- Zeichenebenen

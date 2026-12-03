@@ -1,0 +1,278 @@
+// HUD des Einsatzes (Klasse 0xc5, Nachrichtenfunktion fn_4a73d0 0x4a73d0, Zeichner fn_4a90f0 0x4a90f0;
+// docs/engine/oberflaeche.md 3.8, 3.9; docs/engine/eingabe.md 3.8; Paket w6-hud).
+//
+// Was das Original baut und zeichnet (Nvidia-Stand, Nachbau src/re/game/text_w24_7.cpp, text_4a.cpp, text_4a_w161.cpp,
+// text_4a_w201.cpp gelesen):
+//   Anlegen (fn_4a73d0 Nachricht 1): Rahmen und Knöpfe aus hud/hud.b2d (ui/ingame/hud_table.h), dann
+//     panel_build_4ad2a0 (StrikeTeam mit 21 Platzknöpfen), panel_init_1644_4ad520 (UnitInfo: Waffe, Technik, vier
+//     Modusknöpfe), panel_init_obj_slots_4ad880 (Command: 17 Befehlsknöpfe, Kennung 0x19 + i an +0x1d20 + 4i),
+//     panel_slots_init_4ada40 (formation_panel: acht Formationsknöpfe). Sichtbar ist das HUD danach (+0x18 = 1).
+//   Lage (rects_update_screen_4ad1f0 0x4ad1f0, W x H die logische Fläche):
+//     StrikeTeam       (W - 321, H - 138), rechts unten bündig
+//     formation_panel  (W - 321 - (61 - 18), H - 138)   (18.0 = 0x55c758)
+//     Command          (0, H - 332), links unten bündig
+//     UnitInfo         (0, 0)
+//   Zeichnen je Bild (fn_4a90f0): InfoBar bei (0, 0); Zielzeile bei (1, 1) in Schrift 1 (global_5b1910_get, "text
+//     blocks") Farbe 0xffcfe1ff, nach einer neuen Zeile (0x72b mit b = 1) 1 s blinkend (+0x3050 = 1.0, Bit 0x8000000
+//     wechselt je Bild); Kompass gedreht um (W - 64 · s, H - 138 - 64) mit s = 0.5 unter 1024 Pixel Breite (0x55c810);
+//     ist das HUD an: StrikeTeam mit Abschluss StrikeTeamEnd bzw. StrikeTeamEnd2 und Knöpfen, Formationsleiste nur mit
+//     +0x1c Bit 8 (Knopf f, L_4a816d); mit gewählter Einheit Command mit Knöpfen (gedrückter Befehl rot mit white32,
+//     0xffff0000) und UnitInfo.
+//   Knöpfe handeln beim Drücken (Nachricht 0x81f, Zweig L_4a8552), nicht beim Loslassen; Verteiler über die Bytetabelle
+//     0x4a9084 (Kennung - 0x15): Gruppen, f, Befehle, Waffe, Technik, agg_1..4, form_1..8, is.
+//   Befehlsknöpfe: command_(b + 1) gehört zu Befehlsbit b (0x727 mit a = 1 drückt +0x1d20 + 4b, L_4a7d30). Bits 0..12 sind
+//     die Standardbefehle (Bildkennung in commands_std, Logzeilen COM1 bis COM10, Ext COM1 bis 3 in
+//     command_buttons_update_4a98f0); command_14..17 tragen die Sonderbefehle der Einheit (+0x1d54, gezählt über die
+//     Maske +0xdc4 der gewählten Einheit).
+//   Verhaltensmodus (0x21e an die Welt, send_125_49ab80): agg_1..4 senden 0, 1, 2, 3 (L_4a8a97 bis L_4a8b2b), ebenso
+//     Nachricht 0x728 (Tasten V, C, X, Z, L_4a7f7b). 0 ist Stealth (C3M5 "switches to stealth mode" 0x4e1b70 sendet
+//     0x21e(0)), 1 ist der Grundzustand (entity_reset_42cbc0 sendet 0x21e(1)), 2 Aggressive und 3 Berserk (C1M1A
+//     c1m1a_update_4e7680: Ziele 4, 6, 8 prüfen 0x255 gegen 0, 2, 3, Logzeilen "C1M1A: Stealth mode" 0x57b04c,
+//     "Aggressive mode" 0x57b004, "Berserk mode" 0x57afc8).
+//   Formationen: form_1..8 und 0x731 (F1 bis F8) wählen die Vorlagen 0x56bd38 ("TPL_...").
+//   Sprechkopf: eigenes Objekt (fn_530700 0x530700 lädt Common/TalkingHead.b2d, Rahmen TalkingHeadPanel 264x78; Zeichner
+//     widget_draw_530ae0 rechtsbündig, Gesicht in Box 1 und Text in Box 2 eingeblendet über 0.25 s). Der Rahmen
+//     "talkhead" in hud.b2d steht in keiner Tabelle der Exe und hat in seinem Texturausschnitt Alpha 0 (nicht benutzt).
+//
+// Zeit (architektur.md 3): Das HUD ändert sich nur in ganzen Ticks; draw ist konstant und darf je Bild beliebig oft laufen.
+//
+// Aufrufreihenfolge je Tick (Integration, architektur.md 14 Verbindungen 2):
+//   Phase Input: EventQueue::begin_tick, Hud::tick_input, MissionGestures::tick, MissionInput::tick mit einem
+//   ActionSink, der Hud::on_action ruft; nach Phase D: Hud::update(units, status). Zeichnen in der Ebene Oberfläche.
+#pragma once
+
+#include "assets/b2d.h"
+#include "core/debug_commands.h"
+#include "core/result.h"
+#include "game/events.h"
+#include "game/units/unit.h"
+#include "input/bindings.h"
+#include "input/input_frame.h"
+#include "mission/commands.h"
+#include "mission/script.h"
+#include "ui/button.h"
+#include "ui/canvas.h"
+#include "ui/debug_ui.h"
+#include "ui/frame_widget.h"
+#include "ui/ingame/hud_table.h"
+#include "ui/text.h"
+#include "ui/widget.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace restta::files {
+class FileSystem;
+}
+
+namespace restta::ui::ingame {
+
+// ------------------------------------------------------------------------------------------------ Bits von hud_enabled
+// MissionStatus::hud_enabled: Bit b (0..16) gibt command_(b + 1) frei, wie das Befehlsbit von 0x727 (mission/script.h).
+// Für die übrigen Knopfgruppen hat das Original keine Bits in diesem Sinn (es sperrt über die Schalter +0x28 des HUD,
+// 0x737 bis 0x73b); hier vom Paket gesetzt, Bestätigung durch die Missionssteuerung offen:
+// Sind alle Bits ab 17 null (ein Skript, das nur die Befehlsbits kennt), gelten die vier Gruppen als frei; sperren lassen
+// sie sich nur, wenn mindestens eines der oberen Bits gesetzt ist.
+inline constexpr int kCommandBits = 17;
+inline constexpr uint32_t kCommandMask = (1u << kCommandBits) - 1;
+constexpr uint32_t command_bit(int b) { return 1u << b; }
+inline constexpr uint32_t kHudAggression = 1u << 24;  // agg_1..4 und Tasten V, C, X, Z
+inline constexpr uint32_t kHudFormations = 1u << 25;  // f, form_1..8 und F1 bis F8
+inline constexpr uint32_t kHudSelection = 1u << 26;   // slot_*, group_* und Tasten 1 bis 9
+inline constexpr uint32_t kHudEquipment = 1u << 27;   // weapon_*, tech_*, is
+
+// Standardbefehle, Bit wie 0x727 b und Bildkennung in commands_std (hud.b2d [F25]); Logzeilen in
+// command_buttons_update_4a98f0: COM1 Move 0x56cbec, COM2 Freeze 0x56cbd4, COM3 Attack 0x56cbbc, COM4 Hold Ground
+// 0x56cba0, COM5 Guard unit 0x56cb84, COM6 search light 0x56cb60, COM7 waypoints 0x56cb40, COM8 goto waypoints
+// 0x56cb00, COM9 patrol 0x56cae0, COM10 retrieval zone 0x56cabc, Ext COM1 bounce 0x56caa0, Ext COM2 pick up bug 0x56ca80,
+// C1M4 truck 0x56ca30.
+enum class StdCommand : uint8_t {
+    Move = 0,               // COM1: +0x68 = 1, +0x50 = 4, Ziel per Klick
+    Stop = 1,               // COM2 "Freeze": sofort 0x27b und 0x26b an die Welt
+    Attack = 2,             // COM3: +0x68 = 5, +0x50 = 2, Ziel per Klick
+    Hold = 3,               // COM4 "Hold Ground": sofort 0x26d
+    Guard = 4,              // COM5 "Guard unit": +0x68 = 8, +0x50 = 1, Einheit per Klick
+    Light = 5,              // COM6 Suchscheinwerfer
+    AssignWaypoints = 6,    // COM7
+    GotoWaypoints = 7,      // COM8
+    PatrolWaypoints = 8,    // COM9
+    GotoRetrievalZone = 9,  // COM10
+    Bounce = 10,            // Ext COM1
+    BugRetrieval = 11,      // Ext COM2
+    TruckControl = 12,      // Ext COM3 / C1M4
+};
+inline constexpr int kStdCommandCount = 13;
+// Kurzname eines Befehlsbits für Log und Debug ("move", "stop", ...; Bits 13..16 "unique_1".."unique_4").
+std::string_view command_name(int bit);
+
+// Befehlsmaske einer Einheit (Bit b wie oben). ABWEICHUNG: Im Original kommt die Maske je Einheit aus der Platztabelle
+// (+0xdc0 der 21 Einträge, 0x4a9820); deren Herkunft ist nicht belegt. Hier je Art: Soldaten Move, Stop, Attack, Hold,
+// Guard und die Wegpunkte (abgelesen am Referenzbild 3175-d3d-off-95s.png, rote Knöpfe), sonst Move, Stop, Attack, Hold.
+uint32_t unit_command_mask(const game::units::Unit& u);
+
+// Verhaltensstufe des Originals (0x21e, 0x255) zu units::Behaviour und zurück (Belege im Kopf).
+game::units::Behaviour behaviour_from_level(int level);
+int level_from_behaviour(game::units::Behaviour b);
+
+// Was ein Klick auf die Karte als nächstes tun soll (Zeigermodus des Originals, st_UserInput +0x50/+0x68).
+enum class PendingCommand : uint8_t { None, Move, Attack, Guard };
+std::string_view pending_name(PendingCommand p);
+
+// Zustand, den Knöpfe und Tasten ändern dürfen (je Tick übergeben).
+struct HudContext {
+    game::units::UnitList& units;
+    mission::CommandSink& commands;
+    game::EventQueue& events;
+};
+
+// Locale-Text einer Zeile (Engine: game_data::LocaleTable::line), leer ohne.
+using LocaleText = std::function<std::string(int line)>;
+
+class Hud {
+public:
+    // Blinkdauer der Zielzeile nach 0x72b mit b = 1 (+0x3050 = 1.0 s), in Ticks zu 30 Hz.
+    static constexpr int kObjectiveBlinkTicks = 30;
+    // Ebenen des Canvas (Ansicht des HUD: Eintrag 4 der Tabelle 0x560990, Schlüssel 300; die z-Stufen 2.0, 1.8, 1.0
+    // des Zeichners als aufsteigende Schlüssel).
+    static constexpr int kLayerFrames = 300;
+    static constexpr int kLayerOverlay = 310;
+    static constexpr int kLayerText = 320;
+    // Sprechkopf: Rahmen TalkingHeadPanel aus Common/TalkingHead.b2d am rechten Rand (widget_draw_530ae0: x = Breite der
+    // Anzeige - Rahmenbreite). Das y liefert im Original Nachricht 0x1215 an das Objekt 0x5b7ffc (nicht belegt); hier
+    // vermutet knapp unter dem oberen Rand.
+    static constexpr float kTalkingHeadY = 20.0f;
+
+    // Ohne debug::active() keine Anmeldung; sonst Befehl "hud" (Entscheidung 13.13: liest nur).
+    Hud();
+    ~Hud();
+    Hud(const Hud&) = delete;
+    Hud& operator=(const Hud&) = delete;
+
+    // ---------------------------------------------------------------- Aufbau
+    // Rahmen und Knöpfe aus doc (hud.b2d) für eine logische Fläche width x height, dazu der Sprechkopf aus talking_head
+    // (Common/TalkingHead.b2d, nullptr: ohne). false, wenn ein Rahmen der Liste fehlt, den das HUD braucht (StrikeTeam,
+    // Command, UnitInfo, formation_panel); der Rest bleibt dann leer.
+    bool build(const assets::B2dDocument& doc, const TextureLookup& textures, int width, int height,
+               const assets::B2dDocument* talking_head = nullptr);
+    // hud/hud.b2d (Pflicht) und Common/TalkingHead.b2d (fehlt sie: Warnung, ohne Sprechkopf) über die Dateischicht
+    // laden und bauen. Fehler: hud.b2d fehlt oder build scheitert.
+    Status load(const files::FileSystem& fs, const TextureLookup& textures, int width, int height);
+    // Neue Fläche (rects_update_screen_4ad1f0): Rahmen neu setzen.
+    void layout(int width, int height);
+    bool built() const { return built_; }
+    int width() const { return width_; }
+    int height() const { return height_; }
+
+    void set_locale(LocaleText text) { locale_ = std::move(text); }
+    // Gieren der Kamera für den Kompass (Bogenmaß); von der Integration je Tick gesetzt.
+    void set_compass(float yaw) { compass_yaw_ = yaw; }
+
+    // ---------------------------------------------------------------- je Tick
+    // Phase Input: Zeigerereignisse an die Knöpfe (UiRoot::update); gedrückte Knöpfe wirken sofort (0x81f).
+    void tick_input(const input::InputFrame& in, HudContext& ctx);
+    // Belegung (st_user_input_47ca70, input/bindings.h): HudCommand, SquadSelect, SquadAssign, SquadAlt, Formation,
+    // HudSlot, CancelCommand, HudMessage715. true, wenn die Aktion dem HUD gehört.
+    bool on_action(const input::ActionEvent& e, HudContext& ctx);
+    // Nach Phase D: Einheitenleiste, Knopfzustände, Zielzeile, Sprechkopf aus dem Stand des Einsatzes.
+    void update(const game::units::UnitList& units, const mission::MissionStatus& status);
+
+    // Liegt (x, y) über einem sichtbaren Rahmen des HUD (point_hit_47f430 prüft die Rechtecke der Tafeln)? Klicks dort
+    // gehen an das HUD, nicht an die Karte.
+    bool over_hud(int x, int y) const;
+
+    // ---------------------------------------------------------------- Zeigermodus (für die Gesten)
+    PendingCommand pending() const { return pending_; }
+    void clear_pending();
+    // Formationsvorlage für Move (0..7, -1 ohne).
+    int formation() const { return formation_; }
+    // Befehl über die Gesten (Klick auf die Karte): an den CommandSink, merkt sich den letzten Befehl für Debug.
+    void issue(const mission::Command& cmd, HudContext& ctx, std::string_view how);
+
+    // ---------------------------------------------------------------- Zeichnen
+    void draw(Canvas& canvas, const TextRenderer& text) const;
+
+    // ---------------------------------------------------------------- Abfragen, Debug
+    const UiRoot& ui() const { return ui_; }
+    Button* button(int id) const;
+    bool shown() const { return shown_; }
+    bool formation_panel_shown() const { return formation_panel_; }
+    uint32_t enabled_bits() const { return enabled_; }
+    game::units::UnitId current_unit() const { return current_; }
+    game::units::UnitId slot_unit(int slot) const;
+    const std::string& objective_text() const { return objective_text_; }
+    const std::string& last_command() const { return last_command_; }
+    // Ebene für die Debug-Schnittstelle (Titel "hud", nimmt Eingabe); leer, solange nicht gebaut.
+    void debug_layers(std::vector<DebugLayer>& out) const;
+    void register_debug(debug::Registry& registry);
+    // Ausgabe des Befehls "hud", eine Zeile je Eintrag.
+    std::vector<std::string> debug_lines() const;
+
+private:
+    struct Panel {
+        FrameRefs refs;
+        FrameWidget* frame = nullptr;
+    };
+    void on_widget(const WidgetEvent& e);
+    void press(int id, HudContext& ctx);
+    void press_command(int bit, HudContext& ctx);
+    void set_behaviour(int level, HudContext& ctx);
+    void select_slot(int slot, bool add, HudContext& ctx);
+    void select_group(int group, HudContext& ctx);
+    void select_squad(int squad, bool add, HudContext& ctx);
+    void store_squad(int squad, HudContext& ctx);
+    void set_formation(int index, std::string_view how);
+    void selection_changed(HudContext& ctx);
+    void apply_visibility();
+    bool button_usable(int id) const;
+    const FrameBox* box(int frame, int id) const;
+    void draw_box(Canvas& canvas, const FrameBox& b, float x, float y, Argb colour) const;
+    void draw_box_in(Canvas& canvas, const FrameBox& b, const RectF& dst, Argb colour) const;
+
+    UiRoot ui_;
+    bool built_ = false;
+    int width_ = 0, height_ = 0;
+    Panel strike_, command_, info_, formation_panel_widget_;
+    FrameWidget* strike_end_ = nullptr;   // StrikeTeamEnd (Formationsleiste zu)
+    FrameWidget* strike_end2_ = nullptr;  // StrikeTeamEnd2 (Formationsleiste offen)
+    // Boxen aller Rahmen der Liste (Reihenfolge der Liste des Originals, umgekehrt zur Datei), Größe aus D=.
+    std::array<std::vector<FrameBox>, kHudFrameCount> frame_boxes_;
+    std::array<float, kHudFrameCount> frame_w_{}, frame_h_{};
+    std::vector<FrameBox> talking_head_boxes_;  // TalkingHeadPanel (Listenreihenfolge)
+    float talking_head_w_ = 0;
+    std::array<Button*, kHudButtonCount> buttons_{};
+
+    // Stand
+    std::array<game::units::UnitId, kSlotCount> slots_{};
+    std::array<float, kSlotCount> slot_health_{};
+    std::array<bool, kSlotCount> selected_slots_{};
+    std::vector<game::units::UnitId> selected_;  // alle gewählten Einheiten nach dem letzten update
+    game::units::UnitId current_ = game::units::kNoUnit;
+    uint32_t enabled_ = 0xffffffffu;
+    uint32_t current_mask_ = 0;
+    int current_level_ = 1;  // Verhaltensstufe der aktuellen Einheit (0x255), Grundzustand 1
+    bool shown_ = true;
+    bool formation_panel_ = false;
+    int formation_ = -1;
+    PendingCommand pending_ = PendingCommand::None;
+    int pressed_command_ = -1;  // +0x2e3c: zuletzt gedrückter Befehlsknopf (Bit), rot hinterlegt
+    int objective_line_ = -1;
+    std::string objective_text_;
+    int blink_ticks_ = 0;
+    uint64_t ticks_ = 0;
+    std::string dialogue_;
+    std::string last_command_;
+    float compass_yaw_ = 0.0f;
+    LocaleText locale_;
+    HudContext* ctx_ = nullptr;  // nur während tick_input gesetzt
+    bool left_pressed_ = false;  // linke Taste in diesem Tick gedrückt (nur dann wirkt PressBegin)
+    bool ctrl_ = false;          // Strg im laufenden Tick (Platz- und Gruppenknöpfe ergänzen dann, L_4a8651)
+    debug::Registration reg_;
+};
+
+}  // namespace restta::ui::ingame

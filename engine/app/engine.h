@@ -37,8 +37,8 @@
 // mission::register_mission_class(kernel, mission_host()), Klasse 2 über input::register_input_task_class(kernel) mit
 // Zeigerbild und Tooltip am Mauszeiger, Szene app::EngineMissionScene (app/mission_scene.h) über
 // mission_host().links().make_scene, render::TerrainRenderer als Mitglied (angelegt nach Renderer::init, Freigabe in
-// close_graphics vor Renderer::shutdown). Die Eingabe-Phase geht weiter über set_input_receiver (EngineMissionHost),
-// nicht über input::InputTask::deliver.
+// close_graphics vor Renderer::shutdown). Die Eingabe-Phase geht über set_input_receiver (EngineMissionHost); seit
+// Welle 6 reicht der Einsatz sie dort über input::InputTask::deliver weiter (route_input).
 //
 // Je Tick (Phase::Input): InputSampler::end_tick mit dem Cursorbereich der logischen Fläche und dem Briefkasten der
 // Anzeige, der InputFrame geht an genau einen Empfänger (set_input_receiver, Vorgabe: das Front End; der Einsatz
@@ -48,6 +48,16 @@
 // eines Ansichtsknotens), Ladebildschirm des Übergangs (ui::LoadingScreen, danach Flush), Blende der Wurzel
 // (fadeblank.ppm, nur wenn game::fade_draws), Mauszeiger samt Tooltip, Renderer::end_frame, Bildschirmfoto (--shot),
 // Ereignisse der Testschalter (--click, --key). Dieselben Ebenen zeichnet MainLoop::loading_frame beim Laden.
+//
+// Welle 6 (w6-zusammenbau): --mission NAME wählt den Einsatz vor dem Anlegen der Wurzel (EngineFrontEndHost::
+// preselect_mission) und startet die Wurzel ohne Front End (game::FlowOptions::start_mission); --seed N gibt jedem
+// Einsatz dieselbe Saat (sonst die Uhrzeit, mission_seed). EngineMissionHost bekommt Kern, Locale, Blende und den
+// Eingabe-Task: Ladetexte über den Übergang, Schlussblende, Tick ohne Pause, Eingabe im Einsatz über
+// InputTask::deliver. Eigene Spielstände nach 13.14 (set_save_root: erste Wurzel der Dateischicht, Ziel von
+// EngineFrontEndHost::write_platoon). Nach dem Ende eines Einsatzes gibt die Engine beim GraphicsReload der Wurzel die
+// Texturen frei (purge_mission_textures) und lädt die Oberfläche neu. Die Szene (app/mission_scene.h) hat Einhänge-
+// stellen je Ladeschritt, Phase und Zeichnen; mission_scene() und mission_view() sind für die Integration und die
+// Klickziele (world: hier, unit: aus w6-einsatzeinheiten).
 //
 // Debug-Schnittstelle (3.12., app/debug_console.h): nur mit --script oder --debug-dir. Dann hängt die Engine einen
 // Beobachter an die Schrift (Befehl texts), merkt sich die Bildschirmverwaltung des Front Ends (ui, click), setzt die
@@ -63,6 +73,7 @@
 #include "app/loop.h"
 #include "app/mission_host.h"
 #include "app/mission_scene.h"
+#include "app/mission_systems.h"
 #include "app/startup.h"
 #include "audio/sound_system.h"
 #include "config/settings.h"
@@ -161,11 +172,17 @@ public:
     bool sound_ready() const { return sound_live_.load(); }
     // Debug-Schnittstelle; nullptr ohne --script und --debug-dir.
     DebugConsole* debug_console() { return debug_.get(); }
+    // Szene des laufenden Einsatzes (nullptr ohne) und ihre zuletzt gezeichnete Ansicht (Quelle der Klickziele unit:
+    // und world:; nullptr vor dem ersten Bild).
+    EngineMissionScene* mission_scene() { return active_scene_; }
+    const world::CameraView* mission_view() const;
 
 private:
     void link_services();
     void load_surface();
     bool load_settings();
+    void set_save_root();
+    void purge_mission_textures();
     void load_locale();
     bool open_window();
     void open_audio();
@@ -229,6 +246,8 @@ private:
     InputReceiver input_receiver_;
     Startup startup_;
     bool own_cursor_ = false;
+    bool start_mission_ = false;  // --mission gültig: Wurzel ohne Front End (Startschritt CommandLine)
+    bool purge_pending_ = false;  // Szene eines Einsatzes abgebaut: Texturen beim nächsten GraphicsReload frei
     // sprites/effects/fadeblank.ppm, beim ersten Zeichnen bzw. bei GraphicsReload angemeldet
     render::TextureId fade_texture_ = render::kNoTexture;
     // Debug-Schnittstelle: Bildschirmverwaltung des Front-End-Tasks (gehört dem Task; vergessen über

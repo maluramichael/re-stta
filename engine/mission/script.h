@@ -50,6 +50,15 @@ struct DialogueDef {
     int32_t unknown_14 = 0;    // +0x14
 };
 
+// Marken in GameEvent::text für EventKind::ScriptSignal (Ergänzung w6-missionsskript, additiv). Für Nachrichten des
+// Originals, die im Ereignissatz von game/events.h kein eigenes Gegenstück haben; Einzelheiten in mission/controller.h.
+// Skriptfahrt der Kamera zu Ende (camera_control_setup_4f18b0, Nachricht 0x931 an das Skript).
+inline constexpr std::string_view kSignalCamera = "camera";
+// Einheit unit betritt die Region eines Knotens mit Schalter 0x2000000 (Bit 25): vehicle_set_node_4a0bf0 0x4a0bf0 ->
+// Zuhörer 0x2a (listeners_dispatch_2a_4a0b40) -> UNIMAN entry_89_message_497f50 -> 0x913 an die Mission.
+// text = kSignalNodePrefix + Notiz des Knotens ("node:SS4"), a = Kennung des Knotens, pos = Lage des Knotens.
+inline constexpr std::string_view kSignalNodePrefix = "node:";
+
 // Neue Einheit oder neues Objekt für ein Skript.
 struct SpawnRequest {
     game::units::TypeId type = game::units::kNoType;  // Typkatalog; kNoType mit model: reines Objekt
@@ -114,6 +123,13 @@ public:
     virtual void log(std::string_view line) = 0;
     // Einsatz beenden (0x924 an den Einsatz): MissionScene::outcome liefert danach diesen Ausgang.
     virtual void finish(MissionOutcome outcome, std::string_view reason) = 0;
+
+    // Ergänzung w6-missionsskript (additiv, mit Vorgabe): Text einer Locale-Zeile (cp1252) für Logzeilen des Originals
+    // wie "C1M1A: Next objective %d (%s)"; leer ohne Locale.
+    virtual std::string locale_text(int line) const {
+        (void)line;
+        return {};
+    }
 };
 
 class MissionScript {
@@ -127,6 +143,9 @@ public:
     virtual void tick(ScriptHost& host, double seconds) = 0;
     // Ende des Einsatzes (Destroy).
     virtual void destroy(ScriptHost& host) { (void)host; }
+    // Ergänzung w6-missionsskript (additiv, mit Vorgabe): eigener Zustand für den Debug-Befehl "objectives", Zeilen
+    // "schlüssel: wert" durch '\n' getrennt; leer ohne.
+    virtual std::string debug_state() const { return {}; }
 };
 
 }  // namespace restta::mission

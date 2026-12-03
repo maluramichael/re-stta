@@ -11,13 +11,17 @@
 //   0x821  Zeiger über Knopf: Effekt 0x37 (call_4f4870_37_52b500)
 //   0x823  Klick: Ausblende mit der Kennung (input_dispatch_1014_p4_404210(self, 1, id, 0, 0.4)), bei 0x1016
 //          Art 2 mit der Kennung über die Warteschlange; das ist hier ScreenHost::close(result).
-//   0x82e  Tooltip: Locale-Zeile locale_get_string_offset(0xd8, id) an call_47a170_47a510 (über FrontEndHost
-//          nicht erreichbar, siehe Bericht).
+//   0x82e  Zeigerereignis eines Knopfs, das er nicht selbst auswertet (in jedem Takt mit Art 4, solange der Zeiger
+//          über ihm steht): Tooltip Locale-Zeile locale_get_string_offset(0xd8, Kennung) an call_47a170_47a510
+//          (0x22 bei 0x52b3f3, 0x29 bei 0x51d27e); hier FrontEndHost::set_tooltip. Der Mauszeiger löscht den Text bei
+//          jeder Bewegung (ui/cursor.cpp) und zeigt ihn nach 0,15 s Ruhe.
 // Tasten wertet keiner dieser Handler aus (auch 0x52abf0 nicht); nur Eingabefelder kennen Enter und Esc. Esc schließt
 // darum im Front End keinen Bildschirm.
 #pragma once
 
 #include "assets/b2d.h"
+#include "core/debug_commands.h"
+#include "core/random.h"
 #include "game_data/platoon_file.h"
 #include "mission/level_table.h"
 #include "ui/frontend/front_end.h"
@@ -26,10 +30,13 @@
 #include "ui/text.h"
 
 #include <cstdint>
+#include <ctime>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace restta::ui::frontend {
 
@@ -66,19 +73,60 @@ struct CampaignState {
 };
 
 // Zustand des Front-End-Tasks, den alle Bildschirme sehen. Gehört dem Task (front_end.cpp).
+//
+// Züge (seit Welle 6, Entscheidung 13.14 für den Ort): Das Original schreibt den Zug mit fn_4afa00 nach 0x5bb1a8
+// ("platoons/training.plt" im Training, sonst "platoons/inplay.plt", entry_22_message_52abf0 Art 5):
+//   - nach der Trainingsauswahl (0x31, TR_1 bis TR_4): platoon_new_preset_4af160(0x58bf4c[Kennung]), schreiben, 0x27;
+//   - nach NP_OK (0x24 mit 1): platoon_new_from_template_4af050(Block +0x20), schreiben, 0x27;
+//   - nach LaunchTeam (0x28 mit 9): den Zug noch einmal schreiben, dann Ende mit 1.
+// Weitere Schreibstellen (Speichern 0x25, Ausrüstung, Platoon Setup) folgen mit diesen Seiten.
 class FrontEndContext {
 public:
     explicit FrontEndContext(FrontEndHost& host);
+    ~FrontEndContext();
+    FrontEndContext(const FrontEndContext&) = delete;
+    FrontEndContext& operator=(const FrontEndContext&) = delete;
 
     FrontEndHost& host;
     CampaignState campaign;
     // Ende des Tasks mit Ergebnis an die Wurzel (TaskKernel::finish, über die Warteschlange). Setzt der Task.
     std::function<void(int64_t)> finish;
 
+    // Zufall und Uhr neuer Züge. Das Original zieht aus dem CRT-rand des Spiels (srand(time(NULL)) in engine_init) und
+    // schreibt ctime() in die Kopfzeile l2. Vorgabe: Saat aus der Uhrzeit, Ortszeit; Tests setzen beides fest.
+    MsvcRand rng;
+    std::function<std::tm()> clock;
+
     // Interface/Interface.b2d, einmal geladen wie names_lists_create_403610 in 0x52abf0 (für Bildlagen der Texte).
     const assets::B2dDocument* interface_doc() const { return interface_ ? &*interface_ : nullptr; }
     // Interface/planets.b2d, beim ersten Bedarf geladen (call_53a030_zero_53a010 in 0x529420).
     const assets::B2dDocument* planets_doc();
+    // Interface/FrontEndTacMaps.b2d (tacmap_load_51d660) und common/common.b2d (icon_tables_load_4ae7e0), beim ersten
+    // Bedarf geladen; nullptr, wenn die Datei fehlt.
+    const assets::B2dDocument* tacmaps_doc();
+    const assets::B2dDocument* common_doc();
+
+    // ---------------------------------------------------------------- Züge
+    // Dateiname des laufenden Zugs ohne Ordner wie FrontEndHost::write_platoon ihn erwartet: "training.plt" im
+    // Training, sonst "inplay.plt" (0x58cab0 bzw. 0x58b8ec ohne "platoons/").
+    std::string_view platoon_file_name() const;
+    // Neuer Trainingszug wie platoon_new_preset_4af160(preset) bzw. neuer Kampagnenzug wie
+    // platoon_new_from_template_4af050 aus campaign (lieutenant, platoon_name, template_80, template_84). Die Tabellen
+    // units/st_db_attr.txt und units/st_promote.txt lädt der erste Aufruf; Namen der Vorlagensoldaten aus der Locale
+    // (game::units::locale_name_source, Entscheidung 13.10).
+    // ABWEICHUNG: Fehlt eine der beiden Dateien, bricht das Original beim Start ab bzw. stürzt ab (st_promote.txt,
+    // promote_table.h); hier entsteht der Zug mit leeren Werten und einer Fehlerzeile im Log.
+    std::optional<game_data::PlatoonFile> new_training_platoon(int preset);
+    game_data::PlatoonFile new_campaign_platoon();
+    // Bytes wie fn_4afa00 mit der Uhrzeit von clock() in l2 an FrontEndHost::write_platoon(platoon_file_name()).
+    bool write_platoon(const game_data::PlatoonFile& p);
+
+    // ---------------------------------------------------------------- Debug-Schnittstelle (docs/engine.md)
+    // Befehl "frontend" (nur lesen, Entscheidung 13.13): Zeilen "schlüssel: wert" zu Level, Zug, geschriebenen Zügen
+    // und, solange eine Seite page_info setzt, deren Zustand (Kampagnenseite: Seite, Rollen, Karte, Strike Team).
+    // Der Konstruktor meldet ihn am aktiven Register an (debug::active()); Tests rufen register_debug selbst.
+    void register_debug(debug::Registry& registry);
+    std::function<void(debug::Output&)> page_info;
     const assets::B2dFrame* interface_frame(int frame_index) const;
     // Bild mit Kennung id im Rahmen wie list_58_find_next_by_key_539f20 (bei doppelter Kennung das letzte der Datei).
     const assets::B2dBitmap* bitmap(int frame_index, int id) const;
@@ -92,13 +140,30 @@ public:
     void stop_music();           // sound_stream_close_all_4f5230
 
 private:
+    struct UnitData;
+    UnitData& unit_data();
+
     std::optional<assets::B2dDocument> interface_;
     std::optional<assets::B2dDocument> planets_;
+    std::optional<assets::B2dDocument> tacmaps_;
+    std::optional<assets::B2dDocument> common_;
     bool planets_tried_ = false;
+    bool tacmaps_tried_ = false;
+    bool common_tried_ = false;
+    std::unique_ptr<UnitData> units_;
+    std::vector<std::string> written_;  // "datei (n Byte)" je write_platoon, für den Befehl frontend
+    debug::Registration debug_reg_;
 };
 
 // "%s" im Locale-Text durch arg ersetzen wie va_format bei Zeile 0x1d6 (nur %s und %%; andere Folgen bleiben).
 std::string format_line(std::string_view fmt, std::string_view arg);
+
+// Eine Zeile gedreht wie glyphs_draw_538550 mit Drehwinkel 0x5bcb18 != 0: Glyphe am Stift (Stift ab 0, y ab 0),
+// um (x, y) um angle gedreht (quad_rotated_draw_53aa40; Canvas::quad_rotated mit Drehpunkt (x, y)). Braucht die
+// Glyphen, die nur FontSet hat (TextRenderer kennt keine Drehung); mit einer anderen Umsetzung zeichnet die Funktion
+// nichts und liefert false. Kein Beobachter-Eintrag (FontSet meldet nur draw und draw_block).
+bool draw_text_rotated(const TextRenderer& text, Canvas& canvas, std::string_view s, FontId font, float x, float y,
+                       float angle, Argb colour);
 
 // Grundklasse der Bildschirme des Front Ends.
 class FrontEndScreen : public Screen {
@@ -136,8 +201,12 @@ protected:
     // Breite / 2 (ganzzahlig wie cdq/sar), y = Bild-y, Farbe 0xffcfe1ff, Größe 1.0, Schrift aus global_5b1910_get
     // 0x402da0. Das ist Schrift 1 "text blocks" (0x5b1910 = Schriften 0x5b190c[1], belegt w4-canvas und w4-cursor),
     // nicht Schrift 0 (Korrektur bei der Integration von Welle 4).
+    // font: Überschriften der Kampagnenseiten nehmen font_get_402d70(2) (BigItalicFont, 0x51d900, 0x5213a0).
     void draw_centered(Canvas& canvas, std::string_view text, const assets::B2dBitmap* b, float ox, float oy,
-                       bool shadow, Argb colour = 0xffcfe1ff) const;
+                       bool shadow, Argb colour = 0xffcfe1ff, FontId font = FontId::TextBlocks) const;
+    // Eine Zeile mit Schrift, Ausrichtung, Farbe und Schatten (string_draw_5386a0 und Verwandte).
+    void draw_text(Canvas& canvas, std::string_view text, float x, float y, FontId font, TextAlign align,
+                   Argb colour, bool shadow = false) const;
 
     FrontEndContext& ctx_;
     int extra_press_effect_ = -1;  // zweiter Effekt beim Drücken (0x28: 0x34)

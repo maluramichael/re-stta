@@ -38,6 +38,12 @@ void MainMenuScreen::draw(Canvas& canvas) const {
     } else {
         draw_centered(canvas, ctx_.line(kLineWelcome), title, 0, 0, true);
     }
+    // Versionszeile (0x52a238): string_draw_minus_width_538730 mit Schrift 1, x = 320 (0x43a00000),
+    // y = 480 (0x55c964) - Wort 0 der Schrifttabelle (größte Glyphenhöhe), Farbe -1, ohne Schatten.
+    const float y = 480.0f - static_cast<float>(ctx_.host.text().line_height(FontId::TextBlocks));
+    draw_text(canvas, version_line(), 320.0f, y, FontId::TextBlocks, TextAlign::Right, 0xffffffff);
 }
+
+std::string MainMenuScreen::version_line() { return format_line(kVersionFormat, kBuildVersion); }
 
 }  // namespace restta::ui::frontend

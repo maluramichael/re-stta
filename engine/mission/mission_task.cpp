@@ -47,8 +47,15 @@
 //
 // Destroy im Original (L_4eea3c): ">Exiting mission controller<", Missionsskript, HUD, Bildschirme, Töne, Tonströme,
 // bei Ergebnis 1 Abschussdaten und Zug speichern (0x58518c, 0x585150), Zug frei (0x585120), Verwaltungsobjekte,
-// Wegnetz, Szene, Ansicht, Zeitgeber, ">!Exiting mission controller<", ">Purging all texture data..." mit Texturen
-// frei beim Renderer, 0x5b7e88 = 0, Einsatzzähler 0x5b86c4 + 1. Die Pause der Welt bleibt, wie sie ist.
+// Wegnetz, Szene, Ansicht, Zeitgeber, ">!Exiting mission controller<" (0x585100), ">Purging all texture data..."
+// (0x5850e0) mit Texturen frei beim Renderer (Renderertabelle +0xc4 und +0x98 nach sub_402450), 0x5b7e88 = 0,
+// Einsatzzähler 0x5b86c4 + 1. Die Pause der Welt bleibt, wie sie ist. Die Texturen gibt im Neubau die Engine frei
+// (app::Engine, beim Rundruf GraphicsReload der Wurzel direkt danach, der die Oberfläche neu lädt), weil MissionHost
+// dafür keinen Aufruf hat; der Task schreibt nur die Logzeile an ihrer Stelle.
+//
+// Seit Welle 6 (w6-zusammenbau): Text 1 des Ladebildschirms je Abschnitt (MissionHost::set_loading_text), Schlussblende
+// vor dem Ende (begin_end_fade, abgefragt über einen Einhänger von MissionHost::add_tick, der auch bei Pause und Sperre
+// läuft), Ausgang "Leutnant tot" (3).
 #include "mission/mission_task.h"
 
 #include "game/flow.h"
@@ -81,6 +88,29 @@ constexpr std::string_view kLogRestart =
     ">[MISSIONCONTROLLER] The mission controller has been informed that the player wants to restart the mission!";  // 0x584e74
 constexpr std::string_view kLogExit = ">Exiting mission controller<";    // 0x5851c4 (Destroy, Anfang)
 constexpr std::string_view kLogExited = ">!Exiting mission controller<";  // 0x585100 (Destroy, Ende)
+constexpr std::string_view kLogPurging = ">Purging all texture data...";  // 0x5850e0 (Destroy, danach)
+
+// Abschnitte und Ladetexte von fn_4edb00: Flag A = 10 (send_1117_to_5b191c_52c9c0(0xa)), Text 1 vor dem ersten Bild
+// Locale 0x415, nach Abschnitt k (ab 2) Flag B = k und Text 0x414 + k (0x416 bis 0x41e), nach Abschnitt 1 (Zug) weder
+// B noch Text 1 neu (nur Text 2, der Titel des Levels, der im Original nie erscheint, architektur.md 16).
+constexpr int kOriginalSections = 10;
+constexpr int kFirstLoadingLine = 0x415;
+// Schlussblende: 0x5b7f10 = 1.0 am Ende von Create (Dauer für input_dispatch_1014_5b7e88_4f2140).
+constexpr float kEndFadeSeconds = 1.0f;
+
+// Flag B nach dem Schritt done (1..n) von n. ORIGINAL: Bei 10 Schritten wie fn_4edb00 bleibt B nach dem ersten
+// Abschnitt 0 (B = 1 wird nie gesetzt); sonst zählt B die erledigten Schritte.
+int loading_flag_b(int done, int n) {
+    if (n == kOriginalSections && done == 1) return 0;
+    return done;
+}
+
+// Text 1 nach dem Schritt done (0 = vor dem ersten) von n. Bei 10 Schritten genau die Zeilen von fn_4edb00; bei
+// anderer Zahl auf die zehn Abschnitte umgerechnet (abgerundet, vermutet passend, das Original kennt nur zehn).
+int loading_text_line(int done, int n) {
+    const int stage = n == kOriginalSections ? done : (n > 0 ? done * kOriginalSections / n : 0);
+    return stage <= 1 ? kFirstLoadingLine : kFirstLoadingLine - 1 + stage;
+}
 
 std::string_view outcome_name(MissionOutcome o) {
     switch (o) {
@@ -141,6 +171,10 @@ private:
     bool active() const { return !ended_ && !kernel_.is_blocked(id()); }
     void check_outcome();
     void end(MissionOutcome o, bool original_line);
+    // Schlussblende fertig (oder keine): Ergebnis an die Wurzel.
+    void poll_end_fade();
+    void finish_now();
+    void set_text(int line);
     void on_destroy();
 
     TaskKernel& kernel_;
@@ -148,7 +182,12 @@ private:
     std::unique_ptr<MissionScene> scene_;
     std::vector<uint32_t> hooks_;
     std::string level_;  // Name für das Log
-    bool ended_ = false;
+    bool ended_ = false;     // Ausgang steht fest (0x5b8608 im Original): keine Eingabe, kein zweites Ende
+    bool fading_ = false;    // Schlussblende läuft, Ergebnis wartet in result_
+    bool finished_ = false;  // Ergebnis an die Wurzel geschickt
+    bool tick_hooked_ = false;  // Einhänger über add_tick (sonst fragt die Eingabe die Blende ab)
+    int64_t result_ = 0;
+    int text_line_ = -1;     // zuletzt gesetzter Text 1
 };
 
 void MissionTask::on_create() {
@@ -184,14 +223,15 @@ bool MissionTask::load(const LevelEntry& level) {
     const auto t0 = clock::now();
     const int n = scene_->load_step_count() > 0 ? scene_->load_step_count() : 0;
     const TaskId tr = host_.transition();
-    // ORIGINAL-Werte: Flag A = 10 (feste Zahl der Abschnitte von fn_4edb00), Flag B = 0, dann je Abschnitt vor dem Bild
-    // 2, 3, ..., 10 (1 fehlt), 11 Bilder. Hier Flag A = Zahl der Ladeschritte der Szene und Flag B = erledigte
-    // Schritte, ein Bild vor dem ersten und nach jedem Schritt (n + 1 Bilder); der Balken (ui/loading_screen,
-    // 0x52c760: B / A) läuft damit wie im Original von leer bis voll.
-    // ABWEICHUNG: Text 1 je Abschnitt (Locale 0x415 bis 0x41e) und Text 2 (Titel des Levels, 0x1116) setzt der Task
-    // nicht; MissionHost hat keine Locale, und Text 2 erscheint im Original nie (architektur.md 16).
+    // Werte des Originals: Flag A = 10 (feste Zahl der Abschnitte von fn_4edb00), Flag B = 0, Text 1 = 0x415, dann je
+    // Abschnitt vor dem Bild B = 2, 3, ..., 10 (1 fehlt) und Text 0x416 bis 0x41e, 11 Bilder. Hier Flag A = Zahl der
+    // Ladeschritte der Szene, ein Bild vor dem ersten und nach jedem Schritt (n + 1 Bilder); mit 10 Schritten (die Szene
+    // der Engine folgt den Abschnitten von fn_4edb00) sind Flags, Texte und Bilder dieselben. Der Balken
+    // (ui/loading_screen, 0x52c760: B / A) läuft wie im Original von leer bis voll. Text 2 (Titel des Levels, 0x1116)
+    // setzt der Task nicht: Er erscheint im Original nie (architektur.md 16).
     game::transition_swap_flag_a(kernel_, tr, n);
     game::transition_swap_flag_b(kernel_, tr, 0);
+    set_text(loading_text_line(0, n));
     if (!host_.loading_frame()) {
         abort_load("Programmende beim Laden");
         return false;
@@ -214,7 +254,8 @@ bool MissionTask::load(const LevelEntry& level) {
             abort_load("Ladeschritt " + name + " fehlgeschlagen: " + st.error());
             return false;
         }
-        game::transition_swap_flag_b(kernel_, tr, i + 1);
+        if (const int b = loading_flag_b(i + 1, n); b != 0) game::transition_swap_flag_b(kernel_, tr, b);
+        set_text(loading_text_line(i + 1, n));
         if (!host_.loading_frame()) {
             abort_load("Programmende beim Laden");
             return false;
@@ -238,19 +279,34 @@ void MissionTask::abort_load(std::string_view reason) {
     }));
 }
 
+void MissionTask::set_text(int line) {
+    if (line == text_line_) return;  // ORIGINAL: nach dem Abschnitt Zug kein neuer Text 1 (gleiche Zeile)
+    text_line_ = line;
+    host_.set_loading_text(line);
+}
+
 void MissionTask::hook_scene() {
+    // Je Tick unabhängig von Pause und Sperre (im Original der Art-8-Zeitgeber des Einsatzes, timer_add_537610 in
+    // Create): fragt die Schlussblende ab. 0 (Host ohne add_tick): dann fragen Eingabe und letzte Welt-Phase.
+    if (const uint32_t h = host_.add_tick([this](const FrameTime&) { poll_end_fade(); }); h != 0) {
+        hooks_.push_back(h);
+        tick_hooked_ = true;
+    }
     // Eingabe: im Original führt der Einsatz die Kamera in seinem Art-8-Zeitgeber (camera_control_timer_4f3950 in
-    // L_4eeff0), den die Sperre zurückhält; darum keine Eingabe an die Szene, solange der Task gesperrt ist.
+    // L_4eeff0), den die Sperre zurückhält; darum keine Eingabe an die Szene, solange der Task gesperrt ist. Nach dem
+    // Ausgang auch nicht mehr (vermutet: das Original nimmt nach 0x924 keine Befehle mehr an, nicht belegt).
     hooks_.push_back(host_.add_input([this](const input::InputFrame& in, const FrameTime& t) {
+        if (!tick_hooked_) poll_end_fade();
         if (!active()) return;
         scene_->input(in, t);
         check_outcome();
     }));
     for (int p = 0; p < kWorldPhaseCount; ++p) {
         hooks_.push_back(host_.add_world_phase(p, [this, p](const FrameTime& t) {
-            if (!active()) return;
+            // Während der Schlussblende läuft die Welt weiter (0x924 hält nichts an); nur der Ausgang steht fest.
+            if (finished_ || !scene_ || kernel_.is_blocked(id())) return;
             scene_->world_phase(p, t);
-            if (p == kWorldPhaseCount - 1) check_outcome();
+            if (p == kWorldPhaseCount - 1 && !ended_) check_outcome();
         }));
     }
     // Zeichnen auch gesperrt: Die Zeichenrückrufe sind ab Schritt 13 an, die Welt erscheint unter dem Übergang.
@@ -277,25 +333,48 @@ void MissionTask::check_outcome() {
 void MissionTask::end(MissionOutcome o, bool original_line) {
     if (ended_) return;
     ended_ = true;
-    const int64_t r = outcome_result(o);
+    result_ = outcome_result(o);
     if (original_line) host_.log_line(original_end_line(o));
     char line[160];
     std::snprintf(line, sizeof line, "Einsatz beendet: %s, %.*s, Ergebnis %lld", level_.empty() ? "?" : level_.c_str(),
-                  static_cast<int>(outcome_name(o).size()), outcome_name(o).data(), static_cast<long long>(r));
+                  static_cast<int>(outcome_name(o).size()), outcome_name(o).data(), static_cast<long long>(result_));
     host_.log_line(line);
-    // ABWEICHUNG: Das Original blendet vorher in 1.0 s auf Schwarz (input_dispatch_1014_5b7e88_4f2140, Dauer 0x5b7f10)
-    // und beendet sich erst bei FadeDone; MissionHost reicht die Blende nicht herein. Ergebnis als Wert, nicht als
-    // Zeiger auf 0x5b7bd8 (Protokoll des Kerns, start-schleife.md 4.3).
-    kernel_.finish(id(), r);
+    // Schlussblende wie input_dispatch_1014_5b7e88_4f2140(code): auf Schwarz in 0x5b7f10 = 1.0 s, Ende erst danach
+    // (FadeDone, L_4ef820). Ein Abbruch beim Laden (original_line false) hat keine Welt zu verdunkeln und endet sofort.
+    // ABWEICHUNG: Bei 2 (Ziele verfehlt) und 3 (Leutnant tot) zeigt das Original vorher den Bildschirm 0x35 (Handler
+    // 0x530d80, Musik 2) und blendet erst nach dessen Ende ab; den Bildschirm gibt es noch nicht, darum gleich die Blende.
+    if (original_line && host_.begin_end_fade(kEndFadeSeconds)) {
+        fading_ = true;
+        return;
+    }
+    finish_now();
+}
+
+void MissionTask::poll_end_fade() {
+    if (!fading_ || finished_) return;
+    if (!host_.end_fade_done()) return;
+    fading_ = false;
+    finish_now();
+}
+
+void MissionTask::finish_now() {
+    if (finished_) return;
+    finished_ = true;
+    // Ergebnis als Wert, nicht als Zeiger auf 0x5b7bd8 (Protokoll des Kerns, start-schleife.md 4.3).
+    kernel_.finish(id(), result_);
     host_.settle_clock();  // frame_stats_warmup nach dem Einreihen von Destroy (L_4ef935)
 }
 
 void MissionTask::on_destroy() {
     ended_ = true;
+    finished_ = true;
     host_.log_line(kLogExit);
     unhook();       // erst die Einhänger, damit niemand die Szene mehr ruft
     scene_.reset();  // dann die Szene (Welt, Terrain, Einheiten des Einsatzes)
     host_.log_line(kLogExited);
+    // Texturen frei: Die Logzeile steht an ihrer Stelle; freigegeben wird in der Engine beim folgenden GraphicsReload
+    // der Wurzel (Kopf dieser Datei).
+    host_.log_line(kLogPurging);
 }
 
 }  // namespace

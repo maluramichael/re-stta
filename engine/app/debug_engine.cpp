@@ -15,6 +15,12 @@
 //   state                         Bildschirme, Tasks, Einsatz, Kamera, Bild- und Tickzahl
 //   stats                         Zählungen des letzten Bildes
 //   waitfor text|ui|log|state "X" [TIMEOUT]   warten, bis die Bedingung gilt (Vorgabe 900 Bilder)
+//
+// Seit Welle 6 (w6-zusammenbau): click, drag und waitfor ui lösen zuerst Klickziele "art:name" auf
+// (debug::Registry::add_target, resolve_target_point in app/debug_console.h), dann wie bisher. Die Engine meldet das
+// Klickziel world:X,Y[,Z] an (Punkt der Karte im zuletzt gezeichneten Bild des Einsatzes); unit: meldet
+// w6-einsatzeinheiten an. help listet die Klickziele. state hat im Einsatz die Zeilen einheiten, gewählt (Auswahl der
+// Einheiten), ziel, ausgang, saat, eingabe_frei, schlussblende; die Wahl des Einsatzes heißt jetzt einsatzwahl.
 #include "app/engine.h"
 
 #include "app/screenshot.h"
@@ -87,6 +93,24 @@ std::string rect_text(const ui::RectF& r) {
     return buf;
 }
 
+// Punkt eines Arguments für click und drag: zuerst ein Klickziel "art:name" (seit Welle 6), dann "X,Y". Leer mit
+// error, wenn das Wort ein Ziel ist, das nicht passt, oder weder Ziel noch Punkt ist (dann error leer).
+std::optional<debug::Point> point_arg(const debug::Registry& r, const debug::Args& a, size_t i, int w, int h,
+                                      std::string& error) {
+    error.clear();
+    if (!a.quoted(i)) {
+        const TargetPoint t = resolve_target_point(r, a[i], w, h);
+        if (t.target) {
+            if (!t.ok) {
+                error = a[i] + ": " + t.error;
+                return std::nullopt;
+            }
+            return debug::Point{t.x, t.y};
+        }
+    }
+    return a.point(i);
+}
+
 // Wartezeit aus dem Argument i (Bilder), sonst die Vorgabe.
 bool timeout_arg(const debug::Args& a, size_t i, int& out) {
     out = kDefaultWaitTimeout;
@@ -131,6 +155,8 @@ void Engine::debug_layers(std::vector<ui::DebugLayer>& out) const {
         l.root = &ls->ui();
         out.push_back(std::move(l));
     }
+    // HUD des Einsatzes (Integration Welle 6, app/mission_systems.h).
+    if (active_scene_ && active_scene_->extension()) active_scene_->extension()->debug_layers(out);
     if (screens_) {
         const bool front_end_input = !input_receiver_ && front_end_.input_count() > 0;
         for (size_t i = screens_->size(); i-- > 0;) {
@@ -206,11 +232,47 @@ std::string Engine::debug_state_text() const {
                           static_cast<double>(p.pitch));
             out += buf;
         }
+        // Seit Welle 6 (w6-zusammenbau): Laufzeitzustand des Einsatzes (nur lesen, Entscheidung 13.13).
+        const MissionRuntime& rt = s->runtime();
+        int human = 0, computer = 0, dead = 0;
+        rt.units.for_each([&](const game::units::Unit& u) {
+            if (!u.alive()) ++dead;
+            else if (u.side == game::units::Side::Human) ++human;
+            else ++computer;
+        });
+        std::snprintf(buf, sizeof buf, "einheiten: %zu (mensch %d, computer %d, tot %d)\n", rt.units.size(), human,
+                      computer, dead);
+        out += buf;
+        std::string chosen;
+        for (const game::units::UnitId id : rt.units.selected()) {
+            const game::units::Unit* u = rt.units.find(id);
+            if (!chosen.empty()) chosen += ", ";
+            chosen += std::to_string(id);
+            if (u && !u->label.empty()) chosen += " " + u->label;
+        }
+        out += "gewählt: " + std::to_string(rt.units.selected().size()) +
+               (chosen.empty() ? std::string() : " (" + chosen + ")") + "\n";
+        std::snprintf(buf, sizeof buf, "ziel: %d (zeile %d)\n", rt.status.objective, rt.status.objective_line);
+        out += buf;
+        // Integration Welle 6: laufender Sprechkopf-Dialog (MissionStatus::dialogue), damit Prüfläufe auf das Ende
+        // eines Dialogs warten können, der mehrmals vorkommt (SS3, SS9).
+        out += "dialog: " + (rt.status.dialogue.empty() ? std::string("-") : rt.status.dialogue) + "\n";
+        static const char* const kOutcome[] = {"läuft", "gewonnen", "verloren", "abgebrochen", "neustart",
+                                               "leutnant tot"};
+        const size_t oi = static_cast<size_t>(rt.status.outcome);
+        out += std::string("ausgang: ") + (oi < 6 ? kOutcome[oi] : "?") +
+               (rt.status.outcome_reason.empty() ? std::string() : " (" + rt.status.outcome_reason + ")") + "\n";
+        std::snprintf(buf, sizeof buf, "saat: %u\n", rt.seed());
+        out += buf;
+        out += std::string("eingabe_frei: ") + (mission_host_.input_enabled() ? "ja" : "nein") + "\n";
+        out += std::string("schlussblende: ") + (mission_host_.end_fade_running() ? "läuft" : "aus") + "\n";
     } else {
         out += "einsatz: nein\n";
     }
+    // Wahl des Einsatzes (Front End oder --mission). Bis Welle 5 hieß die Zeile "gewählt"; seit Welle 6 meint
+    // "gewählt" die Auswahl der Einheiten im Einsatz (Auftrag w6-zusammenbau).
     if (const auto& sel = front_end_.selection())
-        out += "gewählt: " + sel->level + (sel->training ? " (Training)" : "") + "\n";
+        out += "einsatzwahl: " + sel->level + (sel->training ? " (Training)" : "") + "\n";
     return out;
 }
 
@@ -244,10 +306,30 @@ void Engine::register_debug_commands() {
     debug::Registry& r = debug_->registry();
     DebugConsole& con = *debug_;
 
-    r.add("help", "help: alle Befehle", [&r](const debug::Args&, debug::Output& out) {
+    r.add("help", "help: alle Befehle und Klickziele", [&r](const debug::Args&, debug::Output& out) {
         for (const debug::Registry::Info& i : r.list()) out.line("  " + i.usage);
+        // Klickziele "art:name" für click, drag und waitfor ui (seit Welle 6).
+        const std::vector<debug::Registry::Info> targets = r.targets();
+        out.line(targets.empty() ? "klickziele: keine" : "klickziele (click, drag, waitfor ui):");
+        for (const debug::Registry::Info& i : targets) out.line("  " + i.name + ": " + i.usage);
         return debug::Outcome::done();
     });
+
+    // Klickziel world:X,Y[,Z] (Entscheidung 13.13: nur der Bildschirmpunkt) aus der zuletzt gezeichneten Ansicht des
+    // Einsatzes; ohne Z auf Bodenhöhe mit Kartenobjekten.
+    r.add_target("world", "world:X,Y[,Z] Punkt der Karte in m (ohne Z auf dem Boden) im letzten Bild des Einsatzes",
+                 [this](std::string_view spec, std::string& error) -> std::optional<debug::Point> {
+                     const EngineMissionScene* s = active_scene_;
+                     const world::CameraView* view = s ? s->last_view() : nullptr;
+                     if (!view) {
+                         error = "kein gezeichneter Einsatz";
+                         return std::nullopt;
+                     }
+                     const auto p = parse_world_point(
+                         spec, [s](float x, float y) { return s->ground_height(x, y); }, error);
+                     if (!p) return std::nullopt;
+                     return world_to_screen(*view, *p, error);
+                 });
     r.add("echo", "echo TEXT: TEXT ausgeben", [](const debug::Args& a, debug::Output& out) {
         out.line(a.join(0));
         return debug::Outcome::done();
@@ -326,8 +408,10 @@ void Engine::register_debug_commands() {
               return debug::Outcome::done();
           });
 
-    r.add("click", "click NAME|ID|X,Y [right]: Klick (Name/Kennung über ui zur Mitte), wartet bis zum Loslassen",
-          [this, &con](const debug::Args& a, debug::Output& out) {
+    r.add("click",
+          "click NAME|ID|X,Y|ART:ZIEL [right]: Klick (Klickziel, Name/Kennung über ui zur Mitte), wartet bis zum "
+          "Loslassen",
+          [this, &con, &r](const debug::Args& a, debug::Output& out) {
               if (a.empty() || a.size() > 2) return debug::Outcome::failed("click NAME|ID|X,Y [right]");
               uint8_t button = platform::MouseLeft;
               if (a.size() == 2) {
@@ -337,7 +421,14 @@ void Engine::register_debug_commands() {
               if (!renderer_.ready()) return debug::Outcome::failed("click: keine Anzeige");
               const render::Display& d = renderer_.display();
               int x = 0, y = 0;
-              if (const auto p = a.point(0)) {
+              const TargetPoint target = resolve_target_point(r, a[0], d.logical_width(), d.logical_height());
+              if (target.target && !a.quoted(0)) {
+                  // Klickziel "art:name" (unit:Reid, world:300,150): nur der Bildschirmpunkt, geklickt wird wie X,Y.
+                  if (!target.ok) return debug::Outcome::failed("click " + a[0] + ": " + target.error);
+                  x = target.x;
+                  y = target.y;
+                  out.print("klick %s -> %d,%d", a[0].c_str(), x, y);
+              } else if (const auto p = a.point(0)) {
                   x = p->x;
                   y = p->y;
                   if (x < 0 || y < 0 || x >= d.logical_width() || y >= d.logical_height())
@@ -370,10 +461,10 @@ void Engine::register_debug_commands() {
                                              "Klick verarbeitet (Ticks laufen nicht)");
           });
 
-    r.add("drag", "drag X1,Y1 X2,Y2 [left|right] [SCHRITTE]: Ziehen, je Schritt ein Tick (Vorgabe 10)",
-          [this, &con](const debug::Args& a, debug::Output& out) {
-              const auto p1 = a.point(0), p2 = a.point(1);
-              if (!p1 || !p2 || a.size() > 4) return debug::Outcome::failed("drag X1,Y1 X2,Y2 [left|right] [SCHRITTE]");
+    r.add("drag",
+          "drag X1,Y1|ART:ZIEL X2,Y2|ART:ZIEL [left|right] [SCHRITTE]: Ziehen, je Schritt ein Tick (Vorgabe 10)",
+          [this, &con, &r](const debug::Args& a, debug::Output& out) {
+              if (a.size() < 2 || a.size() > 4) return debug::Outcome::failed("drag X1,Y1 X2,Y2 [left|right] [SCHRITTE]");
               uint8_t button = platform::MouseLeft;
               int steps = kDefaultDragSteps;
               for (size_t i = 2; i < a.size(); ++i) {
@@ -384,6 +475,15 @@ void Engine::register_debug_commands() {
               }
               if (!renderer_.ready()) return debug::Outcome::failed("drag: keine Anzeige");
               const render::Display& d = renderer_.display();
+              // Klickziele zuerst (seit Welle 6), dann X,Y.
+              std::string e1, e2;
+              const auto p1 = point_arg(r, a, 0, d.logical_width(), d.logical_height(), e1);
+              const auto p2 = point_arg(r, a, 1, d.logical_width(), d.logical_height(), e2);
+              if (!p1 || !p2) {
+                  const std::string why = !e1.empty() ? e1 : e2;
+                  return debug::Outcome::failed(why.empty() ? std::string("drag X1,Y1 X2,Y2 [left|right] [SCHRITTE]")
+                                                            : "drag " + why);
+              }
               const auto window = [&](int x, int y, platform::Event& e) { logical_to_window(d, x, y, e.x, e.y); };
               const uint64_t t0 = con.ticks();
               platform::Event move;
@@ -474,7 +574,7 @@ void Engine::register_debug_commands() {
           });
 
     r.add("waitfor", "waitfor text|ui|log|state \"X\" [TIMEOUT]: warten, bis X erscheint (Bilder, Vorgabe 900)",
-          [this, &con](const debug::Args& a, debug::Output& out) {
+          [this, &con, &r](const debug::Args& a, debug::Output& out) {
               if (a.size() < 2 || a.size() > 3) return debug::Outcome::failed("waitfor text|ui|log|state \"X\" [TIMEOUT]");
               int timeout = 0;
               if (!timeout_arg(a, 2, timeout)) return debug::Outcome::failed("waitfor: TIMEOUT ist keine Zahl ab 1");
@@ -484,8 +584,16 @@ void Engine::register_debug_commands() {
               if (files::iequals(kind, "text")) {
                   cond = [&con, what] { return con.text_visible(what); };
               } else if (files::iequals(kind, "ui")) {
-                  // Dieselben Bedingungen wie ein erfolgreicher click.
-                  cond = [&con, what] { return ui::resolve_click(con.layers(), what).ok; };
+                  // Dieselben Bedingungen wie ein erfolgreicher click: Klickziel "art:name" (Punkt im Bild), sonst
+                  // Widget über ui.
+                  cond = [this, &con, &r, what] {
+                      if (renderer_.ready()) {
+                          const render::Display& d = renderer_.display();
+                          const TargetPoint t = resolve_target_point(r, what, d.logical_width(), d.logical_height());
+                          if (t.target) return t.ok;
+                      }
+                      return ui::resolve_click(con.layers(), what).ok;
+                  };
               } else if (files::iequals(kind, "log")) {
                   cond = [&con, what] { return con.log_contains(what); };
               } else if (files::iequals(kind, "state")) {

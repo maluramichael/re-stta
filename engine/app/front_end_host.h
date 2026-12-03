@@ -14,8 +14,13 @@
 // 3). Die Engine ruft je Tick deliver_input (alle Eingabe-Empfänger in Reihenfolge des Anmeldens) und je Bild
 // draw_surface (alle Zeichner auf dem Canvas der Integration). Abmelden ist auch aus einem laufenden Empfänger heraus
 // erlaubt; der Eintrag wird ab sofort übersprungen.
+//
+// Spielstände (seit Welle 6, w6-zusammenbau, Entscheidung 13.14): write_platoon schreibt platoons/<Datei> in die Wurzel
+// für eigene Stände (set_save_root, gewählt mit choose_save_root); die Engine setzt dieselbe Wurzel als erste in ihre
+// Dateischicht, damit das Spiel eigene Stände vor denen des Spielordners liest.
 #pragma once
 
+#include "core/files.h"
 #include "ui/frontend/front_end.h"
 
 #include <cstdint>
@@ -28,6 +33,21 @@
 #include <vector>
 
 namespace restta::app {
+
+// Wo eigene Spielstände liegen (Entscheidung 13.14): Ordner, unter dem platoons/ angelegt wird.
+enum class SavePlace : uint8_t { GameDir, SettingsDir, UserDir };
+struct SaveRoot {
+    std::string dir;  // nativer Ordner, Trenner am Ende wie geliefert (Spielordner, Ordner der --settings-Datei, ...)
+    SavePlace place = SavePlace::GameDir;
+};
+// Wahl nach 13.14: mit --settings (settings_dir = Ordner der Datei, nicht leer) dort, nie im Spielordner; sonst der
+// Spielordner, wenn writable(game_dir), sonst user_dir (platform::user_config_dir(); leer: doch der Spielordner, das
+// Schreiben scheitert dann). writable wird nur ohne --settings und höchstens einmal gerufen.
+SaveRoot choose_save_root(const std::string& game_dir, const std::string& user_dir, const std::string& settings_dir,
+                          const std::function<bool(const std::string&)>& writable);
+const char* save_place_name(SavePlace place);
+// Dateiname für write_platoon: ein Name ohne Ordner ("training.plt", "sg3.plt"), keine Trenner, kein "..", nicht leer.
+bool valid_platoon_file_name(std::string_view name);
 
 class EngineFrontEndHost final : public ui::frontend::FrontEndHost {
 public:
@@ -48,6 +68,9 @@ public:
         std::function<void(std::string_view)> set_tooltip;
         std::function<void(uint32_t)> load_effects;
         std::function<void(uint32_t)> free_effects;
+        // Seit Welle 6: nach write_platoon (Engine: Zwischenspeicher der Dateischicht leeren, damit sie die neue
+        // Datei findet).
+        std::function<void()> files_changed;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -86,6 +109,15 @@ public:
 
     // Merkt sich die Wahl und schreibt eine Logzeile; den Einsatz wählt danach EngineMissionHost::selected_level.
     void mission_selected(std::string_view level_name, bool training) override;
+    // platoons/<file_name> in die Wurzel der eigenen Stände (13.14). false ohne Wurzel, bei ungültigem Namen
+    // (valid_platoon_file_name), leeren Bytes oder Schreibfehler; Logzeile in jedem Fall.
+    bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) override;
+
+    // ---------------------------------------------------------------- Spielstände (13.14)
+    void set_save_root(const SaveRoot& root);
+    const std::optional<SaveRoot>& save_root() const { return save_root_; }
+    // Startschalter --mission: Wahl ohne Front End (wie mission_selected, Logzeile mit Herkunft).
+    void preselect_mission(std::string_view level_name, bool training);
 
     // ---------------------------------------------------------------- für die Engine
     // Phase::Input: InputFrame des Ticks an alle angemeldeten Eingabe-Empfänger.
@@ -118,6 +150,8 @@ private:
     uint32_t next_handle_ = 1;
     int depth_ = 0;  // laufende Aufrufe (Abmelden währenddessen nur markieren)
     std::optional<Selection> selection_;
+    std::optional<SaveRoot> save_root_;
+    files::FileSystem saves_;  // nur die Wurzel der eigenen Stände (Ziel von write_all)
 };
 
 }  // namespace restta::app
