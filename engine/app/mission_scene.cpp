@@ -19,14 +19,10 @@ constexpr int kStepCount = 3;
 
 world::MissionViewSettings mission_view_settings(const mission::LevelEntry& level) {
     world::MissionViewSettings s;
-    // Leveltabelle 0x596478 +0x58 (Sichtweite) und +0x24 (Nebelfarbe), gelesen von w5-kamera aus der Nvidia-Exe.
-    // Offen: Die Felder fehlen in LevelEntry (Änderungswunsch an mission/level_table.h); bis dahin nur die Werte der
-    // Trainingskarten, die belegt sind.
-    const std::string_view n = level.name;
-    if (files::iequals(n, "C1M1A") || files::iequals(n, "C1M1B") || files::iequals(n, "C1M1C") ||
-        files::iequals(n, "C1M1D"))
-        s.view_distance = 1200.0f;
-    if (files::iequals(n, "C1M1A")) s.fog_colour = world::mission_fog_colour(0xff6d6f65u);
+    // Leveltabelle 0x596478 +0x58 (Sichtweite) und +0x24 (Levelfarbe, daraus die Nebelfarbe), seit der Vorbereitung
+    // von Welle 6 in LevelEntry (Befund w5-kamera).
+    s.view_distance = level.view_distance;
+    s.fog_colour = world::mission_fog_colour(level.level_colour);
     return s;
 }
 

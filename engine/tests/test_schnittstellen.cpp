@@ -18,11 +18,15 @@
 #include "data/ini.h"
 #include "data/pow.h"
 #include "data/scan.h"
+#include "game/events.h"
 #include "game/units/type_catalog.h"
+#include "game/units/unit.h"
 #include "game/units/unit_types.h"
 #include "game_data/unit_type_lookup.h"
+#include "mission/commands.h"
 #include "mission/level_table.h"
 #include "mission/mission_task.h"
+#include "mission/script.h"
 #include "platform/display_mode.h"
 #include "platform/platform.h"
 #include "render/blend_state.h"
@@ -171,4 +175,54 @@ TEST("schnittstellen: Header von Welle 5") {
     CHECK_EQ(hit.instance, -1);
     CHECK_EQ(restta::world::kInstanceNoRayTest, 0x4u);
     CHECK(restta::mission::MissionOutcome::Running != restta::mission::MissionOutcome::Won);
+}
+
+// Header der Vorbereitung von Welle 6.
+namespace {
+// Attrappe nur zum Übersetzen: Vorgaben der neuen virtuellen Funktionen von MissionHost.
+class HostDefaults final : public restta::mission::MissionHost {
+public:
+    const restta::mission::LevelEntry* selected_level() const override { return nullptr; }
+    bool training() const override { return false; }
+    std::unique_ptr<restta::mission::MissionScene> make_scene(const restta::mission::LevelEntry&) override {
+        return nullptr;
+    }
+    bool loading_frame() override { return true; }
+    void settle_clock() override {}
+    void set_world_paused(bool) override {}
+    uint32_t add_input(InputFn) override { return 0; }
+    uint32_t add_world_phase(int, TickFn) override { return 0; }
+    uint32_t add_draw(DrawFn) override { return 0; }
+    void remove(uint32_t) override {}
+    restta::TaskId transition() const override { return {}; }
+    void log_line(std::string_view) override {}
+};
+}  // namespace
+
+TEST("schnittstellen: Header der Welle 6 übersetzen, Vorgaben") {
+    using namespace restta;
+    CHECK_EQ(world::kInstanceHidden, 0x4u);
+    CHECK(static_cast<int>(mission::MissionOutcome::LieutenantDead) == 5);
+    HostDefaults host;
+    CHECK_EQ(host.add_tick([](const FrameTime&) {}), 0u);
+    host.set_loading_text(0x415);
+    CHECK(!host.begin_end_fade(1.0f));
+    CHECK(host.end_fade_done());
+
+    game::units::Unit u;
+    CHECK_EQ(u.id, game::units::kNoUnit);
+    CHECK(u.alive());
+    CHECK_EQ(game::units::kWeaponSlots, 4);
+    CHECK_EQ(game::units::side_mask(game::units::Side::Computer), 2u);
+    const mission::DialogueDef dd;
+    CHECK_EQ(dd.head, -1);
+    CHECK_EQ(sizeof(mission::DialogueDef), size_t{24});
+    const mission::MissionStatus st;
+    CHECK(st.outcome == mission::MissionOutcome::Running);
+    const mission::SpawnRequest req;
+    CHECK(req.side == game::units::Side::Computer);
+    const mission::LevelEntry le;
+    CHECK_EQ(le.view_distance, 500.0f);
+    const world::GameCamera::Member m;
+    CHECK_EQ(m.unit, 0u);
 }

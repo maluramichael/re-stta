@@ -36,8 +36,11 @@
 namespace restta::world {
 
 // Instanzflags zur Laufzeit (Instanz +0x20, welt-terrain.md 3.3).
-inline constexpr uint32_t kInstanceNoRayTest = 0x4;  // Bit 2: aus Strahl- und Bodenabfragen ausgeschlossen
-inline constexpr uint32_t kInstanceHidden = 0x10;    // Bit 4: von Missionsskripten gesetzt (vermutet verborgen)
+// Bit 2 (Wert 0x4) hat zwei Wirkungen: fn_548fb0 nimmt die Instanz aus Strahl- und Bodenabfragen, bsp_node_walk_54adc0
+// zeichnet sie nicht ((+0x20 & 0xc) != 0). Die Missionsskripte verbergen Objekte mit genau diesem Wert (Befund
+// w5-welt). Vorbereitung Welle 6: kInstanceHidden ist darum derselbe Wert; die frühere 0x10 passte zu keiner Stelle.
+inline constexpr uint32_t kInstanceNoRayTest = 0x4;  // aus Strahl- und Bodenabfragen ausgeschlossen
+inline constexpr uint32_t kInstanceHidden = 0x4;     // nicht gezeichnet (Skripte; gleiches Bit wie kInstanceNoRayTest)
 
 // Treffer einer Abfrage gegen Terrain und Kartenobjekte.
 struct WorldHit {

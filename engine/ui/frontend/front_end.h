@@ -70,6 +70,17 @@ public:
     // Der Text kommt aus der Locale (Zeile 0xd8 + 1 + Kennung des Knopfs, Befund w4-frontend).
     virtual void set_tooltip(std::string_view text) { (void)text; }
 
+    // ---------------------------------------------------------------- Spielstände (seit Vorbereitung Welle 6, additiv)
+    // Zugdatei schreiben (file_name wie "training.plt", bytes von game_data::write_platoon_file bzw.
+    // game::units::new_preset_platoon). Ort nach Entscheidung 13.14 (Engine-Seite w6-zusammenbau): platoons/ im
+    // Spielordner, wenn beschreibbar und kein --settings gesetzt; sonst neben der Einstellungsdatei bzw. im
+    // Benutzerprofil. false: nicht geschrieben (Vorgabe).
+    virtual bool write_platoon(std::string_view file_name, std::span<const uint8_t> bytes) {
+        (void)file_name;
+        (void)bytes;
+        return false;
+    }
+
     // ---------------------------------------------------------------- Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet
     // der Task mit game::kFrontEndStartMission. Laden und Einsatz folgen in späteren Wellen.
