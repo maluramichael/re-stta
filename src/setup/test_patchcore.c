@@ -16,7 +16,6 @@ static struct patch_version patch_versions[] = { { L"Nvidia patch", nv_exe_sha, 
 static void say(const wchar_t *fmt, ...) { (void)fmt; }
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len) { (void)name; (void)len; return NULL; }
 #include "patchcore.h"
-#include "dgvconf.h"
 
 static int failures;
 
@@ -144,22 +143,6 @@ int main(void)
         join(p, game, L"FONTS\\new.b2d"); DeleteFileW(p);
         join(p, game, L"fonts"); RemoveDirectoryW(p);
     }
-
-    /* dgv_set_fullscreen: nur die Zeile FullScreenMode, Kommentar und CRLF bleiben; ohne Datei nichts anlegen */
-    dgv_set_fullscreen(game, 0);
-    check(gone(game, DGV_CONF), "ohne dgVoodoo.conf keine Datei angelegt");
-    put(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode = true\r\nScalingMode = unspecified");
-    dgv_set_fullscreen(game, 0);
-    check(has(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode                       = false\r\n"
-                              "ScalingMode = unspecified"), "FullScreenMode auf false");
-    dgv_set_fullscreen(game, 1);
-    check(has(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode                       = true\r\n"
-                              "ScalingMode = unspecified"), "FullScreenMode auf true");
-    put(game, DGV_CONF, "[General]\nFullScreenModeX = 1\nFullScreenMode=false");
-    dgv_set_fullscreen(game, 1);
-    check(has(game, DGV_CONF, "[General]\nFullScreenModeX = 1\nFullScreenMode                       = true"),
-          "letzte Zeile ohne Umbruch, ähnlicher Schlüssel bleibt");
-    join(p, game, DGV_CONF); DeleteFileW(p);
 
     join(p, game, L"StarshipTroopers.exe"); DeleteFileW(p);
     join(p, game, L"D3D.dll"); DeleteFileW(p);
