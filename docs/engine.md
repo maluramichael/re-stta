@@ -955,7 +955,7 @@ Einen Missionsfilm gibt es nicht (Entscheidung 13.17): Die Videotabelle `0x58cf0
 ### Entscheidungen 13.17 bis 13.20 (vom Orchestrator gesetzt, Bestätigung offen)
 
 - 13.17: Es gibt genau drei Filme, keinen Missionsfilm; belegt werden alle drei. Die Filme laufen im Front End (Modus 4, Bildschirm 0x32), 13.3 ist aufgehoben. Abnahmeläufe ab dem Hauptmenü bekommen den Originalschalter `nomovies`.
-- 13.18: Sieg im Training führt wie das Original in die Trainingsauswahl (`0x5bb1a4` = 1), Sieg in der Kampagne in die Nachbesprechung mit Fortschreiben des Zugs und dann zum nächsten Level. Beleg im Lauf: C1M1A, Trainingsauswahl, C1M1B; für die Kampagne C1M2, wenn das Skript den Sieg trägt, sonst Test und Abbruchlauf. Befund: Die Engine setzte `0x5bb1a4` nie; daher die Nachbesprechung mit 12/12 nach dem Training.
+- 13.18: Sieg im Training führt wie das Original in die Trainingsauswahl (`0x5bb1a4` = 1), Sieg in der Kampagne in die Nachbesprechung mit Fortschreiben des Zugs und dann zum nächsten Level. Beleg im Lauf: C1M1A, Trainingsauswahl, C1M1B; für die Kampagne C1M2, wenn das Skript den Sieg trägt, sonst nur ein Test über `MissionResult` (Abbruch und Niederlage führen ins Hauptmenü, nicht in die Nachbesprechung). Befund: Die Engine setzte `0x5bb1a4` nie; daher die Nachbesprechung mit 12/12 nach dem Training.
 - 13.19: `--sweep [N]`: alle 25 Einsätze in einem Prozess, je N Ticks ab dem ersten Tick des Einsatzes (Vorgabe 300), Ende per Neustart auf den nächsten Level, Logzeilen "Durchlauf: Start i/25 NAME" und je Einsatz das Ergebnis mit Zählung von Schaden und Toten; kein Absturzschutz im Prozess.
 - 13.20: Ohne Landung des Skripts setzt die Integration das Strike-Team nach `mission/start_positions` sofort ab.
 
