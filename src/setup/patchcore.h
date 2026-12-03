@@ -450,15 +450,26 @@ static int core_undo(const wchar_t *game, const wchar_t *skip)
     join(path, game, MANIFEST);
     DeleteFileW(path);
     RemoveDirectoryW(backup);
-    /* Protokolle: dinput.dll des Community-Patches, stta-re.dll, eigene D3D.dll */
-    join(path, game, L"sttafix.log");
-    DeleteFileW(path);
-    join(path, game, L"stta-re.log");
-    DeleteFileW(path);
-    join(path, game, L"stta-d3d.log");
-    DeleteFileW(path);
-    join(path, game, L"stta-re-image.log");   /* Rückfall des Starters aus dem Image (#3175) */
-    DeleteFileW(path);
+    /* Protokolle: dinput.dll des Community-Patches, stta-re.dll, eigene D3D.dll, Rückfall des Starters aus dem
+       Image (#3175). Unter Program Files schreibt das Spiel (ohne Manifest, also virtualisiert) sie nach
+       %LOCALAPPDATA%\VirtualStore\<Pfad ohne Laufwerk>, dort ebenfalls entfernen (Dateien des Spiels bleiben). */
+    {
+        static const wchar_t *logs[] = { L"sttafix.log", L"stta-re.log", L"stta-d3d.log", L"stta-re-image.log" };
+        wchar_t vs[MAX_PATH];
+        int n, k;
+        n = (int)GetEnvironmentVariableW(L"LOCALAPPDATA", vs, MAX_PATH);
+        if (n > 0 && n < MAX_PATH - 14 && game[0] && game[1] == L':' && game[2] == L'\\') {
+            lstrcatW(vs, L"\\VirtualStore");
+            if (!join(rel, vs, game + 3)) rel[0] = 0;
+        } else {
+            rel[0] = 0;
+        }
+        for (k = 0; k < (int)(sizeof logs / sizeof logs[0]); k++) {
+            join(path, game, logs[k]);
+            DeleteFileW(path);
+            if (rel[0] && join(path, rel, logs[k])) DeleteFileW(path);
+        }
+    }
     remove_setup_traces(game);
     say(L"Done. The original files are back.");
     return 0;

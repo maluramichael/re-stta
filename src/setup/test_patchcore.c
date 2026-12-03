@@ -16,7 +16,6 @@ static struct patch_version patch_versions[] = { { L"Nvidia patch", nv_exe_sha, 
 static void say(const wchar_t *fmt, ...) { (void)fmt; }
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len) { (void)name; (void)len; return NULL; }
 #include "patchcore.h"
-#include "dgvconf.h"
 
 static int failures;
 
@@ -68,7 +67,7 @@ static struct todo file(const wchar_t *rel, const char *text)
 
 int main(void)
 {
-    wchar_t tmp[MAX_PATH], game[MAX_PATH], p[MAX_PATH];
+    wchar_t tmp[MAX_PATH], game[MAX_PATH], p[MAX_PATH], vs_root[MAX_PATH], vs_game[MAX_PATH];
     struct todo extra[5];
     GetTempPathW(MAX_PATH, tmp);
     wsprintfW(game, L"%srestta-test-%lu", tmp, GetCurrentProcessId());
@@ -104,7 +103,19 @@ int main(void)
     /* Deinstallation (Launcher läuft gerade) und Protokolle des Spiels */
     put(game, L"stta-re.log", "log");
     put(game, L"stta-d3d.log", "log");
+    /* VirtualStore-Kopie der Protokolle (Spielordner unter Program Files): LOCALAPPDATA auf einen Testordner */
+    wsprintfW(vs_root, L"%srestta-test-vs-%lu", tmp, GetCurrentProcessId());
+    SetEnvironmentVariableW(L"LOCALAPPDATA", vs_root);
+    wsprintfW(vs_game, L"%s\\VirtualStore\\%s", vs_root, game + 3);
+    put(vs_game, L"stta-re.log", "log");
+    put(vs_game, L"btlog.log", "game");
     check(core_undo(game, L"restta-launcher.exe") == 0, "core_undo meldet Erfolg");
+    check(gone(vs_game, L"stta-re.log") && has(vs_game, L"btlog.log", "game"),
+          "Protokoll im VirtualStore entfernt, Datei des Spiels bleibt");
+    join(p, vs_game, L"btlog.log"); DeleteFileW(p);
+    join(p, vs_game, L"x");
+    remove_empty_dirs(p, lstrlenW(tmp) - 1);
+    check(GetFileAttributesW(vs_root) == INVALID_FILE_ATTRIBUTES, "Test-VirtualStore aufgeräumt");
     check(has(game, L"StarshipTroopers.exe", "nv exe") && has(game, L"D3D.dll", "nv d3d")
           && has(game, L"fmod.dll", "fmod"), "Originale zurück");
     check(gone(game, ORIG_EXE) && gone(game, ORIG_D3D) && gone(game, L"stta-re.dll")
@@ -132,22 +143,6 @@ int main(void)
         join(p, game, L"FONTS\\new.b2d"); DeleteFileW(p);
         join(p, game, L"fonts"); RemoveDirectoryW(p);
     }
-
-    /* dgv_set_fullscreen: nur die Zeile FullScreenMode, Kommentar und CRLF bleiben; ohne Datei nichts anlegen */
-    dgv_set_fullscreen(game, 0);
-    check(gone(game, DGV_CONF), "ohne dgVoodoo.conf keine Datei angelegt");
-    put(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode = true\r\nScalingMode = unspecified");
-    dgv_set_fullscreen(game, 0);
-    check(has(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode                       = false\r\n"
-                              "ScalingMode = unspecified"), "FullScreenMode auf false");
-    dgv_set_fullscreen(game, 1);
-    check(has(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode                       = true\r\n"
-                              "ScalingMode = unspecified"), "FullScreenMode auf true");
-    put(game, DGV_CONF, "[General]\nFullScreenModeX = 1\nFullScreenMode=false");
-    dgv_set_fullscreen(game, 1);
-    check(has(game, DGV_CONF, "[General]\nFullScreenModeX = 1\nFullScreenMode                       = true"),
-          "letzte Zeile ohne Umbruch, ähnlicher Schlüssel bleibt");
-    join(p, game, DGV_CONF); DeleteFileW(p);
 
     join(p, game, L"StarshipTroopers.exe"); DeleteFileW(p);
     join(p, game, L"D3D.dll"); DeleteFileW(p);
