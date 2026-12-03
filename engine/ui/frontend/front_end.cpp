@@ -49,6 +49,8 @@
 #include "ui/frontend/frontend_screen.h"
 #include "ui/frontend/main_menu.h"
 #include "ui/frontend/training_select.h"
+#include "ui/movie_screen.h"
+#include "video/video_table.h"
 
 #include <memory>
 #include <string>
@@ -57,7 +59,6 @@ namespace restta::ui::frontend {
 
 namespace {
 
-constexpr int kMoviesKind = 0x32;
 constexpr std::string_view kEndgameLevel = "endgame";  // 0x58caa8
 constexpr std::string_view kNewPlatoonLevel = "c1m2";  // 0x56d458, Level eines neuen Zugs (0x4af050)
 
@@ -83,9 +84,9 @@ public:
             open(std::make_unique<TrainingSelectScreen>(ctx_));
             break;
         case game::kFrontEndMovies:
-            // Videos bis Meilenstein 7 übersprungen (13.3); die Liste kennt die Wurzel (video/video_table.h).
-            log::info("Front End: Filmspieler 0x32 übersprungen, weiter mit dem Hauptmenü");
-            open_main_menu();
+            // Modus 4 (seit der Vorbereitung von Welle 7): Filmbildschirm 0x32 mit dem ersten Film der Videotabelle
+            // (b = 0); jeder weitere nach Art 5 Fall 6 unten. Ohne Filmspieler überspringt der Bildschirm den Film.
+            open(std::make_unique<MovieScreen>(ctx_.host.movie_output(), 0));
             break;
         default:
             // ABWEICHUNG: Modus 2 und unbekannte Modi legen im Original nichts an (Front End ohne Bildschirm).
@@ -159,6 +160,13 @@ public:
             } else {
                 open_main_menu();
             }
+            break;
+        case MovieScreen::kKind:
+            // Fall 6: 0 -> 0x32 mit b = 1, 1 -> 0x32 mit b = 2, sonst (2) -> 0x23.
+            if (result >= 0 && result + 1 < video::kIntroMovieCount)
+                open(std::make_unique<MovieScreen>(ctx_.host.movie_output(), static_cast<int>(result) + 1));
+            else
+                open_main_menu();
             break;
         case OptionsScreen::kKind:
             open_main_menu();

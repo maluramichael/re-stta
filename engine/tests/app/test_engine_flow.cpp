@@ -20,7 +20,6 @@
 #include "game_data/platoon_file.h"
 #include "render/display.h"
 #include "ui/canvas.h"
-#include "video/video_table.h"
 
 #include <memory>
 #include <string>
@@ -184,11 +183,10 @@ TEST("app: Wurzel aus der Ablaufsteuerung im Startablauf, Marken und Filme genau
     const std::vector<std::string> got = cap.markers();
     CHECK_EQ(got.size(), kRootMarkers.size());
     for (size_t i = 0; i < kRootMarkers.size() && i < got.size(); ++i) CHECK_EQ(got[i], kRootMarkers[i]);
-    // Filme: genau eine Zeile "[ROOT]: Play movies!" und je Film der Videotabelle genau eine Zeile.
+    // Filme: genau eine Zeile "[ROOT]: Play movies!"; die Filme selbst spielt seit der Vorbereitung von Welle 7 der
+    // Filmbildschirm des Front Ends (Modus 4, Entscheidung 13.17), die Wurzel schreibt keine Zeile je Film mehr.
     CHECK_EQ(cap.count("[ROOT]: Play movies!"), size_t{1});
-    CHECK_EQ(cap.count_prefix("Video übersprungen: "), size_t{video::kIntroMovieCount});
-    for (const std::string_view path : video::intro_movies())
-        CHECK_EQ(cap.count("Video übersprungen: " + std::string(path)), size_t{1});
+    CHECK_EQ(cap.count_prefix("Video übersprungen: "), size_t{0});
     CHECK(cap.marker_index("ROOT: Input task") < cap.index("[ROOT]: Play movies!"));
     CHECK(cap.index("[ROOT]: Play movies!") < cap.marker_index("ROOT: First task created"));
     // Ton-Init der Wurzel zwischen "ROOT: Load Fonts" und "ROOT: Platman Init" (3.1.3 Nr. 6).
@@ -272,7 +270,7 @@ TEST("app: Front End startet einen Einsatz: Anzeige wechselt auf die Benutzerauf
     rig.host.links().game_height = 768;
     REQUIRE(rig.start());
     REQUIRE(static_cast<bool>(fe));
-    CHECK_EQ(mode, game::kFrontEndMainMenu);  // Filme übersprungen: gleich das Hauptmenü
+    CHECK_EQ(mode, game::kFrontEndMovies);  // Modus 4: Filmbildschirm 0x32 (Entscheidung 13.17)
     rig.kernel.finish(fe, game::kFrontEndStartMission);
     rig.kernel.flush();
     // change_resolution_640x480_402e80: Logzeile nennt 640x480 (ORIGINAL), die Anzeige bekommt die Benutzergröße.

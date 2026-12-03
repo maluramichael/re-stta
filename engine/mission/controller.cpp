@@ -143,7 +143,11 @@ void MissionController::read_events() {
                 break;
             }
             case EventKind::DialogueFinished:
-                if (status_.dialogue == e.text) status_.dialogue.clear();
+                if (status_.dialogue == e.text) {
+                    status_.dialogue.clear();
+                    status_.dialogue_number = -1;
+                    status_.dialogue_def = DialogueDef{};
+                }
                 break;
             default: break;
         }
@@ -213,6 +217,8 @@ void MissionController::show_objective(int locale_line) {
 
 void MissionController::play_dialogue(int number, std::string_view name, const DialogueDef& def) {
     status_.dialogue = std::string(name);
+    status_.dialogue_number = number;  // Vorbereitung Welle 7: Sprechkopf für das HUD
+    status_.dialogue_def = def;
     GameEvent e;
     e.kind = EventKind::DialogueStarted;
     e.a = number;

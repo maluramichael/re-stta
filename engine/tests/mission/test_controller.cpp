@@ -91,9 +91,9 @@ TEST("mission: Registrierung der Skripte, Klasse 5 ist C1M1A") {
     const auto s = make_script(5);
     REQUIRE(s != nullptr);
     CHECK_EQ(s->name(), std::string_view("C1M1A"));
-    // Klassen ohne Skript (C1M1D = 8, ENDGAME = 29): kein Skript, Einsatz ohne Ziele.
-    CHECK(!script_registered(8));
-    CHECK(make_script(8) == nullptr);
+    // Klasse ohne Skript (ENDGAME = 29, in Welle 7 nicht geplant): kein Skript, Einsatz ohne Ziele. Die Klassen 6 bis
+    // 14 sind seit der Vorbereitung von Welle 7 eingetragen; ihre Fabriken liefern nullptr, bis das Skript da ist.
+    CHECK(!script_registered(29));
     CHECK(make_script(29) == nullptr);
     CHECK(script_name(29).empty());
 }

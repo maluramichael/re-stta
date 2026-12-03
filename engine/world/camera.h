@@ -119,6 +119,19 @@ public:
     // kCameraGroundClearance über dem Boden (obj_raise_to_ground_47c390).
     void follow(input::CameraPose& pose, uint32_t flags, int group, double dt) override;
 
+    // ---------------------------------------------------------------- Skriptfahrten
+    // Ergänzung der Vorbereitung von Welle 7 (Umsetzung Paket w7-hud-ton in world/camera_script.cpp; Befund Integration
+    // Welle 6: mission::ScriptHost::camera_move und camera_release hatten keine Wirkung). Fahrt wie
+    // camera_control_setup_4f18b0 (Ziel und Augpunkt von, nach, Dauer in s; Verlauf und Blickwinkel belegt das Paket am
+    // Nachbau), Ende nach der Dauer oder über camera_control_end_4f1bc0 (end_script). Solange eine Fahrt läuft, setzt
+    // step_script die Pose statt follow; die Engine sperrt dann die Eingabe (Entscheidung 16 h).
+    void begin_script(vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds);
+    void end_script();
+    bool script_active() const;
+    // Ein Tick der Fahrt mit der Dauer dt: schreibt pose. true genau im Tick, in dem die Fahrt endet (danach meldet
+    // die Steuerung ScriptSignal "camera", mission/script.h kSignalCamera). Ohne Fahrt: nichts, false.
+    bool step_script(input::CameraPose& pose, double dt);
+
 private:
     const Heightfield& ground_;
     GroundHeightFn ground_height_;

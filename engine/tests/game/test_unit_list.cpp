@@ -175,3 +175,30 @@ TEST("mission: apply_command schreibt Aufträge, übergeht Fremde, Tote und Skri
     CHECK_EQ(issued, 6);
     CHECK_EQ(modes, 2);
 }
+
+TEST("game: EventQueue behält Ereignisse vor dem ersten begin_tick (Ladeschritte, Vorbereitung Welle 7)") {
+    game::EventQueue q;
+    // Create des Skripts vor dem ersten Tick des Einsatzes: Tick 0.
+    q.push(game::EventKind::ScriptSignal, game::units::kNoUnit, game::units::kNoUnit, 0x2c, 0);
+    CHECK_EQ(q.events().front().tick, uint64_t{0});
+    // Erster Tick der Szene ist der globale Tick der Spiel-Uhr (hier 185): das Ereignis bekommt ihn und bleibt.
+    q.begin_tick(185);
+    REQUIRE(q.events().size() == size_t{1});
+    CHECK_EQ(q.events().front().tick, uint64_t{185});
+    uint64_t cursor = 0;
+    int n = 0;
+    q.read(cursor, [&](const game::GameEvent& e) {
+        CHECK_EQ(e.a, 0x2c);
+        ++n;
+    });
+    CHECK_EQ(n, 1);
+    // Danach gilt das Alter wie sonst: zwei Ticks.
+    q.begin_tick(186);
+    CHECK_EQ(q.events().size(), size_t{1});
+    q.begin_tick(187);
+    CHECK(q.events().empty());
+    // Später erzeugte Ereignisse werden nicht mehr umgestempelt.
+    q.push(game::EventKind::UnitKilled);
+    q.begin_tick(190);
+    CHECK(q.events().empty());
+}

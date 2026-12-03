@@ -13,7 +13,6 @@
 #include "game/flow.h"
 
 #include "core/log.h"
-#include "video/video_table.h"
 
 #include <cstdio>
 #include <memory>
@@ -145,14 +144,15 @@ void RootTask::on_create(TaskKernel& k) {
         host.checkpoint("ROOT: Done");
         return;
     }
+    // Seit der Vorbereitung von Welle 7 (Entscheidung 13.17, hebt 13.3 auf): wie das Original das Front End mit Modus 4
+    // (0x32 je Film der Videotabelle, danach 0x23). Spielen oder überspringen entscheidet der Filmbildschirm
+    // (ui/movie_screen.h); ohne Filmspieler schreibt er je Film "Video übersprungen".
     if (flow_.options_.play_movies) {
         host.log_line("[ROOT]: Play movies!");
-        // ABWEICHUNG (Entscheidung 13.3): Filme übersprungen; das Front End startet wie nach dem letzten Film im
-        // Hauptmenü (Modus 4 zeigt 0x32 für die drei Filme, danach 0x23 wie Modus 0).
-        for (const std::string_view path : video::intro_movies())
-            host.log_line(std::string("Video übersprungen: ") + std::string(path));
+        k.spawn(kFrontEndClass, id(), ab(kFrontEndMovies, 0));
+    } else {
+        k.spawn(kFrontEndClass, id(), ab(kFrontEndMainMenu, 0));
     }
-    k.spawn(kFrontEndClass, id(), ab(kFrontEndMainMenu, 0));
     host.checkpoint("ROOT: First task created");
     host.bind_sound_to_window();
     host.settle_clock();

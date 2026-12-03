@@ -71,6 +71,10 @@ public:
         // Seit Welle 6: nach write_platoon (Engine: Zwischenspeicher der Dateischicht leeren, damit sie die neue
         // Datei findet).
         std::function<void()> files_changed;
+        // Seit der Vorbereitung von Welle 7: Filmausgabe (app/movie_output.h, w7-film) und Ergebnis des letzten
+        // Einsatzes (mission/mission_result.h, Erzeugung w7-ablauf). Leer: nullptr.
+        std::function<ui::MovieOutput*()> movie_output;
+        std::function<const mission::MissionResult*()> last_mission_result;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -108,6 +112,10 @@ public:
     void set_tooltip(std::string_view text) override;
 
     // Merkt sich die Wahl und schreibt eine Logzeile; den Einsatz wählt danach EngineMissionHost::selected_level.
+    ui::MovieOutput* movie_output() override { return links_.movie_output ? links_.movie_output() : nullptr; }
+    const mission::MissionResult* last_mission_result() const override {
+        return links_.last_mission_result ? links_.last_mission_result() : nullptr;
+    }
     void mission_selected(std::string_view level_name, bool training) override;
     // platoons/<file_name> in die Wurzel der eigenen Stände (13.14). false ohne Wurzel, bei ungültigem Namen
     // (valid_platoon_file_name), leeren Bytes oder Schreibfehler; Logzeile in jedem Fall.

@@ -101,6 +101,11 @@ struct TextureInfo {
     int height = 0;
     int mip_levels = 0;    // hochgeladene Stufen über 0 (nur im Zustand Ready aussagekräftig)
     BackendHandle handle = 0;
+    // Seit der Vorbereitung von Welle 7: Eintrag einer Streaming-Textur (create_streaming), ohne Datei. u_max/v_max wie
+    // StreamingTexture; nach unload nicht wieder ladbar (Zustand Failed).
+    bool streaming = false;
+    float u_max = 1.0f;
+    float v_max = 1.0f;
 };
 
 class TextureRegistry {
@@ -162,6 +167,15 @@ public:
     // angemeldeten Einträge, deren Name im Ordner dir oder darunter liegt. Legt keine Kennungen an, damit die
     // Reihenfolge der Kennungen wie im Original bleibt. Gibt die Zahl der danach geladenen Einträge zurück.
     int preload_registered(std::string_view dir);
+
+    // Streaming-Textur als Eintrag (Filmspieler, seit der Vorbereitung von Welle 7): neue Kennung ohne Datei, sofort
+    // im Zustand Ready über TextureBackend::create_streaming, damit Canvas und Renderer sie wie jede Textur zeichnen.
+    // name dient nur dem Log und find (Schlüssel wie get_id, ohne Namensregeln). kNoTexture ohne Backend, bei leerem
+    // oder schon vergebenem Namen oder wenn das Backend ablehnt. Freigeben über unload (danach Failed) oder purge.
+    TextureId create_streaming(std::string_view name, int width, int height);
+    // Neuer Inhalt (width * height * 4 Byte RGBA, Zeilen oben zuerst). false bei ungültiger Kennung, einem Eintrag
+    // ohne Streaming, nach unload oder bei falscher Größe.
+    bool update_streaming(TextureId id, std::span<const uint8_t> rgba);
 
 private:
     struct Names {

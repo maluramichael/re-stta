@@ -7,10 +7,10 @@
 // tragen ihre Klassen selbst beim Kern ein (Module ui, mission, input); fehlt eine Klasse, legt die Wurzel nichts an
 // (TaskKernel::spawn warnt) und läuft weiter.
 //
-// Videos (Entscheidung 13.3): Die einzige Stelle der Tabelle 3.7 mit Filmen ist das Anlegen der Wurzel ohne
-// `nomovies`: Das Original legt das Front End mit Modus 4 an, das zeigt die drei Filme der Videotabelle 0x58cf04
-// (Bildschirm 0x32, entry_32_message_52d1a0) und danach das Hauptmenü 0x23 (entry_22_message_52abf0). Die Wurzel
-// schreibt hier je Film "Video übersprungen: <Pfad>" und legt das Front End gleich mit Modus 0 (Hauptmenü) an.
+// Videos: Die einzige Stelle der Tabelle 3.7 mit Filmen ist das Anlegen der Wurzel ohne `nomovies`: Das Original legt
+// das Front End mit Modus 4 an, das zeigt die drei Filme der Videotabelle 0x58cf04 (Bildschirm 0x32,
+// entry_32_message_52d1a0) und danach das Hauptmenü 0x23 (entry_22_message_52abf0). Seit der Vorbereitung von Welle 7
+// (Entscheidung 13.17) tut die Wurzel das ebenso; bis dahin schrieb sie "Video übersprungen" (13.3, aufgehoben).
 #pragma once
 
 #include "core/frame_clock.h"

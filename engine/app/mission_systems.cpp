@@ -424,9 +424,9 @@ Status MissionSystems::load_script(Diagnostics*) {
     }
     controller_->create();
     rt_.status = controller_->status_view();
-    // Marken aus Create (C1M1A find_special_units: Klappziele rot und blau gesperrt) sofort umsetzen. Bruch Integration
-    // Welle 6: Ereignisse der Ladeschritte tragen Tick 0, der erste EventQueue::begin_tick des Einsatzes (globaler
-    // Tick) verwirft sie, bevor Phase D sie liest.
+    // Marken aus Create (C1M1A find_special_units: Klappziele rot und blau gesperrt) sofort umsetzen, damit sie vor dem
+    // ersten Tick wirken. (Bruch Integration Welle 6: Ereignisse der Ladeschritte tragen Tick 0 und gingen beim ersten
+    // EventQueue::begin_tick verloren; seit der Vorbereitung von Welle 7 behält die Warteschlange sie, game/events.h.)
     bridge_signals(0);
     return Ok{};
 }

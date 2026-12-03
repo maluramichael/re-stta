@@ -911,6 +911,70 @@ Architektur-Schritt vor Welle 7 (kein Paket):
 
 Unabhängig baubar: jedes Paket hängt nur an den eingefrorenen Headern und an Welle 2 bis 6; `w7-durchlauf` testet gegen eine Attrappe des Einsatzstarts. Die Integration von Welle 7 fährt `--sweep` über alle 25 Einsätze, C1M1A bis zur Kampagnenseite, und zeigt die Filme per `--shot`.
 
+## Vorbereitung Welle 7 (3.12.)
+
+Architektur-Schritt vor zehn parallelen Paketen. Ziel der Welle ist Meilenstein 7 nach dem Kriterium der Schleife: alle 25 Einsätze laden und laufen je mindestens 300 Ticks ohne Absturz (Testschalter, Log je Einsatz); Sieg führt in den nächsten Einsatz bzw. die Kampagnenseite; `.plt`-Spielstände werden geschrieben und vom eigenen Leser byte-gleich gelesen; Besprechungen mit Karte, Text und Zugplätzen; Videos über den eigenen Indeo-5-Dekoder. Eingearbeitet sind das Gate und die Abnahme von Welle 6 (Commit `1163e7f`): Den Angriff der Bugs belegt der Durchlauf über seine Zählung je Einsatz (C1M3), Strukturen bekommen Modelle (`w7-strukturen`), Sprechkopf, Effekte und Kamerafahrten kommen mit `w7-hud-ton`, die Nachbesprechung nach dem Training zeigt den richtigen Zug (`w7-ablauf`, `w7-kampagne`), das Strike-Team landet in allen Einsätzen (`w7-einsatzstart`), der Filmspieler kommt mit `w7-film`. Aufträge mit vollständigem Text: `work/welle7.json` im Haupt-Checkout (nicht im Repo); Übersicht, Dateien und Verbindungen der Integration in `docs/engine/architektur.md` 14.
+
+### Umfang
+
+| Kriterium Meilenstein 7 | Pakete | Beleg bei der Integration |
+|---|---|---|
+| 25 Einsätze je 300 Ticks | `w7-ablauf` (`--sweep`), `w7-einsatzstart` (Strike-Team landet überall), `w7-strukturen` | `--sweep` Exit 0, je Einsatz eine Logzeile mit Strike-Team im Wegnetz, Schaden und Toten |
+| Sieg führt weiter | `w7-ablauf` (Ergebnis, Trainingsweg), `w7-kampagne` (Nachbesprechung, nächster Level), Skripte | C1M1A gewinnen, Trainingsauswahl, C1M1B startet; C1M2 gewinnen (wenn das Skript es trägt), Nachbesprechung, Besprechung C1M3 (13.18) |
+| Spielstände | `w7-kampagne` | `inplay.plt` nach der Nachbesprechung geschrieben, byte-gleich gelesen und wieder geschrieben |
+| Besprechungen | `w7-kampagne` | je Kapitel ein Bild der Besprechung mit Karte, Text und Plätzen |
+| Videos | `w7-film` | je Film ein Bild während des Films (Debug `movie`) |
+
+Missionsskripte: In dieser Welle kommen die Trainings C1M1B bis C1M1D und das erste Kapitel C1M2 bis C1M7 (vier Skript-Pakete). Die Skripte der Kapitel 2 und 3 und ENDGAME (Klassen 15 bis 29) kommen später; diese Einsätze laufen bis dahin ohne Ziele, was das Kriterium "laden und laufen" nicht berührt.
+
+Einen Missionsfilm gibt es nicht (Entscheidung 13.17): Die Videotabelle `0x58cf04` hat drei Einträge, die Exe nennt keine weitere AVI, `fmv/` der Installation und der CD (`troopers.iso`, nur gelesen) enthalten nur die drei Intro-Filme. Das Kriterium "ein Missionsfilm als Bild" ist darum nicht erfüllbar; belegt werden alle drei Filme. offene Frage.
+
+### Nahtstellen (in diesem Schritt umgesetzt)
+
+- `game::EventQueue`: Ereignisse vor dem ersten `begin_tick` (Ladeschritte, Create des Skripts) bekommen den Tick des ersten Aufrufs und bleiben zwei Ticks (Test). Die Brücke der Skriptmarken läuft weiter direkt nach Create, damit die Klappziele vor dem ersten Tick gesperrt sind.
+- `mission::MissionStatus::dialogue_number`, `dialogue_def` (Sprechkopf für das HUD), gesetzt und gelöscht in `MissionController`.
+- `gfx::TextureRegistry::create_streaming`, `update_streaming`: Streaming-Textur als gewöhnliche Kennung für Canvas und Renderer (Test mit Attrappe des Backends).
+- Filme: Die Wurzel legt ohne `nomovies` das Front End mit Modus 4 an (`game/flow.cpp`, wie das Original); das Front End öffnet `ui::MovieScreen` je Film und danach das Hauptmenü (Art 5 Fall 6, `ui/frontend/front_end.cpp`). `ui::MovieOutput` liefert die Engine über `FrontEndHost::movie_output` (`app::EngineMovieOutput`, Platzhalter: liefert false, der Bildschirm schreibt "Video übersprungen: <Pfad>" und schließt). Tests der Wurzel und des Front Ends nachgeführt.
+- `FrontEndHost::last_mission_result` (Vorgabe `nullptr`) und `EngineFrontEndHost::Links::last_mission_result`, `movie_output`.
+- Skriptklassen 6 bis 14 in `mission/script_registry` eingetragen (Handler und Datengröße aus `tables_register_all_4ed8e0`), Fabriken in `mission/scripts/scripts.h` mit Platzhaltern (liefern `nullptr`, Logzeile "noch ohne Skript"); der Test der Registrierung prüft ENDGAME statt C1M1D.
+- `world::GameCamera::begin_script`, `end_script`, `script_active`, `step_script` deklariert (Umsetzung `w7-hud-ton` in der neuen Datei `world/camera_script.cpp`).
+- Kommentar zu `0x93a` in `game/events.h` ("Stop pressed", Befund `w6-missionsskript`).
+
+### Eingefrorene Header und Ergänzungen (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `video/movie_player.h` | `MoviePlayer`, `MovieInfo` | `w7-film` |
+| `ui/movie_screen.h` | `MovieOutput`, `MovieScreen` (nur Header) | Rümpfe `w7-film` |
+| `app/movie_output.h` | `EngineMovieOutput` | `w7-film` |
+| `mission/mission_result.h` | `MissionResult`, `SoldierResult`, `make_mission_result` | fertig (inline, Test); erzeugt `w7-ablauf`, ausgewertet `w7-kampagne` |
+| `mission/start_positions.h` | `StartPlacement`, `StartKind`, `start_placements`, `find_start_placement`, `resolve_start` | `w7-einsatzstart` |
+| `mission/scripts/scripts.h` | Fabriken `make_c1m1b` bis `make_c1m7` | die vier Skript-Pakete |
+| `game/events.h`, `mission/script.h`, `gfx/texture_registry.h`, `ui/frontend/front_end.h`, `world/camera.h` (Ergänzungen) | siehe Nahtstellen | fertig bzw. `w7-hud-ton` (Kamera) |
+
+### Entscheidungen 13.17 bis 13.20 (vom Orchestrator gesetzt, Bestätigung offen)
+
+- 13.17: Es gibt genau drei Filme, keinen Missionsfilm; belegt werden alle drei. Die Filme laufen im Front End (Modus 4, Bildschirm 0x32), 13.3 ist aufgehoben. Abnahmeläufe ab dem Hauptmenü bekommen den Originalschalter `nomovies`.
+- 13.18: Sieg im Training führt wie das Original in die Trainingsauswahl (`0x5bb1a4` = 1), Sieg in der Kampagne in die Nachbesprechung mit Fortschreiben des Zugs und dann zum nächsten Level. Beleg im Lauf: C1M1A, Trainingsauswahl, C1M1B; für die Kampagne C1M2, wenn das Skript den Sieg trägt, sonst Test und Abbruchlauf. Befund: Die Engine setzte `0x5bb1a4` nie; daher die Nachbesprechung mit 12/12 nach dem Training.
+- 13.19: `--sweep [N]`: alle 25 Einsätze in einem Prozess, je N Ticks ab dem ersten Tick des Einsatzes (Vorgabe 300), Ende per Neustart auf den nächsten Level, Logzeilen "Durchlauf: Start i/25 NAME" und je Einsatz das Ergebnis mit Zählung von Schaden und Toten; kein Absturzschutz im Prozess.
+- 13.20: Ohne Landung des Skripts setzt die Integration das Strike-Team nach `mission/start_positions` sofort ab.
+
+### Weitere Festlegungen
+
+- Kein Paket ändert `mission/controller.*`, `mission/script_registry.*`, `mission/script.h` und `app/mission_systems.*`; Wünsche der Skript-Pakete an die Steuerung gehen über eigene `ScriptSignal`-Marken mit Präfix des Levels, die die Integration in `bridge_signals` umsetzt.
+- Debug-Befehle je Paket mit festen Namen: `movie` (`w7-film`), `start` (`w7-einsatzstart`), `sweep`, `result` (`w7-ablauf`), `campaign` und Erweiterung von `frontend` (`w7-kampagne`), `unitdraw` erweitert (`w7-strukturen`), `hud`, `sounds` erweitert und neu `camera` (`w7-hud-ton`); die Skripte melden ihren Zustand über `MissionScript::debug_state` im vorhandenen `objectives`.
+- Bauen: Jedes Paket baut nur `restta_tests` und seine Werkzeuge (`restta_unitshot`, `restta_hudshot`); `restta` braucht die Dateien aller Pakete und läuft erst bei der Integration.
+
+### Prüfung (Build-Rechner, 3.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, die 15 Engine-Ziele: 0 Warnungen, 0 Fehler. `restta_tests` ohne `RESTTA_DATA` 1082 ok, 0 Fehler, 135 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 1217 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 7, Ereignisse vor dem ersten Tick, Streaming-Textur; nachgeführt: Wurzel mit Modus 4, Front End mit Filmbildschirm, Registrierung der Skripte). `tools/check_xp.py` für alle 15 Exes: XP ok.
+- Meilenstein 6 unverändert (Kopie von `tools/restta-scripts/c1m1a-sieg.txt` mit Bildnamen `welle7-vorbereitung-*.png`, `--mission C1M1A --seed 1`, `--data D:/Games/stta/restta`, `--settings <Temp>`): Exit 0, "Klappziele Typ 44/42 bei Nähe gesperrt: 6", "Worker bug killed ID=15" bei 163,1 s, "C1M1A: Mission completed" bei 186,2 s wie nach Welle 6; die Ereignisse aus Create, die jetzt auch die übrigen Leser sehen, ändern den Ablauf nicht.
+- Meilenstein 5 (Kopie von `tools/restta-scripts/c1m1a.txt`, Bilder `welle7-vorbereitung-m5-*.png`): Exit 0; die drei Filme laufen jetzt über den Filmbildschirm des Front Ends und werden dort übersprungen (drei Zeilen "Video übersprungen" in 0,15 s), danach Hauptmenü, Training bis C1M1A; Zählungen wie nach Welle 6 (Start 3 Kacheln, 8192 Dreiecke, 9 Kartenobjekte; nach `KpPlus` 10240 Dreiecke, 13 Kartenobjekte).
+- Meilenstein 4: `--frames 400 --click 389,445,150`: "Tonsystem: 44100 Hz, 2 Kanäle, gestartet", "Musik 6 gestartet", "Effekt 55 abgespielt", "Musik 6: 219351 Frames geliefert", Exit 0.
+- Spielordner nach allen Läufen ohne neue Dateien (Liste vorher und nachher gleich).
+- Trockenbau aller zehn `RESTTA_ONLY`-Ausdrücke aus `work/welle7.json` (je eigener Ordner `build/probe-<paket>`, danach gelöscht) mit vorübergehenden Linkproben für die neuen Testdateien (Film: AVI, Indeo 5, Streaming-Textur, Mischer, Filmbildschirm; Startplätze und Skripte: Missionsdateien, Wegnetz, Karte; Ablauf: `MissionRuntime`, `MissionResult`; Kampagne: Spielstand, `next_level`; Kamera: `World`), Proben danach gelöscht: 10 von 10 ohne Warnung, `restta_tests` ohne und mit Daten grün, XP ok. Zwei Ausdrücke dabei korrigiert: `w7-einsatzstart` braucht `world/camera.cpp` (die Tests von `mission/units` legen `GameCamera` an), darum setzt `w7-hud-ton` die Skriptfahrten in der neuen Datei `world/camera_script.cpp` um; `w7-strukturen` braucht `render/gl_terrain.cpp` für `restta_unitshot`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Pakets (auch künftige Dateien unter `ui/frontend/` und `ui/ingame/`), jeder trifft die eigenen.
+- Nicht gelaufen: XP-Testrechner, Linux, macOS (ausgesetzt,30.11. und 2.12.).
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -927,3 +991,4 @@ Unabhängig baubar: jedes Paket hängt nur an den eingefrorenen Headern und an W
 - 3.12.: Debug-Schnittstelle (Abschnitt oben, Wunsch): `--script DATEI` und `--debug-dir ORDNER` mit einem Parser, Befehle `ui`, `texts`, `click`, `drag`, `key`, `shot`, `state`, `stats`, `wait`, `waitfor`, `echo`, `quit`, `help`, erweiterbar über `core/debug_commands.h`; Client `tools/restta_dbg.py`, Beispielskript `tools/restta-scripts/c1m1a.txt` bis zur Karte C1M1A ohne Koordinaten. `restta_tests` 990 ok mit `RESTTA_DATA` (882 ok, 108 übersprungen ohne), XP ok.
 - 3.12.: Vorbereitung Welle 6 (Abschnitt oben): Zielkette von C1M1A gelesen, vier Header eingefroren (`game/units/unit.h`, `game/events.h`, `mission/commands.h`, `mission/script.h`), Ergänzungen an Einsatz, Leveltabelle (Sichtweite und Levelfarbe aus der Exe), Kamera, Debug-Schnittstelle (Klickziele) und Front End, Modulkarte erweitert, Entscheidungen 13.11 bis 13.14 vom Orchestrator gesetzt, Befunde aus Welle 5 in architektur.md 16, Aufträge `work/welle6.json` (elf Pakete, Ziel Meilenstein 6). Nächster Schritt: Welle 6.
 - 3.12.: Welle 6 integriert: alle elf Pakete fertig, zehn davon in `app/mission_systems` zusammengesteckt (Abschnitt Welle 6). Meilenstein 6 erreicht: `tools/restta-scripts/c1m1a-sieg.txt` spielt C1M1A mit `--mission C1M1A --seed 1` nur über `click`, `drag` und `key` bis "C1M1A: Mission completed" und SUCCESS, Endbildschirm Nachbesprechung; Bewegung über das Wegnetz, Smart Rifle auf Klappziele und Arbeiter-Bug, Bug-KI wandert in C1M3 (Angriff der Bugs nur in Tests belegt). Meilenstein 4 und 5 im selben Stand erneut belegt. Neun Brüche behoben (Systeme nicht zusammengesteckt, Belegung ohne Empfänger, Skriptmarken ohne Empfänger, Marken aus Create verworfen, Stand der Steuerung nicht in der Szene, Ladegruppe 8 doppelt, Tooltip im Einsatz, zwei Logzeilen). Voller Build ohne Warnung, `restta_tests` 1214 ok mit `RESTTA_DATA` (1079 ok, 135 übersprungen ohne), `check_xp.py` XP ok für 15 Exes. Entscheidung 13.16 vom Orchestrator gesetzt. Nächster Schritt: Architektur-Schritt und Welle 7 (Vorschlag oben, Meilenstein 7).
+- 3.12.: Vorbereitung Welle 7 (Abschnitt oben): Header für Filmspieler, Filmbildschirm, Ergebnis des Einsatzes, Startplätze und Skriptfabriken eingefroren, Streaming-Texturen im Texturregister, Ereignisse der Ladeschritte bleiben erhalten, Filme laufen über das Front End (Platzhalter überspringt), Skriptklassen 6 bis 14 eingetragen, Entscheidungen 13.17 bis 13.20 vom Orchestrator gesetzt, Befunde aus Welle 6 in architektur.md 16, Aufträge `work/welle7.json` (zehn Pakete, Ziel Meilenstein 7; Skripte der Kapitel 2 und 3 und ENDGAME kommen später, einen Missionsfilm gibt es nicht). Nächster Schritt: Welle 7.

@@ -74,6 +74,7 @@
 #include "app/mission_host.h"
 #include "app/mission_scene.h"
 #include "app/mission_systems.h"
+#include "app/movie_output.h"
 #include "app/startup.h"
 #include "audio/sound_system.h"
 #include "config/settings.h"
@@ -242,6 +243,9 @@ private:
     std::unique_ptr<game::Flow> flow_;  // nach Kern, Zeitgebern und Uhr: die Wurzel hängt daran
     EngineFrontEndHost front_end_;
     EngineMissionHost mission_host_{front_end_};  // MissionHost für Klasse 4 (Integration Welle 5)
+    // Filmausgabe des Bildschirms 0x32 (Vorbereitung Welle 7, app/movie_output.h, Umsetzung w7-film); nach Texturen
+    // und Ton angelegt, vor ihnen abgebaut.
+    std::unique_ptr<EngineMovieOutput> movies_;
     std::vector<ClassRegistrar> registrars_;
     InputReceiver input_receiver_;
     Startup startup_;

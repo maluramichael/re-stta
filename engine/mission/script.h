@@ -82,6 +82,11 @@ struct MissionStatus {
     MissionOutcome outcome = MissionOutcome::Running;
     std::string outcome_reason;         // "Mission completed", "Mission failed - ..." (Logzeile)
     double seconds = 0.0;               // Spielzeit seit Beginn des Skripts
+    // Ergänzung der Vorbereitung von Welle 7 (additiv, Wunsch w6-hud): laufender Sprechkopf für das HUD (Gesicht über
+    // DialogueDef::head, Beschriftung über text_line). dialogue_number -1 ohne; gesetzt von
+    // MissionController::play_dialogue, gelöscht beim Ende des Dialogs (zusammen mit dialogue).
+    int dialogue_number = -1;
+    DialogueDef dialogue_def;
 };
 
 class ScriptHost {
