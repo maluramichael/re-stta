@@ -43,6 +43,9 @@ bool file_exists(const std::string& path);  // Datei oder Ordner vorhanden
 bool list_dir(const std::string& dir, std::vector<DirEntry>& out);
 bool make_dir(const std::string& path);  // true auch, wenn er schon da ist
 bool remove_file(const std::string& path);
+// Datei umbenennen; ein vorhandenes Ziel wird ersetzt (Win32 MoveFileExA mit MOVEFILE_REPLACE_EXISTING, sonst
+// rename). Seit der Debug-Schnittstelle (3.12.): Antworten des Live-Kanals erscheinen am Stück (app/debug_console.h).
+bool rename_file(const std::string& from, const std::string& to);
 bool remove_dir(const std::string& path);  // nur leere Ordner
 // Ordner der laufenden Exe bzw. das Arbeitsverzeichnis, jeweils mit abschließendem '/' (Windows: '\').
 std::string exe_dir();

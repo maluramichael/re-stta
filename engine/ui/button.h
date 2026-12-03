@@ -34,6 +34,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 
 #include "ui/widget.h"
 
@@ -80,6 +81,10 @@ public:
     void set_click_delay(int ticks);
     int click_delay() const { return delay_; }
     bool click_pending() const { return pending_; }
+
+    // Steuername der PB-Zeile (B2D, z.B. "Training"), leer bei Knöpfen ohne B2D. Nur zur Anzeige (Debug-Schnittstelle,
+    // Befehle ui und click, seit 3.12.); das Original hält nur die Kennung (+0x10).
+    std::string control_name;
 
     Argb tint = 0xffffffff;              // Farbe des Zeichenaufrufs (0x833, Argument 5)
     Argb hover_fallback = 0xffffffff;    // +0x20, beim Anlegen -1 (0x405dc3)

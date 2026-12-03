@@ -41,6 +41,13 @@
 //                     Tick dazwischen als gehalten (InputFrame::down), den Druck einmal (pressed).
 //   --shot BILD[,BILD...]  Rückpuffer nach dem Zeichnen von Bild BILD (vor dem swap) als restta_shot_<BILD>.png
 //                     neben die Exe (app/screenshot.h)
+//
+// Debug-Schnittstelle (seit 3.12., app/debug_console.h, docs/engine.md Abschnitt Debug-Schnittstelle). Ohne beide
+// Schalter gibt es sie nicht (keine Kosten, kein anderes Verhalten).
+//   --script DATEI    Befehle Zeile für Zeile (# Kommentar), abgearbeitet nach und nach je gezeichnetem Bild; ein
+//                     Fehler oder eine Zeitüberschreitung beendet die Engine mit Exit-Code ungleich 0
+//   --debug-dir ORDNER  Live-Kanal: je Bild ORDNER/cmd.txt lesen und löschen, Antwort nach ORDNER/out.txt (beides
+//                     über eine .tmp-Datei und Umbenennen); Client tools/restta_dbg.py
 #pragma once
 
 #include "platform/platform.h"
@@ -96,6 +103,11 @@ struct CommandLine {
     std::vector<ScriptedClick> clicks;   // --click, in Reihenfolge der Angabe
     std::vector<ScriptedKey> keys;       // --key
     std::vector<int> shots;              // --shot, aufsteigend ohne doppelte
+    std::string script_path;             // --script DATEI, leer = ohne
+    std::string debug_dir;               // --debug-dir ORDNER, leer = ohne
+
+    // Debug-Schnittstelle an (--script oder --debug-dir).
+    bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }
 
     // Was nicht passte: unbekannte Argumente und fehlerhafte Werte als fertiger Text für das Log.
     std::vector<std::string> warnings;
@@ -121,6 +133,9 @@ std::optional<platform::Key> key_from_name(std::string_view name);
 // Briefkasten der Anzeige (render::Display::viewport): das erste Fensterpixel, das die Eingabe (input::window_to_game)
 // wieder auf den logischen Pixel abbildet; bei Fenstern ab der logischen Größe genau dieser Pixel.
 std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t frame, const render::Display& display);
+// Fensterpunkt zum logischen Pixel (x, y) wie bei --click: das erste Fensterpixel im Briefkasten der Anzeige, das die
+// Eingabe (input::window_to_game) wieder auf (x, y) abbildet. Seit der Debug-Schnittstelle öffentlich (click, drag).
+void logical_to_window(const render::Display& display, int x, int y, int& window_x, int& window_y);
 // Bild frame soll als Bildschirmfoto gespeichert werden (--shot).
 bool wants_shot(const CommandLine& cl, uint64_t frame);
 // Letztes Bild, für das ein Testschalter etwas vorhat (0 ohne): Klicks bis Bild + 1, Tasten bis Bild + BILDER, Fotos.

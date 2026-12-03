@@ -90,6 +90,9 @@ public:
     void forget_textures();
     // Alle Bildschirme ohne Meldung zerstören (Herunterfahren).
     void clear();
+    // Ergänzung (Debug-Schnittstelle, 3.12.): Rückruf im Destruktor, bevor die Bildschirme zerstört werden. Die Engine
+    // vergisst damit ihren Zeiger auf die Verwaltung des Front-End-Tasks, der sie beim Wechsel in den Einsatz abbaut.
+    void set_on_destroy(std::function<void()> fn) { on_destroy_ = std::move(fn); }
 
 private:
     struct Entry {
@@ -121,6 +124,7 @@ private:
     uint32_t ticks_ = 0;
     uint64_t close_order_ = 0;
     std::function<void(float)> volume_sink_;
+    std::function<void()> on_destroy_;
     RectF fade_rect_ = RectF::xywh(0, 0, 640, 480);
     std::map<std::string, std::unique_ptr<assets::B2dDocument>> documents_;  // Schlüssel: Pfad klein, vereinheitlicht
     std::map<std::string, TextureId> texture_ids_;

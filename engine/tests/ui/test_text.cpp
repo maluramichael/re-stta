@@ -309,3 +309,34 @@ TEST("ui: Text FontSet ohne Schriftdatei scheitert") {
     CHECK(!f.load(fs, "fre", TextureLookup{}).ok());
     CHECK(!f.loaded());
 }
+
+TEST("ui: Text Beobachter meldet jeden Aufruf und jede gezeichnete Zeile (Debug-Schnittstelle)") {
+    Fixture t;
+    struct Seen {
+        std::string text;
+        float x, y, w;
+        bool block;
+    };
+    std::vector<Seen> seen;
+    t.fonts.set_observer([&](const DrawnText& d) { seen.push_back({std::string(d.text), d.x, d.y, d.width, d.block}); });
+    TextStyle s = style(TextAlign::Center);
+    s.shadow = true;  // Schatten wird nicht gemeldet
+    t.fonts.draw(t.canvas, "AB", 100, 10, s);
+    // Zwei Zeilen im Block, die dritte liegt unter der Fläche und fehlt; Farbcode nicht im Text.
+    t.fonts.draw_block(t.canvas, "^1 AA A\nB\nAA", RectF::xywh(0, 20, 100, 17), style());
+    REQUIRE(seen.size() == 3);
+    CHECK_EQ(seen[0].text, std::string("AB"));
+    CHECK_EQ(seen[0].x, 100.0f - 11.0f * 0.5f);  // linke Kante nach der Ausrichtung
+    CHECK_EQ(seen[0].w, 11.0f);
+    CHECK(!seen[0].block);
+    CHECK_EQ(seen[1].text, std::string("AA A"));
+    CHECK_EQ(seen[1].y, 20.0f);
+    CHECK_EQ(seen[1].w, 12.0f + 3.0f + 6.0f);
+    CHECK(seen[1].block);
+    CHECK_EQ(seen[2].text, std::string("B"));
+    CHECK_EQ(seen[2].y, 28.0f);
+    // Leerer Beobachter: nichts gemeldet.
+    t.fonts.set_observer({});
+    t.fonts.draw(t.canvas, "A", 0, 0, style());
+    CHECK_EQ(seen.size(), size_t{3});
+}

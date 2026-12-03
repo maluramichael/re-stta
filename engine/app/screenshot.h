@@ -30,4 +30,10 @@ std::string shot_file_name(uint64_t frame);
 // der Datei, leer bei Fehler (falsche Größe, Ordner nicht beschreibbar).
 std::string write_shot(const std::string& dir, uint64_t frame, int w, int h, std::span<const uint8_t> rgb);
 
+// Seit der Debug-Schnittstelle (3.12.): bytes an einen nativen Pfad schreiben, fehlende Ordner davor werden angelegt
+// (alle Ebenen). Geschrieben wird erst nach path.tmp und dann umbenannt, damit Leser nie eine halbe Datei sehen.
+bool write_native_file(const std::string& native_path, std::span<const uint8_t> bytes);
+// PNG (RGB, w x h) an einen nativen Pfad (Befehl shot); false bei falscher Größe oder Schreibfehler.
+bool write_png_file(const std::string& native_path, int w, int h, std::span<const uint8_t> rgb);
+
 }  // namespace restta::app

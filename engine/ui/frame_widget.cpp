@@ -96,6 +96,7 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
     }
     auto widget = std::make_unique<FrameWidget>(RectF::xywh(spec.x, spec.y, w, h), make_boxes(doc, *frame, textures),
                                                 fw, fh);
+    widget->frame_name = std::string(spec.frame);
     FrameWidget& fwidget = parent.add(std::move(widget));
     refs.root = &fwidget;
     refs.width = fw;
@@ -114,6 +115,7 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
             RectF::xywh(static_cast<float>(pb.x), static_cast<float>(pb.y), static_cast<float>(pb.w),
                         static_cast<float>(pb.h)),
             id, ButtonMode::ClickOnRelease);
+        button->control_name = pb.control;
         // Zustandsbilder: 0x404e50 sucht den zweiten Namen in den Rahmen der Datei (list_4_find_by_name_539ed0) und
         // legt die Boxen 0x64, 0x65, 0x66 nach +0x60, +0x64, +0x68; 0x405230 schickt sie mit 0x844 als Zustand 4, 2,
         // 1, also Normal, Pressed, Hover (ui/button.h). Ohne Rahmen (auch " ") bleiben alle drei 0.

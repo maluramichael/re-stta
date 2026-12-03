@@ -242,6 +242,17 @@ const Task* TaskKernel::get(TaskId id) const {
 
 size_t TaskKernel::live_count() const { return impl_->live; }
 
+void TaskKernel::for_each_task(const std::function<void(const Task& task, int depth)>& fn) const {
+    if (!fn) return;
+    const std::function<void(TaskId, int)> visit = [&](TaskId id, int depth) {
+        const Impl::Slot* s = impl_->slot(id);
+        if (!s) return;
+        fn(*s->task, depth);
+        for (const TaskId c : s->children) visit(c, depth + 1);
+    };
+    for (const TaskId r : impl_->roots) visit(r, 0);
+}
+
 // --- private Teile ---
 
 int64_t TaskKernel::deliver(TaskId to, Msg msg, const MsgArgs& args) {

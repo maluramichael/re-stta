@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using restta::app::CommandLine;
@@ -216,6 +217,40 @@ TEST("app: --click trifft über die Eingabe denselben logischen Pixel, auch mit 
                     CHECK(p.y >= y - 2 && p.y <= y + 2);
                 }
             }
+        }
+    }
+}
+
+TEST("app: Debug-Schnittstelle --script und --debug-dir") {
+    CommandLine none = parse({"--frames", "10"});
+    CHECK(!none.debug_interface());
+    CommandLine a = parse({"--script", "C:/x/c1m1a.txt", "--background"});
+    CHECK(a.debug_interface());
+    CHECK_EQ(a.script_path, std::string("C:/x/c1m1a.txt"));
+    CHECK(a.debug_dir.empty());
+    CHECK(a.background);
+    CommandLine b = parse({"--debug-dir", "D:/tmp/dbg"});
+    CHECK(b.debug_interface());
+    CHECK_EQ(b.debug_dir, std::string("D:/tmp/dbg"));
+    CHECK(b.warnings.empty());
+    CommandLine c = parse({"--script"});
+    CHECK(!c.debug_interface());
+    CHECK_EQ(c.warnings.size(), size_t{1});
+}
+
+TEST("app: logical_to_window gleich dem Punkt von --click") {
+    for (const auto& s : {std::pair{640, 480}, std::pair{1280, 720}, std::pair{333, 250}}) {
+        restta::render::Display d;
+        d.set_window_size(s.first, s.second);
+        for (const int x : {0, 112, 639}) {
+            CommandLine cl;
+            cl.clicks.push_back({x, 318, 1});
+            const std::vector<Event> e = restta::app::scripted_events(cl, 1, d);
+            REQUIRE(e.size() == 2);
+            int wx = -1, wy = -1;
+            restta::app::logical_to_window(d, x, 318, wx, wy);
+            CHECK_EQ(wx, e[0].x);
+            CHECK_EQ(wy, e[0].y);
         }
     }
 }

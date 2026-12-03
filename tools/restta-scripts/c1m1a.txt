@@ -1,0 +1,57 @@
+# Hauptmenü über Training bis zur Karte C1M1A (Klickfolge aus Welle 4 und 5, docs/engine.md), nur über Steuernamen.
+# Aufruf im Spielordner:
+#   restta.exe --background --settings <Temp>/restta.ini --script <Repo>/tools/restta-scripts/c1m1a.txt
+# Bilder unter ~/.claude/screenshots/re-stta/3251/ ("~/" = Benutzerordner). Exit-Code 0, wenn alles durchläuft.
+
+# Hauptmenü 0x23: warten, bis der Knopf Training anklickbar ist, dann die Einblende der Bildschirmverwaltung abwarten
+# (Bilder sonst halb dunkel; geklickt werden darf schon während der Blende).
+waitfor ui Training 900
+waitfor state "bildschirmblende: aus" 300
+texts
+ui
+state
+shot ~/.claude/screenshots/re-stta/3251/debug-hauptmenue.png
+click Training
+
+# Trainingsauswahl 0x31: erstes Training (TR_1 = C1M1A).
+waitfor ui TR_1
+waitfor state "bildschirmblende: aus" 300
+waitfor text "Training" 300
+texts
+ui
+shot ~/.claude/screenshots/re-stta/3251/debug-trainingsauswahl.png
+click TR_1
+
+# Übersicht 0x27: weiter zur Einsatzbesprechung (c5).
+waitfor ui c5
+waitfor state "bildschirmblende: aus" 300
+shot ~/.claude/screenshots/re-stta/3251/debug-uebersicht.png
+click c5
+
+# Kampagnenseite 0x28: LaunchTeam startet den Einsatz.
+waitfor ui LaunchTeam
+waitfor state "bildschirmblende: aus" 300
+state
+shot ~/.claude/screenshots/re-stta/3251/debug-einsatzbesprechung.png
+click LaunchTeam
+
+# Einsatz C1M1A: Ladebildschirm, dann die Karte.
+waitfor state "einsatz: C1M1A läuft" 1800
+waitfor log "Ladebildschirm aus" 600
+waitfor state "wurzelblende: aus" 300
+wait 15
+state
+stats
+texts
+shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-start.png
+
+# Kamera mit gedrückter rechter Taste drehen (Ziehen), danach Zoomstufe über den Ziffernblock.
+drag 320,240 440,240 right 10
+wait 5
+state
+shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-gedreht.png
+key KpPlus
+wait 10
+stats
+shot ~/.claude/screenshots/re-stta/3251/debug-c1m1a-kpplus.png
+quit 0

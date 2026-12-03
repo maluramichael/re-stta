@@ -47,6 +47,9 @@ bool make_dir(const std::string& path) {
 }
 
 bool remove_file(const std::string& path) { return DeleteFileA(path.c_str()) != 0; }
+bool rename_file(const std::string& from, const std::string& to) {
+    return MoveFileExA(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
 bool remove_dir(const std::string& path) { return RemoveDirectoryA(path.c_str()) != 0; }
 
 std::string exe_dir() {

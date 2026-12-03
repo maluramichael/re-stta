@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <climits>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 
 #ifdef __APPLE__
@@ -63,6 +64,7 @@ bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
 
 bool make_dir(const std::string& path) { return mkdir(path.c_str(), 0755) == 0 || errno == EEXIST; }
 bool remove_file(const std::string& path) { return unlink(path.c_str()) == 0; }
+bool rename_file(const std::string& from, const std::string& to) { return std::rename(from.c_str(), to.c_str()) == 0; }
 bool remove_dir(const std::string& path) { return rmdir(path.c_str()) == 0; }
 
 std::string exe_dir() {

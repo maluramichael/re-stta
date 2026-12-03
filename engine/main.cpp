@@ -4,7 +4,7 @@
 //
 // Aufruf: restta [Originalschalter] [--frames N] [--ticks N] [--data ORDNER] [--fullscreen] [--background] [--tone]
 //                [--nosound] [--novsync] [--debug] [--settings DATEI] [--click X,Y,BILD] [--key NAME,BILD]
-//                [--shot BILD[,BILD...]]
+//                [--shot BILD[,BILD...]] [--script DATEI] [--debug-dir ORDNER]
 // Alle Schalter: engine/app/command_line.h.
 //
 // Takt (Entscheidung Michael 30.11., docs/engine/architektur.md 4): Die Logik tickt fest mit 30 Hz, gezeichnet wird

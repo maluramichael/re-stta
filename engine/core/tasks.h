@@ -126,6 +126,10 @@ public:
     Task* get(TaskId id);
     const Task* get(TaskId id) const;
     size_t live_count() const;
+    // Ergänzt (Debug-Schnittstelle, 3.12.): alle lebenden Tasks in Baumreihenfolge (Wurzelebene in Reihenfolge des
+    // Anlegens, je Task erst er selbst, dann seine Kinder), depth 0 für die Wurzelebene. Nur lesen; fn darf den Kern
+    // nicht verändern.
+    void for_each_task(const std::function<void(const Task& task, int depth)>& fn) const;
 
 private:
     struct Impl;
