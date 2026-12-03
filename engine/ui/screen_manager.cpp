@@ -44,6 +44,7 @@ ScreenManager::ScreenManager(const files::FileSystem& fs, TextureLookup textures
 }
 
 ScreenManager::~ScreenManager() {
+    if (on_destroy_) on_destroy_();
     kill_all();
     graveyard_.clear();
 }

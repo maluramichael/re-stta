@@ -15,6 +15,7 @@
 #include "ui/frontend/front_end.h"
 #include "ui/screen_manager.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -132,6 +133,9 @@ Engine::Engine(const CommandLine& command_line)
         if (wants_shot(command_line_, t.frame)) take_shot(t.frame);
     };
     layers.scripted = [this](const DrawTime& t) {
+        // Debug-Schnittstelle (nur mit --script oder --debug-dir): nach end_frame und vor dem swap, damit shot das
+        // fertige Bild liest und texts die Texte genau dieses Bildes sieht.
+        if (debug_) debug_->after_frame(t.frame);
         // Testschalter --click und --key: Ereignisse nach diesem Bild, die Eingabe sieht sie im nächsten Tick.
         if (command_line_.clicks.empty() && command_line_.keys.empty()) return;
         for (const platform::Event& e : scripted_events(command_line_, t.frame, renderer_.display())) {
@@ -148,6 +152,8 @@ Engine::Engine(const CommandLine& command_line)
         const int last = last_scripted_frame(command_line_);
         if (command_line_.frames > 0 && last > command_line_.frames)
             log::warn("Testschalter planen bis Bild %d, --frames endet nach Bild %d", last, command_line_.frames);
+        // Debug-Schnittstelle: Skript lesen, Live-Ordner vorbereiten. Ohne lesbares Skript kein Start (Exit-Code 1).
+        if (debug_ && !debug_->open()) return false;
         return true;
     });
     startup_.set(StartStep::EngineInit, [this] {
@@ -177,6 +183,7 @@ Engine::Engine(const CommandLine& command_line)
     startup_.set(StopStep::Display, [this] { close_graphics(); });
 
     link_services();
+    if (command_line_.debug_interface()) open_debug();
 }
 
 void Engine::link_services() {
@@ -197,6 +204,15 @@ void Engine::link_services() {
         const render::Display& d = renderer_.display();
         m->set_fade_rect(ui::RectF::xywh(0, 0, static_cast<float>(d.logical_width()),
                                          static_cast<float>(d.logical_height())));
+        if (debug_) {
+            // Debug-Schnittstelle (ui, click): die Verwaltung gehört dem Front-End-Task, der sie beim Wechsel in den
+            // Einsatz abbaut; dann vergessen.
+            ui::ScreenManager* raw = m.get();
+            screens_ = raw;
+            m->set_on_destroy([this, raw] {
+                if (screens_ == raw) screens_ = nullptr;
+            });
+        }
         return m;
     };
     fe.play_effect = [this](int id) {
@@ -327,7 +343,11 @@ LoopConfig Engine::loop_config() const {
     return c;
 }
 
-int Engine::run() { return loop_.run(loop_config()); }
+int Engine::run() {
+    const int code = loop_.run(loop_config());
+    // Debug-Schnittstelle: quit CODE, Fehler im Skript (3) oder Skript nicht fertig (4) bestimmen den Exit-Code.
+    return debug_ ? debug_->finish(code) : code;
+}
 
 void Engine::stop() { startup_.stop(); }
 
@@ -595,18 +615,27 @@ void Engine::take_shot(uint64_t frame) {
     log::info("Bildschirmfoto Bild %llu: %s (%dx%d, %.2f s)", static_cast<unsigned long long>(frame), path.c_str(),
               w, h, platform::now_seconds() - t0);
     // Im Einsatz: Zählungen des Bildes (architektur.md 14 Verbindungen 4).
-    if (const EngineMissionScene* s = active_scene_; s && s->started()) {
-        const MissionSceneStats& st = s->stats();
-        const render::FrameStats& rs = renderer_.stats();
-        log::info("Einsatz %s, Bild %llu (Tick %llu): Terrain %u sichtbare Kacheln, %u gezeichnet, %u Aufrufe, %u "
+    const std::string line = mission_stats_line(frame);
+    if (!line.empty()) log::info("%s", line.c_str());
+}
+
+std::string Engine::mission_stats_line(uint64_t frame) const {
+    const EngineMissionScene* s = active_scene_;
+    if (!s || !s->started()) return {};
+    const MissionSceneStats& st = s->stats();
+    const render::FrameStats& rs = renderer_.stats();
+    char buf[1024];
+    std::snprintf(buf, sizeof buf,
+                  "Einsatz %s, Bild %llu (Tick %llu): Terrain %u sichtbare Kacheln, %u gezeichnet, %u Aufrufe, %u "
                   "Dreiecke; Kartenobjekte %u gezeichnet, %u verworfen, %u Polygone, Himmel %s; Renderer im Bild %u "
                   "Polygone, %u ganz weggeschnitten; Kamera Ziel (%.1f, %.1f, %.1f) Abstand %.1f",
                   s->map_name().c_str(), static_cast<unsigned long long>(frame),
                   static_cast<unsigned long long>(st.frame_tick), st.visible_tiles, st.terrain.tiles, st.terrain.draws,
                   st.terrain.triangles, st.world.instances_drawn, st.world.instances_culled, st.world.polygons,
-                  st.world.sky ? "ja" : "nein", rs.polygons, rs.culled, st.pose.target.x, st.pose.target.y,
-                  st.pose.target.z, st.pose.distance);
-    }
+                  st.world.sky ? "ja" : "nein", rs.polygons, rs.culled, static_cast<double>(st.pose.target.x),
+                  static_cast<double>(st.pose.target.y), static_cast<double>(st.pose.target.z),
+                  static_cast<double>(st.pose.distance));
+    return buf;
 }
 
 render::TextureResolver Engine::texture_resolver() {

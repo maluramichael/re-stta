@@ -48,9 +48,16 @@
 // eines Ansichtsknotens), Ladebildschirm des Übergangs (ui::LoadingScreen, danach Flush), Blende der Wurzel
 // (fadeblank.ppm, nur wenn game::fade_draws), Mauszeiger samt Tooltip, Renderer::end_frame, Bildschirmfoto (--shot),
 // Ereignisse der Testschalter (--click, --key). Dieselben Ebenen zeichnet MainLoop::loading_frame beim Laden.
+//
+// Debug-Schnittstelle (3.12., app/debug_console.h): nur mit --script oder --debug-dir. Dann hängt die Engine einen
+// Beobachter an die Schrift (Befehl texts), merkt sich die Bildschirmverwaltung des Front Ends (ui, click), setzt die
+// Logsenke (waitfor log) und ruft je Bild in der Ebene der Testschalter DebugConsole::after_frame (nach end_frame, vor
+// dem swap: shot liest das fertige Bild). Die Befehle der Engine stehen in app/debug_engine.cpp. Ohne die Schalter gibt
+// es nichts davon.
 #pragma once
 
 #include "app/command_line.h"
+#include "app/debug_console.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
 #include "app/loop.h"
@@ -73,6 +80,7 @@
 #include "render/gl_texture_backend.h"
 #include "render/renderer.h"
 #include "ui/cursor.h"
+#include "ui/screen_manager.h"
 #include "ui/text.h"
 
 #include <atomic>
@@ -151,6 +159,8 @@ public:
     ui::MouseCursor& cursor() { return cursor_; }
     audio::SoundSystem& sound() { return sound_; }
     bool sound_ready() const { return sound_live_.load(); }
+    // Debug-Schnittstelle; nullptr ohne --script und --debug-dir.
+    DebugConsole* debug_console() { return debug_.get(); }
 
 private:
     void link_services();
@@ -167,6 +177,14 @@ private:
     void draw_fade();
     void draw_cursor();
     void take_shot(uint64_t frame);
+    // Zählungen des Einsatzes für die Logzeile je --shot und den Befehl stats; leer ohne gestartete Szene.
+    std::string mission_stats_line(uint64_t frame) const;
+    // Debug-Schnittstelle (app/debug_engine.cpp).
+    void open_debug();
+    void register_debug_commands();
+    void debug_layers(std::vector<ui::DebugLayer>& out) const;
+    std::string debug_state_text() const;
+    std::string debug_stats_text() const;
     render::TextureResolver texture_resolver();
 
     // Reihenfolge der Mitglieder = Reihenfolge des Aufbaus (architektur.md 6), Abbau umgekehrt.
@@ -213,6 +231,10 @@ private:
     bool own_cursor_ = false;
     // sprites/effects/fadeblank.ppm, beim ersten Zeichnen bzw. bei GraphicsReload angemeldet
     render::TextureId fade_texture_ = render::kNoTexture;
+    // Debug-Schnittstelle: Bildschirmverwaltung des Front-End-Tasks (gehört dem Task; vergessen über
+    // ScreenManager::set_on_destroy) und die Konsole selbst (nur mit Schalter).
+    ui::ScreenManager* screens_ = nullptr;
+    std::unique_ptr<DebugConsole> debug_;
 };
 
 }  // namespace restta::app

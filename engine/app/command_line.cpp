@@ -153,6 +153,10 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (const auto s = next_value(args, i, cl)) parse_key(cl, a, *s);
         } else if (a == "--shot") {
             if (const auto s = next_value(args, i, cl)) parse_shots(cl, a, *s);
+        } else if (a == "--script") {
+            if (const auto s = next_value(args, i, cl)) cl.script_path = std::string(*s);
+        } else if (a == "--debug-dir") {
+            if (const auto s = next_value(args, i, cl)) cl.debug_dir = std::string(*s);
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
         }
@@ -203,18 +207,7 @@ std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t fra
     using platform::Event;
     using platform::EventType;
     std::vector<Event> out;
-    // Erstes Fensterpixel im Briefkasten, das input::window_to_game (ganzzahlig, abgeschnitten) auf den logischen
-    // Pixel v abbildet: ceil(v * Größe / logisch), ganzzahlig gerechnet. Die Mitte des logischen Pixels taugt nicht:
-    // bei Maßstäben wie 1,25 fällt ihr Fensterpixel auf den linken Nachbarn zurück.
-    const render::DisplayRect r = display.viewport();
-    const auto edge = [](int v, int size, int logical) {
-        if (logical < 1) return 0;
-        return static_cast<int>((static_cast<int64_t>(v) * size + logical - 1) / logical);
-    };
-    const auto window_point = [&](int x, int y, Event& e) {
-        e.x = r.x + edge(x, r.width, display.logical_width());
-        e.y = r.y + edge(y, r.height, display.logical_height());
-    };
+    const auto window_point = [&](int x, int y, Event& e) { logical_to_window(display, x, y, e.x, e.y); };
     // Erst das Loslassen aus dem vorigen Bild, dann die neuen Drücke.
     for (const ScriptedClick& c : cl.clicks) {
         if (static_cast<uint64_t>(c.frame) + 1 != frame) continue;
@@ -250,6 +243,19 @@ std::vector<platform::Event> scripted_events(const CommandLine& cl, uint64_t fra
         out.push_back(down);
     }
     return out;
+}
+
+void logical_to_window(const render::Display& display, int x, int y, int& window_x, int& window_y) {
+    // Erstes Fensterpixel im Briefkasten, das input::window_to_game (ganzzahlig, abgeschnitten) auf den logischen
+    // Pixel v abbildet: ceil(v * Größe / logisch), ganzzahlig gerechnet. Die Mitte des logischen Pixels taugt nicht:
+    // bei Maßstäben wie 1,25 fällt ihr Fensterpixel auf den linken Nachbarn zurück.
+    const render::DisplayRect r = display.viewport();
+    const auto edge = [](int v, int size, int logical) {
+        if (logical < 1) return 0;
+        return static_cast<int>((static_cast<int64_t>(v) * size + logical - 1) / logical);
+    };
+    window_x = r.x + edge(x, r.width, display.logical_width());
+    window_y = r.y + edge(y, r.height, display.logical_height());
 }
 
 bool wants_shot(const CommandLine& cl, uint64_t frame) {

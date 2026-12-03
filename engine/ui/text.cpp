@@ -170,6 +170,7 @@ struct FontSet::Impl {
     std::array<assets::Font, kFontCount> fonts{};
     std::array<std::array<TextureId, 256>, kFontCount> textures{};
     std::array<bool, kFontCount> set{};
+    TextObserver observer;  // Debug-Schnittstelle (set_observer)
 
     // Glyphen einer Zeile ab (x, y) zeichnen (0x538550); Rückgabe: Stift am Ende.
     float glyphs(Canvas& canvas, int f, std::string_view s, float x, float y, float scale, Argb colour) const {
@@ -230,6 +231,7 @@ Status FontSet::load(const files::FileSystem& fs, std::string_view language_ext,
         }
         next->set[static_cast<size_t>(i)] = true;
     }
+    next->observer = std::move(impl_->observer);  // der Beobachter überlebt das Neuladen
     impl_ = std::move(next);
     return Ok{};
 }
@@ -253,6 +255,8 @@ const assets::Font& FontSet::font(FontId id) const {
     // ABWEICHUNG: font_get_402d70 bricht bei Index >= 4 mit bt_fatal ab; hier eine leere Schrift.
     return i < 0 ? empty_font() : impl_->fonts[static_cast<size_t>(i)];
 }
+
+void FontSet::set_observer(TextObserver observer) { impl_->observer = std::move(observer); }
 
 TextureId FontSet::glyph_texture(FontId id, uint8_t c) const {
     const int i = font_index(id);
@@ -281,6 +285,19 @@ float FontSet::draw(Canvas& canvas, std::string_view text, float x, float y, con
         impl_->glyphs(canvas, f, s, x0 + style.shadow_offset, y + style.shadow_offset, style.scale, style.shadow_colour);
     }
     impl_->glyphs(canvas, f, s, x0, y, style.scale, style.colour);
+    if (impl_->observer && !s.empty()) {
+        DrawnText d;
+        d.text = s;
+        d.x = x0;
+        d.y = y;
+        d.width = w;
+        d.height = static_cast<float>(font(style.font).max_h) * style.scale;
+        d.font = style.font;
+        d.align = style.align;
+        d.colour = style.colour;
+        d.scale = style.scale;
+        impl_->observer(d);
+    }
     return w;
 }
 
@@ -323,9 +340,29 @@ float FontSet::draw_block(Canvas& canvas, std::string_view text, const RectF& bo
                 sx += static_cast<float>(w.width) * scale + gap;
             }
         }
+        const float line_x = x;
         for (const LaidWord& w : line.words) {
             impl_->glyphs(canvas, f, w.text, x, y, scale, w.colour);
             x += static_cast<float>(w.width) * scale + gap;
+        }
+        if (impl_->observer && n > 0) {
+            std::string joined;
+            for (const LaidWord& w : line.words) {
+                if (!joined.empty()) joined += ' ';
+                joined.append(w.text);
+            }
+            DrawnText d;
+            d.text = joined;
+            d.x = line_x;
+            d.y = y;
+            d.width = x - gap - line_x;
+            d.height = lh;
+            d.font = style.font;
+            d.align = style.align;
+            d.colour = style.colour;
+            d.scale = scale;
+            d.block = true;
+            impl_->observer(d);
         }
         acc += step;
     }

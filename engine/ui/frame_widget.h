@@ -24,6 +24,7 @@
 #include "ui/widget.h"
 
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -63,6 +64,9 @@ public:
     // D= Breite und Höhe des Rahmens (rect kann größer sein, siehe build_frame_widget).
     float frame_width() const { return frame_width_; }
     float frame_height() const { return frame_height_; }
+
+    // Rahmenname aus FrameSpec::frame (B2D), nur zur Anzeige (Debug-Schnittstelle, seit 3.12.).
+    std::string frame_name;
 
     // Farbe der Bilder (Argument e von 0x53b030; das Front End zeichnet weiß, vermutet).
     Argb colour = 0xffffffff;

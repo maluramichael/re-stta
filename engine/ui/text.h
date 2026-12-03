@@ -53,6 +53,21 @@ struct TextStyle {
 // Texturkennung zu einem Spielpfad (in der Engine gfx::TextureRegistry::get_id, im Test eine Attrappe).
 using TextureLookup = std::function<TextureId(std::string_view game_path)>;
 
+// Ergänzung (Debug-Schnittstelle, 3.12.): ein gezeichneter Text für einen Beobachter (FontSet::set_observer; Befehl
+// texts in app/debug_console.h). Gemeldet wird an der Zeichenschicht, nicht an den Widgets, damit jeder Text erfasst
+// ist, der über FontSet läuft (Front End, Ladebildschirm, Tooltip, später HUD). Der Schatten wird nicht gemeldet.
+struct DrawnText {
+    std::string_view text;  // cp1252; bei draw_block eine gezeichnete Zeile, Wörter mit einem Leerzeichen, ohne Farbcodes
+    float x = 0, y = 0;     // linke obere Ecke nach der Ausrichtung (logische Pixel des Canvas)
+    float width = 0, height = 0;  // gezeichnete Breite, Zeilenhöhe (beides mit scale)
+    FontId font = FontId::FrontEnd;
+    TextAlign align = TextAlign::Left;
+    Argb colour = 0xffffffff;
+    float scale = 1.0f;
+    bool block = false;  // aus draw_block
+};
+using TextObserver = std::function<void(const DrawnText&)>;
+
 class TextRenderer {
 public:
     virtual ~TextRenderer() = default;
@@ -92,6 +107,11 @@ public:
 
     const assets::Font& font(FontId id) const;
     TextureId glyph_texture(FontId id, uint8_t c) const;  // kNoTexture ohne Bild
+
+    // Ergänzung (Debug-Schnittstelle, 3.12.): Beobachter jedes gezeichneten Texts (draw je Aufruf, draw_block je
+    // gezeichneter Zeile). Leer (Vorgabe): keine Meldung, keine Kosten außer einer Prüfung je Aufruf. Bleibt über
+    // load hinweg gesetzt (die Wurzel lädt die Schriften beim Wechsel der Anzeige neu).
+    void set_observer(TextObserver observer);
 
     int width(FontId font, std::string_view text) const override;
     int line_height(FontId font) const override;
