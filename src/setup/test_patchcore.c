@@ -16,6 +16,7 @@ static struct patch_version patch_versions[] = { { L"Nvidia patch", nv_exe_sha, 
 static void say(const wchar_t *fmt, ...) { (void)fmt; }
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len) { (void)name; (void)len; return NULL; }
 #include "patchcore.h"
+#include "dgvconf.h"
 
 static int failures;
 
@@ -111,6 +112,42 @@ int main(void)
     check(gone(game, L"stta-re.log") && gone(game, L"stta-d3d.log"), "Protokolle entfernt");
     check(gone(game, BACKUP_DIR), "Sicherung entfernt");
     check(core_undo(game, NULL) == 2, "zweites Undo meldet: nicht installiert");
+
+    /* core_check_steps: Quelle eines Deltas fehlt, ist verändert, ist richtig, oder das Ziel ist schon erreicht */
+    {
+        static char src_sha[65], dst_sha[65];
+        static struct patch_step steps[] = { { L"FONTS\\new.b2d", L"fonts\\font.b2d", src_sha, L"x.dlt", dst_sha } };
+        struct patch_version v10 = { L"1.0 (CD)", "", "", steps, 1 };
+        sha256_hex((const unsigned char *)"font", 4, src_sha);
+        sha256_hex((const unsigned char *)"new font", 8, dst_sha);
+        check(!core_check_steps(game, &v10), "Schrift fehlt: abgelehnt");
+        put(game, L"fonts\\font.b2d", "other font");
+        check(!core_check_steps(game, &v10), "Schrift verändert: abgelehnt");
+        put(game, L"fonts\\font.b2d", "font");
+        check(core_check_steps(game, &v10), "Schrift original: ok");
+        put(game, L"fonts\\font.b2d", "other font");
+        put(game, L"FONTS\\new.b2d", "new font");
+        check(core_check_steps(game, &v10), "Ziel schon im Nvidia-Stand: ok");
+        join(p, game, L"fonts\\font.b2d"); DeleteFileW(p);
+        join(p, game, L"FONTS\\new.b2d"); DeleteFileW(p);
+        join(p, game, L"fonts"); RemoveDirectoryW(p);
+    }
+
+    /* dgv_set_fullscreen: nur die Zeile FullScreenMode, Kommentar und CRLF bleiben; ohne Datei nichts anlegen */
+    dgv_set_fullscreen(game, 0);
+    check(gone(game, DGV_CONF), "ohne dgVoodoo.conf keine Datei angelegt");
+    put(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode = true\r\nScalingMode = unspecified");
+    dgv_set_fullscreen(game, 0);
+    check(has(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode                       = false\r\n"
+                              "ScalingMode = unspecified"), "FullScreenMode auf false");
+    dgv_set_fullscreen(game, 1);
+    check(has(game, DGV_CONF, ";      FullScreenMode: x\r\n[General]\r\nFullScreenMode                       = true\r\n"
+                              "ScalingMode = unspecified"), "FullScreenMode auf true");
+    put(game, DGV_CONF, "[General]\nFullScreenModeX = 1\nFullScreenMode=false");
+    dgv_set_fullscreen(game, 1);
+    check(has(game, DGV_CONF, "[General]\nFullScreenModeX = 1\nFullScreenMode                       = true"),
+          "letzte Zeile ohne Umbruch, ähnlicher Schlüssel bleibt");
+    join(p, game, DGV_CONF); DeleteFileW(p);
 
     join(p, game, L"StarshipTroopers.exe"); DeleteFileW(p);
     join(p, game, L"D3D.dll"); DeleteFileW(p);

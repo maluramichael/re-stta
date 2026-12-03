@@ -28,7 +28,7 @@
 
 #define BACKUP_DIR L"sttafix-backup"
 #define MANIFEST L"sttafix-backup\\files.txt"
-#define MAX_TODO 16
+#define MAX_TODO 24
 #define ORIG_EXE L"StarshipTroopers.orig.exe"
 #define ORIG_D3D L"D3D_orig.dll"
 /* Eintrag unter "Apps" bzw. "Software" der Systemsteuerung, angelegt vom Setup. Der zweite gehört zum
@@ -145,6 +145,40 @@ static int core_is_installed(const wchar_t *game)
     return join(path, game, MANIFEST) && file_exists(path);
 }
 
+/* Quelldateien der Deltas einer Fassung vorhanden und unverändert (oder Ziel schon im Nvidia-Stand)? Prüft vorab,
+   was core_install sonst erst beim Schreiben bemerkt (1.0: Schriften), damit das Setup-Fenster es gleich meldet.
+   1 = ok, 0 = Meldung per say. */
+static int core_check_steps(const wchar_t *game, const struct patch_version *v)
+{
+    wchar_t path[MAX_PATH];
+    unsigned char *d;
+    DWORD len;
+    char hex[65];
+    int i, ok;
+    for (i = 0; i < v->n_steps; i++) {
+        const struct patch_step *s = &v->steps[i];
+        join(path, game, s->dst);
+        if ((d = read_file(path, &len)) != NULL) {
+            ok = same_hash(d, len, s->dst_sha);
+            HeapFree(GetProcessHeap(), 0, d);
+            if (ok) continue;
+        }
+        join(path, game, s->src);
+        d = read_file(path, &len);
+        if (!d) {
+            say(L"%s is missing. Expected the original file of %s.", s->src, v->name);
+            return 0;
+        }
+        sha256_hex(d, len, hex);
+        HeapFree(GetProcessHeap(), 0, d);
+        if (lstrcmpA(hex, s->src_sha) != 0) {
+            say(L"%s is modified (SHA256 %S). Expected the original file of %s.", s->src, hex, v->name);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* Fassung erkennen. 0 = bekannt (*out gesetzt), 2 = Fehler (Meldung per say). */
 static int core_detect(const wchar_t *game, const struct patch_version **out)
 {
@@ -172,7 +206,7 @@ static int core_detect(const wchar_t *game, const struct patch_version **out)
     for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
         if (lstrcmpA(exe_hex, patch_versions[i].exe_sha) == 0) v = &patch_versions[i];
     if (!v) {
-        say(L"Unknown StarshipTroopers.exe (SHA256 %S).", exe_hex);
+        say(L"Unknown StarshipTroopers.exe (SHA256 %S, D3D.dll %S).", exe_hex, d3d_hex);
         say(L"Supported: unmodified 1.0 (CD), patch 1.1 or Nvidia patch.");
         return 2;
     }
@@ -181,6 +215,7 @@ static int core_detect(const wchar_t *game, const struct patch_version **out)
         say(L"Restore the original D3D.dll of that version and try again.");
         return 2;
     }
+    if (!core_check_steps(game, v)) return 2;
     *out = v;
     return 0;
 }

@@ -598,6 +598,27 @@ bool mode_listed(void* ctx, uint32_t width, uint32_t height, uint32_t bpp) {
     return false;
 }
 
+// DirectDraw-Wrapper im Spielordner (dgVoodoo2, vom Setup ab Windows 7 mitgeliefert, docs/installer.md)? Dann skaliert
+// der Wrapper das Bild selbst (ScalingMode stretched_ar). Der eigene Rand käme dazu: dgVoodoo sähe einen Modus in
+// Desktop-Größe und stauchte das schon gerahmte Bild noch einmal (Beast, 3.12.2026, Launcher mit "Full screen").
+bool ddraw_wrapper() {
+    static int wrapper = -1;
+    if (wrapper < 0) {
+        char ddraw[MAX_PATH] = {}, game[MAX_PATH] = {};
+        HMODULE m = GetModuleHandleA("ddraw.dll");
+        wrapper = 0;
+        if (m && GetModuleFileNameA(m, ddraw, MAX_PATH) && GetModuleFileNameA(nullptr, game, MAX_PATH)) {
+            char* a = strrchr(ddraw, '\\');
+            char* b = strrchr(game, '\\');
+            if (a && b) {
+                *a = *b = 0;
+                wrapper = _stricmp(ddraw, game) == 0;
+            }
+        }
+    }
+    return wrapper == 1;
+}
+
 // Desktop-Auflösung aus der Registry (nicht der gerade gesetzte Modus), einmal gelesen.
 bool desktop_size(int* w, int* h) {
     static int dw = -1, dh = 0;
@@ -619,6 +640,7 @@ bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
     desktop_size(&dw, &dh);
     const char* why = nullptr;
     if (at(ctx, 0x1a0) != 1) why = "kein Vollbild";
+    else if (ddraw_wrapper()) why = "DirectDraw-Wrapper im Spielordner skaliert selbst";
     else if (dw <= 0 || w <= 0 || h <= 0 || w > dw || h > dh) why = "Modus nicht kleiner als der Desktop";
     else if (static_cast<long long>(w) * dh == static_cast<long long>(h) * dw) why = "gleiches Seitenverhältnis";
     else if (!mode_listed(ctx, static_cast<uint32_t>(dw), static_cast<uint32_t>(dh), at<uint32_t>(ctx, 0x1cc)))
