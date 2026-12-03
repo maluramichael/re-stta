@@ -144,6 +144,8 @@ TEST("mission: Leveltabelle gleich der Exe (0x596478)") {
         CHECK_EQ(exe.i32(va + 0xbc), e.timer_bc_ms);
         CHECK_EQ(exe.i32(va + 0xc0), e.total_bugs);
         CHECK_EQ(exe.i32(va + 0xc4), e.unknown_c4);
+        CHECK_EQ(exe.u32(va + 0x24), e.level_colour);
+        CHECK_EQ(exe.f32(va + 0x58), e.view_distance);
     }
     // Hinter ENDGAME beginnen bei 0x597800 die Zeichenketten der Tabelle (Weltname von ENDGAME): Grund für die
     // ABWEICHUNG in next_level.

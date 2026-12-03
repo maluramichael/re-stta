@@ -751,6 +751,63 @@ Ergänzungen an Headern (additiv): `ui/text.h` (eingefroren) `DrawnText`, `TextO
 - Beim Laden eines Einsatzes zeichnet `MainLoop::loading_frame` aus dem Ladeschritt heraus; Befehle laufen dann mitten im ladenden Tick (Zustand halb aufgebaut), Ticks stehen still, `click`, `drag` und `key` warten bis danach.
 - `waitfor log` sucht in allen Logzeilen seit dem Start. In einem Skript über mehrere Einsätze ist ein zweites `waitfor log "Ladebildschirm aus"` darum sofort erfüllt; dort besser `waitfor state`.
 
+## Vorbereitung Welle 6 (3.12.)
+
+Architektur-Schritt vor elf parallelen Paketen. Ziel der Welle ist Meilenstein 6 nach dem Kriterium der Schleife: ein geskripteter Lauf (`--script` mit `click`, `drag`, `key`, keine Cheats) durch das Training C1M1A bis zum Sieg, belegt durch die Logmarke "C1M1A: Mission completed" und ein Bild des Endbildschirms; Einheiten bewegen sich auf Befehl, Waffen schießen, Bugs handeln per KI. Zehn Pakete tragen den Meilenstein, `w6-indeo` beginnt Meilenstein 7. Aufträge mit vollständigem Text: `work/welle6.json` im Haupt-Checkout (nicht im Repo); Übersicht, Dateien und Verbindungen der Integration in `docs/engine/architektur.md` 14. Eingearbeitet ist die Rückmeldung der Abnahme vom 3.12.: Startschalter `--mission` (Paket `w6-zusammenbau`), `drag` statt `--drag` (erledigt), Kommas als Fehler beim Zeichnen der Glyphe in `ui/text.cpp` (Paket `w6-oberflaeche`), HUD-Ebenen melden sich bei der Debug-Schnittstelle an (Paket `w6-hud` liefert die Ebene, die Integration hängt sie über `DebugConsole::add_layer_source` an). Meilenstein 5 prüft die Abnahme mit; der Lauf `tools/restta-scripts/c1m1a.txt` ist nach diesem Schritt unverändert grün.
+
+### Zielkette von C1M1A (Grundlage für den Umfang)
+
+Gelesen am Nachbau (`src/re/game/text_4e.cpp`: `c1m1a_message_4e6b20`, `c1m1a_update_4e7680`, `fn_4e7bd0`, `c1m1a_begin_mission_4e7ab0`, `c1m1a_next_objective_4e8710`, `c1m1a_player_failed_objective_4e8680`, `c1m1a_player_stopped_4e83f0`, `c1m1a_get_rmb_event_4e8480`) und an den Logzeilen der Exe. Das Training ist eine Kette von Zielen im Feld `+0x48`; fast jeder Schritt wartet auf das Ende eines Sprechkopf-Dialogs (Sequenzen SS1 bis SS14, Logzeilen "C1M1A: Play SSn dialogue" und "C1M1A: End dialog C1M1A_Dialogue_SSn", Definitionen STTH_DEF ab `0x57a728`, je 24 Byte).
+
+| Ziel `+0x48` | wartet auf | Auslöser | Paket |
+|---|---|---|---|
+| 0 | Anlegen: "C1M1A: Begin mission", Knoten "SS1", Sonderfigur (HUD `0x71d`), Major Reid, Skriptfahrt der Kamera (`camera_control_setup_4f18b0`, 10 s), Zieltext Locale `0x261 + 1` | Skript, Einheiten, Kamera | `w6-missionsskript`, `w6-einsatzeinheiten` |
+| 1 | Zeitzähler `+0x40` über 1 s, dann Dialog SS1; dessen Ende schaltet weiter | Zeit, Dialogende (13.11) | `w6-missionsskript`, `w6-ton-einsatz` |
+| 2 | Umsehen mit der rechten Maustaste (Bit `0x8000`, `c1m1a_get_rmb_event_4e8480`), dann Dialog (Ereignis `0x200`) | Geste, `GameEvent::CameraRotated` | `w6-hud`, `w6-missionsskript` |
+| 3, 5, 7 | Bewegen (Bit `0x10000`), dann Anhalten: Geschwindigkeit unter der Grenze (`speed_sq_below_limit_4e83a0`) bzw. "Stop pressed"; zu spät: Fehlversuch | Befehle, Bewegung, Stop-Knopf | `w6-bewegung`, `w6-hud` |
+| 4, 6, 8 | Schießstand: Klappziele (Typen `0x2a`, `0x2c`, Nachrichten `0x23b`, `0x241`), Verhaltensmodi Stealth, Aggressive, Berserk (Ereignisse `0x200000`, `0x400000`, `0x800000`), Treffer zählen (`send_255_equals_4e88e0`) | Waffen, Modusknöpfe | `w6-waffen`, `w6-hud` |
+| 9 | Arbeiter-Bug im Käfig (`c1m1_bugcage.pow`, `c1m1a_respawn_worker_bug_4e8c30`) getötet ("Worker bug killed"), Dialog SS8 (Ereignis `0x100`), dessen Ende löst Ereignis `0x80000000` aus: "C1M1A: Mission completed", 0x924 mit 1 | Waffen, Bug | `w6-waffen`, `w6-bugs` |
+| 10, 11 | Fehlversuch: unter zwei Fehlversuchen Ziel 11 (Wiederholen, altes Ziel nach `+0x50`), sonst 10 | | `w6-missionsskript` |
+
+Folgen für den Umfang: Kritisch sind Einheiten (anlegen, zeichnen, wählen), Bewegen und Anhalten, Verhaltensmodi, Waffen gegen Zielscheiben und den Arbeiter-Bug, Dialogende und HUD-Knöpfe. Wanzenlöcher und die übrige Bug-KI braucht C1M1A nur für den Arbeiter-Bug; sie kommen in dieser Welle mit, sind aber nachrangig, ebenso die Einheiten aller 25 Einsätze und die Front-End-Nacharbeit außer den Kommas. Ob eine Welle für den Sieg reicht, ist offen: Bleibt die Kette hängen, schließt Welle 7 zuerst diese Lücken (architektur.md 14, Danach).
+
+### Eingefrorene Header und Ergänzungen (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `game/units/unit.h` | `Unit`, `UnitList`, Flags, Aufträge, Waffenplätze, `Heading` für Zwischenbilder | fertig (nur Header, Test `tests/game/test_unit_list.cpp`) |
+| `game/events.h` | `GameEvent`, `EventQueue` (Leser mit eigenem Zeiger, zwei Ticks) | fertig (nur Header) |
+| `mission/commands.h` | `Command`, `CommandSink`, `apply_command`, `DirectCommandSink` | fertig (nur Header) |
+| `mission/script.h` | `MissionScript`, `ScriptHost`, `MissionStatus`, `SpawnRequest`, `DialogueDef` | `w6-missionsskript` |
+| `mission/mission_task.h` (Ergänzung) | `MissionOutcome::LieutenantDead` (Ergebnis 3, Logzeile `0x584ee0`), `MissionHost::add_tick`, `set_loading_text`, `begin_end_fade`, `end_fade_done` mit Vorgaben | Task: fertig; Engine-Seite `w6-zusammenbau` |
+| `mission/level_table.h` (Ergänzung) | `level_colour` (+0x24), `view_distance` (+0x58), alle 25 Zeilen mit Datentest gegen die Exe; `app::mission_view_settings` nimmt sie | fertig |
+| `world/world.h` (Ergänzung) | `kInstanceHidden = 0x4` (vorher `0x10`, passte zu keiner Stelle) | fertig |
+| `world/camera.h` (Ergänzung) | `GameCamera::Member`, `set_members` (Kameragruppen), Kommentar zur fernen Ebene korrigiert | `w6-einsatzeinheiten` |
+| `core/debug_commands.h` (Ergänzung) | `Registry::add_target`, `resolve_target`, `targets` (Klickziele "art:name") | fertig (Test); Befehle `w6-zusammenbau` |
+| `ui/frontend/front_end.h` (Ergänzung) | `FrontEndHost::write_platoon` | Engine-Seite `w6-zusammenbau`, Aufruf `w6-oberflaeche` |
+
+### Entscheidungen 13.11 bis 13.14 (vom Orchestrator gesetzt, Bestätigung Michael offen)
+
+- 13.11: Ein Sprechkopf-Dialog endet nach der Länge seines Sprachsamples (WAV-Kopf), gleich ob ein Tongerät offen ist; ohne Datei 3 s.
+- 13.12: Saat des Zufalls je Einsatz über `--seed N`, sonst aus der Uhrzeit wie das Original; Prüfläufe mit `--seed`.
+- 13.13: Debug-Befehle der Pakete lesen nur; Prüfläufe ändern Zustand nur über `click`, `drag`, `key`; Klickziele liefern nur Bildschirmpunkte.
+- 13.14: Spielstände nach `platoons/` im Spielordner, mit `--settings` daneben, bei gesperrtem Spielordner im Benutzerordner; dieser Ort wird zuerst gelesen.
+
+### Weitere Festlegungen
+
+- Modulkarte (architektur.md 2): `game` darf seit Welle 6 die Welt abfragen und Einheiten über `render/mesh_draw` und `SceneSink` zeichnen, `ai` darf die Welt abfragen; Wanzenlöcher liegen in `mission/bugholes` (sie lesen `mission/bughole_file.h`); Gesten der Maus liegen in `ui/ingame` statt `input/mission_gestures.h`.
+- Debug-Befehle je Paket mit festen Namen (ein später angemeldeter Name verdeckt einen früheren): `units`, `unit` und Klickziel `unit:` (`w6-einsatzeinheiten`), `orders`, `path` (`w6-bewegung`), `weapons` (`w6-waffen`), `bugs` (`w6-bugs`), `objectives` (`w6-missionsskript`), `hud` (`w6-hud`), `sounds` (`w6-ton-einsatz`), Klickziel `world:` und Erweiterung von `state` (`w6-zusammenbau`).
+- Gerüst des Abnahmelaufs: `tools/restta-scripts/c1m1a-sieg.txt` (`--mission C1M1A --seed 1`, wartet auf "C1M1A: Mission completed"); die Integration trägt Klickpunkte und Knöpfe ein.
+- `app/mission_scene` bereitet `w6-zusammenbau` vor (Besitz von `UnitList`, `EventQueue`, `MsvcRand`, Phasengerüst); die Systeme der übrigen Pakete steckt die Integration ein (architektur.md 14, Verbindungen).
+- Bauen: `w6-zusammenbau` und `w6-oberflaeche` bauen nur `restta_tests`, weil `restta` die Dateien beider braucht (`app/engine.cpp` bindet Front End und Schrift ein); den Lauf mit `--mission` prüft die Integration.
+
+### Prüfung (Beast, 3.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release), die zwölf Engine-Ziele: 0 Warnungen und 0 Fehler in `engine/`. `restta_tests` ohne `RESTTA_DATA` 890 ok, 0 Fehler, 108 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 998 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 6, `UnitList`, `EventQueue`, `apply_command`, Klickziele, Sichtweite und Levelfarbe gegen die Exe). `tools/check_xp.py` für alle zwölf Exes: XP ok.
+- Meilenstein 5 unverändert: `tools/restta-scripts/c1m1a.txt` (Kopie mit eigenen Bildnamen `welle6-vorbereitung-*.png`) mit `--background --data D:/Games/stta/restta --settings <Temp>`: Exit 0, Einsatz C1M1A läuft, Zählungen wie nach Welle 5 (Start 3 Kacheln, 17 Kartenobjekte, Abstand 32,5; nach `KpPlus` 15,0), Bild gleich dem Stand von Welle 5. Spielordner danach ohne neue Datei.
+- Trockenbau aller elf `RESTTA_ONLY`-Ausdrücke (je eigener Ordner, danach gelöscht): 11 von 11 ohne Warnung, `restta_tests` ohne und mit Daten grün. Linkproben (vorübergehende Testdateien, danach gelöscht) für die Pakete, die Welt, Wegnetz und Missionsdateien brauchen (`w6-bewegung`, `w6-waffen`, `w6-bugs`, `w6-missionsskript`, `w6-einsatzeinheiten`): 5 von 5 gelinkt und gelaufen. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Welle-6-Pakets (auch nicht künftige Dateien unter den Präfixen `ui/ingame/`, `ui/frontend/`, `mission/scripts/`), jeder trifft die eigenen.
+- Andere Systeme und usagi nicht gebaut bzw. nicht gelaufen (ausgesetzt, Michael 30.11. und 2.12.).
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -765,3 +822,4 @@ Ergänzungen an Headern (additiv): `ui/text.h` (eingefroren) `DrawnText`, `TextO
 - 2.12.: Vorbereitung Welle 5 (Abschnitt oben): sieben Header für Einsatz, Welt, Kamera, Terrain und Zeichenschnittstelle eingefroren, Terrain über einen eigenen GL-Teil, Bildschirmfoto am Stück, Ziffernblock für `--key`, Entscheidung 13.9 vom Orchestrator gesetzt, Befunde aus Welle 4 in architektur.md 16, Aufträge `work/welle5.json` (elf Pakete, Ziel Meilenstein 5). Nächster Schritt: Welle 5.
 - 2.12.: Welle 5 integriert: alle elf Pakete fertig (Abschnitt Welle 5). Meilenstein 5 erreicht: Training per `--click` bis C1M1A, Ladebildschirm mit Fortschritt, Karte mit Terrain und Kartenobjekt (Zielsockel) im Bild, Kamera zoomt per `--key`. Vier Brüche behoben (Klassen 4 und 2 nicht eingesteckt, Szene fehlte, `TerrainRenderer` fehlte, Startpose 13.9 ohne Kartenobjekte im Bild; 13.9 geändert, Bestätigung Michael offen). Voller Build ohne Warnung, `restta_tests` 973 ok mit `RESTTA_DATA` (865 ok, 108 übersprungen ohne), `check_xp.py` XP ok für zwölf Exes. Nächster Schritt: Architektur-Schritt und Welle 6 (Vorschlag oben, Meilenstein 6).
 - 3.12.: Debug-Schnittstelle (Abschnitt oben, Wunsch Michael): `--script DATEI` und `--debug-dir ORDNER` mit einem Parser, Befehle `ui`, `texts`, `click`, `drag`, `key`, `shot`, `state`, `stats`, `wait`, `waitfor`, `echo`, `quit`, `help`, erweiterbar über `core/debug_commands.h`; Client `tools/restta_dbg.py`, Beispielskript `tools/restta-scripts/c1m1a.txt` bis zur Karte C1M1A ohne Koordinaten. `restta_tests` 990 ok mit `RESTTA_DATA` (882 ok, 108 übersprungen ohne), XP ok.
+- 3.12.: Vorbereitung Welle 6 (Abschnitt oben): Zielkette von C1M1A gelesen, vier Header eingefroren (`game/units/unit.h`, `game/events.h`, `mission/commands.h`, `mission/script.h`), Ergänzungen an Einsatz, Leveltabelle (Sichtweite und Levelfarbe aus der Exe), Kamera, Debug-Schnittstelle (Klickziele) und Front End, Modulkarte erweitert, Entscheidungen 13.11 bis 13.14 vom Orchestrator gesetzt, Befunde aus Welle 5 in architektur.md 16, Aufträge `work/welle6.json` (elf Pakete, Ziel Meilenstein 6). Nächster Schritt: Welle 6.

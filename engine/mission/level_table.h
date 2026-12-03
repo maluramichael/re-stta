@@ -36,7 +36,11 @@ struct LevelEntry {
     int32_t timer_b8_ms = 0;         // +0xb8 Zeit in ms (-> +0x1e8), Bedeutung vermutet
     int32_t timer_bc_ms = 0;         // +0xbc Zeit in ms (-> +0x1ec), Bedeutung vermutet
     int32_t total_bugs = 0;          // +0xc0 Vorgabe totalbugs (-1 = unbegrenzt, vermutet)
-    int32_t unknown_c4 = 0;          // +0xc4 100 in allen gesehenen Einträgen
+    // +0xc4 Bedeutung offen; nicht überall 100 (Trainings 0, 0, 0, 20; C1M6 80; C2M1 60; Befund w4-level).
+    int32_t unknown_c4 = 0;
+    // Ergänzung der Vorbereitung von Welle 6 (Befund w5-kamera): Felder der Ansicht des Einsatzes.
+    uint32_t level_colour = 0;     // +0x24 ARGB; Nebelfarbe = world::mission_fog_colour(level_colour)
+    float view_distance = 500.0f;  // +0x58 Sichtweite in m; ferne Ebene je Bild sqrt(Augpunkt z² + Sichtweite²)
 };
 
 // Die 25 Einträge in Tabellenreihenfolge (Paket w4-level).

@@ -93,9 +93,8 @@ private:
     bool started_ = false;
 };
 
-// Sichtweite und Nebelfarbe eines Levels (Leveltabelle 0x596478 +0x58 und +0x24, Befund w5-kamera). Belegt nur für
-// C1M1A bis C1M1D (Sichtweite 1200) und die Nebelfarbe von C1M1A (0xff6d6f65); sonst die Vorgaben von
-// world::MissionViewSettings (offen, bis LevelEntry die Felder hat).
+// Sichtweite und Nebelfarbe eines Levels (Leveltabelle 0x596478 +0x58 und +0x24, Befund w5-kamera; seit der
+// Vorbereitung von Welle 6 aus mission::LevelEntry::view_distance und level_colour).
 world::MissionViewSettings mission_view_settings(const mission::LevelEntry& level);
 
 }  // namespace restta::app

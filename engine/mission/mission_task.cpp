@@ -75,6 +75,8 @@ constexpr std::string_view kLogSuccess =
 constexpr std::string_view kLogFailed =
     ">[MISSIONCONTROLLER] A mission task has informed the mission controller that the missioned objectives have not "
     "been met!";  // 0x584f40
+constexpr std::string_view kLogLieutenantDead =
+    ">[MISSIONCONTROLLER] The HUD has informed the mission controller that the lieutenant has died!";  // 0x584ee0
 constexpr std::string_view kLogRestart =
     ">[MISSIONCONTROLLER] The mission controller has been informed that the player wants to restart the mission!";  // 0x584e74
 constexpr std::string_view kLogExit = ">Exiting mission controller<";    // 0x5851c4 (Destroy, Anfang)
@@ -87,6 +89,7 @@ std::string_view outcome_name(MissionOutcome o) {
         case MissionOutcome::Lost: return "verloren";
         case MissionOutcome::Aborted: return "abgebrochen";
         case MissionOutcome::Restart: return "Neustart";
+        case MissionOutcome::LieutenantDead: return "Leutnant tot";
     }
     return "?";
 }
@@ -97,6 +100,7 @@ std::string_view original_end_line(MissionOutcome o) {
         case MissionOutcome::Lost: return kLogFailed;
         case MissionOutcome::Aborted: return kLogQuit;
         case MissionOutcome::Restart: return kLogRestart;
+        case MissionOutcome::LieutenantDead: return kLogLieutenantDead;
         case MissionOutcome::Running: break;
     }
     return {};
@@ -301,7 +305,8 @@ int64_t outcome_result(MissionOutcome outcome) {
         case MissionOutcome::Running: return -1;
         case MissionOutcome::Aborted: return 0;  // 0x924(0): Spieler bricht ab
         case MissionOutcome::Won: return 1;      // 0x924(1): Ziele erreicht
-        case MissionOutcome::Lost: return 2;     // 0x924(2): Ziele verfehlt (3 = Leutnant tot hat keinen Ausgang)
+        case MissionOutcome::Lost: return 2;     // 0x924(2): Ziele verfehlt
+        case MissionOutcome::LieutenantDead: return 3;  // 0x924(3): Leutnant tot (Vorbereitung Welle 6)
         case MissionOutcome::Restart: return game::kMissionRestart;  // 0x924(4)
     }
     return -1;

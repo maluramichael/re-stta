@@ -252,8 +252,8 @@ void World::draw(render::SceneSink& sink, const CameraView& view, WorldDrawStats
         m.tree.visit_frustum(view.frustum, [&](uint32_t leaf, uint32_t plane_mask) {
             ++visited;
             const uint32_t i = m.leaves.instances[leaf];
-            // bsp_node_walk_54adc0: (+0x20 & 0xc) != 0 wird nicht gezeichnet. kInstanceHidden (0x10) aus world.h
-            // prüft das Original hier nicht; die Skripte verbergen mit 0x4 (Bericht w5-welt).
+            // bsp_node_walk_54adc0: (+0x20 & 0xc) != 0 wird nicht gezeichnet; kInstanceHidden ist Bit 0x4 daraus
+            // (die Skripte verbergen mit 0x4, Bericht w5-welt).
             if (m.flags[i] & (kInstanceNotDrawn | kInstanceHidden)) return;
             const Instance& inst = m.map.instances[i];
             const InstanceDraw d = draw_instance(sink, view, m.map.models[inst.model], inst, m.class_flags[inst.model],

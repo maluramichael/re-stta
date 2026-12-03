@@ -1,0 +1,42 @@
+# Abnahme Meilenstein 6: Training C1M1A bis zum Sieg (Gerüst aus der Vorbereitung von Welle 6, docs/engine.md).
+# Läuft erst, wenn die Pakete der Welle 6 integriert sind: --mission, --seed, Klickziele unit: und world:, die
+# Debug-Befehle units, orders, objectives, hud der Pakete. Die Integration füllt die Schritte aus; Zustand ändert
+# dieses Skript nur über click, drag und key (Entscheidung 13.13, keine Cheats).
+# Aufruf im Spielordner:
+#   restta.exe --background --settings <Temp>/restta.ini --mission C1M1A --seed 1 \
+#              --script <Repo>/tools/restta-scripts/c1m1a-sieg.txt
+# Bilder unter ~/.claude/screenshots/re-stta/3251/. Exit-Code 0, wenn der Sieg erreicht ist.
+
+# Einsatz geladen, Blenden fertig, Strike-Team und Major Reid angelegt.
+waitfor state "einsatz: C1M1A läuft" 1800
+waitfor state "wurzelblende: aus" 600
+units
+objectives
+hud
+shot ~/.claude/screenshots/re-stta/3251/m6-c1m1a-start.png
+
+# Ziel 1: Dialog SS1 läuft nach 1 s an und endet nach der Länge der Sprache (Entscheidung 13.11).
+waitfor log "C1M1A: End dialog C1M1A_Dialogue_SS1" 1800
+
+# Ziel 2: Umsehen mit der rechten Maustaste (c1m1a_get_rmb_event_4e8480).
+drag 320,240 440,240 right 10
+# Danach Dialog (fn_4e7bd0 Ereignis 0x200) und nächstes Ziel (c1m1a_next_objective_4e8710); genaue Marke trägt die
+# Integration ein.
+wait 30
+objectives
+
+# Ziele 3, 5, 7: Einheit wählen, Bewegen, Anhalten (Stop). Punkte und Knöpfe trägt die Integration ein, z.B.:
+#   click unit:<Label des Soldaten>
+#   click world:<x>,<y> right
+#   click <Steuername des Stop-Knopfs>
+# Ziele 4, 6, 8: Schießstand mit Klappzielen und Modusknöpfen (Stealth, Aggressive, Berserk).
+# Ziel 9: Arbeiter-Bug im Käfig töten, Dialog SS8.
+
+# Sieg: Logmarke des Skripts, Meldung an die Missionssteuerung, Endbildschirm.
+waitfor log "C1M1A: Mission completed" 9000
+waitfor log "SUCCESS!!" 300
+objectives
+wait 60
+state
+shot ~/.claude/screenshots/re-stta/3251/m6-c1m1a-sieg.png
+quit 0

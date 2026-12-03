@@ -244,3 +244,42 @@ TEST("core: debug Registry ohne Groß-/Kleinschreibung, Verdecken und Abmelden")
     // Aktives Register ist ohne Engine leer.
     CHECK(debug::active() == nullptr);
 }
+
+TEST("core: debug Ziele art:name lösen auf, verdecken und melden ab") {
+    debug::Registry reg;
+    const auto h = reg.add_target("Unit", "unit:LABEL|ID", [](std::string_view name, std::string& error)
+                                                               -> std::optional<debug::Point> {
+        if (name == "Reid") return debug::Point{100, 200};
+        error = "keine Einheit " + std::string(name);
+        return std::nullopt;
+    });
+    std::string error;
+    bool known = false;
+    const auto p = reg.resolve_target("UNIT:Reid", error, known);
+    CHECK(known);
+    REQUIRE(p.has_value());
+    CHECK(*p == (debug::Point{100, 200}));
+    CHECK(!reg.resolve_target("unit:Bug", error, known).has_value());
+    CHECK(known);
+    CHECK_EQ(error, std::string("keine Einheit Bug"));
+    // Unbekannte Art, kein Doppelpunkt, leere Art: kein Ziel dieser Form.
+    CHECK(!reg.resolve_target("world:1,2", error, known).has_value());
+    CHECK(!known);
+    CHECK(!reg.resolve_target("Training", error, known).has_value());
+    CHECK(!known);
+    CHECK(!reg.resolve_target(":x", error, known).has_value());
+    CHECK(!known);
+    {
+        debug::Registration later(reg, reg.add_target("unit", "unit neu", [](std::string_view, std::string&) {
+            return std::optional<debug::Point>(debug::Point{1, 2});
+        }));
+        CHECK(*reg.resolve_target("unit:Reid", error, known) == (debug::Point{1, 2}));
+        CHECK_EQ(reg.targets().size(), size_t{1});
+        CHECK_EQ(reg.targets()[0].usage, std::string("unit neu"));
+    }
+    CHECK(*reg.resolve_target("unit:Reid", error, known) == (debug::Point{100, 200}));
+    reg.remove(h);
+    CHECK(!reg.resolve_target("unit:Reid", error, known).has_value());
+    CHECK(!known);
+    CHECK(reg.targets().empty());
+}

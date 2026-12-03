@@ -15,10 +15,13 @@
 // - Bildschirm: x nach rechts, y nach unten (ScreenVertex). Ein Punkt geradeaus liegt in der Mitte der Fläche
 //   (center_x = Breite / 2, center_y = Höhe / 2), ein Punkt rechts davon bei größerem x, ein Punkt darüber bei
 //   kleinerem y. w5-kamera wählt dafür die Vorzeichen von scale_x und scale_y und belegt es mit einem Test.
-// - Sichtfeld waagerecht kMissionHfov (40 Grad, fn_4edb00 0x3f32b8c2), senkrecht aus dem Seitenverhältnis der Fläche
-//   (world/frustum.h vertical_fov bzw. vertical_fov_like_original; welche Formel, entscheidet w5-kamera mit Beleg).
-// - Tiefe und Ebenen aus Eintrag 6 der Tabelle 0x560990 (fn_4edb00 ruft table_560990_entry(6) beim Anlegen der
-//   Ansicht, src/re/game/text_w24_9.cpp): nah 1 m, fern 500 m, Tiefe 0,2 bis 0,9999 (render::depth_layer).
+// - Sichtfeld: 0x3f32b8c2 (40 Grad, fn_4edb00) ist das SENKRECHTE Sichtfeld, das waagerechte rechnet 0x535640 mit
+//   doppeltem Tangens (Befund w5-kamera; kMissionHfov und vertical_fov_like_original in world/frustum.h sind
+//   vertauscht benannt; die Umbenennung steht aus).
+// - Tiefe und nahe Ebene aus Eintrag 6 der Tabelle 0x560990 (fn_4edb00 ruft table_560990_entry(6) beim Anlegen der
+//   Ansicht): nah 1 m, Tiefe 0,2 bis 0,9999 (render::depth_layer). Die ferne Ebene kommt NICHT aus der Tabelle,
+//   sondern aus der Sichtweite des Levels (Leveltabelle +0x58, mission::LevelEntry::view_distance; je Bild
+//   fern = sqrt(Augpunkt z² + Sichtweite²), MissionViewSettings unten). Korrigiert in der Vorbereitung von Welle 6.
 // - Clip-Ebenen der Ansicht: nah, fern, links, rechts, unten, oben im Sichtraum; CameraView::frustum enthält
 //   dieselben Ebenen in Weltkoordinaten in derselben Reihenfolge (world::Frustum::PlaneIndex).
 #pragma once
@@ -33,6 +36,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace restta::world {
 
@@ -90,9 +94,23 @@ public:
     // Abstand aus den Vorgaben von input::CameraPose, Augpunkt und Blickwinkel wie nach einem follow ohne Gruppe.
     input::CameraPose start_pose(vec2 target_xy) const;
 
+    // Ergänzung der Vorbereitung von Welle 6 (Umsetzung Paket w6-einsatzeinheiten in world/camera.cpp): Mitglieder der
+    // Kameragruppen. Das Original sammelt die Einheiten mit Flag 23 (list_collect_flag23_47a860) und bildet daraus
+    // Gruppen (cluster_groups_47a930); die Kamera folgt dem Schwerpunkt der gewählten Gruppe (camera_update_47bfa0).
+    // Die Quelle liefert je Tick die Einheiten, die dafür zählen (game::units::UnitCameraGroup); ohne Quelle gibt es
+    // keine Gruppen (Verhalten wie in Welle 5).
+    struct Member {
+        uint32_t unit = 0;            // game::units::UnitId
+        vec3 position;
+        vec3 direction{1.0f, 0.0f, 0.0f};  // Blickrichtung der Einheit (list_avg_vec3_47bb20)
+        bool selected = false;
+    };
+    using MembersFn = std::function<void(std::vector<Member>& out)>;
+    void set_members(MembersFn fn);
+
     // ---------------------------------------------------------------- input::CameraWorld
-    // Ohne Einheiten (bis Meilenstein 6) gibt es keine Gruppen: next_group liefert -1 und setzt created nicht,
-    // group_direction liefert false. Gruppen kommen additiv mit den Einheiten (Wunsch an diesen Header in den Bericht).
+    // Ohne Quelle der Mitglieder gibt es keine Gruppen: next_group liefert -1 und setzt created nicht, group_direction
+    // liefert false. Mit Quelle (set_members) bildet next_group die Gruppen wie das Original.
     int next_group(int current, bool& created) override;
     bool group_direction(int group, vec3& out) const override;
     // camera_update_47bfa0 ohne Auswahl: Augpunkt aus Ziel, Orbit und Abstand (orbit_pos_47c790), Blickwinkel aus
@@ -104,6 +122,7 @@ public:
 private:
     const Heightfield& ground_;
     GroundHeightFn ground_height_;
+    MembersFn members_;  // Vorbereitung Welle 6 (w6-einsatzeinheiten)
 };
 
 }  // namespace restta::world

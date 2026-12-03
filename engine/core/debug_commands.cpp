@@ -265,6 +265,45 @@ Registry::Handle Registry::add(std::string_view name, std::string_view usage, Ha
 void Registry::remove(Handle handle) {
     entries_.erase(std::remove_if(entries_.begin(), entries_.end(), [&](const Entry& e) { return e.handle == handle; }),
                    entries_.end());
+    targets_.erase(
+        std::remove_if(targets_.begin(), targets_.end(), [&](const Target& e) { return e.handle == handle; }),
+        targets_.end());
+}
+
+Registry::Handle Registry::add_target(std::string_view kind, std::string_view usage, TargetResolver resolver) {
+    Target e;
+    e.handle = next_++;
+    e.kind = lower(kind);
+    e.usage = std::string(usage);
+    e.resolver = std::move(resolver);
+    targets_.push_back(std::move(e));
+    return targets_.back().handle;
+}
+
+std::optional<Point> Registry::resolve_target(std::string_view word, std::string& error, bool& kind_known) const {
+    kind_known = false;
+    const size_t colon = word.find(':');
+    if (colon == std::string_view::npos || colon == 0) return std::nullopt;
+    const std::string kind = lower(word.substr(0, colon));
+    for (auto it = targets_.rbegin(); it != targets_.rend(); ++it) {
+        if (it->kind != kind) continue;
+        kind_known = true;
+        error.clear();
+        std::optional<Point> p = it->resolver ? it->resolver(word.substr(colon + 1), error) : std::nullopt;
+        if (!p && error.empty()) error = "Ziel " + std::string(word) + " nicht gefunden";
+        return p;
+    }
+    return std::nullopt;
+}
+
+std::vector<Registry::Info> Registry::targets() const {
+    std::vector<Info> out;
+    for (auto it = targets_.rbegin(); it != targets_.rend(); ++it) {
+        if (std::any_of(out.begin(), out.end(), [&](const Info& i) { return i.name == it->kind; })) continue;
+        out.push_back({it->kind, it->usage});
+    }
+    std::sort(out.begin(), out.end(), [](const Info& a, const Info& b) { return a.name < b.name; });
+    return out;
 }
 
 const Handler* Registry::find(std::string_view name) const {

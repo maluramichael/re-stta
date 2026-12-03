@@ -10,7 +10,13 @@
 // über die Felder des Übergangs: TransitionFlagA = Zahl der Schritte, TransitionFlagB = erledigte Schritte
 // (game::transition_swap_flag_a/b, ui/loading_screen.h). Nach TransitionNext des Übergangs hebt die Wurzel die Sperre
 // des Einsatzes auf (receivers_unblock_538370) und blendet ein. Ende über finish(self, Ergebnis) an die Wurzel
-// (Ergebnisse 0..4, game/flow.h; Bedeutung vermutet, start-schleife.md 7 Frage 6).
+// (Ergebnisse 0..4, game/flow.h; belegt von w5-einsatz: 0 Abbruch, 1 Ziele erreicht, 2 Ziele verfehlt, 3 Leutnant tot,
+// 4 Neustart, Logzeilen 0x585048, 0x584fbc, 0x584f40, 0x584ee0, 0x584e74).
+//
+// Ergänzungen der Vorbereitung von Welle 6 (additiv, alle neuen virtuellen Funktionen mit Vorgabe, damit vorhandene
+// Umsetzungen und Attrappen weiter bauen): MissionOutcome::LieutenantDead, MissionHost::add_tick (Tick unabhängig von
+// Pause und Sperre), set_loading_text (Text 1 des Ladebildschirms je Abschnitt), begin_end_fade und end_fade_done
+// (Schlussblende vor dem Ende). Umsetzung der Engine-Seite und der Nutzung im Task: Paket w6-zusammenbau.
 #pragma once
 
 #include "core/frame_clock.h"
@@ -28,7 +34,8 @@
 namespace restta::mission {
 
 // Ausgang eines Einsatzes, wie ihn die Szene meldet. Running: läuft weiter.
-enum class MissionOutcome : uint8_t { Running, Won, Lost, Aborted, Restart };
+// LieutenantDead (Ergebnis 3) seit der Vorbereitung von Welle 6, hinten angehängt (Werte der übrigen bleiben).
+enum class MissionOutcome : uint8_t { Running, Won, Lost, Aborted, Restart, LieutenantDead };
 
 // Ein Einsatz zur Laufzeit: Welt, Terrain, Kamera, Einheiten, Skript. Umsetzung bei der Integration (im Test eine
 // Attrappe). Alle Aufrufe im Spielthread.
@@ -83,9 +90,24 @@ public:
     virtual uint32_t add_world_phase(int phase, TickFn fn) = 0;  // phase 0..4 = app::Phase::WorldA..WorldE
     virtual uint32_t add_draw(DrawFn fn) = 0;                    // Ebene Welt, vor Oberfläche und Blende
     virtual void remove(uint32_t handle) = 0;
+    // Je Tick auch bei angehaltener Welt und gesperrtem Einsatz (im Original der eigene Art-8-Zeitgeber des Einsatzes,
+    // timer_add_537610; Pausenmenü 0x34, Schlussblende). Vorgabe: kein Einhänger (0).
+    virtual uint32_t add_tick(TickFn fn) {
+        (void)fn;
+        return 0;
+    }
 
     // Übergang 0x3b der Wurzel (game::Flow::transition) für den Fortschritt; ungültig, wenn keiner läuft.
     virtual TaskId transition() const = 0;
+    // Text 1 des Ladebildschirms je Abschnitt (fn_4edb00: Locale 0x415 bis 0x41e über den Übergang). Vorgabe: nichts.
+    virtual void set_loading_text(int locale_line) { (void)locale_line; }
+    // Schlussblende (input_dispatch_1014_5b7e88_4f2140: auf Schwarz in 0x5b7f10 = 1.0 s, danach FadeDone). true: die
+    // Blende läuft, der Task wartet auf end_fade_done() und beendet sich erst dann. Vorgabe false: sofort beenden.
+    virtual bool begin_end_fade(float seconds) {
+        (void)seconds;
+        return false;
+    }
+    virtual bool end_fade_done() const { return true; }
 
     // Log: Zeilen des Originals ohne Zeilenumbruch; checkpoint für Profiler-Marken.
     virtual void log_line(std::string_view line) = 0;

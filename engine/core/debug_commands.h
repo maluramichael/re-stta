@@ -166,6 +166,19 @@ public:
     // Alle sichtbaren Befehle nach Namen sortiert.
     std::vector<Info> list() const;
 
+    // ---------------------------------------------------------------- Ziele "art:name" (Vorbereitung Welle 6)
+    // Pakete melden Arten von Klickzielen an, die click, drag und waitfor ui auflösen (z.B. "unit:Reid" oder "unit:12"
+    // zur Bildschirmlage einer Einheit, "world:300,150" zu einem Punkt der Karte). Der Resolver bekommt den Teil nach
+    // dem Doppelpunkt und liefert den Punkt in logischen Pixeln oder leer mit Grund in error (nicht im Bild, unbekannt).
+    // Später angemeldete Arten verdecken frühere gleichen Namens; remove(handle) meldet auch Ziele ab.
+    using TargetResolver = std::function<std::optional<Point>(std::string_view name, std::string& error)>;
+    Handle add_target(std::string_view kind, std::string_view usage, TargetResolver resolver);
+    // word = "art:name". kind_known: die Art ist angemeldet (sonst ist word kein Ziel dieser Form und der Aufrufer
+    // versucht die übrigen Formen). Leer bei unbekannter Art oder Fehler des Resolvers (Grund in error).
+    std::optional<Point> resolve_target(std::string_view word, std::string& error, bool& kind_known) const;
+    // Angemeldete Arten mit Aufruf (für help).
+    std::vector<Info> targets() const;
+
 private:
     struct Entry {
         Handle handle = 0;
@@ -173,7 +186,14 @@ private:
         std::string usage;
         Handler handler;
     };
+    struct Target {
+        Handle handle = 0;
+        std::string kind;
+        std::string usage;
+        TargetResolver resolver;
+    };
     std::vector<Entry> entries_;
+    std::vector<Target> targets_;
     Handle next_ = 1;
 };
 
