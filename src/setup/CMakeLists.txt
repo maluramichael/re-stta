@@ -32,6 +32,18 @@ foreach(d ${deltas})
     get_filename_component(name "${d}" NAME)
     payload_add("${name}" "${d}")
 endforeach()
+# dgVoodoo2 für Windows 7 und neuer (setup.c: is_win7). Laut Readme von dgVoodoo 2.87.6 ("Redistribution rights")
+# darf ein Spiel oder Mod einzelne, unveränderte Komponenten mitliefern: DDraw.dll und D3DImm.dll aus MS/x86 des
+# Original-Zips, dazu unsere eigene dgVoodoo.conf. Die DLLs liegen nicht im Repo.
+set(RESTTA_SETUP_DGVOODOO "D:/development/projects/re/stta-community-patch/work/dgvoodoo/zip/MS/x86" CACHE PATH
+    "MS/x86 aus dgVoodoo2_87_6.zip (DDraw.dll, D3DImm.dll, unverändert), nur lesen")
+if(EXISTS "${RESTTA_SETUP_DGVOODOO}/DDraw.dll" AND EXISTS "${RESTTA_SETUP_DGVOODOO}/D3DImm.dll")
+    payload_add("DDraw.dll" "${RESTTA_SETUP_DGVOODOO}/DDraw.dll")
+    payload_add("D3DImm.dll" "${RESTTA_SETUP_DGVOODOO}/D3DImm.dll")
+    payload_add("dgVoodoo.conf" "${CMAKE_CURRENT_SOURCE_DIR}/dgVoodoo.conf")
+else()
+    message(WARNING "dgVoodoo fehlt in ${RESTTA_SETUP_DGVOODOO}: Setup ohne Wrapper, unter Windows 10/11 startet das Spiel dann nicht")
+endif()
 string(APPEND payload_h "};\n")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/payload.h" "${payload_h}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc" CONTENT "${payload_rc}")
