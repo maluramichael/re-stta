@@ -45,6 +45,7 @@
 #define LAUNCHER_EXE L"restta-launcher.exe"
 #define SHORTCUT_NAME L"Starship Troopers (re-stta).lnk"
 #define OWN_KEY L"Software\\re-stta"
+#define HELP_URL L"https://github.com/maluramichael/re-stta#troubleshooting"
 #define BTS_GENERAL L"SPPD\\v1.00.000\\Display\\General"
 #define BTS_PREFS L"SPPD\\v1.00.000\\Display\\{5D81DC88-A7D2-4BFE-AF63-9CA4C08B4BEE}\\Preferences"
 #ifndef BCM_SETSHIELD
@@ -77,7 +78,10 @@ static void say(const wchar_t *fmt, ...)
     }
 }
 
+static void write_log(void);
+
 #include "patchcore.h"
+#include "dgvconf.h"
 #include "payload.h"
 
 static unsigned char *pkg_load(const wchar_t *name, DWORD *len)
@@ -105,6 +109,21 @@ static int is_vista(void)
     /* GetVersion: ohne Kompatibilitäts-Manifest höchstens 6.2, für ">= Vista" reicht das */
 #pragma warning(suppress: 4996)
     return LOBYTE(LOWORD(GetVersion())) >= 6;
+}
+
+/* dgVoodoo2 (DDraw.dll, D3DImm.dll, dgVoodoo.conf) ab Windows 7: Ohne Wrapper scheitert unter Windows 10/11 die
+   D3D-Initialisierung (kein Fenster, docs/installer.md), dgVoodoo braucht Direct3D 11. Unter XP und Vista läuft das
+   Spiel über das DirectDraw des Systems, dort bleiben die Dateien weg. */
+static int is_win7(void)
+{
+#pragma warning(suppress: 4996)
+    DWORD v = GetVersion();
+    return LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1);
+}
+
+static int is_wrapper_file(const wchar_t *name)
+{
+    return !lstrcmpiW(name, L"DDraw.dll") || !lstrcmpiW(name, L"D3DImm.dll") || !lstrcmpiW(name, DGV_CONF);
 }
 
 static void trim_dir(wchar_t *d)
@@ -413,6 +432,7 @@ static int do_install(const wchar_t *dir, int shortcut)
     for (i = 0; i < (int)(sizeof payload / sizeof payload[0]) && n < MAX_TODO - 1; i++) {
         int len = lstrlenW(payload[i].name);
         if (len > 4 && !lstrcmpiW(payload[i].name + len - 4, L".dlt")) continue;
+        if (is_wrapper_file(payload[i].name) && !is_win7()) continue;
         extra[n].rel = payload[i].name;
         extra[n].data = pkg_load(payload[i].name, &extra[n].len);
         if (!extra[n++].data) {
@@ -576,7 +596,16 @@ static void setup_refresh(HWND dlg)
     } else {
         mute = 1;
         if (core_detect(dir, &v)) {
-            wsprintfW(status, L"This game version is not supported. %s", lastmsg);
+            /* Details (Hashes) ins Protokollfeld und nach %TEMP%\restta-setup.log, damit der Spieler sie melden kann */
+            mute = 0;
+            loglen = 0;
+            logbuf[0] = 0;
+            say(L"Checked %s:", dir);
+            core_detect(dir, &v);
+            say(L"Fix: install the official patch 1.1 for Starship Troopers over this installation, then run this setup again. "
+                L"It replaces StarshipTroopers.exe and D3D.dll with known files. Help: " HELP_URL);
+            write_log();
+            lstrcpyW(status, L"This game version is not supported yet. Install the official patch 1.1, then run this setup again. Details below.");
         } else {
             wsprintfW(status, L"Found Starship Troopers %s. Setup installs re-stta (based on the Nvidia patch) and keeps a backup of the original files.", v->name);
             can = 1;
@@ -620,7 +649,8 @@ static void setup_install(HWND dlg)
         EnableWindow(GetDlgItem(dlg, IDC_BROWSE), FALSE);
         setup_done = 1;
     } else {
-        SetDlgItemTextW(dlg, IDC_STATUS, L"Installation failed, see the details below.");
+        write_log();
+        SetDlgItemTextW(dlg, IDC_STATUS, L"Installation failed, see the details below (also saved as restta-setup.log in your Temp folder).");
     }
     SendDlgItemMessageW(dlg, IDOK, BCM_SETSHIELD, 0, FALSE);
     EnableWindow(GetDlgItem(dlg, IDOK), TRUE);
@@ -862,6 +892,7 @@ static int launcher_save(HWND dlg)
         reg_set_dword(k, L"NoMovies", nomovies);
         RegCloseKey(k);
     }
+    dgv_set_fullscreen(game_dir, IsDlgButtonChecked(dlg, IDC_FULLSCREEN) == BST_CHECKED);
     if (bts_write(v, n)) return 1;
     MessageBoxW(dlg, L"Could not save the settings. On Windows XP this needs an administrator account.", TITLE, MB_ICONERROR);
     return 0;
@@ -917,7 +948,7 @@ static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 
 /* ---------- Start ---------- */
 
-static void write_quiet_log(void)
+static void write_log(void)
 {
     static char utf8[3 * sizeof logbuf / sizeof logbuf[0]];
     wchar_t tmp[MAX_PATH], path[MAX_PATH];
@@ -980,7 +1011,7 @@ static int run(void)
         rc = (int)DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_SETUP), NULL, setup_proc, (LPARAM)&a);
     }
     if (rc == RUN_UNINSTALL) rc = run_uninstall(game_dir, 0, 0);
-    if (quiet) write_quiet_log();
+    write_log();   /* immer: %TEMP%\restta-setup.log, auch für Meldungen aus dem Fenster */
     return rc;
 }
 
