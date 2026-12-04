@@ -1,5 +1,6 @@
 // Missionsskript C1M2, erster Kampagneneinsatz (Klasse 9, table_register_9_4b19d0 0x4b19d0: Handler fn_4b1a30
-// 0x4b1a30, Daten 0x2a8 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m2.
+// 0x4b1a30, Daten 0x2a8 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m2, seit Welle 8 (w8-c1m2) nur
+// noch über die gemeinsamen Ereignisse aus game/events.h (Entscheidung 13.27).
 //
 // Das Original ist eine einzige Nachrichtenfunktion ohne eigene Hilfsfunktionen außer den Rückrufen
 // send_cmd_35fff_cb_4b2ce0, unit_type22_dispatch_350_4b2d00, computer_state3_send_353_4b2d30 und
@@ -7,7 +8,10 @@
 // Decompilat aus dem eigenen Ghidra-Projekt. Anders als C1M1A schreibt C1M2 fast keine Logzeilen: es gibt weder
 // "C1M2: Create" noch "C1M2: Mission completed". Wörtlich vorhanden sind nur "Unit entering SS2!" 0x56dda4,
 // "Unit entering SS2A!" 0x56dd84, "Unit entering SS3!" 0x56dd6c, "Unit entering SS6" 0x56dd3c (steht auf dem Weg
-// "alle Wanzenlöcher zerstört", obwohl es keinen Knoten SS6 gibt) und "Dropship complete!" 0x56dd54.
+// "alle Wanzenlöcher zerstört", obwohl es keinen Knoten SS6 gibt) und "Dropship complete!" 0x56dd54. Den Sieg
+// belegen in der Engine darum die Zeilen der Steuerung und des Einsatzes: "Missionssteuerung: Ausgang gewonnen
+// (Mission completed)" (MissionController::finish) und ">[MISSIONCONTROLLER] ... SUCCESS!! Hooray!!! :)" (0x584fbc,
+// mission/mission_task.cpp nach 0x924 mit 1).
 //
 // Zielkette (Feld +0x18 ist der Zustand; Sieg allein über die Wanzenlöcher und die Rückholung):
 //
@@ -15,13 +19,18 @@
 //   Create              -                                Nachricht 1                            Zahl der Löcher
 //                                                                                               +0x60 = Einheiten
 //                                                                                               Typ 0x22 (UNIMAN
-//                                                                                               0x134), Sequenz
-//                                                                                               DropShip, Zustand 0
+//                                                                                               0x134), Rückholzone
+//                                                                                               RZone angelegt
+//                                                                                               (RetrievalZone
+//                                                                                               Create, b = 1),
+//                                                                                               Sequenz DropShip,
+//                                                                                               Zustand 0
 //   0                   Landung                          0x915 vom Landungsschiff ->            Zustand 1
-//                                                        ScriptSignal "dropship_landed"
+//                                                        DropshipLanded (nur die erste)
 //   1                   nächstes Bild                    Nachricht 8                            Musik 0xb, Zustand 4
-//   Sequenz DropShip    Ende der Sequenz                 0xc13 -> ScriptSignal "sequence_end"   Dialog 0 (0x56dcd0),
-//                                                        (a = 0)                                Zieltext 0x292
+//   Sequenz DropShip    Ende der Sequenz                 0xc13 -> SequenceEnded (a = 0)         Dialog 0 (0x56dcd0),
+//                                                                                               Zieltext 0x292 mit
+//                                                                                               Zahl
 //   Knoten SS2 / SS2A   Strike-Team betritt              0x913 -> "node:SS2", "node:SS2A"       Zustand 2 bzw. 3:
 //                                                                                               Soldaten der Gruppe
 //                                                                                               A bzw. B nach 10 s
@@ -34,22 +43,31 @@
 //                                                                                               Dialog 2 (0x56dd00),
 //                                                                                               Zieltext 0x294 und
 //                                                                                               0x290, Rückholzone
-//                                                                                               aktiv (Marke
-//                                                                                               "c1m2_rzone")
-//   Rückholung          Leutnant ruft das Boot           0x928 (HUD, Spezialbefehl "call         Sequenz ret-in
-//                                                        retrieval") -> "call_retrieval"
-//   Sequenz ret-in      Ende der Sequenz                 0xc13 -> "sequence_end" (a = 2)         Dialog 3 (0x56dd18),
+//                                                                                               aktiv (RetrievalZone
+//                                                                                               Activate)
+//   Rückholung          Leutnant ruft das Boot           0x928 (HUD, Sonderbefehl "call         Sequenz ret-in
+//                                                        retrieval") -> RetrievalCalled
+//   Sequenz ret-in      Ende der Sequenz                 0xc13 -> SequenceEnded (a = 2)          Dialog 3 (0x56dd18),
 //                                                                                               Zustand 5
 //   5                   Zeit +0x0c über 12 s (0x55c3f0)   Nachricht 8                            0x924 mit 1: Sieg
+//
+// Rückholung in C1M2 ohne Einsteigen (belegt): ret-in.sse ist "c1m2sBotched RetrievalD.max" (Kopf [Definition]) mit
+// den Objekten SSRetrievalBoat, SSRetrievalBoatExplode und ExplosionEffect; das Boot wird abgeschossen
+// (RetrievalBoatDie bei 86720 von 96000, ohne DoorOpen). fn_4b1a30 behandelt weder 0x917 (Boot gelandet) noch ruft es
+// missioncont_unlock_rzone_4f3180; der Sieg folgt allein aus dem Ende von ret-in (Länge 96000, 20 s bei 4800 je s,
+// vermutet) und 12 s. Darum schickt C1M2 nur Create und Activate an die Rückholung, liest weder RetrievalState noch
+// RetrievalBoatLanded noch UnitRetrieved.
 //
 // Niederlage: Das Skript hat keinen eigenen Zweig. 0x919 (Leutnant tot) und 0x939 (Resurrect) merken bzw. holen nur
 // die Zeit +0x0c; den Ausgang "Leutnant tot" meldet im Original das HUD (0x584ee0), in der Engine
 // mission::MissionController (UnitLeader tot, MissionOutcome::LieutenantDead).
 //
-// Was das Original über Nachrichten an andere Objekte schickt und in ScriptHost kein Gegenstück hat, meldet das Skript
-// als GameEvent ScriptSignal mit den Marken unten (Präfix "c1m2_"). Was andere Objekte des Originals an die Mission
-// schicken (Landungsschiff, Sequenzen, HUD) und die Engine nicht erzeugt, erwartet es als ScriptSignal mit den
-// Eingangsmarken unten (ohne Präfix, weil dieselben Nachrichten an jede Mission gehen).
+// Ereignisse (13.27): liest DropshipLanded, DropshipDone, SequenceEnded, SequenceMessage (a = 0x93a, 0x92c),
+// RetrievalCalled, UnitKilled, ScriptSignal "node:..." (Steuerung) und die Eingangsmarke kSignalFlybyEnd; schreibt
+// SequenceStart (mission::start_sequence, a = Index in c1m2_sequences()), RetrievalZone (mission::retrieval_zone) und
+// den Zieltext über ScriptHost::show_objective_text. Was im Original an andere Objekte geht und keine eigene Art hat
+// (Kartenobjekte zeigen und verbergen ohne Welt, Wanzenlöcher nach Modus, Überflüge, Explosionen und Leuchtkörper),
+// bleibt ausgehende ScriptSignal mit Präfix "c1m2_" (13.27 d).
 #pragma once
 
 #include "core/math.h"
@@ -85,13 +103,16 @@ inline constexpr int kC1m2DialogueRetrieval = 3;  // 0x56dd18: Sequenz ret-in zu
 std::span<const C1m2Dialogue> c1m2_dialogues();
 const C1m2Dialogue* c1m2_dialogue(int number);
 
-// Skriptsequenzen (scripted_sequence_load_51ad50 in Create, gestartet mit table_instance_new_1f_51ba50). Die Engine
-// hat noch keinen Spieler für .SSE; das Skript meldet den Start über die Marke kSignalC1m2Sequence (a = Index) und
-// erwartet das Ende als kSignalSequenceEnd mit demselben a.
+// Skriptsequenzen (scripted_sequence_load_51ad50 in Create, gestartet mit table_instance_new_1f_51ba50(def, 0, 0)).
+// Das Skript startet sie über mission::start_sequence mit a = index (Kennung je Einsatz eindeutig, 13.27 b) und
+// erkennt ihr Ende an SequenceEnded mit demselben a (im Original vergleicht 0xc13 den Zeiger der Definition).
+// flags: kSequenceCamera, wenn die .sse eine Kamerakomponente mit Befehl 1 hat (DropShip "Camera" N0C0=1 1, ret-in
+// "CAM" N0C0=1 1; ss2B hat keine Kamera); Datentest gegen die Installation.
 struct C1m2Sequence {
     int index = 0;
     uint32_t address = 0;  // Pfad in der Exe
     std::string_view path;
+    int32_t flags = 0;     // Schalter für SequenceStart (b)
 };
 inline constexpr int kC1m2SequenceCount = 3;
 inline constexpr int kC1m2SequenceDropship = 0;  // Feld +0x16c, Instanz +0x1a4
@@ -136,6 +157,8 @@ struct C1m2Values {
     int explosion_effect_b;       // 0x23
     int flyby_instance;           // 0xef: table_instance_new_5379f0 in Zustand 4 (Überflug, Ende 0x1c14)
     int flare_instance;           // 0x7b: table_instance_new_5379f0 in Zustand 4
+    int rzone_entry_flags;        // 1: table_add_entry_4f2a80(RZone, 1, 0) setzt Bit 0 des Eintrags (Bit 1 aus dem
+                                  // dritten Wert bleibt aus); als RetrievalZone Create b
 };
 const C1m2Values& c1m2_values();
 
@@ -165,20 +188,18 @@ inline constexpr int kC1m2TextOneLeft = 0x291;     // noch ein Loch
 inline constexpr int kC1m2TextCountHead = 0x292;   // "%s %d %s" 0x56dd30: 0x292, Zahl, 0x293
 inline constexpr int kC1m2TextCountTail = 0x293;
 inline constexpr int kC1m2TextRetrieval = 0x294;   // Rückholung
+inline constexpr std::string_view kC1m2CountFormat = "%s %d %s";  // 0x56dd30
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// Nachrichten der Sequenzobjekte an die Mission (SequenceMessage a), die fn_4b1a30 behandelt.
+inline constexpr int32_t kC1m2MessageShowAsthetic = 0x93a;  // ssc1m2ss2_on_message_501120 (SSC1M2SS2 in ss2B.SSE):
+                                                            // Kartenobjekt "Strange Asthetic Th" zeigen; in C1M2 ist
+                                                            // 0x93a nicht der Stop-Knopf (nur C1M1A)
+inline constexpr int32_t kC1m2MessageDropshipLeave = 0x92c; // Landungsschiff, solange DropShip läuft: Instanz 0xf4
+                                                            // (SSDropShipLeave) setzt das Strike-Team ab
 
-// Ausgehend (das Skript sendet):
-// Sequenz starten (table_instance_new_1f_51ba50): a = Index in c1m2_sequences(), b = 1.
-inline constexpr std::string_view kSignalC1m2Sequence = "c1m2_sequence";
-// Rückholzone aktiv (table_entry_flag4_set_4f2d00 mit dem Knoten RZone, a = 1): Bit 4 am Eintrag der Zone,
-// Rückholsymbol am Knoten (list_entry_add_flags_400_4f78f0) und die HUD-Schalter 0x80/0x100 (+0x28) gesetzt
-// (owner_flag28_bit7_4adea0(0), owner_flag28_bit8_4aded0(0): mit 0 wird gesetzt, also gesperrt). Frei gibt den
-// Spezialbefehl "call retrieval" (command_buttons_update_4a98f0 prüft +0x28 & 0x100) erst MISSCONT je Bild
-// (table_entries_update_4f2ea0 -> table_entry_set_state_4f3020 Zustand 3 -> owner_flag28_bit8_4aded0(1)): Zone aktiv,
-// Leutnant (erster Platz des Strike-Teams) höchstens 40 m vom Knoten (Abstand² <= 0x55c8b0 = 1600) und Wert +8 des
-// Eintrags 0 (vermutet: kein Gegner in der Zone, sonst Zustand 2). pos = Lage von RZone.
-inline constexpr std::string_view kSignalC1m2RZone = "c1m2_rzone";
+// ---------------------------------------------------------------- Marken für ScriptSignal (Text), 13.27 d
+
+// Ausgehend (das Skript sendet; ohne eigene Art in game/events.h):
 // Modus der Wanzenlöcher setzen (computer_state3_send_353_4b2d30: 0x353 an alle Löcher, deren Datei id = a hat),
 // a = id (3), b = Modus (1 alarmiert, mission::HoleMode::Alert).
 inline constexpr std::string_view kSignalC1m2BugholeMode = "c1m2_bughole_mode";
@@ -189,19 +210,8 @@ inline constexpr std::string_view kSignalC1m2Ambient = "c1m2_ambient";
 // 1 Instanz "c1m2DamRet2", b = 1 verbergen, 0 zeigen. Mit Welt setzt das Skript world::kInstanceHidden selbst.
 inline constexpr std::string_view kSignalC1m2Instance = "c1m2_instance";
 
-// Eingehend (andere Objekte des Originals an die Mission; Engine: Integration bzw. spätere Pakete):
-// 0x915 Landungsschiff gelandet (dropship_on_message_512180): pos = Landepunkt.
-inline constexpr std::string_view kSignalDropshipLanded = "dropship_landed";
-// 0x916 Landungsschiff fertig ("Dropship complete!").
-inline constexpr std::string_view kSignalDropshipComplete = "dropship_complete";
-// 0x928 Leutnant ruft die Rückholung (command_buttons_update_4a98f0, Spezialbefehl 0xc "call retrieval" 0x56c96c).
-inline constexpr std::string_view kSignalCallRetrieval = "call_retrieval";
-// 0xc13 Skriptsequenz zu Ende ("Scripted Sequence Dying"): a = Index, wie ihn das Skript beim Start gemeldet hat.
-inline constexpr std::string_view kSignalSequenceEnd = "sequence_end";
-// 0x93a aus der Sequenz ss2 (ssc1m2ss2_on_message_501120): Kartenobjekt "Strange Asthetic Th" zeigen. In C1M2 ist
-// 0x93a nicht der Stop-Knopf (der gehört nur zu C1M1A, c1m1a_dispatch_93a_4e8360).
-inline constexpr std::string_view kSignalC1m2ShowAsthetic = "c1m2_show_asthetic";
-// 0x1c14 Überflug zu Ende (Instanz 0xef).
+// Eingehend (ohne eigene Art): 0x1c14 Überflug zu Ende (Instanz 0xef, angelegt über kSignalC1m2Ambient). Gilt für
+// C1M2 und C1M3 (dieselbe Nachricht an jede Mission); niemand sendet sie bisher, das Skript liest sie nur.
 inline constexpr std::string_view kSignalFlybyEnd = "flyby_end";
 
 class C1m2Script final : public MissionScript {
@@ -221,12 +231,14 @@ public:
     const std::array<game::units::UnitId, 3>& group_b() const { return group_b_; }
     bool bugholes_cleared() const { return cleared_; }
     int rzone_leave_count() const { return rzone_leave_; }
+    const std::string& objective_text() const { return objective_text_; }
 
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_bughole_destroyed(ScriptHost& host);           // 0x918
     void on_sequence_end(ScriptHost& host, int index);     // 0xc13
+    void on_call_retrieval(ScriptHost& host);              // 0x928
     void on_frame(ScriptHost& host, double seconds);       // 8
     void ambient(ScriptHost& host, double seconds);        // Zustand 4
 
@@ -234,6 +246,7 @@ private:
     void alert_troopers(ScriptHost& host, const std::array<game::units::UnitId, 3>& group);
     bool move_group(ScriptHost& host, const std::array<game::units::UnitId, 3>& group, float dx);
     void start_sequence(ScriptHost& host, int index);
+    void show_count(ScriptHost& host);                     // "%s %d %s" nach +0x68, send_72b_4add70
     void play(ScriptHost& host, int number);
     void set_instance_hidden(ScriptHost& host, int which, bool hidden);
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
@@ -260,7 +273,8 @@ private:
     bool flag_4c_ = false;            // +0x4c (Create 1, alle Löcher 0, 0x928 1; nicht gelesen)
     bool retrieval_done_ = false;     // +0x54 Sequenz ret-in zu Ende
     int bugholes_left_ = 0;           // +0x60
-    int objective_line_ = -1;         // Text +0x68 (char[]; hier die zuletzt gezeigte Zeile)
+    int objective_line_ = -1;         // Text +0x68 (char[]): zuletzt gezeigte Zeile, bei "%s %d %s" 0x292
+    std::string objective_text_;      // Text +0x68 zusammengesetzt (leer, wenn eine Zeile gilt)
     std::optional<vec3> rzone_;       // +0x168 Knoten RZone
     bool dropship_playing_ = false;   // +0x1a4 Instanz der Sequenz DropShip (0x92c prüft sie)
     bool sequence_busy_ = false;      // +0x1dc
@@ -276,10 +290,12 @@ private:
     float effect_delay_ = 0.0f;       // +0x298
     float effect_timer_ = 0.0f;       // +0x29c
 
-    // Engine: Zeiger der Ereigniswarteschlange, gezählte Löcher.
+    // Engine: Zeiger der Ereigniswarteschlange, gezählte Löcher, erste Landung, ret-in gestartet.
     uint64_t cursor_ = 0;
     bool created_ = false;
     bool finished_ = false;
+    bool landed_ = false;             // erste DropshipLanded ausgewertet (13.27 c)
+    bool retrieval_started_ = false;  // ret-in einmal gestartet (+0x1cc gesetzt)
     uint32_t move_serial_ = 0;
     std::vector<game::units::UnitId> holes_seen_;  // schon gezählte Löcher (je Einheit nur ein 0x918)
 };

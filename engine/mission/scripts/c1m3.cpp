@@ -1,20 +1,23 @@
-// Missionsskript C1M3 (Paket w7-skripte-c1m2). Ablauf, Zielkette und Belege im Kopf von c1m3.h.
+// Missionsskript C1M3 (Paket w7-skripte-c1m2, seit w8-c1m2 auf den gemeinsamen Ereignissen, Entscheidung 13.27).
+// Ablauf, Zielkette und Belege im Kopf von c1m3.h.
 //
 // Abbildung der Nachrichten des Originals (fn_4b2fe0) auf die Engine:
 //   1 Create, 2 Destroy, 8 je Bild    -> create(), destroy(), tick()
 //   0x913 Knoten                       -> ohne Wirkung (das Original antwortet nur mit 1)
-//   0x915 Landung                      -> aus begin_mission direkt (das Original schickt sie sich selbst); von außen
-//                                         als ScriptSignal "dropship_landed"
+//   0x915 Landung                      -> aus begin_mission direkt (das Original schickt sie sich selbst);
+//                                         DropshipLanded von außen ist nie die erste Landung (Kopf von c1m3.h) und
+//                                         bleibt ohne Wirkung
 //   0x918 Wanzenloch zerstört          -> UnitKilled mit Typ 0x22 (nur Logzeile)
 //   0x919 Leutnant tot                 -> UnitKilled einer Einheit mit UnitLeader: Logzeile und Halt
 //   0x91a Terraner tot                 -> UnitKilled der Partei Human (Logzeilen)
 //   0x91c Bug tot (a5 = Typ)           -> UnitKilled mit Typ 0x15 (Plasma-Bug)
 //   0x927 Terraner wach                -> UnitAwake
-//   0x928 Rückholung gerufen           -> ScriptSignal "call_retrieval"
+//   0x928 Rückholung gerufen           -> RetrievalCalled
 //   0x929 Uhr der Taktikkarte abgelaufen -> eigene Uhr des Skripts (ABWEICHUNG, siehe on_frame)
-//   0xc13 Sequenz zu Ende              -> ScriptSignal "sequence_end" (a = Index)
+//   0xc13 Sequenz zu Ende              -> SequenceEnded (a = Index in c1m3_sequences())
 //   0x1717 Sprechkopf zu Ende          -> DialogueFinished
-//   0x1c14 Überflug zu Ende            -> ScriptSignal "flyby_end" (nur Logzeile)
+//   0x1c14 Überflug zu Ende            -> ScriptSignal kSignalFlybyEnd (nur Logzeile, keine eigene Art)
+//   an Bord (Flags 0x1000000/0x4000)   -> UnitRetrieved der Rückholung (zählt in on_ground nicht mehr)
 // Nicht nachgebildet: 0x935 "Fake retrieval." und 0x939 "Resurrect." (Test- bzw. Schummelnachrichten, Entscheidung
 // 13.13), 0x1413 "Sound finished" (nur Logzeile; SoundFinished der Engine kommt für jeden Ton), das Flackern der
 // Lagerfeuer (field70_set_reciprocal_timer4_4b4bc0, ein rand() je Licht alle 0.0625 s; die Engine hat keine Lichter
@@ -25,7 +28,10 @@
 
 #include "core/files.h"
 #include "core/log.h"
+#include "mission/retrieval.h"
+#include "mission/scripts/c1m2.h"
 #include "mission/scripts/scripts.h"
+#include "mission/sequence_player.h"
 #include "world/world.h"
 
 #include <cmath>
@@ -69,8 +75,13 @@ void C1m3Script::create(ScriptHost& host) {
     cursor_ = host.events().next_seq();
     created_ = true;
     const C1m3Values& v = c1m3_values();
-    host.log("C1M3: Set retrieval zone");  // 0x56e870 (c1m3_set_retrieval_zone_4b4410)
+    // c1m3_set_retrieval_zone_4b4410: Knoten RZone, table_add_entry_4f2a80(Knoten, 1, 0), Lage nach +0x3c.
+    // ABWEICHUNG: Das Original prüft nicht, ob es den Knoten gibt (Absturz ohne RZone); hier nur mit Knoten.
+    host.log("C1M3: Set retrieval zone");  // 0x56e870
     rzone_ = host.node_position(kC1m3RZone);
+    if (rzone_)
+        (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m3RZone, *rzone_,
+                                      v.rzone_entry_flags);
     effect_timer_ = 0.0f;
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
     host.log("C1M3: Play battle music");  // 0x56e574
@@ -141,23 +152,22 @@ void C1m3Script::tick(ScriptHost& host, double seconds) {
 void C1m3Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
         case EventKind::ScriptSignal:
-            if (e.text == kSignalC1m3Sequence) break;  // eigene Marke
-            if (e.text == "dropship_landed") {
-                on_landed(host);
-            } else if (e.text == "call_retrieval") {
-                on_call_retrieval(host);
-            } else if (e.text == "sequence_end") {
-                on_sequence_end(host, e.a);
-            } else if (e.text == "flyby_end") {
-                host.log("C1M3: Flyby ended.");  // 0x56e250
-            } else if (e.text == kSignalUnitRetrieved) {
-                retrieved_.push_back(e.unit);
-            }
+            if (e.text == kSignalFlybyEnd) host.log("C1M3: Flyby ended.");  // 0x56e250 (0x1c14)
+            break;
+        case EventKind::SequenceEnded:  // 0xc13, Kennung a wie beim Start (13.27 b); den Pfad prüft das Skript nicht
+            if (e.a < 0 || e.a >= kC1m3SequenceCount) break;
+            on_sequence_end(host, e.a);
+            break;
+        case EventKind::RetrievalCalled: on_call_retrieval(host); break;  // 0x928
+        case EventKind::UnitRetrieved:
+            for (const UnitId id : retrieved_)
+                if (id == e.unit) return;
+            retrieved_.push_back(e.unit);
             break;
         case EventKind::UnitAwake: on_awake(host, e.unit); break;
         case EventKind::UnitKilled: on_unit_killed(host, e); break;
         case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
-        default: break;
+        default: break;  // DropshipLanded: siehe Kopf von c1m3.h (nur die eigene Landung in begin_mission zählt)
     }
 }
 
@@ -316,7 +326,7 @@ void C1m3Script::on_sequence_end(ScriptHost& host, int index) {
 
 // 0x928 (HUD, Spezialbefehl "call retrieval"). ORIGINAL: ohne Prüfung von Bit 0x100; die Sperre liegt im HUD
 // (+0x28 Bit 0x100, MISSCONT table_entries_update_4f2ea0 gibt frei, wenn die Zone aktiv ist und der Leutnant
-// höchstens 40 m vom Knoten RZone steht).
+// höchstens 40 m vom Knoten RZone steht). Logzeilen und Bit 0x200 bei jedem Ruf, ret_in nur beim ersten (trigger).
 void C1m3Script::on_call_retrieval(ScriptHost& host) {
     host.log("C1M3: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");  // 0x56e3b0
     log_line(host, "C1M3:   SGF_C1M3_RETRIEVAL_START %s.", (bits_ & kC1m3RetrievalStart) ? "set" : "cleared");
@@ -428,22 +438,27 @@ void C1m3Script::trigger(ScriptHost& host, uint32_t ev) {
             retrieval_left_ = v.retrieval_seconds;
             signal(host, kSignalC1m3Timer, 0, 1, v.retrieval_seconds);
             host.play_music(v.retrieval_music);
-            signal(host, kSignalC1m3RZone, 1, 0, 0.0f, kNoUnit, rzone_.value_or(vec3{}));
+            zone(host, static_cast<int>(RetrievalAction::Activate));  // table_entry_flag4_set_4f2d00(+0x16c)
             break;
         case kC1m3RetrievalStart:
             host.log("C1M3: Start retrieval sequence");  // 0x56e674
             bits_ |= ev;
-            signal(host, kSignalC1m3Sequence, kC1m3SequenceRetIn, 1);
+            // ABWEICHUNG: Das Original legt bei jedem 0x928 eine neue Instanz von ret_in an; hier höchstens eine, weil
+            // die Kennung einer Sequenz je Einsatz eindeutig ist (13.27 b) und Bit 0x400 ein zweites Ende übergeht.
+            if (!retrieval_started_) {
+                retrieval_started_ = true;
+                start_sequence(host, kC1m3SequenceRetIn);
+            }
             return;  // ohne Zeit +0x4c = 0
         case kC1m3BoatLanded:
             host.log("C1M3: Retrieval boat landed");  // 0x56e694
             bits_ |= ev;
-            signal(host, kSignalC1m3RZone, 2, 0, 0.0f, kNoUnit, rzone_.value_or(vec3{}));  // missioncont_unlock_rzone
+            zone(host, static_cast<int>(RetrievalAction::Unlock));  // missioncont_unlock_rzone_4f3180(+0x16c)
             return;
         case kC1m3RetrievalOut:
             host.log("C1M3: Play retrieval out");  // 0x56e658
             bits_ |= ev;
-            signal(host, kSignalC1m3Sequence, kC1m3SequenceRetOut, 1);
+            start_sequence(host, kC1m3SequenceRetOut);
             host.log("C1M3: Play victory music");  // 0x56e63c
             host.play_music(v.victory_music);       // Strom 7 aus, sound_stream_close_then_play_8_4f2350
             break;
@@ -480,7 +495,7 @@ void C1m3Script::begin_mission(ScriptHost& host) {
 void C1m3Script::camp_fire(ScriptHost& host) {
     const C1m3Values& v = c1m3_values();
     host.log("C1M3: Begin camp fire scene");  // 0x56e91c
-    signal(host, kSignalC1m3Sequence, kC1m3SequenceInit, 1);
+    start_sequence(host, kC1m3SequenceInit);
     // ABWEICHUNG: Feuer 1 und 2 stehen im Original an den Einträgen Fire01/Fire02 der Sequenz c1m3init
     // (table_entry_by_name_51bb70); ohne Leser der Sequenzen bleiben die Vorgaben der Exe.
     const auto fires = c1m3_fires();
@@ -571,8 +586,8 @@ void C1m3Script::ambient(ScriptHost& host, double seconds) {
 // ---------------------------------------------------------------- Hilfen
 
 // unit_count_flag_filter_497ba0(…, 0x1004000, 0x10000000): Plätze des Strike-Teams, lebend, mit Bit 0x10000000 und
-// ohne 0x1004000. Engine: lebende Einheiten mit UnitStrikeTeam, die nicht an Bord gemeldet sind (unit_retrieved) und
-// nicht verborgen sind.
+// ohne 0x1004000. Engine: lebende Einheiten mit UnitStrikeTeam, die nicht an Bord gemeldet sind (UnitRetrieved) und
+// nicht verborgen sind (die Rückholung verbirgt Einheiten an Bord, mission/retrieval.h).
 int C1m3Script::on_ground(ScriptHost& host) const {
     int n = 0;
     host.units().for_each([&](const Unit& u) {
@@ -596,6 +611,21 @@ int C1m3Script::slot_of(UnitId unit) const {
 void C1m3Script::show_count(ScriptHost& host, int count) {
     (void)count;
     host.show_objective(c1m3_text(state_));
+}
+
+// table_instance_new_1f_51ba50(def, 0, 0): SequenceStart mit a = Index, text = Pfad, b = Schalter der Tabelle, ohne
+// Darsteller (die Plätze "Trooper%02d" setzt das Skript selbst über kSignalC1m3Place, Nachricht 0x24b je Einheit).
+void C1m3Script::start_sequence(ScriptHost& host, int index) {
+    if (index < 0 || index >= kC1m3SequenceCount) return;
+    const C1m3Sequence& q = c1m3_sequences()[static_cast<size_t>(index)];
+    (void)mission::start_sequence(host.events(), q.index, q.path, q.flags);
+}
+
+// Rückholzone RZone (+0x16c): Activate (table_entry_flag4_set_4f2d00) bzw. Unlock (missioncont_unlock_rzone_4f3180).
+// Lage aus +0x3c (ohne Knoten der Nullvektor: Lage aus dem Wegnetz, mission/retrieval.h).
+void C1m3Script::zone(ScriptHost& host, int action) {
+    (void)mission::retrieval_zone(host.events(), static_cast<RetrievalAction>(action), kC1m3RZone,
+                                  rzone_.value_or(vec3{}));
 }
 
 void C1m3Script::play(ScriptHost& host, int number) {

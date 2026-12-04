@@ -1,13 +1,15 @@
 // Missionsskript C1M6 (Klasse 13, table_entry_init_id0d_4e27a0 0x4e27a0: Handler entry_d_message_4e27f0 0x4e27f0,
-// Daten 0x140 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m6.
+// Daten 0x140 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m6, seit Welle 8 (w8-c1m6) auf den gemeinsamen
+// Ereignissen (Entscheidung 13.27).
 //
 // Das Original ist eine Nachrichtenfunktion mit einem Datenblock und einer Zustandsmaschine; hier eine eigene Klasse mit
 // denselben Feldern unter eigenen Namen (Offsets im Kommentar). Gelesen am Nachbau src/re/game/text_w24_8.cpp (0x4e27f0,
 // naked asm) und text_4e.cpp über Ghidra (Decompilat und Disassembly, Zeichenketten an den push-Adressen):
 //   0x4e27f0 entry_d_message_4e27f0   Nachrichten 1 Create, 2 Destroy, 6 Zeitgeber in ms, 8 je Bild, 0x913 Knoten,
-//                                     0x915 Landung, 0x916 Landungsschiff fertig, 0x91a Terraner tot, 0x91f Bug gefangen,
-//                                     0x92c, 0x935 Rückholung, 0xc13 Skriptsequenz endet, 0x939, 0x93a bis 0x940,
-//                                     0x1717 Sprechkopf zu Ende
+//                                     0x915 Landung, Sprungtabelle re_sw_4e33ec für 0x916 bis 0x92c (0x916
+//                                     Landungsschiff fertig, 0x91a Terraner tot, 0x91f Bug abgeholt, 0x92c Instanz der
+//                                     Klasse 0xf4; alle übrigen, auch 0x91d und 0x928, ohne Fall), 0x935, 0x939 bis
+//                                     0x940, 0xc13 Skriptsequenz endet, 0x1717 Sprechkopf zu Ende
 //   0x4e35f0 fn_4e35f0                Zustände 0 bis 0x14 (Feld +0x00)
 //   0x4e3580 c1m6_change_state_4e3580 Zustand wechseln: Logzeile "C1M6 Changed State [%d]" (0x57a040), Bit 0x8000 löschen,
 //                                     +0x08 aus der Tabelle 0x579e84, sofort fn_4e35f0, Zieltext für 5, 6, 10, 13, 17
@@ -16,15 +18,18 @@
 //   0x4e3db0 check_units_set_flag2000_4e3db0.
 // C1M6 schreibt außer den Zustandswechseln und "Dropship complete!" keine eigenen Logzeilen; die Sequenzen
 // (ssc1m6ss3_on_message_503290 "C1M6SS3 killed", c1m6_ss4_message_503430 "C1M6SS4 killed", Colonel Owen) gehören den
-// Skriptsequenzen, nicht dem Missionsskript (Befund im Bericht).
+// Skriptsequenzen, nicht dem Missionsskript.
 //
-// Die Mission hängt an sechs Skriptsequenzen (Export/SSE/c1m6/*.SSE): Landung, Owen, Rückholboot. Was die Sequenzen an
-// das Skript schicken (Ende 0xc13, Einheit melden 0x93d, Dialog 0x93e, Landung 0x915, 0x916), kommt als ScriptSignal
-// kSignalC1m6Message mit der Nummer des Originals; das Abspielen meldet das Skript als kSignalC1m6Sequence.
+// Schnittstelle zur Engine (13.27): Sequenzen über mission::start_sequence (a = Index in c1m6_sequences()) und
+// SequenceEnded; Landung über DropshipLanded (nur die erste), DropshipDone; Fang über CaptureCollected (0x91f);
+// Rückholzone über mission::retrieval_zone, Stand der Zone über RetrievalState, Einsteigen über UnitRetrieved;
+// Nachrichten der Sequenzobjekte (0x935, 0x939 bis 0x940) über SequenceMessage. Was keine eigene Art hat, bleibt
+// ausgehende ScriptSignal mit Präfix "c1m6_" (13.27 d, Marken unten).
 #pragma once
 
 #include "core/math.h"
 #include "game/units/unit.h"
+#include "mission/retrieval.h"
 #include "mission/script.h"
 
 #include <cstdint>
@@ -32,6 +37,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace restta::mission::scripts {
 
@@ -48,10 +54,14 @@ inline constexpr int kC1m6DialogueCount = 7;
 std::span<const C1m6Dialogue> c1m6_dialogues();
 const C1m6Dialogue* c1m6_dialogue(int number);  // nullptr ohne
 
-// Skriptsequenzen (scripted_sequence_load_51ad50 in Create; Platz +0x10 + 4 i, +0x18 bleibt leer).
+// Skriptsequenzen (scripted_sequence_load_51ad50 in Create; Platz +0x10 + 4 i, +0x18 bleibt leer). index ist die
+// Kennung in SequenceStart/SequenceEnded (a), path der Spielpfad wie in der Exe. flags: kSequenceCamera, wo die .sse
+// eine Komponente "Camera" mit Befehl "1 1" hat (Kamera an; Datentest gegen die Dateien der Installation).
 struct C1m6Sequence {
+    int32_t index = 0;
     uint32_t path_address = 0;
     std::string_view path;
+    int32_t flags = 0;
 };
 inline constexpr int kC1m6SequenceCount = 6;
 enum C1m6SequenceIndex : int32_t {
@@ -63,6 +73,7 @@ enum C1m6SequenceIndex : int32_t {
     kC1m6SeqRetOut = 5,  // c1m6RET_OUT.SSE, +0x28, Instanz +0x44
 };
 std::span<const C1m6Sequence> c1m6_sequences();
+const C1m6Sequence* c1m6_sequence(int32_t index);  // nullptr ohne
 
 // Zeitgeber in ms (timer_ms_add_e0_537530 in fn_4e35f0) je Zustand.
 struct C1m6Timers {
@@ -101,41 +112,39 @@ std::span<const int32_t> c1m6_state_table();
 
 // Namen der Exe (Bezeichner).
 inline constexpr std::string_view kC1m6RZone = "RZone";  // 0x56ddcc
+// Schalter der Rückholzone (RetrievalZone b beim Anlegen): table_add_entry_4f2a80(Knoten, 1, 0) in Create, also Bit 0
+// (zweites Argument) ohne Bit 1 (drittes).
+inline constexpr int32_t kC1m6ZoneFlags = 0x1;
+// Typ des Colonel Owen im Typkatalog (ST_UNIT_TYPE_TERRAN_MI_OWEN, legt die Sequenz s4 an; nur Test und Bericht).
+inline constexpr int kC1m6OwenType = 213;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// ---------------------------------------------------------------- Marken für ScriptSignal (Text, ausgehend)
 
-// Nachricht an das Skript ohne Engine-Ereignis (eingehend): a = Nummer des Originals, b = Wert, unit = Einheit.
-//   0x915 Landung (Kampfmusik), 0x916 Landungsschiff fertig (Logzeile), 0x91f Bug gefangen (b = Typ; aus der
-//   Klasse 0xba, entry_ba_message_50de30), 0x935 Rückholung angefordert, 0x93d Einheit der Sequenz (b = Rolle 0, 1, 2;
-//   2 ist Colonel Owen), 0x93e Dialog 2 vormerken (Sequenz s4), 0xc13 Sequenz endet (b = kC1m6Seq...).
-inline constexpr std::string_view kSignalC1m6Message = "c1m6_msg";
-// Sequenz abspielen (table_instance_new_1f_51ba50, ausgehend): a = Sequenz, unit = Darsteller.
-inline constexpr std::string_view kSignalC1m6Sequence = "c1m6_sse";
-// Wanzenlöcher nach Modus (ausgehend, collect_type_22_by_34e_4e3430 und 0x93a bis 0x93c): a = Modus (Antwort auf 0x34e:
-// 2, 3 oder 4), b = 1 (0x344 und 0x342 an jedes Loch dieses Modus; Modus 4 dazu laufen zu +0xfc). a = 0, b = 2:
-// 0x35c an alle Löcher mit Modus 0 oder 1 (0x93b). Die Modi kennt nur das Wanzenloch-System.
+// Wanzenlöcher nach Modus (collect_type_22_by_34e_4e3430 und 0x93a bis 0x93c): a = Modus (Antwort auf 0x34e: 2, 3
+// oder 4), b = 1 (0x344 und 0x342 an jedes Loch dieses Modus; Modus 4 dazu 0x113 an UNIMAN mit Wert 0x19, Lage des
+// Lochs und Richtung zu +0xfc, L_4e3124; vermutet: neue Einheit am Loch). a = 0, b = 2: 0x35c an alle Löcher mit Modus 0 oder 1 (0x93b). Die Modi kennt
+// nur das Wanzenloch-System.
 inline constexpr std::string_view kSignalC1m6Bugholes = "c1m6_bugholes";
 // Festungsmauern (Typ 0x41, Mensch): a = 1 Flags 0x600000 setzen (flag_list_entries_41_4e3d70), 0 löschen (Create).
 inline constexpr std::string_view kSignalC1m6Fortwalls = "c1m6_fortwalls";
-// Marke auf Karte oder Welt (ausgehend): a = Marke (kC1m6Marker...), b = 1 anlegen, 2 erledigt (Flags 0x20 und 0x200),
-// 0 entfernen; pos = Lage.
+// Marke auf Karte oder Welt: a = Marke (kC1m6Marker...), b = 1 anlegen, 2 erledigt (Flags 0x20 und 0x200), 0 entfernen;
+// pos = Lage.
 inline constexpr std::string_view kSignalC1m6Marker = "c1m6_marker";
 enum C1m6Marker : int32_t {
     kC1m6MarkerIcon = 0,     // world_icon_add_4948e0 Art 0 an SS3 (+0x120)
     kC1m6MarkerSs3 = 1,      // list_entry_add_4f9b40 an SS3 (+0x12c, Farbe 0xffffff00)
     kC1m6MarkerPoint = 2,    // list_entry_add_4f9b40 an (166, 461, 0) (+0x130)
 };
-// Rückholzone (MISSCONT, ausgehend): a = 1 anlegen (table_add_entry_4f2a80, b = Schalter 1), 4 frei
-// (table_entry_flag4_set_4f2d00), 2 sperren (misscont_lock_rzone_4f3290), 3 öffnen und zurückholen
-// (missioncont_unlock_rzone_4f3180); pos = Knoten "RZone".
-inline constexpr std::string_view kSignalC1m6RetrievalZone = "c1m6_rzone";
 // Zugwert setzen (slot_default_b0_4b1680 nach dem Fang, slot_default_ac_4b1650 bei der Rückholung mit lebendem Owen):
 // a = Offset 0xb0 bzw. 0xac im Zug (Bedeutung vermutet: Punkte der Nachbesprechung).
 inline constexpr std::string_view kSignalC1m6Platoon = "c1m6_platoon";
-// Nachricht an eine Einheit ohne Gegenstück (ausgehend): unit, a = Nummer (0x277 mit b = 0x28 an Owen, 0x27f).
+// Nachricht an eine Einheit ohne Gegenstück in mission::Command (13.27 d): unit = Empfänger, a = Nummer, b = erster
+// Wert. Nur 0x277 (Zustand 0xf: an Owen, erster Wert 0x28, zweiter Wert Owens eigene Kennung = unit, 0x4e3aa5). Gelesen im Zustandsobjekt der Terraner-KI (0x415574): ohne die Einheit des zweiten Werts
+// Feld +0x70 = -1, sonst Zustand 0x11 der KI mit Dauer = erster Wert in s (vermutet: 40 s lang bei sich bleiben bzw.
+// warten; C2M7 schickt 0x277 mit 0x14 und 0 für "Possess", 0x4c2a20). Weder Laufen noch Folgen noch Halten belegt.
 inline constexpr std::string_view kSignalC1m6UnitMessage = "c1m6_unit_msg";
-// Ton bzw. Sprache ohne Sprechkopf (ausgehend): a = Ton; b = 0 stoppen (sample_stop_4f4c70), 1 Sprache
-// (sound_play_dialogue_4f4c30, nach sound_stream_close_all_4f5230).
+// Ton bzw. Sprache ohne Sprechkopf: a = Ton; b = 0 stoppen (sample_stop_4f4c70), 1 Sprache (sound_play_dialogue_4f4c30,
+// nach sound_stream_close_all_4f5230).
 inline constexpr std::string_view kSignalC1m6Sound = "c1m6_sound";
 
 // ---------------------------------------------------------------- Bits des Datenblocks (+0x0c)
@@ -143,7 +152,7 @@ inline constexpr std::string_view kSignalC1m6Sound = "c1m6_sound";
 enum C1m6Bit : uint32_t {
     kC1m6BitDropDone = 0x1,       // 0x940 nach dem Ende von sDROP
     kC1m6BitSs1 = 0x2,            // Knoten SS1
-    kC1m6BitCaptured = 0x4,       // 0x91f: Bug gefangen
+    kC1m6BitCaptured = 0x4,       // 0x91f: Bug abgeholt
     kC1m6BitSs2 = 0x8,            // Knoten SS2
     kC1m6BitSs9 = 0x10,           // Knoten SS9
     kC1m6BitSs3 = 0x20,           // Knoten SS3 (Einheit nach +0x108)
@@ -180,13 +189,18 @@ public:
     game::units::UnitId ss4_unit() const { return ss4_unit_; }
     bool timer_running() const { return timer_active_; }
     int queued_dialogue() const { return queued_; }
+    bool landed() const { return landed_; }
+    int32_t zone_state() const { return zone_state_; }  // letzter RetrievalState b, -1 ohne
+    float zone_count() const { return zone_count_; }    // letzter RetrievalState value (Zähler +8)
+    size_t retrieved_count() const { return retrieved_.size(); }
 
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
-    void on_message(ScriptHost& host, const game::GameEvent& e);
+    void on_message(ScriptHost& host, int32_t msg, int32_t b, game::units::UnitId unit);  // 0x935, 0x939 bis 0x940
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_terran_killed(ScriptHost& host, game::units::UnitId unit);   // 0x91a
-    void on_sequence_end(ScriptHost& host, int32_t sequence);           // 0xc13
+    void on_capture_collected(ScriptHost& host, int32_t type);          // 0x91f
+    void on_sequence_end(ScriptHost& host, int32_t seq);                // 0xc13
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
     void on_frame(ScriptHost& host, double seconds);                    // 6 und 8
 
@@ -195,11 +209,12 @@ private:
     void say(ScriptHost& host, int number);                             // flag_40000_set_138_4e3e10
     void play(ScriptHost& host, int number);                            // send_1713_530c70
     void start_timer(int ms);                                           // timer_ms_add_e0_537530
-    void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);
+    void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
+    void zone(ScriptHost& host, RetrievalAction action);  // table_add_entry_4f2a80, 0x4f2d00, 0x4f3290, 0x4f3180
     void capture_failed(ScriptHost& host);                              // 0x91a und Zustand 7
     void bugholes(ScriptHost& host, int mode);                          // 0x93a bis 0x93c
     int strike_team_in_field(ScriptHost& host) const;                   // unit_count_flag_filter_497ba0
-    int units_in_zone(ScriptHost& host) const;                          // table_value_not_positive_4f2cc0
+    bool zone_occupied() const;                                         // !table_value_not_positive_4f2cc0
     bool capture_weapon_left(ScriptHost& host, game::units::UnitId dying) const;
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
@@ -219,9 +234,15 @@ private:
     float dialog_timer_ = 0.0f;        // +0x134
     int queued_ = 0;                   // +0x138 vorgemerkter Dialog (Nummer)
     vec3 rzone_;                       // Lage von +0x13c
+    bool rzone_found_ = false;         // +0x13c != 0 (Knoten "RZone" im Wegnetz)
 
+    // Engine.
     uint64_t cursor_ = 0;
     bool created_ = false;
+    bool landed_ = false;              // erste DropshipLanded ausgewertet (13.27 c)
+    int32_t zone_state_ = -1;          // letzter RetrievalState (mission::RetrievalZoneState), -1 ohne
+    float zone_count_ = 0.0f;          // letzter RetrievalState value (Zähler +8 der Zone)
+    std::vector<game::units::UnitId> retrieved_;  // UnitRetrieved: an Bord
     int depth_ = 0;                    // Tiefe der Zustandswechsel (das Original ruft fn_4e35f0 rekursiv)
 };
 

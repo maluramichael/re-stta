@@ -1,5 +1,6 @@
 // Missionsskript C1M7, letzter Einsatz des ersten Kapitels (Klasse 14, table_entry_set_0e_4cff50 0x4cff50: Handler
-// entry_e_message_4cffb0 0x4cffb0, Daten 0x150 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m6.
+// entry_e_message_4cffb0 0x4cffb0, Daten 0x150 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m6, seit
+// Welle 8 (w8-c1m6) auf den gemeinsamen Ereignissen (Entscheidung 13.27).
 //
 // Das Original ist eine Nachrichtenfunktion mit einem Datenblock; hier eine eigene Zustandsmaschine mit denselben
 // Feldern unter eigenen Namen (Offsets im Kommentar). Gelesen am Nachbau src/re/game/text_w24_8.cpp (0x4cffb0, naked
@@ -21,15 +22,18 @@
 //   near_574ab8_4d3360, 0x4d34f0 c1m7_spitters_attack_sigma_4d34f0, 0x4d3620 c1m7_create_naomi_desilva_4d3620,
 //   0x4d36f0 c1m7_halt_mission_4d36f0.
 //
-// Was das Original an andere Objekte schickt und in ScriptHost kein Gegenstück hat, meldet das Skript als GameEvent
-// ScriptSignal mit den Marken unten (Präfix "c1m7_", Vorgabe des Auftrags; die Integration setzt sie in
-// app/mission_systems.cpp bridge_signals um). Nachrichten an das Skript, die keine Engine-Ereignisse sind (Rückholboot
-// gelandet 0x917, Ende einer Skriptsequenz 0xc13), kommen umgekehrt als ScriptSignal kSignalC1m7Message.
+// Schnittstelle zur Engine (13.27): Sequenzen über mission::start_sequence (a = Index in c1m7_sequences()) und
+// SequenceEnded; Rückholzone über mission::retrieval_zone; Rückholboot über RetrievalBoatLanded (0x917); Einsteigen
+// über UnitRetrieved. Die Landung schickt das Skript sich selbst (0x915 in c1m7_begin_mission_4d1380) und setzt das
+// Strike-Team über launch_v ab (13.16 i); DropshipLanded liest es nicht. Was das Original an andere Objekte schickt und
+// weder eine eigene Art noch ein Befehl (mission::apply_command) bzw. ein Flag der Unit ist, bleibt ausgehende
+// ScriptSignal mit Präfix "c1m7_" (13.27 d, Marken unten; Umsetzung durch die Integration).
 // Logzeilen wörtlich wie das Original (Logmarken; Dialogtexte kommen nur über STTH_DEF und Locale-Zeilen).
 #pragma once
 
 #include "core/math.h"
 #include "game/units/unit.h"
+#include "mission/retrieval.h"
 #include "mission/script.h"
 
 #include <cstdint>
@@ -37,6 +41,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace restta::mission::scripts {
 
@@ -146,10 +151,22 @@ struct C1m7Values {
 };
 const C1m7Values& c1m7_values();
 
+// Skriptsequenzen (scripted_sequence_load_51ad50 in Create, drei Definitionen). index ist die Kennung in
+// SequenceStart/SequenceEnded (a), path der Spielpfad wie in der Exe. flags: kSequenceCamera, wo die .sse eine
+// Komponente "Camera" mit Befehl "1 1" hat (Datentest gegen die Installation). Gestartet werden nur SS5 und SS6
+// (table_instance_new_1f_51ba50 nur bei 0x4d164a und 0x4d1687); init wird geladen, aber nie gestartet.
+struct C1m7Sequence {
+    int32_t index = 0;
+    uint32_t path_address = 0;
+    std::string_view path;
+    int32_t flags = 0;
+};
+enum C1m7SequenceIndex : int32_t { kC1m7SeqInit = 0, kC1m7SeqSs5 = 1, kC1m7SeqSs6 = 2 };
+inline constexpr int kC1m7SequenceCount = 3;
+std::span<const C1m7Sequence> c1m7_sequences();
+const C1m7Sequence* c1m7_sequence(int32_t index);  // nullptr ohne
+
 // Namen und Pfade der Exe (Bezeichner, keine Spieltexte).
-inline constexpr std::string_view kC1m7SequenceInit = "Export/SSE/c1m7/c1m7_init.SSE";  // 0x575298
-inline constexpr std::string_view kC1m7SequenceSs5 = "Export/SSE/c1m7/c1m7_SS5.SSE";    // 0x575278
-inline constexpr std::string_view kC1m7SequenceSs6 = "Export/SSE/c1m7/c1m7_SS6.SSE";    // 0x575258
 inline constexpr std::string_view kC1m7BrainPath = "Export/Pows/capturedbrain.pow";     // 0x564a20
 inline constexpr std::string_view kC1m7FlarePath = "Export/Pows/flare.pow";             // 0x575914
 inline constexpr std::string_view kC1m7Zim = "Zim";                                     // 0x575350
@@ -163,30 +180,36 @@ inline constexpr std::string_view kC1m7Left = "Left";                           
 inline constexpr std::string_view kC1m7Right = "Right";                                 // 0x575b44
 inline constexpr std::string_view kC1m7RZone = "RZone";                                 // 0x56ddcc
 inline constexpr std::string_view kC1m7Launch = "launch_v";                             // 0x57513c
+// Schalter der Rückholzone (RetrievalZone b beim Anlegen): table_add_entry_4f2a80(Knoten, 1, 1) bei 0x4d0f52, also
+// Bit 0 und Bit 1. Mit Bit 1 hält table_entries_update_4f2ea0 die aktive Zone in Zustand 1 ("call retrieval" wird nie
+// frei), und rzone_table_update_4f2b10 holt Einheiten, die die Zone betreten, sofort an Bord (unit_mark_and_copy_4f26e0).
+inline constexpr int32_t kC1m7ZoneFlags = 0x3;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// ---------------------------------------------------------------- Marken für ScriptSignal (Text, ausgehend)
 
 // Landung des Strike-Teams (dispatch_133_497b60 mit "launch_v"), pos = Knoten "LZ", value = Gieren aus der Richtung
 // (0, 1, 0). Gleicher Text wie kSignalLaunch in c1m1a.h, damit die Brücke der Integration (13.16 i) sie umsetzt.
 inline constexpr std::string_view kSignalC1m7Launch = "launch_v";
-// Nachricht an das Skript, die kein Engine-Ereignis ist (eingehend): a = Nummer des Originals, b = Wert.
-//   a = 0x917: Rückholboot gelandet (Rückholboot-Sequenz 0x5048a0 Fall 9), pos = Landepunkt.
-//   a = 0xc13: Skriptsequenz endet, b = Sequenz (kC1m7Sequence...).
-//   a = 0x918: Wanzenloch zerstört, b = Welle (wenn die Integration die Welle kennt; sonst UnitKilled, c1m7.cpp).
-inline constexpr std::string_view kSignalC1m7Message = "c1m7_msg";
-// Skriptsequenz abspielen (table_instance_new_1f_51ba50, ausgehend): a = Sequenz, unit = Darsteller. Das Ende meldet
-// die Engine mit kSignalC1m7Message a = 0xc13, b = Sequenz.
-inline constexpr std::string_view kSignalC1m7Sequence = "c1m7_sse";
-enum C1m7Sequence : int32_t { kC1m7SeqInit = 0, kC1m7SeqSs5 = 1, kC1m7SeqSs6 = 2 };
-// Nachricht des Originals an eine Einheit ohne Gegenstück in Unit (ausgehend): unit, a = Nummer, b = Wert, value =
-// Gleitwert, pos = Punkt. Belegt: 0x41c (b 0xc0000), 0x226 (b 1), 0x260 (nicht mehr passiv), 0x232 (Gehirn tragen, pos
-// = Richtung), 0x421 (Ausblenden, value = Deckkraft), 0x20 an den Steuerblock (b 4), 0x277 nicht in C1M7.
-// Umgesetzt statt Marke (vermutet): 0x225 schlafen = UnitAsleep, 0x228 sichtbar = !UnitHidden, 0x423 schützen =
-// UnitInvulnerable, 0x266 laufen = Befehl Move, 0x317 angreifen = Befehl Move zum Knoten, 0x114 löschen = remove.
+// Nachricht des Originals an eine Einheit, die weder ein Befehl (mission::apply_command) noch ein Flag der Unit ist:
+// unit, a = Nummer, b = Wert, value = Gleitwert, pos = Punkt. Gelesen in der Nachrichtenfunktion der Einheit
+// unit_message_427ad0 (Daten über +0xcc):
+//   0x41c  b 0xc0000: Feld +0x28 der Einheit |= b (L_42903d; Bedeutung der Bits offen)
+//   0x226  b 1: Feld +0x228 = b ("DormantActivity" der Platzierung, ki-missionen.md 2.4; Leser offen)
+//   0x260  Logzeile "set to non-passive"; entfernt Einträge 0x14, Feld +0x50 = 2, 0x17 an +0xc8 (L_42887e; offen)
+//   0x232  Gehirn tragen, pos = Richtung (L_427ea6, Liste +0x30)
+//   0x421  value = Deckkraft (auf 0..1 begrenzt, mal den Farben des Modells, L_4292e8): Ausblenden am Ausgang
+//   0x20   b 4 an den Steuerblock (Bedeutung offen)
+// Direkte Schreibzugriffe des Originals auf die Flags der Einheit (keine Nachricht) als Marke kSignalC1m7UnitFlags.
+// Umgesetzt statt Marke: 0x225 SetDormant (L_427bf8: b != 0 setzt Flag 0x1000000 +0x18 und nimmt die Einheit aus dem
+// Zähler der Rückholzone) = UnitAsleep; 0x228 Visible (L_427cfa: b = 0 verbirgt das Modell, Schalter 0x240) =
+// UnitHidden; 0x423 (L_4294a3: b = 1 setzt Bit 0x10000 in +0x2c; vermutet: schützen) = UnitInvulnerable; 0x266
+// (KI-Zustand 0x415314: Auftrag Art 3 mit Zielpunkt, vermutet laufen) = Befehl Move; 0x317 an Bugs (vermutet: zum
+// Knoten angreifen) = Befehl Move; 0x114 an UNIMAN (löschen) = ScriptHost::remove.
 inline constexpr std::string_view kSignalC1m7UnitMessage = "c1m7_unit_msg";
-// Rückholzone (MISSCONT, ausgehend): a = 1 anlegen (table_add_entry_4f2a80, b = Schalter 3), 4 zur Rückholung frei
-// (table_entry_flag4_set_4f2d00), 0 abschalten (table_entry_deactivate_4f2da0); pos = Knoten "RZone".
-inline constexpr std::string_view kSignalC1m7RetrievalZone = "c1m7_rzone";
+// Flags der Einheit direkt geändert (clear_unit_flags_ee7fffff_4d1bb0: +0x18 &= 0xee7fffff an Zim und Sigma 5): unit,
+// a = UND-Maske. Bit 0x1000000 (schlafen, siehe 0x225) setzt das Skript selbst als UnitAsleep zurück; die Marke trägt
+// die übrigen Bits 0x10000000 und 0x800000 (Bedeutung offen).
+inline constexpr std::string_view kSignalC1m7UnitFlags = "c1m7_unit_flags";
 // Marke auf Karte oder Welt (ausgehend): a = Marke (kC1m7Marker...), b = 1 anlegen, 2 hervorheben, 0 zurücknehmen,
 // -1 entfernen (Destroy); pos = Lage.
 inline constexpr std::string_view kSignalC1m7Marker = "c1m7_marker";
@@ -264,6 +287,8 @@ public:
     game::units::UnitId rockwall() const { return rockwall_; }
     game::units::UnitId brain() const { return brain_; }
     int spitters_near() const { return spitters_near_; }
+    bool camera_held() const { return camera_held_; }
+    size_t retrieved_count() const { return retrieved_.size(); }
 
 private:
     // Nachrichten des Originals.
@@ -272,7 +297,7 @@ private:
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
     void on_dropship_landed(ScriptHost& host, vec3 position);       // 0x915
     void on_boat_landed(ScriptHost& host);                          // 0x917
-    void on_sequence_end(ScriptHost& host, int32_t sequence);       // 0xc13
+    void on_sequence_end(ScriptHost& host, int32_t seq);            // 0xc13
     void on_unit_killed(ScriptHost& host, const game::GameEvent& e);
     void on_frame(ScriptHost& host, double seconds);                // 8
 
@@ -303,6 +328,9 @@ private:
     void units_fade(ScriptHost& host);                              // 0x4d2570 mit 0x4d27d0
     void send_zim_to_exit(ScriptHost& host);                        // 0x4d2900
     void camera_shot(ScriptHost& host, int key, float seconds);     // camera_control_setup_4f18b0, Halt ohne Fahrt
+    void camera_end(ScriptHost& host);                              // camera_control_end_4f1bc0
+    void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
+    void zone(ScriptHost& host, RetrievalAction action);            // table_add_entry_4f2a80, 0x4f2d00, 0x4f2da0
     void halt_mission(ScriptHost& host);                            // 0x4d36f0
     int zone_query(ScriptHost& host);                               // 0x4d1f90
     bool sigma5_in_place(ScriptHost& host) const;                   // 0x4d2470
@@ -351,7 +379,11 @@ private:
     uint32_t order_serial_ = 0x40000000u;  // eigener Bereich, damit Aufträge des Skripts neue serial tragen
     float zim_fade_ = 1.0f;
     bool created_ = false;
-    bool finished_ = false;  // eigener Ausgang gemeldet (0x924)
+    bool finished_ = false;     // eigener Ausgang gemeldet (0x924)
+    bool landed_ = false;       // 0x915 ausgewertet (begin_mission)
+    bool rzone_found_ = false;  // Knoten "RZone" im Wegnetz
+    bool camera_held_ = false;  // Kamerahalt des Skripts aktiv (camera_move ohne camera_release)
+    std::vector<game::units::UnitId> retrieved_;  // UnitRetrieved: an Bord
 };
 
 // Neues Skript C1M7 (Fabrik make_c1m7 in mission/scripts/scripts.h).

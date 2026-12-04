@@ -32,6 +32,9 @@ inline constexpr std::string_view kCommonB2d = "common/common.b2d";             
 inline constexpr std::string_view kUnitTypeIcons = "UnitTypeIcons";              // 0x56d448, Bild je Typname
 inline constexpr std::string_view kRankIcons = "RankIcons";                      // 0x56d43c, 9 Bilder, Kennung = Rang
 inline constexpr std::string_view kMiscIcons = "MiscIcons";                      // 0x56d430, 8 Bilder, Kennung 0 bis 7
+// Seit Welle 8: Medaillen der Nachbesprechung (icon_tables_load_4ae7e0, fünfte Gruppe mit 8 Bildern ab Kennung 0,
+// gelesen über table_entry_4aeb90 in unit_stats_screen_draw_51f080).
+inline constexpr std::string_view kMedalIcons = "MedalIcons";                    // 0x56d400
 inline constexpr std::string_view kTeamCountFormat = "%d/%d";                    // 0x58b2e0 (ui_draw_slot_panel_5213a0)
 // Versionszeile des Hauptmenüs: level_select_screen_draw_52a000 zeichnet va_format(0x58b900, build_version()) mit
 // build_version 0x4042c0 = Zeichenkette 0x560bb0 (auch im Nvidia-Stand "1.1", docs/start-und-schleife.md).
@@ -101,7 +104,15 @@ enum FrameIndex : int {
     kFrameMissionBrief = 19,
     kFrameMissionDebrief = 20,
     kFrameUnitEquip = 22,
+    // Seit Welle 8: Teilrahmen der Ausrüstung 0x2e (entry_2e_message_522140), alle am Ursprung von UnitEquip.
+    kFrameUnitEquipFront = 23,         // UEWeaponUp/Down, UETechUp/Down, SetDefaultWeapons, SetDefaultTech
+    kFrameUnitEquipSuit = 24,          // eqs1 bis eqs7
+    kFrameUnitEquipWeapon = 25,        // eqw1 bis eqw3
+    kFrameUnitEquipTech = 26,          // eqt1 bis eqt3
+    kFrameUnitEquipWeaponInv = 27,     // eqi1, eqi2
+    kFrameUnitEquipTechInv = 28,       // eqi3, eqi4
     kFrameMissionResults = 29,  // Nachbesprechung: Werte je Soldat (0x51f080), bei (640 - w, 0)
+    kFrameDbOverlays = 30,      // Nachbesprechung: Bild der Gefallenen, Bilder 1 bis 3 (0x58b054 bis 0x58b06c)
     kFrameUpgrades = 31,        // Nachbesprechung: Aufrüstungen (0x51e550 legt sie bei 640 - w an)
     kFrameTrainingSelect = 32,
     kFrameTrainingSelectIcons = 33,
@@ -136,11 +147,23 @@ enum ButtonId : int {
     kBriefDown = 0x1e,
     kDebriefUp = 0x1f,       // Rollen der Nachbesprechung (MissionDebrief)
     kDebriefDown = 0x20,
+    kUpgrade0 = 0x21,        // UG0 bis UG13: 0x21 bis 0x2e, Zeile = Kennung - 0x21 (0x51eb9a)
+    kUpgrade13 = 0x2e,
     kStToggleIconDisplay = 0x2f,  // Symbolart des Strike Teams im Kreis 0 bis 4 (entry_2b_message_520b60, +0x1814)
     kStrikeUp19 = 0x34,      // s19up bis s21up: 0x34 bis 0x36 (entries_apply_5215c0: Platz - 2)
     kStrikeDown19 = 0x37,    // s19down bis s21down: 0x37 bis 0x39 (Platz + 1)
     kStrikeSlot1 = 0x3a,     // s1 bis s21: 0x3a bis 0x4e, Zugplätze 36 bis 56 (entry_2b_message_520b60: Platz + 0x16)
     kStrikeSlot19 = 0x4c,    // s19 bis s21: Truppführer, Zugplätze 54 bis 56
+    kStrikeSlot21 = 0x4e,
+    kWeaponUp = 0x7b,        // UEWeaponUp (0x522db0: +0x34 - 1)
+    kWeaponDown = 0x7c,      // UEWeaponDown (+0x34 + 1)
+    kTechUp = 0x7d,          // UETechUp (+0x38 - 1)
+    kTechDown = 0x7e,        // UETechDown (+0x38 + 1)
+    kDefaultWeapons = 0x7f,  // SetDefaultWeapons (0x522e12)
+    kDefaultTech = 0x80,     // SetDefaultTech (0x522e55)
+    kEquipWeapon1 = 0x88,    // eqw1 bis eqw3: 0x88 bis 0x8a
+    kEquipTech1 = 0x8b,      // eqt1 bis eqt3: 0x8b bis 0x8d
+    kEquipSlot1 = 0x8e,      // eqi1 bis eqi4: 0x8e bis 0x91 = Ausrüstungsplätze +0x88 bis +0x94 (0x523175)
     kTrainingCancel = 0x92,  // TR_CANCEL
     kTraining1 = 0x93,       // TR_1 bis TR_4: 0x93 bis 0x96
     kTraining4 = 0x96,

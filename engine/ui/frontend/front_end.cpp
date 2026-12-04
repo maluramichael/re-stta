@@ -73,6 +73,14 @@ public:
             open_main_menu();
             break;
         case game::kFrontEndCampaign:
+            // Seit Welle 8: Modus 1 gibt es nur nach einem Sieg (Tabelle 3.7, 0x402bc8; game/flow.cpp). Liegt trotzdem
+            // ein Ergebnis ohne Sieg vor, führt der Weg wie nach Niederlage und Abbruch ins Hauptmenü.
+            if (const mission::MissionResult* r = ctx_.host.last_mission_result();
+                r && r->outcome != mission::MissionOutcome::Won) {
+                log::warn("Front End: Modus 1 nach %s in %s, Hauptmenü", outcome_name(r->outcome), r->level.c_str());
+                open_main_menu();
+                break;
+            }
             // Zug aus 0x5bb1a8; im Modus 1 ist das immer inplay.plt (das Training kommt als Modus 3 zurück).
             if (!load_inplay()) {
                 open_main_menu();

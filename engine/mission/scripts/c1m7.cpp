@@ -33,21 +33,31 @@
 // Niederlage: Tod von DeSilva (0x91a mit +0x88): "Mission failed - special character killed.", 0x924 mit 2, Halt.
 // Leutnant tot (0x919): nur Logzeile und Halt; den Ausgang setzt die Steuerung (MissionOutcome::LieutenantDead).
 //
-// Abbildung der Nachrichten des Originals auf die Engine:
+// Abbildung der Nachrichten des Originals auf die Ereignisse der Engine (13.27):
 //   1 Create, 2 Destroy           -> create(), destroy()
 //   8 je Bild                     -> tick(): erst alle neuen Ereignisse, dann on_frame()
 //   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>" (mission/script.h), nur Einheiten der Partei Human
 //                                    (das Original prüft Flag 0x10000 und die Partei des Menschen, send_11b_49adc0)
-//   0x915 Landung                 -> direkt aus begin_mission (das Original schickt sie sich selbst, synchron)
-//   0x917 Rückholboot gelandet    -> ScriptSignal kSignalC1m7Message a = 0x917, und direkt nach dem Ende von SS8
-//   0x918 Wanzenloch zerstört     -> UnitKilled mit Typ 0x22 (Welle aus dem Label "W_N" des Knotens, vermutet) oder
-//                                    kSignalC1m7Message a = 0x918
+//   0x915 Landung                 -> direkt aus begin_mission (das Original schickt sie sich selbst, synchron); ein
+//                                    DropshipLanded der Engine liest das Skript nicht (C1M7 hat kein Landungsschiff)
+//   0x917 Rückholboot gelandet    -> direkt nach dem Ende von SS8 (an sich selbst) und RetrievalBoatLanded
+//   0x918 Wanzenloch zerstört     -> UnitKilled mit Typ 0x22 (Welle aus dem Label "W_N" des Knotens, vermutet; das
+//                                    Original bekommt die Welle von cleanup_spawn_effects_43b540)
 //   0x919 Leutnant tot            -> UnitKilled einer Einheit mit UnitLeader
 //   0x91a Terraner tot            -> UnitKilled der Partei Human
 //   0x91c Bug tot (a5 = Typ)      -> UnitKilled einer anderen Einheit, Typ in GameEvent::a
 //   0x927 Terraner wach           -> UnitAwake
-//   0xc13 Skriptsequenz endet     -> kSignalC1m7Message a = 0xc13, b = Sequenz
+//   0xc13 Skriptsequenz endet     -> SequenceEnded (a = Index in c1m7_sequences())
 //   0x1717 Sprechkopf zu Ende     -> DialogueFinished (a = eigene Nummer)
+//   0x928 "call retrieval"        -> ohne Fall im Original; die Zone (Schalter 0x3) holt ohne Ruf an Bord
+//   Rückholzone (MISSCONT)        -> RetrievalZone über mission::retrieval_zone; Einsteigen über UnitRetrieved
+// Kamerahalte (camera_control_setup_4f18b0) und ihre Freigabe (camera_control_end_4f1bc0, 13.24):
+//   Halt 4 (Landung, begin_mission) und Halt 5 (Zustand 1 nach 4 s): frei nach 5,25 s in Zustand 1 (0x4d1032).
+//   Halt 1 (Prepare haul) und Halt 2 (2nd shot): frei mit "Camera shot for hauling sequence finished" (0x4d18be), also
+//     30 s nach der zweiten Einstellung, bei Deckkraft 0 von Zim am Ausgang oder am Ende des Dialogs SS8.
+//   Halt 3 (Retrieval escort leave, 0x4d3485): das Original gibt ihn nie frei (bis zum Ende des Einsatzes).
+//   ABWEICHUNG: Die Engine gibt einen noch gehaltenen Halt beim Sieg, beim Anhalten (DeSilva oder Leutnant tot) und im
+//   Destroy frei, damit keine Fahrt die Eingabe über das Ende des Ablaufs hinaus sperrt.
 // Ohne Gegenstück und darum nicht nachgebildet: 0x10 (c1m7_nodes_aim_at_units_4d2af0, Seile der Sigma-5-Soldaten),
 // 0x939 "Resurrect." (Testnachricht), 0x1413 "Sound finished" (nur Logzeile), die Lichter und Rauchwolken der
 // Leuchtfeuer je Bild (icon_timers_tick_4_4d2950, spawn_effects_table_4d3070: brauchen rand() und Lichtlisten der
@@ -59,6 +69,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/commands.h"
+#include "mission/sequence_player.h"
 #include "nav/nav_mesh.h"
 
 #include <algorithm>
@@ -162,6 +173,7 @@ void C1m7Script::destroy(ScriptHost& host) {
     host.log("C1M7: Destroy");  // 0x57522c
     if (beacon_playing_) signal(host, kSignalC1m7StopSound, c1m7_values().beacon_sound);
     for (int m = 0; m < 4; ++m) signal(host, kSignalC1m7Marker, m, -1);
+    camera_end(host);  // ABWEICHUNG: gehaltener Halt frei (Kopf)
 }
 
 void C1m7Script::tick(ScriptHost& host, double seconds) {
@@ -179,20 +191,25 @@ void C1m7Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (e.text.size() > kSignalNodePrefix.size() &&
                 e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0)
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
-            else if (e.text == kSignalC1m7Message) {
-                if (e.a == 0x917) {
-                    on_boat_landed(host);
-                } else if (e.a == 0xc13) {
-                    on_sequence_end(host, e.b);
-                } else if (e.a == 0x918) {
-                    log_line(host, "C1M7: Bug hole destroyed wave=%d", e.b);  // 0x5751c8
-                }
-            }
             break;
         case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
         case EventKind::UnitKilled: on_unit_killed(host, e); break;
         case EventKind::UnitAwake: log_line(host, "C1M7: Terran awake UnitID=%u", e.unit); break;  // 0x575100 (0x927)
-        default: break;
+        case EventKind::SequenceEnded: {
+            const C1m7Sequence* q = c1m7_sequence(e.a);
+            if (q && (e.text.empty() || files::iequals(e.text, q->path))) on_sequence_end(host, e.a);
+            break;
+        }
+        case EventKind::RetrievalBoatLanded:
+            // ABWEICHUNG: Das Original setzt bei jeder 0x917 die Begleiter in Marsch und Zustand 5 (L_4d077f, ohne
+            // Prüfung). C1M7 schickt sich 0x917 schon am Ende von SS8; ein späteres Boot der Engine würde Zustand 6
+            // auf 5 zurücksetzen. Darum wirkt RetrievalBoatLanded nur, solange Bit 0x800000 fehlt.
+            if (!(bits_ & kC1m7BitBoatLanded)) on_boat_landed(host);
+            break;
+        case EventKind::UnitRetrieved:
+            if (std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end()) retrieved_.push_back(e.unit);
+            break;
+        default: break;  // u. a. DropshipLanded (Landung über begin_mission) und RetrievalCalled (0x928 ohne Fall)
     }
 }
 
@@ -319,11 +336,13 @@ void C1m7Script::on_boat_landed(ScriptHost& host) {
 }
 
 // 0xc13 "C1M7: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)" (0x574dec): Zeiger des Originals gibt es nicht,
-// die Zeile trägt Sequenz und Sequenz. Nur das Ende von SS6 wirkt: DeSilva frei, Ziel 1.
-void C1m7Script::on_sequence_end(ScriptHost& host, int32_t sequence) {
-    log_line(host, "C1M7: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(sequence),
-             static_cast<unsigned>(sequence));
-    if (sequence != kC1m7SeqSs6) return;
+// die Zeile trägt die Kennung der Sequenz und die Lage ihres Pfads in der Exe. Nur das Ende von SS6 wirkt: DeSilva
+// frei, Ziel 1.
+void C1m7Script::on_sequence_end(ScriptHost& host, int32_t seq) {
+    const C1m7Sequence* q = c1m7_sequence(seq);
+    log_line(host, "C1M7: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(seq),
+             q ? q->path_address : 0u);
+    if (seq != kC1m7SeqSs6) return;
     release_desilva(host);
     show_objective(host, 1);
 }
@@ -336,7 +355,9 @@ void C1m7Script::on_unit_killed(ScriptHost& host, const GameEvent& e) {
         log_line(host, "C1M7: Terran unit killed UnitID=%u", e.unit);  // 0x5750c4
         if (e.unit == desilva_ && desilva_ != kNoUnit) {
             host.log("C1M7: Mission failed - special character killed.");  // 0x575090
-            // set_string_copy_4f25b0(locale_get_string(0x2d0)): Text der Niederlage; 0x924 mit 2 an den Einsatz.
+            // set_string_copy_4f25b0(locale_get_string(0x2d0)): Text der Niederlage (Ergebnistext der
+            // Nachbesprechung); 0x924 mit 2 an den Einsatz.
+            host.set_result_text(v.fail_line);
             host.finish(MissionOutcome::Lost, "Mission failed - special character killed");
             finished_ = true;
             halt_mission(host);
@@ -422,7 +443,7 @@ void C1m7Script::update(ScriptHost& host, double seconds) {
                         make_strike_team_non_passive(host);
                     } else if (t > static_cast<double>(v.camera_end_seconds)) {
                         bits_ |= kC1m7BitCameraDone;
-                        host.camera_release();  // camera_control_end_4f1bc0
+                        camera_end(host);  // camera_control_end_4f1bc0 (0x4d1032)
                     }
                 }
             }
@@ -509,19 +530,19 @@ void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
             host.log("C1M7: Play SS4 dialogue");  // 0x5756f8
             bits_ |= ev;
             play(host, kC1m7Ss4);
-            // 0x228 mit 1 an DeSilva: sichtbar (vermutet).
+            // 0x228 mit 1 an DeSilva: sichtbar (Visible, unit_message_427ad0 L_427cfa).
             if (Unit* u = host.units().find(desilva_)) u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden);
             break;
         case kC1m7BitTanker:
             host.log("C1M7: Tanker triggered (SS5)");  // 0x5756d8
             bits_ |= ev;
             wall_links(host, true);
-            signal(host, kSignalC1m7Sequence, kC1m7SeqSs5, 0, 0.0f, rockwall_);
+            sequence(host, kC1m7SeqSs5, rockwall_);  // 0x4d164a
             break;
         case kC1m7BitRescue:
             host.log("C1M7: Rescue DeSilva triggered (SS6)");  // 0x5756b0
             bits_ |= ev;
-            signal(host, kSignalC1m7Sequence, kC1m7SeqSs6, 0, 0.0f, desilva_);
+            sequence(host, kC1m7SeqSs6, desilva_);  // 0x4d1687
             // Die Kartenmarke +0x74 legt Create immer an (nie -1), der Zweig läuft also immer.
             host.log("C1M7: DeSilva deactivates beacon");  // 0x57568c
             signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaIcon, 0);
@@ -576,14 +597,14 @@ void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
         case kC1m7BitShotDone:
             host.log("C1M7: Camera shot for hauling sequence finished");  // 0x5754fc
             bits_ |= ev;
-            // units_set_flag_800000_4f17d0 (Bedeutung offen), camera_control_end_4f1bc0.
-            host.camera_release();
+            // units_set_flag_800000_4f17d0 (Bedeutung offen), camera_control_end_4f1bc0 (0x4d18be).
+            camera_end(host);
             return;
         case kC1m7BitSs8:
             host.log("C1M7: Play SS8 dialogue (Cleared for retrieval)");  // 0x5754a4
             bits_ |= ev;
             play(host, kC1m7Ss8);
-            signal(host, kSignalC1m7RetrievalZone, 4, 0, 0.0f, kNoUnit, rzone_);  // table_entry_flag4_set_4f2d00
+            zone(host, RetrievalAction::Activate);  // table_entry_flag4_set_4f2d00(+0x13c)
             break;
         case kC1m7BitFlares: {
             host.log("C1M7: Create flares for retrieval");  // 0x5754d8
@@ -607,8 +628,8 @@ void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
         case kC1m7BitEscortLeave:
             host.log("C1M7: Retrieval escort leave");  // 0x575434
             bits_ |= ev;
-            signal(host, kSignalC1m7RetrievalZone, 0, 0, 0.0f, kNoUnit, rzone_);  // table_entry_deactivate_4f2da0
-            camera_shot(host, 3, v.haul_camera_seconds);                          // c1m7_set_5b859c_mode80_4d3460
+            zone(host, RetrievalAction::Deactivate);      // table_entry_deactivate_4f2da0(+0x13c)
+            camera_shot(host, 3, v.haul_camera_seconds);  // c1m7_set_5b859c_mode80_4d3460, ohne Freigabe (Kopf)
             make_escorts_non_passive(host);
             send_escorts_to_retrieval_zone(host);
             host.log("C1M7: Play victory music");  // 0x575418
@@ -621,6 +642,7 @@ void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
             host.finish(MissionOutcome::Won, "Mission completed");
             finished_ = true;
             state_ = 7;
+            camera_end(host);  // ABWEICHUNG: Halt 3 frei (Kopf)
             break;
         default: return;
     }
@@ -704,10 +726,10 @@ void C1m7Script::find_troopers(ScriptHost& host) {
         if (!u) continue;
         if (u->type == static_cast<game::units::TypeId>(v.desilva_type)) {
             desilva_ = id;
-            u->flags |= game::units::UnitAsleep;                         // 0x225 mit 1 (vermutet: schlafen)
+            u->flags |= game::units::UnitAsleep;                         // 0x225 mit 1 (SetDormant, L_427bf8)
             unit_message(host, id, 0x41c, 0xc0000);
             unit_message(host, id, 0x226, 1);
-            u->flags |= game::units::UnitHidden;                         // 0x228 mit 0 (vermutet: unsichtbar)
+            u->flags |= game::units::UnitHidden;                         // 0x228 mit 0 (Visible aus, L_427cfa)
             continue;
         }
         if (files::iequals(u->label, kC1m7Zim)) {
@@ -747,11 +769,16 @@ void C1m7Script::init_list_entries(ScriptHost& host) {
     signal(host, kSignalC1m7Marker, kC1m7MarkerZimMap, 1, 0.0f, kNoUnit, c1m7_values().zim_beacon.p);
 }
 
-// c1m7_set_retrieval_zone_4d0f30: Knoten "RZone" merken (+0x13c, Lage +0x38), table_add_entry_4f2a80(Knoten, 1, 1).
+// c1m7_set_retrieval_zone_4d0f30: Knoten "RZone" merken (+0x13c, Lage +0x38), table_add_entry_4f2a80(Knoten, 1, 1)
+// (Schalter 0x3, kC1m7ZoneFlags). ABWEICHUNG: Ohne Knoten liest das Original die Lage aus einem Nullzeiger; hier gibt
+// es dann keine Zone.
 void C1m7Script::set_retrieval_zone(ScriptHost& host) {
     host.log("C1M7: Set retrieval zone");  // 0x575374
-    if (const auto rz = host.node_position(kC1m7RZone)) rzone_ = *rz;
-    signal(host, kSignalC1m7RetrievalZone, 1, 3, 0.0f, kNoUnit, rzone_);
+    if (const auto rz = host.node_position(kC1m7RZone)) {
+        rzone_ = *rz;
+        rzone_found_ = true;
+    }
+    zone(host, RetrievalAction::Create);
 }
 
 // c1m7_protect_sigma5_4d1d40: 0x423 mit 1 an Zim und die fünf Soldaten (vermutet: unverwundbar).
@@ -853,10 +880,18 @@ void C1m7Script::sigma5_begins_hauling(ScriptHost& host) {
     }
 }
 
-// clear_unit_flags_ee7fffff_4d1bb0: Flags +0x18 &= 0xee7fffff an Zim und den Soldaten (Bedeutung offen).
+// clear_unit_flags_ee7fffff_4d1bb0: Flags +0x18 &= 0xee7fffff an Zim und den Soldaten (direkt, keine Nachricht). Das
+// löscht Bit 0x1000000 (schlafen, gesetzt von 0x225 in unit_message_427ad0) und die Bits 0x10000000 und 0x800000
+// (Bedeutung offen, Marke kSignalC1m7UnitFlags).
 void C1m7Script::clear_sigma5_flags(ScriptHost& host) {
-    unit_message(host, zim_, 0x18, static_cast<int32_t>(0xee7fffffu));
-    for (const UnitId id : troops_) unit_message(host, id, 0x18, static_cast<int32_t>(0xee7fffffu));
+    const auto clear = [&](UnitId id) {
+        Unit* u = host.units().find(id);
+        if (!u) return;
+        u->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
+        signal(host, kSignalC1m7UnitFlags, static_cast<int32_t>(0xee7fffffu), 0, 0.0f, id);
+    };
+    clear(zim_);
+    for (const UnitId id : troops_) clear(id);
 }
 
 // fn_4d2330: Modell flare.pow (Maßstab 2) je Punkt first..last, Licht (Radius 60, Farbe 0xffffc8ff) und Partikel
@@ -994,6 +1029,26 @@ void C1m7Script::camera_shot(ScriptHost& host, int key, float seconds) {
     const C1m7CameraKey& k = c1m7_camera_keys()[static_cast<size_t>(key)];
     const vec3 target = c1m7_camera_target(k, kC1m7CameraTargetDistance);
     host.camera_move(target, k.eye, target, k.eye, seconds);
+    camera_held_ = true;  // hält bis camera_release (13.24)
+}
+
+// camera_control_end_4f1bc0: Kamera zurück, Eingabe frei; ohne gehaltenen Halt ohne Wirkung.
+void C1m7Script::camera_end(ScriptHost& host) {
+    if (!camera_held_) return;
+    camera_held_ = false;
+    host.camera_release();
+}
+
+// table_instance_new_1f_51ba50(Definition, Darsteller, self): SequenceStart mit dem Index der Tabelle als Kennung.
+void C1m7Script::sequence(ScriptHost& host, int32_t seq, UnitId actor) {
+    if (const C1m7Sequence* q = c1m7_sequence(seq)) (void)start_sequence(host.events(), q->index, q->path, q->flags, actor);
+}
+
+// Rückholzone über MISSCONT (Knoten "RZone", Lage +0x38); ohne Knoten keine Zone.
+void C1m7Script::zone(ScriptHost& host, RetrievalAction action) {
+    if (!rzone_found_) return;
+    const int32_t flags = action == RetrievalAction::Create ? kC1m7ZoneFlags : 0;
+    (void)retrieval_zone(host.events(), action, kC1m7RZone, rzone_, flags);
 }
 
 // c1m7_halt_mission_4d36f0: Zeit und Zustand merken, Zustand 7.
@@ -1002,6 +1057,7 @@ void C1m7Script::halt_mission(ScriptHost& host) {
     halted_timer_ = event_timer_;
     halted_state_ = state_;
     state_ = 7;
+    camera_end(host);  // ABWEICHUNG: gehaltener Halt frei (Kopf)
 }
 
 // grid_zone_query_4d1f90: lebende Spucker (Typ 0x18) im Umkreis von 40 m um 0x574c68 und 0x574c78 (Raster der Welt,
@@ -1037,10 +1093,12 @@ bool C1m7Script::sigma5_in_place(ScriptHost& host) const {
     return true;
 }
 
-// near_574ab8_4d3360: Kamera (global_5b7f18 +0x18) höchstens 40 m (Quadrat 1600) von Begleiterziel 0.
-// ABWEICHUNG: ScriptHost kennt die Kamera nicht; Ersatz ist die erste lebende Einheit des Strike-Teams, der die Kamera
-// in der Engine folgt (13.9). Wunsch an mission/script.h: Lage der Kamera.
+// near_574ab8_4d3360: Kamera (global_5b7f18 +0x18, Augpunkt) höchstens 40 m (Quadrat 1600) von Begleiterziel 0, über
+// ScriptHost::camera_look (Augpunkt). ABWEICHUNG nur ohne Kamera (Tests): Ersatz ist die erste lebende, sichtbare
+// Einheit des Strike-Teams, der die Kamera in der Engine folgt (13.9).
 bool C1m7Script::camera_near_escort_target(ScriptHost& host) const {
+    if (const auto look = host.camera_look())
+        return dist_sq(look->eye, c1m7_escort_targets()[0].p) <= c1m7_values().escort_near_dist_sq;
     bool near = false;
     bool found = false;
     host.units().for_each([&](const Unit& u) {
@@ -1052,18 +1110,23 @@ bool C1m7Script::camera_near_escort_target(ScriptHost& host) const {
 }
 
 // unit_count_flag_filter_497ba0(Partei, 0x1004000, 0x10000000): lebende Soldaten der 21 Zugplätze im Feld, die noch
-// nicht zurückgeholt sind. Hier: lebende, sichtbare Einheiten mit UnitStrikeTeam. Die Rückholung (MISSCONT,
-// missioncont_count_unit_4f3470) blendet die Einheiten aus bzw. entfernt sie; das ist Sache der Integration.
+// nicht zurückgeholt sind. Hier: lebende Einheiten mit UnitStrikeTeam, die weder UnitRetrieved gemeldet noch
+// UnitHidden haben (die Rückholung setzt beides, retrieval.h).
 int C1m7Script::player_troopers_left(ScriptHost& host) const {
     int n = 0;
     host.units().for_each([&](const Unit& u) {
-        if (u.alive() && u.has(game::units::UnitStrikeTeam) && !u.has(game::units::UnitHidden)) ++n;
+        if (!u.alive() || !u.has(game::units::UnitStrikeTeam) || u.has(game::units::UnitHidden)) return;
+        if (std::find(retrieved_.begin(), retrieved_.end(), u.id) != retrieved_.end()) return;
+        ++n;
     });
     return n;
 }
 
-// Nachricht 0x266 an eine Einheit: zum Punkt laufen. Als Befehl Move des Skripts (mission/commands.h).
+// Nachricht 0x266 an eine Einheit: Auftrag Art 3 mit Zielpunkt im KI-Zustand der Terraner (0x415314, Sprungtabelle
+// 0x4163d0 Eintrag 0x17); vermutet laufen. Als Befehl Move des Skripts (mission/commands.h, from_player = false), nie
+// mit leerer Liste (apply_command nähme sonst die Auswahl des Spielers).
 void C1m7Script::move(ScriptHost& host, UnitId unit, vec3 point) {
+    if (unit == kNoUnit) return;
     Command cmd;
     cmd.kind = CommandKind::Move;
     cmd.units = {unit};
@@ -1110,15 +1173,16 @@ bool C1m7Script::alive(ScriptHost& host, UnitId id) const {
 }
 
 std::string C1m7Script::debug_state() const {
-    char buf[640];
+    char buf[768];
     std::snprintf(buf, sizeof buf,
                   "c1m7_zustand: %d\nc1m7_bits: 0x%08x\nc1m7_bits2: 0x%x\nc1m7_zeit: %.2f\nc1m7_dialogzeit: %.2f\n"
                   "c1m7_desilva: %u\nc1m7_zim: %u\nc1m7_sigma5: %u %u %u %u %u\nc1m7_begleiter: %d (%u %u %u %u)\n"
-                  "c1m7_begleiter_zurück: %d\nc1m7_spucker_nahe: %d\nc1m7_felswand: %u\nc1m7_gehirn: %u",
+                  "c1m7_begleiter_zurück: %d\nc1m7_spucker_nahe: %d\nc1m7_felswand: %u\nc1m7_gehirn: %u\n"
+                  "c1m7_kamerahalt: %d\nc1m7_zone: %s\nc1m7_an_bord: %zu",
                   state_, bits_, bits2_, static_cast<double>(event_timer_), static_cast<double>(dialog_timer_),
                   desilva_, zim_, troops_[0], troops_[1], troops_[2], troops_[3], troops_[4], escort_count_,
                   escorts_[0], escorts_[1], escorts_[2], escorts_[3], escorts_retrieved_, spitters_near_, rockwall_,
-                  brain_);
+                  brain_, camera_held_ ? 1 : 0, rzone_found_ ? "RZone" : "-", retrieved_.size());
     return buf;
 }
 

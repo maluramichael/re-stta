@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
+#include <string>
 
 namespace restta::game {
 
@@ -180,12 +182,22 @@ float WeaponSystem::sight_factor(const Unit& target) const {
     return target.behaviour == Behaviour::Stealth ? kStealthSightFactor : 1.0f;
 }
 
+TypeId WeaponSystem::active_weapon(const Unit& u) const {
+    for (const WeaponState& w : u.weapons)
+        if (w.type != kNoType) return w.type;
+    return kNoType;
+}
+
 bool WeaponSystem::valid_target(const Unit& a, const Unit& b, bool explicit_order) const {
     if (a.id == b.id || !b.alive() || b.has(UnitHidden)) return false;
     // Vermutet: Gegner sind die Einheiten der anderen Partei (Maske aus Nachricht 0x123 gegen Objekt +0x14).
     if (a.side == b.side) return false;
     if (b.kind == UnitKind::Object) return false;  // Objekte ohne Typ (Käfig) sind keine Ziele
     if (is_pop_target(b) && !target_raised(b.id)) return false;  // abgeklappt: ohne Flag 0x400000 (vermutet)
+    // cmd_allowed_for_type_429d40 (seit Welle 8): erste Waffe gegen Typ des Ziels, gefangene Bugs nie. Im Original nur
+    // in der Zielwahl ohne Befehl (target_find_nearest_423260); für Befehle vermutet gleich (das Fanggewehr hat auf
+    // einem Wanzenloch keine Wirkung, ein gefangener Bug ist mit Befehl die Anforderung des Fangschiffs, siehe tick).
+    if (!weapon_may_target(active_weapon(a), b.type, projectiles_.captured(b.id))) return false;
     if (explicit_order) return true;
     if (!type_selectable(b.type) || type_scenery(b.type)) return false;
     // target_find_nearest_423260: in den Modi 0 und 1 nicht die Typen 0x10 und 0x1b (field1c_not_10_1b).
@@ -204,8 +216,12 @@ vec3 WeaponSystem::aim_point(const Unit& u) const {
 
 bool WeaponSystem::sight_blocked(const UnitList& units, vec3 from, vec3 to, UnitId shooter, UnitId target) const {
     const float len = length(to - from);
+    const Unit* aim = units.find(target);
     if (ray_) {
-        if (auto d = ray_(from, to); d && *d < len - 0.05f) return true;  // ray_vs_bounds_54a280 / Kartenobjekte
+        // ABWEICHUNG (Integration Welle 8): Ein Treffer der Welt innerhalb des Radius des Ziels vor dem Zielpunkt
+        // versperrt nicht (Rand eines Wanzenlochs, Radius 5 m; im Lauf C1M2 war Loch 4 von keinem Platz aus sichtbar).
+        const float slack = std::max(0.05f, aim ? aim->radius : 0.0f);
+        if (auto d = ray_(from, to); d && *d < len - slack) return true;  // ray_vs_bounds_54a280 / Kartenobjekte
     }
     // fn_4a6340: trifft der Strahl im Kugelbaum ein Objekt, das nicht das Ziel ist, ist die Sicht versperrt (vermutet:
     // Einheiten stehen im Kugelbaum). Strecke gegen die Zylinder der übrigen Einheiten.
@@ -214,6 +230,15 @@ bool WeaponSystem::sight_blocked(const UnitList& units, vec3 from, vec3 to, Unit
         if (blocked || u.id == shooter || u.id == target || !u.alive() || u.has(UnitHidden)) return;
         if (u.kind == UnitKind::Object) return;
         if (is_pop_target(u) && !target_raised(u.id)) return;
+        // ABWEICHUNG (Integration Welle 8): Eine Einheit, auf deren Fläche das Ziel steht, versperrt die Sicht nicht.
+        // Die Engine trennt Einheiten nicht; im Lauf C1M2 standen Arbeiter-Bugs genau auf dem Wanzenloch und ein
+        // Krieger auf dem Soldaten, den er angriff: niemand im Strike-Team bekam Sicht, die Soldaten fielen einer nach
+        // dem anderen. Ein Geschoss geht an eigenen Leuten auf dem Ziel vorbei (ProjectileSystem::step_straight).
+        if (aim) {
+            const float ox = aim->position.x - u.position.x, oy = aim->position.y - u.position.y;
+            const float r = std::max(u.radius, aim->radius);
+            if (ox * ox + oy * oy <= r * r) return;
+        }
         // Abstand der Strecke zur Achse in der Ebene, Höhe grob über den Zylinder.
         const vec3 d = to - from;
         const float dd = d.x * d.x + d.y * d.y;
@@ -286,7 +311,11 @@ int WeaponSystem::enable_targets(UnitList& units, TypeId type, bool on) {
 
 void WeaponSystem::on_pop_target_hit(EventQueue& events, Unit& target, UnitId shooter, TypeId weapon) {
     // 0x219 an das Klappziel (0x473b10): passt die Waffe nicht zum Ziel, Nachricht 0x932 an die Mission. Blau (42) und
-    // Rot (44) nehmen Leicht- und Smart-Gewehre (0xa7, 0xa8, 0xbe, 0xbf), Grün (43) die Raketen 0x53, 0x54.
+    // Rot (44) nehmen Leicht- und Smart-Gewehre (0xa7, 0xa8, 0xbe, 0xbf), Grün (43) die Raketen 0x53, 0x54. weapon ist
+    // der Geschosstyp nach 0x473b10: der Typ der Waffe, deren Kennung die Quelle des Schadens ist (Suche in den
+    // Waffenlisten +0xd0 aller Einheiten über 0x11b und list_find_by_id_423880), sonst 0x53 (Geschoss).
+    // ORIGINAL: Der Schaden gilt auch bei falscher Waffe (fn_4a5280 wendet ihn vor 0x219 an); das Ziel fällt also auch
+    // dann, die Mission bekommt nur zusätzlich 0x932. Test in test_weapons_combat.cpp.
     bool ok = true;
     if (target.type == 42 || target.type == 44)
         ok = weapon == 167 || weapon == 168 || weapon == 190 || weapon == 191;
@@ -318,16 +347,30 @@ void WeaponSystem::tick_pop_targets(UnitList& units, EventQueue& events, float d
             if (e.text == kSignalPopEnable) enable_targets(units, static_cast<TypeId>(e.a), e.b != 0);
             return;
         }
+        if (e.kind == EventKind::SequenceMessage) {
+            on_sequence_message(units, events, e, tick);
+            return;
+        }
+        if (e.kind == EventKind::SequenceEnded) {
+            // Sequenz des Fangschiffs zu Ende ohne Abholen: neu anforderbar.
+            auto it = pending_.find(e.a);
+            if (it != pending_.end()) {
+                projectiles_.clear_pickup(it->second);
+                pending_.erase(it);
+            }
+            return;
+        }
         if (e.kind != EventKind::UnitDamaged) return;
         Unit* t = units.find(e.unit);
         if (!t || !is_pop_target(*t)) return;
+        // Seit Welle 8: Typ der Quelle aus dem Ereignis (ProjectileSystem::apply_damage, a = Typ, b = 1 Geschoss).
         TypeId weapon = kNoType;
-        if (const Unit* s = units.find(e.other))
-            for (const WeaponState& w : s->weapons)
-                if (w.type != kNoType) {
-                    weapon = w.type;
-                    break;
-                }
+        if (e.b != 0)
+            weapon = kPopTargetProjectileType;
+        else if (e.a > 0)
+            weapon = static_cast<TypeId>(e.a);
+        else if (const Unit* s = units.find(e.other))
+            weapon = active_weapon(*s);  // Ereignis ohne Quelle (anderer Erzeuger): erste Waffe des Schützen
         on_pop_target_hit(events, *t, e.other, weapon);
     });
     units.for_each([&](Unit& u) {
@@ -377,14 +420,43 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, int mode) {
     // target_find_nearest_423260: Gegner in RANGE des Trägers mal Sichtfaktor des Gegners, der nächste; das bisherige
     // Ziel bleibt, solange es gültig und erfasst ist (vermutet vereinfacht: Zähler +0x84 und Modus 3).
     const float sight = projectiles_.values_of(u).sight_range;
+    // ABWEICHUNG (Integration Welle 8): Konnte der letzte Versuch keiner Waffe das bisherige Ziel treffen (keine
+    // Sichtlinie, außer Reichweite, zu nah), bleibt es nicht haften und ein anderes erfasstes geht vor. Im Lauf C1M2 hielt das Strike-Team ein verdecktes
+    // Wanzenloch als Ziel, während ein Krieger mitten im Team angriff; niemand schoss, sechs Soldaten fielen.
+    bool hidden_target = false;
+    if (u.target != kNoUnit) {
+        if (const auto it = units_.find(u.id); it != units_.end()) {
+            bool any = false, all_blocked = true;
+            for (const WeaponRuntime& s : it->second.slots) {
+                if (s.class_id < 0) continue;
+                any = true;
+                if (!(s.last_check & (FireNoSight | FireOutOfRange | FireTooClose))) all_blocked = false;
+            }
+            hidden_target = any && all_blocked;
+        }
+    }
     UnitId best = kNoUnit;
     float best_d2 = 1e17f;  // ohne Ziel 1e17 (target_find_nearest_423260)
+    bool kept_hidden = false;
     units.for_each([&](const Unit& c) {
         if (!valid_target(u, c, false)) return;
         const vec3 d = c.position - u.position;
         const float d2 = dot(d, d);
         const float r = sight * sight_factor(c);
         if (!(d2 < r * r)) return;
+        // ABWEICHUNG (Integration Welle 8): Strukturen (Wanzenlöcher) bleiben nicht haften, ein näherer Bug geht vor
+        // (Lauf C1M2: das Team schoss auf das Loch, während ein Krieger im Team angriff).
+        if (c.id == u.target && c.kind == UnitKind::Structure) {
+            if (d2 < best_d2) {
+                best = c.id;
+                best_d2 = d2;
+            }
+            return;
+        }
+        if (c.id == u.target && hidden_target) {
+            kept_hidden = true;  // nur, wenn kein anderes Ziel erfasst ist
+            return;
+        }
         if (c.id == u.target) {
             best = c.id;
             best_d2 = -1.0f;  // bleibt
@@ -395,6 +467,7 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, int mode) {
             best_d2 = d2;
         }
     });
+    if (best == kNoUnit && kept_hidden) best = u.target;
     if (best == kNoUnit || !moving_order(u)) return best;
     // Unterwegs (dispatch_by_mode64_429e90): Tarnung nur in 7.5 m, Angriffslust in 12 m, sonst jeder erfasste Gegner.
     const Unit* t = units.find(best);
@@ -455,6 +528,45 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
         return;
     }
 
+    if (c.kind == FireKind::Plasma) {
+        // Plasma-Bug (Klasse 0x98 0x448e60, Waffe 0xac 0x45c490): Der Angriff ist erlaubt, wenn 0x31c mit dem Abstand 1
+        // liefert (10 < Abstand <= 15); 0x23b an die Waffe hat keine Wirkung (kein Fall in 0x45c490, kein
+        // attack_check_flags_42d650). Das Ereignis 4 der Angriffsanimation (0x21b, anim_event_448cb0) schickt 0x23c:
+        // eine Kugel Typ 0x4c an der Stelle "w" mit deren Richtung, ohne Schaden (Klasse 0xad).
+        const vec3 d = target.position - u.position;
+        const float dist = length(d);
+        uint32_t flags = 0;
+        if (!(dist > kPlasmaMinRange)) flags |= FireTooClose;
+        if (dist > kPlasmaMaxRange) flags |= FireOutOfRange;
+        if (rt.since_shot < rt.interval) flags |= FireCooldown;
+        rt.last_check = flags;
+        if (flags != 0) return;
+        rt.since_shot = 0.0f;
+        rt.last_fire_tick = tick;
+        ++w.shots;
+        ++counters_.shots;
+        GameEvent e;
+        e.kind = EventKind::WeaponFired;
+        e.unit = u.id;
+        e.a = slot;
+        e.b = w.type;
+        e.pos = muzzle_of(u);
+        events.push(std::move(e));
+        u.set_anim(UnitAnim::Fire, tick);
+        LaunchParams lp;
+        lp.type = static_cast<TypeId>(kPlasmaProjectileType);
+        lp.weapon = w.type;
+        lp.owner = u.id;
+        lp.target = target.id;
+        lp.from = muzzle_of(u);
+        // Vermutet: Die Stelle "w" (0x563c24) der Angriffsanimation zeigt nach oben (die Kugel steigt, bis sie über
+        // 250 m verschwindet); ihre Richtung ist nicht gelesen.
+        lp.velocity = vec3{0.0f, 0.0f, 1.0f} * std::max(1.0f, attr_[lp.type].stats.spd);
+        lp.flight = ProjectileFlight::Plasma;
+        projectiles_.launch(lp, tick);
+        return;
+    }
+
     const vec3 from = muzzle_of(u);
     const vec3 to = aim_point(target);
     const vec3 d = to - from;
@@ -481,6 +593,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     rt.last_check = flags;
 
     if (flags != 0 && flags != FireMissed) return;  // nicht gefeuert
+    if (c.kind == FireKind::Capture && flags != 0) return;  // 0x46b9d0 kehrt bei jedem Ergebnis ungleich 0 zurück
     const bool hit = flags == 0;
     // Munition: Strahl je Sekunde (Bildzeit mal AMMO), sonst je Schuss AMMO; auch beim Fehlschuss.
     if (rt.ammo >= 0.0f) {
@@ -525,9 +638,10 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
             projectiles_.add_visual({ShotVisualKind::MuzzleFlash, from, from, tick, 1});
             break;
         case FireKind::Launcher: {
-            // 0x4601e0: Geschoss = erstes Kind der Munition (Attributsatz +0x84), angelegt über 0x113 an der Mündung.
-            // Vermutet: Fluggeschwindigkeit = SPD des Geschosses (Granate 40), gerade Bahn (ABWEICHUNG: die Bahn
-            // rechnet im Original die Klasse des Geschosses, nicht gelesen).
+            // 0x4601e0: Geschoss = erstes Kind der Munition (Attributsatz +0x84), angelegt über 0x113 an der Mündung;
+            // dann 0x23b an das Geschoss mit Ziel, Träger und Zielpunkt. Die Granate (Klasse 0xb0, 0x453ec0) fliegt
+            // im Bogen mit Flugzeit Abstand / SPD zum Zielpunkt und trifft im Flug keine Einheit (seit Welle 8; vorher
+            // flog sie gerade und explodierte am ersten Kameraden vor der Mündung, Befund C3M4 in weapons.h).
             TypeId shell = kNoType;
             for (TypeId link : attr_[w.type].links)
                 if ((attr_[link].flags & kFlagAmmo) != 0) {
@@ -539,21 +653,111 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
                     break;
                 }
             if (shell == kNoType) break;
-            const float speed = std::max(1.0f, attr_[shell].stats.spd);
             LaunchParams lp;
             lp.type = shell;
             lp.weapon = w.type;
             lp.owner = u.id;
             lp.target = target.id;
             lp.from = from;
-            lp.velocity = dir * speed;
-            lp.lifetime = w.range / speed * 2.0f;
+            lp.aim = to;
+            lp.flight = ProjectileFlight::Ballistic;
             projectiles_.launch(lp, tick);
             projectiles_.add_visual({ShotVisualKind::MuzzleFlash, from, from, tick, 1});
             break;
         }
-        case FireKind::Melee: break;
+        case FireKind::Capture: {
+            // 0x46b9d0: Netz = erstes Kind der Munition (list_first auf +0x84 des Munitionstyps; Fanggewehr 186/187:
+            // Munition 11, Netz 89), angelegt an der Mündung, dann 0x23b mit Ziel und Träger an das Netz (Klasse 0xd9).
+            TypeId net = kNoType;
+            for (TypeId link : attr_[w.type].links)
+                if ((attr_[link].flags & kFlagAmmo) != 0) {
+                    if (!attr_[link].links.empty()) net = attr_[link].links.front();
+                    break;
+                }
+            if (net == kNoType || !valid_type(net)) break;
+            LaunchParams lp;
+            lp.type = net;
+            lp.weapon = w.type;
+            lp.owner = u.id;
+            lp.target = target.id;
+            lp.from = from;
+            lp.flight = ProjectileFlight::Homing;
+            projectiles_.launch(lp, tick);
+            ++counters_.nets;
+            break;
+        }
+        case FireKind::Melee:
+        case FireKind::Plasma: break;
     }
+}
+
+// ---------------------------------------------------------------- Fang
+
+void WeaponSystem::hold_captured(Unit& u, uint64_t tick) {
+    // Vermutet (siehe ProjectileSystem::capture): Ein gefangener Bug bleibt stehen und greift nicht an.
+    (void)tick;
+    u.flags |= UnitScripted;
+    u.order = UnitOrder{};
+    u.velocity = {};
+    u.target = kNoUnit;
+    if (u.state == UnitState::Attacking || u.state == UnitState::Moving) u.state = UnitState::Idle;
+}
+
+int32_t WeaponSystem::request_pickup(UnitList& units, EventQueue& events, UnitId bug) {
+    const CaptureState* c = projectiles_.capture_of(bug);
+    if (!c || c->collected || c->pickup_requested || !c->net_alive) return 0;
+    const Unit* u = units.find(bug);
+    if (!u) return 0;
+    // entry_e1_message_493700 Nachricht 0xf13: Bug der Arachniden (0x20000) mit Netz (0x24c ungleich 0): Sequenz
+    // "Export/SSE/Specimen_Capture.SSE" (scripted_sequence_load_51ad50, table_instance_new_1f_51ba50 mit dem Bug als
+    // Darsteller) an der Lage des Bugs, z plus Antwort des Netzes auf 0x428 (vermutet 0, base_value_4536a0 nicht
+    // gelesen). Das Fangschiff (Klasse 0xba, Name "CaptureShip" 0x589ee4) legt die Sequenz selbst an.
+    const int32_t seq = kCaptureSequenceBase + static_cast<int32_t>(bug);
+    GameEvent e;
+    e.kind = EventKind::SequenceStart;
+    e.text = std::string(kCaptureSequencePath);
+    e.a = seq;
+    e.b = 0;
+    e.unit = bug;
+    e.pos = u->position;
+    events.push(std::move(e));
+    projectiles_.mark_pickup(bug, seq);
+    pending_[seq] = bug;
+    ++counters_.pickups;
+    return seq;
+}
+
+void WeaponSystem::on_sequence_message(UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick) {
+    // Befehl 3 "CapShipPickUpBug" des Fangschiffs (0x50de30 Nachricht 0xc14, specimen_capture.sse bei Schlüssel
+    // 53120) meldet 0x91f. Schnittstelle zum Abspieler (mission/sequence_player): SequenceMessage mit text =
+    // "CapShipPickUpBug" (ohne Groß-/Kleinschreibung) oder a = 0x91f; der Bug ist unit, sonst der Darsteller der
+    // Sequenz mit Kennung b, sonst der älteste angeforderte Fang.
+    auto lower = [](std::string_view s) {
+        std::string o(s);
+        for (char& ch : o)
+            if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+        return o;
+    };
+    const bool pickup = e.a == kCapturePickupMessage || lower(e.text) == lower(kCapturePickupCommand);
+    if (!pickup) return;
+    UnitId bug = kNoUnit;
+    if (e.unit != kNoUnit && projectiles_.captured(e.unit)) bug = e.unit;
+    if (bug == kNoUnit) {
+        auto it = pending_.find(e.b);
+        if (it != pending_.end()) bug = it->second;
+    }
+    if (bug == kNoUnit) {
+        uint64_t oldest = ~0ull;
+        for (const CaptureState& c : projectiles_.captures())
+            if (!c.collected && c.pickup_requested && c.captured_tick < oldest) {
+                oldest = c.captured_tick;
+                bug = c.bug;
+            }
+    }
+    if (bug == kNoUnit) return;
+    if (projectiles_.collect(units, events, bug, tick)) ++counters_.collected;
+    for (auto it = pending_.begin(); it != pending_.end();)
+        it = it->second == bug ? pending_.erase(it) : std::next(it);
 }
 
 void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick) {
@@ -564,6 +768,18 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
 
     units.for_each([&](Unit& u) {
         if (!u.alive()) return;
+        if (projectiles_.captured(u.id)) {
+            hold_captured(u, tick);  // ein gefangener Bug greift nicht an
+            return;
+        }
+        // Befehl auf einen gefangenen Bug: Anforderung des Fangschiffs. Vermutet: command_buttons_update_4a98f0 Modus 9
+        // mit dem Bug als Ziel (+0x6c) ist der Befehl der Maus auf ihn (0x24c ungleich 0, dann dispatch_f13_493a30).
+        if (u.side == Side::Human && u.order.kind == OrderKind::Attack && u.order.target != kNoUnit &&
+            projectiles_.captured(u.order.target)) {
+            request_pickup(units, events, u.order.target);
+            u.order.kind = OrderKind::None;
+            u.order.target = kNoUnit;
+        }
         int slot = -1;
         for (int i = 0; i < kWeaponSlots; ++i)
             if (u.weapons[static_cast<size_t>(i)].type != kNoType) {
@@ -615,6 +831,8 @@ void WeaponSystem::forget(UnitId id) {
     units_.erase(id);
     pops_.erase(id);
     projectiles_.forget(id);
+    for (auto it = pending_.begin(); it != pending_.end();)
+        it = it->second == id ? pending_.erase(it) : std::next(it);
 }
 
 // ---------------------------------------------------------------- Debug-Schnittstelle
@@ -659,10 +877,37 @@ std::vector<std::string> WeaponSystem::debug_lines() const {
             out.emplace_back(buf);
         });
     }
+    // Fangzustand je Bug (seit Welle 8): Netz und Rest in Sekunden (Gesundheit / (HP des Netztyps · 0.01)).
+    int held = 0, collected = 0;
+    for (const CaptureState& c : projectiles_.captures()) {
+        float rest = 0.0f;
+        for (const Projectile& p : projectiles_.projectiles())
+            if (p.id == c.net && p.holds == c.bug) {
+                const float rate = attr_[p.type].stats.hp * kNetDecayFactor;
+                rest = rate > 0.0f ? p.net_health / rate : 0.0f;
+            }
+        const char* state = c.collected ? "abgeholt" : (c.pickup_requested ? "angefordert" : "gefangen");
+        std::snprintf(buf, sizeof buf, "fang %u typ %d schütze %u netz %u %s rest %.1f zustand %s sequenz 0x%x", c.bug,
+                      c.bug_type, c.shooter, c.net, c.net_alive ? "hält" : "weg", static_cast<double>(rest), state,
+                      static_cast<unsigned>(c.sequence));
+        out.emplace_back(buf);
+        if (c.collected)
+            ++collected;
+        else
+            ++held;
+    }
     for (const Projectile& p : projectiles_.projectiles()) {
-        std::snprintf(buf, sizeof buf, "geschoss %u typ %d von %u: %.1f,%.1f,%.1f alter %.2f", p.id, p.type, p.owner,
-                      static_cast<double>(p.position.x), static_cast<double>(p.position.y),
-                      static_cast<double>(p.position.z), static_cast<double>(p.age));
+        if (p.holds != kNoUnit) continue;  // Netz am Bug: Zeile "fang"
+        const char* flight = "";
+        switch (p.flight) {
+            case ProjectileFlight::Straight: flight = "gerade"; break;
+            case ProjectileFlight::Ballistic: flight = "bogen"; break;
+            case ProjectileFlight::Homing: flight = "netz"; break;
+            case ProjectileFlight::Plasma: flight = "plasma"; break;
+        }
+        std::snprintf(buf, sizeof buf, "geschoss %u typ %d von %u: %.1f,%.1f,%.1f alter %.2f flug %s ziel %u", p.id,
+                      p.type, p.owner, static_cast<double>(p.position.x), static_cast<double>(p.position.y),
+                      static_cast<double>(p.position.z), static_cast<double>(p.age), flight, p.target);
         out.emplace_back(buf);
     }
     const CombatCounters& cc = projectiles_.counters();
@@ -682,6 +927,12 @@ std::vector<std::string> WeaponSystem::debug_lines() const {
     out.emplace_back(buf);
     std::snprintf(buf, sizeof buf, "tote: %llu", static_cast<unsigned long long>(cc.kills));
     out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "netze: %llu", static_cast<unsigned long long>(counters_.nets));
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "gefangen: %d", held);
+    out.emplace_back(buf);
+    std::snprintf(buf, sizeof buf, "abgeholt: %d", collected);
+    out.emplace_back(buf);
     return out;
 }
 
@@ -689,7 +940,8 @@ void WeaponSystem::register_debug(debug::Registry& registry) {
     reg_ = debug::Registration(
         registry, registry.add("weapons",
                                "weapons: Waffen je Einheit (Typ, Reichweite, Takt, Abklingzeit, Schüsse, Munition, "
-                               "Ziel), Klappziele, fliegende Geschosse, Summen der Treffer und Toten",
+                               "Ziel), Klappziele, Fangzustand je Bug (fang), fliegende Geschosse, Summen der Treffer, Toten "
+                               "und Fänge",
                                [this](const debug::Args&, debug::Output& out) {
                                    for (const std::string& l : debug_lines()) out.line(l);
                                    return debug::Outcome::done();

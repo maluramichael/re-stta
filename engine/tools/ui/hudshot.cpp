@@ -2,7 +2,9 @@
 // Strike-Team (fünf Soldaten in den Plätzen 1 bis 5, zwei gewählt, Formationsleiste offen, laufender Dialog) und
 // schreibt den Rückpuffer des letzten Bildes als PNG (Paket w6-hud). Seit w7-hud-ton mit Schrift und Locale: Sprechkopf
 // mit Gesicht und Beschriftung (STTH_DEF SS1 von C1M1A, Zahlen wie 0x57a728), Gesicht und Rang je Platz (Gesichter 2
-// bis 6, Ränge 0 bis 4), großes Gesicht in UnitInfo; mit --letterbox die Kinobalken einer Skriptfahrt.
+// bis 6, Ränge 0 bis 4), großes Gesicht in UnitInfo; mit --letterbox die Kinobalken einer Skriptfahrt. Seit w8-hud ist
+// Platz 1 der Leutnant mit freiem Sonderbefehl "call retrieval" (command_14), Munitionsbalken der aktiven Waffe auf
+// 60 %, Markierung der aktiven Waffe und Leer-Symbol auf weapon_2.
 // Zweck: Lage der Leisten gegen das Referenzbild des Originals (Einsatz C1M1A, 1040x827), Vergleich außerhalb des Repos.
 //
 // Aufruf: restta_hudshot [--data ORDNER] [--frames N] [--background] [--width W] [--height H] [--out DATEI]
@@ -104,6 +106,13 @@ void make_team(units::UnitList& list) {
         u.max_health = 1.0f;
         u.health = 1.0f - 0.2f * static_cast<float>(i);
         u.weapons[0].type = 1;
+        u.weapons[0].ammo = 40;
+        if (i == 0) {
+            // w8-hud: Leutnant mit zweiter, leerer Waffe.
+            u.flags |= units::UnitLeader;
+            u.weapons[1].type = 2;
+            u.weapons[1].ammo = 0;
+        }
         list.add(u);
     }
 }
@@ -224,8 +233,14 @@ int restta_main(int argc, char** argv) {
     status.dialogue_def = restta::mission::DialogueDef{14, 65, 908, -1, -1, 0};  // SS1 (0x57a728)
     status.objective_line = 0x262;  // Ziel 1 von C1M1A (locale_get_string_offset(0x261, 1))
     make_team(list);
+    // w8-hud: "call retrieval" am Leutnant (Platz 1) frei wie die Quelle der Integration (app/mission_systems.cpp).
+    hud.set_special_commands([](const units::Unit& u) -> uint32_t {
+        return u.has(units::UnitLeader) ? ingame::special_bit(ingame::SpecialCommand::CallRetrieval) : 0u;
+    });
     if (code == 0) {
-        hud.update(list, status);
+        hud.update(list, status);  // Vorrat gesehen (40 Schuss)
+        // Munition des Leutnants: Gewehr auf 60 %, zweite Waffe leer (Leer-Symbol auf weapon_2).
+        if (units::Unit* lt = list.find(1)) lt->weapons[0].ammo = 24;
         click(hud, ctx, ingame::kSlotButtonFirst, opt.width, opt.height);
         hud.update(list, status);
         list.select(list.find(2)->id);

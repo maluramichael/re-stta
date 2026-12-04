@@ -143,6 +143,10 @@ void FrontEndContext::campaign_lines(debug::Output& out) const {
     std::string w;
     for (const std::string& s : written_) w += (w.empty() ? "" : ", ") + s;
     out.print("gespeichert: %s", w.empty() ? "-" : w.c_str());
+    // Seit Welle 8: Seite und Knopf zum Weitergehen (für Abnahmeskripte: click <weiter>).
+    out.print("seite: %s", campaign_info.page.empty() ? "-" : campaign_info.page.c_str());
+    out.print("weiter: %s", campaign_info.next_click.empty() ? "-" : campaign_info.next_click.c_str());
+    if (!written_.empty()) out.print("zuletzt_geschrieben: %s", written_.back().c_str());
 }
 
 game::CampaignTables FrontEndContext::campaign_tables() {

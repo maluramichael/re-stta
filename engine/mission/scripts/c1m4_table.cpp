@@ -7,7 +7,7 @@
 //    Ende {-1, -1, 0} (24 Byte). Gelesen über send_1713_530c70 (Nachricht 0x1713 an den Sprechkopf 0x5b82c8) aus
 //    fn_4b5460: SS1 bei 0x913, zwei bzw. ein Transporter übrig bei 0x91a, StopTrucks bei 0x93a.
 // 2. Sequenzen: Pfade 0x56ebac, 0x56eb8c, 0x56eb68, 0x56eb48, 0x56eb28 (push vor scripted_sequence_load_51ad50 in Create,
-//    Ablage +0x28 bis +0x38).
+//    Ablage +0x28 bis +0x38). Der Schalter camera stammt aus den Dateien unter export/sse/c1m4 (Datentest).
 // 3. Transporter: Zeigertabelle 0x56e9d4 (3 Zeiger auf Eintragsnamen; Schleifenende 0x56e9e0 in Create, 0x4b6a60,
 //    0x93c), Knotennotizen truck1..3 0x56eaf8, 0x56eaf0, 0x56eae8 (Create und "SS1 trucks activated").
 // 4. Einzelwerte: Gleitkommakonstanten 0x55c330, 0x55c84c, 0x55c344, 0x55c758; Sofortwerte im Code von fn_4b5460
@@ -27,12 +27,13 @@ constexpr std::array<C1m4Dialogue, kC1m4DialogueCount> kDialogues = {{
     {3, 0x56ea30, {0x11, 0x8d, 0x38f, -1, -1, 0}, 1},
 }};
 
+// camera: aus der Datei der Installation (Komponente "Camera" mit Befehl "1 1"), nicht aus der Exe; Datentest.
 constexpr std::array<C1m4SequenceFile, kC1m4SequenceCount> kSequences = {{
-    {C1m4Sequence::DropShip, 0x56ebac, "Export/SSE/c1m4/c1m4_DropShip.SSE"},
-    {C1m4Sequence::Init, 0x56eb8c, "Export/SSE/c1m4/c1m4_init.SSE"},
-    {C1m4Sequence::Transports, 0x56eb68, "Export/SSE/c1m4/c1m4_Transports.SSE"},
-    {C1m4Sequence::RetIn, 0x56eb48, "Export/SSE/c1m4/c1m4_RetIN.SSE"},
-    {C1m4Sequence::RetOut, 0x56eb28, "Export/SSE/c1m4/c1m4_RetOUT.SSE"},
+    {C1m4Sequence::DropShip, 0x56ebac, "Export/SSE/c1m4/c1m4_DropShip.SSE", true},
+    {C1m4Sequence::Init, 0x56eb8c, "Export/SSE/c1m4/c1m4_init.SSE", false},
+    {C1m4Sequence::Transports, 0x56eb68, "Export/SSE/c1m4/c1m4_Transports.SSE", false},
+    {C1m4Sequence::RetIn, 0x56eb48, "Export/SSE/c1m4/c1m4_RetIN.SSE", false},
+    {C1m4Sequence::RetOut, 0x56eb28, "Export/SSE/c1m4/c1m4_RetOUT.SSE", true},
 }};
 
 constexpr std::array<C1m4Transport, kC1m4TransportCount> kTransports = {{

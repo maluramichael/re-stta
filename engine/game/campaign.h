@@ -38,6 +38,7 @@
 #include "game/units/loadout.h"
 #include "game/units/promote_table.h"
 #include "game/units/soldier.h"
+#include "game_data/mission_interface.h"
 #include "game_data/platoon_file.h"
 #include "game_data/unit_type_lookup.h"
 
@@ -48,6 +49,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace restta::game {
 
@@ -210,5 +212,189 @@ game_data::PlatoonFile finish_debriefing(const game_data::PlatoonFile& after, st
 game_data::PlatoonFile advance_campaign(const game_data::PlatoonFile& platoon, const CampaignResult& result,
                                         std::string_view next_level, const CampaignTables& t, MsvcRand& rng,
                                         Diagnostics* diag = nullptr);
+
+// ---------------------------------------------------------------- Zählung der Nachbesprechung (seit Welle 8)
+// Ablauf der Seite 2 (entry_2a_message_51e550 Art 8 ab 0x51e8b4, obj_mode_update_51f6e0,
+// find_next_differing_slot_51f840, advance_item_slot_51f8c0, obj_mode_init_51fd40; gezeichnet von
+// unit_stats_screen_draw_51f080). Felder der Seite:
+//   +0x2d8 Zustand: 0 Warten, 1 Soldaten, 2 Aufrüstungen (ExitDebrief sichtbar)
+//   +0x2dc Schritt je Soldat: 0 Zählen, 1 neue Medaille, 2 Pause
+//   +0x2e0 Helligkeit der neuen Medaille (0..1), +0x2e4 Deckkraft des Bilds der Gefallenen (0..1)
+//   +0x2e8 Zeit im Zustand 0, +0x2ec Zeit im Schritt, +0x2f0 Länge der Pause
+//   +0x2f4 gezeigter Platz 0..20 (-1 keiner), +0x2f8 gezeigte Medaille 0..7 (-1 keine)
+//   +0x2fc angezeigte UP (float), +0x300 Aufrüstungen erlaubt
+// Art 8 zählt +0x2e8 und +0x2ec in jedem Takt um die Taktzeit hoch und wertet dann den Zustand aus:
+//   0: +0x2e8 > 2.0 -> Zustand 1 und der erste Soldat (0x51f8c0); ohne Soldaten Zustand 2 (0x51fd40).
+//   1: Schritt 0: bei Gefallenen +0x2e4 += Takt (höchstens 1); +0x2ec > 1.5 -> Pause 0.5, Schritt 2.
+//      Schritt 1: +0x2e0 += Takt (höchstens 1); +0x2ec > 0.5 -> +0x2e0 = 1, Pause 3.0, Schritt 2.
+//      Schritt 2: +0x2ec > Pause -> nächste Medaille, die im neuen Zug anders ist als im alten (Ton 0x3d, Schritt 1),
+//      sonst der nächste Soldat (Schritt 0, Ton 0x3e/0x3f/0x40 bei Gefallenen), sonst Zustand 2.
+//   2: +0x2fc läuft mit 50 je Sekunde auf die UP des neuen Zugs zu (Kauf und Rückgabe von Aufrüstungen).
+// Escape und Leertaste (Tasten 1 und 0x39 über table_284_not_280_5334a0) springen außer im Zustand 2 über alle
+// übrigen Soldaten in den Zustand 2 (ORIGINAL: der einzige Tastenweg des Front Ends, Test in test_campaign.cpp).
+// Gefallene: advance_item_slot_51f8c0 gibt den gezeigten Soldaten zusätzlich im alten Zug frei (Nachricht 0x14 an die
+// Kampagne); hier bleibt der alte Zug für die Anzeige unverändert, er wird danach ohnehin verworfen (0x51fce0).
+inline constexpr float kTallyStartWait = 2.0f;           // 0x55c358
+inline constexpr float kTallyCountSeconds = 1.5f;        // 0x55c354
+inline constexpr float kTallyCountScale = 0.6666667f;    // 0x55c738 (0x3f2aaaab)
+inline constexpr float kTallyMedalFade = 0.5f;           // 0x55c308
+inline constexpr float kTallyPauseAfterCount = 0.5f;     // 0x3f000000 nach +0x2f0 (0x51f6e0)
+inline constexpr float kTallyPauseAfterMedal = 3.0f;     // 0x40400000 nach +0x2f0 (0x51f6e0)
+inline constexpr float kTallyPointsPerSecond = 50.0f;    // 0x55c52c
+inline constexpr int kTallyMedals = 8;                   // Felder +0x98..+0xb4 (find_next_differing_slot_51f840: i < 8)
+inline constexpr int kEffectMedal = 0x3d;                // neue Medaille (0x51f840)
+inline constexpr int kEffectFallen = 0x3e;               // Gefallener (0x51f8c0)
+inline constexpr int kEffectFallenFlag10 = 0x3f;         // Gefallener mit Flag 0x10
+inline constexpr int kEffectFallenFlag8 = 0x40;          // Gefallener mit Flag 8
+inline constexpr uint32_t kMedalGrey = 0xff323232;       // Medaille nicht verliehen (0x51f080)
+inline constexpr uint32_t kMedalWhite = 0xffffffff;      // Medaille verliehen
+
+// 0x51fd40: Aufrüstungen nach dem Level erlaubt (+0x300)? Nicht nach c3m7 (0x58b214) und c1m2 (0x56d458) und nicht
+// nach Neustarts (0x5cee08 != 0).
+bool upgrades_allowed(std::string_view level, int retries);
+
+class DebriefTally {
+public:
+    enum State : int { kWaiting = 0, kSoldiers = 1, kUpgrades = 2 };
+    enum Step : int { kCounting = 0, kMedal = 1, kPause = 2 };
+
+    // Zustand nach Create (0x51e7b9): Zustand 0, Platz -1, angezeigte UP = UP des neuen Zugs (Ende von 0x51f9b0).
+    void start(const Debriefing& d, std::string_view level, int retries);
+    // Ein Takt der Seite (Art 8). effects bekommt die Töne des Takts (Index der Effekttabelle), wenn gesetzt.
+    void tick(float seconds, std::vector<int>* effects = nullptr);
+    // Escape oder Leertaste (0x51ea72): außer im Zustand 2 alle übrigen Soldaten, dann Zustand 2.
+    void skip(std::vector<int>* effects = nullptr);
+    // UP des neuen Zugs, auf die +0x2fc im Zustand 2 zuläuft (nach Kauf oder Rückgabe einer Aufrüstung).
+    void set_points_target(int up) { points_target_ = up; }
+
+    bool started() const { return started_; }
+    int state() const { return state_; }
+    int step() const { return step_; }
+    int slot() const { return slot_; }    // +0x2f4, 0..20 bzw. -1
+    int medal() const { return medal_; }  // +0x2f8
+    float points_shown() const { return points_; }
+    bool upgrades() const { return upgrades_; }  // +0x300
+    float step_time() const { return step_time_; }
+
+    // Werte des gezeigten Soldaten (0x51f080): Gefallene 0, im Schritt 0 +0x2ec * 2/3, sonst 1.
+    float factor() const;
+    // Wert mal Faktor, abgeschnitten wie ftol (ftol_mul_int).
+    int counted(int value) const;
+    // Gefallen (Flag 2 im alten Zug) auf Platz 0..20.
+    bool fallen(int slot) const;
+    // Bild der Gefallenen im Rahmen DBOverlays (Kennung 1 bis 3 nach Flag 8, 0x10, sonst; 0x51f080 über 0x58b054 bis
+    // 0x58b06c), 0 ohne. Helligkeit fallen_alpha() * 255.
+    int fallen_overlay() const;
+    float fallen_alpha() const { return fallen_alpha_; }
+    // Farbe der Medaille i des gezeigten Soldaten (0x51f080): grau ohne, weiß mit alter oder schon gezeigter neuer,
+    // die gerade gezeigte neue in Grau min(+0x2e0 * 255 + 50, 255).
+    uint32_t medal_colour(int i) const;
+    // Name der Medaille i wird gezeigt (Locale 0x1c6 + i in Rot über Bild 18 von MissionResults).
+    bool medal_announced(int i) const;
+
+private:
+    struct Entry {
+        bool present = false;            // Soldat im alten Zug (Block +0x18)
+        bool survived = false;           // Soldat im neuen Zug (+0x304)
+        uint32_t flags = 0;              // Flags im alten Zug (+0x44)
+        std::array<int32_t, kTallyMedals> before{};  // +0x98.. im alten Zug
+        std::array<int32_t, kTallyMedals> after{};   // im neuen Zug
+    };
+    int advance(std::vector<int>* effects);       // advance_item_slot_51f8c0
+    int next_medal(std::vector<int>* effects);    // find_next_differing_slot_51f840
+    void finish();                                // obj_mode_init_51fd40
+    void update(float seconds, std::vector<int>* effects);  // obj_mode_update_51f6e0
+
+    std::array<Entry, kStrikeTeamSlots> entries_{};
+    bool started_ = false;
+    bool upgrades_ = false;
+    int state_ = kWaiting;
+    int step_ = kCounting;
+    int slot_ = -1;
+    int medal_ = -1;
+    float medal_alpha_ = 0;   // +0x2e0
+    float fallen_alpha_ = 0;  // +0x2e4
+    float wait_time_ = 0;     // +0x2e8
+    float step_time_ = 0;     // +0x2ec
+    float pause_ = 0;         // +0x2f0
+    float points_ = 0;        // +0x2fc
+    int points_target_ = 0;
+};
+
+// ---------------------------------------------------------------- Aufrüstungen der Nachbesprechung (seit Welle 8)
+// Seite Upgrades (rows_14_draw_51fdd0, Klick auf UG0 bis UG13 in 0x51e550 bei 0x51eb9a): Zeile i ist Eintrag i der
+// Tabelle 0x56d318 (units::upgrade_table). Farben und Sichtbarkeit des Knopfs:
+//   gesperrt (0xff646464, Knopf aus): schon im alten Zug freigeschaltet oder +0x300 == 0;
+//   gekauft (0xff008000, an): im neuen Zug freigeschaltet;   bezahlbar (0xff00e600, an): table_entry_match_4b1830;
+//   zu teuer (0xffc80000, aus).
+// Klick: im neuen Zug freigeschaltet -> Kosten zurück, Merker 0; sonst entry_56d318_take_4b1880 (kaufen, wenn
+// bezahlbar).
+enum class UpgradeRow : int { Locked = 0, Bought = 1, Affordable = 2, TooExpensive = 3 };
+inline constexpr uint32_t kUpgradeRowColours[4] = {0xff646464, 0xff008000, 0xff00e600, 0xffc80000};
+
+UpgradeRow upgrade_row(const game_data::PlatoonFile& before, const game_data::PlatoonFile& after, int row,
+                       bool allowed, const game_data::UnitTypeLookup& types, const units::LoadoutRules& rules = {});
+// Kauf oder Rückgabe; true, wenn sich der Zug geändert hat. [UPGRADES] bleibt bei einer Änderung nach Typnummer
+// geordnet (fn_4afa00 schreibt die Merker in Typreihenfolge).
+bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
+                    const units::LoadoutRules& rules = {});
+
+// ---------------------------------------------------------------- Pflichtausrüstung und Start (seit Welle 8)
+// entry_limits_ok_529300 (0x14 der Kampagne schaltet LaunchTeam nur damit an; Debugschalter 0x58cd38 Eintrag 2 nicht
+// nachgebaut). Prüft den Zug gegen missions/<level>/interface.txt (game_data::InterfaceTable):
+//   1. jeder Typ mit [mandatory] (Eintrag +0xc): Zahl des Grundtyps e (entry_first_or_self_521a40) >= Eintrag(e)+0x10
+//      (entry_count_reached_5292c0). Gezählt wird (count_slots_or_matching_529280) bei Gegenständen (Attributflags
+//      & 0x28) in den vier Ausrüstungsplätzen der Plätze 36..53 (count_matching_88_all_5220a0, beide Fassungen der
+//      Aufrüstung), sonst Soldaten auf 36..56, deren wirksamer Typ e oder sein Gegenstück des anderen Geschlechts
+//      ist (count_slots_of_type_4b05d0: Flag 2 -> e - 1, sonst e + 1).
+//      ORIGINAL: verlangt wird die Zahl am Eintrag des Grundtyps, auch wenn [mandatory] die aufgerüstete Fassung nennt.
+//   2. jeder Typ mit [tech] (Eintrag +4): höchstens Eintrag+8 Stück in den Plätzen 36..53.
+//   3. belegte Plätze 36..53 (0x4b0590) <= Level +0x90, Führerplätze 54..56 (0x4b05b0) <= Level +0x94.
+struct LaunchCheck {
+    bool ok = true;
+    std::vector<units::TypeId> missing;   // Pflicht nicht erreicht (Typ aus [mandatory])
+    std::vector<units::TypeId> too_many;  // [tech] über der Zahl
+    int strike = 0;                       // Plätze 36..53
+    int leaders = 0;                      // Plätze 54..56
+    int max_units = 0;
+    int max_leaders = 0;
+};
+// Zahl wie count_slots_or_matching_529280 (Typ e, ohne Grundtyp-Auflösung).
+int count_for_launch(const units::PlatoonSoldiers& soldiers, units::TypeId e, const units::AttrTable& attr);
+// Stück von t in den Ausrüstungsplätzen der Plätze 36..53 (count_matching_88_all_5220a0).
+int count_equipped(const units::PlatoonSoldiers& soldiers, units::TypeId t);
+LaunchCheck check_launch(const units::PlatoonSoldiers& soldiers, const game_data::InterfaceTable& it,
+                         const units::AttrTable& attr, int max_units, int max_leaders);
+
+// ---------------------------------------------------------------- Ausrüstungsbildschirm (seit Welle 8)
+// Listen der Seite 0x2e (unit_hires_view_setup_523f00):
+//   Waffen (collect_matching_records_9_523ba0): Typen mit (Flags & 9) == 9 in Typreihenfolge, row_check_4b1050 == 0,
+//     nicht [excluded] (Eintrag +0x14), Aufrüstungen nur in der gültigen Fassung (entry_56d318_matches_4b17e0); für
+//     Spezialisten (Flag 0x10 des wirksamen Typs) leer.
+//   Technik (collect_entries_523cc0): Typen mit (Flags & 0x21) == 0x21 und [tech], Aufrüstungen nur in der gültigen
+//     Fassung, für Spezialisten leer. Gesperrt (blocked): Zahl im Zug >= [tech]-Zahl bei einem Soldaten des
+//     Strike-Teams; Kampfgeschirr 0xcb bei Anzug oder schon getragenem Geschirr; 0xcc bis 0xcf schon getragen.
+struct EquipChoice {
+    units::TypeId type = units::kNoType;
+    bool blocked = false;
+};
+std::vector<EquipChoice> weapon_choices(const units::Soldier& s, const units::PlatoonUpgrades& up,
+                                        const game_data::InterfaceTable& it, const units::LoadoutContext& ctx);
+std::vector<EquipChoice> tech_choices(const units::Soldier& s, int slot, const units::PlatoonSoldiers& soldiers,
+                                      const units::PlatoonUpgrades& up, const game_data::InterfaceTable& it,
+                                      const units::AttrTable& attr);
+// Zahl der Waffenplätze des Soldaten (Zeile der Tragfähigkeit [0], table_row_for_object_4b0ff0): eqi1 ab 1, eqi2 ab 2.
+int weapon_slot_count(const units::Soldier& s, const units::LoadoutContext& ctx);
+// Waffe auf Platz 0 oder 1 ablegen (Ablegen auf eqi1/eqi2: row_slot_set_4b1180 = units::equip_item).
+bool equip_weapon(units::Soldier& s, units::TypeId item, int slot, const units::LoadoutContext& ctx,
+                  Diagnostics* diag = nullptr);
+// Technik auf Platz 2 oder 3 ablegen (0x5231bd): im Strike-Team nur, solange die [tech]-Zahl im Zug nicht erreicht ist.
+bool equip_tech(units::Soldier& s, int platoon_slot, const units::PlatoonSoldiers& soldiers, units::TypeId item,
+                int slot, const game_data::InterfaceTable& it);
+// SetDefaultWeapons 0x7f (unit_apply_type_rows_4b0420, dann slots88_revalidate_4b1560) und SetDefaultTech 0x80
+// (unit_type_set_fields90_94_4b0490, dann 0x4b1560). Der Sonderfall des Kampfgeschirrs bei 0x80 (find_slot_table88
+// mit Zeile 203 und Waffe 1) ist nicht nachgebaut.
+void default_weapons(units::Soldier& s, const units::PlatoonUpgrades& up, const units::LoadoutContext& ctx);
+void default_tech(units::Soldier& s, const units::PlatoonUpgrades& up, const units::LoadoutContext& ctx);
 
 }  // namespace restta::game

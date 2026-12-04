@@ -1,7 +1,8 @@
 // Tests des Missionsskripts C1M1B (mission/scripts/c1m1b.h) mit einer Attrappe von ScriptHost und echter UnitList und
 // EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Dialogende, Knoten,
-// Tod der Klappziele, falsche Waffe, Zeit). Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe,
-// Zieltexte in der Locale, Knotenauslöser im Wegnetz von c1m1b. Paket w7-skripte-training.
+// Tod der Klappziele, falsche Waffe, Ende einer Sequenz, Zeit). Mit RESTTA_DATA: Tabellen, Logmarken und
+// Code-Konstanten gegen die Exe, Zieltexte in der Locale, Knotenauslöser im Wegnetz von c1m1b. Paket
+// w7-skripte-training, umgestellt auf die gemeinsamen Ereignisse in w8-training (Ergebnistext über set_result_text).
 #include "test.h"
 
 #include "core/files.h"
@@ -299,9 +300,9 @@ TEST("mission: C1M1B Zeit abgelaufen: SS7, dann Niederlage mit Ergebnistext 0x27
     r.finish_dialogue(7);
     CHECK(r.host.outcome == MissionOutcome::Lost);
     CHECK_EQ(r.host.outcome_reason, std::string("Mission failed"));
-    const GameEvent* t = r.last_signal(kSignalC1m1bResultText);
-    REQUIRE(t != nullptr);
-    CHECK_EQ(t->a, 0x276);
+    // Ergebnistext über ScriptHost::set_result_text (Vorgabe setzt MissionStatus::result_line), keine Marke mehr.
+    CHECK_EQ(r.host.status_.result_line, 0x276);
+    CHECK_EQ(r.signals("c1m1b_result_text"), 0);
     CHECK_EQ(r.script.state(), static_cast<int>(kC1m1bStateDone));
     // Nach Ablauf zählt die Zeit nicht weiter, ein zweites Ablaufen gibt es nicht.
     r.seconds(700.0);
@@ -364,6 +365,26 @@ TEST("mission: C1M1B Resurrect (0x939) zählt die Neustarts, landet neu, SS8 bei
     CHECK_EQ(r.host.dialogues.back(), 8);
 }
 
+TEST("mission: C1M1B Ende einer Sequenz (SequenceEnded, 0xc13) schreibt nur die Logzeile, keine alten Marken") {
+    Run r;
+    r.step();
+    const size_t dialogues = r.host.dialogues.size();
+    GameEvent e;
+    e.kind = EventKind::SequenceEnded;
+    e.a = 3;
+    e.text = "Export/SSE/irgendwas.SSE";
+    r.host.events_.push(e);
+    r.step();
+    CHECK_EQ(r.count("C1M1B: Scripted Sequence Dying (pSSTask=00000003) (pSSDef=00000000)"), 1);
+    CHECK_EQ(r.host.dialogues.size(), dialogues);
+    CHECK(r.host.outcome == MissionOutcome::Running);
+    // Das Skript schickt nur noch gemeinsame Arten und Marken ohne eigene Art (13.27 d).
+    for (const GameEvent& s : r.seen) {
+        if (s.kind != EventKind::ScriptSignal) continue;
+        CHECK(s.text == kSignalLaunch || s.text == kSignalC1m1bIcon || s.text == kSignalC1m1bTimer);
+    }
+}
+
 TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
@@ -395,6 +416,7 @@ TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         {0x57b8dc, "C1M1B: Terran unit killed UnitID=%d"},
         {0x57b884, "C1M1B: SGM_ST_MISSCONT_EVENT_TACTMAP_TIMER_EXPIRED."},
         {0x57b964, "C1M1B: Mission completed"},
+        {0x57b844, "C1M1B: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)"},
         {0x57b818, "C1M1B: End dialog C1M1B_Dialogue_SS1 ()"},
         {0x57b7ec, "C1M1B: End dialog C1M1B_Dialogue_SS2 ()"},
         {0x57b7c0, "C1M1B: End dialog C1M1B_Dialogue_SS3 ()"},

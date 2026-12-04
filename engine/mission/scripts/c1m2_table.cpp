@@ -8,7 +8,8 @@
 //    Gespielt über global_5b82c8_get und send_1713_530c70 aus fn_4b1a30 (0xc13 DropShip, 0x913 SS4, 0x918 letztes
 //    Loch, 0xc13 ret-in). C1M2 hört nicht auf das Ende (keine Nachricht 0x1717 im Handler).
 // 2. Skriptsequenzen: Pfade 0x56de98, 0x56de7c, 0x56de60, geladen in Create (scripted_sequence_load_51ad50) nach
-//    +0x16c, +0x184, +0x194.
+//    +0x16c, +0x184, +0x194. Schalter kSequenceCamera aus der Datei der Installation (Kamerakomponente mit Befehl
+//    "1 1": DropShip.SSE und ret-in.SSE, nicht ss2B.SSE), nicht aus der Exe; Datentest gegen export/sse/c1m2/.
 // 3. Einzelwerte: Gleitkommakonstanten 0x55c344, 0x55c4b0, 0x55c3ec, 0x55c3f0, 0x55c308, 0x55c30c, 0x55c4ac,
 //    0x55c310, 0x55c640, 0x55c47c, 0x55c52c, 0x55c4c4 und 0x55c800 (double); Zahlen aus dem Code von fn_4b1a30
 //    (0x41f00000, 0x42f00000, Suchpunkt 0x4397f148/0x4426e042/0x4169db23, Typ 0x22 über UNIMAN 0x134, Töne 0x7d,
@@ -30,9 +31,9 @@ constexpr std::array<C1m2Dialogue, kC1m2DialogueCount> kDialogues = {{
 }};
 
 constexpr std::array<C1m2Sequence, kC1m2SequenceCount> kSequences = {{
-    {kC1m2SequenceDropship, 0x56de98, "Export/SSE/c1m2/DropShip.SSE"},
-    {kC1m2SequenceSs2b, 0x56de7c, "Export/SSE/c1m2/ss2B.SSE"},
-    {kC1m2SequenceRetIn, 0x56de60, "Export/SSE/c1m2/ret-in.SSE"},
+    {kC1m2SequenceDropship, 0x56de98, "Export/SSE/c1m2/DropShip.SSE", game::kSequenceCamera},
+    {kC1m2SequenceSs2b, 0x56de7c, "Export/SSE/c1m2/ss2B.SSE", 0},
+    {kC1m2SequenceRetIn, 0x56de60, "Export/SSE/c1m2/ret-in.SSE", game::kSequenceCamera},
 }};
 
 constexpr C1m2Values kValues = {
@@ -71,6 +72,7 @@ constexpr C1m2Values kValues = {
     0x23,                      // explosion_effect_b
     0xef,                      // flyby_instance
     0x7b,                      // flare_instance
+    1,                         // rzone_entry_flags: push 1 vor table_add_entry_4f2a80 in Create
 };
 
 }  // namespace

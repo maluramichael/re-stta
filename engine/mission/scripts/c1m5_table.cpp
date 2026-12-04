@@ -7,7 +7,8 @@
 //    Zeile), 0x56ee08 (eine), 0x56ee20 (zwei Zeilen, Ende bei 0x56ee38), 0x56ee48 (eine). Gelesen über send_1713_530c70
 //    aus fn_4b6d20 (SS1, 0x93a, Ziel 3, Ziel 5).
 // 2. Sequenzen: Pfade 0x56f024, 0x56f004, 0x56efec, 0x56efd4, 0x56efbc, 0x56efa0, 0x56ef84 (push vor
-//    scripted_sequence_load_51ad50 in Create; Ablage +0x20, +0x24, +0x2c, +0x30, +0x34, +0x38, +0x3c).
+//    scripted_sequence_load_51ad50 in Create; Ablage +0x20, +0x24, +0x2c, +0x30, +0x34, +0x38, +0x3c). Der Schalter
+//    camera stammt aus den Dateien unter export/sse/c1m5 (Datentest).
 // 3. Pioniere: Zeigertabelle 0x56eda4 (3 Zeiger auf Eintragsnamen der Sequenz ss2, gelesen bei 0x91a).
 // 4. Punkte: Töne 0x56edb0 (5 x 3 float, Schritt 12, Index +0xe4), Symbole 0x56ed98, 0x56ed88, Marke 0x56ed78.
 // 5. Einzelwerte: Gleitkommakonstanten 0x55c850, 0x55c4e4, 0x55c380, 0x55c550, 0x55c3ec, 0x55c344, 0x55c484;
@@ -29,14 +30,15 @@ constexpr std::array<C1m5Dialogue, kC1m5DialogueCount> kDialogues = {{
     {3, 0x56ee48, {0x9, 0x93, 0x387, -1, -1, 0}, 1},
 }};
 
+// camera: aus der Datei der Installation (Komponente "Camera" mit Befehl "1 1"), nicht aus der Exe; Datentest.
 constexpr std::array<C1m5SequenceFile, kC1m5SequenceCount> kSequences = {{
-    {C1m5Sequence::Initialise, 0x56f024, "Export/SSE/c1m5/c1m5s2Initialise.SSE"},
-    {C1m5Sequence::DropShip, 0x56f004, "Export/SSE/c1m5/DropShip.SSE"},
-    {C1m5Sequence::Ss2, 0x56efec, "Export/SSE/c1m5/ss2.SSE"},
-    {C1m5Sequence::Ss3, 0x56efd4, "Export/SSE/c1m5/ss3.SSE"},
-    {C1m5Sequence::Ss4, 0x56efbc, "Export/SSE/c1m5/ss4.SSE"},
-    {C1m5Sequence::RetIn, 0x56efa0, "Export/SSE/c1m5/Ret-in.SSE"},
-    {C1m5Sequence::RetOut, 0x56ef84, "Export/SSE/c1m5/Ret-out.SSE"},
+    {C1m5Sequence::Initialise, 0x56f024, "Export/SSE/c1m5/c1m5s2Initialise.SSE", false},
+    {C1m5Sequence::DropShip, 0x56f004, "Export/SSE/c1m5/DropShip.SSE", true},
+    {C1m5Sequence::Ss2, 0x56efec, "Export/SSE/c1m5/ss2.SSE", true},
+    {C1m5Sequence::Ss3, 0x56efd4, "Export/SSE/c1m5/ss3.SSE", true},
+    {C1m5Sequence::Ss4, 0x56efbc, "Export/SSE/c1m5/ss4.SSE", true},
+    {C1m5Sequence::RetIn, 0x56efa0, "Export/SSE/c1m5/Ret-in.SSE", false},
+    {C1m5Sequence::RetOut, 0x56ef84, "Export/SSE/c1m5/Ret-out.SSE", true},
 }};
 
 constexpr std::array<C1m5Engineer, kC1m5EngineerCount> kEngineers = {{
