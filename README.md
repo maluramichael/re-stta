@@ -38,11 +38,11 @@ Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt fil
 <!-- engine:start -->
 With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine) (developed in the `engine` branch): modern C++, OpenGL 2.1 (runs on Windows XP), one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild above serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
 
-**Status (wave 7, 4 Dec 2026):** milestone 6 of 9. The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win. All 25 missions load and run, the training missions chain into each other and save games work. The intro movies are left out for now. Next up: the campaign missions, which still lack scripted sequences, the retrieval zone and special orders.
+**Status (wave 8, 4 Dec 2026):** milestone 6 of 9. The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win. All 25 missions load and run, the training missions chain into each other and save games work. In the first campaign mission the strike team lands, holds formation and destroys most of the bugholes, but still loses its lieutenant in close combat before the last one. The intro movies are left out for now. Next up: close combat, scripted sequences and the remaining campaign missions.
 
-| Main menu | Training mission with HUD | Campaign mission C1M3 |
+| Training mission with HUD | Campaign mission C1M2 | Campaign mission C1M3 |
 |---|---|---|
-| ![Main menu](docs/screenshots/engine-welle4-hauptmenue.jpg) | ![Training mission](docs/screenshots/engine-welle7-c1m1a-hud.jpg) | ![C1M3](docs/screenshots/engine-welle7-c1m3-trupp.jpg) |
+| ![Training mission](docs/screenshots/engine-welle7-c1m1a-hud.jpg) | ![C1M2](docs/screenshots/engine-welle8-c1m2-wanzenloch.jpg) | ![C1M3](docs/screenshots/engine-welle7-c1m3-trupp.jpg) |
 
 Screenshots taken by `restta.exe --shot` with the assets of a retail installation.
 <!-- engine:end -->
