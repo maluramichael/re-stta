@@ -1,0 +1,1100 @@
+# Eigene STTA-Engine (Branch `engine`, #3251)
+
+Entscheidungen Michael (30.11.2026): Neubau von Grund auf in modernem C++, eigener Worktree-Branch `engine`, am Ende Merge auf `master`. Ergebnis: eine saubere Engine und eine einzige Exe, die man in den Ordner einer vorhandenen Installation legt und die das Spiel mit deren Dateien spielt. OpenGL, läuft auch unter Windows XP (usagi), kein Image, keine Hooks, kein Code aus Original-Exe oder -DLL, kein Rückfallweg.
+
+Der bisherige Nachbau (`src/re`, `src/d3d`) und die Docs in `docs/` sind die Referenz für Verhalten und Formate. In die Engine wird daraus nichts kopiert, was an Adressen hängt: keine `at<T>(p, offset)`, kein naked asm, kein `re::orig`/`re::global`. Jede Struktur bekommt Namen und `static_assert` auf Größe, wo ein Dateiformat sie vorgibt.
+
+Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Linux und macOS laufen. Gebaut wird mit vielen parallelen Agents (je Subsystem), am Ende integriert und schleift ein einzelner Agent alles zusammen.
+
+## Plattformen und OpenGL
+
+- Ziel ist OpenGL 2.1 mit GLSL 1.20 als gemeinsamer Nenner: usagi (XP SP3, GeForce 7800 GTX) meldet `2.1.2` (Lauf 30.11., `restta.log`), macOS bietet im Legacy-Kontext 2.1, Beast (RTX 3090) 4.6. Keine Funktionen über 2.1, Erweiterungen nur mit Prüfung und Ersatzweg.
+- Plattformschicht `engine/platform/platform.h` mit je einem Backend: Win32 (`win32.cpp`, `win32_audio.cpp`, `win32_system.cpp`; ab XP, WGL, waveOut) und SDL2 für Linux und macOS (`sdl2.cpp`, `posix.cpp`), siehe Abschnitt Grundlage. Spielcode sieht nur die Schnittstelle.
+- Dateinamen: Die Spieldateien mischen Groß- und Kleinschreibung, das Original öffnet sie unter Windows ohne Rücksicht darauf. Unter Linux und macOS braucht die Dateischicht eine Suche ohne Groß-/Kleinschreibung, darum öffnet Spielcode Dateien nur über die Engine-Dateischicht, nie direkt.
+- Bytereihenfolge: Alle Ziele sind little endian (x86, x64, ARM64). Formate werden trotzdem feldweise gelesen, nicht per `memcpy` in Strukturen mit Compiler-Auffüllung.
+
+## Arbeit mit vielen Agents
+
+1. Grundlage (ein Agent, vor allen anderen): Gerüst, Plattformschicht, Dateischicht, Log, Mathematik, Testrahmen, CMake für alle Plattformen, und je Subsystem eine Schnittstelle (Header) mit kurzer Spezifikation aus Docs und Nachbau.
+2. Wellen paralleler Agents: je Subsystem ein Agent in eigenem Worktree, der gegen die Schnittstelle baut und Tests mitliefert. Er liest den Nachbau (`src/re`, `src/d3d`) und die Docs als Beleg, kopiert aber keine adressbasierten Muster.
+3. Integration (ein Agent): führt die Zweige zusammen, behebt Brüche, schleift nach, prüft Läufe auf Beast und usagi.
+
+## Regeln
+
+- Code in `engine/`, CMake-Ziele `restta` (Spiel), `restta_core` (Kern und systemnaher Plattformteil) und `restta_tests` (`engine/CMakeLists.txt`). Unter Windows: Win32, Laufzeit statisch, Subsystem 5.01 mit `xp_thunks` wie die übrigen Ziele; `tools/check_xp.py work/xp build/Release/restta.exe` muss passen (XP-DLLs in `work/xp` des Haupt-Checkouts, `opengl32.dll` von usagi geholt).
+- Plattformcode (Fenster, Eingabe, Ton, Zeit, Dateien) nur in `engine/platform/`, damit Linux später nur dort etwas braucht.
+- Spieldateien nie ins Repo. Tests mit Spieldateien lesen aus einem Ordner, den `RESTTA_DATA` angibt, und überspringen sich ohne ihn.
+- Reine Logik (Parser, Mathematik, Regeln) bekommt Tests in `engine/tests/`.
+- Jeder Meilenstein: Build, Tests, Lauf auf Beast im Testordner, bei Grafik oder Start auch auf usagi (xpctl-Lock, keine Eingabe-Automatik), Commit und Push des Branches.
+
+## Meilensteine
+
+| Nr | Inhalt | fertig, wenn |
+|---|---|---|
+| 0 | Gerüst: Fenster 640x480, OpenGL-Kontext, Hauptschleife mit fester Taktung, Log `restta.log`, Spielordner erkennen | läuft auf Beast und usagi, Log nennt OpenGL-Version und Renderer von usagi |
+| 1 | Dateien: Pfade wie das Spiel (Arbeitsordner, CD-Ersatz), Locale-Texte, Text-Tabellen (`units/*.txt`), Spielstand `.plt` | Tests gegen die Dateien der Installation |
+| 2 | Grafik-Grundlage: Texturen und Bilder der Oberfläche laden, 2D-Zeichnen, Schrift | Hauptmenü-Hintergrund und Schrift sichtbar |
+| 3 | Oberfläche: Menüs, Knöpfe, Bildschirmwechsel, Maus und Tastatur | durch die Menüs bis zur Missionsauswahl klicken |
+| 4 | Ton: Effekte und Musik | Menümusik spielt |
+| 5 | Welt: Terrain, Objekte, Modelle, Kamera | Trainingskarte sichtbar und begehbar |
+| 6 | Spiel: Einheiten, Befehle, Waffen, Bugs, KI, Missionsskripte | Trainingseinsatz spielbar |
+| 7 | Rest: alle Einsätze, Spielstände, Briefings, Videos | Kampagne spielbar |
+| 8 | Merge auf `master` | Exe ersetzt Starter und Nachbau, README aktualisiert |
+| 9 | Methodik-Dokument (Wunsch Michael 30.11.): wie das Spiel nachgebaut wurde, vom Reverse Engineering bis zur eigenen Engine, als Vorlage für andere Spiele | `docs/methodik.md`, deutsch (Regel für `docs/`) und für Außenstehende lesbar |
+
+Reihenfolge innerhalb eines Meilensteins: erst Format und Verhalten aus Docs und Nachbau belegen (Adresse, Funktion), dann die saubere Fassung schreiben, dann gegen das laufende Original vergleichen.
+
+## Grundlage (30.11.)
+
+Gemeinsame Basis, auf der die Subsystem-Agents bauen. Alles unter `engine/`, Namensraum `restta`.
+
+### Module
+
+| Datei | Inhalt |
+|---|---|
+| `core/log.h` | `restta::log::info/warn/error/debug` (printf-Form), Datei `restta.log` neben der Exe, Zeitstempel ab Start, Stufen, wahlweise stderr, Senke für Tests. Jede Zeile geht in einem `fwrite` raus, damit auch der Ton-Thread loggen darf. |
+| `core/files.h` | `files::FileSystem`: Wurzeln in Suchreihenfolge (Spielordner, später CD-Ersatz), Spielpfade mit `/` oder `\`, Suche ohne Groß-/Kleinschreibung, `read_all`, `read_text`, `open` (`files::Stream` zum stückweisen Lesen), `list`, `write_all` (legt fehlende Ordner an, findet vorhandene ohne Groß-/Kleinschreibung). Dazu `files::normalize` und `files::iequals`. Nicht threadsicher (Zwischenspeicher der Ordnerinhalte). |
+| `core/binary.h` | `BinaryReader`: little endian feldweise (`u8` bis `u64`, `i8` bis `i64`, `f32`, `f64`, `bytes`, `fixed_string`, `cstring`, `sub`, `seek`, `skip`). Fehlermodell: Lesen über das Ende liefert 0, setzt ans Ende, `ok()` bleibt false; Parser prüfen `ok()` am Schluss. Dazu `load_le16/32`, `store_le32`. |
+| `core/text.h` | `text::LineReader` (`\r\n`, `\n`, `\r`; `next_data` überspringt leere Zeilen und Zeilen mit `//`), `text::TokenReader` (Wörter über Zeilen hinweg wie `fscanf`), `parse_int/i64/u32/float/double` (ganzes Feld, `+` erlaubt, Dezimalpunkt unabhängig vom Gebietsschema), `split_ws`, `split`, `trim`, `unquote`, `parse_section`, `parse_key_value`. Bytes bleiben Latin-1. |
+| `core/math.h` | `vec2/3/4`, `mat4` spaltenweise wie OpenGL (`translate`, `scale`, `rotate_x/y/z`, `rotate`, `ortho`, `frustum`, `perspective`, `look_at`, `inverse`, `transpose`, `transform_point/dir`), `deg_to_rad`, `clamp`, `lerp`, `near_equal`. |
+| `core/clock.h` | `FixedClock`: feste Schritte (Standard 1/30 s), höchstens `max_steps` je Aufruf, Rückstand nach langen Pausen wird verworfen (`dropped()`), `alpha` für Zwischenbilder, `wait_seconds` zum Schlafen. Bekommt die Zeit von außen, darum ohne Uhr testbar. |
+| `core/tone.h` | `SineTone` für Ton-Tests (`restta --tone`). |
+| `platform/platform.h` | Schnittstelle zum System, siehe unten. |
+| `platform/gl.h` | OpenGL-Kopf für alle Systeme (Windows: `windows.h` zuerst, macOS: `OpenGL/gl.h`). |
+| `main.cpp` | `restta_main`: Argumente, Spielordner, Log, Fenster, Ton, Hauptschleife mit `FixedClock`. Esc beendet, bis es Menüs gibt. |
+
+Belege für die Formate, auf die die Leser zugeschnitten sind: `docs/formate.md` (Lader `0x4aff40`, `0x4b0980`, `0x495d00`, Spielstand `0x4afa00`/`0x403550`) und `docs/locale.md` (`locale_load` `0x4017e0`). Die 30-Hz-Schrittlänge stammt aus `engine_init` `0x533910` (`0x3d088889` = 1/30, laut `docs/start-und-schleife.md` vermutlich Frame-Schritt); ob das Original fest tickt, ist nicht belegt.
+
+### Plattformschicht `platform/platform.h`
+
+- Zeit: `now_seconds` (monoton), `sleep_ms`. Win32 stellt den Zeitgeber auf 1 ms (`timeBeginPeriod`), solange ein Fenster offen ist.
+- Dateisystem (native Pfade, nur für `core/files`): `path_kind`, `file_exists`, `list_dir`, `make_dir`, `remove_file`, `remove_dir`, `exe_dir`, `current_dir`. Kein `std::filesystem`: dessen Teil in der statischen MSVC-Laufzeit braucht vermutlich Vista-Funktionen (nicht geprüft, darum gemieden).
+- Eingabe: `Window::pump` holt die Systemnachrichten, `Window::poll_event` liefert `Event` (`Quit`, `KeyDown`/`KeyUp` mit `repeat`, `Text` mit Unicode-Codepoint, `MouseMove`, `MouseDown`/`MouseUp`, `MouseWheel` in Rasten, `FocusGained`/`FocusLost`, `Resized`). `Window::input()` hält den Zustand (`InputState`: 256 Tasten, Maustasten, Position, Fokus; bei Fokusverlust ist alles losgelassen).
+- Tastencodes `Key`: Werte der PC-Scancodes Satz 1 mit `0x80` für erweiterte Tasten, also wie DirectInput `DIK_*`. Grund: Das Original liest die Tastatur als 256-Byte-Zustand per `GetDeviceState(256, ...)` (`input_read_devices` `0x532e30`, `docs/eingabe.md`), Belegungen aus dem Original passen damit ohne Umrechnung. Maustasten als Bits wie im Gerätefeld des Originals (1 links, 2 rechts, 4 Mitte, `docs/eingabe.md`).
+- Fenster: `WindowConfig` (640x480 wie das Front End, `game_init` `0x401e70`; `fullscreen`; `activate = false` öffnet ohne Fokus für Testläufe), `set_fullscreen` (Win32: Moduswechsel per `ChangeDisplaySettingsA`, sonst randloses Fenster über den ganzen Bildschirm; beim Wegschalten Desktop-Modus zurück), `set_vsync`, `size`, `gl_info`, `gl_proc` (Funktionen über OpenGL 1.1).
+- Ton: `AudioDevice::open(AudioSpec, AudioCallback)`: int16 verschränkt, Rückruf im Ton-Thread. Win32 über `waveOut` (winmm, vier Puffer, eigener Thread mit `CALLBACK_EVENT`), SDL2 über `SDL_OpenAudioDevice` (Rate und Kanäle erzwungen, nur die Puffergröße darf abweichen). Kein Gerät ist kein Fehler: Warnung im Log, das Spiel läuft ohne Ton.
+- Einstieg: Das Backend definiert `WinMain` bzw. `main` und ruft `restta_main(argc, argv)`.
+
+Backends: `win32_system.cpp` (Zeit, Dateien) bzw. `posix.cpp` gehören zu `restta_core`; `win32.cpp` und `win32_audio.cpp` bzw. `sdl2.cpp` (nur außerhalb von Windows) gehören nur zu `restta`. `input_state.cpp` ist für alle gleich. Win32 nutzt nur Funktionen, die es unter XP SP3 gibt, Ton über winmm statt DirectSound, weil `tools/check_xp.py` winmm gegen die DLL von usagi prüfen kann.
+
+### Bauen und testen
+
+```sh
+# Windows (Beast)
+cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
+cmake --build build --config Release --target restta restta_tests
+RESTTA_DATA=D:/Games/stta/restta build/Release/restta_tests.exe     # ohne RESTTA_DATA werden die Datentests übersprungen
+uv run --no-project python -I tools/check_xp.py ../re-stta/work/xp build/Release/restta.exe build/Release/restta_tests.exe
+cp build/Release/restta.exe D:/Games/stta/restta/ && D:/Games/stta/restta/restta.exe --frames 60 --background
+
+# Linux (WSL Ubuntu-24.04): außerhalb von Windows bindet die Wurzel-CMakeLists nur engine/ ein
+cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release && cmake --build build/linux -j8
+RESTTA_DATA=/mnt/d/Games/stta/restta build/linux/restta_tests
+```
+
+Argumente von `restta`: `--frames N` (nach N Bildern beenden), `--data ORDNER` (sonst Ordner der Exe, dann `RESTTA_DATA`, dann Arbeitsverzeichnis), `--fullscreen`, `--background` (ohne Fokus), `--tone` (0,5 s Sinus 440 Hz), `--nosound`, `--debug` (jedes Ereignis ins Log). Später dazugekommen (vollständige Liste im Kopf von `engine/app/command_line.h`): `--settings`, `--click`, `--key`, `--shot` (Welle 4 und 5), `--script DATEI` und `--debug-dir ORDNER` (Abschnitt Debug-Schnittstelle, 3.12.), `--mission NAME` (direkt in den Einsatz NAME der Leveltabelle, Front End und Filme entfallen; unbekannter Name: Exit-Code 1) und `--seed N` (Saat jedes Einsatzes, ohne Schalter die Uhrzeit; Logzeile "Zufall: Saat N"), beide seit Welle 6.
+
+Testrahmen `engine/tests/test.h`: `TEST("name") { CHECK(...); CHECK_EQ(a, b); CHECK_NEAR(a, b, eps); REQUIRE(...); }`, `SKIP("grund")`, `test::data_dir()` (aus `RESTTA_DATA`, leer ohne), `test::temp_dir("name")` (frischer Ordner unter `restta_tests_<zeit>` im Temp-Verzeichnis, je Lauf eigener Ordner, am Ende gelöscht). Jede `.cpp` in `engine/tests/` wird automatisch Teil von `restta_tests`; ein Argument filtert nach Teil des Testnamens. Die Datentests prüfen gegen die Installation: `units/st_promote.txt` (56 Zahlen, `0x4aff40`), `units/st_db_attr.txt` (Kopfzeile mit `//`, Typen ab 0 fortlaufend, alle Felder Zahlen), `Locale/LocaleData.eng` (`[LocaleStrings]`, Schlüssel ab `line0` fortlaufend), Prüfsumme aller `platoons/*.plt` (`0x403550`, Bytes ohne Vorzeichen addiert wie im Nachbau `src/re/game/checksum.h`).
+
+Befund beim Testen: `units/st_db_attr.txt` enthält Werte wie `2684420160`, die nicht in int32 passen (vermutlich Bitmasken der Beziehungsspalten, nicht verifiziert). Der Lader `0x4b0980` liest per `sscanf` mit dem Format bei `0x56b428`; welches Format diese Spalten haben und was dabei herauskommt, muss der Agent für die Einheitenwerte am Format-String belegen. `text::parse_u32` und `text::parse_i64` liegen bereit.
+
+### Stand der Prüfung (30.11.)
+
+- Windows: `restta` und `restta_tests` bauen ohne Warnung (`/W4`). `restta_tests`: 28 ok mit `RESTTA_DATA`, ohne 23 ok und 5 übersprungen. `check_xp.py`: beide "XP ok". Lauf in `D:/Games/stta/restta` mit `--frames 60 --background`: Exit 0, Log mit Spielordner, OpenGL 4.6 (RTX 3090), `glCreateShader` vorhanden, `waveOut` 22050 Hz offen, 60 Bilder.
+- Linux (WSL Ubuntu-24.04, g++ 13.3, CMake 3.28): `restta_core` und `restta_tests` bauen ohne Warnung (`-Wall -Wextra`), 28 ok mit `RESTTA_DATA=/mnt/d/Games/stta/restta`. Die Suche ohne Groß-/Kleinschreibung prüft der Test im Temp-Ordner (`/tmp`, ext4); `/mnt/d` ist DrvFs und taugt dafür nicht.
+- `restta` unter Linux: SDL2 fehlt in WSL, CMake baut dann nur Kern und Tests und warnt mit den Paketnamen. Einmalig nötig: `sudo apt install libsdl2-dev libgl-dev` (OpenGL-Kopf und `libGL.so` sind schon da). Geprüft ohne Installation: `sdl2.cpp` und `main.cpp` mit den Köpfen aus dem heruntergeladenen und nur entpackten Paket `libsdl2-dev` 2.30.0 übersetzt (ohne Warnung) und gegen `restta_core` gelinkt; offen bleiben dabei nur SDL- und GL-Symbole. Gelaufen ist `restta` unter Linux noch nicht.
+- macOS: nicht gebaut. `posix.cpp` hat den macOS-Zweig (`_NSGetExecutablePath`), Gleitkomma liest `text` per `strtod`, weil ältere libc++ kein `from_chars` für `float` kennen. Paket: `brew install sdl2`.
+
+### Offen
+
+- Vollbild auf Beast und usagi nicht ausprobiert (Moduswechsel am Arbeitsplatz vermieden).
+- `--tone` nicht angehört; belegt ist der Ton-Weg bis zum geöffneten Gerät, die Erzeugung durch den Test `tone: Sinus mit richtiger Frequenz`.
+- Lauf auf usagi mit der neuen Grundlage steht aus (Win32-Teile nur mit XP-API, `check_xp.py` passt).
+- Je Subsystem eine Spezifikation liegt in `docs/engine/` (zehn Dateien), die gemeinsamen Schnittstellen-Header und der Wellenplan in `docs/engine/architektur.md`.
+- Spielcursor: Das Fenster zeigt den Windows-Pfeil; das Original versteckt ihn (`main_wndproc` `0x4021b0`, `SetCursor(nullptr)`) und zeichnet einen eigenen. Gehört zur Oberfläche (Meilenstein 3).
+
+## Architektur und Wellen (30.11.)
+
+`docs/engine/architektur.md`: Modulkarte, Abhängigkeiten, Ablauf eines Ticks, Besitz von Zustand, Namens- und Fehlerregeln, Auflösung der Widersprüche zwischen den zehn Spezifikationen in `docs/engine/`, offene Entscheidungen für Michael und der Wellenplan (Welle 2 mit 16, Welle 3 mit 14 Paketen).
+
+Wichtigste Entscheidungen: Logik fest mit 30 Hz und Zeitfaktor 1,111 (gleiche Weltgeschwindigkeit wie das Original), Task-Kern nur für die großen Spielzustände und ihre Protokolle, innerhalb der Subsysteme typisierte Schnittstellen, OpenGL nur in `engine/render/gl_*.cpp`, jedes Format genau ein Leser (`data/ini.h`, `data/pow.h`, `assets/image.h` ...).
+
+Bauen seit diesem Schritt: `engine/CMakeLists.txt` sammelt Quellen je Modulordner ein (`engine/<modul>/**/*.cpp`, Tests in `engine/tests/<modul>/`, Werkzeuge in `engine/tools/<modul>/`), kein Paket ändert CMake. `-DRESTTA_ONLY="<regex>;..."` baut nur Grundlage und passende Dateien, damit parallele Pakete sich nicht stören. Neue Bibliotheken `restta_platform` (Fenster, Ton, Einstieg) und `restta_gl` (OpenGL-Teil des Renderers). Gemeinsame Header (eingefroren, Liste in architektur.md Abschnitt 7) mit Übersetzungsprüfung `engine/tests/test_schnittstellen.cpp`; `platform.h` deklariert zusätzlich `EventType::MouseDelta`, `CursorMode` und `display_modes()` (Umsetzung Paket `w2-plattform`).
+
+## Welle 2 (30.11.)
+
+16 Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle 16 fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine.
+
+| Paket | Ergebnis |
+|---|---|
+| `w2-kern` | `FrameClock`, `SubStepper`, `TaskKernel` (Slots mit Generation, Destroy in Vorordnung, Freigabe in Nachordnung), `FrameTimers`, `MsTimers`; Stresstest 10000 zufällige Operationen |
+| `w2-ini` | `data::Ini` und `data/scan.h` (CRT-Regeln für `%d`, `%f`, `%s`, Textmodus); Differenztests gegen `GetPrivateProfileStringA` (95 Dateien, 62445 Vergleiche) und `sscanf` von msvcrt.dll/UCRT, 0 Abweichungen |
+| `w2-pow` | `data::PowFile`, `data::TextCache`; alle 25 `terrain.ter` |
+| `w2-ppm` | PPM P6/P7, Mip-Kette, Stufenzahl wie die D3D.dll; alle 5558 Bilder |
+| `w2-modelle` | `data/blob.h`, PDO, Schlüsselpools, Materialliste; 322/322 PDO, 297995 Schlüssel |
+| `w2-gl` | `render/blend_state.*`, `gl_api.*`, `gl_backend.*`, Werkzeug `restta_gltest` (14 Fälle, 274 Prüfungen per Pixel) |
+| `w2-rmath` | Ansichtszustand, Projektion, Nebel, Clipping (feste Puffer), Licht |
+| `w2-queue` | Durchgangstabelle, `DrawQueue` mit Sortierfächern |
+| `w2-wav` | WAV, MS ADPCM; alle 1050 Dateien bitgleich zum ACM (msacm32) |
+| `w2-mixer` | Räumlichkeit, Mischer für 56 Stimmen, Warteschlangen ohne Sperren zum Ton-Thread; 0,9 % Echtzeit auf Beast |
+| `w2-avi` | AVI-Demuxer über `files::Stream`; die drei Videos der Installation |
+| `w2-eingabe` | `InputFrame`/`InputSampler`, Cursor-Abbildung, `HoverTimer`, Tastaturlage, `TextEdit` |
+| `w2-plattform` | Raw Input (`MouseDelta`), Cursormodi, `display_modes()`; Win32 und SDL2, Werkzeug `restta_platformtest` |
+| `w2-welt` | `world/units.h`, Höhenfeld mit Viererbaum, Kugelbaum, Sichtpyramide |
+| `w2-einheiten` | `st_db_attr.txt` (Format `0x56b428`, 37 Umwandlungen), `st_weaponmods.txt`, `st_promote.txt` |
+| `w2-nav` | Wegnetz-Datei lesen und schreiben (alle 25 Dateien), `formations.txt` |
+
+### Prüfung der Integration (Beast, 30.11.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release), Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, mit `--clean-first`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 312 ok, 0 Fehler, 24 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 336 ok, 0 Fehler, 0 übersprungen.
+- `tools/check_xp.py ../re-stta/work/xp` für alle vier Exes: XP ok; bei `restta_tests.exe` mit dem Zusatz "nicht geprüft: msacm32.dll" (siehe Offen).
+- `restta.exe --frames 60 --background` in `D:/Games/stta/restta`: Exit 0, Log mit Spielordner, Raw-Input-Zeile, OpenGL 4.6 (RTX 3090), `waveOut` 22050 Hz, 60 Bilder.
+- `restta_gltest --frames 60 --background`: Exit 0, 274 Prüfungen ok, 0 Fälle fehlen. `restta_platformtest --frames 30 --background`: Exit 0, Ergebnis ok.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`). `restta_tests` ohne Daten 305 ok, 22 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 327 ok, 0 Fehler. Die 9 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (`GetPrivateProfileStringA`, msvcrt.dll/UCRT `sscanf`, ACM msacm32, `CreateThread`), die nur unter `_WIN32` übersetzt werden.
+
+### Behobene Brüche
+
+- `engine/world/heightfield.cpp` (`Heightfield::ray_node`): g++ 13 meldete mit `-O2` `-Warray-bounds` in `std::sort` über das feste Feld `Child kids[4]` (falscher Alarm aus dem Zweig für mehr als 16 Elemente; das Paket hatte unter WSL nur `-fsyntax-only` geprüft, die Warnung entsteht erst beim Optimieren). Ersetzt durch eine Einfügesortierung; das Ergebnis ist gleich, weil MSVC und libstdc++ so kleine Felder ebenfalls per Einfügen sortieren. Danach beide Plattformen ohne Warnung, alle Tests grün.
+- Sonst keine Brüche: Kein Paket hat ein anderes eingebunden, die Typnamen, die in mehreren Paketen vorkommen (`Node`, `Plane`, `Slot`, `Scan`, `Entry`, `Expect` ...), sind verschachtelt, in verschiedenen Namensräumen oder in anonymen Namensräumen. Der halbe Pixel ist zwischen `w2-gl` (+0,5 im Vertex-Shader) und `w2-rmath` (`ScreenVertex` in Direct3D-7-Koordinaten) stimmig.
+
+### Ergänzungen an eingefrorenen Headern (alle additiv, nach Abschnitt 7 erlaubt)
+
+- `core/frame_clock.h`: `time_scale_for_ms(ms, previous)`, Konstanten `SubStepper::kLower30`, `kUpper30`, `kStep30`, `kLower15`, `kUpper15`, `kStep15`, `kMinRemaining`; private Felder.
+- `core/tasks.h`: `TaskKernel::is_blocked(TaskId)` (für `MsTimers`, `0x5377d0` prüft die Sperre); private Helfer.
+- Wünsche an Header-Kommentare (nicht geändert): `FrameTime::seconds` ("unter 0,001 oder über 1,0 wird 0,001" statt "geklemmt auf [0,001, 1,0]"), `TaskKernel::set_blocked` (die Sperre ist ein Zähler), `data/ini.h` (auch `'` wird entfernt, Leerraum ist jedes Byte bis `0x20`, Regeln von `for_each_line` nach `0x403820`). Wünsche an `platform.h`: `Window::raw_input_ready()`, `current_display_mode()`, Hinweis auf die Sortierung des Originals (Tiefe zuerst).
+
+### Befunde für den nächsten Architektur-Schritt (Spezifikationen nicht geändert, Abschnitt 11)
+
+Einzelheiten und Belege stehen in den Berichten der Pakete und in den Kommentaren am Code.
+
+- `start-schleife.md`: Klemme (5, 3.6.1 ist richtig); 3.6.4 auch `t` gleich der unteren Grenze ergibt den festen Schritt; `ticks_in_period` zeigt im abschließenden Tick noch N; Skizze 4.3 an den eingefrorenen Header angleichen.
+- `dateien-formate.md`: 5: `3758161984` ist `0xE0010040` (kein Überlauf); 49 `missiontext.*`, nicht 50; 2.9 POW-Felder `+0x0c`, `+0x14`, `+0x108` belegt; Kopf `+0x128` = `0x130`; 2.6 acht Verweise ist richtig; 4.2 Skizzen auf `Result<T>`.
+- `grafik-assets.md`: 5.1 Positionsindex hat 16 Bit (`0x7fff8 = 0xffff << 3`), nicht 12; 4.2 auf `Result<T>`.
+- `renderer.md`: 4.2 Shader mit +0,5; 3.5 Flag `0x1000000` zeichnet volle Batches sofort; 3.8 Entfernungsausblendung ist Wert `0x4` (Bit 2), Licht rechnet schon in 0..255, Gegenlicht macht heller; 5.1 Nebelbeginn bei Eintrag 6 ist 177,99; Alpha-Bits `0x8000`/`0x20000` in 3.3; Kommentar in `src/d3d/game/d3d_08.cpp:1098` benennt `0xe`/`0x2f` falsch (ZWRITEENABLE/ZBIAS); 4.3 Pass-Skizze gegen `render/types.h`.
+- `ton-video.md`: 5.2/T1 bei 227 von 1050 WAV nennt `fact` einen Frame mehr als die Blöcke; 2.2 Vorhersage mit `>> 8` (abrunden); 2.1 Dateiname `fem tacfighter.wav` ohne Leerzeichen; 2.7 AVI-Befunde (`strh` 64 Byte, RECT als 4 x int32, `idx1` ab `movi`); 3.4 Ausschluss bei negativer Reichweite und NaN; 4.2 Skizzen auf `restta::vec3`.
+- `eingabe.md`: 2.3 DE-Umschalttabelle `0x560f40` hat `!@#$%&/()=`, US-Umschalt 48 belegte Codes (`0x28` fehlt, Apostroph im Original nicht tippbar); Abweichungen von Skizze 4.3.
+- `welt-terrain.md`: 3.2 `grid_min_max_543e20` liest Feld `+4`, nicht die Höhe; 3.4 doppelter Tangens in `0x535640`; 4.3/W4 der Kugelbaum fasst den Listenkopf mit seinem nächsten Partner zusammen, nicht das global nächste Paar; Konstanten `0x55c5bc`, `0x55c3e8` belegt; W1 nennt noch `formats/pow.h`.
+- `objekte-einheiten.md`: 2.2 37 Umwandlungen, 8 Verweise; Aufrufer von `0x495990` und `0x495d00` ist `0x497f50` (O Frage 4); Leerzeile in CRLF-Dateien beendet das Lesen nicht.
+- `ki-missionen.md`: 2.2 Maske `& 7` trifft Feld 3, Kantenbit 256 kommt nie im Laufzeitnetz an; Notizfeld 23 Zeichen; 2.10 Formationspuffer 40 Plätze, Plätze erben vom vorigen Abschnitt.
+
+### Offen nach Welle 2
+
+- `msacm32.dll` fehlt in `work/xp` (`restta_tests.exe` importiert sie für den ACM-Vergleich, `restta.exe` nicht). `xpctl` war in der Integrations-Session nicht im PATH; nachholen mit `xpctl get C:/WINDOWS/system32/msacm32.dll`.
+- Linux: SDL2 fehlt in WSL, darum sind `restta`, `restta_gl`, `sdl2.cpp` und die Werkzeuge unter Linux nicht gebaut; `gl_*.cpp` hat g++ noch nicht gesehen (`sdl2.cpp` nur per `-fsyntax-only`). macOS nicht gebaut.
+- usagi: `restta_gltest` (Rückpuffer ohne Fokus, Nebel-Attribut, ZBIAS bei 24 Bit Tiefe), `restta_platformtest`, Messung des Mischers (Ziel unter 5 % CPU).
+- Von Hand: `restta_platformtest` ohne `--background` (Deltas am Bildrand), `--capture`, Vollbild mit `Captured`.
+- Nahtstellen für Welle 3: erledigt in der Vorbereitung (Abschnitt unten) bis auf AVI `coefs[32][2]` gegen `audio::adpcm::Coef` und einen `fmt`-Leser für einzelne Blöcke in `audio/wav.h` (gehört zum Filmspieler, Meilenstein 7) und `MouseDelta` im Debug-Log (Auftrag `w3-loop`).
+- Offene Fragen der Pakete: gesperrter Elter verpasst `ChildEnded` (originalgetreu, `w3-flow` prüfen), sofortiger Zeitabzug bei im Rückruf angelegten ms-Zeitgebern, `settle` je Uhr; `kZBiasUnits` ist eine Annahme; Faktor `k` der Sortierung (renderer.md 7 Frage 6); Zusatzwert `0x100bc2f8` als 0 angenommen; Bedeutung von `unknown_14` bis `unknown_19`; Annahmen für Dämpfung, Panorama, Doppler und Kanalraub bis zur Messung T12; Zeichenquelle Layout oder System (eingabe.md Frage 6); Wirkung des doppelten Tangens (Bildvergleich W6).
+- Build-Ordner: Die Pakete bauten in `build-w2-<paket>` statt `build/<paket>` (Auftrag gegen `welle2.json`). Alle sind gelöscht; für Welle 3 festgelegt: `build/<paket>` (architektur.md 11).
+
+## Vorbereitung Welle 3 (30.11.)
+
+Architektur-Schritt vor 14 parallelen Paketen: Nahtstellen aus Welle 2 geschlossen, Entscheidungen Michael (architektur.md 13) eingearbeitet, Aufträge geschrieben (`work/welle3.json` im Haupt-Checkout, nicht im Repo).
+
+### Nahtstellen (Verhalten unverändert)
+
+| Nahtstelle | Lösung |
+|---|---|
+| drei Nachbauten der CRT-Leseregeln | `data::Scanner` in `data/scan.h` (ein `sscanf`-Aufruf Schritt für Schritt: `space`, `literal`, `chr`, `i32`, `u32_wrap`, `f32`, `word`, `quoted`; `fields()`, `result()` mit -1 wie `sscanf`, `input_end()`), dazu `scan_char` und `at_end`. `game::units::detail::CrtScanner` und die Klassen `Scan` in `nav_file.cpp` und `formation_file.cpp` entfallen. `data/scan.cpp` gehört jetzt zur Grundlage jedes Builds (`_restta_base` in `engine/CMakeLists.txt`). |
+| zwei `FourCC` | `core/fourcc.h` (`FourCC`, `fourcc`, `fourcc_at`, `fourcc_is`, `fourcc_text`); `data/pow.h` und `video/avi.h` nutzen ihn. Fehlertexte des POW-Lesers zeigen nicht druckbare Bytes jetzt als `.` statt `?`. |
+| `nav`/`ai`-Parser ohne `Result<T>` | `Result<NavFile> parse_nav_file(text, Diagnostics*)` (Fehler ohne lesbare N-Zeile), `load_nav_file(fs, mission, Diagnostics*)`; `Result<FormationFile> parse_formation_file(text, Diagnostics*)` (Fehler ohne Abschnitt), `load_formation_file(fs, Diagnostics*)`. Signaturregel für alle Parser in architektur.md 9. |
+| `TypeId`/`kTypeCount` in `attr_table.h` | `game/units/unit_types.h` (`TypeId`, `kNoType`, `kTypeCount` aus `game_data::kUnitTypeCount`, `valid_type`). |
+| Build-Ordner | `build/<paket>`, Linux `build/<paket>-linux`, Integration `build/` und `build/linux` (architektur.md 11). |
+
+Beleg "Verhalten unverändert" für den Zahlenleser: Einmaliger Differenzlauf vor dem Umbau über alle Zahlen mit Dezimalpunkt in `st_db_attr.txt`, `st_promote.txt`, `ST_WeaponMods.txt`, `formations.txt` und den 25 `bstarnetwork.txt` (205122 Zahlen): `data::scan_float` (Rundung des Originals) gleich `strtof` (alter Weg in `CrtScanner`) und gleich `text::parse_float` (alter Weg in `nav`/`ai`), 0 Abweichungen, keine Zahl mit Exponent, kein Nullbyte. Gleitkommafelder ohne Punkt mit mehr als 7 Ziffern gibt es in diesen Dateien nicht; die 471 langen Ganzzahlen stehen in `%d`-Feldern, die alle drei Wege gleich modulo 2^32 lesen. Die Randfälle, in denen die Wege verschieden waren ("1e" ohne Exponentziffern, Nullbyte als Ende, Rundung bei mehr als 8 Stellen), folgen jetzt überall der CRT des Originals. Neuer Differenztest `data: Scanner gegen sscanf (msvcrt.dll)`: 100000 Zufallszeilen mit dem N-Format der Wegnetz-Datei und einem Format mit Wort und Literal, Rückgabewert (auch -1) und Werte gleich (Gleitkomma auf ein Bit, weil msvcrt.dll in wenigen Fällen anders rundet als das Original).
+
+### Neue gemeinsame Header (architektur.md 7)
+
+- `core/interp.h`: `DrawTime`, `Interpolated<T>` (`store(tick, wert)`, `at(draw_time)`, `reset`), `interpolate`, `interpolate_angle` für Zwischenbilder (Entscheidung 13.2); Test `tests/core/test_interp.cpp`.
+- `app/loop.h` geändert (Umsetzung `w3-loop`): `Phase` nur noch mit Tick-Phasen, `add_draw(DrawFn)` mit `DrawTime`, `LoopConfig` mit `vsync = true`, `max_fps = 250`, `max_ticks`, `max_frames` (`restta --frames N` zählt Bilder).
+- `tests/exe_image.h`: `test::ExeImage` für Datentests der Exe-Tabellen (Entscheidung 13.1, architektur.md 15); prüft den PE-Zeitstempel der Nvidia-Exe `0x3bdd24e3`. Test `tests/core/test_exe_image.cpp` liest den ersten Namen des Typkatalogs `0x58e9f0` und die Höchstzahl 57 für Rang 0 bei `0x56cfd8`.
+
+### Architektur
+
+`docs/engine/architektur.md` nachgeführt: Abschnitte 3 und 4 (Zwischenbilder, Bildrate, Zählung), 2 und 6 (`restta.ini`, Videos), 7 (Header), 9 (Parser-Signatur, Zahlenleser, Originalfehler, Videos überspringen), 10, 11 (Build-Ordner, Prüfung der Filter), 13 (wo jede Entscheidung eingearbeitet ist), 14 (Welle 3 mit Dateien, Sperren aufgehoben), neu 15 (Tabellen aus der Exe) und 16 (Korrekturen an den Spezifikationen aus den Befunden von Welle 2; gilt vor dem Text der Spezifikationen, die selbst unverändert bleiben).
+
+### Aufträge Welle 3
+
+14 Pakete (`w3-loop`, `w3-flow`, `w3-text`, `w3-plt`, `w3-config`, `w3-b2d`, `w3-tex`, `w3-sound`, `w3-terrain`, `w3-renderer`, `w3-ui`, `w3-belegung`, `w3-soldat`, `w3-navnetz`), Dateien überschneidungsfrei (Liste in architektur.md 14). Neu gegenüber dem Plan: `w3-soldat` legt die Exe-Tabellen Tragfähigkeit, Aufrüstungen, Stufen und Ränge an, `w3-terrain` die Klassentabelle der Kartenobjekte; jedes Paket prüft auch den Linux-Kern in WSL. Alle 14 `RESTTA_ONLY`-Ausdrücke wurden mit den vorhandenen Dateien trocken gebaut (`restta_tests`, bei `w3-loop` auch `restta`): 14 von 14 ohne Warnung, Tests grün.
+
+### Prüfung (Beast, 30.11.)
+
+- Windows: voller Build ohne `RESTTA_ONLY` in `build/` mit `--clean-first` (`restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`): 0 Warnungen (`/W4`), 0 Fehler. `restta_tests` ohne `RESTTA_DATA`: 318 ok, 0 Fehler, 27 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 345 ok, 0 Fehler, 0 übersprungen.
+- `restta.exe --frames 60 --background --data D:/Games/stta/restta` aus `build/Release`: Exit 0. `restta_gltest --frames 60 --background` und `restta_platformtest --frames 30 --background`: Exit 0. `tools/check_xp.py` für alle vier Exes: XP ok.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release): `restta_core` und `restta_tests` ohne Warnung (`-Wall -Wextra`); `restta_tests` ohne Daten 310 ok, 25 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 335 ok, 0 Fehler (die 10 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken).
+
+## Welle 3 (30.11.)
+
+14 Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle 14 fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine. Zusammengebaut ist davon nur `w3-loop`: `restta` läuft mit Startablauf, Logmarken und fester Taktung, zeichnet aber noch nichts außer einem schwarzen Bild. Die übrigen Pakete sind Bibliotheken mit Tests und Werkzeugen, ihr Einbau in `app::Engine` ist Welle 4.
+
+| Paket | Ergebnis |
+|---|---|
+| `w3-loop` | `app::TickRunner` (Tick wie `game_frame` `0x402240`, ohne Fenster testbar), `MainLoop` mit Zwischenbildern, vsync und `max_fps`, Startschalter des Originals als ganze Wörter plus `--frames`, `--ticks`, `--novsync`, 20 Startschritte mit Logmarken (`[BTPROFILE]` wie `0x534c10`), `app::Engine`, `core/profile` |
+| `w3-flow` | Blende (`0x3a`), Übergang (`0x3b`), Wurzel gegen `FlowHost`; jede Zeile von Tabelle 3.7 (S) als Test; Intro-Filme übersprungen |
+| `w3-text` | Locale (1104 Zeilen, Text-Fix `stta-re-locale.txt`), Missionstexte (49 Dateien), `interface.txt` (24 Dateien) mit Auflösung gegen `UnitTypeLookup` |
+| `w3-plt` | `.plt` lesen und byte-gleich schreiben (`inplay.plt`, `training.plt`), `%f` und `asctime` der CRT, Differenztests gegen msvcrt.dll und rpcrt4.dll |
+| `w3-config` | `GameOptions` aus dem 0x3c-Byte-Block, `restta.ini` (`config::load_or_create_settings`), Altwerte nur lesend aus der Registry (VirtualStore, dann HKLM) |
+| `w3-b2d` | B2D-Dokument, Schrifttabelle, Werkzeug `restta_b2d_compose`; Hauptmenü pixelgenau gegen einen Screenshot des Originals (mittlere Abweichung 0,28 je Kanal) |
+| `w3-tex` | `gfx::TextureRegistry` (Low-Res-Regel, Ersetzen, Kennungen ab 1, `purge`), `GlTextureBackend` mit Mip-Stufen und Streaming-Textur, Werkzeug `restta_texview` (2244 Prüfungen) |
+| `w3-sound` | `sounddef.txt` (812 Einträge wie `0x4f3ab0`), Musikstrom über `StreamSource`, alle 18 Stücke bitgleich zu `decode_wav`, mit und ohne Schleife |
+| `w3-terrain` | `terrain.ter` und `dobjsample.dat` aller 25 Karten, Modell-Strahltest (55420 Strahlen gegen rohe Gewalt, 0 Abweichungen), Klassentabelle `0x5abd28` (71 Einträge) |
+| `w3-renderer` | Renderer-Fassade (Polygone, Linien, NearBlend, Ebenen, Flush über GL), `render::Display` (Letterbox, Modusliste), Werkzeug `restta_scenetest` (1234 Prüfungen) |
+| `w3-ui` | Widget-Baum mit Treffertest wie `0x4045d0`, Knopf (Zustände 100/101/102), Eingabefeld, `Canvas` mit `RecordingCanvas` |
+| `w3-belegung` | Tastenbelegung im Einsatz in der Reihenfolge von `st_user_input_47ca70`, Esc-Tabelle `0x47da84`, Kamerasteuerung mit interpolierbarer `CameraPose` |
+| `w3-soldat` | Soldat und Unit-Zeile, Ausrüstung, Schaden, Exe-Tabellen Tragfähigkeit `0x56d288`, Aufrüstungen `0x56d318`, Stufen `0x56ccb8`, Ränge `0x56cfd8` |
+| `w3-navnetz` | Navigationsnetz aus allen 25 Wegnetz-Dateien (7222 Regionen), `region_at` in 3D, Portale (8906 von 8907 gegen Kantenbit 256) |
+
+### Prüfung der Integration (Beast, 30.11.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 595 ok, 0 Fehler, 60 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 655 ok, 0 Fehler, 0 übersprungen.
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle sieben Exes: XP ok.
+- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_platformtest --frames 30` ok, `restta_scenetest --frames 30` 1234 Prüfungen ok, `restta_texview --frames 30 --data D:/Games/stta/restta` 2244 Prüfungen ok; alle Exit 0.
+- `restta.exe --frames 120 --background` in `D:/Games/stta/restta`: Exit 0. `restta.log` hat die Marken in der Reihenfolge aus S 3.2 (`ROOT: Sound Init`, `START`, `PRECACHE`, `ROOT: START`, `ROOT: Load Fonts`, `ROOT: Platman Init`, `ROOT: Transition controller`, `ROOT: Input task`, `ROOT: First task created`, `ROOT: Done`, `CREATEGAME`), dazu `[ROOT]: Play movies!` und dreimal `Video übersprungen: FMV/...`. Schlusszeile: 120 Bilder, 112 Ticks (0 verworfen) in 3,75 s, 32 Bilder/s (vsync des Remote-Display-Adapters, 32 Hz), 29,8 Ticks/s. Das Fenster ist schwarz (einziger Zeichner ist `glClear` in `main.cpp`), darum kein Screenshot. Eine `restta.ini` entsteht noch nicht, weil `app::Engine` `config` nicht einbindet.
+- Linux (WSL Ubuntu-24.04, g++ 13, `build/linux`, Release, `--clean-first`): `restta_core` und `restta_tests` ohne Compiler-Warnung (`-Wall -Wextra`, nur die erwartete CMake-Warnung zu SDL2). `restta_tests` ohne Daten 584 ok, 58 übersprungen; mit `RESTTA_DATA=/mnt/d/Games/stta/restta` 642 ok, 0 Fehler. Die 13 Tests weniger als unter Windows sind die Differenztests gegen Windows-Bibliotheken (10 aus Welle 2, dazu `%f` gegen msvcrt.dll, `asctime` und `UuidFromStringA` aus `w3-plt`).
+
+### Behobene Brüche
+
+- `render::kDefaultFogColour` stand als `inline constexpr` in `render/blend_state.h` und in `render/scene_state.h` (beide Welle 2, gleicher Wert `0x00ca6138`). Jede Übersetzungseinheit mit beiden Headern brach mit "redefinition" ab; `w3-renderer` hatte das in `gl_renderer.cpp` per `#define` umgangen. Behoben: `scene_state.h` bindet `blend_state.h` ein und definiert die Konstante nicht mehr, der Umweg in `gl_renderer.cpp` ist entfernt. `tests/test_schnittstellen.cpp` bindet jetzt beide Header ein und prüft das bei jedem Build. Die öffentliche Schnittstelle von `scene_state.h` ist unverändert.
+- Sonst keine Brüche: Kein Paket bindet ein anderes Welle-3-Paket ein, alle gleichnamigen Hilfstypen der Tests (`World`, `Rig`, `Feed`, `FakeTypes` ...) liegen in anonymen Namensräumen, die Werkzeuge sind eigene Exes. Alle 116 geänderten oder neuen Dateien unter `engine/` gehören zu einem Paket (abgeglichen gegen die 14 Dateilisten) oder zu diesem Bruch.
+- Öffentliches Repo: Kein Text aus `LocaleData.eng` oder den `missiontext.eng` steht in den neuen Dateien (Abgleich über Stücke von 24 Zeichen); Zeichenketten über 12 Zeichen, die in den Spieldateien vorkommen, sind nur Abschnitts- und Typnamen (`[LocaleStrings]`, `[Objectives]`, `ST_UNIT_TYPE_`).
+
+### Befunde für den nächsten Architektur-Schritt (Spezifikationen nicht geändert, Abschnitt 11)
+
+Einzelheiten und Belege stehen in den Berichten der Pakete und in den Kommentaren am Code.
+
+- `start-schleife.md`: 4.3 `loading_frame` holt jetzt Systemnachrichten (`pump`, ohne Auslieferung); 3.7 Spalte "Film" gilt nur für die Wurzel Art 1 über das Front End (Modus 4 zeigt Bildschirm `0x32`, dann `0x23`); 3.8 im Tick, in dem die Blende ihr Ziel erreicht, wird keine Lautstärke gesetzt; 3.5.4 und 3.7 Art 2: die Wurzel ruft `0x538140` nicht auf; 4.3 `FlowHost` an `game/flow.h` angleichen. Die Marke `START` folgt direkt auf `profile_clock_reset` (Anteil 0/0 im Original).
+- `ton-video.md`: Videotabelle `0x58cf04` hat drei Zeiger ohne abschließende 0; 3.3 eine kaputte `sounddef.txt` lässt `game_init` scheitern (Spiel startet nicht), "Spiel läuft weiter" gilt nur für einzelne Töne; 4.2 Skizzen durch `SoundDefTable`, `MusicData`, `MusicStream` ersetzt.
+- `dateien-formate.md`: 3.5 die GUID-Meldungen `0x56d830` und `0x56d7cc` werden nie erreicht (immer `0x56d890`); Pflichtfelder und Vorgaben in `fn_4af440` (Name fehlt: "UnNamed", `-1` als Wert wird abgelehnt); `%f` der CRT rundet erst auf 17 Stellen, dann auf 6 Nachkommastellen; 2.5 `missiontext.ger` enthält Bytes über `0x7f`; in allen 24 `.ger`-Missionstexten enden Abschnitte an leeren Werten (297 Schlüssel nie gelesen); 4.2 `Settings` als freie Funktionen, Registry in `platform/registry.h`.
+- `grafik-assets.md` und `oberflaeche.md`: Bildliste eines Rahmens steht umgekehrt zur Datei (`0x539e90` hängt vorn an), `find_id` und `box_by_id` liefern bei doppelter Kennung das letzte Bild der Datei; Rahmen werden in umgekehrter Dateireihenfolge gezeichnet (`0x53b030`); 8 Bilder in `interface.b2d [F70]` verweisen auf die fehlende UId 261; Knopfboxen 100 normal, 101 gedrückt, 102 Zeiger darüber; Bit 0 heißt unsichtbar, Bit 2 aktiv (3.3 und 4.3 falsch); B2D-Knöpfe lösen ohne Verzögerung beim Loslassen aus; Ereignisarten des Treffertests 3 bis 8 (Frage 5); Texturkennungen ab 1, `purge` macht alle Kennungen ungültig; Detailwerte außer 0, 1, 2 ändern nichts.
+- `renderer.md`: 3.6 NearBlend nimmt den Bezugswert aus Punkt 0 der Clip-Ebenen (`0x100badf4` geschnitten, `0x100baf74` ungeschnitten); `render_line_view_1000a050` setzt keine Mischzustände; 3.9 Kennungen ab 1; 3.12 Streaming-Textur als `create_streaming`/`update_rgba`.
+- `welt-terrain.md`: 2.4 MATS-Texturverweis ist 0x104 Byte, nicht 0x108; 2.5 FOBI+0x00 ist der Instanzname, FOBJ+0x38 fehlt in der Tabelle, Klassenwert ist u32; 3.7 `ray_triangle_hit_549880` ist einseitig und liefert die quadrierte Entfernung, `fn_548fb0` prüft nur Teil 0; Bodenhöhe sollte Brücken über Kartenobjekte mit Maske `0x40` einbeziehen.
+- `eingabe.md`: E 3.10 Grundwinkel der Voreinstellung ist `acos(y/Länge)`, negiert bei `x > 0`; Winkel in (-2pi, 2pi]; `+0x28..+0x30` ist der Augpunkt; E 3.8 mit Bit `0x200` kehrt `st_user_input_47ca70` in jedem Bild zurück; E 4.3 das Rad zählt nur das Vorzeichen (±10 je Takt).
+- `objekte-einheiten.md`: Leser der Unit-Zeile ist `fn_4af440` (Frage 6); Tragfähigkeitszeilen 0 und 1 korrigiert, `TooMany` mit den Daten unerreichbar; Rangnamen vermutlich `line424` bis `line432`.
+- `ki-missionen.md`: Kantenbit 256 ist die Portalmarke aus dem Editor (8906 von 8907 Paaren); ein Ring hat höchstens 39 Ecken; `region_at` ist 3D; 2.7 Absatzregel der Missionstexte: eine Zeile `.` ergibt nur einen Zeilenumbruch; 2.8 `visitors` ist in 4 Dateien belegt; `0x52b5d0` nullt nicht alle Felder.
+- `architektur.md` 11: `RESTTA_ONLY` von `w3-navnetz` braucht zusätzlich `^world/frustum[.]cpp` (`SphereTree::frustum_walk` ruft `world::classify`).
+
+### Offen nach Welle 3
+
+- Zusammenbau: `app::Engine` setzt `FlowHost` noch nicht um, `StartupOptions::root_from_flow` ist aus. Darum schreibt heute nur `app/startup.cpp` die ROOT-Marken und Video-Zeilen. Beim Einbau doppelte Videoliste beachten (`app/startup.cpp` und `game/flow.h` `kIntroMovies`; beide durch die Videotabelle `0x58cf04` ersetzen). Ebenfalls nicht eingebaut: `config::Settings`, `game_data::LocaleTable`, Renderer mit `TextureRegistry`, `input::InputSampler` mit `ui::UiRoot`.
+- Zwei Leser der Unit-Zeile: `game_data/platoon_file` liest die 29 Felder roh in `SavedUnit`, `game/units/soldier` (`parse_unit_value`, `format_unit_value`) dasselbe Format noch einmal; Regel "ein Format, ein Leser" verletzt. Dabei schreibt `soldier.cpp` `%f` über `snprintf` statt über das gegen msvcrt.dll geprüfte `game_data::format_crt_f6` (verschieden bei Gleichständen wie 2^-7).
+- `GlBackend` merkt sich die gebundene Textur; nach `glDeleteTextures` kann GL denselben Namen neu vergeben, dann überspringt `bind_texture` das Binden. Heute umgangen per Absprache (`bind_texture(0, false)` vor dem Freigeben); Vorschlag `GlBackend::invalidate_texture()` oder Ungültigmachen in `begin_frame`.
+- Vier Pakete wünschen sich `data::Ini::line_of(section, key)` für Diagnosen mit Zeile (`w3-text`, `w3-config`, `w3-b2d`, `w3-sound`); bis dahin haben die Diagnosen Zeile 0 oder lesen den Text ein zweites Mal.
+- Kleine Nahtstellen: `adpcm_block_frames` doppelt in `audio/music_stream.cpp` und `audio/wav.cpp`; Startablauf- und Profiler-Tests liegen in `tests/app/test_command_line.cpp` (kein `test_startup.cpp` in der Liste); `render/display.h` bindet `platform/platform.h` aus einem Nicht-GL-Teil ein (Modulkarte sagt "platform nur GL-Teil"); `GlBackend::draw_lines` fehlt (Linien als Band aus zwei Dreiecken); Wunsch an `loop.h`: Zugriff auf `FpsStats` der Mess-Uhr und `dropped_ticks`.
+- Für Michael: `restta.ini` in einem nicht schreibbaren Spielordner (Program Files) wird nie angelegt, jeder Start liest dann die Registry; Ausweg Benutzerordner nicht entschieden. Kommentarkopf von `restta.ini` englisch und ASCII, bitte bestätigen. `game_data/platoon_file.cpp` enthält die Kopfzeilen der `.plt` als Formatkonstanten, darunter `// Blue Tongue Software (c) 2000` (Dateiformat, ohne sie keine byte-gleiche Datei), bitte entscheiden, ob das im öffentlichen Repo bleiben darf.
+- Nicht geprüft: Ein im Neubau gespeicherter Zug lädt im Original und umgekehrt (Regel 9, Start des Originals verboten); usagi: `restta_texview`, `restta_scenetest` und die Schleife auf der GeForce 7800 GTX (OpenGL 2.1.2).
+- Build-Ordner: Alle 14 Pakete haben ihre Ordner am Ende selbst gelöscht (Zusatz der Orchestrierung), entgegen architektur.md 11 ("liegen lassen, bis die Integration löscht"). Für Welle 4 eine Regel festlegen. Liegengeblieben ist nichts.
+- `w3-b2d` hat beim Aufräumen alle `*.py` im Wurzelordner seines Scratchpads gelöscht (Temp, außerhalb des Repos); Dateien anderer Sessions könnten betroffen sein.
+
+## Vorschlag Welle 4: bis Meilenstein 3 "durch die Menüs klicken"
+
+Ziel: `restta` zeigt Hauptmenü, Trainingsauswahl und Kampagnenseiten bis zur Missionsauswahl, mit Maus und Tastatur bedienbar, Blende zwischen den Bildschirmen. Vorher ein Architektur-Schritt, der die gemeinsamen Header schreibt, damit die Pakete unabhängig bauen.
+
+Architektur-Schritt vor Welle 4 (kein Paket):
+
+- Header einfrieren: `ui/text.h` (Schrift-Layout und Zeichnen über `Canvas`), `ui/screen.h` (`Screen`, `ScreenManager`, `on_child_closed`, Blende über `game/fade.h`), `ui/cursor.h`, `mission/level_table.h`, `game/units/type_catalog.h` (setzt `UnitTypeLookup` um), `audio/sound_system.h`.
+- `data/ini.h` um `line_of(section, key)` ergänzen (vier Pakete warten darauf), `GlBackend::invalidate_texture()`, Befunde oben in architektur.md 16 eintragen, Regel für Build-Ordner und `RESTTA_ONLY` mit `frustum.cpp`.
+
+| Paket | Inhalt | Dateien (unter `engine/`) | Abnahme |
+|---|---|---|---|
+| `w4-zusammenbau` | `app::Engine` setzt `FlowHost` um (`root_from_flow`, eine Videoliste), besitzt `Settings` (`restta.ini`), `LocaleTable`, Renderer mit `TextureRegistry` und `GlTextureBackend`, `InputSampler`; Eingabe-Phase an den obersten Bildschirm; Zeichenebenen Oberfläche, Blende | `app/engine.*`, `app/startup.*`, `app/flow_host.*`, `main.cpp`, `tests/app/test_engine_flow.cpp` | `restta --frames 120 --background` Exit 0, Log mit genau einer Folge ROOT-Marken aus `Flow` und `Changing to ... resolution`; `restta.ini` entsteht in einem Temp-Spielordner; Test mit erfundenem `FlowHost`-Ablauf |
+| `w4-canvas` | Renderer-Adapter für `ui::Canvas` (Bildschirm-Polygone, Texturen über das Register), Schrift-Layout und Zeichnen (`ui/text.h`), Knopfbeschriftung und Text im Eingabefeld | `render/canvas_renderer.*`, `ui/text.cpp`, `tests/ui/test_text.cpp`, `tools/render/menushot.cpp` | `restta_menushot` zeichnet das Hauptmenü mit Willkommenszeile über GL; Pixelvergleich gegen `gegenprobe-off-all-12s.png` wie bei `w3-b2d` (Abweichung unter 1 je Kanal); Text-Tests mit `RecordingCanvas` |
+| `w4-bildschirme` | `ScreenManager` mit Blende zwischen Bildschirmen, Bildschirm aus einem B2D-Rahmen mit Knöpfen, Ladebildschirm | `ui/screen.cpp`, `ui/screen_manager.*`, `ui/b2d_screen.*`, `tests/ui/test_screen.cpp` | Tests: Wechsel, Schließen mit Ergebnis an den Elter, Blende in Ticks wie `fade_step`, Knöpfe aus `interface.b2d` mit Daten |
+| `w4-frontend` | Front-End-Task `0x22` mit Modi 0, 1, 3, 4; Hauptmenü `0x23`, Trainingsauswahl `0x31`, Kampagnenseiten `0x28` bis zur Missionsauswahl; Spieltexte aus der Locale | `ui/frontend/*`, `tests/ui/frontend/*` | Klickfolge per erfundenem `InputFrame` bis zur Missionsauswahl (Test); Lauf mit `--debug` und Klicks von Hand auf Beast, Screenshots je Bildschirm |
+| `w4-cursor` | Cursortabelle `0x565e98` als Exe-Tabelle, Animation, Zeichnen, Tooltips (U U9); Windows-Pfeil verstecken | `ui/cursor.*`, `ui/cursor_table.*`, `tests/ui/test_cursor.cpp` | Datentest jeder Tabellenzeile gegen die Exe; Animation in Ticks |
+| `w4-level` | Leveltabelle `0x596478` (25 Einträge) und Kampagnenablauf als Exe-Tabelle, Missionsdateien für die Auswahl (Namen, Texte über `mission_text`) | `mission/level_table.*`, `mission/campaign.*`, `tests/mission/test_level_table.cpp` | Datentest gegen die Exe; jede Mission findet ihre Dateien in der Installation |
+| `w4-typkatalog` | Typkatalog `0x58e9f0` (214 Einträge) und Modellnamen als Exe-Tabelle, setzt `UnitTypeLookup` um | `game/units/type_catalog*.{h,cpp}`, `tests/game/test_type_catalog.cpp` | Datentest gegen die Exe; `check_platoon_types` und `resolve_mission_interface` über alle Dateien ohne Diagnose |
+| `w4-zug` | ein Leser der Unit-Zeile: `soldier_from_saved`/`to_saved` über `SavedUnit`, `format_crt_f6` nach `data/print.*`, Textcodec in `soldier` entfällt | `data/print.*`, `game/units/soldier.*`, `game_data/platoon_file.*`, Tests dazu | Rundlauf aller `platoons/*.plt` byte-gleich über `Soldier`; Differenztest `%f` bleibt grün |
+| `w4-ton` (optional, Meilenstein 4) | Tontabellen `0x597c78`, `0x59e218`, `0x5a3398` als Exe-Tabellen, `audio::SoundSystem` mit Musik und Knopfklick | `audio/sound_system.*`, `audio/sound_tables.*`, `tests/audio/test_sound_system.cpp` | Datentest gegen die Exe; Menümusik spielt in `restta` (von Hand angehört) |
+| `w4-methodik` | erster Stand von `docs/methodik.md` (Meilenstein 9) | `docs/methodik.md` | von Michael gelesen |
+
+`w4-frontend` hängt von `ui/screen.h`, `ui/text.h`, `ui/cursor.h` und `mission/level_table.h` nur über die eingefrorenen Header ab und kann darum parallel zu `w4-bildschirme`, `w4-canvas`, `w4-cursor` und `w4-level` laufen. Das gilt fürs Übersetzen, nicht fürs Linken: Unter dem eigenen `RESTTA_ONLY` fehlen die Umsetzungen der Nachbarpakete. Darum testen `w4-frontend` und `w4-zusammenbau` gegen eigene Attrappen in ihren Testdateien (`ScreenManager`, `Canvas`, Leveltabelle), und das echte Zusammenspiel samt Klickfolge im Fenster prüft erst die Integration von Welle 4.
+
+## Vorbereitung Welle 4 (2.12.)
+
+Architektur-Schritt vor zehn parallelen Paketen (Meilenstein 3, erster Ton, Methodik). Aufträge mit vollständigem Text: `work/welle4.json` im Haupt-Checkout (nicht im Repo); Übersicht in `docs/engine/architektur.md` 14.
+
+### Eingefrorene Header (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `ui/text.h` | `FontId`, `TextStyle`, `TextureLookup`, `TextRenderer` (abstrakt), `FontSet` | `w4-canvas` |
+| `render/canvas_renderer.h` | `CanvasRenderer`: `ui::Canvas` über `submit_screen_polygon` | `w4-canvas` |
+| `ui/screen.h` | `Screen` (vollständig im Header), `ScreenHost` (abstrakt), `NameId`, `FrameSpec`, `FrameRefs` | `ScreenManager` (`w4-bildschirme`) |
+| `ui/cursor.h` | `MouseCursor` | `w4-cursor` |
+| `ui/frontend/front_end.h` | `FrontEndHost` (abstrakt), `register_front_end_class` | `w4-frontend`, `FrontEndHost` von der Engine (`w4-zusammenbau`) |
+| `mission/level_table.h` | `LevelEntry`, `level_table()`, `training_levels()`, Suche inline | `w4-level` |
+| `game/units/type_catalog.h` | `TypeEntry`, `type_table()`, `TypeCatalog` | `w4-typkatalog` |
+| `audio/sound_system.h` | `SoundSystem`, `SoundConfig`, `Channel` | `w4-ton` |
+| `video/video_table.h` | Videotabelle `0x58cf04` | fertig |
+| `platform/display_mode.h` | `DisplayMode` als reiner Datentyp | fertig |
+
+`tests/test_schnittstellen.cpp` übersetzt alle neuen Header in jedem Build und prüft ihre Konstanten und die inline-Suche der Leveltabelle.
+
+### Nahtstellen aus Welle 3 (Verhalten unverändert, wo nicht anders gesagt)
+
+| Nahtstelle | Lösung |
+|---|---|
+| Diagnosen ohne Zeilennummer (vier Pakete) | `data::Ini::line_of(section, key)`: Zeile des Schlüssels, den `get` findet, CR LF zählt einmal; Test in `tests/data/test_ini.cpp` |
+| `GlBackend` hält gelöschte Texturnamen für gebunden | `GlBackend::invalidate_texture()`; `Renderer::destroy_texture` ruft es nach `glDeleteTextures` |
+| Linien als Band aus zwei Dreiecken | `GlBackend::draw_lines` (`GL_LINES` wie `D3DPT_LINELIST`); `render/gl_renderer.cpp` zeichnet Linien damit. `restta_scenetest` (Lage, Breite, Schnitt der Linien) und `restta_gltest` unverändert grün |
+| `adpcm_block_frames` doppelt | einmal öffentlich in `audio/wav.h`, mit der Klemme auf 0 aus dem Musikstrom (`parse_wav` lehnt `wSamplesPerBlock` unter 2 ohnehin ab); alle Ton-Tests mit Daten bitgleich grün |
+| `render/display.h` band `platform/platform.h` ein | `platform::DisplayMode` in `platform/display_mode.h`, `platform.h` bindet ihn ein |
+| zwei Videolisten (`game/flow.h`, `app/startup.cpp`) | Videotabelle `video/video_table.h/.cpp` mit Datentest gegen die Exe; `game::kIntroMovies` entfällt, die Wurzel nutzt `video::intro_movies()`. `app::intro_movies()` stellt `w4-zusammenbau` um |
+| PNG-Schreiber nur im Werkzeug `restta_b2d_compose` | `assets/png.h/.cpp` (RGB und RGBA, Test `tests/assets/test_png.cpp`), `restta_b2d_compose` nutzt ihn; gebraucht von `restta_menushot` und `restta --shot` |
+| Einstellungen bei nicht beschreibbarem Spielordner | `platform::user_config_dir()` (Entscheidung 13.6), Wahl des Orts in `w4-zusammenbau` |
+| `RESTTA_ONLY` von `w3-navnetz` ohne `frustum.cpp` | Korrektur in architektur.md 11 |
+| Build-Ordner uneinheitlich | eine Regel in architektur.md 11: `build/<paket>`, am Ende genau dieser Ordner mit vollem Pfad gelöscht |
+
+### Abweichungen vom Vorschlag oben (mit Grund)
+
+- Alle Tests landen bei der Integration in einem `restta_tests`. Darum hängen parallele Pakete nur an abstrakten Schnittstellen, Daten, inline-Funktionen und übergebenen `std::span`/`std::function`; Attrappen dürfen kein Symbol eines eingefrorenen Headers definieren (Regel in architektur.md 7). Folgen: `ui/screen.h` ist nur Header (`Screen` vollständig, `ScreenHost` abstrakt mit `build_frame`), `ScreenManager` steht in `ui/screen_manager.h` von `w4-bildschirme`; `ui/text.h` trennt `TextRenderer` (abstrakt) von `FontSet`; die Suche in der Leveltabelle ist inline und arbeitet auf einer übergebenen Tabelle.
+- Neuer gemeinsamer Header `ui/frontend/front_end.h` mit `FrontEndHost`: Das Front End braucht Dienste der Engine, `ui` darf `app` aber nicht kennen (Modulkarte). `w4-zusammenbau` setzt ihn mit Einhängern um, die die Integration füllt.
+- Der Canvas-Adapter bleibt in `render` (architektur.md 10); dafür steht in der Modulkarte die einzige Ausnahme: `render/canvas_renderer` bindet `ui/canvas.h` ein.
+- `w4-level` ohne `mission/campaign.*`: Die Debriefing-Punkte brauchen Einsätze und kommen später; Suche und `next_level` stehen inline in `level_table.h`.
+- `w4-zug` ohne `data/print.*`: `game` darf `game_data` nutzen (Modulkarte), `format_crt_f6` bleibt in `game_data/platoon_file`. `platoon_file.*` ändert in Welle 4 niemand, damit Front End und Typkatalog parallel dagegen bauen.
+- Videotabelle schon im Architektur-Schritt statt in `w4-ton`: Ihr einziger Nutzer ist die Wurzel, und so muss kein Welle-4-Paket `game/flow.*` ändern (das Front End liest dort nur Konstanten).
+- Den Systemzeiger versteckt `w4-zusammenbau` (Plattform), nicht `w4-cursor`.
+- `w4-zusammenbau` bekommt die Startschalter `--click`, `--key`, `--shot` und `--settings`, damit die Integration die Klickfolge bis zur Missionsauswahl ohne Fokus fahren, Bilder ansehen und `restta.ini` vom Testordner fernhalten kann.
+- Abnahmen ohne Handgriffe: Logzeilen statt Anhören (`restta_soundtest`), Klickfolgen-Tests gegen Attrappen und `--click` statt Klicks von Hand, Prüfskript für `docs/methodik.md`.
+- Keine Builds für andere Systeme in dieser Welle (Michael 30.11.: vorerst nur Windows auf Beast); der Code bleibt plattformneutral.
+
+### Entscheidungen 13.6 bis 13.8 (vom Orchestrator gesetzt, von Michael am 2.12. bestätigt)
+
+- 13.6: Ist der Spielordner nicht beschreibbar, liegt `restta.ini` im Benutzerprofil (Windows `%APPDATA%/restta`, sonst `$XDG_CONFIG_HOME/restta` bzw. `~/.config/restta`, macOS `~/Library/Application Support/restta`).
+- 13.7: Der Kopfkommentar von `restta.ini` ist englisch (so schreibt ihn `config/settings.cpp` seit Welle 3).
+- 13.8: Die `.plt`-Kopfzeile mit dem Copyright-Vermerk bleibt als kurze Formatkonstante (byte-gleiche Spielstände), auch im öffentlichen Repo.
+
+### Prüfung (Beast, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 601 ok, 0 Fehler, 62 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 663 ok, 0 Fehler, 0 übersprungen (neu: `line_of`, Benutzerordner, PNG, Videotabelle, Header von Welle 4).
+- Werkzeuge mit `--background`: `restta_gltest --frames 60` 274 Prüfungen ok, `restta_scenetest --frames 30` 1234 Prüfungen ok (Linien jetzt als `GL_LINES`), `restta_platformtest --frames 30` ok, `restta_texview --frames 30 --data D:/Games/stta/restta` 2244 Prüfungen ok, `restta_b2d_compose` schreibt sein PNG über `assets/png.h`; alle Exit 0.
+- `restta.exe --frames 120 --background --data D:/Games/stta/restta`: Exit 0, Marken und drei Zeilen "Video übersprungen" wie nach Welle 3; im Spielordner entsteht keine `restta.ini` (Settings sind noch nicht eingebunden).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle sieben Exes: XP ok.
+- Trockenbau aller neun `RESTTA_ONLY`-Ausdrücke der Aufträge mit den vorhandenen Dateien (je eigener Ordner, danach gelöscht): 9 von 9 ohne Warnung, `restta_tests` ohne und mit Daten grün, bei `w4-zusammenbau` auch `restta`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Datei oder ein Präfix eines anderen Welle-4-Pakets, jeder Ausdruck trifft die eigenen Quellen und Tests.
+- Andere Systeme nicht gebaut (ausgesetzt, Michael 30.11.); `platform/posix.cpp` (`user_config_dir`) ist darum ungeprüft übersetzt.
+
+## Welle 4 (2.12.)
+
+Zehn Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle zehn fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine. Anders als nach Welle 3 ist jetzt alles zusammengebaut: `restta` zeigt das Hauptmenü, spielt die Menümusik und lässt sich mit dem eigenen Mauszeiger über Training oder Kampagne bis zur Einsatzbesprechung bedienen; LaunchTeam wählt den Einsatz und beendet das Front End mit dem Ergebnis "Einsatz starten". Meilenstein 3 ist damit erreicht (geprüft mit `--click` ohne Fokus, nicht mit der Hand), Meilenstein 4 bis auf das Anhören.
+
+| Paket | Ergebnis |
+|---|---|
+| `w4-zusammenbau` | `app::Engine` mit Einstellungen (`restta.ini`, Ort nach 13.6, `--settings`), Locale, Renderer mit Texturregister und GL-Texturbackend, `InputSampler`; Wurzel aus `game/flow` über `EngineFlowHost` (`root_from_flow`, eine Videoliste); `EngineFrontEndHost`; Startschalter `--click`, `--key`, `--shot`, `--settings`; `MainLoop::dropped_ticks()`, `fps()` |
+| `w4-canvas` | `render::CanvasRenderer` (Ebenen über die Tabelle `0x560990`, Beschneiden mit UV, Drehung), `ui::FontSet` (Umbruch, Blocksatz, Farbcodes `0x5acee4`, Schatten), Werkzeug `restta_menushot`; Willkommenszeile pixelgenau gegen das Original |
+| `w4-bildschirme` | `ui::ScreenManager` (Stapel, Blende in Ticks, Schließen mit Ergebnis), `ui::FrameWidget` (B2D-Rahmen mit Knöpfen), Ladebildschirm `0x3b` mit Rahmenliste `0x58cec0` |
+| `w4-frontend` | Front-End-Task `0x22` mit Modi 0, 1, 3, 4; Hauptmenü `0x23`, Trainingsauswahl `0x31`, neuer Zug `0x24`, Laden `0x25`, Übersicht `0x27`, Kampagnenseiten `0x28`, Optionen `0x36`; Exe-Tabellen Knopfnamen `0x58bb28` und Rahmenliste `0x58b948` |
+| `w4-cursor` | Cursortabelle `0x565e98` (31 Einträge), Animation in Ticks wie auf dem x87, Zeichnen, Tooltip mit `ToolTipBox` |
+| `w4-level` | Leveltabelle `0x596478` (25 Einträge, jedes Feld gegen die Exe), `training_levels()` = C1M1A, C1M1D, C1M1B, C1M1C |
+| `w4-typkatalog` | Typkatalog `0x58e9f0` (214 Einträge), `TypeCatalog`, Modellnamen der Soldaten und Waffen |
+| `w4-zug` | ein Leser der Unit-Zeile: `soldier_from_saved`, `to_saved`, `save_slot`, `soldiers_from_platoon`/`soldiers_to_platoon` über `game_data::SavedUnit`; Rundlauf aller `.plt` byte-gleich |
+| `w4-ton` | Tontabellen `0x597c78` (812), `0x59e218` (31), `0x5a3398` (Sprachgruppen), `audio::SoundSystem` (Effekte, Musik, Lautstärken), Werkzeug `restta_soundtest` |
+| `w4-methodik` | erste Fassung von `docs/methodik.md` (Meilenstein 9) |
+
+### Prüfung der Integration (Beast, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release). Mit `--clean-first` neu gebaut die neun Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler. (Die Warnungen des alten Nachbaus unter `src/re` gehören nicht zur Engine.)
+- `restta_tests` ohne `RESTTA_DATA`: 726 ok, 0 Fehler, 88 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 814 ok, 0 Fehler, 0 übersprungen. Neu von der Integration: `tests/app/test_front_end_integration.cpp` (zwei Tests, siehe unten).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle neun Exes: XP ok.
+- `restta.exe --frames 300 --background --settings <Temp>/restta.ini` im Testordner `D:/Games/stta/restta`: Exit 0, Marken wie nach Welle 3, "Tonsystem: 44100 Hz, 2 Kanäle, 12 Effekte der Ladegruppe 0x8", "Musik 6 gestartet", Schlusszeile 300 Bilder, 281 Ticks, 0 verworfen, 31,9 Bilder/s (vsync des Remote-Display-Adapters), 29,9 Ticks/s, beim Beenden "Musik 6: 410001 Frames geliefert" (9,3 s bei 44100 Hz, also die ganze Laufzeit).
+- Klickfolge Training mit `--click 380,445,40 --click 112,318,90 --click 563,458,140 --click 156,474,190` (Punkte aus `docs/eingabe.md`): Exit 0, "Musik 3 gestartet" in der Übersicht, "Front End: Einsatz gewählt: C1M1A (Training)", danach Wechsel auf die Benutzerauflösung; 0 Ticks verworfen.
+- Klickfolge Kampagne: ContinueGame bei 431,447 (SelectOption `PB5` bei 187 + 224, 389 + 38), dann c5 bei 563,458: Übersicht und Einsatzbesprechung der laufenden Kampagne.
+- Läufe mit `--shot`: Das Foto liest 307200 Pixel einzeln und hält die Schleife je Foto 7 bis 10 s an; die Zahl der verworfenen Ticks in diesen Läufen sagt darum nichts über die Schleife.
+- `restta.ini` entstand nur im Temp-Ordner (`--settings`); im Spielordner liegen nach den Läufen weder `restta.ini` noch PNG-Dateien.
+- Bildvergleich Hauptmenü gegen `restta_menushot` von `w4-canvas` (das gegen den Screenshot des Originals geprüft ist): Fläche ohne Kopfzeile (30..640, 30..480) 0,000 je Kanal, also gleich. Feld der Willkommenszeile (70..240, 4..22): vor der Korrektur der Schrift (unten) 35,6 je Kanal, danach 2,3; der Rest ist der Schatten (siehe Offen).
+- Nicht gelaufen: usagi (XP), Linux, macOS (ausgesetzt, Michael 30.11.).
+
+### Screenshots
+
+Unter `~/.claude/screenshots/re-stta/3251/` (nicht im Repo), alle aus `restta --shot` (Rückpuffer, 640x480, ohne Fensterrahmen):
+
+| Datei | zu sehen | fehlt oder falsch |
+|---|---|---|
+| `welle4-hauptmenue.png` | Hauptmenü komplett: Hintergrund, Federal Network, Leiste SelectOption mit sechs Knöpfen, Willkommenszeile mit dem Namen aus `inplay.plt` in der Schrift "text blocks", eigener Mauszeiger oben links | Versionszeile; Schatten der Willkommenszeile anders als im Original |
+| `welle4-hauptmenue-blende.png` | sieben Bilder nach dem Klick auf Training: Ausblende der Bildschirmverwaltung halb dunkel, Trainingsknopf im Zustand gedrückt bzw. Zeiger darüber, Mauszeiger hell über der Blende | |
+| `welle4-trainingsauswahl.png` | Trainingsauswahl `0x31`: vier Bilder mit Titeln und Haken, Überschrift, Abbrechen unten rechts | Abdunkeln der Trainingsbilder (Abweichung `w4-frontend`) |
+| `welle4-training-uebersicht.png` | Übersicht `0x27` des Trainings: Hangar-Bild aus `planets.b2d`, Datum, Story-Text, Knöpfe | |
+| `welle4-training-einsatzbesprechung.png` | Kampagnenseite `0x28` (Missionsauswahl mit LaunchTeam unten links): Rahmen der Besprechung, Karte, Zugplätze 1 bis 3, Required Items | Karte leer, Zugplätze leer, großer Textkasten leer, nur die ersten Zeilen der Besprechung im kleinen Kasten; Seiten gegenüber dem Original links und rechts vertauscht (im Original Text links, Karte rechts, `3175-brief-long-30s.png`); Kommas erscheinen als Apostroph |
+| `welle4-kampagne-uebersicht.png` | Übersicht der laufenden Kampagne: Planet, Datum, Update-Text in Rot und Weiß, Knöpfe | Kommas als Apostroph |
+| `welle4-kampagne-einsatzbesprechung.png` | Kampagnenseite `0x28` der Kampagne, wie beim Training | wie beim Training |
+| `welle4-zwischenstand-*.png` | dieselben Bildschirme vor der Korrektur der Schrift (Willkommenszeile und Überschriften in Schrift 0) | |
+
+Das erste Bild des Hauptmenüs vor der Korrektur (Bild 80) ist beim Aufräumen des Spielordners verloren gegangen; es zeigte dasselbe wie `welle4-zwischenstand-hauptmenue-schrift0.png`.
+
+### Behobene Brüche
+
+- Front End nicht eingesteckt: Die Pakete hatten `FrontEndHost`, `FlowHost`-Einhänger und Bildschirmverwaltung gegen Attrappen gebaut, `app::Engine` füllte keinen Einhänger. Folge: "Klasse 0x22 unbekannt", schwarzes Fenster. Behoben in `Engine::link_services` (`app/engine.cpp`): `register_front_end_class`, `FontSet` als Text, `level_table()`/`training_levels()`, `ScreenManager` aus `make_screens` (Texturen über das Register, Lautstärke der Blende an das Tonsystem, Blendenfläche aus der Anzeige), `CanvasRenderer` als Zeichenfläche (`begin_frame` je Bild), `level_index` für die Wurzel, Ton hinter `play_effect`/`play_music`/`stop_music`, `set_sfx_volume`, `close_sound_streams`. Schriften, Zeigerbilder und `ToolTipBox` lädt `Engine::load_surface` an der Marke "ROOT: Load Fonts" (`fonts_load_402dc0`); danach ist der Systemzeiger versteckt.
+- Ton: Das Gerät öffnete mit 22050 Hz und lieferte nur den Sinus von `--tone`, `audio::SoundSystem` wurde nie angelegt. Jetzt öffnet `Engine::open_audio` mit der Rate aus Option `+0x20` (`sound_rate_for_quality`), initialisiert das Tonsystem mit den Lautstärken aus den Optionen und schaltet den Rückruf erst danach über ein `atomic<bool>` auf `Mixer::render` (vorher Stille, wie im Werkzeug `restta_soundtest`). `close_audio` schließt erst das Gerät, dann das Tonsystem. `SoundSystem::update` läuft je Tick in der Eingabe-Phase. Die Effekte der Ladegruppe 8 werden beim Öffnen geladen.
+- Mauszeiger: Es gab keine Ebene für den Zeiger, und die Blende der Wurzel ging ohne Flush in den HUD-Durchgang, der nach Textur bündelt. Jetzt: `draw_fade` schickt die Blende sofort ab, danach zeichnet `draw_cursor` den Zeiger und den Tooltip als eigene Ebene vor `end_frame`; `MouseCursor::tick` läuft je Tick mit dem `InputFrame`.
+- Schrift der Überschriften: `w4-frontend` zeichnete die Texte über `FrontEndScreen::draw_centered` mit Schrift 0, im Kommentar als `global_5b1910_get` belegt. `0x5b1910` ist aber Schrift 1 "text blocks" (`0x402da0` liest `0x5b190c[1]`; belegt von `w4-canvas`, `w4-cursor` und `w4-bildschirme`). Korrigiert in `ui/frontend/frontend_screen.cpp/.h`; Abweichung im Feld der Willkommenszeile von 35,6 auf 2,3 je Kanal.
+- Neue Testdatei `tests/app/test_front_end_integration.cpp`: das Zusammenspiel, das die Pakete gegen Attrappen getestet haben, mit den echten Umsetzungen (`EngineFrontEndHost`, `ScreenManager` mit Blenden, `FontSet`, Leveltabelle, Task `0x22`) und den Klickpunkten der Läufe: Hauptmenü bis `mission_selected("C1M1A", true)` und Ergebnis `kFrontEndStartMission`, Weiterspielen bis zur Seite `0x28`. Ohne Fenster, mit `RecordingCanvas`.
+- Sonst keine Brüche: keine doppelten Symbole, `tests/input/test_cursor.cpp` und `tests/ui/test_cursor.cpp` bauen nebeneinander. Hinweis zum Bauen: Eine neue Testdatei sieht der Visual-Studio-Build erst nach erneutem `cmake -S . -B build`.
+
+### Ergänzungen an Headern in dieser Welle (additiv)
+
+- `audio/sound_system.h`: `music_frames(track)` (`w4-ton`; von der Integration für die Logzeile beim Beenden genutzt).
+- `app/loop.h`: `MainLoop::dropped_ticks()`, `fps()` (`w4-zusammenbau`).
+- `app/engine.h` (nicht eingefroren): `fonts()`, `cursor()`, `sound()`, `sound_ready()`, Mitglieder `CanvasRenderer`, `FontSet`, `MouseCursor`, `SoundSystem`.
+
+### Befunde für den nächsten Architektur-Schritt (Spezifikationen nicht geändert)
+
+Einzelheiten in den Kommentaren am Code der genannten Dateien; in der Vorbereitung von Welle 5 in architektur.md 16 einzutragen.
+
+- `oberflaeche.md`, `ui/screen.h`: Die Einblende ruft `0x404210(self, 0, 0, 1.0f, 0.4f)`, nicht `0x4041a0`; Ausblende `0x404210(self, 1, kennung, 0.0f, 0.4f)`; 0,4 s sind 13 Schritte, das Ziel steht im 14. Tick; Modus 2 setzt `0x52b9f0` (S 7 Frage 14); `name_table_lookup_4051e0` vergleicht mit `_strcmpi`; `0x405230` legt PB-Zeilen mit Wert ungleich 0 nicht an; `0x403610` versteckt alle Knöpfe sofort (`ui/screen_manager.h`, `ui/frame_widget.h`).
+- `oberflaeche.md` 3.6, Frage 10, `ui/canvas.h`: Größerer Ebenenschlüssel liegt weiter vorn (1100 bei 0.001, 100 bei 0.2); positiver Drehwinkel dreht im Uhrzeigersinn; `0x5386e0` zentriert und skaliert nicht; "Schatten Größe 1.5" ist das z; Schatten bei (x-1, y+1), hinter dem Text und von den Glyphenvierecken verdeckt; Umbruch- und Blocksatzregeln, Farbcodes `0x5acee4` (`render/canvas_clip.h`, `ui/text.cpp`).
+- `oberflaeche.md` 3.2, Front End: `0x27` ist die Übersicht; die Mission ist der Level des Zugs (`+0xd8`), keine Seite wählt sie; `0x58bf4c + id*4` sind Vorlagennummern 0, 3, 1, 2 für `platoon_new_preset_4af160`; der Trainingsweg läuft über `0x31`, `0x27`, `0x28`; kein Handler liest Esc; `0x5d2230` hält NewGame aktiv; Lage der Rahmen je Bildschirm (`ui/frontend/*.cpp`).
+- `ton-video.md` 7.7: Die Hauptmenümusik startet `0x529c00` mit Stück 6; Effekte `0x37`, `0x38`, `0x34`; Musikpfade enthalten schon `Sound/Music/`; Priorität 230 und Spalte 1 nur bei Modus `0x1000`; `0x4f3ab0` setzt die Master-Lautstärke nicht; `0x4f4910` spielt außerhalb des Spiels 2D (`audio/sound_tables.h`, `audio/sound_system.cpp`).
+- `eingabe.md` 2.2, `oberflaeche.md` 2.5: `select2` hat 16 Bilder, `+0x10` ist ein float-Start-u, der Zeiger ist immer 32x32; `timed_state_init_47a000` startet keine Animation; Tooltip nach 0,15 s, Nachrichten `0x14` bis `0x17` belegt (`ui/cursor_table.h`, `ui/cursor.cpp`).
+- `ki-missionen.md` 2.9, `mission/level_table.h`: `+0xc4` ist nicht überall 100 (Trainings 0, 0, 0, 20; C1M6 80; C2M1 60); Trainings 0 bis 2 haben `+0xb8/+0xbc` = 1/1; nach ENDGAME liest `copy_next_name_d8_4b1700` Text als Zeiger (`0x597800`); Vergleich über `__strcmpi` `0x54e130` (`mission/level_table.cpp`).
+- `objekte-einheiten.md` 2.6, 2.7: 214 Einträge belegt; `+0x08` nie null (leerer Text `0x5b188c`); `+0x14` überall -1; `+0x18/+0x1c` Vorgabetechnik; Tragepunkttabelle `0x56b61c`; wounded-Modelle mit festen Pfaden; Regeln der Animationsmodelle je Klasse (`game/units/type_catalog_table.cpp`, `game/units/model_names.cpp`).
+- `game/transition.h`: `text_arg` ist die Textfarbe des Ladebildschirms (`0x52c760`); dessen zweiter Text (MissionName) erscheint im Original nie (`ui/loading_screen.cpp`, als `ORIGINAL` nachgebildet).
+- Erledigt: "Zwei Leser der Unit-Zeile" (Offen nach Welle 3) durch `w4-zug`.
+
+### Offen nach Welle 4
+
+- Einsatz: Nach LaunchTeam wechselt die Wurzel auf die Benutzerauflösung, Klasse 4 (Einsatz) und Klasse 2 (Eingabe-Task, im Original auch Zeigerverwalter) gibt es nicht ("Klasse 0x2 unbekannt"). Was nach der Wahl kommt, ist Welle 5.
+- Kommas erscheinen in mehrzeiligen Texten als Apostroph (Übersicht und Besprechung); im Original stehen sie richtig (`3175-brief-long-30s.png`). Die Glyphe `,` der Schrift FrontEnd ist 3x7 wie `a`; Ursache nicht gefunden (Lage im Rahmen, Zuordnung der Kennung oder Textur).
+- Kampagnenseite `0x28`: Seiten der Besprechung und der Karte gegenüber dem Original links und rechts vertauscht (Zuordnung der Rahmen war vermutet), Karte und Zugplätze leer, langer Text nur im kleinen Kasten, Schrift der Besprechung größer als im Original.
+- Schatten: `ui/text.h` hat einen Versatz von 1,5 nach rechts unten, voll sichtbar; das Original zeichnet (x-1, y+1) verdeckt. Wunsch von `w4-canvas` (getrennte `dx`/`dy`, Verdecken), Header eingefroren. Rest der Abweichung im Feld der Willkommenszeile 2,3 je Kanal.
+- Tooltips: `MouseCursor::set_tooltip` ruft niemand, `FrontEndHost` hat keinen Weg dafür (Wunsch `w4-frontend`, Locale-Zeile `0xd8 + 1 + id`).
+- Versionszeile und Debugzeilen des Hauptmenüs fehlen.
+- Züge werden nicht geschrieben (`training.plt`, `inplay.plt`); Vorlagen- und Preset-Züge (`0x4af050`, `0x4af160`, Einheitentabellen `0x593060` bis `0x593870`) fehlen; `FaceIsFemale` wartet auf die Gesichtertabelle `0x592488`.
+- Musik nur über das Log belegt (gestartet, Frames geliefert), nicht angehört. Effekte beim Klick prüft nur der Integrationstest mit Aufzeichnung.
+- Effekte der Ladegruppe 8 werden einmal beim Öffnen des Tons geladen, nicht beim Anlegen und Beenden von `0x22` (`FrontEndHost` hat dafür keinen Einhänger).
+- Ob das Original den Mauszeiger über der Blende der Wurzel zeichnet, ist offen; hier liegt er darüber, soweit die Tiefe es zulässt (nicht im Bild geprüft, die Blende der Wurzel läuft im Front End nicht).
+- `--shot` liest Pixel einzeln (7 bis 10 s je Foto); Wunsch an den Renderer: Fläche am Stück lesen. Fenster zentrieren ohne Plattformfunktion.
+- Schriften und Zeigerbilder werden beim Wechsel auf die Benutzerauflösung noch einmal geladen (die Wurzel ruft `load_fonts` erneut); harmlos, die Kennungen bleiben.
+- `restta.exe` ohne `--settings` legt beim Prüfen der Schreibrechte kurz eine Probedatei im Spielordner an; Testläufe darum immer mit `--settings`.
+- Fremde Docs nachführen (Befund `w4-methodik`): `docs/installer.md` und `docs/architektur.md` führen den XP-Lauf noch als offen; `docs/methodik.md` Abschnitte 5.7, 6 und 8 um Welle 4 ergänzen.
+- Antworten Michael (2.12.): Entscheidungen 13.6 bis 13.8 bestätigt; der zweite Text des Ladebildschirms bleibt wie im Original weg (`ui/loading_screen.cpp`, `ORIGINAL`); `docs/methodik.md` nennt die Arbeitsanweisung für Agenten beim Dateinamen (`CLAUDE.md`).
+- Nicht gelaufen: usagi, Linux, macOS.
+
+## Vorschlag Welle 5: Meilenstein 4 und 5 bis "Trainingskarte sichtbar"
+
+Ziel: Nach LaunchTeam im Training zeigt `restta` den Ladebildschirm und danach die Karte von C1M1A mit Terrain, Kartenobjekten und Modellen, die Kamera lässt sich per `--key` bewegen, `--shot` belegt es. Ton im Menü ist eingebaut; offen bleibt dort nur das Anhören (Michael) und die Ladegruppe je Task.
+
+Architektur-Schritt vor Welle 5 (kein Paket): Header einfrieren für den Einsatz-Task (`mission/mission_task.h`: Klasse 4, Protokoll mit Wurzel und Übergang, Ladeschritte mit `loading_frame`), die Welt-Fassade (`world/world.h`: Laden einer Karte, Abfragen, Zeichnen über den Renderer), die Kamera (`world/camera.h`, setzt `input::CameraWorld` um), die Modellbibliothek (`gfx/model_library.h`), das Terrain im Renderer (`Renderer::submit_terrain_batch`, `set_terrain_ambient`) und Modelle (`Renderer::draw_mesh`), dazu `render/terrain_batch.h` als reiner Datentyp (Kachel, Ecken, Indizes), damit `w5-terrainnetz` ihn füllt und `w5-terrain-gl` ihn zeichnet, ohne dass eines am anderen hängt. Dazu die Wünsche aus Welle 4: `Renderer` liest eine Fläche am Stück, `platform::Window` zentriert, `FrontEndHost` bekommt Tooltip, Ladegruppe und Zug speichern, `TextStyle` getrennten Schattenversatz; Befunde oben in architektur.md 16.
+
+| Paket | Inhalt | Dateien (unter `engine/`, Vorschlag) | Abnahme |
+|---|---|---|---|
+| `w5-einsatz` | Einsatz-Task Klasse 4 als Gerüst: Anlegen nach LaunchTeam, Ladebildschirm `0x3b` mit Fortschritt, Missionsdateien laden (K P4, P5), Ende zurück ins Front End | `mission/mission_task.cpp`, `mission/mission_files.*`, `tests/mission/test_mission_task.cpp` | Test mit erfundener Welt; Lauf bis zum Ladebildschirm |
+| `w5-terrainnetz` | Terrainnetz auf der CPU: Kacheln zu 8x8 Zellen, 16-Bit-Indizes, Texturkoordinaten, Nebelwerte (W W7) | `world/terrain_mesh.*`, `tests/world/test_terrain_mesh.cpp` | alle 25 Karten ohne Lücke, Vergleich der Höhen mit `Heightfield` |
+| `w5-terrain-gl` | Terrain-Stapel im Renderer: VBO je Kachel, Shader mit Umrechnung und Nebel (R R10) | `render/gl_terrain.cpp`, `tools/render/terrainshot.cpp` | `restta_terrainshot` zeichnet C1M1A von oben, Prüfung per Pixel wie `restta_scenetest` |
+| `w5-kamera` | Kamera, Projektion, Grenzen, Skriptfahrten; setzt `input::CameraWorld` um (W W6) | `world/camera.*`, `tests/world/test_camera.cpp` | Tests gegen die Grenzen der Karten, Zwischenbilder über `Interpolated` |
+| `w5-modellbib` | Modellbibliothek: PDO laden, Texturen anmelden, Materialien, Zwischenspeicher je Einsatz (G) | `gfx/model_library.*`, `tests/gfx/test_model_library.cpp` | alle 322 PDO laden, Texturnamen im Register |
+| `w5-modelle-gl` | Modelle zeichnen über die CPU-Pipeline (R R8), Licht und Nebel aus `w2-rmath` | `render/mesh_draw.*`, `render/gl_mesh.cpp`, `tools/render/modelshot.cpp` | `restta_modelshot` zeichnet je Klasse ein Modell, Prüfung per Pixel |
+| `w5-kartenobjekte` | Instanzen der Kartenobjekte aus `terrain.ter` mit der Klassentabelle `0x5abd28`, Lage, Drehung, Sichtbarkeit über Kugelbaum und Sichtpyramide | `world/map_objects.*`, `tests/world/test_map_objects.cpp` | alle 25 Karten, Zahl der Objekte je Klasse |
+| `w5-anim` | Wiedergabe der Schlüsselpools (O E8) für Soldaten und Bugs, Zeit in Ticks mit `Interpolated` | `game/anim/*`, `tests/game/test_anim.cpp` | Posen gegen bekannte Schlüssel |
+| `w5-oberflaeche` | Nacharbeit Front End: Komma-Glyphe, Lage der Seiten in `0x28`, Schrift der Besprechung, Tooltips, Versionszeile, Züge schreiben mit den Preset-Tabellen `0x593060` bis `0x593870` | `ui/frontend/*`, `game/units/preset_table.*`, Tests dazu | Screenshot `0x28` gegen `3175-brief-long-30s.png`; geschriebene `.plt` lädt der Leser |
+| `w5-welt` | Welt-Fassade: Karte laden (Terrain, Objekte, Netz), Abfragen, Zeichnen in Ebenenreihenfolge (W W8 bis W10); bindet die Nachbarpakete nur über die eingefrorenen Header | `world/world.cpp`, `tests/world/test_world.cpp` | Test mit Attrappen der Nachbarn; echtes Zusammenspiel in der Integration |
+
+Unabhängig baubar: Jedes Paket hängt nur an den eingefrorenen Headern und an Welle 2 bis 4. `w5-welt` und `w5-einsatz` testen gegen Attrappen von Terrain, Kamera und Modellbibliothek; die Integration von Welle 5 steckt sie zusammen und fährt `restta --click ...` bis zur Karte. Optional: `w5-ton-einsatz` (Sprachgruppen, 3D-Hörer, Ende-Empfänger; T) für Meilenstein 6.
+
+## Vorbereitung Welle 5 (2.12.)
+
+Architektur-Schritt vor elf parallelen Paketen. Ziel der Welle ist Meilenstein 5 nach dem Kriterium der Schleife: `restta --click ...` vom Hauptmenü über Training bis C1M1A, nach dem Ladebildschirm zeigt ein `--shot` die Karte mit Terrain und Kartenobjekten (nicht schwarz, nicht einfarbig), ein zweiter `--shot` nach Kamerabewegung per `--key` ist sichtbar anders. Sieben Pakete tragen den Meilenstein, vier bereiten Meilenstein 6 und 7 vor (Modelle, Animation, Missionsdateien, Zugvorlagen). Aufträge mit vollständigem Text: `work/welle5.json` im Haupt-Checkout (nicht im Repo); Übersicht und Verbindungen der Integration in `docs/engine/architektur.md` 14. Meilenstein 4 (Ton) ist unabhängig bestätigt; offen bleibt dort nur das Anhören durch Michael.
+
+### Eingefrorene Header (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `render/terrain_batch.h` | Terrain-Stapel als Datentyp: je Zelle 25 Ecken, zwei Stapel (Großtextur, Oberfläche), Kacheln bis 8 x 8 Zellen, 16-Bit-Indizes je Kachel | fertig (nur Typen) |
+| `render/terrain_renderer.h` | `TerrainRenderer`: feste Puffer je Karte, sichtbare Kacheln mitten im Bild in die Tiefe des Renderers, Umgebungsfarbe; Vertrag: Tiefe und Nebel wie `render/projection.h`, danach `restore_gl_state` | `w5-terrain-gl` |
+| `render/scene_sink.h` | `SceneSink` mit `RendererSceneSink` und `RecordingSceneSink` | fertig (inline) |
+| `world/terrain_mesh.h` | `build_terrain_batch`, `visible_tiles`, Texturpfade | `w5-terrainnetz` |
+| `world/camera.h` | Konvention (Sichtraum, Bildschirm, 40 Grad, Tiefenebene 6), `CameraView`, `make_camera_view`, `GameCamera` als `input::CameraWorld` | `w5-kamera` |
+| `world/world.h` | `World`: Laden, Bodenhöhe, Strahltest, Instanzflags, `objects_centre`, Kartenobjekte und Himmel über `SceneSink` | `w5-welt` |
+| `mission/mission_task.h` | `MissionScene`, `MissionHost`, `MissionOutcome`, `outcome_result`, `register_mission_class` | `w5-einsatz`, `MissionHost` von `w5-zusammenbau`, `MissionScene` bei der Integration |
+
+`tests/test_schnittstellen.cpp` übersetzt alle neuen Header in jedem Build und prüft ihre Konstanten und den Aufzeichner der Zeichenschnittstelle.
+
+### Nahtstellen und Wünsche aus Welle 4
+
+| Nahtstelle | Lösung |
+|---|---|
+| `--shot` las 307200 Pixel einzeln (7 bis 10 s je Foto) | `Renderer::read_logical_rgb()` über `GlBackend::read_window_rgba()` (ein `glReadPixels`), `Engine::take_shot` nutzt es. Gemessen: 0,05 s je Foto; Hauptmenü bei Bild 60 Pixel für Pixel gleich `welle4-hauptmenue.png` (mittlere Abweichung 0,000, 0 verschiedene Pixel) |
+| Terrain bräuchte `Renderer::Impl` aus `gl_renderer.cpp`, und `GlBackend` hält Programm, Zustand und Textur für gebunden | eigener GL-Teil `TerrainRenderer` (architektur.md 10) und `Renderer::restore_gl_state()` mit `GlBackend::invalidate_state()` (Grundzustand von `begin_frame` ohne Löschen, Shaderpaar, Briefkasten, Weißtextur, Puffer gelöst) |
+| Welt und Modelle sollen ohne GL testbar sein | Zeichenschnittstelle `render::SceneSink` |
+| `--key` kannte keinen Ziffernblock (Kamera im Einsatz ohne Einheiten nur über Zoomstufen und Voreinstellungen) | `key_from_name` mit Kp0 bis Kp9, KpPlus, KpMinus, KpMultiply, KpDivide, KpPeriod, KpEnter, Shift, Ctrl, Alt (Test in `tests/app/test_command_line.cpp`) |
+| `FrontEndHost` ohne Tooltip und Ladegruppen | `set_tooltip`, `load_effects`, `free_effects` mit leerer Vorgabe; Engine-Seite `w5-zusammenbau`, Aufrufe im Front End mit der Front-End-Nacharbeit in Welle 6 |
+| Fenster zentrieren ohne Plattformfunktion | `platform::Window::center()` in `w5-zusammenbau` |
+| Ferne Ebene des Einsatzes offen (W 7 Frage 4) | belegt: `fn_4edb00` nimmt Eintrag 6 der Tabelle `0x560990` (nah 1 m, fern 500 m, Tiefe 0,2 bis 0,9999), festgeschrieben in `world/camera.h` |
+
+### Abweichungen vom Vorschlag oben (mit Grund)
+
+- Terrain nicht als `Renderer::submit_terrain_batch`, sondern als eigener `TerrainRenderer`: Sonst hätten `w5-terrain-gl` und alle Pakete, die `restta` bauen, gleichzeitig an `gl_renderer.cpp` gehangen.
+- Kartenobjekte zeichnet `w5-welt` selbst (FOBJ/FOBI aus `terrain.ter` sind keine PDO); `render/mesh_draw` ist der Weg für PDO-Modelle und gehört zu `w5-modellbib` (Meilenstein 6). Dafür kein eigenes Paket `w5-kartenobjekte` und kein `w5-modelle-gl`.
+- Kein Paket `w5-oberflaeche` in dieser Welle: Es hätte `ui/frontend/*` und `ui/text.cpp` geändert, während `w5-zusammenbau` `restta` mit genau diesen Dateien baut. Die Nacharbeit (Kommas, Seiten der Besprechung, Tooltips, Versionszeile, Züge schreiben) kommt in Welle 6; `w5-zugvorlagen` bereitet das Schreiben der Züge vor.
+- Neu: `w5-einsatz-eingabe` (Einsatz-Eingabe und Eingabe-Task Klasse 2), `w5-missionsdateien`, `w5-zugvorlagen`.
+- Die Szene des Einsatzes (Welt, Terrain, Kamera und Eingabe zusammen) schreibt die Integration (architektur.md 14, Verbindungen): Kein Paket kann sie allein bauen, weil sie die Umsetzungen von vier Paketen derselben Welle braucht.
+- Entscheidung 13.9 (Startpose der Kamera ohne Einheiten) vom Orchestrator gesetzt, Bestätigung Michael offen.
+
+### Prüfung (Beast, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 727 ok, 0 Fehler, 88 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta`: 815 ok, 0 Fehler, 0 übersprungen (neu: Header von Welle 5, Ziffernblock-Namen).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle neun Exes: XP ok.
+- `restta_gltest --frames 60 --background` 274 Prüfungen ok, `restta_scenetest --frames 30 --background` 1234 Prüfungen ok (Backend nach dem Umbau von `begin_frame` unverändert).
+- `restta.exe --frames 260 --background --data D:/Games/stta/restta --settings <Temp>` mit der Klickfolge Training aus Welle 4 und `--shot 60,200`: Exit 0, "Front End: Einsatz gewählt: C1M1A (Training)", danach "Klasse 0x4 unbekannt" (die Stelle, an der die Integration den Einsatz einsteckt); Fotos je 0,05 s, 0 Ticks verworfen (in Welle 4 hielten die Fotos die Schleife 7 bis 10 s an). Im Spielordner keine `restta.ini` und keine PNG.
+- Trockenbau aller elf `RESTTA_ONLY`-Ausdrücke (je eigener Ordner, danach gelöscht): 11 von 11 ohne Warnung, `restta_tests` ohne und mit Daten grün, bei `w5-zusammenbau` auch `restta`, bei `w5-terrain-gl` auch `restta_scenetest` und `restta_gltest`. Zusätzlich für neun Pakete ein Probe-Test, der die Abhängigkeiten des Pakets wirklich linkt (Aufrufe in einem nie genommenen Zweig, danach gelöscht): 9 von 9 gebaut und gelaufen; dabei fehlte `w5-einsatz` zuerst `input/cursor.cpp` und `input/keyboard_layout.cpp` (gebraucht von `InputSampler`), der Ausdruck ist erweitert. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Welle-5-Pakets, jeder trifft die eigenen.
+- Andere Systeme und usagi nicht gebaut bzw. nicht gelaufen (ausgesetzt, Michael 30.11. und 2.12.).
+
+## Welle 5 (2.12.)
+
+Elf Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle elf fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine. Zusammengebaut ist der Weg bis zur Karte: Nach LaunchTeam im Training legt die Wurzel den Einsatz (Klasse 4) an, der Ladebildschirm zeigt den Fortschritt der drei Ladeschritte, danach steht die Karte von C1M1A mit Terrain und Kartenobjekten im Bild, und die Kamera zoomt per `--key KpPlus` bzw. `KpMinus`. Meilenstein 5 ist damit nach dem Kriterium der Welle erreicht (geprüft mit `--click` und `--key` ohne Fokus). Die vier Pakete für Meilenstein 6 und 7 (`w5-modellbib`, `w5-anim`, `w5-missionsdateien`, `w5-zugvorlagen`) sind Bibliotheken mit Tests und Werkzeugen, eingebaut werden sie in Welle 6.
+
+| Paket | Ergebnis |
+|---|---|
+| `w5-einsatz` | Einsatz-Task Klasse 4 (`mission/mission_task.cpp`): Ladeschritte mit Fortschritt über TransitionFlagA/B, Sperre und Pause bis zum Entsperren durch die Wurzel, Einhänger für Eingabe, Welt-Phasen und Zeichnen, Ende mit Ergebnis 0 bis 4 (belegt am Nachbau, `0x924`) |
+| `w5-einsatz-eingabe` | `input::MissionInput` (Maus vor Tastatur wie `input_poll` `0x533660`, Ziehen, Rad, Bildrand, Ziffernblock), Eingabe-Task Klasse 2 als Verteiler und Zeigerverwalter |
+| `w5-kamera` | `make_camera_view` (Ebenen, Tiefe, senkrechtes Sichtfeld 40 Grad, ferne Ebene aus Level `+0x58`), `GameCamera` (Augpunkt, Grenzen, Boden, Startpose), `MissionViewSettings`, `mission_fog_colour` |
+| `w5-terrainnetz` | `build_terrain_batch` (Kacheln 8 x 8 Zellen, zwei Stapel, Großtextur `tsource/mar%02d%02d128.ppm`, v-Vorzeichen belegt), `visible_tiles`; alle 25 Karten, 1200 Kacheln |
+| `w5-terrain-gl` | `render::TerrainRenderer` (VBO und 16-Bit-IBO je Karte, Shader mit Tiefe und Nebel wie die CPU-Pipeline, Großtextur mal Umgebung mal Oberfläche), Werkzeug `restta_terrainshot` (304 Prüfungen) |
+| `w5-welt` | `world::World` (Karte laden, Kartenobjekte mit Detailstufen und Himmel über `SceneSink`, Bodenhöhe mit Brücken, Strahltest), Werkzeug `restta_mapshot`; alle 25 Karten |
+| `w5-zusammenbau` | `app::EngineMissionHost`, Zeichenebene Welt, Ladebildschirm des Übergangs (`LoadingLayer`), `platform::Window::center`, Tooltip und Ladegruppen im `FrontEndHost`, `--key NAME,BILD[,BILDER]` mit Haltedauer |
+| `w5-modellbib` (M6) | `gfx::ModelLibrary` (alle 322 PDO, Materialtexturen, Zwischenspeicher), `render/mesh_draw` (Licht, Rückseiten, Nahausblendung), Werkzeug `restta_modelshot` |
+| `w5-anim` (M6) | `game::anim`: Abtastung der Schlüsselspuren (nlerp), Pose je Knoten, `AnimationPlayer` mit 4800 Animationsticks je Sekunde und Zwischenbildern |
+| `w5-missionsdateien` (M6) | `placement.txt`, PLParser mit Schlüsseltabelle `0x56aef8`, Bug-Datendateien, `bh_*.txt`; alle 25 Einsätze ohne Fehler |
+| `w5-zugvorlagen` (M7) | Vorlagen- und Gesichtertabellen `0x592db0` bis `0x593870`, `0x592488`; neuer Zug wie `platoon_new_preset_4af160`, byte-gleich geschrieben; Entscheidung 13.10 |
+
+### Prüfung der Integration (Beast, 2.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, die zwölf Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`, `restta_terrainshot`, `restta_mapshot`, `restta_modelshot`: 0 Warnungen (`/W4`), 0 Fehler.
+- `restta_tests` ohne `RESTTA_DATA`: 865 ok, 0 Fehler, 108 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 973 ok, 0 Fehler, 0 übersprungen (neu von der Integration: `world: World nearest_object ...`).
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle zwölf Exes: XP ok.
+- Werkzeuge mit `--background`: `restta_terrainshot`, `restta_mapshot`, `restta_modelshot` (je `--frames 30 --data D:/Games/stta/restta`), `restta_gltest --frames 60`, `restta_scenetest --frames 30`: alle Exit 0.
+- `restta.exe` im Testordner `D:/Games/stta/restta` mit `--frames 380 --background --settings <Temp>/restta.ini`, Klickfolge Training aus Welle 4 (`--click 380,445,40 --click 112,318,90 --click 563,458,140 --click 156,474,190`), `--shot 222,280,320,370`, `--key KpPlus,290 --key KpMinus,330 --key KpMinus,340`: Exit 0. Log (`welle5-restta.log`) in dieser Reihenfolge: "Tonsystem: 44100 Hz, 2 Kanäle, 12 Effekte der Ladegruppe 0x8 geladen", "Musik 6 gestartet", "Musik 3 gestartet", "Front End: Einsatz gewählt: C1M1A (Training)", "Ladebildschirm an (Bild 206)", "Ladeschritt 1/3: Karte", "Ladeschritt 2/3: Terrainnetz", "TerrainRenderer: 12 Kacheln, 15000 Ecken, 57600 Indizes geladen", "Ladeschritt 3/3: Kamera", "Einsatz geladen: C1M1A, 3 Schritte, 0.15 s", "Eingabe-Phase: Einsatz", "Ladebildschirm aus (Bild 239)", je Foto eine Zeile mit den Zählungen, "Kamera: Abstand 32.5 -> 15.0 (Tick 269)", "15.0 -> 32.5", "32.5 -> 50.0", zum Schluss 380 Bilder, 352 Ticks, 0 verworfen, ">Exiting mission controller<", "Eingabe-Phase: Front End", ">!Exiting mission controller<", "Ende, Exit-Code 0". Keine Zeile "Klasse ... unbekannt" mehr.
+- Zählungen je Foto: Bild 280 (Start, 32,5 m) Terrain 3 Kacheln, 12288 Dreiecke, Kartenobjekte 17 gezeichnet, 59 verworfen, 84 Polygone, im Renderer nach dem Schneiden 19 Polygone; Bild 320 (15 m) 3 Kacheln, 71 Polygone, 11 im Bild; Bild 370 (50 m) 4 Kacheln, 16384 Dreiecke, 89 Polygone, 19 im Bild.
+- Bildprüfung (Skript mit Standardbibliothek): alle drei Einsatzbilder 100 % nicht schwarz, 28000 bis 31000 Farben. Start gegen 15 m: mittlere Abweichung 14,2 je Kanal, 306964 Pixel verschieden; Start gegen 50 m: 12,1 je Kanal. Gegenprobe mit einem Lauf ohne Kartenobjekte (vorübergehender Schalter, danach entfernt): Start 267 Pixel verschieden, 15 m 1236 Pixel. Sichtbar wird von den Kartenobjekten also nur der Zielsockel `TargetBaseBlue11`; von den 19 Polygonen, die der Renderer nach dem Schneiden annimmt, ist eines der Mauszeiger (Lauf ohne Objekte: 1), die übrigen tragen kein sichtbares Pixel bei (vermutet vom Terrain verdeckt, nicht geprüft).
+- Im Spielordner keine `restta.ini` und keine PNG nach den Läufen. Nicht gelaufen: usagi, Linux, macOS (ausgesetzt).
+
+### Screenshots
+
+Unter `~/.claude/screenshots/re-stta/3251/` (nicht im Repo), alle aus `restta --shot` (Rückpuffer, 640x480):
+
+| Datei | zu sehen | fehlt oder falsch |
+|---|---|---|
+| `welle5-ladebildschirm-balken.png` | Ladebildschirm `0x3b` beim Laden (Bild 222, in `loading_frame`): schwarzer Grund, Adler, Balken unten rechts zu zwei Dritteln gefüllt (2 von 3 Schritten) | Text 1 je Abschnitt (Locale `0x415` bis `0x41e`), Abweichung `w5-einsatz` |
+| `welle5-c1m1a-start.png` | Karte C1M1A nach dem Laden (Bild 280, Startpose 32,5 m schräg von oben nach Norden): Gras vorn, Erdboden mit Zellnähten und grauen Eckstücken, oben rechts Wasser mit Böschung; in der Mitte klein der Zielsockel `TargetBaseBlue11` als dunkler Riegel | Einheiten, HUD, Zielscheiben auf den Sockeln (Kartenobjekt hat sie nicht, kommen vermutlich aus dem Skript); Mauszeiger unten links nur angeschnitten |
+| `welle5-c1m1a-kpplus-15m.png` | nach `KpPlus` (Zoomstufe 1, 15 m): Erdboden groß, Zielsockel als texturierter Metallkasten mit Schlitz und Schattierung, oben Zellnähte und Wasserkante | wie oben |
+| `welle5-c1m1a-kpminus-50m.png` | nach zweimal `KpMinus` (Zoomstufe 3, 50 m): mehr Karte, Grasfläche vorn, Erdboden, Wasserbecken oben rechts, Zellnähte, Sockel klein in der Mitte | wie oben; Hallenwände und Dach liegen über dem oberen Bildrand |
+| `welle5-gegenprobe-start-ohne-kartenobjekte.png` | Gegenprobe zu `welle5-c1m1a-start.png` ohne Kartenobjekte (Lauf mit vorübergehendem Schalter): gleich bis auf den Sockel | |
+| `welle5-zwischenstand-startpose-13-9-hallenmitte.png` | erste Startpose nach 13.9 über der Mitte der Kartenobjekte (308,8, 199,4): Erdplatten, Sandböschung, Wasser | kein Kartenobjekt im Bild (mit und ohne Objekte Pixel für Pixel gleich), darum 13.9 geändert |
+| `welle5-restta.log` | Log des Laufs mit den vier Fotos | |
+
+Vergleich mit dem Original (`3175-d3d-off-95s.png`, anderer Ort der Karte beim Strike-Team): Gras mit Erdrändern, Zellnähte als dunkle Linien und graue Dreiecke an den Zellecken sehen gleich aufgebaut aus; die Farbe der Großtextur folgt der Geländeform (Sand auf der Böschung, Wasser in der Senke), das spricht für das belegte v-Vorzeichen. Ein Bildvergleich am selben Ort steht aus (Kamera folgt dem Strike-Team erst ab Meilenstein 6).
+
+### Behobene Brüche
+
+- Klasse 4 und Klasse 2 nicht eingesteckt: `w5-zusammenbau` hatte die Stellen nur als Kommentar, darum "Klasse 0x4 unbekannt" nach LaunchTeam. Jetzt in `Engine::link_services`: `mission::register_mission_class(k, mission_host_)` und `input::register_input_task_class` mit Zeigerbild und Tooltip am `ui::MouseCursor` (Bilder lädt weiter `load_surface`, darum kein `reload_graphics`).
+- Szene des Einsatzes fehlte (architektur.md 14 Verbindungen 2): neu `app/mission_scene.h/.cpp`, `app::EngineMissionScene` setzt `mission::MissionScene` um. Ladeschritte Karte (`World::load` mit `TextureRegistry::get_id`), Terrainnetz (`build_terrain_batch`, `TerrainRenderer::upload`), Kamera (`GameCamera` mit `set_ground_height` an `World::ground_height`). Eingabe: `MissionInput::tick` mit `CameraControl` und `GameCamera`, danach `CameraControl::publish` in `Interpolated<CameraPose>`. Zeichnen: `make_camera_view` mit `MissionViewSettings` des Levels, `RendererSceneSink`: `set_view`, `draw_terrain(visible_tiles)`, `World::draw`, `flush(false)`, `flush_alpha()`. Ausgang immer `Running`. Logzeile je `--shot` mit `WorldDrawStats`, `TerrainDrawStats` und den Zählungen des Renderers (architektur.md 14 Verbindungen 4).
+- `TerrainRenderer` fehlte in der Engine: Mitglied als `unique_ptr`, angelegt in `open_window` nach `Renderer::init` mit demselben Texturrückruf (`Engine::texture_resolver`), Puffer frei in `close_graphics` vor `Renderer::shutdown`; die Szene gibt sie beim Ende des Einsatzes selbst frei.
+- Startpose 13.9 zeigte keine Kartenobjekte (Befund `w5-welt`, im Lauf bestätigt: 67 Polygone abgeschickt, Bild mit und ohne Objekte Pixel für Pixel gleich). Behoben mit `World::nearest_object` (Ergänzung an `world/world.h`, Test `world: World nearest_object ...`) und geänderter Entscheidung 13.9 (architektur.md 13, Bestätigung Michael offen).
+- Sonst keine Brüche: keine doppelten Symbole, alle Header der Pakete passen zusammen, kein Paket hat ein anderes Welle-5-Paket eingebunden. Abbau mitten im Einsatz geprüft: Die Wurzel baut beim Herunterfahren den Einsatz ab (">Exiting mission controller<" vor dem Schließen der Grafik), Exit 0.
+
+### Befunde für den nächsten Architektur-Schritt (Spezifikationen nicht geändert)
+
+Einzelheiten in den Berichten der Pakete und den Kommentaren am Code; in der Vorbereitung von Welle 6 in architektur.md 16 einzutragen.
+
+- Ferne Ebene: `fn_4edb00` nimmt Level `+0x58` (`0x5b7f80`) als fern, nicht Eintrag 6 der Tabelle `0x560990` (C1M1A bis C1M1D 1200, 12 von 25 Leveln 500); je Bild fern = sqrt(Augpunkt z² + Sichtweite²); Nebelfarbe aus Level `+0x24`. "fern 500 m" in `world/camera.h`, architektur.md 10 und der Vorbereitung von Welle 5 ist damit falsch (`w5-kamera`, `w5-welt`).
+- Sichtfeld: `0x3f32b8c2` (40 Grad) ist das senkrechte Sichtfeld, das waagerechte rechnet `0x535640` mit doppeltem Tangens; `kMissionHfov` und `vertical_fov_like_original` in `world/frustum.h` sind vertauscht benannt (`w5-kamera`).
+- `clamp_xy_camera_points_47c310` klemmt nur den Augpunkt und ohne Rand; der Rand 15 gehört zu `clamp_to_camera_42fd80` (bewegte Objekte); `orbit_pitch_47bda0` ruft `asin` (`w5-kamera`).
+- Terrain: v-Vorzeichen der Großtextur belegt (D3D `0x1000dc80`: v = 1 - Zellversatz - i/32, welt-terrain.md 7 Frage 1); Stapel 1 in Durchgang 0 mit Umgebungsfarbe, Stapel 2 in Durchgang 2; Durchgang 5 ist im Einsatz an, also Bild = Großtextur · Umgebung · Oberfläche (renderer.md 7 Frage 3); die Punktfarbe aus `dobjsample.dat` zeichnet das Original nicht (`w5-terrainnetz`, `w5-terrain-gl`).
+- Kartenobjekte: Teile eines Modells sind Detailstufen (`level_by_threshold_535860`); keine durchscheinenden Klassen (W 4.4 falsch); Instanzflag "Bit 4" ist der Wert `0x4`, `kInstanceHidden = 0x10` in `world/world.h` passt zu keiner Stelle; Himmel folgt der Kamera in x und y; Renderer-Tabelle `+0xd4` ist `SPPD_RenderFVFPolygon` (renderer.md nennt `+0x90`) (`w5-welt`).
+- Modelle: Knoten `+0x44..+0x60` ist die Ruhelage aus dem letzten Abschnitt und ohne Maßstab; renderer.md 3.8 "Entfernungsausblendung" ist eine Nahausblendung (`w5-modellbib`, `w5-anim`).
+- Einsatz: Ergebnisse 0 bis 4 belegt (0 Abbruch, 1 Ziele erreicht, 2 Ziele verfehlt, 3 Leutnant tot, 4 Neustart), "Bedeutung vermutet" in `game/flow.h` und `mission/mission_task.h` überholt; Pause und Sperre am Ende von Create belegt (S 3.4.1, 3.10). Jeder Zustand, der in seinem eigenen Create endet, stört in `game/flow.cpp` den laufenden Übergang (`w5-einsatz`).
+- Eingabe: Kein Setzer von st[0] Bit 0 (Bildrandschwenk) gefunden, vermutlich im Nvidia-Stand nie aktiv; Klasse 2 ist Verteiler und Zeigerverwalter, Nachrichten `0x14` bis `0x17` belegt (`w5-einsatz-eingabe`).
+- Missionsdateien: mehrere Korrekturen an ki-missionen.md 2.3 bis 2.6 (Leerzeilen, F-Zeilen, HPScale wird angewandt, bh-Zeilen ab 2 Zeichen) (`w5-missionsdateien`). Zugvorlagen: Vorgabe "Lt Name" mit Leerzeichen, Tabelle `0x592488` 117 x 20 Byte (`w5-zugvorlagen`).
+- `main_window_center 0x403a20` zentriert über den Desktop ohne Taskleiste; die Engine nimmt den Arbeitsbereich (Abweichung, `w5-zusammenbau`).
+
+### Offen nach Welle 5
+
+- Nur ein Kartenobjekt (Zielsockel) im Bild der Startpose; Hallenwände, Träger und Dach liegen außerhalb, weil die Kamera steil auf den Boden blickt und es ohne Einheiten keine Drehung per Taste gibt (Drehen geht nur mit rechter Maustaste, `--click` zieht nicht). Die neue Regel 13.9 wartet auf Michaels Bestätigung.
+- Sichtweite und Nebelfarbe je Level: `LevelEntry` hat `+0x58` und `+0x24` nicht; `app::mission_view_settings` trägt nur C1M1A bis C1M1D (1200) und die Nebelfarbe von C1M1A fest ein, sonst gelten die Vorgaben (500, oranger Grundnebel). Wunsch an `mission/level_table.h`.
+- Eingabe-Task Klasse 2 läuft, verteilt aber nicht: Die Eingabe-Phase geht weiter über `Engine::set_input_receiver` (`EngineMissionHost`), nicht über `InputTask::deliver`; Sperre und Cursorbereich der Klasse 2 wirken darum nicht. Im Einsatz kein `CursorMode::Captured` (Ziehen am Bildrand).
+- Einsatz ohne Schlussblende, ohne Locale-Zeilen je Ladeschritt, ohne Ausgang "Leutnant tot", ohne Zeitgeber unabhängig von Pause und Sperre (Wünsche `w5-einsatz` an eingefrorene Header, nötig für Pausenmenü und Ende in Meilenstein 6).
+- Texturen des Einsatzes werden beim Ende nicht freigegeben (">Purging all texture data..." fehlt); bei mehreren Einsätzen wächst das Register.
+- Modelle, Animation, Missionsdateien und Zugvorlagen sind nicht eingebaut (Welle 6). `restta_mapshot` und `restta_modelshot` nutzen noch eigene Sinks statt `RendererSceneSink` (jetzt möglich, eine Zeile je Werkzeug).
+- Änderungswünsche an Headern aus den Berichten: `render/scene_sink.h` mit NearBlend und Nebel je Polygon, `render/terrain_batch.h` (Umlaufsinn, `colour` nicht gezeichnet), `world/world.h` (`kInstanceHidden`), `assets/pdo.h` (Ruhelage, `track_index`), `data/scan.h` (`%i` mit Basis 0), `ui/cursor.h` (Bedeutung `0x14` bis `0x17`), `app/flow_host.*` (Kommentare zu `center` überholt), `docs/engine.md` Startschalter `--key NAME,BILD[,BILDER]`.
+- Fragen an Michael: Bildrandschwenk als Option (im Original vermutlich nie aktiv), Namensquelle der Vorlagensoldaten (13.10), Bestätigung von 13.9 in der neuen Fassung.
+- Nicht gelaufen: usagi (Terrain auf der 7800 GTX nicht gemessen), Linux, macOS.
+
+## Vorschlag Welle 6: Meilenstein 6 "Trainingseinsatz spielbar"
+
+Ziel: ein geskripteter Lauf (`--click`, `--key`, ohne Cheats) durch den ersten Trainingseinsatz C1M1A bis zum Sieg, belegt durch eine Logmarke des Missionsskripts und ein `--shot` des Endbildschirms; Einheiten bewegen sich auf Befehl, Waffen schießen, Bugs handeln per KI.
+
+Architektur-Schritt vor Welle 6 (kein Paket):
+
+- Header einfrieren: Laufzeiteinheit (`game/units/unit.h`: Lage, Ausrichtung, Zustand, Animation, Befehl, Treffer; `Interpolated` für Lage und Richtung), Einheitenverwaltung des Einsatzes (`mission/units.h`: Anlegen aus Zug und `placement.txt`, Auswahl, Gruppen, Abfragen nach Ort), Befehle (`mission/commands.h`: gehe zu, greife an, halte, Formation), Waffen und Geschosse (`game/weapons.h`), Bug-KI (`ai/bug_ai.h`), Wanzenlöcher (`ai/bughole.h`), Missionssteuerung und Skript (`mission/controller.h`, `mission/script.h` mit Zielen, Ausgang, Logmarken), HUD (`ui/ingame/hud.h`), Gesten der Maus im Einsatz (`input/mission_gestures.h`: Auswahl, Rahmen, Befehl per Rechtsklick; `input::Action` ist eingefroren, darum eigene Schnittstelle).
+- Ergänzungen an eingefrorenen Headern aus Welle 5: `MissionHost` mit Schlussblende, Locale-Text je Ladeschritt und einem Tick-Einhänger unabhängig von Pause und Sperre (Pausenmenü `0x34`); `MissionOutcome` mit "Leutnant tot" (3) und der Entscheidung zu 5; `LevelEntry` mit `+0x24`, `+0x58` und den übrigen Weltfeldern; `SceneSink` mit NearBlend und Nebel je Polygon; `kInstanceHidden = 0x4`; `GameCamera` mit Gruppen (Kamera folgt dem Strike-Team); Eingabe über `InputTask::deliver` entscheiden.
+- Befunde aus Welle 5 in architektur.md 16; Startschalter für Testläufe ohne Menü (`--mission C1M1A`, gleiche Klasse 4, spart die Klickfolge) und `--drag` (rechte Maustaste ziehen) für Kameradrehung und Rahmenauswahl.
+
+| Paket | Inhalt | Dateien (unter `engine/`, Vorschlag) | Abnahme |
+|---|---|---|---|
+| `w6-einheit` | Laufzeiteinheit (O E10): Soldat und Bug mit Modell aus `gfx::ModelLibrary`, Pose aus `game::anim`, Zeichnen über `render/mesh_draw`, Waffen an Anhängepunkten | `game/units/unit.cpp`, `game/units/unit_draw.*`, Tests | Einheit läuft eine Animation, Zeichnen über `RecordingSceneSink`; Werkzeug `restta_unitshot` |
+| `w6-einsatzeinheiten` | Strike-Team aus dem Zug (`training.plt` bzw. Vorlage 0 über `w5-zugvorlagen`) und Einheiten aus `placement.txt` (`w5-missionsdateien`) anlegen, Auswahl, Gruppen, Kamera folgt (`GameCamera` Gruppen) | `mission/units.cpp`, `world/camera.cpp` (Gruppen), Tests | alle 25 Einsätze legen ihre Einheiten ohne Fehler an; Zahl je Typ gegen die Dateien |
+| `w6-bewegung` | Wegsuche im Navigationsnetz (K P3), Route, Formationen, Befehl "gehe zu", Bewegung je Tick mit Bodenhöhe | `nav/path.*`, `mission/move.*`, Tests | Wege auf allen 25 Netzen gegen rohe Gewalt; Einheit erreicht ein Ziel in Ticks |
+| `w6-waffen` | Waffen, Geschosse, Schaden (O, `st_weaponmods`), Treffer über `World::raycast` und Einheitenkugeln | `game/weapons.*`, `game/projectiles.*`, Tests | Schuss trifft, Schaden nach Tabelle; Geschossflug in Ticks |
+| `w6-bugs` | Bug-KI-Grundgerüst (K P9) und Wanzenlöcher (K P5) mit `bh_*.txt` | `ai/bug_ai.*`, `ai/bughole.*`, Tests | Bug greift nächste Einheit an; Loch erzeugt Bugs nach Datei |
+| `w6-missionsskript` | Missionssteuerung (K P8: Ziele, Ausgang `0x924`, Logzeilen des Originals) und Skript C1M1A (K P10) | `mission/controller.*`, `mission/scripts/c1m1a.*`, Tests | Skript läuft mit erfundenen Einheiten bis zum Sieg (Test); Logmarke "Ziele erreicht" |
+| `w6-hud` | HUD (U U13): Einheitenleiste, Befehlsknöpfe, Kompass, Zielzeile; Gesten der Maus (Auswahl, Rahmen, Befehl) | `ui/ingame/*`, `input/mission_gestures.*`, Tests | Klickfolge gegen Attrappen wählt Einheit und gibt Befehl; Bild per `restta_hudshot` |
+| `w6-ton-einsatz` | Sprachgruppen, 3D-Hörer an der Kamera, Effekte des Einsatzes (Ladegruppen), Ende-Empfänger (T) | `audio/voice.*`, `audio/listener.*`, Tests | Logzeilen: Effekt beim Schuss, Sprache bei Befehl |
+| `w6-oberflaeche` | Front-End-Nacharbeit: Kommas, Seiten und Inhalt der Besprechung `0x28`, Tooltips, Versionszeile, Ladegruppen über `FrontEndHost`, Züge schreiben mit `w5-zugvorlagen` | `ui/frontend/*`, `ui/text.cpp`, Tests | Screenshot `0x28` gegen `3175-brief-long-30s.png`; geschriebene `.plt` liest der Leser byte-gleich |
+
+Unabhängig baubar: Jedes Paket hängt nur an den eingefrorenen Headern und an Welle 2 bis 5; Einheiten, Bewegung, Waffen, Bugs und Skript testen gegeneinander über Attrappen der Header. Die Integration von Welle 6 steckt sie in `app/mission_scene` zusammen (Ladeschritte Wegnetz, Einheiten, Wanzenlöcher, Skript; Welt-Phasen A bis E) und fährt C1M1A per `--click`/`--key` bis zum Sieg.
+
+## Debug-Schnittstelle (3.12.)
+
+Wunsch Michael (3.12.): Agenten sehen selbst, was die Engine tut, und bedienen sie ohne Maus und Tastatur des Desktops: Knöpfe per Befehl anklicken, Texte auf dem Bildschirm auslesen, prüfen, was gezeichnet wird. Ab Welle 6 ist das der Weg für Prüfläufe; `--click`, `--key` und `--shot` bleiben für einfache Läufe.
+
+### Schalter
+
+| Schalter | Wirkung |
+|---|---|
+| `--script DATEI` | Befehle Zeile für Zeile (`#` Kommentar), je gezeichnetem Bild so viele, bis einer wartet. Fehler, Zeitüberschreitung oder unbekannter Befehl: Fehlerzeile und Ende mit Exit-Code 3. Endet die Engine vorher (`--frames`, Fenster zu): Exit-Code 4. Skript nicht lesbar: Start scheitert (Exit-Code 1). |
+| `--debug-dir ORDNER` | Live-Kanal über Dateien (ohne Sockets, auf allen Systemen gleich). Der Client schreibt `ORDNER/cmd.tmp` und benennt sie in `cmd.txt` um; die Engine prüft je Bild, ob `cmd.txt` da ist (nur wenn keine Anfrage läuft), liest und löscht sie, führt die Zeilen aus und schreibt die Antwort über `out.txt.tmp` nach `out.txt`. Ein Fehler beendet nur die Anfrage. Beim Start löscht die Engine alte `cmd.txt`, `cmd.tmp`, `out.txt` und `out.txt.tmp` im Ordner. |
+
+Ohne beide Schalter legt die Engine nichts davon an: kein Beobachter an der Schrift, keine Logsenke, kein aktives Register, die Zeichenebenen prüfen nur einen leeren Zeiger. Geprüft mit der Klickfolge aus Welle 5 ohne Schalter: Exit 0, Einsatz geladen, keine Zeile `dbg|` im Log.
+
+Ausgabe: jede Zeile ins `restta.log` mit Vorsatz `dbg| ` und nach `debug_out.txt` neben der `--settings`-Datei (ohne `--settings` in den Ordner von `--debug-dir`, sonst keine Datei). Nie in den Spielordner. Befehlszeilen erscheinen als `> [Zeile] befehl` (Skript) bzw. `> befehl` (Live), Fehler als `FEHLER: Skript Zeile N: ...`.
+
+Antwort des Live-Kanals:
+
+```
+@antwort <laufende Nummer> <Kennung aus der ersten Zeile "@req KENNUNG" der Anfrage, sonst ->
+> befehl
+Ausgabezeilen
+@ende ok        (oder: @ende fehler)
+```
+
+### Befehle
+
+Wartezeiten zählen gezeichnete Bilder, Eingaben zählen Logikticks: Drücken sofort, Loslassen erst, wenn ein Tick das Drücken gesehen hat; `click`, `drag` und `key` warten, bis auch das Loslassen verarbeitet ist, damit sich Eingaben nie überlappen (auch bei mehr als 30 Bildern je Sekunde).
+
+| Befehl | Wirkung |
+|---|---|
+| `help` | alle Befehle mit Aufruf |
+| `ui` | Widget-Bäume aller Ebenen, oberste zuerst (`[oberste]`, `[eingabe]`, `[schließt]`): Typ (Button, EditBox, FrameWidget, Group), `id`, Steuername der PB-Zeile bzw. Rahmenname, Rechteck in logischen Pixeln (Wurzelkoordinaten), Mitte, sichtbar/aktiv samt Eltern, Zustand des Knopfs, Fokus, Zeiger; Text eines Eingabefelds und Texte des letzten Bildes, deren Mitte im Rechteck eines Knopfs liegt |
+| `texts` | alle Texte, die im letzten Bild über `ui::FontSet` gezeichnet wurden (Beobachter an der Zeichenschicht, also auch Ladebildschirm, Tooltip und später HUD): `x`, `y` (linke obere Ecke nach der Ausrichtung), Breite, Höhe, Schrift, Ausrichtung, Farbe, `block` für Zeilen aus `draw_block`; Text als UTF-8 aus cp1252 |
+| `click NAME\|ID\|X,Y [right]` | Klick über denselben Weg wie `--click` (Bewegen, Drücken, Loslassen über `Engine::on_event`). Name (ohne Groß-/Kleinschreibung) oder Kennung (`5`, `0x93`) wird zur Mitte des Rechtecks aufgelöst; geklickt wird nur, wenn das Widget sichtbar und aktiv ist, auf der Ebene mit Eingabe liegt, deren Bildschirm nicht schließt, und der Treffertest dort genau dieses Widget liefert (verdeckte Mitte: erster freier Punkt eines 7x7-Rasters). Sonst Fehlerzeile und kein Klick |
+| `drag X1,Y1 X2,Y2 [left\|right] [SCHRITTE]` | Drücken bei X1,Y1, je Schritt ein Tick mit `MouseMove` und `MouseDelta` (die Kamera dreht über die Rohbewegung, `input/mission_input.cpp`), Loslassen bei X2,Y2; Vorgabe links, 10 Schritte |
+| `key NAME [TICKS]` | Taste wie `--key` (Namen über `key_from_name`), TICKS Ticks gehalten (Vorgabe 1) |
+| `shot PFAD` | Rückpuffer als PNG (`Renderer::read_logical_rgb`, nach `end_frame` und vor dem swap). `~/` am Anfang ist der Benutzerordner, relative Pfade gelten ab dem Ordner des Skripts bzw. von `--debug-dir`; fehlende Ordner werden angelegt |
+| `state` | Zeilen `schlüssel: wert`: `bild`, `tick` (verworfen), `fps`, `eingabe` (frontend/einsatz), `welt_pausiert`, `bildschirme` (oberster zuerst, Kennung und Klasse), `oberster`, `ladebildschirm`, `bildschirmblende` und `wurzelblende` (Deckkraft 1 bis 255 oder `aus`), `tasks` (Baumreihenfolge, `>` je Tiefe), `einsatz` (`nein`, `<Karte> lädt`, `<Karte> läuft`), `kamera` (Ziel, Auge, Abstand, Gieren, Nicken); im Einsatz seit Welle 6 `einheiten`, `gewählt` (Auswahl der Einheiten), `ziel`, `dialog` (laufender Sprechkopf oder `-`), `ausgang`, `saat`, `eingabe_frei`, `schlussblende`; `einsatzwahl` (Wahl des Einsatzes, bis Welle 5 hieß sie `gewählt`) |
+| `stats` | Zählungen des letzten Bildes: Renderer (Polygone, weggeschnitten, abgelehnt, Linien, Aufrufe, Ecken), Zahl der Texte, im Einsatz Terrain und Kartenobjekte (`WorldDrawStats`, `TerrainDrawStats`) und die Logzeile wie bei `--shot` |
+| `wait N` | N Bilder warten |
+| `waitfor text "X" [T]` | bis ein Text des letzten Bildes X enthält (ohne Groß-/Kleinschreibung bei A bis Z) |
+| `waitfor ui NAME [T]` | bis `click NAME` gelingen würde (dieselben Bedingungen) |
+| `waitfor log "X" [T]` | bis eine Logzeile seit dem Start X enthält (ohne die eigenen Zeilen `dbg\|`) |
+| `waitfor state "X" [T]` | bis die Ausgabe von `state` X enthält, z.B. `"bildschirmblende: aus"`, `"einsatz: C1M1A läuft"` |
+| `echo TEXT`, `quit [CODE]` | Text ausgeben; Engine beenden mit Exit-Code (Vorgabe 0) |
+
+Zeitüberschreitung T in Bildern, Vorgabe 900. Gilt die Bedingung schon beim Aufruf, schreibt `waitfor` "erfüllt" und läuft weiter.
+
+### Client und Beispielskript
+
+```sh
+# Skript (Exit-Code 0, wenn alles durchläuft)
+D:/Games/stta/restta/restta.exe --background --settings <Temp>/restta.ini --script <Repo>/tools/restta-scripts/c1m1a.txt
+# Live: Engine im Hintergrund, dann Befehle schicken (mehrere Argumente = eine Anfrage)
+D:/Games/stta/restta/restta.exe --background --frames 20000 --settings <Temp>/restta.ini --debug-dir <Temp>/dbg
+uv run --no-project python -I tools/restta_dbg.py <Temp>/dbg "state"
+uv run --no-project python -I tools/restta_dbg.py <Temp>/dbg "click Training" "waitfor ui TR_1" "texts" --timeout 60
+```
+
+`tools/restta_dbg.py` (nur Standardbibliothek): schreibt `@req KENNUNG` und die Befehle nach `cmd.tmp`, benennt erst um, wenn die vorige Anfrage abgeholt ist, wartet auf `out.txt` mit seiner Kennung, gibt die Antwort ohne Kopf und Schluss als UTF-8 aus und löscht `out.txt`. Exit-Code 0 bei `@ende ok`, 1 bei `@ende fehler`, 2 bei Zeitüberschreitung (Vorgabe 60 s) oder fehlendem Ordner. Erst senden, wenn die Engine läuft (sie räumt den Ordner beim Start).
+
+`tools/restta-scripts/c1m1a.txt`: Hauptmenü über Training bis zur Karte C1M1A nur mit `click NAME` (`Training`, `TR_1`, `c5`, `LaunchTeam`), `waitfor` und `shot`, dazu `ui`, `texts`, `state`, `stats`, ein Ziehen mit rechter Taste und `key KpPlus` auf der Karte.
+
+### Erweitern
+
+`core/debug_commands.h` ist der Header für spätere Pakete (Einheiten, Auswahl, Befehle im Einsatz). Er liegt in `core`, damit jedes Modul ihn einbinden darf:
+
+```cpp
+debug::Registration reg_;  // Mitglied, meldet beim Zerstören ab
+if (debug::Registry* r = debug::active())
+    reg_ = debug::Registration(*r, r->add("units", "units: Einheiten des Einsatzes",
+        [this](const debug::Args& a, debug::Output& out) { out.line("..."); return debug::Outcome::done(); }));
+```
+
+Handler laufen im Spielthread nach dem Zeichnen eines Bildes. `Args` liefert Wörter, `integer`, `point` ("X,Y"), `quoted`; `Outcome::done`, `failed(text)`, `quit(code)`, `pending(bedingung, timeout, was)`, `frames(n)`. Ein später angemeldeter Name verdeckt einen früheren, bis er abgemeldet wird. `debug::active()` ist nullptr ohne Schalter, Anmelden kostet dann nichts. ABWEICHUNG von architektur.md 6 (keine Globals außer dem Log): `debug::active()` ist ein zweiter prozessweiter Zeiger, gesetzt nur von `app::DebugConsole`; sonst bräuchte jede Host-Schnittstelle einen eigenen Debug-Einhänger. Neue Ebenen der Oberfläche (HUD) hängt die Integration über `DebugConsole::add_layer_source` an (`ui::DebugLayer`: Titel, `UiRoot`, Eingabe, schließt); dann wirken `ui`, `click` und `waitfor ui` dort ohne weitere Änderung.
+
+### Umsetzung
+
+| Datei | Inhalt |
+|---|---|
+| `core/debug_commands.h/.cpp` | Zerlegen einer Zeile (`parse_line`: Anführungszeichen mit `\"` und `\\`, sonst bleiben Rückstriche für Windows-Pfade; `#` am Wortanfang; BOM, `\r`), `parse_int` (dezimal, `0x`), `parse_point`, `Args`, `Output`, `Outcome`, `Registry`, `Registration`, `Runner` (ein Abarbeiter je Weg), `utf8_from_cp1252`, `contains_nocase`; Tests `tests/core/test_debug_commands.cpp` |
+| `ui/debug_ui.h/.cpp` | `debug_nodes` (Baum mit Typ über `dynamic_cast`, Name, Wurzelrechteck, Sichtbarkeit und Aktivität samt Eltern), `resolve_click`; Tests `tests/ui/test_debug_ui.cpp` |
+| `app/debug_console.h/.cpp` | Skript und Live-Kanal, Ausgabe, Texte je Bild, Logzeilen (Senke mit Spinsperre, der Ton-Thread loggt), nach Ticks geplante Eingaben, Exit-Codes |
+| `app/debug_engine.cpp` | Befehle mit Zustand der Engine, `Engine::open_debug`, Ebenen (Ladebildschirm, Bildschirme des Front Ends) |
+
+Ergänzungen an Headern (additiv): `ui/text.h` (eingefroren) `DrawnText`, `TextObserver`, `FontSet::set_observer` (bleibt über `load` gesetzt, die Wurzel lädt die Schriften beim Wechsel der Anzeige neu; der Schatten wird nicht gemeldet, Test "ui: Text Beobachter ..."); `core/tasks.h` (eingefroren) `TaskKernel::for_each_task`; `platform/platform.h` `rename_file` (Win32 `MoveFileExA` mit `MOVEFILE_REPLACE_EXISTING`, sonst `rename`); `ui/button.h` `Button::control_name` und `ui/frame_widget.h` `FrameWidget::frame_name` (gesetzt von `build_frame_widget`; eine Zeichenkette je Knopf beim Bauen, keine Kosten je Bild); `ui/screen_manager.h` `set_on_destroy` (die Engine vergisst die Verwaltung, wenn der Front-End-Task sie beim Wechsel in den Einsatz abbaut); `app/command_line.h` `--script`, `--debug-dir`, `debug_interface()`, `logical_to_window` (aus `scripted_events` herausgelöst, Test gegen `--click`); `app/screenshot.h` `write_native_file`, `write_png_file`; `app/engine.h` `debug_console()`, `mission_stats_line` (Logzeile je `--shot` und `stats` aus einer Quelle).
+
+### Prüfung (Beast, 3.12.)
+
+- Voller Build `cmake --build build --config Release`: 0 Warnungen und 0 Fehler in `engine/` (die Warnungen des alten Nachbaus unter `src/re` gehören nicht zur Engine). `restta_tests` ohne `RESTTA_DATA` 882 ok, 0 Fehler, 108 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 990 ok, 0 Fehler, 0 übersprungen (neu: 9 Tests Befehle, 5 Tests Widget-Bäume, 2 Tests Startschalter, 1 Test Beobachter der Schrift). `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle zwölf Exes: XP ok.
+- Skript `tools/restta-scripts/c1m1a.txt` im Testordner mit `--background --frames 6000 --settings <Temp>/restta.ini`: Exit 0, ohne einen Koordinatenklick vom Hauptmenü bis zur Karte. `texts` im Hauptmenü: nur die Willkommenszeile ("Welcome Back Lieutenant Johnny!", TextBlocks, mittig), weil die sechs Knöpfe der Leiste Bilder ohne Text sind; in der Trainingsauswahl sechs Texte (Kopfzeile, "Training Selection", die vier Titel). `ui` listet die geklickten Knöpfe mit Namen und Mitte: `Training` 389,445 (Hauptmenü), `TR_1` 109,319 (Trainingsauswahl), `c5` 557,448 (Übersicht, daneben `c4` inaktiv), `LaunchTeam` 159,458 (Kampagnenseite, daneben `MissionBriefing`, `UnitDescription`, `UnitEquip` inaktiv). `texts` in der Übersicht zeigt drei Zeilen aus `draw_block` (`block`, Farbe nach Farbcode 0xfffae550 bzw. 0xfffae59e) und das Datum; auf der Kampagnenseite die ersten drei Zeilen der Besprechung mit Kommas im Text ("Good morning, Cadet."), obwohl das Bild Apostrophe zeigt: Der Fehler "Kommas als Apostroph" (Offen nach Welle 4) liegt also beim Zeichnen der Glyphe, nicht im Text. `state` nach dem Laden: `einsatz: C1M1A läuft`, Kamera Abstand 32,5, Gieren 3,142; nach `drag 320,240 440,240 right 10` Gieren 1,942; `stats` nach `key KpPlus` Abstand 15,0. Bilder unter `~/.claude/screenshots/re-stta/3251/` (`debug-hauptmenue.png`, `debug-trainingsauswahl.png`, `debug-uebersicht.png`, `debug-einsatzbesprechung.png`, `debug-c1m1a-start.png`, `debug-c1m1a-gedreht.png`, `debug-c1m1a-kpplus.png`; `zwischenstand-debug-*.png` sind der erste Lauf, aufgenommen während der Einblende der Bildschirmverwaltung, daher dunkel; danach kamen `bildschirmblende` und `wurzelblende` in `state`). Die ganze Ausgabe des Laufs: `debug-c1m1a-debug_out.txt`, die des Live-Kanals: `debug-live-debug_out.txt` (beide im selben Ordner).
+- Live-Kanal: Engine im Hintergrund mit `--debug-dir`, mit `tools/restta_dbg.py` nacheinander `state`, `ui` + `texts`, `click Training` + `waitfor ui TR_2` + `waitfor state "bildschirmblende: aus"` + `texts` + `shot`, `click NewGame` (Fehler "nicht gefunden", Client-Exit 1), `help`, `waitfor text "gibt es nicht" 20` (Zeitüberschreitung, Client-Exit 1, Engine läuft weiter), `click 0x92` (TR_CANCEL über die Kennung), `click 389,445`, `quit 7`: Engine-Exit 7. Nach den letzten Änderungen noch einmal mit dem fertigen Build: `state`, `waitfor ui Training` + `ui`, `click Training` + `waitfor ui TR_1` + `texts`, `click Gibtsnicht` (Client-Exit 1), `quit` (Engine-Exit 0).
+- Fehlerwege: Skript mit `click Gibtsnicht` Exit 3, Skript mit `wait 1000` und `--frames 40` Exit 4, fehlendes Skript Exit 1.
+- Spielordner nach allen Läufen ohne neue Dateien (Liste vorher und nachher gleich bis auf `restta.exe` und `restta.log`).
+
+### Grenzen
+
+- Beschriftungen der Hauptmenü-Knöpfe sind Bilder; `texts` und `ui` zeigen dort keinen Text. Eine Knopfbeschriftung in `ui` ist nur ein Text, dessen Mitte im Knopf liegt.
+- Wartezeiten zählen Bilder, deren Dauer an vsync hängt (Beast über den Remote-Display-Adapter rund 32 Bilder je Sekunde).
+- `drag` erzeugt `MouseDelta` selbst (Fensterpixel als Zählimpulse); echte Mäuse liefern Zählimpulse mit eigener Beschleunigung.
+- `texts` gibt Steuerzeichen im Text als `\n`, `\r`, `\t` aus (das Datum der Übersicht beginnt und endet mit einem Zeilenumbruch); `farbe` ist bei `draw_block` die Farbe des ersten Worts nach Farbcodes.
+- Klassennamen in `state` und `ui` aus `typeid` (MSVC und Itanium-Namen werden gekürzt); auf anderen Compilern ungeprüft.
+- Skript und Live-Kanal laufen nebeneinander; wer beide nutzt, sorgt selbst dafür, dass Eingaben sich nicht überschneiden.
+- Beim Laden eines Einsatzes zeichnet `MainLoop::loading_frame` aus dem Ladeschritt heraus; Befehle laufen dann mitten im ladenden Tick (Zustand halb aufgebaut), Ticks stehen still, `click`, `drag` und `key` warten bis danach.
+- `waitfor log` sucht in allen Logzeilen seit dem Start. In einem Skript über mehrere Einsätze ist ein zweites `waitfor log "Ladebildschirm aus"` darum sofort erfüllt; dort besser `waitfor state`.
+
+## Vorbereitung Welle 6 (3.12.)
+
+Architektur-Schritt vor elf parallelen Paketen. Ziel der Welle ist Meilenstein 6 nach dem Kriterium der Schleife: ein geskripteter Lauf (`--script` mit `click`, `drag`, `key`, keine Cheats) durch das Training C1M1A bis zum Sieg, belegt durch die Logmarke "C1M1A: Mission completed" und ein Bild des Endbildschirms; Einheiten bewegen sich auf Befehl, Waffen schießen, Bugs handeln per KI. Zehn Pakete tragen den Meilenstein, `w6-indeo` beginnt Meilenstein 7. Aufträge mit vollständigem Text: `work/welle6.json` im Haupt-Checkout (nicht im Repo); Übersicht, Dateien und Verbindungen der Integration in `docs/engine/architektur.md` 14. Eingearbeitet ist die Rückmeldung der Abnahme vom 3.12.: Startschalter `--mission` (Paket `w6-zusammenbau`), `drag` statt `--drag` (erledigt), Kommas als Fehler beim Zeichnen der Glyphe in `ui/text.cpp` (Paket `w6-oberflaeche`), HUD-Ebenen melden sich bei der Debug-Schnittstelle an (Paket `w6-hud` liefert die Ebene, die Integration hängt sie über `DebugConsole::add_layer_source` an). Meilenstein 5 prüft die Abnahme mit; der Lauf `tools/restta-scripts/c1m1a.txt` ist nach diesem Schritt unverändert grün.
+
+### Zielkette von C1M1A (Grundlage für den Umfang)
+
+Gelesen am Nachbau (`src/re/game/text_4e.cpp`: `c1m1a_message_4e6b20`, `c1m1a_update_4e7680`, `fn_4e7bd0`, `c1m1a_begin_mission_4e7ab0`, `c1m1a_next_objective_4e8710`, `c1m1a_player_failed_objective_4e8680`, `c1m1a_player_stopped_4e83f0`, `c1m1a_get_rmb_event_4e8480`) und an den Logzeilen der Exe. Das Training ist eine Kette von Zielen im Feld `+0x48`; fast jeder Schritt wartet auf das Ende eines Sprechkopf-Dialogs (Sequenzen SS1 bis SS14, Logzeilen "C1M1A: Play SSn dialogue" und "C1M1A: End dialog C1M1A_Dialogue_SSn", Definitionen STTH_DEF ab `0x57a728`, je 24 Byte).
+
+| Ziel `+0x48` | wartet auf | Auslöser | Paket |
+|---|---|---|---|
+| 0 | Anlegen: "C1M1A: Begin mission", Knoten "SS1", Sonderfigur (HUD `0x71d`), Major Reid, Skriptfahrt der Kamera (`camera_control_setup_4f18b0`, 10 s), Zieltext Locale `0x261 + 1` | Skript, Einheiten, Kamera | `w6-missionsskript`, `w6-einsatzeinheiten` |
+| 1 | Zeitzähler `+0x40` über 1 s, dann Dialog SS1; dessen Ende schaltet weiter | Zeit, Dialogende (13.11) | `w6-missionsskript`, `w6-ton-einsatz` |
+| 2 | Umsehen mit der rechten Maustaste (Bit `0x8000`, `c1m1a_get_rmb_event_4e8480`), dann Dialog (Ereignis `0x200`) | Geste, `GameEvent::CameraRotated` | `w6-hud`, `w6-missionsskript` |
+| 3, 5, 7 | Bewegen (Bit `0x10000`), dann Anhalten: Geschwindigkeit unter der Grenze (`speed_sq_below_limit_4e83a0`) bzw. "Stop pressed"; zu spät: Fehlversuch | Befehle, Bewegung, Stop-Knopf | `w6-bewegung`, `w6-hud` |
+| 4, 6, 8 | Schießstand: Klappziele (Typen `0x2a`, `0x2c`, Nachrichten `0x23b`, `0x241`), Verhaltensmodi Stealth, Aggressive, Berserk (Ereignisse `0x200000`, `0x400000`, `0x800000`), Treffer zählen (`send_255_equals_4e88e0`) | Waffen, Modusknöpfe | `w6-waffen`, `w6-hud` |
+| 9 | Arbeiter-Bug im Käfig (`c1m1_bugcage.pow`, `c1m1a_respawn_worker_bug_4e8c30`) getötet ("Worker bug killed"), Dialog SS8 (Ereignis `0x100`), dessen Ende löst Ereignis `0x80000000` aus: "C1M1A: Mission completed", 0x924 mit 1 | Waffen, Bug | `w6-waffen`, `w6-bugs` |
+| 10, 11 | Fehlversuch: unter zwei Fehlversuchen Ziel 11 (Wiederholen, altes Ziel nach `+0x50`), sonst 10 | | `w6-missionsskript` |
+
+Folgen für den Umfang: Kritisch sind Einheiten (anlegen, zeichnen, wählen), Bewegen und Anhalten, Verhaltensmodi, Waffen gegen Zielscheiben und den Arbeiter-Bug, Dialogende und HUD-Knöpfe. Wanzenlöcher und die übrige Bug-KI braucht C1M1A nur für den Arbeiter-Bug; sie kommen in dieser Welle mit, sind aber nachrangig, ebenso die Einheiten aller 25 Einsätze und die Front-End-Nacharbeit außer den Kommas. Ob eine Welle für den Sieg reicht, ist offen: Bleibt die Kette hängen, schließt Welle 7 zuerst diese Lücken (architektur.md 14, Danach).
+
+### Eingefrorene Header und Ergänzungen (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `game/units/unit.h` | `Unit`, `UnitList`, Flags, Aufträge, Waffenplätze, `Heading` für Zwischenbilder | fertig (nur Header, Test `tests/game/test_unit_list.cpp`) |
+| `game/events.h` | `GameEvent`, `EventQueue` (Leser mit eigenem Zeiger, zwei Ticks) | fertig (nur Header) |
+| `mission/commands.h` | `Command`, `CommandSink`, `apply_command`, `DirectCommandSink` | fertig (nur Header) |
+| `mission/script.h` | `MissionScript`, `ScriptHost`, `MissionStatus`, `SpawnRequest`, `DialogueDef` | `w6-missionsskript` |
+| `mission/mission_task.h` (Ergänzung) | `MissionOutcome::LieutenantDead` (Ergebnis 3, Logzeile `0x584ee0`), `MissionHost::add_tick`, `set_loading_text`, `begin_end_fade`, `end_fade_done` mit Vorgaben | Task: fertig; Engine-Seite `w6-zusammenbau` |
+| `mission/level_table.h` (Ergänzung) | `level_colour` (+0x24), `view_distance` (+0x58), alle 25 Zeilen mit Datentest gegen die Exe; `app::mission_view_settings` nimmt sie | fertig |
+| `world/world.h` (Ergänzung) | `kInstanceHidden = 0x4` (vorher `0x10`, passte zu keiner Stelle) | fertig |
+| `world/camera.h` (Ergänzung) | `GameCamera::Member`, `set_members` (Kameragruppen), Kommentar zur fernen Ebene korrigiert | `w6-einsatzeinheiten` |
+| `core/debug_commands.h` (Ergänzung) | `Registry::add_target`, `resolve_target`, `targets` (Klickziele "art:name") | fertig (Test); Befehle `w6-zusammenbau` |
+| `ui/frontend/front_end.h` (Ergänzung) | `FrontEndHost::write_platoon` | Engine-Seite `w6-zusammenbau`, Aufruf `w6-oberflaeche` |
+
+### Entscheidungen 13.11 bis 13.14 (vom Orchestrator gesetzt, Bestätigung Michael offen)
+
+- 13.11: Ein Sprechkopf-Dialog endet nach der Länge seines Sprachsamples (WAV-Kopf), gleich ob ein Tongerät offen ist; ohne Datei 3 s.
+- 13.12: Saat des Zufalls je Einsatz über `--seed N`, sonst aus der Uhrzeit wie das Original; Prüfläufe mit `--seed`.
+- 13.13: Debug-Befehle der Pakete lesen nur; Prüfläufe ändern Zustand nur über `click`, `drag`, `key`; Klickziele liefern nur Bildschirmpunkte.
+- 13.14: Spielstände nach `platoons/` im Spielordner, mit `--settings` daneben, bei gesperrtem Spielordner im Benutzerordner; dieser Ort wird zuerst gelesen.
+
+### Weitere Festlegungen
+
+- Modulkarte (architektur.md 2): `game` darf seit Welle 6 die Welt abfragen und Einheiten über `render/mesh_draw` und `SceneSink` zeichnen, `ai` darf die Welt abfragen; Wanzenlöcher liegen in `mission/bugholes` (sie lesen `mission/bughole_file.h`); Gesten der Maus liegen in `ui/ingame` statt `input/mission_gestures.h`.
+- Debug-Befehle je Paket mit festen Namen (ein später angemeldeter Name verdeckt einen früheren): `units`, `unit` und Klickziel `unit:` (`w6-einsatzeinheiten`), `orders`, `path` (`w6-bewegung`), `weapons` (`w6-waffen`), `bugs` (`w6-bugs`), `objectives` (`w6-missionsskript`), `hud` (`w6-hud`), `sounds` (`w6-ton-einsatz`), Klickziel `world:` und Erweiterung von `state` (`w6-zusammenbau`).
+- Gerüst des Abnahmelaufs: `tools/restta-scripts/c1m1a-sieg.txt` (`--mission C1M1A --seed 1`, wartet auf "C1M1A: Mission completed"); die Integration trägt Klickpunkte und Knöpfe ein.
+- `app/mission_scene` bereitet `w6-zusammenbau` vor (Besitz von `UnitList`, `EventQueue`, `MsvcRand`, Phasengerüst); die Systeme der übrigen Pakete steckt die Integration ein (architektur.md 14, Verbindungen).
+- Bauen: `w6-zusammenbau` und `w6-oberflaeche` bauen nur `restta_tests`, weil `restta` die Dateien beider braucht (`app/engine.cpp` bindet Front End und Schrift ein); den Lauf mit `--mission` prüft die Integration.
+
+### Prüfung (Beast, 3.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release), die zwölf Engine-Ziele: 0 Warnungen und 0 Fehler in `engine/`. `restta_tests` ohne `RESTTA_DATA` 890 ok, 0 Fehler, 108 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 998 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 6, `UnitList`, `EventQueue`, `apply_command`, Klickziele, Sichtweite und Levelfarbe gegen die Exe). `tools/check_xp.py` für alle zwölf Exes: XP ok.
+- Meilenstein 5 unverändert: `tools/restta-scripts/c1m1a.txt` (Kopie mit eigenen Bildnamen `welle6-vorbereitung-*.png`) mit `--background --data D:/Games/stta/restta --settings <Temp>`: Exit 0, Einsatz C1M1A läuft, Zählungen wie nach Welle 5 (Start 3 Kacheln, 17 Kartenobjekte, Abstand 32,5; nach `KpPlus` 15,0), Bild gleich dem Stand von Welle 5. Spielordner danach ohne neue Datei.
+- Trockenbau aller elf `RESTTA_ONLY`-Ausdrücke (je eigener Ordner, danach gelöscht): 11 von 11 ohne Warnung, `restta_tests` ohne und mit Daten grün. Linkproben (vorübergehende Testdateien, danach gelöscht) für die Pakete, die Welt, Wegnetz und Missionsdateien brauchen (`w6-bewegung`, `w6-waffen`, `w6-bugs`, `w6-missionsskript`, `w6-einsatzeinheiten`): 5 von 5 gelinkt und gelaufen. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Welle-6-Pakets (auch nicht künftige Dateien unter den Präfixen `ui/ingame/`, `ui/frontend/`, `mission/scripts/`), jeder trifft die eigenen.
+- Andere Systeme und usagi nicht gebaut bzw. nicht gelaufen (ausgesetzt, Michael 30.11. und 2.12.).
+
+## Welle 6 (3.12.)
+
+Elf Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle elf fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine. Zusammengesteckt sind alle zehn Pakete für Meilenstein 6 in `app/mission_systems.h/.cpp`; `w6-indeo` (Meilenstein 7) ist eine Bibliothek mit Werkzeug, einen Filmspieler gibt es noch nicht. **Meilenstein 6 ist erreicht:** Das Skript `tools/restta-scripts/c1m1a-sieg.txt` spielt das Training C1M1A mit `--mission C1M1A --seed 1` nur über `click`, `drag` und `key` von der Landung bis "C1M1A: Mission completed" und `>[MISSIONCONTROLLER] ... SUCCESS!!`, danach steht die Nachbesprechung im Bild. Der Soldat läuft auf Befehl über das Wegnetz, die Smart Rifle feuert auf Klappziele und tötet den Arbeiter-Bug, Bugs handeln per KI. Einschränkung: Zielwahl und Angriff der Bugs sind nur in Tests belegt, im Lauf nicht beobachtet. In C1M1A gibt es nur den Arbeiter-Bug, der nach der Regel der KI nicht kämpft; in C1M3 wandern 17 Bugs per KI mit eigenen Aufträgen.
+
+| Paket | Ergebnis |
+|---|---|
+| `w6-einheit` | `UnitDrawer`: Modell je Typ (Soldaten über `anims_rule`, Bugs feste Modelle), Animation je `UnitAnim` aus den Namenslisten der Exe (`unit_anim_table`, Soldaten `0x561884`, 14 Bug-Klassen), Lage über `yaw + pi/2` (`0x420980`), Detailstufe wie `fn_540eb0`, Waffe am Punkt "p", Auswahlring, Debug `unitdraw`, Werkzeug `restta_unitshot` |
+| `w6-einsatzeinheiten` | Einheiten anlegen wie `fn_4edb00` Schritte 5 bis 8 (Platzierung, Kartenobjekte mit Klappzielen, Wanzenlöcher an Typ-9-Knoten, Strike-Team aus Zugplätzen 36 bis 56), `land_strike_team` (Formation Launch_V), Kameragruppen, Debug `units`, `unit`, Klickziel `unit:`; alle 25 Einsätze ohne Fehler |
+| `w6-bewegung` | Wegsuche wie `fn_48b3c0` (12858 Suchen auf allen 25 Netzen gegen Breitensuche und Dijkstra), Route, Steuern wie `0x49c720`/`0x49c880`, Formationen, `UnitArrived`, `UnitStopped`, Debug `orders`, `path` |
+| `w6-waffen` | Ausrüsten, Feuern mit `attack_check_flags_42d650`, Zielwahl nach Modus, Smart Rifle, Leichtgewehr, Werfer, Klaue, Klappziele (Klasse `0xf7`), Geschosse und Schaden, Debug `weapons` |
+| `w6-bugs` | Bug-KI (Zielwahl `0x423260`, Zustände `0x4361e0`, Wandern), Wanzenlöcher nach `bh_*.txt` (318 Löcher aller Einsätze), Debug `bugs` |
+| `w6-missionsskript` | `MissionController` (ScriptHost), Registrierung je Klasse, Skript C1M1A nach `0x4e6b20`/`0x4e7680`/`0x4e7bd0` mit 13 STTH_DEF und 58 wörtlichen Logmarken, Debug `objectives` |
+| `w6-hud` | HUD aus `hud/hud.b2d` (22 Rahmen, 59 Knöpfe), Befehls- und Modusknöpfe, Zielzeile, Kompass, Sprechkopf-Rahmen, Gesten (Klick wählt, Rahmen, Rechtsklick befiehlt, Umsehen), Debug `hud`, Werkzeug `restta_hudshot` |
+| `w6-ton-einsatz` | Sprechkopf-Abläufe (`audio/voice`, Ende nach Sprachlänge plus 0,25 s Ausblenden), Hörer an der Kamera, Ladegruppen, Musik des Levels, Brücke Ereignisse zu Effekten (`app/mission_audio`), Debug `sounds` |
+| `w6-oberflaeche` | Kommas (Ursache Schriftwahl, nicht `text.cpp`), Besprechung `0x29` und Strike Team `0x2b`, Tooltips, Versionszeile, Ladegruppe 8 im Front End, Züge schreiben (`training.plt`, `inplay.plt`), Schatten wie das Original |
+| `w6-zusammenbau` | `--mission NAME`, `--seed N`, Ladetexte der zehn Abschnitte, Schlussblende, Tick ohne Pause, Eingabe über `InputTask::deliver`, Spielstände nach 13.14, Klickziel `world:`, `state` im Einsatz, Texturen nach dem Einsatz frei |
+| `w6-indeo` (M7) | Indeo-5-Dekoder: alle 2575 Bilder der drei Videos, bitgleich zu libavcodec auf allen Bildern mit Inhalt, 1,3 bis 1,6 ms je Bild; Werkzeug `restta_movieshot` |
+
+### Prüfung der Integration (Beast, 3.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, die 15 Engine-Ziele `restta`, `restta_tests`, `restta_gltest`, `restta_platformtest`, `restta_b2d_compose`, `restta_texview`, `restta_scenetest`, `restta_menushot`, `restta_soundtest`, `restta_terrainshot`, `restta_mapshot`, `restta_modelshot`, `restta_unitshot`, `restta_hudshot`, `restta_movieshot`: 0 Warnungen (`/W4`), 0 Fehler; ebenso der letzte inkrementelle Build nach den beiden letzten Korrekturen (Tooltip, Marken aus Create).
+- `restta_tests` ohne `RESTTA_DATA`: 1079 ok, 0 Fehler, 135 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 1214 ok, 0 Fehler, 0 übersprungen.
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle 15 Exes: XP ok.
+- Meilenstein 6: `restta.exe --background --settings <Temp>/restta.ini --mission C1M1A --seed 1 --script tools/restta-scripts/c1m1a-sieg.txt` im Testordner: Exit 0. Logmarken in dieser Reihenfolge: "Einsatz geladen: C1M1A, 10 Schritte, 0.36 s", "Klappziele Typ 44 bei Nähe gesperrt: 6", "Typ 42 ... gesperrt: 6", "C1M1A: Dropship landed", "Strike-Team abgesetzt: 1 Einheiten bei (201.8, 280.0, 9.6), Formation Launch_V", Dialoge SS1, SS2, SS9, SS3, SS4, SS9, SS3, SS5, SS10, SS3, SS7, SS9, SS14, SS8 (dieselbe Folge wie der Test `mission: C1M1A Ablauf ...`), "Player stopped" dreimal, "Stealth mode", "Aggressive mode", "Berserk mode", "C1M1A: Worker bug killed ID=15" (163,1 s), "C1M1A: Mission completed" (186,2 s), `>[MISSIONCONTROLLER] ... SUCCESS!!`, ">Exiting mission controller<", ">Purging all texture data...", "Ende, Exit-Code 0". Kein Fehlversuch, keine Zeile "außerhalb des Wegnetzes". `weapons` zwischen den blauen Klappzielen (Aggressive, im Stand): 41 Schüsse, 39 Treffer; nach dem Tod des Arbeiter-Bugs: 154 Schüsse, 141 Treffer, 13 Fehlschüsse, 1 Toter. `sounds` während SS1: Ton 65, 2 Stimmen (Musik 10 und Sprache), Ladegruppe `0x04000000`, Hörer an der Kamera.
+- Meilenstein 5 (Kopie von `tools/restta-scripts/c1m1a.txt` mit Bildnamen `welle6-m5-*`): Exit 0, Hauptmenü über Training bis C1M1A nur mit `click NAME`; Start (Bild 185, 32,5 m): 3 Kacheln, 8192 Dreiecke, 9 Kartenobjekte, 173 Polygone im Renderer; nach `drag` (Gieren 3,142 auf 1,942) und `key KpPlus` (Bild 214, 15 m): 10240 Dreiecke, 13 Kartenobjekte, 284 Polygone; die Bilder sind sichtbar verschieden (Soldat groß, anderer Ausschnitt).
+- Meilenstein 4: `restta.exe --frames 400 --click 389,445,150 --settings <Temp>/restta.ini`: "Tonsystem: 44100 Hz, 2 Kanäle, gestartet", "Tonsystem: 12 Effekte der Ladegruppe 0x8 geladen" (Front End), "Musik 6 gestartet", beim Klick auf Training "Effekt 55 abgespielt", "Effekt 56 abgespielt", "Musik 6: 224476 Frames geliefert" (5,1 s), Exit 0. Im Einsatz: "Ton des Einsatzes: Ladegruppe 0x04000000, 14 Effekte geladen". Angehört hat niemand.
+- Bug-KI im Lauf: `--mission C1M3 --seed 1`, nach 300 Bildern `bugs`: 18 Bugs unter der KI, 17 im Zustand "wandert" (4 davon mit laufendem Move-Auftrag der KI), der Arbeiter-Bug "ruht"; `orders`: 4 Einheiten mit Auftrag; 9 Wanzenlöcher angelegt.
+- Spielordner nach allen Läufen ohne neue Dateien (Liste vorher und nachher gleich). Nicht gelaufen: usagi, Linux, macOS (ausgesetzt).
+
+### Screenshots und Logs
+
+Unter `~/.claude/screenshots/re-stta/3251/` (nicht im Repo), alle aus `shot` (Rückpuffer, 640x480):
+
+| Datei | zu sehen | fehlt oder falsch |
+|---|---|---|
+| `welle6-c1m1a-start.png` | nach der Landung (Bild 84): Soldat Johnny mit Smart Rifle auf dem Gras bei SS1, Kamera folgt ihm (32,5 m), Hallenwand oben; HUD: Strike-Team-Leiste rechts unten, Kompass rechts, Zielzeile (Locale-Zeile 611), leerer Sprechkopf-Rahmen rechts oben | Kamerafahrt des Skripts (nicht verbunden), Gesicht im Platz der Leiste |
+| `welle6-c1m1a-ss1-sprechkopf.png` | während SS1 (Bild 104), gleich wie das Startbild | Sprechkopf ohne Gesicht und Beschriftung (die Sprache läuft laut `sounds`) |
+| `welle6-c1m1a-ss2-bewegung.png` | Soldat gewählt (grüner Ring) auf dem Weg nach SS2, Kamera gedreht und auf 50 m; links die Befehlsknöpfe (rot) und Modusknöpfe | |
+| `welle6-c1m1a-aggressive-feuer.png` | Soldat steht zwischen den blauen Klappzielen, gelbe Leuchtspur der Smart Rifle zum Ziel; Zielzeile des Ziels 6 (Locale-Zeile 616) | Klappziele selbst unsichtbar (`unitdraw`: `ohne_modell: 12`), nur die Sockel der Karte |
+| `welle6-c1m1a-berserk-kaefig.png` | Berserk, Soldat auf der Rampe vor dem Käfig (`c1m1_bugcage.pow`), Zielzeile des Ziels 8 (Locale-Zeile 618) | Arbeiter-Bug im Käfig verdeckt |
+| `welle6-c1m1a-ss8-ziellinie.png` | Soldat an der Ziellinie SS8 hinter dem Käfig, der tote Arbeiter-Bug liegt im Käfig; Zielzeile des Ziels 9 (Locale-Zeile 619) | |
+| `welle6-c1m1a-endbildschirm.png` | Endbildschirm nach Sieg und Schlussblende: Nachbesprechung mit dem Erfolgstext (zwei Zeilen, `texts`), Strike-Team-Leiste | linke Hälfte schwarz; Leiste zeigt "12/12" und zwölf Gesichter statt des einen Trainingssoldaten (vermutlich der Kampagnenzug) |
+| `welle6-m5-hauptmenue.png` bis `welle6-m5-einsatzbesprechung.png` | Menüweg bis zur Besprechung: Besprechung jetzt mit Karte `tacmap_C1M1A`, Text in Schrift 1, Strike Team 1/1 mit Typsymbol | |
+| `welle6-m5-c1m1a-start.png`, `-gedreht.png`, `-kpplus.png` | Karte über den Menüweg: Start, gedreht, 15 m (Soldat groß mit Waffe) | |
+| `welle6-c1m1a-sieg-restta.log`, `welle6-c1m1a-sieg-debug_out.txt` | Log und Ausgabe aller Debug-Befehle des Laufs für Meilenstein 6 | |
+| `welle6-m5-restta.log`, `welle6-m5-debug_out.txt`, `welle6-m4-restta.log`, `welle6-bugs-c1m3-restta.log`, `welle6-bugs-c1m3-debug_out.txt` | Läufe für Meilenstein 5, 4 und die Bug-KI | |
+
+### Behobene Brüche
+
+- Die Systeme der Pakete waren nirgends zusammengesteckt (die Szene hatte nur Einhängestellen). Neu `app/mission_systems.h/.cpp` (`MissionSystems`): Ladeschritte Wegnetz, Verwaltung (Attribute, Waffenwerte, Formationen, Missionsdateien, Bewegung, Geschosse, Waffen, Bug-KI, Modellbibliothek je Einsatz, Zeichner), Ton, Objekte (Platzierung, Kartenobjekte, Knoten, Wanzenlöcher), Strike-Team (Zug, Waffen aus der Ausrüstung, Kampfwerte aus dem Werteblock, Kameragruppen, HUD, Gesten, Debug `units`), Skript (Steuerung, Ladegruppe, Create); Phasen A bis E; Zeichnen der Einheiten und Geschosse; HUD in der Ebene Oberfläche; Weltabfragen unter dem Zeiger (`WorldPicker` über die zuletzt gezeichnete Ansicht und `World::raycast`).
+- `EngineMissionScene` (`app/mission_scene.h`): Einhänger für die Eingabe (`add_input_hook`), Empfänger der Belegung statt nur Debug-Log (`set_action_sink`, sonst wirkten V, C, X, Z nie), `attach` für die Systeme (Abbau vor Welt und Laufzeitzustand), `level()`, `world() const`.
+- Skriptmarken ohne Empfänger: C1M1A sendet `launch_v`, `poptarget_23b`, `poptarget_241`, `cage_open`, `cage_close`, `WeaponSystem` hört auf `poptarget.raise`/`poptarget.enable`, die Landung setzt niemand um. Brücke `bridge_signals` in Phase D (Entscheidung 16 i). Ohne sie stand das Team bei (0, 0).
+- Marken aus Create gingen verloren: Ereignisse der Ladeschritte tragen Tick 0, der erste `EventQueue::begin_tick` des Einsatzes verwirft sie. Folge: Die roten Klappziele blieben freigegeben und wurden auf dem Weg nach SS5 abgeschossen. Behoben, indem die Brücke direkt nach Create einmal läuft; danach "gesperrt: 6" für beide Farben im Log.
+- `MissionRuntime::status` blieb leer (Steuerung hat einen eigenen Stand): Phase D kopiert `MissionController::status_view()`, damit `outcome()` den Sieg meldet und `state` Ziel und Dialog zeigt.
+- Ladegruppe 8 doppelt: Engine lud sie beim Öffnen des Tons vor, das Front End lädt und gibt sie seit `w6-oberflaeche` selbst frei. Vorladen entfernt; Logzeile "Tonsystem: 44100 Hz, 2 Kanäle, gestartet".
+- "Musik N: ... Frames geliefert" fehlte im Menüweg, weil das Front End die Ströme beim Ende von `0x22` schließt, bevor `close_audio` sie sieht: Zeile jetzt auch in `FrontEndHost::stop_music`. Neu je Effekt des Front Ends "Effekt N abgespielt".
+- Tooltip "Launch Team!" blieb im Einsatz am Zeiger stehen: wird beim Anlegen der Szene geleert.
+- Doppelte Logzeile zur Ladegruppe des Einsatzes entfernt (`MissionAudio` schreibt sie selbst).
+
+### Ergänzungen der Integration (additiv)
+
+- Debug-Schnittstelle: `state` hat im Einsatz die Zeile `dialog` (laufender Sprechkopf aus `MissionStatus::dialogue`, sonst `-`), damit ein Skript auf das Ende von SS3 und SS9 warten kann, die mehrmals vorkommen (`waitfor log` findet alle Zeilen seit dem Start). Neuer Befehl `nodes [NOTIZ|alle]` (Knoten des Wegnetzes mit Lage, Schaltern, Region; nur lesen). Das HUD ist eine Ebene der Debug-Schnittstelle (`click agg_1`, `ui`).
+- Klickfolge des Abnahmelaufs: Kamera mit `key KpMinus` auf 50 m und per `drag ... right` in Laufrichtung gedreht, damit `world:X,Y` im Bild liegt; Zwischenpunkte, wo das Ziel zu weit weg ist.
+
+### Offen nach Welle 6
+
+- Sprechkopf ohne Gesicht und Beschriftung (`MissionStatus` trägt `DialogueDef` nicht, Wunsch `w6-hud`); Plätze der Strike-Team-Leiste ohne Gesicht und Rang.
+- Klappziele, Wanzenlöcher und andere Strukturen ohne Modell (`unitdraw`: `ohne_modell: 12` in C1M1A); Käfig nur mit Animation Special/Idle (vermutet).
+- Kamerafahrten der Skripte (`camera_move`, `camera_release`) sind nicht verbunden (die Steuerung beendet sie nach der Dauer, die Kamera folgt der Spielfigur); die Sperre der Eingabe während der Fahrt (`set_input_enabled`) wirkt darum nie; `camera_yaw`, `mouse_look`, `event_icon`, `poptarget_242` ohne Wirkung.
+- Effekte zu Ereignissen (Schuss, Treffer, Tod) ohne Regeln, die Waffen sind stumm.
+- Allgemein: Ereignisse aus Ladeschritten (Tick 0) verwirft der erste `begin_tick`; die Brücke umgeht das nur für die Skriptmarken. Gehört in die Vorbereitung von Welle 7 (z.B. `MissionRuntime::begin_tick` beim Start auf den Tick der Szene setzen).
+- Nachbesprechung nach dem Training zeigt "12/12" und zwölf Gesichter statt des Trainingszugs.
+- In Einsätzen ohne Landung im Skript (C1M2, C1M3 und weitere) steht das Strike-Team bei (0, 0, Bodenhöhe) außerhalb der Karte; Start der übrigen Einsätze fehlt (Risiko für Meilenstein 7).
+- Bug-Daten der Platzierung (`configure_bug`) nicht verbunden (Zuordnung Index zu Einheit fehlt in `mission/units`); Lichter der Karte nicht an den Einheiten (festes Licht im Sichtraum wie `restta_unitshot`).
+- Bewegung außerhalb des Wegnetzes fährt geradeaus (Entscheidung 16 b), im Abnahmelauf nicht mehr nötig.
+- Angriff der Bugs im Lauf nicht beobachtet (nur Tests), C1M1A hat keinen kämpfenden Bug.
+- Änderungswünsche der Pakete an eingefrorenen Headern und Spezifikationen (in den Berichten, nicht umgesetzt): `ai/formation_file.h` Suche ohne Groß-/Kleinschreibung, `world/camera.h` Zustand für die kopierte Gruppenliste, `game/events.h` eigene Arten statt `ScriptSignal` und Kommentar zu `0x93a` ("Stop pressed"), `mission/script.h` `DialogueDef` als Zeilenfolge und Konstanten für `hud_enabled`, `mission/level_table.h` (`+0x70`, `+0x74`, `+0x90`, `+0x94`, `alert_bugs`, `bug_limit`), `assets/pdo.h` (`extent` ist die Mitte der Hüllkugel), `Unit` (Trefferrichtung, Todesvariante, Panzerung), `ui/text.h` (`shadow_offset`, gedrehte Zeile), `SoundSystem` (Dialog-Bus, Ende-Empfänger, Spalten 2 und 4), `MissionHost::purge_textures`, Modulkarte (`mission/units.cpp` bindet `render/projection.h` ein). Befunde für architektur.md 16 aus allen elf Berichten (u. a. `send_255_equals_4e88e0` ist der Verhaltensmodus, kein Trefferzähler; `0x93a` ist "Stop pressed"; Formationsknöpfe sind Verhaltensmodi).
+- Fragen an Michael: Entscheidungen 13.11 bis 13.16.
+
+## Vorschlag Welle 7: Meilenstein 7 "Kampagne spielbar"
+
+Ziel: alle 25 Einsätze laden und laufen je mindestens 300 Ticks ohne Absturz (Testschalter, Log je Einsatz); Sieg führt in den nächsten Einsatz bzw. die Kampagnenseite; `.plt`-Spielstände werden im echten Ablauf geschrieben und byte-gleich wieder gelesen; Besprechungen mit Karte, Text und Zugplätzen; Videos über den eigenen Indeo-5-Dekoder (Intro-Filme und ein Missionsfilm als Bild belegt).
+
+Architektur-Schritt vor Welle 7 (kein Paket):
+
+- Ereignisse der Ladeschritte: `MissionRuntime` beginnt mit dem Tick der Szene, oder `EventQueue` behält Ereignisse mit Tick 0 bis zum ersten Leser; Test.
+- Header einfrieren: Filmspieler (`video/movie_player.h`: AVI über `AviFile`, `Indeo5Decoder`, Ton über `audio/wav.h` mit `fmt` für einzelne Blöcke, Streaming-Textur), Einsatzstart je Level (`mission/start_positions.h`: Landung bzw. Startplatz des Strike-Teams), Durchlauf aller Einsätze (`--sweep`), Kampagnenablauf nach dem Ausgang (`game/flow.h`, Tabelle 3.7), `MissionStatus` mit Sprechkopf (`DialogueDef`) und offener Formationsleiste.
+- Eingefrorene Header nachführen (Wünsche aus Welle 6, Liste "Offen nach Welle 6"), Befunde der elf Berichte in architektur.md 16, Entscheidungen 13.11 bis 13.16 mit Michael klären.
+
+| Paket | Inhalt | Dateien (unter `engine/`, Vorschlag) | Abnahme |
+|---|---|---|---|
+| `w7-film` | Filmspieler (T T11): AVI-Ton (MS ADPCM, `coefs[32][2]` gegen `audio::adpcm::Coef`), Bild über `Indeo5Decoder` in eine Streaming-Textur, Takt nach `strh`, Abbruch per Taste; Filmzustände der Wurzel statt Überspringen (13.3 aufheben) | `video/movie_player.*`, `game/flow.cpp` (Filmzustände), Tests | Intro-Filme laufen beim Start, `--shot` während Hasbro-, Bluetongue- und Intro-Film; ein Missionsfilm |
+| `w7-einsatzstart` | Startplätze und Landungen aller 25 Einsätze (Skripte und Platzierung lesen, Strike-Team nicht mehr bei 0, 0), Kamera-Startpose | `mission/start_positions.*`, `mission/units.cpp`, Tests | alle 25 Einsätze: Strike-Team im Wegnetz, Datentest |
+| `w7-durchlauf` | Testschalter `--sweep` (alle 25 Einsätze nacheinander je 300 Ticks, Log je Einsatz mit Einheiten, Fehlern, Bildzählung), Absturzschutz je Einsatz | `app/command_line.*`, `app/sweep.*`, Tests | Lauf über alle 25 Einsätze Exit 0, je Einsatz eine Logzeile |
+| `w7-kampagne` | Ablauf nach dem Ausgang (Sieg: nächster Einsatz bzw. Kampagnenseite, Niederlage, Neustart), Nachbesprechung mit dem richtigen Zug, Beförderung und Debriefing-Punkte (K P6, `0x4b18f0`), `.plt` im echten Ablauf schreiben und lesen | `game/flow.*`, `ui/frontend/*`, `game/units/promote*`, Tests | Sieg in C1M1A führt nach C1M1B; geschriebener Spielstand byte-gleich wieder gelesen |
+| `w7-skripte-training` | Skripte C1M1B, C1M1C, C1M1D (K P11 bis P13) nach dem Muster von C1M1A | `mission/scripts/*`, Tests | jedes Skript läuft mit Attrappen bis zum Sieg (Test) |
+| `w7-skripte-kampagne` | Missionsskripte der Kampagne, zuerst die Ziele und Ausgänge (K P14 bis P34), soweit für Laden und Laufen nötig | `mission/scripts/*`, Tests | alle Skripte registriert, Create ohne Fehler |
+| `w7-strukturen` | Modelle der Strukturen (Klappziele, Wanzenlöcher, Geschütze), Käfig-Animation am Klassencode `0x473b10`, Lichter der Karte an den Einheiten | `game/units/unit_draw.*`, `game/units/unit_anim_table.*`, Tests | Klappziele sichtbar, `ohne_modell: 0` in C1M1A |
+| `w7-hud-ton` | Sprechkopf mit Gesicht und Beschriftung, Gesichter und Ränge in der Leiste, Effekte zu Schuss, Treffer und Tod (Regeln aus den Waffendaten), Kamerafahrten der Skripte mit Eingabesperre | `ui/ingame/*`, `app/mission_audio.*`, `app/mission_systems.*`, Tests | Bild des Sprechkopfs mit Gesicht; `sounds` zählt Effekte beim Schuss |
+| `w7-besprechung` | Besprechungen aller Einsätze mit Karte, Text, Zugplätzen und Xenograph, Kampagnenseite | `ui/frontend/*`, Tests | Bild je Kapitel gegen das Original |
+
+Unabhängig baubar: jedes Paket hängt nur an den eingefrorenen Headern und an Welle 2 bis 6; `w7-durchlauf` testet gegen eine Attrappe des Einsatzstarts. Die Integration von Welle 7 fährt `--sweep` über alle 25 Einsätze, C1M1A bis zur Kampagnenseite, und zeigt die Filme per `--shot`.
+
+## Vorbereitung Welle 7 (3.12.)
+
+Architektur-Schritt vor zehn parallelen Paketen. Ziel der Welle ist Meilenstein 7 nach dem Kriterium der Schleife: alle 25 Einsätze laden und laufen je mindestens 300 Ticks ohne Absturz (Testschalter, Log je Einsatz); Sieg führt in den nächsten Einsatz bzw. die Kampagnenseite; `.plt`-Spielstände werden geschrieben und vom eigenen Leser byte-gleich gelesen; Besprechungen mit Karte, Text und Zugplätzen; Videos über den eigenen Indeo-5-Dekoder. Eingearbeitet sind das Gate und die Abnahme von Welle 6 (Commit `1163e7f`): Den Angriff der Bugs belegt der Durchlauf über seine Zählung je Einsatz (C1M3), Strukturen bekommen Modelle (`w7-strukturen`), Sprechkopf, Effekte und Kamerafahrten kommen mit `w7-hud-ton`, die Nachbesprechung nach dem Training zeigt den richtigen Zug (`w7-ablauf`, `w7-kampagne`), das Strike-Team landet in allen Einsätzen (`w7-einsatzstart`), der Filmspieler kommt mit `w7-film`. Aufträge mit vollständigem Text: `work/welle7.json` im Haupt-Checkout (nicht im Repo); Übersicht, Dateien und Verbindungen der Integration in `docs/engine/architektur.md` 14.
+
+### Umfang
+
+| Kriterium Meilenstein 7 | Pakete | Beleg bei der Integration |
+|---|---|---|
+| 25 Einsätze je 300 Ticks | `w7-ablauf` (`--sweep`), `w7-einsatzstart` (Strike-Team landet überall), `w7-strukturen` | `--sweep` Exit 0, je Einsatz eine Logzeile mit Strike-Team im Wegnetz, Schaden und Toten |
+| Sieg führt weiter | `w7-ablauf` (Ergebnis, Trainingsweg), `w7-kampagne` (Nachbesprechung, nächster Level), Skripte | C1M1A gewinnen, Trainingsauswahl, C1M1B startet; C1M2 gewinnen (wenn das Skript es trägt), Nachbesprechung, Besprechung C1M3 (13.18) |
+| Spielstände | `w7-kampagne` | `inplay.plt` nach der Nachbesprechung geschrieben, byte-gleich gelesen und wieder geschrieben |
+| Besprechungen | `w7-kampagne` | je Kapitel ein Bild der Besprechung mit Karte, Text und Plätzen |
+| Videos | `w7-film` | je Film ein Bild während des Films (Debug `movie`) |
+
+Missionsskripte: In dieser Welle kommen die Trainings C1M1B bis C1M1D und das erste Kapitel C1M2 bis C1M7 (vier Skript-Pakete). Die Skripte der Kapitel 2 und 3 und ENDGAME (Klassen 15 bis 29) kommen später; diese Einsätze laufen bis dahin ohne Ziele, was das Kriterium "laden und laufen" nicht berührt.
+
+Einen Missionsfilm gibt es nicht (Entscheidung 13.17): Die Videotabelle `0x58cf04` hat drei Einträge, die Exe nennt keine weitere AVI, `fmv/` der Installation und der CD (`troopers.iso`, nur gelesen) enthalten nur die drei Intro-Filme. Das Kriterium "ein Missionsfilm als Bild" ist darum nicht erfüllbar; belegt werden alle drei Filme. Frage an Michael.
+
+### Nahtstellen (in diesem Schritt umgesetzt)
+
+- `game::EventQueue`: Ereignisse vor dem ersten `begin_tick` (Ladeschritte, Create des Skripts) bekommen den Tick des ersten Aufrufs und bleiben zwei Ticks (Test). Die Brücke der Skriptmarken läuft weiter direkt nach Create, damit die Klappziele vor dem ersten Tick gesperrt sind.
+- `mission::MissionStatus::dialogue_number`, `dialogue_def` (Sprechkopf für das HUD), gesetzt und gelöscht in `MissionController`.
+- `gfx::TextureRegistry::create_streaming`, `update_streaming`: Streaming-Textur als gewöhnliche Kennung für Canvas und Renderer (Test mit Attrappe des Backends).
+- Filme: Die Wurzel legt ohne `nomovies` das Front End mit Modus 4 an (`game/flow.cpp`, wie das Original); das Front End öffnet `ui::MovieScreen` je Film und danach das Hauptmenü (Art 5 Fall 6, `ui/frontend/front_end.cpp`). `ui::MovieOutput` liefert die Engine über `FrontEndHost::movie_output` (`app::EngineMovieOutput`, Platzhalter: liefert false, der Bildschirm schreibt "Video übersprungen: <Pfad>" und schließt). Tests der Wurzel und des Front Ends nachgeführt.
+- `FrontEndHost::last_mission_result` (Vorgabe `nullptr`) und `EngineFrontEndHost::Links::last_mission_result`, `movie_output`.
+- Skriptklassen 6 bis 14 in `mission/script_registry` eingetragen (Handler und Datengröße aus `tables_register_all_4ed8e0`), Fabriken in `mission/scripts/scripts.h` mit Platzhaltern (liefern `nullptr`, Logzeile "noch ohne Skript"); der Test der Registrierung prüft ENDGAME statt C1M1D.
+- `world::GameCamera::begin_script`, `end_script`, `script_active`, `step_script` deklariert (Umsetzung `w7-hud-ton` in der neuen Datei `world/camera_script.cpp`).
+- Kommentar zu `0x93a` in `game/events.h` ("Stop pressed", Befund `w6-missionsskript`).
+
+### Eingefrorene Header und Ergänzungen (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `video/movie_player.h` | `MoviePlayer`, `MovieInfo` | `w7-film` |
+| `ui/movie_screen.h` | `MovieOutput`, `MovieScreen` (nur Header) | Rümpfe `w7-film` |
+| `app/movie_output.h` | `EngineMovieOutput` | `w7-film` |
+| `mission/mission_result.h` | `MissionResult`, `SoldierResult`, `make_mission_result` | fertig (inline, Test); erzeugt `w7-ablauf`, ausgewertet `w7-kampagne` |
+| `mission/start_positions.h` | `StartPlacement`, `StartKind`, `start_placements`, `find_start_placement`, `resolve_start` | `w7-einsatzstart` |
+| `mission/scripts/scripts.h` | Fabriken `make_c1m1b` bis `make_c1m7` | die vier Skript-Pakete |
+| `game/events.h`, `mission/script.h`, `gfx/texture_registry.h`, `ui/frontend/front_end.h`, `world/camera.h` (Ergänzungen) | siehe Nahtstellen | fertig bzw. `w7-hud-ton` (Kamera) |
+
+### Entscheidungen 13.17 bis 13.20 (vom Orchestrator gesetzt, Bestätigung Michael offen)
+
+- 13.17: Es gibt genau drei Filme, keinen Missionsfilm; belegt werden alle drei. Die Filme laufen im Front End (Modus 4, Bildschirm 0x32), 13.3 ist aufgehoben. Abnahmeläufe ab dem Hauptmenü bekommen den Originalschalter `nomovies`.
+- 13.18: Sieg im Training führt wie das Original in die Trainingsauswahl (`0x5bb1a4` = 1), Sieg in der Kampagne in die Nachbesprechung mit Fortschreiben des Zugs und dann zum nächsten Level. Beleg im Lauf: C1M1A, Trainingsauswahl, C1M1B; für die Kampagne C1M2, wenn das Skript den Sieg trägt, sonst nur ein Test über `MissionResult` (Abbruch und Niederlage führen ins Hauptmenü, nicht in die Nachbesprechung). Befund: Die Engine setzte `0x5bb1a4` nie; daher die Nachbesprechung mit 12/12 nach dem Training.
+- 13.19: `--sweep [N]`: alle 25 Einsätze in einem Prozess, je N Ticks ab dem ersten Tick des Einsatzes (Vorgabe 300), Ende per Neustart auf den nächsten Level, Logzeilen "Durchlauf: Start i/25 NAME" und je Einsatz das Ergebnis mit Zählung von Schaden und Toten; kein Absturzschutz im Prozess.
+- 13.20: Ohne Landung des Skripts setzt die Integration das Strike-Team nach `mission/start_positions` sofort ab.
+
+### Weitere Festlegungen
+
+- Kein Paket ändert `mission/controller.*`, `mission/script_registry.*`, `mission/script.h` und `app/mission_systems.*`; Wünsche der Skript-Pakete an die Steuerung gehen über eigene `ScriptSignal`-Marken mit Präfix des Levels, die die Integration in `bridge_signals` umsetzt.
+- Debug-Befehle je Paket mit festen Namen: `movie` (`w7-film`), `start` (`w7-einsatzstart`), `sweep`, `result` (`w7-ablauf`), `campaign` und Erweiterung von `frontend` (`w7-kampagne`), `unitdraw` erweitert (`w7-strukturen`), `hud`, `sounds` erweitert und neu `camera` (`w7-hud-ton`); die Skripte melden ihren Zustand über `MissionScript::debug_state` im vorhandenen `objectives`.
+- Bauen: Jedes Paket baut nur `restta_tests` und seine Werkzeuge (`restta_unitshot`, `restta_hudshot`); `restta` braucht die Dateien aller Pakete und läuft erst bei der Integration.
+
+### Prüfung (Beast, 3.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release) mit `--clean-first`, die 15 Engine-Ziele: 0 Warnungen, 0 Fehler. `restta_tests` ohne `RESTTA_DATA` 1082 ok, 0 Fehler, 135 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 1217 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 7, Ereignisse vor dem ersten Tick, Streaming-Textur; nachgeführt: Wurzel mit Modus 4, Front End mit Filmbildschirm, Registrierung der Skripte). `tools/check_xp.py` für alle 15 Exes: XP ok.
+- Meilenstein 6 unverändert (Kopie von `tools/restta-scripts/c1m1a-sieg.txt` mit Bildnamen `welle7-vorbereitung-*.png`, `--mission C1M1A --seed 1`, `--data D:/Games/stta/restta`, `--settings <Temp>`): Exit 0, "Klappziele Typ 44/42 bei Nähe gesperrt: 6", "Worker bug killed ID=15" bei 163,1 s, "C1M1A: Mission completed" bei 186,2 s wie nach Welle 6; die Ereignisse aus Create, die jetzt auch die übrigen Leser sehen, ändern den Ablauf nicht.
+- Meilenstein 5 (Kopie von `tools/restta-scripts/c1m1a.txt`, Bilder `welle7-vorbereitung-m5-*.png`): Exit 0; die drei Filme laufen jetzt über den Filmbildschirm des Front Ends und werden dort übersprungen (drei Zeilen "Video übersprungen" in 0,15 s), danach Hauptmenü, Training bis C1M1A; Zählungen wie nach Welle 6 (Start 3 Kacheln, 8192 Dreiecke, 9 Kartenobjekte; nach `KpPlus` 10240 Dreiecke, 13 Kartenobjekte).
+- Meilenstein 4: `--frames 400 --click 389,445,150`: "Tonsystem: 44100 Hz, 2 Kanäle, gestartet", "Musik 6 gestartet", "Effekt 55 abgespielt", "Musik 6: 219351 Frames geliefert", Exit 0.
+- Spielordner nach allen Läufen ohne neue Dateien (Liste vorher und nachher gleich).
+- Trockenbau aller zehn `RESTTA_ONLY`-Ausdrücke aus `work/welle7.json` (je eigener Ordner `build/probe-<paket>`, danach gelöscht) mit vorübergehenden Linkproben für die neuen Testdateien (Film: AVI, Indeo 5, Streaming-Textur, Mischer, Filmbildschirm; Startplätze und Skripte: Missionsdateien, Wegnetz, Karte; Ablauf: `MissionRuntime`, `MissionResult`; Kampagne: Spielstand, `next_level`; Kamera: `World`), Proben danach gelöscht: 10 von 10 ohne Warnung, `restta_tests` ohne und mit Daten grün, XP ok. Zwei Ausdrücke dabei korrigiert: `w7-einsatzstart` braucht `world/camera.cpp` (die Tests von `mission/units` legen `GameCamera` an), darum setzt `w7-hud-ton` die Skriptfahrten in der neuen Datei `world/camera_script.cpp` um; `w7-strukturen` braucht `render/gl_terrain.cpp` für `restta_unitshot`. Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Pakets (auch künftige Dateien unter `ui/frontend/` und `ui/ingame/`), jeder trifft die eigenen.
+- Nicht gelaufen: usagi, Linux, macOS (ausgesetzt, Michael 30.11. und 2.12.).
+
+## Welle 7 (3.12.)
+
+Zehn Pakete parallel gebaut (Liste und Dateien: `docs/engine/architektur.md` Abschnitt 14), alle zehn fertig, integriert von einem Agenten. Unfertige Pakete gibt es keine. Verbunden sind sie in `app/mission_systems.cpp` (Startplätze, Bug-Daten, Kamerafahrten, Sprechkopf, Leiste, Ton, Licht der Karte, Wanzenlöcher, Pflichtausrüstung), `app/mission_scene.cpp` (Skriptfahrt statt Folgen) und den schon von `w7-ablauf` verdrahteten Stellen in `app/engine.cpp` (`--sweep`, Ergebnis, Trainingsweg). Im echten Lauf belegt: alle 25 Einsätze je 300 Ticks (`--sweep`), Sieg in C1M1A führt über die Trainingsauswahl nach C1M1B, Speichern und Laden über 0x25 mit `.plt`, Besprechungen mit Karte, Text und Zugplätzen, alle drei Filme über den eigenen Indeo-5-Dekoder. Nicht belegt: ein Missionsfilm (gibt es im Spiel nicht, Entscheidung 13.17) und ein Sieg in einem Kampagneneinsatz (C1M2 bis C1M7 brauchen Sequenzen, Rückholzone und Spezialbefehle, siehe Offen); den Weg Sieg, Nachbesprechung, nächster Level belegt nur der Test über `MissionResult` (13.18). **Meilenstein 7 ist damit nicht erreicht, bestätigt bleibt Meilenstein 6:** Das Kriterium verlangt einen Missionsfilm als Bild; nach Kriterium fehlt nur er, sobald Michael 13.17 bestätigt, dazu fehlt im Lauf ein Kampagnensieg ("Kampagne spielbar").
+
+| Paket | Ergebnis |
+|---|---|
+| `w7-film` | `video::MoviePlayer` (AVI, Indeo 5, PCM und MS ADPCM, Takt nach `strh`), `EngineMovieOutput` (Streaming-Textur, Tonstrom auf `Bus::Video`), Filmbildschirm 0x32 mit Abbruch nur über Escape und Leertaste (0x52d1a0), Debug `movie`; alle drei Filme bitgleich zum direkten Dekoderlauf |
+| `w7-einsatzstart` | Startplatz-Tabelle aller 25 Level mit Beleg (`launch_v`, SSDropShipLeave 0xf4, Punkte aus `.sse`), `land_at_start`, Kürzen der Formation auf das Wegnetz, Bug-Daten der Platzierung, Debug `start` |
+| `w7-ablauf` | `--sweep [N]` (13.19), `MissionResult` an das Front End, Trainingsweg über 0x5bb1a4 (13.18), Ende von außen, Debug `sweep`, `result` |
+| `w7-kampagne` | `game/campaign` (Punkte 0x4b18f0, Nachschub, Beförderung, nächster Level), Nachbesprechung mit Ergebnis, `inplay.plt` schreiben, Besprechungen aller 25 Level, Laden und Speichern 0x25, Debug `campaign`, `frontend` erweitert |
+| `w7-skripte-training` | Skripte C1M1B, C1M1C, C1M1D (Klassen 6 bis 8) mit Tests bis Sieg und Niederlage |
+| `w7-skripte-c1m2` | Skripte C1M2, C1M3 (Klassen 9, 10) |
+| `w7-skripte-c1m4` | Skripte C1M4, C1M5 (Klassen 11, 12) |
+| `w7-skripte-c1m6` | Skripte C1M6, C1M7 (Klassen 13, 14) |
+| `w7-strukturen` | Modelle aller Einheitentypen der 25 Einsätze (Klappziele 0xf7, Käfig, Wanzenlöcher, Twin-Geschütze), Licht der Karte an den Einheiten, Debug `unitdraw` erweitert |
+| `w7-hud-ton` | Skriptfahrten der Kamera (`world/camera_script.cpp`, nlerp wie 0x4f1c20), Sprechkopf mit Gesicht und Beschriftung, Gesicht und Rang je Platz der Leiste, Kinobalken, Effekte zu Schuss und Tod (Smart Rifle, Leichtgewehr, zwölf Bug-Klassen, Rufe der Soldaten), Debug `camera`, `hud` und `sounds` erweitert |
+
+### Prüfung der Integration (Beast, 3.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release), alle 15 Engine-Ziele: 0 Warnungen (`/W4`), 0 Fehler in `engine/`.
+- `restta_tests` ohne `RESTTA_DATA`: 1208 ok, 0 Fehler, 176 übersprungen. Mit `RESTTA_DATA=D:/Games/stta/restta`: 1384 ok, 0 Fehler, 0 übersprungen.
+- `tools/check_xp.py D:/development/projects/re/re-stta/work/xp` für alle 15 Exes: XP ok.
+- Durchlauf (`tools/restta-scripts/durchlauf.txt`, `--sweep --seed 1`): Exit 0, 25 Zeilen "Durchlauf: NAME fertig, 300 Ticks, ...", "Durchlauf: 25 von 25 Einsätzen gelaufen", kein Einsatz vor 300 Ticks vom Skript beendet, 0 Fehlerzeilen. Strike-Team im Wegnetz (lebende Einheiten am Ende): Training 1 von 1 (Zug aus `training.plt` mit Johnny), Kampagne 12 von 12 (C3M4 1 von 1, die übrigen elf gefallen), ENDGAME 0 von 12 (Wegnetz ohne Regionen, 13.21 b). Schaden und Tote aus den Ereignissen: C1M2 27 Schaden, 3 Tote; C3M1 5 und 1; C3M4 27 und 12 (elf Soldaten des Strike-Teams fallen in 10 s, Debug `sweep` bei Tick 211: Schadenssumme 733,2 aus 26 Ereignissen); C3M5 4 und 0. Damit ist der Angriff der Bugs im Lauf belegt. Vor der Integration lief derselbe Durchlauf ebenfalls durch, aber mit "im Wegnetz ?" (Abfrage nicht verbunden), dem Strike-Team bei (0, 0) in allen Einsätzen ohne Landung im Skript und C1M1C nach 1 Tick verloren (Pflichtausrüstung).
+- Trainingsweg (`tools/restta-scripts/training-weg.txt`, `nomovies --seed 1`): Exit 0. Hauptmenü, Training, TR_1, Besprechung C1M1A, Sieg nach der Klickfolge von Welle 6 ("C1M1A: Mission completed" bei 189,7 s), "Ergebnis des Einsatzes: C1M1A gewonnen, 1 Soldaten (0 tot), 1 Feinde tot", zurück in die Trainingsauswahl, TR_3 ("Weapons Proficiency"), Besprechung C1M1B mit 12/12, "Einsatz C1M1B: Zug NoName aus platoons/training.plt (12 Soldaten)", "Strike-Team abgesetzt: 12 Einheiten bei (103.9, 288.3, 7.7)" über `launch_v` des Skripts im ersten Tick (Debug `start`: "abgesetzt: skript launch_v").
+- Meilenstein 6 (Kopie von `c1m1a-sieg.txt` mit Bildnamen `welle7-m6-*`, `--mission C1M1A --seed 1`): Exit 0, "C1M1A: Mission completed" bei 185,9 s, SUCCESS. Neu im Ablauf: zwei Kamerafahrten des Skripts (10 s und 4 s, "Camera Control End (2)" und "(3)"), Eingabe gesperrt bis zum Ende von SS1 ("Kamerafahrt des Skripts beendet, Eingabe frei" bei 19,1 s); die Klickfolge brauchte keine Änderung.
+- Spielstände (`tools/restta-scripts/kampagne.txt`, `nomovies --seed 1`): Exit 0. Weiterspielen mit `inplay.plt` der Installation (C1M2, 19 Soldaten), Besprechung C1M2, Speichern auf Platz 1 unter "welle 7" ("Spielstand platoons/sg1.plt geschrieben ... 4728 Byte" neben `--settings`), Hauptmenü, Laden von Platz 1 (`LS_LOAD_OK` schreibt `inplay.plt`, 4728 Byte), C1M2 startet mit "Zug welle 7 aus platoons/inplay.plt" und 12 von 12 im Wegnetz. `sg1.plt` und das daraus geladene und neu geschriebene `inplay.plt` sind bis auf die Zeile "Auto-Generated on <Zeit>" (Zeitpunkt des Schreibens) und die Prüfsumme am Ende gleich (`cmp`: 2 Bytes verschieden, beide in diesen Feldern). Byte-gleiches Lesen und Schreiben aller `platoons/*.plt` der Installation belegt der Datentest von `w7-kampagne`.
+- Filme (`tools/restta-scripts/filme.txt`, ohne `nomovies`): Exit 0. "Film gestartet: FMV/Hasbro Logo.avi (640x480, 223 Bilder, 30.00 B/s, Ton 22050 Hz)", "Film zu Ende ... 223 Bilder, 7.43 s"; Bluetongue 379 Bilder, 12,67 s; "Starship Troopers.avi (640x256, 1973 Bilder, 25.00 B/s, Ton 44100 Hz)", per Escape "Film abgebrochen ... bei Bild 703"; danach das Hauptmenü. Debug `movie` je Film mit `fehler: 0` und laufenden Tonframes.
+- Meilenstein 5 (Kopie von `c1m1a.txt`, Bilder `welle7-m5-*`, `nomovies`): Exit 0. Das Skript wartet seit dieser Welle auf das Ende der Kamerafahrt; danach Gieren 3,142 auf 1,942 per `drag` und Abstand 32,5 auf 15,0 per `key KpPlus`, 24576 bzw. 10240 Dreiecke.
+- Meilenstein 4 (`nomovies --frames 400 --click 389,445,150`): "Tonsystem: 44100 Hz, 2 Kanäle, gestartet", "Musik 6 gestartet", "Effekt 55 abgespielt", "Musik 6: 223451 Frames geliefert", Exit 0. Im Einsatz: "Ton des Einsatzes: Ladegruppe 0x04000000, 14 Effekte geladen". Angehört hat niemand.
+- Spielordner `D:/Games/stta/restta` nach allen Läufen ohne neue Dateien (Liste vorher und nachher gleich; `restta.exe` ersetzt, `restta.log` je Lauf neu), `platoons/inplay.plt` und `training.plt` unverändert (sha256). Nicht gelaufen: usagi, Linux, macOS (ausgesetzt).
+
+### Screenshots und Logs
+
+Unter `~/.claude/screenshots/re-stta/3251/` (nicht im Repo), alle aus `shot` (Rückpuffer, 640x480):
+
+| Datei | zu sehen | fehlt oder falsch |
+|---|---|---|
+| `welle7-film-hasbro.png` | Hasbro-Film bei Bild 91: dunkle, golden und violett beleuchtete Metallformen, Vollbild 640x480 | |
+| `welle7-film-bluetongue.png` | Bluetongue bei Bild 168: Schriftzug "bluetongue" mit fliegendem Bug vor hellem Himmel, 640x344 mittig mit schwarzen Rändern oben und unten | |
+| `welle7-film-intro-a.png` | Vorspann bei Bild 234: Landekapsel an Seilen über einer roten Wüste, 640x256 mittig | |
+| `welle7-film-intro-b.png` | Vorspann bei Bild 703: grünes Streifenrauschen über die ganze Bildfläche | ist Inhalt des Films: libavcodec zeigt bei 28,12 s dasselbe Bild (Abgleich mit ffmpeg 7.1.1, nur als Vergleich gelesen) |
+| `welle7-film-hauptmenue.png` | Hauptmenü nach dem Abbruch des Vorspanns | |
+| `welle7-weg-*.png` | Menüweg, C1M1A mit Kamerafahrt (Kinobalken), Sprechkopf mit Gesicht von Major Reid und Beschriftung, Sieg, Trainingsauswahl, Übersicht und Besprechung C1M1B (Text "Weapons Proficiency", Karte der Halle, Strike Team 12/12 mit Gesichtern), C1M1B nach der Landung: zwölf Soldaten in Launch_V auf dem Hallenboden, Leiste mit zwölf Gesichtern und Rangsymbolen, Sprechkopf | Klappziele in C1M1B sind im Startbild nicht im Ausschnitt |
+| `welle7-m6-*.png` | Meilenstein 6 wie in Welle 6; Klappziele jetzt als Pfosten auf dem Boden sichtbar, Einheiten mit dem Licht der Karte (flacher als vorher) | |
+| `welle7-m5-*.png` | Karte C1M1A nach dem Menüweg: Start während der Kamerafahrt (Halle von oben, Kinobalken), nach der Fahrt (Soldat auf dem Gras), gedreht, 15 m | |
+| `welle7-kampagne-uebersicht.png`, `-c1m2-besprechung.png` | Übersicht mit dem Text des Lagebilds und Besprechung C1M2: Text links, Karte "Mission Sector" mit sechs Symbolen rechts oben, Strike Team 12/12 mit Gesichtern | |
+| `welle7-kampagne-speichern.png`, `-laden.png` | 0x25 mit dem Eintrag "welle 7" auf Platz 1 | |
+| `welle7-kampagne-c1m2-start.png` | C1M2 bei Dämmerung: zwölf Soldaten auf dunklem Boden vor einem Hang, Leiste mit zwölf Gesichtern | keine Zielzeile im Bild |
+| `welle7-durchlauf-c1m1c.png`, `-c1m3.png`, `-c2m1.png`, `-c3m4.png`, `-endgame.png` | Bilder während des Durchlaufs; C1M1C: Johnny vor der Hallenwand (Waffen laut Log Fanggewehr und Rakete), Zielzeile, Kinobalken der Kamerafahrt; C3M4: elf gefallene Soldaten in der Formation, einer steht | Ursache der Toten in C3M4 nicht untersucht (kein Bug im Ausschnitt) |
+
+Logs im Scratchpad der Integration, Kopien unter `~/.claude/screenshots/re-stta/3251/welle7-*-restta.log` (Durchlauf, Trainingsweg, Meilenstein 6, Spielstände, Filme, Meilenstein 5 und 4).
+
+### Behobene Brüche
+
+- Kein Paket hat die Systeme der Welle 7 im Einsatz verbunden (Absicht, 14 Verbindungen 1 bis 3). In `MissionSystems` neu: Abfrage "im Wegnetz" für den Durchlauf (`set_nav_query`), Absetzen nach der Tabelle nach Create bzw. nach dem ersten Tick, wenn ein landendes Skript (C1M1B, C1M7) kein `launch_v` geschickt hat, Debug `start`, Landung des Skripts mit Kürzen auf das Wegnetz und Blick aus der Tabelle, Marke der Landung an die Skripte (`dropship_landed`, `c1m4_`/`c1m5_dropship_landed`, `c1m6_msg` 0x915), Bug-Daten der Platzierung an die Bug-KI, Zustand der Wanzenlöcher und Licht der Karte an den Zeichner, Sprechkopf und Leiste an das HUD, Zufall und Gesichter an `MissionAudio`, Ladegruppen C1M1B, C1M1C, C1M2 bis C1M5.
+- Blick der Landung: Das float-Feld von `launch_v` taugt nicht (C1M1A schickt 0 ohne Richtung, C1M1B atan2 von (1, 0, 0), ebenfalls 0). Die Brücke nimmt den Blick aus der Startplatz-Tabelle (C1M1A (0, 1, 0), C1M1B (1, 0, 0)).
+- Zugplätze: `mission/units.cpp` setzt `Unit::platoon_slot` auf 36 bis 56 (Platz in der `.plt`), `game/units/unit.h` und die Skripte C1M1C, C1M1D, C1M6, C1M7 zählen 0 bis 20. C1M1C fand darum nie ein Fanggewehr, C1M1D nie seine Trupps. Neu `mission::strike_team_place` in `mission/script.h`, die vier Skripte rechnen damit.
+- C1M1C endete im ersten Tick (Pflichtausrüstung fehlt, Bericht `w7-skripte-training`): Pflichtausrüstung aus `interface.txt` beim Einsatzstart (Entscheidung 13.23). Danach läuft C1M1C im Durchlauf 300 Ticks.
+- Kamerafahrten: Die Szene ruft während einer Fahrt `GameCamera::step_script` statt `follow` und meldet das Ende als `ScriptSignal "camera"`; `CameraControl::set_pose` (additiv) setzt die Pose ohne Sprung, damit die Fahrt Zwischenbilder hat.
+- Kinobalken: Die Box `White32` aus `hud.b2d` deckt nicht, im Lauf blieben von den Balken nur die Ränder (in `restta_hudshot` auf schwarzem Grund unsichtbar). Jetzt volle Farbflächen; Test nachgeführt.
+- Test der Steuerung erwartete C1M1D ohne Skript; jetzt ENDGAME.
+
+### Ergänzungen der Integration (additiv)
+
+- `mission/script.h`: `strike_team_place`. `input/camera_control.h`: `set_pose`. `app/mission_scene.h`: Merker der Skriptfahrt.
+- Abnahmeskripte `tools/restta-scripts/durchlauf.txt`, `training-weg.txt`, `kampagne.txt`, `filme.txt`; `c1m1a.txt` wartet auf das Ende der Kamerafahrt.
+
+### Offen nach Welle 7
+
+- Kampagne im Lauf nicht gewinnbar: C1M2 bis C1M7 brauchen einen Abspieler der Skriptsequenzen (`.sse`, Ende als `sequence_end`/`sse_end`/`c1m6_msg` 0xc13), die Rückholzone von MISSCONT (Zone, Boot, Zurückholen), den HUD-Spezialbefehl "call retrieval" (0x928) und den Truck-Knopf, das Fanggerät (0x91f) und die Sonderbefehle an Einheiten (`*_unit_msg`). Die Marken der Skripte stehen in den Berichten (`work/welle7.json` und unten im Vorschlag); die Brücke kennt sie noch nicht und schreibt sie nur ins Debug-Log.
+- Kein Missionsfilm (13.17, Frage an Michael). Ohne Bestätigung ist das Kriterium "ein Missionsfilm als `--shot`" nicht erfüllbar.
+- Besprechungen der Kapitel 2 und 3 nur im Datentest (`w7-kampagne`, 24 Karten und 24 Texte), im Lauf nur Training und C1M2, weil kein Spielstand der Installation dort steht und kein Sieg dorthin führt.
+- Nachbesprechung, Beförderung und Fortschreiben des Zugs nur im Test (kein Kampagnensieg im Lauf); Zählanimation, Medaillen, Aufrüstungsseite, Xenograph fehlen.
+- HUD-Marke `c1m1d_hud` (Formation, gespeicherte Gruppe) sendet niemand: C1M1D ist ab Übung 3 nicht zu gewinnen. C1M1B: falsche Waffe vergleicht Waffentyp statt Geschosstyp (`w6-waffen`), Schaden gilt auch bei falscher Waffe.
+- Eingabesperre: Ein Skript mit `camera_move` ohne `camera_release` sperrt die Eingabe bis zum Ende des Einsatzes (C1M7 hält die Kamera bis zur Freigabe; geprüft nur C1M1A im Lauf).
+- Tote in C3M4 (elf Soldaten in 10 s ab der Landung, 26 Schadensereignisse mit zusammen 733,2): Ursache nicht untersucht; im Bild steht kein Bug neben dem Team, sechs Plasma-Bugs (300 Gesundheit) liegen auf der Karte verteilt. Zu prüfen: Reichweite und Schaden der Plasma-Geschosse oder ein Fehler der Schadensrechnung.
+- `app/engine.h`: `debug_` steht nach `movies_` (Wunsch `w7-film`), nicht umgestellt, weil die Reihenfolge den Abbau der Logsenke trägt; die Abmeldung von `movie` ist abgesichert.
+- Wünsche der Pakete an gemeinsame Header (nicht umgesetzt): Mischer ohne Master auf `Bus::Video`, Name einer Streaming-Textur bei `unload` frei, `ScriptHost` mit Kameralage, Effekt stoppen, Zieltext mit Zahl und Ergebnistext, `SpawnRequest` mit Gesicht, Rang und Waffe, eigene `EventKind` für Rückholung und Sequenzende, `LevelEntry` mit Lichtversatz, Unit-Zustand "verwundet", Blick der Merkmal-Einheiten aus der Kartenmatrix, `FrontEndHost::recruit_name`, `SoldierResult` mit Wanzenlöchern, Gefangenen und Erfahrung.
+- Befunde der Pakete für architektur.md 16 (u. a. 0x473b10 ist das Klappziel, Blick C1M1A (0, 1, 0), 0x5bb1a4 ist der Trainingszug, Nachschub widerspricht K 3.6, Absender von 0x917, 0x918, 0x919, 0x91f, 0x928) stehen in den Berichten und sind noch nicht eingetragen.
+- Fragen an Michael: Entscheidungen 13.17 bis 13.25 (13.22 bis 13.25 neu aus dieser Welle).
+
+## Vorschlag Welle 8: Meilenstein 7 "Kampagne spielbar" schließen
+
+Ziel: ein Kampagneneinsatz im echten Lauf gewonnen (zuerst C1M2), danach Nachbesprechung, Fortschreiben des Zugs in `inplay.plt` und Besprechung C1M3 im Lauf; C1M3 bis C1M7 gewinnbar; Besprechungen der Kapitel 2 und 3 im Lauf erreichbar; dazu die Entscheidung zu 13.17 (Missionsfilm).
+
+Architektur-Schritt vor Welle 8 (kein Paket):
+
+- Eine gemeinsame Marken-Schnittstelle für Sequenzen und Rückholung statt Präfixen je Level: `EventKind` `SequenceStarted`/`SequenceEnded`, `RetrievalCalled`, `UnitRetrieved`, `DropshipLanded`, `Captured` in `game/events.h`; die Skripte von Welle 7 auf diese Arten umstellen (eine Brücke in `app/mission_systems.cpp` bis dahin).
+- Header einfrieren: `world/sse_file.h` (Leser der `export/sse/*.SSE`: Schlüssel, Befehle `N<i>C0`, Länge, Einträge TrooperNN, Kamera), `mission/sequence_player.h` (Abspielen je Tick, Befehle als Ereignisse, gebundene Einheiten), `mission/retrieval.h` (Zonentabelle 0x5b8620, Zustandsmaschine `table_entries_update_4f2ea0`, Boot), HUD-Spezialbefehle in `ui/ingame/hud.h`.
+- `Unit::platoon_slot` auf eine Regel festlegen (0 bis 20 wie `unit.h` oder 36 bis 56) und alle Nutzer nachziehen; `ScriptHost` um Kameralage und Ergebnistext ergänzen; Befunde der Welle 7 in architektur.md 16; Entscheidungen 13.17 bis 13.25 mit Michael klären.
+
+| Paket | Inhalt | Dateien (unter `engine/`, Vorschlag) | Abnahme |
+|---|---|---|---|
+| `w8-sequenzen` | Leser und Abspieler der Skriptsequenzen (Takt vermutet 4800 je s, am Original prüfen), Befehle und Ende als Ereignisse, Kamera der Sequenz über `GameCamera::begin_script` | `world/sse_file.*`, `mission/sequence_player.*`, Tests | alle `.sse` der 25 Einsätze gelesen; C1M2 "DropShip" endet nach seiner Länge |
+| `w8-rueckholung` | Rückholzone und Boot (MISSCONT 0x4f2ea0, 0x4f2b10, 0x4f3470), Zurückholen des Strike-Teams, Zähler je Zone | `mission/retrieval.*`, Tests | C1M2 im Test mit echter Zone bis Won |
+| `w8-hud-spezial` | Spezialbefehle des HUD (call retrieval 0x928, Truck-Knopf C1M4, Ext COM3 0x92b), Formations- und Gruppenmarke für C1M1D | `ui/ingame/*`, Tests | Knopf "call retrieval" per `click` im Lauf |
+| `w8-fang` | Fanggerät (Klasse 0xba, `entry_ba_message_50de30`), Bergen des Bugs, Treffer nur mit passendem Geschosstyp (C1M1B) | `game/weapons*`, Tests | C1M1C und C1M6 Fang im Test |
+| `w8-skripte-c2` | Missionsskripte C2M1 bis C2M7 (Klassen 15 bis 21) | `mission/scripts/c2m*`, Tests | jedes Skript bis Sieg im Test |
+| `w8-skripte-c3` | Missionsskripte C3M1 bis C3M7 und ENDGAME (Klassen 22 bis 29) | `mission/scripts/c3m*`, `endgame*`, Tests | wie oben |
+| `w8-nachbesprechung` | Zählanimation, Medaillen, Aufrüstungsseite 0x51fdd0, Xenograph, Ausrüstungsbildschirm mit Pflichtausrüstung (ersetzt 13.23) | `ui/frontend/*`, Tests | Bild der Nachbesprechung nach dem Sieg in C1M2 |
+
+Unabhängig baubar: jedes Paket hängt nur an den neuen Headern und an Welle 2 bis 7. Die Integration von Welle 8 spielt C1M2 per Skript bis zum Sieg, zeigt Nachbesprechung, `inplay.plt` mit C1M3 und die Besprechung C1M3, wiederholt den Durchlauf und die Läufe für Meilenstein 4 bis 6 und prüft auf usagi, sobald es wieder läuft.
+
+## Stand
+
+- 30.11.: Branch und Plan angelegt.
+- 30.11.: Meilenstein 0 fertig: `restta.exe` (Fenster 640x480, WGL-Kontext, 30-Hz-Schleife, `restta.log`, Spielordner erkannt, `--frames N` beendet ohne Eingabe). Beast: OpenGL 4.6, 60 Bilder, Exit 0. usagi: GeForce 7800 GTX, OpenGL 2.1.2, 90 Bilder. `check_xp.py`: XP ok.
+- 30.11.: Grundlage (Abschnitt oben): Kern, Plattformschicht mit Eingabe, Ton und Vollbild, SDL2-Backend, Testrahmen `restta_tests`, Linux-Build von Kern und Tests in WSL.
+- 30.11.: Spezifikationen der zehn Subsysteme (`docs/engine/*.md`), Architektur und Wellenplan (`docs/engine/architektur.md`), gemeinsame Schnittstellen-Header, CMake je Modulordner. Geprüft: Build ohne Warnung, `restta_tests` 31 ok mit `RESTTA_DATA` (26 ok, 5 übersprungen ohne), `check_xp.py` XP ok für `restta.exe` und `restta_tests.exe`, `restta.exe --frames 20 --background` Exit 0. Nächster Schritt: Welle 2. Offen: Methodik-Dokument `docs/methodik.md` (Wunsch Michael, Meilenstein 9, Paket `w4-methodik`).
+- 30.11.: Welle 2 integriert: alle 16 Pakete fertig (Abschnitt Welle 2). Voller Build ohne Warnung, `restta_tests` 336 ok mit `RESTTA_DATA` (312 ok, 24 übersprungen ohne), Linux 327 ok, `check_xp.py` XP ok, `restta.exe --frames 60 --background` Exit 0. Nächster Schritt: Architektur-Schritt für Welle 3 (Befunde eintragen, Nahtstellen festlegen).
+- 30.11.: Vorbereitung Welle 3 (Abschnitt oben): Nahtstellen geschlossen, Entscheidungen eingearbeitet, Aufträge `work/welle3.json`. Nächster Schritt: Welle 3.
+- 30.11.: Welle 3 integriert: alle 14 Pakete fertig (Abschnitt Welle 3). Voller Build ohne Warnung, `restta_tests` 655 ok mit `RESTTA_DATA` (595 ok, 60 übersprungen ohne), Linux 642 ok, `check_xp.py` XP ok für sieben Exes, `restta.exe --frames 120 --background` Exit 0 mit Startmarken (Fenster noch schwarz). Ein Bruch behoben (`kDefaultFogColour`). Nächster Schritt: Architektur-Schritt und Welle 4 (Vorschlag oben).
+- 2.12.: Vorbereitung Welle 4 (Abschnitt oben): acht Header eingefroren (dazu Videotabelle und `display_mode.h` fertig), Nahtstellen aus Welle 3 geschlossen, Entscheidungen 13.6 bis 13.8 vom Orchestrator gesetzt, Aufträge `work/welle4.json` (zehn Pakete). Nächster Schritt: Welle 4.
+- 2.12.: Welle 4 integriert: alle zehn Pakete fertig und zusammengebaut (Abschnitt Welle 4). Meilenstein 3 erreicht: Hauptmenü mit Schrift, Mauszeiger, Blenden und Menümusik, Training und Kampagne per `--click` bis zur Einsatzbesprechung, LaunchTeam wählt C1M1A. Vier Brüche behoben (Front End nicht eingesteckt, Ton ohne Tonsystem, keine Zeiger-Ebene, Schrift der Überschriften). Voller Build ohne Warnung, `restta_tests` 814 ok mit `RESTTA_DATA` (726 ok, 88 übersprungen ohne), `check_xp.py` XP ok für neun Exes. Nächster Schritt: Architektur-Schritt und Welle 5 (Vorschlag oben).
+- 2.12.: Vorbereitung Welle 5 (Abschnitt oben): sieben Header für Einsatz, Welt, Kamera, Terrain und Zeichenschnittstelle eingefroren, Terrain über einen eigenen GL-Teil, Bildschirmfoto am Stück, Ziffernblock für `--key`, Entscheidung 13.9 vom Orchestrator gesetzt, Befunde aus Welle 4 in architektur.md 16, Aufträge `work/welle5.json` (elf Pakete, Ziel Meilenstein 5). Nächster Schritt: Welle 5.
+- 2.12.: Welle 5 integriert: alle elf Pakete fertig (Abschnitt Welle 5). Meilenstein 5 erreicht: Training per `--click` bis C1M1A, Ladebildschirm mit Fortschritt, Karte mit Terrain und Kartenobjekt (Zielsockel) im Bild, Kamera zoomt per `--key`. Vier Brüche behoben (Klassen 4 und 2 nicht eingesteckt, Szene fehlte, `TerrainRenderer` fehlte, Startpose 13.9 ohne Kartenobjekte im Bild; 13.9 geändert, Bestätigung Michael offen). Voller Build ohne Warnung, `restta_tests` 973 ok mit `RESTTA_DATA` (865 ok, 108 übersprungen ohne), `check_xp.py` XP ok für zwölf Exes. Nächster Schritt: Architektur-Schritt und Welle 6 (Vorschlag oben, Meilenstein 6).
+- 3.12.: Debug-Schnittstelle (Abschnitt oben, Wunsch Michael): `--script DATEI` und `--debug-dir ORDNER` mit einem Parser, Befehle `ui`, `texts`, `click`, `drag`, `key`, `shot`, `state`, `stats`, `wait`, `waitfor`, `echo`, `quit`, `help`, erweiterbar über `core/debug_commands.h`; Client `tools/restta_dbg.py`, Beispielskript `tools/restta-scripts/c1m1a.txt` bis zur Karte C1M1A ohne Koordinaten. `restta_tests` 990 ok mit `RESTTA_DATA` (882 ok, 108 übersprungen ohne), XP ok.
+- 3.12.: Vorbereitung Welle 6 (Abschnitt oben): Zielkette von C1M1A gelesen, vier Header eingefroren (`game/units/unit.h`, `game/events.h`, `mission/commands.h`, `mission/script.h`), Ergänzungen an Einsatz, Leveltabelle (Sichtweite und Levelfarbe aus der Exe), Kamera, Debug-Schnittstelle (Klickziele) und Front End, Modulkarte erweitert, Entscheidungen 13.11 bis 13.14 vom Orchestrator gesetzt, Befunde aus Welle 5 in architektur.md 16, Aufträge `work/welle6.json` (elf Pakete, Ziel Meilenstein 6). Nächster Schritt: Welle 6.
+- 3.12.: Welle 6 integriert: alle elf Pakete fertig, zehn davon in `app/mission_systems` zusammengesteckt (Abschnitt Welle 6). Meilenstein 6 erreicht: `tools/restta-scripts/c1m1a-sieg.txt` spielt C1M1A mit `--mission C1M1A --seed 1` nur über `click`, `drag` und `key` bis "C1M1A: Mission completed" und SUCCESS, Endbildschirm Nachbesprechung; Bewegung über das Wegnetz, Smart Rifle auf Klappziele und Arbeiter-Bug, Bug-KI wandert in C1M3 (Angriff der Bugs nur in Tests belegt). Meilenstein 4 und 5 im selben Stand erneut belegt. Neun Brüche behoben (Systeme nicht zusammengesteckt, Belegung ohne Empfänger, Skriptmarken ohne Empfänger, Marken aus Create verworfen, Stand der Steuerung nicht in der Szene, Ladegruppe 8 doppelt, Tooltip im Einsatz, zwei Logzeilen). Voller Build ohne Warnung, `restta_tests` 1214 ok mit `RESTTA_DATA` (1079 ok, 135 übersprungen ohne), `check_xp.py` XP ok für 15 Exes. Entscheidung 13.16 vom Orchestrator gesetzt. Nächster Schritt: Architektur-Schritt und Welle 7 (Vorschlag oben, Meilenstein 7).
+- 3.12.: Vorbereitung Welle 7 (Abschnitt oben): Header für Filmspieler, Filmbildschirm, Ergebnis des Einsatzes, Startplätze und Skriptfabriken eingefroren, Streaming-Texturen im Texturregister, Ereignisse der Ladeschritte bleiben erhalten, Filme laufen über das Front End (Platzhalter überspringt), Skriptklassen 6 bis 14 eingetragen, Entscheidungen 13.17 bis 13.20 vom Orchestrator gesetzt, Befunde aus Welle 6 in architektur.md 16, Aufträge `work/welle7.json` (zehn Pakete, Ziel Meilenstein 7; Skripte der Kapitel 2 und 3 und ENDGAME kommen später, einen Missionsfilm gibt es nicht). Nächster Schritt: Welle 7.
+- 3.12.: Welle 7 integriert: alle zehn Pakete fertig und in `app/mission_systems` verbunden (Abschnitt Welle 7). Im Lauf belegt: `--sweep` über alle 25 Einsätze je 300 Ticks (Exit 0, Strike-Team im Wegnetz, Angriff der Bugs mit Schaden und Toten), Sieg in C1M1A führt über die Trainingsauswahl nach C1M1B, Speichern und Laden über 0x25 (`sg1.plt` und das geladene `inplay.plt` bis auf Zeitstempel und Prüfsumme gleich), Besprechungen von Training und C1M2 mit Karte, Text und Zugplätzen, alle drei Filme über den eigenen Indeo-5-Dekoder; Meilenstein 4, 5 und 6 erneut. Nicht erreicht: ein Missionsfilm (gibt es nicht, 13.17) und ein Kampagnensieg im Lauf; Meilenstein 7 darum nicht erreicht, bestätigt bleibt 6. Sieben Brüche behoben (Systeme nicht verbunden, Blick der Landung, Zugplätze 36 bis 56 gegen 0 bis 20, Pflichtausrüstung C1M1C, Skriptfahrt der Kamera, Kinobalken, Test der Steuerung). Voller Build ohne Warnung, `restta_tests` 1384 ok mit `RESTTA_DATA` (1208 ok, 176 übersprungen ohne), `check_xp.py` XP ok für 15 Exes. Entscheidungen 13.22 bis 13.25 vom Orchestrator gesetzt. Nächster Schritt: Architektur-Schritt und Welle 8 (Vorschlag oben).
+- 4.12.: HUD nach Michaels Sichtung: Blende der Wurzel in der Tiefe der Wurzelansicht (Schlüssel 1000), deckt jetzt das HUD ab; Sprechkopf ohne Kinobalken oben bündig (0x52ca80); im Feld der gewählten Einheit Lebensring (0x4ac960) und Waffensymbol aus `UnitTypeIcons` (0x4ab3c0). Offen: Munitionsbalken, Markierung der aktiven Waffe, Leer-Symbol (0x4ac7a0).
+- 4.12.: Indeo-5-Dekoder entfernt (Entscheidung 13.26, Tabellen aus libavcodec unter LGPL), die Intro-Filme fallen vorerst weg. Danach `engine` auf master gemergt. Voller Build ohne Warnung, `restta_tests` 1375 ok mit `RESTTA_DATA`, `re_tests` ok, `check_xp.py` ok, Start ohne Filme direkt ins Hauptmenü.

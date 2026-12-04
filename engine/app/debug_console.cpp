@@ -1,0 +1,415 @@
+// Debug-Schnittstelle der Engine (app/debug_console.h).
+#include "app/debug_console.h"
+
+#include "app/screenshot.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "render/projection.h"
+#include "render/scene_state.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <span>
+#include <thread>
+
+namespace restta::app {
+
+// ---------------------------------------------------------------- Klickziele
+
+TargetPoint resolve_target_point(const debug::Registry& registry, std::string_view word, int width, int height) {
+    TargetPoint r;
+    bool known = false;
+    const std::optional<debug::Point> p = registry.resolve_target(word, r.error, known);
+    r.target = known;
+    if (!known) {
+        r.error.clear();
+        return r;
+    }
+    if (!p) {
+        if (r.error.empty()) r.error = "Ziel nicht gefunden";
+        return r;
+    }
+    if (p->x < 0 || p->y < 0 || p->x >= width || p->y >= height) {
+        r.error = "Punkt " + std::to_string(p->x) + "," + std::to_string(p->y) + " außerhalb der Fläche " +
+                  std::to_string(width) + "x" + std::to_string(height);
+        return r;
+    }
+    r.ok = true;
+    r.x = p->x;
+    r.y = p->y;
+    r.error.clear();
+    return r;
+}
+
+std::optional<debug::Point> world_to_screen(const world::CameraView& cv, vec3 p, std::string& error) {
+    // Sichtraum mit Blick entlang -z (world/camera.h); die nahe Ebene liegt bei z = -near.
+    const vec3 v = transform_point(cv.world_to_view, p);
+    if (!(v.z < -cv.view.near_z)) {
+        error = "Punkt liegt nicht vor der Kamera";
+        return std::nullopt;
+    }
+    const render::ScreenVertex s = render::project(render::derive_terms(cv.view), v);
+    if (!std::isfinite(s.x) || !std::isfinite(s.y)) {
+        error = "Punkt nicht abbildbar";
+        return std::nullopt;
+    }
+    // Pixelmitten liegen auf ganzen Zahlen (render/projection.h): Runden ergibt den Pixel.
+    const long x = std::lround(s.x), y = std::lround(s.y);
+    if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) {
+        error = "Punkt außerhalb des Bildes (" + std::to_string(x) + "," + std::to_string(y) + ")";
+        return std::nullopt;
+    }
+    return debug::Point{static_cast<int>(x), static_cast<int>(y)};
+}
+
+std::optional<vec3> parse_world_point(std::string_view spec, const GroundQuery& ground, std::string& error) {
+    const std::vector<std::string_view> f = text::split(spec, ',');
+    float c[3] = {0.0f, 0.0f, 0.0f};
+    if (f.size() < 2 || f.size() > 3) {
+        error = "world:X,Y[,Z] erwartet (Meter)";
+        return std::nullopt;
+    }
+    for (size_t i = 0; i < f.size(); ++i) {
+        if (!text::parse_float(text::trim(f[i]), c[i]) || !std::isfinite(c[i])) {
+            error = "world: keine Zahl: " + std::string(f[i]);
+            return std::nullopt;
+        }
+    }
+    if (f.size() == 2) {
+        const std::optional<float> z = ground ? ground(c[0], c[1]) : std::nullopt;
+        if (!z) {
+            error = "world: keine Bodenhöhe bei " + std::string(spec);
+            return std::nullopt;
+        }
+        c[2] = *z;
+    }
+    return vec3{c[0], c[1], c[2]};
+}
+
+namespace {
+
+constexpr const char* kLogPrefix = "dbg| ";
+constexpr size_t kLogLinesMax = 50000;
+
+bool read_native(const std::string& path, std::string& out) {
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    out.clear();
+    char buf[4096];
+    size_t n = 0;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    std::fclose(f);
+    return true;
+}
+
+bool is_sep(char c) { return c == '/' || c == '\\'; }
+
+std::string dir_of(const std::string& path) {
+    for (size_t i = path.size(); i-- > 0;)
+        if (is_sep(path[i])) return path.substr(0, i + 1);
+    return {};
+}
+
+std::string with_sep(std::string dir) {
+    if (!dir.empty() && !is_sep(dir.back())) dir += '/';
+    return dir;
+}
+
+bool is_absolute(std::string_view p) {
+    if (p.empty()) return false;
+    if (is_sep(p[0])) return true;
+    return p.size() >= 2 && p[1] == ':';
+}
+
+// Spinsperre um die Logzeilen (Senke aus jedem Thread).
+struct SpinGuard {
+    std::atomic_flag& f;
+    explicit SpinGuard(std::atomic_flag& flag) : f(flag) {
+        while (f.test_and_set(std::memory_order_acquire)) std::this_thread::yield();
+    }
+    ~SpinGuard() { f.clear(std::memory_order_release); }
+    SpinGuard(const SpinGuard&) = delete;
+    SpinGuard& operator=(const SpinGuard&) = delete;
+};
+
+}  // namespace
+
+const char* font_name(ui::FontId font) {
+    switch (font) {
+    case ui::FontId::FrontEnd: return "FrontEnd";
+    case ui::FontId::TextBlocks: return "TextBlocks";
+    case ui::FontId::BigItalic: return "BigItalic";
+    case ui::FontId::Verdana20: return "Verdana20";
+    }
+    return "?";
+}
+
+const char* align_name(ui::TextAlign align) {
+    switch (align) {
+    case ui::TextAlign::Left: return "links";
+    case ui::TextAlign::Center: return "mitte";
+    case ui::TextAlign::Right: return "rechts";
+    }
+    return "?";
+}
+
+DebugConsole::DebugConsole(Config config, Hooks hooks)
+    : config_(std::move(config)),
+      hooks_(std::move(hooks)),
+      script_(registry_, "Skript", true),
+      live_(registry_, "Live", false) {}
+
+DebugConsole::~DebugConsole() {
+    log::set_sink(nullptr, nullptr);
+    if (debug::active() == &registry_) debug::set_active(nullptr);
+    if (out_) std::fclose(out_);
+}
+
+bool DebugConsole::open() {
+    if (!config_.out_file.empty()) {
+        out_ = std::fopen(config_.out_file.c_str(), "wb");
+        if (!out_) log::warn("Debug: %s nicht beschreibbar, Ausgabe nur ins Log", config_.out_file.c_str());
+    }
+    log::set_sink(&DebugConsole::log_sink, this);
+    debug::set_active(&registry_);
+
+    if (!config_.debug_dir.empty()) {
+        live_dir_ = with_sep(config_.debug_dir);
+        if (platform::path_kind(config_.debug_dir) == platform::PathKind::None) platform::make_dir(config_.debug_dir);
+        // Reste eines früheren Laufs: eine alte Anfrage würde sonst sofort ausgeführt, eine alte Antwort gelesen.
+        for (const char* name : {"cmd.txt", "cmd.tmp", "out.txt", "out.txt.tmp"}) platform::remove_file(live_dir_ + name);
+        log::info("Debug: Live-Kanal %scmd.txt -> out.txt", live_dir_.c_str());
+    }
+    if (!config_.script_path.empty()) {
+        std::string text;
+        if (!read_native(config_.script_path, text)) {
+            log::error("Debug: Skript %s nicht lesbar", config_.script_path.c_str());
+            return false;
+        }
+        script_dir_ = dir_of(config_.script_path);
+        script_.add_text(text);
+        log::info("Debug: Skript %s", config_.script_path.c_str());
+    }
+    if (out_) log::info("Debug: Ausgabe auch nach %s", config_.out_file.c_str());
+    return true;
+}
+
+// ---------------------------------------------------------------- Zeichenschicht
+
+void DebugConsole::record_text(const ui::DrawnText& t) {
+    RecordedText r;
+    r.text = std::string(t.text);
+    r.x = t.x;
+    r.y = t.y;
+    r.width = t.width;
+    r.height = t.height;
+    r.font = t.font;
+    r.align = t.align;
+    r.colour = t.colour;
+    r.scale = t.scale;
+    r.block = t.block;
+    current_texts_.push_back(std::move(r));
+}
+
+bool DebugConsole::text_visible(std::string_view needle) const {
+    for (const RecordedText& t : last_texts_)
+        if (debug::contains_nocase(debug::utf8_from_cp1252(t.text), needle)) return true;
+    return false;
+}
+
+// ---------------------------------------------------------------- Log
+
+void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
+    auto* self = static_cast<DebugConsole*>(user);
+    if (!self || !text || std::strncmp(text, kLogPrefix, std::strlen(kLogPrefix)) == 0) return;
+    // Seit Welle 7 (w7-ablauf): Fehlerzeilen der Engine zählen (--sweep, Spalte "Fehler"); die eigenen Zeilen "dbg| "
+    // zählen nicht.
+    if (level == log::Level::Error) self->log_errors_.fetch_add(1, std::memory_order_relaxed);
+    SpinGuard g(self->log_lock_);
+    if (self->log_lines_.size() >= kLogLinesMax) self->log_lines_.erase(self->log_lines_.begin());
+    self->log_lines_.emplace_back(text);
+}
+
+bool DebugConsole::log_contains(std::string_view needle) const {
+    SpinGuard g(log_lock_);
+    for (const std::string& l : log_lines_)
+        if (debug::contains_nocase(l, needle)) return true;
+    return false;
+}
+
+// ---------------------------------------------------------------- Eingaben
+
+void DebugConsole::inject(const platform::Event& e) {
+    if (hooks_.inject) hooks_.inject(e);
+}
+
+void DebugConsole::schedule(const platform::Event& e, uint64_t after_tick) {
+    scheduled_.push_back({after_tick, e});
+}
+
+std::vector<ui::DebugLayer> DebugConsole::layers() const {
+    std::vector<ui::DebugLayer> out;
+    for (const LayerSource& s : layer_sources_)
+        if (s) s(out);
+    return out;
+}
+
+// ---------------------------------------------------------------- Ausgabe
+
+void DebugConsole::write_line(std::string_view line, bool error, std::string* response) {
+    if (error) log::warn("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
+    else log::info("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
+    if (out_) {
+        std::fwrite(line.data(), 1, line.size(), out_);
+        std::fputc('\n', out_);
+        std::fflush(out_);
+    }
+    if (response) {
+        response->append(line);
+        response->push_back('\n');
+    }
+}
+
+std::string DebugConsole::resolve_path(std::string_view path) const {
+    // "~/" am Anfang: Benutzerordner (USERPROFILE unter Windows, sonst HOME), damit Skripte im Repo keinen
+    // Benutzernamen enthalten.
+    if (path.size() >= 2 && path[0] == '~' && is_sep(path[1])) {
+        const char* home = std::getenv("USERPROFILE");
+        if (!home || !*home) home = std::getenv("HOME");
+        if (home && *home) {
+            std::string h = with_sep(home);
+            for (char& c : h)
+                if (c == '\\') c = '/';
+            return h + std::string(path.substr(2));
+        }
+    }
+    if (path.empty() || is_absolute(path) || base_dir_.empty()) return std::string(path);
+    return base_dir_ + std::string(path);
+}
+
+void DebugConsole::quit_with(int code) {
+    if (!exit_code_) exit_code_ = code;
+    if (hooks_.request_quit) hooks_.request_quit();
+}
+
+// ---------------------------------------------------------------- Ablauf
+
+void DebugConsole::after_frame(uint64_t frame) {
+    frame_ = frame;
+    last_texts_.swap(current_texts_);
+    current_texts_.clear();
+
+    // Fällige Eingaben in der Reihenfolge des Anmeldens.
+    if (!scheduled_.empty()) {
+        const uint64_t now = ticks();
+        std::vector<Scheduled> keep;
+        std::vector<platform::Event> due;
+        for (const Scheduled& s : scheduled_) {
+            if (now >= s.after_tick) due.push_back(s.event);
+            else keep.push_back(s);
+        }
+        scheduled_.swap(keep);
+        for (const platform::Event& e : due) inject(e);
+    }
+
+    if (!live_dir_.empty()) poll_live();
+    step_script();
+    if (!live_dir_.empty()) step_live();
+}
+
+void DebugConsole::step_script() {
+    if (config_.script_path.empty()) return;
+    const debug::Runner::State before = script_.state();
+    if (before == debug::Runner::State::Failed || before == debug::Runner::State::Quit) return;
+    if (!script_.busy()) {
+        if (!script_done_logged_ && before == debug::Runner::State::Idle) {
+            script_done_logged_ = true;
+            write_line("Skript zu Ende (ohne quit läuft die Engine weiter)", false, nullptr);
+        }
+        return;
+    }
+    base_dir_ = script_dir_;
+    debug::Output out([this](std::string_view line, bool error) { write_line(line, error, nullptr); });
+    const debug::Runner::State st = script_.step(out);
+    base_dir_.clear();
+    if (st == debug::Runner::State::Failed) {
+        write_line("Skript abgebrochen, Exit-Code " + std::to_string(kExitScriptFailed), true, nullptr);
+        quit_with(kExitScriptFailed);
+    } else if (st == debug::Runner::State::Quit) {
+        quit_with(script_.quit_code());
+    }
+}
+
+void DebugConsole::poll_live() {
+    // Erst eine fertige Antwort loswerden (Umbenennen kann scheitern, solange der Client out.txt offen hat).
+    if (response_ready_) publish_response();
+    if (live_open_ || response_ready_) return;
+    const std::string cmd = live_dir_ + "cmd.txt";
+    if (platform::path_kind(cmd) != platform::PathKind::File) return;
+    std::string text;
+    if (!read_native(cmd, text)) return;  // gerade gesperrt: nächstes Bild
+    platform::remove_file(cmd);
+
+    request_token_ = "-";
+    // Erste Zeile "@req KENNUNG" (vom Client), sonst ohne Kennung.
+    if (text.rfind("@req ", 0) == 0) {
+        const size_t nl = text.find('\n');
+        std::string tok = text.substr(5, nl == std::string::npos ? std::string::npos : nl - 5);
+        while (!tok.empty() && (tok.back() == '\r' || tok.back() == ' ')) tok.pop_back();
+        if (!tok.empty()) request_token_ = tok;
+        text = nl == std::string::npos ? std::string() : text.substr(nl + 1);
+    }
+    live_.clear();
+    live_.add_text(text);
+    live_open_ = true;
+    live_failed_ = false;
+    response_.clear();
+    ++sequence_;
+    response_ = "@antwort " + std::to_string(sequence_) + " " + request_token_ + "\n";
+}
+
+void DebugConsole::step_live() {
+    if (!live_open_) return;
+    base_dir_ = live_dir_;
+    debug::Output out([this](std::string_view line, bool error) { write_line(line, error, &response_); });
+    const debug::Runner::State st = live_.step(out);
+    base_dir_.clear();
+    if (st == debug::Runner::State::Waiting) return;
+    if (st == debug::Runner::State::Idle && live_.busy()) return;
+    live_failed_ = st == debug::Runner::State::Failed;
+    response_ += live_failed_ ? "@ende fehler\n" : "@ende ok\n";
+    live_open_ = false;
+    response_ready_ = true;
+    publish_response();
+    if (st == debug::Runner::State::Quit) quit_with(live_.quit_code());
+}
+
+void DebugConsole::publish_response() {
+    if (!response_ready_) return;
+    const std::string target = live_dir_ + "out.txt";
+    const std::span<const uint8_t> bytes(reinterpret_cast<const uint8_t*>(response_.data()), response_.size());
+    if (!write_native_file(target, bytes)) return;  // nächstes Bild noch einmal
+    response_ready_ = false;
+    response_.clear();
+}
+
+int DebugConsole::finish(int loop_code) {
+    if (!config_.script_path.empty() && script_.busy() && script_.state() != debug::Runner::State::Failed &&
+        script_.state() != debug::Runner::State::Quit) {
+        debug::Output out([this](std::string_view line, bool error) { write_line(line, error, nullptr); });
+        script_.abandon("Engine beendet, Skript nicht fertig", out);
+        if (!exit_code_) exit_code_ = kExitScriptUnfinished;
+    }
+    if (live_open_) {
+        debug::Output out([this](std::string_view line, bool error) { write_line(line, error, &response_); });
+        live_.abandon("Engine beendet", out);
+        response_ += "@ende fehler\n";
+        live_open_ = false;
+        response_ready_ = true;
+    }
+    if (response_ready_) publish_response();
+    return exit_code_.value_or(loop_code);
+}
+
+}  // namespace restta::app

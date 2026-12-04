@@ -1,0 +1,231 @@
+#include "game/units/soldier.h"
+
+#include "core/files.h"
+#include "game/units/loadout.h"
+#include "game/units/rank_table.h"
+
+#include <string>
+#include <tuple>
+#include <utility>
+
+namespace restta::game::units {
+
+namespace {
+
+constexpr float kScaleBase = 105.0f;            // 0x55c840
+constexpr float kScaleStep = 0.01f;             // 0x55c370
+
+// Indizes in SavedUnit::ints_a und type_names (Feldfolge der Unit-Zeile, soldier.h).
+enum IntA : size_t { kRank, kKills, kExperience, kMissions, kFace };
+enum TypeField : size_t { kBase, kSuit, kSpecialist, kEquipment0 };
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::ints_a)> == 5);
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::type_names)> == 3 + kEquipmentSlots);
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::ints_b)> == kAwardCount);
+static_assert(std::tuple_size_v<decltype(game_data::SavedUnit::values)> == kSoldierStatCount);
+
+void note(Diagnostics* diag, std::string_view code, std::string text) {
+    if (diag) diag->push_back(Diagnostic{0, std::string(code), std::move(text)});
+}
+
+std::string slot_prefix(int slot) { return "Unit" + std::to_string(slot) + ": "; }
+
+std::string cap_name(std::string_view name, Diagnostics* diag, const std::string& prefix = {}) {
+    if (name.size() <= static_cast<size_t>(kSoldierNameMax)) return std::string(name);
+    note(diag, kSoldierDiagNameCut, prefix + "Name länger als 63 Zeichen, gekürzt");
+    return std::string(name.substr(0, static_cast<size_t>(kSoldierNameMax)));
+}
+
+TypeId type_from_name(const std::string& name, const game_data::UnitTypeLookup& types, Diagnostics* diag,
+                      const std::string& prefix) {
+    // "NULL" ist kein Typname, unit_type_index_by_name_49b890 liefert dafür -1 wie für jeden unbekannten Namen.
+    if (files::iequals(name, game_data::kNoTypeName)) return kNoType;
+    const auto idx = types.index_of(name);
+    if (idx && valid_type(*idx)) return static_cast<TypeId>(*idx);
+    note(diag, kSoldierDiagTypeName, prefix + "unbekannter Typname " + name);
+    return kNoType;
+}
+
+std::string type_name(TypeId t, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+    if (t == kNoType) return std::string(game_data::kNoTypeName);
+    const std::string_view n = valid_type(t) ? types.name_of(t) : std::string_view();
+    if (!n.empty()) return std::string(n);
+    // ABWEICHUNG siehe soldier.h (to_saved).
+    note(diag, kSoldierDiagBadType, "Typ " + std::to_string(t) + " ohne Namen, geschrieben als NULL");
+    return std::string(game_data::kNoTypeName);
+}
+
+}  // namespace
+
+TypeId Soldier::effective_type() const {
+    if (specialist != kNoType) return specialist;
+    if (suit != kNoType) return suit;
+    return base;
+}
+
+SoldierStats attr_block(const AttrRecord& r) {
+    const AttrStats& a = r.stats;
+    return {a.str, a.acc, a.range, a.hp, a.spd, a.psi, a.arm};
+}
+
+SoldierStats effective_stats(const Soldier& s, const AttrTable& attr) {
+    SoldierStats out = s.stats;
+    if (s.suit == kNoType && s.specialist == kNoType) return out;
+    const TypeId extra = s.specialist == kNoType ? s.suit : s.specialist;
+    const SoldierStats add = attr_block(attr[extra]);
+    for (int i = 0; i < kSoldierStatCount; ++i)
+        out[static_cast<size_t>(i)] = out[static_cast<size_t>(i)] + add[static_cast<size_t>(i)];  // floats7_add_4b13e0
+    return out;
+}
+
+float stat_scale(MsvcRand& rng) {
+    const int r = rng.next() % 10;
+    return (kScaleBase - static_cast<float>(r)) * kScaleStep;
+}
+
+void copy_scaled_stats(Soldier& s, const AttrTable& attr, float scale) {
+    const SoldierStats block = attr_block(attr[s.base]);
+    for (int i = 0; i < kSoldierStatCount; ++i) s.stats[static_cast<size_t>(i)] = scale * block[static_cast<size_t>(i)];
+}
+
+void apply_ranks(Soldier& s, int target_rank, const PromoteTable& promote) {
+    while (s.rank < target_rank) {
+        ++s.rank;
+        const auto& gain = promote.gain(s.rank);
+        for (int k = 0; k < kSoldierStatCount; ++k)
+            s.stats[static_cast<size_t>(k)] = gain[static_cast<size_t>(k)] + s.stats[static_cast<size_t>(k)];
+    }
+    s.level = level_for_experience(s.experience).level;
+}
+
+void reset_level(Soldier& s, const PromoteTable& promote) {
+    s.experience = first_level_of_rank(s.rank).xp_threshold;
+    s.level = level_for_experience(s.experience).level;
+    s.rank = 0;
+    apply_ranks(s, level_for_experience(s.experience).rank, promote);  // promote_to_table_level_4ae680
+}
+
+Soldier new_soldier(const SoldierTables& t, MsvcRand& rng) {
+    Soldier s;  // Name "Name", +0x40 = 0, Grundtyp 122, Anzug und Spezialist -1, Gesicht 22, Rang 0
+    copy_scaled_stats(s, t.attr, stat_scale(rng));
+    reset_level(s, t.promote);
+    const LoadoutContext ctx{t.attr, t.catalog, {}};
+    assign_type(s, kDefaultSoldierType, false, ctx, nullptr);  // Grundtyp ist gesetzt, female ohne Wirkung
+    return s;
+}
+
+Soldier make_soldier(TypeId type, int rank, int face, std::string_view name, const SoldierTables& t, MsvcRand& rng) {
+    Soldier s = new_soldier(t, rng);
+    if (!name.empty()) s.name = cap_name(name, nullptr);
+    s.face = face;
+    s.rank = rank;
+    const LoadoutContext ctx{t.attr, t.catalog, {}};
+    assign_type(s, type, false, ctx, nullptr);  // Grundtyp ist gesetzt (122 aus new_soldier), female ohne Wirkung
+    copy_scaled_stats(s, t.attr, stat_scale(rng));
+    reset_level(s, t.promote);
+    apply_defaults(s, ctx);
+    return s;
+}
+
+RecruitRoll roll_recruit(MsvcRand& rng) {
+    RecruitRoll r;
+    r.female = (rng.next() & 1) != 0;  // rand() % 2, rand() ist nie negativ
+    r.face = r.female ? rng.next() % 22 + 84 : rng.next() % 60 + 22;
+    r.type = static_cast<TypeId>(kDefaultSoldierType + (r.female ? 1 : 0));
+    return r;
+}
+
+Soldier soldier_from_saved(const game_data::SavedUnit& u, int slot, const game_data::UnitTypeLookup& types,
+                           Diagnostics* diag) {
+    const std::string prefix = slot_prefix(slot);
+    Soldier s;
+    s.name = cap_name(u.name, diag, prefix);
+    s.slot = slot;
+    s.flags = u.flags;
+    s.stats = u.values;
+    s.rank = u.ints_a[kRank];
+    s.kills = u.ints_a[kKills];
+    s.experience = u.ints_a[kExperience];
+    s.missions = u.ints_a[kMissions];
+    s.face = u.ints_a[kFace];
+    s.base = type_from_name(u.type_names[kBase], types, diag, prefix);
+    s.suit = type_from_name(u.type_names[kSuit], types, diag, prefix);
+    s.specialist = type_from_name(u.type_names[kSpecialist], types, diag, prefix);
+    for (size_t i = 0; i < static_cast<size_t>(kEquipmentSlots); ++i)
+        s.equipment[i] = type_from_name(u.type_names[kEquipment0 + i], types, diag, prefix);
+    s.awards = u.ints_b;
+    // Meldungen wie fn_4af440: erst 0x56d644 (alle drei -1), dann unabhängig davon 0x56d5e0 (Grundtyp -1).
+    if (s.base == kNoType && s.suit == kNoType && s.specialist == kNoType)
+        note(diag, game_data::kPltDiagNoTypes, prefix + "kein gültiger Typ für den Soldaten (0x56d644)");
+    if (s.base == kNoType) note(diag, game_data::kPltDiagNoBase, prefix + "kein gültiger Grundtyp (0x56d5e0)");
+    s.level = level_for_experience(s.experience).level;
+    return s;
+}
+
+game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+    game_data::SavedUnit u;
+    u.name = s.name;
+    u.flags = s.flags;
+    u.values = s.stats;
+    u.ints_a[kRank] = s.rank;
+    u.ints_a[kKills] = s.kills;
+    u.ints_a[kExperience] = s.experience;
+    u.ints_a[kMissions] = s.missions;
+    u.ints_a[kFace] = s.face;
+    u.type_names[kBase] = type_name(s.base, types, diag);
+    u.type_names[kSuit] = type_name(s.suit, types, diag);
+    u.type_names[kSpecialist] = type_name(s.specialist, types, diag);
+    for (size_t i = 0; i < static_cast<size_t>(kEquipmentSlots); ++i)
+        u.type_names[kEquipment0 + i] = type_name(s.equipment[i], types, diag);
+    u.ints_b = s.awards;
+    // fn_4afa00 vergleicht die Namen mit "NULL" (ohne Groß-/Kleinschreibung) und meldet nur, geschrieben wird trotzdem.
+    auto is_null = [&](size_t k) { return files::iequals(u.type_names[k], game_data::kNoTypeName); };
+    if (is_null(kBase) && is_null(kSuit) && is_null(kSpecialist))
+        note(diag, kSoldierDiagSaveNoTypes, "Typname zur Kennung fehlt (0x56d9f4)");
+    if (is_null(kBase)) note(diag, kSoldierDiagSaveNoBase, "kein Grundtyp (0x56d9d8)");
+    return u;
+}
+
+std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female,
+                                              const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+    // fn_4afa00: Platz leer, wenn kein Satz, Bit 2 in +0x44 oder Name leer; dann "Unit%d=" (0x56d968).
+    if ((s.flags & kSoldierNotSaved) != 0 || s.name.empty()) return std::nullopt;
+    s.flags &= game_data::kSavedFlagsMask;  // u+0x44 &= 0x21a, bleibt am Soldaten
+    if (slot >= kReserveFirstSlot && slot <= kReserveLastSlot && s.base == kNoType)
+        s.base = static_cast<TypeId>(kReserveBaseType + (female ? 1 : 0));  // 0x4aeab0(u) + 0x74
+    Diagnostics own;
+    game_data::SavedUnit u = to_saved(s, types, diag ? &own : nullptr);
+    if (diag) {
+        const std::string prefix = slot_prefix(slot);
+        for (Diagnostic& d : own) {
+            d.text = prefix + d.text;
+            diag->push_back(std::move(d));
+        }
+    }
+    return u;
+}
+
+PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
+                                      Diagnostics* diag) {
+    PlatoonSoldiers out;
+    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+        const auto& u = p.units[static_cast<size_t>(i)];
+        if (u) out[static_cast<size_t>(i)] = soldier_from_saved(*u, i, types, diag);
+    }
+    return out;
+}
+
+void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out,
+                         const game_data::UnitTypeLookup& types, const FaceIsFemale& face_female, Diagnostics* diag) {
+    for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
+        auto& s = soldiers[static_cast<size_t>(i)];
+        auto& slot = out.units[static_cast<size_t>(i)];
+        slot.reset();
+        if (!s) continue;
+        // Gesicht nur fragen, wenn save_slot es braucht (Plätze 54..56 ohne Grundtyp).
+        const bool needs_female = i >= kReserveFirstSlot && i <= kReserveLastSlot && s->base == kNoType;
+        const bool female = needs_female && face_female && face_female(s->face);
+        slot = save_slot(*s, i, female, types, diag);
+    }
+}
+
+}  // namespace restta::game::units

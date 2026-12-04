@@ -1,0 +1,618 @@
+// Win32-Backend (ab Windows XP): Fenster, WGL-Kontext, Eingabe-Ereignisse, Rohbewegung (Raw Input), Cursormodus,
+// Vollbild, Bildschirmmodi, Einstieg WinMain.
+// Nur Funktionen, die es unter XP SP3 gibt (tools/check_xp.py prüft die Importe gegen die DLLs von usagi).
+#include "platform/platform.h"
+
+#include "core/log.h"
+#include "platform/gl.h"
+
+#include <mmsystem.h>
+#include <windowsx.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <deque>
+#include <tuple>
+
+#pragma comment(lib, "opengl32.lib")
+#pragma comment(lib, "winmm.lib")
+
+namespace restta::platform {
+
+struct Window::Impl {
+    HWND hwnd = nullptr;
+    HDC hdc = nullptr;
+    HGLRC hglrc = nullptr;
+    bool quit = false;
+    bool timer_period = false;
+    std::deque<Event> events;
+    InputState input;
+    WindowConfig config;
+    int width = 0, height = 0;
+    int wheel_rest = 0;
+    wchar_t high_surrogate = 0;
+    // Vollbild
+    bool fullscreen = false;
+    bool mode_changed = false;
+    DWORD windowed_style = 0;
+    RECT windowed_rect = {};
+    // Rohbewegung und Cursormodus
+    bool raw_input = false;    // Maus für WM_INPUT registriert
+    bool has_focus = false;    // Tastaturfokus (WM_SETFOCUS/WM_KILLFOCUS)
+    bool clipped = false;      // ClipCursor von uns gesetzt
+    bool abs_valid = false;    // abs_x/abs_y gültig (Geräte mit absoluten Koordinaten)
+    int abs_x = 0, abs_y = 0;  // letzte absolute Position in Bildschirmpixeln
+    CursorMode cursor_mode = CursorMode::Normal;
+
+    void push(const Event& e) {
+        apply_event(input, e);
+        events.push_back(e);
+    }
+
+    // Rohbewegung als MouseDelta. Folgen direkt hintereinander werden zusammengefasst (Mäuse mit 1000 Hz schicken
+    // sonst bis zu 33 Ereignisse je Takt); die Summe bleibt gleich.
+    void push_delta(int dx, int dy) {
+        if (!dx && !dy) return;
+        if (!events.empty() && events.back().type == EventType::MouseDelta) {
+            events.back().dx += dx;
+            events.back().dy += dy;
+            return;
+        }
+        Event e;
+        e.type = EventType::MouseDelta;
+        e.dx = dx;
+        e.dy = dy;
+        push(e);
+    }
+};
+
+namespace {
+
+constexpr DWORD kWindowedStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+const wchar_t kClassName[] = L"restta";
+
+// Scancode aus lParam von WM_KEYDOWN/UP (Bits 16..23, Bit 24 = erweiterte Taste) wie DirectInput DIK_*.
+Key key_from_lparam(WPARAM wparam, LPARAM lparam) {
+    unsigned scan = (static_cast<unsigned>(lparam) >> 16) & 0xFF;
+    const bool extended = (lparam >> 24) & 1;
+    // Num und Pause sind bei Windows vertauscht: Num kommt als 0x45 mit Erweiterungsbit, Pause als 0x45 ohne.
+    if (wparam == VK_NUMLOCK) return Key::NumLock;
+    if (wparam == VK_PAUSE) return Key::Pause;
+    if (scan == 0) {
+        // Ohne Scancode (z.B. von Programmen erzeugt): aus dem virtuellen Code nachschlagen.
+        scan = MapVirtualKeyA(static_cast<UINT>(wparam), 0 /* MAPVK_VK_TO_VSC */);
+    }
+    return static_cast<Key>(scan | (extended ? 0x80 : 0));
+}
+
+Event mouse_event(EventType type, LPARAM lparam, uint8_t button) {
+    Event e;
+    e.type = type;
+    e.x = GET_X_LPARAM(lparam);
+    e.y = GET_Y_LPARAM(lparam);
+    e.button = button;
+    return e;
+}
+
+bool apply_display_mode(int width, int height) {
+    DEVMODEA dm = {};
+    dm.dmSize = sizeof dm;
+    dm.dmPelsWidth = static_cast<DWORD>(width);
+    dm.dmPelsHeight = static_cast<DWORD>(height);
+    dm.dmBitsPerPel = 32;
+    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL;
+    if (ChangeDisplaySettingsA(&dm, CDS_FULLSCREEN) == DISP_CHANGE_SUCCESSFUL) return true;
+    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+    return ChangeDisplaySettingsA(&dm, CDS_FULLSCREEN) == DISP_CHANGE_SUCCESSFUL;
+}
+
+// Raw Input der Maus (HID-Seite 1 "Generic Desktop", Gebrauch 2 "Mouse"). Ohne RIDEV_INPUTSINK: WM_INPUT kommt nur,
+// solange das Fenster im Vordergrund ist, wie die Maus des Originals im Modus "Vordergrund" (docs/engine/eingabe.md
+// 3.1, SetCooperativeLevel 5). RIDEV_NOLEGACY bleibt aus, WM_MOUSEMOVE und die Tasten kommen weiter.
+bool register_raw_mouse(HWND hwnd) {
+    RAWINPUTDEVICE rid = {};
+    rid.usUsagePage = 0x01;
+    rid.usUsage = 0x02;
+    rid.dwFlags = 0;
+    rid.hwndTarget = hwnd;
+    if (!RegisterRawInputDevices(&rid, 1, sizeof rid)) {
+        log::warn("Rohbewegung: RegisterRawInputDevices Fehler %lu, kein MouseDelta", GetLastError());
+        return false;
+    }
+    log::info("Rohbewegung: bereit, Raw Input registriert (Maus, WM_INPUT)");
+    return true;
+}
+
+void unregister_raw_mouse() {
+    RAWINPUTDEVICE rid = {};
+    rid.usUsagePage = 0x01;
+    rid.usUsage = 0x02;
+    rid.dwFlags = RIDEV_REMOVE;
+    rid.hwndTarget = nullptr;  // bei RIDEV_REMOVE Pflicht
+    RegisterRawInputDevices(&rid, 1, sizeof rid);
+}
+
+// Ein WM_INPUT der Maus auswerten. Relativ (normale Maus): lLastX/lLastY sind Zählimpulse ohne Beschleunigung und
+// laufen auch am Bildrand und unter ClipCursor weiter. Absolut (Tablett, Fernwartung, manche VMs): 0..65535 über den
+// (virtuellen) Bildschirm; daraus wird eine Differenz in Bildschirmpixeln.
+void handle_raw_mouse(Window::Impl& w, const RAWMOUSE& m) {
+    if (m.usFlags & MOUSE_MOVE_ABSOLUTE) {
+        const bool virt = (m.usFlags & MOUSE_VIRTUAL_DESKTOP) != 0;
+        const int sw = GetSystemMetrics(virt ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
+        const int sh = GetSystemMetrics(virt ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
+        const int x = MulDiv(m.lLastX, sw, 65535);
+        const int y = MulDiv(m.lLastY, sh, 65535);
+        if (w.abs_valid) w.push_delta(x - w.abs_x, y - w.abs_y);
+        w.abs_valid = true;
+        w.abs_x = x;
+        w.abs_y = y;
+        return;
+    }
+    w.abs_valid = false;
+    w.push_delta(static_cast<int>(m.lLastX), static_cast<int>(m.lLastY));
+}
+
+// Inhalt des Fensters in Bildschirmkoordinaten.
+RECT client_rect_on_screen(HWND hwnd) {
+    RECT rc = {};
+    GetClientRect(hwnd, &rc);
+    MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&rc), 2);
+    return rc;
+}
+
+// ClipCursor passend zum Modus: im Modus Captured mit Fokus auf den Inhalt beschränken, sonst lösen (nur wenn wir
+// selbst beschränkt hatten, damit eine fremde Beschränkung nicht verloren geht).
+void update_clip(Window::Impl& w) {
+    const bool want = w.hwnd && w.cursor_mode == CursorMode::Captured && w.has_focus && !IsIconic(w.hwnd);
+    if (want) {
+        const RECT rc = client_rect_on_screen(w.hwnd);
+        RECT cur = {};
+        // Andere Programme und Windows selbst (z.B. Strg+Alt+Entf) setzen die Beschränkung zurück: dann neu setzen.
+        if (!w.clipped || !GetClipCursor(&cur) || !EqualRect(&cur, &rc)) {
+            ClipCursor(&rc);
+            w.clipped = true;
+        }
+    } else if (w.clipped) {
+        ClipCursor(nullptr);
+        w.clipped = false;
+    }
+}
+
+// Zeiger sofort anpassen, wenn er gerade über dem Inhalt steht (sonst erst bei der nächsten Mausbewegung über
+// WM_SETCURSOR).
+void update_cursor_now(const Window::Impl& w) {
+    if (!w.hwnd) return;
+    POINT p;
+    if (!GetCursorPos(&p) || WindowFromPoint(p) != w.hwnd) return;
+    ScreenToClient(w.hwnd, &p);
+    RECT rc = {};
+    GetClientRect(w.hwnd, &rc);
+    if (!PtInRect(&rc, p)) return;
+    SetCursor(w.cursor_mode == CursorMode::Normal ? LoadCursorW(nullptr, MAKEINTRESOURCEW(32512) /* IDC_ARROW */)
+                                                  : nullptr);
+}
+
+LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lparam);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+    }
+    auto* w = reinterpret_cast<Window::Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (!w) return DefWindowProcW(hwnd, msg, wparam, lparam);
+
+    switch (msg) {
+    case WM_CLOSE: {
+        Event e;
+        e.type = EventType::Quit;
+        w->push(e);
+        w->quit = true;
+        return 0;
+    }
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN: {
+        if (msg == WM_SYSKEYDOWN && wparam == VK_F4) break;  // Alt+F4: DefWindowProc schickt WM_CLOSE
+        Event e;
+        e.type = EventType::KeyDown;
+        e.key = key_from_lparam(wparam, lparam);
+        e.repeat = (lparam >> 30) & 1;
+        w->push(e);
+        return 0;
+    }
+    case WM_KEYUP:
+    case WM_SYSKEYUP: {
+        Event e;
+        e.type = EventType::KeyUp;
+        e.key = key_from_lparam(wparam, lparam);
+        w->push(e);
+        return 0;
+    }
+    case WM_CHAR: {
+        const auto unit = static_cast<wchar_t>(wparam);
+        uint32_t cp = unit;
+        if (unit >= 0xD800 && unit < 0xDC00) {
+            w->high_surrogate = unit;
+            return 0;
+        }
+        if (unit >= 0xDC00 && unit < 0xE000) {
+            if (!w->high_surrogate) return 0;
+            cp = 0x10000 + ((static_cast<uint32_t>(w->high_surrogate) - 0xD800) << 10) + (unit - 0xDC00);
+        }
+        w->high_surrogate = 0;
+        if (cp < 0x20 || cp == 0x7F) return 0;  // Steuerzeichen kommen als KeyDown
+        Event e;
+        e.type = EventType::Text;
+        e.codepoint = cp;
+        w->push(e);
+        return 0;
+    }
+    case WM_MOUSEMOVE: w->push(mouse_event(EventType::MouseMove, lparam, 0)); return 0;
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN: {
+        const uint8_t b = msg == WM_LBUTTONDOWN ? MouseLeft : msg == WM_RBUTTONDOWN ? MouseRight : MouseMiddle;
+        SetCapture(hwnd);
+        w->push(mouse_event(EventType::MouseDown, lparam, b));
+        return 0;
+    }
+    case WM_LBUTTONUP:
+    case WM_RBUTTONUP:
+    case WM_MBUTTONUP: {
+        const uint8_t b = msg == WM_LBUTTONUP ? MouseLeft : msg == WM_RBUTTONUP ? MouseRight : MouseMiddle;
+        w->push(mouse_event(EventType::MouseUp, lparam, b));
+        if (!w->input.buttons) ReleaseCapture();
+        return 0;
+    }
+    case WM_MOUSEWHEEL: {
+        w->wheel_rest += GET_WHEEL_DELTA_WPARAM(wparam);
+        const int steps = w->wheel_rest / WHEEL_DELTA;
+        if (steps) {
+            w->wheel_rest -= steps * WHEEL_DELTA;
+            Event e;
+            e.type = EventType::MouseWheel;
+            e.wheel = steps;
+            e.x = w->input.mouse_x;
+            e.y = w->input.mouse_y;
+            w->push(e);
+        }
+        return 0;
+    }
+    case WM_INPUT: {
+        RAWINPUT ri;
+        UINT size = sizeof ri;
+        if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam), RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) !=
+                static_cast<UINT>(-1) &&
+            ri.header.dwType == RIM_TYPEMOUSE) {
+            handle_raw_mouse(*w, ri.data.mouse);
+        }
+        break;  // DefWindowProc gibt die Rohdaten frei (Vorgabe der Win32-Doku zu WM_INPUT)
+    }
+    case WM_SETCURSOR:
+        // Original: main_wndproc 0x4021b0 versteckt den Systemzeiger mit SetCursor(nullptr) bei WM_ACTIVATE,
+        // create_main_window 0x401fe0 registriert die Klasse ohne Zeiger. Hier nur über dem Inhalt, damit Rahmen
+        // und Titelleiste im Fenster bedienbar bleiben.
+        if (w->cursor_mode != CursorMode::Normal && reinterpret_cast<HWND>(wparam) == hwnd &&
+            LOWORD(lparam) == HTCLIENT) {
+            SetCursor(nullptr);
+            return TRUE;
+        }
+        break;
+    case WM_SETFOCUS:
+    case WM_KILLFOCUS: {
+        w->has_focus = msg == WM_SETFOCUS;
+        w->abs_valid = false;
+        update_clip(*w);  // Captured: beim Fokusverlust lösen, beim Fokusgewinn wieder setzen
+        Event e;
+        e.type = msg == WM_SETFOCUS ? EventType::FocusGained : EventType::FocusLost;
+        w->push(e);
+        return 0;
+    }
+    case WM_MOVE:
+        update_clip(*w);
+        return 0;
+    case WM_ACTIVATEAPP:
+        // Im Vollbild mit Moduswechsel: beim Wegschalten Desktop-Modus zurück und minimieren, beim Zurückkommen wieder.
+        if (w->fullscreen && w->mode_changed) {
+            if (wparam) {
+                apply_display_mode(w->config.width, w->config.height);
+                ShowWindow(hwnd, SW_RESTORE);
+                SetWindowPos(hwnd, HWND_TOP, 0, 0, w->config.width, w->config.height, SWP_NOACTIVATE);
+            } else {
+                ChangeDisplaySettingsA(nullptr, 0);
+                ShowWindow(hwnd, SW_MINIMIZE);
+            }
+        }
+        break;
+    case WM_SIZE:
+        if (wparam != SIZE_MINIMIZED) {
+            w->width = LOWORD(lparam);
+            w->height = HIWORD(lparam);
+            Event e;
+            e.type = EventType::Resized;
+            e.x = w->width;
+            e.y = w->height;
+            w->push(e);
+        }
+        update_clip(*w);
+        return 0;
+    case WM_SYSCOMMAND:
+        if ((wparam & 0xFFF0) == SC_KEYMENU) return 0;  // Alt öffnet kein Menü (sonst hält das Spiel an)
+        if (w->fullscreen && ((wparam & 0xFFF0) == SC_SCREENSAVE || (wparam & 0xFFF0) == SC_MONITORPOWER)) return 0;
+        break;
+    case WM_ERASEBKGND: return 1;
+    default: break;
+    }
+    return DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+bool register_class() {
+    static bool done = false;
+    if (done) return true;
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof wc;
+    wc.style = CS_OWNDC;
+    wc.lpfnWndProc = window_proc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512) /* IDC_ARROW */);
+    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
+    wc.lpszClassName = kClassName;
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        log::error("RegisterClassExW: Fehler %lu", GetLastError());
+        return false;
+    }
+    done = true;
+    return true;
+}
+
+const char* gl_string(GLenum name) {
+    const auto* s = reinterpret_cast<const char*>(glGetString(name));
+    return s ? s : "";
+}
+
+}  // namespace
+
+Window::Window() : impl_(std::make_unique<Impl>()) {}
+Window::~Window() { close(); }
+
+bool Window::open(const WindowConfig& config) {
+    close();
+    Impl& w = *impl_;
+    const CursorMode mode = w.cursor_mode;  // ein vor open gesetzter Modus gilt weiter
+    w = Impl{};
+    w.config = config;
+    w.cursor_mode = mode;
+    if (!register_class()) return false;
+
+    wchar_t title[256] = {};
+    MultiByteToWideChar(CP_ACP, 0, config.title ? config.title : "", -1, title, 255);
+    RECT rc = {0, 0, config.width, config.height};
+    AdjustWindowRect(&rc, kWindowedStyle, FALSE);
+    HWND hwnd = CreateWindowExW(0, kClassName, title, kWindowedStyle, CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
+                                rc.bottom - rc.top, nullptr, nullptr, GetModuleHandleW(nullptr), &w);
+    if (!hwnd) {
+        log::error("CreateWindowExW: Fehler %lu", GetLastError());
+        return false;
+    }
+    w.hwnd = hwnd;
+    w.hdc = GetDC(hwnd);
+
+    PIXELFORMATDESCRIPTOR pfd = {};
+    pfd.nSize = sizeof pfd;
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.cAlphaBits = 8;
+    pfd.cDepthBits = 24;
+    pfd.cStencilBits = 8;
+    const int format = ChoosePixelFormat(w.hdc, &pfd);
+    if (!format || !SetPixelFormat(w.hdc, format, &pfd)) {
+        log::error("Pixelformat: Fehler %lu", GetLastError());
+        close();
+        return false;
+    }
+    w.hglrc = wglCreateContext(w.hdc);
+    if (!w.hglrc || !wglMakeCurrent(w.hdc, w.hglrc)) {
+        log::error("wglCreateContext: Fehler %lu", GetLastError());
+        close();
+        return false;
+    }
+    w.timer_period = timeBeginPeriod(1) == TIMERR_NOERROR;  // Sleep(1) wirklich etwa 1 ms
+
+    RECT client;
+    GetClientRect(hwnd, &client);
+    w.width = client.right;
+    w.height = client.bottom;
+    ShowWindow(hwnd, config.activate ? SW_SHOW : SW_SHOWNOACTIVATE);
+    w.has_focus = GetFocus() == hwnd;
+    w.raw_input = register_raw_mouse(hwnd);  // ohne Raw Input läuft alles andere weiter, nur MouseDelta fehlt
+    if (config.fullscreen) set_fullscreen(true);
+    update_clip(w);
+    update_cursor_now(w);
+    return true;
+}
+
+void Window::close() {
+    Impl& w = *impl_;
+    if (w.clipped) ClipCursor(nullptr);
+    w.clipped = false;
+    if (w.raw_input) unregister_raw_mouse();
+    w.raw_input = false;
+    if (w.fullscreen) set_fullscreen(false);
+    if (w.hglrc) {
+        wglMakeCurrent(nullptr, nullptr);
+        wglDeleteContext(w.hglrc);
+    }
+    if (w.hdc) ReleaseDC(w.hwnd, w.hdc);
+    if (w.hwnd) {
+        SetWindowLongPtrW(w.hwnd, GWLP_USERDATA, 0);
+        DestroyWindow(w.hwnd);
+    }
+    if (w.timer_period) timeEndPeriod(1);
+    w.hwnd = nullptr;
+    w.hdc = nullptr;
+    w.hglrc = nullptr;
+    w.timer_period = false;
+}
+
+bool Window::is_open() const { return impl_->hwnd != nullptr; }
+
+bool Window::pump() {
+    MSG msg;
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) {
+            Event e;
+            e.type = EventType::Quit;
+            impl_->push(e);
+            impl_->quit = true;
+            continue;
+        }
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if (impl_->clipped) update_clip(*impl_);  // fremd zurückgesetzte Beschränkung wiederherstellen
+    return !impl_->quit;
+}
+
+bool Window::poll_event(Event& out) {
+    if (impl_->events.empty()) return false;
+    out = impl_->events.front();
+    impl_->events.pop_front();
+    return true;
+}
+
+const InputState& Window::input() const { return impl_->input; }
+
+void Window::swap() { SwapBuffers(impl_->hdc); }
+
+void Window::set_vsync(bool on) {
+    using SwapInterval = BOOL(WINAPI*)(int);
+    if (auto fn = reinterpret_cast<SwapInterval>(gl_proc("wglSwapIntervalEXT"))) fn(on ? 1 : 0);
+}
+
+bool Window::set_fullscreen(bool on) {
+    Impl& w = *impl_;
+    if (!w.hwnd || on == w.fullscreen) return on == w.fullscreen;
+    if (on) {
+        w.windowed_style = static_cast<DWORD>(GetWindowLongW(w.hwnd, GWL_STYLE));
+        GetWindowRect(w.hwnd, &w.windowed_rect);
+        int x = 0, y = 0, cx = w.config.width, cy = w.config.height;
+        w.mode_changed = apply_display_mode(cx, cy);
+        if (!w.mode_changed) {
+            // Ersatz: randloses Fenster über den ganzen Bildschirm, ohne Moduswechsel.
+            MONITORINFO mi = {};
+            mi.cbSize = sizeof mi;
+            GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
+            x = mi.rcMonitor.left;
+            y = mi.rcMonitor.top;
+            cx = mi.rcMonitor.right - mi.rcMonitor.left;
+            cy = mi.rcMonitor.bottom - mi.rcMonitor.top;
+            log::warn("Vollbild: Modus %dx%d nicht verfügbar, randloses Fenster %dx%d", w.config.width,
+                      w.config.height, cx, cy);
+        }
+        SetWindowLongW(w.hwnd, GWL_STYLE, static_cast<LONG>(WS_POPUP | WS_VISIBLE));
+        SetWindowPos(w.hwnd, HWND_TOP, x, y, cx, cy, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        w.fullscreen = true;
+    } else {
+        if (w.mode_changed) ChangeDisplaySettingsA(nullptr, 0);
+        w.mode_changed = false;
+        SetWindowLongW(w.hwnd, GWL_STYLE, static_cast<LONG>(w.windowed_style));
+        const RECT& r = w.windowed_rect;
+        SetWindowPos(w.hwnd, HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        w.fullscreen = false;
+    }
+    return true;
+}
+
+bool Window::fullscreen() const { return impl_->fullscreen; }
+
+void Window::size(int& width, int& height) const {
+    width = impl_->width;
+    height = impl_->height;
+}
+
+// main_window_center 0x403a20: GetWindowRect(GetDesktopWindow()) und des Fensters, SetWindowPos(desk.right / 2 -
+// Breite / 2, desk.bottom / 2 - Höhe / 2) mit 0x305 (SWP_NOSIZE | SWP_NOZORDER | SWP_NOCOPYBITS |
+// SWP_NOOWNERZORDER).
+// ABWEICHUNG: Mitte des Arbeitsbereichs (rcWork, ohne Taskleiste) des Bildschirms, auf dem das Fenster liegt, statt
+// der Mitte des Hauptbildschirms; sonst ragt das Fenster bei kleinen Bildschirmen unter die Taskleiste und landet
+// bei mehreren Bildschirmen immer auf dem ersten. Dazu SWP_NOACTIVATE: Zentrieren holt nie den Fokus (Testläufe mit
+// --background). Nur XP-Funktionen (MonitorFromWindow, GetMonitorInfoA, SetWindowPos).
+bool Window::center() {
+    Impl& w = *impl_;
+    if (!w.hwnd || w.fullscreen) return false;
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
+        log::warn("Fenster zentrieren: GetMonitorInfoA Fehler %lu", GetLastError());
+        return false;
+    }
+    RECT win = {};
+    GetWindowRect(w.hwnd, &win);
+    const RECT& area = mi.rcWork;
+    const int x = area.left + ((area.right - area.left) - (win.right - win.left)) / 2;
+    const int y = area.top + ((area.bottom - area.top) - (win.bottom - win.top)) / 2;
+    if (!SetWindowPos(w.hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)) {
+        log::warn("Fenster zentrieren: SetWindowPos Fehler %lu", GetLastError());
+        return false;
+    }
+    log::info("Fenster zentriert: %d,%d (%ldx%ld) im Arbeitsbereich %ld,%ld bis %ld,%ld", x, y, win.right - win.left,
+              win.bottom - win.top, area.left, area.top, area.right, area.bottom);
+    return true;
+}
+
+GlInfo Window::gl_info() const { return {gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION)}; }
+
+// Hidden und Captured verstecken den Zeiger über WM_SETCURSOR, Captured beschränkt ihn zusätzlich per ClipCursor
+// auf den Inhalt, solange das Fenster den Fokus hat. Vorbild Captured: die Maus des Originals läuft exklusiv im
+// Vordergrund (SetCooperativeLevel 5 in input_create_mouse 0x533180, docs/engine/eingabe.md 3.1), DirectInput
+// versteckt und hält den Zeiger dann selbst.
+void Window::set_cursor_mode(CursorMode mode) {
+    Impl& w = *impl_;
+    if (mode == w.cursor_mode) return;
+    w.cursor_mode = mode;
+    update_clip(w);
+    update_cursor_now(w);
+}
+
+CursorMode Window::cursor_mode() const { return impl_->cursor_mode; }
+
+// Alle Modi des Hauptbildschirms über EnumDisplaySettingsA (gibt es seit Windows 95). Windows listet viele Modi
+// mehrfach (Ausrichtung, Skalierung, Ausgabeart); doppelte fallen weg. Sortiert nach Breite, Höhe, Farbtiefe, Hz wie
+// in platform.h festgelegt. Das Original sortiert seine Liste für den Auswahldialog anders: Tiefe, Breite, Höhe
+// (display_mode_compare_10006670 in der D3D.dll); wer diese Reihenfolge braucht, sortiert selbst um.
+std::vector<DisplayMode> display_modes() {
+    std::vector<DisplayMode> out;
+    for (DWORD i = 0;; ++i) {
+        DEVMODEA dm = {};
+        dm.dmSize = sizeof dm;
+        if (!EnumDisplaySettingsA(nullptr, i, &dm)) break;
+        DisplayMode m;
+        m.width = static_cast<int>(dm.dmPelsWidth);
+        m.height = static_cast<int>(dm.dmPelsHeight);
+        m.bits = static_cast<int>(dm.dmBitsPerPel);
+        m.hz = dm.dmDisplayFrequency > 1 ? static_cast<int>(dm.dmDisplayFrequency) : 0;  // 0 und 1: Vorgabe der Hardware
+        out.push_back(m);
+    }
+    auto key = [](const DisplayMode& m) { return std::make_tuple(m.width, m.height, m.bits, m.hz); };
+    std::sort(out.begin(), out.end(), [&](const DisplayMode& a, const DisplayMode& b) { return key(a) < key(b); });
+    out.erase(std::unique(out.begin(), out.end(),
+                          [&](const DisplayMode& a, const DisplayMode& b) { return key(a) == key(b); }),
+              out.end());
+    return out;
+}
+
+void* gl_proc(const char* name) {
+    PROC p = wglGetProcAddress(name);
+    const auto v = reinterpret_cast<intptr_t>(p);
+    if (v == 0 || v == 1 || v == 2 || v == 3 || v == -1) {
+        // Funktionen aus OpenGL 1.1 liefert nur opengl32.dll selbst.
+        p = GetProcAddress(GetModuleHandleA("opengl32.dll"), name);
+    }
+    return reinterpret_cast<void*>(p);
+}
+
+}  // namespace restta::platform
+
+// Einstieg: die CRT zerlegt die Kommandozeile auch für WinMain-Programme in __argc/__argv.
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) { return restta_main(__argc, __argv); }

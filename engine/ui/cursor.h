@@ -1,0 +1,66 @@
+// Spielcursor: Tabelle der 31 Zeigerbilder, Animation, Zeichnen und Tooltip (docs/engine/oberflaeche.md 2.5, 3.8,
+// Arbeitspaket U9; architektur.md 12: die Abbildung Fensterpunkt zu Spielpunkt und die Tooltip-Verzögerung stehen in
+// input/cursor.h, Bilder und Zeichnen hier).
+//
+// Eingefroren seit der Vorbereitung von Welle 4, Umsetzung Paket w4-cursor (ui/cursor.cpp, Exe-Tabelle
+// ui/cursor_table.h/.cpp nach architektur.md 15). Den Systemzeiger versteckt die Engine
+// (platform::Window::set_cursor_mode, Original main_wndproc 0x4021b0 mit SetCursor(nullptr)), nicht dieses Modul.
+//
+// Belege (Nvidia-Stand, Basis 0x400000): Tabelle 0x565e98, 31 Einträge zu 0x24 Byte, geladen von
+// load_cursor_sprites_47a190; gezeichnet in sorted_entry_draw_479b20 mit animierter Kachel (Zeit 0x5b1eb4); Tooltip-
+// Rahmen ToolTipBox aus common/common.b2d (tooltip_boxes_load_47a2a0), gezeichnet von text_box_draw_47a330 mit der
+// Deckkraft aus input::HoverTimer; Zeigerverwalter fn_479580 (Klasse 2), Nachrichten 0x14 bis 0x17 (Bedeutung offen).
+#pragma once
+
+#include "assets/b2d.h"
+#include "input/input_frame.h"
+#include "ui/canvas.h"
+#include "ui/text.h"
+
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace restta::ui {
+
+inline constexpr int kCursorCount = 31;  // Einträge der Tabelle 0x565e98
+// Index 0 ist der normale Zeiger (select2.ppm, oberflaeche.md 2.5).
+inline constexpr int kCursorDefault = 0;
+
+class MouseCursor {
+public:
+    MouseCursor();
+    ~MouseCursor();
+    MouseCursor(const MouseCursor&) = delete;
+    MouseCursor& operator=(const MouseCursor&) = delete;
+
+    // Texturen der 31 Zeigerbilder anmelden (load_cursor_sprites_47a190 über SPPD_TextureGetID).
+    void load(const TextureLookup& textures);
+    // Tooltip-Rahmen ToolTipBox aus common (tooltip_boxes_load_47a2a0). Ohne Aufruf: Tooltip ohne Rahmen.
+    void load_tooltip_frame(const assets::B2dDocument& common, const TextureLookup& textures);
+
+    // Zeigerbild 0..kCursorCount-1; andere Werte setzen kCursorDefault. Wechsel beginnt die Animation von vorn.
+    void set_shape(int shape);
+    int shape() const;
+    // Tooltip-Text (cp1252); leer: keiner. Sichtbar wird er nach der Verweilzeit von input::HoverTimer.
+    void set_tooltip(std::string_view text);
+
+    // Je Logiktakt: Lage aus in.mouse() (Spielcursor in logischen Pixeln), Animation um tick_seconds weiter, Tooltip-
+    // Verzögerung (input::HoverTimer::on_mouse, dann tick). Bewegt sich in ganzen Ticks (architektur.md 3).
+    void tick(const input::InputFrame& in, float tick_seconds);
+
+    float x() const;
+    float y() const;
+    int frame() const;  // laufendes Bild der Animation (0 bei Zeigern mit einem Bild)
+
+    // Zeiger an der Lage samt Versatz (Hotspot) der Tabelle; konstant, darf je Bild mehrmals laufen.
+    void draw(Canvas& canvas) const;
+    // Tooltip neben dem Zeiger mit Rahmen und Deckkraft; nichts, solange er nicht sichtbar ist.
+    void draw_tooltip(Canvas& canvas, const TextRenderer& text) const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace restta::ui

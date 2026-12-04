@@ -1,0 +1,106 @@
+// Befehle an Einheiten (Vorbereitung Welle 6, architektur.md 7; docs/engine/eingabe.md 3.8, oberflaeche.md 3.9,
+// ki-missionen.md 3.4 Formationen).
+//
+// Eingefroren seit der Vorbereitung von Welle 6. Nur Header. Das HUD (ui/ingame: Knöpfe, Gesten, Tasten über
+// input::Action) und Missionsskripte erzeugen einen Command und geben ihn an einen CommandSink. apply_command schreibt
+// ihn als units::UnitOrder in die Einheiten und meldet je Einheit ein GameEvent OrderIssued; was der Befehl bewirkt,
+// entscheiden die Systeme (Bewegung mission/move, Waffen game/weapons, KI ai/bug_ai), die die Aufträge lesen.
+//
+// Im Original laufen Befehle über das HUD (0x727 mit Befehlsbit, Objekt 0x5b7f08) und die Einheitenverwaltung
+// (UNIMAN, Nachricht 0x24b für Formationen, formation_apply_492390); die Nummern stehen nur als Kommentar.
+#pragma once
+
+#include "game/events.h"
+#include "game/units/unit.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace restta::mission {
+
+enum class CommandKind : uint8_t {
+    Move,       // Einheiten zum Punkt point (Formation formation), Blick facing
+    Attack,     // auf target; ohne target auf den Boden bei point
+    Stop,       // anhalten ("Stop pressed", C1M1A 0x57ad98)
+    Hold,       // Stellung halten
+    Follow,     // target folgen
+    Behaviour,  // Verhaltensmodus behaviour setzen (kein Auftrag)
+};
+
+struct Command {
+    CommandKind kind = CommandKind::Move;
+    std::vector<game::units::UnitId> units;  // leer: alle gewählten Einheiten (UnitList::selected)
+    vec3 point;
+    game::units::UnitId target = game::units::kNoUnit;
+    int formation = -1;   // 0..3, -1 = keine
+    vec3 facing;          // Nullvektor = keine
+    game::units::Behaviour behaviour = game::units::Behaviour::Normal;
+    bool from_player = true;  // false: Skript; Spielerbefehle übergehen Einheiten mit UnitScripted
+};
+
+class CommandSink {
+public:
+    virtual ~CommandSink() = default;
+    virtual void issue(const Command& cmd) = 0;
+};
+
+// Schreibt den Befehl in die Aufträge der Einheiten. Übergangen werden tote, fehlende und (bei from_player) fremde
+// oder vom Skript gelenkte Einheiten. serial zählt je Aufruf eins weiter (Wert im Auftrag). events: je Einheit
+// OrderIssued bzw. bei Behaviour ModeChanged (nullptr: keine). Rückgabe: Zahl der Einheiten, die den Befehl bekamen.
+inline int apply_command(game::units::UnitList& units, const Command& cmd, uint32_t& serial,
+                         game::EventQueue* events = nullptr) {
+    using namespace game::units;
+    const std::vector<UnitId> ids = cmd.units.empty() ? units.selected() : cmd.units;
+    ++serial;
+    int n = 0;
+    for (const UnitId id : ids) {
+        Unit* u = units.find(id);
+        if (!u || !u->alive()) continue;
+        if (cmd.from_player && (u->side != Side::Human || u->has(UnitScripted))) continue;
+        if (cmd.kind == CommandKind::Behaviour) {
+            u->behaviour = cmd.behaviour;
+            if (events) events->push(game::EventKind::ModeChanged, id, kNoUnit, static_cast<int32_t>(cmd.behaviour));
+            ++n;
+            continue;
+        }
+        UnitOrder o;
+        switch (cmd.kind) {
+            case CommandKind::Move: o.kind = OrderKind::Move; break;
+            case CommandKind::Attack: o.kind = OrderKind::Attack; break;
+            case CommandKind::Stop: o.kind = OrderKind::Stop; break;
+            case CommandKind::Hold: o.kind = OrderKind::Hold; break;
+            case CommandKind::Follow: o.kind = OrderKind::Follow; break;
+            case CommandKind::Behaviour: break;
+        }
+        o.point = cmd.point;
+        o.target = cmd.target;
+        o.formation = cmd.formation;
+        o.facing = cmd.facing;
+        o.serial = serial;
+        u->order = o;
+        if (events)
+            events->push(game::EventKind::OrderIssued, id, cmd.target, static_cast<int32_t>(o.kind),
+                         static_cast<int32_t>(serial));
+        ++n;
+    }
+    return n;
+}
+
+// CommandSink, der direkt in eine UnitList schreibt (Engine und Tests).
+class DirectCommandSink final : public CommandSink {
+public:
+    DirectCommandSink(game::units::UnitList& units, game::EventQueue* events) : units_(units), events_(events) {}
+    void issue(const Command& cmd) override {
+        last_count_ = apply_command(units_, cmd, serial_, events_);
+    }
+    uint32_t serial() const { return serial_; }
+    int last_count() const { return last_count_; }
+
+private:
+    game::units::UnitList& units_;
+    game::EventQueue* events_ = nullptr;
+    uint32_t serial_ = 0;
+    int last_count_ = 0;
+};
+
+}  // namespace restta::mission

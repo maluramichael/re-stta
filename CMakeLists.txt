@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
 project(re_stta LANGUAGES C CXX)
 
+# Außerhalb von Windows gibt es nur die eigene Engine (docs/engine.md, Abschnitt Grundlage); alles Weitere hier ist Win32.
+if(NOT WIN32)
+  add_subdirectory(engine)
+  return()
+endif()
+
 # Das Spiel ist 32 Bit und liegt fest bei 0x400000: alles hier muss Win32 sein.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "Nur Win32: cmake -A Win32 (siehe CLAUDE.md)")
@@ -46,6 +52,9 @@ add_executable(re_tests tests/tests.cpp)
 target_link_libraries(re_tests PRIVATE re_core)
 enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
+
+# Eigene Engine (Branch engine, #3251, docs/engine.md): restta.exe, restta_tests, Plattformcode nur in engine/platform.
+add_subdirectory(engine)
 
 # Probe für SPPD_Configure (ruft das Spiel nie): Aufruf mit dem Spielordner, siehe Kopf der Datei.
 add_executable(d3d_configure_probe tests/d3d_configure_probe.cpp)

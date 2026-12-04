@@ -1,0 +1,224 @@
+// Gesten der Maus im Einsatz (ui/ingame/gestures.h). Belege im Kopf des Headers.
+#include "ui/ingame/gestures.h"
+
+#include "core/log.h"
+#include "ui/ingame/hud.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+
+namespace restta::ui::ingame {
+
+namespace units = game::units;
+
+namespace {
+
+bool selectable(const units::Unit& u) {
+    return u.alive() && u.side == units::Side::Human && !u.has(units::UnitHidden | units::UnitNoSelect);
+}
+
+RectF normalized(int x0, int y0, int x1, int y1) {
+    return RectF{static_cast<float>(std::min(x0, x1)), static_cast<float>(std::min(y0, y1)),
+                 static_cast<float>(std::max(x0, x1)), static_cast<float>(std::max(y0, y1))};
+}
+
+float area(int x0, int y0, int x1, int y1) {
+    return static_cast<float>(std::abs(x1 - x0)) * static_cast<float>(std::abs(y1 - y0));
+}
+
+void selection_changed(units::UnitList& list, game::EventQueue& events) {
+    events.push(game::EventKind::SelectionChanged, units::kNoUnit, units::kNoUnit,
+                static_cast<int32_t>(list.selected().size()));
+}
+
+}  // namespace
+
+void MissionGestures::reset() {
+    left_down_ = false;
+    right_down_ = false;
+    rotated_ = false;
+    right_moved_ = 0;
+}
+
+std::optional<RectF> MissionGestures::drag_rect() const {
+    if (!left_down_ || area(left_x0_, left_y0_, left_x_, left_y_) <= kClickArea) return std::nullopt;
+    return normalized(left_x0_, left_y0_, left_x_, left_y_);
+}
+
+void MissionGestures::draw(Canvas& canvas, Argb colour) const {
+    const std::optional<RectF> r = drag_rect();
+    if (!r) return;
+    const RectF uv{0, 0, 1, 1};
+    canvas.quad(kNoTexture, RectF{r->x0, r->y0, r->x1, r->y0 + 1}, uv, colour);
+    canvas.quad(kNoTexture, RectF{r->x0, r->y1 - 1, r->x1, r->y1}, uv, colour);
+    canvas.quad(kNoTexture, RectF{r->x0, r->y0, r->x0 + 1, r->y1}, uv, colour);
+    canvas.quad(kNoTexture, RectF{r->x1 - 1, r->y0, r->x1, r->y1}, uv, colour);
+}
+
+void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, mission::CommandSink& commands,
+                           game::EventQueue& events) {
+    if (in.focus_lost()) reset();
+    const input::MouseFrame& m = in.mouse();
+    const bool add = in.shift() || in.ctrl();
+    const auto over_hud = [&](int x, int y) { return hud_ && hud_->over_hud(x, y); };
+
+    // Linke Taste: Klick oder Rahmen (input_state_select_47e910).
+    if (m.pressed & platform::MouseLeft) {
+        left_down_ = !over_hud(m.x, m.y);  // über dem HUD gehört der Klick dem HUD (point_hit_47f430)
+        left_x0_ = left_x_ = m.x;
+        left_y0_ = left_y_ = m.y;
+    }
+    if (left_down_) {
+        left_x_ = m.x;
+        left_y_ = m.y;
+        // Beide Tasten zoomen (input_flags_dispatch_47ec40, MissionInput); das Ziehen ist dann kein Klick und kein Rahmen.
+        if ((m.buttons & platform::MouseRight) && (m.buttons & platform::MouseLeft)) left_down_ = false;
+    }
+    if ((m.released & platform::MouseLeft) && left_down_) {
+        left_down_ = false;
+        if (area(left_x0_, left_y0_, left_x_, left_y_) <= kClickArea)
+            left_click(left_x_, left_y_, add, list, commands, events);
+        else
+            box_select(normalized(left_x0_, left_y0_, left_x_, left_y_), add, list, events);
+    }
+
+    // Rechte Taste: Umsehen beim Ziehen, sonst Klick beim Loslassen.
+    if (m.pressed & platform::MouseRight) {
+        right_down_ = !over_hud(m.x, m.y);
+        rotated_ = false;
+        right_moved_ = 0;
+    }
+    if (right_down_) {
+        if (m.buttons & platform::MouseLeft) {
+            rotated_ = true;  // Zoom mit beiden Tasten, kein Klick und kein Umsehen
+        } else {
+            right_moved_ += std::abs(m.dx) + std::abs(m.dy);
+            if (!rotated_ && right_moved_ >= kRotateThreshold) {
+                rotated_ = true;
+                events.push(game::EventKind::CameraRotated);  // C1M1A "Mouse look" (0x4e8480)
+                last_ = "umsehen";
+            }
+        }
+    }
+    if ((m.released & platform::MouseRight) && right_down_) {
+        right_down_ = false;
+        if (!rotated_) right_click(m.x, m.y, list, commands, events);
+        rotated_ = false;
+    }
+}
+
+void MissionGestures::command(mission::Command cmd, units::UnitList& list, mission::CommandSink& commands,
+                              game::EventQueue& events, const char* how) {
+    if (hud_) {
+        HudContext ctx{list, commands, events};
+        hud_->issue(cmd, ctx, how);
+    } else {
+        commands.issue(cmd);
+    }
+    last_ = how;
+}
+
+void MissionGestures::left_click(int x, int y, bool add, units::UnitList& list, mission::CommandSink& commands,
+                                 game::EventQueue& events) {
+    const units::UnitId id = picker_.unit_at(x, y);
+    const units::Unit* u = list.find(id);
+    const PendingCommand pending = hud_ ? hud_->pending() : PendingCommand::None;
+    if (pending != PendingCommand::None) {
+        // Zeigermodus aus dem HUD (COM1, COM3, COM5): der Klick gibt den gewählten Befehl.
+        mission::Command cmd;
+        bool ok = false;
+        if (pending == PendingCommand::Move) {
+            if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
+                cmd.kind = mission::CommandKind::Move;
+                cmd.point = *g;
+                cmd.formation = hud_->formation();
+                ok = true;
+            }
+        } else if (pending == PendingCommand::Attack) {
+            if (u && u->alive() && u->side != units::Side::Human) {
+                cmd.kind = mission::CommandKind::Attack;
+                cmd.target = id;
+                cmd.point = u->position;
+                ok = true;
+            } else if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
+                cmd.kind = mission::CommandKind::Attack;  // auf den Boden
+                cmd.point = *g;
+                ok = true;
+            }
+        } else if (pending == PendingCommand::Guard) {
+            if (u && u->alive()) {
+                cmd.kind = mission::CommandKind::Follow;
+                cmd.target = id;
+                cmd.point = u->position;
+                ok = true;
+            }
+        }
+        if (ok) {
+            hud_->clear_pending();
+            command(cmd, list, commands, events, "linksklick (HUD-Befehl)");
+        }
+        return;
+    }
+    if (u && selectable(*u)) {
+        if (!add) list.clear_selection();
+        list.select(id);
+        selection_changed(list, events);
+        last_ = "auswahl " + std::to_string(id);
+        return;
+    }
+    if (list.selected().empty()) return;
+    mission::Command cmd;
+    if (u && u->alive() && u->side != units::Side::Human) {
+        cmd.kind = mission::CommandKind::Attack;  // rect_click_apply_47f4d0: Angriff (0x264)
+        cmd.target = id;
+        cmd.point = u->position;
+        command(cmd, list, commands, events, "linksklick angriff");
+    } else if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
+        cmd.kind = mission::CommandKind::Move;  // Bewegung (0x266/0x283)
+        cmd.point = *g;
+        cmd.formation = hud_ ? hud_->formation() : -1;
+        command(cmd, list, commands, events, "linksklick bewegen");
+    }
+}
+
+void MissionGestures::right_click(int x, int y, units::UnitList& list, mission::CommandSink& commands,
+                                  game::EventQueue& events) {
+    if (hud_ && hud_->pending() != PendingCommand::None) {
+        hud_->clear_pending();  // wie der Rechtsklick in den Sondermodi (reset_state_9_47df50): abbrechen
+        last_ = "rechtsklick bricht ab";
+        return;
+    }
+    if (list.selected().empty()) return;
+    const units::UnitId id = picker_.unit_at(x, y);
+    const units::Unit* u = list.find(id);
+    mission::Command cmd;
+    if (u && u->alive() && u->side != units::Side::Human) {
+        cmd.kind = mission::CommandKind::Attack;
+        cmd.target = id;
+        cmd.point = u->position;
+        command(cmd, list, commands, events, "rechtsklick angriff");
+    } else if (const std::optional<vec3> g = picker_.ground_at(x, y)) {
+        cmd.kind = mission::CommandKind::Move;
+        cmd.point = *g;
+        cmd.formation = hud_ ? hud_->formation() : -1;
+        command(cmd, list, commands, events, "rechtsklick bewegen");
+    }
+}
+
+void MissionGestures::box_select(const RectF& r, bool add, units::UnitList& list, game::EventQueue& events) {
+    std::vector<units::UnitId> ids;
+    for (units::UnitId id : picker_.units_in_rect(r)) {
+        const units::Unit* u = list.find(id);
+        if (u && selectable(*u) && static_cast<int>(ids.size()) < kMaxBoxUnits) ids.push_back(id);
+    }
+    if (!add) list.clear_selection();
+    for (units::UnitId id : ids) list.select(id);
+    selection_changed(list, events);
+    char buf[96];
+    std::snprintf(buf, sizeof buf, "rahmen %d,%d-%d,%d: %zu", static_cast<int>(r.x0), static_cast<int>(r.y0),
+                  static_cast<int>(r.x1), static_cast<int>(r.y1), ids.size());
+    last_ = buf;
+}
+
+}  // namespace restta::ui::ingame

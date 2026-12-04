@@ -1,0 +1,347 @@
+#include "ai/bug_ai.h"
+
+#include "nav/nav_mesh.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace restta::ai {
+
+using game::units::kNoUnit;
+using game::units::OrderKind;
+using game::units::TypeId;
+using game::units::Unit;
+using game::units::UnitId;
+using game::units::UnitKind;
+using game::units::UnitList;
+
+namespace {
+
+constexpr float kNoTargetDistSq = 1e17f;     // 0x5bb1a2bc
+constexpr float kRandScale = 1.0f / 32767.0f;  // 0x55c4ac (3,0518509e-05)
+constexpr float kTwoPi = 6.28318530718f;
+
+float dist_sq(vec3 a, vec3 b) {
+    // Reihenfolge der Summe wie target_find_nearest_423260 (dz² + dy² + dx²).
+    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    return dz * dz + dy * dy + dx * dx;
+}
+
+// Zeitgeber in ms wie MsTimers::update (core/timers.cpp, timers_ms_update 0x5377d0) ohne Überhang: läuft ab, sobald
+// der Rest nicht mehr größer als die vergangene Zeit ist, und zieht dann die volle Periode auf.
+bool countdown(uint32_t& left, uint32_t elapsed, uint32_t period) {
+    if (left > elapsed) {
+        left -= elapsed;
+        return false;
+    }
+    left = period;
+    return true;
+}
+
+const char* order_name(OrderKind k) {
+    switch (k) {
+        case OrderKind::None: return "None";
+        case OrderKind::Move: return "Move";
+        case OrderKind::Attack: return "Attack";
+        case OrderKind::Stop: return "Stop";
+        case OrderKind::Hold: return "Hold";
+        case OrderKind::Follow: return "Follow";
+    }
+    return "?";
+}
+
+}  // namespace
+
+const char* bug_ai_state_name(BugAiState s) {
+    switch (s) {
+        case BugAiState::Idle: return "ruht";
+        case BugAiState::Choose: return "wählt";
+        case BugAiState::Approach: return "nähert";
+        case BugAiState::Wait: return "wartet";
+        case BugAiState::Attack: return "greift_an";
+        case BugAiState::Wander: return "wandert";
+    }
+    return "?";
+}
+
+bool excluded_target_type(TypeId type, bool mode_le_1) {
+    const int t = type;
+    // target_find_nearest_423260: "ot >= 0x1d && (ot <= 0x1e || ot == 0x2d)" und is_33_36_or_39_3b_4a5730.
+    if (t >= 0x1d && (t <= 0x1e || t == 0x2d)) return true;
+    if ((t >= 0x33 && t <= 0x36) || (t >= 0x39 && t <= 0x3b)) return true;
+    // field1c_not_10_1b: bei Modus <= 1 nie Typ 0x10 oder 0x1b.
+    if (mode_le_1 && (t == 0x10 || t == kWorkerBugType)) return true;
+    return false;
+}
+
+std::optional<UnitId> find_target(const UnitList& units, const Unit& self, float range, UnitId current,
+                                  bool keep_current, const LineOfSight& los, float* out_dist_sq) {
+    std::optional<UnitId> best;
+    float best_d = kNoTargetDistSq;
+    bool kept = false;
+    // ABWEICHUNG: Das Original nimmt die Kandidaten aus der Sichtliste der Einheit (+0xf0, gefüllt von einem anderen
+    // System) und fragt je Kandidat den Faktor über Nachricht 0x250. Hier sind es alle Einheiten der UnitList, die
+    // Sichtlinie prüft los, der Faktor ist 1 (Bedeutung von 0x250 nicht gelesen).
+    const float r2 = range * range;
+    units.for_each([&](const Unit& o) {
+        if (kept) return;
+        if (o.id == self.id || !o.alive() || o.has(game::units::UnitHidden)) return;
+        if (o.side == self.side) return;  // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123)
+        if (o.kind == UnitKind::Object) return;  // ohne Typ: kein Objekt der Spielerlisten
+        if (excluded_target_type(o.type, true)) return;
+        const float d2 = dist_sq(self.position, o.position);
+        if (d2 >= r2) return;  // ORIGINAL: FCOMPP mit TEST AH,1, NaN gilt als in Reichweite
+        if (los && !los(self, o)) return;
+        if (o.id == current && keep_current) {
+            best = o.id;
+            best_d = d2;
+            kept = true;
+            return;
+        }
+        if (!(d2 >= best_d)) {
+            best = o.id;
+            best_d = d2;
+        }
+    });
+    if (out_dist_sq) *out_dist_sq = best ? best_d : kNoTargetDistSq;
+    return best;
+}
+
+BugAi::BugAi(MsvcRand& rand, const nav::NavMesh* nav, LineOfSight los, BugAiParams params)
+    : rand_(rand), nav_(nav), los_(std::move(los)), params_(params) {}
+
+void BugAi::configure(Unit& u, const BugSettings& settings) {
+    BugBrain& b = brain_for(u);
+    b.settings = settings;
+    b.configured = true;
+}
+
+BugBrain& BugAi::brain_for(Unit& u) {
+    auto it = brains_.find(u.id);
+    if (it != brains_.end()) return it->second;
+    BugBrain b;
+    b.unit = u.id;
+    b.home = u.position;
+    // ORIGINAL: state_reset_433750 zieht rand() % 15 für +0xc8 und setzt das Feld am Ende der Funktion wieder auf 0.
+    // Der Zug zählt für die Folge des Zufalls, der Wert nicht.
+    (void)rand_.next();
+    return brains_.emplace(u.id, b).first->second;
+}
+
+const BugBrain* BugAi::brain(UnitId id) const {
+    auto it = brains_.find(id);
+    return it == brains_.end() ? nullptr : &it->second;
+}
+
+float BugAi::reach(const Unit& u, const Unit& t) const {
+    // Reichweite des Angriffs: größte Reichweite eines belegten Waffenplatzes (Nahkampf der Bugs ist eine Waffe ohne
+    // Geschoss, game/weapons). Ohne Waffe: Berührung (eigene Annahme, kein Beleg).
+    float r = 0.0f;
+    for (const auto& w : u.weapons)
+        if (w.type != game::units::kNoType && w.range > r) r = w.range;
+    if (r > 0.0f) return r;
+    return u.radius + t.radius + params_.melee_extra;
+}
+
+void BugAi::order(game::EventQueue& events, Unit& u, BugBrain& b, OrderKind kind, vec3 point, UnitId target) {
+    const game::units::UnitOrder& cur = u.order;
+    if (cur.kind == kind && cur.target == target) {
+        if (kind != OrderKind::Move) return;
+        if (game::units::distance_xy(cur.point, point) < params_.repath_distance) return;
+    }
+    game::units::UnitOrder o;
+    o.kind = kind;
+    o.point = point;
+    o.target = target;
+    // Eigener Bereich der serial ab kSerialBase: jeder Auftrag der KI hat eine neue Nummer (Bewegung und Waffen
+    // erkennen ihn als neu), und keine fällt mit den Zählern der CommandSinks (ab 1) zusammen; mission/move gruppiert
+    // Aufträge mit gleicher serial, gleichem Punkt und gleicher Formation zu einer Formation.
+    if (++serial_ == cur.serial) ++serial_;
+    o.serial = serial_;
+    u.order = o;
+    b.last_serial = o.serial;
+    ++b.orders;
+    events.push(game::EventKind::OrderIssued, u.id, target, static_cast<int32_t>(kind), static_cast<int32_t>(o.serial));
+}
+
+void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
+    // Haltezeit wie +0x84: positiv hält das bisherige Ziel (target_find_nearest_423260, Modus 3 gibt es bei Bugs hier
+    // nicht).
+    const bool keep = b.retain > 0.0f;
+    float d2 = kNoTargetDistSq;
+    const std::optional<UnitId> t = find_target(units, u, params_.sight_range, b.target, keep, los_, &d2);
+    if (t) {
+        if (*t != b.target) {
+            b.target = *t;
+            b.state = BugAiState::Choose;
+            b.min_dist_sq = kNoTargetDistSq;
+        }
+        if (!keep) b.retain = params_.retain_seconds;
+        b.target_dist = std::sqrt(d2);
+    } else {
+        b.target = kNoUnit;
+        b.retain = -1.0f;
+        b.target_dist = -1.0f;
+    }
+}
+
+void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
+    if (!params_.wander) {
+        b.state = BugAiState::Idle;
+        return;
+    }
+    b.state = BugAiState::Wander;
+    if (u.order.kind == OrderKind::Move) return;  // läuft noch
+    if (b.wander_left_ms > elapsed_ms_) {
+        b.wander_left_ms -= elapsed_ms_;
+        return;
+    }
+    // ABWEICHUNG: Im Original laufen Bugs ohne Ziel über ihren Zielstapel (fn_435240), etwa den Knotenlauf
+    // node_walk_state_438e40 über Knoten des Netzes. Hier ein Zufallspunkt um den Startpunkt; mit Wegnetz nur Punkte
+    // in einer Region (höchstens drei Versuche), sonst bleibt der Bug bis zur nächsten Pause stehen.
+    const uint32_t span = params_.wander_pause_max_ms > params_.wander_pause_min_ms
+                              ? params_.wander_pause_max_ms - params_.wander_pause_min_ms
+                              : 0;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        const float ang = static_cast<float>(rand_.next()) * kRandScale * kTwoPi;
+        const float dist = static_cast<float>(rand_.next()) * kRandScale * params_.wander_radius;
+        const vec3 p{b.home.x + std::cos(ang) * dist, b.home.y + std::sin(ang) * dist, b.home.z};
+        if (nav_ && !nav_->region_at(p)) continue;
+        order(events, u, b, OrderKind::Move, p, kNoUnit);
+        break;
+    }
+    b.wander_left_ms =
+        params_.wander_pause_min_ms + (span ? static_cast<uint32_t>(rand_.next()) % (span + 1) : 0u);
+}
+
+void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
+    Unit* t = b.target != kNoUnit ? units.find(b.target) : nullptr;
+    if (t && (!t->alive() || t->has(game::units::UnitHidden))) t = nullptr;
+    if (!t) {
+        // Ziel verloren (dc_target_validate_43d6b0 liefert 0): eigenen Auftrag beenden, dann ohne Ziel weiter.
+        const bool had = b.target != kNoUnit;
+        b.target = kNoUnit;
+        b.target_dist = -1.0f;
+        if (had && (u.order.kind == OrderKind::Attack || u.order.kind == OrderKind::Move) && u.order.serial == b.last_serial)
+            order(events, u, b, OrderKind::Stop, u.position, kNoUnit);
+        u.target = kNoUnit;
+        wander(events, u, b);
+        return;
+    }
+    u.target = t->id;
+    if (b.state == BugAiState::Idle || b.state == BugAiState::Wander) {
+        b.state = BugAiState::Choose;
+        b.min_dist_sq = kNoTargetDistSq;
+    }
+    const float d2 = dist_sq(u.position, t->position);
+    const float d = std::sqrt(d2);
+    b.target_dist = d;
+    const float rr = u.radius + t->radius + params_.contact_extra;
+    for (int pass = 0; pass < 3; ++pass) {
+        switch (b.state) {
+            case BugAiState::Choose:
+                // Zustand 1: über 900 (30 m) annähern, sonst angreifen.
+                b.state = d2 > params_.choose_far_sq ? BugAiState::Approach : BugAiState::Attack;
+                b.min_dist_sq = kNoTargetDistSq;
+                continue;
+            case BugAiState::Approach:
+                // Zustand 2: kleinsten Abstand merken; nahe dran (unter Radius + Radius + 10) folgt im Original der
+                // Satz nach vorn (leap_forward_436080) und Zustand 3.
+                if (d2 < b.min_dist_sq) b.min_dist_sq = d2;
+                if (d < rr) b.state = BugAiState::Wait;
+                order(events, u, b, OrderKind::Move, t->position, kNoUnit);
+                return;
+            case BugAiState::Wait:
+                // Zustand 3. ABWEICHUNG: kein Satz (die Bewegung kennt ihn nicht); der Bug läuft weiter zum Ziel und
+                // wählt neu, sobald er es erreicht oder es sich über Berührung + 8 (0x55c380) entfernt.
+                if (d <= reach(u, *t) || d >= rr + params_.leave_extra) {
+                    b.state = BugAiState::Choose;
+                    continue;
+                }
+                order(events, u, b, OrderKind::Move, t->position, kNoUnit);
+                return;
+            case BugAiState::Attack:
+                // Zustand 4 wie approach_target_435c10: in Reichweite (Nachricht 0x23f) angreifen, sonst Weg zum Ziel.
+                if (d <= reach(u, *t))
+                    order(events, u, b, OrderKind::Attack, t->position, t->id);
+                else
+                    order(events, u, b, OrderKind::Move, t->position, kNoUnit);
+                return;
+            case BugAiState::Idle:
+            case BugAiState::Wander:
+                b.state = BugAiState::Choose;
+                continue;
+        }
+    }
+}
+
+void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t /*tick*/) {
+    last_units_ = &units;
+    if (!have_total_) {
+        elapsed_ms_ = static_cast<uint32_t>(std::llround(time.ms));
+        have_total_ = true;
+    } else {
+        elapsed_ms_ = static_cast<uint32_t>(time.total_ms - last_total_ms_);
+    }
+    last_total_ms_ = time.total_ms;
+    elapsed_s_ = static_cast<float>(time.seconds);
+
+    units.for_each([&](Unit& u) {
+        if (u.kind != UnitKind::Bug || !u.alive()) return;
+        if (u.has(game::units::UnitScripted | game::units::UnitAsleep | game::units::UnitHidden)) return;
+        BugBrain& b = brain_for(u);
+        if (b.retain > 0.0f) b.retain -= elapsed_s_;
+        // ABWEICHUNG (vermutet): Arbeiter-Bugs kämpfen nicht. Im Original laufen sie zu ihrem Loch und verschwinden
+        // (follow_target_30_437e80 Stufe 3 bis 5 nur für Typ 0x1b); ein Angriffsweg für Typ 0x1b ist nicht gefunden.
+        // Der Arbeiter-Bug im Käfig von C1M1A (c1m1a_respawn_worker_bug_4e8c30) bleibt so stehen.
+        if (u.type == kWorkerBugType) {
+            b.state = BugAiState::Idle;
+            return;
+        }
+        if (countdown(b.think_left_ms, elapsed_ms_, params_.think_ms)) think(units, u, b);
+        step(units, events, u, b);
+    });
+    // Zustand verschwundener und toter Bugs verwerfen.
+    for (auto it = brains_.begin(); it != brains_.end();) {
+        const Unit* u = units.find(it->first);
+        if (!u || !u->alive())
+            it = brains_.erase(it);
+        else
+            ++it;
+    }
+}
+
+void BugAi::debug_lines(debug::Output& out) const {
+    out.print("bugs_ki: %u", static_cast<unsigned>(brains_.size()));
+    for (const auto& [id, b] : brains_) {
+        const Unit* u = last_units_ ? last_units_->find(id) : nullptr;
+        char line[256];
+        std::snprintf(line, sizeof line, "bug: id=%u typ=%d ki=%s ziel=%u abstand=%.2f halten=%.2f auftrag=%s aufträge=%u",
+                      static_cast<unsigned>(id), u ? static_cast<int>(u->type) : -1, bug_ai_state_name(b.state),
+                      static_cast<unsigned>(b.target), static_cast<double>(b.target_dist),
+                      static_cast<double>(b.retain), u ? order_name(u->order.kind) : "-",
+                      static_cast<unsigned>(b.orders));
+        std::string s = line;
+        if (b.configured) {
+            char extra[128];
+            std::snprintf(extra, sizeof extra, " daten: state=%d gruppe=%d aggression=%d psi=%d",
+                          b.settings.state ? *b.settings.state : -1,
+                          b.settings.groups.empty() ? -1 : b.settings.groups.back(),
+                          b.settings.aggression ? *b.settings.aggression : -1,
+                          b.settings.psi_level ? *b.settings.psi_level : -1);
+            s += extra;
+        }
+        out.line(s);
+    }
+}
+
+debug::Registration BugAi::register_debug(debug::Registry& registry) {
+    return debug::Registration(
+        registry, registry.add("bugs", "bugs: KI der Bugs (Zustand, Ziel, Abstand, Auftrag)",
+                               [this](const debug::Args&, debug::Output& out) {
+                                   debug_lines(out);
+                                   return debug::Outcome::done();
+                               }));
+}
+
+}  // namespace restta::ai

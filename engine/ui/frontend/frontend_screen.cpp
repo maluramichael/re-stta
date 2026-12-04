@@ -1,0 +1,411 @@
+// Gemeinsame Teile der Bildschirme des Front Ends (Belege in frontend_screen.h).
+#include "ui/frontend/frontend_screen.h"
+
+#include "core/files.h"
+#include "core/log.h"
+#include "ui/frontend/campaign.h"
+#include "game/units/attr_table.h"
+#include "game/units/loadout.h"
+#include "game/units/platoon_presets.h"
+#include "game/units/promote_table.h"
+#include "game/units/type_catalog.h"
+
+#include <string>
+
+namespace restta::ui::frontend {
+
+namespace {
+
+const assets::B2dDocument* load_once(const files::FileSystem& fs, std::string_view path,
+                                     std::optional<assets::B2dDocument>& slot, bool& tried) {
+    if (!tried) {
+        tried = true;
+        auto doc = assets::load_b2d(fs, path);
+        if (doc) {
+            slot = doc.take();
+        } else {
+            log::error("Front End: %s nicht lesbar: %s", std::string(path).c_str(), doc.error().c_str());
+        }
+    }
+    return slot ? &*slot : nullptr;
+}
+
+// Dateiname ohne Ordner ("platoons/inplay.plt" -> "inplay.plt").
+std::string_view file_part(std::string_view path) {
+    const size_t p = path.find_last_of('/');
+    return p == std::string_view::npos ? path : path.substr(p + 1);
+}
+
+std::tm local_now() {
+    const std::time_t t = std::time(nullptr);
+    std::tm out{};
+    if (const std::tm* lt = std::localtime(&t)) out = *lt;
+    return out;
+}
+
+// Je Diagnose eine Zeile auf Stufe debug, dazu eine Zusammenfassung (Vorlagensoldaten ohne Text melden je Platz).
+void log_diagnostics(const char* what, const Diagnostics& diag) {
+    if (diag.empty()) return;
+    log::info("Front End: %s: %zu Hinweise (erster: %s %s)", what, diag.size(), diag.front().code.c_str(),
+              diag.front().text.c_str());
+    for (const Diagnostic& d : diag) log::debug("Front End: %s: %s %s", what, d.code.c_str(), d.text.c_str());
+}
+
+}  // namespace
+
+// Tabellen für neue Züge (game::units::PresetContext), beim ersten Bedarf geladen.
+struct FrontEndContext::UnitData {
+    game::units::AttrTable attr;
+    game::units::PromoteTable promote;
+    game::units::LoadoutCatalog catalog = game::units::loadout_catalog(game::units::type_table());
+    game::units::TypeCatalog types{game::units::type_table()};
+};
+
+FrontEndContext::FrontEndContext(FrontEndHost& h)
+    : host(h), rng(static_cast<uint32_t>(std::time(nullptr))), clock(local_now) {
+    Diagnostics diag;
+    auto doc = assets::load_b2d(host.files(), kInterfaceB2d, &diag);
+    if (doc) {
+        interface_ = doc.take();
+    } else {
+        log::error("Front End: %s nicht lesbar: %s", std::string(kInterfaceB2d).c_str(), doc.error().c_str());
+    }
+    if (debug::Registry* r = debug::active()) register_debug(*r);
+}
+
+FrontEndContext::~FrontEndContext() = default;
+
+void FrontEndContext::register_debug(debug::Registry& registry) {
+    debug_reg_ = debug::Registration(
+        registry, registry.add("frontend", "frontend: Front End (Level, Zug, geschriebene Züge, Kampagnenseite)",
+                               [this](const debug::Args&, debug::Output& out) {
+                                   out.print("level: %s", campaign.level.empty() ? "-" : campaign.level.c_str());
+                                   out.print("training: %s", campaign.training ? "ja" : "nein");
+                                   out.print("zugdatei: %s", std::string(platoon_file_name()).c_str());
+                                   if (campaign.platoon) {
+                                       int n = 0;
+                                       for (const auto& u : campaign.platoon->units) n += u ? 1 : 0;
+                                       out.print("zug: %s, %s, %d Soldaten, Level %s",
+                                                 campaign.platoon->lieutenant.c_str(),
+                                                 campaign.platoon->platoon_name.c_str(), n,
+                                                 campaign.platoon->current_level.c_str());
+                                   } else {
+                                       out.line("zug: keiner");
+                                   }
+                                   std::string w;
+                                   for (const std::string& s : written_) w += (w.empty() ? "" : ", ") + s;
+                                   out.print("geschrieben: %s", w.empty() ? "-" : w.c_str());
+                                   if (page_info) page_info(out);
+                                   return debug::Outcome::done();
+                               }));
+    campaign_reg_ = debug::Registration(
+        registry, registry.add("campaign",
+                               "campaign: Kampagne (Zug, Level, nächster Level, Punkte, Plätze, letzter Einsatz, "
+                               "gespeicherte Züge)",
+                               [this](const debug::Args&, debug::Output& out) {
+                                   campaign_lines(out);
+                                   return debug::Outcome::done();
+                               }));
+}
+
+void FrontEndContext::campaign_lines(debug::Output& out) const {
+    const auto& p = campaign.platoon;
+    if (p) {
+        int n = 0;
+        for (const auto& u : p->units) n += u ? 1 : 0;
+        out.print("zug: %s, %s, %d Soldaten", p->lieutenant.c_str(), p->platoon_name.c_str(), n);
+    } else {
+        out.line("zug: keiner");
+    }
+    out.print("level: %s", campaign.level.empty() ? "-" : campaign.level.c_str());
+    const std::string next = next_level_name();
+    out.print("naechster_level: %s", next.empty() ? "-" : next.c_str());
+    out.print("training: %s", campaign.training ? "ja" : "nein");
+    if (p) {
+        out.print("punkte: %d (zuletzt %d, %s)", p->upgrade_points, campaign_info.score,
+                  campaign_info.debriefed ? (campaign_info.points_awarded ? "vergeben" : "Wiederholung")
+                                          : "keine Nachbesprechung");
+    } else {
+        out.line("punkte: -");
+    }
+    int used = 0;
+    if (p)
+        for (int i = 0; i < game::kStrikeTeamSlots; ++i)
+            used += p->units[static_cast<size_t>(game::kStrikeTeamFirstSlot + i)] ? 1 : 0;
+    const LevelTeamLimit* lim = level_team_limit(campaign.level);
+    out.print("plaetze: %d belegt, %d frei, Grenze %d", used, game::kStrikeTeamSlots - used, lim ? lim->max_units : 0);
+    const mission::MissionResult* r = host.last_mission_result();
+    out.print("letzter_einsatz: %s", r ? r->level.c_str() : "-");
+    out.print("ausgang: %s", r ? outcome_name(r->outcome) : "-");
+    if (campaign_info.debriefed)
+        out.print("nachbesprechung: Punkte %d, gefallen %d, Rekruten %d, weiter nach %s", campaign_info.score,
+                  campaign_info.fallen, campaign_info.recruits, campaign_info.next_level.c_str());
+    std::string w;
+    for (const std::string& s : written_) w += (w.empty() ? "" : ", ") + s;
+    out.print("gespeichert: %s", w.empty() ? "-" : w.c_str());
+}
+
+game::CampaignTables FrontEndContext::campaign_tables() {
+    UnitData& u = unit_data();
+    return game::CampaignTables{u.attr, u.promote, u.catalog, u.types, recruit_names};
+}
+
+std::string FrontEndContext::next_level_name() const {
+    const mission::LevelEntry* e = level_entry();
+    if (!e) return {};
+    const mission::LevelEntry* n = mission::next_level(host.levels(), *e);  // copy_next_name_d8_4b1700
+    return n ? std::string(n->name) : std::string();
+}
+
+const assets::B2dDocument* FrontEndContext::planets_doc() {
+    return load_once(host.files(), kPlanetsB2d, planets_, planets_tried_);
+}
+
+const assets::B2dDocument* FrontEndContext::tacmaps_doc() {
+    return load_once(host.files(), kTacMapsB2d, tacmaps_, tacmaps_tried_);
+}
+
+const assets::B2dDocument* FrontEndContext::common_doc() {
+    return load_once(host.files(), kCommonB2d, common_, common_tried_);
+}
+
+FrontEndContext::UnitData& FrontEndContext::unit_data() {
+    if (!units_) {
+        units_ = std::make_unique<UnitData>();
+        Diagnostics diag;
+        if (auto a = game::units::load_db_attr(host.files(), &diag)) {
+            units_->attr = a.take();
+        } else {
+            log::error("Front End: units/st_db_attr.txt nicht lesbar: %s", a.error().c_str());
+        }
+        if (auto p = game::units::load_promote(host.files(), &diag)) {
+            units_->promote = p.take();
+        } else {
+            log::error("Front End: units/st_promote.txt nicht lesbar: %s", p.error().c_str());
+        }
+        log_diagnostics("Einheitentabellen", diag);
+    }
+    return *units_;
+}
+
+std::string_view FrontEndContext::platoon_file_name() const {
+    return file_part(game_data::platoon_path(campaign.training ? game_data::kSlotTraining : game_data::kSlotInPlay));
+}
+
+std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int preset) {
+    UnitData& u = unit_data();
+    const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
+                                        game::units::locale_name_source(host.locale())};
+    Diagnostics diag;
+    auto p = game::units::new_platoon_from_preset(preset, pc, rng, clock(), &diag);
+    log_diagnostics("Trainingszug", diag);
+    if (!p) {
+        log::error("Front End: Trainingszug %d: %s", preset, p.error().c_str());
+        return std::nullopt;
+    }
+    return p.take();
+}
+
+game_data::PlatoonFile FrontEndContext::new_campaign_platoon() {
+    UnitData& u = unit_data();
+    const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
+                                        game::units::locale_name_source(host.locale())};
+    game::units::PlatoonTemplate block;
+    block.lieutenant = campaign.lieutenant;
+    block.platoon_name = campaign.platoon_name;
+    block.insignia = campaign.template_80;  // Vorlage +0x80 -> Zug +0xd0
+    block.profile = campaign.template_84;   // Vorlage +0x84 -> Zug +0xd4
+    Diagnostics diag;
+    game_data::PlatoonFile p = game::units::new_platoon_from_template(block, pc, rng, clock(), &diag);
+    log_diagnostics("neuer Zug", diag);
+    return p;
+}
+
+bool FrontEndContext::write_platoon(const game_data::PlatoonFile& p) {
+    return write_platoon_as(platoon_file_name(), p);
+}
+
+bool FrontEndContext::write_platoon_as(std::string_view name, const game_data::PlatoonFile& p) {
+    Diagnostics diag;
+    const std::vector<uint8_t> bytes = game_data::write_platoon(p, game_data::ctime_text(clock()), &diag);
+    log_diagnostics("Zug schreiben", diag);
+    const bool ok = host.write_platoon(name, bytes);
+    written_.push_back(std::string(name) + " (" + std::to_string(bytes.size()) + " Byte" + (ok ? ")" : ", abgelehnt)"));
+    if (ok) {
+        log::info("Front End: Zug geschrieben: %s (%zu Byte)", std::string(name).c_str(), bytes.size());
+    } else {
+        log::warn("Front End: Zug %s nicht geschrieben", std::string(name).c_str());
+    }
+    return ok;
+}
+
+const assets::B2dFrame* FrontEndContext::interface_frame(int frame_index) const {
+    const auto list = frame_list();
+    if (!interface_ || frame_index < 0 || frame_index >= static_cast<int>(list.size())) return nullptr;
+    return interface_->find_frame(list[static_cast<size_t>(frame_index)].name);
+}
+
+const assets::B2dBitmap* FrontEndContext::bitmap(int frame_index, int id) const {
+    const assets::B2dFrame* f = interface_frame(frame_index);
+    return f ? f->find_id(id) : nullptr;
+}
+
+const mission::LevelEntry* FrontEndContext::level_entry() const {
+    return mission::level_by_name(host.levels(), campaign.level);
+}
+
+int FrontEndContext::level_index() const { return mission::level_index(host.levels(), campaign.level); }
+
+void FrontEndContext::play_music(int track) {
+    host.stop_music();
+    host.play_music(track);
+}
+
+void FrontEndContext::stop_music() { host.stop_music(); }
+
+std::string format_line(std::string_view fmt, std::string_view arg) {
+    std::string out;
+    out.reserve(fmt.size() + arg.size());
+    bool used = false;
+    for (size_t i = 0; i < fmt.size(); ++i) {
+        if (fmt[i] == '%' && i + 1 < fmt.size()) {
+            if (fmt[i + 1] == 's' && !used) {
+                out.append(arg);
+                used = true;
+                ++i;
+                continue;
+            }
+            if (fmt[i + 1] == '%') {
+                out.push_back('%');
+                ++i;
+                continue;
+            }
+        }
+        out.push_back(fmt[i]);
+    }
+    return out;
+}
+
+FrontEndScreen::FrontEndScreen(int kind, FrontEndContext& ctx) : Screen(kind), ctx_(ctx) {}
+
+void FrontEndScreen::on_widget(const WidgetEvent& e) {
+    const int id = e.widget ? e.widget->id : -1;
+    switch (e.type) {
+    case UiEvent::HoverBegin:  // 0x821
+        ctx_.host.play_effect(kEffectHover);
+        on_hover(id);
+        break;
+    case UiEvent::HoverEnd:  // 0x822
+        on_hover_end(id);
+        break;
+    case UiEvent::PressBegin:  // 0x81f
+        ctx_.host.play_effect(kEffectPress);
+        if (extra_press_effect_ >= 0) ctx_.host.play_effect(extra_press_effect_);
+        on_press(id);
+        break;
+    case UiEvent::Click:  // 0x823
+        if (!leaving()) on_click(id);
+        break;
+    case UiEvent::Pointer:  // 0x82e: Tooltip (0x52b3f3, 0x51d27e)
+        if (id >= 0) ctx_.host.set_tooltip(ctx_.host.locale().line(kLineTooltipBase, id));
+        break;
+    default:
+        break;
+    }
+}
+
+FrameRefs FrontEndScreen::add_frame(int frame_index, Anchor anchor, Widget* parent, bool buttons) {
+    const auto list = frame_list();
+    if (frame_index < 0 || frame_index >= static_cast<int>(list.size())) return {};
+    return add_frame_from(kInterfaceB2d, list[static_cast<size_t>(frame_index)].name, anchor, parent, buttons);
+}
+
+FrameRefs FrontEndScreen::add_frame_from(std::string_view b2d_path, std::string_view frame, Anchor anchor,
+                                         Widget* parent, bool buttons) {
+    if (!host()) return {};
+    FrameSpec spec;
+    spec.b2d_path = b2d_path;
+    spec.frame = frame;
+    spec.names = button_names();
+    spec.buttons = buttons;
+    FrameRefs refs = host()->build_frame(parent ? *parent : ui().widgets(), spec);
+    if (!refs) return refs;
+    const float w = refs.width, h = refs.height;
+    float x = 0, y = 0;
+    switch (anchor) {
+    case Anchor::TopLeft:
+        break;
+    case Anchor::BottomRight:
+        x = 640.0f - w;
+        y = 480.0f - h;
+        break;
+    case Anchor::BottomLeft:
+        y = 480.0f - h;
+        break;
+    case Anchor::TopRight:
+        x = 640.0f - w;
+        break;
+    case Anchor::Center:
+        x = 320.0f - w * 0.5f;
+        y = 240.0f - h * 0.5f;
+        break;
+    }
+    // Nur den Ursprung setzen: die Verwaltung darf das Rechteck über die D=-Größe hinaus anlegen (Knöpfe am Rand).
+    refs.root->rect = refs.root->rect.offset(x - refs.root->rect.x0, y - refs.root->rect.y0);
+    return refs;
+}
+
+void FrontEndScreen::set_enabled(const FrameRefs& refs, int id, bool enabled) {
+    if (Button* b = refs.button(id)) b->enabled = enabled;
+}
+
+RectF FrontEndScreen::frame_rect(const FrameRefs& refs) { return refs.root ? refs.root->rect : RectF{}; }
+
+void FrontEndScreen::leave(int64_t result) {
+    if (leaving()) return;
+    result_ = result;
+    close(result);
+}
+
+void FrontEndScreen::draw_centered(Canvas& canvas, std::string_view text, const assets::B2dBitmap* b, float ox,
+                                   float oy, bool shadow, Argb colour, FontId font) const {
+    if (!b || text.empty()) return;
+    // (w - (w >> 31)) >> 1 wie cdq/sub/sar: Division durch 2 mit Rundung zur Null. Schrift 1 ist global_5b1910_get
+    // 0x402da0 (Kopf in frontend_screen.h).
+    const int half = b->w / 2;
+    draw_text(canvas, text, ox + static_cast<float>(b->x + half), oy + static_cast<float>(b->y), font,
+              TextAlign::Center, colour, shadow);
+}
+
+void FrontEndScreen::draw_text(Canvas& canvas, std::string_view text, float x, float y, FontId font, TextAlign align,
+                               Argb colour, bool shadow) const {
+    if (text.empty()) return;
+    TextStyle style;
+    style.font = font;
+    style.colour = colour;
+    style.align = align;
+    style.shadow = shadow;
+    ctx_.host.text().draw(canvas, text, x, y, style);
+}
+
+bool draw_text_rotated(const TextRenderer& text, Canvas& canvas, std::string_view s, FontId font, float x, float y,
+                       float angle, Argb colour) {
+    const auto* fonts = dynamic_cast<const FontSet*>(&text);
+    if (!fonts) return false;
+    const assets::Font& f = fonts->font(font);
+    float pen = 0;
+    for (char ch : s) {
+        if (ch == '\0') break;  // strlen wie string_draw_5386a0
+        const uint8_t c = static_cast<uint8_t>(ch);
+        const assets::Glyph& g = f.glyphs[c];
+        const TextureId tex = fonts->glyph_texture(font, c);
+        if (g.present && tex != kNoTexture) {
+            const RectF dst{x + pen, y, x + pen + static_cast<float>(g.w), y + static_cast<float>(g.h)};
+            canvas.quad_rotated(tex, dst, RectF{g.u, g.v, g.u + g.du, g.v + g.dv}, colour, angle, x, y);
+        }
+        pen += static_cast<float>(g.w);
+    }
+    return true;
+}
+
+}  // namespace restta::ui::frontend
