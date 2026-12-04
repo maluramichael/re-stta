@@ -38,7 +38,7 @@ Weitere Wünsche (30.11.): Multiplattform, das Spiel soll am Ende auch unter Lin
 | 4 | Ton: Effekte und Musik | Menümusik spielt |
 | 5 | Welt: Terrain, Objekte, Modelle, Kamera | Trainingskarte sichtbar und begehbar |
 | 6 | Spiel: Einheiten, Befehle, Waffen, Bugs, KI, Missionsskripte | Trainingseinsatz spielbar |
-| 7 | Rest: alle Einsätze, Spielstände, Briefings, Videos | Kampagne spielbar |
+| 7 | Rest: alle Einsätze, Spielstände, Briefings (Videos seit Entscheidung 13.26 nicht mehr) | Kampagne spielbar |
 | 8 | Merge auf `master` | Exe ersetzt Starter und Nachbau, README aktualisiert |
 | 9 | Methodik-Dokument (Wunsch 30.11.): wie das Spiel nachgebaut wurde, vom Reverse Engineering bis zur eigenen Engine, als Vorlage für andere Spiele | `docs/methodik.md`, deutsch (Regel für `docs/`) und für Außenstehende lesbar |
 
@@ -1078,6 +1078,62 @@ Architektur-Schritt vor Welle 8 (kein Paket):
 
 Unabhängig baubar: jedes Paket hängt nur an den neuen Headern und an Welle 2 bis 7. Die Integration von Welle 8 spielt C1M2 per Skript bis zum Sieg, zeigt Nachbesprechung, `inplay.plt` mit C1M3 und die Besprechung C1M3, wiederholt den Durchlauf und die Läufe für Meilenstein 4 bis 6 und prüft auf dem XP-Testrechner, sobald es wieder läuft.
 
+## Vorbereitung Welle 8 (4.12.)
+
+Architektur-Schritt vor neun parallelen Paketen. Ziel der Welle ist der Teil von Meilenstein 7, der nach der Abnahme von Welle 7 fehlt: ein Kampagneneinsatz im echten Lauf per `--script` ohne Cheats gewonnen (zuerst C1M2), danach Nachbesprechung, `inplay.plt` mit C1M3 und Besprechung C1M3 (Entscheidung 13.30). Alle übrigen Teile des Kriteriums sind seit Welle 7 belegt (`--sweep` über 25 Einsätze, Spielstände, Besprechungen); Videos gehören seit 13.26 nicht mehr dazu, die Frage nach einem Missionsfilm entfällt (13.31). Eingearbeitet sind die Rückmeldung der Abnahme und des Gates von Welle 7 (bestätigt bleibt Meilenstein 6), die HUD-Änderungen vom 4.12. (`67cfd52`, `d4c3391`; offen Munitionsbalken, aktive Waffe, Leer-Symbol, jetzt in `w8-hud`) und Entscheidung 13.26 (`509e14d`). Aufträge mit vollständigem Text: `work/welle8.json` im Haupt-Checkout (nicht im Repo); Übersicht, Dateien und Verbindungen der Integration in `docs/engine/architektur.md` 14.
+
+### Probe im echten Lauf (vor dem Einfrieren)
+
+Mit dem Stand nach Welle 7 (`--mission C1M2 --seed 1`, Live-Kanal `--debug-dir`, nur `click`, `drag`, `key`):
+
+- Wanzenlöcher fallen unter Gewehrfeuer: Strike-Team in Schritten von etwa 40 m nach Osten (Kamera per `drag 220,240 425,240 right 10` und `drag 320,300 280,300 right 10` auf Gieren 1,49, zweimal `KpMinus`), neben Loch 1 bei (686,9, 716,95) war es nach etwa 10 s zerstört (`gesundheit=0.0/150.0`, `zustand=zerstört`), das Skript zählte "c1m2_löcher: 4" und setzte Zieltext 0x292 (Zeile 658). `click unit:9 right` traf das Loch nicht (der Picker lieferte einen Bewegungsbefehl), das Team schoss trotzdem: Verbindung 4 der Integration.
+- Geografie C1M2 für das Abnahmeskript (an `w8-c1m2` übergeben): Strike-Team nach der Landung um (466,5, 718,8), Leutnant Einheit 14; Löcher 9 bis 13 bei (686,90, 716,95), (598,48, 453,67), (301,76, 355,11), (152,57, 325,42), (246,04, 648,79); Knoten RZone (607,85, 133,58), MDoor (594,31, 145,27), SS7 (630,83, 116,18). Klicks auf die Karte, die auf einer HUD-Tafel landen (UnitInfo links oben), gehen ans HUD, nicht an die Karte.
+- Ohne Brücke blieb C1M2 in Zustand 4 mit "c1m2_sequenz_läuft: 1" und "c1m2_landung_fertig: 0" stehen (keine Sequenz endete, keine Landung erreichte das Skript).
+
+### Gemeinsame Ereignisse und Header (architektur.md 7, Entscheidung 13.27)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `game/events.h` (Ergänzung) | Arten `SequenceStart` bis `HudState` hinten angehängt, Schalter `kSequenceCamera`, `kSequenceLoop` | fertig (nur Header) |
+| `world/sse_file.h` | Datentypen der `.sse`, `parse_sse`, `load_sse`, `sse_position_at` | `w8-sequenzen` (Platzhalter liefert Error) |
+| `mission/sequence_player.h` | `SequencePlayer`, Kurzform `start_sequence` | `w8-sequenzen` (Platzhalter beendet jede Sequenz sofort mit "Sequenz übersprungen") |
+| `mission/retrieval.h` | `Retrieval`, `RetrievalAction`, `RetrievalZoneState`, Kurzform `retrieval_zone` | `w8-rueckholung` (Platzhalter merkt nur Zonen) |
+| `mission/script.h` (Ergänzung) | `MissionStatus::objective_text`, `result_line`, `CameraLook`, `ScriptHost::show_objective_text`, `set_result_text`, `camera_look` (mit Vorgaben) | fertig; Engine-Seite `MissionController::Links::camera_look` |
+| `ui/ingame/hud.h` (Ergänzung) | `SpecialCommand`, `special_bit`, `SpecialCommandSource`, `Hud::set_special_commands` | `w8-hud` |
+| `game/units/unit.h` (Kommentar) | `platoon_slot` ist der Platz in der `.plt` (13.24, 13.29) | fertig |
+
+### Nahtstellen (in diesem Schritt umgesetzt, `app/mission_systems.cpp`)
+
+- `SequencePlayer` und `Retrieval` werden vor Create des Skripts angelegt (C1M2 startet die Sequenz DropShip in Create) und in Phase D nach Skript und Brücke getickt; Quelle der Sonderbefehle: "call retrieval" am Leutnant, solange `Retrieval::call_enabled()`; Blick der Kamera an die Steuerung (`camera_look`). Der Kamera-Einhänger der Sequenzen bleibt unverbunden (13.28).
+- Die Tabellenlandung meldet `DropshipLanded` (unit = `kNoUnit`) statt der Marken je Level.
+- Übergangsbrücke `bridge_legacy`: ausgehend `c1m2_sequence`, `c1m3_sequence` (Pfad aus der Sequenztabelle des Skripts) und `c1m2_rzone`, `c1m3_rzone` (Create und Activate bzw. Unlock); eingehend `SequenceEnded`, die erste `DropshipLanded`, `RetrievalCalled`, `RetrievalBoatLanded` (C1M7), `UnitRetrieved` (C1M3) als die alten Marken von C1M2 bis C1M7. Teile entfallen, sobald ein Skript umgestellt ist (Skript-Pakete nennen sie im Bericht).
+- Lauf danach (`--mission C1M2 --seed 1`, 200 Bilder): Landung erreicht das Skript ("c1m2_landung_fertig: 1"), Sequenz DropShip endet über den Platzhalter, Sprechkopf C1M2_Dialogue_DropShip mit Gesicht, Zieltext Zeile 658; `sequences` und `retrieval` antworten.
+
+### Umfang
+
+| Teil des Kriteriums | Pakete | Beleg bei der Integration |
+|---|---|---|
+| Kampagneneinsatz gewonnen | `w8-sequenzen`, `w8-rueckholung`, `w8-hud` ("call retrieval"), `w8-c1m2` (Skript und Entwurf `tools/restta-scripts/c1m2-sieg.txt`), `w8-waffen` (Strukturen als Ziel) | C1M2 per Skript gewonnen: Logzeile, `objectives` mit Ausgang gewonnen, `shot` des Endbildschirms |
+| Sieg führt weiter | `w8-nachbesprechung` | Nachbesprechung, `inplay.plt` mit C1M3 byte-gleich gelesen, Besprechung C1M3 im Bild |
+| Kampagne darüber hinaus | `w8-c1m4`, `w8-c1m6`, `w8-training`, `w8-waffen` (Fang, Geschosstyp, C3M4) | Skripte C1M1B bis C1M7 im Test bis Sieg mit echten Ereignissen |
+
+Später (Welle 9): Skripte C2M1 bis C3M7 und ENDGAME, Taktikkarten, Läufe auf dem XP-Testrechner, Linux und macOS.
+
+### Entscheidungen 13.27 bis 13.31 (vom Orchestrator gesetzt, Bestätigung offen)
+
+- 13.27: gemeinsame Ereignisse statt Marken je Level; Kennung der Sequenz wählt das Skript; `DropshipLanded` von Tabellenlandung und Landungsschiff, Skripte zählen nur die erste Landung; Nachrichten ohne eigene Art bleiben Marken mit Präfix.
+- 13.28: Kamera der Sequenzen nur mit `kSequenceCamera`, Freigabe immer am Ende; in der Vorbereitung nicht verbunden.
+- 13.29: `Unit::platoon_slot` bleibt der `.plt`-Platz (13.24).
+- 13.30: Umfang der Welle (oben).
+- 13.31: kein Video in Meilenstein 7, keine Frage nach dem Missionsfilm.
+
+### Prüfung (Build-Rechner, 4.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release): 0 Warnungen, 0 Fehler. `restta_tests` ohne `RESTTA_DATA` 1203 ok, 0 Fehler, 173 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 1376 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 8). `tools/check_xp.py`: XP ok für alle Exes in `build/Release` (14 Engine-Ziele, dazu die alte `restta_movieshot.exe` aus der Zeit vor 13.26).
+- Meilenstein 6 unverändert (Kopie von `tools/restta-scripts/c1m1a-sieg.txt` mit Bildnamen `welle8-vorbereitung-*.png`, `--mission C1M1A --seed 1`): Exit 0, "C1M1A: Worker bug killed ID=15" bei 163,0 s, "C1M1A: Mission completed" bei 186,1 s wie nach Welle 7.
+- Trockenbau aller neun `RESTTA_ONLY`-Ausdrücke aus `work/welle8.json` (je eigener Ordner `build/probe-<paket>`, danach gelöscht), für `w8-sequenzen` und `w8-rueckholung` mit vorübergehenden Linkproben (Leser, Abspieler, Rückholung, Wegnetz, Welt, INI), danach gelöscht: 9 von 9 ohne Warnung, `restta_tests` ohne und mit Daten grün, XP ok. Zwei Ausdrücke dabei ergänzt: `w8-hud` braucht `mission/scripts/c1m1a_table.cpp` (Test der Leiste nutzt die Dialoge von C1M1A), `w8-waffen` die Welt (`World::raycast` für die Sichtlinie). Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft eine Quelle eines anderen Pakets (auch typische künftige Dateien unter `ui/ingame/`, `ui/frontend/`, `mission/sequence_*`, `world/sse_file_*`, `tests/game/test_weapons_*`), jeder trifft die eigenen.
+- Nicht gelaufen: XP-Testrechner, Linux, macOS (ausgesetzt).
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -1098,3 +1154,4 @@ Unabhängig baubar: jedes Paket hängt nur an den neuen Headern und an Welle 2 b
 - 3.12.: Welle 7 integriert: alle zehn Pakete fertig und in `app/mission_systems` verbunden (Abschnitt Welle 7). Im Lauf belegt: `--sweep` über alle 25 Einsätze je 300 Ticks (Exit 0, Strike-Team im Wegnetz, Angriff der Bugs mit Schaden und Toten), Sieg in C1M1A führt über die Trainingsauswahl nach C1M1B, Speichern und Laden über 0x25 (`sg1.plt` und das geladene `inplay.plt` bis auf Zeitstempel und Prüfsumme gleich), Besprechungen von Training und C1M2 mit Karte, Text und Zugplätzen, alle drei Filme über den eigenen Indeo-5-Dekoder; Meilenstein 4, 5 und 6 erneut. Nicht erreicht: ein Missionsfilm (gibt es nicht, 13.17) und ein Kampagnensieg im Lauf; Meilenstein 7 darum nicht erreicht, bestätigt bleibt 6. Sieben Brüche behoben (Systeme nicht verbunden, Blick der Landung, Zugplätze 36 bis 56 gegen 0 bis 20, Pflichtausrüstung C1M1C, Skriptfahrt der Kamera, Kinobalken, Test der Steuerung). Voller Build ohne Warnung, `restta_tests` 1384 ok mit `RESTTA_DATA` (1208 ok, 176 übersprungen ohne), `check_xp.py` XP ok für 15 Exes. Entscheidungen 13.22 bis 13.25 vom Orchestrator gesetzt. Nächster Schritt: Architektur-Schritt und Welle 8 (Vorschlag oben).
 - 4.12.: HUD nach der Sichtung: Blende der Wurzel in der Tiefe der Wurzelansicht (Schlüssel 1000), deckt jetzt das HUD ab; Sprechkopf ohne Kinobalken oben bündig (0x52ca80); im Feld der gewählten Einheit Lebensring (0x4ac960) und Waffensymbol aus `UnitTypeIcons` (0x4ab3c0). Offen: Munitionsbalken, Markierung der aktiven Waffe, Leer-Symbol (0x4ac7a0).
 - 4.12.: Indeo-5-Dekoder entfernt (Entscheidung 13.26, Tabellen aus libavcodec unter LGPL), die Intro-Filme fallen vorerst weg. Danach `engine` auf master gemergt. Voller Build ohne Warnung, `restta_tests` 1375 ok mit `RESTTA_DATA`, `re_tests` ok, `check_xp.py` ok, Start ohne Filme direkt ins Hauptmenü.
+- 4.12.: Vorbereitung Welle 8 (Abschnitt oben): gemeinsame Ereignisse für Sequenzen, Landung, Rückholung, Fang und Sonderbefehle (13.27), Header für Sequenzdateien, Abspieler und Rückholung eingefroren und mit Platzhaltern in `app/mission_systems.cpp` verbunden, Übergangsbrücke der Marken je Level, Sonderbefehle im HUD, Entscheidungen 13.27 bis 13.31 vom Orchestrator gesetzt, Befunde aus Welle 7 in architektur.md 16, Probe C1M2 im echten Lauf (Wanzenlöcher fallen unter Gewehrfeuer), Aufträge `work/welle8.json` (neun Pakete, Ziel Meilenstein 7). Nächster Schritt: Welle 8.

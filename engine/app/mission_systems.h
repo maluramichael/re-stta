@@ -18,7 +18,9 @@
 //     B             Wanzenlöcher, Bug-KI
 //     C             Waffen
 //     D             Missionssteuerung und Skript, Brücke der Skriptmarken (Landung launch_v, Klappziele, Käfig),
-//                   Stand nach MissionRuntime::status, HUD aus dem Stand
+//                   seit der Vorbereitung von Welle 8 Abspieler der Skriptsequenzen und Rückholung (Ereignisse aus
+//                   game/events.h, 13.27) samt Übergangsbrücke der alten Marken je Level, Stand nach
+//                   MissionRuntime::status, HUD aus dem Stand
 //     E             Hörer und Ton, Modelle und Animation der Einheiten
 //   Zeichnen        Einheiten und Geschosse in der Welt, HUD und Auswahlrahmen in der Ebene Oberfläche
 //
@@ -47,6 +49,8 @@
 #include "mission/controller.h"
 #include "mission/mission_files.h"
 #include "mission/move.h"
+#include "mission/retrieval.h"
+#include "mission/sequence_player.h"
 #include "mission/start_positions.h"
 #include "mission/units.h"
 #include "nav/nav_mesh.h"
@@ -101,6 +105,10 @@ private:
     bool remove(game::units::UnitId id);
     void equip(game::units::Unit& u);
     void bridge_signals(uint64_t tick);
+    // Vorbereitung Welle 8: Übergang der Marken je Level (Welle 7) auf die gemeinsamen Ereignisse und zurück, solange
+    // ein Skript noch die alten Marken spricht (13.27). Entfällt je Level, sobald sein Skript umgestellt ist.
+    void bridge_legacy(const game::GameEvent& e);
+    void make_sequences_and_retrieval();
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
     void register_nodes_command();
@@ -140,6 +148,8 @@ private:
     std::unique_ptr<ai::BugAi> bug_ai_;
     std::unique_ptr<mission::Bugholes> bugholes_;
     std::unique_ptr<mission::MissionController> controller_;
+    std::unique_ptr<mission::SequencePlayer> sequences_;  // Vorbereitung Welle 8 (w8-sequenzen)
+    std::unique_ptr<mission::Retrieval> retrieval_;       // Vorbereitung Welle 8 (w8-rueckholung)
     std::unique_ptr<MissionAudio> audio_;
     std::unique_ptr<mission::UnitDebug> unit_debug_;
     std::unique_ptr<ui::ingame::Hud> hud_;
@@ -151,6 +161,7 @@ private:
     bool landed_ = false;            // Strike-Team abgesetzt (Skript launch_v oder Tabelle)
     bool landing_fallback_ = false;  // Skript soll im ersten Tick landen; sonst danach nach der Tabelle
     uint32_t sound_group_ = 0;
+    bool legacy_landed_ = false;     // Übergangsbrücke: erste Landung an die alten Marken gemeldet
     debug::Registration reg_nodes_;
 };
 

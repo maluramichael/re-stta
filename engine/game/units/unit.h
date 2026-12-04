@@ -121,7 +121,10 @@ struct Unit {
     uint32_t flags = 0;
     std::string label;        // Name für Skripte (Label, F-Zeile der Platzierung, Notiz); leer ohne
     std::string model;        // Modellpfad für gfx::ModelLibrary; leer = aus dem Typkatalog
-    int32_t platoon_slot = -1;  // Platz im Zug 0..20 (Strike-Team, misscont_create_units_4f00e0), -1 sonst
+    // Platz in der .plt-Datei (Strike-Team 36..56 ab mission::kStrikeTeamFirstSlot, misscont_create_units_4f00e0),
+    // -1 sonst. Platz im Strike-Team 0..20 über mission::strike_team_place (Entscheidung 13.24, bestätigt in der
+    // Vorbereitung von Welle 8 als einzige Regel; früher stand hier 0..20).
+    int32_t platoon_slot = -1;
     int32_t squad = -1;         // Trupp 0..9 (input::Action::SquadSelect), -1 ohne
     UnitId owner = kNoUnit;     // erzeugt von (Wanzenloch, Fahrzeug), kNoUnit ohne
 

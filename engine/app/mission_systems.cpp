@@ -5,6 +5,9 @@
 #include "core/log.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
+#include "mission/scripts/c1m2.h"
+#include "mission/scripts/c1m3.h"
+#include "world/sse_file.h"
 #include "nav/nav_file.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
@@ -170,6 +173,10 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
             rt_.status = controller_->status_view();
         }
         bridge_signals(t.tick);
+        // Vorbereitung Welle 8 (13.27): Sequenzen nach dem Skript (SequenceStart aus demselben Tick), dann die Rückholung
+        // (RetrievalBoatLanded aus dem Abspieler); ihre Ereignisse lesen Skript und HUD im nächsten Tick.
+        if (sequences_) sequences_->tick(t.seconds);
+        if (retrieval_) retrieval_->tick(t.seconds);
         // 13.20: Skripte, die selbst landen (C1M1B, C1M7: launch_v im ersten Tick), bekommen genau einen Tick; kam die
         // Marke nicht, setzt die Tabelle das Team ab (Vorschlag w7-einsatzstart, sonst stünde es bei (0, 0)).
         if (landing_fallback_) {
@@ -497,11 +504,18 @@ Status MissionSystems::load_script(Diagnostics*) {
     }
     if (const game_data::LocaleTable* loc = services_.locale)
         l.locale_text = [loc](int line) { return std::string(loc->line(line)); };
+    // Vorbereitung Welle 8: Blick der Kamera für Skripte (C1M2 Explosionen neben der Kamera).
+    l.camera_look = [this]() -> std::optional<mission::CameraLook> {
+        const input::CameraPose& p = scene_.camera_control().pose();
+        return mission::CameraLook{p.target, p.eye};
+    };
     controller_ = std::make_unique<mission::MissionController>(scene_.level(), rt_.units, rt_.events, rt_.rng,
                                                                 std::move(l));
     controller_->set_nav(nav_ ? &*nav_ : nullptr);
     controller_->set_world(&scene_.world());
     bridge_cursor_ = rt_.events.next_seq();
+    // Vor Create: C1M2 startet die Sequenz DropShip schon in Create (Nachricht 1).
+    make_sequences_and_retrieval();
     if (!controller_->load_script()) {
         log::info("Einsatz %s: kein Missionsskript für Klasse %d", scene_.map_name().c_str(),
                   scene_.level().script_class);
@@ -541,17 +555,12 @@ void MissionSystems::land_from_table(const char* why) {
     }
     log::info("%s (%s)", out.log_line.c_str(), why);
     after_landing(out, "tabelle");
-    // Landung an das Skript melden wie 0x915 nach der Landung des Schiffs (Berichte w7-skripte-c1m2, -c1m4, -c1m6):
-    // C1M2/C1M3 "dropship_landed", C1M4/C1M5 eigene Marke, C1M6/C1M7 "<level>_msg" mit a = 0x915.
-    const std::string& m = scene_.map_name();
+    // Landung an das Skript melden wie 0x915 nach der Landung des Schiffs (seit der Vorbereitung von Welle 8 als
+    // GameEvent DropshipLanded mit unit = kNoUnit, 13.27; die alten Marken je Level setzt bridge_legacy daraus).
     game::GameEvent e;
-    e.kind = game::EventKind::ScriptSignal;
+    e.kind = game::EventKind::DropshipLanded;
     e.pos = out.position;
-    if (files::iequals(m, "C1M2") || files::iequals(m, "C1M3")) e.text = "dropship_landed";
-    else if (files::iequals(m, "C1M4")) e.text = "c1m4_dropship_landed";
-    else if (files::iequals(m, "C1M5")) e.text = "c1m5_dropship_landed";
-    else if (files::iequals(m, "C1M6")) e.text = "c1m6_msg", e.a = 0x915;
-    if (!e.text.empty()) rt_.events.push(std::move(e));
+    rt_.events.push(std::move(e));
 }
 
 void MissionSystems::after_landing(const mission::StartLanding& landing, const char* source) {
@@ -703,6 +712,7 @@ bool MissionSystems::remove(units::UnitId id) {
 void MissionSystems::bridge_signals(uint64_t tick) {
     namespace sc = mission::scripts;
     rt_.events.read(bridge_cursor_, [&](const game::GameEvent& e) {
+        bridge_legacy(e);
         if (e.kind != game::EventKind::ScriptSignal) return;
         if (e.text == sc::kSignalLaunch) {
             // Seit Welle 7: Plätze gegen das Wegnetz gekürzt (13.21 c), Blick aus der Startplatz-Tabelle (belegt je
@@ -739,6 +749,120 @@ void MissionSystems::bridge_signals(uint64_t tick) {
             log::debug("Skriptmarke %s (a=%d b=%d) ohne Umsetzung", e.text.c_str(), e.a, e.b);
         }
     });
+}
+
+// ---------------------------------------------------------------- Sequenzen und Rückholung (Vorbereitung Welle 8)
+
+void MissionSystems::make_sequences_and_retrieval() {
+    const files::FileSystem* fs = services_.files;
+    mission::SequencePlayer::Hooks sh;
+    sh.spawn = [this](const mission::SpawnRequest& req) { return spawn(req); };
+    sh.remove = [this](units::UnitId id) { return remove(id); };
+    sh.play_effect = [this](int effect, std::optional<vec3> pos) {
+        if (controller_) controller_->play_effect(effect, pos);
+    };
+    sh.ground = [this](float x, float y) { return scene_.ground_height(x, y); };
+    // Kamera der Sequenz (kSequenceCamera): noch nicht verbunden (Integration Welle 8: GameCamera führen, Eingabe sperren
+    // und bei nullopt sicher freigeben). Ohne Einhänger bleibt die Kamera beim Strike-Team und die Eingabe frei.
+    sequences_ = std::make_unique<mission::SequencePlayer>(
+        rt_.units, rt_.events,
+        [fs](std::string_view path) -> Result<world::SseFile> {
+            if (!fs) return Error{"keine Dateischicht"};
+            return world::load_sse(*fs, path);
+        },
+        std::move(sh));
+    mission::Retrieval::Hooks rh;
+    rh.node_position = [this](std::string_view note) -> std::optional<vec3> {
+        return controller_ ? controller_->node_position(note) : std::nullopt;
+    };
+    retrieval_ = std::make_unique<mission::Retrieval>(rt_.units, rt_.events, std::move(rh));
+    // "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
+    if (hud_) {
+        hud_->set_special_commands([this](const units::Unit& u) -> uint32_t {
+            if (!retrieval_ || !u.has(units::UnitLeader) || !retrieval_->call_enabled()) return 0;
+            return ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
+        });
+    }
+}
+
+// Übergangsbrücke der Marken je Level aus Welle 7 (13.27). Ausgehend (Skript -> Abspieler, Rückholung) nur C1M2 und
+// C1M3, die Skripte des kritischen Wegs; eingehend (Ende der Sequenzen, Landung, Ruf der Rückholung) für alle Skripte,
+// die noch auf ihre alten Marken warten. Stellt ein Paket der Welle 8 sein Skript auf die Ereignisse um, entfällt sein
+// Teil hier (Integration); ein umgestelltes Skript liest die alten Marken nicht mehr, doppelte Wirkung gibt es nicht.
+void MissionSystems::bridge_legacy(const game::GameEvent& e) {
+    namespace sc = mission::scripts;
+    using game::EventKind;
+    const std::string& m = scene_.map_name();
+    const bool c1m2 = files::iequals(m, "C1M2"), c1m3 = files::iequals(m, "C1M3");
+    const auto signal = [this](std::string_view text, int32_t a = 0, int32_t b = 0, vec3 pos = {},
+                               units::UnitId unit = units::kNoUnit) {
+        game::GameEvent s;
+        s.kind = EventKind::ScriptSignal;
+        s.text = std::string(text);
+        s.a = a;
+        s.b = b;
+        s.pos = pos;
+        s.unit = unit;
+        rt_.events.push(std::move(s));
+    };
+    switch (e.kind) {
+        case EventKind::ScriptSignal: {
+            // Ausgehend: Sequenz starten (a = Index der Tabelle des Skripts).
+            if ((c1m2 && e.text == sc::kSignalC1m2Sequence) || (c1m3 && e.text == sc::kSignalC1m3Sequence)) {
+                std::string_view path;
+                if (c1m2) {
+                    for (const sc::C1m2Sequence& q : sc::c1m2_sequences())
+                        if (q.index == e.a) path = q.path;
+                } else {
+                    for (const sc::C1m3Sequence& q : sc::c1m3_sequences())
+                        if (q.index == e.a) path = q.path;
+                }
+                if (path.empty()) log::warn("Brücke: Sequenz %d von %s unbekannt", e.a, m.c_str());
+                else (void)mission::start_sequence(rt_.events, e.a, path);
+                return;
+            }
+            // Ausgehend: Rückholzone. C1M2 a = 1 aktiv; C1M3 a = 1 aktiv, 2 frei (Boot gelandet).
+            if ((c1m2 && e.text == sc::kSignalC1m2RZone) || (c1m3 && e.text == sc::kSignalC1m3RZone)) {
+                if (e.a == 1) {
+                    (void)mission::retrieval_zone(rt_.events, mission::RetrievalAction::Create, "RZone", e.pos);
+                    (void)mission::retrieval_zone(rt_.events, mission::RetrievalAction::Activate, "RZone", e.pos);
+                } else if (e.a == 2) {
+                    (void)mission::retrieval_zone(rt_.events, mission::RetrievalAction::Unlock, "RZone", e.pos);
+                }
+                return;
+            }
+            return;
+        }
+        case EventKind::SequenceEnded:
+            if (c1m2 || c1m3) signal(sc::kSignalSequenceEnd, e.a);
+            else if (files::iequals(m, "C1M4")) signal("c1m4_sse_end", e.a);
+            else if (files::iequals(m, "C1M5")) signal("c1m5_sse_end", e.a);
+            else if (files::iequals(m, "C1M6")) signal("c1m6_msg", 0xc13, e.a);
+            else if (files::iequals(m, "C1M7")) signal("c1m7_msg", 0xc13, e.a);
+            return;
+        case EventKind::DropshipLanded:
+            // Die alten Skripte erwarten genau eine Landung (Verhalten der Integration von Welle 7).
+            if (legacy_landed_) return;
+            legacy_landed_ = true;
+            if (c1m2 || c1m3) signal(sc::kSignalDropshipLanded, 0, 0, e.pos);
+            else if (files::iequals(m, "C1M4")) signal("c1m4_dropship_landed", 0, 0, e.pos);
+            else if (files::iequals(m, "C1M5")) signal("c1m5_dropship_landed", 0, 0, e.pos);
+            else if (files::iequals(m, "C1M6")) signal("c1m6_msg", 0x915, 0, e.pos);
+            return;
+        case EventKind::RetrievalCalled:
+            if (c1m2 || c1m3) signal(sc::kSignalCallRetrieval, 0, 0, {}, e.unit);
+            else if (files::iequals(m, "C1M4")) signal("c1m4_call_retrieval", 0, 0, {}, e.unit);
+            else if (files::iequals(m, "C1M5")) signal("c1m5_call_retrieval", 0, 0, {}, e.unit);
+            else if (files::iequals(m, "C1M6")) signal("c1m6_msg", 0x935, 0, {}, e.unit);
+            return;
+        case EventKind::RetrievalBoatLanded:
+            if (files::iequals(m, "C1M7")) signal("c1m7_msg", 0x917, 0, e.pos);
+            return;
+        case EventKind::UnitRetrieved:
+            if (c1m3) signal(sc::kSignalUnitRetrieved, e.a, 0, {}, e.unit);
+            return;
+        default: return;
+    }
 }
 
 // ---------------------------------------------------------------- Oberfläche und Debug

@@ -23,6 +23,8 @@
 #include "game/units/unit.h"
 #include "game/units/unit_types.h"
 #include "game_data/unit_type_lookup.h"
+#include "mission/retrieval.h"
+#include "mission/sequence_player.h"
 #include "mission/commands.h"
 #include "mission/level_table.h"
 #include "mission/mission_task.h"
@@ -41,6 +43,7 @@
 #include "render/terrain_renderer.h"
 #include "render/types.h"
 #include "ui/cursor.h"
+#include "ui/ingame/hud.h"
 #include "ui/movie_screen.h"
 #include "video/movie_player.h"
 #include "ui/frontend/front_end.h"
@@ -48,6 +51,7 @@
 #include "ui/text.h"
 #include "video/video_table.h"
 #include "world/camera.h"
+#include "world/sse_file.h"
 #include "world/terrain_mesh.h"
 #include "world/world.h"
 
@@ -281,4 +285,40 @@ TEST("schnittstellen: Header der Welle 7 übersetzen, Vorgaben") {
     NoMovie m;
     CHECK(!m.start("FMV/Hasbro Logo.avi"));
     CHECK(!m.playing());
+}
+
+TEST("schnittstellen: Header der Welle 8 übersetzen, Kurzformen der Ereignisse") {
+    using namespace restta;
+    game::EventQueue q;
+    q.begin_tick(5);
+    (void)mission::start_sequence(q, 2, "Export/SSE/c1m2/ret-in.SSE", game::kSequenceCamera, 14);
+    (void)mission::retrieval_zone(q, mission::RetrievalAction::Activate, "RZone", vec3{1.0f, 2.0f, 3.0f}, 1);
+    uint64_t cursor = 0;
+    int n = 0;
+    q.read(cursor, [&](const game::GameEvent& e) {
+        if (n == 0) {
+            CHECK(e.kind == game::EventKind::SequenceStart);
+            CHECK_EQ(e.a, 2);
+            CHECK_EQ(e.b, game::kSequenceCamera);
+            CHECK_EQ(e.unit, game::units::UnitId{14});
+            CHECK_EQ(e.text, std::string("Export/SSE/c1m2/ret-in.SSE"));
+        } else {
+            CHECK(e.kind == game::EventKind::RetrievalZone);
+            CHECK_EQ(e.a, static_cast<int32_t>(mission::RetrievalAction::Activate));
+            CHECK_EQ(e.b, 1);
+            CHECK_EQ(e.text, std::string("RZone"));
+            CHECK_NEAR(e.pos.y, 2.0f, 1e-6f);
+        }
+        ++n;
+    });
+    CHECK_EQ(n, 2);
+    const mission::MissionStatus st;
+    CHECK(st.objective_text.empty());
+    CHECK_EQ(st.result_line, -1);
+    CHECK_EQ(ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval), 1u);
+    CHECK_EQ(ui::ingame::special_bit(ui::ingame::SpecialCommand::Truck), 2u);
+    CHECK(mission::Retrieval::kLeaderRange == 40.0f);
+    const world::SseFile f;
+    CHECK_EQ(f.length, 0u);
+    CHECK(world::kSseTicksPerSecond == 4800.0);
 }
