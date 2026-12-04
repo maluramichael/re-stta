@@ -156,7 +156,8 @@ public:
     bool has_game_data() const { return has_game_data_; }
     const config::Settings& settings() const { return settings_; }
     const config::SettingsLocation& settings_location() const { return settings_location_; }
-    bool no_movies() const { return command_line_.no_movies || settings_.no_movies; }
+    // Immer: ohne Bild-Dekoder (video/movie_player.cpp, Entscheidung 04.12.2026) fallen die Intro-Filme weg.
+    bool no_movies() const { return true; }
 
     Profiler& profiler() { return profiler_; }
     files::FileSystem& files() { return files_; }

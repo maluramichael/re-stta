@@ -1,5 +1,9 @@
 // Filmspieler (Kopf in movie_player.h, Paket w7-film).
 //
+// Ohne Bild-Dekoder (Entscheidung 04.12.2026): Der Indeo-5-Dekoder aus Welle 6 stützte sich auf Tabellen aus
+// libavcodec (LGPL) und ist entfernt. Der Spieler liest Videochunks, zählt Bilder und spielt den Ton, rgba() bleibt
+// leer. Die Engine überspringt die Intro-Filme darum (Engine::no_movies).
+//
 // Ablauf: open liest Kopf und Index über AviFile (nur Kopf und Index, Chunks einzeln), sucht den Videostrom "IV50" und
 // einen Tonstrom (PCM 16 Bit oder MS ADPCM 4 Bit) und füllt den Ton für die erste Zeit vor. advance rückt die Zeit vor,
 // dekodiert alle fälligen Bilder in Dateireihenfolge (auch die, die nicht gezeigt werden: Zwischenbilder bauen auf
@@ -22,7 +26,6 @@
 #include "audio/adpcm.h"
 #include "core/log.h"
 #include "video/avi.h"
-#include "video/indeo5.h"
 
 #include <algorithm>
 #include <atomic>
@@ -112,13 +115,12 @@ enum class AudioCodec : uint8_t { None, Pcm16, MsAdpcm };
 }  // namespace
 
 struct MoviePlayer::Impl {
-    explicit Impl(AviFile f, int width, int height) : file(std::move(f)), decoder(width, height) {}
+    explicit Impl(AviFile f) : file(std::move(f)) {}
 
     AviFile file;
     MovieInfo info;
     int video_stream = -1;
     double fps = 0.0;
-    Indeo5Decoder decoder;
     std::vector<uint8_t> chunk;  // Lesepuffer für Chunks
     std::vector<uint8_t> rgba;   // leer bis zum ersten Bild
     double time = 0.0;
@@ -151,7 +153,7 @@ struct MoviePlayer::Impl {
         return f >= static_cast<double>(info.frame_count) ? info.frame_count : static_cast<int>(f);
     }
 
-    // Dekodiert Bild i; true, wenn danach ein anderes Bild im Dekoder liegt.
+    // Liest Bild i; true wäre "neues Bild", ohne Dekoder nie.
     bool decode_frame(int i) {
         const size_t n = static_cast<size_t>(i);
         const AviChunk* c = file.chunk(video_stream, n);
@@ -165,29 +167,8 @@ struct MoviePlayer::Impl {
             ++decode_errors;
             return false;
         }
-        const Result<Indeo5Frame> r = decoder.decode(chunk);
-        if (!r.ok()) {
-            if (decode_errors < 5) log::warn("Film %s Bild %d: %s", info.path.c_str(), i, r.error().c_str());
-            ++decode_errors;
-            return false;
-        }
         frame_index = i;
-        return r->changed;
-    }
-
-    // Bild im Dekoder nach rgba; false, wenn es nicht passt (rgba bleibt beim letzten Bild).
-    bool convert() {
-        const YuvFrame& f = decoder.frame();
-        if (f.width != info.width || f.height != info.height) {
-            // Größe im GOP-Kopf weicht vom AVI-Kopf ab: rgba() bleibt beim letzten passenden Bild.
-            if (decode_errors < 5)
-                log::warn("Film %s: Bildgröße %dx%d statt %dx%d", info.path.c_str(), f.width, f.height, info.width,
-                          info.height);
-            ++decode_errors;
-            return false;
-        }
-        rgba.resize(static_cast<size_t>(info.width) * static_cast<size_t>(info.height) * 4u);
-        return yuv410_to_rgba(f, rgba, static_cast<size_t>(info.width) * 4u);
+        return false;
     }
 
     // Ein Ton-Chunk nach pending (pending ist leer).
@@ -297,7 +278,7 @@ Result<MoviePlayer> MoviePlayer::open(const files::FileSystem& fs, std::string_v
     const int frame_count = static_cast<int>(std::min<uint32_t>(v.length, 0x7fffffffu));
 
     MoviePlayer p;
-    p.impl_ = std::make_unique<Impl>(file.take(), width, height);
+    p.impl_ = std::make_unique<Impl>(file.take());
     Impl& m = *p.impl_;
     m.video_stream = vs;
     m.fps = fps;
@@ -354,10 +335,8 @@ bool MoviePlayer::advance(double seconds) {
         if (m.decode_frame(m.next_frame)) changed = true;
         ++m.next_frame;
     }
-    // Nur das letzte fällige Bild wird umgerechnet; übersprungene braucht niemand als RGBA.
-    const bool fresh = changed && m.convert();
     m.fill_audio();
-    return fresh;
+    return changed;
 }
 
 double MoviePlayer::time() const { return impl_->time; }
