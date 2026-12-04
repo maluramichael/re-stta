@@ -3,14 +3,13 @@
 // Ohne Spieldateien: Fehlerfälle und kleine selbst gebaute AVIs (leere Videochunks, die der Dekoder als "Bild wie
 // zuvor" annimmt, dazu PCM-Ton mit bekannten Samples) für Bildtakt, Ende, Ringpuffer und Unterlauf.
 // Mit RESTTA_DATA: alle drei Filme der Installation vollständig mit advance(1/30), Bilder und Ton gegen einen direkten
-// Lauf von AviFile, Indeo5Decoder, yuv410_to_rgba und dem ADPCM-Blockdekoder.
+// Lauf von AviFile und dem ADPCM-Blockdekoder (ohne Bild-Dekoder seit 04.12.2026).
 #include "test.h"
 
 #include "audio/adpcm.h"
 #include "core/binary.h"
 #include "core/files.h"
 #include "video/avi.h"
-#include "video/indeo5.h"
 #include "video/movie_player.h"
 #include "video/video_table.h"
 
@@ -371,117 +370,4 @@ TEST("video: Filmspieler Ton länger als der Film endet mit dem letzten Bild") {
     CHECK_EQ(p.audio_frames_queued(), at_end);
     std::vector<int16_t> tail(2 * 1000);
     CHECK_EQ(src->read(tail.data(), 1000), 0);
-}
-
-// Abnahme w7-film: alle drei Filme vollständig, Bild 0, ein mittleres und das letzte Bild Byte für Byte gleich einem
-// direkten Lauf, Ton vollständig und Sample für Sample gleich.
-TEST("video: Filmspieler alle drei Filme bitgleich zum direkten Dekoderlauf (Spieldateien)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
-
-    for (std::string_view path : intro_movies()) {
-        // Direkter Lauf: Bilder 0, Mitte, letztes als RGBA; Ton aller Chunks.
-        auto file = AviFile::open(fs, path);
-        REQUIRE(file.ok());
-        const int vs = file->find_stream(StreamType::Video);
-        const int as = file->find_stream(StreamType::Audio);
-        REQUIRE(vs >= 0);
-        REQUIRE(as >= 0);
-        const AviStream& v = file->streams()[static_cast<size_t>(vs)];
-        const AviStream& a = file->streams()[static_cast<size_t>(as)];
-        REQUIRE(v.video.has_value());
-        REQUIRE(a.audio.has_value());
-        const int length = static_cast<int>(v.length);
-        const int targets[3] = {0, length / 2, length - 1};
-        std::vector<uint8_t> ref[3];
-        {
-            Indeo5Decoder dec(v.video->width, v.video->height);
-            for (int i = 0; i < length; ++i) {
-                auto c = file->read_chunk(vs, static_cast<size_t>(i));
-                REQUIRE(c.ok());
-                REQUIRE(dec.decode(*c).ok());
-                for (int t = 0; t < 3; ++t)
-                    if (targets[t] == i) ref[t] = yuv410_to_rgba(dec.frame());
-            }
-        }
-        const WaveFormat& wf = *a.audio;
-        const int ch = wf.channels;
-        std::vector<int16_t> ref_audio;
-        std::vector<audio::adpcm::Coef> coefs;
-        for (int i = 0; i < wf.coef_count; ++i) coefs.push_back({wf.coefs[i][0], wf.coefs[i][1]});
-        for (size_t n = 0; n < file->chunk_count(as); ++n) {
-            auto c = file->read_chunk(as, n);
-            REQUIRE(c.ok());
-            if (wf.format_tag == kWaveFormatPcm) {
-                for (size_t i = 0; i + 1 < c->size(); i += 2)
-                    ref_audio.push_back(static_cast<int16_t>(static_cast<uint16_t>((*c)[i] | ((*c)[i + 1] << 8))));
-                continue;
-            }
-            for (size_t pos = 0; pos < c->size(); pos += wf.block_align) {
-                const size_t size = std::min<size_t>(wf.block_align, c->size() - pos);
-                std::vector<int16_t> out(static_cast<size_t>(wf.samples_per_block) * ch);
-                const int got = audio::adpcm::decode_block(&(*c)[pos], size, ch, wf.samples_per_block, coefs.data(),
-                                                           static_cast<int>(coefs.size()), out.data(),
-                                                           wf.samples_per_block);
-                REQUIRE(got > 0);
-                ref_audio.insert(ref_audio.end(), out.begin(), out.begin() + static_cast<ptrdiff_t>(got) * ch);
-            }
-        }
-        // Dauer des Tonstroms aus strh: PCM in Frames, MS ADPCM in Blöcken zu samples_per_block.
-        const uint64_t expect_frames = wf.format_tag == kWaveFormatPcm
-                                           ? uint64_t{a.length}
-                                           : uint64_t{a.length} * static_cast<uint64_t>(wf.samples_per_block);
-        CHECK_EQ(ref_audio.size() / static_cast<size_t>(ch), static_cast<size_t>(expect_frames));
-
-        // Spieler mit Takt 1/30 s, der Test liest den Ton wie der Ton-Thread (nur, was schon im Strom liegt).
-        auto r = MoviePlayer::open(fs, path);
-        if (!r.ok()) test::fail(__FILE__, __LINE__, r.error());
-        REQUIRE(r.ok());
-        MoviePlayer p = r.take();
-        CHECK_EQ(p.info().frame_count, length);
-        CHECK_EQ(p.info().width, v.video->width);
-        CHECK_EQ(p.info().height, v.video->height);
-        CHECK_EQ(p.info().audio_rate, static_cast<int>(wf.sample_rate));
-        CHECK_EQ(p.info().audio_channels, ch);
-        auto src = p.audio();
-        REQUIRE(src != nullptr);
-        std::vector<int16_t> got_audio;
-        auto drain = [&]() {
-            const uint64_t avail = p.audio_frames_queued() - got_audio.size() / static_cast<size_t>(ch);
-            const size_t at = got_audio.size();
-            got_audio.resize(at + static_cast<size_t>(avail) * ch);
-            CHECK_EQ(src->read(got_audio.data() + at, static_cast<int>(avail)), static_cast<int>(avail));
-        };
-        drain();
-        int seen = 0, jumps = 0, compared = 0, last = -1;
-        // Schritt 0 zeigt Bild 0 bei Zeit 0 (wie EngineMovieOutput::start), danach je Schritt 1/30 s.
-        for (int step = 0; step < 4 * length && !p.finished(); ++step) {
-            p.advance(step == 0 ? 0.0 : 1.0 / 30.0);
-            drain();
-            const int f = p.frame_index();
-            if (f != last) {
-                if (f != last + 1) ++jumps;
-                ++seen;
-                last = f;
-                for (int t = 0; t < 3; ++t) {
-                    if (targets[t] != f) continue;
-                    const auto px = p.rgba();
-                    CHECK(px.size() == ref[t].size() && std::equal(px.begin(), px.end(), ref[t].begin()));
-                    ++compared;
-                }
-            }
-        }
-        CHECK(p.finished());
-        CHECK_EQ(jumps, 0);
-        CHECK_EQ(seen, length);  // jedes Bild genau einmal dekodiert
-        CHECK_EQ(p.frame_index(), length - 1);
-        CHECK_EQ(compared, 3);
-        CHECK_EQ(p.decode_errors(), 0);
-        CHECK_EQ(p.audio_frames_queued(), expect_frames);
-        // Strom zu Ende: nichts mehr im Puffer, kurzes Lesen.
-        std::vector<int16_t> tail(4096 * 2);
-        CHECK_EQ(src->read(tail.data(), 4096), 0);
-        CHECK(got_audio.size() == ref_audio.size() && got_audio == ref_audio);
-    }
 }

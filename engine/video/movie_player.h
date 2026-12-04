@@ -1,7 +1,7 @@
 // Filmspieler (docs/engine/ton-video.md T11, Meilenstein 7; Vorbereitung Welle 7, architektur.md 7).
 //
 // Eingefroren seit der Vorbereitung von Welle 7, Umsetzung Paket w7-film (video/movie_player.cpp). Spielt eine AVI der
-// Installation (video/avi.h) mit Bild über den eigenen Indeo-5-Dekoder (video/indeo5.h) und Ton (PCM 16 Bit oder
+// Installation (video/avi.h) ohne Bild (der Indeo-5-Dekoder ist seit 04.12.2026 entfernt, rgba() bleibt leer) und Ton (PCM 16 Bit oder
 // MS ADPCM, audio/adpcm.h; Koeffizienten aus strf wie audio/wav.h) ab. Ohne Fenster, ohne OpenGL, ohne Tongerät
 // testbar: Bilder kommen als RGBA im Speicher, der Ton als audio::StreamSource für den Mischer.
 //
