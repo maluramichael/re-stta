@@ -52,7 +52,7 @@ struct SsePositionKey {
     uint32_t time = 0;
     vec3 tangent_in;   // in m je Einheit, belegt (curve_eval_51c5a0)
     vec3 tangent_out;  // in m je Einheit, belegt (curve_eval_51c5a0)
-    vec3 position;     // in m (Datei in cm, beim Lesen durch 100)
+    vec3 position;     // in m (Datei in cm, beim Lesen mal 0.01f 0x55c31c, Tangenten ebenso)
 };
 
 struct SseRotationKey {

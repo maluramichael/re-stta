@@ -1,246 +1,378 @@
-# ENTWURF (Paket w8-c1m2, 4.12.): Abnahme Meilenstein 7, Kampagneneinsatz C1M2 bis zum Sieg (docs/engine.md
-# "Vorbereitung Welle 8", architektur.md 14 Welle 8 Verbindung 5). Nicht gelaufen: restta braucht alle Pakete der
-# Welle 8 (Abspieler der Sequenzen, Rückholung, Sonderbefehle im HUD, Picker). Zustand ändert dieses Skript nur über
-# click, drag und key (Entscheidung 13.13, keine Cheats); die übrigen Befehle lesen nur (units, objectives, orders,
-# weapons, hud, bugs, nodes, sequences, retrieval, state, stats).
-# Aufruf im Spielordner:
-#   restta.exe --background --settings <Temp>/restta.ini --mission C1M2 --seed 1 \
+# Abnahme Meilenstein 7 (Integration Welle 8): Kampagneneinsatz C1M2 per --script bis zum Sieg, danach
+# Nachbesprechung, inplay.plt mit C1M3 und Besprechung C1M3. Zustand ändert das Skript nur über click, drag und key
+# (Entscheidung 13.13, keine Cheats); die übrigen Befehle lesen nur.
+# Aufruf im Spielordner (Weiterspielen mit platoons/inplay.plt der Installation, Level C1M2; Spielstände gehen nach
+# <Temp>/platoons, 13.14):
+#   restta.exe nomovies --background --settings <Temp>/restta.ini --seed 1 \
 #              --script <Repo>/tools/restta-scripts/c1m2-sieg.txt
-# Bilder unter ~/.claude/screenshots/re-stta/3251/welle8-c1m2-*.png. Exit-Code 0, wenn der Sieg erreicht ist.
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle8-c1m2-*.png. Exit-Code 0 mit Sieg und Besprechung C1M3.
 #
-# Ablauf nach fn_4b1a30 (mission/scripts/c1m2.h): Landung, Sequenz DropShip zu Ende (Kamera der Sequenz, Eingabe
-# gesperrt, etwa 33 s), alle fünf Wanzenlöcher zerstören (Gewehrfeuer des Strike-Teams in der Nähe reicht, Probe der
-# Vorbereitung), dann ist die Rückholzone RZone aktiv; das Strike-Team geht zur RZone, der Leutnant (Einheit 14) ruft
-# mit dem Sonderbefehl "call retrieval" das Boot, die Sequenz ret-in (abgeschossenes Boot, Kamera, etwa 20 s) endet,
-# nach 12 s 0x924 mit 1. C1M2 schreibt selbst keine Siegzeile; der Sieg ist belegt durch
-#   ">[MISSIONCONTROLLER] A mission task has informed the mission controller that the missioned objectives have been
-#    met! SUCCESS!! Hooray!!! :)" (0x584fbc, mission/mission_task.cpp) und
-#   "Missionssteuerung: Ausgang gewonnen (Mission completed)" (mission/controller.cpp),
-# dazu objectives mit "ausgang: gewonnen" und ein Bild des Endbildschirms.
+# Entstehung: Weg und Wartezeiten aus einem Live-Lauf über --debug-dir (Integration Welle 8): Wegpunkte sind Knoten
+# des Wegnetzes (höchstens 50 m auseinander, 3 m in Richtung des nächsten verschoben), vor jedem Schritt dreht ein
+# Ziehen mit der rechten Taste die Kamera in Laufrichtung (Gieren g, Blick (sin g, -cos g), 0.01 rad je Pixel).
+# Wiederholte Klicks auf denselben Punkt sind Mitschnitt: der Bodentreffer lag dort hinter einem Hang. Formation
+# Extended Line (F3), damit Befehle die Plätze der Vorlage nehmen; der letzte Schritt vor jedem Loch zeigt auf das
+# Loch, damit die Linie quer zur Schussrichtung steht. Löcher in der Reihenfolge 1, 5, 4, 3, 2 (Einheiten 9, 13, 12,
+# 11, 10); jedes fällt unter dem Feuer des Strike-Teams, belegt über den Zieltext "There are N Bugholes left".
+# Danach Rückholzone: Leutnant (Einheit 14) mit dem Team am Nachbarknoten MDoor der RZone, Formation Circle (F6, 8 m)
+# hält die Region der Zone frei (Wert +8 zählt Terraner, Befund w8-rueckholung), Ruf über command_14 (w8-hud).
+# ret-in ist das abgeschossene Boot (w8-c1m2), 12 s nach seinem Ende 0x924 mit 1: Sieg.
 #
-# Geografie aus der Probe der Vorbereitung (--mission C1M2 --seed 1, Befehle units und nodes): Strike-Team nach der
-# Landung um (466.5, 718.8); Wanzenlöcher Einheiten 9 bis 13 bei (686.90, 716.95), (598.48, 453.67), (301.76, 355.11),
-# (152.57, 325.42), (246.04, 648.79); RZone (607.85, 133.58). Reihenfolge: Loch 1 (Osten), Loch 5, Loch 4, Loch 3,
-# Loch 2, RZone (1783 m). Schritte zu höchstens 35 m, je Loch 20 m davor anhalten. Die Kamera folgt dem Strike-Team im
-# Abstand 50 m (zweimal KpMinus); vor jeder Strecke dreht ein Ziehen mit der rechten Taste die Kamera in Laufrichtung
-# (Gieren g, Blick (sin g, -cos g), drag_rotate 0.01 rad je Pixel nach links; Start 3.142 = +y), damit jedes Ziel
-# world:X,Y in der oberen Bildhälfte außerhalb der HUD-Tafeln liegt.
-#
-# Was die Integration prüfen und anpassen muss:
-# - Auswahl: ob das Rahmenziehen links das ganze Strike-Team wählt (state "gewählt"); sonst anders wählen.
-# - Laufzeit je Schritt (wait 300 Bilder) und je Loch (wait 450): mit units/orders nachmessen.
-# - Gieren nach jedem Ziehen mit state (kamera gieren=...) gegen die Werte im Kommentar vergleichen.
-# - Ziele world:X,Y, die nicht im Bild liegen (Hügel, Kante der Karte): Zwischenpunkt einfügen.
-# - Je Loch gibt es keine eigene Logzeile; gewartet wird mit wait, belegt mit objectives (c1m2_löcher). Unabhängig von
-#   der Reihenfolge der Löcher ist nur die Logzeile "Unit entering SS6" (alle Löcher, 0x56dd3c); state "zeile 657)"
-#   (noch ein Loch, 0x291) gilt nur kurz und taugt nicht für waitfor.
-# - Name des Sonderbefehls "call retrieval" aus Debug hud, Zeile "sonderbefehle:" (Paket w8-hud); hier vermutet
-#   command_14. Frei erst, wenn der Leutnant höchstens 40 m vom Knoten RZone steht und kein Terraner in der Region
-#   der Zone ist (Befund w8-rueckholung, Zustand Blocked "Clear The Retrieval Zone!"): darum hält das Strike-Team
-#   25 m vor dem Knoten (Zustand in retrieval prüfen; steht jemand in der Zone, einen Schritt zurück).
-
-# Einsatz geladen, Blenden fertig, Strike-Team gelandet (Tabellenlandung, DropshipLanded).
-waitfor state "ladebildschirm: aus" 1800
+# STAND (Integration Welle 8, 4.12.): nicht gewonnen. Lauf mit --seed 1: Landung, DropShip mit Dialog, Löcher 1, 5,
+# 4 und 3 zerstört (Zieltext bis "There is 1 Bughole left"), am Loch 2 töten Krieger im Nahkampf vier Soldaten und
+# den Leutnant (Logzeilen "Tod: Einheit 14 ... durch Typ 148", 754 s); waitfor "Unit entering SS6" läuft ab, Exit 3.
+# Der Teil ab der Rückholzone (MDoor, command_14, ret-in, Nachbesprechung, Besprechung C1M3) lief noch nie.
+waitfor ui ContinueGame 900
+waitfor state "bildschirmblende: aus" 300
+click ContinueGame
+waitfor ui c5 300
+waitfor state "bildschirmblende: aus" 300
+click c5
+waitfor ui LaunchTeam 300
+waitfor state "bildschirmblende: aus" 300
+click LaunchTeam
+waitfor state "einsatz: C1M2 läuft" 1800
 waitfor state "wurzelblende: aus" 600
-waitfor state "einsatz: C1M2 läuft" 600
 wait 30
-units
-objectives
+state
 sequences
-retrieval
-nodes RZone
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-start.png
-
-# Sequenz DropShip mit Kamera: warten, bis sie endet (Zieltext 0x292 = Zeile 658 erscheint erst dann, Dialog
-# C1M2_Dialogue_DropShip) und die Eingabe frei ist.
 waitfor state "zeile 658)" 2400
+objectives
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-dropship-dialog.png
 waitfor state "dialog: -" 3000
 waitfor state "eingabe_frei: ja" 600
-objectives
 wait 30
-
-# Kamera auf 50 m, Strike-Team wählen.
+key KpMinus
 key KpMinus
 key KpMinus
 drag 200,130 440,330 left 10
-waitfor state "gewählt: 1" 60
-state
-
-# Strecke 1: nach Osten zu Loch 1 (Gieren 3.142 -> 1.562, +x).
-drag 241,240 399,240 right 10
+waitfor state "gewählt: 12" 60
+key F3
 wait 5
-state
-click world:499.9,718.5 right
+drag 250,240 431,240 right 10
+wait 5
+click world:511.0,703.2 right
+wait 256
+click world:546.7,700.5 right
+wait 221
+drag 375,240 306,240 right 10
+wait 5
+click world:579.2,715.0 right
+wait 221
+drag 312,240 368,240 right 10
+wait 5
+click world:623.8,709.3 right
+wait 20
+click world:623.8,709.3 right
+wait 256
+drag 359,240 322,240 right 10
+wait 5
+click world:665.0,716.0 right
+wait 222
 wait 300
-click world:533.3,718.2 right
-wait 300
-click world:566.7,718.0 right
-wait 300
-click world:600.1,717.7 right
-wait 300
-click world:633.5,717.4 right
-wait 300
-click world:666.9,717.1 right
-wait 450
-units
+waitfor text "are 4 Bugholes" 900
 objectives
+units
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch1.png
-
-# Strecke 2: nach Westen zu Loch 5 (Gieren 1.562 -> -1.410, etwa -x).
-drag 172,240 469,240 right 10
+drag 490,240 191,240 right 10
 wait 5
-state
-click world:633.5,711.7 right
-wait 300
-click world:600.0,706.3 right
-wait 300
-click world:566.6,700.8 right
-wait 300
-click world:533.2,695.4 right
-wait 300
-click world:499.8,690.0 right
-wait 300
-click world:466.3,684.6 right
-wait 300
-click world:432.9,679.1 right
-wait 300
-click world:399.5,673.7 right
-wait 300
-click world:366.1,668.3 right
-wait 300
-click world:332.6,662.8 right
-wait 300
-click world:299.2,657.4 right
-wait 300
-click world:265.8,652.0 right
-wait 450
-units
+click world:617.8,709.2 right
+wait 255
+click world:573.5,714.1 right
+wait 20
+click world:573.5,714.1 right
+wait 20
+click world:573.5,714.1 right
+wait 358
+click world:541.0,699.5 right
+wait 221
+click world:505.7,701.7 right
+wait 222
+drag 368,240 312,240 right 10
+wait 5
+click world:480.7,682.8 right
+wait 187
+click world:438.5,668.8 right
+wait 256
+drag 315,240 366,240 right 10
+wait 5
+click world:404.0,667.6 right
+wait 187
+drag 318,240 362,240 right 10
+wait 5
+click world:364.7,680.5 right
+wait 256
+click world:330.8,682.7 right
+wait 221
+click world:290.4,686.6 right
+wait 221
+drag 402,240 278,240 right 10
+wait 5
+click world:270.0,652.0 right
+wait 221
+drag 316,240 365,240 right 10
+wait 5
+click world:266.0,651.0 right
+wait 51
+waitfor text "are 3 Bugholes" 2400
 objectives
+units
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch5.png
-
-# Strecke 3: nach Süden zu Loch 4 (Gieren -1.410 -> -0.334).
-drag 374,240 266,240 right 10
+click world:238.3,638.7 right
+wait 187
+drag 403,240 277,240 right 10
 wait 5
-state
-click world:255.1,621.2 right
-wait 300
-click world:244.4,590.5 right
-wait 300
-click world:233.8,559.7 right
-wait 300
-click world:223.1,528.9 right
-wait 300
-click world:212.5,498.2 right
-wait 300
-click world:201.8,467.4 right
-wait 300
-click world:191.1,436.6 right
-wait 300
-click world:180.5,405.9 right
-wait 300
-click world:169.8,375.1 right
-wait 300
-click world:159.1,344.3 right
-wait 450
-units
+click world:245.8,599.7 right
+wait 222
+drag 297,240 384,240 right 10
+wait 5
+click world:231.6,585.5 right
+wait 153
+drag 308,240 373,240 right 10
+wait 5
+click world:196.4,579.9 right
+wait 20
+click world:196.4,579.9 right
+wait 188
+drag 427,240 254,240 right 10
+wait 5
+click world:211.5,538.6 right
+wait 255
+drag 271,240 409,240 right 10
+wait 5
+click world:185.4,523.1 right
+wait 187
+drag 368,240 313,240 right 10
+wait 5
+click world:174.9,503.5 right
+wait 152
+click world:153.2,460.9 right
+wait 256
+drag 373,240 308,240 right 10
+wait 5
+click world:161.3,412.7 right
+wait 290
+click world:163.1,376.1 right
+wait 222
+click world:163.0,349.0 right
+wait 187
+click world:161.0,345.0 right
+wait 51
+waitfor text "are 2 Bugholes" 2400
 objectives
+units
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch4.png
-
-# Strecke 4: nach Osten zu Loch 3 (Gieren -0.334 -> 1.646).
-drag 419,240 221,240 right 10
+drag 484,240 197,240 right 10
 wait 5
-state
-click world:189.8,346.6 right
-wait 300
-click world:220.5,349.0 right
-wait 300
-click world:251.1,351.3 right
-wait 300
-click world:281.8,353.6 right
-wait 450
+click world:162.9,382.1 right
+wait 222
+click world:160.6,418.6 right
+wait 221
+click world:154.1,466.5 right
+wait 290
+drag 321,240 360,240 right 10
+wait 5
+click world:177.7,508.8 right
+wait 290
+click world:189.7,526.3 right
+wait 153
+drag 294,240 386,240 right 10
+wait 5
+click world:238.5,533.7 right
+wait 290
+drag 305,240 375,240 right 10
+wait 5
+click world:267.7,514.7 right
+wait 221
+drag 265,240 416,240 right 10
+wait 5
+click world:247.2,474.8 right
+wait 1312
+drag 361,240 319,240 right 10
+wait 5
+click world:246.2,429.6 right
+wait 255
+drag 410,240 271,240 right 10
+wait 5
+click world:274.2,423.4 right
+wait 187
+click world:318.9,416.7 right
+wait 255
+drag 255,240 426,240 right 10
+wait 5
+click world:303.1,373.2 right
+wait 256
+drag 371,240 309,240 right 10
+wait 5
+click world:302.9,370.0 right
+wait 50
+waitfor text "is 1 Bughole" 2400
+objectives
 units
-objectives
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch3.png
-
-# Strecke 5: nach Ostnordost zu Loch 2 (Gieren 1.646 -> 1.877). Nach vier Löchern zeigt das HUD Zeile 0x291.
-drag 332,240 309,240 right 10
+drag 470,240 210,240 right 10
 wait 5
-state
-click world:314.9,364.1 right
-wait 300
-click world:347.9,374.5 right
-wait 300
-click world:381.0,384.9 right
-wait 300
-click world:414.1,395.4 right
-wait 300
-click world:447.1,405.8 right
-wait 300
-click world:480.2,416.3 right
-wait 300
-click world:513.3,426.7 right
-wait 300
-click world:546.3,437.2 right
-wait 300
-click world:579.4,447.6 right
-objectives
-waitfor log "Unit entering SS6" 1800
+click world:304.0,376.1 right
+wait 85
+click world:317.0,420.0 right
+wait 256
+drag 429,240 252,240 right 10
+wait 5
+click world:268.0,424.0 right
+wait 290
+click world:244.0,433.0 right
+wait 153
+drag 261,240 419,240 right 10
+wait 5
+click world:249.0,480.0 right
+wait 256
+drag 318,240 363,240 right 10
+wait 5
+click world:272.0,516.0 right
+wait 20
+click world:272.0,516.0 right
+wait 222
+click world:291.8,537.2 right
+wait 1585
+click world:300.0,560.0 right
+wait 153
+click world:324.0,596.0 right
+wait 255
+drag 319,240 361,240 right 10
+wait 5
+click world:357.0,614.0 right
+wait 221
+drag 254,240 426,240 right 10
+wait 5
+click world:376.0,574.0 right
+wait 20
+click world:376.0,574.0 right
+wait 290
+click world:378.0,530.0 right
+wait 255
+drag 373,240 307,240 right 10
+wait 5
+click world:396.0,522.0 right
+wait 120
+click world:437.0,515.0 right
+wait 255
+drag 303,240 378,240 right 10
+wait 5
+click world:445.0,489.0 right
+wait 187
+drag 374,240 306,240 right 10
+wait 5
+click world:470.0,475.0 right
+wait 187
+click world:491.0,457.0 right
+wait 187
+drag 370,240 310,240 right 10
+wait 5
+click world:515.0,459.0 right
+wait 20
+click world:515.0,459.0 right
+wait 20
+click world:515.0,459.0 right
+wait 20
+click world:515.0,459.0 right
+wait 51
+click world:538.0,461.0 right
+wait 2881
+click world:556.0,459.0 right
+wait 118
+click world:574.0,457.0 right
+wait 118
+drag 312,240 369,240 right 10
+wait 5
+click world:577.0,456.0 right
+wait 51
+waitfor log "Unit entering SS6" 3000
 objectives
 retrieval
+units
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loecher-zerstoert.png
 waitfor state "dialog: -" 3000
 wait 30
-
-# Strecke 6: nach Süden zur RZone (Gieren 1.877 -> 0.090), Halt 25 m vor dem Knoten: Leutnant nah, Zone frei.
-drag 230,240 409,240 right 10
+drag 226,240 454,240 right 10
 wait 5
-state
-click world:582.3,415.5 right
-wait 300
-click world:585.2,383.4 right
-wait 300
-click world:588.1,351.2 right
-wait 300
-click world:591.0,319.1 right
-wait 300
-click world:594.0,287.0 right
-wait 300
-click world:596.9,254.9 right
-wait 300
-click world:599.8,222.7 right
-wait 300
-click world:602.7,190.6 right
-wait 300
-click world:605.6,158.5 right
-wait 300
+click world:538.8,441.3 right
+wait 536
+drag 375,240 306,240 right 10
+wait 5
+click world:516.4,401.5 right
+wait 592
+drag 386,240 295,240 right 10
+wait 5
+click world:536.0,355.5 right
+wait 641
+click world:557.0,312.0 right
+wait 622
+drag 319,240 361,240 right 10
+wait 5
+click world:556.6,289.7 right
+wait 318
+drag 371,240 309,240 right 10
+wait 5
+click world:580.0,255.2 right
+wait 545
+drag 314,240 366,240 right 10
+wait 5
+click world:583.5,210.8 right
+wait 578
+click world:580.4,165.9 right
+wait 582
+drag 366,240 315,240 right 10
+wait 5
+click world:594.3,145.3 right
+wait 349
+key F6
+wait 5
+click world:594.3,145.3 right
+wait 200
 units
 retrieval
-
-# Leutnant wählen, Sonderbefehl "call retrieval" (Name aus hud, vermutet command_14), Sequenz ret-in.
+# Leutnant allein wählen, Sonderbefehl call retrieval (command_14, Bericht w8-hud).
 click unit:14
 waitfor state "gewählt: 1 (14" 60
 hud
 waitfor ui command_14 900
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-call-retrieval.png
 click command_14
+wait 30
 sequences
 objectives
+retrieval
 wait 150
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-ret-in.png
-
-# Ende von ret-in (etwa 20 s), Dialog C1M2_Dialogue_Retrieval, 12 s, Sieg.
-waitfor state "dialog: C1M2_Dialogue_Retrieval" 1800
-waitfor log "objectives have been met! SUCCESS" 1800
+waitfor log "objectives have been met! SUCCESS" 3000
 waitfor log "Missionssteuerung: Ausgang gewonnen" 60
 objectives
 state
 shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-sieg.png
-# Endbildschirm: Nachbesprechung des Front Ends nach der Schlussblende.
-waitfor state "einsatz: nein" 900
+# Endbildschirm: Nachbesprechung (w8-nachbesprechung), Zählung per Leertaste überspringen.
+waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
 state
 texts
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-endbildschirm.png
+campaign
+result
+shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-nachbesprechung.png
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-nachbesprechung-ende.png
+click ExitDebrief
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-uebersicht-c1m3.png
+click c5
+waitfor ui LaunchTeam 600
+waitfor state "bildschirmblende: aus" 300
+frontend
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-besprechung-c1m3.png
 quit 0

@@ -20,7 +20,7 @@
 // Ende, bei SequenceStop und im Destruktor ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei),
 // damit keine Sequenz die Eingabe bis zum Ende des Einsatzes sperrt (Befund nach Welle 7).
 //
-// Zeit: tick(seconds) mit der Spielzeit des Ticks (1/30 s mal Zeitfaktor); Umrechnung in Einheiten der Datei über
+// Zeit: tick(seconds) mit der Dauer des Ticks ohne Zeitfaktor (0x51bbc0 nutzt frame_seconds_get, Befund w8-sequenzen); Umrechnung in Einheiten der Datei über
 // world::kSseTicksPerSecond. Phase D nach der Missionssteuerung (Ereignisse des Skripts aus demselben Tick).
 //
 // Debug: Befehl "sequences" (nur lesen, 13.13): je laufender Sequenz Kennung, Pfad, Zeit, Länge, Objekte, Kamera.

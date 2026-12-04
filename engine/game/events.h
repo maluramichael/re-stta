@@ -28,7 +28,8 @@ enum class EventKind : uint16_t {
     // Einheiten
     UnitCreated,     // unit
     UnitRemoved,     // unit
-    UnitDamaged,     // unit = getroffen, other = Schütze, value = Schaden
+    UnitDamaged,     // unit = getroffen, other = Schütze, value = Schaden; seit Welle 8 a = Typ der Quelle, b = 1 bei
+                     // einem Geschoss (w8-waffen)
     UnitKilled,      // unit = Opfer, other = Schütze (kNoUnit ohne), a = Typ des Opfers
     UnitAwake,       // unit ("Terran awake", 0x57adb0)
     OrderIssued,     // unit, a = units::OrderKind, b = serial; einmal je Einheit eines Befehls
@@ -70,18 +71,20 @@ enum class EventKind : uint16_t {
     // Rückholung (mission/retrieval.h; MISSCONT Tabelle 0x5b8620, table_entries_update_4f2ea0):
     RetrievalZone,     // Skript -> Rückholung: a = mission::RetrievalAction, b = Schalter der Zone, text = Notiz des
                        // Knotens ("RZone", "T1DOOR"), pos = Lage (Nullvektor: aus dem Wegnetz)
-    RetrievalState,    // Rückholung -> HUD, Skript, Debug: a = Index der Zone, b = mission::RetrievalZoneState
+    RetrievalState,    // Rückholung -> HUD, Skript, Debug: a = Index der Zone, b = mission::RetrievalZoneState,
+                       // value = Zähler +8 (Terraner in der Region der Zone), text = Notiz, pos = Lage (w8-rueckholung)
     RetrievalCalled,   // HUD -> Skript und Rückholung: unit = Leutnant (0x928, Sonderbefehl "call retrieval" 0x56c96c)
-    RetrievalBoatLanded,  // Rückholboot gelandet (0x917, Rückholboot-Sequenz 0x5048a0 Fall 9): pos, unit = Boot
+    RetrievalBoatLanded,  // Rückholboot gelandet (0x917, Rückholboot von Kapitel 1 0x518d70 Fall 9 "Land"; 0x5048a0 ist SSC2M4_FarmOUT, Befund w8-sequenzen): pos, unit = Boot
     UnitRetrieved,     // Einheit des Strike-Teams ist an Bord (Flags 0x1000000/0x4000 im Original): unit, a = Zone
     // Fang (game/weapons; Klasse 0xba entry_ba_message_50de30, Bug-Klasse bug_message_431da0):
     BugCaptured,       // unit = Bug, other = Schütze, a = Typ des Bugs (0x91d)
-    CaptureCollected,  // gefangener Bug abgeholt: unit = Bug, a = Typ (0x91f)
+    CaptureCollected,  // gefangener Bug abgeholt: unit = Bug, a = Typ (0x91f), b = 1 bei Erfolg (w8-waffen)
     // Oberfläche:
     SpecialCommand,    // HUD -> Skript: Sonderbefehl der gewählten Einheit außer "call retrieval" (command_14..17,
                        // Maske +0xdc4): unit, a = ui::ingame::SpecialCommand, b = 1 an, 0 aus (Truck C1M4 Ext COM3)
     HudState,          // HUD -> Skript: a = Bitmaske wie +0x3060 des HUD (C1M1D: form_n 1 << (n - 1), Gruppe n
-                       // gespeichert 1 << (n + 7)), gesendet bei jeder Änderung
+                       // gespeichert 1 << (n + 7)), gesendet je Druck mit den Bits dieses
+                       // Drucks (seit Welle 8; das Skript sammelt selbst, Befund w8-training/w8-hud)
 };
 
 // Schalter von SequenceStart (b), seit der Vorbereitung von Welle 8.
