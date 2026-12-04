@@ -615,9 +615,15 @@ void MissionSystems::connect_presentation() {
         return soldiers_[u.platoon_slot] ? &*soldiers_[u.platoon_slot] : nullptr;
     };
     if (hud_) {
-        hud_->set_slot_portraits([soldier_of](const units::Unit& u) {
+        hud_->set_slot_portraits([this, soldier_of](const units::Unit& u) {
             ui::ingame::Hud::SlotPortrait p;
-            if (const units::Soldier* s = soldier_of(u)) p = {s->face, s->rank};
+            if (const units::Soldier* s = soldier_of(u)) {
+                p.face = s->face;
+                p.rank = s->rank;
+                // Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
+                for (size_t k = 0; k < p.weapons.size(); ++k)
+                    if (units::valid_type(s->equipment[k])) p.weapons[k] = std::string(catalog_.name_of(s->equipment[k]));
+            }
             return p;
         });
     }

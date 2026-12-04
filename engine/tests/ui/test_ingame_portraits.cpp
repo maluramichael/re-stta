@@ -384,6 +384,30 @@ TEST("ui: ingame Symbole und Sprechkopf gegen die Exe (RESTTA_DATA)") {
     // Ausblenden 0,25 s (fn_530700: mov [esi+0x40], 0x3e800000), Kinobalken 64 (0x55c6a0), Farbe der Beschriftung.
     CHECK_NEAR(exe.f32(0x55c6a0), 64.0f, 0.0);
     CHECK_NEAR(exe.f32(0x55c358), ingame::kRankIconMargin, 0.0);
+    // Lebensring (draw_rotated_quad_flat_4aca20, slot_fade_quad_4ac960): Mitte, Winkel, Farbe; Rahmen UnitTypeIcons.
+    CHECK_NEAR(exe.f32(0x55c81c), ingame::kHealthRingX, 0.0);
+    CHECK_NEAR(exe.f32(0x55c4e0), ingame::kHealthRingY, 0.0);
+    CHECK_NEAR(exe.f32(0x55c608), 2.4f, 0.0);
+    CHECK_NEAR(exe.f32(0x55c824), 111.0f, 0.0);
+    CHECK_NEAR(exe.f32(0x55c820), 114.0f, 0.0);
+    CHECK_NEAR(exe.f32(0x55c828), 58.0f, 0.0);
+    CHECK_EQ(exe.cstring(0x56d448), std::string(ingame::kUnitTypeIconsFrame));
+}
+
+TEST("ui: ingame Lebensring: Winkel und Farbe aus dem Anteil des Lebens") {
+    // Volles Leben: kein Winkel, Rot ftol(111 + 114) = 225, Grün und Blau 0.
+    const ingame::HealthRing full = ingame::health_ring(140.5f, 140.5f);
+    CHECK_NEAR(full.angle, 0.0, 1e-6);
+    CHECK_EQ(full.colour, 0xffe10000u);
+    // Halbes Leben: (1 - 0,5) · 2,4 = 1,2; Rot ftol(55,5 + 114) = 169, Grün und Blau ftol(29) = 29.
+    const ingame::HealthRing half = ingame::health_ring(50.0f, 100.0f);
+    CHECK_NEAR(half.angle, 1.2, 1e-6);
+    CHECK_EQ(half.colour, 0xffa91d1du);
+    // Mehr als der Höchstwert zählt als voll, tot als leer: Winkel 2,4, Rot 114, Grün und Blau 58.
+    CHECK_EQ(ingame::health_ring(200.0f, 100.0f).colour, 0xffe10000u);
+    const ingame::HealthRing dead = ingame::health_ring(0.0f, 100.0f);
+    CHECK_NEAR(dead.angle, 2.4, 1e-6);
+    CHECK_EQ(dead.colour, 0xff723a3au);
 }
 
 }  // namespace restta
