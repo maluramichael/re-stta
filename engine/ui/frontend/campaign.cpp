@@ -7,6 +7,7 @@
 #include "ui/button.h"
 #include "ui/frame_widget.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -270,6 +271,8 @@ void OverviewScreen::on_open() {
     if (ctx_.campaign.training) set_enabled(panel_, kOverviewSave, false);
     text_ = load_text(ctx_);
     if (level && level->campaign >= 0 && level->campaign <= 2) ctx_.play_music(kMusicCampaignFirst + level->campaign);
+    ctx_.campaign_info.page = "Übersicht";
+    ctx_.campaign_info.next_click = "c5";
 }
 
 void OverviewScreen::on_click(int id) {
@@ -336,7 +339,11 @@ CampaignScreen::CampaignScreen(FrontEndContext& ctx, int page, int64_t b)
     extra_press_effect_ = kEffectCampaignPress;
 }
 
-CampaignScreen::~CampaignScreen() { ctx_.page_info = nullptr; }
+CampaignScreen::~CampaignScreen() {
+    ctx_.page_info = nullptr;
+    ctx_.campaign_info.page.clear();
+    ctx_.campaign_info.next_click.clear();
+}
 
 void CampaignScreen::debug_lines(debug::Output& out) const {
     static constexpr const char* kPageNames[] = {"keine", "Besprechung", "Nachbesprechung", "Platoon Setup",
@@ -367,18 +374,63 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
             out.line("texte: keine");
         }
     }
+    const game::CampaignTables* tables = nullptr;
+    std::optional<game::CampaignTables> tables_storage;
+    auto type_name = [&](int t) -> std::string {
+        if (t < 0) return "-";
+        if (!tables) {
+            tables_storage.emplace(ctx_.campaign_tables());
+            tables = &*tables_storage;
+        }
+        const std::string_view n = tables->types.name_of(t);
+        return n.empty() ? std::to_string(t) : std::string(n);
+    };
+    if (page_ != kPageDebriefing) {
+        // Seit Welle 8: Start nach entry_limits_ok_529300.
+        const Button* launch = panel_.button(kLaunchTeam);
+        out.print("start: %s", launch && launch->enabled ? "frei" : "gesperrt");
+        std::string missing, over;
+        for (int t : launch_.missing) missing += (missing.empty() ? "" : ", ") + type_name(t);
+        for (int t : launch_.too_many) over += (over.empty() ? "" : ", ") + type_name(t);
+        out.print("pflicht: %s", interface_ ? (missing.empty() ? "erfüllt" : ("fehlt " + missing).c_str()) : "-");
+        if (!over.empty()) out.print("technik_zu_viel: %s", over.c_str());
+        out.print("plaetze_start: %d/%d, Führer %d/%d", launch_.strike, launch_.max_units, launch_.leaders,
+                  launch_.max_leaders);
+        out.print("gewaehlt: %d", selected_slot_);
+        out.print("knoepfe: LaunchTeam, MissionBriefing, UnitEquip, ExitCampaign, s1..s21");
+    }
+    if (page_ == kPageEquip) {
+        if (ctx_.campaign.platoon && selected_slot_ >= 0 && ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)]) {
+            const game_data::SavedUnit& u = *ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)];
+            out.print("ausruestung: Platz %d %s, Waffen %s / %s, Technik %s / %s", selected_slot_, u.name.c_str(),
+                      u.type_names[3].c_str(), u.type_names[4].c_str(), u.type_names[5].c_str(), u.type_names[6].c_str());
+        } else {
+            out.line("ausruestung: kein Soldat");
+        }
+        out.print("waffenliste: %s, %s, %s (ab %d)", type_name(weapon_shown_[0]).c_str(),
+                  type_name(weapon_shown_[1]).c_str(), type_name(weapon_shown_[2]).c_str(), weapon_scroll_);
+        out.print("technikliste: %s, %s, %s (ab %d)", type_name(tech_shown_[0]).c_str(),
+                  type_name(tech_shown_[1]).c_str(), type_name(tech_shown_[2]).c_str(), tech_scroll_);
+        out.print("gewaehlter_gegenstand: %s", type_name(picked_).c_str());
+        out.line("knoepfe_ausruestung: eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi4 (ablegen), UEWeaponUp, "
+                 "UEWeaponDown, UETechUp, UETechDown, SetDefaultWeapons, SetDefaultTech");
+    }
     if (page_ != kPageDebriefing) return;
-    out.print("zustand: %d", debrief_state_);
+    out.print("zustand: %d", debrief_state());
     out.print("rollen_nachbesprechung: %d/%d", debrief_scroll_, debrief_scroll_max_);
     if (!debrief_) {
         out.line("nachbesprechung: ohne Ergebnis");
+        out.line("knoepfe: ExitDebrief");
         return;
     }
     const game::Debriefing& d = *debrief_;
     out.print("nachbesprechung: Level %s, Punkte %d (%s), UP %d, Tötungen %d, gefallen %d, Rekruten %d",
               ctx_.campaign.level.c_str(), d.score, d.points_awarded ? "vergeben" : "Wiederholung", d.after.upgrade_points,
               d.kills_total, d.fallen, d.recruits);
-    out.print("soldat: %d", result_slot_ < 0 ? -1 : kStrikeFirstSlot + result_slot_);
+    out.print("zaehlung: Zustand %d, Schritt %d, Faktor %.2f, Medaille %d, UP angezeigt %d", tally_.state(),
+              tally_.step(), tally_.factor(), tally_.medal(), static_cast<int>(tally_.points_shown()));
+    out.print("aufruestungen: %s", tally_.upgrades() ? "erlaubt" : "aus (c1m2, c3m7 oder Neustarts)");
+    out.print("soldat: %d", result_slot() < 0 ? -1 : kStrikeFirstSlot + result_slot());
     for (int i = 0; i < kStrikeSlots; ++i) {
         const int slot = kStrikeFirstSlot + i;
         const auto& before = d.before.units[static_cast<size_t>(slot)];
@@ -386,13 +438,22 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
         const auto& after = d.after.units[static_cast<size_t>(slot)];
         const game::SlotStats& st = d.stats[static_cast<size_t>(i)];
         if (after) {
-            out.print("soldat %d: %s, lebt, Rang %d, Tötungen %d (+%d), Erfahrung %d (+%d), Einsätze %d", slot,
-                      after->name.c_str(), after->ints_a[0], after->ints_a[1], st.kills, after->ints_a[2],
-                      st.experience, after->ints_a[3]);
+            const bool promoted = before->ints_a[0] != after->ints_a[0];
+            std::string medals;
+            for (int k = 0; k < game::kTallyMedals; ++k)
+                if (after->ints_b[static_cast<size_t>(k)] != before->ints_b[static_cast<size_t>(k)])
+                    medals += (medals.empty() ? "" : " ") + std::to_string(k);
+            out.print("soldat %d: %s, lebt, Rang %d%s, Tötungen %d (+%d), Erfahrung %d (+%d), Einsätze %d, neue "
+                      "Medaillen %s",
+                      slot, after->name.c_str(), after->ints_a[0], promoted ? " (befördert)" : "", after->ints_a[1],
+                      st.kills, after->ints_a[2], st.experience, after->ints_a[3], medals.empty() ? "-" : medals.c_str());
         } else {
             out.print("soldat %d: %s, gefallen", slot, before->name.c_str());
         }
     }
+    out.print("knoepfe: %s", tally_.state() == game::DebriefTally::kUpgrades
+                                 ? (tally_.upgrades() ? "ExitDebrief, UG0..UG13" : "ExitDebrief")
+                                 : "key Space oder Escape (überspringen)");
 }
 
 bool CampaignScreen::restricted_level(std::string_view level) {
@@ -454,6 +515,8 @@ void CampaignScreen::on_open() {
     unit_icons_ = hidden_frame(kCommonB2d, kUnitTypeIcons, nullptr);
     rank_icons_ = hidden_frame(kCommonB2d, kRankIcons, nullptr);
     misc_icons_ = hidden_frame(kCommonB2d, kMiscIcons, nullptr);
+    medal_icons_ = hidden_frame(kCommonB2d, kMedalIcons, nullptr);
+    load_interface();
     apply_strike_team();
     set_page(first_page_);
     ctx_.page_info = [this](debug::Output& out) { debug_lines(out); };
@@ -568,6 +631,13 @@ void CampaignScreen::set_page(int page) {
     page_frame_ = {};
     results_frame_ = {};
     upgrades_frame_ = {};
+    overlays_ = {};
+    equip_front_ = {};
+    equip_weapons_ = {};
+    equip_tech_ = {};
+    equip_weapon_inv_ = {};
+    equip_tech_inv_ = {};
+    picked_ = -1;
     map_frame_ = {};
     xeno_frame_ = {};
     tacmap_ = {};
@@ -637,8 +707,13 @@ void CampaignScreen::set_page(int page) {
     case kPageDebriefing: {  // 0x2a (entry_2a_message_51e550)
         page_frame_ = add_frame(kFrameMissionDebrief, Anchor::TopLeft, page_root_);
         results_frame_ = add_frame(kFrameMissionResults, Anchor::TopRight, page_root_, false);
-        upgrades_frame_ = add_frame(kFrameUpgrades, Anchor::TopRight, page_root_, false);
+        upgrades_frame_ = add_frame(kFrameUpgrades, Anchor::TopRight, page_root_);  // mit UG0 bis UG13
         if (upgrades_frame_) upgrades_frame_.root->set_visible(false);
+        upgrades_shown_ = false;
+        {
+            const auto list = frame_list();
+            overlays_ = hidden_frame(kInterfaceB2d, list[static_cast<size_t>(kFrameDbOverlays)].name, page_root_);
+        }
         if (strike_team_) strike_team_.root->set_visible(false);  // obj_set_flag4_list_4056a0(+0x44, 0)
         if (panel_) panel_.root->set_visible(false);
         if (debrief_panel_) debrief_panel_.root->set_visible(true);
@@ -658,24 +733,54 @@ void CampaignScreen::set_page(int page) {
         break;
     case kPageEquip:  // 0x2c und 0x2e
         page_frame_ = add_frame(kFrameUnitEquip, Anchor::TopRight, page_root_);
+        open_equipment();
         break;
     default:
         break;
     }
-    // 0x14: LaunchTeam. Offen: entry_limits_ok_529300 fehlt, darum außer auf Seite 2 immer an.
-    if (page != kPageDebriefing) set_enabled(panel_, kLaunchTeam, true);
+    // 0x14: LaunchTeam nach entry_limits_ok_529300, auf Seite 2 unverändert.
+    if (page != kPageDebriefing) update_launch();
 }
 
 void CampaignScreen::tick(const input::InputFrame& in, float tick_seconds) {
     FrontEndScreen::tick(in, tick_seconds);
     map_time_ += tick_seconds;  // Art 8 von 0x29: +0x10 += frame_seconds_get
-    if (page_ == kPageDebriefing && debrief_ && debrief_state_ == 1) {
-        result_time_ += tick_seconds;
-        if (result_time_ >= kResultSeconds) next_result();
+    if (page_ == kPageDebriefing && debrief_) tick_debriefing(in, tick_seconds);
+    // Befehl campaign: Seite und Knopf zum Weitergehen.
+    static constexpr const char* kPages[] = {"Kampagne", "Besprechung", "Nachbesprechung", "Platoon Setup",
+                                             "Ausrüstung"};
+    CampaignInfo& info = ctx_.campaign_info;
+    info.page = page_ >= 0 && page_ <= kPageEquip ? kPages[page_] : "Kampagne";
+    if (page_ == kPageDebriefing) {
+        info.next_click = debrief_state() == game::DebriefTally::kUpgrades ? "ExitDebrief" : "key Space";
+    } else {
+        const Button* launch = panel_.button(kLaunchTeam);
+        info.next_click = !launch || launch->enabled ? "LaunchTeam" : "UnitEquip";
     }
 }
 
 void CampaignScreen::on_click(int id) {
+    if (id >= kStrikeSlot1 && id <= kStrikeSlot21) {  // 0x2b: Platz wählen (Nachricht 0x17)
+        select_slot(kStrikeFirstSlot + (id - kStrikeSlot1));
+        if (page_ == kPageEquip) refresh_equipment();
+        return;
+    }
+    if (id >= kUpgrade0 && id <= kUpgrade13) {  // 0x51eb9a
+        if (page_ == kPageDebriefing && debrief_ && tally_.state() == game::DebriefTally::kUpgrades) {
+            const game::CampaignTables t = ctx_.campaign_tables();
+            if (game::toggle_upgrade(debrief_->after, id - kUpgrade0, t.types)) {
+                tally_.set_points_target(debrief_->after.upgrade_points);
+                log::info("Front End: Nachbesprechung: Aufrüstung %d, UP %d", id - kUpgrade0,
+                          debrief_->after.upgrade_points);
+            }
+            update_upgrade_buttons();
+        }
+        return;
+    }
+    if (page_ == kPageEquip && id >= kWeaponUp && id <= kEquipSlot1 + 3) {
+        equip_click(id);
+        return;
+    }
     switch (id) {
     case kMissionBriefing:
         set_page(kPageBriefing);
@@ -821,6 +926,8 @@ void CampaignScreen::draw(Canvas& canvas) const {
     } else if (page_ == kPageDebriefing && page_frame_) {
         draw_debriefing(canvas);
         draw_results(canvas);
+    } else if (page_ == kPageEquip && page_frame_) {
+        draw_equipment(canvas);
     }
     (void)b_;
 }
@@ -882,29 +989,48 @@ void CampaignScreen::start_debriefing() {
     info.fallen = debrief_->fallen;
     log::info("Front End: Nachbesprechung %s: Punkte %d, UP %d, gefallen %d, Rekruten %d", cr.level.c_str(),
               debrief_->score, debrief_->after.upgrade_points, debrief_->fallen, debrief_->recruits);
-    // ExitDebrief erst im Zustand 2 (0x51fdc6); vorher die Soldaten nacheinander (+0x2f4, advance_item_slot_51f8c0).
+    // ExitDebrief erst im Zustand 2 (0x51fd40); vorher die Soldaten nacheinander (game::DebriefTally). Neustarts
+    // (0x5cee08) zählt die Engine nicht: 0.
     set_enabled(debrief_panel_, kExitDebrief, false);
     if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(false);
-    debrief_state_ = 1;
-    result_slot_ = -1;
-    next_result();
+    tally_.start(*debrief_, cr.level, cr.retries);
+    log::info("Front End: Nachbesprechung: Zählung beginnt, Aufrüstungen %s", tally_.upgrades() ? "erlaubt" : "aus");
 }
 
-void CampaignScreen::next_result() {
-    result_time_ = 0;
-    if (debrief_) {
-        for (int i = result_slot_ + 1; i < kStrikeSlots; ++i) {
-            if (!debrief_->before.units[static_cast<size_t>(kStrikeFirstSlot + i)]) continue;
-            result_slot_ = i;
-            return;
-        }
+void CampaignScreen::tick_debriefing(const input::InputFrame& in, float tick_seconds) {
+    std::vector<int> effects;
+    // 0x51ea3b: Escape (1) oder Leertaste (0x39) außer im Zustand 2 überspringt die Zählung.
+    if (tally_.state() != game::DebriefTally::kUpgrades &&
+        (in.pressed(input::Key::Escape) || in.pressed(input::Key::Space))) {
+        tally_.skip(&effects);
+        log::info("Front End: Nachbesprechung: Zählung übersprungen");
     }
-    // Zustand 2: Aufrüstungen und ExitDebrief.
-    debrief_state_ = 2;
+    tally_.tick(tick_seconds, &effects);
+    for (int e : effects) ctx_.host.play_effect(e);
+    if (tally_.state() == game::DebriefTally::kUpgrades && !upgrades_shown_) show_upgrades();
+}
+
+void CampaignScreen::show_upgrades() {
+    // obj_mode_init_51fd40: ExitDebrief (0x11) zeigen, die Knöpfe der Upgrades (+0x24) aus, wenn +0x300 == 0;
+    // 0x51ecc0 zeichnet im Zustand 2 Upgrades statt MissionResults.
+    upgrades_shown_ = true;
     if (results_frame_) results_frame_.root->set_visible(false);
     if (upgrades_frame_) upgrades_frame_.root->set_visible(true);
     if (Button* b = debrief_panel_.button(kExitDebrief)) b->set_visible(true);
     set_enabled(debrief_panel_, kExitDebrief, true);
+    update_upgrade_buttons();
+    log::info("Front End: Nachbesprechung: Zählung fertig, ExitDebrief frei");
+}
+
+void CampaignScreen::update_upgrade_buttons() {
+    // rows_14_draw_51fdd0: je Zeile den Knopf erst aus, bei "gekauft" und "bezahlbar" an.
+    if (!debrief_) return;
+    const game::CampaignTables t = ctx_.campaign_tables();
+    for (int row = 0; row < game::units::kUpgradeCount; ++row) {
+        const game::UpgradeRow r = game::upgrade_row(debrief_->before, debrief_->after, row, tally_.upgrades(), t.types);
+        if (Button* b = upgrades_frame_.button(kUpgrade0 + row))
+            b->set_visible(r == game::UpgradeRow::Bought || r == game::UpgradeRow::Affordable);
+    }
 }
 
 void CampaignScreen::finish_debriefing() {
@@ -957,51 +1083,328 @@ void CampaignScreen::draw_debriefing(Canvas& canvas) const {
 }
 
 void CampaignScreen::draw_results(Canvas& canvas) const {
-    if (debrief_state_ == 2) {
-        if (upgrades_frame_) {
-            const RectF u = frame_rect(upgrades_frame_);
-            draw_centered(canvas, ctx_.line(kLineUpgradesTitle), ctx_.bitmap(kFrameUpgrades, 1000), u.x0, u.y0, false,
-                          kTitleColour, FontId::BigItalic);
-        }
+    if (debrief_state() == game::DebriefTally::kUpgrades) {
+        draw_upgrades(canvas);
         return;
     }
     if (!results_frame_) return;
     const RectF o = frame_rect(results_frame_);
     draw_centered(canvas, ctx_.line(kLineResultsTitle), ctx_.bitmap(kFrameMissionResults, 1000), o.x0, o.y0, false,
                   kTitleColour, FontId::BigItalic);
-    if (!debrief_ || result_slot_ < 0) return;
-    const size_t slot = static_cast<size_t>(kStrikeFirstSlot + result_slot_);
+    const int shown = result_slot();
+    if (!debrief_ || shown < 0) return;
+    // unit_stats_screen_draw_51f080: a = Soldat im alten Zug, b = im neuen; Gefallene zeigen a mit Faktor 0.
+    const size_t slot = static_cast<size_t>(kStrikeFirstSlot + shown);
     const auto& after = debrief_->after.units[slot];
     const auto& before = debrief_->before.units[slot];
-    const game_data::SavedUnit* u = after ? &*after : before ? &*before : nullptr;
-    if (!u) return;
-    const bool alive = after.has_value();
-    const game::SlotStats& st = debrief_->stats[static_cast<size_t>(result_slot_)];
-    const int factor = alive ? 1 : 0;  // Endwert der Zählung; Gefallene 0 (0x51f0b8)
+    const bool fallen = tally_.fallen(shown);
+    const game_data::SavedUnit* b = !fallen && after ? &*after : before ? &*before : nullptr;
+    if (!b) return;
+    const game::SlotStats& st = debrief_->stats[static_cast<size_t>(shown)];
     auto at = [&](int id) -> const assets::B2dBitmap* { return ctx_.bitmap(kFrameMissionResults, id); };
     auto label = [&](int id, std::string_view s, Argb colour) {
-        if (const assets::B2dBitmap* b = at(id))
-            draw_text(canvas, s, o.x0 + static_cast<float>(b->x), o.y0 + static_cast<float>(b->y),
+        if (const assets::B2dBitmap* bm = at(id))
+            draw_text(canvas, s, o.x0 + static_cast<float>(bm->x), o.y0 + static_cast<float>(bm->y),
                       FontId::TextBlocks, TextAlign::Left, colour);
     };
     auto value = [&](int id, int v, Argb colour) {  // string_draw_minus_width_538730 an x + w
-        if (const assets::B2dBitmap* b = at(id))
-            draw_text(canvas, std::to_string(v), o.x0 + static_cast<float>(b->x + b->w),
-                      o.y0 + static_cast<float>(b->y), FontId::TextBlocks, TextAlign::Right, colour);
+        if (const assets::B2dBitmap* bm = at(id))
+            draw_text(canvas, std::to_string(v), o.x0 + static_cast<float>(bm->x + bm->w),
+                      o.y0 + static_cast<float>(bm->y), FontId::TextBlocks, TextAlign::Right, colour);
+    };
+    auto centred = [&](int id, std::string_view s, Argb colour) {  // string_draw_minus_scaled_width_5386e0
+        if (const assets::B2dBitmap* bm = at(id))
+            draw_text(canvas, s, o.x0 + static_cast<float>(bm->x + bm->w / 2), o.y0 + static_cast<float>(bm->y),
+                      FontId::TextBlocks, TextAlign::Center, colour);
+    };
+    auto icon = [&](const FrameRefs& refs, int box_id, int at_id, Argb colour) {  // quad_submit_53a900
+        const FrameWidget* w = frame_widget(refs);
+        const FrameBox* box = w ? w->find_box(box_id) : nullptr;
+        const assets::B2dBitmap* bm = at(at_id);
+        if (!box || !box->drawn() || !bm) return;
+        canvas.quad(box->texture,
+                    RectF::xywh(o.x0 + static_cast<float>(bm->x), o.y0 + static_cast<float>(bm->y), box->rect.width(),
+                                box->rect.height()),
+                    box->uv, colour);
     };
     // "%s %s" (0x56c64c) aus Rangname (0x4aed10) und Name an Bild 1.
-    label(1, std::string(ctx_.host.locale().line(kLineRankBase, u->ints_a[0])) + " " + u->name, kTextColour);
+    label(1, std::string(ctx_.host.locale().line(kLineRankBase, b->ints_a[0])) + " " + b->name, kTextColour);
     label(30, ctx_.line(kLineResultKills), kTextColour);
-    value(31, st.kills * factor, kTextColour);
+    value(31, tally_.counted(st.kills), kTextColour);
     label(32, ctx_.line(kLineResultBugholes), kTextColour);
-    value(33, st.bugholes * factor, kTextColour);
+    value(33, tally_.counted(st.bugholes), kTextColour);
     label(34, ctx_.line(kLineResultCaptured), kTextColour);
-    value(35, st.captured * factor, kTextColour);
+    value(35, tally_.counted(st.captured), kTextColour);
     label(36, ctx_.line(kLineResultObjectives), kTextColour);
-    value(37, factor, kTextColour);
+    value(37, tally_.counted(1), kTextColour);  // ftol(Faktor)
     label(40, ctx_.line(kLineResultExperience), 0xffff0000);
-    value(41, st.experience * factor, 0xffff0000);
+    value(41, tally_.counted(st.experience), 0xffff0000);
+    // Medaillen an den Bildern 10 bis 17 (0x58af4c bis 0x58afa0), Name der neuen über Bild 18 (0x58afac).
+    for (int i = 0; i < game::kTallyMedals; ++i) {
+        icon(medal_icons_, i, 10 + i, tally_.medal_colour(i));
+        if (tally_.medal_announced(i)) centred(18, ctx_.host.locale().line(kLineMedalBase, i), 0xffff0000);
+    }
+    if (const int ov = tally_.fallen_overlay()) {
+        // Bild 60 (0x58b048), Helligkeit +0x2e4 * 255 (g_volume_scale, vermutet 255).
+        const uint32_t c = static_cast<uint32_t>(static_cast<uint8_t>(static_cast<int>(tally_.fallen_alpha() * 255.0f)));
+        icon(overlays_, ov, 60, 0xff000000u | (c << 16) | (c << 8) | c);
+        return;
+    }
+    // Beförderung: Rang im neuen Zug anders als im alten -> Locale 0x3ed mit dem neuen Rang über Bild 50 (0x58b03c).
+    if (before && after && before->ints_a[0] != after->ints_a[0])
+        centred(50, format_line(ctx_.line(kLinePromoted), ctx_.host.locale().line(kLineRankBase, after->ints_a[0])),
+                0xffff0000);
 }
+
+void CampaignScreen::draw_upgrades(Canvas& canvas) const {
+    if (!upgrades_frame_) return;
+    const RectF u = frame_rect(upgrades_frame_);
+    draw_centered(canvas, ctx_.line(kLineUpgradesTitle), ctx_.bitmap(kFrameUpgrades, 1000), u.x0, u.y0, false,
+                  kTitleColour, FontId::BigItalic);
+    if (!debrief_) return;
+    auto at = [&](int id) -> const assets::B2dBitmap* { return ctx_.bitmap(kFrameUpgrades, id); };
+    auto left = [&](int id, std::string_view s, Argb colour) {
+        if (const assets::B2dBitmap* bm = at(id))
+            draw_text(canvas, s, u.x0 + static_cast<float>(bm->x), u.y0 + static_cast<float>(bm->y),
+                      FontId::TextBlocks, TextAlign::Left, colour);
+    };
+    auto right = [&](int id, std::string_view s, Argb colour) {
+        if (const assets::B2dBitmap* bm = at(id))
+            draw_text(canvas, s, u.x0 + static_cast<float>(bm->x + bm->w), u.y0 + static_cast<float>(bm->y),
+                      FontId::TextBlocks, TextAlign::Right, colour);
+    };
+    // rows_14_draw_51fdd0: Kopf mit Zugname (+0x90) mittig über Bild 1, Spaltenköpfe an 100 und 101.
+    draw_centered(canvas, format_line(ctx_.line(kLineUpgradesHead), debrief_->after.platoon_name),
+                  ctx_.bitmap(kFrameUpgrades, 1), u.x0, u.y0, false);
+    left(100, ctx_.line(kLineUpgradesName), kTextColour);
+    left(101, ctx_.line(kLineUpgradesCost), kTextColour);
+    // Zeilen: Name (Locale-Zeile des Grundtyps) an 10, 12, ... 30, 50, 52, 54, Kosten rechtsbündig daneben.
+    const game::CampaignTables t = ctx_.campaign_tables();
+    const auto& table = game::units::upgrade_table();
+    for (int row = 0; row < game::units::kUpgradeCount; ++row) {
+        const int name_id = row < 11 ? 10 + 2 * row : 50 + 2 * (row - 11);
+        const game::UpgradeRow r = game::upgrade_row(debrief_->before, debrief_->after, row, tally_.upgrades(), t.types);
+        const Argb colour = game::kUpgradeRowColours[static_cast<int>(r)];
+        const game::units::UpgradeEntry& e = table[static_cast<size_t>(row)];
+        left(name_id, ctx_.host.locale().line(0, e.base), colour);
+        right(name_id + 1, std::to_string(e.cost), colour);
+    }
+    // Bild 102: 0x1ea, nach Neustarts 0x3ee (die Engine zählt keine Neustarts); Bild 103: UP (+0x2fc) rechtsbündig.
+    left(102, ctx_.line(kLineUpgradesPoints), kTextColour);
+    right(103, std::to_string(static_cast<int>(tally_.points_shown())), kTextColour);
+}
+
+// ---------------------------------------------------------------- Start und Ausrüstung (seit Welle 8)
+
+void CampaignScreen::load_interface() {
+    // mission_interface_file_read_52b5d0 (Übersicht und Kampagne lesen interface.txt des Levels).
+    interface_.reset();
+    const mission::LevelEntry* e = ctx_.level_entry();
+    const std::string name = e ? std::string(e->name) : ctx_.campaign.level;
+    if (name.empty()) return;
+    Diagnostics diag;
+    auto mi = game_data::load_mission_interface(ctx_.host.files(), name, &diag);
+    if (!mi) {
+        // Original: GetPrivateProfileStringA liefert überall "", die Tabelle bleibt leer (ENDGAME hat keine Datei).
+        log::info("Front End: interface.txt von %s fehlt: %s", name.c_str(), mi.error().c_str());
+        interface_ = game_data::InterfaceTable{};
+        return;
+    }
+    const game::CampaignTables t = ctx_.campaign_tables();
+    interface_ = game_data::resolve_mission_interface(*mi, t.types, &diag);
+}
+
+void CampaignScreen::update_launch() {
+    launch_ = {};
+    if (!ctx_.campaign.platoon || !interface_) {
+        set_enabled(panel_, kLaunchTeam, true);
+        return;
+    }
+    const game::CampaignTables t = ctx_.campaign_tables();
+    const LevelTeamLimit* lim = level_team_limit(ctx_.campaign.level);
+    const game::units::PlatoonSoldiers soldiers = game::units::soldiers_from_platoon(*ctx_.campaign.platoon, t.types);
+    launch_ = game::check_launch(soldiers, *interface_, t.attr, lim ? lim->max_units : 0, lim ? lim->leader_94 : 0);
+    set_enabled(panel_, kLaunchTeam, launch_.ok);
+}
+
+void CampaignScreen::select_slot(int platoon_slot) {
+    if (!ctx_.campaign.platoon || platoon_slot < 0 || platoon_slot >= game_data::kPlatoonUnitSlots) return;
+    if (!ctx_.campaign.platoon->units[static_cast<size_t>(platoon_slot)]) return;
+    selected_slot_ = platoon_slot;
+}
+
+std::optional<game::units::Soldier> CampaignScreen::selected_soldier() {
+    if (!ctx_.campaign.platoon || selected_slot_ < 0) return std::nullopt;
+    const auto& u = ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)];
+    if (!u) return std::nullopt;
+    const game::CampaignTables t = ctx_.campaign_tables();
+    return game::units::soldier_from_saved(*u, selected_slot_, t.types);
+}
+
+void CampaignScreen::store_soldier(const game::units::Soldier& s) {
+    if (!ctx_.campaign.platoon || selected_slot_ < 0) return;
+    const game::CampaignTables t = ctx_.campaign_tables();
+    ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)] = game::units::to_saved(s, t.types);
+    apply_strike_team();
+    update_launch();  // Nachricht 0x14 an die Kampagne
+}
+
+void CampaignScreen::open_equipment() {
+    // Teilrahmen am Ursprung von UnitEquip (rect_update_all_405600 bei 0x5222ef).
+    const RectF origin = frame_rect(page_frame_);
+    auto sub = [&](int frame) {
+        FrameRefs r = add_frame(frame, Anchor::TopLeft, page_root_);
+        if (r) r.root->rect = r.root->rect.offset(origin.x0 - r.root->rect.x0, origin.y0 - r.root->rect.y0);
+        return r;
+    };
+    equip_front_ = sub(kFrameUnitEquipFront);
+    equip_weapons_ = sub(kFrameUnitEquipWeapon);
+    equip_tech_ = sub(kFrameUnitEquipTech);
+    equip_weapon_inv_ = sub(kFrameUnitEquipWeaponInv);
+    equip_tech_inv_ = sub(kFrameUnitEquipTechInv);
+    weapon_scroll_ = 0;
+    tech_scroll_ = 0;
+    if (selected_slot_ < 0)  // ABWEICHUNG (Kopf von campaign.h): erster belegter Platz
+        for (int i = 0; i < kStrikeSlots && selected_slot_ < 0; ++i) select_slot(kStrikeFirstSlot + i);
+    refresh_equipment();
+}
+
+void CampaignScreen::set_item_button(const FrameRefs& refs, int id, int type) {
+    Button* b = refs.button(id);
+    if (!b) return;
+    b->clear_image(ButtonState::Pressed);
+    b->clear_image(ButtonState::Hover);
+    const assets::B2dDocument* common = ctx_.common_doc();
+    const assets::B2dFrame* f = common ? common->find_frame(kUnitTypeIcons) : nullptr;
+    const FrameBox* box = nullptr;
+    if (type >= 0 && f) {
+        const game::CampaignTables t = ctx_.campaign_tables();
+        const std::string_view name = t.types.name_of(type);
+        for (size_t k = 0; k < f->bitmaps.size(); ++k)
+            if (files::iequals(f->bitmaps[k].name, name) && common->find_texture(f->bitmaps[k].texture_uid)) {
+                box = box_of(frame_widget(unit_icons_), *f, k);
+                break;
+            }
+    }
+    if (box && box->drawn()) {
+        b->set_image(ButtonState::Normal, button_image(*box));
+    } else {
+        b->clear_image(ButtonState::Normal);
+    }
+}
+
+void CampaignScreen::refresh_equipment() {
+    // unit_hires_view_setup_523f00: Listen und Plätze des gewählten Soldaten.
+    weapon_shown_ = {-1, -1, -1};
+    tech_shown_ = {-1, -1, -1};
+    const std::optional<game::units::Soldier> s = selected_soldier();
+    const game::CampaignTables t = ctx_.campaign_tables();
+    const game::units::LoadoutContext lc{t.attr, t.catalog, {}};
+    std::vector<game::EquipChoice> weapons, tech;
+    int weapon_slots = 0;
+    if (s && ctx_.campaign.platoon && interface_) {
+        const game::units::PlatoonUpgrades up = game::platoon_upgrades(*ctx_.campaign.platoon, t.types);
+        const game::units::PlatoonSoldiers all = game::units::soldiers_from_platoon(*ctx_.campaign.platoon, t.types);
+        weapons = game::weapon_choices(*s, up, *interface_, lc);
+        tech = game::tech_choices(*s, selected_slot_, all, up, *interface_, t.attr);
+        weapon_slots = game::weapon_slot_count(*s, lc);
+    }
+    weapon_scroll_ = std::clamp(weapon_scroll_, 0, std::max(0, static_cast<int>(weapons.size()) - 3));
+    tech_scroll_ = std::clamp(tech_scroll_, 0, std::max(0, static_cast<int>(tech.size()) - 3));
+    for (int k = 0; k < 3; ++k) {
+        const size_t wi = static_cast<size_t>(weapon_scroll_ + k), ti = static_cast<size_t>(tech_scroll_ + k);
+        if (wi < weapons.size()) weapon_shown_[static_cast<size_t>(k)] = weapons[wi].type;
+        if (ti < tech.size() && !tech[ti].blocked) tech_shown_[static_cast<size_t>(k)] = tech[ti].type;
+        set_item_button(equip_weapons_, kEquipWeapon1 + k, weapon_shown_[static_cast<size_t>(k)]);
+        set_item_button(equip_tech_, kEquipTech1 + k, ti < tech.size() ? tech[ti].type : -1);
+        set_enabled(equip_weapons_, kEquipWeapon1 + k, weapon_shown_[static_cast<size_t>(k)] >= 0);
+        set_enabled(equip_tech_, kEquipTech1 + k, tech_shown_[static_cast<size_t>(k)] >= 0);
+    }
+    // set_flags4_pair_523eb0: hoch nur mit Versatz, runter nur mit weiteren Einträgen.
+    set_enabled(equip_front_, kWeaponUp, weapon_scroll_ > 0);
+    set_enabled(equip_front_, kWeaponDown, weapon_scroll_ + 3 < static_cast<int>(weapons.size()));
+    set_enabled(equip_front_, kTechUp, tech_scroll_ > 0);
+    set_enabled(equip_front_, kTechDown, tech_scroll_ + 3 < static_cast<int>(tech.size()));
+    // Plätze: eqi1 ab einem, eqi2 ab zwei Waffenplätzen; Technik immer (für Spezialisten alles aus).
+    const bool spec = !s || (weapons.empty() && tech.empty() && weapon_slots == 0);
+    for (int k = 0; k < 4; ++k) {
+        const int type = s ? s->equipment[static_cast<size_t>(k)] : -1;
+        const FrameRefs& inv = k < 2 ? equip_weapon_inv_ : equip_tech_inv_;
+        set_item_button(inv, kEquipSlot1 + k, type);
+        const bool on = s && !spec && (k >= 2 || weapon_slots > k);
+        if (Button* b = inv.button(kEquipSlot1 + k)) b->set_visible(on);
+    }
+}
+
+void CampaignScreen::equip_click(int id) {
+    std::optional<game::units::Soldier> s = selected_soldier();
+    const game::CampaignTables t = ctx_.campaign_tables();
+    const game::units::LoadoutContext lc{t.attr, t.catalog, {}};
+    switch (id) {
+    case kWeaponUp:
+        --weapon_scroll_;
+        break;
+    case kWeaponDown:
+        ++weapon_scroll_;
+        break;
+    case kTechUp:
+        --tech_scroll_;
+        break;
+    case kTechDown:
+        ++tech_scroll_;
+        break;
+    case kDefaultWeapons:
+    case kDefaultTech:
+        if (s && ctx_.campaign.platoon) {
+            const game::units::PlatoonUpgrades up = game::platoon_upgrades(*ctx_.campaign.platoon, t.types);
+            if (id == kDefaultWeapons)
+                game::default_weapons(*s, up, lc);
+            else
+                game::default_tech(*s, up, lc);
+            store_soldier(*s);
+        }
+        break;
+    default:
+        if (id >= kEquipWeapon1 && id < kEquipWeapon1 + 3) {
+            picked_ = weapon_shown_[static_cast<size_t>(id - kEquipWeapon1)];
+            picked_tech_ = false;
+        } else if (id >= kEquipTech1 && id < kEquipTech1 + 3) {
+            picked_ = tech_shown_[static_cast<size_t>(id - kEquipTech1)];
+            picked_tech_ = true;
+        } else if (id >= kEquipSlot1 && id < kEquipSlot1 + 4 && s && picked_ >= 0) {
+            const int slot = id - kEquipSlot1;
+            bool done = false;
+            if (!picked_tech_ && slot < 2) {
+                Diagnostics diag;
+                done = game::equip_weapon(*s, static_cast<game::units::TypeId>(picked_), slot, lc, &diag);
+            } else if (picked_tech_ && slot >= 2 && interface_ && ctx_.campaign.platoon) {
+                const game::units::PlatoonSoldiers all =
+                    game::units::soldiers_from_platoon(*ctx_.campaign.platoon, t.types);
+                done = game::equip_tech(*s, selected_slot_, all, static_cast<game::units::TypeId>(picked_), slot, *interface_);
+            }
+            if (done) {
+                log::info("Front End: Ausrüstung: Platz %d, %s auf Ausrüstungsplatz %d", selected_slot_,
+                          std::string(t.types.name_of(picked_)).c_str(), slot);
+                store_soldier(*s);
+            }
+            picked_ = -1;
+        }
+        break;
+    }
+    refresh_equipment();
+}
+
+void CampaignScreen::draw_equipment(Canvas& canvas) const {
+    // Name des gewählten Soldaten über Bild 2 (UEName) und Leveltitel an Bild 400 von UnitEquip (vermutet wie die
+    // übrigen Seiten; der Zeichner 0x523570 ist nicht gelesen).
+    if (!page_frame_ || !ctx_.campaign.platoon || selected_slot_ < 0) return;
+    const auto& u = ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)];
+    if (!u) return;
+    const RectF o = frame_rect(page_frame_);
+    draw_centered(canvas, std::string(ctx_.host.locale().line(kLineRankBase, u->ints_a[0])) + " " + u->name,
+                  ctx_.bitmap(kFrameUnitEquip, 2), o.x0, o.y0, false);
+}
+
 
 // ================================================================ 0x36 Optionen
 

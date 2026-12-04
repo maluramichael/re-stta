@@ -1,4 +1,5 @@
-// Missionsskript C1M1B (Paket w7-skripte-training). Ablauf, Belege und Zielkette im Kopf von c1m1b.h.
+// Missionsskript C1M1B (Paket w7-skripte-training, umgestellt in w8-training). Ablauf, Belege und Zielkette im Kopf
+// von c1m1b.h.
 //
 // Logzeilen wörtlich wie das Original (bt_log ohne Zeilenumbruch). Die Zeilen "C1M1B: End dialog
 // C1M1B_Dialogue_SSn ()" tragen im Original eine leere Klammer, sie stehen hier vollständig.
@@ -119,6 +120,12 @@ void C1m1bScript::on_event(ScriptHost& host, const GameEvent& e) {
             break;
         }
         case EventKind::UnitAwake: log_line(host, "C1M1B: Terran awake UnitID=%u", e.unit); break;  // 0x57b8bc
+        case EventKind::SequenceEnded:
+            // 0xc13 (0x4e8df0 L_4e9538): nur die Logzeile. ABWEICHUNG: statt der Zeiger auf Task und Daten der Sequenz
+            // stehen Kennung und 0 in der Zeile (Zeiger gibt es in der Engine nicht).
+            log_line(host, "C1M1B: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
+                     0u);  // 0x57b844
+            break;
         default: break;
     }
 }
@@ -276,7 +283,7 @@ void C1m1bScript::step(ScriptHost& host) {
             return;
         case kC1m1bStateFailed:
             // set_string_copy_4f25b0(locale_get_string(0x276)), 0x924 mit 2 an den Einsatz.
-            signal(host, kSignalC1m1bResultText, v.line_failed);
+            host.set_result_text(v.line_failed);
             host.finish(MissionOutcome::Lost, "Mission failed");
             state_ = kC1m1bStateDone;
             return;

@@ -15,8 +15,10 @@
 #include "game/units/rank_table.h"
 #include "game/units/soldier.h"
 #include "game/units/type_catalog.h"
+#include "game_data/mission_interface.h"
 #include "game_data/platoon_file.h"
 
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <vector>
@@ -398,4 +400,277 @@ TEST("game: Kampagne Tabellen und Namen gegen die Exe") {
     REQUIRE(game::add_recruits(s, 1, u::PlatoonUpgrades{}, v, rng) == 1);
     CHECK(s[0]->name.find(' ') != std::string::npos);
     CHECK(s[0]->name != std::string(u::kDefaultSoldierName));
+}
+
+// ================================================================ Seit Welle 8 (w8-nachbesprechung)
+
+namespace {
+
+// Nachbesprechung von Hand: Platz 36 lebt mit neuer Medaille 0 (Auszeichnung C1M3), Platz 37 fällt (Flag 8), Platz 39
+// lebt ohne Medaille.
+game::Debriefing tally_debriefing() {
+    game::Debriefing d;
+    game_data::SavedUnit a;
+    a.name = "A";
+    game_data::SavedUnit dead = a;
+    dead.name = "B";
+    dead.flags = u::kSoldierDead | u::kSoldierFlag8;
+    game_data::SavedUnit c = a;
+    c.name = "C";
+    d.before.units[36] = a;
+    d.before.units[37] = dead;
+    d.before.units[39] = c;
+    game_data::SavedUnit a2 = a;
+    a2.ints_b[0] = 1;
+    d.after.units[36] = a2;
+    d.after.units[39] = c;
+    d.after.upgrade_points = 12;
+    return d;
+}
+
+// Takte zu je 1/30 s, bis cond gilt oder n Takte vorbei sind; Rückgabe Zahl der Takte.
+template <class F>
+int run_until(game::DebriefTally& t, std::vector<int>& fx, int n, F cond) {
+    int k = 0;
+    while (k < n && !cond()) {
+        t.tick(1.0f / 30.0f, &fx);
+        ++k;
+    }
+    return k;
+}
+
+}  // namespace
+
+TEST("game: Kampagne Zählung der Nachbesprechung wie 0x51e550 Art 8 und 0x51f6e0") {
+    const game::Debriefing d = tally_debriefing();
+    game::DebriefTally t;
+    t.start(d, "C1M3", 0);
+    std::vector<int> fx;
+    CHECK_EQ(t.state(), static_cast<int>(game::DebriefTally::kWaiting));
+    CHECK_EQ(t.slot(), -1);
+    CHECK(t.upgrades());
+    CHECK_EQ(t.points_shown(), 12.0f);
+    // Zustand 0: 2 s Warten (+0x2e8 > 2.0), also im 61. Takt Soldat 0.
+    const int wait = run_until(t, fx, 200, [&] { return t.state() == game::DebriefTally::kSoldiers; });
+    CHECK_EQ(wait, 61);
+    CHECK_EQ(t.slot(), 0);
+    CHECK_EQ(t.step(), static_cast<int>(game::DebriefTally::kCounting));
+    // Zählen: Faktor = +0x2ec * 2/3, nach 0,75 s etwa 0,5; Werte abgeschnitten.
+    run_until(t, fx, 23, [] { return false; });
+    CHECK(t.factor() > 0.45f && t.factor() < 0.55f);
+    CHECK_EQ(t.counted(10), static_cast<int>(10.0 * static_cast<double>(t.factor())));
+    // Nach 1,5 s Pause 0,5 s, dann die neue Medaille 0 mit Ton 0x3d.
+    run_until(t, fx, 200, [&] { return t.step() == game::DebriefTally::kMedal; });
+    CHECK_EQ(t.medal(), 0);
+    REQUIRE(!fx.empty());
+    CHECK_EQ(fx.back(), game::kEffectMedal);
+    CHECK(t.medal_announced(0));
+    CHECK_EQ(t.medal_colour(0), 0xff323232u);  // min(0 * 255 + 50, 255) = 0x32
+    t.tick(0.25f, &fx);
+    CHECK_EQ(t.medal_colour(0), 0xff000000u | (113u << 16) | (113u << 8) | 113u);  // 0,25 * 255 + 50 = 113,75
+    CHECK_EQ(t.medal_colour(1), game::kMedalGrey);
+    CHECK_EQ(t.factor(), 1.0f);
+    // Medaille: 0,5 s Einblenden, 3 s Pause, dann Soldat 1 (gefallen, Flag 8: Ton 0x40).
+    run_until(t, fx, 400, [&] { return t.slot() == 1; });
+    CHECK_EQ(t.slot(), 1);
+    CHECK_EQ(fx.back(), game::kEffectFallenFlag8);
+    CHECK(t.fallen(1));
+    CHECK_EQ(t.factor(), 0.0f);
+    CHECK_EQ(t.fallen_overlay(), 3);
+    CHECK_EQ(t.medal_colour(0), game::kMedalGrey);  // Gefallene: alle grau
+    run_until(t, fx, 10, [] { return false; });
+    CHECK(t.fallen_alpha() > 0.3f);
+    // Platz 38 ist leer, danach Platz 39 (Index 3), dann Zustand 2.
+    run_until(t, fx, 400, [&] { return t.slot() == 3; });
+    CHECK_EQ(t.slot(), 3);
+    run_until(t, fx, 400, [&] { return t.state() == game::DebriefTally::kUpgrades; });
+    CHECK_EQ(t.state(), static_cast<int>(game::DebriefTally::kUpgrades));
+    // UP läuft mit 50 je Sekunde auf das Ziel zu.
+    t.set_points_target(2);
+    t.tick(0.1f);
+    CHECK_EQ(t.points_shown(), 7.0f);
+    t.tick(1.0f);
+    CHECK_EQ(t.points_shown(), 2.0f);
+}
+
+TEST("game: Kampagne Escape und Leertaste überspringen die Zählung (ORIGINAL 0x51ea72)") {
+    const game::Debriefing d = tally_debriefing();
+    game::DebriefTally t;
+    t.start(d, "C1M2", 0);
+    CHECK(!t.upgrades());  // nach c1m2 keine Aufrüstungen (0x51fd40)
+    std::vector<int> fx;
+    t.skip(&fx);  // schon im Zustand 0
+    CHECK_EQ(t.state(), static_cast<int>(game::DebriefTally::kUpgrades));
+    CHECK_EQ(t.slot(), 3);  // letzter Soldat, +0x2f4 bleibt stehen
+    // Der Gefallene meldet sich beim Überspringen mit seinem Ton.
+    REQUIRE(fx.size() == 1);
+    CHECK_EQ(fx[0], game::kEffectFallenFlag8);
+    fx.clear();
+    t.skip(&fx);  // im Zustand 2 ohne Wirkung
+    CHECK(fx.empty());
+    CHECK(!game::upgrades_allowed("C3M7", 0));
+    CHECK(game::upgrades_allowed("C1M3", 0));
+    CHECK(!game::upgrades_allowed("C1M3", 1));
+    // Ohne Soldaten geht Zustand 0 direkt in Zustand 2 über.
+    game::DebriefTally empty;
+    empty.start(game::Debriefing{}, "C1M4", 0);
+    for (int i = 0; i < 61; ++i) empty.tick(1.0f / 30.0f);
+    CHECK_EQ(empty.state(), static_cast<int>(game::DebriefTally::kUpgrades));
+}
+
+TEST("game: Kampagne Aufrüstungen kaufen und zurückgeben (0x51eb9a, 0x4b1880, 0x51fdd0)") {
+    Tables t;
+    game_data::PlatoonFile before = platoon(t, {{36, soldier("A", 0, 0, 0, 0)}}, "C1M3", 100);
+    game_data::PlatoonFile after = before;
+    const u::UpgradeEntry& e0 = u::upgrade_table()[0];
+    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::Affordable);
+    CHECK(game::upgrade_row(before, after, 0, false, t.types) == game::UpgradeRow::Locked);
+    REQUIRE(game::toggle_upgrade(after, 0, t.types));
+    CHECK_EQ(after.upgrade_points, 100 - e0.cost);
+    REQUIRE(after.upgrades.size() == 1);
+    CHECK_EQ(after.upgrades[0], std::string(t.types.name_of(e0.base)));
+    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::Bought);
+    // Zweiter Klick: Rückgabe.
+    REQUIRE(game::toggle_upgrade(after, 0, t.types));
+    CHECK_EQ(after.upgrade_points, 100);
+    CHECK(after.upgrades.empty());
+    // Zu teuer.
+    after.upgrade_points = 0;
+    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::TooExpensive);
+    CHECK(!game::toggle_upgrade(after, 0, t.types));
+    // Schon im alten Zug: gesperrt.
+    before.upgrades.push_back(std::string(t.types.name_of(e0.base)));
+    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::Locked);
+}
+
+TEST("game: Kampagne Start nach entry_limits_ok_529300 (Pflicht, Technik, Plätze)") {
+    Tables t;
+    // Erfundene Attributzeilen: 150 Waffe (Gegenstand), 160 Technik (0x20), 122/123 Soldaten (Paar).
+    auto row = [&](u::TypeId id, uint32_t flags) {
+        t.attr.rows[static_cast<size_t>(id)].id = id;
+        t.attr.rows[static_cast<size_t>(id)].flags = flags;
+        t.attr.present[static_cast<size_t>(id)] = true;
+    };
+    row(150, u::kFlagWeapon | u::kFlagPlayerItem);
+    row(160, 0x21);
+    row(122, 0);
+    row(123, 0x2);
+    u::PlatoonSoldiers s;
+    u::Soldier a = soldier("A", 0, 0, 0, 0);
+    a.base = 122;
+    u::Soldier b = a;
+    b.base = 123;
+    s[36] = a;
+    s[37] = b;
+    s[54] = a;  // Führer zählen bei Gegenständen nicht, bei Soldaten schon
+    game_data::InterfaceTable it{};
+    it[150].mandatory = true;
+    it[150].mandatory_count = 1;
+    game::LaunchCheck c = game::check_launch(s, it, t.attr, 18, 1);
+    CHECK(!c.ok);
+    REQUIRE(c.missing.size() == 1);
+    CHECK_EQ(c.missing[0], 150);
+    s[54]->equipment[0] = 150;  // Führerplatz: zählt nicht (count_matching_88_all_5220a0 nur 36..53)
+    CHECK(!game::check_launch(s, it, t.attr, 18, 1).ok);
+    s[37]->equipment[1] = 150;
+    c = game::check_launch(s, it, t.attr, 18, 1);
+    CHECK(c.ok);
+    CHECK_EQ(c.strike, 2);
+    CHECK_EQ(c.leaders, 1);
+    // Soldatentyp als Pflicht: 122 zählt 122 und 123 (count_slots_of_type_4b05d0) über 36..56.
+    it[122].mandatory = true;
+    it[122].mandatory_count = 3;
+    CHECK(game::check_launch(s, it, t.attr, 18, 1).ok);
+    it[122].mandatory_count = 4;
+    CHECK(!game::check_launch(s, it, t.attr, 18, 1).ok);
+    it[122].mandatory = false;
+    // Technik über der Zahl.
+    it[160].tech = true;
+    it[160].tech_count = 1;
+    s[36]->equipment[2] = 160;
+    s[37]->equipment[3] = 160;
+    c = game::check_launch(s, it, t.attr, 18, 1);
+    CHECK(!c.ok);
+    REQUIRE(c.too_many.size() == 1);
+    CHECK_EQ(c.too_many[0], 160);
+    it[160].tech_count = 2;
+    CHECK(game::check_launch(s, it, t.attr, 18, 1).ok);
+    // Plätze über den Grenzen des Levels.
+    CHECK(!game::check_launch(s, it, t.attr, 1, 1).ok);
+    CHECK(!game::check_launch(s, it, t.attr, 18, 0).ok);
+}
+
+TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände, alle interface.txt)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto attr = u::load_db_attr(fs);
+    auto promote = u::load_promote(fs);
+    REQUIRE(attr.ok());
+    REQUIRE(promote.ok());
+    const u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
+    const u::TypeCatalog types{u::type_table()};
+    const u::PresetContext pc{*attr, *promote, catalog, types, {}};
+    auto table_of = [&](std::string_view level) {
+        auto mi = game_data::load_mission_interface(fs, level);
+        return mi ? game_data::resolve_mission_interface(*mi, types) : game_data::InterfaceTable{};
+    };
+    // Grenzen +0x90 und +0x94 der Leveltabelle 0x596478 aus der Exe.
+    test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("keine Nvidia-Exe");
+    auto limits_of = [&](std::string_view level) {
+        for (uint32_t i = 0; i < 25; ++i) {
+            const uint32_t e = 0x596478 + i * 0xc8;
+            if (files::iequals(exe.cstring(exe.u32(e + 4)), level)) return std::pair<int, int>{exe.i32(e + 0x90), exe.i32(e + 0x94)};
+        }
+        return std::pair<int, int>{0, 0};
+    };
+    auto check = [&](const game_data::PlatoonFile& p, std::string_view level) {
+        const auto [max_units, max_leaders] = limits_of(level);
+        const u::PlatoonSoldiers s = u::soldiers_from_platoon(p, types);
+        const game::LaunchCheck c = game::check_launch(s, table_of(level), *attr, max_units, max_leaders);
+        std::string missing;
+        for (int t : c.missing) missing += " " + std::string(types.name_of(t));
+        for (int t : c.too_many) missing += " zu viel " + std::string(types.name_of(t));
+        std::printf("  %s: %s (Plätze %d/%d, Führer %d/%d)%s\n", std::string(level).c_str(), c.ok ? "frei" : "gesperrt",
+                    c.strike, c.max_units, c.leaders, c.max_leaders, missing.c_str());
+        return c;
+    };
+    // Trainingsvorlagen 0..3 auf ihrem Level: der Weg TR_1 bis TR_4 muss starten können (C1M1B und C1M1D sind
+    // gesperrte Level ohne Ausrüstung, C1M1A ist Meilenstein 6).
+    for (int preset = 0; preset < 4; ++preset) {
+        MsvcRand rng(1);
+        std::tm now{};
+        auto p = u::new_platoon_from_preset(preset, pc, rng, now);
+        REQUIRE(p.ok());
+        const game::LaunchCheck c = check(*p, p->current_level);
+        // C1M1C (Vorlage 2) verlangt das Fanggewehr; der Ausrüstungsbildschirm ist dort frei (0x528870).
+        if (!files::iequals(p->current_level, "c1m1c")) CHECK(c.ok);
+    }
+    // Spielstände der Installation auf ihrem Level (inplay.plt: C1M2, Weg der Abnahme von Meilenstein 7).
+    for (int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
+        auto p = game_data::load_platoon(fs, slot);
+        if (!p) continue;
+        check(*p, p->current_level);
+    }
+    // Neuer Kampagnenzug (C1M2).
+    MsvcRand rng(1);
+    std::tm now{};
+    const game_data::PlatoonFile fresh = u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, pc, rng, now);
+    check(fresh, fresh.current_level);
+}
+
+TEST("game: Kampagne Zeiten und Töne der Zählung gegen die Exe") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("keine Nvidia-Exe");
+    CHECK_EQ(exe.f32(0x55c358), game::kTallyStartWait);
+    CHECK_EQ(exe.f32(0x55c354), game::kTallyCountSeconds);
+    CHECK_EQ(exe.f32(0x55c738), game::kTallyCountScale);
+    CHECK_EQ(exe.f32(0x55c308), game::kTallyMedalFade);
+    CHECK_EQ(exe.f32(0x55c52c), game::kTallyPointsPerSecond);
+    // obj_mode_update_51f6e0: mov [esi + 0x2f0], 0x3f000000 bzw. 0x40400000.
+    CHECK_EQ(game::kTallyPauseAfterCount, 0.5f);
+    CHECK_EQ(game::kTallyPauseAfterMedal, 3.0f);
 }

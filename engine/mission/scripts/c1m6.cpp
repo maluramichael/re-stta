@@ -1,61 +1,71 @@
-// Missionsskript C1M6 (Paket w7-skripte-c1m6). Ablauf und Belege im Kopf von c1m6.h.
+// Missionsskript C1M6 (Paket w7-skripte-c1m6, seit w8-c1m6 auf den gemeinsamen Ereignissen). Ablauf und Belege im Kopf
+// von c1m6.h.
 //
 // Zielkette (Zustand +0x00, gewechselt über c1m6_change_state_4e3580 mit Logzeile "C1M6 Changed State [n]"; jeder
 // Wechsel löscht Bit 0x8000 und ruft die Zustandsmaschine sofort für den neuen Zustand):
-//   Zustand  wartet auf                                      Auslöser                           danach
-//   1        (Create) Sequenz sDROP abspielen                sofort                             2
-//   2        Ende von sDROP (0xc13 -> 0x940, Bit 1)          Sequenz                            3
-//   3        Knoten SS1 (Bit 2): Dialog 1                    Spieler                            4
+//   Zustand  wartet auf                                      Auslöser (Ereignis der Engine)     danach
+//   1        (Create) Sequenz sDROP starten                  sofort                             2
+//   2        Ende von sDROP (0xc13 -> 0x940, Bit 1)          SequenceEnded a = 1                3
+//   3        Knoten SS1 (Bit 2): Dialog 1                    Spieler (node:SS1)                 4
 //   4        Zeitgeber 15 s                                  Zeit                               5, Ziel 0x2b7
-//   5        Fang (0x91f Typ 0x10, Bit 4): Dialog 6          Fangwaffe                          6, Ziel 0x2b8
+//   5        Fang (0x91f Typ 0x10, Bit 4): Dialog 6          CaptureCollected a = 0x10          6, Ziel 0x2b8
 //            Knoten SS2 (Bit 8)                              Spieler                            7
 //            Knoten SS3 (Bit 0x20): Sequenz s3, Sprache 0x9f Spieler                            9
 //            Knoten SS4 (Bit 0x80): Sequenz s4               Spieler                            0xc
 //   6        Knoten SS2                                      Spieler                            7
 //   7        Knoten SS9 (Bit 0x10): Dialog 7, Ziel 0x2b9     Spieler                            8
 //   8        Knoten SS3: Sequenz s3 / Knoten SS4: Sequenz s4 Spieler                            9 / 0xc
-//   9        Ende von s3 (Bit 0x40)                          Sequenz                            10, Ziel 0x2bc
+//   9        Ende von s3 (Bit 0x40)                          SequenceEnded a = 2                10, Ziel 0x2bc
 //   10       Zeitgeber 9 s: Ton 0x9e an 0x579e78             Zeit                               0xb
 //   0xb      Knoten SS4: Ton aus, Sequenz s4                 Spieler                            0xc
-//   0xc      Ende von s4 (Bit 0x100; s4 legt Colonel Owen an Sequenz                            0xd, Ziel 0x2bf
-//            und meldet ihn mit 0x93d als Rolle 2)
+//   0xc      Ende von s4 (Bit 0x100); s4 legt Colonel Owen   SequenceMessage 0x93d b = 2,       0xd, Ziel 0x2bf
+//            an und meldet ihn mit 0x93d als Rolle 2         SequenceEnded a = 3
 //   0xd      Zeitgeber 23,3 s: Wanzenlöcher Modus 2 (0x93a)  Zeit                               0xe
-//   0xe      Owen an SS3 (Bit 0x200): Dialog 3               Bewegung                           0xf
-//            Owen tot (Bit 0x10000): Dialog 3, 0x93b         Bugs                               0x10
-//   0xf      45 s: Dialog 4, Owen 0x277, 0x93b; oder Owen tot Zeit, Bugs                         0x10
-//   0x10     Zeitgeber 120 s: Dialog 5, Rückholzone frei     Zeit                               0x11, Ziel 0x2c3
-//   0x11     Zeitgeber 20 s und keine Einheit in der Zone:   Zeit                               0x12
-//            Zone gesperrt, Sequenz RET_IN, 0x93c (auch über 0x935: Rückholung angefordert)
-//   0x12     kein Soldat des Zugs mehr im Feld (Rückholung   Steuerung (Rückholung)             0x13, Musik 8
-//            über das Ende von RET_IN): Sequenz RET_OUT
-//   0x13     22 s: 0x924 mit 1                                Zeit                               Sieg
+//   0xe      Owen an SS3 (Bit 0x200): Dialog 3               Bewegung (node:SS3 durch Owen)     0xf
+//            Owen tot (Bit 0x10000): Dialog 3, 0x93b         UnitKilled Owen                    0x10
+//   0xf      45 s: Dialog 4, Owen 0x277, 0x93b; oder Owen tot Zeit, UnitKilled                   0x10
+//   0x10     Zeitgeber 120 s: Dialog 5, Zone aktiv           Zeit                               0x11, Ziel 0x2c3
+//   0x11     Zeitgeber 20 s und Zone frei (Zähler +8 = 0,    Zeit, RetrievalState               0x12
+//            Landefläche ohne Terraner): Zone gesperrt,
+//            Sequenz RET_IN (Rückholboot), 0x93c
+//   0x12     Ende von RET_IN: Zone offen; kein Soldat des    SequenceEnded a = 4, UnitRetrieved 0x13, Musik 8
+//            Zugs mehr im Feld: Sequenz RET_OUT
+//   0x13     22 s: 0x924 mit 1                               Zeit                               Sieg
 // Fangwaffen weg (0x91a: kein Soldat der Plätze 0 bis 5 trägt mehr Waffentyp 0xba oder 0xbb, solange kein Bug
-// gefangen ist): Dialog 7, Ziel 0x2b9, Zustand 8. Eine eigene Niederlage hat das Skript nicht: Zustand 0 schickt 0x924
+// abgeholt ist): Dialog 7, Ziel 0x2b9, Zustand 8. Eine eigene Niederlage hat das Skript nicht: Zustand 0 schickt 0x924
 // mit 2, wird aber von keinem Weg gesetzt (ORIGINAL); verloren wird über die Steuerung (Leutnant tot).
 //
-// Abbildung der Nachrichten des Originals auf die Engine:
+// Abbildung der Nachrichten des Originals auf die Ereignisse der Engine (13.27):
 //   1 Create, 2 Destroy           -> create(), destroy()
-//   6 Zeitgeber in ms             -> eigener Zähler in Sekunden, vor Nachricht 8 im selben Tick (MsTimers vor
-//                                    FrameTimers, architektur.md 3)
+//   6 Zeitgeber in ms             -> eigener Zähler in Sekunden, vor Nachricht 8 im selben Tick
 //   8 je Bild                     -> tick(): erst alle neuen Ereignisse, dann on_frame()
 //   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>"; das Original prüft Flag 0x10000 der Einheit, hier
-//                                    lebende Einheit der Partei Human (vermutet: Terraner)
+//                                    lebende Einheit der Partei Human, kein Objekt (vermutet: Terraner)
+//   0x915 Landung                 -> DropshipLanded, nur die erste (13.27 c; C1M6 hat ein Landungsschiff, sDROP)
+//   0x916 Landungsschiff fertig   -> DropshipDone
 //   0x91a Terraner tot            -> UnitKilled der Partei Human
+//   0x91f Bug abgeholt            -> CaptureCollected (a = Typ). 0x91d (BugCaptured) hat im Original keinen Fall.
+//   0x928 "call retrieval"        -> RetrievalCalled hat im Original keinen Fall (re_sw_4e33ec[0x12] = 5): ohne Wirkung
+//   0x935, 0x939 bis 0x940        -> SequenceMessage (a = Nummer); das Skript schickt sich 0x93a bis 0x93c und 0x940
+//                                    selbst, hier direkte Aufrufe derselben Funktion
+//   0xc13 Skriptsequenz endet     -> SequenceEnded (a = Index in c1m6_sequences())
 //   0x1717 Sprechkopf zu Ende     -> DialogueFinished (a = eigene Nummer)
-//   0x915, 0x916, 0x91f, 0x935, 0x93d, 0x93e, 0xc13 -> ScriptSignal kSignalC1m6Message (c1m6.h)
-//   0x93a, 0x93b, 0x93c, 0x940    -> schickt das Original sich selbst; hier direkte Aufrufe
-// Ohne Gegenstück und darum nicht nachgebildet: 0x92c (Instanz der Klasse 0xf4 zur Landungssequenz, Bedeutung offen),
-// 0x939 "Resurrect" (löscht nur Bit 0x200000), 0x93f (Abfrage der Rolle 0 durch Sequenz s4), 0x914, 0x936 an sich selbst
-// (ohne Fall im Handler), das Vorladen von sechs Modellen in Create (retboat, Dropship, MedEvacBoat, captureboat,
-// PodDoor_A, FortDoor_A; lädt die Modellbibliothek bei Bedarf), Tongruppe 0x400 (Ton des Einsatzes), die HUD-Schalter
-// (dispatch_73a_then_723_4ae1c0 mit 1, owner_flag28 Bits 7 und 8 mit 0, dispatch_723_if_marked_4a7270) und 0x27f an die
-// Einheit +0x110 in Zustand 10 (+0x110 setzt kein Weg).
+//   Rückholzone (MISSCONT)        -> RetrievalZone über mission::retrieval_zone; Zustand über RetrievalState; Einsteigen
+//                                    über UnitRetrieved
+// Ohne Gegenstück und darum nicht nachgebildet: 0x92c (Instanz der Klasse 0xf4 zur Landungssequenz +0x30, Bedeutung
+// offen), 0x93f (Abfrage der Rolle 0 durch Sequenz s4, Rückgabewert; Ereignisse haben keine Antwort), 0x936 an
+// global_5b7ec8 in Zustand 5 (Bedeutung offen), 0x914 an sich selbst (ohne Fall), das Vorladen von sechs Modellen in
+// Create (retboat, Dropship, MedEvacBoat, captureboat, PodDoor_A, FortDoor_A; lädt die Modellbibliothek bei Bedarf),
+// Tongruppe 0x400 (Ton des Einsatzes), die HUD-Schalter (dispatch_73a_then_723_4ae1c0 mit 1, owner_flag28 Bits 7 und 8
+// mit 0, dispatch_723_if_marked_4a7270) und 0x27f an die Einheit +0x110 in Zustand 10 (+0x110 setzt kein Weg; 0x27f
+// setzt den Zustand der KI zurück, 0x40b7a6).
 #include "mission/scripts/c1m6.h"
 
 #include "core/files.h"
 #include "core/log.h"
-#include "nav/nav_mesh.h"
+#include "mission/sequence_player.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <vector>
@@ -111,9 +121,11 @@ void C1m6Script::create(ScriptHost& host) {
     signal(host, kSignalC1m6Marker, kC1m6MarkerIcon, 1, 0.0f, kNoUnit, ss3.value_or(vec3{}));
     signal(host, kSignalC1m6Marker, kC1m6MarkerSs3, 1, 0.0f, kNoUnit, ss3.value_or(vec3{}));
     signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 1, 0.0f, kNoUnit, v.marker_point);
-    if (const auto rz = host.node_position(kC1m6RZone)) {  // 0x56ddcc
+    // foreach_result_488110("RZone") -> +0x13c; nur mit Knoten table_add_entry_4f2a80(Knoten, 1, 0).
+    if (const auto rz = host.node_position(kC1m6RZone)) {
         rzone_ = *rz;
-        signal(host, kSignalC1m6RetrievalZone, 1, 1, 0.0f, kNoUnit, rzone_);  // table_add_entry_4f2a80(Knoten, 1, 0)
+        rzone_found_ = true;
+        zone(host, RetrievalAction::Create);
     }
     host.show_objective(v.objective_line);  // send_72b_4add70(locale_get_string(0x2b3))
     host.status().objective = state_;
@@ -140,8 +152,6 @@ void C1m6Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (e.text.size() > kSignalNodePrefix.size() &&
                 e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0)
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
-            else if (e.text == kSignalC1m6Message)
-                on_message(host, e);
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
@@ -149,33 +159,52 @@ void C1m6Script::on_event(ScriptHost& host, const GameEvent& e) {
             break;
         }
         case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
-        default: break;
+        case EventKind::SequenceEnded: {
+            // 0xc13 vergleicht die Definition (a5) mit +0x14 bis +0x28; hier Kennung und Pfad aus der eigenen Tabelle.
+            const C1m6Sequence* q = c1m6_sequence(e.a);
+            if (q && (e.text.empty() || files::iequals(e.text, q->path))) on_sequence_end(host, e.a);
+            break;
+        }
+        case EventKind::SequenceMessage: on_message(host, e.a, e.b, e.unit); break;
+        case EventKind::DropshipLanded:
+            // 0x915: sound_stream_close_then_play_field_74_4f2330 (Kampfmusik der Leveltabelle). Nur die erste Landung.
+            if (!landed_) {
+                landed_ = true;
+                host.play_music(c1m6_values().battle_music);
+            }
+            break;
+        case EventKind::DropshipDone: host.log("Dropship complete!"); break;  // 0x916, 0x56dd54
+        case EventKind::CaptureCollected: on_capture_collected(host, e.a); break;
+        case EventKind::RetrievalState:
+            zone_state_ = e.b;
+            zone_count_ = e.value;  // Zähler +8 (seit w8-rueckholung in value, retrieval.h)
+            break;
+        case EventKind::UnitRetrieved:
+            if (std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end()) retrieved_.push_back(e.unit);
+            break;
+        default: break;  // u. a. BugCaptured (0x91d) und RetrievalCalled (0x928): ohne Fall im Original
     }
 }
 
-void C1m6Script::on_message(ScriptHost& host, const GameEvent& e) {
-    const C1m6Values& v = c1m6_values();
-    switch (e.a) {
-        case 0x915: host.play_music(v.battle_music); break;   // sound_stream_close_then_play_field_74_4f2330
-        case 0x916: host.log("Dropship complete!"); break;    // 0x56dd54
-        case 0x91f:
-            // Bug gefangen (entry_ba_message_50de30, Fangwaffe): nur Typ 0x10 und nur einmal.
-            if (e.b == v.capture_type && !(bits_ & kC1m6BitCaptured)) {
-                signal(host, kSignalC1m6Platoon, 0xb0);  // slot_default_b0_4b1680(Zug)
-                bits_ |= kC1m6BitCaptured;
-                signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 0);
-            }
-            break;
+// Nachrichten 0x935 und 0x939 bis 0x940 (von den Objekten der Sequenzen über SequenceMessage bzw. vom Skript selbst).
+void C1m6Script::on_message(ScriptHost& host, int32_t msg, int32_t b, UnitId unit) {
+    switch (msg) {
         case 0x935:
-            signal(host, kSignalC1m6RetrievalZone, 4, 0, 0.0f, kNoUnit, rzone_);  // table_entry_flag4_set_4f2d00
+            // ORIGINAL: Kein Absender in der Exe gefunden (kein push 0x935, kein Datenwort 0x935; nur Vergleiche in
+            // 0x4c1869, 0x4c3df5, 0x4e280d). Zone aktiv, Zustand 0x11.
+            zone(host, RetrievalAction::Activate);  // table_entry_flag4_set_4f2d00
             change_state(host, 0x11);
             break;
+        case 0x939: bits_ &= ~static_cast<uint32_t>(kC1m6BitFinished); break;  // clear_flag200000_4e3e60 ("Resurrect")
+        case 0x93a: bugholes(host, 2); break;
+        case 0x93b: bugholes(host, 3); break;
+        case 0x93c: bugholes(host, 4); break;
         case 0x93d:
-            if (e.b >= 0 && e.b < 3) roles_[e.b] = e.unit;  // +0xe8 + 4 b
+            if (b >= 0 && b < 3) roles_[b] = unit;  // +0xe8 + 4 b (a5 = Rolle, data +0x10 = Kennung)
             break;
-        case 0x93e: say(host, 2); break;  // dazu dispatch_723_if_marked_4a7270 (HUD)
-        case 0xc13: on_sequence_end(host, e.b); break;
-        default: break;
+        case 0x93e: say(host, 2); break;  // flag_40000_set_138_4e3e10(0x579ef0), dazu dispatch_723_if_marked_4a7270 (HUD)
+        case 0x940: bits_ |= kC1m6BitDropDone; break;
+        default: break;  // 0x93f: Abfrage mit Rückgabewert (+0xe8)
     }
 }
 
@@ -218,17 +247,25 @@ void C1m6Script::on_terran_killed(ScriptHost& host, UnitId unit) {
     if (!capture_weapon_left(host, unit)) capture_failed(host);
 }
 
+// 0x91f (L_4e2f14): gefangener Bug abgeholt (Klasse 0xba, entry_ba_message_50de30), nur Typ 0x10 und nur einmal.
+void C1m6Script::on_capture_collected(ScriptHost& host, int32_t type) {
+    if (type != c1m6_values().capture_type || (bits_ & kC1m6BitCaptured)) return;
+    signal(host, kSignalC1m6Platoon, 0xb0);  // slot_default_b0_4b1680(Zug)
+    bits_ |= kC1m6BitCaptured;
+    signal(host, kSignalC1m6Marker, kC1m6MarkerPoint, 0);  // list_delete_by_key_4f9c20(+0x130)
+}
+
 // 0xc13: Ende einer Sequenz.
 void C1m6Script::on_sequence_end(ScriptHost& host, int32_t seq) {
     switch (seq) {
-        case kC1m6SeqDrop: bits_ |= kC1m6BitDropDone; break;  // 0x940 an sich selbst, +0x30 = 0
+        case kC1m6SeqDrop: on_message(host, 0x940, 0, kNoUnit); break;  // 0x940 an sich selbst, +0x30 = 0
         case kC1m6SeqS3:
             host.play_music(c1m6_values().battle_music);  // sound_stream_close_then_play_field_74_4f2330
             bits_ |= kC1m6BitS3Done;
             break;
-        case kC1m6SeqS4: bits_ |= kC1m6BitS4Done; break;
+        case kC1m6SeqS4: bits_ |= kC1m6BitS4Done; break;  // dazu dispatch_723_if_marked_4a7270 (HUD)
         case kC1m6SeqRetIn:
-            signal(host, kSignalC1m6RetrievalZone, 3, 0, 0.0f, kNoUnit, rzone_);  // missioncont_unlock_rzone_4f3180
+            zone(host, RetrievalAction::Unlock);  // missioncont_unlock_rzone_4f3180(+0x13c)
             bits_ |= kC1m6BitRetInDone;
             break;
         case kC1m6SeqRetOut: bits_ |= kC1m6BitRetOutDone; break;
@@ -236,7 +273,7 @@ void C1m6Script::on_sequence_end(ScriptHost& host, int32_t seq) {
     }
 }
 
-// 0x1717: nur das Ende von Dialog 1 gibt die Kamera frei; immer +0x134 = 0 und Bit 0x80000.
+// 0x1717: nur das Ende von Dialog 1 (0x579ed8) gibt die Kamera frei; immer +0x134 = 0 und Bit 0x80000.
 void C1m6Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
     int number = e.a;
     if (!c1m6_dialogue(number)) {
@@ -312,7 +349,7 @@ void C1m6Script::update(ScriptHost& host) {
             if (bits_ & kC1m6BitCaptured) {
                 signal(host, kSignalC1m6Marker, kC1m6MarkerSs3, 2);
                 say(host, 6);
-                change_state(host, 6);  // 0x936 an sich selbst davor: ohne Fall im Handler
+                change_state(host, 6);  // 0x936 an global_5b7ec8 davor: Bedeutung offen
             }
             if (bits_ & kC1m6BitSs2) {
                 bits_ |= kC1m6BitNoCapture;
@@ -374,7 +411,7 @@ void C1m6Script::update(ScriptHost& host) {
             return;
         case 0xd:
             if (bits_ & kC1m6BitTimer) {
-                bugholes(host, 2);  // 0x93a an sich selbst
+                on_message(host, 0x93a, 0, kNoUnit);  // input_dispatch(self, 0x93a)
                 owen_timer_ = 0.0f;
                 change_state(host, 0xe);
                 return;
@@ -392,22 +429,24 @@ void C1m6Script::update(ScriptHost& host) {
             if (bits_ & kC1m6BitOwenDead) {
                 signal(host, kSignalC1m6Fortwalls, 1);
                 say(host, 3);
-                bugholes(host, 3);  // 0x93b
+                on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
             }
             return;
         case 0xf:
             if (owen_timer_ > v.owen_wait_seconds) {
                 play(host, 4);  // ORIGINAL: send_1713_530c70 direkt, ohne Bit 0x40000
-                signal(host, kSignalC1m6UnitMessage, 0x277, 0x28, 0.0f, roles_[2]);
+                // 0x277 an Owen (erster Wert 0x28, zweiter Owens Kennung); kein Befehl der Engine, Marke (c1m6.h).
+                if (host.units().find(roles_[2]))
+                    signal(host, kSignalC1m6UnitMessage, 0x277, 0x28, 0.0f, roles_[2]);
                 signal(host, kSignalC1m6Fortwalls, 1);
-                bugholes(host, 3);
+                on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
                 return;
             }
             if (bits_ & kC1m6BitOwenDead) {
                 signal(host, kSignalC1m6Fortwalls, 1);
-                bugholes(host, 3);
+                on_message(host, 0x93b, 0, kNoUnit);
                 change_state(host, 0x10);
             }
             return;
@@ -415,7 +454,7 @@ void C1m6Script::update(ScriptHost& host) {
             if (bits_ & kC1m6BitTimer) {
                 say(host, 5);
                 bits_ &= ~static_cast<uint32_t>(kC1m6BitTimer);
-                signal(host, kSignalC1m6RetrievalZone, 4, 0, 0.0f, kNoUnit, rzone_);
+                zone(host, RetrievalAction::Activate);  // table_entry_flag4_set_4f2d00(+0x13c)
                 change_state(host, 0x11);
                 return;
             }
@@ -426,11 +465,11 @@ void C1m6Script::update(ScriptHost& host) {
                 start_timer(v.timers.state17_ms);
                 return;
             }
-            if (units_in_zone(host) <= 0) {
-                // table_active_id_4f3350 + misscont_lock_rzone_4f3290: die aktive Zone sperren.
-                signal(host, kSignalC1m6RetrievalZone, 2, 0, 0.0f, kNoUnit, rzone_);
-                sequence(host, kC1m6SeqRetIn, ss3_unit_);  // +0x40 mit der Einheit an SS3
-                bugholes(host, 4);                          // 0x93c
+            if (!zone_occupied()) {
+                // misscont_lock_rzone_4f3290(table_active_id_4f3350()): die aktive Zone sperren (C1M6 hat nur RZone).
+                zone(host, RetrievalAction::Lock);
+                sequence(host, kC1m6SeqRetIn, ss3_unit_);  // +0x40 mit der Einheit an SS3 (+0x108)
+                on_message(host, 0x93c, 0, kNoUnit);
                 change_state(host, 0x12);
             }
             return;
@@ -498,8 +537,17 @@ void C1m6Script::start_timer(int ms) {
     timer_left_ = static_cast<double>(ms) / 1000.0;
 }
 
+// table_instance_new_1f_51ba50(Definition, Darsteller, self): SequenceStart mit dem Index der Tabelle als Kennung.
 void C1m6Script::sequence(ScriptHost& host, int32_t seq, UnitId actor) {
-    signal(host, kSignalC1m6Sequence, seq, 0, 0.0f, actor);
+    if (const C1m6Sequence* q = c1m6_sequence(seq)) (void)start_sequence(host.events(), q->index, q->path, q->flags, actor);
+}
+
+// Rückholzone über MISSCONT: ohne Knoten "RZone" (+0x13c == 0) bleiben alle Aufrufe ohne Wirkung wie im Original
+// (table_entry_flag4_set_4f2d00 und Freunde prüfen die Kennung).
+void C1m6Script::zone(ScriptHost& host, RetrievalAction action) {
+    if (!rzone_found_) return;
+    const int32_t flags = action == RetrievalAction::Create ? kC1m6ZoneFlags : 0;
+    (void)retrieval_zone(host.events(), action, kC1m6RZone, rzone_, flags);
 }
 
 // 0x91a ohne Fangwaffe und Zustand 7 mit SS9: Dialog 7, Marke SS3 erledigt, Ziel 0x2b9, Zustand 8.
@@ -512,10 +560,10 @@ void C1m6Script::capture_failed(ScriptHost& host) {
 }
 
 // 0x93a (Modus 2), 0x93b (Modus 3, dazu Hüpfer 0x13 und Wagenbugs 0x10 des Computers löschen und Löcher mit Modus 0
-// oder 1 0x35c), 0x93c (Modus 4, laufen zu +0xfc).
+// oder 1 0x35c), 0x93c (Modus 4, je Loch 0x113 an UNIMAN mit Richtung zu +0xfc; vermutet: neue Einheit).
 void C1m6Script::bugholes(ScriptHost& host, int mode) {
     const C1m6Values& v = c1m6_values();
-    // ORIGINAL: +0xfc bis +0x104 setzt nur Create (0); Modus 4 läuft also zu (0, 0, 0) (vermutet: Rest).
+    // ORIGINAL: +0xfc bis +0x104 setzt nur Create (0); Modus 4 blickt also nach (0, 0, 0).
     signal(host, kSignalC1m6Bugholes, mode, 1);
     if (mode != 3) return;
     std::vector<UnitId> gone;
@@ -530,32 +578,25 @@ void C1m6Script::bugholes(ScriptHost& host, int mode) {
 }
 
 // unit_count_flag_filter_497ba0(Partei, 0x1004000, 0x10000000): lebende, nicht zurückgeholte Soldaten des Zugs. Hier
-// lebende, sichtbare Einheiten mit UnitStrikeTeam (die Rückholung blendet sie aus oder entfernt sie).
+// lebende Einheiten mit UnitStrikeTeam, die weder UnitRetrieved gemeldet noch UnitHidden haben (die Rückholung setzt
+// beides, retrieval.h).
 int C1m6Script::strike_team_in_field(ScriptHost& host) const {
     int n = 0;
     host.units().for_each([&](const Unit& u) {
-        if (u.alive() && u.has(game::units::UnitStrikeTeam) && !u.has(game::units::UnitHidden)) ++n;
+        if (!u.alive() || !u.has(game::units::UnitStrikeTeam) || u.has(game::units::UnitHidden)) return;
+        if (std::find(retrieved_.begin(), retrieved_.end(), u.id) != retrieved_.end()) return;
+        ++n;
     });
     return n;
 }
 
-// table_value_not_positive_4f2cc0: Wert +8 des Eintrags der Zone (MISSCONT). Vermutet: Zahl der Bugs in der Zone (der
-// Eintrag startet bei Wert > 0 den Alarm 0x32b, table_entries_update_4f2ea0); hier lebende Einheiten des Computers
-// (ohne Strukturen und Objekte) in der Region des Knotens RZone. Ohne Wegnetz 0.
-int C1m6Script::units_in_zone(ScriptHost& host) const {
-    nav::NavMesh* mesh = host.nav();
-    if (!mesh) return 0;
-    const nav::NodeIndex rz = mesh->find_by_note(kC1m6RZone);
-    if (rz == nav::kNoIndex) return 0;
-    int n = 0;
-    host.units().for_each([&](const Unit& u) {
-        if (!u.alive() || u.side != Side::Computer || u.kind == game::units::UnitKind::Structure ||
-            u.kind == game::units::UnitKind::Object)
-            return;
-        const auto r = mesh->region_at(u.position);
-        if (r && mesh->region(*r).node == rz) ++n;
-    });
-    return n;
+// !table_value_not_positive_4f2cc0(+0x13c): Wert +8 des Eintrags der Zone ist größer 0. Der Zähler kommt von
+// rzone_table_update_4f2b10 (Einheiten mit Flag 0x10000 in der Region; nach w8-rueckholung Terraner, auch das
+// Strike-Team: das Rückholboot landet erst, wenn die Landefläche frei ist). Die Engine meldet ihn mit RetrievalState
+// (value = Zähler, Ergänzung w8-rueckholung); dazu gilt der Zustand Blocked (table_entry_set_state_4f3020 Zustand 2 =
+// aktiv, Leutnant nah, Wert > 0) als besetzt, falls value fehlt. Ohne Meldung gilt die Zone als frei.
+bool C1m6Script::zone_occupied() const {
+    return zone_count_ > 0.0f || zone_state_ == static_cast<int32_t>(RetrievalZoneState::Blocked);
 }
 
 // Schleife in 0x91a über die Zugplätze +500 bis +0x208 (Plätze 0 bis 5): lebender Soldat außer dem gerade getöteten
@@ -588,13 +629,15 @@ void C1m6Script::signal(ScriptHost& host, std::string_view text, int32_t a, int3
 }
 
 std::string C1m6Script::debug_state() const {
-    char buf[512];
+    char buf[640];
     std::snprintf(buf, sizeof buf,
                   "c1m6_zustand: %d\nc1m6_wert_08: %d\nc1m6_bits: 0x%08x\nc1m6_zeitgeber: %s %.2f\nc1m6_zeit: %.2f\n"
-                  "c1m6_dialogzeit: %.2f\nc1m6_vorgemerkt: %d\nc1m6_rollen: %u %u %u\nc1m6_ss3: %u\nc1m6_ss4: %u",
+                  "c1m6_dialogzeit: %.2f\nc1m6_vorgemerkt: %d\nc1m6_rollen: %u %u %u\nc1m6_ss3: %u\nc1m6_ss4: %u\n"
+                  "c1m6_gelandet: %d\nc1m6_zone: %s %d %.0f\nc1m6_an_bord: %zu",
                   state_, state_value_, bits_, timer_active_ ? "läuft" : "aus", timer_left_,
                   static_cast<double>(owen_timer_), static_cast<double>(dialog_timer_), queued_, roles_[0], roles_[1],
-                  roles_[2], ss3_unit_, ss4_unit_);
+                  roles_[2], ss3_unit_, ss4_unit_, landed_ ? 1 : 0, rzone_found_ ? "RZone" : "-", zone_state_, static_cast<double>(zone_count_),
+                  retrieved_.size());
     return buf;
 }
 

@@ -14,6 +14,14 @@
 //
 // Phase: tick in Phase A (Bewegung und Geschosse, architektur.md 14 Verbindungen 2), draw in der Welt-Ebene nach den
 // Einheiten.
+//
+// Seit Welle 8 (w8-waffen) fliegen Geschosse nach ihrer Klasse (ProjectileFlight): Granaten im Bogen zum Zielpunkt
+// ohne Einheitentreffer (Klasse 0xb0, entry_b0_message_453ec0; vorher flogen sie gerade und explodierten am ersten
+// Kameraden vor der Mündung, Befund C3M4), Fangnetze folgen ihrem Ziel und fangen es (Klasse 0xd9,
+// entry_d9_message_4526a0, BugCaptured), Plasmakugeln der Plasma-Bugs steigen ohne Schaden (Klasse 0xad,
+// entry_ad_message_456710). Gefangene Bugs führt diese Klasse (capture_of), bis das Fangschiff sie abholt (collect,
+// CaptureCollected). UnitDamaged trägt seitdem a = Typ der Schadensquelle (Waffe oder Geschoss) und b = 1, wenn die
+// Quelle ein Geschoss ist (Flag 0x80 ohne 0x8); die Klappziele (0x473b10) brauchen das.
 #pragma once
 
 #include "core/frame_clock.h"
@@ -60,20 +68,36 @@ using RayTest = std::function<std::optional<float>(vec3 from, vec3 to)>;
 // Strahltest über World::raycast (Terrain und Kartenobjekte mit Strahlmaske 0x40).
 RayTest ray_test_for(const world::World& world);
 
+// Wie ein Geschoss fliegt (seit Welle 8).
+enum class ProjectileFlight : uint8_t {
+    Straight,   // gerade mit velocity (und gravity), Treffer gegen Einheitenkreise und Welt (Welle 6)
+    Ballistic,  // Granate: Bogen zum Zielpunkt aim, Explosion dort, nach der Flugzeit oder an der Welt (0x453ec0)
+    Homing,     // Fangnetz: folgt der Lage von target, fängt den Bug bei Ankunft (0x4526a0)
+    Plasma,     // Plasmakugel: gerade mit velocity, ohne Treffer und ohne Schaden, weg über kPlasmaCeiling (0x456710)
+};
+
 // Ein Geschoss im Flug.
 struct Projectile {
     uint32_t id = 0;
     units::TypeId type = units::kNoType;    // Geschosstyp (Attributsatz mit Flag 0x80)
     units::TypeId weapon = units::kNoType;  // Waffe, die es abgefeuert hat
     units::UnitId owner = units::kNoUnit;   // Schütze
-    units::UnitId target = units::kNoUnit;  // Ziel beim Abschuss (nur Auskunft)
+    units::UnitId target = units::kNoUnit;  // Ziel beim Abschuss (Homing: verfolgt)
     vec3 position;
-    vec3 velocity;           // m/s
+    vec3 velocity;           // m/s (Ballistic: Startgeschwindigkeit samt vz)
     float gravity = 0.0f;    // m/s² nach unten
     float age = 0.0f;        // s
     float lifetime = 0.0f;   // s; danach zerfällt es ohne Treffer
     float radius = 0.1f;     // m, Treffer gegen Einheitenkreise
     Interpolated<vec3> draw_position;
+    // Seit Welle 8.
+    ProjectileFlight flight = ProjectileFlight::Straight;
+    vec3 start;                    // Ballistic: Abschusspunkt (0x453ec0 +0x14)
+    vec3 aim;                      // Ballistic: Zielpunkt (+0x44)
+    float flight_time = 0.0f;      // Ballistic: Abstand / SPD (+0x58)
+    float speed = 0.0f;            // Homing: m/s (2 · SPD)
+    units::UnitId holds = units::kNoUnit;  // Homing: gefangener Bug (Netz hängt an ihm)
+    float net_health = 0.0f;       // Homing: Gesundheit des Netzes nach dem Fang
 };
 
 // Abschuss eines Geschosses.
@@ -87,6 +111,24 @@ struct LaunchParams {
     float gravity = 0.0f;
     float lifetime = 5.0f;
     float radius = 0.1f;
+    // Seit Welle 8: Flugart; Ballistic braucht aim, Homing target. speed 0: SPD des Typs (Ballistic) bzw.
+    // kNetSpeedFactor · SPD (Homing).
+    ProjectileFlight flight = ProjectileFlight::Straight;
+    vec3 aim;
+    float speed = 0.0f;
+};
+
+// Ein gefangener Bug (seit Welle 8). Im Original hält der Bug die Kennung des Netzes (+0xe4, Antwort auf 0x24c).
+struct CaptureState {
+    units::UnitId bug = units::kNoUnit;
+    units::TypeId bug_type = units::kNoType;
+    units::UnitId shooter = units::kNoUnit;
+    uint32_t net = 0;            // Kennung des Netzes (Projectile::id)
+    bool net_alive = true;       // Netz noch da (Gesundheit > 0)
+    bool collected = false;      // vom Fangschiff abgeholt (0x91f, CaptureCollected)
+    bool pickup_requested = false;  // Sequenz des Fangschiffs angefordert (0xf13)
+    int32_t sequence = 0;        // Kennung der angeforderten Sequenz (SequenceStart a)
+    uint64_t captured_tick = 0;
 };
 
 // Schussbild ohne Geschoss (Strahl, Leuchtspur, Mündungsfeuer), lebt life_ticks Ticks ab created_tick.
@@ -154,6 +196,20 @@ public:
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     const std::vector<ShotVisual>& visuals() const { return visuals_; }
     const CombatCounters& counters() const { return counters_; }
+
+    // ---------------------------------------------------------------- Fang (seit Welle 8)
+    // Fangzustand eines Bugs oder nullptr (auch abgeholte bleiben verzeichnet).
+    const CaptureState* capture_of(units::UnitId bug) const;
+    // Gefangen und nicht abgeholt (Antwort auf 0x24c ungleich 0; Zielwahl, Waffen und KI lassen ihn aus).
+    bool captured(units::UnitId bug) const;
+    const std::vector<CaptureState>& captures() const { return captures_; }
+    // Fangschiff hebt den Bug auf (0x50de30 Befehl 3): mit lebendem Netz CaptureCollected (unit = Bug, a = Typ, b = 1),
+    // Netz weg, der Bug verschwindet (UnitHidden, im Original trägt das Schiff ihn davon und löscht ihn mit 0x114 an
+    // seinem Ende). false ohne Fang, schon abgeholt oder ohne Netz (Original: 0x91e an den Bug, 0x91f mit 0).
+    bool collect(units::UnitList& units, EventQueue& events, units::UnitId bug, uint64_t tick);
+    // Merker der angeforderten Sequenz (WeaponSystem::request_pickup).
+    void mark_pickup(units::UnitId bug, int32_t sequence);
+    void clear_pickup(units::UnitId bug);
     // Sterbende werden nach so vielen Ticks Dead (ABWEICHUNG: im Original über das Ende der Todesanimation).
     static constexpr uint32_t kDyingTicks = 60;
 
@@ -162,9 +218,19 @@ public:
     void clear();
 
 private:
+    // Nachrichten 0x213/0x214 je Flugart; false: Geschoss fällt weg.
+    bool step_straight(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
+    bool step_ballistic(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
+    bool step_homing(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
+    bool step_plasma(Projectile& p, float dt);
+    void explode(units::UnitList& units, EventQueue& events, const Projectile& p, vec3 at, float dt, uint64_t tick);
+    void capture(units::UnitList& units, EventQueue& events, Projectile& p, units::Unit& bug, uint64_t tick);
+    CaptureState* capture_mut(units::UnitId bug);
+
     const units::AttrTable& attr_;
     const units::WeaponMods& mods_;
     RayTest ray_;
+    std::vector<CaptureState> captures_;
     CombatValuesFn values_;
     std::function<render::TextureId(std::string_view)> textures_;
     units::Invulnerability invulnerable_{};

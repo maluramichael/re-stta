@@ -1,4 +1,5 @@
-// Missionsskript C1M1C (Paket w7-skripte-training). Ablauf, Belege und Zielkette im Kopf von c1m1c.h.
+// Missionsskript C1M1C (Paket w7-skripte-training, umgestellt in w8-training). Ablauf, Belege und Zielkette im Kopf
+// von c1m1c.h.
 //
 // Logzeilen wörtlich wie das Original (bt_log ohne Zeilenumbruch). Die Zeilen "C1M1C: End dialog
 // C1M1C_Dialogue_SSn ()" tragen im Original eine leere Klammer, sie stehen hier vollständig.
@@ -7,11 +8,16 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/commands.h"
+#include "mission/retrieval.h"
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/scripts.h"
+#include "mission/sequence_player.h"
+#include "world/terrain_file.h"
+#include "world/world.h"
 
 #include <cstdarg>
 #include <cstdio>
+#include <string_view>
 
 namespace restta::mission::scripts {
 
@@ -58,8 +64,8 @@ bool in_range(int v, int first, int last) { return v >= first && v <= last; }
 // ---------------------------------------------------------------- Lebenslauf
 
 // Create (Nachricht 1, "C1M1C: Create" 0x57be38): Datenblock nullen (0xda Dwords), Knoten Start, LZ, RZone, 18
-// Verliererplätze ("loser1" bis "loser9", dahinter je 7 m in y), Zieltext 0x279, Reid, Psycho-Arbeiter halb so
-// schnell, Musik.
+// Verliererplätze ("loser1" bis "loser9", dahinter je 7 m in y), Zieltext 0x279, Reid, Rückholzone am Knoten RZone,
+// Psycho-Arbeiter halb so schnell, Musik.
 void C1m1cScript::create(ScriptHost& host) {
     const C1m1cValues& v = c1m1c_values();
     host.log("C1M1C: Create");  // 0x57be38
@@ -68,7 +74,10 @@ void C1m1cScript::create(ScriptHost& host) {
     created_ = true;
     if (const auto p = host.node_position(kC1m1cNodeStart)) start_ = *p;  // 0x57be30, Netz "START" (_strcmpi)
     if (const auto p = host.node_position(kC1m1cNodeLz)) lz_ = *p;        // 0x5753e0
-    if (const auto p = host.node_position("RZone")) rzone_ = *p;          // 0x56ddcc
+    if (const auto p = host.node_position(kC1m1cNodeRZone)) {             // 0x56ddcc
+        rzone_ = *p;
+        has_zone_ = true;
+    }
     // Plätze 0 bis 8 aus den Knoten "loser1".."loser9" (format "%s%1d"); 9 bis 17 hinter dem Knoten der letzten Suche
     // ("loser9") je 7 m weiter in y. Fehlt ein Knoten, bleibt der Platz (0, 0, 0).
     std::optional<vec3> last;
@@ -95,6 +104,9 @@ void C1m1cScript::create(ScriptHost& host) {
         u.flags |= game::units::UnitAsleep;
     });
     host.log("C1M1C: Initialise Event icons");  // 0x57beb0
+    // Zweite Suche nach "RZone" (+0x364), mit Treffer table_add_entry_4f2a80(Knoten, 1, 0): Zone angelegt, nicht aktiv.
+    if (has_zone_)
+        (void)retrieval_zone(host.events(), RetrievalAction::Create, kC1m1cNodeRZone, rzone_, kC1m1cZoneFlags);
     // computer_units_1c_scale_4eae80: Psycho-Arbeiter (+0xc4 -> +0x44 und +0x90 mal 0,5; vermutet die
     // Geschwindigkeit, hier Unit::max_speed).
     host.units().for_each([&](Unit& u) {
@@ -126,7 +138,7 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
                 e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0)
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
             else if (e.text == kSignalC1m1cMessage)
-                on_message(host, e.a, e.unit);
+                on_message(host, e.a);
             break;
         case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
         case EventKind::UnitKilled: {
@@ -137,38 +149,62 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
                     if (o.unit == e.unit) o.dead = true;
                 break;
             }
-            if (e.a == v.bughole_type) on_message(host, 0x918, e.unit);
+            if (e.a == v.bughole_type) bits_ |= kC1m1cBitBugholeDestroyed;  // 0x918
             else if (in_range(e.a, v.bug_first, v.bug_last)) on_bug_killed(host, e.unit);
             break;
         }
         case EventKind::UnitAwake: log_line(host, "C1M1C: Terran awake UnitID=%u", e.unit); break;  // 0x57bd54
+        case EventKind::BugCaptured: on_captured(host, e.unit); break;
+        case EventKind::CaptureCollected: on_collected(host, e.unit); break;
+        case EventKind::UnitRetrieved: {
+            // Flags 0x1000000/0x4000 an der Einheit (MISSCONT bei offener Zone); nur Soldaten des Zugs.
+            const Unit* u = host.units().find(e.unit);
+            if (u && u->side == Side::Human && u->platoon_slot >= 0) retrieved_.insert(e.unit);
+            break;
+        }
+        case EventKind::RetrievalState:
+            if (e.a == 0) zone_state_ = e.b;  // C1M1C legt genau eine Zone an (Index 0)
+            break;
+        case EventKind::SequenceEnded:
+            // 0xc13: nur die Logzeile. ABWEICHUNG: Kennung und 0 statt der Zeiger auf Task und Daten der Sequenz.
+            log_line(host, "C1M1C: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
+                     0u);  // 0x57babc
+            if (e.a == kC1m1cSequenceRetBoat && sequence_started_) sequence_ended_ = true;
+            break;
         default: break;
     }
 }
 
-void C1m1cScript::on_message(ScriptHost& host, int msg, UnitId unit) {
-    const C1m1cValues& v = c1m1c_values();
+// 0x935 (L_4ea2f6): Rückholzone öffnen, Zustand 4, ohne SS10 und ohne Zieltext; 0x939 Resurrect.
+void C1m1cScript::on_message(ScriptHost& host, int msg) {
     switch (msg) {
-        case 0x91f:  // Fangschiff hat den Bug abgeholt
-            log_line(host, "C1M1C: Bug unit pickup UnitID=%u", unit);  // 0x57bd74
-            if (!(bits_ & kC1m1cBitPickup) && !(bits_ & kC1m1cBitSs9)) {
-                bits_ |= kC1m1cBitPickup | kC1m1cBitSs9;
-                host.show_objective(v.line_pickup);
-                play(host, 9);
-            }
-            return;
-        case 0x91d:  // Bug gefangen
-            log_line(host, "C1M1C: Bug unit Captured UnitID=%u", unit);  // 0x57bdbc
-            if (!(bits_ & (kC1m1cBitPickup | kC1m1cBitSs3))) {
-                bits_ |= kC1m1cBitSs3;
-                play(host, 3);
-                host.show_objective(v.line_captured);
-            }
-            return;
-        case 0x918: bits_ |= kC1m1cBitBugholeDestroyed; return;
-        case 0x935: start_retrieval(host); return;
+        case 0x935: open_zone(host); return;
         case 0x939: resurrect(host); return;
         default: return;
+    }
+}
+
+// 0x91d (Bug gefangen): Logzeile, SS3 und Zieltext 0x27a, solange nichts abgeholt ist und SS3 noch nicht lief.
+void C1m1cScript::on_captured(ScriptHost& host, UnitId unit) {
+    const C1m1cValues& v = c1m1c_values();
+    captured_.insert(unit);
+    log_line(host, "C1M1C: Bug unit Captured UnitID=%u", unit);  // 0x57bdbc
+    if (!(bits_ & (kC1m1cBitPickup | kC1m1cBitSs3))) {
+        bits_ |= kC1m1cBitSs3;
+        play(host, 3);
+        host.show_objective(v.line_captured);
+    }
+}
+
+// 0x91f (Fangschiff hat den Bug abgeholt): Logzeile, beim ersten Mal Bit 1 (abgeholt), Zieltext 0x27b und SS9.
+void C1m1cScript::on_collected(ScriptHost& host, UnitId unit) {
+    const C1m1cValues& v = c1m1c_values();
+    captured_.insert(unit);
+    log_line(host, "C1M1C: Bug unit pickup UnitID=%u", unit);  // 0x57bd74
+    if (!(bits_ & kC1m1cBitPickup) && !(bits_ & kC1m1cBitSs9)) {
+        bits_ |= kC1m1cBitPickup | kC1m1cBitSs9;
+        host.show_objective(v.line_pickup);
+        play(host, 9);
     }
 }
 
@@ -181,9 +217,10 @@ void C1m1cScript::on_bug_killed(ScriptHost& host, UnitId unit) {
         bits_ |= kC1m1cBitSs2;
         play(host, 2);
     }
+    // Liste der Partei "Computer" 0x56107c: Typ 0x1c, nicht dieser Bug, 0x21c verneint (gefangen zählt wie tot, Kopf).
     bool other = false;
     host.units().for_each([&](const Unit& u) {
-        if (u.side == Side::Computer && u.id != unit && u.alive() &&
+        if (u.side == Side::Computer && u.id != unit && bug_active(u) &&
             u.type == static_cast<game::units::TypeId>(v.psycho_worker))
             other = true;
     });
@@ -192,15 +229,15 @@ void C1m1cScript::on_bug_killed(ScriptHost& host, UnitId unit) {
     bits_ |= kC1m1cBitWorkersDead;
 }
 
-// 0x913 (Einheit der Partei Mensch): Spielfigur am Knoten START nach dem Berühren setzt Bit 0x200000; jede Meldung geht
-// an zone_wall_mark_by_5b861c_4f0410 (Rückholzone, hier: Soldat am Knoten RZone ist zurück, vermutet).
+// 0x913 (Einheit der Partei Mensch): Spielfigur am Knoten START nach dem Berühren setzt Bit 0x200000. Jede Meldung geht
+// im Original zusätzlich an zone_wall_mark_by_5b861c_4f0410 (Rückholzone); das übernimmt in der Engine die Rückholung
+// (mission/retrieval.h, Hooks::inside), die Soldaten in der offenen Zone als UnitRetrieved meldet.
 void C1m1cScript::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
     const Unit* u = host.units().find(unit);
     if (!u || u->side != Side::Human || u->kind == UnitKind::Object) return;
     if (unit != reid_ && files::iequals(note, kC1m1cNodeStartCaps) && unit == leader(host) &&
         (bits_ & kC1m1cBitLeaderTouched))
         bits_ |= kC1m1cBitLeaderAtStart;
-    if (files::iequals(note, "RZone") && u->platoon_slot >= 0) retrieved_.insert(unit);
 }
 
 // 0x1717: Logzeile 0x57bd10, dann nach dem STTH_DEF.
@@ -268,13 +305,16 @@ void C1m1cScript::on_frame(ScriptHost& host, double seconds) {
         });
         if (!armed) fail(host, v.line_failed_capture);
     }
+    // L_4e9f48: abgeholt, Wanzenloch und Arbeiter erledigt: SS10 (einmal), Zone öffnen, Zustand 4, Zieltext
+    // locale_get_string_offset(0x277, 4) = 0x27c.
     if ((bits_ & kC1m1cBitPickup) && (bits_ & kC1m1cBitBugholeDestroyed) && (bits_ & kC1m1cBitWorkersDead) &&
         state_ != 4 && state_ != 5) {
         if (!(bits_ & kC1m1cBitSs10)) {
             bits_ |= kC1m1cBitSs10;
             play(host, 10);
         }
-        start_retrieval(host);
+        open_zone(host);
+        host.show_objective(v.line_retrieval_base + 1 + 4);
     }
     if ((bits_ & kC1m1cBitOutEnded) && timer_ > v.ss8_delay_seconds && !(bits_ & kC1m1cBitDialogBusy)) {
         bits_ = (bits_ & ~static_cast<uint32_t>(kC1m1cBitOutEnded)) | kC1m1cBitSs8;
@@ -360,7 +400,8 @@ void C1m1cScript::touch(ScriptHost& host) {
         if (is_out(hid)) continue;
         std::vector<UnitId> bugs;
         host.units().for_each([&](const Unit& u) {
-            if (u.side == Side::Computer && u.alive() && in_range(static_cast<int>(u.type), v.bug_first, v.bug_last))
+            if (u.side == Side::Computer && bug_active(u) &&
+                in_range(static_cast<int>(u.type), v.bug_first, v.bug_last))
                 bugs.push_back(u.id);
         });
         for (const UnitId bid : bugs) {
@@ -417,17 +458,22 @@ void C1m1cScript::touch(ScriptHost& host) {
     }
 }
 
-// Rückholung beginnt (Nachricht 8 nach Abholen, Wanzenloch und Arbeitern bzw. 0x935): owner_flag28_bit7_4adea0(1),
-// Symbol an der RZone, missioncont_unlock_rzone_4f3180, Zustand 4, Zieltext locale_get_string_offset(0x277, 4).
-void C1m1cScript::start_retrieval(ScriptHost& host) {
-    const C1m1cValues& v = c1m1c_values();
-    signal(host, kSignalC1m1cRetrieval, 0, 0, kNoUnit, rzone_);
+// Rückholzone öffnen (Nachricht 8 nach Abholen, Wanzenloch und Arbeitern bzw. 0x935): owner_flag28_bit7_4adea0(1)
+// (HUD, Engine), rzone_foreach_others_4d4c70_4f0510 und global_5b861c_init_4f0570 (Wände der Zone, gehören der
+// Rückholung), Symbol an der RZone (list_entry_add_flags_400_4f78f0), table_entry_flag4_set_4f2d00 (Activate),
+// missioncont_unlock_rzone_4f3180 (Unlock), Zustand 4. Ohne Knoten RZone ruft das Original beides mit Eintrag 0.
+void C1m1cScript::open_zone(ScriptHost& host) {
+    signal(host, kSignalC1m1cZoneIcon, 1, 0, kNoUnit, rzone_);
+    if (has_zone_) {
+        (void)retrieval_zone(host.events(), RetrievalAction::Activate, kC1m1cNodeRZone, rzone_);
+        (void)retrieval_zone(host.events(), RetrievalAction::Unlock, kC1m1cNodeRZone, rzone_);
+    }
     state_ = 4;
-    host.show_objective(v.line_retrieval_base + 1 + 4);
 }
 
-// ret_boat_start_4eaef0: Sind alle Soldaten zurück (unit_count_flag_filter_497ba0 zählt 0), SS11 (einmal, Zeit 0);
-// nach 10 s das Rückholboot (Sequenz "C1M1C_ret.SSE", Objekt "retBoat"), Zustand 5.
+// ret_boat_start_4eaef0: Sind alle Soldaten an Bord (unit_count_flag_filter_497ba0 zählt 0), SS11 (einmal, Zeit 0);
+// nach 10 s die Sequenz des Rückholboots (table_instance_new_1f_51ba50 mit den Daten von "C1M1C_ret.SSE"), Zustand 5,
+// Kartenobjekt "retBoat" verbergen.
 void C1m1cScript::ret_boat(ScriptHost& host) {
     const C1m1cValues& v = c1m1c_values();
     if (bits_ & kC1m1cBitLeaderTouched) return;
@@ -442,9 +488,29 @@ void C1m1cScript::ret_boat(ScriptHost& host) {
         play(host, 11);
     }
     if (static_cast<double>(timer_) > v.retboat_seconds && state_ != 5) {
-        signal(host, kSignalC1m1cRetBoat, 0, 0, kNoUnit, rzone_);
+        // Die Datei führt die Kamera (Komponente "CAM", Befehl 1 1), darum kSequenceCamera (Entscheidung 13.28).
+        (void)start_sequence(host.events(), kC1m1cSequenceRetBoat, kC1m1cRetSse, game::kSequenceCamera);
+        sequence_started_ = true;
         state_ = 5;
         timer_ = 0.0f;
+        hide_ret_boat(host);
+    }
+}
+
+// tree_find_by_key_field_ec_54a410(Objektbaum 0x5b7f14, "retBoat"): erstes Kartenobjekt, dessen Instanzname (+0x08,
+// strncmp über 0x14 Zeichen, mit Groß-/Kleinschreibung, tree_find_by_key_54a3b0) "retBoat" ist; +0x20 |= 4. Der Baum
+// wird in seiner Reihenfolge durchsucht, hier die Instanzen in Dateireihenfolge (vermutet gleich, die Karte c1m1c hat
+// genau eines, Datentest). Ohne Welt (Tests) bleibt es beim Vermerk im Debug-Zustand.
+void C1m1cScript::hide_ret_boat(ScriptHost& host) {
+    ret_boat_hidden_ = 0;
+    world::World* w = host.world();
+    if (!w || !w->loaded()) return;
+    const world::MapFile& map = w->map();
+    for (size_t i = 0; i < map.instances.size(); ++i) {
+        if (std::string_view(map.instances[i].name).substr(0, 0x14) != kC1m1cRetBoat) continue;
+        w->set_instance_flags(static_cast<uint32_t>(i), world::kInstanceHidden, 0);
+        ret_boat_hidden_ = 1;
+        return;
     }
 }
 
@@ -474,9 +540,9 @@ void C1m1cScript::resurrect(ScriptHost& host) {
     out_count_ = 0;
 }
 
-// set_string_copy_4f25b0(locale_get_string(line)), 0x924 mit 2.
+// set_string_copy_4f25b0(locale_get_string(line)) als Ergebnistext, 0x924 mit 2.
 void C1m1cScript::fail(ScriptHost& host, int line) {
-    signal(host, kSignalC1m1cResultText, line);
+    host.set_result_text(line);
     host.finish(MissionOutcome::Lost, "Mission failed");
 }
 
@@ -521,6 +587,8 @@ bool C1m1cScript::is_out(UnitId unit) const {
     return false;
 }
 
+bool C1m1cScript::bug_active(const Unit& u) const { return u.alive() && !captured(u.id); }
+
 int C1m1cScript::slot_state(UnitId unit) const {
     for (const C1m1cOut& o : outs_)
         if (unit != kNoUnit && o.unit == unit) return o.rescued ? 4 : 2;
@@ -539,15 +607,18 @@ UnitId C1m1cScript::leader(const ScriptHost& host) const {
 }
 
 std::string C1m1cScript::debug_state() const {
-    char buf[512];
+    char buf[768];
     int out = 0;
     for (const C1m1cOut& o : outs_) out += o.unit != kNoUnit ? 1 : 0;
+    const char* boat = ret_boat_hidden_ < 0 ? "-" : ret_boat_hidden_ > 0 ? "verborgen" : "nicht gefunden";
     std::snprintf(buf, sizeof buf,
                   "c1m1c_zustand: %d\nc1m1c_bits: 0x%08x\nc1m1c_zeit: %.2f\nc1m1c_dialogzeit: %.2f\n"
                   "c1m1c_draußen: %d\nc1m1c_symbole: %d\nc1m1c_nächster_platz: %d\nc1m1c_spielfigur_berührt: %d\n"
-                  "c1m1c_zurück: %zu\nc1m1c_folge: %d\nc1m1c_reid: %u",
+                  "c1m1c_an_bord: %zu\nc1m1c_gefangen: %zu\nc1m1c_zone: %s\nc1m1c_zonenzustand: %d\n"
+                  "c1m1c_sequenz: %s\nc1m1c_retboat: %s\nc1m1c_folge: %d\nc1m1c_reid: %u",
                   state_, bits_, static_cast<double>(timer_), static_cast<double>(dialog_timer_), out, out_count_,
-                  next_loser_, leader_touches_, retrieved_.size(), cycle_, reid_);
+                  next_loser_, leader_touches_, retrieved_.size(), captured_.size(), has_zone_ ? "RZone" : "-",
+                  zone_state_, sequence_ended_ ? "beendet" : sequence_started_ ? "läuft" : "-", boat, cycle_, reid_);
     return buf;
 }
 

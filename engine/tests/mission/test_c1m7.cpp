@@ -1,8 +1,9 @@
 // Tests des Missionsskripts C1M7 (mission/scripts/c1m7.h) mit einer Attrappe von ScriptHost und echter UnitList und
 // EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Knoten betreten,
-// Dialogende, Zeit, Tod von Bugs und Einheiten, Ende einer Skriptsequenz, Bewegung, Rückholung durch die Steuerung).
-// Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Knoten im Wegnetz von c1m7, Labels in der
-// Platzierung von c1m7. Paket w7-skripte-c1m6.
+// Dialogende, Zeit, Tod von Bugs und Einheiten, Ende einer gestarteten Skriptsequenz, Bewegung, Rückholboot,
+// Einsteigen in der Rückholzone). Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Knoten im
+// Wegnetz von c1m7, Labels in der Platzierung von c1m7, Pfade und Kamera der Sequenzen in der Installation. Pakete
+// w7-skripte-c1m6, w8-c1m6.
 #include "test.h"
 
 #include "core/files.h"
@@ -10,6 +11,7 @@
 #include "game/units/type_catalog.h"
 #include "mission/level_table.h"
 #include "mission/mission_files.h"
+#include "mission/retrieval.h"
 #include "mission/scripts/c1m7.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
@@ -87,6 +89,7 @@ public:
         cameras.push_back({eye_from, eye_to, seconds});
     }
     void camera_release() override { ++releases; }
+    std::optional<CameraLook> camera_look() const override { return look; }
     void set_hud_enabled(uint32_t b) override { status_.hud_enabled = b; }
     void log(std::string_view line) override { lines.emplace_back(line); }
     void finish(MissionOutcome o, std::string_view reason) override {
@@ -117,6 +120,7 @@ public:
     std::vector<int> effects;
     std::vector<Camera> cameras;
     int releases = 0;
+    std::optional<CameraLook> look;  // Blick der Kamera (leer: wie ohne Kamera)
     std::vector<std::string> lines;
     MissionOutcome outcome = MissionOutcome::Running;
     std::string outcome_reason;
@@ -143,7 +147,7 @@ struct Run {
     std::vector<UnitId> troops, escorts, spitters, holes;
     uint64_t tick_no = 0;
     uint64_t cursor = 0;
-    std::vector<GameEvent> seen;  // alle ScriptSignal seit Create (die Warteschlange hält nur zwei Ticks)
+    std::vector<GameEvent> seen;  // alle Ereignisse seit Create (die Warteschlange hält nur zwei Ticks)
 
     Run() {
         host.nodes = {{"LZ", {517.0f, 60.0f, 21.0f}},  {"SS6", {730.0f, 380.0f, 3.0f}},
@@ -171,9 +175,7 @@ struct Run {
         collect();
     }
     void collect() {
-        host.events_.read(cursor, [&](const GameEvent& e) {
-            if (e.kind == EventKind::ScriptSignal) seen.push_back(e);
-        });
+        host.events_.read(cursor, [&](const GameEvent& e) { seen.push_back(e); });
     }
     void step(int n = 1) {
         for (int i = 0; i < n; ++i) {
@@ -201,14 +203,46 @@ struct Run {
         host.events_.push(e);
         step();
     }
-    void message(int32_t msg, int32_t b = 0) {
+    // Abspieler: Ende einer gestarteten Sequenz mit derselben Kennung und demselben Pfad.
+    bool sequence_ended(int32_t id) {
+        const GameEvent* start = nullptr;
+        for (const GameEvent& e : seen)
+            if (e.kind == EventKind::SequenceStart && e.a == id) start = &e;
+        if (!start) return false;
         GameEvent e;
-        e.kind = EventKind::ScriptSignal;
-        e.text = std::string(kSignalC1m7Message);
-        e.a = msg;
-        e.b = b;
+        e.kind = EventKind::SequenceEnded;
+        e.a = start->a;
+        e.text = start->text;
         host.events_.push(e);
         step();
+        return true;
+    }
+    void push(EventKind kind, UnitId unit = kNoUnit, int32_t a = 0, int32_t b = 0) {
+        host.events_.push(kind, unit, kNoUnit, a, b);
+        step();
+    }
+    // Rückholung: Einheit betritt die aktive Zone mit Schalter 0x3 und geht an Bord (UnitRetrieved), die Rückholung
+    // blendet sie aus (retrieval.h).
+    void board(UnitId id) {
+        if (Unit* u = host.units_.find(id)) u->flags |= game::units::UnitHidden | game::units::UnitNoSelect;
+        push(EventKind::UnitRetrieved, id);
+    }
+    std::vector<GameEvent> events(EventKind kind) const {
+        std::vector<GameEvent> out;
+        for (const GameEvent& e : seen)
+            if (e.kind == kind) out.push_back(e);
+        return out;
+    }
+    RetrievalAction last_zone_action() const {
+        const auto z = events(EventKind::RetrievalZone);
+        return z.empty() ? RetrievalAction{} : static_cast<RetrievalAction>(z.back().a);
+    }
+    int old_signals() const {
+        int n = 0;
+        for (const GameEvent& e : seen)
+            for (const char* s : {"c1m7_msg", "c1m7_sse", "c1m7_rzone", "sequence_end", "unit_retrieved"})
+                if (e.kind == EventKind::ScriptSignal && e.text == s) ++n;
+        return n;
     }
     void kill(UnitId id) {
         Unit* u = host.units_.find(id);
@@ -228,7 +262,7 @@ struct Run {
     std::vector<GameEvent> signals(std::string_view text) const {
         std::vector<GameEvent> out;
         for (const GameEvent& e : seen)
-            if (e.text == text) out.push_back(e);
+            if (e.kind == EventKind::ScriptSignal && e.text == text) out.push_back(e);
         return out;
     }
     // Kurzweg bis "Haul the brain away" (wie der Ablauf im Siegtest, ohne Prüfungen).
@@ -244,6 +278,8 @@ struct Run {
         finish_dialogue(kC1m7Ss4);
         node("SS5");
         node("SS6");
+        sequence_ended(kC1m7SeqSs5);
+        sequence_ended(kC1m7SeqSs6);
         node("SS7");
         finish_dialogue(kC1m7Ss7);
         seconds(17.2);
@@ -252,6 +288,20 @@ struct Run {
         for (size_t i = 0; i < 3; ++i) kill(spitters[i]);
         for (size_t i = 0; i < 5; ++i) host.units_.find(troops[i])->place(c1m7_sigma5_targets()[i].p, 0);
         step();
+    }
+    // Ganzer Weg zum Sieg (wie der Ablauf im Siegtest, ohne Prüfungen).
+    void win() {
+        to_haul();
+        seconds(17.2);
+        finish_dialogue(kC1m7Ss8);
+        seconds(5.2);
+        host.units_.find(lieutenant)->place(c1m7_escort_targets()[0].p, 0);
+        step();
+        for (const UnitId id : {lieutenant, trooper, script.desilva()}) board(id);
+        step();
+        for (size_t i = 0; i < 4; ++i) node("RZone", escorts[i]);
+        step();
+        seconds(4.2);
     }
     bool has_flag(UnitId id, uint32_t f) const {
         const Unit* u = host.units_.find(id);
@@ -311,13 +361,17 @@ TEST("mission: C1M7 Create legt DeSilva, Felswand, Leuchtfeuer und Gehirn an und
     CHECK(r.has_flag(r.troops[4], game::units::UnitInvulnerable));
     CHECK(r.has_flag(r.escorts[3], game::units::UnitInvulnerable));
     CHECK(r.logged("C1M7: Disabling Wall links"));
-    // Marken: Rückholzone angelegt, zwei Symbole, zwei Kartenmarken, zwei Leuchtfeuer.
-    const auto rz = r.signals(kSignalC1m7RetrievalZone);
+    // Rückholzone angelegt (Schalter 0x3), zwei Symbole, zwei Kartenmarken, zwei Leuchtfeuer; keine Sequenz.
+    const auto rz = r.events(EventKind::RetrievalZone);
     REQUIRE(rz.size() == 1);
-    CHECK_EQ(rz[0].a, 1);
+    CHECK_EQ(rz[0].a, static_cast<int32_t>(RetrievalAction::Create));
+    CHECK_EQ(rz[0].b, kC1m7ZoneFlags);
+    CHECK_EQ(rz[0].text, std::string("RZone"));
     CHECK_EQ(rz[0].pos.x, 1220.0f);
     CHECK_EQ(r.signals(kSignalC1m7Marker).size(), 4u);
     CHECK_EQ(r.signals(kSignalC1m7Flare).size(), 2u);
+    CHECK(r.events(EventKind::SequenceStart).empty());
+    CHECK_EQ(r.old_signals(), 0);
     CHECK_EQ(r.script.state(), 0);
     // Logzeilen in der Reihenfolge des Originals.
     CHECK(r.index_of("C1M7: Create") < r.index_of("C1M7: Set retrieval zone"));
@@ -388,21 +442,25 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     r.node("SS5");
     CHECK(r.logged("C1M7: Tanker triggered (SS5)"));
     CHECK(r.logged("C1M7: Enabling Wall links"));
-    auto seq = r.signals(kSignalC1m7Sequence);
+    auto seq = r.events(EventKind::SequenceStart);
     REQUIRE(seq.size() == 1);
     CHECK_EQ(seq[0].a, static_cast<int32_t>(kC1m7SeqSs5));
+    CHECK_EQ(seq[0].text, std::string("Export/SSE/c1m7/c1m7_SS5.SSE"));
+    CHECK_EQ(seq[0].b, game::kSequenceCamera);
     CHECK_EQ(seq[0].unit, r.script.rockwall());
     r.node("SS6");
     CHECK(r.logged("C1M7: Rescue DeSilva triggered (SS6)"));
     CHECK(r.logged("C1M7: DeSilva deactivates beacon"));
-    seq = r.signals(kSignalC1m7Sequence);
-    REQUIRE(!seq.empty());
+    seq = r.events(EventKind::SequenceStart);
+    REQUIRE(seq.size() == 2);
+    CHECK_EQ(seq.back().a, static_cast<int32_t>(kC1m7SeqSs6));
     CHECK_EQ(seq.back().unit, r.script.desilva());
     REQUIRE(!r.signals(kSignalC1m7StopSound).empty());
     // Ende der Sequenz SS5 wirkt nicht, Ende von SS6: DeSilva frei und im Strike-Team, Ziel 1.
-    r.message(0xc13, kC1m7SeqSs5);
+    REQUIRE(r.sequence_ended(kC1m7SeqSs5));
     CHECK(!r.script.desilva_joined());
-    r.message(0xc13, kC1m7SeqSs6);
+    CHECK(r.logged("C1M7: Scripted Sequence Dying (pSSTask=00000001) (pSSDef=00575278)"));
+    REQUIRE(r.sequence_ended(kC1m7SeqSs6));
     CHECK(r.script.desilva_joined());
     CHECK(r.has_flag(r.script.desilva(), game::units::UnitStrikeTeam));
     CHECK(!r.has_flag(r.script.desilva(), game::units::UnitAsleep));
@@ -453,15 +511,21 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     r.step();
     CHECK(r.logged("C1M7: Haul the brain away (SS8)"));
     CHECK(r.logged("C1M7: Sigma5 begins hauling brain to exit"));
-    // SS8 nach 17 s; die zweite Einstellung kommt nach 7 s.
+    // Halt 1 des Bergens hält die Kamera; die zweite Einstellung kommt nach 7 s, SS8 nach 17 s.
+    CHECK(r.script.camera_held());
+    const int releases = r.host.releases;
     r.seconds(7.2);
     CHECK(r.logged("C1M7: Set 2nd camera shot for hauling sequence"));
     r.seconds(10.0);
     CHECK(r.logged("C1M7: Play SS8 dialogue (Cleared for retrieval)"));
-    CHECK_EQ(r.signals(kSignalC1m7RetrievalZone).back().a, 4);
+    CHECK(r.last_zone_action() == RetrievalAction::Activate);
+    CHECK_EQ(r.events(EventKind::RetrievalZone).back().text, std::string("RZone"));
+    CHECK_EQ(r.host.releases, releases);
     r.finish_dialogue(kC1m7Ss8);
     CHECK(r.logged("C1M7: End dialog C1M7_Dialogue_SS8 (Cleared for retrieval)"));
     CHECK(r.logged("C1M7: Camera shot for hauling sequence finished"));
+    CHECK_EQ(r.host.releases, releases + 1);
+    CHECK(!r.script.camera_held());
     CHECK(r.logged("C1M7: Retrieval boat landed"));
     CHECK(r.logged("C1M7: Enable escorts"));
     CHECK_EQ(r.script.state(), 5);
@@ -476,18 +540,28 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     r.host.units_.find(r.lieutenant)->place(c1m7_escort_targets()[0].p, 0);
     r.step();
     CHECK(r.logged("C1M7: Play SS9 dialogue (Rouch necks dialogue)"));
-    // Rückholung durch die Steuerung (MISSCONT): das Strike-Team verlässt das Feld.
+    // Rückholung (MISSCONT, Zone mit Schalter 0x3): wer die Zone betritt, geht ohne Ruf an Bord. "call retrieval"
+    // hat in C1M7 keinen Fall.
     CHECK(!r.logged("C1M7: Player troopers retrieved"));
-    for (const UnitId id : {r.lieutenant, r.trooper, r.script.desilva()})
-        r.host.units_.find(id)->flags |= game::units::UnitHidden;
-    r.step();
+    r.push(EventKind::RetrievalCalled, r.lieutenant);
+    CHECK_EQ(r.script.state(), 5);
+    r.board(r.lieutenant);
+    r.board(r.trooper);
+    CHECK(!r.logged("C1M7: Player troopers retrieved"));
+    r.board(r.script.desilva());
+    CHECK_EQ(r.script.retrieved_count(), 3u);
     CHECK(r.logged("C1M7: Player troopers retrieved"));
     CHECK(r.logged("C1M7: Retrieval escort leave"));
     CHECK(r.logged("C1M7: Play victory music"));
     CHECK_EQ(r.host.music.back(), 8);
-    CHECK_EQ(r.signals(kSignalC1m7RetrievalZone).back().a, 0);
+    CHECK(r.last_zone_action() == RetrievalAction::Deactivate);
     CHECK_EQ(r.script.state(), 6);
     CHECK_EQ(r.host.units_.find(r.escorts[0])->order.point.x, 1220.0f);
+    // Halt 3 (Abzug der Begleiter) hält die Kamera bis zum Sieg (das Original gibt ihn nie frei).
+    CHECK(r.script.camera_held());
+    // Ein spätes Rückholboot setzt Zustand 6 nicht zurück (ABWEICHUNG, c1m7.cpp).
+    r.push(EventKind::RetrievalBoatLanded);
+    CHECK_EQ(r.script.state(), 6);
     // Zustand 6: Begleiter in der Zone, je einer zurückgeholt; danach 4 s bis zum Sieg.
     for (size_t i = 0; i < 4; ++i) {
         r.node("RZone", r.escorts[i]);
@@ -503,6 +577,11 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     CHECK(r.host.outcome == MissionOutcome::Won);
     CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
     CHECK_EQ(r.script.state(), 7);
+    CHECK(!r.script.camera_held());  // ABWEICHUNG: Halt 3 beim Sieg frei
+    CHECK_EQ(r.old_signals(), 0);
+    // Jede Kamerafahrt des Ablaufs ist freigegeben: Halte 4/5 (Landung), 1/2 (Bergen), 3 (Abzug).
+    CHECK_EQ(r.host.cameras.size(), 5u);
+    CHECK_EQ(r.host.releases, 3);
     // Reihenfolge der wichtigsten Logmarken.
     CHECK(r.index_of("C1M7: Dropship landed") < r.index_of("C1M7: Play SS1 dialogue"));
     CHECK(r.index_of("C1M7: Haul the brain away (SS8)") < r.index_of("C1M7: Play SS8 dialogue (Cleared for retrieval)"));
@@ -534,7 +613,11 @@ TEST("mission: C1M7 Tod von DeSilva beendet mit Ziele verfehlt") {
     CHECK(r.logged("C1M7: Halt mission"));
     CHECK(r.host.outcome == MissionOutcome::Lost);
     CHECK_EQ(r.host.outcome_reason, std::string("Mission failed - special character killed"));
+    CHECK_EQ(r.host.status_.result_line, 0x2d0);  // set_string_copy_4f25b0(locale_get_string(0x2d0))
     CHECK_EQ(r.script.state(), 7);
+    // Der Landungshalt lief noch: beim Anhalten frei (ABWEICHUNG).
+    CHECK(!r.script.camera_held());
+    CHECK_EQ(r.host.releases, 1);
     // Angehalten: weder Zeit noch Knoten wirken.
     r.node("SS1");
     r.seconds(100.0);
@@ -726,9 +809,17 @@ TEST("mission: C1M7 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(in_code(0x4d22b0, 127, le(0, static_cast<uint32_t>(v.haul_sound_b))));
     CHECK(in_code(0x4d3200, 104, le(0x68, static_cast<uint32_t>(v.drip_sound))));
     // Namen und Pfade.
-    CHECK_EQ(exe.cstring(0x575298), std::string(kC1m7SequenceInit));
-    CHECK_EQ(exe.cstring(0x575278), std::string(kC1m7SequenceSs5));
-    CHECK_EQ(exe.cstring(0x575258), std::string(kC1m7SequenceSs6));
+    REQUIRE(c1m7_sequences().size() == static_cast<size_t>(kC1m7SequenceCount));
+    for (size_t i = 0; i < c1m7_sequences().size(); ++i) {
+        const C1m7Sequence& s = c1m7_sequences()[i];
+        CHECK_EQ(s.index, static_cast<int32_t>(i));
+        CHECK_EQ(exe.cstring(s.path_address), std::string(s.path));
+    }
+    CHECK_EQ(c1m7_sequence(kC1m7SeqInit)->path_address, 0x575298u);
+    CHECK_EQ(c1m7_sequence(kC1m7SeqSs5)->path_address, 0x575278u);
+    CHECK_EQ(c1m7_sequence(kC1m7SeqSs6)->path_address, 0x575258u);
+    // c1m7_set_retrieval_zone_4d0f30: push 1, push 1, push esi vor table_add_entry_4f2a80 (Schalter 0x3).
+    CHECK(in_code(0x4d0f30, 74, {0x6a, 0x01, 0x6a, 0x01, 0x56}));
     CHECK_EQ(exe.cstring(0x564a20), std::string(kC1m7BrainPath));
     CHECK_EQ(exe.cstring(0x575914), std::string(kC1m7FlarePath));
     CHECK_EQ(exe.cstring(0x575350), std::string(kC1m7Zim));
@@ -871,7 +962,14 @@ TEST("mission: C1M7 Knoten im Wegnetz und Labels in der Platzierung von c1m7") {
     for (const PlacementUnit& u : files->placement->units) {
         if (u.data_file < 0) continue;
         const auto& label = files->data_files[static_cast<size_t>(u.data_file)].unit.label;
-        if (label) ++labels[*label];
+        if (!label) continue;
+        ++labels[*label];
+        // c1m7_check_velocity_distance_4d2470 misst räumlich (z zählt) gegen Ziele mit z = 0 (0x574b28): die
+        // Sigma-5-Soldaten stehen in der Platzierung höchstens 4 m darüber, das Bergen ist also erreichbar.
+        if (label->size() == 7 && files::iequals(std::string_view(*label).substr(0, 5), kC1m7Troop)) {
+            const int i = (*label)[6] - '1';
+            if (i >= 0 && i < 5) CHECK(std::abs(u.position.z - c1m7_sigma5_targets()[static_cast<size_t>(i)].p.z) < 4.0f);
+        }
     }
     int zim = 0, escorts = 0;
     for (const auto& [l, n] : labels) {
@@ -890,4 +988,106 @@ TEST("mission: C1M7 Knoten im Wegnetz und Labels in der Platzierung von c1m7") {
     CHECK_EQ(types.name_of(c1m7_values().desilva_type), std::string_view("ST_UNIT_TYPE_TERRAN_MI_ENSIGN_DESILVA"));
     CHECK_EQ(types.name_of(c1m7_values().rockwall_type), std::string_view("ST_UNIT_TYPE_PE_ROCKWALL_C1M7"));
     CHECK_EQ(types.name_of(c1m7_values().bughole_type), std::string_view("ST_UNIT_TYPE_PE_BUGHOLE"));
+}
+
+TEST("mission: C1M7 SS9 über den Blick der Kamera") {
+    Run r;
+    r.to_haul();
+    r.seconds(17.2);
+    r.finish_dialogue(kC1m7Ss8);
+    REQUIRE(r.script.state() == 5);
+    r.seconds(5.2);
+    // Der Leutnant steht weit weg; die Kamera blickt aus 30 m Abstand von Begleiterziel 0 (near_574ab8_4d3360).
+    r.host.look = CameraLook{c1m7_escort_targets()[0].p, c1m7_escort_targets()[0].p + vec3{0.0f, -50.0f, 0.0f}};
+    r.step();
+    CHECK(!r.logged("C1M7: Play SS9 dialogue (Rouch necks dialogue)"));
+    r.host.look = CameraLook{c1m7_escort_targets()[0].p, c1m7_escort_targets()[0].p + vec3{0.0f, -30.0f, 10.0f}};
+    r.step();
+    CHECK(r.logged("C1M7: Play SS9 dialogue (Rouch necks dialogue)"));
+}
+
+TEST("mission: C1M7 Rückholboot vor dem Dialog SS8 und Flags von Sigma 5 bei SS7") {
+    Run r;
+    r.step();
+    r.seconds(5.4);
+    r.node("SS1");
+    r.finish_dialogue(kC1m7Ss1);
+    r.node("SS2");
+    r.finish_dialogue(kC1m7Ss2);
+    r.seconds(20.2);
+    r.seconds(15.2);
+    r.finish_dialogue(kC1m7Ss4);
+    r.node("SS5");
+    r.node("SS6");
+    REQUIRE(r.sequence_ended(kC1m7SeqSs6));
+    r.node("SS7");
+    // clear_unit_flags_ee7fffff_4d1bb0: Zim und Sigma 5 wach, die übrigen Bits als Marke.
+    CHECK(!r.has_flag(r.zim, game::units::UnitAsleep));
+    CHECK(!r.has_flag(r.troops[2], game::units::UnitAsleep));
+    const auto flags = r.signals(kSignalC1m7UnitFlags);
+    REQUIRE(flags.size() == 6u);
+    CHECK_EQ(static_cast<uint32_t>(flags[0].a), 0xee7fffffu);
+    CHECK_EQ(flags[0].unit, r.zim);
+    // 0x917 von außen (RetrievalBoatLanded) wirkt wie im Original, solange das Boot noch nicht gelandet ist.
+    r.push(EventKind::RetrievalBoatLanded);
+    CHECK(r.logged("C1M7: Retrieval boat landed"));
+    CHECK(r.logged("C1M7: Enable escorts"));
+    CHECK_EQ(r.script.state(), 5);
+}
+
+TEST("mission: C1M7 Landung nur über begin_mission, DropshipLanded ohne Wirkung") {
+    Run r;
+    r.step();
+    REQUIRE(r.signals(kSignalC1m7Launch).size() == 1);
+    GameEvent l;
+    l.kind = EventKind::DropshipLanded;
+    r.host.events_.push(l);
+    r.step();
+    CHECK_EQ(r.signals(kSignalC1m7Launch).size(), 1u);
+    CHECK_EQ(r.count("C1M7: Dropship landed"), 1);
+}
+
+TEST("mission: C1M7 Sequenzen und Rückholzone des Siegwegs gibt es in der Installation") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    // Kamera der Tabelle wie in der Datei: Komponente "Camera" mit Befehl "N0C0=1 1".
+    for (const C1m7Sequence& q : c1m7_sequences()) {
+        const auto text = fs.read_text(q.path);
+        if (!text) {
+            test::fail(__FILE__, __LINE__, "Sequenz fehlt: " + std::string(q.path));
+            continue;
+        }
+        size_t c = text->find("Name=Camera\r\n");
+        if (c == std::string::npos) c = text->find("Name=Camera\n");
+        bool camera_on = false;
+        if (c != std::string::npos) {
+            const size_t end = text->find("[C", c);
+            const std::string comp = text->substr(c, end == std::string::npos ? std::string::npos : end - c);
+            camera_on = comp.find("N0C0=1 1") != std::string::npos;
+        }
+        CHECK_EQ(camera_on ? game::kSequenceCamera : 0, q.flags);
+    }
+    // Ganzer Siegweg: jeder Pfad aus SequenceStart liegt unter export/sse/, jede Notiz aus RetrievalZone im Wegnetz.
+    Run r;
+    r.win();
+    CHECK(r.host.outcome == MissionOutcome::Won);
+    auto file = nav::load_nav_file(fs, "c1m7");
+    REQUIRE(file.ok());
+    auto built = nav::NavMesh::build(*file);
+    REQUIRE(built.ok());
+    const nav::NavMesh mesh = built.take();
+    int starts = 0, zones = 0;
+    for (const GameEvent& e : r.seen) {
+        if (e.kind == EventKind::SequenceStart) {
+            ++starts;
+            CHECK(files::iequals(std::string_view(e.text).substr(0, 11), "Export/SSE/"));
+            if (!fs.exists(e.text)) test::fail(__FILE__, __LINE__, "Sequenz fehlt: " + e.text);
+        } else if (e.kind == EventKind::RetrievalZone) {
+            ++zones;
+            if (mesh.find_by_note(e.text) == nav::kNoIndex) test::fail(__FILE__, __LINE__, "kein Knoten " + e.text);
+        }
+    }
+    CHECK_EQ(starts, 2);
+    CHECK_EQ(zones, 3);  // Create, Activate, Deactivate
 }

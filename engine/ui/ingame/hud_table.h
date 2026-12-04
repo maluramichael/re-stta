@@ -10,6 +10,7 @@
 
 #include "ui/screen.h"
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -36,7 +37,22 @@ inline constexpr std::string_view kCommonB2dPath = "common/common.b2d";         
 inline constexpr std::string_view kRankIconsFrame = "RankIcons";                     // 0x56d43c
 inline constexpr std::string_view kTalkingHeadIconsFrame = "TalkingHeadIcons";       // 0x56d40c
 inline constexpr std::string_view kUnitTypeIconsFrame = "UnitTypeIcons";             // 0x56d448
+inline constexpr std::string_view kMiscIconsFrame = "MiscIcons";                     // 0x56d430
 inline constexpr int kRankIconCount = 9;
+// UnitInfo (slot_entry_draw_4ac7a0 0x4ac7a0, w8-hud): Leer-Symbol = MiscIcons Schlüssel 4 (table_entry_4aeb70(Tabelle,
+// 4): Eintrag 223 + 4 der Symboltabelle, 223 = 214 UnitTypeIcons + 9 RankIcons; in common.b2d "MISC_NO_AMMO"), oben
+// links auf weapon_1/2 (+0x1648, +0x164c), wenn die Waffe da ist und ihre Munition <= 0. Munitionsbalken = erste Box
+// des Rahmens ammo_bar (+0x1b68, panel_init_1644_4ad520), mittig auf Box 1000 von UnitInfo (0x5b7910/0x5b7914 =
+// Mitte mit ganzzahliger Halbierung), waagerecht auf den Anteil der aktiven Waffe gekürzt (draw_quad_scaled_4ac4b0 mit
+// Maßstab (Anteil, 1.0), z 1.0). Aktive Waffe: White32 (HUD +0x20, erste Box von white32) eine Einheit links oben vor
+// dem Knopf in 0xffffa800, z 1.8 (draw_quad_offset_4accf0).
+inline constexpr int kNoAmmoIcon = 4;
+inline constexpr int kAmmoBarBox = 1000;
+inline constexpr uint32_t kActiveWeaponColour = 0xffffa800u;
+// Index des Sonderbefehls "call retrieval" (Fall 12 der Tabelle 0x4ab070 in command_buttons_update_4a98f0, L_4aa6c7:
+// Logzeile 0x56c96c, 0x928 an die Mission; Taste Strg+R sendet 0x727 mit a = 0, b = 12, L_47d257) und Bild der Box 12
+// in commands_unique (panel_init_obj_slots_4ad880 kopiert die 17 Boxen nach +0x2aa8, Schlüssel = Index).
+inline constexpr int kSpecialCallRetrieval = 12;
 inline constexpr int kTalkingHeadIconCount = 27;
 // Lage der Bilder (Belege in hud.cpp): Rangsymbol rechts oben im Platz mit 2 px Rand (0x55c358 = 2.0,
 // slot_icons_submit_4abdb0); großes Gesicht der aktuellen Einheit in UnitInfo bei (41, 56) mit 64 x 64
@@ -90,6 +106,9 @@ inline constexpr int kGroupCount = 3;
 inline constexpr int kFormationIconButton = 24;   // f (Formationsleiste ein/aus, L_4a816d)
 inline constexpr int kCommandButtonFirst = 25;    // command_1 .. command_17
 inline constexpr int kCommandButtonCount = 17;
+// command_14 .. command_17: Sonderbefehle der Einheit (+0x1d54, höchstens 4, sonst bt_fatal 0x56cc00).
+inline constexpr int kSpecialButtonFirst = kCommandButtonFirst + 13;
+inline constexpr int kSpecialButtonCount = 4;
 inline constexpr int kWeaponButtonFirst = 42;     // weapon_1, weapon_2
 inline constexpr int kTechButtonFirst = 44;       // tech_1, tech_2
 inline constexpr int kAggButtonFirst = 46;        // agg_1 .. agg_4

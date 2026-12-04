@@ -1,14 +1,18 @@
 // Tests des Missionsskripts C1M2 (mission/scripts/c1m2.h) mit einer Attrappe von ScriptHost und echter UnitList und
-// EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Landung, Ende der
-// Skriptsequenzen, Knoten, Tod von Wanzenlöchern und Soldaten, Spezialbefehl "call retrieval", Zeit).
+// EventQueue. Seit w8-c1m2 nur über die gemeinsamen Ereignisse (Entscheidung 13.27): Der Test erzeugt nur, was
+// Spieler und Systeme im Spiel erzeugen würden (DropshipLanded der Tabellenlandung und des Landungsschiffs,
+// SequenceEnded als Antwort auf ein SequenceStart mit derselben Kennung und demselben Pfad, SequenceMessage der
+// Sequenzobjekte, Knoten, Tod von Wanzenlöchern und Soldaten, RetrievalState und RetrievalCalled, Zeit).
 // Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Knoten im Wegnetz
-// von c1m2, Sequenzen der Installation, Kartenobjekte in der Karte von c1m2. Paket w7-skripte-c1m2.
+// von c1m2, Sequenzen und ihre Kamerakomponenten in der Installation, Pfade und Zonen aus einem ganzen Ablauf,
+// Kartenobjekte in der Karte von c1m2. Pakete w7-skripte-c1m2, w8-c1m2.
 #include "test.h"
 
 #include "core/files.h"
 #include "exe_image.h"
 #include "game_data/locale.h"
 #include "mission/bughole_file.h"
+#include "mission/retrieval.h"
 #include "mission/scripts/c1m2.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
@@ -36,7 +40,8 @@ namespace {
 
 constexpr double kTick = 1.0 / 30;
 
-// Attrappe der Missionssteuerung.
+// Attrappe der Missionssteuerung. locale_text liefert Platzhalter (keine Spieltexte im Repo), damit der
+// zusammengesetzte Zieltext prüfbar ist.
 class C1m2Host final : public ScriptHost {
 public:
     game::units::UnitList& units() override { return units_; }
@@ -67,6 +72,7 @@ public:
     }
     void show_objective(int line) override {
         status_.objective_line = line;
+        status_.objective_text.clear();  // wie MissionController::show_objective
         objective_lines.push_back(line);
     }
     void play_dialogue(int number, std::string_view name, const DialogueDef& def) override {
@@ -86,6 +92,7 @@ public:
         outcome_reason = std::string(reason);
         finish_tick = events_.tick();
     }
+    std::string locale_text(int line) const override { return "[" + std::to_string(line) + "]"; }
 
     LevelEntry level_{9, "C1M2"};
     game::units::UnitList units_;
@@ -108,7 +115,9 @@ public:
 };
 
 // Einsatz wie im Spiel: Strike-Team (Leutnant und ein Soldat), fünf Wanzenlöcher (Typ 0x22, wie die fünf Typ-9-Knoten
-// mit Bit 24 in c1m2), ein Bug, Knoten aus dem Wegnetz von c1m2.
+// mit Bit 24 in c1m2), ein Bug, Knoten aus dem Wegnetz von c1m2. Der Test spielt die Systeme: er merkt sich jedes
+// SequenceStart und jede RetrievalZone und beantwortet Sequenzen nur mit SequenceEnded, das Kennung und Pfad des
+// Starts übernimmt.
 struct Run {
     C1m2Host host;
     C1m2Script script;
@@ -116,8 +125,10 @@ struct Run {
     UnitId soldier = kNoUnit;
     UnitId bug = kNoUnit;
     std::vector<UnitId> holes;
-    uint64_t cursor = 0;  // Leser des Tests (Marken des Skripts)
+    uint64_t cursor = 0;  // Leser des Tests (Ereignisse des Skripts)
     std::vector<GameEvent> seen;
+    std::vector<GameEvent> starts;  // SequenceStart des Skripts
+    std::vector<GameEvent> zones;   // RetrievalZone des Skripts
 
     Run() {
         host.nodes = {{"SS2B", {679.38147f, 769.428711f, 24.333332f}},
@@ -149,7 +160,11 @@ struct Run {
         collect();
     }
     void collect() {
-        host.events_.read(cursor, [&](const GameEvent& e) { seen.push_back(e); });
+        host.events_.read(cursor, [&](const GameEvent& e) {
+            seen.push_back(e);
+            if (e.kind == EventKind::SequenceStart) starts.push_back(e);
+            if (e.kind == EventKind::RetrievalZone) zones.push_back(e);
+        });
     }
     void tick(int n = 1) {
         for (int i = 0; i < n; ++i) {
@@ -159,15 +174,49 @@ struct Run {
         }
     }
     void seconds(double s) { tick(static_cast<int>(s * 30.0 + 0.5)); }
-    void signal(std::string_view text, int32_t a = 0, UnitId unit = kNoUnit) {
+    // Abspieler: Ende der zuletzt gestarteten Sequenz mit dieser Kennung (Kennung und Pfad aus dem Start).
+    bool end_sequence(int32_t id) {
+        for (auto it = starts.rbegin(); it != starts.rend(); ++it) {
+            if (it->a != id) continue;
+            GameEvent e;
+            e.kind = EventKind::SequenceEnded;
+            e.a = it->a;
+            e.text = it->text;
+            host.events_.push(std::move(e));
+            return true;
+        }
+        return false;
+    }
+    int started(int32_t id) const {
+        int n = 0;
+        for (const GameEvent& e : starts) n += e.a == id ? 1 : 0;
+        return n;
+    }
+    void landed(UnitId ship = kNoUnit) {
+        GameEvent e;
+        e.kind = EventKind::DropshipLanded;
+        e.unit = ship;
+        e.pos = vec3{466.5f, 718.8f, 9.7f};
+        host.events_.push(std::move(e));
+    }
+    void sequence_message(int32_t number, std::string_view command) {
+        GameEvent e;
+        e.kind = EventKind::SequenceMessage;
+        e.a = number;
+        e.text = std::string(command);
+        host.events_.push(std::move(e));
+    }
+    void zone_state(RetrievalZoneState st) {
+        host.events_.push(EventKind::RetrievalState, kNoUnit, kNoUnit, 0, static_cast<int32_t>(st));
+    }
+    void call_retrieval() { host.events_.push(EventKind::RetrievalCalled, leader); }
+    void node(std::string_view note, UnitId unit) {
         GameEvent e;
         e.kind = EventKind::ScriptSignal;
-        e.text = std::string(text);
-        e.a = a;
+        e.text = std::string(kSignalNodePrefix) + std::string(note);
         e.unit = unit;
         host.events_.push(std::move(e));
     }
-    void node(std::string_view note, UnitId unit) { signal(std::string(kSignalNodePrefix) + std::string(note), 0, unit); }
     void kill(UnitId id) {
         Unit* u = host.units_.find(id);
         u->flags |= game::units::UnitDead;
@@ -180,10 +229,43 @@ struct Run {
             if (e.kind == EventKind::ScriptSignal && e.text == mark && (a < 0 || e.a == a)) ++n;
         return n;
     }
+    int zone_actions(RetrievalAction action) const {
+        int n = 0;
+        for (const GameEvent& e : zones) n += e.a == static_cast<int32_t>(action) ? 1 : 0;
+        return n;
+    }
     bool logged(std::string_view line) const {
         return std::find(host.lines.begin(), host.lines.end(), std::string(line)) != host.lines.end();
     }
+    // Ganzer Weg bis zum Sieg wie im Spiel (Reihenfolge der Abnahme tools/restta-scripts/c1m2-sieg.txt).
+    void play_to_win() {
+        landed();
+        tick();
+        tick(30);
+        landed(9999);  // Landungsschiff der Sequenz DropShip
+        tick();
+        end_sequence(kC1m2SequenceDropship);
+        tick();
+        for (const UnitId id : holes) {
+            kill(id);
+            tick();
+        }
+        zone_state(RetrievalZoneState::Waiting);
+        tick(30);
+        zone_state(RetrievalZoneState::Ready);
+        tick();
+        call_retrieval();
+        tick();
+        end_sequence(kC1m2SequenceRetIn);
+        seconds(12.5);
+    }
 };
+
+// Zusammengesetzter Zieltext "%s %d %s" mit den Platzhaltern der Attrappe.
+std::string count_text(int n) {
+    return "[" + std::to_string(kC1m2TextCountHead) + "] " + std::to_string(n) + " [" +
+           std::to_string(kC1m2TextCountTail) + "]";
+}
 
 }  // namespace
 
@@ -193,7 +275,7 @@ TEST("mission: C1M2 Fabrik liefert das Skript") {
     CHECK_EQ(std::string(s->name()), std::string("C1M2"));
 }
 
-TEST("mission: C1M2 Create zählt die Wanzenlöcher, legt die Soldaten an und startet DropShip") {
+TEST("mission: C1M2 Create zählt die Wanzenlöcher, legt Soldaten und RZone an, startet DropShip") {
     Run r;
     CHECK_EQ(r.script.bugholes_left(), 5);
     CHECK_EQ(r.script.state(), 0);
@@ -215,10 +297,26 @@ TEST("mission: C1M2 Create zählt die Wanzenlöcher, legt die Soldaten an und st
         CHECK_NEAR(u->health, 0.5f, 1e-6f);  // * 0x55c800
     }
     CHECK_NEAR(r.host.spawns[3].position.x, r.host.nodes["SS2C"].x, 1e-4f);
-    // Marken: zwei Kartenobjekte verbergen (ohne Welt), Sequenz DropShip.
+    // Rückholzone RZone angelegt (table_add_entry_4f2a80(RZone, 1, 0)), noch nicht aktiv.
+    REQUIRE(r.zones.size() == 1u);
+    CHECK_EQ(r.zones[0].a, static_cast<int32_t>(RetrievalAction::Create));
+    CHECK_EQ(r.zones[0].b, 1);
+    CHECK_EQ(r.zones[0].text, std::string("RZone"));
+    CHECK_NEAR(r.zones[0].pos.x, r.host.nodes["RZone"].x, 1e-4f);
+    CHECK_NEAR(r.zones[0].pos.y, r.host.nodes["RZone"].y, 1e-4f);
+    // Sequenz DropShip über SequenceStart: Kennung = Index, Pfad der Tabelle, Kamera, ohne Darsteller.
+    REQUIRE(r.starts.size() == 1u);
+    CHECK_EQ(r.starts[0].a, kC1m2SequenceDropship);
+    CHECK_EQ(r.starts[0].text, std::string("Export/SSE/c1m2/DropShip.SSE"));
+    CHECK_EQ(r.starts[0].b, game::kSequenceCamera);
+    CHECK_EQ(r.starts[0].unit, kNoUnit);
+    CHECK_EQ(r.starts[0].other, kNoUnit);
+    // Ohne Welt: zwei Kartenobjekte verbergen über die eigene Marke (13.27 d).
     CHECK_EQ(r.count(kSignalC1m2Instance, 0), 1);
     CHECK_EQ(r.count(kSignalC1m2Instance, 1), 1);
-    CHECK_EQ(r.count(kSignalC1m2Sequence, kC1m2SequenceDropship), 1);
+    // Keine ScriptSignal außer den Marken ohne eigene Art.
+    for (const GameEvent& e : r.seen)
+        if (e.kind == EventKind::ScriptSignal) CHECK_EQ(e.text, std::string(kSignalC1m2Instance));
     // Zufall: eine Zahl für die Explosionen, je Soldat eine (rand() % 3): sieben Aufrufe.
     MsvcRand ref(1);
     for (int i = 0; i < 7; ++i) ref.next();
@@ -227,17 +325,17 @@ TEST("mission: C1M2 Create zählt die Wanzenlöcher, legt die Soldaten an und st
     CHECK(r.host.lines.empty());
 }
 
-TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won)") {
+TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won) über die gemeinsamen Ereignisse") {
     Run r;
     const C1m2Values& v = c1m2_values();
-    // Landung (0x915): Zustand 1, im nächsten Bild Musik 0xb und Zustand 4.
-    r.signal(kSignalDropshipLanded);
+    // Landung der Tabelle (0x915, unit = kNoUnit): Zustand 1, im nächsten Bild Musik 0xb und Zustand 4.
+    r.landed();
     r.tick();
     CHECK_EQ(r.script.state(), 4);
     REQUIRE(r.host.music.size() == 1u);
     CHECK_EQ(r.host.music[0], v.battle_music);
-    // Sequenz DropShip zu Ende (0xc13): Dialog 0, Zieltext 0x292 (mit Zahl 5), Ton 0x323.
-    r.signal(kSignalSequenceEnd, kC1m2SequenceDropship);
+    // Sequenz DropShip zu Ende (0xc13): Dialog 0, Zieltext "%s %d %s" mit 5, Ton 0x323.
+    REQUIRE(r.end_sequence(kC1m2SequenceDropship));
     r.tick();
     CHECK(!r.script.sequence_busy());
     REQUIRE(r.host.dialogues.size() == 1u);
@@ -245,17 +343,28 @@ TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won)") {
     CHECK_EQ(r.host.dialogue_names[0], std::string("C1M2_Dialogue_DropShip"));
     CHECK_EQ(r.host.last_def.speech, 0x78);
     CHECK_EQ(r.host.status_.objective_line, kC1m2TextCountHead);
+    CHECK_EQ(r.host.status_.objective_text, count_text(5));
     CHECK(std::find(r.host.effects.begin(), r.host.effects.end(), v.dropship_sound) != r.host.effects.end());
+    // Das Landungsschiff der Sequenz landet später noch einmal und ist fertig (0x916): nur die erste Landung zählt.
+    r.landed(9999);
+    GameEvent done;
+    done.kind = EventKind::DropshipDone;
+    done.unit = 9999;
+    r.host.events_.push(done);
     // Ein Bug am Knoten SS2 löst nichts aus (Flag 0x10000 nur beim Strike-Team).
     r.node("SS2", r.bug);
     r.tick();
+    CHECK(r.logged("Dropship complete!"));
     CHECK(!r.logged("Unit entering SS2!"));
+    CHECK_EQ(r.script.state(), 4);
+    CHECK_EQ(r.host.music.size(), 1u);
     // Strike-Team an SS2: Zustand 2, Löcher mit id 3 alarmiert; nach 10 s geht der erste Soldat der Gruppe A los.
     r.node("SS2", r.soldier);
     r.tick();
     CHECK(r.logged("Unit entering SS2!"));
     CHECK_EQ(r.script.state(), 2);
     CHECK_EQ(r.count(kSignalC1m2BugholeMode, 3), 1);
+    r.landed(9998);  // eine weitere Landung setzt Zustand 2 nicht zurück
     r.seconds(10.2);
     CHECK_EQ(r.script.state(), 4);
     const Unit* t = r.host.units_.find(r.script.group_a()[0]);
@@ -264,40 +373,66 @@ TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won)") {
     CHECK_NEAR(t->order.point.x, t->position.x - 0.5f, 1e-4f);
     CHECK(r.host.units_.find(r.script.group_a()[1])->order.kind == game::units::OrderKind::None);
     CHECK(std::find(r.host.effects.begin(), r.host.effects.end(), v.trooper_sound) != r.host.effects.end());
-    // SS4: Dialog 1; SS3 startet die Sequenz ss2B.
+    // SS4: Dialog 1; SS3 startet die Sequenz ss2B (ohne Kamera); ihr Objekt SSC1M2SS2 schickt 0x93a: Kartenobjekt
+    // zeigen.
     r.node("SS4", r.leader);
     r.node("SS3", r.leader);
     r.tick();
     CHECK_EQ(r.host.dialogues.back(), kC1m2DialogueSs4);
     CHECK(r.logged("Unit entering SS3!"));
-    CHECK_EQ(r.count(kSignalC1m2Sequence, kC1m2SequenceSs2b), 1);
-    r.signal(kSignalSequenceEnd, kC1m2SequenceSs2b);
+    REQUIRE(r.started(kC1m2SequenceSs2b) == 1);
+    CHECK_EQ(r.starts.back().text, std::string("Export/SSE/c1m2/ss2B.SSE"));
+    CHECK_EQ(r.starts.back().b, 0);
+    CHECK(r.script.sequence_busy());
+    r.sequence_message(kC1m2MessageShowAsthetic, "ShipExplode");
     r.tick();
-    // Fünf Löcher zerstören; ein doppelt gemeldeter Tod zählt nur einmal.
-    std::vector<int> texts;
+    CHECK_EQ(r.count(kSignalC1m2Instance, 0), 2);  // "Strange Asthetic Th" wieder gezeigt (b = 0)
+    REQUIRE(r.end_sequence(kC1m2SequenceSs2b));
+    r.tick();
+    CHECK(!r.script.sequence_busy());
+    // Fünf Löcher zerstören; ein doppelt gemeldeter Tod zählt nur einmal. Zieltext mit Zahl, bei 1 Zeile 0x291.
+    std::vector<int> lines;
+    std::vector<std::string> texts;
     for (size_t i = 0; i < r.holes.size(); ++i) {
         r.kill(r.holes[i]);
         if (i == 0) r.host.events_.push(EventKind::UnitKilled, r.holes[0], kNoUnit, 0x22);
         r.tick();
-        texts.push_back(r.host.status_.objective_line);
+        lines.push_back(r.host.status_.objective_line);
+        texts.push_back(r.host.status_.objective_text);
     }
     const std::vector<int> want = {kC1m2TextCountHead, kC1m2TextCountHead, kC1m2TextCountHead, kC1m2TextOneLeft,
                                    kC1m2TextCleared};
-    CHECK(texts == want);
+    CHECK(lines == want);
+    const std::vector<std::string> want_texts = {count_text(4), count_text(3), count_text(2), "", ""};
+    CHECK(texts == want_texts);
     CHECK_EQ(r.script.bugholes_left(), 0);
     CHECK(r.script.bugholes_cleared());
     CHECK(r.logged("Unit entering SS6"));
     CHECK_EQ(r.host.dialogues.back(), kC1m2DialogueBugholes);
-    CHECK_EQ(r.count(kSignalC1m2RZone), 1);
-    // Vor dem Zieltext 0x290 kam 0x294 (Rückholung).
+    // Zone aktiv (table_entry_flag4_set_4f2d00), nur einmal; vor dem Zieltext 0x290 kam 0x294 (Rückholung).
+    CHECK_EQ(r.zone_actions(RetrievalAction::Activate), 1);
+    CHECK_EQ(r.zones.back().text, std::string("RZone"));
+    CHECK_NEAR(r.zones.back().pos.x, r.host.nodes["RZone"].x, 1e-4f);
     REQUIRE(r.host.objective_lines.size() >= 2u);
     CHECK_EQ(r.host.objective_lines[r.host.objective_lines.size() - 2], kC1m2TextRetrieval);
     CHECK(r.host.outcome == MissionOutcome::Running);
-    // Leutnant ruft die Rückholung (0x928): Sequenz ret-in; ihr Ende: Dialog 3, Zustand 5, nach 12 s Sieg.
-    r.signal(kSignalCallRetrieval);
+    // Die Rückholung meldet den Zustand (Leutnant weit weg, dann nah): das Skript wartet nur auf den Ruf.
+    r.zone_state(RetrievalZoneState::Waiting);
+    r.seconds(5.0);
+    r.zone_state(RetrievalZoneState::Ready);
     r.tick();
-    CHECK_EQ(r.count(kSignalC1m2Sequence, kC1m2SequenceRetIn), 1);
-    r.signal(kSignalSequenceEnd, kC1m2SequenceRetIn);
+    CHECK_EQ(r.started(kC1m2SequenceRetIn), 0);
+    // Leutnant ruft die Rückholung (0x928): Sequenz ret-in mit Kamera; ein zweiter Ruf startet sie nicht noch einmal.
+    r.call_retrieval();
+    r.tick();
+    REQUIRE(r.started(kC1m2SequenceRetIn) == 1);
+    CHECK_EQ(r.starts.back().text, std::string("Export/SSE/c1m2/ret-in.SSE"));
+    CHECK_EQ(r.starts.back().b, game::kSequenceCamera);
+    r.call_retrieval();
+    r.tick();
+    CHECK_EQ(r.started(kC1m2SequenceRetIn), 1);
+    // Ende von ret-in (das Boot ist abgeschossen, kein Einsteigen): Dialog 3, Zustand 5, nach 12 s Sieg.
+    REQUIRE(r.end_sequence(kC1m2SequenceRetIn));
     r.tick();
     CHECK_EQ(r.script.state(), 5);
     CHECK_EQ(r.host.dialogues.back(), kC1m2DialogueRetrieval);
@@ -310,22 +445,60 @@ TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won)") {
     CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
     // 12 s = 360 Ticks zu 1/30 s nach dem Ende der Sequenz (Zeit läuft im Bild des Endes schon mit).
     CHECK(r.host.finish_tick - start >= 359u && r.host.finish_tick - start <= 362u);
-    // Wörtliche Logzeilen des Originals in dieser Reihenfolge, sonst keine.
-    const std::vector<std::string> logs = {"Unit entering SS2!", "Unit entering SS3!", "Unit entering SS6"};
+    // Wörtliche Logzeilen des Originals in dieser Reihenfolge, sonst keine (C1M2 schreibt keine Siegzeile; die
+    // Zeilen des Siegs schreiben Steuerung und Einsatz, Kopf von c1m2.h).
+    const std::vector<std::string> logs = {"Dropship complete!", "Unit entering SS2!", "Unit entering SS3!",
+                                           "Unit entering SS6"};
     CHECK(r.host.lines == logs);
     CHECK(r.script.debug_state().find("c1m2_zustand: 5") != std::string::npos);
+    CHECK(r.script.debug_state().find("c1m2_rückholung_gerufen: 1") != std::string::npos);
+    // Jede gestartete Sequenz hat einen Pfad unter Export/SSE/c1m2/; die Rückholung sah nur Create und Activate.
+    for (const GameEvent& e : r.starts) CHECK(e.text.rfind("Export/SSE/c1m2/", 0) == 0);
+    CHECK_EQ(r.zones.size(), 2u);
+}
+
+TEST("mission: C1M2 liest die Marken je Level aus Welle 7 nicht mehr") {
+    // Ein umgestelltes Skript reagiert nur auf die Arten aus game/events.h (13.27 a). Die früheren Eingangsmarken
+    // bleiben ohne Wirkung; geprüft wird hier, dass sie nichts auslösen.
+    Run r;
+    for (const char* mark : {"dropship_landed", "sequence_end", "call_retrieval", "dropship_complete",
+                             "c1m2_show_asthetic"}) {
+        GameEvent e;
+        e.kind = EventKind::ScriptSignal;
+        e.text = mark;
+        e.a = kC1m2SequenceDropship;
+        r.host.events_.push(std::move(e));
+    }
+    r.seconds(1.0);
+    CHECK_EQ(r.script.state(), 0);
+    CHECK(r.script.sequence_busy());
+    CHECK(r.host.dialogues.empty());
+    CHECK(r.host.lines.empty());
+    CHECK_EQ(r.started(kC1m2SequenceRetIn), 0);
+    CHECK_EQ(r.count(kSignalC1m2Instance, 0), 1);
+    // SequenceEnded mit unbekannter Kennung zählt nicht.
+    GameEvent e;
+    e.kind = EventKind::SequenceEnded;
+    e.a = 7;
+    r.host.events_.push(e);
+    e.a = -1;
+    r.host.events_.push(e);
+    r.tick();
+    CHECK(r.script.sequence_busy());
+    CHECK(r.host.dialogues.empty());
 }
 
 TEST("mission: C1M2 0x928 wirkt ohne Prüfung der Löcher (ORIGINAL, Sperre im HUD)") {
-    // Das Skript startet ret-in auf jedes 0x928 hin; die Sperre ist der HUD-Schalter 0x100 (+0x28), den MISSCONT erst
-    // bei aktiver Zone (Marke c1m2_rzone) und Leutnant nahe RZone löscht. Ohne Sperre ein Sieg ohne zerstörte Löcher.
+    // Das Skript startet ret-in auf RetrievalCalled hin; die Sperre ist der HUD-Schalter 0x100 (+0x28), den MISSCONT
+    // erst bei aktiver Zone (Activate nach dem letzten Loch) und Leutnant nahe RZone löscht. Ohne Sperre ein Sieg
+    // ohne zerstörte Löcher.
     Run r;
-    r.signal(kSignalCallRetrieval);
+    r.call_retrieval();
     r.tick();
-    r.signal(kSignalSequenceEnd, kC1m2SequenceRetIn);
+    REQUIRE(r.end_sequence(kC1m2SequenceRetIn));
     r.seconds(12.5);
     CHECK(r.host.outcome == MissionOutcome::Won);
-    CHECK_EQ(r.count(kSignalC1m2RZone), 0);
+    CHECK_EQ(r.zone_actions(RetrievalAction::Activate), 0);
     CHECK_EQ(r.script.bugholes_left(), 5);
 }
 
@@ -333,7 +506,7 @@ TEST("mission: C1M2 hat keinen eigenen Zweig für die Niederlage") {
     // Tod des Strike-Teams und des Leutnants beendet den Einsatz in der Steuerung (UnitLeader -> LieutenantDead),
     // nicht im Skript; das Skript merkt sich nur die Zeit (0x919).
     Run r;
-    r.signal(kSignalDropshipLanded);
+    r.landed();
     r.seconds(3.0);
     r.kill(r.soldier);
     r.kill(r.leader);
@@ -351,13 +524,13 @@ TEST("mission: C1M2 Zähler der Löcher fällt unter 0 (ORIGINAL), SS3 wartet au
     r.node("SS3", r.leader);
     r.tick();
     CHECK(!r.logged("Unit entering SS3!"));
-    r.signal(kSignalSequenceEnd, kC1m2SequenceDropship);
+    REQUIRE(r.end_sequence(kC1m2SequenceDropship));
     r.tick();
     r.node("SS3", r.leader);
     r.tick();
     CHECK(r.logged("Unit entering SS3!"));
-    // Ein Loch, das nach Create entstand (Uber-Loch, Typ 0x22), zählt beim Tod mit: -1, Text 0x292, keine zweite
-    // Rückholzone.
+    // Ein Loch, das nach Create entstand (Uber-Loch, Typ 0x22), zählt beim Tod mit: -1, Text "%s %d %s" mit -1, keine
+    // zweite Aktivierung der Rückholzone.
     for (const UnitId id : r.holes) r.kill(id);
     r.tick();
     CHECK_EQ(r.script.bugholes_left(), 0);
@@ -369,15 +542,16 @@ TEST("mission: C1M2 Zähler der Löcher fällt unter 0 (ORIGINAL), SS3 wartet au
     r.tick();
     CHECK_EQ(r.script.bugholes_left(), -1);
     CHECK_EQ(r.host.status_.objective_line, kC1m2TextCountHead);
-    CHECK_EQ(r.count(kSignalC1m2RZone), 1);
+    CHECK_EQ(r.host.status_.objective_text, count_text(-1));
+    CHECK_EQ(r.zone_actions(RetrievalAction::Activate), 1);
 }
 
 TEST("mission: C1M2 Zufall in Zustand 4: Überflug, Explosion oder Leuchtkörper, wiederholbar") {
     const auto run = [] {
         Run r;
-        r.signal(kSignalDropshipLanded);
+        r.landed();
         r.tick();
-        r.signal(kSignalSequenceEnd, kC1m2SequenceDropship);
+        r.end_sequence(kC1m2SequenceDropship);
         r.seconds(120.0);
         std::vector<std::pair<int, int>> out;
         for (const GameEvent& e : r.seen)
@@ -477,6 +651,11 @@ TEST("mission: C1M2 Tabellen und Logmarken gegen die Exe") {
     CHECK(in_code(kHandler, kHandlerSize, le32(0x68, static_cast<uint32_t>(v.flyby_instance))));
     CHECK(in_code(kHandler, kHandlerSize, {0x6a, static_cast<uint8_t>(v.flare_instance)}));
     CHECK(in_code(kHandler, kHandlerSize, {0xb9, 0x17, 0, 0, 0}));  // mov ecx, 0x17: rand() % 23
+    // Create: table_add_entry_4f2a80(Knoten, 1, 0) als push ebx (0), push 1, push eax (Knoten).
+    CHECK(in_code(kHandler, kHandlerSize, {0x53, 0x6a, static_cast<uint8_t>(v.rzone_entry_flags), 0x50}));
+    // 0x928: table_instance_new_1f_51ba50(+0x194, 0, 0) (push 0, push 0, push edx); 0x93a und 0x92c im Vergleich.
+    CHECK(in_code(kHandler, kHandlerSize, {0x6a, 0x00, 0x6a, 0x00, 0x52}));
+    CHECK(in_code(kHandler, kHandlerSize, {0x3d, 0x3a, 0x09, 0, 0}));  // cmp eax, 0x93a
     // Soldaten: spawn_three_troopers_4b2db0 (push 0x17, push 0x7a), Typ der Löcher in computer_state3_send_353_4b2d30.
     CHECK(in_code(0x4b2db0, 429, {0x6a, static_cast<uint8_t>(v.trooper_face)}));
     CHECK(in_code(0x4b2db0, 429, {0x6a, static_cast<uint8_t>(v.trooper_type)}));
@@ -507,7 +686,7 @@ TEST("mission: C1M2 Tabellen und Logmarken gegen die Exe") {
     CHECK_EQ(exe.cstring(0x56de2c), std::string(kC1m2Models[1]));
     CHECK_EQ(exe.cstring(0x56de10), std::string(kC1m2Models[2]));
     CHECK_EQ(exe.cstring(0x56ddf4), std::string(kC1m2Models[3]));
-    CHECK_EQ(exe.cstring(0x56dd30), std::string("%s %d %s"));
+    CHECK_EQ(exe.cstring(0x56dd30), std::string(kC1m2CountFormat));
     for (const int line : {kC1m2TextCleared, kC1m2TextOneLeft, kC1m2TextCountHead, kC1m2TextCountTail,
                            kC1m2TextRetrieval})
         CHECK(in_code(kHandler, kHandlerSize, le32(0x68, static_cast<uint32_t>(line))));
@@ -527,6 +706,10 @@ TEST("mission: C1M2 Tabellen und Logmarken gegen die Exe") {
     CHECK(in_code(0x4b19d0, 0x53, le32(0, kHandler)));
     CHECK(in_code(0x4b19d0, 0x53, le32(0, 0x2a8)));
     CHECK(in_code(0x4b19d0, 0x53, le32(0, 9)));
+    // Zeile des Siegs, die der Einsatz nach 0x924 mit 1 schreibt (mission/mission_task.cpp) und auf die
+    // tools/restta-scripts/c1m2-sieg.txt wartet.
+    const std::string success = exe.cstring(0x584fbc);
+    CHECK(success.find("objectives have been met! SUCCESS!! Hooray!!! :)") != std::string::npos);
 }
 
 TEST("mission: C1M2 Zieltexte stehen in der Locale") {
@@ -582,12 +765,68 @@ TEST("mission: C1M2 Knoten im Wegnetz von c1m2, fünf Wanzenlöcher") {
     CHECK_EQ(id3, 1);
 }
 
-TEST("mission: C1M2 Skriptsequenzen liegen in der Installation") {
+TEST("mission: C1M2 Pfade der SequenceStart und Notizen der RetrievalZone eines ganzen Ablaufs gibt es") {
+    // Der ganze Weg bis zum Sieg ohne Daten; die Pfade und Notizen, die das Skript dabei schickt, prüft der Datenteil.
+    Run r;
+    r.play_to_win();
+    REQUIRE(r.host.outcome == MissionOutcome::Won);
+    CHECK_EQ(r.started(kC1m2SequenceDropship), 1);
+    CHECK_EQ(r.started(kC1m2SequenceRetIn), 1);
+    CHECK_EQ(r.zone_actions(RetrievalAction::Create), 1);
+    CHECK_EQ(r.zone_actions(RetrievalAction::Activate), 1);
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    // Alle drei liegen vor (Dateinamen klein, die Dateischicht sucht ohne Groß-/Kleinschreibung).
-    for (const C1m2Sequence& q : c1m2_sequences()) CHECK(fs.read_all(q.path).has_value());
+    for (const GameEvent& e : r.starts) {
+        CHECK(files::iequals(std::string_view(e.text).substr(0, 11), "Export/SSE/"));
+        if (!fs.read_all(e.text).has_value()) test::fail(__FILE__, __LINE__, "Sequenz fehlt: " + e.text);
+    }
+    auto file = nav::load_nav_file(fs, "c1m2");
+    REQUIRE(file.ok());
+    auto built = nav::NavMesh::build(*file);
+    REQUIRE(built.ok());
+    const nav::NavMesh mesh = built.take();
+    for (const GameEvent& e : r.zones)
+        if (mesh.find_by_note(e.text) == nav::kNoIndex) test::fail(__FILE__, __LINE__, "Knoten fehlt: " + e.text);
+}
+
+TEST("mission: C1M2 Skriptsequenzen liegen in der Installation, Kamera nach der Datei") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    // Alle drei liegen vor (Dateinamen klein, die Dateischicht sucht ohne Groß-/Kleinschreibung). kSequenceCamera
+    // genau dann, wenn eine Komponente den Befehl 1 hat (Zeile "N<k>C<j>=1 ...", Kamera der Sequenz).
+    for (const C1m2Sequence& q : c1m2_sequences()) {
+        const auto bytes = fs.read_all(q.path);
+        REQUIRE(bytes.has_value());
+        const std::string text(bytes->begin(), bytes->end());
+        bool camera = false;
+        size_t pos = 0;
+        while (pos < text.size()) {
+            size_t nl = text.find('\n', pos);
+            if (nl == std::string::npos) nl = text.size();
+            const std::string line = text.substr(pos, nl - pos);
+            pos = nl + 1;
+            const size_t eq = line.find('=');
+            if (line.size() < 4 || line[0] != 'N' || eq == std::string::npos) continue;
+            const std::string key = line.substr(0, eq);  // "N<k>C<j>"
+            const size_t c = key.find('C');
+            if (c == std::string::npos || c < 2 || key[1] < '0' || key[1] > '9') continue;
+            if (line.compare(eq + 1, 2, "1 ") == 0) camera = true;
+        }
+        CHECK_EQ(camera, (q.flags & game::kSequenceCamera) != 0);
+    }
+    // ret-in ist die abgeschossene Rückholung: Boot explodiert, keine Tür (Kopf von c1m2.h).
+    const auto ret = fs.read_all(c1m2_sequences()[kC1m2SequenceRetIn].path);
+    REQUIRE(ret.has_value());
+    const std::string text(ret->begin(), ret->end());
+    CHECK(text.find("\"SSRetrievalBoatExplode\"") != std::string::npos);
+    CHECK(text.find("\"RetrievalBoatDie\"") != std::string::npos);
+    CHECK(text.find("DoorOpen") == std::string::npos);
+    // ss2B legt das Objekt SSC1M2SS2 an, das 0x93a schickt (ShipExplode).
+    const auto ss2b = fs.read_all(c1m2_sequences()[kC1m2SequenceSs2b].path);
+    REQUIRE(ss2b.has_value());
+    CHECK(std::string(ss2b->begin(), ss2b->end()).find("\"SSC1M2SS2\"") != std::string::npos);
 }
 
 TEST("mission: C1M2 Kartenobjekte in der Karte von c1m2, Create verbirgt sie") {
@@ -623,15 +862,22 @@ TEST("mission: C1M2 Kartenobjekte in der Karte von c1m2, Create verbirgt sie") {
     for (const uint32_t i : asthetic)
         if (w.instance_flags(i) & world::kInstanceHidden) CHECK_EQ(map.instances[i].name, std::string("c1m2"));
     CHECK_EQ(hidden_d, 1);
-    // Ende von ret-in zeigt c1m2DamRet2 wieder.
+    // 0x93a aus ss2B zeigt "Strange Asthetic Th" wieder, das Ende von ret-in c1m2DamRet2.
+    GameEvent m;
+    m.kind = EventKind::SequenceMessage;
+    m.a = kC1m2MessageShowAsthetic;
+    host.events_.push(m);
     GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = std::string(kSignalSequenceEnd);
+    e.kind = EventKind::SequenceEnded;
     e.a = kC1m2SequenceRetIn;
+    e.text = std::string(c1m2_sequences()[kC1m2SequenceRetIn].path);
     host.events_.push(e);
     host.events_.begin_tick(1);
     s.tick(host, kTick);
+    hidden_a = 0;
     hidden_d = 0;
+    for (const uint32_t i : asthetic) hidden_a += (w.instance_flags(i) & world::kInstanceHidden) ? 1 : 0;
     for (const uint32_t i : damret) hidden_d += (w.instance_flags(i) & world::kInstanceHidden) ? 1 : 0;
+    CHECK_EQ(hidden_a, 0);
     CHECK_EQ(hidden_d, 0);
 }

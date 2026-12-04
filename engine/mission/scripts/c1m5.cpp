@@ -1,29 +1,34 @@
-// Missionsskript C1M5 (Paket w7-skripte-c1m4). Ablauf, Zielkette und Belege im Kopf von c1m5.h.
+// Missionsskript C1M5 (Paket w7-skripte-c1m4, umgestellt in w8-c1m4). Ablauf, Zielkette und Belege im Kopf von c1m5.h.
 //
-// Abbildung der Nachrichten des Originals (fn_4b6d20) auf die Engine:
+// Abbildung der Nachrichten des Originals (fn_4b6d20) auf die Engine (Entscheidung 13.27):
 //   1 Create, 2 Destroy, 8 je Bild -> create(), destroy(), tick() (erst Ereignisse, dann on_frame())
 //   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>" (MissionController), pos = Lage des Knotens
-//   0x915 Landungsschiff gelandet -> ScriptSignal kSignalC1m5DropshipLanded (Musik, +0x10 = 1)
-//   0x916 Landungsschiff fertig   -> ScriptSignal kSignalC1m5DropshipComplete (Logzeile)
+//   0x915 Landungsschiff gelandet -> DropshipLanded (Musik, +0x10 = 1, +0x04 = 0); nur die erste Landung zählt (13.27 c;
+//                                    eine zweite setzte Ablauf und Zeit zurück, ein Zählen der Schiffe ist nicht belegt)
+//   0x916 Landungsschiff fertig   -> DropshipDone (Logzeile)
 //   0x91a Terraner tot            -> UnitKilled einer Einheit der Partei Human
 //   0x91c Bug tot (a5 = Typ)      -> UnitKilled einer anderen Einheit, Typ in GameEvent::a
-//   0x91f Bug gefangen (a5 = Typ) -> ScriptSignal kSignalC1m5Captured (Fanggerät, Klasse 0xba, 0x50de30)
-//   0x928 Rückholung gerufen      -> ScriptSignal kSignalC1m5CallRetrieval
-//   0x93a, 0x93b                  -> ScriptSignal kSignalC1m5SseCmd (Befehle der Sequenzen ss2 und ss4)
-//   0xc13 Sequenz zu Ende         -> ScriptSignal kSignalC1m5SseEnd
-// Ohne Gegenstück und darum nicht nachgebildet: 0x92c (Objekt der Klasse 0xf4 an der Landungsschiff-Instanz, Wirkung
-// offen), 0x935 (Ziel 6 und Rückholzone aktiv; kein Absender gefunden), 0x936 (schickt das Skript sich selbst bei SS1 und
-// 0x91f, ohne Fall im Handler), 0x939 (MISSCONT nach dem Tod des Leutnants, state2_clear_flags_4b8200; in der Engine
-// endet der Einsatz mit dem Tod des Leutnants), Fall 8 von +0x10 (Nachricht 2 an sich selbst; setzt niemand).
-// Rückholzonen RDoor und CDoor wie in C1M4 (Spiegelung im Skript, Zähler je Tick, Marke kSignalC1m5Zone).
+//   0x91f Bug abgeholt (a5 = Typ) -> CaptureCollected (Fanggerät, Klasse 0xba, entry_ba_message_50de30); Fall 0 der
+//                                    Bytetabelle 0x4b7da0 (Index Nachricht - 0x91f). 0x91d (BugCaptured) hat keinen Fall.
+//   0x928 Rückholung gerufen      -> RetrievalCalled (Fall 1 der Bytetabelle)
+//   0x93a, 0x93b                  -> SequenceMessage (Befehle der Sequenzen ss2 und ss4)
+//   0xc13 Sequenz zu Ende         -> SequenceEnded mit a = C1m5Sequence
+// Ohne Gegenstück und darum nicht nachgebildet: 0x92c (Fall 2: Objekt der Klasse 0xf4 an der Landungsschiff-Instanz
+// +0x44, Wirkung offen), 0x935 (Fall 3: Ziel 6 und Zone RDoor aktiv; kein Absender gefunden), 0x936 (schickt das Skript
+// sich selbst bei SS1 und 0x91f, ohne Fall im Handler), 0x939 (MISSCONT nach dem Tod des Leutnants,
+// state2_clear_flags_4b8200; in der Engine endet der Einsatz mit dem Tod des Leutnants), Fall 8 von +0x10 (Nachricht 2
+// an sich selbst; setzt niemand). 0x917 (Rückholboot gelandet) hat keinen Fall: die Zone öffnet am Ende von Ret-in.
+// Rückholzonen RDoor und CDoor wie in C1M4: RetrievalZone an mission::Retrieval (Name = Notiz der Tür, Lage = Knoten
+// RZone daneben), den Zähler der Zone CDoor (table_value_not_positive_4f2cc0) zählt das Skript je Tick selbst.
 #include "mission/scripts/c1m5.h"
 
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/scripts/scripts.h"
+#include "mission/sequence_player.h"
 #include "nav/nav_mesh.h"
 
-#include <cstdarg>
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
@@ -81,6 +86,15 @@ std::string dialogue_name(int number) {
     return buf;
 }
 
+// Befehl aus SequenceMessage: Nummer des Originals, sonst (a = 0) der Befehl der .sse.
+int sequence_message(const GameEvent& e) {
+    if (e.a == kC1m5MsgEngineerTalk || e.a == kC1m5MsgCivsShipLand) return e.a;
+    if (e.a != 0) return 0;
+    if (files::iequals(e.text, kC1m5CmdEngineerTalk)) return kC1m5MsgEngineerTalk;
+    if (files::iequals(e.text, kC1m5CmdCivsShipLand)) return kC1m5MsgCivsShipLand;
+    return 0;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Lebenslauf
@@ -120,11 +134,9 @@ void C1m5Script::create(ScriptHost& host) {
             if (z.node != nav::kNoIndex) z.pos = mesh->node(z.node).pos;
         }
     }
-    zones_[0].flags = 0x1;   // table_add_entry_4f2a80(Zone, 1, 0)
-    zones_[1].flags = 0x80;  // table_add_entry_4f2a80(Zone, 0, 0), table_set_flag80_4f33e0
-    for (int z = 0; z < 2; ++z)
-        signal(host, kSignalC1m5Zone, static_cast<int32_t>(C1m5ZoneAction::Add), z, 0.0f, kNoUnit,
-               zones_[static_cast<size_t>(z)].pos);
+    zones_[0].flags = kC1m5ZoneRetrieval;  // table_add_entry_4f2a80(Zone, 1, 0)
+    zones_[1].flags = kC1m5ZoneFlag80;     // table_add_entry_4f2a80(Zone, 0, 0), table_set_flag80_4f33e0
+    for (int z = 0; z < 2; ++z) zone_action(host, z, RetrievalAction::Create);
     flag_fc_ = 0;
     ss4_reached_ = 0;
     show_objective(host, 0);  // locale_get_string(0x2a7)
@@ -157,30 +169,38 @@ void C1m5Script::on_event(ScriptHost& host, const GameEvent& e) {
     const C1m5Values& v = c1m5_values();
     switch (e.kind) {
         case EventKind::ScriptSignal:
-            if (e.text.size() > kSignalNodePrefix.size() && starts_with(e.text, kSignalNodePrefix)) {
+            if (e.text.size() > kSignalNodePrefix.size() && starts_with(e.text, kSignalNodePrefix))
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()), e.pos);
-            } else if (e.text == kSignalC1m5SseEnd) {
-                on_sequence_end(host, static_cast<C1m5Sequence>(e.a));
-            } else if (e.text == kSignalC1m5SseCmd) {
-                on_sequence_command(host, e.a);
-            } else if (e.text == kSignalC1m5DropshipLanded) {
-                host.play_music(v.battle_music);  // 0x915: sound_stream_close_then_play_field_74_4f2330
-                state_ = 1;
-                time_ = 0.0f;
-            } else if (e.text == kSignalC1m5DropshipComplete) {
-                host.log("Dropship complete!");  // 0x56dd54 (0x916)
-            } else if (e.text == kSignalC1m5CallRetrieval) {
-                // 0x928 ohne Prüfung des Ziels (die Freigabe des Knopfs liegt bei HUD und MISSCONT, vermutet).
-                host.log("C1M5: called for retrieval boat");  // 0x56ee78
-                busy_ = true;
-                objective_ = 7;
-                start_sequence(host, C1m5Sequence::RetIn);  // +0x58
-                retrieval_called_ = true;
-                state_ = 10;
-            } else if (e.text == kSignalC1m5Captured) {
-                // 0x91f mit a5 == 0x13 (Hopper): 0x936 an sich selbst (ohne Fall), Bit 1.
-                if (e.a == v.hopper_type) bits_ |= kC1m5BitHopperCaptured;
-            }
+            break;
+        case EventKind::SequenceEnded:
+            if (e.a >= 0 && e.a < kC1m5SequenceCount) on_sequence_end(host, static_cast<C1m5Sequence>(e.a));
+            break;
+        case EventKind::SequenceMessage:
+            if (const int m = sequence_message(e)) on_sequence_command(host, m);
+            break;
+        case EventKind::DropshipLanded:
+            if (landed_) break;
+            landed_ = true;
+            host.play_music(v.battle_music);  // 0x915: sound_stream_close_then_play_field_74_4f2330
+            state_ = 1;
+            time_ = 0.0f;
+            break;
+        case EventKind::DropshipDone:
+            host.log("Dropship complete!");  // 0x56dd54 (0x916)
+            break;
+        case EventKind::RetrievalCalled:
+            on_retrieval_called(host);
+            break;
+        case EventKind::RetrievalState:
+            if (e.a >= 0 && e.a < static_cast<int32_t>(zones_.size())) zones_[static_cast<size_t>(e.a)].state = e.b;
+            break;
+        case EventKind::UnitRetrieved:
+            if (e.unit != kNoUnit && std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end())
+                retrieved_.push_back(e.unit);
+            break;
+        case EventKind::CaptureCollected:
+            // 0x91f mit a5 == 0x13 (Hopper): 0x936 an sich selbst (ohne Fall), Bit 1.
+            if (e.a == v.hopper_type) bits_ |= kC1m5BitHopperCaptured;
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
@@ -279,20 +299,40 @@ void C1m5Script::on_terran_killed(ScriptHost& host, UnitId unit) {
     if (capture) return;
     bits_ |= kC1m5BitNoCapture;
     failure_line_ = v.failure_line;  // set_string_copy_4f25b0(locale_get_string(0x2b0))
+    host.set_result_text(v.failure_line);
     time_ = v.fail_start;            // +0x04 = 10: Fall 11 endet im selben Bild
     state_ = 11;
+}
+
+// 0x928 (Sonderbefehl "call retrieval" des Leutnants), ohne Prüfung des Ziels (die Freigabe des Knopfs liegt bei HUD und
+// MISSCONT). ABWEICHUNG: nur einmal (+0x78 gesetzt). Das Original startet bei jedem 0x928 eine neue Instanz von Ret-in
+// und überschreibt +0x58; in der Engine ist die Kennung einer Sequenz je Einsatz eindeutig (13.27 b).
+void C1m5Script::on_retrieval_called(ScriptHost& host) {
+    if (retrieval_called_) return;
+    host.log("C1M5: called for retrieval boat");  // 0x56ee78
+    busy_ = true;
+    objective_ = 7;
+    start_sequence(host, C1m5Sequence::RetIn);  // +0x58
+    retrieval_called_ = true;
+    state_ = 10;
+}
+
+// Mitglied des Strike-Teams, das lebt und nicht an Bord ist (UnitRetrieved gemeldet oder von der Rückholung verborgen).
+bool C1m5Script::outside(const Unit& u) const {
+    if (!zone_member(u) || u.has(game::units::UnitHidden)) return false;
+    return std::find(retrieved_.begin(), retrieved_.end(), u.id) == retrieved_.end();
 }
 
 // 0xc13: +0x88 = 0, dann nach der Instanz.
 void C1m5Script::on_sequence_end(ScriptHost& host, C1m5Sequence s) {
     busy_ = false;
+    running_[static_cast<size_t>(s)] = false;  // Engine: Sequenz läuft nicht mehr (Debug)
     switch (s) {
         case C1m5Sequence::DropShip:
-            show_objective(host, objective_);
-            running_[static_cast<size_t>(s)] = false;  // +0x44 = 0
+            show_objective(host, objective_);  // +0x44 = 0
             break;
         case C1m5Sequence::RetIn:
-            zone_action(host, 0, C1m5ZoneAction::Unlock);  // missioncont_unlock_rzone_4f3180(+0x120)
+            zone_action(host, 0, RetrievalAction::Unlock);  // missioncont_unlock_rzone_4f3180(+0x120)
             objective_ = 7;
             break;
         case C1m5Sequence::Ss2:
@@ -301,7 +341,7 @@ void C1m5Script::on_sequence_end(ScriptHost& host, C1m5Sequence s) {
             seq_active_ = false;
             break;
         case C1m5Sequence::Ss4:
-            zone_action(host, 1, C1m5ZoneAction::Deactivate);  // table_entry_deactivate_4f2da0(+0x124)
+            zone_action(host, 1, RetrievalAction::Deactivate);  // table_entry_deactivate_4f2da0(+0x124)
             zone_link_class(host, 1, 1);
             break;
         default: seq_active_ = false; break;  // Initialise, ss3, Ret-out: +0x80 = 0
@@ -309,10 +349,10 @@ void C1m5Script::on_sequence_end(ScriptHost& host, C1m5Sequence s) {
 }
 
 void C1m5Script::on_sequence_command(ScriptHost& host, int message) {
-    if (message == 0x93a) {
+    if (message == kC1m5MsgEngineerTalk) {
         play(host, 1);  // EngineerTalk: 0x56ee08
-    } else if (message == 0x93b) {
-        zone_action(host, 1, C1m5ZoneAction::Unlock);  // CivsShipLand
+    } else if (message == kC1m5MsgCivsShipLand) {
+        zone_action(host, 1, RetrievalAction::Unlock);  // CivsShipLand
         zone_link_class(host, 1, 5);
     }
 }
@@ -353,15 +393,16 @@ void C1m5Script::on_frame(ScriptHost& host, double seconds) {
             play(host, 3);  // 0x56ee48
             objective_ = 6;
             show_objective(host, objective_);
-            zone_action(host, 0, C1m5ZoneAction::Activate);  // table_entry_flag4_set_4f2d00(+0x120)
+            zone_action(host, 0, RetrievalAction::Activate);  // table_entry_flag4_set_4f2d00(+0x120)
             break;
         case 7: {
+            // missioncont_count_unit_4f3470 bzw. unit_count_flag_filter_497ba0: niemand mehr draußen.
             if (retout_ || busy_) break;
-            int outside = 0;
+            int out = 0;
             host.units().for_each([&](const Unit& u) {
-                if (zone_member(u) && !u.has(game::units::UnitHidden)) ++outside;
+                if (outside(u)) ++out;
             });
-            if (outside > 0) break;
+            if (out > 0) break;
             host.log("Unit entering R-Zone: Ret boat out!");  // 0x56ef20
             busy_ = true;
             start_sequence(host, C1m5Sequence::RetOut);  // +0x5c
@@ -383,7 +424,7 @@ void C1m5Script::on_frame(ScriptHost& host, double seconds) {
             if (time_ <= v.civil_ship_seconds) break;
             if (!(bits_ & kC1m5BitCDoorActive)) {
                 bits_ |= kC1m5BitCDoorActive;
-                zone_action(host, 1, C1m5ZoneAction::Activate);
+                zone_action(host, 1, RetrievalAction::Activate);
             }
             if (zones_[1].count > 0) break;  // table_value_not_positive_4f2cc0(+0x124)
             set_rate(host, C1m5Sequence::Ss4, v.civil_ship_rate);
@@ -472,28 +513,40 @@ bool C1m5Script::bugs_near(ScriptHost& host, vec3 p, float radius) const {
     return near;
 }
 
+// table_instance_new_1f_51ba50(Sequenz, b, c): b und c sind die Darsteller (unit, other); Kamera nach der Datei (13.28).
 void C1m5Script::start_sequence(ScriptHost& host, C1m5Sequence s, UnitId unit, UnitId other) {
+    const C1m5SequenceFile& f = c1m5_sequences()[static_cast<size_t>(s)];
     running_[static_cast<size_t>(s)] = true;
-    signal(host, kSignalC1m5SseStart, static_cast<int32_t>(s), 0, 0.0f, unit, {}, other);
+    (void)mission::start_sequence(host.events(), static_cast<int32_t>(s), f.path, f.camera ? game::kSequenceCamera : 0,
+                                  unit, other);
 }
 
+// field30_exchangef_51cbf0: Wiedergaberate; die Engine meldet nur Änderungen.
 void C1m5Script::set_rate(ScriptHost& host, C1m5Sequence s, float rate) {
     float& sent = sent_rate_[static_cast<size_t>(s)];
     if (sent == rate) return;
     sent = rate;
-    signal(host, kSignalC1m5SseRate, static_cast<int32_t>(s), 0, rate);
+    GameEvent e;
+    e.kind = EventKind::SequenceRate;
+    e.a = static_cast<int32_t>(s);
+    e.value = rate;
+    host.events().push(std::move(e));
 }
 
-void C1m5Script::zone_action(ScriptHost& host, int index, C1m5ZoneAction a) {
+// Tabelle 0x5b8620 von MISSCONT: Spiegelung der Flags und RetrievalZone an die Rückholung (Name = Notiz der Tür, Lage =
+// Knoten RZone, Schalter des Eintrags nur bei Create).
+void C1m5Script::zone_action(ScriptHost& host, int index, RetrievalAction a) {
     Zone& z = zones_[static_cast<size_t>(index)];
     switch (a) {
-        case C1m5ZoneAction::Activate: z.flags |= 0x4; break;
-        case C1m5ZoneAction::Deactivate: z.flags &= ~0x4u; break;
-        case C1m5ZoneAction::Lock: z.flags |= 0x10; break;
-        case C1m5ZoneAction::Unlock: z.flags |= 0x20; break;
-        case C1m5ZoneAction::Add: break;
+        case RetrievalAction::Activate: z.flags |= 0x4; break;
+        case RetrievalAction::Deactivate: z.flags &= ~0x4u; break;
+        case RetrievalAction::Lock: z.flags |= 0x10; break;
+        case RetrievalAction::Unlock: z.flags |= 0x20; break;
+        case RetrievalAction::Create: break;
+        default: break;
     }
-    signal(host, kSignalC1m5Zone, static_cast<int32_t>(a), index, 0.0f, kNoUnit, z.pos);
+    (void)mission::retrieval_zone(host.events(), a, z.door, z.pos,
+                                  a == RetrievalAction::Create ? static_cast<int32_t>(z.flags) : 0);
 }
 
 void C1m5Script::zone_link_class(ScriptHost& host, int index, int cost_class) {
@@ -546,16 +599,21 @@ void C1m5Script::signal(ScriptHost& host, std::string_view text, int32_t a, int3
 }
 
 std::string C1m5Script::debug_state() const {
-    char buf[640];
+    char buf[896];
     std::snprintf(buf, sizeof buf,
                   "c1m5_ablauf: %d\nc1m5_bits: 0x%02x\nc1m5_zeit: %.2f\nc1m5_belegt: %d\nc1m5_sequenz_aktiv: %d\n"
-                  "c1m5_knoten: ss1 %d ss2 %d ss3 %d ss4 %d\nc1m5_familie: %d\nc1m5_rückholung: %d ret_out %d\n"
+                  "c1m5_knoten: ss1 %d ss2 %d ss3 %d ss4 %d\nc1m5_familie: %d\nc1m5_landung: %d\n"
+                  "c1m5_rückholung: %d ret_out %d an_bord %d\n"
                   "c1m5_pioniere: %u %u %u\nc1m5_familie_einheiten: %u %u\nc1m5_kapsel: %u\nc1m5_töne: %d\n"
-                  "c1m5_grund: %d\nc1m5_zonen: rdoor 0x%02x/%d cdoor 0x%02x/%d",
+                  "c1m5_grund: %d\nc1m5_zonen: rdoor 0x%02x/%d/%d cdoor 0x%02x/%d/%d\n"
+                  "c1m5_sequenzen: init %d dropship %d ss2 %d ss3 %d ss4 %d retin %d retout %d",
                   state_, bits_, static_cast<double>(time_), busy_ ? 1 : 0, seq_active_ ? 1 : 0, ss1_ ? 1 : 0,
-                  ss2_ ? 1 : 0, ss3_ ? 1 : 0, ss4_reached_, family_ ? 1 : 0, retrieval_called_ ? 1 : 0,
-                  retout_ ? 1 : 0, engineers_[0], engineers_[1], engineers_[2], civilian_, child_, capsule_,
-                  sounds_started_, failure_line_, zones_[0].flags, zones_[0].count, zones_[1].flags, zones_[1].count);
+                  ss2_ ? 1 : 0, ss3_ ? 1 : 0, ss4_reached_, family_ ? 1 : 0, landed_ ? 1 : 0, retrieval_called_ ? 1 : 0,
+                  retout_ ? 1 : 0, static_cast<int>(retrieved_.size()), engineers_[0], engineers_[1], engineers_[2],
+                  civilian_, child_, capsule_, sounds_started_, failure_line_, zones_[0].flags, zones_[0].count,
+                  zones_[0].state, zones_[1].flags, zones_[1].count, zones_[1].state, running_[0] ? 1 : 0,
+                  running_[1] ? 1 : 0, running_[2] ? 1 : 0, running_[3] ? 1 : 0, running_[4] ? 1 : 0,
+                  running_[5] ? 1 : 0, running_[6] ? 1 : 0);
     return buf;
 }
 

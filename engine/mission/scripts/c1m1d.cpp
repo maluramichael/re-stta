@@ -1,4 +1,5 @@
-// Missionsskript C1M1D (Paket w7-skripte-training). Ablauf, Belege und Zielkette im Kopf von c1m1d.h.
+// Missionsskript C1M1D (Paket w7-skripte-training, umgestellt in w8-training). Ablauf, Belege und Zielkette im Kopf
+// von c1m1d.h.
 //
 // Logzeilen wörtlich wie das Original (bt_log ohne Zeilenumbruch).
 // ABWEICHUNG: Die Logzeilen "C1M1D: End dialog C1M1D_Dialogue_SSn (...)" für SS2 bis SS17 (0x57c554 bis 0x57c148)
@@ -115,10 +116,24 @@ void C1m1dScript::tick(ScriptHost& host, double seconds) {
 
 void C1m1dScript::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
+        case EventKind::HudState:
+            // +0x3060 des HUD (form_n bzw. "Group %d stored"); siehe Kopf von c1m1d.h zur Erwartung an das HUD.
+            hud_bits_ |= static_cast<uint32_t>(e.a);
+            break;
+        case EventKind::DropshipLanded:
+            // 0x915: nur die Logzeile; das Skript zählt keine Schiffe, darum nur die erste Landung (13.27 c).
+            if (!landed_) {
+                landed_ = true;
+                host.log("C1M1D: Dropship landed");  // 0x57c6c0
+            }
+            break;
+        case EventKind::SequenceEnded:
+            // 0xc13: nur die Logzeile. ABWEICHUNG: Kennung und 0 statt der Zeiger auf Task und Daten der Sequenz.
+            log_line(host, "C1M1D: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
+                     0u);  // 0x57c604
+            break;
         case EventKind::ScriptSignal:
-            if (e.text == kSignalC1m1dHud) {
-                hud_bits_ |= static_cast<uint32_t>(e.a);
-            } else if (e.text == kSignalCamera) {
+            if (e.text == kSignalCamera) {
                 log_line(host, "C1M1D: Camera Control End (%d)", 0);  // 0x57c664 (Feld +0x68 der Kamera, vermutet 0)
             } else if (e.text == kSignalC1m1dMessage && e.a == 0x939) {
                 host.log("C1M1D: Resurrect.");  // 0x57c684
@@ -583,9 +598,10 @@ std::string C1m1dScript::debug_state() const {
     char buf[512];
     std::snprintf(buf, sizeof buf,
                   "c1m1d_zustand: %d\nc1m1d_bits: 0x%08x\nc1m1d_hud_bits: 0x%x\nc1m1d_zeit: %.2f\n"
-                  "c1m1d_dialogzeit: %.2f\nc1m1d_fehlversuche: %d\nc1m1d_reid: %u\nc1m1d_sonderfiguren: %u %u %u",
+                  "c1m1d_dialogzeit: %.2f\nc1m1d_fehlversuche: %d\nc1m1d_reid: %u\nc1m1d_sonderfiguren: %u %u %u\n"
+                  "c1m1d_gelandet: %s",
                   state_, bits_, hud_bits_, static_cast<double>(timer_), static_cast<double>(dialog_timer_),
-                  fail_count_, reid_, specials_[0], specials_[1], specials_[2]);
+                  fail_count_, reid_, specials_[0], specials_[1], specials_[2], landed_ ? "ja" : "nein");
     return buf;
 }
 

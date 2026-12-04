@@ -4,8 +4,8 @@
 // geprüft (Code neu übersetzt, Adressen verschieden; Werte vermutet gleich).
 //
 // Keine zusammenhängende Tabelle: Die Werte stehen als Direktoperanden der Aufrufe von attack_check_flags_42d650 in den
-// Nachrichtenfunktionen der Waffenklassen bzw. als float/double in .rdata. Je Klasse ein Eintrag (4 Einträge), je
-// Einzelwert eine Zeile in kConstants (13 Einträge). Gelesen aus den Disassemblies (Ghidra-Projekt nvidia, read-only):
+// Nachrichtenfunktionen der Waffenklassen bzw. als float/double in .rdata. Je Klasse ein Eintrag (6 Einträge), je
+// Einzelwert eine Zeile in kConstants (26 Einträge). Gelesen aus den Disassemblies (Ghidra-Projekt nvidia, read-only):
 //
 //   Klasse 0x9c (Leichtgewehr, Typen 167/168), Rückruf 0x462c80, Nachricht 0x23b:
 //     attack_check_flags_42d650(Abstand, Richtung, Waffe, ..., Zeit seit Schuss +0x08, Waffe +0x90 (SPD),
@@ -21,17 +21,26 @@
 //   Klasse 0xa6 (Bug-Klauen, Typen 144 bis 148), Rückruf 0x45b800: Nachricht 0x23f prüft Reichweite
 //     (SIZE der Klaue +0xa4 + RANGE der Klaue +0x88 + SIZE des Ziels +0xa4) und Kegel gegen den double 0x55c690
 //     (0.98481, FCOMP bei 0x45b9b1; nicht bei Rhino 0x16 und Ziel 0x41); 0x23b ruft fn_4a5280 ohne weitere Prüfung.
+//   Seit Welle 8 (w8-waffen):
+//   Klasse 0xd8 (Fanggewehr, Typen 186/187 ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0/1), Rückruf 0x46b9d0, Nachricht 0x23b:
+//     wie 0x9b, aber Mindestabstand 0x40400000 = 3 (push bei 0x46bcef), Kegelbit nicht verworfen (jedes Ergebnis
+//     ungleich 0 kehrt zurück), feste Treffsicherheit 100 (push bei 0x46bcea, Kegel push bei 0x46bcf4); legt das erste
+//     Kind der Munition (Typ 11 -> 89 ST_UNIT_TYPE_PROJECTILE_CAPTURE_0) an und schickt ihm 0x23b mit Ziel und Träger.
+//   Klasse 0xac (Plasma-Bug-Waffe, Typ 153), Rückruf 0x45c490: kein Fall für 0x23b (geht an den Grundhandler
+//     0x538140), also kein Schaden und kein attack_check_flags_42d650; 0x23c (aus 0x21b des Bugs, Animationsereignis 4
+//     auf der Spur "attack", entry_98_message_448e60) legt Typ 0x4c an der Stelle "w" mit deren Richtung an.
 //
 // Felder ohne Eintrag in einer Klasse (Melee: kein Mindestabstand) sind 0.
 #include "game/weapon_table.h"
 
 #include <array>
+#include <initializer_list>
 
 namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 4> kClasses = {{
+constexpr std::array<WeaponClassEntry, 6> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9b, 0x4601e0, FireKind::Launcher, CooldownRule::InverseSpd, 10.0f, 0x4604f2, kAimConeCos, 0x4604f7, false, true,
      100.0f, 0x4604ed},
@@ -40,6 +49,12 @@ constexpr std::array<WeaponClassEntry, 4> kClasses = {{
     {0xa0, 0x468f70, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x4693a5, kAimConeCos, 0x4693aa, false, false,
      -1.0f, 0},
     {0xa6, 0x45b800, FireKind::Melee, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
+    // ABWEICHUNG (Plasma): Takt wie die Klaue (eine Kugel je Sekunde); im Original je Angriffsanimation (Ereignis 4 bei
+    // Schlüssel 181 der Spur "attack", 0x448e60), deren Länge nicht gelesen ist. Kein Kegel, kein Wurf. Mindestabstand
+    // nicht aus der Waffe, sondern aus der Bug-Klasse (0x448e60 Nachricht 0x31c, 0x55c3ec = 10).
+    {0xac, 0x45c490, FireKind::Plasma, CooldownRule::None, kPlasmaMinRange, 0x55c3ec, -2.0f, 0, false, true, -1.0f, 0},
+    {0xd8, 0x46b9d0, FireKind::Capture, CooldownRule::InverseSpd, 3.0f, 0x46bcf0, kAimConeCos, 0x46bcf5, false, false,
+     100.0f, 0x46bceb},
 }};
 
 // ABWEICHUNG: Die übrigen Waffenklassen (Kettenkanone, Raketen, Flammenwerfer, Bug-Spucke ...) sind nicht gelesen.
@@ -48,7 +63,7 @@ constexpr WeaponClassEntry kFallbackClass = {-1,           0,           FireKind
                                              0.0f,         0,           kAimConeCos,      0,
                                              false,        false,       -1.0f,            0};
 
-constexpr std::array<WeaponConstant, 13> kConstants = {{
+constexpr std::array<WeaponConstant, 26> kConstants = {{
     {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},  // ADD EAX,0x28 bei 0x42d750
     {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},       // push 0x3f7c1c82
     {"kStealthEngageSq", 0x55c46c, ConstantKind::F32, kStealthEngageSq},
@@ -62,9 +77,52 @@ constexpr std::array<WeaponConstant, 13> kConstants = {{
     {"kPopTargetHoldSeconds", 0x55c3bc, ConstantKind::F32, kPopTargetHoldSeconds},
     {"interval_numerator", 0x55c30c, ConstantKind::F32, 1.0},  // g_volume_max: Zähler von 1 / SPD
     {"dead_threshold", 0x55c324, ConstantKind::F32, 0.0},      // g_volume_min: tot bei Gesundheit <= 0 (0x21c)
+    // Seit Welle 8 (w8-waffen):
+    {"kGrenadeHalfGravity", 0x55c5dc, ConstantKind::F32, kGrenadeHalfGravity},   // 0x453ec0 Nachricht 0x214
+    {"grenade_lift", 0x55c5f4, ConstantKind::F32, -kGrenadeHalfGravity},         // 0x453ec0 Nachricht 0x23b
+    {"kGrenadeDetonateSq", 0x55c3b0, ConstantKind::F32, kGrenadeDetonateSq},     // 0x453ec0 Nachricht 0x213
+    {"kBlastHeightOffset", 0x55c358, ConstantKind::F32, kBlastHeightOffset},     // 0x453ec0 Nachricht 0x213
+    {"kNetArriveSq", 0x55c404, ConstantKind::F32, kNetArriveSq},                 // FCOMP bei 0x452cca
+    {"kNetDecayFactor", 0x55c31c, ConstantKind::F32, kNetDecayFactor},           // FMUL bei 0x452814
+    {"kPlasmaMinRange", 0x55c3ec, ConstantKind::F32, kPlasmaMinRange},           // 0x448e60 Nachricht 0x31c
+    {"kPlasmaMaxRange", 0x55c4e4, ConstantKind::F32, kPlasmaMaxRange},           // 0x448e60 Nachricht 0x31c
+    {"kPlasmaCeiling", 0x55c484, ConstantKind::F32, kPlasmaCeiling},             // FCOMP bei 0x456999
+    {"plasma_lifetime_ms", 0x4567cf, ConstantKind::U32, kPlasmaLifetimeSeconds * 1000.0},  // push 0x186a0
+    {"kPlasmaProjectileType", 0x45c52e, ConstantKind::U32, kPlasmaProjectileType},  // MOV [ESP+0x14],0x4c
+    {"kPopTargetProjectileType", 0x4740a7, ConstantKind::U32, kPopTargetProjectileType},  // MOV EAX,0x53
+    {"kCapturePickupCommandIndex", 0x589de4, ConstantKind::U32, kCapturePickupCommandIndex},  // nach 0x589e54
 }};
 
+constexpr bool type_in(int32_t t, std::initializer_list<int32_t> set) {
+    for (int32_t x : set)
+        if (x == t) return true;
+    return false;
+}
+
 }  // namespace
+
+bool capturable_bug_type(int32_t t) {
+    // cmd_allowed_for_type_429d40, Fall 0xba/0xbb.
+    return type_in(t, {0xd, 0xf, 0x10, 0x11, 0x12, 0x13, 0x14, 0x17, 0x18, 0x1a, 0x1b, 0x1c});
+}
+
+bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_captured) {
+    // cmd_allowed_for_type_429d40: zuerst 0x24c an das Ziel (gefangen: nie).
+    if (target_captured) return false;
+    switch (weapon_type) {
+        case 0xba:
+        case 0xbb: return capturable_bug_type(target_type);
+        case 0xc8: {
+            // Kulisse (is_33_36_or_39_3b_4a5730) und die genannten Typen nicht.
+            const bool scenery = (target_type >= 0x33 && target_type <= 0x36) || (target_type >= 0x39 && target_type <= 0x3b);
+            if (scenery) return false;
+            return !type_in(target_type, {0x1e, 0x21, 0x22, 0x24, 0x2d, 0x2e, 0x3c, 0x41});
+        }
+        default:
+            if (target_type != 0x1e) return true;
+            return weapon_type == 0x9e || weapon_type == 0x9f;
+    }
+}
 
 std::span<const WeaponClassEntry> weapon_class_table() { return kClasses; }
 

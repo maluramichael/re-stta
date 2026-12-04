@@ -1,40 +1,47 @@
-// Missionsskript C1M4 (Paket w7-skripte-c1m4). Ablauf, Zielkette und Belege im Kopf von c1m4.h.
+// Missionsskript C1M4 (Paket w7-skripte-c1m4, umgestellt in w8-c1m4). Ablauf, Zielkette und Belege im Kopf von c1m4.h.
 //
-// Abbildung der Nachrichten des Originals (fn_4b5460) auf die Engine:
+// Abbildung der Nachrichten des Originals (fn_4b5460) auf die Engine (Entscheidung 13.27):
 //   1 Create                      -> create()
 //   2 Destroy                     -> destroy()
 //   8 je Bild                     -> tick(): erst alle neuen Ereignisse, dann on_frame()
 //   0x10 Zeichnen                 -> nicht nachgebildet (Billboards der Transporter, billboard_quad_draw_4b67e0, nur
 //                                    solange +0xe0 gesetzt ist; Debug "c1m4_billboards")
 //   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>" (MissionController, mission/script.h)
-//   0x915 Landungsschiff gelandet -> ScriptSignal kSignalC1m4DropshipLanded (Musik des Levels)
-//   0x916 Landungsschiff fertig   -> ScriptSignal kSignalC1m4DropshipComplete (nur Logzeile)
+//   0x915 Landungsschiff gelandet -> DropshipLanded (Musik des Levels); nur die erste Landung zählt (13.27 c: das
+//                                    Original wertet 0x915 hier nur für die Musik aus, ein Zählen der Schiffe ist
+//                                    nicht belegt; die Tabellenlandung und das Objekt SSDropShip melden beide)
+//   0x916 Landungsschiff fertig   -> DropshipDone (nur Logzeile)
 //   0x919 Leutnant tot            -> UnitKilled einer Einheit mit UnitLeader (MISSCONT schickt 0x919 einmal, wenn der
 //                                    Führer vom Typ 0x60, 0x61, 0x66, 0x67 nicht mehr lebt, fn_4edb00 L_4ef08a)
 //   0x91a Terraner tot (a4 = Kennung) -> UnitKilled einer Einheit der Partei Human oder eines Transporters
-//   0x928 Rückholung gerufen      -> ScriptSignal kSignalC1m4CallRetrieval
-//   0x92b Transporter fahren/halten -> HudCommand mit a = 12 (Knopf "move/stop the truck"); den Umschalter (Bit 0 von
-//                                    +0x3054 im HUD, 0x4ae500) hält das Skript selbst
-//   0x93a bis 0x93d               -> ScriptSignal kSignalC1m4SseCmd (Befehle der Sequenz Transports)
-//   0xc13 Sequenz zu Ende         -> ScriptSignal kSignalC1m4SseEnd
+//   0x928 Rückholung gerufen      -> RetrievalCalled
+//   0x92b Transporter fahren/halten -> SpecialCommand mit a = kC1m4SpecialTruck, b = neuer Stand des Umschalters
+//                                    (den hält das HUD, c1m4_toggle_truck_flag_4ae500)
+//   0x93a bis 0x93d               -> SequenceMessage (Befehle der Sequenz Transports, ssc1m4ss1_message_5013d0)
+//   0xc13 Sequenz zu Ende         -> SequenceEnded mit a = C1m4Sequence
 // Ohne Gegenstück und darum nicht nachgebildet: 0x92c (Objekt der Klasse 0xf4 an der Landungsschiff-Instanz,
 // event_cb_dl_dr_msg92c, Wirkung offen), 0x935 (Ziel 3 und Rückholzone aktiv; kein Absender gefunden), 0x936 (schickt
 // das Skript sich selbst bei 0x93a, ohne Fall im Handler), 0x939 (MISSCONT bei 0x1016 Zustand 5 nach dem Tod des
 // Leutnants, mission_transports_launch_4b6a60 legt die Transporter neu an; in der Engine endet der Einsatz mit dem Tod
-// des Leutnants, die Nachricht kommt nie).
+// des Leutnants, die Nachricht kommt nie). 0x917 (Rückholboot gelandet) wertet C1M4 nicht aus (kein Fall in fn_4b5460):
+// die Zone öffnet am Ende der Sequenz RetIN.
 //
 // Rückholzonen: Das Original führt sie in MISSCONT (Tabelle 0x5b8620, Zähler +0x08 über rzone_table_update_4f2b10 beim
-// Wechsel der Region einer Einheit mit Flag 0x10000). Die Engine hat diese Tabelle nicht; das Skript hält eine kleine
-// Spiegelung der drei Zonen (Flags wie das Original) und zählt den Zähler je Tick selbst aus der Region unter jeder
-// Einheit (gleiches Ergebnis wie das Mitzählen beim Wechsel). Was MISSCONT an den Zonen tut (Mauern RWall, Symbol,
-// Rückholen der Einheiten in einer offenen Zone), meldet die Marke kSignalC1m4Zone an die Integration.
+// Wechsel der Region einer Einheit mit Flag 0x10000). In der Engine führt sie mission::Retrieval; das Skript schickt
+// RetrievalZone (Name der Zone = Notiz der Tür, Lage = Knoten RZone daneben, wie die Tabelle des Originals den Knoten
+// aus node_find_rzone_4b8230 speichert). Den Zähler der Zonen T1DOOR/T2DOOR (table_value_not_positive_4f2cc0) liefert
+// die Rückholung nicht als Ereignis; das Skript zählt ihn je Tick selbst aus der Region unter jeder Einheit (gleiches
+// Ergebnis wie das Mitzählen beim Wechsel) und hält dafür eine kleine Spiegelung der drei Zonen mit den Flags des
+// Originals.
 #include "mission/scripts/c1m4.h"
 
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/scripts/scripts.h"
+#include "mission/sequence_player.h"
 #include "nav/nav_mesh.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -53,16 +60,6 @@ using game::units::UnitId;
 using game::units::UnitKind;
 
 constexpr float kPi = 3.14159265358979f;
-
-void log_line(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);
-void log_line(ScriptHost& host, const char* fmt, ...) {
-    char buf[256];
-    va_list ap;
-    va_start(ap, fmt);
-    std::vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
-    host.log(buf);
-}
 
 bool starts_with(std::string_view s, std::string_view p) { return s.size() >= p.size() && s.substr(0, p.size()) == p; }
 
@@ -106,6 +103,17 @@ std::string dialogue_name(int number) {
     return buf;
 }
 
+// Befehl der Sequenz Transports aus SequenceMessage: Nummer des Originals, sonst (a = 0) der Befehl der .sse.
+int transports_message(const GameEvent& e) {
+    if (e.a >= kC1m4MsgStopTrucks && e.a <= kC1m4MsgPickupTrucksGone) return e.a;
+    if (e.a != 0) return 0;
+    if (files::iequals(e.text, kC1m4CmdStopTrucks)) return kC1m4MsgStopTrucks;
+    if (files::iequals(e.text, kC1m4CmdCargoShipsLand)) return kC1m4MsgCargoShipsLand;
+    if (files::iequals(e.text, kC1m4CmdPickupTrucks)) return kC1m4MsgPickupTrucks;
+    if (files::iequals(e.text, kC1m4CmdPickupTrucksGone)) return kC1m4MsgPickupTrucksGone;
+    return 0;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Lebenslauf
@@ -130,7 +138,7 @@ void C1m4Script::create(ScriptHost& host) {
     start_sequence(host, C1m4Sequence::Init);  // +0x40
     // Transporter (dispatch_113_49ade0 mit Typ 0xc9, Spieler aus send_11b_49adc0): Lage und Drehung kommen im Original
     // aus den Einträgen MITransport12/13/15 der Sequenz c1m4_init.SSE (+0x44, Quaternion +0x50 dreht (0, -1, 0)).
-    // ABWEICHUNG: Die Engine liest keine Sequenzen; Lage hier vom Knoten truck1..3 (dessen Kanten Create sperrt, im
+    // ABWEICHUNG: Das Skript liest keine Sequenzen; Lage hier vom Knoten truck1..3 (dessen Kanten Create sperrt, im
     // Wegnetz von c1m4 rund 1 m bis 10 m neben dem Startpunkt der Sequenz, vermutet), Blick (0, -1, 0) ohne Drehung.
     for (size_t i = 0; i < trucks_.size(); ++i) {
         SpawnRequest req;
@@ -166,12 +174,9 @@ void C1m4Script::create(ScriptHost& host) {
         }
     }
     zones_[0].flags = kZoneRetrieval;  // table_add_entry_4f2a80(Zone, 1, 0)
-    signal(host, kSignalC1m4Zone, static_cast<int32_t>(C1m4ZoneAction::Add), 0, 0.0f, kNoUnit, zones_[0].pos);
-    for (const int z : {1, 2}) {
-        zones_[static_cast<size_t>(z)].flags = kZoneFlag80;  // table_add_entry_4f2a80(Zone, 0, 0), table_set_flag80
-        signal(host, kSignalC1m4Zone, static_cast<int32_t>(C1m4ZoneAction::Add), z, 0.0f, kNoUnit,
-               zones_[static_cast<size_t>(z)].pos);
-    }
+    zones_[1].flags = kZoneFlag80;     // table_add_entry_4f2a80(Zone, 0, 0), table_set_flag80_4f33e0
+    zones_[2].flags = kZoneFlag80;
+    for (int z = 0; z < 3; ++z) zone_action(host, z, RetrievalAction::Create);
     signal(host, kSignalC1m4Icon, 1, 0, 0.0f, kNoUnit, zones_[2].pos);  // Marke an T2DOOR, angelegt verborgen (+0xb0)
     show_objective(host, objective_);
     ramp_ = 4;
@@ -203,23 +208,37 @@ void C1m4Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::ScriptSignal:
             if (e.text.size() > kSignalNodePrefix.size() && starts_with(e.text, kSignalNodePrefix))
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
-            else if (e.text == kSignalC1m4SseEnd)
-                on_sequence_end(host, static_cast<C1m4Sequence>(e.a));
-            else if (e.text == kSignalC1m4SseCmd)
-                on_sequence_command(host, e.a);
-            else if (e.text == kSignalC1m4DropshipLanded)
-                host.play_music(c1m4_values().battle_music);  // 0x915: sound_stream_close_then_play_field_74_4f2330
-            else if (e.text == kSignalC1m4DropshipComplete)
-                host.log("Dropship complete!");  // 0x56dd54 (0x916)
-            else if (e.text == kSignalC1m4CallRetrieval)
-                start_sequence(host, C1m4Sequence::RetIn);  // 0x928: Instanz nach +0x48, ohne Prüfung des Ziels
             break;
-        case EventKind::HudCommand:
-            // c1m4_toggle_truck_flag_4ae500 bzw. command_buttons_update_4a98f0 L_4aa2dd: nur im Sondermodus 0x1000.
-            if (e.a != kC1m4TruckButton || e.b == 0 || !truck_mode_) break;
-            host.log("C1M4: move/stop the truck");  // 0x56ca30 (Logzeile des HUD)
-            truck_toggle_ = !truck_toggle_;
-            on_truck_button(host, truck_toggle_);
+        case EventKind::SequenceEnded:
+            // 0xc13 mit der Instanz (Vergleich mit den Zeigern +0x28 bis +0x38); Kennung = C1m4Sequence.
+            if (e.a >= 0 && e.a < kC1m4SequenceCount) on_sequence_end(host, static_cast<C1m4Sequence>(e.a));
+            break;
+        case EventKind::SequenceMessage:
+            if (const int m = transports_message(e)) on_sequence_command(host, m);
+            break;
+        case EventKind::DropshipLanded:
+            if (landed_) break;
+            landed_ = true;
+            host.play_music(c1m4_values().battle_music);  // 0x915: sound_stream_close_then_play_field_74_4f2330
+            break;
+        case EventKind::DropshipDone:
+            host.log("Dropship complete!");  // 0x56dd54 (0x916)
+            break;
+        case EventKind::RetrievalCalled:
+            on_retrieval_called(host);
+            break;
+        case EventKind::RetrievalState:
+            if (e.a >= 0 && e.a < static_cast<int32_t>(zones_.size())) zones_[static_cast<size_t>(e.a)].state = e.b;
+            break;
+        case EventKind::UnitRetrieved:
+            if (e.unit != kNoUnit && std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end())
+                retrieved_.push_back(e.unit);
+            break;
+        case EventKind::SpecialCommand:
+            // 0x92b vom Knopf "move/stop the truck" (c1m4_toggle_truck_flag_4ae500, im HUD nur im Sondermodus 0x1000).
+            if (e.a != kC1m4SpecialTruck) break;
+            truck_drive_ = e.b != 0;
+            on_truck_button(host, truck_drive_);
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
@@ -261,10 +280,12 @@ void C1m4Script::on_terran_killed(ScriptHost& host, UnitId unit) {
         return std::nullopt;
     };
     if (unit != kNoUnit && unit == trucks_[2]) {
-        // Roscoe (MITransport15, +0x7c): Ton 0x30e, vom Eintrag lösen, Grund der Niederlage Locale 0x2a5.
+        // Roscoe (MITransport15, +0x7c): Ton 0x30e, vom Eintrag lösen, Grund der Niederlage Locale 0x2a5
+        // (set_string_copy_4f25b0; in der Engine der Ergebnistext für die Nachbesprechung).
         host.play_effect(v.truck_lost_effect, at_unit(unit));
         detach_truck(host, 2);
         failure_line_ = v.failure_line;
+        host.set_result_text(v.failure_line);
         // ORIGINAL: +0x20 wird nur in Create genullt, der Weg in die Niederlage ist also nie gesperrt (Test).
         if (never_set_20_ == 0) {
             time_ = 0.0f;
@@ -300,48 +321,45 @@ void C1m4Script::on_truck_button(ScriptHost& host, bool drive) {
 
 // 0xc13 mit der Sequenz (Vergleich mit den Zeigern +0x28 bis +0x38).
 void C1m4Script::on_sequence_end(ScriptHost& host, C1m4Sequence s) {
+    running_[static_cast<size_t>(s)] = false;  // Engine: Sequenz läuft nicht mehr (Debug)
     switch (s) {
         case C1m4Sequence::DropShip:
             show_objective(host, objective_);
-            end_state_ = 0;
-            running_[static_cast<size_t>(s)] = false;  // +0x3c = 0
+            end_state_ = 0;  // +0x3c = 0
             break;
         case C1m4Sequence::RetIn:
-            zone_action(host, 0, C1m4ZoneAction::Unlock);  // missioncont_unlock_rzone_4f3180(+0xe8)
+            zone_action(host, 0, RetrievalAction::Unlock);  // missioncont_unlock_rzone_4f3180(+0xe8)
             objective_ = 4;
             break;
-        case C1m4Sequence::Transports: running_[static_cast<size_t>(s)] = false; break;  // +0x44 = 0
-        default: break;  // init und RetOUT ohne Wirkung
+        case C1m4Sequence::Transports: break;  // +0x44 = 0: der Truck-Knopf wirkt nicht mehr
+        default: break;                         // init und RetOUT ohne Wirkung
     }
 }
 
 // Befehle der Sequenz Transports (ssc1m4ss1_message_5013d0 0xc14: Befehl 2 bis 5 -> 0x93a bis 0x93d an 0x5b7ec8).
 void C1m4Script::on_sequence_command(ScriptHost& host, int message) {
     switch (message) {
-        case 0x93a:  // StopTrucks
+        case kC1m4MsgStopTrucks:
             draw_trucks_ = false;
             set_truck_mode(host, false);
             objective_ = 2;
             if (running_[static_cast<size_t>(C1m4Sequence::Transports)])
                 set_rate(host, C1m4Sequence::Transports, 0.0f);
             play(host, 3);  // 0x56ea30
-            zone_action(host, 1, C1m4ZoneAction::Activate);
-            zone_action(host, 2, C1m4ZoneAction::Activate);
+            zone_action(host, 1, RetrievalAction::Activate);
+            zone_action(host, 2, RetrievalAction::Activate);
             return;
-        case 0x93b:  // CargoShipsLand
-            zone_action(host, 1, C1m4ZoneAction::Unlock);
-            zone_action(host, 2, C1m4ZoneAction::Unlock);
+        case kC1m4MsgCargoShipsLand:
+            zone_action(host, 1, RetrievalAction::Unlock);
+            zone_action(host, 2, RetrievalAction::Unlock);
             zone_link_class(host, 1, 5);
             zone_link_class(host, 2, 5);
             return;
-        case 0x93c: {  // PickupTrucks
+        case kC1m4MsgPickupTrucks: {
             signal(host, kSignalC1m4Icon, 1, 0);  // list_delete_by_key_4f9c20(+0xb0)
             // Einträge der Sequenz Transports lösen (+0x90 = 0, Bits 0..2 aus), dann jeden Transporter: 0x216, 0x1c15,
             // Bit 0x400000 aus, 0x114 an UNIMAN (abmelden).
-            for (size_t i = 0; i < trucks_.size(); ++i) {
-                signal(host, kSignalC1m4SseDetach, static_cast<int32_t>(C1m4Sequence::Transports),
-                       static_cast<int32_t>(i), 0.0f, trucks_[i]);
-            }
+            for (size_t i = 0; i < trucks_.size(); ++i) detach_truck(host, static_cast<int>(i));
             for (UnitId& t : trucks_) {
                 if (t != kNoUnit && host.units().find(t)) host.remove(t);
                 t = kNoUnit;
@@ -350,18 +368,28 @@ void C1m4Script::on_sequence_command(ScriptHost& host, int message) {
             bits_ |= kC1m4BitTrucksPicked;
             return;
         }
-        case 0x93d:  // PickupTrucksGone
+        case kC1m4MsgPickupTrucksGone:
             if (objective_ != 2) return;
             objective_ = 3;
             show_objective(host, 3);
-            zone_action(host, 0, C1m4ZoneAction::Activate);
-            zone_action(host, 1, C1m4ZoneAction::Deactivate);
-            zone_action(host, 2, C1m4ZoneAction::Deactivate);
+            zone_action(host, 0, RetrievalAction::Activate);
+            zone_action(host, 1, RetrievalAction::Deactivate);
+            zone_action(host, 2, RetrievalAction::Deactivate);
             zone_link_class(host, 1, 1);
             zone_link_class(host, 2, 1);
             return;
         default: return;
     }
+}
+
+// 0x928 (Sonderbefehl "call retrieval" des Leutnants): Sequenz RetIN, Instanz nach +0x48, ohne Prüfung des Ziels.
+// ABWEICHUNG: nur einmal. Das Original startet bei jedem 0x928 eine neue Instanz und überschreibt +0x48; die Freigabe des
+// Knopfs endet erst mit dem Öffnen der Zone. In der Engine muss die Kennung einer Sequenz je Einsatz eindeutig sein
+// (13.27 b), ein zweites Boot ohne Ende-Meldung des ersten hätte keinen Nutzen.
+void C1m4Script::on_retrieval_called(ScriptHost& host) {
+    if (retrieval_called_) return;
+    retrieval_called_ = true;
+    start_sequence(host, C1m4Sequence::RetIn);
 }
 
 // Nachricht 8: Zeit, Zonen T1/T2, Rampe der Sequenz Transports, Rückholung, anstehende Ereignisse, Ende.
@@ -373,8 +401,8 @@ void C1m4Script::on_frame(ScriptHost& host, double seconds) {
     if (objective_ == 2 && !(bits_ & kC1m4BitZonesLocked) && zones_[1].count <= 0 && zones_[2].count <= 0) {
         // table_value_not_positive_4f2cc0 für T1/T2: kein Soldat mehr in den Landezonen der Frachter.
         bits_ |= kC1m4BitZonesLocked;
-        zone_action(host, 1, C1m4ZoneAction::Lock);
-        zone_action(host, 2, C1m4ZoneAction::Lock);
+        zone_action(host, 1, RetrievalAction::Lock);
+        zone_action(host, 2, RetrievalAction::Lock);
         if (running_[static_cast<size_t>(C1m4Sequence::Transports)])
             set_rate(host, C1m4Sequence::Transports, v.cruise_rate);
         ramp_ = 1;
@@ -478,13 +506,19 @@ void C1m4Script::select_first_one() {
     pending_ = -1;
 }
 
+// Mitglied des Strike-Teams, das lebt und nicht an Bord ist (unit_count_flag_filter_497ba0 mit 0x1004000: an Bord sind
+// im Original die Flags 0x1000000/0x4000). An Bord heißt hier: UnitRetrieved gemeldet oder von der Rückholung verborgen.
+bool C1m4Script::outside(const Unit& u) const {
+    if (!u.alive() || !u.has(game::units::UnitStrikeTeam) || u.has(game::units::UnitHidden)) return false;
+    return std::find(retrieved_.begin(), retrieved_.end(), u.id) == retrieved_.end();
+}
+
 // check_player_unit_set_state_4b6580: unit_count_flag_filter_497ba0(Zug, 0x10000000, 0x1004000) zählt lebende
-// Einheiten der 21 Plätze des Strike-Teams, die noch nicht zurückgeholt sind. Hier: lebende Einheiten mit UnitStrikeTeam
-// ohne UnitHidden (vermutet; zurückgeholte Einheiten entfernt bzw. verbirgt die Rückholzone der Integration).
+// Einheiten der 21 Plätze des Strike-Teams, die noch nicht zurückgeholt sind.
 void C1m4Script::check_player_units(ScriptHost& host) {
     int count = 0;
     host.units().for_each([&](const Unit& u) {
-        if (u.alive() && u.has(game::units::UnitStrikeTeam) && !u.has(game::units::UnitHidden)) ++count;
+        if (outside(u)) ++count;
     });
     if (count != 0) return;
     start_sequence(host, C1m4Sequence::RetOut);  // +0x4c
@@ -505,32 +539,43 @@ void C1m4Script::set_truck_mode(ScriptHost& host, bool on) {
     truck_mode_ = on;
     signal(host, kSignalC1m4TruckMode, on ? 1 : 0);
     if (!on) return;
-    truck_toggle_ = false;
+    truck_drive_ = false;
     on_truck_button(host, false);
 }
 
+// table_instance_new_1f_51ba50(Sequenz, 0, 0): ohne Darsteller; Kamera nach der Datei (13.28).
 void C1m4Script::start_sequence(ScriptHost& host, C1m4Sequence s) {
+    const C1m4SequenceFile& f = c1m4_sequences()[static_cast<size_t>(s)];
     running_[static_cast<size_t>(s)] = true;
-    signal(host, kSignalC1m4SseStart, static_cast<int32_t>(s));
+    (void)mission::start_sequence(host.events(), static_cast<int32_t>(s), f.path, f.camera ? game::kSequenceCamera : 0);
 }
 
+// field30_exchangef_51cbf0: Wiedergaberate; die Engine meldet nur Änderungen.
 void C1m4Script::set_rate(ScriptHost& host, C1m4Sequence s, float rate) {
     float& sent = sent_rate_[static_cast<size_t>(s)];
     if (sent == rate) return;
     sent = rate;
-    signal(host, kSignalC1m4SseRate, static_cast<int32_t>(s), 0, rate);
+    GameEvent e;
+    e.kind = EventKind::SequenceRate;
+    e.a = static_cast<int32_t>(s);
+    e.value = rate;
+    host.events().push(std::move(e));
 }
 
-void C1m4Script::zone_action(ScriptHost& host, int index, C1m4ZoneAction a) {
+// Tabelle 0x5b8620 von MISSCONT: Spiegelung der Flags und RetrievalZone an die Rückholung (Name = Notiz der Tür, Lage =
+// Knoten RZone, Schalter des Eintrags nur bei Create).
+void C1m4Script::zone_action(ScriptHost& host, int index, RetrievalAction a) {
     Zone& z = zones_[static_cast<size_t>(index)];
     switch (a) {
-        case C1m4ZoneAction::Activate: z.flags |= kZoneActive; break;
-        case C1m4ZoneAction::Deactivate: z.flags &= ~static_cast<uint32_t>(kZoneActive); break;
-        case C1m4ZoneAction::Lock: z.flags |= kZoneLocked; break;
-        case C1m4ZoneAction::Unlock: z.flags |= kZoneUnlocked; break;
-        case C1m4ZoneAction::Add: break;
+        case RetrievalAction::Activate: z.flags |= kZoneActive; break;
+        case RetrievalAction::Deactivate: z.flags &= ~static_cast<uint32_t>(kZoneActive); break;
+        case RetrievalAction::Lock: z.flags |= kZoneLocked; break;
+        case RetrievalAction::Unlock: z.flags |= kZoneUnlocked; break;
+        case RetrievalAction::Create: break;
+        default: break;
     }
-    signal(host, kSignalC1m4Zone, static_cast<int32_t>(a), index, 0.0f, kNoUnit, z.pos);
+    (void)mission::retrieval_zone(host.events(), a, z.door, z.pos,
+                                  a == RetrievalAction::Create ? static_cast<int32_t>(z.flags) : 0);
 }
 
 // foreach_others_79c0_4b6c90 mit link_bits22_except_rwall_4c79c0: Kostenklasse aller Kanten des Zonenknotens, deren
@@ -596,19 +641,20 @@ void C1m4Script::signal(ScriptHost& host, std::string_view text, int32_t a, int3
 }
 
 std::string C1m4Script::debug_state() const {
-    char buf[640];
+    char buf[768];
     std::snprintf(buf, sizeof buf,
                   "c1m4_bits: 0x%02x\nc1m4_zeit: %.2f\nc1m4_anstehend: %d (%.2f s)\nc1m4_rampe: %d\nc1m4_rate: %.4f\n"
                   "c1m4_transporter: %u %u %u (übrig %d)\nc1m4_truck_knopf: %s%s\nc1m4_billboards: %d\n"
-                  "c1m4_ende: %d\nc1m4_grund: %d\n"
-                  "c1m4_zonen: rdoor 0x%02x/%d t1 0x%02x/%d t2 0x%02x/%d\n"
+                  "c1m4_ende: %d\nc1m4_grund: %d\nc1m4_landung: %d\nc1m4_rückholung: %d an_bord %d\n"
+                  "c1m4_zonen: rdoor 0x%02x/%d/%d t1 0x%02x/%d/%d t2 0x%02x/%d/%d\n"
                   "c1m4_sequenzen: dropship %d init %d transports %d retin %d retout %d",
                   bits_, static_cast<double>(time_), pending_, static_cast<double>(pending_timer_), ramp_,
                   static_cast<double>(rate_), trucks_[0], trucks_[1], trucks_[2], trucks_left_,
-                  truck_mode_ ? "an" : "aus", truck_toggle_ ? " (fahren)" : "", draw_trucks_ ? 1 : 0, end_state_,
-                  failure_line_, zones_[0].flags, zones_[0].count, zones_[1].flags, zones_[1].count, zones_[2].flags,
-                  zones_[2].count, running_[0] ? 1 : 0, running_[1] ? 1 : 0, running_[2] ? 1 : 0, running_[3] ? 1 : 0,
-                  running_[4] ? 1 : 0);
+                  truck_mode_ ? "an" : "aus", truck_drive_ ? " (fahren)" : "", draw_trucks_ ? 1 : 0, end_state_,
+                  failure_line_, landed_ ? 1 : 0, retrieval_called_ ? 1 : 0, static_cast<int>(retrieved_.size()),
+                  zones_[0].flags, zones_[0].count, zones_[0].state, zones_[1].flags, zones_[1].count, zones_[1].state,
+                  zones_[2].flags, zones_[2].count, zones_[2].state, running_[0] ? 1 : 0, running_[1] ? 1 : 0,
+                  running_[2] ? 1 : 0, running_[3] ? 1 : 0, running_[4] ? 1 : 0);
     return buf;
 }
 

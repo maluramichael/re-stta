@@ -8,18 +8,23 @@
 //     Name=           Name der Komponente ("Camera", "Dropship04", "Trooper01", "RetBoat02")
 //     Target=         nur Kamera: Name der Zielkomponente ("Camera Target")
 //     NPK= NRK= NCK=  Zahl der Lageschlüssel, Drehschlüssel und Befehlsschlüssel
-//     P<k>=           Lageschlüssel: Zeit und 9 Zahlen (vermutet: Tangente rein, Tangente raus, Lage in cm; die Lage
-//                     steht in den letzten drei, c1m2_init.sse: 28915.46 66881.49 1090.59 ist (289.2, 668.8, 10.9) m)
-//     R<k>=           Drehschlüssel: Zeit und 8 Zahlen (vermutet: zwei Quaternionen x y z w)
+//     P<k>=           Lageschlüssel: Zeit und 9 Zahlen, alle in cm (0x51ad50 multipliziert alle neun mit 0.01f,
+//                     0x55c31c): Tangente rein, Tangente raus, Lage (belegt in curve_eval_51c5a0: kubische Bézier-Kurve
+//                     mit C1 = Lage + Tangente raus · d, C2 = nächste Lage + deren Tangente rein · d, d = Spanne / 3;
+//                     c1m2_init.sse: 28915.46 66881.49 1090.59 ist (289.2, 668.8, 10.9) m)
+//     R<k>=           Drehschlüssel: Zeit und 8 Zahlen, zwei Quaternionen x y z w; 0x51ad50 negiert x, y, z beider,
+//                     die Drehung des Schlüssels ist das zweite (0x51be70 kopiert +0x18 bei lo == hi), das erste
+//                     vermutlich die Tangente für squad (quat_squad_obj_51c6b0)
 //     N<k>=           Zeit des Befehlsschlüssels k
 //     N<k>C<j>=       Befehl j des Schlüssels k: Nummer und Argumente in Anführungszeichen
 //                     (7 "Klasse" "Objekt" " ": Objekt anlegen, 8 "Objekt" "Befehl" "Wert": Befehl an ein Objekt,
-//                     3 "Name": Namen binden, 1 1: Kamera; Bedeutung belegt das Paket am Original)
+//                     3 "Name": Komponente an das Objekt der Welt mit dem Namen binden, 1 1 bzw. 1 0: Kamera an bzw.
+//                     aus, 9 1: Schleife; belegt in ss_sequence_update_51be70)
 //   [Definition]      Name=, Length= (Länge in Zeiteinheiten), NumComponents=
 //
-// Zeit: vermutet 4800 Einheiten je Sekunde (3ds Max; 0x5422a0 rechnet die Spuren der SPW-Animationen mit
-// frame_seconds_avg · 4800; c1m2_init.sse hat Length=160, also ein Bild zu 30 Hz). Belegen am Spieler der Klasse 0x1f
-// (w8-sequenzen), dann kSseTicksPerSecond hier als belegt kennzeichnen.
+// Zeit: 4800 Einheiten je Sekunde, belegt (w8-sequenzen): 0x51ad50 speichert die Länge in s als Length mal 0x55c95c
+// (= 1/4800 als float) in +0x2c der Sequenz; ss_sequence_message_51bbc0 zählt je Bild frame_seconds_get mal Rate
+// weiter und endet, wenn die Zeit diese Länge erreicht. c1m2_init.sse hat Length=160, also ein Bild zu 30 Hz.
 //
 // Fehler (architektur.md 9): Error nur, wenn die Datei fehlt oder kein Abschnitt [Definition] mit Length da ist; jede
 // übergangene Zeile ist eine Diagnostic. Zahlen über data/scan.h wie das Original (sscanf), wenn das Original sie so
@@ -41,12 +46,12 @@ class FileSystem;
 
 namespace restta::world {
 
-inline constexpr double kSseTicksPerSecond = 4800.0;  // vermutet, siehe Kopf
+inline constexpr double kSseTicksPerSecond = 4800.0;  // belegt: 0x55c95c = 1/4800 in 0x51ad50, siehe Kopf
 
 struct SsePositionKey {
     uint32_t time = 0;
-    vec3 tangent_in;   // vermutet
-    vec3 tangent_out;  // vermutet
+    vec3 tangent_in;   // in m je Einheit, belegt (curve_eval_51c5a0)
+    vec3 tangent_out;  // in m je Einheit, belegt (curve_eval_51c5a0)
     vec3 position;     // in m (Datei in cm, beim Lesen durch 100)
 };
 

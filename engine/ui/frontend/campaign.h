@@ -213,10 +213,24 @@ private:
 //     Zuletzt Locale 0x424 gedreht an Bild 1000 von MissionDebrief (Schrift 2, wie 0x423 der Besprechung).
 //   Ende (Art 2): replace_field18_by_field304_51fce0, dann schreibt 0x22 nichts mehr; ExitDebrief (0x11) lädt den Zug
 //     neu und öffnet die Übersicht mit dem nächsten Level.
-//   ABWEICHUNG (vereinfacht): Die Zählung der Werte (Faktor über +0x2ec, Töne 0x3d bis 0x40, Auszeichnungen) und die
-//     Aufrüstungen auf der Seite Upgrades (0x51fdd0) sind nicht nachgebaut; je Soldat steht der Endwert
-//     kResultSeconds lang (Zeit +0x2f0 = 3.0 aus 0x51f7c5), danach Zustand 2. Ohne Ergebnis (FrontEndHost liefert
-//     nullptr, kein Sieg oder Training) bleibt die Seite wie in Welle 6: nur Text, ExitDebrief sofort, kein Schreiben.
+//   Seit Welle 8 (w8-nachbesprechung): Zählung wie das Original über game::DebriefTally (Ablauf und Zeiten im Kopf
+//     dort): 2 s Warten, je Soldat 1,5 s Zählen (Werte mal +0x2ec * 2/3), neue Medaillen mit Ton 0x3d, Gefallene mit
+//     Bild aus DBOverlays (Rahmen 30, Bild 1 bis 3 an Bild 60 von MissionResults) und Ton 0x3e bis 0x40, Beförderung
+//     als Locale 0x3ed mit dem neuen Rang in Rot über Bild 50; Escape und Leertaste überspringen (ORIGINAL, 0x51ea72).
+//     Medaillen: Bilder 0 bis 7 von MedalIcons (common.b2d, icon_tables_load_4ae7e0 über table_entry_4aeb90) an den
+//     Bildern 10 bis 17 von MissionResults, Name der neuen Medaille Locale 0x1c6 + i mittig über Bild 18 in Rot.
+//     Zustand 2: Upgrades (31) mit Locale 0x422, 0x1e7 (Zugname), 0x1e8, 0x1e9, den 14 Zeilen der Tabelle 0x56d318
+//     (Name Locale-Zeile = Grundtyp an den Bildern 10, 12, ... 30, 50, 52, 54, Kosten "%d" rechtsbündig an den Bildern
+//     daneben), 0x1ea (bzw. 0x3ee mit 0x425/0x426 nach Neustarts) an Bild 102 und den UP (+0x2fc) rechtsbündig an Bild
+//     103; Knöpfe UG0 bis UG13 kaufen und geben zurück (game::toggle_upgrade). Nach c1m2 und c3m7 sind sie aus
+//     (+0x300 = 0, game::upgrades_allowed).
+//   Offen: das Gesicht des Soldaten (Bild 20, renderer_view_reset_4aebb0 mit der Gesichtertabelle 0x592488) und die
+//     Ansage des Levels im ersten Takt (+0x30c, sound_play_dialogue_4f4c30 mit Level +0x20; FrontEndHost hat keinen Weg
+//     für Sprache). Ohne Ergebnis (FrontEndHost liefert nullptr, kein Sieg oder Training) bleibt die Seite wie in
+//     Welle 6: nur Text, ExitDebrief sofort, kein Schreiben.
+//   Befund (Welle 8): Den Ergebnistext eines Skripts (set_string_copy_4f25b0 nach 0x5b7e90 + 0x780,
+//     mission::MissionStatus::result_line) liest nur der Endbildschirm des Einsatzes 0x530d80 (Niederlage: Titel
+//     0x1d1, Text = Ergebnistext oder 0x1d4; Sieg: 0x1d0 und 0x1d3), nicht die Nachbesprechung.
 // Strike Team 0x2b (0x520b60, Zeichner 0x5213a0, Belegung entries_apply_5215c0), auf jeder Seite:
 //   Rahmen StrikeTeam (17) bei (640 - w, 480 - h). Knöpfe s1 bis s21 (Kennung 0x3a + i) gehören zu den Zugplätzen
 //   36 + i (Zug +0x164 + 4 * Platz); die Plätze 36 bis 41, 42 bis 47, 48 bis 53 sind die Reihen 1 bis 3, 54 bis 56 die
@@ -233,8 +247,23 @@ private:
 //   Truppführer: s19 bis s21 an, dann 3 - Level +0x94 mal den höchsten freien Führerplatz aus; die Pfeile s19up bis
 //   s21down aus, bei belegtem Führerplatz an (die Prüfungen find_entry_side_down/up_accepted 0x4b0ec0, 0x4b0df0 sind
 //   nicht nachgebaut, vermutet).
-// Offen: LaunchTeam ist immer an, bis entry_limits_ok_529300 (Strike Team gegen interface.txt) nachgebaut ist; Auswahl
-// eines Platzes (rote Markierung über Nachricht 0x17) und Umsetzen der Soldaten.
+// LaunchTeam (seit Welle 8): außer auf Seite 2 nur an, wenn game::check_launch (entry_limits_ok_529300) den Zug gegen
+//   missions/<Level>/interface.txt besteht; neu geprüft beim Seitenwechsel und nach jeder Änderung der Ausrüstung
+//   (Nachricht 0x14). Ohne Zug im Speicher bleibt LaunchTeam an (ABWEICHUNG: das Original liest dann hinter einem Nullzeiger).
+// Auswahl eines Platzes (seit Welle 8): Klick auf s1 bis s21 wählt den Soldaten für die Ausrüstung (Nachricht 0x17 an
+//   0x2b). ABWEICHUNG: ohne Klick gilt der erste belegte Platz (im Original zeigt die Ausrüstung dann nichts).
+//   Offen: rote Markierung und Umsetzen der Soldaten.
+// Seite 4, Ausrüstung 0x2e (entry_2e_message_522140, Listen über unit_hires_view_setup_523f00; seit Welle 8):
+//   Rahmen UnitEquip (22) rechts oben, UnitEquipFront (23), UnitEquipWeapon (25, eqw1 bis eqw3), UnitEquipTech (26,
+//   eqt1 bis eqt3), UnitEquipWeaponInventory (27, eqi1 und eqi2 = Waffenplätze +0x88, +0x8c) und
+//   UnitEquipTechInventory (28, eqi3 und eqi4 = Technik +0x90, +0x94) am selben Ursprung. Listen nach
+//   game::weapon_choices und game::tech_choices, je drei sichtbar ab +0x34 bzw. +0x38 (UEWeaponUp/Down 0x7b/0x7c,
+//   UETechUp/Down 0x7d/0x7e); eqi2 nur bei zwei Waffenplätzen (sonst +0x8c = -1). SetDefaultWeapons 0x7f,
+//   SetDefaultTech 0x80. Symbole der Typen aus UnitTypeIcons wie im Strike Team.
+//   ABWEICHUNG: Das Original legt per Ziehen ab (Nachrichten ab 0x824, +0x1810 = 2 bzw. 3, Ablegen auf eqi1 bis eqi4);
+//   hier wählt ein Klick auf eqw/eqt den Gegenstand, ein Klick auf eqi legt ihn ab (auch per Debug-Befehl click).
+//   Nicht nachgebaut: Anzüge eqs1 bis eqs7 (unit_slot_assign_4aeec0), das 3D-Modell des Soldaten (hsetup), Tooltips
+//   der Gegenstände (Locale-Zeile des Typs).
 class CampaignScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x28;
@@ -287,19 +316,37 @@ public:
     int icon_mode() const { return icon_mode_; }
 
     // ---------------------------------------------------------------- Nachbesprechung (seit Welle 7)
-    static constexpr float kResultSeconds = 3.0f;  // 0x40400000 nach +0x2f0 (0x51f7c5)
     static constexpr Argb kObjectivesColour = 0xffffae00;
+    static constexpr int kLineMedalBase = 0x1c6;      // Name der Medaille i: locale_text_1c6 (0x4aed50)
+    static constexpr int kLinePromoted = 0x3ed;       // "%s" = neuer Rang (0x51f080)
+    static constexpr int kLineUpgradesHead = 0x1e7;   // "%s" = Zugname (+0x90), rows_14_draw_51fdd0
+    static constexpr int kLineUpgradesName = 0x1e8;
+    static constexpr int kLineUpgradesCost = 0x1e9;
+    static constexpr int kLineUpgradesPoints = 0x1ea;
+    static constexpr int kLineUpgradesRetries = 0x3ee;  // "%d" Neustarts, "%s" 0x425 (einer) bzw. 0x426
     // Stand des Einsatzes für game/campaign aus dem Ergebnis der Engine (Platz = SoldierResult::platoon_slot; Plätze
     // 0..20 werden wie 36..56 gelesen, siehe campaign.cpp). Felder, die MissionResult nicht trägt (Wanzenlöcher,
     // Gefangene, Erfahrung, Wiederholungen), bleiben 0.
     static game::CampaignResult campaign_result(const mission::MissionResult& r);
     const std::optional<game::Debriefing>& debriefing() const { return debrief_; }
-    int debrief_state() const { return debrief_state_; }  // +0x2d8
-    int result_slot() const { return result_slot_; }      // +0x2f4: Platz 0..20 des gezeigten Soldaten, -1 keiner
+    const game::DebriefTally& tally() const { return tally_; }
+    // +0x2d8: Zustand der Zählung (game::DebriefTally); ohne Ergebnis 2 (ExitDebrief sofort, wie Welle 6).
+    int debrief_state() const { return debrief_ ? tally_.state() : 2; }
+    int result_slot() const { return debrief_ ? tally_.slot() : -1; }  // +0x2f4: Platz 0..20, -1 keiner
     int debrief_scroll() const { return debrief_scroll_; }
     int debrief_scroll_max() const { return debrief_scroll_max_; }
     const FrameRefs& results_frame() const { return results_frame_; }
     const FrameRefs& upgrades_frame() const { return upgrades_frame_; }
+
+    // ---------------------------------------------------------------- Start und Ausrüstung (seit Welle 8)
+    const game::LaunchCheck& launch_check() const { return launch_; }
+    int selected_slot() const { return selected_slot_; }  // Zugplatz 36..56 des gewählten Soldaten, -1 keiner
+    // Sichtbare Einträge der Listen (Typ, -1 leer) und der gewählte Gegenstand (Klick auf eqw/eqt), -1 keiner.
+    const std::array<int, 3>& weapon_list() const { return weapon_shown_; }
+    const std::array<int, 3>& tech_list() const { return tech_shown_; }
+    int picked_item() const { return picked_; }
+    int weapon_scroll() const { return weapon_scroll_; }
+    int tech_scroll() const { return tech_scroll_; }
 
     // ORIGINAL: Level, für die 0x528870 Briefing, Platoon Setup und Ausrüstung ausschaltet (c1m1c fehlt in der Liste).
     static bool restricted_level(std::string_view level);
@@ -318,9 +365,23 @@ private:
     void draw_strike_team(Canvas& canvas) const;
     void start_debriefing();
     void finish_debriefing();
-    void next_result();
+    void tick_debriefing(const input::InputFrame& in, float tick_seconds);
+    void show_upgrades();
+    void update_upgrade_buttons();
     void draw_debriefing(Canvas& canvas) const;
     void draw_results(Canvas& canvas) const;
+    void draw_upgrades(Canvas& canvas) const;
+    // Start und Ausrüstung
+    void load_interface();
+    void update_launch();
+    void select_slot(int platoon_slot);
+    void open_equipment();
+    void refresh_equipment();
+    void equip_click(int id);
+    void store_soldier(const game::units::Soldier& s);
+    std::optional<game::units::Soldier> selected_soldier();
+    void draw_equipment(Canvas& canvas) const;
+    void set_item_button(const FrameRefs& refs, int id, int type);
     // Hilfsrahmen aus b2d (versteckt, nur für Texturen und Lagen ihrer Bilder).
     FrameRefs hidden_frame(std::string_view b2d, std::string_view frame, Widget* parent);
 
@@ -355,15 +416,31 @@ private:
     std::array<StrikeSlot, kStrikeSlots> slots_{};
     // Nachbesprechung
     std::optional<game::Debriefing> debrief_;
+    game::DebriefTally tally_;
     bool debrief_tried_ = false;
     bool debrief_finished_ = false;
+    bool upgrades_shown_ = false;
     FrameRefs results_frame_;
     FrameRefs upgrades_frame_;
-    int debrief_state_ = 0;
-    int result_slot_ = -1;
-    float result_time_ = 0;
+    FrameRefs overlays_;     // DBOverlays (Rahmen 30), versteckt
+    FrameRefs medal_icons_;  // MedalIcons aus common.b2d, versteckt
     int debrief_scroll_ = 0;      // +0x18 auf Seite 2
     int debrief_scroll_max_ = 0;  // +0x1c
+    // Start und Ausrüstung
+    std::optional<game_data::InterfaceTable> interface_;
+    game::LaunchCheck launch_;
+    int selected_slot_ = -1;
+    FrameRefs equip_front_;
+    FrameRefs equip_weapons_;
+    FrameRefs equip_tech_;
+    FrameRefs equip_weapon_inv_;
+    FrameRefs equip_tech_inv_;
+    std::array<int, 3> weapon_shown_{-1, -1, -1};
+    std::array<int, 3> tech_shown_{-1, -1, -1};
+    int weapon_scroll_ = 0;  // +0x34 (p[0xd])
+    int tech_scroll_ = 0;    // +0x38 (p[0xe])
+    int picked_ = -1;
+    bool picked_tech_ = false;
 };
 
 // ---------------------------------------------------------------- 0x36 Optionen (entry_36_message_5270d0)

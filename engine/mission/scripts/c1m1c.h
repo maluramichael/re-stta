@@ -1,6 +1,6 @@
 // Missionsskript C1M1C, Training "Simulate Combat" (Klasse 7, table_entry_init_id07_4e9ab0 0x4e9ab0: Handler
 // entry_7_message_4e9b10 0x4e9b10, Daten 0x368 Byte; docs/engine/ki-missionen.md 3.5 und 6 P13). Paket
-// w7-skripte-training.
+// w7-skripte-training, seit w8-training auf die gemeinsamen Ereignisse umgestellt (Entscheidung 13.27).
 //
 // Eigene Zustandsmaschine mit den Feldern des Originals unter eigenen Namen (Offsets im Kommentar). Gelesen über Ghidra
 // (Decompilat und Disassembly, Projekt des Community-Patches nur lesend) und an den Zeichenketten der Exe:
@@ -29,25 +29,47 @@
 //   1        Bug gefangen                                   0x91d                           SS3, Zieltext 0x27a
 //   1        gefangener Bug abgeholt                        0x91f                           SS9, Zieltext 0x27b, Bit 1
 //   1        Wanzenloch zerstört                            0x918                           Bit 0x800000
-//   1        Bits 1, 0x800000, 0x1000000                    Nachricht 8                     SS10, Rückholzone, 4
-//   4        alle Soldaten zurück (vermutet: in der RZone)  Nachricht 8                     SS11, nach 10 s Boot, 5
+//   1        Bits 1, 0x800000, 0x1000000                    Nachricht 8                     SS10, Rückholzone offen,
+//                                                                                           Zieltext 0x27c, 4
+//   1        Rückholung von außen (Herkunft offen)          0x935                           Rückholzone offen, 4
+//   4        alle Soldaten an Bord (UnitRetrieved)          Nachricht 8                     SS11, nach 10 s Sequenz des
+//                                                                                           Rückholboots, 5
 //   5        10 s                                           Zeit                            0x924 mit 1 (Won)
 // Niederlagen: Spielfigur berührt (SS7, dessen Ende 0x924 mit 2, Ergebnistext 0x282; beim zweiten Berühren sofort),
 // kein Soldat mit Fanggewehr (Typ 186, 187) mehr im Spiel, solange kein Bug abgeholt ist (0x924 mit 2, Text 0x2b0).
 // Andere berührte Soldaten: SS4, SS5 oder SS6 (Folge über rand), dann einmal SS8.
 //
-// Abbildung auf die Engine: 0x91a/0x91c/0x918 UnitKilled (Partei Human; Bug Typ 13 bis 28; Wanzenloch Typ 34
-// ST_UNIT_TYPE_PE_BUGHOLE, mission/bugholes.cpp "0x918 ... als UnitKilled des Lochs"), 0x913 ScriptSignal "node:...",
-// 0x927 UnitAwake, 0x1717 DialogueFinished. Fangen (0x91d, Bug-Klasse bug_message_431da0), Abholen (0x91f, Klasse 0xba
-// des Fangschiffs ST_UNIT_TYPE_PE_CAPTURESHIP), 0x935 und 0x939 gibt es in der Engine nicht; sie kommen als
-// ScriptSignal kSignalC1m1cMessage mit a = Nummer und unit = Bug. Nachrichten 0x24b und 0x266 an die Soldaten (Ziel
-// mit bzw. ohne Blick) als Befehl Move des Skripts (apply_command, from_player = false).
-// Rückholung (vermutet): zone_wall_mark_by_5b861c_4f0410 bekommt im Original jede Knotenmeldung; ein Soldat gilt als
-// zurück, sobald er den Knoten "RZone" betritt. unit_count_flag_filter_497ba0 (Flag 0x10000000 "im Spiel") zählt dann
-// die lebenden Soldaten der Zugplätze, die weder draußen noch zurück sind.
+// Abbildung auf die Engine (nur gemeinsame Ereignisse aus game/events.h, Entscheidung 13.27):
+//   0x91a/0x91c/0x918  UnitKilled (Partei Human; Bug Typ 13 bis 28; Wanzenloch Typ 34 ST_UNIT_TYPE_PE_BUGHOLE,
+//                      mission/bugholes.cpp "0x918 ... als UnitKilled des Lochs")
+//   0x913              ScriptSignal "node:<Notiz>" (MissionController)
+//   0x91d              BugCaptured (unit = Bug; Bug-Klasse bug_message_431da0 L_43244b)
+//   0x91f              CaptureCollected (unit = Bug; Klasse 0xba des Fangschiffs, entry_ba_message_50de30)
+//   0x927              UnitAwake
+//   0xc13              SequenceEnded (nur Logzeile "C1M1C: Scripted Sequence Dying ..." 0x57babc)
+//   0x1717             DialogueFinished
+//   0x935, 0x939       ScriptSignal kSignalC1m1cMessage mit a = Nummer (keine eigene Art, 13.27 d; wer 0x935 schickt,
+//                      ist im Nachbau nicht gefunden, C1M1C wertet 0x928 "call retrieval" nicht aus)
+// Nachrichten 0x24b und 0x266 an die Soldaten (Ziel mit bzw. ohne Blick) als Befehl Move des Skripts (apply_command,
+// from_player = false).
+// Rückholung über mission/retrieval.h: Create legt die Zone am Knoten "RZone" an (table_add_entry_4f2a80(Knoten, 1, 0):
+// Bit 0x1 des Eintrags, RetrievalZone Create mit b = 0x1), die Rückholung öffnet sie (table_entry_flag4_set_4f2d00,
+// missioncont_unlock_rzone_4f3180: Activate und Unlock), Soldaten in der offenen Zone gehen an Bord (Flags
+// 0x1000000/0x4000 im Original, in der Engine UnitRetrieved). ret_boat_start_4eaef0 zählt mit
+// unit_count_flag_filter_497ba0(Liste, 0x1004000, 0x10000000) die Soldaten im Spiel, die nicht an Bord sind; hier die
+// lebenden Soldaten der Zugplätze, die weder draußen (vom Bug berührt) noch an Bord sind. Das Rückholboot ist eine
+// Sequenz (C1M1C_ret.SSE über table_instance_new_1f_51ba50, Daten aus scripted_sequence_load_51ad50 in Create) mit
+// kSequenceCamera: die Datei hat die Komponente "CAM" mit Befehl 1 1 beim Schlüssel 0 (export/sse/c1m1c/c1m1c_ret.sse,
+// Länge 48000 = 10 s bei 4800 je s). Das Kartenobjekt "retBoat" verschwindet dabei (tree_find_by_key_field_ec_54a410:
+// Bit 4 an der Instanz, world::kInstanceHidden). Der Sieg kommt 10 s nach dem Start der Sequenz (mission_update_4ea5d0
+// Zustand 5), unabhängig von ihrem Ende.
+// Gefangene Bugs (vermutet): 0x91c ("kein anderer Psycho-Arbeiter lebt") und das Berühren (0x4ea910) fragen den Bug mit
+// 0x21c, ob er außer Gefecht ist (bug_message_431da0 L_432472: Bit 0x4000 von +0x58). Ob ein gefangener Bug dort mit
+// 1 antwortet, ist nicht belegt; hier zählen Bugs nach BugCaptured wie tote. Sonst hinge der Sieg an der Reihenfolge:
+// wird der letzte andere Arbeiter getötet, bevor das Fangschiff den gefangenen abholt, käme Bit 0x1000000 nie.
 // Ohne Gegenstück: 0x92c (table_instance_new_5379f0 Klasse 0xf4), die fünf Objekte +0x348 (Sequenz-Teile,
-// 0x4eae20), send_1213_to_5b7ffc_52cf50, prog0_setup_48ec20, dispatch_723_if_marked_4a7270, 0xc13, 0x1413, die
-// Ladegruppe 0x10000000 und die HUD-Schalter in Create (Engine).
+// 0x4eae20), send_1213_to_5b7ffc_52cf50, prog0_setup_48ec20, dispatch_723_if_marked_4a7270, 0x1413, die
+// Ladegruppe 0x10000000 und die HUD-Schalter in Create und bei der Rückholung (owner_flag28_bit7_4adea0, Engine).
 #pragma once
 
 #include "core/math.h"
@@ -124,21 +146,26 @@ inline constexpr std::string_view kC1m1cNodeLz = "LZ";          // 0x5753e0
 inline constexpr std::string_view kC1m1cLoserPrefix = "loser";  // 0x57be28 mit "%s%1d" 0x57be20
 inline constexpr std::string_view kC1m1cRetBoat = "retBoat";     // 0x57bf04
 inline constexpr std::string_view kC1m1cRetSse = "Export/SSE/C1M1c/C1M1C_ret.SSE";  // 0x57be00
+inline constexpr std::string_view kC1m1cNodeRZone = "RZone";    // 0x56ddcc (Rückholzone)
+
+// Sequenztabelle des Skripts (Entscheidung 13.27 b): Kennung = Index. C1M1C lädt nur eine Sequenz (Create +0x08).
+inline constexpr int32_t kC1m1cSequenceRetBoat = 0;
+// Schalter der Rückholzone aus Create: table_add_entry_4f2a80(Knoten, 1, 0) setzt Bit 0x1 des Eintrags
+// (Bedeutung offen).
+inline constexpr int32_t kC1m1cZoneFlags = 0x1;
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Eingehend: Nachricht des Originals ohne Engine-Ereignis, a = Nummer, unit = Bug: 0x91d gefangen, 0x91f abgeholt,
-// 0x918 Wanzenloch zerstört (sonst UnitKilled Typ 34), 0x935 Rückholung, 0x939 Resurrect.
+// Eingehend: Nachricht des Originals ohne eigene Art (13.27 d), a = Nummer: 0x935 Rückholung von außen (Absender im
+// Nachbau nicht gefunden), 0x939 Resurrect. Fangen, Abholen und Wanzenloch kommen seit w8-training als BugCaptured,
+// CaptureCollected bzw. UnitKilled, nicht mehr als diese Marke.
 inline constexpr std::string_view kSignalC1m1cMessage = "c1m1c_message";
 // Ausgehend: Symbol über einem Ausgeschiedenen (world_icon_add_4948e0 bzw. list_remove_by_key_494b10), a = Art 6,
 // b = 1 anlegen, 0 löschen, unit, pos.
 inline constexpr std::string_view kSignalC1m1cIcon = "c1m1c_icon";
-// Ausgehend: Rückholung beginnt (Symbol list_entry_add_flags_400_4f78f0, missioncont_unlock_rzone_4f3180), pos = RZone.
-inline constexpr std::string_view kSignalC1m1cRetrieval = "c1m1c_retrieval";
-// Ausgehend: Sequenz des Rückholboots (table_instance_new_1f_51ba50 mit C1M1C_ret.SSE, Objekt "retBoat").
-inline constexpr std::string_view kSignalC1m1cRetBoat = "c1m1c_retboat";
-// Ausgehend: Ergebnistext der Niederlage (set_string_copy_4f25b0), a = Locale-Zeile.
-inline constexpr std::string_view kSignalC1m1cResultText = "c1m1c_result_text";
+// Ausgehend: Symbol der Taktikkarte an der Rückholzone (list_entry_add_flags_400_4f78f0 mit der Lage des Knotens RZone,
+// beim Öffnen der Zone), pos. Ersetzt zusammen mit RetrievalZone die Marke "c1m1c_retrieval" aus Welle 7.
+inline constexpr std::string_view kSignalC1m1cZoneIcon = "c1m1c_zone_icon";
 
 // ---------------------------------------------------------------- Bits des Datenblocks (+0x00)
 
@@ -189,10 +216,17 @@ public:
     // slot_state_4eb130: 1 im Spiel, 2 draußen, 4 befreit.
     int slot_state(game::units::UnitId unit) const;
     bool retrieved(game::units::UnitId unit) const { return retrieved_.count(unit) != 0; }
+    bool captured(game::units::UnitId unit) const { return captured_.count(unit) != 0; }
+    // Letzter Zustand der Rückholzone aus RetrievalState (mission::RetrievalZoneState als int), -1 ohne Meldung.
+    int zone_state() const { return zone_state_; }
+    bool sequence_started() const { return sequence_started_; }
+    bool sequence_ended() const { return sequence_ended_; }
 
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
-    void on_message(ScriptHost& host, int msg, game::units::UnitId unit);
+    void on_message(ScriptHost& host, int msg);        // 0x935, 0x939
+    void on_captured(ScriptHost& host, game::units::UnitId unit);    // 0x91d
+    void on_collected(ScriptHost& host, game::units::UnitId unit);   // 0x91f
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
     void on_bug_killed(ScriptHost& host, game::units::UnitId unit);   // 0x91c
@@ -200,8 +234,9 @@ private:
 
     void update(ScriptHost& host);                     // 0x4ea5d0
     void touch(ScriptHost& host);                      // 0x4ea910
-    void start_retrieval(ScriptHost& host);            // Teil von Nachricht 8 und 0x935
+    void open_zone(ScriptHost& host);                  // Teil von Nachricht 8 und 0x935
     void ret_boat(ScriptHost& host);                   // 0x4eaef0
+    void hide_ret_boat(ScriptHost& host);              // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
     void resurrect(ScriptHost& host);                  // 0x4eafd0
     void fail(ScriptHost& host, int line);
     void play(ScriptHost& host, int number);           // 0x4ea8e0
@@ -210,6 +245,7 @@ private:
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     vec3 loser(int index) const;
     bool is_out(game::units::UnitId unit) const;
+    bool bug_active(const game::units::Unit& u) const;  // lebt und ist nicht gefangen (0x21c, siehe Kopf)
     game::units::UnitId leader(const ScriptHost& host) const;  // HUD 0x71d (vermutet: der Leutnant)
 
     // Datenblock (0x368 Byte im Original), Offsets im Kommentar.
@@ -228,7 +264,13 @@ private:
     std::array<C1m1cOut, 18> outs_{};    // +0x14c
     int out_count_ = 0;                  // +0x344
 
-    std::set<game::units::UnitId> retrieved_;  // Soldaten am Knoten RZone (vermutet, siehe Kopf)
+    bool has_zone_ = false;              // +0x364 Knoten "RZone" gefunden, Zone angelegt
+    std::set<game::units::UnitId> retrieved_;  // an Bord (UnitRetrieved)
+    std::set<game::units::UnitId> captured_;   // gefangen (BugCaptured)
+    int zone_state_ = -1;                // RetrievalState der Zone (nur lesen, Debug)
+    bool sequence_started_ = false;      // Sequenz des Rückholboots gestartet (+0x10)
+    bool sequence_ended_ = false;        // SequenceEnded mit kC1m1cSequenceRetBoat
+    int ret_boat_hidden_ = -1;           // Objekt "retBoat": -1 nicht versucht, 0 nicht gefunden, 1 verborgen
     uint32_t serial_ = 0x50000000u;           // eigene Befehlsnummern (apply_command)
     uint64_t cursor_ = 0;
     bool created_ = false;

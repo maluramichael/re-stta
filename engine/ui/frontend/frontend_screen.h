@@ -96,6 +96,10 @@ struct CampaignInfo {
     int recruits = 0;
     int fallen = 0;
     std::string next_level;    // Level nach der Nachbesprechung
+    // Seit Welle 8: offener Bildschirm des Kampagnenwegs ("Übersicht", "Besprechung", "Nachbesprechung", "Ausrüstung")
+    // und der Knopf, der dort weiterführt (Steuername für click, oder "key Space"); leer außerhalb.
+    std::string page;
+    std::string next_click;
 };
 
 // Zustand des Front-End-Tasks, den alle Bildschirme sehen. Gehört dem Task (front_end.cpp).

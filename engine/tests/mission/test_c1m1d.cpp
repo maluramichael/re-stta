@@ -1,8 +1,8 @@
 // Tests des Missionsskripts C1M1D (mission/scripts/c1m1d.h) mit einer Attrappe von ScriptHost und echter UnitList und
 // EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Dialogende, Auswahl
-// der Soldaten, Formations- und Truppknöpfe des HUD als Marke c1m1d_hud, Bewegung, Zeit). Mit RESTTA_DATA: Tabellen,
-// Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Reid in der Platzierung von c1m1d. Paket
-// w7-skripte-training.
+// der Soldaten, Formations- und Truppknöpfe des HUD als GameEvent HudState, Landung, Ende einer Sequenz, Bewegung,
+// Zeit). Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Reid in der
+// Platzierung von c1m1d. Paket w7-skripte-training, umgestellt auf die gemeinsamen Ereignisse in w8-training.
 #include "test.h"
 
 #include "core/files.h"
@@ -147,11 +147,10 @@ struct Run {
         for (int s = (squad - 1) * 6; s < squad * 6; ++s) want.push_back(s);
         select_slots(want);
     }
-    // Knopf form_n bzw. Alt+n am HUD (Marke c1m1d_hud mit dem Bit wie HUD +0x3060).
+    // Knopf form_n bzw. Alt+n am HUD: GameEvent HudState mit der Maske wie HUD +0x3060 (ein Ereignis je Druck).
     void hud(uint32_t mask) {
         GameEvent e;
-        e.kind = EventKind::ScriptSignal;
-        e.text = std::string(kSignalC1m1dHud);
+        e.kind = EventKind::HudState;
         e.a = static_cast<int32_t>(mask);
         host.events_.push(e);
         step();
@@ -352,6 +351,65 @@ TEST("mission: C1M1D Formation ohne gewählten Trupp zählt nicht, HUD-Bits gelt
     CHECK_EQ(r.last_dialogue(), 5);
 }
 
+TEST("mission: C1M1D Landung (DropshipLanded) und Ende einer Sequenz schreiben nur Logzeilen, alte Marke c1m1d_hud "
+     "wirkt nicht mehr") {
+    Run r;
+    // Tabellenlandung (13.20) und ein zweites Schiff: nur die erste Landung zählt (13.27 c).
+    GameEvent land;
+    land.kind = EventKind::DropshipLanded;
+    land.pos = {300.0f, 220.0f, 10.0f};
+    r.host.events_.push(land);
+    r.host.events_.push(land);
+    r.step();
+    CHECK_EQ(r.count("C1M1D: Dropship landed"), 1);
+    GameEvent end;
+    end.kind = EventKind::SequenceEnded;
+    end.a = 2;
+    r.host.events_.push(end);
+    r.step();
+    CHECK_EQ(r.count("C1M1D: Scripted Sequence Dying (pSSTask=00000002) (pSSDef=00000000)"), 1);
+    CHECK(r.script.debug_state().find("c1m1d_gelandet: ja") != std::string::npos);
+    // Die Marke aus Welle 7 setzt keine HUD-Bits mehr.
+    GameEvent old;
+    old.kind = EventKind::ScriptSignal;
+    old.text = "c1m1d_hud";
+    old.a = 0x8;
+    r.host.events_.push(old);
+    r.step();
+    CHECK_EQ(r.script.hud_bits() & 0x8u, 0u);
+    CHECK(r.host.outcome == MissionOutcome::Running);
+}
+
+TEST("mission: C1M1D HudState mit derselben Maske nach einer neuen Anweisung zählt erneut (Übung 6 nach Übung 5)") {
+    // Übung 5 verlangt ArrowHead für Trupp 2, Übung 6 ArrowHead für Trupp 1: zweimal dieselbe Maske 0x1 hintereinander.
+    Run r;
+    r.step();
+    r.seconds(1.1);
+    r.finish_dialogue(1);
+    r.instruction(2);
+    r.select_squad(1);
+    r.step();
+    r.finish_dialogue(3);
+    r.instruction(4);
+    r.hud(0x8);
+    r.step();
+    r.finish_dialogue(5);
+    r.instruction(6);
+    r.select_squad(2);
+    r.step();
+    r.finish_dialogue(3);
+    r.instruction(7);
+    r.hud(0x1);
+    r.step();
+    r.finish_dialogue(8);
+    CHECK_EQ(r.script.state(), 6);
+    r.instruction(9);
+    CHECK_EQ(r.script.hud_bits(), 0u);  // Anweisung SS9 hat die Bits genommen (owner_flags3060_take_4ae310)
+    r.select_squad(1);
+    r.hud(0x1);
+    CHECK_EQ(r.count("C1M1D: Squad1 set"), 1);
+}
+
 TEST("mission: C1M1D Resurrect (0x939) wiederholt die angehaltene Übung") {
     Run r;
     r.step();
@@ -418,6 +476,8 @@ TEST("mission: C1M1D Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         {0x57c698, "C1M1D: Terran unit killed UnitID=%d"},
         {0x57c644, "C1M1D: Terran awake UnitID=%d"},
         {0x57c664, "C1M1D: Camera Control End (%d)"},
+        {0x57c6c0, "C1M1D: Dropship landed"},
+        {0x57c604, "C1M1D: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)"},
         {0x57c5c0, "C1M1D: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x)."},
         {0x57c594, "C1M1D: End dialog C1M1D_Dialogue_SS1 ()"},
     };

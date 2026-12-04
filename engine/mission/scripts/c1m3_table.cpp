@@ -7,7 +7,8 @@
 //    mission/script.h DialogueDef. Gespielt über set_flag1_send_1713_4e8340 aus fn_4b3d30 (Ereignisse 4, 8, 0x10, 0x20,
 //    0x80); das Ende vergleicht fn_4b2fe0 (0x1717) mit diesen Adressen. Logzeilen beim Ende 0x56e1cc, 0x56e180,
 //    0x56e144, 0x56e108, 0x56e0cc.
-// 2. Skriptsequenzen: Pfade 0x56e5c8, 0x56e5ac, 0x56e590 (Create, scripted_sequence_load_51ad50).
+// 2. Skriptsequenzen: Pfade 0x56e5c8, 0x56e5ac, 0x56e590 (Create, scripted_sequence_load_51ad50). Schalter aus den
+//    Dateien der Installation (Kamerakomponente mit Befehl "1 1" nur in ret_out.SSE); Datentest.
 // 3. Verwundete: Lagen 0x56dfb0 (6 x 3 float), Richtungen 0x56dff8 (6 x 3 float), Faktoren der Gesundheit 0x56e040
 //    (6 float), Namenszeiger 0x56df94 (6 Zeiger); Typ, Gesicht, Rang und Ausrüstung aus dem Code von fn_4b4c50.
 // 4. Lagerfeuer 0x56df38, 0x56df48, 0x56df58, 0x56df68 (je 3 float, vierter Wert 0), Landerichtung 0x56df88.
@@ -31,9 +32,9 @@ constexpr std::array<C1m3Dialogue, kC1m3DialogueCount> kDialogues = {{
 }};
 
 constexpr std::array<C1m3Sequence, kC1m3SequenceCount> kSequences = {{
-    {kC1m3SequenceInit, 0x56e5c8, "Export/SSE/C1M3/c1m3init.SSE"},
-    {kC1m3SequenceRetIn, 0x56e5ac, "Export/SSE/C1M3/ret_in.SSE"},
-    {kC1m3SequenceRetOut, 0x56e590, "Export/SSE/C1M3/ret_out.SSE"},
+    {kC1m3SequenceInit, 0x56e5c8, "Export/SSE/C1M3/c1m3init.SSE", 0},
+    {kC1m3SequenceRetIn, 0x56e5ac, "Export/SSE/C1M3/ret_in.SSE", 0},
+    {kC1m3SequenceRetOut, 0x56e590, "Export/SSE/C1M3/ret_out.SSE", game::kSequenceCamera},
 }};
 
 constexpr std::array<C1m3Trooper, kC1m3TrooperCount> kTroopers = {{
@@ -86,6 +87,7 @@ constexpr C1m3Values kValues = {
     0x317, 0x315,                // explosion_sound_a, explosion_sound_b
     0x24, 0x23,                  // explosion_effect_a, explosion_effect_b
     0x7b,                        // flare_instance
+    1,                           // rzone_entry_flags: table_add_entry_4f2a80(RZone, 1, 0) in 0x4b4410
 };
 
 }  // namespace

@@ -1,6 +1,6 @@
 // Missionsskript C1M1D, Training "Formations Drill" (Klasse 8, table_entry_init_id08_4eb1b0 0x4eb1b0: Handler
 // c1m1d_mission_handler_4eb210 0x4eb210, Daten 0x74 Byte; docs/engine/ki-missionen.md 3.5 und 6 P11). Paket
-// w7-skripte-training.
+// w7-skripte-training, seit w8-training auf die gemeinsamen Ereignisse umgestellt (Entscheidung 13.27).
 //
 // Eigene Zustandsmaschine mit den Feldern des Originals unter eigenen Namen (Offsets im Kommentar). Gelesen über Ghidra
 // (Decompilat und Disassembly, Projekt des Community-Patches nur lesend) und an den Zeichenketten der Exe:
@@ -41,15 +41,21 @@
 //
 // HUD-Bits (owner_flags3060_test_4ae2e0, owner_flags3060_take_4ae310, Feld +0x3060 des HUD fn_4a73d0): Knopf form_n und
 // Taste F1 bis F8 setzen Bit n - 1 ("Form%d pressed" 0x56c6e8 L_4a882b, "Set formation[%d]" 0x56c81c L_4a8030), Alt+n
-// "Group %d stored" (0x56c8b0, L_4a7a91) setzt Bit n + 7. Das HUD der Engine meldet beides nicht; bis dahin kommt es
-// als Marke kSignalC1m1dHud (Wunsch an ui/ingame bzw. die Integration).
+// "Group %d stored" (0x56c8b0, L_4a7a91) setzt Bit n + 7. In der Engine meldet das HUD das als GameEvent HudState
+// (a = Bitmaske wie +0x3060, Entscheidung 13.27). Das Skript führt die Bits selbst wie +0x3060: jedes HudState setzt
+// seine Bits dazu (owner_flags3060_test_4ae2e0 prüft, owner_flags3060_take_4ae310 löscht nur die Kopie des Skripts).
+// Erwartung an das HUD: ein HudState je Druck von form_n bzw. Alt+n, auch wenn sich die Maske des HUD dabei nicht
+// ändert. Im Original ist das jeder Druck nach einem take (das Feld steht dann auf 0), z.B. ArrowHead für Trupp 1 in
+// Übung 6, nachdem Übung 5 ArrowHead schon für Trupp 2 verlangt hat.
 //
 // Abbildung auf die Engine: 0x91a UnitKilled (Partei Human), 0x927 UnitAwake, 0x931 ScriptSignal "camera", 0x1717
-// DialogueFinished, 0x939 ScriptSignal kSignalC1m1dMessage mit a = 0x939. Gewählt (Flag 0x800000) = UnitSelected, Trupps
-// über Unit::platoon_slot. Nachricht 0x24b (Ziel und Blick) an die Soldaten als Befehl Move des Skripts
+// DialogueFinished, 0x915 DropshipLanded (nur Logzeile "C1M1D: Dropship landed" 0x57c6c0, nur die erste Landung des
+// Strike-Teams, 13.27 c), 0xc13 SequenceEnded (nur Logzeile 0x57c604), +0x3060 HudState, 0x939 ScriptSignal
+// kSignalC1m1dMessage mit a = 0x939 (keine eigene Art, 13.27 d). Gewählt (Flag 0x800000) = UnitSelected, Trupps über
+// mission::strike_team_place. Nachricht 0x24b (Ziel und Blick) an die Soldaten als Befehl Move des Skripts
 // (apply_command, from_player = false). Ohne Gegenstück: 0x10 (Rahmen des Zielfelds blinkt in Zustand 8, Zeichnen
-// über die Renderer-Tabelle +0xd4), 0x915 (die Landung kommt nach 13.20 von der Integration), 0xc13, 0x1413, Ladegruppe
-// 0x20000000 und HUD-Schalter in Create (Engine), set_input_locked_52cfe0, node_acquire_491fa0 (+0x70).
+// über die Renderer-Tabelle +0xd4), 0x1413, Ladegruppe 0x20000000 und HUD-Schalter in Create (Engine),
+// set_input_locked_52cfe0, node_acquire_491fa0 (+0x70).
 #pragma once
 
 #include "core/math.h"
@@ -109,9 +115,7 @@ const C1m1dValues& c1m1d_values();
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Eingehend: HUD-Bits wie +0x3060 des HUD, a = Bitmaske (form_n: 1 << (n - 1); Gruppe n gespeichert: 1 << (n + 7)).
-inline constexpr std::string_view kSignalC1m1dHud = "c1m1d_hud";
-// Eingehend: Nachricht des Originals ohne Engine-Ereignis, a = Nummer (0x939 Resurrect).
+// Eingehend: Nachricht des Originals ohne eigene Art (13.27 d), a = Nummer (0x939 Resurrect).
 inline constexpr std::string_view kSignalC1m1dMessage = "c1m1d_message";
 
 // ---------------------------------------------------------------- Bits des Datenblocks (+0x00)
@@ -197,7 +201,8 @@ private:
     game::units::UnitId reid_ = game::units::kNoUnit;          // +0x5c Major Reid
     std::array<game::units::UnitId, 3> specials_{};            // +0x60..+0x68 Sonderfiguren
     int fail_count_ = 0;         // +0x6c
-    uint32_t hud_bits_ = 0;      // HUD +0x3060 (owner_flags3060)
+    uint32_t hud_bits_ = 0;      // HUD +0x3060 (owner_flags3060), Kopie aus HudState
+    bool landed_ = false;        // erste Landung gemeldet (0x915, 13.27 c)
 
     uint32_t serial_ = 0x40000000u;  // eigene Befehlsnummern (apply_command), getrennt von denen des HUD
     uint64_t cursor_ = 0;

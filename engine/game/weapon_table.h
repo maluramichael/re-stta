@@ -18,8 +18,14 @@ namespace restta::game {
 enum class FireKind : uint8_t {
     Beam,      // Dauerstrahl: Schaden je Tick mal Bildzeit (SPD 0), Leichtgewehr 0x462c80
     Bullet,    // Sofortschuss: Schaden je Schuss durch SPD, Takt 1 / SPD, Smart Rifle 0x468f70
-    Launcher,  // legt ein Geschoss an (Kind der Munition, Nachricht 0x113), Granatwerfer 0x4601e0
+    Launcher,  // legt ein Geschoss an (Kind der Munition, Nachricht 0x113), Granatwerfer 0x4601e0; das Geschoss fliegt
+               // im Bogen zum Zielpunkt (Klasse 0xb0, entry_b0_message_453ec0)
     Melee,     // Nahkampf ohne Geschoss und ohne Treffsicherheitswurf, Bug-Klauen 0x45b800
+    // Seit Welle 8 (w8-waffen):
+    Capture,   // Fanggewehr (Klasse 0xd8, entry_d8_message_46b9d0): legt das Netz an (Kind der Munition, Klasse 0xd9,
+               // entry_d9_message_4526a0), das dem Ziel folgt und es fängt; kein Schaden
+    Plasma,    // Waffe des Plasma-Bugs (Klasse 0xac, entry_ac_on_message_45c490): 0x23b ohne Wirkung, die Angriffsanimation
+               // schickt 0x23c und legt eine Plasmakugel (Typ 0x4c, Klasse 0xad) ohne Schaden an
 };
 
 // Abklingzeit der Klasse: Wert, mit dem attack_check_flags_42d650 die Zeit seit dem letzten Schuss vergleicht.
@@ -78,8 +84,53 @@ inline constexpr float kPopTargetRadiusSq = 900.0f;
 inline constexpr float kPopTargetGreenRadiusSq = 3600.0f;
 inline constexpr float kPopTargetHoldSeconds = 30.0f;
 
+// ---------------------------------------------------------------- Seit Welle 8 (w8-waffen)
+// Granate im Bogen (Klasse 0xb0, entry_b0_message_453ec0): Flugzeit T = Abstand zum Zielpunkt / SPD des Geschosses,
+// waagerecht gleichförmig, Höhe z(t) = z0 + vz t - 4.9 t² mit vz = dz / T + 4.9 T (0x55c5dc = 4.9, 0x55c5f4 = -4.9,
+// Nachricht 0x23b und 0x214). Explosion (Nachricht 0x213), sobald der Abstand² zum Zielpunkt <= 0x55c3b0 = 4 ist, die
+// Flugzeit um ist oder ein Strahl die Welt trifft (ray_vs_bounds_54a280, ray_sphere_tree_trace_549420); Einheiten
+// trifft die Granate im Flug nicht. Schaden an allen Einheiten der Umgebung über fn_4a5280 mit dem Abstand zu ihrer
+// Lage plus 0x55c358 = 2 m in z.
+inline constexpr float kGrenadeHalfGravity = 4.9f;
+inline constexpr float kGrenadeDetonateSq = 4.0f;
+inline constexpr float kBlastHeightOffset = 2.0f;
+// Fangnetz (Klasse 0xd9, entry_d9_message_4526a0, Nachricht 0x213): fliegt mit 2 · SPD des Geschosses (FADD ST0,ST0 bei
+// 0x452eb8) auf die Lage des Ziels zu, bis der Abstand² unter 0x55c404 = 9 liegt; dann fängt es den Bug (0x230 an den
+// Bug, der meldet 0x91d). Danach verliert das Netz je Sekunde HP des Geschosstyps mal 0x55c31c = 0.01 an Gesundheit
+// und verschwindet bei <= 0 (vermutet ohne fremden Schaden: nach 100 s).
+inline constexpr float kNetArriveSq = 9.0f;
+inline constexpr float kNetSpeedFactor = 2.0f;
+inline constexpr float kNetDecayFactor = 0.01f;
+// Plasma-Bug (Klasse 0x98 entry_98_message_448e60, Waffe Klasse 0xac, Kugel Klasse 0xad entry_ad_message_456710):
+// Nachricht 0x31c antwortet 0 bei Abstand <= 0x55c3ec = 10, 2 bei > 0x55c4e4 = 15, sonst 1 (Angriff möglich). Die Kugel
+// (Typ 0x4c, MOV bei 0x45c52a) fliegt gerade mit SPD und verschwindet über z = 0x55c484 = 250 m oder nach dem Zeitgeber
+// 100000 ms (push bei 0x4567ce).
+inline constexpr float kPlasmaMinRange = 10.0f;
+inline constexpr float kPlasmaMaxRange = 15.0f;
+inline constexpr float kPlasmaCeiling = 250.0f;
+inline constexpr float kPlasmaLifetimeSeconds = 100.0f;
+inline constexpr int32_t kPlasmaProjectileType = 0x4c;
+// Klappziel (0x473b10, Nachricht 0x219): Ist die Schadensquelle keine Waffe in der Liste +0xd0 einer Einheit (also ein
+// Geschoss), gilt sie als Typ 0x53 (MOV EAX,0x53 bei 0x4740a6).
+inline constexpr int32_t kPopTargetProjectileType = 0x53;
+// Fangschiff (Klasse 0xba, entry_ba_message_50de30): Befehl 3 der Sequenz "CapShipPickUpBug" (Tabelle 0x589dc8, Name
+// 0x589e54) hebt den Bug auf und meldet 0x91f; gestartet wird die Sequenz "Export/SSE/Specimen_Capture.SSE" (0x56b0c0)
+// von entry_e1_message_493700 (Nachricht 0xf13, aus command_buttons_update_4a98f0 Modus 9) am gefangenen Bug.
+inline constexpr std::string_view kCapturePickupCommand = "CapShipPickUpBug";
+inline constexpr int32_t kCapturePickupCommandIndex = 3;
+inline constexpr int32_t kCapturePickupMessage = 0x91f;
+inline constexpr std::string_view kCaptureSequencePath = "Export/SSE/Specimen_Capture.SSE";
+
+// Zielwahl nach Waffe und Ziel (cmd_allowed_for_type_429d40, aus target_find_nearest_423260): Ein gefangener Bug
+// (Antwort auf 0x24c ungleich 0) ist nie Ziel. Das Fanggewehr (Waffentypen 0xba, 0xbb) nimmt nur die Bugs 0xd, 0xf,
+// 0x10 bis 0x14, 0x17, 0x18, 0x1a bis 0x1c; Waffe 200 (0xc8) keine Kulisse und nicht 0x1e, 0x21, 0x22, 0x24, 0x2d, 0x2e,
+// 0x3c, 0x41; alle übrigen Waffen alles außer Typ 0x1e (die Gewehre 0x9e, 0x9f auch 0x1e). Wanzenlöcher (0x22) sind damit
+// für alle Waffen außer Fanggewehr und 200 Ziele, auch ohne Befehl.
+bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_captured);
+bool capturable_bug_type(int32_t target_type);
+
 // Wert und Fundstelle eines Einzelwerts (für den Datentest).
-enum class ConstantKind : uint8_t { F32, F64, U8 };
+enum class ConstantKind : uint8_t { F32, F64, U8, U32 };
 struct WeaponConstant {
     std::string_view name;
     uint32_t address = 0;

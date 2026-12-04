@@ -17,6 +17,29 @@
 // Modi: Original +0x64 & 3 mit 0 Tarnung, 1 Normal, 2 Angriffslust, 3 Berserker (0x21e; C1M1A prüft 0, 2, 3 über
 // send_255_equals_4e88e0). units::Behaviour hat eine andere Reihenfolge; Umrechnung nur über original_mode.
 //
+// Seit Welle 8 (w8-waffen), Einzelheiten in weapons.cpp:
+// - Zielwahl nach Waffe und Ziel wie cmd_allowed_for_type_429d40 (game/weapon_table.h weapon_may_target): gefangene
+//   Bugs sind nie Ziel, das Fanggewehr nimmt nur fangbare Bugs. Wanzenlöcher (Typ 0x22) beschießen alle übrigen Waffen
+//   auch ohne Befehl (target_find_nearest_423260 ruft cmd_allowed_for_type_429d40, das für 0x22 1 liefert).
+// - Fanggewehr (Klasse 0xd8): Netz als Geschoss (ProjectileSystem, BugCaptured). Abholen: request_pickup startet die
+//   Sequenz des Fangschiffs (SequenceStart, wie entry_e1_message_493700 auf 0xf13), deren Befehl "CapShipPickUpBug"
+//   als SequenceMessage den Bug abholt (CaptureCollected). Ein gefangener Bug feuert nicht und bleibt stehen.
+// - Klappziele zählen den Typ der Schadensquelle (Waffe des Schützen oder 0x53 für Geschosse, 0x473b10), nicht die
+//   erste Waffe des Schützen.
+// - Granaten fliegen im Bogen zum Zielpunkt (ProjectileFlight::Ballistic), Plasma-Bugs feuern ohne Schaden.
+//
+// Befund C3M4 (Durchlauf Welle 7: elf Soldaten tot in 10 s, 26 Schadensereignisse, zusammen 733,2, kein Bug im Bild):
+// Nachgestellt mit restta (Stand Vorbereitung Welle 8, --mission C3M4 --seed 1, Debug "weapons" nach 90 Bildern):
+// der Leutnant (Einheit 67, Granatwerfer 160) zielt auf einen Bauwagen ST_UNIT_TYPE_PE_CONSTRUCTION_VEHICLE der Partei
+// Computer (Einheit 49, Platzierung "P ... 2", 73 m entfernt), "schüsse 3", "treffer 25", "tote 11". Die Granate flog
+// gerade aus 1.2 m Höhe und traf den nächsten Kameraden der Keilform als Einheitenkreis (0.5 + 0.1 m), Explosion mit
+// RANGE 15 der Granate 80 (HP -50, ARM -30, Flag 0x100: ungeteilt) mitten im Team. Im Original fliegt die Granate im
+// Bogen (0x453ec0) und prüft im Flug nur Karte und Kartenobjekte, nicht Einheiten. Plasma-Bugs waren nicht beteiligt
+// (sechs auf der Karte, alle über 300 m entfernt) und machen im Original keinen Schaden (Klasse 0xac hat keinen Fall für
+// 0x23b, die Kugel der Klasse 0xad ruft fn_4a5280 nie). Die Zielwahl selbst ist wie im Original: der Bauwagen (Typ
+// 0x37, Klasse 0xbc antwortet auf 0x21c immer 0) ist ein gültiges Ziel. Korrektur: Bogenflug, Test in
+// test_weapons_combat.cpp mit den Werten der Installation (kein Schaden am Team in 10 s).
+//
 // Phase: tick in Phase C (Waffen und Schaden, architektur.md 14 Verbindungen 2), nach Bewegung und KI.
 #pragma once
 
@@ -118,12 +141,26 @@ public:
     bool valid_target(const units::Unit& a, const units::Unit& b, bool explicit_order) const;
     const WeaponRuntime* runtime(units::UnitId id, int slot) const;
 
+    // ---------------------------------------------------------------- Fang (seit Welle 8)
+    // Kennung der Sequenz des Fangschiffs in SequenceStart::a: Basis plus Kennung des Bugs (vom Paket gewählt, je
+    // Einsatz eindeutig, Entscheidung 13.27 b).
+    static constexpr int32_t kCaptureSequenceBase = 0x0e10000;
+    // Abholen anfordern (entry_e1_message_493700 Nachricht 0xf13, im Original aus command_buttons_update_4a98f0 Modus 9
+    // mit einem gefangenen Bug als Ziel): SequenceStart mit text = kCaptureSequencePath, a = Kennung, unit = Bug, pos =
+    // Lage des Bugs. Rückgabe die Kennung, 0 ohne Fang, schon abgeholt, schon angefordert oder ohne Netz. Das Abholen
+    // selbst kommt mit dem Befehl "CapShipPickUpBug" der Sequenz (SequenceMessage, siehe weapons.cpp).
+    int32_t request_pickup(units::UnitList& units, EventQueue& events, units::UnitId bug);
+    bool captured(units::UnitId bug) const { return projectiles_.captured(bug); }
+
     struct Counters {
         uint64_t attempts = 0;  // Versuche (Nachricht 0x23b)
         uint64_t shots = 0;     // abgegebene Schüsse (Treffer und Fehlschüsse)
         uint64_t hits = 0;      // Schüsse mit Ergebnis 0
         uint64_t misses = 0;    // Ergebnis 0x80
         uint64_t melee = 0;     // Nahkampftreffer
+        uint64_t nets = 0;      // abgefeuerte Fangnetze (seit Welle 8)
+        uint64_t pickups = 0;   // angeforderte Abholungen
+        uint64_t collected = 0; // abgeholte Bugs (CaptureCollected)
     };
     const Counters& counters() const { return counters_; }
 
@@ -155,6 +192,9 @@ private:
     WeaponRuntime make_runtime(units::TypeId weapon, bool harness) const;
     float sight_factor(const units::Unit& target) const;
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
+    void on_sequence_message(units::UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick);
+    void hold_captured(units::Unit& u, uint64_t tick);
+    units::TypeId active_weapon(const units::Unit& u) const;
     units::UnitId choose_target(units::UnitList& units, units::Unit& u, int mode);
     void fire(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target, float dt,
               uint64_t tick);
@@ -172,6 +212,7 @@ private:
     RayTest ray_;
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;
+    std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;
     Counters counters_;
     uint64_t last_tick_ = 0;

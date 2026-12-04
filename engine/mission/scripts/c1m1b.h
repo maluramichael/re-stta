@@ -1,6 +1,6 @@
 // Missionsskript C1M1B, Training "Weapon Proficiency" (Klasse 6, table_entry_init_id06_4e8d90 0x4e8d90: Handler
 // entry_6_message_4e8df0 0x4e8df0, Daten 0x224 Byte; docs/engine/ki-missionen.md 3.5 und 6 P12). Paket
-// w7-skripte-training.
+// w7-skripte-training, seit w8-training auf die gemeinsamen Ereignisse umgestellt (Entscheidung 13.27).
 //
 // Das Original ist eine Nachrichtenfunktion mit einem Datenblock; hier eine eigene Zustandsmaschine mit denselben
 // Feldern unter eigenen Namen (Offsets im Kommentar). Gelesen über Ghidra (Decompilat und Disassembly, Projekt des
@@ -47,10 +47,14 @@
 //          Restzeit). Das Skript meldet den Start als Marke kSignalC1m1bTimer, damit HUD bzw. Taktikkarte ihn zeigen
 //          können.
 //   0x932  ScriptSignal "poptarget.wrong_weapon" (game::kSignalPopWrongWeapon, b = Waffentyp)
-//   0x939  ScriptSignal kSignalC1m1bMessage mit a = 0x939 (Resurrect; kein Gegenstück in der Engine)
+//   0x939  ScriptSignal kSignalC1m1bMessage mit a = 0x939 (Resurrect; keine eigene Art, 13.27 d)
+//   0xc13  SequenceEnded (nur Logzeile "C1M1B: Scripted Sequence Dying ..." 0x57b844; C1M1B startet selbst keine
+//          Sequenz)
 //   0x1717 DialogueFinished (a = SS-Nummer)
-// Ohne Gegenstück und darum nicht nachgebildet: 0xc13 "Scripted Sequence Dying" und 0x1413 "Sound finished" (nur
-// Logzeilen); 0x1016 mit Bit 0x200 (Neustart über die Blende input_dispatch_1014_p4_404210): kein Weg im Skript setzt
+// Ergebnistext der Niederlage (set_string_copy_4f25b0 mit Zeile 0x276) über ScriptHost::set_result_text, nicht mehr als
+// Marke "c1m1b_result_text". Landung über die gemeinsame Marke launch_v (kSignalLaunch, kein Präfix je Level, setzt
+// MissionSystems::bridge_signals um); 0x915 wertet C1M1B nicht aus (keine Verzweigung in 0x4e8df0).
+// Ohne Gegenstück und darum nicht nachgebildet: 0x1413 "Sound finished" (nur Logzeile); 0x1016 mit Bit 0x200 (Neustart über die Blende input_dispatch_1014_p4_404210): kein Weg im Skript setzt
 // Bit 0x200, der Pfad ist tot. Die Ladegruppe der Effekte 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create) und
 // die HUD-Schalter (owner_flag80000_set_4ae340 mit 1, owner_flag28_bit7/bit8 und 0x737 bis 0x739 mit 0) gehören der
 // Engine (app/mission_systems.cpp mission_sound_group, HUD).
@@ -117,8 +121,6 @@ inline constexpr std::string_view kSignalC1m1bTimer = "c1m1b_timer";
 // Ausgehend: Symbol der Taktikkarte (list_entry_add_4f9b40 bzw. list_delete_by_key_4f9c20): a = Art (0xe Klappziel,
 // 0xf Landepunkt), b = 1 anlegen, 0 löschen, unit (Klappziel), pos.
 inline constexpr std::string_view kSignalC1m1bIcon = "c1m1b_icon";
-// Ausgehend: Ergebnistext der Niederlage (set_string_copy_4f25b0 mit locale_get_string(a)), a = Locale-Zeile.
-inline constexpr std::string_view kSignalC1m1bResultText = "c1m1b_result_text";
 // Eingehend: Nachricht des Originals ohne Engine-Ereignis, a = Nummer (0x939 Resurrect).
 inline constexpr std::string_view kSignalC1m1bMessage = "c1m1b_message";
 

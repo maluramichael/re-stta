@@ -162,3 +162,47 @@ TEST("ui: frontend_table Seit Welle 6: Karten und Symbole der Kampagnenseiten in
     for (std::string_view name : {fe::kUnitTypeIcons, fe::kRankIcons, fe::kMiscIcons})
         CHECK(common->find_frame(name) != nullptr);
 }
+
+TEST("ui: frontend_table Seit Welle 8: Medaillen, Teilrahmen der Ausrüstung und DBOverlays") {
+    // Plätze der Rahmenliste (ohne Exe, gegen die eigene Tabelle).
+    const auto list = fe::frame_list();
+    CHECK_EQ(std::string(list[fe::kFrameUnitEquipFront].name), std::string("UnitEquipFront"));
+    CHECK_EQ(std::string(list[fe::kFrameUnitEquipSuit].name), std::string("UnitEquipSuit"));
+    CHECK_EQ(std::string(list[fe::kFrameUnitEquipWeapon].name), std::string("UnitEquipWeapon"));
+    CHECK_EQ(std::string(list[fe::kFrameUnitEquipTech].name), std::string("UnitEquipTech"));
+    CHECK_EQ(std::string(list[fe::kFrameUnitEquipWeaponInv].name), std::string("UnitEquipWeaponInventory"));
+    CHECK_EQ(std::string(list[fe::kFrameUnitEquipTechInv].name), std::string("UnitEquipTechInventory"));
+    CHECK_EQ(std::string(list[fe::kFrameDbOverlays].name), std::string("DBOverlays"));
+    CHECK_EQ(fe::button_id("UG0"), static_cast<int>(fe::kUpgrade0));
+    CHECK_EQ(fe::button_id("UG13"), static_cast<int>(fe::kUpgrade13));
+    CHECK_EQ(fe::button_id("UEWeaponUp"), static_cast<int>(fe::kWeaponUp));
+    CHECK_EQ(fe::button_id("SetDefaultTech"), static_cast<int>(fe::kDefaultTech));
+    CHECK_EQ(fe::button_id("eqw1"), static_cast<int>(fe::kEquipWeapon1));
+    CHECK_EQ(fe::button_id("eqt1"), static_cast<int>(fe::kEquipTech1));
+    CHECK_EQ(fe::button_id("eqi1"), static_cast<int>(fe::kEquipSlot1));
+    CHECK_EQ(fe::button_id("s21"), static_cast<int>(fe::kStrikeSlot21));
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    const auto common = assets::load_b2d(fs, fe::kCommonB2d);
+    REQUIRE(common.ok());
+    const assets::B2dFrame* medals = common->find_frame(fe::kMedalIcons);
+    REQUIRE(medals != nullptr);
+    for (int i = 0; i < 8; ++i) CHECK(medals->find_id(i) != nullptr);  // icon_tables_load_4ae7e0: 8 ab Kennung 0
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    CHECK_EQ(exe.cstring(0x56d400), std::string(fe::kMedalIcons));
+    // Lagentabelle 0x58af28 (table_resolve_4037b0, 12 Byte: Zeiger, Rahmen, Bild): Medaillen an 29/10..17, Name an 29/18,
+    // Beförderung an 29/50, Bild der Gefallenen an 29/60 aus 30/1..3.
+    for (int i = 0; i < 8; ++i) {
+        CHECK_EQ(exe.i32(0x58af4c + static_cast<uint32_t>(i) * 12 + 4), static_cast<int32_t>(fe::kFrameMissionResults));
+        CHECK_EQ(exe.i32(0x58af4c + static_cast<uint32_t>(i) * 12 + 8), 10 + i);
+    }
+    CHECK_EQ(exe.i32(0x58afac + 8), 18);
+    CHECK_EQ(exe.i32(0x58b03c + 8), 50);
+    CHECK_EQ(exe.i32(0x58b048 + 8), 60);
+    for (int i = 0; i < 3; ++i) {
+        CHECK_EQ(exe.i32(0x58b054 + static_cast<uint32_t>(i) * 12 + 4), static_cast<int32_t>(fe::kFrameDbOverlays));
+        CHECK_EQ(exe.i32(0x58b054 + static_cast<uint32_t>(i) * 12 + 8), 1 + i);
+    }
+}

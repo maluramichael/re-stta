@@ -1,8 +1,11 @@
 // Tests des Missionsskripts C1M3 (mission/scripts/c1m3.h) mit einer Attrappe von ScriptHost und echter UnitList und
-// EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Zeit, Dialogende,
-// Wecken der Verwundeten, Tod der Plasma-Bugs und von Terranern, Spezialbefehl "call retrieval", Ende der Sequenzen,
-// Einsteigen ins Rückholboot). Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in
-// der Locale, Rückholzone und Plasma-Bugs von c1m3, Einträge der Sequenz c1m3init. Paket w7-skripte-c1m2.
+// EventQueue. Seit w8-c1m2 nur über die gemeinsamen Ereignisse (Entscheidung 13.27): Der Test erzeugt nur, was
+// Spieler und Systeme im Spiel erzeugen würden (Zeit, Dialogende, Wecken der Verwundeten, Tod der Plasma-Bugs und von
+// Terranern, RetrievalState und RetrievalCalled, SequenceEnded als Antwort auf ein SequenceStart mit derselben Kennung
+// und demselben Pfad, UnitRetrieved der Rückholung, DropshipLanded der Tabellenlandung). Mit RESTTA_DATA: Tabellen,
+// Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Rückholzone und Plasma-Bugs von c1m3,
+// Einträge und Kamerakomponenten der Sequenzen, Pfade und Zonen aus einem ganzen Ablauf. Pakete w7-skripte-c1m2,
+// w8-c1m2.
 #include "test.h"
 
 #include "core/files.h"
@@ -11,6 +14,7 @@
 #include "game_data/locale.h"
 #include "mission/level_table.h"
 #include "mission/mission_files.h"
+#include "mission/retrieval.h"
 #include "mission/scripts/c1m3.h"
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
@@ -100,7 +104,9 @@ public:
     std::string outcome_reason;
 };
 
-// Einsatz: Strike-Team (Leutnant und ein Soldat) und drei Plasma-Bugs (Typ 0x15) wie die Platzierung von c1m3.
+// Einsatz: Strike-Team (Leutnant und ein Soldat) und drei Plasma-Bugs (Typ 0x15) wie die Platzierung von c1m3. Der
+// Test spielt die Systeme: er merkt sich jedes SequenceStart und jede RetrievalZone und beendet Sequenzen nur mit
+// SequenceEnded, das Kennung und Pfad des Starts übernimmt.
 struct Run {
     C1m3Host host;
     C1m3Script script;
@@ -109,6 +115,8 @@ struct Run {
     std::vector<UnitId> plasma;
     uint64_t cursor = 0;
     std::vector<GameEvent> seen;
+    std::vector<GameEvent> starts;  // SequenceStart des Skripts
+    std::vector<GameEvent> zones;   // RetrievalZone des Skripts
 
     Run() {
         Unit l;
@@ -132,7 +140,11 @@ struct Run {
         collect();
     }
     void collect() {
-        host.events_.read(cursor, [&](const GameEvent& e) { seen.push_back(e); });
+        host.events_.read(cursor, [&](const GameEvent& e) {
+            seen.push_back(e);
+            if (e.kind == EventKind::SequenceStart) starts.push_back(e);
+            if (e.kind == EventKind::RetrievalZone) zones.push_back(e);
+        });
     }
     void tick(int n = 1) {
         for (int i = 0; i < n; ++i) {
@@ -142,13 +154,33 @@ struct Run {
         }
     }
     void seconds(double s) { tick(static_cast<int>(s * 30.0 + 0.5)); }
-    void signal(std::string_view text, int32_t a = 0, UnitId unit = kNoUnit) {
-        GameEvent e;
-        e.kind = EventKind::ScriptSignal;
-        e.text = std::string(text);
-        e.a = a;
-        e.unit = unit;
-        host.events_.push(std::move(e));
+    // Abspieler: Ende der zuletzt gestarteten Sequenz mit dieser Kennung (Kennung und Pfad aus dem Start).
+    bool end_sequence(int32_t id) {
+        for (auto it = starts.rbegin(); it != starts.rend(); ++it) {
+            if (it->a != id) continue;
+            GameEvent e;
+            e.kind = EventKind::SequenceEnded;
+            e.a = it->a;
+            e.text = it->text;
+            host.events_.push(std::move(e));
+            return true;
+        }
+        return false;
+    }
+    int started(int32_t id) const {
+        int n = 0;
+        for (const GameEvent& e : starts) n += e.a == id ? 1 : 0;
+        return n;
+    }
+    int zone_actions(RetrievalAction action) const {
+        int n = 0;
+        for (const GameEvent& e : zones) n += e.a == static_cast<int32_t>(action) ? 1 : 0;
+        return n;
+    }
+    void call_retrieval() { host.events_.push(EventKind::RetrievalCalled, leader); }
+    void retrieved(UnitId id) { host.events_.push(EventKind::UnitRetrieved, id, kNoUnit, 0); }
+    void zone_state(RetrievalZoneState st) {
+        host.events_.push(EventKind::RetrievalState, kNoUnit, kNoUnit, 0, static_cast<int32_t>(st));
     }
     void end_dialogue(int number) {
         GameEvent e;
@@ -232,6 +264,13 @@ TEST("mission: C1M3 Create legt die Verwundeten an und findet die Plasma-Bugs") 
     CHECK_EQ(r.host.music[0], 0xc);
     CHECK_EQ(r.count(kSignalC1m3Icon, -1, 1), 6);
     CHECK_EQ(r.count(kSignalC1m3Pointer, 3, 1), 1);
+    // Rückholzone RZone angelegt (c1m3_set_retrieval_zone_4b4410: table_add_entry_4f2a80(RZone, 1, 0)), keine Sequenz.
+    REQUIRE(r.zones.size() == 1u);
+    CHECK_EQ(r.zones[0].a, static_cast<int32_t>(RetrievalAction::Create));
+    CHECK_EQ(r.zones[0].b, 1);
+    CHECK_EQ(r.zones[0].text, std::string("RZone"));
+    CHECK_NEAR(r.zones[0].pos.x, 138.62709f, 1e-4f);
+    CHECK(r.starts.empty());
     char found[64];
     std::snprintf(found, sizeof found, "C1M3: Found plasma bug UnitID=%3u", r.plasma[0]);
     const std::vector<std::string> head = {"C1M3: Create", "C1M3: Set retrieval zone", "C1M3: Play battle music",
@@ -257,7 +296,10 @@ TEST("mission: C1M3 Ablauf vom Lagerfeuer bis zum Sieg (Won)") {
     CHECK(r.logged("C1M3: Setting unit position for <Trooper01>"));
     CHECK(r.logged("C1M3: Setting unit position for <Trooper02>"));
     CHECK_EQ(r.count(kSignalC1m3Place), 2);
-    CHECK_EQ(r.count(kSignalC1m3Sequence, kC1m3SequenceInit), 1);
+    REQUIRE(r.started(kC1m3SequenceInit) == 1);
+    CHECK_EQ(r.starts[0].text, std::string("Export/SSE/C1M3/c1m3init.SSE"));
+    CHECK_EQ(r.starts[0].b, 0);
+    CHECK_EQ(r.starts[0].unit, kNoUnit);
     CHECK_EQ(r.count(kSignalC1m3Fire), 4);
     CHECK_EQ(r.script.state(), 1);
     CHECK_EQ(r.host.status_.objective_line, c1m3_text(1));
@@ -301,39 +343,61 @@ TEST("mission: C1M3 Ablauf vom Lagerfeuer bis zum Sieg (Won)") {
     r.end_dialogue(kC1m3DialogueSs2);
     CHECK(r.logged("C1M3: Cleared for retrieval"));
     CHECK_EQ(r.count(kSignalC1m3Timer, -1, 1), 1);
-    CHECK_EQ(r.count(kSignalC1m3RZone, 1), 1);
+    CHECK_EQ(r.zone_actions(RetrievalAction::Activate), 1);  // table_entry_flag4_set_4f2d00
+    CHECK_EQ(r.zones.back().text, std::string("RZone"));
     CHECK_EQ(r.host.music.back(), 7);
     r.tick();
     CHECK_EQ(r.script.state(), 4);
-    // Rückholung: Boot kommt, landet; alle steigen ein; Boot fliegt ab; nach 24 s gewonnen.
-    r.signal("call_retrieval");
+    // Die Rückholung gibt den Ruf frei (Leutnant nah); das Skript wartet nur auf den Ruf.
+    r.zone_state(RetrievalZoneState::Waiting);
+    r.seconds(2.0);
+    r.zone_state(RetrievalZoneState::Ready);
+    r.tick();
+    CHECK_EQ(r.started(kC1m3SequenceRetIn), 0);
+    // Rückholung: Boot kommt (ret_in ohne Kamera), landet mit dem Ende der Sequenz; alle steigen ein; Boot fliegt ab;
+    // nach 24 s gewonnen.
+    r.call_retrieval();
     r.tick();
     CHECK(r.logged("C1M3:   SGF_C1M3_RETRIEVAL_START cleared."));
     CHECK(r.logged("C1M3:   SGF_C1M3_CLEARED_FOR_RETRIEVAL set."));
-    CHECK_EQ(r.count(kSignalC1m3Sequence, kC1m3SequenceRetIn), 1);
-    r.signal("sequence_end", kC1m3SequenceRetIn);
+    REQUIRE(r.started(kC1m3SequenceRetIn) == 1);
+    CHECK_EQ(r.starts.back().text, std::string("Export/SSE/C1M3/ret_in.SSE"));
+    CHECK_EQ(r.starts.back().b, 0);
+    // Ein zweiter Ruf schreibt die Logzeilen, startet ret_in aber nicht noch einmal (ABWEICHUNG, 13.27 b).
+    r.call_retrieval();
+    r.tick();
+    CHECK(r.logged("C1M3:   SGF_C1M3_RETRIEVAL_START set."));
+    CHECK_EQ(r.started(kC1m3SequenceRetIn), 1);
+    REQUIRE(r.end_sequence(kC1m3SequenceRetIn));
     r.tick();
     CHECK(r.logged("C1M3: Retrieval boat landed"));
-    CHECK_EQ(r.count(kSignalC1m3RZone, 2), 1);
+    CHECK_EQ(r.zone_actions(RetrievalAction::Unlock), 1);  // missioncont_unlock_rzone_4f3180
     // Solange einer am Boden ist, fliegt das Boot nicht ab.
-    r.signal("unit_retrieved", 0, r.leader);
+    r.retrieved(r.leader);
     r.seconds(1.0);
     CHECK(!r.logged("C1M3: Play retrieval out"));
-    r.signal("unit_retrieved", 0, r.soldier);
-    for (const UnitId id : r.script.troopers()) r.signal("unit_retrieved", 0, id);
+    r.retrieved(r.soldier);
+    for (const UnitId id : r.script.troopers()) r.retrieved(id);
     r.tick();
     CHECK(r.logged("C1M3: Play retrieval out"));
     CHECK_EQ(r.host.music.back(), 8);
-    CHECK_EQ(r.count(kSignalC1m3Sequence, kC1m3SequenceRetOut), 1);
+    REQUIRE(r.started(kC1m3SequenceRetOut) == 1);
+    CHECK_EQ(r.starts.back().text, std::string("Export/SSE/C1M3/ret_out.SSE"));
+    CHECK_EQ(r.starts.back().b, game::kSequenceCamera);
     r.seconds(23.8);
     CHECK(r.host.outcome == MissionOutcome::Running);
     r.seconds(0.5);
     CHECK(r.host.outcome == MissionOutcome::Won);
+    CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
     CHECK(r.logged("C1M3: Mission completed"));
     CHECK_EQ(r.script.state(), 5);
-    r.signal("sequence_end", kC1m3SequenceRetOut);
+    REQUIRE(r.end_sequence(kC1m3SequenceRetOut));
     r.tick();
     CHECK(r.logged("C1M3: Final Retrieval sequence ended."));
+    // Jede Sequenz genau einmal, jede mit Pfad unter Export/SSE/C1M3/; Zonen Create, Activate, Unlock.
+    CHECK_EQ(r.starts.size(), 3u);
+    for (const GameEvent& e : r.starts) CHECK(e.text.rfind("Export/SSE/C1M3/", 0) == 0);
+    CHECK_EQ(r.zones.size(), 3u);
     // Reihenfolge der Logmarken.
     CHECK(r.log_index("C1M3: Play SS1A dialogue") < r.log_index("C1M3: Found all wounded troopers"));
     CHECK(r.log_index("C1M3: Found all wounded troopers") < r.log_index("C1M3: Play SS1B dialogue"));
@@ -402,10 +466,104 @@ TEST("mission: C1M3 0x928 ohne Prüfung (ORIGINAL, Sperre im HUD) und Plasma-Bug
     CHECK_EQ(r.host.status_.objective_line, c1m3_text(0));
     CHECK_EQ(r.host.dialogues.back(), kC1m3DialogueSs2);
     // Rückholung ohne "Cleared": das Skript startet ret_in trotzdem.
-    r.signal("call_retrieval");
+    r.call_retrieval();
     r.tick();
     CHECK(r.logged("C1M3:   SGF_C1M3_CLEARED_FOR_RETRIEVAL cleared."));
-    CHECK_EQ(r.count(kSignalC1m3Sequence, kC1m3SequenceRetIn), 1);
+    CHECK_EQ(r.started(kC1m3SequenceRetIn), 1);
+}
+
+TEST("mission: C1M3 Landung der Tabelle vor dem ersten Bild: Lagerfeuer und c1m3init nur einmal") {
+    // Die Engine setzt das Strike-Team ohne launch_v nach der Startplatz-Tabelle ab und meldet DropshipLanded
+    // (13.20). In C1M3 ist die einzige Landung des Originals die eigene aus c1m3_begin_mission_4b3cb0; die der Tabelle
+    // ist nie die erste und darf das Lagerfeuer nicht ein zweites Mal anlegen (13.27 c).
+    Run r;
+    GameEvent e;
+    e.kind = EventKind::DropshipLanded;
+    e.pos = vec3{593.42f, 1105.94f, 5.72f};
+    r.host.events_.push(e);
+    r.tick();
+    e.unit = 4242;  // ein Landungsschiff später
+    r.host.events_.push(e);
+    r.seconds(1.0);
+    CHECK_EQ(r.started(kC1m3SequenceInit), 1);
+    int landed = 0, fires = 0;
+    for (const std::string& l : r.host.lines) {
+        landed += l == "C1M3: Dropship landed" ? 1 : 0;
+        fires += l == "C1M3: Begin camp fire scene" ? 1 : 0;
+    }
+    CHECK_EQ(landed, 1);
+    CHECK_EQ(fires, 1);
+    CHECK_EQ(r.count(kSignalC1m3Fire), 4);
+    CHECK_EQ(r.script.state(), 1);
+}
+
+TEST("mission: C1M3 liest die Marken je Level aus Welle 7 nicht mehr") {
+    // Ein umgestelltes Skript reagiert nur auf die Arten aus game/events.h (13.27 a). Die früheren Eingangsmarken
+    // bleiben ohne Wirkung; geprüft wird hier, dass sie nichts auslösen.
+    Run r;
+    r.to_cleared();
+    const size_t lines = r.host.lines.size();
+    for (const char* mark : {"call_retrieval", "sequence_end", "unit_retrieved", "dropship_landed"}) {
+        GameEvent e;
+        e.kind = EventKind::ScriptSignal;
+        e.text = mark;
+        e.a = kC1m3SequenceRetIn;
+        e.unit = r.leader;
+        r.host.events_.push(std::move(e));
+    }
+    r.tick();
+    CHECK_EQ(r.started(kC1m3SequenceRetIn), 0);
+    CHECK_EQ(r.zone_actions(RetrievalAction::Unlock), 0);
+    CHECK(!(r.script.bits() & kC1m3RetrievalStart));
+    CHECK_EQ(r.host.lines.size(), lines);
+    // SequenceEnded mit unbekannter Kennung zählt nicht; die Kennung allein entscheidet, nicht die Schreibweise des
+    // Pfads.
+    r.call_retrieval();
+    r.tick();
+    GameEvent e;
+    e.kind = EventKind::SequenceEnded;
+    e.a = 9;
+    r.host.events_.push(e);
+    r.tick();
+    CHECK(!r.logged("C1M3: Retrieval boat landed"));
+    e.a = kC1m3SequenceRetIn;
+    e.text = "export/sse/c1m3/ret_in.sse";
+    r.host.events_.push(e);
+    r.tick();
+    CHECK(r.logged("C1M3: Retrieval boat landed"));
+}
+
+TEST("mission: C1M3 Pfade der SequenceStart und Notizen der RetrievalZone eines ganzen Ablaufs gibt es") {
+    // Ganzer Weg bis zum Sieg ohne Daten; die Pfade und Notizen, die das Skript dabei schickt, prüft der Datenteil.
+    Run r;
+    r.to_cleared();
+    r.call_retrieval();
+    r.tick();
+    REQUIRE(r.end_sequence(kC1m3SequenceRetIn));
+    r.tick();
+    r.retrieved(r.leader);
+    r.retrieved(r.soldier);
+    for (const UnitId id : r.script.troopers()) r.retrieved(id);
+    r.tick();
+    REQUIRE(r.end_sequence(kC1m3SequenceRetOut));
+    r.seconds(24.5);
+    REQUIRE(r.host.outcome == MissionOutcome::Won);
+    CHECK_EQ(r.starts.size(), 3u);
+    CHECK_EQ(r.zones.size(), 3u);
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    for (const GameEvent& e : r.starts) {
+        CHECK(files::iequals(std::string_view(e.text).substr(0, 11), "Export/SSE/"));
+        if (!fs.read_all(e.text).has_value()) test::fail(__FILE__, __LINE__, "Sequenz fehlt: " + e.text);
+    }
+    auto file = nav::load_nav_file(fs, "c1m3");
+    REQUIRE(file.ok());
+    auto built = nav::NavMesh::build(*file);
+    REQUIRE(built.ok());
+    const nav::NavMesh mesh = built.take();
+    for (const GameEvent& e : r.zones)
+        if (mesh.find_by_note(e.text) == nav::kNoIndex) test::fail(__FILE__, __LINE__, "Knoten fehlt: " + e.text);
 }
 
 // ---------------------------------------------------------------- Daten
@@ -619,4 +777,26 @@ TEST("mission: C1M3 Rückholzone, drei Plasma-Bugs und Plätze der Sequenz c1m3i
     CHECK(text.find("Name=Trooper19") == std::string::npos);
     CHECK(text.find("Name=Fire01") != std::string::npos);
     CHECK(text.find("Name=Fire02") != std::string::npos);
+    // Kamera: kSequenceCamera genau dann, wenn eine Komponente den Befehl 1 hat (Zeile "N<k>C<j>=1 ..."): nur ret_out;
+    // ret_in trägt eine Komponente "Camera" ohne Befehl.
+    for (const C1m3Sequence& q : c1m3_sequences()) {
+        const auto bytes = fs.read_all(q.path);
+        REQUIRE(bytes.has_value());
+        const std::string t(bytes->begin(), bytes->end());
+        bool camera = false;
+        size_t pos = 0;
+        while (pos < t.size()) {
+            size_t nl = t.find('\n', pos);
+            if (nl == std::string::npos) nl = t.size();
+            const std::string line = t.substr(pos, nl - pos);
+            pos = nl + 1;
+            const size_t eq = line.find('=');
+            if (line.size() < 4 || line[0] != 'N' || eq == std::string::npos) continue;
+            const std::string key = line.substr(0, eq);  // "N<k>C<j>"
+            const size_t c = key.find('C');
+            if (c == std::string::npos || c < 2 || key[1] < '0' || key[1] > '9') continue;
+            if (line.compare(eq + 1, 2, "1 ") == 0) camera = true;
+        }
+        CHECK_EQ(camera, (q.flags & game::kSequenceCamera) != 0);
+    }
 }

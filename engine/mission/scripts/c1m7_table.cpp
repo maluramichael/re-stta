@@ -14,6 +14,8 @@
 //    0x574d10 bis 0x574d6f).
 // 4. Einzelwerte: Gleitkommakonstanten 0x55c30c bis 0x55c8b4, Zahlen und Dauern aus dem Code der Funktionen (Typen
 //    0x86, 0x18, 0x45, Töne, Locale-Zeilen 0x2c7 und 0x2d0).
+// 5. Skriptsequenzen: Pfade 0x575298, 0x575278, 0x575258 (Create, scripted_sequence_load_51ad50); Schalter der Kamera
+//    aus den .sse der Installation (Befehl 1 der Komponente "Camera"), nicht aus der Exe.
 // Nur Zahlen und Bezeichner, keine Texte für den Spieler.
 #include "mission/scripts/c1m7.h"
 
@@ -32,6 +34,14 @@ constexpr std::array<C1m7Dialogue, kC1m7DialogueCount> kDialogues = {{
     {kC1m7Ss7b, "SS7B", 0x574a40, {0x6, 0xa5, 0x384, -1, -1, 0}},
     {kC1m7Ss8, "SS8", 0x574a58, {0x6, 0xa6, 0x384, -1, -1, 0}},
     {kC1m7Ss9, "SS9", 0x574a70, {0x1a, 0xa7, 0x397, -1, -1, 0}},
+}};
+
+// Kamera (flags): Komponente "Camera" mit Befehl "N0C0=1 1" in SS5 und SS6 (SS6 schaltet sie mit "N1C0=1 0" wieder
+// ab); init hat keine Kamera (Datentest in tests/mission/test_c1m7.cpp gegen die Dateien der Installation).
+constexpr std::array<C1m7Sequence, kC1m7SequenceCount> kSequences = {{
+    {kC1m7SeqInit, 0x575298, "Export/SSE/c1m7/c1m7_init.SSE", 0},
+    {kC1m7SeqSs5, 0x575278, "Export/SSE/c1m7/c1m7_SS5.SSE", game::kSequenceCamera},
+    {kC1m7SeqSs6, 0x575258, "Export/SSE/c1m7/c1m7_SS6.SSE", game::kSequenceCamera},
 }};
 
 constexpr std::array<C1m7Point, 4> kFlares = {{
@@ -138,6 +148,14 @@ const C1m7Dialogue* c1m7_dialogue(int number) {
 const C1m7Dialogue* c1m7_dialogue_tag(std::string_view tag) {
     for (const C1m7Dialogue& d : kDialogues)
         if (d.tag == tag) return &d;
+    return nullptr;
+}
+
+std::span<const C1m7Sequence> c1m7_sequences() { return kSequences; }
+
+const C1m7Sequence* c1m7_sequence(int32_t index) {
+    for (const C1m7Sequence& q : kSequences)
+        if (q.index == index) return &q;
     return nullptr;
 }
 

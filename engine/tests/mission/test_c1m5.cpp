@@ -1,9 +1,12 @@
 // Tests des Missionsskripts C1M5 (mission/scripts/c1m5.h) mit einer Attrappe von ScriptHost und echter UnitList und
-// EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden: Knoten betreten, Zeit,
-// Tod von Einheiten, Fang eines Hoppers mit dem Fanggerät, Rückholung rufen, Befehle und Ende der Sequenzen (die die
-// Integration aus dem Abspielen der SSE-Dateien meldet) und das Entfernen zurückgeholter Einheiten.
-// Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Knoten und Zonen im
-// Wegnetz von c1m5. Paket w7-skripte-c1m4.
+// EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Entscheidung 13.27):
+// Knoten betreten ("node:<Notiz>"), Zeit, Dialogende, Tod von Einheiten (UnitKilled), Landung (DropshipLanded von
+// Tabellenlandung und Landungsschiff, DropshipDone), Fang des Hoppers (BugCaptured, dann CaptureCollected), Nachrichten
+// und Ende der Sequenzen (SequenceMessage, SequenceEnded nur nach SequenceStart mit derselben Kennung und demselben Pfad),
+// Rückholung (RetrievalState, RetrievalCalled, RetrievalBoatLanded, UnitRetrieved erst nach den passenden RetrievalZone).
+// Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Pfade und Kamera der
+// Sequenzen unter export/sse, Knoten und Zonen im Wegnetz von c1m5 und der Sieg mit dem echten Wegnetz.
+// Pakete w7-skripte-c1m4, w8-c1m4.
 #include "test.h"
 
 #include "core/files.h"
@@ -11,6 +14,7 @@
 #include "game_data/locale.h"
 #include "mission/controller.h"
 #include "mission/level_table.h"
+#include "mission/retrieval.h"
 #include "mission/script_registry.h"
 #include "mission/scripts/c1m5.h"
 #include "mission/scripts/scripts.h"
@@ -114,7 +118,11 @@ struct Run {
     UnitId trooper = kNoUnit;
     uint64_t tick_no = 0;
     uint64_t cursor = 0;
-    std::vector<GameEvent> signals;
+    std::vector<GameEvent> signals;  // ScriptSignal
+    std::vector<GameEvent> starts;   // SequenceStart
+    std::vector<GameEvent> rates;    // SequenceRate
+    std::vector<GameEvent> zones;    // RetrievalZone
+    std::vector<int32_t> ended;      // Kennungen, deren SequenceEnded der Test geschickt hat
 
     // capture: Fanggerät (Typ 0xba) als Waffe 0 des Leutnants.
     explicit Run(bool capture = true, nav::NavMesh* mesh = nullptr) {
@@ -136,7 +144,13 @@ struct Run {
     }
     void collect() {
         host.events_.read(cursor, [&](const GameEvent& e) {
-            if (e.kind == EventKind::ScriptSignal) signals.push_back(e);
+            switch (e.kind) {
+                case EventKind::ScriptSignal: signals.push_back(e); break;
+                case EventKind::SequenceStart: starts.push_back(e); break;
+                case EventKind::SequenceRate: rates.push_back(e); break;
+                case EventKind::RetrievalZone: zones.push_back(e); break;
+                default: break;
+            }
         });
     }
     void step(int n = 1) {
@@ -150,6 +164,15 @@ struct Run {
     void push(GameEvent e) {
         host.events_.push(std::move(e));
         step();
+    }
+    void push(EventKind kind, UnitId unit = kNoUnit, int32_t a = 0, int32_t b = 0, UnitId other = kNoUnit) {
+        GameEvent e;
+        e.kind = kind;
+        e.unit = unit;
+        e.other = other;
+        e.a = a;
+        e.b = b;
+        push(e);
     }
     void signal(std::string_view text, int32_t a = 0, UnitId unit = kNoUnit) {
         GameEvent e;
@@ -169,12 +192,65 @@ struct Run {
     }
     void killed(UnitId unit) {
         const Unit* u = host.units_.find(unit);
+        const int32_t type = u ? static_cast<int32_t>(u->type) : 0;
         if (Unit* m = host.units_.find(unit)) m->flags |= game::units::UnitDead;
+        push(EventKind::UnitKilled, unit, type);
+    }
+    // ---------------------------------------------------------------- Sequenzen (Abspieler)
+    const GameEvent* started(C1m5Sequence s) const {
+        for (auto it = starts.rbegin(); it != starts.rend(); ++it)
+            if (it->a == static_cast<int32_t>(s)) return &*it;
+        return nullptr;
+    }
+    int start_count(C1m5Sequence s) const {
+        int n = 0;
+        for (const GameEvent& e : starts) n += e.a == static_cast<int32_t>(s) ? 1 : 0;
+        return n;
+    }
+    bool running(C1m5Sequence s) const {
+        return started(s) && std::count(ended.begin(), ended.end(), static_cast<int32_t>(s)) < start_count(s);
+    }
+    void end_sequence(C1m5Sequence s) {
+        REQUIRE(running(s));
         GameEvent e;
-        e.kind = EventKind::UnitKilled;
-        e.unit = unit;
-        e.a = u ? static_cast<int32_t>(u->type) : 0;
+        e.kind = EventKind::SequenceEnded;
+        e.a = static_cast<int32_t>(s);
+        e.text = started(s)->text;
+        ended.push_back(e.a);
         push(e);
+    }
+    // Nachricht eines Objekts der laufenden Sequenz s.
+    void message(C1m5Sequence s, int32_t number, std::string_view command) {
+        REQUIRE(running(s));
+        GameEvent e;
+        e.kind = EventKind::SequenceMessage;
+        e.a = number;
+        e.text = std::string(command);
+        push(e);
+    }
+    // ---------------------------------------------------------------- Rückholung und Fang
+    int zone_count(RetrievalAction a, std::string_view note) const {
+        int n = 0;
+        for (const GameEvent& e : zones) n += e.a == static_cast<int32_t>(a) && files::iequals(e.text, note) ? 1 : 0;
+        return n;
+    }
+    void call_retrieval() {
+        REQUIRE(zone_count(RetrievalAction::Activate, kC1m5NodeRDoor) > 0);
+        push(EventKind::RetrievalState, kNoUnit, 0, static_cast<int32_t>(RetrievalZoneState::Ready));
+        push(EventKind::RetrievalCalled, lt);
+    }
+    void board(UnitId unit) {
+        REQUIRE(zone_count(RetrievalAction::Unlock, kC1m5NodeRDoor) > 0);
+        if (Unit* u = host.units_.find(unit)) u->flags |= game::units::UnitHidden | game::units::UnitNoSelect;
+        push(EventKind::UnitRetrieved, unit, 0);
+    }
+    // Fang mit dem Fanggerät (0x91d an den Bug), dann abgeholt (0x91f der Klasse 0xba an die Mission).
+    void capture(UnitId bug) {
+        const Unit* u = host.units_.find(bug);
+        REQUIRE(u != nullptr);
+        const int32_t type = static_cast<int32_t>(u->type);
+        push(EventKind::BugCaptured, bug, type, 0, lt);
+        push(EventKind::CaptureCollected, bug, type);
     }
     int count(std::string_view line) const {
         return static_cast<int>(std::count(host.lines.begin(), host.lines.end(), std::string(line)));
@@ -184,26 +260,176 @@ struct Run {
         for (const GameEvent& e : signals) n += e.text == text && (a == -1000 || e.a == a) ? 1 : 0;
         return n;
     }
-    const GameEvent* last_signal(std::string_view text) const {
-        for (auto it = signals.rbegin(); it != signals.rend(); ++it)
-            if (it->text == text) return &*it;
-        return nullptr;
-    }
     int hoppers() const {
         int n = 0;
         host.units_.for_each([&](const Unit& u) { n += u.type == 0x13 && u.alive() ? 1 : 0; });
         return n;
     }
-    // Landung, Ende der Sequenz DropShip, SS1, SS2, Ende ss2, SS4: Ziel 3.
+    UnitId first_hopper() const {
+        UnitId id = kNoUnit;
+        host.units_.for_each([&](const Unit& u) {
+            if (id == kNoUnit && u.type == 0x13 && u.alive()) id = u.id;
+        });
+        return id;
+    }
+    // Landung, Ende der Sequenzen Initialise und DropShip, SS1, SS2, Ende ss2, SS4: Ziel 3.
     void to_objective3() {
-        signal(kSignalC1m5DropshipLanded);
-        signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::DropShip));
+        push(EventKind::DropshipLanded);
+        end_sequence(C1m5Sequence::Initialise);
+        end_sequence(C1m5Sequence::DropShip);
         node("SS1", lt);
         node("SS2", lt);
-        signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::Ss2));
+        end_sequence(C1m5Sequence::Ss2);
         node("SS4", lt);
     }
 };
+
+// Weg zum Sieg nur mit Ereignissen des Spiels (Bericht: Weg des Spielers).
+void play_to_win(Run& r) {
+    const C1m5Values& v = c1m5_values();
+    r.push(EventKind::DropshipLanded);
+    r.push(EventKind::DropshipLanded, 999);  // das Landungsschiff der Sequenz meldet auch: zählt nicht
+    CHECK_EQ(static_cast<int>(r.host.music.size()), 1);
+    CHECK_EQ(r.host.music.back(), v.battle_music);
+    CHECK_EQ(r.script.state(), 1);
+    r.seconds(8.2);
+    CHECK_EQ(r.script.state(), 2);
+    r.push(EventKind::DropshipDone, 999);
+    CHECK_EQ(r.count("Dropship complete!"), 1);
+    r.end_sequence(C1m5Sequence::Initialise);
+    r.end_sequence(C1m5Sequence::DropShip);
+    CHECK(!r.script.busy());
+    // Fort Smith (SS1), Pioniere (SS2, Sequenz ss2 mit Pionier und Kapsel, EngineerTalk).
+    r.node("SS1", r.lt);
+    CHECK_EQ(r.count("[c1m5] Unit entering Fort Smith!"), 1);
+    CHECK_EQ(r.script.objective(), 1);
+    CHECK_EQ(r.host.objective_lines.back(), 0x2a8);
+    CHECK_EQ(r.count_signal(kSignalC1m5Bugholes, 0x344), 1);
+    r.push(EventKind::DialogueFinished, kNoUnit, 0);
+    r.node("SS2", r.lt);
+    REQUIRE(r.running(C1m5Sequence::Ss2));
+    CHECK_EQ(r.started(C1m5Sequence::Ss2)->unit, r.script.engineer(0));
+    CHECK_EQ(r.started(C1m5Sequence::Ss2)->other, r.script.capsule());
+    CHECK_EQ(r.started(C1m5Sequence::Ss2)->b, game::kSequenceCamera);
+    r.message(C1m5Sequence::Ss2, kC1m5MsgEngineerTalk, kC1m5CmdEngineerTalk);
+    CHECK_EQ(r.host.dialogues.back(), 1);
+    r.end_sequence(C1m5Sequence::Ss2);
+    // Fackel (SS3, Sequenz ss3 mit Rate 2).
+    r.node("SS3", r.lt);
+    REQUIRE(r.running(C1m5Sequence::Ss3));
+    REQUIRE(!r.rates.empty());
+    CHECK_EQ(r.rates.back().a, static_cast<int32_t>(C1m5Sequence::Ss3));
+    CHECK_EQ(r.rates.back().value, v.flare_rate);
+    r.end_sequence(C1m5Sequence::Ss3);
+    // Familie (SS4): ein Bug in 10 m hält sie zurück, bis er tot ist.
+    Unit bug;
+    bug.side = Side::Computer;
+    bug.kind = game::units::UnitKind::Bug;
+    bug.type = static_cast<game::units::TypeId>(0x10);
+    bug.place(r.host.nodes["SS4"] + vec3{6.0f, 0.0f, 0.0f}, 0);
+    const UnitId b = r.host.units_.add(bug);
+    r.node("SS4", r.lt);
+    CHECK_EQ(r.script.objective(), 3);
+    CHECK_EQ(r.host.objective_lines.back(), 0x2aa);
+    r.step(5);
+    CHECK(!r.script.family_found());
+    r.killed(b);
+    CHECK(r.script.family_found());
+    CHECK_EQ(r.count("[c1m5] Unit entering SS4 (found family)!"), 1);
+    CHECK_EQ(r.host.dialogues.back(), 2);
+    CHECK_EQ(r.host.last_def.unknown_10, 0x92);  // zweite Zeile des Dialogs
+    CHECK_EQ(r.script.objective(), 4);
+    CHECK_EQ(r.host.objective_lines.back(), 0x2ab);
+    CHECK_EQ(r.script.state(), 6);
+    CHECK_EQ(r.hoppers(), 3);
+    REQUIRE(r.running(C1m5Sequence::Ss4));
+    CHECK_EQ(r.started(C1m5Sequence::Ss4)->unit, r.script.engineer(0));
+    CHECK_EQ(r.started(C1m5Sequence::Ss4)->other, r.script.civilian());
+    // Hopper gefangen: erst BugCaptured (0x91d, wertet das Skript nicht aus), dann abgeholt (0x91f): Ziel 5, 10 s
+    // später Ziel 6 mit Dialog und aktiver Zone RDoor.
+    const UnitId hopper = r.first_hopper();
+    REQUIRE(hopper != kNoUnit);
+    r.push(EventKind::BugCaptured, hopper, 0x13, 0, r.lt);
+    CHECK_EQ(r.script.objective(), 4);
+    r.push(EventKind::CaptureCollected, hopper, 0x13);
+    CHECK_EQ(r.script.objective(), 5);
+    r.seconds(9.8);
+    CHECK_EQ(r.script.objective(), 5);
+    r.seconds(0.4);
+    CHECK_EQ(r.script.objective(), 6);
+    CHECK_EQ(r.host.objective_lines.back(), 0x2ad);
+    CHECK_EQ(r.host.dialogues.back(), 3);
+    CHECK_EQ(r.zone_count(RetrievalAction::Activate, kC1m5NodeRDoor), 1);
+    // 60 s nach dem letzten Nullen von +0x04: Zone CDoor aktiv, frei, Sequenz ss4 läuft mit Rate 1 weiter; das
+    // Zivilschiff landet (CivsShipLand), die Sequenz endet.
+    r.seconds(50.5);
+    CHECK_EQ(r.script.state(), 7);
+    CHECK_EQ(r.zone_count(RetrievalAction::Activate, kC1m5NodeCDoor), 1);
+    REQUIRE(!r.rates.empty());
+    CHECK_EQ(r.rates.back().a, static_cast<int32_t>(C1m5Sequence::Ss4));
+    CHECK_EQ(r.rates.back().value, v.civil_ship_rate);
+    r.message(C1m5Sequence::Ss4, kC1m5MsgCivsShipLand, kC1m5CmdCivsShipLand);
+    CHECK_EQ(r.zone_count(RetrievalAction::Unlock, kC1m5NodeCDoor), 1);
+    r.end_sequence(C1m5Sequence::Ss4);
+    CHECK_EQ(r.zone_count(RetrievalAction::Deactivate, kC1m5NodeCDoor), 1);
+    // Rückholung: Ruf frei, Ruf, Ret-in (zweiter Klick ohne Wirkung), Boot gelandet, Ende von Ret-in öffnet RDoor.
+    r.call_retrieval();
+    CHECK_EQ(r.count("C1M5: called for retrieval boat"), 1);
+    CHECK_EQ(r.script.objective(), 7);
+    REQUIRE(r.running(C1m5Sequence::RetIn));
+    CHECK_EQ(r.started(C1m5Sequence::RetIn)->b, 0);
+    r.push(EventKind::RetrievalCalled, r.lt);
+    CHECK_EQ(r.start_count(C1m5Sequence::RetIn), 1);
+    CHECK_EQ(r.count("C1M5: called for retrieval boat"), 1);
+    {
+        GameEvent boat;
+        boat.kind = EventKind::RetrievalBoatLanded;
+        boat.pos = r.script.zone(0).pos;
+        r.push(boat);
+    }
+    r.end_sequence(C1m5Sequence::RetIn);
+    CHECK_EQ(r.zone_count(RetrievalAction::Unlock, kC1m5NodeRDoor), 1);
+    r.push(EventKind::RetrievalState, kNoUnit, 0, static_cast<int32_t>(RetrievalZoneState::Open));
+    r.board(r.trooper);
+    r.step(3);
+    CHECK_EQ(r.count("Unit entering R-Zone: Ret boat out!"), 0);
+    r.board(r.lt);
+    CHECK_EQ(r.count("Unit entering R-Zone: Ret boat out!"), 1);
+    CHECK_EQ(r.host.music.back(), v.victory_music);
+    REQUIRE(r.started(C1m5Sequence::RetOut) != nullptr);
+    CHECK_EQ(r.started(C1m5Sequence::RetOut)->b, game::kSequenceCamera);
+    CHECK_EQ(r.script.state(), 12);
+    r.seconds(9.8);
+    CHECK(r.host.outcome == MissionOutcome::Running);
+    r.seconds(0.4);
+    CHECK(r.host.outcome == MissionOutcome::Won);
+    CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
+    CHECK_EQ(r.script.state(), 2);
+    CHECK_EQ(r.host.status_.result_line, -1);
+    r.end_sequence(C1m5Sequence::RetOut);
+}
+
+// Die Datei führt die Kamera: Komponente "Name=Camera" mit einem Befehl "1 1" (Befehl 1, Wert 1).
+bool sse_camera_on(std::string_view text) {
+    bool camera = false;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string_view::npos) end = text.size();
+        std::string_view line = text.substr(pos, end - pos);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+        if (!line.empty() && line.front() == '[') {
+            camera = false;
+        } else if (line.substr(0, 5) == "Name=") {
+            camera = line.substr(5) == "Camera";
+        } else if (camera && !line.empty() && line.front() == 'N') {
+            const size_t eq = line.find('=');
+            if (eq != std::string_view::npos && line.substr(eq + 1) == "1 1") return true;
+        }
+        pos = end + 1;
+    }
+    return false;
+}
 
 }  // namespace
 
@@ -227,16 +453,24 @@ TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen
     }
     CHECK(r.script.engineer(2) != kNoUnit);
     CHECK(r.script.capsule() != kNoUnit);
-    // Sequenzen Initialise (an der Kapsel) und DropShip, Wanzenlöcher 0x35b, erster Ton, vier Symbole, zwei Zonen.
-    const GameEvent* init = nullptr;
-    for (const GameEvent& e : r.signals)
-        if (e.text == kSignalC1m5SseStart && e.a == static_cast<int32_t>(C1m5Sequence::Initialise)) init = &e;
-    REQUIRE(init != nullptr);
-    CHECK_EQ(init->unit, r.script.capsule());
-    CHECK_EQ(r.count_signal(kSignalC1m5SseStart, static_cast<int32_t>(C1m5Sequence::DropShip)), 1);
+    // Sequenzen Initialise (Darsteller: die Kapsel) und DropShip (Kamera), Pfade aus der Tabelle.
+    REQUIRE(r.starts.size() == 2u);
+    CHECK_EQ(r.starts[0].a, static_cast<int32_t>(C1m5Sequence::Initialise));
+    CHECK_EQ(r.starts[0].unit, r.script.capsule());
+    CHECK_EQ(r.starts[0].b, 0);
+    CHECK_EQ(r.starts[1].a, static_cast<int32_t>(C1m5Sequence::DropShip));
+    CHECK_EQ(r.starts[1].b, game::kSequenceCamera);
+    for (const GameEvent& e : r.starts)
+        CHECK_EQ(e.text, std::string(c1m5_sequences()[static_cast<size_t>(e.a)].path));
+    // Zwei Zonen an den Türen: RDoor Rückholzone (Schalter 1), CDoor 0x80.
+    REQUIRE(r.zones.size() == 2u);
+    CHECK_EQ(r.zones[0].a, static_cast<int32_t>(RetrievalAction::Create));
+    CHECK_EQ(r.zones[0].text, std::string(kC1m5NodeRDoor));
+    CHECK_EQ(r.zones[0].b, static_cast<int32_t>(kC1m5ZoneRetrieval));
+    CHECK_EQ(r.zones[1].text, std::string(kC1m5NodeCDoor));
+    CHECK_EQ(r.zones[1].b, static_cast<int32_t>(kC1m5ZoneFlag80));
     CHECK_EQ(r.count_signal(kSignalC1m5Bugholes, 0x35b), 1);
     CHECK_EQ(r.count_signal(kSignalC1m5Icon), 4);
-    CHECK_EQ(r.count_signal(kSignalC1m5Zone, static_cast<int32_t>(C1m5ZoneAction::Add)), 2);
     REQUIRE(r.host.effects.size() == 1u);
     CHECK_EQ(r.host.effects[0], v.ambient_effect);
     CHECK_EQ(r.host.objective_lines.back(), 0x2a7);
@@ -246,30 +480,29 @@ TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen
     CHECK_EQ(r.script.ambient_started(), 5);
     CHECK_EQ(static_cast<int>(r.host.effects.size()), 5);
     CHECK(r.script.debug_state().find("c1m5_pioniere:") != std::string::npos);
+    CHECK(r.script.debug_state().find("c1m5_landung: 0") != std::string::npos);
     CHECK_EQ(r.count_signal("launch_v"), 0);
+    CHECK_EQ(r.count_signal("c1m5_sse_start"), 0);
+    CHECK_EQ(r.count_signal("c1m5_zone"), 0);
 }
 
 TEST("mission: C1M5 Knoten sperren, solange eine Sequenz läuft; Pioniere lösen SS3 und SS4 nicht aus") {
     Run r;
     r.node("SS1", r.lt);  // Landungsschiff läuft noch (+0x88)
     CHECK_EQ(r.count("[c1m5] Unit entering Fort Smith!"), 0);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::DropShip));
+    r.end_sequence(C1m5Sequence::DropShip);
     CHECK(!r.script.busy());
     // SS2 ohne SS1: holt SS1 nach (Symbol), Sequenz ss2 mit Pionier und Kapsel.
     r.node("SS2", r.trooper);
     CHECK_EQ(r.count("[c1m5] Unit entering SS2 (found engineers) !"), 1);
     CHECK_EQ(r.script.objective(), 2);
-    const GameEvent* ss2 = r.last_signal(kSignalC1m5SseStart);
-    REQUIRE(ss2 != nullptr);
-    CHECK_EQ(ss2->a, static_cast<int32_t>(C1m5Sequence::Ss2));
-    CHECK_EQ(ss2->unit, r.script.engineer(0));
-    CHECK_EQ(ss2->other, r.script.capsule());
+    REQUIRE(r.running(C1m5Sequence::Ss2));
     // SS4 während ss2: nichts; Pionier nach dem Ende: nichts; Soldat: Ziel 3.
     r.node("SS4", r.lt);
     CHECK_EQ(r.script.objective(), 2);
-    r.signal(kSignalC1m5SseCmd, 0x93a);
+    r.message(C1m5Sequence::Ss2, kC1m5MsgEngineerTalk, kC1m5CmdEngineerTalk);
     CHECK_EQ(r.host.dialogues.back(), 1);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::Ss2));
+    r.end_sequence(C1m5Sequence::Ss2);
     CHECK((r.script.bits() & kC1m5BitSs2Ended) != 0);
     r.node("SS4", r.script.engineer(0));
     CHECK_EQ(r.script.objective(), 2);
@@ -277,12 +510,11 @@ TEST("mission: C1M5 Knoten sperren, solange eine Sequenz läuft; Pioniere lösen
     r.node("SS3", r.lt);
     CHECK_EQ(r.count("[c1m5] Unit entering SS3 (see flare)!"), 1);
     CHECK_EQ(r.host.effects.back(), c1m5_values().flare_effect);
-    const GameEvent* rate = r.last_signal(kSignalC1m5SseRate);
-    REQUIRE(rate != nullptr);
-    CHECK_EQ(rate->value, 2.0f);
+    REQUIRE(!r.rates.empty());
+    CHECK_EQ(r.rates.back().value, 2.0f);
     r.node("SS4", r.lt);
     CHECK_EQ(r.script.objective(), 2);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::Ss3));
+    r.end_sequence(C1m5Sequence::Ss3);
     // Ziel 3 (Zeile 0x2aa); ohne Bug am Knoten findet das Skript die Familie im selben Bild (Ziel 4).
     r.node("SS4", r.lt);
     CHECK(std::find(r.host.objective_lines.begin(), r.host.objective_lines.end(), 0x2aa) !=
@@ -291,92 +523,49 @@ TEST("mission: C1M5 Knoten sperren, solange eine Sequenz läuft; Pioniere lösen
     CHECK_EQ(r.script.objective(), 4);
 }
 
-TEST("mission: C1M5 Ablauf von Fort Smith bis Mission completed (Won)") {
+TEST("mission: C1M5 Ablauf von Fort Smith bis Mission completed (Won) nur mit Ereignissen des Spiels") {
     Run r;
-    const C1m5Values& v = c1m5_values();
-    r.signal(kSignalC1m5DropshipLanded);
-    CHECK_EQ(r.host.music.back(), v.battle_music);
-    CHECK_EQ(r.script.state(), 1);
-    r.seconds(8.2);
-    CHECK_EQ(r.script.state(), 2);
-    r.signal(kSignalC1m5DropshipComplete);
-    CHECK_EQ(r.count("Dropship complete!"), 1);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::DropShip));
-    r.node("SS1", r.lt);
-    CHECK_EQ(r.count("[c1m5] Unit entering Fort Smith!"), 1);
-    CHECK_EQ(r.script.objective(), 1);
-    CHECK_EQ(r.host.objective_lines.back(), 0x2a8);
-    CHECK_EQ(r.host.dialogues.back(), 0);
-    CHECK_EQ(r.count_signal(kSignalC1m5Bugholes, 0x344), 1);
-    r.node("SS2", r.lt);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::Ss2));
-    // Ein Bug im Umkreis von 10 m um SS4 hält die Familie zurück, bis er tot ist.
-    Unit bug;
-    bug.side = Side::Computer;
-    bug.kind = game::units::UnitKind::Bug;
-    bug.type = static_cast<game::units::TypeId>(0x10);
-    bug.place(r.host.nodes["SS4"] + vec3{6.0f, 0.0f, 0.0f}, 0);
-    const UnitId b = r.host.units_.add(bug);
-    r.node("SS4", r.lt);
-    CHECK_EQ(r.script.objective(), 3);
-    CHECK_EQ(r.host.objective_lines.back(), 0x2aa);
-    r.step(5);
-    CHECK(!r.script.family_found());
-    r.killed(b);
-    CHECK(r.script.family_found());
-    CHECK_EQ(r.count("[c1m5] Unit entering SS4 (found family)!"), 1);
-    CHECK_EQ(r.host.dialogues.back(), 2);
-    CHECK_EQ(r.host.last_def.unknown_10, 0x92);  // zweite Zeile des Dialogs
-    CHECK_EQ(r.script.objective(), 4);
-    CHECK_EQ(r.host.objective_lines.back(), 0x2ab);
-    CHECK_EQ(r.script.state(), 6);
-    CHECK_EQ(r.hoppers(), 3);
-    const GameEvent* ss4 = r.last_signal(kSignalC1m5SseStart);
-    REQUIRE(ss4 != nullptr);
-    CHECK_EQ(ss4->a, static_cast<int32_t>(C1m5Sequence::Ss4));
-    CHECK_EQ(ss4->other, r.script.civilian());
-    // Ein Hopper wird gefangen: Ziel 5, 10 s später Ziel 6 mit Dialog und aktiver Rückholzone.
-    r.signal(kSignalC1m5Captured, 0x13);
-    CHECK_EQ(r.script.objective(), 5);
-    r.seconds(9.8);
-    CHECK_EQ(r.script.objective(), 5);
-    r.seconds(0.4);
-    CHECK_EQ(r.script.objective(), 6);
-    CHECK_EQ(r.host.objective_lines.back(), 0x2ad);
-    CHECK_EQ(r.host.dialogues.back(), 3);
-    CHECK((r.script.zone(0).flags & 0x4u) != 0);
-    // 60 s nach dem letzten Nullen von +0x04: Zone CDoor aktiv, frei, Sequenz ss4 läuft mit Rate 1 weiter.
-    r.seconds(50.5);
-    CHECK_EQ(r.script.state(), 7);
-    CHECK((r.script.zone(1).flags & 0x4u) != 0);
-    const GameEvent* rate = r.last_signal(kSignalC1m5SseRate);
-    REQUIRE(rate != nullptr);
-    CHECK_EQ(rate->a, static_cast<int32_t>(C1m5Sequence::Ss4));
-    CHECK_EQ(rate->value, 1.0f);
-    r.signal(kSignalC1m5SseCmd, 0x93b);
-    CHECK((r.script.zone(1).flags & 0x20u) != 0);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::Ss4));
-    CHECK((r.script.zone(1).flags & 0x4u) == 0);
-    // Rückholung rufen, Ret-in landet, das Strike-Team steigt ein.
-    r.signal(kSignalC1m5CallRetrieval);
-    CHECK_EQ(r.count("C1M5: called for retrieval boat"), 1);
-    CHECK_EQ(r.script.objective(), 7);
-    r.signal(kSignalC1m5SseEnd, static_cast<int32_t>(C1m5Sequence::RetIn));
-    CHECK((r.script.zone(0).flags & 0x20u) != 0);
-    r.host.remove(r.trooper);
-    r.step(3);
-    CHECK_EQ(r.count("Unit entering R-Zone: Ret boat out!"), 0);
-    r.host.remove(r.lt);
+    play_to_win(r);
+    for (const GameEvent& e : r.starts) {
+        REQUIRE(e.a >= 0 && e.a < kC1m5SequenceCount);
+        CHECK_EQ(e.text, std::string(c1m5_sequences()[static_cast<size_t>(e.a)].path));
+    }
+    for (const GameEvent& e : r.zones) CHECK(e.text == kC1m5NodeRDoor || e.text == kC1m5NodeCDoor);
+    CHECK(r.script.debug_state().find("c1m5_landung: 1") != std::string::npos);
+    CHECK(r.script.debug_state().find("an_bord 2") != std::string::npos);
+}
+
+TEST("mission: C1M5 alte Marken je Level und BugCaptured wirken nicht mehr") {
+    Run r;
+    r.signal("c1m5_dropship_landed");
+    r.signal("c1m5_sse_end", static_cast<int32_t>(C1m5Sequence::DropShip));
+    r.signal("sequence_end", static_cast<int32_t>(C1m5Sequence::DropShip));
+    CHECK(r.host.music.empty());
+    CHECK(r.script.busy());
+    CHECK_EQ(r.script.state(), 0);
+    r.to_objective3();
     r.step();
-    CHECK_EQ(r.count("Unit entering R-Zone: Ret boat out!"), 1);
-    CHECK_EQ(r.host.music.back(), v.victory_music);
-    CHECK_EQ(r.count_signal(kSignalC1m5SseStart, static_cast<int32_t>(C1m5Sequence::RetOut)), 1);
-    CHECK_EQ(r.script.state(), 12);
-    r.seconds(9.8);
-    CHECK(r.host.outcome == MissionOutcome::Running);
-    r.seconds(0.4);
-    CHECK(r.host.outcome == MissionOutcome::Won);
-    CHECK_EQ(r.script.state(), 2);
+    REQUIRE(r.script.objective() == 4);
+    const UnitId hopper = r.first_hopper();
+    REQUIRE(hopper != kNoUnit);
+    r.signal("c1m5_captured", 0x13, hopper);
+    r.push(EventKind::BugCaptured, hopper, 0x13, 0, r.lt);
+    r.step(3);
+    CHECK_EQ(r.script.objective(), 4);
+    // Ein abgeholter Bug eines anderen Typs zählt nicht; der Hopper schon.
+    r.push(EventKind::CaptureCollected, hopper, 0x10);
+    CHECK_EQ(r.script.objective(), 4);
+    r.capture(hopper);
+    CHECK_EQ(r.script.objective(), 5);
+    r.signal("c1m5_call_retrieval");
+    r.signal("call_retrieval");
+    CHECK(r.started(C1m5Sequence::RetIn) == nullptr);
+    // Die Befehle der Sequenzen gelten auch über den Text (a = 0).
+    Run t;
+    t.end_sequence(C1m5Sequence::DropShip);
+    t.node("SS2", t.lt);
+    t.message(C1m5Sequence::Ss2, 0, kC1m5CmdEngineerTalk);
+    CHECK_EQ(t.host.dialogues.back(), 1);
 }
 
 TEST("mission: C1M5 ohne Fanggerät endet der Tod eines Terraners sofort verloren (ORIGINAL)") {
@@ -387,6 +576,7 @@ TEST("mission: C1M5 ohne Fanggerät endet der Tod eines Terraners sofort verlore
     CHECK(r.host.outcome == MissionOutcome::Lost);
     CHECK((r.script.bits() & kC1m5BitNoCapture) != 0);
     CHECK(r.script.debug_state().find("c1m5_grund: 688") != std::string::npos);  // 0x2b0
+    CHECK_EQ(r.host.status_.result_line, 0x2b0);
     CHECK_EQ(r.count_signal(kSignalC1m5SseDetach, static_cast<int32_t>(C1m5Sequence::Ss2)), 1);
 }
 
@@ -394,10 +584,11 @@ TEST("mission: C1M5 mit Fanggerät kein Verlust, nach dem Fang zählt es nicht m
     Run r(true);
     r.killed(r.trooper);
     CHECK(r.host.outcome == MissionOutcome::Running);
+    CHECK_EQ(r.host.status_.result_line, -1);
     // Der Leutnant selbst trägt das Gerät: stirbt er, prüft das Skript die übrigen (keine) -> verloren. Nach dem Fang
     // nicht mehr.
     Run r2(true);
-    r2.signal(kSignalC1m5Captured, 0x13);
+    r2.push(EventKind::CaptureCollected, kNoUnit, 0x13);
     r2.killed(r2.lt);
     CHECK(r2.host.outcome == MissionOutcome::Running);
     Run r3(true);
@@ -426,11 +617,7 @@ TEST("mission: C1M5 mit Fanggerät kein Verlust, nach dem Fang zählt es nicht m
     r4.step();
     REQUIRE(r4.script.family_found());
     REQUIRE(r4.hoppers() == 3);
-    UnitId first = kNoUnit;
-    r4.host.units_.for_each([&](const Unit& u) {
-        if (first == kNoUnit && u.type == 0x13) first = u.id;
-    });
-    r4.killed(first);
+    r4.killed(r4.first_hopper());
     CHECK_EQ(r4.hoppers(), 3);
     const SpawnRequest& last = r4.host.spawns.back();
     CHECK_EQ(static_cast<int>(last.type), 0x13);
@@ -523,6 +710,13 @@ TEST("mission: C1M5 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(has(kMain, kMainSize, with({0x3d}, static_cast<uint32_t>(v.capture_first))));    // cmp eax, 0xba
     CHECK(has(kMain, kMainSize, with({0x3d}, static_cast<uint32_t>(v.capture_last))));     // cmp eax, 0xbb
     CHECK(has(kMain, kMainSize, with({0x3d}, 0x1f4u + static_cast<uint32_t>(v.capture_slots) * 4)));  // cmp eax, 0x20c
+    // Verteiler: add eax, -0x91f (0xfffff6e1) vor der Bytetabelle 0x4b7da0; deren Eintrag 0 (0x91f, abgeholt) führt
+    // zum Fall mit cmp [esp+0x50], 0x13, Eintrag 9 (0x928) zur Rückholung; 0x91d liegt vor der Tabelle.
+    CHECK(has(kMain, kMainSize, with({0x05}, 0xfffff6e1u)));
+    const auto table = exe.bytes(0x4b7da0, 23);
+    REQUIRE(table.size() == 23u);
+    CHECK_EQ(static_cast<int>(table[0]), 0);
+    CHECK_EQ(static_cast<int>(table[0x928 - 0x91f]), 1);
     // dispatch_113_create_6_objects_4b7dc0 (619 Byte) und dispatch_113_computer_4b80b0 (198 Byte).
     for (const int t : {v.engineer_type, v.civilian_type, v.child_type, v.capsule_type})
         CHECK(has(0x4b7dc0, 619, le(static_cast<uint32_t>(t))));
@@ -567,7 +761,30 @@ TEST("mission: C1M5 Zieltexte stehen in der Locale") {
     CHECK(!loc->line(v.failure_line).empty());
 }
 
-TEST("mission: C1M5 Knoten und Zonen im Wegnetz von c1m5") {
+TEST("mission: C1M5 Sequenzen stehen unter export/sse, Kamera wie in der Datei, Befehle und Pioniere") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    for (const C1m5SequenceFile& s : c1m5_sequences()) {
+        CHECK(files::iequals(s.path.substr(0, 11), "Export/SSE/"));
+        CHECK(fs.exists(s.path));
+        const auto text = fs.read_text(s.path);
+        REQUIRE(text.has_value());
+        CHECK_EQ(sse_camera_on(*text), s.camera);
+    }
+    const auto ss2 = fs.read_text(c1m5_sequences()[static_cast<size_t>(C1m5Sequence::Ss2)].path);
+    const auto ss3 = fs.read_text(c1m5_sequences()[static_cast<size_t>(C1m5Sequence::Ss3)].path);
+    const auto ss4 = fs.read_text(c1m5_sequences()[static_cast<size_t>(C1m5Sequence::Ss4)].path);
+    REQUIRE(ss2.has_value());
+    REQUIRE(ss3.has_value());
+    REQUIRE(ss4.has_value());
+    CHECK(ss2->find("\"ssc1m5ss2Task\" \"" + std::string(kC1m5CmdEngineerTalk) + "\"") != std::string::npos);
+    CHECK(ss4->find("\"ssc1m5ss4Task\" \"" + std::string(kC1m5CmdCivsShipLand) + "\"") != std::string::npos);
+    for (const C1m5Engineer& e : c1m5_engineers()) CHECK(ss2->find("Name=" + std::string(e.entry)) != std::string::npos);
+    CHECK(ss3->find("Name=" + std::string(kC1m5Flare)) != std::string::npos);
+}
+
+TEST("mission: C1M5 Knoten und Zonen im Wegnetz von c1m5, Sieg mit dem echten Wegnetz") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
@@ -592,15 +809,42 @@ TEST("mission: C1M5 Knoten und Zonen im Wegnetz von c1m5") {
         });
         CHECK(found >= 1);
     }
-    // Zonen RDoor und CDoor mit verschiedenen RZone; ein Soldat in CDoor hält das Zivilschiff auf.
-    Run run(true, &mesh);
     const nav::NodeIndex ss4 = mesh.find_by_note(kC1m5NodeSs4);
+    REQUIRE(ss4 != nav::kNoIndex);
+    {
+        // Zonen RDoor und CDoor mit verschiedenen RZone; ein Soldat in CDoor hält das Zivilschiff auf.
+        Run run(true, &mesh);
+        for (const UnitId id : {run.lt, run.trooper}) run.host.units_.find(id)->position = mesh.node(ss4).pos;
+        REQUIRE(run.script.zone(0).node != nav::kNoIndex);
+        REQUIRE(run.script.zone(1).node != nav::kNoIndex);
+        CHECK(run.script.zone(0).node != run.script.zone(1).node);
+        run.host.units_.find(run.trooper)->position = mesh.node(run.script.zone(1).node).pos;
+        run.step();
+        CHECK_EQ(run.script.zone(1).count, 1);
+        CHECK_EQ(run.script.zone(0).count, 0);
+    }
+    // Sieg mit dem echten Wegnetz: jede RetrievalZone nennt eine Notiz des Netzes und liegt am Knoten RZone daneben,
+    // jedes SequenceStart einen Pfad der Installation.
+    Run run(true, &mesh);
     for (const UnitId id : {run.lt, run.trooper}) run.host.units_.find(id)->position = mesh.node(ss4).pos;
-    REQUIRE(run.script.zone(0).node != nav::kNoIndex);
-    REQUIRE(run.script.zone(1).node != nav::kNoIndex);
-    CHECK(run.script.zone(0).node != run.script.zone(1).node);
-    run.host.units_.find(run.trooper)->position = mesh.node(run.script.zone(1).node).pos;
-    run.step();
-    CHECK_EQ(run.script.zone(1).count, 1);
-    CHECK_EQ(run.script.zone(0).count, 0);
+    play_to_win(run);
+    CHECK(run.host.outcome == MissionOutcome::Won);
+    REQUIRE(!run.zones.empty());
+    for (const GameEvent& e : run.zones) {
+        const nav::NodeIndex door = mesh.find_by_note(e.text);
+        REQUIRE(door != nav::kNoIndex);
+        bool next_to_rzone = false;
+        for (const nav::LinkIndex l : mesh.node(door).links) {
+            const nav::NodeIndex o = mesh.link(l).other(door);
+            if (files::iequals(mesh.node(o).note, "RZone") && mesh.node(o).pos.x == e.pos.x &&
+                mesh.node(o).pos.y == e.pos.y)
+                next_to_rzone = true;
+        }
+        CHECK(next_to_rzone);
+    }
+    REQUIRE(run.starts.size() == 7u);
+    for (const GameEvent& e : run.starts) {
+        CHECK(files::iequals(std::string_view(e.text).substr(0, 11), "export/sse/"));
+        CHECK(fs.exists(e.text));
+    }
 }

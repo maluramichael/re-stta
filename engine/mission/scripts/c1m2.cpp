@@ -1,4 +1,5 @@
-// Missionsskript C1M2 (Paket w7-skripte-c1m2). Ablauf, Zielkette und Belege im Kopf von c1m2.h.
+// Missionsskript C1M2 (Paket w7-skripte-c1m2, seit w8-c1m2 auf den gemeinsamen Ereignissen, Entscheidung 13.27).
+// Ablauf, Zielkette und Belege im Kopf von c1m2.h.
 //
 // Abbildung der Nachrichten des Originals (fn_4b1a30) auf die Engine:
 //   1 Create                       -> create()
@@ -6,16 +7,18 @@
 //   8 je Bild                      -> tick(): erst alle neuen Ereignisse, dann on_frame()
 //   0x913 Knoten betreten          -> ScriptSignal "node:<Notiz>" (MissionController); nur Einheiten des Strike-Teams
 //   0x914 Knoten verlassen         -> ohne Gegenstück (die Steuerung meldet kein Verlassen); zählte nur +0x1e0
-//   0x915 Landung                  -> ScriptSignal "dropship_landed"
-//   0x916 Landungsschiff fertig    -> ScriptSignal "dropship_complete" (nur Logzeile)
+//   0x915 Landung                  -> DropshipLanded, nur die erste (13.27 c; L_4b2930 setzt Zustand 1 ohne Zählung)
+//   0x916 Landungsschiff fertig    -> DropshipDone (nur Logzeile)
 //   0x918 Wanzenloch zerstört      -> UnitKilled mit a = 0x22 (cleanup_spawn_effects_43b540), je Einheit einmal
 //   0x919 Leutnant tot             -> UnitKilled einer Einheit mit UnitLeader: Zeit +0x0c nach +0x10
-//   0x928 Rückholung gerufen       -> ScriptSignal "call_retrieval"
-//   0x92c (Landungsschiff, solange die Sequenz DropShip läuft: Instanz 0xf4) -> ohne Gegenstück, nicht nachgebildet
+//   0x928 Rückholung gerufen       -> RetrievalCalled (HUD, Sonderbefehl "call retrieval")
+//   0x92c Landungsschiff (L_4b2a7e, solange +0x1a4 die Instanz DropShip hält: Instanz 0xf4 SSDropShipLeave)
+//                                  -> SequenceMessage a = 0x92c ohne Wirkung: das Strike-Team setzt in der Engine die
+//                                     Tabellenlandung ab (13.20, 13.21 a)
 //   0x939 Resurrect                -> ohne Gegenstück (Testnachricht; holt +0x10 nach +0x0c)
-//   0x93a aus der Sequenz ss2      -> ScriptSignal "c1m2_show_asthetic"
-//   0xc13 Sequenz zu Ende          -> ScriptSignal "sequence_end" (a = Index)
-//   0x1c14 Überflug zu Ende        -> ScriptSignal "flyby_end"
+//   0x93a aus der Sequenz ss2B     -> SequenceMessage a = 0x93a (ssc1m2ss2_on_message_501120)
+//   0xc13 Sequenz zu Ende          -> SequenceEnded (a = Index in c1m2_sequences())
+//   0x1c14 Überflug zu Ende        -> ScriptSignal kSignalFlybyEnd (keine eigene Art)
 // Den Zufall nimmt das Skript in derselben Reihenfolge wie das Original aus host.rng() (auch die rand() in
 // sound_play_random_near_camera_4fe810); was andere Objekte des Originals dazwischen ziehen, fehlt.
 #include "mission/scripts/c1m2.h"
@@ -23,7 +26,9 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "mission/commands.h"
+#include "mission/retrieval.h"
 #include "mission/scripts/scripts.h"
+#include "mission/sequence_player.h"
 #include "world/terrain_file.h"
 #include "world/world.h"
 
@@ -58,8 +63,9 @@ float add_time(float t, double seconds) { return static_cast<float>(seconds + st
 // ---------------------------------------------------------------- Lebenslauf
 
 // Create (Nachricht 1). Reihenfolge wie fn_4b1a30: Datenblock nullen, Ansicht und Zeitgeber (Engine), Sequenzen laden,
-// Modelle vorladen (Engine), Kartenobjekte verbergen, Zahl der Wanzenlöcher, Zeit der Explosionen (rand), RZone,
-// Soldaten an SS2B und SS2C (je drei rand), Tongruppe 0x40 (Engine: mission_sound_group), Sequenz DropShip starten.
+// Modelle vorladen (Engine), Kartenobjekte verbergen, Zahl der Wanzenlöcher, Zeit der Explosionen (rand), RZone
+// (foreach_result_488110, nur gefunden: table_add_entry_4f2a80(Knoten, 1, 0) als RetrievalZone Create), Soldaten an
+// SS2B und SS2C (je drei rand), Tongruppe 0x40 (Engine: mission_sound_group), Sequenz DropShip starten.
 void C1m2Script::create(ScriptHost& host) {
     *this = C1m2Script{};  // rep stosd über 0xaa Dwords
     cursor_ = host.events().next_seq();
@@ -80,7 +86,10 @@ void C1m2Script::create(ScriptHost& host) {
     });
     effect_timer_ = 0.0f;
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
-    rzone_ = host.node_position(kC1m2RZone);  // foreach_result_488110; table_add_entry_4f2a80(RZone, 1, 0): Engine
+    rzone_ = host.node_position(kC1m2RZone);  // foreach_result_488110
+    if (rzone_)
+        (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m2RZone, *rzone_,
+                                      v.rzone_entry_flags);
     if (const auto at = host.node_position(kC1m2Ss2b)) spawn_troopers(host, *at, group_a_);
     if (const auto at = host.node_position(kC1m2Ss2c)) spawn_troopers(host, *at, group_b_);
     sequence_busy_ = true;
@@ -112,24 +121,34 @@ void C1m2Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (e.text.size() > kSignalNodePrefix.size() &&
                 e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0) {
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
-            } else if (e.text == kSignalDropshipLanded) {  // 0x915
-                state_ = 1;
-                timer_ = 0.0f;
-            } else if (e.text == kSignalDropshipComplete) {  // 0x916
-                host.log("Dropship complete!");             // 0x56dd54
-            } else if (e.text == kSignalCallRetrieval) {    // 0x928
-                // ORIGINAL: Das Skript prüft nicht, ob die Löcher zerstört sind; die Sperre liegt im HUD (+0x28 Bit
-                // 0x100), frei erst bei aktiver Zone und Leutnant nahe RZone (MISSCONT, Kopf von c1m2.h bei
-                // kSignalC1m2RZone). Test "0x928 wirkt ohne Prüfung".
-                flag_4c_ = true;
-                start_sequence(host, kC1m2SequenceRetIn);
-            } else if (e.text == kSignalSequenceEnd) {  // 0xc13
-                on_sequence_end(host, e.a);
-            } else if (e.text == kSignalC1m2ShowAsthetic) {  // 0x93a
-                set_instance_hidden(host, 0, false);
             } else if (e.text == kSignalFlybyEnd) {  // 0x1c14
                 flyby_active_ = false;
             }
+            break;
+        case EventKind::DropshipLanded:  // 0x915
+            // Zwei Sender in der Engine (Tabellenlandung mit unit = kNoUnit, Objekt SSDropShip des Abspielers): nur die
+            // erste Landung zählt (13.27 c). Das Original zählt keine Schiffe, es setzt nur Zustand 1 und die Zeit
+            // (L_4b2930); eine zweite Landung setzte es mitten im Einsatz auf Zustand 1 zurück.
+            if (landed_) break;
+            landed_ = true;
+            state_ = 1;
+            timer_ = 0.0f;
+            break;
+        case EventKind::DropshipDone:   // 0x916
+            host.log("Dropship complete!");  // 0x56dd54
+            break;
+        case EventKind::SequenceEnded:  // 0xc13
+            // Kennung a wie beim Start (13.27 b; im Original der Zeiger der Definition, L_4b2b72). Den Pfad (text)
+            // prüft das Skript nicht, der Abspieler darf ihn in eigener Schreibweise zurückgeben.
+            if (e.a < 0 || e.a >= kC1m2SequenceCount) break;
+            on_sequence_end(host, e.a);
+            break;
+        case EventKind::SequenceMessage:
+            if (e.a == kC1m2MessageShowAsthetic) set_instance_hidden(host, 0, false);  // L_4b2c7c
+            // kC1m2MessageDropshipLeave (0x92c): Absetzen über die Tabellenlandung, siehe Kopf.
+            break;
+        case EventKind::RetrievalCalled:  // 0x928
+            on_call_retrieval(host);
             break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
@@ -146,6 +165,19 @@ void C1m2Script::on_event(ScriptHost& host, const GameEvent& e) {
         }
         default: break;
     }
+}
+
+// 0x928 (L_4b2b03): +0x4c = 1, Sequenz ret-in. ORIGINAL: Das Skript prüft nicht, ob die Löcher zerstört sind; die
+// Sperre liegt im HUD (+0x28 Bit 0x100), frei erst bei aktiver Zone und Leutnant nahe RZone (MISSCONT,
+// mission/retrieval.h). Test "0x928 wirkt ohne Prüfung".
+// ABWEICHUNG: Das Original legt bei jedem 0x928 eine neue Instanz von ret-in an (+0x1cc überschrieben, ein zweites
+// Boot stürzt ab). Hier startet ret-in höchstens einmal, weil die Kennung einer Sequenz je Einsatz eindeutig ist
+// (13.27 b) und ein zweites SequenceEnded derselben Kennung den Ablauf nicht mehr ändert (+0x54 ist dann gesetzt).
+void C1m2Script::on_call_retrieval(ScriptHost& host) {
+    flag_4c_ = true;
+    if (retrieval_started_) return;
+    retrieval_started_ = true;
+    start_sequence(host, kC1m2SequenceRetIn);
 }
 
 // 0x913: Einheit mit Flag 0x10000 (+0x18; vermutet: Strike-Team) betritt die Region eines Knotens; Vergleich der
@@ -197,16 +229,39 @@ void C1m2Script::on_bughole_destroyed(ScriptHost& host) {
             host.show_objective(kC1m2TextRetrieval);  // send_72b_4add70(locale_get_string(0x294), 1)
             timer_ = 0.0f;
             flag_4c_ = false;
-            // table_entry_flag4_set_4f2d00(RZone): Zone aktiv (Freigabe des Rufs danach durch MISSCONT).
-            signal(host, kSignalC1m2RZone, 1, 0, 0.0f, kNoUnit, rzone_.value_or(vec3{}));
+            // table_entry_flag4_set_4f2d00(+0x168): Zone aktiv; den Ruf gibt danach die Rückholung frei
+            // (table_entries_update_4f2ea0: Leutnant höchstens 40 m vom Knoten, kein Terraner in der Region der Zone,
+            // Befund w8-rueckholung in mission/retrieval.h).
+            (void)mission::retrieval_zone(host.events(), RetrievalAction::Activate, kC1m2RZone,
+                                          rzone_.value_or(vec3{}));
         }
+        objective_text_.clear();
         host.show_objective(objective_line_);  // send_72b_4add70(+0x68, 1)
         return;
     }
-    // ABWEICHUNG: Der Text "%s %d %s" (0x56dd30, Zeile 0x292, Zahl, Zeile 0x293) passt nicht durch
-    // ScriptHost::show_objective(int); gezeigt wird Zeile 0x292, die Zahl steht in debug_state (Wunsch im Bericht).
-    objective_line_ = bugholes_left_ == 1 ? kC1m2TextOneLeft : kC1m2TextCountHead;
+    if (bugholes_left_ == 1) {
+        objective_line_ = kC1m2TextOneLeft;  // strcpy(+0x68, locale_get_string(0x291))
+        objective_text_.clear();
+        host.show_objective(objective_line_);
+        return;
+    }
+    show_count(host);  // L_4b2a40: "%s %d %s" mit +0x60 (auch unter 0, ORIGINAL, siehe oben)
+}
+
+// sprintf(+0x68, "%s %d %s" 0x56dd30, locale_get_string(0x292), +0x60, locale_get_string(0x293)),
+// send_72b_4add70(+0x68, 1). In der Engine: Zeile 0x292 als Rückfall (MissionStatus::objective_line, ohne Locale) und der zusammengesetzte
+// Text über ScriptHost::show_objective_text (MissionStatus::objective_text, das HUD zeigt ihn vor der Zeile).
+// ABWEICHUNG: +0x68 fasst 0x100 Byte (bis +0x168) und sprintf prüft keine Grenze; hier snprintf mit Grenze.
+void C1m2Script::show_count(ScriptHost& host) {
+    objective_line_ = kC1m2TextCountHead;
+    const std::string head = host.locale_text(kC1m2TextCountHead);
+    const std::string tail = host.locale_text(kC1m2TextCountTail);
+    char buf[0x100];
+    std::snprintf(buf, sizeof buf, "%s %d %s", head.c_str(), bugholes_left_, tail.c_str());  // kC1m2CountFormat
+    objective_text_ = buf;
     host.show_objective(objective_line_);
+    // Ohne Locale (beide Teile leer) bleibt es bei der Zeile; sonst stünde nur die Zahl im HUD.
+    if (!head.empty() || !tail.empty()) host.show_objective_text(objective_text_);
 }
 
 // 0xc13 (Nachricht der Sequenz an die Mission, b = Sequenz): +0x1dc = 0 bei jeder Sequenz, dann ret-in oder DropShip.
@@ -228,8 +283,7 @@ void C1m2Script::on_sequence_end(ScriptHost& host, int index) {
         dropship_playing_ = false;
         flyby_timer_ = v.first_flyby_seconds;
         flyby_delay_ = r * v.flyby_period_min + v.flyby_period_min;
-        objective_line_ = kC1m2TextCountHead;  // "%s %d %s" mit +0x60 (ABWEICHUNG wie in on_bughole_destroyed)
-        host.show_objective(objective_line_);
+        show_count(host);  // "%s %d %s" mit +0x60
     }
 }
 
@@ -407,7 +461,13 @@ bool C1m2Script::move_group(ScriptHost& host, const std::array<UnitId, 3>& group
     return false;
 }
 
-void C1m2Script::start_sequence(ScriptHost& host, int index) { signal(host, kSignalC1m2Sequence, index, 1); }
+// table_instance_new_1f_51ba50(def, 0, 0): SequenceStart mit a = Index, text = Pfad, b = Schalter aus der Tabelle
+// (Kamera nach der Datei, ohne Darsteller wie die beiden Nullen des Originals).
+void C1m2Script::start_sequence(ScriptHost& host, int index) {
+    if (index < 0 || index >= kC1m2SequenceCount) return;
+    const C1m2Sequence& q = c1m2_sequences()[static_cast<size_t>(index)];
+    (void)mission::start_sequence(host.events(), q.index, q.path, q.flags);
+}
 
 void C1m2Script::play(ScriptHost& host, int number) {
     if (const C1m2Dialogue* d = c1m2_dialogue(number)) host.play_dialogue(number, d->name, d->def);
@@ -489,11 +549,11 @@ std::string C1m2Script::debug_state() const {
                   "c1m2_zustand: %d\nc1m2_löcher: %d\nc1m2_löcher_zerstört: %d\nc1m2_zeit: %.2f\n"
                   "c1m2_sequenz_läuft: %d\nc1m2_landung_fertig: %d\nc1m2_rückholung_fertig: %d\n"
                   "c1m2_knoten: SS2 %d SS2A %d SS3 %d SS4 %d\nc1m2_soldaten_a: %u %u %u\nc1m2_soldaten_b: %u %u %u\n"
-                  "c1m2_zielzeile: %d",
+                  "c1m2_zielzeile: %d\nc1m2_rückholung_gerufen: %d",
                   state_, bugholes_left_, cleared_ ? 1 : 0, static_cast<double>(timer_), sequence_busy_ ? 1 : 0,
                   dropship_done_ ? 1 : 0, retrieval_done_ ? 1 : 0, ss2_ ? 1 : 0, ss2a_ ? 1 : 0, ss3_ ? 1 : 0,
                   ss4_ ? 1 : 0, group_a_[0], group_a_[1], group_a_[2], group_b_[0], group_b_[1], group_b_[2],
-                  objective_line_);
+                  objective_line_, retrieval_started_ ? 1 : 0);
     return buf;
 }
 

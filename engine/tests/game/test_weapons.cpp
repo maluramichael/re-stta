@@ -101,7 +101,7 @@ AttrTable make_attr() {
     grenade.flags = kFlagProjectile | kFlagInstantDamage;
     grenade.stats.hp = -50;
     grenade.stats.arm = -30;
-    grenade.stats.range = 0;
+    grenade.stats.range = 15;  // Umkreis wie st_db_attr (seit Welle 8 explodiert die Granate am Zielpunkt)
     grenade.stats.spd = 40;
     return t;
 }
@@ -669,6 +669,18 @@ TEST("game: Waffenklassen und Einzelwerte gegen die Exe") {
                 CHECK_EQ(static_cast<double>(b[0]), c.value);
                 break;
             }
+            case ConstantKind::U32: CHECK_EQ(static_cast<double>(exe.u32(c.address)), c.value); break;
         }
     }
+    // Seit Welle 8: Fanggewehr, Netz, Plasma-Bug und Granate.
+    CHECK_EQ(cat.entry(186)->class_id, 0xd8);
+    CHECK_EQ(cat.entry(187)->class_id, 0xd8);
+    CHECK_EQ(cat.entry(89)->class_id, 0xd9);
+    CHECK_EQ(cat.entry(153)->class_id, 0xac);
+    CHECK_EQ(cat.entry(76)->class_id, 0xad);
+    CHECK_EQ(cat.entry(80)->class_id, 0xb0);
+    CHECK_EQ(cat.entry(40)->class_id, 0xba);  // Fangschiff ST_UNIT_TYPE_PE_CAPTURESHIP (entry_ba_message_50de30)
+    CHECK_EQ(exe.cstring(0x56b0c0), std::string(kCaptureSequencePath));
+    CHECK_EQ(exe.cstring(0x589e54), std::string(kCapturePickupCommand));
+    CHECK_EQ(exe.u32(0x589de0), 0x589e54u);  // Paar (Name, Index) der Befehlstabelle 0x589dc8
 }

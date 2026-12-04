@@ -360,8 +360,32 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
         }
     });
 
+    // ABWEICHUNG (Integration Welle 8): Ist der Platz vom Befehlspunkt aus nicht frei (Bewegungstest), nimmt das
+    // Original den Befehlspunkt selbst. Die Engine trennt Einheiten nicht; in schmalen Regionen standen so alle
+    // Soldaten auf einem Punkt und blieben dort, weil die nächste Bewegung die Abstände zum Schwerpunkt übernimmt
+    // (Lauf C1M2). Hier wird der Versatz bis zu dreimal halbiert, erst dann gilt der Befehlspunkt.
+    int fell_back = 0;  // Plätze auf dem Befehlspunkt (Logzeile je Befehl)
+    const auto fit_slot = [this, &fell_back](vec3 point, vec3 slot) {
+        if (!mesh_ || !los_) return slot;
+        vec3 off{slot.x - point.x, slot.y - point.y, slot.z - point.z};
+        for (int k = 0; k < 4; ++k) {
+            const vec3 s{point.x + off.x, point.y + off.y, point.z + off.z};
+            if (los_(point, s)) return s;
+            off = off * 0.5f;
+        }
+        ++fell_back;
+        return point;
+    };
     for (std::vector<Unit*>& group : groups) {
         const game::units::UnitOrder o = group.front()->order;
+        fell_back = 0;
+        struct Report {
+            const int& n;
+            size_t size;
+            ~Report() {
+                if (n > 0) log::info("Bewegung: %d von %zu Plätzen nicht frei, Befehlspunkt", n, size);
+            }
+        } report{fell_back, group.size()};
         if (group.size() == 1) {
             start_move(*group.front(), moves_[group.front()->id], o.point, o.facing);
             continue;
@@ -403,7 +427,7 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
                 vec3 slot{o.point.x + off.x, o.point.y + off.y, o.point.z + off.z};
                 // ABWEICHUNG: Den Bewegungstest trace_point_move_4a0350 ersetzt hier: Platz außerhalb des Netzes oder
                 // nicht frei vom Befehlspunkt aus ergibt den Befehlspunkt.
-                if (mesh_ && los_ && !los_(o.point, slot)) slot = o.point;
+                slot = fit_slot(o.point, slot);
                 start_move(u, m, slot, rot(f->slots[i].orientation));
             }
             continue;
@@ -426,7 +450,7 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             }
             const vec3 d{u.position.x - centre.x, u.position.y - centre.y, u.position.z - centre.z};
             vec3 slot{o.point.x + d.x, o.point.y + d.y, o.point.z + d.z};
-            if (mesh_ && los_ && !los_(o.point, slot)) slot = o.point;
+            slot = fit_slot(o.point, slot);
             start_move(u, m, slot, o.facing);
         }
     }

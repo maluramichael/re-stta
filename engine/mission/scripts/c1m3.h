@@ -1,5 +1,6 @@
 // Missionsskript C1M3, zweiter Kampagneneinsatz (Klasse 10, table_register_10_4b2f80 0x4b2f80: Handler fn_4b2fe0
-// 0x4b2fe0, Daten 0x170 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m2.
+// 0x4b2fe0, Daten 0x170 Byte; docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m2, seit Welle 8 (w8-c1m2) nur
+// noch über die gemeinsamen Ereignisse aus game/events.h (Entscheidung 13.27).
 //
 // Gelesen am Nachbau (src/re/game/text_w24_7.cpp, naked asm) und am Decompilat:
 //   0x4b2fe0 fn_4b2fe0                         Nachrichten 1, 2, 8, 0x913, 0x915, 0x918 bis 0x91c, 0x927, 0x928, 0x929,
@@ -15,6 +16,9 @@
 // Zielkette (Bits in +0x00, Zustand +0x5c; Zieltexte Locale 0x295 + 1 + Zustand mit Zahl "%s (%d %s)" 0x56e440):
 //
 //   Zustand/Bit      wartet auf                         Auslöser (Original -> Engine)            danach
+//   Create           -                                  Nachricht 1                              RZone angelegt
+//                                                                                                (RetrievalZone
+//                                                                                                Create, b = 1)
 //   0                erstes Bild                        Nachricht 8                              "Begin mission", 0x915
 //                                                                                                an sich selbst:
 //                                                                                                Lagerfeuer, Zustand 1,
@@ -31,20 +35,31 @@
 //   1/2, Bit 0x80    Bits 8 und 0x40, kein Dialog       Nachricht 8                              Dialog SS2
 //   Dialog SS2       Ende                               DialogueFinished                         Bit 0x100 "Cleared for
 //                                                                                                retrieval": Uhr 210 s,
-//                                                                                                Rückholzone, Zustand 3
+//                                                                                                Zone aktiv (Retrieval-
+//                                                                                                Zone Activate),
+//                                                                                                Zustand 3
 //   3                nächstes Bild                      Nachricht 8                              Zustand 4
-//   Bit 0x200        Leutnant ruft die Rückholung       0x928 -> "call_retrieval"                Sequenz ret_in,
+//   Bit 0x200        Leutnant ruft die Rückholung       0x928 -> RetrievalCalled                 Sequenz ret_in,
 //                                                                                                Zustand 4
-//   Bit 0x400        Ende der Sequenz ret_in            0xc13 -> "sequence_end" (a = 1)           "Retrieval boat landed",
-//                                                                                                Zone frei
-//   4, Bit 0x800     kein Strike-Team mehr am Boden     Nachricht 8 (unit_count_flag_filter_497ba0) Sequenz ret_out,
-//                                                                                                Siegmusik
+//   Bit 0x400        Ende der Sequenz ret_in            0xc13 -> SequenceEnded (a = 1)           "Retrieval boat
+//                                                                                                landed", Zone frei
+//                                                                                                (RetrievalZone Unlock)
+//   4, Bit 0x800     kein Strike-Team mehr am Boden     Nachricht 8 (unit_count_flag_filter_    Sequenz ret_out,
+//                                                       497ba0); Einsteigen: UnitRetrieved       Siegmusik
 //   4, Bit 0x1000    Zeit +0x4c über 24 s (0x55c844)    Nachricht 8                              "Mission completed",
 //                                                                                                0x924 mit (1, 5): Sieg
 //
 // Niederlage: Uhr der Taktikkarte abgelaufen (0x929, im Original vom HUD) vor Bit 0x800: "Mission failed - time
 // elapsed", 0x924 mit 2. Leutnant tot (0x919): "Lieutenant killed." und Halt (Zustand 5); den Ausgang meldet die
 // Steuerung (MissionOutcome::LieutenantDead). Ein toter Verwundeter (0x91a) blockiert die Kette (ORIGINAL).
+//
+// Ereignisse (13.27): liest UnitAwake, UnitKilled, DialogueFinished, SequenceEnded, RetrievalCalled, UnitRetrieved
+// und die Eingangsmarke kSignalFlybyEnd (c1m2.h); schreibt SequenceStart (mission::start_sequence, a = Index in
+// c1m3_sequences()) und RetrievalZone (Create, Activate, Unlock). Das Boot gilt als gelandet, wenn ret_in endet
+// (0xc13); fn_4b2fe0 behandelt 0x917 nicht, RetrievalBoatLanded liest das Skript darum nicht. Die einzige Landung des
+// Originals ist 0x915, die c1m3_begin_mission_4b3cb0 sich selbst schickt (C1M3 hat kein Landungsschiff, das Strike-Team
+// steht am Lagerfeuer); DropshipLanded der Engine (Tabellenlandung, 13.20) ist darum nie die erste Landung und wird
+// nicht ausgewertet (13.27 c). Ohne eigene Art bleiben die Marken mit Präfix "c1m3_" unten (13.27 d).
 #pragma once
 
 #include "core/math.h"
@@ -82,11 +97,14 @@ inline constexpr int kC1m3DialogueSs4 = 4;   // 0x56df20
 std::span<const C1m3Dialogue> c1m3_dialogues();
 const C1m3Dialogue* c1m3_dialogue(int number);
 
-// Skriptsequenzen (Create: +0x0c, +0x10, +0x14).
+// Skriptsequenzen (Create: +0x0c, +0x10, +0x14; gestartet mit table_instance_new_1f_51ba50(def, 0, 0)). Das Skript
+// startet sie über mission::start_sequence mit a = index. flags: kSequenceCamera nur für ret_out ("Camera" N0C0=1 1);
+// ret_in hat eine Komponente "Camera" ohne Befehl, c1m3init keine; Datentest.
 struct C1m3Sequence {
     int index = 0;
     uint32_t address = 0;
     std::string_view path;
+    int32_t flags = 0;  // Schalter für SequenceStart (b)
 };
 inline constexpr int kC1m3SequenceCount = 3;
 inline constexpr int kC1m3SequenceInit = 0;    // c1m3init (Lagerfeuer, Plätze "Trooper%02d", Fire01, Fire02)
@@ -143,6 +161,7 @@ struct C1m3Values {
     int explosion_sound_a, explosion_sound_b;    // 0x317, 0x315
     int explosion_effect_a, explosion_effect_b;  // 0x24, 0x23
     int flare_instance;           // 0x7b
+    int rzone_entry_flags;        // 1: c1m3_set_retrieval_zone_4b4410 ruft table_add_entry_4f2a80(RZone, 1, 0)
 };
 const C1m3Values& c1m3_values();
 
@@ -172,10 +191,9 @@ enum C1m3Bit : uint32_t {
     kC1m3Completed = 0x1000,
 };
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
+// ---------------------------------------------------------------- Marken für ScriptSignal (Text), 13.27 d
 
-// Ausgehend:
-inline constexpr std::string_view kSignalC1m3Sequence = "c1m3_sequence";   // a = Index, b = 1 (Start)
+// Ausgehend (ohne eigene Art in game/events.h):
 // Lagerfeuer i (send_1c13_light_4b4ae0 und spawn_smoke_c1m3_4b4910): a = i, pos = Feuer, value = Lichtweite.
 inline constexpr std::string_view kSignalC1m3Fire = "c1m3_fire";
 // Hindernis im Wegnetz (net_object_add_489930 an Feuer 3 und 4, Radius 3.0): pos, value = Radius.
@@ -190,16 +208,9 @@ inline constexpr std::string_view kSignalC1m3Pointer = "c1m3_pointer";
 inline constexpr std::string_view kSignalC1m3Join = "c1m3_join";
 // Uhr der Taktikkarte (set_view_params_4f9ce0, send_b1d_via_5b7efc_4f9d90): value = Sekunden, b = 1 läuft, 0 steht.
 inline constexpr std::string_view kSignalC1m3Timer = "c1m3_timer";
-// Rückholzone freigeben (missioncont_unlock_rzone_4f3180) bzw. aktivieren (table_entry_flag4_set_4f2d00): a = 1 aktiv,
-// 2 frei (Boot gelandet), pos = RZone.
-inline constexpr std::string_view kSignalC1m3RZone = "c1m3_rzone";
 // Explosion bzw. Leuchtkörper wie C1M2 (Art in a, pos, value).
 inline constexpr std::string_view kSignalC1m3Ambient = "c1m3_ambient";
-
-// Eingehend (wie C1M2: "dropship_landed", "call_retrieval", "sequence_end", "flyby_end"), dazu:
-// Einheit des Strike-Teams ist an Bord des Rückholboots (im Original Flags 0x1000000/0x4000 der Einheit, gesetzt von
-// MISSCONT; unit_count_flag_filter_497ba0 zählt sie nicht mehr): unit.
-inline constexpr std::string_view kSignalUnitRetrieved = "unit_retrieved";
+// Eingehend nur "flyby_end" (kSignalFlybyEnd in c1m2.h, 0x1c14, nur Logzeile).
 
 class C1m3Script final : public MissionScript {
 public:
@@ -223,6 +234,8 @@ private:
     void on_unit_killed(ScriptHost& host, const game::GameEvent& e);   // 0x918, 0x919, 0x91a, 0x91c
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
     void on_sequence_end(ScriptHost& host, int index);                 // 0xc13
+    void start_sequence(ScriptHost& host, int index);                  // table_instance_new_1f_51ba50
+    void zone(ScriptHost& host, int action);                           // RetrievalZone an RZone
     void on_call_retrieval(ScriptHost& host);                          // 0x928
     void on_timer_expired(ScriptHost& host);                           // 0x929
     void on_frame(ScriptHost& host, double seconds);                   // 8
@@ -261,8 +274,9 @@ private:
     float effect_delay_ = 0.0f;                             // +0x124
     float effect_timer_ = 0.0f;                             // +0x128
 
-    // Engine: Uhr der Taktikkarte (im Original HUD), Zeiger, Einheiten an Bord.
+    // Engine: Uhr der Taktikkarte (im Original HUD), Zeiger, Einheiten an Bord, ret_in gestartet.
     bool retrieval_running_ = false;
+    bool retrieval_started_ = false;
     float retrieval_left_ = 0.0f;
     uint64_t cursor_ = 0;
     bool created_ = false;

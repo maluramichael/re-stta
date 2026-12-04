@@ -144,6 +144,19 @@ enum class SpecialCommand : uint8_t {
 inline constexpr int kSpecialCommandCount = 4;
 constexpr uint32_t special_bit(SpecialCommand c) { return 1u << static_cast<int>(c); }
 using SpecialCommandSource = std::function<uint32_t(const game::units::Unit& unit)>;
+// Umsetzung w8-hud (neue Funktionen, additiv). Lage im Original (command_buttons_update_4a98f0, Sprungtabelle 0x4aafb4
+// über Kennung - 0x19; panel_slot_buttons_update_4ab6f0): nur "call retrieval" ist ein Sonderbefehl im engeren Sinn
+// ("SP Com", Index 12 der Tabelle 0x4ab070, Bild commands_unique Box 12) und liegt in command_14..17 (der k-te gesetzte
+// Sonderbefehl in command_(14 + k), aufsteigend nach Index). Truck, Bounce und BugPickup sind die Standardbefehle 12,
+// 10, 11 (Ext COM3, COM1, COM2) auf command_13, command_11, command_12 mit dem Bild aus commands_std; die Quelle schaltet
+// sie für die Einheit frei (im Original +0xf70 = 0x1000 in C1M4 bzw. Bits 0x400, 0x800 aus slot_flags_collect_4acf70).
+// Kurzname für Log und Debug ("call_retrieval", "truck", "bounce", "bug_pickup").
+std::string_view special_command_name(SpecialCommand c);
+// Index des Sonderbefehls im Original (Fall der Tabelle 0x4ab070, Bit der Maske +0xdc4, b von 0x727 mit a = 0), -1 für
+// die drei Standardbefehle.
+int original_special_index(SpecialCommand c);
+// Befehlsbit des Knopfs für Truck, Bounce, BugPickup (StdCommand), -1 für CallRetrieval.
+int special_std_bit(SpecialCommand c);
 
 // Kurzname eines Befehlsbits für Log und Debug ("move", "stop", ...; Bits 13..16 "unique_1".."unique_4").
 std::string_view command_name(int bit);
@@ -243,6 +256,19 @@ public:
     // special_bit); leer: keine. Debug "hud" zeigt die freien Sonderbefehle der aktuellen Einheit, Klickziel über den
     // Steuernamen des Knopfs (Befehl ui).
     void set_special_commands(SpecialCommandSource source) { special_source_ = std::move(source); }
+    // Umsetzung w8-hud (neue Abfragen): Bits der Quelle für die aktuelle Einheit nach dem letzten update.
+    uint32_t special_commands() const { return special_bits_; }
+    // Kennung des Knopfs, der den Sonderbefehl gerade trägt (command_14..17 bzw. command_11..13), -1 ohne.
+    int special_button(SpecialCommand c) const;
+    // Truck in C1M4 an (Bit 0 von +0x3054 des HUD, umgeschaltet von Ext COM3).
+    bool truck_on() const { return truck_on_; }
+    // Bits wie +0x3060 des HUD seit dem Anlegen (nur Debug; die Ereignisse HudState tragen je Druck nur ihre Bits).
+    uint32_t hud_state() const { return hud_state_; }
+    // UnitInfo der aktuellen Einheit (slot_entry_draw_4ac7a0): Anteil der Munition der aktiven Waffe (Breite des
+    // Munitionsbalkens, 0..1), aktive Waffe (0, 1 oder -1) und leere Waffen (Leer-Symbol auf weapon_1/2).
+    float ammo_fraction() const { return ammo_bar_; }
+    int active_weapon() const { return active_weapon_; }
+    bool weapon_empty(int k) const { return k >= 0 && k < 2 && weapon_empty_[static_cast<size_t>(k)]; }
 
     // ---------------------------------------------------------------- je Tick
     // Phase Input: Zeigerereignisse an die Knöpfe (UiRoot::update); gedrückte Knöpfe wirken sofort (0x81f).
@@ -297,7 +323,14 @@ private:
     void select_group(int group, HudContext& ctx);
     void select_squad(int squad, bool add, HudContext& ctx);
     void store_squad(int squad, HudContext& ctx);
-    void set_formation(int index, std::string_view how);
+    void set_formation(int index, std::string_view how, HudContext& ctx);
+    // w8-hud: Sonderbefehle, HudState, Zieltext, Munition.
+    bool press_special_std(int bit, HudContext& ctx);  // command_11..13 mit Bit der Quelle; false: kein Sonderbefehl
+    void press_special(int slot, HudContext& ctx);       // command_(14 + slot)
+    void push_hud_state(uint32_t bits, HudContext& ctx);
+    void update_specials(const game::units::UnitList& list, const game::units::Unit* cur);
+    void update_ammo(const game::units::UnitList& list, const game::units::Unit* cur);
+    void draw_unit_info_extras(Canvas& canvas) const;
     void selection_changed(HudContext& ctx);
     void apply_visibility();
     bool button_usable(int id) const;
@@ -342,6 +375,27 @@ private:
     void draw_talking_head(Canvas& canvas, const TextRenderer& text) const;
     std::array<Button*, kHudButtonCount> buttons_{};
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
+    // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1 leer).
+    uint32_t special_bits_ = 0;
+    std::array<int, 4> special_slot_{-1, -1, -1, -1};
+    std::array<bool, 4> special_locked_{};  // Bild ohne Freigabe (call retrieval am Leutnant, Ruf nicht frei)
+    bool truck_on_ = false;    // +0x3054 Bit 0
+    bool truck_mode_ = false;  // eine Einheit der Leiste hat Truck (+0xf70 = 0x1000, owner_set_mode_f70_4ade10)
+    uint32_t hud_state_ = 0;   // +0x3060 (Debug)
+    std::string objective_status_text_;  // MissionStatus::objective_text beim letzten Wechsel
+    std::vector<FrameBox> misc_icons_;   // MiscIcons aus common/common.b2d, Box-Kennung = Schlüssel
+    // Höchste gesehene Munition je Einheit und Platz (Nenner des Balkens, Unit kennt keinen Höchstwert).
+    struct AmmoSeen {
+        game::units::UnitId unit = game::units::kNoUnit;
+        std::array<game::units::TypeId, game::units::kWeaponSlots> type{};
+        std::array<int32_t, game::units::kWeaponSlots> max{};
+    };
+    std::vector<AmmoSeen> ammo_seen_;
+    float ammo_bar_ = 0.0f;
+    int active_weapon_ = -1;
+    bool has_weapon_ = false;
+    std::array<bool, 2> weapon_empty_{};
+    std::array<int32_t, 2> weapon_ammo_{-1, -1}, weapon_max_{-1, -1};
 
     // Stand
     std::array<game::units::UnitId, kSlotCount> slots_{};

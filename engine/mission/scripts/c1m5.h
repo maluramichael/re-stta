@@ -1,5 +1,5 @@
 // Missionsskript C1M5 (Klasse 12, table_register_12_4b6cc0 0x4b6cc0: Handler fn_4b6d20 0x4b6d20, Daten 0x12c Byte;
-// docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m4.
+// docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m4, seit w8-c1m4 auf den gemeinsamen Ereignissen (13.27).
 //
 // Eigene Zustandsmaschine mit den Feldern des Datenblocks unter eigenen Namen (Offsets im Kommentar). Gelesen am
 // Nachbau src/re/game/text_w24_7.cpp (fn_4b6d20, naked asm) und den Hilfen in text_4b.cpp, text_4f.cpp, text_50.cpp,
@@ -17,27 +17,35 @@
 //   0x50de30 (Klasse 0xba, Fanggerät)        0x91f mit Kennung und Typ des gefangenen Bugs an die Mission
 //
 // Zielkette (Ziel +0x90, Locale-Zeile 0x2a6 + 1 + Ziel; Logzeile Create 0x56f090 nennt die Ziele):
-//   Ziel | wartet auf                                    | Auslöser                         | danach
-//   0    | Strike-Team betritt SS1 (Fort Joe Smith)      | node:SS1                         | 1, Dialog 0x56edf0
-//   1    | SS2 (Pioniere)                                | node:SS2                         | 2, Sequenz ss2
-//   2    | Ende ss2, dann SS4 (nicht Pionier 0x74)       | c1m5_sse_end ss2, node:SS4       | 3
-//   3    | kein Bug im Umkreis 10 m um SS4               | Zählung je Tick                  | 4, Familie, ss4, 3 Hopper
-//   4    | Hopper gefangen                               | c1m5_captured Typ 0x13 (0x91f)   | 5
-//   5    | 10 s                                          | Zeit +0x04                       | 6, Dialog, Rückholzone aktiv
-//   6    | Rückholung rufen (HUD, Leutnant)              | c1m5_call_retrieval (0x928)      | 7, Sequenz Ret-in
-//   7    | Ret-in zu Ende, dann niemand mehr draußen     | c1m5_sse_end RetIn, Zählung      | Ret-out, Musik 8
+//   Ziel | wartet auf                                    | Auslöser (GameEvent)              | danach
+//   -    | Landung, Ende der Sequenz DropShip            | DropshipLanded, SequenceEnded     | Knoten frei (+0x88 = 0)
+//   0    | Strike-Team betritt SS1 (Fort Joe Smith)      | ScriptSignal node:SS1             | 1, Dialog 0x56edf0
+//   1    | SS2 (Pioniere)                                | node:SS2                          | 2, Sequenz ss2
+//   2    | Ende ss2, dann SS4 (nicht Pionier 0x74)       | SequenceEnded ss2, node:SS4       | 3
+//   3    | kein Bug im Umkreis 10 m um SS4               | Zählung je Tick (UnitKilled)      | 4, Familie, ss4, 3 Hopper
+//   4    | Hopper gefangen und abgeholt                  | CaptureCollected a = 0x13 (0x91f) | 5
+//   5    | 10 s                                          | Zeit +0x04                        | 6, Dialog, Zone RDoor aktiv
+//   6    | Rückholung rufen (HUD, Leutnant)              | RetrievalCalled (0x928)           | 7, Sequenz Ret-in
+//   7    | Ret-in zu Ende, dann niemand mehr draußen     | SequenceEnded RetIn, UnitRetrieved | Ret-out, Musik 8
 //   Ende (+0x10): 12 Sieg nach 10 s (0x924 mit 1), 11 Niederlage nach 5 s (0x924 mit 2; +0x04 beginnt bei 10, endet also
 //   im nächsten Bild): stirbt ein Terraner, bevor ein Hopper gefangen ist, und hat kein anderer der ersten sechs Plätze
-//   des Strike-Teams ein Fanggerät (Typ 0xba, 0xbb), Grund Locale 0x2b0. Der Tod des Leutnants beendet die Steuerung.
-//   Daneben (+0x10 = 6): 60 s nach dem Fund der Familie wird die Zone CDoor aktiv; ist sie frei vom Strike-Team, läuft
-//   die Sequenz ss4 mit Rate 1 weiter (Landung des Zivilschiffs).
+//   des Strike-Teams ein Fanggerät (Typ 0xba, 0xbb), Grund Locale 0x2b0 (Ergebnistext). Der Tod des Leutnants beendet
+//   die Steuerung. Daneben (+0x10 = 6): 60 s nach dem Fund der Familie wird die Zone CDoor aktiv; ist sie frei vom
+//   Strike-Team, läuft die Sequenz ss4 mit Rate 1 weiter (Landung des Zivilschiffs, SequenceMessage 0x93b).
 //
-// Systeme ohne Gegenstück in der Engine (Sequenzen SSE, Rückholzonen von MISSCONT, Symbole, Wanzenlöcher, Fanggerät)
-// laufen wie in C1M4 über ScriptSignal-Marken (unten; Abbildung im Kopf von c1m5.cpp).
+// Schnittstelle (Entscheidung 13.27, game/events.h):
+//   liest     ScriptSignal "node:<Notiz>", UnitKilled, SequenceEnded, SequenceMessage (0x93a, 0x93b), DropshipLanded
+//             (nur die erste), DropshipDone, RetrievalCalled, RetrievalState, UnitRetrieved, CaptureCollected. Nicht
+//             BugCaptured: fn_4b6d20 hat keinen Fall für 0x91d (Sprungtabelle 0x4b7da0 beginnt bei 0x91f).
+//   schreibt  SequenceStart (a = C1m5Sequence, text = Pfad aus c1m5_sequences(), unit/other = Darsteller wie die
+//             Argumente b und c von table_instance_new_1f_51ba50, b = kSequenceCamera nach der Datei), SequenceRate,
+//             RetrievalZone (text = Notiz der Tür RDoor/CDoor, pos = Knoten RZone daneben), ScriptSignal-Marken mit
+//             Präfix für Dinge ohne eigene Art (unten).
 #pragma once
 
 #include "core/math.h"
 #include "game/units/unit.h"
+#include "mission/retrieval.h"
 #include "mission/script.h"
 
 #include <array>
@@ -46,6 +54,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace restta::mission::scripts {
 
@@ -63,13 +72,15 @@ inline constexpr int kC1m5DialogueCount = 4;
 // gefangen, 10 s später (0x56ee48).
 std::span<const C1m5Dialogue> c1m5_dialogues();
 
-// Sequenzen (scripted_sequence_load_51ad50 in Create, Datenblock +0x20, +0x24, +0x2c bis +0x3c; +0x28 bleibt leer).
+// Sequenzen (scripted_sequence_load_51ad50 in Create, Datenblock +0x20, +0x24, +0x2c bis +0x3c; +0x28 bleibt leer). Der
+// Wert von C1m5Sequence ist die Kennung in SequenceStart/SequenceEnded (GameEvent::a, 13.27 b).
 enum class C1m5Sequence : int { Initialise = 0, DropShip = 1, Ss2 = 2, Ss3 = 3, Ss4 = 4, RetIn = 5, RetOut = 6 };
 inline constexpr int kC1m5SequenceCount = 7;
 struct C1m5SequenceFile {
     C1m5Sequence id;
     uint32_t address;
     std::string_view path;
+    bool camera;  // Datei führt die Kamera (Komponente "Camera", Befehl "1 1"; Datentest), wie C1m4SequenceFile
 };
 std::span<const C1m5SequenceFile> c1m5_sequences();
 
@@ -135,29 +146,29 @@ inline constexpr std::string_view kC1m5NodeRDoor = "RDoor";  // 0x56ef7c
 inline constexpr std::string_view kC1m5NodeCDoor = "CDoor";  // 0x56ef74
 inline constexpr std::string_view kC1m5Flare = "Flare01";    // 0x56ee9c (Eintrag der Sequenz ss3)
 
+// ---------------------------------------------------------------- Nachrichten der Sequenzen
+
+// SequenceMessage a (Nummer des Originals) und text (Befehl der .sse): ss2 EngineerTalk (c1m5_ss2_on_message_502480 ->
+// 0x93a), ss4 CivsShipLand (fn_5028d0 -> 0x93b).
+inline constexpr int32_t kC1m5MsgEngineerTalk = 0x93a;
+inline constexpr int32_t kC1m5MsgCivsShipLand = 0x93b;
+inline constexpr std::string_view kC1m5CmdEngineerTalk = "EngineerTalk";
+inline constexpr std::string_view kC1m5CmdCivsShipLand = "CivsShipLand";
+
+// Schalter der Zonen bei RetrievalAction::Create (Tabelle 0x5b8620 +0x00): RDoor 0x1 (table_add_entry_4f2a80(Zone, 1,
+// 0), Rückholzone), CDoor 0x80 (table_add_entry_4f2a80(Zone, 0, 0), table_set_flag80_4f33e0).
+inline constexpr uint32_t kC1m5ZoneRetrieval = 0x1;
+inline constexpr uint32_t kC1m5ZoneFlag80 = 0x80;
+
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Ausgehend: Sequenz starten (a = C1m5Sequence, unit/other = gebundene Einheiten: Initialise die Kapsel, ss2 erster
-// Pionier und Kapsel, ss4 erster Pionier und Zivilistin), Rate (a, value), Einheit vom Eintrag lösen (a, b = Pionier,
-// unit), Zone (a = C1m5ZoneAction, b = 0 RDoor, 1 CDoor, pos), Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie;
-// b = 1 zeigen, 0 entfernen; pos), Wanzenlöcher (Typ 0x22 mit Antwort b auf 0x34e bekommen Nachricht a mit value).
-inline constexpr std::string_view kSignalC1m5SseStart = "c1m5_sse_start";
-inline constexpr std::string_view kSignalC1m5SseRate = "c1m5_sse_rate";
+// Ausgehend, ohne eigene Art in game/events.h (13.27 d), umgesetzt von der Integration: Einheit vom benannten Eintrag
+// der Sequenz lösen (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; a = C1m5Sequence::Ss2, b = Pionier, unit; kein
+// SequenceStop, die Sequenz läuft weiter), Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie; b = 1 zeigen,
+// 0 entfernen; pos), Wanzenlöcher (Typ 0x22 mit Antwort b auf 0x34e bekommen Nachricht a mit value).
 inline constexpr std::string_view kSignalC1m5SseDetach = "c1m5_sse_detach";
-inline constexpr std::string_view kSignalC1m5Zone = "c1m5_zone";
 inline constexpr std::string_view kSignalC1m5Icon = "c1m5_icon";
 inline constexpr std::string_view kSignalC1m5Bugholes = "c1m5_bugholes";
-// Eingehend: Ende einer Sequenz (0xc13, a = C1m5Sequence), Befehl einer Sequenz (a = 0x93a EngineerTalk, 0x93b
-// CivsShipLand), Landung (0x915) und Ende (0x916) des Landungsschiffs, Rückholung gerufen (0x928), Bug gefangen (0x91f:
-// a = Typ, unit = gefangener Bug).
-inline constexpr std::string_view kSignalC1m5SseEnd = "c1m5_sse_end";
-inline constexpr std::string_view kSignalC1m5SseCmd = "c1m5_sse_cmd";
-inline constexpr std::string_view kSignalC1m5DropshipLanded = "c1m5_dropship_landed";
-inline constexpr std::string_view kSignalC1m5DropshipComplete = "c1m5_dropship_complete";
-inline constexpr std::string_view kSignalC1m5CallRetrieval = "c1m5_call_retrieval";
-inline constexpr std::string_view kSignalC1m5Captured = "c1m5_captured";
-
-enum class C1m5ZoneAction : int { Add = 1, Activate = 2, Deactivate = 3, Lock = 4, Unlock = 5 };
 
 // Bits +0x94.
 enum C1m5Bit : uint32_t {
@@ -177,11 +188,12 @@ public:
     std::string debug_state() const override;
 
     struct Zone {
-        std::string_view door;
+        std::string_view door;        // Notiz der Tür; Name der Zone in RetrievalZone
         uint32_t node = 0xffffffffu;  // nav::NodeIndex der RZone
-        vec3 pos;
+        vec3 pos;                     // Lage der RZone (Nullvektor ohne Wegnetz)
         uint32_t flags = 0;
         int count = 0;
+        int state = 0;                // letzter RetrievalState (mission::RetrievalZoneState), nur Debug
     };
 
     // Für Tests und Debug (nur lesen).
@@ -196,6 +208,8 @@ public:
     game::units::UnitId capsule() const { return capsule_; }
     const Zone& zone(int i) const { return zones_[static_cast<size_t>(i)]; }
     int ambient_started() const { return sounds_started_; }
+    bool landed() const { return landed_; }
+    int retrieved() const { return static_cast<int>(retrieved_.size()); }
 
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
@@ -204,6 +218,8 @@ private:
     void on_terran_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91a
     void on_sequence_end(ScriptHost& host, C1m5Sequence s);             // 0xc13
     void on_sequence_command(ScriptHost& host, int message);            // 0x93a, 0x93b
+    void on_retrieval_called(ScriptHost& host);                         // 0x928
+    bool outside(const game::units::Unit& u) const;                     // Mitglied draußen, nicht an Bord
 
     void create_objects(ScriptHost& host);         // 0x4b7dc0
     void spawn_hopper(ScriptHost& host);           // 0x4b80b0
@@ -212,7 +228,7 @@ private:
     void start_sequence(ScriptHost& host, C1m5Sequence s, game::units::UnitId unit = game::units::kNoUnit,
                         game::units::UnitId other = game::units::kNoUnit);
     void set_rate(ScriptHost& host, C1m5Sequence s, float rate);
-    void zone_action(ScriptHost& host, int zone, C1m5ZoneAction a);
+    void zone_action(ScriptHost& host, int zone, RetrievalAction a);
     void zone_link_class(ScriptHost& host, int zone, int cost_class);  // foreach_others_79c0_4b8260
     void update_zone_counts(ScriptHost& host);
     void play(ScriptHost& host, int index);
@@ -251,9 +267,12 @@ private:
     game::units::UnitId last_killed_ = game::units::kNoUnit;  // +0x128
     std::array<float, kC1m5SequenceCount> sent_rate_{};
 
+    // Engine: Zeiger der Ereigniswarteschlange, Grund der Niederlage, erste Landung, Einheiten an Bord (UnitRetrieved).
     uint64_t cursor_ = 0;
     bool created_ = false;
     int failure_line_ = -1;
+    bool landed_ = false;
+    std::vector<game::units::UnitId> retrieved_;
 };
 
 }  // namespace restta::mission::scripts
