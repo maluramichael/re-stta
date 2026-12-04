@@ -35,6 +35,7 @@ inline constexpr int kTalkingHeadCaptionBox = 2;
 inline constexpr std::string_view kCommonB2dPath = "common/common.b2d";              // 0x56665c
 inline constexpr std::string_view kRankIconsFrame = "RankIcons";                     // 0x56d43c
 inline constexpr std::string_view kTalkingHeadIconsFrame = "TalkingHeadIcons";       // 0x56d40c
+inline constexpr std::string_view kUnitTypeIconsFrame = "UnitTypeIcons";             // 0x56d448
 inline constexpr int kRankIconCount = 9;
 inline constexpr int kTalkingHeadIconCount = 27;
 // Lage der Bilder (Belege in hud.cpp): Rangsymbol rechts oben im Platz mit 2 px Rand (0x55c358 = 2.0,

@@ -164,6 +164,22 @@ std::string_view pending_name(PendingCommand p) {
     return "?";
 }
 
+// ------------------------------------------------------------------------------------------------ Lebensring
+
+HealthRing health_ring(float health, float max_health) {
+    // slot_fade_quad_4ac960: r = 1, wenn Leben >= Höchstwert (oder der Quotient über 1 liegt), sonst Leben / Höchstwert.
+    float r = 1.0f;
+    if (!(health >= max_health)) {
+        r = health / max_health;
+        if (r > 1.0f) r = 1.0f;
+    }
+    if (!(r > 0.0f)) r = 0.0f;  // ABWEICHUNG: tot oder ohne Höchstwert kein negativer Winkel (das Original prüft nicht)
+    // draw_rotated_quad_flat_4aca20: __ftol schneidet ab.
+    const uint32_t red = static_cast<uint32_t>(static_cast<int>(r * 111.0f + 114.0f)) & 0xffu;
+    const uint32_t gb = static_cast<uint32_t>(static_cast<int>((1.0f - r) * 58.0f)) & 0xffu;
+    return HealthRing{(1.0f - r) * 2.4f, 0xff000000u | (red << 16) | (gb << 8) | gb};
+}
+
 // ------------------------------------------------------------------------------------------------ Hud
 
 Hud::Hud() {
@@ -182,6 +198,11 @@ bool Hud::build(const assets::B2dDocument& doc, const TextureLookup& textures, i
         if (const assets::B2dFrame* f = common->find_frame(kTalkingHeadIconsFrame))
             talking_head_icons_ = make_boxes(*common, *f, textures);
         if (const assets::B2dFrame* f = common->find_frame(kRankIconsFrame)) rank_icons_ = make_boxes(*common, *f, textures);
+        // unit_type_icons_load_4b08e0: je Typ das Bild mit dem Typnamen, nur mit Textur.
+        type_icons_.clear();
+        if (const assets::B2dFrame* f = common->find_frame(kUnitTypeIconsFrame))
+            for (const assets::B2dBitmap& bm : f->bitmaps)
+                if (FrameBox b = make_box(*common, bm, textures); b.drawn()) type_icons_.emplace_back(bm.name, b);
         if (talking_head_icons_.empty() || rank_icons_.empty())
             log::warn("HUD: %s ohne [%s] oder [%s]", std::string(kCommonB2dPath).c_str(),
                       std::string(kTalkingHeadIconsFrame).c_str(), std::string(kRankIconsFrame).c_str());
@@ -627,6 +648,18 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     }
     current_portrait_ = cur && slot_portraits_ ? slot_portraits_(*cur) : SlotPortrait{};
     current_face_tex_ = face_texture(current_portrait_.face, false);
+    current_health_ = cur ? cur->health : 0.0f;
+    current_max_health_ = cur ? cur->max_health : 0.0f;
+    for (size_t k = 0; k < current_weapon_icons_.size(); ++k) {
+        current_weapon_icons_[k] = nullptr;
+        const std::string& type = current_portrait_.weapons[k];
+        if (type.empty()) continue;
+        for (const auto& [name, box] : type_icons_)
+            if (files::iequals(name, type)) {
+                current_weapon_icons_[k] = &box;
+                break;
+            }
+    }
     update_talking_head(status);
     // Kinobalken (Nachricht 8 des Objekts 0x5b7ffc, vermutet linear wie die Blende).
     const float step = kTickSeconds / kLetterboxSeconds;
@@ -824,6 +857,20 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
                                 compass_yaw_, cx, cy);
     }
 
+    // Lebensring der aktuellen Einheit vor dem Rahmen UnitInfo (fn_4a90f0: slot_fade_quad_4ac960 vor
+    // list58_call_53a780_53b030, z 2.0 hinter 1.8), um die feste Mitte, nicht relativ zum Rahmen.
+    if (info_.frame && info_.frame->visible() && !frame_boxes_[kFrameHealthDial].empty()) {
+        const FrameBox& d = frame_boxes_[kFrameHealthDial].front();
+        if (d.drawn()) {
+            const HealthRing ring = health_ring(current_health_, current_max_health_);
+            const float dw = d.rect.width(), dh = d.rect.height();
+            canvas.set_layer(kLayerFrames - 1);
+            canvas.quad_rotated(d.texture, RectF::xywh(kHealthRingX - dw * 0.5f, kHealthRingY - dh * 0.5f, dw, dh), d.uv,
+                                ring.colour, ring.angle, kHealthRingX, kHealthRingY);
+            canvas.set_layer(kLayerFrames);
+        }
+    }
+
     // Leisten mit Knöpfen (UiRoot zeichnet Rahmen vor den Kindern).
     ui_.draw(canvas);
 
@@ -888,6 +935,16 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
         canvas.quad(current_face_tex_, RectF::xywh(ir.x0 + kUnitInfoFaceX, ir.y0 + kUnitInfoFaceY, kFaceSize, kFaceSize),
                     RectF{0.0f, 0.0f, 1.0f, 1.0f}, kWhite);
     }
+    // Waffensymbole in weapon_1/2 (panel_slots_refresh_4ab3c0 setzt sie als Knopfbild, gezeichnet in ihrer Größe an der
+    // linken oberen Ecke). ABWEICHUNG: hier über den Knopf gezeichnet, das Knopfbild selbst bleibt.
+    if (info_.frame && info_.frame->visible())
+        for (size_t k = 0; k < current_weapon_icons_.size(); ++k) {
+            const FrameBox* icon = current_weapon_icons_[k];
+            const Button* b = buttons_[kWeaponButtonFirst + k];
+            if (!icon || !b) continue;
+            const RectF br = b->screen_rect();
+            draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
+        }
     // Sprechkopf: TalkingHeadPanel rechtsbündig mit Gesicht und Beschriftung (widget_draw_530ae0).
     draw_talking_head(canvas, text);
     canvas.set_layer(kLayerOverlay);
@@ -954,6 +1011,18 @@ std::vector<std::string> Hud::debug_lines() const {
     }
     out.push_back(format("einheiteninfo_gesicht: %d%s", current_portrait_.face,
                          current_face_tex_ != kNoTexture ? " bild" : ""));
+    if (info_.frame && info_.frame->visible()) {
+        const HealthRing ring = health_ring(current_health_, current_max_health_);
+        out.push_back(format("lebensring: %.1f/%.1f winkel %.3f farbe 0x%08x", static_cast<double>(current_health_),
+                             static_cast<double>(current_max_health_), static_cast<double>(ring.angle),
+                             static_cast<unsigned>(ring.colour)));
+    } else {
+        out.push_back("lebensring: -");
+    }
+    for (size_t k = 0; k < current_weapon_icons_.size(); ++k)
+        out.push_back(format("waffe_%zu: %s%s", k + 1,
+                             current_portrait_.weapons[k].empty() ? "-" : current_portrait_.weapons[k].c_str(),
+                             current_weapon_icons_[k] ? " symbol" : ""));
     out.push_back(format("kinobalken: %.3f", static_cast<double>(letterbox_)));
     out.push_back("auswahl: " + id_list(selected_));
     out.push_back(format("aktuell: %u", static_cast<unsigned>(current_)));

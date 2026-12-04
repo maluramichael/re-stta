@@ -67,6 +67,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -115,6 +116,19 @@ enum class StdCommand : uint8_t {
     TruckControl = 12,      // Ext COM3 / C1M4
 };
 inline constexpr int kStdCommandCount = 13;
+// Lebensring um das Gesicht in UnitInfo (slot_fade_quad_4ac960 0x4ac960, draw_rotated_quad_flat_4aca20 0x4aca20): erste
+// Box von health_dial, gedreht um die feste Mitte (73, 90) (0x55c81c, 0x55c4e0) um (1 - r) · 2.4 (0x55c608), z 2.0
+// hinter dem Rahmen UnitInfo (z 1.8). r = Leben / Höchstwert, höchstens 1. Farbe 0xffRRGGBB mit RR = ftol(r · 111 + 114)
+// (0x55c824, 0x55c820), GG = BB = ftol((1 - r) · 58) (0x55c828). ABWEICHUNG: Das Original teilt durch einen Wert aus
+// add_slot_block_4b1470 (vermutet der Höchstwert des Platzes), hier Unit::max_health.
+inline constexpr float kHealthRingX = 73.0f;
+inline constexpr float kHealthRingY = 90.0f;
+struct HealthRing {
+    float angle = 0.0f;
+    uint32_t colour = 0;
+};
+HealthRing health_ring(float health, float max_health);
+
 // Kurzname eines Befehlsbits für Log und Debug ("move", "stop", ...; Bits 13..16 "unique_1".."unique_4").
 std::string_view command_name(int bit);
 
@@ -197,6 +211,9 @@ public:
     struct SlotPortrait {
         int face = -1;
         int rank = -1;
+        // Typnamen der Waffenplätze (Soldat +0x88, +0x8c), leer ohne. panel_slots_refresh_4ab3c0 setzt in weapon_1/2
+        // das Symbol des Typs (Tabelle 0x5b7ff0, UnitTypeIcons; Bild per Typname, unit_type_icons_load_4b08e0).
+        std::array<std::string, 2> weapons{};
     };
     using SlotPortraitSource = std::function<SlotPortrait(const game::units::Unit& unit)>;
     void set_slot_portraits(SlotPortraitSource source) { slot_portraits_ = std::move(source); }
@@ -282,6 +299,7 @@ private:
     // Ergänzung w7-hud-ton: Symbole aus common/common.b2d, Gesichter, Sprechkopf, Kinobalken.
     std::vector<FrameBox> talking_head_icons_;  // TalkingHeadIcons, Box-Kennung = Kopf
     std::vector<FrameBox> rank_icons_;          // RankIcons, Box-Kennung = Rang
+    std::vector<std::pair<std::string, FrameBox>> type_icons_;  // UnitTypeIcons: Bildname (Typname) und Box mit Textur
     TextureLookup textures_;
     TalkingHeadSource talking_head_source_;
     SlotPortraitSource slot_portraits_;
@@ -293,6 +311,8 @@ private:
     std::array<TextureId, kSlotCount> slot_face_tex_{};
     SlotPortrait current_portrait_;
     TextureId current_face_tex_ = kNoTexture;
+    float current_health_ = 0.0f, current_max_health_ = 0.0f;  // aktuelle Einheit, für den Lebensring
+    std::array<const FrameBox*, 2> current_weapon_icons_{};
     float letterbox_ = 0.0f, letterbox_target_ = 0.0f;
     const FrameBox* head_icon(int head) const;
     const FrameBox* rank_icon(int rank) const;
