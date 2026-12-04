@@ -151,9 +151,8 @@ public:
     static constexpr int kLayerOverlay = 310;
     static constexpr int kLayerText = 320;
     // Sprechkopf: Rahmen TalkingHeadPanel aus Common/TalkingHead.b2d am rechten Rand (widget_draw_530ae0: x = Breite der
-    // Anzeige - Rahmenbreite). Das y liefert im Original Nachricht 0x1215 an das Objekt 0x5b7ffc (nicht belegt); hier
-    // vermutet knapp unter dem oberen Rand.
-    static constexpr float kTalkingHeadY = 20.0f;
+    // Anzeige - Rahmenbreite), y = Höhe des oberen Kinobalkens (Nachricht 0x1215 an 0x5b7ffc, Handler 0x52ca80:
+    // Grad +0x10 mal 64.0 aus 0x55c6a0), ohne Kinobalken also 0.
 
     // Ohne debug::active() keine Anmeldung; sonst Befehl "hud" (Entscheidung 13.13: liest nur).
     Hud();

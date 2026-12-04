@@ -175,7 +175,7 @@ TEST("ui: ingame Sprechkopf zeichnet Gesicht und Beschriftung nur während eines
     ui::RecordingCanvas c1;
     RecordingText t1;
     f.hud.draw(c1, t1);
-    const float x = 640.0f - 264.0f, y = ingame::Hud::kTalkingHeadY;
+    const float x = 640.0f - 264.0f, y = 0.0f;  // ohne Kinobalken (0x52ca80)
     const auto faces = quads_with(c1, icons);
     REQUIRE(faces.size() == 1);
     CHECK(faces[0].dst == ui::RectF::xywh(x + 189.0f, y + 7.0f, 60.0f, 62.0f));  // Box 1, Größe des Symbols

@@ -11,6 +11,8 @@
 #include "input/keyboard_layout.h"
 #include "mission/level_table.h"
 #include "mission/mission_task.h"
+#include "render/canvas_clip.h"
+#include "render/scene_state.h"
 #include "ui/cursor_table.h"
 #include "ui/frontend/front_end.h"
 #include "ui/screen_manager.h"
@@ -761,7 +763,12 @@ void Engine::draw_fade() {
     if (!s || !game::fade_draws(*s)) return;
     if (fade_texture_ == render::kNoTexture) fade_texture_ = textures_.get_id(game::kFadeImagePath);
     const render::Display& d = renderer_.display();
-    const auto quad = fade_overlay_quad(game::fade_overlay_alpha(*s), d.logical_width(), d.logical_height());
+    // Tiefe der Wurzelansicht: debug_overlay_draw_403e30 ruft msg_35fff_404040 (Tabelle 0x560990, Eintrag 1, Schlüssel
+    // 1000) und zeichnet über quad_submit_53a900 in deren Tiefe, also vor HUD (310, 320) und Bildschirmen (300). Ein
+    // festes z = 1.0 lag in der Einsatzansicht auf der Nahebene (Tiefe 0.2) hinter dem HUD und blendete es nicht mit.
+    constexpr int kRootLayer = 1000;
+    const float z = render::depth_to_screen_z(render::derive_terms(renderer_.view()), render::layer_depth(kRootLayer));
+    const auto quad = fade_overlay_quad(game::fade_overlay_alpha(*s), d.logical_width(), d.logical_height(), z);
     renderer_.submit_screen_polygon(quad, fade_texture_);
     renderer_.flush_hud();  // vor dem Mauszeiger abschicken (der HUD-Durchgang bündelt nach Textur)
 }
