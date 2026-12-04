@@ -89,6 +89,8 @@ public:
         std::function<void(uint32_t buttons)> set_hud_enabled;
         std::function<void(std::string_view line)> log;
         std::function<std::string(int line)> locale_text;
+        // Ergänzung der Vorbereitung von Welle 8 (additiv): Blick der Kamera für ScriptHost::camera_look; leer: ohne.
+        std::function<std::optional<CameraLook>()> camera_look;
     };
 
     // level, units, events und rng müssen länger leben als die Steuerung (Szene des Einsatzes, architektur.md 6).
@@ -152,6 +154,9 @@ public:
     void log(std::string_view line) override;
     void finish(MissionOutcome outcome, std::string_view reason) override;
     std::string locale_text(int line) const override;
+    std::optional<CameraLook> camera_look() const override {
+        return links_.camera_look ? links_.camera_look() : std::nullopt;
+    }
 
 private:
     struct PendingDialogue {

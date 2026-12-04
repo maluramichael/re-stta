@@ -95,6 +95,20 @@ struct MissionStatus {
     // MissionController::play_dialogue, gelöscht beim Ende des Dialogs (zusammen mit dialogue).
     int dialogue_number = -1;
     DialogueDef dialogue_def;
+    // Ergänzung der Vorbereitung von Welle 8 (additiv, Wünsche der Skript-Pakete von Welle 7): Zieltext mit Zahl, den das
+    // Skript selbst zusammensetzt (C1M2 "%s %d %s" 0x56dd30 aus 0x292, Zahl, 0x293), cp1252; leer: objective_line gilt.
+    // Gesetzt über ScriptHost::show_objective_text, gelöscht von show_objective.
+    std::string objective_text;
+    // Locale-Zeile des Ergebnistexts für die Nachbesprechung (C1M1B 0x276, C1M1C 0x282 und 0x2b0, C1M4 0x2a5, C1M5
+    // 0x2b0; im Original send_72b an das HUD bzw. Feld des Zugs), -1 ohne. Gesetzt über ScriptHost::set_result_text.
+    int result_line = -1;
+};
+
+// Blick der Kamera für Skripte (Ergänzung der Vorbereitung von Welle 8, Wunsch w7-skripte-c1m2: Explosionen und
+// Leuchtkörper neben der Kamera, C1M2 Zustand 4). target = Zielpunkt, eye = Augpunkt, Welt in m.
+struct CameraLook {
+    vec3 target;
+    vec3 eye;
 };
 
 class ScriptHost {
@@ -143,6 +157,23 @@ public:
         (void)line;
         return {};
     }
+
+    // Ergänzungen der Vorbereitung von Welle 8 (additiv, mit Vorgabe, damit vorhandene Attrappen weiter bauen):
+    // Zieltext, den das Skript aus Locale-Zeilen und Zahlen zusammensetzt (cp1252); setzt MissionStatus::objective_text
+    // und meldet ObjectiveChanged mit a = Zielnummer, b = -1, text = Text.
+    virtual void show_objective_text(std::string_view text) {
+        status().objective_text = std::string(text);
+        game::GameEvent e;
+        e.kind = game::EventKind::ObjectiveChanged;
+        e.a = status().objective;
+        e.b = -1;
+        e.text = std::string(text);
+        events().push(std::move(e));
+    }
+    // Ergebnistext für die Nachbesprechung (Locale-Zeile, -1 löscht): MissionStatus::result_line.
+    virtual void set_result_text(int locale_line) { status().result_line = locale_line; }
+    // Blick der Kamera im letzten Tick; leer ohne Kamera (Tests).
+    virtual std::optional<CameraLook> camera_look() const { return std::nullopt; }
 };
 
 class MissionScript {

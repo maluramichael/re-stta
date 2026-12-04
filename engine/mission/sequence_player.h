@@ -1,0 +1,105 @@
+// Abspieler der Skriptsequenzen im Einsatz (Vorbereitung Welle 8, architektur.md 7; Umsetzung Paket w8-sequenzen).
+//
+// Eingefroren seit der Vorbereitung von Welle 8. Im Original legt ein Missionsskript mit table_instance_new_1f_51ba50
+// eine Instanz der Klasse 0x1f an (Daten aus scripted_sequence_load_51ad50, world/sse_file.h); die Instanz bewegt ihre
+// Komponenten je Bild nach den Schlüsseln, legt in den Befehlsschlüsseln Objekte an (Befehl 7, z.B. "SSDropShipM",
+// "ExplosionEffect", Klassen der Exe), schickt ihnen Befehle (8, z.B. "DropShipFly", "DropShipDoorOpen") und meldet am
+// Ende 0xc13 ("Scripted Sequence Dying", scripted_sequence_message_51ac90) an ihren Besitzer.
+//
+// Schnittstelle in der Engine (Entscheidung 13.27): nur Ereignisse aus game/events.h, keine Marken je Level.
+//   ein   SequenceStart (a = Kennung, text = Pfad, b = Schalter kSequenceCamera/kSequenceLoop, unit/other = Darsteller),
+//         SequenceStop (a), SequenceRate (a, value)
+//   aus   SequenceEnded (a, text) genau einmal je gestarteter Sequenz ohne kSequenceLoop (auch wenn die Datei fehlt:
+//         dann sofort, mit Logzeile), SequenceMessage (Nachrichten der Objekte an die Mission), DropshipLanded und
+//         DropshipDone (Objekt SSDropShip*), RetrievalBoatLanded (Rückholboot, 0x917)
+// Objekte mit Modell (Landungsschiff, Rückholboot, Transporter) legt der Abspieler über Hooks::spawn als Einheiten der
+// Art Object an und bewegt sie je Tick (Unit::place beim Anlegen, danach store in die Zwischenbilder); am Ende der
+// Sequenz bzw. bei "...Die" entfernt er sie über Hooks::remove. Darsteller (SequenceStart unit/other, Komponenten
+// "Trooper01" ...) bewegt er, solange die Sequenz läuft, und setzt sie danach frei (Flag UnitScripted).
+// Kamera: Nur mit kSequenceCamera führt die Komponente "Camera" (Ziel über Target=) die Ansicht über Hooks::camera; am
+// Ende, bei SequenceStop und im Destruktor ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei),
+// damit keine Sequenz die Eingabe bis zum Ende des Einsatzes sperrt (Befund nach Welle 7).
+//
+// Zeit: tick(seconds) mit der Spielzeit des Ticks (1/30 s mal Zeitfaktor); Umrechnung in Einheiten der Datei über
+// world::kSseTicksPerSecond. Phase D nach der Missionssteuerung (Ereignisse des Skripts aus demselben Tick).
+//
+// Debug: Befehl "sequences" (nur lesen, 13.13): je laufender Sequenz Kennung, Pfad, Zeit, Länge, Objekte, Kamera.
+#pragma once
+
+#include "core/debug_commands.h"
+#include "core/math.h"
+#include "core/result.h"
+#include "game/events.h"
+#include "game/units/unit.h"
+#include "mission/script.h"
+#include "world/sse_file.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace restta::mission {
+
+class SequencePlayer {
+public:
+    struct Hooks {
+        // Objekt mit Modell anlegen (SpawnRequest::model, side Computer, flags UnitNoSelect); kNoUnit bei Fehler.
+        std::function<game::units::UnitId(const SpawnRequest& req)> spawn;
+        std::function<bool(game::units::UnitId id)> remove;
+        // Kamera der Sequenz je Tick; nullopt gibt die Kamera zurück (siehe Kopf).
+        std::function<void(std::optional<CameraLook> look)> camera;
+        // Effekt (Explosionen der Sequenz, Tabelle wie ScriptHost::play_effect) und Ton an einem Ort.
+        std::function<void(int effect, std::optional<vec3> position)> play_effect;
+        // Bodenhöhe für Objekte, die auf den Boden gesetzt werden; leer: Höhe aus der Datei.
+        std::function<std::optional<float>(float x, float y)> ground;
+    };
+    // Lädt eine Sequenz über ihren Spielpfad; Engine: world::load_sse über die Dateischicht, Tests: Daten im Speicher.
+    using Loader = std::function<Result<world::SseFile>(std::string_view path)>;
+
+    struct Running {
+        int32_t id = 0;            // Kennung aus SequenceStart::a
+        std::string path;
+        double time = 0.0;         // Einheiten der Datei
+        double length = 0.0;
+        double rate = 1.0;
+        bool camera = false;
+        std::vector<game::units::UnitId> objects;  // angelegte Objekte und gebundene Darsteller
+    };
+
+    // units und events müssen länger leben als der Abspieler. Ohne debug::active() keine Anmeldung von "sequences".
+    SequencePlayer(game::units::UnitList& units, game::EventQueue& events, Loader loader, Hooks hooks = {});
+    ~SequencePlayer();
+    SequencePlayer(const SequencePlayer&) = delete;
+    SequencePlayer& operator=(const SequencePlayer&) = delete;
+
+    // Je Tick in Phase D nach der Missionssteuerung: neue Ereignisse lesen, alle Sequenzen um seconds weiterführen.
+    void tick(double seconds);
+    // Laufende Sequenzen (Debug, Tests).
+    std::vector<Running> running() const;
+    void register_debug(debug::Registry& registry);
+    std::vector<std::string> debug_lines() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// Kurzform für Skripte: Sequenz starten (SequenceStart mit a = id, text = path, b = flags).
+inline uint64_t start_sequence(game::EventQueue& events, int32_t id, std::string_view path, int32_t flags = 0,
+                               game::units::UnitId actor = game::units::kNoUnit,
+                               game::units::UnitId actor2 = game::units::kNoUnit) {
+    game::GameEvent e;
+    e.kind = game::EventKind::SequenceStart;
+    e.a = id;
+    e.b = flags;
+    e.unit = actor;
+    e.other = actor2;
+    e.text = std::string(path);
+    return events.push(std::move(e));
+}
+
+}  // namespace restta::mission

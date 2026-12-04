@@ -205,6 +205,7 @@ std::optional<vec3> MissionController::node_position(std::string_view note) cons
 
 void MissionController::show_objective(int locale_line) {
     status_.objective_line = locale_line;
+    status_.objective_text.clear();  // Vorbereitung Welle 8: ein Zieltext aus einer Zeile ersetzt den zusammengesetzten
     events_.push(EventKind::ObjectiveChanged, kNoUnit, kNoUnit, status_.objective, locale_line);
     if (links_.show_objective) {
         links_.show_objective(locale_line);

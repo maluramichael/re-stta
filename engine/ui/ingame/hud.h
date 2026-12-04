@@ -129,6 +129,22 @@ struct HealthRing {
 };
 HealthRing health_ring(float health, float max_health);
 
+// Sonderbefehle (Ergänzung der Vorbereitung von Welle 8, additiv; Umsetzung Paket w8-hud). Im Original zeigen
+// command_14..17 die Sonderbefehle der gewählten Einheit (Maske +0xdc4, command_buttons_update_4a98f0); "call retrieval"
+// (0x56c96c, Sonderbefehl 0xc des Leutnants) ist frei, wenn MISSCONT owner_flag28_bit8_4aded0(1) gesetzt hat
+// (mission/retrieval.h). Drücken: CallRetrieval schickt GameEvent RetrievalCalled (0x928, unit = Einheit), die übrigen
+// GameEvent SpecialCommand (a = Wert unten, b = 1 an bzw. 0 aus). Die Bits liefert je Einheit die Quelle, die die
+// Integration setzt (set_special_commands); ohne Quelle gibt es keine Sonderbefehle.
+enum class SpecialCommand : uint8_t {
+    CallRetrieval = 0,  // "call retrieval" 0x56c96c -> 0x928
+    Truck = 1,          // C1M4 "move/stop the truck" 0x56ca30 (Ext COM3, StdCommand::TruckControl)
+    Bounce = 2,         // Ext COM1 bounce 0x56caa0
+    BugPickup = 3,      // Ext COM2 pick up bug 0x56ca80
+};
+inline constexpr int kSpecialCommandCount = 4;
+constexpr uint32_t special_bit(SpecialCommand c) { return 1u << static_cast<int>(c); }
+using SpecialCommandSource = std::function<uint32_t(const game::units::Unit& unit)>;
+
 // Kurzname eines Befehlsbits für Log und Debug ("move", "stop", ...; Bits 13..16 "unique_1".."unique_4").
 std::string_view command_name(int bit);
 
@@ -223,6 +239,10 @@ public:
     void set_letterbox(bool on) { letterbox_target_ = on ? 1.0f : 0.0f; }
     float letterbox() const { return letterbox_; }
     const TalkingHeadView& talking_head() const { return talking_head_; }
+    // Ergänzung der Vorbereitung von Welle 8 (additiv, Umsetzung w8-hud): Quelle der Sonderbefehle je Einheit (Bits
+    // special_bit); leer: keine. Debug "hud" zeigt die freien Sonderbefehle der aktuellen Einheit, Klickziel über den
+    // Steuernamen des Knopfs (Befehl ui).
+    void set_special_commands(SpecialCommandSource source) { special_source_ = std::move(source); }
 
     // ---------------------------------------------------------------- je Tick
     // Phase Input: Zeigerereignisse an die Knöpfe (UiRoot::update); gedrückte Knöpfe wirken sofort (0x81f).
@@ -321,6 +341,7 @@ private:
     void draw_portraits(Canvas& canvas) const;
     void draw_talking_head(Canvas& canvas, const TextRenderer& text) const;
     std::array<Button*, kHudButtonCount> buttons_{};
+    SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
 
     // Stand
     std::array<game::units::UnitId, kSlotCount> slots_{};
