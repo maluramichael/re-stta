@@ -456,7 +456,7 @@ TEST("ui: ingame HUD Zielzeile, Sprechkopf und Zeichnen") {
     CHECK_EQ(text.drawn[0].colour, 0xffcfe1ffu);
     CHECK_EQ(canvas.clip_depth(), 0);
     // Sprechkopf: erste Box von TalkingHeadPanel (32x14 bei 0,0) rechtsbündig (widget_draw_530ae0).
-    const ui::RectF panel_box = ui::RectF::xywh(640 - 264, ingame::Hud::kTalkingHeadY, 32, 14);
+    const ui::RectF panel_box = ui::RectF::xywh(640 - 264, 0, 32, 14);
     const auto quads = canvas.quads();
     CHECK(std::any_of(quads.begin(), quads.end(), [&](const ui::DrawCall& c) { return c.dst == panel_box; }));
     // Ohne Dialog fehlt er nach dem Ausblenden (0,25 s, 8 Ticks ohne Quelle des Tons).

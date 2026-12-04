@@ -759,9 +759,9 @@ void Hud::draw_talking_head(Canvas& canvas, const TextRenderer& text) const {
     if (talking_head_boxes_.empty() || (talking_head_.head < 0 && talking_head_.alpha <= 0.0f)) return;
     const float w = static_cast<float>(width_);
     // widget_draw_530ae0: x = Breite der Anzeige - Rahmenbreite (+0x4c), y aus Nachricht 0x1215 an das Objekt 0x5b7ffc
-    // (die Kinobalken, draw_bars_52cec0). Vermutet: y = Höhe des oberen Balkens, ohne Balken kTalkingHeadY.
+    // (die Kinobalken, draw_bars_52cec0); Handler 0x52ca80 gibt Grad (+0x10) mal 64.0 (0x55c6a0) zurück.
     const float x = std::floor(w) - talking_head_w_;
-    const float y = std::max(kTalkingHeadY, letterbox_ * kLetterboxHeight);
+    const float y = letterbox_ * kLetterboxHeight;
     canvas.set_layer(kLayerOverlay);
     for (const FrameBox& b : talking_head_boxes_) draw_box(canvas, b, x, y, kWhite);
     const uint32_t a = static_cast<uint32_t>(static_cast<int>(talking_head_.alpha * 255.0f) & 0xff) << 24;
