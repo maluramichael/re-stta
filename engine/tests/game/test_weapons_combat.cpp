@@ -455,3 +455,44 @@ TEST("game: Plasma-Bug und Granate mit den Werten der Installation") {
         CHECK(car_hits > 0);  // die Explosion liegt am Bauwagen (Schaden an Panzerung oder Gesundheit)
     }
 }
+
+// ---------------------------------------------------------------- Integration Welle 8: Zielwahl und Sicht im Gefecht
+
+TEST("game: Krieger auf einem Soldaten versperrt den Kameraden die Sicht nicht, das Geschoss trifft den Bug") {
+    // Lauf C1M2 (Integration Welle 8): Ein Krieger stand im Nahkampf auf dem Soldaten, den er angriff; der Soldat
+    // versperrte allen Kameraden die Sicht, niemand schoss. ABWEICHUNG: Einheiten auf der Fläche des Ziels versperren
+    // nicht, eigene Leute dort fängt das Geschoss nicht ab.
+    AttrTable a = make_attr();
+    row(a, 26).stats.hp = 35;
+    Fixture f(std::move(a));
+    const UnitId shooter = f.soldier({0, 0, 0}, kRifle);
+    const UnitId victim = f.soldier({10, 0, 0}, kNoType);
+    const UnitId bug = f.add(26, UnitKind::Bug, Side::Computer, {10.3f, 0, 0}, 35.0f);
+    f.at(bug).radius = 1.0f;
+    f.step(60);
+    CHECK(f.count(EventKind::WeaponFired) > 0);
+    int bug_hits = 0, victim_hits = 0;
+    for (const GameEvent& e : f.log) {
+        if (e.kind != EventKind::UnitDamaged) continue;
+        bug_hits += e.unit == bug;
+        victim_hits += e.unit == victim;
+    }
+    CHECK(bug_hits > 0);
+    CHECK_EQ(victim_hits, 0);
+    CHECK_EQ(f.at(shooter).target, bug);
+}
+
+TEST("game: Wanzenloch bleibt nicht Ziel, wenn ein Bug näher kommt") {
+    // Lauf C1M2: Das Strike-Team hielt das Wanzenloch als Ziel, während ein Krieger im Team angriff. ABWEICHUNG
+    // (Integration Welle 8): Strukturen haften nicht, der nächste erfasste Gegner geht vor.
+    AttrTable a = make_attr();
+    row(a, 26).stats.hp = 35;
+    Fixture f(std::move(a));
+    const UnitId s = f.soldier({0, 0, 0}, kRifle);
+    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {25, 0, 0}, 150.0f);
+    f.step(5);
+    CHECK_EQ(f.at(s).target, hole);
+    const UnitId bug = f.add(26, UnitKind::Bug, Side::Computer, {4, 3, 0}, 35.0f);
+    f.step(2);
+    CHECK_EQ(f.at(s).target, bug);
+}
