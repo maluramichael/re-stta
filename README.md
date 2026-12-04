@@ -36,9 +36,9 @@ Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt fil
 ## Engine rewrite
 
 <!-- engine:start -->
-With every function rebuilt, work has moved to a clean engine written from scratch in the [`engine`](https://github.com/maluramichael/re-stta/tree/engine) branch: modern C++, OpenGL 2.1 (runs on Windows XP), one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild above serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](https://github.com/maluramichael/re-stta/blob/engine/docs/engine.md) (German).
+With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine) (developed in the `engine` branch): modern C++, OpenGL 2.1 (runs on Windows XP), one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild above serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
 
-**Status (wave 7, 4 Dec 2026):** milestone 6 of 9. The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win. All 25 missions load and run, the training missions chain into each other, save games work, and the intro movies play. Next up: the campaign missions, which still lack scripted sequences, the retrieval zone and special orders.
+**Status (wave 7, 4 Dec 2026):** milestone 6 of 9. The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win. All 25 missions load and run, the training missions chain into each other and save games work. The intro movies are left out for now. Next up: the campaign missions, which still lack scripted sequences, the retrieval zone and special orders.
 
 | Main menu | Training mission with HUD | Campaign mission C1M3 |
 |---|---|---|
