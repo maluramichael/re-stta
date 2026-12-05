@@ -44,10 +44,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" }
 
       # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>". Deltas und dgVoodoo lädt build-setup.ps1 aus den
-      # Releases (SHA256 geprüft).
+      # Releases (SHA256 geprüft). Die Zusatztexte kommen aus dem Secret (docs/locale.md); ohne Secret (Forks) liest
+      # das Setup sie aus der Exe des Spielers, ein Release ohne Secret bricht ab.
       - name: Bauen, Tests ohne Spieldaten
         shell: pwsh
+        env:
+          RESTTA_LOCALE_B64: ${{ secrets.RESTTA_LOCALE_B64 }}
         run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and -not $env:RESTTA_LOCALE_B64) { throw "Secret RESTTA_LOCALE_B64 fehlt" }
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
           pwsh -File tools/build-setup.ps1 -Version $version
           if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }

@@ -47,6 +47,14 @@ try {
 		}
 		$cfg += "-D$($d.Var)=$($dir -replace '\\', '/')"
 	}
+	# Zusatztexte (docs/locale.md): auf GitHub aus dem Secret RESTTA_LOCALE_B64 (Base64 von stta-re-locale.txt, nicht
+	# im Repo, Entscheidung Michael 05.12.2026), lokal aus dem Spielordner (Standard von RESTTA_SETUP_LOCALE).
+	if ($env:RESTTA_LOCALE_B64) {
+		$locale = Join-Path $repo ".local/stta-re-locale.txt"
+		New-Item -ItemType Directory -Force (Split-Path $locale) | Out-Null
+		[IO.File]::WriteAllBytes($locale, [Convert]::FromBase64String($env:RESTTA_LOCALE_B64))
+		$cfg += "-DRESTTA_SETUP_LOCALE=$($locale -replace '\\', '/')"
+	}
 	cmake @cfg
 	if ($LASTEXITCODE -ne 0) { throw "cmake (Konfiguration) fehlgeschlagen" }
 	cmake --build build --config Release -- /m /v:minimal

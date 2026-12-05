@@ -1,0 +1,16 @@
+Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (1.0, 1.1 or Nvidia patch). Running it again over an existing install updates it.
+
+Changes since 0.1.0:
+
+- Display modes in the launcher: window, borderless window and full screen. Alt+Enter switches between window and borderless.
+- The window opens at the chosen size and can be resized freely. The image scales in whole steps where it fits and keeps its aspect ratio. Borders are blurred by default (black is an option).
+- UI scale (Auto, 1x, 2x, 3x): menus and HUD grow with the window instead of shrinking on large screens.
+- The mouse stays inside the window during missions, and Alt+Tab releases it.
+- Alt+Tab no longer hides the HUD in missions.
+- Rotating the camera with the right mouse button is no longer far too fast.
+- The game starts without the CD. Windows XP SP3 is supported.
+- On Windows 7 and newer the setup installs dgVoodoo 2.87.6. Fixed a crash in full screen with dgVoodoo on 1.1.
+- The setup refuses unknown game versions with a clear message.
+- New icon for the launcher, the setup and the shortcut.
+
+The setup is built by GitHub Actions from the tagged commit.
