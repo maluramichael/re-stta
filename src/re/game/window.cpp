@@ -5,6 +5,8 @@
 
 #include <windows.h>
 
+#include "display_window.h"
+
 namespace {
 HINSTANCE& g_instance = re::global<HINSTANCE>(0x5bc838);
 HWND& g_main_window = re::global<HWND>(0x5bc83c);
@@ -52,38 +54,12 @@ void mouse_capture_arm(bool armed);  // input.cpp: Maus im Einsatz einfangen (#3
 
 namespace {
 // ABWEICHUNG (#3314, re-playbook Abschnitt 7): Alt+Enter wechselt zwischen Fenster und randlosem Fenster über den
-// ganzen Monitor, zurück mit der letzten Fensterlage. Nur im Fenstermodus der D3D.dll (das Bild passt sich dort in
-// jeden Client ein, ohne neues Gerät); im echten Vollbild bleibt es bei dgVoodoo. Der Modus wird gespeichert
-// (HKCU\Software\re-stta DisplayMode, liest auch der Launcher).
+// ganzen Monitor, zurück mit der letzten Fensterlage (re::display::toggle_borderless, display_window.h). Nur im
+// Fenstermodus der D3D.dll (das Bild passt sich dort in jeden Client ein, ohne neues Gerät); im echten Vollbild bleibt
+// es bei dgVoodoo. Der Modus wird gespeichert (HKCU\Software\re-stta DisplayMode, liest auch der Launcher).
 void toggle_borderless(HWND w) {
     static WINDOWPLACEMENT saved{};
-    const LONG style = GetWindowLongA(w, GWL_STYLE);
-    const LONG visible = style & WS_VISIBLE;
-    MONITORINFO mi{};
-    mi.cbSize = sizeof mi;
-    GetMonitorInfoA(MonitorFromWindow(w, MONITOR_DEFAULTTOPRIMARY), &mi);
-    const UINT flags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE;
-    DWORD mode;
-    if (style & WS_CAPTION) {
-        saved.length = sizeof saved;
-        GetWindowPlacement(w, &saved);
-        SetWindowLongA(w, GWL_STYLE, WS_POPUP | visible);
-        const RECT& m = mi.rcMonitor;
-        SetWindowPos(w, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top, flags);
-        mode = 1;
-    } else {
-        SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | visible);
-        if (saved.length) {
-            SetWindowPlacement(w, &saved);
-            SetWindowPos(w, nullptr, 0, 0, 0, 0, flags | SWP_NOMOVE | SWP_NOSIZE);
-        } else {  // randlos gestartet: Fenster über drei Viertel der Arbeitsfläche, mittig
-            const RECT& a = mi.rcWork;
-            const int cw = (a.right - a.left) * 3 / 4, ch = (a.bottom - a.top) * 3 / 4;
-            SetWindowPos(w, nullptr, a.left + (a.right - a.left - cw) / 2, a.top + (a.bottom - a.top - ch) / 2, cw, ch,
-                         flags);
-        }
-        mode = 0;
-    }
+    const DWORD mode = re::display::toggle_borderless(w, saved);
     HKEY k;
     if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) ==
         ERROR_SUCCESS) {
@@ -92,30 +68,28 @@ void toggle_borderless(HWND w) {
     }
     re::log("Alt+Enter: %s\n", mode ? "randlos" : "Fenster");
 }
+
+// ABWEICHUNG nur im Testmodus (re-playbook Abschnitt 18, Vorbild dinput.dll des Community-Patches): das beim Start
+// vorn liegende Fenster. Holt sich das Spiel den Vordergrund trotzdem, bekommt es ihn sofort zurück (erlaubt, solange
+// der eigene Prozess vorn ist).
+HWND g_foreground_at_start = nullptr;
 }  // namespace
 
 // FUNCTION: STTA 0x4021b0
 LRESULT __stdcall main_wndproc(HWND window, UINT msg, WPARAM wparam, LPARAM lparam) {
+    // ABWEICHUNG (#3321): Mausfang scharf nach Klick in den Client, frei bei Alt+Tab, Fokus weg, Ziehen, Minimieren
+    if (const int arm = re::display::capture_arm_change(msg, wparam)) mouse_capture_arm(arm > 0);
     switch (msg) {
-        case WM_SYSKEYDOWN: {  // ABWEICHUNG (#3314): Alt+Enter, Bit 29 Alt, Bit 30 Wiederholung
+        case WM_SYSKEYDOWN: {  // ABWEICHUNG (#3314): Alt+Enter
             RECT r;
-            if (wparam == VK_RETURN && (lparam & (1 << 29)) && !(lparam & (1 << 30)) && !re::background_mode() &&
-                view_rect(&r)) {
+            if (re::display::is_alt_enter(msg, wparam, lparam) && !re::background_mode() && view_rect(&r)) {
                 toggle_borderless(window);
                 return 0;
             }
             break;
         }
         case WM_SYSCHAR:
-            if (wparam == VK_RETURN) return 0;  // ABWEICHUNG (#3314): sonst Warnton
-            break;
-        case WM_LBUTTONDOWN:  // ABWEICHUNG (#3321): Maus erst nach einem Klick in den Client einfangen
-        case WM_RBUTTONDOWN:
-            mouse_capture_arm(true);
-            break;
-        case WM_KILLFOCUS:  // ABWEICHUNG (#3321): freigeben
-        case WM_ENTERSIZEMOVE:
-            mouse_capture_arm(false);
+            if (re::display::swallow_syschar(msg, wparam)) return 0;  // ABWEICHUNG (#3314): sonst Warnton
             break;
         case WM_DESTROY:
             PostQuitMessage(0);
@@ -124,9 +98,11 @@ LRESULT __stdcall main_wndproc(HWND window, UINT msg, WPARAM wparam, LPARAM lpar
             if (LOWORD(wparam)) {
                 SetCursor(nullptr);
                 app_set_active(1);
+                if (re::background_mode() && g_foreground_at_start && g_foreground_at_start != window &&
+                    IsWindow(g_foreground_at_start))
+                    SetForegroundWindow(g_foreground_at_start);  // ABWEICHUNG nur im Testmodus, siehe oben
             } else {
                 app_set_active(0);
-                mouse_capture_arm(false);  // ABWEICHUNG (#3321)
             }
             break;
         case WM_PAINT: {
@@ -160,6 +136,7 @@ int __cdecl create_main_window() {
     wc.hIconSm = LoadIconA(static_cast<HINSTANCE>(re::resource_module()), MAKEINTRESOURCEA(0x90));
     RegisterClassExA(&wc);
     SetCursor(nullptr);
+    if (re::background_mode()) g_foreground_at_start = GetForegroundWindow();  // ABWEICHUNG nur im Testmodus
     HWND window = CreateWindowExA(0, class_name, title, WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480, nullptr,
                                   nullptr, get_instance(), nullptr);
     if (!window) return 0;

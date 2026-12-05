@@ -1,0 +1,20 @@
+# Funktionen von re-stta und ihr Nachweis (Vorlage re-playbook/templates/progress/features.txt).
+# Je Zeile: Bereich | Funktion (englisch) | Testfälle (kommagetrennt) oder "-"
+# Testfälle der Anzeige stehen in tests/tests.cpp, display_tests() (re-playbook HANDBUCH.md Abschnitt 22), Lauf:
+# build/Release/re_tests.exe. Die Funktionsabdeckung des Nachbaus misst tools/progress.py getrennt davon.
+# Noch nicht von tools/progress.py ausgewertet: die Liste ist der Nachweis je Funktion, gezählt wird sie später.
+
+Display | Window starts at the chosen size and can be resized freely | display_window_modes,display_scale_table
+Display | Window, borderless window and full screen | display_window_modes
+Display | Alt+Enter switches window and borderless | display_alt_enter
+Display | Integer scaling with the 10 % rule and the 25 % limit | display_scale_table
+Display | Menu keeps its aspect ratio with borders | display_scale_table,display_borders
+Display | Blurred or black borders | display_borders
+Display | UI scale grows with the window | display_scale_table,setup_ui_scale_pick
+Display | Mouse capture during missions | display_mouse_capture
+Display | Mouse maps back onto the scaled image | display_mouse_roundtrip
+Display | Device loss after Alt+Tab | display_device_lost
+Input | Alt+Tab does not hide the HUD | display_input_edges
+Input | Camera rotation speed independent of mouse resolution | display_camera_speed
+Testing | Background mode for test runs | display_background
+Extras | Installer and launcher | setup_patchcore

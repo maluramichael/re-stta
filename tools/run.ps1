@@ -16,6 +16,7 @@ param(
     [string] $Poison = '',           # STTA_RE_POISON: Rumpfliste (wie work/bodies.txt), Rümpfe ersetzter Funktionen mit 0xCC füllen
     [switch] $Image,               # eigenes Image erzwingen (STTA_IMAGE=1). Ohne Schalter: Image, wenn stta-image.bin da ist (stta.exe --make-image)
     [switch] $Hook,                # Hook-Betrieb in der Original-Exe erzwingen (STTA_IMAGE=0), -Off und -Poison tun das von selbst
+    [string] $Mouse = '',           # STTA_RE_MOUSE: Rohbewegung einspeisen, dx,dy,frame,frames[,tasten] (src/re/game/input.cpp, #3316)
     [string] $Keys = '',            # STTA_RE_KEYS: Tasten im Hintergrund drücken, dik,frame[,frames][;...] (src/re/game/input.cpp)
     [string] $Resize = '',          # 'Sekunde=BxH': Fenster dort von außen ohne Aktivierung auf diese Außengröße setzen (#3311)
     [string] $AltTab = '',         # Sekunden (Komma-Liste): dort echtes Alt+Tab (Tastendrücke), nach 3 s Fokus zurück, braucht -Focus
@@ -36,6 +37,9 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
   [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -70,6 +74,7 @@ $env:STTA_IMAGE = if ($Hook -or $Off -or $Poison) { '0' } elseif ($Image) { '1' 
 $env:STTA_RE_POISON = if ($Poison) { (Resolve-Path $Poison).Path } else { '' }
 # Klickfolge Hauptmenü > Training > Physical Fitness > Besprechung > Start > Laufbefehl (docs/eingabe.md): Einsatz ab etwa 60 s, Trooper läuft ab etwa 72 s
 $env:STTA_RE_KEYS = $Keys
+$env:STTA_RE_MOUSE = $Mouse
 if ($Mission) { $env:STTA_RE_CLICK ='380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' }
 # Standard: Hintergrund-Modus (Fenster ohne Aktivierung, Spiel gilt als aktiv), damit kein Fokus gestohlen wird
 $env:STTA_RE_BACKGROUND = if ($Focus) { '' } else { '1' }
@@ -118,6 +123,8 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc(); [void][W]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc)
     $path = Join-Path $OutDir "$Name-${sec}s.png"; $bmp.Save($path); $g.Dispose(); $bmp.Dispose()
     "screenshot $path"
+    $c = [W+RECT]::new(); [void][W]::GetClientRect($h, [ref]$c); $o = [W+PT]::new(); [void][W]::ClientToScreen($h, [ref]$o)
+    "fenster $($r.L) $($r.T) $($r.R) $($r.B) client $($o.X - $r.L) $($o.Y - $r.T) $($c.R) $($c.B) nach ${sec}s"  # Client relativ zum Bild
     if ($Screen) {  # zum Vergleich: sichtbarer Bildschirminhalt im Fensterrechteck (Fenster muss vorn liegen)
         $bmp = [System.Drawing.Bitmap]::new([Math]::Max(1, $r.R - $r.L), [Math]::Max(1, $r.B - $r.T))
         $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)

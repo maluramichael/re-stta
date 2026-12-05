@@ -4,6 +4,7 @@
 #include "../hook.h"
 #include "../letterbox.h"
 #include "../border_blur.h"
+#include "../../re/game/display_window.h"
 
 #include <objbase.h>
 
@@ -683,16 +684,11 @@ DWORD own_setting(const char* name, DWORD fallback) {
 void window_first_setup(HWND hwnd, int w, int h) {
     if (g_window_done || !hwnd) return;
     g_window_done = true;
-    MONITORINFO mi{};
-    mi.cbSize = sizeof mi;
-    GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
-    const LONG visible = GetWindowLongA(hwnd, GWL_STYLE) & WS_VISIBLE;
-    const UINT flags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE;
+    const MONITORINFO mi = re::display::monitor_of(hwnd);
     const bool borderless = own_setting("DisplayMode", 0) == 1 && !d3d::background_mode();
     if (borderless) {
-        SetWindowLongA(hwnd, GWL_STYLE, WS_POPUP | visible);
+        re::display::set_borderless(hwnd, mi.rcMonitor);
         const RECT& m = mi.rcMonitor;
-        SetWindowPos(hwnd, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top, flags);
         d3d::log("Fenster: randlos %ldx%ld\n", m.right - m.left, m.bottom - m.top);
         return;
     }
@@ -703,22 +699,8 @@ void window_first_setup(HWND hwnd, int w, int h) {
         w = static_cast<int>(ww);
         h = static_cast<int>(wh);
     }
-    const DWORD style = WS_OVERLAPPEDWINDOW | visible;
-    SetWindowLongA(hwnd, GWL_STYLE, static_cast<LONG>(style));
-    RECT frame{0, 0, 0, 0};
-    AdjustWindowRect(&frame, style, FALSE);  // Rahmenmaße (links/oben negativ)
-    const int fw = frame.right - frame.left, fh = frame.bottom - frame.top;
-    const RECT& a = mi.rcWork;
-    const int aw = a.right - a.left - fw, ah = a.bottom - a.top - fh;  // größter Client in der Arbeitsfläche
-    int cw = w, ch = h;
-    if (aw > 0 && ah > 0 && (cw > aw || ch > ah)) {
-        const d3d::Box b = d3d::letterbox(aw, ah, w, h);
-        cw = b.w;
-        ch = b.h;
-    }
-    const int x = a.left + (a.right - a.left - cw - fw) / 2, y = a.top + (a.bottom - a.top - ch - fh) / 2;
-    SetWindowPos(hwnd, nullptr, x, y, cw + fw, ch + fh, flags);
-    d3d::log("Fenster: Client %dx%d (gewählt %dx%d)\n", cw, ch, w, h);
+    const SIZE c = re::display::set_windowed(hwnd, w, h, mi.rcWork);
+    d3d::log("Fenster: Client %ldx%ld (gewählt %dx%d)\n", c.cx, c.cy, w, h);
 }
 }  // namespace
 
@@ -858,10 +840,11 @@ int __cdecl present_10004110(void* ctx) {
         SetRect(&dst, g_view.x, g_view.y, g_view.x + g_view.w, g_view.y + g_view.h);
         uint32_t fx[0x19] = {};  // DDBLTFX, Füllfarbe 0
         fx[0] = 0x64;
-        const RECT bars[4] = {{0, 0, client.right, dst.top}, {0, dst.bottom, client.right, client.bottom},
-                              {0, dst.top, dst.left, dst.bottom}, {dst.right, dst.top, client.right, dst.bottom}};
+        d3d::Rect bars[4];
+        d3d::bars(client.right, client.bottom, g_view, bars);  // dieselbe Rechnung wie in tests/tests.cpp
         static const bool black = own_setting("Borders", 0) == 1;
-        const bool any_bar = dst.left > 0 || dst.top > 0 || dst.right < client.right || dst.bottom < client.bottom;
+        bool any_bar = false;
+        for (const d3d::Rect& b : bars) any_bar = any_bar || !b.empty();
         LARGE_INTEGER t0, t1;
         QueryPerformanceCounter(&t0);
         const bool blurred = any_bar && !black && blur_update(ctx, at<void*>(ctx, 0x368), src, client.right, client.bottom);
@@ -880,8 +863,9 @@ int __cdecl present_10004110(void* ctx) {
                 n = 0;
             }
         }
-        for (RECT bar : bars) {
-            if (bar.right <= bar.left || bar.bottom <= bar.top) continue;
+        for (const d3d::Rect& b : bars) {
+            if (b.empty()) continue;
+            RECT bar{b.left, b.top, b.right, b.bottom};
             RECT from;  // derselbe Ausschnitt in der Achtel-Fläche
             SetRect(&from, bar.left / 8, bar.top / 8, (bar.right + 7) / 8, (bar.bottom + 7) / 8);
             OffsetRect(&bar, origin.x, origin.y);

@@ -25,6 +25,27 @@ Stand 05.12.2026, Karten 3311 (Fenstermodus), 3312 (Menü mit Balken), 3314 (Anz
 | dgVoodoo | `src/setup/dgVoodoo.conf` | `KeepWindowAspectRatio = false`, sonst hält dgVoodoo beim Ziehen des Fensters das Seitenverhältnis fest. Alt+Enter gehört im Fenster und randlos uns; dgVoodoos eigenes Alt+Enter ist in 2.87.6 ab Werk aus (`DisableAltEnterToToggleScreenMode = true` in der mitgelieferten Conf), im echten Vollbild wirkt Alt+Enter darum nicht. Im echten Vollbild nimmt der Launcher den UI-Faktor 1, sonst schaltete der Monitor auf die kleinere Spielauflösung um. |
 | Vollbild | unverändert | Exklusiv über dgVoodoo (`FullScreenMode = true`, `ScalingMode = stretched_ar` in `src/setup/dgVoodoo.conf`) bzw. ohne Wrapper das Menü mit Rand (#3248, `letterbox_screen`). |
 
+## Automatische Tests (#3361, re-playbook HANDBUCH.md Abschnitt 22)
+
+`display_tests()` in `tests/tests.cpp` (Lauf `build/Release/re_tests.exe`, ohne Spieldaten, unsichtbar): Fenster ohne `WS_VISIBLE`, Eingaben per `SendMessage` an genau dieses Fenster, nie `SendInput`, `keybd_event`, `SetCursorPos` oder `ClipCursor`. Die Fälle prüfen denselben Code wie das Spiel, weil Fensteraufbau, Alt+Enter, Mausfang und Anzeigen im Hintergrund in `src/re/game/display_window.h` liegen (genutzt von `window_first_setup`, `main_wndproc`, `update_mouse_capture`, `game_init`) und Einpassen und Ränder in `src/d3d/letterbox.h` (`fit`, `bars`, genutzt von `present_10004110`).
+
+| Fall | Prüft |
+|---|---|
+| `display_scale_table` | Faktortabelle aus Abschnitt 22 für 640x480 und 1024x768 (10-%-Regel, 25-%-Grenze, gebrochen, unter 1) |
+| `display_mouse_roundtrip` | Punkt im eingepassten Bild landet an derselben Spielstelle |
+| `display_window_modes` | Fenster: `WS_CAPTION`, Client 640x480; randlos: `WS_POPUP`, Fenster gleich `rcMonitor`; zurück mit alter Zeichenfläche; zu groß: 16:9 in der Arbeitsfläche; bleibt unsichtbar |
+| `display_alt_enter` | einmal umschalten, gehalten nicht, `WM_SYSCHAR` verschluckt, Enter allein schaltet nicht; Enter mit Alt erreicht das Spiel nicht, Enter allein schon |
+| `display_mouse_capture` | scharf nach Klick, frei bei `WA_INACTIVE`, `WM_KILLFOCUS`, `WM_ENTERSIZEMOVE`, Minimieren; Rechteck im Client an der Bildkante; nie im Menü, im Hintergrundmodus, vor dem Klick, nicht vorn, abgeschaltet, im echten Vollbild |
+| `display_borders` | 640x480 auf 1280x720: Bildkante bei x = 160, Inhalt unverändert, unscharfer Rand getönt und dunkler, schwarzer Rand 0 |
+| `display_input_edges` | nach Fokusverlust keine Kanten aus außerhalb gedrückten Tasten (auch Alt), Tab allein bleibt Kante |
+| `display_camera_speed` | 400 Zählimpulse ergeben bei 25 % 100 Einheiten (1 rad), kleine Bewegungen gehen nicht verloren |
+| `display_device_lost` | übersprungen: DirectDraw 7 unter dgVoodoo, im Test kein Gerät |
+| `display_background` | Anzeigen im Hintergrund ändert den Vordergrund nicht |
+
+Mutationsprobe (05.12.2026): 10-%-Regel vorübergehend auf 20 % gesetzt, `display_scale_table` schlägt zweimal an. Nicht automatisch prüfbar: echtes Vollbild am Monitor (stellt den Monitor um) und XP. Ein zweiter, versteckter Desktop (`CreateDesktop`) taugt für Spielläufe nicht: dgVoodoo zeichnet dort kein Bild, und die Eingabeschleife des Spiels läuft nicht (eigene Messung und Messung der Community-Patch-Session).
+
+Funktionen mit ihren Testfällen: `progress/features.txt`.
+
 ## Testläufe
 
 - `tools/run.ps1` ist DPI-bewusst (sonst misst es bei 150 % nur zwei Drittel des Fensters) und kann das Fenster per `-Resize 'Sekunde=BxH'` von außen ohne Aktivierung verkleinern.
