@@ -57,11 +57,13 @@ Test auf dem XP-Testrechner (XP SP3, Pentium 4, 30.11.) in einer Kopie `C:/Games
 ## Bauen
 
 ```sh
-cmake --build build --config Release        # build/src/setup/Release/restta-setup.exe (rund 7 MB)
-ctest --test-dir build -C Release           # re_tests und patchcore
+pwsh -File tools/build-setup.ps1 [-Version 0.3.0]   # build/src/setup/Release/restta-setup.exe, danach alle Tests per ctest
+pwsh -File tools/release.ps1 -Version 0.3.0         # Tag v0.3.0 setzen und pushen, GitHub baut und legt das Release an
 ```
 
-Payload (`src/setup/CMakeLists.txt`, CMake erzeugt `payload.h` und `payload-<config>.rc`): `stta.exe` als `StarshipTroopers.exe`, `stta-re.dll`, `D3D.dll`, `stta-re-locale.txt` aus `RESTTA_SETUP_LOCALE` (Standard: Spielordner, erzeugt von `tools/gen_locale_extra.py`) und die Deltas aus `RESTTA_SETUP_DELTAS` (Standard: `stta-community-patch/build/package/data`, dort von `tools/build.ps1` erzeugt, nur lesen). `patch_table.h` (Hashes der Fassungen) ist eine Kopie aus dem Community-Patch und muss zu diesen Deltas passen. Versionsnummer: `-DRESTTA_VERSION=...`.
+GitHub (`.github/workflows/build.yml`, Vorlage re-playbook HANDBUCH.md Abschnitt 13, #3355): Jeder Push nach `master` (außer reiner Doku) baut auf `windows-2022` mit `tools/build-setup.ps1` und hängt das Setup als Artefakt an, ein Tag `v*` legt ein Release mit `restta-setup-<version>.exe` an. Kein Nachinstallieren von `v141_xp`: der Hook-Weg baut mit v143, XP über die Thunks in `src/xp`. Spieldaten gibt es dort nicht: `re_tests` und `test_patchcore` brauchen keine, die Engine-Tests überspringen ihre Datenfälle ohne `RESTTA_DATA`.
+
+Payload (`src/setup/CMakeLists.txt`, CMake erzeugt `payload.h` und `payload-<config>.rc`): `stta.exe` als `StarshipTroopers.exe`, `stta-re.dll`, `D3D.dll`, `stta-re-locale.txt` aus `RESTTA_SETUP_LOCALE`, wenn vorhanden (Standard: Spielordner, von `tools/gen_locale_extra.py`; fehlt sie, liest das Setup die Texte aus der Exe des Spielers, `docs/locale.md`), als RCDATA 1999 die Zuordnung `tools/locale_extra_map.txt` und die Deltas aus `RESTTA_SETUP_DELTAS`. Lokal kommen Deltas und dgVoodoo aus den Ordnern der Community-Patch-Arbeit (nur lesen), auf GitHub lädt `tools/build-setup.ps1` sie aus den Releases `sttafix-0.2.0.zip` (`data/*.dlt`) und `dgVoodoo2_87_6.zip` (`MS/x86`) und prüft die SHA256 der Zips; beide Zips enthalten byte-gleich dieselben Dateien wie die lokalen Ordner (geprüft 05.12.2026). `patch_table.h` (Hashes der Fassungen) ist eine Kopie aus dem Community-Patch und muss zu diesen Deltas passen. Versionsnummer: `-DRESTTA_VERSION=...`.
 
 ## Tests am 30.11.2026 (Build-Rechner, Windows 11)
 

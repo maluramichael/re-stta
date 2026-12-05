@@ -2,7 +2,8 @@
 
 Die englische CD-Datei endet bei line1001, die Nvidia-Exe fragt Zeilen bis 1103 ab. Die fehlenden Texte stehen als
 Literale in den älteren Exes. Im Repo steht nur die Zuordnung Zeile -> (Stand, Adresse) in
-tools/locale_extra_map.txt, keine Spieltexte. Dieses Skript liest die Texte über diese Adressen aus den Exes und
+tools/locale_extra_map.txt, keine Spieltexte, je Zeile eine Adresse für jede Exe mit dem Text. Das Setup liest
+die Texte beim Installieren aus der Exe des Spielers (locale_extract in src/setup/patchcore.h). Dieses Skript liest die Texte über diese Adressen aus den Exes und
 schreibt sie als stta-re-locale.txt (Format wie localedata: lineN=Text) in den Spielordner; stta-re.dll lädt die
 Datei beim Start.
 
@@ -50,12 +51,8 @@ class Pe:
         raise ValueError(hex(va))
 
 
-def line_stand(n: int) -> str:
-    # Zeilen 1004-1054 kamen mit 1.1 dazu (Literal in 1.0), 1055-1077 mit dem Nvidia-Stand (Literal in 1.1)
-    return "v1.0" if n <= 1054 else "v1.1"
-
-
 def build_map(liste: Path) -> int:
+    # Je Zeile eine Adresse für jede Exe mit dem Literal: das Setup nimmt die Zeilen der Exe des Spielers.
     pes = {k: Pe(p) for k, p in EXES.items()}
     out = []
     for raw in liste.read_text(encoding="latin-1").splitlines():
@@ -63,13 +60,12 @@ def build_map(liste: Path) -> int:
         if not m:
             continue
         n, text = int(m[1]), m[2].encode("latin-1")
-        stand = line_stand(n)
-        d = pes[stand].d
-        off = d.find(b"\0" + text + b"\0")
-        if off < 0:
-            print(f"FEHLER line{n}: Literal nicht in {stand}")
+        found = [(stand, pe.d.find(b"\0" + text + b"\0"), pe) for stand, pe in pes.items()]
+        found = [(stand, off, pe) for stand, off, pe in found if off >= 0]
+        if not found:
+            print(f"FEHLER line{n}: Literal in keiner Exe")
             return 1
-        out.append(f"{n} {stand} 0x{pes[stand].va(off + 1):x}")
+        out += [f"{n} {stand} 0x{pe.va(off + 1):x}" for stand, off, pe in found]
     MAP.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"{len(out)} Zeilen nach {MAP}")
     return 0
@@ -84,11 +80,12 @@ def main() -> int:
     if args.map:
         return build_map(args.map)
     pes = {k: Pe(p) for k, p in EXES.items()}
-    lines = []
+    texts: dict[str, str] = {}
     for raw in MAP.read_text(encoding="utf-8").split("\n"):
         if raw:
             n, stand, va = raw.split()
-            lines.append(f"line{n}=" + pes[stand].cstr(int(va, 16)).decode("latin-1"))
+            texts.setdefault(n, pes[stand].cstr(int(va, 16)).decode("latin-1"))  # erste Adresse je Zeile gilt
+    lines = [f"line{n}={t}" for n, t in texts.items()]
     args.out.write_text("\n".join(lines) + "\n", encoding="latin-1", newline="\r\n")
     print(f"{len(lines)} Zeilen nach {args.out}")
     return 0
