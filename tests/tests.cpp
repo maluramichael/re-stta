@@ -2,6 +2,7 @@
 #include "re.h"
 #include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
+#include "../src/re/game/display_window.h"
 #include "../src/re/game/heap.h"
 #include "../src/re/game/keys.h"
 #include "../src/re/game/list.h"
@@ -26,7 +27,251 @@ static int g_fail = 0;
         }                                                         \
     } while (0)
 
+// ---- #3361: Anzeige und Steuerung automatisch und unsichtbar (re-playbook HANDBUCH.md Abschnitt 22) ----------------
+// Fenster ohne WS_VISIBLE, Eingaben per SendMessage an genau dieses Fenster, nie SendInput, keybd_event, SetCursorPos
+// oder ClipCursor. Geprüft wird derselbe Code wie im Spiel: display_window.h (Fenster, Alt+Enter, Mausfang),
+// letterbox.h (Einpassen, Ränder), border_blur.h (unscharfe Ränder), cursor.h (Maus zurück), keys.h, mouse_scale.h.
+namespace display_test {
+int g_toggles = 0, g_swallowed = 0;
+bool g_armed = false;
+WINDOWPLACEMENT g_saved{};
+
+// Fensterprozedur wie main_wndproc (src/re/game/window.cpp), nur mit den gemeinsamen Bausteinen.
+LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (const int a = re::display::capture_arm_change(m, w)) g_armed = a > 0;
+    if (re::display::is_alt_enter(m, w, l)) {
+        ++g_toggles;
+        re::display::toggle_borderless(h, g_saved);
+        return 0;
+    }
+    if (re::display::swallow_syschar(m, w)) {
+        ++g_swallowed;
+        return 0;
+    }
+    return DefWindowProcA(h, m, w, l);
+}
+
+HWND make_window() {
+    static bool registered = false;
+    if (!registered) {
+        WNDCLASSA wc{};
+        wc.lpfnWndProc = proc;
+        wc.hInstance = GetModuleHandleA(nullptr);
+        wc.lpszClassName = "restta_display_test";
+        RegisterClassA(&wc);
+        registered = true;
+    }
+    return CreateWindowExA(0, "restta_display_test", "display_test", WS_POPUP, 0, 0, 640, 480, nullptr, nullptr,
+                           GetModuleHandleA(nullptr), nullptr);  // ohne WS_VISIBLE: unsichtbar
+}
+
+double factor(int w, int h, int src_w, int src_h) {
+    return static_cast<double>(d3d::fit(w, h, src_w, src_h).w) / src_w;
+}
+bool close_to(double a, double b) { return a - b < 0.002 && b - a < 0.002; }
+}  // namespace display_test
+
+static void display_tests() {
+    using namespace display_test;
+    SetProcessDPIAware();  // wie das Spiel (game_winmain)
+
+    // 1. display_scale_table, Skalierung: Tabelle aus Abschnitt 22 (10-%-Regel, 25-%-Grenze, gebrochen, unter 1).
+    {
+        struct Case {
+            int w, h;
+            double f640, f1024;
+        };
+        const Case cases[] = {
+            {800, 600, 1, 0.78125},     {1280, 720, 1.5, 0.9375},  {1366, 768, 1.6, 1},     {1600, 900, 2, 1},
+            {1920, 1080, 2, 1.40625},   {2000, 855, 1.78125, 1},   {2560, 1080, 2, 1.40625}, {2560, 1440, 3, 2},
+            {3440, 1440, 3, 2},         {3840, 2160, 4, 3},
+        };
+        for (const Case& c : cases) {
+            CHECK(close_to(factor(c.w, c.h, 640, 480), c.f640));
+            CHECK(close_to(factor(c.w, c.h, 1024, 768), c.f1024));
+        }
+    }
+
+    // 2. display_mouse_roundtrip, Maus zurück: Punkt im eingepassten Bild landet an derselben Spielstelle (input_poll: relativ zum Bild).
+    {
+        const d3d::Box v = d3d::fit(1600, 900, 640, 480);  // Faktor 2, bei 160,-30
+        const int px = v.x + 100 * 2 + 1, py = v.y + 50 * 2 + 1;
+        const auto p = re::cursor_to_game(px - v.x, py - v.y, v.w, v.h, 0, 0, 640, 480);
+        CHECK(p.x == 100 && p.y == 50);
+    }
+
+    // 3. display_window_modes, Fenster und randlos am unsichtbaren Fenster: Stil, Lage, zurück mit alter Zeichenfläche.
+    {
+        HWND h = make_window();
+        CHECK(h != nullptr);
+        const MONITORINFO mi = re::display::monitor_of(h);
+        const SIZE c = re::display::set_windowed(h, 640, 480, mi.rcWork);
+        RECT cr{}, wr{};
+        GetClientRect(h, &cr);
+        CHECK(c.cx == 640 && c.cy == 480 && cr.right == 640 && cr.bottom == 480);
+        CHECK((GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION);
+        CHECK(re::display::toggle_borderless(h, g_saved) == 1);  // wie Alt+Enter
+        GetWindowRect(h, &wr);
+        CHECK((GetWindowLongA(h, GWL_STYLE) & WS_POPUP) && !(GetWindowLongA(h, GWL_STYLE) & WS_CAPTION));
+        CHECK(EqualRect(&wr, &mi.rcMonitor));
+        CHECK(re::display::toggle_borderless(h, g_saved) == 0);
+        GetClientRect(h, &cr);
+        CHECK((GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION && cr.right == 640 && cr.bottom == 480);
+        // zu groß für die Arbeitsfläche: gleiches Seitenverhältnis, kleiner
+        const SIZE big = re::display::set_windowed(h, 16000, 9000, mi.rcWork);
+        CHECK(big.cx < mi.rcWork.right - mi.rcWork.left && big.cy < mi.rcWork.bottom - mi.rcWork.top);
+        CHECK(big.cx * 9 - big.cy * 16 < 16 && big.cy * 16 - big.cx * 9 < 16);  // 16:9 bis auf Rundung
+        CHECK(!IsWindowVisible(h));  // bleibt unsichtbar
+        DestroyWindow(h);
+        g_saved = {};
+    }
+
+    // 4. display_alt_enter, Alt+Enter per Nachricht: einmal umschalten, gehalten nicht nochmal, WM_SYSCHAR verschluckt, Enter allein nicht;
+    //    das Enter erreicht das Spiel nicht (keys.h löscht es im DirectInput-Puffer, solange Alt gedrückt ist).
+    {
+        HWND h = make_window();
+        re::display::set_windowed(h, 640, 480, re::display::monitor_of(h).rcWork);
+        const LPARAM alt = LPARAM(1) << 29, repeat = LPARAM(1) << 30;
+        g_toggles = g_swallowed = 0;
+        SendMessageA(h, WM_SYSKEYDOWN, VK_RETURN, alt);
+        CHECK(g_toggles == 1 && (GetWindowLongA(h, GWL_STYLE) & WS_POPUP));
+        SendMessageA(h, WM_SYSKEYDOWN, VK_RETURN, alt | repeat);
+        CHECK(g_toggles == 1);
+        SendMessageA(h, WM_SYSCHAR, VK_RETURN, alt);
+        CHECK(g_swallowed == 1);
+        SendMessageA(h, WM_KEYDOWN, VK_RETURN, 0);
+        CHECK(g_toggles == 1);
+        SendMessageA(h, WM_SYSKEYDOWN, VK_RETURN, alt);
+        CHECK(g_toggles == 2 && (GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION);
+        uint8_t cur[256] = {}, prev[256] = {};
+        cur[re::keys::kLeftAlt] = cur[re::keys::kEnter] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(cur[re::keys::kEnter] == 0);
+        std::memset(cur, 0, 256);
+        cur[re::keys::kEnter] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(cur[re::keys::kEnter] == 0x80);  // Enter allein bleibt Taste
+        CHECK(!IsWindowVisible(h));
+        DestroyWindow(h);
+        g_saved = {};
+    }
+
+    // 5. display_mouse_capture, Mausfang als Entscheidung: scharf nach Klick, frei bei WA_INACTIVE, WM_KILLFOCUS, WM_ENTERSIZEMOVE, Minimieren;
+    //    im Menü und im Hintergrundmodus nie; Rechteck liegt im Client. Kein ClipCursor.
+    {
+        HWND h = make_window();
+        g_armed = false;
+        SendMessageA(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(10, 10));
+        CHECK(g_armed);
+        SendMessageA(h, WM_ACTIVATE, WA_INACTIVE, 0);
+        CHECK(!g_armed);
+        SendMessageA(h, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(10, 10));
+        CHECK(g_armed);
+        SendMessageA(h, WM_KILLFOCUS, 0, 0);
+        CHECK(!g_armed);
+        SendMessageA(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(10, 10));
+        SendMessageA(h, WM_ENTERSIZEMOVE, 0, 0);
+        CHECK(!g_armed);
+        SendMessageA(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(10, 10));
+        CHECK(re::display::capture_arm_change(WM_SIZE, SIZE_MINIMIZED) == -1);
+        DestroyWindow(h);
+
+        re::display::CaptureState s;
+        s.armed = s.active = s.in_mission = s.has_view = true;
+        s.client = {0, 0, 1594, 883};
+        const d3d::Box v = d3d::fit(1594, 883, 640, 480);  // ragt oben und unten über
+        s.view = {v.x, v.y, v.x + v.w, v.y + v.h};
+        s.origin = {100, 50};
+        RECT r{};
+        CHECK(re::display::capture_target(s, &r));
+        CHECK(r.left >= 100 && r.top >= 50 && r.right <= 100 + 1594 && r.bottom <= 50 + 883);  // im Client
+        CHECK(r.left == 100 + v.x && r.top == 50);                                               // Bildkante, oben geschnitten
+        auto without = [&](auto change) {
+            re::display::CaptureState t = s;
+            change(t);
+            RECT x{};
+            return !re::display::capture_target(t, &x);
+        };
+        CHECK(without([](auto& t) { t.in_mission = false; }));  // Menü
+        CHECK(without([](auto& t) { t.background = true; }));   // Hintergrundmodus
+        CHECK(without([](auto& t) { t.armed = false; }));       // vor dem ersten Klick
+        CHECK(without([](auto& t) { t.active = false; }));      // nicht vorn
+        CHECK(without([](auto& t) { t.enabled = false; }));     // MouseCapture = 0
+        CHECK(without([](auto& t) { t.has_view = false; }));    // echtes Vollbild (dgVoodoo)
+    }
+
+    // 6. display_borders, Ränder als Pixelproben: Bild 640x480 in Rot auf 1280x720 (Faktor 1,5 gebrochen, Bild 960x720 ab x = 160), wie
+    //    present_10004110: Inhalt gestreckt, Ränder aus der Achtel-Fläche (unscharf) oder schwarz.
+    {
+        const int cw = 1280, ch = 720;
+        const d3d::Box v = d3d::fit(cw, ch, 640, 480);
+        CHECK(v.x == 160 && v.y == 0 && v.w == 960 && v.h == 720);
+        d3d::Rect b[4];
+        d3d::bars(cw, ch, v, b);
+        CHECK(b[0].empty() && b[1].empty() && b[2].left == 0 && b[2].right == 160 && b[3].left == 1120 && b[3].right == 1280);
+        static uint32_t low[120][160];  // Rückpuffer verkleinert (im Spiel per Blt)
+        for (auto& row : low) for (auto& p : row) p = 0x00c00000;
+        const d3d::blur::Format f(0xff0000, 0xff00, 0xff, 32);
+        d3d::blur::Grid g;
+        d3d::blur::downsample(reinterpret_cast<const uint8_t*>(low), 160, 120, 160 * 4, f, g);
+        static uint32_t eighth[90][160];  // Client / 8
+        d3d::blur::upsample_dark(g, reinterpret_cast<uint8_t*>(eighth), 160, 90, 160 * 4, f);
+        static uint32_t out_blur[720][1280], out_black[720][1280];
+        for (int y = 0; y < ch; ++y) {
+            for (int x = 0; x < cw; ++x) {
+                const bool inside = x >= v.x && x < v.x + v.w && y >= v.y && y < v.y + v.h;
+                out_blur[y][x] = inside ? 0x00c00000u : eighth[y / 8][x / 8];
+                out_black[y][x] = inside ? 0x00c00000u : 0u;
+            }
+        }
+        CHECK(out_blur[360][640] == 0x00c00000u);                                         // Inhalt unverändert
+        const uint32_t edge = out_blur[360][20];
+        CHECK((edge & 0xffffff) != 0 && ((edge >> 16) & 0xff) < 0xc0 && ((edge >> 16) & 0xff) > 0x40);  // getönt, dunkler
+        CHECK(out_black[360][20] == 0);                                                   // schwarz
+        CHECK(out_blur[360][159] != 0x00c00000u && out_blur[360][160] == 0x00c00000u);    // Bildkante bei x = 160
+    }
+
+    // 7. display_input_edges, Eingaben: Tab allein bleibt Kante, Alt+Tab nicht; Fokusverlust: nach der Rückkehr keine Kanten aus Tasten,
+    //    die außerhalb gedrückt oder losgelassen wurden, auch nicht Alt (keys.h). Mausrad: unverändert vom Original,
+    //    kein eigener Code.
+    {
+        uint8_t cur[256] = {}, prev[256] = {};
+        prev[re::keys::kLeftAlt] = prev[re::keys::kTab] = 0x80;  // vor Alt+Tab im Spiel gedrückt
+        re::keys::sanitize(cur, prev, true);                       // zurück, alles losgelassen
+        CHECK(prev[re::keys::kLeftAlt] == 0 && prev[re::keys::kTab] == 0);  // keine "los"-Kante
+        prev[re::keys::kTab] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein: Kante bleibt
+    }
+
+    // 8. display_camera_speed, Kamera-Drehgeschwindigkeit: Zählimpulse mal Einstellung, kleine Bewegungen gehen über Bilder nicht verloren.
+    {
+        re::mouse::Scaler s;  // 25 %
+        CHECK(s.apply(400) == 100);  // 400 Impulse: 100 Einheiten, also 1 rad (0x617: 0.01 rad je Einheit)
+        int sum = 0;
+        for (int i = 0; i < 12; ++i) sum += s.apply(1);
+        CHECK(sum == 3);
+        s.factor = 0.5f;
+        s.rest = 0.0f;
+        CHECK(s.apply(-3) + s.apply(-3) == -3);
+    }
+
+    // 9. display_device_lost, Geräteverlust: übersprungen. Das Spiel zeichnet über DirectDraw 7 der Original-DLL unter dgVoodoo; ohne Spiel
+    //    und Treiber gibt es im Test kein Gerät. Alt+Tab im Spiel: siehe #3315 (Ursache war eine Tastenkante).
+    std::printf("übersprungen: Geräteverlust (DirectDraw 7 unter dgVoodoo, kein Gerät im Test)\n");
+
+    // 10. display_background, Hintergrundmodus: Fenster zeigen, ohne den Vordergrund zu ändern (show_in_background wie game_init).
+    {
+        HWND before = GetForegroundWindow();
+        HWND h = make_window();
+        re::display::show_in_background(h);
+        CHECK(GetForegroundWindow() == before && GetForegroundWindow() != h);
+        DestroyWindow(h);
+    }
+}
+
 int main() {
+    display_tests();
     // #3315: keine Tab-Kante aus Alt+Tab oder nach der Rückkehr ins Fenster (src/re/game/keys.h).
     {
         uint8_t cur[256] = {}, prev[256] = {};

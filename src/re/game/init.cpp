@@ -1,5 +1,6 @@
 // Engine- und Spielstart. Beleg: ghidra/dump.py 0x533910 0x401e70 0x402480, Beschreibung in docs/start-und-schleife.md.
 #include "re.h"
+#include "display_window.h"
 
 #include <windows.h>
 #include <direct.h>
@@ -158,10 +159,11 @@ int __cdecl game_init() {
     precache_non_terrain();
     profile_checkpoint("PRECACHE");
     main_window_center();
-    ShowWindow(get_main_window(), re::background_mode() ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
-    // ABWEICHUNG nur im Testmodus: hinter alle anderen Fenster, damit nebenher gearbeitet werden kann
+    // ABWEICHUNG nur im Testmodus: ohne Aktivierung und hinter alle anderen Fenster (display_window.h)
     if (re::background_mode())
-        SetWindowPos(get_main_window(), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        re::display::show_in_background(get_main_window());
+    else
+        ShowWindow(get_main_window(), SW_SHOWDEFAULT);
     if (sub_402580() != 1) {
         reinstall_message();
         return 0;

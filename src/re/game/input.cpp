@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "cursor.h"
+#include "display_window.h"
 #include "keys.h"
 #include "mouse_scale.h"
 
@@ -276,11 +277,53 @@ struct MouseState {  // DIMOUSESTATE
     BYTE buttons[4];
 };
 
+// Testschalter STTA_RE_MOUSE=dx,dy,frame,frames[,tasten] (tools/run.ps1 -Mouse, #3316): ab dem frame-ten Lesen der Maus
+// frames Lesevorgänge lang dx/dy Zählimpulse Rohbewegung dazu und die Tasten (Maske wie 0x27c, 2 = rechts) gehalten.
+// Wie STTA_RE_KEYS auch im Hintergrund-Modus, wo Acquire scheitert (dann ohne Gerät nur der Testzustand). Am Ende
+// steht im Log, wie viel Rohbewegung eingespeist wurde und wie viel davon beim Spiel ankam (nach mouse_scale.h).
+struct TestMouse {
+    int dx = 0, dy = 0, frame = 0, frames = 0, buttons = 2;
+    int seen = 0, raw = 0, sent = 0;
+    bool on = false;
+};
+TestMouse& test_mouse() {
+    static TestMouse t;
+    static bool parsed = false;
+    if (!parsed) {
+        parsed = true;
+        char v[128] = {};
+        size_t n = 0;
+        getenv_s(&n, v, sizeof v, "STTA_RE_MOUSE");
+        if (sscanf_s(v, "%d,%d,%d,%d,%d", &t.dx, &t.dy, &t.frame, &t.frames, &t.buttons) >= 4) {
+            t.on = true;
+            re::log("Testmaus: %d,%d je Lesen ab Frame %d für %d Frames, Tasten %d\n", t.dx, t.dy, t.frame, t.frames,
+                    t.buttons);
+        }
+    }
+    return t;
+}
+
 void read_mouse(uint8_t* dev, void* di) {
-    MouseState s;
-    if (HRESULT hr = vcall<HRESULT>(di, kGetDeviceState, DWORD{sizeof s}, &s)) {
-        bt_log("BTINPUT: (ERROR) failed to read mouse! - [%s]\n", dierr_string(hr));
-        return;
+    MouseState s{};
+    if (di) {
+        if (HRESULT hr = vcall<HRESULT>(di, kGetDeviceState, DWORD{sizeof s}, &s)) {
+            bt_log("BTINPUT: (ERROR) failed to read mouse! - [%s]\n", dierr_string(hr));
+            return;
+        }
+    }
+    TestMouse& tm = test_mouse();
+    bool test_frame = false;
+    if (tm.on) {
+        ++tm.seen;
+        test_frame = tm.seen >= tm.frame && tm.seen < tm.frame + tm.frames;
+        if (test_frame) {
+            s.x += tm.dx;
+            s.y += tm.dy;
+            if (tm.buttons & 1) s.buttons[0] = 0x80;
+            if (tm.buttons & 2) s.buttons[1] = 0x80;
+            if (tm.buttons & 4) s.buttons[2] = 0x80;
+            tm.raw += tm.dx;
+        }
     }
     // Tasten: Bit 0 links, Bit 1 rechts, Bit 2 Mitte
     at<uint32_t>(dev, 0x288) = at<uint32_t>(dev, 0x27c);
@@ -303,6 +346,12 @@ void read_mouse(uint8_t* dev, void* di) {
     re::mouse::Scaler* const scale = mouse_scalers();
     dx = scale[0].apply(dx);
     dy = scale[1].apply(dy);
+    if (test_frame) {
+        tm.sent += dx;
+        if (tm.seen == tm.frame + tm.frames - 1)
+            re::log("Testmaus: Rohbewegung x %d eingespeist, %d beim Spiel (Drehen 0.01 rad je Einheit: %.2f rad)\n",
+                    tm.raw, tm.sent, tm.sent * 0.01);
+    }
     const float t = frame_start_seconds();
     const float per_second = 1.0f / (t - at<float>(dev, 4));
     at<float>(dev, 4) = t;
@@ -400,6 +449,7 @@ void __cdecl input_read_devices() {
             bt_log("BTINPUT: (ERROR) failed to acquire [%s:%s]! - [%s]\n", dev + 0x30, dev + 0x134, dierr_string(hr));
             // Testtasten (STTA_RE_KEYS) auch im Hintergrund-Modus, wo das Gerät nur im Vordergrund liest
             if (at<int>(dev, kType) == 2 && GetEnvironmentVariableA("STTA_RE_KEYS", nullptr, 0) > 1) read_keyboard(dev, nullptr);
+            if (at<int>(dev, kType) == 1 && test_mouse().on) read_mouse(dev, nullptr);  // Testmaus (STTA_RE_MOUSE)
             continue;
         }
         vcall<HRESULT>(di, kPoll);
@@ -453,21 +503,29 @@ void update_mouse_capture(HWND window, int area_w, int area_h) {
         }
         return v != 0;
     }();
-    RECT view;
-    const bool want = enabled && g_capture_armed && !re::background_mode() && app_is_active() == 1 && window &&
-                      !(area_w == 640 && area_h == 480) && view_rect(&view);
-    if (!want) {
+    re::display::CaptureState s;
+    s.enabled = enabled;
+    s.armed = g_capture_armed;
+    s.background = re::background_mode();
+    s.active = app_is_active() == 1 && window && GetForegroundWindow() == window;  // nur, wenn das Fenster vorn ist
+    s.in_mission = !(area_w == 640 && area_h == 480);  // Front End fest 640x480
+    s.has_view = window && view_rect(&s.view);
+    RECT want_rect{};
+    if (s.has_view) {
+        GetClientRect(window, &s.client);
+        ClientToScreen(window, &s.origin);
+    }
+    if (!re::display::capture_target(s, &want_rect)) {
         if (g_clipped) ClipCursor(nullptr);
         g_clipped = false;
         return;
     }
-    RECT client;
-    GetClientRect(window, &client);
-    IntersectRect(&view, &view, &client);
-    POINT tl{view.left, view.top}, br{view.right, view.bottom};
-    ClientToScreen(window, &tl);
-    ClientToScreen(window, &br);
-    RECT want_rect{tl.x, tl.y, br.x, br.y}, now{};
+    static RECT logged{};
+    if (!EqualRect(&logged, &want_rect)) {
+        logged = want_rect;
+        re::log("Maus: eingefangen %ld,%ld bis %ld,%ld\n", want_rect.left, want_rect.top, want_rect.right, want_rect.bottom);
+    }
+    RECT now{};
     GetClipCursor(&now);
     if (!EqualRect(&now, &want_rect)) ClipCursor(&want_rect);
     g_clipped = true;

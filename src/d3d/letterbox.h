@@ -41,6 +41,21 @@ inline Box fit(int screen_w, int screen_h, int src_w, int src_h) {
     return letterbox(screen_w, screen_h, src_w, src_h);
 }
 
+// Randflächen um das Bildrechteck view in einem Client w x h: oben, unten (volle Breite), links, rechts (Bildhöhe);
+// leere Flächen haben Breite oder Höhe 0. Ein Bild, das über den Client ragt, hat keine Ränder auf der Seite.
+struct Rect {
+    int left, top, right, bottom;
+    bool empty() const { return right <= left || bottom <= top; }
+};
+inline void bars(int w, int h, const Box& view, Rect out[4]) {
+    const int l = view.x > 0 ? view.x : 0, t = view.y > 0 ? view.y : 0;
+    const int r = view.x + view.w < w ? view.x + view.w : w, b = view.y + view.h < h ? view.y + view.h : h;
+    out[0] = {0, 0, w, t};
+    out[1] = {0, b, w, h};
+    out[2] = {0, t, l, b};
+    out[3] = {r, t, w, b};
+}
+
 // In der DLL (d3d_04.cpp): true, wenn der Display-Kontext ctx im Vollbild einen kleineren Modus mit anderem
 // Seitenverhältnis als der Desktop verlangt; dann Bildschirmgröße des Desktops nach screen_w/screen_h.
 bool letterbox_screen(void* ctx, int* screen_w, int* screen_h);
