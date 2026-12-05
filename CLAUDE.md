@@ -44,7 +44,7 @@ cmake --build build --config Release && build/Release/re_tests.exe
 pwsh tools/setup_d3d.ps1                                  # einmalig: Original-D3D.dll als D3D_orig.dll sichern
 uv run --no-project python -I tools/gen_locale_extra.py   # einmalig: fehlende Menütexte aus den Exes 1.0/1.1 (docs/locale.md)
 uv run --no-project python -I tools/gen_d3d_def.py        # nach jeder Änderung an // EXPORT in src/d3d
-cmake --install build --config Release                    # stta.exe, stta-re.dll, eigene D3D.dll nach D:/Games/stta/restta
+cmake --install build --config Release                    # stta.exe, stta-re.dll, eigene D3D.dll nach D:/Games/stta/restta; danach tools/update-play.ps1: Setup-Installation hinter des Auftraggebers Desktop-Verknüpfung (restta-up11) auf diesen Build
 D:/Games/stta/restta/stta.exe --make-image                # nach jedem Install: stta-image.bin und stta-d3d-image.bin passend zu stta-re.dll und D3D.dll
 pwsh tools/run.ps1 -Name <name> -Shots '10,16' -Close     # Spiel über stta.exe im Hintergrund (kein Fokusklau), Screenshots, Logs; im eigenen Image, wenn stta-image.bin da ist (-Hook: Original-Exe)
 pwsh tools/run.ps1 -Name <name> -Focus ...                # nur für Klicktests über einen Bildschirmwechsel (nimmt den Fokus)
