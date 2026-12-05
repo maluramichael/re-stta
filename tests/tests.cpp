@@ -6,6 +6,7 @@
 #include "../src/re/game/keys.h"
 #include "../src/re/game/list.h"
 #include "../src/re/game/motion.h"
+#include "../src/re/game/mouse_scale.h"
 #include "../src/re/game/tsc.h"
 #include "../src/d3d/reloc.h"
 #include "../src/d3d/letterbox.h"
@@ -43,6 +44,18 @@ int main() {
         prev[re::keys::kTab] = 0x80;
         re::keys::sanitize(cur, prev, false);
         CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein bleibt eine Kante
+    }
+
+    // #3316: Rohbewegung skalieren, Rest geht nicht verloren (src/re/game/mouse_scale.h).
+    {
+        re::mouse::Scaler s;  // 25 %
+        int sum = 0;
+        for (int i = 0; i < 8; ++i) sum += s.apply(1);
+        CHECK(sum == 2);  // 8 Impulse zu je 1 ergeben 2, nicht 0
+        CHECK(s.apply(-40) == -10);
+        s.factor = 1.0f;
+        s.rest = 0.0f;
+        CHECK(s.apply(7) == 7);
     }
 
     std::vector<uint8_t> b;
