@@ -112,6 +112,10 @@ RE_HOOK(0x532d80, input_set_exclusive, "8b 44 24 04 a3 5c c6 5a 00 c3");
 // Log zu diesem Zeitpunkt noch aus ist ("debuglog" wird erst danach ausgewertet).
 // FUNCTION: STTA 0x401b10
 int __stdcall game_winmain(HINSTANCE instance, HINSTANCE, LPSTR cmdline, int) {
+    // ABWEICHUNG (#3311): DPI-bewusst vor dem ersten Fenster, sonst zieht Windows bei 125/150 % das Fenster unscharf
+    // hoch und meldet Größen in Teilen der echten (re-playbook Abschnitt 4). Per GetProcAddress, XP kennt es nicht.
+    if (auto* aware = reinterpret_cast<BOOL(WINAPI*)()>(GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDPIAware")))
+        aware();
     log_create();
     bt_log(va_format("> Build: %s-%s-%s: [%s]\n", build_type(), build_date(), build_time(), build_version()));
     bt_log("\n");

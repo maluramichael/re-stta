@@ -420,6 +420,17 @@ static bool letterbox_rect(RECT* r) {
     return fn && fn(r) != 0;
 }
 
+// Bildrechteck im Client, solange unsere D3D.dll im Fenster oder randlos einpasst (Export restta_view, #3311).
+static bool view_rect(RECT* r) {
+    using Fn = int(__cdecl*)(RECT*);
+    static Fn fn = nullptr;
+    if (!fn) {
+        HMODULE d3d = GetModuleHandleA("d3d.dll");
+        if (d3d) fn = reinterpret_cast<Fn>(GetProcAddress(d3d, "restta_view"));
+    }
+    return fn && fn(r) != 0;
+}
+
 // Pro Frame: Geräte lesen, Ereignisse an die Empfänger verteilen.
 // ABWEICHUNG (Mausfix): Nach dem Lesen folgt der Spielcursor dem Windows-Cursor im Fenster (das Original rechnet
 // rohe DirectInput-Deltas, mit Zeigerbeschleunigung x2/x4, auf heutigen Mäusen unbedienbar), und der
@@ -441,6 +452,11 @@ void __cdecl input_poll() {
             OffsetRect(&rc, -rc.left, -rc.top);
         } else if (!ScreenToClient(window, &pt) || !GetClientRect(window, &rc)) {
             continue;
+        } else if (view_rect(&rc)) {
+            // Fenster oder randlos mit eingepasstem Bild (#3311, src/d3d/game/d3d_04.cpp): relativ zum Bildrechteck.
+            pt.x -= rc.left;
+            pt.y -= rc.top;
+            OffsetRect(&rc, -rc.left, -rc.top);
         }
         auto p = re::cursor_to_game(pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top, dev[kMouseMinX],
                                     dev[kMouseMinY], dev[kMouseW], dev[kMouseH]);

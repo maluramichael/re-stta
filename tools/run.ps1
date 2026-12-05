@@ -17,6 +17,7 @@ param(
     [switch] $Image,               # eigenes Image erzwingen (STTA_IMAGE=1). Ohne Schalter: Image, wenn stta-image.bin da ist (stta.exe --make-image)
     [switch] $Hook,                # Hook-Betrieb in der Original-Exe erzwingen (STTA_IMAGE=0), -Off und -Poison tun das von selbst
     [string] $Keys = '',            # STTA_RE_KEYS: Tasten im Hintergrund drücken, dik,frame[,frames][;...] (src/re/game/input.cpp)
+    [string] $Resize = '',          # 'Sekunde=BxH': Fenster dort von außen ohne Aktivierung auf diese Außengröße setzen (#3311)
     [string] $AltTab = '',         # Sekunden (Komma-Liste): dort echtes Alt+Tab (Tastendrücke), nach 3 s Fokus zurück, braucht -Focus
     [switch] $Screen,              # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
@@ -34,6 +35,8 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
   [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
@@ -58,6 +61,7 @@ public static class W {
     return found; }
 }
 '@
+[void][W]::SetProcessDPIAware()  # sonst misst das Skript bei 150 % nur 2/3 des (DPI-bewussten) Spielfensters
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 if (($Original -or $Off) -and -not (Get-Volume | Where-Object FileSystemLabel -eq 'Troopers')) { throw 'ISO nicht eingebunden (Laufwerk "Troopers" fehlt)' }
 
@@ -83,6 +87,7 @@ function Get-Game {
 if (-not $Focus) { [void][W]::LockSetForegroundWindow(1) }
 $launcher = Start-Process -FilePath $exe -ArgumentList $GameArgs -WorkingDirectory $Dir -PassThru
 $game = $null
+$resizeAt = if ($Resize) { [int]($Resize -split '=')[0] } else { 0 }
 $altLeft = @($AltTab -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ })
 foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     # Spielfenster vorn halten: Ohne Fokus zeichnet das Spiel nach einem Bildschirmwechsel nicht weiter
@@ -92,6 +97,11 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
         if ($altLeft -and ((Get-Date) - $start).TotalSeconds -ge $altLeft[0]) {
             "Alt-Tab nach $($altLeft[0]) s: Fokus 3 s weg"; [W]::AltTab(); Start-Sleep 3
             $altLeft = @($altLeft | Select-Object -Skip 1)
+        }
+        if ($resizeAt -and $p -and ((Get-Date) - $start).TotalSeconds -ge $resizeAt) {
+            $wh = ($Resize -split '=')[1] -split 'x'; $hw = [W]::Find($p.Id)
+            [void][W]::SetWindowPos($hw, [IntPtr]::Zero, 0, 0, [int]$wh[0], [int]$wh[1], 0x16)  # NOMOVE|NOZORDER|NOACTIVATE
+            "Fenster nach $resizeAt s auf $($wh -join 'x') gesetzt"; $resizeAt = 0
         }
         if ($p -and $Focus) { [W]::Front([W]::Find($p.Id)) }
         if ($p -and -not $Focus -and [W]::GetForegroundWindow() -eq [W]::Find($p.Id) -and -not $stole) {

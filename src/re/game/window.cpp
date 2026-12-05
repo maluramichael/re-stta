@@ -119,6 +119,8 @@ RE_HOOK(0x402190, main_window_destroy, "e8 5b 19 13 00 50 ff 15 e4 c1 55 00");
 // NOSIZE | NOZORDER | NOCOPYBITS | NOOWNERZORDER) ignoriert sie. Die Desktopmitte nimmt right/2 und bottom/2 ohne
 // left/top. ABWEICHUNG nur im Testmodus: SWP_NOACTIVATE, siehe re::background_mode.
 // FUNCTION: STTA 0x403a20
+// ABWEICHUNG (#3311): Ein Fenster mit Rahmen (Fenstermodus der D3D.dll) mittig in der Arbeitsfläche seines Monitors,
+// damit die Taskleiste nichts verdeckt; das randlose Fenster in Monitorgröße bleibt, wo es ist.
 void __cdecl main_window_center() {
     RECT desk, win;
     GetWindowRect(GetDesktopWindow(), &desk);
@@ -126,6 +128,15 @@ void __cdecl main_window_center() {
     const int cx = (win.right - win.left) / 2;
     const int cy = (win.bottom - win.top) / 2;
     const UINT flags = 0x305 | (re::background_mode() ? SWP_NOACTIVATE : 0);
+    if (GetWindowLongA(get_main_window(), GWL_STYLE) & WS_CAPTION) {
+        MONITORINFO mi{};
+        mi.cbSize = sizeof mi;
+        GetMonitorInfoA(MonitorFromWindow(get_main_window(), MONITOR_DEFAULTTOPRIMARY), &mi);
+        const RECT& a = mi.rcWork;
+        SetWindowPos(get_main_window(), nullptr, (a.left + a.right) / 2 - cx, (a.top + a.bottom) / 2 - cy, 0, 0, flags);
+        return;
+    }
+    if (cx * 2 >= desk.right && cy * 2 >= desk.bottom) return;
     SetWindowPos(get_main_window(), nullptr, desk.right / 2 - cx, desk.bottom / 2 - cy, cx, cy, flags);
 }
 RE_HOOK(0x403a20, main_window_center, "83 ec 20 8d 44 24 10 56 57 50");
