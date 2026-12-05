@@ -909,7 +909,8 @@ static int launcher_save(HWND dlg)
     DWORD dispmode = (DWORD)SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_GETCURSEL, 0, 0);
     DWORD uiscale = (DWORD)SendDlgItemMessageW(dlg, IDC_UISCALE, CB_GETCURSEL, 0, 0);
     DWORD borders = SendDlgItemMessageW(dlg, IDC_BORDERS, CB_GETCURSEL, 0, 0) == 1;
-    DWORD scale = ui_scale_pick(m >> 16, m & 0xffff, uiscale <= 3 ? uiscale : 0, modes, n_modes);
+    /* im echten Vollbild Faktor 1: sonst schaltete der Monitor auf die kleinere Spielauflösung um */
+    DWORD scale = dispmode == 2 ? 1 : ui_scale_pick(m >> 16, m & 0xffff, uiscale <= 3 ? uiscale : 0, modes, n_modes);
     struct bts_value v[16];
     wchar_t s[80];
     HKEY k;

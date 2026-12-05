@@ -760,6 +760,10 @@ bool blur_update(void* ctx, void* back, const RECT& src, int cw, int ch) {
         vcall<ULONG>(g_blur.big, 0x8);
         g_blur.big = nullptr;
     }
+    // Nur jedes vierte Bild neu rechnen (Messung 05.12.2026: rund 3 ms je Neuberechnung bei 2560x1440 unter
+    // dgVoodoo, das Zurücklesen vom Grafikchip kostet); dazwischen streckt present die vorige Fläche.
+    static int frame = 0;
+    if (g_blur.low && g_blur.big && ++frame % 4 != 0) return true;
     if (!g_blur.big) {
         g_blur.big = create_sysmem_surface(dd, bw, bh);
         g_blur.big_w = bw;
@@ -858,7 +862,24 @@ int __cdecl present_10004110(void* ctx) {
                               {0, dst.top, dst.left, dst.bottom}, {dst.right, dst.top, client.right, dst.bottom}};
         static const bool black = own_setting("Borders", 0) == 1;
         const bool any_bar = dst.left > 0 || dst.top > 0 || dst.right < client.right || dst.bottom < client.bottom;
+        LARGE_INTEGER t0, t1;
+        QueryPerformanceCounter(&t0);
         const bool blurred = any_bar && !black && blur_update(ctx, at<void*>(ctx, 0x368), src, client.right, client.bottom);
+        static bool timed = false;
+        if (blurred && !timed) {  // Kosten der Ränder: einmal das Mittel über die ersten 300 Bilder ins Log
+            static long long sum = 0;
+            static int n = 0;
+            QueryPerformanceCounter(&t1);
+            sum += t1.QuadPart - t0.QuadPart;
+            if (++n == 300) {
+                timed = true;
+                LARGE_INTEGER freq;
+                QueryPerformanceFrequency(&freq);
+                d3d::log("Ränder: unscharf, im Mittel %.2f ms je Bild\n", 1000.0 * sum / n / freq.QuadPart);
+                sum = 0;
+                n = 0;
+            }
+        }
         for (RECT bar : bars) {
             if (bar.right <= bar.left || bar.bottom <= bar.top) continue;
             RECT from;  // derselbe Ausschnitt in der Achtel-Fläche
