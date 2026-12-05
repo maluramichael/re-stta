@@ -157,13 +157,6 @@ static int contains(const wchar_t *hay, const wchar_t *needle)
     return 0;
 }
 
-/* Exe mit dem Spiel-Icon: nach der Installation ist StarshipTroopers.exe der Starter ohne Icon */
-static void icon_exe(wchar_t *out, const wchar_t *dir)
-{
-    join(out, dir, ORIG_EXE);
-    if (!file_exists(out)) join(out, dir, L"StarshipTroopers.exe");
-}
-
 static int game_ok(const wchar_t *dir)
 {
     wchar_t p[MAX_PATH];
@@ -297,7 +290,7 @@ static int make_shortcut(const wchar_t *dir, wchar_t *lnk)
     int ok = 0;
     if (!SHGetSpecialFolderPathW(NULL, desk, CSIDL_DESKTOPDIRECTORY, TRUE) || !join(lnk, desk, SHORTCUT_NAME)) return 0;
     join(target, dir, LAUNCHER_EXE);
-    icon_exe(icon, dir);
+    lstrcpyW(icon, target);   /* #3310: eigenes Icon des Launchers */
     if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&sl))) return 0;
     sl->lpVtbl->SetPath(sl, target);
     sl->lpVtbl->SetWorkingDirectory(sl, dir);
@@ -326,7 +319,7 @@ static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
     reg_set_str(k, L"InstallLocation", dir);
     wsprintfW(buf, L"\"%s\\%s\" /uninstall \"%s\"", dir, LAUNCHER_EXE, dir);
     reg_set_str(k, L"UninstallString", buf);
-    icon_exe(buf, dir);
+    join(buf, dir, LAUNCHER_EXE);   /* #3310: eigenes Icon des Launchers */
     lstrcatW(buf, L",0");
     reg_set_str(k, L"DisplayIcon", buf);
     if (lnk) reg_set_str(k, L"Shortcut", lnk);
@@ -560,15 +553,16 @@ static void header_paint(HWND dlg, const wchar_t *title, const wchar_t *sub)
     EndPaint(dlg, &ps);
 }
 
-static void use_game_icon(HWND dlg, const wchar_t *dir)
+/* Eigenes Icon (#3310, Ressource 1 aus tools/make-icon.ps1) für Kopfzeile und Fenster: Man sieht sofort, dass re-stta
+   läuft. Vorher kam das Spiel-Icon aus StarshipTroopers.orig.exe. */
+static void use_own_icon(HWND dlg)
 {
-    wchar_t exe[MAX_PATH];
-    HICON small_icon = NULL;
-    icon_exe(exe, dir);
-    if (ExtractIconExW(exe, 0, &header_icon, &small_icon, 1) > 0) {
-        SendMessageW(dlg, WM_SETICON, ICON_BIG, (LPARAM)header_icon);
-        SendMessageW(dlg, WM_SETICON, ICON_SMALL, (LPARAM)small_icon);
-    }
+    HINSTANCE self = GetModuleHandleW(NULL);
+    HICON small_icon = (HICON)LoadImageW(self, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                         GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
+    header_icon = (HICON)LoadImageW(self, MAKEINTRESOURCEW(1), IMAGE_ICON, 48, 48, LR_DEFAULTCOLOR);
+    if (header_icon) SendMessageW(dlg, WM_SETICON, ICON_BIG, (LPARAM)header_icon);
+    if (small_icon) SendMessageW(dlg, WM_SETICON, ICON_SMALL, (LPARAM)small_icon);
 }
 
 /* ---------- Setup-Fenster ---------- */
@@ -663,6 +657,7 @@ static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG: {
         const struct setup_args *a = (const struct setup_args *)lp;
+        use_own_icon(dlg);
         log_hwnd = GetDlgItem(dlg, IDC_LOG);
         ShowWindow(log_hwnd, SW_HIDE);   /* erscheint mit der ersten Meldung */
         CheckDlgButton(dlg, IDC_SHORTCUT, a->noshortcut ? BST_UNCHECKED : BST_CHECKED);
@@ -973,7 +968,7 @@ static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     (void)lp;
     switch (msg) {
     case WM_INITDIALOG:
-        use_game_icon(dlg, game_dir);
+        use_own_icon(dlg);
         launcher_init(dlg);
         return TRUE;
     case WM_PAINT:
