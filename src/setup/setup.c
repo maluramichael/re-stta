@@ -832,7 +832,23 @@ static void launcher_init(HWND dlg)
     SendDlgItemMessageW(dlg, IDC_BPP, CB_ADDSTRING, 0, (LPARAM)L"16-bit");
     SendDlgItemMessageW(dlg, IDC_BPP, CB_ADDSTRING, 0, (LPARAM)L"32-bit");
     SendDlgItemMessageW(dlg, IDC_BPP, CB_SETCURSEL, bpp == 16 ? 0 : 1, 0);
-    CheckDlgButton(dlg, IDC_FULLSCREEN, bts_dword(BTS_PREFS, L"Full Screen", 1) ? BST_CHECKED : BST_UNCHECKED);
+    /* Anzeigemodus (#3314): 0 Fenster, 1 randloses Fenster (unsere D3D.dll im Fenstermodus des Spiels), 2 Vollbild
+       ("Full Screen" = 1). Ohne eigenen Wert DisplayMode aus "Full Screen" des Spiels. */
+    SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_ADDSTRING, 0, (LPARAM)L"Window");
+    SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_ADDSTRING, 0, (LPARAM)L"Borderless window");
+    SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_ADDSTRING, 0, (LPARAM)L"Full screen");
+    {
+        DWORD mode = bts_dword(BTS_PREFS, L"Full Screen", 1) ? 2 : 0;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            DWORD v = 0;
+            size = sizeof v;
+            if (RegQueryValueExW(k, L"DisplayMode", NULL, NULL, (BYTE *)&v, &size) == ERROR_SUCCESS && v <= 2
+                && (v == 2) == (mode == 2))
+                mode = v;
+            RegCloseKey(k);
+        }
+        SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_SETCURSEL, mode, 0);
+    }
 
     /* nur Sprachen anbieten, deren localedata-Datei Text enthält: Die englische CD bringt ger, fre und spa
        als leere Vorlagen mit (1002 Zeilen "lineN=" ohne Text), damit hätte das Spiel keine Menütexte */
@@ -865,6 +881,7 @@ static int launcher_save(HWND dlg)
     DWORD m = r >= 0 && r < n_modes ? modes[r] : (1024 << 16 | 768);
     DWORD bpp = SendDlgItemMessageW(dlg, IDC_BPP, CB_GETCURSEL, 0, 0) == 0 ? 16 : 32;
     DWORD nomovies = IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED;
+    DWORD dispmode = (DWORD)SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_GETCURSEL, 0, 0);
     struct bts_value v[16];
     wchar_t s[80];
     HKEY k;
@@ -873,7 +890,7 @@ static int launcher_save(HWND dlg)
     bts_add(v, &n, BTS_PREFS, L"Height", m & 0xffff, NULL);
     bts_add(v, &n, BTS_PREFS, L"BPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"TBPP", bpp, NULL);
-    bts_add(v, &n, BTS_PREFS, L"Full Screen", IsDlgButtonChecked(dlg, IDC_FULLSCREEN) == BST_CHECKED, NULL);
+    bts_add(v, &n, BTS_PREFS, L"Full Screen", dispmode == 2, NULL);
     if (l >= 0)
         bts_add(v, &n, L"Locale", L"CurrentLocale", 0, lang_code[SendDlgItemMessageW(dlg, IDC_LANG, CB_GETITEMDATA, l, 0)]);
     /* Werte, die sonst nur das Konfigurationsprogramm des Spiels anlegt. Fehlen sie, meldet das Spiel
@@ -891,6 +908,7 @@ static int launcher_save(HWND dlg)
     }
     if (RegCreateKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) {
         reg_set_dword(k, L"NoMovies", nomovies);
+        reg_set_dword(k, L"DisplayMode", dispmode <= 2 ? dispmode : 0);
         RegCloseKey(k);
     }
     if (bts_write(v, n)) return 1;

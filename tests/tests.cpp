@@ -35,6 +35,9 @@ int main() {
         cur[re::keys::kLeftAlt] = cur[re::keys::kTab] = 0x80;
         re::keys::sanitize(cur, prev, false);
         CHECK(cur[re::keys::kTab] == 0);  // Alt+Tab im Spiel: Tab zählt nicht
+        cur[re::keys::kEnter] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(cur[re::keys::kEnter] == 0);  // Alt+Enter (#3314): Enter zählt nicht
         std::memset(cur, 0, 256);
         prev[re::keys::kRightAlt] = 0x80;
         prev[re::keys::kTab] = 0x80;

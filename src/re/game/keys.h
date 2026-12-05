@@ -9,14 +9,15 @@
 
 namespace re::keys {
 
-constexpr int kTab = 0x0f, kLeftAlt = 0x38, kRightAlt = 0xb8;  // DIK-Codes
+constexpr int kTab = 0x0f, kEnter = 0x1c, kLeftAlt = 0x38, kRightAlt = 0xb8;  // DIK-Codes
 
 // resync: erster Lesevorgang nach einer Pause ohne Fokus. Dann gilt der vorige Stand als gleich dem aktuellen, es
 // entsteht keine Kante aus Tasten, die außerhalb des Spiels gedrückt oder losgelassen wurden.
-// Solange Alt gedrückt ist, zählt Tab in beiden Puffern als losgelassen: Alt+Tab ist der Fensterwechsel.
+// Solange Alt gedrückt ist, zählen Tab und Enter in beiden Puffern als losgelassen: Alt+Tab ist der Fensterwechsel,
+// Alt+Enter der Wechsel Fenster/randlos (#3314, window.cpp).
 inline void sanitize(uint8_t* cur, uint8_t* prev, bool resync) {
     if (resync) std::memcpy(prev, cur, 256);
-    if ((cur[kLeftAlt] | cur[kRightAlt] | prev[kLeftAlt] | prev[kRightAlt]) & 0x80) cur[kTab] = prev[kTab] = 0;
+    if ((cur[kLeftAlt] | cur[kRightAlt] | prev[kLeftAlt] | prev[kRightAlt]) & 0x80) cur[kTab] = prev[kTab] = cur[kEnter] = prev[kEnter] = 0;
 }
 
 }  // namespace re::keys

@@ -47,9 +47,67 @@ int __cdecl app_set_active(int active) {
 }
 RE_HOOK(0x533b00, app_set_active, "8b 4c 24 04 a1 68 c9 5a 00");
 
+bool view_rect(RECT* r);  // input.cpp: true, solange die D3D.dll im Fenstermodus einpasst
+
+namespace {
+// ABWEICHUNG (#3314, re-playbook Abschnitt 7): Alt+Enter wechselt zwischen Fenster und randlosem Fenster über den
+// ganzen Monitor, zurück mit der letzten Fensterlage. Nur im Fenstermodus der D3D.dll (das Bild passt sich dort in
+// jeden Client ein, ohne neues Gerät); im echten Vollbild bleibt es bei dgVoodoo. Der Modus wird gespeichert
+// (HKCU\Software\re-stta DisplayMode, liest auch der Launcher).
+void toggle_borderless(HWND w) {
+    static WINDOWPLACEMENT saved{};
+    const LONG style = GetWindowLongA(w, GWL_STYLE);
+    const LONG visible = style & WS_VISIBLE;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoA(MonitorFromWindow(w, MONITOR_DEFAULTTOPRIMARY), &mi);
+    const UINT flags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE;
+    DWORD mode;
+    if (style & WS_CAPTION) {
+        saved.length = sizeof saved;
+        GetWindowPlacement(w, &saved);
+        SetWindowLongA(w, GWL_STYLE, WS_POPUP | visible);
+        const RECT& m = mi.rcMonitor;
+        SetWindowPos(w, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top, flags);
+        mode = 1;
+    } else {
+        SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | visible);
+        if (saved.length) {
+            SetWindowPlacement(w, &saved);
+            SetWindowPos(w, nullptr, 0, 0, 0, 0, flags | SWP_NOMOVE | SWP_NOSIZE);
+        } else {  // randlos gestartet: Fenster über drei Viertel der Arbeitsfläche, mittig
+            const RECT& a = mi.rcWork;
+            const int cw = (a.right - a.left) * 3 / 4, ch = (a.bottom - a.top) * 3 / 4;
+            SetWindowPos(w, nullptr, a.left + (a.right - a.left - cw) / 2, a.top + (a.bottom - a.top - ch) / 2, cw, ch,
+                         flags);
+        }
+        mode = 0;
+    }
+    HKEY k;
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) ==
+        ERROR_SUCCESS) {
+        RegSetValueExA(k, "DisplayMode", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&mode), sizeof mode);
+        RegCloseKey(k);
+    }
+    re::log("Alt+Enter: %s\n", mode ? "randlos" : "Fenster");
+}
+}  // namespace
+
 // FUNCTION: STTA 0x4021b0
 LRESULT __stdcall main_wndproc(HWND window, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
+        case WM_SYSKEYDOWN: {  // ABWEICHUNG (#3314): Alt+Enter, Bit 29 Alt, Bit 30 Wiederholung
+            RECT r;
+            if (wparam == VK_RETURN && (lparam & (1 << 29)) && !(lparam & (1 << 30)) && !re::background_mode() &&
+                view_rect(&r)) {
+                toggle_borderless(window);
+                return 0;
+            }
+            break;
+        }
+        case WM_SYSCHAR:
+            if (wparam == VK_RETURN) return 0;  // ABWEICHUNG (#3314): sonst Warnton
+            break;
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
