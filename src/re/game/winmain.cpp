@@ -133,6 +133,7 @@ int __stdcall game_winmain(HINSTANCE instance, HINSTANCE, LPSTR cmdline, int) {
     if (std::strstr(cmdline, "nonexclusive")) input_set_exclusive(0);
     if (std::strstr(cmdline, "nomovies")) g_no_movies = 1;
     if (std::strstr(cmdline, "debuglog")) g_log_enabled = 1;
+    if (re::background_mode()) g_sound_enabled = 0;  // ABWEICHUNG nur im Testmodus: kein Ton (wie "sound 0")
 
     // ABWEICHUNG (#3247): Ohne CD bricht das Original hier mit cd_missing_message ab. Der Nachbau startet immer:
     // Liegt die CD "Troopers" ein, gelten die Install-Optionen (Daten von CD) wie im Original, sonst schaltet

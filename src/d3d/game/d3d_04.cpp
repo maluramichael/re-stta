@@ -828,6 +828,7 @@ D3D_HOOK(0x100054c0, create_zbuffer_100054c0, "83 ec 7c 53 56 8b b4 24 88 00 00 
 // als Text (Länge = Zeichen samt Null aus StringFromGUID2). 1, wenn alles bis dahin klappt, sonst -1.
 // FUNCTION: D3D 0x100059d0
 int __cdecl prefs_save_100059d0(void* ctx) {
+    if (d3d::background_mode()) return 1;  // ABWEICHUNG nur im Testmodus: Spielereinstellungen bleiben unberührt
     HKEY prefs = nullptr;
     HKEY guid_key = nullptr;
     HKEY display = nullptr;
@@ -1368,6 +1369,7 @@ int __cdecl driver_create_10007020(void* obj, uint32_t window) {
     list_init_10015e50()(&at<uint32_t>(ctx, 0x170));
     at<uint32_t*>(ctx, 0x138) = &at<uint32_t>(ctx, 0x130);
     if (prefs_load_10005cc0(ctx) != 1) return -1;
+    if (d3d::background_mode()) at<uint32_t>(ctx, 0x1a0) = 0;  // ABWEICHUNG nur im Testmodus: nie Vollbild
     at<uint32_t>(ctx, 0x1ac) = 1;
     if (!enumerate_ddraw_drivers_10004730(ctx)) return -1;
     if (!create_ddraw_for_driver_10004790(ctx)) return -1;
@@ -1387,7 +1389,9 @@ int __cdecl driver_create_10007020(void* obj, uint32_t window) {
             frame_y += GetSystemMetrics(SM_CYMENU);
             frame_y += GetSystemMetrics(SM_CYCAPTION);
             frame_y += at(ctx, 0x1c8);
-            SetWindowPos(at<HWND>(ctx, 0x370), nullptr, 0, 0, frame_x + at(ctx, 0x1c4), frame_y, SWP_NOMOVE);
+            // ABWEICHUNG nur im Testmodus: ohne Aktivierung und Z-Reihenfolge (sonst holt sich das Fenster den Fokus)
+            SetWindowPos(at<HWND>(ctx, 0x370), nullptr, 0, 0, frame_x + at(ctx, 0x1c4), frame_y,
+                         SWP_NOMOVE | (d3d::background_mode() ? SWP_NOACTIVATE | SWP_NOZORDER : 0));
             if (!update_client_area_10004e20()(ctx)) return -1;
         }
         if (!set_cooperative_level_10004f80(ctx)) return -1;

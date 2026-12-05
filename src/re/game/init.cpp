@@ -159,6 +159,9 @@ int __cdecl game_init() {
     profile_checkpoint("PRECACHE");
     main_window_center();
     ShowWindow(get_main_window(), re::background_mode() ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
+    // ABWEICHUNG nur im Testmodus: hinter alle anderen Fenster, damit nebenher gearbeitet werden kann
+    if (re::background_mode())
+        SetWindowPos(get_main_window(), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if (sub_402580() != 1) {
         reinstall_message();
         return 0;
