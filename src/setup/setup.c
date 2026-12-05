@@ -417,6 +417,31 @@ static void make_image(const wchar_t *dir)
     else say(L"Prepared %s.", D3D_IMAGE_FILE);
 }
 
+/* stta-re-locale.txt aus der Exe des Spielers (1.0: alle Zusatztexte, 1.1: ein Teil, Nvidia: keine; docs/locale.md).
+   Die Zuordnung tools/locale_extra_map.txt steckt als RCDATA 1999 im Setup. 1 = *t gefüllt, 0 = keine Texte. */
+static int locale_file(const wchar_t *dir, struct todo *t)
+{
+    wchar_t path[MAX_PATH];
+    unsigned char *exe;
+    DWORD len, map_len, cap = 64 * 1024;
+    char hex[65];
+    const char *stand = NULL;
+    HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(1999), (LPCWSTR)RT_RCDATA);
+    HGLOBAL g = r ? LoadResource(NULL, r) : NULL;
+    if (!g || !join(path, dir, L"StarshipTroopers.exe") || !(exe = read_file(path, &len))) return 0;
+    map_len = SizeofResource(NULL, r);
+    sha256_hex(exe, len, hex);
+    if (!lstrcmpA(hex, patch_versions[0].exe_sha)) stand = "v1.0";
+    else if (!lstrcmpA(hex, patch_versions[1].exe_sha)) stand = "v1.1";
+    t->rel = L"stta-re-locale.txt";
+    t->data = stand ? HeapAlloc(GetProcessHeap(), 0, cap) : NULL;
+    t->len = t->data ? locale_extract(exe, len, LockResource(g), map_len, stand, (char *)t->data, cap) : 0;
+    HeapFree(GetProcessHeap(), 0, exe);
+    if (t->len) say(L"Read the missing menu texts from StarshipTroopers.exe %S.", stand + 1);
+    else if (t->data) HeapFree(GetProcessHeap(), 0, t->data);
+    return t->len != 0;
+}
+
 static int do_install(const wchar_t *dir, int shortcut)
 {
     struct todo extra[MAX_TODO];
@@ -444,6 +469,8 @@ static int do_install(const wchar_t *dir, int shortcut)
         say(L"Removing the installed re-stta or community patch first.");
         if (core_undo(dir, NULL)) return 2;
     }
+    for (i = 0; i < n && lstrcmpiW(extra[i].rel, L"stta-re-locale.txt"); i++) {}
+    if (i == n && n < MAX_TODO) n += locale_file(dir, &extra[n]);   /* Setup ohne die Datei (GitHub) */
     rc = core_install(dir, extra, n, NULL);
     if (rc) return rc;
     copy_icon(dir);

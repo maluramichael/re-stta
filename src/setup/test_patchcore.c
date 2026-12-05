@@ -159,6 +159,33 @@ int main(void)
         check(ui_scale_pick(3840, 2160, 2, list, 4) == 2, "fest 2 (1920x1080)");
     }
 
+    {   /* Zusatztexte (#3355): locale_extract auf einer kleinen PE-Datei, Abschnitt RVA 0x1000 ab Rohoffset 0x200 */
+        static unsigned char exe[0x300];
+        static const char map[] = "1004 v1.0 0x401001\r\n1004 v1.1 0x401002\r\n1005 v1.0 0x401007\n"
+                                  "1006 v1.0 0x5000\n1007 v1.0 0x4010fe\nkaputt\n";
+        char out[128];
+        DWORD n;
+        exe[0] = 'M'; exe[1] = 'Z'; exe[0x3c] = 0x40;
+        CopyMemory(exe + 0x40, "PE\0\0", 4);
+        exe[0x46] = 1;                                   /* ein Abschnitt */
+        exe[0x54] = 0xe0;                                /* optionaler Header 0xe0 Bytes ab 0x58 */
+        exe[0x58 + 28 + 2] = 0x40;                       /* ImageBase 0x400000 */
+        exe[0x138 + 13] = 0x10;                          /* VirtualAddress 0x1000 */
+        exe[0x138 + 17] = 0x01;                          /* SizeOfRawData 0x100 */
+        exe[0x138 + 21] = 0x02;                          /* PointerToRawData 0x200 */
+        CopyMemory(exe + 0x201, "Hello\0Zweiter Text", 18);
+        exe[0x2fe] = 'x'; exe[0x2ff] = 'y';              /* ohne Ende im Abschnitt */
+        n = locale_extract(exe, sizeof exe, map, sizeof map - 1, "v1.0", out, sizeof out);
+        out[n] = 0;
+        check(!strcmp(out, "line1004=Hello\r\nline1005=Zweiter Text\r\n"), "Zusatztexte v1.0");
+        n = locale_extract(exe, sizeof exe, map, sizeof map - 1, "v1.1", out, sizeof out);
+        out[n] = 0;
+        check(!strcmp(out, "line1004=ello\r\n"), "Zusatztexte v1.1 nur eigene Zeilen");
+        check(!locale_extract(exe, sizeof exe, map, sizeof map - 1, "v1.0", out, 20), "Puffer zu klein: nichts");
+        exe[0x40] = 'X';
+        check(!locale_extract(exe, sizeof exe, map, sizeof map - 1, "v1.0", out, sizeof out), "keine PE-Datei: nichts");
+    }
+
     if (failures) return 1;
     printf("patchcore ok\n");
     return 0;

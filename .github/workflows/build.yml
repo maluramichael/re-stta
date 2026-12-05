@@ -1,0 +1,76 @@
+# Baut stta.exe, stta-re.dll, D3D.dll, Engine und restta-setup.exe bei jedem Push und hängt das Setup als Artefakt an;
+# ein Tag v* legt ein GitHub-Release mit dem Setup an. Vorlage: re-playbook/templates/.github/workflows/build.yml
+# (HANDBUCH.md Abschnitt 13). Angepasst: kein vs_installer-Schritt (der Hook-Weg baut mit v143, XP über die Thunks in
+# src/xp), keine Galerie, Setup heißt restta-setup.exe. Lokal baut tools/build-setup.ps1 dasselbe, Tags setzt
+# tools/release.ps1.
+name: build
+
+on:
+  # Gepusht wird erst am Ende einer Karte oder Welle. Reine Doku-Pushes bauen nicht; für Tags wertet GitHub die
+  # Pfadfilter nicht aus, ein Tag baut also immer.
+  push:
+    branches: [master]
+    tags: ["v*"]
+    paths-ignore: ["docs/**", "**.md", "progress/**", "symbols/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # nur für gh release create beim Tag
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Projekt
+  PROJECT: re-stta
+  SETUP: build/src/setup/Release/restta-setup.exe
+
+jobs:
+  build:
+    # windows-2022 hat Visual Studio 2022 (17.14). windows-latest ist seit 2026 Server 2025 mit Visual Studio 2026;
+    # dort gibt es den Generator "Visual Studio 17 2022" nicht.
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fortschritt muss zum eingecheckten Stand passen (pre-push-Hook, docs/fortschritt.md). Braucht keine Spieldaten.
+      - name: Fortschritt prüfen
+        shell: pwsh
+        run: |
+          python -I tools/progress.py --check
+          if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" }
+
+      # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>". Deltas und dgVoodoo lädt build-setup.ps1 aus den
+      # Releases (SHA256 geprüft).
+      - name: Bauen, Tests ohne Spieldaten
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          pwsh -File tools/build-setup.ps1 -Version $version
+          if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-setup
+          path: ${{ env.SETUP }}
+          if-no-files-found: error
+
+      - name: Release anlegen
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $notes = "tools/release-notes.md"
+          # Nicht als if-Ausdruck zuweisen: ein Ergebnis mit einem Element wird zum String, und @noteArgs zerlegt ihn
+          # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
+          $noteArgs = @("--generate-notes")
+          if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
+          # Dateiname mit Version wie bei den Releases 0.1.0 und 0.2.0
+          Copy-Item $env:SETUP "restta-setup-$version.exe"
+          gh release create $env:GITHUB_REF_NAME "restta-setup-$version.exe" --title "$env:PROJECT $version" @noteArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
