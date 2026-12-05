@@ -421,7 +421,8 @@ static bool letterbox_rect(RECT* r) {
 }
 
 // Bildrechteck im Client, solange unsere D3D.dll im Fenster oder randlos einpasst (Export restta_view, #3311).
-static bool view_rect(RECT* r) {
+// Auch von window.cpp (Alt+Enter nur im Fenstermodus der D3D.dll).
+bool view_rect(RECT* r) {
     using Fn = int(__cdecl*)(RECT*);
     static Fn fn = nullptr;
     if (!fn) {
