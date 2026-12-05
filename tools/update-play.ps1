@@ -2,7 +2,9 @@
 # Launcher) auf den frischen Build: restta-setup.exe /install /quiet über den Ordner, das Setup entfernt erst die
 # alte Installation (docs/installer.md). Läuft am Ende von cmake --install, ohne Installation tut es nichts.
 #   pwsh tools/update-play.ps1 [-Setup build/src/setup/Release/restta-setup.exe]
+# RESTTA_NO_UPDATE_PLAY=1 setzt das aus (Änderungen, die Michael erst lokal sehen soll, bevor sie in seine Installation gehen).
 param([string] $Setup = "$PSScriptRoot/../build/src/setup/Release/restta-setup.exe")
+if ($env:RESTTA_NO_UPDATE_PLAY) { Write-Host 'update-play: ausgesetzt (RESTTA_NO_UPDATE_PLAY)'; exit 0 }
 
 $keys = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*', 'HKLM:/Software/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*'
 $dir = Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Starship Troopers re-stta' |
