@@ -695,6 +695,13 @@ void window_first_setup(HWND hwnd, int w, int h) {
         d3d::log("Fenster: randlos %ldx%ld\n", m.right - m.left, m.bottom - m.top);
         return;
     }
+    // #3313: Fenstergröße aus dem Launcher (WindowWidth/WindowHeight), das Spiel rendert in w x h = Fenster / UI-Faktor
+    // und present skaliert ganzzahlig hoch. Ohne die Werte (älterer Launcher) ist das Fenster so groß wie der Modus.
+    const DWORD ww = own_setting("WindowWidth", 0), wh = own_setting("WindowHeight", 0);
+    if (ww >= static_cast<DWORD>(w) && wh >= static_cast<DWORD>(h) && ww <= 16384 && wh <= 16384) {
+        w = static_cast<int>(ww);
+        h = static_cast<int>(wh);
+    }
     const DWORD style = WS_OVERLAPPEDWINDOW | visible;
     SetWindowLongA(hwnd, GWL_STYLE, static_cast<LONG>(style));
     RECT frame{0, 0, 0, 0};
