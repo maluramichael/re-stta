@@ -168,6 +168,21 @@ int main() {
         lb = d3d::letterbox(800, 600, 0, 0);        // ungültige Quelle: ganzer Bildschirm
         CHECK(lb.x == 0 && lb.y == 0 && lb.w == 800 && lb.h == 600);
     }
+    // Fenster und randlos (#3311, d3d::fit, Regeln re-playbook Abschnitt 5)
+    {
+        auto f = d3d::fit(2560, 1440, 640, 480);  // Faktor 3 genau
+        CHECK(f.x == 320 && f.y == 0 && f.w == 1920 && f.h == 1440);
+        f = d3d::fit(1920, 1080, 640, 480);  // 2,25: abrunden auf 2
+        CHECK(f.x == 320 && f.y == 60 && f.w == 1280 && f.h == 960);
+        f = d3d::fit(2400, 1350, 640, 480);  // 2,8125: aufrunden auf 3 ragt 6,7 % über die Höhe, also 3
+        CHECK(f.w == 1920 && f.h == 1440 && f.y == -45);
+        f = d3d::fit(1000, 900, 640, 480);  // 1,5625: abrunden auf 1 wäre unter 75 %, also gebrochen
+        CHECK(f.w == 1000 && f.h == 750);
+        f = d3d::fit(1280, 720, 1280, 720);  // gleiche Größe: Faktor 1
+        CHECK(f.x == 0 && f.y == 0 && f.w == 1280 && f.h == 720);
+        f = d3d::fit(1280, 720, 2560, 1440);  // verkleinert, gebrochen
+        CHECK(f.w == 1280 && f.h == 720);
+    }
 
     // Prüfsumme der Spielstände: Summe aller Bytes
     {

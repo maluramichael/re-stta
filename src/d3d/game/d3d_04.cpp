@@ -657,6 +657,70 @@ bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
     return true;
 }
 
+// ---- ABWEICHUNG (#3311, #3312, #3314,05.12.2026): Fenster und randlos. Im Fenstermodus (+0x1a0 == 0) legt das
+// erste driver_create das Fenster einmal an: Fenster mit Rahmen und Client exakt in der Launcher-Auflösung (passend in
+// die Arbeitsfläche des Monitors, sonst mit gleichem Seitenverhältnis kleiner) oder randlos über den ganzen Monitor
+// (HKCU\Software\re-stta DisplayMode = 1). Danach bleibt die Größe beim Spieler: Moduswechsel (Menü 640x480, Einsatz)
+// fassen das Fenster nicht mehr an, das Fenster ist frei skalierbar. present_10004110 passt das Bild per d3d::fit
+// (Seitenverhältnis, ganzzahlig nach der 10-%-Regel) mittig in den Client ein und füllt den Rest schwarz. Der Mausfix
+// holt das Bildrechteck über restta_view.
+namespace {
+bool g_window_done = false;  // Fenster einmal angelegt
+bool g_view_active = false;  // present zeigt im Fenster mit fit, g_view gilt
+d3d::Box g_view{};           // Bildrechteck im Client
+
+DWORD own_setting(const char* name, DWORD fallback) {
+    DWORD v = fallback, size = sizeof v;
+    HKEY k;
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        if (RegQueryValueExA(k, name, nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) != ERROR_SUCCESS) v = fallback;
+        RegCloseKey(k);
+    }
+    return v;
+}
+
+void window_first_setup(HWND hwnd, int w, int h) {
+    if (g_window_done || !hwnd) return;
+    g_window_done = true;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
+    const LONG visible = GetWindowLongA(hwnd, GWL_STYLE) & WS_VISIBLE;
+    const UINT flags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE;
+    const bool borderless = own_setting("DisplayMode", 0) == 1 && !d3d::background_mode();
+    if (borderless) {
+        SetWindowLongA(hwnd, GWL_STYLE, WS_POPUP | visible);
+        const RECT& m = mi.rcMonitor;
+        SetWindowPos(hwnd, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top, flags);
+        d3d::log("Fenster: randlos %ldx%ld\n", m.right - m.left, m.bottom - m.top);
+        return;
+    }
+    const DWORD style = WS_OVERLAPPEDWINDOW | visible;
+    SetWindowLongA(hwnd, GWL_STYLE, static_cast<LONG>(style));
+    RECT frame{0, 0, 0, 0};
+    AdjustWindowRect(&frame, style, FALSE);  // Rahmenmaße (links/oben negativ)
+    const int fw = frame.right - frame.left, fh = frame.bottom - frame.top;
+    const RECT& a = mi.rcWork;
+    const int aw = a.right - a.left - fw, ah = a.bottom - a.top - fh;  // größter Client in der Arbeitsfläche
+    int cw = w, ch = h;
+    if (aw > 0 && ah > 0 && (cw > aw || ch > ah)) {
+        const d3d::Box b = d3d::letterbox(aw, ah, w, h);
+        cw = b.w;
+        ch = b.h;
+    }
+    const int x = a.left + (a.right - a.left - cw - fw) / 2, y = a.top + (a.bottom - a.top - ch - fh) / 2;
+    SetWindowPos(hwnd, nullptr, x, y, cw + fw, ch + fh, flags);
+    d3d::log("Fenster: Client %dx%d (gewählt %dx%d)\n", cw, ch, w, h);
+}
+}  // namespace
+
+// Bildrechteck im Client, solange present im Fenster oder randlos einpasst: 1 und *r, sonst 0.
+extern "C" __declspec(dllexport) int __cdecl restta_view(RECT* r) {
+    if (!g_view_active || !r) return 0;
+    SetRect(r, g_view.x, g_view.y, g_view.x + g_view.w, g_view.y + g_view.h);
+    return 1;
+}
+
 // Rechteck des Spielbilds auf dem Bildschirm, solange das Menü mit Rand läuft: 1 und *r, sonst 0.
 extern "C" __declspec(dllexport) int __cdecl restta_letterbox(RECT* r) {
     if (!g_box_active || !r) return 0;
@@ -673,6 +737,7 @@ extern "C" __declspec(dllexport) int __cdecl restta_letterbox(RECT* r) {
 int __cdecl present_10004110(void* ctx) {
     if (at(ctx, 0x1ac) == 0) return 0;
     HRESULT hr;
+    g_view_active = false;  // nur der Fensterzweig setzt es (ABWEICHUNG #3311)
     if (g_box_active) {
         RECT src;
         SetRect(&src, 0, 0, at(ctx, 0x3ac), at(ctx, 0x3b0));
@@ -687,16 +752,34 @@ int __cdecl present_10004110(void* ctx) {
         uint8_t* mode = at<uint8_t*>(ctx, 0x38c);
         RECT src;
         SetRect(&src, 0, 0, at(mode, 4), at(mode, 8));
-        RECT dst;
-        GetClientRect(at<HWND>(ctx, 0x370), &dst);
+        RECT client;
+        GetClientRect(at<HWND>(ctx, 0x370), &client);
         POINT origin;
         origin.y = 0;
         origin.x = 0;
         ClientToScreen(at<HWND>(ctx, 0x370), &origin);
-        dst.left += origin.x;
-        dst.right += origin.x;
-        dst.top += origin.y;
-        dst.bottom += origin.y;
+        // ABWEICHUNG (#3311, #3312): statt auf den ganzen Client strecken mit d3d::fit einpassen, Rest schwarz.
+        g_view = d3d::fit(client.right, client.bottom, src.right, src.bottom);
+        g_view_active = true;
+        static int last_key = 0;  // Änderung ins Log
+        if (const int key = client.right * 7919 + client.bottom * 31 + src.right; key != last_key) {
+            last_key = key;
+            d3d::log("Fenster: Bild %ldx%ld in Client %ldx%ld bei %d,%d als %dx%d\n", src.right, src.bottom, client.right,
+                     client.bottom, g_view.x, g_view.y, g_view.w, g_view.h);
+        }
+        RECT dst;
+        SetRect(&dst, g_view.x, g_view.y, g_view.x + g_view.w, g_view.y + g_view.h);
+        uint32_t fx[0x19] = {};  // DDBLTFX, Füllfarbe 0
+        fx[0] = 0x64;
+        const RECT bars[4] = {{0, 0, client.right, dst.top}, {0, dst.bottom, client.right, client.bottom},
+                              {0, dst.top, dst.left, dst.bottom}, {dst.right, dst.top, client.right, dst.bottom}};
+        for (RECT bar : bars) {
+            if (bar.right <= bar.left || bar.bottom <= bar.top) continue;
+            OffsetRect(&bar, origin.x, origin.y);
+            vcall(at<void*>(ctx, 0x364), 0x14, &bar, static_cast<void*>(nullptr), static_cast<void*>(nullptr),
+                  0x1000400u, fx);  // DDBLT_COLORFILL | DDBLT_WAIT
+        }
+        OffsetRect(&dst, origin.x, origin.y);
         g_last_result() = vcall(at<void*>(ctx, 0x364), 0x14, &dst, at<void*>(ctx, 0x368), &src, 0x1000000u,
                                 static_cast<void*>(nullptr));
         for (;;) {
@@ -827,8 +910,21 @@ D3D_HOOK(0x100054c0, create_zbuffer_100054c0, "83 ec 7c 53 56 8b b4 24 88 00 00 
 // (+0x1d0), "Palette" (+0x1b0), "AutoMipMap" (+0x1a4), dazu die GUIDs +0x190 ("DirectDraw") und +0x180 ("D3D Driver")
 // als Text (Länge = Zeichen samt Null aus StringFromGUID2). 1, wenn alles bis dahin klappt, sonst -1.
 // FUNCTION: D3D 0x100059d0
+namespace {
+// ABWEICHUNG nur im Testmodus (STTA_RE_BACKGROUND): Die Einstellungen sind auch der Weg der Moduswechsel
+// (SPPD_Modify speichert den Modus, driver_create liest ihn zurück). Im Testmodus bleiben sie im Speicher statt in
+// der Registry, damit Testläufe die Einstellungen des Spielers nicht ändern.
+constexpr int kPrefFields[8] = {0x1a0, 0x1c4, 0x1c8, 0x1cc, 0x1d4, 0x1d0, 0x1b0, 0x1a4};
+uint32_t g_test_prefs[8];
+bool g_test_prefs_set = false;
+}  // namespace
+
 int __cdecl prefs_save_100059d0(void* ctx) {
-    if (d3d::background_mode()) return 1;  // ABWEICHUNG nur im Testmodus: Spielereinstellungen bleiben unberührt
+    if (d3d::background_mode()) {
+        for (int i = 0; i < 8; ++i) g_test_prefs[i] = at<uint32_t>(ctx, kPrefFields[i]);
+        g_test_prefs_set = true;
+        return 1;
+    }
     HKEY prefs = nullptr;
     HKEY guid_key = nullptr;
     HKEY display = nullptr;
@@ -937,6 +1033,8 @@ int __cdecl prefs_load_10005cc0(void* ctx) {
             }
         }
     }
+    if (d3d::background_mode() && g_test_prefs_set)  // ABWEICHUNG nur im Testmodus, siehe prefs_save_100059d0
+        for (int i = 0; i < 8; ++i) at<uint32_t>(ctx, kPrefFields[i]) = g_test_prefs[i];
     debug_printf_10016040()(str(0x10027c9c));  // "[D3D]: ~Reading Preferences from..."
     if (prefs) RegCloseKey(prefs);
     if (guid_key) RegCloseKey(guid_key);
@@ -1383,17 +1481,12 @@ int __cdecl driver_create_10007020(void* obj, uint32_t window) {
     if (at(at<uint8_t*>(ctx, 0x38c), 0x10) == 0) return -1;
     if (!update_client_area_10004e20()(ctx)) return -1;
     if (at(ctx, 0x1a0) == 0) {
-        if (at(ctx, 0x1c4) != at(ctx, 0x3a4) || at(ctx, 0x1c8) != at(ctx, 0x3a8)) {
-            const int frame_x = GetSystemMetrics(SM_CXFRAME) * 2;
-            int frame_y = GetSystemMetrics(SM_CYFRAME) * 2;
-            frame_y += GetSystemMetrics(SM_CYMENU);
-            frame_y += GetSystemMetrics(SM_CYCAPTION);
-            frame_y += at(ctx, 0x1c8);
-            // ABWEICHUNG nur im Testmodus: ohne Aktivierung und Z-Reihenfolge (sonst holt sich das Fenster den Fokus)
-            SetWindowPos(at<HWND>(ctx, 0x370), nullptr, 0, 0, frame_x + at(ctx, 0x1c4), frame_y,
-                         SWP_NOMOVE | (d3d::background_mode() ? SWP_NOACTIVATE | SWP_NOZORDER : 0));
-            if (!update_client_area_10004e20()(ctx)) return -1;
-        }
+        // ABWEICHUNG (#3311): Das Original setzte hier bei jedem Anlegen die Fenstergröße auf Modus plus Rahmen,
+        // Menüleiste und Titel (SM_CXFRAME * 2 + Breite, SM_CYFRAME * 2 + SM_CYMENU + SM_CYCAPTION + Höhe), auch für
+        // das randlose WS_POPUP-Fenster; bei 2560x1440 und 150 % Skalierung ragte es unten aus dem Bildschirm (HUD
+        // abgeschnitten,05.12.). Jetzt legt das erste Anlegen das Fenster an (oben), danach bleibt es.
+        window_first_setup(at<HWND>(ctx, 0x370), at(ctx, 0x1c4), at(ctx, 0x1c8));
+        if (!update_client_area_10004e20()(ctx)) return -1;
         if (!set_cooperative_level_10004f80(ctx)) return -1;
     } else {
         if (!set_cooperative_level_10004f80(ctx)) return -1;
