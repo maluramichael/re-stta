@@ -12,4 +12,6 @@
 #define IDC_DISPMODE    1012
 #define IDC_LANG        1013
 #define IDC_NOMOVIES    1014
+#define IDC_UISCALE     1015
+#define IDC_BORDERS     1016
 /* Payload (RCDATA) ab 2000, Namen in payload.h */

@@ -813,14 +813,30 @@ static void collect_modes(void)
     }
 }
 
+/* DWORD aus HKCU\Software\re-stta, fallback wenn er fehlt */
+static DWORD own_dword(const wchar_t *name, DWORD fallback)
+{
+    DWORD v = fallback, size = sizeof v;
+    HKEY k;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        if (RegQueryValueExW(k, name, NULL, NULL, (BYTE *)&v, &size) != ERROR_SUCCESS) v = fallback;
+        RegCloseKey(k);
+    }
+    return v;
+}
+
 static void launcher_init(HWND dlg)
 {
     wchar_t buf[64], path[MAX_PATH], cur[8];
     DWORD w = bts_dword(BTS_PREFS, L"Width", 1024), h = bts_dword(BTS_PREFS, L"Height", 768);
-    DWORD bpp = bts_dword(BTS_PREFS, L"BPP", 32), want = w << 16 | h, nomovies = 0, size = sizeof nomovies;
+    DWORD bpp = bts_dword(BTS_PREFS, L"BPP", 32), want, nomovies = 0, size = sizeof nomovies;
     HKEY k;
     int i, sel = -1, fallback = 0;
 
+    /* #3313: gewählt ist die Fenstergröße (WindowWidth/WindowHeight), das Spiel rendert in Width/Height = Fenster / UI-Faktor */
+    w = own_dword(L"WindowWidth", w);
+    h = own_dword(L"WindowHeight", h);
+    want = w << 16 | h;
     collect_modes();
     for (i = 0; i < n_modes; i++) {
         wsprintfW(buf, L"%lu x %lu", modes[i] >> 16, modes[i] & 0xffff);
@@ -849,6 +865,15 @@ static void launcher_init(HWND dlg)
         }
         SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_SETCURSEL, mode, 0);
     }
+    /* UI-Faktor (#3313): 0 automatisch, sonst 1 bis 3; Ränder (#3321): 0 unscharf (Vorgabe), 1 schwarz */
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"Auto");
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"1x");
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"2x");
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"3x");
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_SETCURSEL, own_dword(L"UiScale", 0) <= 3 ? own_dword(L"UiScale", 0) : 0, 0);
+    SendDlgItemMessageW(dlg, IDC_BORDERS, CB_ADDSTRING, 0, (LPARAM)L"Blurred");
+    SendDlgItemMessageW(dlg, IDC_BORDERS, CB_ADDSTRING, 0, (LPARAM)L"Black");
+    SendDlgItemMessageW(dlg, IDC_BORDERS, CB_SETCURSEL, own_dword(L"Borders", 0) == 1 ? 1 : 0, 0);
 
     /* nur Sprachen anbieten, deren localedata-Datei Text enthält: Die englische CD bringt ger, fre und spa
        als leere Vorlagen mit (1002 Zeilen "lineN=" ohne Text), damit hätte das Spiel keine Menütexte */
@@ -882,12 +907,15 @@ static int launcher_save(HWND dlg)
     DWORD bpp = SendDlgItemMessageW(dlg, IDC_BPP, CB_GETCURSEL, 0, 0) == 0 ? 16 : 32;
     DWORD nomovies = IsDlgButtonChecked(dlg, IDC_NOMOVIES) == BST_CHECKED;
     DWORD dispmode = (DWORD)SendDlgItemMessageW(dlg, IDC_DISPMODE, CB_GETCURSEL, 0, 0);
+    DWORD uiscale = (DWORD)SendDlgItemMessageW(dlg, IDC_UISCALE, CB_GETCURSEL, 0, 0);
+    DWORD borders = SendDlgItemMessageW(dlg, IDC_BORDERS, CB_GETCURSEL, 0, 0) == 1;
+    DWORD scale = ui_scale_pick(m >> 16, m & 0xffff, uiscale <= 3 ? uiscale : 0, modes, n_modes);
     struct bts_value v[16];
     wchar_t s[80];
     HKEY k;
     int n = 0;
-    bts_add(v, &n, BTS_PREFS, L"Width", m >> 16, NULL);
-    bts_add(v, &n, BTS_PREFS, L"Height", m & 0xffff, NULL);
+    bts_add(v, &n, BTS_PREFS, L"Width", (m >> 16) / scale, NULL);
+    bts_add(v, &n, BTS_PREFS, L"Height", (m & 0xffff) / scale, NULL);
     bts_add(v, &n, BTS_PREFS, L"BPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"TBPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"Full Screen", dispmode == 2, NULL);
@@ -909,6 +937,10 @@ static int launcher_save(HWND dlg)
     if (RegCreateKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) {
         reg_set_dword(k, L"NoMovies", nomovies);
         reg_set_dword(k, L"DisplayMode", dispmode <= 2 ? dispmode : 0);
+        reg_set_dword(k, L"WindowWidth", m >> 16);
+        reg_set_dword(k, L"WindowHeight", m & 0xffff);
+        reg_set_dword(k, L"UiScale", uiscale <= 3 ? uiscale : 0);
+        reg_set_dword(k, L"Borders", borders);
         RegCloseKey(k);
     }
     if (bts_write(v, n)) return 1;

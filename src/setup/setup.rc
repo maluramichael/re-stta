@@ -21,23 +21,27 @@ BEGIN
     PUSHBUTTON      "Close", IDCANCEL, 228, 184, 60, 16
 END
 
-IDD_LAUNCHER DIALOGEX 0, 0, 300, 196
+IDD_LAUNCHER DIALOGEX 0, 0, 300, 216
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "Starship Troopers Launcher"
 FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
-    GROUPBOX        "Display", -1, 12, 52, 276, 58
+    GROUPBOX        "Display", -1, 12, 52, 276, 78
     LTEXT           "Resolution", -1, 22, 68, 60, 10
     COMBOBOX        IDC_RES, 90, 66, 90, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Colors", -1, 190, 68, 30, 10
     COMBOBOX        IDC_BPP, 222, 66, 56, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     LTEXT           "Mode", -1, 22, 90, 60, 10
     COMBOBOX        IDC_DISPMODE, 90, 88, 90, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    GROUPBOX        "Game", -1, 12, 116, 276, 50
-    LTEXT           "Language", -1, 22, 132, 60, 10
-    COMBOBOX        IDC_LANG, 90, 130, 90, 80, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Skip intro movies", IDC_NOMOVIES, 22, 150, 200, 12
-    PUSHBUTTON      "Uninstall re-stta...", IDC_UNINSTALL, 12, 174, 72, 16
-    DEFPUSHBUTTON   "Play", IDOK, 160, 172, 72, 20
-    PUSHBUTTON      "Exit", IDCANCEL, 236, 174, 52, 16
+    LTEXT           "UI scale", -1, 190, 90, 30, 10
+    COMBOBOX        IDC_UISCALE, 222, 88, 56, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Borders", -1, 22, 110, 60, 10
+    COMBOBOX        IDC_BORDERS, 90, 108, 90, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "Game", -1, 12, 136, 276, 50
+    LTEXT           "Language", -1, 22, 152, 60, 10
+    COMBOBOX        IDC_LANG, 90, 150, 90, 80, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Skip intro movies", IDC_NOMOVIES, 22, 170, 200, 12
+    PUSHBUTTON      "Uninstall re-stta...", IDC_UNINSTALL, 12, 194, 72, 16
+    DEFPUSHBUTTON   "Play", IDOK, 160, 192, 72, 20
+    PUSHBUTTON      "Exit", IDCANCEL, 236, 194, 52, 16
 END
