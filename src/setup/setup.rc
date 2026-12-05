@@ -4,6 +4,8 @@
 #include "setup_ids.h"
 
 1 RT_MANIFEST "setup.manifest"
+// Eigenes Icon (#3310, tools/make-icon.ps1): Launcher, Setup, Verknuepfung und Apps-Eintrag
+1 ICON "restta.ico"
 
 IDD_SETUP DIALOGEX 0, 0, 300, 206
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
