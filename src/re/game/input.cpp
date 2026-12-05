@@ -12,6 +12,7 @@
 
 #include "cursor.h"
 #include "keys.h"
+#include "mouse_scale.h"
 
 namespace {
 
@@ -95,6 +96,27 @@ T& at(void* base, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(base) + offset);
 }
 
+// ABWEICHUNG (#3316): Faktor der Rohbewegung für x und y aus HKCU\Software\re-stta\MouseSpeed (Prozent, 1 bis 1000,
+// sonst mouse_scale.h), einmal gelesen und ins Log. Auch von input_create_mouse gerufen, damit die Zeile im
+// Hintergrund-Modus (dort liest die Maus nie) im Log steht.
+re::mouse::Scaler* mouse_scalers() {
+    static re::mouse::Scaler s[2];
+    static const bool init = [] {
+        DWORD percent = re::mouse::kDefaultSpeedPercent, v = 0, size = sizeof v;
+        HKEY k;
+        if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "MouseSpeed", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) == ERROR_SUCCESS &&
+                v >= 1 && v <= 1000)
+                percent = v;
+            RegCloseKey(k);
+        }
+        s[0].factor = s[1].factor = static_cast<float>(percent) / 100.0f;
+        re::log("Maus: Rohbewegung mal %lu %% (HKCU\\Software\\re-stta\\MouseSpeed)\n", percent);
+        return true;
+    }();
+    (void)init;
+    return s;
+}
 // Gemeinsamer Ablauf beider Geräte; liefert die Struktur oder nullptr (Gerät dann freigegeben).
 void* create_device(const void* guid, int type, int size, const void* format, DWORD coop, const char* err_create,
                     const char* err_format, const char* err_coop, bool keyboard_buffers) {
@@ -216,6 +238,7 @@ int __cdecl input_create_mouse() {
                             "BTINPUT: (ERROR) Failed to set device format for mouse!\n",
                             "BTINPUT: (ERROR) Failed to set co-operative level for mouse! - [%s]\n", false);
     if (!d) return 0;
+    mouse_scalers();  // ABWEICHUNG (#3316): Faktor ins Log
     input_register_device(d);
     bt_log("[BTINPUT] Successfully added the system mouse!\n");
     return 1;
@@ -276,6 +299,10 @@ void read_mouse(uint8_t* dev, void* di) {
         dx = static_cast<int>(static_cast<float>(dx * speed) * 0.1f);
         dy = static_cast<int>(static_cast<float>(dy * speed) * 0.1f);
     }
+    // ABWEICHUNG (#3316): Rohbewegung skalieren (mouse_scale.h).
+    re::mouse::Scaler* const scale = mouse_scalers();
+    dx = scale[0].apply(dx);
+    dy = scale[1].apply(dy);
     const float t = frame_start_seconds();
     const float per_second = 1.0f / (t - at<float>(dev, 4));
     at<float>(dev, 4) = t;
