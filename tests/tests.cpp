@@ -3,6 +3,7 @@
 #include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/heap.h"
+#include "../src/re/game/keys.h"
 #include "../src/re/game/list.h"
 #include "../src/re/game/motion.h"
 #include "../src/re/game/tsc.h"
@@ -24,6 +25,26 @@ static int g_fail = 0;
     } while (0)
 
 int main() {
+    // #3315: keine Tab-Kante aus Alt+Tab oder nach der Rückkehr ins Fenster (src/re/game/keys.h).
+    {
+        uint8_t cur[256] = {}, prev[256] = {};
+        prev[re::keys::kTab] = 0x80;  // vor dem Fokusverlust gedrückt, losgelassen außerhalb des Spiels
+        re::keys::sanitize(cur, prev, true);
+        CHECK(prev[re::keys::kTab] == 0);  // also keine "los"-Kante
+        cur[re::keys::kLeftAlt] = cur[re::keys::kTab] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(cur[re::keys::kTab] == 0);  // Alt+Tab im Spiel: Tab zählt nicht
+        std::memset(cur, 0, 256);
+        prev[re::keys::kRightAlt] = 0x80;
+        prev[re::keys::kTab] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(prev[re::keys::kTab] == 0);  // Alt im vorigen Stand: auch beim Loslassen keine Kante
+        std::memset(prev, 0, 256);
+        prev[re::keys::kTab] = 0x80;
+        re::keys::sanitize(cur, prev, false);
+        CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein bleibt eine Kante
+    }
+
     std::vector<uint8_t> b;
     CHECK(re::parse_hex("e8 9b 00 00 00", b) && b.size() == 5 && b[0] == 0xe8 && b[1] == 0x9b);
     CHECK(re::parse_hex("a1A0185b00c3", b) && b.size() == 6 && b[1] == 0xa0 && b[5] == 0xc3);

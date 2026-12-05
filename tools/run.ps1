@@ -16,6 +16,8 @@ param(
     [string] $Poison = '',           # STTA_RE_POISON: Rumpfliste (wie work/bodies.txt), Rümpfe ersetzter Funktionen mit 0xCC füllen
     [switch] $Image,               # eigenes Image erzwingen (STTA_IMAGE=1). Ohne Schalter: Image, wenn stta-image.bin da ist (stta.exe --make-image)
     [switch] $Hook,                # Hook-Betrieb in der Original-Exe erzwingen (STTA_IMAGE=0), -Off und -Poison tun das von selbst
+    [string] $Keys = '',            # STTA_RE_KEYS: Tasten im Hintergrund drücken, dik,frame[,frames][;...] (src/re/game/input.cpp)
+    [string] $AltTab = '',         # Sekunden (Komma-Liste): dort echtes Alt+Tab (Tastendrücke), nach 3 s Fokus zurück, braucht -Focus
     [switch] $Screen,              # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
@@ -40,6 +42,12 @@ public static class W {
     if (h == IntPtr.Zero || GetForegroundWindow() == h) return;
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
     SetForegroundWindow(h); }
+  // Alt+Tab wie von Hand: Alt halten, Tab tippen, Alt los (das Spiel sieht die Tasten über DirectInput)
+  public static void AltTab() {
+    keybd_event(0x12, 0x38, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(150);
+    keybd_event(0x09, 0x0f, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(150);
+    keybd_event(0x09, 0x0f, 2, UIntPtr.Zero); System.Threading.Thread.Sleep(300);
+    keybd_event(0x12, 0x38, 2, UIntPtr.Zero); }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   public static IntPtr Find(int pid) {
     IntPtr found = IntPtr.Zero;
@@ -57,7 +65,8 @@ $env:STTA_RE_OFF = $Off
 $env:STTA_IMAGE = if ($Hook -or $Off -or $Poison) { '0' } elseif ($Image) { '1' } else { '' }
 $env:STTA_RE_POISON = if ($Poison) { (Resolve-Path $Poison).Path } else { '' }
 # Klickfolge Hauptmenü > Training > Physical Fitness > Besprechung > Start > Laufbefehl (docs/eingabe.md): Einsatz ab etwa 60 s, Trooper läuft ab etwa 72 s
-if ($Mission) { $env:STTA_RE_CLICK = '380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' }
+$env:STTA_RE_KEYS = $Keys
+if ($Mission) { $env:STTA_RE_CLICK ='380,445,400;112,318,1100;563,458,1700;156,474,2400;300,300,4000' }
 # Standard: Hintergrund-Modus (Fenster ohne Aktivierung, Spiel gilt als aktiv), damit kein Fokus gestohlen wird
 $env:STTA_RE_BACKGROUND = if ($Focus) { '' } else { '1' }
 Remove-Item "$Dir\stta-re.log", "$Dir\btlog.log" -ErrorAction SilentlyContinue
@@ -74,11 +83,16 @@ function Get-Game {
 if (-not $Focus) { [void][W]::LockSetForegroundWindow(1) }
 $launcher = Start-Process -FilePath $exe -ArgumentList $GameArgs -WorkingDirectory $Dir -PassThru
 $game = $null
+$altLeft = @($AltTab -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ })
 foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     # Spielfenster vorn halten: Ohne Fokus zeichnet das Spiel nach einem Bildschirmwechsel nicht weiter
     # (Optionsmenü per Testklick blieb dann schwarz, #3159).
     while (((Get-Date) - $start).TotalSeconds -lt $sec) {
         $p = Get-Game
+        if ($altLeft -and ((Get-Date) - $start).TotalSeconds -ge $altLeft[0]) {
+            "Alt-Tab nach $($altLeft[0]) s: Fokus 3 s weg"; [W]::AltTab(); Start-Sleep 3
+            $altLeft = @($altLeft | Select-Object -Skip 1)
+        }
         if ($p -and $Focus) { [W]::Front([W]::Find($p.Id)) }
         if ($p -and -not $Focus -and [W]::GetForegroundWindow() -eq [W]::Find($p.Id) -and -not $stole) {
             $stole = $true; "WARNUNG: Spielfenster hat den Fokus bekommen (nach $([int]((Get-Date) - $start).TotalSeconds) s)"

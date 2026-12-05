@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "cursor.h"
+#include "keys.h"
 
 namespace {
 
@@ -297,17 +298,60 @@ void read_mouse(uint8_t* dev, void* di) {
     at<float>(dev, 0x2a8) = static_cast<float>(s.z) * per_second;
 }
 
+// Testschalter STTA_RE_KEYS=dik,frame[,frames][;...]: Taste dik (hex mit 0x oder dezimal) ab dem frame-ten Lesen der
+// Tastatur für frames Lesevorgänge (Standard 3) gedrückt, für Tests im Hintergrund ohne echte Tastatur (tools/run.ps1
+// -Keys). Beispiel Alt+Tab: 0x38,4300,12;0x0f,4304,4. Im Hintergrund-Modus liefert GetDeviceState keinen Stand (Gerät
+// nur im Vordergrund), dann (read == false) zählt nur der Testzustand. true, wenn Testtasten gesetzt sind.
+bool apply_test_keys(uint8_t* cur, bool read) {
+    struct Key {
+        int dik, frame, frames = 3;
+    };
+    static std::vector<Key> keys;
+    static int frame = 0;
+    static bool parsed = false;
+    if (!parsed) {
+        parsed = true;
+        char v[1024] = {};
+        size_t n = 0;
+        getenv_s(&n, v, sizeof v, "STTA_RE_KEYS");
+        for (char* ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
+            Key k;
+            char* end = nullptr;
+            k.dik = static_cast<int>(strtol(part, &end, 0));
+            if (end && sscanf_s(end, ",%d,%d", &k.frame, &k.frames) >= 1 && k.dik > 0 && k.dik < 256) {
+                keys.push_back(k);
+                re::log("Testtaste: 0x%02x ab Frame %d für %d Frames\n", k.dik, k.frame, k.frames);
+            }
+        }
+    }
+    if (keys.empty()) return false;
+    ++frame;
+    if (!read) std::memset(cur, 0, 256);
+    for (const Key& k : keys) {
+        if (frame >= k.frame && frame < k.frame + k.frames) cur[k.dik] = 0x80;
+    }
+    return true;
+}
+
+bool g_key_resync = false;  // nächstes Lesen der Tastatur kommt nach einer Pause ohne Fokus (input_read_devices)
+
 // Tastatur: zwei 256-Byte-Puffer im Wechsel, damit Empfänger aktuellen und vorigen Stand vergleichen können.
+// ABWEICHUNG (#3315): danach re::keys::sanitize (keys.h), keine Tab-Kante aus Alt+Tab oder der Rückkehr ins Fenster.
 void read_keyboard(uint8_t* dev, void* di) {
     const int idx = 1 - at<int>(dev, kOffKeyIndex);
     at<int>(dev, kOffKeyIndex) = idx;
     uint8_t* cur = dev + kOffKeyBuf + idx * 0x100;
     at<uint8_t*>(dev, kOffKeyCur) = cur;
-    at<uint8_t*>(dev, kOffKeyPrev) = dev + kOffKeyBuf + 0x100 - idx * 0x100;
-    const HRESULT hr = vcall<HRESULT>(di, kGetDeviceState, DWORD{0x100}, cur);
+    uint8_t* prev = dev + kOffKeyBuf + 0x100 - idx * 0x100;
+    at<uint8_t*>(dev, kOffKeyPrev) = prev;
+    const HRESULT hr = di ? vcall<HRESULT>(di, kGetDeviceState, DWORD{0x100}, cur) : E_FAIL;  // ohne di: nur Testtasten
+    if (apply_test_keys(cur, hr == 0) || hr == 0) {
+        re::keys::sanitize(cur, prev, g_key_resync);
+        g_key_resync = false;
+    }
     if (auto* after = at<void(__cdecl*)(void*)>(dev, 0x488)) after(dev);
     if (hr) {
-        bt_log("BTINPUT: (ERROR) failed to read keyboard! - [%s]\n", dierr_string(hr));
+        if (di) bt_log("BTINPUT: (ERROR) failed to read keyboard! - [%s]\n", dierr_string(hr));
         return;
     }
     at<float>(dev, 4) = frame_start_seconds();
@@ -317,13 +361,18 @@ void read_keyboard(uint8_t* dev, void* di) {
 // Alle Geräte lesen, solange das Fenster aktiv ist: Acquire, Poll, dann Zustand je nach Art.
 // FUNCTION: STTA 0x532e30
 void __cdecl input_read_devices() {
-    if (!app_is_active()) return;
+    if (!app_is_active()) {
+        g_key_resync = true;  // ABWEICHUNG (#3315), siehe read_keyboard
+        return;
+    }
     for (int i = 0; i < input_device_count(); ++i) {
         auto* dev = static_cast<uint8_t*>(input_device_at(i));
         if (!dev) continue;
         void* di = at<void*>(dev, kOffDevice);
         if (HRESULT hr = vcall<HRESULT>(di, kAcquire); FAILED(hr)) {
             bt_log("BTINPUT: (ERROR) failed to acquire [%s:%s]! - [%s]\n", dev + 0x30, dev + 0x134, dierr_string(hr));
+            // Testtasten (STTA_RE_KEYS) auch im Hintergrund-Modus, wo das Gerät nur im Vordergrund liest
+            if (at<int>(dev, kType) == 2 && GetEnvironmentVariableA("STTA_RE_KEYS", nullptr, 0) > 1) read_keyboard(dev, nullptr);
             continue;
         }
         vcall<HRESULT>(di, kPoll);
