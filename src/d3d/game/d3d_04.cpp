@@ -3,6 +3,7 @@
 // Texturformate aufzählen, filtern und anlegen. Ergebnis jedes DirectX-Aufrufs nach 0x10037ee4.
 #include "../hook.h"
 #include "../letterbox.h"
+#include "../border_blur.h"
 
 #include <objbase.h>
 
@@ -721,6 +722,81 @@ void window_first_setup(HWND hwnd, int w, int h) {
 }
 }  // namespace
 
+// Unscharfe Ränder (#3321, Vorgabe laut Michael 05.12.2026, schwarz mit HKCU\Software\re-stta Borders = 1): Rückpuffer
+// per Blt auf 160x120 (Systemspeicher), auf der CPU auf 32x24 mitteln und bilinear auf ein Achtel der Client-Größe,
+// abgedunkelt (d3d::blur, border_blur.h); present streckt daraus die Randflächen. DirectDraw filtert beim Strecken
+// nicht, die Stufen von 8 Pixeln fallen auf dem weichen Bild nicht auf.
+namespace {
+struct BlurSurfaces {
+    void* ddraw = nullptr;
+    void* low = nullptr;    // 160x120
+    void* big = nullptr;    // Client / 8
+    int big_w = 0, big_h = 0;
+    bool failed = false;
+};
+BlurSurfaces g_blur;
+
+void* create_sysmem_surface(void* ddraw, int w, int h) {
+    uint32_t desc[0x1f] = {};  // DDSURFACEDESC2, Format wie der Bildschirm
+    desc[0] = 0x7c;
+    desc[1] = 7;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
+    desc[2] = static_cast<uint32_t>(h);
+    desc[3] = static_cast<uint32_t>(w);
+    desc[0x1a] = 0x840;  // DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY
+    void* s = nullptr;
+    return vcall(ddraw, 0x18, desc, &s, static_cast<void*>(nullptr)) < 0 ? nullptr : s;
+}
+
+// Füllt g_blur.big aus dem Rückpuffer back (Ausschnitt src); true, wenn die Fläche bereit ist.
+bool blur_update(void* ctx, void* back, const RECT& src, int cw, int ch) {
+    void* dd = at<void*>(ctx, 0x354);
+    // ponytail: Nach einem Moduswechsel gehören die alten Flächen zur freigegebenen DirectDraw und werden nur
+    // vergessen (zwei kleine Flächen je Wechsel); sauber wäre ein Freigeben in driver_destroy.
+    if (g_blur.ddraw != dd) g_blur = BlurSurfaces{dd};
+    if (g_blur.failed) return false;
+    const int bw = (cw + 7) / 8, bh = (ch + 7) / 8;
+    if (!g_blur.low) g_blur.low = create_sysmem_surface(dd, 160, 120);
+    if (g_blur.big && (g_blur.big_w != bw || g_blur.big_h != bh)) {
+        vcall<ULONG>(g_blur.big, 0x8);
+        g_blur.big = nullptr;
+    }
+    if (!g_blur.big) {
+        g_blur.big = create_sysmem_surface(dd, bw, bh);
+        g_blur.big_w = bw;
+        g_blur.big_h = bh;
+    }
+    if (!g_blur.low || !g_blur.big) {
+        g_blur.failed = true;
+        d3d::log("Ränder: Flächen nicht angelegt, schwarz\n");
+        return false;
+    }
+    RECT small_rect;
+    SetRect(&small_rect, 0, 0, 160, 120);
+    if (vcall(g_blur.low, 0x14, &small_rect, back, &src, 0x1000000u, static_cast<void*>(nullptr)) < 0) return false;
+    uint32_t d[0x1f] = {};
+    d[0] = 0x7c;
+    if (vcall(g_blur.low, 0x64, static_cast<void*>(nullptr), d, 0x11u, static_cast<void*>(nullptr)) < 0) return false;
+    if (d[0x15] != 16 && d[0x15] != 32) {  // nur RGB mit 16 oder 32 Bit
+        vcall(g_blur.low, 0x80, static_cast<void*>(nullptr));
+        g_blur.failed = true;
+        d3d::log("Ränder: %u Bit je Pixel, schwarz\n", d[0x15]);
+        return false;
+    }
+    const d3d::blur::Format f(d[0x16], d[0x17], d[0x18], static_cast<int>(d[0x15]));
+    static d3d::blur::Grid grid;
+    d3d::blur::downsample(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(d[9])), 160, 120,
+                          static_cast<int>(d[4]), f, grid);
+    vcall(g_blur.low, 0x80, static_cast<void*>(nullptr));
+    uint32_t e[0x1f] = {};
+    e[0] = 0x7c;
+    if (vcall(g_blur.big, 0x64, static_cast<void*>(nullptr), e, 0x21u, static_cast<void*>(nullptr)) < 0) return false;
+    d3d::blur::upsample_dark(grid, reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(e[9])), bw, bh,
+                             static_cast<int>(e[4]), f);
+    vcall(g_blur.big, 0x80, static_cast<void*>(nullptr));
+    return true;
+}
+}  // namespace
+
 // Bildrechteck im Client, solange present im Fenster oder randlos einpasst: 1 und *r, sonst 0.
 extern "C" __declspec(dllexport) int __cdecl restta_view(RECT* r) {
     if (!g_view_active || !r) return 0;
@@ -780,11 +856,19 @@ int __cdecl present_10004110(void* ctx) {
         fx[0] = 0x64;
         const RECT bars[4] = {{0, 0, client.right, dst.top}, {0, dst.bottom, client.right, client.bottom},
                               {0, dst.top, dst.left, dst.bottom}, {dst.right, dst.top, client.right, dst.bottom}};
+        static const bool black = own_setting("Borders", 0) == 1;
+        const bool any_bar = dst.left > 0 || dst.top > 0 || dst.right < client.right || dst.bottom < client.bottom;
+        const bool blurred = any_bar && !black && blur_update(ctx, at<void*>(ctx, 0x368), src, client.right, client.bottom);
         for (RECT bar : bars) {
             if (bar.right <= bar.left || bar.bottom <= bar.top) continue;
+            RECT from;  // derselbe Ausschnitt in der Achtel-Fläche
+            SetRect(&from, bar.left / 8, bar.top / 8, (bar.right + 7) / 8, (bar.bottom + 7) / 8);
             OffsetRect(&bar, origin.x, origin.y);
-            vcall(at<void*>(ctx, 0x364), 0x14, &bar, static_cast<void*>(nullptr), static_cast<void*>(nullptr),
-                  0x1000400u, fx);  // DDBLT_COLORFILL | DDBLT_WAIT
+            if (blurred)
+                vcall(at<void*>(ctx, 0x364), 0x14, &bar, g_blur.big, &from, 0x1000000u, static_cast<void*>(nullptr));
+            else
+                vcall(at<void*>(ctx, 0x364), 0x14, &bar, static_cast<void*>(nullptr), static_cast<void*>(nullptr),
+                      0x1000400u, fx);  // DDBLT_COLORFILL | DDBLT_WAIT
         }
         OffsetRect(&dst, origin.x, origin.y);
         g_last_result() = vcall(at<void*>(ctx, 0x364), 0x14, &dst, at<void*>(ctx, 0x368), &src, 0x1000000u,

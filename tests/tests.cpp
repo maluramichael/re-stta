@@ -10,6 +10,7 @@
 #include "../src/re/game/tsc.h"
 #include "../src/d3d/reloc.h"
 #include "../src/d3d/letterbox.h"
+#include "../src/d3d/border_blur.h"
 #include "image.h"
 #include "../src/launcher/mode.h"
 
@@ -170,6 +171,22 @@ int main() {
         CHECK(lb.x == 0 && lb.y == 0 && lb.w == 1024 && lb.h == 768);
         lb = d3d::letterbox(800, 600, 0, 0);        // ungültige Quelle: ganzer Bildschirm
         CHECK(lb.x == 0 && lb.y == 0 && lb.w == 800 && lb.h == 600);
+    }
+    // Unscharfe Ränder (#3321, d3d::blur): gleichmäßiges Bild wird gleichmäßig und halb so hell, 565 und XRGB
+    {
+        const d3d::blur::Format x8(0xff0000, 0xff00, 0xff, 32), r565(0xf800, 0x7e0, 0x1f, 16);
+        static uint32_t src32[120][160];
+        for (auto& row : src32) for (auto& p : row) p = 0x00c86440;  // 200, 100, 64
+        d3d::blur::Grid g;
+        d3d::blur::downsample(reinterpret_cast<const uint8_t*>(src32), 160, 120, 160 * 4, x8, g);
+        CHECK(g.rgb[0][0][0] == 200 && g.rgb[23][31][1] == 100 && g.rgb[12][16][2] == 64);
+        static uint32_t dst32[36][64];
+        d3d::blur::upsample_dark(g, reinterpret_cast<uint8_t*>(dst32), 64, 36, 64 * 4, x8);
+        CHECK(dst32[0][0] == 0x00643220 && dst32[35][63] == 0x00643220);  // 100, 50, 32
+        static uint16_t dst16[10][10];
+        d3d::blur::upsample_dark(g, reinterpret_cast<uint8_t*>(dst16), 10, 10, 10 * 2, r565);
+        const uint32_t p = dst16[5][5];
+        CHECK(r565.r.get(p) / 8 == 100 / 8 && r565.g.get(p) / 4 == 50 / 4 && r565.b.get(p) / 8 == 32 / 8);
     }
     // Fenster und randlos (#3311, d3d::fit, Regeln re-playbook Abschnitt 5)
     {

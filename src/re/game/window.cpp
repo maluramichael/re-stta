@@ -48,6 +48,7 @@ int __cdecl app_set_active(int active) {
 RE_HOOK(0x533b00, app_set_active, "8b 4c 24 04 a1 68 c9 5a 00");
 
 bool view_rect(RECT* r);  // input.cpp: true, solange die D3D.dll im Fenstermodus einpasst
+void mouse_capture_arm(bool armed);  // input.cpp: Maus im Einsatz einfangen (#3321)
 
 namespace {
 // ABWEICHUNG (#3314, re-playbook Abschnitt 7): Alt+Enter wechselt zwischen Fenster und randlosem Fenster über den
@@ -108,6 +109,14 @@ LRESULT __stdcall main_wndproc(HWND window, UINT msg, WPARAM wparam, LPARAM lpar
         case WM_SYSCHAR:
             if (wparam == VK_RETURN) return 0;  // ABWEICHUNG (#3314): sonst Warnton
             break;
+        case WM_LBUTTONDOWN:  // ABWEICHUNG (#3321): Maus erst nach einem Klick in den Client einfangen
+        case WM_RBUTTONDOWN:
+            mouse_capture_arm(true);
+            break;
+        case WM_KILLFOCUS:  // ABWEICHUNG (#3321): freigeben
+        case WM_ENTERSIZEMOVE:
+            mouse_capture_arm(false);
+            break;
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
@@ -117,6 +126,7 @@ LRESULT __stdcall main_wndproc(HWND window, UINT msg, WPARAM wparam, LPARAM lpar
                 app_set_active(1);
             } else {
                 app_set_active(0);
+                mouse_capture_arm(false);  // ABWEICHUNG (#3321)
             }
             break;
         case WM_PAINT: {

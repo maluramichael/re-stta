@@ -432,6 +432,57 @@ bool view_rect(RECT* r) {
     return fn && fn(r) != 0;
 }
 
+// ---- ABWEICHUNG (#3321, re-playbook Abschnitt 8): Maus im Einsatz einfangen. ClipCursor auf das Bildrechteck, nur im
+// Fenstermodus der D3D.dll (restta_view), nur im Einsatz (Cursorbereich nicht 640x480 wie das Front End), erst nach
+// einem Klick in den Client (window.cpp: mouse_capture_arm), frei bei Fokusverlust, Verschieben und Größenänderung,
+// nie im Hintergrund-Modus. HKCU\Software\re-stta MouseCapture = 0 schaltet es ab. Je Frame mit GetClipCursor
+// geprüft, weil andere Programme den Fang aufheben.
+// ponytail: Das Spielmenü im Einsatz (Esc) erkennt das nicht, dort bleibt die Maus eingefangen; Alt+Tab gibt sie frei.
+namespace {
+bool g_capture_armed = false;
+bool g_clipped = false;
+
+void update_mouse_capture(HWND window, int area_w, int area_h) {
+    static const bool enabled = [] {
+        DWORD v = 1, size = sizeof v;
+        HKEY k;
+        if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "MouseCapture", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) != ERROR_SUCCESS)
+                v = 1;
+            RegCloseKey(k);
+        }
+        return v != 0;
+    }();
+    RECT view;
+    const bool want = enabled && g_capture_armed && !re::background_mode() && app_is_active() == 1 && window &&
+                      !(area_w == 640 && area_h == 480) && view_rect(&view);
+    if (!want) {
+        if (g_clipped) ClipCursor(nullptr);
+        g_clipped = false;
+        return;
+    }
+    RECT client;
+    GetClientRect(window, &client);
+    IntersectRect(&view, &view, &client);
+    POINT tl{view.left, view.top}, br{view.right, view.bottom};
+    ClientToScreen(window, &tl);
+    ClientToScreen(window, &br);
+    RECT want_rect{tl.x, tl.y, br.x, br.y}, now{};
+    GetClipCursor(&now);
+    if (!EqualRect(&now, &want_rect)) ClipCursor(&want_rect);
+    g_clipped = true;
+}
+}  // namespace
+
+// Von main_wndproc (window.cpp): true nach einem Klick in den Client, false bei Fokusverlust und Verschieben.
+void mouse_capture_arm(bool armed) {
+    g_capture_armed = armed;
+    if (!armed && g_clipped) {
+        ClipCursor(nullptr);
+        g_clipped = false;
+    }
+}
+
 // Pro Frame: Geräte lesen, Ereignisse an die Empfänger verteilen.
 // ABWEICHUNG (Mausfix): Nach dem Lesen folgt der Spielcursor dem Windows-Cursor im Fenster (das Original rechnet
 // rohe DirectInput-Deltas, mit Zeigerbeschleunigung x2/x4, auf heutigen Mäusen unbedienbar), und der
@@ -463,6 +514,7 @@ void __cdecl input_poll() {
                                     dev[kMouseMinY], dev[kMouseW], dev[kMouseH]);
         dev[kMouseX] = p.x;
         dev[kMouseY] = p.y;
+        update_mouse_capture(window, dev[kMouseW], dev[kMouseH]);  // ABWEICHUNG (#3321)
         static const bool trace = [] {
             char v[64] = {};
             size_t n = 0;
