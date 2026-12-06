@@ -529,9 +529,15 @@ TEST("game_data: plt inplay und training laufen byte-gleich rund") {
         CHECK(*back == *bytes);
         ++checked;
     }
-    // Prüfsummen vom 30.11.2026 (dateien-formate.md 2.7).
-    if (const auto b = fs.read_all("platoons/inplay.plt")) CHECK_EQ(platoon_checksum({b->data(), b->size() - 4}), 295877u);
-    if (const auto b = fs.read_all("platoons/training.plt")) CHECK_EQ(platoon_checksum({b->data(), b->size() - 4}), 75129u);
+    // Prüfsumme gegen die in der Datei gespeicherte (dateien-formate.md 2.7). Keine festen Werte: Das Spiel schreibt
+    // beide Dateien bei jedem Lauf neu.
+    for (const char* path : {"platoons/inplay.plt", "platoons/training.plt"}) {
+        const auto b = fs.read_all(path);
+        if (!b || b->size() < 4) continue;
+        uint32_t stored = 0;
+        std::memcpy(&stored, b->data() + b->size() - 4, 4);
+        CHECK_EQ(platoon_checksum({b->data(), b->size() - 4}), stored);
+    }
     CHECK_EQ(checked, 2);
 }
 

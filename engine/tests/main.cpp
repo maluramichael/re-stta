@@ -3,6 +3,9 @@
 
 #include "core/log.h"
 #include "platform/platform.h"
+#ifdef _WIN32
+#include "mem_limit.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -79,6 +82,9 @@ std::string temp_dir(const char* name) {
 }  // namespace test
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    limit_test_memory();  // Handbuch 18: 4 GB je Prozess, auch für Kindprozesse
+#endif
     restta::log::set_level(restta::log::Level::Warn);  // Tests sollen still sein, Warnungen sichtbar
     restta::log::set_echo(true);
     const char* filter = argc > 1 ? argv[1] : nullptr;

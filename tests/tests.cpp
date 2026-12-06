@@ -1,5 +1,6 @@
 // Tests ohne Spiel: Hook-Hilfen und überlauffeste Taktrechnung. Lauf: ctest oder build/Release/re_tests.exe
 #include "re.h"
+#include "../engine/tests/mem_limit.h"
 #include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/display_window.h"
@@ -271,6 +272,7 @@ static void display_tests() {
 }
 
 int main() {
+    limit_test_memory();  // Handbuch 18
     display_tests();
     // #3315: keine Tab-Kante aus Alt+Tab oder nach der Rückkehr ins Fenster (src/re/game/keys.h).
     {

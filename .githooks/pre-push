@@ -2,6 +2,8 @@
 # Jeder Push trägt den aktuellen Fortschritt (README, docs/fortschritt.*, progress/verlauf.csv).
 # Einschalten je Klon: git config core.hooksPath .githooks
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# Doppelte Typnamen in Headern (ODR) fallen sonst nicht auf (Handbuch 17).
+if [ -f tools/check-names.ps1 ]; then pwsh -NoProfile -File tools/check-names.ps1 > /dev/null || { echo "pre-push: pwsh tools/check-names.ps1 meldet doppelte Typnamen" >&2; exit 1; }; fi
 uv run --no-project python -I tools/progress.py > /dev/null
 files="README.md docs/fortschritt.md docs/fortschritt.svg progress/verlauf.csv symbols/nvidia-StarshipTroopers-code.txt"
 # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
