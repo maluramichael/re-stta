@@ -20,7 +20,6 @@ param(
     [string] $Keys = '',            # STTA_RE_KEYS: Tasten im Hintergrund drücken, dik,frame[,frames][;...] (src/re/game/input.cpp)
     [string] $Resize = '',          # 'Sekunde=BxH': Fenster dort von außen ohne Aktivierung auf diese Außengröße setzen (#3311)
     [string] $AltTab = '',         # Sekunden (Komma-Liste): dort echtes Alt+Tab (Tastendrücke), nach 3 s Fokus zurück, braucht -Focus
-    [switch] $Screen,              # zusätzlich Bildschirmkopie (<name>-<s>s-screen.png), Vergleich zu PrintWindow
     [string] $OutDir = "$HOME\.claude\screenshots\re-stta"
 )
 Add-Type -AssemblyName System.Drawing
@@ -125,12 +124,8 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     "screenshot $path"
     $c = [W+RECT]::new(); [void][W]::GetClientRect($h, [ref]$c); $o = [W+PT]::new(); [void][W]::ClientToScreen($h, [ref]$o)
     "fenster $($r.L) $($r.T) $($r.R) $($r.B) client $($o.X - $r.L) $($o.Y - $r.T) $($c.R) $($c.B) nach ${sec}s"  # Client relativ zum Bild
-    if ($Screen) {  # zum Vergleich: sichtbarer Bildschirminhalt im Fensterrechteck (Fenster muss vorn liegen)
-        $bmp = [System.Drawing.Bitmap]::new([Math]::Max(1, $r.R - $r.L), [Math]::Max(1, $r.B - $r.T))
-        $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
-        $path = Join-Path $OutDir "$Name-${sec}s-screen.png"; $bmp.Save($path); $g.Dispose(); $bmp.Dispose()
-        "screenshot $path"
-    }
+    # Nie vom Bildschirm kopieren (CopyFromScreen, BitBlt): Das Fenster liegt hinten, im Bild wäre der Desktop des
+    # Benutzers. Nur PrintWindow auf das Spielfenster.
 }
 if ($Close -and $game -and -not $game.HasExited) {
     $h = [W]::Find($game.Id)
