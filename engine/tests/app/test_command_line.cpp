@@ -521,3 +521,9 @@ TEST("app: --sweep mit und ohne Zahl, falsche Zahl, Zusammenspiel mit --mission 
     CHECK(f.error().find("C1M2") != std::string::npos);
     CHECK(!check_sweep(parse({"--mission", "C1M1A", "--sweep"})).ok());
 }
+
+TEST("app: -skipintro schaltet die Intro-Filme ab") {
+    CHECK(parse({"-skipintro"}).no_movies);
+    CHECK(parse({"-skipintro"}).warnings.empty());
+    CHECK(!parse({}).no_movies);
+}

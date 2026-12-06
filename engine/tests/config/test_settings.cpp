@@ -52,7 +52,7 @@ bool same(const Settings& a, const Settings& b) {
     return a.options.to_blob() == b.options.to_blob() && a.language == b.language &&
            a.display.width == b.display.width && a.display.height == b.display.height &&
            a.display.fullscreen == b.display.fullscreen && a.display.vsync == b.display.vsync &&
-           a.display.max_fps == b.display.max_fps && a.no_movies == b.no_movies && a.cd_dir == b.cd_dir;
+           a.display.max_fps == b.display.max_fps && a.skip_intro == b.skip_intro && a.cd_dir == b.cd_dir;
 }
 
 Settings sample() {
@@ -68,7 +68,7 @@ Settings sample() {
     s.options.unknown_14 = -2;
     s.language = "ger";
     s.display = {1024, 768, true, false, 120};
-    s.no_movies = true;
+    s.skip_intro = false;
     s.cd_dir = " D:/CD Ersatz/Troopers ";  // Leerzeichen am Rand bleiben erhalten
     return s;
 }
@@ -205,7 +205,7 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
         "; Test\r\n"
         "[Game]\r\n"
         "Language=klingon\r\n"
-        "NoMovies=vielleicht\r\n"
+        "SkipIntro=vielleicht\r\n"
         "Colour=blau\r\n"
         "[Display]\r\n"
         "Width=12abc\r\n"
@@ -224,7 +224,8 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     const Settings& s = *r;
     const Settings d;
     CHECK_EQ(s.language, d.language);
-    CHECK_EQ(s.no_movies, d.no_movies);
+    CHECK_EQ(s.skip_intro, d.skip_intro);
+    CHECK(d.skip_intro);  // Vorgabe: Intro-Filme überspringen
     CHECK_EQ(s.display.width, d.display.width);
     CHECK_EQ(s.display.height, d.display.height);
     CHECK(s.display.fullscreen);  // gültig gelesen
@@ -234,7 +235,7 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     CHECK_EQ(s.options.volume_music, d.options.volume_music);
     CHECK_EQ(s.options.volume_speech, 0.5f);
     CHECK_EQ(s.options.unknown_38, d.options.unknown_38);
-    // Kaputt: Language, NoMovies, Width, Height, MaxFps, level_18, volume_music, unknown_38.
+    // Kaputt: Language, SkipIntro, Width, Height, MaxFps, level_18, volume_music, unknown_38.
     int bad = 0, missing = 0, unknown = 0;
     for (const Diagnostic& x : diag) {
         bad += x.code == "settings.bad_value";

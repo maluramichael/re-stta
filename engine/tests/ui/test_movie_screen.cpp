@@ -151,7 +151,7 @@ TEST("ui: Filmbildschirm bricht mit Escape und Leertaste ab") {
     }
 }
 
-TEST("ui: Filmbildschirm ORIGINAL Mausklick und andere Tasten brechen nicht ab") {
+TEST("ui: Filmbildschirm: andere Tasten brechen nicht ab, ein Klick schon (ABWEICHUNG)") {
     FakeOutput out;
     out.ticks_until_end = 100;
     FakeHost host;
@@ -163,15 +163,14 @@ TEST("ui: Filmbildschirm ORIGINAL Mausklick und andere Tasten brechen nicht ab")
     down.y = 240;
     platform::Event up = down;
     up.type = platform::EventType::MouseUp;
-    host.update(frame_with({down, up}), kTick);
-    platform::Event right = down;
-    right.button = platform::MouseRight;
-    host.update(frame_with({right}), kTick);
     host.update(key_press(input::Key::Enter), kTick);
     host.update(key_press(input::Key::A), kTick);
     CHECK(host.closed.empty());
     CHECK_EQ(out.stops, 0);
-    CHECK_EQ(out.ticks, 4);
+    CHECK_EQ(out.ticks, 2);
+    host.update(frame_with({down, up}), kTick);
+    CHECK_EQ(host.closed.size(), 1u);
+    CHECK_EQ(out.stops, 1);
 }
 
 TEST("ui: Filmbildschirm überspringt ohne Ausgabe oder bei Fehlstart") {

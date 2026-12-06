@@ -23,6 +23,7 @@
 //   --ticks N         nach N Logik-Ticks beenden (LoopConfig::max_ticks)
 //   --data ORDNER     Spielordner; sonst Ordner der Exe, dann RESTTA_DATA, dann Arbeitsverzeichnis
 //   --fullscreen      Vollbild
+//   -skipintro        keine Intro-Filme, wie nomovies; geht vor der Einstellung SkipIntro (Handbuch 11)
 //   --background      Fenster ohne Fokus öffnen (Testläufe)
 //   --tone            0,5 s Sinuston 440 Hz zum Prüfen des Tons
 //   --nosound         kein Ton-Gerät

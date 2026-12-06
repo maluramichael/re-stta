@@ -138,9 +138,9 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
             r.bad(kGame, "Language", *v);
         }
     }
-    r.flag(kGame, "NoMovies", s.no_movies);
+    r.flag(kGame, "SkipIntro", s.skip_intro);
     if (const auto v = r.raw(kGame, "CdDir")) s.cd_dir = std::string(*v);
-    r.unknown_keys(kGame, {"Language", "NoMovies", "CdDir"});
+    r.unknown_keys(kGame, {"Language", "SkipIntro", "CdDir"});
 
     DisplaySettings& d = s.display;
     r.i32(kDisplay, "Width", d.width, kMinWidth, kMaxSide);
@@ -186,7 +186,8 @@ std::string format_settings(const Settings& s) {
     line("[Game]");
     line("; Language: eng, ger, fre or spa (Locale/LocaleData.<language>)");
     kv("Language", s.language);
-    kv("NoMovies", b(s.no_movies));
+    line("; SkipIntro: 1 = start in the main menu, 0 = play the intro movies (sound only so far)");
+    kv("SkipIntro", b(s.skip_intro));
     line("; CdDir: folder used in place of the CD, empty = none");
     const std::string cd = one_line(s.cd_dir);
     kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand

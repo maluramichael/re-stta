@@ -144,6 +144,8 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             else cl.warnings.push_back("Startschalter --data ohne Ordner");
         } else if (a == "--fullscreen") {
             cl.fullscreen = true;
+        } else if (a == "-skipintro" || a == "--skipintro") {
+            cl.no_movies = true;
         } else if (a == "--background") {
             cl.background = true;
         } else if (a == "--tone") {

@@ -1,6 +1,6 @@
 // Einstellungen der Engine: eigene Datei restta.ini im Spielordner (Entscheidung 13.4, docs/engine/architektur.md 6).
 //
-// Inhalt: Spieloptionen (GameOptions mit Feldnamen), Sprache (CurrentLocale des Originals), Anzeige, nomovies,
+// Inhalt: Spieloptionen (GameOptions mit Feldnamen), Sprache (CurrentLocale des Originals), Anzeige, SkipIntro,
 // CD-Ersatz-Ordner. Gelesen mit data::Ini, geschrieben als eigenes INI-Format über files::FileSystem::write_all
 // (CRLF, Abschnitte [Game], [Display], [Options], Kommentarkopf mit ';').
 //
@@ -56,7 +56,9 @@ struct Settings {
     GameOptions options;
     std::string language = "eng";  // Dateiendung der Locale: eng, ger, fre, spa
     DisplaySettings display;
-    bool no_movies = false;  // Startschalter nomovies dauerhaft; bis Meilenstein 7 werden Videos ohnehin übersprungen
+    // Intro-Filme überspringen (Handbuch 11,06.12.2026), Vorgabe an. Aus: die Filme der Videotabelle laufen
+    // wie im Original, bis ein Bild-Dekoder da ist nur mit Ton (video/movie_player.h).
+    bool skip_intro = true;
     std::string cd_dir;      // CD-Ersatz-Ordner (nativer Pfad), leer = keiner
 };
 
