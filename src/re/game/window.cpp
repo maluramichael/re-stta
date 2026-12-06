@@ -116,6 +116,15 @@ LRESULT __stdcall main_wndproc(HWND window, UINT msg, WPARAM wparam, LPARAM lpar
 }
 RE_HOOK(0x4021b0, main_wndproc, "83 ec 40 56 57 8b 7c 24 50");
 
+namespace {
+// ABWEICHUNG nur im Testmodus (#3462, Handbuch 18): jede Aktivierung der Fenster dieses Threads ablehnen. Den
+// Vordergrund erst hinterher zurückzugeben (WM_ACTIVATE oben) greift erst mit laufender Spielschleife.
+LRESULT CALLBACK refuse_activation(int code, WPARAM wparam, LPARAM lparam) {
+    if (code == HCBT_ACTIVATE) return 1;
+    return CallNextHookEx(nullptr, code, wparam, lparam);
+}
+}  // namespace
+
 // Klasse und Fenster anlegen: Klassenname aus String-Ressource 1, Titel aus 2, Icon 0x90, WS_POPUP 640x480.
 // Danach Eingabe neu aufsetzen.
 // FUNCTION: STTA 0x401fe0
@@ -136,7 +145,10 @@ int __cdecl create_main_window() {
     wc.hIconSm = LoadIconA(static_cast<HINSTANCE>(re::resource_module()), MAKEINTRESOURCEA(0x90));
     RegisterClassExA(&wc);
     SetCursor(nullptr);
-    if (re::background_mode()) g_foreground_at_start = GetForegroundWindow();  // ABWEICHUNG nur im Testmodus
+    if (re::background_mode()) {  // ABWEICHUNG nur im Testmodus
+        g_foreground_at_start = GetForegroundWindow();
+        SetWindowsHookExA(WH_CBT, refuse_activation, nullptr, GetCurrentThreadId());
+    }
     HWND window = CreateWindowExA(0, class_name, title, WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, 640, 480, nullptr,
                                   nullptr, get_instance(), nullptr);
     if (!window) return 0;
