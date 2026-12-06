@@ -3,6 +3,8 @@
 
 #include <windows.h>
 
+#include <cstdlib>
+
 namespace restta::platform {
 
 double now_seconds() {
@@ -76,6 +78,12 @@ std::string user_config_dir() {
     std::string dir(path, n);
     if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
     return dir + "restta\\";
+}
+
+bool set_env(const char* name, const char* value) {
+    // _putenv_s ändert die Umgebung der CRT (std::getenv) und des Prozesses (Kindprozesse erben sie); leerer Wert
+    // löscht die Variable. Gibt es in der statischen CRT ab XP.
+    return _putenv_s(name, value ? value : "") == 0;
 }
 
 }  // namespace restta::platform

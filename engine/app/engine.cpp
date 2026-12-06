@@ -1,6 +1,7 @@
 // app::Engine (app/engine.h).
 #include "app/engine.h"
 
+#include "app/background.h"
 #include "app/screenshot.h"
 #include "assets/b2d.h"
 #include "audio/sound_tables.h"
@@ -42,6 +43,7 @@ const char* event_name(platform::EventType t) {
     case EventType::FocusLost: return "FocusLost";
     case EventType::Resized: return "Resized";
     case EventType::MouseDelta: return "MouseDelta";
+    case EventType::DisplayToggle: return "DisplayToggle";
     }
     return "?";
 }
@@ -54,6 +56,27 @@ void log_event(const char* prefix, const platform::Event& e) {
         log::debug("%s%s key=0x%02x text=%u x=%d y=%d button=%u wheel=%d", prefix, event_name(e.type),
                    static_cast<unsigned>(e.key), e.codepoint, e.x, e.y, e.button, e.wheel);
     }
+}
+
+// Dateizugriff der Wiederholung (app/replay.h) über native Pfade: Schreiben wie Bildschirmfotos (write_native_file),
+// Lesen am Stück mit der CRT.
+ReplayControl::Links replay_links() {
+    ReplayControl::Links l;
+    l.write_file = [](const std::string& path, const std::string& text) {
+        return write_native_file(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()),
+                                                                text.size()));
+    };
+    l.read_file = [](const std::string& path) -> std::optional<std::string> {
+        std::FILE* f = std::fopen(path.c_str(), "rb");
+        if (!f) return std::nullopt;
+        std::string text;
+        char buf[4096];
+        size_t n = 0;
+        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, n);
+        std::fclose(f);
+        return text;
+    };
+    return l;
 }
 
 }  // namespace
@@ -73,6 +96,7 @@ std::string find_game_dir(const std::string& data_dir) {
 
 Engine::Engine(const CommandLine& command_line)
     : command_line_(command_line),
+      background_(command_line.background_requested() || background_mode()),
       game_dir_(find_game_dir(command_line.data_dir)),
       has_game_data_(looks_like_game_dir(game_dir_)),
       files_(game_dir_),
@@ -80,7 +104,13 @@ Engine::Engine(const CommandLine& command_line)
       loading_(files_, [this](std::string_view path) { return textures_.get_id(path); }),
       loop_(window_, kernel_, frame_timers_, ms_timers_, game_clock_),
       front_end_(files_, locale_),
-      startup_(profiler_) {
+      startup_(profiler_),
+      replay_(command_line, replay_links()) {
+    // Hintergrundmodus (Handbuch 18, app/background.h): --background und --headless setzen RESTTA_BACKGROUND, damit
+    // Kindprozesse ihn erben; die Wirkung setzt w9-anzeige um.
+    if (command_line_.background_requested() && !platform::set_env(kBackgroundEnv, "1"))
+        log::warn("Hintergrundmodus: %s nicht gesetzt", kBackgroundEnv);
+    if (command_line_.dev) log::warn("Entwicklerbefehle an (--dev): kein Abnahmelauf");
     // ---------------------------------------------------------------- FlowHost
     FlowLinks& fl = flow_host_.links();
     fl.profiler = &profiler_;
@@ -137,6 +167,17 @@ Engine::Engine(const CommandLine& command_line)
     };
     layers.shot = [this](const DrawTime& t) {
         if (wants_shot(command_line_, t.frame)) take_shot(t.frame);
+        // --shot-tick (Vorbereitung Welle 9): Bild nach dem Tick, je Tick höchstens einmal (die Schleife zeichnet im
+        // Speed-Modus nach diesem Tick über LoopConfig::draw_wanted).
+        if (t.tick != last_shot_tick_ && wants_shot_tick(command_line_, t.tick)) {
+            last_shot_tick_ = t.tick;
+            take_shot_tick(t.tick);
+        }
+        // Anzeige je Bild (Mausfang, app/display_control.h): nur im laufenden Einsatz mit freier Eingabe.
+        if (display_) {
+            const bool playing = active_scene_ && active_scene_->started() && !loop_.world_paused() && !debug_;
+            display_->frame(playing, renderer_.display().viewport());
+        }
     };
     layers.scripted = [this](const DrawTime& t) {
         // Debug-Schnittstelle (nur mit --script oder --debug-dir): nach end_frame und vor dem swap, damit shot das
@@ -160,6 +201,19 @@ Engine::Engine(const CommandLine& command_line)
             log::warn("Testschalter planen bis Bild %d, --frames endet nach Bild %d", last, command_line_.frames);
         // Debug-Schnittstelle: Skript lesen, Live-Ordner vorbereiten. Ohne lesbares Skript kein Start (Exit-Code 1).
         if (debug_ && !debug_->open()) return false;
+        // --replay (Vorbereitung Welle 9, app/replay.h): Level, Saat und Zug aus dem Kopf der Aufzeichnung gehen vor
+        // --mission, --seed und --platoon. Kaputte oder fehlende Datei: kein Start (Exit-Code 1).
+        if (const Status st = replay_.load(); !st) {
+            log::error("%s", st.error().c_str());
+            return false;
+        }
+        if (const InputLogHeader* h = replay_.replay_header()) {
+            command_line_.mission = h->level;
+            command_line_.seed = h->seed;
+            command_line_.platoon_path = h->platoon;
+            log::info("Wiederholung: %s, Saat %u, Zug %s", h->level.c_str(), h->seed,
+                      h->platoon.empty() ? "Vorgabe" : h->platoon.c_str());
+        }
         // --sweep zusammen mit --mission: Fehler (app/command_line.h), kein Start (Exit-Code 1).
         if (const Status st = check_sweep(command_line_); !st) {
             log::error("%s", st.error().c_str());
@@ -347,6 +401,18 @@ void Engine::link_services() {
         const SeedChoice seed = mission_seed(command_line_, std::time(nullptr));
         s.seed = seed.seed;
         s.seed_from_command_line = seed.from_command_line;
+        // Vorbereitung Welle 9: fester Trupp (--platoon) und Kopf der Eingabeaufzeichnung (app/replay.h).
+        s.platoon_path = command_line_.platoon_path;
+        {
+            InputLogHeader h;
+            h.level = std::string(level.name);
+            h.seed = seed.seed;
+            h.training = s.training;
+            h.platoon = command_line_.platoon_path;
+            h.area_width = renderer_.display().logical_width();
+            h.area_height = renderer_.display().logical_height();
+            replay_.mission_started(h);
+        }
         s.released = [this] { purge_pending_ = true; };
         // Welle 7 (w7-ablauf): Ergebnis beim ersten Ausgang ungleich Running (vor Schlussblende und Abbau), Training
         // wie beim Anlegen (die Wahl kann beim Ende schon auf dem nächsten Einsatz stehen); Abbau der Szene an den
@@ -354,6 +420,7 @@ void Engine::link_services() {
         s.ended = [this](const EngineMissionScene& sc) { mission_host_.store_result(sc.runtime().result(sc.training())); };
         s.closing = [this](const EngineMissionScene& sc) {
             if (sweep_) sweep_->scene_closed(sc.started());
+            replay_.mission_ended();  // --record schreibt die Aufzeichnung (app/replay.h)
         };
         auto scene = std::make_unique<EngineMissionScene>(s, level, &active_scene_);
         // Tooltip des Front Ends ("Launch Team!") nicht in den Einsatz mitnehmen (Bruch Integration Welle 6: der Knopf
@@ -369,6 +436,7 @@ void Engine::link_services() {
         ms.locale = &locale_;
         ms.renderer = &renderer_;
         ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
+        ms.dev = command_line_.dev;
         scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
         // --sweep: Zähler nach den Einhängern der Systeme in Phase E (Ereignisse des Ticks sind dann gesammelt).
         if (sweep_) hook_sweep(*scene);
@@ -441,6 +509,18 @@ LoopConfig Engine::loop_config() const {
     c.max_fps = settings_.display.max_fps;
     c.max_frames = command_line_.frames;
     c.max_ticks = command_line_.ticks;
+    // Speed-Modus (Vorbereitung Welle 9, 13.41 und 13.42; Umsetzung in der Schleife w9-zeitraffer).
+    c.speed = command_line_.speed_factor();
+    c.headless = command_line_.headless;
+    if (command_line_.speed_mode()) {
+        c.vsync = false;
+        c.draw_wanted = [this](uint64_t tick) {
+            return wants_shot_tick(command_line_, tick) || (debug_ && debug_->wants_draw());
+        };
+        c.after_tick = [this](uint64_t tick) {
+            if (debug_) debug_->after_tick(tick);
+        };
+    }
     return c;
 }
 
@@ -593,9 +673,24 @@ void Engine::load_locale() {
 
 bool Engine::open_window() {
     platform::WindowConfig wc;  // 640x480 wie das Front End (game_init 0x401e70)
-    wc.fullscreen = command_line_.fullscreen || settings_.display.fullscreen;
-    wc.activate = !command_line_.background;
+    wc.fullscreen = (command_line_.fullscreen || settings_.display.fullscreen) && !background_;
+    wc.activate = !background_;
+    wc.visible = !command_line_.headless;  // kopflos: nur der GL-Kontext (13.42)
     if (!window_.open(wc)) return false;  // Grund steht im Log
+    // Anzeige (Vorbereitung Welle 9, app/display_control.h): Modus, Alt+Enter, Mausfang; Umsetzung w9-anzeige.
+    DisplayControl::Links dl;
+    dl.window = &window_;
+    dl.background = background_ || command_line_.debug_interface();
+    if (!background_ && !settings_location_.file.empty()) {
+        dl.save = [this](const config::DisplaySettings& d) {
+            settings_.display = d;
+            files::FileSystem dir(settings_location_.dir);
+            if (!config::save_settings(dir, settings_location_.file, settings_))
+                log::warn("Einstellungen: %s nicht geschrieben", settings_location_.path().c_str());
+        };
+    }
+    display_ = std::make_unique<DisplayControl>(std::move(dl));
+    display_->apply_start(settings_.display, command_line_);
     const platform::GlInfo gl = window_.gl_info();
     log::info("OpenGL: %s | %s | %s", gl.vendor.c_str(), gl.renderer.c_str(), gl.version.c_str());
     log::info("OpenGL 2.0 (glCreateShader): %s", platform::gl_proc("glCreateShader") ? "da" : "fehlt");
@@ -618,7 +713,7 @@ bool Engine::open_window() {
 void Engine::open_audio() {
     // Ton-Gerät immer öffnen (Stille), Sinuston nur mit --tone. Kein Gerät ist kein Fehler: das Spiel läuft ohne Ton.
     // Beide Backends liefern Rate und Kanalzahl wie verlangt, nur die Puffergröße kann abweichen.
-    if (!command_line_.sound_enabled()) {
+    if (!command_line_.sound_enabled() || command_line_.headless) {
         log::info("Ton aus (Startschalter)");
         return;
     }
@@ -685,6 +780,7 @@ void Engine::close_audio() {
 }
 
 void Engine::close_graphics() {
+    display_.reset();  // gibt einen Mausfang frei, solange das Fenster lebt
     // Solange der GL-Kontext lebt: erst die Texturen des Registers (Kennungen bleiben, unload_all), dann alles, was
     // das Backend noch hält, dann der Renderer, zuletzt das Fenster. Danach zeichnet niemand mehr; darum braucht
     // es hier kein GlBackend::invalidate_texture (der Renderer bietet es nur für eigene Hilfstexturen an).
@@ -702,6 +798,8 @@ void Engine::close_graphics() {
 
 void Engine::on_event(const platform::Event& e) {
     log_event("Ereignis ", e);
+    // Anzeige zuerst (Vorbereitung Welle 9): Alt+Enter verbraucht sie, Klicks schärfen den Mausfang.
+    if (display_ && display_->on_event(e)) return;
     input_.on_event(e);
     // Esc beendet nur, solange kein Empfänger die Eingabe bekommt (ohne Front End); sonst gehört Esc den Menüs.
     if (e.type == platform::EventType::KeyDown && e.key == platform::Key::Escape && !input_receiver_ &&
@@ -719,7 +817,9 @@ void Engine::on_input(const FrameTime& t) {
     input_.set_view(d.window_width(), d.window_height(), &letterbox);
 
     if (sound_live_) sound_.update();  // Rückmeldungen des Mischers je Tick
-    const input::InputFrame in = input_.end_tick(t.seconds);
+    // Aufzeichnung bzw. Wiederholung im Einsatz (Vorbereitung Welle 9, app/replay.h; Umsetzung w9-schnappschuss).
+    const input::InputFrame in =
+        replay_.filter(input_.end_tick(t.seconds), active_scene_ != nullptr && active_scene_->started(), t.tick);
     if (own_cursor_) cursor_.tick(in, static_cast<float>(t.seconds));
     const input::MouseFrame& m = in.mouse();
     if (m.pressed || m.released || !in.presses().empty())
@@ -781,6 +881,21 @@ void Engine::draw_cursor() {
     cursor_.draw(canvas_);
     cursor_.draw_tooltip(canvas_, fonts_);
     renderer_.flush_hud();
+}
+
+void Engine::take_shot_tick(uint64_t tick) {
+    if (!renderer_.ready()) return;
+    const render::Display& d = renderer_.display();
+    const int w = d.logical_width(), h = d.logical_height();
+    const std::vector<uint8_t> rgb = renderer_.read_logical_rgb();
+    const std::string path = platform::exe_dir() + "restta_shot_t" + std::to_string(tick) + ".png";
+    if (!write_png_file(path, w, h, rgb)) {
+        log::error("Bildschirmfoto Tick %llu: nicht geschrieben", static_cast<unsigned long long>(tick));
+        return;
+    }
+    log::info("Bildschirmfoto Tick %llu: %s (%dx%d)", static_cast<unsigned long long>(tick), path.c_str(), w, h);
+    const std::string line = mission_stats_line(loop_.frames());
+    if (!line.empty()) log::info("%s", line.c_str());
 }
 
 void Engine::take_shot(uint64_t frame) {

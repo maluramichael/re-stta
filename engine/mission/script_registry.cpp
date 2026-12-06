@@ -27,6 +27,20 @@ constexpr Entry kEntries[] = {
     {kScriptClassC1M5, "C1M5", &scripts::make_c1m5},
     {kScriptClassC1M6, "C1M6", &scripts::make_c1m6},
     {kScriptClassC1M7, "C1M7", &scripts::make_c1m7},
+    {kScriptClassC2M1, "C2M1", &scripts::make_c2m1},
+    {kScriptClassC2M2, "C2M2", &scripts::make_c2m2},
+    {kScriptClassC2M3, "C2M3", &scripts::make_c2m3},
+    {kScriptClassC2M4, "C2M4", &scripts::make_c2m4},
+    {kScriptClassC2M5, "C2M5", &scripts::make_c2m5},
+    {kScriptClassC2M6, "C2M6", &scripts::make_c2m6},
+    {kScriptClassC2M7, "C2M7", &scripts::make_c2m7},
+    {kScriptClassC3M1, "C3M1", &scripts::make_c3m1},
+    {kScriptClassC3M2, "C3M2", &scripts::make_c3m2},
+    {kScriptClassC3M3, "C3M3", &scripts::make_c3m3},
+    {kScriptClassC3M4, "C3M4", &scripts::make_c3m4},
+    {kScriptClassC3M5, "C3M5", &scripts::make_c3m5},
+    {kScriptClassC3M6, "C3M6", &scripts::make_c3m6},
+    {kScriptClassC3M7, "C3M7", &scripts::make_c3m7},
 };
 
 const Entry* find(int script_class) {

@@ -89,6 +89,9 @@ struct WeaponState {
     float range = 0.0f;       // m
     float min_range = 0.0f;   // m
     int32_t ammo = -1;        // -1 = unbegrenzt
+    // Höchstvorrat beim Ausrüsten (seit der Vorbereitung von Welle 9, Wunsch w8-hud; Nenner des Munitionsbalkens statt
+    // des höchsten gesehenen Vorrats, 13.37 c). -1 = unbegrenzt bzw. unbekannt. Setzt game::WeaponSystem::equip.
+    int32_t max_ammo = -1;
     int32_t cooldown_ticks = 0;
     uint32_t shots = 0;       // abgegebene Schüsse (Zählung für Log und Debug)
 };
@@ -143,7 +146,15 @@ struct Unit {
     UnitOrder order;
     UnitId target = kNoUnit;  // aktuelles Ziel von Waffen bzw. KI
     UnitId killer = kNoUnit;  // wer den tödlichen Treffer setzte
+    // Schadensmeldung an das Opfer (seit der Vorbereitung von Welle 9; im Original Nachricht 0x219 an das getroffene
+    // Objekt, Grundlage der Vergeltung). Gesetzt bei jedem Treffer mit Schaden von game::ProjectileSystem zugleich mit
+    // dem Ereignis UnitDamaged (other = Schütze); Waffen und Bug-KI lesen es für die Zielwahl. kNoUnit bzw. 0 ohne.
+    UnitId last_attacker = kNoUnit;
+    uint64_t last_hit_tick = 0;
     std::array<WeaponState, kWeaponSlots> weapons{};
+    // Aktiver Waffenplatz 0..kWeaponSlots-1 (seit der Vorbereitung von Welle 9, Wunsch w8-hud): Markierung im HUD,
+    // Waffenwahl über HUD und Tasten; die Zielwahl der Waffen bleibt in game::WeaponSystem.
+    int32_t active_weapon = 0;
 
     UnitAnim anim = UnitAnim::Idle;
     uint64_t anim_since_tick = 0;  // Tick, in dem anim gesetzt wurde

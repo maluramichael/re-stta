@@ -249,6 +249,8 @@ struct MissionSceneServices {
     std::function<void(const EngineMissionScene& scene)> ended;
     // Am Anfang des Destruktors, vor dem Abbau der Systeme (started() unterscheidet Ladefehler und Ende; --sweep).
     std::function<void(const EngineMissionScene& scene)> closing;
+    // Seit der Vorbereitung von Welle 9: fester Trupp (--platoon, mission_platoon_from_bytes); leer: Vorgabe.
+    std::string platoon_path;
 };
 
 // Systeme der Integration, die die Szene besitzt (app/mission_systems.h, Integration Welle 6). Die Szene baut die

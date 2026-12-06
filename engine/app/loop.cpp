@@ -123,4 +123,7 @@ bool MainLoop::loading_frame() {
 
 void MainLoop::settle_clock() { impl_->runner.settle(platform::now_seconds()); }
 
+// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-zeitraffer).
+void MainLoop::set_speed(int /*factor*/) {}
+
 }  // namespace restta::app

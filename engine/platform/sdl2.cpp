@@ -329,6 +329,15 @@ bool Window::set_fullscreen(bool on) {
 
 bool Window::fullscreen() const { return impl_->fullscreen; }
 
+// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-anzeige).
+bool Window::set_window_mode(WindowMode mode) { return set_fullscreen(mode != WindowMode::Windowed); }
+
+WindowMode Window::window_mode() const {
+    return impl_->fullscreen ? WindowMode::Fullscreen : WindowMode::Windowed;
+}
+
+void Window::set_mouse_clip(const int* /*rect*/) {}
+
 void Window::size(int& width, int& height) const {
     width = height = 0;
     if (impl_->window) SDL_GL_GetDrawableSize(impl_->window, &width, &height);

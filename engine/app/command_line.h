@@ -74,8 +74,32 @@
 //                     Zusammen mit --mission: Fehler, der Start scheitert (Exit-Code 1, check_sweep). Grund: Beide
 //                     wählen den Einsatz; ein stiller Vorrang ließe einen Prüflauf etwas anderes tun als verlangt, und
 //                     ein Startlevel für den Durchlauf wäre ein eigener Schalter (offene Frage im Bericht).
+//
+// Seit der Vorbereitung von Welle 9 (eingefroren; Entscheidungen 13.41 bis 13.45, docs/engine.md "Speed-Modus"):
+// Anzeige (Handbuch 5 bis 8, gehen vor restta.ini [Display], Umsetzung w9-anzeige):
+//   --mode window|borderless|fullscreen   Fenstermodus für diesen Lauf (im Hintergrundmodus nie Vollbild)
+//   --res BxH         Größe des Fensters bzw. des Vollbilds (wie [Display] Width, Height)
+//   --integer 0|1     ganzzahlige Skalierung mit 10-%-Regel (re::fit)
+//   --borders blur|black   Ränder neben dem Bild
+//   --mousecapture 0|1     Maus im laufenden Einsatz einfangen
+// Hintergrund (Handbuch 18): --background setzt zusätzlich RESTTA_BACKGROUND=1 für Kindprozesse (app/background.h).
+// Speed-Modus (Entwicklerschalter, Handbuch 29; ohne sie bleibt alles wie bisher):
+//   --speed N         Zeitraffer: N Logik-Ticks je 1/30 s echter Zeit ohne Bildbremse (vsync aus), 0 = so schnell wie
+//                     möglich, 1 = Echtzeit (Vorgabe). Im Speed-Modus laufen Skript und Testeingaben je Tick statt je
+//                     Bild (Wartezeiten in Ticks), damit das Ergebnis nicht von der Bildrate abhängt (13.41).
+//   --headless        kopflos: Fenster unsichtbar (nur GL-Kontext), kein Ton, gezeichnet wird nur für --shot-tick und
+//                     den Skriptbefehl shot; setzt den Hintergrundmodus und, ohne --speed, --speed 0 (13.42)
+//   --shot-tick T[,T...]  Bild nach Logik-Tick T als restta_shot_t<T>.png neben die Exe (auch kopflos)
+//   --dev             Entwicklerbefehle der Debug-Schnittstelle an (teleport, god); nie in Abnahmeläufen,
+//                     Logzeile "Entwicklerbefehle an" beim Start und je Benutzung (13.46)
+//   --record DATEI    Eingaben des Einsatzes je Tick aufzeichnen (app/replay.h), mit Level, Saat und Zug im Kopf
+//   --replay DATEI    Einsatz aus der Aufzeichnung starten (Level, Saat, Zug aus dem Kopf) und bis zu ihrem Ende im
+//                     Zeitraffer wiederholen, danach normal weiter: Schnappschuss mitten im Einsatz (13.43)
+//   --platoon DATEI   Zug (.plt) für --mission und --sweep statt training.plt bzw. inplay.plt (fester Trupp)
 #pragma once
 
+#include "config/setting_keys.h"
+#include "config/settings.h"
 #include "core/result.h"
 #include "mission/level_table.h"
 #include "platform/platform.h"
@@ -138,8 +162,28 @@ struct CommandLine {
     std::optional<uint32_t> seed;        // --seed N, leer = Uhrzeit
     int sweep = 0;                       // --sweep [N]: Ticks je Einsatz (ohne Zahl 300), 0 = kein Durchlauf
 
+    // Seit der Vorbereitung von Welle 9 (Kopf dieser Datei). Nicht angegeben: std::nullopt bzw. leer.
+    std::optional<config::ScreenMode> mode;      // --mode
+    std::optional<int> res_width, res_height;    // --res BxH
+    std::optional<bool> integer_scale;           // --integer 0|1
+    std::optional<config::BorderStyle> borders;  // --borders
+    std::optional<bool> mouse_capture;           // --mousecapture 0|1
+    std::optional<int> speed;                    // --speed N (0 = so schnell wie möglich)
+    bool headless = false;                       // --headless
+    std::vector<int> shot_ticks;                 // --shot-tick, aufsteigend ohne doppelte
+    bool dev = false;                            // --dev
+    std::string record_path;                     // --record DATEI
+    std::string replay_path;                     // --replay DATEI
+    std::string platoon_path;                    // --platoon DATEI
+
     // Debug-Schnittstelle an (--script oder --debug-dir).
     bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }
+    // Speed-Faktor dieses Laufs: --speed, sonst 0 mit --headless, sonst 1 (Echtzeit).
+    int speed_factor() const { return speed ? *speed : (headless ? 0 : 1); }
+    // Speed-Modus: Logik nicht in Echtzeit oder kopflos (Skript und Testeingaben dann je Tick, 13.41).
+    bool speed_mode() const { return speed_factor() != 1 || headless; }
+    // Hintergrundmodus aus Schaltern (die Umgebungsvariable prüft app::background_mode).
+    bool background_requested() const { return background || headless; }
 
     // Was nicht passte: unbekannte Argumente und fehlerhafte Werte als fertiger Text für das Log.
     std::vector<std::string> warnings;
@@ -195,5 +239,29 @@ SeedChoice mission_seed(const CommandLine& cl, std::time_t now);
 // Startschalter --sweep mit den übrigen verträglich? Error bei --sweep zusammen mit --mission (Kopf dieser Datei);
 // Ok ohne --sweep.
 Status check_sweep(const CommandLine& cl);
+
+// Bild nach Logik-Tick tick aufnehmen (--shot-tick)?
+bool wants_shot_tick(const CommandLine& cl, uint64_t tick);
+
+// ---------------------------------------------------------------- Liste aller Startschalter (seit Welle 9)
+
+// Eine Zeile je Startschalter für Launcher (Handbuch 11: jeder Schalter hat ein Bedienelement), Hilfe und Tests.
+// Eingefroren; neue Schalter kommen im selben Schritt in Parser, Tabelle und Launcher. Beschriftungen englisch.
+enum class SwitchArg : uint8_t {
+    None,    // Schalter allein (Haken)
+    Int,     // ganze Zahl
+    Text,    // Pfad oder Name
+    Choice,  // ein Wort aus choices
+    List,    // Werte mit Komma (--shot, --shot-tick, --click, --key)
+};
+struct SwitchInfo {
+    std::string_view name;     // wie auf der Kommandozeile, z.B. "--speed", "nomovies"
+    SwitchArg arg = SwitchArg::None;
+    std::string_view choices;  // Choice: "window|borderless|fullscreen"
+    std::string_view example;  // gültiger Beispielwert (Tests), leer bei None
+    config::LauncherTab tab = config::LauncherTab::Developer;
+    std::string_view label;    // Beschriftung im Launcher (englisch)
+};
+std::span<const SwitchInfo> switch_table();
 
 }  // namespace restta::app

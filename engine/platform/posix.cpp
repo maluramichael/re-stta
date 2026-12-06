@@ -115,4 +115,9 @@ std::string user_config_dir() {
 #endif
 }
 
+bool set_env(const char* name, const char* value) {
+    if (!value || !*value) return unsetenv(name) == 0;
+    return setenv(name, value, 1) == 0;
+}
+
 }  // namespace restta::platform

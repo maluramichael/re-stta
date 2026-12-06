@@ -224,6 +224,10 @@ struct MissionPlatoon {
 Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool training,
                                             const std::function<Result<game_data::PlatoonFile>()>& training_preset,
                                             Diagnostics* diag = nullptr);
+// Fester Trupp (--platoon DATEI, seit der Vorbereitung von Welle 9): .plt an einem nativen Pfad statt training.plt
+// bzw. inplay.plt. bytes ist der Inhalt der Datei (die Engine liest ihn), path nur für Fehler und das Log.
+Result<MissionPlatoon> mission_platoon_from_bytes(std::span<const uint8_t> bytes, const std::string& path,
+                                                  Diagnostics* diag = nullptr);
 
 // ---------------------------------------------------------------- Zeichenebenen der Engine
 

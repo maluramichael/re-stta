@@ -422,7 +422,8 @@ bool Window::open(const WindowConfig& config) {
     GetClientRect(hwnd, &client);
     w.width = client.right;
     w.height = client.bottom;
-    ShowWindow(hwnd, config.activate ? SW_SHOW : SW_SHOWNOACTIVATE);
+    // config.visible = false (kopflos, Vorbereitung Welle 9): nie zeigen. Umsetzung samt Hintergrundmodus w9-anzeige.
+    if (config.visible) ShowWindow(hwnd, config.activate ? SW_SHOW : SW_SHOWNOACTIVATE);
     w.has_focus = GetFocus() == hwnd;
     w.raw_input = register_raw_mouse(hwnd);  // ohne Raw Input läuft alles andere weiter, nur MouseDelta fehlt
     if (config.fullscreen) set_fullscreen(true);
@@ -525,6 +526,16 @@ bool Window::set_fullscreen(bool on) {
 }
 
 bool Window::fullscreen() const { return impl_->fullscreen; }
+
+// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-anzeige): randlos und exklusiv gehen beide über
+// set_fullscreen (Moduswechsel), der Mausfang ist ohne Wirkung.
+bool Window::set_window_mode(WindowMode mode) { return set_fullscreen(mode != WindowMode::Windowed); }
+
+WindowMode Window::window_mode() const {
+    return impl_->fullscreen ? WindowMode::Fullscreen : WindowMode::Windowed;
+}
+
+void Window::set_mouse_clip(const int* /*rect*/) {}
 
 void Window::size(int& width, int& height) const {
     width = impl_->width;

@@ -108,6 +108,48 @@ void parse_shots(CommandLine& cl, std::string_view name, std::string_view value)
     cl.shots.erase(std::unique(cl.shots.begin(), cl.shots.end()), cl.shots.end());
 }
 
+void parse_shot_ticks(CommandLine& cl, std::string_view name, std::string_view value) {
+    std::vector<int> ticks;
+    for (const std::string_view f : text::split(value, ',')) {
+        int n = 0;
+        if (!field_int(f, 1, n)) return bad_value(cl, name, value, "TICK[,TICK...]");
+        ticks.push_back(n);
+    }
+    cl.shot_ticks.insert(cl.shot_ticks.end(), ticks.begin(), ticks.end());
+    std::sort(cl.shot_ticks.begin(), cl.shot_ticks.end());
+    cl.shot_ticks.erase(std::unique(cl.shot_ticks.begin(), cl.shot_ticks.end()), cl.shot_ticks.end());
+}
+
+// 0|1 hinter einem eigenen Schalter.
+void parse_flag(CommandLine& cl, std::string_view name, std::string_view value, std::optional<bool>& out) {
+    if (value == "0") out = false;
+    else if (value == "1") out = true;
+    else bad_value(cl, name, value, "0 oder 1");
+}
+
+void parse_mode(CommandLine& cl, std::string_view name, std::string_view value) {
+    if (files::iequals(value, "window")) cl.mode = config::ScreenMode::Window;
+    else if (files::iequals(value, "borderless")) cl.mode = config::ScreenMode::Borderless;
+    else if (files::iequals(value, "fullscreen")) cl.mode = config::ScreenMode::Fullscreen;
+    else bad_value(cl, name, value, "window, borderless oder fullscreen");
+}
+
+void parse_borders(CommandLine& cl, std::string_view name, std::string_view value) {
+    if (files::iequals(value, "blur")) cl.borders = config::BorderStyle::Blur;
+    else if (files::iequals(value, "black")) cl.borders = config::BorderStyle::Black;
+    else bad_value(cl, name, value, "blur oder black");
+}
+
+void parse_res(CommandLine& cl, std::string_view name, std::string_view value) {
+    const size_t x = value.find_first_of("xX");
+    int w = 0, h = 0;
+    if (x == std::string_view::npos || !field_int(value.substr(0, x), config::kMinWidth, w) ||
+        !field_int(value.substr(x + 1), config::kMinHeight, h) || w > config::kMaxSide || h > config::kMaxSide)
+        return bad_value(cl, name, value, "BxH ab 640x480");
+    cl.res_width = w;
+    cl.res_height = h;
+}
+
 }  // namespace
 
 CommandLine parse_command_line(std::span<const std::string_view> args) {
@@ -187,6 +229,32 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
                 if (text::parse_int(s, n) && n >= 1) cl.sweep = n;
                 else bad_value(cl, a, s, "Ticks je Einsatz ab 1, es gilt die Vorgabe 300");
             }
+        }
+        // Seit der Vorbereitung von Welle 9 (Kopf von command_line.h).
+        else if (a == "--mode") {
+            if (const auto s = next_value(args, i, cl)) parse_mode(cl, a, *s);
+        } else if (a == "--res") {
+            if (const auto s = next_value(args, i, cl)) parse_res(cl, a, *s);
+        } else if (a == "--integer") {
+            if (const auto s = next_value(args, i, cl)) parse_flag(cl, a, *s, cl.integer_scale);
+        } else if (a == "--borders") {
+            if (const auto s = next_value(args, i, cl)) parse_borders(cl, a, *s);
+        } else if (a == "--mousecapture") {
+            if (const auto s = next_value(args, i, cl)) parse_flag(cl, a, *s, cl.mouse_capture);
+        } else if (a == "--speed") {
+            if (next_own_int(args, i, v, cl)) cl.speed = v;
+        } else if (a == "--headless") {
+            cl.headless = true;
+        } else if (a == "--shot-tick") {
+            if (const auto s = next_value(args, i, cl)) parse_shot_ticks(cl, a, *s);
+        } else if (a == "--dev") {
+            cl.dev = true;
+        } else if (a == "--record") {
+            if (const auto s = next_value(args, i, cl)) cl.record_path = std::string(*s);
+        } else if (a == "--replay") {
+            if (const auto s = next_value(args, i, cl)) cl.replay_path = std::string(*s);
+        } else if (a == "--platoon") {
+            if (const auto s = next_value(args, i, cl)) cl.platoon_path = std::string(*s);
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
         }
@@ -339,6 +407,11 @@ SeedChoice mission_seed(const CommandLine& cl, std::time_t now) {
         s.seed = static_cast<uint32_t>(static_cast<uint64_t>(now) & 0xffffffffu);
     }
     return s;
+}
+
+bool wants_shot_tick(const CommandLine& cl, uint64_t tick) {
+    return tick <= 0x7fffffffu &&
+           std::binary_search(cl.shot_ticks.begin(), cl.shot_ticks.end(), static_cast<int>(tick));
 }
 
 }  // namespace restta::app

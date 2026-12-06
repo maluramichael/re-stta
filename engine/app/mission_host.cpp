@@ -338,6 +338,16 @@ Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool tr
     return m;
 }
 
+Result<MissionPlatoon> mission_platoon_from_bytes(std::span<const uint8_t> bytes, const std::string& path,
+                                                  Diagnostics* diag) {
+    auto plt = game_data::parse_platoon(bytes, diag);
+    if (!plt) return Error{path + ": " + plt.error()};
+    MissionPlatoon m;
+    m.file = plt.take();
+    m.source = path + " (--platoon)";
+    return m;
+}
+
 // ---------------------------------------------------------------- Zeichenebenen
 
 std::vector<uint32_t> add_draw_layers(const std::function<uint32_t(DrawFn)>& add, const DrawLayers& layers) {

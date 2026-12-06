@@ -8,6 +8,7 @@
 #include "game/units/type_catalog.h"
 #include "render/scene_sink.h"
 
+#include <cstdio>
 #include <ctime>
 #include <utility>
 
@@ -114,9 +115,24 @@ Status EngineMissionScene::load_platoon(Diagnostics* diag) {
     // fn_4edb00 Abschnitt 1: fn_4af440(0x5bb1a8) lädt den Zug des Einsatzes (training.plt bzw. inplay.plt).
     if (!services_.files) return Error{"keine Dateischicht"};
     const files::FileSystem& fs = *services_.files;
-    auto p = load_mission_platoon(fs, services_.training, [&]() {
-        return training_preset_zero(fs, services_.locale, services_.seed, diag);
-    }, diag);
+    Result<MissionPlatoon> p = Error{"kein Zug"};
+    if (!services_.platoon_path.empty()) {
+        // Fester Trupp (--platoon, Vorbereitung Welle 9): Datei am nativen Pfad, ohne Rückfall auf die Vorgabe.
+        std::vector<uint8_t> bytes;
+        if (std::FILE* f = std::fopen(services_.platoon_path.c_str(), "rb")) {
+            uint8_t buf[4096];
+            size_t n = 0;
+            while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n);
+            std::fclose(f);
+            p = mission_platoon_from_bytes(bytes, services_.platoon_path, diag);
+        } else {
+            p = Error{services_.platoon_path + ": nicht lesbar (--platoon)"};
+        }
+    } else {
+        p = load_mission_platoon(fs, services_.training, [&]() {
+            return training_preset_zero(fs, services_.locale, services_.seed, diag);
+        }, diag);
+    }
     if (!p) {
         // Kein Abbruch: Ohne Zug fehlt nur das Strike-Team (die Einheiten legt die Integration an).
         log::warn("Einsatz %s: kein Zug (%s)", map_.c_str(), p.error().c_str());

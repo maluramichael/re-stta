@@ -45,12 +45,14 @@
 #include "game_data/locale.h"
 #include "gfx/model_library.h"
 #include "gfx/texture_registry.h"
+#include "mission/autopilot.h"
 #include "mission/bugholes.h"
 #include "mission/controller.h"
 #include "mission/mission_files.h"
 #include "mission/move.h"
 #include "mission/retrieval.h"
 #include "mission/sequence_player.h"
+#include "mission/sim_hash.h"
 #include "mission/start_positions.h"
 #include "mission/units.h"
 #include "nav/nav_mesh.h"
@@ -75,6 +77,8 @@ struct MissionSystemsServices {
     const render::Renderer* renderer = nullptr;  // logische Fläche für das HUD
     // Eingabe sperren bzw. freigeben (EngineMissionHost::set_input_enabled); leer: keine Wirkung.
     std::function<bool(bool on)> set_input_enabled;
+    // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
+    bool dev = false;
 };
 
 // Ladegruppe der Effekte je Missionsskript (Create lädt, Destroy gibt frei): C1M1A 0x4000000 (c1m1a_message_4e6b20),
@@ -154,6 +158,7 @@ private:
     std::unique_ptr<ui::ingame::Hud> hud_;
     std::unique_ptr<Picker> picker_;
     std::unique_ptr<ui::ingame::MissionGestures> gestures_;
+    std::unique_ptr<mission::Autopilot> autopilot_;  // Vorbereitung Welle 9 (w9-autopilot)
 
     render::Light light_;
     uint64_t bridge_cursor_ = 0;
@@ -161,6 +166,7 @@ private:
     bool landing_fallback_ = false;  // Skript soll im ersten Tick landen; sonst danach nach der Tabelle
     uint32_t sound_group_ = 0;
     debug::Registration reg_nodes_;
+    debug::Registration reg_simhash_;  // Vorbereitung Welle 9 (mission/sim_hash.h)
 };
 
 }  // namespace restta::app

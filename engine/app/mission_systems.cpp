@@ -466,6 +466,15 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     gestures_->set_hud(hud_.get());
     connect_presentation();
 
+    // Autopilot (Vorbereitung Welle 9, 13.46): Spielerbefehle aus Skripten über dieselbe Senke wie die Gesten;
+    // Entwicklerbefehle nur mit --dev. Meldet seine Befehle nur mit Debug-Schnittstelle an.
+    {
+        const nav::NavMesh* mesh = nav_ ? &*nav_ : nullptr;
+        autopilot_ = std::make_unique<mission::Autopilot>(rt_.units, rt_.commands, rt_.events, mesh, ground(),
+                                                          services_.dev);
+        if (debug::Registry* r = debug::active()) autopilot_->register_debug(*r);
+    }
+
     if (drawer_) {
         Diagnostics d;
         drawer_->prepare(rt_.units, &d);
@@ -826,6 +835,15 @@ void MissionSystems::register_nodes_command() {
                            ++n;
                        }
                        out.print("knoten: %d", n);
+                       return debug::Outcome::done();
+                   }));
+    // Vorbereitung Welle 9 (13.43): Prüfsumme des Zustands für den Test auf Determinismus (mission/sim_hash.h).
+    reg_simhash_ = debug::Registration(
+        *r, r->add("simhash", "simhash: Prüfsumme des Spielzustands (Einheiten, Zufall, Ereignisse) und Tick",
+                   [this](const debug::Args&, debug::Output& out) {
+                       const uint64_t h = mission::sim_hash(rt_.units, rt_.rng.state(), rt_.events.next_seq() - 1);
+                       out.print("simhash: %016llx", static_cast<unsigned long long>(h));
+                       out.print("tick: %llu", static_cast<unsigned long long>(rt_.tick()));
                        return debug::Outcome::done();
                    }));
 }

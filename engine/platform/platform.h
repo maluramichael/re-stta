@@ -54,6 +54,10 @@ std::string current_dir();
 // 13.6, vom Orchestrator gesetzt): Windows %APPDATA%/restta, macOS ~/Library/Application Support/restta, sonst
 // $XDG_CONFIG_HOME/restta bzw. ~/.config/restta. Leer, wenn die Umgebung keinen Ort nennt.
 std::string user_config_dir();
+// Umgebungsvariable des eigenen Prozesses setzen (leerer Wert löscht sie), so dass std::getenv sie sieht und
+// gestartete Kindprozesse sie erben (seit der Vorbereitung von Welle 9: --background setzt RESTTA_BACKGROUND=1,
+// Handbuch 18, app/background.h). Win32 _putenv_s, sonst setenv/unsetenv. false bei Fehler.
+bool set_env(const char* name, const char* value);
 // Trenner des Systems ('\\' unter Windows, sonst '/'); '/' geht unter Windows ebenso.
 constexpr char kPathSep =
 #ifdef _WIN32
@@ -105,6 +109,10 @@ enum class EventType {
     Resized,      // x, y = neue Größe des Fensterinhalts
     MouseDelta,   // dx, dy = Rohbewegung der Maus in Zählimpulsen, auch am Bildrand und im Modus Captured
                   // (Wunsch docs/engine/eingabe.md 4.2; Umsetzung Paket w2-plattform, Win32 über WM_INPUT)
+    // Alt+Enter (seit der Vorbereitung von Welle 9, Handbuch 7, Umsetzung w9-anzeige): einmal je Druck, ohne
+    // Wiederholung; das Enter dazu kommt nicht als KeyDown/Text an. Die Engine schaltet daraufhin zwischen Fenster und
+    // dem eingestellten Vollbildmodus (app/display_control.h). Im Hintergrundmodus schickt die Plattform es nicht.
+    DisplayToggle,
 };
 
 struct Event {
@@ -138,7 +146,16 @@ struct WindowConfig {
     const char* title = "Starship Troopers (restta)";
     bool fullscreen = false;  // Vollbild mit Moduswechsel auf width x height
     bool activate = true;     // false: Fenster ohne Fokus zeigen (Testläufe im Hintergrund)
+    // false: Fenster nie zeigen, nur der OpenGL-Kontext lebt (kopfloser Lauf --headless, seit der Vorbereitung von
+    // Welle 9, Entscheidung 13.42; Umsetzung w9-anzeige). Gezeichnet wird in den unsichtbaren Rückpuffer, --shot liest
+    // ihn wie sonst; size() liefert die angelegte Größe.
+    bool visible = true;
 };
+
+// Fenstermodus (seit der Vorbereitung von Welle 9, Handbuch 7, Umsetzung w9-anzeige): Fenster, randlos über den
+// Bildschirm, auf dem das Fenster steht (ohne Moduswechsel), exklusiv mit Moduswechsel. Vorgabe für Vollbild ist
+// randlos (Handbuch 7).
+enum class WindowMode : uint8_t { Windowed, Borderless, Fullscreen };
 
 // Mauszeiger des Systems (docs/engine/eingabe.md 4.2). Das Original versteckt ihn und zeichnet einen eigenen
 // (main_wndproc 0x4021b0, SetCursor(nullptr)).
@@ -178,6 +195,17 @@ public:
     void set_vsync(bool on);  // best effort, ohne Rückmeldung
     bool set_fullscreen(bool on);
     bool fullscreen() const;
+    // Seit der Vorbereitung von Welle 9 (Handbuch 7, Umsetzung w9-anzeige): Fenstermodus wechseln. Zurück ins Fenster
+    // mit der letzten Fenstergröße und -lage. Exklusiv wählt den nächsten Modus nach Größe (bei Gleichstand die
+    // höchste Rate), lehnt der Treiber ab, gilt randlos. false, wenn nichts geändert wurde. set_fullscreen(true)
+    // entspricht set_window_mode(Fullscreen). Bis zur Umsetzung: nur Windowed und Fullscreen über set_fullscreen.
+    bool set_window_mode(WindowMode mode);
+    WindowMode window_mode() const;
+    // Maus auf den Bildbereich einfangen (Handbuch 8): rect in Fensterpixeln (x, y, Breite, Höhe), nullptr gibt frei.
+    // Die Entscheidung, wann gefangen wird, trifft die Engine (app/display_control.h, reine Funktion mit Tests); das
+    // Fenster fängt nur, wenn es vorne ist und nicht minimiert, prüft je Aufruf mit GetClipCursor nach und gibt bei
+    // Fokusverlust, Minimieren und WM_ENTERSIZEMOVE selbst frei (meldet dann FocusLost). Bis zur Umsetzung ohne Wirkung.
+    void set_mouse_clip(const int* rect);
     void size(int& width, int& height) const;  // Fensterinhalt in Pixeln
     // Fenster mittig auf den Bildschirm wie main_window_center 0x403a20 (game_init 0x401e70 und Wurzel bei jedem
     // Wechsel der Anzeige), ohne Größe, Z-Reihenfolge und Fokus zu ändern; die Lage steht danach im Log. Win32: Mitte

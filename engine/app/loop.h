@@ -49,6 +49,19 @@ struct LoopConfig {
     int max_fps = 250;      // > 0: höchstens so viele Bilder je Sekunde (schläft bis zum nächsten Bild), 0 = frei
     int max_ticks = 0;      // > 0: nach so vielen Ticks beenden (Tests)
     int max_frames = 0;     // > 0: nach so vielen gezeichneten Bildern beenden (restta --frames N)
+
+    // Speed-Modus (seit der Vorbereitung von Welle 9, Entscheidungen 13.41 und 13.42, Umsetzung w9-zeitraffer; ohne
+    // die Schalter gelten die Vorgaben und die Schleife läuft wie bisher):
+    // speed: 1 Echtzeit; N > 1 führt je 1/30 s echter Zeit N Ticks aus, ohne vsync und ohne max_fps; 0 so viele Ticks
+    // wie möglich (gezeichnet höchstens etwa 30 Bilder je Sekunde echter Zeit, kopflos nur auf Wunsch).
+    int speed = 1;
+    // Kopflos: kein sichtbares Fenster, gezeichnet wird nur nach Ticks, für die draw_wanted true liefert.
+    bool headless = false;
+    // Nach Tick n ein Bild zeichnen (--shot-tick, Skriptbefehl shot); leer: nie zusätzlich.
+    std::function<bool(uint64_t tick)> draw_wanted;
+    // Im Speed-Modus nach jedem Tick (statt je Bild): Skript, Live-Kanal und Testeingaben, damit Wartezeiten und
+    // Eingaben an Ticks hängen und das Ergebnis nicht von der Bildrate abhängt (13.41). Leer: nichts.
+    std::function<void(uint64_t tick)> after_tick;
 };
 
 class MainLoop {
@@ -81,6 +94,9 @@ public:
     // frame_stats_warmup 0x533f50: Historie der Uhr auffüllen und den Tick-Plan auf jetzt setzen, damit nach dem
     // Laden nicht max_catch_up Ticks nachgeholt werden.
     void settle_clock();
+    // Speed-Faktor während des Laufs ändern (wie LoopConfig::speed; seit der Vorbereitung von Welle 9: Zeitraffer bis
+    // zum Ende einer Wiederholung, app/replay.h). Platzhalter bis w9-zeitraffer: ohne Wirkung.
+    void set_speed(int factor);
 
     uint64_t ticks() const;   // ausgeführte Ticks
     uint64_t frames() const;  // gezeichnete Bilder

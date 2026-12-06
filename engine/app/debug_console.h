@@ -139,6 +139,13 @@ public:
     // ---------------------------------------------------------------- Ablauf
     // Je gezeichnetem Bild (nach end_frame, vor swap).
     void after_frame(uint64_t frame);
+    // Seit der Vorbereitung von Welle 9 (Speed-Modus, 13.41, Umsetzung w9-zeitraffer): im Speed-Modus ruft die Schleife
+    // dies nach jedem Tick statt after_frame je Bild für Skript, Live-Kanal und geplante Eingaben (Wartezeiten zählen
+    // dann Ticks); after_frame liest dann nur noch die Texte des Bildes. Platzhalter: ohne Wirkung.
+    void after_tick(uint64_t tick);
+    // Der laufende Befehl braucht ein gezeichnetes Bild (shot, texts, ui, waitfor text): die Schleife zeichnet im
+    // Speed-Modus nach diesem Tick eines (LoopConfig::draw_wanted). Platzhalter: false.
+    bool wants_draw() const;
     uint64_t frame() const { return frame_; }
     // Pfad eines Befehls (shot): "~/" am Anfang ist der Benutzerordner; relative Pfade gelten beim Skript ab dessen
     // Ordner, beim Live-Kanal ab ORDNER.

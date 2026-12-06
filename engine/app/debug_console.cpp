@@ -318,6 +318,11 @@ void DebugConsole::after_frame(uint64_t frame) {
     if (!live_dir_.empty()) step_live();
 }
 
+// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-zeitraffer).
+void DebugConsole::after_tick(uint64_t /*tick*/) {}
+
+bool DebugConsole::wants_draw() const { return false; }
+
 void DebugConsole::step_script() {
     if (config_.script_path.empty()) return;
     const debug::Runner::State before = script_.state();

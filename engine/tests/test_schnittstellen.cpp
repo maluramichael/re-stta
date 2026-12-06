@@ -54,6 +54,17 @@
 #include "world/sse_file.h"
 #include "world/terrain_mesh.h"
 #include "world/world.h"
+// Vorbereitung Welle 9.
+#include "app/background.h"
+#include "app/command_line.h"
+#include "app/display_control.h"
+#include "app/replay.h"
+#include "config/setting_keys.h"
+#include "config/settings.h"
+#include "input/input_frame.h"
+#include "mission/autopilot.h"
+#include "mission/script_registry.h"
+#include "re/scale.h"
 
 #include <cstdlib>
 
@@ -321,4 +332,60 @@ TEST("schnittstellen: Header der Welle 8 übersetzen, Kurzformen der Ereignisse"
     const world::SseFile f;
     CHECK_EQ(f.length, 0u);
     CHECK(world::kSseTicksPerSecond == 4800.0);
+}
+
+TEST("schnittstellen: Header der Welle 9 übersetzen, Vorgaben") {
+    using namespace restta;
+    // Speed-Modus und neue Startschalter (app/command_line.h, inline).
+    app::CommandLine cl;
+    CHECK_EQ(cl.speed_factor(), 1);
+    CHECK(!cl.speed_mode());
+    cl.headless = true;
+    CHECK_EQ(cl.speed_factor(), 0);
+    CHECK(cl.speed_mode());
+    CHECK(cl.background_requested());
+    cl.speed = 4;
+    CHECK_EQ(cl.speed_factor(), 4);
+    const app::LoopConfig lc;
+    CHECK_EQ(lc.speed, 1);
+    CHECK(!lc.headless);
+    CHECK(!lc.draw_wanted);
+    CHECK(!lc.after_tick);
+    CHECK_EQ(std::string(app::kBackgroundEnv), std::string("RESTTA_BACKGROUND"));
+    // Fenster, Anzeige-Einstellungen.
+    const platform::WindowConfig wc;
+    CHECK(wc.visible);
+    const config::DisplaySettings d;
+    CHECK(d.mode == config::ScreenMode::Window);
+    CHECK(d.fullscreen_mode == config::ScreenMode::Borderless);
+    CHECK(d.integer_scale);
+    CHECK(d.borders == config::BorderStyle::Blur);
+    CHECK(d.mouse_capture);
+    // Ganzzahlige Skalierung aus common/ (Handbuch 5): 1920x1080 mit 640x480 ergibt 2, 1280x720 bleibt gebrochen.
+    CHECK_NEAR(re::fit(1920, 1080, 640, 480, true).scale, 2.0f, 1e-6f);
+    CHECK_NEAR(re::fit(1280, 720, 640, 480, true).scale, 1.5f, 1e-6f);
+    // Einheit: Schadensmeldung, aktive Waffe, Höchstvorrat.
+    const game::units::Unit u;
+    CHECK_EQ(u.last_attacker, game::units::kNoUnit);
+    CHECK_EQ(u.last_hit_tick, 0u);
+    CHECK_EQ(u.active_weapon, 0);
+    CHECK_EQ(u.weapons[0].max_ammo, -1);
+    // Takt als Daten hin und zurück (app/replay.h).
+    input::InputFrameData fd;
+    fd.down[0x1e] = true;
+    fd.mouse.x = 17;
+    fd.text = "a";
+    fd.focused = false;
+    const input::InputFrameData back = input::InputFrame::from_data(fd).data();
+    CHECK(back.down[0x1e]);
+    CHECK_EQ(back.mouse.x, 17);
+    CHECK_EQ(back.text, std::string("a"));
+    CHECK(!back.focused);
+    const app::InputLog log;
+    CHECK_EQ(log.end_tick, 0u);
+    CHECK_EQ(log.header.version, 1);
+    // Skriptklassen der Kapitel 2 und 3.
+    CHECK_EQ(mission::kScriptClassC2M1, 15);
+    CHECK_EQ(mission::kScriptClassC3M7, 28);
+    CHECK(platform::EventType::DisplayToggle != platform::EventType::Quit);
 }

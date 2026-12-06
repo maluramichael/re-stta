@@ -8,6 +8,7 @@
 #   engine/tests/*.cpp               -> restta_tests (Grundlage, immer)
 #   engine/tests/<modul>/*.cpp       -> restta_tests (Tests eines Moduls)
 #   engine/tools/<modul>/<name>.cpp  -> eigene Exe restta_<name> (definiert restta_main, Fenster über restta_platform)
+#   engine/launcher/*.cpp            -> restta-launcher (nur Windows, seit Vorbereitung Welle 9)
 # RESTTA_ONLY (Liste regulärer Ausdrücke auf den Pfad relativ zu engine/) schränkt Quellen, Tests und Werkzeuge ein;
 # die Grundlage ist immer dabei. Damit baut ein Paket nur Grundlage und eigene Dateien, und halbfertige Dateien
 # paralleler Pakete stören nicht. Beispiel: -DRESTTA_ONLY="^data/ini;^data/scan;^tests/data/"
@@ -86,7 +87,10 @@ endif()
 restta_keep(_p ${_p})
 list(APPEND _restta_core_src ${_p})
 add_library(restta_core STATIC ${_restta_core_src})
-target_include_directories(restta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# Seit der Vorbereitung von Welle 9: gemeinsamer Code des Playbooks (common/, eingebettete Kopie, Handbuch 27; holen
+# mit tools/sync-common.ps1, nie im Projekt ändern). Nur die plattformfreien Header re/scale.h und re/background.h
+# gehören in Engine-Code außerhalb von engine/platform; re/mem_limit.h nur in Tests unter _WIN32.
+target_include_directories(restta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../common/include)
 if(MSVC)
   target_compile_definitions(restta_core PUBLIC _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN NOMINMAX)
   target_compile_options(restta_core PUBLIC /utf-8)
@@ -166,6 +170,20 @@ if(_restta_have_window)
     target_link_libraries(restta_${_n} PRIVATE ${_restta_gfx_libs})
     list(APPEND _restta_tool_targets restta_${_n})
   endforeach()
+
+  # Launcher (seit der Vorbereitung von Welle 9, Handbuch 11, Paket w9-launcher): engine/launcher/*.cpp wird zur
+  # Windows-Exe restta-launcher (Dialog mit Reitern). Eigenes Programm neben der Engine, darum Win32-Code in
+  # engine/launcher und nicht in engine/platform (architektur.md 2); die Logik der Bedienelemente liegt plattformfrei
+  # in engine/app/launcher_model.* und hat Tests. Ohne Dateien kein Ziel.
+  if(WIN32)
+    file(GLOB _l CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/launcher/*.rc)
+    restta_keep(_l ${_l})
+    if(_l)
+      add_executable(restta-launcher WIN32 ${_l})
+      target_link_libraries(restta-launcher PRIVATE restta_core comctl32)
+      list(APPEND _restta_tool_targets restta-launcher)
+    endif()
+  endif()
 
   foreach(t restta ${_restta_tool_targets})
     if(WIN32)

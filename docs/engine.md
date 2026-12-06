@@ -1226,6 +1226,63 @@ Architektur-Schritt vor Welle 9 (kein Paket):
 
 Unabhängig baubar: jedes Paket hängt nur an den Headern des Architektur-Schritts und an Welle 2 bis 8. Die Integration von Welle 9 spielt `c1m2-sieg.txt` bis zum Sieg (Logmarke SUCCESS, `objectives` mit Ausgang gewonnen, `shot` des Endbildschirms), dann Nachbesprechung, `inplay.plt` mit C1M3 (byte-gleich gelesen) und Besprechung C1M3, wiederholt Durchlauf und Meilenstein 4 bis 6 und prüft auf dem XP-Testrechner, sobald es wieder läuft.
 
+## Vorbereitung Welle 9 (6.12.)
+
+Architektur-Schritt vor 17 parallelen Paketen. Ziel der Schleife (06.12.): Kampagne C1 von vorn durchspielbar. Abnahme in zwei Stufen:
+
+- Meilenstein 7 (unverändert): alle 25 Einsätze laden und laufen je mindestens 300 Ticks (`--sweep`), Sieg führt in den nächsten Einsatz bzw. die Kampagnenseite, `.plt` byte-gleich, Besprechungen mit Karte, Text und Zugplätzen, und im echten Lauf ist mindestens ein Kampagneneinsatz (nicht Training) per `--script` ohne Cheats gewonnen (Logmarke und `shot`). Offen ist nur dieser Sieg.
+- Stufe 8 "C1 durchspielbar" (nicht Meilenstein 8 der Tabelle oben): vom Hauptmenü eine neue Kampagne, C1M2 bis C1M7 in Spielreihenfolge per `--script` ohne Cheats gewonnen, je Einsatz Logmarke, Bild und Übergang in die nächste Besprechung, zwischendurch ein Spielstand gespeichert und geladen, nichts sichtbar Kaputtes (fehlende Einheiten, Schiffe, Texte, HUD); jede Auffälligkeit wird genannt.
+
+Dazu kommen der Speed-Modus (06.12., Abschnitt unten) und die Angleichung ans Playbook (Karte 3335: Anzeige, Hintergrundmodus, gemeinsamer Code und Prüfwerkzeuge, Fortschritt und Galerie, `docs/architecture.md`, Launcher, Prüfung der Entscheidungen 13.9 bis 13.40). Aufträge mit vollständigem Text: `work/welle9.json` im Haupt-Checkout (nicht im Repo); Übersicht, Dateien und Verbindungen der Integration in `docs/engine/architektur.md` 14, Entscheidungen 13.41 bis 13.50 (entschieden, Delegation06.12.2026), Befunde aus Welle 8 in 16.
+
+### Eingefrorene Header und Ergänzungen (architektur.md 7)
+
+| Header | Inhalt | Umsetzung |
+|---|---|---|
+| `app/command_line.h` | Schalter `--mode`, `--res`, `--integer`, `--borders`, `--mousecapture`, `--speed`, `--headless`, `--shot-tick`, `--dev`, `--record`, `--replay`, `--platoon`; `switch_table()` (alle Schalter für den Launcher) | fertig (gelesen, Test `tests/app/test_switches.cpp`) |
+| `config/setting_keys.h` | alle Schlüssel von `restta.ini` mit Art, Vorgabe, Reiter, Beschriftung | fertig (Test `tests/config/test_setting_keys.cpp`) |
+| `config/settings.h` | `ScreenMode`, `BorderStyle`, neue Felder von `DisplaySettings` | Felder fertig, Lesen und Schreiben `w9-anzeige` |
+| `app/loop.h` | `LoopConfig::speed`, `headless`, `draw_wanted`, `after_tick`, `MainLoop::set_speed` | `w9-zeitraffer` (Platzhalter: Echtzeit) |
+| `app/debug_console.h` | `after_tick`, `wants_draw` | `w9-zeitraffer` (Platzhalter) |
+| `app/display_control.h` | Fenstermodus, Alt+Enter, Mausfang, reine Entscheidungen | `w9-anzeige` (Platzhalter ohne Wirkung) |
+| `app/replay.h` | Aufzeichnung und Wiederholung der Eingabe | `w9-schnappschuss` (Platzhalter) |
+| `app/background.h` | `RESTTA_BACKGROUND` über `re::background_mode` | fertig; Wirkung `w9-anzeige` |
+| `mission/autopilot.h` | Spielerbefehle aus Skripten, Entwicklerbefehle mit `--dev` | `w9-autopilot` (Platzhalter) |
+| `mission/sim_hash.h` | Prüfsumme des Zustands, Debug `simhash` | `w9-zeitraffer` (Platzhalter liefert 0; Befehl in `app/mission_systems.cpp` fertig) |
+| `mission/script_registry.h`, `mission/scripts/scripts.h` | Klassen 15 bis 28 mit Handleradressen, Fabriken `make_c2m1` bis `make_c3m7` | `w9-skripte-c2`, `w9-skripte-c3` (Platzhalter liefern nullptr) |
+| `game/units/unit.h` | `last_attacker`, `last_hit_tick`, `active_weapon`, `WeaponState::max_ammo` | `w9-gefecht` (setzen), HUD liest |
+| `input/input_frame.h` | `InputFrameData`, `data()`, `from_data()` | fertig |
+| `platform/platform.h` | `WindowConfig::visible` (fertig), `WindowMode`, `set_window_mode`, `window_mode`, `set_mouse_clip`, `EventType::DisplayToggle`, `set_env` (fertig) | `w9-anzeige` |
+
+Schon verbunden in `app/engine.cpp`: `RESTTA_BACKGROUND` beim Start, kopflos ohne sichtbares Fenster und ohne Ton, nie Vollbild im Hintergrundmodus, `LoopConfig` aus den Speed-Schaltern (im Speed-Modus ohne vsync), Bild nach Tick (`--shot-tick` schreibt `restta_shot_t<TICK>.png` neben die Exe), `DisplayControl` je Ereignis und Bild, `ReplayControl` im Startschritt CommandLine und in Phase Input, fester Trupp `--platoon` beim Laden des Zugs, Autopilot in `MissionSystems` (Entwicklerbefehle nur mit `--dev`, Logzeile "Entwicklerbefehle an (--dev): kein Abnahmelauf"). `common/` (Playbook-Stand `3202c70`) liegt im Repo, `tools/sync-common.ps1 -Check` passt, `restta_core` hat `common/include` im Suchpfad. Der Launcher bekommt ein CMake-Ziel `restta-launcher` aus `engine/launcher/*.cpp` und `*.rc` (nur Windows), sobald Dateien da sind.
+
+### Probelauf (vor dem Einfrieren)
+
+`restta --data D:/Games/stta/restta --headless --nosound --mission C1M2 --seed 1 --ticks 200 --shot-tick 150 --settings <Temp>/restta.ini`: Exit 0, kein sichtbares Fenster, `restta_shot_t150.png` (2560x1440, logische Fläche aus den Registry-Werten der ersten `restta.ini`) mit dem Strike-Team in Keilform und der Leiste mit zwölf Gesichtern (`~/.claude/screenshots/re-stta/3251/welle9-vorbereitung-c1m2-kopflos-tick150.png`, Log daneben). Auffällig: Die Leiste des HUD ist bei 2560x1440 in Originalgröße winzig unten rechts (die Oberfläche skaliert im Einsatz nicht mit, Handbuch 4: Oberfläche virtuell, an den Rand verankert; offen für eine spätere Welle). Der Leser der Wanzenlöcher meldet für C1M2 die Vorlage `bh_sample.txt` mit unbekannten Schlüsseln (Befund in architektur.md 16, `w9-c1m2`).
+
+### Prüfung (Build-Rechner, 6.12.)
+
+- Voller Build ohne `RESTTA_ONLY` in `build/` (VS 2022, Win32, Release, alle Ziele): 0 Warnungen, 0 Fehler. `restta_tests` ohne `RESTTA_DATA` 1276 ok, 0 Fehler, 199 übersprungen; mit `RESTTA_DATA=D:/Games/stta/restta` 1475 ok, 0 Fehler, 0 übersprungen (neu: Header der Welle 9, Startschalter, Schlüsseltabelle). `tools/check_xp.py`: XP ok für alle 17 Engine-Exes und `stta.exe` (nicht XP-tauglich wie bisher nur die Prüfprogramme des Nachbaus `re_tests.exe` und `d3d_configure_probe.exe`). `tools/check-names.ps1`: 692 Typen eindeutig. `tools/sync-common.ps1 -Check`: passt.
+- `restta --frames 60 --background --nosound`: Exit 0, keine Fehlerzeile. Kopfloser Lauf siehe Probelauf.
+- Trockenbau aller 16 `RESTTA_ONLY`-Ausdrücke aus `work/welle9.json` (je `build/probe-<paket>`, danach gelöscht): 16 von 16 ohne Warnung, `restta_tests` ohne und mit Daten grün. Dabei ergänzt: `w9-c1m2` baut `ai/bug_ai.cpp` mit (`mission/bugholes` linkt die Bug-KI; Datei gehört `w9-gefecht`, ausdrückliche Ausnahme wie `config/settings.cpp` für `w9-launcher`). Maschinell geprüft: keine Datei in zwei Paketen, kein Ausdruck trifft außer diesen beiden Ausnahmen eine Datei eines anderen Pakets (auch typische künftige Dateien), jeder trifft eigene Dateien.
+
+## Speed-Modus (Vorbereitung Welle 9, Entscheidungen 13.41 bis 13.43 und 13.46)
+
+Wunsch (06.12.): "Baut einen Speed-Modus zum Iterieren: entweder rennt das Game um ein Vielfaches schneller, oder man kann teleportieren oder Automatismen laufen lassen. Irgendwas, um krank schnell Code zu bauen und zu validieren, Rendering, Logik, Missionen." Alles nur über Entwicklerschalter; ohne sie bleibt jeder Start wie bisher (Handbuch 29).
+
+| Teil | Schalter bzw. Befehl | Stand nach der Vorbereitung |
+|---|---|---|
+| Zeitraffer | `--speed N` (N Ticks je 1/30 s, 0 so schnell wie möglich), Skript je Tick, Logzeile "x s Spielzeit in y s" | Schalter gelesen, Schleife `w9-zeitraffer` |
+| kopflos | `--headless` (unsichtbares Fenster, kein Ton, Hintergrundmodus, Vorgabe `--speed 0`) | Fenster unsichtbar und ohne Ton fertig, Zeichnen nur auf Wunsch `w9-zeitraffer` |
+| Bild an Tick | `--shot-tick T[,T...]` | fertig (`restta_shot_t<T>.png`) |
+| Direktstart | `--mission NAME` (seit Welle 6), `--seed N`, neu `--platoon DATEI` (fester Trupp statt `inplay.plt`) | fertig |
+| Schnappschuss | `--record DATEI`, Debug `snapshot save PFAD`, Laden mit `--replay DATEI` (Wiederholung im Zeitraffer bis zum letzten Tick) | `w9-schnappschuss` |
+| Determinismus | Debug `simhash` (Prüfsumme, Tick); Test: Echtzeit mit `--record` gegen kopflose Wiederholung | Befehl fertig, Prüfsumme `w9-zeitraffer` |
+| Autopilot | `select`, `order move\|attack\|follow\|stop\|behaviour\|formation`, `team`, `nearest`, `waitcmd`; Ablaufsteuerung `repeat`, `while`, `if` (`core/debug_script.h`, eingehängt von der Integration) | `w9-autopilot` |
+| Debug-Befehle mit Wirkung | `teleport`, `god` nur mit `--dev`, nie in Abnahmeläufen, Ergebnis trägt "(dev)" | `w9-autopilot` |
+
+Abnahmeläufe dürfen im Zeitraffer und mit dem Autopiloten laufen (Befehle eines Spielers, 13.46), nie mit `--dev`.
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.
@@ -1248,3 +1305,4 @@ Unabhängig baubar: jedes Paket hängt nur an den Headern des Architektur-Schrit
 - 4.12.: Indeo-5-Dekoder entfernt (Entscheidung 13.26, Tabellen aus libavcodec unter LGPL), die Intro-Filme fallen vorerst weg. Danach `engine` auf master gemergt. Voller Build ohne Warnung, `restta_tests` 1375 ok mit `RESTTA_DATA`, `re_tests` ok, `check_xp.py` ok, Start ohne Filme direkt ins Hauptmenü.
 - 4.12.: Vorbereitung Welle 8 (Abschnitt oben): gemeinsame Ereignisse für Sequenzen, Landung, Rückholung, Fang und Sonderbefehle (13.27), Header für Sequenzdateien, Abspieler und Rückholung eingefroren und mit Platzhaltern in `app/mission_systems.cpp` verbunden, Übergangsbrücke der Marken je Level, Sonderbefehle im HUD, Entscheidungen 13.27 bis 13.31 vom Orchestrator gesetzt, Befunde aus Welle 7 in architektur.md 16, Probe C1M2 im echten Lauf (Wanzenlöcher fallen unter Gewehrfeuer), Aufträge `work/welle8.json` (neun Pakete, Ziel Meilenstein 7). Nächster Schritt: Welle 8.
 - 4.12.: Welle 8 integriert: alle neun Pakete fertig und verbunden (Abschnitt Welle 8), Übergangsbrücke der Marken je Level entfernt, Rückholzone im Wegnetz, Formationen der Befehle erstmals verbunden (Bruch seit Welle 6), Kampfregeln 13.40. Im Lauf belegt: `--sweep` über alle 25 Einsätze (C3M4 ohne die Toten durch eigene Granaten), Meilenstein 4, 5 und 6, Speichern und Laden, Sequenzen in echter Zeit, C1M2 per `--script` bis vier von fünf zerstörten Wanzenlöchern. Nicht erreicht: der Kampagnensieg (Leutnant fällt am letzten Loch an Kriegern im Nahkampf); Meilenstein 7 darum nicht erreicht, bestätigt bleibt 6. Voller Build ohne Warnung, `restta_tests` 1469 ok mit `RESTTA_DATA` (1270 ok, 199 übersprungen ohne), `check_xp.py` XP ok für 15 Exes. Entscheidungen 13.32 bis 13.40 eingetragen. Nächster Schritt: Architektur-Schritt und Welle 9 (Vorschlag oben, Gefecht aus der Nähe).
+- 6.12.: Vorbereitung Welle 9 (Abschnitt oben): Ziel Meilenstein 7 und Stufe 8 "C1 durchspielbar", Speed-Modus (Zeitraffer, kopflos, Bild an Tick, fester Trupp, Schnappschuss als Wiederholung, Autopilot, `simhash`), Anzeige und Hintergrundmodus nach dem Playbook, Launcher, `common/` aus dem Playbook, Skriptklassen 15 bis 28, Schadensmeldung und aktive Waffe an der Einheit; Header eingefroren und mit Platzhaltern in der Engine verbunden, Entscheidungen 13.41 bis 13.50 entschieden (Delegation06.12.2026), Befunde aus Welle 8 in architektur.md 16, Aufträge `work/welle9.json` (17 Pakete). Nächster Schritt: Welle 9.

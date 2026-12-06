@@ -38,14 +38,27 @@ namespace restta::config {
 // Einzige Stelle des Dateinamens. Liegt in der ersten Wurzel der Dateischicht (Spielordner).
 inline constexpr const char* kSettingsFile = "restta.ini";
 
+// Seit der Vorbereitung von Welle 9 (Handbuch 5 bis 8, Entscheidung 13.44): Werte der Anzeige. Schlüssel in restta.ini
+// [Display] siehe setting_keys() (config/setting_keys.h); Lesen und Schreiben der neuen Schlüssel setzt w9-anzeige um.
+enum class ScreenMode : uint8_t { Window, Borderless, Fullscreen };  // Mode = window|borderless|fullscreen
+enum class BorderStyle : uint8_t { Blur, Black };                     // Borders = blur|black
+
 struct DisplaySettings {
     // Vorgaben: Front End des Originals 640x480 im Fenster (game_init 0x401e70, wie platform::WindowConfig);
     // vsync an und höchstens 250 Bilder ohne vsync (Entscheidung 13.2, Vorgaben von app::LoopConfig).
     int width = 640;
     int height = 480;
+    // Alter Schlüssel Fullscreen = 0|1 (bis Welle 8): wird weiter gelesen (1 ergibt mode = Fullscreen, wenn Mode
+    // fehlt) und bleibt bis zur Umsetzung von w9-anzeige der Weg der Engine; danach gilt mode.
     bool fullscreen = false;
     bool vsync = true;
     int max_fps = 250;  // 0 = frei
+    ScreenMode mode = ScreenMode::Window;    // Mode (Handbuch 7; Vollbild-Vorgabe beim Umschalten: randlos)
+    ScreenMode fullscreen_mode = ScreenMode::Borderless;  // FullscreenMode: Ziel von Alt+Enter (borderless|fullscreen)
+    bool integer_scale = true;               // IntegerScale = 0|1 (Handbuch 5, 10-%-Regel über re::fit)
+    BorderStyle borders = BorderStyle::Blur; // Borders (Handbuch 6)
+    bool mouse_capture = true;               // MouseCapture = 0|1 (Handbuch 8, nur im laufenden Einsatz)
+    float max_scale = 0.0f;                  // MaxScale: Obergrenze des Faktors der Oberfläche, 0 = keine
 };
 
 // Grenzen für Anzeige-Werte. Unter 640x480 passt das Front End nicht (src/setup/setup.c bietet ebenfalls nur Modi ab

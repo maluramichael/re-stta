@@ -42,8 +42,44 @@ struct MouseFrame {
     uint8_t released = 0; // im Takt losgelassen (wie +0x284)
 };
 
+// Alle Werte eines Takts als offene Daten (seit der Vorbereitung von Welle 9, Entscheidung 13.43): Aufzeichnung und
+// Wiederholung der Eingabe (app/replay.h) schreiben und lesen einen Takt ohne Zugriff auf die privaten Felder.
+struct InputFrameData {
+    std::array<bool, 256> down{}, pressed{}, released{};
+    uint8_t mods = 0;
+    MouseFrame mouse;
+    std::vector<Key> presses;
+    std::string text;
+    double dt = 0;
+    Rect area;
+    bool yz_swapped = false;
+    bool focus_lost = false;
+    bool focused = true;
+};
+
 class InputFrame {
 public:
+    InputFrameData data() const {
+        return InputFrameData{down_, pressed_, released_, mods_, mouse_, presses_, text_,
+                              dt_,   area_,    yz_swapped_, focus_lost_, focused_};
+    }
+    static InputFrame from_data(const InputFrameData& d) {
+        InputFrame f;
+        f.down_ = d.down;
+        f.pressed_ = d.pressed;
+        f.released_ = d.released;
+        f.mods_ = d.mods;
+        f.mouse_ = d.mouse;
+        f.presses_ = d.presses;
+        f.text_ = d.text;
+        f.dt_ = d.dt;
+        f.area_ = d.area;
+        f.yz_swapped_ = d.yz_swapped;
+        f.focus_lost_ = d.focus_lost;
+        f.focused_ = d.focused;
+        return f;
+    }
+
     bool down(Key k) const { return down_[key_index(k)]; }       // wie table280_bit7_533480
     bool pressed(Key k) const { return pressed_[key_index(k)]; } // wie table_280_not_284_5334d0
     bool released(Key k) const { return released_[key_index(k)]; } // wie table_284_not_280_5334a0

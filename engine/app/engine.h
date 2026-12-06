@@ -77,6 +77,8 @@
 
 #include "app/command_line.h"
 #include "app/debug_console.h"
+#include "app/display_control.h"
+#include "app/replay.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
 #include "app/loop.h"
@@ -184,6 +186,12 @@ public:
     bool sound_ready() const { return sound_live_.load(); }
     // Debug-Schnittstelle; nullptr ohne --script und --debug-dir.
     DebugConsole* debug_console() { return debug_.get(); }
+    // Seit der Vorbereitung von Welle 9: Hintergrundmodus (--background, --headless oder RESTTA_BACKGROUND,
+    // app/background.h), Anzeige (app/display_control.h, nach dem Öffnen des Fensters, sonst nullptr) und
+    // Aufzeichnung bzw. Wiederholung der Eingabe (app/replay.h).
+    bool background() const { return background_; }
+    DisplayControl* display_control() { return display_.get(); }
+    ReplayControl& replay() { return replay_; }
     // Szene des laufenden Einsatzes (nullptr ohne) und ihre zuletzt gezeichnete Ansicht (Quelle der Klickziele unit:
     // und world:; nullptr vor dem ersten Bild).
     EngineMissionScene* mission_scene() { return active_scene_; }
@@ -210,6 +218,7 @@ private:
     void draw_fade();
     void draw_cursor();
     void take_shot(uint64_t frame);
+    void take_shot_tick(uint64_t tick);  // --shot-tick: restta_shot_t<TICK>.png neben die Exe
     // --sweep im Startschritt CommandLine: Durchlauf anlegen, ersten Level wählen. false bei Fehler (Exit-Code 1).
     bool start_sweep();
     // --sweep in make_scene: Startzeile, Zähler in Phase E der Szene.
@@ -226,6 +235,7 @@ private:
 
     // Reihenfolge der Mitglieder = Reihenfolge des Aufbaus (architektur.md 6), Abbau umgekehrt.
     CommandLine command_line_;
+    bool background_ = false;  // vor allem anderen bestimmt (setzt RESTTA_BACKGROUND für Kindprozesse)
     std::string game_dir_;
     bool has_game_data_ = false;
     Profiler profiler_;
@@ -282,6 +292,11 @@ private:
     LogErrorCounter log_errors_;
     bool own_log_sink_ = false;
     std::unique_ptr<DebugConsole> debug_;
+    // Vorbereitung Welle 9: Wiederholung vor dem Fenster (liest --replay im Startschritt CommandLine), Anzeige nach dem
+    // Fenster angelegt, vor ihm abgebaut (close_graphics).
+    ReplayControl replay_;
+    std::unique_ptr<DisplayControl> display_;
+    uint64_t last_shot_tick_ = 0;  // --shot-tick: zuletzt aufgenommener Tick
 };
 
 }  // namespace restta::app

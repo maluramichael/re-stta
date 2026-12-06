@@ -164,6 +164,7 @@ void InputSampler::on_event(const platform::Event& e) {
         client_h_ = e.y;
         break;
     case EventType::Quit: break;
+    case EventType::DisplayToggle: break;  // Alt+Enter gehört der Anzeige (app/display_control.h), keine Taste
     }
 }
 
