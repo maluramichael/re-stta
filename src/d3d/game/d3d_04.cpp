@@ -1,6 +1,7 @@
 // Nachbauten aus D3D.dll, 0x10004000 bis 0x10007fff (Welle D3), Beleg ghidra/dump.py --modul D3D <adresse>.
 // Einrichtung des Treibers auf dem Display-Kontext: DirectDraw-Treiber, D3D-Geräte, Anzeigemodi, Z-Puffer- und
 // Texturformate aufzählen, filtern und anlegen. Ergebnis jedes DirectX-Aufrufs nach 0x10037ee4.
+#include "../frame_dump.h"
 #include "../../re/game/display_window.h"
 #include "../border_blur.h"
 #include "../hook.h"
@@ -882,6 +883,7 @@ int __cdecl present_10004110(void* ctx) {
     if (at(ctx, 0x1ac) == 0) return 0;
     HRESULT hr;
     g_view_active = false;  // nur der Fensterzweig setzt es (ABWEICHUNG #3311)
+    d3d::frame_dump(at<void*>(ctx, 0x368));  // ABWEICHUNG nur im Testmodus (#3581): Bild aus dem Rückpuffer
     if (g_box_active) {
         RECT src;
         SetRect(&src, 0, 0, at(ctx, 0x3ac), at(ctx, 0x3b0));

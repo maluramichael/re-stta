@@ -2,6 +2,7 @@
 #include "../engine/tests/mem_limit.h"
 #include "../src/d3d/border_blur.h"
 #include "../src/d3d/letterbox.h"
+#include "../src/d3d/frame_dump.h"
 #include "../src/d3d/reloc.h"
 #include "../src/launcher/mode.h"
 #include "../src/re/game/checksum.h"
@@ -327,6 +328,9 @@ static void run_all() {
     }
 
     std::vector<uint8_t> b;
+    // Zeitpunkte der Testbilder (#3581)
+    CHECK(d3d::due_shot("10,20", 0, 9) == 0 && d3d::due_shot("10,20", 0, 10) == 10);
+    CHECK(d3d::due_shot("10,20", 10, 19) == 0 && d3d::due_shot("10,20", 10, 25) == 20 && d3d::due_shot("x", 0, 99) == 0);
     CHECK(re::parse_hex("e8 9b 00 00 00", b) && b.size() == 5 && b[0] == 0xe8 && b[1] == 0x9b);
     CHECK(re::parse_hex("a1A0185b00c3", b) && b.size() == 6 && b[1] == 0xa0 && b[5] == 0xc3);
     CHECK(!re::parse_hex("e8 9", b));
