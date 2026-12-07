@@ -530,13 +530,13 @@ TEST("mission: Rückholung, Zustände und Meldungen des Originals") {
 }
 
 TEST("mission: Rückholung, Debug retrieval") {
+    restta::debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     UnitList list;
     EventQueue q;
     uint64_t tick = 0;
     const UnitId lt = add_soldier(list, offset(kRZone, 30.0f), units::UnitLeader);
     add_soldier(list, offset(kRZone, 0.0f, 30.0f), 0, 37);
     Retrieval r(list, q);
-    restta::debug::Registry reg;
     r.register_debug(reg);
     restta::mission::retrieval_zone(q, RetrievalAction::Create, "RZone", kRZone, 1);
     restta::mission::retrieval_zone(q, RetrievalAction::Activate, "RZone", kRZone);

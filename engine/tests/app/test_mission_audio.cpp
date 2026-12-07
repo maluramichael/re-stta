@@ -292,13 +292,13 @@ TEST("app: MissionAudio Ladegruppen, Musik und Ende") {
 }
 
 TEST("app: MissionAudio Debug-Befehl sounds") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     files::FileSystem fs(test::temp_dir("app_maudio_dbg"));
     write_sounddef(fs, {});
     REQUIRE(fs.write_all(audio::effect_def(65)->path, pcm_wav(22050, 22050)));
     audio::SoundSystem snd;
     game::EventQueue q;
     app::MissionAudio audio(snd, q, fs);
-    debug::Registry reg;
     audio.register_debug(reg);
     const debug::Handler* h = reg.find("sounds");
     REQUIRE(h != nullptr);
@@ -587,6 +587,7 @@ TEST("app: MissionAudio Regeln Tod je Bug-Klasse") {
 }
 
 TEST("app: MissionAudio Regeln Schrei und Verwundungsruf über die Sprachgruppe des Gesichts") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     RuleRig r("app_maudio_say");
     using Cue = app::MissionAudio::Cue;
     // Ohne Gesicht und ohne Zufall: keine Rufe.
@@ -625,7 +626,6 @@ TEST("app: MissionAudio Regeln Schrei und Verwundungsruf über die Sprachgruppe 
     CHECK(expected > 5 && expected < 40);
     CHECK_EQ(r.audio->cue(Cue::Scream).played, static_cast<uint64_t>(expected));
     // Zähler im Debug-Befehl.
-    debug::Registry reg;
     r.audio->register_debug(reg);
     debug::Output out;
     (void)(*reg.find("sounds"))(debug::Args{}, out);

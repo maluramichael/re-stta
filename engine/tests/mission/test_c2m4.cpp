@@ -46,7 +46,7 @@ struct Setup {
     }
     // Zeit vergehen lassen, Wege werden gegangen.
     void live(double s) {
-        for (double t = 0; t < s; t += 0.5) {
+        for (int half = 0; half * 0.5 < s; ++half) {
             walk();
             g.step(15);
         }

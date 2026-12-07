@@ -140,7 +140,9 @@ function Invoke-Format {
 function Invoke-Tidy {
 	$files = if ($All) { $sources } else { @(Get-ChangedSources) }
 	# ponytail: Header werden nur über eine geprüfte .cpp mitgeprüft; reine Header-Änderungen fängt -All.
-	$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' })
+	# Ohne die Nachbauten selbst (Entscheidung 13.69): sie lesen und rechnen wie das Original, auch mit unbelegten Werten;
+	# ein "behobener" Fund änderte ihr Verhalten. Für sie bleiben /W4 /WX und der Vergleich im Spiel.
+	$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and $_ -notmatch '^src/(re|d3d)/game/' })
 	if (-not $files) { Write-Host "keine geänderten .cpp"; return }
 	$dir = Initialize-Build "asan"
 	$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })

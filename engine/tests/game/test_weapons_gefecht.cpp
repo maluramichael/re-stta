@@ -130,7 +130,7 @@ struct Fight {
     std::vector<float> claw_distances;  // Abstand der Lagen bei jedem Klauentreffer
 
     explicit Fight(AttrTable a = make_attr(), WeaponMods m = {})
-        : attr(std::move(a)), mods(std::move(m)), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
+        : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius) {
         Unit u;
@@ -216,9 +216,10 @@ struct Fight {
 
 // Drei Krieger stürmen aus 14 m auf einen Trupp von sechs Soldaten (zwei versetzte Reihen).
 void charge(Fight& f) {
-    for (int i = 0; i < 6; ++i)
-        f.soldier({static_cast<float>(-(i / 3)) * 3.0f, static_cast<float>(i % 3) * 3.0f - 3.0f + (i / 3 ? 1.5f : 0.0f),
-                   0.0f});
+    for (int i = 0; i < 6; ++i) {
+        const int row = i / 3, column = i % 3;
+        f.soldier({static_cast<float>(-row) * 3.0f, static_cast<float>(column) * 3.0f - 3.0f + (row ? 1.5f : 0.0f), 0.0f});
+    }
     f.warrior({14, -4, 0});
     f.warrior({14, 0, 0});
     f.warrior({14, 4, 0});
@@ -388,8 +389,10 @@ TEST("game: Gefecht ENDGAME, Strike-Team auf einem Wanzenloch") {
     const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {0, 0, 0}, 150.0f, 5.0f);
     std::vector<UnitId> team;
     team.push_back(f.soldier({0, 0, 0}, {kLauncher}, 139.0f));
-    for (int i = 1; i < 8; ++i)
-        team.push_back(f.soldier({static_cast<float>(i % 4) * 2.5f - 4.0f, -static_cast<float>(i / 4 + 1) * 2.5f, 0}));
+    for (int i = 1; i < 8; ++i) {
+        const int row = i / 4 + 1;
+        team.push_back(f.soldier({static_cast<float>(i % 4) * 2.5f - 4.0f, -static_cast<float>(row) * 2.5f, 0}));
+    }
     f.step(300);
     CHECK(f.at(hole).health < 150.0f);
     CHECK_EQ(f.proj.projectiles().size(), 0u);

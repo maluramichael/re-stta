@@ -110,7 +110,7 @@ void run_case(const Entry& t, std::string& note) {
     note.clear();
     try {
         t.fn();
-    } catch (const Abort&) {
+    } catch (const Abort&) {  // NOLINT(bugprone-empty-catch): REQUIRE hat den Fehler schon gezählt
     } catch (const Skip& s) {
         note = s.reason;
     } catch (const std::exception& e) {

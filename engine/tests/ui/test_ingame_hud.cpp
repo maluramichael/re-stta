@@ -481,11 +481,11 @@ TEST("ui: ingame HUD Zielzeile, Sprechkopf und Zeichnen") {
 }
 
 TEST("ui: ingame HUD Debug-Befehl hud") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Built b;
     World w;
     w.list.select(w.a);
     b.hud.update(w.list, w.status);
-    debug::Registry reg;
     b.hud.register_debug(reg);
     const debug::Handler* h = reg.find("hud");
     REQUIRE(h != nullptr);

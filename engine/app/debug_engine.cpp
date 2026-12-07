@@ -588,8 +588,8 @@ void Engine::register_debug_commands() {
               if (a.size() < 2 || a.size() > 3) return debug::Outcome::failed("waitfor text|ui|log|state \"X\" [TIMEOUT]");
               int timeout = 0;
               if (!timeout_arg(a, 2, timeout)) return debug::Outcome::failed("waitfor: TIMEOUT ist keine Zahl ab 1");
-              const std::string kind = a[0];
-              const std::string what = a[1];
+              const std::string& kind = a[0];
+              const std::string& what = a[1];  // Lambdas fangen eine Kopie
               std::function<bool()> cond;
               if (files::iequals(kind, "text")) {
                   cond = [&con, what] { return con.text_visible(what); };

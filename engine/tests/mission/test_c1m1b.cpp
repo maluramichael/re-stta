@@ -136,7 +136,7 @@ struct Run {
             collect();
         }
     }
-    void seconds(double s) { step(static_cast<int>(s * 30.0 + 0.5)); }
+    void seconds(double s) { step(static_cast<int>(std::lround(s * 30.0))); }
     void finish_dialogue(int number) {
         GameEvent e;
         e.kind = EventKind::DialogueFinished;

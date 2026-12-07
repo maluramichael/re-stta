@@ -262,7 +262,7 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
         case ProjectileFlight::Straight: break;
     }
     q.draw_position.reset(p.from);
-    projectiles_.push_back(std::move(q));
+    projectiles_.push_back(q);
     ++counters_.projectiles;
     return projectiles_.back().id;
 }
@@ -570,7 +570,7 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
                 if (alive) p.draw_position.store(tick, p.position);
                 break;
         }
-        if (alive) keep.push_back(std::move(p));
+        if (alive) keep.push_back(p);
     }
     projectiles_ = std::move(keep);
 

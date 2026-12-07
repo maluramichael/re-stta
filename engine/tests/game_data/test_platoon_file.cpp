@@ -586,7 +586,7 @@ using UuidFromStringFn = long(__stdcall*)(unsigned char*, void*);
 SprintfFn msvcrt_sprintf() {
     static const SprintfFn fn = [] {
         HMODULE h = LoadLibraryA("msvcrt.dll");
-        return h ? reinterpret_cast<SprintfFn>(reinterpret_cast<void*>(GetProcAddress(h, "sprintf"))) : nullptr;
+        return h ? reinterpret_cast<SprintfFn>(GetProcAddress(h, "sprintf")) : nullptr;
     }();
     return fn;
 }
@@ -594,7 +594,7 @@ SprintfFn msvcrt_sprintf() {
 UuidFromStringFn rpc_uuid_from_string() {
     static const UuidFromStringFn fn = [] {
         HMODULE h = LoadLibraryA("rpcrt4.dll");
-        return h ? reinterpret_cast<UuidFromStringFn>(reinterpret_cast<void*>(GetProcAddress(h, "UuidFromStringA")))
+        return h ? reinterpret_cast<UuidFromStringFn>(GetProcAddress(h, "UuidFromStringA"))
                  : nullptr;
     }();
     return fn;
@@ -644,7 +644,7 @@ TEST("game_data: plt %f gegen sprintf (msvcrt.dll)") {
 TEST("game_data: plt ctime-Text gegen asctime (msvcrt.dll)") {
     using AsctimeFn = char*(__cdecl*)(const std::tm*);
     HMODULE h = LoadLibraryA("msvcrt.dll");
-    const auto fn = h ? reinterpret_cast<AsctimeFn>(reinterpret_cast<void*>(GetProcAddress(h, "asctime"))) : nullptr;
+    const auto fn = h ? reinterpret_cast<AsctimeFn>(GetProcAddress(h, "asctime")) : nullptr;
     if (!fn) SKIP("msvcrt.dll ohne asctime");
     MsvcRand rnd(99);
     for (int i = 0; i < 2000; ++i) {

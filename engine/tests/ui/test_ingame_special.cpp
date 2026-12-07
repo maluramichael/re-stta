@@ -236,6 +236,7 @@ const ui::DrawCall* find_quad(const std::vector<ui::DrawCall>& quads, float u0, 
 }  // namespace
 
 TEST("ui: ingame HUD Sonderbefehl call retrieval am Leutnant") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Built b;
     World w;
     w.retrieval = true;
@@ -254,7 +255,8 @@ TEST("ui: ingame HUD Sonderbefehl call retrieval am Leutnant") {
         ui::RecordingCanvas canvas;
         NoText text;
         b.hud.draw(canvas, text);
-        const ui::DrawCall* icon = find_quad(canvas.quads(), 0.45f, 0.55f, 0xffffffffu);
+        const std::vector<ui::DrawCall> quads = canvas.quads();  // Kopie halten, icon zeigt hinein
+        const ui::DrawCall* icon = find_quad(quads, 0.45f, 0.55f, 0xffffffffu);
         REQUIRE(icon != nullptr);
         const ui::RectF br = b.hud.button(ingame::kSpecialButtonFirst)->screen_rect();
         CHECK_NEAR(icon->dst.x0, br.x0, 1e-4);
@@ -275,7 +277,6 @@ TEST("ui: ingame HUD Sonderbefehl call retrieval am Leutnant") {
     const auto lines = b.hud.debug_lines();
     CHECK(has_line(lines, "sonderbefehle: call_retrieval"));
     CHECK(has_line(lines, "sonderbefehl: call_retrieval knopf command_14 frei"));
-    debug::Registry reg;
     b.hud.register_debug(reg);
     const debug::Handler* h = reg.find("hud");
     REQUIRE(h != nullptr);

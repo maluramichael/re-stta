@@ -610,7 +610,7 @@ bool retrieval_zone_contains(const nav::NavMesh& mesh, uint32_t zone_node, vec3 
 }
 
 std::function<bool(const RetrievalZone& zone, vec3 p)> retrieval_nav_inside(const nav::NavMesh& mesh) {
-    constexpr uint32_t kUnresolved = 0xfffffffeu;
+    static constexpr uint32_t kUnresolved = 0xfffffffeu;  // static: die Lambda braucht ihn ohne Einfangen
     auto cache = std::make_shared<std::vector<uint32_t>>();
     const nav::NavMesh* m = &mesh;
     return [m, cache](const RetrievalZone& zone, vec3 p) {

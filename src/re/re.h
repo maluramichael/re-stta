@@ -90,6 +90,6 @@ inline bool background_mode() {
 #define RE_CAT2(a, b) a##b
 #define RE_CAT(a, b) RE_CAT2(a, b)
 #define RE_HOOK(addr, fn, expect) \
-    static const int RE_CAT(re_hook_, __LINE__) = ::re::register_hook(addr, reinterpret_cast<void*>(&fn), #fn, expect)
+    static const int RE_CAT(re_hook_, __LINE__) = ::re::register_hook(addr, reinterpret_cast<void*>(&(fn)), #fn, (expect))
 #define RE_REDIRECT(ref, fn, old, owner) \
-    static const int RE_CAT(re_redirect_, __LINE__) = ::re::register_redirect(ref, reinterpret_cast<void*>(&fn), old, #owner)
+    static const int RE_CAT(re_redirect_, __LINE__) = ::re::register_redirect(ref, reinterpret_cast<void*>(&(fn)), (old), #owner)

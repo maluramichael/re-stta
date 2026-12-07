@@ -226,6 +226,8 @@ int add_recruits(u::PlatoonSoldiers& soldiers, int n, const u::PlatoonUpgrades& 
     return added;
 }
 
+// Die Aufrufer übergeben Plätze des Zugs, die den Aufruf überleben: kein Verweis auf Temporäre.
+// NOLINTBEGIN(bugprone-return-const-ref-from-parameter)
 const u::Soldier& lesser_soldier(const u::Soldier& a, const u::Soldier& b) {
     if (a.flags & u::kSoldierDead) return a;
     if (b.flags & u::kSoldierDead) return b;
@@ -238,6 +240,7 @@ const u::Soldier& lesser_soldier(const u::Soldier& a, const u::Soldier& b) {
     if (ha == hb || ha < hb) return a;  // fcomp: C3 (gleich) oder C0 (kleiner)
     return b;
 }
+// NOLINTEND(bugprone-return-const-ref-from-parameter)
 
 int best_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
     const int end = count < 0 ? game_data::kPlatoonUnitSlots : first + count;
@@ -890,11 +893,13 @@ void auto_mandatory_tech(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, D
                 continue;
             }
             const int best = best_slot(soldiers, kStrikeTeamFirstSlot, kStrikeRankSlots);
+            // best_slot liefert nur belegte Plätze.
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
             if (best < 0 || (soldiers[idx(best)]->flags & u::kSoldierDead)) {
                 auto_select_note(diag, "kein Technikplatz für Typ " + std::to_string(i));
                 break;
             }
-            u::Soldier& s = *soldiers[idx(best)];
+            u::Soldier& s = *soldiers[idx(best)];  // NOLINT(bugprone-unchecked-optional-access)
             for (size_t e = 2; e < 4; ++e) {
                 if (mandatory_at(ctx, s.equipment[e])) continue;
                 if (s.equipment[e] == u::kHarnessType) weapon_defaults(s, ctx);
@@ -940,7 +945,8 @@ void auto_mandatory_weapons(u::PlatoonSoldiers& soldiers, const TeamContext& ctx
         for (int guard = 0; !count_reached(soldiers, ctx, v); ++guard) {
             const int slot = guard < kAutoSelectGuard ? try_assign_weapon(soldiers, v, pass, ctx) : -1;
             if (slot >= 0) {
-                soldiers[idx(slot)]->flags |= u::kSoldierDead;
+                // try_assign_weapon liefert nur belegte Plätze.
+                soldiers[idx(slot)]->flags |= u::kSoldierDead;  // NOLINT(bugprone-unchecked-optional-access)
                 continue;
             }
             if (pass == 0 && guard < kAutoSelectGuard) {

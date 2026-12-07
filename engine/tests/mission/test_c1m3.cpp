@@ -156,7 +156,7 @@ struct Run {
             collect();
         }
     }
-    void seconds(double s) { tick(static_cast<int>(s * 30.0 + 0.5)); }
+    void seconds(double s) { tick(static_cast<int>(std::lround(s * 30.0))); }
     // Abspieler: Ende der zuletzt gestarteten Sequenz mit dieser Kennung (Kennung und Pfad aus dem Start).
     bool end_sequence(int32_t id) {
         for (auto it = starts.rbegin(); it != starts.rend(); ++it) {

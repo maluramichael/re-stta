@@ -427,10 +427,10 @@ TEST("mission: Steuerung Knotenauslöser beim Betreten einer Region mit Bit 25")
 }
 
 TEST("mission: Steuerung Debug-Befehl objectives") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Fixture f;
     MissionController c(f.level, f.units, f.events, f.rng, f.links());
     attach(c);
-    debug::Registry reg;
     c.register_debug(reg);
     c.create();
     c.show_objective(612);

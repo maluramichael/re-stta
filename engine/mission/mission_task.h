@@ -92,7 +92,8 @@ public:
     virtual void remove(uint32_t handle) = 0;
     // Je Tick auch bei angehaltener Welt und gesperrtem Einsatz (im Original der eigene Art-8-Zeitgeber des Einsatzes,
     // timer_add_537610; Pausenmenü 0x34, Schlussblende). Vorgabe: kein Einhänger (0).
-    virtual uint32_t add_tick(TickFn fn) {
+    // Wert, weil die Umsetzungen die Funktion behalten.
+    virtual uint32_t add_tick(TickFn fn) {  // NOLINT(performance-unnecessary-value-param)
         (void)fn;
         return 0;
     }

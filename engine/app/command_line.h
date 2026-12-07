@@ -254,7 +254,8 @@ enum class SwitchArg : uint8_t {
     Choice,  // ein Wort aus choices
     List,    // Werte mit Komma (--shot, --shot-tick, --click, --key)
 };
-struct SwitchInfo {
+// Reihenfolge der Felder wie in den Zeilen der Tabelle, nicht nach Füllbytes.
+struct SwitchInfo {  // NOLINT(clang-analyzer-optin.performance.Padding)
     std::string_view name;     // wie auf der Kommandozeile, z.B. "--speed", "nomovies"
     SwitchArg arg = SwitchArg::None;
     std::string_view choices;  // Choice: "window|borderless|fullscreen"

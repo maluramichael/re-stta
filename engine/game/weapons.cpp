@@ -232,6 +232,17 @@ void WeaponSystem::switch_weapon(Unit& u, int slot) {
 }
 
 namespace {
+// Wort der Flugbahn in der Ausgabe des Debug-Befehls "weapons".
+const char* flight_name(ProjectileFlight flight) {
+    switch (flight) {
+        case ProjectileFlight::Straight: return "gerade";
+        case ProjectileFlight::Ballistic: return "bogen";
+        case ProjectileFlight::Homing: return "netz";
+        case ProjectileFlight::Plasma: return "plasma";
+        case ProjectileFlight::Rocket: return "rakete";
+    }
+    return "";
+}
 bool loaded(const WeaponRuntime& rt) { return rt.ammo < 0.0f || rt.ammo > 0.0f; }  // Antwort auf 0x248
 }  // namespace
 
@@ -1100,14 +1111,7 @@ std::vector<std::string> WeaponSystem::debug_lines() const {
     }
     for (const Projectile& p : projectiles_.projectiles()) {
         if (p.holds != kNoUnit) continue;  // Netz am Bug: Zeile "fang"
-        const char* flight = "";
-        switch (p.flight) {
-            case ProjectileFlight::Straight: flight = "gerade"; break;
-            case ProjectileFlight::Ballistic: flight = "bogen"; break;
-            case ProjectileFlight::Homing: flight = "netz"; break;
-            case ProjectileFlight::Plasma: flight = "plasma"; break;
-            case ProjectileFlight::Rocket: flight = "rakete"; break;
-        }
+        const char* const flight = flight_name(p.flight);
         std::snprintf(buf, sizeof buf, "geschoss %u typ %d von %u: %.1f,%.1f,%.1f alter %.2f flug %s ziel %u", p.id,
                       p.type, p.owner, static_cast<double>(p.position.x), static_cast<double>(p.position.y),
                       static_cast<double>(p.position.z), static_cast<double>(p.age), flight, p.target);

@@ -626,7 +626,7 @@ struct Rig {
 
 // Spielordner: RESTTA_DATA oder ein Temp-Ordner mit der erfundenen Interface.b2d.
 std::string game_root(const char* name, bool* with_data) {
-    const std::string dir = test::data_dir();
+    std::string dir = test::data_dir();
     if (!dir.empty()) {
         files::FileSystem probe(dir);
         if (probe.exists(fe::kInterfaceB2d)) {
@@ -1272,7 +1272,8 @@ TEST("ui: frontend Besprechung 0x29: Text links, Karte rechts, Texte mit Schrift
         CHECK(d->font == ui::FontId::BigItalic);
         CHECK(d->align == ui::TextAlign::Center);
         CHECK_EQ(d->colour, 0xff3b3b3bu);
-        CHECK_EQ(d->x, 640.0f - static_cast<float>(mapf->width) + static_cast<float>(t->x + t->w / 2));
+        const int centre_x = t->x + t->w / 2;
+        CHECK_EQ(d->x, 640.0f - static_cast<float>(mapf->width) + static_cast<float>(centre_x));
     }
     // Karte: Bild 0 von tacmap_c1m1a mittig in Bild 1 von MissionMap (0x51d900).
     const ui::RectF want = data ? ui::RectF::xywh(363, 12, 256, 256) : ui::RectF::xywh(391, 90, 200, 100);

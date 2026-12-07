@@ -254,6 +254,7 @@ TEST("mission: Formation verteilt vier Einheiten, Anführer vorn, Plätze mit de
     });
     Sim sim;
     std::vector<UnitId> ids;
+    ids.reserve(4);
     for (int i = 0; i < 4; ++i) ids.push_back(sim.units.add(soldier({static_cast<float>(i), 0, 0})));
     sim.units.find(ids[1])->flags |= game::units::UnitLeader;
     move(sim.units, sim.events, ids, {50, 0, 0}, 0, {1, 0, 0});
@@ -403,7 +404,6 @@ TEST("mission: Auftrag der KI ohne neue serial, Folgen und Bodenhöhe") {
     CHECK_NEAR(ms.state(id)->target.x, -5.0, 1e-6);
     // Folgen: Ziel ist die Lage einer anderen Einheit.
     const UnitId other = sim.units.add(soldier({0, 20, 0}));
-    u = sim.units.find(id);
     DirectCommandSink sink(sim.units, &sim.events);
     Command f;
     f.kind = CommandKind::Follow;
@@ -478,10 +478,10 @@ TEST("mission: kein Weg (gesperrtes Portal) beendet den Auftrag, Ziel außerhalb
 }
 
 TEST("mission: Debug-Befehle orders und path lesen nur") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     const nav::NavMesh mesh = l_mesh();
     MovementSystem ms(&mesh, {});
     ms.set_params_source([](const Unit&) { return fixed_params(); });
-    debug::Registry reg;
     ms.register_debug(reg);
     REQUIRE(reg.find("orders") != nullptr);
     REQUIRE(reg.find("path") != nullptr);
@@ -523,8 +523,8 @@ TEST("mission: Debug-Befehle orders und path lesen nur") {
     debug::Args bad;
     bad.push("x", false);
     CHECK((*reg.find("path"))(bad, out).kind() == debug::Outcome::Kind::Failed);
-    MovementSystem without(nullptr, {});
     debug::Registry reg2;
+    MovementSystem without(nullptr, {});
     without.register_debug(reg2);
     CHECK((*reg2.find("path"))(args, out).kind() == debug::Outcome::Kind::Failed);
 }
@@ -884,7 +884,8 @@ TEST("mission: Extended Line und Keil an einem engen Wegnetz ohne zwei Plätze a
             f.count = 12;
             const bool wedge = f.name == "TPL_ArrowHead";
             for (int i = 0; i < 12; ++i) {
-                const float side = static_cast<float>((i + 1) / 2) * (i % 2 ? 1.0f : -1.0f);
+                const int rank = (i + 1) / 2;
+                const float side = static_cast<float>(rank) * (i % 2 ? 1.0f : -1.0f);
                 ai::FormationSlot s;
                 s.orientation = {0, 1, 0};
                 s.offset = {side * 3.0f, wedge ? -std::fabs(side) * 3.0f : 0.0f, 0.0f};
@@ -901,9 +902,11 @@ TEST("mission: Extended Line und Keil an einem engen Wegnetz ohne zwei Plätze a
         Sim sim;
         sim.time = FrameTime{};
         std::vector<UnitId> ids;
-        for (int i = 0; i < 12; ++i)
-            ids.push_back(
-                sim.units.add(t.trooper({3.0f + static_cast<float>(i / 2) * 2.5f, i % 2 ? 3.8f : 1.2f, 0.0f})));
+        ids.reserve(12);
+        for (int i = 0; i < 12; ++i) {
+            const int column = i / 2;
+            ids.push_back(sim.units.add(t.trooper({3.0f + static_cast<float>(column) * 2.5f, i % 2 ? 3.8f : 1.2f, 0.0f})));
+        }
         move(sim.units, sim.events, ids, {60, 2.5f, 0}, which, {1, 0, 0});
         sim.step(ms);
         float closest = 1e9f, farthest = 0.0f;
@@ -1008,6 +1011,7 @@ TEST("mission: Strukturen, Tote und Verladene schieben nicht, Skripteinheiten we
     Sim tight;
     tight.time = FrameTime{};
     std::vector<UnitId> ids;
+    ids.reserve(6);
     for (int i = 0; i < 6; ++i)
         ids.push_back(
             tight.units.add(t.trooper({50.0f + 0.1f * static_cast<float>(i), 0.2f + 0.5f * static_cast<float>(i), 0})));
@@ -1021,9 +1025,9 @@ TEST("mission: Strukturen, Tote und Verladene schieben nicht, Skripteinheiten we
 }
 
 TEST("mission: orders zeigt den Abstand zum nächsten Nachbarn") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     MovementSystem ms(nullptr, {});
     ms.set_params_source([](const Unit&) { return fixed_params(); });
-    debug::Registry reg;
     ms.register_debug(reg);
     Sim sim;
     const UnitId a = sim.units.add(soldier({0, 0, 0}));

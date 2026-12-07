@@ -107,7 +107,7 @@ TEST("config: Einstellungen überleben Schreiben und Lesen") {
 
 TEST("config: restta.ini mit CRLF, Abschnitten und Kommentarkopf") {
     const std::string t = config::format_settings(Settings{});
-    CHECK_EQ(t.rfind(";", 0), size_t{0});
+    CHECK_EQ(t.rfind(';', 0), size_t{0});
     CHECK(t.find("\r\n[Game]\r\n") != std::string::npos);
     CHECK(t.find("\r\n[Display]\r\n") != std::string::npos);
     CHECK(t.find("\r\n[Options]\r\n") != std::string::npos);

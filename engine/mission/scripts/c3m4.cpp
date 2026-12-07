@@ -28,6 +28,12 @@ bool escort(const Unit& u) {
     return u.side == Side::Human && (files::iequals(u.label, "ChengDS") || files::iequals(u.label, "SB16"));
 }
 
+// Zähler um dt weiter; true, wenn er über limit liegt.
+bool elapsed(float& t, float dt, float limit) {
+    t += dt;
+    return t > limit;
+}
+
 }  // namespace
 
 // Nachricht 1: Bits 0x8000 (Consort-Nachschub), Rückholzone (0, 0), Sequenzen, Cheng, Begleiter und Plasma-Bugs suchen.
@@ -221,7 +227,7 @@ void C3m4Script::on_frame(ScriptHost& host, double seconds) {
         if (u && u->alive()) {
             if (distance_xy(u->position, v.ramp) <= kArrive) {
                 event(host, kC3m4AtRamp);
-            } else if ((resend_time_ += dt) > 10.0f) {
+            } else if (elapsed(resend_time_, dt, 10.0f)) {
                 resend_time_ = 0.0f;
                 order_move(host, victor_, v.ramp);
             }

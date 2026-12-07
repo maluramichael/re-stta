@@ -428,7 +428,7 @@ void ReplayControl::mission_started(const InputLogHeader& header) {
     mission_tick_ = 0;
     release_check_ = false;
     replay_mission_ = replay_pending_;
-    if (!replay_mission_) return;
+    if (!replay_mission_ || !replay_) return;
     replay_next_ = 0;
     replay_frame_ = Frame{};
     area_warned_ = false;
@@ -441,7 +441,7 @@ void ReplayControl::mission_started(const InputLogHeader& header) {
 void ReplayControl::mission_ended() {
     if (!in_mission_) return;
     in_mission_ = false;
-    if (replay_mission_) {
+    if (replay_mission_ && replay_) {
         if (mission_tick_ < replay_->end_tick)
             log::warn("Wiederholung: Einsatz endet bei Einsatztick %llu von %llu", ull(mission_tick_),
                       ull(replay_->end_tick));
@@ -464,7 +464,7 @@ input::InputFrame ReplayControl::filter(const input::InputFrame& sampled, bool i
         log::info("Eingabe: Einsatztick %llu (Spieltick %llu)", ull(mission_tick_), ull(tick));
 
     Frame frame;
-    if (replay_mission_) {
+    if (replay_mission_ && replay_) {
         replay_frame_ = held_frame(replay_frame_);
         if (replay_next_ < replay_->entries.size() && replay_->entries[replay_next_].tick == mission_tick_)
             replay_frame_ = replay_->entries[replay_next_++].frame;

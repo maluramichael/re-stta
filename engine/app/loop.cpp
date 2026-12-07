@@ -107,8 +107,8 @@ int MainLoop::run(const LoopConfig& config) {
             next_frame += frame_period;
             double now = platform::now_seconds();
             if (next_frame < now - frame_period) next_frame = now;  // weit zurück: nicht nachholen
-            for (double wait = next_frame - now; wait > 0.0; wait = next_frame - now) {
-                const int ms = static_cast<int>(wait * 1000.0);
+            while (next_frame - now > 0.0) {
+                const int ms = static_cast<int>((next_frame - now) * 1000.0);
                 platform::sleep_ms(ms < 1 ? 1 : ms);  // nie sleep_ms(0): das dreht leer
                 now = platform::now_seconds();
             }

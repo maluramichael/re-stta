@@ -100,7 +100,10 @@ bool read_native(const std::string& path, std::string& out) {
     out.clear();
     char buf[4096];
     size_t n = 0;
-    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    do {
+        n = std::fread(buf, 1, sizeof buf, f);
+        out.append(buf, n);
+    } while (n == sizeof buf);
     std::fclose(f);
     return true;
 }

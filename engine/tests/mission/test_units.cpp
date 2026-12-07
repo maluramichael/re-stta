@@ -348,6 +348,7 @@ TEST("mission: Quelle der Kameragruppen aus der UnitList") {
 }
 
 TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     const units::AttrTable attr = small_attr();
     units::PlatoonSoldiers platoon{};
     platoon[36] = soldier("Johnny", 122, 36);
@@ -366,7 +367,6 @@ TEST("mission: Debug-Befehle units und unit, Klickziel unit:") {
 
     UnitDebug dbg(list, catalog());
     dbg.set_names(report.names);
-    debug::Registry reg;
     dbg.register_debug(reg);
     REQUIRE(reg.find("units") != nullptr);
     REQUIRE(reg.find("unit") != nullptr);

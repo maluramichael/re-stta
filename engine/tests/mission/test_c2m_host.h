@@ -174,7 +174,7 @@ struct Run {
             collect();
         }
     }
-    void seconds(double s) { step(static_cast<int>(s * 30.0 + 0.5) + 1); }
+    void seconds(double s) { step(static_cast<int>(std::lround(s * 30.0)) + 1); }
     void push(GameEvent e) {
         host.events_.push(std::move(e));
         step();

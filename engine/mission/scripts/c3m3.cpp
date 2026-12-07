@@ -38,6 +38,12 @@ int index_of(const std::array<UnitId, N>& ids, UnitId id) {
     return it == ids.end() ? -1 : static_cast<int>(it - ids.begin());
 }
 
+// Zähler um dt weiter; true, wenn er über limit liegt.
+bool elapsed(float& t, float dt, float limit) {
+    t += dt;
+    return t > limit;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Lebenslauf
@@ -211,7 +217,10 @@ void C3m3Script::on_killed(ScriptHost& host, const GameEvent& e) {
             since_ = 0.0f;
         }
     }
-    if (e.a == v.rhino_type && rhinos_ != 0 && --rhinos_ == 0) host.log("C3M3: All rhino bugs killed");
+    if (e.a == v.rhino_type && rhinos_ != 0) {
+        --rhinos_;
+        if (rhinos_ == 0) host.log("C3M3: All rhino bugs killed");
+    }
     if (u && u->has(game::units::UnitLeader)) {
         host.log("C3M3: Lieutenant killed.");
         host.log("C3M3: Halt mission");
@@ -436,7 +445,7 @@ void C3m3Script::update(ScriptHost& host, float dt) {
             if (truck_bits_ & kC3m3TruckToZone) {
                 // Wellen an den Löchern der Schüler (Bits 0x40, 0x2000, 0x80 von +0x04).
                 const int w = 0x1a, b = 0x11;  // Krieger, Cherrybomber
-                if (!(bits_ & 0x40) && (bits_ & 0x8) && (wave_time_ += dt) > 5.0f) {
+                if (!(bits_ & 0x40) && (bits_ & 0x8) && elapsed(wave_time_, dt, 5.0f)) {
                     wave_time_ = 0.0f;
                     bits_ |= 0x40;
                     hole_spawn(host, student_holes_[0], 2, w);
@@ -445,12 +454,12 @@ void C3m3Script::update(ScriptHost& host, float dt) {
                     hole_spawn(host, student_holes_[2], 1, w);
                     hole_spawn(host, student_holes_[2], 2, b);
                 }
-                if (!(bits_ & 0x2000) && (bits_ & 0x40) && (wave_time_ += dt) > 4.0f) {
+                if (!(bits_ & 0x2000) && (bits_ & 0x40) && elapsed(wave_time_, dt, 4.0f)) {
                     wave_time_ = 0.0f;
                     bits_ |= 0x2000;
                     wave(host, 3, 5.0f);
                 }
-                if (!(bits_ & 0x80) && (bits_ & 0x2000) && (wave_time_ += dt) > 5.0f) {
+                if (!(bits_ & 0x80) && (bits_ & 0x2000) && elapsed(wave_time_, dt, 5.0f)) {
                     wave_time_ = 0.0f;
                     bits_ |= 0x80;
                     hole_spawn(host, student_holes_[1], 2, w);

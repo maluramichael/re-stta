@@ -31,7 +31,8 @@ void mutate(MsvcRand& r, Frame& f) {
     if (chance(r, 20)) random_keys(r, f.released);
     if (chance(r, 20)) {
         f.presses.clear();
-        for (int i = range(r, 0, 4); i > 0; --i) f.presses.push_back(static_cast<input::Key>(range(r, 0, 255)));
+        for (int i = range(r, 0, 4); i > 0; --i) // Beliebige Scancodes sind Absicht (Key hat uint8_t darunter).
+            f.presses.push_back(static_cast<input::Key>(range(r, 0, 255)));  // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
     }
     if (chance(r, 15)) f.mods = static_cast<uint8_t>(range(r, 0, 7));
     if (chance(r, 40)) {
@@ -507,11 +508,11 @@ TEST("app: Aufzeichnen und Wiederholen ergibt dieselben Takte") {
 // ---------------------------------------------------------------- Debug-Befehle
 
 TEST("app: Debug replay und snapshot save") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Disk disk;
     app::CommandLine cl;
     cl.script_path = "C:/skripte/lauf.txt";
     app::ReplayControl rc(cl, disk.links());
-    debug::Registry reg;
     rc.register_debug(reg);
 
     Command state = run(reg, "replay");
@@ -554,11 +555,11 @@ TEST("app: Debug replay und snapshot save") {
 }
 
 TEST("app: snapshot save nimmt den Pfad der Debug-Konsole, wenn verbunden") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Disk disk;
     app::ReplayControl::Links links = disk.links();
     links.resolve_path = [](std::string_view p) { return "ziel/" + std::string(p); };
     app::ReplayControl rc(app::CommandLine{}, links);
-    debug::Registry reg;
     rc.register_debug(reg);
     rc.mission_started(header());
     rc.filter(frame_of(at(1, 1)), true, 1);
@@ -581,12 +582,12 @@ TEST("app: load meldet die Befehle am aktiven Register an") {
 }
 
 TEST("app: ohne --record und ohne Debug-Befehle wird nicht aufgezeichnet") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Disk disk;
     app::ReplayControl rc(app::CommandLine{}, disk.links());
     REQUIRE(rc.load());
     rc.mission_started(header());
     CHECK_EQ(rc.filter(frame_of(at(3, 4)), true, 1).mouse().y, 4);
-    debug::Registry reg;
     rc.register_debug(reg);  // zu spät für diesen Einsatz: der Anfang fehlte
     rc.filter(frame_of(at(3, 5)), true, 2);
     CHECK(!run(reg, "snapshot save a.rinp").ok);

@@ -727,8 +727,10 @@ void Hud::draw_unit_info_extras(Canvas& canvas) const {
             const FrameBox& bar = frame_boxes_[kFrameAmmoBar].front();
             const int cx = static_cast<int>(slot->rect.x0) + static_cast<int>(slot->rect.width()) / 2;
             const int cy = static_cast<int>(slot->rect.y0) + static_cast<int>(slot->rect.height()) / 2;
-            const float x0 = ir.x0 + static_cast<float>(cx - static_cast<int>(bar.rect.width()) / 2);
-            const float y0 = ir.y0 + static_cast<float>(cy - static_cast<int>(bar.rect.height()) / 2);
+            const int left = cx - static_cast<int>(bar.rect.width()) / 2;  // ganzzahlig wie das Original
+            const int top = cy - static_cast<int>(bar.rect.height()) / 2;
+            const float x0 = ir.x0 + static_cast<float>(left);
+            const float y0 = ir.y0 + static_cast<float>(top);
             const float f = ammo_bar_;
             if (bar.drawn())
                 canvas.quad(bar.texture, RectF{x0, y0, x0 + bar.rect.width() * f, y0 + bar.rect.height()},

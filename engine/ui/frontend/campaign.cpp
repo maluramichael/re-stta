@@ -185,15 +185,15 @@ void LoadSaveScreen::read_list() {
         auto p = game_data::load_platoon(ctx_.host.files(), slot);
         Button* b = frame_.button(kLoadSlot0 + slot);
         if (p) {
-            slots_[i] = p.take();
-            texts_[i] = slots_[i]->save_name;
+            const auto& file = slots_[i].emplace(p.take());
+            texts_[i] = file.save_name;
             // Locale 0x42e mit Leutnant, Zug und dem Titel des Levels (+0x08 steht nicht im Repo: Locale-Zeile des
             // Titels, wo es eine gibt).
-            const mission::LevelEntry* e = mission::level_by_name(ctx_.host.levels(), slots_[i]->current_level);
+            const mission::LevelEntry* e = mission::level_by_name(ctx_.host.levels(), file.current_level);
             const std::string title =
-                e && e->title_line >= 0 ? std::string(ctx_.line(e->title_line)) : slots_[i]->current_level;
-            infos_[i] = format_line(format_line(format_line(ctx_.line(kLineSaveListEntry), slots_[i]->lieutenant),
-                                                slots_[i]->platoon_name),
+                e && e->title_line >= 0 ? std::string(ctx_.line(e->title_line)) : file.current_level;
+            infos_[i] = format_line(format_line(format_line(ctx_.line(kLineSaveListEntry), file.lieutenant),
+                                                file.platoon_name),
                                     title);
             if (b) b->set_visible(true);
         } else if (!save_) {
@@ -634,7 +634,9 @@ void CampaignScreen::set_page(int page) {
             map_rect_ = RectF::xywh(fx, fy, static_cast<float>(map->w), static_cast<float>(map->h));
             // Marken: Bild 1 und 2 je einmal (das letzte der Datei), alle Bilder 3 und 4 in Listenreihenfolge.
             auto centre = [](const assets::B2dBitmap& b) {
-                return Marker{0, static_cast<float>(b.w / 2 + b.x), static_cast<float>(b.h / 2 + b.y)};
+                // Ganzzahlig halbiert wie das Original.
+                const int cx = b.w / 2 + b.x, cy = b.h / 2 + b.y;
+                return Marker{0, static_cast<float>(cx), static_cast<float>(cy)};
             };
             for (int id : {1, 2}) {
                 if (const assets::B2dBitmap* b = tf->find_id(id)) {
@@ -838,7 +840,8 @@ void CampaignScreen::draw_page_title(Canvas& canvas, int frame, int line, const 
     if (!t) return;
     const std::string_view title = ctx_.line(line);
     const int half_w = ctx_.host.text().width(FontId::BigItalic, title) / 2;
-    const float y = static_cast<float>(t->h / 2) + static_cast<float>(t->y) - static_cast<float>(half_w);
+    const int half_h = t->h / 2;  // ganzzahlig wie das Original
+    const float y = static_cast<float>(half_h) + static_cast<float>(t->y) - static_cast<float>(half_w);
     draw_text_rotated(ctx_.host.text(), canvas, title, FontId::BigItalic, origin.x0 + static_cast<float>(t->x),
                       origin.y0 + y, kTitleAngle, kTitleColour);
 }
@@ -860,8 +863,9 @@ void CampaignScreen::draw_map(Canvas& canvas) const {
         const FrameBox* ib = icons ? icons->find_box(m.icon) : nullptr;
         if (!ib || !ib->drawn()) continue;
         const int iw = static_cast<int>(ib->rect.width()), ih = static_cast<int>(ib->rect.height());
-        const float x = map_rect_.x0 + m.cx - static_cast<float>(iw / 2);
-        const float y = map_rect_.y0 + m.cy - static_cast<float>(ih / 2);
+        const int half_w = iw / 2, half_h = ih / 2;  // ganzzahlig wie das Original
+        const float x = map_rect_.x0 + m.cx - static_cast<float>(half_w);
+        const float y = map_rect_.y0 + m.cy - static_cast<float>(half_h);
         canvas.quad(ib->texture, RectF::xywh(x, y, ib->rect.width(), ib->rect.height()), ib->uv, colour);
     }
 }
@@ -1066,9 +1070,11 @@ void CampaignScreen::draw_results(Canvas& canvas) const {
                       o.y0 + static_cast<float>(bm->y), FontId::TextBlocks, TextAlign::Right, colour);
     };
     auto centred = [&](int id, std::string_view s, Argb colour) {  // string_draw_minus_scaled_width_5386e0
-        if (const assets::B2dBitmap* bm = at(id))
-            draw_text(canvas, s, o.x0 + static_cast<float>(bm->x + bm->w / 2), o.y0 + static_cast<float>(bm->y),
+        if (const assets::B2dBitmap* bm = at(id)) {
+            const int centre_x = bm->x + bm->w / 2;  // ganzzahlig wie das Original
+            draw_text(canvas, s, o.x0 + static_cast<float>(centre_x), o.y0 + static_cast<float>(bm->y),
                       FontId::TextBlocks, TextAlign::Center, colour);
+        }
     };
     auto icon = [&](const FrameRefs& refs, int box_id, int at_id, Argb colour) {  // quad_submit_53a900
         const FrameWidget* w = frame_widget(refs);

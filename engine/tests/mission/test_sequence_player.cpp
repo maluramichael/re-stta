@@ -307,6 +307,7 @@ TEST("mission: Sequenz Rückholboot meldet die Landung und bleibt, zwei Sequenze
 }
 
 TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Rig r;
     r.texts["a.sse"] = def(480, 3) +
                        "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"NichtDa\" \"X\" \" \"\n"
@@ -355,7 +356,6 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     (void)start_sequence(g.q, 4, "a.sse", game::kSequenceCamera);
     g.step();
     g.step();
-    debug::Registry reg;
     g.player->register_debug(reg);
     const debug::Handler* h = reg.find("sequences");
     REQUIRE(h != nullptr);

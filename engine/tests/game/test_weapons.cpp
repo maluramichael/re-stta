@@ -595,8 +595,8 @@ TEST("game: Waffen Klappziel meldet falsche Waffe") {
 // ---------------------------------------------------------------- Debug-Schnittstelle
 
 TEST("game: Waffen Debug-Befehl weapons") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Fixture f;
-    debug::Registry reg;
     f.weapons.register_debug(reg);
     const UnitId s = add_soldier(f, {0, 0, 0});
     f.at(s).label = "Cadet";

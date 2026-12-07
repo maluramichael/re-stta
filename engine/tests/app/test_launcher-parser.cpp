@@ -38,6 +38,7 @@ TEST("app: der Parser der Engine liest jede Kommandozeile des Launchers ohne War
     }
     LocalFree(reinterpret_cast<HLOCAL>(parts));
     std::vector<const char*> argv;
+    argv.reserve(narrow.size());
     for (const std::string& a : narrow) argv.push_back(a.c_str());
 
     const restta::app::CommandLine cl = restta::app::parse_command_line(static_cast<int>(argv.size()), argv.data());

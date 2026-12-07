@@ -35,7 +35,7 @@ struct Rig {
         });
     }
 
-    void begin(LoopConfig c) {
+    void begin(const LoopConfig& c) {
         runner.configure(c);
         runner.set_clock([this] { return now; });
         runner.set_present([this] { ++presents; });

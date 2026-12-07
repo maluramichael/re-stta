@@ -119,7 +119,7 @@ struct Fixture {
     uint64_t cursor = 0;
 
     explicit Fixture(AttrTable a = make_attr(), WeaponMods m = {})
-        : attr(std::move(a)), mods(std::move(m)), proj(attr, mods), weapons(catalog, attr, mods, rng, proj) {}
+        : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
         Unit u;

@@ -72,7 +72,10 @@ ReplayControl::Links replay_links() {
         std::string text;
         char buf[4096];
         size_t n = 0;
-        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, n);
+        do {
+            n = std::fread(buf, 1, sizeof buf, f);
+            text.append(buf, n);
+        } while (n == sizeof buf);
         std::fclose(f);
         return text;
     };
@@ -88,7 +91,7 @@ bool looks_like_game_dir(const std::string& dir) {
 
 std::string find_game_dir(const std::string& data_dir) {
     if (!data_dir.empty()) return data_dir;
-    const std::string exe = platform::exe_dir();
+    std::string exe = platform::exe_dir();
     if (looks_like_game_dir(exe)) return exe;
     if (const char* env = std::getenv("RESTTA_DATA"); env && *env && looks_like_game_dir(env)) return env;
     return platform::current_dir();
@@ -710,7 +713,7 @@ bool Engine::open_window() {
         if (!debug_ || !renderer_.ready()) return std::nullopt;
         int w = 0, h = 0;
         const std::vector<uint8_t> rgb = renderer_.read_window_rgb(w, h);
-        const std::string native = debug_->resolve_path(path);
+        std::string native = debug_->resolve_path(path);
         if (!write_png_file(native, w, h, rgb)) return std::nullopt;
         return native;
     });

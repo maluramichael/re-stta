@@ -227,10 +227,10 @@ TEST("mission: land_at_start setzt das Strike-Team ab und schreibt die Logzeile"
 }
 
 TEST("mission: Debug-Befehl start") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     const nav::NavMesh net = small_net();
     units::UnitList list = strike_team(2);
     StartDebug dbg(list, &net, "C1M1A");
-    debug::Registry reg;
     dbg.register_debug(reg);
     const debug::Handler* h = reg.find("start");
     REQUIRE(h);

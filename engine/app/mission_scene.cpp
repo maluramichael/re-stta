@@ -122,7 +122,10 @@ Status EngineMissionScene::load_platoon(Diagnostics* diag) {
         if (std::FILE* f = std::fopen(services_.platoon_path.c_str(), "rb")) {
             uint8_t buf[4096];
             size_t n = 0;
-            while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n);
+            do {
+                n = std::fread(buf, 1, sizeof buf, f);
+                bytes.insert(bytes.end(), buf, buf + n);
+            } while (n == sizeof buf);
             std::fclose(f);
             p = mission_platoon_from_bytes(bytes, services_.platoon_path, diag);
         } else {
@@ -184,7 +187,7 @@ std::optional<float> EngineMissionScene::ground_height(float x, float y) const {
 void EngineMissionScene::start() {
     if (!camera_) return;
     vec2 target_xy;
-    const char* rule = "";
+    const char* rule = nullptr;
     if (const auto team = strike_team_centre(runtime_.units)) {
         // architektur.md 14 Verbindungen 4: Startpose über dem Strike-Team, sobald es Einheiten gibt (13.9 erweitert).
         target_xy = vec2{team->x, team->y};

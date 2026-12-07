@@ -102,7 +102,7 @@ std::vector<uint8_t> tzfd(uint32_t count = kPointsX * kPointsY) {
     for (uint32_t k = 0; k < count; ++k) w.f32(static_cast<float>(k) * 10.0f);  // cm
     return w.b;
 }
-std::vector<uint8_t> tsur(std::vector<uint32_t> cells = {0u | (1u << 29), 1u}) {
+std::vector<uint8_t> tsur(const std::vector<uint32_t>& cells = {0u | (1u << 29), 1u}) {
     W w;
     w.zeros(0x14).u32(static_cast<uint32_t>(cells.size()));
     for (uint32_t c : cells) w.u32(c);
@@ -133,8 +133,10 @@ std::vector<uint8_t> fobj(std::string_view model, std::string_view cls, uint32_t
     };
     std::vector<N> nodes;
     std::deque<int32_t> q;
+    // Ein Fall setzt absichtlich einen Eckpunktindex außerhalb; die Hilfskugel nimmt dann den letzten Punkt.
+    const auto point = [&g](uint32_t i) { return g.pos[std::min<size_t>(i, g.pos.size() - 1)]; };
     for (uint32_t f = 0; f < g.faces.size(); ++f) {
-        const vec3 a = g.pos[g.faces[f][0]], b = g.pos[g.faces[f][1]], c = g.pos[g.faces[f][2]];
+        const vec3 a = point(g.faces[f][0]), b = point(g.faces[f][1]), c = point(g.faces[f][2]);
         const vec3 m = (a + b + c) / 3.0f;
         const float r = std::max(distance(m, a), std::max(distance(m, b), distance(m, c))) + 1.0f;
         nodes.push_back({static_cast<int32_t>(f), {m, r}});

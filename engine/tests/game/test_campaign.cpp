@@ -66,7 +66,7 @@ u::Soldier soldier(std::string_view name, int rank, int exp, int kills, int miss
 }
 
 // Zug mit Soldaten auf den angegebenen Plätzen (Kopf wie ein neuer Kampagnenzug).
-game_data::PlatoonFile platoon(const Tables& t, std::vector<std::pair<int, u::Soldier>> soldiers,
+game_data::PlatoonFile platoon(const Tables& t, const std::vector<std::pair<int, u::Soldier>>& soldiers,
                                std::string_view level, int up = 5) {
     game_data::PlatoonFile p;
     p.save_name = "Test";

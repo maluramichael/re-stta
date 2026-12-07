@@ -378,8 +378,8 @@ TEST("game: Fang Zielwahl nach Waffe (cmd_allowed_for_type_429d40)") {
 }
 
 TEST("game: Fang Debug-Befehl weapons zeigt den Fangzustand") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Fixture f;
-    debug::Registry reg;
     f.weapons.register_debug(reg);
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);

@@ -852,12 +852,12 @@ TEST("game: unit_draw Waffe am Anhängepunkt p") {
 }
 
 TEST("game: unit_draw Debug-Befehl unitdraw") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Scene sc("unit_draw_debug");
     UnitList units;
     units.add(make_unit(UnitKind::Soldier, kTypeMi0, {0, 0, 0}, "Reid"));
     units.add(make_unit(UnitKind::Bug, kTypeWorker, {2, 0, 0}, ""));
     UnitDrawer drawer(sc.lib, type_table());
-    debug::Registry reg;
     drawer.register_debug(reg);
     drawer.prepare(units);
     drawer.tick(units, tick_time(1), 1);
@@ -1220,7 +1220,7 @@ TEST("game: unit_draw Licht der Karte wirkt auf die Farben") {
     CHECK_NEAR(info->colour.x, 100.0f + 10.0f * (map_light_target(ground, light.offset).x - 100.0f) /
                                             (map_light_target(ground, light.offset).z - 0.0f), 1e-3);
     CHECK_NEAR(info->colour.z, 10.0f, 1e-3);
-    for (int i = 0; i < 60; ++i) drawer.tick(units, tick_time(4), static_cast<uint64_t>(4 + i));
+    for (int i = 0; i < 60; ++i) drawer.tick(units, tick_time(4), 4 + static_cast<uint64_t>(i));
     info = drawer.info(id);
     CHECK_NEAR(info->colour.z, map_light_target(ground, light.offset).z, 1e-3);
     // Zurück zur festen Farbe.
@@ -1230,13 +1230,13 @@ TEST("game: unit_draw Licht der Karte wirkt auf die Farben") {
 }
 
 TEST("game: unit_draw Typen ohne eigenes Modell zählen getrennt, Debug nennt Typ, Grund und Licht") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Scene sc("unit_draw_ohne");
     UnitList units;
     units.add(structure_unit(kTypeGeothermal, {0, 0, 0}));
     units.add(structure_unit(kTypePopRed, {2, 0, 0}));  // Modelldatei fehlt im Temp-Ordner: fehlt wirklich
     units.add(make_unit(UnitKind::Soldier, kTypeMi0, {-2, 0, 0}, "Reid"));
     UnitDrawer drawer(sc.lib, type_table());
-    debug::Registry reg;
     drawer.register_debug(reg);
     Diagnostics diag;
     drawer.prepare(units, &diag);

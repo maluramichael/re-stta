@@ -126,7 +126,7 @@ struct Run {
             script.tick(host, kTick);
         }
     }
-    void seconds(double s) { step(static_cast<int>(s * 30.0 + 0.5)); }
+    void seconds(double s) { step(static_cast<int>(std::lround(s * 30.0))); }
     void finish_dialogue(int number) {
         GameEvent e;
         e.kind = EventKind::DialogueFinished;
@@ -137,7 +137,7 @@ struct Run {
         step();
     }
     // Auswahl wie das HUD (Klick auf Soldaten bzw. Trupp): genau die genannten Plätze.
-    void select_slots(std::vector<int> want) {
+    void select_slots(const std::vector<int>& want) {
         host.units_.clear_selection();
         for (int s : want) host.units_.select(slots[static_cast<size_t>(s)]);
         step();

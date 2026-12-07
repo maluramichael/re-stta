@@ -591,7 +591,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     // Netz: Loch 1 (Typ 9, Bit 24) mit Richtungsknoten 2 (Typ 9 ohne Bit 24); Uber-Knoten 3 (Bits 24 und 26, Notiz
     // "0 2 0") mit drei Nachbarn ohne Bit 26; Knoten 7 mit Bits 24 und 26 und kaputter Notiz.
     restta::nav::NavFile nf;
-    const auto node = [&](int32_t id, uint32_t flags, vec3 pos, std::string note, std::vector<int32_t> links) {
+    const auto node = [&](int32_t id, uint32_t flags, vec3 pos, std::string note, const std::vector<int32_t>& links) {
         restta::nav::FileNode n;
         n.id = id;
         n.flags = flags;

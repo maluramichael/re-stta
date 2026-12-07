@@ -1,0 +1,4 @@
+# Zusatz für die Tests (Entscheidung 13.69): Sie greifen auf erwartete optional-Werte ohne eigene Prüfung zu. Ein
+# leerer Wert ist dort ein Fehler, den der Lauf selbst zeigt (Absturz bzw. AddressSanitizer in tools/check.ps1).
+InheritParentConfig: true
+Checks: '-bugprone-unchecked-optional-access'

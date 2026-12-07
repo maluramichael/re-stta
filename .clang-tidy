@@ -1,6 +1,8 @@
 # Lint für den eigenen C++-Code (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/.clang-tidy.
 # Abgewählt, weil Fehlalarm oder Rauschen: valist (meldet korrektes va_start mit den MSVC-Headern),
 # dynamic-static-initializers (funktionslokale statics in Headern), exception-escape (main).
+# Abweichung von der Vorlage (Entscheidung 13.69): inefficient-string-concatenation meldet nur den Textbau von
+# Fehlermeldungen in Schleifen.
 # Nur Prüfungen, die Fehler finden, kein Stil. Jeder Fund bricht ab. tools/check.ps1 prüft die geänderten Dateien.
 Checks: >
   -*,
@@ -16,7 +18,10 @@ Checks: >
   -clang-analyzer-valist.*,
   -performance-enum-size,
   -performance-no-int-to-ptr,
+  -performance-inefficient-string-concatenation,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
+# Ohne den Schalter hält clang offsetof der MSVC-Header nicht für konstant und bricht an static_assert ab.
+ExtraArgs: ['-D_CRT_USE_BUILTIN_OFFSETOF']
 # Abweichung von der Vorlage: dazu src/ (Nachbau), wie die Quellordner in tools/check.ps1.
 HeaderFilterRegex: '[\\/](engine|src|app|launcher|setup|common|tests)[\\/]'
