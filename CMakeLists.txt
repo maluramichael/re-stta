@@ -15,14 +15,14 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>" "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive->")
+# Warnungen sind Fehler (Handbuch 1 und 26, Entscheidung 13.68): jedes Ziel, auch der Nachbau, ohne Schalter.
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8;/W4;/WX>" "$<$<COMPILE_LANGUAGE:CXX>:/permissive->")
 # Ohne threadsichere Initialisierung lokaler Statics (#3248): die braucht implizites TLS, und das richtet Windows XP
 # für per LoadLibrary geladene DLLs nicht ein (stta-re.dll; D3D.dll im Image-Betrieb).
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/Zc:threadSafeInit->")
 add_compile_definitions(NOMINMAX)
 # Prüf-Builds für tools/check.ps1 (RE_CHECK=asan|leak, Handbuch 26): nach den eigenen Einstellungen, vor allen Zielen.
-# Der Wächter oben (32 Bit) lässt sie durch, check.ps1 baut mit vcvarsall x86. /WX setzt engine/CMakeLists.txt nur für
-# die Engine: der Nachbau unter src/ baut nicht ohne Warnung (stta_re, Entscheidung 13.58).
+# Der Wächter oben (32 Bit) lässt sie durch, check.ps1 baut mit vcvarsall x86.
 include(cmake/ReCheck.cmake)
 
 # Windows XP (#3248): Thunks für die Vista-Importe der VS-2022-Laufzeit, in stta.exe, stta-re.dll und D3D.dll.
@@ -42,6 +42,10 @@ add_library(stta_re SHARED src/re/dllmain.cpp src/re/image.cpp ${RE_GAME_SOURCES
 target_link_libraries(stta_re PRIVATE re_core xp_thunks)
 target_link_options(stta_re PRIVATE /SUBSYSTEM:WINDOWS,5.01)
 set_target_properties(stta_re PROPERTIES OUTPUT_NAME stta-re)
+# C4100 (Parameter nicht benutzt): ein Nachbau hat die Signatur des Originals, auch wo dieses ein Argument nicht liest.
+target_compile_options(stta_re PRIVATE /wd4100)
+# Die Nachbauten rufen strcpy und strcat, wo das Original sie ruft; die _s-Fassungen verhalten sich anders.
+target_compile_definitions(stta_re PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 add_executable(stta src/launcher/launcher.cpp)
 # Feste Basis außerhalb 0x400000..0x871000 (Wirt des eigenen Images, #3175, gemessen mit reserve_probe).

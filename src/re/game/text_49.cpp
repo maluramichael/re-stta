@@ -466,10 +466,10 @@ RE_HOOK(0x49b8f0, dispatch_13c_field10_49b8f0, "8b 44 24 04 6a 00 50 68 3c 01 00
 // FUNCTION: STTA 0x49ea60
 int __cdecl store_frame_time_49ea60() {
     if (re::global<int>(0x5b7488)) {
-        const int v = re::global<int>(0x56bad0);
-        re::global<int>(0x5cee14) = v;
-        re::global<int>(0x5cee0c) = v;
-        return v;
+        const int x7_g_56bad0 = re::global<int>(0x56bad0);
+        re::global<int>(0x5cee14) = x7_g_56bad0;
+        re::global<int>(0x5cee0c) = x7_g_56bad0;
+        return x7_g_56bad0;
     }
     const float f = frame_seconds_avg();
     re::global<float>(0x5cee14) = f;
@@ -663,7 +663,7 @@ float& g_volume_min = re::global<float>(0x55c324);
 int& g_main_heap = re::global<int>(0x869d3c);
 int& x7_g_5b3180 = re::global<int>(0x5b3180);
 int& x7_g_5b7488 = re::global<int>(0x5b7488);
-int& v = re::global<int>(0x56bad0);
+int& x7_g_56bad0 = re::global<int>(0x56bad0);
 int& x7_g_5b46d0 = re::global<int>(0x5b46d0);
 }  // namespace
 
@@ -899,7 +899,7 @@ int __cdecl obj_pos_dir_get_49e9e0(void* p, int a2, int* pos, int* dir) {
     dir[2] = at<int>(o, 0x5c);
     if (at<int>(s, 4) != 0) {
         x7_g_5b7488 = 1;
-        v = a2;
+        x7_g_56bad0 = a2;
         input_dispatch(static_cast<int>(reinterpret_cast<uintptr_t>(p)), 0x1b, 0, 0);
         x7_g_5b7488 = 0;
     }

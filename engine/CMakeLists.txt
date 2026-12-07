@@ -19,11 +19,12 @@ endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-# Warnungen sind Fehler (Handbuch 26, Entscheidung 13.48), für alle Ziele dieses Ordners: restta, restta_core,
-# restta_gl, restta_platform, restta_tests, die Werkzeuge und restta-launcher. Nur MSVC: andere Compiler sind noch
-# ungeprüft, dort bleibt es bei -Wall -Wextra.
+# Warnungen sind Fehler (Handbuch 26, Entscheidungen 13.48 und 13.68), immer und ohne Schalter, für alle Ziele dieses
+# Ordners: restta, restta_core, restta_gl, restta_platform, restta_tests, die Werkzeuge und restta-launcher. Auch beim
+# Bau nur der Engine (cmake -S engine) mit MSVC. Nur MSVC: andere Compiler sind noch ungeprüft, dort bleibt es bei
+# -Wall -Wextra.
 if(MSVC)
-  add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/WX>")
+  add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/WX>")
 endif()
 
 set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission ui app)

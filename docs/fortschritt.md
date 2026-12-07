@@ -4252,7 +4252,7 @@ Stand `nvidia`, Modul `StarshipTroopers.exe`. Grundlage: `progress/nvidia-Starsh
 | `0x56a858` | `g_56a858` | global | - | `src/re/game/text_48_w161.cpp` |
 | `0x56a85c` | `g_56a85c` | global | - | `src/re/game/text_48_w151.cpp` |
 | `0x56a860` | `g_56a860` | global | - | `src/re/game/text_48_w171.cpp` |
-| `0x56bad0` | `v` | global | - | `src/re/game/text_49.cpp` |
+| `0x56bad0` | `x7_g_56bad0` | global | - | `src/re/game/text_49.cpp` |
 | `0x56bb20` | `g_56bb20` | global | - | `src/re/game/text_4a.cpp` |
 | `0x56bb60` | `g_56bb60` | global | - | `src/re/game/text_4a.cpp` |
 | `0x56d318` | `g` | global | - | `src/re/game/small.cpp` |

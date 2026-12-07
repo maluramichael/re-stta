@@ -51,7 +51,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc" CONTENT 
 
 # XP mit VS 2022: eigener Einsprungpunkt statt CRT-Start, Subsystem 5.01, kein SSE2 (wie im Community-Patch).
 function(restta_xp target entry subsystem)
-    target_compile_options(${target} PRIVATE /GS- /arch:IA32 /W3)
+    target_compile_options(${target} PRIVATE /GS- /arch:IA32)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0501)
     target_link_options(${target} PRIVATE /ENTRY:${entry} /SUBSYSTEM:${subsystem},5.01 /NODEFAULTLIB
         libcmt.lib libvcruntime.lib)

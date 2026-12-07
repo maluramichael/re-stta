@@ -2074,8 +2074,9 @@ int __cdecl grid_tri_height_544540(uint8_t* p1, float* uv) {
     const double scale = at<float>(ctx, 0x1da8);
     const double vmax = g_float_one;
     const float* p;
-    double X, Y;
-    float h;
+    // Beide Zweige unten setzen X, Y und h (special oder nicht); die Anfangswerte sind nur für C4701 da.
+    double X = 0.0, Y = 0.0;
+    float h = 0.0f;
     bool special = false;
     if ((x ^ y) & 1) {
         if (by >= vmax - fa) {

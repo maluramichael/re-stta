@@ -579,7 +579,8 @@ RE_HOOK(0x4de7a0, list_clear_flag1_slots_98_4de7a0, "8b 44 24 04 56 57 bf 08 00 
 // FUNCTION: STTA 0x4d3360
 int __cdecl near_574ab8_4d3360() {
     const int h = global_5b7f18_get();
-    const float d = vec3_dist_sq_53c960(reinterpret_cast<const float*>(h + 0x18), reinterpret_cast<const float*>(0x574ab8));
+    const float d = static_cast<float>(
+        vec3_dist_sq_53c960(reinterpret_cast<const float*>(h + 0x18), reinterpret_cast<const float*>(0x574ab8)));
     return !(d > const_55c8b0) ? 1 : 0;
 }
 RE_HOOK(0x4d3360, near_574ab8_4d3360, "68 b8 4a 57 00 e8 26 cd 01 00");
@@ -651,8 +652,8 @@ int __cdecl send_332_by_distance_4dedd0(void* p) {
         if (!id) continue;
         void* r = send_11a_49ad60(id);
         if (!r) continue;
-        const float d = vec3_dist_sq_53c960(reinterpret_cast<const float*>(static_cast<uint8_t*>(r) + 0x20),
-                                            reinterpret_cast<const float*>(0x5781c0));
+        const float d = static_cast<float>(vec3_dist_sq_53c960(
+            reinterpret_cast<const float*>(static_cast<uint8_t*>(r) + 0x20), reinterpret_cast<const float*>(0x5781c0)));
         rv = input_dispatch(at(r, 0xcc), 0x332, !(d > const_55c8d8) ? 1 : 0, 0);
     }
     return rv;

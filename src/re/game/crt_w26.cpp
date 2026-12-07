@@ -1645,7 +1645,10 @@ __declspec(naked) void crt_in_local_unwind_554412() {
 RE_HOOK(0x554412, crt_in_local_unwind_554412, "33 c0 64 8b 0d 00 00 00");
 
 // SEH-Rahmen mit Handler EAX anlegen, EBP setzen, zurück zum Aufrufer.
+// C4733 (Handler nicht als sicher eingetragen): der Rahmen mit dem Handler aus EAX ist der Zweck der Funktion, und das
+// Image läuft wie das Original ohne SafeSEH.
 // FUNCTION: STTA 0x55bb6c
+#pragma warning(suppress : 4733)
 __declspec(naked) void crt_eh_prolog_55bb6c() {
     __asm {
         push 0x0ffffffff
