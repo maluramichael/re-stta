@@ -9,7 +9,7 @@ waitfor state "wurzelblende: aus" 6000
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "Make Strike team non-passive" 3000
 wait 200
-shotwelle9-c1m7-start.png
+shot welle9-c1m7-start.png
 # Kamera zurück (Stufe 3) und halb herumdrehen (am Kartenrand liegt das Team sonst unter dem Bild), Rahmen.
 wait 60
 waitfor state "eingabe_frei: ja" 9000
@@ -145,7 +145,7 @@ order move 123.0,163.0
 wait 132
 waitfor log "C1M7: Play SS1 dialogue" 3000
 team
-shotwelle9-c1m7-ss1.png
+shot welle9-c1m7-ss1.png
 # SS2: Bericht von Captain Barrie.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -198,7 +198,7 @@ order move 223.0,412.0
 wait 142
 waitfor log "End dialog C1M7_Dialogue_SS2" 3000
 objectives
-shotwelle9-c1m7-ss2.png
+shot welle9-c1m7-ss2.png
 # 20 s Absturz, 15 s Notruf von Ensign DeSilva.
 waitfor log "End dialog C1M7_Dialogue_SS4" 3000
 # SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
@@ -287,7 +287,7 @@ order move 521.0,510.0
 wait 119
 waitfor log "Tanker triggered" 3000
 team
-shotwelle9-c1m7-ss5.png
+shot welle9-c1m7-ss5.png
 
 waitfor log "(pSSTask=00000001)" 3000
 # SS6: Ensign DeSilva befreien.
@@ -310,7 +310,7 @@ wait 383
 waitfor log "Rescue DeSilva triggered" 3000
 waitfor log "(pSSTask=00000002)" 3000
 team
-shotwelle9-c1m7-desilva.png
+shot welle9-c1m7-desilva.png
 # DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
 # gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
 waitfor state "eingabe_frei: ja" 9000
@@ -404,7 +404,7 @@ wait 258
 waitfor log "Spitters attacking Sigma5 triggered" 3000
 objectives
 team
-shotwelle9-c1m7-ss8.png
+shot welle9-c1m7-ss8.png
 # Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -494,10 +494,10 @@ team
 objectives
 nearest bug 829,1224
 nearest bug 948,1236
-shotwelle9-c1m7-spucker.png
+shot welle9-c1m7-spucker.png
 # Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
 waitfor log "Haul the brain away" 6000
-shotwelle9-c1m7-bergen.png
+shot welle9-c1m7-bergen.png
 waitfor log "End dialog C1M7_Dialogue_SS8" 3000
 retrieval
 # Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
@@ -630,10 +630,10 @@ team
 retrieval
 objectives
 waitfor log "Player troopers retrieved" 3000
-shotwelle9-c1m7-eskorte.png
+shot welle9-c1m7-eskorte.png
 # Die vier Begleiter gehen in die Zone, 4 s später "C1M7: Mission completed".
 waitfor log "Missionssteuerung: Ausgang gewonnen" 6000
-shotwelle9-c1m7-sieg.png
+shot welle9-c1m7-sieg.png
 # Ende von Kapitel 1: Nachbesprechung C1M7, Übersicht (Bericht zu Kapitel 2), Besprechung C2M1.
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 3000

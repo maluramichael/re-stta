@@ -218,12 +218,12 @@ waitfor ui command_14 900
 objectives
 team
 retrieval
-shotwelle9-c1m2-ap-call-retrieval.png
+shot welle9-c1m2-ap-call-retrieval.png
 click command_14
 waitfor log "objectives have been met! SUCCESS" 3000
 waitfor log "Missionssteuerung: Ausgang gewonnen" 60
 state
-shotwelle9-c1m2-ap-sieg.png
+shot welle9-c1m2-ap-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
@@ -232,21 +232,21 @@ state
 texts
 campaign
 result
-shotwelle9-c1m2-ap-nachbesprechung.png
+shot welle9-c1m2-ap-nachbesprechung.png
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shotwelle9-c1m2-ap-nachbesprechung-ende.png
+shot welle9-c1m2-ap-nachbesprechung-ende.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
 texts
-shotwelle9-c1m2-ap-uebersicht-c1m3.png
+shot welle9-c1m2-ap-uebersicht-c1m3.png
 click c5
 waitfor ui LaunchTeam 600
 waitfor state "bildschirmblende: aus" 300
 frontend
 texts
-shotwelle9-c1m2-ap-besprechung-c1m3.png
+shot welle9-c1m2-ap-besprechung-c1m3.png
 quit 0

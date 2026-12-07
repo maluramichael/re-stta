@@ -85,10 +85,11 @@ install(TARGETS d3d RUNTIME DESTINATION "${STTA_GAME_DIR}")
 
 # Setup und Launcher für Spieler (docs/installer.md), bettet stta.exe, stta-re.dll und D3D.dll ein.
 add_subdirectory(src/setup)
-# Zum Schluss jeder Installation: die Setup-Installation zum Spielen (Desktop-Verknüpfung) auf diesen Build bringen
-# (Wunsch 05.12.2026). Ohne Apps-Eintrag "Starship Troopers re-stta" tut das Skript nichts.
-install(CODE "execute_process(COMMAND pwsh -NoProfile -File \"${CMAKE_SOURCE_DIR}/tools/update-play.ps1\"
-  -Setup \"$<TARGET_FILE:restta_setup>\")")
+# Optionaler lokaler Schritt nach jeder Installation (nicht eingecheckt), etwa eine eigene Spielfassung nachziehen.
+if(EXISTS "${CMAKE_SOURCE_DIR}/.local/update-play.ps1")
+  install(CODE "execute_process(COMMAND pwsh -NoProfile -File \"${CMAKE_SOURCE_DIR}/.local/update-play.ps1\"
+    -Setup \"$<TARGET_FILE:restta_setup>\")")
+endif()
 
 # Messung zu #3175 (docs/architektur.md, Schritt 3): Bereich der Original-Exe im eigenen Prozess belegen.
 # Eigene Basis außerhalb 0x400000..0x871000, ohne ASLR.

@@ -19,10 +19,13 @@ static FARPROC real(const char* name, FARPROC* cache) {
     }
     return p == (FARPROC)1 ? NULL : p;
 }
+/* args ist die Parameterliste samt Klammern, noch einmal geklammert wäre es kein Funktionstyp mehr. */
+/* NOLINTBEGIN(bugprone-macro-parentheses) */
 #define REAL(name, ret, args)           \
     typedef ret(WINAPI* name##_t) args; \
     static FARPROC cache_##name;        \
     name##_t fn = (name##_t)real(#name, &cache_##name)
+/* NOLINTEND(bugprone-macro-parentheses) */
 
 /* Fls* -> Tls*: Unter XP gibt es keine Fasern-lokalen Daten. Der Rückruf beim Thread-Ende entfällt, die
    Thread-Daten der CRT (wenige hundert Byte je Thread) werden dann nicht freigegeben. */

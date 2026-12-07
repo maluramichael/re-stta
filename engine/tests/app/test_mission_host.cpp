@@ -643,7 +643,7 @@ TEST("app: Ort der eigenen Spielstände nach 13.14") {
         return false;
     };
     // --settings: daneben, der Spielordner wird nicht einmal geprüft (Prüfläufe schreiben dort nie).
-    auto a = choose_save_root("D:/Spiel", "C:/Users/x/AppData/Roaming/restta", "C:/Temp/lauf/", yes);
+    auto a = choose_save_root("D:/Spiel", "C:/Profil/AppData/Roaming/restta", "C:/Temp/lauf/", yes);
     CHECK(a.place == SavePlace::SettingsDir);
     CHECK_EQ(a.dir, std::string("C:/Temp/lauf/"));
     CHECK_EQ(asked, 0);

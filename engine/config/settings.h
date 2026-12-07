@@ -79,7 +79,7 @@ struct Settings {
     GameOptions options;
     std::string language = "eng";  // Dateiendung der Locale: eng, ger, fre, spa
     DisplaySettings display;
-    // Intro-Filme überspringen (Handbuch 11,06.12.2026), Vorgabe an. Aus: die Filme der Videotabelle laufen
+    // Intro-Filme überspringen (Handbuch 11, 06.12.2026), Vorgabe an. Aus: die Filme der Videotabelle laufen
     // wie im Original, bis ein Bild-Dekoder da ist nur mit Ton (video/movie_player.h).
     bool skip_intro = true;
     std::string cd_dir;  // CD-Ersatz-Ordner (nativer Pfad), leer = keiner

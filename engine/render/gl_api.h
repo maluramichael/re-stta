@@ -1,8 +1,8 @@
 // OpenGL-2.1-Funktionen über 1.1: Funktionszeiger, Laden über platform::gl_proc, Versionsprüfung, Shader und
 // Programme übersetzen mit Fehlerlog (docs/engine/renderer.md 4.1, 4.2, Arbeitspaket R1; architektur.md 10).
 //
-// Regeln: Ziel ist OpenGL 2.1 / GLSL 1.20 (XP-Testrechner: GeForce 7800 GTX, 2.1.2). Funktionen bis 1.1 kommen direkt aus
-// der GL-Bibliothek (platform/gl.h), alles darüber steht in GlApi und wird beim Laden geprüft. Keine Funktion über
+// Regeln: Ziel ist OpenGL 2.1 / GLSL 1.20 (XP-Testrechner: GeForce 7800 GTX, 2.1.2). Funktionen bis 1.1 kommen direkt
+// aus der GL-Bibliothek (platform/gl.h), alles darüber steht in GlApi und wird beim Laden geprüft. Keine Funktion über
 // 2.1; Erweiterungen nur mit Prüfung und Ersatzweg. Nur engine/render/gl_*.cpp ruft OpenGL.
 #pragma once
 

@@ -10,7 +10,7 @@ waitfor state "eingabe_frei: ja" 900
 wait 30
 state
 sequences
-shotwelle9-c1m6-start.png
+shot welle9-c1m6-start.png
 # Kamera zurück (Stufe 3), Strike-Team per Rahmen wählen.
 wait 30
 waitfor state "eingabe_frei: ja" 9000
@@ -24,7 +24,7 @@ order move 231.7,1116.5
 wait 162
 waitfor log "C1M6 Changed State [5]" 3000
 objectives
-shotwelle9-c1m6-klick-ss1.png
+shot welle9-c1m6-klick-ss1.png
 # Weg Richtung Station (erste rund 900 m).
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -232,7 +232,7 @@ order move 229.0,305.0
 wait 152
 team
 objectives
-shotwelle9-c1m6-klick-weg.png
+shot welle9-c1m6-klick-weg.png
 
 # SS3 vor der Station: Sequenz s3.
 waitfor state "eingabe_frei: ja" 900
@@ -243,7 +243,7 @@ order move 645.0,1089.8
 waitfor log "C1M6 Changed State [9]" 15000
 sequences
 team
-shotwelle9-c1m6-ss3-sequenz.png
+shot welle9-c1m6-ss3-sequenz.png
 waitfor log "C1M6 Changed State [11]" 3000
 # SS4 in der Station: Sequenz s4, Colonel Owen.
 waitfor state "eingabe_frei: ja" 900
@@ -254,7 +254,7 @@ order move 540.15,1133.1
 waitfor log "C1M6 Changed State [12]" 6000
 wait 90
 sequences
-shotwelle9-c1m6-ss4-owen.png
+shot welle9-c1m6-ss4-owen.png
 waitfor log "C1M6 Changed State [14]" 3000
 # Owen (select team wählt ihn mit) zurück nach SS3.
 waitfor state "eingabe_frei: ja" 900
@@ -265,14 +265,14 @@ select team
 waitfor state "eingabe_frei: ja" 9000
 order move 645.0,1089.8
 waitfor log "C1M6 Changed State [15]" 3000
-shotwelle9-c1m6-owen-am-ss3.png
+shot welle9-c1m6-owen-am-ss3.png
 # 45 s und 120 s halten, dann Rückholzone aktiv und Boot, sobald die Zone frei ist.
 waitfor log "C1M6 Changed State [17]" 9000
 objectives
 retrieval
 waitfor log "C1M6 Changed State [18]" 3000
 sequences
-shotwelle9-c1m6-rueckholboot.png
+shot welle9-c1m6-rueckholboot.png
 waitfor log "c1m6RET_IN.SSE (Kennung 4)" 3000
 # Einzeln in die Zone: wer sie betritt, ist an Bord (verborgen, nicht mehr wählbar). Integration Welle 9: die ganze
 # Auswahl samt Owen mit Formation 0 auf den Punkt, wiederholt, solange der Einsatz läuft (Kennungen hängen am Zug).
@@ -286,10 +286,10 @@ end
 team
 retrieval
 waitfor log "C1M6 Changed State [19]" 3000
-shotwelle9-c1m6-ret-out.png
+shot welle9-c1m6-ret-out.png
 waitfor log "Missionssteuerung: Ausgang gewonnen" 1800
 state
-shotwelle9-c1m6-sieg.png
+shot welle9-c1m6-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 3000
 waitfor state "bildschirmblende: aus" 600

@@ -18,3 +18,7 @@ build/
 # graphify (lokaler Wissensgraph, per Hook aktuell)
 graphify-out/
 .claude/settings*.json
+CLAUDE.local.md
+
+# Abzüge der Testskripte (shot mit relativem Pfad)
+tools/restta-scripts/*.png

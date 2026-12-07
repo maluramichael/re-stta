@@ -49,7 +49,7 @@ end
 waitcmd "objectives" "c1m3_plasma_bugs: 2" 3600
 objectives
 team
-shotwelle9-c1m3-plasma5.png
+shot welle9-c1m3-plasma5.png
 # Verwundete wecken (ab 10 m).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -107,7 +107,7 @@ repeat 600
 end
 waitfor log "Found all wounded troopers" 600
 objectives
-shotwelle9-c1m3-verwundete.png
+shot welle9-c1m3-verwundete.png
 # Nachschub am Munitionsdepot 3 (691, 370).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -155,7 +155,7 @@ end
 waitcmd "objectives" "c1m3_plasma_bugs: 1" 3600
 objectives
 team
-shotwelle9-c1m3-plasma6.png
+shot welle9-c1m3-plasma6.png
 # Zurück zum Depot 3, dann Plasma-Bug 7 im Norden aus rund 60 m.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -202,7 +202,7 @@ end
 waitcmd "objectives" "c1m3_plasma_bugs: 0" 3600
 objectives
 team
-shotwelle9-c1m3-plasma7.png
+shot welle9-c1m3-plasma7.png
 waitfor log "Cleared for retrieval" 3600
 retrieval
 # Rückholung: über Depot 2 (235, 475) zur Zone (170, 555).
@@ -233,7 +233,7 @@ wait 30
 sequences
 waitfor log "C1M3: Retrieval boat landed" 3600
 retrieval
-shotwelle9-c1m3-boot.png
+shot welle9-c1m3-boot.png
 # Einsteigen: wer neben der Zone an einem Kameraden lehnt, bekommt den Befehl erneut (bis alle an Bord sind).
 repeat 12
   if cmd "state" "ausgang: läuft"
@@ -246,7 +246,7 @@ waitfor log "C1M3: Mission completed" 3600
 waitfor log "objectives have been met! SUCCESS" 3600
 waitfor log "Missionssteuerung: Ausgang gewonnen" 600
 state
-shotwelle9-c1m3-sieg.png
+shot welle9-c1m3-sieg.png
 # <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 3000
 waitfor state "bildschirmblende: aus" 600

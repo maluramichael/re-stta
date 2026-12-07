@@ -673,7 +673,8 @@ bool mode_listed(void* ctx, uint32_t width, uint32_t height, uint32_t bpp) {
 
 // DirectDraw-Wrapper im Spielordner (dgVoodoo2, vom Setup ab Windows 7 mitgeliefert, docs/installer.md)? Dann skaliert
 // der Wrapper das Bild selbst (ScalingMode stretched_ar). Der eigene Rand käme dazu: dgVoodoo sähe einen Modus in
-// Desktop-Größe und stauchte das schon gerahmte Bild noch einmal (Build-Rechner, 3.12.2026, Launcher mit "Full screen").
+// Desktop-Größe und stauchte das schon gerahmte Bild noch einmal (Build-Rechner, 3.12.2026, Launcher mit "Full
+// screen").
 bool ddraw_wrapper() {
     static int wrapper = -1;
     if (wrapper < 0) {
@@ -734,7 +735,7 @@ bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
     return true;
 }
 
-// ---- ABWEICHUNG (#3311, #3312, #3314,05.12.2026): Fenster und randlos. Im Fenstermodus (+0x1a0 == 0) legt
+// ---- ABWEICHUNG (#3311, #3312, #3314, 05.12.2026): Fenster und randlos. Im Fenstermodus (+0x1a0 == 0) legt
 // das erste driver_create das Fenster einmal an: Fenster mit Rahmen und Client exakt in der Launcher-Auflösung (passend
 // in die Arbeitsfläche des Monitors, sonst mit gleichem Seitenverhältnis kleiner) oder randlos über den ganzen Monitor
 // (HKCU\Software\re-stta DisplayMode = 1). Danach bleibt die Größe beim Spieler: Moduswechsel (Menü 640x480, Einsatz)
@@ -1682,7 +1683,7 @@ int __cdecl driver_create_10007020(void* obj, uint32_t window) {
         // ABWEICHUNG (#3311): Das Original setzte hier bei jedem Anlegen die Fenstergröße auf Modus plus Rahmen,
         // Menüleiste und Titel (SM_CXFRAME * 2 + Breite, SM_CYFRAME * 2 + SM_CYMENU + SM_CYCAPTION + Höhe), auch für
         // das randlose WS_POPUP-Fenster; bei 2560x1440 und 150 % Skalierung ragte es unten aus dem Bildschirm (HUD
-        // abgeschnitten,05.12.). Jetzt legt das erste Anlegen das Fenster an (oben), danach bleibt es.
+        // abgeschnitten, 05.12.). Jetzt legt das erste Anlegen das Fenster an (oben), danach bleibt es.
         window_first_setup(at<HWND>(ctx, 0x370), at(ctx, 0x1c4), at(ctx, 0x1c8));
         if (!update_client_area_10004e20()(ctx)) return -1;
         if (!set_cooperative_level_10004f80(ctx)) return -1;

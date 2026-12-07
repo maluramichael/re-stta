@@ -5,8 +5,8 @@
 // 0x58e9f0, 214 Einträge zu 32 Byte; docs/engine/objekte-einheiten.md 2.7). So hängen Dateiparser nicht an der
 // Spiellogik (Entscheidung docs/engine/architektur.md).
 //
-// Woher der Katalog kommt (eigene Tabelle im Repo oder zur Laufzeit aus der installierten Exe), entscheidet der Auftraggeber;
-// bis dahin ist das Paket für den Katalog gesperrt, Tests nutzen eine Attrappe.
+// Woher der Katalog kommt (eigene Tabelle im Repo oder zur Laufzeit aus der installierten Exe), entscheidet der
+// Auftraggeber; bis dahin ist das Paket für den Katalog gesperrt, Tests nutzen eine Attrappe.
 #pragma once
 
 #include <optional>

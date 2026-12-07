@@ -294,12 +294,12 @@ waitfor ui command_14 900
 objectives
 team
 retrieval
-shotwelle9-c1m2-ap-call-retrieval.png
+shot welle9-c1m2-ap-call-retrieval.png
 click command_14
 waitfor log "objectives have been met! SUCCESS" 3000
 waitfor log "Missionssteuerung: Ausgang gewonnen" 60
 state
-shotwelle9-c1m2-ap-sieg.png
+shot welle9-c1m2-ap-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M2: Nachbesprechung, C1M3
 waitfor state "einsatz: nein" 1800
@@ -374,7 +374,7 @@ end
 waitcmd "objectives" "c1m3_plasma_bugs: 2" 3600
 objectives
 team
-shotwelle9-c1m3-plasma5.png
+shot welle9-c1m3-plasma5.png
 # Verwundete wecken (ab 10 m).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -432,7 +432,7 @@ repeat 600
 end
 waitfor log "Found all wounded troopers" 600
 objectives
-shotwelle9-c1m3-verwundete.png
+shot welle9-c1m3-verwundete.png
 # Nachschub am Munitionsdepot 3 (691, 370).
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -480,7 +480,7 @@ end
 waitcmd "objectives" "c1m3_plasma_bugs: 1" 3600
 objectives
 team
-shotwelle9-c1m3-plasma6.png
+shot welle9-c1m3-plasma6.png
 # Zurück zum Depot 3, dann Plasma-Bug 7 im Norden aus rund 60 m.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -527,7 +527,7 @@ end
 waitcmd "objectives" "c1m3_plasma_bugs: 0" 3600
 objectives
 team
-shotwelle9-c1m3-plasma7.png
+shot welle9-c1m3-plasma7.png
 waitfor log "Cleared for retrieval" 3600
 retrieval
 # Rückholung: über Depot 2 (235, 475) zur Zone (170, 555).
@@ -558,7 +558,7 @@ wait 30
 sequences
 waitfor log "C1M3: Retrieval boat landed" 3600
 retrieval
-shotwelle9-c1m3-boot.png
+shot welle9-c1m3-boot.png
 # Einsteigen: wer neben der Zone an einem Kameraden lehnt, bekommt den Befehl erneut (bis alle an Bord sind).
 repeat 12
   if cmd "state" "ausgang: läuft"
@@ -571,7 +571,7 @@ waitfor log "C1M3: Mission completed" 3600
 waitfor log "objectives have been met! SUCCESS" 3600
 waitfor log "Missionssteuerung: Ausgang gewonnen" 600
 state
-shotwelle9-c1m3-sieg.png
+shot welle9-c1m3-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M3: Nachbesprechung, Speichern und Laden
 waitfor state "einsatz: nein" 1800
@@ -1017,7 +1017,7 @@ waitfor state "eingabe_frei: ja" 900
 wait 30
 state
 sequences
-shotwelle9-c1m6-start.png
+shot welle9-c1m6-start.png
 # Kamera zurück (Stufe 3), Strike-Team per Rahmen wählen.
 wait 30
 waitfor state "eingabe_frei: ja" 9000
@@ -1031,7 +1031,7 @@ order move 231.7,1116.5
 wait 162
 waitfor log "C1M6 Changed State [5]" 3000
 objectives
-shotwelle9-c1m6-klick-ss1.png
+shot welle9-c1m6-klick-ss1.png
 # Weg Richtung Station (erste rund 900 m).
 wait 5
 waitfor state "eingabe_frei: ja" 9000
@@ -1239,7 +1239,7 @@ order move 229.0,305.0
 wait 152
 team
 objectives
-shotwelle9-c1m6-klick-weg.png
+shot welle9-c1m6-klick-weg.png
 
 # SS3 vor der Station: Sequenz s3.
 waitfor state "eingabe_frei: ja" 900
@@ -1250,7 +1250,7 @@ order move 645.0,1089.8
 waitfor log "C1M6 Changed State [9]" 15000
 sequences
 team
-shotwelle9-c1m6-ss3-sequenz.png
+shot welle9-c1m6-ss3-sequenz.png
 waitfor log "C1M6 Changed State [11]" 3000
 # SS4 in der Station: Sequenz s4, Colonel Owen.
 waitfor state "eingabe_frei: ja" 900
@@ -1261,7 +1261,7 @@ order move 540.15,1133.1
 waitfor log "C1M6 Changed State [12]" 6000
 wait 90
 sequences
-shotwelle9-c1m6-ss4-owen.png
+shot welle9-c1m6-ss4-owen.png
 waitfor log "C1M6 Changed State [14]" 3000
 # Owen (select team wählt ihn mit) zurück nach SS3.
 waitfor state "eingabe_frei: ja" 900
@@ -1272,14 +1272,14 @@ select team
 waitfor state "eingabe_frei: ja" 9000
 order move 645.0,1089.8
 waitfor log "C1M6 Changed State [15]" 3000
-shotwelle9-c1m6-owen-am-ss3.png
+shot welle9-c1m6-owen-am-ss3.png
 # 45 s und 120 s halten, dann Rückholzone aktiv und Boot, sobald die Zone frei ist.
 waitfor log "C1M6 Changed State [17]" 9000
 objectives
 retrieval
 waitfor log "C1M6 Changed State [18]" 3000
 sequences
-shotwelle9-c1m6-rueckholboot.png
+shot welle9-c1m6-rueckholboot.png
 waitfor log "c1m6RET_IN.SSE (Kennung 4)" 3000
 # Einzeln in die Zone: wer sie betritt, ist an Bord (verborgen, nicht mehr wählbar). Integration Welle 9: die ganze
 # Auswahl samt Owen mit Formation 0 auf den Punkt, wiederholt, solange der Einsatz läuft (Kennungen hängen am Zug).
@@ -1293,10 +1293,10 @@ end
 team
 retrieval
 waitfor log "C1M6 Changed State [19]" 3000
-shotwelle9-c1m6-ret-out.png
+shot welle9-c1m6-ret-out.png
 waitfor log "Missionssteuerung: Ausgang gewonnen" 1800
 state
-shotwelle9-c1m6-sieg.png
+shot welle9-c1m6-sieg.png
 
 # ---------------------------------------------------------------- Sieg C1M6: C1M7
 waitfor state "einsatz: nein" 1800
@@ -1329,7 +1329,7 @@ shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-30-c1m7-start.png
 waitfor state "eingabe_frei: ja" 6000
 waitfor log "Make Strike team non-passive" 3000
 wait 200
-shotwelle9-c1m7-start.png
+shot welle9-c1m7-start.png
 # Kamera zurück (Stufe 3) und halb herumdrehen (am Kartenrand liegt das Team sonst unter dem Bild), Rahmen.
 wait 60
 waitfor state "eingabe_frei: ja" 9000
@@ -1465,7 +1465,7 @@ order move 123.0,163.0
 wait 132
 waitfor log "C1M7: Play SS1 dialogue" 3000
 team
-shotwelle9-c1m7-ss1.png
+shot welle9-c1m7-ss1.png
 # SS2: Bericht von Captain Barrie.
 waitfor state "eingabe_frei: ja" 9000
 select team
@@ -1518,7 +1518,7 @@ order move 223.0,412.0
 wait 142
 waitfor log "End dialog C1M7_Dialogue_SS2" 3000
 objectives
-shotwelle9-c1m7-ss2.png
+shot welle9-c1m7-ss2.png
 # 20 s Absturz, 15 s Notruf von Ensign DeSilva.
 waitfor log "End dialog C1M7_Dialogue_SS4" 3000
 # SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
@@ -1607,7 +1607,7 @@ order move 521.0,510.0
 wait 119
 waitfor log "Tanker triggered" 3000
 team
-shotwelle9-c1m7-ss5.png
+shot welle9-c1m7-ss5.png
 
 waitfor log "(pSSTask=00000001)" 3000
 # SS6: Ensign DeSilva befreien.
@@ -1630,7 +1630,7 @@ wait 383
 waitfor log "Rescue DeSilva triggered" 3000
 waitfor log "(pSSTask=00000002)" 3000
 team
-shotwelle9-c1m7-desilva.png
+shot welle9-c1m7-desilva.png
 # DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
 # gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
 waitfor state "eingabe_frei: ja" 9000
@@ -1724,7 +1724,7 @@ wait 258
 waitfor log "Spitters attacking Sigma5 triggered" 3000
 objectives
 team
-shotwelle9-c1m7-ss8.png
+shot welle9-c1m7-ss8.png
 # Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
 waitfor state "eingabe_frei: ja" 9000
 select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
@@ -1814,10 +1814,10 @@ team
 objectives
 nearest bug 829,1224
 nearest bug 948,1236
-shotwelle9-c1m7-spucker.png
+shot welle9-c1m7-spucker.png
 # Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
 waitfor log "Haul the brain away" 6000
-shotwelle9-c1m7-bergen.png
+shot welle9-c1m7-bergen.png
 waitfor log "End dialog C1M7_Dialogue_SS8" 3000
 retrieval
 # Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
@@ -1950,10 +1950,10 @@ team
 retrieval
 objectives
 waitfor log "Player troopers retrieved" 3000
-shotwelle9-c1m7-eskorte.png
+shot welle9-c1m7-eskorte.png
 # Die vier Begleiter gehen in die Zone, 4 s später "C1M7: Mission completed".
 waitfor log "Missionssteuerung: Ausgang gewonnen" 6000
-shotwelle9-c1m7-sieg.png
+shot welle9-c1m7-sieg.png
 # Ende von Kapitel 1: Nachbesprechung C1M7, Übersicht (Bericht zu Kapitel 2), Besprechung C2M1.
 
 # ---------------------------------------------------------------- Sieg C1M7: Ende von Kapitel 1, Besprechung C2M1

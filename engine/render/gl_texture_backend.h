@@ -7,8 +7,8 @@
 // - Filter und Adressierung beim Anlegen nach Vorgabe des Aufrufers (set_params); beim Zeichnen setzt sie
 //   GlBackend::bind_texture je Mischart neu (in GL Teil des Texturobjekts, in Direct3D Zustand der Stufe).
 // - Streaming-Textur für Videos (renderer.md 3.12, Meilenstein 7): auf Zweierpotenzen aufgerundet angelegt, damit
-//   auch alte Karten (XP-Testrechner: GeForce 7800 GTX) sie ohne Sonderweg zeichnen; das Bild steht oben links, nutzbar bis
-//   u_max/v_max. Neuer Inhalt per glTexSubImage2D.
+//   auch alte Karten (XP-Testrechner: GeForce 7800 GTX) sie ohne Sonderweg zeichnen; das Bild steht oben links, nutzbar
+//   bis u_max/v_max. Neuer Inhalt per glTexSubImage2D.
 // - Nur Funktionen bis OpenGL 1.2 (glTexImage2D, glTexSubImage2D, glTexParameteri mit GL_TEXTURE_MAX_LEVEL).
 //
 // Bindung: Anlegen und Aktualisieren stellen die vorher gebundene Textur wieder her, damit der Zwischenspeicher der
