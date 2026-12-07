@@ -79,7 +79,7 @@
 // Anzeige (Handbuch 5 bis 8, gehen vor restta.ini [Display], Umsetzung w9-anzeige):
 //   --mode window|borderless|fullscreen   Fenstermodus für diesen Lauf (im Hintergrundmodus nie Vollbild)
 //   --res BxH         Größe des Fensters bzw. des Vollbilds (wie [Display] Width, Height)
-//   --integer 0|1     ganzzahlige Skalierung mit 10-%-Regel (re::fit)
+//   --integer 0|1     ganzzahlige Skalierung ohne Beschnitt (re::fit, 13.71)
 //   --borders blur|black   Ränder neben dem Bild
 //   --mousecapture 0|1     Maus im laufenden Einsatz einfangen
 // Hintergrund (Handbuch 18): --background setzt zusätzlich RESTTA_BACKGROUND=1 für Kindprozesse (app/background.h).

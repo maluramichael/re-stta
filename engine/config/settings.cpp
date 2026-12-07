@@ -311,7 +311,7 @@ std::string format_file(const Settings& s, const Unknown& unknown) {
     kv("FullscreenMode", screen_mode_name(s.display.fullscreen_mode));
     line("; Fullscreen: old key, only read when Mode is missing");
     kv("Fullscreen", b(s.display.mode == ScreenMode::Fullscreen));
-    line("; IntegerScale: 1 = whole scale factors (crops at most 10 %, never shrinks by more than a quarter)");
+    line("; IntegerScale: 1 = whole scale factors (never crops, never shrinks by more than a quarter)");
     kv("IntegerScale", b(s.display.integer_scale));
     line("; Borders: blur or black");
     kv("Borders", border_style_name(s.display.borders));

@@ -43,7 +43,7 @@ public:
     // Beginn eines Bildes: ganzes Fenster schwarz und Tiefe 1.0 löschen (Ränder), dann Viewport und Scissor auf
     // display.viewport() und Grundzustand setzen.
     void begin_frame(const Display& display);
-    // Dasselbe mit den Vorgaben der Anzeige (ganzzahlig, 10-%-Regel); für die Testprogramme des GL-Teils.
+    // Dasselbe mit den Vorgaben der Anzeige (ganzzahlig ohne Beschnitt); für die Testprogramme des GL-Teils.
     void begin_frame(int window_w, int window_h, int logical_w, int logical_h);
     // Bis zum nächsten begin_frame bzw. invalidate_state im ganzen Fenster zeichnen (für die Ränder): Viewport und
     // Koordinaten sind Fensterpixel, ohne Scissor und Tiefentest.

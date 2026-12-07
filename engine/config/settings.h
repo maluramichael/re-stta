@@ -58,7 +58,7 @@ struct DisplaySettings {
     int max_fps = 250;                     // 0 = frei
     ScreenMode mode = ScreenMode::Window;  // Mode (Handbuch 7; Vollbild-Vorgabe beim Umschalten: randlos)
     ScreenMode fullscreen_mode = ScreenMode::Borderless;  // FullscreenMode: Ziel von Alt+Enter (borderless|fullscreen)
-    bool integer_scale = true;                            // IntegerScale = 0|1 (Handbuch 5, 10-%-Regel über re::fit)
+    bool integer_scale = true;                            // IntegerScale = 0|1 (Handbuch 5, re::fit ohne Beschnitt)
     BorderStyle borders = BorderStyle::Blur;              // Borders (Handbuch 6)
     bool mouse_capture = true;                            // MouseCapture = 0|1 (Handbuch 8, nur im laufenden Einsatz)
     float max_scale = 0.0f;                               // MaxScale: Obergrenze des Faktors der Oberfläche, 0 = keine

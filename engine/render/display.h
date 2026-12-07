@@ -12,9 +12,9 @@
 // - Modusliste: display_mode_compare_10006670 sortiert nach Farbtiefe, dann Breite, dann Höhe (vorzeichenlos);
 //   SPPD_GetDisplayMode (get_display_mode_10003f00) liefert den i-ten Eintrag der sortierten Liste.
 // - Skalierung und Ränder: im Original nicht vorhanden (Rückpuffer in Spielgröße, Blt in den Client-Bereich). Hier
-//   re::fit aus common/ (ein Faktor für beide Achsen, ganzzahlig mit 10-%-Regel und 25-%-Grenze, unter 1 gebrochen,
-//   MaxScale), mittig. Beim Aufrunden ist das Rechteck größer als das Fenster (x oder y negativ), die Ränder des
-//   Bildes fallen dann weg.
+//   re::fit aus common/ (ein Faktor für beide Achsen, ganzzahlig mit 25-%-Grenze, unter 1 gebrochen, MaxScale),
+//   mittig, ohne Beschnitt: Menü und HUD sind ein Bild mit Knöpfen am Rand, darum wird nie so aufgerundet, dass etwas
+//   wegfällt (640x480 in 1600x900 ergibt 1,875; Handbuch 5, Entscheidung 13.71). Das Rechteck liegt immer im Fenster.
 #pragma once
 
 #include "core/math.h"

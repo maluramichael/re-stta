@@ -195,7 +195,7 @@ Videos | Indeo 5 picture decoding | -
 
 Display | Window starts at the chosen size and mode | app: Fenstermodus beim Start, app: Fenster eines Laufs, app: Anzeige: Startschalter
 Display | Alt+Enter switches window and borderless full screen | app: Alt+Enter
-Display | Integer scaling with the 10 % rule and the 25 % limit | render: Skalierung 640x480, render: unter Faktor 1
+Display | Integer scaling with the 25 % limit that never crops the menu | render: Skalierung 640x480, render: Skalierung schneidet nie ab, render: unter Faktor 1
 Display | Menu keeps its aspect ratio and the mouse maps back | render: Briefkasten, input: window_to_game, render: logische Koordinaten
 Display | Blurred or black borders | render: Randraster, render: Randflächen, render: Randpixel
 Display | Mouse capture during missions | app: Mausfang, app: Fangrechteck

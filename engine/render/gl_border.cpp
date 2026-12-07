@@ -50,7 +50,7 @@ void GlBorderBlur::draw(GlBackend& backend, const Display& display) {
     if (!backend.ready()) return;
     const int ww = display.window_width(), wh = display.window_height();
     const DisplayRect image = display.viewport();
-    // Sichtbarer Teil des Bildes: beim Aufrunden ragt es über das Fenster.
+    // Sichtbarer Teil des Bildes, falls ein Rechteck über das Fenster ragt (image_rect liefert seit 13.71 keines).
     const int x0 = std::max(image.x, 0), y0 = std::max(image.y, 0);
     const int w = std::min(image.x + image.width, ww) - x0, h = std::min(image.y + image.height, wh) - y0;
     if (!has_borders(ww, wh, image) || w < 1 || h < 1) {

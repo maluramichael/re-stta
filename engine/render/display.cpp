@@ -10,9 +10,11 @@ namespace restta::render {
 
 DisplayRect image_rect(int window_w, int window_h, int logical_w, int logical_h, const DisplayOptions& options) {
     if (window_w <= 0 || window_h <= 0 || logical_w <= 0 || logical_h <= 0) return {0, 0, window_w, window_h};
-    const re::Fit f = re::fit(window_w, window_h, logical_w, logical_h, options.integer_scale, options.max_scale);
+    // Ohne Beschnitt (allow_crop = false, Handbuch 5, Entscheidung 13.71): Menü und HUD liegen in der einen logischen
+    // Fläche und tragen Knöpfe am Rand, nichts ist am Schirmrand verankert.
+    const re::Fit f = re::fit(window_w, window_h, logical_w, logical_h, options.integer_scale, options.max_scale, false);
     // re::fit rechnet in float: gerundet statt abgeschnitten, damit eine Achse, die das Fenster füllt, nicht um ein
-    // Pixel zu kurz wird. Die Ecke folgt wie in re::fit aus der Größe (floor, auch negativ beim Aufrunden).
+    // Pixel zu kurz wird. Die Ecke folgt wie in re::fit aus der Größe (floor).
     const int w = static_cast<int>(std::lround(static_cast<float>(logical_w) * f.scale));
     const int h = static_cast<int>(std::lround(static_cast<float>(logical_h) * f.scale));
     const int x = static_cast<int>(std::floor(static_cast<float>(window_w - w) * 0.5f));
