@@ -1,0 +1,8 @@
+# Galerie im README (tools/shots.ps1, Handbuch 21).
+# name | Bildunterschrift (englisch) | Argumente von restta (Skripte aus tools/restta-scripts)
+main-menu | Main menu | nomovies --script galerie-hauptmenue.txt
+briefing  | Briefing of the first campaign mission | nomovies --script galerie-besprechung.txt
+training  | Training: the camera flies in while the instructor talks | --mission C1M1A --shot-tick 450 --ticks 451
+landing   | Campaign: the dropship unloads the strike team | --mission C1M2 --shot-tick 600 --ticks 601
+radio     | Strike team in formation with talking head and objective | --mission C1M2 --shot-tick 1200 --ticks 1201
+selection | HUD with the whole strike team selected | --mission C1M2 --script galerie-auswahl.txt

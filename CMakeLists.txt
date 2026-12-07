@@ -20,6 +20,10 @@ add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>" "$<$<COMPILE_LANGUAGE:
 # für per LoadLibrary geladene DLLs nicht ein (stta-re.dll; D3D.dll im Image-Betrieb).
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/Zc:threadSafeInit->")
 add_compile_definitions(NOMINMAX)
+# Prüf-Builds für tools/check.ps1 (RE_CHECK=asan|leak, Handbuch 26): nach den eigenen Einstellungen, vor allen Zielen.
+# Der Wächter oben (32 Bit) lässt sie durch, check.ps1 baut mit vcvarsall x86. /WX setzt engine/CMakeLists.txt nur für
+# die Engine: der Nachbau unter src/ baut nicht ohne Warnung (stta_re, Entscheidung 13.58).
+include(cmake/ReCheck.cmake)
 
 # Windows XP (#3248): Thunks für die Vista-Importe der VS-2022-Laufzeit, in stta.exe, stta-re.dll und D3D.dll.
 # Subsystem 5.01 setzt jedes Ziel selbst; tools/check_xp.py prüft das Ergebnis.
@@ -50,6 +54,8 @@ target_link_options(stta PRIVATE /SUBSYSTEM:WINDOWS,5.01 /BASE:0x20000000 /DYNAM
 
 add_executable(re_tests tests/tests.cpp)
 target_link_libraries(re_tests PRIVATE re_core)
+# tests.cpp nutzt die Speichergrenze der Engine-Tests, die auf common/include/re/mem_limit.h weiterleitet.
+target_include_directories(re_tests PRIVATE common/include)
 enable_testing()
 add_test(NAME re_tests COMMAND re_tests)
 

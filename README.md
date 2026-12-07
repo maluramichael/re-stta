@@ -7,11 +7,39 @@
 
 A full reverse engineering of **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000, English PC version). The goal is a working executable built from our own code that runs the game with the assets of an existing installation, plus a fully named Ghidra project.
 
-How it gets there: `stta.exe` loads the original executable and replaces its functions one by one with rebuilt code from `stta-re.dll`. Every rebuilt function is checked in the running game. Once everything is replaced, the original executable is no longer needed. Details in `docs/architektur.md`.
+The work comes in two stages. The rebuild (`stta.exe` and `stta-re.dll`) loads the original executable and replaces its functions with rebuilt code; it is playable today and ships as a setup. The engine rewrite (`restta`) is a clean engine written from scratch that needs no original code at all; it is still being built.
 
 This repository contains no game files. You need your own copy of the game (the Nvidia patch from 29 Oct 2001 is the main target).
 
+## Status
+
+<!-- status:start -->
+**Rebuilt: 3940 of 3940 functions (100.00 %), 1364327 of 1364327 bytes (100.00 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 08:39, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
+
+![Progress](docs/fortschritt.svg)
+<!-- status:end -->
+
+<!-- engine-status:start -->
+**Engine rewrite (`restta`): 142 of 183 game features with a passing test (78 %).** Files 12/12, Front end 11/14, Campaign 6/6, Missions 51/76, World 5/5, Graphics 4/5, Units 8/9, Weapons 7/9, AI 3/5, Sequences 3/3, Retrieval 2/2, HUD 5/8, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 1/2, Platforms 0/2. As of 2026-12-07 02:54, details in [docs/engine-progress.md](docs/engine-progress.md).
+
+![Engine progress](docs/engine-progress.svg)
+<!-- engine-status:end -->
+
+## Screenshots
+
+The engine rewrite running with the assets of a retail installation. All pictures are taken by `tools/shots.ps1` from the engine's own frame buffer.
+
+<!-- gallery:start -->
+| | |
+|---|---|
+| ![Main menu](docs/images/main-menu.jpg)<br>Main menu | ![Briefing of the first campaign mission](docs/images/briefing.jpg)<br>Briefing of the first campaign mission |
+| ![Training: the camera flies in while the instructor talks](docs/images/training.jpg)<br>Training: the camera flies in while the instructor talks | ![Campaign: the dropship unloads the strike team](docs/images/landing.jpg)<br>Campaign: the dropship unloads the strike team |
+| ![Strike team in formation with talking head and objective](docs/images/radio.jpg)<br>Strike team in formation with talking head and objective | ![HUD with the whole strike team selected](docs/images/selection.jpg)<br>HUD with the whole strike team selected |
+<!-- gallery:end -->
+
 ## Install
+
+This installs the rebuild.
 
 1. Install the game from CD as usual (1.0, patch 1.1 or the Nvidia patch).
 2. Download `restta-setup-<version>.exe` from the [releases](https://github.com/maluramichael/re-stta/releases), run it and click Install. It finds the game folder, brings it to the Nvidia patch, backs up every file it replaces and adds a launcher with display settings.
@@ -25,41 +53,48 @@ Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt fil
 
 - **"This game version is not supported yet"**: the setup knows the files of the English 1.0 CD, patch 1.1 and the Nvidia patch. Other pressings or languages have a different `StarshipTroopers.exe`. Install the official patch 1.1 over the game, it replaces `StarshipTroopers.exe` and `D3D.dll` completely, then run the setup again. If that does not help, open an [issue](https://github.com/maluramichael/re-stta/issues) and attach `restta-setup.log` from your Temp folder (`%TEMP%`): it lists the checksums the setup found.
 - **The game closes right after start**: please attach `stta-re.log` and `stta-d3d.log` from the game folder to an issue. If the game is installed under `C:\Program Files`, Windows keeps them in `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\...` instead.
-## Progress
-
-<!-- status:start -->
-**Rebuilt: 3940 of 3940 functions (100.00 %), 1364327 of 1364327 bytes (100.00 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 08:39, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
-
-![Progress](docs/fortschritt.svg)
-<!-- status:end -->
 
 ## Engine rewrite
 
 <!-- engine:start -->
-With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine) (developed in the `engine` branch): modern C++, OpenGL 2.1 (runs on Windows XP), one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild above serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
+With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine) (developed in the `engine` branch): modern C++20, OpenGL 2.1 with a Windows XP target, one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
 
-**Status (wave 8, 4 Dec 2026):** milestone 6 of 9. The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win. All 25 missions load and run, the training missions chain into each other and save games work. In the first campaign mission the strike team lands, holds formation and destroys most of the bugholes, but still loses its lieutenant in close combat before the last one. The intro movies are left out for now. Next up: close combat, scripted sequences and the remaining campaign missions.
+**Where it stands (after wave 8):** milestone 6 of 9.
 
-| Training mission with HUD | Campaign mission C1M2 | Campaign mission C1M3 |
-|---|---|---|
-| ![Training mission](docs/screenshots/engine-welle7-c1m1a-hud.jpg) | ![C1M2](docs/screenshots/engine-welle8-c1m2-wanzenloch.jpg) | ![C1M3](docs/screenshots/engine-welle7-c1m3-trupp.jpg) |
+- The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win.
+- All 25 missions load and run. Training missions chain into each other, save games work, and the briefings show map, text and platoon.
+- Dropships and the retrieval boat fly their scripted sequences.
+- In the first campaign mission the strike team destroys four of the five bugholes, then loses its lieutenant in close combat. No campaign mission has been won in a real run yet.
+- The intro movies are left out: there is no video decoder.
 
-Screenshots taken by `restta.exe --shot` with the assets of a retail installation.
+**Building and running** (Windows, Visual Studio 2022, from the repository root):
+
+```sh
+cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
+cmake --build build --config Release --target restta restta_tests
+build/Release/restta_tests.exe          # set RESTTA_DATA to the game folder for the tests that read game files
+build/Release/restta.exe --data <game folder>
+```
+
+**Speed mode** is for development and changes nothing unless a switch is given: `--mission NAME --seed N` starts a mission directly with fixed random numbers, `--platoon FILE` with a fixed team, `--headless` runs without a visible window or sound, `--speed N` runs the logic faster than real time, `--shot-tick T` saves a picture after logic tick `T`, `--record` and `--replay` save and repeat the input of a mission, and `--script FILE` drives menus and missions with commands (click by widget name, wait for text, read the state). Test runs only use commands a player has.
 <!-- engine:end -->
 
 ## Layout
 
+How the engine is put together: [`docs/architecture.md`](docs/architecture.md).
+
+- `engine/`: the engine rewrite (`restta`), its tests and tools. `common/`: code shared with other game rebuilds.
 - `src/launcher`: `stta.exe`, starts the game and injects the rebuild.
 - `src/setup`: `restta-setup.exe`, setup and launcher for players (`docs/installer.md`).
 - `src/re`: `stta-re.dll`, the rebuilt functions (`src/re/game/<subsystem>.cpp`), each marked with its original address.
 - `src/d3d`: own `D3D.dll`, forwards to the original renderer until its exports are rebuilt.
 - `ghidra/`: scripts that rebuild the Ghidra project reproducibly and import and export symbols.
 - `symbols/`: symbol lists (`Name 0xADDRESS f|l`) per game version and module.
-- `progress/`: function lists from Ghidra and the progress history, the basis for the numbers above.
+- `progress/`: function lists from Ghidra, the feature list of the engine and the progress histories, the basis for the numbers above.
 - `docs/`: notes per subsystem, every claim with address and evidence (German).
-- `tests/`, `tools/`: unit tests, test runner for the game, progress script.
+- `tests/`, `tools/`: unit tests of the rebuild, test runner for the game, progress and screenshot scripts.
 
-Building and testing: `CLAUDE.md` (German).
+Building and testing the rebuild: `CLAUDE.md` (German).
 
 ## Related
 
