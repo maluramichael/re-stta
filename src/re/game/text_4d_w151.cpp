@@ -143,7 +143,7 @@ int __cdecl c3m3_trigger_4d9d30(int a, void* p, int code) {
         case 0x40: {
             bt_log(str(0x577764));
             // Nutzlast für 0x161d; das zweite Wort lässt das Original ungesetzt (hier 0).
-            int payload[5] = {0, 0, 0x3f400000, 0x3f800000, 0x40000000};
+            int payload[6] = {0, 0, 0x3f400000, 0x3f800000, 0x40000000};
             at<uint32_t>(p, 0xc) |= 0x40;
             input_dispatch(global_5b7ef0_get(), 0x161d, to_i32(payload), 0);
             const int r = sound_play_plain_volume_4f4c10(0x2b5, global_5b7f18_get() + 0x18);
@@ -222,7 +222,7 @@ int __cdecl c3m3_update_egg_fall_4db860(int a, void* p) {
         if (!(f & 0x4000) && v > g_float_55c4a8) {
             at<uint32_t>(p, 8) = f | 0x4000;
             // Nutzlast für 0x161d; das zweite Wort lässt das Original ungesetzt (hier 0).
-            int payload[5] = {0, 0, 0x3e000000, 0x3e000000, 0x3e000000};
+            int payload[6] = {0, 0, 0x3e000000, 0x3e000000, 0x3e000000};
             input_dispatch(global_5b7ef0_get(), 0x161d, to_i32(payload), 0);
         }
         if (v > g_float_55c858) c3m3_egg_fall_impact_4dba30(a, p);

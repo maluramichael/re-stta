@@ -3307,15 +3307,17 @@ int __cdecl align_prog_to_entry_48edf0(int target, const char* name) {
     array_compact_48e620(prog);
     fn_48ec90(prog, entry);
     void* best = best_entry_48e740(prog, nullptr);
-    int reply[4] = {};
-    float scratch[8] = {};
+    // Ein Block von 48 Byte (SUB ESP,0x30): Nachricht 0x41f füllt ihn ganz, die Position steht ab +0x10. Getrennt als
+    // reply[4] und scratch[8] überschrieb die Antwort die Rücksprungadresse.
+    int reply[12] = {};
+    float* const pos = reinterpret_cast<float*>(&reply[4]);
     if (at<int>(prog, 0x60) && best && input_dispatch(at<int>(best, 0xcc), 0x41f, reinterpret_cast<int>(reply), 0)) {
         if (reply[0] == 3 || reply[0] == 5) {
-            fn_48dcb0(target, prog, 0x266, scratch, &at<float>(prog, 0x50), at<int>(prog, 0x5c), 1);
+            fn_48dcb0(target, prog, 0x266, pos, &at<float>(prog, 0x50), at<int>(prog, 0x5c), 1);
             return 1;
         }
         if (reply[0] == 0xc) {
-            fn_48dcb0(target, prog, 0x26e, scratch, &at<float>(prog, 0x50), at<int>(prog, 0x5c), 1);
+            fn_48dcb0(target, prog, 0x26e, pos, &at<float>(prog, 0x50), at<int>(prog, 0x5c), 1);
             return 1;
         }
     }

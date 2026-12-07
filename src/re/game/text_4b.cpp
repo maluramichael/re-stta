@@ -2733,9 +2733,9 @@ int __cdecl object_raise_z_to_ground_4b5360(void* p) {
     pos[1] = at<float>(p, 4);
     pos[2] = at<float>(p, 8) + g_float_55c4b0;
     float far_dist = 1000000.0f;
-    float out[2] = {0.0f, 0.0f};
+    float out[3] = {0.0f, 0.0f, 0.0f};  // Trefferpunkt x, y, z
     const int r = ray_sphere_tree_trace_549420(global_5b7f14_get(), pos, dir, 1000.0f, out, &far_dist);
-    if (r != 0 && out[1] > at<float>(p, 8)) at<float>(p, 8) = out[1];
+    if (r != 0 && out[2] > at<float>(p, 8)) at<float>(p, 8) = out[2];
     return r;
 }
 RE_HOOK(0x4b5360, object_raise_z_to_ground_4b5360, "83 ec 24 56 8b 74 24 2c 56");

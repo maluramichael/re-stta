@@ -3439,7 +3439,7 @@ int __cdecl c1m7_begin_mission_4d1380(int a, void* p) {
     input_dispatch(a, 0x915, n + 0x10, 0);
     sound_play_slot_plain_4f4870(0x32a, nullptr);
     c1m7_find_drip_nodes_4d31d0(reinterpret_cast<int>(p));
-    const uint32_t rec[5] = {1, 0, 0x3f000000, 0x3f400000, 0x3fc00000};
+    const uint32_t rec[6] = {1, 0, 0x3f000000, 0x3f400000, 0x3fc00000};
     input_dispatch(global_5b7ef0_get(), 0x161d, reinterpret_cast<int>(rec), 0);
     fn_48f060(global_5b7ec4_get(), 0x266, 0x574cb8, 0, 0, 1, 0, 1);
     uint8_t* q = global_5b859c_addr();
@@ -4336,7 +4336,7 @@ int __cdecl fn_4d4170(int a, void* pv) {
     auto unlocked = [p](uint8_t bit) { return (at<uint8_t>(p, 0x2c) & bit) != 0; };
     switch (at<uint32_t>(p, 0x18)) {
         case 1: {
-            int t[5] = {1, 0, 0x3f000000, 0x40800000, 0x40800000};  // t[1] setzt das Original nicht
+            int t[6] = {1, 0, 0x3f000000, 0x40800000, 0x40800000};  // t[1] setzt das Original nicht
             input_dispatch(global_5b7ef0_get(), 0x161d, reinterpret_cast<int>(t), 0);
             at(p, 0x4c) = 0;
             at<uint32_t>(p, 0x50) = 0x3f800000;

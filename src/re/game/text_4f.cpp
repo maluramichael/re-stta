@@ -3218,7 +3218,7 @@ void __cdecl sound_effect_slot_add_4fa750(uint8_t* p, uint32_t idx, const int* p
     e = at<uint8_t*>(p, 8) + off;
     at<int>(e, 0x14) = p4[0];
     at<int>(e, 0x18) = p4[1];
-    const int vec[3] = {pos[0], pos[1], pos[2]};
+    const int vec[7] = {pos[0], pos[1], pos[2], 0, 0, 0, 0x3f800000};  // 0x538f00 kopiert 7 Dwords
     const int a0 = p4[0];
     const int a1 = p4[1];
     const int tbl = table_5bb148_int(0x10);
@@ -3401,7 +3401,7 @@ int __cdecl nodes_type_8_params_msg_4fe6e0() {
                               &type) == 1) {
             uint8_t params[0x74] = {};
             params_init_by_type_4fe3f0(params, static_cast<unsigned>(type));
-            if (at<int>(params, 0x48) != 0) {
+            if (at<int>(params, 0x40) != 0) {  // Original: [ESP+0x58] nach zwei PUSHes, also params+0x40
                 at<int>(params, 4) = at<int>(obj, 0x10);
                 at<int>(params, 8) = at<int>(obj, 0x14);
                 at<int>(params, 0xc) = at<int>(obj, 0x18);

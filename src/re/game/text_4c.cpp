@@ -552,7 +552,7 @@ int __cdecl create_effect_1c13_4c5120(void* a, uint32_t* v, int idx) {
     const int t = table_5bb148_int(6);
     if (!t) return 0;
     if (!v) return t;
-    uint32_t s[28] = {};
+    uint32_t s[29] = {};
     s[0] = 0x2e2;
     s[1] = v[0];
     s[2] = v[1];

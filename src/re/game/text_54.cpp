@@ -4314,8 +4314,8 @@ uint32_t __cdecl ray_vs_bounds_54a280(uint8_t* obj, float* pos, float* dir, floa
     loc[0] = at<uint32_t>(ctx, 0x1dbc);
     loc[1] = at<uint32_t>(ctx, 0x1dc0);
     loc[2] = at<uint32_t>(sub, 0);
-    at<float>(loc, 0x10) = at<float>(sub, 8) + at<float>(ctx, 0x1dbc);
-    at<float>(loc, 0x14) = at<float>(sub, 0xc) + at<float>(ctx, 0x1dc0);
+    at<float>(loc, 0xc) = at<float>(sub, 8) + at<float>(ctx, 0x1dbc);     // x-Maximum
+    at<float>(loc, 0x10) = at<float>(sub, 0xc) + at<float>(ctx, 0x1dc0);  // y-Maximum
     loc[5] = at<uint32_t>(sub, 4);
     g_dat_5c6d78 = t;
     g_dat_5c6d4c = obj;

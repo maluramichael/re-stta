@@ -230,7 +230,7 @@ int __cdecl smoke_created_501250(const float* p) {
     if (!t || !p) return t;
     bt_log(reinterpret_cast<const char*>(0x58784c), static_cast<double>(p[0]), static_cast<double>(p[1]),
            static_cast<double>(p[2]));
-    uint32_t b[0x1c] = {};
+    uint32_t b[0x1d] = {};
     b[0x00 / 4] = 0x2e2;
     memcpy(&b[1], p, 12);
     b[0x1c / 4] = 0;

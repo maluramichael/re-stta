@@ -2087,7 +2087,9 @@ void __cdecl slot_flags_collect_4acf70(void* a, void* b, uint32_t* f1, uint32_t*
     if (input_dispatch(at(n, 0xcc), 0x21c, 0, 0)) return;
     *f1 |= 0x3ff;
     const int s = send_122_49ab00();
-    int ids[2] = {-1, -1};
+    // Vier Plätze wie im Original (SUB ESP,0x14): Nachricht 0x248 schreibt mehr als die zwei ausgewerteten. Mit
+    // ids[2] überschrieb sie die Rücksprungadresse (Absturz in c3m7).
+    int ids[4] = {-1, -1, -1, -1};
     input_dispatch(at(n, 0xcc), 0x248, reinterpret_cast<int>(ids), 0);
     for (int i = 0; i < 2; ++i) {
         if (ids[i] == 0xba || ids[i] == 0xbb) {
