@@ -33,6 +33,14 @@ unchanged() {
   fi
 }
 
+# Nie Commits mit Claude als Co-Author ausliefern, auch keine alten, die ein Merge zurückholt (so geschehen mit
+# a72c593 am 04.12.2026; der commit-msg-Hook sieht nur neue Commits).
+attributed=$(printf '%s\n' "$refs" | while read -r _ sha _; do
+  case "$sha" in '' | 0000000000000000000000000000000000000000) continue ;; esac
+  git log -i -E --grep='^co-authored-by:.*(claude|anthropic)|generated with .{0,2}claude code' --format=%h "$sha"
+done)
+[ -z "$attributed" ] || fail "Commits mit Claude-Attribution, erst die Meldungen bereinigen: $attributed"
+
 if [ -f tools/check-names.ps1 ]; then
   pwsh -NoProfile -File tools/check-names.ps1 > /dev/null || fail "pwsh tools/check-names.ps1 meldet doppelte Typnamen"
 fi
