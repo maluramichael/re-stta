@@ -1,0 +1,16 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Starship Troopers: Terran Ascendancy",
+  "system": "PC (Windows)",
+  "wikidata": "Q3968415",
+  "type": "port",
+  "original": { "region": "World", "revision": "Nvidia patch (29 Oct 2001)", "sha1": "1e1ae372967b745f863bbb544d4cc2052ed85501" },
+  "project": "re-stta",
+  "status": "paused",
+  "targets": ["Windows"],
+  "approach": "Own C++ engine written from the reverse-engineered executable and file formats, plus a function-by-function rebuild of the exe. Reads the player's own game data.",
+  "notes": "All 3940 functions of the executable are rebuilt; that version is playable and ships as a setup. The new engine is not finished: scripted runs win campaign missions 2 to 6 with a player's commands, the last mission of chapter one is open, and intro videos are not shown.",
+  "help": ["playtesting", "bug reports"],
+  "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
+  "tags": ["strategy", "tactics", "reverse-engineering", "engine"]
+}
