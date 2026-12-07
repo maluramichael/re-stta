@@ -1,5 +1,6 @@
 // GL-Teil des Renderers (docs/engine/renderer.md 4.2, Arbeitspaket R1): Shaderpaar GLSL 1.20 für ScreenVertex,
-// 1x1-Weißtextur, Streaming-VBO, BlendState auf GL anwenden, Briefkasten über glViewport und glScissor, Zeichnen
+// 1x1-Weißtextur, Streaming-VBO, BlendState auf GL anwenden, Bildrechteck aus render::Display über glViewport und
+// glScissor, unscharfe Ränder (GlBorderBlur, render/gl_border.cpp), Zeichnen
 // von ScreenVertex-Dreiecken mit 16-Bit-Indizes. Texturen hochladen kommt mit w3-tex (render/gl_texture_backend.cpp);
 // hier nimmt bind_texture einen fertigen GL-Texturnamen.
 //
@@ -11,6 +12,8 @@
 
 #include "core/result.h"
 #include "render/blend_state.h"
+#include "render/border_blur.h"
+#include "render/display.h"
 #include "render/gl_api.h"
 #include "render/types.h"
 
@@ -37,9 +40,14 @@ public:
     void shutdown();
     bool ready() const { return program_ != 0; }
 
-    // Beginn eines Bildes: ganzes Fenster schwarz und Tiefe 1.0 löschen (Ränder des Briefkastens), dann Viewport und
-    // Scissor auf die logische Fläche logical_w x logical_h, mittig ohne Strecken, und Grundzustand setzen.
+    // Beginn eines Bildes: ganzes Fenster schwarz und Tiefe 1.0 löschen (Ränder), dann Viewport und Scissor auf
+    // display.viewport() und Grundzustand setzen.
+    void begin_frame(const Display& display);
+    // Dasselbe mit den Vorgaben der Anzeige (ganzzahlig, 10-%-Regel); für die Testprogramme des GL-Teils.
     void begin_frame(int window_w, int window_h, int logical_w, int logical_h);
+    // Bis zum nächsten begin_frame bzw. invalidate_state im ganzen Fenster zeichnen (für die Ränder): Viewport und
+    // Koordinaten sind Fensterpixel, ohne Scissor und Tiefentest.
+    void begin_window_space();
     // Löschen innerhalb der logischen Fläche (wie SPPD_ClearScreen: Farbe und/oder Tiefe 1.0).
     void clear(bool colour, bool depth, Argb colour_value);
 
@@ -104,6 +112,40 @@ private:
     bool texture_mips_ = false;
     bool tex_params_valid_ = false;
     bool index_error_logged_ = false;
+};
+
+// Unscharfe Ränder (Handbuch 6; Rechnung in render/border_blur.h, Umsetzung render/gl_border.cpp): Das Bild geht per
+// glCopyTexSubImage2D in eine Textur mit automatischen Mip-Stufen (GL_GENERATE_MIPMAP, GL 1.4, kein FBO), eine kleine
+// Stufe wird zurückgelesen, auf der CPU auf 32x24 gemittelt und bilinear neben das Bild gezeichnet. Neu gerechnet
+// wird nur alle kInterval Bilder; zurückgelesen wird die Kopie vom letzten Mal (die GPU ist damit längst fertig),
+// nur nach einem Größenwechsel sofort.
+class GlBorderBlur {
+public:
+    static constexpr int kInterval = 4;
+
+    struct Stats {
+        uint32_t updates = 0;     // Neuberechnungen des Rasters
+        double total_ms = 0.0;    // Zeit darin (Rücklesen, Mitteln, Hochladen, Kopieren)
+        double average_ms() const { return updates ? total_ms / updates : 0.0; }
+    };
+
+    void shutdown();  // Texturen freigeben, solange der GL-Kontext lebt
+    // Nach dem letzten Zeichnen des Bildes, vor dem swap: Ränder neben display.viewport() füllen. Ohne Ränder
+    // (Bild deckt das Fenster) kostet der Aufruf nichts.
+    void draw(GlBackend& backend, const Display& display);
+    const Stats& stats() const { return stats_; }
+
+private:
+    void read_grid();  // aus der Mip-Stufe der letzten Kopie rechnen und hochladen
+
+    GLuint copy_ = 0, grid_texture_ = 0;
+    int copy_w_ = 0, copy_h_ = 0;
+    int age_ = 0;  // Bilder seit der letzten Kopie
+    bool pending_ = false;
+    bool grid_valid_ = false;
+    BlurGrid grid_;
+    std::vector<uint8_t> pixels_;
+    Stats stats_;
 };
 
 }  // namespace restta::render

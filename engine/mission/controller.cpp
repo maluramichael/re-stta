@@ -109,7 +109,10 @@ void MissionController::check_nodes() {
     if (!nav_) return;
     if (unit_nodes_.size() < units_.id_limit()) unit_nodes_.resize(units_.id_limit(), kUnseen);
     units_.for_each([&](const Unit& u) {
-        if (!u.alive() || u.kind == game::units::UnitKind::Object) return;
+        // Integration Welle 9 (Befund w9-c1m6): nur bewegliche Einheiten. Das Original meldet 0x913 beim Knotenwechsel
+        // bewegter Einheiten (vehicle_set_node_4a0bf0); die Festungsmauer von C1M6 löste sonst SS4 sofort aus.
+        if (!u.alive() || u.kind == game::units::UnitKind::Object || u.kind == game::units::UnitKind::Structure)
+            return;
         uint32_t node = nav::kNoIndex;
         if (const auto r = nav_->region_at(u.position)) node = nav_->region(*r).node;
         uint32_t& last = unit_nodes_[u.id];

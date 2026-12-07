@@ -211,6 +211,12 @@ Engine::Engine(const CommandLine& command_line)
             command_line_.mission = h->level;
             command_line_.seed = h->seed;
             command_line_.platoon_path = h->platoon;
+            // Integration Welle 9 (w9-schnappschuss): logische Fläche der Aufnahme wie --res, sonst entschiede
+            // restta.ini (Treffertests der Maus hängen an der Fläche).
+            if (h->area_width > 0 && h->area_height > 0) {
+                command_line_.res_width = h->area_width;
+                command_line_.res_height = h->area_height;
+            }
             log::info("Wiederholung: %s, Saat %u, Zug %s", h->level.c_str(), h->seed,
                       h->platoon.empty() ? "Vorgabe" : h->platoon.c_str());
         }
@@ -342,6 +348,8 @@ void Engine::link_services() {
     // Welle 7 (w7-ablauf): Ergebnis des letzten Einsatzes für die Nachbesprechung; jede Wahl eines Einsatzes setzt
     // 0x5bb1a4 der Wurzel (Training nach dem Sieg zurück in die Trainingsauswahl, 13.18).
     fe.last_mission_result = [this] { return mission_host_.last_result(); };
+    // Integration Welle 9: --seed gilt auch für neue Züge (Abnahmeläufe über eine neue Kampagne wiederholbar).
+    fe.random_seed = [this] { return command_line_.seed; };
     connect_training_flag(front_end_, flow_host_);
 
     // ---------------------------------------------------------------- MissionHost (Klasse 4)
@@ -436,6 +444,7 @@ void Engine::link_services() {
         ms.locale = &locale_;
         ms.renderer = &renderer_;
         ms.set_input_enabled = [this](bool on) { return mission_host_.set_input_enabled(on); };
+        ms.input_enabled = [this] { return mission_host_.input_enabled(); };
         ms.dev = command_line_.dev;
         scene->attach(std::make_unique<MissionSystems>(*scene, std::move(ms)));
         // --sweep: Zähler nach den Einhängern der Systeme in Phase E (Ereignisse des Ticks sind dann gesammelt).
@@ -550,21 +559,27 @@ bool Engine::load_settings() {
         log::warn("Einstellungen: kein Spielordner, Vorgaben (keine %s angelegt)", config::kSettingsFile);
         return true;
     }
-    settings_location_ = config::choose_settings_location(game_dir_, platform::user_config_dir(),
-                                                          command_line_.settings_path, config::dir_writable);
-    config::RegistrySource legacy;
-    Diagnostics diag;
-    settings_ = config::load_or_create_settings_at(settings_location_, legacy, &diag);
-    log::info("Einstellungen: %s (%s)", settings_location_.path().c_str(),
-              config::settings_place_name(settings_location_.place));
-    for (const Diagnostic& d : diag) {
-        if (d.line > 0) log::warn("Einstellungen, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
-        else log::warn("Einstellungen: %s (%s)", d.text.c_str(), d.code.c_str());
+    // Hintergrundmodus (13.45): restta.ini nur mit --settings lesen und schreiben, sonst Vorgaben im Speicher.
+    if (background_ && command_line_.settings_path.empty()) {
+        log::info("Einstellungen: Hintergrundmodus ohne --settings, Vorgaben (keine %s)", config::kSettingsFile);
+    } else {
+        settings_location_ = config::choose_settings_location(game_dir_, platform::user_config_dir(),
+                                                              command_line_.settings_path, config::dir_writable);
+        config::RegistrySource legacy;
+        Diagnostics diag;
+        settings_ = config::load_or_create_settings_at(settings_location_, legacy, &diag);
+        log::info("Einstellungen: %s (%s)", settings_location_.path().c_str(),
+                  config::settings_place_name(settings_location_.place));
+        for (const Diagnostic& d : diag) {
+            if (d.line > 0) log::warn("Einstellungen, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
+            else log::warn("Einstellungen: %s (%s)", d.text.c_str(), d.code.c_str());
+        }
     }
     // Anwenden (options_apply 0x402fe0): Benutzerauflösung für den Wechsel ins Spiel, Detailstufe der Texturen
     // (fn_4edb00 wie gfx::detail_flags). Ton und Lautstärken wendet das Tonsystem der Integration an.
-    flow_host_.links().game_width = settings_.display.width;
-    flow_host_.links().game_height = settings_.display.height;
+    const config::DisplaySettings shown = effective_display(settings_.display, command_line_);  // mit --res
+    flow_host_.links().game_width = shown.width;
+    flow_host_.links().game_height = shown.height;
     const gfx::DetailFlags detail = gfx::detail_flags(settings_.options.detail_10);
     if (detail.applies) textures_.set_low_res_effects(detail.effects_low_res);
     set_save_root();
@@ -672,11 +687,9 @@ void Engine::load_locale() {
 }
 
 bool Engine::open_window() {
-    platform::WindowConfig wc;  // 640x480 wie das Front End (game_init 0x401e70)
-    wc.fullscreen = (command_line_.fullscreen || settings_.display.fullscreen) && !background_;
-    wc.activate = !background_;
-    wc.visible = !command_line_.headless;  // kopflos: nur der GL-Kontext (13.42)
-    if (!window_.open(wc)) return false;  // Grund steht im Log
+    // Größe aus --res bzw. restta.ini (Vorgabe 640x480 wie das Front End, game_init 0x401e70), im Hintergrund ohne
+    // Aktivierung, kopflos nur der GL-Kontext (13.42); den Modus stellt DisplayControl ein.
+    if (!window_.open(start_window_config(settings_.display, command_line_, background_))) return false;
     // Anzeige (Vorbereitung Welle 9, app/display_control.h): Modus, Alt+Enter, Mausfang; Umsetzung w9-anzeige.
     DisplayControl::Links dl;
     dl.window = &window_;
@@ -691,6 +704,16 @@ bool Engine::open_window() {
     }
     display_ = std::make_unique<DisplayControl>(std::move(dl));
     display_->apply_start(settings_.display, command_line_);
+    display_->attach_display(renderer_.display());  // Skalierung und Ränder dieses Laufs
+    // "display shot PFAD": das Fenster samt Rändern (shot liest nur die logische Fläche).
+    display_->set_window_shot([this](std::string_view path) -> std::optional<std::string> {
+        if (!debug_ || !renderer_.ready()) return std::nullopt;
+        int w = 0, h = 0;
+        const std::vector<uint8_t> rgb = renderer_.read_window_rgb(w, h);
+        const std::string native = debug_->resolve_path(path);
+        if (!write_png_file(native, w, h, rgb)) return std::nullopt;
+        return native;
+    });
     const platform::GlInfo gl = window_.gl_info();
     log::info("OpenGL: %s | %s | %s", gl.vendor.c_str(), gl.renderer.c_str(), gl.version.c_str());
     log::info("OpenGL 2.0 (glCreateShader): %s", platform::gl_proc("glCreateShader") ? "da" : "fehlt");
@@ -725,19 +748,23 @@ void Engine::open_audio() {
     std::atomic<int>& left_frames = tone_frames_;
     std::atomic<bool>& live = sound_live_;
     audio::SoundSystem& sound = sound_;
+    // Hintergrundmodus (13.45): mischen wie sonst, damit Zählungen und Logzeilen gleich bleiben, Ausgabe stumm.
+    const bool silent = background_;
     // Bis SoundSystem::init den Mischer eingestellt hat (Mixer::configure), liefert der Rückruf Stille; danach rendert
     // er den Mischer. Mit --tone überdeckt der Sinus die ersten 0,5 s.
-    if (!audio_.open(want, [tone, ch, &left_frames, &live, &sound](int16_t* out, int frames) {
+    if (!audio_.open(want, [tone, ch, silent, &left_frames, &live, &sound](int16_t* out, int frames) {
             if (live.load(std::memory_order_acquire)) {
                 sound.mixer().render(out, frames);
             } else {
                 std::memset(out, 0, static_cast<size_t>(frames) * ch * sizeof(int16_t));
             }
             const int left = left_frames.load();
-            if (left <= 0) return;
-            const int n = left < frames ? left : frames;
-            tone->render(out, n, ch);
-            left_frames -= n;
+            if (left > 0) {
+                const int n = left < frames ? left : frames;
+                tone->render(out, n, ch);
+                left_frames -= n;
+            }
+            if (silent) std::memset(out, 0, static_cast<size_t>(frames) * ch * sizeof(int16_t));
         })) {
         return;
     }

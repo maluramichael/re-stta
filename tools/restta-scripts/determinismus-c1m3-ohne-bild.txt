@@ -1,0 +1,18 @@
+# Determinismus ohne jeden Bildbefehl (Paket w9-zeitraffer): kopflos wird in diesem Lauf nie gezeichnet, mit Fenster
+# laufend. Gleiche Werte heißen: kein Teil der Logik hängt an einem gezeichneten Bild.
+# Rot, solange app/mission_scene.cpp die Ansicht für Wanzenlöcher und Mausgesten (last_view) erst beim Zeichnen setzt
+# (mission_systems.cpp: BugholeParams::camera_point). Gemessen am 6.12.: ab Tick 1500 verschiedene Werte; mit der
+# Ansicht je Tick gleich.
+# simtests: --mission C1M3 --seed 1
+# vergleich: --speed 30
+# vergleich: --headless --speed 0
+# auflösung: 1024x768
+waitfor state "tick: 300 " 100000
+simhash
+waitfor state "tick: 1500 " 100000
+simhash
+waitfor state "tick: 3000 " 100000
+simhash
+waitfor state "tick: 6000 " 100000
+simhash
+quit

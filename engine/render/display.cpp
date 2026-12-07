@@ -1,16 +1,23 @@
 // Anzeige ohne OpenGL (Belege in display.h).
 #include "render/display.h"
 
-#include "render/blend_state.h"
+#include "re/scale.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace restta::render {
 
-DisplayRect letterbox_rect(int window_w, int window_h, int logical_w, int logical_h) {
-    // Dieselbe Rechnung wie der GL-Viewport, nur y von oben gezählt.
-    const ViewportRect gl = letterbox(window_w, window_h, logical_w, logical_h);
-    return {gl.x, window_h - (gl.y + gl.height), gl.width, gl.height};
+DisplayRect image_rect(int window_w, int window_h, int logical_w, int logical_h, const DisplayOptions& options) {
+    if (window_w <= 0 || window_h <= 0 || logical_w <= 0 || logical_h <= 0) return {0, 0, window_w, window_h};
+    const re::Fit f = re::fit(window_w, window_h, logical_w, logical_h, options.integer_scale, options.max_scale);
+    // re::fit rechnet in float: gerundet statt abgeschnitten, damit eine Achse, die das Fenster füllt, nicht um ein
+    // Pixel zu kurz wird. Die Ecke folgt wie in re::fit aus der Größe (floor, auch negativ beim Aufrunden).
+    const int w = static_cast<int>(std::lround(static_cast<float>(logical_w) * f.scale));
+    const int h = static_cast<int>(std::lround(static_cast<float>(logical_h) * f.scale));
+    const int x = static_cast<int>(std::floor(static_cast<float>(window_w - w) * 0.5f));
+    const int y = static_cast<int>(std::floor(static_cast<float>(window_h - h) * 0.5f));
+    return {x, y, w, h};
 }
 
 bool Display::set_logical_size(int width, int height) {

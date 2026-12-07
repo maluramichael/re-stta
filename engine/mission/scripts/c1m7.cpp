@@ -36,8 +36,9 @@
 // Abbildung der Nachrichten des Originals auf die Ereignisse der Engine (13.27):
 //   1 Create, 2 Destroy           -> create(), destroy()
 //   8 je Bild                     -> tick(): erst alle neuen Ereignisse, dann on_frame()
-//   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>" (mission/script.h), nur Einheiten der Partei Human
-//                                    (das Original prüft Flag 0x10000 und die Partei des Menschen, send_11b_49adc0)
+//   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>" (mission/script.h), nur Soldaten der Partei Human
+//                                    (das Original prüft Flag 0x10000 und die Partei des Menschen, send_11b_49adc0;
+//                                    siehe on_node)
 //   0x915 Landung                 -> direkt aus begin_mission (das Original schickt sie sich selbst, synchron); ein
 //                                    DropshipLanded der Engine liest das Skript nicht (C1M7 hat kein Landungsschiff)
 //   0x917 Rückholboot gelandet    -> direkt nach dem Ende von SS8 (an sich selbst) und RetrievalBoatLanded
@@ -214,11 +215,13 @@ void C1m7Script::on_event(ScriptHost& host, const GameEvent& e) {
 }
 
 // 0x913: Knoten betreten. Das Original prüft, dass die Mission läuft (global_5b7e84_get), Flag 0x10000 der Einheit
-// und die Partei des Menschen; hier: lebende Einheit der Partei Human, kein Objekt.
+// und die Partei des Menschen. Die Nachricht entsteht dort nur beim Knotenwechsel einer bewegten Einheit
+// (vehicle_set_node_4a0bf0), die Steuerung der Engine meldet auch stehende Strukturen (die Munitionslager tragen das
+// Typflag Terraner); darum hier nur lebende Soldaten der Partei Human (wie C1M6).
 void C1m7Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
     if (!running(host)) return;
     const Unit* u = host.units().find(unit);
-    if (!u || !u->alive() || u->side != Side::Human || u->kind == game::units::UnitKind::Object) return;
+    if (!u || !u->alive() || u->side != Side::Human || u->kind != game::units::UnitKind::Soldier) return;
     const auto is = [&](std::string_view n) { return files::iequals(note, n); };
     if (is("SS1")) {  // 0x5690b8
         if (!(bits_ & kC1m7BitSs1)) trigger(host, kC1m7BitSs1);

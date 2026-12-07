@@ -162,6 +162,18 @@ std::optional<float> World::ground_height(float x, float y) const {
     return grid;
 }
 
+std::optional<float> World::ground_below(float x, float y, float z_from) const {
+    const Impl& m = *impl_;
+    if (!m.loaded) return std::nullopt;
+    const auto grid = m.field.height_at(x, y);
+    if (!grid) return std::nullopt;
+    if (!(z_from > *grid)) return grid;
+    const Ray down{{x, y, z_from}, {0.0f, 0.0f, -1.0f}};
+    const auto hit = m.ray_objects(down, z_from - *grid, kClassRayTest);
+    if (hit && *grid < hit->hit.point.z) return hit->hit.point.z;
+    return grid;
+}
+
 std::optional<WorldHit> World::raycast(const Ray& ray, float max_t, uint32_t class_mask) const {
     const Impl& m = *impl_;
     if (!m.loaded) return std::nullopt;

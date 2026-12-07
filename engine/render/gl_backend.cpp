@@ -142,10 +142,20 @@ void GlBackend::shutdown() {
 }
 
 void GlBackend::begin_frame(int window_w, int window_h, int logical_w, int logical_h) {
+    Display d;
+    d.set_logical_size(logical_w, logical_h);
+    d.set_window_size(window_w, window_h);
+    begin_frame(d);
+}
+
+void GlBackend::begin_frame(const Display& display) {
     if (!gl_) return;
+    const int window_w = display.window_width(), window_h = display.window_height();
     window_w_ = window_w;
     window_h_ = window_h;
-    viewport_ = letterbox(window_w, window_h, logical_w, logical_h);
+    // Bildrechteck der Anzeige; GL zählt y von unten.
+    const DisplayRect r = display.viewport();
+    viewport_ = {r.x, window_h - (r.y + r.height), r.width, r.height};
 
     // Ränder: ganzes Fenster schwarz, Tiefe 1.0.
     glDisable(GL_SCISSOR_TEST);
@@ -155,9 +165,18 @@ void GlBackend::begin_frame(int window_w, int window_h, int logical_w, int logic
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClearDepth(1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    logical_w_ = logical_w;
-    logical_h_ = logical_h;
+    logical_w_ = display.logical_width();
+    logical_h_ = display.logical_height();
     apply_base_state();
+}
+
+void GlBackend::begin_window_space() {
+    if (!gl_ || window_w_ <= 0 || window_h_ <= 0) return;
+    glViewport(0, 0, window_w_, window_h_);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    gl_->UseProgram(program_);
+    gl_->Uniform2f(u_scale_, 2.0f / static_cast<float>(window_w_), -2.0f / static_cast<float>(window_h_));
 }
 
 void GlBackend::invalidate_state() {
@@ -193,7 +212,7 @@ void GlBackend::apply_base_state() {
     const GlApi& gl = *gl_;
     const int logical_w = logical_w_, logical_h = logical_h_;
 
-    // Briefkasten.
+    // Bildrechteck der Anzeige.
     glViewport(viewport_.x, viewport_.y, viewport_.width, viewport_.height);
     glScissor(viewport_.x, viewport_.y, viewport_.width, viewport_.height);
     glEnable(GL_SCISSOR_TEST);

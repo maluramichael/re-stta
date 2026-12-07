@@ -84,6 +84,10 @@ public:
     // Bodenhöhe an (x, y): größere von Gitterhöhe und Treffer eines Strahls von z = 600 nach unten (Länge 1000) gegen
     // Kartenobjekte ohne kInstanceNoRayTest (ground_height_max_5061e0); leer außerhalb der Karte.
     std::optional<float> ground_height(float x, float y) const;
+    // Bodenhöhe unter einem Punkt (seit der Integration von Welle 9): wie ground_height, aber der Strahl gegen die
+    // Kartenobjekte beginnt bei z_from statt bei 600; Decken über z_from (Tunnel) zählen nicht. ABWEICHUNG (Näherung):
+    // Das Original (ground_height_objects_488fd0) prüft für Einheiten nur die Objekte am Wegnetzknoten (F-Zeilen).
+    std::optional<float> ground_below(float x, float y, float z_from) const;
     // Nächster Treffer gegen Terrain und Kartenobjekte, deren Klassenwert class_mask schneidet (Vorgabe Strahlmaske
     // 0x40); dir muss nicht normiert sein.
     std::optional<WorldHit> raycast(const Ray& ray, float max_t, uint32_t class_mask = kClassRayTest) const;

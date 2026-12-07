@@ -1,7 +1,6 @@
 // Abspieler der Skriptsequenzen (mission/sequence_player.h, Paket w8-sequenzen): Zeit, Ende, Rate, Schleife, Abbruch,
-// Kamera, Objekte der Klassen, Nachrichten an die Mission, Darsteller; Klassentabelle gegen die Exe; Sequenzen der
+// Kamera, Objekte der Klassen, Nachrichten an die Mission, Darsteller; Sequenzen der
 // Installation (C1M2 DropShip, Rückholboote, C1M4 Transporter, alle Sequenzen von Kapitel 1 bis zum Ende).
-#include "exe_image.h"
 #include "test.h"
 
 #include "core/files.h"
@@ -12,7 +11,6 @@
 #include "world/sse_file.h"
 
 #include <algorithm>
-#include <cstring>
 #include <map>
 #include <memory>
 #include <optional>
@@ -50,7 +48,8 @@ struct Rig {
         h.spawn = [this](const SpawnRequest& r) {
             spawned.push_back(r);
             units::Unit u;
-            u.kind = units::UnitKind::Object;
+            u.type = r.type;
+            u.kind = r.type == units::kNoType && r.type_name.empty() ? units::UnitKind::Object : units::UnitKind::Soldier;
             u.side = r.side;
             u.flags = r.flags;
             u.label = r.label;
@@ -125,69 +124,6 @@ std::string ship_text() {
 }
 
 }  // namespace
-
-TEST("mission: Sequenz Klassentabelle Suchregeln") {
-    CHECK_EQ(sequence_classes().size(), size_t{23});
-    const SequenceClassEntry* c = find_sequence_class("ssc1m4ss1");  // ohne Groß-/Kleinschreibung (0x538280)
-    REQUIRE(c != nullptr);
-    CHECK_EQ(c->name, std::string_view("SSC1M4SS1"));
-    CHECK(find_sequence_class("ssc1m4TRUCKDROPIN") == nullptr);  // in der Exe nicht angemeldet
-    CHECK(find_sequence_class("FlareEffect2") == nullptr);
-    // ORIGINAL: "SetUnitMode" steht zweimal; pair_table_lookup_51ca20 liefert den ersten (Wert 0, ohne Fall).
-    const SequenceCommandEntry* e = find_sequence_command(*c, "setunitmode");
-    REQUIRE(e != nullptr);
-    CHECK_EQ(e->value, 0);
-    CHECK(e->action == SequenceAction::None);
-    CHECK_EQ(find_sequence_command(*c, "PickupTrucksGone")->message, 0x93d);
-    // ORIGINAL: Das Frachtschiff kennt "Die" nicht, nur "Die2" (Wert -1, ohne Wirkung).
-    const SequenceClassEntry* cargo = find_sequence_class("SSCargoShipM");
-    REQUIRE(cargo != nullptr);
-    CHECK(find_sequence_command(*cargo, "Die") == nullptr);
-    CHECK(find_sequence_command(*cargo, "Die2")->action == SequenceAction::Die);
-    // 0x915 beim Schließen der Tür, 0x917 bei Land (Rückholboot).
-    CHECK_EQ(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorClose")->message, 0x915);
-    CHECK(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorOpen")->action == SequenceAction::Sound);
-    CHECK_EQ(find_sequence_command(*find_sequence_class("SSRetrievalBoat"), "land")->message, 0x917);
-}
-
-TEST("mission: Sequenz Klassentabelle gegen die Exe (Namen, Paartabellen, Modelle, Nummern im Code)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    for (const SequenceClassEntry& c : sequence_classes()) {
-        const std::string where = std::string(c.name) + ": ";
-        if (exe.cstring(c.name_address) != c.name) test::fail(__FILE__, __LINE__, where + "Name");
-        for (size_t i = 0; i < c.commands.size(); ++i) {
-            const uint32_t at = c.table_address + static_cast<uint32_t>(i) * 8;
-            if (exe.cstring(exe.u32(at)) != c.commands[i].name || exe.i32(at + 4) != c.commands[i].value)
-                test::fail(__FILE__, __LINE__, where + "Paartabelle Eintrag " + std::to_string(i));
-        }
-        if (!c.model.empty() && exe.cstring(c.model_address) != c.model) test::fail(__FILE__, __LINE__, where + "Modell");
-        if (!c.init_object.empty() && exe.cstring(c.init_object_address) != c.init_object)
-            test::fail(__FILE__, __LINE__, where + "Objekt aus Nachricht 1");
-        // Jede Nachrichten- und Tonnummer steht als push imm32 (68 xx xx xx xx) im Code der Klasse.
-        const auto code = exe.bytes(c.code, c.code_size);
-        REQUIRE(code.size() == c.code_size);
-        const auto pushed = [&](int32_t v) {
-            const uint8_t p[5] = {0x68, static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8),
-                                  static_cast<uint8_t>(v >> 16), static_cast<uint8_t>(v >> 24)};
-            return std::search(code.begin(), code.end(), p, p + 5) != code.end();
-        };
-        for (const SequenceCommandEntry& e : c.commands) {
-            if (e.message != 0 && !pushed(e.message)) test::fail(__FILE__, __LINE__, where + std::string(e.name) + " Nachricht");
-            if (e.sound >= 0 && !pushed(e.sound)) test::fail(__FILE__, __LINE__, where + std::string(e.name) + " Ton");
-        }
-        for (const SequenceInitMessage& m : c.init_messages)
-            if (!pushed(m.message)) test::fail(__FILE__, __LINE__, where + "Nachricht aus Nachricht 1");
-    }
-    // Klasse 0x1f: Rate 1.0 beim Anlegen (push 0x3f800000 vor field30_exchangef_51cbf0) und Meldung 0xc13 am Ende.
-    const auto h = exe.bytes(0x51bbc0, 676);
-    const uint8_t c13[5] = {0x68, 0x13, 0x0c, 0x00, 0x00};
-    CHECK(std::search(h.begin(), h.end(), c13, c13 + 5) != h.end());
-    CHECK_EQ(exe.cstring(0x58ac58), std::string("SS: [%s] Starting! Fsynch=0x%x\n"));
-    CHECK_EQ(exe.cstring(0x58abec), std::string("SS: [%s] Killed!\n"));
-}
 
 TEST("mission: Sequenz endet nach Length/4800 s mit genau einem SequenceEnded, Rate 2 halbiert die Dauer") {
     Rig r;
@@ -373,7 +309,7 @@ TEST("mission: Sequenz Rückholboot meldet die Landung und bleibt, zwei Sequenze
 TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     Rig r;
     r.texts["a.sse"] = def(480, 3) +
-                       "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"EndTacF\" \"X\" \" \"\n"
+                       "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"NichtDa\" \"X\" \" \"\n"
                        "[C1]\nName=Trooper01\nNPK=2\nP0=0 0 0 0 0 0 0 0 0 0\nP1=480 0 0 0 0 0 0 3000 0 0\nNCK=1\n"
                        "N0=0\nN0C0=8 \"X\" \"Fly\" \" \"\n"
                        "[C2]\nName=Camera\nNPK=1\nP0=0 0 0 0 0 0 0 0 0 0\nNCK=1\nN0=0\nN0C0=1 1\n";
@@ -393,7 +329,7 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     CHECK_NEAR(r.units.find(actor)->position.x, 30.0, 1e-4);
     CHECK(!r.units.find(actor)->has(units::UnitScripted));  // wieder frei
     CHECK(r.units.find(second)->has(units::UnitScripted));  // war vorher gesetzt (ohne Komponente Trooper02)
-    CHECK(r.spawned.empty());                                // EndTacF ist hier unbekannt
+    CHECK(r.spawned.empty());                                // NichtDa ist keine Klasse
 
     // Destruktor: Kamera frei, auch wenn die Sequenz noch läuft.
     Rig d;
@@ -539,7 +475,19 @@ TEST("mission: Sequenz alle Sequenzen von Kapitel 1 laufen bis zum Ende") {
             (void)start_sequence(r.q, 1, path, game::kSequenceCamera);
             r.step();
             const int want = static_cast<int>((f->length + 159) / 160);
-            const int n = r.run_until_end(1, want + 5);
+            // ssc1m5ss4 "Pause" hält die Sequenz an, bis die Mission die Rate wieder setzt.
+            int n = -1;
+            for (int t = 1; t <= want + 5 && n < 0; ++t) {
+                if (!r.player->running().empty() && r.player->running()[0].rate == 0.0) {
+                    GameEvent go;
+                    go.kind = EventKind::SequenceRate;
+                    go.a = 1;
+                    go.value = 1.0f;
+                    r.q.push(go);
+                }
+                r.step();
+                if (r.count(EventKind::SequenceEnded) > 0) n = t;
+            }
             if (n != want) test::fail(__FILE__, __LINE__, path + ": Ende nach " + std::to_string(n) + " Ticks");
             if (r.count(EventKind::SequenceEnded) != 1) test::fail(__FILE__, __LINE__, path + ": SequenceEnded");
             if (!r.cameras.empty() && r.cameras.back().has_value()) test::fail(__FILE__, __LINE__, path + ": Kamera");

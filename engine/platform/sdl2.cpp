@@ -1,5 +1,6 @@
 // SDL2-Backend für Linux und macOS: Fenster, OpenGL-2.1-Kontext, Eingabe-Ereignisse, Rohbewegung, Cursormodus,
-// Vollbild, Bildschirmmodi, Ton, Einstieg main.
+// Fenstermodi, Alt+Enter, Mausfang, Bildschirmmodi, Ton, Einstieg main. Regeln wie win32.cpp (Handbuch 7, 8, 18);
+// bisher nur übersetzt, nicht laufend geprüft.
 // Wird nur außerhalb von Windows gebaut (engine/CMakeLists.txt). Zeit und Dateien kommen aus posix.cpp.
 #include "platform/platform.h"
 
@@ -138,7 +139,9 @@ struct Window::Impl {
     SDL_Window* window = nullptr;
     SDL_GLContext context = nullptr;
     bool quit = false;
-    bool fullscreen = false;
+    WindowMode mode = WindowMode::Windowed;
+    SDL_Scancode swallowed_enter = SDL_SCANCODE_UNKNOWN;  // Enter von Alt+Enter kommt nicht an
+    bool clipped = false;                                 // set_mouse_clip hat gefangen
     std::deque<Event> events;
     InputState input;
     WindowConfig config;
@@ -148,6 +151,16 @@ struct Window::Impl {
     void push(const Event& e) {
         apply_event(input, e);
         events.push_back(e);
+    }
+
+    void release_mouse_clip() {
+        if (!window || !clipped) return;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+        SDL_SetWindowMouseRect(window, nullptr);
+#else
+        if (!grab) SDL_SetWindowGrab(window, SDL_FALSE);
+#endif
+        clipped = false;
     }
 
     // Cursormodus auf SDL abbilden. Captured: relative Maus (Zeiger versteckt und im Fenster gehalten, xrel/yrel
@@ -187,8 +200,8 @@ bool Window::open(const WindowConfig& config) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN;
-    if (config.fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
+    // Kopflos (visible = false): nie zeigen.
+    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (config.visible ? SDL_WINDOW_SHOWN : SDL_WINDOW_HIDDEN);
     w.window = SDL_CreateWindow(config.title ? config.title : "", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 config.width, config.height, flags);
     if (!w.window) {
@@ -201,8 +214,8 @@ bool Window::open(const WindowConfig& config) {
         close();
         return false;
     }
-    w.fullscreen = config.fullscreen;
-    if (config.activate) SDL_RaiseWindow(w.window);
+    if (config.fullscreen) set_window_mode(WindowMode::Fullscreen);
+    if (config.visible && config.activate) SDL_RaiseWindow(w.window);
     SDL_StartTextInput();
     // Rohbewegung braucht unter SDL keine Anmeldung: jedes SDL_MOUSEMOTION trägt xrel/yrel.
     log::info("Rohbewegung: bereit, SDL_MOUSEMOTION xrel/yrel");
@@ -217,6 +230,7 @@ void Window::close() {
         if (w.grab) SDL_SetWindowGrab(w.window, SDL_FALSE);
         SDL_ShowCursor(SDL_ENABLE);
     }
+    w.release_mouse_clip();
     w.grab = false;
     if (w.context) SDL_GL_DeleteContext(w.context);
     if (w.window) SDL_DestroyWindow(w.window);
@@ -242,6 +256,21 @@ bool Window::pump() {
             e.type = ev.type == SDL_KEYDOWN ? EventType::KeyDown : EventType::KeyUp;
             e.key = key_from_scancode(ev.key.keysym.scancode);
             e.repeat = ev.key.repeat != 0;
+            // Alt+Enter: einmal je Druck umschalten, das Enter kommt nicht an; im Hintergrund ohne Wirkung.
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_RETURN && (ev.key.keysym.mod & KMOD_ALT)) {
+                if (!e.repeat && w.config.activate) {
+                    Event t;
+                    t.type = EventType::DisplayToggle;
+                    w.push(t);
+                }
+                w.swallowed_enter = ev.key.keysym.scancode;
+                break;
+            }
+            if (w.swallowed_enter != SDL_SCANCODE_UNKNOWN && ev.key.keysym.scancode == w.swallowed_enter) {
+                if (ev.type == SDL_KEYUP) w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
+                if (ev.type == SDL_KEYUP || e.repeat) break;
+                w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
+            }
             w.push(e);
             break;
         case SDL_TEXTINPUT: {
@@ -290,7 +319,10 @@ bool Window::pump() {
             if (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
                 e.type = EventType::FocusGained;
                 w.push(e);
-            } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+            } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
+                       ev.window.event == SDL_WINDOWEVENT_MINIMIZED) {
+                w.release_mouse_clip();
+                w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
                 e.type = EventType::FocusLost;
                 w.push(e);
             } else if (ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
@@ -317,26 +349,66 @@ void Window::swap() { SDL_GL_SwapWindow(impl_->window); }
 void Window::set_vsync(bool on) { SDL_GL_SetSwapInterval(on ? 1 : 0); }
 
 bool Window::set_fullscreen(bool on) {
+    set_window_mode(on ? WindowMode::Fullscreen : WindowMode::Windowed);
+    return on == fullscreen();
+}
+
+bool Window::fullscreen() const { return impl_->mode != WindowMode::Windowed; }
+
+// Randlos ist SDL_WINDOW_FULLSCREEN_DESKTOP, exklusiv der nächste Modus nach Größe (SDL_GetClosestDisplayMode) mit
+// Rückfall auf randlos. Zurück ins Fenster stellt SDL die vorige Lage und Größe selbst her.
+bool Window::set_window_mode(WindowMode mode) {
     Impl& w = *impl_;
-    if (!w.window) return false;
-    if (SDL_SetWindowFullscreen(w.window, on ? SDL_WINDOW_FULLSCREEN : 0) != 0) {
+    if (!w.window || mode == w.mode) return false;
+    if (mode != WindowMode::Windowed && !w.config.activate) {
+        log::info("Vollbild: im Hintergrundmodus nie");
+        return false;
+    }
+    if (w.mode != WindowMode::Windowed && SDL_SetWindowFullscreen(w.window, 0) != 0) {
         log::warn("Vollbild: %s", SDL_GetError());
         return false;
     }
-    w.fullscreen = on;
+    w.mode = WindowMode::Windowed;
+    if (mode == WindowMode::Fullscreen) {
+        SDL_DisplayMode wanted = {}, found = {};
+        wanted.w = w.config.width;
+        wanted.h = w.config.height;
+        const int display = std::max(SDL_GetWindowDisplayIndex(w.window), 0);
+        if (SDL_GetClosestDisplayMode(display, &wanted, &found) && SDL_SetWindowDisplayMode(w.window, &found) == 0 &&
+            SDL_SetWindowFullscreen(w.window, SDL_WINDOW_FULLSCREEN) == 0) {
+            w.mode = mode;
+            return true;
+        }
+        log::warn("Vollbild: %s, randlos", SDL_GetError());
+        mode = WindowMode::Borderless;
+    }
+    if (mode == WindowMode::Borderless) {
+        if (SDL_SetWindowFullscreen(w.window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+            log::warn("Vollbild: %s", SDL_GetError());
+            return false;
+        }
+        w.mode = mode;
+    }
     return true;
 }
 
-bool Window::fullscreen() const { return impl_->fullscreen; }
+WindowMode Window::window_mode() const { return impl_->mode; }
 
-// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-anzeige).
-bool Window::set_window_mode(WindowMode mode) { return set_fullscreen(mode != WindowMode::Windowed); }
-
-WindowMode Window::window_mode() const {
-    return impl_->fullscreen ? WindowMode::Fullscreen : WindowMode::Windowed;
+// Nur mit Fokus. Ab SDL 2.0.18 auf das Rechteck, davor nur auf das ganze Fenster.
+void Window::set_mouse_clip(const int* rect) {
+    Impl& w = *impl_;
+    if (!w.window || !rect || !(SDL_GetWindowFlags(w.window) & SDL_WINDOW_INPUT_FOCUS)) {
+        w.release_mouse_clip();
+        return;
+    }
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    const SDL_Rect r = {rect[0], rect[1], rect[2], rect[3]};
+    SDL_SetWindowMouseRect(w.window, &r);
+#else
+    SDL_SetWindowGrab(w.window, SDL_TRUE);
+#endif
+    w.clipped = true;
 }
-
-void Window::set_mouse_clip(const int* /*rect*/) {}
 
 void Window::size(int& width, int& height) const {
     width = height = 0;
@@ -346,7 +418,7 @@ void Window::size(int& width, int& height) const {
 // main_window_center 0x403a20 über SDL: SDL legt das Fenster mittig auf seinen Bildschirm (ohne Fokuswechsel).
 bool Window::center() {
     Impl& w = *impl_;
-    if (!w.window || w.fullscreen) return false;
+    if (!w.window || w.mode != WindowMode::Windowed) return false;
     SDL_SetWindowPosition(w.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     int x = 0, y = 0, cx = 0, cy = 0;
     SDL_GetWindowPosition(w.window, &x, &y);

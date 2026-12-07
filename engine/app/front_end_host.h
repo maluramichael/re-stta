@@ -78,6 +78,8 @@ public:
         // Seit Welle 7 (w7-ablauf, Entscheidung 13.18): Zustand 0x5bb1a4 der Wurzel (Training) setzen, bei jeder Wahl
         // eines Einsatzes (mission_selected, preselect_mission). Engine: connect_training_flag. Leer: keine Wirkung.
         std::function<void(bool training)> set_training;
+        // Seit der Integration von Welle 9: Saat neuer Züge (Engine: --seed). Leer: Uhrzeit.
+        std::function<std::optional<uint32_t>()> random_seed;
     };
 
     // Gewählter Einsatz (mission_selected).
@@ -118,6 +120,9 @@ public:
     ui::MovieOutput* movie_output() override { return links_.movie_output ? links_.movie_output() : nullptr; }
     const mission::MissionResult* last_mission_result() const override {
         return links_.last_mission_result ? links_.last_mission_result() : nullptr;
+    }
+    std::optional<uint32_t> random_seed() const override {
+        return links_.random_seed ? links_.random_seed() : std::nullopt;
     }
     void mission_selected(std::string_view level_name, bool training) override;
     // platoons/<file_name> in die Wurzel der eigenen Stände (13.14). false ohne Wurzel, bei ungültigem Namen

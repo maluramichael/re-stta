@@ -1,0 +1,68 @@
+# Determinismus (Entscheidung 13.43, Paket w9-zeitraffer): gleiche Saat und gleiche Eingabe je Tick ergeben denselben
+# Zustand, egal ob nach der Uhr mit Bildern oder kopflos so schnell wie möglich. tools/simtests.ps1 führt dieses Skript
+# einmal je Zeile "vergleich:" aus und verlangt dieselbe Folge der Zeilen "simhash" und "tick".
+# Aufruf: pwsh -File tools/simtests.ps1 -Exe <restta.exe> -Data <Spielordner> -Only determinismus
+# simtests: --mission C1M2 --seed 1
+# vergleich: --speed 2
+# vergleich: --headless --speed 0
+# auflösung: 1024x768
+#
+# Regeln für Skripte, die so verglichen werden sollen:
+# - Eingaben und simhash an festen Ticks (waitfor state "tick: N " mit Leerzeichen dahinter), nie "wait N": ohne
+#   Speed-Modus zählt das Bilder, im Speed-Modus Ticks.
+# - Beide Läufe im Speed-Modus: ohne ihn (--speed 1 mit Fenster) läuft das Skript je Bild, und ein langsames Bild
+#   überspringt unter Last einen verlangten Tick (gemessen am 6.12.: bis Tick 1900 gleiche Werte, Tick 2300 verpasst).
+# - Feste Auflösung (Kopfzeile "auflösung:"), weil die Kameradrehung an Pixeln des Zeigers hängt.
+# - Klicken erst, wenn die Kamera steht (der Trupp ist angekommen): die Gesten rechnen mit der zuletzt gezeichneten
+#   Ansicht, die ohne Speed-Modus zwischen zwei Ticks überblendet ist.
+# Befehle ändern den Zustand nur wie ein Spieler (drag, key, click). Weg und Kameradrehungen wie in c1m2-sieg.txt.
+
+# Start: Landung über die Tabelle, Trupp um (466, 716). Herauszoomen, Rahmen um den Trupp, Formation Extended Line.
+waitfor state "tick: 60 " 100000
+simhash
+key KpMinus
+key KpMinus
+key KpMinus
+waitfor state "tick: 90 " 100000
+drag world:455,724 world:478,708 left 10
+waitfor state "tick: 120 " 100000
+state
+key F3
+waitfor state "tick: 130 " 100000
+drag 250,240 431,240 right 10
+waitfor state "tick: 160 " 100000
+click world:511.0,703.2 right
+waitfor state "tick: 200 " 100000
+simhash
+waitfor state "tick: 600 " 100000
+simhash
+click world:546.7,700.5 right
+waitfor state "tick: 700 " 100000
+simhash
+# DropShip mit Dialog ab etwa Tick 1029.
+waitfor state "tick: 1000 " 100000
+drag 375,240 306,240 right 10
+waitfor state "tick: 1030 " 100000
+click world:579.2,715.0 right
+waitfor state "tick: 1100 " 100000
+simhash
+waitfor state "tick: 1450 " 100000
+drag 312,240 368,240 right 10
+waitfor state "tick: 1500 " 100000
+simhash
+click world:623.8,709.3 right
+waitfor state "tick: 1900 " 100000
+simhash
+drag 359,240 322,240 right 10
+waitfor state "tick: 1940 " 100000
+click world:665.0,716.0 right
+# Am ersten Wanzenloch: Kampf mit Zufall (Waffen, Bugs).
+waitfor state "tick: 2300 " 100000
+simhash
+waitfor state "tick: 2600 " 100000
+simhash
+waitfor state "tick: 3000 " 100000
+simhash
+objectives
+units
+quit

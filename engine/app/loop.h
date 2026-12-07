@@ -95,8 +95,9 @@ public:
     // Laden nicht max_catch_up Ticks nachgeholt werden.
     void settle_clock();
     // Speed-Faktor während des Laufs ändern (wie LoopConfig::speed; seit der Vorbereitung von Welle 9: Zeitraffer bis
-    // zum Ende einer Wiederholung, app/replay.h). Platzhalter bis w9-zeitraffer: ohne Wirkung.
+    // zum Ende einer Wiederholung, app/replay.h). Wirkt nach dem laufenden Tick.
     void set_speed(int factor);
+    int speed() const;  // laufender Faktor (für "state", app/speed.h speed_state_text)
 
     uint64_t ticks() const;   // ausgeführte Ticks
     uint64_t frames() const;  // gezeichnete Bilder

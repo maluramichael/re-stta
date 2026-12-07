@@ -1,0 +1,217 @@
+// Entscheidungen der Anzeige ohne Fenster (app/display_control.h, Handbuch 22 Pflichtfälle 5 und 10). Die Klasse am
+// unsichtbaren Fenster (Modi, Alt+Enter, Nachrichten) prüft restta_platformtest.
+#include "test.h"
+
+#include "app/background.h"
+#include "app/display_control.h"
+
+#include <cstdlib>
+#include <string>
+
+using namespace restta;
+using app::CaptureArm;
+using config::BorderStyle;
+using config::ScreenMode;
+using platform::WindowMode;
+
+namespace {
+
+platform::Event mouse_down(int x, int y, uint8_t button = platform::MouseLeft) {
+    platform::Event e;
+    e.type = platform::EventType::MouseDown;
+    e.x = x;
+    e.y = y;
+    e.button = button;
+    return e;
+}
+
+platform::Event of(platform::EventType type) {
+    platform::Event e;
+    e.type = type;
+    return e;
+}
+
+}  // namespace
+
+TEST("app: Anzeige: Startschalter gehen für den Lauf vor restta.ini") {
+    config::DisplaySettings d;
+    d.width = 800;
+    d.height = 600;
+    d.mode = ScreenMode::Borderless;
+    app::CommandLine cl;
+    config::DisplaySettings e = app::effective_display(d, cl);
+    CHECK(e.mode == ScreenMode::Borderless);
+    CHECK_EQ(e.width, 800);
+    CHECK(e.integer_scale);
+    CHECK(e.borders == BorderStyle::Blur);
+    CHECK(e.mouse_capture);
+
+    cl.mode = ScreenMode::Window;
+    cl.res_width = 1280;
+    cl.res_height = 960;
+    cl.integer_scale = false;
+    cl.borders = BorderStyle::Black;
+    cl.mouse_capture = false;
+    e = app::effective_display(d, cl);
+    CHECK(e.mode == ScreenMode::Window);
+    CHECK_EQ(e.width, 1280);
+    CHECK_EQ(e.height, 960);
+    CHECK(!e.integer_scale);
+    CHECK(e.borders == BorderStyle::Black);
+    CHECK(!e.mouse_capture);
+    CHECK_EQ(d.width, 800);  // die Einstellung selbst bleibt
+
+    const render::DisplayOptions o = app::render_options(e);
+    CHECK(!o.integer_scale);
+    CHECK(o.borders == render::Borders::Black);
+    CHECK(app::render_options(config::DisplaySettings{}) == (render::DisplayOptions{true, 0.0f, render::Borders::Blur}));
+}
+
+TEST("app: Fenstermodus beim Start: --mode vor --fullscreen vor Mode, im Hintergrund immer Fenster") {
+    config::DisplaySettings d;
+    app::CommandLine cl;
+    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Windowed);
+    d.mode = ScreenMode::Borderless;
+    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Borderless);
+    cl.fullscreen = true;
+    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Fullscreen);
+    cl.mode = ScreenMode::Window;
+    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Windowed);
+    cl.mode = ScreenMode::Fullscreen;
+    CHECK(app::start_window_mode(d, cl, false) == WindowMode::Fullscreen);
+    CHECK(app::start_window_mode(d, cl, true) == WindowMode::Windowed);
+}
+
+TEST("app: Fenster eines Laufs: Größe, Hintergrund ohne Aktivierung, kopflos unsichtbar") {
+    config::DisplaySettings d;
+    d.mode = ScreenMode::Fullscreen;
+    app::CommandLine cl;
+    platform::WindowConfig wc = app::start_window_config(d, cl, false);
+    CHECK_EQ(wc.width, 640);
+    CHECK_EQ(wc.height, 480);
+    CHECK(!wc.fullscreen);  // den Modus stellt DisplayControl ein
+    CHECK(wc.activate);
+    CHECK(wc.visible);
+    cl.res_width = 1920;
+    cl.res_height = 1080;
+    cl.headless = true;
+    wc = app::start_window_config(d, cl, true);
+    CHECK_EQ(wc.width, 1920);
+    CHECK_EQ(wc.height, 1080);
+    CHECK(!wc.activate);
+    CHECK(!wc.visible);
+}
+
+TEST("app: Alt+Enter wechselt zwischen Fenster und FullscreenMode") {
+    CHECK(app::toggled_mode(WindowMode::Windowed, ScreenMode::Borderless) == ScreenMode::Borderless);
+    CHECK(app::toggled_mode(WindowMode::Windowed, ScreenMode::Fullscreen) == ScreenMode::Fullscreen);
+    CHECK(app::toggled_mode(WindowMode::Windowed, ScreenMode::Window) == ScreenMode::Borderless);
+    CHECK(app::toggled_mode(WindowMode::Borderless, ScreenMode::Fullscreen) == ScreenMode::Window);
+    CHECK(app::toggled_mode(WindowMode::Fullscreen, ScreenMode::Borderless) == ScreenMode::Window);
+}
+
+TEST("app: Mausfang nur, wenn alles ja sagt (alle 64 Kombinationen)") {
+    int wanted = 0;
+    for (int bits = 0; bits < 64; ++bits) {
+        const bool allowed = bits & 1, playing = bits & 2, armed = bits & 4, foreground = bits & 8;
+        const bool minimized = bits & 16, background = bits & 32;
+        const bool got = app::mouse_capture_wanted(allowed, playing, armed, foreground, minimized, background);
+        CHECK_EQ(got, allowed && playing && armed && foreground && !minimized && !background);
+        wanted += got;
+    }
+    CHECK_EQ(wanted, 1);
+}
+
+TEST("app: Mausfang: erst nach Klick ins Bild scharf, frei bei Fokusverlust und im Menü") {
+    const render::DisplayRect image{160, 0, 960, 720};
+    CaptureArm arm;
+    const auto step = [&](bool playing, bool fullscreen = false) {
+        return arm.update(true, playing, fullscreen, true, false, false);
+    };
+    CHECK(!step(true));  // Titelleiste bleibt greifbar
+    arm.on_event(mouse_down(20, 100), image);  // Klick auf den Rand
+    CHECK(!step(true));
+    arm.on_event(mouse_down(500, 100, platform::MouseMiddle), image);
+    CHECK(!step(true));
+    arm.on_event(mouse_down(160, 0), image);  // linke obere Ecke des Bildes
+    CHECK(step(true));
+    // Fokusverlust (Alt+Tab, Minimieren, Fenster ziehen) entschärft, nicht nur löst.
+    arm.on_event(of(platform::EventType::FocusLost), image);
+    CHECK(!step(true));
+    arm.on_event(of(platform::EventType::FocusGained), image);
+    CHECK(!step(true));
+    arm.on_event(mouse_down(500, 100, platform::MouseRight), image);
+    CHECK(step(true));
+    // Menü oder Pause: frei und entschärft; die Rückkehr braucht wieder einen Klick.
+    CHECK(!step(false));
+    CHECK(!arm.armed());
+    CHECK(!step(true));
+    // Ein Klick im Menü ("Weiter", "Launch") schärft für den Einsatz.
+    CHECK(!step(false));
+    arm.on_event(mouse_down(500, 100), image);
+    CHECK(!step(false));  // im Menü kein Fang
+    CHECK(step(true));
+    // Vollbild: ohne Klick.
+    CaptureArm full;
+    CHECK(full.update(true, true, true, true, false, false));
+    CHECK(!full.update(true, false, true, true, false, false));
+    // Nie im Hintergrund, nie ohne Erlaubnis, nie ohne Vordergrund oder minimiert.
+    CHECK(!full.update(true, true, true, true, false, true));
+    CHECK(!full.update(false, true, true, true, false, false));
+    CHECK(!full.update(true, true, true, false, false, false));
+    CHECK(!full.update(true, true, true, true, true, false));
+}
+
+TEST("app: Fangrechteck ist das Bild im Fensterinhalt") {
+    const auto a = app::capture_rect(render::DisplayRect{160, 0, 960, 720}, 1280, 720);
+    REQUIRE(a.has_value());
+    CHECK((*a == std::array<int, 4>{160, 0, 960, 720}));
+    const auto b = app::capture_rect(render::DisplayRect{160, -30, 1280, 960}, 1600, 900);  // aufgerundet
+    REQUIRE(b.has_value());
+    CHECK((*b == std::array<int, 4>{160, 0, 1280, 900}));
+    CHECK(!app::capture_rect(render::DisplayRect{}, 640, 480).has_value());
+    CHECK(!app::capture_rect(render::DisplayRect{0, 0, 640, 480}, 0, 0).has_value());
+}
+
+TEST("app: Ausgabe des Befehls display") {
+    app::DisplayReport r;
+    r.window_width = 1920;
+    r.window_height = 1080;
+    r.logical_width = 640;
+    r.logical_height = 480;
+    r.image = {320, 60, 1280, 960};
+    r.capture_allowed = true;
+    r.capture_armed = true;
+    debug::Output out;
+    app::print_display_report(r, out);
+    REQUIRE(out.lines().size() == 9u);
+    CHECK_EQ(out.lines()[0], std::string("modus: fenster"));
+    CHECK_EQ(out.lines()[1], std::string("fenster: 1920x1080"));
+    CHECK_EQ(out.lines()[2], std::string("logisch: 640x480"));
+    CHECK_EQ(out.lines()[3], std::string("faktor: 2.000"));
+    CHECK_EQ(out.lines()[4], std::string("bild: 320,60 1280x960"));
+    CHECK_EQ(out.lines()[5], std::string("ganzzahlig: ja"));
+    CHECK_EQ(out.lines()[7], std::string("ränder: unscharf"));
+    CHECK_EQ(out.lines()[8], std::string("fang: erlaubt ja, scharf ja, aktiv nein"));
+    // Ohne Anzeige keine logische Größe; Bild über das ganze Fenster hat keine Ränder.
+    r.logical_width = 0;
+    r.mode = WindowMode::Borderless;
+    r.image = {0, 0, 1920, 1080};
+    out.clear();
+    app::print_display_report(r, out);
+    REQUIRE(out.lines().size() == 7u);
+    CHECK_EQ(out.lines()[0], std::string("modus: randlos"));
+    CHECK_EQ(out.lines()[5], std::string("ränder: keine"));
+}
+
+TEST("app: Hintergrundmodus über RESTTA_BACKGROUND (Pflichtfall 10, Teil ohne Fenster)") {
+    const char* before_value = std::getenv(app::kBackgroundEnv);
+    const std::string before = before_value ? before_value : "";
+    REQUIRE(platform::set_env(app::kBackgroundEnv, "1"));
+    CHECK(app::background_mode());
+    CHECK(app::start_window_mode(config::DisplaySettings{}, app::CommandLine{}, app::background_mode()) ==
+          WindowMode::Windowed);
+    REQUIRE(platform::set_env(app::kBackgroundEnv, "0"));
+    CHECK(!app::background_mode());
+    REQUIRE(platform::set_env(app::kBackgroundEnv, before.c_str()));
+}

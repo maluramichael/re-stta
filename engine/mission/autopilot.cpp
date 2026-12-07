@@ -1,15 +1,520 @@
-// Autopilot (Kopf in autopilot.h). Platzhalter der Vorbereitung von Welle 9: meldet keine Befehle an. Umsetzung
-// w9-autopilot.
+// Autopilot (Befehle und Regeln im Kopf von autopilot.h; Paket w9-autopilot). Auswahl und Befehle folgen
+// ui/ingame/gestures.cpp und hud.cpp: dieselben mission::Command, dieselben Ereignisse (SelectionChanged, HudState),
+// dieselbe Wahl dessen, was ein Spieler anklicken kann.
 #include "mission/autopilot.h"
 
-#include <utility>
+#include "core/debug_script.h"
+#include "core/files.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "game/weapon_table.h"
+#include "game/weapons.h"
+#include "mission/units.h"
+#include "nav/nav_mesh.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 
 namespace restta::mission {
 
-Autopilot::Autopilot(game::units::UnitList& units, CommandSink& sink, game::EventQueue& events,
-                     const nav::NavMesh* mesh, GroundFn ground, bool dev)
+namespace units = game::units;
+using units::Unit;
+using units::UnitId;
+
+namespace {
+
+enum class Enemy : uint8_t { Bug, Bughole, Structure };
+
+std::optional<Enemy> enemy_from(std::string_view word) {
+    if (files::iequals(word, "bug")) return Enemy::Bug;
+    if (files::iequals(word, "bughole")) return Enemy::Bughole;
+    if (files::iequals(word, "structure")) return Enemy::Structure;
+    return std::nullopt;
+}
+
+// Lebender, sichtbarer Gegner der Art.
+bool is_enemy(const Unit& u, Enemy kind) {
+    if (!u.alive() || u.side != units::Side::Computer || u.has(units::UnitHidden)) return false;
+    switch (kind) {
+        case Enemy::Bug:
+            return u.kind == units::UnitKind::Bug;
+        case Enemy::Bughole:
+            return u.type == kTypeBughole;
+        case Enemy::Structure:
+            return u.kind == units::UnitKind::Structure;
+    }
+    return false;
+}
+
+struct Nearest {
+    UnitId id = units::kNoUnit;
+    float distance = 0.0f;
+    int count = 0;  // lebende Gegner der Art
+};
+
+Nearest nearest_enemy(const units::UnitList& list, Enemy kind, vec3 centre) {
+    Nearest n;
+    list.for_each([&](const Unit& u) {
+        if (!is_enemy(u, kind)) return;
+        ++n.count;
+        const float d = units::distance_xy(u.position, centre);
+        if (n.id == units::kNoUnit || d < n.distance) {
+            n.id = u.id;
+            n.distance = d;
+        }
+    });
+    return n;
+}
+
+// Warum ein Spieler die Einheit nicht wählen kann; nullptr: er kann (wie selectable in ui/ingame/gestures.cpp).
+const char* not_selectable(const Unit& u) {
+    if (!u.alive()) return "tot";
+    if (u.side != units::Side::Human) return "fremd";
+    if (u.has(units::UnitHidden)) return "verborgen";
+    if (u.has(units::UnitNoSelect)) return "nichtwählbar";
+    return nullptr;
+}
+
+void append(std::string& list, UnitId id, const char* why = nullptr) {
+    if (!list.empty()) list += ',';
+    list += std::to_string(id);
+    if (why) list += "(" + std::string(why) + ")";
+}
+
+std::string point_text(vec3 p) {
+    char b[96];
+    std::snprintf(b, sizeof b, "%.2f,%.2f,%.2f", static_cast<double>(p.x), static_cast<double>(p.y),
+                  static_cast<double>(p.z));
+    return b;
+}
+
+// "art:name" -> name, wenn die Art passt.
+std::optional<std::string_view> after(std::string_view word, std::string_view kind) {
+    if (word.size() <= kind.size() || word[kind.size()] != ':' || !files::iequals(word.substr(0, kind.size()), kind))
+        return std::nullopt;
+    return word.substr(kind.size() + 1);
+}
+
+// Kennung hinter "unit:". Fehler: keine Zahl oder nie vergeben.
+Result<UnitId> unit_number(const units::UnitList& list, std::string_view digits) {
+    int n = 0;
+    if (!debug::parse_int(digits, n) || n <= 0 || static_cast<UnitId>(n) >= list.id_limit())
+        return Error{"Einheit " + std::string(digits) + " gibt es nicht"};
+    return static_cast<UnitId>(n);
+}
+
+std::optional<int> formation_number(const debug::Args& args, size_t i) {
+    const std::optional<int> f = args.integer(i);
+    if (!f || *f < 0 || *f >= kAutopilotFormations) return std::nullopt;
+    return f;
+}
+
+constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
+constexpr const char* kOrderUsage =
+    "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
+    "normal|stealth|aggressive|berserk|formation F|weapon 1|2";
+
+}  // namespace
+
+Autopilot::Autopilot(units::UnitList& units, CommandSink& sink, game::EventQueue& events, const nav::NavMesh* mesh,
+                     GroundFn ground, bool dev)
     : units_(units), sink_(sink), events_(events), mesh_(mesh), ground_(std::move(ground)), dev_(dev) {}
 
-void Autopilot::register_debug(debug::Registry& /*reg*/) {}
+Autopilot::~Autopilot() {
+    if (dev_used_) log::warn("Entwicklerbefehl: im Einsatz benutzt, sein Ergebnis gilt als (dev), kein Abnahmelauf");
+}
+
+void Autopilot::register_debug(debug::Registry& reg) {
+    const auto add = [&](const char* name, const std::string& usage, debug::Handler handler) {
+        regs_.emplace_back(reg, reg.add(name, usage, std::move(handler)));
+    };
+    add("select", std::string(kSelectUsage) + ": Auswahl wie im HUD ersetzen",
+        [this](const debug::Args& a, debug::Output& out) { return select(a, out); });
+    add("order", std::string(kOrderUsage) + ": Befehl eines Spielers an die Auswahl",
+        [this](const debug::Args& a, debug::Output& out) { return order(a, out); });
+    add("team", "team: Soldaten des Strike-Teams (nur lesen)",
+        [this](const debug::Args& a, debug::Output& out) { return team(a, out); });
+    add("nearest", "nearest bug|bughole|structure [X,Y]: nächster lebender Gegner (nur lesen)",
+        [this](const debug::Args& a, debug::Output& out) { return nearest(a, out); });
+    regs_.emplace_back(reg, debug::add_waitcmd(reg));
+    if (!dev_) return;
+    add("teleport", "teleport unit:ID X,Y: Einheit versetzen (Entwicklerbefehl, --dev)",
+        [this](const debug::Args& a, debug::Output& out) { return teleport(a, out); });
+    add("god", "god on|off: Strike-Team unverwundbar (Entwicklerbefehl, --dev)",
+        [this](const debug::Args& a, debug::Output& out) { return god(a, out); });
+}
+
+bool Autopilot::locked(debug::Output& out) const {
+    if (!input_open_ || input_open_()) return false;
+    out.line("eingabe: gesperrt");
+    out.line("einheiten: 0");
+    return true;
+}
+
+Result<vec3> Autopilot::ground_point(std::string_view word) const {
+    const std::vector<std::string_view> parts = text::split(word, ',');
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    if (parts.size() < 2 || parts.size() > 3 || !text::parse_float(parts[0], x) || !text::parse_float(parts[1], y) ||
+        (parts.size() == 3 && !text::parse_float(parts[2], z)) || !std::isfinite(x) || !std::isfinite(y))
+        return Error{"Punkt X,Y erwartet, nicht " + std::string(word)};
+    const std::optional<float> ground = ground_ ? ground_(x, y) : std::nullopt;
+    if (!ground) return Error{"Punkt " + std::string(word) + " liegt außerhalb der Karte"};
+    return vec3{x, y, *ground};
+}
+
+Result<UnitId> Autopilot::target(std::string_view word, std::string& why) const {
+    const auto clickable = [&](const Unit& u) {
+        if (!u.alive())
+            why = "tot";
+        else if (u.has(units::UnitHidden))
+            why = "verborgen";
+        else
+            return true;
+        return false;
+    };
+    if (const auto digits = after(word, "unit")) {
+        const Result<UnitId> id = unit_number(units_, *digits);
+        if (!id) return Error{id.error()};
+        const Unit* u = units_.find(*id);
+        if (!u) {
+            why = "entfernt";
+            return units::kNoUnit;
+        }
+        return clickable(*u) ? u->id : units::kNoUnit;
+    }
+    if (const auto label = after(word, "label")) {
+        UnitId found = units::kNoUnit;
+        bool any = false;
+        units_.for_each([&](const Unit& u) {
+            if (found != units::kNoUnit || !files::iequals(u.label, *label)) return;
+            any = true;
+            if (clickable(u)) found = u.id;
+        });
+        if (!any) return Error{"Label " + std::string(*label) + " gibt es nicht"};
+        if (found != units::kNoUnit) why.clear();  // eine frühere gleichen Labels war tot
+        return found;
+    }
+    if (const auto kind_word = after(word, "nearest")) {
+        const std::optional<Enemy> kind = enemy_from(*kind_word);
+        if (!kind) return Error{"nearest: bug, bughole oder structure, nicht " + std::string(*kind_word)};
+        // Von dort, wo die Auswahl steht, ohne Auswahl vom Strike-Team.
+        vec3 sum;
+        int n = 0;
+        units_.for_each([&](const Unit& u) {
+            if (!u.alive() || !u.selected()) return;
+            sum = sum + u.position;
+            ++n;
+        });
+        vec3 centre = n > 0 ? sum * (1.0f / static_cast<float>(n)) : vec3{};
+        if (n == 0) {
+            const std::optional<vec2> c = strike_team_centre(units_);
+            if (!c) {
+                why = "niemand, von dem aus gesucht wird";
+                return units::kNoUnit;
+            }
+            centre = {c->x, c->y, 0.0f};
+        }
+        const Nearest found = nearest_enemy(units_, *kind, centre);
+        if (found.id == units::kNoUnit) why = "keins da";
+        return found.id;
+    }
+    return Error{"Ziel unit:ID, label:NAME oder nearest:ART erwartet, nicht " + std::string(word)};
+}
+
+debug::Outcome Autopilot::select(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 1) return debug::Outcome::failed(kSelectUsage);
+    std::vector<UnitId> wanted;
+    const auto want_if = [&](auto&& match) {
+        units_.for_each([&](const Unit& u) {
+            if (match(u)) wanted.push_back(u.id);
+        });
+    };
+    for (const std::string_view raw : text::split(args[0], ',')) {
+        const std::string_view item = text::trim(raw);
+        if (files::iequals(item, "team")) {
+            want_if([](const Unit& u) { return u.has(units::UnitStrikeTeam); });
+        } else if (files::iequals(item, "leader")) {
+            want_if([](const Unit& u) { return u.has(units::UnitLeader) && u.side == units::Side::Human; });
+        } else if (files::iequals(item, "special") || files::iequals(item, "rifles")) {
+            // Integration Welle 9: Soldaten nach der Waffe in der Hand, wie ein Spieler sie am Waffensymbol der Leiste
+            // erkennt (special: Granatwerfer, Raketen, Fanggewehr, game::is_special_weapon; rifles: alle anderen).
+            const bool special = files::iequals(item, "special");
+            want_if([&](const Unit& u) {
+                if (!u.has(units::UnitStrikeTeam)) return false;
+                const int slot = game::WeaponSystem::active_slot(u);
+                if (slot < 0) return false;
+                return game::is_special_weapon(u.weapons[static_cast<size_t>(slot)].type) == special;
+            });
+        } else if (const auto digits = after(item, "unit")) {
+            const Result<UnitId> id = unit_number(units_, *digits);
+            if (!id) return debug::Outcome::failed("select: " + id.error());
+            wanted.push_back(*id);
+        } else if (const auto label = after(item, "label")) {
+            const size_t before = wanted.size();
+            want_if([&](const Unit& u) { return files::iequals(u.label, *label); });
+            if (wanted.size() == before)
+                return debug::Outcome::failed("select: Label " + std::string(*label) + " gibt es nicht");
+        } else if (const auto number = after(item, "squad")) {
+            int squad = 0;
+            if (!debug::parse_int(*number, squad) || squad < 0 || squad > 9)
+                return debug::Outcome::failed("select: squad:N mit N von 0 bis 9");
+            // Wie Hud::select_squad.
+            want_if([&](const Unit& u) { return u.squad == squad && u.side == units::Side::Human; });
+        } else {
+            return debug::Outcome::failed(kSelectUsage);
+        }
+    }
+    if (locked(out)) return debug::Outcome::done();
+
+    std::sort(wanted.begin(), wanted.end());
+    wanted.erase(std::unique(wanted.begin(), wanted.end()), wanted.end());
+    units_.clear_selection();
+    std::string chosen, skipped;
+    for (const UnitId id : wanted) {
+        const Unit* u = units_.find(id);
+        const char* why = u ? not_selectable(*u) : "entfernt";
+        if (why)
+            append(skipped, id, why);
+        else if (units_.select(id))
+            append(chosen, id);
+    }
+    const size_t n = units_.selected().size();
+    events_.push(game::EventKind::SelectionChanged, units::kNoUnit, units::kNoUnit, static_cast<int32_t>(n));
+    out.print("gewählt: %zu", n);
+    out.line("an: " + (chosen.empty() ? std::string("-") : chosen));
+    if (!skipped.empty()) out.line("übergangen: " + skipped);
+    return debug::Outcome::done();
+}
+
+void Autopilot::issue(const Command& cmd, debug::Output& out) {
+    // Wer den Befehl bekommt, entscheidet apply_command; hier dieselben Regeln für die Ausgabe.
+    const std::vector<UnitId> ids = units_.selected();
+    std::string to, skipped;
+    int n = 0;
+    for (const UnitId id : ids) {
+        const Unit* u = units_.find(id);
+        if (!u || !u->alive())
+            append(skipped, id, "tot");
+        else if (u->side != units::Side::Human)
+            append(skipped, id, "fremd");
+        else if (u->has(units::UnitScripted))
+            append(skipped, id, "skript");
+        else {
+            append(to, id);
+            ++n;
+        }
+    }
+    // Ohne Auswahl gibt auch ein Klick keinen Befehl (MissionGestures).
+    if (!ids.empty()) sink_.issue(cmd);
+    out.print("einheiten: %d", n);
+    out.line("an: " + (to.empty() ? std::string("-") : to));
+    if (!skipped.empty()) out.line("übergangen: " + skipped);
+}
+
+debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
+    const auto usage = [] { return debug::Outcome::failed(kOrderUsage); };
+    const std::string& verb = args[0];
+    Command cmd;  // from_player = true, units leer: die gewählten
+
+    if (files::iequals(verb, "formation")) {
+        const std::optional<int> f = formation_number(args, 1);
+        if (args.size() != 2 || !f) return debug::Outcome::failed("order formation F mit F von 0 bis 7");
+        if (locked(out)) return debug::Outcome::done();
+        formation_ = *f;
+        // Wie Hud::set_formation: Skripte lesen den Druck als HudState (C1M1D).
+        game::GameEvent e;
+        e.kind = game::EventKind::HudState;
+        e.a = static_cast<int32_t>(1u << *f);
+        events_.push(std::move(e));
+        out.print("formation: %d", formation_);
+        return debug::Outcome::done();
+    }
+
+    if (files::iequals(verb, "move")) {
+        if (args.size() < 2 || args.size() > 3) return usage();
+        const Result<vec3> p = ground_point(args[1]);
+        if (!p) return debug::Outcome::failed("order move: " + p.error());
+        cmd.kind = CommandKind::Move;
+        cmd.point = *p;
+        cmd.formation = formation_;
+        if (args.size() == 3) {
+            const std::optional<int> f = formation_number(args, 2);
+            if (!f) return debug::Outcome::failed("order move: F von 0 bis 7");
+            cmd.formation = *f;
+        }
+        if (locked(out)) return debug::Outcome::done();
+        out.line("befehl: bewegen");
+        out.line("punkt: " + point_text(cmd.point));
+        out.line("formation: " + (cmd.formation < 0 ? std::string("-") : std::to_string(cmd.formation)));
+        if (mesh_) out.line(mesh_->region_at(cmd.point) ? "im_wegnetz: ja" : "im_wegnetz: nein");
+    } else if (files::iequals(verb, "attack") || files::iequals(verb, "follow")) {
+        const bool attack = files::iequals(verb, "attack");
+        if (args.size() != 2) return usage();
+        cmd.kind = attack ? CommandKind::Attack : CommandKind::Follow;
+        std::string why;  // gesetzt: da ist nichts zum Anklicken
+        if (attack && args[1].find(':') == std::string::npos) {
+            // Angriff auf den Boden (HUD-Befehl "attack" mit Klick ins Gelände).
+            const Result<vec3> p = ground_point(args[1]);
+            if (!p) return debug::Outcome::failed("order attack: " + p.error());
+            cmd.point = *p;
+        } else {
+            const Result<UnitId> id = target(args[1], why);
+            if (!id) return debug::Outcome::failed("order " + verb + ": " + id.error());
+            if (const Unit* u = units_.find(*id)) {
+                // Ein Klick auf eine eigene Einheit wählt sie, er greift nie an.
+                if (attack && u->side == units::Side::Human)
+                    return debug::Outcome::failed("order attack: " + args[1] + " ist eine eigene Einheit");
+                cmd.target = u->id;
+                cmd.point = u->position;
+            }
+        }
+        if (locked(out)) return debug::Outcome::done();
+        if (!why.empty()) {
+            out.line("ziel: - (" + why + ")");
+            out.line("einheiten: 0");
+            return debug::Outcome::done();
+        }
+        out.line(attack ? "befehl: angreifen" : "befehl: folgen");
+        out.line("ziel: " + (cmd.target == units::kNoUnit ? point_text(cmd.point) : std::to_string(cmd.target)));
+    } else if (files::iequals(verb, "stop") || files::iequals(verb, "hold")) {
+        if (args.size() != 1) return usage();
+        const bool stop = files::iequals(verb, "stop");
+        cmd.kind = stop ? CommandKind::Stop : CommandKind::Hold;
+        if (locked(out)) return debug::Outcome::done();
+        out.line(stop ? "befehl: halt" : "befehl: halten");
+    } else if (files::iequals(verb, "behaviour")) {
+        static constexpr std::pair<std::string_view, units::Behaviour> kModes[] = {
+            {"normal", units::Behaviour::Normal},
+            {"stealth", units::Behaviour::Stealth},
+            {"aggressive", units::Behaviour::Aggressive},
+            {"berserk", units::Behaviour::Berserk},
+        };
+        const auto* mode = std::find_if(std::begin(kModes), std::end(kModes),
+                                        [&](const auto& m) { return files::iequals(args[1], m.first); });
+        if (args.size() != 2 || mode == std::end(kModes))
+            return debug::Outcome::failed("order behaviour normal|stealth|aggressive|berserk");
+        cmd.kind = CommandKind::Behaviour;
+        cmd.behaviour = mode->second;
+        if (locked(out)) return debug::Outcome::done();
+        out.line("befehl: modus " + std::string(mode->first));
+    } else if (files::iequals(verb, "weapon")) {
+        // Integration Welle 9: wie die HUD-Knöpfe weapon_1/2 (Nachricht 0x246).
+        const std::optional<int> n = args.integer(1);
+        if (args.size() != 2 || !n || *n < 1 || *n > 2) return debug::Outcome::failed("order weapon 1|2");
+        cmd.kind = CommandKind::Weapon;
+        cmd.weapon = *n - 1;
+        if (locked(out)) return debug::Outcome::done();
+        out.print("befehl: waffe %d", *n);
+    } else {
+        return usage();
+    }
+    issue(cmd, out);
+    return debug::Outcome::done();
+}
+
+debug::Outcome Autopilot::team(const debug::Args& args, debug::Output& out) const {
+    if (!args.empty()) return debug::Outcome::failed("team ohne Argumente");
+    int alive = 0, dead = 0, chosen = 0, moving = 0;
+    units_.for_each([&](const Unit& u) {
+        if (!u.has(units::UnitStrikeTeam)) return;
+        const std::string_view order = order_name(u.order.kind);
+        out.print("soldat: unit:%u lage=%s gesundheit=%.1f/%.1f auftrag=%.*s ziel=%u flags=%s", u.id,
+                  point_text(u.position).c_str(), static_cast<double>(u.alive() ? u.health : 0.0f),
+                  static_cast<double>(u.max_health), static_cast<int>(order.size()), order.data(), u.target,
+                  unit_flag_names(u.flags).c_str());
+        if (!u.alive()) {
+            ++dead;
+            return;
+        }
+        ++alive;
+        if (u.selected()) ++chosen;
+        // Auftrag Bewegen (schon vor dem ersten Tick) oder unterwegs (Anmarsch eines Angriffs oder Folgens).
+        if (u.order.kind == units::OrderKind::Move || u.state == units::UnitState::Moving) ++moving;
+    });
+    out.print("lebend: %d", alive);
+    out.print("tot: %d", dead);
+    out.print("gewählt: %d", chosen);
+    out.print("in_bewegung: %d", moving);
+    const std::optional<vec2> c = strike_team_centre(units_);
+    if (c)
+        out.print("schwerpunkt: %.2f,%.2f", static_cast<double>(c->x), static_cast<double>(c->y));
+    else
+        out.line("schwerpunkt: -");
+    if (dev_used_) out.line("dev: ja");
+    return debug::Outcome::done();
+}
+
+debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) const {
+    const std::optional<Enemy> kind = enemy_from(args[0]);
+    if (args.size() < 1 || args.size() > 2 || !kind)
+        return debug::Outcome::failed("nearest bug|bughole|structure [X,Y]");
+    std::optional<vec3> centre;
+    if (args.size() == 2) {
+        const Result<vec3> p = ground_point(args[1]);
+        if (!p) return debug::Outcome::failed("nearest: " + p.error());
+        centre = *p;
+    } else if (const std::optional<vec2> c = strike_team_centre(units_)) {
+        centre = vec3{c->x, c->y, 0.0f};
+    }
+    const Nearest n = centre ? nearest_enemy(units_, *kind, *centre) : Nearest{};
+    const Unit* u = units_.find(n.id);
+    if (!u) {
+        out.line("kennung: -");
+        out.print("anzahl: %d", n.count);
+        return debug::Outcome::done();
+    }
+    out.print("kennung: %u", u->id);
+    out.line("lage: " + point_text(u->position));
+    out.print("abstand: %.1f", static_cast<double>(n.distance));
+    out.print("gesundheit: %.1f/%.1f", static_cast<double>(u->health), static_cast<double>(u->max_health));
+    out.print("typ: %d", static_cast<int>(u->type));
+    out.print("anzahl: %d", n.count);
+    return debug::Outcome::done();
+}
+
+// ---------------------------------------------------------------- Entwicklerbefehle (--dev)
+
+debug::Outcome Autopilot::teleport(const debug::Args& args, debug::Output& out) {
+    const auto digits = after(args[0], "unit");
+    if (args.size() != 2 || !digits) return debug::Outcome::failed("teleport unit:ID X,Y");
+    const Result<UnitId> id = unit_number(units_, *digits);
+    if (!id) return debug::Outcome::failed("teleport: " + id.error());
+    Unit* u = units_.find(*id);
+    if (!u || !u->alive()) return debug::Outcome::failed("teleport: " + args[0] + " lebt nicht");
+    const Result<vec3> p = ground_point(args[1]);
+    if (!p) return debug::Outcome::failed("teleport: " + p.error());
+    u->place(*p, u->yaw);
+    dev_used_ = true;
+    log::warn("Entwicklerbefehl: teleport unit:%u nach %s", u->id, point_text(*p).c_str());
+    out.line("lage: " + point_text(*p));
+    return debug::Outcome::done();
+}
+
+debug::Outcome Autopilot::god(const debug::Args& args, debug::Output& out) {
+    const bool on = files::iequals(args[0], "on");
+    if (args.size() != 1 || (!on && !files::iequals(args[0], "off"))) return debug::Outcome::failed("god on|off");
+    int n = 0;
+    if (on) {
+        units_.for_each([&](Unit& u) {
+            if (!u.alive() || !u.has(units::UnitStrikeTeam) || u.has(units::UnitInvulnerable)) return;
+            u.flags |= units::UnitInvulnerable;
+            god_.push_back(u.id);
+            ++n;
+        });
+    } else {
+        for (const UnitId id : god_) {
+            if (Unit* u = units_.find(id)) {
+                u->flags &= ~static_cast<uint32_t>(units::UnitInvulnerable);
+                ++n;
+            }
+        }
+        god_.clear();
+    }
+    dev_used_ = true;
+    log::warn("Entwicklerbefehl: god %s (%d Einheiten)", on ? "on" : "off", n);
+    out.print("einheiten: %d", n);
+    return debug::Outcome::done();
+}
 
 }  // namespace restta::mission

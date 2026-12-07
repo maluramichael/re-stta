@@ -1091,3 +1091,43 @@ TEST("mission: C1M7 Sequenzen und Rückholzone des Siegwegs gibt es in der Insta
     CHECK_EQ(starts, 2);
     CHECK_EQ(zones, 3);  // Create, Activate, Deactivate
 }
+
+TEST("mission: C1M7 stehende Strukturen lösen keinen Knoten aus (nur Soldaten, vehicle_set_node_4a0bf0)") {
+    Run r;
+    r.step();
+    r.seconds(5.4);
+    // Munitionslager des Menschen auf SS1: die Steuerung meldet auch stehende Einheiten.
+    const UnitId dump = add_unit(r.host, Side::Human, "", {123, 163, 14});
+    r.host.units_.find(dump)->kind = game::units::UnitKind::Structure;
+    r.node("SS1", dump);
+    CHECK(!r.logged("C1M7: Play SS1 dialogue"));
+    r.node("SS1");
+    CHECK(r.logged("C1M7: Play SS1 dialogue"));
+}
+
+TEST("mission: C1M7 Grube von Sigma 5 nur über Kanten der Kostenklasse 3 (0x20 mit 4)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto file = nav::load_nav_file(fs, "c1m7");
+    REQUIRE(file.ok());
+    auto built = nav::NavMesh::build(*file);
+    REQUIRE(built.ok());
+    const nav::NavMesh mesh = built.take();
+    // Ziel von Sigma-5-Soldat 4 und Startplatz von "Troop05" liegen in verschiedenen Regionen; die Kanten dazwischen
+    // haben Kostenklasse 3, die Vorgabe der Wegsuche ist 1: ohne die Wirkung der Marke findet die Bewegung keinen Weg.
+    const auto to = mesh.region_at(c1m7_sigma5_targets()[4].p);
+    const auto from = mesh.region_at(vec3{903.5f, 1207.7f, 0.8f});
+    REQUIRE(to.has_value());
+    REQUIRE(from.has_value());
+    REQUIRE(*to != *from);
+    const nav::NodeIndex a = mesh.region(*from).node, b = mesh.region(*to).node;
+    int links = 0;
+    for (const nav::LinkIndex l : mesh.node(a).links) {
+        const nav::NavLink& link = mesh.links()[l];
+        if (link.other(a) != b) continue;
+        ++links;
+        CHECK_EQ(link.cost_class, 3);
+    }
+    CHECK_EQ(links, 1);
+}

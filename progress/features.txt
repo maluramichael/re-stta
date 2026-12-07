@@ -1,20 +1,216 @@
-# Funktionen von re-stta und ihr Nachweis (Vorlage re-playbook/templates/progress/features.txt).
-# Je Zeile: Bereich | Funktion (englisch) | Testfälle (kommagetrennt) oder "-"
-# Testfälle der Anzeige stehen in tests/tests.cpp, display_tests() (re-playbook HANDBUCH.md Abschnitt 22), Lauf:
-# build/Release/re_tests.exe. Die Funktionsabdeckung des Nachbaus misst tools/progress.py getrennt davon.
-# Noch nicht von tools/progress.py ausgewertet: die Liste ist der Nachweis je Funktion, gezählt wird sie später.
+# Spielfunktionen der Engine restta und ihr Nachweis, Grundlage für tools/engine_progress.py (Handbuch 16).
+# Je Zeile: Bereich | Funktion (englisch, erscheint so in docs/engine-progress.md) | Testfälle oder "-"
+# Testfälle sind Teile von Testnamen aus restta_tests (wie der Filter des Programms), mehrere durch Komma getrennt;
+# ein Teil darf darum selbst kein Komma enthalten. Eine Funktion zählt, wenn jeder Teil mindestens einen Fall im
+# letzten vollen Lauf mit Spieldaten trifft und kein getroffener Fall gescheitert ist. "-" heißt: kein Nachweis.
+# Ein Teil ohne passenden Fall meldet das Skript als Hinweis (Test noch nicht aufgezeichnet oder umbenannt).
+# "winnable" heißt: im Spiel mit den Befehlen eines Spielers gewonnen. restta_tests kann das nicht belegen (ohne
+# OpenGL, Entscheidung 13.42), die Zeilen bleiben offen, bis es einen Fall dafür gibt.
+# Die Liste enthält von Anfang an alle Funktionen des Spiels, damit die Kurve nicht durch wachsende Listen steigt.
+#
+# Nachbau (stta.exe mit Hooks), nicht gezählt: Funktionsabdeckung über tools/progress.py. Anzeige, Eingabe und Setup
+# des Nachbaus belegen die Fälle von re_tests (tests/tests.cpp, display_tests()): display_window_modes,
+# display_scale_table, display_alt_enter, display_borders, display_mouse_capture, display_mouse_roundtrip,
+# display_device_lost, display_input_edges, display_camera_speed, display_background, setup_ui_scale_pick,
+# setup_patchcore (docs/anzeige.md).
 
-Display | Window starts at the chosen size and can be resized freely | display_window_modes,display_scale_table
-Display | Window, borderless window and full screen | display_window_modes
-Display | Alt+Enter switches window and borderless | display_alt_enter
-Display | Integer scaling with the 10 % rule and the 25 % limit | display_scale_table
-Display | Menu keeps its aspect ratio with borders | display_scale_table,display_borders
-Display | Blurred or black borders | display_borders
-Display | UI scale grows with the window | display_scale_table,setup_ui_scale_pick
-Display | Mouse capture during missions | display_mouse_capture
-Display | Mouse maps back onto the scaled image | display_mouse_roundtrip
-Display | Device loss after Alt+Tab | display_device_lost
-Input | Alt+Tab does not hide the HUD | display_input_edges
-Input | Camera rotation speed independent of mouse resolution | display_camera_speed
-Testing | Background mode for test runs | display_background
-Extras | Installer and launcher | setup_patchcore
+Files | Game files found in any letter case across several roots | files: Suche ohne Groß-/Kleinschreibung, files: mehrere Wurzeln, files: normalize
+Files | INI files read like the Windows profile functions | data: Ini
+Files | Number formats read like the original C runtime | data: Scanner, data: scan_
+Files | Locale texts in four languages | game_data: Locale, game_data: localedata, game_data: load_locale
+Files | Mission texts and mission interface files | game_data: Missionstext, game_data: interface.txt, game_data: alle interface.txt, game_data: alle missiontext
+Files | Save games read and written byte for byte | game_data: plt
+Files | Unit, promotion and weapon modifier tables | game: st_db_attr, game: st_promote, game: st_weaponmods
+Files | Images (PPM) with mipmaps | assets: PPM, assets: alle PPM, assets: build_mips
+Files | Models (PDO), materials and animation keys | assets: pdo, assets: materials, assets: alle pdo, assets: Schlüsselpools
+Files | UI layouts (B2D) and bitmap fonts | assets: B2D, assets: Schrift
+Files | Terrain containers and map files | data: pow, world: terrain.ter, world: Kartendatei
+Files | Settings in restta.ini with original registry values on first start | config: erster Start, config: restta.ini, config: Einstellungen überleben, config: Registry des Originals
+
+Front end | Startup sequence and game states in the original order | app: Startablauf, game: Flow
+Front end | Intro movies | -
+Front end | Main menu | ui: frontend Hauptmenü, ui: frontend ExitGame, ui: frontend Versionszeile
+Front end | Screen changes with fades and loading screen | ui: ScreenManager, ui: Ladebildschirm, game: Blende, game: Übergang
+Front end | Buttons, frames and text input | ui: Knopf, ui: FrameWidget, ui: Eingabefeld, ui: Treffertest
+Front end | Bitmap text with wrapping and colour codes | ui: Text
+Front end | Animated mouse cursor and tooltips | ui: cursor
+Front end | Training selection | ui: frontend Training, ui: frontend TR_1
+Front end | Mission briefing with map and platoon | ui: frontend Besprechung, ui: frontend Strike Team, ui: frontend Übersicht
+Front end | Equipment screen with mandatory items | ui: frontend Ausrüstung, game: Ausrüstung
+Front end | Platoon setup and auto select | game: Team
+Front end | Save and load games | ui: frontend Speichern, ui: frontend Spielstände
+Front end | Options menu | -
+Front end | Unit database (bug and equipment descriptions) | -
+
+Campaign | New campaign from the main menu | ui: frontend neuer Zug
+Campaign | Continue the campaign in progress | ui: frontend Weiterspielen
+Campaign | Platoon presets and recruits | game: Vorlagenzug, game: Vorlagentabellen, game: Zufallsrekrut
+Campaign | Debriefing with score count, medals and promotions | ui: frontend Nachbesprechung, game: Kampagne Zählung, game: Kampagne Beförderung
+Campaign | Weapon upgrades bought with points | game: Kampagne Aufrüstungen, game: Aufrüstungen
+Campaign | Progress to the next mission after a win | ui: frontend Sieg C1M2, game: Kampagne Sieg, app: Sieg im Training
+
+Missions | C1M1A loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M1A mission script to victory | mission: C1M1A Ablauf
+Missions | C1M1A winnable | -
+Missions | C1M1B loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M1B mission script to victory | mission: C1M1B Ablauf
+Missions | C1M1B winnable | -
+Missions | C1M1C loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M1C mission script to victory | mission: C1M1C Ablauf
+Missions | C1M1C winnable | -
+Missions | C1M1D loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M1D mission script to victory | mission: C1M1D Ablauf
+Missions | C1M1D winnable | -
+Missions | C1M2 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M2 mission script to victory | mission: C1M2 Ablauf
+Missions | C1M2 winnable | -
+Missions | C1M3 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M3 mission script to victory | mission: C1M3 Ablauf
+Missions | C1M3 winnable | -
+Missions | C1M4 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M4 mission script to victory | mission: C1M4 Ablauf
+Missions | C1M4 winnable | -
+Missions | C1M5 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M5 mission script to victory | mission: C1M5 Ablauf
+Missions | C1M5 winnable | -
+Missions | C1M6 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M6 mission script to victory | mission: C1M6 Ablauf
+Missions | C1M6 winnable | -
+Missions | C1M7 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C1M7 mission script to victory | mission: C1M7 Ablauf
+Missions | C1M7 winnable | -
+Missions | C2M1 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M1 mission script to victory | mission: C2M1 Sieg
+Missions | C2M1 winnable | -
+Missions | C2M2 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M2 mission script to victory | mission: C2M2 Sieg
+Missions | C2M2 winnable | -
+Missions | C2M3 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M3 mission script to victory | mission: C2M3 Sieg
+Missions | C2M3 winnable | -
+Missions | C2M4 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M4 mission script to victory | mission: C2M4 Sieg
+Missions | C2M4 winnable | -
+Missions | C2M5 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M5 mission script to victory | mission: C2M5 Sieg
+Missions | C2M5 winnable | -
+Missions | C2M6 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M6 mission script to victory | mission: C2M6 Sieg
+Missions | C2M6 winnable | -
+Missions | C2M7 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C2M7 mission script to victory | mission: C2M7 Sieg
+Missions | C2M7 winnable | -
+Missions | C3M1 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M1 mission script to victory | mission: C3M1 Sieg
+Missions | C3M1 winnable | -
+Missions | C3M2 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M2 mission script to victory | mission: C3M2 Sieg
+Missions | C3M2 winnable | -
+Missions | C3M3 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M3 mission script to victory | mission: C3M3 Sieg
+Missions | C3M3 winnable | -
+Missions | C3M4 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M4 mission script to victory | mission: C3M4 Sieg
+Missions | C3M4 winnable | -
+Missions | C3M5 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M5 mission script to victory | mission: C3M5 Sieg
+Missions | C3M5 winnable | -
+Missions | C3M6 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M6 mission script to victory | mission: C3M6 Sieg
+Missions | C3M6 winnable | -
+Missions | C3M7 loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | C3M7 mission script to victory | mission: C3M7 Sieg
+Missions | C3M7 winnable | -
+Missions | ENDGAME loads with map, units and navigation | world: World lädt alle 25 Karten, nav: alle 25 Wegnetze, mission: alle 25 Einsätze legen ihre Einheiten an
+Missions | ENDGAME winnable (the original has no mission script) | -
+Missions | Objectives, defeat conditions and mission end | mission: Steuerung, mission: LieutenantDead, mission: Schlussblende, mission: outcome_result
+Missions | Unit placement files and starting positions | mission: placement, mission: PLParser, mission: Startpl, mission: resolve_start
+
+World | Terrain with height field and surface textures | world: Terrainnetz, world: Höhe
+World | Map objects and sky | world: map_objects, world: World draw
+World | Ray tests against terrain and objects | world: Strahl, world: World raycast, world: Dreieckstest
+World | Camera following the strike team | world: Kamera folgt, world: Kamera follow, world: Kameragruppen
+World | Scripted camera rides | world: Skriptfahrt
+Graphics | Draw order, blend modes, fog and lighting of the original renderer | render: Mischart, render: Nebel, render: Licht, render: Sortier, render: Tiefenebenen
+Graphics | Clipping and back face culling | render: Polygon, render: Rückseiten
+Graphics | Skeletal animation of units and structures | game: anim
+Graphics | Unit and structure models with weapons and selection marks | game: unit_draw
+Graphics | Particle effects, explosions and decals | -
+
+Units | Type catalogue with all unit and equipment types | game: Typkatalog, game: TypeCatalog
+Units | Soldiers with ranks, experience and promotions | game: Soldat, game: Stufentabelle, game: Ränge
+Units | Health, armour and damage | game: Schaden, game: Panzerung, game: Tod mit UnitKilled
+Units | Movement along the navigation mesh | mission: Einheit fährt, mission: Einheit erreicht, nav: follow_route
+Units | Path finding with doors and unit width | nav: find_path, nav: Kante sperren
+Units | Formations | mission: Formation verteilt, mission: Strike-Team absetzen
+Units | Units push each other apart | mission: Abstoßung, mission: zwölf Soldaten und drei Krieger
+Units | Orders: move, attack, stop, hold and behaviour modes | mission: apply_command, game: Waffen Verhaltensmodi, game: Waffen Auftrag Attack, mission: Angriff führt, mission: Befehl Waffe wechseln
+Units | Special units: trucks, transports and other vehicles driven by the player | -
+
+Weapons | Rifles with rate of fire, range and ammunition | game: Waffen Schuss, game: Waffen außer Reichweite, game: Waffen ohne Munition, weapons: Munitionsdepot
+Weapons | Line of sight and projectiles with intermediate frames | game: Waffen Sichtlinie, game: Geschosse fliegen, game: Geschoss trifft
+Weapons | Beam weapons | game: Waffen Strahl
+Weapons | Grenades and area damage | game: Granate, game: Geschoss mit Umkreis
+Weapons | Capture gun and capture ship | game: Fang
+Weapons | Melee and plasma attacks of the bugs | game: Waffen Nahkampf, game: Plasma-Bug
+Weapons | Pop-up targets in training | game: Waffen Klappziel, game: Klappziel zählt
+Weapons | Nova bombs and demolition charges | -
+Weapons | Mines, sensors and other placed equipment | -
+
+AI | Bugs pick targets, chase and attack | ai: Bug, ai: ohne Gegner, ai: Ziel verloren, ai: Zustand 2
+AI | Soldiers return fire when hit | -
+AI | Bug holes spawn waves and react to alarms | mission: Wanzenloch, mission: bh
+AI | Bug formations and swarm data | ai: Formation
+AI | Flying bugs, tanker and brain bug behaviour | -
+
+Sequences | Scripted sequence files | world: sse
+Sequences | Dropships and cut scene objects with landing messages | mission: Sequenz
+Sequences | Sequences steer the camera and release it | Kamerafolge
+
+Retrieval | Retrieval zones and call for retrieval | mission: Rückholung
+Retrieval | Retrieval boat lands and takes the team out | mission: Sequenz Rückholboot, mission: C1M1C Sequenz des Rückholboots
+
+HUD | Strike team bar with faces and ranks | ui: ingame Leiste, ui: ingame HUD baut die Leisten
+HUD | Selected unit with health ring, ammunition and weapon | ui: ingame Lebensring, ui: ingame HUD Munitionsbalken
+HUD | Command, mode and formation buttons | ui: ingame HUD Move-Knopf, ui: ingame HUD Modusknöpfe, ui: ingame HUD Stop-Knopf, ui: ingame HUD Knopf form_3
+HUD | Special commands and retrieval button | ui: ingame HUD Sonderbefehl, ui: ingame HUD Truck, ui: ingame HUD Ext COM
+HUD | Talking heads and objective line | ui: ingame Sprechk, ui: ingame HUD Zielzeile
+HUD | Tactical map | -
+HUD | In-game menu, pause and mission options | -
+HUD | Interface scales with the window | -
+
+Controls | Mouse selection, selection frame and right click orders | ui: ingame Gesten
+Controls | Keyboard bindings of the original | input: Belegung, ui: ingame HUD Belegung
+Controls | Camera rotation, zoom, presets and edge scrolling | input: Kamera, input: MissionInput
+Controls | Keyboard layouts and text entry | input: TextEdit, input: Zeichentabellen
+
+Sound | WAV and ADPCM decoding of all game sounds | audio: WAV, audio: ADPCM, audio: alle WAV
+Sound | Mixer with positional sound and Doppler | audio: Mischer, audio: Hörer, audio: Doppler, audio: Panorama
+Sound | Menu and mission music | audio: Musik, audio: SoundSystem Musik, audio: Hauptmenümusik
+Sound | Weapon, unit and interface sound effects | audio: Effekt, app: MissionAudio Regeln, app: MissionAudio Ereignisse
+Sound | Speech with talking head timing | audio: Voice, audio: SoundSystemSpeech, app: MissionAudio Dialog
+
+Videos | AVI reading and movie timing | video: AVI, video: Filmspieler, video: Videotabelle
+Videos | Indeo 5 picture decoding | -
+
+Display | Window starts at the chosen size and mode | app: Fenstermodus beim Start, app: Fenster eines Laufs, app: Anzeige: Startschalter
+Display | Alt+Enter switches window and borderless full screen | app: Alt+Enter
+Display | Integer scaling with the 10 % rule and the 25 % limit | render: Skalierung 640x480, render: unter Faktor 1
+Display | Menu keeps its aspect ratio and the mouse maps back | render: Briefkasten, input: window_to_game, render: logische Koordinaten
+Display | Blurred or black borders | render: Randraster, render: Randflächen, render: Randpixel
+Display | Mouse capture during missions | app: Mausfang, app: Fangrechteck
+Display | Smooth frames between fixed 30 Hz logic ticks | core: Interpolated, app: TickRunner DrawTime, game: Unit Zwischenbilder
+Display | Background mode for test runs | app: Hintergrundmodus
+
+Speed mode | Time lapse and headless runs | app: Speed, app: DebugConsole im Speed-Modus
+Speed mode | Record and replay of the input | app: Aufzeichn, app: Wiederholung, app: Eingabeaufzeichnung
+Speed mode | Checksum of the simulation state | mission: sim_hash
+Speed mode | Player commands and loops from scripts | mission: autopilot, core: debug_script
+Speed mode | Scripted runs and live debug channel | core: debug Runner, core: debug parse_line, app: Debug-Schnittstelle
+Speed mode | Sweep through all missions | app: Durchlauf
+
+Launcher | Launcher with every setting and start switch | app: Launcher, app: der Parser der Engine liest jede Kommandozeile
+Launcher | Installer for the engine | -
+
+Platforms | Windows XP to 11 | -
+Platforms | Linux and macOS through SDL2 | -

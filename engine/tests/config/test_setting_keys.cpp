@@ -10,21 +10,22 @@
 using restta::config::SettingKey;
 using restta::config::SettingKind;
 
-TEST("config: setting_keys eindeutig, Vorgaben passen zu format_settings, wo der Schlüssel schon geschrieben wird") {
+TEST("config: setting_keys eindeutig, format_settings schreibt jeden Schlüssel mit seiner Vorgabe") {
     const std::string text = restta::config::format_settings(restta::config::Settings{});
     std::set<std::string> seen;
-    int written = 0;
     for (const SettingKey& k : restta::config::setting_keys()) {
         CHECK(seen.insert(std::string(k.section) + "/" + std::string(k.key)).second);
         CHECK(!k.label.empty());
         if (k.kind == SettingKind::Choice) CHECK(!k.choices.empty());
         CHECK(restta::config::find_setting_key(k.section, k.key) == &k);
-        // Vorgabe gegen die Datei, die format_settings mit Vorgaben schreibt (Zeile "Key=Wert" mit CRLF). Die neuen
-        // Anzeige-Schlüssel der Welle 9 schreibt format_settings erst nach w9-anzeige; der Test prüft sie dann mit.
+        // Zeile "Key=Wert" mit CRLF im richtigen Abschnitt.
         const std::string line = "\r\n" + std::string(k.key) + "=";
-        const size_t at = text.find(line);
-        if (at == std::string::npos) continue;
-        ++written;
+        const size_t section = text.find("\r\n[" + std::string(k.section) + "]\r\n");
+        REQUIRE(section != std::string::npos);
+        const size_t at = text.find(line, section);
+        const size_t next = text.find("\r\n[", section + 3);
+        REQUIRE(at != std::string::npos);
+        CHECK(next == std::string::npos || at < next);
         const size_t from = at + line.size();
         const std::string value = text.substr(from, text.find("\r\n", from) - from);
         if (k.kind == SettingKind::Float) {
@@ -33,7 +34,23 @@ TEST("config: setting_keys eindeutig, Vorgaben passen zu format_settings, wo der
             CHECK_EQ(value, std::string(k.def));
         }
     }
-    CHECK(written >= 18);  // Game (3), Display (5), Options (11) vor Welle 9, Fullscreen eingeschlossen
     CHECK(restta::config::find_setting_key("display", "mode") != nullptr);
     CHECK(restta::config::find_setting_key("Display", "Gibtsnicht") == nullptr);
+}
+
+TEST("config: parse_settings kennt jeden Schlüssel der Tabelle mit seiner Vorgabe") {
+    std::string text;
+    std::string_view section;
+    for (const SettingKey& k : restta::config::setting_keys()) {
+        if (k.section != section) {
+            section = k.section;
+            text += "[" + std::string(section) + "]\r\n";
+        }
+        text += std::string(k.key) + "=" + std::string(k.def) + "\r\n";
+    }
+    restta::Diagnostics diag;
+    const auto r = restta::config::parse_settings(text, &diag);
+    REQUIRE(r.ok());
+    for (const restta::Diagnostic& d : diag) test::fail(__FILE__, __LINE__, d.code + ": " + d.text);
+    CHECK_EQ(restta::config::format_settings(*r), restta::config::format_settings(restta::config::Settings{}));
 }

@@ -28,7 +28,9 @@
 // Szene einmal MissionSceneServices::ended (Ergebnis des Einsatzes für die Nachbesprechung).
 // Je Bild (Zeichenebene Welt): make_camera_view aus der interpolierten Pose, set_view, Terrainkacheln, Kartenobjekte
 // und Himmel, dann die Zeichen-Einhänger (Einheiten über game/units/unit_draw, Geschosse), flush(false), flush_alpha.
-// Die zuletzt gezeichnete Ansicht (last_view) ist die Quelle der Klickziele unit: und world: (Debug-Schnittstelle).
+// Die Ansicht der Pose des letzten Kameratakts (last_view, seit Integration Welle 9 nicht mehr das gezeichnete
+// Zwischenbild) ist die Quelle der Treffertests, der Klickziele unit: und world: (Debug-Schnittstelle) und des
+// Kamerapunkts der Wanzenlöcher; kopflos und mit Fenster gleich.
 //
 // Nutzt Renderer und TerrainRenderer (GL-Teil): Die Klasse EngineMissionScene darf kein Test brauchen
 // (architektur.md 10). MissionRuntime und strike_team_centre stehen darum vollständig hier im Header (inline) und
@@ -339,7 +341,7 @@ public:
     const MissionSceneStats& stats() const { return stats_; }
     const std::string& map_name() const { return map_; }
     bool started() const { return started_; }
-    // Zuletzt gezeichnete Ansicht (Quelle der Klickziele unit: und world:); nullptr vor dem ersten Bild.
+    // Ansicht der Pose des letzten Kameratakts (Quelle der Klickziele unit: und world:); nullptr vor dem ersten Takt.
     const world::CameraView* last_view() const { return has_view_ ? &last_view_ : nullptr; }
     // Bodenhöhe mit Kartenobjekten (world:X,Y ohne Z); leer außerhalb der Karte oder vor dem Laden.
     std::optional<float> ground_height(float x, float y) const;

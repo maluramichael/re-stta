@@ -797,7 +797,11 @@ TEST("ui: frontend neuer Zug über die Kampagne bis mission_selected(c1m2, false
     REQUIRE(r.top_kind() == fe::NewPlatoonScreen::kKind);
     CHECK_EQ(r.host.stops, stops_before);  // Ergebnis 1: Musik läuft weiter
     auto* np = static_cast<fe::NewPlatoonScreen*>(r.top());
-    CHECK(!r.enabled(fe::kNpOk));  // leere Namen
+    CHECK(!r.enabled(fe::kNpOk));  // ohne Leutnant
+    // cycle_text_send_8a5_527010: das Zugnamenfeld beginnt mit Locale 0x1bc (Abzeichen 0).
+    CHECK_EQ(np->platoon_box()->text(),
+             std::string(r.host.locale_table.line(fe::NewPlatoonScreen::kLinePlatoonNameBase, 0)));
+    np->platoon_box()->set_text("");
     fill(r, np->platoon_box(), {Key::A, Key::B}, "ab");
     fill(r, np->lieutenant_box(), {Key::C, Key::D}, "cd");
     r.tick();
@@ -833,7 +837,11 @@ TEST("ui: frontend neuer Zug über die Kampagne bis mission_selected(c1m2, false
         CHECK(!camp->launch_check().ok);
         CHECK(!camp->launch_check().missing.empty());
         CHECK(r.host.selected.empty());
-        return;
+        // Seit Welle 9: AutoSelect (0x33) füllt das Strike Team aus der Reserve und verteilt die Pflichtausrüstung.
+        CHECK_EQ(camp->strike_count(), 1);
+        REQUIRE(r.click(fe::kAutoSelect));
+        CHECK(camp->launch_check().ok);
+        CHECK_EQ(camp->strike_count(), 12);
     }
     // Drücken in 0x28: 0x38 und 0x34.
     const size_t n = r.host.effects.size();
@@ -1188,6 +1196,7 @@ TEST("ui: frontend neuer Zug schreibt inplay.plt aus der Vorlage (0x4af050)") {
     r.start(game::kFrontEndMainMenu);
     REQUIRE(r.click(fe::kNewGame));
     auto* np = static_cast<fe::NewPlatoonScreen*>(r.top());
+    np->platoon_box()->set_text("");
     fill(r, np->platoon_box(), {Key::A, Key::B}, "ab");
     fill(r, np->lieutenant_box(), {Key::C, Key::D}, "cd");
     r.tick();
@@ -2053,4 +2062,191 @@ TEST("ui: frontend Nachbesprechung zeichnet Medaille, Beförderung und Aufrüstu
         // Ohne Rahmen Upgrades (erfundene Interface.b2d ohne UG-Knöpfe) nur der Ausgang.
         REQUIRE(r.click(fe::kExitDebrief));
     }
+}
+
+// ================================================================ Seit Welle 9 (w9-kampagne)
+
+namespace {
+
+// Ziehen mit der linken Taste von der Mitte des Widgets from zur Mitte des Widgets to (Platoon Setup, 0x824..0x826).
+bool drag(Rig& r, int from, int to) {
+    const ui::Widget* a = r.widget(from);
+    const ui::Widget* b = r.widget(to);
+    if (!a || !b) return false;
+    const ui::RectF ra = a->screen_rect(), rb = b->screen_rect();
+    r.move(static_cast<int>((ra.x0 + ra.x1) / 2), static_cast<int>((ra.y0 + ra.y1) / 2));
+    r.button(true);
+    r.tick();
+    r.move(static_cast<int>((rb.x0 + rb.x1) / 2), static_cast<int>((rb.y0 + rb.y1) / 2));
+    r.tick();
+    r.button(false);
+    r.tick();
+    r.tick();
+    return true;
+}
+
+fe::CampaignScreen* campaign_top(Rig& r) {
+    return r.top_kind() == fe::CampaignScreen::kKind ? static_cast<fe::CampaignScreen*>(r.top()) : nullptr;
+}
+
+// Von der Übersicht in die Besprechung, bei Bedarf AutoSelect, LaunchTeam. true, wenn der Einsatz level gewählt ist.
+bool launch_from_overview(Rig& r, std::string_view level) {
+    if (r.top_kind() != fe::OverviewScreen::kKind || !r.click(fe::kOverviewLaunch)) return false;
+    fe::CampaignScreen* camp = campaign_top(r);
+    if (!camp || camp->page() != fe::CampaignScreen::kPageBriefing || camp->map_rect().empty()) return false;
+    if (!r.click(fe::kAutoSelect)) return false;
+    if (!camp->launch_check().ok || !r.enabled(fe::kLaunchTeam) || camp->strike_count() == 0) return false;
+    return r.click(fe::kLaunchTeam) && r.host.selected.size() == 1 && r.host.selected[0].first == level &&
+           !r.host.selected[0].second;
+}
+
+}  // namespace
+
+TEST("ui: frontend Platoon Setup: Reserve, Soldatenblatt, Ziehen, AutoSelect, ExitCampaign verwirft (Daten)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_setup", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (Interface.b2d, common.b2d, interface.txt)");
+    Rig r(root, data, test::temp_dir("frontend_setup_saves"));
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kNewGame));
+    auto* np = static_cast<fe::NewPlatoonScreen*>(r.top());
+    np->lieutenant_box()->set_text("cd");
+    CHECK_EQ(np->insignia(), 0);
+    REQUIRE(r.click(fe::kNpPlatoonLeft));  // im Kreis auf 8, der Zugname folgt
+    CHECK_EQ(np->insignia(), 8);
+    CHECK_EQ(np->platoon_box()->text(),
+             std::string(r.host.locale_table.line(fe::NewPlatoonScreen::kLinePlatoonNameBase, 8)).substr(0, 14));
+    REQUIRE(r.click(fe::kNpPlatoonRight));
+    r.draw();  // Abzeichen, Begrüßung und Überschriften
+    REQUIRE(r.click(fe::kNpOk));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    CHECK_EQ(camp->selected_slot(), 36);  // der Leutnant
+    REQUIRE(r.click(fe::kUnitDescription));
+    CHECK_EQ(camp->page(), static_cast<int>(fe::CampaignScreen::kPagePlatoon));
+    const int reserve = camp->roster_count();
+    CHECK(reserve > 0);
+    CHECK(camp->roster_slots()[0].used);
+    CHECK(!camp->roster_slots()[0].icon.empty());
+    // Soldatenblatt links, Reserve rechts: beide überlappen nicht.
+    CHECK_NEAR(camp->page_frame().root->rect.x0, 0.0, 0.01);
+    CHECK(camp->roster().root->rect.x0 > 200.0f);
+    r.draw();
+    bool name = false;
+    for (const DrawnText& t : r.host.text_renderer.drawn) name = name || t.text.find("cd") != std::string::npos;
+    CHECK(name);
+    CHECK(debug_has(reg, "frontend", "seite: 3 (Platoon Setup)"));
+    // Ziehen: ein Reservist auf den zweiten Platz des Strike Teams.
+    REQUIRE(drag(r, fe::kRosterSlot1, fe::kStrikeSlot1 + 1));
+    CHECK_EQ(camp->strike_count(), 2);
+    CHECK_EQ(camp->roster_count(), reserve - 1);
+    // Die Auswahl hängt am gezogenen Soldaten.
+    CHECK_EQ(camp->selected_slot(), 37);
+    // Kasten der Leiste (slot_list_draw_529020): C1M2 verlangt zwei Raketen- und einen Granatwerfer.
+    REQUIRE(camp->required().size() == 2);
+    for (const auto& q : camp->required()) CHECK(!q.reached);
+    // AutoSelect füllt auf 12 und gibt den Start frei.
+    REQUIRE(r.click(fe::kAutoSelect));
+    CHECK_EQ(camp->strike_count(), 12);
+    CHECK(camp->launch_check().ok);
+    for (const auto& q : camp->required()) {
+        CHECK(q.reached);
+        CHECK_EQ(q.have, q.need);
+    }
+    const ui::RecordingCanvas drawn = r.draw();
+    int grey = 0;
+    for (const DrawnText& t : r.host.text_renderer.drawn)
+        grey += t.text.rfind("2/2 ", 0) == 0 || t.text.rfind("1/1 ", 0) == 0 ? 1 : 0;
+    CHECK_EQ(grey, 2);
+    // Ausrüstung mit Reserve daneben.
+    REQUIRE(r.click(fe::kUnitEquip));
+    CHECK_NEAR(camp->page_frame().root->rect.x0, 0.0, 0.01);
+    CHECK_EQ(camp->roster_count(), 1 + reserve - 12);
+    r.draw();
+    // ExitCampaign verwirft: wieder nur der Leutnant im Strike Team.
+    REQUIRE(r.click(fe::kExitCampaign));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    CHECK_EQ(camp->strike_count(), 1);
+    CHECK(!camp->launch_check().ok);
+}
+
+TEST("ui: frontend Kampagne von vorn: C1M2 bis C1M7 und C2M1, Speichern und Laden nach C1M3 (Daten)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_chain", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (Interface.b2d, interface.txt, Missionstexte)");
+    const std::string saves = test::temp_dir("frontend_chain_saves");
+    // Hauptmenü, neue Kampagne, C1M2.
+    {
+        Rig r(root, data, saves);
+        r.host.level_span = mission::level_table();
+        r.start(game::kFrontEndMainMenu);
+        REQUIRE(r.click(fe::kNewGame));
+        static_cast<fe::NewPlatoonScreen*>(r.top())->lieutenant_box()->set_text("cd");
+        r.tick();
+        REQUIRE(r.click(fe::kNpOk));
+        REQUIRE(launch_from_overview(r, "C1M2"));
+        check_ended(r, game::kFrontEndStartMission);
+    }
+    const char* levels[] = {"C1M2", "C1M3", "C1M4", "C1M5", "C1M6", "C1M7", "C2M1"};
+    for (int i = 0; i + 1 < 7; ++i) {
+        // Der Einsatz endet mit einem Sieg: Modus 1 mit inplay.plt vom Start, ein Soldat ist gefallen.
+        Rig r(root, data, saves);
+        r.host.level_span = mission::level_table();
+        const auto before = game_data::load_platoon(r.host.fs, game_data::kSlotInPlay);
+        REQUIRE(before.ok());
+        REQUIRE(files::iequals(before->current_level, levels[i]));
+        r.host.result = won_result(*before, levels[i], 38);
+        r.start(game::kFrontEndCampaign);
+        fe::CampaignScreen* camp = campaign_top(r);
+        REQUIRE(camp != nullptr);
+        REQUIRE(camp->debriefing().has_value());
+        CHECK_EQ(camp->debriefing()->fallen, 1);
+        r.draw();
+        r.key(Key::Space);
+        REQUIRE(r.click(fe::kExitDebrief));
+        REQUIRE(!r.host.written.empty());
+        CHECK_EQ(r.host.written.back().first, std::string("inplay.plt"));
+        const auto after = check_written(r.host.written.back().second);
+        REQUIRE(after.has_value());
+        CHECK(files::iequals(after->current_level, levels[i + 1]));
+        REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+        if (std::string_view(levels[i]) == "C1M3") {
+            // Speichern auf Platz 1, zurück ins Hauptmenü, Laden: weiter mit C1M4.
+            REQUIRE(r.click(fe::kOverviewSave));
+            REQUIRE(r.click(fe::kLoadSlot0 + 1));
+            REQUIRE(r.click(fe::kSaveOk));
+            CHECK_EQ(r.host.written.back().first, std::string("sg1.plt"));
+            const auto saved = check_written(r.host.written.back().second);
+            REQUIRE(saved.has_value());
+            CHECK(files::iequals(saved->current_level, "C1M4"));
+            REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+            REQUIRE(r.click(fe::kOverviewBack));
+            REQUIRE(r.click(fe::kLoadGame));
+            REQUIRE(r.click(fe::kLoadSlot0 + 1));
+            REQUIRE(r.click(fe::kLoadOk));
+            REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+            CHECK(debug_has(reg, "campaign", "level: C1M4"));
+            CHECK_EQ(r.host.written.back().first, std::string("inplay.plt"));
+        }
+        // Übersicht und Besprechung des nächsten Levels, Start mit AutoSelect.
+        REQUIRE(launch_from_overview(r, levels[i + 1]));
+    }
+    // Die gespeicherte Datei bleibt auf dem Stand nach C1M3.
+    const auto sg1 = game_data::load_platoon(files::FileSystem(saves), 1);
+    REQUIRE(sg1.ok());
+    CHECK(files::iequals(sg1->current_level, "C1M4"));
 }

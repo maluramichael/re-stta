@@ -4,9 +4,9 @@
 // Im Original bewegt ein eigenes Objekt der Klasse 0x87 (Beweger, Nachrichtenfunktion entry_87_message_49d710 STTA
 // 0x49d710, angelegt in uniman_create_unit_497420 STTA 0x497420) jede Einheit. Belegt aus dem Nachbau:
 // - Zeit: Je Bild nimmt der Beweger die mittlere Bildzeit (store_frame_time_49ea60 STTA 0x49ea60 nach 0x5cee0c) und
-//   zerlegt sie in Teilschritte von höchstens 1/15 s (time_step_5cee0c_49ea90 STTA 0x49ea90, dt nach 0x5cee10). Er nutzt
-//   also Sekunden, nicht den Zeitfaktor g_time_scale. Hier: FrameTime::seconds_avg mit SubStepper(kLower15, kUpper15,
-//   kStep15); bei 30 Ticks je Sekunde ein Teilschritt von 1/30 s. Das ist dieselbe Strecke wie max_speed mal
+//   zerlegt sie in Teilschritte von höchstens 1/15 s (time_step_5cee0c_49ea90 STTA 0x49ea90, dt nach 0x5cee10). Er
+//   nutzt also Sekunden, nicht den Zeitfaktor g_time_scale. Hier: FrameTime::seconds_avg mit SubStepper(kLower15,
+//   kUpper15, kStep15); bei 30 Ticks je Sekunde ein Teilschritt von 1/30 s. Das ist dieselbe Strecke wie max_speed mal
 //   FrameTime::scale mal 0,03 (architektur.md 4).
 // - Werte (Beschreibung des Bewegers in 0x497420, Spalten aus units/st_db_attr.txt): Höchstgeschwindigkeit +0x44 = SPD
 //   der Einheit mal 0,2777778 (0x55c4a0, km/h zu m/s); Beschleunigung +0x40 mal +0x18 = FORCE / MASS des Typs; Drehrate
@@ -23,13 +23,32 @@
 // - Formationen: formation_apply_492390 STTA 0x492390 (benannte Formation) und unitman_formation_create_492a40 STTA
 //   0x492a40 (ohne Formation: Anordnung um den Anführer bzw. den Schwerpunkt bleibt erhalten).
 //
+// Trennen der Einheiten (Paket w9-trennen). Im Original schiebt der Beweger je Teilschritt: Lage += Geschwindigkeit mal
+// dt, dann object_steer_avoid_49cc60 STTA 0x49cc60, dessen Summe sofort zur Lage addiert wird (0x49d710, Zweige mit und
+// ohne Route), erst danach der Wandtest fn_49fc60. Die Geschwindigkeit bleibt, wie sie ist.
+// - Wer: Das Raster liefert Einheiten, deren Typflags passen (uniman_create_unit_497420: Maske +0x38 = Flag 0x200000
+// mal
+//   2, also fragt nur ein Typ mit 0x200000 und findet nur Typen mit 0x400000; ohne Beweger, Flag 0x80000, ruft
+//   node_pair_call_49c440 nichts). Flag 0x40000000 fehlt: Beweger +0x7c Bit 0x10, die Einheit schiebt niemanden.
+// - Paar (repel_accumulate_49cb30 STTA 0x49cb30): Radien +0x10 = SIZE, Abstand d in 3D. Ist d < ra + rb, bekommt die
+//   gerade bewegte Einheit (d - ra - rb) * 0,5 / d (0x55c308) mal Vektor zum Nachbarn, in der Ebene: die halbe
+//   Überlappung vom Nachbarn weg. d == 0 schiebt dort gar nicht.
+// - Veto (Nachricht 0x2f an das Gehirn der bewegten Einheit): Soldaten (0x413930, Zweig 0x413f06) weichen Freunden
+//   immer, Gegnern nur, wenn deren MASS (Einheit +0x9c) größer als die eigene ist; Bugs (bug_message_431da0, Zweig
+//   0x432068) weichen niemandem, der leichter ist. "Gegner" ist die Maske aus Antwort 0x123 (Deutung vermutet).
+// - Verdrängt im Stand (0x49d710, Zweig 0x49e08c): Der Beweger merkt sich den Platz (+0x7c Bit 0x80) und läuft zurück,
+//   sobald ihn niemand mehr berührt (node_list_rebuild_49cef0).
+// - Dieselbe Funktion schiebt außerdem von Hinderniskugeln des Wegnetzes weg (Typ-2-Knoten, steer_repel_accumulate_
+//   49ca20 STTA 0x49ca20) und lenkt um sie herum; das ist hier NICHT umgesetzt (Paket w9-trennen: nur Einheiten).
+//
 // Bugs bekommen ihre Aufträge von der KI (ai/bug_ai) und laufen über dasselbe System. Einheiten mit UnitDead, Art
 // Structure oder Object bewegen sich nicht. Das System schreibt je Einheit position, yaw, velocity, state (nur
 // Idle/Moving), anim (nur Idle/Walk/Run), order (Ankunft, Stop) und die Zwischenbilder (unit.h, Tabelle im Kopf).
 //
 // Debug (docs/engine.md, Debug-Schnittstelle; liest nur, Entscheidung 13.13):
-//   orders                  je Einheit mit Auftrag oder Bewegung eine Zeile (Auftrag, Ziel, Fortschritt der Route,
-//                           Geschwindigkeit, Lage)
+//   orders                  je Einheit mit Auftrag, Bewegung oder Überlappung eine Zeile (Auftrag, Ziel, Fortschritt
+//   der
+//                           Route, Geschwindigkeit, Lage, nächster Nachbar mit Abstand und Summe der Radien)
 //   path X,Y,Z X,Y,Z [KLASSE] [BREITE]
 //                           Wegsuche auf dem geladenen Netz wie fn_48b3c0 (Regionen, Knoten, Länge, Kosten)
 #pragma once
@@ -58,8 +77,23 @@ namespace restta::mission {
 inline constexpr float kStoppedSpeedSq = 0.125f;
 // Umrechnung SPD (km/h) in m/s (0x55c4a0 = 0x3e8e38e4, uniman_create_unit_497420).
 inline constexpr float kSpeedFromSpd = 0.2777778f;
+// Stufenhöhe, ab der set_ground_below nach unten sucht (Integration Welle 9, vermutet; höhere Kanten steigt keine
+// Einheit in einem Teilschritt hinauf).
+inline constexpr float kStepUp = 1.0f;
 // Größte Gruppe einer Formation (formation_apply_492390 sammelt höchstens 24 Einheiten).
 inline constexpr int kFormationGroupMax = 24;
+// Anteil der Überlappung, um den die bewegte Einheit je Teilschritt weicht (0x55c308, repel_accumulate_49cb30).
+inline constexpr float kSeparationFactor = 0.5f;
+// Typflags (st_db_attr Spalte 29), die über das Trennen entscheiden (uniman_create_unit_497420, 0x49c440).
+inline constexpr uint32_t kTypeFlagMover = 0x80000u;      // hat einen Beweger
+inline constexpr uint32_t kTypeFlagAvoids = 0x200000u;    // sucht Überlappungen und weicht
+inline constexpr uint32_t kTypeFlagObstacle = 0x400000u;  // wird von anderen gefunden
+inline constexpr uint32_t kTypeFlagPushes = 0x40000000u;  // ohne das Flag Beweger +0x7c Bit 0x10: schiebt niemanden
+// Bis zu diesem Spalt gelten zwei Hüllkreise als Berührung (eigene Zahl, für das Anlehnen am besetzten Ziel).
+inline constexpr float kContactSlack = 0.05f;
+// So viele Ticks ohne Fortschritt an einer stehenden eigenen Einheit, dann gilt der Befehl als ausgeführt (eigene
+// Zahl).
+inline constexpr int kStallTicks = 45;
 
 // Werte des Bewegers einer Einheit.
 struct MoveParams {
@@ -68,15 +102,26 @@ struct MoveParams {
     float turn_rate = 3.14f;      // rad/s (+0x84)
     uint32_t max_cost_class = nav::kDefaultMaxCostClass;  // route +0x38
     nav::FollowParams follow;     // Radius, Weiterschalten, Ankunft, Bremsweg, Vorausschau
+    // Trennen (Kopf oben). Der Radius des Hüllkreises ist Unit::radius (SIZE des Typs).
+    float mass = 85.0f;  // MASS (Einheit +0x9c)
+    bool avoids = true;  // weicht anderen (Typflags 0x80000 und 0x200000)
+    bool pushes = true;  // schiebt andere (Typflags 0x80000, 0x400000 und 0x40000000)
 };
 
 // Werte aus dem Satz des Typs wie 0x497420. speed: SPD der Einheit (im Original +0x90 der Einheit, kann vom Typ
 // abweichen); negativ = SPD des Typs.
 MoveParams move_params_from_attr(const game::units::AttrRecord& rec, float spd = -1.0f);
 // Vorgabe ohne Typsatz: Unit::max_speed (m/s) und Unit::radius, übrige Werte wie die Soldatentypen 118 bis 130 von
-// st_db_attr.txt (FORCE / MASS 1120 / 85, NHR 6,94, INT 0,1, GNT 1,2, ARRIVAL 2,5). Annahme, nur für Einheiten ohne
-// Typsatz.
+// st_db_attr.txt (FORCE / MASS 1120 / 85, NHR 6,94, INT 0,1, GNT 1,2, ARRIVAL 2,5). Bugs wiegen wie der Krieger (200),
+// Fahrzeuge trennen sich nicht (wie der Transporter, Typ 201). Annahme, nur für Einheiten ohne Typsatz.
 MoveParams default_move_params(const game::units::Unit& u);
+
+// Verschiebung der Einheit an a gegenüber dem Nachbarn an b (repel_accumulate_49cb30): die halbe Überlappung der
+// Hüllkugeln, nur in der Ebene; Nullvektor ohne Überlappung. tie wählt die Richtung, wenn beide in der Ebene auf einem
+// Punkt stehen (z.B. die Kennung von a).
+vec3 separation_push(vec3 a, float radius_a, vec3 b, float radius_b, uint32_t tie);
+// Weicht a (Masse mass_a) vor b (Masse mass_b)? Veto der Nachricht 0x2f (Kopf oben).
+bool yields_to(const game::units::Unit& a, float mass_a, const game::units::Unit& b, float mass_b);
 
 // Steuern wie im Original (alles in der Ebene; heading und velocity mit z = 0). Für Tests offen.
 struct Mover {
@@ -111,12 +156,25 @@ struct UnitMove {
     MoveParams params;
     uint64_t follow_tick = 0;   // Follow: Tick der letzten Zielnahme
     bool no_path = false;       // Suche fand keinen Weg
+    // Trennen
+    bool blocked = false;         // lehnt an einer stehenden Einheit, die das Ziel besetzt (Auftrag bleibt)
+    bool returning = false;       // läuft an den Platz zurück, von dem sie verdrängt wurde
+    std::optional<vec3> home;     // Platz vor der Verdrängung (+0x7c Bit 0x80 mit route +0xc)
+    vec3 left_at;                 // Lage nach dem letzten Tick (setzt jemand anders die Einheit, verfällt home)
+    float best_distance = 1e30f;  // kleinster Abstand zum Ziel seit dem Befehl
+    int stall = 0;                // Ticks ohne Fortschritt an einer stehenden Einheit
 };
 
 class MovementSystem {
 public:
     using GroundFn = std::function<std::optional<float>(float x, float y)>;
     using ParamsFn = std::function<MoveParams(const game::units::Unit&)>;
+    // Hält die Einheit unterwegs an, ohne den Auftrag aufzugeben? (zum Kämpfen anhalten, dispatch_by_mode64_429e90)
+    using HoldFn = std::function<bool(const game::units::Unit&)>;
+    // Reichweite der Waffe in der Hand (game::WeaponSystem::attack_range), 0 ohne Waffe.
+    using RangeFn = std::function<float(const game::units::Unit&)>;
+    // Bodenhöhe unter (x, y) ab der Höhe z (Decken darüber zählen nicht), z. B. world::World::ground_below.
+    using GroundBelowFn = std::function<std::optional<float>(float x, float y, float z)>;
 
     // mesh: Wegnetz des Einsatzes (nullptr: geradeaus ohne Netz). ground: Bodenhöhe (World::ground_height); leer oder
     // ohne Wert bleibt z. formations: formations.txt, wird kopiert und wie nach dem Laden vorbereitet
@@ -134,6 +192,19 @@ public:
     void set_line_of_sight(nav::LineOfSight los) { los_ = std::move(los); }
     // Namen der Formationen 0..3 (input::Action::Formation) in formations.txt. Vorgabe leer: siehe move.cpp.
     void set_formation_names(std::vector<std::string> names) { formation_names_ = std::move(names); }
+    // Integration Welle 9 (w9-gefecht): Quelle "hält an" (game::WeaponSystem::halted). Solange sie true liefert, rollt
+    // die Einheit aus und steuert nicht, der Auftrag Move bleibt und läuft danach weiter. Leer: niemand hält.
+    void set_hold_source(HoldFn fn) { hold_fn_ = std::move(fn); }
+    // Integration Welle 9: Auftrag Attack eines Soldaten des Spielers auf eine Einheit führt ihn in Reichweite seiner
+    // Waffe (range_flag_update_4235f0: RANGE - 2) und hält ihn dort; das Ziel wird wie beim Folgen nachgeführt. Ohne
+    // Quelle bewegt Attack wie bisher nicht.
+    void set_attack_range_source(RangeFn fn) { range_fn_ = std::move(fn); }
+    // Integration Welle 9 (Befund w9-c1m6, Tunnel in C1M7): Boden je Teilschritt von der Lage plus kStepUp nach unten
+    // statt der höchsten Fläche an (x, y); ohne Quelle gilt GroundFn.
+    void set_ground_below(GroundBelowFn fn) { ground_below_ = std::move(fn); }
+    // Höchste Kostenklasse der Wegsuche einer Einheit (route +0x38) überschreiben, z. B. Steuerblock 0x20 der Skripte
+    // (C1M7 Sigma 5: 0x20 mit 4, Wirkung vermutet). Gilt sofort und für spätere Aufträge.
+    void set_max_cost_class(game::units::UnitId id, uint32_t cls);
 
     // Phase A: Aufträge übernehmen, Routen bauen, je Einheit bewegen, Ereignisse UnitArrived und UnitStopped.
     void tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick);
@@ -148,11 +219,32 @@ public:
     debug::Outcome debug_path(const debug::Args& args, debug::Output& out) const;
 
 private:
-    MoveParams params_for(const game::units::Unit& u) const;
+    // Einheit eines Ticks für das Trennen.
+    struct Body {
+        game::units::Unit* unit = nullptr;
+        UnitMove* move = nullptr;
+        bool pushes = false;  // schiebt andere
+        bool avoids = false;  // weicht anderen
+    };
+
+    MoveParams params_for(const game::units::Unit& u) const;   // params_base mit set_max_cost_class
+    MoveParams params_base(const game::units::Unit& u) const;
     void take_orders(game::units::UnitList& units, uint64_t tick);
+    // Anmarsch beim Auftrag Attack (set_attack_range_source): außer Reichweite zum Ziel fahren, in Reichweite anhalten.
+    bool approaches(const game::units::Unit& u) const;
+    void approach_target(game::units::Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick);
     void start_move(game::units::Unit& u, UnitMove& m, vec3 target, vec3 facing);
     void build_route(const game::units::Unit& u, UnitMove& m);
-    void step_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, float dt, uint64_t tick);
+    // Plätze einer Gruppe um den Befehlspunkt: wanted, wenn vom Punkt aus frei begehbar, sonst der Punkt bzw. der
+    // nächste freie Platz daneben (nullopt: Einheit ohne eigenen Platz).
+    std::vector<vec3> fit_slots(vec3 point, const std::vector<std::optional<vec3>>& wanted,
+                                const std::vector<float>& radii) const;
+    bool walkable(vec3 from, vec3 to) const;
+    // Am besetzten Ziel anlehnen statt weiterzuschieben; true, wenn die Einheit in diesem Schritt nicht steuert.
+    bool hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt);
+    void separate(const Body& self);
+    void finish_route(game::units::Unit& u, UnitMove& m, game::EventQueue& events);
+    void step_unit(const Body& self, game::EventQueue& events, float dt);
     void finish_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, uint64_t tick, vec3 old_pos,
                      float old_yaw);
     const ai::Formation* formation_by_index(int index) const;
@@ -163,9 +255,14 @@ private:
     std::vector<std::string> formation_names_;
     const game::units::AttrTable* attr_ = nullptr;
     ParamsFn params_fn_;
+    HoldFn hold_fn_;
+    RangeFn range_fn_;
+    GroundBelowFn ground_below_;
+    std::unordered_map<game::units::UnitId, uint32_t> cost_class_;  // set_max_cost_class
     nav::LineOfSight los_;
     nav::PathSearch search_;
     std::unordered_map<game::units::UnitId, UnitMove> moves_;
+    std::vector<Body> bodies_;  // nur während tick gefüllt
     const game::units::UnitList* units_ = nullptr;
     debug::Registration reg_orders_;
     debug::Registration reg_path_;

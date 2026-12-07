@@ -1,6 +1,7 @@
 // restta.ini lesen, schreiben und beim Start anlegen (Kopf und Regeln in config/settings.h).
 #include "config/settings.h"
 
+#include "config/setting_keys.h"
 #include "core/text.h"
 #include "data/ini.h"
 #include "platform/platform.h"
@@ -9,7 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <initializer_list>
+#include <vector>
 
 namespace restta::config {
 
@@ -78,15 +79,26 @@ public:
         }
     }
 
-    // Schlüssel, die es in diesem Abschnitt nicht gibt (Tippfehler), melden.
-    void unknown_keys(const char* section, std::initializer_list<const char*> known) {
-        for (const std::string_view k : ini_.keys(section)) {
-            bool found = false;
-            for (const char* n : known) found = found || files::iequals(k, n);
-            if (!found)
+    // Wort aus einer festen Liste (parse liefert nullopt für Unbekanntes). true: gelesen.
+    template <typename T, typename Parse>
+    bool choice(const char* section, const char* key, T& out, Parse parse) {
+        const auto v = raw(section, key);
+        if (!v) return false;
+        const auto x = parse(*v);
+        if (!x) {
+            bad(section, key, *v);
+            return false;
+        }
+        out = *x;
+        return true;
+    }
+
+    // Schlüssel, die setting_keys() in diesem Abschnitt nicht kennt (Tippfehler), melden.
+    void unknown_keys(const char* section) {
+        for (const std::string_view k : ini_.keys(section))
+            if (!find_setting_key(section, k))
                 add(diag_, "settings.unknown_key", where(section, k) + " unbekannt, übergangen",
                     ini_.line_of(section, k));
-        }
     }
 
 private:
@@ -115,7 +127,81 @@ std::string one_line(std::string_view s) {
     return out;
 }
 
+// Zeilen ohne Zeilenende, gezählt wie data::Ini::line_of (CR LF, CR oder LF).
+std::vector<std::string_view> split_lines(std::string_view text) {
+    std::vector<std::string_view> lines;
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t end = text.find_first_of("\r\n", from);
+        if (end == std::string_view::npos) end = text.size();
+        lines.push_back(text.substr(from, end - from));
+        from = end + (text.substr(end, 2) == "\r\n" ? 2 : 1);
+    }
+    return lines;
+}
+
+// Was setting_keys() nicht kennt, je Abschnitt der eigenen Datei und als fremde Abschnitte, Zeilen unverändert.
+struct Unknown {
+    std::string game, display, options, other;
+};
+
+Unknown unknown_lines(std::string_view existing) {
+    Unknown out;
+    const data::Ini ini = data::Ini::parse(existing);
+    const std::vector<std::string_view> lines = split_lines(existing);
+    const auto seen = [](std::vector<std::string_view>& list, std::string_view name) {
+        for (const std::string_view n : list)
+            if (files::iequals(n, name)) return true;
+        list.push_back(name);
+        return false;
+    };
+    std::vector<std::string_view> sections;
+    for (const std::string_view section : ini.sections()) {
+        if (seen(sections, section)) continue;
+        std::string block;
+        std::vector<std::string_view> keys;
+        for (const std::string_view key : ini.keys(section)) {
+            if (find_setting_key(section, key) || seen(keys, key)) continue;
+            const int n = ini.line_of(section, key);
+            if (n < 1 || static_cast<size_t>(n) > lines.size()) continue;
+            block += lines[static_cast<size_t>(n - 1)];
+            block += "\r\n";
+        }
+        if (block.empty()) continue;
+        if (files::iequals(section, kGame)) out.game = std::move(block);
+        else if (files::iequals(section, kDisplay)) out.display = std::move(block);
+        else if (files::iequals(section, kOptions)) out.options = std::move(block);
+        else out.other += "\r\n[" + std::string(section) + "]\r\n" + block;
+    }
+    return out;
+}
+
+constexpr std::array<const char*, 3> kScreenModes = {"window", "borderless", "fullscreen"};  // Reihenfolge ScreenMode
+constexpr std::array<const char*, 2> kBorderStyles = {"blur", "black"};                      // Reihenfolge BorderStyle
+
 }  // namespace
+
+std::optional<ScreenMode> parse_screen_mode(std::string_view v) {
+    for (size_t i = 0; i < kScreenModes.size(); ++i)
+        if (files::iequals(v, kScreenModes[i])) return static_cast<ScreenMode>(i);
+    return std::nullopt;
+}
+
+std::optional<BorderStyle> parse_border_style(std::string_view v) {
+    for (size_t i = 0; i < kBorderStyles.size(); ++i)
+        if (files::iequals(v, kBorderStyles[i])) return static_cast<BorderStyle>(i);
+    return std::nullopt;
+}
+
+const char* screen_mode_name(ScreenMode m) {
+    const auto i = static_cast<size_t>(m);
+    return i < kScreenModes.size() ? kScreenModes[i] : kScreenModes[0];
+}
+
+const char* border_style_name(BorderStyle b) {
+    const auto i = static_cast<size_t>(b);
+    return i < kBorderStyles.size() ? kBorderStyles[i] : kBorderStyles[0];
+}
 
 std::optional<std::string> normalize_language(std::string_view ext) {
     for (const char* l : kLanguages)
@@ -140,15 +226,32 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     }
     r.flag(kGame, "SkipIntro", s.skip_intro);
     if (const auto v = r.raw(kGame, "CdDir")) s.cd_dir = std::string(*v);
-    r.unknown_keys(kGame, {"Language", "SkipIntro", "CdDir"});
+    r.unknown_keys(kGame);
 
     DisplaySettings& d = s.display;
     r.i32(kDisplay, "Width", d.width, kMinWidth, kMaxSide);
     r.i32(kDisplay, "Height", d.height, kMinHeight, kMaxSide);
-    r.flag(kDisplay, "Fullscreen", d.fullscreen);
+    const bool have_mode = r.choice(kDisplay, "Mode", d.mode, parse_screen_mode);
+    // Ziel von Alt+Enter ist ein Vollbild: "window" wäre kein Umschalten.
+    r.choice(kDisplay, "FullscreenMode", d.fullscreen_mode, [](std::string_view v) {
+        const auto m = parse_screen_mode(v);
+        return m == ScreenMode::Window ? std::nullopt : m;
+    });
+    // Alter Schlüssel: zählt nur ohne gültiges Mode (Entscheidung 13.44); fehlt er, ist das keine Diagnose.
+    if (ini.get(kDisplay, "Fullscreen")) r.flag(kDisplay, "Fullscreen", d.fullscreen);
+    if (!have_mode && d.fullscreen) d.mode = ScreenMode::Fullscreen;
+    d.fullscreen = d.mode == ScreenMode::Fullscreen;
+    r.flag(kDisplay, "IntegerScale", d.integer_scale);
+    r.choice(kDisplay, "Borders", d.borders, parse_border_style);
+    r.f32(kDisplay, "MaxScale", d.max_scale);
+    if (d.max_scale < 0.0f || d.max_scale > kMaxScaleLimit) {
+        r.bad(kDisplay, "MaxScale", ini.get(kDisplay, "MaxScale").value_or(""));
+        d.max_scale = 0.0f;
+    }
     r.flag(kDisplay, "VSync", d.vsync);
     r.i32(kDisplay, "MaxFps", d.max_fps, 0, kMaxFps);
-    r.unknown_keys(kDisplay, {"Width", "Height", "Fullscreen", "VSync", "MaxFps"});
+    r.flag(kDisplay, "MouseCapture", d.mouse_capture);
+    r.unknown_keys(kDisplay);
 
     // Optionsfelder unter den Namen aus config/options.h; Werte ungeprüft wie im Original (es liest das Blob ohne
     // Bereichsprüfung, options_read 0x402f90), nur Zahlen müssen es sein.
@@ -164,12 +267,13 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     r.f32(kOptions, "volume_music", o.volume_music);
     r.f32(kOptions, "volume_speech", o.volume_speech);
     r.u32(kOptions, "unknown_38", o.unknown_38);
-    r.unknown_keys(kOptions, {"detail_10", "unknown_14", "level_18", "flag_1c", "sound_quality", "hardware_sound",
-                              "value_28", "volume_effects", "volume_music", "volume_speech", "unknown_38"});
+    r.unknown_keys(kOptions);
     return s;
 }
 
-std::string format_settings(const Settings& s) {
+namespace {
+
+std::string format_file(const Settings& s, const Unknown& unknown) {
     std::string t;
     auto line = [&t](std::string_view l) {
         t += l;
@@ -191,14 +295,30 @@ std::string format_settings(const Settings& s) {
     line("; CdDir: folder used in place of the CD, empty = none");
     const std::string cd = one_line(s.cd_dir);
     kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand
+    t += unknown.game;
     line("");
     line("[Display]");
+    line("; Width, Height: size of the window (or full screen) and game resolution in missions");
     kv("Width", n(s.display.width));
     kv("Height", n(s.display.height));
-    kv("Fullscreen", b(s.display.fullscreen));
+    line("; Mode: window, borderless or fullscreen (exclusive)");
+    kv("Mode", screen_mode_name(s.display.mode));
+    line("; FullscreenMode: what Alt+Enter switches to, borderless or fullscreen");
+    kv("FullscreenMode", screen_mode_name(s.display.fullscreen_mode));
+    line("; Fullscreen: old key, only read when Mode is missing");
+    kv("Fullscreen", b(s.display.mode == ScreenMode::Fullscreen));
+    line("; IntegerScale: 1 = whole scale factors (crops at most 10 %, never shrinks by more than a quarter)");
+    kv("IntegerScale", b(s.display.integer_scale));
+    line("; Borders: blur or black");
+    kv("Borders", border_style_name(s.display.borders));
+    line("; MaxScale: upper limit of the scale factor, 0 = none");
+    kv("MaxScale", format_float(s.display.max_scale));
     kv("VSync", b(s.display.vsync));
     line("; MaxFps: frame limit without VSync, 0 = none");
     kv("MaxFps", n(s.display.max_fps));
+    line("; MouseCapture: 1 = hold the mouse inside the window during missions");
+    kv("MouseCapture", b(s.display.mouse_capture));
+    t += unknown.display;
     line("");
     line("[Options]");
     line("; Game options of the original (registry value Options); names with an offset are not yet understood.");
@@ -215,7 +335,17 @@ std::string format_settings(const Settings& s) {
     kv("volume_music", format_float(o.volume_music));
     kv("volume_speech", format_float(o.volume_speech));
     kv("unknown_38", n(o.unknown_38));
+    t += unknown.options;
+    t += unknown.other;
     return t;
+}
+
+}  // namespace
+
+std::string format_settings(const Settings& s) { return format_file(s, Unknown{}); }
+
+std::string format_settings(const Settings& s, std::string_view existing) {
+    return format_file(s, unknown_lines(existing));
 }
 
 Result<Settings> load_settings(const files::FileSystem& fs, Diagnostics* diag) {
@@ -231,7 +361,8 @@ Result<Settings> load_settings(const files::FileSystem& fs, std::string_view fil
 bool save_settings(files::FileSystem& fs, const Settings& s) { return save_settings(fs, kSettingsFile, s); }
 
 bool save_settings(files::FileSystem& fs, std::string_view file, const Settings& s) {
-    return fs.write_text(file, format_settings(s));
+    const auto old = fs.read_text(file);
+    return fs.write_text(file, old ? format_settings(s, *old) : format_settings(s));
 }
 
 Settings load_or_create_settings(files::FileSystem& fs, LegacySource& legacy, Diagnostics* diag) {
@@ -255,6 +386,7 @@ Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, L
         add(diag, "legacy.none", "keine Werte des Originals gefunden, Vorgaben");
     } else {
         apply_legacy(s, v, diag);
+        if (s.display.fullscreen) s.display.mode = ScreenMode::Fullscreen;  // "Full Screen" des Originals (13.44)
     }
     if (!save_settings(fs, file, s)) add(diag, "settings.write", std::string(file) + " nicht geschrieben");
     return s;

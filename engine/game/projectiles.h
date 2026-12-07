@@ -22,6 +22,10 @@
 // entry_ad_message_456710). Gefangene Bugs führt diese Klasse (capture_of), bis das Fangschiff sie abholt (collect,
 // CaptureCollected). UnitDamaged trägt seitdem a = Typ der Schadensquelle (Waffe oder Geschoss) und b = 1, wenn die
 // Quelle ein Geschoss ist (Flag 0x80 ohne 0x8); die Klappziele (0x473b10) brauchen das.
+//
+// Seit Welle 9 (w9-gefecht) setzt apply_damage mit UnitDamaged auch Unit::last_attacker und last_hit_tick (Nachricht
+// 0x219 an das Opfer, fn_4a5280); Waffen und Bug-KI lesen sie. Gerade Geschosse treffen wieder jede Einheit im Weg
+// (13.40 a ist mit dem Trennen der Einheiten hinfällig).
 #pragma once
 
 #include "core/frame_clock.h"
@@ -74,6 +78,7 @@ enum class ProjectileFlight : uint8_t {
     Ballistic,  // Granate: Bogen zum Zielpunkt aim, Explosion dort, nach der Flugzeit oder an der Welt (0x453ec0)
     Homing,     // Fangnetz: folgt der Lage von target, fängt den Bug bei Ankunft (0x4526a0)
     Plasma,     // Plasmakugel: gerade mit velocity, ohne Treffer und ohne Schaden, weg über kPlasmaCeiling (0x456710)
+    Rocket,     // Rakete: folgt dem Ziel (zuletzt gesehene Lage), Explosion am Ziel oder an der Welt (0x456ad0)
 };
 
 // Ein Geschoss im Flug.
@@ -95,7 +100,7 @@ struct Projectile {
     vec3 start;                    // Ballistic: Abschusspunkt (0x453ec0 +0x14)
     vec3 aim;                      // Ballistic: Zielpunkt (+0x44)
     float flight_time = 0.0f;      // Ballistic: Abstand / SPD (+0x58)
-    float speed = 0.0f;            // Homing: m/s (2 · SPD)
+    float speed = 0.0f;            // Homing: m/s (2 · SPD), Rocket: SPD mal 0,2777778
     units::UnitId holds = units::kNoUnit;  // Homing: gefangener Bug (Netz hängt an ihm)
     float net_health = 0.0f;       // Homing: Gesundheit des Netzes nach dem Fang
 };
@@ -223,6 +228,7 @@ private:
     bool step_ballistic(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     bool step_homing(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     bool step_plasma(Projectile& p, float dt);
+    bool step_rocket(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     void explode(units::UnitList& units, EventQueue& events, const Projectile& p, vec3 at, float dt, uint64_t tick);
     void capture(units::UnitList& units, EventQueue& events, Projectile& p, units::Unit& bug, uint64_t tick);
     CaptureState* capture_mut(units::UnitId bug);

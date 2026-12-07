@@ -392,17 +392,53 @@ TEST("mission: Wanzenloch Moduswechsel passiv, alarmiert, speziell") {
     CHECK(h.mode == HoleMode::Alert);
     CHECK(h.zone_alert);
     CHECK_EQ(h.spawn_left_ms, 500u);
-    // Gegner weg: wieder passiv mit 1000 ms.
+    // Gegner weg: die Zone bleibt 40 s alarmiert (tree_time_update_43f270), dann wieder passiv mit 1000 ms.
     units.find(s)->position = {60, 0, 0};
-    r.run(holes, units, 1);
+    r.run(holes, units, 39 * 30);
+    CHECK(h.mode == HoleMode::Alert);
+    CHECK(h.zone_alert);
+    r.run(holes, units, 2 * 30);
     CHECK(h.mode == HoleMode::Passive);
-    CHECK_EQ(h.spawn_left_ms, 1000u);
+    CHECK(!h.zone_alert);
     // Skript setzt speziell (0x353); die Zone schaltet speziell nicht zurück.
     CHECK(holes.set_mode(u, HoleMode::Special));
     CHECK_EQ(h.spawn_left_ms, 20000u);
     units.find(s)->position = {10, 0, 0};
     r.run(holes, units, 3);
     CHECK(h.mode == HoleMode::Special);
+}
+
+TEST("mission: Wanzenloch Skriptmarke 0x353 setzt den Modus der Löcher mit der Datei-id") {
+    UnitList units;
+    MsvcRand rand(1);
+    Bugholes holes(rand, {});
+    const LevelEntry lvl = test_level();
+    // Wie bh_3.txt von C1M2: Startmodus speziell ("special = 0 0" lässt die Zeit der Vorgabe, 20000 ms).
+    const auto three = file_of("id = 3\nstartmode = 2\nspecial = 0 0\n");
+    const UnitId a = add_hole_unit(units, {0, 0, 0});
+    holes.add(*units.find(a), site({0, 0, 0}, true), &three, lvl);
+    const UnitId b = add_hole_unit(units, {500, 0, 0});
+    holes.add(*units.find(b), site({500, 0, 0}, true), nullptr, lvl);
+    CHECK(holes.find(a)->mode == HoleMode::Special);
+    CHECK_EQ(holes.find(a)->spawn_left_ms, 20000u);
+    Runner r;
+    r.run(holes, units, 3);
+    restta::game::GameEvent e;
+    e.kind = EventKind::ScriptSignal;
+    e.text = std::string(restta::mission::kSignalBugholeMode);
+    e.a = 3;
+    e.b = static_cast<int32_t>(HoleMode::Alert);
+    r.events.push(e);
+    r.run(holes, units, 1);
+    // Ohne Gegner in der Zone fällt "alarmiert" im selben Tick auf passiv zurück (timer_slot_sync_43b400): Das Loch ist
+    // nicht mehr speziell, der Zeitgeber läuft mit der Zeit des passiven Modus; das andere Loch bleibt unberührt.
+    CHECK(holes.find(a)->mode == HoleMode::Passive);
+    CHECK_EQ(holes.find(a)->spawn_left_ms, 1000u);
+    CHECK(holes.find(b)->mode == HoleMode::Passive);
+    CHECK_EQ(holes.set_mode_by_id(3, HoleMode::Special), 1);
+    CHECK_EQ(holes.set_mode_by_id(7, HoleMode::Special), 0);
+    CHECK(holes.destroy(a));
+    CHECK_EQ(holes.set_mode_by_id(3, HoleMode::Alert), 0);
 }
 
 TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle") {

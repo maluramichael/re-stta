@@ -2,6 +2,7 @@
 #include "app/debug_console.h"
 
 #include "app/screenshot.h"
+#include "app/speed.h"
 #include "core/log.h"
 #include "core/text.h"
 #include "render/projection.h"
@@ -91,6 +92,7 @@ namespace {
 
 constexpr const char* kLogPrefix = "dbg| ";
 constexpr size_t kLogLinesMax = 50000;
+constexpr size_t kLogSearchesMax = 64;
 
 bool read_native(const std::string& path, std::string& out) {
     std::FILE* f = std::fopen(path.c_str(), "rb");
@@ -188,7 +190,7 @@ bool DebugConsole::open() {
             return false;
         }
         script_dir_ = dir_of(config_.script_path);
-        script_.add_text(text);
+        script_feed_.assign(text);
         log::info("Debug: Skript %s", config_.script_path.c_str());
     }
     if (out_) log::info("Debug: Ausgabe auch nach %s", config_.out_file.c_str());
@@ -227,15 +229,28 @@ void DebugConsole::log_sink(log::Level level, const char* text, void* user) {
     // zählen nicht.
     if (level == log::Level::Error) self->log_errors_.fetch_add(1, std::memory_order_relaxed);
     SpinGuard g(self->log_lock_);
-    if (self->log_lines_.size() >= kLogLinesMax) self->log_lines_.erase(self->log_lines_.begin());
+    if (self->log_lines_.size() >= kLogLinesMax) {
+        self->log_lines_.erase(self->log_lines_.begin());
+        ++self->log_first_;
+    }
     self->log_lines_.emplace_back(text);
 }
 
 bool DebugConsole::log_contains(std::string_view needle) const {
     SpinGuard g(log_lock_);
-    for (const std::string& l : log_lines_)
-        if (debug::contains_nocase(l, needle)) return true;
-    return false;
+    LogSearch* search = nullptr;
+    for (LogSearch& s : log_searches_)
+        if (s.needle == needle) search = &s;
+    if (!search) {
+        if (log_searches_.size() >= kLogSearchesMax) log_searches_.erase(log_searches_.begin());
+        log_searches_.push_back({std::string(needle), 0, false});
+        search = &log_searches_.back();
+    }
+    const uint64_t end = log_first_ + log_lines_.size();
+    for (uint64_t i = search->next > log_first_ ? search->next : log_first_; !search->found && i < end; ++i)
+        search->found = debug::contains_nocase(log_lines_[static_cast<size_t>(i - log_first_)], needle);
+    search->next = end;
+    return search->found;
 }
 
 // ---------------------------------------------------------------- Eingaben
@@ -295,39 +310,121 @@ void DebugConsole::quit_with(int code) {
 
 // ---------------------------------------------------------------- Ablauf
 
+void DebugConsole::Feed::assign(std::string_view text) {
+    *this = Feed{};
+    size_t start = 0;
+    while (start <= text.size()) {  // dieselbe Teilung wie debug::Runner::add_text, damit die Zeilennummern passen
+        const size_t nl = text.find('\n', start);
+        if (nl == std::string_view::npos) {
+            if (start < text.size()) lines.emplace_back(text.substr(start));
+            break;
+        }
+        lines.emplace_back(text.substr(start, nl - start));
+        start = nl + 1;
+    }
+}
+
+// Fällige Eingaben in der Reihenfolge des Anmeldens.
+void DebugConsole::deliver_scheduled() {
+    if (scheduled_.empty()) return;
+    const uint64_t now = ticks();
+    std::vector<Scheduled> keep;
+    std::vector<platform::Event> due;
+    for (const Scheduled& s : scheduled_) {
+        if (now >= s.after_tick) due.push_back(s.event);
+        else keep.push_back(s);
+    }
+    scheduled_.swap(keep);
+    for (const platform::Event& e : due) inject(e);
+}
+
 void DebugConsole::after_frame(uint64_t frame) {
     frame_ = frame;
     last_texts_.swap(current_texts_);
     current_texts_.clear();
 
-    // Fällige Eingaben in der Reihenfolge des Anmeldens.
-    if (!scheduled_.empty()) {
-        const uint64_t now = ticks();
-        std::vector<Scheduled> keep;
-        std::vector<platform::Event> due;
-        for (const Scheduled& s : scheduled_) {
-            if (now >= s.after_tick) due.push_back(s.event);
-            else keep.push_back(s);
+    if (per_tick_) {
+        // Nur, was in after_tick auf dieses Bild gewartet hat.
+        if (script_feed_.in_frame) {
+            script_feed_.in_frame = false;
+            step_script(true);
         }
-        scheduled_.swap(keep);
-        for (const platform::Event& e : due) inject(e);
+        if (live_feed_.in_frame) {
+            live_feed_.in_frame = false;
+            step_live(true);
+        }
+        wants_draw_ = false;
+        return;
     }
-
+    deliver_scheduled();
     if (!live_dir_.empty()) poll_live();
-    step_script();
-    if (!live_dir_.empty()) step_live();
+    step_script(true);
+    if (!live_dir_.empty()) step_live(true);
 }
 
-// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-zeitraffer).
-void DebugConsole::after_tick(uint64_t /*tick*/) {}
+void DebugConsole::after_tick(uint64_t tick) {
+    const bool first = !per_tick_;
+    per_tick_ = true;
+    wants_draw_ = false;
+    if (first && tick == 0) return;
 
-bool DebugConsole::wants_draw() const { return false; }
+    deliver_scheduled();
+    if (!live_dir_.empty()) poll_live();
+    script_feed_.in_frame = script_feed_.picture_block;
+    if (!script_feed_.in_frame) step_script(false);
+    live_feed_.in_frame = live_feed_.picture_block;
+    if (!live_dir_.empty() && !live_feed_.in_frame) step_live(false);
+    wants_draw_ = needs_picture(script_, script_feed_, tick) || needs_picture(live_, live_feed_, tick);
+}
 
-void DebugConsole::step_script() {
+bool DebugConsole::needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) const {
+    if (runner.state() == debug::Runner::State::Failed || runner.state() == debug::Runner::State::Quit) return false;
+    if (feed.in_frame) return true;
+    return runner.state() == debug::Runner::State::Waiting && feed.every > 0 && tick > feed.since &&
+           (tick - feed.since) % static_cast<uint64_t>(feed.every) == 0;
+}
+
+debug::Runner::State DebugConsole::run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture) {
+    using State = debug::Runner::State;
+    if (!per_tick_) {
+        // Je Bild wie bisher: alles auf einmal an den Abarbeiter.
+        while (feed.pending()) runner.add_line(feed.lines[feed.next++]);
+        return runner.step(out);
+    }
+    while (true) {
+        if (runner.state() == State::Failed || runner.state() == State::Quit) return runner.state();
+        if (runner.state() == State::Waiting) {
+            const State st = runner.step(out);  // genau eine Abfrage je Tick
+            if (st != State::Idle) return st;
+            feed.every = 0;
+            feed.picture_block = false;
+            continue;
+        }
+        if (!feed.pending()) return runner.state();
+        const ScriptChunk chunk = next_chunk(feed.lines, feed.next);
+        if (chunk.need != PictureNeed::None && !picture) {
+            feed.in_frame = true;
+            return runner.state();
+        }
+        for (size_t i = 0; i < chunk.lines; ++i) runner.add_line(feed.lines[feed.next++]);
+        const State st = runner.step(out);
+        if (st == State::Waiting) {
+            feed.since = ticks();
+            feed.picture_block = chunk.block && chunk.need != PictureNeed::None;
+            feed.every = 0;
+            if (!chunk.block && chunk.need == PictureNeed::Input) feed.every = 1;
+            if (!chunk.block && chunk.need == PictureNeed::Watch) feed.every = kWatchPictureTicks;
+            return st;
+        }
+        if (st != State::Idle) return st;
+    }
+}
+
+void DebugConsole::step_script(bool picture) {
     if (config_.script_path.empty()) return;
     const debug::Runner::State before = script_.state();
     if (before == debug::Runner::State::Failed || before == debug::Runner::State::Quit) return;
-    if (!script_.busy()) {
+    if (!script_.busy() && !script_feed_.pending()) {
         if (!script_done_logged_ && before == debug::Runner::State::Idle) {
             script_done_logged_ = true;
             write_line("Skript zu Ende (ohne quit läuft die Engine weiter)", false, nullptr);
@@ -336,7 +433,7 @@ void DebugConsole::step_script() {
     }
     base_dir_ = script_dir_;
     debug::Output out([this](std::string_view line, bool error) { write_line(line, error, nullptr); });
-    const debug::Runner::State st = script_.step(out);
+    const debug::Runner::State st = run(script_, script_feed_, out, picture);
     base_dir_.clear();
     if (st == debug::Runner::State::Failed) {
         write_line("Skript abgebrochen, Exit-Code " + std::to_string(kExitScriptFailed), true, nullptr);
@@ -366,7 +463,7 @@ void DebugConsole::poll_live() {
         text = nl == std::string::npos ? std::string() : text.substr(nl + 1);
     }
     live_.clear();
-    live_.add_text(text);
+    live_feed_.assign(text);
     live_open_ = true;
     live_failed_ = false;
     response_.clear();
@@ -374,14 +471,14 @@ void DebugConsole::poll_live() {
     response_ = "@antwort " + std::to_string(sequence_) + " " + request_token_ + "\n";
 }
 
-void DebugConsole::step_live() {
+void DebugConsole::step_live(bool picture) {
     if (!live_open_) return;
     base_dir_ = live_dir_;
     debug::Output out([this](std::string_view line, bool error) { write_line(line, error, &response_); });
-    const debug::Runner::State st = live_.step(out);
+    const debug::Runner::State st = run(live_, live_feed_, out, picture);
     base_dir_.clear();
     if (st == debug::Runner::State::Waiting) return;
-    if (st == debug::Runner::State::Idle && live_.busy()) return;
+    if (st == debug::Runner::State::Idle && (live_.busy() || live_feed_.pending())) return;
     live_failed_ = st == debug::Runner::State::Failed;
     response_ += live_failed_ ? "@ende fehler\n" : "@ende ok\n";
     live_open_ = false;
@@ -400,11 +497,20 @@ void DebugConsole::publish_response() {
 }
 
 int DebugConsole::finish(int loop_code) {
-    if (!config_.script_path.empty() && script_.busy() && script_.state() != debug::Runner::State::Failed &&
+    if (!config_.script_path.empty() && script_.state() != debug::Runner::State::Failed &&
         script_.state() != debug::Runner::State::Quit) {
         debug::Output out([this](std::string_view line, bool error) { write_line(line, error, nullptr); });
-        script_.abandon("Engine beendet, Skript nicht fertig", out);
-        if (!exit_code_) exit_code_ = kExitScriptUnfinished;
+        // Noch nicht übergebene Zeilen bis zum ersten Befehl an den Abarbeiter, damit abandon ihn nennt; Leerzeilen und
+        // Kommentare am Ende machen das Skript nicht unfertig.
+        while (!script_.busy() && script_feed_.pending()) {
+            const ScriptChunk chunk = next_chunk(script_feed_.lines, script_feed_.next);
+            for (size_t i = 0; i < chunk.lines; ++i) script_.add_line(script_feed_.lines[script_feed_.next++]);
+            if (!chunk.command) script_.step(out);
+        }
+        if (script_.busy()) {
+            script_.abandon("Engine beendet, Skript nicht fertig", out);
+            if (!exit_code_) exit_code_ = kExitScriptUnfinished;
+        }
     }
     if (live_open_) {
         debug::Output out([this](std::string_view line, bool error) { write_line(line, error, &response_); });

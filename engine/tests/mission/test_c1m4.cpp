@@ -23,11 +23,18 @@
 #include "nav/nav_mesh.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
+
+namespace restta::test_c1m45 {  // test_c1m4_sse.cpp
+bool sse_camera_on(std::string_view data);
+std::optional<restta::vec3> sse_position(std::string_view data, std::string_view name);
+}  // namespace restta::test_c1m45
 
 using namespace restta;
 using namespace restta::mission;
@@ -289,6 +296,13 @@ void play_to_win(Run& r) {
     CHECK_EQ(r.script.objective(), 1);
     REQUIRE(r.running(C1m4Sequence::Transports));
     CHECK_EQ(r.count_signal(kSignalC1m4SseAttach, static_cast<int32_t>(C1m4Sequence::Transports)), 3);
+    for (int i = 0; i < 3; ++i) {  // Bit 0x400000 an: Fahrzeuge, verwundbar, weiterhin nicht wählbar
+        const Unit* u = r.host.units_.find(r.script.truck(i));
+        REQUIRE(u != nullptr);
+        CHECK(u->kind == game::units::UnitKind::Vehicle);
+        CHECK(!u->has(game::units::UnitInvulnerable));
+        CHECK(u->has(game::units::UnitNoSelect));
+    }
     CHECK_EQ(r.truck_mode_marker(), 1);
     // Fahren bis zur Reisegeschwindigkeit 0,8 (SequenceRate an die Sequenz Transports).
     r.truck(true);
@@ -355,28 +369,6 @@ void play_to_win(Run& r) {
     r.end_sequence(C1m4Sequence::RetOut);
 }
 
-// Die Datei führt die Kamera: Komponente "Name=Camera" mit einem Befehl "1 1" (Befehl 1, Wert 1).
-bool sse_camera_on(std::string_view text) {
-    bool camera = false;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        std::string_view line = text.substr(pos, end - pos);
-        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-        if (!line.empty() && line.front() == '[') {
-            camera = false;
-        } else if (line.substr(0, 5) == "Name=") {
-            camera = line.substr(5) == "Camera";
-        } else if (camera && !line.empty() && line.front() == 'N') {
-            const size_t eq = line.find('=');
-            if (eq != std::string_view::npos && line.substr(eq + 1) == "1 1") return true;
-        }
-        pos = end + 1;
-    }
-    return false;
-}
-
 }  // namespace
 
 TEST("mission: C1M4 Fabrik und Create legen Transporter, Sequenzen, Zonen und Symbol an") {
@@ -389,17 +381,25 @@ TEST("mission: C1M4 Fabrik und Create legen Transporter, Sequenzen, Zonen und Sy
     CHECK_EQ(r.host.lines[0], std::string("C1M4: Mission Created - Objectives are Locate Munitions Facility,Escort "
                                           "Roscoe To The Airport,Goto Retrieval Zone,Finished Mission,Mission Failed,"));
     CHECK_EQ(r.host.lines[1], std::string("C1M4: Mission Created - SS are Dropship, Transport trucks, Ret-in, Ret-out"));
-    // Drei Transporter vom Typ 0xc9 für den Spieler an truck1..3.
+    // Drei Transporter vom Typ 0xc9 für den Spieler an den Lagen der Sequenz init, Blick zum Lenkpunkt (nach Westen).
     REQUIRE(r.host.spawns.size() == 3u);
     for (size_t i = 0; i < 3; ++i) {
         CHECK_EQ(r.host.spawns[i].type, static_cast<game::units::TypeId>(0xc9));
         CHECK(r.host.spawns[i].side == Side::Human);
-        CHECK_EQ(r.host.spawns[i].position.x, r.host.nodes[std::string(c1m4_transports()[i].node)].x);
+        CHECK_EQ(r.host.spawns[i].position.x, c1m4_transports()[i].start.x);
+        CHECK_EQ(r.host.spawns[i].position.y, c1m4_transports()[i].start.y);
+        CHECK_NEAR(std::fabs(r.host.spawns[i].yaw), 3.124f, 0.002f);
         const Unit* u = r.host.units_.find(r.script.truck(static_cast<int>(i)));
         REQUIRE(u != nullptr);
-        CHECK(u->kind == game::units::UnitKind::Vehicle);
-        CHECK(u->has(game::units::UnitHidden));  // Bit 0x400000 aus bis zur Abfahrt
+        // Bit 0x400000 aus bis zur Abfahrt: sichtbar abgestellt, aber kein Ziel und unverwundbar.
+        CHECK(u->kind == game::units::UnitKind::Object);
+        CHECK(!u->has(game::units::UnitHidden));
+        CHECK(u->has(game::units::UnitInvulnerable));
+        CHECK(u->has(game::units::UnitNoSelect));
     }
+    // Roscoe (MITransport15) fährt vorn, also am westlichsten; jede Notiz truck1..3 liegt neben ihrem Transporter.
+    CHECK(c1m4_transports()[2].start.x < c1m4_transports()[1].start.x);
+    CHECK(c1m4_transports()[2].start.x < c1m4_transports()[0].start.x);
     CHECK_EQ(r.script.trucks_left(), v.trucks);
     // Sequenzen init und DropShip in dieser Reihenfolge, Kennung = Index, Pfad aus der Tabelle, Kamera nach der Datei.
     REQUIRE(r.starts.size() == 2u);
@@ -686,7 +686,7 @@ TEST("mission: C1M4 Sequenzen stehen unter export/sse, Kamera wie in der Datei, 
         CHECK(fs.exists(s.path));
         const auto text = fs.read_text(s.path);
         REQUIRE(text.has_value());
-        CHECK_EQ(sse_camera_on(*text), s.camera);
+        CHECK_EQ(test_c1m45::sse_camera_on(*text), s.camera);
     }
     // Die Befehle, auf die das Skript hört, stehen als Befehl 8 an ssc1m4ss1Task in c1m4_Transports.SSE.
     const auto transports = fs.read_text(c1m4_sequences()[static_cast<size_t>(C1m4Sequence::Transports)].path);
@@ -694,12 +694,20 @@ TEST("mission: C1M4 Sequenzen stehen unter export/sse, Kamera wie in der Datei, 
     for (const std::string_view cmd :
          {kC1m4CmdStopTrucks, kC1m4CmdCargoShipsLand, kC1m4CmdPickupTrucks, kC1m4CmdPickupTrucksGone})
         CHECK(transports->find("\"ssc1m4ss1Task\" \"" + std::string(cmd) + "\"") != std::string::npos);
-    // Die Einträge der Transporter gibt es in init und Transports.
+    // Die Einträge der Transporter gibt es in init und Transports; Lage und Lenkpunkt der Tabelle sind die ersten
+    // Lageschlüssel in init, die Fahrt beginnt dort (erster Schlüssel in Transports).
     const auto init = fs.read_text(c1m4_sequences()[static_cast<size_t>(C1m4Sequence::Init)].path);
     REQUIRE(init.has_value());
     for (const C1m4Transport& t : c1m4_transports()) {
         CHECK(init->find("Name=" + std::string(t.entry)) != std::string::npos);
         CHECK(transports->find("Name=" + std::string(t.entry)) != std::string::npos);
+        const auto start = test_c1m45::sse_position(*init, t.entry);
+        const auto drive = test_c1m45::sse_position(*transports, t.entry);
+        const auto steer = test_c1m45::sse_position(*init, t.steering);
+        REQUIRE(start.has_value() && drive.has_value() && steer.has_value());
+        CHECK(length(*start - t.start) < 0.01f);
+        CHECK(length(*drive - t.start) < 0.01f);
+        CHECK(length(*steer - t.steer) < 0.01f);
     }
 }
 
@@ -724,6 +732,8 @@ TEST("mission: C1M4 Knoten und Zonen im Wegnetz von c1m4, Sieg mit dem echten We
         const nav::NodeIndex n = mesh.find_by_note(t.node);
         REQUIRE(n != nav::kNoIndex);
         CHECK(!mesh.node(n).links.empty());
+        const vec3 d = mesh.node(n).pos - t.start;
+        CHECK(std::hypot(d.x, d.y) < 1.5f);
     }
     {
         // Zonen finden ihre RZone (drei verschiedene), Kanten um truck1 gesperrt; ein Soldat in der Zone T1 hält Ziel 2

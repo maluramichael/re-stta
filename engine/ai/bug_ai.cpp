@@ -1,7 +1,9 @@
 #include "ai/bug_ai.h"
 
+#include "game/weapon_table.h"
 #include "nav/nav_mesh.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -135,12 +137,39 @@ const BugBrain* BugAi::brain(UnitId id) const {
 
 float BugAi::reach(const Unit& u, const Unit& t) const {
     // Reichweite des Angriffs: größte Reichweite eines belegten Waffenplatzes (Nahkampf der Bugs ist eine Waffe ohne
-    // Geschoss, game/weapons). Ohne Waffe: Berührung (eigene Annahme, kein Beleg).
+    // Geschoss, game/weapons). Eine Klaue misst bis zum Rand des Ziels (0x45b800: dazu SIZE des Ziels); 0,1 m weniger,
+    // damit der Bug sicher in der Reichweite des Waffensystems anhält. Ohne Waffe: Berührung (eigene Annahme).
     float r = 0.0f;
-    for (const auto& w : u.weapons)
-        if (w.type != game::units::kNoType && w.range > r) r = w.range;
+    for (const auto& w : u.weapons) {
+        if (w.type == game::units::kNoType || !(w.range > 0.0f)) continue;
+        r = std::max(r, game::is_claw_weapon(w.type) ? w.range + t.radius - 0.1f : w.range);
+    }
     if (r > 0.0f) return r;
     return u.radius + t.radius + params_.melee_extra;
+}
+
+void BugAi::alarm(BugBrain& b, UnitId attacker) {
+    if (b.target != kNoUnit) return;
+    b.alarm = attacker;
+    b.target = attacker;
+    b.state = BugAiState::Choose;
+    b.min_dist_sq = kNoTargetDistSq;
+}
+
+void BugAi::retaliate(const UnitList& units, const Unit& u, BugBrain& b) {
+    if (u.last_hit_tick == b.seen_hit_tick) return;
+    b.seen_hit_tick = u.last_hit_tick;
+    const Unit* a = units.find(u.last_attacker);
+    if (!a || !a->alive() || a->side == u.side || a->has(game::units::UnitHidden)) return;
+    alarm(b, a->id);
+    // 0x335 an die Gruppe (+0xb8 = letzter Gruppenschlüssel): Mitglieder ohne Ziel gehen mit.
+    if (b.settings.groups.empty()) return;
+    const int32_t group = b.settings.groups.back();
+    for (auto& [id, other] : brains_) {
+        if (id == u.id || other.settings.groups.empty() || other.settings.groups.back() != group) continue;
+        const Unit* o = units.find(id);
+        if (o && o->alive() && o->type != kWorkerBugType) alarm(other, a->id);
+    }
 }
 
 void BugAi::order(game::EventQueue& events, Unit& u, BugBrain& b, OrderKind kind, vec3 point, UnitId target) {
@@ -169,7 +198,18 @@ void BugAi::think(UnitList& units, Unit& u, BugBrain& b) {
     // nicht).
     const bool keep = b.retain > 0.0f;
     float d2 = kNoTargetDistSq;
-    const std::optional<UnitId> t = find_target(units, u, params_.sight_range, b.target, keep, los_, &d2);
+    std::optional<UnitId> t = find_target(units, u, params_.sight_range, b.target, keep, los_, &d2);
+    // Vergeltung: Ohne Gegner in Sichtweite bleibt der Bug am Angreifer.
+    if (!t && b.alarm != kNoUnit) {
+        const Unit* a = units.find(b.alarm);
+        if (a && a->alive() && !a->has(game::units::UnitHidden) &&
+            dist_sq(u.position, a->position) < params_.alarm_range * params_.alarm_range) {
+            t = a->id;
+            d2 = dist_sq(u.position, a->position);
+        } else {
+            b.alarm = kNoUnit;
+        }
+    }
     if (t) {
         if (*t != b.target) {
             b.target = *t;
@@ -298,6 +338,7 @@ void BugAi::tick(UnitList& units, game::EventQueue& events, const FrameTime& tim
             b.state = BugAiState::Idle;
             return;
         }
+        retaliate(units, u, b);
         if (countdown(b.think_left_ms, elapsed_ms_, params_.think_ms)) think(units, u, b);
         step(units, events, u, b);
     });
@@ -322,6 +363,7 @@ void BugAi::debug_lines(debug::Output& out) const {
                       static_cast<double>(b.retain), u ? order_name(u->order.kind) : "-",
                       static_cast<unsigned>(b.orders));
         std::string s = line;
+        if (b.alarm != kNoUnit) s += " vergeltung=" + std::to_string(b.alarm);
         if (b.configured) {
             char extra[128];
             std::snprintf(extra, sizeof extra, " daten: state=%d gruppe=%d aggression=%d psi=%d",

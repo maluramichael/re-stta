@@ -206,3 +206,29 @@ TEST("ui: frontend_table Seit Welle 8: Medaillen, Teilrahmen der Ausrüstung und
         CHECK_EQ(exe.i32(0x58b054 + static_cast<uint32_t>(i) * 12 + 8), 1 + i);
     }
 }
+
+TEST("ui: frontend_table Seit Welle 9: Abzeichen, Soldatenblatt, Formate des Kastens der Pflichtausrüstung") {
+    CHECK_EQ(fe::button_id("AutoSelect"), static_cast<int>(fe::kAutoSelect));
+    CHECK_EQ(fe::button_id("p1"), static_cast<int>(fe::kRosterSlot1));
+    CHECK_EQ(fe::button_id("p36"), static_cast<int>(fe::kRosterSlot36));
+    CHECK_EQ(fe::button_id("MedalLeft"), static_cast<int>(fe::kMedalLeft));
+    CHECK_EQ(fe::button_id("MedalRight"), static_cast<int>(fe::kMedalRight));
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    const auto common = assets::load_b2d(fs, fe::kCommonB2d);
+    REQUIRE(common.ok());
+    const assets::B2dFrame* insignia = common->find_frame(fe::kInsigniaIcons);
+    REQUIRE(insignia != nullptr);
+    for (int i = 1; i <= 9; ++i) CHECK(insignia->find_id(i) != nullptr);  // Abzeichen 0..8
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    CHECK_EQ(exe.cstring(0x56d420), std::string(fe::kInsigniaIcons));
+    CHECK_EQ(exe.cstring(0x58b808), std::string("%d/%d %s%s"));  // slot_list_draw_529020
+    CHECK_EQ(exe.cstring(0x563c38), std::string("s"));
+    // Lagentabelle 0x58b4c0 des Soldatenblatts (Zeiger, Rahmen, Bild): Überschrift, Name, die Werte ab 320.
+    CHECK_EQ(exe.i32(0x58b4c0 + 4), static_cast<int32_t>(fe::kFrameUnitDescription));
+    CHECK_EQ(exe.i32(0x58b4c0 + 8), 1000);
+    CHECK_EQ(exe.i32(0x58b4cc + 8), 400);
+    CHECK_EQ(exe.i32(0x58b5d4 + 8), 320);
+}

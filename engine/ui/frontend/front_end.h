@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -90,6 +91,9 @@ public:
     // Ergebnis des zuletzt beendeten Einsatzes (mission/mission_result.h) für die Nachbesprechung (Modus 1, Seite 2;
     // Engine-Seite w7-ablauf, Auswertung w7-kampagne). nullptr, wenn in diesem Lauf noch kein Einsatz endete.
     virtual const mission::MissionResult* last_mission_result() const { return nullptr; }
+    // Saat für den Zufall neuer Züge (seit der Integration von Welle 9, additiv; Engine: --seed). Leer: Uhrzeit wie
+    // das Original (srand(time(NULL)) in engine_init). Mit Saat sind Abnahmeläufe über eine neue Kampagne wiederholbar.
+    virtual std::optional<uint32_t> random_seed() const { return std::nullopt; }
 
     // ---------------------------------------------------------------- Ergebnis
     // Ein Einsatz ist gewählt (Levelname aus levels(), z.B. "C1M1A"; training: aus der Trainingsauswahl). Danach endet

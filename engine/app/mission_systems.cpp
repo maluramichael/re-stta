@@ -5,6 +5,8 @@
 #include "core/log.h"
 #include "game_data/mission_interface.h"
 #include "mission/scripts/c1m1a.h"
+#include "mission/scripts/c1m4.h"
+#include "mission/scripts/c1m7.h"
 #include "world/sse_file.h"
 #include "nav/nav_file.h"
 #include "render/projection.h"
@@ -274,6 +276,11 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     // Bewegung (Phase A, w6-bewegung): Werte aus st_db_attr (ohne Tabelle liefen alle Einheiten mit den Soldatenwerten).
     movement_ = std::make_unique<mission::MovementSystem>(mesh, ground(), &formations_);
     movement_->set_attr_table(&*attr_);
+    // Integration Welle 9 (Befund w9-c1m6): Boden unter der Einheit, Decken (Tunnel C1M7) zählen nicht.
+    {
+        const world::World* wp = &w;
+        movement_->set_ground_below([wp](float x, float y, float z) { return wp->ground_below(x, y, z); });
+    }
     // Integration Welle 8: Formationen der Befehle (UnitOrder::formation, Index der HUD-Knöpfe form_1..8 bzw. F1..F8)
     // über die Namen der Vorlagen; ohne sie galt jeder Index als "keine Formation" und Befehle übernahmen nur die
     // Abstände zum Schwerpunkt (standen alle auf einem Punkt, blieben sie dort).
@@ -290,6 +297,10 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     projectiles_->set_texture_lookup([t = services_.textures](std::string_view p) { return t->get_id(p); });
     weapons_ = std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_,
                                                      game::ray_test_for(w));
+    // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
+    movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
+    movement_->set_attack_range_source(
+        [this](const units::Unit& u) { return weapons_ ? weapons_->attack_range(u) : 0.0f; });
 
     // Bug-KI (Phase B, w6-bugs), Zufall des Einsatzes.
     bug_ai_ = std::make_unique<ai::BugAi>(rt_.rng, mesh);
@@ -472,6 +483,7 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
         const nav::NavMesh* mesh = nav_ ? &*nav_ : nullptr;
         autopilot_ = std::make_unique<mission::Autopilot>(rt_.units, rt_.commands, rt_.events, mesh, ground(),
                                                           services_.dev);
+        autopilot_->set_input_gate(services_.input_enabled);
         if (debug::Registry* r = debug::active()) autopilot_->register_debug(*r);
     }
 
@@ -760,6 +772,16 @@ void MissionSystems::bridge_signals(uint64_t tick) {
         } else if (e.text == sc::kSignalCageOpen || e.text == sc::kSignalCageClose) {
             if (units::Unit* u = rt_.units.find(e.unit))
                 u->set_anim(e.text == sc::kSignalCageOpen ? units::UnitAnim::Special : units::UnitAnim::Idle, tick);
+        } else if (e.text == sc::kSignalC1m4TruckMode) {
+            // Integration Welle 9 (w9-c1m4): HUD-Sondermodus 0x1000 (owner_set_mode_f70_4ade10), Quelle des
+            // Sonderbefehls Truck in make_sequences_and_retrieval.
+            truck_mode_ = e.a != 0;
+            log::info("C1M4: Truck-Knopf %s", truck_mode_ ? "an" : "aus");
+        } else if (e.text == sc::kSignalC1m7UnitMessage && e.a == 0x20) {
+            // Integration Welle 9 (Befund w9-c1m6): Steuerblock 0x20 mit Wert b an die Einheit; vermutet die höchste
+            // Kostenklasse der Wegsuche (Sigma 5 erreicht die Grube mit Kanten der Klasse 3 nur so).
+            if (movement_ && e.b > 0) movement_->set_max_cost_class(e.unit, static_cast<uint32_t>(e.b));
+            log::info("C1M7: Einheit %u Kostenklasse %d", e.unit, e.b);
         } else {
             log::debug("Skriptmarke %s (a=%d b=%d) ohne Umsetzung", e.text.c_str(), e.a, e.b);
         }
@@ -777,8 +799,8 @@ void MissionSystems::make_sequences_and_retrieval() {
         if (controller_) controller_->play_effect(effect, pos);
     };
     sh.ground = [this](float x, float y) { return scene_.ground_height(x, y); };
-    // Kamera der Sequenz (kSequenceCamera): noch nicht verbunden (Integration Welle 8: GameCamera führen, Eingabe sperren
-    // und bei nullopt sicher freigeben). Ohne Einhänger bleibt die Kamera beim Strike-Team und die Eingabe frei.
+    // Kamera der Sequenz (kSequenceCamera, 13.28): seit der Integration von Welle 9 verbunden (sequence_camera).
+    sh.camera = [this](std::optional<mission::CameraLook> look) { sequence_camera(look); };
     sequences_ = std::make_unique<mission::SequencePlayer>(
         rt_.units, rt_.events,
         [fs](std::string_view path) -> Result<world::SseFile> {
@@ -796,10 +818,35 @@ void MissionSystems::make_sequences_and_retrieval() {
     retrieval_ = std::make_unique<mission::Retrieval>(rt_.units, rt_.events, std::move(rh));
     // "call retrieval" am Leutnant, solange die Rückholung ihn freigibt (owner_flag28_bit8_4aded0).
     if (hud_) {
+        // Integration Welle 9 (w9-c1m4): Truck am Strike-Team, solange C1M4 den Modus setzt.
         hud_->set_special_commands([this](const units::Unit& u) -> uint32_t {
-            if (!retrieval_ || !u.has(units::UnitLeader) || !retrieval_->call_enabled()) return 0;
-            return ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
+            uint32_t bits = 0;
+            if (truck_mode_ && u.has(units::UnitStrikeTeam))
+                bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Truck);
+            if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
+                bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
+            return bits;
         });
+    }
+}
+
+void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& look) {
+    world::GameCamera* cam = scene_.camera();
+    if (!cam) return;
+    if (look) {
+        if (!sequence_camera_) {
+            sequence_camera_ = true;
+            if (services_.set_input_enabled) (void)services_.set_input_enabled(false);
+            if (hud_) hud_->set_letterbox(true);
+            log::info("Sequenz führt die Kamera, Eingabe gesperrt");
+        }
+        cam->hold_script(look->target, look->eye);
+    } else if (sequence_camera_) {
+        sequence_camera_ = false;
+        cam->end_script();
+        if (services_.set_input_enabled) (void)services_.set_input_enabled(true);
+        if (hud_) hud_->set_letterbox(false);
+        log::info("Sequenz gibt die Kamera frei, Eingabe frei");
     }
 }
 

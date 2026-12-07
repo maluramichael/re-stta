@@ -722,4 +722,334 @@ void default_tech(u::Soldier& s, const u::PlatoonUpgrades& up, const u::LoadoutC
     u::revalidate_equipment(s, &up, ctx);
 }
 
+// ================================================================ Zusammenstellen des Strike Teams
+
+namespace {
+
+constexpr uint32_t kAttrSpecialistMask = 0x11;  // find_active_entry_up_4b0cf0: beide Bits gesetzt
+constexpr uint32_t kAttrMandatoryTech = 0x20;   // 0x521ae0: Byte +0x94 & 0x20
+constexpr uint32_t kAttrMandatoryWeapon = 0x8;  // 0x521ae0: Byte +0x94 & 8
+constexpr int kAutoSelectGuard = 256;           // Grenze je Schleife (ABWEICHUNG, Kopf in campaign.h)
+
+bool is_leader_slot(int slot) { return slot >= kStrikeLeaderFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; }
+bool is_strike_slot(int slot) { return slot >= kStrikeTeamFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; }
+
+int count_leader_slots(const u::PlatoonSoldiers& soldiers) {  // count_used_table23c_4b05b0
+    int n = 0;
+    for (int i = 0; i < kStrikeLeaderSlots; ++i) n += soldiers[idx(kStrikeLeaderFirstSlot + i)] ? 1 : 0;
+    return n;
+}
+
+void assign(u::Soldier& s, u::TypeId t, const TeamContext& ctx) {  // unit_slot_assign_4aeec0
+    u::assign_type(s, t, u::face_is_female(s.face), ctx.loadout, &ctx.upgrades);
+}
+
+void reset_specialist(u::Soldier& s, const TeamContext& ctx) {  // unit_reset_field50_notify_4b1360
+    s.specialist = u::kNoType;
+    assign(s, s.effective_type(), ctx);
+}
+
+void reset_suit(u::Soldier& s, const TeamContext& ctx) {  // unit_reset_field4c_notify_4b1390
+    s.suit = u::kNoType;
+    assign(s, s.effective_type(), ctx);
+}
+
+void weapon_defaults(u::Soldier& s, const TeamContext& ctx) {  // unit_apply_type_rows_4b0420
+    const auto tech = std::array<u::TypeId, 2>{s.equipment[2], s.equipment[3]};
+    u::apply_defaults(s, ctx.loadout);
+    s.equipment[2] = tech[0];
+    s.equipment[3] = tech[1];
+}
+
+void clear_marks(u::PlatoonSoldiers& soldiers) {  // array164_clear_flag2_521ab0
+    for (auto& s : soldiers)
+        if (s) s->flags &= ~static_cast<uint32_t>(u::kSoldierDead);
+}
+
+// entry1c_field_c_521a60: [mandatory] am Typ selbst, false für -1.
+bool mandatory_at(const TeamContext& ctx, u::TypeId t) { return u::valid_type(t) && ctx.it[idx(t)].mandatory; }
+
+// entry_count_reached_5292c0: Zahl des Grundtyps erreicht die Zahl am Eintrag des Grundtyps.
+bool count_reached(const u::PlatoonSoldiers& soldiers, const TeamContext& ctx, u::TypeId t) {
+    const u::TypeId e = base_of(t);
+    if (!u::valid_type(e)) return true;
+    return count_for_launch(soldiers, e, ctx.loadout.attr) >= ctx.it[idx(e)].mandatory_count;
+}
+
+// entry_pair_value_if_set_521a00: die aufgerüstete Fassung, wenn sie freigeschaltet ist.
+u::TypeId current_variant(const TeamContext& ctx, u::TypeId t) {
+    const u::UpgradeEntry* e = u::find_upgrade(t);
+    return e && u::upgrade_unlocked(ctx.upgrades, t) ? e->upgraded : t;
+}
+
+void auto_select_note(Diagnostics* diag, const std::string& text) {
+    log::warn("[AUTOSELECT] %s", text.c_str());
+    if (diag) diag->push_back({0, std::string(kCampaignDiagAutoSelect), text});
+}
+
+// Schritt 1: genau max_units Soldaten auf 36..53, soweit die Reserve reicht.
+void auto_fill(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
+    while (count_strike_rank_slots(soldiers) > ctx.max_units) {
+        const int worst = worst_slot(soldiers, kStrikeTeamFirstSlot, kStrikeRankSlots);
+        const int free = first_free_reserve(soldiers);
+        if (worst < 0 || free < 0) break;
+        std::swap(soldiers[idx(worst)], soldiers[idx(free)]);
+    }
+    while (count_strike_rank_slots(soldiers) < ctx.max_units) {
+        int free = -1;  // find_free_slot_36_4b0050(Zug, 1)
+        for (int i = 0; i < kStrikeRankSlots && free < 0; ++i)
+            if (!soldiers[idx(kStrikeTeamFirstSlot + i)]) free = kStrikeTeamFirstSlot + i;
+        const int best = best_slot(soldiers, 0, kReserveSlotCount);
+        if (free < 0 || best < 0) break;
+        std::swap(soldiers[idx(free)], soldiers[idx(best)]);
+    }
+}
+
+// Schritt 2: [tech] höchstens so oft wie genannt.
+void auto_trim_tech(u::PlatoonSoldiers& soldiers, const TeamContext& ctx) {
+    for (int t = 0; t < u::kTypeCount; ++t) {
+        if (!ctx.it[idx(t)].tech) continue;
+        const u::TypeId type = tid(t);
+        while (count_equipped(soldiers, type) > ctx.it[idx(t)].tech_count) {
+            bool removed = false;
+            for (int k = 0; k < kStrikeRankSlots && !removed; ++k) {
+                auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+                if (!s) continue;
+                for (size_t e = 0; e < s->equipment.size() && !removed; ++e) {
+                    if (s->equipment[e] != type) continue;
+                    if (type == u::kHarnessType) weapon_defaults(*s, ctx);
+                    s->equipment[e] = u::kNoType;
+                    removed = true;
+                }
+            }
+            // Die Zählung nimmt beide Fassungen einer Aufrüstung, gesucht wird nur der genannte Typ (das Original
+            // läuft dann endlos).
+            if (!removed) break;
+        }
+    }
+}
+
+// Schritt 3: Pflicht-Spezialisten auf die Führerplätze.
+void auto_specialists(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
+    std::array<int, u::kTypeCount> kept{};  // counter_inc_limited_5219c0 je Typ
+    for (int i = 0; i < u::kTypeCount; ++i) {
+        const u::TypeId type = tid(i);
+        if (!mandatory_at(ctx, type) || !(attr_flags(ctx.loadout.attr, type) & u::kFlagSpecialist)) continue;
+        for (int guard = 0; !count_reached(soldiers, ctx, type); ++guard) {
+            if (ctx.max_leaders == 0 || guard >= kAutoSelectGuard) {
+                auto_select_note(diag, "Pflicht-Spezialist " + std::to_string(i) + " nicht erfüllbar");
+                break;
+            }
+            int slot = -1;  // first_free_slot_23c_4b01e0(Zug, max_leaders)
+            for (int k = 0; k < ctx.max_leaders && k < kStrikeLeaderSlots && slot < 0; ++k)
+                if (!soldiers[idx(kStrikeLeaderFirstSlot + k)]) slot = kStrikeLeaderFirstSlot + k;
+            if (slot >= 0) {
+                const int best = best_slot(soldiers, 0, kReserveSlotCount);
+                if (best < 0) {
+                    auto_select_note(diag, "kein Reservist für den Spezialisten " + std::to_string(i));
+                    break;
+                }
+                std::swap(soldiers[idx(slot)], soldiers[idx(best)]);
+            } else {
+                slot = best_slot(soldiers, kStrikeLeaderFirstSlot, kStrikeLeaderSlots);
+                if (slot < 0) break;
+                u::Soldier& s = *soldiers[idx(slot)];
+                int row = s.effective_type();
+                if (u::face_is_female(s.face)) --row;
+                if (row >= 0 && row < u::kTypeCount && ctx.it[idx(row)].mandatory &&
+                    kept[idx(row)] < ctx.it[idx(row)].mandatory_count) {
+                    ++kept[idx(row)];
+                    s.flags |= u::kSoldierDead;  // behält seine Ausbildung
+                    continue;
+                }
+            }
+            u::Soldier& s = *soldiers[idx(slot)];
+            assign(s, tid(u::face_is_female(s.face) ? i + 1 : i), ctx);
+        }
+    }
+}
+
+// Schritt 4: Pflicht-Technik.
+void auto_mandatory_tech(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
+    for (int i = 0; i < u::kTypeCount; ++i) {
+        const u::TypeId type = tid(i);
+        if (!mandatory_at(ctx, type) || !(attr_flags(ctx.loadout.attr, type) & kAttrMandatoryTech)) continue;
+        const u::TypeId v = current_variant(ctx, type);
+        for (int guard = 0; !count_reached(soldiers, ctx, v); ++guard) {
+            if (guard >= kAutoSelectGuard) {
+                auto_select_note(diag, "Pflicht-Technik " + std::to_string(i) + " nicht erfüllbar");
+                break;
+            }
+            u::Soldier* open = nullptr;  // slot_index_with_unset_90_94_4b00a0
+            for (int k = 0; k < kStrikeRankSlots && !open; ++k) {
+                auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+                if (s && (s->equipment[2] == u::kNoType || s->equipment[3] == u::kNoType)) open = &*s;
+            }
+            if (open) {
+                open->equipment[open->equipment[2] == u::kNoType ? 2 : 3] = v;
+                continue;
+            }
+            const int best = best_slot(soldiers, kStrikeTeamFirstSlot, kStrikeRankSlots);
+            if (best < 0 || (soldiers[idx(best)]->flags & u::kSoldierDead)) {
+                auto_select_note(diag, "kein Technikplatz für Typ " + std::to_string(i));
+                break;
+            }
+            u::Soldier& s = *soldiers[idx(best)];
+            for (size_t e = 2; e < 4; ++e) {
+                if (mandatory_at(ctx, s.equipment[e])) continue;
+                if (s.equipment[e] == u::kHarnessType) weapon_defaults(s, ctx);
+                s.equipment[e] = v;
+                break;
+            }
+            if (s.equipment[2] == v && s.equipment[3] == v) s.flags |= u::kSoldierDead;
+        }
+    }
+}
+
+// slot_try_assign_row_4b00e0: erster Soldat auf 36..53 ohne Merker, der v tragen kann und dessen zweiter Waffenplatz
+// frei ist (pass 1: auch belegt). Rückgabe: sein Platz oder -1.
+int try_assign_weapon(u::PlatoonSoldiers& soldiers, u::TypeId v, int pass, const TeamContext& ctx) {
+    for (int k = 0; k < kStrikeRankSlots; ++k) {
+        auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+        if (!s || (s->flags & u::kSoldierDead)) continue;
+        if (u::check_item(*s, v, ctx.loadout) != u::EquipCheck::Ok) continue;
+        if (s->equipment[1] != u::kNoType && pass != 1) continue;
+        // find_slot_table88_4b1330 mit Typ 203: erster Platz mit dem Kampfgeschirr.
+        int harness = -1;
+        for (int e = 0; e < u::kEquipmentSlots && harness < 0; ++e)
+            if (s->equipment[idx(e)] == u::kHarnessType) harness = e;
+        if (harness == 1) {
+            u::equip_item(*s, v, 1, ctx.loadout);
+            return kStrikeTeamFirstSlot + k;
+        }
+        if (pass == 1) {
+            u::equip_item(*s, v, 0, ctx.loadout);
+            return kStrikeTeamFirstSlot + k;
+        }
+    }
+    return -1;
+}
+
+// Schritt 5: Pflicht-Waffen.
+void auto_mandatory_weapons(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
+    for (int i = 0; i < u::kTypeCount; ++i) {
+        const u::TypeId type = tid(i);
+        if (!mandatory_at(ctx, type) || !(attr_flags(ctx.loadout.attr, type) & kAttrMandatoryWeapon)) continue;
+        const u::TypeId v = current_variant(ctx, type);
+        int pass = 0;
+        for (int guard = 0; !count_reached(soldiers, ctx, v); ++guard) {
+            const int slot = guard < kAutoSelectGuard ? try_assign_weapon(soldiers, v, pass, ctx) : -1;
+            if (slot >= 0) {
+                soldiers[idx(slot)]->flags |= u::kSoldierDead;
+                continue;
+            }
+            if (pass == 0 && guard < kAutoSelectGuard) {
+                pass = 1;
+                continue;
+            }
+            // slot_with_4c_set_50_unset_4b19a0: ein Anzugträger ohne Spezialisten gibt den Anzug ab.
+            u::Soldier* suited = nullptr;
+            for (int k = 0; k < kStrikeRankSlots && !suited; ++k) {
+                auto& s = soldiers[idx(kStrikeTeamFirstSlot + k)];
+                if (s && s->specialist == u::kNoType && s->suit != u::kNoType) suited = &*s;
+            }
+            if (!suited || guard >= kAutoSelectGuard) {
+                auto_select_note(diag, "Pflicht-Waffe " + std::to_string(i) + " nicht erfüllbar");
+                break;
+            }
+            reset_specialist(*suited, ctx);  // unit_reset_fields50_4c_notify_4b13c0
+            reset_suit(*suited, ctx);
+            suited->flags &= ~static_cast<uint32_t>(u::kSoldierDead);
+            pass = 0;
+        }
+    }
+}
+
+}  // namespace
+
+int worst_slot(const u::PlatoonSoldiers& soldiers, int first, int count) {
+    const int end = count < 0 ? game_data::kPlatoonUnitSlots : first + count;
+    int worst = -1;
+    for (int i = first; i < end && i < game_data::kPlatoonUnitSlots; ++i) {
+        const auto& s = soldiers[idx(i)];
+        if (!s) continue;
+        // Neu, wenn noch keiner gewählt ist oder der neue der schlechtere ist (0x4b06f0).
+        if (worst < 0 || &lesser_soldier(*s, *soldiers[idx(worst)]) == &*s) worst = i;
+    }
+    return worst;
+}
+
+u::TypeId next_specialist(const u::Soldier& s, int step, const TeamContext& ctx) {
+    if (s.specialist == u::kNoType || step == 0) return u::kNoType;
+    const bool female = u::face_is_female(s.face);
+    auto fits = [&](int t) {
+        const uint32_t f = attr_flags(ctx.loadout.attr, tid(t));
+        return (f & kAttrSpecialistMask) == kAttrSpecialistMask && !(f & kAttrItemMask) &&
+               ((f & kAttrFemale) != 0) == female && !ctx.it[idx(t)].excluded;
+    };
+    if (step > 0) {
+        for (int t = s.specialist + 1; t < u::kTypeCount; ++t)
+            if (fits(t)) return tid(t);
+    } else {
+        // find_entry_side_down_4b0e60: ab specialist - 1.
+        for (int t = s.specialist - 1; t >= 0; --t)
+            if (fits(t)) return tid(t);
+    }
+    return u::kNoType;
+}
+
+bool step_specialist(u::Soldier& s, int step, const TeamContext& ctx) {
+    const u::TypeId t = next_specialist(s, step, ctx);
+    if (t == u::kNoType) return false;
+    assign(s, t, ctx);
+    return true;
+}
+
+bool move_soldier(u::PlatoonSoldiers& soldiers, int from, int to, const TeamContext& ctx) {
+    if (from == to || from < 0 || to < 0 || from >= game_data::kPlatoonUnitSlots || to >= game_data::kPlatoonUnitSlots)
+        return false;
+    auto& a = soldiers[idx(from)];
+    auto& b = soldiers[idx(to)];
+    if (!a) return false;
+    if (!is_strike_slot(to)) {
+        if (is_leader_slot(from)) reset_specialist(*a, ctx);  // 0x2c
+    } else if (is_leader_slot(from)) {
+        if (!is_leader_slot(to)) {
+            if (!b) {
+                if (count_strike_rank_slots(soldiers) >= ctx.max_units) return false;
+            } else if (a->specialist != u::kNoType) {
+                assign(*b, a->specialist, ctx);
+            }
+            reset_specialist(*a, ctx);
+        }
+    } else if (is_leader_slot(to)) {
+        if (!b) {
+            if (count_leader_slots(soldiers) >= ctx.max_leaders) return false;
+            a->specialist = 0;
+            step_specialist(*a, 1, ctx);
+            // ABWEICHUNG: Ohne möglichen Spezialisten bliebe im Original der Typ 0 stehen.
+            if (a->specialist == 0) a->specialist = u::kNoType;
+        } else {
+            if (b->specialist != u::kNoType) assign(*a, b->specialist, ctx);
+            reset_specialist(*b, ctx);
+        }
+    } else if (from < kReserveSlotCount && !b && count_strike_rank_slots(soldiers) >= ctx.max_units) {
+        return false;
+    }
+    std::swap(a, b);
+    return true;
+}
+
+void auto_select(u::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag) {
+    auto_fill(soldiers, ctx);
+    auto_trim_tech(soldiers, ctx);
+    auto_specialists(soldiers, ctx, diag);
+    clear_marks(soldiers);
+    auto_mandatory_tech(soldiers, ctx, diag);
+    clear_marks(soldiers);
+    auto_mandatory_weapons(soldiers, ctx, diag);
+    clear_marks(soldiers);
+    swap_best(soldiers);
+}
+
 }  // namespace restta::game

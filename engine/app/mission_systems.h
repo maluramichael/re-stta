@@ -77,6 +77,9 @@ struct MissionSystemsServices {
     const render::Renderer* renderer = nullptr;  // logische Fläche für das HUD
     // Eingabe sperren bzw. freigeben (EngineMissionHost::set_input_enabled); leer: keine Wirkung.
     std::function<bool(bool on)> set_input_enabled;
+    // Ist die Eingabe frei (EngineMissionHost::input_enabled)? Sperrt Autopilot-Befehle während Kamerafahrten wie die
+    // Eingabe eines Spielers (Integration Welle 9, w9-autopilot); leer: immer frei.
+    std::function<bool()> input_enabled;
     // Entwicklerbefehle des Autopiloten (--dev, seit der Vorbereitung von Welle 9, 13.46).
     bool dev = false;
 };
@@ -112,6 +115,10 @@ private:
     // Seit Welle 8 sprechen C1M1B bis C1M7 nur die gemeinsamen Ereignisse (13.27); die Übergangsbrücke der Marken je
     // Level ist entfallen (Integration Welle 8).
     void make_sequences_and_retrieval();
+    // Integration Welle 9 (w9-sequenzen, 13.28): Kamera einer Sequenz führen bzw. freigeben (nullopt). Gibt nur frei,
+    // was die Sequenz selbst genommen hat: der Abspieler ruft nullopt auch ohne vorherige Pose, das darf keine
+    // Skriptfahrt der Mission beenden.
+    void sequence_camera(const std::optional<mission::CameraLook>& look);
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
     void register_nodes_command();
@@ -164,6 +171,8 @@ private:
     uint64_t bridge_cursor_ = 0;
     bool landed_ = false;            // Strike-Team abgesetzt (Skript launch_v oder Tabelle)
     bool landing_fallback_ = false;  // Skript soll im ersten Tick landen; sonst danach nach der Tabelle
+    bool sequence_camera_ = false;   // Integration Welle 9: eine Sequenz führt die Kamera (Eingabe gesperrt)
+    bool truck_mode_ = false;        // Integration Welle 9 (w9-c1m4): Truck-Knopf am Strike-Team (c1m4_truck_mode)
     uint32_t sound_group_ = 0;
     debug::Registration reg_nodes_;
     debug::Registration reg_simhash_;  // Vorbereitung Welle 9 (mission/sim_hash.h)

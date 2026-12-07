@@ -1,13 +1,25 @@
-// Anzeige ohne OpenGL (render/display.h): Briefkasten, Umrechnung logisch zu Fenster, Modusliste.
+// Anzeige ohne OpenGL (render/display.h): Skalierung nach Handbuch 5 und 22 (Pflichtfälle 1 und 2), Bildrechteck,
+// Umrechnung logisch zu Fenster, Modusliste.
 #include "test.h"
 
-#include "render/blend_state.h"
 #include "render/display.h"
 
+#include <string>
 #include <vector>
 
 using namespace restta;
 using namespace restta::render;
+
+namespace {
+
+Display display_for(int window_w, int window_h, DisplayOptions options = {}) {
+    Display d;
+    d.set_options(options);
+    d.set_window_size(window_w, window_h);
+    return d;
+}
+
+}  // namespace
 
 TEST("render: Anzeige beginnt mit 640x480 wie das Front End") {
     Display d;
@@ -16,6 +28,7 @@ TEST("render: Anzeige beginnt mit 640x480 wie das Front End") {
     CHECK_EQ(d.inv_logical_width(), 1.0f / 640.0f);
     CHECK_EQ(d.inv_logical_height(), 1.0f / 480.0f);
     CHECK(d.viewport() == (DisplayRect{0, 0, 640, 480}));
+    CHECK(d.options() == (DisplayOptions{true, 0.0f, Borders::Blur}));  // Vorgaben aus 13.44
 }
 
 TEST("render: Anzeige lehnt logische Größe unter 1 ab") {
@@ -30,68 +43,70 @@ TEST("render: Anzeige lehnt logische Größe unter 1 ab") {
     CHECK_EQ(d.logical_height(), 480);
 }
 
-TEST("render: Briefkasten 640x480 in 800x600, 1024x768 und 1280x1024") {
-    Display d;
-    d.set_window_size(800, 600);
-    CHECK(d.viewport() == (DisplayRect{0, 0, 800, 600}));
-    CHECK_NEAR(d.scale_x(), 1.25, 1e-6);
-    CHECK_NEAR(d.scale_y(), 1.25, 1e-6);
-
-    d.set_window_size(1024, 768);
-    CHECK(d.viewport() == (DisplayRect{0, 0, 1024, 768}));
-    CHECK_NEAR(d.scale_x(), 1.6, 1e-6);
-
-    // 5:4: volle Breite, 960 Zeilen hoch, je 32 Zeilen Rand oben und unten.
-    d.set_window_size(1280, 1024);
-    CHECK(d.viewport() == (DisplayRect{0, 32, 1280, 960}));
-    CHECK_NEAR(d.scale_x(), 2.0, 1e-6);
-    CHECK_NEAR(d.scale_y(), 2.0, 1e-6);
-
-    // 16:9: volle Höhe, Ränder links und rechts.
-    d.set_window_size(1920, 1080);
-    CHECK(d.viewport() == (DisplayRect{240, 0, 1440, 1080}));
-}
-
-TEST("render: Briefkasten stimmt mit dem GL-Viewport überein") {
-    // Gleiche Fläche wie render::letterbox (y von unten), nur y von oben gezählt; auch bei ungeradem Rand.
-    const int sizes[][4] = {{800, 600, 640, 480}, {1280, 1024, 640, 480}, {1920, 1080, 640, 480},
-                            {641, 480, 640, 480}, {640, 481, 640, 480}, {1000, 333, 640, 480}, {640, 480, 640, 360}};
-    for (const auto& s : sizes) {
-        const ViewportRect gl = letterbox(s[0], s[1], s[2], s[3]);
-        const DisplayRect r = letterbox_rect(s[0], s[1], s[2], s[3]);
-        CHECK_EQ(r.x, gl.x);
-        CHECK_EQ(r.width, gl.width);
-        CHECK_EQ(r.height, gl.height);
-        CHECK_EQ(r.y + r.height + gl.y, s[1]);
+TEST("render: Skalierung 640x480 nach der Tabelle des Handbuchs (10-%-Regel, 25-%-Grenze)") {
+    struct Case {
+        int w, h;
+        float factor;
+        DisplayRect rect;
+    };
+    const Case cases[] = {
+        {800, 600, 1.0f, {80, 60, 640, 480}},          // roh 1,25: abrunden
+        {1280, 720, 1.5f, {160, 0, 960, 720}},         // abrunden verlöre 33 %: gebrochen
+        {1366, 768, 1.6f, {171, 0, 1024, 768}},        // gebrochen
+        {1600, 900, 2.0f, {160, -30, 1280, 960}},      // roh 1,875: aufrunden, 6,7 % ragen über
+        {1920, 1080, 2.0f, {320, 60, 1280, 960}},      // roh 2,25: abrunden
+        {2000, 855, 1.78125f, {430, 0, 1140, 855}},    // weder auf- noch abrunden: gebrochen
+        {2560, 1080, 2.0f, {640, 60, 1280, 960}},
+        {2560, 1440, 3.0f, {320, 0, 1920, 1440}},
+        {3440, 1440, 3.0f, {760, 0, 1920, 1440}},
+        {3840, 2160, 4.0f, {640, 120, 2560, 1920}},    // roh 4,5: 5 ragte 11 % über
+    };
+    for (const Case& c : cases) {
+        const Display d = display_for(c.w, c.h);
+        CHECK_NEAR(d.scale_x(), c.factor, 1e-4);
+        CHECK_NEAR(d.scale_y(), c.factor, 1e-4);
+        if (!(d.viewport() == c.rect))
+            test::fail(__FILE__, __LINE__, std::to_string(c.w) + "x" + std::to_string(c.h) + ": Bildrechteck " +
+                                               std::to_string(d.viewport().x) + "," + std::to_string(d.viewport().y));
     }
-    // Ungerader Rand: im GL-Viewport liegt das übrige Pixel unten, also hier oben 0, unten 1.
-    CHECK(letterbox_rect(640, 481, 640, 480) == (DisplayRect{0, 0, 640, 480}));
 }
 
-TEST("render: Briefkasten bei ungültigen Größen ist das ganze Fenster") {
-    CHECK(letterbox_rect(800, 600, 0, 480) == (DisplayRect{0, 0, 800, 600}));
+TEST("render: unter Faktor 1 gebrochen, MaxScale und ohne ganzzahlig") {
+    CHECK(display_for(333, 250).viewport() == (DisplayRect{0, 0, 333, 250}));
+    CHECK(display_for(320, 480).viewport() == (DisplayRect{0, 120, 320, 240}));
+    // MaxScale begrenzt den Faktor, das Bild bleibt mittig.
+    CHECK(display_for(1920, 1080, {true, 1.0f, Borders::Blur}).viewport() == (DisplayRect{640, 300, 640, 480}));
+    CHECK(display_for(1920, 1080, {false, 1.5f, Borders::Blur}).viewport() == (DisplayRect{480, 180, 960, 720}));
+    // IntegerScale aus: so groß wie möglich ohne Verzerrung.
+    CHECK(display_for(1920, 1080, {false, 0.0f, Borders::Blur}).viewport() == (DisplayRect{240, 0, 1440, 1080}));
+    CHECK(display_for(800, 600, {false, 0.0f, Borders::Blur}).viewport() == (DisplayRect{0, 0, 800, 600}));
+    // Einsatz in Fenstergröße: Faktor 1, keine Ränder.
+    Display d = display_for(1920, 1080);
+    d.set_logical_size(1920, 1080);
+    CHECK(d.viewport() == (DisplayRect{0, 0, 1920, 1080}));
+}
+
+TEST("render: Bildrechteck bei ungültigen Größen ist das ganze Fenster") {
+    CHECK(image_rect(800, 600, 0, 480, {}) == (DisplayRect{0, 0, 800, 600}));
     Display d;
     d.set_window_size(-5, 0);
     CHECK_EQ(d.window_width(), 0);
     CHECK_EQ(d.window_height(), 0);
 }
 
-TEST("render: logische Koordinaten zu Fensterpixeln") {
-    Display d;
-    d.set_window_size(1280, 1024);
-    // Ecken der logischen Fläche liegen auf den Ecken des Briefkastens.
+TEST("render: logische Koordinaten zu Fensterpixeln und zurück (Pflichtfall 2)") {
+    // 1280x1024: Faktor 2, 1280x960 mit je 32 Zeilen Rand oben und unten.
+    Display d = display_for(1280, 1024);
     vec2 w = d.logical_to_window(vec2{0, 0});
     CHECK_NEAR(w.x, 0.0, 1e-4);
     CHECK_NEAR(w.y, 32.0, 1e-4);
     w = d.logical_to_window(vec2{640, 480});
     CHECK_NEAR(w.x, 1280.0, 1e-4);
     CHECK_NEAR(w.y, 992.0, 1e-4);
-    // Mitte des logischen Pixels (100, 50): Fenster (201, 133).
     w = d.logical_pixel_centre(100, 50);
     CHECK_NEAR(w.x, 201.0, 1e-4);
     CHECK_NEAR(w.y, 133.0, 1e-4);
-    // Zurück.
-    const vec2 l = d.window_to_logical(vec2{201.0f, 133.0f});
+    vec2 l = d.window_to_logical(vec2{201.0f, 133.0f});
     CHECK_NEAR(l.x, 100.5, 1e-4);
     CHECK_NEAR(l.y, 50.5, 1e-4);
     // Ränder liegen außerhalb der Fläche.
@@ -100,22 +115,24 @@ TEST("render: logische Koordinaten zu Fensterpixeln") {
     CHECK(d.in_viewport(640, 991));
     CHECK(!d.in_viewport(640, 992));
 
-    d.set_window_size(800, 600);
-    w = d.logical_pixel_centre(639, 479);
-    CHECK_NEAR(w.x, 799.375, 1e-4);
-    CHECK_NEAR(w.y, 599.375, 1e-4);
-    w = d.logical_to_window(vec2{320, 240});
-    CHECK_NEAR(w.x, 400.0, 1e-4);
-    CHECK_NEAR(w.y, 300.0, 1e-4);
+    // Aufgerundet (1600x900): die obere Bildkante liegt über dem Fenster, die Maus trifft trotzdem dieselbe Stelle.
+    d = display_for(1600, 900);
+    l = d.window_to_logical(vec2{160.0f + 100.0f * 2.0f, -30.0f + 50.0f * 2.0f});
+    CHECK_NEAR(l.x, 100.0, 1e-4);
+    CHECK_NEAR(l.y, 50.0, 1e-4);
+    l = d.window_to_logical(vec2{160.0f, 0.0f});
+    CHECK_NEAR(l.y, 15.0, 1e-4);  // die obersten 15 logischen Zeilen fallen weg
 
-    d.set_window_size(1024, 768);
+    // Hin und zurück bei gebrochenem Faktor.
+    d = display_for(1024, 768);
     const vec2 back = d.window_to_logical(d.logical_to_window(vec2{123.25f, 456.5f}));
     CHECK_NEAR(back.x, 123.25, 1e-3);
     CHECK_NEAR(back.y, 456.5, 1e-3);
 
-    // Benutzermodus 800x600 in 1920x1080: 1440x1080 mittig, Faktor 1,8.
+    // Benutzermodus 800x600 in 1920x1080: roh 1,8, aufgerundet 2 (1200 ragen 11 % über), abrunden 1 verlöre 44 %:
+    // gebrochen 1,8.
+    d = display_for(1920, 1080);
     d.set_logical_size(800, 600);
-    d.set_window_size(1920, 1080);
     w = d.logical_to_window(vec2{0, 0});
     CHECK_NEAR(w.x, 240.0, 1e-4);
     CHECK_NEAR(w.y, 0.0, 1e-4);

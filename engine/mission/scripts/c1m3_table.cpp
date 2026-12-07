@@ -88,6 +88,7 @@ constexpr C1m3Values kValues = {
     0x24, 0x23,                  // explosion_effect_a, explosion_effect_b
     0x7b,                        // flare_instance
     1,                           // rzone_entry_flags: table_add_entry_4f2a80(RZone, 1, 0) in 0x4b4410
+    100.0f,                      // wake_distance_sq 0x55c318
 };
 
 }  // namespace

@@ -1,0 +1,259 @@
+# Abnahme C1M3 (Integration Welle 9): sechs Verwundete wecken, drei Plasma-Bugs töten, Rückholung rufen, alle an
+# Bord, Sieg. Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C1M3 --seed 1 --script .../c1m3-sieg.txt
+# Taktik: Plasma-Bugs zuerst mit Raketen und Granaten aus rund 60 m ("select special", jede Anweisung ein Schuss),
+# dann die Gewehre mit Angriffsbefehl (führt in Reichweite); Nachschub an den Munitionsdepots 3 (691, 370) und
+# 2 (235, 475) (unit_refill_in_range_46d0d0); beim Einsteigen wiederholte Befehle, weil Soldaten, die an einem
+# Kameraden lehnen, ihren Auftrag beenden.
+waitfor state "einsatz: C1M3 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+waitfor state "eingabe_frei: ja" 6000
+wait 30
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 2
+# Plasma-Bug 5 im Nordwesten: Raketen und Granaten aus rund 60 m (außerhalb der Gewehre, 30 m), dann Gewehre aus der Nähe.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 318,850
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 30
+  if not cmd "objectives" "c1m3_plasma_bugs: 2"
+    waitfor state "eingabe_frei: ja" 9000
+    select special
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:5
+    wait 100
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 268,826
+repeat 60
+  if not cmd "objectives" "c1m3_plasma_bugs: 2"
+    waitfor state "eingabe_frei: ja" 9000
+    select rifles
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:5
+    wait 60
+  end
+end
+waitcmd "objectives" "c1m3_plasma_bugs: 2" 3600
+objectives
+team
+shotwelle9-c1m3-plasma5.png
+# Verwundete wecken (ab 10 m).
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 508,469
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 501,444
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 519,450
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 535,454
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 540,433
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 559,432
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor log "Found all wounded troopers" 600
+objectives
+shotwelle9-c1m3-verwundete.png
+# Nachschub am Munitionsdepot 3 (691, 370).
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 691,378
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+wait 60
+weapons
+# Plasma-Bug 6 im Nordosten aus rund 60 m.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 800,262
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 30
+  if not cmd "objectives" "c1m3_plasma_bugs: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select special
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:6
+    wait 100
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 836,236
+repeat 60
+  if not cmd "objectives" "c1m3_plasma_bugs: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select rifles
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:6
+    wait 60
+  end
+end
+waitcmd "objectives" "c1m3_plasma_bugs: 1" 3600
+objectives
+team
+shotwelle9-c1m3-plasma6.png
+# Zurück zum Depot 3, dann Plasma-Bug 7 im Norden aus rund 60 m.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 691,378
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+wait 60
+weapons
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 430,140
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 30
+  if not cmd "objectives" "c1m3_plasma_bugs: 0"
+    waitfor state "eingabe_frei: ja" 9000
+    select special
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:7
+    wait 100
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 378,140
+repeat 60
+  if not cmd "objectives" "c1m3_plasma_bugs: 0"
+    waitfor state "eingabe_frei: ja" 9000
+    select rifles
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:7
+    wait 60
+  end
+end
+waitcmd "objectives" "c1m3_plasma_bugs: 0" 3600
+objectives
+team
+shotwelle9-c1m3-plasma7.png
+waitfor log "Cleared for retrieval" 3600
+retrieval
+# Rückholung: über Depot 2 (235, 475) zur Zone (170, 555).
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 235,483
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 5
+waitfor state "eingabe_frei: ja" 9000
+order move 170,555
+waitfor log "Zustand 3 Ready" 5400
+wait 150
+team
+retrieval
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 900
+click command_14
+wait 30
+sequences
+waitfor log "C1M3: Retrieval boat landed" 3600
+retrieval
+shotwelle9-c1m3-boot.png
+# Einsteigen: wer neben der Zone an einem Kameraden lehnt, bekommt den Befehl erneut (bis alle an Bord sind).
+repeat 12
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 138.6,540.9 0
+    wait 90
+  end
+end
+waitfor log "C1M3: Mission completed" 3600
+waitfor log "objectives have been met! SUCCESS" 3600
+waitfor log "Missionssteuerung: Ausgang gewonnen" 600
+state
+shotwelle9-c1m3-sieg.png
+# <<< Befehle im Einsatz
+waitfor state "einsatz: nein" 3000
+waitfor state "bildschirmblende: aus" 600
+wait 60
+state
+texts
+campaign
+result
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m3-nachbesprechung.png
+quit 0

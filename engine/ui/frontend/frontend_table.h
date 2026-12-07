@@ -35,6 +35,8 @@ inline constexpr std::string_view kMiscIcons = "MiscIcons";                     
 // Seit Welle 8: Medaillen der Nachbesprechung (icon_tables_load_4ae7e0, fünfte Gruppe mit 8 Bildern ab Kennung 0,
 // gelesen über table_entry_4aeb90 in unit_stats_screen_draw_51f080).
 inline constexpr std::string_view kMedalIcons = "MedalIcons";                    // 0x56d400
+// Seit Welle 9: Zugabzeichen (icon_tables_load_4ae7e0, 10 Bilder mit den Kennungen 1 bis 10; table_entry_4aec80).
+inline constexpr std::string_view kInsigniaIcons = "InsigniaIcons";              // 0x56d420
 inline constexpr std::string_view kTeamCountFormat = "%d/%d";                    // 0x58b2e0 (ui_draw_slot_panel_5213a0)
 // Versionszeile des Hauptmenüs: level_select_screen_draw_52a000 zeichnet va_format(0x58b900, build_version()) mit
 // build_version 0x4042c0 = Zeichenkette 0x560bb0 (auch im Nvidia-Stand "1.1", docs/start-und-schleife.md).
@@ -150,11 +152,16 @@ enum ButtonId : int {
     kUpgrade0 = 0x21,        // UG0 bis UG13: 0x21 bis 0x2e, Zeile = Kennung - 0x21 (0x51eb9a)
     kUpgrade13 = 0x2e,
     kStToggleIconDisplay = 0x2f,  // Symbolart des Strike Teams im Kreis 0 bis 4 (entry_2b_message_520b60, +0x1814)
+    kAutoSelect = 0x33,      // AutoSelect im Strike Team (0x520b60 ruft autoselect_squad_521ae0)
     kStrikeUp19 = 0x34,      // s19up bis s21up: 0x34 bis 0x36 (entries_apply_5215c0: Platz - 2)
     kStrikeDown19 = 0x37,    // s19down bis s21down: 0x37 bis 0x39 (Platz + 1)
     kStrikeSlot1 = 0x3a,     // s1 bis s21: 0x3a bis 0x4e, Zugplätze 36 bis 56 (entry_2b_message_520b60: Platz + 0x16)
     kStrikeSlot19 = 0x4c,    // s19 bis s21: Truppführer, Zugplätze 54 bis 56
     kStrikeSlot21 = 0x4e,
+    kRosterSlot1 = 0x55,     // p1 bis p36: 0x55 bis 0x78, Zugplätze 0 bis 35 (entry_2c_message_5201d0)
+    kRosterSlot36 = 0x78,
+    kMedalLeft = 0x79,       // Medaillen des Soldatenblatts (0x524800)
+    kMedalRight = 0x7a,
     kWeaponUp = 0x7b,        // UEWeaponUp (0x522db0: +0x34 - 1)
     kWeaponDown = 0x7c,      // UEWeaponDown (+0x34 + 1)
     kTechUp = 0x7d,          // UETechUp (+0x38 - 1)

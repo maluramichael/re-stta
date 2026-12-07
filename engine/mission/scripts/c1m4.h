@@ -97,13 +97,18 @@ struct C1m4SequenceFile {
 std::span<const C1m4SequenceFile> c1m4_sequences();
 
 // Einträge der Transporter in den Sequenzen c1m4_init.SSE (Lage beim Anlegen) und c1m4_Transports.SSE (Fahrt):
-// Zeigertabelle 0x56e9d4 (drei Zeiger). Eintrag 2 ist der Transporter von Roscoe (+0x7c).
+// Zeigertabelle 0x56e9d4 (drei Zeiger). Eintrag 2 ist der Transporter von Roscoe (+0x7c), er fährt vorn.
+// start und steer sind der erste Lageschlüssel des Eintrags bzw. seines Lenkpunkts (Target=) in c1m4_init.SSE (Welt in
+// m, cm der Datei durch 100); die Engine liest die Datei dafür nicht zur Laufzeit (wie 13.21 a), Datentest.
 struct C1m4Transport {
     uint32_t pointer_address;  // 0x56e9d4 + 4 * i
     uint32_t name_address;     // Ziel des Zeigers
     std::string_view entry;    // Name des Eintrags in der Sequenz
-    std::string_view node;     // Knoten des Wegnetzes mit Notiz truck1..3 (Kanten gesperrt bis zur Abfahrt)
+    std::string_view node;     // Knoten des Wegnetzes mit Notiz truck1..3 neben start (Kanten gesperrt bis zur Abfahrt)
     uint32_t node_address;     // Lage der Notiz in der Exe
+    std::string_view steering;  // Name des Lenkpunkts in den Sequenzen
+    vec3 start;
+    vec3 steer;
 };
 inline constexpr int kC1m4TransportCount = 3;
 std::span<const C1m4Transport> c1m4_transports();
@@ -160,7 +165,8 @@ inline constexpr int32_t kC1m4SpecialTruck = 1;
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Ausgehend, ohne eigene Art in game/events.h (13.27 d), umgesetzt von der Integration:
+// Ausgehend, ohne eigene Art in game/events.h (13.27 d): Die Marken _sse_attach/_sse_detach liest der Abspieler der
+// Sequenzen, die übrigen setzt die Integration um.
 // Transporter an einen benannten Eintrag der Sequenz hängen (table_entry_by_name_51bb70, Eintrag +0x90 = Objekt, Bits
 // +0x40 = 4, Nachricht 0x1c14(0, 1) an die Einheit) bzw. lösen (mitransport_reset_4b6620: +0x90 = 0). a = C1m4Sequence
 // (Transports), b = Index in c1m4_transports() (Name des Eintrags dort), unit = Transporter. Kein SequenceStart mit
@@ -241,6 +247,7 @@ private:
     void activate_trucks(ScriptHost& host);                              // "SS1 trucks activated"
     void select_first_one();                                             // 0x4b6550
     void check_player_units(ScriptHost& host);                           // 0x4b6580
+    void set_truck_parked(ScriptHost& host, game::units::UnitId id, bool parked);  // Bit 0x400000
     void detach_truck(ScriptHost& host, int index);                      // 0x4b6620
     void set_truck_mode(ScriptHost& host, bool on);                      // 0x4ade10
     void start_sequence(ScriptHost& host, C1m4Sequence s);               // table_instance_new_1f_51ba50

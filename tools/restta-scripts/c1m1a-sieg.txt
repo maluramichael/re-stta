@@ -93,7 +93,9 @@ wait 420
 weapons
 shot ~/.claude/screenshots/re-stta/3251/welle6-c1m1a-aggressive-feuer.png
 click world:304.54,140.44 right
-wait 240
+# Integration Welle 9: Aggressive hält unterwegs zum Kämpfen an (dispatch_by_mode64_429e90), bis die Klappziele
+# fallen; darum auf die Ankunft warten statt einer festen Zeit (sonst liegt der nächste Punkt außerhalb des Bildes).
+waitcmd "team" "in_bewegung: 0" 1800
 click world:219.10,169.17 right
 waitfor log "Stop issued (SS7)" 1500
 

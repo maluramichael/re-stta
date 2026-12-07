@@ -19,6 +19,13 @@
 //
 // ABWEICHUNG: Die ms-Zeitgeber zählen logische Zeit (Summe der Tick-Dauern). Im Original zählt time_update
 // 0x537790 echte Zeit, auch die Dauer eines Ladevorgangs.
+//
+// Speed-Modus (Entscheidungen 13.41 und 13.42, app/speed.h): Der Tick selbst bleibt gleich, nur wie viele je Durchlauf
+// laufen und wann gezeichnet wird, ändert sich. Nach jedem Tick, in dieser Reihenfolge: LoopConfig::after_tick (Skript,
+// Eingaben) und flush, dann, wenn LoopConfig::draw_wanted es will, ein Bild mit alpha 1 und der Rückruf set_present.
+// Darum hängt das Ergebnis nur an Ticks und Eingaben, nie an der Uhr oder der Bildrate. Faktor N: je fälligem
+// Schritt der festen Taktung N Ticks (höchstens max_catch_up * N Rückstand); Faktor 0: Ticks, bis kSpeedSlice
+// verbraucht ist. Beides gibt spätestens nach kSpeedSlice die Kontrolle zurück (set_clock).
 #pragma once
 
 #include "app/loop.h"
@@ -29,6 +36,7 @@
 #include "core/timers.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -43,11 +51,25 @@ public:
     TickRunner(const TickRunner&) = delete;
     TickRunner& operator=(const TickRunner&) = delete;
 
-    // Takt und Grenzen übernehmen (tick_hz, max_catch_up, max_ticks, max_frames; vsync und max_fps gehören der
-    // Schleife mit Fenster). Setzt den Tick-Plan zurück; danach start().
+    // Takt und Grenzen übernehmen (tick_hz, max_catch_up, max_ticks, max_frames, speed, headless, draw_wanted,
+    // after_tick; vsync und max_fps gehören der Schleife mit Fenster). Setzt den Tick-Plan zurück; danach start().
+    // Kopflos gibt es ohne Wunsch keine Bilder, darum zählt max_frames dort als max_ticks (falls das 0 ist).
     void configure(const LoopConfig& config);
-    // Tick-Plan und Mess-Uhr auf now: der erste Tick ist sofort fällig.
+    // Tick-Plan und Mess-Uhr auf now: der erste Tick ist sofort fällig. Mit after_tick kommt einmal after_tick(0),
+    // damit der Empfänger vor dem ersten Bild weiß, dass er je Tick arbeitet.
     void start(double now);
+
+    // Uhr für den Speed-Modus (Zeitscheibe, Abstand der Bilder); ohne sie gilt das übergebene now.
+    void set_clock(std::function<double()> clock) { clock_ = std::move(clock); }
+    // Nach jedem Bild, das draw_wanted verlangt hat (die Schleife tauscht dann die Puffer).
+    void set_present(std::function<void()> present) { present_ = std::move(present); }
+    // Faktor im Lauf ändern; wirkt nach dem laufenden Tick.
+    void set_speed(int factor);
+    int speed() const { return speed_; }
+    bool headless() const { return headless_; }
+    bool speed_mode() const;
+    // War dieser Lauf seit configure() irgendwann im Speed-Modus?
+    bool speed_used() const { return speed_used_; }
 
     uint32_t add_phase(Phase phase, PhaseFn fn);
     uint32_t add_draw(DrawFn fn);
@@ -59,15 +81,22 @@ public:
     void request_quit() { quit_ = true; }
     bool quit_requested() const { return quit_; }
 
-    // Alle jetzt fälligen Ticks ausführen (0 bis max_catch_up, nicht über max_ticks hinaus). Rückgabe: Zahl der
-    // begonnenen Ticks (ein abgebrochener Tick zählt mit).
+    // Alle jetzt fälligen Ticks ausführen (0 bis max_catch_up, nicht über max_ticks hinaus; im Speed-Modus nach dem
+    // Faktor, siehe oben). Rückgabe: Zahl der begonnenen Ticks (ein abgebrochener Tick zählt mit).
     int run_due_ticks(double now);
-    // Ein Bild: Zeichner mit DrawTime{tick = ticks(), alpha = FixedClock::alpha(now), frame, seconds der Mess-Uhr}.
+    // Soll die Schleife jetzt ein Bild zeichnen? Ohne Speed-Modus immer, kopflos nie, sonst höchstens etwa 30 je
+    // Sekunde.
+    bool frame_due(double now) const;
+    // Ein Bild: Zeichner mit DrawTime{tick = ticks(), alpha = FixedClock::alpha(now), frame, seconds der Mess-Uhr}; im
+    // Speed-Modus alpha 1.
     DrawTime draw(double now);
     // Bild beim Laden (frame_step_402410): wie draw, aber alpha 1 (der letzte Tick ist ganz zu sehen).
     DrawTime draw_loading(double now);
+    // Dasselbe für die Schleife: kopflos nur flush ohne Bild (false: nichts zu tauschen).
+    bool loading_step(double now);
 
-    // Ein Durchlauf ohne Fenster: fällige Ticks, dann genau ein Bild, außer beim Ende mitten im Tick.
+    // Ein Durchlauf ohne Fenster: fällige Ticks, dann genau ein Bild (im Speed-Modus nur, wenn frame_due), außer beim
+    // Ende mitten im Tick.
     struct Pass {
         int ticks = 0;
         bool drawn = false;
@@ -83,11 +112,12 @@ public:
 
     uint64_t ticks() const { return ticks_; }
     uint64_t frames() const { return frames_; }
-    uint64_t dropped_ticks() const { return fixed_.dropped(); }
+    uint64_t dropped_ticks() const { return dropped_; }
     const FrameClock& game_clock() const { return game_clock_; }
     const FrameClock& measure_clock() const { return measure_; }
     double alpha(double now) const { return fixed_.alpha(now); }
-    double wait_seconds(double now) const { return fixed_.wait_seconds(now); }  // bis zum nächsten Tick
+    // Sekunden bis zum nächsten Tick (Faktor 0 oder offene Ticks: 0).
+    double wait_seconds(double now) const;
 
 private:
     struct Hook {
@@ -100,6 +130,9 @@ private:
 
     // false: Ende (quit) nach diesem Schritt.
     bool run_tick();
+    bool after_tick(double now);  // after_tick, flush, verlangtes Bild
+    double time_now(double now) const { return clock_ ? clock_() : now; }
+    void take_due_steps(double now);
     bool run_phase(Phase phase);
     bool step_done();  // flush, dann Ende?
     DrawTime draw_with(double now, float alpha);
@@ -115,6 +148,21 @@ private:
     double tick_hz_ = 30.0;
     int max_ticks_ = 0;
     int max_frames_ = 0;
+    int max_catch_up_ = 5;
+
+    // Speed-Modus
+    int speed_ = 1;
+    bool headless_ = false;
+    bool speed_used_ = false;
+    std::function<bool(uint64_t)> draw_wanted_;
+    std::function<void(uint64_t)> after_tick_;
+    std::function<double()> clock_;
+    std::function<void()> present_;
+    uint64_t owed_ = 0;       // fällige, noch nicht gerechnete Ticks
+    uint64_t dropped_ = 0;    // verworfene Ticks
+    bool reschedule_ = false;  // Tick-Plan beim nächsten Durchlauf neu ansetzen (nach Faktor 0 oder Faktorwechsel)
+    bool speed_changed_ = false;
+    double last_draw_ = -1.0;  // Zeit des letzten Bildes, < 0: noch keines
 
     HookList phases_[kPhaseCount];
     HookList draws_;

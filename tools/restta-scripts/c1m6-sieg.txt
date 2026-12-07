@@ -1,0 +1,302 @@
+# Abnahme C1M6 (w9-c1m6, Integration Welle 9): SS1, Weg zur Station, SS3, Owen in SS4, zurück, Rückholung, Sieg.
+# Der Klickteil des Pakets ist in Autopilot-Befehle umgesetzt (gleiche Weltpunkte). Nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C1M6 --seed 1 --script .../c1m6-sieg.txt
+waitfor state "einsatz: C1M6 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+waitfor state "eingabe_frei: ja" 6000
+waitfor log "C1M6 Changed State [3]" 3000
+waitfor state "eingabe_frei: ja" 900
+wait 30
+state
+sequences
+shotwelle9-c1m6-start.png
+# Kamera zurück (Stufe 3), Strike-Team per Rahmen wählen.
+wait 30
+waitfor state "eingabe_frei: ja" 9000
+select team
+# SS1: Dialog 1, danach 15 s.
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 231.7,1116.5
+wait 162
+waitfor log "C1M6 Changed State [5]" 3000
+objectives
+shotwelle9-c1m6-klick-ss1.png
+# Weg Richtung Station (erste rund 900 m).
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 209.8,1110.7
+wait 143
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 187.9,1104.8
+wait 143
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 166.0,1099.0
+wait 143
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 162.5,1080.0
+wait 126
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 159.0,1061.0
+wait 126
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 163.3,1037.0
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 167.7,1013.0
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 172.0,989.0
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 174.0,960.0
+wait 175
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 176.0,931.0
+wait 175
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 164.0,906.0
+wait 168
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 154.5,880.0
+wait 168
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 145.0,854.0
+wait 168
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.3,827.0
+wait 165
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 139.7,800.0
+wait 165
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 137.0,773.0
+wait 165
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 126.5,756.0
+wait 129
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 129.0,726.0
+wait 180
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.0,713.0
+wait 121
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.0,689.0
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 141.0,664.0
+wait 155
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 134.0,636.0
+wait 174
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 132.0,615.5
+wait 132
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 130.0,595.0
+wait 132
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 136.0,579.0
+wait 115
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.0,563.0
+wait 115
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 159.0,547.5
+wait 145
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 176.0,532.0
+wait 145
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 170.8,508.5
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 165.5,485.0
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 160.2,461.5
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 155.0,438.0
+wait 150
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 164.2,412.8
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 173.5,387.5
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 182.8,362.2
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 192.0,337.0
+wait 164
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 210.5,321.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 229.0,305.0
+wait 152
+team
+objectives
+shotwelle9-c1m6-klick-weg.png
+
+# SS3 vor der Station: Sequenz s3.
+waitfor state "eingabe_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 645.0,1089.8
+waitfor log "C1M6 Changed State [9]" 15000
+sequences
+team
+shotwelle9-c1m6-ss3-sequenz.png
+waitfor log "C1M6 Changed State [11]" 3000
+# SS4 in der Station: Sequenz s4, Colonel Owen.
+waitfor state "eingabe_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 540.15,1133.1
+waitfor log "C1M6 Changed State [12]" 6000
+wait 90
+sequences
+shotwelle9-c1m6-ss4-owen.png
+waitfor log "C1M6 Changed State [14]" 3000
+# Owen (select team wählt ihn mit) zurück nach SS3.
+waitfor state "eingabe_frei: ja" 900
+objectives
+team
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 645.0,1089.8
+waitfor log "C1M6 Changed State [15]" 3000
+shotwelle9-c1m6-owen-am-ss3.png
+# 45 s und 120 s halten, dann Rückholzone aktiv und Boot, sobald die Zone frei ist.
+waitfor log "C1M6 Changed State [17]" 9000
+objectives
+retrieval
+waitfor log "C1M6 Changed State [18]" 3000
+sequences
+shotwelle9-c1m6-rueckholboot.png
+waitfor log "c1m6RET_IN.SSE (Kennung 4)" 3000
+# Einzeln in die Zone: wer sie betritt, ist an Bord (verborgen, nicht mehr wählbar). Integration Welle 9: die ganze
+# Auswahl samt Owen mit Formation 0 auf den Punkt, wiederholt, solange der Einsatz läuft (Kennungen hängen am Zug).
+repeat 8
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 632.6,1140.0 0
+    wait 75
+  end
+end
+team
+retrieval
+waitfor log "C1M6 Changed State [19]" 3000
+shotwelle9-c1m6-ret-out.png
+waitfor log "Missionssteuerung: Ausgang gewonnen" 1800
+state
+shotwelle9-c1m6-sieg.png
+# <<< Befehle im Einsatz
+waitfor state "einsatz: nein" 3000
+waitfor state "bildschirmblende: aus" 600
+wait 60
+state
+texts
+campaign
+result
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m6-nachbesprechung.png
+quit 0

@@ -474,8 +474,9 @@ TEST("game: Waffen Nahkampf der Bugs") {
     CHECK_NEAR(f.at(soldier).health, 34.0f, 1e-4f);
     CHECK_EQ(f.count(EventKind::WeaponFired), 1);
     CHECK_EQ(f.proj.projectiles().size(), 0u);  // kein Geschoss
-    // Takt: höchstens ein Schlag je Sekunde (ABWEICHUNG, siehe weapons.cpp).
-    f.step(29);
+    // Takt des Kriegers: Angriffsanimation und Pause, 1,617 s (kWarriorClawInterval).
+    CHECK_NEAR(f.weapons.runtime(bug, 0)->interval, 7760.0f / 4800.0f, 1e-6f);
+    f.step(48);
     CHECK_EQ(f.weapons.counters().melee, 1u);
     f.step(2);
     CHECK_EQ(f.weapons.counters().melee, 2u);
@@ -581,6 +582,8 @@ TEST("game: Waffen Klappziel meldet falsche Waffe") {
     f.at(t).height = 3.0f;  // Zielpunkt 2.5 m über der Lage (0x24d) liegt im Zylinder
     f.weapons.enable_targets(f.units, 44, false);
     f.weapons.raise_targets(f.units, 44, true, f.tick);
+    f.at(s).order.kind = OrderKind::Attack;  // Granaten nur auf Befehl (first_entry_type_in_set_42cfa0)
+    f.at(s).order.target = t;
     f.step(30);  // Granate fliegt 40 m/s, trifft nach rund 0.5 s
     bool wrong = false;
     for (const GameEvent& e : f.log)

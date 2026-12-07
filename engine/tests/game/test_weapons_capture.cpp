@@ -126,6 +126,12 @@ struct Fixture {
         return id;
     }
     Unit& at(UnitId id) { return *units.find(id); }
+    // Das Fanggewehr ist eine Sonderwaffe: Es schießt nur auf einen Befehl, einen Schuss je Befehl.
+    void attack(UnitId who, UnitId target) {
+        Unit& u = at(who);
+        u.order.kind = OrderKind::Attack;
+        u.order.target = target;
+    }
     void step(int n = 1) {
         for (int i = 0; i < n; ++i) {
             ++tick;
@@ -167,6 +173,7 @@ TEST("game: Fang Fanggewehr fängt einen Hopper (BugCaptured)") {
     CHECK_NEAR(f.weapons.runtime(s, 0)->interval, 5.0f, 1e-5f);
     CHECK_NEAR(f.at(s).weapons[0].min_range, 3.0f, 0.0f);
     CHECK_EQ(f.at(s).weapons[0].ammo, 10);  // 5 Magazine zu AMMO 2
+    f.attack(s, h);
     f.step(1);
     // Erster Tick: Schuss, das Netz (erstes Kind der Munition, Typ 89) fliegt.
     CHECK_EQ(f.count(EventKind::WeaponFired), 1);
@@ -175,6 +182,7 @@ TEST("game: Fang Fanggewehr fängt einen Hopper (BugCaptured)") {
     CHECK_EQ(f.proj.projectiles()[0].type, kNet);
     CHECK_NEAR(f.proj.projectiles()[0].speed, 60.0f, 1e-4f);
     CHECK_EQ(f.at(s).weapons[0].ammo, 9);
+    CHECK(f.at(s).order.kind == OrderKind::None);  // ein Schuss je Befehl
     REQUIRE(f.step_until_captured(30));
     const GameEvent* c = f.first(EventKind::BugCaptured);
     CHECK_EQ(c->unit, h);
@@ -204,6 +212,7 @@ TEST("game: Fang gefangener Bug greift nicht an") {
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {15, 0, 0}, 40.0f);
     f.weapons.equip(f.at(h));
+    f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     // Ein Soldat direkt neben dem gefangenen Bug, der Bug hat ihn als Ziel (KI) und einen Befehl.
     const UnitId v = f.add(kSoldier, UnitKind::Soldier, Side::Human, {17, 0, 0}, 50.0f);
@@ -235,6 +244,7 @@ TEST("game: Fang Abholen über die Sequenz des Fangschiffs (CaptureCollected)") 
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     // Ohne Fang keine Anforderung.
     CHECK_EQ(f.weapons.request_pickup(f.units, f.events, s), 0);
@@ -284,6 +294,7 @@ TEST("game: Fang Abholen über die Nummer 0x91f und über einen Befehl auf den B
     Fixture f;
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     // Befehl Attack des Spielers auf den gefangenen Bug: Anforderung (vermutet HUD Modus 9), der Befehl entfällt.
     f.at(s).order.kind = OrderKind::Attack;
@@ -301,8 +312,9 @@ TEST("game: Fang Abholen über die Nummer 0x91f und über einen Befehl auf den B
     CHECK_EQ(f.count(EventKind::CaptureCollected), 1);
     // Sequenz endet ohne Abholen: wieder anforderbar.
     Fixture g;
-    g.soldier({0, 0, 0}, kCaptureGun);
+    const UnitId gunner2 = g.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h2 = g.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    g.attack(gunner2, h2);
     REQUIRE(g.step_until_captured(30));
     const int32_t seq = g.weapons.request_pickup(g.units, g.events, h2);
     GameEvent end;
@@ -316,8 +328,9 @@ TEST("game: Fang Abholen über die Nummer 0x91f und über einen Befehl auf den B
 
 TEST("game: Fang Netz vergeht nach 100 s, dann kein Abholen") {
     Fixture f;
-    f.soldier({0, 0, 0}, kCaptureGun);
+    const UnitId gunner = f.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    f.attack(gunner, h);
     REQUIRE(f.step_until_captured(30));
     // Gesundheit 1000, Verlust HP · 0.01 = 10 je Sekunde (0x452814): nach 100 s weg.
     f.step(29 * 100);
@@ -370,6 +383,7 @@ TEST("game: Fang Debug-Befehl weapons zeigt den Fangzustand") {
     f.weapons.register_debug(reg);
     const UnitId s = f.soldier({0, 0, 0}, kCaptureGun);
     const UnitId h = f.add(kHopper, UnitKind::Bug, Side::Computer, {20, 0, 0}, 40.0f);
+    f.attack(s, h);
     REQUIRE(f.step_until_captured(30));
     const debug::Handler* hd = reg.find("weapons");
     REQUIRE(hd != nullptr);
@@ -439,6 +453,8 @@ TEST("game: Fang mit den Werten der Installation") {
     b.place({25, 0, 0}, 0.0f);
     const UnitId bid = units.add(b);
     ws.equip(*units.find(bid));
+    units.find(sid)->order.kind = OrderKind::Attack;
+    units.find(sid)->order.target = bid;
     std::vector<GameEvent> log;
     uint64_t cursor = 0;
     for (uint64_t t = 1; t <= 60; ++t) {

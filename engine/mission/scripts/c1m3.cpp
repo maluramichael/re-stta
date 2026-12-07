@@ -11,7 +11,7 @@
 //   0x919 Leutnant tot                 -> UnitKilled einer Einheit mit UnitLeader: Logzeile und Halt
 //   0x91a Terraner tot                 -> UnitKilled der Partei Human (Logzeilen)
 //   0x91c Bug tot (a5 = Typ)           -> UnitKilled mit Typ 0x15 (Plasma-Bug)
-//   0x927 Terraner wach                -> UnitAwake
+//   0x927 Terraner wach                -> UnitAwake (erzeugt vom Skript selbst, wake_wounded; Kopf von c1m3.h)
 //   0x928 Rückholung gerufen           -> RetrievalCalled
 //   0x929 Uhr der Taktikkarte abgelaufen -> eigene Uhr des Skripts (ABWEICHUNG, siehe on_frame)
 //   0xc13 Sequenz zu Ende              -> SequenceEnded (a = Index in c1m3_sequences())
@@ -370,8 +370,29 @@ void C1m3Script::on_frame(ScriptHost& host, double seconds) {
             bits_ &= ~static_cast<uint32_t>(kC1m3DialogBusy | kC1m3DialogEnded);
         }
     }
+    wake_wounded(host);
     update(host);
     if (plasma_left_ != 0) ambient(host, seconds);
+}
+
+// unit_order_step_41fce0 für die schlafenden Verwundeten. Das Ereignis liest das Skript im nächsten Tick vor diesem
+// Aufruf (on_awake löscht UnitAsleep), darum kommt es je Verwundetem nur einmal.
+void C1m3Script::wake_wounded(ScriptHost& host) {
+    const float range_sq = c1m3_values().wake_distance_sq;
+    for (int i = 0; i < trooper_count_; ++i) {
+        const UnitId id = troopers_[static_cast<size_t>(i)];
+        const Unit* sleeper = host.units().find(id);
+        if (!sleeper || !sleeper->alive() || !sleeper->has(game::units::UnitAsleep)) continue;
+        bool touched = false;
+        host.units().for_each([&](const Unit& u) {
+            if (touched || u.id == id || u.side != sleeper->side || !u.alive() ||
+                u.has(game::units::UnitAsleep | game::units::UnitHidden))
+                return;
+            const vec3 d = u.position - sleeper->position;
+            if (!(dot(d, d) > range_sq)) touched = true;
+        });
+        if (touched) host.events().push(EventKind::UnitAwake, id);
+    }
 }
 
 // c1m3_state_update_4b3ba0
@@ -606,11 +627,18 @@ int C1m3Script::slot_of(UnitId unit) const {
     return -1;
 }
 
-// ABWEICHUNG: "%s (%d %s)" (0x56e440) aus Zeile 0x296 + Zustand, Zahl und Zeile 0x29c passt nicht durch
-// ScriptHost::show_objective(int); gezeigt wird die erste Zeile, die Zahl steht in debug_state (Wunsch im Bericht).
+// sprintf "%s (%d %s)" (0x56e440) aus der Zeile des Zustands (locale_get_string_offset(0x295, Zustand)), der Zahl und
+// Zeile 0x29c, send_72b_4add70. Wie bei C1M2 bleibt die Zeile als Rückfall ohne Locale (MissionStatus::objective_line),
+// der zusammengesetzte Text geht über show_objective_text.
 void C1m3Script::show_count(ScriptHost& host, int count) {
-    (void)count;
-    host.show_objective(c1m3_text(state_));
+    const int line = c1m3_text(state_);
+    host.show_objective(line);
+    const std::string head = host.locale_text(line);
+    const std::string tail = host.locale_text(kC1m3TextCountSuffix);
+    if (head.empty() && tail.empty()) return;
+    char buf[0x100];
+    std::snprintf(buf, sizeof buf, "%s (%d %s)", head.c_str(), count, tail.c_str());
+    host.show_objective_text(buf);
 }
 
 // table_instance_new_1f_51ba50(def, 0, 0): SequenceStart mit a = Index, text = Pfad, b = Schalter der Tabelle, ohne

@@ -93,6 +93,12 @@ struct C1m5Engineer {
 inline constexpr int kC1m5EngineerCount = 3;
 std::span<const C1m5Engineer> c1m5_engineers();
 
+// Darsteller der Sequenzen ss2 und ss4, die das Original in den Sequenzklassen an benannte Einträge hängt
+// (c1m5_ss2_on_message_502480: die drei Pioniere aus dem Feld +0x98; fn_5028d0: dazu Zivilistin und Kind aus +0xbc).
+// Index in kSignalC1m5SseAttach: 0 bis 2 "Eng01".."Eng03", 3 "Civilian01", 4 "Civilian02" (Namen beim Abspieler,
+// sequence_class_table.cpp).
+inline constexpr int kC1m5ActorCount = 5;
+
 // Punkte der Exe (je drei float).
 struct C1m5Point {
     uint32_t address;
@@ -162,10 +168,13 @@ inline constexpr uint32_t kC1m5ZoneFlag80 = 0x80;
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text)
 
-// Ausgehend, ohne eigene Art in game/events.h (13.27 d), umgesetzt von der Integration: Einheit vom benannten Eintrag
-// der Sequenz lösen (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; a = C1m5Sequence::Ss2, b = Pionier, unit; kein
-// SequenceStop, die Sequenz läuft weiter), Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie; b = 1 zeigen,
-// 0 entfernen; pos), Wanzenlöcher (Typ 0x22 mit Antwort b auf 0x34e bekommen Nachricht a mit value).
+// Ausgehend, ohne eigene Art in game/events.h (13.27 d):
+//   Einheit an einen benannten Eintrag einer laufenden Sequenz hängen (a = C1m5Sequence, b = Darsteller wie bei
+//   kC1m5ActorCount, unit) bzw. lösen (Eintrag Eng0i von ss2 +0x90 = 0, Bits +0x40 = 4; b = Pionier; kein SequenceStop,
+//   die Sequenz läuft weiter). Beides liest der Abspieler der Sequenzen wie bei c1m4_sse_attach.
+//   Symbol (a = Platz 0 SS1, 1 SS2, 2 SS4, 3 Marke Familie; b = 1 zeigen, 0 entfernen; pos) und Wanzenlöcher (Typ 0x22
+//   mit Antwort b auf 0x34e bekommen Nachricht a mit value): Integration.
+inline constexpr std::string_view kSignalC1m5SseAttach = "c1m5_sse_attach";
 inline constexpr std::string_view kSignalC1m5SseDetach = "c1m5_sse_detach";
 inline constexpr std::string_view kSignalC1m5Icon = "c1m5_icon";
 inline constexpr std::string_view kSignalC1m5Bugholes = "c1m5_bugholes";
@@ -222,6 +231,9 @@ private:
     bool outside(const game::units::Unit& u) const;                     // Mitglied draußen, nicht an Bord
 
     void create_objects(ScriptHost& host);         // 0x4b7dc0
+    // Darsteller 0 bis count - 1 sichtbar machen und an ihre Einträge der Sequenz s hängen.
+    void show_actors(ScriptHost& host, C1m5Sequence s, int count);
+    game::units::UnitId actor_unit(int i) const;
     void spawn_hopper(ScriptHost& host);           // 0x4b80b0
     void found_family(ScriptHost& host);           // Ziel 3, "Unit entering SS4 (found family)!"
     bool bugs_near(ScriptHost& host, vec3 p, float radius) const;  // grid_visit_collect_4f1610

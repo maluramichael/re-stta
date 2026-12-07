@@ -246,6 +246,7 @@ void C1m5Script::on_node(ScriptHost& host, UnitId unit, std::string_view note, v
         signal(host, kSignalC1m5Icon, 2, 1, 0.0f, kNoUnit, ss4_pos_);
         host.log("[c1m5] Unit entering SS2 (found engineers) !");  // 0x56eecc
         start_sequence(host, C1m5Sequence::Ss2, engineers_[0], capsule_);  // +0x4c mit +0x98 und +0xcc
+        show_actors(host, C1m5Sequence::Ss2, kC1m5EngineerCount);
         seq_active_ = true;
         objective_ = 2;
         show_objective(host, objective_);
@@ -449,10 +450,11 @@ void C1m5Script::on_frame(ScriptHost& host, double seconds) {
 // ---------------------------------------------------------------- Schritte
 
 // dispatch_113_create_6_objects_4b7dc0: Spieler aus send_11b_49adc0, Lage (0, 0, -100) bzw. die Kapsel (0, 0, -300);
-// die Sequenzen bringen sie an ihren Platz. Gelöschte Bits in +0x18 (0x10000000, 0x400000 ...), die Kinder +0xc4 der
-// Pioniere und die Nachricht 0x23c an die Kapsel haben kein Gegenstück. Ohne 0x400000 stehen die Objekte vermutet nicht
-// im Objektraster (keine Zielwahl); UnitHidden setzt das Skript trotzdem nicht, weil ohne Abspielen der Sequenzen
-// nichts es wieder löschen würde (Risiko: Bugs könnten sie bei (0, 0) unter der Karte wählen; Wunsch im Bericht).
+// die Sequenzen bringen sie an ihren Platz (die Kapsel Initialise an "PodDoor_B", Pioniere und Familie ss2 und ss4).
+// Gelöschte Bits in +0x18 (0x10000000, 0x400000 ...), die Kinder +0xc4 der Pioniere und die Nachricht 0x23c an die
+// Kapsel haben kein Gegenstück. Die Engine setzt neue Einheiten auf den Boden, darum stehen Pioniere und Familie bis zu
+// ihrer Sequenz verborgen (UnitHidden: nicht gezeichnet, kein Ziel) statt unter der Karte; die Kapsel nimmt keinen
+// Schaden (ohne 0x400000 vermutet kein Ziel).
 void C1m5Script::create_objects(ScriptHost& host) {
     const C1m5Values& v = c1m5_values();
     const auto spawn = [&](int type, float z) {
@@ -466,6 +468,24 @@ void C1m5Script::create_objects(ScriptHost& host) {
     civilian_ = spawn(v.civilian_type, v.object_depth);
     child_ = spawn(v.child_type, v.object_depth);
     capsule_ = spawn(v.capsule_type, v.capsule_depth);
+    for (int i = 0; i < kC1m5ActorCount; ++i)
+        if (Unit* u = host.units().find(actor_unit(i))) u->flags |= game::units::UnitHidden | game::units::UnitNoSelect;
+    if (Unit* u = host.units().find(capsule_)) u->flags |= game::units::UnitNoSelect | game::units::UnitInvulnerable;
+}
+
+UnitId C1m5Script::actor_unit(int i) const {
+    if (i < kC1m5EngineerCount) return engineers_[static_cast<size_t>(i)];
+    return i == kC1m5EngineerCount ? civilian_ : child_;
+}
+
+void C1m5Script::show_actors(ScriptHost& host, C1m5Sequence s, int count) {
+    for (int i = 0; i < count; ++i) {
+        const UnitId id = actor_unit(i);
+        Unit* u = host.units().find(id);
+        if (!u || !u->alive()) continue;
+        u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden);
+        signal(host, kSignalC1m5SseAttach, static_cast<int32_t>(s), i, 0.0f, id);
+    }
 }
 
 // dispatch_113_computer_4b80b0: Hopper für "Computer" bei (192, 484, rand() % 100 + 250).
@@ -486,6 +506,7 @@ void C1m5Script::found_family(ScriptHost& host) {
     host.log("[c1m5] Unit entering SS4 (found family)!");  // 0x56ef48
     play(host, 2);                                           // 0x56ee20
     start_sequence(host, C1m5Sequence::Ss4, engineers_[0], civilian_);  // +0x54 mit +0x98 und +0xbc
+    show_actors(host, C1m5Sequence::Ss4, kC1m5ActorCount);
     family_ = true;
     time_ = 0.0f;
     state_ = 6;

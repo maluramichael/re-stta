@@ -1,4 +1,5 @@
-// Abspieler der Skriptsequenzen (mission/sequence_player.h, Paket w8-sequenzen): Klasse 0x1f des Originals.
+// Abspieler der Skriptsequenzen (mission/sequence_player.h, Pakete w8-sequenzen und w9-sequenzen): Klasse 0x1f des
+// Originals.
 //
 // Belege (Nvidia-Stand):
 // - Anlegen: table_instance_new_1f_51ba50 (Daten aus scripted_sequence_load_51ad50, zwei Argumente b, c für die
@@ -24,10 +25,11 @@
 //   Label, wie set_name_field_148_542720), vorhandene Einheiten gleichen Labels werden wie list_28_find_by_name_542750
 //   wieder genommen (ret_out findet das Boot von ret_in). Befehl 3 bindet die Komponente an die Einheit mit dem Label.
 // - Nachrichten an die Mission: 0x915 DropshipLanded, 0x917 RetrievalBoatLanded, sonst SequenceMessage.
+// - Was die Klassen beim Anlegen und am Ende tun (Türen, Colonel Owen, Statisten, gebundene Darsteller, Meldungen),
+//   steht als Daten in der Klassentabelle; hier nur die Ausführung.
 // - Kamera nur mit kSequenceCamera; am Ende, bei SequenceStop und im Destruktor immer camera(nullopt).
 // - Darsteller aus SequenceStart (unit, other) an die Komponenten "Trooper01"/"Troop01" bzw. "Trooper02"/"Troop02"
-//   (vom Paket festgelegt: im Original bindet jede Sequenzklasse selbst, SSC1M6SS3/SS4 den ersten Darsteller an
-//   "Troop01" 0x58827c mit Bit 4 und +0x90).
+//   (vom Paket w8 festgelegt) und an die Komponenten, die eine Klasse beim Anlegen nennt.
 #include "mission/sequence_player.h"
 
 #include "core/files.h"
@@ -35,6 +37,8 @@
 #include "data/scan.h"
 #include "mission/sequence_class_table.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -53,6 +57,12 @@ constexpr float kHalfPi = 1.57079632679f;
 // Abstand in Einheiten der Datei für das Ende der Zeit. ABWEICHUNG: Das Original summiert float-Sekunden und kann
 // dadurch ein Bild später enden; hier endet eine Sequenz nach genau ceil(Length / Einheiten je Tick) Ticks.
 constexpr double kTimeEpsilon = 1e-6;
+constexpr size_t kNoComponent = static_cast<size_t>(-1);
+constexpr size_t kMaxExtras = 20;  // C2M3Terran hält höchstens 20 Statisten (0x503800 Fall 9)
+// Marken der Skripte zum Binden an eine laufende Sequenz (c1m4.h, c1m5.h: "c1m4_sse_attach" ...).
+constexpr std::string_view kAttachSuffix = "_sse_attach";
+constexpr std::string_view kDetachSuffix = "_sse_detach";
+constexpr std::string_view kLaunchSignal = "launch_v";  // wie scripts::kSignalLaunch (c1m1a.h)
 
 struct Quat {
     float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
@@ -110,25 +120,51 @@ float yaw_of(Quat q) {
     return std::atan2(x.y, x.x) - kHalfPi;
 }
 
-std::string first_word(const std::string& s) {
-    std::string w;
+std::vector<std::string> words(const std::string& s) {
+    std::vector<std::string> out;
     std::string_view in = s;
-    if (!data::scan_word(in, w)) return {};
-    return w;
+    std::string w;
+    while (data::scan_word(in, w)) out.push_back(w);
+    return out;
+}
+
+std::string first_word(const std::string& s) {
+    const std::vector<std::string> w = words(s);
+    return w.empty() ? std::string{} : w.front();
+}
+
+// "true" bzw. "on" (0x5643d8, 0x588458); alles andere schaltet aus.
+bool is_on(const std::string& s) { return files::iequals(s, "true") || files::iequals(s, "on"); }
+
+// Zustandsname der Sequenz ("running running", "communicating normal", "Salute") auf die Animationen der Engine.
+// ABWEICHUNG: Das Original kennt Zustand und Animation getrennt (state_name_index_427880, anim_name_index_427990).
+units::UnitAnim anim_of(const std::string& state) {
+    if (files::iequals(state, "running") || files::iequals(state, "run")) return units::UnitAnim::Run;
+    if (files::iequals(state, "walking") || files::iequals(state, "walk")) return units::UnitAnim::Walk;
+    if (files::iequals(state, "idle") || files::iequals(state, "normal") || files::iequals(state, "stationary"))
+        return units::UnitAnim::Idle;
+    return units::UnitAnim::Special;
 }
 
 }  // namespace
 
 struct SequencePlayer::Impl {
     struct Comp {
-        bool camera = false;               // Bit 1: Kamera
+        bool camera = false;                   // Bit 1: Kamera
         units::UnitId bound = units::kNoUnit;  // Bit 2 bzw. 4: gebundenes Objekt oder Darsteller
-        bool actor = false;                // bound ist ein Darsteller
+        bool actor = false;                    // bound ist ein Darsteller (Einheit, die nicht nur das Modell ist)
         vec3 pos;
         bool has_pos = false;
         Quat rot;
         bool has_rot = false;
-        std::vector<bool> done;            // je Befehlsschlüssel: schon ausgeführt (Bit 0 in +4)
+        bool lock_ground = false;              // LockZToTerrain
+        std::optional<units::UnitAnim> anim;   // Animation, die der Darsteller hier behält
+        uint64_t anim_since = 0;
+        std::vector<bool> done;                // je Befehlsschlüssel: schon ausgeführt (Bit 0 in +4)
+    };
+    struct Extra {
+        units::UnitId unit = units::kNoUnit;
+        size_t comp = kNoComponent;
     };
     struct Object {
         const SequenceClassEntry* cls = nullptr;  // nullptr: Klasse in der Engine unbekannt
@@ -140,11 +176,15 @@ struct SequencePlayer::Impl {
         bool alive = true;
         bool camera_lock = false;
         vec3 lock_offset;
+        std::vector<Extra> extras;         // Statisten und weitere Modelle, verschwinden mit dem Objekt
+        bool has_saved = false;            // Lage des ersten Darstellers beim Anlegen (RestoreTerranPos)
+        vec3 saved_pos;
+        float saved_yaw = 0.0f;
     };
     struct Actor {
         units::UnitId id = units::kNoUnit;
         bool had_scripted = false;
-        std::string component;
+        size_t comp = 0;
     };
     struct Seq {
         int32_t id = 0;
@@ -156,9 +196,11 @@ struct SequencePlayer::Impl {
         double rate = 1.0;
         bool loop = false;
         bool camera_driving = false;
+        std::array<units::UnitId, 2> args{units::kNoUnit, units::kNoUnit};  // SequenceStart unit, other
         std::vector<Comp> comps;
         std::vector<Object> objects;
         std::vector<Actor> actors;
+        std::vector<units::UnitId> hidden;  // von dieser Sequenz verborgen, am Ende wieder sichtbar
         bool fresh = true;      // in diesem Tick angelegt: Zeit läuft ab dem nächsten Tick
         bool dead = false;      // beendet, wird am Ende des Ticks entfernt
         bool camera() const { return (flags & game::kSequenceCamera) != 0; }
@@ -169,6 +211,7 @@ struct SequencePlayer::Impl {
     Loader loader;
     Hooks hooks;
     uint64_t cursor = 0;
+    double dt = 0.0;  // Dauer des laufenden Ticks (Geschwindigkeit der Darsteller)
     debug::Registration reg;
     std::vector<std::unique_ptr<Seq>> seqs;
     std::set<std::string> logged;
@@ -189,16 +232,103 @@ struct SequencePlayer::Impl {
         events.push(std::move(e));
     }
 
+    void push_message(int32_t message, int32_t b, units::UnitId unit, vec3 pos, std::string text) {
+        GameEvent e;
+        e.kind = EventKind::SequenceMessage;
+        e.a = message;
+        e.b = b;
+        e.unit = unit;
+        e.pos = pos;
+        e.text = std::move(text);
+        events.push(std::move(e));
+    }
+
     void camera(Seq& s, std::optional<CameraLook> look) {
         if (!s.camera()) return;
-        if (!look) s.camera_driving = false;
-        else s.camera_driving = true;
+        s.camera_driving = look.has_value();
         if (hooks.camera) hooks.camera(look);
     }
 
     vec3 object_position(const Seq& s, const Object& o) const {
         if (const units::Unit* u = units.find(o.unit)) return u->position;
         return s.comps[o.comp].pos;
+    }
+
+    size_t component(const Seq& s, std::string_view name) const {
+        for (size_t i = 0; i < s.file.components.size(); ++i)
+            if (files::iequals(s.file.components[i].name, name)) return i;
+        return kNoComponent;
+    }
+
+    // ---------------------------------------------------------------- Darsteller
+
+    // Einheit an eine Komponente hängen (Eintrag +0x90, Bit 4): sie folgt ihr, solange die Sequenz läuft.
+    bool bind_unit(Seq& s, size_t ci, units::UnitId id) {
+        if (ci == kNoComponent || id == units::kNoUnit) return false;
+        units::Unit* u = units.find(id);
+        if (!u) return false;
+        Comp& c = s.comps[ci];
+        if (c.actor && c.bound == id) return true;
+        if (c.actor) unbind_actor(s, ci);
+        Actor a;
+        a.id = id;
+        a.comp = ci;
+        a.had_scripted = u->has(units::UnitScripted);
+        for (const Actor& o : s.actors)
+            if (o.id == id) a.had_scripted = o.had_scripted;
+        u->flags |= units::UnitScripted;
+        s.actors.push_back(a);
+        c.bound = id;
+        c.actor = true;
+        c.camera = false;
+        c.anim.reset();
+        return true;
+    }
+
+    // Darsteller von der Komponente lösen und, wenn er nirgends mehr hängt, freigeben.
+    void unbind_actor(Seq& s, size_t ci) {
+        Comp& c = s.comps[ci];
+        if (!c.actor) return;
+        const units::UnitId id = c.bound;
+        c.bound = units::kNoUnit;
+        c.actor = false;
+        const bool animated = c.anim.has_value();
+        c.anim.reset();
+        bool had = true;
+        for (const Actor& a : s.actors)
+            if (a.id == id && a.comp == ci) had = a.had_scripted;
+        std::erase_if(s.actors, [&](const Actor& a) { return a.id == id && a.comp == ci; });
+        const bool still = std::any_of(s.actors.begin(), s.actors.end(), [id](const Actor& a) { return a.id == id; });
+        if (units::Unit* u = units.find(id); u && !still) {
+            if (!had) u->flags &= ~static_cast<uint32_t>(units::UnitScripted);
+            u->velocity = {};
+            if (animated && u->alive()) u->set_anim(units::UnitAnim::Idle, events.tick());
+        }
+    }
+
+    void bind_default_actor(Seq& s, units::UnitId id, std::initializer_list<std::string_view> names) {
+        if (id == units::kNoUnit) return;
+        for (std::string_view n : names)
+            if (bind_unit(s, component(s, n), id)) return;
+    }
+
+    void release_actors(Seq& s) {
+        for (const Actor& a : s.actors)
+            if (units::Unit* u = units.find(a.id)) {
+                if (!a.had_scripted) u->flags &= ~static_cast<uint32_t>(units::UnitScripted);
+                u->velocity = {};
+                if (s.comps[a.comp].anim && u->alive()) u->set_anim(units::UnitAnim::Idle, events.tick());
+            }
+        s.actors.clear();
+        for (Comp& c : s.comps) {
+            if (!c.actor) continue;
+            c.bound = units::kNoUnit;
+            c.actor = false;
+            c.anim.reset();
+        }
+        for (units::UnitId id : s.hidden)
+            if (units::Unit* u = units.find(id)) u->flags &= ~static_cast<uint32_t>(units::UnitHidden);
+        s.hidden.clear();
     }
 
     // ---------------------------------------------------------------- Anlegen und Ende
@@ -216,64 +346,55 @@ struct SequencePlayer::Impl {
         s->path = e.text;
         s->flags = e.b;
         s->loop = (e.b & game::kSequenceLoop) != 0;
+        s->args = {e.unit, e.other};
         s->file = r.take();
         s->comps.resize(s->file.components.size());
         for (size_t i = 0; i < s->comps.size(); ++i) s->comps[i].done.assign(s->file.components[i].commands.size(), false);
         log::info("Sequenz gestartet: %s (Kennung %d, Länge %.2f s%s)", s->path.c_str(), s->id, s->file.seconds(),
                   s->camera() ? ", Kamera" : "");  // "SS: [%s] Starting!" 0x58ac58
-        bind_actor(*s, e.unit, {"Trooper01", "Troop01"});
-        bind_actor(*s, e.other, {"Trooper02", "Troop02"});
-        // Nachricht 1: sofortiger Schritt mit Befehlen bis zu einem Tick nach Beginn, danach Zeit 0, vorige -1.0.
-        const int32_t length = static_cast<int32_t>(s->file.length);
-        const double first = seconds * s->rate * world::kSseTicksPerSecond;
-        step(*s, -length, clamp_time(*s, first), true);
-        s->time = 0.0;
-        s->prev = -length;
+        bind_default_actor(*s, e.unit, {"Trooper01", "Troop01"});
+        bind_default_actor(*s, e.other, {"Trooper02", "Troop02"});
+        // Nachricht 1: zwei sofortige Schritte (erst nur Lagen, dann mit Befehlen bis zu einem Tick nach Beginn), damit
+        // die Klassen beim Anlegen die Lagen aller Einträge kennen; danach Zeit 0, vorige -1.0.
+        // Schon vor den Schritten in der Liste, damit entfernte Einheiten auch hier vergessen werden.
         seqs.push_back(std::move(s));
+        Seq& q = *seqs.back();
+        const int32_t length = static_cast<int32_t>(q.file.length);
+        const int32_t now = clamp_time(q, seconds * q.rate * world::kSseTicksPerSecond);
+        for (size_t i = 0; i < q.comps.size(); ++i) evaluate(q, i, now);
+        step(q, -length, now);
+        q.time = 0.0;
+        q.prev = -length;
     }
 
-    void bind_actor(Seq& s, units::UnitId id, std::initializer_list<std::string_view> names) {
+    // Einheit aus allen Sequenzen lösen und entfernen.
+    void remove_unit(units::UnitId id) {
         if (id == units::kNoUnit) return;
-        units::Unit* u = units.find(id);
-        if (!u) return;
-        for (std::string_view n : names) {
-            for (size_t i = 0; i < s.file.components.size(); ++i) {
-                if (!files::iequals(s.file.components[i].name, n)) continue;
-                Actor a;
-                a.id = id;
-                a.had_scripted = u->has(units::UnitScripted);
-                a.component = s.file.components[i].name;
-                u->flags |= units::UnitScripted;
-                s.actors.push_back(a);
-                s.comps[i].bound = id;
-                s.comps[i].actor = true;
-                return;
-            }
-        }
-        once("actor:" + s.path, "Sequenz " + s.path + ": keine Komponente für Darsteller " + std::to_string(id));
+        for (auto& other : seqs) forget(*other, id);
+        if (hooks.remove) hooks.remove(id);
+        else units.remove(id);
     }
 
-    void release_actors(Seq& s) {
-        for (const Actor& a : s.actors)
-            if (units::Unit* u = units.find(a.id))
-                if (!a.had_scripted) u->flags &= ~static_cast<uint32_t>(units::UnitScripted);
-        s.actors.clear();
-    }
-
-    void unbind(Seq& s, units::UnitId id) {
-        if (id == units::kNoUnit) return;
+    void forget(Seq& s, units::UnitId id) {
         for (Comp& c : s.comps)
-            if (c.bound == id && !c.actor) c.bound = units::kNoUnit;
+            if (c.bound == id) {
+                c.bound = units::kNoUnit;
+                c.actor = false;
+                c.anim.reset();
+            }
+        std::erase_if(s.actors, [id](const Actor& a) { return a.id == id; });
+        std::erase(s.hidden, id);
+        for (units::UnitId& a : s.args)
+            if (a == id) a = units::kNoUnit;
+        for (Object& o : s.objects) {
+            if (o.unit == id) o.unit = units::kNoUnit;
+            std::erase_if(o.extras, [id](const Extra& x) { return x.unit == id; });
+        }
     }
 
     void remove_model(units::UnitId id, bool dropship) {
         if (id == units::kNoUnit) return;
-        for (auto& other : seqs) unbind(*other, id);
-        for (auto& other : seqs)
-            for (Object& o : other->objects)
-                if (o.unit == id) o.unit = units::kNoUnit;
-        if (hooks.remove) hooks.remove(id);
-        else units.remove(id);
+        remove_unit(id);
         if (dropship) {
             // vermutet: In der Exe sendet kein Code 0x916 als Direktwert (nur Vergleiche in den Empfängern); der
             // Abspieler meldet DropshipDone, wenn er das Modell eines Landungsschiffs entfernt (Kopf des Headers).
@@ -284,7 +405,13 @@ struct SequencePlayer::Impl {
         }
     }
 
-    // Nachricht 2 an ein Objekt: Modell frei, wenn die Klasse es so hält und NotDestroy nicht kam.
+    void remove_extras(Object& o) {
+        const std::vector<Extra> extras = std::move(o.extras);
+        o.extras.clear();
+        for (const Extra& x : extras) remove_unit(x.unit);
+    }
+
+    // Nachricht 2 an ein Objekt: Statisten weg, Modell frei, wenn die Klasse es so hält und NotDestroy nicht kam.
     void end_object(Seq& s, Object& o) {
         if (!o.alive) return;
         o.alive = false;
@@ -292,6 +419,7 @@ struct SequencePlayer::Impl {
             o.camera_lock = false;
             if (s.camera_driving) camera(s, std::nullopt);
         }
+        remove_extras(o);
         if (o.cls && o.cls->remove_at_end && o.destroy && o.unit != units::kNoUnit) {
             const units::UnitId id = o.unit;
             o.unit = units::kNoUnit;
@@ -300,8 +428,16 @@ struct SequencePlayer::Impl {
     }
 
     // Ende (ended = true: SequenceEnded) oder Abbruch: Kamera frei, Objekte enden, Darsteller frei.
+    // Die Schritte der Klassen am Ende laufen vor SequenceEnded, damit das Skript ihre Meldungen (z.B. 0x93d mit dem
+    // neuen Soldaten) vor dem Ende der Sequenz liest. Im Original kommen sie aus Nachricht 2 der Objekte, die nach dem
+    // 0xc13 an den Besitzer läuft.
     void finish(Seq& s, bool ended) {
         if (ended) {
+            for (size_t i = 0; i < s.objects.size(); ++i) {
+                Object& o = s.objects[i];
+                if (!o.alive || !o.cls) continue;
+                for (const SequenceStep& st : o.cls->end) run_step(s, o, st, true);
+            }
             push_ended(s.id, s.path);  // 0xc13 an den Besitzer
             log::info("Sequenz zu Ende: %s (Kennung %d)", s.path.c_str(), s.id);  // "SS: [%s] Killed!" 0x58abec
         } else {
@@ -310,6 +446,112 @@ struct SequencePlayer::Impl {
         if (s.camera()) camera(s, std::nullopt);  // 13.28: immer frei
         for (Object& o : s.objects) end_object(s, o);  // 0xc13 an jedes Objekt, dort Nachricht 2
         release_actors(s);
+    }
+
+    // ---------------------------------------------------------------- Schritte der Klassen
+
+    // Lage und Blick eines Eintrags; ohne Lageschlüssel der Nullvektor.
+    float component_yaw(const Seq& s, size_t ci) const {
+        return s.comps[ci].has_rot ? yaw_of(s.comps[ci].rot) : 0.0f;
+    }
+
+    units::UnitId spawn(const SpawnRequest& req, vec3 pos, float yaw, const std::string& what) {
+        const units::UnitId id = hooks.spawn ? hooks.spawn(req) : units::kNoUnit;
+        if (units::Unit* u = units.find(id)) u->place(pos, yaw);  // genau auf den Eintrag (0xc15), nicht auf den Boden
+        else once("spawn:" + what, "Sequenz: " + what + " nicht angelegt");
+        return id;
+    }
+
+    // Statist: Einheit wie im Original (dispatch_113 für den Spieler), aber nicht wählbar und ohne Schaden, damit die
+    // Fahrt keine Verluste erzeugt (ABWEICHUNG).
+    void make_extra(units::UnitId id) {
+        if (units::Unit* u = units.find(id))
+            u->flags |= units::UnitNoSelect | units::UnitScripted | units::UnitInvulnerable;
+    }
+
+    void spawn_step(Seq& s, Object& o, const SequenceStep& st, size_t ci, bool end) {
+        SpawnRequest req;
+        req.side = (st.flags & kStepHuman) ? units::Side::Human : units::Side::Computer;
+        req.position = s.comps[ci].pos;
+        req.label = s.file.components[ci].name;
+        if (st.type >= 0) req.type = static_cast<units::TypeId>(st.type);
+        req.model = std::string(st.model);
+        const bool door = st.type < 0 && !(st.flags & kStepExtra);
+        if (door) req.flags = units::UnitNoSelect;
+        if (st.flags & kStepTeam) req.flags = units::UnitStrikeTeam | units::UnitCameraGroup;
+        // Gieren: Türen und Modelle aus den Drehschlüsseln, Soldaten mit Blick (0, -1, 0) wie fn_4f2740 (0xbf800000).
+        const float yaw = st.type >= 0 ? -kHalfPi : component_yaw(s, ci);
+        req.yaw = yaw;
+        const units::UnitId id = spawn(req, s.comps[ci].pos, yaw, req.label);
+        if (st.flags & kStepExtra) {
+            make_extra(id);
+            if (id != units::kNoUnit) o.extras.push_back({id, ci});
+        }
+        if (units::Unit* u = units.find(id); u && (st.flags & kStepOpen))
+            u->set_anim(units::UnitAnim::Special, events.tick());  // 0x23b
+        // Einheiten (Owen, Bugs) und Statisten hängen am Eintrag (+0x90, Bit 4), Türen stehen nur dort.
+        if (!end && !door) bind_unit(s, ci, id);
+        if (st.message) push_message(st.message, st.b, id, s.comps[ci].pos, std::string(o.cls->name));
+    }
+
+    void run_step(Seq& s, Object& o, const SequenceStep& st, bool end) {
+        size_t ci = kNoComponent;
+        if (st.component == "@") ci = o.comp;
+        else if (!st.component.empty()) ci = component(s, st.component);
+        const bool needs = st.kind != SequenceStepKind::Message && st.kind != SequenceStepKind::Pause &&
+                           st.kind != SequenceStepKind::TeamPoints;
+        if (needs && ci == kNoComponent) {
+            once("step:" + s.path + ":" + std::string(st.component),
+                 "Sequenz " + s.path + ": Eintrag [" + std::string(st.component) + "] fehlt");
+            return;
+        }
+        const units::UnitId arg = s.args[static_cast<size_t>(st.b == 1 ? 1 : 0)];
+        switch (st.kind) {
+        case SequenceStepKind::Message:
+            push_message(st.message, st.b, end && ci == kNoComponent ? s.args[0] : units::kNoUnit,
+                         ci != kNoComponent ? s.comps[ci].pos : vec3{}, std::string(o.cls->name));
+            break;
+        case SequenceStepKind::Spawn:
+            spawn_step(s, o, st, ci, end);
+            break;
+        case SequenceStepKind::BindActor:
+            if (bind_unit(s, ci, arg))
+                units.find(arg)->flags &= ~static_cast<uint32_t>(units::UnitHidden);  // 0x228 mit 1: sichtbar
+            break;
+        case SequenceStepKind::PlaceActor:
+            if (units::Unit* u = units.find(arg)) u->place(s.comps[ci].pos, component_yaw(s, ci));
+            break;
+        case SequenceStepKind::BindNamed:
+            if (const units::Unit* u = units.find_label(st.component)) bind_unit(s, ci, u->id);
+            break;
+        case SequenceStepKind::TeamPoints: {
+            std::vector<std::pair<int, units::UnitId>> team;
+            units.for_each([&](const units::Unit& u) {
+                const int place = strike_team_place(u);
+                if (u.alive() && u.has(units::UnitStrikeTeam) && place >= 0 && place < 21) team.emplace_back(place, u.id);
+            });
+            for (const auto& [place, id] : team) {
+                char name[16];
+                std::snprintf(name, sizeof name, "Point%02d", place + 1);  // Zeiger ab 0x5894a0
+                bind_unit(s, component(s, name), id);
+            }
+            break;
+        }
+        case SequenceStepKind::Launch: {
+            GameEvent e;
+            e.kind = EventKind::ScriptSignal;
+            e.text = std::string(kLaunchSignal);  // dispatch_133_497b60 mit "launch_v" 0x57513c
+            e.pos = s.comps[ci].pos;
+            events.push(std::move(e));
+            break;
+        }
+        case SequenceStepKind::Pause:
+            s.rate = 0.0;
+            break;
+        case SequenceStepKind::RemoveBound:
+            if (s.comps[ci].actor) remove_unit(s.comps[ci].bound);
+            break;
+        }
     }
 
     // ---------------------------------------------------------------- Zeit
@@ -325,7 +567,7 @@ struct SequencePlayer::Impl {
         s.time += seconds * s.rate * world::kSseTicksPerSecond;
         if (s.time < 0.0) s.time = 0.0;
         const int32_t now = clamp_time(s, s.time);
-        step(s, s.prev, now, true);
+        step(s, s.prev, now);
         s.prev = now;
         if (s.time + kTimeEpsilon < static_cast<double>(s.file.length)) return;
         if (s.loop) {
@@ -341,23 +583,67 @@ struct SequencePlayer::Impl {
         s.dead = true;
     }
 
-    // Ein Schritt aller Komponenten: Lage, Drehung, Kamera, gebundene Einheiten, fällige Befehle.
-    void step(Seq& s, int32_t prev, int32_t now, bool exec) {
+    // Lage und Drehung eines Eintrags zur Zeit now.
+    const world::SseComponent* evaluate(Seq& s, size_t i, int32_t now) {
+        const world::SseComponent& fc = s.file.components[i];
+        Comp& c = s.comps[i];
+        if (!fc.positions.empty()) {
+            c.pos = world::sse_position_at(fc, static_cast<double>(now));
+            c.has_pos = true;
+        }
+        const world::SseComponent* target = fc.target.empty() ? nullptr : s.file.find(fc.target);
+        if (target) {
+            c.has_rot = false;  // Blick zur Zielkomponente (quat_look_at_51c880)
+        } else if (!fc.rotations.empty()) {
+            c.rot = rotation_at(fc, now);
+            c.has_rot = true;
+        }
+        return target;
+    }
+
+    // Gebundene Einheit an den Eintrag setzen (0xc15). Darsteller blicken zum Ziel des Eintrags (Transporter an ihren
+    // Lenkpunkt), sonst in die Richtung ihrer Bewegung (ABWEICHUNG: die Drehschlüssel der Figuren sind nicht gedeutet);
+    // Modelle der Klassen drehen nach den Drehschlüsseln.
+    void apply(Seq& s, size_t i, const world::SseComponent* target, int32_t now) {
+        Comp& c = s.comps[i];
+        if (c.bound == units::kNoUnit) return;
+        units::Unit* u = units.find(c.bound);
+        if (!u || (c.actor && !u->alive())) return;
         const uint64_t tick = events.tick();
+        if (c.has_pos) {
+            vec3 p = c.pos;
+            if (c.lock_ground && hooks.ground)
+                if (const auto z = hooks.ground(p.x, p.y)) p.z = *z;
+            if (c.actor) {
+                vec3 d = p - u->position;
+                if (target) d = world::sse_position_at(*target, static_cast<double>(now)) - p;
+                if (d.x * d.x + d.y * d.y > 1e-4f) {
+                    u->yaw = std::atan2(d.y, d.x);
+                    u->draw_yaw.store(tick, units::Heading{u->yaw});
+                }
+                // Tempo der Lauf- und Gehbewegung zeichnet UnitDrawer aus der Geschwindigkeit.
+                u->velocity = dt > 0.0 ? (p - u->position) * static_cast<float>(1.0 / dt) : vec3{};
+            }
+            u->position = p;
+            u->draw_position.store(tick, p);
+        }
+        if (c.has_rot && !c.actor) {
+            u->yaw = yaw_of(c.rot);
+            u->draw_yaw.store(tick, units::Heading{u->yaw});
+        }
+        if (c.anim) {
+            // Bewegung und Waffen setzen die Animation im selben Tick vorher; ihr Beginn bleibt erhalten.
+            u->anim = *c.anim;
+            u->anim_since_tick = c.anim_since;
+        }
+    }
+
+    // Ein Schritt aller Komponenten: Lage, Drehung, Kamera, gebundene Einheiten, fällige Befehle.
+    void step(Seq& s, int32_t prev, int32_t now) {
         for (size_t i = 0; i < s.comps.size(); ++i) {
             const world::SseComponent& fc = s.file.components[i];
             Comp& c = s.comps[i];
-            if (!fc.positions.empty()) {
-                c.pos = world::sse_position_at(fc, static_cast<double>(now));
-                c.has_pos = true;
-            }
-            const world::SseComponent* target = fc.target.empty() ? nullptr : s.file.find(fc.target);
-            if (target) {
-                c.has_rot = false;  // Blick zur Zielkomponente (quat_look_at_51c880), nur für die Kamera genutzt
-            } else if (!fc.rotations.empty()) {
-                c.rot = rotation_at(fc, now);
-                c.has_rot = true;
-            }
+            const world::SseComponent* target = evaluate(s, i, now);
             if (c.camera && s.camera()) {
                 CameraLook look;
                 look.eye = c.pos;
@@ -365,19 +651,7 @@ struct SequencePlayer::Impl {
                                      : c.pos + (c.has_rot ? rotate(c.rot, vec3{0.0f, 0.0f, -1.0f}) : vec3{0.0f, 1.0f, 0.0f});
                 camera(s, look);
             }
-            if (c.bound != units::kNoUnit) {
-                if (units::Unit* u = units.find(c.bound)) {
-                    if (c.has_pos) {
-                        u->position = c.pos;
-                        u->draw_position.store(tick, c.pos);
-                    }
-                    if (c.has_rot && !c.actor) {
-                        u->yaw = yaw_of(c.rot);
-                        u->draw_yaw.store(tick, units::Heading{u->yaw});
-                    }
-                }
-            }
-            if (!exec) continue;
+            apply(s, i, target, now);
             for (size_t k = 0; k < fc.commands.size(); ++k) {
                 const int32_t kt = static_cast<int32_t>(fc.commands[k].time);
                 if (kt > now) break;
@@ -473,20 +747,20 @@ struct SequencePlayer::Impl {
         o.cls_name = o.cls ? std::string(o.cls->name) : cls_name;
         o.name = name;
         o.comp = ci;
+        if (const units::Unit* u = units.find(s.args[0])) {
+            o.has_saved = true;
+            o.saved_pos = u->position;
+            o.saved_yaw = u->yaw;
+        }
         if (!o.cls)
             once("class:" + cls_name, "Sequenz: Klasse " + cls_name + " nicht umgesetzt (Objekt " + name + ")");
+        else if (o.cls->name_address == 0)
+            once("class:" + cls_name, "Sequenz: Klasse " + cls_name + " ist im Original nicht angemeldet (ohne Wirkung)");
         s.objects.push_back(std::move(o));
         Object& obj = s.objects.back();
         if (!obj.cls) return;
         if (!obj.cls->init_object.empty()) create_model(s, ci, obj, std::string(obj.cls->init_object));
-        for (const SequenceInitMessage& m : obj.cls->init_messages) {
-            GameEvent e;
-            e.kind = EventKind::SequenceMessage;
-            e.a = m.message;
-            e.b = m.b;
-            e.text = std::string(obj.cls->name);
-            events.push(std::move(e));
-        }
+        for (const SequenceStep& st : obj.cls->init) run_step(s, obj, st, false);
     }
 
     // 0xc19 der Schiffsklassen: Objekt mit dem Namen suchen oder das Modell der Klasse anlegen.
@@ -500,7 +774,7 @@ struct SequencePlayer::Impl {
         req.model = std::string(o.cls->model);
         req.side = units::Side::Computer;
         req.position = s.comps[ci].pos;
-        req.yaw = s.comps[ci].has_rot ? yaw_of(s.comps[ci].rot) : 0.0f;
+        req.yaw = component_yaw(s, ci);
         req.label = name;
         req.flags = units::UnitNoSelect;
         o.unit = hooks.spawn ? hooks.spawn(req) : units::kNoUnit;
@@ -508,10 +782,19 @@ struct SequencePlayer::Impl {
             once("spawn:" + name, "Sequenz " + s.path + ": Modell " + req.model + " für " + name + " nicht angelegt");
     }
 
+    // Eintrag aus dem Wort at der Argumente, sonst der Eintrag des Befehls.
+    size_t argument_component(const Seq& s, const std::vector<std::string>& w, size_t at, size_t ci) const {
+        if (at >= w.size()) return ci;
+        const size_t i = component(s, w[at]);
+        return i == kNoComponent ? ci : i;
+    }
+
     void command(Seq& s, size_t ci, Object& o, const SequenceCommandEntry& e, const std::string& cmd_name,
                  const std::string& value) {
         const vec3 where = o.unit != units::kNoUnit ? object_position(s, o) : s.comps[ci].pos;
         if (e.sound >= 0 && hooks.play_effect) hooks.play_effect(e.sound, where);
+        const uint64_t tick = events.tick();
+        const std::vector<std::string> w = words(value);
         switch (e.action) {
         case SequenceAction::None:
         case SequenceAction::Sound:
@@ -524,13 +807,12 @@ struct SequencePlayer::Impl {
             create_model(s, ci, o, first_word(value));
             break;
         case SequenceAction::DestroyObject: {
-            const std::string n = first_word(value);
-            const units::UnitId id = find_model(s, n);
+            const units::UnitId id = find_model(s, first_word(value));
             if (id != units::kNoUnit) remove_model(id, false);
             break;
         }
         case SequenceAction::Die:
-            if (o.cls->dropship) unbind(s, o.unit);  // entries_clear_bit1_by_key_51cba0 (Fall 11 in 0x512180)
+            if (o.cls->dropship) unbind_model(s, o.unit);  // entries_clear_bit1_by_key_51cba0 (Fall 11 in 0x512180)
             end_object(s, o);
             break;
         case SequenceAction::NotDestroy:
@@ -565,20 +847,175 @@ struct SequencePlayer::Impl {
                 for (int i = 0; i < 6; ++i) v[i] = r[i];
             o.lock_offset = {v[0], v[1], v[2]};
             o.camera_lock = true;
-            for (size_t i = 0; i < s.comps.size(); ++i)
-                if (files::iequals(s.file.components[i].name, "Camera")) s.comps[i].camera = false;  // 0x58a344
+            if (const size_t cam = component(s, "Camera"); cam != kNoComponent) s.comps[cam].camera = false;  // 0x58a344
             break;
         }
-        case SequenceAction::Message: {
-            GameEvent ev;
-            ev.kind = EventKind::SequenceMessage;
-            ev.a = e.message;
-            ev.unit = s.comps[ci].bound;
-            ev.text = cmd_name;
-            events.push(std::move(ev));
+        case SequenceAction::Message:
+            push_message(e.message, 0, s.comps[ci].bound, where, cmd_name);
+            break;
+        case SequenceAction::CreateModel: {
+            SpawnRequest req;
+            req.model = std::string(e.text);
+            req.side = units::Side::Computer;
+            req.position = s.comps[ci].pos;
+            req.yaw = component_yaw(s, ci);
+            req.flags = units::UnitNoSelect;
+            const units::UnitId id = spawn(req, s.comps[ci].pos, req.yaw, req.model);
+            if (id == units::kNoUnit) break;
+            o.extras.push_back({id, ci});
+            if (!s.comps[ci].actor) s.comps[ci].bound = id;  // +0x8c, Bit 2
+            s.comps[ci].camera = false;
             break;
         }
+        case SequenceAction::Anim: {
+            // "zustand animation [Komponente]"; ohne Argumente der Name des Befehls (Salute).
+            const size_t at = argument_component(s, w, 2, ci);
+            const units::UnitAnim anim = anim_of(w.empty() ? cmd_name : w.front());
+            Comp& c = s.comps[at];
+            // Nur die Einheit des Eintrags (+0x90); der Befehl ohne Argumente meint den ersten Darsteller (Salute).
+            units::Unit* u = units.find(c.actor ? c.bound : (w.empty() ? s.args[0] : units::kNoUnit));
+            if (!u || !u->alive()) break;
+            u->set_anim(anim, tick);
+            if (c.actor) {
+                c.anim = anim;
+                c.anim_since = u->anim_since_tick;
+            }
+            break;
         }
+        case SequenceAction::BindArg:
+            if (!w.empty()) bind_unit(s, component(s, w.front()), s.args[0]);
+            break;
+        case SequenceAction::BindFixed:
+            bind_unit(s, component(s, e.text), s.args[0]);
+            if (e.message) push_message(e.message, 0, s.args[0], where, cmd_name);
+            break;
+        case SequenceAction::ReleaseFixed:
+            if (const size_t at = component(s, e.text); at != kNoComponent) unbind_actor(s, at);
+            break;
+        case SequenceAction::ReleaseState:  // 0x27f
+            for (Comp& c : s.comps)
+                if (c.actor && c.bound == s.args[0]) c.anim.reset();
+            if (units::Unit* u = units.find(s.args[0]); u && u->alive()) u->set_anim(units::UnitAnim::Idle, tick);
+            break;
+        case SequenceAction::SetActorPos: {
+            vec3 p;
+            data::Scanner sc(value);
+            sc.space().f32(p.x).space().f32(p.y).space().f32(p.z);
+            if (units::Unit* u = units.find(s.args[0]); u && sc.fields() == 3) u->place(p, u->yaw);
+            break;
+        }
+        case SequenceAction::RestoreActorPos:
+            if (units::Unit* u = units.find(s.args[0]); u && o.has_saved) u->place(o.saved_pos, o.saved_yaw);
+            break;
+        case SequenceAction::Hide: {
+            // ORIGINAL: 0x503800 Fall 5 verlangt zwei Wörter ("%s %s"); "true" ohne Eintrag bleibt ohne Wirkung.
+            const size_t at = w.size() >= 2 ? component(s, w[1]) : kNoComponent;
+            units::Unit* u = at != kNoComponent && s.comps[at].actor ? units.find(s.comps[at].bound) : nullptr;
+            if (!u) break;
+            if (is_on(w.front())) {
+                if (!u->has(units::UnitHidden)) s.hidden.push_back(u->id);
+                u->flags |= units::UnitHidden;
+            } else {
+                u->flags &= ~static_cast<uint32_t>(units::UnitHidden);
+                std::erase(s.hidden, u->id);
+            }
+            break;
+        }
+        case SequenceAction::CreateUnit: {  // 0x503800 Fall 9: "%s %s" Typ und Eintrag
+            if (w.size() < 2 || o.extras.size() >= kMaxExtras) break;
+            const size_t at = component(s, w[1]);
+            if (at == kNoComponent) break;
+            SpawnRequest req;
+            req.type_name = w[0];
+            req.side = units::Side::Human;
+            req.position = s.comps[at].pos;
+            req.yaw = -kHalfPi;
+            const units::UnitId id = spawn(req, s.comps[at].pos, req.yaw, req.type_name);
+            if (id == units::kNoUnit) break;
+            make_extra(id);
+            o.extras.push_back({id, at});
+            bind_unit(s, at, id);
+            break;
+        }
+        case SequenceAction::DestroyExtra: {
+            const size_t at = argument_component(s, w, 0, ci);
+            std::vector<units::UnitId> gone;
+            for (const Extra& x : o.extras)
+                if (x.comp == at) gone.push_back(x.unit);
+            for (units::UnitId id : gone) remove_unit(id);
+            break;
+        }
+        case SequenceAction::RemoveUnit:
+            if (s.comps[ci].actor) remove_unit(s.comps[ci].bound);
+            break;
+        case SequenceAction::LockGround:  // Fall 11, ebenfalls nur mit zwei Wörtern
+            if (w.size() >= 2) {
+                if (const size_t at = component(s, w[1]); at != kNoComponent) s.comps[at].lock_ground = is_on(w.front());
+            }
+            break;
+        case SequenceAction::Pause:
+            s.rate = 0.0;  // field30_exchangef_51cbf0(Sequenz, 0)
+            log::info("Sequenz angehalten: %s (Kennung %d)", s.path.c_str(), s.id);
+            break;
+        case SequenceAction::DoorOpen:
+        case SequenceAction::DoorClose: {
+            units::UnitId door = s.args[1];
+            if (!e.text.empty()) {
+                const units::Unit* named = units.find_label(e.text);
+                door = named ? named->id : units::kNoUnit;
+            }
+            if (units::Unit* u = units.find(door))
+                u->set_anim(e.action == SequenceAction::DoorOpen ? units::UnitAnim::Special : units::UnitAnim::Idle,
+                            tick);
+            break;
+        }
+        case SequenceAction::Unbind:
+            if (s.comps[ci].actor) unbind_actor(s, ci);
+            else s.comps[ci].bound = units::kNoUnit;
+            break;
+        }
+    }
+
+    // Bindung der Modelle (nicht der Darsteller) an ein Objekt lösen.
+    void unbind_model(Seq& s, units::UnitId id) {
+        if (id == units::kNoUnit) return;
+        for (Comp& c : s.comps)
+            if (c.bound == id && !c.actor) c.bound = units::kNoUnit;
+    }
+
+    // Marke, mit der das Skript eine von ihrer Klasse angehaltene Sequenz weiterlaufen lässt (0xc19 -> 0xc16 mit 0).
+    void resume(const GameEvent& e) {
+        if (e.a != 1) return;
+        for (auto& s : seqs)
+            for (const Object& o : s->objects)
+                if (o.alive && files::iequals(o.cls_name, kSequenceResumeClass) && !s->dead) {
+                    s->rate = 1.0;
+                    log::info("Sequenz läuft weiter: %s (Kennung %d)", s->path.c_str(), s->id);
+                }
+    }
+
+    // Skript bindet an eine laufende Sequenz (Marken "<level>_sse_attach"/"_sse_detach", Klassentabelle).
+    void attach(const GameEvent& e) {
+        const std::string_view text = e.text;
+        const bool on = text.ends_with(kAttachSuffix);
+        const std::string_view prefix = text.substr(0, text.size() - (on ? kAttachSuffix : kDetachSuffix).size());
+        for (const SequenceAttachEntry& a : sequence_attach_entries()) {
+            if (a.prefix != prefix || e.b < 0 || static_cast<size_t>(e.b) >= a.components.size()) continue;
+            const std::string_view name = a.components[static_cast<size_t>(e.b)];
+            for (auto& s : seqs) {
+                if (s->id != e.a || s->dead) continue;
+                const size_t ci = component(*s, name);
+                if (ci == kNoComponent) continue;
+                if (!on) {
+                    if (s->comps[ci].bound == e.unit) unbind_actor(*s, ci);
+                } else if (bind_unit(*s, ci, e.unit)) {
+                    const int32_t now = clamp_time(*s, s->time);
+                    apply(*s, ci, evaluate(*s, ci, now), now);
+                }
+            }
+            return;
+        }
+        once("attach:" + e.text, "Sequenz: Bindung " + e.text + " " + std::to_string(e.b) + " unbekannt");
     }
 };
 
@@ -599,9 +1036,13 @@ SequencePlayer::~SequencePlayer() {
 
 void SequencePlayer::tick(double seconds) {
     Impl& m = *impl_;
+    m.dt = seconds;
     std::vector<GameEvent> in;
     m.events.read(m.cursor, [&](const GameEvent& e) {
-        if (e.kind == EventKind::SequenceStart || e.kind == EventKind::SequenceStop || e.kind == EventKind::SequenceRate)
+        if (e.kind == EventKind::SequenceStart || e.kind == EventKind::SequenceStop ||
+            e.kind == EventKind::SequenceRate ||
+            (e.kind == EventKind::ScriptSignal &&
+             (e.text.ends_with(kAttachSuffix) || e.text.ends_with(kDetachSuffix) || e.text == kSequenceResumeSignal)))
             in.push_back(e);
     });
     for (auto& s : m.seqs) s->fresh = false;
@@ -621,6 +1062,10 @@ void SequencePlayer::tick(double seconds) {
             for (auto& s : m.seqs)
                 if (s->id == e.a && !s->dead) s->rate = static_cast<double>(e.value);  // field30_exchangef_51cbf0
             break;
+        case EventKind::ScriptSignal:
+            if (e.text == kSequenceResumeSignal) m.resume(e);
+            else m.attach(e);
+            break;
         default:
             break;
         }
@@ -631,7 +1076,8 @@ void SequencePlayer::tick(double seconds) {
         m.advance(s, seconds);
     }
     std::erase_if(m.seqs, [](const std::unique_ptr<Impl::Seq>& s) { return s->dead; });
-    m.cursor = m.events.next_seq();  // eigene Meldungen nicht wieder lesen
+    // Eigene Meldungen nicht wieder lesen; das eigene ScriptSignal "launch_v" passt auf keine Marke oben.
+    m.cursor = m.events.next_seq();
 }
 
 std::vector<SequencePlayer::Running> SequencePlayer::running() const {
@@ -644,9 +1090,15 @@ std::vector<SequencePlayer::Running> SequencePlayer::running() const {
         r.length = static_cast<double>(s->file.length);
         r.rate = s->rate;
         r.camera = s->camera();
-        for (const Impl::Object& o : s->objects)
-            if (o.unit != game::units::kNoUnit) r.objects.push_back(o.unit);
-        for (const Impl::Actor& a : s->actors) r.objects.push_back(a.id);
+        const auto add = [&r](game::units::UnitId id) {
+            if (id != game::units::kNoUnit && std::find(r.objects.begin(), r.objects.end(), id) == r.objects.end())
+                r.objects.push_back(id);
+        };
+        for (const Impl::Object& o : s->objects) {
+            add(o.unit);
+            for (const Impl::Extra& x : o.extras) add(x.unit);
+        }
+        for (const Impl::Actor& a : s->actors) add(a.id);
         out.push_back(std::move(r));
     }
     return out;
@@ -686,8 +1138,9 @@ std::vector<std::string> SequencePlayer::debug_lines() const {
         }
         for (const Impl::Actor& a : s->actors) {
             const game::units::Unit* u = impl_->units.find(a.id);
-            std::snprintf(line, sizeof line, "  darsteller %u an %s: lage=(%.1f, %.1f, %.1f)", a.id, a.component.c_str(),
-                          u ? u->position.x : 0.0f, u ? u->position.y : 0.0f, u ? u->position.z : 0.0f);
+            std::snprintf(line, sizeof line, "  darsteller %u an %s: lage=(%.1f, %.1f, %.1f)", a.id,
+                          s->file.components[a.comp].name.c_str(), u ? u->position.x : 0.0f,
+                          u ? u->position.y : 0.0f, u ? u->position.z : 0.0f);
             out.emplace_back(line);
         }
     }

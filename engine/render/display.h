@@ -1,6 +1,9 @@
-// Anzeige ohne OpenGL (docs/engine/renderer.md 3.10, logischer Teil von Arbeitspaket R9): logische Größe der
-// Spielfläche (640x480 im Front End, sonst Benutzermodus), Briefkasten-Rechteck im Fenster, Umrechnung zwischen
-// logischen Koordinaten und Fensterpixeln, Reihenfolge der Modusliste wie im Original.
+// Anzeige ohne OpenGL (docs/engine/renderer.md 3.10, logischer Teil von Arbeitspaket R9; seit Welle 9 Handbuch 4 bis
+// 6, Entscheidung 13.44): logische Größe der Spielfläche (640x480 im Front End, sonst Benutzermodus), Bildrechteck im
+// Fenster, Umrechnung zwischen logischen Koordinaten und Fensterpixeln, Reihenfolge der Modusliste wie im Original.
+//
+// Diese Klasse ist die eine Stelle für Bildrechteck und Maus: GL-Viewport (render/gl_backend), Eingabe
+// (Engine::on_input), Mausfang (app/display_control) und Testklicks (app/command_line) nehmen alle viewport().
 //
 // Belege:
 // - SPPD_Modify (modify_100033f0, D3D.dll): ohne Flag 0x20 gehen Breite, Höhe und ihre Kehrwerte als float an das
@@ -8,17 +11,16 @@
 // - Front End: game_init STTA 0x401e70 setzt 640 x 480 mit Flags 0x83 (renderer.md 3.10).
 // - Modusliste: display_mode_compare_10006670 sortiert nach Farbtiefe, dann Breite, dann Höhe (vorzeichenlos);
 //   SPPD_GetDisplayMode (get_display_mode_10003f00) liefert den i-ten Eintrag der sortierten Liste.
-// - Briefkasten: im Original nicht vorhanden (Rückpuffer in Spielgröße, Blt in den Client-Bereich); der Nachbau
-//   zeigt im Vollbild das Bild 4:3 mittig mit schwarzem Rand (#3248, src/d3d/letterbox.h). Hier gilt das für jedes
-//   Fenster: logische Fläche so groß wie möglich, mittig, ohne Verzerrung.
-//
-// Die Rechnung des Rechtecks ist dieselbe wie die des GL-Viewports (render::letterbox in render/blend_state.h, von
-// render/gl_backend benutzt); display.cpp ruft sie auf, damit Mausabbildung und Bild nie auseinanderlaufen.
+// - Skalierung und Ränder: im Original nicht vorhanden (Rückpuffer in Spielgröße, Blt in den Client-Bereich). Hier
+//   re::fit aus common/ (ein Faktor für beide Achsen, ganzzahlig mit 10-%-Regel und 25-%-Grenze, unter 1 gebrochen,
+//   MaxScale), mittig. Beim Aufrunden ist das Rechteck größer als das Fenster (x oder y negativ), die Ränder des
+//   Bildes fallen dann weg.
 #pragma once
 
 #include "core/math.h"
 #include "platform/display_mode.h"  // nur der Datentyp, nicht die Plattform (Modulkarte, architektur.md 2)
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -29,6 +31,20 @@ namespace restta::render {
 inline constexpr int kFrontEndWidth = 640;
 inline constexpr int kFrontEndHeight = 480;
 
+// Ränder neben dem Bild (Handbuch 6).
+enum class Borders : uint8_t {
+    Blur,   // Bild auf 32x24 gemittelt, über das ganze Fenster gestreckt, halb so hell (render/border_blur.h)
+    Black,
+};
+
+// Einstellungen der Anzeige (restta.ini [Display] IntegerScale, MaxScale, Borders; app/display_control setzt sie).
+struct DisplayOptions {
+    bool integer_scale = true;
+    float max_scale = 0.0f;  // 0 = keine Grenze
+    Borders borders = Borders::Blur;
+    bool operator==(const DisplayOptions&) const = default;
+};
+
 // Rechteck in Fensterpixeln, y von oben (wie Mausereignisse). Der GL-Viewport zählt y von unten
 // (render::ViewportRect); umgerechnet über y_oben = Fensterhöhe - (y_unten + Höhe).
 struct DisplayRect {
@@ -36,9 +52,9 @@ struct DisplayRect {
     bool operator==(const DisplayRect&) const = default;
 };
 
-// Logische Fläche logical_w x logical_h so groß wie möglich und mittig ins Fenster, Seitenverhältnis bleibt.
-// Ungültige Größen (0 oder negativ): ganzes Fenster.
-DisplayRect letterbox_rect(int window_w, int window_h, int logical_w, int logical_h);
+// Bildrechteck der logischen Fläche logical_w x logical_h im Fenster nach re::fit. Ungültige Größen (0 oder negativ):
+// ganzes Fenster.
+DisplayRect image_rect(int window_w, int window_h, int logical_w, int logical_h, const DisplayOptions& options);
 
 class Display {
 public:
@@ -60,9 +76,15 @@ public:
     int window_width() const { return window_w_; }
     int window_height() const { return window_h_; }
 
-    // Briefkasten: wo die logische Fläche im Fenster liegt (y von oben).
-    DisplayRect viewport() const { return letterbox_rect(window_w_, window_h_, logical_w_, logical_h_); }
-    // Fensterpixel je logischem Pixel waagrecht und senkrecht (bei unverzerrtem Briefkasten bis auf Rundung gleich).
+    // Skalierung und Ränder; gilt ab dem nächsten Aufruf von viewport() bzw. dem nächsten Bild.
+    void set_options(const DisplayOptions& options) { options_ = options; }
+    const DisplayOptions& options() const { return options_; }
+
+    // Wo die logische Fläche im Fenster liegt (y von oben).
+    DisplayRect viewport() const {
+        return image_rect(window_w_, window_h_, logical_w_, logical_h_, options_);
+    }
+    // Fensterpixel je logischem Pixel waagrecht und senkrecht (bis auf Rundung gleich).
     float scale_x() const;
     float scale_y() const;
 
@@ -84,6 +106,7 @@ private:
     float inv_h_ = 1.0f / static_cast<float>(kFrontEndHeight);
     int window_w_ = kFrontEndWidth;
     int window_h_ = kFrontEndHeight;
+    DisplayOptions options_;
 };
 
 // Reihenfolge der Modusliste wie display_mode_compare_10006670: Farbtiefe, dann Breite, dann Höhe aufsteigend

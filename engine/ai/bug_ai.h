@@ -18,6 +18,16 @@
 //   (Knoten anlaufen, warten, Elternknoten) und Zufallsschritte (random_pick_1_2_5_6_433eb0, state_7_random_advance
 //   _433d70).
 //
+// Seit Welle 9 (w9-gefecht):
+// - Vergeltung: Nachricht 0x219 (msg_335_handle_43db70) zählt den Schaden und schickt dem Bug und seiner Gruppe
+//   (Schlüssel +0xb8, keyed_list_broadcast_49b460) das Ereignis 0x12 (0x335), das ein Ziel seines Zielstapels
+//   aktiviert. Welches Ziel hinter 0x12 liegt, steht in Tabellen am UNIMAN, die nicht gelesen sind; hier (vermutet):
+//   ein Bug ohne Ziel nimmt den Angreifer, die Gruppenmitglieder ohne Ziel auch. Er behält ihn bis
+//   BugAiParams::alarm_range (Gültigkeit eines Ziels nach RANGE des Typs, within_range_43d730; Krieger 50 m), solange
+//   in Sichtweite kein anderer Gegner steht.
+// - Reichweite der Klaue: Der Bug hält an, sobald die Klaue trifft (approach_target_435c10 fragt sie mit 0x23f):
+//   SIZE + RANGE der Klaue + Radius des Ziels. Vorher lief er bis auf RANGE (2 m) an sein Opfer heran und stand darauf.
+//
 // Vereinfachungen (ABWEICHUNG, Begründung jeweils im Code): Kandidaten aus der UnitList statt der Sichtliste +0xf0
 // (Sichtlinie als übergebene Funktion), Faktor 0x250 gleich 1, kein Satz nach vorn (Zustand 3 wartet nur, bis der Bug
 // das Ziel erreicht), ohne Ziel Wandern um den Startpunkt statt Zielstapel und Knotenlauf, Arbeiter-Bugs (Typ 0x1b)
@@ -74,6 +84,9 @@ struct BugAiParams {
     float wander_radius = 10.0f;      // m um den Startpunkt
     uint32_t wander_pause_min_ms = 2000;
     uint32_t wander_pause_max_ms = 6000;
+    // Seit Welle 9: bis dahin bleibt ein Bug am Angreifer (RANGE des Kriegers in st_db_attr.txt; ABWEICHUNG: ein Wert
+    // für alle Bugs, die KI kennt die Attributzeilen nicht).
+    float alarm_range = 50.0f;
 };
 
 // Zustand der KI je Bug (das Original hält ihn im Block an der Einheit).
@@ -91,6 +104,9 @@ struct BugBrain {
     bool configured = false;
     uint32_t orders = 0;              // erteilte Aufträge
     uint32_t last_serial = 0;         // serial des letzten eigenen Auftrags
+    // Seit Welle 9: Vergeltung.
+    uint64_t seen_hit_tick = 0;       // zuletzt ausgewerteter Unit::last_hit_tick
+    game::units::UnitId alarm = game::units::kNoUnit;  // Angreifer, dem dieser Bug oder seine Gruppe nachgeht
 };
 
 // Ausschluss eines Zieltyps wie target_find_nearest_423260 (mode_le_1: Modus des Blocks <= 1).
@@ -137,6 +153,9 @@ private:
     void step(game::units::UnitList& units, game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     void wander(game::EventQueue& events, game::units::Unit& u, BugBrain& b);
     float reach(const game::units::Unit& u, const game::units::Unit& t) const;
+    // Schadensmeldung seit dem letzten Tick auswerten: Alarm für den Bug und seine Gruppe.
+    void retaliate(const game::units::UnitList& units, const game::units::Unit& u, BugBrain& b);
+    void alarm(BugBrain& b, game::units::UnitId attacker);
     // Auftrag nur bei Änderung (neues serial lässt die Bewegung die Route neu bauen).
     void order(game::EventQueue& events, game::units::Unit& u, BugBrain& b, game::units::OrderKind kind, vec3 point,
                game::units::UnitId target);

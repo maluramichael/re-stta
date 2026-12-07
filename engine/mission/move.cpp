@@ -20,6 +20,9 @@ using game::units::UnitState;
 namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
+constexpr float kGoldenAngle = 2.39996323f;  // verteilt die Ausweichrichtungen von Einheiten auf einem Punkt
+// Ringe der Platzsuche um den Befehlspunkt (reicht für kFormationGroupMax und enge Gänge).
+constexpr int kSpotRings = 24;
 
 // Folgen: neues Ziel, wenn sich das verfolgte Ziel um mehr als so viele Ankunftsradien entfernt hat, spätestens alle
 // kFollowTicks Ticks (eigene Regel, das Original folgt über die KI; Annahme).
@@ -42,6 +45,11 @@ vec3 normalize_plane(vec3 v) {
 
 bool movable(const Unit& u) {
     return u.alive() && u.kind != UnitKind::Structure && u.kind != UnitKind::Object;
+}
+
+// Steht der Nachbar dem Trennen überhaupt im Weg (verladen oder sterbend nicht; Soldatenzustand 8/9 im Original)?
+bool tangible(const Unit& u) {
+    return !u.has(game::units::UnitHidden) && u.state != UnitState::Dying;
 }
 
 const char* order_name(OrderKind k) {
@@ -92,6 +100,10 @@ MoveParams move_params_from_attr(const game::units::AttrRecord& rec, float spd) 
     p.follow.advance_radius = s.intel;
     p.follow.arrive_radius = s.gnt;
     p.follow.brake_distance = s.arrival;
+    p.mass = s.mass;
+    const bool mover = (rec.flags & kTypeFlagMover) != 0;
+    p.avoids = mover && (rec.flags & kTypeFlagAvoids) != 0;
+    p.pushes = mover && (rec.flags & kTypeFlagObstacle) != 0 && (rec.flags & kTypeFlagPushes) != 0;
     return p;
 }
 
@@ -106,7 +118,39 @@ MoveParams default_move_params(const Unit& u) {
     p.follow.advance_radius = 0.1f;
     p.follow.arrive_radius = 1.2f;
     p.follow.brake_distance = 2.5f;
+    p.mass = u.kind == UnitKind::Bug ? 200.0f : 85.0f;
+    p.avoids = p.pushes = u.kind != UnitKind::Vehicle;
     return p;
+}
+
+// ---------------------------------------------------------------- Trennen
+
+vec3 separation_push(vec3 a, float radius_a, vec3 b, float radius_b, uint32_t tie) {
+    const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
+    const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
+    const float r = radius_a + radius_b;
+    if (!(d2 < r * r)) return vec3{};
+    const float len = std::sqrt(d2);
+    if (d.x * d.x + d.y * d.y < 1e-8f) {
+        // ABWEICHUNG: Auf einem Punkt schiebt das Original gar nicht (0x49cb30 bei d == 0), zwei dort angelegte oder
+        // dorthin befohlene Einheiten blieben ineinander. Hier eine Richtung je tie.
+        const float angle = static_cast<float>(tie) * kGoldenAngle;
+        const float s = (r - len) * kSeparationFactor;
+        return vec3{std::cos(angle) * s, std::sin(angle) * s, 0.0f};
+    }
+    // (d - ra - rb) * 0,5 / d mal Vektor zum Nachbarn; z entfällt (Beweger +0x7c Bit 0).
+    const float f = (len - radius_a - radius_b) * kSeparationFactor / len;
+    return vec3{f * d.x, f * d.y, 0.0f};
+}
+
+bool yields_to(const Unit& a, float mass_a, const Unit& b, float mass_b) {
+    // Soldaten weichen Freunden immer (0x413f06 gibt außerhalb der Gegnermaske 0 zurück).
+    if (a.kind != UnitKind::Bug && a.side == b.side) return true;
+    // Bugs (0x432068) und Soldaten gegen Gegner (0x413f06): Leichteren weicht niemand.
+    // ABWEICHUNG: Gleich schweren Gegnern weicht der Soldat im Original auch nicht (beide blieben ineinander), hier
+    // schon. Außerdem weicht ein Bug dort nur in den Zuständen 1 und 2 (+0x60); die Zustände kennt die Engine nicht,
+    // die Massenregel gilt immer, damit Bugs nicht ineinander stehen bleiben.
+    return mass_b >= mass_a;
 }
 
 // ---------------------------------------------------------------- Steuern
@@ -205,7 +249,18 @@ const UnitMove* MovementSystem::state(UnitId id) const {
     return it == moves_.end() ? nullptr : &it->second;
 }
 
+void MovementSystem::set_max_cost_class(UnitId id, uint32_t cls) {
+    cost_class_[id] = cls;
+    if (const auto it = moves_.find(id); it != moves_.end()) it->second.params.max_cost_class = cls;
+}
+
 MoveParams MovementSystem::params_for(const Unit& u) const {
+    MoveParams p = params_base(u);
+    if (const auto it = cost_class_.find(u.id); it != cost_class_.end()) p.max_cost_class = it->second;
+    return p;
+}
+
+MoveParams MovementSystem::params_base(const Unit& u) const {
     if (params_fn_) return params_fn_(u);
     if (attr_ && game::units::valid_type(u.type)) {
         if (const game::units::AttrRecord* rec = attr_->find(u.type)) {
@@ -266,12 +321,43 @@ void MovementSystem::start_move(Unit& u, UnitMove& m, vec3 target, vec3 facing) 
     m.target = target;
     m.facing = facing;
     m.active = true;
+    m.blocked = false;
+    m.returning = false;
+    m.home.reset();
+    m.best_distance = 1e30f;
+    m.stall = 0;
     m.params = params_for(u);
     build_route(u, m);
     if (m.no_path) {
         // Ohne Weg bleibt die Einheit stehen; der Auftrag ist erledigt (node_list_rebuild_49cef0 liefert 0).
         if (u.order.kind == OrderKind::Move) u.order.kind = OrderKind::None;
         m.kind = u.order.kind;
+    }
+}
+
+bool MovementSystem::approaches(const Unit& u) const {
+    return range_fn_ && u.kind == UnitKind::Soldier && u.side == game::units::Side::Human &&
+           u.order.kind == OrderKind::Attack && u.order.target != game::units::kNoUnit;
+}
+
+void MovementSystem::approach_target(Unit& u, UnitMove& m, const game::units::UnitList& units, uint64_t tick) {
+    const Unit* t = units.find(u.order.target);
+    const float range = range_fn_(u);
+    if (!t || !t->alive() || !(range > 0.0f)) {
+        m.active = false;  // die Waffen verwerfen den Auftrag
+        return;
+    }
+    if (plane_dist_sq(t->position, u.position) <= range * range) {
+        if (m.active) {
+            m.active = false;  // in Reichweite: ausrollen, Auftrag bleibt (die Waffen feuern)
+            m.route = nav::Route{};
+        }
+        return;
+    }
+    const float lim = kFollowRetarget * m.params.follow.arrive_radius;
+    if (!m.active || plane_dist_sq(t->position, m.target) > lim * lim || tick >= m.follow_tick + kFollowTicks) {
+        m.follow_tick = tick;
+        start_move(u, m, t->position, vec3{});
     }
 }
 
@@ -325,10 +411,17 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             }
             return;
         }
+        if (!changed && m.kind == OrderKind::Attack && approaches(u)) {
+            approach_target(u, m, units, tick);
+            return;
+        }
         if (!changed) return;
         m.serial = u.order.serial;
         m.kind = u.order.kind;
         m.order_point = u.order.point;
+        m.blocked = false;
+        m.returning = false;
+        m.home.reset();
         switch (u.order.kind) {
             case OrderKind::Move: add_to_group(u); break;
             case OrderKind::Stop:
@@ -350,8 +443,16 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
                 }
                 break;
             }
-            case OrderKind::Hold:
             case OrderKind::Attack:
+                if (approaches(u)) {
+                    m.active = false;
+                    approach_target(u, m, units, tick);
+                    break;
+                }
+                m.active = false;
+                m.route = nav::Route{};
+                break;
+            case OrderKind::Hold:
             case OrderKind::None:
                 // Hold und Attack bewegen hier nicht (Waffen bzw. KI); eine laufende Fahrt rollt aus.
                 m.active = false;
@@ -360,33 +461,10 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
         }
     });
 
-    // ABWEICHUNG (Integration Welle 8): Ist der Platz vom Befehlspunkt aus nicht frei (Bewegungstest), nimmt das
-    // Original den Befehlspunkt selbst. Die Engine trennt Einheiten nicht; in schmalen Regionen standen so alle
-    // Soldaten auf einem Punkt und blieben dort, weil die nächste Bewegung die Abstände zum Schwerpunkt übernimmt
-    // (Lauf C1M2). Hier wird der Versatz bis zu dreimal halbiert, erst dann gilt der Befehlspunkt.
-    int fell_back = 0;  // Plätze auf dem Befehlspunkt (Logzeile je Befehl)
-    const auto fit_slot = [this, &fell_back](vec3 point, vec3 slot) {
-        if (!mesh_ || !los_) return slot;
-        vec3 off{slot.x - point.x, slot.y - point.y, slot.z - point.z};
-        for (int k = 0; k < 4; ++k) {
-            const vec3 s{point.x + off.x, point.y + off.y, point.z + off.z};
-            if (los_(point, s)) return s;
-            off = off * 0.5f;
-        }
-        ++fell_back;
-        return point;
-    };
     for (std::vector<Unit*>& group : groups) {
         const game::units::UnitOrder o = group.front()->order;
-        fell_back = 0;
-        struct Report {
-            const int& n;
-            size_t size;
-            ~Report() {
-                if (n > 0) log::info("Bewegung: %d von %zu Plätzen nicht frei, Befehlspunkt", n, size);
-            }
-        } report{fell_back, group.size()};
         if (group.size() == 1) {
+            // Ist der Punkt selbst besetzt, lehnt sich die Einheit an (hold_at_occupied_target).
             start_move(*group.front(), moves_[group.front()->id], o.point, o.facing);
             continue;
         }
@@ -399,6 +477,10 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
         if (lead != group.end()) std::rotate(group.begin(), lead, lead + 1);
         const Unit& leader = *group.front();
         const size_t n = group.size();
+        std::vector<std::optional<vec3>> wanted(n);
+        std::vector<vec3> facings(n, o.facing);
+        std::vector<float> radii(n);
+        for (size_t i = 0; i < n; ++i) radii[i] = group[i]->radius;
         const ai::Formation* f = formation_by_index(o.formation);
         if (f && f->count > 0 && !f->slots.empty()) {
             // formation_apply_492390: Plätze mit der Drehung von der Blickrichtung des Platzes 0 zur Blickrichtung
@@ -410,58 +492,207 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             float angle = 0.0f;
             if ((facing.x != 0.0f || facing.y != 0.0f) && (base.x != 0.0f || base.y != 0.0f))
                 angle = std::atan2(facing.y, facing.x) - std::atan2(base.y, base.x);
-            const float c = std::cos(angle), s = std::sin(angle);
-            const auto rot = [&](vec3 v) { return vec3{v.x * c - v.y * s, v.x * s + v.y * c, v.z}; };
-            for (size_t i = 0; i < n; ++i) {
-                Unit& u = *group[i];
-                UnitMove& m = moves_[u.id];
-                const size_t slots = std::min<size_t>({static_cast<size_t>(f->count), f->slots.size(),
-                                                       static_cast<size_t>(kFormationGroupMax)});
-                if (i >= slots) {
-                    // ABWEICHUNG: Einheiten über der Platzzahl bekommen im Original keine Nachricht 0x24b; hier fahren
-                    // sie zum Befehlspunkt.
-                    start_move(u, m, o.point, o.facing);
-                    continue;
-                }
+            const float co = std::cos(angle), si = std::sin(angle);
+            const auto rot = [&](vec3 v) { return vec3{v.x * co - v.y * si, v.x * si + v.y * co, v.z}; };
+            // ABWEICHUNG: Einheiten über der Platzzahl bekommen im Original keine Nachricht 0x24b; hier bekommen sie
+            // einen Platz am Befehlspunkt.
+            const size_t slots = std::min<size_t>(
+                {n, static_cast<size_t>(f->count), f->slots.size(), static_cast<size_t>(kFormationGroupMax)});
+            for (size_t i = 0; i < slots; ++i) {
                 const vec3 off = rot(f->slots[i].offset);
-                vec3 slot{o.point.x + off.x, o.point.y + off.y, o.point.z + off.z};
-                // ABWEICHUNG: Den Bewegungstest trace_point_move_4a0350 ersetzt hier: Platz außerhalb des Netzes oder
-                // nicht frei vom Befehlspunkt aus ergibt den Befehlspunkt.
-                slot = fit_slot(o.point, slot);
-                start_move(u, m, slot, rot(f->slots[i].orientation));
+                wanted[i] = vec3{o.point.x + off.x, o.point.y + off.y, o.point.z + off.z};
+                facings[i] = rot(f->slots[i].orientation);
             }
-            continue;
-        }
-        // unitman_formation_create_492a40: Anordnung um den Anführer (sonst um den Schwerpunkt) an den Zielpunkt
-        // übertragen; schlägt der Bewegungstest fehl, gilt der Zielpunkt selbst.
-        vec3 centre;
-        if (leader.has(game::units::UnitLeader)) {
-            centre = leader.position;
         } else {
-            for (const Unit* u : group) centre = centre + u->position;
-            centre = centre * (1.0f / static_cast<float>(n));
-        }
-        for (size_t i = 0; i < n; ++i) {
-            Unit& u = *group[i];
-            UnitMove& m = moves_[u.id];
-            if (i >= static_cast<size_t>(kFormationGroupMax)) {
-                start_move(u, m, o.point, o.facing);
-                continue;
+            // unitman_formation_create_492a40: Anordnung um den Anführer (sonst um den Schwerpunkt) an den Zielpunkt
+            // übertragen; schlägt der Bewegungstest fehl, gilt der Zielpunkt selbst.
+            vec3 centre;
+            if (leader.has(game::units::UnitLeader)) {
+                centre = leader.position;
+            } else {
+                for (const Unit* u : group) centre = centre + u->position;
+                centre = centre * (1.0f / static_cast<float>(n));
             }
-            const vec3 d{u.position.x - centre.x, u.position.y - centre.y, u.position.z - centre.z};
-            vec3 slot{o.point.x + d.x, o.point.y + d.y, o.point.z + d.z};
-            slot = fit_slot(o.point, slot);
-            start_move(u, m, slot, o.facing);
+            for (size_t i = 0; i < std::min<size_t>(n, kFormationGroupMax); ++i) {
+                const vec3 p = group[i]->position;
+                wanted[i] = vec3{o.point.x + p.x - centre.x, o.point.y + p.y - centre.y, o.point.z + p.z - centre.z};
+            }
         }
+        const std::vector<vec3> targets = fit_slots(o.point, wanted, radii);
+        for (size_t i = 0; i < n; ++i) start_move(*group[i], moves_[group[i]->id], targets[i], facings[i]);
     }
 }
 
-void MovementSystem::step_unit(Unit& u, UnitMove& m, game::EventQueue& events, float dt, uint64_t tick) {
-    (void)tick;
+bool MovementSystem::walkable(vec3 from, vec3 to) const {
+    // Ohne Netz oder von außerhalb des Netzes gibt es keine Wand.
+    if (!mesh_ || !los_ || !mesh_->region_at(from)) return true;
+    return los_(from, to).has_value();
+}
+
+std::vector<vec3> MovementSystem::fit_slots(vec3 point, const std::vector<std::optional<vec3>>& wanted,
+                                            const std::vector<float>& radii) const {
+    std::vector<vec3> out(wanted.size(), point);
+    std::vector<size_t> taken, open;
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        // Bewegungstest trace_point_move_4a0350 vom Befehlspunkt zum Platz.
+        if (wanted[i] && walkable(point, *wanted[i])) {
+            out[i] = *wanted[i];
+            taken.push_back(i);
+        } else {
+            open.push_back(i);
+        }
+    }
+    int blocked = 0;
+    for (const size_t i : open) {
+        if (wanted[i]) ++blocked;
+        const auto vacant = [&](vec3 s) {
+            for (const size_t k : taken)
+                if (game::units::distance_xy(s, out[k]) < radii[i] + radii[k] - kContactSlack) return false;
+            return true;
+        };
+        // Das Original nimmt für einen gesperrten Platz den Befehlspunkt selbst, auch für mehrere Einheiten; sie
+        // schieben sich dort auseinander und keine außer der ersten kommt an.
+        // ABWEICHUNG (ersetzt 13.40 d, das Halbieren des Versatzes): Der erste bekommt den Befehlspunkt, jeder weitere
+        // den nächsten freien, begehbaren Platz auf Ringen um ihn, damit keine zwei Plätze zusammenfallen.
+        const float step = std::max(2.0f * radii[i], 0.5f);
+        for (int ring = 0; ring <= kSpotRings; ++ring) {
+            const int count = ring == 0 ? 1 : 6 * ring;
+            bool found = false;
+            for (int k = 0; k < count && !found; ++k) {
+                const float angle = 2.0f * kPi * static_cast<float>(k) / static_cast<float>(count);
+                const float dist = step * static_cast<float>(ring);
+                const vec3 s{point.x + std::cos(angle) * dist, point.y + std::sin(angle) * dist, point.z};
+                if (vacant(s) && (ring == 0 || walkable(point, s))) {
+                    out[i] = s;
+                    found = true;
+                }
+            }
+            if (found) break;
+        }
+        taken.push_back(i);
+    }
+    if (blocked > 0)
+        log::info("Bewegung: %d von %zu Plätzen nicht frei, Plätze am Befehlspunkt", blocked, wanted.size());
+    return out;
+}
+
+void MovementSystem::finish_route(Unit& u, UnitMove& m, game::EventQueue& events) {
+    // Nachricht 0x17 an die Einheit: Auftrag erledigt.
+    m.active = false;
+    m.returning = false;
+    m.route = nav::Route{};
+    if (u.order.kind == OrderKind::Move) {
+        u.order.kind = OrderKind::None;
+        m.kind = OrderKind::None;
+        events.push(game::EventKind::UnitArrived, u.id);
+    }
+}
+
+bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt) {
+    Unit& u = *self.unit;
+    UnitMove& m = *self.move;
+    m.blocked = false;
+    if (u.has(game::units::UnitScripted) || !tangible(u)) return false;  // Skript lenkt: wie ohne Trennen
+    const float remaining = game::units::distance_xy(u.position, m.target);
+    const Body* occupant = nullptr;  // steht am Ziel und an der Einheit
+    const Body* queue = nullptr;     // steht zwischen Einheit und nahem Ziel
+    for (const Body& o : bodies_) {
+        if (o.unit == &u || !o.pushes || (o.move->active && !o.move->blocked)) continue;
+        const float rr = u.radius + o.unit->radius;
+        if (game::units::distance_xy(u.position, o.unit->position) > rr + kContactSlack) continue;
+        const float to_target = game::units::distance_xy(o.unit->position, m.target);
+        // Näher als so kommt die Einheit dem Ziel nie, solange o dort steht.
+        if (to_target <= rr - m.params.follow.arrive_radius)
+            occupant = &o;
+        else if (to_target < remaining && remaining <= 4.0f * rr)
+            queue = &o;
+    }
+    if (remaining < m.best_distance - 0.1f) {
+        m.best_distance = remaining;
+        m.stall = 0;
+    } else if (queue) {
+        ++m.stall;
+    }
+    const Body* by = occupant ? occupant : (m.stall >= kStallTicks ? queue : nullptr);
+    if (!by) return false;
+    // ABWEICHUNG: Das Original läuft weiter gegen die Einheit am Ziel an und schiebt sie vor sich her (Bugs hält dort
+    // die KI an, sobald die Klaue reicht). Hier bleibt die Einheit angelehnt stehen: ein Krieger steht neben seinem
+    // Opfer, und ein Befehl auf einen belegten Platz endet.
+    m.mover.velocity = vec3{};
+    // Wie beim Weiterlaufen (0x49c720) dreht sie sich dabei zum Ziel; die Klaue trifft nur im Kegel davor.
+    const vec3 to =
+        normalize_plane(vec3{by->unit->position.x - u.position.x, by->unit->position.y - u.position.y, 0.0f});
+    if (to.x != 0.0f || to.y != 0.0f) m.mover.heading = rotate_toward(m.mover.heading, to, dt * m.params.turn_rate);
+    if (m.returning) {
+        m.active = false;
+        m.returning = false;
+        m.route = nav::Route{};
+    } else if (u.order.kind == OrderKind::Move && u.kind != UnitKind::Bug && by->unit->side == u.side) {
+        finish_route(u, m, events);
+    } else {
+        m.blocked = true;  // Gegner am Ziel, Folgen oder Bug: Auftrag bleibt
+    }
+    return true;
+}
+
+void MovementSystem::separate(const Body& self) {
+    Unit& u = *self.unit;
+    UnitMove& m = *self.move;
+    vec3 push;
+    bool pushed = false, by_passer = false;
+    if (self.avoids) {
+        for (const Body& o : bodies_) {
+            if (o.unit == &u || !o.pushes) continue;
+            const vec3 d = separation_push(u.position, u.radius, o.unit->position, o.unit->radius, u.id);
+            if (d.x == 0.0f && d.y == 0.0f) continue;
+            if (!yields_to(u, m.params.mass, *o.unit, o.move->params.mass)) continue;
+            push = push + d;
+            pushed = true;
+            by_passer = by_passer || (o.move->active && !o.move->blocked);
+        }
+    }
+    if (pushed) {
+        // ABWEICHUNG: Merken nur bei Verdrängung durch eine fahrende Einheit; das Original merkt sich auch den Platz im
+        // Gedränge und läuft dann dorthin zurück, wo die anderen noch stehen.
+        if (by_passer && !m.active && !m.home) m.home = u.position;
+        // Wandtest: Im Original gleitet der Beweger an der Wand (fn_49fc60); hier der volle Schub, sonst nur eine
+        // Achse.
+        const vec3 p = u.position;
+        for (const vec3 step : {push, vec3{push.x, 0.0f, 0.0f}, vec3{0.0f, push.y, 0.0f}}) {
+            if (!walkable(p, vec3{p.x + step.x, p.y + step.y, p.z})) continue;
+            u.position.x += step.x;
+            u.position.y += step.y;
+            break;
+        }
+        return;
+    }
+    if (!m.home || m.active) return;
+    // Niemand berührt sie mehr: zurück an den gemerkten Platz (0x49e08c, node_list_rebuild_49cef0).
+    const vec3 home = *m.home;
+    if (game::units::distance_xy(u.position, home) < m.params.follow.arrive_radius) {
+        m.home.reset();
+        return;
+    }
+    // ABWEICHUNG: Erst, wenn der Platz frei ist; das Original läuft sofort los und drängt gegen den, der dort steht.
+    for (const Body& o : bodies_)
+        if (o.unit != &u && o.pushes && game::units::distance_xy(home, o.unit->position) < u.radius + o.unit->radius)
+            return;
+    start_move(u, m, home, vec3{});
+    m.returning = m.active;
+}
+
+void MovementSystem::step_unit(const Body& self, game::EventQueue& events, float dt) {
+    Unit& u = *self.unit;
+    UnitMove& m = *self.move;
     if (mesh_) {
         if (const std::optional<nav::RegionIndex> r = mesh_->region_at(u.position)) m.region = *r;
     }
-    if (m.active) {
+    if (m.active && m.kind == OrderKind::Move && hold_fn_ && hold_fn_(u)) {
+        // zum Kämpfen angehalten (dispatch_by_mode64_429e90): ausrollen, Auftrag bleibt
+        decay_velocity(m.mover, m.params, dt);
+    } else if (m.active && hold_at_occupied_target(self, events, dt)) {
+        // angelehnt: nicht steuern
+    } else if (m.active) {
         nav::FollowStep s;
         const bool routed = mesh_ && !m.straight && !m.route.empty();
         if (!routed) {
@@ -505,15 +736,8 @@ void MovementSystem::step_unit(Unit& u, UnitMove& m, game::EventQueue& events, f
                     steer_arrive(m.mover, u.position, s.point, m.params.follow.brake_distance, m.params, dt);
                     break;
                 case nav::Steer::Arrived:
-                    // Nachricht 0x17 an die Einheit: Auftrag erledigt; die Geschwindigkeit rollt ab dem nächsten
-                    // Schritt aus.
-                    m.active = false;
-                    m.route = nav::Route{};
-                    if (u.order.kind == OrderKind::Move) {
-                        u.order.kind = OrderKind::None;
-                        m.kind = OrderKind::None;
-                        events.push(game::EventKind::UnitArrived, u.id);
-                    }
+                    // Die Geschwindigkeit rollt ab dem nächsten Schritt aus.
+                    finish_route(u, m, events);
                     break;
             }
         } else if (m.no_path && u.order.kind == OrderKind::Move) {
@@ -525,7 +749,11 @@ void MovementSystem::step_unit(Unit& u, UnitMove& m, game::EventQueue& events, f
     }
     u.position.x += m.mover.velocity.x * dt;
     u.position.y += m.mover.velocity.y * dt;
-    if (ground_) {
+    separate(self);
+    if (ground_below_) {
+        if (const std::optional<float> z = ground_below_(u.position.x, u.position.y, u.position.z + kStepUp))
+            u.position.z = *z;
+    } else if (ground_) {
         if (const std::optional<float> z = ground_(u.position.x, u.position.y)) u.position.z = *z;
     }
     // object_heading_from_velocity_49c650: Ausrichtung aus der Geschwindigkeit, wenn sie nicht 0 ist.
@@ -565,11 +793,21 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
                           uint64_t tick) {
     units_ = &units;
     take_orders(units, tick);
+    bodies_.clear();
     units.for_each([&](Unit& u) {
         if (!movable(u)) return;
         const auto it = moves_.find(u.id);
         if (it == moves_.end()) return;
         UnitMove& m = it->second;
+        // Vom Skript oder einer Sequenz versetzt: kein Rückweg an den alten Platz.
+        if (m.home && game::units::distance_xy(u.position, m.left_at) > 0.01f) m.home.reset();
+        const bool there = tangible(u);
+        bodies_.push_back(
+            Body{&u, &m, there && m.params.pushes, there && m.params.avoids && !u.has(game::units::UnitScripted)});
+    });
+    for (const Body& b : bodies_) {
+        Unit& u = *b.unit;
+        UnitMove& m = *b.move;
         // Ausrichtung von außen geändert (Waffen, Skript): übernehmen, solange die Einheit steht.
         if (!m.moving && std::fabs(std::atan2(m.mover.heading.y, m.mover.heading.x) - u.yaw) > 1e-4f)
             m.mover.heading = vec3{std::cos(u.yaw), std::sin(u.yaw), 0.0f};
@@ -579,9 +817,11 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
         SubStepper steps(SubStepper::kLower15, SubStepper::kUpper15, SubStepper::kStep15);
         steps.start(time.seconds_avg);
         double dt = 0.0, inv = 0.0;
-        while (steps.next(dt, inv)) step_unit(u, m, events, static_cast<float>(dt), tick);
+        while (steps.next(dt, inv)) step_unit(b, events, static_cast<float>(dt));
         finish_unit(u, m, events, tick, old_pos, old_yaw);
-    });
+        m.left_at = u.position;
+    }
+    bodies_.clear();
     for (auto it = moves_.begin(); it != moves_.end();) {
         if (!units.find(it->first)) it = moves_.erase(it);
         else ++it;
@@ -601,7 +841,22 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         const auto it = moves_.find(u.id);
         const UnitMove* m = it == moves_.end() ? nullptr : &it->second;
         const float speed = std::sqrt(u.velocity.x * u.velocity.x + u.velocity.y * u.velocity.y);
-        if (u.order.kind == OrderKind::None && speed * speed < kStoppedSpeedSq && !(m && (m->active || m->no_path)))
+        // Nächster Nachbar unter den Einheiten, die sich trennen.
+        const Unit* near = nullptr;
+        float near_d = 0.0f;
+        if (movable(u) && tangible(u)) {
+            units_->for_each([&](const Unit& o) {
+                if (o.id == u.id || !movable(o) || !tangible(o)) return;
+                const float d = game::units::distance_xy(u.position, o.position);
+                if (!near || d < near_d) {
+                    near = &o;
+                    near_d = d;
+                }
+            });
+        }
+        const bool overlap = near && near_d < u.radius + near->radius - kContactSlack;
+        if (u.order.kind == OrderKind::None && speed * speed < kStoppedSpeedSq && !(m && (m->active || m->no_path)) &&
+            !overlap)
             return;
         ++shown;
         char buf[512];
@@ -621,8 +876,13 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         } else if (m && m->no_path) {
             add(", kein weg");
         }
+        if (m && m->blocked) add(", angelehnt");
+        if (m && m->returning) add(", rückweg");
         add(", v %.2f m/s, lage %.2f,%.2f,%.2f", static_cast<double>(speed), static_cast<double>(u.position.x),
             static_cast<double>(u.position.y), static_cast<double>(u.position.z));
+        if (near)
+            add(", nachbar %u %.2f m (radien %.2f)", near->id, static_cast<double>(near_d),
+                static_cast<double>(u.radius + near->radius));
         out.line(buf);
     });
     out.print("einheiten mit auftrag: %d", shown);

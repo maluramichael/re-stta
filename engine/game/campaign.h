@@ -397,4 +397,58 @@ bool equip_tech(units::Soldier& s, int platoon_slot, const units::PlatoonSoldier
 void default_weapons(units::Soldier& s, const units::PlatoonUpgrades& up, const units::LoadoutContext& ctx);
 void default_tech(units::Soldier& s, const units::PlatoonUpgrades& up, const units::LoadoutContext& ctx);
 
+// ---------------------------------------------------------------- Zusammenstellen des Strike Teams (seit Welle 9)
+// Platoon Setup: Ziehen zwischen Reserve (Plätze 0..35, 0x2c) und Strike Team (36..56, 0x2b), die Pfeile der
+// Truppführerplätze und AutoSelect (Knopf 0x33). Alle drei ändern nur die 57 Plätze; danach sortiert die Kampagne die
+// Gruppen (Nachricht 0x14 mit 0 ruft slots_swap_best_count6_all_4b0850, also swap_best).
+
+// Was die Regeln lesen. limits sind Level +0x90 und +0x94 (Leveltabelle 0x596478).
+struct TeamContext {
+    const units::LoadoutContext& loadout;
+    const game_data::InterfaceTable& it;       // missions/<level>/interface.txt
+    const units::PlatoonUpgrades& upgrades;    // [UPGRADES] des Zugs
+    int max_units = 0;                         // Plätze 36..53
+    int max_leaders = 0;                       // Plätze 54..56
+};
+
+inline constexpr int kStrikeLeaderFirstSlot = kStrikeTeamFirstSlot + kStrikeRankSlots;  // 54 (0x36)
+inline constexpr int kStrikeLeaderSlots = kStrikeTeamSlots - kStrikeRankSlots;          // 3
+
+// best_slot_range_4b06f0: Platz des schlechtesten Soldaten in first..first+count-1, -1 ohne.
+int worst_slot(const units::PlatoonSoldiers& soldiers, int first, int count);
+
+// Nächster Spezialistentyp für den Soldaten wie find_entry_side_up_accepted_4b0df0 (step 1, ab specialist + 1) bzw.
+// find_entry_side_down_accepted_4b0ec0 (step -1, ab specialist - 1, nie unter 0): Typen mit (Flags & 0x11) == 0x11 und
+// (Flags & 0x28) == 0 (find_active_entry_up_4b0cf0), Geschlecht wie das Gesicht (Flag 2), nicht [excluded]. kNoType ohne
+// Treffer oder wenn der Soldat kein Spezialist ist.
+units::TypeId next_specialist(const units::Soldier& s, int step, const TeamContext& ctx);
+// entry_apply_side_up_521920 / _down_521970: den nächsten Typ zuweisen (unit_slot_assign_4aeec0). false ohne Treffer
+// oder ohne Spezialist.
+bool step_specialist(units::Soldier& s, int step, const TeamContext& ctx);
+
+// Ablegen eines gezogenen Soldaten (Nachricht 0x826 an 0x2b bei Ziel 36..56, an 0x2c bei Ziel 0..35; welcher
+// Bildschirm sie bekommt, ist aus den Bedingungen beider Handler erschlossen):
+//   Ziel im Strike Team: vom Führerplatz auf einen anderen verliert der Gezogene den Spezialisten (ein Soldat am Ziel
+//     übernimmt ihn; ein leeres Ziel nur unter max_units). Auf einen Führerplatz bekommt er den Spezialisten des
+//     dortigen Soldaten (der ihn verliert) bzw. bei leerem Platz den ersten möglichen (nur unter max_leaders). Aus der
+//     Reserve auf einen leeren Platz nur unter max_units.
+//   Ziel in der Reserve: vom Führerplatz verliert der Gezogene den Spezialisten.
+// Dann tauschen die beiden Plätze. false, wenn nichts geschah (leerer Ausgangsplatz, gleiche Plätze, Grenze).
+bool move_soldier(units::PlatoonSoldiers& soldiers, int from, int to, const TeamContext& ctx);
+
+// Automatische Auswahl (autoselect_squad_521ae0):
+//   1. Plätze 36..53 auf max_units bringen: den schlechtesten in die Reserve, bzw. den besten der Reserve herein.
+//   2. [tech]: überzählige Gegenstände ablegen (Kampfgeschirr 203: dazu die Vorgabewaffen).
+//   3. [mandatory] Spezialisten (Flag 0x10): auf freie Führerplätze den besten der Reserve, sonst einen Führer umschulen.
+//   4. [mandatory] Technik (Flag 0x20): in freie Technikplätze, sonst beim besten Soldaten.
+//   5. [mandatory] Waffen (Flag 8): beim ersten Soldaten, der sie tragen kann; sonst einem Anzugträger den Anzug nehmen.
+//   6. swap_best.
+// Flag 2 dient dabei als Merker "schon versorgt" und wird danach bei allen gelöscht (array164_clear_flag2_521ab0).
+// ORIGINAL: Im ersten Durchgang von Schritt 5 bekommt nur ein Soldat mit dem Kampfgeschirr im zweiten Waffenplatz die
+// Waffe (slot_try_assign_row_4b00e0 prüft Platz 1), praktisch also keiner; erst der zweite Durchgang vergibt sie.
+// ABWEICHUNG: Wo das Original abbricht (bt_fatal "[AUTOSELECT]") oder endlos läuft (Pflicht nicht erfüllbar), endet der
+// Schritt mit der Diagnose kCampaignDiagAutoSelect; ohne Reservisten wird kein leerer Platz -1 getauscht.
+inline constexpr std::string_view kCampaignDiagAutoSelect = "campaign.autoselect";
+void auto_select(units::PlatoonSoldiers& soldiers, const TeamContext& ctx, Diagnostics* diag = nullptr);
+
 }  // namespace restta::game

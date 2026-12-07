@@ -22,6 +22,13 @@
 // veröffentlichen. Eingaben (click, drag, key) zählen in Logikticks, nicht in Bildern: Drücken sofort, Loslassen erst,
 // wenn die Eingabe einen Tick gesehen hat; der Befehl wartet, bis auch das Loslassen verarbeitet ist.
 //
+// Speed-Modus (--speed, --headless; Entscheidung 13.41, app/speed.h): Die Schleife ruft after_tick nach jedem Tick,
+// Skript, Live-Kanal und geplante Eingaben laufen dann dort; Wartezeiten (wait, waitfor ... T) zählen Ticks. Ein
+// Befehl, der ein Bild braucht (shot, texts, ui, click ...), wird erst nach einem frisch gezeichneten Bild desselben
+// Ticks ausgeführt (wants_draw, dann after_frame), also an derselben Stelle wie ohne Speed-Modus. Damit der Abarbeiter
+// davor anhalten kann, bekommt er die Zeilen stückweise (Blöcke der Ablaufsteuerung am Stück). after_frame führt im
+// Speed-Modus nur das aus, was auf das Bild gewartet hat; ein Bild, das nur wegen der Anzeige entsteht, ändert nichts.
+//
 // Ohne Schalter legt die Engine kein DebugConsole an: kein Beobachter an der Schrift, keine Logsenke, kein Register.
 #pragma once
 
@@ -120,7 +127,8 @@ public:
     bool text_visible(std::string_view needle) const;
 
     // ---------------------------------------------------------------- Log
-    // Kommt needle seit dem Start in einer Logzeile vor (ohne die eigenen Zeilen "dbg| ")? Threadsicher.
+    // Kommt needle seit dem Start in einer Logzeile vor (ohne die eigenen Zeilen "dbg| ")? Threadsicher. Je needle wird
+    // jede Zeile nur einmal durchsucht (waitfor log fragt im Speed-Modus nach jedem Tick).
     bool log_contains(std::string_view needle) const;
     // Logzeilen der Stufe Error seit open() (ohne die eigenen Zeilen "dbg| "); seit Welle 7 für --sweep, weil der Log
     // nur eine Senke hat und sie hier liegt. Threadsicher.
@@ -141,11 +149,12 @@ public:
     void after_frame(uint64_t frame);
     // Seit der Vorbereitung von Welle 9 (Speed-Modus, 13.41, Umsetzung w9-zeitraffer): im Speed-Modus ruft die Schleife
     // dies nach jedem Tick statt after_frame je Bild für Skript, Live-Kanal und geplante Eingaben (Wartezeiten zählen
-    // dann Ticks); after_frame liest dann nur noch die Texte des Bildes. Platzhalter: ohne Wirkung.
+    // dann Ticks); after_frame liest dann die Texte des Bildes und führt aus, was auf das Bild gewartet hat. Der erste
+    // Aufruf schaltet um; after_tick(0) vor dem ersten Tick tut sonst nichts.
     void after_tick(uint64_t tick);
     // Der laufende Befehl braucht ein gezeichnetes Bild (shot, texts, ui, waitfor text): die Schleife zeichnet im
-    // Speed-Modus nach diesem Tick eines (LoopConfig::draw_wanted). Platzhalter: false.
-    bool wants_draw() const;
+    // Speed-Modus nach diesem Tick eines (LoopConfig::draw_wanted).
+    bool wants_draw() const { return wants_draw_; }
     uint64_t frame() const { return frame_; }
     // Pfad eines Befehls (shot): "~/" am Anfang ist der Benutzerordner; relative Pfade gelten beim Skript ab dessen
     // Ordner, beim Live-Kanal ab ORDNER.
@@ -157,11 +166,27 @@ public:
     std::optional<int> exit_code() const { return exit_code_; }
 
 private:
+    // Zeilen eines Befehlsgebers (Skript, Live-Anfrage), die der Abarbeiter noch nicht hat.
+    struct Feed {
+        std::vector<std::string> lines;
+        size_t next = 0;
+        uint64_t since = 0;          // Tick, in dem das laufende Warten begann
+        int every = 0;               // beim Warten alle so viele Ticks ein Bild (0: keines)
+        bool picture_block = false;  // laufender Block mit Bildbefehlen: Schritte nur nach einem Bild
+        bool in_frame = false;       // der Schritt dieses Ticks folgt in after_frame
+        void assign(std::string_view text);
+        bool pending() const { return next < lines.size(); }
+    };
+
     void write_line(std::string_view line, bool error, std::string* response);
+    void deliver_scheduled();
     void poll_live();
     void publish_response();
-    void step_script();
-    void step_live();
+    // picture: gerade ist ein Bild dieses Ticks gezeichnet worden (nur im Speed-Modus von Bedeutung).
+    debug::Runner::State run(debug::Runner& runner, Feed& feed, debug::Output& out, bool picture);
+    void step_script(bool picture);
+    void step_live(bool picture);
+    bool needs_picture(const debug::Runner& runner, const Feed& feed, uint64_t tick) const;
     void quit_with(int code);
 
     Config config_;
@@ -169,6 +194,10 @@ private:
     debug::Registry registry_;
     debug::Runner script_;
     debug::Runner live_;
+    Feed script_feed_;
+    Feed live_feed_;
+    bool per_tick_ = false;    // Speed-Modus: after_tick treibt Skript und Live-Kanal
+    bool wants_draw_ = false;
     std::string script_dir_;
     std::string live_dir_;  // mit abschließendem Trenner
     std::string base_dir_;  // Ordner des gerade laufenden Befehls
@@ -202,6 +231,14 @@ private:
     // darum gemieden wie std::filesystem); die Senke hält sie nur für ein push_back.
     mutable std::atomic_flag log_lock_ = ATOMIC_FLAG_INIT;
     std::vector<std::string> log_lines_;
+    uint64_t log_first_ = 0;  // laufende Nummer von log_lines_[0]
+    // Stand der Suche je gesuchtem Text: bis next gesehen.
+    struct LogSearch {
+        std::string needle;
+        uint64_t next = 0;
+        bool found = false;
+    };
+    mutable std::vector<LogSearch> log_searches_;
     std::atomic<uint64_t> log_errors_{0};
 };
 

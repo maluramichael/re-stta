@@ -5,7 +5,7 @@
 //
 // Keine zusammenhängende Tabelle: Die Werte stehen als Direktoperanden der Aufrufe von attack_check_flags_42d650 in den
 // Nachrichtenfunktionen der Waffenklassen bzw. als float/double in .rdata. Je Klasse ein Eintrag (6 Einträge), je
-// Einzelwert eine Zeile in kConstants (26 Einträge). Gelesen aus den Disassemblies (Ghidra-Projekt nvidia, read-only):
+// Einzelwert eine Zeile in kConstants (28 Einträge). Gelesen aus den Disassemblies (Ghidra-Projekt nvidia, read-only):
 //
 //   Klasse 0x9c (Leichtgewehr, Typen 167/168), Rückruf 0x462c80, Nachricht 0x23b:
 //     attack_check_flags_42d650(Abstand, Richtung, Waffe, ..., Zeit seit Schuss +0x08, Waffe +0x90 (SPD),
@@ -18,6 +18,10 @@
 //     (push bei 0x4604f1), feste Treffsicherheit 0x42c80000 = 100 (push bei 0x4604ec), Kegelbit verworfen
 //     (AND 0xffffffdf); legt das erste Kind der Munition (Attributsatz +0x84) über Nachricht 0x113 an und schickt
 //     ihm 0x23b mit dem Zielpunkt.
+//   Klasse 0x9a (Raketenwerfer, Typen 170 bis 173), Rückruf 0x46c360, seit Welle 9: wie 0x9b, Takt 1 / SPD, feste
+//     Treffsicherheit 100 (push bei 0x46c682, Kegel push bei 0x46c688), jedes Ergebnis ungleich 0 kehrt zurück;
+//     Mindestabstand je Typ in +0x10 beim Anlegen: 30 (MOV bei 0x46c52b), Typen 172 und 173 50 (MOV bei 0x46c537).
+//     Legt die Rakete an (Klasse 0xae) und schickt ihr 0x23b mit dem Ziel.
 //   Klasse 0xa6 (Bug-Klauen, Typen 144 bis 148), Rückruf 0x45b800: Nachricht 0x23f prüft Reichweite
 //     (SIZE der Klaue +0xa4 + RANGE der Klaue +0x88 + SIZE des Ziels +0xa4) und Kegel gegen den double 0x55c690
 //     (0.98481, FCOMP bei 0x45b9b1; nicht bei Rhino 0x16 und Ziel 0x41); 0x23b ruft fn_4a5280 ohne weitere Prüfung.
@@ -40,8 +44,10 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 6> kClasses = {{
+constexpr std::array<WeaponClassEntry, 7> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
+    {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false,
+     false, 100.0f, 0x46c683},
     {0x9b, 0x4601e0, FireKind::Launcher, CooldownRule::InverseSpd, 10.0f, 0x4604f2, kAimConeCos, 0x4604f7, false, true,
      100.0f, 0x4604ed},
     {0x9c, 0x462c80, FireKind::Beam, CooldownRule::Spd, 1.25f, 0x46314d, kAimConeCos, 0x463152, false, false, -1.0f,
@@ -57,13 +63,13 @@ constexpr std::array<WeaponClassEntry, 6> kClasses = {{
      100.0f, 0x46bceb},
 }};
 
-// ABWEICHUNG: Die übrigen Waffenklassen (Kettenkanone, Raketen, Flammenwerfer, Bug-Spucke ...) sind nicht gelesen.
+// ABWEICHUNG: Die übrigen Waffenklassen (Kettenkanone, Flammenwerfer, Bug-Spucke ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
 constexpr WeaponClassEntry kFallbackClass = {-1,           0,           FireKind::Bullet, CooldownRule::InverseSpd,
                                              0.0f,         0,           kAimConeCos,      0,
                                              false,        false,       -1.0f,            0};
 
-constexpr std::array<WeaponConstant, 26> kConstants = {{
+constexpr std::array<WeaponConstant, 28> kConstants = {{
     {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},  // ADD EAX,0x28 bei 0x42d750
     {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},       // push 0x3f7c1c82
     {"kStealthEngageSq", 0x55c46c, ConstantKind::F32, kStealthEngageSq},
@@ -91,6 +97,9 @@ constexpr std::array<WeaponConstant, 26> kConstants = {{
     {"kPlasmaProjectileType", 0x45c52e, ConstantKind::U32, kPlasmaProjectileType},  // MOV [ESP+0x14],0x4c
     {"kPopTargetProjectileType", 0x4740a7, ConstantKind::U32, kPopTargetProjectileType},  // MOV EAX,0x53
     {"kCapturePickupCommandIndex", 0x589de4, ConstantKind::U32, kCapturePickupCommandIndex},  // nach 0x589e54
+    // Seit Welle 9 (w9-gefecht):
+    {"kTargetRetainSeconds", 0x423563, ConstantKind::F32, kTargetRetainSeconds},  // MOV bei 0x42355d
+    {"kHeavyRocketMinRange", 0x46c53a, ConstantKind::F32, kHeavyRocketMinRange},  // MOV bei 0x46c537
 }};
 
 constexpr bool type_in(int32_t t, std::initializer_list<int32_t> set) {

@@ -258,6 +258,11 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
     }
     control_.publish(pose_, t.tick);
     camera_tick_ = t.tick;
+    // Integration Welle 9 (w9-zeitraffer, w9-schnappschuss): Treffertests der Maus, Kamerapunkt der Wanzenlöcher und
+    // die Klickziele unit:/world: rechnen auf der Pose des Ticks, nicht auf dem zuletzt gezeichneten Zwischenbild
+    // (architektur.md 3). Sonst liefe die Simulation kopflos anders als mit Fenster und eine Wiederholung wiche ab.
+    last_view_ = world::make_camera_view(control_.pose(), d.logical_width(), d.logical_height(), view_settings_);
+    has_view_ = true;
     if (control_.pose().distance != before)
         log::info("Kamera: Abstand %.1f -> %.1f (Tick %u)", before, control_.pose().distance, t.tick);
 }
@@ -301,8 +306,6 @@ void EngineMissionScene::draw(const DrawTime& t) {
     stats_.visible_tiles = static_cast<uint32_t>(tiles_.size());
     stats_.frame_tick = t.tick;
     stats_.pose = pose;
-    last_view_ = cv;
-    has_view_ = true;
 }
 
 }  // namespace restta::app

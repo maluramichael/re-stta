@@ -8,17 +8,30 @@
 //
 // Befehle (Debug-Schnittstelle, docs/engine.md "Speed-Modus"; Ausgabe "schlüssel: wert"):
 //   select WER                 Auswahl ersetzen. WER: team (lebendes Strike-Team), leader, unit:ID, label:NAME,
-//                              squad:N, Liste mit Komma ("unit:14,unit:15")
-//   order move X,Y [F]         Bewegen der Auswahl zum Weltpunkt (Bodenhöhe aus der Welt), F = Formation 0..3
-//   order attack unit:ID       Angriff der Auswahl auf eine Einheit (auch Strukturen wie Wanzenlöcher)
-//   order follow unit:ID | order stop | order behaviour normal|stealth|aggressive|berserk | order formation F
-//   team                       je Soldat des Strike-Teams: Kennung, Lage, Gesundheit, Auftrag, Ziel (nur lesen)
+//                              squad:N, special bzw. rifles (Waffe in der Hand Sonderwaffe oder nicht, seit der
+//                              Integration von Welle 9), Liste mit Komma ("unit:14,unit:15"). Wählbar wie im HUD: lebende, eigene
+//                              Einheiten ohne UnitHidden und UnitNoSelect; die übrigen entfallen (auch alle: dann ist
+//                              nichts gewählt). Unbekannte Kennung oder unbekanntes Label ist ein Fehler.
+//   order move X,Y [F]         Bewegen der Auswahl zum Weltpunkt (Bodenhöhe aus der Welt; "X,Y,Z" wie bei "nodes"
+//                              geht auch, Z zählt nicht). F = Formation 0..7 wie die HUD-Knöpfe form_1..8; ohne F die
+//                              zuletzt mit "order formation" gesetzte, sonst keine
+//   order attack ZIEL | X,Y    Angriff der Auswahl auf eine Einheit (auch Strukturen wie Wanzenlöcher) bzw. den Boden
+//   order follow ZIEL | order stop | order hold | order behaviour normal|stealth|aggressive|berserk
+//   order weapon 1|2           Waffe des Platzes in die Hand wie die HUD-Knöpfe weapon_1/2 (seit Integration Welle 9)
+//   order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
+//                              ZIEL: unit:ID, label:NAME oder nearest:bug|bughole|structure (nächster lebender Gegner
+//                              zum Schwerpunkt der Auswahl, ohne Auswahl des Teams). Ist das Ziel tot, verborgen oder
+//                              keins da, geschieht wie beim Klick nichts ("einheiten: 0").
+//   team                       je Soldat des Strike-Teams: Kennung, Lage, Gesundheit, Auftrag, Ziel (nur lesen),
+//                              dahinter lebend, tot, gewählt, in_bewegung (Auftrag Bewegen oder unterwegs),
+//                              schwerpunkt
 //   nearest bug|bughole|structure [X,Y]   nächster lebender Gegner zum Schwerpunkt des Teams bzw. zum Punkt
+//                              ("kennung: -" ohne Treffer)
 // Entwicklerbefehle, nur mit --dev (nie in Abnahmeläufen; jede Benutzung schreibt "Entwicklerbefehl: ..." ins Log und
 // markiert den Einsatz, sein Ergebnis trägt dann "(dev)"):
 //   teleport unit:ID X,Y       Einheit ohne Überblendung versetzen (Unit::place)
-//   god on|off                 Strike-Team unverwundbar (UnitInvulnerable)
-// Warten auf Befehlsausgaben meldet der Autopilot als eigenen Befehl an (Outcome::pending):
+//   god on|off                 Strike-Team unverwundbar (UnitInvulnerable); off nimmt nur zurück, was on gesetzt hat
+// Warten auf Befehlsausgaben meldet der Autopilot als eigenen Befehl an (Outcome::pending, core/debug_script.h):
 //   waitcmd "BEFEHL" "TEXT" [T]   bis die Ausgabe von BEFEHL den TEXT enthält (Zeitüberschreitung T wie waitfor)
 // Ablaufsteuerung der Skripte (repeat N ... end, while cmd "BEFEHL" "TEXT" ... end, if cmd ... else ... end) liegt in
 // core/debug_script.h (w9-autopilot); die Integration hängt sie in debug::Runner ein (core/debug_commands.* gehört
@@ -27,12 +40,16 @@
 
 #include "core/debug_commands.h"
 #include "core/math.h"
+#include "core/result.h"
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "mission/commands.h"
 
 #include <functional>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace restta::nav {
@@ -41,6 +58,9 @@ class NavMesh;
 
 namespace restta::mission {
 
+// Zahl der Formationen eines Spielers (HUD-Knöpfe form_1..8, ui::ingame::kFormCount; ein Test hält beide gleich).
+inline constexpr int kAutopilotFormations = 8;
+
 class Autopilot {
 public:
     using GroundFn = std::function<std::optional<float>(float x, float y)>;
@@ -48,6 +68,8 @@ public:
     // units, sink, events leben länger als der Autopilot (MissionRuntime). mesh darf nullptr sein. dev: --dev.
     Autopilot(game::units::UnitList& units, CommandSink& sink, game::EventQueue& events, const nav::NavMesh* mesh,
               GroundFn ground, bool dev);
+    // Nach Entwicklerbefehlen steht am Ende des Einsatzes eine Warnung im Log.
+    ~Autopilot();
     Autopilot(const Autopilot&) = delete;
     Autopilot& operator=(const Autopilot&) = delete;
 
@@ -55,8 +77,27 @@ public:
     void register_debug(debug::Registry& reg);
     // Ein Entwicklerbefehl wurde benutzt (Ergebnis "(dev)").
     bool dev_used() const { return dev_used_; }
+    // Sperre der Eingabe (Kamerafahrt, Sequenz): liefert input_open false, tun select und order nichts, wie ein Klick
+    // eines Spielers in dieser Zeit ("eingabe: gesperrt"). Ohne Aufruf ist die Eingabe immer offen.
+    void set_input_gate(std::function<bool()> input_open) { input_open_ = std::move(input_open); }
 
 private:
+    debug::Outcome select(const debug::Args& args, debug::Output& out);
+    debug::Outcome order(const debug::Args& args, debug::Output& out);
+    debug::Outcome team(const debug::Args& args, debug::Output& out) const;
+    debug::Outcome nearest(const debug::Args& args, debug::Output& out) const;
+    debug::Outcome teleport(const debug::Args& args, debug::Output& out);
+    debug::Outcome god(const debug::Args& args, debug::Output& out);
+
+    // Ziel eines Befehls. Fehler: Schreibweise, nie vergebene Kennung, unbekanntes Label. kNoUnit mit Grund in why:
+    // niemand da, den ein Spieler anklicken könnte.
+    Result<game::units::UnitId> target(std::string_view word, std::string& why) const;
+    // Bodenpunkt aus "X,Y" bzw. "X,Y,Z".
+    Result<vec3> ground_point(std::string_view word) const;
+    // Befehl an die Senke, Ausgabe der betroffenen und übergangenen Einheiten der Auswahl.
+    void issue(const Command& cmd, debug::Output& out);
+    bool locked(debug::Output& out) const;
+
     game::units::UnitList& units_;
     CommandSink& sink_;
     game::EventQueue& events_;
@@ -64,7 +105,10 @@ private:
     GroundFn ground_;
     bool dev_ = false;
     bool dev_used_ = false;
-    std::vector<debug::Registration> regs_;
+    int formation_ = -1;  // "order formation", wie Hud::formation
+    std::function<bool()> input_open_;
+    std::vector<game::units::UnitId> god_;   // Einheiten, die "god on" unverwundbar gemacht hat
+    std::vector<debug::Registration> regs_;  // zuletzt: meldet vor allem anderen ab
 };
 
 }  // namespace restta::mission

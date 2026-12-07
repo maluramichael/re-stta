@@ -331,7 +331,7 @@ void set_active(Registry* registry) { g_active = registry; }
 Runner::Runner(const Registry& registry, std::string label, bool line_numbers)
     : registry_(registry), label_(std::move(label)), line_numbers_(line_numbers) {}
 
-void Runner::add_line(std::string_view line) { lines_.push_back({++numbered_, std::string(line)}); }
+void Runner::add_line(std::string_view line) { script_.add(++numbered_, line); }
 
 void Runner::add_text(std::string_view text) {
     size_t start = 0;
@@ -375,17 +375,28 @@ Runner::State Runner::step(Output& out) {
         }
         waiting_.reset();
     }
-    while (next_ < lines_.size()) {
-        const Line line = lines_[next_++];  // Kopie: ein Handler darf Zeilen anhängen
+    for (;;) {
+        const Script::Step line = script_.next(registry_, out, line_numbers_);
+        if (line.kind == Script::Kind::Done) break;
+        current_ = line.line;
+        if (line.kind == Script::Kind::Failed) {
+            fail(out, line.text);
+            return state_;
+        }
+        if (line.kind == Script::Kind::Yield) {  // nächster Schleifendurchlauf im nächsten Bild bzw. Tick
+            waiting_ = Outcome::pending([] { return true; }, 0, "Schleife");
+            waited_ = 0;
+            state_ = State::Waiting;
+            return state_;
+        }
         Result<ParsedLine> parsed = parse_line(line.text);
-        current_ = line.number;
         if (!parsed) {
             fail(out, parsed.error() + ": " + line.text);
             return state_;
         }
         if (parsed->name.empty()) continue;
         std::string echo = "> ";
-        if (line_numbers_) echo += "[" + std::to_string(line.number) + "] ";
+        if (line_numbers_) echo += "[" + std::to_string(line.line) + "] ";
         // Zeile ohne Kommentar und ohne Zeilenende wiedergeben.
         std::string_view shown = line.text;
         while (!shown.empty() && (shown.back() == '\r' || shown.back() == ' ' || shown.back() == '\t'))
@@ -422,13 +433,12 @@ void Runner::abandon(std::string_view reason, Output& out) {
     if (!busy()) return;
     std::string what(reason);
     if (waiting_) what += " (wartet auf: " + waiting_->message() + ")";
-    else if (next_ < lines_.size()) what += " (nächste Zeile " + std::to_string(lines_[next_].number) + ")";
+    else if (script_.pending()) what += " (nächste Zeile " + std::to_string(script_.next_line()) + ")";
     fail(out, what);
 }
 
 void Runner::clear() {
-    lines_.clear();
-    next_ = 0;
+    script_.clear();
     waiting_.reset();
     waited_ = 0;
     state_ = State::Idle;

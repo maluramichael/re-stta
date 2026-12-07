@@ -12,6 +12,8 @@
 #include "exe_image.h"
 #include "game_data/locale.h"
 #include "mission/bughole_file.h"
+#include "mission/bugholes.h"
+#include "mission/level_table.h"
 #include "mission/retrieval.h"
 #include "mission/scripts/c1m2.h"
 #include "mission/scripts/scripts.h"
@@ -92,7 +94,11 @@ public:
         outcome_reason = std::string(reason);
         finish_tick = events_.tick();
     }
-    std::string locale_text(int line) const override { return "[" + std::to_string(line) + "]"; }
+    std::string locale_text(int line) const override {
+        if (locale) return std::string(locale->line(line));
+        return "[" + std::to_string(line) + "]";
+    }
+    const game_data::LocaleTable* locale = nullptr;  // mit RESTTA_DATA die Locale der Installation
 
     LevelEntry level_{9, "C1M2"};
     game::units::UnitList units_;
@@ -363,7 +369,7 @@ TEST("mission: C1M2 Ablauf von der Landung bis zum Sieg (Won) über die gemeinsa
     r.tick();
     CHECK(r.logged("Unit entering SS2!"));
     CHECK_EQ(r.script.state(), 2);
-    CHECK_EQ(r.count(kSignalC1m2BugholeMode, 3), 1);
+    CHECK_EQ(r.count(kSignalBugholeMode, 3), 1);
     r.landed(9998);  // eine weitere Landung setzt Zustand 2 nicht zurück
     r.seconds(10.2);
     CHECK_EQ(r.script.state(), 4);
@@ -763,6 +769,48 @@ TEST("mission: C1M2 Knoten im Wegnetz von c1m2, fünf Wanzenlöcher") {
         if (b->id && *b->id == c1m2_values().alert_bughole_id) ++id3;
     }
     CHECK_EQ(id3, 1);
+}
+
+TEST("mission: C1M2 Zieltext nach dem DropShip nennt fünf Löcher, bh_sample ist keines") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto loc = game_data::load_locale(fs, game_data::Language::English);
+    REQUIRE(loc.ok());
+    auto file = nav::load_nav_file(fs, "c1m2");
+    REQUIRE(file.ok());
+    auto built = nav::NavMesh::build(*file);
+    REQUIRE(built.ok());
+    const nav::NavMesh mesh = built.take();
+    const LevelEntry* level = level_by_name(level_table(), "C1M2");
+    REQUIRE(level != nullptr);
+    // Alle bh-Dateien des Ordners wie load_mission_files, auch die Vorlage bh_sample.txt: Das Original lädt nur
+    // bh_<Notiz>.txt je Knoten (send_300_mission_text_43cf10), die Vorlage gehört zu keinem.
+    std::vector<MissionBughole> bh;
+    for (const char* note : {"1", "2", "3", "4", "5", "sample"}) {
+        auto f = load_bughole(fs, "c1m2", note);
+        REQUIRE(f.ok());
+        bh.push_back(MissionBughole{note, f.take()});
+    }
+    C1m2Host host;
+    host.locale = &*loc;
+    MsvcRand rand(1);
+    Bugholes holes(rand, {});
+    CHECK_EQ(holes.create(mesh, bh, *level, host.units_, &host.events_), 5);
+    C1m2Script script;
+    script.create(host);
+    CHECK_EQ(script.bugholes_left(), 5);
+    host.events_.begin_tick(1);
+    GameEvent end;
+    end.kind = EventKind::SequenceEnded;
+    end.a = kC1m2SequenceDropship;
+    host.events_.push(end);
+    script.tick(host, kTick);
+    const auto text = [&](int n) {
+        return std::string(loc->line(kC1m2TextCountHead)) + " " + std::to_string(n) + " " +
+               std::string(loc->line(kC1m2TextCountTail));
+    };
+    CHECK_EQ(host.status_.objective_text, text(5));
 }
 
 TEST("mission: C1M2 Pfade der SequenceStart und Notizen der RetrievalZone eines ganzen Ablaufs gibt es") {

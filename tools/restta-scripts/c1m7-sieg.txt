@@ -1,0 +1,647 @@
+# Abnahmeentwurf C1M7 (w9-c1m6, Integration Welle 9). STAND: NICHT gewinnbar: im Tunnel zwischen SS5 und SS6
+# stehen Soldaten auf der Decke (Bodenhöhe aus allen Objekten, ground_height_objects_488fd0 prüft nur Objekte am
+# Wegnetzknoten), und die Grube von Sigma 5 hat Kanten der Kostenklasse 3 (Wegsuche bis 1). Klickteil in
+# Autopilot-Befehle umgesetzt. Nie --dev.
+#   restta.exe ... --headless --background --nosound --mission C1M7 --seed 1 --script .../c1m7-sieg.txt
+waitfor state "einsatz: C1M7 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+waitfor state "eingabe_frei: ja" 6000
+waitfor log "Make Strike team non-passive" 3000
+wait 200
+shotwelle9-c1m7-start.png
+# Kamera zurück (Stufe 3) und halb herumdrehen (am Kartenrand liegt das Team sonst unter dem Bild), Rahmen.
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+select team
+# Weg zum ersten Tunnel (SS1).
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 524.0,57.0
+wait 148
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 516.0,77.0
+wait 137
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 498.0,94.0
+wait 153
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 484.0,120.5
+wait 179
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 492.0,139.0
+wait 130
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 497.0,155.0
+wait 113
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 506.5,170.0
+wait 118
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 503.0,201.5
+wait 188
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 490.0,218.0
+wait 135
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 470.0,229.0
+wait 144
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 455.5,220.5
+wait 114
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 425.0,217.0
+wait 183
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 409.0,222.0
+wait 113
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 385.0,218.5
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 361.0,215.0
+wait 151
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 334.0,200.0
+wait 184
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 307.0,185.0
+wait 184
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 286.3,172.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 265.7,159.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 245.0,146.0
+wait 152
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 227.5,125.5
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 210.0,105.0
+wait 164
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 194.0,107.5
+wait 110
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 178.0,110.0
+wait 110
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 162.5,120.0
+wait 122
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 147.0,130.0
+wait 122
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 135.0,146.5
+wait 132
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 123.0,163.0
+wait 132
+waitfor log "C1M7: Play SS1 dialogue" 3000
+team
+shotwelle9-c1m7-ss1.png
+# SS2: Bericht von Captain Barrie.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 113.5,187.0
+wait 159
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 104.0,211.0
+wait 159
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 118.0,231.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 132.0,251.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 145.0,269.0
+wait 141
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 158.0,287.0
+wait 141
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 168.0,311.5
+wait 162
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 178.0,336.0
+wait 162
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 190.0,354.0
+wait 138
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 202.0,372.0
+wait 138
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 212.5,392.0
+wait 142
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 223.0,412.0
+wait 142
+waitfor log "End dialog C1M7_Dialogue_SS2" 3000
+objectives
+shotwelle9-c1m7-ss2.png
+# 20 s Absturz, 15 s Notruf von Ensign DeSilva.
+waitfor log "End dialog C1M7_Dialogue_SS4" 3000
+# SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 223.0,428.5
+wait 112
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 236.0,457.0
+wait 186
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 244.0,479.0
+wait 147
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 255.0,505.0
+wait 171
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 263.0,520.5
+wait 117
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 271.0,536.0
+wait 117
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 290.5,550.5
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 310.0,565.0
+wait 151
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 331.0,564.0
+wait 135
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 352.0,563.0
+wait 135
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 375.0,549.5
+wait 163
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 398.0,536.0
+wait 163
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 414.5,526.0
+wait 126
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 431.0,516.0
+wait 126
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 452.0,506.0
+wait 146
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 469.0,481.0
+wait 181
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 490.0,492.0
+wait 148
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 505.5,501.0
+wait 119
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 521.0,510.0
+wait 119
+waitfor log "Tanker triggered" 3000
+team
+shotwelle9-c1m7-ss5.png
+
+waitfor log "(pSSTask=00000001)" 3000
+# SS6: Ensign DeSilva befreien.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 565,542
+wait 263
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 592,473
+wait 347
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 656,433
+wait 354
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 727,392
+wait 383
+waitfor log "Rescue DeSilva triggered" 3000
+waitfor log "(pSSTask=00000002)" 3000
+team
+shotwelle9-c1m7-desilva.png
+# DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
+# gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 725,323
+wait 398
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 767,296
+wait 243
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 770,244
+wait 253
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 801,206
+wait 240
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 869,197
+wait 323
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 916,221
+wait 256
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 981,246
+wait 328
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1038,308
+wait 409
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1102,353
+wait 365
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1043,403
+wait 361
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1009,484
+wait 407
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 983,538
+wait 287
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 987,600
+wait 296
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 990,639
+wait 197
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 974,722
+wait 392
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 924,763
+wait 308
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 902,786
+wait 166
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 869,856
+wait 361
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 916,908
+wait 330
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 892,954
+wait 252
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 880,1000
+wait 233
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 875,1053
+wait 258
+waitfor log "Spitters attacking Sigma5 triggered" 3000
+objectives
+team
+shotwelle9-c1m7-ss8.png
+# Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 869,856
+wait 874
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 796,889
+wait 373
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 746,903
+wait 252
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 706,922
+wait 219
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 672,955
+wait 233
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 693,1007
+wait 270
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 681,1042
+wait 188
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 651,1086
+wait 258
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 686,1129
+wait 267
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 736,1171
+wait 309
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 794,1216
+wait 350
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 829,1227
+wait 187
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 829,1225
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 856,1220
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 806,1210
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 835,1203
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 829,1227
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 931,1242
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 948,1236
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 929,1251
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 960,1228
+wait 600
+team
+objectives
+nearest bug 829,1224
+nearest bug 948,1236
+shotwelle9-c1m7-spucker.png
+# Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
+waitfor log "Haul the brain away" 6000
+shotwelle9-c1m7-bergen.png
+waitfor log "End dialog C1M7_Dialogue_SS8" 3000
+retrieval
+# Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 996,1218
+wait 326
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1050,1199
+wait 275
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1059,1155
+wait 222
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1067,1095
+wait 289
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1060,1053
+wait 212
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1045,983
+wait 336
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1001,936
+wait 305
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1033,899
+wait 239
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1076,863
+wait 270
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1149,808
+wait 421
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1210,827
+wait 303
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1271,849
+wait 308
+waitfor state "eingabe_frei: ja" 9000
+select unit:85
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:86
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:87
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:88
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:89
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:90
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:91
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:92
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:93
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:94
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:95
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:96
+order move 1271,849
+# DeSilva nachholen (von SS6 über den Osten).
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 801,206
+wait 947
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 916,221
+wait 587
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1038,308
+wait 732
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1102,353
+wait 425
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1023,457
+wait 649
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 990,639
+wait 882
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 948,747
+wait 586
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1033,899
+wait 836
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1149,808
+wait 721
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1271,849
+wait 641
+team
+retrieval
+objectives
+waitfor log "Player troopers retrieved" 3000
+shotwelle9-c1m7-eskorte.png
+# Die vier Begleiter gehen in die Zone, 4 s später "C1M7: Mission completed".
+waitfor log "Missionssteuerung: Ausgang gewonnen" 6000
+shotwelle9-c1m7-sieg.png
+# Ende von Kapitel 1: Nachbesprechung C1M7, Übersicht (Bericht zu Kapitel 2), Besprechung C2M1.
+# <<< Befehle im Einsatz
+waitfor state "einsatz: nein" 3000
+waitfor state "bildschirmblende: aus" 600
+wait 60
+state
+texts
+campaign
+result
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m7-nachbesprechung.png
+quit 0

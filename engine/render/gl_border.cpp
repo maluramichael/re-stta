@@ -1,0 +1,123 @@
+// Unscharfe Ränder, GL-Teil (GlBorderBlur in gl_backend.h, Rechnung in render/border_blur.h).
+#include "render/gl_backend.h"
+
+#include "platform/platform.h"
+
+#include <algorithm>
+
+#ifndef GL_GENERATE_MIPMAP
+#define GL_GENERATE_MIPMAP 0x8191  // 1.4
+#endif
+
+namespace restta::render {
+
+namespace {
+
+void clamp_to_edge(GLint min_filter) {
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+}  // namespace
+
+void GlBorderBlur::shutdown() {
+    if (copy_) glDeleteTextures(1, &copy_);
+    if (grid_texture_) glDeleteTextures(1, &grid_texture_);
+    copy_ = grid_texture_ = 0;
+    copy_w_ = copy_h_ = 0;
+    pending_ = grid_valid_ = false;
+}
+
+void GlBorderBlur::read_grid() {
+    const int level = blur_source_level(copy_w_, copy_h_);
+    const int w = std::max(1, copy_w_ >> level), h = std::max(1, copy_h_ >> level);
+    const size_t row = static_cast<size_t>(w) * 4;
+    pixels_.resize(row * static_cast<size_t>(h));
+    glBindTexture(GL_TEXTURE_2D, copy_);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glGetTexImage(GL_TEXTURE_2D, level, GL_RGBA, GL_UNSIGNED_BYTE, pixels_.data());
+    // GL legt die unterste Zeile des Bildes zuerst ab.
+    blur_downsample(pixels_.data() + static_cast<size_t>(h - 1) * row, w, h, -static_cast<std::ptrdiff_t>(row), grid_);
+    glBindTexture(GL_TEXTURE_2D, grid_texture_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kBlurWidth, kBlurHeight, GL_RGBA, GL_UNSIGNED_BYTE, grid_.rgba.data());
+    grid_valid_ = true;
+}
+
+void GlBorderBlur::draw(GlBackend& backend, const Display& display) {
+    if (!backend.ready()) return;
+    const int ww = display.window_width(), wh = display.window_height();
+    const DisplayRect image = display.viewport();
+    // Sichtbarer Teil des Bildes: beim Aufrunden ragt es über das Fenster.
+    const int x0 = std::max(image.x, 0), y0 = std::max(image.y, 0);
+    const int w = std::min(image.x + image.width, ww) - x0, h = std::min(image.y + image.height, wh) - y0;
+    if (!has_borders(ww, wh, image) || w < 1 || h < 1) {
+        // Beim nächsten Rand sofort neu rechnen, die alte Kopie zeigt ein anderes Bild.
+        pending_ = grid_valid_ = false;
+        return;
+    }
+
+    const bool resized = w != copy_w_ || h != copy_h_;
+    if (!copy_) {
+        glGenTextures(1, &copy_);
+        glGenTextures(1, &grid_texture_);
+        glBindTexture(GL_TEXTURE_2D, grid_texture_);
+        clamp_to_edge(GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kBlurWidth, kBlurHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    ++age_;
+    if (resized || !grid_valid_ || age_ >= kInterval) {
+        const double t0 = platform::now_seconds();
+        if (pending_ && !resized) read_grid();
+        glBindTexture(GL_TEXTURE_2D, copy_);
+        if (resized) {
+            clamp_to_edge(GL_LINEAR_MIPMAP_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            copy_w_ = w;
+            copy_h_ = h;
+            grid_valid_ = false;
+        }
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, x0, wh - (y0 + h), w, h);
+        pending_ = true;
+        if (!grid_valid_) read_grid();
+        age_ = 0;
+        ++stats_.updates;
+        stats_.total_ms += (platform::now_seconds() - t0) * 1000.0;
+    }
+
+    // Randrechtecke im Fenster: Das Raster liegt über dem ganzen Fenster, jedes Rechteck zeigt seinen Ausschnitt. Der
+    // Vertex-Shader rechnet + 0,5 auf die Pixelmitte, darum liegen die Kanten auf x - 0,5.
+    std::vector<ScreenVertex> vertices;
+    std::vector<uint16_t> indices;
+    const auto corner = [&](int x, int y) {
+        ScreenVertex v;
+        v.x = static_cast<float>(x) - 0.5f;
+        v.y = static_cast<float>(y) - 0.5f;
+        v.u = static_cast<float>(x) / static_cast<float>(ww);
+        v.v = static_cast<float>(y) / static_cast<float>(wh);
+        vertices.push_back(v);
+    };
+    for (const DisplayRect& r : border_rects(ww, wh, image)) {
+        if (r.width <= 0 || r.height <= 0) continue;
+        const auto base = static_cast<uint16_t>(vertices.size());
+        corner(r.x, r.y);
+        corner(r.x + r.width, r.y);
+        corner(r.x + r.width, r.y + r.height);
+        corner(r.x, r.y + r.height);
+        for (const int i : {0, 1, 2, 0, 2, 3}) indices.push_back(static_cast<uint16_t>(base + i));
+    }
+    // Die Bindungen oben liefen am Backend vorbei.
+    backend.invalidate_texture();
+    backend.begin_window_space();
+    backend.set_wireframe(false);
+    backend.set_state(blend_state(BlendMode::Opaque1, false), false);
+    backend.bind_texture(grid_texture_, false);
+    backend.draw_triangles(vertices, indices);
+    backend.invalidate_state();
+}
+
+}  // namespace restta::render

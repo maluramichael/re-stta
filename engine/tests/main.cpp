@@ -1,16 +1,23 @@
 // Runner der Engine-Tests: alle registrierten Tests, optional gefiltert nach Teil des Namens. Rückgabe 1 bei Fehlern.
+// Ein Lauf ohne Filter schreibt test-results.json neben die Exe (Handbuch 16), Eingabe für tools/engine_progress.py.
 #include "test.h"
 
 #include "core/log.h"
 #include "platform/platform.h"
+#include "re/leak_check.h"
 #ifdef _WIN32
-#include "mem_limit.h"
+#include "mem_limit.h"  // bringt windows.h mit
+#endif
+#ifdef _MSC_VER
+#include <crtdbg.h>
 #endif
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <map>
+#include <set>
 #include <vector>
 
 namespace test {
@@ -39,6 +46,76 @@ void remove_tree(const std::string& dir) {
         else restta::platform::remove_file(p);
     }
     restta::platform::remove_dir(dir);
+}
+
+// Nie ein Dialog auf dem Desktop (Handbuch 18): Prüfungen der Debug-Laufzeit, abort() und Abstürze gehen nach stderr
+// und beenden den Lauf, statt auf einen Klick zu warten.
+void no_dialogs() {
+#ifdef _MSC_VER
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    _set_error_mode(_OUT_TO_STDERR);
+    _set_abort_behavior(0, _CALL_REPORTFAULT);
+#ifdef _DEBUG
+    for (const int kind : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}) {
+        _CrtSetReportMode(kind, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+    }
+#endif
+#endif
+}
+
+// Ergebnis eines vollen Laufs. Sortiert nach Namen; tragen zwei Tests denselben Namen, zählt er nur, wenn beide
+// bestanden.
+struct Results {
+    std::map<std::string, bool> cases;
+    std::set<std::string> skipped;
+    int failures = 0;
+};
+
+std::string json_string(const std::string& s) {
+    std::string o = "\"";
+    for (const char c : s) {
+        if (c == '"' || c == '\\') o += '\\';
+        if (static_cast<unsigned char>(c) < 0x20) continue;
+        o += c;
+    }
+    return o + "\"";
+}
+
+std::string results_json(const Results& r) {
+    std::string o = "{\n  \"failures\": " + std::to_string(r.failures) + ",\n  \"cases\": {";
+    const char* sep = "";
+    for (const auto& [name, ok] : r.cases) {
+        o += sep + std::string("\n    ") + json_string(name) + (ok ? ": true" : ": false");
+        sep = ",";
+    }
+    o += "\n  },\n  \"skipped\": [";
+    sep = "";
+    for (const std::string& name : r.skipped) {
+        o += sep + std::string("\n    ") + json_string(name);
+        sep = ",";
+    }
+    return o + "\n  ],\n  \"progress\": {}\n}\n";
+}
+
+bool write_text(const std::string& path, const std::string& text) {
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
+    return std::fclose(f) == 0 && ok;
+}
+
+// Ein Testfall; note nennt den Grund eines SKIP, sonst ist es leer.
+void run_case(const Entry& t, std::string& note) {
+    note.clear();
+    try {
+        t.fn();
+    } catch (const Abort&) {
+    } catch (const Skip& s) {
+        note = s.reason;
+    } catch (const std::exception& e) {
+        fail(t.file, 0, std::string("Ausnahme: ") + e.what());
+    }
 }
 
 }  // namespace
@@ -85,24 +162,25 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     limit_test_memory();  // Handbuch 18: 4 GB je Prozess, auch für Kindprozesse
 #endif
+    test::no_dialogs();
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // bei einem Absturz steht der letzte Fall in der Ausgabe
     restta::log::set_level(restta::log::Level::Warn);  // Tests sollen still sein, Warnungen sichtbar
     restta::log::set_echo(true);
-    const char* filter = argc > 1 ? argv[1] : nullptr;
+    const char* filter = argc > 1 && *argv[1] ? argv[1] : nullptr;
+    // Vor dem Lauf entfernen: bricht er ab, bleibt kein altes Ergebnis zum Aufzeichnen liegen.
+    const std::string results_path = restta::platform::exe_dir() + "test-results.json";  // mit '/' am Ende
+    if (!filter) restta::platform::remove_file(results_path);
+    test::Results results;
     int passed = 0, failed = 0, skipped = 0;
     for (const auto& t : test::registry()) {
         if (filter && !std::strstr(t.name, filter)) continue;
         test::g_failures = 0;
         const char* status = "ok";
         std::string note;
-        try {
-            t.fn();
-        } catch (const test::Abort&) {
-        } catch (const test::Skip& s) {
-            status = "übersprungen";
-            note = s.reason;
-        } catch (const std::exception& e) {
-            test::fail(t.file, 0, std::string("Ausnahme: ") + e.what());
-        }
+        // Im Debug-Build läuft jeder Fall zweimal, und was der zweite Lauf liegen lässt, ist ein Fehler (Handbuch 26).
+        const long long leaked = re::leaked_bytes([&] { test::run_case(t, note); });
+        if (leaked > 0 && note.empty()) test::fail(t.file, 0, "Speicherleck, " + std::to_string(leaked) + " Byte");
+        if (!note.empty()) status = "übersprungen";
         if (test::g_failures) {
             status = "FEHLER";
             ++failed;
@@ -111,9 +189,22 @@ int main(int argc, char** argv) {
         } else {
             ++passed;
         }
+        if (!test::g_failures && !note.empty()) {
+            results.skipped.insert(t.name);
+        } else {
+            const auto [it, fresh] = results.cases.try_emplace(t.name, true);
+            it->second = it->second && !test::g_failures;
+        }
         std::printf("%-12s %s%s%s\n", status, t.name, note.empty() ? "" : "  (", note.empty() ? "" : (note + ")").c_str());
     }
     std::printf("\n%d ok, %d Fehler, %d übersprungen\n", passed, failed, skipped);
     if (!test::g_temp_root.empty()) test::remove_tree(test::g_temp_root);  // nichts im Temp-Ordner zurücklassen
+    if (!filter) {
+        results.failures = failed;
+        if (test::write_text(results_path, test::results_json(results)))
+            std::printf("Ergebnisse: %s\n", results_path.c_str());
+        else
+            std::printf("Hinweis: %s nicht geschrieben\n", results_path.c_str());
+    }
     return failed ? 1 : 0;
 }

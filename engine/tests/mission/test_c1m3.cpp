@@ -69,8 +69,11 @@ public:
     }
     void show_objective(int line) override {
         status_.objective_line = line;
+        status_.objective_text.clear();  // wie MissionController::show_objective
         objective_lines.push_back(line);
     }
+    // Platzhalter statt Spieltexten, damit der zusammengesetzte Zieltext prüfbar ist.
+    std::string locale_text(int line) const override { return "[" + std::to_string(line) + "]"; }
     void play_dialogue(int number, std::string_view name, const DialogueDef& def) override {
         dialogues.push_back(number);
         dialogue_names.emplace_back(name);
@@ -194,6 +197,12 @@ struct Run {
         host.events_.push(EventKind::UnitAwake, id);
         tick();
     }
+    // Wie im Spiel: der Soldat läuft neben den Verwundeten, das Skript weckt ihn (ein Tick Meldung, einer Wirkung).
+    void walk_to(UnitId id) {
+        const vec3 at = host.units_.find(id)->position;
+        host.units_.find(soldier)->place(at + vec3{3.0f, 0.0f, 0.0f}, 0);
+        tick(2);
+    }
     void kill(UnitId id) {
         Unit* u = host.units_.find(id);
         u->flags |= game::units::UnitDead;
@@ -219,7 +228,7 @@ struct Run {
         tick();          // Zustand 0: Begin mission, Lagerfeuer
         seconds(4.2);    // SS1A nach 4 s
         end_dialogue(kC1m3DialogueSs1a);
-        for (const UnitId id : script.troopers()) awake(id);
+        for (const UnitId id : script.troopers()) walk_to(id);
         end_dialogue(kC1m3DialogueSs1b);
         seconds(2.2);    // Dialogzeit abgelaufen: SS3 und SS4 dürfen spielen
         kill(plasma[0]);
@@ -241,6 +250,37 @@ TEST("mission: C1M3 Fabrik liefert das Skript") {
     auto s = make_c1m3();
     REQUIRE(s != nullptr);
     CHECK_EQ(std::string(s->name()), std::string("C1M3"));
+}
+
+TEST("mission: C1M3 Verwundete wachen auf, wenn ein Terraner auf 10 m herankommt") {
+    Run r;
+    r.tick();
+    const UnitId id = r.script.troopers()[0];
+    const vec3 at = r.host.units_.find(id)->position;
+    // Die übrigen Verwundeten liegen im Lager nah beieinander; für den Test weit weg.
+    for (size_t i = 1; i < 6; ++i)
+        r.host.units_.find(r.script.troopers()[i])->place({2000.0f + 100.0f * static_cast<float>(i), 0.0f, 0.0f}, 0);
+    // Zu weit (10,5 m), ein Bug daneben und ein anderer Schlafender zählen nicht.
+    r.host.units_.find(r.soldier)->place(at + vec3{10.5f, 0.0f, 0.0f}, 0);
+    r.host.units_.find(r.plasma[0])->place(at + vec3{1.0f, 0.0f, 0.0f}, 0);
+    r.host.units_.find(r.script.troopers()[1])->place(at + vec3{0.0f, 2.0f, 0.0f}, 0);
+    r.tick(5);
+    CHECK(r.host.units_.find(id)->has(game::units::UnitAsleep));
+    CHECK_EQ(r.script.troopers_left(), 6);
+    // Auf 10 m: genau eine Meldung, der Verwundete kommt ins Strike-Team. Er weckt dann den Schlafenden neben sich.
+    r.host.units_.find(r.soldier)->place(at + vec3{10.0f, 0.0f, 0.0f}, 0);
+    r.tick(2);
+    CHECK(!r.host.units_.find(id)->has(game::units::UnitAsleep));
+    CHECK(r.host.units_.find(id)->has(game::units::UnitStrikeTeam));
+    r.tick(10);
+    CHECK_EQ(r.script.troopers_left(), 4);
+    int woken = 0;
+    for (const GameEvent& e : r.seen) woken += e.kind == EventKind::UnitAwake ? 1 : 0;
+    CHECK_EQ(woken, 2);
+    // Zieltext mit Zahl: "%s (%d %s)" (0x56e440) aus der Zeile des Zustands 1 und Zeile 0x29c.
+    CHECK_EQ(r.host.status_.objective_line, c1m3_text(1));
+    CHECK_EQ(r.host.status_.objective_text,
+             "[" + std::to_string(c1m3_text(1)) + "] (4 [" + std::to_string(kC1m3TextCountSuffix) + "])");
 }
 
 TEST("mission: C1M3 Create legt die Verwundeten an und findet die Plasma-Bugs") {
@@ -655,6 +695,7 @@ TEST("mission: C1M3 Tabellen und Logmarken gegen die Exe") {
     CHECK_EQ(exe.f32(0x55c640), v.far_offset);
     CHECK_EQ(exe.f32(0x55c47c), v.full_turn);
     CHECK_EQ(exe.f32(0x55c52c), v.near_offset);
+    CHECK_EQ(exe.f32(0x55c318), v.wake_distance_sq);
     CHECK(in_code(kEvents, kEventsSize, lef(0x68, v.retrieval_seconds)));
     CHECK(in_code(kEvents, kEventsSize, {0x6a, static_cast<uint8_t>(v.retrieval_music)}));
     CHECK(in_code(0x4b4f60, 1020, lef(0, v.flare_height)));

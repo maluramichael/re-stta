@@ -1,0 +1,423 @@
+// Gefecht aus der Nähe (w9-gefecht): echte Systeme WeaponSystem, ProjectileSystem und BugAi auf einer UnitList.
+// Krieger gegen Soldaten, Schadensmeldung (0x219), Sonderwaffen (first_entry_type_in_set_42cfa0), Waffenwechsel,
+// Anhalten zum Kämpfen (dispatch_by_mode64_429e90) und der Fall ENDGAME (Strike-Team auf einem Wanzenloch). Die
+// Bewegung gehört mission/move; hier läuft nur ein Ersatz, der Aufträge Move abfährt und Hüllkreise trennt.
+#include "test.h"
+
+#include "ai/bug_ai.h"
+#include "core/files.h"
+#include "game/events.h"
+#include "game/projectiles.h"
+#include "game/units/attr_table.h"
+#include "game/units/type_catalog.h"
+#include "game/units/weapon_mods.h"
+#include "game/weapon_table.h"
+#include "game/weapons.h"
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+using namespace restta;
+using namespace restta::game;
+using namespace restta::game::units;
+
+namespace {
+
+constexpr TypeId kSoldier = 122;
+constexpr TypeId kWarrior = 26;
+constexpr TypeId kClaw = 148;
+constexpr TypeId kRifle = 190;
+constexpr TypeId kLauncher = 160;
+constexpr TypeId kBughole = 34;
+constexpr TypeId kRocketLauncher = 170;
+constexpr float kWarriorSpeed = 13.9f;  // SPD 50 mal 0,2777778
+
+AttrRecord& row(AttrTable& t, TypeId id) {
+    t.present[static_cast<size_t>(id)] = true;
+    AttrRecord& r = t.rows[static_cast<size_t>(id)];
+    r.id = id;
+    return r;
+}
+
+// Zahlen wie st_db_attr.txt (der Datentest unten nimmt die Datei selbst).
+AttrTable make_attr() {
+    AttrTable t;
+    AttrRecord& mi = row(t, kSoldier);
+    mi.stats.acc = 20;
+    mi.stats.range = 80;
+    mi.stats.size = 1.1f;
+    mi.stats.hp = 50;
+    mi.flags = kFlagTerran;
+    AttrRecord& w = row(t, kWarrior);
+    w.stats.hp = 35;
+    w.stats.arm = 30;
+    w.stats.size = 1.4f;
+    w.flags = kFlagArachnid;
+    w.links = {kClaw};
+    AttrRecord& c = row(t, kClaw);
+    c.flags = kFlagWeapon;
+    c.stats.hp = -8;
+    c.stats.arm = -8;
+    c.stats.range = 2;
+    c.stats.spd = 0.5f;
+    c.stats.size = 1.2f;
+    c.stats.ammo = -1;
+    AttrRecord& sr = row(t, kRifle);
+    sr.flags = kFlagPlayerItem | kFlagWeapon;
+    sr.stats.hp = -6;
+    sr.stats.arm = -6;
+    sr.stats.range = 30;
+    sr.stats.spd = 10;
+    sr.stats.ammo = -1;
+    sr.num_clips = 5;
+    sr.links = {7};
+    AttrRecord& bullets = row(t, 7);
+    bullets.flags = kFlagAmmo;
+    bullets.stats.ammo = 150;
+    AttrRecord& gl = row(t, kLauncher);
+    gl.flags = kFlagPlayerItem | kFlagWeapon;
+    gl.stats.range = 80;
+    gl.stats.spd = 0.5f;
+    gl.stats.ammo = -1;
+    gl.num_clips = 4;
+    gl.links = {2};
+    AttrRecord& ga = row(t, 2);
+    ga.flags = kFlagAmmo;
+    ga.stats.ammo = 2;
+    ga.links = {80};
+    AttrRecord& gr = row(t, 80);
+    gr.flags = kFlagProjectile | kFlagInstantDamage;
+    gr.stats.hp = -50;
+    gr.stats.arm = -30;
+    gr.stats.range = 15;
+    gr.stats.spd = 40;
+    AttrRecord& rl = row(t, kRocketLauncher);
+    rl.flags = kFlagPlayerItem | kFlagWeapon;
+    rl.stats.range = 150;
+    rl.stats.spd = 0.33f;
+    rl.stats.ammo = -1;
+    rl.num_clips = 5;
+    rl.links = {4};
+    AttrRecord& ra = row(t, 4);
+    ra.flags = kFlagAmmo;
+    ra.stats.ammo = 2;
+    ra.links = {83};
+    AttrRecord& rocket = row(t, 83);
+    rocket.flags = kFlagProjectile | kFlagInstantDamage;
+    rocket.stats.hp = -95;
+    rocket.stats.arm = -80;
+    rocket.stats.range = 7;
+    rocket.stats.spd = 150;
+    row(t, kBughole).stats.hp = 150;
+    return t;
+}
+
+struct Fight {
+    AttrTable attr;
+    WeaponMods mods;
+    TypeCatalog catalog{type_table()};
+    MsvcRand rng{1};
+    ProjectileSystem proj;
+    WeaponSystem weapons;
+    ai::BugAi bugs;
+    UnitList units;
+    EventQueue events;
+    FrameClock clock;
+    uint64_t tick = 0;
+    std::vector<GameEvent> log;
+    uint64_t cursor = 0;
+    std::vector<float> claw_distances;  // Abstand der Lagen bei jedem Klauentreffer
+
+    explicit Fight(AttrTable a = make_attr(), WeaponMods m = {})
+        : attr(std::move(a)), mods(std::move(m)), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
+
+    UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius) {
+        Unit u;
+        u.type = type;
+        u.kind = kind;
+        u.side = side;
+        u.health = health;
+        u.max_health = health;
+        u.radius = radius;
+        u.place(pos, 0.0f);
+        return units.add(std::move(u));
+    }
+    UnitId soldier(vec3 pos, std::vector<TypeId> list = {kRifle}, float health = 50.0f) {
+        const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos, health, 1.1f);
+        weapons.equip(*units.find(id), list);
+        return id;
+    }
+    UnitId warrior(vec3 pos) {
+        const UnitId id = add(kWarrior, UnitKind::Bug, Side::Computer, pos, 35.0f, 1.4f);
+        weapons.equip(*units.find(id));
+        return id;
+    }
+    Unit& at(UnitId id) { return *units.find(id); }
+
+    // Ersatz der Bewegung: Move-Aufträge der Bugs und nicht angehaltener Soldaten abfahren, nie näher als die Summe der
+    // Radien an eine andere lebende Einheit (so trennt mission/move).
+    void move(float dt) {
+        units.for_each([&](Unit& u) {
+            if (!u.alive() || u.order.kind != OrderKind::Move || weapons.halted(u.id)) return;
+            const float speed = u.kind == UnitKind::Bug ? kWarriorSpeed : 8.0f;
+            vec3 d = u.order.point - u.position;
+            d.z = 0.0f;
+            const float len = length(d);
+            if (len < 0.05f) {
+                u.order.kind = OrderKind::None;
+                return;
+            }
+            const vec3 next = u.position + d / len * std::min(speed * dt, len);
+            bool taken = false;
+            units.for_each([&](const Unit& o) {
+                if (o.id != u.id && o.alive() && distance_xy(next, o.position) < u.radius + o.radius &&
+                    distance_xy(next, o.position) < distance_xy(u.position, o.position))
+                    taken = true;
+            });
+            if (taken) return;
+            u.position = next;
+            u.yaw = std::atan2(d.y, d.x);
+        });
+    }
+    void step(int n = 1) {
+        for (int i = 0; i < n; ++i) {
+            ++tick;
+            events.begin_tick(tick);
+            clock.begin_tick(static_cast<double>(tick) / 30.0);
+            const FrameTime& t = clock.time();
+            move(static_cast<float>(t.seconds_avg));  // Phase A
+            proj.tick(units, events, t, tick);
+            bugs.tick(units, events, t, tick);        // Phase B
+            weapons.tick(units, events, t, tick);     // Phase C
+            events.read(cursor, [this](const GameEvent& e) {
+                log.push_back(e);
+                if (e.kind == EventKind::UnitDamaged && e.a == kClaw)
+                    claw_distances.push_back(distance(units.find(e.unit)->position, units.find(e.other)->position));
+            });
+        }
+    }
+    int alive(Side side) const {
+        int n = 0;
+        units.for_each([&](const Unit& u) { n += u.side == side && u.alive(); });
+        return n;
+    }
+    int fired(UnitId who, TypeId weapon) const {
+        int n = 0;
+        for (const GameEvent& e : log) n += e.kind == EventKind::WeaponFired && e.unit == who && e.b == weapon;
+        return n;
+    }
+    // Läuft, bis keine Einheit der Partei Computer mehr lebt; höchstens n Ticks.
+    bool until_no_enemy(int n) {
+        for (int i = 0; i < n && alive(Side::Computer) > 0; ++i) step();
+        return alive(Side::Computer) == 0;
+    }
+};
+
+// Drei Krieger stürmen aus 14 m auf einen Trupp von sechs Soldaten (zwei versetzte Reihen).
+void charge(Fight& f) {
+    for (int i = 0; i < 6; ++i)
+        f.soldier({static_cast<float>(-(i / 3)) * 3.0f, static_cast<float>(i % 3) * 3.0f - 3.0f + (i / 3 ? 1.5f : 0.0f),
+                   0.0f});
+    f.warrior({14, -4, 0});
+    f.warrior({14, 0, 0});
+    f.warrior({14, 4, 0});
+}
+
+}  // namespace
+
+// ABWEICHUNG vom Auftrag der Welle ("zwei Soldaten"): Mit den Zahlen der Installation gewinnen zwei Soldaten gegen drei
+// Krieger nie (Krieger 30 Panzerung und 35 Gesundheit, Smart Rifle 0,6 je Treffer bei 60 % Trefferchance, also rund
+// 15 s je Krieger und Soldat; die Klaue macht 16 alle 1,6 s, ein Soldat mit 50 Gesundheit fällt nach rund 5 s). Das
+// Spiel entscheidet das über die Zahl der Gewehre; geprüft wird darum ein Trupp von sechs.
+TEST("game: Gefecht drei Krieger gegen sechs Soldaten aus der Nähe") {
+    Fight f;
+    charge(f);
+    REQUIRE(f.until_no_enemy(600));
+    CHECK(f.alive(Side::Human) >= 4);
+    // Kein Krieger steht auf seinem Opfer: Er hält an, sobald die Klaue reicht (1,2 + 2 + 1,1 = 4,3 m).
+    CHECK(f.weapons.counters().melee > 0);
+    REQUIRE(!f.claw_distances.empty());
+    for (const float d : f.claw_distances) {
+        CHECK(d > 2.4f);
+        CHECK(d < 4.35f);
+    }
+}
+
+TEST("game: Gefecht mit den Werten der Installation") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto attr = load_db_attr(fs);
+    REQUIRE(attr.ok());
+    auto mods = load_weapon_mods(fs);
+    REQUIRE(mods.ok());
+    CHECK_NEAR(attr.value()[kClaw].stats.hp, -8.0f, 0.0f);
+    CHECK_NEAR(attr.value()[kWarrior].stats.hp, 35.0f, 0.0f);
+    CHECK_NEAR(attr.value()[kWarrior].stats.arm, 30.0f, 0.0f);
+    Fight f(attr.value(), mods.value());
+    charge(f);
+    REQUIRE(f.until_no_enemy(600));
+    CHECK(f.alive(Side::Human) >= 4);
+    // Klaue des Kriegers aus der Datei: 1,2 + 2 m ab dem Träger.
+    CHECK_NEAR(f.weapons.make_weapon(kClaw).range, 3.2f, 1e-5f);
+}
+
+TEST("game: Gefecht Treffer setzen last_attacker, Ausrüsten setzt max_ammo") {
+    Fight f;
+    const UnitId s = f.soldier({0, 0, 0});
+    CHECK_EQ(f.at(s).weapons[0].max_ammo, 750);
+    CHECK_EQ(f.at(s).last_attacker, kNoUnit);
+    const UnitId w = f.warrior({4, 0, 0});
+    f.step(5);
+    CHECK_EQ(f.at(s).last_attacker, w);
+    CHECK_EQ(f.at(w).last_attacker, s);
+    CHECK(f.at(s).last_hit_tick > 0u);
+    CHECK(f.at(w).last_hit_tick > 0u);
+    CHECK(f.at(s).weapons[0].ammo < f.at(s).weapons[0].max_ammo);
+    CHECK_EQ(f.at(s).weapons[0].max_ammo, 750);
+    CHECK_EQ(f.at(w).weapons[0].max_ammo, -1);
+}
+
+TEST("game: Gefecht Granatwerfer feuert nie von selbst, getroffen greift der Träger zum Gewehr") {
+    Fight f;
+    const UnitId lead = f.soldier({0, 0, 0}, {kLauncher, kRifle}, 139.0f);
+    // Ein Krieger neben einem Kameraden, 20 m entfernt: Das Original prüft keine Kameraden neben dem Ziel, es feuert
+    // Granaten nur auf Befehl (cmd_target_step_4241d0).
+    const UnitId friendly = f.soldier({22, 3, 0}, {}, 139.0f);
+    const UnitId w = f.warrior({23, 0, 0});
+    f.at(w).flags |= UnitScripted;  // steht still
+    f.step(90);
+    CHECK_EQ(f.fired(lead, kLauncher), 0);
+    CHECK_EQ(f.proj.projectiles().size(), 0u);
+    CHECK_NEAR(f.at(friendly).health, 139.0f, 0.0f);
+    CHECK_EQ(WeaponSystem::active_slot(f.at(lead)), 0);
+    // Treffer (Nachricht 0x219): Wechsel auf das Gewehr in Platz 1, solange das Ziel bleibt.
+    f.proj.apply_damage(f.units, f.events, kClaw, w, f.at(w).position, f.at(lead), 0.0f, f.at(lead).position, {1, 0, 0},
+                        1.0f / 30.0f, f.tick);
+    f.step(30);
+    CHECK_EQ(f.at(lead).active_weapon, 1);
+    CHECK(f.fired(lead, kRifle) > 0);
+    CHECK_EQ(f.fired(lead, kLauncher), 0);
+    // Ziel weg: die alte Waffe kommt zurück.
+    f.at(w).flags |= UnitDead;
+    f.step(2);
+    CHECK_EQ(f.at(lead).active_weapon, 0);
+    CHECK(f.weapons.counters().switches >= 2u);
+}
+
+TEST("game: Gefecht Befehl mit Granatwerfer ist ein Schuss, Berserker nimmt das Gewehr") {
+    Fight f;
+    const UnitId lead = f.soldier({0, 0, 0}, {kLauncher, kRifle});
+    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f);
+    f.at(lead).order.kind = OrderKind::Attack;
+    f.at(lead).order.target = hole;
+    f.step(150);
+    CHECK_EQ(f.fired(lead, kLauncher), 1);
+    CHECK(f.at(lead).order.kind == OrderKind::None);
+    f.at(lead).behaviour = Behaviour::Berserk;
+    f.step(30);
+    CHECK_EQ(f.at(lead).active_weapon, 1);
+    CHECK(f.fired(lead, kRifle) > 0);
+}
+
+TEST("game: Gefecht leere Waffe wechselt auf die nächste mit Munition") {
+    AttrTable a = make_attr();
+    a.rows[7].stats.ammo = 1;  // 5 Magazine zu einem Schuss
+    Fight f(std::move(a));
+    const UnitId s = f.soldier({0, 0, 0}, {kRifle, kRifle});
+    f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f);
+    f.step(90);
+    CHECK_EQ(f.at(s).active_weapon, 1);
+    CHECK_EQ(f.at(s).weapons[0].ammo, 0);
+    CHECK_EQ(f.at(s).weapons[0].max_ammo, 5);
+}
+
+TEST("game: Gefecht Soldat unterwegs bleibt zum Kämpfen stehen") {
+    struct Case {
+        Behaviour mode;
+        float dist;
+        bool hit;
+        bool halts;
+    };
+    // dispatch_by_mode64_429e90: Tarnung und Normal nur nach einem Treffer, Angriffslust unter 12 m, Berserker nie.
+    const Case cases[] = {
+        {Behaviour::Normal, 10.0f, false, false},     {Behaviour::Normal, 10.0f, true, true},
+        {Behaviour::Aggressive, 10.0f, false, true},  {Behaviour::Aggressive, 20.0f, true, false},
+        {Behaviour::Berserk, 10.0f, true, false},     {Behaviour::Stealth, 6.0f, true, true},
+    };
+    for (const Case& c : cases) {
+        Fight f;
+        const UnitId s = f.soldier({0, 0, 0});
+        f.at(s).behaviour = c.mode;
+        const UnitId w = f.warrior({c.dist, 0, 0});
+        f.at(w).flags |= UnitScripted;
+        f.at(s).order.kind = OrderKind::Move;
+        f.at(s).order.point = {-100, 0, 0};
+        f.step(1);
+        if (c.hit)
+            f.proj.apply_damage(f.units, f.events, kClaw, w, f.at(w).position, f.at(s), 0.0f, f.at(s).position,
+                                {1, 0, 0}, 1.0f / 30.0f, f.tick);
+        f.step(1);
+        CHECK_EQ(f.weapons.halted(s), c.halts);
+        CHECK_EQ(f.at(s).state == UnitState::Attacking, c.halts);
+        CHECK(f.at(s).order.kind == OrderKind::Move);  // der Auftrag bleibt
+    }
+    // Ist das Ziel tot, läuft er weiter.
+    Fight f;
+    const UnitId s = f.soldier({0, 0, 0});
+    f.at(s).behaviour = Behaviour::Aggressive;
+    const UnitId w = f.warrior({10, 0, 0});
+    f.at(w).flags |= UnitScripted;
+    f.at(s).order.kind = OrderKind::Move;
+    f.at(s).order.point = {-100, 0, 0};
+    f.step(3);
+    CHECK(f.weapons.halted(s));
+    f.at(w).flags |= UnitDead;
+    f.step(3);
+    CHECK(!f.weapons.halted(s));
+    CHECK(f.at(s).state != UnitState::Attacking);
+    CHECK(f.at(s).position.x < 0.0f);
+}
+
+TEST("game: Gefecht ENDGAME, Strike-Team auf einem Wanzenloch") {
+    // Durchlauf Welle 8: "Schaden 592" bei 0 Toten sind 592 Schadensereignisse (app/sweep zählt Ereignisse). ENDGAME
+    // stellt das Strike-Team an den Knoten H_1 (13.25 e), dort liegt das Wanzenloch H_1: Die Gewehre beschießen es
+    // (Ziel ohne Befehl, cmd_allowed_for_type_429d40). Niemand im Team nimmt Schaden, Sonderwaffen schweigen.
+    Fight f;
+    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {0, 0, 0}, 150.0f, 5.0f);
+    std::vector<UnitId> team;
+    team.push_back(f.soldier({0, 0, 0}, {kLauncher}, 139.0f));
+    for (int i = 1; i < 8; ++i)
+        team.push_back(f.soldier({static_cast<float>(i % 4) * 2.5f - 4.0f, -static_cast<float>(i / 4 + 1) * 2.5f, 0}));
+    f.step(300);
+    CHECK(f.at(hole).health < 150.0f);
+    CHECK_EQ(f.proj.projectiles().size(), 0u);
+    for (const GameEvent& e : f.log)
+        if (e.kind == EventKind::UnitDamaged) CHECK_EQ(e.unit, hole);
+    CHECK_EQ(f.fired(team[0], kLauncher), 0);
+}
+
+TEST("game: Gefecht Rakete nur auf Befehl, ab 30 m, zwei Raketen zerstören ein Wanzenloch") {
+    Fight f;
+    const UnitId s = f.soldier({0, 0, 0}, {kRocketLauncher});
+    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {45, 0, 0}, 150.0f, 5.0f);
+    CHECK_NEAR(f.at(s).weapons[0].min_range, 30.0f, 0.0f);
+    CHECK_NEAR(f.weapons.make_weapon(172).min_range, 50.0f, 0.0f);
+    f.step(120);
+    CHECK_EQ(f.fired(s, kRocketLauncher), 0);
+    for (int shot = 1; shot <= 2; ++shot) {
+        f.at(s).order.kind = OrderKind::Attack;
+        f.at(s).order.target = hole;
+        f.step(120);  // Takt 1 / 0,33 = 3 s, Flug 45 m mit 41,7 m/s
+        CHECK_EQ(f.fired(s, kRocketLauncher), shot);
+    }
+    CHECK(!f.at(hole).alive());
+    CHECK_NEAR(f.at(s).health, 50.0f, 0.0f);
+    // Unter 30 m kein Schuss (zu nah).
+    const UnitId near_hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f, 5.0f);
+    f.at(s).order.kind = OrderKind::Attack;
+    f.at(s).order.target = near_hole;
+    f.step(120);
+    CHECK_EQ(f.fired(s, kRocketLauncher), 2);
+}

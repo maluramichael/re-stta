@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "data/scan.h"
 #include "game/units/model_names.h"
+#include "mission/move.h"
 #include "nav/nav_mesh.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
@@ -175,6 +176,19 @@ Unit make_unit(TypeId type, Side side, vec3 p, float yaw, const SpawnContext& ct
         if (a->stats.hp > 0.0f) {
             u.health = a->stats.hp;
             u.max_health = a->stats.hp;
+        } else if (u.kind == UnitKind::Soldier) {
+            // Integration Welle 9 (Befund w9-c1m2): Spezialistenzeilen der Soldaten (z.B. 120 TERRAN_MEDIC: HP 0, SPD 0)
+            // sind Zuschläge zum Grundtyp. unit_new_4aef70 legt den Soldaten mit Grundtyp 122 an, add_slot_block_4b1470
+            // addiert die Zeile des Spezialisten; ohne das stand ein Sanitäter mit Tempo 0 und Gesundheit 1.
+            if (const game::units::AttrRecord* base = ctx.attr.find(game::units::kDefaultSoldierType)) {
+                const float hp = base->stats.hp + a->stats.hp;
+                if (hp > 0.0f) {
+                    u.health = hp;
+                    u.max_health = hp;
+                }
+                const float spd = base->stats.spd + a->stats.spd;
+                if (spd > 0.0f) u.max_speed = spd * kSpeedFromSpd;
+            }
         }
         // SIZE +0x64 -> Einheit +0xa4, Radius (vermutet); 0 bleibt bei der Vorgabe von Unit.
         if (a->stats.size > 0.0f) u.radius = a->stats.size;
@@ -329,6 +343,10 @@ int spawn_strike_team(UnitList& units, const SpawnContext& ctx, SpawnReport* rep
         const game::units::SoldierStats st = game::units::effective_stats(s, ctx.attr);
         u.health = st[static_cast<size_t>(game::units::SoldierStat::Hp)];
         u.max_health = u.health;
+        // Integration Welle 9 (Befund w9-c1m2): auch das Tempo kommt aus dem Werteblock (SPD in km/h), sonst nahm die
+        // Bewegung die SPD der Typzeile, bei Spezialisten 0.
+        const float spd = st[static_cast<size_t>(game::units::SoldierStat::Spd)];
+        if (spd > 0.0f) u.max_speed = spd * kSpeedFromSpd;
         // Nachricht 0x23c je Waffe (Soldat +0x88, +0x8c); die Werte setzt game::WeaponSystem beim Ausrüsten.
         // Technik (+0x90, +0x94, Nachricht 0x240) hat in der Laufzeiteinheit keinen Platz.
         u.weapons[0].type = s.equipment[game::units::kWeapon0];

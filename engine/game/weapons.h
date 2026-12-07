@@ -28,6 +28,23 @@
 //   erste Waffe des Schützen.
 // - Granaten fliegen im Bogen zum Zielpunkt (ProjectileFlight::Ballistic), Plasma-Bugs feuern ohne Schaden.
 //
+// Seit Welle 9 (w9-gefecht), das Gefecht aus der Nähe (Belege aus Ghidra, Nvidia-Stand, Einzelheiten in weapons.cpp):
+// - Vergeltung: Das Original gibt Soldaten den Angreifer NICHT als Ziel. Nachricht 0x219 (entry_c8_message_413930) setzt
+//   nur +0x6c (getroffen) und tauscht eine Sonderwaffe in der Hand gegen eine gewöhnliche (select_best_entry_42b8b0,
+//   Bit 0x100 in +0x2c), bis sich das Ziel ändert (target_find_nearest_423260 stellt die alte Waffe wieder her). Den
+//   Angreifer nehmen nur Bugs (msg_335_handle_43db70, siehe ai/bug_ai.h).
+// - Zielwahl: Ein neues Ziel hält 0,4 s (kTargetRetainSeconds), danach gewinnt wieder der nächste erfasste Gegner; nur
+//   Berserker bleiben an ihrem Ziel. Ein Wanzenloch hält also niemanden fest, wenn ein Krieger näher kommt.
+// - Sonderwaffen (Granatwerfer, Raketen, Fanggewehr; is_special_weapon) feuern nur auf einen Befehl Attack, einen
+//   Schuss je Befehl; Berserker wechseln dafür auf eine gewöhnliche Waffe. Eine Prüfung auf Kameraden neben dem Ziel
+//   gibt es im Original nicht.
+// - Aktive Waffe: Unit::active_weapon (im Original der erste Eintrag der Liste +0xd0); bei leerer Waffe Wechsel auf die
+//   nächste mit Munition (list_select_next_423a40).
+// - Anhalten zum Kämpfen (dispatch_by_mode64_429e90): Ein Soldat unterwegs (Auftrag Move) bleibt stehen, in Tarnung und
+//   Normal sobald er getroffen wurde und das Ziel in Reichweite ist, in Angriffslust sobald das Ziel unter 12 m ist; der
+//   Auftrag bleibt und läuft weiter, wenn die Lage vorbei ist. Hier: state = Attacking bei Auftrag Move (halted()).
+//   Die Bewegung (mission/move) muss dann stehen bleiben (Verbindung der Integration).
+//
 // Befund C3M4 (Durchlauf Welle 7: elf Soldaten tot in 10 s, 26 Schadensereignisse, zusammen 733,2, kein Bug im Bild):
 // Nachgestellt mit restta (Stand Vorbereitung Welle 8, --mission C3M4 --seed 1, Debug "weapons" nach 90 Bildern):
 // der Leutnant (Einheit 67, Granatwerfer 160) zielt auf einen Bauwagen ST_UNIT_TYPE_PE_CONSTRUCTION_VEHICLE der Partei
@@ -57,6 +74,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -97,6 +115,11 @@ struct WeaponRuntime {
     int32_t class_id = -1;
     uint32_t last_check = 0;   // Ergebnis des letzten Versuchs
     uint64_t last_fire_tick = 0;
+    // Seit der Integration von Welle 9 (Nachschub am Munitionsdepot, unit_refill_in_range_46d0d0): Munitionstyp (Kind mit
+    // Flag 0x40), Inhalt eines Magazins (AMMO der Munition) und voller Vorrat (Magazine mal Inhalt); kNoType ohne.
+    units::TypeId ammo_type = units::kNoType;
+    float clip = 0.0f;
+    float full = 0.0f;
 };
 
 class WeaponSystem {
@@ -132,10 +155,19 @@ public:
     bool is_pop_target(const units::Unit& u) const;
     bool target_raised(units::UnitId id) const;
 
+    // ---------------------------------------------------------------- Munitionsdepot (seit der Integration von Welle 9)
+    // Klasse 0xbe (entry_be_message_46d730): Vorrat beim Anlegen = ContextSensitiveValue des Typs (+0x368, +0x36c), je
+    // Takt (0x213) unit_refill_in_range_46d0d0. Rest des Vorrats, leer für Einheiten, die kein Depot sind.
+    std::optional<float> dump_stock(units::UnitId id) const;
+
     // ---------------------------------------------------------------- Abfragen
-    // Abstand, bis zu dem die erste Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
+    // Abstand, bis zu dem die aktive Waffe als "in Reichweite" gilt: RANGE - 2 (range_flag_update_4235f0); 0 ohne
     // Waffe. Für die Bewegung beim Auftrag Attack.
     float attack_range(const units::Unit& u) const;
+    // Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte; -1 ohne Waffe.
+    static int active_slot(const units::Unit& u);
+    // Unterwegs zum Kämpfen stehen geblieben (seit Welle 9, siehe Kopf).
+    bool halted(units::UnitId id) const;
     // Darf a b als Ziel nehmen (Partei, lebend, Typfilter, Klappziel oben)? explicit_order: Auftrag Attack (ohne die
     // Typfilter der Modi).
     bool valid_target(const units::Unit& a, const units::Unit& b, bool explicit_order) const;
@@ -161,6 +193,8 @@ public:
         uint64_t nets = 0;      // abgefeuerte Fangnetze (seit Welle 8)
         uint64_t pickups = 0;   // angeforderte Abholungen
         uint64_t collected = 0; // abgeholte Bugs (CaptureCollected)
+        uint64_t switches = 0;  // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
+        uint64_t halts = 0;     // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
     };
     const Counters& counters() const { return counters_; }
 
@@ -184,6 +218,12 @@ private:
     struct UnitSlots {
         std::array<WeaponRuntime, units::kWeaponSlots> slots{};
         bool engaged = false;  // hat im letzten Tick ein Ziel bearbeitet (Zustand Attacking)
+        // Seit Welle 9.
+        float retain = -1.0f;        // s, Haltezeit des Ziels (+0x84)
+        bool hit = false;            // getroffen (+0x6c): gilt, solange das damalige Ziel erfasst bleibt
+        uint64_t seen_hit_tick = 0;  // zuletzt ausgewerteter Unit::last_hit_tick
+        int switched_from = -1;      // Platz der Sonderwaffe, die ein Treffer weggesteckt hat (Bit 0x100 in +0x2c)
+        bool halted = false;         // unterwegs stehen geblieben
     };
 
     PopTarget& pop(const units::Unit& u);
@@ -192,10 +232,21 @@ private:
     WeaponRuntime make_runtime(units::TypeId weapon, bool harness) const;
     float sight_factor(const units::Unit& target) const;
     void tick_pop_targets(units::UnitList& units, EventQueue& events, float dt, uint64_t tick);
+    // Nachschub an allen Munitionsdepots (unit_refill_in_range_46d0d0); Rückgabe: Zahl der nachgefüllten Magazine.
+    int tick_ammo_dumps(units::UnitList& units);
     void on_sequence_message(units::UnitList& units, EventQueue& events, const GameEvent& e, uint64_t tick);
     void hold_captured(units::Unit& u, uint64_t tick);
     units::TypeId active_weapon(const units::Unit& u) const;
-    units::UnitId choose_target(units::UnitList& units, units::Unit& u, int mode);
+    units::UnitId choose_target(units::UnitList& units, units::Unit& u, UnitSlots& s, int mode);
+    void switch_weapon(units::Unit& u, int slot);
+    // select_best_entry_42b8b0: erster Platz mit gewöhnlicher Waffe und Munition, sonst die Ersatzwaffe 0xb9; -1 ohne.
+    int best_ordinary_slot(const units::Unit& u, const UnitSlots& s) const;
+    // list_select_next_423a40: nächster anderer Platz mit Munition (nicht 0xb9, 0xc0), sonst 0xb9; -1 ohne.
+    int next_loaded_slot(const units::Unit& u, const UnitSlots& s, int from) const;
+    // Auswirkungen der Schadensmeldung und der leeren Waffe auf die Waffe in der Hand, vor der Zielwahl.
+    void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
+    // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
+    void update_halt(units::Unit& u, UnitSlots& s, const units::Unit* target);
     void fire(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target, float dt,
               uint64_t tick);
     vec3 muzzle_of(const units::Unit& u) const;
@@ -212,6 +263,7 @@ private:
     RayTest ray_;
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;
+    std::unordered_map<units::UnitId, float> dumps_;  // Munitionsdepot -> Rest des Vorrats (+0x36c)
     std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;
     Counters counters_;

@@ -22,11 +22,17 @@
 #include "nav/nav_mesh.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
+
+namespace restta::test_c1m45 {  // test_c1m4_sse.cpp
+bool sse_camera_on(std::string_view data);
+}  // namespace restta::test_c1m45
 
 using namespace restta;
 using namespace restta::mission;
@@ -409,28 +415,6 @@ void play_to_win(Run& r) {
     r.end_sequence(C1m5Sequence::RetOut);
 }
 
-// Die Datei führt die Kamera: Komponente "Name=Camera" mit einem Befehl "1 1" (Befehl 1, Wert 1).
-bool sse_camera_on(std::string_view text) {
-    bool camera = false;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        std::string_view line = text.substr(pos, end - pos);
-        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-        if (!line.empty() && line.front() == '[') {
-            camera = false;
-        } else if (line.substr(0, 5) == "Name=") {
-            camera = line.substr(5) == "Camera";
-        } else if (camera && !line.empty() && line.front() == 'N') {
-            const size_t eq = line.find('=');
-            if (eq != std::string_view::npos && line.substr(eq + 1) == "1 1") return true;
-        }
-        pos = end + 1;
-    }
-    return false;
-}
-
 }  // namespace
 
 TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen, Zonen und Symbole an") {
@@ -453,6 +437,19 @@ TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen
     }
     CHECK(r.script.engineer(2) != kNoUnit);
     CHECK(r.script.capsule() != kNoUnit);
+    // Pioniere und Familie verborgen und nicht wählbar bis zu ihrer Sequenz (im Original unter der Karte).
+    for (const UnitId id :
+         {r.script.engineer(0), r.script.engineer(1), r.script.engineer(2), r.script.civilian(), r.script.child()}) {
+        const Unit* u = r.host.units_.find(id);
+        REQUIRE(u != nullptr);
+        CHECK(u->has(game::units::UnitHidden));
+        CHECK(u->has(game::units::UnitNoSelect));
+    }
+    // Die Kapsel ist sichtbar (Initialise stellt sie an "PodDoor_B") und nimmt keinen Schaden.
+    const Unit* pod = r.host.units_.find(r.script.capsule());
+    REQUIRE(pod != nullptr);
+    CHECK(!pod->has(game::units::UnitHidden));
+    CHECK(pod->has(game::units::UnitInvulnerable));
     // Sequenzen Initialise (Darsteller: die Kapsel) und DropShip (Kamera), Pfade aus der Tabelle.
     REQUIRE(r.starts.size() == 2u);
     CHECK_EQ(r.starts[0].a, static_cast<int32_t>(C1m5Sequence::Initialise));
@@ -521,6 +518,35 @@ TEST("mission: C1M5 Knoten sperren, solange eine Sequenz läuft; Pioniere lösen
           r.host.objective_lines.end());
     CHECK(r.script.family_found());
     CHECK_EQ(r.script.objective(), 4);
+}
+
+TEST("mission: C1M5 Pioniere und Familie erscheinen mit ihren Sequenzen und hängen an deren Einträgen") {
+    Run r;
+    r.end_sequence(C1m5Sequence::DropShip);
+    r.node("SS2", r.lt);
+    const std::array<UnitId, kC1m5ActorCount> ids = {r.script.engineer(0), r.script.engineer(1), r.script.engineer(2),
+                                                     r.script.civilian(), r.script.child()};
+    // ss2: nur die drei Pioniere (Index 0 bis 2); die Familie bleibt verborgen.
+    CHECK_EQ(r.count_signal(kSignalC1m5SseAttach, static_cast<int32_t>(C1m5Sequence::Ss2)), 3);
+    for (int i = 0; i < kC1m5ActorCount; ++i)
+        CHECK_EQ(r.host.units_.find(ids[static_cast<size_t>(i)])->has(game::units::UnitHidden),
+                 i >= kC1m5EngineerCount);
+    r.end_sequence(C1m5Sequence::Ss2);
+    // ss4: alle fünf, in der Reihenfolge Eng01..Eng03, Civilian01, Civilian02.
+    r.node("SS4", r.lt);
+    r.step();
+    REQUIRE(r.script.family_found());
+    CHECK_EQ(r.count_signal(kSignalC1m5SseAttach, static_cast<int32_t>(C1m5Sequence::Ss4)), kC1m5ActorCount);
+    for (const GameEvent& e : r.signals) {
+        if (e.text != kSignalC1m5SseAttach) continue;
+        REQUIRE(e.b >= 0 && e.b < kC1m5ActorCount);
+        CHECK_EQ(e.unit, ids[static_cast<size_t>(e.b)]);
+        CHECK(!r.host.units_.find(e.unit)->has(game::units::UnitHidden));
+    }
+    // Das Entfernen an Bord des Zivilschiffs ("DestroyUnit") ist Sache der Sequenzklasse, nicht des Skripts.
+    r.end_sequence(C1m5Sequence::Ss4);
+    for (const UnitId id : ids) CHECK(r.host.units_.find(id) != nullptr);
+    CHECK(r.host.removed.empty());
 }
 
 TEST("mission: C1M5 Ablauf von Fort Smith bis Mission completed (Won) nur mit Ereignissen des Spiels") {
@@ -770,7 +796,7 @@ TEST("mission: C1M5 Sequenzen stehen unter export/sse, Kamera wie in der Datei, 
         CHECK(fs.exists(s.path));
         const auto text = fs.read_text(s.path);
         REQUIRE(text.has_value());
-        CHECK_EQ(sse_camera_on(*text), s.camera);
+        CHECK_EQ(test_c1m45::sse_camera_on(*text), s.camera);
     }
     const auto ss2 = fs.read_text(c1m5_sequences()[static_cast<size_t>(C1m5Sequence::Ss2)].path);
     const auto ss3 = fs.read_text(c1m5_sequences()[static_cast<size_t>(C1m5Sequence::Ss3)].path);
@@ -782,6 +808,9 @@ TEST("mission: C1M5 Sequenzen stehen unter export/sse, Kamera wie in der Datei, 
     CHECK(ss4->find("\"ssc1m5ss4Task\" \"" + std::string(kC1m5CmdCivsShipLand) + "\"") != std::string::npos);
     for (const C1m5Engineer& e : c1m5_engineers()) CHECK(ss2->find("Name=" + std::string(e.entry)) != std::string::npos);
     CHECK(ss3->find("Name=" + std::string(kC1m5Flare)) != std::string::npos);
+    // Die Einträge, an die das Skript die Darsteller hängt, stehen in ss4 (und Eng01..Eng03 in ss2).
+    for (const std::string_view entry : {"Eng01", "Eng02", "Eng03", "Civilian01", "Civilian02"})
+        CHECK(ss4->find("Name=" + std::string(entry)) != std::string::npos);
 }
 
 TEST("mission: C1M5 Knoten und Zonen im Wegnetz von c1m5, Sieg mit dem echten Wegnetz") {

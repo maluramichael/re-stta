@@ -1,5 +1,9 @@
 // Win32-Backend (ab Windows XP): Fenster, WGL-Kontext, Eingabe-Ereignisse, Rohbewegung (Raw Input), Cursormodus,
-// Vollbild, Bildschirmmodi, Einstieg WinMain.
+// Fenstermodi (Fenster, randlos, exklusiv), Alt+Enter, Mausfang, Bildschirmmodi, Einstieg WinMain. Regeln für Anzeige
+// und Hintergrundmodus: re-playbook Handbuch 4, 7, 8 und 18 (Entscheidungen 13.44, 13.45).
+// Hintergrundfenster (WindowConfig::activate = false): ohne Aktivierung hinter allen anderen, nie Vollbild, kein
+// DisplayToggle. Unsichtbare Fenster (visible = false) bleiben in jedem Modus unsichtbar und stellen den Bildschirm
+// nie um (exklusiv wird nur mit CDS_TEST geprüft).
 // Nur Funktionen, die es unter XP SP3 gibt (tools/check_xp.py prüft die Importe gegen die DLLs vom XP-Testrechner).
 #include "platform/platform.h"
 
@@ -31,11 +35,18 @@ struct Window::Impl {
     int width = 0, height = 0;
     int wheel_rest = 0;
     wchar_t high_surrogate = 0;
-    // Vollbild
-    bool fullscreen = false;
-    bool mode_changed = false;
-    DWORD windowed_style = 0;
-    RECT windowed_rect = {};
+    // Fenstermodus
+    WindowMode mode = WindowMode::Windowed;
+    bool mode_changed = false;       // exklusiver Moduswechsel gerade aktiv
+    DEVMODEA exclusive_mode = {};    // gewählter Modus für die Rückkehr nach Alt+Tab
+    char device[CCHDEVICENAME] = {};  // Bildschirm des exklusiven Modus
+    WINDOWPLACEMENT placement = {};  // Lage im Fenster vor randlos oder exklusiv
+    // Alt+Enter: dessen Enter kommt nicht an, auch nicht beim Loslassen
+    Key swallowed_enter = Key::Unknown;
+    // Mausfang (set_mouse_clip)
+    bool clip_requested = false;
+    RECT clip_area = {};  // Fensterpixel
+    bool in_size_move = false;
     // Rohbewegung und Cursormodus
     bool raw_input = false;    // Maus für WM_INPUT registriert
     bool has_focus = false;    // Tastaturfokus (WM_SETFOCUS/WM_KILLFOCUS)
@@ -68,7 +79,9 @@ struct Window::Impl {
 
 namespace {
 
-constexpr DWORD kWindowedStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+constexpr DWORD kWindowedStyle = WS_OVERLAPPEDWINDOW;
+constexpr LONG kMaxWindowSide = 16384;  // Fenster größer als der Bildschirm für große Aufnahmen (Handbuch 4)
+constexpr UINT kMsgReenterFullscreen = WM_APP + 1;
 const wchar_t kClassName[] = L"restta";
 
 // Scancode aus lParam von WM_KEYDOWN/UP (Bits 16..23, Bit 24 = erweiterte Taste) wie DirectInput DIK_*.
@@ -94,16 +107,89 @@ Event mouse_event(EventType type, LPARAM lparam, uint8_t button) {
     return e;
 }
 
-bool apply_display_mode(int width, int height) {
+// Sonst zieht Windows bei 125 oder 150 % das Fenster unscharf hoch und meldet falsche Größen (Handbuch 4). Gibt es
+// erst ab Vista, darum über GetProcAddress.
+void set_dpi_aware() {
+    using Fn = BOOL(WINAPI*)();
+    if (auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDPIAware"))) fn();
+}
+
+// Das Fenster eines Spielers, das samt Rahmen nicht auf die Arbeitsfläche passt, mit gleichem Seitenverhältnis
+// verkleinern (sonst liegt die Titelleiste außerhalb). Testfenster behalten ihre Größe.
+void shrink_to_work_area(int& width, int& height) {
+    RECT work = {};
+    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) || width <= 0 || height <= 0) return;
+    RECT frame = {0, 0, 0, 0};
+    AdjustWindowRect(&frame, kWindowedStyle, FALSE);
+    const int room_w = (work.right - work.left) - (frame.right - frame.left);
+    const int room_h = (work.bottom - work.top) - (frame.bottom - frame.top);
+    if (room_w <= 0 || room_h <= 0 || (width <= room_w && height <= room_h)) return;
+    const bool by_width = static_cast<long long>(width) * room_h >= static_cast<long long>(height) * room_w;
+    const int w = by_width ? room_w : MulDiv(width, room_h, height);
+    const int h = by_width ? MulDiv(height, room_w, width) : room_h;
+    log::info("Fenster %dx%d passt nicht auf die Arbeitsfläche, %dx%d", width, height, w, h);
+    width = w;
+    height = h;
+}
+
+MONITORINFOEXA monitor_of(HWND hwnd) {
+    MONITORINFOEXA mi = {};
+    mi.cbSize = sizeof mi;
+    GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
+    return mi;
+}
+
+// Nächster Modus mit 32 Bit nach Größe, bei Gleichstand die höchste Bildwiederholrate (Handbuch 7).
+bool closest_mode(const char* device, int width, int height, DEVMODEA& best) {
+    long best_distance = -1;
+    for (DWORD i = 0;; ++i) {
+        DEVMODEA dm = {};
+        dm.dmSize = sizeof dm;
+        if (!EnumDisplaySettingsA(device, i, &dm)) break;
+        if (dm.dmBitsPerPel != 32) continue;
+        const long distance = std::labs(static_cast<long>(dm.dmPelsWidth) - width) +
+                              std::labs(static_cast<long>(dm.dmPelsHeight) - height);
+        if (best_distance < 0 || distance < best_distance ||
+            (distance == best_distance && dm.dmDisplayFrequency > best.dmDisplayFrequency)) {
+            best = dm;
+            best_distance = distance;
+        }
+    }
+    return best_distance >= 0;
+}
+
+bool apply_exclusive(Window::Impl& w, DWORD flags) {
+    return ChangeDisplaySettingsExA(w.device, &w.exclusive_mode, nullptr, flags, nullptr) == DISP_CHANGE_SUCCESSFUL;
+}
+
+bool enter_exclusive(Window::Impl& w) {
+    const MONITORINFOEXA mi = monitor_of(w.hwnd);
     DEVMODEA dm = {};
-    dm.dmSize = sizeof dm;
-    dm.dmPelsWidth = static_cast<DWORD>(width);
-    dm.dmPelsHeight = static_cast<DWORD>(height);
-    dm.dmBitsPerPel = 32;
-    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL;
-    if (ChangeDisplaySettingsA(&dm, CDS_FULLSCREEN) == DISP_CHANGE_SUCCESSFUL) return true;
-    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
-    return ChangeDisplaySettingsA(&dm, CDS_FULLSCREEN) == DISP_CHANGE_SUCCESSFUL;
+    if (!closest_mode(mi.szDevice, w.config.width, w.config.height, dm)) return false;
+    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL | DM_DISPLAYFREQUENCY;
+    w.exclusive_mode = dm;
+    lstrcpynA(w.device, mi.szDevice, CCHDEVICENAME);
+    // Ein unsichtbares Fenster prüft den Modus nur, es stellt den Bildschirm nie um (Handbuch 22).
+    if (!apply_exclusive(w, w.config.visible ? CDS_FULLSCREEN : CDS_TEST)) return false;
+    w.mode_changed = w.config.visible;
+    log::info("Vollbild: Modus %lux%lu, %lu Hz%s", dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency,
+              w.config.visible ? "" : " (nur geprüft, Fenster unsichtbar)");
+    return true;
+}
+
+void restore_desktop(Window::Impl& w) {
+    if (!w.mode_changed) return;
+    ChangeDisplaySettingsExA(w.device, nullptr, nullptr, 0, nullptr);
+    w.mode_changed = false;
+}
+
+// Randlos über den Bildschirm, auf dem das Fenster steht. Ein unsichtbares Fenster bleibt unsichtbar.
+void cover_monitor(Window::Impl& w) {
+    const MONITORINFOEXA mi = monitor_of(w.hwnd);
+    const RECT& r = mi.rcMonitor;
+    SetWindowLongW(w.hwnd, GWL_STYLE, static_cast<LONG>(WS_POPUP | (w.config.visible ? WS_VISIBLE : 0)));
+    SetWindowPos(w.hwnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                 SWP_FRAMECHANGED | (w.config.visible ? SWP_SHOWWINDOW : SWP_NOACTIVATE));
 }
 
 // Raw Input der Maus (HID-Seite 1 "Generic Desktop", Gebrauch 2 "Mouse"). Ohne RIDEV_INPUTSINK: WM_INPUT kommt nur,
@@ -160,12 +246,23 @@ RECT client_rect_on_screen(HWND hwnd) {
     return rc;
 }
 
-// ClipCursor passend zum Modus: im Modus Captured mit Fokus auf den Inhalt beschränken, sonst lösen (nur wenn wir
-// selbst beschränkt hatten, damit eine fremde Beschränkung nicht verloren geht).
+// ClipCursor passend zu set_mouse_clip bzw. zum Modus Captured: nur für das Fenster im Vordergrund mit Fokus, nicht
+// minimiert und nicht beim Ziehen; sonst lösen (nur wenn wir selbst beschränkt hatten, damit eine fremde Beschränkung
+// nicht verloren geht). ClipCursor gilt systemweit, darum auch aus der Fensterprozedur gerufen (Handbuch 8).
 void update_clip(Window::Impl& w) {
-    const bool want = w.hwnd && w.cursor_mode == CursorMode::Captured && w.has_focus && !IsIconic(w.hwnd);
+    bool want = w.hwnd && (w.clip_requested || w.cursor_mode == CursorMode::Captured) && w.has_focus &&
+                !w.in_size_move && !IsIconic(w.hwnd) && GetForegroundWindow() == w.hwnd;
+    RECT rc = {};
     if (want) {
-        const RECT rc = client_rect_on_screen(w.hwnd);
+        rc = client_rect_on_screen(w.hwnd);
+        if (w.clip_requested) {
+            RECT area = w.clip_area;
+            OffsetRect(&area, rc.left, rc.top);
+            const RECT client = rc;
+            want = IntersectRect(&rc, &client, &area) != 0;
+        }
+    }
+    if (want) {
         RECT cur = {};
         // Andere Programme und Windows selbst (z.B. Strg+Alt+Entf) setzen die Beschränkung zurück: dann neu setzen.
         if (!w.clipped || !GetClipCursor(&cur) || !EqualRect(&cur, &rc)) {
@@ -192,7 +289,24 @@ void update_cursor_now(const Window::Impl& w) {
                                                   : nullptr);
 }
 
+// Fang aufheben und vergessen: Erst ein neues set_mouse_clip fängt wieder.
+void release_mouse_clip(Window::Impl& w) {
+    w.clip_requested = false;
+    update_clip(w);
+}
+
+void push_type(Window::Impl& w, EventType type) {
+    Event e;
+    e.type = type;
+    w.push(e);
+}
+
 LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == WM_GETMINMAXINFO) {  // kommt schon vor WM_NCCREATE
+        auto* mm = reinterpret_cast<MINMAXINFO*>(lparam);
+        mm->ptMaxTrackSize.x = mm->ptMaxTrackSize.y = kMaxWindowSide;
+        return 0;
+    }
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lparam);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
@@ -215,6 +329,17 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         e.type = EventType::KeyDown;
         e.key = key_from_lparam(wparam, lparam);
         e.repeat = (lparam >> 30) & 1;
+        // Alt+Enter (Bit 29 = Alt): einmal je Druck umschalten, das Enter kommt im Spiel nicht an (Handbuch 7). Im
+        // Hintergrundmodus ohne Wirkung.
+        if (msg == WM_SYSKEYDOWN && wparam == VK_RETURN && ((lparam >> 29) & 1)) {
+            if (!e.repeat && w->config.activate) push_type(*w, EventType::DisplayToggle);
+            w->swallowed_enter = e.key;
+            return 0;
+        }
+        if (e.key == w->swallowed_enter) {
+            if (e.repeat) return 0;  // Alt vor Enter losgelassen
+            w->swallowed_enter = Key::Unknown;
+        }
         w->push(e);
         return 0;
     }
@@ -223,9 +348,16 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         Event e;
         e.type = EventType::KeyUp;
         e.key = key_from_lparam(wparam, lparam);
+        if (e.key != Key::Unknown && e.key == w->swallowed_enter) {
+            w->swallowed_enter = Key::Unknown;
+            return 0;
+        }
         w->push(e);
         return 0;
     }
+    case WM_SYSCHAR:
+        if (wparam == VK_RETURN) return 0;  // sonst Warnton
+        break;
     case WM_CHAR: {
         const auto unit = static_cast<wchar_t>(wparam);
         uint32_t cp = unit;
@@ -300,28 +432,50 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     case WM_KILLFOCUS: {
         w->has_focus = msg == WM_SETFOCUS;
         w->abs_valid = false;
-        update_clip(*w);  // Captured: beim Fokusverlust lösen, beim Fokusgewinn wieder setzen
-        Event e;
-        e.type = msg == WM_SETFOCUS ? EventType::FocusGained : EventType::FocusLost;
-        w->push(e);
+        w->swallowed_enter = Key::Unknown;
+        // Captured: beim Fokusverlust lösen, beim Fokusgewinn wieder setzen. Der Mausfang wird beim Verlust vergessen.
+        if (msg == WM_KILLFOCUS) release_mouse_clip(*w);
+        else update_clip(*w);
+        push_type(*w, msg == WM_SETFOCUS ? EventType::FocusGained : EventType::FocusLost);
         return 0;
     }
+    case WM_ACTIVATE:
+        if (LOWORD(wparam) == WA_INACTIVE) release_mouse_clip(*w);
+        break;  // DefWindowProc setzt beim Aktivieren den Fokus
+    case WM_ENTERSIZEMOVE:
+        // Fenster ziehen oder Größe ändern: Fang lösen und über FocusLost entschärfen (platform.h).
+        w->in_size_move = true;
+        release_mouse_clip(*w);
+        push_type(*w, EventType::FocusLost);
+        break;
+    case WM_EXITSIZEMOVE:
+        w->in_size_move = false;
+        update_clip(*w);
+        if (w->has_focus) push_type(*w, EventType::FocusGained);
+        break;
     case WM_MOVE:
         update_clip(*w);
         return 0;
     case WM_ACTIVATEAPP:
-        // Im Vollbild mit Moduswechsel: beim Wegschalten Desktop-Modus zurück und minimieren, beim Zurückkommen wieder.
-        if (w->fullscreen && w->mode_changed) {
-            if (wparam) {
-                apply_display_mode(w->config.width, w->config.height);
-                ShowWindow(hwnd, SW_RESTORE);
-                SetWindowPos(hwnd, HWND_TOP, 0, 0, w->config.width, w->config.height, SWP_NOACTIVATE);
-            } else {
-                ChangeDisplaySettingsA(nullptr, 0);
+        if (!wparam) release_mouse_clip(*w);
+        // Exklusiv: beim Wegschalten Desktop-Modus zurück und minimieren, beim Zurückkommen über eine nachgereichte
+        // Nachricht wieder umstellen, nicht verschachtelt im Aktivierungsaufruf (Handbuch 7).
+        if (w->mode == WindowMode::Fullscreen && w->config.visible) {
+            if (!wparam && w->mode_changed) {
+                restore_desktop(*w);
                 ShowWindow(hwnd, SW_MINIMIZE);
+            } else if (wparam && !w->mode_changed) {
+                PostMessageW(hwnd, kMsgReenterFullscreen, 0, 0);
             }
         }
         break;
+    case kMsgReenterFullscreen:
+        if (w->mode == WindowMode::Fullscreen && !w->mode_changed) {
+            w->mode_changed = apply_exclusive(*w, CDS_FULLSCREEN);
+            ShowWindow(hwnd, SW_RESTORE);
+            cover_monitor(*w);
+        }
+        return 0;
     case WM_SIZE:
         if (wparam != SIZE_MINIMIZED) {
             w->width = LOWORD(lparam);
@@ -331,12 +485,15 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             e.x = w->width;
             e.y = w->height;
             w->push(e);
+            update_clip(*w);
+        } else {
+            release_mouse_clip(*w);
+            push_type(*w, EventType::FocusLost);  // minimiert (platform.h)
         }
-        update_clip(*w);
         return 0;
     case WM_SYSCOMMAND:
         if ((wparam & 0xFFF0) == SC_KEYMENU) return 0;  // Alt öffnet kein Menü (sonst hält das Spiel an)
-        if (w->fullscreen && ((wparam & 0xFFF0) == SC_SCREENSAVE || (wparam & 0xFFF0) == SC_MONITORPOWER)) return 0;
+        if (w->mode != WindowMode::Windowed && ((wparam & 0xFFF0) == SC_SCREENSAVE || (wparam & 0xFFF0) == SC_MONITORPOWER)) return 0;
         break;
     case WM_ERASEBKGND: return 1;
     default: break;
@@ -380,11 +537,14 @@ bool Window::open(const WindowConfig& config) {
     w = Impl{};
     w.config = config;
     w.cursor_mode = mode;
+    set_dpi_aware();
     if (!register_class()) return false;
 
     wchar_t title[256] = {};
     MultiByteToWideChar(CP_ACP, 0, config.title ? config.title : "", -1, title, 255);
-    RECT rc = {0, 0, config.width, config.height};
+    int width = config.width, height = config.height;
+    if (config.visible && config.activate) shrink_to_work_area(width, height);
+    RECT rc = {0, 0, width, height};
     AdjustWindowRect(&rc, kWindowedStyle, FALSE);
     HWND hwnd = CreateWindowExW(0, kClassName, title, kWindowedStyle, CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
                                 rc.bottom - rc.top, nullptr, nullptr, GetModuleHandleW(nullptr), &w);
@@ -422,8 +582,12 @@ bool Window::open(const WindowConfig& config) {
     GetClientRect(hwnd, &client);
     w.width = client.right;
     w.height = client.bottom;
-    // config.visible = false (kopflos, Vorbereitung Welle 9): nie zeigen. Umsetzung samt Hintergrundmodus w9-anzeige.
-    if (config.visible) ShowWindow(hwnd, config.activate ? SW_SHOW : SW_SHOWNOACTIVATE);
+    // config.visible = false (kopflos): nie zeigen. Hintergrund: ohne Aktivierung ganz nach hinten. Über SetWindowPos,
+    // weil Windows das erste ShowWindow eines Prozesses durch die Angabe des Aufrufers ersetzt (Handbuch 18).
+    if (config.visible) {
+        if (config.activate) ShowWindow(hwnd, SW_SHOW);
+        else SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
     w.has_focus = GetFocus() == hwnd;
     w.raw_input = register_raw_mouse(hwnd);  // ohne Raw Input läuft alles andere weiter, nur MouseDelta fehlt
     if (config.fullscreen) set_fullscreen(true);
@@ -438,7 +602,9 @@ void Window::close() {
     w.clipped = false;
     if (w.raw_input) unregister_raw_mouse();
     w.raw_input = false;
-    if (w.fullscreen) set_fullscreen(false);
+    restore_desktop(w);
+    w.mode = WindowMode::Windowed;
+    w.clip_requested = false;
     if (w.hglrc) {
         wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(w.hglrc);
@@ -491,51 +657,55 @@ void Window::set_vsync(bool on) {
 }
 
 bool Window::set_fullscreen(bool on) {
+    set_window_mode(on ? WindowMode::Fullscreen : WindowMode::Windowed);
+    return on == fullscreen();
+}
+
+// Randlos und exklusiv gelten beide als Vollbild.
+bool Window::fullscreen() const { return impl_->mode != WindowMode::Windowed; }
+
+bool Window::set_window_mode(WindowMode mode) {
     Impl& w = *impl_;
-    if (!w.hwnd || on == w.fullscreen) return on == w.fullscreen;
-    if (on) {
-        w.windowed_style = static_cast<DWORD>(GetWindowLongW(w.hwnd, GWL_STYLE));
-        GetWindowRect(w.hwnd, &w.windowed_rect);
-        int x = 0, y = 0, cx = w.config.width, cy = w.config.height;
-        w.mode_changed = apply_display_mode(cx, cy);
-        if (!w.mode_changed) {
-            // Ersatz: randloses Fenster über den ganzen Bildschirm, ohne Moduswechsel.
-            MONITORINFO mi = {};
-            mi.cbSize = sizeof mi;
-            GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
-            x = mi.rcMonitor.left;
-            y = mi.rcMonitor.top;
-            cx = mi.rcMonitor.right - mi.rcMonitor.left;
-            cy = mi.rcMonitor.bottom - mi.rcMonitor.top;
-            log::warn("Vollbild: Modus %dx%d nicht verfügbar, randloses Fenster %dx%d", w.config.width,
-                      w.config.height, cx, cy);
-        }
-        SetWindowLongW(w.hwnd, GWL_STYLE, static_cast<LONG>(WS_POPUP | WS_VISIBLE));
-        SetWindowPos(w.hwnd, HWND_TOP, x, y, cx, cy, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        w.fullscreen = true;
-    } else {
-        if (w.mode_changed) ChangeDisplaySettingsA(nullptr, 0);
-        w.mode_changed = false;
-        SetWindowLongW(w.hwnd, GWL_STYLE, static_cast<LONG>(w.windowed_style));
-        const RECT& r = w.windowed_rect;
-        SetWindowPos(w.hwnd, HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top,
-                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        w.fullscreen = false;
+    if (!w.hwnd || mode == w.mode) return false;
+    if (mode != WindowMode::Windowed && !w.config.activate) {
+        log::info("Vollbild: im Hintergrundmodus nie");
+        return false;
     }
+    if (w.mode == WindowMode::Windowed) {
+        w.placement.length = sizeof w.placement;
+        GetWindowPlacement(w.hwnd, &w.placement);
+    }
+    restore_desktop(w);
+    if (mode == WindowMode::Windowed) {
+        SetWindowLongW(w.hwnd, GWL_STYLE, static_cast<LONG>(kWindowedStyle | (w.config.visible ? WS_VISIBLE : 0)));
+        SetWindowPos(w.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | (w.config.visible ? 0 : SWP_NOACTIVATE));
+        // Zurück mit der letzten Lage und Größe.
+        WINDOWPLACEMENT p = w.placement;
+        if (!w.config.visible) p.showCmd = SW_HIDE;
+        else if (p.showCmd == SW_SHOWMINIMIZED) p.showCmd = SW_SHOWNORMAL;
+        SetWindowPlacement(w.hwnd, &p);
+        w.mode = mode;
+    } else {
+        if (mode == WindowMode::Fullscreen && !enter_exclusive(w)) {
+            log::warn("Vollbild: Modus um %dx%d nicht verfügbar, randlos", w.config.width, w.config.height);
+            mode = WindowMode::Borderless;
+        }
+        cover_monitor(w);
+        w.mode = mode;
+    }
+    update_clip(w);
     return true;
 }
 
-bool Window::fullscreen() const { return impl_->fullscreen; }
+WindowMode Window::window_mode() const { return impl_->mode; }
 
-// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-anzeige): randlos und exklusiv gehen beide über
-// set_fullscreen (Moduswechsel), der Mausfang ist ohne Wirkung.
-bool Window::set_window_mode(WindowMode mode) { return set_fullscreen(mode != WindowMode::Windowed); }
-
-WindowMode Window::window_mode() const {
-    return impl_->fullscreen ? WindowMode::Fullscreen : WindowMode::Windowed;
+void Window::set_mouse_clip(const int* rect) {
+    Impl& w = *impl_;
+    w.clip_requested = rect != nullptr;
+    if (rect) w.clip_area = {rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]};
+    update_clip(w);
 }
-
-void Window::set_mouse_clip(const int* /*rect*/) {}
 
 void Window::size(int& width, int& height) const {
     width = impl_->width;
@@ -551,7 +721,7 @@ void Window::size(int& width, int& height) const {
 // --background). Nur XP-Funktionen (MonitorFromWindow, GetMonitorInfoA, SetWindowPos).
 bool Window::center() {
     Impl& w = *impl_;
-    if (!w.hwnd || w.fullscreen) return false;
+    if (!w.hwnd || w.mode != WindowMode::Windowed) return false;
     MONITORINFO mi = {};
     mi.cbSize = sizeof mi;
     if (!GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
@@ -561,8 +731,9 @@ bool Window::center() {
     RECT win = {};
     GetWindowRect(w.hwnd, &win);
     const RECT& area = mi.rcWork;
-    const int x = area.left + ((area.right - area.left) - (win.right - win.left)) / 2;
-    const int y = area.top + ((area.bottom - area.top) - (win.bottom - win.top)) / 2;
+    // Ein Fenster größer als der Arbeitsbereich beginnt oben links, damit die Titelleiste erreichbar bleibt.
+    const int x = area.left + std::max(0, static_cast<int>((area.right - area.left) - (win.right - win.left))) / 2;
+    const int y = area.top + std::max(0, static_cast<int>((area.bottom - area.top) - (win.bottom - win.top))) / 2;
     if (!SetWindowPos(w.hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)) {
         log::warn("Fenster zentrieren: SetWindowPos Fehler %lu", GetLastError());
         return false;

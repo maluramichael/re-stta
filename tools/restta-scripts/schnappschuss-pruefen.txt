@@ -1,0 +1,19 @@
+# Prüfung der Wiederholung zu schnappschuss-c1m2.txt: keine Eingaben, nur der Zustand an den Einsatzticks 600 und 900.
+# Level, Saat und Zug kommen aus dem Kopf der Aufzeichnung (--replay braucht weder --mission noch --seed).
+#
+# Aufruf (kopflos; restta.ini mit derselben Auflösung wie bei der Aufnahme):
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --nosound --headless
+#              --replay <Temp>/c1m2.rinp --script <Repo>/tools/restta-scripts/schnappschuss-pruefen.txt
+# Erwartet: simhash, units und orders wie in der Aufnahme.
+waitfor log "Einsatztick 600 (" 6000
+simhash
+replay
+units
+orders
+shot ~/AppData/Local/Temp/restta-schnappschuss/wiederholung-t600.png
+waitfor log "Einsatztick 900 (" 6000
+simhash
+units
+orders
+shot ~/AppData/Local/Temp/restta-schnappschuss/wiederholung-t900.png
+quit

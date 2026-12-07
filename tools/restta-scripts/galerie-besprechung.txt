@@ -1,0 +1,13 @@
+# Galerie (tools/shots.ps1): Einsatzbesprechung C1M2. Weiterspielen mit platoons/inplay.plt der Installation
+# (Level C1M2), Übersicht, dann die Kampagnenseite mit Karte, Text und Strike Team.
+waitfor ui ContinueGame 1800
+waitfor state "bildschirmblende: aus" 900
+click ContinueGame
+waitfor ui c5 900
+waitfor state "bildschirmblende: aus" 900
+click c5
+waitfor ui LaunchTeam 900
+waitfor state "bildschirmblende: aus" 900
+wait 30
+shot bild.png
+quit 0

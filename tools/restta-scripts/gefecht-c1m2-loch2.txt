@@ -1,0 +1,84 @@
+# Gefechtsskript (Entscheidung 13.42, Paket w9-gefecht): C1M2 vom Start direkt zum Wanzenloch 2 bei (598.48, 453.67)
+# (Einheit 10), Kampf bis zur Zerstörung. Erfolg: Loch zerstört (Logzeile "Tod: Einheit 10 (Typ 34)") bei laufendem
+# Einsatz (Leutnant lebt), Exit 0; sonst Zeitüberschreitung (Exit 3). Zustand ändert das Skript nur über click, drag und
+# key (Befehle eines Spielers). Wartezeiten zählen Ticks (kopfloser Lauf, Skript je Tick).
+# Aufruf (restta.ini mit Width=640 und Height=480, damit Bildschirmpunkte passen):
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --nosound --mission C1M2 --seed 1 \
+#              --script <Repo>/tools/restta-scripts/gefecht-c1m2-loch2.txt
+# Sobald der Autopilot (w9-autopilot) angeschlossen ist, ersetzt er die Kameradrehungen (Entwurf):
+#   select team
+#   order formation 2
+#   order move 579.0,456.0
+#   waitcmd
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle9-gefecht-loch2-*.png.
+waitfor state "einsatz: C1M2 läuft" 3000
+waitfor state "wurzelblende: aus" 900
+waitfor state "zeile 658)" 2400
+waitfor state "dialog: -" 3000
+waitfor state "eingabe_frei: ja" 600
+wait 30
+key KpMinus
+key KpMinus
+key KpMinus
+drag 200,130 440,330 left 10
+waitfor state "gewählt: 12" 60
+key F3
+wait 5
+drag 434,240 207,240 right 10
+wait 5
+click world:449.2,704.4 right
+wait 141
+click world:432.0,690.0 right
+wait 141
+click world:406.8,666.6 right
+wait 192
+drag 380,240 260,240 right 10
+wait 5
+click world:414.5,644.2 right
+wait 146
+units
+click world:422.2,621.8 right
+wait 146
+drag 336,240 305,240 right 10
+wait 5
+click world:440.8,597.0 right
+wait 177
+click world:459.3,572.1 right
+wait 177
+drag 346,240 295,240 right 10
+wait 5
+click world:495.0,556.0 right
+wait 212
+units
+click world:532.5,542.9 right
+wait 215
+drag 284,240 357,240 right 10
+wait 5
+click world:547.0,510.0 right
+wait 199
+click world:562.5,476.0 right
+wait 205
+drag 301,240 340,240 right 10
+wait 5
+click world:563.0,460.0 right
+wait 113
+units
+drag 379,240 261,240 right 10
+wait 5
+click world:571.0,457.0 right
+wait 81
+click world:579.0,456.0 right
+wait 79
+echo am Loch 2
+units
+objectives
+weapons
+shot ~/.claude/screenshots/re-stta/3251/welle9-gefecht-loch2-kampf.png
+waitfor log "Tod: Einheit 10 (Typ 34)" 3600
+waitfor state "ausgang: läuft" 2
+units
+weapons
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle9-gefecht-loch2-zerstoert.png
+echo Loch 2 zerstört, Leutnant lebt
+quit 0

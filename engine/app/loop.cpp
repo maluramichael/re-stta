@@ -6,6 +6,7 @@
 // schnelleren Bildschirm bremst max_fps.
 #include "app/loop.h"
 
+#include "app/speed.h"
 #include "app/tick_runner.h"
 #include "core/log.h"
 
@@ -19,6 +20,9 @@ struct MainLoop::Impl {
     TickRunner runner;
     std::function<void(const platform::Event&)> sink;
     bool window_closed = false;
+    bool vsync = true;  // LoopConfig::vsync; im Speed-Modus immer aus
+
+    void apply_vsync() { window.set_vsync(vsync && !runner.speed_mode()); }
 };
 
 MainLoop::MainLoop(platform::Window& window, TaskKernel& kernel, FrameTimers& frame_timers, MsTimers& ms_timers,
@@ -46,7 +50,13 @@ int MainLoop::run(const LoopConfig& config) {
     Impl& m = *impl_;
     TickRunner& r = m.runner;
     r.configure(config);
-    m.window.set_vsync(config.vsync);
+    r.set_clock(platform::now_seconds);
+    r.set_present([&m] { m.window.swap(); });
+    m.vsync = config.vsync;
+    m.apply_vsync();
+    if (r.speed_mode()) log::info("Speed-Modus: Faktor %d%s", r.speed(), r.headless() ? ", kopflos" : "");
+    if (config.headless && config.max_frames > 0)
+        log::warn("Kopflos zählt --frames als Ticks (ohne Bildwunsch wird nicht gezeichnet)");
 
     const double t0 = platform::now_seconds();
     r.start(t0);
@@ -58,7 +68,7 @@ int MainLoop::run(const LoopConfig& config) {
     while (true) {
         if (r.finished()) {
             const bool frames_done =
-                config.max_frames > 0 && r.frames() >= static_cast<uint64_t>(config.max_frames);
+                !config.headless && config.max_frames > 0 && r.frames() >= static_cast<uint64_t>(config.max_frames);
             if (!r.quit_requested()) reason = frames_done ? "Bildzahl erreicht" : "Tickzahl erreicht";
             break;
         }
@@ -76,8 +86,21 @@ int MainLoop::run(const LoopConfig& config) {
         r.run_due_ticks(platform::now_seconds());
         if (r.quit_requested()) break;  // Ende mitten im Tick: kein Bild mehr
         // Eigene Zeit für das Bild: alpha soll den Moment des Zeichnens treffen, nicht den Beginn der Ticks.
-        r.draw(platform::now_seconds());
-        m.window.swap();
+        const double drawn_at = platform::now_seconds();
+        if (r.frame_due(drawn_at)) {
+            r.draw(drawn_at);
+            m.window.swap();
+        }
+
+        if (r.speed_mode()) {
+            // Weder vsync noch max_fps: nur warten, wenn der Faktor gerade keinen Tick will.
+            const double wait = r.wait_seconds(platform::now_seconds());
+            if (wait > 0.0) {
+                const int ms = static_cast<int>(wait * 1000.0);
+                platform::sleep_ms(ms < 1 ? 1 : ms);
+            }
+            continue;
+        }
 
         // Bildrate begrenzen: höchstens max_fps Bilder je Sekunde, mit vsync wartet meist schon swap.
         if (frame_period > 0.0) {
@@ -106,6 +129,7 @@ int MainLoop::run(const LoopConfig& config) {
                   fps.fps_min);
     else if (fps.fps > 0.0)
         log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f", fps.fps, fps.fps_max);
+    if (r.speed_used()) log::info("%s", speed_summary(ticks, config.tick_hz, secs).c_str());
     return 0;
 }
 
@@ -116,14 +140,17 @@ bool MainLoop::loading_frame() {
     // Rückmeldung"); die Ereignisse bleiben gepuffert und gehen im nächsten Durchlauf von run an den Empfänger.
     if (!m.window_closed && !m.window.pump()) m.window_closed = true;
     if (m.window_closed) return false;
-    m.runner.draw_loading(platform::now_seconds());
-    m.window.swap();
+    if (m.runner.loading_step(platform::now_seconds())) m.window.swap();
     return !m.runner.quit_requested();
 }
 
 void MainLoop::settle_clock() { impl_->runner.settle(platform::now_seconds()); }
 
-// Platzhalter der Vorbereitung von Welle 9 (Umsetzung w9-zeitraffer).
-void MainLoop::set_speed(int /*factor*/) {}
+void MainLoop::set_speed(int factor) {
+    impl_->runner.set_speed(factor);
+    impl_->apply_vsync();
+}
+
+int MainLoop::speed() const { return impl_->runner.speed(); }
 
 }  // namespace restta::app

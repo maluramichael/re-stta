@@ -129,6 +129,37 @@ inline constexpr std::string_view kCaptureSequencePath = "Export/SSE/Specimen_Ca
 bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_captured);
 bool capturable_bug_type(int32_t target_type);
 
+// ---------------------------------------------------------------- Seit Welle 9 (w9-gefecht): Gefecht aus der Nähe
+// Haltezeit eines neu gewählten Ziels in s (target_find_nearest_423260: MOV [ESI+0x84],0x3ecccccd bei 0x42355d, nur
+// außerhalb von Berserker). Danach gewinnt wieder der nächste erfasste Gegner.
+inline constexpr float kTargetRetainSeconds = std::bit_cast<float>(0x3ecccccdu);
+
+// Sonderwaffen (first_entry_type_in_set_42cfa0, Typen 0xa0, 0xa1, 0xaa bis 0xad, 0xba, 0xbb, 0xc0: Granatwerfer, Raketen,
+// Fanggewehr und weitere): ein Soldat feuert sie nie von selbst, weder im Stand noch unterwegs (cmd_target_step_4241d0,
+// dispatch_by_mode64_429e90 kehren ohne Nachricht 0x23b zurück), nur auf einen Befehl. Das ist die Antwort des
+// Originals auf Granaten im eigenen Team: Es gibt keine Prüfung auf Kameraden neben dem Ziel.
+constexpr bool is_special_weapon(int32_t t) {
+    return t == 0xa0 || t == 0xa1 || (t >= 0xaa && t <= 0xad) || t == 0xba || t == 0xbb || t == 0xc0;
+}
+// Ersatzwaffe, die select_best_entry_42b8b0 und list_select_next_423a40 erst zuletzt nehmen (Typ 0xb9).
+inline constexpr int32_t kLastResortWeaponType = 0xb9;
+// Klauen der Bugs (Typen 144 bis 148, Klasse 0xa6).
+constexpr bool is_claw_weapon(int32_t t) { return t >= 144 && t <= 148; }
+// Takt der Klaue des Kriegers (Typ 148): Die Klaue schlägt einmal je Angriffsanimation (entry_92_message_44fc80
+// Nachricht 0x21b aus den Ereignissen bei Bild 7 von "attack1" bzw. Bild 9 von "attack2"), auf die immer "attackpause"
+// folgt (anim_event_44fad0 Fall 3 und 0xb). Längen aus export/pows/cwarm.pdo in 1/4800 s: attack1 3680, attack2 4160
+// (Mittel 3920), attackpause 3840.
+inline constexpr int32_t kWarriorClawType = 148;
+inline constexpr float kWarriorClawInterval = (3920.0f + 3840.0f) / 4800.0f;
+
+// Raketenwerfer (Klasse 0x9a): Die Typen 172 und 173 haben 50 m Mindestabstand statt 30 m. Die Rakete (Klasse 0xae,
+// entry_ae_message_456ad0) folgt ihrem Ziel mit der Geschwindigkeit ihres Bewegers (SPD mal 0,2777778) und explodiert
+// bei Abstand² <= 4 (0x55c3b0), an der Welt oder nach 8 s.
+inline constexpr float kHeavyRocketMinRange = 50.0f;
+constexpr bool is_heavy_rocket_launcher(int32_t t) { return t == 0xac || t == 0xad; }
+inline constexpr int32_t kRocketClass = 0xae;
+inline constexpr float kRocketLifetimeSeconds = 8.0f;
+
 // Wert und Fundstelle eines Einzelwerts (für den Datentest).
 enum class ConstantKind : uint8_t { F32, F64, U8, U32 };
 struct WeaponConstant {

@@ -1,6 +1,8 @@
 // Kern der Hauptschleife ohne Fenster (app/tick_runner.h).
 #include "app/tick_runner.h"
 
+#include "app/speed.h"
+
 #include <algorithm>
 
 namespace restta::app {
@@ -14,14 +16,43 @@ TickRunner::~TickRunner() = default;
 
 void TickRunner::configure(const LoopConfig& config) {
     tick_hz_ = config.tick_hz > 0.0 ? config.tick_hz : 30.0;
-    fixed_ = FixedClock(1.0 / tick_hz_, config.max_catch_up > 0 ? config.max_catch_up : 1);
+    max_catch_up_ = config.max_catch_up > 0 ? config.max_catch_up : 1;
+    fixed_ = FixedClock(1.0 / tick_hz_, max_catch_up_);
     max_ticks_ = config.max_ticks;
     max_frames_ = config.max_frames;
+    speed_ = config.speed > 0 ? config.speed : 0;
+    headless_ = config.headless;
+    speed_used_ = speed_mode();
+    draw_wanted_ = config.draw_wanted;
+    after_tick_ = config.after_tick;
+    owed_ = 0;
+    dropped_ = 0;
+    reschedule_ = false;
+    last_draw_ = -1.0;
+    if (headless_ && max_frames_ > 0) {
+        if (max_ticks_ <= 0) max_ticks_ = max_frames_;
+        max_frames_ = 0;
+    }
 }
 
 void TickRunner::start(double now) {
     fixed_.reset(now);
     measure_ = FrameClock(now);
+    owed_ = 0;
+    if (after_tick_) after_tick_(0);
+}
+
+bool TickRunner::speed_mode() const { return is_speed_mode(speed_, headless_); }
+
+void TickRunner::set_speed(int factor) {
+    const int f = factor > 0 ? factor : 0;
+    if (f == speed_) return;
+    // Faktor 0 hat den Tick-Plan nicht weitergeführt: sonst gälte die ganze Zeit seither als Rückstand.
+    if (speed_ == 0) reschedule_ = true;
+    speed_ = f;
+    owed_ = 0;
+    speed_changed_ = true;
+    if (speed_mode()) speed_used_ = true;
 }
 
 uint32_t TickRunner::add_phase(Phase phase, PhaseFn fn) {
@@ -128,24 +159,79 @@ bool TickRunner::run_tick() {
     return true;
 }
 
+void TickRunner::take_due_steps(double now) {
+    if (reschedule_) {
+        fixed_.reset(now);
+        reschedule_ = false;
+    }
+    const uint64_t factor = static_cast<uint64_t>(speed_);
+    const uint64_t lost = fixed_.dropped();
+    owed_ += static_cast<uint64_t>(fixed_.advance(now)) * factor;
+    dropped_ += (fixed_.dropped() - lost) * factor;
+    const uint64_t cap = static_cast<uint64_t>(max_catch_up_) * factor;
+    if (owed_ > cap) {
+        dropped_ += owed_ - cap;
+        owed_ = cap;
+    }
+}
+
 int TickRunner::run_due_ticks(double now) {
-    const int due = fixed_.advance(now);
+    if (speed_ > 0) take_due_steps(now);
     if (quit_) return 0;
     int started = 0;
     settled_ = false;
-    for (int i = 0; i < due; ++i) {
+    speed_changed_ = false;
+    while (speed_ == 0 || owed_ > 0) {
         if (max_ticks_ > 0 && ticks_ >= static_cast<uint64_t>(max_ticks_)) break;
+        if (speed_mode() && max_frames_ > 0 && frames_ >= static_cast<uint64_t>(max_frames_)) break;
+        if (speed_ > 0) --owed_;
         ++started;
         if (!run_tick()) break;
+        if (!after_tick(now)) break;
         // Hat ein Einhänger die Uhr beruhigt (Laden mitten im Tick), gilt der neue Tick-Plan: kein Nachholen der
-        // Ticks, die vor dem Laden fällig waren.
-        if (settled_) break;
+        // Ticks, die vor dem Laden fällig waren. Ein neuer Faktor gilt ab dem nächsten Durchlauf.
+        if (settled_ || speed_changed_) break;
+        if (!speed_mode()) continue;
+        // Zeitscheibe: Nachrichten und Bild nicht verhungern lassen.
+        if (clock_) {
+            if (clock_() - now >= kSpeedSlice) break;
+        } else if (speed_ == 0 && started >= kUnclockedBatch) {
+            break;
+        }
     }
+    // Ohne Speed-Modus bleibt nach einem Abbruch (Ende, Laden) nichts offen.
+    if (!speed_mode()) owed_ = 0;
     return started;
+}
+
+bool TickRunner::after_tick(double now) {
+    if (after_tick_) {
+        after_tick_(ticks_);
+        kernel_.flush();
+    }
+    // Auch wenn after_tick das Ende verlangt hat: ein verlangtes Bild dieses Ticks (--shot-tick) wird noch gezeichnet.
+    if (draw_wanted_ && draw_wanted_(ticks_)) {
+        draw_with(time_now(now), 1.0f);
+        if (present_) present_();
+    }
+    return !quit_;
+}
+
+bool TickRunner::frame_due(double now) const {
+    if (!speed_mode()) return true;
+    if (headless_) return false;
+    // 0,9: Schlafzeiten schwanken, sonst fiele jedes zweite Bild aus.
+    return last_draw_ < 0.0 || now - last_draw_ >= kSpeedSlice * 0.9;
+}
+
+double TickRunner::wait_seconds(double now) const {
+    if (speed_ == 0 || owed_ > 0) return 0.0;
+    return fixed_.wait_seconds(now);
 }
 
 DrawTime TickRunner::draw_with(double now, float alpha) {
     ++frames_;
+    last_draw_ = now;
     measure_.begin_tick(now);  // Mess-Uhr: echte Zeit je Bild, nur Statistik
     DrawTime dt;
     dt.tick = ticks_;
@@ -164,15 +250,29 @@ DrawTime TickRunner::draw_with(double now, float alpha) {
     return dt;
 }
 
-DrawTime TickRunner::draw(double now) { return draw_with(now, static_cast<float>(fixed_.alpha(now))); }
+DrawTime TickRunner::draw(double now) {
+    return draw_with(now, speed_mode() ? 1.0f : static_cast<float>(fixed_.alpha(now)));
+}
 
 DrawTime TickRunner::draw_loading(double now) { return draw_with(now, 1.0f); }
+
+bool TickRunner::loading_step(double now) {
+    if (!headless_) {
+        draw_loading(now);
+        return true;
+    }
+    // Kopflos kein Bild, aber derselbe Flush wie danach (der Ladeablauf hängt an Nachrichten, nicht am Zeichnen).
+    kernel_.flush();
+    return false;
+}
 
 TickRunner::Pass TickRunner::pass(double now) {
     Pass p;
     p.ticks = run_due_ticks(now);
     if (quit_) return p;  // Ende mitten im Tick: kein Bild (game_frame kehrt sofort zurück)
-    p.time = draw(now);
+    const double at = speed_mode() ? time_now(now) : now;
+    if (!frame_due(at)) return p;
+    p.time = draw(at);
     p.drawn = true;
     return p;
 }
@@ -184,6 +284,8 @@ void TickRunner::settle(double now) {
     game_clock_.settle(static_cast<double>(ticks_) / tick_hz_);
     measure_.settle(now);
     fixed_.reset(now);
+    owed_ = 0;
+    reschedule_ = false;
     settled_ = true;
 }
 

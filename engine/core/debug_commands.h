@@ -27,6 +27,7 @@
 // nullptr.
 #pragma once
 
+#include "core/debug_script.h"
 #include "core/log.h"
 #include "core/result.h"
 
@@ -230,7 +231,8 @@ Registry* active();
 void set_active(Registry* registry);
 
 // Arbeitet Befehlszeilen ab: je Aufruf von step (einmal je gezeichnetem Bild) alle Zeilen, bis eine wartet, scheitert
-// oder die Engine beenden will. Ein Skript und der Live-Kanal haben je einen eigenen Abarbeiter.
+// oder die Engine beenden will. Ein Skript und der Live-Kanal haben je einen eigenen Abarbeiter. Schleifen und
+// Bedingungen: core/debug_script.h.
 class Runner {
 public:
     enum class State : uint8_t { Idle, Waiting, Failed, Quit };
@@ -249,23 +251,18 @@ public:
     void clear();  // alles verwerfen, Zustand Idle
 
     State state() const { return state_; }
-    bool busy() const { return waiting_ || next_ < lines_.size(); }
+    bool busy() const { return waiting_ || script_.pending(); }
     int quit_code() const { return quit_code_; }
     int line_number() const { return current_; }  // Zeile des zuletzt begonnenen Befehls (ab 1), 0 ohne
     const std::string& waiting_for() const;
 
 private:
-    struct Line {
-        int number = 0;
-        std::string text;
-    };
     void fail(Output& out, std::string_view text);
 
     const Registry& registry_;
     std::string label_;
     bool line_numbers_ = false;
-    std::vector<Line> lines_;
-    size_t next_ = 0;
+    Script script_;
     int numbered_ = 0;
     std::optional<Outcome> waiting_;
     int waited_ = 0;

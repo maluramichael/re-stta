@@ -132,6 +132,10 @@ public:
     // Ein Tick der Fahrt mit der Dauer dt: schreibt pose. true genau im Tick, in dem die Fahrt endet (danach meldet
     // die Steuerung ScriptSignal "camera", mission/script.h kSignalCamera). Ohne Fahrt: nichts, false.
     bool step_script(input::CameraPose& pose, double dt);
+    // Integration Welle 9 (w9-sequenzen, 13.28): Kamera einer Skriptsequenz je Tick auf eine Pose halten. Ohne laufende
+    // Fahrt beginnt eine ohne Weg (sie endet nie von selbst, nur über end_script); sonst nur Ziel und Augpunkt ersetzen,
+    // ohne Logzeile und ohne Ende-Meldung (begin_script je Tick schriebe je Tick eine Zeile und meldete "camera").
+    void hold_script(vec3 target, vec3 eye);
 
 private:
     const Heightfield& ground_;

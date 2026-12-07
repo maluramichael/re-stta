@@ -791,3 +791,50 @@ TEST("mission: C1M6 Sequenzen und Rückholzone des Siegwegs gibt es in der Insta
     CHECK_EQ(starts, 6);
     CHECK_EQ(zones, 4);  // Create, Activate, Lock, Unlock
 }
+
+TEST("mission: C1M6 stehende Mauern und Geschützstände lösen keinen Knoten aus (nur Soldaten)") {
+    Run r;
+    r.to_state_5();
+    // Probelauf Welle 9: die Festungsmauer bei (549, 1151) steht in der Region eines Knotens SS4.
+    for (const game::units::UnitKind kind : {game::units::UnitKind::Structure, game::units::UnitKind::Vehicle}) {
+        const UnitId id = add_unit(r.host, Side::Human, "", 0);
+        r.host.units_.find(id)->kind = kind;
+        r.node("SS4", id);
+        r.node("SS3", id);
+        CHECK_EQ(r.script.state(), 5);
+        CHECK((r.script.bits() & (kC1m6BitSs3 | kC1m6BitSs4)) == 0);
+    }
+    r.node("SS4", r.catcher);
+    CHECK_EQ(r.script.state(), 12);
+}
+
+TEST("mission: C1M6 Türen und Owen der Sequenzen (0x93d), Owen im Zug muss an Bord") {
+    Run r;
+    // initialize meldet die Türen als Rolle 0 und 1 (ssc1m6init, fn_502e40).
+    const UnitId pod = add_unit(r.host, Side::Human, "PodDoor_A", game::units::UnitNoSelect);
+    const UnitId fort = add_unit(r.host, Side::Human, "FortDoor_A", game::units::UnitNoSelect);
+    r.sequence_message(0x93d, 0, pod);
+    r.sequence_message(0x93d, 1, fort);
+    CHECK_EQ(r.script.role(0), pod);
+    CHECK_EQ(r.script.role(1), fort);
+    r.to_state_c();
+    // Wie der Abspieler ihn anlegt: Soldat des Zugs (fn_4f2740 mit Zugplatz) ohne Platz in der .plt.
+    r.owen = add_unit(r.host, Side::Human, "Col Owen", game::units::UnitStrikeTeam, kC1m6OwenType);
+    r.sequence_message(0x93d, 2, r.owen);
+    REQUIRE(r.sequence_ended(kC1m6SeqS4));
+    r.seconds(23.4);
+    REQUIRE(r.script.state() == 14);
+    r.node("SS3", r.owen);
+    CHECK_EQ(r.script.state(), 15);
+    r.seconds(45.2);
+    r.seconds(120.1);
+    r.seconds(20.1);
+    REQUIRE(r.script.state() == 18);
+    REQUIRE(r.sequence_ended(kC1m6SeqRetIn));
+    for (const UnitId id : {r.lieutenant, r.catcher, r.rifle}) r.board(id);
+    CHECK_EQ(r.script.state(), 18);  // Owen steht noch im Feld
+    r.board(r.owen);
+    CHECK_EQ(r.script.state(), 19);
+    r.seconds(22.2);
+    CHECK(r.host.outcome == MissionOutcome::Won);
+}

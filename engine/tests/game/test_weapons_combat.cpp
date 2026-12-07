@@ -244,6 +244,10 @@ TEST("game: Granate fliegt im Bogen zum Zielpunkt und trifft die eigenen Leute n
     const std::vector<UnitId> team = squad(f, {0, 0, 0}, kNoType);
     const UnitId side = f.soldier({1.5f, 0.55f, 0}, kNoType);
     const UnitId car = f.add(kVehicle, UnitKind::Structure, Side::Computer, {73, 0, 0}, 100.0f);
+    f.step(90);
+    CHECK_EQ(f.count(EventKind::WeaponFired), 0);  // von selbst feuert der Granatwerfer nie
+    f.at(lead).order.kind = OrderKind::Attack;
+    f.at(lead).order.target = car;
     f.step(1);
     // Ein Schuss, eine Granate im Bogen: Flugzeit = Abstand / SPD 40.
     CHECK_EQ(f.count(EventKind::WeaponFired), 1);
@@ -255,7 +259,7 @@ TEST("game: Granate fliegt im Bogen zum Zielpunkt und trifft die eigenen Leute n
     // vz = dz / T + 4.9 T (0x55c5f4 = -4.9): Scheitel über dem Start.
     CHECK_NEAR(g.velocity.z, (g.aim.z - g.start.z) / g.flight_time + 4.9f * g.flight_time, 1e-4f);
     float apex = 0.0f;
-    while (!f.proj.projectiles().empty() && f.tick < 200) {
+    while (!f.proj.projectiles().empty() && f.tick < 300) {
         apex = std::max(apex, f.proj.projectiles()[0].position.z);
         f.step(1);
     }
@@ -277,7 +281,6 @@ TEST("game: Granate fliegt im Bogen zum Zielpunkt und trifft die eigenen Leute n
             const float dd = distance(f.at(car).position + vec3{0, 0, 2.0f}, boom->pos);
             CHECK_NEAR(e.value, 50.0f * (1.0f - 0.5f * dd / 15.0f), 1e-3f);
         }
-    (void)lead;
     (void)side;
     (void)team;
 
@@ -441,50 +444,44 @@ TEST("game: Plasma-Bug und Granate mit den Werten der Installation") {
     // C3M4: Führer Typ 123 mit Granatwerfer 160, elf Kameraden, Bauwagen in 73 m: kein Schaden am Team in 10 s.
     {
         Fixture f(a, mods.value());
-        f.soldier({0, 0, 0}, kLauncher, 123);
+        const UnitId lead = f.soldier({0, 0, 0}, kLauncher, 123);
         squad(f, {0, 0, 0}, kNoType);
         f.soldier({1.5f, 0.55f, 0}, kNoType);
         const UnitId car = f.add(kVehicle, UnitKind::Structure, Side::Computer, {73, 0, 0}, 100.0f);
+        f.step(150);
+        CHECK_EQ(f.count(EventKind::WeaponFired), 0);  // ohne Befehl kein Schuss
+        f.at(lead).order.kind = OrderKind::Attack;
+        f.at(lead).order.target = car;
         f.step(300);
         int hurt = 0;
         CHECK_NEAR(f.human_damage(&hurt), 0.0f, 0.0f);
         CHECK_EQ(hurt, 0);
-        CHECK(f.count(EventKind::WeaponFired) >= 2);  // Takt 1 / SPD 0.5 = 2 s
+        CHECK_EQ(f.count(EventKind::WeaponFired), 1);  // ein Schuss je Befehl
         int car_hits = 0;
         for (const GameEvent& e : f.log) car_hits += e.kind == EventKind::UnitDamaged && e.unit == car;
         CHECK(car_hits > 0);  // die Explosion liegt am Bauwagen (Schaden an Panzerung oder Gesundheit)
     }
 }
 
-// ---------------------------------------------------------------- Integration Welle 8: Zielwahl und Sicht im Gefecht
+// ---------------------------------------------------------------- Zielwahl und Sicht im Gefecht
 
-TEST("game: Krieger auf einem Soldaten versperrt den Kameraden die Sicht nicht, das Geschoss trifft den Bug") {
-    // Lauf C1M2 (Integration Welle 8): Ein Krieger stand im Nahkampf auf dem Soldaten, den er angriff; der Soldat
-    // versperrte allen Kameraden die Sicht, niemand schoss. ABWEICHUNG: Einheiten auf der Fläche des Ziels versperren
-    // nicht, eigene Leute dort fängt das Geschoss nicht ab.
+TEST("game: Arbeiter auf dem Wanzenloch versperren die Sicht auf das Loch nicht") {
+    // 13.40 a, seit Welle 9 nur noch an Strukturen: Das Loch hat keinen Beweger, Arbeiter stehen darauf.
     AttrTable a = make_attr();
-    row(a, 26).stats.hp = 35;
+    row(a, 27).stats.hp = 10;
     Fixture f(std::move(a));
     const UnitId shooter = f.soldier({0, 0, 0}, kRifle);
-    const UnitId victim = f.soldier({10, 0, 0}, kNoType);
-    const UnitId bug = f.add(26, UnitKind::Bug, Side::Computer, {10.3f, 0, 0}, 35.0f);
-    f.at(bug).radius = 1.0f;
-    f.step(60);
-    CHECK(f.count(EventKind::WeaponFired) > 0);
-    int bug_hits = 0, victim_hits = 0;
-    for (const GameEvent& e : f.log) {
-        if (e.kind != EventKind::UnitDamaged) continue;
-        bug_hits += e.unit == bug;
-        victim_hits += e.unit == victim;
-    }
-    CHECK(bug_hits > 0);
-    CHECK_EQ(victim_hits, 0);
-    CHECK_EQ(f.at(shooter).target, bug);
+    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {20, 0, 0}, 150.0f);
+    f.at(hole).radius = 5.0f;
+    const UnitId worker = f.add(27, UnitKind::Bug, Side::Computer, {16, 0, 0}, 10.0f);
+    f.step(30);
+    CHECK_EQ(f.at(shooter).target, hole);
+    CHECK(f.at(hole).health < 150.0f);
+    CHECK_NEAR(f.at(worker).health, 10.0f, 0.0f);
 }
 
 TEST("game: Wanzenloch bleibt nicht Ziel, wenn ein Bug näher kommt") {
-    // Lauf C1M2: Das Strike-Team hielt das Wanzenloch als Ziel, während ein Krieger im Team angriff. ABWEICHUNG
-    // (Integration Welle 8): Strukturen haften nicht, der nächste erfasste Gegner geht vor.
+    // target_find_nearest_423260: Das Ziel hält nur 0,4 s (0x3ecccccd), dann gewinnt wieder der nächste Gegner.
     AttrTable a = make_attr();
     row(a, 26).stats.hp = 35;
     Fixture f(std::move(a));
@@ -493,6 +490,8 @@ TEST("game: Wanzenloch bleibt nicht Ziel, wenn ein Bug näher kommt") {
     f.step(5);
     CHECK_EQ(f.at(s).target, hole);
     const UnitId bug = f.add(26, UnitKind::Bug, Side::Computer, {4, 3, 0}, 35.0f);
-    f.step(2);
+    f.step(1);
+    CHECK_EQ(f.at(s).target, hole);  // noch in der Haltezeit
+    f.step(13);                      // 0,4 s sind 12 Ticks
     CHECK_EQ(f.at(s).target, bug);
 }

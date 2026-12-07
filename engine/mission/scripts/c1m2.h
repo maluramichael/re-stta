@@ -66,8 +66,8 @@
 // RetrievalCalled, UnitKilled, ScriptSignal "node:..." (Steuerung) und die Eingangsmarke kSignalFlybyEnd; schreibt
 // SequenceStart (mission::start_sequence, a = Index in c1m2_sequences()), RetrievalZone (mission::retrieval_zone) und
 // den Zieltext über ScriptHost::show_objective_text. Was im Original an andere Objekte geht und keine eigene Art hat
-// (Kartenobjekte zeigen und verbergen ohne Welt, Wanzenlöcher nach Modus, Überflüge, Explosionen und Leuchtkörper),
-// bleibt ausgehende ScriptSignal mit Präfix "c1m2_" (13.27 d).
+// (Kartenobjekte zeigen und verbergen ohne Welt, Überflüge, Explosionen und Leuchtkörper), bleibt ausgehende
+// ScriptSignal mit Präfix "c1m2_" (13.27 d); den Modus der Wanzenlöcher liest mission/bugholes (kSignalBugholeMode).
 #pragma once
 
 #include "core/math.h"
@@ -200,9 +200,8 @@ inline constexpr int32_t kC1m2MessageDropshipLeave = 0x92c; // Landungsschiff, s
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text), 13.27 d
 
 // Ausgehend (das Skript sendet; ohne eigene Art in game/events.h):
-// Modus der Wanzenlöcher setzen (computer_state3_send_353_4b2d30: 0x353 an alle Löcher, deren Datei id = a hat),
-// a = id (3), b = Modus (1 alarmiert, mission::HoleMode::Alert).
-inline constexpr std::string_view kSignalC1m2BugholeMode = "c1m2_bughole_mode";
+// Den Modus der Wanzenlöcher (computer_state3_send_353_4b2d30) schickt das Skript mit mission::kSignalBugholeMode
+// (mission/bugholes.h, a = Datei-id 3, b = Modus 1 alarmiert).
 // Dinge der Umgebung in Zustand 4 (nur Darstellung): a = Art (Instanz 0xef Überflug, 0x7b Leuchtkörper, Effekt 0x23
 // oder 0x24 Explosion), pos = Ort, value = Größe (nur Explosion).
 inline constexpr std::string_view kSignalC1m2Ambient = "c1m2_ambient";

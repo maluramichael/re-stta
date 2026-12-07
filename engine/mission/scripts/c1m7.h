@@ -198,7 +198,9 @@ inline constexpr std::string_view kSignalC1m7Launch = "launch_v";
 //   0x260  Logzeile "set to non-passive"; entfernt Einträge 0x14, Feld +0x50 = 2, 0x17 an +0xc8 (L_42887e; offen)
 //   0x232  Gehirn tragen, pos = Richtung (L_427ea6, Liste +0x30)
 //   0x421  value = Deckkraft (auf 0..1 begrenzt, mal den Farben des Modells, L_4292e8): Ausblenden am Ausgang
-//   0x20   b 4 an den Steuerblock (Bedeutung offen)
+//   0x20   b 4 an den Beweger (+0xc8, c1m7_enable_sigma5_4d1c00); vermutet die höchste Kostenklasse der Wegsuche: die
+//          Kanten der Grube von Sigma 5 haben Klasse 3 (Test "Grube von Sigma 5"), mit der Vorgabe 1 findet die
+//          Bewegung keinen Weg, und "Haul the brain away" kommt nie. Für den Sieg nötig.
 // Direkte Schreibzugriffe des Originals auf die Flags der Einheit (keine Nachricht) als Marke kSignalC1m7UnitFlags.
 // Umgesetzt statt Marke: 0x225 SetDormant (L_427bf8: b != 0 setzt Flag 0x1000000 +0x18 und nimmt die Einheit aus dem
 // Zähler der Rückholzone) = UnitAsleep; 0x228 Visible (L_427cfa: b = 0 verbirgt das Modell, Schalter 0x240) =

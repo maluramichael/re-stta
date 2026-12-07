@@ -39,8 +39,7 @@
 //   1 Create, 2 Destroy           -> create(), destroy()
 //   6 Zeitgeber in ms             -> eigener Zähler in Sekunden, vor Nachricht 8 im selben Tick
 //   8 je Bild                     -> tick(): erst alle neuen Ereignisse, dann on_frame()
-//   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>"; das Original prüft Flag 0x10000 der Einheit, hier
-//                                    lebende Einheit der Partei Human, kein Objekt (vermutet: Terraner)
+//   0x913 Knoten betreten         -> ScriptSignal "node:<Notiz>", nur lebende Soldaten der Partei Human (siehe on_node)
 //   0x915 Landung                 -> DropshipLanded, nur die erste (13.27 c; C1M6 hat ein Landungsschiff, sDROP)
 //   0x916 Landungsschiff fertig   -> DropshipDone
 //   0x91a Terraner tot            -> UnitKilled der Partei Human
@@ -208,10 +207,14 @@ void C1m6Script::on_message(ScriptHost& host, int32_t msg, int32_t b, UnitId uni
     }
 }
 
-// 0x913: Knoten betreten.
+// 0x913: Knoten betreten. Das Original prüft das Typflag 0x10000 (Terraner), das nach units/st_db_attr.txt auch die
+// Festungsmauern tragen; die Nachricht entsteht dort aber nur beim Knotenwechsel einer bewegten Einheit
+// (vehicle_set_node_4a0bf0). Die Steuerung der Engine meldet auch stehende Strukturen und Geschützstände: in C1M6
+// löste die Mauer (549, 1151) beim ersten Tick SS4 aus, die Sequenz s4 lief damit mit der Mauer als Darsteller
+// (Probelauf Welle 9). Darum hier nur lebende Soldaten der Partei Human.
 void C1m6Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
     const Unit* u = host.units().find(unit);
-    if (!u || !u->alive() || u->side != Side::Human || u->kind == game::units::UnitKind::Object) return;
+    if (!u || !u->alive() || u->side != Side::Human || u->kind != game::units::UnitKind::Soldier) return;
     const auto is = [&](std::string_view n) { return files::iequals(note, n); };
     if (is("SS1")) {  // 0x5690b8
         bits_ |= kC1m6BitSs1;

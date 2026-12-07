@@ -59,8 +59,6 @@ using game::units::Unit;
 using game::units::UnitId;
 using game::units::UnitKind;
 
-constexpr float kPi = 3.14159265358979f;
-
 bool starts_with(std::string_view s, std::string_view p) { return s.size() >= p.size() && s.substr(0, p.size()) == p; }
 
 // Flag 0x10000 der Einheit (+0x18), das die Knotenauslöser (0x913) und die Zähler der Zonen (rzone_table_update_4f2b10)
@@ -137,24 +135,19 @@ void C1m4Script::create(ScriptHost& host) {
     trucks_left_ = v.trucks;
     start_sequence(host, C1m4Sequence::Init);  // +0x40
     // Transporter (dispatch_113_49ade0 mit Typ 0xc9, Spieler aus send_11b_49adc0): Lage und Drehung kommen im Original
-    // aus den Einträgen MITransport12/13/15 der Sequenz c1m4_init.SSE (+0x44, Quaternion +0x50 dreht (0, -1, 0)).
-    // ABWEICHUNG: Das Skript liest keine Sequenzen; Lage hier vom Knoten truck1..3 (dessen Kanten Create sperrt, im
-    // Wegnetz von c1m4 rund 1 m bis 10 m neben dem Startpunkt der Sequenz, vermutet), Blick (0, -1, 0) ohne Drehung.
+    // aus den Einträgen MITransport12/13/15 der Sequenz c1m4_init.SSE (+0x44, Quaternion +0x50 dreht (0, -1, 0)), hier
+    // aus c1m4_transports() mit Blick zum Lenkpunkt. Sie stehen von Anfang an sichtbar am Depot.
     for (size_t i = 0; i < trucks_.size(); ++i) {
+        const C1m4Transport& t = c1m4_transports()[i];
         SpawnRequest req;
         req.type = static_cast<game::units::TypeId>(v.transport_type);
         req.side = Side::Human;
-        req.position = host.node_position(c1m4_transports()[i].node).value_or(vec3{});
-        req.yaw = -kPi / 2;
+        req.position = t.start;
+        req.yaw = std::atan2(t.steer.y - t.start.y, t.steer.x - t.start.x);
         trucks_[i] = host.spawn(req);
-        if (Unit* u = host.units().find(trucks_[i])) {
-            u->kind = UnitKind::Vehicle;
-            // Flags +0x18 &= ~0x400000. Vermutet: Bit 0x400000 = im Objektraster (grid_visit_collect_4f1610 fragt mit
-            // dieser Maske ab, C1M5); ohne es findet keine Zielwahl den Transporter, gezeichnet wird er erst als
-            // Billboard nach der Abfahrt (+0xe0, Typ 0xc9 hat kein Modell). Gegenstück: UnitHidden (die Bug-KI
-            // übergeht verborgene Einheiten), bis zur Abfahrt.
-            u->flags |= game::units::UnitHidden;
-        }
+        // Flags +0x18 &= ~0x400000. Vermutet: Bit 0x400000 = im Objektraster (grid_visit_collect_4f1610 fragt mit
+        // dieser Maske ab, C1M5); ohne es findet keine Zielwahl und kein Geschoss den Transporter.
+        set_truck_parked(host, trucks_[i], true);
     }
     pending_ = -1;
     start_sequence(host, C1m4Sequence::DropShip);  // +0x3c
@@ -300,7 +293,8 @@ void C1m4Script::on_terran_killed(ScriptHost& host, UnitId unit) {
         --trucks_left_;
         host.play_effect(v.truck_lost_effect, at_unit(unit));
         detach_truck(host, static_cast<int>(i));
-        // Flags +0x18: Bit 0x400000 aus (UnitHidden wie in Create), 0x40 an und Nachricht 0x1c15 (Bedeutung offen).
+        // Flags +0x18: Bit 0x400000 aus, 0x40 an und Nachricht 0x1c15 (Bedeutung offen). Vermutet: das Wrack
+        // verschwindet (UnitHidden).
         if (Unit* t = host.units().find(unit)) t->flags |= game::units::UnitHidden;
         if (pending_ >= 0) continue;
         if (trucks_left_ == 2)
@@ -488,7 +482,7 @@ void C1m4Script::activate_trucks(ScriptHost& host) {
     objective_ = 1;
     // Transporter an die Einträge der Sequenz hängen (Bit 0x400000 an, Eintrag +0x90, Bits +0x40 = 4, 0x1c14(0, 1)).
     for (size_t i = 0; i < trucks_.size(); ++i) {
-        if (Unit* u = host.units().find(trucks_[i])) u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden);
+        set_truck_parked(host, trucks_[i], false);  // Bit 0x400000 an
         signal(host, kSignalC1m4SseAttach, static_cast<int32_t>(C1m4Sequence::Transports), static_cast<int32_t>(i),
                0.0f, trucks_[i]);
     }
@@ -526,6 +520,19 @@ void C1m4Script::check_player_units(ScriptHost& host) {
     time_ = 0.0f;
     objective_ = 5;
     host.play_music(c1m4_values().victory_music);  // sound_stream_close_then_play_8_4f2350
+}
+
+// Bit 0x400000 der Transporter: abgestellt sichtbar, aber weder Ziel noch verwundbar (Art Object: die Zielwahl von
+// Bugs, Waffen und Wanzenlöchern und die Bewegung übergehen sie). Wählbar sind sie nie.
+void C1m4Script::set_truck_parked(ScriptHost& host, UnitId id, bool parked) {
+    Unit* u = host.units().find(id);
+    if (!u) return;
+    u->kind = parked ? UnitKind::Object : UnitKind::Vehicle;
+    u->flags |= game::units::UnitNoSelect;
+    if (parked)
+        u->flags |= game::units::UnitInvulnerable;
+    else
+        u->flags &= ~static_cast<uint32_t>(game::units::UnitInvulnerable);
 }
 
 // mitransport_reset_4b6620

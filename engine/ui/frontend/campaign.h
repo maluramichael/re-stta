@@ -8,9 +8,9 @@
 // (front_end.cpp). oberflaeche.md 3.1 nennt 0x27 "Einsatz laden"; belegt ist die Übersicht mit c4 (Speichern),
 // c5 (weiter zur Kampagne) und c6 (zurück).
 //
-// Seiten, die mehr brauchen (Platoon Setup, Ausrüstung, Optionen, Aufrüstungen der Nachbesprechung), erscheinen hier
-// mit ihrem Rahmen und den Knöpfen, die zurückführen; ihr Inhalt folgt mit U8, U10, U11. Seit Welle 7 (w7-kampagne):
-// Nachbesprechung mit Ergebnis und Fortschreiben des Zugs (game/campaign.h), Laden und Speichern 0x25.
+// Die Optionen erscheinen nur mit ihrem Rahmen und den Knöpfen, die zurückführen (U8). Seit Welle 7 (w7-kampagne):
+// Nachbesprechung mit Ergebnis und Fortschreiben des Zugs (game/campaign.h), Laden und Speichern 0x25. Seit Welle 9
+// (w9-kampagne): Platoon Setup mit Reserve und Soldatenblatt, AutoSelect, Truppführer (campaign_team.cpp).
 #pragma once
 
 #include "game/campaign.h"
@@ -20,7 +20,9 @@
 #include "ui/frontend/frontend_screen.h"
 
 #include <array>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -36,8 +38,12 @@ const char* outcome_name(mission::MissionOutcome o);
 // Felder (0x8a4) und schaltet NP_OK nur mit zwei nicht leeren Namen aktiv. Klicks: NP_PlatoonLeft/Right +0x98 -1/+1
 // mit cycle_text_send_8a5_527010; NP_NameLeft/Right +0x9c -1/+1 im Kreis 2..0x13; NP_OK kopiert die 0x88 Byte ab +0x18
 // als Vorlage nach Block +0x20 des Front Ends und schließt mit 1; NP_Cancel schließt mit 0.
-// ABWEICHUNG: Die Vorgabenamen stehen nur als Spieltext in der Exe und kommen nicht ins Repo; die Felder beginnen leer.
-// Offen: Liste hinter cycle_text_send_8a5_527010 und Startwerte von +0x98 und +0x9c.
+// Seit Welle 9 belegt (0x5266f0, cycle_text_send_8a5_527010, panel_draw_strings_526d40): +0x98 ist das Zugabzeichen
+// 0..8 (Start 0, InsigniaIcons Bild +0x98 + 1), jede Änderung setzt das Zugnamenfeld auf Locale 0x1bc + Abzeichen;
+// +0x9c ist das Gesicht des Leutnants (Start Gesicht 2, Kreis 2..0x13). Gezeichnet: Zeile 0x3ef mit dem Leutnant,
+// Abzeichen an Bild 1, die Überschriften 0x42f bis 0x432.
+// ABWEICHUNG: Der Vorgabename des Leutnants steht nur als Spieltext in der Exe und kommt nicht ins Repo; sein Feld
+// beginnt leer. Das Gesicht (Bild 2) wird nicht gezeichnet (FrontEndHost lädt keine einzelnen Texturen).
 class NewPlatoonScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x24;
@@ -45,6 +51,9 @@ public:
     static constexpr int kLieutenantBoxId = 0x19;
     static constexpr int kPlatoonLimit = 0xe;
     static constexpr int kLieutenantLimit = 0x10;
+    static constexpr int kLinePlatoonNameBase = 0x1bc;     // locale_text_1bc (0x4aed30)
+    static constexpr int kLineNewPlatoonGreeting = 0x3ef;  // "%s" = Leutnant
+    static constexpr int kLineNewPlatoonHeadings = 0x42f;  // 0x42f..0x432
 
     explicit NewPlatoonScreen(FrontEndContext& ctx);
     void on_open() override;
@@ -56,16 +65,19 @@ public:
     const FrameRefs& frame() const { return frame_; }
     EditBox* platoon_box() const { return platoon_; }
     EditBox* lieutenant_box() const { return lieutenant_; }
+    int insignia() const { return insignia_; }
 
 private:
     void on_click(int id) override;
     void update_ok();
+    void set_insignia(int value);
 
     FrameRefs frame_;
+    FrameRefs insignia_icons_;
     EditBox* platoon_ = nullptr;
     EditBox* lieutenant_ = nullptr;
-    int value_98_ = 0;
-    int value_9c_ = 2;
+    int insignia_ = 0;    // +0x98
+    int value_9c_ = 2;    // +0x9c
 };
 
 // ---------------------------------------------------------------- 0x25 Laden und Speichern (entry_25_message_525b70)
@@ -97,6 +109,8 @@ public:
     static constexpr int kKind = 0x25;
     static constexpr int kNameBoxId = 0x25;      // eigene Kennung des Eingabefelds (das Original hält es nur in +0x1c)
     static constexpr int kNameLimit = 0x40;      // Grenze des Eingabefelds (push 0x40 bei 0x525eac)
+    static constexpr int kLineLoadTitle = 0x3eb;  // widget_draw_5263a0
+    static constexpr int kLineSaveTitle = 0x3ec;
     static constexpr Argb kTextColour = 0xffcfe1ff;
     static constexpr Argb kEmptyColour = 0xffcf7d9b;
     LoadSaveScreen(FrontEndContext& ctx, bool save);
@@ -169,7 +183,9 @@ private:
 //     (Tabelle 0x58cd38 Eintrag 2), auf Seite 2 unverändert.
 //   0x823: 6 -> Seite 1, 7 -> Seite 3, 8 -> Seite 4; 9 LaunchTeam, 0xa ExitCampaign, 0x11 ExitDebrief: Ausblende und
 //     Art 2 mit der Kennung. Drücken spielt 0x38 und 0x34, Zeiger darüber 0x37.
-//   Zeichnen: Leiste mit Kopfzeile 0x433 (Farbe 0xffe3f5ff, Schatten) mittig über ihrem Bild 1.
+//   Zeichnen: Leiste mit Kopfzeile 0x433 (Farbe 0xffe3f5ff, Schatten) mittig über ihrem Bild 1; ab Bild 2 je Typ mit
+//     [mandatory] eine Zeile "%d/%d %s%s" (0x58b808: Zahl im Strike Team, verlangte Zahl, Typname = Locale 0 + 1 + Typ,
+//     "s" bei einer verlangten Zahl ungleich 1), offen rot, erfüllt grau; ohne Pflicht Zeile 0x403.
 // Die Seiten 0x29 bis 0x2e sind im Original eigene Klassen; hier sind sie Gruppen im Widget-Baum dieses Bildschirms,
 // weil ScreenHost nur dem obersten Bildschirm Eingabe gibt und die Leiste neben den Seiten bedienbar bleiben muss.
 // Zuordnung der Klassen zu ihren Zeichenrückrufen belegt (Direktwert an sorted_entry_add_38_535c60): 0x29 fn_51cc70
@@ -245,16 +261,24 @@ private:
 //   Bild 1000, Zähler "%d/%d" (belegte Plätze 36 bis 56 / Level +0x90) mittig über Bild 2 mit Schatten, rot
 //   (0xffff0000 = 0xffcfe1ff + 0x2f1e01) über der Grenze.
 //   Truppführer: s19 bis s21 an, dann 3 - Level +0x94 mal den höchsten freien Führerplatz aus; die Pfeile s19up bis
-//   s21down aus, bei belegtem Führerplatz an (die Prüfungen find_entry_side_down/up_accepted 0x4b0ec0, 0x4b0df0 sind
-//   nicht nachgebaut, vermutet).
+//   s21down nur an, wenn es in der Richtung einen Typ gibt (find_entry_side_down/up_accepted 0x4b0ec0, 0x4b0df0).
+//   Knöpfe (0x520b60): 0x33 AutoSelect (autoselect_squad_521ae0), s19up..s21down wechseln den Spezialisten, Ziehen und
+//   Ablegen zwischen den Plätzen (0x824 bis 0x826); alles in game/campaign.h.
 // LaunchTeam (seit Welle 8): außer auf Seite 2 nur an, wenn game::check_launch (entry_limits_ok_529300) den Zug gegen
 //   missions/<Level>/interface.txt besteht; neu geprüft beim Seitenwechsel und nach jeder Änderung der Ausrüstung
 //   (Nachricht 0x14). Ohne Zug im Speicher bleibt LaunchTeam an (ABWEICHUNG: das Original liest dann hinter einem Nullzeiger).
-// Auswahl eines Platzes (seit Welle 8): Klick auf s1 bis s21 wählt den Soldaten für die Ausrüstung (Nachricht 0x17 an
-//   0x2b). ABWEICHUNG: ohne Klick gilt der erste belegte Platz (im Original zeigt die Ausrüstung dann nichts).
-//   Offen: rote Markierung und Umsetzen der Soldaten.
+// Auswahl (seit Welle 9): gewählt ist beim Anlegen der Leutnant (best_slot_le6_4affd0 in 0x528870); Drücken auf einen
+//   belegten Platz wählt den Soldaten (Nachricht 0x15), markiert ihn rot und beginnt das Ziehen. Die Auswahl hängt am
+//   Soldaten: nach jeder Änderung sortiert 0x14 die Gruppen (swap_best) und die Markierung wandert mit.
+//   ExitCampaign verwirft alle Änderungen (das Original lädt den Zug neu).
+// Seite 3, Platoon Setup (0x2c und 0x2d): Reserve (Rahmen PlatoonSetup 18, p1 bis p36 = Plätze 0..35) bei (640 - w, 0)
+//   mit dem Zugnamen über Bild 1000; Soldatenblatt (Rahmen UnitDescription 11) bei (0, 0): Rang und Name, Abzeichen,
+//   Waffe, Anzug, Medaillen (MedalLeft, MedalRight rollen), Rang, Stufe, Abschüsse, Einsätze, Erfahrung und die sieben
+//   Werte mit dem Anteil des Anzugs (unit_stats_compare_draw_524e90, Lagen aus der Tabelle 0x58b4c0).
+//   Nicht nachgebaut: Gesicht (Bild 401), Umbenennen (Eingabefeld an Bild 400, Nachricht 0x8ab), das Symbol am Zeiger
+//   beim Ziehen.
 // Seite 4, Ausrüstung 0x2e (entry_2e_message_522140, Listen über unit_hires_view_setup_523f00; seit Welle 8):
-//   Rahmen UnitEquip (22) rechts oben, UnitEquipFront (23), UnitEquipWeapon (25, eqw1 bis eqw3), UnitEquipTech (26,
+//   Rahmen UnitEquip (22) bei (0, 0) (seit Welle 9 berichtigt, rect_update_all mit (0, 0)), rechts oben die Reserve, UnitEquipFront (23), UnitEquipWeapon (25, eqw1 bis eqw3), UnitEquipTech (26,
 //   eqt1 bis eqt3), UnitEquipWeaponInventory (27, eqi1 und eqi2 = Waffenplätze +0x88, +0x8c) und
 //   UnitEquipTechInventory (28, eqi3 und eqi4 = Technik +0x90, +0x94) am selben Ursprung. Listen nach
 //   game::weapon_choices und game::tech_choices, je drei sichtbar ab +0x34 bzw. +0x38 (UEWeaponUp/Down 0x7b/0x7c,
@@ -278,7 +302,16 @@ public:
     static constexpr Argb kTextColour = 0xffcfe1ff;
     static constexpr float kTitleAngle = 1.57079637f;  // 0x3fc90fdb
 
-    // Ein Platz des Strike Teams nach entries_apply_5215c0.
+    static constexpr int kRosterSlots = 36;      // Reserve, Zugplätze 0..35
+    static constexpr int kLineShortRankBase = 0x1b1;     // locale_text_1b1 (0x4aecf0)
+    static constexpr int kLineLevelFormat = 0x1bb;       // "%d" = Stufe (0x524e90)
+    static constexpr int kLineStatBase = 0x40d;          // 0x40d..0x413: die sieben Werte
+    static constexpr int kLineEquipTitle = 0x427;
+    static constexpr int kLineDescriptionTitle = 0x428;  // panel_draw_title_428_524da0
+    static constexpr Argb kLabelColour = 0xffff0000;
+    static constexpr Argb kSelectionColour = 0x46ff0000;  // draw_slot_icons_520a00
+
+    // Ein Platz des Strike Teams oder der Reserve nach entries_apply_5215c0 bzw. copy_entry_states_5208e0.
     struct StrikeSlot {
         bool used = false;
         std::string icon;  // Typname bzw. MiscIcons-Kennung als Text ("MiscIcons:3"); leer ohne Symbol
@@ -313,6 +346,9 @@ public:
     const std::array<StrikeSlot, kStrikeSlots>& strike_slots() const { return slots_; }
     int strike_count() const;
     int strike_limit() const;
+    const std::array<StrikeSlot, kRosterSlots>& roster_slots() const { return roster_slots_; }
+    int roster_count() const;
+    const FrameRefs& roster() const { return roster_; }
     int icon_mode() const { return icon_mode_; }
 
     // ---------------------------------------------------------------- Nachbesprechung (seit Welle 7)
@@ -340,7 +376,18 @@ public:
 
     // ---------------------------------------------------------------- Start und Ausrüstung (seit Welle 8)
     const game::LaunchCheck& launch_check() const { return launch_; }
-    int selected_slot() const { return selected_slot_; }  // Zugplatz 36..56 des gewählten Soldaten, -1 keiner
+    // Zeile des Kastens in der Leiste (slot_list_draw_529020): ein Typ mit [mandatory].
+    struct Required {
+        int type = 0;
+        int have = 0;   // count_slots_or_matching_529280
+        int need = 0;   // Eintrag +0x10
+        bool reached = false;
+    };
+    const std::vector<Required>& required() const { return required_; }
+    static constexpr int kLineNoRequired = 0x403;       // keine Pflichtausrüstung
+    static constexpr Argb kRequiredOpen = 0xffff0000;
+    static constexpr Argb kRequiredDone = 0xff67707f;   // 0xff68707f - 0x10000
+    int selected_slot() const { return selected_slot_; }  // Zugplatz 0..56 des gewählten Soldaten, -1 keiner
     // Sichtbare Einträge der Listen (Typ, -1 leer) und der gewählte Gegenstand (Klick auf eqw/eqt), -1 keiner.
     const std::array<int, 3>& weapon_list() const { return weapon_shown_; }
     const std::array<int, 3>& tech_list() const { return tech_shown_; }
@@ -357,9 +404,28 @@ public:
                                        int first);
 
 private:
+    struct Team;  // Soldaten und Regeln für eine Änderung (campaign_team.cpp)
+
     void on_click(int id) override;
+    void on_press(int id) override;
     void set_map_mode(int mode);
+    // Plätze, Platoon Setup
+    StrikeSlot apply_slot(Button* b, const game_data::SavedUnit* unit, bool base_icon);
     void apply_strike_team();
+    void apply_roster();
+    std::unique_ptr<Team> make_team() const;  // nullptr ohne Zug oder interface.txt
+    void commit_team(Team& team);             // 0x14 mit 0: sortieren, Zug übernehmen, Anzeige und Start neu
+    void select_lieutenant();
+    void finish_drag();
+    void run_auto_select();
+    void specialist_click(int id);
+    void draw_slot_marks(Canvas& canvas, const FrameRefs& frame, int first_button, int first_slot,
+                         std::span<const StrikeSlot> slots) const;
+    void draw_roster(Canvas& canvas) const;
+    void draw_description(Canvas& canvas) const;
+    void draw_page_title(Canvas& canvas, int frame, int line, const RectF& origin) const;
+    void draw_required(Canvas& canvas) const;
+    void update_medal_buttons();
     void draw_briefing(Canvas& canvas) const;
     void draw_map(Canvas& canvas) const;
     void draw_strike_team(Canvas& canvas) const;
@@ -378,8 +444,7 @@ private:
     void open_equipment();
     void refresh_equipment();
     void equip_click(int id);
-    void store_soldier(const game::units::Soldier& s);
-    std::optional<game::units::Soldier> selected_soldier();
+    bool equip_change(int id);  // Vorgaben oder Ablegen; true, wenn sich der Zug geändert hat
     void draw_equipment(Canvas& canvas) const;
     void set_item_button(const FrameRefs& refs, int id, int type);
     // Hilfsrahmen aus b2d (versteckt, nur für Texturen und Lagen ihrer Bilder).
@@ -429,6 +494,7 @@ private:
     // Start und Ausrüstung
     std::optional<game_data::InterfaceTable> interface_;
     game::LaunchCheck launch_;
+    std::vector<Required> required_;
     int selected_slot_ = -1;
     FrameRefs equip_front_;
     FrameRefs equip_weapons_;
@@ -441,6 +507,13 @@ private:
     int tech_scroll_ = 0;    // +0x38 (p[0xe])
     int picked_ = -1;
     bool picked_tech_ = false;
+    // Platoon Setup (seit Welle 9)
+    FrameRefs roster_;
+    FrameRefs insignia_icons_;
+    std::array<StrikeSlot, kRosterSlots> roster_slots_{};
+    int drag_from_ = -1;     // Zugplatz, von dem gerade gezogen wird
+    int medal_scroll_ = 0;   // +0x20 des Soldatenblatts
+    std::optional<game_data::PlatoonFile> entry_platoon_;  // Zug beim Anlegen (ExitCampaign)
 };
 
 // ---------------------------------------------------------------- 0x36 Optionen (entry_36_message_5270d0)

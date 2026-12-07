@@ -18,6 +18,9 @@
 //   4. restta.ini im Benutzerordner (platform::user_config_dir(), Ordner wird angelegt).
 //   5. Kein Benutzerordner bekannt: Spielordner (das Schreiben scheitert dann mit Diagnose settings.write).
 //
+// Unbekannte Schlüssel und Abschnitte bleiben beim Schreiben erhalten (Handbuch 10, seit Welle 9): save_settings liest
+// die vorhandene Datei und hängt ihre Zeilen, die setting_keys() nicht kennt, wieder an. Eigene Kommentare nicht.
+//
 // Fehlerbedingung von parse_settings: Error nur, wenn keiner der drei Abschnitte vorkommt (dann ist es keine
 // restta.ini); alles andere ist eine Diagnose mit Vorgabe. Zeile über data::Ini::line_of (seit Welle 4): kaputte
 // und unbekannte Schlüssel tragen ihre Zeile, fehlende Zeile 0; Abschnitt und Schlüssel stehen immer im Text.
@@ -39,7 +42,7 @@ namespace restta::config {
 inline constexpr const char* kSettingsFile = "restta.ini";
 
 // Seit der Vorbereitung von Welle 9 (Handbuch 5 bis 8, Entscheidung 13.44): Werte der Anzeige. Schlüssel in restta.ini
-// [Display] siehe setting_keys() (config/setting_keys.h); Lesen und Schreiben der neuen Schlüssel setzt w9-anzeige um.
+// [Display] siehe setting_keys() (config/setting_keys.h).
 enum class ScreenMode : uint8_t { Window, Borderless, Fullscreen };  // Mode = window|borderless|fullscreen
 enum class BorderStyle : uint8_t { Blur, Black };                     // Borders = blur|black
 
@@ -48,8 +51,8 @@ struct DisplaySettings {
     // vsync an und höchstens 250 Bilder ohne vsync (Entscheidung 13.2, Vorgaben von app::LoopConfig).
     int width = 640;
     int height = 480;
-    // Alter Schlüssel Fullscreen = 0|1 (bis Welle 8): wird weiter gelesen (1 ergibt mode = Fullscreen, wenn Mode
-    // fehlt) und bleibt bis zur Umsetzung von w9-anzeige der Weg der Engine; danach gilt mode.
+    // Alter Schlüssel Fullscreen = 0|1 (bis Welle 8): wird gelesen, wenn Mode fehlt oder ungültig ist (1 ergibt
+    // mode = Fullscreen), und beim Schreiben aus mode gesetzt. Es gilt mode.
     bool fullscreen = false;
     bool vsync = true;
     int max_fps = 250;  // 0 = frei
@@ -64,6 +67,13 @@ struct DisplaySettings {
 // Grenzen für Anzeige-Werte. Unter 640x480 passt das Front End nicht (src/setup/setup.c bietet ebenfalls nur Modi ab
 // 640x480 an).
 inline constexpr int kMinWidth = 640, kMinHeight = 480, kMaxSide = 16384, kMaxFps = 10000;
+inline constexpr float kMaxScaleLimit = 16.0f;  // MaxScale
+
+// Werte wie in restta.ini und bei --mode bzw. --borders (ohne Groß-/Kleinschreibung); nullopt bei Unbekanntem.
+std::optional<ScreenMode> parse_screen_mode(std::string_view v);    // window, borderless, fullscreen
+std::optional<BorderStyle> parse_border_style(std::string_view v);  // blur, black
+const char* screen_mode_name(ScreenMode m);
+const char* border_style_name(BorderStyle b);
 
 struct Settings {
     GameOptions options;
@@ -82,10 +92,12 @@ std::optional<std::string> normalize_language(std::string_view ext);
 Result<Settings> parse_settings(std::string_view text, Diagnostics* diag = nullptr);
 // Ganze Datei als Text mit CRLF.
 std::string format_settings(const Settings& s);
+// Dasselbe mit den Schlüsseln und Abschnitten aus existing, die setting_keys() nicht kennt (Zeilen unverändert).
+std::string format_settings(const Settings& s, std::string_view existing);
 
 // Liest kSettingsFile über die Dateischicht. Error, wenn die Datei fehlt oder parse_settings scheitert.
 Result<Settings> load_settings(const files::FileSystem& fs, Diagnostics* diag = nullptr);
-// Schreibt kSettingsFile in die erste Wurzel; false, wenn das nicht ging.
+// Schreibt kSettingsFile in die erste Wurzel; false, wenn das nicht ging. Unbekannte Schlüssel bleiben (siehe oben).
 bool save_settings(files::FileSystem& fs, const Settings& s);
 
 // Startablauf (siehe oben). Scheitert nie: Im schlimmsten Fall gelten die Vorgaben, die Gründe stehen in diag.

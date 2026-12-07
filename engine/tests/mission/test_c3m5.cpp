@@ -1,0 +1,168 @@
+// Tests des Missionsskripts C3M5 (mission/scripts/c3m5.h): Sieg und Niederlagen nur mit Ereignissen, die Spieler und
+// Systeme erzeugen; mit RESTTA_DATA Tabellen gegen die Exe, Sequenzen und Knoten. Paket w9-skripte-c3.
+#include "test_c3m_mock.h"
+
+#include "mission/bughole_file.h"
+#include "mission/scripts/c3m5.h"
+#include "mission/scripts/scripts.h"
+
+using namespace restta;
+using namespace restta::mission;
+using namespace restta::mission::scripts;
+using game::EventKind;
+using game::units::kNoUnit;
+using game::units::Side;
+using game::units::UnitId;
+using game::units::UnitKind;
+
+namespace {
+
+struct Run : C3mRun<C3m5Script> {
+    UnitId consort_unit = kNoUnit, plasma = kNoUnit, lair = kNoUnit;
+
+    explicit Run(nav::NavMesh* mesh = nullptr) {
+        host.mesh = mesh;
+        host.nodes = {{"RZone", {150, 1100, 80}}, {"RDoor", {150, 1090, 80}}, {"SS5", {400, 900, 60}}};
+        make_team({150, 1200, 80});
+        const C3m5Values& v = c3m5_values();
+        consort_unit = add(v.consort_type, Side::Computer, UnitKind::Bug, {500, 700, 50}, "LEADER");
+        plasma = add(v.plasma_type, Side::Computer, UnitKind::Bug, {900, 900, 50});
+        lair = add(34, Side::Computer, UnitKind::Structure, {700, 500, 40}, std::string(kC3m5Lair));
+        create();
+        step();
+    }
+    void dialogue(int n) {
+        REQUIRE(!host.dialogues.empty());
+        CHECK_EQ(host.dialogues.back(), n);
+        push(EventKind::DialogueFinished, kNoUnit, n);
+    }
+    // Intro, SS1, Consort am Bau, Cheng in der Nähe: SS6.
+    void to_ss6() {
+        end_sequence(kC3m5SeqIntro);
+        dialogue(kC3m5Ss1);
+        unit(consort_unit).position = unit(lair).position;  // Bewegung der Engine
+        step();
+        REQUIRE((script.events() & kC3m5AtLair) != 0);
+        unit(script.cheng()).position = {unit(lair).position.x - 100, unit(lair).position.y, unit(lair).position.z};
+        step();
+        dialogue(kC3m5Ss6);
+    }
+};
+
+}  // namespace
+
+TEST("mission: C3M5 Fabrik und Create legen an, was das Original anlegt") {
+    auto made = make_c3m5();
+    REQUIRE(made != nullptr);
+    CHECK_EQ(made->name(), std::string_view("C3M5"));
+    Run r;
+    CHECK_EQ(r.count("C3M5: Create"), 1);
+    CHECK_EQ(r.script.consort(), r.consort_unit);
+    CHECK_EQ(r.script.lair(), r.lair);
+    CHECK_EQ(r.script.plasma_left(), 1);
+    CHECK(r.unit(r.consort_unit).has(game::units::UnitScripted));
+    CHECK(!r.unit(r.script.cheng()).has(game::units::UnitAsleep));  // 0x915 im ersten Bild
+    CHECK_EQ(r.zone_count(RetrievalAction::Create, "RZone"), 1);
+    CHECK_EQ(r.host.objective_lines.back(), 0x361);
+    REQUIRE(r.running(kC3m5SeqIntro));
+}
+
+TEST("mission: C3M5 Sieg: Consort zum Bau, Angriff, Consort tot, Rückholung") {
+    Run r;
+    r.end_sequence(kC3m5SeqIntro);
+    r.dialogue(kC3m5Ss1);
+    CHECK(r.unit(r.consort_unit).order.kind == game::units::OrderKind::Move);
+    CHECK_EQ(r.host.objective_lines.back(), 0x362);
+    r.node("SS5", r.script.cheng());
+    r.dialogue(kC3m5Ss5);
+    r.seconds(75.5);
+    r.dialogue(kC3m5Ss2);
+    r.seconds(120.5);
+    r.dialogue(kC3m5Ss3);
+    r.seconds(60.5);
+    r.dialogue(kC3m5Ss4);
+    r.seconds(26);
+    CHECK_EQ(r.count("C3M5: Start Nova strike"), 1);
+    CHECK_EQ(r.count("C3M5: End stampede."), 1);
+    r.killed(r.plasma);
+    CHECK_EQ(r.count_signal(kSignalC3m5Air, 1), 1);
+    r.unit(r.consort_unit).position = r.unit(r.lair).position;
+    r.step();
+    CHECK_EQ(r.count_signal(kSignalC3m5Lair), 1);
+    r.unit(r.script.cheng()).position = r.unit(r.lair).position;
+    r.step();
+    r.dialogue(kC3m5Ss6);
+    CHECK_EQ(r.host.objective_lines.back(), c3m5_values().lair_line);
+    r.seconds(3.5);
+    CHECK_EQ(r.count("C3M5: Consort attack"), 1);
+    CHECK(!r.unit(r.consort_unit).has(game::units::UnitScripted));
+    r.killed(r.consort_unit);
+    r.seconds(5.5);
+    r.dialogue(kC3m5Ss7);
+    CHECK_EQ(r.zone_count(RetrievalAction::Activate, "RZone"), 1);
+    r.seconds(1);
+    r.push(EventKind::RetrievalCalled, r.lt);
+    REQUIRE(r.running(kC3m5SeqRetIn));
+    r.end_sequence(kC3m5SeqRetIn);
+    CHECK_EQ(r.zone_count(RetrievalAction::Unlock, "RZone"), 1);
+    r.board_team();
+    r.step();
+    REQUIRE(r.running(kC3m5SeqRetOut));
+    r.seconds(8.5);
+    CHECK_EQ(r.host.outcome, MissionOutcome::Won);
+    CHECK_EQ(r.host.outcome_reason, std::string("Mission completed"));
+}
+
+TEST("mission: C3M5 Niederlagen: Consort vor SS6 tot bzw. Cheng tot") {
+    {
+        Run r;
+        r.killed(r.consort_unit);
+        CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
+        CHECK_EQ(r.host.status_.result_line, c3m5_values().consort_dead_line);
+    }
+    Run r;
+    r.to_ss6();
+    r.killed(r.script.cheng());
+    CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
+    CHECK_EQ(r.host.status_.result_line, c3m5_values().cheng_dead_line);
+}
+
+TEST("mission: C3M5 Tabellen gegen die Exe") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    c3m_check_dialogues(exe, c3m5_dialogues());
+    const C3m5Values& v = c3m5_values();
+    CHECK_EQ(exe.f32(0x579310), v.cheng_at.x);
+    CHECK_EQ(exe.f32(0x579314), v.cheng_at.y);
+    CHECK_EQ(exe.f32(0x579320), v.cheng_facing.x);
+    CHECK_EQ(exe.f32(0x55c8e0), v.perceive_seconds);
+    CHECK_EQ(exe.f32(0x55c51c), v.ss3_seconds);
+    CHECK_EQ(exe.f32(0x55c550), v.ss4_seconds);
+    CHECK_EQ(exe.f32(0x55c310), v.nova_seconds);
+    CHECK_EQ(exe.f32(0x55c8dc), v.attack_seconds);
+    CHECK_EQ(exe.f32(0x55c8e4), v.lair_distance);
+    const uint32_t level = 0x596478 + 21 * 200;
+    CHECK_EQ(exe.cstring(exe.u32(level + 4)), std::string("C3M5"));
+    CHECK_EQ(exe.i32(level + 0x74), v.level_music);
+    c3m_check_strings(exe, {{0x56ddcc, kC3m5NodeRZone},
+                            {0x56ef7c, kC3m5NodeRDoor},
+                            {0x56fc4c, kC3m5NodeSs5},
+                            {0x579adc, kC3m5Leader},
+                            {0x5798a8, "C3M5: Begin mission\n"},
+                            {0x5798c0, "C3M5: Mission completed\n"}});
+}
+
+TEST("mission: C3M5 Sequenzen, Knoten und der Bau der Königin") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    c3m_check_sequences(dir, c3m5_sequences());
+    nav::NavMesh mesh = c3m_mesh(dir, "c3m5");
+    for (const std::string_view note : {kC3m5NodeRZone, kC3m5NodeRDoor, kC3m5NodeSs5, kC3m5Lair})
+        CHECK(mesh.find_by_note(note) != nav::kNoIndex);
+    const files::FileSystem fs(dir);
+    const auto bh = fs.read_text("missions/c3m5/bh_c_1.txt");
+    REQUIRE(bh.has_value());
+    CHECK(bh->find("queen") != std::string::npos);
+}

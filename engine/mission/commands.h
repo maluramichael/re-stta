@@ -25,6 +25,8 @@ enum class CommandKind : uint8_t {
     Hold,       // Stellung halten
     Follow,     // target folgen
     Behaviour,  // Verhaltensmodus behaviour setzen (kein Auftrag)
+    Weapon,     // Waffe in der Hand wechseln: Platz weapon (Nachricht 0x246, HUD weapon_1/2; kein Auftrag, seit der
+                // Integration von Welle 9)
 };
 
 struct Command {
@@ -36,6 +38,7 @@ struct Command {
     vec3 facing;          // Nullvektor = keine
     game::units::Behaviour behaviour = game::units::Behaviour::Normal;
     bool from_player = true;  // false: Skript; Spielerbefehle übergehen Einheiten mit UnitScripted
+    int weapon = -1;          // CommandKind::Weapon: Waffenplatz 0 oder 1 (seit der Integration von Welle 9)
 };
 
 class CommandSink {
@@ -63,6 +66,15 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
             ++n;
             continue;
         }
+        if (cmd.kind == CommandKind::Weapon) {
+            // Nur ein belegter Platz; Auftrag und Ziel bleiben (game::WeaponSystem liest Unit::active_weapon).
+            if (cmd.weapon < 0 || cmd.weapon >= kWeaponSlots ||
+                u->weapons[static_cast<size_t>(cmd.weapon)].type == kNoType)
+                continue;
+            u->active_weapon = cmd.weapon;
+            ++n;
+            continue;
+        }
         UnitOrder o;
         switch (cmd.kind) {
             case CommandKind::Move: o.kind = OrderKind::Move; break;
@@ -70,7 +82,8 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
             case CommandKind::Stop: o.kind = OrderKind::Stop; break;
             case CommandKind::Hold: o.kind = OrderKind::Hold; break;
             case CommandKind::Follow: o.kind = OrderKind::Follow; break;
-            case CommandKind::Behaviour: break;
+            case CommandKind::Behaviour:
+            case CommandKind::Weapon: break;
         }
         o.point = cmd.point;
         o.target = cmd.target;

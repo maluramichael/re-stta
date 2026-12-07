@@ -25,6 +25,7 @@ constexpr double kRandScale = 1.0 / 32767.0;  // 0x55c4ac (3,0518509e-05 als flo
 constexpr float kPi = 3.14159274f;            // 0x40490fdb (spawn_pos_random_439940)
 constexpr uint32_t kInfluencePeriodMs = 2000; // bughole_init_43cba0: timer_ms_add_e0_537530(target, 2000, ...)
 constexpr float kAlarmHoldSeconds = 40.0f;    // 0x55c4c4 (timer_step_43cf80)
+constexpr float kZoneHoldSeconds = 40.0f;     // 0x55c4c4 (tree_time_update_43f270)
 constexpr float kAlarmDecay = 0.2f;           // 0x55c32c
 constexpr float kHitBonus = 5.0f;             // 0x55c344 (Nachricht 6, Bit 0x10000)
 constexpr float kBurstAlarmCap = 8.0f;        // 0x55c380 (limit_scale_439c20)
@@ -483,9 +484,10 @@ void Bugholes::finish_erupt(Bughole& h, UnitList& units, game::EventQueue& event
         if (!spawn_bug(h, kNoType, units, events)) break;
 }
 
-bool Bugholes::zone_alerted(const Bughole& h, const UnitList& units) const {
-    // timer_slot_sync_43b400 liest Bit 0 in +0x20 der Zone. Wer es setzt, ist nicht gelesen (vermutet: Gegner in der
-    // Zone). Hier: ein lebender, sichtbarer Gegner im Radius der Zone (fn_43eb90: 25,0) um das Loch.
+bool Bugholes::enemy_in_zone(const Bughole& h, const UnitList& units) const {
+    // ABWEICHUNG: Im Original setzen die Wachen der Zone das Bit, wenn sie einen Gegner bemerkt haben
+    // (targets_start_43f070 aus den Zuständen der Bug-KI). Die KI der Engine meldet das nicht; hier gilt ein lebender,
+    // sichtbarer Gegner im Radius der Zone (fn_43eb90: 25,0) um das Loch.
     const Unit* hu = units.find(h.unit);
     const Side side = hu ? hu->side : Side::Computer;
     const float r2 = params_.zone_radius * params_.zone_radius;
@@ -495,6 +497,21 @@ bool Bugholes::zone_alerted(const Bughole& h, const UnitList& units) const {
         if (dist_sq(u.position, h.position) <= r2) hit = true;
     });
     return hit;
+}
+
+void Bugholes::update_zone(Bughole& h, const UnitList& units, float seconds) {
+    // Zone des Lochs: jeder Alarm setzt ihre Zeit +0x38 auf 0 (targets_start_43f070), erst nach mehr als 40 s ohne
+    // neuen Alarm fällt Bit 0 in +0x20 wieder (tree_time_update_43f270, flags20_clear_43f180). Der Modus des Lochs
+    // folgt diesem Bit (timer_slot_sync_43b400).
+    // ABWEICHUNG: Eine Zone ohne Wachen (+0x98 = 0) bliebe im Original für immer alarmiert; hier fällt auch sie ab.
+    if (enemy_in_zone(h, units)) {
+        h.zone_alert = true;
+        h.zone_quiet = 0.0f;
+        return;
+    }
+    if (!h.zone_alert) return;
+    h.zone_quiet += seconds;
+    if (h.zone_quiet > kZoneHoldSeconds) h.zone_alert = false;
 }
 
 float Bugholes::influence_sum(const Bughole& h, const UnitList& units) const {
@@ -671,7 +688,13 @@ void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& 
 
     // Treffer (Nachricht 0x219, L_43a473): Bit 0x10000 für den nächsten Einfluss; ist die Gesundheit danach <= 0,
     // Abbau. Das Original prüft die Gesundheit nur hier, nicht in jedem Bild.
+    // Nachrichten der Skripte (0x353) kommen als Marke aus demselben Zeiger.
     events.read(cursor_, [&](const game::GameEvent& e) {
+        if (e.kind == game::EventKind::ScriptSignal && e.text == kSignalBugholeMode) {
+            if (e.b >= 0 && e.b <= static_cast<int32_t>(HoleMode::Special))
+                set_mode_by_id(e.a, static_cast<HoleMode>(e.b));
+            return;
+        }
         if (e.kind != game::EventKind::UnitDamaged) return;
         Bughole* h = find_mut(e.unit);
         if (!h) return;
@@ -736,7 +759,7 @@ void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& 
             case HoleState::Open:
                 if (h.kind != HoleKind::SpawningPoint && !(h.flags & kHoleNoDirection)) near_check(h, units, secs);
                 // timer_slot_sync_43b400: passiv <-> alarmiert nach der Zone; speziell bleibt.
-                h.zone_alert = zone_alerted(h, units);
+                update_zone(h, units, secs);
                 if (h.mode == HoleMode::Passive && h.zone_alert)
                     switch_mode(h, HoleMode::Alert);
                 else if (h.mode == HoleMode::Alert && !h.zone_alert)
@@ -775,6 +798,15 @@ bool Bugholes::set_mode(UnitId hole, HoleMode mode) {
     if (!h || h->state == HoleState::Destroyed) return false;
     switch_mode(*h, mode);
     return true;
+}
+int Bugholes::set_mode_by_id(int32_t id, HoleMode mode) {
+    int n = 0;
+    for (Bughole& h : holes_)
+        if (h.id == id && h.state != HoleState::Destroyed) {
+            switch_mode(h, mode);
+            ++n;
+        }
+    return n;
 }
 bool Bugholes::set_dormant(UnitId hole, bool on) {
     Bughole* h = find_mut(hole);

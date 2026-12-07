@@ -122,8 +122,10 @@ inline constexpr int kC1m6OwenType = 213;
 
 // Wanzenlöcher nach Modus (collect_type_22_by_34e_4e3430 und 0x93a bis 0x93c): a = Modus (Antwort auf 0x34e: 2, 3
 // oder 4), b = 1 (0x344 und 0x342 an jedes Loch dieses Modus; Modus 4 dazu 0x113 an UNIMAN mit Wert 0x19, Lage des
-// Lochs und Richtung zu +0xfc, L_4e3124; vermutet: neue Einheit am Loch). a = 0, b = 2: 0x35c an alle Löcher mit Modus 0 oder 1 (0x93b). Die Modi kennt
-// nur das Wanzenloch-System.
+// Lochs und Richtung zu +0xfc, L_4e3124; vermutet: neue Einheit am Loch). a = 0, b = 2: 0x35c an alle Löcher mit Modus
+// 0 oder 1 (0x93b). Die Modi kennt nur das Wanzenloch-System; vermutet sind sie die Datei-id der bh-Dateien
+// (missions/c1m6: bh_2_x id = 2, bh_3_1 id = 3, bh_4_1 id = 4, alle "dormant"): also Bugholes mit id = a wecken
+// (wake) und aktivieren (set_active).
 inline constexpr std::string_view kSignalC1m6Bugholes = "c1m6_bugholes";
 // Festungsmauern (Typ 0x41, Mensch): a = 1 Flags 0x600000 setzen (flag_list_entries_41_4e3d70), 0 löschen (Create).
 inline constexpr std::string_view kSignalC1m6Fortwalls = "c1m6_fortwalls";

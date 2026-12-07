@@ -26,6 +26,8 @@
 //   1/2, Bit 4       Zeit +0x4c über 4 s (0x55c3b0)     Nachricht 8                              Dialog SS1A
 //   Dialog SS1A      Ende                               0x1717 -> DialogueFinished               Zustand 1, Zieltext
 //                                                                                                0x297 mit Zahl
+//   Wecken           Terraner höchstens 10 m neben      unit_order_step_41fce0: 0x927 ->         UnitAwake
+//                    einem Verwundeten                  wake_wounded
 //   Bit 8            alle sechs Verwundeten wach        0x927 -> UnitAwake                       "Found all wounded
 //                                                                                                troopers", Dialog SS1B
 //   Dialog SS1B      Ende                               DialogueFinished                         Zeiger auf die
@@ -60,6 +62,12 @@
 // Originals ist 0x915, die c1m3_begin_mission_4b3cb0 sich selbst schickt (C1M3 hat kein Landungsschiff, das Strike-Team
 // steht am Lagerfeuer); DropshipLanded der Engine (Tabellenlandung, 13.20) ist darum nie die erste Landung und wird
 // nicht ausgewertet (13.27 c). Ohne eigene Art bleiben die Marken mit Präfix "c1m3_" unten (13.27 d).
+//
+// Wecken (wake_wounded): Im Original gehört es zum Schritt jeder Einheit (unit_order_step_41fce0 0x41fce0, nach der
+// Animation unit_event_cb_4207c0): eine schlafende Einheit (+0x18 Bit 0x1000000) mit +0x28 Bit 0x80000 (das Skript setzt
+// 0x41c mit 0xc0000) meldet 0x927, sobald eine andere Einheit der eigenen Seite höchstens sqrt(0x55c318 = 100) = 10 m
+// entfernt ist. ABWEICHUNG: Die Engine hat dafür kein System der Einheiten; das Skript prüft seine sechs Verwundeten
+// selbst je Tick und schreibt UnitAwake. Ohne Animation des Aufstehens kommt die Meldung sofort.
 #pragma once
 
 #include "core/math.h"
@@ -162,6 +170,7 @@ struct C1m3Values {
     int explosion_effect_a, explosion_effect_b;  // 0x24, 0x23
     int flare_instance;           // 0x7b
     int rzone_entry_flags;        // 1: c1m3_set_retrieval_zone_4b4410 ruft table_add_entry_4f2a80(RZone, 1, 0)
+    float wake_distance_sq;       // 0x55c318 100.0: Quadrat der Entfernung zum Wecken (unit_order_step_41fce0)
 };
 const C1m3Values& c1m3_values();
 
@@ -230,6 +239,7 @@ public:
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_landed(ScriptHost& host);                                  // 0x915
+    void wake_wounded(ScriptHost& host);                               // 0x41fce0 für die Verwundeten
     void on_awake(ScriptHost& host, game::units::UnitId unit);         // 0x927
     void on_unit_killed(ScriptHost& host, const game::GameEvent& e);   // 0x918, 0x919, 0x91a, 0x91c
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
@@ -247,7 +257,7 @@ private:
     void ambient(ScriptHost& host, double seconds);                    // 0x4b4f60
     int on_ground(ScriptHost& host) const;                             // unit_count_flag_filter_497ba0
     int slot_of(game::units::UnitId unit) const;                       // find_slot_tablecc_4b4460
-    void show_count(ScriptHost& host, int count);                      // "%s (%d %s)"
+    void show_count(ScriptHost& host, int count);                      // "%s (%d %s)" mit Zeile des Zustands
     void play(ScriptHost& host, int number);
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});

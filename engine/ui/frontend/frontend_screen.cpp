@@ -62,7 +62,7 @@ struct FrontEndContext::UnitData {
 };
 
 FrontEndContext::FrontEndContext(FrontEndHost& h)
-    : host(h), rng(static_cast<uint32_t>(std::time(nullptr))), clock(local_now) {
+    : host(h), rng(h.random_seed().value_or(static_cast<uint32_t>(std::time(nullptr)))), clock(local_now) {
     Diagnostics diag;
     auto doc = assets::load_b2d(host.files(), kInterfaceB2d, &diag);
     if (doc) {

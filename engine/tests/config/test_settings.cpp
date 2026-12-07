@@ -52,7 +52,11 @@ bool same(const Settings& a, const Settings& b) {
     return a.options.to_blob() == b.options.to_blob() && a.language == b.language &&
            a.display.width == b.display.width && a.display.height == b.display.height &&
            a.display.fullscreen == b.display.fullscreen && a.display.vsync == b.display.vsync &&
-           a.display.max_fps == b.display.max_fps && a.skip_intro == b.skip_intro && a.cd_dir == b.cd_dir;
+           a.display.max_fps == b.display.max_fps && a.display.mode == b.display.mode &&
+           a.display.fullscreen_mode == b.display.fullscreen_mode &&
+           a.display.integer_scale == b.display.integer_scale && a.display.borders == b.display.borders &&
+           a.display.mouse_capture == b.display.mouse_capture && a.display.max_scale == b.display.max_scale &&
+           a.skip_intro == b.skip_intro && a.cd_dir == b.cd_dir;
 }
 
 Settings sample() {
@@ -68,6 +72,12 @@ Settings sample() {
     s.options.unknown_14 = -2;
     s.language = "ger";
     s.display = {1024, 768, true, false, 120};
+    s.display.mode = config::ScreenMode::Fullscreen;  // der alte Schlüssel Fullscreen folgt Mode
+    s.display.fullscreen_mode = config::ScreenMode::Fullscreen;
+    s.display.integer_scale = false;
+    s.display.borders = config::BorderStyle::Black;
+    s.display.mouse_capture = false;
+    s.display.max_scale = 2.5f;
     s.skip_intro = false;
     s.cd_dir = " D:/CD Ersatz/Troopers ";  // Leerzeichen am Rand bleiben erhalten
     return s;
@@ -134,6 +144,7 @@ TEST("config: erster Start liest die Altwerte genau einmal und legt restta.ini a
     CHECK_EQ(s.display.width, 800);
     CHECK_EQ(s.display.height, 600);
     CHECK(s.display.fullscreen);
+    CHECK(s.display.mode == config::ScreenMode::Fullscreen);  // "Full Screen" des Originals
     CHECK(s.display.vsync);                // nicht in der Registry: Vorgabe
     CHECK_EQ(s.display.max_fps, 250);
     files::FileSystem check(dir);
@@ -229,6 +240,7 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     CHECK_EQ(s.display.width, d.display.width);
     CHECK_EQ(s.display.height, d.display.height);
     CHECK(s.display.fullscreen);  // gültig gelesen
+    CHECK(s.display.mode == config::ScreenMode::Fullscreen);  // ohne Mode gilt der alte Schlüssel
     CHECK_EQ(s.display.max_fps, d.display.max_fps);
     CHECK_EQ(s.options.detail_10, 1);
     CHECK_EQ(s.options.level_18, d.options.level_18);
@@ -253,11 +265,115 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
         if (x.text.find("[Options] unknown_38") != std::string::npos) CHECK_EQ(x.line, 16);
     }
     CHECK_EQ(bad, 8);
-    // Fehlend: CdDir, VSync, unknown_14, flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
-    CHECK_EQ(missing, 8);
+    // Fehlend: CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync, MouseCapture, unknown_14,
+    // flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
+    CHECK_EQ(missing, 14);
     CHECK_EQ(unknown, 1);
     CHECK(has_text(diag, "[Game] Colour"));
     CHECK(has_text(diag, "[Display] Width"));
+}
+
+TEST("config: Anzeige-Schlüssel der Welle 9 und der alte Schlüssel Fullscreen") {
+    const auto parse = [](const std::string& display, Diagnostics* diag = nullptr) {
+        auto r = config::parse_settings("[Display]\r\n" + display, diag);
+        REQUIRE(r.ok());
+        return r->display;
+    };
+    config::DisplaySettings d = parse("Mode=Borderless\r\nFullscreenMode=FULLSCREEN\r\nIntegerScale=0\r\n"
+                                      "Borders=black\r\nMaxScale=3\r\nMouseCapture=0\r\n");
+    CHECK(d.mode == config::ScreenMode::Borderless);
+    CHECK(!d.fullscreen);
+    CHECK(d.fullscreen_mode == config::ScreenMode::Fullscreen);
+    CHECK(!d.integer_scale);
+    CHECK(d.borders == config::BorderStyle::Black);
+    CHECK_EQ(d.max_scale, 3.0f);
+    CHECK(!d.mouse_capture);
+
+    // Mode geht vor dem alten Schlüssel; ohne Mode bzw. mit ungültigem Mode gilt er.
+    CHECK(parse("Mode=window\r\nFullscreen=1\r\n").mode == config::ScreenMode::Window);
+    CHECK(parse("Fullscreen=1\r\n").mode == config::ScreenMode::Fullscreen);
+    CHECK(parse("Fullscreen=0\r\n").mode == config::ScreenMode::Window);
+    CHECK(parse("Mode=maximized\r\nFullscreen=1\r\n").mode == config::ScreenMode::Fullscreen);
+    CHECK(parse("Mode=fullscreen\r\n").fullscreen);
+
+    // Ungültig: Vorgabe mit Diagnose. Alt+Enter ins Fenster wäre kein Umschalten.
+    Diagnostics diag;
+    d = parse("Mode=full\r\nFullscreenMode=window\r\nIntegerScale=2\r\nBorders=red\r\nMaxScale=99\r\n"
+              "MouseCapture=maybe\r\n",
+              &diag);
+    const config::DisplaySettings def;
+    CHECK(d.mode == def.mode);
+    CHECK(d.fullscreen_mode == def.fullscreen_mode);
+    CHECK(d.integer_scale);
+    CHECK(d.borders == def.borders);
+    CHECK_EQ(d.max_scale, 0.0f);
+    CHECK(d.mouse_capture);
+    int bad = 0;
+    for (const Diagnostic& x : diag) bad += x.code == "settings.bad_value";
+    CHECK_EQ(bad, 6);
+    for (const char* key : {"Mode", "FullscreenMode", "IntegerScale", "Borders", "MaxScale", "MouseCapture"})
+        CHECK(has_text(diag, std::string("[Display] ") + key + " "));
+    CHECK(!has_text(diag, "[Display] Fullscreen "));  // der alte Schlüssel darf fehlen
+
+    CHECK(config::parse_screen_mode("WINDOW") == config::ScreenMode::Window);
+    CHECK(!config::parse_screen_mode("").has_value());
+    CHECK(config::parse_border_style("Blur") == config::BorderStyle::Blur);
+    CHECK_EQ(std::string_view(config::screen_mode_name(config::ScreenMode::Borderless)), std::string_view("borderless"));
+    CHECK_EQ(std::string_view(config::border_style_name(config::BorderStyle::Black)), std::string_view("black"));
+}
+
+TEST("config: unbekannte Schlüssel und Abschnitte bleiben beim Schreiben erhalten (Handbuch 10)") {
+    const std::string dir = test::temp_dir("config_unbekannt");
+    const std::string text =
+        "; eigener Kommentar\r\n"
+        "[Game]\r\n"
+        "Language=ger\r\n"
+        "Nickname = \"  Rico  \"\r\n"
+        "[display]\n"
+        "width=800\n"
+        "Gamma=1.2\n"
+        "Gamma=2.0\n"
+        "[Mods]\r\n"
+        "; Kommentar im fremden Abschnitt\r\n"
+        "hd=1\r\n"
+        "[Options]\r\n"
+        "detail_10=1\r\n"
+        "future=yes\r\n";
+    {
+        files::FileSystem fs(dir);
+        REQUIRE(fs.write_text(config::kSettingsFile, text));
+    }
+    files::FileSystem fs(dir);
+    auto s = config::load_settings(fs);
+    REQUIRE(s.ok());
+    CHECK_EQ(s->display.width, 800);
+    s->display.mode = config::ScreenMode::Borderless;  // wie Alt+Enter
+    REQUIRE(config::save_settings(fs, *s));
+    REQUIRE(config::save_settings(fs, *s));  // zweimal: nichts doppelt
+
+    files::FileSystem again(dir);
+    const std::string out = again.read_text(config::kSettingsFile).value_or("");
+    const auto count = [&out](std::string_view part) {
+        int n = 0;
+        for (size_t at = out.find(part); at != std::string::npos; at = out.find(part, at + 1)) ++n;
+        return n;
+    };
+    CHECK_EQ(count("Nickname = \"  Rico  \"\r\n"), 1);
+    CHECK_EQ(count("Gamma=1.2\r\n"), 1);  // der erste Treffer gilt wie beim Lesen
+    CHECK_EQ(count("Gamma=2.0"), 0);
+    CHECK_EQ(count("[Mods]\r\nhd=1\r\n"), 1);
+    CHECK_EQ(count("future=yes\r\n"), 1);
+    CHECK_EQ(count("[Display]"), 1);
+    CHECK_EQ(count("\r\nMode=borderless\r\n"), 1);  // nicht auch FullscreenMode
+    // Die unbekannten Schlüssel stehen wieder in ihrem Abschnitt.
+    CHECK(out.find("Nickname") < out.find("[Display]"));
+    CHECK(out.find("Gamma") > out.find("[Display]"));
+    CHECK(out.find("Gamma") < out.find("[Options]"));
+    auto r = config::load_settings(again);
+    REQUIRE(r.ok());
+    CHECK(same(*r, *s));
+    // Ohne alte Datei dasselbe wie format_settings.
+    CHECK_EQ(config::format_settings(*s, ""), config::format_settings(*s));
 }
 
 TEST("config: Groß-/Kleinschreibung und Anführungszeichen in restta.ini") {

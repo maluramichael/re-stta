@@ -192,6 +192,26 @@ bool GameCamera::step_script(input::CameraPose& pose, double dt) {
     return false;
 }
 
+void GameCamera::hold_script(vec3 target, vec3 eye) {
+    ScriptRide& s = script_;
+    if (!s.active) {
+        begin_script(target, eye, target, eye, 1.0f);
+        return;
+    }
+    s.target_from = s.target_to = target;
+    s.eye_from = s.eye_to = eye;
+    s.pose.target = target;
+    s.pose.eye = eye;
+    const vec3 f = target - eye;
+    const float dist = length(f);
+    if (dist > 0.0f) angles_from_forward(f / dist, s.pose.look_yaw, s.pose.look_yaw, s.pose.look_pitch);
+    s.target_distance_from = s.target_distance_to = dist;
+    s.length = 0.0f;
+    s.direction = vec3{};
+    s.moving = false;
+    s.done = false;
+}
+
 void GameCamera::script_debug_register() const {
     if (script_debug_tried_) return;
     debug::Registry* r = debug::active();

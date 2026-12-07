@@ -19,12 +19,21 @@ endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Warnungen sind Fehler (Handbuch 26, Entscheidung 13.48), für alle Ziele dieses Ordners: restta, restta_core,
+# restta_gl, restta_platform, restta_tests, die Werkzeuge und restta-launcher. Nur MSVC: andere Compiler sind noch
+# ungeprüft, dort bleibt es bei -Wall -Wextra.
+if(MSVC)
+  add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/WX>")
+endif()
 
 set(RESTTA_ALL_MODULES core data assets gfx render audio video input world game game_data config nav ai mission ui app)
 set(RESTTA_ONLY "" CACHE STRING "Nur Dateien, deren Pfad relativ zu engine/ auf einen dieser Ausdrücke passt (leer: alle)")
 # Grundlage (Welle 1), immer dabei. data/scan.cpp seit Welle 3: einziger Leser für Zahlen nach den Regeln der
 # Original-CRT, von Parsern in mehreren Modulen genutzt (architektur.md 9).
+# core/debug_commands.cpp und core/debug_script.cpp seit Welle 9: der Abarbeiter der Debug-Skripte hält die
+# Ablaufsteuerung (repeat, while, if), wer den einen baut, braucht den anderen.
 set(_restta_base core/log.cpp core/files.cpp core/text.cpp core/math.cpp data/scan.cpp platform/input_state.cpp
+    core/debug_commands.cpp core/debug_script.cpp
     platform/win32_system.cpp platform/posix.cpp tests/main.cpp tests/test_files.cpp tests/test_readers.cpp
     tests/test_math.cpp tests/test_schnittstellen.cpp)
 

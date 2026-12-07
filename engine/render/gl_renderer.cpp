@@ -39,6 +39,8 @@ struct Renderer::Impl {
     platform::Window* window = nullptr;
     GlApi gl;
     GlBackend backend;
+    GlBorderBlur border;
+    BorderStats border_stats;
     bool ready = false;
 
     Display display;
@@ -197,6 +199,7 @@ void Renderer::shutdown() {
         glDeleteTextures(static_cast<GLsizei>(m.own_textures.size()), m.own_textures.data());
         m.own_textures.clear();
     }
+    m.border.shutdown();
     m.backend.shutdown();
     m.queue.clear();
     m.in_frame = false;
@@ -261,7 +264,7 @@ void Renderer::begin_frame() {
     int w = 0, h = 0;
     m.window->size(w, h);
     m.display.set_window_size(w, h);
-    m.backend.begin_frame(w, h, m.display.logical_width(), m.display.logical_height());
+    m.backend.begin_frame(m.display);
     m.queue.clear();
     m.view = ViewParams{};
     m.derived = derive_view(m.view);
@@ -277,6 +280,11 @@ void Renderer::end_frame() {
     // SPPD_EndScene 0x10003670: unsortiert mit HUD, sortiert, HUD noch einmal; aufgeschobene Linien gibt es nicht,
     // weil innerhalb eines Bildes jede Linie sofort gezeichnet wird.
     m.flush(FlushKind::EndScene);
+    // Ränder neben dem Bild (Handbuch 6); begin_frame hat sie schwarz gelöscht, dabei bleibt es bei Borders = black.
+    if (m.display.options().borders == Borders::Blur) {
+        m.border.draw(m.backend, m.display);
+        m.border_stats = {m.border.stats().updates, m.border.stats().average_ms()};
+    }
     m.in_frame = false;
 }
 
@@ -471,6 +479,23 @@ std::vector<uint8_t> Renderer::read_logical_rgb() const {
     }
     return out;
 }
+
+std::vector<uint8_t> Renderer::read_window_rgb(int& width, int& height) const {
+    const Impl& m = *impl_;
+    width = height = 0;
+    std::vector<uint8_t> out;
+    if (!m.ready) return out;
+    const int w = m.display.window_width(), h = m.display.window_height();
+    const std::vector<uint8_t> rgba = m.backend.read_window_rgba();
+    if (w <= 0 || h <= 0 || rgba.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 4) return out;
+    out.reserve(rgba.size() / 4 * 3);
+    for (size_t i = 0; i < rgba.size(); i += 4) out.insert(out.end(), {rgba[i], rgba[i + 1], rgba[i + 2]});
+    width = w;
+    height = h;
+    return out;
+}
+
+const BorderStats& Renderer::border_stats() const { return impl_->border_stats; }
 
 void Renderer::restore_gl_state() {
     Impl& m = *impl_;

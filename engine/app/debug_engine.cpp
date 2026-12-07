@@ -26,6 +26,8 @@
 #include "app/engine.h"
 
 #include "app/screenshot.h"
+#include "app/speed.h"
+#include "core/debug_script.h"
 #include "core/files.h"
 #include "core/log.h"
 #include "game/fade.h"
@@ -276,6 +278,8 @@ std::string Engine::debug_state_text() const {
     // "gewählt" die Auswahl der Einheiten im Einsatz (Auftrag w6-zusammenbau).
     if (const auto& sel = front_end_.selection())
         out += "einsatzwahl: " + sel->level + (sel->training ? " (Training)" : "") + "\n";
+    // Integration Welle 9 (w9-zeitraffer): nur im Speed-Modus "speed: N" und "kopflos: ja|nein".
+    out += speed_state_text(loop_.speed(), command_line_.headless);
     return out;
 }
 
@@ -317,6 +321,9 @@ void Engine::register_debug_commands() {
         for (const debug::Registry::Info& i : targets) out.line("  " + i.name + ": " + i.usage);
         return debug::Outcome::done();
     });
+    // Integration Welle 9 (w9-autopilot): waitcmd auch außerhalb des Einsatzes (Menüskripte wie kampagne-c1.txt); der
+    // Autopilot meldet es im Einsatz noch einmal an (gleiches Verhalten, die spätere Anmeldung gilt).
+    (void)debug::add_waitcmd(r);
 
     // Klickziel world:X,Y[,Z] (Entscheidung 13.13: nur der Bildschirmpunkt) aus der zuletzt gezeichneten Ansicht des
     // Einsatzes; ohne Z auf Bodenhöhe mit Kartenobjekten.

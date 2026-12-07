@@ -176,6 +176,9 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     armor_[target.id] = v.armor;
     r.applied = true;
     ++counters_.hits;
+    // Schadensmeldung an das Opfer (Nachricht 0x219, letzte Zeile von fn_4a5280): Grundlage der Vergeltung.
+    target.last_attacker = shooter;
+    target.last_hit_tick = tick;
 
     GameEvent e;
     e.kind = EventKind::UnitDamaged;
@@ -252,6 +255,10 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
             q.lifetime = std::max(p.lifetime, kPlasmaLifetimeSeconds);
             break;
         case ProjectileFlight::Plasma: q.lifetime = kPlasmaLifetimeSeconds; break;
+        case ProjectileFlight::Rocket:
+            q.speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd * 0.2777778f);  // Beweger: SPD in km/h
+            q.lifetime = kRocketLifetimeSeconds;
+            break;
         case ProjectileFlight::Straight: break;
     }
     q.draw_position.reset(p.from);
@@ -276,17 +283,8 @@ bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projec
             hit_world = true;
         }
     }
-    // ABWEICHUNG (Integration Welle 8, zu WeaponSystem::sight_blocked): Eigene Leute, auf deren Fläche das Ziel steht
-    // (Bug im Nahkampf am Soldaten), fängt das Geschoss nicht ab; es trifft das Ziel.
-    const Unit* owner = units.find(p.owner);
-    const Unit* aim = units.find(p.target);
     units.for_each([&](const Unit& u) {
         if (u.id == p.owner || !u.alive() || u.has(UnitHidden)) return;
-        if (owner && aim && u.id != aim->id && u.side == owner->side) {
-            const float ox = aim->position.x - u.position.x, oy = aim->position.y - u.position.y;
-            const float r = std::max(u.radius, aim->radius);
-            if (ox * ox + oy * oy <= r * r) return;
-        }
         auto t = segment_cylinder(a, b, u.position, u.radius + p.radius, u.position.z, u.position.z + u.height);
         if (t && *t < best_t) {
             best_t = *t;
@@ -295,9 +293,10 @@ bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projec
         }
     });
 
+    const Unit* aim = units.find(p.target);
     if (best_t <= 1.0f && hit_world && aim && aim->alive()) {
-        // ABWEICHUNG (Integration Welle 8, zu WeaponSystem::sight_blocked): Trifft das Geschoss die Welt innerhalb des
-        // Radius des Ziels (Rand eines Wanzenlochs), gilt das Ziel als getroffen.
+        // 13.40 b (zu WeaponSystem::sight_blocked): Trifft das Geschoss die Welt innerhalb des Radius des Ziels (Rand
+        // eines Wanzenlochs), gilt das Ziel als getroffen.
         const vec3 at = a + (b - a) * best_t;
         const float ox = at.x - aim->position.x, oy = at.y - aim->position.y;
         if (ox * ox + oy * oy <= aim->radius * aim->radius) {
@@ -508,6 +507,34 @@ bool ProjectileSystem::step_plasma(Projectile& p, float dt) {
     return true;
 }
 
+bool ProjectileSystem::step_rocket(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+    // 0x456ad0 Nachricht 0x213: Der Beweger steuert auf den Zielort des Ziels (solange es das Ziel gibt); Explosion
+    // bei Abstand² <= 4, an der Welt oder nach 8 s (Zeitgeber 8000 ms). ABWEICHUNG: gerade auf den Punkt statt mit
+    // Wendekreis, Explosion wie bei der Granate (Abstand zur Lage plus 2 m in z; die Rakete rechnet mit +1 und -2,5).
+    p.age += dt;
+    if (const Unit* t = units.find(p.target); t && t->alive()) p.aim = centre_of(*t);
+    const vec3 a = p.position;
+    const vec3 d = p.aim - a;
+    const float len = length(d);
+    const float step = std::min(dt * p.speed, len);
+    const vec3 b = len > kTinyLength ? a + d / len * step : a;
+    if (ray_ && step > kTinyLength) {
+        if (auto hit = ray_(a, b)) {
+            ++counters_.world_hits;
+            explode(units, events, p, a + (b - a) * std::clamp(*hit / step, 0.0f, 1.0f), dt, tick);
+            return false;
+        }
+    }
+    const vec3 rest = p.aim - b;
+    if (dot(rest, rest) <= kGrenadeDetonateSq || p.age >= p.lifetime) {
+        explode(units, events, p, b, dt, tick);
+        return false;
+    }
+    p.position = b;
+    p.draw_position.store(tick, b);
+    return true;
+}
+
 void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime& time, uint64_t tick) {
     const float dt = static_cast<float>(time.seconds_avg);
 
@@ -537,6 +564,7 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
             case ProjectileFlight::Straight: alive = step_straight(units, events, p, dt, tick); break;
             case ProjectileFlight::Ballistic: alive = step_ballistic(units, events, p, dt, tick); break;
             case ProjectileFlight::Homing: alive = step_homing(units, events, p, dt, tick); break;
+            case ProjectileFlight::Rocket: alive = step_rocket(units, events, p, dt, tick); break;
             case ProjectileFlight::Plasma:
                 alive = step_plasma(p, dt);
                 if (alive) p.draw_position.store(tick, p.position);

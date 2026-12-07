@@ -1,0 +1,32 @@
+// Ressourcen von restta-launcher: Icon und Rahmen des Dialogs. Die Bedienelemente der Reiter legt launcher.cpp aus
+// dem Modell an. Kein RT_MANIFEST hier: das Manifest erzeugt der Linker (launcher.cpp). Rein ASCII.
+#include <windows.h>
+#include <commctrl.h>
+#include "launcher_ids.h"
+
+// Eigenes Icon (#3310, tools/make-icon.ps1), dasselbe wie beim Setup.
+IDI_APP ICON "../../src/setup/restta.ico"
+
+IDD_LAUNCHER DIALOGEX 0, 0, 500, 298
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "restta Launcher"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "Game folder:", -1, 8, 9, 48, 10
+    EDITTEXT        IDC_FOLDER, 58, 7, 378, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 440, 6, 52, 15
+    LTEXT           "", IDC_LOCATION, 58, 23, 434, 10, SS_NOPREFIX | SS_PATHELLIPSIS
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 36, 488, 214
+    LTEXT           "Command line:", -1, 8, 259, 48, 10
+    EDITTEXT        IDC_COMMAND, 58, 257, 434, 13, ES_AUTOHSCROLL | ES_READONLY
+    LTEXT           "", IDC_STATUS, 8, 277, 300, 18, SS_NOPREFIX
+    PUSHBUTTON      "Save", IDC_SAVE, 318, 277, 52, 16
+    DEFPUSHBUTTON   "Play", IDOK, 374, 277, 64, 16
+    PUSHBUTTON      "Exit", IDCANCEL, 442, 277, 50, 16
+END
+
+IDD_PAGE DIALOGEX 0, 0, 480, 192
+STYLE DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+END

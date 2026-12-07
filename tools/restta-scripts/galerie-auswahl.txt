@@ -1,0 +1,20 @@
+# Galerie (tools/shots.ps1): HUD mit ausgewähltem Strike-Team in C1M2 (Aufruf mit --mission C1M2 --seed 1).
+# Nach Landung und Dialog: dreimal näher an die Karte, Rahmen über das Team, Formation Extended Line (wie der Anfang
+# von c1m2-sieg.txt). Rahmen in logischen Pixeln bei 640x480.
+waitfor state "einsatz: C1M2 läuft" 3600
+waitfor state "wurzelblende: aus" 900
+waitfor state "zeile 658)" 20000
+waitfor state "dialog: -" 20000
+waitfor state "eingabe_frei: ja" 3000
+wait 30
+key KpMinus
+key KpMinus
+key KpMinus
+drag 200,130 440,330 left 10
+waitfor state "gewählt: 12" 600
+key F3
+waitfor log "Formation" 600
+wait 600
+state
+shot bild.png
+quit 0

@@ -1,356 +1,230 @@
-# Abnahme Meilenstein 7 (Integration Welle 8): Kampagneneinsatz C1M2 per --script bis zum Sieg, danach
-# Nachbesprechung, inplay.plt mit C1M3 und Besprechung C1M3. Zustand ändert das Skript nur über click, drag und key
-# (Entscheidung 13.13, keine Cheats); die übrigen Befehle lesen nur.
-# Aufruf im Spielordner (Weiterspielen mit platoons/inplay.plt der Installation, Level C1M2; Spielstände gehen nach
-# <Temp>/platoons, 13.14):
-#   restta.exe nomovies --background --settings <Temp>/restta.ini --seed 1 \
-#              --script <Repo>/tools/restta-scripts/c1m2-sieg.txt
-# Bilder unter ~/.claude/screenshots/re-stta/3251/welle8-c1m2-*.png. Exit-Code 0 mit Sieg und Besprechung C1M3.
-#
-# Entstehung: Weg und Wartezeiten aus einem Live-Lauf über --debug-dir (Integration Welle 8): Wegpunkte sind Knoten
-# des Wegnetzes (höchstens 50 m auseinander, 3 m in Richtung des nächsten verschoben), vor jedem Schritt dreht ein
-# Ziehen mit der rechten Taste die Kamera in Laufrichtung (Gieren g, Blick (sin g, -cos g), 0.01 rad je Pixel).
-# Wiederholte Klicks auf denselben Punkt sind Mitschnitt: der Bodentreffer lag dort hinter einem Hang. Formation
-# Extended Line (F3), damit Befehle die Plätze der Vorlage nehmen; der letzte Schritt vor jedem Loch zeigt auf das
-# Loch, damit die Linie quer zur Schussrichtung steht. Löcher in der Reihenfolge 1, 5, 4, 3, 2 (Einheiten 9, 13, 12,
-# 11, 10); jedes fällt unter dem Feuer des Strike-Teams, belegt über den Zieltext "There are N Bugholes left".
-# Danach Rückholzone: Leutnant (Einheit 14) mit dem Team am Nachbarknoten MDoor der RZone, Formation Circle (F6, 8 m)
-# hält die Region der Zone frei (Wert +8 zählt Terraner, Befund w8-rueckholung), Ruf über command_14 (w8-hud).
-# ret-in ist das abgeschossene Boot (w8-c1m2), 12 s nach seinem Ende 0x924 mit 1: Sieg.
-#
-# STAND (Integration Welle 8, 4.12.): nicht gewonnen. Lauf mit --seed 1: Landung, DropShip mit Dialog, Löcher 1, 5,
-# 4 und 3 zerstört (Zieltext bis "There is 1 Bughole left"), am Loch 2 töten Krieger im Nahkampf vier Soldaten und
-# den Leutnant (Logzeilen "Tod: Einheit 14 ... durch Typ 148", 754 s); waitfor "Unit entering SS6" läuft ab, Exit 3.
-# Der Teil ab der Rückholzone (MDoor, command_14, ret-in, Nachbesprechung, Besprechung C1M3) lief noch nie.
-waitfor ui ContinueGame 900
-waitfor state "bildschirmblende: aus" 300
-click ContinueGame
-waitfor ui c5 300
-waitfor state "bildschirmblende: aus" 300
-click c5
-waitfor ui LaunchTeam 300
-waitfor state "bildschirmblende: aus" 300
-click LaunchTeam
-waitfor state "einsatz: C1M2 läuft" 1800
-waitfor state "wurzelblende: aus" 600
+# Abnahme Meilenstein 7 (Welle 9): Kampagneneinsatz C1M2 ohne Cheats bis zum Sieg, danach Nachbesprechung,
+# inplay.plt mit C1M3 und Besprechung C1M3. Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --mission C1M2 \
+#              --seed 1 --script <Repo>/tools/restta-scripts/c1m2-sieg.txt
+# Weg und Reihenfolge der Löcher aus w9-c1m2 (43 Zufallsläufe); Integration Welle 9: auf die Autopilot-Fassung
+# umgestellt, Warten auf freie Eingabe vor jedem Befehl, "angekommen" ohne Fehler bei Zeitüberschreitung.
+# Logmarken: "SUCCESS!! Hooray!!! :)" (0x584fbc), "Missionssteuerung: Ausgang gewonnen".
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+# >>> Befehle im Einsatz (tools/compose_kampagne.py übernimmt diese Zeilen in kampagne-c1-sieg.txt)
+waitfor state "eingabe_frei: ja" 6000
 wait 30
-state
-sequences
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-start.png
-waitfor state "zeile 658)" 2400
-objectives
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-dropship-dialog.png
-waitfor state "dialog: -" 3000
-waitfor state "eingabe_frei: ja" 600
-wait 30
-key KpMinus
-key KpMinus
-key KpMinus
-drag 200,130 440,330 left 10
-waitfor state "gewählt: 12" 60
-key F3
-wait 5
-drag 250,240 431,240 right 10
-wait 5
-click world:511.0,703.2 right
-wait 256
-click world:546.7,700.5 right
-wait 221
-drag 375,240 306,240 right 10
-wait 5
-click world:579.2,715.0 right
-wait 221
-drag 312,240 368,240 right 10
-wait 5
-click world:623.8,709.3 right
-wait 20
-click world:623.8,709.3 right
-wait 256
-drag 359,240 322,240 right 10
-wait 5
-click world:665.0,716.0 right
-wait 222
+waitfor state "zeile 658)" 3600
+waitfor state "eingabe_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 7
+waitfor state "eingabe_frei: ja" 9000
+order behaviour berserk
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 576,456
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+waitcmd "objectives" "c1m2_löcher: 4" 1800
+echo Loch 2 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 296,376
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+waitcmd "objectives" "c1m2_löcher: 3" 1800
+echo Loch 3 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 266,651
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+waitcmd "objectives" "c1m2_löcher: 2" 1800
+echo Loch 5 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 161,345
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+waitcmd "objectives" "c1m2_löcher: 1" 1800
+echo Loch 4 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 665,716
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+waitcmd "objectives" "c1m2_löcher: 0" 1800
+echo Loch 1 zerstört
+waitfor state "dialog: -" 3600
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 5
+waitfor state "eingabe_frei: ja" 9000
+order move 594.3,145.3
+waitfor log "Zustand 3 Ready" 6000
 wait 300
-waitfor text "are 4 Bugholes" 900
-objectives
-units
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch1.png
-drag 490,240 191,240 right 10
-wait 5
-click world:617.8,709.2 right
-wait 255
-click world:573.5,714.1 right
-wait 20
-click world:573.5,714.1 right
-wait 20
-click world:573.5,714.1 right
-wait 358
-click world:541.0,699.5 right
-wait 221
-click world:505.7,701.7 right
-wait 222
-drag 368,240 312,240 right 10
-wait 5
-click world:480.7,682.8 right
-wait 187
-click world:438.5,668.8 right
-wait 256
-drag 315,240 366,240 right 10
-wait 5
-click world:404.0,667.6 right
-wait 187
-drag 318,240 362,240 right 10
-wait 5
-click world:364.7,680.5 right
-wait 256
-click world:330.8,682.7 right
-wait 221
-click world:290.4,686.6 right
-wait 221
-drag 402,240 278,240 right 10
-wait 5
-click world:270.0,652.0 right
-wait 221
-drag 316,240 365,240 right 10
-wait 5
-click world:266.0,651.0 right
-wait 51
-waitfor text "are 3 Bugholes" 2400
-objectives
-units
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch5.png
-click world:238.3,638.7 right
-wait 187
-drag 403,240 277,240 right 10
-wait 5
-click world:245.8,599.7 right
-wait 222
-drag 297,240 384,240 right 10
-wait 5
-click world:231.6,585.5 right
-wait 153
-drag 308,240 373,240 right 10
-wait 5
-click world:196.4,579.9 right
-wait 20
-click world:196.4,579.9 right
-wait 188
-drag 427,240 254,240 right 10
-wait 5
-click world:211.5,538.6 right
-wait 255
-drag 271,240 409,240 right 10
-wait 5
-click world:185.4,523.1 right
-wait 187
-drag 368,240 313,240 right 10
-wait 5
-click world:174.9,503.5 right
-wait 152
-click world:153.2,460.9 right
-wait 256
-drag 373,240 308,240 right 10
-wait 5
-click world:161.3,412.7 right
-wait 290
-click world:163.1,376.1 right
-wait 222
-click world:163.0,349.0 right
-wait 187
-click world:161.0,345.0 right
-wait 51
-waitfor text "are 2 Bugholes" 2400
-objectives
-units
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch4.png
-drag 484,240 197,240 right 10
-wait 5
-click world:162.9,382.1 right
-wait 222
-click world:160.6,418.6 right
-wait 221
-click world:154.1,466.5 right
-wait 290
-drag 321,240 360,240 right 10
-wait 5
-click world:177.7,508.8 right
-wait 290
-click world:189.7,526.3 right
-wait 153
-drag 294,240 386,240 right 10
-wait 5
-click world:238.5,533.7 right
-wait 290
-drag 305,240 375,240 right 10
-wait 5
-click world:267.7,514.7 right
-wait 221
-drag 265,240 416,240 right 10
-wait 5
-click world:247.2,474.8 right
-wait 1312
-drag 361,240 319,240 right 10
-wait 5
-click world:246.2,429.6 right
-wait 255
-drag 410,240 271,240 right 10
-wait 5
-click world:274.2,423.4 right
-wait 187
-click world:318.9,416.7 right
-wait 255
-drag 255,240 426,240 right 10
-wait 5
-click world:303.1,373.2 right
-wait 256
-drag 371,240 309,240 right 10
-wait 5
-click world:302.9,370.0 right
-wait 50
-waitfor text "is 1 Bughole" 2400
-objectives
-units
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loch3.png
-drag 470,240 210,240 right 10
-wait 5
-click world:304.0,376.1 right
-wait 85
-click world:317.0,420.0 right
-wait 256
-drag 429,240 252,240 right 10
-wait 5
-click world:268.0,424.0 right
-wait 290
-click world:244.0,433.0 right
-wait 153
-drag 261,240 419,240 right 10
-wait 5
-click world:249.0,480.0 right
-wait 256
-drag 318,240 363,240 right 10
-wait 5
-click world:272.0,516.0 right
-wait 20
-click world:272.0,516.0 right
-wait 222
-click world:291.8,537.2 right
-wait 1585
-click world:300.0,560.0 right
-wait 153
-click world:324.0,596.0 right
-wait 255
-drag 319,240 361,240 right 10
-wait 5
-click world:357.0,614.0 right
-wait 221
-drag 254,240 426,240 right 10
-wait 5
-click world:376.0,574.0 right
-wait 20
-click world:376.0,574.0 right
-wait 290
-click world:378.0,530.0 right
-wait 255
-drag 373,240 307,240 right 10
-wait 5
-click world:396.0,522.0 right
-wait 120
-click world:437.0,515.0 right
-wait 255
-drag 303,240 378,240 right 10
-wait 5
-click world:445.0,489.0 right
-wait 187
-drag 374,240 306,240 right 10
-wait 5
-click world:470.0,475.0 right
-wait 187
-click world:491.0,457.0 right
-wait 187
-drag 370,240 310,240 right 10
-wait 5
-click world:515.0,459.0 right
-wait 20
-click world:515.0,459.0 right
-wait 20
-click world:515.0,459.0 right
-wait 20
-click world:515.0,459.0 right
-wait 51
-click world:538.0,461.0 right
-wait 2881
-click world:556.0,459.0 right
-wait 118
-click world:574.0,457.0 right
-wait 118
-drag 312,240 369,240 right 10
-wait 5
-click world:577.0,456.0 right
-wait 51
-waitfor log "Unit entering SS6" 3000
-objectives
-retrieval
-units
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-loecher-zerstoert.png
-waitfor state "dialog: -" 3000
-wait 30
-drag 226,240 454,240 right 10
-wait 5
-click world:538.8,441.3 right
-wait 536
-drag 375,240 306,240 right 10
-wait 5
-click world:516.4,401.5 right
-wait 592
-drag 386,240 295,240 right 10
-wait 5
-click world:536.0,355.5 right
-wait 641
-click world:557.0,312.0 right
-wait 622
-drag 319,240 361,240 right 10
-wait 5
-click world:556.6,289.7 right
-wait 318
-drag 371,240 309,240 right 10
-wait 5
-click world:580.0,255.2 right
-wait 545
-drag 314,240 366,240 right 10
-wait 5
-click world:583.5,210.8 right
-wait 578
-click world:580.4,165.9 right
-wait 582
-drag 366,240 315,240 right 10
-wait 5
-click world:594.3,145.3 right
-wait 349
-key F6
-wait 5
-click world:594.3,145.3 right
-wait 200
-units
-retrieval
-# Leutnant allein wählen, Sonderbefehl call retrieval (command_14, Bericht w8-hud).
-click unit:14
-waitfor state "gewählt: 1 (14" 60
-hud
+waitfor state "eingabe_frei: ja" 9000
+select leader
 waitfor ui command_14 900
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-call-retrieval.png
-click command_14
-wait 30
-sequences
 objectives
+team
 retrieval
-wait 150
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-ret-in.png
+shotwelle9-c1m2-ap-call-retrieval.png
+click command_14
 waitfor log "objectives have been met! SUCCESS" 3000
 waitfor log "Missionssteuerung: Ausgang gewonnen" 60
-objectives
 state
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-sieg.png
-# Endbildschirm: Nachbesprechung (w8-nachbesprechung), Zählung per Leertaste überspringen.
+shotwelle9-c1m2-ap-sieg.png
+# <<< Befehle im Einsatz
 waitfor state "einsatz: nein" 1800
 waitfor state "bildschirmblende: aus" 600
 wait 60
@@ -358,21 +232,21 @@ state
 texts
 campaign
 result
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-nachbesprechung.png
+shotwelle9-c1m2-ap-nachbesprechung.png
 key Space
 waitfor ui ExitDebrief 600
 wait 30
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-nachbesprechung-ende.png
+shotwelle9-c1m2-ap-nachbesprechung-ende.png
 click ExitDebrief
 waitfor ui c5 600
 waitfor state "bildschirmblende: aus" 300
 campaign
 texts
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-uebersicht-c1m3.png
+shotwelle9-c1m2-ap-uebersicht-c1m3.png
 click c5
 waitfor ui LaunchTeam 600
 waitfor state "bildschirmblende: aus" 300
 frontend
 texts
-shot ~/.claude/screenshots/re-stta/3251/welle8-c1m2-besprechung-c1m3.png
+shotwelle9-c1m2-ap-besprechung-c1m3.png
 quit 0

@@ -1,0 +1,8 @@
+# Galerie (tools/shots.ps1, docs/images/shots.txt): Hauptmenü. shots.ps1 kopiert das Skript in einen eigenen
+# Temp-Ordner, "shot bild.png" schreibt also dorthin.
+waitfor ui Training 1800
+waitfor state "bildschirmblende: aus" 900
+waitfor state "wurzelblende: aus" 900
+wait 30
+shot bild.png
+quit 0

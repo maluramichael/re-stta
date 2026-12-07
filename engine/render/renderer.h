@@ -4,7 +4,7 @@
 // der GL-Teil (gl_api, gl_backend, blend_state). Nur render/gl_renderer.cpp setzt diese Klasse um und ruft OpenGL.
 //
 // Ablauf je gezeichnetem Bild (architektur.md 3, Zwischenbilder 13.2; renderer.md 3.2 und 4.4):
-//   begin_frame()                         Bild beginnt: Fenstergröße, Briefkasten, Ränder schwarz, Ansicht zurück
+//   begin_frame()                         Bild beginnt: Fenstergröße, Bildrechteck, Ränder schwarz, Ansicht zurück
 //   je Ansicht: set_view(fertige Ansicht)  SPPD_SetRenderState; Kamera schon interpoliert vom Aufrufer
 //     submit_* / draw_line_*              Polygone mit fertigen (interpolierten) Positionen, Linien sofort
 //     flush(false) nach jedem Rückruf      SPPD_FlushNoHud
@@ -74,6 +74,12 @@ struct FrameStats {
     uint32_t vertices = 0;   // an GL übergebene Vertices der Durchgänge
 };
 
+// Unscharfe Ränder seit dem Start (render/gl_border.cpp).
+struct BorderStats {
+    uint32_t updates = 0;     // Neuberechnungen des Rasters
+    double average_ms = 0.0;  // mittlere Zeit je Neuberechnung
+};
+
 class Renderer {
 public:
     Renderer();
@@ -105,10 +111,11 @@ public:
 
     // ---------------------------------------------------------------- Bild
     // Beginn eines gezeichneten Bildes (nicht eines Ticks): Fenstergröße übernehmen, ganzes Fenster schwarz und
-    // Tiefe 1.0 löschen, Viewport auf den Briefkasten, Ansicht auf ViewParams{} zurück, Zähler auf 0. Was vom
+    // Tiefe 1.0 löschen, Viewport auf das Bildrechteck der Anzeige (display().viewport()), Ansicht auf ViewParams{} zurück, Zähler auf 0. Was vom
     // vorigen Bild noch gesammelt war, wird verworfen.
     void begin_frame();
-    // Ende des Bildes wie SPPD_EndScene 0x10003670: unsortierte Durchgänge (mit HUD), sortierter Durchgang, HUD.
+    // Ende des Bildes wie SPPD_EndScene 0x10003670: unsortierte Durchgänge (mit HUD), sortierter Durchgang, HUD;
+    // danach die unscharfen Ränder (Display-Option borders).
     // Kein swap (macht die Hauptschleife, architektur.md 3 Schritt 8).
     void end_frame();
     bool in_frame() const;
@@ -169,6 +176,10 @@ public:
     // oben, je logischem Pixel das Fensterpixel unter seiner Mitte wie read_logical_pixel, aber mit einem einzigen
     // Lesen des Rückpuffers. Leer ohne Bild.
     std::vector<uint8_t> read_logical_rgb() const;
+    // Das ganze Fenster mit Rändern (seit Welle 9, Debug "display shot"): RGB, Zeilen von oben; Größe nach width und
+    // height. Leer ohne Bild.
+    std::vector<uint8_t> read_window_rgb(int& width, int& height) const;
+    const BorderStats& border_stats() const;
 
 private:
     struct Impl;

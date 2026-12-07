@@ -78,6 +78,11 @@ inline constexpr int kBugholeMaxChildren = 0x28;               // Liste +0x148, 
 inline constexpr uint32_t kNodeBughole = 0x1000000;            // Knotenbit 24: Wanzenloch anlegen
 inline constexpr uint32_t kNodeUberBughole = 0x4000000;        // Knotenbit 26: Uber-Wanzenloch
 
+// Nachricht 0x353 eines Missionsskripts an alle Löcher mit einer Datei-id (computer_state3_send_353_4b2d30, C1M2 an
+// Knoten SS2): ScriptSignal mit diesem Text, a = Datei-id (+0x04), b = HoleMode. Bugholes::tick wertet sie aus; eine
+// Marke für alle Level statt einer je Level (Entscheidung 13.27 a).
+inline constexpr std::string_view kSignalBugholeMode = "bughole_mode";
+
 enum class HoleKind : uint8_t { Feature = 0, Dynamic = 1, SpawningPoint = 2 };      // +0x10
 enum class HoleState : uint8_t { Closed = 0, Erupting = 1, Open = 2, Destroyed = 3 };  // +0xc
 enum class HoleMode : uint8_t { Passive = 0, Alert = 1, Special = 2 };              // +0x90
@@ -183,7 +188,8 @@ struct Bughole {
     float near_time = 0.0f;      // +0xdc
     float erupt_left = 0.0f;     // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
     float age = 0.0f;            // +0xa4 (höchstens 900 s)
-    bool zone_alert = false;
+    bool zone_alert = false;     // Bit 0 in +0x20 der Zone
+    float zone_quiet = 0.0f;     // Zeit der Zone seit dem letzten Alarm (+0x38)
     std::vector<BugholeChild> children;  // +0x148
     int32_t spawned = 0;         // erzeugte Bugs (Debug)
 
@@ -234,6 +240,7 @@ public:
     bool set_active(game::units::UnitId hole, bool active);  // 0x342 / 0x343
     bool wake(game::units::UnitId hole);                     // 0x344: Schlaf aus, Modus speziell, Ausbruch
     bool set_mode(game::units::UnitId hole, HoleMode mode);  // 0x353
+    int set_mode_by_id(int32_t id, HoleMode mode);           // 0x353 an alle Löcher mit Datei-id; Zahl der Löcher
     bool set_dormant(game::units::UnitId hole, bool on);     // 0x358
     bool destroy(game::units::UnitId hole);                  // 0x348: Abbau (cleanup_spawn_effects_43b540)
 
@@ -254,7 +261,8 @@ private:
     void erupt(Bughole& h, bool open_now);
     void finish_erupt(Bughole& h, game::units::UnitList& units, game::EventQueue& events);
     void near_check(Bughole& h, const game::units::UnitList& units, float seconds_avg);
-    bool zone_alerted(const Bughole& h, const game::units::UnitList& units) const;
+    bool enemy_in_zone(const Bughole& h, const game::units::UnitList& units) const;
+    void update_zone(Bughole& h, const game::units::UnitList& units, float seconds);
     float influence_sum(const Bughole& h, const game::units::UnitList& units) const;
     bool spawn_bug(Bughole& h, game::units::TypeId type, game::units::UnitList& units, game::EventQueue& events);
     void child_died(Bughole& h, const BugholeChild& c);

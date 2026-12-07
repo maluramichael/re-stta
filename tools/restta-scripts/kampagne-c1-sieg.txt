@@ -1,0 +1,1981 @@
+# ERZEUGT von tools/compose_kampagne.py aus kampagne-c1.txt und c1m2-sieg.txt bis c1m7-sieg.txt; nicht von Hand
+# ändern. Aufruf und Ablauf: Kopf von kampagne-c1.txt; im Zeitraffer (--headless) mit einer festen Saat (--seed):
+#   restta.exe --data <Spielordner> --settings <Temp>/restta.ini --headless --background --nosound --seed 5 \
+#              --script <Repo>/tools/restta-scripts/kampagne-c1-sieg.txt
+# Stufe 8 "C1 durchspielbar" (Welle 9, w9-kampagne): vom Hauptmenü eine neue Kampagne, C1M2 bis C1M7 in Spielreihenfolge,
+# je Einsatz Nachbesprechung, Übersicht und Besprechung des nächsten Levels, nach C1M3 Speichern auf Platz 1 und Laden,
+# am Ende die Besprechung C2M1. Zustand ändern nur Befehle eines Spielers (click, key, drag; keine Cheats, nie --dev).
+# Aufruf im Spielordner, Spielstände gehen nach <Temp>/platoons (13.14):
+#   restta.exe nomovies --background --nosound --settings <Temp>/restta.ini --seed 1 \
+#              --script <Repo>/tools/restta-scripts/kampagne-c1.txt
+# Bilder unter ~/.claude/screenshots/re-stta/3251/welle9-kampagne-*.png (dort nichts überschreiben: für weitere Läufe
+# die Namen in einer Kopie des Skripts ändern).
+#
+# Die Siege selbst stehen nicht hier: an jeder Stelle ">>> hier läuft cXmY-sieg.txt <<<" setzt
+# tools/compose_kampagne.py die Befehle im Einsatz aus c1m2-sieg.txt bis c1m7-sieg.txt ein und schreibt
+# kampagne-c1-sieg.txt (Integration Welle 9; abspielen mit --headless und fester --seed). Ohne sie läuft dieses Skript
+# bis zum Start von C1M2 und bricht dort am ersten 'waitfor state "einsatz: nein"' ab (Exit-Code 3).
+
+# ---------------------------------------------------------------- Hauptmenü und neue Kampagne
+waitfor ui NewGame 900
+waitfor state "bildschirmblende: aus" 300
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-01-hauptmenue.png
+click NewGame
+waitfor ui NP_Cancel 300
+waitfor state "bildschirmblende: aus" 300
+# Zugname kommt aus dem Abzeichen (Vorgabe), der Leutnant heißt "rico" (Eingabefeld 0x19).
+click 0x19
+wait 5
+key R
+key I
+key C
+key O
+waitfor ui NP_OK 120
+ui
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-02-neuer-zug.png
+click NP_OK
+
+# ---------------------------------------------------------------- Übersicht und Besprechung C1M2
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-03-uebersicht-c1m2.png
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-04-besprechung-c1m2.png
+
+# Platoon Setup: Reserve und Soldatenblatt; ein Reservist wird auf den zweiten Platz des Strike Teams gezogen (p1 auf s2,
+# Mitten aus "ui").
+click UnitDescription
+waitfor ui p1 300
+wait 5
+ui
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-05-platoon-setup.png
+drag 395,40 395,366
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-06-gezogen.png
+
+# AutoSelect: Strike Team voll, Pflichtausrüstung verteilt, LaunchTeam frei.
+click AutoSelect
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-07-autoselect.png
+click UnitEquip
+waitfor ui SetDefaultWeapons 300
+wait 5
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-08-ausruestung.png
+click MissionBriefing
+# Die Leiste meldet ihren Klick zwei Takte später: auf ein Element der neuen Seite warten.
+waitfor ui BriefDown 300
+waitfor ui LaunchTeam 60
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-09-start-frei.png
+click LaunchTeam
+waitfor state "einsatz: C1M2 läuft" 1800
+waitfor log "Einsatz geladen: C1M2" 900
+waitfor state "wurzelblende: aus" 300
+wait 60
+units
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-10-c1m2-start.png
+
+# ---------------------------------------------------------------- Befehle C1M2
+waitfor state "eingabe_frei: ja" 6000
+wait 30
+waitfor state "zeile 658)" 3600
+waitfor state "eingabe_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 7
+waitfor state "eingabe_frei: ja" 9000
+order behaviour berserk
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 576,456
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+waitcmd "objectives" "c1m2_löcher: 4" 1800
+echo Loch 2 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 296,376
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:3
+waitcmd "objectives" "c1m2_löcher: 3" 1800
+echo Loch 3 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 266,651
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:5
+waitcmd "objectives" "c1m2_löcher: 2" 1800
+echo Loch 5 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 161,345
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:4
+waitcmd "objectives" "c1m2_löcher: 1" 1800
+echo Loch 4 zerstört
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 665,716
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+order attack label:1
+waitcmd "objectives" "c1m2_löcher: 0" 1800
+echo Loch 1 zerstört
+waitfor state "dialog: -" 3600
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 5
+waitfor state "eingabe_frei: ja" 9000
+order move 594.3,145.3
+waitfor log "Zustand 3 Ready" 6000
+wait 300
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 900
+objectives
+team
+retrieval
+shotwelle9-c1m2-ap-call-retrieval.png
+click command_14
+waitfor log "objectives have been met! SUCCESS" 3000
+waitfor log "Missionssteuerung: Ausgang gewonnen" 60
+state
+shotwelle9-c1m2-ap-sieg.png
+
+# ---------------------------------------------------------------- Sieg C1M2: Nachbesprechung, C1M3
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+wait 60
+campaign
+result
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-11-c1m2-nachbesprechung.png
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-12-c1m2-nachbesprechung-ende.png
+click ExitDebrief
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-13-uebersicht-c1m3.png
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+# Verluste ersetzen und Pflichtausrüstung verteilen (in C1M3 sind die Seiten der Leiste gesperrt, 0x528870).
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-14-besprechung-c1m3.png
+click LaunchTeam
+waitfor state "einsatz: C1M3 läuft" 1800
+waitfor state "wurzelblende: aus" 600
+wait 60
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-15-c1m3-start.png
+
+# ---------------------------------------------------------------- Befehle C1M3
+waitfor state "eingabe_frei: ja" 6000
+wait 30
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 2
+# Plasma-Bug 5 im Nordwesten: Raketen und Granaten aus rund 60 m (außerhalb der Gewehre, 30 m), dann Gewehre aus der Nähe.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 318,850
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 30
+  if not cmd "objectives" "c1m3_plasma_bugs: 2"
+    waitfor state "eingabe_frei: ja" 9000
+    select special
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:5
+    wait 100
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 268,826
+repeat 60
+  if not cmd "objectives" "c1m3_plasma_bugs: 2"
+    waitfor state "eingabe_frei: ja" 9000
+    select rifles
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:5
+    wait 60
+  end
+end
+waitcmd "objectives" "c1m3_plasma_bugs: 2" 3600
+objectives
+team
+shotwelle9-c1m3-plasma5.png
+# Verwundete wecken (ab 10 m).
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 508,469
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 501,444
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 519,450
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 535,454
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 540,433
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 559,432
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor log "Found all wounded troopers" 600
+objectives
+shotwelle9-c1m3-verwundete.png
+# Nachschub am Munitionsdepot 3 (691, 370).
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 691,378
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+wait 60
+weapons
+# Plasma-Bug 6 im Nordosten aus rund 60 m.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 800,262
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 30
+  if not cmd "objectives" "c1m3_plasma_bugs: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select special
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:6
+    wait 100
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 836,236
+repeat 60
+  if not cmd "objectives" "c1m3_plasma_bugs: 1"
+    waitfor state "eingabe_frei: ja" 9000
+    select rifles
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:6
+    wait 60
+  end
+end
+waitcmd "objectives" "c1m3_plasma_bugs: 1" 3600
+objectives
+team
+shotwelle9-c1m3-plasma6.png
+# Zurück zum Depot 3, dann Plasma-Bug 7 im Norden aus rund 60 m.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 691,378
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+wait 60
+weapons
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 430,140
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 30
+  if not cmd "objectives" "c1m3_plasma_bugs: 0"
+    waitfor state "eingabe_frei: ja" 9000
+    select special
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:7
+    wait 100
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 378,140
+repeat 60
+  if not cmd "objectives" "c1m3_plasma_bugs: 0"
+    waitfor state "eingabe_frei: ja" 9000
+    select rifles
+    waitfor state "eingabe_frei: ja" 9000
+    order attack unit:7
+    wait 60
+  end
+end
+waitcmd "objectives" "c1m3_plasma_bugs: 0" 3600
+objectives
+team
+shotwelle9-c1m3-plasma7.png
+waitfor log "Cleared for retrieval" 3600
+retrieval
+# Rückholung: über Depot 2 (235, 475) zur Zone (170, 555).
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 235,483
+repeat 600
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 5
+waitfor state "eingabe_frei: ja" 9000
+order move 170,555
+waitfor log "Zustand 3 Ready" 5400
+wait 150
+team
+retrieval
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 900
+click command_14
+wait 30
+sequences
+waitfor log "C1M3: Retrieval boat landed" 3600
+retrieval
+shotwelle9-c1m3-boot.png
+# Einsteigen: wer neben der Zone an einem Kameraden lehnt, bekommt den Befehl erneut (bis alle an Bord sind).
+repeat 12
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 138.6,540.9 0
+    wait 90
+  end
+end
+waitfor log "C1M3: Mission completed" 3600
+waitfor log "objectives have been met! SUCCESS" 3600
+waitfor log "Missionssteuerung: Ausgang gewonnen" 600
+state
+shotwelle9-c1m3-sieg.png
+
+# ---------------------------------------------------------------- Sieg C1M3: Nachbesprechung, Speichern und Laden
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+wait 60
+campaign
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-16-c1m3-nachbesprechung.png
+click ExitDebrief
+waitfor ui c4 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-17-uebersicht-c1m4.png
+# Speichern auf Platz 1 (Übersicht c4 -> 0x25), die Vorgabe des leeren Platzes wird durch "c1m4" ersetzt.
+click c4
+waitfor ui LS_1 300
+waitfor state "bildschirmblende: aus" 300
+click LS_1
+waitfor ui LS_SAVE_OK 120
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+key C
+key 1
+key M
+key 4
+waitfor ui LS_SAVE_OK 120
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-18-speichern.png
+click LS_SAVE_OK
+waitfor ui c6 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+# Zurück ins Hauptmenü und Platz 1 laden.
+click c6
+waitfor ui LoadGame 600
+waitfor state "bildschirmblende: aus" 300
+click LoadGame
+waitfor ui LS_1 300
+waitfor state "bildschirmblende: aus" 300
+click LS_1
+waitfor ui LS_LOAD_OK 120
+texts
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-19-laden.png
+click LS_LOAD_OK
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-20-besprechung-c1m4.png
+click LaunchTeam
+waitfor state "einsatz: C1M4 läuft" 1800
+waitfor state "wurzelblende: aus" 600
+wait 60
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-21-c1m4-start.png
+
+# ---------------------------------------------------------------- Befehle C1M4
+waitfor state "eingabe_frei: ja" 6000
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order behaviour aggressive
+waitfor state "eingabe_frei: ja" 9000
+order move 752.4,910.3 7
+waitcmd "objectives" "c1m4_bits: 0x10" 9000
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m4-abfahrt.png
+# Transporter fahren lassen.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor ui command_13 300
+click command_13
+waitcmd "objectives" "(fahren)" 90
+wait 900
+units
+sequences
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m4-konvoi.png
+# Voraus zur Rückholzone, dabei die Landezonen T1/T2 meiden.
+waitfor state "eingabe_frei: ja" 9000
+order move 383,126 7
+waitcmd "objectives" "ziel: 2" 9000
+objectives
+waitcmd "objectives" "ziel: 3" 9000
+objectives
+# Neben die RZone (Kreis), damit sie frei ist, der Leutnant aber höchstens 40 m entfernt.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 5
+waitfor state "eingabe_frei: ja" 9000
+order move 357,138
+wait 600
+waitcmd "retrieval" "ruf_frei: ja" 3000
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 300
+click command_14
+wait 30
+sequences
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m4-ruf.png
+waitcmd "objectives" "ziel: 4" 6000
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m4-boot.png
+# Einsteigen: Wer außerhalb der Zone steht, bekommt den Befehl noch einmal.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 0
+waitfor state "eingabe_frei: ja" 9000
+order move 383.3,126.2
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 383.3,126.2
+wait 300
+retrieval
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 383.3,126.2
+wait 300
+waitcmd "objectives" "ziel: 5" 900
+wait 150
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m4-ret-out.png
+waitfor log "objectives have been met! SUCCESS" 3000
+waitfor log "Missionssteuerung: Ausgang gewonnen" 60
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m4-sieg.png
+
+# ---------------------------------------------------------------- Sieg C1M4: C1M5
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+wait 60
+campaign
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-22-c1m4-nachbesprechung.png
+click ExitDebrief
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-23-besprechung-c1m5.png
+click LaunchTeam
+waitfor state "einsatz: C1M5 läuft" 1800
+waitfor state "wurzelblende: aus" 600
+wait 60
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-24-c1m5-start.png
+
+# ---------------------------------------------------------------- Befehle C1M5
+waitfor state "eingabe_frei: ja" 6000
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order behaviour aggressive
+waitfor state "eingabe_frei: ja" 9000
+order move 771.0,279.0
+wait 287
+waitfor state "eingabe_frei: ja" 9000
+order move 752.0,244.0
+wait 283
+waitfor state "eingabe_frei: ja" 9000
+order move 743.0,208.0
+wait 267
+waitfor state "eingabe_frei: ja" 9000
+order move 710.0,180.0
+wait 304
+waitfor state "eingabe_frei: ja" 9000
+order move 671.0,180.0
+wait 279
+waitfor state "eingabe_frei: ja" 9000
+order move 640.0,180.0
+wait 231
+waitfor state "eingabe_frei: ja" 9000
+order move 612.0,180.0
+wait 213
+waitfor state "eingabe_frei: ja" 9000
+order move 594.0,179.0
+wait 153
+waitfor state "eingabe_frei: ja" 9000
+order move 554.0,168.0
+wait 293
+waitfor state "eingabe_frei: ja" 9000
+order move 518.0,179.0
+wait 270
+waitfor state "eingabe_frei: ja" 9000
+order move 484.0,172.0
+wait 253
+waitfor state "eingabe_frei: ja" 9000
+order move 447.0,161.0
+wait 276
+waitfor state "eingabe_frei: ja" 9000
+order move 410.0,164.0
+wait 267
+waitfor state "eingabe_frei: ja" 9000
+order move 372.0,161.0
+wait 273
+waitfor state "eingabe_frei: ja" 9000
+order move 335.0,165.0
+wait 268
+waitfor state "eingabe_frei: ja" 9000
+order move 294.0,165.0
+wait 291
+waitfor state "eingabe_frei: ja" 9000
+order move 256.0,167.0
+wait 273
+waitfor state "eingabe_frei: ja" 9000
+order move 232.0,178.0
+wait 203
+waitfor state "eingabe_frei: ja" 9000
+order move 253.0,210.0
+wait 274
+waitfor state "eingabe_frei: ja" 9000
+order move 283.0,238.0
+wait 291
+waitfor state "eingabe_frei: ja" 9000
+order move 316.0,264.0
+wait 297
+waitfor state "eingabe_frei: ja" 9000
+order move 348.0,290.0
+wait 292
+waitfor state "eingabe_frei: ja" 9000
+order move 376.0,320.0
+wait 291
+waitfor state "eingabe_frei: ja" 9000
+order move 398.0,354.0
+wait 287
+waitfor state "eingabe_frei: ja" 9000
+order move 397.0,390.0
+wait 261
+waitfor state "eingabe_frei: ja" 9000
+order move 372.0,420.0
+wait 279
+waitfor state "eingabe_frei: ja" 9000
+order move 338.0,440.0
+wait 281
+waitfor state "eingabe_frei: ja" 9000
+order move 302.0,445.0
+wait 263
+waitfor state "eingabe_frei: ja" 9000
+order move 277.0,415.0
+wait 279
+waitfor state "eingabe_frei: ja" 9000
+order move 252.0,382.0
+wait 293
+waitfor state "eingabe_frei: ja" 9000
+order move 226.0,349.0
+wait 297
+waitfor state "eingabe_frei: ja" 9000
+order move 207.0,321.0
+wait 248
+waitfor state "eingabe_frei: ja" 9000
+order move 199.5,308.8
+wait 130
+waitcmd "objectives" "ziel: 1" 900
+objectives
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-fort.png
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 227,371
+wait 453
+waitfor state "eingabe_frei: ja" 9000
+order move 259,422
+wait 406
+waitfor state "eingabe_frei: ja" 9000
+order move 318,413
+wait 403
+waitfor state "eingabe_frei: ja" 9000
+order move 370,392
+wait 381
+waitfor state "eingabe_frei: ja" 9000
+order move 399,419
+wait 282
+waitfor state "eingabe_frei: ja" 9000
+order move 375,473
+wait 399
+waitfor state "eingabe_frei: ja" 9000
+order move 352,530
+wait 413
+waitfor state "eingabe_frei: ja" 9000
+order move 344,589
+wait 402
+waitfor state "eingabe_frei: ja" 9000
+order move 326,647
+wait 409
+waitfor state "eingabe_frei: ja" 9000
+order move 281,684
+wait 394
+waitfor state "eingabe_frei: ja" 9000
+order move 235,721
+wait 399
+waitfor state "eingabe_frei: ja" 9000
+order move 213.5,810.4
+wait 596
+waitcmd "objectives" "ziel: 2" 3000
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-pioniere.png
+waitcmd "objectives" "dropship 0 ss2 0" 3000
+# Zur Familie.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 492.4,740.6
+waitcmd "objectives" "ziel: 4" 6000
+objectives
+team
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-familie.png
+# Fang (Ziel 4): Jeder getötete Hopper bringt einen neuen (0x91c, dispatch_113_computer_4b80b0). Zuerst am Depot 1
+# (325, 477) nachladen; dann nimmt der Leutnant das Fanggewehr (weapon_2) und greift den nächsten Bug an: der Angriff
+# führt ihn in Reichweite (80 m), je Befehl ein Netz; ein Angriff auf den gefangenen Bug ruft das Fangschiff.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 325,485 0
+repeat 300
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 4
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  waitfor state "eingabe_frei: ja" 9000
+  order move 325,485 0
+  wait 100
+end
+weapons
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor state "eingabe_frei: ja" 9000
+order weapon 2
+repeat 120
+  if cmd "state" "ausgang: läuft"
+    if not cmd "objectives" "ziel: 5"
+      select leader
+      order attack nearest:bug
+      wait 45
+    end
+  end
+end
+sequences
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-fangschiff.png
+waitcmd "objectives" "ziel: 5" 3000
+waitcmd "objectives" "ziel: 6" 600
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor state "eingabe_frei: ja" 9000
+order weapon 1
+# Nachschub am Depot 1 vor dem Marsch zur Rückholzone.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 325,485 0
+repeat 300
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+repeat 4
+  waitfor state "eingabe_frei: ja" 9000
+  select team
+  waitfor state "eingabe_frei: ja" 9000
+  order move 325,485 0
+  wait 100
+end
+weapons
+# Neben die Rückholzone.
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 764,478 5
+wait 5400
+waitcmd "retrieval" "ruf_frei: ja" 3000
+waitfor state "eingabe_frei: ja" 9000
+select leader
+waitfor ui command_14 300
+click command_14
+wait 30
+sequences
+shot ~/.claude/screenshots/re-stta/3251/welle9-c1m5-ruf.png
+waitcmd "objectives" "retin 0" 3000
+# Einsteigen: Befehl wiederholen, solange der Einsatz läuft (wer an einem Kameraden lehnt, beendet seinen Auftrag).
+repeat 8
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 788.5,487.7 0
+    wait 120
+  end
+end
+waitfor log "objectives have been met! SUCCESS" 900
+waitfor log "Missionssteuerung: Ausgang gewonnen" 60
+state
+
+# ---------------------------------------------------------------- Sieg C1M5: C1M6
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+wait 60
+campaign
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-25-c1m5-nachbesprechung.png
+click ExitDebrief
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-26-besprechung-c1m6.png
+click LaunchTeam
+waitfor state "einsatz: C1M6 läuft" 1800
+waitfor state "wurzelblende: aus" 600
+wait 60
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-27-c1m6-start.png
+
+# ---------------------------------------------------------------- Befehle C1M6
+waitfor state "eingabe_frei: ja" 6000
+waitfor log "C1M6 Changed State [3]" 3000
+waitfor state "eingabe_frei: ja" 900
+wait 30
+state
+sequences
+shotwelle9-c1m6-start.png
+# Kamera zurück (Stufe 3), Strike-Team per Rahmen wählen.
+wait 30
+waitfor state "eingabe_frei: ja" 9000
+select team
+# SS1: Dialog 1, danach 15 s.
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 231.7,1116.5
+wait 162
+waitfor log "C1M6 Changed State [5]" 3000
+objectives
+shotwelle9-c1m6-klick-ss1.png
+# Weg Richtung Station (erste rund 900 m).
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 209.8,1110.7
+wait 143
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 187.9,1104.8
+wait 143
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 166.0,1099.0
+wait 143
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 162.5,1080.0
+wait 126
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 159.0,1061.0
+wait 126
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 163.3,1037.0
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 167.7,1013.0
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 172.0,989.0
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 174.0,960.0
+wait 175
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 176.0,931.0
+wait 175
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 164.0,906.0
+wait 168
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 154.5,880.0
+wait 168
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 145.0,854.0
+wait 168
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.3,827.0
+wait 165
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 139.7,800.0
+wait 165
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 137.0,773.0
+wait 165
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 126.5,756.0
+wait 129
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 129.0,726.0
+wait 180
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.0,713.0
+wait 121
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.0,689.0
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 141.0,664.0
+wait 155
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 134.0,636.0
+wait 174
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 132.0,615.5
+wait 132
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 130.0,595.0
+wait 132
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 136.0,579.0
+wait 115
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 142.0,563.0
+wait 115
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 159.0,547.5
+wait 145
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 176.0,532.0
+wait 145
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 170.8,508.5
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 165.5,485.0
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 160.2,461.5
+wait 150
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 155.0,438.0
+wait 150
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 164.2,412.8
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 173.5,387.5
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 182.8,362.2
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 192.0,337.0
+wait 164
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 210.5,321.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 229.0,305.0
+wait 152
+team
+objectives
+shotwelle9-c1m6-klick-weg.png
+
+# SS3 vor der Station: Sequenz s3.
+waitfor state "eingabe_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 645.0,1089.8
+waitfor log "C1M6 Changed State [9]" 15000
+sequences
+team
+shotwelle9-c1m6-ss3-sequenz.png
+waitfor log "C1M6 Changed State [11]" 3000
+# SS4 in der Station: Sequenz s4, Colonel Owen.
+waitfor state "eingabe_frei: ja" 900
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 540.15,1133.1
+waitfor log "C1M6 Changed State [12]" 6000
+wait 90
+sequences
+shotwelle9-c1m6-ss4-owen.png
+waitfor log "C1M6 Changed State [14]" 3000
+# Owen (select team wählt ihn mit) zurück nach SS3.
+waitfor state "eingabe_frei: ja" 900
+objectives
+team
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order move 645.0,1089.8
+waitfor log "C1M6 Changed State [15]" 3000
+shotwelle9-c1m6-owen-am-ss3.png
+# 45 s und 120 s halten, dann Rückholzone aktiv und Boot, sobald die Zone frei ist.
+waitfor log "C1M6 Changed State [17]" 9000
+objectives
+retrieval
+waitfor log "C1M6 Changed State [18]" 3000
+sequences
+shotwelle9-c1m6-rueckholboot.png
+waitfor log "c1m6RET_IN.SSE (Kennung 4)" 3000
+# Einzeln in die Zone: wer sie betritt, ist an Bord (verborgen, nicht mehr wählbar). Integration Welle 9: die ganze
+# Auswahl samt Owen mit Formation 0 auf den Punkt, wiederholt, solange der Einsatz läuft (Kennungen hängen am Zug).
+repeat 8
+  if cmd "state" "ausgang: läuft"
+    select team
+    order move 632.6,1140.0 0
+    wait 75
+  end
+end
+team
+retrieval
+waitfor log "C1M6 Changed State [19]" 3000
+shotwelle9-c1m6-ret-out.png
+waitfor log "Missionssteuerung: Ausgang gewonnen" 1800
+state
+shotwelle9-c1m6-sieg.png
+
+# ---------------------------------------------------------------- Sieg C1M6: C1M7
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+wait 60
+campaign
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-28-c1m6-nachbesprechung.png
+click ExitDebrief
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+click AutoSelect
+waitfor ui LaunchTeam 60
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-29-besprechung-c1m7.png
+click LaunchTeam
+waitfor state "einsatz: C1M7 läuft" 1800
+waitfor state "wurzelblende: aus" 600
+wait 60
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-30-c1m7-start.png
+
+# ---------------------------------------------------------------- Befehle C1M7
+waitfor state "eingabe_frei: ja" 6000
+waitfor log "Make Strike team non-passive" 3000
+wait 200
+shotwelle9-c1m7-start.png
+# Kamera zurück (Stufe 3) und halb herumdrehen (am Kartenrand liegt das Team sonst unter dem Bild), Rahmen.
+wait 60
+waitfor state "eingabe_frei: ja" 9000
+select team
+# Weg zum ersten Tunnel (SS1).
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 524.0,57.0
+wait 148
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 516.0,77.0
+wait 137
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 498.0,94.0
+wait 153
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 484.0,120.5
+wait 179
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 492.0,139.0
+wait 130
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 497.0,155.0
+wait 113
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 506.5,170.0
+wait 118
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 503.0,201.5
+wait 188
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 490.0,218.0
+wait 135
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 470.0,229.0
+wait 144
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 455.5,220.5
+wait 114
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 425.0,217.0
+wait 183
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 409.0,222.0
+wait 113
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 385.0,218.5
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 361.0,215.0
+wait 151
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 334.0,200.0
+wait 184
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 307.0,185.0
+wait 184
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 286.3,172.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 265.7,159.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 245.0,146.0
+wait 152
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 227.5,125.5
+wait 164
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 210.0,105.0
+wait 164
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 194.0,107.5
+wait 110
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 178.0,110.0
+wait 110
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 162.5,120.0
+wait 122
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 147.0,130.0
+wait 122
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 135.0,146.5
+wait 132
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 123.0,163.0
+wait 132
+waitfor log "C1M7: Play SS1 dialogue" 3000
+team
+shotwelle9-c1m7-ss1.png
+# SS2: Bericht von Captain Barrie.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 113.5,187.0
+wait 159
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 104.0,211.0
+wait 159
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 118.0,231.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 132.0,251.0
+wait 152
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 145.0,269.0
+wait 141
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 158.0,287.0
+wait 141
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 168.0,311.5
+wait 162
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 178.0,336.0
+wait 162
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 190.0,354.0
+wait 138
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 202.0,372.0
+wait 138
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 212.5,392.0
+wait 142
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 223.0,412.0
+wait 142
+waitfor log "End dialog C1M7_Dialogue_SS2" 3000
+objectives
+shotwelle9-c1m7-ss2.png
+# 20 s Absturz, 15 s Notruf von Ensign DeSilva.
+waitfor log "End dialog C1M7_Dialogue_SS4" 3000
+# SS5 mit dem Tanker: Felswand, Kanten "Wall" offen.
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 223.0,428.5
+wait 112
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 236.0,457.0
+wait 186
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 244.0,479.0
+wait 147
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 255.0,505.0
+wait 171
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 263.0,520.5
+wait 117
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 271.0,536.0
+wait 117
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 290.5,550.5
+wait 151
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 310.0,565.0
+wait 151
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 331.0,564.0
+wait 135
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 352.0,563.0
+wait 135
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 375.0,549.5
+wait 163
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 398.0,536.0
+wait 163
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 414.5,526.0
+wait 126
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 431.0,516.0
+wait 126
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 452.0,506.0
+wait 146
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 469.0,481.0
+wait 181
+wait 5
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 490.0,492.0
+wait 148
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 505.5,501.0
+wait 119
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 521.0,510.0
+wait 119
+waitfor log "Tanker triggered" 3000
+team
+shotwelle9-c1m7-ss5.png
+
+waitfor log "(pSSTask=00000001)" 3000
+# SS6: Ensign DeSilva befreien.
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 565,542
+wait 263
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 592,473
+wait 347
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 656,433
+wait 354
+waitfor state "eingabe_frei: ja" 9000
+select team
+order move 727,392
+wait 383
+waitfor log "Rescue DeSilva triggered" 3000
+waitfor log "(pSSTask=00000002)" 3000
+team
+shotwelle9-c1m7-desilva.png
+# DeSilva (Einheit 97) bleibt bei SS6 zurück: ihr Tod verliert den Einsatz. Die zwölf Soldaten (85 bis 96)
+# gehen weiter; SS7 und SS7B kommen nach 40 s und 17 s von selbst, danach SS8.
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 725,323
+wait 398
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 767,296
+wait 243
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 770,244
+wait 253
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 801,206
+wait 240
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 869,197
+wait 323
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 916,221
+wait 256
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 981,246
+wait 328
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1038,308
+wait 409
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1102,353
+wait 365
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1043,403
+wait 361
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1009,484
+wait 407
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 983,538
+wait 287
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 987,600
+wait 296
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 990,639
+wait 197
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 974,722
+wait 392
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 924,763
+wait 308
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 902,786
+wait 166
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 869,856
+wait 361
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 916,908
+wait 330
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 892,954
+wait 252
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 880,1000
+wait 233
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 875,1053
+wait 258
+waitfor log "Spitters attacking Sigma5 triggered" 3000
+objectives
+team
+shotwelle9-c1m7-ss8.png
+# Spucker im Umkreis von 40 m um (829, 1225) und (949, 1236) ausschalten.
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 869,856
+wait 874
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 796,889
+wait 373
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 746,903
+wait 252
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 706,922
+wait 219
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 672,955
+wait 233
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 693,1007
+wait 270
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 681,1042
+wait 188
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 651,1086
+wait 258
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 686,1129
+wait 267
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 736,1171
+wait 309
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 794,1216
+wait 350
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 829,1227
+wait 187
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 829,1225
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 856,1220
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 806,1210
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 835,1203
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 829,1227
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 931,1242
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 948,1236
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 929,1251
+wait 600
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 960,1228
+wait 600
+team
+objectives
+nearest bug 829,1224
+nearest bug 948,1236
+shotwelle9-c1m7-spucker.png
+# Sigma 5 bergen das Gehirn (Kamerahalte), 17 s später "Cleared for retrieval".
+waitfor log "Haul the brain away" 6000
+shotwelle9-c1m7-bergen.png
+waitfor log "End dialog C1M7_Dialogue_SS8" 3000
+retrieval
+# Zurück zur Rückholzone; die Zone (Schalter 0x3) holt ohne Ruf an Bord.
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 996,1218
+wait 326
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1050,1199
+wait 275
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1059,1155
+wait 222
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1067,1095
+wait 289
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1060,1053
+wait 212
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1045,983
+wait 336
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1001,936
+wait 305
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1033,899
+wait 239
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1076,863
+wait 270
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1149,808
+wait 421
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1210,827
+wait 303
+waitfor state "eingabe_frei: ja" 9000
+select unit:85,unit:86,unit:87,unit:88,unit:89,unit:90,unit:91,unit:92,unit:93,unit:94,unit:95,unit:96
+order move 1271,849
+wait 308
+waitfor state "eingabe_frei: ja" 9000
+select unit:85
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:86
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:87
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:88
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:89
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:90
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:91
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:92
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:93
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:94
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:95
+order move 1271,849
+waitfor state "eingabe_frei: ja" 9000
+select unit:96
+order move 1271,849
+# DeSilva nachholen (von SS6 über den Osten).
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 801,206
+wait 947
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 916,221
+wait 587
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1038,308
+wait 732
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1102,353
+wait 425
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1023,457
+wait 649
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 990,639
+wait 882
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 948,747
+wait 586
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1033,899
+wait 836
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1149,808
+wait 721
+waitfor state "eingabe_frei: ja" 9000
+select unit:97
+order move 1271,849
+wait 641
+team
+retrieval
+objectives
+waitfor log "Player troopers retrieved" 3000
+shotwelle9-c1m7-eskorte.png
+# Die vier Begleiter gehen in die Zone, 4 s später "C1M7: Mission completed".
+waitfor log "Missionssteuerung: Ausgang gewonnen" 6000
+shotwelle9-c1m7-sieg.png
+# Ende von Kapitel 1: Nachbesprechung C1M7, Übersicht (Bericht zu Kapitel 2), Besprechung C2M1.
+
+# ---------------------------------------------------------------- Sieg C1M7: Ende von Kapitel 1, Besprechung C2M1
+waitfor state "einsatz: nein" 1800
+waitfor state "bildschirmblende: aus" 600
+wait 60
+campaign
+key Space
+waitfor ui ExitDebrief 600
+wait 30
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-31-c1m7-nachbesprechung.png
+click ExitDebrief
+waitfor ui c5 600
+waitfor state "bildschirmblende: aus" 300
+campaign
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-32-uebersicht-c2m1.png
+click c5
+waitfor ui AutoSelect 600
+waitfor state "bildschirmblende: aus" 300
+click AutoSelect
+wait 5
+campaign
+frontend
+shot ~/.claude/screenshots/re-stta/3251/welle9-kampagne-33-besprechung-c2m1.png
+quit 0

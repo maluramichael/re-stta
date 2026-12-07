@@ -27,7 +27,8 @@
 // Einhänger gesetzt ist.
 //
 // Ereignisse, die die Steuerung selbst erzeugt (mission/script.h):
-//   ScriptSignal "node:<Notiz>": eine lebende Einheit (nicht UnitKind::Object) betritt die Region eines Knotens mit
+//   ScriptSignal "node:<Notiz>": eine lebende, bewegliche Einheit (nicht UnitKind::Object oder Structure, seit der
+//   Integration von Welle 9) betritt die Region eines Knotens mit
 //   Schalter kTriggerNodeFlag. Im Original meldet vehicle_set_node_4a0bf0 0x4a0bf0 den Wechsel des Knotens (+0x9c,
 //   Region unter der Einheit) den Zuhörern (0x2a, listeners_dispatch_2a_4a0b40), UNIMAN (entry_89_message_497f50
 //   Fall 0x2a) reicht ihn als 0x913 mit Knoten und Einheit an die Mission weiter. Hier prüft die Steuerung je Tick
