@@ -13,17 +13,17 @@ This repository contains no game files. You need your own copy of the game (the 
 
 ## Status
 
-<!-- status:start -->
-**Rebuilt: 3940 of 3940 functions (100.00 %), 1364327 of 1364327 bytes (100.00 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 08:39, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
-
-![Progress](docs/fortschritt.svg)
-<!-- status:end -->
-
 <!-- engine-status:start -->
 **Engine rewrite (`restta`): 142 of 183 game features with a passing test (78 %).** Files 12/12, Front end 11/14, Campaign 6/6, Missions 51/76, World 5/5, Graphics 4/5, Units 8/9, Weapons 7/9, AI 3/5, Sequences 3/3, Retrieval 2/2, HUD 5/8, Controls 4/4, Sound 5/5, Videos 1/2, Display 8/8, Speed mode 6/6, Launcher 1/2, Platforms 0/2. As of 2026-12-07 02:54, details in [docs/engine-progress.md](docs/engine-progress.md).
 
 ![Engine progress](docs/engine-progress.svg)
 <!-- engine-status:end -->
+
+<!-- status:start -->
+**Rebuilt: 3940 of 3940 functions (100.00 %), 1364327 of 1364327 bytes (100.00 %). D3D.dll: 3 of 74 exports.** As of 2026-11-30 08:39, history in `progress/verlauf.csv`, details in `docs/fortschritt.md`.
+
+![Progress](docs/fortschritt.svg)
+<!-- status:end -->
 
 ## Screenshots
 

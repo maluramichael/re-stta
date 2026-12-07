@@ -13,7 +13,7 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
   - docs/engine-progress.svg     Kurve über die Zeit
   - docs/engine-progress.md      Tabelle je Bereich
   - README.md                    Block zwischen <!-- engine-status:start --> und <!-- engine-status:end -->, direkt
-                                 unter dem Block des Nachbaus, beide oben vor den Bildern und jeder Überschrift
+                                 vor dem Block des Nachbaus, beide oben vor den Bildern und jeder Überschrift
 
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest test-results.json (schreibt restta_tests bei
 einem Lauf ohne Filter neben sich) und übernimmt es nur, wenn kein Fall übersprungen wurde.
@@ -173,18 +173,20 @@ BELOW_STATUS = re.compile(
 
 
 def place_status(text: str, block: str) -> str:
-    """Engine-Block direkt unter den Block des Nachbaus. Steht dieser nicht oben, wandern beide dorthin."""
+    """Engine-Block oben unter Titel, Badges und Kurzbeschreibung, direkt vor dem Block des Nachbaus. Steht dieser
+    nicht oben, wandern beide dorthin."""
     full = f"<!-- engine-status:start -->\n{block}\n<!-- engine-status:end -->"
-    text = re.sub(rf"\n*{ENGINE_BLOCK}", "", text, flags=re.S)
+    text = re.sub(rf"{ENGINE_BLOCK}\n*", "", text, flags=re.S)
     native = re.search(NATIVE_BLOCK, text, flags=re.S)
     if not native:
         sys.exit("README.md: Block <!-- status:start --> des Nachbaus fehlt")
-    if not BELOW_STATUS.search(text[: native.start()]):
-        return text[: native.end()] + "\n\n" + full + text[native.end():]
-    rest = re.sub(rf"(?:^## (?:Status|Progress)\n+)?{NATIVE_BLOCK}\n*", "", text, count=1, flags=re.S | re.M)
-    first = BELOW_STATUS.search(rest)
-    at = first.start() if first else len(rest)
-    return rest[:at].rstrip("\n") + f"\n\n## Status\n\n{native.group(0)}\n\n{full}\n\n" + rest[at:]
+    if BELOW_STATUS.search(text[: native.start()]):
+        rest = re.sub(rf"(?:^## (?:Status|Progress)\n+)?{NATIVE_BLOCK}\n*", "", text, count=1, flags=re.S | re.M)
+        first = BELOW_STATUS.search(rest)
+        at = first.start() if first else len(rest)
+        text = rest[:at].rstrip("\n") + f"\n\n## Status\n\n{native.group(0)}\n\n" + rest[at:]
+        native = re.search(NATIVE_BLOCK, text, flags=re.S)
+    return text[: native.start()] + full + "\n\n" + text[native.start():]
 
 
 def render(features: Features, results: dict, rows: list[dict]) -> dict[Path, str]:
