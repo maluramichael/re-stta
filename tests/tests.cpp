@@ -15,7 +15,11 @@
 #include "../src/re/game/tsc.h"
 #include "image.h"
 #include "re.h"
+#include "re/leak_check.h"
 
+#ifdef _DEBUG
+#include <crtdbg.h>
+#endif
 #include <cstdio>
 #include <cstring>
 
@@ -284,8 +288,8 @@ static void display_tests() {
     }
 }
 
-int main() {
-    limit_test_memory();  // Handbuch 18
+// Alle Prüfungen am Stück. Wiederholbar, weil re::leaked_bytes sie im Debug-Build zweimal laufen lässt.
+static void run_all() {
     display_tests();
     // #3315: keine Tab-Kante aus Alt+Tab oder nach der Rückkehr ins Fenster (src/re/game/keys.h).
     {
@@ -340,6 +344,9 @@ int main() {
     {
         static uint32_t ok_slot = 0x551fdd, wrong_slot = 0x123456, off_slot = 0x551fdd;
         static int target = 0;
+        ok_slot = off_slot = 0x551fdd;
+        wrong_slot = 0x123456;
+        const size_t registered = re::redirects().size();
         const auto at = [](uint32_t& s) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&s)); };
         re::register_redirect(at(ok_slot), &target, 0x551fdd, "redir_ok");
         re::register_redirect(at(wrong_slot), &target, 0x551fdd, "redir_wrong");
@@ -348,6 +355,8 @@ int main() {
         CHECK(ok_slot == static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&target)));
         CHECK(wrong_slot == 0x123456);
         CHECK(off_slot == 0x551fdd);
+        re::redirects().resize(registered);  // die Anmeldungen gehören nur diesem Durchgang
+        re::redirects().shrink_to_fit();
     }
 
     // D3D_HOOK-Byteprüfung bei verschoben geladener DLL: SPPD_SetTerrainAmbientColour 0x1000e8d0 mit Rand 3 Byte,
@@ -561,7 +570,23 @@ int main() {
         CHECK(!use_image(true, "", true) && !use_image(true, "1", true));
         CHECK(use_image(true, "10", false) && !use_image(false, "10", false));
     }
+}
 
+int main() {
+    limit_test_memory();  // Handbuch 18
+#ifdef _DEBUG
+    // Nie ein Dialog auf dem Desktop (Handbuch 18 und 26): Meldungen der Debug-Laufzeit gehen nach stderr.
+    for (const int kind : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}) {
+        _CrtSetReportMode(kind, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+    }
+#endif
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    const long long leaked = re::leaked_bytes(run_all);
+    if (leaked > 0) {
+        std::printf("FEHLER Speicherleck, %lld Byte\n", leaked);
+        ++g_fail;
+    }
     std::printf(g_fail ? "%d Fehler\n" : "alle Tests ok\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -6,8 +6,7 @@
 #   -Base <ref>   womit "geändert" verglichen wird (Vorgabe: der zuletzt gepushte Stand des Zweigs, sonst origin/master)
 # Alle Werkzeuge kommen aus Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 mit ASan), nichts aus dem PATH,
 # damit lokal und auf GitHub dieselben Fassungen laufen. Prüf-Builds liegen in .local/build-check (höchstens 4 Jobs).
-# Vorlage: re-playbook/templates/tools/check.ps1 (Playbook 3a9620c). Angepasst: Block "Projekt" und die Stellen,
-# die seine zusätzlichen Variablen benutzen (DataEnv, BuildTarget, AsanOptions, TidySkip).
+# Vorlage: re-playbook/templates/tools/check.ps1. Im Projekt nur den Block "Projekt" anpassen.
 param([string[]]$Only = @(), [switch]$Full, [switch]$Fix, [switch]$All, [string]$Base = "")
 $ErrorActionPreference = "Stop"
 
@@ -17,16 +16,19 @@ $Folders = "engine|src|tests|common"   # eigener Code
 $Extensions = "c|cpp|h"
 $TestExe = ".local/bin-{0}/restta_tests.exe"   # {0} = asan oder leak (ReCheck.cmake)
 $DataDir = if ($env:RESTTA_DATA) { $env:RESTTA_DATA } else { "D:/Games/stta/restta" }  # nur mit -Full
-$TestArgs = @()                        # eigener Testrahmen: ein Argument wäre ein Namensfilter, die Daten kommen
-$DataEnv = "RESTTA_DATA"               # über diese Variable (ohne -Full leer, die Daten-Fälle melden "übersprungen")
+$TestArgs = @()                        # eigener Testrahmen: ein Argument wäre dort ein Namensfilter
 $BackgroundEnv = "RESTTA_BACKGROUND"   # Abschnitt 18
 $CmakeArgs = @()
-$BuildTarget = "restta_tests"          # nur das Testprogramm: das Setup ohne C-Laufzeit unter src/ verträgt kein ASan
+$DataEnv = "RESTTA_DATA"               # so bekommen die Tests den Spielordner
+# Ohne Spielordner (CI) bleibt die Variable weg: mit -Full stünde sie sonst auf einem Ordner, den es nicht gibt, und
+# die Daten-Fälle scheiterten statt "übersprungen" zu melden.
+if (-not (Test-Path $DataDir)) { $DataEnv = ""; Remove-Item env:RESTTA_DATA -ErrorAction SilentlyContinue }
+$BuildTarget = "restta_tests"          # das Setup ohne C-Laufzeit unter src/ verträgt kein ASan
 # Kleine Quarantäne, damit der Lauf mit Spieldaten unter 1 GB bleibt (der Rechner wird nebenher benutzt).
 $AsanOptions = "quarantine_size_mb=32"
-# Ohne die Nachbauten selbst (Entscheidung 13.69): sie rechnen wie das Original, auch mit unbelegten Werten; ein
+# Die Nachbauten selbst (Entscheidung 13.69): sie rechnen wie das Original, auch mit unbelegten Werten; ein
 # "behobener" Fund änderte ihr Verhalten. Für sie bleiben /W4 /WX und der Vergleich im Spiel.
-$TidySkip = '^src/(re|d3d)/game/'
+$TidySkip = "^src/(re|d3d)/game/"
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -71,23 +73,33 @@ function Invoke-Tests([string]$mode) {
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$null = $gate.WaitOne()
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	try { & $script:cmakeExe --build $dir --target $BuildTarget -j 4 -- -k 0 | Out-Host; $built = $LASTEXITCODE }
+	$target = if ($BuildTarget) { @("--target", $BuildTarget) } else { @() }
+	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally { $null = $gate.Release(); $gate.Dispose() }
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
-	# Ohne -Full (Pre-Push) ohne Spieldaten: die Daten-Fälle unter ASan wären bei jedem Push zu viel Last.
+	# Ohne -Full (Pre-Push) ein leerer Ordner: die Daten-Fälle unter ASan wären bei jedem Push zu viel Last.
 	$data = $DataDir
 	if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
-	if ($Full -and (Test-Path $DataDir)) { Set-Item "env:$DataEnv" $DataDir }
-	else { Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue }
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
 	Remove-Item env:ASAN_OPTIONS -ErrorAction SilentlyContinue
-	if ($mode -eq "asan" -and $AsanOptions) { $env:ASAN_OPTIONS = $AsanOptions }
-	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Out-Host
+	if ($AsanOptions) { $env:ASAN_OPTIONS = $AsanOptions }
+	# Ohne -Full fehlt die Variable ganz: so werden Daten-Fälle übersprungen statt an einem leeren Ordner zu scheitern.
+	if ($DataEnv) {
+		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
+		if ($Full) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+	}
+	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
+	if ($mode -eq "leak") {
+		# Die Zeile kommt aus re::leaked_bytes (common/include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
+		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
+		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
+		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
+	}
 }
 
 foreach ($step in $steps) {
@@ -128,7 +140,7 @@ foreach ($step in $steps) {
 				}
 			}
 			# ponytail: Header werden nur über eine geprüfte .cpp mitgeprüft; reine Header-Änderungen fängt -All.
-			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and $_ -notmatch $TidySkip })
+			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and (-not $TidySkip -or $_ -notmatch $TidySkip) })
 			if (-not $files) { Write-Host "keine geänderten .cpp"; continue }
 			$dir = Initialize-Build "asan"
 			$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
