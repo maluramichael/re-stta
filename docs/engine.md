@@ -1360,9 +1360,24 @@ Logs der Läufe: `welle9-int2-m7-restta.log`, `welle9-int3-s8-restta.log`, `well
 - Gefecht hängt am Zufall: mit dem Kampagnenzug gewinnen nur einige Saaten bis C1M6; Hopper töten Soldaten mit zwei Hieben, Krieger halten lange durch. Gegen das Original vergleichen (Schaden mit Panzerung, Takt der Klauen außer Krieger, Niederwerfen).
 - Sichtbar: Rückholboot in C1M6 schwarz; Gesicht des Leutnants im neuen Zug und alle Gesichter im Soldatenblatt fehlen; Reservisten heißen "Name" (13.10); geweckte Verwundete (C1M3), Owen (C1M6) und Peatree ohne Platz in der Leiste; Rückholboot und Fangschiff selten im Ausschnitt; Zug heißt nach dem Laden wie der Spielstand ("c1m4").
 - Nicht umgesetzt: Hinderniskugeln des Wegnetzes (0x49ca20), Marken `c1m4_bugholes`, `c1m5_bugholes`, `c1m6_*`, `c1m7_*` außer 0x20, Wanzenlöcher nach Datei-id für C2/C3, Nova-Bombe (C3M1, C3M7), Tanker und Wandeinsturz in C1M7 SS5, CameraTrack, Partikel, ENDGAME (Klasse 0x1d), Nachrüsten der Gegenstände 0xc3 am Depot.
-- Prüfwerkzeuge: Testdateien mit Registry nach dem angemeldeten Objekt (Leck-Build) und die Lint-Funde aus dem Bericht `w9-werkzeuge` sind nicht behoben; der Push lief mit `RE_CHECK_SKIP=1` (Abschnitt Stand).
+- Prüfwerkzeuge: erledigt an der Wellengrenze (Abschnitt "Wellengrenze nach Welle 9").
 - `--speed 1` als Vergleichslauf mit Skript je Tick (w9-zeitraffer, Punkt 2), Zeitraffer bis zum Ende der Wiederholung (w9-schnappschuss, Punkt 2), Spielordnerprüfung im Launcher (w9-launcher, Punkt 1), Kommentare in `mission/scripts/scripts.h` und architektur.md 16 (ENDGAME), `README` "Where it stands".
 - Offene Fragen: Entscheidungen 13.51 bis 13.67, besonders 13.67 c (Strukturen halten nicht an), 13.67 e (Bedarf in ganzen Magazinen), 13.67 j (0x20 als Kostenklasse); `w9-gefecht`: Granaten und Raketen nur auf Befehl; `w9-anzeige`: 10-%-Regel schneidet bei 1600x900 Bedienelemente an.
+
+## Wellengrenze nach Welle 9 (7.12.)
+
+Prüfsystem und Aufräumen, keine neuen Spielfunktionen (Entscheidungen 13.68 bis 13.72).
+
+- `/W4 /WX` für jedes Ziel, auch Nachbau und Setup.
+- `tools/check.ps1` grün ohne `RE_CHECK_SKIP`: Testfehler (Registry-Lebenszeit in 18 Fällen, Zugriff hinter ein Feld, Zeiger in eine freigegebene Kopie) und Lint-Funde der geänderten Dateien behoben; ASan und Leckprüfung ohne und mit Spieldaten ohne Fund.
+- Playbook nachgezogen (`common/` auf `62db3ef`, Vorlagen auf `8d632d1`; Prüf-Builds jetzt in `.local/build-check`, Exes in `.local/bin-asan` und `.local/bin-leak`; Lint nur über das, was sich seit dem letzten Push geändert hat), allen eigenen Code formatiert (eigener Commit, in `.git-blame-ignore-revs`).
+- Mutationsprobe von `check.ps1` (`-Only asan,leak`): sauber Exit 0 (`leaks: 0 bytes in 1712 measurements`); ein absichtlicher Testfehler bricht `asan` ab (Exit 1), ein absichtliches Leck bricht `leak` ab (Exit 1, `leaks: 64 bytes in 1713 measurements`), ein Runner ohne `re::leaked_bytes` ebenso (Exit 1, "hat nichts gemessen"); danach wieder Exit 0. Ein Lauf ohne Testfall endet mit Fehler (bisher grün).
+- `re_tests` läuft nicht in `check.ps1` (die Vorlage kennt ein Testprogramm); es misst selbst über `re::leaked_bytes`, von Hand im Debug-Heap geprüft (0 Byte, mit absichtlichem Leck 64 Byte und Exit 1).
+- Skalierung schneidet nichts mehr ab: 640x480 in 1600x900 ergibt 1,875.
+- Galerie ohne Textseite (Feuergefecht statt Besprechung), README mit dem Fortschritt der Engine oben. Das entfernte Bild `docs/images/briefing.jpg` steht noch in der Geschichte von `origin/engine`; entfernen ginge nur mit neu geschriebener Geschichte und erzwungenem Push (der Auftraggeber entscheidet).
+- Lint über die unveränderten Dateien einmal angesehen (`-All`, ohne die Nachbauten): 62 Funde in 36 Dateien, meist Tests und Werkzeuge. Die drei nach Fehler aussehenden (`parse_uuid`, `screen_manager.cpp` Zeiger, `test_files.cpp` nach `std::move`) sind Fehlalarm bzw. Absicht, die übrigen nicht einzeln geprüft; sie werden Pflicht, sobald die Datei geändert wird.
+
+Abnahme (Build-Rechner, 7.12.): Neubau mit `--clean-first` (VS 2022, Win32, Release, alle Ziele, `/WX`) ohne Warnung; `re_tests` ok; `restta_tests` 1474 ok, 238 übersprungen ohne `RESTTA_DATA`, 1712 ok mit; `check_xp.py` XP ok für 16 Engine-Exes, `stta.exe`, `stta-re.dll`, `D3D.dll`; `check-names` ok; Pre-Push-Hook samt `check.ps1` grün ohne `RE_CHECK_SKIP`; `check.ps1 -Only asan,leak -Full` mit Spieldaten ohne Fund (1712 ok, `leaks: 0 bytes in 1712 measurements`); `c1m2-sieg.txt` kopflos mit Saat 1 gewonnen (Exit 0, 12 Soldaten, 3 tot, 35 Feinde, 597,3 s Spielzeit wie in Welle 9). Logs `wellengrenze9-*` unter `~/.claude/screenshots/re-stta/3251/`.
 
 ## Vorschlag Welle 10: Stufe 8 schließen, Kapitel 2
 
@@ -1372,7 +1387,6 @@ Architektur-Schritt vor Welle 10 (kein Paket):
 
 - Header einfrieren: Ereignisse `SequenceAttach`/`SequenceDetach` statt Marken, Steuerblock 0x20 als eigene Art (statt `c1m7_unit_msg`), Wanzenlöcher nach Datei-id als Schnittstelle (C2, C3), Nova-Bombe als Ereignis (`c3m_novabomb`).
 - Testrahmen "Gefecht mit echten Systemen" aus `app/mission_systems` herauslösen (Einsatz ohne Fenster über N Ticks mit Befehlsliste), damit Gefechte der Abnahmeskripte als Test laufen.
-- Prüfwerkzeuge grün: Registry-Reihenfolge in den Testdateien, Lint-Funde, danach Push ohne `RE_CHECK_SKIP`.
 
 | Paket | Inhalt | Dateien (unter `engine/`, Vorschlag) | Abnahme |
 |---|---|---|---|
