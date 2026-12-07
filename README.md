@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-stta)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-stta)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=re-stta)
 <!-- links:end -->
 
 A full reverse engineering of **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000, English PC version). The goal is a working executable built from our own code that runs the game with the assets of an existing installation, plus a fully named Ghidra project.
@@ -38,6 +39,8 @@ The engine rewrite running with the assets of a retail installation. All picture
 <!-- gallery:end -->
 
 ## Install
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-stta).
 
 This installs the rebuild.
 
