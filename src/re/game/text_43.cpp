@@ -259,7 +259,7 @@ RE_HOOK(0x431d30, ambush_zone_send_335_431d30, "53 8b 5c 24 08 57 33 ff");
 // FUNCTION: STTA 0x434960
 void* __cdecl copy_vec_434960(void* obj) {
     void* o = at<void*>(obj, 0x2c);
-    void* src = at<uint8_t*>(at<void*>(o, 0xc4), 0x54);
+    void* src = &at<uint8_t>(at<void*>(o, 0xc4), 0x54);  // Adresse, nicht der Zeiger dort (ADD EDX,0x54)
     at<int>(obj, 0x9c) = at<int>(src, 0);
     at<int>(obj, 0xa0) = at<int>(src, 4);
     at<int>(obj, 0xa4) = at<int>(src, 8);
@@ -375,7 +375,7 @@ int __cdecl input_dispatch_23f_43d500(void* obj, int arg) {
     void* n = list_first(&at<int>(o, 0xd0));
     if (!n) return 0;
     unsigned r = static_cast<unsigned>(
-        input_dispatch(at<int>(n, 0xcc), 0x23f, as_ptr(arg), at<uint8_t*>(at<void*>(o, 0xc4), 0x54)));
+        input_dispatch(at<int>(n, 0xcc), 0x23f, as_ptr(arg), &at<uint8_t>(at<void*>(o, 0xc4), 0x54)));
     return (r & 1) ? 1 : 0;
 }
 RE_HOOK(0x43d500, input_dispatch_23f_43d500, "56 57 8b 7c 24 10 85 ff");

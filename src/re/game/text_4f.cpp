@@ -1567,7 +1567,9 @@ void __cdecl sound_distance_factor_4fcb10(int unused, uint8_t* p) {
     const float* pos = reinterpret_cast<const float*>(p + 0x14);
     const float d = vec3_distance_53c990(reinterpret_cast<const float*>(global_5b7f18_get() + 0x18), pos);
     if (d > g_float_55c43c) {
-        uint8_t buf[0x7f0];
+        // Der Treiber füllt 0x800 Byte (Original: SUB ESP,0x804). Mit 0x7f0 überschrieb er den Stack-Schutz, sobald
+        // eine Geräuschquelle weit von der Kamera lag, und das Spiel endete beim Einsatzstart.
+        uint8_t buf[0x800];
         typedef void(__cdecl * ViewFn)(void*);
         at<ViewFn>(at<uint8_t*>(at<uint8_t*>(display_get(), 0x74), 8), 0x8c)(buf);
         const uint32_t count = at<uint32_t>(buf, 0x2c);
