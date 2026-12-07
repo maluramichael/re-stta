@@ -121,13 +121,18 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     $h = [W]::Find($game.Id)
     if ($h -eq [IntPtr]::Zero) { "nach ${sec}s: kein Spielfenster"; continue }
     $r = [W+RECT]::new(); [void][W]::GetWindowRect($h, [ref]$r)
-    # Keine Aufnahme (re-playbook Abschnitt 24): Bilder eines Original-Laufs nur aus dem Spiel selbst, nie per
-    # PrintWindow, BitBlt oder Bildschirmfoto, sonst landet womöglich der Bildschirm des Benutzers im Bild.
-    "nach ${sec}s: Fenster da, keine Aufnahme (Aufnahme aus dem Spiel selbst fehlt noch)"
+    # Nie vom Bildschirm und nie vom Fenster aufnehmen: Das Bild kommt aus dem Spiel selbst (re-playbook Abschnitt 24).
+    $bmpPath = Join-Path $OutDir "$Name-${sec}s.bmp"
+    for ($i = 0; $i -lt 20 -and -not (Test-Path $bmpPath); $i++) { Start-Sleep -Milliseconds 250 }
+    if ((Test-Path $bmpPath) -and (Get-Item $bmpPath).LastWriteTime -ge $start) {
+        Start-Sleep -Milliseconds 200
+        $path = Join-Path $OutDir "$Name-${sec}s.png"
+        $img = [System.Drawing.Image]::FromFile($bmpPath); $img.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
+        Remove-Item $bmpPath  # dasselbe Bild liegt verlustfrei als PNG daneben
+        "screenshot $path"
+    } else { "nach ${sec}s: kein Bild vom Spiel" }
     $c = [W+RECT]::new(); [void][W]::GetClientRect($h, [ref]$c); $o = [W+PT]::new(); [void][W]::ClientToScreen($h, [ref]$o)
     "fenster $($r.L) $($r.T) $($r.R) $($r.B) client $($o.X - $r.L) $($o.Y - $r.T) $($c.R) $($c.B) nach ${sec}s"  # Client relativ zum Bild
-    # Nie vom Bildschirm kopieren (CopyFromScreen, BitBlt): Das Fenster liegt hinten, im Bild wäre der Desktop des
-    # Benutzers. Nur PrintWindow auf das Spielfenster.
 }
 if ($Close -and $game -and -not $game.HasExited) {
     $h = [W]::Find($game.Id)
