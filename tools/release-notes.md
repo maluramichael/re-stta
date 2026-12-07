@@ -1,6 +1,12 @@
 Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (1.0, 1.1 or Nvidia patch). Running it again over an existing install updates it.
 
-Changes since 0.1.0:
+Fixed in 0.3.1:
+
+- The game no longer crashes when a campaign mission starts.
+- Fixed two more errors in rebuilt code that crashed missions or passed wrong positions around.
+- The setup now puts the license (Apache-2.0) and notice next to the game.
+
+Changes in 0.2.0 and 0.3.0:
 
 - Display modes in the launcher: window, borderless window and full screen. Alt+Enter switches between window and borderless.
 - The window opens at the chosen size and can be resized freely. The image scales in whole steps where it fits and keeps its aspect ratio. Borders are blurred by default (black is an option).

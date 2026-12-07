@@ -5,6 +5,8 @@
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-stta)
 <!-- links:end -->
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 A full reverse engineering of **Starship Troopers: Terran Ascendancy** (Blue Tongue Software / Hasbro Interactive, 2000, English PC version). The goal is a working executable built from our own code that runs the game with the assets of an existing installation, plus a fully named Ghidra project.
 
 The work comes in two stages. The rebuild (`stta.exe` and `stta-re.dll`) loads the original executable and replaces its functions with rebuilt code; it is playable today and ships as a setup. The engine rewrite (`restta`) is a clean engine written from scratch that needs no original code at all; it is still being built.
@@ -103,4 +105,4 @@ Building and testing the rebuild: `CLAUDE.md` (German).
 
 ## License
 
-MIT for the code in this repository. Starship Troopers: Terran Ascendancy and its assets belong to their respective owners.
+The code in this repository is licensed under the [Apache License 2.0](LICENSE), see [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Starship Troopers: Terran Ascendancy and its assets belong to their respective owners.
