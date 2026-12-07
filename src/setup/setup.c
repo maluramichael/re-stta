@@ -90,7 +90,8 @@ static unsigned char* pkg_load(const wchar_t* name, DWORD* len) {
     for (i = 0; i < (int)(sizeof payload / sizeof payload[0]); i++) {
         if (lstrcmpiW(payload[i].name, name)) continue;
         r = FindResourceW(NULL, MAKEINTRESOURCEW(payload[i].id), (LPCWSTR)RT_RCDATA);
-        if (!r || !(g = LoadResource(NULL, r))) return NULL;
+        g = r ? LoadResource(NULL, r) : NULL;
+        if (!g) return NULL;
         *len = SizeofResource(NULL, r);
         buf = HeapAlloc(GetProcessHeap(), 0, *len ? *len : 1);
         if (buf) CopyMemory(buf, LockResource(g), *len);
@@ -391,7 +392,8 @@ static void make_image(const wchar_t* dir) {
     DWORD len, code = 3; /* Starter nicht gestartet: beide fehlen */
     int pos;
     join(path, dir, MANIFEST);
-    if (!(m = read_file(path, &len))) return;
+    m = read_file(path, &len);
+    if (!m) return;
     out = HeapAlloc(GetProcessHeap(), 0, len + 64);
     if (!out) return;
     CopyMemory(out, m, len);
@@ -435,7 +437,9 @@ static int locale_file(const wchar_t* dir, struct todo* t) {
     const char* stand = NULL;
     HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(1999), (LPCWSTR)RT_RCDATA);
     HGLOBAL g = r ? LoadResource(NULL, r) : NULL;
-    if (!g || !join(path, dir, L"StarshipTroopers.exe") || !(exe = read_file(path, &len))) return 0;
+    if (!g || !join(path, dir, L"StarshipTroopers.exe")) return 0;
+    exe = read_file(path, &len);
+    if (!exe) return 0;
     map_len = SizeofResource(NULL, r);
     sha256_hex(exe, len, hex);
     if (!lstrcmpA(hex, patch_versions[0].exe_sha))
@@ -741,7 +745,11 @@ static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                 case IDCANCEL:
                     EndDialog(dlg, setup_done ? 0 : 1);
                     return TRUE;
+                default:
+                    break;
             }
+            break;
+        default:
             break;
     }
     return FALSE;
@@ -1039,7 +1047,11 @@ static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
                     launcher_save(dlg);
                     EndDialog(dlg, 0);
                     return TRUE;
+                default:
+                    break;
             }
+            break;
+        default:
             break;
     }
     return FALSE;

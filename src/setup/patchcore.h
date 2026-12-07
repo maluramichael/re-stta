@@ -235,7 +235,8 @@ static int core_check_steps(const wchar_t* game, const struct patch_version* v) 
     for (i = 0; i < v->n_steps; i++) {
         const struct patch_step* s = &v->steps[i];
         join(path, game, s->dst);
-        if ((d = read_file(path, &len)) != NULL) {
+        d = read_file(path, &len);
+        if (d != NULL) {
             ok = same_hash(d, len, s->dst_sha);
             HeapFree(GetProcessHeap(), 0, d);
             if (ok) continue;
@@ -343,7 +344,8 @@ static int core_install(const wchar_t* game, const struct todo* extra, int n_ext
         unsigned char *old, *delta, *out;
         DWORD old_len, delta_len, out_len, cur_len;
         join(path, game, s->dst);
-        if ((out = read_file(path, &cur_len)) != NULL) {
+        out = read_file(path, &cur_len);
+        if (out != NULL) {
             ok = same_hash(out, cur_len, s->dst_sha);
             HeapFree(GetProcessHeap(), 0, out);
             if (ok) continue; /* schon im Zielstand */
