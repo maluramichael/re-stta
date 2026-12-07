@@ -56,7 +56,7 @@ jobs:
           pwsh -NoProfile -File tools/sync-common.ps1 -Check
           if ($LASTEXITCODE -ne 0) { throw "common/ weicht vom Playbook ab" }
 
-      # Format und Lint der geänderten Dateien, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
+      # Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
       # Ohne Spieldaten werden die Datenfälle übersprungen.
       - name: Code prüfen
         if: hashFiles('tools/check.ps1') != ''

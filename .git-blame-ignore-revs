@@ -1,0 +1,4 @@
+# Reine Format-Commits: git blame überspringt sie (git config blame.ignoreRevsFile .git-blame-ignore-revs) und
+# tools/check.ps1 zählt sie beim Lint nicht als Änderung. Je Zeile ein voller Hash, Kommentare in eigenen Zeilen.
+# #3335: Format (clang-format 19.1.5 über engine/, src/, tests/)
+206958a4f478f328939d1281d0409134e6a4f197

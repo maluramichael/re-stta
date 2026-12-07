@@ -11,7 +11,7 @@
 # 4. tools/shots.ps1 -Check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Neu aufnehmen
 #    (pwsh -File tools/shots.ps1, braucht Spieldaten) gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
 # 5. tools/sync-common.ps1 -Check: common/ passt zum Stand aus dem Playbook.
-# 6. tools/check.ps1: Format und Lint der geänderten Dateien, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
+# 6. tools/check.ps1: Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.

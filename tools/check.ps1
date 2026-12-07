@@ -1,16 +1,13 @@
 # Prüft den eigenen C++-Code: Format, Lint, Tests mit AddressSanitizer, Leckprüfung (HANDBUCH.md Abschnitt 26).
-#   pwsh -File tools/check.ps1                 Format und Lint (geänderte Dateien), Tests mit ASan ohne Spieldaten (Pre-Push)
+#   pwsh -File tools/check.ps1                 Format (alle Dateien), Lint (geänderte), Tests mit ASan ohne Spieldaten (Pre-Push)
 #   pwsh -File tools/check.ps1 -Full           dazu die Leckprüfung, Tests mit Spieldaten, wenn vorhanden (CI)
-#   pwsh -File tools/check.ps1 -Fix            formatiert die Dateien, die der Schritt format beanstandet
-#   pwsh -File tools/check.ps1 -Only format,tidy [-All]     einzelne Schritte; -All: alle Dateien, ohne Ausnahmen
+#   pwsh -File tools/check.ps1 -Fix            formatiert alle abweichenden Dateien
+#   pwsh -File tools/check.ps1 -Only format,tidy [-All]     einzelne Schritte; -All: Lint über alle Dateien
 #   -Base <ref>   womit "geändert" verglichen wird (Vorgabe origin/master)
 # Alle Werkzeuge kommen aus Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 mit ASan), nichts aus dem PATH,
 # damit lokal und auf GitHub dieselben Fassungen laufen. Prüf-Builds liegen in build/check-asan und build/check-leak
 # (höchstens 4 Jobs).
 # Vorlage: re-playbook/templates/tools/check.ps1, angepasst im Block "Projekt". Weitere Abweichungen:
-# - AUSNAHME Format (Entscheidung 13.48, kein Massen-Neuformatieren): geprüft werden nur gegen -Base geänderte Dateien,
-#   und davon nicht die, die schon am Stichtag $FormatSince nicht formatiert waren. Neue Dateien und Dateien, die am
-#   Stichtag sauber waren, müssen formatiert sein. Mit dem späteren Commit "Format" (-Fix -All) entfällt die Ausnahme.
 # - Die Tests bekommen den Spielordner über RESTTA_DATA, nicht als Argument (das Argument ist ein Namensfilter).
 # - Gebaut wird nur das Testprogramm: ASan verträgt sich nicht mit dem Setup ohne C-Laufzeit unter src/setup.
 # - clang-format und clang-tidy laufen mit 4 Prozessen nebeneinander.
@@ -26,13 +23,12 @@ $BackgroundEnv = "RESTTA_BACKGROUND"   # Abschnitt 18
 $CmakeArgs = @()
 $BuildPrefix = "build/check-"          # build/check-asan, build/check-leak
 $BuildTarget = "restta_tests"
-$FormatSince = "109faa7"               # letzter Stand vor Einführung der Prüfung (Vorbereitung Welle 9)
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 # Drosselung: der Rechner wird nebenher benutzt.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
-$vs =& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
 if (-not $vs) { throw "Visual Studio 2022 fehlt" }
 $llvm = "$vs\VC\Tools\Llvm\x64\bin"
 if (-not (Test-Path "$llvm\clang-tidy.exe")) { throw "clang-format/clang-tidy fehlen (Visual-Studio-Komponente 'C++ Clang tools for Windows')" }
@@ -98,30 +94,14 @@ function Invoke-Tests([string]$mode) {
 	if ($LASTEXITCODE -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $LASTEXITCODE" }
 }
 
-# True, wenn die Datei schon am Stichtag vom Format abwich.
-function Test-OldFormat([string]$file) {
-	git cat-file -e "${FormatSince}:$file" 2>$null
-	if ($LASTEXITCODE -ne 0) { return $false }  # damals nicht vorhanden oder Stichtag nicht im Klon
-	# Über cmd, damit die Bytes unverändert durch die Pipe gehen.
-	cmd.exe /c "git show ${FormatSince}:$file | `"$llvm\clang-format.exe`" --assume-filename=$file --dry-run --Werror >nul 2>&1"
-	return $LASTEXITCODE -ne 0
-}
-
 function Invoke-Format {
-	$files = if ($All) { $sources } else { @(Get-ChangedSources) }
+	$files = $sources
 	$tool = "$llvm\clang-format.exe"
 	& $tool --version | Out-Host   # lokal und auf GitHub muss dieselbe Fassung stehen
 	$bad = @($files | ForEach-Object -ThrottleLimit 4 -Parallel {
 			& $using:tool --dry-run --Werror $_ 2>$null
 			if ($LASTEXITCODE -ne 0) { $_ }
 		} | Sort-Object)
-	if (-not $All) {
-		$old = @($bad | Where-Object { Test-OldFormat $_ })
-		if ($old) {
-			Write-Host "Altbestand: $($old.Count) geänderte Dateien wichen schon am Stichtag $FormatSince ab (ausgenommen bis zum Commit 'Format', -All prüft alles)"
-			$bad = @($bad | Where-Object { $old -notcontains $_ })
-		}
-	}
 	Write-Host "geprüft: $($files.Count) Dateien, abweichend: $($bad.Count)"
 	if ($Fix) {
 		# common/ ist eine Kopie aus dem Playbook und wird hier nie geändert.
