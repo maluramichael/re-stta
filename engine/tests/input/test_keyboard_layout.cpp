@@ -21,6 +21,7 @@ struct Row {
     uint8_t us, us_shift, de, de_shift;
 };
 
+// clang-format off
 constexpr Row kRows[] = {
     {Key::D1, '1', '!', '1', '!'},
     {Key::D2, '2', '@', '2', '"'},
@@ -73,6 +74,7 @@ constexpr Row kRows[] = {
     {Key::Space, ' ', ' ', ' ', ' '},
     {Key::NonUsBackslash, 0, 0, '<', '>'},
 };
+// clang-format on
 
 }  // namespace
 
@@ -181,6 +183,7 @@ TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
             return table != o.table ? table < o.table : code != o.code ? code < o.code : exe < o.exe;
         }
     };
+    // clang-format off
     const std::set<Diff> expected = {
         {1, 0x27, ';'},  {1, 0x28, 0},                                                    // US Umschalt
         {2, 0x0d, '='},  {2, 0x15, 'y'}, {2, 0x29, '`'}, {2, 0x2b, '\\'}, {2, 0x2c, 'z'},  // DE
@@ -189,6 +192,7 @@ TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
         {3, 0x2b, '|'},  {3, 0x2c, 'Z'}, {3, 0x33, '<'}, {3, 0x34, '>'},  {3, 0x35, '?'},
         {3, 0x56, 0},
     };
+    // clang-format on
     std::set<Diff> found;
     for (int t = 0; t < 4; ++t) {
         const Layout l = t < 2 ? Layout::English : Layout::German;

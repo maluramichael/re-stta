@@ -43,6 +43,7 @@ constexpr std::array<C3mSequence, kC3m3SequenceCount> kSequences = {{
     {0x57705c, "Export/SSE/c3m3/c3m3_StudentTruckB.SSE", false},
 }};
 
+// clang-format off
 constexpr C3m3Values kValues = {
     {0x6e, 0x6f, 0x70, 0x71, 0x72, 0x73},
     {{{322, 428, 32.7f}, {324, 430, 32.7f}, {324, 424, 32.7f}, {321, 423, 32.7f}, {325, 423, 32.7f}}},
@@ -63,6 +64,7 @@ constexpr C3m3Values kValues = {
     0x167, 0x2b5, 0x30e,
     126.0f, 0.625f, 0.5f,
 };
+// clang-format on
 
 }  // namespace
 

@@ -49,6 +49,7 @@ TEST("render: Skalierung 640x480 nach der Tabelle des Handbuchs (10-%-Regel, 25-
         float factor;
         DisplayRect rect;
     };
+    // clang-format off
     const Case cases[] = {
         {800, 600, 1.0f, {80, 60, 640, 480}},          // roh 1,25: abrunden
         {1280, 720, 1.5f, {160, 0, 960, 720}},         // abrunden verlöre 33 %: gebrochen
@@ -61,6 +62,7 @@ TEST("render: Skalierung 640x480 nach der Tabelle des Handbuchs (10-%-Regel, 25-
         {3440, 1440, 3.0f, {760, 0, 1920, 1440}},
         {3840, 2160, 4.0f, {640, 120, 2560, 1920}},    // roh 4,5: 5 ragte 11 % über
     };
+    // clang-format on
     for (const Case& c : cases) {
         const Display d = display_for(c.w, c.h);
         CHECK_NEAR(d.scale_x(), c.factor, 1e-4);

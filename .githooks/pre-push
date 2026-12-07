@@ -13,6 +13,9 @@
 # 5. tools/sync-common.ps1 -Check: common/ passt zum Stand aus dem Playbook.
 # 6. tools/check.ps1: Format und Lint der geänderten Dateien, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
+# Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
+# der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
+refs=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 fail() {
@@ -56,5 +59,10 @@ fi
 
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   pwsh -NoProfile -File tools/check.ps1 >&2 || fail "tools/check.ps1 fehlgeschlagen"
+fi
+global=$(git config --global --path core.hooksPath)
+if [ -n "$global" ] && [ -x "$global/pre-push" ]; then
+  printf '%s\n' "$refs" | "$global/pre-push" "$@"
+  exit $?
 fi
 exit 0

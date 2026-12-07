@@ -7,6 +7,7 @@ namespace {
 
 // Tabelle 0x560990 der Exe (Nvidia-Stand), Werte als float gelesen; die Literale ergeben genau die Bitmuster der
 // Datei (z.B. 0.001f = 0x3a83126f, 0.9999f = 0x3f7ff972, geprüft in tests/render/test_scene_state.cpp).
+// clang-format off
 constexpr DepthLayer kDepthLayers[kDepthLayerCount] = {
     {1.0f, 2.0f, 0.001f, 0.009f, 1100},   // 0: send_35fff_table560990_0_52c2a0
     {1.0f, 2.0f, 0.009f, 0.03f, 1000},    // 1: msg_35fff_404040
@@ -19,6 +20,7 @@ constexpr DepthLayer kDepthLayers[kDepthLayerCount] = {
     {1.0f, 525.0f, 0.2f, 0.7f, 200},      // 8: vermutet 3D-Ansicht (Vorschau)
     {1.0f, 2.0f, 0.75f, 0.9999f, 100},    // 9: send_35fff_table560990_9_5239f0
 };
+// clang-format on
 
 // Maske der Tabellen-Aufrufer (msg_35fff_404040 u. a.).
 constexpr uint32_t kDepthLayerMask = 0x35fff;

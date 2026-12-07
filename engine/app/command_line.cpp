@@ -274,6 +274,7 @@ std::optional<platform::Key> key_from_name(std::string_view name) {
         const char* name;
         Key key;
     };
+    // clang-format off
     static constexpr Named kNames[] = {
         {"Esc", Key::Escape},   {"Escape", Key::Escape}, {"Enter", Key::Enter},   {"Return", Key::Enter},
         {"Space", Key::Space},  {"Tab", Key::Tab},       {"Backspace", Key::Backspace},
@@ -296,6 +297,7 @@ std::optional<platform::Key> key_from_name(std::string_view name) {
         {"KpDivide", Key::KpDivide}, {"KpPeriod", Key::KpPeriod}, {"KpEnter", Key::KpEnter},
         {"Shift", Key::LeftShift}, {"Ctrl", Key::LeftCtrl}, {"Alt", Key::LeftAlt},
     };
+    // clang-format on
     for (const Named& n : kNames)
         if (files::iequals(name, n.name)) return n.key;
     return std::nullopt;

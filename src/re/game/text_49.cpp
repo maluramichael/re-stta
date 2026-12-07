@@ -6182,6 +6182,7 @@ struct TableEntryInit {
     int size;
 };
 // Einträge von 0x499db0 vor dem Aufruf von 0x439cb0 (Wort 2 jeweils 4, Wort 4 und Byte ab Wort 5 jeweils 0).
+// clang-format off
 const TableEntryInit k_entries_499db0_a[] = {
     {0xc8, 0x413930, 0x318},
     {0xc9, 0x416810, 0x304},
@@ -6232,7 +6233,9 @@ const TableEntryInit k_entries_499db0_a[] = {
     {0xb3, 0x4537c0, 0x1b0},
     {0xb4, 0x46ced0, 0x4},
 };
+// clang-format on
 // Einträge von 0x499db0 nach dem Aufruf von 0x439cb0.
+// clang-format off
 const TableEntryInit k_entries_499db0_b[] = {
     {0xbc, 0x472440, 0x6c},
     {0xbd, 0x475760, 0x14},
@@ -6247,6 +6250,7 @@ const TableEntryInit k_entries_499db0_b[] = {
     {0xdb, 0x466ef0, 0x8},
     {0xde, 0x413700, 0xc},
 };
+// clang-format on
 }  // namespace
 
 // 60 Tabelleneinträge über 0x537960 eintragen (dazwischen 0x439cb0), danach 25 weitere Registrierfunktionen. Der

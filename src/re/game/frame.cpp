@@ -197,6 +197,8 @@ RE_HOOK(0x533f30, frame_time_ms, "d9 05 48 ca 5b 00");
 
 // Sichert das FPU-Steuerwort nach *saved. Ist es nicht "einfache Genauigkeit, alle Ausnahmen maskiert, Runden zum
 // Nächsten", wird es so gesetzt und 1 zurückgegeben (der Aufrufer stellt danach mit fpu_restore zurück).
+// Einzeiliges __asm endet am Zeilenende; clang-format zöge die nächste Anweisung in die Zeile.
+// clang-format off
 // FUNCTION: STTA 0x533f80
 int __cdecl fpu_set_render_mode(uint16_t* saved) {
     uint16_t cw = 0;
@@ -216,6 +218,7 @@ void __cdecl fpu_restore(uint32_t cw) {
     __asm fldcw w
 }
 RE_HOOK(0x533fd0, fpu_restore, "55 8b ec d9 6d 08 5d c3");
+// clang-format on
 
 // Zeitbasis pro Frame: Differenz der Ticks auf eine 64-Bit-Summe addieren.
 // FUNCTION: STTA 0x537790

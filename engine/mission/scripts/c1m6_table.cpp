@@ -45,6 +45,7 @@ constexpr std::array<C1m6Sequence, kC1m6SequenceCount> kSequences = {{
 constexpr std::array<int32_t, 21> kStateTable = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0,
                                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
+// clang-format off
 constexpr C1m6Values kValues = {
     2.0f,                                          // dialog_clear_seconds 0x55c358
     45.0f,                                         // owen_wait_seconds 0x55c564
@@ -66,6 +67,7 @@ constexpr C1m6Values kValues = {
     {539.721375f, 1143.42700f, 3.31482005f},       // beacon_position 0x579e78
     {166.0f, 461.0f, 0.0f},                        // marker_point
 };
+// clang-format on
 
 }  // namespace
 

@@ -19,6 +19,7 @@ namespace restta::game::units {
 namespace {
 
 // 0x561884, Index = Gruppe · 70 + Versatz.
+// clang-format off
 constexpr std::array<std::string_view, kSoldierAnimCount> kSoldierNames = {
     "H1_idle_lkaround",  // 0
     "H1_idle_breath",  // 1
@@ -231,6 +232,7 @@ constexpr std::array<std::string_view, kSoldierAnimCount> kSoldierNames = {
     "H3_salute",  // 208
     "H3_turrethold",  // 209
 };
+// clang-format on
 
 // Namenslisten der Bug-Klassen (Adresse, Schleifengrenze im Klassencode).
 constexpr std::string_view kBrain[] = {  // 0x564998 bis 0x5649c4 (mov esi 0x4403b6)
@@ -274,6 +276,7 @@ constexpr std::string_view kWorker[] = {  // 0x5650e0 bis 0x565114 (0x450ef8)
 
 // Klassen 140 bis 153 (Typkatalog 13 bis 28). Modellpfad: push-Adresse in Klammern. Maßstab beim Laden ist SIZE
 // (Einheit +0xa4, Attribut +0x64; belegt am Warrior 0x44fcc0 und Arbeiter, für die übrigen vermutet), bei 0x8c mal 0.4.
+// clang-format off
 constexpr BugAnimTable kBugTables[] = {
     {140, 0x440190, 0x564998, kBrain, "Export/Pows/brain.pow", 0x564a60,  // Typ 13 (0x440361)
      "Export/Pows/mutantholland.pow", 0x564a40, 14, 0.4f},                 // Typ 14 (0x440388), 0.4 = 0x55c34c
@@ -291,6 +294,7 @@ constexpr BugAnimTable kBugTables[] = {
     {152, 0x448e60, 0x564e08, kPlasma, "Export/Pows/plasma.pow", 0x564e34, {}, 0, kNoType, 1.0f},    // 0x448ec5
     {153, 0x448230, 0x564db4, kLarval, "Export/Pows/clarvm.pow", 0x564df0, {}, 0, kNoType, 1.0f},    // 0x44829a
 };
+// clang-format on
 
 // Typen, deren Gruppe immer 0 ist (0x422f10).
 constexpr TypeId kGroupZeroTypes[] = {0x5c, 0x5d, 0x62, 0x63, 0x68, 0x69, 0x74, 0x75};
@@ -566,6 +570,7 @@ constexpr ModelRef kTransport[] = {{"Export/Pows/MiTransport.pow", 0x565e78, 0x4
 constexpr ModelRef kNoRef{};
 
 // Typ, Klasse, Klassenfunktion, Modelle, Teile, zerstört, Maßstab, SIZE, z-Versatz, Drehung, Animation.
+// clang-format off
 constexpr StructureModel kStructures[] = {
     {29, 0xbe, 0x46d730, kAmmoDump, {}, kNoRef, 1.0f, false, 0.0f, StructureRotation::UnitYaw,
      StructureAnims::OpenClose},
@@ -591,6 +596,7 @@ constexpr StructureModel kStructures[] = {
     {201, 0xd7, 0x478510, kTransport, {}, kNoRef, 1.2f, false, 0.0f, StructureRotation::UnitYaw,
      StructureAnims::Still},
 };
+// clang-format on
 
 // Typen ohne eigenes Modell. Klasse 0xeb (entry_eb_message_494d30, Nachricht 1 bei 0x494e46): sucht die nächste
 // Karteninstanz mit dem Klassennamen aus 0x58d190 bzw. 0x58d4e8 (obj_nearest_by_name1c_c8_54ab50) und löscht deren

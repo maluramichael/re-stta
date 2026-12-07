@@ -16,6 +16,7 @@ struct Entry {
 };
 
 // Reihenfolge wie tables_register_all_4ed8e0 (nur die nachgebauten bzw. in Welle 7 geplanten Klassen).
+// clang-format off
 constexpr Entry kEntries[] = {
     {kScriptClassC1M1A, "C1M1A", &scripts::make_c1m1a},
     {kScriptClassC1M1B, "C1M1B", &scripts::make_c1m1b},
@@ -42,6 +43,7 @@ constexpr Entry kEntries[] = {
     {kScriptClassC3M6, "C3M6", &scripts::make_c3m6},
     {kScriptClassC3M7, "C3M7", &scripts::make_c3m7},
 };
+// clang-format on
 
 const Entry* find(int script_class) {
     for (const Entry& e : kEntries)

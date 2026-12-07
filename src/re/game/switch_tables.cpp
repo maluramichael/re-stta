@@ -1,3 +1,4 @@
+// clang-format off: erzeugte Tabellen, je Tabelle eine Zeile
 #include "switch_tables.h"
 
 extern "C" {

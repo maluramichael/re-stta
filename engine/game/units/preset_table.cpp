@@ -141,6 +141,7 @@ constexpr PresetWeapon kExtraWeapons[] = {
 };
 
 // Gesichtertabelle 0x592488: index, female, icon, icon_lit, voice_group.
+// clang-format off
 constexpr FaceEntry kFaces[kFaceCount] = {
     {0, 0, "", "", 0},  // 0
     {1, 0, "", "", 0},  // 1
@@ -263,6 +264,7 @@ constexpr FaceEntry kFaces[kFaceCount] = {
     {116, 1, "Common/ProfileIcons/Special/Lt.Col.Chaplain.ppm", "Common/ProfileIcons/Special/Lt.Col.Chaplain.ppm",
      1},  // 116
 };
+// clang-format on
 
 }  // namespace
 

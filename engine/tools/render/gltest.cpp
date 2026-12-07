@@ -267,6 +267,7 @@ struct Case {
     void (*run)(Context&);
 };
 
+// clang-format off
 const Case kCases[] = {
     {"Mischart 0 ohne Durchgang 5", [](Context& c) { case_blend(c, "Mischart 0 (ONE/ZERO)", BlendMode::Opaque0, false); }},
     {"Mischart 0 mit Durchgang 5", [](Context& c) { case_blend(c, "Mischart 0 (DST_COLOR/ZERO)", BlendMode::Opaque0, true); }},
@@ -283,6 +284,7 @@ const Case kCases[] = {
     {"Briefkasten", case_letterbox},
     {"ZBIAS", case_zbias},
 };
+// clang-format on
 constexpr int kCaseCount = static_cast<int>(sizeof(kCases) / sizeof(kCases[0]));
 
 void check_version_parser(Checker& check) {

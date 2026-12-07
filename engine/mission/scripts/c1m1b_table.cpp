@@ -36,6 +36,7 @@ constexpr std::array<C1m1bDialogue, kC1m1bDialogueCount> kDialogues = {{
     {13, 0x57b5c0, {0xe, 0x5b, 0x38c, -1, -1, 0}},
 }};
 
+// clang-format off
 constexpr C1m1bValues kValues = {
     600.0f,                // timer_seconds 0x44160000
     {450.0, 300.0, 150.0},  // warn_seconds 0x55c8f8, 0x55c8f0, 0x55c8e8
@@ -54,6 +55,7 @@ constexpr C1m1bValues kValues = {
     {1.0f, 0.0f, 0.0f},    // launch_facing
     0x8000000u,            // sound_group
 };
+// clang-format on
 
 }  // namespace
 

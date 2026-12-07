@@ -30,7 +30,9 @@ $FormatSince = "109faa7"               # letzter Stand vor Einführung der Prüf
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
-$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
+# Drosselung: der Rechner wird nebenher benutzt.
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
+$vs =& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
 if (-not $vs) { throw "Visual Studio 2022 fehlt" }
 $llvm = "$vs\VC\Tools\Llvm\x64\bin"
 if (-not (Test-Path "$llvm\clang-tidy.exe")) { throw "clang-format/clang-tidy fehlen (Visual-Studio-Komponente 'C++ Clang tools for Windows')" }
@@ -43,8 +45,12 @@ if (-not $sources) { throw "keine Quelldateien unter $Folders" }
 function Get-ChangedSources {
 	$from = git merge-base HEAD $Base 2>$null
 	if (-not $from) { Write-Host "Basis '$Base' nicht gefunden, prüfe alle Dateien"; return $sources }
+	# Reine Format-Commits (.git-blame-ignore-revs, volle Hashes) zählen nicht als Änderung, sonst wäre nach dem Commit
+	# "Format" jede Datei neu und jeder alte Lint-Fund Pflicht.
+	$skip = @(if (Test-Path .git-blame-ignore-revs) { Get-Content .git-blame-ignore-revs | Where-Object { $_ -match '^[0-9a-f]{40}$' } })
+	$changed = @(git rev-list "$from..HEAD" | Where-Object { $skip -notcontains $_ } | ForEach-Object { git diff-tree --no-commit-id --name-only -r --diff-filter=ACMR $_ })
 	# 2>$null: git warnt bei core.autocrlf für jede frisch geschriebene LF-Datei.
-	$changed = @(git diff --name-only --diff-filter=ACMR $from 2>$null) + @(git ls-files --others --exclude-standard)
+	$changed += @(git diff --name-only --diff-filter=ACMR HEAD 2>$null) + @(git ls-files --others --exclude-standard)
 	return @($sources | Where-Object { $changed -contains $_ })
 }
 
@@ -75,7 +81,8 @@ function Invoke-Tests([string]$mode) {
 	# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$null = $gate.WaitOne()
-	try { & $script:cmakeExe --build $dir --target $BuildTarget -j 4 | Out-Host; $built = $LASTEXITCODE }
+	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
+	try { & $script:cmakeExe --build $dir --target $BuildTarget -j 4 -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally { $null = $gate.Release(); $gate.Dispose() }
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
@@ -103,6 +110,7 @@ function Test-OldFormat([string]$file) {
 function Invoke-Format {
 	$files = if ($All) { $sources } else { @(Get-ChangedSources) }
 	$tool = "$llvm\clang-format.exe"
+	& $tool --version | Out-Host   # lokal und auf GitHub muss dieselbe Fassung stehen
 	$bad = @($files | ForEach-Object -ThrottleLimit 4 -Parallel {
 			& $using:tool --dry-run --Werror $_ 2>$null
 			if ($LASTEXITCODE -ne 0) { $_ }
@@ -120,8 +128,10 @@ function Invoke-Format {
 		$targets = @($bad | Where-Object { $_ -notlike "common/*" })
 		for ($i = 0; $i -lt $targets.Count; $i += 50) {
 			$batch = $targets[$i..([Math]::Min($i + 49, $targets.Count - 1))]
+			# Zweimal: nachgestellte Kommentare hinter aufgebrochenen Einzeilern sitzen erst beim zweiten Mal richtig.
 			& $tool -i @batch
 			if ($LASTEXITCODE -ne 0) { throw "clang-format -i fehlgeschlagen" }
+			& $tool -i @batch
 		}
 		Write-Host "formatiert: $($targets.Count) Dateien"
 		return

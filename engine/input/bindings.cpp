@@ -42,6 +42,7 @@ constexpr Binding gate(Guard g) {
 
 // Reihenfolge und Werte wie st_user_input_47ca70; Kommentar: Sprungmarke des Zweigs im Nachbau (Adresse des
 // Originalbefehls), danach die Nachricht. 0x727(a, b) heißt: a als erstes, b als zweites Argument.
+// clang-format off
 constexpr Binding kMissionBindings[] = {
     // ---- Vorspann: alle Zeilen werden geprüft
     // "/" los (Anfang bis L_47cb15): Schalter st[0] Bit 0x2, nur wenn 0x58cd38[4] == 1 oder st[0] Bit 0x40 aus.
@@ -162,6 +163,7 @@ constexpr Binding kMissionBindings[] = {
     row(Key::Left, Trigger::Held, 0, Guard::DebugCamera, Action::DebugOffset, 0, -1, Dynamic::None, kGoOn),
     row(Key::Right, Trigger::Held, 0, Guard::DebugCamera, Action::DebugOffset, 0, 1, Dynamic::None, kGoOn),
 };
+// clang-format on
 
 // Exe-Tabelle (architektur.md 15). Stand Nvidia, Basis 0x400000. Bytetabelle 0x47da84, 32 Einträge zu 1 Byte, gelesen
 // von st_user_input_47ca70 (L_47cb7b: Index Kommando - 2, Werte 0 und 1 wählen die zwei Ziele der Sprungtabelle

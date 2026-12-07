@@ -36,6 +36,7 @@ constexpr std::array<C1m2Sequence, kC1m2SequenceCount> kSequences = {{
     {kC1m2SequenceRetIn, 0x56de60, "Export/SSE/c1m2/ret-in.SSE", game::kSequenceCamera},
 }};
 
+// clang-format off
 constexpr C1m2Values kValues = {
     5.0f,                      // first_sound_seconds 0x55c344
     6.0f,                      // trooper_sound_seconds 0x55c4b0
@@ -74,6 +75,7 @@ constexpr C1m2Values kValues = {
     0x7b,                      // flare_instance
     1,                         // rzone_entry_flags: push 1 vor table_add_entry_4f2a80 in Create
 };
+// clang-format on
 
 }  // namespace
 

@@ -77,6 +77,7 @@ constexpr std::array<C1m7CameraKey, kC1m7CameraKeyCount> kCameraKeys = {{
     {0x574d04, {542.291016f, 11.6169996f, 35.8110008f}, 0x574d60, {0.626290023f, 0.115464002f, 0.139785007f, 0.758215010f}},
 }};
 
+// clang-format off
 constexpr C1m7Values kValues = {
     2.0f,                                                   // dialog_clear_seconds 0x55c358
     4.0f,                                                   // camera2_seconds 0x55c3b0
@@ -134,6 +135,7 @@ constexpr C1m7Values kValues = {
     {0x574c98, {891.0f, 1195.5f, 2.0f}},                    // spitter_centre
     {0x574ca8, {917.799988f, 1223.0f, 14.8999996f}},        // zim_beacon
 };
+// clang-format on
 
 }  // namespace
 

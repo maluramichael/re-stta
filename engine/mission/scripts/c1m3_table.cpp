@@ -59,6 +59,7 @@ constexpr std::array<vec3, kC1m3FireCount> kFires = {{
     {497.799988f, 465.399994f, 14.6999998f},
 }};
 
+// clang-format off
 constexpr C1m3Values kValues = {
     2.0f,                        // dialog_clear_seconds 0x55c358
     4.0f,                        // ss1a_seconds 0x55c3b0
@@ -90,6 +91,7 @@ constexpr C1m3Values kValues = {
     1,                           // rzone_entry_flags: table_add_entry_4f2a80(RZone, 1, 0) in 0x4b4410
     100.0f,                      // wake_distance_sq 0x55c318
 };
+// clang-format on
 
 }  // namespace
 

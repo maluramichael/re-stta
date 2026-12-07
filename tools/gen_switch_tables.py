@@ -63,7 +63,7 @@ if "--write" in sys.argv and not problems:
     h = ["// Byte-Indextabellen der switch-Anweisungen aus .text der Nvidia-Exe (#3175), erzeugt von tools/gen_switch_tables.py.",
          "// Die naked-Nachbauten lesen sie statt der Originaladressen, damit .text im Image ganz gelöscht werden kann.",
          "#pragma once", "", 'extern "C" {']
-    c = ['#include "switch_tables.h"', "", 'extern "C" {']
+    c = ["// clang-format off: erzeugte Tabellen, je Tabelle eine Zeile", '#include "switch_tables.h"', "", 'extern "C" {']
     for a in sorted(tables):
         data = exe[a - 0x400000 : a - 0x400000 + tables[a]]
         h.append(f"extern const unsigned char re_sw_{a:06x}[{len(data)}];")

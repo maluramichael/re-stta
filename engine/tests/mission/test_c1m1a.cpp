@@ -830,6 +830,7 @@ TEST("mission: C1M1A Tabellen und Logmarken gegen die Exe") {
     for (const auto& [addr, text] : marks) CHECK_EQ(exe.cstring(addr), text + "\n");
     // Zeilen mit Dialogauszug in der Klammer (Entscheidung 13.15): nur bis zur Klammer vergleichen, der Auszug steht
     // nicht im Repo; das Skript schreibt "(...)".
+    // clang-format off
     const std::vector<std::pair<uint32_t, std::string>> excerpts = {
         {0x57ac58, "C1M1A: End dialog C1M1A_Dialogue_SS3 ("},
         {0x57ac20, "C1M1A: End dialog C1M1A_Dialogue_SS4 ("},
@@ -842,6 +843,7 @@ TEST("mission: C1M1A Tabellen und Logmarken gegen die Exe") {
         {0x57aa7c, "C1M1A: End dialog C1M1A_Dialogue_SS12 ("},
         {0x57aa2c, "C1M1A: End dialog C1M1A_Dialogue_SS13 ("},
     };
+    // clang-format on
     for (const auto& [addr, text] : excerpts) {
         const std::string s = exe.cstring(addr);
         CHECK_EQ(s.substr(0, text.size()), text);

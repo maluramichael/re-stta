@@ -27,6 +27,7 @@ struct DxErrName {
 // Codeadressen enthalten), darum keine zur Laufzeit lesbare Datentabelle. Erzeugt durch Abarbeiten der Exe-Bytes
 // für alle Vergleichskonstanten und Tabellenbereiche: alle 234 MOV ECX-Ziele erreicht, jedes genau einmal.
 // Nach hr (vorzeichenlos) sortiert.
+// clang-format off
 constexpr DxErrName kDxErrNames[] = {
     {0x80004001u, 0x55e7e4u}, {0x80004005u, 0x55e7d4u}, {0x800401f0u, 0x55e7bcu},
     {0x8007000eu, 0x55e7a8u}, {0x80070057u, 0x55e794u}, {0x88760005u, 0x55e778u},
@@ -107,6 +108,7 @@ constexpr DxErrName kDxErrNames[] = {
     {0xc8770bd6u, 0x55d1a4u}, {0xc8770bd7u, 0x55d188u}, {0xc8770bd8u, 0x55d16cu},
     {0xc8770bd9u, 0x55d150u}, {0xc8770bdau, 0x55d134u}, {0xc8770bdbu, 0x55d11cu},
 };
+// clang-format on
 
 const char* dx_error_name(uint32_t hr) {
     const auto* end = std::end(kDxErrNames);

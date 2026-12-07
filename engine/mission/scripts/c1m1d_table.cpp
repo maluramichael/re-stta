@@ -39,6 +39,7 @@ constexpr std::array<C1m1dDialogue, kC1m1dDialogueCount> kDialogues = {{
     {17, 0x57c090, {0xe, 0x77, 0x38c, -1, -1, 0}},  // 16
 }};
 
+// clang-format off
 constexpr C1m1dValues kValues = {
     1.0f,                                                     // first_dialog_seconds 0x55c30c
     2.0f,                                                     // instruction_seconds 0x55c358
@@ -66,6 +67,7 @@ constexpr C1m1dValues kValues = {
     0x4000u,                                                  // hud_group7
     0x20000000u,                                              // sound_group
 };
+// clang-format on
 
 }  // namespace
 

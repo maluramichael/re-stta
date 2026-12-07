@@ -140,6 +140,8 @@ D3D_INIT(fill_cells_entry);
 
 }  // namespace
 
+// Einzeiliges __asm endet am Zeilenende; clang-format zöge die Klammer und die nächste Anweisung in die Zeile.
+// clang-format off
 // FUNCTION: D3D 0x100159e0
 __declspec(naked) void thunk_directdraw_enumerate_ex_a_100159e0() {
     __asm jmp dword ptr [iat_1002301c]
@@ -157,3 +159,4 @@ __declspec(naked) void thunk_rtl_unwind_10021a50() {
     __asm jmp dword ptr [iat_10023144]
 }
 D3D_HOOK(0x10021a50, thunk_rtl_unwind_10021a50, "ff 25 44 31 02 10");
+// clang-format on

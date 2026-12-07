@@ -25,6 +25,7 @@ constexpr std::array<C3mSequence, kC3m1SequenceCount> kSequences = {{
     {0x575cec, "Export/SSE/C3M1/ss_peatree.sse", true},
 }};
 
+// clang-format off
 constexpr C3m1Values kValues = {
     {0, 0, 0, 1000, 1000, 4000, 22000, 1000, 20000, 0, 0, 0, 0},  // 0x575bd4
     {0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0},                      // 0x575c08
@@ -35,6 +36,7 @@ constexpr C3m1Values kValues = {
     24, 8, 700,
     {937.0f, 81.0f, 15.0f},
 };
+// clang-format on
 
 }  // namespace
 
