@@ -1,6 +1,6 @@
 # re-stta
 
-Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel (28.11.2026): eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
+Kompletter Reverse von Starship Troopers: Terran Ascendancy (PC, englisch, Blue Tongue / Hasbro Interactive, 2000). **Ziel: eine lauffähige Exe aus eigenem Code, die das Spiel mit den Assets einer vorhandenen Installation startet, und ein vollständig benanntes Ghidra-Projekt.** Weg und Regeln für Nachbauten: `docs/architektur.md`. Stand: `docs/fortschritt.md`.
 
 ## Stände
 
@@ -44,8 +44,8 @@ cmake --build build --config Release && build/Release/re_tests.exe
 pwsh tools/setup_d3d.ps1                                  # einmalig: Original-D3D.dll als D3D_orig.dll sichern
 uv run --no-project python -I tools/gen_locale_extra.py   # einmalig: fehlende Menütexte aus den Exes 1.0/1.1 (docs/locale.md)
 uv run --no-project python -I tools/gen_d3d_def.py        # nach jeder Änderung an // EXPORT in src/d3d
-cmake --install build --config Release                    # stta.exe, stta-re.dll, eigene D3D.dll nach D:/Games/stta/restta; danach tools/update-play.ps1: Setup-Installation hinter des Auftraggebers Desktop-Verknüpfung (restta-up11) auf diesen Build
-D:/Games/stta/restta/stta.exe --make-image                # nach jedem Install: stta-image.bin und stta-d3d-image.bin passend zu stta-re.dll und D3D.dll
+cmake --install build --config Release                    # stta.exe, stta-re.dll, eigene D3D.dll in das Installationsziel; ein lokales Nachziehskript unter .local/ läuft danach, wenn vorhanden
+<installationsziel>/stta.exe --make-image                # nach jedem Install: stta-image.bin und stta-d3d-image.bin passend zu stta-re.dll und D3D.dll
 pwsh tools/run.ps1 -Name <name> -Shots '10,16' -Close     # Spiel über stta.exe im Hintergrund (kein Fokusklau), Screenshots, Logs; im eigenen Image, wenn stta-image.bin da ist (-Hook: Original-Exe)
 pwsh tools/run.ps1 -Name <name> -Focus ...                # nur für Klicktests über einen Bildschirmwechsel (nimmt den Fokus)
 pwsh tools/run.ps1 -Name <name>-orig -Off all             # Gegenprobe: alle Nachbauten aus
@@ -81,7 +81,7 @@ Befund beim ersten Export: Die sechs Projekte des Community-Patches enthalten ke
 
 ## Regeln
 
-- Repo auf dem Server (`git@server:maluramichael/re-stta.git`) und öffentlich auf GitHub (`github.com/maluramichael/re-stta`, seit 29.11.2026). `origin` hat beide als Push-URL, ein `git push` geht in beide (neuer Klon: `git remote set-url --add --push origin git@server:maluramichael/re-stta.git` und dasselbe mit `https://github.com/maluramichael/re-stta.git`). Basisbranch `master`, direkt darauf arbeiten. Nur eigene Dateien per Pfad committen (`git add <pfade>`, nie `-A` oder `.`). Pushen ist die Auslieferung, ein Deploy gibt es nicht. Öffentlich heißt: nichts einchecken, was nicht jeder sehen darf, Spieltexte nur als kurze Belege.
+- Basisbranch `master`, direkt darauf arbeiten, gerade History ohne Merge-Commits. Nur eigene Dateien per Pfad committen (`git add <pfade>`, nie `-A` oder `.`). Pushen ist die Auslieferung, ein Deploy gibt es nicht. Öffentlich heißt: nichts einchecken, was nicht jeder sehen darf (auch keine Rechnernamen, lokalen Pfade, internen Adressen; Lokales gehört in `CLAUDE.local.md` oder `.local/`), Spieltexte nur als kurze Belege.
 - Fortschritt bei jedem Push: `tools/progress.py` schreibt `progress/verlauf.csv`, `docs/fortschritt.svg` und den Statusblock der README. Der Hook `.githooks/pre-push` lässt einen Push mit veraltetem Stand nicht durch (einschalten je Klon: `git config core.hooksPath .githooks`). Meldet er "Fortschritt veraltet": die genannten Dateien committen, erneut pushen.
 - README englisch (GitHub), alles andere in `docs/` bleibt deutsch.
 - Nie einchecken: Spieldateien, Exes, DLLs, Speicherabbilder, Ghidra-Projektordner (`*.gpr`, `*.rep`), Zugangsdaten. `.gitignore` deckt das ab, vor jedem Commit `git status` prüfen.
@@ -89,13 +89,7 @@ Befund beim ersten Export: Die sechs Projekte des Community-Patches enthalten ke
 - Andere Repos nur lesen. In `stta-community-patch` arbeiten andere Sessions: dort nichts ändern, die Ghidra-Projekte in `work/ghidra/` nur mit `-readOnly` öffnen.
 - Ergebnisse je Subsystem als Markdown in `docs/` (Deutsch, echte Umlaute, keine Em-Dashes), jede Aussage mit Adresse und Beleg.
 - Python nur über `uv run --no-project python -I`.
-- Fallen auf dem Build-Rechner: Bash läuft über einen rtk-Hook, der Backslashes in Heredocs auswertet (`\b` wird Steuerzeichen). Windows-Pfade mit Vorwärtsschrägstrichen schreiben oder Dateien mit dem Write-Werkzeug anlegen.
 
-Tickets: Kanboard-Board "RE STTA".
-
-## Playbook (gemeinsames Handbuch aller re-Projekte)
-
-Gemeinsames Handbuch und Vorlagen für alle re-Projekte: `D:/development/projects/re/re-playbook` (`HANDBUCH.md`, `templates/`). Es ist die Quelle der Wahrheit für Renderer, Auflösung und Skalierung, Fenster und Alt+Enter, Maus, Launcher, Installer, CI, Icons, Hintergrundmodus, Tests, Orakel und Filme. Vor Arbeit an so einem Thema den Abschnitt lesen: `pwsh -File D:/development/projects/re/re-playbook/tools/handbuch.ps1 <Nummer oder Stichwort>` (ohne Argument die Abschnittsliste). Etwas Grundsätzliches, das besser gelöst ist als im Handbuch, als Datei nach `D:/development/projects/re/re-playbook/.inbox/` legen (`<JJJJMMTT-HHMM>-<projekt>-<thema>.md`: was, wo gebaut mit Commit, warum, offen). Die Session `private-re-playbook` ordnet es ein und meldet Widersprüche.
 
 ## graphify
 
