@@ -22,3 +22,6 @@ IncludeCategories:
   - { Regex: '^<.*', Priority: 2 }
   - { Regex: '.*', Priority: 3 }
 ReflowComments: true
+# Abweichung von der Vorlage: die Marken, die tools/progress.py, check_hooks.py und gen_d3d_def.py lesen, stehen in
+# eigenen Zeilen. Ohne das zieht der Umbruch einer langen Zeile davor die Marke mit in seine letzte Zeile.
+CommentPragmas: '^ (FUNCTION|EXPORT|IWYU pragma):'
