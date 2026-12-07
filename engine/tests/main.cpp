@@ -202,6 +202,12 @@ int main(int argc, char** argv) {
         std::printf("%-12s %s%s%s\n", status, t.name, note.empty() ? "" : "  (",
                     note.empty() ? "" : (note + ")").c_str());
     }
+    // Ein Lauf, in dem nichts lief, ist kein grüner Lauf (Tippfehler im Filter, Datenordner als Argument, Fälle nicht
+    // gelinkt; Handbuch 26).
+    if (passed + failed + skipped == 0) {
+        std::printf("FEHLER: kein Testfall lief%s%s\n", filter ? " mit dem Filter " : "", filter ? filter : "");
+        ++failed;
+    }
     std::printf("\n%d ok, %d Fehler, %d übersprungen\n", passed, failed, skipped);
     if (!test::g_temp_root.empty()) test::remove_tree(test::g_temp_root);  // nichts im Temp-Ordner zurücklassen
     if (!filter) {

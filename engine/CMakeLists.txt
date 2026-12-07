@@ -205,9 +205,10 @@ if(_restta_have_window)
   endforeach()
 endif()
 
-# Exe und Tests direkt unter build/<Konfiguration> wie die übrigen Ziele (build/Release/restta.exe).
+# Exe und Tests direkt unter build/<Konfiguration> wie die übrigen Ziele (build/Release/restta.exe). In den
+# Prüf-Builds (RE_CHECK) gilt der Ordner aus cmake/ReCheck.cmake.
 foreach(t restta restta_tests ${_restta_tool_targets})
-  if(TARGET ${t})
+  if(TARGET ${t} AND NOT RE_CHECK)
     set_target_properties(${t} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
   endif()
 endforeach()
