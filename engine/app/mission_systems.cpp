@@ -161,6 +161,8 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
 
     rt_.add(MissionStage::A, [this](const FrameTime& t) {
         if (movement_) movement_->tick(rt_.units, rt_.events, t, t.tick);
+        // Vorbereitung Welle 10 (13.75): Wecken schlafender Einheiten für alle Einsätze (Platzhalter bis w10-wecken).
+        (void)wake_.update(rt_.units, rt_.events, t.tick);
         if (projectiles_) projectiles_->tick(rt_.units, rt_.events, t, t.tick);
     });
     rt_.add(MissionStage::B, [this](const FrameTime& t) {
@@ -216,6 +218,11 @@ MissionSystems::~MissionSystems() {
     // Destroy des Skripts und Ton des Einsatzes (sample_free_by_mask_4f4590, sound_stream_close_all_4f5230), solange
     // Einheiten und Ereignisse leben; Spieler der Einheiten vor der Modellbibliothek frei.
     if (controller_) controller_->destroy();
+    // Vorbereitung Welle 10 (Audit nach Welle 9, Use-after-free): ~SequencePlayer gibt die Kamera frei
+    // (hooks.camera(nullopt) -> sequence_camera -> hud_->set_letterbox). sequences_ ist vor hud_ deklariert und würde
+    // erst nach dem HUD abgebaut; darum hier zuerst, solange HUD, Sperre und Einheiten leben.
+    sequences_.reset();
+    if (view_lock_.clear()) set_view_locked(false);
     if (audio_) audio_->end();
     if (drawer_) drawer_->clear();
     if (movement_) movement_->set_units(nullptr);
@@ -530,17 +537,21 @@ Status MissionSystems::load_script(Diagnostics*) {
         l.camera_move = [this](vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) {
             if (world::GameCamera* cam = scene_.camera())
                 cam->begin_script(target_from, eye_from, target_to, eye_to, seconds);
-            if (services_.set_input_enabled) (void)services_.set_input_enabled(false);
-            if (hud_) hud_->set_letterbox(true);
+            // Vorbereitung Welle 10 (Audit, 13.74): Sperre über den Besitzer der Ansicht.
+            if (view_lock_.acquire(mission::ViewOwner::ScriptCamera)) set_view_locked(true);
             log::info("Kamerafahrt des Skripts: %.1f s, Eingabe gesperrt", static_cast<double>(seconds));
         };
         l.camera_release = [this]() {
             world::GameCamera* cam = scene_.camera();
             const bool was = cam && cam->script_active();
-            if (cam) cam->end_script();
-            if (services_.set_input_enabled) (void)services_.set_input_enabled(true);
-            if (hud_) hud_->set_letterbox(false);
-            if (was) log::info("Kamerafahrt des Skripts beendet, Eingabe frei");
+            const bool held = view_lock_.held_by(mission::ViewOwner::ScriptCamera);
+            const bool freed = view_lock_.release(mission::ViewOwner::ScriptCamera);
+            // Hält eine Sequenz die Kamera noch, bleibt deren Pose (die Sequenz setzt sie je Tick).
+            if (cam && !view_lock_.held_by(mission::ViewOwner::Sequence)) cam->end_script();
+            if (freed) set_view_locked(false);
+            if (was || held)
+                log::info("Kamerafahrt des Skripts beendet, %s",
+                          freed ? "Eingabe frei" : "Eingabe bleibt gesperrt (Sequenz)");
         };
     }
     if (const game_data::LocaleTable* loc = services_.locale)
@@ -756,6 +767,15 @@ bool MissionSystems::remove(units::UnitId id) {
 void MissionSystems::bridge_signals(uint64_t tick) {
     namespace sc = mission::scripts;
     rt_.events.read(bridge_cursor_, [&](const game::GameEvent& e) {
+        // Vorbereitung Welle 10 (13.73): eigene Arten statt der Marken c1m7_unit_msg, c1m4_truck_mode, c3m3_truck_mode.
+        if (e.kind == game::EventKind::UnitControl) {
+            apply_unit_control(e.unit, e.a, e.b);
+            return;
+        }
+        if (e.kind == game::EventKind::HudSpecialMode) {
+            set_special_mode(e.a, e.unit, e.b != 0);
+            return;
+        }
         if (e.kind != game::EventKind::ScriptSignal) return;
         if (e.text == sc::kSignalLaunch) {
             // Seit Welle 7: Plätze gegen das Wegnetz gekürzt (13.21 c), Blick aus der Startplatz-Tabelle (belegt je
@@ -789,15 +809,12 @@ void MissionSystems::bridge_signals(uint64_t tick) {
             if (units::Unit* u = rt_.units.find(e.unit))
                 u->set_anim(e.text == sc::kSignalCageOpen ? units::UnitAnim::Special : units::UnitAnim::Idle, tick);
         } else if (e.text == sc::kSignalC1m4TruckMode) {
-            // Integration Welle 9 (w9-c1m4): HUD-Sondermodus 0x1000 (owner_set_mode_f70_4ade10), Quelle des
-            // Sonderbefehls Truck in make_sequences_and_retrieval.
-            truck_mode_ = e.a != 0;
-            log::info("C1M4: Truck-Knopf %s", truck_mode_ ? "an" : "aus");
-        } else if (e.text == sc::kSignalC1m7UnitMessage && e.a == 0x20) {
-            // Integration Welle 9 (Befund w9-c1m6): Steuerblock 0x20 mit Wert b an die Einheit; vermutet die höchste
-            // Kostenklasse der Wegsuche (Sigma 5 erreicht die Grube mit Kanten der Klasse 3 nur so).
-            if (movement_ && e.b > 0) movement_->set_max_cost_class(e.unit, static_cast<uint32_t>(e.b));
-            log::info("C1M7: Einheit %u Kostenklasse %d", e.unit, e.b);
+            // Integration Welle 9 (w9-c1m4), alte Marke bis Ende Welle 10 (13.73): HUD-Sondermodus 0x1000
+            // (owner_set_mode_f70_4ade10), jetzt über set_special_mode wie EventKind::HudSpecialMode.
+            set_special_mode(static_cast<int32_t>(ui::ingame::SpecialCommand::Truck), units::kNoUnit, e.a != 0);
+        } else if (e.text == sc::kSignalC1m7UnitMessage) {
+            // Integration Welle 9 (Befund w9-c1m6), alte Marke bis Ende Welle 10 (13.73): wie EventKind::UnitControl.
+            apply_unit_control(e.unit, e.a, e.b);
         } else {
             log::debug("Skriptmarke %s (a=%d b=%d) ohne Umsetzung", e.text.c_str(), e.a, e.b);
         }
@@ -837,8 +854,10 @@ void MissionSystems::make_sequences_and_retrieval() {
         // Integration Welle 9 (w9-c1m4): Truck am Strike-Team, solange C1M4 den Modus setzt.
         hud_->set_special_commands([this](const units::Unit& u) -> uint32_t {
             uint32_t bits = 0;
-            if (truck_mode_ && u.has(units::UnitStrikeTeam))
-                bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::Truck);
+            // Vorbereitung Welle 10 (13.73): angebotene Sonderbefehle aus HudSpecialMode (Strike-Team bzw. Einheit).
+            if (u.has(units::UnitStrikeTeam)) bits |= special_team_bits_;
+            for (const auto& [id, b] : special_unit_bits_)
+                if (id == u.id) bits |= b;
             if (retrieval_ && u.has(units::UnitLeader) && retrieval_->call_enabled())
                 bits |= ui::ingame::special_bit(ui::ingame::SpecialCommand::CallRetrieval);
             return bits;
@@ -850,20 +869,52 @@ void MissionSystems::sequence_camera(const std::optional<mission::CameraLook>& l
     world::GameCamera* cam = scene_.camera();
     if (!cam) return;
     if (look) {
-        if (!sequence_camera_) {
-            sequence_camera_ = true;
-            if (services_.set_input_enabled) (void)services_.set_input_enabled(false);
-            if (hud_) hud_->set_letterbox(true);
+        if (!view_lock_.held_by(mission::ViewOwner::Sequence)) {
+            if (view_lock_.acquire(mission::ViewOwner::Sequence)) set_view_locked(true);
             log::info("Sequenz führt die Kamera, Eingabe gesperrt");
         }
         cam->hold_script(look->target, look->eye);
-    } else if (sequence_camera_) {
-        sequence_camera_ = false;
-        cam->end_script();
-        if (services_.set_input_enabled) (void)services_.set_input_enabled(true);
-        if (hud_) hud_->set_letterbox(false);
-        log::info("Sequenz gibt die Kamera frei, Eingabe frei");
+    } else if (view_lock_.held_by(mission::ViewOwner::Sequence)) {
+        // Vorbereitung Welle 10 (Audit, 13.74): Eine laufende Skriptfahrt behält Kamera, Sperre und Balken.
+        const bool freed = view_lock_.release(mission::ViewOwner::Sequence);
+        if (!view_lock_.held_by(mission::ViewOwner::ScriptCamera)) cam->end_script();
+        if (freed) set_view_locked(false);
+        log::info("Sequenz gibt die Kamera frei, %s", freed ? "Eingabe frei" : "Skriptfahrt behält die Sperre");
     }
+}
+
+void MissionSystems::set_view_locked(bool locked) {
+    if (services_.set_input_enabled) (void)services_.set_input_enabled(!locked);
+    if (hud_) hud_->set_letterbox(locked);
+}
+
+void MissionSystems::apply_unit_control(units::UnitId unit, int32_t block, int32_t value) {
+    if (block == game::kUnitControlCostClass) {
+        // Steuerblock 0x20 mit Wert b an die Einheit; vermutet die höchste Kostenklasse der Wegsuche (13.67 j, Sigma 5
+        // erreicht die Grube in C1M7 mit Kanten der Klasse 3 nur so).
+        if (movement_ && value > 0) movement_->set_max_cost_class(unit, static_cast<uint32_t>(value));
+        log::info("Steuerblock 0x20: Einheit %u Kostenklasse %d", unit, value);
+        return;
+    }
+    log::debug("Steuerblock 0x%x (Wert %d) an Einheit %u ohne Umsetzung", static_cast<unsigned>(block), value, unit);
+}
+
+void MissionSystems::set_special_mode(int32_t command, units::UnitId unit, bool on) {
+    if (command < 0 || command >= ui::ingame::kSpecialCommandCount) {
+        log::warn("Sonderbefehl %d unbekannt (HudSpecialMode)", command);
+        return;
+    }
+    const uint32_t bit = ui::ingame::special_bit(static_cast<ui::ingame::SpecialCommand>(command));
+    if (unit == units::kNoUnit) {
+        special_team_bits_ = on ? (special_team_bits_ | bit) : (special_team_bits_ & ~bit);
+    } else {
+        auto it = std::find_if(special_unit_bits_.begin(), special_unit_bits_.end(),
+                               [unit](const auto& p) { return p.first == unit; });
+        if (it == special_unit_bits_.end()) it = special_unit_bits_.insert(special_unit_bits_.end(), {unit, 0u});
+        it->second = on ? (it->second | bit) : (it->second & ~bit);
+    }
+    log::info("Sonderbefehl %d %s (%s)", command, on ? "an" : "aus",
+              unit == units::kNoUnit ? "Strike-Team" : "Einheit");
 }
 
 // ---------------------------------------------------------------- Oberfläche und Debug

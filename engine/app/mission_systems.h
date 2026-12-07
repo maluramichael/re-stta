@@ -55,6 +55,8 @@
 #include "mission/sim_hash.h"
 #include "mission/start_positions.h"
 #include "mission/units.h"
+#include "mission/view_lock.h"
+#include "mission/wake.h"
 #include "nav/nav_mesh.h"
 #include "ui/ingame/gestures.h"
 #include "ui/ingame/hud.h"
@@ -63,6 +65,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace restta::app {
@@ -119,6 +122,11 @@ private:
     // was die Sequenz selbst genommen hat: der Abspieler ruft nullopt auch ohne vorherige Pose, das darf keine
     // Skriptfahrt der Mission beenden.
     void sequence_camera(const std::optional<mission::CameraLook>& look);
+    // Vorbereitung Welle 10 (13.74): Eingabe und Kinobalken, wenn die Sperre der Ansicht beginnt bzw. endet.
+    void set_view_locked(bool locked);
+    // Vorbereitung Welle 10 (13.73): Arten UnitControl und HudSpecialMode (früher Marken je Level).
+    void apply_unit_control(game::units::UnitId unit, int32_t block, int32_t value);
+    void set_special_mode(int32_t command, game::units::UnitId unit, bool on);
     std::optional<game::CombatValues> combat_values(const game::units::Unit& u) const;
     mission::GroundFn ground() const;
     void register_nodes_command();
@@ -171,8 +179,13 @@ private:
     uint64_t bridge_cursor_ = 0;
     bool landed_ = false;            // Strike-Team abgesetzt (Skript launch_v oder Tabelle)
     bool landing_fallback_ = false;  // Skript soll im ersten Tick landen; sonst danach nach der Tabelle
-    bool sequence_camera_ = false;   // Integration Welle 9: eine Sequenz führt die Kamera (Eingabe gesperrt)
-    bool truck_mode_ = false;        // Integration Welle 9 (w9-c1m4): Truck-Knopf am Strike-Team (c1m4_truck_mode)
+    // Vorbereitung Welle 10 (13.74): Besitzer von Kamera, Eingabesperre und Kinobalken (Sequenz, Skriptfahrt).
+    mission::ViewLock view_lock_;
+    mission::WakeSystem wake_;  // Vorbereitung Welle 10 (13.75, Umsetzung w10-wecken)
+    // Vorbereitung Welle 10 (13.73, HudSpecialMode): Sonderbefehle, die ein Skript anbietet (Bits wie
+    // ui::ingame::special_bit), für das ganze Strike-Team bzw. je Einheit. Seit Welle 9 Truck in C1M4, jetzt auch C3M3.
+    uint32_t special_team_bits_ = 0;
+    std::vector<std::pair<game::units::UnitId, uint32_t>> special_unit_bits_;
     uint32_t sound_group_ = 0;
     debug::Registration reg_nodes_;
     debug::Registration reg_simhash_;  // Vorbereitung Welle 9 (mission/sim_hash.h)

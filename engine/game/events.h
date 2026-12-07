@@ -87,7 +87,31 @@ enum class EventKind : uint16_t {
     HudState,        // HUD -> Skript: a = Bitmaske wie +0x3060 des HUD (C1M1D: form_n 1 << (n - 1), Gruppe n
                      // gespeichert 1 << (n + 7)), gesendet je Druck mit den Bits dieses
                      // Drucks (seit Welle 8; das Skript sammelt selbst, Befund w8-training/w8-hud)
+
+    // Seit der Vorbereitung von Welle 10 (additiv, hinten angehängt; architektur.md 7, Entscheidung 13.73): Arten für
+    // die Marken, die bis Welle 9 als ScriptSignal mit Präfix je Level liefen ("c1m4_sse_attach", "c1m7_unit_msg",
+    // "c1m4_truck_mode", "c3m3_truck_mode", "c3m_novabomb" ...). Die alten Marken gelten bis zum Ende von Welle 10
+    // weiter (Leser verstehen beide), danach entfallen sie.
+    SequenceAttach,  // Skript -> Abspieler: Einheit an eine Komponente einer laufenden Sequenz binden. a = Kennung der
+                     // Sequenz (wie SequenceStart a), b = Index des Darstellers in der Klassentabelle
+                     // (mission/sequence_class_table.h), unit = Einheit. Ersetzt "<level>_sse_attach".
+    SequenceDetach,  // Skript -> Abspieler: Bindung lösen, Felder wie SequenceAttach. Ersetzt "<level>_sse_detach".
+    UnitControl,     // Skript -> Systeme: Steuerblock an eine Einheit (im Original Nachricht an das Objekt mit Nummer
+                     // und Wert). unit = Einheit, a = Nummer des Steuerblocks (kUnitControl...), b = Wert. Ersetzt
+                     // "c1m7_unit_msg".
+    HudSpecialMode,  // Skript -> HUD: Sonderbefehl am Strike-Team an- bzw. abbieten (owner_set_mode_f70_4ade10, Modus
+                     // 0x1000 für Truck). a = ui::ingame::SpecialCommand, b = 1 an, 0 aus, unit = einzelne Einheit
+                     // (kNoUnit: alle des Strike-Teams). Ersetzt "c1m4_truck_mode" und "c3m3_truck_mode".
+    BugholeControl,  // Skript -> Wanzenlöcher: Nachricht 0x353 an die Löcher einer Datei. a = Datei-id (Nummer der
+                     // Lochdatei des Levels), b = Modus (wie mission::kSignalBugholeMode b, 13.57), value = Wert
+                     // (frei je Modus). Ersetzt ScriptSignal kSignalBugholeMode und "<level>_bugholes".
+    NovaBomb,        // Waffe -> Skript: Nova-Bombe gelegt bzw. gezündet (Kapitel 3, C3M1 und C3M7). unit = Schütze,
+                     // a = Typ der Bombe, b = 0 gelegt, 1 gezündet, pos = Lage. Ersetzt "c3m_novabomb".
 };
+
+// Nummern der Steuerblöcke von EventKind::UnitControl (a), seit der Vorbereitung von Welle 10.
+// 0x20: höchste Kostenklasse der Wegsuche der Einheit (C1M7 Sigma 5; vermutet, 13.67 j, Prüfung w10-wegnetz).
+inline constexpr int32_t kUnitControlCostClass = 0x20;
 
 // Schalter von SequenceStart (b), seit der Vorbereitung von Welle 8.
 inline constexpr int32_t kSequenceCamera =

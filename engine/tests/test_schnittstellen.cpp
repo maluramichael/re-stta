@@ -14,6 +14,7 @@
 #include "core/random.h"
 #include "core/result.h"
 #include "core/tasks.h"
+#include "core/time_source.h"
 #include "core/timers.h"
 #include "data/ini.h"
 #include "data/pow.h"
@@ -32,6 +33,8 @@
 #include "mission/scripts/scripts.h"
 #include "mission/sequence_player.h"
 #include "mission/start_positions.h"
+#include "mission/view_lock.h"
+#include "mission/wake.h"
 #include "platform/display_mode.h"
 #include "platform/platform.h"
 #include "render/blend_state.h"
@@ -58,6 +61,7 @@
 #include "app/background.h"
 #include "app/command_line.h"
 #include "app/display_control.h"
+#include "app/mission_harness.h"
 #include "app/replay.h"
 #include "config/setting_keys.h"
 #include "config/settings.h"
@@ -388,4 +392,25 @@ TEST("schnittstellen: Header der Welle 9 übersetzen, Vorgaben") {
     CHECK_EQ(mission::kScriptClassC2M1, 15);
     CHECK_EQ(mission::kScriptClassC3M7, 28);
     CHECK(platform::EventType::DisplayToggle != platform::EventType::Quit);
+}
+
+// Vorbereitung Welle 10: neue Arten der Ereignisse (13.73), Besitz der Ansicht (13.74), Wecken (13.75), Zeitquelle
+// (13.76) und Testrahmen der Gefechte (13.77). Nur übersetzen und Daten prüfen, nichts aufrufen, was ein Paket umsetzt.
+TEST("schnittstellen: Header der Vorbereitung von Welle 10") {
+    using namespace restta;
+    CHECK(game::EventKind::NovaBomb != game::EventKind::HudState);
+    CHECK(game::EventKind::SequenceAttach != game::EventKind::SequenceStart);
+    CHECK_EQ(game::kUnitControlCostClass, 0x20);
+    mission::ViewLock lock;
+    CHECK(lock.acquire(mission::ViewOwner::Sequence));
+    CHECK(lock.release(mission::ViewOwner::Sequence));
+    const mission::WakeSystem wake;
+    CHECK(!wake.rules().strike_team_only);
+    TimeSource time;
+    time.step();
+    CHECK_EQ(time.tick(), 1u);
+    const app::FightSetup setup;
+    CHECK_EQ(setup.seed, 1u);
+    const app::FightReport report;
+    CHECK(!report.won);
 }
