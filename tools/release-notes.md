@@ -3,7 +3,8 @@ Run `restta-setup-<version>.exe` and pick your Starship Troopers folder (1.0, 1.
 Fixed in 0.3.1:
 
 - The game no longer crashes when a campaign mission starts.
-- Fixed two more errors in rebuilt code that crashed missions or passed wrong positions around.
+- Fixed further crashes during missions, including in the last campaign mission and when squads line up in formation.
+- Fixed hit tests against the terrain: clicks on the ground, projectiles and line of sight could behave wrongly.
 - The setup now puts the license (Apache-2.0) and notice next to the game.
 
 Changes in 0.2.0 and 0.3.0:
