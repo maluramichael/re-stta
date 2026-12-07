@@ -958,7 +958,7 @@ TEST("mission: C1M1A mit Steuerung und Wegnetz von c1m1a bis zum Sieg (Vorgaben 
     c.create();
     uint64_t tick = 0;
     const auto run = [&](double seconds) {
-        for (int i = 0; i < static_cast<int>(seconds * 30 + 0.5); ++i) {
+        for (int i = 0; i < static_cast<int>(std::lround(seconds * 30)); ++i) {
             events.begin_tick(++tick);
             c.tick(kTick);
         }

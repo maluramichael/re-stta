@@ -181,7 +181,8 @@ enum class StructureAnims : uint8_t {
 // Felsen und Trümmer springen nicht über L_472944 und bekommen die Einheitsdrehung).
 enum class StructureRotation : uint8_t { UnitYaw, None };
 
-struct StructureModel {
+// Felder in der Reihenfolge der Tabellenzeilen, nicht nach Füllbytes.
+struct StructureModel {  // NOLINT(clang-analyzer-optin.performance.Padding)
     TypeId type = kNoType;
     int32_t class_id = 0;              // Typkatalog +0x04
     uint32_t handler = 0;              // Klassenfunktion (Tabelle 0x869f3c)
@@ -206,7 +207,7 @@ enum class NoModelReason : uint8_t {
 };
 std::string_view no_model_reason_name(NoModelReason reason);
 
-struct StructureWithoutModel {
+struct StructureWithoutModel {  // NOLINT(clang-analyzer-optin.performance.Padding)
     TypeId type = kNoType;
     int32_t class_id = 0;
     uint32_t handler = 0;
