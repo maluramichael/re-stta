@@ -32,7 +32,7 @@ The engine rewrite running with the assets of a retail installation. All picture
 <!-- gallery:start -->
 | | |
 |---|---|
-| ![Main menu](docs/images/main-menu.jpg)<br>Main menu | ![Briefing of the first campaign mission](docs/images/briefing.jpg)<br>Briefing of the first campaign mission |
+| ![Main menu](docs/images/main-menu.jpg)<br>Main menu | ![Firefight at a bughole in the first campaign mission](docs/images/firefight.jpg)<br>Firefight at a bughole in the first campaign mission |
 | ![Training: the camera flies in while the instructor talks](docs/images/training.jpg)<br>Training: the camera flies in while the instructor talks | ![Campaign: the dropship unloads the strike team](docs/images/landing.jpg)<br>Campaign: the dropship unloads the strike team |
 | ![Strike team in formation with talking head and objective](docs/images/radio.jpg)<br>Strike team in formation with talking head and objective | ![HUD with the whole strike team selected](docs/images/selection.jpg)<br>HUD with the whole strike team selected |
 <!-- gallery:end -->
@@ -59,12 +59,13 @@ Needs Windows XP SP3 or newer (on XP the setup, the launcher and the rebuilt fil
 <!-- engine:start -->
 With every function rebuilt, work has moved to a clean engine written from scratch in [`engine/`](engine) (developed in the `engine` branch): modern C++20, OpenGL 2.1 with a Windows XP target, one `restta.exe` that you drop into the game folder. No original code, no hooks, no memory image. The rebuild serves as the reference for behaviour and file formats. Plan and status: [`docs/engine.md`](docs/engine.md) (German).
 
-**Where it stands (after wave 8):** milestone 6 of 9.
+**Where it stands (after wave 9):** milestone 7 of 9.
 
-- The first training mission can be played to the end: soldiers follow orders, shoot and kill bugs, the HUD shows the strike team, the selected soldier and the talking heads, and the mission ends with a win.
+- Campaign missions can be won: in test runs that only use a player's commands, a new campaign goes from the first to the fifth campaign mission, with saving and loading in between. The last mission of the first chapter is not won yet.
 - All 25 missions load and run. Training missions chain into each other, save games work, and the briefings show map, text and platoon.
+- The mission scripts of all three chapters are in place; chapters two and three are only tested in unit tests so far.
 - Dropships and the retrieval boat fly their scripted sequences.
-- In the first campaign mission the strike team destroys four of the five bugholes, then loses its lieutenant in close combat. No campaign mission has been won in a real run yet.
+- Close combat still depends on luck (not every random seed wins), and some things are visibly missing, for example faces in the platoon screens.
 - The intro movies are left out: there is no video decoder.
 
 **Building and running** (Windows, Visual Studio 2022, from the repository root):

@@ -1,7 +1,9 @@
 # Galerie im README (tools/shots.ps1, Handbuch 21).
 # name | Bildunterschrift (englisch) | Argumente von restta (Skripte aus tools/restta-scripts)
+# Keine Textseiten des Spiels (Besprechungen, Nachbesprechungen): im öffentlichen Repo stehen Spieltexte nur als kurze
+# Belege.
 main-menu | Main menu | nomovies --script galerie-hauptmenue.txt
-briefing  | Briefing of the first campaign mission | nomovies --script galerie-besprechung.txt
+firefight | Firefight at a bughole in the first campaign mission | --mission C1M2 --script galerie-gefecht.txt
 training  | Training: the camera flies in while the instructor talks | --mission C1M1A --shot-tick 450 --ticks 451
 landing   | Campaign: the dropship unloads the strike team | --mission C1M2 --shot-tick 600 --ticks 601
 radio     | Strike team in formation with talking head and objective | --mission C1M2 --shot-tick 1200 --ticks 1201

@@ -1,0 +1,28 @@
+# Galerie (tools/shots.ps1): Feuergefecht am Wanzenloch 2 in C1M2 (Aufruf mit --mission C1M2 --seed 1).
+# Nach Landung und Dialog wie der Anfang von c1m2-sieg.txt: Team in Formation, angriffslustig zum Loch, Angriffsbefehl,
+# nach vier Sekunden Gefecht die Kamera mit der rechten Maustaste zum Loch drehen und das Bild. Nur Befehle eines
+# Spielers (13.46). Rahmen und Wege in logischen Pixeln bei 640x480.
+waitfor state "einsatz: C1M2 läuft" 6000
+waitfor state "wurzelblende: aus" 6000
+waitfor state "zeile 658)" 20000
+waitfor state "dialog: -" 20000
+waitfor state "eingabe_frei: ja" 9000
+select team
+waitfor state "eingabe_frei: ja" 9000
+order formation 7
+waitfor state "eingabe_frei: ja" 9000
+order behaviour berserk
+waitfor state "eingabe_frei: ja" 9000
+order move 576,456
+repeat 150
+  if not cmd "team" "in_bewegung: 0"
+    wait 30
+  end
+end
+waitfor state "eingabe_frei: ja" 9000
+order attack label:2
+wait 120
+drag 200,240 460,240 right 10
+wait 60
+shot bild.png
+quit 0
