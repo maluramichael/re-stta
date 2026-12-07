@@ -118,10 +118,9 @@ foreach ($sec in ($Shots -split ',' | ForEach-Object { [int]$_ })) {
     $h = [W]::Find($game.Id)
     if ($h -eq [IntPtr]::Zero) { "nach ${sec}s: kein Spielfenster"; continue }
     $r = [W+RECT]::new(); [void][W]::GetWindowRect($h, [ref]$r)
-    $bmp = [System.Drawing.Bitmap]::new([Math]::Max(1, $r.R - $r.L), [Math]::Max(1, $r.B - $r.T))
-    $g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc(); [void][W]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc)
-    $path = Join-Path $OutDir "$Name-${sec}s.png"; $bmp.Save($path); $g.Dispose(); $bmp.Dispose()
-    "screenshot $path"
+    # Keine Aufnahme (re-playbook Abschnitt 24): Bilder eines Original-Laufs nur aus dem Spiel selbst, nie per
+    # PrintWindow, BitBlt oder Bildschirmfoto, sonst landet womöglich der Bildschirm des Benutzers im Bild.
+    "nach ${sec}s: Fenster da, keine Aufnahme (Aufnahme aus dem Spiel selbst fehlt noch)"
     $c = [W+RECT]::new(); [void][W]::GetClientRect($h, [ref]$c); $o = [W+PT]::new(); [void][W]::ClientToScreen($h, [ref]$o)
     "fenster $($r.L) $($r.T) $($r.R) $($r.B) client $($o.X - $r.L) $($o.Y - $r.T) $($c.R) $($c.B) nach ${sec}s"  # Client relativ zum Bild
     # Nie vom Bildschirm kopieren (CopyFromScreen, BitBlt): Das Fenster liegt hinten, im Bild wäre der Desktop des
