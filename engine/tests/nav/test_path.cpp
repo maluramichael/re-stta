@@ -269,10 +269,10 @@ TEST("nav: find_path besserer Weg zu einem offenen Knoten (0x48b1e0)") {
     // f(M) = 10 + 22; K verbessert den offenen Eintrag von M auf 2,41 + 22. Danach M -> P -> G.
     Net n;
     n.node(1, kSeed, 0, 0);
-    n.node(2, kSeed, 0, 10);   // M
-    n.node(3, kSeed, 1, 1);    // K
-    n.node(4, kSeed, 2, 30);   // G
-    n.node(5, kSeed, 2, 25);   // P vor G
+    n.node(2, kSeed, 0, 10);  // M
+    n.node(3, kSeed, 1, 1);   // K
+    n.node(4, kSeed, 2, 30);  // G
+    n.node(5, kSeed, 2, 25);  // P vor G
     n.link(1, 2);
     n.link(1, 3);
     n.link(3, 2, 0, 1.0f);
@@ -325,7 +325,7 @@ TEST("nav: find_path min_width und Typbits sperren Knoten") {
     n.node(1, kSeed, 0, 0);
     n.node(2, kSeed, 5, 0, 0, 0.5f);  // schmal
     n.node(3, kSeed, 10, 0);
-    n.node(4, kCorner, 5, 5);         // Eckpunkt (Typ 1): nie begehbar
+    n.node(4, kCorner, 5, 5);  // Eckpunkt (Typ 1): nie begehbar
     n.node(5, kSeed, 5, -5);
     n.link(1, 2);
     n.link(2, 3);

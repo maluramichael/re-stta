@@ -75,8 +75,7 @@ public:
         if (it != ids_.end()) return it->second;
         const render::TextureId id = lookup_ ? lookup_(path) : render::kNoTexture;
         ids_.emplace(path, id);
-        if (id == render::kNoTexture)
-            add_diag(diag_, "terrain_mesh", std::string(what) + " fehlt: " + path);
+        if (id == render::kNoTexture) add_diag(diag_, "terrain_mesh", std::string(what) + " fehlt: " + path);
         return id;
     }
 
@@ -190,8 +189,8 @@ Result<render::TerrainBatch> build_terrain_batch(const MapFile& map, const Heigh
             for (uint32_t cy = y0; cy < y1; ++cy) {
                 for (uint32_t cx = x0; cx < x1; ++cx) {
                     const uint32_t orient = surface_orientation(field.cell_surface(cx, cy));
-                    cells.push_back({cell_tex[static_cast<size_t>(cy) * cx_n + cx],
-                                     static_cast<uint32_t>(cells.size()), cx, cy});
+                    cells.push_back(
+                        {cell_tex[static_cast<size_t>(cy) * cx_n + cx], static_cast<uint32_t>(cells.size()), cx, cy});
                     for (int i = 0; i < kPts; ++i) {
                         for (int j = 0; j < kPts; ++j) {
                             const uint32_t gx = cx * kStepsPerCell + static_cast<uint32_t>(j);
@@ -244,7 +243,8 @@ Result<render::TerrainBatch> build_terrain_batch(const MapFile& map, const Heigh
                         for (uint32_t k : tri) batch.indices.push_back(static_cast<uint16_t>(k));
                     }
                 }
-                tile.detail.back().index_count = static_cast<uint32_t>(batch.indices.size()) - tile.detail.back().first_index;
+                tile.detail.back().index_count =
+                    static_cast<uint32_t>(batch.indices.size()) - tile.detail.back().first_index;
             }
             tile.base = {tile_tex[static_cast<size_t>(ty) * tiles_x + tx], first_index,
                          static_cast<uint32_t>(batch.indices.size()) - first_index};

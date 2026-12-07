@@ -14,7 +14,9 @@ void add(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{line, code, std::move(text)});
 }
 
-char lower_ascii(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+char lower_ascii(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 // _strcmpi der CRT im Gebietsschema "C": nur A..Z werden klein.
 bool equals_ci(std::string_view a, std::string_view b) {
@@ -40,9 +42,8 @@ bool equals_ci_n(std::string_view a, std::string_view b, size_t len) {
 std::string error_line(const NavNode& n, int portal_matches = 0) {
     char buf[128];
     if (portal_matches > 0) {
-        std::snprintf(buf, sizeof buf, "GEx%d:N%x,L(%6.0f,%6.0f,%6.0f)", portal_matches,
-                      static_cast<unsigned>(n.id), static_cast<double>(n.pos.x), static_cast<double>(n.pos.y),
-                      static_cast<double>(n.pos.z));
+        std::snprintf(buf, sizeof buf, "GEx%d:N%x,L(%6.0f,%6.0f,%6.0f)", portal_matches, static_cast<unsigned>(n.id),
+                      static_cast<double>(n.pos.x), static_cast<double>(n.pos.y), static_cast<double>(n.pos.z));
     } else {
         std::snprintf(buf, sizeof buf, "N%x,L(%6.0f,%6.0f,%6.0f)", static_cast<unsigned>(n.id),
                       static_cast<double>(n.pos.x), static_cast<double>(n.pos.y), static_cast<double>(n.pos.z));
@@ -561,8 +562,7 @@ std::optional<RegionIndex> NavMesh::region_at(vec3 p) const {
     std::vector<std::pair<float, RegionIndex>> keyed;
     keyed.reserve(cand.size());
     for (const RegionIndex r : cand) keyed.emplace_back(region_z_distance(r, p.z), r);
-    std::stable_sort(keyed.begin(), keyed.end(),
-                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::stable_sort(keyed.begin(), keyed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (const auto& [dist, r] : keyed) {
         (void)dist;
         if (region_contains(r, p)) return r;

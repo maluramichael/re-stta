@@ -29,7 +29,7 @@ struct Image {
 };
 
 struct PpmHeader {
-    bool alpha = false;      // P7
+    bool alpha = false;  // P7
     int width = 0;
     int height = 0;
     int maxval = 0;

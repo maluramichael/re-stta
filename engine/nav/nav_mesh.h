@@ -54,8 +54,8 @@ inline constexpr uint8_t kTypeWaypoint = 7;  // nearest_type7_waypoint_438c90
 inline constexpr uint8_t kTypeBughole = 9;   // misscont_spawn_uber_bugholes_4f1330
 
 // Knotenflags zur Laufzeit (nach loaded_node_flags).
-inline constexpr uint32_t kNodePlaceholder = 0x2u;     // nur als Kantenziel bekannt (0x48bc80, Vorlage buf[1] = 2)
-inline constexpr uint32_t kNodeFlag31 = 0x80000000u;   // per Notiz geschaltet (set_flag_bit31_4884e0 STTA 0x4884e0)
+inline constexpr uint32_t kNodePlaceholder = 0x2u;    // nur als Kantenziel bekannt (0x48bc80, Vorlage buf[1] = 2)
+inline constexpr uint32_t kNodeFlag31 = 0x80000000u;  // per Notiz geschaltet (set_flag_bit31_4884e0 STTA 0x4884e0)
 
 // Kantenflags zur Laufzeit (Kante +0x14).
 inline constexpr uint32_t kLinkNoWeightBA = 0x1u;  // Gewicht b->a fehlt noch (0x48bc80; aus Dateien nie gesetzt)
@@ -81,12 +81,12 @@ struct NavLink {
 
 struct NavNode {
     int32_t id = 0;
-    uint32_t flags = 0;   // nach loaded_node_flags; Bits 16..23 Typ, 24..31 Schalter
+    uint32_t flags = 0;  // nach loaded_node_flags; Bits 16..23 Typ, 24..31 Schalter
     vec3 pos;
     float radius = 0.0f;
-    uint32_t binding = 0;  // B: (hi << 16) | lo, Kennungen zweier Eckpunkte; wählt die Startkante der Region
-    std::string note;      // A: Notiz (dynamische Objekte: höchstens 7 Zeichen)
-    std::vector<LinkIndex> links;          // Reihenfolge wie die Kantenliste des Knotens im Original
+    uint32_t binding = 0;          // B: (hi << 16) | lo, Kennungen zweier Eckpunkte; wählt die Startkante der Region
+    std::string note;              // A: Notiz (dynamische Objekte: höchstens 7 Zeichen)
+    std::vector<LinkIndex> links;  // Reihenfolge wie die Kantenliste des Knotens im Original
     std::vector<std::string> objects;      // F: Namen von Weltobjekten (Reihenfolge der Datei)
     std::vector<uint32_t> object_handles;  // nach link_objects: Griffe der Welt, ohne die unbekannten
     RegionIndex region = kNoIndex;         // nur Typ 0 mit gültigem Ring
@@ -106,28 +106,28 @@ struct RegionEdge {
 };
 
 struct NavRegion {
-    NodeIndex node = kNoIndex;        // Saatknoten (Typ 0)
-    std::vector<NodeIndex> corners;   // Ring wie 0x48a830, im Uhrzeigersinn um den Saatpunkt, höchstens 39 Ecken
-    std::vector<RegionEdge> edges;    // edges[i]: Kante corners[i - 1] -> corners[i]
-    float z_min = 0.0f;               // Knoten +0x3c (Startwert 1000, siehe nav_mesh.cpp)
-    float z_max = 0.0f;               // Knoten +0x38 (Startwert -1000)
-    vec2 min;                         // +0x4c, +0x50 (Startwert 10000)
-    vec2 max;                         // +0x54, +0x58 (Startwert -10000)
-    world::Sphere bounds;             // Mittel der Ecken und größter Abstand (poly_centroid_radius_489ac0)
+    NodeIndex node = kNoIndex;       // Saatknoten (Typ 0)
+    std::vector<NodeIndex> corners;  // Ring wie 0x48a830, im Uhrzeigersinn um den Saatpunkt, höchstens 39 Ecken
+    std::vector<RegionEdge> edges;   // edges[i]: Kante corners[i - 1] -> corners[i]
+    float z_min = 0.0f;              // Knoten +0x3c (Startwert 1000, siehe nav_mesh.cpp)
+    float z_max = 0.0f;              // Knoten +0x38 (Startwert -1000)
+    vec2 min;                        // +0x4c, +0x50 (Startwert 10000)
+    vec2 max;                        // +0x54, +0x58 (Startwert -10000)
+    world::Sphere bounds;            // Mittel der Ecken und größter Abstand (poly_centroid_radius_489ac0)
 };
 
 // Zahlen des Aufbaus (für Log und Tests).
 struct NavBuildReport {
-    int nodes = 0;            // Knoten nach dem Aufbau (mit Platzhaltern)
-    int links = 0;            // ungerichtete Kanten
-    int placeholders = 0;     // Knoten ohne N-Zeile
-    int region_seeds = 0;     // Knoten mit Typ 0
-    int regions = 0;          // davon mit gültigem Ring
-    int region_errors = 0;    // Zeilen "N%x,L(...)"
-    int portal_errors = 0;    // Zeilen "GEx%d:..."
+    int nodes = 0;          // Knoten nach dem Aufbau (mit Platzhaltern)
+    int links = 0;          // ungerichtete Kanten
+    int placeholders = 0;   // Knoten ohne N-Zeile
+    int region_seeds = 0;   // Knoten mit Typ 0
+    int regions = 0;        // davon mit gültigem Ring
+    int region_errors = 0;  // Zeilen "N%x,L(...)"
+    int portal_errors = 0;  // Zeilen "GEx%d:..."
     int portal_conflicts = 0;
-    int portal_edges = 0;     // Ringkanten mit Nachbar (je Region gezählt)
-    int portal_links = 0;     // Eckkanten mit kLinkPortal
+    int portal_edges = 0;  // Ringkanten mit Nachbar (je Region gezählt)
+    int portal_links = 0;  // Eckkanten mit kLinkPortal
 };
 
 // Abfragen an die Welt. Setzt das höhere Modul um (Welt bzw. Einsatz).

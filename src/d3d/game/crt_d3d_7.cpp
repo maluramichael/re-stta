@@ -44,20 +44,20 @@ uint32_t va_10020ed5;
 uint32_t va_10020ede;
 uint32_t va_10020f00;  // _except_handler3
 uint32_t va_10022d7c;
-uint32_t va_10022e36;  // Codezeiger gültig?
-uint32_t va_10023784;  // "" (LCMapStringA-Probe)
-uint32_t va_10023788;  // L"" (LCMapStringW-Probe)
-uint32_t va_10023790;  // Scope-Tabelle von 0x1001ed0d
-uint32_t va_10023960;  // Scope-Tabelle von 0x10022d7c
-uint32_t va_10028928;  // "pow" (Name für die Fehlerbehandlung)
-uint32_t va_1002aea0;  // 80 Bit +unendlich
-uint32_t va_1002af10;  // 80 Bit QNaN (Indefinite)
-uint32_t va_1002b54c;  // NLG-Block: +4 EAX, +8 Code, +0xc EBP
-uint32_t va_100cab08;  // Fehlerprüfung der Mathe-Funktionen abgeschaltet
-uint32_t va_100cad40;  // Codepage des Gebietsschemas
-uint32_t va_100cad48;  // 0 unbekannt, 1 LCMapStringW geht, 2 nur LCMapStringA
-uint32_t va_100caff4;  // terminate-Handler
-uint32_t va_100caff8;  // vorheriger Unhandled-Exception-Filter
+uint32_t va_10022e36;   // Codezeiger gültig?
+uint32_t va_10023784;   // "" (LCMapStringA-Probe)
+uint32_t va_10023788;   // L"" (LCMapStringW-Probe)
+uint32_t va_10023790;   // Scope-Tabelle von 0x1001ed0d
+uint32_t va_10023960;   // Scope-Tabelle von 0x10022d7c
+uint32_t va_10028928;   // "pow" (Name für die Fehlerbehandlung)
+uint32_t va_1002aea0;   // 80 Bit +unendlich
+uint32_t va_1002af10;   // 80 Bit QNaN (Indefinite)
+uint32_t va_1002b54c;   // NLG-Block: +4 EAX, +8 Code, +0xc EBP
+uint32_t va_100cab08;   // Fehlerprüfung der Mathe-Funktionen abgeschaltet
+uint32_t va_100cad40;   // Codepage des Gebietsschemas
+uint32_t va_100cad48;   // 0 unbekannt, 1 LCMapStringW geht, 2 nur LCMapStringA
+uint32_t va_100caff4;   // terminate-Handler
+uint32_t va_100caff8;   // vorheriger Unhandled-Exception-Filter
 uint32_t iat_10023028;  // WideCharToMultiByte
 uint32_t iat_10023070;  // MultiByteToWideChar
 uint32_t iat_10023138;  // LCMapStringA
@@ -77,11 +77,13 @@ void fill_cells_dc7() {
     va_1001c599 = static_cast<uint32_t>(0x1001c599 + d);
     va_1001c63c = static_cast<uint32_t>(0x1001c63c + d);
     va_1001ef31 = static_cast<uint32_t>(0x1001ef31 + d);
-    va_10020e28 = static_cast<uint32_t>(0x10020e28 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
+    va_10020e28 =
+        static_cast<uint32_t>(0x10020e28 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
     va_10020e4a = static_cast<uint32_t>(0x10020e4a + d);
     va_10020ed5 = static_cast<uint32_t>(0x10020ed5 + d);
     va_10020ede = static_cast<uint32_t>(0x10020ede + d);
-    va_10020f00 = static_cast<uint32_t>(0x10020f00 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
+    va_10020f00 =
+        static_cast<uint32_t>(0x10020f00 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
     va_10022d7c = static_cast<uint32_t>(0x10022d7c + d);
     va_10022e36 = static_cast<uint32_t>(0x10022e36 + d);
     va_10023784 = static_cast<uint32_t>(0x10023784 + d);
@@ -319,8 +321,9 @@ D3D_HOOK(0x10017d92, crt_pow_core_10017d92, "8b c8 50 9b d9 3c 24");
 // Zellen auf die eigenen Gegenstücke in crt_d3d_seh.cpp (Filter und __except-Blöcke 0x1001ee21/0x1001eed5 mit dem
 // Rest der Funktion als Kopie); die Sprünge über die Blöcke hinweg (jmp L_1001ee30, jmp L_1001eee3) bleiben stehen.
 // FUNCTION: D3D 0x1001ed0d
-__declspec(naked) int __cdecl crt_lcmap_string_1001ed0d(int /*lcid*/, int /*flags*/, const char* /*src*/, int /*srclen*/,
-                                                       char* /*dst*/, int /*dstlen*/, int /*codepage*/, int /*fehler*/) {
+__declspec(naked) int __cdecl crt_lcmap_string_1001ed0d(int /*lcid*/, int /*flags*/, const char* /*src*/,
+                                                        int /*srclen*/, char* /*dst*/, int /*dstlen*/, int /*codepage*/,
+                                                        int /*fehler*/) {
     __asm {
         push ebp
         mov ebp, esp

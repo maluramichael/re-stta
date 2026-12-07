@@ -129,15 +129,15 @@ TEST("audio: sounddef leerer Wert fehlt") {
 TEST("audio: sounddef kaputte Zeilen nach sscanf-Regeln") {
     const std::string text =
         "[SoundEffectRunTimeBindingData]\r\n"
-        "File0=200,abc,1,0,10000 ;A\r\n"        // 1 Zahl
-        "File1=200 ,150,1,0,10000 ;B\r\n"       // Leerraum vor dem Komma: das Format hat dort keinen
-        "File2=200, 150, 1, 0, 10000 ;C\r\n"    // Leerraum vor %d/%f ist erlaubt
-        "File3=1.5,150,1,0,10000\r\n"           // %d liest 1, dann fehlt das Komma
-        "File4=200,150,1,0\r\n"                 // vier Zahlen
-        "File5=200,150,.5,1e2,7xyz ;F\r\n"      // %f mit ".5" und Exponent, Rest nach %d stört nicht
-        "File6=+200,-150,-1,0,10000;G\r\n"      // Vorzeichen, Kommentar ohne Leerraum
-        "File7=;H\r\n"                          // nur Kommentar: sscanf liest nichts
-        "File8=99999999999,1,1,1,1\r\n";        // %d-Überlauf modulo 2^32 wie die CRT
+        "File0=200,abc,1,0,10000 ;A\r\n"      // 1 Zahl
+        "File1=200 ,150,1,0,10000 ;B\r\n"     // Leerraum vor dem Komma: das Format hat dort keinen
+        "File2=200, 150, 1, 0, 10000 ;C\r\n"  // Leerraum vor %d/%f ist erlaubt
+        "File3=1.5,150,1,0,10000\r\n"         // %d liest 1, dann fehlt das Komma
+        "File4=200,150,1,0\r\n"               // vier Zahlen
+        "File5=200,150,.5,1e2,7xyz ;F\r\n"    // %f mit ".5" und Exponent, Rest nach %d stört nicht
+        "File6=+200,-150,-1,0,10000;G\r\n"    // Vorzeichen, Kommentar ohne Leerraum
+        "File7=;H\r\n"                        // nur Kommentar: sscanf liest nichts
+        "File8=99999999999,1,1,1,1\r\n";      // %d-Überlauf modulo 2^32 wie die CRT
     Diagnostics diag;
     auto t = parse_sounddef(text, &diag);
     REQUIRE(t.ok());
@@ -164,7 +164,7 @@ TEST("audio: sounddef kaputte Zeilen nach sscanf-Regeln") {
     CHECK(t->at(8).from_file);
     CHECK_EQ(t->at(8).priority, static_cast<int32_t>(0x4876E7FF));
     CHECK_EQ(t->read_count, 4);
-    CHECK_EQ(count_code(diag, "sounddef-broken"), 5);  // File0, 1, 3, 4, 7
+    CHECK_EQ(count_code(diag, "sounddef-broken"), 5);   // File0, 1, 3, 4, 7
     CHECK_EQ(count_code(diag, "sounddef-missing"), 1);  // File9 bis File811
 }
 

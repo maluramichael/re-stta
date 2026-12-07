@@ -51,9 +51,9 @@ public:
 
 class MissionGestures {
 public:
-    static constexpr float kClickArea = 16.0f;   // 0x55c568: Rahmenfläche bis hier gilt als Klick
-    static constexpr int kRotateThreshold = 3;   // Rohbewegung (Zählimpulse), ab der rechts gehalten als Umsehen gilt
-    static constexpr int kMaxBoxUnits = 50;      // screen_rect_select_47fe40
+    static constexpr float kClickArea = 16.0f;  // 0x55c568: Rahmenfläche bis hier gilt als Klick
+    static constexpr int kRotateThreshold = 3;  // Rohbewegung (Zählimpulse), ab der rechts gehalten als Umsehen gilt
+    static constexpr int kMaxBoxUnits = 50;     // screen_rect_select_47fe40
 
     explicit MissionGestures(WorldPicker& picker) : picker_(picker) {}
 

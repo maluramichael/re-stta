@@ -43,8 +43,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     HMODULE d3d = LoadLibraryA("D3D.dll");
-    auto* configure = d3d ? reinterpret_cast<int(__cdecl*)(uint32_t, uint32_t*)>(GetProcAddress(d3d, "SPPD_Configure"))
-                          : nullptr;
+    auto* configure =
+        d3d ? reinterpret_cast<int(__cdecl*)(uint32_t, uint32_t*)>(GetProcAddress(d3d, "SPPD_Configure")) : nullptr;
     if (!configure) {
         std::printf("D3D.dll oder SPPD_Configure fehlt (%lu)\n", GetLastError());
         return 1;

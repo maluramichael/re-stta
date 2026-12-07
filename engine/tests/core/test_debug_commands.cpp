@@ -115,9 +115,8 @@ struct Bench {
             return debug::Outcome::pending([this] { return flag; }, a.integer(0).value_or(0), "flag");
         });
         reg.add("bad", "bad", [](const debug::Args&, debug::Output&) { return debug::Outcome::failed("kaputt"); });
-        reg.add("quit", "quit CODE", [](const debug::Args& a, debug::Output&) {
-            return debug::Outcome::quit(a.integer(0).value_or(0));
-        });
+        reg.add("quit", "quit CODE",
+                [](const debug::Args& a, debug::Output&) { return debug::Outcome::quit(a.integer(0).value_or(0)); });
     }
 };
 
@@ -247,12 +246,12 @@ TEST("core: debug Registry ohne Groß-/Kleinschreibung, Verdecken und Abmelden")
 
 TEST("core: debug Ziele art:name lösen auf, verdecken und melden ab") {
     debug::Registry reg;
-    const auto h = reg.add_target("Unit", "unit:LABEL|ID", [](std::string_view name, std::string& error)
-                                                               -> std::optional<debug::Point> {
-        if (name == "Reid") return debug::Point{100, 200};
-        error = "keine Einheit " + std::string(name);
-        return std::nullopt;
-    });
+    const auto h = reg.add_target("Unit", "unit:LABEL|ID",
+                                  [](std::string_view name, std::string& error) -> std::optional<debug::Point> {
+                                      if (name == "Reid") return debug::Point{100, 200};
+                                      error = "keine Einheit " + std::string(name);
+                                      return std::nullopt;
+                                  });
     std::string error;
     bool known = false;
     const auto p = reg.resolve_target("UNIT:Reid", error, known);

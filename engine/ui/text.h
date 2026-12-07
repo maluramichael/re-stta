@@ -41,13 +41,13 @@ enum class TextAlign : uint8_t { Left, Center, Right };
 
 struct TextStyle {
     FontId font = FontId::FrontEnd;
-    Argb colour = 0xffffffff;          // Farbe des Zeichenaufrufs (multipliziert mit der Glyphentextur)
+    Argb colour = 0xffffffff;  // Farbe des Zeichenaufrufs (multipliziert mit der Glyphentextur)
     TextAlign align = TextAlign::Left;
-    float scale = 1.0f;                // Glyphengröße und Vorschub mal scale (0x5386e0 nutzt eine skalierte Breite)
-    bool shadow = false;               // erst der Schatten versetzt, dann der Text (0x538780)
+    float scale = 1.0f;   // Glyphengröße und Vorschub mal scale (0x5386e0 nutzt eine skalierte Breite)
+    bool shadow = false;  // erst der Schatten versetzt, dann der Text (0x538780)
     Argb shadow_colour = 0xff000000;
-    float shadow_offset = 1.5f;        // Versatz nach rechts unten in logischen Pixeln
-    float line_spacing = 0.0f;         // zusätzlicher Abstand zwischen Zeilen (text_lines_draw_spaced_5388d0)
+    float shadow_offset = 1.5f;  // Versatz nach rechts unten in logischen Pixeln
+    float line_spacing = 0.0f;   // zusätzlicher Abstand zwischen Zeilen (text_lines_draw_spaced_5388d0)
 };
 
 // Texturkennung zu einem Spielpfad (in der Engine gfx::TextureRegistry::get_id, im Test eine Attrappe).
@@ -57,8 +57,9 @@ using TextureLookup = std::function<TextureId(std::string_view game_path)>;
 // texts in app/debug_console.h). Gemeldet wird an der Zeichenschicht, nicht an den Widgets, damit jeder Text erfasst
 // ist, der über FontSet läuft (Front End, Ladebildschirm, Tooltip, später HUD). Der Schatten wird nicht gemeldet.
 struct DrawnText {
-    std::string_view text;  // cp1252; bei draw_block eine gezeichnete Zeile, Wörter mit einem Leerzeichen, ohne Farbcodes
-    float x = 0, y = 0;     // linke obere Ecke nach der Ausrichtung (logische Pixel des Canvas)
+    std::string_view
+        text;            // cp1252; bei draw_block eine gezeichnete Zeile, Wörter mit einem Leerzeichen, ohne Farbcodes
+    float x = 0, y = 0;  // linke obere Ecke nach der Ausrichtung (logische Pixel des Canvas)
     float width = 0, height = 0;  // gezeichnete Breite, Zeilenhöhe (beides mit scale)
     FontId font = FontId::FrontEnd;
     TextAlign align = TextAlign::Left;

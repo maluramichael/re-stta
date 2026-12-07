@@ -168,10 +168,14 @@ Unknown unknown_lines(std::string_view existing) {
             block += "\r\n";
         }
         if (block.empty()) continue;
-        if (files::iequals(section, kGame)) out.game = std::move(block);
-        else if (files::iequals(section, kDisplay)) out.display = std::move(block);
-        else if (files::iequals(section, kOptions)) out.options = std::move(block);
-        else out.other += "\r\n[" + std::string(section) + "]\r\n" + block;
+        if (files::iequals(section, kGame))
+            out.game = std::move(block);
+        else if (files::iequals(section, kDisplay))
+            out.display = std::move(block);
+        else if (files::iequals(section, kOptions))
+            out.options = std::move(block);
+        else
+            out.other += "\r\n[" + std::string(section) + "]\r\n" + block;
     }
     return out;
 }
@@ -342,7 +346,9 @@ std::string format_file(const Settings& s, const Unknown& unknown) {
 
 }  // namespace
 
-std::string format_settings(const Settings& s) { return format_file(s, Unknown{}); }
+std::string format_settings(const Settings& s) {
+    return format_file(s, Unknown{});
+}
 
 std::string format_settings(const Settings& s, std::string_view existing) {
     return format_file(s, unknown_lines(existing));
@@ -358,7 +364,9 @@ Result<Settings> load_settings(const files::FileSystem& fs, std::string_view fil
     return parse_settings(*text, diag);
 }
 
-bool save_settings(files::FileSystem& fs, const Settings& s) { return save_settings(fs, kSettingsFile, s); }
+bool save_settings(files::FileSystem& fs, const Settings& s) {
+    return save_settings(fs, kSettingsFile, s);
+}
 
 bool save_settings(files::FileSystem& fs, std::string_view file, const Settings& s) {
     const auto old = fs.read_text(file);
@@ -396,7 +404,9 @@ Settings load_or_create_settings(files::FileSystem& fs, std::string_view file, L
 
 namespace {
 
-bool is_sep(char c) { return c == '/' || c == '\\'; }
+bool is_sep(char c) {
+    return c == '/' || c == '\\';
+}
 
 std::string with_sep(std::string dir) {
     if (!dir.empty() && !is_sep(dir.back())) dir += platform::kPathSep;
@@ -407,9 +417,12 @@ std::string with_sep(std::string dir) {
 
 const char* settings_place_name(SettingsPlace p) {
     switch (p) {
-    case SettingsPlace::CommandLine: return "Startschalter --settings";
-    case SettingsPlace::GameDir: return "Spielordner";
-    case SettingsPlace::UserDir: return "Benutzerordner";
+        case SettingsPlace::CommandLine:
+            return "Startschalter --settings";
+        case SettingsPlace::GameDir:
+            return "Spielordner";
+        case SettingsPlace::UserDir:
+            return "Benutzerordner";
     }
     return "?";
 }

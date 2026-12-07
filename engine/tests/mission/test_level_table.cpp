@@ -22,7 +22,9 @@ namespace {
 constexpr uint32_t kTable = 0x596478;
 constexpr uint32_t kEntrySize = 200;
 
-uint32_t entry_va(int i) { return kTable + kEntrySize * static_cast<uint32_t>(i); }
+uint32_t entry_va(int i) {
+    return kTable + kEntrySize * static_cast<uint32_t>(i);
+}
 
 // Zeichenkette hinter dem Zeiger an va; nullopt, wenn der Zeiger 0 ist oder nicht in die Dateidaten zeigt (sonst
 // lieferte ExeImage::cstring dafür "" und ein leerer Zusatz würde zufällig passen).
@@ -217,10 +219,10 @@ TEST("mission: title_line gleich dem Titel der Exe (Locale/LocaleData.eng)") {
         int first = -1;
         for (int n = 0; n < game_data::LocaleTable::kLineCount && first < 0; ++n)
             if (locale->line(n) == *title) first = n;
-        if (first != e.title_line) test::fail(__FILE__, __LINE__, "title_line von " + std::string(e.name) +
-                                                                       ": " + std::to_string(e.title_line) +
-                                                                       ", erste passende Zeile " +
-                                                                       std::to_string(first));
+        if (first != e.title_line)
+            test::fail(__FILE__, __LINE__,
+                       "title_line von " + std::string(e.name) + ": " + std::to_string(e.title_line) +
+                           ", erste passende Zeile " + std::to_string(first));
         if (e.title_line >= 0) ++set;
     }
     CHECK_EQ(set, 2);  // nur C1M1A und C1M1D

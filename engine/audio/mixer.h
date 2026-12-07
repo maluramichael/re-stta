@@ -120,7 +120,9 @@ struct VoiceStart {
 using VoiceId = int32_t;
 constexpr VoiceId kNoVoice = -1;
 constexpr int kVoices = 56;  // Kanaltabelle 0x5cdd60, 56 Einträge zu 0x4c Byte
-constexpr int voice_index(VoiceId id) { return id < 0 ? -1 : static_cast<int>(id & 0xfff); }
+constexpr int voice_index(VoiceId id) {
+    return id < 0 ? -1 : static_cast<int>(id & 0xfff);
+}
 
 class Mixer {
 public:

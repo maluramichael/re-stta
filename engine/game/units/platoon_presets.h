@@ -42,10 +42,10 @@
 namespace restta::game::units {
 
 // Vorgaben von platoon_new_4aedc0 (kurze Formatkonstanten wie in game_data/platoon_file.cpp).
-inline constexpr std::string_view kNewPlatoonSaveName = "NoName";    // 0x56d474 -> +0x10
-inline constexpr std::string_view kNewPlatoonLieutenant = "Lt Name"; // 0x56d46c -> +0x50
-inline constexpr std::string_view kNewPlatoonName = "PlatName";      // 0x56d460 -> +0x90
-inline constexpr std::string_view kNewPlatoonLevel = "c1m2";         // 0x56d458 -> +0xd8 (auch 0x4af050)
+inline constexpr std::string_view kNewPlatoonSaveName = "NoName";     // 0x56d474 -> +0x10
+inline constexpr std::string_view kNewPlatoonLieutenant = "Lt Name";  // 0x56d46c -> +0x50
+inline constexpr std::string_view kNewPlatoonName = "PlatName";       // 0x56d460 -> +0x90
+inline constexpr std::string_view kNewPlatoonLevel = "c1m2";          // 0x56d458 -> +0xd8 (auch 0x4af050)
 
 // Kennungen der Diagnostics.
 inline constexpr std::string_view kPresetDiagNoText = "preset.no_text";      // Namensquelle ohne Text, Vorgabe genommen

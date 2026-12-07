@@ -86,10 +86,11 @@ using GroundFn = std::function<std::optional<float>(float x, float y)>;
 // Plätze des Strike-Teams im Zug (misscont_create_units_4f00e0: ebx von 0x24 bis 0x38).
 inline constexpr int kStrikeTeamFirstSlot = 36;
 inline constexpr int kStrikeTeamSlots = 21;
-// Platz des Leutnants: Vorlage des Kampagnenzugs setzt LtName und Gesicht auf Platz 36 (platoon_new_from_template_4af050,
-// game::units::kTemplateLeaderSlot), training.plt hat dort "Unit36" mit dem Namen aus LtName, und der Führer der vier
-// Trainingsvorlagen (best_slot_le6_4affd0, game::units::preset_leader_slot) ist in allen vier Platz 36 (Datentest).
-// Dass das Spiel den Leutnant an diesem Platz erkennt, ist vermutet (Ausgang "Leutnant tot" liest w6-missionsskript).
+// Platz des Leutnants: Vorlage des Kampagnenzugs setzt LtName und Gesicht auf Platz 36
+// (platoon_new_from_template_4af050, game::units::kTemplateLeaderSlot), training.plt hat dort "Unit36" mit dem Namen
+// aus LtName, und der Führer der vier Trainingsvorlagen (best_slot_le6_4affd0, game::units::preset_leader_slot) ist in
+// allen vier Platz 36 (Datentest). Dass das Spiel den Leutnant an diesem Platz erkennt, ist vermutet (Ausgang "Leutnant
+// tot" liest w6-missionsskript).
 inline constexpr int kLieutenantSlot = 36;
 
 // Typen der Kartenobjekte (mission_object_callbacks_register_4f0df0) und der Wanzenlöcher (0x4f1330).
@@ -112,7 +113,7 @@ struct MapFeature {
     std::string class_name;  // Klassenname des Modells (FOBJ+0x14), wie tree_call_by_name1c_field_ec_54ac20 vergleicht
     std::string name;        // Instanzname (FOBI+0x00), nur für Log und Debug
     vec3 position;
-    uint32_t instance = 0;   // Index in MapFile::instances
+    uint32_t instance = 0;  // Index in MapFile::instances
 };
 // Alle Instanzen der Karte in Dateireihenfolge. Vergleich der Klasse wie strcmp (genaue Schreibung, vermutet).
 std::vector<MapFeature> map_features(const world::MapFile& map);
@@ -143,12 +144,12 @@ struct SpawnContext {
 
 // Ergebnis eines Anlegens.
 struct SpawnReport {
-    int placement = 0;   // aus placement.txt
-    int features = 0;    // an Kartenobjekten
-    int bugholes = 0;    // an Typ-9-Knoten
-    int strike_team = 0; // aus dem Zug
-    int scripted = 0;    // über spawn_unit
-    int failed = 0;      // nicht angelegt (Typ unbekannt)
+    int placement = 0;                                    // aus placement.txt
+    int features = 0;                                     // an Kartenobjekten
+    int bugholes = 0;                                     // an Typ-9-Knoten
+    int strike_team = 0;                                  // aus dem Zug
+    int scripted = 0;                                     // über spawn_unit
+    int failed = 0;                                       // nicht angelegt (Typ unbekannt)
     std::array<int, game::units::kTypeCount> per_type{};  // angelegte Einheiten je Typ
     // Name des Soldaten je Einheit des Strike-Teams (Debug-Ausgabe; das Original setzt kein Label für sie).
     std::vector<std::pair<game::units::UnitId, std::string>> names;
@@ -237,9 +238,9 @@ StrikeTeamCheck check_strike_team(const game::units::UnitList& units, const nav:
 // umgesetzt in mission/start_positions.cpp). Hier nur deklariert, weil start_positions.h diesen Header einbindet.
 struct StartPlacement;
 struct StartLanding {
-    bool landed = false;    // false: kein brauchbarer Startplatz (Unknown, Knoten fehlt und kein Punkt, außerhalb)
-    int units = 0;          // von land_strike_team gesetzt
-    vec3 position;          // Ort des Führers (z auf dem Boden)
+    bool landed = false;  // false: kein brauchbarer Startplatz (Unknown, Knoten fehlt und kein Punkt, außerhalb)
+    int units = 0;        // von land_strike_team gesetzt
+    vec3 position;        // Ort des Führers (z auf dem Boden)
     vec3 facing;
     std::string formation;  // Name wie in formations.txt ("Launch_V"), leer ohne Formation
     std::string how;        // ResolvedStart::how ("knoten SS1", "punkt", "ersatzpunkt")
@@ -299,7 +300,8 @@ public:
     void set_view_source(ViewSource source) { view_ = std::move(source); }
     // Soldatennamen der Strike-Team-Einheiten (SpawnReport::names), nur für die Ausgabe und das Klickziel.
     void set_names(std::vector<std::pair<game::units::UnitId, std::string>> names) { names_ = std::move(names); }
-    // Befehle und Klickziel an registry anmelden (ersetzt eine frühere Anmeldung). Tests rufen das mit eigenem Register.
+    // Befehle und Klickziel an registry anmelden (ersetzt eine frühere Anmeldung). Tests rufen das mit eigenem
+    // Register.
     void register_debug(debug::Registry& registry);
 
     // Die Handler (auch direkt für Tests).

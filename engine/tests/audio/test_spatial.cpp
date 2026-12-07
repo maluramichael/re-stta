@@ -66,7 +66,9 @@ TEST("audio: Panorama links und rechts") {
 
 namespace {
 
-vec3 flip_x(vec3 v) { return {-v.x, v.y, v.z}; }
+vec3 flip_x(vec3 v) {
+    return {-v.x, v.y, v.z};
+}
 
 // Panorama so, wie FMOD/DirectSound3D es linkshändig sieht: rechts = cross(oben, vorn).
 float fmod_style_pan(const Listener& l, vec3 src) {
@@ -93,7 +95,7 @@ TEST("audio: Händigkeit wie FMOD nach x-Negation") {
 
 TEST("audio: Ausschluss erst über der Reichweite") {
     const Listener l;
-    const vec3 src{300, 400, 0};  // Abstand 500
+    const vec3 src{300, 400, 0};     // Abstand 500
     CHECK(!culled(l, src, 500.0f));  // Gleichheit spielt noch (0x4f4910, test ah, 0x41)
     CHECK(!culled(l, src, 600.0f));
     CHECK(culled(l, src, 499.9f));
@@ -119,7 +121,7 @@ TEST("audio: Doppler") {
     // Begrenzung: auch absurd schnelle Quellen bleiben endlich.
     const float hi = doppler_pitch(l, src, vec3{0, 0, 1e9f});
     const float lo = doppler_pitch(l, src, vec3{0, 0, -1e9f});
-    CHECK_NEAR(hi, 2.0, 1e-5);         // 340 / (340 - 170)
+    CHECK_NEAR(hi, 2.0, 1e-5);        // 340 / (340 - 170)
     CHECK_NEAR(lo, 2.0 / 3.0, 1e-5);  // 340 / (340 + 170)
     // Hörer bewegt sich auf die Quelle zu.
     l.velocity = vec3{0, 0, -34};

@@ -6,9 +6,9 @@
 // - Anlegen misscont_spawn_uber_bugholes_4f1330 (aus fn_4edb00 nach den Features): je Typ-9-Knoten mit Bit 24
 //   (0x1000000) eine Einheit Typ 0x22 der Partei "Computer"; mit Bit 26 (0x4000000) ein Uber-Loch: Notiz "%d %d %d"
 //   (0x585714), zweite Zahl k; Kandidaten sind Nachbarknoten ohne Bit 26, höchstens 39 (node_collect_4f1300); unter k
-//   Kandidaten Logzeile 0x58568c, sonst k-mal rand() % Kandidaten (Kandidat entfernt) und je eine Einheit am Uber-Knoten.
-//   Unmittelbar davor setzt fn_4edb00 den Zähler lebender Bugs 0x5b851c auf 0 und die Grenze 0x5b8520 auf Level +0xc4
-//   (text_w24_9.cpp, "mov eax, [0x5b7fec]"; 0x5b7fec - 0x5b7f28 = 0xc4).
+//   Kandidaten Logzeile 0x58568c, sonst k-mal rand() % Kandidaten (Kandidat entfernt) und je eine Einheit am
+//   Uber-Knoten. Unmittelbar davor setzt fn_4edb00 den Zähler lebender Bugs 0x5b851c auf 0 und die Grenze 0x5b8520 auf
+//   Level +0xc4 (text_w24_9.cpp, "mov eax, [0x5b7fec]"; 0x5b7fec - 0x5b7f28 = 0xc4).
 // - Nachrichtenfunktion entry_b5_message_439d20 (Klasse 0xb5, naked asm, Befehl für Befehl gelesen):
 //   Nachricht 1 (Anlegen): bughole_init_43ca20 (Richtungsknoten: erster Nachbar vom Typ 9 ohne Bit 24,
 //   node_find_type9_43ce00; ohne ihn Richtung (0, 0, 1) und Bit 0x100000 "Hopper"; Weltobjekte "Bug Hole" und
@@ -24,7 +24,8 @@
 //   Nachricht 0x219 (Treffer): Bit 0x10000 (Einfluss + 5 beim nächsten Zeitgeber), bei Gesundheit <= 0 Abbau.
 //   Nachrichten 0x341 bis 0x35f: erzeugen, aktiv, wecken (0x344), Zeit und Zahl je Modus (0x345, 0x346), Tod eines
 //   Kindes (0x349), Typverteilung (0x34a, 0x34b), Modus setzen (0x353), Abfragen.
-// - Erzeugen fn_4395c0 mit add_target_439b00, weighted_pick_439bd0, spawn_pos_random_439940; Ausbruch erupt_start_43afc0,
+// - Erzeugen fn_4395c0 mit add_target_439b00, weighted_pick_439bd0, spawn_pos_random_439940; Ausbruch
+// erupt_start_43afc0,
 //   Ende des Ausbruchs event_bug_spawn_439550 mit limit_scale_439c20.
 //
 // Löcher sind Einheiten (Art Structure, Typ 0x22, Partei Computer) wie im Original: Waffen treffen sie, ihr Tod kommt
@@ -69,7 +70,9 @@ inline ai::BugSettings bug_settings(const BugData& d) {
     s.psi_level = d.psi_level;
     return s;
 }
-inline void configure_bug(ai::BugAi& ai, game::units::Unit& u, const BugData& d) { ai.configure(u, bug_settings(d)); }
+inline void configure_bug(ai::BugAi& ai, game::units::Unit& u, const BugData& d) {
+    ai.configure(u, bug_settings(d));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -83,21 +86,21 @@ inline constexpr uint32_t kNodeUberBughole = 0x4000000;        // Knotenbit 26: 
 // Marke für alle Level statt einer je Level (Entscheidung 13.27 a).
 inline constexpr std::string_view kSignalBugholeMode = "bughole_mode";
 
-enum class HoleKind : uint8_t { Feature = 0, Dynamic = 1, SpawningPoint = 2 };      // +0x10
+enum class HoleKind : uint8_t { Feature = 0, Dynamic = 1, SpawningPoint = 2 };         // +0x10
 enum class HoleState : uint8_t { Closed = 0, Erupting = 1, Open = 2, Destroyed = 3 };  // +0xc
-enum class HoleMode : uint8_t { Passive = 0, Alert = 1, Special = 2 };              // +0x90
+enum class HoleMode : uint8_t { Passive = 0, Alert = 1, Special = 2 };                 // +0x90
 
 // Bits in +0x18 zusätzlich zu BugholeFlag (mission/bughole_file.h).
 enum BugholeStateFlag : uint32_t {
-    kHoleFixedType = 0x200,        // Nachricht 0x350: fester Typ +0x74 statt der Verteilung
-    kHoleHit = 0x10000,            // Nachricht 0x219: getroffen, Einfluss + 5 (0x55c344) beim nächsten Zeitgeber
-    kHoleNoDirection = 0x100000,   // kein Richtungsknoten (bughole_init_43ca20, "Creating Hopper Bughole")
-    kHoleFar = 0x1000000,          // Spieler fern (near_check_toggle_43ac00): nur Arbeiter-Bugs
-    kHoleCage = 0x2000000,         // Bezeichner cage
-    kHoleHopperCage = 0x4000000,   // hopper_cage
-    kHoleTrainingCage = 0x8000000, // training_cage
-    kHoleQueen = 0x10000000,       // queen
-    kHoleWall = 0x20000000,        // wall
+    kHoleFixedType = 0x200,         // Nachricht 0x350: fester Typ +0x74 statt der Verteilung
+    kHoleHit = 0x10000,             // Nachricht 0x219: getroffen, Einfluss + 5 (0x55c344) beim nächsten Zeitgeber
+    kHoleNoDirection = 0x100000,    // kein Richtungsknoten (bughole_init_43ca20, "Creating Hopper Bughole")
+    kHoleFar = 0x1000000,           // Spieler fern (near_check_toggle_43ac00): nur Arbeiter-Bugs
+    kHoleCage = 0x2000000,          // Bezeichner cage
+    kHoleHopperCage = 0x4000000,    // hopper_cage
+    kHoleTrainingCage = 0x8000000,  // training_cage
+    kHoleQueen = 0x10000000,        // queen
+    kHoleWall = 0x20000000,         // wall
 };
 
 const char* hole_kind_name(HoleKind k);
@@ -140,11 +143,11 @@ std::function<bool(const nav::NavNode&)> bughole_feature_check(const world::MapF
 
 // Lage eines Lochs, aus dem Wegnetz (create) oder vom Aufrufer (Tests).
 struct BugholeSite {
-    vec3 position;                     // Knoten bzw. Einheit
+    vec3 position;                       // Knoten bzw. Einheit
     std::optional<vec3> direction_node;  // Richtungsknoten (Typ 9 ohne Bit 24), leer: Hopper-Loch
-    bool feature = false;              // Weltobjekte des Lochs gefunden
-    bool in_region = true;             // Lage im Wegnetz (+0x70, find_entry_containing_point_488dc0)
-    std::string note;                  // Notiz des Knotens (Name der bh-Datei)
+    bool feature = false;                // Weltobjekte des Lochs gefunden
+    bool in_region = true;               // Lage im Wegnetz (+0x70, find_entry_containing_point_488dc0)
+    std::string note;                    // Notiz des Knotens (Name der bh-Datei)
 };
 
 struct BugholeChild {
@@ -155,43 +158,43 @@ struct BugholeChild {
 struct Bughole {
     game::units::UnitId unit = game::units::kNoUnit;
     std::string note;
-    int32_t id = 0;                    // +0x04 (Datei: id)
+    int32_t id = 0;  // +0x04 (Datei: id)
     HoleKind kind = HoleKind::Dynamic;
     HoleState state = HoleState::Closed;
     HoleMode mode = HoleMode::Passive;
-    uint32_t flags = 0;                // +0x18: BugholeFlag und BugholeStateFlag
+    uint32_t flags = 0;  // +0x18: BugholeFlag und BugholeStateFlag
     vec3 position;
-    vec3 direction{0.0f, 0.0f, 1.0f};  // +0x58
-    vec3 direction_node;               // +0x64
-    bool in_region = true;             // +0x70
-    float radius = 60.0f;              // +0x88 der Einheit: 150 Feature (link_pair_43ce60), 60 dynamisch (0x43ce30)
-    std::array<int32_t, 3> mode_count{};    // +0x134: Bugs je Modus (Nachricht 0x346)
+    vec3 direction{0.0f, 0.0f, 1.0f};     // +0x58
+    vec3 direction_node;                  // +0x64
+    bool in_region = true;                // +0x70
+    float radius = 60.0f;                 // +0x88 der Einheit: 150 Feature (link_pair_43ce60), 60 dynamisch (0x43ce30)
+    std::array<int32_t, 3> mode_count{};  // +0x134: Bugs je Modus (Nachricht 0x346)
     std::array<int32_t, 3> mode_time_ms{};  // +0x1e8: Takt je Modus (Nachricht 0x345)
     std::array<int32_t, 15> weights{};      // +0xe0: Anteile je Typname (Nachricht 0x34b)
     int32_t weight_sum = 0;                 // +0x11c
-    int32_t workers_alive = 0;   // +0x120
-    int32_t num_workers = 0;     // +0x124
-    int32_t centre_alive = 0;    // +0x128
-    int32_t centre_room = 0;     // +0x12c (Summe der Zone, tree_sum_9c_43f780; hier centre_bugs, vermutet)
-    int32_t mode_alive = 0;      // +0x130
-    int32_t total_left = 0;      // +0x140 (-1 unbegrenzt)
-    int32_t centre_bugs = 1;     // +0x1f4
+    int32_t workers_alive = 0;              // +0x120
+    int32_t num_workers = 0;                // +0x124
+    int32_t centre_alive = 0;               // +0x128
+    int32_t centre_room = 0;                // +0x12c (Summe der Zone, tree_sum_9c_43f780; hier centre_bugs, vermutet)
+    int32_t mode_alive = 0;                 // +0x130
+    int32_t total_left = 0;                 // +0x140 (-1 unbegrenzt)
+    int32_t centre_bugs = 1;                // +0x1f4
     game::units::TypeId fixed_type = 0x1b;  // +0x74
-    float threshold = 1.0f;      // +0xc0
-    float influence = 0.0f;      // +0xb0
-    float alarm = 0.0f;          // +0xb4
-    float alarm_hold = 0.0f;     // +0xb8
-    int32_t burst = 0;           // +0xc4 (limit_scale_439c20)
-    bool spawn_timer = false;    // +0x20 läuft
+    float threshold = 1.0f;                 // +0xc0
+    float influence = 0.0f;                 // +0xb0
+    float alarm = 0.0f;                     // +0xb4
+    float alarm_hold = 0.0f;                // +0xb8
+    int32_t burst = 0;                      // +0xc4 (limit_scale_439c20)
+    bool spawn_timer = false;               // +0x20 läuft
     uint32_t spawn_left_ms = 0;
-    uint32_t influence_left_ms = 2000;  // +0x24
-    float near_time = 0.0f;      // +0xdc
-    float erupt_left = 0.0f;     // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
-    float age = 0.0f;            // +0xa4 (höchstens 900 s)
-    bool zone_alert = false;     // Bit 0 in +0x20 der Zone
-    float zone_quiet = 0.0f;     // Zeit der Zone seit dem letzten Alarm (+0x38)
+    uint32_t influence_left_ms = 2000;   // +0x24
+    float near_time = 0.0f;              // +0xdc
+    float erupt_left = 0.0f;             // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
+    float age = 0.0f;                    // +0xa4 (höchstens 900 s)
+    bool zone_alert = false;             // Bit 0 in +0x20 der Zone
+    float zone_quiet = 0.0f;             // Zeit der Zone seit dem letzten Alarm (+0x38)
     std::vector<BugholeChild> children;  // +0x148
-    int32_t spawned = 0;         // erzeugte Bugs (Debug)
+    int32_t spawned = 0;                 // erzeugte Bugs (Debug)
 
     bool active() const { return (flags & kBugholeInactive) == 0; }
     bool dormant() const { return (flags & kBugholeDormant) != 0; }
@@ -217,18 +220,18 @@ public:
     // KI für die Debug-Ausgabe "bugs" (Zeilen der KI vor denen der Löcher).
     void set_ai(const ai::BugAi* ai) { ai_ = ai; }
 
-    // Alle Löcher eines Einsatzes wie misscont_spawn_uber_bugholes_4f1330: Typ-9-Knoten mit Bit 24 in Knotenreihenfolge,
-    // Datei aus bh_files (Notiz ohne Groß-/Kleinschreibung, MissionFiles::bugholes). Setzt Grenze und Zähler lebender
-    // Bugs (Level +0xc4). Diagnosen: misscont.uber_note, misscont.uber_nodes, bughole.no_file (eigene: Knoten ohne
-    // Datei, das Original bleibt still) und die aus add. Rückgabe: Zahl der Löcher.
+    // Alle Löcher eines Einsatzes wie misscont_spawn_uber_bugholes_4f1330: Typ-9-Knoten mit Bit 24 in
+    // Knotenreihenfolge, Datei aus bh_files (Notiz ohne Groß-/Kleinschreibung, MissionFiles::bugholes). Setzt Grenze
+    // und Zähler lebender Bugs (Level +0xc4). Diagnosen: misscont.uber_note, misscont.uber_nodes, bughole.no_file
+    // (eigene: Knoten ohne Datei, das Original bleibt still) und die aus add. Rückgabe: Zahl der Löcher.
     int create(const nav::NavMesh& nav, std::span<const MissionBughole> bh_files, const LevelEntry& level,
                game::units::UnitList& units, game::EventQueue* events, Diagnostics* diag = nullptr);
 
     // Ein Loch auf der vorhandenen Einheit hole_unit anlegen (Nachricht 1 von entry_b5_message_439d20). file leer:
     // Vorgaben. Diagnosen: bughole.no_direction (0x5645b8), bughole.outside (0x564604), bughole.timer_zero (0x563f10),
     // bughole.designator (Bezeichner im falschen Zustand oder doppelt, 0x564380, 0x564268 ...), bughole.erupt.
-    Bughole& add(game::units::Unit& hole_unit, const BugholeSite& site, const BugholeFile* file, const LevelEntry& level,
-                 Diagnostics* diag = nullptr);
+    Bughole& add(game::units::Unit& hole_unit, const BugholeSite& site, const BugholeFile* file,
+                 const LevelEntry& level, Diagnostics* diag = nullptr);
 
     // Phase B: Tod von Kindern und Löchern, Zeitgeber in ms (Spiel-Uhr), Alarm, Ausbruch, Nähe, Modus, Erzeugen.
     void tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick);

@@ -81,7 +81,7 @@ TEST("mission: Angriff führt den Soldaten in Reichweite und hält ihn dort") {
     const Unit& u = *w.units.find(s);
     const float d = game::units::distance_xy(u.position, w.units.find(b)->position);
     CHECK(d <= 28.0f + 0.5f);
-    CHECK(d > 20.0f);  // nicht bis auf das Ziel
+    CHECK(d > 20.0f);                          // nicht bis auf das Ziel
     CHECK(u.order.kind == OrderKind::Attack);  // Auftrag bleibt, die Waffen feuern
     const vec3 before = u.position;
     w.step(30);
@@ -137,7 +137,7 @@ TEST("mission: Befehl Waffe wechseln setzt die Waffe in der Hand, nur auf belegt
     CHECK_EQ(apply_command(units, c, serial), 1);
     CHECK_EQ(units.find(id)->active_weapon, 1);
     CHECK(units.find(id)->order.kind == OrderKind::None);  // kein Auftrag
-    c.weapon = 2;  // leer
+    c.weapon = 2;                                          // leer
     CHECK_EQ(apply_command(units, c, serial), 0);
     CHECK_EQ(units.find(id)->active_weapon, 1);
 }

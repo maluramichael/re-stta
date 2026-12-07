@@ -7,9 +7,9 @@
 #include <cstdio>
 
 namespace {
-int& g_ini_max = re::global<int>(0x5b1b2c);      // letzter Parameter; -1 = ohne Abbruch bei leeren Werten
-int& g_ini_empty = re::global<int>(0x5b1bac);    // Zähler leerer Werte
-int& g_ini_line = re::global<int>(0x5b1ba8);     // aktuelle Zeilennummer
+int& g_ini_max = re::global<int>(0x5b1b2c);    // letzter Parameter; -1 = ohne Abbruch bei leeren Werten
+int& g_ini_empty = re::global<int>(0x5b1bac);  // Zähler leerer Werte
+int& g_ini_line = re::global<int>(0x5b1ba8);   // aktuelle Zeilennummer
 }  // namespace
 
 using IniLineCallback = int __cdecl(const char* value, void* ctx, void* user);

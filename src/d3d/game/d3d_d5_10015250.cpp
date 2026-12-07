@@ -25,33 +25,53 @@ R vcall(void* obj, int offset, A... args) {
     return (*reinterpret_cast<F*>(*static_cast<uint8_t**>(obj) + offset))(obj, args...);
 }
 
-uint32_t u(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
+uint32_t u(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
 
 // String bzw. GUID in den Daten der Original-DLL.
-const char* str(uint32_t va) { return &d3d::global<const char>(va); }
-const GUID& guid(uint32_t va) { return d3d::global<const GUID>(va); }
+const char* str(uint32_t va) {
+    return &d3d::global<const char>(va);
+}
+const GUID& guid(uint32_t va) {
+    return d3d::global<const GUID>(va);
+}
 
-auto format_list_pick_1000eb00() { return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00); }
-auto heap_alloc_zeroed_100165e0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x100165e0); }
-auto heap_free_10016620() { return d3d::orig<int __cdecl(uint32_t)>(0x10016620); }
-auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
-auto debug_fatal_10016100() { return d3d::orig<uint32_t __cdecl(const char*, ...)>(0x10016100); }
-auto mem_fill_100163b0() { return d3d::orig<uint8_t* __cdecl(uint8_t*, int, int)>(0x100163b0); }
+auto format_list_pick_1000eb00() {
+    return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00);
+}
+auto heap_alloc_zeroed_100165e0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x100165e0);
+}
+auto heap_free_10016620() {
+    return d3d::orig<int __cdecl(uint32_t)>(0x10016620);
+}
+auto debug_printf_10016040() {
+    return d3d::orig<int __cdecl(const char*, ...)>(0x10016040);
+}
+auto debug_fatal_10016100() {
+    return d3d::orig<uint32_t __cdecl(const char*, ...)>(0x10016100);
+}
+auto mem_fill_100163b0() {
+    return d3d::orig<uint8_t* __cdecl(uint8_t*, int, int)>(0x100163b0);
+}
 // CRT-Hülle: push [esp+4]; call [IAT InitializeCriticalSection]; ret.
-auto crt_init_critsec_10017380() { return d3d::orig<void __cdecl(uint32_t)>(0x10017380); }
+auto crt_init_critsec_10017380() {
+    return d3d::orig<void __cdecl(uint32_t)>(0x10017380);
+}
 
 // GUIDs in der Original-DLL (Werte geprüft am Datenabschnitt der Nvidia-D3D.dll).
-constexpr uint32_t kClsidAMMultiMediaStream = 0x10023308;  // 49c47ce5-9ba4-11d0-8212-00c04fc32c45
-constexpr uint32_t kIidIClassFactory = 0x10023218;         // 00000001-0000-0000-c000-000000000046
-constexpr uint32_t kIidIAMMultiMediaStream = 0x10023318;   // bebe595c-9a6f-11d0-8fde-00c04fd9189d
-constexpr uint32_t kMspidPrimaryVideo = 0x10023348;        // a35ff56a-9fda-11d0-8fdf-00c04fd9189d
-constexpr uint32_t kMspidPrimaryAudio = 0x10023338;        // a35ff56b-9fda-11d0-8fdf-00c04fd9189d
-constexpr uint32_t kIidIMultiMediaStream = 0x100232e8;     // b502d1bc-9a57-11d0-8fde-00c04fd9189d
+constexpr uint32_t kClsidAMMultiMediaStream = 0x10023308;    // 49c47ce5-9ba4-11d0-8212-00c04fc32c45
+constexpr uint32_t kIidIClassFactory = 0x10023218;           // 00000001-0000-0000-c000-000000000046
+constexpr uint32_t kIidIAMMultiMediaStream = 0x10023318;     // bebe595c-9a6f-11d0-8fde-00c04fd9189d
+constexpr uint32_t kMspidPrimaryVideo = 0x10023348;          // a35ff56a-9fda-11d0-8fdf-00c04fd9189d
+constexpr uint32_t kMspidPrimaryAudio = 0x10023338;          // a35ff56b-9fda-11d0-8fdf-00c04fd9189d
+constexpr uint32_t kIidIMultiMediaStream = 0x100232e8;       // b502d1bc-9a57-11d0-8fde-00c04fd9189d
 constexpr uint32_t kIidIDirectDrawMediaStream = 0x100232f8;  // f4104fce-9a70-11d0-8fde-00c04fd9189d
-constexpr uint32_t kIidIDirectDrawSurface7 = 0x10023298;   // 06675a80-3b9b-11d2-b92f-00609797ea5b
-constexpr uint32_t kIidIBasicAudio = 0x10023328;           // 56a868b3-0ad4-11ce-b03a-0020af0ba770
+constexpr uint32_t kIidIDirectDrawSurface7 = 0x10023298;     // 06675a80-3b9b-11d2-b92f-00609797ea5b
+constexpr uint32_t kIidIBasicAudio = 0x10023328;             // 56a868b3-0ad4-11ce-b03a-0020af0ba770
 
-constexpr uint32_t kStrFailedHresult = 0x100287e0;  // "failed with HRESULT(%d)\n"
+constexpr uint32_t kStrFailedHresult = 0x100287e0;   // "failed with HRESULT(%d)\n"
 constexpr uint32_t kStrNeedDirectShow = 0x100287c0;  // "DirectShow must be installed\n"
 constexpr uint32_t kStrNoMemory = 0x10028794;        // "Not enough memory for semaphore creation"
 
@@ -60,8 +80,8 @@ constexpr uint32_t kStrNoMemory = 0x10028794;        // "Not enough memory for s
 HRESULT video_stream_setup(uint8_t* obj, uint8_t* ctx, const char* path, uint8_t* fmt_a) {
     // IAMMultiMediaStream (+0x20): AddMediaStream (Vtable +0x3c) Video mit IDirectDraw7 (ctx+0x354) nach +0x14,
     // dann Audio ohne Objekt mit AMMSF_ADDDEFAULTRENDERER (1).
-    HRESULT hr = vcall(at<void*>(obj, 0x20), 0x3c, at<void*>(ctx, 0x354), &guid(kMspidPrimaryVideo), 0u,
-                       &at<void*>(obj, 0x14));
+    HRESULT hr =
+        vcall(at<void*>(obj, 0x20), 0x3c, at<void*>(ctx, 0x354), &guid(kMspidPrimaryVideo), 0u, &at<void*>(obj, 0x14));
     if (hr < 0) return hr;
     hr = vcall(at<void*>(obj, 0x20), 0x3c, static_cast<void*>(nullptr), &guid(kMspidPrimaryAudio), 1u,
                static_cast<void**>(nullptr));
@@ -114,7 +134,8 @@ uint8_t* __cdecl video_stream_open_10015250(uint8_t* owner, uint32_t arg2, const
     uint8_t* fmt_a;
     uint8_t* fmt_b;
     if (format_list_pick_1000eb00()(at<uint32_t>(ctx, 0x3a0), 0, &fmt_a, &fmt_b) != 1) return nullptr;
-    uint8_t* obj = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(heap_alloc_zeroed_100165e0()(at<uint32_t>(ctx, 0x10c), 0x5c)));
+    uint8_t* obj = reinterpret_cast<uint8_t*>(
+        static_cast<uintptr_t>(heap_alloc_zeroed_100165e0()(at<uint32_t>(ctx, 0x10c), 0x5c)));
     if (!obj) return nullptr;
     const uint32_t cs = heap_alloc_zeroed_100165e0()(at<uint32_t>(ctx, 0x10c), 0x18);
     at<uint32_t>(obj, 0x58) = cs;
@@ -134,8 +155,8 @@ uint8_t* __cdecl video_stream_open_10015250(uint8_t* owner, uint32_t arg2, const
     void* factory = nullptr;
     if (CoGetClassObject(guid(kClsidAMMultiMediaStream), 1, nullptr, guid(kIidIClassFactory), &factory) >= 0) {
         // IClassFactory::CreateInstance (+0x0c) auf IAMMultiMediaStream nach +0x20.
-        HRESULT hr = vcall(factory, 0x0c, static_cast<void*>(nullptr), &guid(kIidIAMMultiMediaStream),
-                           &at<void*>(obj, 0x20));
+        HRESULT hr =
+            vcall(factory, 0x0c, static_cast<void*>(nullptr), &guid(kIidIAMMultiMediaStream), &at<void*>(obj, 0x20));
         if (hr >= 0) {
             hr = video_stream_setup(obj, ctx, path, fmt_a);
             if (hr < 0) {  // 0x100154b4: nur den AMMultiMediaStream freigeben, Factory bleibt offen

@@ -67,10 +67,10 @@ inline constexpr int kRuntimeVoiceGroup = 2;
 inline constexpr uint32_t kFrontEndLoadMask = 0x8;
 inline constexpr int kMainMenuMusic = 6;
 
-std::span<const EffectDef> effect_table();      // kEffectCount Einträge
-const EffectDef* effect_def(int id);            // nullptr außerhalb 0..kEffectCount-1
-std::span<const MusicDef> music_table();        // kMusicTableSize Einträge
-const MusicDef* music_def(int track);           // nullptr außerhalb 0..kMusicTableSize-1
+std::span<const EffectDef> effect_table();  // kEffectCount Einträge
+const EffectDef* effect_def(int id);        // nullptr außerhalb 0..kEffectCount-1
+std::span<const MusicDef> music_table();    // kMusicTableSize Einträge
+const MusicDef* music_def(int track);       // nullptr außerhalb 0..kMusicTableSize-1
 // Einträge mit Pfad der Gruppe, aufsteigend nach entry; Gruppe 2 und Gruppen außerhalb 0..9 leer.
 std::span<const VoiceDef> voice_group(int group);
 std::string_view voice_path(int group, int entry);  // leer, wenn der Eintrag keinen Pfad hat

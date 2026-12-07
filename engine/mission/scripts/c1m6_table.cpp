@@ -6,10 +6,12 @@
 // 1. Sprechkopf-Dialoge (STTH_DEF): Start 0x579ed8, 7 Einträge zu 24 Byte (bis 0x579f7f), je sechs int32
 //    (mission/script.h DialogueDef). Gelesen über flag_40000_set_138_4e3e10 bzw. send_1713_530c70 aus fn_4e35f0 und
 //    entry_d_message_4e27f0; das Ende (Nachricht 0x1717) vergleicht nur mit dem ersten Eintrag (Kamera frei).
-// 2. Skriptsequenzen: Pfade 0x57a01c, 0x579ffc, 0x579fe0, 0x579fc4, 0x579fa4, 0x579f84 (Create, scripted_sequence_load);
+// 2. Skriptsequenzen: Pfade 0x57a01c, 0x579ffc, 0x579fe0, 0x579fc4, 0x579fa4, 0x579f84 (Create,
+// scripted_sequence_load);
 //    Schalter der Kamera aus den .sse der Installation (Befehl 1 der Komponente "Camera"), nicht aus der Exe.
 // 3. Zustandstabelle 0x579e84: 21 int32 (c1m6_change_state_4e3580 kopiert Eintrag [Zustand] nach +0x08).
-// 4. Einzelwerte: Gleitkommakonstanten 0x55c358, 0x55c564, 0x55c864; Zeiten in ms, Typen, Töne und Locale-Zeilen aus dem
+// 4. Einzelwerte: Gleitkommakonstanten 0x55c358, 0x55c564, 0x55c864; Zeiten in ms, Typen, Töne und Locale-Zeilen aus
+// dem
 //    Code von fn_4e35f0 und entry_d_message_4e27f0; Tonpunkt 0x579e78; Kartenpunkt (166, 461, 0) als Direktwerte in
 //    Create (0x43260000, 0x43e68000).
 // Nur Zahlen, Pfade und Bezeichner, keine Texte für den Spieler.
@@ -42,8 +44,7 @@ constexpr std::array<C1m6Sequence, kC1m6SequenceCount> kSequences = {{
     {kC1m6SeqRetOut, 0x579f84, "Export/SSE/C1M6/c1m6RET_OUT.SSE", game::kSequenceCamera},
 }};
 
-constexpr std::array<int32_t, 21> kStateTable = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0,
-                                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+constexpr std::array<int32_t, 21> kStateTable = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 // clang-format off
 constexpr C1m6Values kValues = {
@@ -71,7 +72,9 @@ constexpr C1m6Values kValues = {
 
 }  // namespace
 
-std::span<const C1m6Dialogue> c1m6_dialogues() { return kDialogues; }
+std::span<const C1m6Dialogue> c1m6_dialogues() {
+    return kDialogues;
+}
 
 const C1m6Dialogue* c1m6_dialogue(int number) {
     for (const C1m6Dialogue& d : kDialogues)
@@ -79,7 +82,9 @@ const C1m6Dialogue* c1m6_dialogue(int number) {
     return nullptr;
 }
 
-std::span<const C1m6Sequence> c1m6_sequences() { return kSequences; }
+std::span<const C1m6Sequence> c1m6_sequences() {
+    return kSequences;
+}
 
 const C1m6Sequence* c1m6_sequence(int32_t index) {
     for (const C1m6Sequence& q : kSequences)
@@ -87,7 +92,11 @@ const C1m6Sequence* c1m6_sequence(int32_t index) {
     return nullptr;
 }
 
-std::span<const int32_t> c1m6_state_table() { return kStateTable; }
-const C1m6Values& c1m6_values() { return kValues; }
+std::span<const int32_t> c1m6_state_table() {
+    return kStateTable;
+}
+const C1m6Values& c1m6_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

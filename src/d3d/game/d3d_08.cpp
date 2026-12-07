@@ -19,7 +19,9 @@ F* vfn(void* obj, int offset) {
 }
 
 // Zähler der angelegten Vertex-Puffer: +1 in 0x100090f0, -1 in 0x10009160.
-int& g_vertex_buffer_count() { return d3d::global<int>(0x10037254); }
+int& g_vertex_buffer_count() {
+    return d3d::global<int>(0x10037254);
+}
 
 // Tabelle der Bitbreiten (vier floats) mit zwei Ergebniswerten je Eintrag, 6 Einträge ab 0x100284b0.
 struct FormatBitsEntry {
@@ -27,7 +29,9 @@ struct FormatBitsEntry {
     uint32_t out1;
     uint32_t out2;
 };
-FormatBitsEntry* g_format_bits_table() { return &d3d::global<FormatBitsEntry>(0x100284b0); }
+FormatBitsEntry* g_format_bits_table() {
+    return &d3d::global<FormatBitsEntry>(0x100284b0);
+}
 
 // 0x10000 Einträge zu 8 Byte ab 0x10039fd8, danach ein Wort an 0x100b9fd8.
 struct Entry8 {
@@ -35,22 +39,50 @@ struct Entry8 {
     uint16_t b;
     uint16_t c;
 };
-Entry8* g_table_10039fd8() { return &d3d::global<Entry8>(0x10039fd8); }
-uint32_t& g_10039fb8() { return d3d::global<uint32_t>(0x10039fb8); }
-uint16_t& g_100b9fd8() { return d3d::global<uint16_t>(0x100b9fd8); }
+Entry8* g_table_10039fd8() {
+    return &d3d::global<Entry8>(0x10039fd8);
+}
+uint32_t& g_10039fb8() {
+    return d3d::global<uint32_t>(0x10039fb8);
+}
+uint16_t& g_100b9fd8() {
+    return d3d::global<uint16_t>(0x100b9fd8);
+}
 
 // Globals von 0x1000d0e0.
-uint8_t*& g_100bb3d8() { return d3d::global<uint8_t*>(0x100bb3d8); }  // Einträge zu 0x1c Byte
-uint8_t*& g_100bb284() { return d3d::global<uint8_t*>(0x100bb284); }  // Einträge zu 8 Byte
-uint8_t*& g_100bb2d0() { return d3d::global<uint8_t*>(0x100bb2d0); }  // Einträge zu 0x10 Byte
-float*& g_100bb2cc() { return d3d::global<float*>(0x100bb2cc); }      // drei floats
-uint16_t& g_100bb2da() { return d3d::global<uint16_t>(0x100bb2da); }
-float& g_100bb3e0() { return d3d::global<float>(0x100bb3e0); }
-float& g_100bb3e4() { return d3d::global<float>(0x100bb3e4); }
-float& g_100bb3e8() { return d3d::global<float>(0x100bb3e8); }
-float& g_100bb280() { return d3d::global<float>(0x100bb280); }
-float& g_100bb29c() { return d3d::global<float>(0x100bb29c); }
-uint8_t* g_records_100ba140() { return &d3d::global<uint8_t>(0x100ba140); }  // Einträge zu 0x24 Byte
+uint8_t*& g_100bb3d8() {
+    return d3d::global<uint8_t*>(0x100bb3d8);
+}  // Einträge zu 0x1c Byte
+uint8_t*& g_100bb284() {
+    return d3d::global<uint8_t*>(0x100bb284);
+}  // Einträge zu 8 Byte
+uint8_t*& g_100bb2d0() {
+    return d3d::global<uint8_t*>(0x100bb2d0);
+}  // Einträge zu 0x10 Byte
+float*& g_100bb2cc() {
+    return d3d::global<float*>(0x100bb2cc);
+}  // drei floats
+uint16_t& g_100bb2da() {
+    return d3d::global<uint16_t>(0x100bb2da);
+}
+float& g_100bb3e0() {
+    return d3d::global<float>(0x100bb3e0);
+}
+float& g_100bb3e4() {
+    return d3d::global<float>(0x100bb3e4);
+}
+float& g_100bb3e8() {
+    return d3d::global<float>(0x100bb3e8);
+}
+float& g_100bb280() {
+    return d3d::global<float>(0x100bb280);
+}
+float& g_100bb29c() {
+    return d3d::global<float>(0x100bb29c);
+}
+uint8_t* g_records_100ba140() {
+    return &d3d::global<uint8_t>(0x100ba140);
+}  // Einträge zu 0x24 Byte
 
 // *out = *s * *v + *a + *b als x87-Kette wie im Original (Zwischenwerte im Register, eine Rundung beim FSTP).
 __declspec(naked) void __cdecl x87_mul_add_add(const float* /*s*/, const float* /*v*/, const float* /*a*/,
@@ -71,8 +103,12 @@ __declspec(naked) void __cdecl x87_mul_add_add(const float* /*s*/, const float* 
 }
 
 // x86-Schiebebefehle maskieren die Anzahl auf 5 Bit.
-inline uint32_t shr32(uint32_t v, uint32_t n) { return v >> (n & 31); }
-inline uint32_t shl32(uint32_t v, uint32_t n) { return v << (n & 31); }
+inline uint32_t shr32(uint32_t v, uint32_t n) {
+    return v >> (n & 31);
+}
+inline uint32_t shl32(uint32_t v, uint32_t n) {
+    return v << (n & 31);
+}
 
 }  // namespace
 
@@ -333,60 +369,136 @@ D3D_HOOK(0x1000f270, convert_rgb32_1000f270, "83 ec 34 8b 4c 24 48 53");
 namespace {
 
 // Originalfunktionen aus anderen Dateien (d3d_00.cpp, d3d_10.cpp); der Hook leitet auf deren Nachbau.
-auto list_is_empty_10015ff0() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015ff0); }
-auto list_first_10015fd0() { return d3d::orig<uint32_t __cdecl(uint32_t*)>(0x10015fd0); }
-auto list_init_10015e50() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50); }
-auto list_push_back_10015ec0() { return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015ec0); }
-auto list_unlink_10015f00() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015f00); }
-auto list_next_10015ea0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t*)>(0x10015ea0); }
-auto list_splice_back_10016000() { return d3d::orig<uint32_t* __cdecl(uint32_t*, uint32_t*)>(0x10016000); }
-auto heap_free_10016620() { return d3d::orig<int __cdecl(uint32_t)>(0x10016620); }
-auto heap_alloc_10016510() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510); }
-auto colour_float4_to_argb_10015a60() { return d3d::orig<const float* __cdecl(const float*, uint32_t*)>(0x10015a60); }
+auto list_is_empty_10015ff0() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015ff0);
+}
+auto list_first_10015fd0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t*)>(0x10015fd0);
+}
+auto list_init_10015e50() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50);
+}
+auto list_push_back_10015ec0() {
+    return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015ec0);
+}
+auto list_unlink_10015f00() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015f00);
+}
+auto list_next_10015ea0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t*)>(0x10015ea0);
+}
+auto list_splice_back_10016000() {
+    return d3d::orig<uint32_t* __cdecl(uint32_t*, uint32_t*)>(0x10016000);
+}
+auto heap_free_10016620() {
+    return d3d::orig<int __cdecl(uint32_t)>(0x10016620);
+}
+auto heap_alloc_10016510() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510);
+}
+auto colour_float4_to_argb_10015a60() {
+    return d3d::orig<const float* __cdecl(const float*, uint32_t*)>(0x10015a60);
+}
 auto vec3_transform_affine_10015c30() {
     return d3d::orig<void __cdecl(const float*, const float*, float*)>(0x10015c30);
 }
-auto colour_net_contest_10007e00() { return d3d::orig<int __cdecl(int, int, int)>(0x10007e00); }
-auto colour_net_alter_single_10007ee0() { return d3d::orig<void __cdecl(int, int, int, int, int)>(0x10007ee0); }
+auto colour_net_contest_10007e00() {
+    return d3d::orig<int __cdecl(int, int, int)>(0x10007e00);
+}
+auto colour_net_alter_single_10007ee0() {
+    return d3d::orig<void __cdecl(int, int, int, int, int)>(0x10007ee0);
+}
 auto colour_net_alter_neighbours_10007f60() {
     return d3d::orig<void __cdecl(int, int, int, int, int)>(0x10007f60);
 }
 
 // Zeiger als 32-Bit-Wert bzw. umgekehrt (Win32).
-inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
-inline uint32_t* p32(uint32_t v) { return reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(v)); }
+inline uint32_t u32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
+inline uint32_t* p32(uint32_t v) {
+    return reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(v));
+}
 
 // Globals von 0x1000d1a0.
-uint32_t& g_100ba9f0() { return d3d::global<uint32_t>(0x100ba9f0); }
-uint32_t& g_100bb2dc() { return d3d::global<uint32_t>(0x100bb2dc); }
-uint16_t& g_100bb3c0() { return d3d::global<uint16_t>(0x100bb3c0); }
-uint32_t& g_100bb2a4() { return d3d::global<uint32_t>(0x100bb2a4); }
-uint16_t& g_100bb2d8() { return d3d::global<uint16_t>(0x100bb2d8); }
-uint16_t& g_100ba9f8() { return d3d::global<uint16_t>(0x100ba9f8); }
-uint16_t* g_100ba010() { return &d3d::global<uint16_t>(0x100ba010); }  // Wörter, je Aufruf drei
+uint32_t& g_100ba9f0() {
+    return d3d::global<uint32_t>(0x100ba9f0);
+}
+uint32_t& g_100bb2dc() {
+    return d3d::global<uint32_t>(0x100bb2dc);
+}
+uint16_t& g_100bb3c0() {
+    return d3d::global<uint16_t>(0x100bb3c0);
+}
+uint32_t& g_100bb2a4() {
+    return d3d::global<uint32_t>(0x100bb2a4);
+}
+uint16_t& g_100bb2d8() {
+    return d3d::global<uint16_t>(0x100bb2d8);
+}
+uint16_t& g_100ba9f8() {
+    return d3d::global<uint16_t>(0x100ba9f8);
+}
+uint16_t* g_100ba010() {
+    return &d3d::global<uint16_t>(0x100ba010);
+}  // Wörter, je Aufruf drei
 
 // Globals von 0x1000bd90 (Beleuchtung).
-float*& g_10039fd0() { return d3d::global<float*>(0x10039fd0); }  // vier floats (Grundfarbe)
-float* g_10039fa8() { return &d3d::global<float>(0x10039fa8); }   // drei floats (Richtung)
-float*& g_100ba008() { return d3d::global<float*>(0x100ba008); }  // drei floats
-uint32_t& g_100ba000() { return d3d::global<uint32_t>(0x100ba000); }  // Anzahl der Lichter
-uint8_t**& g_100ba004() { return d3d::global<uint8_t**>(0x100ba004); }  // Zeiger auf die Lichter
-float& g_float_zero_100231b0() { return d3d::global<float>(0x100231b0); }
-float& g_100231b8() { return d3d::global<float>(0x100231b8); }
+float*& g_10039fd0() {
+    return d3d::global<float*>(0x10039fd0);
+}  // vier floats (Grundfarbe)
+float* g_10039fa8() {
+    return &d3d::global<float>(0x10039fa8);
+}  // drei floats (Richtung)
+float*& g_100ba008() {
+    return d3d::global<float*>(0x100ba008);
+}  // drei floats
+uint32_t& g_100ba000() {
+    return d3d::global<uint32_t>(0x100ba000);
+}  // Anzahl der Lichter
+uint8_t**& g_100ba004() {
+    return d3d::global<uint8_t**>(0x100ba004);
+}  // Zeiger auf die Lichter
+float& g_float_zero_100231b0() {
+    return d3d::global<float>(0x100231b0);
+}
+float& g_100231b8() {
+    return d3d::global<float>(0x100231b8);
+}
 
 // Globals von 0x1000ca70.
-uint8_t*& g_100b9fec() { return d3d::global<uint8_t*>(0x100b9fec); }  // Eckpunkte zu 0x24 Byte
-float*& g_100b9fe8() { return d3d::global<float*>(0x100b9fe8); }      // Matrix für 0x10015c30
-uint32_t& g_10039fb4() { return d3d::global<uint32_t>(0x10039fb4); }
-float& g_100231c0() { return d3d::global<float>(0x100231c0); }
-float* g_100baa94() { return &d3d::global<float>(0x100baa94); }  // vier floats, +0x50/+0x54 zwei weitere
+uint8_t*& g_100b9fec() {
+    return d3d::global<uint8_t*>(0x100b9fec);
+}  // Eckpunkte zu 0x24 Byte
+float*& g_100b9fe8() {
+    return d3d::global<float*>(0x100b9fe8);
+}  // Matrix für 0x10015c30
+uint32_t& g_10039fb4() {
+    return d3d::global<uint32_t>(0x10039fb4);
+}
+float& g_100231c0() {
+    return d3d::global<float>(0x100231c0);
+}
+float* g_100baa94() {
+    return &d3d::global<float>(0x100baa94);
+}  // vier floats, +0x50/+0x54 zwei weitere
 
 // Globals von 0x100080e0 (NeuQuant-Lernschleife), Namen wie in d3d_00.cpp.
-int* g_colour_net_radpower() { return &d3d::global<int>(0x10039f18); }
-void*& g_colour_net_picture() { return d3d::global<void*>(0x10039708); }
-int& g_colour_net_sample() { return d3d::global<int>(0x1003970c); }
-int& g_colour_net_length() { return d3d::global<int>(0x10039710); }
-int& g_colour_net_alphadec() { return d3d::global<int>(0x10039714); }
+int* g_colour_net_radpower() {
+    return &d3d::global<int>(0x10039f18);
+}
+void*& g_colour_net_picture() {
+    return d3d::global<void*>(0x10039708);
+}
+int& g_colour_net_sample() {
+    return d3d::global<int>(0x1003970c);
+}
+int& g_colour_net_length() {
+    return d3d::global<int>(0x10039710);
+}
+int& g_colour_net_alphadec() {
+    return d3d::global<int>(0x10039714);
+}
 
 // FILD qword {n, 0}, FMUL float *s, FSTP float, FLD, FISTP dword wie 0x1000d040 (Rundung nach dem Steuerwort).
 __declspec(naked) int __cdecl x87_u32_mul_float_to_int(uint32_t /*n*/, const float* /*s*/) {
@@ -855,33 +967,67 @@ extern "C" const GUID SPPD_GUID;  // d3d.cpp, gleiche 16 Byte wie das Original a
 namespace {
 
 // Namen wie in d3d_00.cpp bzw. d3d_10.cpp.
-uint32_t* g_render_state() { return &d3d::global<uint32_t>(0x100baa80); }
-uint32_t& g_1003724c() { return d3d::global<uint32_t>(0x1003724c); }
-auto set_field8_10015e30() { return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10015e30); }
-auto list_insert_sorted_10015f20() { return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015f20); }
+uint32_t* g_render_state() {
+    return &d3d::global<uint32_t>(0x100baa80);
+}
+uint32_t& g_1003724c() {
+    return d3d::global<uint32_t>(0x1003724c);
+}
+auto set_field8_10015e30() {
+    return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10015e30);
+}
+auto list_insert_sorted_10015f20() {
+    return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015f20);
+}
 
 // Noch nicht nachgebaute Originalfunktionen (Signatur aus PUSH und ADD ESP der Aufrufer).
-auto format_list_pick_1000eb00() { return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00); }
-auto texture_slot_load_10010f40() { return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10010f40); }
-auto texture_slot_unload_10010e80() { return d3d::orig<int __cdecl(uint8_t*, uint32_t, int)>(0x10010e80); }
-auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }  // Debugausgabe (printf-Format)
+auto format_list_pick_1000eb00() {
+    return d3d::orig<int __cdecl(uint32_t, uint32_t, uint8_t**, uint8_t**)>(0x1000eb00);
+}
+auto texture_slot_load_10010f40() {
+    return d3d::orig<int __cdecl(uint8_t*, uint32_t)>(0x10010f40);
+}
+auto texture_slot_unload_10010e80() {
+    return d3d::orig<int __cdecl(uint8_t*, uint32_t, int)>(0x10010e80);
+}
+auto debug_printf_10016040() {
+    return d3d::orig<int __cdecl(const char*, ...)>(0x10016040);
+}  // Debugausgabe (printf-Format)
 // CRT der Original-DLL (Bedeutung aus dem Gebrauch, nicht belegt): strncpy, _splitpath, _makepath, _strlwr, strstr,
 // strncmp, sscanf.
-auto crt_fullpath_10017cc6() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6); }
-auto crt_splitpath_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
+auto crt_fullpath_10017cc6() {
+    return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6);
+}
+auto crt_splitpath_10017b7f() {
+    return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f);
+}
 auto crt_makepath_10017aee() {
     return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee);
 }
-auto fn_10022ad0() { return d3d::orig<char* __cdecl(char*)>(0x10022ad0); }
-auto crt_strstr_10017970() { return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970); }
-auto crt_strncmp_10017930() { return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10017930); }
-auto crt_sscanf_100178f2() { return d3d::orig<int __cdecl(const char*, const char*, ...)>(0x100178f2); }
+auto fn_10022ad0() {
+    return d3d::orig<char* __cdecl(char*)>(0x10022ad0);
+}
+auto crt_strstr_10017970() {
+    return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970);
+}
+auto crt_strncmp_10017930() {
+    return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10017930);
+}
+auto crt_sscanf_100178f2() {
+    return d3d::orig<int __cdecl(const char*, const char*, ...)>(0x100178f2);
+}
 
-uint32_t& g_10039f9c() { return d3d::global<uint32_t>(0x10039f9c); }
-void*& g_10039fa0() { return d3d::global<void*>(0x10039fa0); }
+uint32_t& g_10039f9c() {
+    return d3d::global<uint32_t>(0x10039f9c);
+}
+void*& g_10039fa0() {
+    return d3d::global<void*>(0x10039fa0);
+}
 
 // Zeichenkette der Original-DLL an va.
-const char* str_at(uint32_t va) { return &d3d::global<const char>(va); }
+const char* str_at(uint32_t va) {
+    return &d3d::global<const char>(va);
+}
 
 // Rückrufe eines Feature-Typs (cdecl, die Aufrufer räumen den Stapel mit dem nächsten ADD ESP).
 using FeatureCb1 = void(__cdecl*)(uint8_t*);
@@ -908,7 +1054,8 @@ uint8_t* __cdecl texture_cache_desc_create_10008300(void* dev) {
     if (at<uint32_t>(s, 0x384) == 0) return nullptr;
     uint8_t* blk_hi = nullptr;                     // Stapelplatz [ESP+0xc]
     uint8_t* blk_lo = static_cast<uint8_t*>(dev);  // Parameterplatz, von 0x1000eb00 überschrieben
-    if (format_list_pick_1000eb00()(at<uint32_t>(s, 0x3a0), at<uint32_t>(s, 0x1b0), &blk_hi, &blk_lo) != 1) return nullptr;
+    if (format_list_pick_1000eb00()(at<uint32_t>(s, 0x3a0), at<uint32_t>(s, 0x1b0), &blk_hi, &blk_lo) != 1)
+        return nullptr;
     uint8_t* d = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x28)));
     if (!d) return nullptr;
     uint8_t* buf = reinterpret_cast<uint8_t*>(p32(heap_alloc_10016510()(at<uint32_t>(s, 0x10c), 0x40)));
@@ -1037,7 +1184,9 @@ D3D_HOOK(0x10008e80, precache_textures_10008e80, "81 ec 08 01 00 00 55 56");
 
 // Aufruf aus SPPD_PreCacheTextures, reicht an 0x10008e80 weiter.
 // FUNCTION: D3D 0x10008f70
-int __cdecl precache_textures_call_10008f70(void* dev, const char* dir) { return precache_textures_10008e80(dev, dir); }
+int __cdecl precache_textures_call_10008f70(void* dev, const char* dir) {
+    return precache_textures_10008e80(dev, dir);
+}
 D3D_HOOK(0x10008f70, precache_textures_call_10008f70, "8b 44 24 08 8b 4c 24 04");
 
 // Zählt im aktuellen Verzeichnis und rekursiv in Unterverzeichnissen (außer "." und "..") die Dateien, deren Name
@@ -1116,57 +1265,57 @@ void __cdecl feature_set_render_state_100093a0(uint8_t* f) {
         tss(0, 0x12, a12);
     };
     switch (mode) {
-    case 0:
-    case 1:
-        tss(1, 1, 1);
-        if (mode == 0 && at<uint32_t>(at<uint8_t*>(at<uint8_t*>(f, 0x3c), 0x150), 0xc) != 0) {
-            rs(0x13, 9);
-        } else {
+        case 0:
+        case 1:
+            tss(1, 1, 1);
+            if (mode == 0 && at<uint32_t>(at<uint8_t*>(at<uint8_t*>(f, 0x3c), 0x150), 0xc) != 0) {
+                rs(0x13, 9);
+            } else {
+                rs(0x13, 2);
+            }
+            rs(0x14, 1);
+            stage0(3, 2, 2, 3);
+            tss(0, 4, 4);
+            rs(0x22, fog);
+            rs(0xe, 1);
+            rs(0x2f, 0);
+            return;
+        case 2:
+            tss(1, 1, 1);
             rs(0x13, 2);
-        }
-        rs(0x14, 1);
-        stage0(3, 2, 2, 3);
-        tss(0, 4, 4);
-        rs(0x22, fog);
-        rs(0xe, 1);
-        rs(0x2f, 0);
-        return;
-    case 2:
-        tss(1, 1, 1);
-        rs(0x13, 2);
-        rs(0x14, 2);
-        stage0(3, 2, 2, 3);
-        rs(0x22, fog);
-        rs(0xe, 0);
-        tss(0, 4, 4);
-        rs(0x2f, 1);
-        return;
-    case 3:
-        tss(1, 1, 1);
-        rs(0x13, 2);
-        rs(0x14, 2);
-        stage0(3, 2, 2, 3);
-        tss(0, 4, 4);
-        rs(0x22, fog);
-        rs(0xe, 0);
-        rs(0x2f, 0x10);
-        return;
-    case 6: {
-        tss(1, 1, 1);
-        const uint32_t flags = at<uint32_t>(f, 0x10);
-        rs(0x13, (flags >> 8) & 0xff);
-        rs(0x14, (flags >> 16) & 0xff);
-        stage0(1, 2, 2, 3);
-        tss(0, 4, 4);
-        const uint8_t* bytes = &d3d::global<uint8_t>(0x100baad8);
-        static const uint32_t kInv255 = 0x3b808081;  // [0x100231bc] 1/255
-        static const float k255 = 255.0f;            // [0x100231b8]
-        // Kanal 3 ist im Original ungesetzter Stapel (Alpha der Nebelfarbe, von D3D nicht genutzt); hier 0.
-        float col[4] = {0, 0, 0, 0};
-        for (int i = 0; i < 3; ++i) {
-            int v = bytes[i];
-            float res;
-            __asm {
+            rs(0x14, 2);
+            stage0(3, 2, 2, 3);
+            rs(0x22, fog);
+            rs(0xe, 0);
+            tss(0, 4, 4);
+            rs(0x2f, 1);
+            return;
+        case 3:
+            tss(1, 1, 1);
+            rs(0x13, 2);
+            rs(0x14, 2);
+            stage0(3, 2, 2, 3);
+            tss(0, 4, 4);
+            rs(0x22, fog);
+            rs(0xe, 0);
+            rs(0x2f, 0x10);
+            return;
+        case 6: {
+            tss(1, 1, 1);
+            const uint32_t flags = at<uint32_t>(f, 0x10);
+            rs(0x13, (flags >> 8) & 0xff);
+            rs(0x14, (flags >> 16) & 0xff);
+            stage0(1, 2, 2, 3);
+            tss(0, 4, 4);
+            const uint8_t* bytes = &d3d::global<uint8_t>(0x100baad8);
+            static const uint32_t kInv255 = 0x3b808081;  // [0x100231bc] 1/255
+            static const float k255 = 255.0f;            // [0x100231b8]
+            // Kanal 3 ist im Original ungesetzter Stapel (Alpha der Nebelfarbe, von D3D nicht genutzt); hier 0.
+            float col[4] = {0, 0, 0, 0};
+            for (int i = 0; i < 3; ++i) {
+                int v = bytes[i];
+                float res;
+                __asm {
                 fild v
                 fmul dword ptr [kInv255]
                 fld st(0)
@@ -1174,40 +1323,40 @@ void __cdecl feature_set_render_state_100093a0(uint8_t* f) {
                 fmul k255
                 fstp res
                 fstp st(0)
+                }
+                col[i] = res;
             }
-            col[i] = res;
+            std::swap(col[0], col[2]);
+            uint32_t argb = 0;
+            colour_float4_to_argb_10015a60()(col, &argb);
+            rs(0x22, argb);
+            rs(0xe, 1);
+            tss(0, 4, 4);
+            rs(0x2f, 0);
+            return;
         }
-        std::swap(col[0], col[2]);
-        uint32_t argb = 0;
-        colour_float4_to_argb_10015a60()(col, &argb);
-        rs(0x22, argb);
-        rs(0xe, 1);
-        tss(0, 4, 4);
-        rs(0x2f, 0);
-        return;
-    }
-    case 7:
-        tss(1, 1, 1);
-        rs(0x13, 5);
-        rs(0x14, 6);
-        stage0(1, 2, 2, 3);
-        tss(0, 4, 4);
-        rs(0x22, fog);
-        rs(0xe, 0);
-        rs(0x2f, 0xf);
-        return;
-    case 8:
-        tss(1, 1, 1);
-        rs(0x13, 5);
-        rs(0x14, 6);
-        stage0(3, 1, 1, 1);
-        tss(0, 4, 4);
-        rs(0x22, fog);
-        rs(0xe, 1);
-        rs(0x2f, 0);
-        return;
-    default:
-        return;
+        case 7:
+            tss(1, 1, 1);
+            rs(0x13, 5);
+            rs(0x14, 6);
+            stage0(1, 2, 2, 3);
+            tss(0, 4, 4);
+            rs(0x22, fog);
+            rs(0xe, 0);
+            rs(0x2f, 0xf);
+            return;
+        case 8:
+            tss(1, 1, 1);
+            rs(0x13, 5);
+            rs(0x14, 6);
+            stage0(3, 1, 1, 1);
+            tss(0, 4, 4);
+            rs(0x22, fog);
+            rs(0xe, 1);
+            rs(0x2f, 0);
+            return;
+        default:
+            return;
     }
 }
 D3D_HOOK(0x100093a0, feature_set_render_state_100093a0, "83 ec 10 53 56 57 8b 7c 24 20");
@@ -1401,7 +1550,9 @@ D3D_HOOK(0x10009f00, features_flush_no_hud_10009f00, "53 8b 5c 24 08 56 57");
 
 // Flush nur des Typs [dev+0x164] (Aufrufer SPPD_FlushHUD). EAX beim RET: 0 (Ergebnis von 0x10009dc0).
 // FUNCTION: D3D 0x10009f50
-int __cdecl feature_flush_hud_10009f50(uint8_t* dev) { return feature_flush_10009dc0(at<uint8_t*>(dev, 0x164), 1); }
+int __cdecl feature_flush_hud_10009f50(uint8_t* dev) {
+    return feature_flush_10009dc0(at<uint8_t*>(dev, 0x164), 1);
+}
 D3D_HOOK(0x10009f50, feature_flush_hud_10009f50, "8b 44 24 04 6a 01");
 
 // Flush aller Feature-Typen der Liste dev+0x118 mit Flag 0x4000000 (0x10009e30 mit draw = 1). Aufrufer u. a.
@@ -1419,8 +1570,12 @@ D3D_HOOK(0x10009f70, features_flush_sorted_10009f70, "8b 44 24 04 56 57 8d b8 18
 namespace {
 
 // Namen wie in d3d_00.cpp.
-uint32_t& g_10037248() { return d3d::global<uint32_t>(0x10037248); }      // Zähler gezeichneter Dreiecke
-float& g_float_one_100231b4() { return d3d::global<float>(0x100231b4); }  // 1.0f
+uint32_t& g_10037248() {
+    return d3d::global<uint32_t>(0x10037248);
+}  // Zähler gezeichneter Dreiecke
+float& g_float_one_100231b4() {
+    return d3d::global<float>(0x100231b4);
+}  // 1.0f
 auto clip_line_10001000() {
     return d3d::orig<float* __cdecl(const uint32_t*, const uint32_t*, uint32_t, uint32_t, const uint8_t*, uint32_t*)>(
         0x10001000);
@@ -1430,16 +1585,30 @@ auto clip_polygon_10001320() {
 }
 
 // Konstanten der Polygon-Exporte (Bedeutung nicht belegt).
-float& g_100231c4() { return d3d::global<float>(0x100231c4); }
-float& g_100231c8() { return d3d::global<float>(0x100231c8); }
-float& g_100231cc() { return d3d::global<float>(0x100231cc); }
-float& g_100231d0() { return d3d::global<float>(0x100231d0); }
+float& g_100231c4() {
+    return d3d::global<float>(0x100231c4);
+}
+float& g_100231c8() {
+    return d3d::global<float>(0x100231c8);
+}
+float& g_100231cc() {
+    return d3d::global<float>(0x100231cc);
+}
+float& g_100231d0() {
+    return d3d::global<float>(0x100231d0);
+}
 
-// Noch nicht nachgebaute Originalfunktionen. 0x100179f0 laut Function ID crt_strncpy_100179f0, 0x100174b0 dem Gebrauch nach
-// sprintf (nicht belegt). 0x1000b970 ist der Export SPPD_RenderFVFPolygonAlpha.
-auto texture_cache_update_txf_1000f5a0() { return d3d::orig<int __cdecl(uint8_t*, const char*, uint32_t, int)>(0x1000f5a0); }
-auto crt_strncpy_100179f0() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0); }
-auto crt_sprintf_100174b0() { return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0); }
+// Noch nicht nachgebaute Originalfunktionen. 0x100179f0 laut Function ID crt_strncpy_100179f0, 0x100174b0 dem Gebrauch
+// nach sprintf (nicht belegt). 0x1000b970 ist der Export SPPD_RenderFVFPolygonAlpha.
+auto texture_cache_update_txf_1000f5a0() {
+    return d3d::orig<int __cdecl(uint8_t*, const char*, uint32_t, int)>(0x1000f5a0);
+}
+auto crt_strncpy_100179f0() {
+    return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0);
+}
+auto crt_sprintf_100174b0() {
+    return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0);
+}
 auto render_fvf_polygon_alpha_1000b970() {
     return d3d::orig<uint32_t __cdecl(uint8_t*, uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(
         0x1000b970);
@@ -1523,8 +1692,8 @@ __declspec(naked) void __cdecl x87_project_bias(const float* /*t*/, const float*
 // im Speicher, x/y/z daraus wie x87_project_screen, out[3] = w. z <= *thr oder NaN: Rückgabe 0. Sonst
 // k = (*one - out[2]) * *scale im Register, col = {R, G, B, A} * k (Bytes +6, +5, +4, +7) und Rückgabe 1.
 __declspec(naked) int __cdecl x87_project_additive(const uint8_t* /*v*/, const float* /*c*/, const float* /*vp*/,
-                                                   const float* /*thr*/, const float* /*one*/,
-                                                   const float* /*scale*/, float* /*out*/, float* /*col*/) {
+                                                   const float* /*thr*/, const float* /*one*/, const float* /*scale*/,
+                                                   float* /*out*/, float* /*col*/) {
     __asm {
         push ebx
         push esi
@@ -1743,7 +1912,9 @@ uint32_t fan_indices(uint8_t* b, uint32_t n) {
 }
 
 // Fach idx (0x20 Byte) eines Feature-Typs.
-uint8_t* type_bucket(uint8_t* type, uint32_t idx) { return at<uint8_t*>(type, 0x2c) + (idx << 5); }
+uint8_t* type_bucket(uint8_t* type, uint32_t idx) {
+    return at<uint8_t*>(type, 0x2c) + (idx << 5);
+}
 
 // Strecke für SPPD_RenderLine/SPPD_RenderLineV: an allen Ebenen schneiden (0x10001000; mit c1 die Farben *c0/*c1
 // mitschneiden, sonst beide *c0), beide Endpunkte projizieren (x87_project_screen), Glanz 0xff000000, Textur 0/0.
@@ -1966,8 +2137,7 @@ uint8_t* __cdecl texture_cache_desc_read_10008600(void* dev, const char* dir) {
             ReadFile(h, p32(text), len, &got, nullptr);
             const char* t = reinterpret_cast<const char*>(p32(text));
             uint32_t size = 4;
-            if (got == len && text_read_hex_value_10008460(t, len, str_at(0x10028398), d + 0x28, &size) &&
-                size == 4) {
+            if (got == len && text_read_hex_value_10008460(t, len, str_at(0x10028398), d + 0x28, &size) && size == 4) {
                 const uint32_t sets = heap_alloc_10016510()(at<uint32_t>(s, 0x10c), at<uint32_t>(d, 0x28) << 5);
                 at<uint32_t>(d, 0x2c) = sets;
                 if (sets) {
@@ -2075,8 +2245,8 @@ uint32_t __cdecl render_fvf_polygon_physical_1000a450(uint8_t* dev, uint8_t* ver
     for (uint32_t k = count; k != 0; --k, v += stride, out += 0x20) {
         at<uint32_t>(out, 0x18) = at<uint32_t>(v, 0x14);
         at<uint32_t>(out, 0x1c) = at<uint32_t>(v, 0x18);
-        x87_physical_vertex(reinterpret_cast<const float*>(v + 8), &g_float_one_100231b4(), &g_100231c4(),
-                            g_100baa94(), reinterpret_cast<float*>(out));
+        x87_physical_vertex(reinterpret_cast<const float*>(v + 8), &g_float_one_100231b4(), &g_100231c4(), g_100baa94(),
+                            reinterpret_cast<float*>(out));
         at<uint32_t>(out, 0x14) = 0xff000000u;
         at<uint32_t>(out, 0x10) = at<uint32_t>(v, 4);
         at<uint32_t>(b, 0x18) += at<uint32_t>(b, 8);

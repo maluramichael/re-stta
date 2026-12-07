@@ -8,14 +8,17 @@
 #include <iterator>
 
 namespace {
-auto* const crt_snprintf_54dcfe = re::orig<int __cdecl(char*, int, const char*, ...)>(0x54dcfe);  // Ziel, Größe, Format, ...
+auto* const crt_snprintf_54dcfe =
+    re::orig<int __cdecl(char*, int, const char*, ...)>(0x54dcfe);  // Ziel, Größe, Format, ...
 
 template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
 
-const char* exe_str(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
+const char* exe_str(uint32_t addr) {
+    return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr));
+}
 
 struct DxErrName {
     uint32_t hr;
@@ -112,8 +115,8 @@ constexpr DxErrName kDxErrNames[] = {
 
 const char* dx_error_name(uint32_t hr) {
     const auto* end = std::end(kDxErrNames);
-    const auto* it = std::lower_bound(std::begin(kDxErrNames), end, hr,
-                                      [](const DxErrName& e, uint32_t v) { return e.hr < v; });
+    const auto* it =
+        std::lower_bound(std::begin(kDxErrNames), end, hr, [](const DxErrName& e, uint32_t v) { return e.hr < v; });
     return it != end && it->hr == hr ? exe_str(it->name) : nullptr;
 }
 }  // namespace

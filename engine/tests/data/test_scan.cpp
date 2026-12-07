@@ -83,7 +83,12 @@ TEST("data: scan_i32_wrap liest %d mit Überlauf als Bitmuster") {
     CHECK_EQ(r.value, 0u);
     CHECK_EQ(r.used, size_t{1});
     CHECK_EQ(read_int("1e5").used, size_t{1});
-    for (const char* bad : {"+-5", "-", "+", "", "   ", "\x1a" "5", "\xa0" "5", "x1"}) {
+    for (const char* bad : {"+-5", "-", "+", "", "   ",
+                            "\x1a"
+                            "5",
+                            "\xa0"
+                            "5",
+                            "x1"}) {
         std::string_view in = bad;
         uint32_t v = 123;
         CHECK(!scan_i32_wrap(in, v));
@@ -91,7 +96,10 @@ TEST("data: scan_i32_wrap liest %d mit Überlauf als Bitmuster") {
         CHECK_EQ(v, 123u);
     }
     // Nullbyte beendet die Eingabe wie bei sscanf.
-    r = read_int(std::string_view("12\0" "34", 5));
+    r =
+        read_int(std::string_view("12\0"
+                                  "34",
+                                  5));
     CHECK_EQ(r.value, 12u);
     CHECK_EQ(r.used, size_t{2});
     std::string_view in = " -5 7";
@@ -168,9 +176,9 @@ TEST("data: scan_float liest %f wie die CRT des Originals") {
         const FloatResult r = read_float(c.text);
         if (r.ok != c.ok || (c.ok && (r.bits != c.bits || r.used != c.used))) {
             test::fail(__FILE__, __LINE__,
-                       std::string("scan_float(\"") + c.text + "\"): ok=" + std::to_string(r.ok) + " bits=" +
-                           std::to_string(r.bits) + " used=" + std::to_string(r.used) + ", erwartet bits=" +
-                           std::to_string(c.bits) + " used=" + std::to_string(c.used));
+                       std::string("scan_float(\"") + c.text + "\"): ok=" + std::to_string(r.ok) +
+                           " bits=" + std::to_string(r.bits) + " used=" + std::to_string(r.used) +
+                           ", erwartet bits=" + std::to_string(c.bits) + " used=" + std::to_string(c.used));
         }
     }
     std::string_view in = "1.25 -3";
@@ -225,12 +233,16 @@ TEST("data: scan_quoted und scan_word wie %[^\"] und %s") {
     CHECK(scan_word(in, s));
     CHECK_EQ(s, std::string("\"abc"));
     CHECK_EQ(in, std::string_view(" def\" 5"));
-    in = "\x0b ab\x1a" "c d";
+    in = "\x0b ab\x1a"
+         "c d";
     CHECK(scan_word(in, s));
-    CHECK_EQ(s, std::string("ab\x1a" "c"));
-    in = "a\xa0" "b c";
+    CHECK_EQ(s, std::string("ab\x1a"
+                            "c"));
+    in = "a\xa0"
+         "b c";
     CHECK(scan_word(in, s));
-    CHECK_EQ(s, std::string("a\xa0" "b"));
+    CHECK_EQ(s, std::string("a\xa0"
+                            "b"));
     in = "   ";
     CHECK(!scan_word(in, s));
     CHECK_EQ(in.size(), size_t{3});
@@ -243,7 +255,9 @@ TEST("data: scan_quoted und scan_word wie %[^\"] und %s") {
 }
 
 TEST("data: text_mode wie fopen rt") {
-    CHECK_EQ(text_mode("a\r\nb\rc\n\r\nd\x1a" "e"), std::string("a\nb\rc\n\nd"));
+    CHECK_EQ(text_mode("a\r\nb\rc\n\r\nd\x1a"
+                       "e"),
+             std::string("a\nb\rc\n\nd"));
     CHECK_EQ(text_mode("\r\r\n"), std::string("\r\n"));
     CHECK_EQ(text_mode("x\r"), std::string("x\r"));
     CHECK_EQ(text_mode("\r\x1a\n"), std::string("\r"));
@@ -257,9 +271,9 @@ TEST("data: Scanner liest wie %d und %f nacheinander") {
     float f[4] = {};
     a.i32(i).f32(f[0]).f32(f[1]).f32(f[2]);
     CHECK_EQ(i, 3);
-    CHECK_EQ(f[0], 0.5f);   // ".5" nach der 3
+    CHECK_EQ(f[0], 0.5f);  // ".5" nach der 3
     CHECK_EQ(f[1], -5.0f);
-    CHECK_EQ(f[2], 1.0f);   // "1e": 'e' verbraucht, Wert 1
+    CHECK_EQ(f[2], 1.0f);  // "1e": 'e' verbraucht, Wert 1
     a.i32(i).f32(f[3]);
     CHECK_EQ(i, 7);
     CHECK_NEAR(f[3], 0.1, 1e-7);
@@ -397,7 +411,10 @@ TEST("data: scan_i32_wrap gegen sscanf %d (msvcrt.dll, UCRT)") {
     restta::MsvcRand rnd(20261130);
     int compared = 0, mismatches = 0, ucrt_compared = 0;
     for (int i = 0; i < 200000; ++i) {
-        std::string s = i % 2 ? random_text(rnd, " \t\n+-0123456789012345678901234567890x\x1a" "a", 28)
+        std::string s = i % 2 ? random_text(rnd,
+                                            " \t\n+-0123456789012345678901234567890x\x1a"
+                                            "a",
+                                            28)
                               : random_number(rnd);
         unsigned v = 0xdeadbeefu;
         int n = -1;
@@ -448,15 +465,67 @@ TEST("data: scan_float gegen sscanf %f (msvcrt.dll)") {
         }
         if (mine.ok && read_float(s).bits != mine.bits) ++original_differs;
     };
-    for (const char* s :
-         {"1.5", "1e", "1e+", "1e-", "1ex", ".", "-.5", ".e1", "1.e2", "inf", "nan", "0x1p3", "1e39", "-1e39", "1e-46",
-          "1e-45", "7e-46", "8e-46", "-0", "3.4028235e38", "3.4028236e38", "340282356779733661637539395458142568448",
-          "1.17549435e-38", "0.1", "16777217", "  +2.5e+1x", "1e99999999999", "1e-99999999999", "00000.000001",
-          "1.00000005960464477539062", "1.0000000596046447753906250001", "infinity", "-e5", "e5", "1E5", "1.5E-3",
-          "1d5", "2,5", "16777219.0", "167772170e-1", "1e-40", "1.2e-38", "1.1754942e-38", "1.1754943e-38", "5e-39",
-          "2.2e-45", "4.3e-45", "1.4e-45", "33554435", "16777219.00000000000000006", "16777219.0000000000000006",
-          "0.000000000000000000001234567890123456789012", "123456789012345678901234567", "9999999999999999999999999",
-          "1e4096", "1e-4096", "1e5200", "1e5201", "1e-5201", "0e99999", "0.0e-99999"})
+    for (const char* s : {"1.5",
+                          "1e",
+                          "1e+",
+                          "1e-",
+                          "1ex",
+                          ".",
+                          "-.5",
+                          ".e1",
+                          "1.e2",
+                          "inf",
+                          "nan",
+                          "0x1p3",
+                          "1e39",
+                          "-1e39",
+                          "1e-46",
+                          "1e-45",
+                          "7e-46",
+                          "8e-46",
+                          "-0",
+                          "3.4028235e38",
+                          "3.4028236e38",
+                          "340282356779733661637539395458142568448",
+                          "1.17549435e-38",
+                          "0.1",
+                          "16777217",
+                          "  +2.5e+1x",
+                          "1e99999999999",
+                          "1e-99999999999",
+                          "00000.000001",
+                          "1.00000005960464477539062",
+                          "1.0000000596046447753906250001",
+                          "infinity",
+                          "-e5",
+                          "e5",
+                          "1E5",
+                          "1.5E-3",
+                          "1d5",
+                          "2,5",
+                          "16777219.0",
+                          "167772170e-1",
+                          "1e-40",
+                          "1.2e-38",
+                          "1.1754942e-38",
+                          "1.1754943e-38",
+                          "5e-39",
+                          "2.2e-45",
+                          "4.3e-45",
+                          "1.4e-45",
+                          "33554435",
+                          "16777219.00000000000000006",
+                          "16777219.0000000000000006",
+                          "0.000000000000000000001234567890123456789012",
+                          "123456789012345678901234567",
+                          "9999999999999999999999999",
+                          "1e4096",
+                          "1e-4096",
+                          "1e5200",
+                          "1e5201",
+                          "1e-5201",
+                          "0e99999",
+                          "0.0e-99999"})
         compare(s);
     {
         // ORIGINAL: Die CRT des Originals begrenzt den Zahlentext auf 0x15d Zeichen (conv_fp in 0x54fe69), msvcrt.dll
@@ -518,7 +587,8 @@ TEST("data: scan_quoted und scan_word gegen sscanf (msvcrt.dll)") {
             char buf[64];
             std::strcpy(buf, "UNSET");
             int n = -1;
-            const int r = which == 0 ? ms.sscanf(s.c_str(), "\"%[^\"]\"%n", buf, &n) : ms.sscanf(s.c_str(), "%s%n", buf, &n);
+            const int r =
+                which == 0 ? ms.sscanf(s.c_str(), "\"%[^\"]\"%n", buf, &n) : ms.sscanf(s.c_str(), "%s%n", buf, &n);
             std::string_view in = s;
             std::string out;
             const bool ok = which == 0 ? scan_quoted(in, out) : scan_word(in, out);
@@ -529,7 +599,8 @@ TEST("data: scan_quoted und scan_word gegen sscanf (msvcrt.dll)") {
                 // Ohne schließendes Anführungszeichen setzt sscanf %n nicht; scan_quoted steht dann am Ende.
                 same = same && (n == -1 ? used == s.size() : used == static_cast<size_t>(n));
             }
-            if (!same && ++mismatches <= 10) test::fail(__FILE__, __LINE__, "'" + s + "' Form " + std::to_string(which));
+            if (!same && ++mismatches <= 10)
+                test::fail(__FILE__, __LINE__, "'" + s + "' Form " + std::to_string(which));
         }
     }
     CHECK_EQ(mismatches, 0);
@@ -560,7 +631,8 @@ TEST("data: text_mode gegen fopen rt (msvcrt.dll, UCRT)") {
             std::fclose(uf);
         }
         const std::string mine = text_mode(raw);
-        if ((mine != got_ms || mine != got_ucrt) && ++mismatches <= 5) test::fail(__FILE__, __LINE__, "Fall " + std::to_string(i));
+        if ((mine != got_ms || mine != got_ucrt) && ++mismatches <= 5)
+            test::fail(__FILE__, __LINE__, "Fall " + std::to_string(i));
     }
     CHECK_EQ(mismatches, 0);
 }
@@ -588,8 +660,23 @@ TEST("data: Scanner gegen sscanf (msvcrt.dll)") {
             float x = 0, y = 0, z = 0, r = 0, mx = 0, my = 0, mz = 0, mr = 0;
             const int want = ms.sscanf(s.c_str(), " %c %d %d ( %f , %f , %f ) %f ", &mc, &ma, &mb, &mx, &my, &mz, &mr);
             Scanner sc(s);
-            sc.space().chr(c).i32(a).i32(b).space().literal('(').f32(x).space().literal(',').f32(y).space()
-                .literal(',').f32(z).space().literal(')').f32(r).space();
+            sc.space()
+                .chr(c)
+                .i32(a)
+                .i32(b)
+                .space()
+                .literal('(')
+                .f32(x)
+                .space()
+                .literal(',')
+                .f32(y)
+                .space()
+                .literal(',')
+                .f32(z)
+                .space()
+                .literal(')')
+                .f32(r)
+                .space();
             bool same = sc.result() == want;
             const int n = sc.fields();
             if (same && n >= 1) same = c == mc;
@@ -600,8 +687,9 @@ TEST("data: Scanner gegen sscanf (msvcrt.dll)") {
             if (same && n >= 6) same = same_float(z, mz);
             if (same && n >= 7) same = same_float(r, mr);
             if (!same && ++mismatches <= 10)
-                test::fail(__FILE__, __LINE__, "N-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " +
-                                                   std::to_string(sc.result()));
+                test::fail(__FILE__, __LINE__,
+                           "N-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " +
+                               std::to_string(sc.result()));
         }
         {
             char buf[64];
@@ -614,8 +702,9 @@ TEST("data: Scanner gegen sscanf (msvcrt.dll)") {
             if (same && sc.fields() >= 1) same = a == ma;
             if (same && sc.fields() >= 2) same = w == buf;
             if (!same && ++mismatches <= 10)
-                test::fail(__FILE__, __LINE__, "Wort-Format '" + s + "': sscanf " + std::to_string(want) +
-                                                   ", Scanner " + std::to_string(sc.result()));
+                test::fail(__FILE__, __LINE__,
+                           "Wort-Format '" + s + "': sscanf " + std::to_string(want) + ", Scanner " +
+                               std::to_string(sc.result()));
         }
     }
     CHECK_EQ(mismatches, 0);

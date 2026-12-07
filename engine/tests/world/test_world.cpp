@@ -133,8 +133,9 @@ MapFile test_map() {
     Model bridge;
     bridge.name = "Bridge01";
     bridge.class_name = "Bridge";
-    bridge.parts.push_back(make_part({{-2, -2, 5}, {2, -2, 5}, {2, 2, 5}, {-2, 2, 5}, {-2, -2, 4}, {2, -2, 4}, {2, 2, 4}, {-2, 2, 4}},
-                                     {{{0, 1, 2}, 1, 0}, {{0, 2, 3}, 1, 0}, {{4, 6, 5}, 1, 0}, {{4, 7, 6}, 0x80000001u, 2}}));
+    bridge.parts.push_back(
+        make_part({{-2, -2, 5}, {2, -2, 5}, {2, 2, 5}, {-2, 2, 5}, {-2, -2, 4}, {2, -2, 4}, {2, 2, 4}, {-2, 2, 4}},
+                  {{{0, 1, 2}, 1, 0}, {{0, 2, 3}, 1, 0}, {{4, 6, 5}, 1, 0}, {{4, 7, 6}, 0x80000001u, 2}}));
     bridge.bounds = bridge.parts[0].bounds;
     Model sky;
     sky.name = "Sky01";
@@ -181,8 +182,8 @@ int visible_polygons(const render::RecordingSceneSink& s, const CameraView& view
     return n;
 }
 
-const char* const kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6",
-                             "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6", "c2m7", "c3m1",
+const char* const kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
+                             "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
                              "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
 
 }  // namespace
@@ -387,7 +388,7 @@ TEST("world: World draw zeichnet nur sichtbare, nicht versteckte Instanzen, ohne
         }
         CHECK_EQ(p.clip_mask & ~va.frustum.full_mask(), 0u);
     }
-    CHECK_EQ(sa.polygons[0].texture, 1u);            // deck.ppm
+    CHECK_EQ(sa.polygons[0].texture, 1u);                  // deck.ppm
     CHECK_EQ(sa.polygons[2].texture, render::kNoTexture);  // Material ohne Verweis
     for (size_t k = 3; k < 7; ++k) {
         CHECK(sa.polygons[k].kind == render::PolyKind::WorldNoFog);
@@ -435,8 +436,10 @@ TEST("world: World lädt alle 25 Karten, c1m1a zeichnet über objects_centre") {
         }
         CHECK(diag.empty());
         const bool sky = w.instance_tree().leaf_count() < w.map().instances.size();
-        if (sky) ++with_sky;
-        else ++without_sky;
+        if (sky)
+            ++with_sky;
+        else
+            ++without_sky;
         std::printf("             %-8s %3zu Modelle, %4zu Instanzen, Himmel %s, %3zu Objekttexturen\n", name,
                     w.map().models.size(), w.map().instances.size(), sky ? "ja  " : "nein", tex.asked.size());
         CHECK(!tex.asked.empty());
@@ -452,22 +455,24 @@ TEST("world: World lädt alle 25 Karten, c1m1a zeichnet über objects_centre") {
         render::RecordingSceneSink sink;
         WorldDrawStats ds;
         w.draw(sink, view, &ds);
-        std::printf("             c1m1a Startpose: Mitte (%.1f, %.1f, %.1f), %u Instanzen gezeichnet, %u verworfen, "
-                    "%u Polygone, %d mit Ecke im Bild\n",
-                    c.x, c.y, *ground, ds.instances_drawn, ds.instances_culled, ds.polygons, visible_polygons(sink, view));
+        std::printf(
+            "             c1m1a Startpose: Mitte (%.1f, %.1f, %.1f), %u Instanzen gezeichnet, %u verworfen, "
+            "%u Polygone, %d mit Ecke im Bild\n",
+            c.x, c.y, *ground, ds.instances_drawn, ds.instances_culled, ds.polygons, visible_polygons(sink, view));
         CHECK(ds.polygons > 0u);
         CHECK(ds.instances_drawn > 0u);
         CHECK(!ds.sky);  // c1m1a hat keinen Himmel
         CHECK(all_polygons(sink));
         // Ansicht wie die Vorgabe von restta_mapshot: 160 m, Nicken 0,45, Richtung -2,2 rad gegen +x.
         const float hd = 160.0f * std::cos(0.45f);
-        const CameraView wide =
-            look_at_view(target + vec3{hd * std::cos(-2.2f), hd * std::sin(-2.2f), 160.0f * std::sin(0.45f)}, target, kW, kH);
+        const CameraView wide = look_at_view(
+            target + vec3{hd * std::cos(-2.2f), hd * std::sin(-2.2f), 160.0f * std::sin(0.45f)}, target, kW, kH);
         render::RecordingSceneSink sw;
         w.draw(sw, wide, &ds);
         const int seen = visible_polygons(sw, wide);
-        std::printf("             c1m1a weit: %u Instanzen gezeichnet, %u verworfen, %u Polygone, %d mit Ecke im Bild\n",
-                    ds.instances_drawn, ds.instances_culled, ds.polygons, seen);
+        std::printf(
+            "             c1m1a weit: %u Instanzen gezeichnet, %u verworfen, %u Polygone, %d mit Ecke im Bild\n",
+            ds.instances_drawn, ds.instances_culled, ds.polygons, seen);
         CHECK(ds.instances_drawn > 10u);
         CHECK(seen > 50);
         // Bodenhöhe auf der Brücke von c1m1a liegt über dem Gitter.

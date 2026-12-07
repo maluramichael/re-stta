@@ -13,7 +13,8 @@
 //   - Torzeilen (Trigger::Always, ohne Taste, Action::None, stop_after) beenden die Auswertung, sobald ihre Bedingung
 //     gilt (Rücksprünge nach L_47da73 bei Bit 0x200 und bei den Sondermodi).
 // Die Nachrichtennummern des Originals stehen nur als Kommentar an den Aktionen (architektur.md 5 und 12). Was eine
-// Aktion im Spiel bewirkt, entscheidet der Empfänger (HUD, Mission, Kamera); die Belegung meldet nur, was ausgelöst ist.
+// Aktion im Spiel bewirkt, entscheidet der Empfänger (HUD, Mission, Kamera); die Belegung meldet nur, was ausgelöst
+// ist.
 #pragma once
 
 #include <array>
@@ -39,7 +40,7 @@ enum class Guard : uint8_t {
     DebugToggleAllowed,  // Schalter "/": BindingContext::debug_toggle_allowed
     EscOnly,             // st[0] Bit 0x200 (L_47cb15)
     CommandIs1e,         // Kommando st+0x68 gleich 0x1e (L_47cb4e)
-    SpecialMode,        // Zustand st+0x50 gleich 0xf oder 0x10 (L_47cc42)
+    SpecialMode,         // Zustand st+0x50 gleich 0xf oder 0x10 (L_47cc42)
     DebugObject,         // Objekt aus Nachricht 0x122 an die Welt vorhanden (L_47d9c0)
     DebugCamera,         // dazu st[0] Bit 0x2 (Schalter "/" an)
 };
@@ -84,21 +85,21 @@ enum class Action : uint16_t {
 // Werte, die erst beim Auswerten feststehen.
 enum class Dynamic : uint8_t {
     None,
-    AShift,    // a = Umschalt gehalten (0x630)
-    BShift,    // b = Umschalt gehalten (0x71a)
-    AKeyDown,  // a = Taste gehalten (Ziffernblock -/+ Bits, siehe default_mission_bindings)
+    AShift,           // a = Umschalt gehalten (0x630)
+    BShift,           // b = Umschalt gehalten (0x71a)
+    AKeyDown,         // a = Taste gehalten (Ziffernblock -/+ Bits, siehe default_mission_bindings)
     EscCancelOrMenu,  // Aktion = CancelCommand, wenn esc_cancels_command(Kommando), sonst GameMenu (L_47cb7b)
 };
 
 struct Binding {
-    Key key = Key::Unknown;      // Unknown bei Trigger::Always
+    Key key = Key::Unknown;  // Unknown bei Trigger::Always
     Trigger trigger = Trigger::Released;
-    uint8_t mods = 0;            // verlangte Modifikatoren (ModCtrl, ModAlt), 0 = gleich welche
+    uint8_t mods = 0;  // verlangte Modifikatoren (ModCtrl, ModAlt), 0 = gleich welche
     Guard guard = Guard::None;
     Action action = Action::None;
     int16_t a = 0, b = 0;
     Dynamic dynamic = Dynamic::None;
-    bool stop_after = false;     // Treffer beendet die Auswertung
+    bool stop_after = false;  // Treffer beendet die Auswertung
 };
 
 // Zustand von st_UserInput, den die Belegung liest (vom Einsatz bereitgestellt). Die Auswertung arbeitet auf einer

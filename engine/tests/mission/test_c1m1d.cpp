@@ -351,8 +351,9 @@ TEST("mission: C1M1D Formation ohne gewählten Trupp zählt nicht, HUD-Bits gelt
     CHECK_EQ(r.last_dialogue(), 5);
 }
 
-TEST("mission: C1M1D Landung (DropshipLanded) und Ende einer Sequenz schreiben nur Logzeilen, alte Marke c1m1d_hud "
-     "wirkt nicht mehr") {
+TEST(
+    "mission: C1M1D Landung (DropshipLanded) und Ende einer Sequenz schreiben nur Logzeilen, alte Marke c1m1d_hud "
+    "wirkt nicht mehr") {
     Run r;
     // Tabellenlandung (13.20) und ein zweites Schiff: nur die erste Landung zählt (13.27 c).
     GameEvent land;
@@ -534,7 +535,7 @@ TEST("mission: C1M1D Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     };
     uint32_t one;
     std::memcpy(&one, &v.camera_seconds, 4);
-    CHECK(in_code(0x4ebe00, 113, le32(0x68, one)));                                     // push 0x3f800000
+    CHECK(in_code(0x4ebe00, 113, le32(0x68, one)));                                      // push 0x3f800000
     CHECK(in_code(0x4ebe00, 113, le32(0x68, static_cast<uint32_t>(v.objective_base))));  // push 0x283
     CHECK(in_code(0x4ec690, 435, le32(0, 0xbf800000u)));                                 // Blick y = -1
     CHECK(in_code(0x4ec690, 435, {0x83, 0xff, static_cast<uint8_t>(v.squad_size)}));     // cmp edi, 6

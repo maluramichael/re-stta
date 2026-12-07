@@ -83,7 +83,7 @@ public:
 
     void set_world_paused(bool paused);  // Global 0x5b18a8: Objektphasen und Zeitfaktor aus
     bool world_paused() const;
-    void request_quit();                 // quit_request 0x533f60
+    void request_quit();  // quit_request 0x533f60
     bool quit_requested() const;
 
     // Läuft bis request_quit, Fenster zu, max_ticks oder max_frames. Rückgabe: Exit-Code.

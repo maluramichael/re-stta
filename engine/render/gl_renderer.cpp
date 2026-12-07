@@ -31,7 +31,9 @@ Argb scale_alpha(Argb colour, float factor) {
 }
 
 // Punkt mit dem oberen 3x4-Teil einer Matrix (vec3_transform_affine_10015c30: ohne Teilung durch w).
-vec3 transform_affine(const mat4& m, vec3 p) { return (m * vec4{p.x, p.y, p.z, 1.0f}).xyz(); }
+vec3 transform_affine(const mat4& m, vec3 p) {
+    return (m * vec4{p.x, p.y, p.z, 1.0f}).xyz();
+}
 
 }  // namespace
 
@@ -207,19 +209,33 @@ void Renderer::shutdown() {
     m.window = nullptr;
 }
 
-bool Renderer::ready() const { return impl_->ready; }
+bool Renderer::ready() const {
+    return impl_->ready;
+}
 
-const GlApi& Renderer::gl_api() const { return impl_->gl; }
+const GlApi& Renderer::gl_api() const {
+    return impl_->gl;
+}
 
-Display& Renderer::display() { return impl_->display; }
+Display& Renderer::display() {
+    return impl_->display;
+}
 
-const Display& Renderer::display() const { return impl_->display; }
+const Display& Renderer::display() const {
+    return impl_->display;
+}
 
-bool Renderer::set_logical_size(int width, int height) { return impl_->display.set_logical_size(width, height); }
+bool Renderer::set_logical_size(int width, int height) {
+    return impl_->display.set_logical_size(width, height);
+}
 
-void Renderer::set_texture_resolver(TextureResolver fn) { impl_->resolver = std::move(fn); }
+void Renderer::set_texture_resolver(TextureResolver fn) {
+    impl_->resolver = std::move(fn);
+}
 
-void Renderer::set_texture_alpha_query(TextureAlphaQuery fn) { impl_->alpha_query = std::move(fn); }
+void Renderer::set_texture_alpha_query(TextureAlphaQuery fn) {
+    impl_->alpha_query = std::move(fn);
+}
 
 GlTextureRef Renderer::create_texture_rgba(int width, int height, std::span<const uint8_t> rgba) {
     Impl& m = *impl_;
@@ -288,7 +304,9 @@ void Renderer::end_frame() {
     m.in_frame = false;
 }
 
-bool Renderer::in_frame() const { return impl_->in_frame; }
+bool Renderer::in_frame() const {
+    return impl_->in_frame;
+}
 
 void Renderer::clear(bool colour, bool depth, Argb colour_value) {
     Impl& m = *impl_;
@@ -303,11 +321,17 @@ void Renderer::set_view(const ViewParams& view) {
     m.backend.set_fog_colour(view.fog_colour);
 }
 
-const ViewParams& Renderer::view() const { return impl_->view; }
+const ViewParams& Renderer::view() const {
+    return impl_->view;
+}
 
-void Renderer::enable_pass(Pass pass, bool on) { impl_->queue.enable_pass(pass, on); }
+void Renderer::enable_pass(Pass pass, bool on) {
+    impl_->queue.enable_pass(pass, on);
+}
 
-bool Renderer::pass_enabled(Pass pass) const { return impl_->queue.pass_enabled(pass); }
+bool Renderer::pass_enabled(Pass pass) const {
+    return impl_->queue.pass_enabled(pass);
+}
 
 bool Renderer::submit_polygon(PolyKind kind, std::span<const PolyVertex> vertices, TextureId texture,
                               uint32_t clip_mask) {
@@ -336,10 +360,14 @@ bool Renderer::submit_polygon(PolyKind kind, std::span<const PolyVertex> vertice
                                                  : polygon_vertex(m.derived.terms, poly[i], fog);
     }
     bool ok;
-    if (sorted) ok = m.submit_sorted(texture, poly);
-    else ok = m.queue.submit(kind == PolyKind::Additive ? Pass::Additive : Pass::World, texture, m.screen);
-    if (ok) ++m.stats.polygons;
-    else ++m.stats.rejected;
+    if (sorted)
+        ok = m.submit_sorted(texture, poly);
+    else
+        ok = m.queue.submit(kind == PolyKind::Additive ? Pass::Additive : Pass::World, texture, m.screen);
+    if (ok)
+        ++m.stats.polygons;
+    else
+        ++m.stats.rejected;
     return ok;
 }
 
@@ -370,13 +398,15 @@ bool Renderer::submit_polygon_layer(Pass pass, std::span<const PolyVertex> verti
     m.screen.resize(poly.size());
     for (size_t i = 0; i < poly.size(); ++i) m.screen[i] = layer_vertex(m.derived.terms, poly[i], desc.blend);
     const bool ok = m.queue.submit(pass, texture, m.screen);
-    if (ok) ++m.stats.polygons;
-    else ++m.stats.rejected;
+    if (ok)
+        ++m.stats.polygons;
+    else
+        ++m.stats.rejected;
     return ok;
 }
 
-bool Renderer::submit_polygon_near_blend(std::span<const PolyVertex> vertices, TextureId texture,
-                                         uint32_t clip_mask, NearBlend nb) {
+bool Renderer::submit_polygon_near_blend(std::span<const PolyVertex> vertices, TextureId texture, uint32_t clip_mask,
+                                         NearBlend nb) {
     Impl& m = *impl_;
     if (!m.accept()) return false;
     if (vertices.size() < 3) {
@@ -400,15 +430,17 @@ bool Renderer::submit_polygon_near_blend(std::span<const PolyVertex> vertices, T
         // fcomp mit near: C0 (kleiner oder ungeordnet) lässt die Farbe; sonst Alpha mal (z - Bezug) · scale, der
         // Faktor als float abgelegt (Rechnung im x87, hier in double).
         if (v.pos.z >= nb.near_z) {
-            const float factor = static_cast<float>(
-                (static_cast<double>(v.pos.z) - static_cast<double>(ref_z)) * static_cast<double>(nb.scale));
+            const float factor = static_cast<float>((static_cast<double>(v.pos.z) - static_cast<double>(ref_z)) *
+                                                    static_cast<double>(nb.scale));
             v.colour = scale_alpha(v.colour, factor);
         }
         m.screen[i] = polygon_vertex(m.derived.terms, v, nb.fog);
     }
     const bool ok = m.submit_sorted(texture, poly);
-    if (ok) ++m.stats.polygons;
-    else ++m.stats.rejected;
+    if (ok)
+        ++m.stats.polygons;
+    else
+        ++m.stats.rejected;
     return ok;
 }
 
@@ -423,8 +455,10 @@ bool Renderer::submit_screen_polygon(std::span<const PolyVertex> vertices, Textu
     m.screen.resize(vertices.size());
     for (size_t i = 0; i < vertices.size(); ++i) m.screen[i] = hud_vertex(m.derived.terms, vertices[i]);
     const bool ok = m.queue.submit(Pass::Hud, texture, m.screen);
-    if (ok) ++m.stats.polygons;
-    else ++m.stats.rejected;
+    if (ok)
+        ++m.stats.polygons;
+    else
+        ++m.stats.rejected;
     return ok;
 }
 
@@ -438,15 +472,25 @@ void Renderer::draw_line_view(vec3 a, vec3 b, Argb colour_a, Argb colour_b) {
     impl_->line(a, b, colour_a, colour_b, false);
 }
 
-void Renderer::flush(bool include_hud) { impl_->flush(include_hud ? FlushKind::All : FlushKind::NoHud); }
+void Renderer::flush(bool include_hud) {
+    impl_->flush(include_hud ? FlushKind::All : FlushKind::NoHud);
+}
 
-void Renderer::flush_alpha() { impl_->flush(FlushKind::Alpha); }
+void Renderer::flush_alpha() {
+    impl_->flush(FlushKind::Alpha);
+}
 
-void Renderer::flush_hud() { impl_->flush(FlushKind::Hud); }
+void Renderer::flush_hud() {
+    impl_->flush(FlushKind::Hud);
+}
 
-const FrameStats& Renderer::stats() const { return impl_->stats; }
+const FrameStats& Renderer::stats() const {
+    return impl_->stats;
+}
 
-Argb Renderer::read_pixel(int window_x, int window_y) const { return impl_->backend.read_pixel(window_x, window_y); }
+Argb Renderer::read_pixel(int window_x, int window_y) const {
+    return impl_->backend.read_pixel(window_x, window_y);
+}
 
 Argb Renderer::read_logical_pixel(int x, int y) const {
     const vec2 c = impl_->display.logical_pixel_centre(x, y);
@@ -495,7 +539,9 @@ std::vector<uint8_t> Renderer::read_window_rgb(int& width, int& height) const {
     return out;
 }
 
-const BorderStats& Renderer::border_stats() const { return impl_->border_stats; }
+const BorderStats& Renderer::border_stats() const {
+    return impl_->border_stats;
+}
 
 void Renderer::restore_gl_state() {
     Impl& m = *impl_;

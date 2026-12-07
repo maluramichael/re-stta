@@ -44,7 +44,9 @@ std::unique_ptr<mission::MissionScene> EngineMissionHost::make_scene(const missi
     return s;
 }
 
-bool EngineMissionHost::loading_frame() { return links_.loading_frame ? links_.loading_frame() : true; }
+bool EngineMissionHost::loading_frame() {
+    return links_.loading_frame ? links_.loading_frame() : true;
+}
 
 void EngineMissionHost::settle_clock() {
     if (links_.settle_clock) links_.settle_clock();
@@ -193,16 +195,22 @@ void EngineMissionHost::remove(uint32_t handle) {
     compact();
 }
 
-TaskId EngineMissionHost::transition() const { return links_.transition ? links_.transition() : TaskId{}; }
+TaskId EngineMissionHost::transition() const {
+    return links_.transition ? links_.transition() : TaskId{};
+}
 
 void EngineMissionHost::log_line(std::string_view line) {
-    if (links_.log) links_.log(line);
-    else log::info("%.*s", static_cast<int>(line.size()), line.data());
+    if (links_.log)
+        links_.log(line);
+    else
+        log::info("%.*s", static_cast<int>(line.size()), line.data());
 }
 
 void EngineMissionHost::checkpoint(std::string_view name) {
-    if (links_.checkpoint) links_.checkpoint(name);
-    else log::info("[BTPROFILE]: [%.*s]", static_cast<int>(name.size()), name.data());
+    if (links_.checkpoint)
+        links_.checkpoint(name);
+    else
+        log::info("[BTPROFILE]: [%.*s]", static_cast<int>(name.size()), name.data());
 }
 
 void EngineMissionHost::draw_world(const DrawTime& t) {
@@ -253,12 +261,18 @@ debug::Registry::Handle EngineMissionHost::register_debug(debug::Registry& regis
 
 const char* mission_outcome_text(mission::MissionOutcome outcome) {
     switch (outcome) {
-        case mission::MissionOutcome::Running: return "läuft";
-        case mission::MissionOutcome::Won: return "gewonnen";
-        case mission::MissionOutcome::Lost: return "verloren";
-        case mission::MissionOutcome::Aborted: return "abgebrochen";
-        case mission::MissionOutcome::Restart: return "Neustart";
-        case mission::MissionOutcome::LieutenantDead: return "Leutnant tot";
+        case mission::MissionOutcome::Running:
+            return "läuft";
+        case mission::MissionOutcome::Won:
+            return "gewonnen";
+        case mission::MissionOutcome::Lost:
+            return "verloren";
+        case mission::MissionOutcome::Aborted:
+            return "abgebrochen";
+        case mission::MissionOutcome::Restart:
+            return "Neustart";
+        case mission::MissionOutcome::LieutenantDead:
+            return "Leutnant tot";
     }
     return "?";
 }
@@ -300,10 +314,18 @@ size_t EngineMissionHost::count(Kind kind) const {
         std::count_if(entries_.begin(), entries_.end(), [kind](const Entry& e) { return e.alive && e.kind == kind; }));
 }
 
-size_t EngineMissionHost::input_count() const { return count(Kind::Input); }
-size_t EngineMissionHost::draw_count() const { return count(Kind::Draw); }
-size_t EngineMissionHost::phase_count() const { return count(Kind::Phase); }
-size_t EngineMissionHost::tick_count() const { return count(Kind::Tick); }
+size_t EngineMissionHost::input_count() const {
+    return count(Kind::Input);
+}
+size_t EngineMissionHost::draw_count() const {
+    return count(Kind::Draw);
+}
+size_t EngineMissionHost::phase_count() const {
+    return count(Kind::Phase);
+}
+size_t EngineMissionHost::tick_count() const {
+    return count(Kind::Tick);
+}
 
 void EngineMissionHost::compact() {
     if (depth_ > 0) return;
@@ -313,7 +335,9 @@ void EngineMissionHost::compact() {
 
 // ---------------------------------------------------------------- Zug des Einsatzes
 
-int mission_platoon_slot(bool training) { return training ? game_data::kSlotTraining : game_data::kSlotInPlay; }
+int mission_platoon_slot(bool training) {
+    return training ? game_data::kSlotTraining : game_data::kSlotInPlay;
+}
 
 Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool training,
                                             const std::function<Result<game_data::PlatoonFile>()>& training_preset,
@@ -329,8 +353,8 @@ Result<MissionPlatoon> load_mission_platoon(const files::FileSystem& fs, bool tr
     if (!training || !training_preset) return Error{plt.error()};
     // Training ohne Spielstand (--mission vor dem ersten Training): Vorlage 0 wie der Knopf TR_1.
     auto made = training_preset();
-    if (!made) return Error{std::string(game_data::platoon_path(slot)) + ": " + plt.error() + "; Vorlage 0: " +
-                            made.error()};
+    if (!made)
+        return Error{std::string(game_data::platoon_path(slot)) + ": " + plt.error() + "; Vorlage 0: " + made.error()};
     MissionPlatoon m;
     m.file = made.take();
     m.from_preset = true;
@@ -365,7 +389,9 @@ std::vector<uint32_t> add_draw_layers(const std::function<uint32_t(DrawFn)>& add
 LoadingLayer::LoadingLayer(const files::FileSystem& fs, ui::TextureLookup textures)
     : fs_(fs), textures_(std::move(textures)) {}
 
-LoadingLayer::~LoadingLayer() { clear(); }
+LoadingLayer::~LoadingLayer() {
+    clear();
+}
 
 void LoadingLayer::clear() {
     screen_ = nullptr;
@@ -417,8 +443,14 @@ void ScaledCanvas::quad_rotated(ui::TextureId texture, const ui::RectF& dst, con
     target_.quad_rotated(texture, scaled(dst), uv, colour, angle, pivot_x * sx_, pivot_y * sy_);
 }
 
-void ScaledCanvas::push_clip(const ui::RectF& r) { target_.push_clip(scaled(r)); }
-void ScaledCanvas::pop_clip() { target_.pop_clip(); }
-void ScaledCanvas::set_layer(int sort_key) { target_.set_layer(sort_key); }
+void ScaledCanvas::push_clip(const ui::RectF& r) {
+    target_.push_clip(scaled(r));
+}
+void ScaledCanvas::pop_clip() {
+    target_.pop_clip();
+}
+void ScaledCanvas::set_layer(int sort_key) {
+    target_.set_layer(sort_key);
+}
 
 }  // namespace restta::app

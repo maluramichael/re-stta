@@ -86,8 +86,8 @@ void SphereTree::build(std::span<const Sphere> leaves, std::span<const uint32_t>
         size_t best = 0;
         float best_r = 0.0f;
         for (size_t k = 0; k < list.size(); ++k) {
-            const float r = merged_radius(nodes_[static_cast<size_t>(list[k])].sphere,
-                                          nodes_[static_cast<size_t>(first)].sphere);
+            const float r =
+                merged_radius(nodes_[static_cast<size_t>(list[k])].sphere, nodes_[static_cast<size_t>(first)].sphere);
             if (k == 0 || r < best_r) {
                 best = k;
                 best_r = r;

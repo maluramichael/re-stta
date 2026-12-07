@@ -65,8 +65,8 @@ struct World::Impl {
     Heightfield field;
     InstanceLeaves leaves;
     SphereTree tree;
-    std::vector<uint32_t> flags;          // Instanz +0x20 je Instanz
-    std::vector<uint32_t> class_flags;    // Modell +0x40 je Modell
+    std::vector<uint32_t> flags;              // Instanz +0x20 je Instanz
+    std::vector<uint32_t> class_flags;        // Modell +0x40 je Modell
     std::vector<render::TextureId> textures;  // je Material
 
     // Strahl (dir normiert, Länge len) gegen die Kartenobjekte wie ray_sphere_tree_trace_549420.
@@ -89,7 +89,8 @@ struct World::Impl {
 World::World() : impl_(std::make_unique<Impl>()) {}
 World::~World() = default;
 
-Status World::load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures, Diagnostics* diag) {
+Status World::load(const files::FileSystem& fs, std::string_view map, const TextureLookup& textures,
+                   Diagnostics* diag) {
     unload();
     const std::string ter = map_path(map, "terrain.ter");
     log::info("Loading terrain: [%s]...", ter.c_str());
@@ -145,11 +146,21 @@ Status World::load(MapFile map, const TextureLookup& textures, Diagnostics* diag
     return Ok{};
 }
 
-void World::unload() { *impl_ = Impl{}; }
-bool World::loaded() const { return impl_->loaded; }
-const MapFile& World::map() const { return impl_->map; }
-const Heightfield& World::heightfield() const { return impl_->field; }
-const SphereTree& World::instance_tree() const { return impl_->tree; }
+void World::unload() {
+    *impl_ = Impl{};
+}
+bool World::loaded() const {
+    return impl_->loaded;
+}
+const MapFile& World::map() const {
+    return impl_->map;
+}
+const Heightfield& World::heightfield() const {
+    return impl_->field;
+}
+const SphereTree& World::instance_tree() const {
+    return impl_->tree;
+}
 
 std::optional<float> World::ground_height(float x, float y) const {
     const Impl& m = *impl_;

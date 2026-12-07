@@ -84,7 +84,9 @@ Result run_with(int speed, bool headless, int max_ticks) {
     return {rig.log, rig.state};
 }
 
-restta::debug::Args args_of(const char* line) { return restta::debug::parse_line(line)->args; }
+restta::debug::Args args_of(const char* line) {
+    return restta::debug::parse_line(line)->args;
+}
 
 PictureNeed need(const char* line) {
     const auto p = restta::debug::parse_line(line);
@@ -133,7 +135,7 @@ TEST("app: Speed Zeitscheibe: teure Ticks geben nach 1/30 s zurück, der Rest bl
     rig.tick_cost = 0.01;
     rig.begin(c);
     const int first = rig.runner.run_due_ticks(rig.now);
-    CHECK_EQ(first, 4);  // 4 x 10 ms >= 33 ms
+    CHECK_EQ(first, 4);                               // 4 x 10 ms >= 33 ms
     CHECK_EQ(rig.runner.wait_seconds(rig.now), 0.0);  // vier Ticks sind noch offen
     CHECK(rig.runner.run_due_ticks(rig.now) >= 4);
 
@@ -312,9 +314,14 @@ TEST("app: Speed welcher Befehl ein Bild braucht") {
 }
 
 TEST("app: Speed Stücke eines Skripts: Zeile für Zeile, Blöcke am Stück") {
-    const std::vector<std::string> lines = {
-        "# Kopf", "", "echo a", "repeat 3", "  wait 1", "  if cmd \"units\" \"x\"", "    echo b", "  end", "end",
-        "while not cmd \"objectives\" \"fertig\"", "  wait 30", "end", "shot a.png", "repeat 2", "wait 1"};
+    const std::vector<std::string> lines = {"# Kopf",     "",
+                                            "echo a",     "repeat 3",
+                                            "  wait 1",   "  if cmd \"units\" \"x\"",
+                                            "    echo b", "  end",
+                                            "end",        "while not cmd \"objectives\" \"fertig\"",
+                                            "  wait 30",  "end",
+                                            "shot a.png", "repeat 2",
+                                            "wait 1"};
     using restta::app::next_chunk;
     auto c = next_chunk(lines, 0);
     CHECK_EQ(c.lines, static_cast<size_t>(1));

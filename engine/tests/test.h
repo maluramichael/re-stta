@@ -19,8 +19,8 @@ struct Registrar {
 
 // Fehler melden (Datei, Zeile, Text); zählt für den laufenden Test.
 void fail(const char* file, int line, const std::string& what);
-struct Abort {};   // von REQUIRE geworfen
-struct Skip {      // von SKIP geworfen
+struct Abort {};  // von REQUIRE geworfen
+struct Skip {     // von SKIP geworfen
     std::string reason;
 };
 
@@ -49,28 +49,29 @@ void check_eq(const A& a, const B& b, const char* expr, const char* file, int li
 
 #define TEST_CAT2(a, b) a##b
 #define TEST_CAT(a, b) TEST_CAT2(a, b)
-#define TEST(name)                                                                     \
-    static void TEST_CAT(test_fn_, __LINE__)();                                        \
-    static const test::Registrar TEST_CAT(test_reg_, __LINE__)(name, __FILE__,         \
-                                                                &TEST_CAT(test_fn_, __LINE__)); \
+#define TEST(name)                                                                                             \
+    static void TEST_CAT(test_fn_, __LINE__)();                                                                \
+    static const test::Registrar TEST_CAT(test_reg_, __LINE__)(name, __FILE__, &TEST_CAT(test_fn_, __LINE__)); \
     static void TEST_CAT(test_fn_, __LINE__)()
 
-#define CHECK(expr) \
-    ((expr) ? (void)0 : test::fail(__FILE__, __LINE__, "CHECK(" #expr ")"))
-#define REQUIRE(expr)                                                \
-    do {                                                             \
-        if (!(expr)) {                                               \
-            test::fail(__FILE__, __LINE__, "REQUIRE(" #expr ")");    \
-            throw test::Abort{};                                     \
-        }                                                            \
+#define CHECK(expr) ((expr) ? (void)0 : test::fail(__FILE__, __LINE__, "CHECK(" #expr ")"))
+#define REQUIRE(expr)                                             \
+    do {                                                          \
+        if (!(expr)) {                                            \
+            test::fail(__FILE__, __LINE__, "REQUIRE(" #expr ")"); \
+            throw test::Abort{};                                  \
+        }                                                         \
     } while (0)
 // Vergleich in einer Funktion: Parameter halten auch Temporäre (z.B. *optional) bis zum Ende des Aufrufs.
 #define CHECK_EQ(a, b) test::check_eq((a), (b), "CHECK_EQ(" #a ", " #b ")", __FILE__, __LINE__)
-#define CHECK_NEAR(a, b, eps)                                                                              \
-    do {                                                                                                   \
-        const double test_a_ = (a), test_b_ = (b);                                                         \
-        if (!(std::fabs(test_a_ - test_b_) <= (eps)))                                                      \
-            test::fail(__FILE__, __LINE__,                                                                 \
+#define CHECK_NEAR(a, b, eps)                                                                                \
+    do {                                                                                                     \
+        const double test_a_ = (a), test_b_ = (b);                                                           \
+        if (!(std::fabs(test_a_ - test_b_) <= (eps)))                                                        \
+            test::fail(__FILE__, __LINE__,                                                                   \
                        "CHECK_NEAR(" #a ", " #b "): " + test::show(test_a_) + " != " + test::show(test_b_)); \
     } while (0)
-#define SKIP(reason) throw test::Skip{reason}
+#define SKIP(reason)   \
+    throw test::Skip { \
+        reason         \
+    }

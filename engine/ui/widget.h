@@ -52,9 +52,9 @@ enum class PointerKind : uint8_t {
 // Zeigerereignis an ein Widget (Original Nachricht 0x815: an den Fokus, danach an den Treffer).
 struct PointerEvent {
     PointerKind kind = PointerKind::Move;
-    float x = 0, y = 0;                         // Spielcursor in logischen Pixeln
-    Widget* hit = nullptr;                      // oberstes Widget unter dem Zeiger (Treffertest des Takts)
-    const input::InputFrame* frame = nullptr;   // Eingabe des Takts (Tasten bei Keys)
+    float x = 0, y = 0;                        // Spielcursor in logischen Pixeln
+    Widget* hit = nullptr;                     // oberstes Widget unter dem Zeiger (Treffertest des Takts)
+    const input::InputFrame* frame = nullptr;  // Eingabe des Takts (Tasten bei Keys)
 };
 
 // Meldungen an den Besitzer des Baums (Bildschirm). Im Original gehen sie an den Elter-Empfänger der Knopfinstanz
@@ -74,8 +74,8 @@ enum class UiEvent : uint8_t {
 
 struct WidgetEvent {
     UiEvent type = UiEvent::Click;
-    Widget* widget = nullptr;                   // Absender
-    PointerKind pointer = PointerKind::Move;    // nur bei UiEvent::Pointer
+    Widget* widget = nullptr;                 // Absender
+    PointerKind pointer = PointerKind::Move;  // nur bei UiEvent::Pointer
 };
 
 using WidgetEventFn = std::function<void(const WidgetEvent&)>;
@@ -89,8 +89,8 @@ public:
     Widget(const Widget&) = delete;
     Widget& operator=(const Widget&) = delete;
 
-    int id = -1;    // Kennung aus der Namenstabelle (+ Versatz), Original Knoten +0x10
-    RectF rect;     // Original +0x30..+0x44 (Rechteck um die Mitte plus Mitte); hier linke obere Ecke und Größe
+    int id = -1;  // Kennung aus der Namenstabelle (+ Versatz), Original Knoten +0x10
+    RectF rect;   // Original +0x30..+0x44 (Rechteck um die Mitte plus Mitte); hier linke obere Ecke und Größe
     // Bit 2 "aktiv" der Knotenflags +0x4c (obj_set_flag4_4056e0 0x4056e0). Ohne trifft der Zeiger das Widget nicht
     // (child_hit_test_4047b0 0x4047b0), ein Knopf wird mit dem Normalbild und Farbe mal 0.3 gezeichnet (0x40668c).
     bool enabled = true;
@@ -200,8 +200,8 @@ public:
 
     Widget* focus() const { return focus_; }
     Widget* hover() const { return hover_; }
-    // message_813_if_changed_404360 0x404360: ist w schon Fokus, nichts; sonst den alten Fokus ohne Zwang abgeben (lehnt
-    // er ab, bleibt er und das Ergebnis ist false), dann w als Fokus und on_focus_gained. nullptr gibt nur ab.
+    // message_813_if_changed_404360 0x404360: ist w schon Fokus, nichts; sonst den alten Fokus ohne Zwang abgeben
+    // (lehnt er ab, bleibt er und das Ergebnis ist false), dann w als Fokus und on_focus_gained. nullptr gibt nur ab.
     bool set_focus(Widget* w);
     // message_deliver_814_404300 0x404300: on_focus_lost an den Fokus; mit Zwang oder Zustimmung ist danach keiner
     // Fokus (true), sonst bleibt er (false). Ohne Fokus true.

@@ -53,7 +53,9 @@ struct SynBlock {
     std::vector<SynEntry> entries;
 };
 
-void put32(std::vector<uint8_t>& b, size_t at, uint32_t v) { store_le32(b.data() + at, v); }
+void put32(std::vector<uint8_t>& b, size_t at, uint32_t v) {
+    store_le32(b.data() + at, v);
+}
 
 // POW-Datei wie der Exporter (Aufbau in data/pow.h).
 std::vector<uint8_t> build_pow(const std::vector<SynBlock>& blocks) {
@@ -221,7 +223,9 @@ Result<MapFile> parse(const std::vector<SynBlock>& blocks, Diagnostics* diag) {
     return parse_terrain_ter(build_pow(blocks), diag);
 }
 
-std::vector<uint8_t> bytes_of(std::string_view s) { return {s.begin(), s.end()}; }
+std::vector<uint8_t> bytes_of(std::string_view s) {
+    return {s.begin(), s.end()};
+}
 
 }  // namespace
 
@@ -505,8 +509,9 @@ TEST("world: Modelle über Blöcke zusammengeführt, höchstens 500") {
         std::vector<SynBlock> blocks = {{"TERR", {{"TERI", teri()}, {"TZFD", tzfd()}, {"TSUR", tsur()}}}};
         for (int i = 0; i < 502; ++i) {
             const std::string name = "M" + std::to_string(i);
-            blocks.push_back({"FOBF", {{"FOBJ", fobj(name, "Rock", 1, 0, kTri)},
-                                       {"FOBI", fobi(name, "Rock", static_cast<uint32_t>(i), mat4{}, {1, 2, 3})}}});
+            blocks.push_back({"FOBF",
+                              {{"FOBJ", fobj(name, "Rock", 1, 0, kTri)},
+                               {"FOBI", fobi(name, "Rock", static_cast<uint32_t>(i), mat4{}, {1, 2, 3})}}});
         }
         Diagnostics d;
         auto r = parse(blocks, &d);
@@ -537,9 +542,9 @@ TEST("world: dobjsample.dat Kopf und Farben wie fn_544720") {
     CHECK_EQ(c[0], 0xff102030u);
     CHECK_EQ(c[1], 0xff112131u);
     CHECK_EQ(c[2], 0xff122232u);
-    CHECK_EQ(c[8], 0xff122232u);                // x begrenzt auf 2
-    CHECK_EQ(c[kPointsX + 1], 0xff142434u);     // Zeile 1
-    CHECK_EQ(c[4 * kPointsX + 8], 0xff152535u); // x und y begrenzt
+    CHECK_EQ(c[8], 0xff122232u);                 // x begrenzt auf 2
+    CHECK_EQ(c[kPointsX + 1], 0xff142434u);      // Zeile 1
+    CHECK_EQ(c[4 * kPointsX + 8], 0xff152535u);  // x und y begrenzt
 
     // ORIGINAL: Das Leerzeichen am Ende von " %d %d " verschluckt ein Bildbyte, das wie Leerraum aussieht.
     std::vector<uint8_t> g = bytes_of("1 1\n");

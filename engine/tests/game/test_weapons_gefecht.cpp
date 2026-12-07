@@ -188,8 +188,8 @@ struct Fight {
             const FrameTime& t = clock.time();
             move(static_cast<float>(t.seconds_avg));  // Phase A
             proj.tick(units, events, t, tick);
-            bugs.tick(units, events, t, tick);        // Phase B
-            weapons.tick(units, events, t, tick);     // Phase C
+            bugs.tick(units, events, t, tick);     // Phase B
+            weapons.tick(units, events, t, tick);  // Phase C
             events.read(cursor, [this](const GameEvent& e) {
                 log.push_back(e);
                 if (e.kind == EventKind::UnitDamaged && e.a == kClaw)
@@ -218,7 +218,8 @@ struct Fight {
 void charge(Fight& f) {
     for (int i = 0; i < 6; ++i) {
         const int row = i / 3, column = i % 3;
-        f.soldier({static_cast<float>(-row) * 3.0f, static_cast<float>(column) * 3.0f - 3.0f + (row ? 1.5f : 0.0f), 0.0f});
+        f.soldier(
+            {static_cast<float>(-row) * 3.0f, static_cast<float>(column) * 3.0f - 3.0f + (row ? 1.5f : 0.0f), 0.0f});
     }
     f.warrior({14, -4, 0});
     f.warrior({14, 0, 0});
@@ -343,9 +344,9 @@ TEST("game: Gefecht Soldat unterwegs bleibt zum Kämpfen stehen") {
     };
     // dispatch_by_mode64_429e90: Tarnung und Normal nur nach einem Treffer, Angriffslust unter 12 m, Berserker nie.
     const Case cases[] = {
-        {Behaviour::Normal, 10.0f, false, false},     {Behaviour::Normal, 10.0f, true, true},
-        {Behaviour::Aggressive, 10.0f, false, true},  {Behaviour::Aggressive, 20.0f, true, false},
-        {Behaviour::Berserk, 10.0f, true, false},     {Behaviour::Stealth, 6.0f, true, true},
+        {Behaviour::Normal, 10.0f, false, false},    {Behaviour::Normal, 10.0f, true, true},
+        {Behaviour::Aggressive, 10.0f, false, true}, {Behaviour::Aggressive, 20.0f, true, false},
+        {Behaviour::Berserk, 10.0f, true, false},    {Behaviour::Stealth, 6.0f, true, true},
     };
     for (const Case& c : cases) {
         Fight f;

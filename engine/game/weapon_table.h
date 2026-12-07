@@ -22,10 +22,10 @@ enum class FireKind : uint8_t {
                // im Bogen zum Zielpunkt (Klasse 0xb0, entry_b0_message_453ec0)
     Melee,     // Nahkampf ohne Geschoss und ohne Treffsicherheitswurf, Bug-Klauen 0x45b800
     // Seit Welle 8 (w8-waffen):
-    Capture,   // Fanggewehr (Klasse 0xd8, entry_d8_message_46b9d0): legt das Netz an (Kind der Munition, Klasse 0xd9,
-               // entry_d9_message_4526a0), das dem Ziel folgt und es fängt; kein Schaden
-    Plasma,    // Waffe des Plasma-Bugs (Klasse 0xac, entry_ac_on_message_45c490): 0x23b ohne Wirkung, die Angriffsanimation
-               // schickt 0x23c und legt eine Plasmakugel (Typ 0x4c, Klasse 0xad) ohne Schaden an
+    Capture,  // Fanggewehr (Klasse 0xd8, entry_d8_message_46b9d0): legt das Netz an (Kind der Munition, Klasse 0xd9,
+              // entry_d9_message_4526a0), das dem Ziel folgt und es fängt; kein Schaden
+    Plasma,   // Waffe des Plasma-Bugs (Klasse 0xac, entry_ac_on_message_45c490): 0x23b ohne Wirkung, die
+              // Angriffsanimation schickt 0x23c und legt eine Plasmakugel (Typ 0x4c, Klasse 0xad) ohne Schaden an
 };
 
 // Abklingzeit der Klasse: Wert, mit dem attack_check_flags_42d650 die Zeit seit dem letzten Schuss vergleicht.
@@ -36,8 +36,8 @@ enum class CooldownRule : uint8_t {
 };
 
 struct WeaponClassEntry {
-    int32_t class_id = 0;          // Klassenkennung (Typkatalog +0x04, Tabelle 0x869f3c)
-    uint32_t handler = 0;          // Nachrichtenfunktion der Klasse (nur Beleg)
+    int32_t class_id = 0;  // Klassenkennung (Typkatalog +0x04, Tabelle 0x869f3c)
+    uint32_t handler = 0;  // Nachrichtenfunktion der Klasse (nur Beleg)
     FireKind kind = FireKind::Bullet;
     CooldownRule cooldown = CooldownRule::InverseSpd;
     float min_range = 0.0f;        // m: darunter Ergebnisbit 2 (Argument 13 von attack_check_flags_42d650)
@@ -56,7 +56,8 @@ std::span<const WeaponClassEntry> weapon_class_table();
 // Eintrag der Klasse; ohne Eintrag kFallbackClass mit class_id = -1.
 const WeaponClassEntry& weapon_class(int32_t class_id);
 
-// Klasse der Klappziele (POPTARGET, Rückruf 0x473b10, eingetragen von table_entry_f7_poptarget_473aa0); Typen 42 bis 44.
+// Klasse der Klappziele (POPTARGET, Rückruf 0x473b10, eingetragen von table_entry_f7_poptarget_473aa0); Typen 42
+// bis 44.
 inline constexpr int32_t kPopTargetClass = 0xf7;
 
 // ---------------------------------------------------------------- Einzelwerte mit Adresse
@@ -123,9 +124,9 @@ inline constexpr std::string_view kCaptureSequencePath = "Export/SSE/Specimen_Ca
 
 // Zielwahl nach Waffe und Ziel (cmd_allowed_for_type_429d40, aus target_find_nearest_423260): Ein gefangener Bug
 // (Antwort auf 0x24c ungleich 0) ist nie Ziel. Das Fanggewehr (Waffentypen 0xba, 0xbb) nimmt nur die Bugs 0xd, 0xf,
-// 0x10 bis 0x14, 0x17, 0x18, 0x1a bis 0x1c; Waffe 200 (0xc8) keine Kulisse und nicht 0x1e, 0x21, 0x22, 0x24, 0x2d, 0x2e,
-// 0x3c, 0x41; alle übrigen Waffen alles außer Typ 0x1e (die Gewehre 0x9e, 0x9f auch 0x1e). Wanzenlöcher (0x22) sind damit
-// für alle Waffen außer Fanggewehr und 200 Ziele, auch ohne Befehl.
+// 0x10 bis 0x14, 0x17, 0x18, 0x1a bis 0x1c; Waffe 200 (0xc8) keine Kulisse und nicht 0x1e, 0x21, 0x22, 0x24, 0x2d,
+// 0x2e, 0x3c, 0x41; alle übrigen Waffen alles außer Typ 0x1e (die Gewehre 0x9e, 0x9f auch 0x1e). Wanzenlöcher (0x22)
+// sind damit für alle Waffen außer Fanggewehr und 200 Ziele, auch ohne Befehl.
 bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_captured);
 bool capturable_bug_type(int32_t target_type);
 
@@ -134,17 +135,19 @@ bool capturable_bug_type(int32_t target_type);
 // außerhalb von Berserker). Danach gewinnt wieder der nächste erfasste Gegner.
 inline constexpr float kTargetRetainSeconds = std::bit_cast<float>(0x3ecccccdu);
 
-// Sonderwaffen (first_entry_type_in_set_42cfa0, Typen 0xa0, 0xa1, 0xaa bis 0xad, 0xba, 0xbb, 0xc0: Granatwerfer, Raketen,
-// Fanggewehr und weitere): ein Soldat feuert sie nie von selbst, weder im Stand noch unterwegs (cmd_target_step_4241d0,
-// dispatch_by_mode64_429e90 kehren ohne Nachricht 0x23b zurück), nur auf einen Befehl. Das ist die Antwort des
-// Originals auf Granaten im eigenen Team: Es gibt keine Prüfung auf Kameraden neben dem Ziel.
+// Sonderwaffen (first_entry_type_in_set_42cfa0, Typen 0xa0, 0xa1, 0xaa bis 0xad, 0xba, 0xbb, 0xc0: Granatwerfer,
+// Raketen, Fanggewehr und weitere): ein Soldat feuert sie nie von selbst, weder im Stand noch unterwegs
+// (cmd_target_step_4241d0, dispatch_by_mode64_429e90 kehren ohne Nachricht 0x23b zurück), nur auf einen Befehl. Das ist
+// die Antwort des Originals auf Granaten im eigenen Team: Es gibt keine Prüfung auf Kameraden neben dem Ziel.
 constexpr bool is_special_weapon(int32_t t) {
     return t == 0xa0 || t == 0xa1 || (t >= 0xaa && t <= 0xad) || t == 0xba || t == 0xbb || t == 0xc0;
 }
 // Ersatzwaffe, die select_best_entry_42b8b0 und list_select_next_423a40 erst zuletzt nehmen (Typ 0xb9).
 inline constexpr int32_t kLastResortWeaponType = 0xb9;
 // Klauen der Bugs (Typen 144 bis 148, Klasse 0xa6).
-constexpr bool is_claw_weapon(int32_t t) { return t >= 144 && t <= 148; }
+constexpr bool is_claw_weapon(int32_t t) {
+    return t >= 144 && t <= 148;
+}
 // Takt der Klaue des Kriegers (Typ 148): Die Klaue schlägt einmal je Angriffsanimation (entry_92_message_44fc80
 // Nachricht 0x21b aus den Ereignissen bei Bild 7 von "attack1" bzw. Bild 9 von "attack2"), auf die immer "attackpause"
 // folgt (anim_event_44fad0 Fall 3 und 0xb). Längen aus export/pows/cwarm.pdo in 1/4800 s: attack1 3680, attack2 4160
@@ -156,7 +159,9 @@ inline constexpr float kWarriorClawInterval = (3920.0f + 3840.0f) / 4800.0f;
 // entry_ae_message_456ad0) folgt ihrem Ziel mit der Geschwindigkeit ihres Bewegers (SPD mal 0,2777778) und explodiert
 // bei Abstand² <= 4 (0x55c3b0), an der Welt oder nach 8 s.
 inline constexpr float kHeavyRocketMinRange = 50.0f;
-constexpr bool is_heavy_rocket_launcher(int32_t t) { return t == 0xac || t == 0xad; }
+constexpr bool is_heavy_rocket_launcher(int32_t t) {
+    return t == 0xac || t == 0xad;
+}
 inline constexpr int32_t kRocketClass = 0xae;
 inline constexpr float kRocketLifetimeSeconds = 8.0f;
 

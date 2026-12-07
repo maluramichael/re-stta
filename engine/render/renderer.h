@@ -66,12 +66,12 @@ using TextureAlphaQuery = std::function<bool(TextureId)>;
 
 // Zähler des laufenden Bildes (ab begin_frame).
 struct FrameStats {
-    uint32_t polygons = 0;   // angenommene Polygone (nach dem Clipping übrig)
-    uint32_t culled = 0;     // vom Clipping ganz verworfene Polygone und Linien
-    uint32_t rejected = 0;   // abgelehnt: außerhalb eines Bildes, weniger als 3 Ecken, falscher Durchgang
-    uint32_t lines = 0;      // gezeichnete Linien
-    uint32_t batches = 0;    // GL-Zeichenaufrufe der Durchgänge
-    uint32_t vertices = 0;   // an GL übergebene Vertices der Durchgänge
+    uint32_t polygons = 0;  // angenommene Polygone (nach dem Clipping übrig)
+    uint32_t culled = 0;    // vom Clipping ganz verworfene Polygone und Linien
+    uint32_t rejected = 0;  // abgelehnt: außerhalb eines Bildes, weniger als 3 Ecken, falscher Durchgang
+    uint32_t lines = 0;     // gezeichnete Linien
+    uint32_t batches = 0;   // GL-Zeichenaufrufe der Durchgänge
+    uint32_t vertices = 0;  // an GL übergebene Vertices der Durchgänge
 };
 
 // Unscharfe Ränder seit dem Start (render/gl_border.cpp).
@@ -101,7 +101,7 @@ public:
     bool set_logical_size(int width, int height);
 
     // ---------------------------------------------------------------- Texturen
-    void set_texture_resolver(TextureResolver fn);  // ohne Rückruf: jede Kennung zeichnet mit der Weißtextur
+    void set_texture_resolver(TextureResolver fn);       // ohne Rückruf: jede Kennung zeichnet mit der Weißtextur
     void set_texture_alpha_query(TextureAlphaQuery fn);  // ohne: keine Textur hat Alpha
     // Hilfstextur des Renderers aus RGBA8-Pixeln (Zeilen von oben, w * h * 4 Byte), ohne Mipmaps, für Werkzeuge
     // und Tests; Spieltexturen lädt das Texturbackend (render/gl_texture_backend, w3-tex). Leer bei Fehler.
@@ -111,8 +111,8 @@ public:
 
     // ---------------------------------------------------------------- Bild
     // Beginn eines gezeichneten Bildes (nicht eines Ticks): Fenstergröße übernehmen, ganzes Fenster schwarz und
-    // Tiefe 1.0 löschen, Viewport auf das Bildrechteck der Anzeige (display().viewport()), Ansicht auf ViewParams{} zurück, Zähler auf 0. Was vom
-    // vorigen Bild noch gesammelt war, wird verworfen.
+    // Tiefe 1.0 löschen, Viewport auf das Bildrechteck der Anzeige (display().viewport()), Ansicht auf ViewParams{}
+    // zurück, Zähler auf 0. Was vom vorigen Bild noch gesammelt war, wird verworfen.
     void begin_frame();
     // Ende des Bildes wie SPPD_EndScene 0x10003670: unsortierte Durchgänge (mit HUD), sortierter Durchgang, HUD;
     // danach die unscharfen Ränder (Display-Option borders).

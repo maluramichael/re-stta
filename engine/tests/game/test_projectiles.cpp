@@ -203,7 +203,8 @@ TEST("game: Schaden nach Tabelle mit Panzerung") {
     const UnitId shooter = f.add(kSoldier, Side::Human, {0, 0, 0});
     const UnitId bug = f.add(kBug, Side::Computer, {5, 0, 0}, 35.0f);
     Unit& b = f.at(bug);
-    // Panzerung aus der Attributzeile (ARM 30): erst Panzerung, Gesundheit erst, wenn sie fällt (float_pair_step_4a5660).
+    // Panzerung aus der Attributzeile (ARM 30): erst Panzerung, Gesundheit erst, wenn sie fällt
+    // (float_pair_step_4a5660).
     CHECK_NEAR(f.proj.vitals(b).armor, 30.0f, 0.0f);
     const DamageResult r = f.proj.apply_damage(f.units, f.events, kRifle, shooter, {0, 0, 1}, b, 0.0f, b.position,
                                                {1, 0, 0}, 1.0f / 30.0f, f.tick);
@@ -234,8 +235,8 @@ TEST("game: Schaden nach Tabelle mit Panzerung") {
     CHECK(!n.applied);
     // Quelle ohne Flag 0x88 (fn_4a5280: Logzeile 0x56bc90): kein Schaden.
     f.at(bug).flags &= ~static_cast<uint32_t>(UnitInvulnerable);
-    const DamageResult z = f.proj.apply_damage(f.units, f.events, kBug, shooter, {}, f.at(bug), 0.0f, {}, {1, 0, 0},
-                                               1.0f / 30.0f, f.tick);
+    const DamageResult z =
+        f.proj.apply_damage(f.units, f.events, kBug, shooter, {}, f.at(bug), 0.0f, {}, {1, 0, 0}, 1.0f / 30.0f, f.tick);
     CHECK(!z.applied);
 }
 
@@ -291,9 +292,8 @@ TEST("game: Geschosse und Schussbilder zeichnen") {
     f.proj.launch(f.shot({0, 0, 1}, {30, 0, 0}), f.tick);
     f.proj.add_visual({ShotVisualKind::Tracer, {0, 0, 1}, {10, 0, 1}, 1, 1});
     f.proj.add_visual({ShotVisualKind::MuzzleFlash, {0, 0, 1}, {0, 0, 1}, 1, 1});
-    f.proj.set_texture_lookup([](std::string_view path) -> render::TextureId {
-        return path == "sprites/effects/muzzlf03.ppm" ? 7u : 0u;
-    });
+    f.proj.set_texture_lookup(
+        [](std::string_view path) -> render::TextureId { return path == "sprites/effects/muzzlf03.ppm" ? 7u : 0u; });
     f.step(1);
     world::CameraView view;  // Einheitsmatrix: Welt gleich Sichtraum
     render::RecordingSceneSink sink;

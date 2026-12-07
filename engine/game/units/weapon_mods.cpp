@@ -18,8 +18,8 @@ float WeaponMods::lookup(TypeId source, TypeId target) const {
     if (source < 0 || source >= kTypeCount || target < 0 || target >= kTypeCount) return 1.0f;  // ABWEICHUNG
     const int32_t row = source_row[static_cast<size_t>(source)];
     const int32_t col = target_col[static_cast<size_t>(target)];
-    if (row < 0 || col < 0) return 1.0f;                                   // ORIGINAL: fn_4a5280
-    if (row >= kWeaponModRows || col >= kWeaponModCols) return 1.0f;       // ABWEICHUNG
+    if (row < 0 || col < 0) return 1.0f;                              // ORIGINAL: fn_4a5280
+    if (row >= kWeaponModRows || col >= kWeaponModCols) return 1.0f;  // ABWEICHUNG
     return factor[static_cast<size_t>(row)][static_cast<size_t>(col)];
 }
 

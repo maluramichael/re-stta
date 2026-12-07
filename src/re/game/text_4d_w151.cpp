@@ -12,8 +12,12 @@ template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
-int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
+int to_i32(const void* p) {
+    return static_cast<int>(reinterpret_cast<uintptr_t>(p));
+}
 
 auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
 auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
@@ -94,64 +98,64 @@ const uint32_t (&g_consorts_per_wave_57820c)[3] = re::global<const uint32_t[3]>(
 int __cdecl c3m3_trigger_4d9d30(int a, void* p, int code) {
     int dialogue;
     switch (code) {
-    case 1: {
-        bt_log(str(0x577898));
-        at<uint32_t>(p, 0xc) |= 1;
-        const int r = to_i32(set_flag1_send_1713_4e8340(a, p, 0x5762c8));
-        at(p, 0xa0) = 0;
-        return r;
-    }
-    case 2: {
-        bt_log(str(0x577864));
-        at<uint32_t>(p, 0xc) |= 2;
-        set_view_params_4f9ce0(0x42fc0000, 0, 0, 1, static_cast<int>(0xffff0000));
-        send_b1d_via_5b7efc_4f9d90();
-        bt_log(str(0x57784c));
-        sound_stream_close_if_enabled_4f51c0(0x19);
-        const int r = sound_stream_play_4f5260(7);
-        at(p, 0xa0) = 0;
-        return r;
-    }
-    case 4:
-        bt_log(str(0x577838));
-        at<uint32_t>(p, 0xc) |= 4;
-        bt_log(str(0x57781c));
-        dialogue = 0x160;
-        break;
-    case 8:
-        bt_log(str(0x5777fc));
-        at<uint32_t>(p, 0xc) |= 8;
-        bt_log(str(0x5777e0));
-        dialogue = 0x161;
-        break;
-    case 0x10:
-        bt_log(str(0x5777cc));
-        at<uint32_t>(p, 0xc) |= 0x10;
-        bt_log(str(0x5777b0));
-        dialogue = 0x162;
-        break;
-    case 0x20:
-        bt_log(str(0x577798));
-        at<uint32_t>(p, 0xc) |= 0x20;
-        bt_log(str(0x57777c));
-        dialogue = 0x163;
-        break;
-    case 0x40: {
-        bt_log(str(0x577764));
-        // Nutzlast für 0x161d; das zweite Wort lässt das Original ungesetzt (hier 0).
-        int payload[5] = {0, 0, 0x3f400000, 0x3f800000, 0x40000000};
-        at<uint32_t>(p, 0xc) |= 0x40;
-        input_dispatch(global_5b7ef0_get(), 0x161d, to_i32(payload), 0);
-        const int r = sound_play_plain_volume_4f4c10(0x2b5, global_5b7f18_get() + 0x18);
-        at(p, 0xec) = r;
-        return r;
-    }
-    case 0x80:
-        bt_log(str(0x577544));
-        at<uint32_t>(p, 0xc) |= 0x80;
-        return static_cast<int>(handles_notify_5b8374_4f1880(2, 0, 0x41200000));
-    default:
-        return code - 1;
+        case 1: {
+            bt_log(str(0x577898));
+            at<uint32_t>(p, 0xc) |= 1;
+            const int r = to_i32(set_flag1_send_1713_4e8340(a, p, 0x5762c8));
+            at(p, 0xa0) = 0;
+            return r;
+        }
+        case 2: {
+            bt_log(str(0x577864));
+            at<uint32_t>(p, 0xc) |= 2;
+            set_view_params_4f9ce0(0x42fc0000, 0, 0, 1, static_cast<int>(0xffff0000));
+            send_b1d_via_5b7efc_4f9d90();
+            bt_log(str(0x57784c));
+            sound_stream_close_if_enabled_4f51c0(0x19);
+            const int r = sound_stream_play_4f5260(7);
+            at(p, 0xa0) = 0;
+            return r;
+        }
+        case 4:
+            bt_log(str(0x577838));
+            at<uint32_t>(p, 0xc) |= 4;
+            bt_log(str(0x57781c));
+            dialogue = 0x160;
+            break;
+        case 8:
+            bt_log(str(0x5777fc));
+            at<uint32_t>(p, 0xc) |= 8;
+            bt_log(str(0x5777e0));
+            dialogue = 0x161;
+            break;
+        case 0x10:
+            bt_log(str(0x5777cc));
+            at<uint32_t>(p, 0xc) |= 0x10;
+            bt_log(str(0x5777b0));
+            dialogue = 0x162;
+            break;
+        case 0x20:
+            bt_log(str(0x577798));
+            at<uint32_t>(p, 0xc) |= 0x20;
+            bt_log(str(0x57777c));
+            dialogue = 0x163;
+            break;
+        case 0x40: {
+            bt_log(str(0x577764));
+            // Nutzlast für 0x161d; das zweite Wort lässt das Original ungesetzt (hier 0).
+            int payload[5] = {0, 0, 0x3f400000, 0x3f800000, 0x40000000};
+            at<uint32_t>(p, 0xc) |= 0x40;
+            input_dispatch(global_5b7ef0_get(), 0x161d, to_i32(payload), 0);
+            const int r = sound_play_plain_volume_4f4c10(0x2b5, global_5b7f18_get() + 0x18);
+            at(p, 0xec) = r;
+            return r;
+        }
+        case 0x80:
+            bt_log(str(0x577544));
+            at<uint32_t>(p, 0xc) |= 0x80;
+            return static_cast<int>(handles_notify_5b8374_4f1880(2, 0, 0x41200000));
+        default:
+            return code - 1;
     }
     const int r = sound_play_dialogue_4f4c30(dialogue);
     at(p, 0xa0) = 0;
@@ -319,42 +323,42 @@ int __cdecl c3m4_update_4ddc50(int a, void* p) {
     const float t = at<float>(p, 0x60);
     int r = 0;
     switch (state) {
-    case 0:
-        return c3m4_begin_mission_4dde00(a, p);
-    case 1:
-        if (g_5b7b6c == 1) {
-            if (!(at<uint32_t>(p, 0) & 0x10000)) fn_4dde50(a, p, 0x10000);
-            g_5b7b6c = 0;
+        case 0:
+            return c3m4_begin_mission_4dde00(a, p);
+        case 1:
+            if (g_5b7b6c == 1) {
+                if (!(at<uint32_t>(p, 0) & 0x10000)) fn_4dde50(a, p, 0x10000);
+                g_5b7b6c = 0;
+            }
+            {
+                const uint32_t f = at<uint32_t>(p, 0);
+                if (!(f & 8) && (f & 4) && at<float>(p, 0x60) > g_float_55c344) r = fn_4dde50(a, p, 8);
+            }
+            if (!(at<uint8_t>(p, 0) & 0x10) && at(p, 0x1b4) == 0 && at<float>(p, 0x60) > g_float_55c340)
+                return fn_4dde50(a, p, 0x10);
+            return r;
+        case 2: {
+            uint32_t f = at<uint32_t>(p, 0);
+            if (!(f & 0x20) && (f & 0x10) && at<float>(p, 0x60) > g_float_55c340) r = fn_4dde50(a, p, 0x20);
+            f = at<uint32_t>(p, 0);
+            if (!(f & 0x80) && (f & 0x40) && at<float>(p, 0x60) > g_float_55c354) return fn_4dde50(a, p, 0x80);
+            return r;
         }
-        {
+        case 3: {
             const uint32_t f = at<uint32_t>(p, 0);
-            if (!(f & 8) && (f & 4) && at<float>(p, 0x60) > g_float_55c344) r = fn_4dde50(a, p, 8);
+            if (!(f & 0x10000) && (f & 0x4000) && dist_le_578200_4e05a0(p) == 1) return fn_4dde50(a, p, 0x10000);
+            return r;
         }
-        if (!(at<uint8_t>(p, 0) & 0x10) && at(p, 0x1b4) == 0 && at<float>(p, 0x60) > g_float_55c340)
-            return fn_4dde50(a, p, 0x10);
-        return r;
-    case 2: {
-        uint32_t f = at<uint32_t>(p, 0);
-        if (!(f & 0x20) && (f & 0x10) && at<float>(p, 0x60) > g_float_55c340) r = fn_4dde50(a, p, 0x20);
-        f = at<uint32_t>(p, 0);
-        if (!(f & 0x80) && (f & 0x40) && at<float>(p, 0x60) > g_float_55c354) return fn_4dde50(a, p, 0x80);
-        return r;
-    }
-    case 3: {
-        const uint32_t f = at<uint32_t>(p, 0);
-        if (!(f & 0x10000) && (f & 0x4000) && dist_le_578200_4e05a0(p) == 1) return fn_4dde50(a, p, 0x10000);
-        return r;
-    }
-    case 4:
-        at(p, 0x84) = 5;
-        return 4;
-    case 5: {
-        const uint32_t f = at<uint32_t>(p, 0);
-        if (!(f & 0x2000000) && (f & 0x20000) && t > g_float_55c380) r = fn_4dde50(a, p, 0x2000000);
-        return r;
-    }
-    default:
-        return static_cast<int>(state);
+        case 4:
+            at(p, 0x84) = 5;
+            return 4;
+        case 5: {
+            const uint32_t f = at<uint32_t>(p, 0);
+            if (!(f & 0x2000000) && (f & 0x20000) && t > g_float_55c380) r = fn_4dde50(a, p, 0x2000000);
+            return r;
+        }
+        default:
+            return static_cast<int>(state);
     }
 }
 RE_HOOK(0x4ddc50, c3m4_update_4ddc50, "56 8b 74 24 0c 57 8b 86 84 00 00 00");

@@ -219,11 +219,11 @@ TEST("mission: placement Geschosse, unbekannte Typen, Spieler und Zeilenarten") 
     const int rhino = 22;
     const Placement p = placement_ok(
         "C Human 1 1 -2 1\n"
-        "P ST_UNIT_TYPE_BUG_RHINO 1 (1,1,1) (1,0,0)\n"   // als Geschoss erklärt
+        "P ST_UNIT_TYPE_BUG_RHINO 1 (1,1,1) (1,0,0)\n"  // als Geschoss erklärt
         "F a.txt\n"
-        "P ST_UNIT_TYPE_NO_SUCH 1 (1,1,1) (1,0,0)\n"     // unbekannt
-        "P st_unit_type_bug_warrior 4 (1,1,1) (1,0,0)\n" // Typname ohne Groß-/Kleinschreibung, Platz 2 ohne Spieler
-        "p ST_UNIT_TYPE_BUG_WARRIOR 1 (1,1,1) (1,0,0)\n" // Kleinbuchstabe: Zeilenart übergangen
+        "P ST_UNIT_TYPE_NO_SUCH 1 (1,1,1) (1,0,0)\n"      // unbekannt
+        "P st_unit_type_bug_warrior 4 (1,1,1) (1,0,0)\n"  // Typname ohne Groß-/Kleinschreibung, Platz 2 ohne Spieler
+        "p ST_UNIT_TYPE_BUG_WARRIOR 1 (1,1,1) (1,0,0)\n"  // Kleinbuchstabe: Zeilenart übergangen
         "X egal\n",
         &d, [&](int type) { return type == rhino; });
     REQUIRE(p.units.size() == 1);
@@ -343,8 +343,7 @@ TEST("mission: PLParser Leerraum vor '=' und Kommentare werden übergangen") {
 
 TEST("mission: PLParser Schlüssel ohne Wert, falsche Werte") {
     Diagnostics d;
-    const UnitData u =
-        unit_ok("User=\nRank=\nLabel=\"open\nSetDormant= maybe\nName= \"7\"\nRank=\"\"\n", &d);
+    const UnitData u = unit_ok("User=\nRank=\nLabel=\"open\nSetDormant= maybe\nName= \"7\"\nRank=\"\"\n", &d);
     CHECK(!u.user.has_value());  // ABWEICHUNG: Absturz im Original
     CHECK(!u.label.has_value());
     CHECK(!u.dormant.has_value());
@@ -439,8 +438,7 @@ TEST("mission: Bugdaten brain_bughole_group nur bei Gehirnen") {
     const BugData b = bug_ok("brain_bughole_group = 12", 22, &d);
     CHECK(!b.brain_bughole_group.has_value());
     REQUIRE(d.size() == 1);
-    CHECK_EQ(d[0].text,
-             std::string("[BUG_UNIT] Bug text file contains brain_bughole_group but bug is not a brain."));
+    CHECK_EQ(d[0].text, std::string("[BUG_UNIT] Bug text file contains brain_bughole_group but bug is not a brain."));
     Diagnostics d2;
     bug_ok("brain_bughole_group = x", 14, &d2);
     REQUIRE(d2.size() == 1);
@@ -495,8 +493,9 @@ TEST("mission: load_mission_files sammelt Platzierung, Datendateien und Wanzenl�
     level.name = "C7M7";
     CHECK(!load_mission_files(fs, level, catalog()).ok());
     // Fehlende Datendatei: Einheit ohne Daten, Diagnose.
-    REQUIRE(fs.write_text("missions/c8m8/placement.txt", "C Computer 2 2 -3 0\nF none.txt\n"
-                                                         "P ST_UNIT_TYPE_BUG_RHINO 2 (1,1,1) (1,0,0)\n"));
+    REQUIRE(fs.write_text("missions/c8m8/placement.txt",
+                          "C Computer 2 2 -3 0\nF none.txt\n"
+                          "P ST_UNIT_TYPE_BUG_RHINO 2 (1,1,1) (1,0,0)\n"));
     level.name = "C8M8";
     Diagnostics d3;
     auto r3 = load_mission_files(fs, level, catalog(), &d3);
@@ -561,9 +560,10 @@ TEST("mission: Bugdaten-Schlüssel, Zeilenarten und übergangene Typen gegen die
     CHECK_EQ(exe.cstring(0x56a818), std::string(" %c "));
     CHECK_EQ(exe.cstring(0x560a74), std::string("rb"));
     Diagnostics d;
-    auto r = parse_placement("P ST_UNIT_TYPE_PE_BUGHOLE 2 (1,1,1) (1,0,0)\nP ST_UNIT_TYPE_BUG_RHINO 2 (1,1,1) (1,0,0)\n"
-                             "P x\nA\n",
-                             catalog(), &d, [](int t) { return t == 22; });
+    auto r = parse_placement(
+        "P ST_UNIT_TYPE_PE_BUGHOLE 2 (1,1,1) (1,0,0)\nP ST_UNIT_TYPE_BUG_RHINO 2 (1,1,1) (1,0,0)\n"
+        "P x\nA\n",
+        catalog(), &d, [](int t) { return t == 22; });
     CHECK(!r.ok());
     auto prefix = [&](uint32_t va) {
         const std::string s = exe.cstring(va);
@@ -597,7 +597,9 @@ TEST("mission: Bugdaten-Schlüssel, Zeilenarten und übergangene Typen gegen die
 namespace {
 
 bool is_mission_data_file(std::string_view name) {
-    const auto starts = [&](std::string_view p) { return name.size() >= p.size() && files::iequals(name.substr(0, p.size()), p); };
+    const auto starts = [&](std::string_view p) {
+        return name.size() >= p.size() && files::iequals(name.substr(0, p.size()), p);
+    };
     if (starts("bh_") || starts("missiontext.")) return false;
     for (const char* n : {"bstarnetwork.txt", "placement.txt", "interface.txt"})
         if (files::iequals(name, n)) return false;
@@ -655,7 +657,8 @@ TEST("mission: alle Platzierungen der Installation (977 P, 112 F)") {
     // Jede P-Zeile wird Einheit oder übergangener Typ, jede F-Zeile hängt an einer Einheit.
     CHECK_EQ(units + codes["placement.ignored_type"], 977);
     CHECK_EQ(bound, 112);
-    for (const auto& [code, n] : codes) CHECK_EQ(code + " " + std::to_string(n), "placement.ignored_type " + std::to_string(n));
+    for (const auto& [code, n] : codes)
+        CHECK_EQ(code + " " + std::to_string(n), "placement.ignored_type " + std::to_string(n));
 }
 
 TEST("mission: alle 25 Einsätze über load_mission_files, jede F-Datei gefunden") {
@@ -687,7 +690,7 @@ TEST("mission: alle 25 Einsätze über load_mission_files, jede F-Datei gefunden
     // Verschiedene F-Verweise je Einsatz zusammengezählt (eine Datei nennen zwei Einsätze: 38 Dateien); 31 der 69
     // Datendateien nennt keine F-Zeile.
     CHECK_EQ(data_files, 39);
-    CHECK_EQ(bug_units, 62);   // 54 Nashörner, 5 Hopper, 2 Gehirne, 1 Gemahl mit Datei
+    CHECK_EQ(bug_units, 62);  // 54 Nashörner, 5 Hopper, 2 Gehirne, 1 Gemahl mit Datei
     // Genau diese Diagnosen, sonst keine:
     // - plparser.skipped: "group = 1" und "group_dist = 10" in 15 verschiedenen Nashorn-Verweisen, dazu
     //   "brain_bughole_group = 12" aus c2m2/brain.txt in zwei Einsätzen: 15 * 2 + 2 = 32.

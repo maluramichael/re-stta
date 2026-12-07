@@ -1,5 +1,6 @@
 // Gemeinsames der Missionsskripte von Kapitel 3 (C3M1 bis C3M7, Paket w9-skripte-c3): Grundklasse mit Ereignisschleife,
-// Rückholung, Sequenzen, Dialogen, Zieltext und Marken, dazu kleine Helfer. Die Ablauflogik steht je Einsatz in c3mN.cpp.
+// Rückholung, Sequenzen, Dialogen, Zieltext und Marken, dazu kleine Helfer. Die Ablauflogik steht je Einsatz in
+// c3mN.cpp.
 //
 // Gemeinsame Abläufe des Originals, die hier einmal stehen:
 //   unit_count_flag_filter_497ba0 0x497ba0     lebende Mitglieder des Strike-Teams, die noch nicht an Bord sind
@@ -28,7 +29,8 @@
 
 namespace restta::mission::scripts {
 
-// Sprechkopf-Dialog (STTH_DEF): Zeilen zu drei int32 {Kopf, Sprache, Text} bis {-1, -1, 0}; def sind die ersten 24 Byte.
+// Sprechkopf-Dialog (STTH_DEF): Zeilen zu drei int32 {Kopf, Sprache, Text} bis {-1, -1, 0}; def sind die ersten 24
+// Byte.
 struct C3mDialogue {
     uint32_t address = 0;
     DialogueDef def;
@@ -44,8 +46,8 @@ struct C3mSequence {
 };
 
 // Eingehend: eine Nova-Bombe (ST_UNIT_TYPE_TECH_NOVABOMB) ist detoniert. Im Original schickt ihre Explosion 0x930 mit
-// 0xc4 an die Missionssteuerung (fn_4642e0), die es mit dem Ort an das Skript weiterreicht (fn_4edb00 L_4ef2dd). Für die
-// Engine gibt es dafür keine eigene Art (13.27 d): a = kC3mNovaBombType, pos = Ort. Leser: C3M1 und C3M7.
+// 0xc4 an die Missionssteuerung (fn_4642e0), die es mit dem Ort an das Skript weiterreicht (fn_4edb00 L_4ef2dd). Für
+// die Engine gibt es dafür keine eigene Art (13.27 d): a = kC3mNovaBombType, pos = Ort. Leser: C3M1 und C3M7.
 inline constexpr std::string_view kSignalC3mNovaBomb = "c3m_novabomb";
 inline constexpr int32_t kC3mNovaBombType = 0xc4;
 
@@ -79,7 +81,8 @@ protected:
     // Sprechkopf: Nummer = Index in der Dialogtabelle, Name "<Level>_Dialogue_<n>".
     void say(ScriptHost& host, std::span<const C3mDialogue> table, int index) const;
     // Sequenz mit der Kennung id (je Einsatz eindeutig, 13.27 b); Kamera nach der Tabelle.
-    void play_sequence(ScriptHost& host, int id, const C3mSequence& s, game::units::UnitId actor = game::units::kNoUnit);
+    void play_sequence(ScriptHost& host, int id, const C3mSequence& s,
+                       game::units::UnitId actor = game::units::kNoUnit);
     // SequenceEnded: true, wenn die Sequenz id lief (genau einmal je Start).
     bool sequence_ended(const game::GameEvent& e);
 

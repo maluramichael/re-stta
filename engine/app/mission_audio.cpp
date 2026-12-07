@@ -47,18 +47,18 @@ namespace rlog = restta::log;
 // Tod je Bug-Klasse (Klassen 0x8c bis 0x99, Nachrichtenfunktionen entry_XX_message_*). base_at: Operand der push
 // bzw. add-Anweisung, count_at: mov ecx,N (idiv) bzw. and eax,0x8000000X. 12 Einträge.
 constexpr std::array<DeathSound, 12> kDeathSounds = {{
-    {0x8c, 0x440190, {659, 1, 0x440cfa, 0, false}, {0, 0}},        // brandie
-    {0x8d, 0x4427b0, {622, 1, 0x443119, 0, false}, {0, 0}},        // chamdie1
-    {0x8e, 0x443c90, {666, 1, 0x4443cb, 0, false}, {0, 0}},        // chrtdie1
-    {0x8f, 0x444bf0, {633, 1, 0x445204, 0, false}, {0, 0}},        // chbmdie
-    {0x90, 0x445dc0, {645, 2, 0x44642c, 0x44641d, true}, {0, 0}},  // consdie1, consdie2
-    {0x92, 0x44fc80, {551, 5, 0x4506d7, 0x4506cf, false}, {0, 0}}, // warrdie1..5
+    {0x8c, 0x440190, {659, 1, 0x440cfa, 0, false}, {0, 0}},                       // brandie
+    {0x8d, 0x4427b0, {622, 1, 0x443119, 0, false}, {0, 0}},                       // chamdie1
+    {0x8e, 0x443c90, {666, 1, 0x4443cb, 0, false}, {0, 0}},                       // chrtdie1
+    {0x8f, 0x444bf0, {633, 1, 0x445204, 0, false}, {0, 0}},                       // chbmdie
+    {0x90, 0x445dc0, {645, 2, 0x44642c, 0x44641d, true}, {0, 0}},                 // consdie1, consdie2
+    {0x92, 0x44fc80, {551, 5, 0x4506d7, 0x4506cf, false}, {0, 0}},                // warrdie1..5
     {0x93, 0x450da0, {561, 3, 0x4517fa, 0x4517c5, false}, {0x4517ec, 0x4517de}},  // workdie1..3 (Sprungtabelle)
-    {0x94, 0x44a700, {655, 1, 0x44afe0, 0, false}, {0, 0}},        // rhnodie
-    {0x95, 0x44b840, {678, 3, 0x44c061, 0x44c052, false}, {0, 0}}, // roywdie1 (dreimal derselbe Pfad)
-    {0x96, 0x44cdc0, {595, 1, 0x44d5d7, 0, false}, {0, 0}},        // spitdie
-    {0x97, 0x44dd00, {602, 1, 0x44e3c4, 0, false}, {0, 0}},        // tankdie
-    {0x99, 0x448230, {611, 2, 0x448a16, 0x448a07, true}, {0, 0}},  // lavadie1 (zweimal derselbe Pfad)
+    {0x94, 0x44a700, {655, 1, 0x44afe0, 0, false}, {0, 0}},                       // rhnodie
+    {0x95, 0x44b840, {678, 3, 0x44c061, 0x44c052, false}, {0, 0}},                // roywdie1 (dreimal derselbe Pfad)
+    {0x96, 0x44cdc0, {595, 1, 0x44d5d7, 0, false}, {0, 0}},                       // spitdie
+    {0x97, 0x44dd00, {602, 1, 0x44e3c4, 0, false}, {0, 0}},                       // tankdie
+    {0x99, 0x448230, {611, 2, 0x448a16, 0x448a07, true}, {0, 0}},                 // lavadie1 (zweimal derselbe Pfad)
 }};
 
 constexpr RifleSounds kRifles = {
@@ -67,7 +67,10 @@ constexpr RifleSounds kRifles = {
     {757, 4, 0x469760, 0x469754, true},   // ricochet (Treffer auf Panzer)
     {757, 4, 0x469832, 0x469826, true},   // ricochet (Fehlschuss)
     {725, 1, 0x4632cc, 0, false},         // firelrB
-    21, 22, 25, 0.3f,
+    21,
+    22,
+    25,
+    0.3f,
 };
 
 constexpr int kVoiceVolume = 220;    // 0x4f3ab0: Lautstärke aller Einträge der Sprachgruppen
@@ -83,7 +86,9 @@ std::string vec_text(const vec3& v) {
 
 }  // namespace
 
-std::span<const DeathSound> death_sounds() { return kDeathSounds; }
+std::span<const DeathSound> death_sounds() {
+    return kDeathSounds;
+}
 
 const DeathSound* death_sound(int32_t class_id) {
     for (const DeathSound& d : kDeathSounds)
@@ -91,7 +96,9 @@ const DeathSound* death_sound(int32_t class_id) {
     return nullptr;
 }
 
-const RifleSounds& rifle_sounds() { return kRifles; }
+const RifleSounds& rifle_sounds() {
+    return kRifles;
+}
 
 std::vector<audio::SpeechLine> speech_lines(const mission::DialogueDef& def) {
     // Zwei Einträge zu 12 Byte (0x530700, Schrittweite 3 Wörter); Voice endet am ersten Kopf -1.
@@ -260,7 +267,8 @@ void MissionAudio::original_weapon(const std::vector<game::GameEvent>& batch, si
     if (e.b < 0 || e.b >= static_cast<int>(types.size())) return;
     const int32_t cls = types[static_cast<size_t>(e.b)].class_id;
     if (cls != kSmartRifleClass && cls != kLightRifleClass) return;
-    // Treffer: UnitDamaged desselben Schützen im selben Tick (Sofortschuss, game/weapons.cpp), vor seinem nächsten Schuss.
+    // Treffer: UnitDamaged desselben Schützen im selben Tick (Sofortschuss, game/weapons.cpp), vor seinem nächsten
+    // Schuss.
     const game::GameEvent* hit = nullptr;
     for (size_t j = index + 1; j < batch.size(); ++j) {
         const game::GameEvent& x = batch[j];
@@ -478,8 +486,7 @@ std::vector<std::string> MissionAudio::debug_lines() const {
     // Regeln (w7-hud-ton): Quelle je Ereignisart und Zähler.
     auto src = [](bool own) { return own ? "eigen" : "original"; };
     std::snprintf(buf, sizeof buf, "regeln: schuss %s, treffer %s, tod %s, befehl %s; zufall %s; gesichter %s",
-                  src(static_cast<bool>(rules_.weapon_fired)),
-                  rules_.projectile_hit ? "eigen" : "keine",
+                  src(static_cast<bool>(rules_.weapon_fired)), rules_.projectile_hit ? "eigen" : "keine",
                   src(static_cast<bool>(rules_.unit_killed)), rules_.order_issued ? "eigen" : "keine",
                   rng_ ? "eigener" : "keiner (erste Variante, keine Rufe)", face_of_ ? "ja" : "nein");
     out.emplace_back(buf);
@@ -501,11 +508,13 @@ std::vector<std::string> MissionAudio::debug_lines() const {
     std::snprintf(buf, sizeof buf, "regel_rufe: schrei 0x%x+%d bei %d %%, verwundet 0x%x+2 unter %.1f", kScreamEntry,
                   kScreamVariants, kScreamChance, kWoundEntry, static_cast<double>(kWoundRatio));
     out.emplace_back(buf);
-    static constexpr const char* kCueNames[] = {"schuss", "fehlschuss", "tod", "schrei", "verwundet", "befehl", "treffer"};
+    static constexpr const char* kCueNames[] = {"schuss",    "fehlschuss", "tod",    "schrei",
+                                                "verwundet", "befehl",     "treffer"};
     for (size_t i = 0; i < cues_.size(); ++i) {
         const CueCount& c = cues_[i];
-        std::snprintf(buf, sizeof buf, "zähler_%s: angefordert %" PRIu64 ", gespielt %" PRIu64
-                                       ", ausgeschlossen %" PRIu64 ", belegt %" PRIu64,
+        std::snprintf(buf, sizeof buf,
+                      "zähler_%s: angefordert %" PRIu64 ", gespielt %" PRIu64 ", ausgeschlossen %" PRIu64
+                      ", belegt %" PRIu64,
                       kCueNames[i], c.requested, c.played, c.culled, c.busy);
         out.emplace_back(buf);
     }
@@ -532,14 +541,14 @@ std::vector<std::string> MissionAudio::debug_lines() const {
 }
 
 void MissionAudio::register_debug(debug::Registry& registry) {
-    reg_ = debug::Registration(
-        registry, registry.add("sounds",
-                               "sounds: Ton des Einsatzes (Sprechkopf mit Restdauer, Effekte im letzten Tick, Regeln und Zähler je Ereignisart, Hörer, "
-                               "Ladegruppen, Musik)",
-                               [this](const debug::Args&, debug::Output& out) {
-                                   for (const std::string& line : debug_lines()) out.line(line);
-                                   return debug::Outcome::done();
-                               }));
+    reg_ = debug::Registration(registry, registry.add("sounds",
+                                                      "sounds: Ton des Einsatzes (Sprechkopf mit Restdauer, Effekte im "
+                                                      "letzten Tick, Regeln und Zähler je Ereignisart, Hörer, "
+                                                      "Ladegruppen, Musik)",
+                                                      [this](const debug::Args&, debug::Output& out) {
+                                                          for (const std::string& line : debug_lines()) out.line(line);
+                                                          return debug::Outcome::done();
+                                                      }));
 }
 
 }  // namespace restta::app

@@ -472,8 +472,7 @@ TEST("mission: C1M1B Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, static_cast<uint32_t>(v.line_rifle))));
     CHECK(in_code(0x4e8df0, 2334, le32(0x68, static_cast<uint32_t>(v.line_missile))));
     // Nachricht 0x932 (0x4e9468 bis 0x4e9495): cmp ecx, 0xa7 / 0xa8 / 0xbe / 0xbf (81 f9 imm32), 0x53 / 0x54 (83 f9).
-    for (const int w : {v.wrong_light_rifle[0], v.wrong_light_rifle[1], v.wrong_smart_rifle[0],
-                        v.wrong_smart_rifle[1]})
+    for (const int w : {v.wrong_light_rifle[0], v.wrong_light_rifle[1], v.wrong_smart_rifle[0], v.wrong_smart_rifle[1]})
         CHECK(in_code(0x4e9468, 0x30, {0x81, 0xf9, static_cast<uint8_t>(w), 0x00, 0x00, 0x00}));
     for (const int w : {v.wrong_missile[0], v.wrong_missile[1]})
         CHECK(in_code(0x4e9468, 0x30, {0x83, 0xf9, static_cast<uint8_t>(w)}));

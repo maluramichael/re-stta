@@ -21,52 +21,104 @@ T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
 
-inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
+inline uint32_t u32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
 
 // Originalfunktionen der DLL-CRT außerhalb dieser Datei (Namen wie die Nachbauten in src/d3d).
-auto crt_filbuf_10017f8d() { return d3d::orig<int __cdecl(uint8_t*)>(0x10017f8d); }  // Puffer nachfüllen (filbuf)
-auto crt_isspace_1001808e() { return d3d::orig<int __cdecl(int)>(0x1001808e); }       // isspace
-auto fn_10018a43() { return d3d::orig<int __cdecl(void*)>(0x10018a43); }     // free
-auto crt_malloc_10018991() { return d3d::orig<void* __cdecl(uint32_t)>(0x10018991); }
-auto crt_strncpy_100179f0() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0); }
-auto crt_lseek_1001a912() { return d3d::orig<LONG __cdecl(int, LONG, int)>(0x1001a912); }
-auto crt_free_osfhnd_1001ea60() { return d3d::orig<int __cdecl(int)>(0x1001ea60); }
-auto crt_get_osfhandle_1001eada() { return d3d::orig<intptr_t __cdecl(unsigned)>(0x1001eada); }
-auto crt_ungetc_1001ec9f() { return d3d::orig<int __cdecl(int, void*)>(0x1001ec9f); }
+auto crt_filbuf_10017f8d() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x10017f8d);
+}  // Puffer nachfüllen (filbuf)
+auto crt_isspace_1001808e() {
+    return d3d::orig<int __cdecl(int)>(0x1001808e);
+}  // isspace
+auto fn_10018a43() {
+    return d3d::orig<int __cdecl(void*)>(0x10018a43);
+}  // free
+auto crt_malloc_10018991() {
+    return d3d::orig<void* __cdecl(uint32_t)>(0x10018991);
+}
+auto crt_strncpy_100179f0() {
+    return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0);
+}
+auto crt_lseek_1001a912() {
+    return d3d::orig<LONG __cdecl(int, LONG, int)>(0x1001a912);
+}
+auto crt_free_osfhnd_1001ea60() {
+    return d3d::orig<int __cdecl(int)>(0x1001ea60);
+}
+auto crt_get_osfhandle_1001eada() {
+    return d3d::orig<intptr_t __cdecl(unsigned)>(0x1001eada);
+}
+auto crt_ungetc_1001ec9f() {
+    return d3d::orig<int __cdecl(int, void*)>(0x1001ec9f);
+}
 // Zeichenklassen über das Gebietsschema: (Art, Text, Länge, Ziel mit Länge Wörtern, Codepage, lcid, Fehlerflag)
 auto crt_getstringtype_1001ef5c() {
     return d3d::orig<int __cdecl(int, const uint8_t*, int, uint16_t*, int, int, int)>(0x1001ef5c);
 }
 // Datei öffnen: (Name, Open-Flags, Freigabemodus, Rechte), Rückgabe Deskriptor oder < 0
-auto fn_100200f3() { return d3d::orig<int __cdecl(const char*, int, int, int)>(0x100200f3); }
+auto fn_100200f3() {
+    return d3d::orig<int __cdecl(const char*, int, int, int)>(0x100200f3);
+}
 
 // Zustand der DLL-CRT
-int& g_errno_100cab64() { return d3d::global<int>(0x100cab64); }
-DWORD& g_doserrno_100cab68() { return d3d::global<DWORD>(0x100cab68); }
-int& g_buffers_allocated_100cab5c() { return d3d::global<int>(0x100cab5c); }  // wird beim Öffnen eines Stroms erhöht
-int& g_commode_100cad50() { return d3d::global<int>(0x100cad50); }  // Vorgabe der Stromflags (commit-Modus)
-int& g_mb_cur_max_1002b14c() { return d3d::global<int>(0x1002b14c); }
-uint8_t*& g_lead_table_1002af40() { return d3d::global<uint8_t*>(0x1002af40); }  // 2 Byte je Zeichen, Index -1 gültig
-int& g_mb_codepage_flag_100d242c() { return d3d::global<int>(0x100d242c); }  // ungleich 0: Doppelbyte-Zeichensatz
+int& g_errno_100cab64() {
+    return d3d::global<int>(0x100cab64);
+}
+DWORD& g_doserrno_100cab68() {
+    return d3d::global<DWORD>(0x100cab68);
+}
+int& g_buffers_allocated_100cab5c() {
+    return d3d::global<int>(0x100cab5c);
+}  // wird beim Öffnen eines Stroms erhöht
+int& g_commode_100cad50() {
+    return d3d::global<int>(0x100cad50);
+}  // Vorgabe der Stromflags (commit-Modus)
+int& g_mb_cur_max_1002b14c() {
+    return d3d::global<int>(0x1002b14c);
+}
+uint8_t*& g_lead_table_1002af40() {
+    return d3d::global<uint8_t*>(0x1002af40);
+}  // 2 Byte je Zeichen, Index -1 gültig
+int& g_mb_codepage_flag_100d242c() {
+    return d3d::global<int>(0x100d242c);
+}  // ungleich 0: Doppelbyte-Zeichensatz
 // Doppelbyte-Klassen, Index Zeichen + 1, Bit 4 = Führungsbyte
-uint8_t* g_mbctype_100d2540() { return &d3d::global<uint8_t>(0x100d2540); }
-bool is_lead_byte(uint8_t c) { return (g_mbctype_100d2540()[c + 1] & 4) != 0; }
+uint8_t* g_mbctype_100d2540() {
+    return &d3d::global<uint8_t>(0x100d2540);
+}
+bool is_lead_byte(uint8_t c) {
+    return (g_mbctype_100d2540()[c + 1] & 4) != 0;
+}
 
 // Fehlerabbildung: 8-Byte-Einträge (Windows-Code, C-Fehler) von 0x1002ad38 bis 0x1002aea0.
-uint32_t* g_errtab_1002ad38() { return &d3d::global<uint32_t>(0x1002ad38); }
-uint32_t* g_errtab_end_1002aea0() { return &d3d::global<uint32_t>(0x1002aea0); }
+uint32_t* g_errtab_1002ad38() {
+    return &d3d::global<uint32_t>(0x1002ad38);
+}
+uint32_t* g_errtab_end_1002aea0() {
+    return &d3d::global<uint32_t>(0x1002aea0);
+}
 
 // Handle-Tabelle: 32 Einträge zu 8 Byte je Block (+0 Win32-Handle, +4 Flags, +5 vorausgelesenes Zeichen),
 // Blockzeiger ab 0x100d3680, Anzahl der Deskriptoren in 0x100d3780.
-uint8_t** g_osfile_blocks_100d3680() { return &d3d::global<uint8_t*>(0x100d3680); }
-uint32_t& g_osfile_count_100d3780() { return d3d::global<uint32_t>(0x100d3780); }
+uint8_t** g_osfile_blocks_100d3680() {
+    return &d3d::global<uint8_t*>(0x100d3680);
+}
+uint32_t& g_osfile_count_100d3780() {
+    return d3d::global<uint32_t>(0x100d3780);
+}
 uint8_t* osfile_entry(unsigned fh) {
     return g_osfile_blocks_100d3680()[static_cast<int>(fh) >> 5] + (fh & 0x1f) * 8;
 }
 
 // Stromtabelle: Zeiger auf FILE-Blöcke zu 0x20 Byte, Anzahl in 0x100d3660.
-uint8_t**& g_piob_100d2648() { return d3d::global<uint8_t**>(0x100d2648); }
-int& g_nstream_100d3660() { return d3d::global<int>(0x100d3660); }
+uint8_t**& g_piob_100d2648() {
+    return d3d::global<uint8_t**>(0x100d2648);
+}
+int& g_nstream_100d3660() {
+    return d3d::global<int>(0x100d3660);
+}
 
 // Zellen für die naked-Rümpfe: jeder Zugriff des Originals auf eine absolute Adresse X der DLL geht über va_X =
 // X + delta (fill_cells_dc2 vor dem Setzen der Hooks). Speicheroperanden als push r / mov r, va_X / Befehl mit
@@ -74,7 +126,9 @@ int& g_nstream_100d3660() { return d3d::global<int>(0x100d3660); }
 // einen vorab reservierten Stapelplatz, Adressen als Direktwert als mov reg, [va_X], Aufrufe als call [va_X],
 // Sprung in fremden Code als jmp [va_X]. mov/push/pop ändern weder Flags noch x87. Alle übrigen Befehle sind
 // bytegleich mit dem Original (geprüft per dumpbin gegen die DLL).
-uint32_t resolve_va(uint32_t a) { return u32(&d3d::global<char>(a)); }
+uint32_t resolve_va(uint32_t a) {
+    return u32(&d3d::global<char>(a));
+}
 
 uint32_t va_1001808e;
 uint32_t va_100197b0;
@@ -2189,10 +2243,20 @@ uint8_t* __cdecl crt_openfile_1001cfab(const char* name, const char* mode, int s
     bool seen_cn = false;
     bool seen_rs = false;
     switch (*mode) {
-        case 'a': oflag = 0x109; sflag |= 2; break;
-        case 'r': oflag = 0; sflag |= 1; break;
-        case 'w': oflag = 0x301; sflag |= 2; break;
-        default: return nullptr;
+        case 'a':
+            oflag = 0x109;
+            sflag |= 2;
+            break;
+        case 'r':
+            oflag = 0;
+            sflag |= 1;
+            break;
+        case 'w':
+            oflag = 0x301;
+            sflag |= 2;
+            break;
+        default:
+            return nullptr;
     }
     bool valid = true;
     for (;;) {
@@ -2200,7 +2264,10 @@ uint8_t* __cdecl crt_openfile_1001cfab(const char* name, const char* mode, int s
         if (c == 0 || !valid) break;
         switch (c) {
             case 'T':
-                if (oflag & 0x1000) valid = false; else oflag |= 0x1000;
+                if (oflag & 0x1000)
+                    valid = false;
+                else
+                    oflag |= 0x1000;
                 break;
             case '+':
                 if (oflag & 2) {
@@ -2211,27 +2278,58 @@ uint8_t* __cdecl crt_openfile_1001cfab(const char* name, const char* mode, int s
                 }
                 break;
             case 'D':
-                if (oflag & 0x40) valid = false; else oflag |= 0x40;
+                if (oflag & 0x40)
+                    valid = false;
+                else
+                    oflag |= 0x40;
                 break;
             case 'R':
-                if (seen_rs) { valid = false; } else { seen_rs = true; oflag |= 0x10; }
+                if (seen_rs) {
+                    valid = false;
+                } else {
+                    seen_rs = true;
+                    oflag |= 0x10;
+                }
                 break;
             case 'S':
-                if (seen_rs) { valid = false; } else { seen_rs = true; oflag |= 0x20; }
+                if (seen_rs) {
+                    valid = false;
+                } else {
+                    seen_rs = true;
+                    oflag |= 0x20;
+                }
                 break;
             case 'b':
-                if (oflag & 0xc000) valid = false; else oflag |= 0x8000;
+                if (oflag & 0xc000)
+                    valid = false;
+                else
+                    oflag |= 0x8000;
                 break;
             case 'c':
-                if (seen_cn) { valid = false; } else { seen_cn = true; sflag |= 0x4000; }
+                if (seen_cn) {
+                    valid = false;
+                } else {
+                    seen_cn = true;
+                    sflag |= 0x4000;
+                }
                 break;
             case 'n':
-                if (seen_cn) { valid = false; } else { seen_cn = true; sflag &= ~0x4000u; }
+                if (seen_cn) {
+                    valid = false;
+                } else {
+                    seen_cn = true;
+                    sflag &= ~0x4000u;
+                }
                 break;
             case 't':
-                if (oflag & 0xc000) valid = false; else oflag |= 0x4000;
+                if (oflag & 0xc000)
+                    valid = false;
+                else
+                    oflag |= 0x4000;
                 break;
-            default: valid = false; break;
+            default:
+                valid = false;
+                break;
         }
     }
     const int fh = fn_100200f3()(name, static_cast<int>(oflag), shflag, 0x1a4);

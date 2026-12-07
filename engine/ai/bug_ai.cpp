@@ -19,7 +19,7 @@ using game::units::UnitList;
 
 namespace {
 
-constexpr float kNoTargetDistSq = 1e17f;     // 0x5bb1a2bc
+constexpr float kNoTargetDistSq = 1e17f;       // 0x5bb1a2bc
 constexpr float kRandScale = 1.0f / 32767.0f;  // 0x55c4ac (3,0518509e-05)
 constexpr float kTwoPi = 6.28318530718f;
 
@@ -42,12 +42,18 @@ bool countdown(uint32_t& left, uint32_t elapsed, uint32_t period) {
 
 const char* order_name(OrderKind k) {
     switch (k) {
-        case OrderKind::None: return "None";
-        case OrderKind::Move: return "Move";
-        case OrderKind::Attack: return "Attack";
-        case OrderKind::Stop: return "Stop";
-        case OrderKind::Hold: return "Hold";
-        case OrderKind::Follow: return "Follow";
+        case OrderKind::None:
+            return "None";
+        case OrderKind::Move:
+            return "Move";
+        case OrderKind::Attack:
+            return "Attack";
+        case OrderKind::Stop:
+            return "Stop";
+        case OrderKind::Hold:
+            return "Hold";
+        case OrderKind::Follow:
+            return "Follow";
     }
     return "?";
 }
@@ -56,12 +62,18 @@ const char* order_name(OrderKind k) {
 
 const char* bug_ai_state_name(BugAiState s) {
     switch (s) {
-        case BugAiState::Idle: return "ruht";
-        case BugAiState::Choose: return "wählt";
-        case BugAiState::Approach: return "nähert";
-        case BugAiState::Wait: return "wartet";
-        case BugAiState::Attack: return "greift_an";
-        case BugAiState::Wander: return "wandert";
+        case BugAiState::Idle:
+            return "ruht";
+        case BugAiState::Choose:
+            return "wählt";
+        case BugAiState::Approach:
+            return "nähert";
+        case BugAiState::Wait:
+            return "wartet";
+        case BugAiState::Attack:
+            return "greift_an";
+        case BugAiState::Wander:
+            return "wandert";
     }
     return "?";
 }
@@ -88,7 +100,7 @@ std::optional<UnitId> find_target(const UnitList& units, const Unit& self, float
     units.for_each([&](const Unit& o) {
         if (kept) return;
         if (o.id == self.id || !o.alive() || o.has(game::units::UnitHidden)) return;
-        if (o.side == self.side) return;  // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123)
+        if (o.side == self.side) return;         // Maske +0x14 gegen die Gegner der eigenen Partei (Antwort 0x123)
         if (o.kind == UnitKind::Object) return;  // ohne Typ: kein Objekt der Spielerlisten
         if (excluded_target_type(o.type, true)) return;
         const float d2 = dist_sq(self.position, o.position);
@@ -250,8 +262,7 @@ void BugAi::wander(game::EventQueue& events, Unit& u, BugBrain& b) {
         order(events, u, b, OrderKind::Move, p, kNoUnit);
         break;
     }
-    b.wander_left_ms =
-        params_.wander_pause_min_ms + (span ? static_cast<uint32_t>(rand_.next()) % (span + 1) : 0u);
+    b.wander_left_ms = params_.wander_pause_min_ms + (span ? static_cast<uint32_t>(rand_.next()) % (span + 1) : 0u);
 }
 
 void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b) {
@@ -262,7 +273,8 @@ void BugAi::step(UnitList& units, game::EventQueue& events, Unit& u, BugBrain& b
         const bool had = b.target != kNoUnit;
         b.target = kNoUnit;
         b.target_dist = -1.0f;
-        if (had && (u.order.kind == OrderKind::Attack || u.order.kind == OrderKind::Move) && u.order.serial == b.last_serial)
+        if (had && (u.order.kind == OrderKind::Attack || u.order.kind == OrderKind::Move) &&
+            u.order.serial == b.last_serial)
             order(events, u, b, OrderKind::Stop, u.position, kNoUnit);
         u.target = kNoUnit;
         wander(events, u, b);
@@ -357,20 +369,19 @@ void BugAi::debug_lines(debug::Output& out) const {
     for (const auto& [id, b] : brains_) {
         const Unit* u = last_units_ ? last_units_->find(id) : nullptr;
         char line[256];
-        std::snprintf(line, sizeof line, "bug: id=%u typ=%d ki=%s ziel=%u abstand=%.2f halten=%.2f auftrag=%s aufträge=%u",
-                      static_cast<unsigned>(id), u ? static_cast<int>(u->type) : -1, bug_ai_state_name(b.state),
-                      static_cast<unsigned>(b.target), static_cast<double>(b.target_dist),
-                      static_cast<double>(b.retain), u ? order_name(u->order.kind) : "-",
-                      static_cast<unsigned>(b.orders));
+        std::snprintf(
+            line, sizeof line, "bug: id=%u typ=%d ki=%s ziel=%u abstand=%.2f halten=%.2f auftrag=%s aufträge=%u",
+            static_cast<unsigned>(id), u ? static_cast<int>(u->type) : -1, bug_ai_state_name(b.state),
+            static_cast<unsigned>(b.target), static_cast<double>(b.target_dist), static_cast<double>(b.retain),
+            u ? order_name(u->order.kind) : "-", static_cast<unsigned>(b.orders));
         std::string s = line;
         if (b.alarm != kNoUnit) s += " vergeltung=" + std::to_string(b.alarm);
         if (b.configured) {
             char extra[128];
-            std::snprintf(extra, sizeof extra, " daten: state=%d gruppe=%d aggression=%d psi=%d",
-                          b.settings.state ? *b.settings.state : -1,
-                          b.settings.groups.empty() ? -1 : b.settings.groups.back(),
-                          b.settings.aggression ? *b.settings.aggression : -1,
-                          b.settings.psi_level ? *b.settings.psi_level : -1);
+            std::snprintf(
+                extra, sizeof extra, " daten: state=%d gruppe=%d aggression=%d psi=%d",
+                b.settings.state ? *b.settings.state : -1, b.settings.groups.empty() ? -1 : b.settings.groups.back(),
+                b.settings.aggression ? *b.settings.aggression : -1, b.settings.psi_level ? *b.settings.psi_level : -1);
             s += extra;
         }
         out.line(s);
@@ -378,12 +389,11 @@ void BugAi::debug_lines(debug::Output& out) const {
 }
 
 debug::Registration BugAi::register_debug(debug::Registry& registry) {
-    return debug::Registration(
-        registry, registry.add("bugs", "bugs: KI der Bugs (Zustand, Ziel, Abstand, Auftrag)",
-                               [this](const debug::Args&, debug::Output& out) {
-                                   debug_lines(out);
-                                   return debug::Outcome::done();
-                               }));
+    return debug::Registration(registry, registry.add("bugs", "bugs: KI der Bugs (Zustand, Ziel, Abstand, Auftrag)",
+                                                      [this](const debug::Args&, debug::Output& out) {
+                                                          debug_lines(out);
+                                                          return debug::Outcome::done();
+                                                      }));
 }
 
 }  // namespace restta::ai

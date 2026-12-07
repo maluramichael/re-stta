@@ -44,7 +44,7 @@ class ScreenManager final : public ScreenHost {
 public:
     // Dauer von Ein- und Ausblende (0x3ecccccd = 0.4f in 0x52a450, 0x52c400).
     static constexpr float kDefaultFadeSeconds = 0.4f;
-    static constexpr float kFadeInTarget = 1.0f;   // 0x3f800000
+    static constexpr float kFadeInTarget = 1.0f;  // 0x3f800000
     static constexpr float kFadeOutTarget = 0.0f;
     // x der Blende: 0 Einblende, 1 Ausblende (0x1016 prüft x == 1).
     static constexpr int64_t kFadeInMark = 0;
@@ -97,10 +97,10 @@ public:
 private:
     struct Entry {
         std::unique_ptr<Screen> screen;
-        bool closing = false;   // close() aufgerufen
-        bool due = false;       // Ausblende zu Ende: wird am Ende dieses Ticks geschlossen
-        int64_t result = 0;     // Ergebnis des ersten close()
-        uint64_t order = 0;     // Reihenfolge der close()-Aufrufe
+        bool closing = false;  // close() aufgerufen
+        bool due = false;      // Ausblende zu Ende: wird am Ende dieses Ticks geschlossen
+        int64_t result = 0;    // Ergebnis des ersten close()
+        uint64_t order = 0;    // Reihenfolge der close()-Aufrufe
     };
 
     int index_of(const Screen* s) const;

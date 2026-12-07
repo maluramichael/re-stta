@@ -66,16 +66,16 @@ constexpr int kKindInfo = 3;
 constexpr int kKindUnit = 4;
 
 // Logzeilen des Originals (ohne Zeilenende).
-constexpr std::string_view kAppendageLog = "ST_PLACEMENT_LINE_APPENDAGE not implemented yet!";      // 0x56a6f8
-constexpr std::string_view kBadUnitLog = "Could not open placed unit, LINE=[";                      // 0x56a72c
-constexpr std::string_view kIgnoredLog = "Placement file loader: Ignoring unit type: \"";           // 0x56a754
-constexpr std::string_view kProjectileLog = "Placement file loader: Ignoring projectile type \"";   // 0x56a788
-constexpr std::string_view kInvalidLog = "PLParser: Invalid command [";                             // 0x56b06c
-constexpr std::string_view kBugUnknownLog = "Fail to recognise string: ";                           // 0x564734
+constexpr std::string_view kAppendageLog = "ST_PLACEMENT_LINE_APPENDAGE not implemented yet!";     // 0x56a6f8
+constexpr std::string_view kBadUnitLog = "Could not open placed unit, LINE=[";                     // 0x56a72c
+constexpr std::string_view kIgnoredLog = "Placement file loader: Ignoring unit type: \"";          // 0x56a754
+constexpr std::string_view kProjectileLog = "Placement file loader: Ignoring projectile type \"";  // 0x56a788
+constexpr std::string_view kInvalidLog = "PLParser: Invalid command [";                            // 0x56b06c
+constexpr std::string_view kBugUnknownLog = "Fail to recognise string: ";                          // 0x564734
 constexpr std::string_view kBugUnknownTail = " in(bughole:stBugHole_PlaceStringParsing)";
 constexpr std::string_view kNotBrainLog =
     "[BUG_UNIT] Bug text file contains brain_bughole_group but bug is not a brain.";  // 0x5646e4
-constexpr std::string_view kParseFailedLog = "[BUG_UNIT] Failed to parse line: ";    // 0x5646bc
+constexpr std::string_view kParseFailedLog = "[BUG_UNIT] Failed to parse line: ";     // 0x5646bc
 
 constexpr size_t kPlLineMax = 0x100;  // read_line_492df0(..., 0x100)
 
@@ -131,13 +131,17 @@ int32_t crt_atoi(std::string_view s) {
     return data::scan_i32(s, v) ? v : 0;
 }
 
-char lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+char lower(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 bool starts_with(std::string_view s, std::string_view prefix) {
     return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
 }
 
-data::Scanner& key_eq(data::Scanner& sc, std::string& name) { return sc.word(name).space().literal('=').space(); }
+data::Scanner& key_eq(data::Scanner& sc, std::string& name) {
+    return sc.word(name).space().literal('=').space();
+}
 
 // %i der CRT erkennt die Basis am Präfix; data/scan.h hat dafür keinen Leser, die Engine liest dezimal (ABWEICHUNG
 // nur bei führender 0 vor einer Ziffer oder x; in der Installation kommt es nicht vor).
@@ -172,25 +176,25 @@ public:
         if (!repeated) kind_char_ = c;
         const int kind = placement_line_kind(kind_char_);
         switch (kind) {
-        case kKindAppendage:
-            add(diag_, line, "placement.appendage", std::string(kAppendageLog));
-            return false;
-        case kKindPlayer:
-            player(s, line, repeated);
-            return true;
-        case kKindData:
-            data(s, line, repeated);
-            return true;
-        case kKindInfo:
-            info(s, line, repeated);
-            return true;
-        case kKindUnit:
-            unit(s, line);
-            return true;
-        default:
-            if (!repeated && kind_char_ != '#')
-                add(diag_, line, "placement.unknown_line", "Zeilenart übergangen: " + printable(s));
-            return true;
+            case kKindAppendage:
+                add(diag_, line, "placement.appendage", std::string(kAppendageLog));
+                return false;
+            case kKindPlayer:
+                player(s, line, repeated);
+                return true;
+            case kKindData:
+                data(s, line, repeated);
+                return true;
+            case kKindInfo:
+                info(s, line, repeated);
+                return true;
+            case kKindUnit:
+                unit(s, line);
+                return true;
+            default:
+                if (!repeated && kind_char_ != '#')
+                    add(diag_, line, "placement.unknown_line", "Zeilenart übergangen: " + printable(s));
+                return true;
         }
     }
 
@@ -207,8 +211,19 @@ private:
         data::Scanner sc(s);
         char c = 0;
         PlacementPlayer p;
-        sc.space().chr(c).space().word(p.name).space().i32(p.id).space().i32(p.unknown_14).space().i32(p.unknown_18)
-            .space().i32(p.unknown_1c).space();
+        sc.space()
+            .chr(c)
+            .space()
+            .word(p.name)
+            .space()
+            .i32(p.id)
+            .space()
+            .i32(p.unknown_14)
+            .space()
+            .i32(p.unknown_18)
+            .space()
+            .i32(p.unknown_1c)
+            .space();
         if (sc.fields() != 6) {
             if (!repeated) add(diag_, line, "placement.bad_player", "C-Zeile übergangen: " + printable(s));
             return;
@@ -259,10 +274,39 @@ private:
         data::Scanner sc(s);
         char c = 0;
         PlacementUnit u;
-        sc.space().chr(c).space().word(u.type_name).space().u32_wrap(u.owner_mask).space().literal('(').space()
-            .f32(u.position.x).space().literal(',').space().f32(u.position.y).space().literal(',').space()
-            .f32(u.position.z).space().literal(')').space().literal('(').space().f32(u.facing.x).space()
-            .literal(',').space().f32(u.facing.y).literal(',').space().f32(u.facing.z).space().literal(')');
+        sc.space()
+            .chr(c)
+            .space()
+            .word(u.type_name)
+            .space()
+            .u32_wrap(u.owner_mask)
+            .space()
+            .literal('(')
+            .space()
+            .f32(u.position.x)
+            .space()
+            .literal(',')
+            .space()
+            .f32(u.position.y)
+            .space()
+            .literal(',')
+            .space()
+            .f32(u.position.z)
+            .space()
+            .literal(')')
+            .space()
+            .literal('(')
+            .space()
+            .f32(u.facing.x)
+            .space()
+            .literal(',')
+            .space()
+            .f32(u.facing.y)
+            .literal(',')
+            .space()
+            .f32(u.facing.z)
+            .space()
+            .literal(')');
         if (sc.fields() < 9) {
             add(diag_, line, "placement.bad_unit", std::string(kBadUnitLog) + printable(s) + "]");
             return;
@@ -425,7 +469,9 @@ vec3 placement_facing(vec3 facing) {
     return {facing.x * inv, facing.y * inv, 0.0f};
 }
 
-std::string data_file_path(std::string_view ref) { return files::normalize(ref); }
+std::string data_file_path(std::string_view ref) {
+    return files::normalize(ref);
+}
 
 Result<Placement> parse_placement(std::string_view text, const game_data::UnitTypeLookup& types, Diagnostics* diag,
                                   const ProjectileTest& is_projectile) {
@@ -459,7 +505,9 @@ Result<Placement> load_placement(const files::FileSystem& fs, std::string_view m
 
 // ---- PLParser ------------------------------------------------------------------------------------------------
 
-std::span<const UnitDataKeyName> unit_data_keys() { return kUnitDataKeys; }
+std::span<const UnitDataKeyName> unit_data_keys() {
+    return kUnitDataKeys;
+}
 
 Result<UnitData> parse_unit_data(std::string_view text, Diagnostics* diag) {
     UnitData out;
@@ -521,77 +569,78 @@ Result<UnitData> parse_unit_data(std::string_view text, Diagnostics* diag) {
         }
         const std::string& v = *tok;
         switch (cmd) {
-        case UnitDataKey::User:
-            out.user = v;
-            break;
-        case UnitDataKey::Rank:
-            out.rank = crt_atoi(v);
-            break;
-        case UnitDataKey::AndFlagsC:
-        case UnitDataKey::ExcAndFlagsC:
-        case UnitDataKey::IncAndFlagsC:
-        case UnitDataKey::OrFlags:
-        case UnitDataKey::ExcOrFlags:
-        case UnitDataKey::IncOrFlags: {
-            FlagEdit& e = cmd == UnitDataKey::AndFlagsC || cmd == UnitDataKey::OrFlags         ? out.flags_18
-                          : cmd == UnitDataKey::ExcAndFlagsC || cmd == UnitDataKey::ExcOrFlags ? out.flags_3c
-                                                                                                : out.flags_38;
-            const auto bits = static_cast<uint32_t>(crt_atoi(v));
-            if (cmd == UnitDataKey::AndFlagsC || cmd == UnitDataKey::ExcAndFlagsC || cmd == UnitDataKey::IncAndFlagsC) {
-                e.keep &= ~bits;
-                e.set &= ~bits;
-            } else {
-                e.set |= bits;
-            }
-            break;
-        }
-        case UnitDataKey::ProfileId:
-            out.profile_id = crt_atoi(v);
-            break;
-        case UnitDataKey::Label:
-            // ABWEICHUNG: 0x49b310 kopiert ohne Grenze nach +0x100; hier ein eigener Text.
-            out.label = v;
-            break;
-        case UnitDataKey::Name: {
-            data::Scanner sc(v);  // "%d %d" 0x56b0b8
-            int32_t a = 0, b = 0;
-            sc.i32(a).space().i32(b);
-            if (sc.fields() != 2) {
-                // ABWEICHUNG: Das Original schickt die nicht gelesenen Zahlen als nicht belegte Stapelwerte.
-                add(diag, line, "plparser.bad_value", "Name ohne zwei Zahlen: " + printable(v));
+            case UnitDataKey::User:
+                out.user = v;
+                break;
+            case UnitDataKey::Rank:
+                out.rank = crt_atoi(v);
+                break;
+            case UnitDataKey::AndFlagsC:
+            case UnitDataKey::ExcAndFlagsC:
+            case UnitDataKey::IncAndFlagsC:
+            case UnitDataKey::OrFlags:
+            case UnitDataKey::ExcOrFlags:
+            case UnitDataKey::IncOrFlags: {
+                FlagEdit& e = cmd == UnitDataKey::AndFlagsC || cmd == UnitDataKey::OrFlags         ? out.flags_18
+                              : cmd == UnitDataKey::ExcAndFlagsC || cmd == UnitDataKey::ExcOrFlags ? out.flags_3c
+                                                                                                   : out.flags_38;
+                const auto bits = static_cast<uint32_t>(crt_atoi(v));
+                if (cmd == UnitDataKey::AndFlagsC || cmd == UnitDataKey::ExcAndFlagsC ||
+                    cmd == UnitDataKey::IncAndFlagsC) {
+                    e.keep &= ~bits;
+                    e.set &= ~bits;
+                } else {
+                    e.set |= bits;
+                }
                 break;
             }
-            out.name = std::make_pair(a, b);
-            break;
-        }
-        case UnitDataKey::SetDormant:
-        case UnitDataKey::Visible: {
-            const int b = crt_bool(v);
-            if (b < 0) {
-                add(diag, line, "plparser.bad_value", "weder true noch false: " + printable(v));
+            case UnitDataKey::ProfileId:
+                out.profile_id = crt_atoi(v);
+                break;
+            case UnitDataKey::Label:
+                // ABWEICHUNG: 0x49b310 kopiert ohne Grenze nach +0x100; hier ein eigener Text.
+                out.label = v;
+                break;
+            case UnitDataKey::Name: {
+                data::Scanner sc(v);  // "%d %d" 0x56b0b8
+                int32_t a = 0, b = 0;
+                sc.i32(a).space().i32(b);
+                if (sc.fields() != 2) {
+                    // ABWEICHUNG: Das Original schickt die nicht gelesenen Zahlen als nicht belegte Stapelwerte.
+                    add(diag, line, "plparser.bad_value", "Name ohne zwei Zahlen: " + printable(v));
+                    break;
+                }
+                out.name = std::make_pair(a, b);
                 break;
             }
-            (cmd == UnitDataKey::SetDormant ? out.dormant : out.visible) = b == 1;
-            break;
-        }
-        case UnitDataKey::DormantActivity:
-            out.dormant_activity = crt_atoi(v);
-            break;
-        case UnitDataKey::HpScale: {
-            // plparse_scale_493570: sscanf "%f" 0x569208 lässt scale bei Fehlschlag stehen; geprüft wird danach.
-            std::string_view in = v;
-            float f = 0;
-            if (data::scan_float(in, f)) scale = f;
-            if (scale > 0.0f && scale < 100.0f) scale_found = true;
-            break;
-        }
-        case UnitDataKey::AddWeapon:
-        case UnitDataKey::AddAmmo:
-        case UnitDataKey::Hp:
-        case UnitDataKey::Arm:
-        case UnitDataKey::Exp:
-        case UnitDataKey::Grade:
-            break;  // gelesen, ohne Wirkung
+            case UnitDataKey::SetDormant:
+            case UnitDataKey::Visible: {
+                const int b = crt_bool(v);
+                if (b < 0) {
+                    add(diag, line, "plparser.bad_value", "weder true noch false: " + printable(v));
+                    break;
+                }
+                (cmd == UnitDataKey::SetDormant ? out.dormant : out.visible) = b == 1;
+                break;
+            }
+            case UnitDataKey::DormantActivity:
+                out.dormant_activity = crt_atoi(v);
+                break;
+            case UnitDataKey::HpScale: {
+                // plparse_scale_493570: sscanf "%f" 0x569208 lässt scale bei Fehlschlag stehen; geprüft wird danach.
+                std::string_view in = v;
+                float f = 0;
+                if (data::scan_float(in, f)) scale = f;
+                if (scale > 0.0f && scale < 100.0f) scale_found = true;
+                break;
+            }
+            case UnitDataKey::AddWeapon:
+            case UnitDataKey::AddAmmo:
+            case UnitDataKey::Hp:
+            case UnitDataKey::Arm:
+            case UnitDataKey::Exp:
+            case UnitDataKey::Grade:
+                break;  // gelesen, ohne Wirkung
         }
     }
     if (scale_found) out.hp_scale = scale;
@@ -600,7 +649,9 @@ Result<UnitData> parse_unit_data(std::string_view text, Diagnostics* diag) {
 
 // ---- Bugdaten ------------------------------------------------------------------------------------------------
 
-std::span<const std::string_view> bug_data_keys() { return kBugDataKeys; }
+std::span<const std::string_view> bug_data_keys() {
+    return kBugDataKeys;
+}
 
 Result<BugData> parse_bug_data(std::string_view text, int unit_type, Diagnostics* diag) {
     BugData out;
@@ -621,81 +672,82 @@ Result<BugData> parse_bug_data(std::string_view text, int unit_type, Diagnostics
         while (k < kBugDataKeyCount && !starts_with(s, kBugDataKeys[static_cast<size_t>(k)])) ++k;
         std::string name;
         switch (k) {
-        case 0:  // Kommentar
-            break;
-        case 1: {  // state "%s = %d", nur 1 oder 2
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name).i32(v);
-            if (sc.fields() == 2 && static_cast<uint32_t>(v) < 3 && v != 0) {
-                out.state = v;
-            } else {
-                // ABWEICHUNG bei zu wenigen Feldern: das Original prüft den nicht belegten Stapelwert.
-                add(diag, line, "bug.no_effect", "state ohne Wert 1 oder 2: " + printable(s));
-            }
-            break;
-        }
-        case 2: {  // group "%s = %d"; ORIGINAL: trifft auch group_dist
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name).i32(v);
-            if (sc.fields() == 2) {
-                out.groups.push_back(v);
-            } else {
-                // ABWEICHUNG: Das Original trägt den nicht belegten Stapelwert als Gruppe ein.
-                add(diag, line, "bug.no_effect", "group ohne Zahl: " + printable(s));
-            }
-            break;
-        }
-        case 3:  // group_dist: nie erreicht, "group" steht davor und ist ein Präfix
-            break;
-        case 4: {  // aggression "%s = %i" direkt nach +0x54
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name);
-            check_radix(sc.rest(), line, diag, "bug.radix");
-            sc.i32(v);
-            if (sc.fields() == 2) {
-                out.level_54 = v;
-            } else {
-                add(diag, line, "bug.no_effect", "aggression ohne Zahl: " + printable(s));
-            }
-            break;
-        }
-        case 5: {  // psi_level "%s = %i", höchstens 5, nach +0x54
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name);
-            check_radix(sc.rest(), line, diag, "bug.radix");
-            sc.i32(v);
-            if (sc.fields() == 2) {
-                if (v > 5) v = 5;
-                out.level_54 = v;
-                out.psi_level = v;
-            } else {
-                // ABWEICHUNG: Das Original schreibt den nicht belegten Stapelwert nach +0x54.
-                add(diag, line, "bug.no_effect", "psi_level ohne Zahl: " + printable(s));
-            }
-            break;
-        }
-        case 6: {  // brain_bughole_group
-            if (!bug_type_has_brain(unit_type)) {
-                add(diag, line, "bug.not_brain", std::string(kNotBrainLog));
+            case 0:  // Kommentar
+                break;
+            case 1: {  // state "%s = %d", nur 1 oder 2
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name).i32(v);
+                if (sc.fields() == 2 && static_cast<uint32_t>(v) < 3 && v != 0) {
+                    out.state = v;
+                } else {
+                    // ABWEICHUNG bei zu wenigen Feldern: das Original prüft den nicht belegten Stapelwert.
+                    add(diag, line, "bug.no_effect", "state ohne Wert 1 oder 2: " + printable(s));
+                }
                 break;
             }
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name).i32(v);
-            if (sc.fields() == 2) {
-                out.brain_bughole_group = v;
-            } else {
-                add(diag, line, "bug.parse_failed", std::string(kParseFailedLog) + printable(s) + ".");
+            case 2: {  // group "%s = %d"; ORIGINAL: trifft auch group_dist
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name).i32(v);
+                if (sc.fields() == 2) {
+                    out.groups.push_back(v);
+                } else {
+                    // ABWEICHUNG: Das Original trägt den nicht belegten Stapelwert als Gruppe ein.
+                    add(diag, line, "bug.no_effect", "group ohne Zahl: " + printable(s));
+                }
+                break;
             }
-            break;
-        }
-        default:
-            add(diag, line, "bug.unknown", std::string(kBugUnknownLog) + printable(s) + std::string(kBugUnknownTail));
-            break;
+            case 3:  // group_dist: nie erreicht, "group" steht davor und ist ein Präfix
+                break;
+            case 4: {  // aggression "%s = %i" direkt nach +0x54
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name);
+                check_radix(sc.rest(), line, diag, "bug.radix");
+                sc.i32(v);
+                if (sc.fields() == 2) {
+                    out.level_54 = v;
+                } else {
+                    add(diag, line, "bug.no_effect", "aggression ohne Zahl: " + printable(s));
+                }
+                break;
+            }
+            case 5: {  // psi_level "%s = %i", höchstens 5, nach +0x54
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name);
+                check_radix(sc.rest(), line, diag, "bug.radix");
+                sc.i32(v);
+                if (sc.fields() == 2) {
+                    if (v > 5) v = 5;
+                    out.level_54 = v;
+                    out.psi_level = v;
+                } else {
+                    // ABWEICHUNG: Das Original schreibt den nicht belegten Stapelwert nach +0x54.
+                    add(diag, line, "bug.no_effect", "psi_level ohne Zahl: " + printable(s));
+                }
+                break;
+            }
+            case 6: {  // brain_bughole_group
+                if (!bug_type_has_brain(unit_type)) {
+                    add(diag, line, "bug.not_brain", std::string(kNotBrainLog));
+                    break;
+                }
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name).i32(v);
+                if (sc.fields() == 2) {
+                    out.brain_bughole_group = v;
+                } else {
+                    add(diag, line, "bug.parse_failed", std::string(kParseFailedLog) + printable(s) + ".");
+                }
+                break;
+            }
+            default:
+                add(diag, line, "bug.unknown",
+                    std::string(kBugUnknownLog) + printable(s) + std::string(kBugUnknownTail));
+                break;
         }
         buf.clear();
         if (newline) ++line;

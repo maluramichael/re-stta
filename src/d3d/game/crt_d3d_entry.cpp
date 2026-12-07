@@ -12,29 +12,69 @@
 namespace {
 
 // Startcode der CRT (Zählung der Anmeldungen, Versionsangaben, Kommandozeile, Umgebung)
-int& g_attach_count_100cab10() { return d3d::global<int>(0x100cab10); }
-uint32_t& g_osver_100cab70() { return d3d::global<uint32_t>(0x100cab70); }
-uint32_t& g_winver_100cab74() { return d3d::global<uint32_t>(0x100cab74); }
-uint32_t& g_winmajor_100cab78() { return d3d::global<uint32_t>(0x100cab78); }
-uint32_t& g_winminor_100cab7c() { return d3d::global<uint32_t>(0x100cab7c); }
-char*& g_cmdline_100d37a8() { return d3d::global<char*>(0x100d37a8); }
-void*& g_env_block_100cab14() { return d3d::global<void*>(0x100cab14); }
-int& g_exit_flag_100caba8() { return d3d::global<int>(0x100caba8); }
+int& g_attach_count_100cab10() {
+    return d3d::global<int>(0x100cab10);
+}
+uint32_t& g_osver_100cab70() {
+    return d3d::global<uint32_t>(0x100cab70);
+}
+uint32_t& g_winver_100cab74() {
+    return d3d::global<uint32_t>(0x100cab74);
+}
+uint32_t& g_winmajor_100cab78() {
+    return d3d::global<uint32_t>(0x100cab78);
+}
+uint32_t& g_winminor_100cab7c() {
+    return d3d::global<uint32_t>(0x100cab7c);
+}
+char*& g_cmdline_100d37a8() {
+    return d3d::global<char*>(0x100d37a8);
+}
+void*& g_env_block_100cab14() {
+    return d3d::global<void*>(0x100cab14);
+}
+int& g_exit_flag_100caba8() {
+    return d3d::global<int>(0x100caba8);
+}
 // Optionale Vorschaltfunktion vor _CRT_INIT (wie DllMain aufgerufen), in dieser DLL nie gesetzt (0).
 using RawDllMain = int(__stdcall*)(void*, int, void*);
-RawDllMain& g_raw_dllmain_100d37ac() { return d3d::global<RawDllMain>(0x100d37ac); }
-uint32_t& g_hinstance_10037ee8() { return d3d::global<uint32_t>(0x10037ee8); }
+RawDllMain& g_raw_dllmain_100d37ac() {
+    return d3d::global<RawDllMain>(0x100d37ac);
+}
+uint32_t& g_hinstance_10037ee8() {
+    return d3d::global<uint32_t>(0x10037ee8);
+}
 
-auto crt_heap_init_10019998() { return d3d::orig<int __cdecl(int)>(0x10019998); }
-auto crt_env_strings_1001d596() { return d3d::orig<void* __cdecl()>(0x1001d596); }
-auto crt_init_handles_1001a9ac() { return d3d::orig<void __cdecl()>(0x1001a9ac); }
-auto crt_setup_argv_1001d349() { return d3d::orig<void __cdecl()>(0x1001d349); }
-auto crt_setup_environ_1001d290() { return d3d::orig<void __cdecl()>(0x1001d290); }
-auto crt_run_initializers_1001bf65() { return d3d::orig<void __cdecl()>(0x1001bf65); }
-auto crt_run_terminators_1001bfa3() { return d3d::orig<void __cdecl()>(0x1001bfa3); }
-auto crt_close_handles_1001ab57() { return d3d::orig<void __cdecl()>(0x1001ab57); }
-auto crt_heap_term_100199f5() { return d3d::orig<void __cdecl()>(0x100199f5); }
-auto get_data_10037ce4_10002af0() { return d3d::orig<void* __cdecl()>(0x10002af0); }
+auto crt_heap_init_10019998() {
+    return d3d::orig<int __cdecl(int)>(0x10019998);
+}
+auto crt_env_strings_1001d596() {
+    return d3d::orig<void* __cdecl()>(0x1001d596);
+}
+auto crt_init_handles_1001a9ac() {
+    return d3d::orig<void __cdecl()>(0x1001a9ac);
+}
+auto crt_setup_argv_1001d349() {
+    return d3d::orig<void __cdecl()>(0x1001d349);
+}
+auto crt_setup_environ_1001d290() {
+    return d3d::orig<void __cdecl()>(0x1001d290);
+}
+auto crt_run_initializers_1001bf65() {
+    return d3d::orig<void __cdecl()>(0x1001bf65);
+}
+auto crt_run_terminators_1001bfa3() {
+    return d3d::orig<void __cdecl()>(0x1001bfa3);
+}
+auto crt_close_handles_1001ab57() {
+    return d3d::orig<void __cdecl()>(0x1001ab57);
+}
+auto crt_heap_term_100199f5() {
+    return d3d::orig<void __cdecl()>(0x100199f5);
+}
+auto get_data_10037ce4_10002af0() {
+    return d3d::orig<void* __cdecl()>(0x10002af0);
+}
 
 }  // namespace
 
@@ -106,7 +146,9 @@ D3D_HOOK(0x100185c3, dll_entry_100185c3, "55 8b ec 53 8b 5d 08 56 8b 75 0c");
 
 // Innenseite des Exports SPPD_GetRequirements (unser Export in d3d.cpp): Größe des Anzeige-Objekts, fest 0x3bc.
 // FUNCTION: D3D 0x100033a0
-int __cdecl sppd_get_requirements_100033a0() { return 0x3bc; }
+int __cdecl sppd_get_requirements_100033a0() {
+    return 0x3bc;
+}
 D3D_HOOK(0x100033a0, sppd_get_requirements_100033a0, "b8 bc 03 00 00 c3");
 
 // Innenseite des Exports SPPD_DriverInfo (gerufen von 0x10001fe0): String-Ressource 1 der DLL nach buf, immer 1.
@@ -119,7 +161,9 @@ D3D_HOOK(0x10003ea0, sppd_driver_info_10003ea0, "8b 44 24 08 8b 4c 24 04 8b 15 e
 
 // Innenseite des Exports SPPD_GetLastErrorString: Sprung nach 0x10002af0 (Zeiger auf den Fehlertext 0x10037ce4).
 // FUNCTION: D3D 0x10003ec0
-void* __cdecl sppd_get_last_error_string_10003ec0() { return get_data_10037ce4_10002af0()(); }
+void* __cdecl sppd_get_last_error_string_10003ec0() {
+    return get_data_10037ce4_10002af0()();
+}
 D3D_HOOK(0x10003ec0, sppd_get_last_error_string_10003ec0, "e9 2b ec ff ff");
 
 // ---- Import-Thunks (jmp [IAT]): springen über den Inhalt der IAT, Register und Stapel unberührt.

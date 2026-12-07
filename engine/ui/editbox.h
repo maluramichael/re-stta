@@ -46,9 +46,9 @@ public:
     int limit() const { return edit_.limit(); }
     // Text beim letzten Fokuserhalt (+0x214), Ziel von Esc.
     const std::string& saved_text() const { return saved_; }
-    bool submitted() const { return submitted_; }  // +0x330
-    bool cancelled() const { return cancelled_; }  // +0x334
-    bool hovered() const { return hovered_; }      // Bits von +4 (0x816/0x817)
+    bool submitted() const { return submitted_; }      // +0x330
+    bool cancelled() const { return cancelled_; }      // +0x334
+    bool hovered() const { return hovered_; }          // Bits von +4 (0x816/0x817)
     double blink_time() const { return blink_time_; }  // +0xc
 
     // Zeichenquelle (input/text_edit.h). Vorgabe wie das Original: Tastaturlage der Wurzel (UiRoot::layout).

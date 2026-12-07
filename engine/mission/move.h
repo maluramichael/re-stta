@@ -97,11 +97,11 @@ inline constexpr int kStallTicks = 45;
 
 // Werte des Bewegers einer Einheit.
 struct MoveParams {
-    float max_speed = 0.0f;       // m/s (+0x44)
-    float acceleration = 10.0f;   // m/s² (+0x40 mal +0x18)
-    float turn_rate = 3.14f;      // rad/s (+0x84)
+    float max_speed = 0.0f;                               // m/s (+0x44)
+    float acceleration = 10.0f;                           // m/s² (+0x40 mal +0x18)
+    float turn_rate = 3.14f;                              // rad/s (+0x84)
     uint32_t max_cost_class = nav::kDefaultMaxCostClass;  // route +0x38
-    nav::FollowParams follow;     // Radius, Weiterschalten, Ankunft, Bremsweg, Vorausschau
+    nav::FollowParams follow;                             // Radius, Weiterschalten, Ankunft, Bremsweg, Vorausschau
     // Trennen (Kopf oben). Der Radius des Hüllkreises ist Unit::radius (SIZE des Typs).
     float mass = 85.0f;  // MASS (Einheit +0x9c)
     bool avoids = true;  // weicht anderen (Typflags 0x80000 und 0x200000)
@@ -125,8 +125,8 @@ bool yields_to(const game::units::Unit& a, float mass_a, const game::units::Unit
 
 // Steuern wie im Original (alles in der Ebene; heading und velocity mit z = 0). Für Tests offen.
 struct Mover {
-    vec3 velocity;           // +0x34
-    vec3 heading{1, 0, 0};   // +0x54, Länge 1
+    vec3 velocity;          // +0x34
+    vec3 heading{1, 0, 0};  // +0x54, Länge 1
 };
 // object_steer_toward_49c720.
 void steer_toward(Mover& m, vec3 pos, vec3 target, const MoveParams& p, float dt);
@@ -139,23 +139,23 @@ vec3 rotate_toward(vec3 a, vec3 b, float angle);
 
 // Zustand des Systems je Einheit (für Tests und Debug).
 struct UnitMove {
-    uint32_t serial = 0;        // zuletzt übernommener Auftrag (UnitOrder::serial)
+    uint32_t serial = 0;  // zuletzt übernommener Auftrag (UnitOrder::serial)
     game::units::OrderKind kind = game::units::OrderKind::None;
-    vec3 order_point;           // Punkt des übernommenen Auftrags (KI schreibt Aufträge evtl. ohne neue serial)
-    bool active = false;        // fährt einen Auftrag ab
-    bool straight = false;      // ohne Route geradeaus (kein Netz oder Punkt außerhalb)
-    bool moving = false;        // war seit dem letzten Halt schneller als die Grenze
-    vec3 target;                // eigenes Ziel (Formationsplatz)
-    vec3 facing;                // Blickrichtung am Formationsplatz (0x24b, Nullvektor = keine)
+    vec3 order_point;       // Punkt des übernommenen Auftrags (KI schreibt Aufträge evtl. ohne neue serial)
+    bool active = false;    // fährt einen Auftrag ab
+    bool straight = false;  // ohne Route geradeaus (kein Netz oder Punkt außerhalb)
+    bool moving = false;    // war seit dem letzten Halt schneller als die Grenze
+    vec3 target;            // eigenes Ziel (Formationsplatz)
+    vec3 facing;            // Blickrichtung am Formationsplatz (0x24b, Nullvektor = keine)
     nav::Route route;
-    uint32_t progress = 0;      // Eintrag der Route, dessen Portal angesteuert wird
+    uint32_t progress = 0;                    // Eintrag der Route, dessen Portal angesteuert wird
     nav::RegionIndex region = nav::kNoIndex;  // Region unter der Einheit (Beweger +0x9c)
     nav::Steer steer = nav::Steer::Arrived;
     vec3 steer_point;
     Mover mover;
     MoveParams params;
-    uint64_t follow_tick = 0;   // Follow: Tick der letzten Zielnahme
-    bool no_path = false;       // Suche fand keinen Weg
+    uint64_t follow_tick = 0;  // Follow: Tick der letzten Zielnahme
+    bool no_path = false;      // Suche fand keinen Weg
     // Trennen
     bool blocked = false;         // lehnt an einer stehenden Einheit, die das Ziel besetzt (Auftrag bleibt)
     bool returning = false;       // läuft an den Platz zurück, von dem sie verdrängt wurde
@@ -227,7 +227,7 @@ private:
         bool avoids = false;  // weicht anderen
     };
 
-    MoveParams params_for(const game::units::Unit& u) const;   // params_base mit set_max_cost_class
+    MoveParams params_for(const game::units::Unit& u) const;  // params_base mit set_max_cost_class
     MoveParams params_base(const game::units::Unit& u) const;
     void take_orders(game::units::UnitList& units, uint64_t tick);
     // Anmarsch beim Auftrag Attack (set_attack_range_source): außer Reichweite zum Ziel fahren, in Reichweite anhalten.

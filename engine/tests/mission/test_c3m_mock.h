@@ -164,10 +164,17 @@ struct C3mRun {
     void collect() {
         host.events_.read(cursor, [&](const GameEvent& e) {
             switch (e.kind) {
-                case EventKind::ScriptSignal: signals.push_back(e); break;
-                case EventKind::SequenceStart: starts.push_back(e); break;
-                case EventKind::RetrievalZone: zones.push_back(e); break;
-                default: break;
+                case EventKind::ScriptSignal:
+                    signals.push_back(e);
+                    break;
+                case EventKind::SequenceStart:
+                    starts.push_back(e);
+                    break;
+                case EventKind::RetrievalZone:
+                    zones.push_back(e);
+                    break;
+                default:
+                    break;
             }
         });
     }
@@ -218,7 +225,8 @@ struct C3mRun {
         return nullptr;
     }
     int start_count(int32_t id) const {
-        return static_cast<int>(std::count_if(starts.begin(), starts.end(), [&](const GameEvent& e) { return e.a == id; }));
+        return static_cast<int>(
+            std::count_if(starts.begin(), starts.end(), [&](const GameEvent& e) { return e.a == id; }));
     }
     bool running(int32_t id) const {
         const auto it = ended.find(id);
@@ -235,7 +243,9 @@ struct C3mRun {
         push(e);
     }
     // Nachricht eines Objekts einer Sequenz an die Mission.
-    void message(int32_t number, UnitId u = restta::game::units::kNoUnit) { push(EventKind::SequenceMessage, u, number); }
+    void message(int32_t number, UnitId u = restta::game::units::kNoUnit) {
+        push(EventKind::SequenceMessage, u, number);
+    }
     // ---------------------------------------------------------------- Rückholung
     int zone_count(restta::mission::RetrievalAction a, std::string_view note) const {
         int n = 0;

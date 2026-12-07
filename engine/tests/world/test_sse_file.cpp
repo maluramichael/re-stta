@@ -116,8 +116,9 @@ TEST("world: sse Fehlerfälle und Diagnosen") {
 
     // Fehlende Komponente, fehlender Name, fehlende Schlüssel: Diagnostic, Rest wird gelesen.
     Diagnostics diag;
-    auto r = parse_sse(definition(100, 3) + "[C0]\nNPK=2\nP1=50 0 0 0 0 0 0 100 0 0\nNCK=1\n[C2]\nName=b\nNRK=1\n"
-                                            "R0=0 1 2\n",
+    auto r = parse_sse(definition(100, 3) +
+                           "[C0]\nNPK=2\nP1=50 0 0 0 0 0 0 100 0 0\nNCK=1\n[C2]\nName=b\nNRK=1\n"
+                           "R0=0 1 2\n",
                        &diag);
     REQUIRE(r.ok());
     CHECK_EQ(r->components.size(), size_t{2});
@@ -132,8 +133,8 @@ TEST("world: sse Fehlerfälle und Diagnosen") {
 
     // Befehl ohne Unterstützung (0x58aa8c) wird übergangen; Befehle bis zum ersten fehlenden Schlüssel.
     Diagnostics d2;
-    auto r2 = parse_sse(definition(100, 1) + "[C0]\nName=a\nNCK=1\nN0=10\nN0C0=12 \"x\"\nN0C1=3 \"y\"\nN0C3=3 \"z\"\n",
-                        &d2);
+    auto r2 =
+        parse_sse(definition(100, 1) + "[C0]\nName=a\nNCK=1\nN0=10\nN0C0=12 \"x\"\nN0C1=3 \"y\"\nN0C3=3 \"z\"\n", &d2);
     REQUIRE(r2.ok());
     REQUIRE(r2->components[0].commands.size() == 1u);
     REQUIRE(r2->components[0].commands[0].commands.size() == 1u);
@@ -195,7 +196,8 @@ TEST("world: sse Datentest über alle 135 Dateien der Installation") {
         const std::string d = "export/sse/" + sub;
         if (fs.is_dir(d)) {
             for (const std::string& name : fs.list(d))
-                if (name.size() > 4 && files::iequals(name.substr(name.size() - 4), ".sse")) paths.push_back(d + "/" + name);
+                if (name.size() > 4 && files::iequals(name.substr(name.size() - 4), ".sse"))
+                    paths.push_back(d + "/" + name);
         } else if (sub.size() > 4 && files::iequals(sub.substr(sub.size() - 4), ".sse")) {
             paths.push_back(d);
         }
@@ -217,7 +219,9 @@ TEST("world: sse Datentest über alle 135 Dateien der Installation") {
         const std::string text = *fs.read_text(p);
         const auto value = [&](const char* key) {
             const size_t at = text.find(std::string("\n") + key + "=");
-            return at == std::string::npos ? -1L : std::strtol(text.c_str() + at + std::char_traits<char>::length(key) + 2, nullptr, 10);
+            return at == std::string::npos
+                       ? -1L
+                       : std::strtol(text.c_str() + at + std::char_traits<char>::length(key) + 2, nullptr, 10);
         };
         CHECK_EQ(static_cast<long>(r->length), value("Length"));
         CHECK_EQ(static_cast<long>(r->components.size()), value("NumComponents"));
@@ -272,8 +276,8 @@ TEST("world: sse Zeitbasis und Faktoren gegen die Exe (0x51ad50, 0x51c5a0)") {
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
     // Länge in s = Length * 0x55c95c (= 1/4800 als float), gespeichert in +0x2c der Sequenz.
     CHECK_EQ(exe.f32(0x55c95c), static_cast<float>(1.0 / kSseTicksPerSecond));
-    CHECK_EQ(exe.f32(0x55c31c), 0.01f);          // Lage und Tangenten in cm
-    CHECK_EQ(exe.f32(0x55c554), 0.333333343f);   // Drittel der Schlüsselspanne für die Kontrollpunkte
+    CHECK_EQ(exe.f32(0x55c31c), 0.01f);         // Lage und Tangenten in cm
+    CHECK_EQ(exe.f32(0x55c554), 0.333333343f);  // Drittel der Schlüsselspanne für die Kontrollpunkte
     CHECK_EQ(exe.cstring(0x58ab18), std::string("%d %f %f %f %f %f %f %f %f %f"));
     CHECK_EQ(exe.cstring(0x58aaf8), std::string("%d %f %f %f %f %f %f %f %f"));
     CHECK_EQ(exe.cstring(0x58aae0), std::string("%d \"%[^\"]\""));

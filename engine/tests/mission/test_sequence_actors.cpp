@@ -49,7 +49,8 @@ struct Stage {
             spawned.push_back(r);
             units::Unit u;
             u.type = r.type;
-            u.kind = r.type == units::kNoType && r.type_name.empty() ? units::UnitKind::Object : units::UnitKind::Soldier;
+            u.kind =
+                r.type == units::kNoType && r.type_name.empty() ? units::UnitKind::Object : units::UnitKind::Soldier;
             u.side = r.side;
             u.flags = r.flags;
             u.label = r.label;
@@ -188,7 +189,7 @@ TEST("mission: Sequenz C1M6 legt Türen und Colonel Owen an und meldet sie mit 0
     s.steps(140);
     CHECK_EQ(s.count(EventKind::SequenceEnded), 2);
     o = s.units.find(owen);
-    REQUIRE(o != nullptr);               // bleibt für den Weg zu SS3
+    REQUIRE(o != nullptr);                // bleibt für den Weg zu SS3
     CHECK(!o->has(units::UnitScripted));  // der Spieler führt ihn
     CHECK(o->anim == units::UnitAnim::Idle);
     CHECK(!s.units.find(trooper)->has(units::UnitScripted));
@@ -210,8 +211,10 @@ TEST("mission: Sequenz Kamerafolge C1M2 DropShip: Posen, dann Freigabe bei Ende,
         s.step();
         int poses = 0;
         for (size_t i = before; i < s.cameras.size(); ++i) {
-            if (s.cameras[i]) ++poses;
-            else releases_at.push_back(tick);
+            if (s.cameras[i])
+                ++poses;
+            else
+                releases_at.push_back(tick);
         }
         poses_per_tick.push_back(poses);
     }
@@ -259,11 +262,11 @@ TEST("mission: Sequenz Kamerafolge C1M2 DropShip: Posen, dann Freigabe bei Ende,
 TEST("mission: Sequenz C2M3Terran: Statisten anlegen, animieren, verbergen, entfernen") {
     Stage s;
     s.texts["a.sse"] =
-        def(4800, 4) +
-        "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"C2M3Terran\" \"T\" \" \"\n" +
+        def(4800, 4) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"C2M3Terran\" \"T\" \" \"\n" +
         line_component(1, "Troop05", 4800, 0, 0, 3000, 0) +
         "NCK=2\nN0=0\nN0C0=8 \"T\" \"CreateAndBindNewTerran\" \"ST_UNIT_TYPE_TERRAN_MI_0 Troop05\"\n"
-        "N0C1=8 \"T\" \"SetTerranState\" \"running running Troop05\"\nN0C2=8 \"T\" \"LockZToTerrain\" \"true Troop05\"\n"
+        "N0C1=8 \"T\" \"SetTerranState\" \"running running Troop05\"\nN0C2=8 \"T\" \"LockZToTerrain\" \"true "
+        "Troop05\"\n"
         "N1=2400\nN1C0=8 \"T\" \"DestroyNewTerran\" \"Troop05\"\n" +
         line_component(2, "Troop06", 4800, 0, 100, 3000, 100) +
         "NCK=1\nN0=0\nN0C0=8 \"T\" \"CreateAndBindNewTerran\" \"ST_UNIT_TYPE_TERRAN_MI_0 Troop06\"\n" +
@@ -372,8 +375,9 @@ TEST("mission: Sequenz Anhalten, Türen, Kapsel und Entfernen (C1M5)") {
 
     // ss2: der zweite Darsteller ist die Kapseltür, OpenDropPod öffnet sie; ssc1m5Init setzt den ersten an PodDoor_B.
     Stage d;
-    d.texts["ss2.sse"] = def(320, 1) + "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"ssc1m5ss2\" \"T\" \" \"\n"
-                                       "N1=160\nN1C0=8 \"T\" \"OpenDropPod\" \" \"\n";
+    d.texts["ss2.sse"] = def(320, 1) +
+                         "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"ssc1m5ss2\" \"T\" \" \"\n"
+                         "N1=160\nN1C0=8 \"T\" \"OpenDropPod\" \" \"\n";
     d.texts["init.sse"] = def(160, 2) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"ssc1m5Init\" \"T\" \" \"\n" +
                           line_component(1, "PodDoor_B", 160, 20890, 77350, 20890, 77350);
     const units::UnitId pod = d.actor("Kapsel");
@@ -441,8 +445,9 @@ TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Pun
     {
         // SSC3M1SS2: Peatree zum Ansehen verschwindet am Ende, der Soldat kommt mit 0x93d dazu.
         Stage s;
-        s.texts["pea.sse"] = def(320, 3) + "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"SSC3M1SS2\" \"T\" \" \"\n"
-                                           "N1=160\nN1C0=8 \"T\" \"Talk\" \" \"\n" +
+        s.texts["pea.sse"] = def(320, 3) +
+                             "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"SSC3M1SS2\" \"T\" \" \"\n"
+                             "N1=160\nN1C0=8 \"T\" \"Talk\" \" \"\n" +
                              line_component(1, "Point01", 320, 0, 0, 0, 0) +
                              line_component(2, "Sgt_Peatree", 320, 500, 500, 500, 500);
         const units::UnitId lt = s.actor("Leutnant");

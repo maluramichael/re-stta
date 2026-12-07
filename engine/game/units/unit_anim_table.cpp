@@ -236,43 +236,45 @@ constexpr std::array<std::string_view, kSoldierAnimCount> kSoldierNames = {
 
 // Namenslisten der Bug-Klassen (Adresse, Schleifengrenze im Klassencode).
 constexpr std::string_view kBrain[] = {  // 0x564998 bis 0x5649c4 (mov esi 0x4403b6)
-    "walk", "wounded", "death1", "pickedup", "carried", "putdown", "stationary", "communicate", "aggressivewalk",
-    "death2", "psyattack"};
+    "walk",       "wounded",     "death1",         "pickedup", "carried",  "putdown",
+    "stationary", "communicate", "aggressivewalk", "death2",   "psyattack"};
 constexpr std::string_view kChameleon[] = {  // 0x564b28 bis 0x564b60 (0x4428b0)
-    "walk", "aggressivewalk", "stationary", "communicate", "knockedback", "death1", "attackwindup", "attackloop",
-    "attackwinddown", "stealthstationary", "stealthwalk", "attack2", "stealththreatdisplay", "stealthtowalk"};
+    "walk",        "aggressivewalk", "stationary",           "communicate",    "knockedback",
+    "death1",      "attackwindup",   "attackloop",           "attackwinddown", "stealthstationary",
+    "stealthwalk", "attack2",        "stealththreatdisplay", "stealthtowalk"};
 constexpr std::string_view kChariot[] = {  // 0x564bf4 bis 0x564c10 (0x443d91)
     "walk", "aggressivewalk", "knockedback", "wounded", "death1", "communicate", "stationary"};
 constexpr std::string_view kCherry[] = {  // 0x564c28 bis 0x564c5c (0x445402)
-    "walk", "aggressivewalk", "stationary", "attack1", "deathexplosive", "death1", "death2", "knockedback", "attack2",
-    "wounded", "communicate", "turn", "spray"};
+    "walk",        "aggressivewalk", "stationary", "attack1",     "deathexplosive", "death1", "death2",
+    "knockedback", "attack2",        "wounded",    "communicate", "turn",           "spray"};
 constexpr std::string_view kConsort[] = {  // 0x564c9c bis 0x564cbc (0x4465da)
     "aggressivewalk", "walk", "attack1", "stationary", "death1", "communicate", "knockedback", "wounded"};
 constexpr std::string_view kHopper[] = {  // 0x564cd4 bis 0x564d0c (0x4478ad)
-    "walk", "stationary", "launch", "glide", "flap", "threatdisplay", "attackdive", "airattack", "attacktoglide",
-    "airwounded", "recover", "injuredwalk", "injuredattack", "injureddeath"};
+    "walk",      "stationary",    "launch",     "glide",   "flap",        "threatdisplay", "attackdive",
+    "airattack", "attacktoglide", "airwounded", "recover", "injuredwalk", "injuredattack", "injureddeath"};
 constexpr std::string_view kLarval[] = {  // 0x564db4 bis 0x564dd8 (0x44832d)
     "squirm", "stationary", "attack", "death1", "death2", "death3", "wounded", "knockedback", "communicate"};
 constexpr std::string_view kPlasma[] = {  // 0x564e08 bis 0x564e14 (0x448f5b); "die", "explode" dahinter liegen
     "attack", "stationary", "turnleft"};  // außerhalb der Schleife
-constexpr std::string_view kRhino[] = {  // 0x564e90 bis 0x564eb4 (0x44a801)
-    "walk", "aggressivewalk", "stationaryalert", "stationary", "communicate", "knockedback", "death1", "wounded",
-    "attack1"};
+constexpr std::string_view kRhino[] = {   // 0x564e90 bis 0x564eb4 (0x44a801)
+    "walk",        "aggressivewalk", "stationaryalert", "stationary", "communicate",
+    "knockedback", "death1",         "wounded",         "attack1"};
 constexpr std::string_view kRoyalWarrior[] = {  // 0x564edc bis 0x564f20 (0x44c1d6)
-    "walk", "aggressivewalk", "communicate", "attack1", "attackpause", "death1", "stationary", "wounded",
-    "knockedback", "erupt", "death2", "attack2", "woundedwalk", "death3", "pounceleap", "pounceloop", "pounceland"};
+    "walk",        "aggressivewalk", "communicate", "attack1",    "attackpause", "death1",
+    "stationary",  "wounded",        "knockedback", "erupt",      "death2",      "attack2",
+    "woundedwalk", "death3",         "pounceleap",  "pounceloop", "pounceland"};
 constexpr std::string_view kSpitbug[] = {  // 0x564f7c bis 0x564fa4 (0x44cec4)
-    "walk", "aggressivewalk", "attack1", "death1", "death2", "wounded", "knockedback", "communicate", "stationary",
-    "jump"};
+    "walk",    "aggressivewalk", "attack1",     "death1",     "death2",
+    "wounded", "knockedback",    "communicate", "stationary", "jump"};
 constexpr std::string_view kTanker[] = {  // 0x564fc4 bis 0x564ff4 (0x44e5fc); "die", "explode" außerhalb
-    "erupt", "attack1", "wounded", "death", "stationary", "headup", "attack2", "turnRight", "turnLeft", "headDown",
-    "newwalk", "walkstart"};
+    "erupt",   "attack1",   "wounded",  "death",    "stationary", "headup",
+    "attack2", "turnRight", "turnLeft", "headDown", "newwalk",    "walkstart"};
 constexpr std::string_view kWarrior[] = {  // 0x565090 bis 0x5650c8 (0x44fd78)
-    "walk", "aggressivewalk", "communicate", "attack1", "attackpause", "death1", "stationary", "wounded",
-    "knockedback", "erupt", "death2", "attack2", "woundedwalk", "death3"};
+    "walk",    "aggressivewalk", "communicate", "attack1", "attackpause", "death1",      "stationary",
+    "wounded", "knockedback",    "erupt",       "death2",  "attack2",     "woundedwalk", "death3"};
 constexpr std::string_view kWorker[] = {  // 0x5650e0 bis 0x565114 (0x450ef8)
-    "walk", "aggressivewalk", "stationary", "pickupheavy", "pickuplight", "carrywalk", "carrystationary", "drop",
-    "death1", "knockedback", "communicate", "erupt", "burrow"};
+    "walk", "aggressivewalk", "stationary",  "pickupheavy", "pickuplight", "carrywalk", "carrystationary",
+    "drop", "death1",         "knockedback", "communicate", "erupt",       "burrow"};
 
 // Klassen 140 bis 153 (Typkatalog 13 bis 28). Modellpfad: push-Adresse in Klammern. Maßstab beim Laden ist SIZE
 // (Einheit +0xa4, Attribut +0x64; belegt am Warrior 0x44fcc0 und Arbeiter, für die übrigen vermutet), bei 0x8c mal 0.4.
@@ -300,12 +302,12 @@ constexpr BugAnimTable kBugTables[] = {
 constexpr TypeId kGroupZeroTypes[] = {0x5c, 0x5d, 0x62, 0x63, 0x68, 0x69, 0x74, 0x75};
 
 // Tempo der Bewegungsanimation je m/s.
-constexpr float kRunSpeedScale = 0.167f;          // 0x55c414
-constexpr float kRunSpeedMax = 1.75f;             // 0x55c410
-constexpr float kStealthSpeedScale = 0.333f;      // 0x55c40c
-constexpr float kStealthSpeedMax = 1.0f;          // 0x55c30c
-constexpr float kWarriorWalkScale = 0.1f;         // 0x55c33c (0x4500b7)
-constexpr float kWorkerWalkScale = 0.3f;          // 0x55c320 (0x451366)
+constexpr float kRunSpeedScale = 0.167f;      // 0x55c414
+constexpr float kRunSpeedMax = 1.75f;         // 0x55c410
+constexpr float kStealthSpeedScale = 0.333f;  // 0x55c40c
+constexpr float kStealthSpeedMax = 1.0f;      // 0x55c30c
+constexpr float kWarriorWalkScale = 0.1f;     // 0x55c33c (0x4500b7)
+constexpr float kWorkerWalkScale = 0.3f;      // 0x55c320 (0x451366)
 
 int index_in(std::span<const std::string_view> names, std::string_view n) {
     for (size_t i = 0; i < names.size(); ++i)
@@ -333,7 +335,9 @@ float move_speed(float speed_mps, float scale, float max) {
 
 }  // namespace
 
-std::span<const std::string_view> soldier_anim_names() { return kSoldierNames; }
+std::span<const std::string_view> soldier_anim_names() {
+    return kSoldierNames;
+}
 
 std::string_view soldier_anim_name(int group, int slot) {
     if (group < 0 || group >= kSoldierAnimGroups || slot < 0 || slot >= kSoldierAnimsPerGroup) return {};
@@ -349,7 +353,9 @@ int soldier_anim_group(TypeId holder, const TypeEntry* weapon) {
     return bit < kSoldierAnimGroups ? bit : kSoldierAnimGroups - 1;
 }
 
-std::span<const BugAnimTable> bug_anim_tables() { return kBugTables; }
+std::span<const BugAnimTable> bug_anim_tables() {
+    return kBugTables;
+}
 
 const BugAnimTable* bug_anim_table(int32_t class_id) {
     for (const BugAnimTable& t : kBugTables)
@@ -409,8 +415,10 @@ AnimChoice soldier_anim(UnitAnim anim, Behaviour behaviour, int group, float spe
         // Ersatz wie table_entry_423010: Platz der Gruppe, dann Gruppe + 26.
         const int first = group * kSoldierAnimsPerGroup + kSlotIdleLookAround;
         const int second = group * kSoldierAnimsPerGroup + kSlotRelaxedLookAround;
-        if (has(kSoldierNames[static_cast<size_t>(first)])) index = first;
-        else if (has(kSoldierNames[static_cast<size_t>(second)])) index = second;
+        if (has(kSoldierNames[static_cast<size_t>(first)]))
+            index = first;
+        else if (has(kSoldierNames[static_cast<size_t>(second)]))
+            index = second;
     }
     c.index = index;
     c.name = std::string(kSoldierNames[static_cast<size_t>(index)]);
@@ -419,7 +427,9 @@ AnimChoice soldier_anim(UnitAnim anim, Behaviour behaviour, int group, float spe
 
 AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps) {
     const std::span<const std::string_view> names = table.names;
-    const float walk_scale = table.class_id == 146 ? kWarriorWalkScale : table.class_id == 147 ? kWorkerWalkScale : 0.0f;
+    const float walk_scale = table.class_id == 146   ? kWarriorWalkScale
+                             : table.class_id == 147 ? kWorkerWalkScale
+                                                     : 0.0f;
     AnimChoice c;
     int slot = -1;
     auto idle = [&] { return first_of(names, {"stationary"}); };
@@ -501,22 +511,33 @@ AnimChoice object_anim(UnitAnim anim) {
 
 AnimClass anim_class(UnitKind kind) {
     switch (kind) {
-        case UnitKind::Soldier: return AnimClass::Soldier;
-        case UnitKind::Bug: return AnimClass::Bug;
-        default: return AnimClass::Object;
+        case UnitKind::Soldier:
+            return AnimClass::Soldier;
+        case UnitKind::Bug:
+            return AnimClass::Bug;
+        default:
+            return AnimClass::Object;
     }
 }
 
 std::string_view unit_anim_name(UnitAnim anim) {
     switch (anim) {
-        case UnitAnim::Idle: return "Idle";
-        case UnitAnim::Walk: return "Walk";
-        case UnitAnim::Run: return "Run";
-        case UnitAnim::Fire: return "Fire";
-        case UnitAnim::Hit: return "Hit";
-        case UnitAnim::Die: return "Die";
-        case UnitAnim::Dead: return "Dead";
-        case UnitAnim::Special: return "Special";
+        case UnitAnim::Idle:
+            return "Idle";
+        case UnitAnim::Walk:
+            return "Walk";
+        case UnitAnim::Run:
+            return "Run";
+        case UnitAnim::Fire:
+            return "Fire";
+        case UnitAnim::Hit:
+            return "Hit";
+        case UnitAnim::Die:
+            return "Die";
+        case UnitAnim::Dead:
+            return "Dead";
+        case UnitAnim::Special:
+            return "Special";
     }
     return "?";
 }
@@ -672,7 +693,7 @@ constexpr LevelLight kLevelLights[] = {
     {"ENDGAME", {-65.0f, -72.0f, -82.0f}},  // 24
 };
 
-constexpr float kTargetCentre = 120.0f;      // 0x55c51c
+constexpr float kTargetCentre = 120.0f;       // 0x55c51c
 constexpr float kTargetContrast = 0.627451f;  // 0x55ca18 (160 / 255)
 
 bool iequal(std::string_view a, std::string_view b) {
@@ -711,7 +732,9 @@ AnimChoice named(std::string_view name, float speed, anim::EndMode mode) {
 
 }  // namespace
 
-std::span<const StructureModel> structure_models() { return kStructures; }
+std::span<const StructureModel> structure_models() {
+    return kStructures;
+}
 
 const StructureModel* structure_model(TypeId type) {
     for (const StructureModel& s : kStructures)
@@ -721,15 +744,21 @@ const StructureModel* structure_model(TypeId type) {
 
 std::string_view no_model_reason_name(NoModelReason reason) {
     switch (reason) {
-        case NoModelReason::MapObject: return "kartenobjekt";
-        case NoModelReason::HiddenPlaceholder: return "verborgener_platzhalter";
-        case NoModelReason::HiddenEffect: return "verborgener_effekt";
-        case NoModelReason::BugholeState: return "wanzenloch_zustand";
+        case NoModelReason::MapObject:
+            return "kartenobjekt";
+        case NoModelReason::HiddenPlaceholder:
+            return "verborgener_platzhalter";
+        case NoModelReason::HiddenEffect:
+            return "verborgener_effekt";
+        case NoModelReason::BugholeState:
+            return "wanzenloch_zustand";
     }
     return "?";
 }
 
-std::span<const StructureWithoutModel> structures_without_model() { return kWithoutModel; }
+std::span<const StructureWithoutModel> structures_without_model() {
+    return kWithoutModel;
+}
 
 const StructureWithoutModel* structure_without_model(TypeId type) {
     for (const StructureWithoutModel& s : kWithoutModel)
@@ -737,7 +766,9 @@ const StructureWithoutModel* structure_without_model(TypeId type) {
     return nullptr;
 }
 
-std::span<const BugholeModel> bughole_models() { return kBugholes; }
+std::span<const BugholeModel> bughole_models() {
+    return kBugholes;
+}
 
 const BugholeModel& bughole_model(BugholeShape shape) {
     for (const BugholeModel& b : kBugholes)
@@ -747,30 +778,49 @@ const BugholeModel& bughole_model(BugholeShape shape) {
 
 std::string_view bughole_shape_name(BugholeShape shape) {
     switch (shape) {
-        case BugholeShape::Dynamic: return "dynamisch";
-        case BugholeShape::Cage: return "käfig";
-        case BugholeShape::HopperCage: return "hopper_käfig";
-        case BugholeShape::TrainingCage: return "trainingskäfig";
-        case BugholeShape::Queen: return "königin";
+        case BugholeShape::Dynamic:
+            return "dynamisch";
+        case BugholeShape::Cage:
+            return "käfig";
+        case BugholeShape::HopperCage:
+            return "hopper_käfig";
+        case BugholeShape::TrainingCage:
+            return "trainingskäfig";
+        case BugholeShape::Queen:
+            return "königin";
     }
     return "?";
 }
 
 std::string_view bughole_phase_name(BugholePhase phase) {
     switch (phase) {
-        case BugholePhase::None: return "ohne";
-        case BugholePhase::Closed: return "zu";
-        case BugholePhase::Erupting: return "bricht_aus";
-        case BugholePhase::Open: return "offen";
+        case BugholePhase::None:
+            return "ohne";
+        case BugholePhase::Closed:
+            return "zu";
+        case BugholePhase::Erupting:
+            return "bricht_aus";
+        case BugholePhase::Open:
+            return "offen";
     }
     return "?";
 }
 
-TraceNames pop_target_traces() { return {0x565a64, kPopTraceNames}; }
-TraceNames bughole_traces() { return {0x563b38, kBugholeTraceNames}; }
-TraceNames open_close_traces() { return {0x565590, kOpenCloseTraceNames}; }
-TraceNames cage_traces() { return {0x57a9b0, kOpenCloseTraceNames}; }
-TraceNames wound_traces() { return {0x5613a8, kWoundTraceNames}; }
+TraceNames pop_target_traces() {
+    return {0x565a64, kPopTraceNames};
+}
+TraceNames bughole_traces() {
+    return {0x563b38, kBugholeTraceNames};
+}
+TraceNames open_close_traces() {
+    return {0x565590, kOpenCloseTraceNames};
+}
+TraceNames cage_traces() {
+    return {0x57a9b0, kOpenCloseTraceNames};
+}
+TraceNames wound_traces() {
+    return {0x5613a8, kWoundTraceNames};
+}
 
 StructureAnims model_anim_rule(std::string_view model_path) {
     const std::string_view key = key_of(model_path);
@@ -790,7 +840,8 @@ AnimChoice structure_anim(StructureAnims rule, UnitAnim anim, bool scripted, boo
     using anim::EndMode;
     const bool dying = anim == UnitAnim::Die || anim == UnitAnim::Dead;
     switch (rule) {
-        case StructureAnims::None: return object_anim(anim);
+        case StructureAnims::None:
+            return object_anim(anim);
         case StructureAnims::Still: {
             // 0x5400b0: Animation 0 auf Bild 0; kein Klassencode startet eine Spur.
             AnimChoice c;
@@ -800,7 +851,8 @@ AnimChoice structure_anim(StructureAnims rule, UnitAnim anim, bool scripted, boo
             return c;
         }
         case StructureAnims::OpenClose:
-            // entry_be_message_46d730: Spur 0 der Liste ("open") auf Bild 0, Kanalflags 1, Tempo 0. Weitere Zustände sind nicht gelesen.
+            // entry_be_message_46d730: Spur 0 der Liste ("open") auf Bild 0, Kanalflags 1, Tempo 0. Weitere Zustände
+            // sind nicht gelesen.
             return named(kOpenCloseTraceNames[0], 0.0f, EndMode::Hold);
         case StructureAnims::PopTarget:
             if (damaged || dying) {
@@ -809,15 +861,15 @@ AnimChoice structure_anim(StructureAnims rule, UnitAnim anim, bool scripted, boo
             }
             // WeaponSystem::set_raised (game/weapons.cpp): Idle = aufgeklappt, Special = abgeklappt.
             // flag_toggle_4739f0: auf Spur +0x0c ("up"), ab Spur +0x10 ("down"), je Kanalflags 9, Tempo 1.0, ab Bild 0.
-            // Beim Anlegen (fn_473b10 Nachricht 1) läuft "down" ab Bild 0; das setzt in der Engine WeaponSystem in seinem
-            // ersten Tick (Special). Idle heißt darum immer "up", auch ohne vorigen Wunsch (ein Aufklappen gleich nach
-            // Create, Brücke mit Tick 0, ließe anim_since_tick sonst auf 0).
+            // Beim Anlegen (fn_473b10 Nachricht 1) läuft "down" ab Bild 0; das setzt in der Engine WeaponSystem in
+            // seinem ersten Tick (Special). Idle heißt darum immer "up", auch ohne vorigen Wunsch (ein Aufklappen
+            // gleich nach Create, Brücke mit Tick 0, ließe anim_since_tick sonst auf 0).
             if (anim == UnitAnim::Idle) return named(kPopTraceNames[2], 1.0f, EndMode::Hold);
             return named(kPopTraceNames[3], 1.0f, EndMode::Hold);
         case StructureAnims::Cage:
-            // c1m1a_create_bugcage_4e84e0: "open" auf Bild 0, Tempo 0 (zu). c1m1a_open_bug_cage_4e8610: "open" ab Bild 0
-            // mit Kanalflags 9 und Tempo 1 (spw_reset_entries). c1m1a_close_bug_cage_4e8a90: ebenso "close".
-            // Brücke der Integration (app/mission_systems.cpp): cage_open setzt Special, cage_close Idle.
+            // c1m1a_create_bugcage_4e84e0: "open" auf Bild 0, Tempo 0 (zu). c1m1a_open_bug_cage_4e8610: "open" ab Bild
+            // 0 mit Kanalflags 9 und Tempo 1 (spw_reset_entries). c1m1a_close_bug_cage_4e8a90: ebenso "close". Brücke
+            // der Integration (app/mission_systems.cpp): cage_open setzt Special, cage_close Idle.
             if (anim == UnitAnim::Special) return named(kOpenCloseTraceNames[0], 1.0f, EndMode::Hold);
             if (anim == UnitAnim::Idle && scripted) return named(kOpenCloseTraceNames[1], 1.0f, EndMode::Hold);
             return named(kOpenCloseTraceNames[0], 0.0f, EndMode::Hold);
@@ -829,12 +881,18 @@ AnimChoice structure_anim(StructureAnims rule, UnitAnim anim, bool scripted, boo
 
 std::string_view structure_anims_name(StructureAnims rule) {
     switch (rule) {
-        case StructureAnims::None: return "-";
-        case StructureAnims::Still: return "still";
-        case StructureAnims::OpenClose: return "lager";
-        case StructureAnims::PopTarget: return "klappziel";
-        case StructureAnims::Cage: return "käfig";
-        case StructureAnims::Bughole: return "wanzenloch";
+        case StructureAnims::None:
+            return "-";
+        case StructureAnims::Still:
+            return "still";
+        case StructureAnims::OpenClose:
+            return "lager";
+        case StructureAnims::PopTarget:
+            return "klappziel";
+        case StructureAnims::Cage:
+            return "käfig";
+        case StructureAnims::Bughole:
+            return "wanzenloch";
     }
     return "?";
 }
@@ -855,15 +913,20 @@ AnimChoice bughole_anim(BugholePhase phase) {
 
 ModelRef figure_model(TypeId type) {
     switch (type) {
-        case 129: return kPeatree;
-        case 130: return kSchmidt;
-        case 131: return kVolunteer;
-        default: return {};
+        case 129:
+            return kPeatree;
+        case 130:
+            return kSchmidt;
+        case 131:
+            return kVolunteer;
+        default:
+            return {};
     }
 }
 
 ModelRef wounded_model(TypeId type) {
-    // wounded_pow_load_42bef0: Typ (+0x1c) vorzeichenlos verglichen: < 0x78 Hauptmann, <= 0x79 Sanitäter, == 0x7b Hauptmann weiblich.
+    // wounded_pow_load_42bef0: Typ (+0x1c) vorzeichenlos verglichen: < 0x78 Hauptmann, <= 0x79 Sanitäter, == 0x7b
+    // Hauptmann weiblich.
     const uint32_t k = static_cast<uint32_t>(type);
     if (k < 0x78) return kWoundedCap;
     if (k <= 0x79) return kWoundedMedic;
@@ -871,7 +934,9 @@ ModelRef wounded_model(TypeId type) {
     return kWoundedCap;
 }
 
-std::span<const LevelLight> level_lights() { return kLevelLights; }
+std::span<const LevelLight> level_lights() {
+    return kLevelLights;
+}
 
 const LevelLight* level_light(std::string_view level) {
     for (const LevelLight& l : kLevelLights)

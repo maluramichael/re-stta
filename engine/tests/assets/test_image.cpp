@@ -126,10 +126,10 @@ TEST("assets: PPM-Kopf Fehlerfälle") {
     CHECK(!read_ppm_header(ppm("P3\n4 4\n255\n")).ok());
     CHECK(!read_ppm_header(ppm("Q6\n4 4\n255\n")).ok());
     CHECK(!read_ppm_header(ppm("p6\n4 4\n255\n")).ok());
-    CHECK(!read_ppm_header(ppm("P6\n4 4\n")).ok());          // Maxval fehlt
-    CHECK(!read_ppm_header(ppm("P6\n4 4\n255")).ok());       // Dateiende direkt nach der letzten Ziffer
-    CHECK(!read_ppm_header(ppm("P6\n-4 4\n255\n")).ok());    // kein Vorzeichen
-    CHECK(!read_ppm_header(ppm("P6\n4 4\n255#offen")).ok());  // Kommentar nach Maxval bis Dateiende
+    CHECK(!read_ppm_header(ppm("P6\n4 4\n")).ok());                 // Maxval fehlt
+    CHECK(!read_ppm_header(ppm("P6\n4 4\n255")).ok());              // Dateiende direkt nach der letzten Ziffer
+    CHECK(!read_ppm_header(ppm("P6\n-4 4\n255\n")).ok());           // kein Vorzeichen
+    CHECK(!read_ppm_header(ppm("P6\n4 4\n255#offen")).ok());        // Kommentar nach Maxval bis Dateiende
     CHECK(!read_ppm_header(ppm("P6\n99999999999 4\n255\n")).ok());  // zu groß für int
     auto e = read_ppm_header(ppm("P5\n"));
     CHECK(!e.error().empty());
@@ -163,13 +163,13 @@ TEST("assets: PPM P7 dekodieren (RGBA)") {
 }
 
 TEST("assets: PPM dekodieren Fehlerfälle") {
-    CHECK(!decode_ppm(ppm("P6\n2 2\n15\n", ramp(12))).ok());     // Maxval 15
-    CHECK(!decode_ppm(ppm("P6\n2 2\n65535\n", ramp(24))).ok());  // Maxval 16 Bit
-    CHECK(!decode_ppm(ppm("P6\n3 4\n255\n", ramp(36))).ok());    // Breite 3
-    CHECK(!decode_ppm(ppm("P6\n4 6\n255\n", ramp(72))).ok());    // Höhe 6
-    CHECK(!decode_ppm(ppm("P6\n0 4\n255\n")).ok());              // Breite 0
-    CHECK(!decode_ppm(ppm("P6\n2 2\n255\n", ramp(11))).ok());    // ein Byte zu wenig
-    CHECK(!decode_ppm(ppm("P7\n2 2\n255\n", ramp(12))).ok());    // P7 braucht 4 Byte je Pixel
+    CHECK(!decode_ppm(ppm("P6\n2 2\n15\n", ramp(12))).ok());           // Maxval 15
+    CHECK(!decode_ppm(ppm("P6\n2 2\n65535\n", ramp(24))).ok());        // Maxval 16 Bit
+    CHECK(!decode_ppm(ppm("P6\n3 4\n255\n", ramp(36))).ok());          // Breite 3
+    CHECK(!decode_ppm(ppm("P6\n4 6\n255\n", ramp(72))).ok());          // Höhe 6
+    CHECK(!decode_ppm(ppm("P6\n0 4\n255\n")).ok());                    // Breite 0
+    CHECK(!decode_ppm(ppm("P6\n2 2\n255\n", ramp(11))).ok());          // ein Byte zu wenig
+    CHECK(!decode_ppm(ppm("P7\n2 2\n255\n", ramp(12))).ok());          // P7 braucht 4 Byte je Pixel
     CHECK(!decode_ppm(ppm("P6\n65536 65536\n255\n", ramp(16))).ok());  // riesig, ohne Daten
     auto bad = decode_ppm(ppm("P6\n2 2\n15\n", ramp(12)));
     CHECK(!bad.error().empty());
@@ -258,8 +258,8 @@ TEST("assets: build_mips mittelt Alpha mit") {
 
 TEST("assets: build_mips nicht quadratisch") {
     // 4x2 -> 2x1 -> 1x1; bei Höhe 1 zählt die Zeile doppelt.
-    const Image base = make(4, 2, PixelFormat::Rgb8,
-                            {10, 0, 0, 20, 0, 0, 30, 0, 0, 40, 0, 0, 50, 0, 0, 60, 0, 0, 70, 0, 0, 80, 0, 0});
+    const Image base =
+        make(4, 2, PixelFormat::Rgb8, {10, 0, 0, 20, 0, 0, 30, 0, 0, 40, 0, 0, 50, 0, 0, 60, 0, 0, 70, 0, 0, 80, 0, 0});
     const auto mips = build_mips(base, 3);
     REQUIRE(mips.size() == 2);
     CHECK_EQ(mips[0].width, 2);
@@ -295,8 +295,10 @@ bool ends_with_ppm(const std::string& name) {
 void collect_ppm(const files::FileSystem& fs, const std::string& dir, std::vector<std::string>& out) {
     for (const auto& name : fs.list(dir)) {
         const std::string path = dir.empty() ? name : dir + "/" + name;
-        if (fs.is_dir(path)) collect_ppm(fs, path, out);
-        else if (ends_with_ppm(name)) out.push_back(path);
+        if (fs.is_dir(path))
+            collect_ppm(fs, path, out);
+        else if (ends_with_ppm(name))
+            out.push_back(path);
     }
 }
 
@@ -328,8 +330,10 @@ TEST("assets: alle PPM der Installation") {
         }
         const bool alpha = img->format == PixelFormat::Rgba8;
         CHECK(alpha == header->alpha);
-        if (alpha) ++rgba;
-        else ++rgb;
+        if (alpha)
+            ++rgba;
+        else
+            ++rgb;
         if (std::memchr(data->data(), '#', header->data_offset)) ++comment;
         if (data->size() == header->data_offset + img->pixels.size()) ++exact;
         if (img->width == img->height) {
@@ -343,9 +347,10 @@ TEST("assets: alle PPM der Installation") {
             ++mip_ok;
     }
 
-    std::printf("    PPM: %d Dateien, %d RGB (P6), %d RGBA (P7), %d mit Kommentar, %d mit Größe exakt, %d quadratisch, "
-                "%d Fehler, %d Mip-Ketten ok\n",
-                total, rgb, rgba, comment, exact, square, errors, mip_ok);
+    std::printf(
+        "    PPM: %d Dateien, %d RGB (P6), %d RGBA (P7), %d mit Kommentar, %d mit Größe exakt, %d quadratisch, "
+        "%d Fehler, %d Mip-Ketten ok\n",
+        total, rgb, rgba, comment, exact, square, errors, mip_ok);
     std::printf("    Größen:");
     for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) std::printf(" %d²=%d", it->first, it->second);
     std::printf("\n");

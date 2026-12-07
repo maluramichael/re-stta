@@ -39,7 +39,7 @@ TEST("math: mat4 Grundlagen") {
     const mat4 t = mat4::translate({10, 20, 30});
     CHECK(transform_point(t, {1, 2, 3}) == (vec3{11, 22, 33}));
     CHECK(transform_dir(t, {1, 2, 3}) == (vec3{1, 2, 3}));  // Richtungen verschiebt nichts
-    CHECK_EQ(t.m[12], 10.0f);  // spaltenweise wie OpenGL: Verschiebung in m[12..14]
+    CHECK_EQ(t.m[12], 10.0f);                               // spaltenweise wie OpenGL: Verschiebung in m[12..14]
     const mat4 s = mat4::scale({2, 3, 4});
     CHECK(transform_point(s * t, {0, 0, 0}) == (vec3{20, 60, 120}));  // erst t, dann s
     CHECK(vnear(transform_point(mat4::rotate_z(kPi / 2), {1, 0, 0}), {0, 1, 0}));
@@ -80,12 +80,12 @@ TEST("math: Projektionen wie OpenGL") {
 TEST("clock: feste Schritte") {
     FixedClock c(0.1, 5);
     c.reset(10.0);
-    CHECK_EQ(c.advance(10.0), 1);    // Schritt bei 10.0 fällig
-    CHECK_EQ(c.advance(10.05), 0);   // nächster erst bei 10.1
+    CHECK_EQ(c.advance(10.0), 1);   // Schritt bei 10.0 fällig
+    CHECK_EQ(c.advance(10.05), 0);  // nächster erst bei 10.1
     CHECK_NEAR(c.wait_seconds(10.05), 0.05, 1e-9);
     CHECK_NEAR(c.alpha(10.05), 0.5, 1e-9);
     CHECK_EQ(c.advance(10.1), 1);
-    CHECK_EQ(c.advance(10.35), 2);   // 10.2 und 10.3
+    CHECK_EQ(c.advance(10.35), 2);  // 10.2 und 10.3
     CHECK_EQ(c.steps(), 4u);
     CHECK_EQ(c.dropped(), 0u);
 }
@@ -94,9 +94,9 @@ TEST("clock: kein Aufholen nach langer Pause") {
     FixedClock c(0.1, 5);
     c.reset(0.0);
     CHECK_EQ(c.advance(0.0), 1);
-    CHECK_EQ(c.advance(10.0), 5);    // höchstens max_steps
-    CHECK(c.dropped() > 90u);        // der Rest von etwa 100 Schritten ist verworfen
-    CHECK_EQ(c.advance(10.0), 0);    // danach im Takt ab jetzt
+    CHECK_EQ(c.advance(10.0), 5);  // höchstens max_steps
+    CHECK(c.dropped() > 90u);      // der Rest von etwa 100 Schritten ist verworfen
+    CHECK_EQ(c.advance(10.0), 0);  // danach im Takt ab jetzt
     CHECK_EQ(c.advance(10.1), 1);
 }
 

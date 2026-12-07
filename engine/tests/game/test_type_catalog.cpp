@@ -1,5 +1,6 @@
 // Tests für game/units/type_catalog.h: Exe-Tabelle 0x58e9f0 (Datentest jedes Felds gegen die Exe), Suche wie
-// unit_type_index_by_name_49b890, und TypeCatalog als UnitTypeLookup für Spielstände und interface.txt der Installation.
+// unit_type_index_by_name_49b890, und TypeCatalog als UnitTypeLookup für Spielstände und interface.txt der
+// Installation.
 #include "test.h"
 
 #include "core/files.h"
@@ -22,7 +23,9 @@ constexpr uint32_t kTableAddr = 0x58e9f0;
 constexpr uint32_t kEntrySize = 32;
 constexpr uint32_t kEmptyText = 0x5b188c;  // leere Zeichenkette in .data, Ziel von +0x08 ohne Modell
 
-bool starts_with(std::string_view s, std::string_view p) { return s.substr(0, p.size()) == p; }
+bool starts_with(std::string_view s, std::string_view p) {
+    return s.substr(0, p.size()) == p;
+}
 
 std::string lower_ascii(std::string_view s) {
     std::string out(s);
@@ -84,7 +87,7 @@ TEST("game: Typkatalog, Stichproben und Vorgaben") {
     CHECK_EQ(t[156].mount_bits, 0xcu);
     CHECK_EQ(t[203].name, std::string_view("ST_UNIT_TYPE_TECH_COMBAT_HARNESS"));
     CHECK(t[203].model.empty());
-    CHECK_EQ(t[120].default_tech, TypeId{208});   // Sanitäter: Kampfdroge in beiden Technikplätzen
+    CHECK_EQ(t[120].default_tech, TypeId{208});  // Sanitäter: Kampfdroge in beiden Technikplätzen
     CHECK_EQ(t[120].default_tech2, TypeId{208});
     // Klassenkennungen der belegten Registrierungen (objekte-einheiten.md 2.7).
     CHECK_EQ(t[192].class_id, 0xec);  // Sniper
@@ -99,7 +102,8 @@ TEST("game: Typkatalog, Stichproben und Vorgaben") {
         for (TypeId d : {e.default_weapon, e.default_weapon2, e.default_tech, e.default_tech2})
             CHECK(d == kNoType || valid_type(d));
         // Vorgabewaffe passt an einen gemeinsamen Tragepunkt (sonst meldet 0x523f00 einen Fehler).
-        if (e.default_weapon != kNoType) CHECK((e.mount_bits & t[static_cast<size_t>(e.default_weapon)].mount_bits) != 0);
+        if (e.default_weapon != kNoType)
+            CHECK((e.mount_bits & t[static_cast<size_t>(e.default_weapon)].mount_bits) != 0);
         if (e.model.empty()) ++empty_models;
     }
     CHECK_EQ(empty_models, 139);

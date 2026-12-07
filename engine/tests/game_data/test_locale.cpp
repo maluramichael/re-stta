@@ -68,7 +68,8 @@ TEST("game_data: Locale Bereich und line(base, offset) wie 0x401740") {
 
 TEST("game_data: Locale meldet ungelesene Schlüssel mit Zeile") {
     Diagnostics d;
-    auto t = parse_locale("; Kopf\r\n[LocaleStrings]\r\nline0=a\r\nline1104=zu weit\r\nline05=null davor\r\nfoo=bar\r\n", &d);
+    auto t = parse_locale(
+        "; Kopf\r\n[LocaleStrings]\r\nline0=a\r\nline1104=zu weit\r\nline05=null davor\r\nfoo=bar\r\n", &d);
     REQUIRE(t.ok());
     CHECK_EQ(t->line(5), std::string_view(""));
     int ignored = 0;

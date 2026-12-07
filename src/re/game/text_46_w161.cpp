@@ -12,7 +12,9 @@ template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
-const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
+const char* str_at(uint32_t addr) {
+    return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr));
+}
 
 auto* const spw_find_named_child_then_541430_541a60 =
     re::orig<int __cdecl(int handle, const char* name, void* out, int* scratch)>(0x541a60);
@@ -267,7 +269,8 @@ __declspec(naked) int __cdecl draw_quad_seg_468b90(void* obj, void* seg) {
 }
 RE_HOOK(0x468b90, draw_quad_seg_468b90, "81 ec c0 00 00 00");
 
-// Schuss/Strahl von p: Ursprung und Richtung aus dem Kindknoten 0x561128 von p[1] (Matrixzeile 3 bzw. 0), sonst Ursprung
+// Schuss/Strahl von p: Ursprung und Richtung aus dem Kindknoten 0x561128 von p[1] (Matrixzeile 3 bzw. 0), sonst
+// Ursprung
 // (*p)+0x20; Treffersuche 0x42d0a0 mit Reichweite (*p)+0x88. Ohne Abbruchflag: Ton 0x2db..0x2de (alt, rand % 2),
 // p[2] = 0, 0x46b940/0x46b970; bei getroffenem Objekt Schaden über 0x4a5280 (Werte (*p)+0x80/+0x84 vorübergehend mit
 // 0x55c340 skaliert, wenn der Name aus 0x86287c 0x563124 enthält) und Meldung 0x42df10; dann Effekt 0x1b am Treffpunkt
@@ -326,8 +329,8 @@ int __cdecl trace_hit_effect_46a3d0(void** p, int alt) {
         at<uint32_t>(p[0], 0x80) = save80;
         send_235_42df10(p[0], dmg, at<int>(p[0], 0x1c), at<int>(reinterpret_cast<void*>(hit), 0x1c), 0);
     }
-    const int src7[7] = {static_cast<int>(point[0]), static_cast<int>(point[1]), static_cast<int>(point[2]), 0, 0, 0,
-                         0x3f800000};
+    const int src7[7] = {
+        static_cast<int>(point[0]), static_cast<int>(point[1]), static_cast<int>(point[2]), 0, 0, 0, 0x3f800000};
     const int tbl = table_5bb148_int(0x1b);
     const int g = global_5b7f14_get();
     list_d0_add_entry_538f00(g, tbl, src7, 0x3f800000, 0x3f800000, 0x3f800000, nullptr, 0x180888);

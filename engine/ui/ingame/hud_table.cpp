@@ -56,14 +56,26 @@ constexpr std::array<NameId, kHudButtonCount> kNames{{
 }};
 
 constexpr std::array<std::string_view, kFormCount> kTemplates{{
-    "TPL_ArrowHead", "TPL_SingleFile", "TPL_ExtendedLine", "TPL_Spearhead",
-    "TPL_TwinFile",  "TPL_Circle",     "TPL_SemiCircle",   "TPL_Scatter",
+    "TPL_ArrowHead",
+    "TPL_SingleFile",
+    "TPL_ExtendedLine",
+    "TPL_Spearhead",
+    "TPL_TwinFile",
+    "TPL_Circle",
+    "TPL_SemiCircle",
+    "TPL_Scatter",
 }};
 
 }  // namespace
 
-std::span<const HudFrameEntry> hud_frames() { return kFrames; }
-std::span<const NameId> hud_button_names() { return kNames; }
-std::span<const std::string_view> formation_templates() { return kTemplates; }
+std::span<const HudFrameEntry> hud_frames() {
+    return kFrames;
+}
+std::span<const NameId> hud_button_names() {
+    return kNames;
+}
+std::span<const std::string_view> formation_templates() {
+    return kTemplates;
+}
 
 }  // namespace restta::ui::ingame

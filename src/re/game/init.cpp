@@ -1,6 +1,6 @@
 // Engine- und Spielstart. Beleg: ghidra/dump.py 0x533910 0x401e70 0x402480, Beschreibung in docs/start-und-schleife.md.
-#include "re.h"
 #include "display_window.h"
+#include "re.h"
 
 #include <windows.h>
 #include <direct.h>
@@ -12,10 +12,10 @@
 namespace {
 
 int& g_quit_requested = re::global<int>(0x5bc834);
-uint32_t& g_frame_start_ms = re::global<uint32_t>(0x5bc310);     // timeGetTime am Frame-Anfang (frame_stats_update)
-void*& unk_5bc314 = re::global<void*>(0x5bc314);                 // System "System" (FSyncs, Anim, PDisplays, DORender)
-void*& unk_5bc318 = re::global<void*>(0x5bc318);                 // System "DObject system"
-void*& unk_5b18a4 = re::global<void*>(0x5b18a4);                 // Objekt aus sub_5351e0(Fenster), in game_shutdown freigegeben
+uint32_t& g_frame_start_ms = re::global<uint32_t>(0x5bc310);  // timeGetTime am Frame-Anfang (frame_stats_update)
+void*& unk_5bc314 = re::global<void*>(0x5bc314);              // System "System" (FSyncs, Anim, PDisplays, DORender)
+void*& unk_5bc318 = re::global<void*>(0x5bc318);              // System "DObject system"
+void*& unk_5b18a4 = re::global<void*>(0x5b18a4);  // Objekt aus sub_5351e0(Fenster), in game_shutdown freigegeben
 
 // Floats als Bitmuster wie im Original: 0x7f7fffff = FLT_MAX, 0x3d088889 = 1/30 (Frame-Schritt?)
 void set_engine_timing() {

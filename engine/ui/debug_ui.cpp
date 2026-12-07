@@ -28,9 +28,15 @@ void collect(const Widget& w, const UiRoot& root, int depth, bool parent_visible
     n.hover = root.hover() == &w;
     if (const auto* b = dynamic_cast<const Button*>(&w)) {
         switch (b->state()) {
-        case ButtonState::Normal: n.state = "normal"; break;
-        case ButtonState::Hover: n.state = "hover"; break;
-        case ButtonState::Pressed: n.state = "pressed"; break;
+            case ButtonState::Normal:
+                n.state = "normal";
+                break;
+            case ButtonState::Hover:
+                n.state = "hover";
+                break;
+            case ButtonState::Pressed:
+                n.state = "pressed";
+                break;
         }
     }
     if (const auto* e = dynamic_cast<const EditBox*>(&w)) n.label = e->text();
@@ -92,17 +98,22 @@ ClickPoint resolve_click(std::span<const DebugLayer> layers, std::string_view ta
         const DebugLayer& layer = layers[li];
         if (!layer.root) continue;
         for (const DebugNode& n : debug_nodes(*layer.root)) {
-            const bool match = by_id ? (n.id != -1 && n.id == want_id)
-                                     : (!n.name.empty() && files::iequals(n.name, target));
+            const bool match =
+                by_id ? (n.id != -1 && n.id == want_id) : (!n.name.empty() && files::iequals(n.name, target));
             if (!match) continue;
             found = true;
             std::string why;
             int x = 0, y = 0;
-            if (!n.visible) why = "unsichtbar";
-            else if (!n.enabled) why = "inaktiv";
-            else if (!layer.input) why = "liegt auf einer Ebene ohne Eingabe (" + layer.title + ")";
-            else if (layer.closing) why = "Bildschirm schließt gerade (" + layer.title + ")";
-            else if (!find_point(*layer.root, *n.widget, n.rect, x, y)) why = "verdeckt oder nicht anklickbar";
+            if (!n.visible)
+                why = "unsichtbar";
+            else if (!n.enabled)
+                why = "inaktiv";
+            else if (!layer.input)
+                why = "liegt auf einer Ebene ohne Eingabe (" + layer.title + ")";
+            else if (layer.closing)
+                why = "Bildschirm schließt gerade (" + layer.title + ")";
+            else if (!find_point(*layer.root, *n.widget, n.rect, x, y))
+                why = "verdeckt oder nicht anklickbar";
             if (why.empty()) {
                 result.ok = true;
                 result.x = x;
@@ -112,8 +123,8 @@ ClickPoint resolve_click(std::span<const DebugLayer> layers, std::string_view ta
                 return result;
             }
             if (first_error.empty()) {
-                first_error = n.type + " " + (n.name.empty() ? std::string("id=") + std::to_string(n.id) : n.name) +
-                              ": " + why;
+                first_error =
+                    n.type + " " + (n.name.empty() ? std::string("id=") + std::to_string(n.id) : n.name) + ": " + why;
             }
         }
     }

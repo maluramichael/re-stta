@@ -55,7 +55,9 @@ struct AudioDevice::Impl {
 };
 
 AudioDevice::AudioDevice() : impl_(std::make_unique<Impl>()) {}
-AudioDevice::~AudioDevice() { close(); }
+AudioDevice::~AudioDevice() {
+    close();
+}
 
 bool AudioDevice::open(const AudioSpec& wanted, AudioCallback callback) {
     close();
@@ -124,8 +126,14 @@ void AudioDevice::close() {
     a.callback = nullptr;
 }
 
-bool AudioDevice::is_open() const { return impl_->wave != nullptr; }
-AudioSpec AudioDevice::spec() const { return impl_->spec; }
-void AudioDevice::set_paused(bool paused) { impl_->paused = paused; }
+bool AudioDevice::is_open() const {
+    return impl_->wave != nullptr;
+}
+AudioSpec AudioDevice::spec() const {
+    return impl_->spec;
+}
+void AudioDevice::set_paused(bool paused) {
+    impl_->paused = paused;
+}
 
 }  // namespace restta::platform

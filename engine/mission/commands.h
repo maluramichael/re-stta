@@ -34,8 +34,8 @@ struct Command {
     std::vector<game::units::UnitId> units;  // leer: alle gewählten Einheiten (UnitList::selected)
     vec3 point;
     game::units::UnitId target = game::units::kNoUnit;
-    int formation = -1;   // 0..3, -1 = keine
-    vec3 facing;          // Nullvektor = keine
+    int formation = -1;  // 0..3, -1 = keine
+    vec3 facing;         // Nullvektor = keine
     game::units::Behaviour behaviour = game::units::Behaviour::Normal;
     bool from_player = true;  // false: Skript; Spielerbefehle übergehen Einheiten mit UnitScripted
     int weapon = -1;          // CommandKind::Weapon: Waffenplatz 0 oder 1 (seit der Integration von Welle 9)
@@ -77,13 +77,24 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
         }
         UnitOrder o;
         switch (cmd.kind) {
-            case CommandKind::Move: o.kind = OrderKind::Move; break;
-            case CommandKind::Attack: o.kind = OrderKind::Attack; break;
-            case CommandKind::Stop: o.kind = OrderKind::Stop; break;
-            case CommandKind::Hold: o.kind = OrderKind::Hold; break;
-            case CommandKind::Follow: o.kind = OrderKind::Follow; break;
+            case CommandKind::Move:
+                o.kind = OrderKind::Move;
+                break;
+            case CommandKind::Attack:
+                o.kind = OrderKind::Attack;
+                break;
+            case CommandKind::Stop:
+                o.kind = OrderKind::Stop;
+                break;
+            case CommandKind::Hold:
+                o.kind = OrderKind::Hold;
+                break;
+            case CommandKind::Follow:
+                o.kind = OrderKind::Follow;
+                break;
             case CommandKind::Behaviour:
-            case CommandKind::Weapon: break;
+            case CommandKind::Weapon:
+                break;
         }
         o.point = cmd.point;
         o.target = cmd.target;
@@ -103,9 +114,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
 class DirectCommandSink final : public CommandSink {
 public:
     DirectCommandSink(game::units::UnitList& units, game::EventQueue* events) : units_(units), events_(events) {}
-    void issue(const Command& cmd) override {
-        last_count_ = apply_command(units_, cmd, serial_, events_);
-    }
+    void issue(const Command& cmd) override { last_count_ = apply_command(units_, cmd, serial_, events_); }
     uint32_t serial() const { return serial_; }
     int last_count() const { return last_count_; }
 

@@ -48,8 +48,8 @@ using namespace restta::render;
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
 constexpr Argb kBlack = 0xff000000;
-constexpr int kTolerance = 3;       // je Kanal: Rundung beim Mischen
-constexpr int kMipTolerance = 6;    // je Kanal: Stufenwahl des Treibers
+constexpr int kTolerance = 3;     // je Kanal: Rundung beim Mischen
+constexpr int kMipTolerance = 6;  // je Kanal: Stufenwahl des Treibers
 constexpr int kStreamW = 80;
 constexpr int kStreamH = 60;
 constexpr const char* kDefaultFile = "interface/textures/frontend_a16.ppm";
@@ -64,11 +64,16 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--file") && i + 1 < argc) o.file = argv[++i];
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+            o.data = argv[++i];
+        else if (!std::strcmp(argv[i], "--file") && i + 1 < argc)
+            o.file = argv[++i];
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
         if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
@@ -88,18 +93,21 @@ struct Checker {
         const int dg = std::abs(int(argb_g(got)) - int(argb_g(want)));
         const int db = std::abs(int(argb_b(got)) - int(argb_b(want)));
         const bool pass = dr <= tolerance && dg <= tolerance && db <= tolerance;
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         if (verbose || !pass) {
-            rlog::write(pass ? rlog::Level::Info : rlog::Level::Error,
-                        "%s %s bei (%d,%d): %u,%u,%u erwartet %u,%u,%u", pass ? "ok    " : "Fehler", what, x, y,
-                        unsigned(argb_r(got)), unsigned(argb_g(got)), unsigned(argb_b(got)), unsigned(argb_r(want)),
-                        unsigned(argb_g(want)), unsigned(argb_b(want)));
+            rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s bei (%d,%d): %u,%u,%u erwartet %u,%u,%u",
+                        pass ? "ok    " : "Fehler", what, x, y, unsigned(argb_r(got)), unsigned(argb_g(got)),
+                        unsigned(argb_b(got)), unsigned(argb_r(want)), unsigned(argb_g(want)), unsigned(argb_b(want)));
         }
     }
     void plain(bool pass, const char* what) {
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         if (verbose || !pass) {
             rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", what);
         }
@@ -109,8 +117,9 @@ struct Checker {
 // Farbe eines Bildpixels als Argb, mit Alpha (P6: 255).
 Argb texel(const assets::Image& img, int x, int y) {
     const int ch = img.channels();
-    const uint8_t* p = img.pixels.data() + (static_cast<size_t>(y) * static_cast<size_t>(img.width) +
-                                            static_cast<size_t>(x)) * static_cast<size_t>(ch);
+    const uint8_t* p =
+        img.pixels.data() +
+        (static_cast<size_t>(y) * static_cast<size_t>(img.width) + static_cast<size_t>(x)) * static_cast<size_t>(ch);
     return argb(ch == 4 ? p[3] : 255, p[0], p[1], p[2]);
 }
 
@@ -122,7 +131,9 @@ Argb over_black(Argb c) {
     return argb(255, mul(argb_r(c)), mul(argb_g(c)), mul(argb_b(c)));
 }
 
-bool is_black(Argb c) { return argb_r(c) + argb_g(c) + argb_b(c) < 24; }
+bool is_black(Argb c) {
+    return argb_r(c) + argb_g(c) + argb_b(c) < 24;
+}
 
 // Rechteck in Pixeln der logischen Fläche: deckt genau die Pixel x0..x0+w-1, y0..y0+h-1 (Kanten auf -0,5).
 void draw_quad(GlBackend& gl, int x0, int y0, int w, int h, float u1, float v1) {
@@ -155,7 +166,7 @@ struct Context {
 
     gfx::TextureId id = gfx::kNoTexture;
     const assets::Image* image = nullptr;
-    std::vector<assets::Image> mips;       // zum Vergleich, unabhängig vom Register gebaut
+    std::vector<assets::Image> mips;  // zum Vergleich, unabhängig vom Register gebaut
     gfx::StreamingTexture stream;
     int stream_runs = 0;
 
@@ -237,8 +248,8 @@ void case_mips(Context& c) {
             const int tx = (2 * i + 1) * m.width / 8;
             const int ty = (2 * j + 1) * m.height / 8;
             const Argb t = texel(m, tx, ty);
-            c.check->colour(what.c_str(), x0 + tx, y0 + ty, c.at(x0 + tx, y0 + ty), argb(255, argb_r(t), argb_g(t), argb_b(t)),
-                            kMipTolerance);
+            c.check->colour(what.c_str(), x0 + tx, y0 + ty, c.at(x0 + tx, y0 + ty),
+                            argb(255, argb_r(t), argb_g(t), argb_b(t)), kMipTolerance);
         }
     }
     c.check->colour("Mip-Stufe: außerhalb schwarz", x0 - 2, y0 - 2, c.at(x0 - 2, y0 - 2), kBlack);
@@ -266,11 +277,16 @@ void case_streaming(Context& c) {
     c.gl->bind_texture(GlTextureBackend::gl_name(c.stream.handle), false);
     const int x0 = 40, y0 = 40;
     draw_quad(*c.gl, x0, y0, kStreamW, kStreamH, c.stream.u_max, c.stream.v_max);
-    struct P { int x, y, qx, qy; const char* what; };
-    const P pts[] = {{20, 15, 0, 0, "Streaming: Viertel oben links"},  {60, 15, 1, 0, "Streaming: Viertel oben rechts"},
-                     {20, 45, 0, 1, "Streaming: Viertel unten links"}, {60, 45, 1, 1, "Streaming: Viertel unten rechts"},
-                     {0, 0, 0, 0, "Streaming: erstes Pixel"},          {79, 59, 1, 1, "Streaming: letztes Pixel (u_max, v_max)"}};
-    for (const P& p : pts) c.check->colour(p.what, x0 + p.x, y0 + p.y, c.at(x0 + p.x, y0 + p.y), quad_colour(p.qx, p.qy));
+    struct P {
+        int x, y, qx, qy;
+        const char* what;
+    };
+    const P pts[] = {
+        {20, 15, 0, 0, "Streaming: Viertel oben links"},  {60, 15, 1, 0, "Streaming: Viertel oben rechts"},
+        {20, 45, 0, 1, "Streaming: Viertel unten links"}, {60, 45, 1, 1, "Streaming: Viertel unten rechts"},
+        {0, 0, 0, 0, "Streaming: erstes Pixel"},          {79, 59, 1, 1, "Streaming: letztes Pixel (u_max, v_max)"}};
+    for (const P& p : pts)
+        c.check->colour(p.what, x0 + p.x, y0 + p.y, c.at(x0 + p.x, y0 + p.y), quad_colour(p.qx, p.qy));
     c.check->colour("Streaming: rechts daneben schwarz", x0 + kStreamW, y0 + 30, c.at(x0 + kStreamW, y0 + 30), kBlack);
     c.check->colour("Streaming: unten daneben schwarz", x0 + 40, y0 + kStreamH, c.at(x0 + 40, y0 + kStreamH), kBlack);
 }
@@ -364,7 +380,8 @@ int restta_main(int argc, char** argv) {
                 "Register: Alpha-Flag aus dem Kopf");
     check.plain(textures.live_count() == 0, "Register: noch keine GL-Textur");
     check.plain(registry.ensure_loaded(ctx.id), "Register: ensure_loaded");
-    check.plain(registry.backend_handle(ctx.id) != 0 && textures.live_count() == 1, "Register: eine GL-Textur angelegt");
+    check.plain(registry.backend_handle(ctx.id) != 0 && textures.live_count() == 1,
+                "Register: eine GL-Textur angelegt");
     check.plain(registry.has_mipmaps(ctx.id) == !ctx.mips.empty() &&
                     textures.has_mipmaps(registry.backend_handle(ctx.id)) == !ctx.mips.empty(),
                 "Register: Mip-Stufen wie original_mip_count");
@@ -383,7 +400,8 @@ int restta_main(int argc, char** argv) {
     const std::vector<uint8_t> wrong(16, 0);
     check.plain(!textures.update_rgba(ctx.stream.handle, wrong), "Streaming: falsche Größe abgelehnt");
     const std::vector<uint8_t> full(static_cast<size_t>(kStreamW) * kStreamH * 4, 0);
-    check.plain(!textures.update_rgba(registry.backend_handle(ctx.id), full), "Streaming: Bildtextur ist keine Streaming-Textur");
+    check.plain(!textures.update_rgba(registry.backend_handle(ctx.id), full),
+                "Streaming: Bildtextur ist keine Streaming-Textur");
     check.plain(check_gl_errors("Vorbereitung"), "keine OpenGL-Fehler bei der Vorbereitung");
 
     std::vector<int> runs(kCaseCount, 0);

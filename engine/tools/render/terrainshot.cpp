@@ -97,9 +97,12 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     return o;
 }
@@ -108,10 +111,14 @@ Options parse_args(int argc, char** argv) {
 
 int ch(Argb c, int i) {
     switch (i) {
-    case 0: return argb_r(c);
-    case 1: return argb_g(c);
-    case 2: return argb_b(c);
-    default: return argb_a(c);
+        case 0:
+            return argb_r(c);
+        case 1:
+            return argb_g(c);
+        case 2:
+            return argb_b(c);
+        default:
+            return argb_a(c);
     }
 }
 
@@ -145,8 +152,10 @@ struct Checker {
     bool verbose = true;
 
     void report(bool pass, const char* fmt_what) {
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         if (verbose || !pass) {
             rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", fmt_what);
         }
@@ -156,8 +165,8 @@ struct Checker {
         bool pass = true;
         for (int i = 0; i < 3; ++i) pass = pass && std::abs(ch(got, i) - ch(want, i)) <= kTolerance;
         char buf[256];
-        std::snprintf(buf, sizeof buf, "%s bei (%d,%d): %d,%d,%d erwartet %d,%d,%d", what, x, y, ch(got, 0),
-                      ch(got, 1), ch(got, 2), ch(want, 0), ch(want, 1), ch(want, 2));
+        std::snprintf(buf, sizeof buf, "%s bei (%d,%d): %d,%d,%d erwartet %d,%d,%d", what, x, y, ch(got, 0), ch(got, 1),
+                      ch(got, 2), ch(want, 0), ch(want, 1), ch(want, 2));
         report(pass, buf);
     }
     // Jeder Kanal zwischen den Kanälen von a und b (mit Toleranz).
@@ -186,7 +195,9 @@ struct Checker {
 
 // ---------------------------------------------------------------- Stapel
 
-uint16_t corner(int m, int n) { return static_cast<uint16_t>(m * 5 + n); }
+uint16_t corner(int m, int n) {
+    return static_cast<uint16_t>(m * 5 + n);
+}
 
 // Zwei Dreiecke je Gitterquadrat mit der Diagonale von world::Heightfield::square_triangles (gerade Quadrate a-c,
 // ungerade b-d), aber von oben gesehen gegen den Uhrzeigersinn (sichtbar bei CULL_CW). cw: Reihenfolge von
@@ -200,20 +211,24 @@ void cell_indices(int cell_x, int cell_y, uint16_t base, bool cw, std::vector<ui
             const uint16_t d = static_cast<uint16_t>(base + corner(sy + 1, sx));
             const bool even = (((cell_x * 4 + sx) ^ (cell_y * 4 + sy)) & 1) == 0;
             std::array<uint16_t, 6> t{};
-            if (even) t = cw ? std::array<uint16_t, 6>{a, c, b, a, d, c} : std::array<uint16_t, 6>{a, b, c, a, c, d};
-            else t = cw ? std::array<uint16_t, 6>{a, d, b, b, d, c} : std::array<uint16_t, 6>{a, b, d, b, c, d};
+            if (even)
+                t = cw ? std::array<uint16_t, 6>{a, c, b, a, d, c} : std::array<uint16_t, 6>{a, b, c, a, c, d};
+            else
+                t = cw ? std::array<uint16_t, 6>{a, d, b, b, d, c} : std::array<uint16_t, 6>{a, b, d, b, c, d};
             out.insert(out.end(), t.begin(), t.end());
         }
     }
 }
 
 uint8_t edge_of_cell(int cx, int cy) {
-    if (cy == kCellsY - 1) return 255;          // Kartenrand: ganz Nebel
-    if (cx == 1 && cy == 1) return 155;         // Nebel höchstens 100
+    if (cy == kCellsY - 1) return 255;   // Kartenrand: ganz Nebel
+    if (cx == 1 && cy == 1) return 155;  // Nebel höchstens 100
     return 0;
 }
 
-bool cw_cell(int cx, int cy) { return cx == 1 && cy == 5; }
+bool cw_cell(int cx, int cy) {
+    return cx == 1 && cy == 5;
+}
 
 TerrainBatch make_batch() {
     TerrainBatch b;
@@ -346,7 +361,9 @@ void expect_not(Scene& s, const ViewParams& v, const char* what, vec3 world, Arg
 }
 
 // Nebelwert der Ecke wie die CPU-Pipeline (Tiefe aus project, fog_factor).
-int fog_at(const ViewParams& v, vec3 world) { return fog_factor(screen_of(v, world).depth); }
+int fog_at(const ViewParams& v, vec3 world) {
+    return fog_factor(screen_of(v, world).depth);
+}
 
 // Quad auf dem Boden (Höhe z) über dem Rechteck x0..x1, y0..y1, in den Sichtraum gerechnet.
 std::vector<PolyVertex> ground_quad(const ViewParams& v, float x0, float y0, float x1, float y1, float z, Argb c) {
@@ -410,7 +427,7 @@ void frame(Scene& s, int phase, int frame_no) {
     TerrainRenderer& t = *s.t;
     Checker& c = *s.check;
     const bool far_view = phase == 1;
-    const ViewParams v = far_view ? make_view(kFarEye, kFarTarget, 1.0f, 500.0f)
+    const ViewParams v = far_view     ? make_view(kFarEye, kFarTarget, 1.0f, 500.0f)
                          : phase == 5 ? make_view(kNearEye, kNearTarget, 60.0f, 150.0f)
                                       : make_view(kNearEye, kNearTarget, 1.0f, 500.0f);
     if (phase == 2) {
@@ -424,9 +441,12 @@ void frame(Scene& s, int phase, int frame_no) {
     r.clear(true, true, kBackground);
     r.set_view(v);
     std::vector<uint32_t> tiles;
-    if (phase == 0) tiles = {0, 1, 99};
-    else if (phase == 2) tiles = {0};
-    else tiles = {0, 1};
+    if (phase == 0)
+        tiles = {0, 1, 99};
+    else if (phase == 2)
+        tiles = {0};
+    else
+        tiles = {0, 1};
     t.draw(tiles);
     if (phase == 0) {
         // Polygone der CPU-Pipeline in derselben Tiefe: 5 cm über dem Boden mit Textur (sichtbar), 5 cm darunter
@@ -447,98 +467,99 @@ void frame(Scene& s, int phase, int frame_no) {
 
     const Argb fog = kDefaultFogColour;
     switch (phase) {
-    case 0: {
-        stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 0 (Index 99 übergangen)");
-        expect_at(s, v, "Linke Kante: außerhalb der Kachel Hintergrund", vec3{-0.3f, 40.0f, 0.0f}, kBackground);
-        expect_not(s, v, "Linke Kante: innerhalb Terrain", vec3{0.3f, 40.0f, 0.0f}, kBackground);
-        expect_at(s, v, "Stapel multipliziert: Großtextur oben mal D0 links", vec3{2.5f, 20.0f, 0.0f},
-                  terrain(kB0Top, kWhite, kD0Left, fog, 255));
-        expect_at(s, v, "Stapel multipliziert: Großtextur oben mal D0 rechts", vec3{17.5f, 20.0f, 0.0f},
-                  terrain(kB0Top, kWhite, kD0Right, fog, 255));
-        expect_at(s, v, "Stapel multipliziert: Großtextur unten mal D1 links", vec3{22.5f, 140.0f, 0.0f},
-                  terrain(kB0Bottom, kWhite, kD1Left, fog, 255));
-        expect_at(s, v, "Stapel multipliziert: Großtextur unten mal D1 rechts", vec3{37.5f, 140.0f, 0.0f},
-                  terrain(kB0Bottom, kWhite, kD1Right, fog, 255));
-        expect_at(s, v, "Randabblendung 155: Nebel 100 in beiden Stapeln", vec3{22.5f, 30.0f, 0.0f},
-                  terrain(kB0Top, kWhite, kD1Left, fog, 100));
-        expect_at(s, v, "Zelle im Uhrzeigersinn: Rückseite entfernt (Flag 0x2000000)", vec3{30.0f, 110.0f, 0.0f},
-                  kBackground);
-        expect_not(s, v, "Kachel 1 gezeichnet", vec3{2.5f, 200.0f, 0.0f}, kBackground);
-        expect_at(s, v, "Polygon 5 cm über dem Boden sichtbar, Textur nach dem Terrain", vec3{2.5f, 29.0f, 0.05f},
-                  kSolid);
-        expect_at(s, v, "Polygon 5 cm unter dem Boden verdeckt", vec3{17.5f, 29.0f, -0.05f},
-                  terrain(kB0Top, kWhite, kD0Right, fog, 255));
-        // Windung: CPU-Projektion eines Dreiecks der Kachel (gegen den Uhrzeigersinn von oben) und desselben in der
-        // Reihenfolge von Heightfield::square_triangles.
-        const ScreenVertex a = screen_of(v, vec3{0, 20, 0}), b = screen_of(v, vec3{5, 20, 0}),
-                           cc = screen_of(v, vec3{5, 25, 0});
-        c.plain(!culled_cw(a, b, cc) && culled_cw(a, cc, b),
-                "Windung: von oben gegen den Uhrzeigersinn sichtbar, Reihenfolge von square_triangles (a, c, b) "
-                "fiele dem Rückseitentest zum Opfer");
-        break;
-    }
-    case 1: {
-        stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 1");
-        // Ferne: Ecken der umgebenden Gitterquadrate geben den Bereich des Nebels.
-        const vec3 p{3.0f, 290.0f, 0.0f};
-        int fmin = 255, fmax = 0;
-        for (int i = 0; i <= 2; ++i) {
-            for (int j = 0; j <= 3; ++j) {
-                const int f = fog_at(v, vec3{0.0f + i * kStep, 280.0f + j * kStep, 0.0f});
-                fmin = std::min(fmin, f);
-                fmax = std::max(fmax, f);
+        case 0: {
+            stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 0 (Index 99 übergangen)");
+            expect_at(s, v, "Linke Kante: außerhalb der Kachel Hintergrund", vec3{-0.3f, 40.0f, 0.0f}, kBackground);
+            expect_not(s, v, "Linke Kante: innerhalb Terrain", vec3{0.3f, 40.0f, 0.0f}, kBackground);
+            expect_at(s, v, "Stapel multipliziert: Großtextur oben mal D0 links", vec3{2.5f, 20.0f, 0.0f},
+                      terrain(kB0Top, kWhite, kD0Left, fog, 255));
+            expect_at(s, v, "Stapel multipliziert: Großtextur oben mal D0 rechts", vec3{17.5f, 20.0f, 0.0f},
+                      terrain(kB0Top, kWhite, kD0Right, fog, 255));
+            expect_at(s, v, "Stapel multipliziert: Großtextur unten mal D1 links", vec3{22.5f, 140.0f, 0.0f},
+                      terrain(kB0Bottom, kWhite, kD1Left, fog, 255));
+            expect_at(s, v, "Stapel multipliziert: Großtextur unten mal D1 rechts", vec3{37.5f, 140.0f, 0.0f},
+                      terrain(kB0Bottom, kWhite, kD1Right, fog, 255));
+            expect_at(s, v, "Randabblendung 155: Nebel 100 in beiden Stapeln", vec3{22.5f, 30.0f, 0.0f},
+                      terrain(kB0Top, kWhite, kD1Left, fog, 100));
+            expect_at(s, v, "Zelle im Uhrzeigersinn: Rückseite entfernt (Flag 0x2000000)", vec3{30.0f, 110.0f, 0.0f},
+                      kBackground);
+            expect_not(s, v, "Kachel 1 gezeichnet", vec3{2.5f, 200.0f, 0.0f}, kBackground);
+            expect_at(s, v, "Polygon 5 cm über dem Boden sichtbar, Textur nach dem Terrain", vec3{2.5f, 29.0f, 0.05f},
+                      kSolid);
+            expect_at(s, v, "Polygon 5 cm unter dem Boden verdeckt", vec3{17.5f, 29.0f, -0.05f},
+                      terrain(kB0Top, kWhite, kD0Right, fog, 255));
+            // Windung: CPU-Projektion eines Dreiecks der Kachel (gegen den Uhrzeigersinn von oben) und desselben in der
+            // Reihenfolge von Heightfield::square_triangles.
+            const ScreenVertex a = screen_of(v, vec3{0, 20, 0}), b = screen_of(v, vec3{5, 20, 0}),
+                               cc = screen_of(v, vec3{5, 25, 0});
+            c.plain(!culled_cw(a, b, cc) && culled_cw(a, cc, b),
+                    "Windung: von oben gegen den Uhrzeigersinn sichtbar, Reihenfolge von square_triangles (a, c, b) "
+                    "fiele dem Rückseitentest zum Opfer");
+            break;
+        }
+        case 1: {
+            stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 1");
+            // Ferne: Ecken der umgebenden Gitterquadrate geben den Bereich des Nebels.
+            const vec3 p{3.0f, 290.0f, 0.0f};
+            int fmin = 255, fmax = 0;
+            for (int i = 0; i <= 2; ++i) {
+                for (int j = 0; j <= 3; ++j) {
+                    const int f = fog_at(v, vec3{0.0f + i * kStep, 280.0f + j * kStep, 0.0f});
+                    fmin = std::min(fmin, f);
+                    fmax = std::max(fmax, f);
+                }
             }
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "Nebel in der Ferne teilweise: Ecken %d bis %d (zwischen 20 und 235)", fmin,
+                          fmax);
+            c.plain(fmin > 20 && fmax < 235 && fmax - fmin < 20, buf);
+            const Px px = pixel_of(v, p);
+            if (px.on_screen) {
+                c.between("Nebel in der Ferne (Großtextur unten mal D1 links)", px.x, px.y,
+                          r.read_logical_pixel(px.x, px.y), terrain(kB1Bottom, kWhite, kD1Left, fog, fmin),
+                          terrain(kB1Bottom, kWhite, kD1Left, fog, fmax));
+            } else {
+                c.plain(false, "Nebel in der Ferne: Punkt nicht im Bild");
+            }
+            // Kartenrand: beide Stapel ganz Nebelfarbe, multipliziert F · F / 255.
+            const Argb sq = square_fog_colour(fog);
+            c.plain((sq & 0x00ffffffu) == (mul(fog, fog) & 0x00ffffffu),
+                    "square_fog_colour(F) gleich F · F / 255 (RGB)");
+            expect_at(s, v, "Kartenrand ganz im Nebel: F · F wie Mischart 6", vec3{3.0f, 310.0f, 0.0f}, sq);
+            break;
         }
-        char buf[160];
-        std::snprintf(buf, sizeof buf, "Nebel in der Ferne teilweise: Ecken %d bis %d (zwischen 20 und 235)", fmin,
-                      fmax);
-        c.plain(fmin > 20 && fmax < 235 && fmax - fmin < 20, buf);
-        const Px px = pixel_of(v, p);
-        if (px.on_screen) {
-            c.between("Nebel in der Ferne (Großtextur unten mal D1 links)", px.x, px.y,
-                      r.read_logical_pixel(px.x, px.y), terrain(kB1Bottom, kWhite, kD1Left, fog, fmin),
-                      terrain(kB1Bottom, kWhite, kD1Left, fog, fmax));
-        } else {
-            c.plain(false, "Nebel in der Ferne: Punkt nicht im Bild");
+        case 2: {
+            stats_check(s, 1, 3, 2 * kTrianglesPerTile, "Art 2 (nur Kachel 0)");
+            expect_at(s, v, "Umgebungsfarbe wirkt auf Stapel 1", vec3{2.5f, 20.0f, 0.0f},
+                      terrain(kB0Top, kAmbient, kD0Left, fog, 255));
+            expect_at(s, v, "Kachel 0 bis an die Grenze", vec3{3.0f, 150.0f, 0.0f},
+                      terrain(kB0Bottom, kAmbient, kD0Left, fog, 255));
+            expect_at(s, v, "Nicht angeforderte Kachel 1 fehlt", vec3{3.0f, 170.0f, 0.0f}, kBackground);
+            break;
         }
-        // Kartenrand: beide Stapel ganz Nebelfarbe, multipliziert F · F / 255.
-        const Argb sq = square_fog_colour(fog);
-        c.plain((sq & 0x00ffffffu) == (mul(fog, fog) & 0x00ffffffu), "square_fog_colour(F) gleich F · F / 255 (RGB)");
-        expect_at(s, v, "Kartenrand ganz im Nebel: F · F wie Mischart 6", vec3{3.0f, 310.0f, 0.0f}, sq);
-        break;
-    }
-    case 2: {
-        stats_check(s, 1, 3, 2 * kTrianglesPerTile, "Art 2 (nur Kachel 0)");
-        expect_at(s, v, "Umgebungsfarbe wirkt auf Stapel 1", vec3{2.5f, 20.0f, 0.0f},
-                  terrain(kB0Top, kAmbient, kD0Left, fog, 255));
-        expect_at(s, v, "Kachel 0 bis an die Grenze", vec3{3.0f, 150.0f, 0.0f},
-                  terrain(kB0Bottom, kAmbient, kD0Left, fog, 255));
-        expect_at(s, v, "Nicht angeforderte Kachel 1 fehlt", vec3{3.0f, 170.0f, 0.0f}, kBackground);
-        break;
-    }
-    case 3: {
-        stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 3");
-        expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D0 links)", vec3{2.5f, 20.0f, 0.0f}, kD0Left);
-        expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D0 rechts)", vec3{17.5f, 20.0f, 0.0f}, kD0Right);
-        expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D1 links)", vec3{22.5f, 140.0f, 0.0f}, kD1Left);
-        expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D1 rechts)", vec3{37.5f, 140.0f, 0.0f}, kD1Right);
-        break;
-    }
-    case 4: {
-        stats_check(s, 2, 2, 2 * kTrianglesPerTile, "Art 4 (nur Stapel 1)");
-        expect_at(s, v, "Durchgang 2 aus: nur Großtextur oben", vec3{2.5f, 20.0f, 0.0f}, kB0Top);
-        expect_at(s, v, "Durchgang 2 aus: nur Großtextur unten", vec3{22.5f, 140.0f, 0.0f}, kB0Bottom);
-        break;
-    }
-    case 5: {
-        stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 5");
-        expect_at(s, v, "Nahe Ebene 60 m: davor nichts", vec3{2.5f, 20.0f, 0.0f}, kBackground);
-        expect_not(s, v, "Zwischen den Ebenen Terrain", vec3{3.0f, 100.0f, 0.0f}, kBackground);
-        expect_at(s, v, "Ferne Ebene 150 m: dahinter nichts", vec3{3.0f, 150.0f, 0.0f}, kBackground);
-        break;
-    }
-    default:
-        break;
+        case 3: {
+            stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 3");
+            expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D0 links)", vec3{2.5f, 20.0f, 0.0f}, kD0Left);
+            expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D0 rechts)", vec3{17.5f, 20.0f, 0.0f}, kD0Right);
+            expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D1 links)", vec3{22.5f, 140.0f, 0.0f}, kD1Left);
+            expect_at(s, v, "Durchgang 5 aus: Stapel 2 überschreibt (D1 rechts)", vec3{37.5f, 140.0f, 0.0f}, kD1Right);
+            break;
+        }
+        case 4: {
+            stats_check(s, 2, 2, 2 * kTrianglesPerTile, "Art 4 (nur Stapel 1)");
+            expect_at(s, v, "Durchgang 2 aus: nur Großtextur oben", vec3{2.5f, 20.0f, 0.0f}, kB0Top);
+            expect_at(s, v, "Durchgang 2 aus: nur Großtextur unten", vec3{22.5f, 140.0f, 0.0f}, kB0Bottom);
+            break;
+        }
+        case 5: {
+            stats_check(s, 2, 6, 4 * kTrianglesPerTile, "Art 5");
+            expect_at(s, v, "Nahe Ebene 60 m: davor nichts", vec3{2.5f, 20.0f, 0.0f}, kBackground);
+            expect_not(s, v, "Zwischen den Ebenen Terrain", vec3{3.0f, 100.0f, 0.0f}, kBackground);
+            expect_at(s, v, "Ferne Ebene 150 m: dahinter nichts", vec3{3.0f, 150.0f, 0.0f}, kBackground);
+            break;
+        }
+        default:
+            break;
     }
     check_hud(s);
 }

@@ -12,7 +12,9 @@ T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
 
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr));
+}
 
 auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
 auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int)>(0x538140);
@@ -35,7 +37,8 @@ auto* const sound_init_block_4f4f40 = re::orig<int* __cdecl(int)>(0x4f4f40);
 auto* const sound_table_597c80_by_mask_4f4550 = re::orig<int __cdecl(uint32_t)>(0x4f4550);
 auto* const timer_add_537610 = re::orig<int __cdecl(void*, int, int, int)>(0x537610);
 auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const sound_stream_close_then_play_field_74_4f2330 = re::orig<int __cdecl()>(0x4f2330);
 auto* const frame_stats_warmup = re::orig<void __cdecl()>(0x533f50);
 auto* const log_create_units = re::orig<void __cdecl(void*)>(0x4ec3a0);
@@ -164,45 +167,73 @@ int __cdecl c1m1d_mission_handler_4eb210(void* ctx, int a2, uint32_t msg, uint32
                         at<uint32_t>(s, 0x54) = 0;
                     };
                     switch (a4) {
-                    case 0x57bf10:
-                        bt_log(str(0x57c594));
-                        camera_control_end_4f1bc0();
-                        at<uint32_t>(s, 0x44) = 2;
-                        flags |= 2;
-                        at<uint32_t>(s, 0x3c) = 0;
-                        at<uint32_t>(s, 0x54) = 0;
-                        break;
-                    case 0x57bf28: plain(0x57c554, 0x200000); break;
-                    case 0x57bf40: advance(0x57c524); break;
-                    case 0x57bf58: plain(0x57c4cc, 0x200000); break;
-                    case 0x57bf70: advance(0x57c49c); break;
-                    case 0x57bf88: plain(0x57c454, 0x200000); break;
-                    case 0x57bfa0: plain(0x57c3f4, 0x200000); break;
-                    case 0x57bfb8: advance(0x57c3c0); break;
-                    case 0x57bfd0: plain(0x57c350, 0x200000); break;
-                    case 0x57bfe8: advance(0x57c31c); break;
-                    case 0x57c000: plain(0x57c2d4, 0x200000); break;
-                    case 0x57c018: plain(0x57c284, 0x200000); break;
-                    case 0x57c030: plain(0x57c228, 0x200000); break;
-                    case 0x57c060: plain(0x57c1b4, 0); break;
-                    case 0x57c078: plain(0x57c180, 0); break;
-                    case 0x57c048:
-                        bt_log(str(0x57c1e4));
-                        if (!(flags & 0x10000000)) c1m1d_event_4ebe80(ctx, s, 0x10000000);
-                        flags |= 2;
-                        at<uint32_t>(s, 0x54) = 0;
-                        break;
-                    case 0x57c090:
-                        bt_log(str(0x57c148));
-                        flags |= 0x20000000;
-                        c1m1d_halt_mission_4ecbd0(s);
-                        flags |= 2;
-                        at<uint32_t>(s, 0x54) = 0;
-                        break;
-                    default:
-                        flags |= 2;
-                        at<uint32_t>(s, 0x54) = 0;
-                        break;
+                        case 0x57bf10:
+                            bt_log(str(0x57c594));
+                            camera_control_end_4f1bc0();
+                            at<uint32_t>(s, 0x44) = 2;
+                            flags |= 2;
+                            at<uint32_t>(s, 0x3c) = 0;
+                            at<uint32_t>(s, 0x54) = 0;
+                            break;
+                        case 0x57bf28:
+                            plain(0x57c554, 0x200000);
+                            break;
+                        case 0x57bf40:
+                            advance(0x57c524);
+                            break;
+                        case 0x57bf58:
+                            plain(0x57c4cc, 0x200000);
+                            break;
+                        case 0x57bf70:
+                            advance(0x57c49c);
+                            break;
+                        case 0x57bf88:
+                            plain(0x57c454, 0x200000);
+                            break;
+                        case 0x57bfa0:
+                            plain(0x57c3f4, 0x200000);
+                            break;
+                        case 0x57bfb8:
+                            advance(0x57c3c0);
+                            break;
+                        case 0x57bfd0:
+                            plain(0x57c350, 0x200000);
+                            break;
+                        case 0x57bfe8:
+                            advance(0x57c31c);
+                            break;
+                        case 0x57c000:
+                            plain(0x57c2d4, 0x200000);
+                            break;
+                        case 0x57c018:
+                            plain(0x57c284, 0x200000);
+                            break;
+                        case 0x57c030:
+                            plain(0x57c228, 0x200000);
+                            break;
+                        case 0x57c060:
+                            plain(0x57c1b4, 0);
+                            break;
+                        case 0x57c078:
+                            plain(0x57c180, 0);
+                            break;
+                        case 0x57c048:
+                            bt_log(str(0x57c1e4));
+                            if (!(flags & 0x10000000)) c1m1d_event_4ebe80(ctx, s, 0x10000000);
+                            flags |= 2;
+                            at<uint32_t>(s, 0x54) = 0;
+                            break;
+                        case 0x57c090:
+                            bt_log(str(0x57c148));
+                            flags |= 0x20000000;
+                            c1m1d_halt_mission_4ecbd0(s);
+                            flags |= 2;
+                            at<uint32_t>(s, 0x54) = 0;
+                            break;
+                        default:
+                            flags |= 2;
+                            at<uint32_t>(s, 0x54) = 0;
+                            break;
                     }
                 }
             }

@@ -13,7 +13,8 @@ T& at(void* p, int offset) {
 }
 }  // namespace
 
-// Ausrichtung aus Zielpunkt (0x541a60) und Blickrichtung: Quaternion nach [p+0x1c]+0x24, Position aus [p+0x2c]+0x20; ohne Ziel 0x4340e0 (x87 bitgleich).
+// Ausrichtung aus Zielpunkt (0x541a60) und Blickrichtung: Quaternion nach [p+0x1c]+0x24, Position aus [p+0x2c]+0x20;
+// ohne Ziel 0x4340e0 (x87 bitgleich).
 // FUNCTION: STTA 0x44ec70
 __declspec(naked) int __cdecl orient_quat_update_44ec70(void* p) {
     __asm {
@@ -254,7 +255,8 @@ __declspec(naked) int __cdecl orient_quat_update_44ec70(void* p) {
 }
 RE_HOOK(0x44ec70, orient_quat_update_44ec70, "81 ec cc 00 00 00");
 
-// Treffer über 0x44f570/0x541430, Effekt 0x123 und Objekt 0x35 mit Zufallsdauer, dann Splitter 0x1c13 mit Zufallsdrehung (x87 bitgleich).
+// Treffer über 0x44f570/0x541430, Effekt 0x123 und Objekt 0x35 mit Zufallsdauer, dann Splitter 0x1c13 mit
+// Zufallsdrehung (x87 bitgleich).
 // FUNCTION: STTA 0x44f270
 __declspec(naked) int __cdecl fn_44f270(void* p, int a) {
     __asm {

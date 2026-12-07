@@ -24,12 +24,18 @@ constexpr uint32_t kUnseen = 0xfffffffeu;  // Einheit noch ohne Region (Feld +0x
 
 std::string_view outcome_text(MissionOutcome outcome) {
     switch (outcome) {
-        case MissionOutcome::Running: return "läuft";
-        case MissionOutcome::Won: return "gewonnen";
-        case MissionOutcome::Lost: return "verloren";
-        case MissionOutcome::Aborted: return "abgebrochen";
-        case MissionOutcome::Restart: return "neustart";
-        case MissionOutcome::LieutenantDead: return "leutnant_tot";
+        case MissionOutcome::Running:
+            return "läuft";
+        case MissionOutcome::Won:
+            return "gewonnen";
+        case MissionOutcome::Lost:
+            return "verloren";
+        case MissionOutcome::Aborted:
+            return "abgebrochen";
+        case MissionOutcome::Restart:
+            return "neustart";
+        case MissionOutcome::LieutenantDead:
+            return "leutnant_tot";
     }
     return "?";
 }
@@ -111,8 +117,7 @@ void MissionController::check_nodes() {
     units_.for_each([&](const Unit& u) {
         // Integration Welle 9 (Befund w9-c1m6): nur bewegliche Einheiten. Das Original meldet 0x913 beim Knotenwechsel
         // bewegter Einheiten (vehicle_set_node_4a0bf0); die Festungsmauer von C1M6 löste sonst SS4 sofort aus.
-        if (!u.alive() || u.kind == game::units::UnitKind::Object || u.kind == game::units::UnitKind::Structure)
-            return;
+        if (!u.alive() || u.kind == game::units::UnitKind::Object || u.kind == game::units::UnitKind::Structure) return;
         uint32_t node = nav::kNoIndex;
         if (const auto r = nav_->region_at(u.position)) node = nav_->region(*r).node;
         uint32_t& last = unit_nodes_[u.id];
@@ -152,7 +157,8 @@ void MissionController::read_events() {
                     status_.dialogue_def = DialogueDef{};
                 }
                 break;
-            default: break;
+            default:
+                break;
         }
     });
 }

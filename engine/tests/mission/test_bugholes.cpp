@@ -52,7 +52,7 @@ LevelEntry test_level() {
     l.timer_b8_ms = 1000;      // passiv
     l.timer_bc_ms = 500;       // alarmiert
     l.total_bugs = -1;
-    l.unknown_c4 = 100;        // Höchstzahl lebender Bugs
+    l.unknown_c4 = 100;  // Höchstzahl lebender Bugs
     l.view_distance = 500.0f;
     return l;
 }
@@ -645,8 +645,8 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
     std::map<std::string, int> codes;
     for (const auto& d : diag) ++codes[d.code];
     CHECK_EQ(codes["misscont.uber_note"], 1);
-    CHECK_EQ(codes["bughole.no_file"], 2);   // Uber-Löcher ohne Datei "bh_0 2 0.txt"
-    CHECK_EQ(codes["bughole.outside"], 1);   // Loch 1 ohne Region (Netz ohne Regionen)
+    CHECK_EQ(codes["bughole.no_file"], 2);  // Uber-Löcher ohne Datei "bh_0 2 0.txt"
+    CHECK_EQ(codes["bughole.outside"], 1);  // Loch 1 ohne Region (Netz ohne Regionen)
     CHECK_EQ(codes["bughole.no_direction"], 2);
     int created = 0;
     for (const auto& e : ev.events()) created += e.kind == EventKind::UnitCreated;
@@ -772,7 +772,8 @@ TEST("mission: alle Wanzenlöcher der 25 Einsätze werden aus ihren bh-Dateien a
     std::printf("; Verteilung leer: %d; Feature nach Faustregel: %d\n", zero_weights, guessed_features);
     for (const std::string& d : details) std::printf("    %s\n", d.c_str());
     // Mit der Karte (Klassen "Bug Hole" und "BugHoleClosed") ist jeder Bezeichner im passenden Zustand; die Faustregel
-    // "zwei F-Objekte" hält die beiden Eiersäcke (Klasse "Egg Fall", einer davon C3M2 1_1) fälschlich für Feature-Löcher.
+    // "zwei F-Objekte" hält die beiden Eiersäcke (Klasse "Egg Fall", einer davon C3M2 1_1) fälschlich für
+    // Feature-Löcher.
     CHECK_EQ(codes["bughole.designator"], 0);
     CHECK_EQ(kinds[0], 106);
     CHECK_EQ(guessed_features, 108);

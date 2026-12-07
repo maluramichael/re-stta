@@ -60,8 +60,8 @@ struct EngineMovieOutput::Impl {
     bool uploaded = false;  // Textur hat ein Bild (vorher ist ihr Inhalt undefiniert)
     float u_max = 1.0f, v_max = 1.0f;
     audio::VoiceId voice = audio::kNoVoice;
-    uint64_t discarded = 0;           // ohne Stimme selbst gelesene Tonframes
-    std::vector<int16_t> scratch;     // Puffer dafür
+    uint64_t discarded = 0;        // ohne Stimme selbst gelesene Tonframes
+    std::vector<int16_t> scratch;  // Puffer dafür
     bool running = false;
     int starts = 0;  // Zähler für eindeutige Texturnamen
 
@@ -224,11 +224,11 @@ bool EngineMovieOutput::start(std::string_view path) {
     m.discard_audio();
     m.snapshot();
     if (info.audio_rate > 0) {
-        log::info("Film gestartet: %s (%dx%d, %d Bilder, %.2f B/s, Ton %d Hz)", m.path.c_str(), info.width,
-                  info.height, info.frame_count, info.frames_per_second, info.audio_rate);
+        log::info("Film gestartet: %s (%dx%d, %d Bilder, %.2f B/s, Ton %d Hz)", m.path.c_str(), info.width, info.height,
+                  info.frame_count, info.frames_per_second, info.audio_rate);
     } else {
-        log::info("Film gestartet: %s (%dx%d, %d Bilder, %.2f B/s, ohne Ton)", m.path.c_str(), info.width,
-                  info.height, info.frame_count, info.frames_per_second);
+        log::info("Film gestartet: %s (%dx%d, %d Bilder, %.2f B/s, ohne Ton)", m.path.c_str(), info.width, info.height,
+                  info.frame_count, info.frames_per_second);
     }
     return true;
 }
@@ -281,6 +281,8 @@ void EngineMovieOutput::stop() {
     m.player.reset();
 }
 
-bool EngineMovieOutput::playing() const { return impl_->running; }
+bool EngineMovieOutput::playing() const {
+    return impl_->running;
+}
 
 }  // namespace restta::app

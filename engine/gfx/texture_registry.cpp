@@ -10,7 +10,9 @@ namespace restta::gfx {
 
 namespace {
 
-char lower_ascii(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+char lower_ascii(char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 // Zerlegung wie _splitpath, soweit sie hier zählt: Ordner (mit Laufwerk, bis einschließlich des letzten '/' oder
 // '\'), Name, Endung (ab dem letzten '.' im letzten Pfadteil, mit Punkt).
@@ -64,11 +66,11 @@ std::string low_res_name(std::string_view name) {
 
 std::string texture_key(std::string_view name) {
     // tex_paths_find_10011b70: _fullpath relativ zum Arbeitsverzeichnis (Spielordner), klein (0x10022ad0), '/' zu
-    // '\', Ordner per strcmpi und Dateiname per strnicmp verglichen. Hier gleichwertig: normalisierter Spielpfad, klein.
-    // ABWEICHUNG: Das Original vergleicht und speichert Dateinamen nur bis 0x28 Zeichen (strncpy/strnicmp), längere
-    // Namen mit gleichem Anfang fielen zusammen; hier zählt der ganze Name. Der längste Dateiname der Installation
-    // hat 30 Zeichen, die Grenze wirkt also nie. Ein ".." über den Spielordner hinaus bleibt (files::normalize) an der
-    // Wurzel, das Original verließe den Ordner.
+    // '\', Ordner per strcmpi und Dateiname per strnicmp verglichen. Hier gleichwertig: normalisierter Spielpfad,
+    // klein. ABWEICHUNG: Das Original vergleicht und speichert Dateinamen nur bis 0x28 Zeichen (strncpy/strnicmp),
+    // längere Namen mit gleichem Anfang fielen zusammen; hier zählt der ganze Name. Der längste Dateiname der
+    // Installation hat 30 Zeichen, die Grenze wirkt also nie. Ein ".." über den Spielordner hinaus bleibt
+    // (files::normalize) an der Wurzel, das Original verließe den Ordner.
     std::string key = files::normalize(name);
     for (char& c : key) c = lower_ascii(c);
     return key;
@@ -82,8 +84,8 @@ TextureRegistry::Names TextureRegistry::apply_rules(std::string_view name) const
     n.full_name = std::string(name);
     // Schritt 2 (texture_get_id_10011450): "alle" (owner+0x1b8) oder "Effekte" (owner+0x1bc) und der übergebene Name
     // enthält "effects" (strstr mit Groß-/Kleinschreibung, String 0x100286c4).
-    const bool low = settings_.low_res_all ||
-                     (settings_.low_res_effects && name.find("effects") != std::string_view::npos);
+    const bool low =
+        settings_.low_res_all || (settings_.low_res_effects && name.find("effects") != std::string_view::npos);
     n.name = low ? low_res_name(name) : n.full_name;
 
     // Schritt 3: nur bei nicht leerer Ersatzzeichenkette (0x100bb96c). Der Dateiname ohne Endung wird klein
@@ -100,8 +102,10 @@ TextureRegistry::Names TextureRegistry::apply_rules(std::string_view name) const
         for (size_t i = 0; i < replace_.size(); ++i) {
             // ABWEICHUNG: Das Original schreibt über das Nullbyte hinaus, der Name endete dann im Zufall des Stapels;
             // hier wird der Name verlängert.
-            if (hit + i < fname.size()) fname[hit + i] = replace_[i];
-            else fname.push_back(replace_[i]);
+            if (hit + i < fname.size())
+                fname[hit + i] = replace_[i];
+            else
+                fname.push_back(replace_[i]);
         }
         path = std::string(p.dir) + fname + std::string(p.ext);
     };
@@ -110,7 +114,9 @@ TextureRegistry::Names TextureRegistry::apply_rules(std::string_view name) const
     return n;
 }
 
-std::string TextureRegistry::resolve_name(std::string_view name) const { return apply_rules(name).name; }
+std::string TextureRegistry::resolve_name(std::string_view name) const {
+    return apply_rules(name).name;
+}
 
 TextureId TextureRegistry::lookup(const std::string& name) const {
     const auto it = keys_.find(texture_key(name));
@@ -123,8 +129,8 @@ TextureId TextureRegistry::find(std::string_view name) const {
 }
 
 TextureId TextureRegistry::get_id(std::string_view name) {
-    // ABWEICHUNG: Ein leerer Name ergäbe im Original über _fullpath einen Eintrag für den Spielordner selbst; hier keine
-    // Kennung.
+    // ABWEICHUNG: Ein leerer Name ergäbe im Original über _fullpath einen Eintrag für den Spielordner selbst; hier
+    // keine Kennung.
     if (name.empty()) return kNoTexture;
     const Names n = apply_rules(name);
     TextureId id = lookup(n.name);
@@ -157,9 +163,13 @@ TextureId TextureRegistry::get_id(std::string_view name) {
     return id;
 }
 
-const TextureInfo* TextureRegistry::info(TextureId id) const { return valid(id) ? &entries_[id - 1] : nullptr; }
+const TextureInfo* TextureRegistry::info(TextureId id) const {
+    return valid(id) ? &entries_[id - 1] : nullptr;
+}
 
-bool TextureRegistry::is_alpha(TextureId id) const { return valid(id) && entries_[id - 1].alpha; }
+bool TextureRegistry::is_alpha(TextureId id) const {
+    return valid(id) && entries_[id - 1].alpha;
+}
 
 TextureState TextureRegistry::state(TextureId id) const {
     return valid(id) ? entries_[id - 1].state : TextureState::Failed;
@@ -235,11 +245,21 @@ bool TextureRegistry::force_load(TextureId id) {
     return load(e);
 }
 
-bool TextureRegistry::set_low_res_all(bool on) { return std::exchange(settings_.low_res_all, on); }
-bool TextureRegistry::set_low_res_effects(bool on) { return std::exchange(settings_.low_res_effects, on); }
-bool TextureRegistry::set_preload(bool on) { return std::exchange(settings_.preload, on); }
-bool TextureRegistry::set_mipmaps(bool on) { return std::exchange(settings_.mipmaps, on); }
-bool TextureRegistry::set_fallback_to_full(bool on) { return std::exchange(settings_.fallback_to_full, on); }
+bool TextureRegistry::set_low_res_all(bool on) {
+    return std::exchange(settings_.low_res_all, on);
+}
+bool TextureRegistry::set_low_res_effects(bool on) {
+    return std::exchange(settings_.low_res_effects, on);
+}
+bool TextureRegistry::set_preload(bool on) {
+    return std::exchange(settings_.preload, on);
+}
+bool TextureRegistry::set_mipmaps(bool on) {
+    return std::exchange(settings_.mipmaps, on);
+}
+bool TextureRegistry::set_fallback_to_full(bool on) {
+    return std::exchange(settings_.fallback_to_full, on);
+}
 
 void TextureRegistry::unload(TextureId id) {
     if (!valid(id)) return;
@@ -257,8 +277,8 @@ TextureId TextureRegistry::create_streaming(std::string_view name, int width, in
     if (keys_.count(key)) return kNoTexture;
     const StreamingTexture s = backend_->create_streaming(width, height);
     if (!s.handle) {
-        log::warn("Streaming-Textur %.*s (%dx%d): Backend lehnt ab", static_cast<int>(name.size()), name.data(),
-                  width, height);
+        log::warn("Streaming-Textur %.*s (%dx%d): Backend lehnt ab", static_cast<int>(name.size()), name.data(), width,
+                  height);
         return kNoTexture;
     }
     TextureInfo e;
@@ -313,10 +333,17 @@ DetailFlags detail_flags(int option_detail) {
     // Fall 2 0, 0, 0 an +0x98, global_5b86bc_exchange und global_5bca60_exchange.
     DetailFlags f;
     switch (option_detail) {
-    case 0: f = {true, true, true, true}; break;
-    case 1: f = {true, false, true, true}; break;
-    case 2: f = {true, false, false, false}; break;
-    default: break;  // ORIGINAL: nichts setzen
+        case 0:
+            f = {true, true, true, true};
+            break;
+        case 1:
+            f = {true, false, true, true};
+            break;
+        case 2:
+            f = {true, false, false, false};
+            break;
+        default:
+            break;  // ORIGINAL: nichts setzen
     }
     return f;
 }

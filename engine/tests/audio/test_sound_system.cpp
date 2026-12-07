@@ -38,7 +38,9 @@ void put32(std::vector<uint8_t>& b, uint32_t v) {
     put16(b, v & 0xffff);
     put16(b, v >> 16);
 }
-void put_tag(std::vector<uint8_t>& b, const char* t) { b.insert(b.end(), t, t + 4); }
+void put_tag(std::vector<uint8_t>& b, const char* t) {
+    b.insert(b.end(), t, t + 4);
+}
 
 // PCM 16 Bit mit konstantem Wert.
 std::vector<uint8_t> pcm_wav(int frames, int16_t value, int rate = 44100, int channels = 1) {
@@ -159,10 +161,10 @@ TEST("audio: SoundSystem Zähler sinkt nach dem Ende") {
 
 TEST("audio: SoundSystem Priorität nur bei positionierten Effekten") {
     files::FileSystem fs(test::temp_dir("audio_snd_prio"));
-    const int p = find_effect(audio::kModePositional);       // 200, belegt alle 56 Kanäle
-    const int q = find_effect(audio::kModePositional, 1);    // 50, ohne Schleife
+    const int p = find_effect(audio::kModePositional);                     // 200, belegt alle 56 Kanäle
+    const int q = find_effect(audio::kModePositional, 1);                  // 50, ohne Schleife
     const int l = find_effect(audio::kModePositional | audio::kModeLoop);  // 50, Schleife -> 230
-    const int f = find_effect(audio::kModeFlat);             // 250, aber 2D -> FMOD-Vorgabe
+    const int f = find_effect(audio::kModeFlat);                           // 250, aber 2D -> FMOD-Vorgabe
     REQUIRE(p >= 0 && q >= 0 && l >= 0 && f >= 0);
     const std::set<std::string_view> paths = {audio::effect_def(p)->path, audio::effect_def(q)->path,
                                               audio::effect_def(l)->path, audio::effect_def(f)->path};

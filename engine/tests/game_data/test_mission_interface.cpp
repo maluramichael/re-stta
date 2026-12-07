@@ -31,8 +31,9 @@ public:
         return std::nullopt;
     }
     std::string_view name_of(int index) const override {
-        return (index >= 0 && static_cast<size_t>(index) < names_.size()) ? std::string_view(names_[static_cast<size_t>(index)])
-                                                                          : std::string_view{};
+        return (index >= 0 && static_cast<size_t>(index) < names_.size())
+                   ? std::string_view(names_[static_cast<size_t>(index)])
+                   : std::string_view{};
     }
 
 private:
@@ -106,7 +107,7 @@ TEST("game_data: interface.txt Fehlerbedingungen und Abweichungen") {
 TEST("game_data: interface.txt Auflösung wie die Rückrufe von 0x52b5d0") {
     const FakeTypes types({"BUG_A", "TECH_A", "TECH_B", "SOLDIER", "WEAPON_A"});
     MissionInterface mi;
-    mi.bugs = {"bug_a", "UNBEKANNT", "TECH_A"};      // Ende am unbekannten Namen, TECH_A bleibt ungesetzt
+    mi.bugs = {"bug_a", "UNBEKANNT", "TECH_A"};               // Ende am unbekannten Namen, TECH_A bleibt ungesetzt
     mi.tech = {{"TECH_A", 3}, {"TECH_B", 5}, {"TECH_A", 7}};  // doppelt: letzte Zahl gilt
     mi.mandatory = {{"SOLDIER", 2}};
     mi.excluded = {"WEAPON_A"};
@@ -175,6 +176,7 @@ TEST("game_data: alle interface.txt der Installation") {
     CHECK_EQ(files_read, 24);  // dateien-formate.md 2.1: missions/endgame ohne interface.txt
     // ki-missionen.md 2.8 nennt visitors "in allen Dateien leer"; die Installation hat 4 Zeilen (c2m3, c2m6, c2m7,
     // c3m5, je line0), darum keine Prüfung auf 0.
-    std::printf("    %d interface.txt gelesen (ohne:%s), bugs %zu, tech %zu, mandatory %zu, excluded %zu, visitors %zu\n",
-                files_read, absent.empty() ? " keine" : absent.c_str(), bugs, tech, mandatory, excluded, visitors);
+    std::printf(
+        "    %d interface.txt gelesen (ohne:%s), bugs %zu, tech %zu, mandatory %zu, excluded %zu, visitors %zu\n",
+        files_read, absent.empty() ? " keine" : absent.c_str(), bugs, tech, mandatory, excluded, visitors);
 }

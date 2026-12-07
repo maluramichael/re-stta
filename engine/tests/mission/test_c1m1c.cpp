@@ -259,7 +259,7 @@ TEST("mission: C1M1C Create: Verliererplätze, Zieltext 0x279, Rückholzone RZon
     CHECK_EQ(r.host.objective_lines.front(), 0x279);
     CHECK_NEAR(r.script.losers()[0].y, 123.0f, 1e-4f);
     CHECK_NEAR(r.script.losers()[8].y, 147.0f, 1e-4f);
-    CHECK_NEAR(r.script.losers()[9].y, 154.0f, 1e-4f);   // hinter loser9 je 7 m
+    CHECK_NEAR(r.script.losers()[9].y, 154.0f, 1e-4f);  // hinter loser9 je 7 m
     CHECK_NEAR(r.script.losers()[17].y, 210.0f, 1e-4f);
     CHECK_NEAR(r.host.units_.find(r.workers[0])->max_speed, 2.0f, 1e-6f);
     REQUIRE(r.host.music.size() == 1u);
@@ -622,8 +622,8 @@ TEST("mission: C1M1C Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(in_code(0x4ea910, 1294, {0x83, 0xf8, static_cast<uint8_t>(v.bug_first)}));
     CHECK(in_code(0x4ea910, 1294, {0x83, 0xf8, static_cast<uint8_t>(v.bug_last)}));
     // 0x4ea5d0: Augpunkte, Dauer 25 s, Blick (1, 0, 0).
-    for (const float f : {v.camera_eye_from.x, v.camera_eye_from.y, v.camera_eye_from.z, v.camera_eye_to.x,
-                          v.camera_eye_to.y})
+    for (const float f :
+         {v.camera_eye_from.x, v.camera_eye_from.y, v.camera_eye_from.z, v.camera_eye_to.x, v.camera_eye_to.y})
         CHECK(in_code(0x4ea5d0, 486, le32(0, bits(f))));
     CHECK(in_code(0x4ea5d0, 486, le32(0x68, bits(v.camera_seconds))));
     CHECK(in_code(0x4ea5d0, 486, le32(0, bits(v.start_facing.x))));
@@ -641,8 +641,8 @@ TEST("mission: C1M1C Zieltexte, Knoten im Wegnetz und Psycho-Arbeiter in der Pla
     auto loc = game_data::load_locale(fs, game_data::Language::English);
     REQUIRE(loc.ok());
     const C1m1cValues& v = c1m1c_values();
-    for (const int line : {v.line_start, v.line_captured, v.line_pickup, v.line_workers, v.line_failed_leader,
-                           v.line_failed_capture})
+    for (const int line :
+         {v.line_start, v.line_captured, v.line_pickup, v.line_workers, v.line_failed_leader, v.line_failed_capture})
         CHECK(!loc->line(line).empty());
     auto file = nav::load_nav_file(fs, "c1m1c");
     REQUIRE(file.ok());

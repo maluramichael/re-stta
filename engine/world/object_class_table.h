@@ -17,8 +17,8 @@
 namespace restta::world {
 
 inline constexpr size_t kObjectClassCount = 71;
-inline constexpr size_t kObjectClassNameSize = 20;   // char[20] je Eintrag (0x14), Wert bei +0x14
-inline constexpr uint32_t kClassRayTest = 0x40;       // Strahltest-Objekte (0x5ad720)
+inline constexpr size_t kObjectClassNameSize = 20;  // char[20] je Eintrag (0x14), Wert bei +0x14
+inline constexpr uint32_t kClassRayTest = 0x40;     // Strahltest-Objekte (0x5ad720)
 
 struct ObjectClass {
     std::string_view name;  // höchstens 19 Zeichen, in der Exe mit Nullen auf 20 aufgefüllt

@@ -13,14 +13,18 @@ std::string format_checkpoint(std::string_view text, double total_seconds, doubl
     const double share = total_seconds > 0.0 ? delta_seconds / total_seconds * 100.0 : 0.0;
     char line[1200];
     std::snprintf(line, sizeof line, "[BTPROFILE]: [%.*s]-> ET=[%f], DT=[%f], %%%f",
-                  static_cast<int>(text.size() > 1024 ? 1024 : text.size()), text.data(), total_seconds,
-                  delta_seconds, share);
+                  static_cast<int>(text.size() > 1024 ? 1024 : text.size()), text.data(), total_seconds, delta_seconds,
+                  share);
     return line;
 }
 
-Profiler::Profiler(NowFn now) : now_(now ? now : &platform::now_seconds) { reset(); }
+Profiler::Profiler(NowFn now) : now_(now ? now : &platform::now_seconds) {
+    reset();
+}
 
-void Profiler::reset() { start_ = last_ = now_(); }
+void Profiler::reset() {
+    start_ = last_ = now_();
+}
 
 std::string Profiler::checkpoint(const char* fmt, ...) {
     const double now = now_();
@@ -39,7 +43,11 @@ std::string Profiler::checkpoint(const char* fmt, ...) {
     return line;
 }
 
-double Profiler::total() const { return now_() - start_; }
-double Profiler::since_checkpoint() const { return now_() - last_; }
+double Profiler::total() const {
+    return now_() - start_;
+}
+double Profiler::since_checkpoint() const {
+    return now_() - last_;
+}
 
 }  // namespace restta

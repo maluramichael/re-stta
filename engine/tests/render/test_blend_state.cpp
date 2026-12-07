@@ -111,11 +111,10 @@ TEST("render: Mischart aus Durchgangsflags") {
     // Flags der 13 Durchgänge (display_create_10003110, renderer.md 3.5) gegen die Mischart in Byte 0.
     const uint32_t flags[kPassCount] = {0x3000001, 0x2000002, 0x2000000, 0x2000007, 0x2000003, 0x1000001, 2,
                                         0,         3,         0x60506,   8,         7,         0x4060506};
-    const BlendMode modes[kPassCount] = {BlendMode::Opaque1,   BlendMode::Additive2, BlendMode::Opaque0,
-                                         BlendMode::Alpha7,    BlendMode::Additive3, BlendMode::Opaque1,
-                                         BlendMode::Additive2, BlendMode::Opaque0,   BlendMode::Additive3,
-                                         BlendMode::Alpha6,    BlendMode::Screen8,   BlendMode::Alpha7,
-                                         BlendMode::Alpha6};
+    const BlendMode modes[kPassCount] = {
+        BlendMode::Opaque1, BlendMode::Additive2, BlendMode::Opaque0, BlendMode::Alpha7,    BlendMode::Additive3,
+        BlendMode::Opaque1, BlendMode::Additive2, BlendMode::Opaque0, BlendMode::Additive3, BlendMode::Alpha6,
+        BlendMode::Screen8, BlendMode::Alpha7,    BlendMode::Alpha6};
     for (int pass5 = 0; pass5 < 2; ++pass5) {
         for (int i = 0; i < kPassCount; ++i) {
             const auto s = blend_state_from_flags(flags[i], pass5 != 0);

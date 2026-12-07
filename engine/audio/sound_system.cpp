@@ -159,10 +159,12 @@ struct SoundSystem::Impl {
 
 SoundSystem::SoundSystem() : impl_(std::make_unique<Impl>()) {}
 
-SoundSystem::~SoundSystem() { shutdown(); }
+SoundSystem::~SoundSystem() {
+    shutdown();
+}
 
-Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config, int device_rate,
-                         int device_channels, Diagnostics* diag) {
+Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config, int device_rate, int device_channels,
+                         Diagnostics* diag) {
     shutdown();
     Impl& s = *impl_;
     // sound_init_4f3ab0: sounddef.txt lesen; fehlt sie oder ist sie kaputt, scheitert die Initialisierung (und mit
@@ -191,8 +193,8 @@ Status SoundSystem::init(const files::FileSystem& fs, const SoundConfig& config,
     // (set_master_fade, 0x4f5720). Bis dahin volle Lautstärke (Test "audio: SoundSystem Master nur über die Blende").
     s.mixer.set_master(1.0f);
     s.ready = true;
-    rlog::info("Ton: sounddef.txt mit %d von %d Einträgen, Mischer %d Hz, %d Kanäle", s.defs.read_count,
-               s.defs.size(), s.mixer.device_rate(), s.mixer.device_channels());
+    rlog::info("Ton: sounddef.txt mit %d von %d Einträgen, Mischer %d Hz, %d Kanäle", s.defs.read_count, s.defs.size(),
+               s.mixer.device_rate(), s.mixer.device_channels());
     return Ok{};
 }
 
@@ -210,9 +212,13 @@ void SoundSystem::shutdown() {
     s.ready = false;
 }
 
-bool SoundSystem::ready() const { return impl_->ready; }
+bool SoundSystem::ready() const {
+    return impl_->ready;
+}
 
-Mixer& SoundSystem::mixer() { return impl_->mixer; }
+Mixer& SoundSystem::mixer() {
+    return impl_->mixer;
+}
 
 // ---------------------------------------------------------------- Effekte
 
@@ -235,7 +241,9 @@ bool SoundSystem::Impl::load(int id) {
     return slot != nullptr;
 }
 
-bool SoundSystem::load_effect(int id) { return impl_->load(id); }
+bool SoundSystem::load_effect(int id) {
+    return impl_->load(id);
+}
 
 int SoundSystem::load_effects(uint32_t mask) {
     Impl& s = *impl_;
@@ -301,9 +309,13 @@ Channel SoundSystem::Impl::play(int id, const vec3* pos) {
     return vid;
 }
 
-Channel SoundSystem::play(int id) { return impl_->play(id, nullptr); }
+Channel SoundSystem::play(int id) {
+    return impl_->play(id, nullptr);
+}
 
-Channel SoundSystem::play_at(int id, const vec3& pos) { return impl_->play(id, &pos); }
+Channel SoundSystem::play_at(int id, const vec3& pos) {
+    return impl_->play(id, &pos);
+}
 
 void SoundSystem::stop(Channel channel) {
     // sample_stop_4f4c70. ABWEICHUNG: Das Original nimmt nur den Index und stoppt, was dort gerade läuft; hier muss
@@ -454,6 +466,8 @@ void SoundSystem::update() {
     }
 }
 
-int SoundSystem::active_voices() const { return impl_->mixer.active_voices(); }
+int SoundSystem::active_voices() const {
+    return impl_->mixer.active_voices();
+}
 
 }  // namespace restta::audio

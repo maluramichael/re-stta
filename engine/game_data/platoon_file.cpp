@@ -22,8 +22,8 @@ namespace restta::game_data {
 namespace {
 
 // Puffergrößen des Lesers fn_4af440 (GetPrivateProfileStringA kürzt auf Größe - 1).
-constexpr size_t kFieldBuffer = 0x40;   // Name, LtName, PlatoonName, CurrentLevel, guid (ini_uuid_check_4af3b0)
-constexpr size_t kLineBuffer = 0x400;   // Unit%d, unit%d
+constexpr size_t kFieldBuffer = 0x40;  // Name, LtName, PlatoonName, CurrentLevel, guid (ini_uuid_check_4af3b0)
+constexpr size_t kLineBuffer = 0x400;  // Unit%d, unit%d
 
 // Kopfzeilen des Schreibers (Formatstrings 0x56db6c, 0x56db44, 0x56db24, 0x56dac0). l0 und l3 sind gleich bis auf den
 // Schlüssel: "//+", 87 mal '-', "+".
@@ -39,7 +39,9 @@ constexpr std::string_view kDefaultSaveName = "NoName";
 constexpr std::string_view kDefaultLieutenant = "LtName";
 constexpr std::string_view kDefaultPlatoon = "PlatName";
 
-Error fail(std::string_view code, const std::string& text) { return Error{std::string(code) + ": " + text}; }
+Error fail(std::string_view code, const std::string& text) {
+    return Error{std::string(code) + ": " + text};
+}
 
 void note(Diagnostics* diag, std::string_view code, const std::string& text, int line = 0) {
     if (diag) diag->push_back(Diagnostic{line, std::string(code), text});
@@ -85,7 +87,7 @@ public:
     }
     // Mit 2^n bzw. 5^n malnehmen, in Schritten, die in 32 Bit passen.
     void mul_pow(uint32_t base, int n) {
-        const int step = base == 2 ? 29 : 13;   // 2^29, 5^13 < 2^32
+        const int step = base == 2 ? 29 : 13;  // 2^29, 5^13 < 2^32
         while (n > 0) {
             const int k = std::min(n, step);
             uint32_t m = 1;
@@ -145,7 +147,8 @@ std::string find_created(std::string_view text) {
     if (at == std::string_view::npos) return {};
     const size_t begin = at + marker.size();
     const size_t end = text.find('"', begin);
-    const std::string_view raw = text.substr(begin, end == std::string_view::npos ? std::string_view::npos : end - begin);
+    const std::string_view raw =
+        text.substr(begin, end == std::string_view::npos ? std::string_view::npos : end - begin);
     std::string out;
     for (size_t i = 0; i < raw.size(); ++i) {
         if (raw[i] == '\r' && i + 1 < raw.size() && raw[i + 1] == '\n') continue;
@@ -191,7 +194,8 @@ std::optional<std::array<uint8_t, 16>> parse_uuid(std::string_view text) {
         nibbles[n++] = static_cast<uint8_t>(v);
     }
     auto byte_at = [&](int k) { return static_cast<uint8_t>(nibbles[2 * k] << 4 | nibbles[2 * k + 1]); };
-    // Textreihenfolge: Data1 (4 Byte), Data2 (2), Data3 (2) als Zahlen, im Speicher little endian; Data4 (8) wie gelesen.
+    // Textreihenfolge: Data1 (4 Byte), Data2 (2), Data3 (2) als Zahlen, im Speicher little endian; Data4 (8) wie
+    // gelesen.
     std::array<uint8_t, 16> u{};
     u[0] = byte_at(3);
     u[1] = byte_at(2);
@@ -235,7 +239,7 @@ std::string format_crt_f6(float v) {
     const uint32_t mant = exp_field ? (frac | 0x800000u) : frac;
     const int exp2 = exp_field ? static_cast<int>(exp_field) - 150 : -149;
 
-    std::string kept;   // Wert mal 10^6, gerundet, als Ziffern (leer = 0)
+    std::string kept;  // Wert mal 10^6, gerundet, als Ziffern (leer = 0)
     if (mant != 0) {
         // Wert = mant * 2^exp2 = N / 10^k genau.
         BigDec n(mant);
@@ -247,7 +251,7 @@ std::string format_crt_f6(float v) {
             k = -exp2;
         }
         std::string digits = n.text();
-        int point = static_cast<int>(digits.size()) - k;   // Stellen vor dem Komma (negativ: führende Nullen danach)
+        int point = static_cast<int>(digits.size()) - k;  // Stellen vor dem Komma (negativ: führende Nullen danach)
         if (digits.size() > 17) {
             const bool up = digits[17] >= '5';
             digits.resize(17);
@@ -256,7 +260,7 @@ std::string format_crt_f6(float v) {
                 ++point;
             }
         }
-        const int keep = point + 6;   // Ziffern bis zur sechsten Nachkommastelle
+        const int keep = point + 6;  // Ziffern bis zur sechsten Nachkommastelle
         if (keep >= 0) {
             const size_t uk = static_cast<size_t>(keep);
             kept = digits.substr(0, std::min(uk, digits.size()));

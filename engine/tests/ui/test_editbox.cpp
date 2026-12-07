@@ -88,12 +88,23 @@ struct Fixture {
     void type(const char* keys) {
         for (const char* p = keys; *p; ++p) {
             switch (*p) {
-            case 'a': tap(Key::A); break;
-            case 'b': tap(Key::B); break;
-            case 'c': tap(Key::C); break;
-            case 'd': tap(Key::D); break;
-            case 'e': tap(Key::E); break;
-            default: break;
+                case 'a':
+                    tap(Key::A);
+                    break;
+                case 'b':
+                    tap(Key::B);
+                    break;
+                case 'c':
+                    tap(Key::C);
+                    break;
+                case 'd':
+                    tap(Key::D);
+                    break;
+                case 'e':
+                    tap(Key::E);
+                    break;
+                default:
+                    break;
             }
         }
     }
@@ -242,7 +253,7 @@ TEST("ui: Eingabefeld Zeichen aus der Texteingabe des Systems") {
     f.box->set_char_source(input::CharSource::System);
     f.click(150, 110);
     f.in.text('x');
-    f.in.text(0xe4);   // ä, cp1252 0xe4
+    f.in.text(0xe4);    // ä, cp1252 0xe4
     f.in.text(0x20ac);  // Euro, cp1252 0x80
     f.tick();
     CHECK_EQ(f.box->text(), std::string("x\xe4\x80"));

@@ -72,9 +72,9 @@ TEST("render: Blendfaktoren in den Flags bei Mischart 6") {
 }
 
 TEST("render: Abschickreihenfolge nach Schlüssel") {
-    const std::array<Pass, kPassCount> expect{Pass::TerrainFirst, Pass::Layer1,   Pass::TerrainSecond, Pass::Layer3,
-                                              Pass::Layer4,       Pass::Layer5,   Pass::Layer6,        Pass::Layer7,
-                                              Pass::World,        Pass::Layer11,  Pass::Additive,      Pass::AlphaSorted,
+    const std::array<Pass, kPassCount> expect{Pass::TerrainFirst, Pass::Layer1,  Pass::TerrainSecond, Pass::Layer3,
+                                              Pass::Layer4,       Pass::Layer5,  Pass::Layer6,        Pass::Layer7,
+                                              Pass::World,        Pass::Layer11, Pass::Additive,      Pass::AlphaSorted,
                                               Pass::Hud};
     const auto order = submit_order();
     REQUIRE(order.size() == expect.size());

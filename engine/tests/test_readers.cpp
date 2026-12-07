@@ -104,7 +104,7 @@ TEST("text: Zahlen") {
     CHECK(!text::parse_int("", i));
     CHECK(!text::parse_int("2684420160", i));  // passt nicht in int32
     uint32_t u = 0;
-    CHECK(text::parse_u32("2684420160", u));   // Wert aus units/st_db_attr.txt
+    CHECK(text::parse_u32("2684420160", u));  // Wert aus units/st_db_attr.txt
     CHECK_EQ(u, 2684420160u);
     CHECK(!text::parse_u32("-1", u));
     float f = 0;
@@ -157,11 +157,13 @@ TEST("log: Senke und Stufen") {
         int count = 0;
         std::string last;
     } seen;
-    log::set_sink([](log::Level, const char* t, void* u) {
-        auto* s = static_cast<Seen*>(u);
-        ++s->count;
-        s->last = t;
-    }, &seen);
+    log::set_sink(
+        [](log::Level, const char* t, void* u) {
+            auto* s = static_cast<Seen*>(u);
+            ++s->count;
+            s->last = t;
+        },
+        &seen);
     const log::Level before = log::level();
     log::set_level(log::Level::Info);
     log::set_echo(false);

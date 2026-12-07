@@ -54,7 +54,9 @@ struct FakeData {
 };
 
 // Text "T<Adresse>" für jeden Eintrag.
-std::optional<std::string> fake_name(const PresetText& t) { return "T" + std::to_string(t.source); }
+std::optional<std::string> fake_name(const PresetText& t) {
+    return "T" + std::to_string(t.source);
+}
 
 std::tm fixed_time() {
     std::tm t{};
@@ -75,7 +77,8 @@ int used(const PresetUnits& u) {
 }
 
 // Schreiben, lesen, schreiben: dieselben Bytes, Lesen ohne Diagnose, Typnamen bekannt.
-void check_round_trip(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types, const std::string& what) {
+void check_round_trip(const game_data::PlatoonFile& p, const game_data::UnitTypeLookup& types,
+                      const std::string& what) {
     Diagnostics d;
     const std::vector<uint8_t> bytes = game_data::write_platoon(p, p.created, &d);
     for (const auto& x : d) test::fail(__FILE__, __LINE__, what + " schreiben: " + x.code + " " + x.text);
@@ -137,8 +140,8 @@ TEST("game: Vorlagenzug, Aufbau und Zufall wie 0x4af160") {
             CHECK_EQ(u->flags, 0u);
             CHECK_EQ(u->ints_a[0], e.rank);
             CHECK_EQ(u->ints_a[4], e.face);
-            CHECK_EQ(u->type_names[0], std::string(face_is_female(e.face) ? "ST_UNIT_TYPE_TERRAN_MI_0_FEM"
-                                                                         : "ST_UNIT_TYPE_TERRAN_MI_0"));
+            CHECK_EQ(u->type_names[0],
+                     std::string(face_is_female(e.face) ? "ST_UNIT_TYPE_TERRAN_MI_0_FEM" : "ST_UNIT_TYPE_TERRAN_MI_0"));
             CHECK_EQ(u->type_names[1], std::string("NULL"));
             CHECK_EQ(u->type_names[2], std::string("NULL"));
         }
@@ -244,8 +247,7 @@ TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
     REQUIRE(promote.ok());
     const LoadoutCatalog catalog = loadout_catalog(type_table());
     const TypeCatalog types(type_table());
-    const PresetContext ctx{*attr, *promote, catalog, types,
-                            [&exe](const PresetText& t) -> std::optional<std::string> {
+    const PresetContext ctx{*attr, *promote, catalog, types, [&exe](const PresetText& t) -> std::optional<std::string> {
                                 return exe.cstring(t.source, 64);
                             }};
     for (int w = 0; w < kPresetCount; ++w) {
@@ -294,8 +296,7 @@ TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DA
     REQUIRE(promote.ok());
     const LoadoutCatalog catalog = loadout_catalog(type_table());
     const TypeCatalog types(type_table());
-    const PresetContext ctx{*attr, *promote, catalog, types,
-                            [&exe](const PresetText& t) -> std::optional<std::string> {
+    const PresetContext ctx{*attr, *promote, catalog, types, [&exe](const PresetText& t) -> std::optional<std::string> {
                                 return exe.cstring(t.source, 64);
                             }};
     MsvcRand rng(1);

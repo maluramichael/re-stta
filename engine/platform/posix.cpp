@@ -39,7 +39,9 @@ PathKind path_kind(const std::string& path) {
     return S_ISDIR(st.st_mode) ? PathKind::Dir : PathKind::File;
 }
 
-bool file_exists(const std::string& path) { return path_kind(path) != PathKind::None; }
+bool file_exists(const std::string& path) {
+    return path_kind(path) != PathKind::None;
+}
 
 bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
     DIR* d = opendir(dir.empty() ? "." : dir.c_str());
@@ -51,8 +53,10 @@ bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
         if (n[0] == '.' && (n[1] == 0 || (n[1] == '.' && n[2] == 0))) continue;
         bool is_dir = false;
 #ifdef DT_DIR
-        if (e->d_type == DT_DIR) is_dir = true;
-        else if (e->d_type == DT_UNKNOWN || e->d_type == DT_LNK) is_dir = path_kind(base + n) == PathKind::Dir;
+        if (e->d_type == DT_DIR)
+            is_dir = true;
+        else if (e->d_type == DT_UNKNOWN || e->d_type == DT_LNK)
+            is_dir = path_kind(base + n) == PathKind::Dir;
 #else
         is_dir = path_kind(base + n) == PathKind::Dir;
 #endif
@@ -62,10 +66,18 @@ bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
     return true;
 }
 
-bool make_dir(const std::string& path) { return mkdir(path.c_str(), 0755) == 0 || errno == EEXIST; }
-bool remove_file(const std::string& path) { return unlink(path.c_str()) == 0; }
-bool rename_file(const std::string& from, const std::string& to) { return std::rename(from.c_str(), to.c_str()) == 0; }
-bool remove_dir(const std::string& path) { return rmdir(path.c_str()) == 0; }
+bool make_dir(const std::string& path) {
+    return mkdir(path.c_str(), 0755) == 0 || errno == EEXIST;
+}
+bool remove_file(const std::string& path) {
+    return unlink(path.c_str()) == 0;
+}
+bool rename_file(const std::string& from, const std::string& to) {
+    return std::rename(from.c_str(), to.c_str()) == 0;
+}
+bool remove_dir(const std::string& path) {
+    return rmdir(path.c_str()) == 0;
+}
 
 std::string exe_dir() {
     std::string path;

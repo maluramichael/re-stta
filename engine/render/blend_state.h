@@ -46,15 +46,15 @@ enum class TextureFilter : uint8_t { Nearest, Linear };
 struct BlendState {
     BlendFactor src = BlendFactor::One;
     BlendFactor dst = BlendFactor::Zero;
-    bool depth_write = true;               // ZWRITEENABLE
+    bool depth_write = true;  // ZWRITEENABLE
     // Von der Tiefe abzuziehen (CPU-Weg, render_polygon_biased_1000aa00), nicht unter 0. Mischart 2: 0.0003
     // (0x399d4952), 7: 0.0001 (0x38d1b717). Der GL-Teil wendet ihn nicht an, die Projektion tut es.
     float depth_offset = 0.0f;
-    uint8_t zbias = 0;                     // D3D7 ZBIAS 0..16, GL über glPolygonOffset (Annahme, gl_backend)
+    uint8_t zbias = 0;  // D3D7 ZBIAS 0..16, GL über glPolygonOffset (Annahme, gl_backend)
     TextureWrap wrap = TextureWrap::Clamp;
     TextureFilter filter = TextureFilter::Linear;
-    bool mipmaps = true;                   // MIPFILTER LINEAR; wirkt nur bei Texturen mit Mip-Stufen
-    bool square_fog_colour = false;        // Mischart 6: Nebelfarbe je Kanal (c/255)^2 * 255
+    bool mipmaps = true;             // MIPFILTER LINEAR; wirkt nur bei Texturen mit Mip-Stufen
+    bool square_fog_colour = false;  // Mischart 6: Nebelfarbe je Kanal (c/255)^2 * 255
 
     bool operator==(const BlendState&) const = default;
 };

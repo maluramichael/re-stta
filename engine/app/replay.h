@@ -57,7 +57,7 @@ namespace restta::app {
 
 struct InputLogHeader {
     int version = 1;
-    std::string level;    // Name in der Leveltabelle
+    std::string level;  // Name in der Leveltabelle
     uint32_t seed = 1;
     bool training = false;
     std::string platoon;  // --platoon der Aufnahme, leer = Vorgabe wie --mission
@@ -149,8 +149,8 @@ private:
     input::InputFrameData record_frame_;  // zuletzt aufgezeichneter Takt
     int records_written_ = 0;             // Dateien von --record in diesem Lauf
 
-    bool replay_pending_ = false;         // geladen und noch nicht zu Ende
-    bool replay_mission_ = false;         // der laufende Einsatz wird wiederholt
+    bool replay_pending_ = false;  // geladen und noch nicht zu Ende
+    bool replay_mission_ = false;  // der laufende Einsatz wird wiederholt
     bool area_warned_ = false;
     bool release_check_ = false;          // erster Takt nach der Wiederholung steht aus
     size_t replay_next_ = 0;              // nächster Eintrag

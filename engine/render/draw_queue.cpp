@@ -11,7 +11,9 @@ namespace {
 // Höchstzahl Vertices je Batch: 16-Bit-Indizes ab dem ersten Vertex des Batches.
 constexpr uint32_t kMaxBatchVertices = 0x10000;
 
-size_t pass_slot(Pass p) { return static_cast<size_t>(p); }
+size_t pass_slot(Pass p) {
+    return static_cast<size_t>(p);
+}
 
 // src an dst anhängen, Bereiche der Batches verschoben.
 void append_list(DrawList& dst, const DrawList& src) {
@@ -55,11 +57,17 @@ int sort_bin(float s) {
     return static_cast<int>(rounded);
 }
 
-DrawQueue::DrawQueue() { sorted_heads_.fill(-1); }
+DrawQueue::DrawQueue() {
+    sorted_heads_.fill(-1);
+}
 
-void DrawQueue::enable_pass(Pass p, bool on) { passes_[pass_slot(p)].enabled = on; }
+void DrawQueue::enable_pass(Pass p, bool on) {
+    passes_[pass_slot(p)].enabled = on;
+}
 
-bool DrawQueue::pass_enabled(Pass p) const { return passes_[pass_slot(p)].enabled; }
+bool DrawQueue::pass_enabled(Pass p) const {
+    return passes_[pass_slot(p)].enabled;
+}
 
 DrawBatch DrawQueue::batch_header(Pass p, TextureId t) const {
     const PassDesc& d = pass_desc(p);
@@ -277,24 +285,24 @@ void DrawQueue::flush(FlushKind kind, DrawList& out) {
         }
     };
     switch (kind) {
-    case FlushKind::All:
-        unsorted(true);
-        break;
-    case FlushKind::NoHud:
-        unsorted(false);
-        break;
-    case FlushKind::Alpha:
-        flush_sorted(out);
-        break;
-    case FlushKind::Hud:
-        flush_unsorted(Pass::Hud, out);
-        break;
-    case FlushKind::EndScene:
-        // SPPD_EndScene 0x10003670: unsortierte (mit HUD), sortierter, HUD noch einmal (ist dann leer).
-        unsorted(true);
-        flush_sorted(out);
-        flush_unsorted(Pass::Hud, out);
-        break;
+        case FlushKind::All:
+            unsorted(true);
+            break;
+        case FlushKind::NoHud:
+            unsorted(false);
+            break;
+        case FlushKind::Alpha:
+            flush_sorted(out);
+            break;
+        case FlushKind::Hud:
+            flush_unsorted(Pass::Hud, out);
+            break;
+        case FlushKind::EndScene:
+            // SPPD_EndScene 0x10003670: unsortierte (mit HUD), sortierter, HUD noch einmal (ist dann leer).
+            unsorted(true);
+            flush_sorted(out);
+            flush_unsorted(Pass::Hud, out);
+            break;
     }
 }
 

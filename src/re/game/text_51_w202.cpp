@@ -1,4 +1,5 @@
-// Nachbauten aus dem Adressbereich 0x510000 bis 0x51ffff (Welle 20, Paket 7, große Funktionen), Beleg ghidra/dump.py <adresse>.
+// Nachbauten aus dem Adressbereich 0x510000 bis 0x51ffff (Welle 20, Paket 7, große Funktionen), Beleg ghidra/dump.py
+// <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -26,12 +27,12 @@ auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
 auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
 }  // namespace
 
-// Triebwerksflammen eines Objekts zeichnen (Zeichenfunktion über Zeiger, kein direkter Aufrufer): Animationszähler obj+0x54/+0x50
-// (0 bis 5), Matrix vom Stapel 0x5d0760/0x5cee40. mode 0: Knoten thrustbrake2 und Folgeeintrag (Tabelle 0x58a7ec), Zeit obj+0x74,
-// Licht obj+0x6c über 0x53ed30/0x53f0b0, Leuchtwert über fpu_cos; mode 1: Knotenpaare ThrustMain1/ThrustMain02 ... (0x58a7f4/0x58a800),
-// Zeit obj+0x78. Je Knoten Vierecke aus 4 Ecken (Zufallsbreite über crt_rand) über vec3_transform und Gerätemethode +0xf0.
-// Rückgabe: EAX wie im Original.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Triebwerksflammen eines Objekts zeichnen (Zeichenfunktion über Zeiger, kein direkter Aufrufer): Animationszähler
+// obj+0x54/+0x50 (0 bis 5), Matrix vom Stapel 0x5d0760/0x5cee40. mode 0: Knoten thrustbrake2 und Folgeeintrag (Tabelle
+// 0x58a7ec), Zeit obj+0x74, Licht obj+0x6c über 0x53ed30/0x53f0b0, Leuchtwert über fpu_cos; mode 1: Knotenpaare
+// ThrustMain1/ThrustMain02 ... (0x58a7f4/0x58a800), Zeit obj+0x78. Je Knoten Vierecke aus 4 Ecken (Zufallsbreite über
+// crt_rand) über vec3_transform und Gerätemethode +0xf0. Rückgabe: EAX wie im Original. x87/Ablauf als naked asm 1:1
+// (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x5195e0
 __declspec(naked) int __cdecl thrust_flames_draw_5195e0(void* /*scene*/, void* /*obj*/, int /*mode*/) {
     __asm {

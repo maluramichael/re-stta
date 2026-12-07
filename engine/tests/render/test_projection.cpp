@@ -44,7 +44,8 @@ TEST("render: Tiefe an near und far für alle Tiefenebenen") {
 
 TEST("render: Nebelbeginn bei Eintrag 6") {
     const ProjectionTerms t = layer_terms(6);
-    // depth = a - b/d = 0.997  =>  d = b / (a - 0.997). Gerechnet: 177.99 (renderer.md 5.1 nennt 178.3, 3.4 "etwa 178").
+    // depth = a - b/d = 0.997  =>  d = b / (a - 0.997). Gerechnet: 177.99 (renderer.md 5.1 nennt 178.3, 3.4 "etwa
+    // 178").
     const float start = t.depth_scale / (t.depth_offset - kFogThreshold);
     CHECK_NEAR(start, 177.99, 0.02);
     CHECK_EQ(int(fog_factor(depth_at_distance(t, 177.9f))), 255);
@@ -121,8 +122,8 @@ TEST("render: Projektion eines Punkts") {
     const ProjectionTerms t = derive_terms(v);
     const ScreenVertex s = project(t, {10.0f, 5.0f, -20.0f});
     CHECK_NEAR(s.rhw, 0.05, 1e-7);
-    CHECK_NEAR(s.x, 2.0 * 10.0 * 0.05 + 320.0, 1e-4);   // 321
-    CHECK_NEAR(s.y, -3.0 * 5.0 * 0.05 + 240.0, 1e-4);   // 239.25
+    CHECK_NEAR(s.x, 2.0 * 10.0 * 0.05 + 320.0, 1e-4);  // 321
+    CHECK_NEAR(s.y, -3.0 * 5.0 * 0.05 + 240.0, 1e-4);  // 239.25
     CHECK_NEAR(s.depth, depth_at_distance(t, 20.0f), 1e-7);
     CHECK_EQ(s.colour, 0xffffffffu);
     CHECK_EQ(int(s.fog), 255);

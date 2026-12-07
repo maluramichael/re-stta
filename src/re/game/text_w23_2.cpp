@@ -1,10 +1,10 @@
 // Nachbauten aus Welle 23, Paket 2: Rückrufe, die nur als Direktwert vorkommen (Raster- und Listenrückrufe,
 // Nachrichtenfunktionen von Tabelleneinträgen, Ereignis- und Zeichenrückrufe), Beleg ghidra/dump.py <adresse>.
-// Alle als naked asm 1:1 aus der Disassembly (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend
-// nur DS-Präfix, Aufrufe über re::orig-Zeiger, Sprunglängen, Sprungtabellen als cmp/je-Kette). Grund für asm auch bei
-// reiner Ganzzahl-Logik: die Aufrufer erreichen sie über Funktionszeiger, Stapel, RET-Form und EAX beim RET bleiben so
-// exakt gleich. Direktwerte mit eigenen Codeadressen (push 0x43f9f0, push 0x4fe320) bleiben Exe-Adressen, der Hook
-// leitet sie auf den Nachbau.
+// Alle als naked asm 1:1 aus der Disassembly (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen;
+// abweichend nur DS-Präfix, Aufrufe über re::orig-Zeiger, Sprunglängen, Sprungtabellen als cmp/je-Kette). Grund für asm
+// auch bei reiner Ganzzahl-Logik: die Aufrufer erreichen sie über Funktionszeiger, Stapel, RET-Form und EAX beim RET
+// bleiben so exakt gleich. Direktwerte mit eigenen Codeadressen (push 0x43f9f0, push 0x4fe320) bleiben Exe-Adressen,
+// der Hook leitet sie auf den Nachbau.
 #include "re.h"
 
 #include <windows.h>
@@ -50,7 +50,8 @@ auto* const point_add_scaled_4f7440 = re::orig<int __cdecl(uint8_t* p, const flo
 auto* const heap_free_field8_4fa920 = re::orig<int __cdecl(void* p)>(0x4fa920);
 auto* const params_init_by_type_4fe3f0 = re::orig<int __cdecl(void* p, unsigned idx)>(0x4fe3f0);
 auto* const smoke_created_501250 = re::orig<int __cdecl(const float* p)>(0x501250);
-auto* const retrievalboat_on_message_5048a0 = re::orig<int __cdecl(uint8_t* obj, int a2, uint32_t msg, int a4, int* a5)>(0x5048a0);
+auto* const retrievalboat_on_message_5048a0 =
+    re::orig<int __cdecl(uint8_t* obj, int a2, uint32_t msg, int a4, int* a5)>(0x5048a0);
 auto* const ground_height_max_5061e0 = re::orig<float __cdecl(const float* p)>(0x5061e0);  // Rückgabe in ST0
 auto* const sound_effect_slots_setup_50cd10 = re::orig<void __cdecl(uint8_t* p)>(0x50cd10);
 auto* const objects_create_3_50cf10 = re::orig<int __cdecl(uint8_t* p)>(0x50cf10);
@@ -77,20 +78,22 @@ auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, 
 auto* const string_sum_table_1c_5384b0 = re::orig<int __cdecl(int, const char*)>(0x5384b0);
 auto* const global_5bcb18_set = re::orig<void __cdecl(int value)>(0x538540);
 auto* const string_draw_5386a0 = re::orig<int __cdecl(int, int, const char*, float, float, float, uint32_t)>(0x5386a0);
-auto* const string_draw_minus_scaled_width_5386e0 = re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
+auto* const string_draw_minus_scaled_width_5386e0 =
+    re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
 auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
 auto* const list58_call_53a780_53b030 = re::orig<int __cdecl(void*, uint8_t*, float, float, uint32_t)>(0x53b030);
 auto* const list_next = re::orig<void* __cdecl(void* list, void* node)>(0x53bf90);
 auto* const list_first = re::orig<void* __cdecl(void* list)>(0x53c140);
 auto* const matrix_stack_push_mul_53c870 = re::orig<void* __cdecl(void*, const void*)>(0x53c870);
 auto* const stack64_pop_53c8d0 = re::orig<int __cdecl(void*)>(0x53c8d0);
-auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);  // Rückgabe in ST0
+auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);     // Rückgabe in ST0
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);  // Rückgabe in ST0
 auto* const quat_mul_53cef0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53cef0);
 auto* const euler_xyz_to_quat_53d170 = re::orig<void __cdecl(const float*, float*)>(0x53d170);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
-auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x549420);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x549420);
 auto* const bsp_render_walk_54aeb0 = re::orig<void __cdecl(uint32_t node)>(0x54aeb0);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
@@ -174,7 +177,8 @@ RE_HOOK(0x497ac0, grid_collect_in_range_497ac0, "8b 4c 24 08 8b 54 24 04");
 // bzw. "PS_" bei Modus 0 (0x55ba20, 3 Zeichen): Treffer ctx[3] = node. Sonst rekursiv über die Nachbarn von node
 // (Kontext ctx[1] = ctx[0], ctx[2] = node, ctx[3] = 0). Treffer: ctx[3] = node, Rückgabe 0 (Abbruch), sonst 1.
 // FUNCTION: STTA 0x43f9f0
-__declspec(naked) int __cdecl node_search_by_prefix_43f9f0(void* /*list*/, void* /*node*/, void* /*unused*/, int* /*ctx*/) {
+__declspec(naked) int __cdecl node_search_by_prefix_43f9f0(void* /*list*/, void* /*node*/, void* /*unused*/,
+                                                           int* /*ctx*/) {
     __asm {
         mov eax, dword ptr [esp + 0x10]
         push esi
@@ -242,8 +246,8 @@ __declspec(naked) int __cdecl node_search_by_prefix_43f9f0(void* /*list*/, void*
 RE_HOOK(0x43f9f0, node_search_by_prefix_43f9f0, "8b 44 24 10 56 57");
 
 // Ereignisrückruf mit Kontext (Objekt, Index): je Index (Sprungtabelle 0x443c68, 7 Fälle, hier cmp/je-Kette) Zustand
-// obj+0x60 = obj+0x64 oder 0xc, teils 0x433d10 und obj+0x170 = 7, danach meist flags58_clear_43ea80(obj, alter Zustand).
-// Rückgabe: EAX wie im Original.
+// obj+0x60 = obj+0x64 oder 0xc, teils 0x433d10 und obj+0x170 = 7, danach meist flags58_clear_43ea80(obj, alter
+// Zustand). Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x443bc0
 __declspec(naked) int __cdecl anim_event_443bc0(void* /*unused*/, int* /*ctx*/) {
     __asm {
@@ -406,8 +410,8 @@ __declspec(naked) int __cdecl misscont_feature_create_4f0d40(void* /*obj*/, int*
 RE_HOOK(0x4f0d40, misscont_feature_create_4f0d40, "83 ec 40 8b 4c 24 44");
 
 // Zeilenrückruf für ini_read_section "mandatory" (Aufrufer text_52.cpp): "%s %d" = Einheitentyp und Anzahl, Typ über
-// 0x49b890, Eintrag p + 0x1c * Typ: +0xc = 1, +0x10 = Anzahl; Fehler (unbekannter Typ, weibliche Einheit) über bt_fatal.
-// Rückgabe 1 bei gültigem Eintrag, sonst 0.
+// 0x49b890, Eintrag p + 0x1c * Typ: +0xc = 1, +0x10 = Anzahl; Fehler (unbekannter Typ, weibliche Einheit) über
+// bt_fatal. Rückgabe 1 bei gültigem Eintrag, sonst 0.
 // FUNCTION: STTA 0x52b7a0
 __declspec(naked) int __cdecl briefing_read_mandatory_52b7a0(const char* /*line*/, uint8_t* /*p*/) {
     __asm {
@@ -531,7 +535,8 @@ RE_HOOK(0x54c710, bsp_render_begin_54c710, "8b 54 24 04 53 85 d2");
 // Nachrichtenfunktion des Tabelleneintrags 0xdf "SolarCollector" (text_47.cpp): 1 = Objekt merken und Position aus a5,
 // 2 = Liste +0x30 leeren (Objekte freigeben), 0x24f = 0. Sonst und danach message_on_2_release_notify_538140.
 // FUNCTION: STTA 0x4747b0
-__declspec(naked) int __cdecl solar_collector_on_message_4747b0(void* /*self*/, int /*a2*/, int /*msg*/, void* /*a4*/, void* /*a5*/) {
+__declspec(naked) int __cdecl solar_collector_on_message_4747b0(void* /*self*/, int /*a2*/, int /*msg*/, void* /*a4*/,
+                                                                void* /*a5*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         push ebx
@@ -1091,7 +1096,8 @@ RE_HOOK(0x445cd0, anim_event_445cd0, "8b 44 24 08 56 57");
 // Parameter über 0x4fe3f0, bei Erfolg Objekt mit Position node+0x10 und Ziel parent+0x10 per Nachricht 0x1c13 an
 // global_5b7ee4 erzeugen; Bit 0 setzen und rekursiv über die Nachbarn. Rückgabe 1.
 // FUNCTION: STTA 0x4fe320
-__declspec(naked) int __cdecl node_spawn_by_name_4fe320(void* /*list*/, uint8_t* /*node*/, void* /*unused*/, uint8_t* /*parent*/) {
+__declspec(naked) int __cdecl node_spawn_by_name_4fe320(void* /*list*/, uint8_t* /*node*/, void* /*unused*/,
+                                                        uint8_t* /*parent*/) {
     __asm {
         sub esp, 0x78
         push esi
@@ -1538,8 +1544,8 @@ __declspec(naked) int __cdecl event_pow_spawn_4206d0(void* /*unused*/, int* /*ct
 RE_HOOK(0x4206d0, event_pow_spawn_4206d0, "8b 44 24 08 83 ec 4c");
 
 // Rückruf des sortierten Eintrags (text_49.cpp): Matrizen über die Methode +0x78 von b+0x30 holen, auf die Stapel
-// 0x5d0760/0x5cee40 legen, Liste entry+8 durchgehen (Bit 0x1: message_deliver 0x10, sonst Bit 0x2: Rückruf +0x14, bei != 1
-// node_release_492030), Stapel wieder abbauen. Rückgabe 1, bei fehlenden Argumenten -1.
+// 0x5d0760/0x5cee40 legen, Liste entry+8 durchgehen (Bit 0x1: message_deliver 0x10, sonst Bit 0x2: Rückruf +0x14, bei
+// != 1 node_release_492030), Stapel wieder abbauen. Rückgabe 1, bei fehlenden Argumenten -1.
 // FUNCTION: STTA 0x492170
 __declspec(naked) int __cdecl refblock_draw_list_492170(void* /*a*/, void* /*b*/, void* /*entry*/) {
     __asm {
@@ -1855,7 +1861,8 @@ RE_HOOK(0x448cb0, anim_event_448cb0, "8b 44 24 08 56 57");
 // (32 Byte ab +0x44) per Nachricht 0x93c an das Objekt, 2 = Log, 0xc13 = Nachricht 2, 0xc14 = Log. Danach
 // message_on_2_release_notify_538140. Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x50bf90
-__declspec(naked) int __cdecl ssc3m7init_on_message_50bf90(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl ssc3m7init_on_message_50bf90(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/,
+                                                           int* /*a5*/) {
     __asm {
         sub esp, 0x24
         push ebx
@@ -1955,7 +1962,8 @@ RE_HOOK(0x50bf90, ssc3m7init_on_message_50bf90, "83 ec 24 53 55 8b 6c 24 30");
 // 0x50cd10, 0x50cf10, 0x5bb178 = self), 2 = Zeitgeber und Liste freigeben, Log, 0xc13/0xc14 wie die anderen.
 // Danach message_on_2_release_notify_538140. Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x50cc00
-__declspec(naked) int __cdecl ssc3m6ss3_on_message_50cc00(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl ssc3m6ss3_on_message_50cc00(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/,
+                                                          int* /*a5*/) {
     __asm {
         push ebx
         push ebp
@@ -2055,7 +2063,8 @@ RE_HOOK(0x50cc00, ssc3m6ss3_on_message_50cc00, "53 55 8b 6c 24 14");
 // 0xc15 mit "PodDoor_B" an das Objekt, 2 = Log, 0xc14 = bei a5[3] == 0 stss_set_terran_mode_51a9b0, Log.
 // Danach message_on_2_release_notify_538140. Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x502300
-__declspec(naked) int __cdecl ssc1m5init_on_message_502300(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl ssc1m5init_on_message_502300(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/,
+                                                           int* /*a5*/) {
     __asm {
         push ecx
         push ebx
@@ -2589,7 +2598,8 @@ RE_HOOK(0x51d370, panel_draw_title_423_51d370, "8b 44 24 0c 8b 54 24 08");
 // dann 1 = Zielpunkt und Bodenhöhe (0x5061e0) und Drehung (0x53d170) merken, 8 = Objekt +0x64 absenken bis zur Höhe,
 // Drehung anwenden (0x53cef0, 0x4704a0). Danach message_on_2_release_notify_538140. Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x504780
-__declspec(naked) int __cdecl farm_out_on_message_504780(uint8_t* /*self*/, int /*a2*/, int /*msg*/, int /*a4*/, int /*a5*/) {
+__declspec(naked) int __cdecl farm_out_on_message_504780(uint8_t* /*self*/, int /*a2*/, int /*msg*/, int /*a4*/,
+                                                         int /*a5*/) {
     __asm {
         sub esp, 0x10
         mov edx, dword ptr [esp + 0x20]
@@ -2698,7 +2708,8 @@ RE_HOOK(0x504780, farm_out_on_message_504780, "83 ec 10 8b 54 24 20");
 // Nachrichtenfunktion des Tabelleneintrags 0x50 "SSC2M4_FarmIN" (text_50.cpp), Code gleich 0x504780.
 // Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x5060c0
-__declspec(naked) int __cdecl farm_in_on_message_5060c0(uint8_t* /*self*/, int /*a2*/, int /*msg*/, int /*a4*/, int /*a5*/) {
+__declspec(naked) int __cdecl farm_in_on_message_5060c0(uint8_t* /*self*/, int /*a2*/, int /*msg*/, int /*a4*/,
+                                                        int /*a5*/) {
     __asm {
         sub esp, 0x10
         mov edx, dword ptr [esp + 0x20]
@@ -2965,7 +2976,8 @@ RE_HOOK(0x440040, anim_event_440040, "8b 44 24 08 56 57");
 // self), 2 = Log, 0xc14 = bei a5[3] == 0 Nachricht 0x93a und zwei Rauchwolken (0x501250), Log. Danach
 // message_on_2_release_notify_538140. Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x501120
-__declspec(naked) int __cdecl ssc1m2ss2_on_message_501120(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl ssc1m2ss2_on_message_501120(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/,
+                                                          int* /*a5*/) {
     __asm {
         push ebx
         push ebp
@@ -3061,8 +3073,8 @@ __declspec(naked) int __cdecl ssc1m2ss2_on_message_501120(uint8_t* /*self*/, int
 }
 RE_HOOK(0x501120, ssc1m2ss2_on_message_501120, "53 55 8b 6c 24 18");
 
-// Rasterrückruf: Richtung vom Punkt ctx+8 zum Objekt (z angehoben) normalisieren (gleiche x/y: (0, 0, 1)), fn_4a5280 mit
-// dem Auslöser **ctx+0x14, bei ctx+4 != 0 zusätzlich send_235_42df10. Rückgabe 1.
+// Rasterrückruf: Richtung vom Punkt ctx+8 zum Objekt (z angehoben) normalisieren (gleiche x/y: (0, 0, 1)), fn_4a5280
+// mit dem Auslöser **ctx+0x14, bei ctx+4 != 0 zusätzlich send_235_42df10. Rückgabe 1.
 // FUNCTION: STTA 0x45b060
 __declspec(naked) int __cdecl grid_push_from_point_45b060(void* /*unused*/, uint8_t* /*obj*/, uint8_t* /*ctx*/) {
     __asm {
@@ -3274,7 +3286,8 @@ RE_HOOK(0x478310, target_pick_in_cone_478310, "83 ec 0c 56 8b 74 24 18");
 // "Troop01" an das eigene Objekt binden, 2 = Nachricht 0x27f und Log, 0xc14 = stss_set_terran_mode_51a9b0, Log.
 // Danach message_on_2_release_notify_538140. Rückgabe: EAX wie im Original.
 // FUNCTION: STTA 0x503290
-__declspec(naked) int __cdecl ssc1m6ss3_on_message_503290(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl ssc1m6ss3_on_message_503290(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int /*a4*/,
+                                                          int* /*a5*/) {
     __asm {
         push ecx
         push ebx
@@ -3621,7 +3634,8 @@ RE_HOOK(0x472190, grid_push_away_472190, "83 ec 18 56 8b 74 24 24");
 // Richtung a5 über dispatch_113_49ade0, 0x216/0x241/0x244/0x24f = 0, 0x245 = 0xd6, sonst
 // message_on_2_release_notify_538140.
 // FUNCTION: STTA 0x45c490
-__declspec(naked) int __cdecl entry_ac_on_message_45c490(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl entry_ac_on_message_45c490(uint8_t* /*self*/, int /*a2*/, uint32_t /*msg*/, int* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x40
         push ebx
@@ -3743,8 +3757,8 @@ __declspec(naked) int __cdecl entry_ac_on_message_45c490(uint8_t* /*self*/, int 
 RE_HOOK(0x45c490, entry_ac_on_message_45c490, "83 ec 40 53 55 8b 6c 24 4c");
 
 // Rückruf für 0x49c400 (text_49_w151.cpp): überlappen sich a und b (Radien +0x10) und ist b nicht ausgenommen (Bit 0x10
-// in +0x7c, Nachricht 0x2f), dann Abstoßung ((d - ra - rb) * 0x55c308 / d) * Abstandsvektor auf *ctx addieren (z = 0 bei
-// Bit 0 in a+0x7c), ctx[1] = 1. Rückgabe 1.
+// in +0x7c, Nachricht 0x2f), dann Abstoßung ((d - ra - rb) * 0x55c308 / d) * Abstandsvektor auf *ctx addieren (z = 0
+// bei Bit 0 in a+0x7c), ctx[1] = 1. Rückgabe 1.
 // FUNCTION: STTA 0x49cb30
 __declspec(naked) int __cdecl repel_accumulate_49cb30(uint8_t* /*a*/, uint8_t* /*b*/, int* /*ctx*/) {
     __asm {

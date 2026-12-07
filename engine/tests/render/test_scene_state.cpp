@@ -11,7 +11,9 @@ using namespace restta::render;
 
 namespace {
 
-uint32_t bits(float f) { return std::bit_cast<uint32_t>(f); }
+uint32_t bits(float f) {
+    return std::bit_cast<uint32_t>(f);
+}
 
 }  // namespace
 

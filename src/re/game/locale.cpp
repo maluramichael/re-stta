@@ -35,9 +35,8 @@ auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d68
 auto* const crt_fopen = re::orig<void* __cdecl(const char*, const char*)>(0x54d674);
 auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
 using IniCallback = int __cdecl(const char* value, LocaleEntry* entry, int* counter);
-auto* const ini_read_section =
-    re::orig<int __cdecl(const char* path, const char* section, IniCallback* cb, LocaleEntry* ctx, int* counter, int max)>(
-        0x403820);
+auto* const ini_read_section = re::orig<int __cdecl(const char* path, const char* section, IniCallback* cb,
+                                                    LocaleEntry* ctx, int* counter, int max)>(0x403820);
 
 }  // namespace
 

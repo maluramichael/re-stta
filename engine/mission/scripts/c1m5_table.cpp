@@ -92,10 +92,20 @@ constexpr C1m5Values kValues = {
 
 }  // namespace
 
-std::span<const C1m5Dialogue> c1m5_dialogues() { return kDialogues; }
-std::span<const C1m5SequenceFile> c1m5_sequences() { return kSequences; }
-std::span<const C1m5Engineer> c1m5_engineers() { return kEngineers; }
-std::span<const C1m5Point> c1m5_ambient_points() { return kAmbient; }
-const C1m5Values& c1m5_values() { return kValues; }
+std::span<const C1m5Dialogue> c1m5_dialogues() {
+    return kDialogues;
+}
+std::span<const C1m5SequenceFile> c1m5_sequences() {
+    return kSequences;
+}
+std::span<const C1m5Engineer> c1m5_engineers() {
+    return kEngineers;
+}
+std::span<const C1m5Point> c1m5_ambient_points() {
+    return kAmbient;
+}
+const C1m5Values& c1m5_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

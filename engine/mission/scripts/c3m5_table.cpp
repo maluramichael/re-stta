@@ -30,16 +30,36 @@ constexpr std::array<C3mSequence, kC3m5SequenceCount> kSequences = {{
 constexpr C3m5Values kValues = {
     {132.9527130126953f, 1215.3359375f, 95.03612518310547f},
     {0.9475449919700623f, -0.3196229934692383f, 0.0f},
-    75.0f, 120.0f, 60.0f, 20.0f, 3.25f, 25600.0f,
-    0x84, 0x12, 0x15, 0x17,
-    0x360, 0x363, 0x367, 0x368,
-    27, 8, 0x2b5, 799,
+    75.0f,
+    120.0f,
+    60.0f,
+    20.0f,
+    3.25f,
+    25600.0f,
+    0x84,
+    0x12,
+    0x15,
+    0x17,
+    0x360,
+    0x363,
+    0x367,
+    0x368,
+    27,
+    8,
+    0x2b5,
+    799,
 };
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m5_dialogues() { return kDialogues; }
-std::span<const C3mSequence> c3m5_sequences() { return kSequences; }
-const C3m5Values& c3m5_values() { return kValues; }
+std::span<const C3mDialogue> c3m5_dialogues() {
+    return kDialogues;
+}
+std::span<const C3mSequence> c3m5_sequences() {
+    return kSequences;
+}
+const C3m5Values& c3m5_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

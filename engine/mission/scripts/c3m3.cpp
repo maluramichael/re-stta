@@ -21,15 +21,17 @@ using game::units::Unit;
 using game::units::UnitId;
 using game::units::UnitKind;
 
-constexpr float kHoleRadius = 10.0f;      // 0x55c318: Abstand² <= 100
-constexpr float kBoardRadius = 3.0f;      // ABWEICHUNG, siehe Kopf
+constexpr float kHoleRadius = 10.0f;         // 0x55c318: Abstand² <= 100
+constexpr float kBoardRadius = 3.0f;         // ABWEICHUNG, siehe Kopf
 constexpr float kEggImpact = 1.8f * 0.985f;  // 0x576820, 0x55c858
-constexpr float kEggEnd = 6.0f;           // 0x55c4b0
-constexpr int32_t kSpecialTruck = 1;      // ui::ingame::SpecialCommand::Truck
+constexpr float kEggEnd = 6.0f;              // 0x55c4b0
+constexpr int32_t kSpecialTruck = 1;         // ui::ingame::SpecialCommand::Truck
 // Zustand der noch nicht geweckten Zivilisten (0x225 mit 1, Flags &= ~0x10600000).
 constexpr uint32_t kDormant = game::units::UnitAsleep | game::units::UnitInvulnerable;
 
-float yaw_of(vec3 d) { return std::atan2(d.y, d.x); }
+float yaw_of(vec3 d) {
+    return std::atan2(d.y, d.x);
+}
 
 template <size_t N>
 int index_of(const std::array<UnitId, N>& ids, UnitId id) {
@@ -124,7 +126,9 @@ void C3m3Script::create_units(ScriptHost& host) {
     if (Unit* u = host.units().find(truck_)) u->flags |= game::units::UnitInvulnerable;
 }
 
-void C3m3Script::destroy(ScriptHost& host) { host.log("C3M3: Destroy"); }
+void C3m3Script::destroy(ScriptHost& host) {
+    host.log("C3M3: Destroy");
+}
 
 // ---------------------------------------------------------------- Nachrichten
 
@@ -136,9 +140,15 @@ void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::SequenceEnded:
             if (sequence_ended(e)) on_sequence_end(host, e.a);
             break;
-        case EventKind::DialogueFinished: on_dialogue_end(host, e.a); break;
-        case EventKind::UnitKilled: on_killed(host, e); break;
-        case EventKind::DropshipLanded: log_line(host, "C3M3: Dropship landed. Objective=%d", phase_); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_end(host, e.a);
+            break;
+        case EventKind::UnitKilled:
+            on_killed(host, e);
+            break;
+        case EventKind::DropshipLanded:
+            log_line(host, "C3M3: Dropship landed. Objective=%d", phase_);
+            break;
         case EventKind::RetrievalState:  // 0x937 "RZone locked"
             if (e.b != static_cast<int32_t>(RetrievalZoneState::Locked)) break;
             if (files::iequals(e.text, kC3m3DoorStudents) && !(zone_bits_ & kC3m3StudentZoneLocked)) {
@@ -168,7 +178,8 @@ void C3m3Script::on_event(ScriptHost& host, const GameEvent& e) {
             log_line(host, "C3M3: Truck %s issued", e.b ? "move" : "stop");
             if (sequence_running(kC3m3SeqTruckB)) truck_go_ = e.b == 1;
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -289,7 +300,9 @@ void C3m3Script::on_sequence_end(ScriptHost& host, int id) {
         case kC3m3SeqRetIn:
             if (!(events_ & kC3m3BoatDown)) event(host, kC3m3BoatDown);
             break;
-        case kC3m3SeqRetOut: host.log("C3M3: Final Retrieval sequence ended."); break;
+        case kC3m3SeqRetOut:
+            host.log("C3M3: Final Retrieval sequence ended.");
+            break;
         case kC3m3SeqTruckA:
             host.log("C3M3: Truck reached pickup point.");
             if (!(truck_bits_ & kC3m3TruckReady)) truck_event(host, kC3m3TruckReady);
@@ -303,7 +316,8 @@ void C3m3Script::on_sequence_end(ScriptHost& host, int id) {
             truck_ = kNoUnit;
             truck_mode(host, false);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -328,7 +342,9 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             phase_ = 3;
             objective(host, 3);
             break;
-        case kC3m3Ss5: host.log("C3M3: End dialog C3M3_Dialogue_SS5 ()"); break;
+        case kC3m3Ss5:
+            host.log("C3M3: End dialog C3M3_Dialogue_SS5 ()");
+            break;
         case kC3m3Ss6:
             host.log("C3M3: End dialog C3M3_Dialogue_SS6 ()");
             if (!(events_ & kC3m3Eggfall)) event(host, kC3m3Eggfall);
@@ -361,10 +377,17 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             host.log("C3M3: End dialog C3M3_Dialogue_SS10A (...)");
             if (!(events_ & kC3m3Cleared)) event(host, kC3m3Cleared);
             break;
-        case kC3m3Ss11: host.log("C3M3: End dialog C3M3_Dialogue_SS11 ()"); break;
-        case kC3m3Ss12: host.log("C3M3: End dialog C3M3_Dialogue_SS12 ()"); break;
-        case kC3m3Ss13: host.log("C3M3: End dialog C3M3_Dialogue_SS13 ()"); break;
-        default: return;
+        case kC3m3Ss11:
+            host.log("C3M3: End dialog C3M3_Dialogue_SS11 ()");
+            break;
+        case kC3m3Ss12:
+            host.log("C3M3: End dialog C3M3_Dialogue_SS12 ()");
+            break;
+        case kC3m3Ss13:
+            host.log("C3M3: End dialog C3M3_Dialogue_SS13 ()");
+            break;
+        default:
+            return;
     }
     if (dialogue == kC3m3Ss1 || dialogue == kC3m3Ss4 || dialogue == kC3m3Ss8) since_ = 0.0f;
     events_ |= kC3m3TalkDone;
@@ -471,7 +494,9 @@ void C3m3Script::update(ScriptHost& host, float dt) {
                 event(host, kC3m3StudentBoatOff);
             break;
         }
-        case 6: phase_ = 7; break;
+        case 6:
+            phase_ = 7;
+            break;
         case 7:
             if (!(nova_bits_ & 0x1) && (events_ & kC3m3StudentsGone)) {
                 host.log("C3M3: Play SS10A dialogue");
@@ -495,7 +520,8 @@ void C3m3Script::update(ScriptHost& host, float dt) {
                 event(host, kC3m3BoatOff);
             if (!(events_ & kC3m3Complete) && (events_ & kC3m3BoatOff) && 8.0f < since_) event(host, kC3m3Complete);
             break;
-        default: break;
+        default:
+            break;
     }
     // Rückholung der Techniker (unabhängig von der Phase).
     if (!(zone_bits_ & kC3m3TechZone) && (events_ & kC3m3Techs)) {
@@ -687,7 +713,8 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             phase_ = 8;
             since_ = 0.0f;
             return;
-        default: return;
+        default:
+            return;
     }
 }
 
@@ -880,6 +907,8 @@ std::string C3m3Script::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m3() { return std::make_unique<C3m3Script>(); }
+std::unique_ptr<MissionScript> make_c3m3() {
+    return std::make_unique<C3m3Script>();
+}
 
 }  // namespace restta::mission::scripts

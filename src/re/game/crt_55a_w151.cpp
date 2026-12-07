@@ -29,7 +29,7 @@ uint8_t*& g_fltin_result_5adbc8 = re::global<uint8_t*>(0x5adbc8);  // Zeiger auf
 // Tabelle der Dateideskriptoren: 64 Zeiger auf je 32 Einträge zu 8 Byte (Handle, Flags, Byte 5).
 uintptr_t* const g_osfile_table = reinterpret_cast<uintptr_t*>(0x86b1e0);
 uint8_t* const g_osfile_dummy_5ada58 = &re::global<uint8_t>(0x5ada58);  // Ersatzeintrag für Deskriptor -1
-void** const g_temp_buffers_5caa70 = &re::global<void*>(0x5caa70);   // je ein 4-KB-Puffer für 0x5affd0 und 0x5afff0
+void** const g_temp_buffers_5caa70 = &re::global<void*>(0x5caa70);      // je ein 4-KB-Puffer für 0x5affd0 und 0x5afff0
 
 template <class T = int>
 T& at(void* p, int offset) {
@@ -39,7 +39,9 @@ T& at(void* p, int offset) {
 uint8_t* osfile_entry(unsigned fh) {
     return reinterpret_cast<uint8_t*>(g_osfile_table[static_cast<int>(fh) >> 5]) + (fh & 0x1f) * 8;
 }
-HANDLE entry_handle(uint8_t* e) { return *reinterpret_cast<HANDLE*>(e); }
+HANDLE entry_handle(uint8_t* e) {
+    return *reinterpret_cast<HANDLE*>(e);
+}
 }  // namespace
 
 // Liest aus einem Deskriptor. Bei Textdeskriptoren (Flag 0x80) wird CR LF zu LF, 0x1a beendet das Lesen; ein CR am
@@ -151,7 +153,8 @@ int __cdecl crt_fill_buffer_551ad5(uint8_t* f) {
     } else {
         at(f, 0) = at(f, 8);
     }
-    const int n = crt_read_551bae(static_cast<unsigned>(at(f, 0x10)), at<char*>(f, 8), static_cast<unsigned>(at(f, 0x18)));
+    const int n =
+        crt_read_551bae(static_cast<unsigned>(at(f, 0x10)), at<char*>(f, 8), static_cast<unsigned>(at(f, 0x18)));
     at(f, 4) = n;
     if (n == 0 || n == -1) {
         at(f, 0xc) |= (n != 0) ? 0x20 : 0x10;

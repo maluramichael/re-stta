@@ -74,7 +74,8 @@ void FrameClock::settle(double now) {
     // Historie enthält danach nur noch 0.001. Hier direkt gesetzt.
     double d = now - last_;
     if (d < 0.0) d = 0.0;
-    total_seconds_ += d;  // Ladezeit zählt wie im Original in die Gesamtzeit (time_update addiert sie beim nächsten Mal)
+    total_seconds_ +=
+        d;  // Ladezeit zählt wie im Original in die Gesamtzeit (time_update addiert sie beim nächsten Mal)
     time_.total_ms = static_cast<uint64_t>(std::llround(total_seconds_ * 1000.0));
     last_ = now;
     for (double& h : history_) h = kMinTick;
@@ -93,7 +94,9 @@ void FrameClock::settle(double now) {
 SubStepper::SubStepper(double lower, double upper, double fixed_step)
     : lower_(lower), upper_(upper), fixed_step_(fixed_step) {}
 
-void SubStepper::start(double remaining) { remaining_ = remaining; }
+void SubStepper::start(double remaining) {
+    remaining_ = remaining;
+}
 
 bool SubStepper::next(double& dt, double& inv_dt) {
     // Regel aus time_step 0x49bdf0 / 0x49ea90 (Vergleiche wie dort):

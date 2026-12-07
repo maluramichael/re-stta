@@ -42,9 +42,8 @@ constexpr std::array<Pass, kPassCount> make_order() {
     for (int i = 0; i < kPassCount; ++i) order[static_cast<size_t>(i)] = static_cast<Pass>(i);
     // Einfügesortierung nach Schlüssel (constexpr, 13 Einträge).
     for (size_t i = 1; i < order.size(); ++i) {
-        for (size_t j = i; j > 0 && kTable[static_cast<size_t>(order[j - 1])].key >
-                                        kTable[static_cast<size_t>(order[j])].key;
-             --j) {
+        for (size_t j = i;
+             j > 0 && kTable[static_cast<size_t>(order[j - 1])].key > kTable[static_cast<size_t>(order[j])].key; --j) {
             const Pass t = order[j];
             order[j] = order[j - 1];
             order[j - 1] = t;
@@ -61,11 +60,17 @@ static_assert(kOrder[0] == Pass::TerrainFirst && kOrder[kPassCount - 1] == Pass:
 
 }  // namespace
 
-const PassDesc& pass_desc(Pass p) { return kTable[static_cast<size_t>(p)]; }
+const PassDesc& pass_desc(Pass p) {
+    return kTable[static_cast<size_t>(p)];
+}
 
-std::span<const PassDesc, kPassCount> pass_table() { return kTable; }
+std::span<const PassDesc, kPassCount> pass_table() {
+    return kTable;
+}
 
-std::span<const Pass, kPassCount> submit_order() { return kOrder; }
+std::span<const Pass, kPassCount> submit_order() {
+    return kOrder;
+}
 
 std::optional<Pass> pass_from_index(int index) {
     if (index < 0 || index >= kPassCount) return std::nullopt;

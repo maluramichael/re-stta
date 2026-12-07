@@ -27,11 +27,11 @@ auto* const p_global_unwind = &crt_global_unwind_10020e08;
 auto* const p_local_unwind = &crt_local_unwind_10020e4a;
 auto* const p_nlg_notify = &crt_nlg_notify_10020ede;
 auto* const p_chkstk = &crt_chkstk_100175e0;
-auto* const p_abort = &fn_1001883b;  // 0x1001883b (abort)
-auto* const p_MultiByteToWideChar = &MultiByteToWideChar;   // IAT 0x10023070
-auto* const p_WideCharToMultiByte = &WideCharToMultiByte;   // IAT 0x10023028
-auto* const p_LCMapStringW = &LCMapStringW;                 // IAT 0x1002313c
-auto* const p_GetStringTypeW = &GetStringTypeW;             // IAT 0x10023140
+auto* const p_abort = &fn_1001883b;                        // 0x1001883b (abort)
+auto* const p_MultiByteToWideChar = &MultiByteToWideChar;  // IAT 0x10023070
+auto* const p_WideCharToMultiByte = &WideCharToMultiByte;  // IAT 0x10023028
+auto* const p_LCMapStringW = &LCMapStringW;                // IAT 0x1002313c
+auto* const p_GetStringTypeW = &GetStringTypeW;            // IAT 0x10023140
 }  // namespace
 
 // SEH-Handler aller Rahmen mit Scope-Tabelle: Ausnahme: Einträge ab der aktuellen Ebene nach außen, Filter mit EBP

@@ -42,10 +42,10 @@ struct TriangleHit {
 std::optional<TriangleHit> ray_triangle(const Ray& ray, vec3 v0, vec3 v1, vec3 v2);
 
 struct PartHit {
-    vec3 point;                         // in Modellkoordinaten
-    float dist_sq = 0.0f;               // Abstandsquadrat im Modell mal Faktor (das neue best)
+    vec3 point;            // in Modellkoordinaten
+    float dist_sq = 0.0f;  // Abstandsquadrat im Modell mal Faktor (das neue best)
     uint32_t face = 0;
-    std::array<uint32_t, 3> vertex{};   // Eckpunkte in Testreihenfolge (v[0], v[i], v[i-1])
+    std::array<uint32_t, 3> vertex{};  // Eckpunkte in Testreihenfolge (v[0], v[i], v[i-1])
 };
 
 // Strahl in Modellkoordinaten (dir normiert) gegen einen Teil über dessen Knotenbaum wie bsp_ray_walk_548dc0.
@@ -57,11 +57,11 @@ std::optional<PartHit> raycast_part(const ModelPart& part, const Ray& local, flo
 std::optional<PartHit> raycast_part_brute_force(const ModelPart& part, const Ray& local, float factor, float& best);
 
 struct InstanceHit {
-    vec3 point;                         // in der Welt (m)
-    float dist_sq = 0.0f;               // Quadrat der Weltlänge (Faktor eingerechnet)
-    uint32_t face = 0;                  // Fläche in Teil 0
-    std::array<uint32_t, 3> vertex{};   // Eckpunkte in Testreihenfolge
-    std::array<uint32_t, 3> colour{};   // Eckpunktfarben der Instanz dazu (0, wenn sie fehlen)
+    vec3 point;                        // in der Welt (m)
+    float dist_sq = 0.0f;              // Quadrat der Weltlänge (Faktor eingerechnet)
+    uint32_t face = 0;                 // Fläche in Teil 0
+    std::array<uint32_t, 3> vertex{};  // Eckpunkte in Testreihenfolge
+    std::array<uint32_t, 3> colour{};  // Eckpunktfarben der Instanz dazu (0, wenn sie fehlen)
 };
 
 // Weltstrahl (dir normiert) gegen eine Instanz wie fn_548fb0, nur Teil 0. best: Quadrat der bisher besten Länge,

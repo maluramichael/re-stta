@@ -20,9 +20,9 @@ inline constexpr TypeId kHarnessType = 203;
 // Was der Typkatalog 0x58e9f0 für die Ausrüstung liefert. Der Katalog kommt erst in Welle 4 als Exe-Tabelle; bis
 // dahin füllt der Aufrufer diese Struktur (Tests mit erfundenen Typen).
 struct LoadoutType {
-    uint32_t hardpoints = 0;                                     // Katalog +0x0c: Tragepunktbits 0..3
-    std::array<TypeId, 2> default_weapons{kNoType, kNoType};     // Katalog +0x10, +0x14
-    std::array<TypeId, 2> default_tech{kNoType, kNoType};        // Katalog +0x18, +0x1c
+    uint32_t hardpoints = 0;                                  // Katalog +0x0c: Tragepunktbits 0..3
+    std::array<TypeId, 2> default_weapons{kNoType, kNoType};  // Katalog +0x10, +0x14
+    std::array<TypeId, 2> default_tech{kNoType, kNoType};     // Katalog +0x18, +0x1c
 };
 
 struct LoadoutCatalog {
@@ -69,17 +69,16 @@ const CarryRow* carry_row_for(const Soldier& s, const LoadoutContext& ctx);
 // Prüfung (row_check_4b1050) für den Gegenstand item:
 // -1, wenn (Flags & 9) != 9, wenn der Gegenstand Flag 0x10 hat und der Soldat kein Spezialist ist, wenn wirksamer Typ
 // und Gegenstand keine gemeinsamen Tragepunktbits haben oder die Zeile für das höchste gemeinsame Bit 0 Plätze hat;
-// 2, wenn diese Plätze die Höchstzahl [0] übersteigen; sonst 0, außer der Schalter ist 0 und die Stufe des Soldaten liegt
-// unter Grade Needed (dann 1).
-// ABWEICHUNG: Ein gemeinsames Bit über 4 (Zeile hätte keinen Eintrag) ergibt -1; das Original liest in die nächste
-// Zeile. Im Katalog des Originals kommen nur die Bits 0..3 vor.
+// 2, wenn diese Plätze die Höchstzahl [0] übersteigen; sonst 0, außer der Schalter ist 0 und die Stufe des Soldaten
+// liegt unter Grade Needed (dann 1). ABWEICHUNG: Ein gemeinsames Bit über 4 (Zeile hätte keinen Eintrag) ergibt -1; das
+// Original liest in die nächste Zeile. Im Katalog des Originals kommen nur die Bits 0..3 vor.
 EquipCheck check_item(const Soldier& s, TypeId item, const LoadoutContext& ctx);
 
 // Eintragen (row_slot_set_4b1180), nur bei Prüfung 0: Zeilenwert 1 setzt Platz slot (vorher beide Waffenplätze leeren,
 // wenn die bisherige Waffe 0 mehr als einen Platz belegt, 0x4b1100/0x4b1160); Zeilenwert 2 setzt Waffe 0 und Waffe 1
 // gleich oder -1 je nach Zeile [5]; sonst Meldung "Too many slots" (0x56dcb8, Code "0x56dcb8" in diag).
-// Rückgabe: true, wenn etwas eingetragen wurde (das Original liefert 1 für "nichts" und Zeilenwert 1, 0 für Zeilenwert 2).
-// ABWEICHUNG: slot außerhalb 0..3 trägt nichts ein (das Original schreibt hinter den Satz).
+// Rückgabe: true, wenn etwas eingetragen wurde (das Original liefert 1 für "nichts" und Zeilenwert 1, 0 für Zeilenwert
+// 2). ABWEICHUNG: slot außerhalb 0..3 trägt nichts ein (das Original schreibt hinter den Satz).
 bool equip_item(Soldier& s, TypeId item, int slot, const LoadoutContext& ctx, Diagnostics* diag = nullptr);
 
 // Vorgaben aus dem Katalog des wirksamen Typs (unit_apply_type_rows_and_fields_4b04c0 = 0x4b0420 + 0x4b0490):
@@ -96,8 +95,8 @@ void apply_defaults(Soldier& s, const LoadoutContext& ctx);
 TypeId assign_type(Soldier& s, TypeId type, bool female, const LoadoutContext& ctx, const PlatoonUpgrades* platoon);
 
 // Ausrüstung nach Aufrüstungen prüfen (slots88_revalidate_4b1560): Flags des Soldaten löschen; war er tot ohne Flag 8,
-// false (der Aufrufer gibt ihn frei). Mit Platoon: jeder Platz mit einem Grundtyp, dessen Aufrüstung freigeschaltet ist,
-// bekommt den aufgerüsteten Typ (Plätze 0, 1 über equip_item, 2, 3 direkt). Sonst true.
+// false (der Aufrufer gibt ihn frei). Mit Platoon: jeder Platz mit einem Grundtyp, dessen Aufrüstung freigeschaltet
+// ist, bekommt den aufgerüsteten Typ (Plätze 0, 1 über equip_item, 2, 3 direkt). Sonst true.
 bool revalidate_equipment(Soldier& s, const PlatoonUpgrades* platoon, const LoadoutContext& ctx);
 
 // Merker der Aufrüstung zu t (value_248_by_entry_4b1750): ist t ein aufgerüsteter Typ, der Merker seines Grundtyps,

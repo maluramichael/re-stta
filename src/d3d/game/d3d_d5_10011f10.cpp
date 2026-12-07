@@ -6,14 +6,18 @@
 
 namespace {
 
-inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
+inline uint32_t u32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
 
 // Jeder Zugriff des Originals auf eine absolute Adresse X der DLL geht über die Zelle va_X = X + delta (fill_va,
 // einmalig): Speicheroperanden als push r / mov r, va_X / Befehl mit [r] / pop r (r im Befehl unbenutzt; lädt
 // mov ein 32-Bit-Register, direkt über dieses Register), Aufrufe als call [va_X]. mov/push/pop/lea ändern weder
 // Flags noch x87. Alle übrigen Befehle sind bytegleich mit dem Original (dumpbin gegen die Original-DLL).
 bool g_va_ready = false;
-uint32_t resolve_va(uint32_t a) { return u32(&d3d::global<char>(a)); }
+uint32_t resolve_va(uint32_t a) {
+    return u32(&d3d::global<char>(a));
+}
 
 uint32_t va_1000aa00;
 uint32_t va_10011e90;
@@ -1113,8 +1117,8 @@ D3D_HOOK(0x10011f10, patch_tri_emit_projected_10011f10, "a1 78 bc 0b 10 8b 0d a0
 // 0x100172d0, bei Ergebnis 1 Blt mit Ziel e+0x20 + Anteil * e+0x28 (mal Größe von dst). ctx unbenutzt. Rumpf naked
 // (x87, __ftol). EAX: Ergebnis von Blt bzw. 0x100172d0.
 // FUNCTION: D3D 0x10014cb0
-uint32_t __cdecl video_frame_blit_entry_10014cb0(uint32_t ctx, uint32_t src, uint32_t dst, uint32_t e,
-                                                 int32_t* rc, uint32_t fit) {
+uint32_t __cdecl video_frame_blit_entry_10014cb0(uint32_t ctx, uint32_t src, uint32_t dst, uint32_t e, int32_t* rc,
+                                                 uint32_t fit) {
     fill_va();
     return asm_10014cb0(ctx, src, dst, e, rc, fit);
 }

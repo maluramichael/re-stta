@@ -98,7 +98,9 @@ input::InputFrame key_press(input::Key k) {
 }
 
 std::vector<std::string> g_log;
-void capture(log::Level, const char* text, void*) { g_log.emplace_back(text); }
+void capture(log::Level, const char* text, void*) {
+    g_log.emplace_back(text);
+}
 
 bool logged(const std::string& needle) {
     for (const std::string& l : g_log)
@@ -128,7 +130,7 @@ TEST("ui: Filmbildschirm spielt bis zum Ende und schließt mit seiner Nummer") {
     host.update(none, kTick);  // tick liefert false: Ende
     REQUIRE(host.closed.size() == 1u);
     CHECK_EQ(host.closed[0], int64_t{1});  // Ergebnis = Nummer des Films (Art 5 Fall 6 legt 2 an)
-    CHECK_EQ(out.stops, 1);  // on_close gibt den Film frei (letztes Bild)
+    CHECK_EQ(out.stops, 1);                // on_close gibt den Film frei (letztes Bild)
     CHECK(!m.playing());
     host.update(none, kTick);
     CHECK_EQ(host.closed.size(), 1u);

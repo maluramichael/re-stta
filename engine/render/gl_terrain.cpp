@@ -79,10 +79,10 @@ namespace {
 
 // Ecke im VBO, 32 Byte.
 struct GpuVertex {
-    float x, y, z;       // Weltkoordinaten
+    float x, y, z;             // Weltkoordinaten
     float base_u, base_v;      // Stapel 1
     float detail_u, detail_v;  // Stapel 2
-    uint8_t edge_fade;   // Randabblendung, als ganze Zahl 0..255 an den Shader
+    uint8_t edge_fade;         // Randabblendung, als ganze Zahl 0..255 an den Shader
     uint8_t pad[3];
 };
 static_assert(sizeof(GpuVertex) == 32, "GpuVertex: 32 Byte erwartet");
@@ -146,21 +146,33 @@ void main() {
 
 GLenum gl_factor(BlendFactor f) {
     switch (f) {
-    case BlendFactor::Zero: return GL_ZERO;
-    case BlendFactor::One: return GL_ONE;
-    case BlendFactor::SrcColor: return GL_SRC_COLOR;
-    case BlendFactor::OneMinusSrcColor: return GL_ONE_MINUS_SRC_COLOR;
-    case BlendFactor::SrcAlpha: return GL_SRC_ALPHA;
-    case BlendFactor::OneMinusSrcAlpha: return GL_ONE_MINUS_SRC_ALPHA;
-    case BlendFactor::DstAlpha: return GL_DST_ALPHA;
-    case BlendFactor::OneMinusDstAlpha: return GL_ONE_MINUS_DST_ALPHA;
-    case BlendFactor::DstColor: return GL_DST_COLOR;
-    case BlendFactor::OneMinusDstColor: return GL_ONE_MINUS_DST_COLOR;
+        case BlendFactor::Zero:
+            return GL_ZERO;
+        case BlendFactor::One:
+            return GL_ONE;
+        case BlendFactor::SrcColor:
+            return GL_SRC_COLOR;
+        case BlendFactor::OneMinusSrcColor:
+            return GL_ONE_MINUS_SRC_COLOR;
+        case BlendFactor::SrcAlpha:
+            return GL_SRC_ALPHA;
+        case BlendFactor::OneMinusSrcAlpha:
+            return GL_ONE_MINUS_SRC_ALPHA;
+        case BlendFactor::DstAlpha:
+            return GL_DST_ALPHA;
+        case BlendFactor::OneMinusDstAlpha:
+            return GL_ONE_MINUS_DST_ALPHA;
+        case BlendFactor::DstColor:
+            return GL_DST_COLOR;
+        case BlendFactor::OneMinusDstColor:
+            return GL_ONE_MINUS_DST_COLOR;
     }
     return GL_ONE;
 }
 
-float channel(uint8_t c) { return static_cast<float>(c) / 255.0f; }
+float channel(uint8_t c) {
+    return static_cast<float>(c) / 255.0f;
+}
 
 struct TileDraw {
     TextureId texture = kNoTexture;
@@ -339,7 +351,9 @@ TerrainRenderer::TerrainRenderer(Renderer& renderer) : impl_(std::make_unique<Im
 
 TerrainRenderer::~TerrainRenderer() = default;
 
-void TerrainRenderer::set_texture_resolver(TextureResolver fn) { impl_->resolver = std::move(fn); }
+void TerrainRenderer::set_texture_resolver(TextureResolver fn) {
+    impl_->resolver = std::move(fn);
+}
 
 Status TerrainRenderer::upload(const TerrainBatch& batch) {
     Impl& m = *impl_;
@@ -412,11 +426,17 @@ Status TerrainRenderer::upload(const TerrainBatch& batch) {
     return Ok{};
 }
 
-void TerrainRenderer::release() { impl_->release_all(); }
+void TerrainRenderer::release() {
+    impl_->release_all();
+}
 
-bool TerrainRenderer::ready() const { return impl_->vbo != 0 && !impl_->tiles.empty(); }
+bool TerrainRenderer::ready() const {
+    return impl_->vbo != 0 && !impl_->tiles.empty();
+}
 
-uint32_t TerrainRenderer::tile_count() const { return static_cast<uint32_t>(impl_->tiles.size()); }
+uint32_t TerrainRenderer::tile_count() const {
+    return static_cast<uint32_t>(impl_->tiles.size());
+}
 
 Argb TerrainRenderer::set_ambient(Argb colour) {
     const Argb old = impl_->ambient;
@@ -500,8 +520,10 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
             glDisable(GL_POLYGON_OFFSET_FILL);
             glDisable(GL_POLYGON_OFFSET_LINE);
         }
-        if (desc.cull) glEnable(GL_CULL_FACE);
-        else glDisable(GL_CULL_FACE);
+        if (desc.cull)
+            glEnable(GL_CULL_FACE);
+        else
+            glDisable(GL_CULL_FACE);
         const Argb fog = effective_fog_colour(st, v.fog_colour);
         g.Uniform3f(m.u_fog_colour, channel(argb_r(fog)), channel(argb_g(fog)), channel(argb_b(fog)));
         const Argb colour = stack == 0 ? m.ambient : 0xffffffffu;
@@ -521,7 +543,8 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
                 ++m.stats.draws;
                 m.stats.triangles += d.index_count / 3;
             };
-            if (stack == 0) emit(tile.base);
+            if (stack == 0)
+                emit(tile.base);
             else
                 for (const TileDraw& d : tile.detail) emit(d);
         }
@@ -539,6 +562,8 @@ void TerrainRenderer::draw(std::span<const uint32_t> tiles) {
     m.renderer.restore_gl_state();
 }
 
-const TerrainDrawStats& TerrainRenderer::stats() const { return impl_->stats; }
+const TerrainDrawStats& TerrainRenderer::stats() const {
+    return impl_->stats;
+}
 
 }  // namespace restta::render

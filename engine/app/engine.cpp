@@ -31,19 +31,32 @@ namespace {
 const char* event_name(platform::EventType t) {
     using platform::EventType;
     switch (t) {
-    case EventType::Quit: return "Quit";
-    case EventType::KeyDown: return "KeyDown";
-    case EventType::KeyUp: return "KeyUp";
-    case EventType::Text: return "Text";
-    case EventType::MouseMove: return "MouseMove";
-    case EventType::MouseDown: return "MouseDown";
-    case EventType::MouseUp: return "MouseUp";
-    case EventType::MouseWheel: return "MouseWheel";
-    case EventType::FocusGained: return "FocusGained";
-    case EventType::FocusLost: return "FocusLost";
-    case EventType::Resized: return "Resized";
-    case EventType::MouseDelta: return "MouseDelta";
-    case EventType::DisplayToggle: return "DisplayToggle";
+        case EventType::Quit:
+            return "Quit";
+        case EventType::KeyDown:
+            return "KeyDown";
+        case EventType::KeyUp:
+            return "KeyUp";
+        case EventType::Text:
+            return "Text";
+        case EventType::MouseMove:
+            return "MouseMove";
+        case EventType::MouseDown:
+            return "MouseDown";
+        case EventType::MouseUp:
+            return "MouseUp";
+        case EventType::MouseWheel:
+            return "MouseWheel";
+        case EventType::FocusGained:
+            return "FocusGained";
+        case EventType::FocusLost:
+            return "FocusLost";
+        case EventType::Resized:
+            return "Resized";
+        case EventType::MouseDelta:
+            return "MouseDelta";
+        case EventType::DisplayToggle:
+            return "DisplayToggle";
     }
     return "?";
 }
@@ -63,8 +76,8 @@ void log_event(const char* prefix, const platform::Event& e) {
 ReplayControl::Links replay_links() {
     ReplayControl::Links l;
     l.write_file = [](const std::string& path, const std::string& text) {
-        return write_native_file(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()),
-                                                                text.size()));
+        return write_native_file(path,
+                                 std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
     };
     l.read_file = [](const std::string& path) -> std::optional<std::string> {
         std::FILE* f = std::fopen(path.c_str(), "rb");
@@ -287,15 +300,15 @@ void Engine::link_services() {
     fe.levels = [] { return mission::level_table(); };
     fe.training_levels = [] { return mission::training_levels(); };
     fe.make_screens = [this]() -> std::unique_ptr<ui::ScreenHost> {
-        auto m = std::make_unique<ui::ScreenManager>(
-            files_, [this](std::string_view path) { return textures_.get_id(path); });
+        auto m = std::make_unique<ui::ScreenManager>(files_,
+                                                     [this](std::string_view path) { return textures_.get_id(path); });
         // Effekt-Lautstärke folgt der Blende der Bildschirme (fadeblank_message_403b00).
         m->set_volume_sink([this](float v) {
             if (sound_live_) sound_.set_master_fade(v);
         });
         const render::Display& d = renderer_.display();
-        m->set_fade_rect(ui::RectF::xywh(0, 0, static_cast<float>(d.logical_width()),
-                                         static_cast<float>(d.logical_height())));
+        m->set_fade_rect(
+            ui::RectF::xywh(0, 0, static_cast<float>(d.logical_width()), static_cast<float>(d.logical_height())));
         if (debug_) {
             // Debug-Schnittstelle (ui, click): die Verwaltung gehört dem Front-End-Task, der sie beim Wechsel in den
             // Einsatz abbaut; dann vergessen.
@@ -321,8 +334,9 @@ void Engine::link_services() {
     };
     fe.stop_music = [this] {
         if (!sound_live_) return;
-        // Wie beim Schließen des Tons (close_audio): gelieferte Frames der laufenden Stücke ins Log, bevor das Front End
-        // sie schließt (seit Welle 6 schließt es beim Ende von 0x22 selbst, close_audio sieht dann kein Stück mehr).
+        // Wie beim Schließen des Tons (close_audio): gelieferte Frames der laufenden Stücke ins Log, bevor das Front
+        // End sie schließt (seit Welle 6 schließt es beim Ende von 0x22 selbst, close_audio sieht dann kein Stück
+        // mehr).
         for (int track = 0; track < 30; ++track)
             if (sound_.music_active(track))
                 log::info("Musik %d: %llu Frames geliefert", track,
@@ -428,7 +442,9 @@ void Engine::link_services() {
         // Welle 7 (w7-ablauf): Ergebnis beim ersten Ausgang ungleich Running (vor Schlussblende und Abbau), Training
         // wie beim Anlegen (die Wahl kann beim Ende schon auf dem nächsten Einsatz stehen); Abbau der Szene an den
         // Durchlauf (Ladefehler).
-        s.ended = [this](const EngineMissionScene& sc) { mission_host_.store_result(sc.runtime().result(sc.training())); };
+        s.ended = [this](const EngineMissionScene& sc) {
+            mission_host_.store_result(sc.runtime().result(sc.training()));
+        };
         s.closing = [this](const EngineMissionScene& sc) {
             if (sweep_) sweep_->scene_closed(sc.started());
             replay_.mission_ended();  // --record schreibt die Aufzeichnung (app/replay.h)
@@ -547,7 +563,9 @@ int Engine::run() {
     return debug_ ? debug_->finish(code) : code;
 }
 
-void Engine::stop() { startup_.stop(); }
+void Engine::stop() {
+    startup_.stop();
+}
 
 void Engine::set_own_cursor(bool on) {
     own_cursor_ = on;
@@ -574,8 +592,10 @@ bool Engine::load_settings() {
         log::info("Einstellungen: %s (%s)", settings_location_.path().c_str(),
                   config::settings_place_name(settings_location_.place));
         for (const Diagnostic& d : diag) {
-            if (d.line > 0) log::warn("Einstellungen, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
-            else log::warn("Einstellungen: %s (%s)", d.text.c_str(), d.code.c_str());
+            if (d.line > 0)
+                log::warn("Einstellungen, Zeile %d: %s (%s)", d.line, d.text.c_str(), d.code.c_str());
+            else
+                log::warn("Einstellungen: %s (%s)", d.text.c_str(), d.code.c_str());
         }
     }
     // Anwenden (options_apply 0x402fe0): Benutzerauflösung für den Wechsel ins Spiel, Detailstufe der Texturen
@@ -941,8 +961,8 @@ void Engine::take_shot(uint64_t frame) {
         log::error("Bildschirmfoto Bild %llu: nicht geschrieben", static_cast<unsigned long long>(frame));
         return;
     }
-    log::info("Bildschirmfoto Bild %llu: %s (%dx%d, %.2f s)", static_cast<unsigned long long>(frame), path.c_str(),
-              w, h, platform::now_seconds() - t0);
+    log::info("Bildschirmfoto Bild %llu: %s (%dx%d, %.2f s)", static_cast<unsigned long long>(frame), path.c_str(), w,
+              h, platform::now_seconds() - t0);
     // Im Einsatz: Zählungen des Bildes (architektur.md 14 Verbindungen 4).
     const std::string line = mission_stats_line(frame);
     if (!line.empty()) log::info("%s", line.c_str());

@@ -2,7 +2,9 @@
 #include "../hook.h"
 
 namespace {
-uint32_t& g_terrain_ambient_colour() { return d3d::global<uint32_t>(0x1002847c); }
+uint32_t& g_terrain_ambient_colour() {
+    return d3d::global<uint32_t>(0x1002847c);
+}
 }  // namespace
 
 // Setzt die Umgebungsfarbe des Terrains und gibt die vorige zurück (einziger Aufrufer im Original:

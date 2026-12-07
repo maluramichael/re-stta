@@ -33,7 +33,14 @@ constexpr std::array<SettingKey, 25> kKeys = {{
     {"Options", "unknown_14", K::Int, "1", -2147483648.0, 2147483647.0, {}, T::Game, "Option +0x14"},
     {"Options", "level_18", K::Int, "2", -2147483648.0, 2147483647.0, {}, T::Graphics, "Option +0x18 (0, 1, 2)"},
     {"Options", "flag_1c", K::Int, "2", -2147483648.0, 2147483647.0, {}, T::Game, "Option +0x1c"},
-    {"Options", "sound_quality", K::Int, "1", -2147483648.0, 2147483647.0, {}, T::Game,
+    {"Options",
+     "sound_quality",
+     K::Int,
+     "1",
+     -2147483648.0,
+     2147483647.0,
+     {},
+     T::Game,
      "Sound quality (0 = 22 kHz, 1 = 44.1 kHz, 2 = 48 kHz)"},
     {"Options", "hardware_sound", K::Int, "1", -2147483648.0, 2147483647.0, {}, T::Game, "Hardware sound"},
     {"Options", "value_28", K::Float, "1", -1e9, 1e9, {}, T::Game, "Option +0x28"},
@@ -45,7 +52,9 @@ constexpr std::array<SettingKey, 25> kKeys = {{
 
 }  // namespace
 
-std::span<const SettingKey> setting_keys() { return kKeys; }
+std::span<const SettingKey> setting_keys() {
+    return kKeys;
+}
 
 const SettingKey* find_setting_key(std::string_view section, std::string_view key) {
     for (const SettingKey& k : kKeys)

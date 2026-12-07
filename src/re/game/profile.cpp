@@ -1,4 +1,5 @@
-// Profiler-Grundlagen (Nvidia-Stand). Beleg: stta-community-patch/docs/fix-zeitmessung.md, ghidra/dump.py 0x534830 0x534800 0x5348c0.
+// Profiler-Grundlagen (Nvidia-Stand). Beleg: stta-community-patch/docs/fix-zeitmessung.md, ghidra/dump.py 0x534830
+// 0x534800 0x5348c0.
 #include "re.h"
 #include "tsc.h"
 
@@ -21,8 +22,8 @@ uint32_t __cdecl cpu_measure_tsc_rate() {
     Sleep(10);
     QueryPerformanceCounter(&q1);
     uint64_t t1 = __rdtsc();
-    uint32_t rate = re::tsc_rate(t1 - t0, static_cast<uint64_t>(freq.QuadPart),
-                                 static_cast<uint64_t>(q1.QuadPart - q0.QuadPart));
+    uint32_t rate =
+        re::tsc_rate(t1 - t0, static_cast<uint64_t>(freq.QuadPart), static_cast<uint64_t>(q1.QuadPart - q0.QuadPart));
     re::log("cpu_measure_tsc_rate: QPC %lld Hz, Ergebnis %u Hz\n", freq.QuadPart, rate);
     return rate;
 }
@@ -32,15 +33,15 @@ namespace {
 // Zeitmesser des Profilers (0xe0 Byte, ab system+0x28 der Frame-Messer, ab system+0x108 die Slots)
 struct ProfileTimer {
     uint8_t pad[0x24];
-    int running;          // +0x24
-    int index;            // +0x28 Ringposition 0..9
+    int running;  // +0x24
+    int index;    // +0x28 Ringposition 0..9
     uint8_t pad2[4];
-    uint64_t start[10];   // +0x30
-    uint64_t stop[10];    // +0x80
-    uint32_t last;        // +0xd0 Ticks der letzten Messung (niedriges Wort)
-    uint32_t average;     // +0xd4
-    float ms;             // +0xd8 Ticks * 100 / TSC-Rate
-    float share;          // +0xdc Ticks * 100 / Frame-Ticks
+    uint64_t start[10];  // +0x30
+    uint64_t stop[10];   // +0x80
+    uint32_t last;       // +0xd0 Ticks der letzten Messung (niedriges Wort)
+    uint32_t average;    // +0xd4
+    float ms;            // +0xd8 Ticks * 100 / TSC-Rate
+    float share;         // +0xdc Ticks * 100 / Frame-Ticks
 };
 static_assert(offsetof(ProfileTimer, start) == 0x30 && offsetof(ProfileTimer, last) == 0xd0 &&
               sizeof(ProfileTimer) == 0xe0);

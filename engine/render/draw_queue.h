@@ -69,7 +69,7 @@ struct DrawBatch {
     Primitive primitive = Primitive::Triangles;
     uint32_t first_vertex = 0;  // in DrawList::vertices
     uint32_t vertex_count = 0;
-    uint32_t first_index = 0;   // in DrawList::indices (nur Triangles)
+    uint32_t first_index = 0;  // in DrawList::indices (nur Triangles)
     uint32_t index_count = 0;
 };
 

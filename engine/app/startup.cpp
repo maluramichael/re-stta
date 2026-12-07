@@ -34,44 +34,54 @@ constexpr StartStepInfo kSteps[kStartStepCount] = {
     {StartStep::Cbugeye, "cbugeye", nullptr, false, "0x52b970(4, 1)"},
 };
 
-constexpr int index_of(StartStep s) { return static_cast<int>(s); }
+constexpr int index_of(StartStep s) {
+    return static_cast<int>(s);
+}
 
 }  // namespace
 
-std::span<const StartStepInfo> start_steps() { return kSteps; }
+std::span<const StartStepInfo> start_steps() {
+    return kSteps;
+}
 
-const StartStepInfo& start_step_info(StartStep step) { return kSteps[index_of(step)]; }
+const StartStepInfo& start_step_info(StartStep step) {
+    return kSteps[index_of(step)];
+}
 
 Startup::Startup(Profiler& profiler) : profiler_(profiler) {}
 
 Startup::~Startup() = default;
 
-void Startup::set(StartStep step, StartFn fn) { start_fns_[index_of(step)] = std::move(fn); }
+void Startup::set(StartStep step, StartFn fn) {
+    start_fns_[index_of(step)] = std::move(fn);
+}
 
-void Startup::set(StopStep step, StopFn fn) { stop_fns_[static_cast<int>(step)] = std::move(fn); }
+void Startup::set(StopStep step, StopFn fn) {
+    stop_fns_[static_cast<int>(step)] = std::move(fn);
+}
 
 bool Startup::run_default(StartStep step) {
     switch (step) {
-    case StartStep::Precache:
-        // precache_non_terrain 0x402480: nur noch die beiden Zeilen um eine leere Zeitmessung.
-        log::info(">> Begin non-terrain precaching...");
-        log::info("<< End non-terrain precaching  [Took %.2f seconds]......", 0.0);
-        return true;
-    case StartStep::IntroMovies:
-        // Entscheidung 13.3: bis Meilenstein 7 keine Videos. Ohne nomovies wie im Original die Logzeile
-        // (0x40284b, Text 0x560824), dann je Film "Video übersprungen" und weiter wie nach dem Ende der Filme.
-        if (!options_.no_movies) {
-            log::info("[ROOT]: Play movies!");
-            // Seit Welle 4 nur noch die Videotabelle 0x58cf04 (video/video_table.h), keine eigene Liste mehr.
-            for (const std::string_view path : video::intro_movies())
-                log::info("Video übersprungen: %.*s", static_cast<int>(path.size()), path.data());
-        }
-        return true;
-    case StartStep::Cbugeye:
-        if (options_.cbugeye) log::info("cbugeye: ohne Wirkung (0x52b970(4, 1), Bedeutung offen)");
-        return true;
-    default:
-        return true;  // Vorgabe: nur die Logmarke
+        case StartStep::Precache:
+            // precache_non_terrain 0x402480: nur noch die beiden Zeilen um eine leere Zeitmessung.
+            log::info(">> Begin non-terrain precaching...");
+            log::info("<< End non-terrain precaching  [Took %.2f seconds]......", 0.0);
+            return true;
+        case StartStep::IntroMovies:
+            // Entscheidung 13.3: bis Meilenstein 7 keine Videos. Ohne nomovies wie im Original die Logzeile
+            // (0x40284b, Text 0x560824), dann je Film "Video übersprungen" und weiter wie nach dem Ende der Filme.
+            if (!options_.no_movies) {
+                log::info("[ROOT]: Play movies!");
+                // Seit Welle 4 nur noch die Videotabelle 0x58cf04 (video/video_table.h), keine eigene Liste mehr.
+                for (const std::string_view path : video::intro_movies())
+                    log::info("Video übersprungen: %.*s", static_cast<int>(path.size()), path.data());
+            }
+            return true;
+        case StartStep::Cbugeye:
+            if (options_.cbugeye) log::info("cbugeye: ohne Wirkung (0x52b970(4, 1), Bedeutung offen)");
+            return true;
+        default:
+            return true;  // Vorgabe: nur die Logmarke
     }
 }
 

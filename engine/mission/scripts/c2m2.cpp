@@ -92,10 +92,12 @@ void C2m2Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         } else if (is(note, "OILW1")) {
             if (unit.type != static_cast<TypeId>(v.worker_type) && !(bits_ & kC2m2WorkersMoving)) {
                 bits_ |= kC2m2WorkersMoving;
-                if (!(bits_ & kC2m2LaserOff)) open_fence(host);
+                if (!(bits_ & kC2m2LaserOff))
+                    open_fence(host);
                 else
                     for (const UnitId w : workers_)
-                        if (Unit* u = host.units().find(w)) u->flags &= ~static_cast<uint32_t>(game::units::UnitNoSelect);
+                        if (Unit* u = host.units().find(w))
+                            u->flags &= ~static_cast<uint32_t>(game::units::UnitNoSelect);
                 if (!(bits_ & kC2m2WorkersFound)) {
                     bits_ |= kC2m2WorkersFound;
                     show(host, 1);
@@ -121,8 +123,8 @@ void C2m2Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         }
     }
     // Brandzonen: Jede Einheit, die FIREn betritt, solange Turm n brennt, stirbt (0x219).
-    const auto fire = std::find_if(kC2m2FireNodes.begin(), kC2m2FireNodes.end(),
-                                   [&](std::string_view n) { return is(note, n); });
+    const auto fire =
+        std::find_if(kC2m2FireNodes.begin(), kC2m2FireNodes.end(), [&](std::string_view n) { return is(note, n); });
     if (fire != kC2m2FireNodes.end() && !derricks_[static_cast<size_t>(fire - kC2m2FireNodes.begin())].repaired)
         signal(host, kSignalC2m2Burn, 0, 0x219, unit.id, unit.position, v.burn_damage);
 }
@@ -203,7 +205,9 @@ void C2m2Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
 
 // ---------------------------------------------------------------- Dialoge, Sequenzen, Ruf
 
-void C2m2Script::on_dialogue_end(ScriptHost& host, int number) { log_dialogue_end(host, number); }
+void C2m2Script::on_dialogue_end(ScriptHost& host, int number) {
+    log_dialogue_end(host, number);
+}
 
 void C2m2Script::on_sequence_end(ScriptHost& host, int id) {
     if (id == kC2m2SeqRetOut) end_ = 6;
@@ -289,6 +293,8 @@ std::string C2m2Script::state_lines() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c2m2() { return std::make_unique<C2m2Script>(); }
+std::unique_ptr<MissionScript> make_c2m2() {
+    return std::make_unique<C2m2Script>();
+}
 
 }  // namespace restta::mission::scripts

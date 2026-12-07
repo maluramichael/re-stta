@@ -302,7 +302,8 @@ public:
             box.id = it->id;
             box.rect = ui::RectF::xywh(static_cast<float>(it->x), static_cast<float>(it->y), static_cast<float>(it->w),
                                        static_cast<float>(it->h));
-            if (doc->find_texture(it->texture_uid)) box.texture = static_cast<ui::TextureId>(kTextureBase + it->texture_uid);
+            if (doc->find_texture(it->texture_uid))
+                box.texture = static_cast<ui::TextureId>(kTextureBase + it->texture_uid);
             box.uv = ui::RectF{it->u, it->v, it->u + it->du, it->v + it->dv};
             boxes.push_back(box);
         }
@@ -434,9 +435,7 @@ public:
         draws[next] = std::move(fn);
         return next++;
     }
-    void remove(uint32_t handle) override {
-        removed += static_cast<int>(inputs.erase(handle) + draws.erase(handle));
-    }
+    void remove(uint32_t handle) override { removed += static_cast<int>(inputs.erase(handle) + draws.erase(handle)); }
     void settle_clock() override { ++settles; }
     void play_effect(int id) override { effects.push_back(id); }
     void play_music(int track) override { music.push_back(track); }
@@ -716,9 +715,10 @@ TEST("ui: frontend Hauptmenü rechts unten, Musik 6, Weiterspielen nur mit inpla
     ui::RecordingCanvas canvas;
     for (auto& [h, fn] : r.host.draws) fn(canvas);
     const bool welcome_back = menu->can_continue();
-    const std::string want = welcome_back ? fe::format_line(r.host.locale_table.line(fe::kLineWelcomeBack),
-                                                            game_data::load_platoon(fs, game_data::kSlotInPlay)->lieutenant)
-                                          : std::string(r.host.locale_table.line(fe::kLineWelcome));
+    const std::string want = welcome_back
+                                 ? fe::format_line(r.host.locale_table.line(fe::kLineWelcomeBack),
+                                                   game_data::load_platoon(fs, game_data::kSlotInPlay)->lieutenant)
+                                 : std::string(r.host.locale_table.line(fe::kLineWelcome));
     bool found = false;
     for (const DrawnText& t : r.host.text_renderer.drawn) found = found || t.text == want;
     CHECK(found);
@@ -726,7 +726,8 @@ TEST("ui: frontend Hauptmenü rechts unten, Musik 6, Weiterspielen nur mit inpla
 
 TEST("ui: frontend Training bis mission_selected(TR_1, true)") {
     bool data = false;
-    const std::string root = game_root("frontend_training", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_training", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     REQUIRE(r.click(fe::kTraining));
@@ -770,7 +771,8 @@ TEST("ui: frontend Training bis mission_selected(TR_1, true)") {
 
 TEST("ui: frontend Klickpunkte aus docs/eingabe.md bis mission_selected") {
     bool data = false;
-    const std::string root = game_root("frontend_points", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_points", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     if (!data) SKIP("RESTTA_DATA fehlt");
     r.start(game::kFrontEndMainMenu);
@@ -789,7 +791,8 @@ TEST("ui: frontend Klickpunkte aus docs/eingabe.md bis mission_selected") {
 
 TEST("ui: frontend neuer Zug über die Kampagne bis mission_selected(c1m2, false)") {
     bool data = false;
-    const std::string root = game_root("frontend_newgame", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_newgame", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     const int stops_before = r.host.stops;
@@ -820,7 +823,7 @@ TEST("ui: frontend neuer Zug über die Kampagne bis mission_selected(c1m2, false
     }
     REQUIRE(r.click(fe::kNpOk));
     REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
-    CHECK(r.enabled(fe::kOverviewSave));  // kein Training
+    CHECK(r.enabled(fe::kOverviewSave));                     // kein Training
     CHECK_EQ(r.host.music.back(), fe::kMusicCampaignFirst);  // Kampagne 0
     REQUIRE(r.click(fe::kOverviewLaunch));
     REQUIRE(r.top_kind() == fe::CampaignScreen::kKind);
@@ -894,7 +897,8 @@ TEST("ui: frontend ExitGame endet mit kFrontEndQuit") {
 
 TEST("ui: frontend Abbrechen führt zurück") {
     bool data = false;
-    const std::string root = game_root("frontend_cancel", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_cancel", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     REQUIRE(r.click(fe::kTraining));
@@ -1089,7 +1093,8 @@ const ui::DrawCall* quad_with(const ui::RecordingCanvas& c, ui::TextureId tex, c
 
 TEST("ui: frontend Ladegruppe 8 beim Anlegen und Beenden (0x52abf0)") {
     bool data = false;
-    const std::string root = game_root("frontend_groups", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_groups", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     REQUIRE(r.host.effect_groups.size() == 1);
@@ -1104,7 +1109,8 @@ TEST("ui: frontend Ladegruppe 8 beim Anlegen und Beenden (0x52abf0)") {
 
 TEST("ui: frontend Tooltip je Takt über dem Knopf, Text Locale 0xd8 + 1 + Kennung (0x52b3f3)") {
     bool data = false;
-    const std::string root = game_root("frontend_tooltip", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_tooltip", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     if (!data) r.host.locale_table.set_line(fe::kLineTooltipBase + 1 + fe::kTraining, "Tipp Training");
     r.start(game::kFrontEndMainMenu);
@@ -1130,7 +1136,8 @@ TEST("ui: frontend Tooltip je Takt über dem Knopf, Text Locale 0xd8 + 1 + Kennu
 
 TEST("ui: frontend Versionszeile des Hauptmenüs (0x52a000: 0x58b900 mit 0x560bb0)") {
     bool data = false;
-    const std::string root = game_root("frontend_version", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_version", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     CHECK_EQ(fe::MainMenuScreen::version_line(), std::string("Ver: 1.1"));
@@ -1147,7 +1154,8 @@ TEST("ui: frontend Versionszeile des Hauptmenüs (0x52a000: 0x58b900 mit 0x560bb
 
 TEST("ui: frontend Training schreibt training.plt nach der Auswahl und bei LaunchTeam, byte-gleich lesbar") {
     bool data = false;
-    const std::string root = game_root("frontend_write_training", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_write_training", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     REQUIRE(r.click(fe::kTraining));
@@ -1191,7 +1199,8 @@ TEST("ui: frontend TR_1 bis TR_4 nehmen die Vorlagen 0, 3, 1, 2 (0x58c198)") {
 
 TEST("ui: frontend neuer Zug schreibt inplay.plt aus der Vorlage (0x4af050)") {
     bool data = false;
-    const std::string root = game_root("frontend_write_new", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_write_new", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     r.start(game::kFrontEndMainMenu);
     REQUIRE(r.click(fe::kNewGame));
@@ -1208,14 +1217,15 @@ TEST("ui: frontend neuer Zug schreibt inplay.plt aus der Vorlage (0x4af050)") {
     CHECK_EQ(p->lieutenant, std::string("cd"));
     CHECK_EQ(p->platoon_name, std::string("ab"));
     CHECK_EQ(p->current_level, std::string("c1m2"));
-    CHECK_EQ(p->profile, 2);  // NP_Name beginnt bei 2
+    CHECK_EQ(p->profile, 2);            // NP_Name beginnt bei 2
     REQUIRE(p->units[36].has_value());  // Platz 36 nimmt den Namen der Vorlage
     CHECK_EQ(p->units[36]->name, std::string("cd"));
 }
 
 TEST("ui: frontend Besprechung 0x29: Text links, Karte rechts, Texte mit Schrift 1") {
     bool data = false;
-    const std::string root = game_root("frontend_briefing", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_briefing", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     fe::CampaignScreen* camp = to_training_campaign(r);
     REQUIRE(camp != nullptr);
@@ -1281,12 +1291,12 @@ TEST("ui: frontend Besprechung 0x29: Text links, Karte rechts, Texte mit Schrift
     CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24), want) != nullptr);
     if (!data) {
         // Marke 1 (Mitte 15, 24, Symbol 14x14) und zwei Marken 3; Deckkraft im ersten Bild (sin(2t) + 1) * 127.5.
-        CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24), ui::RectF::xywh(391 + 15 - 7, 90 + 24 - 7,
-                                                                                            14, 14)) != nullptr);
-        CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24), ui::RectF::xywh(391 + 55 - 7, 90 + 64 - 7,
-                                                                                            14, 14)) != nullptr);
-        CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24), ui::RectF::xywh(391 + 75 - 7, 90 + 85 - 7,
-                                                                                            14, 14)) != nullptr);
+        CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24),
+                        ui::RectF::xywh(391 + 15 - 7, 90 + 24 - 7, 14, 14)) != nullptr);
+        CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24),
+                        ui::RectF::xywh(391 + 55 - 7, 90 + 64 - 7, 14, 14)) != nullptr);
+        CHECK(quad_with(c, static_cast<ui::TextureId>(kTextureBase + 24),
+                        ui::RectF::xywh(391 + 75 - 7, 90 + 85 - 7, 14, 14)) != nullptr);
     }
     // Xenograph und zurück (set_mode_b30_51e0c0).
     REQUIRE(r.click(fe::kXenograph));
@@ -1300,7 +1310,8 @@ TEST("ui: frontend Besprechung 0x29: Text links, Karte rechts, Texte mit Schrift
 
 TEST("ui: frontend Besprechung rollt zwischen 0 und +0x20 (BriefUp, BriefDown)") {
     bool data = false;
-    const std::string root = game_root("frontend_scroll", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_scroll", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     fe::CampaignScreen* camp = to_training_campaign(r);
     REQUIRE(camp != nullptr);
@@ -1319,7 +1330,7 @@ TEST("ui: frontend Besprechung rollt zwischen 0 und +0x20 (BriefUp, BriefDown)")
 
 // ORIGINAL: fn_51cc70 rechnet +0x20 mit Schrift 0; passen alle Zeilen, ist +0x20 die Zahl aller Zeilen.
 TEST("ui: frontend Rollgrenze der Besprechung wie fn_51cc70") {
-    FakeText t;  // eine Zeile je '\n', Schrift 0 mit Höhe 12
+    FakeText t;                                         // eine Zeile je '\n', Schrift 0 mit Höhe 12
     const std::string_view text = "\na\nb\nc\nd\ne\n";  // 7 Zeilen
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 35), 4);  // 0, 12, 24 < 35: 3 passen
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 36), 4);  // 36 ist nicht kleiner als 36
@@ -1333,7 +1344,8 @@ TEST("ui: frontend Rollgrenze der Besprechung wie fn_51cc70") {
 
 TEST("ui: frontend Strike Team 0x2b zeigt die Plätze 36 bis 56 des Zugs") {
     bool data = false;
-    const std::string root = game_root("frontend_strike", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
+    const std::string root =
+        game_root("frontend_strike", &data);  // erst setzen, dann lesen (Reihenfolge der Argumente)
     Rig r(root, data);
     fe::CampaignScreen* camp = to_training_campaign(r);
     REQUIRE(camp != nullptr);
@@ -1646,8 +1658,8 @@ TEST("ui: frontend Niederlage und Abbruch führen ins Hauptmenü und schreiben n
             CHECK_EQ(r.top_kind(), fe::MainMenuScreen::kKind);
             const std::string text = debug_text(reg, "campaign");
             CHECK(debug::contains_nocase(text, "letzter_einsatz: C1M2"));
-            CHECK(debug::contains_nocase(text, o == mission::MissionOutcome::Lost ? "ausgang: Niederlage"
-                                                                                  : "ausgang: Abbruch"));
+            CHECK(debug::contains_nocase(
+                text, o == mission::MissionOutcome::Lost ? "ausgang: Niederlage" : "ausgang: Abbruch"));
             CHECK(r.host.written.empty());
             REQUIRE(r.click(fe::kExitGame));
         }
@@ -1982,7 +1994,8 @@ TEST("ui: frontend Ausrüstung C1M2: Granatwerfer ablegen gibt den Start frei, d
         auto& u = p.units[static_cast<size_t>(slot)];
         if (!u) continue;
         for (size_t k = 3; k < 7; ++k)
-            if (u->type_names[k] == "ST_UNIT_TYPE_WEAPON_GRENADE_0" || u->type_names[k] == "ST_UNIT_TYPE_WEAPON_GRENADE_1") {
+            if (u->type_names[k] == "ST_UNIT_TYPE_WEAPON_GRENADE_0" ||
+                u->type_names[k] == "ST_UNIT_TYPE_WEAPON_GRENADE_1") {
                 u->type_names[k] = std::string(game_data::kNoTypeName);
                 if (carrier < 0) carrier = slot;
             }

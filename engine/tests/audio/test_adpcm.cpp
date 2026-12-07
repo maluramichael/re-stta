@@ -69,8 +69,8 @@ std::vector<uint8_t> encode_block(const int16_t* x, int frames, int channels, in
     for (int ch = 0; ch < channels; ++ch) put16(b, x[channels + ch]);  // Sample 1 = Frame 1
     for (int ch = 0; ch < channels; ++ch) put16(b, x[ch]);             // Sample 2 = Frame 0
     for (int ch = 0; ch < channels; ++ch) {
-        st[ch] = {adpcm::kStandardCoefs[static_cast<size_t>(pred)].c1, adpcm::kStandardCoefs[static_cast<size_t>(pred)].c2,
-                  delta0, x[channels + ch], x[ch]};
+        st[ch] = {adpcm::kStandardCoefs[static_cast<size_t>(pred)].c1,
+                  adpcm::kStandardCoefs[static_cast<size_t>(pred)].c2, delta0, x[channels + ch], x[ch]};
         recon.push_back(x[ch]);
     }
     for (int ch = 0; ch < channels; ++ch) recon.push_back(x[channels + ch]);
@@ -222,7 +222,8 @@ TEST("audio: ADPCM Rundlauf mit eigenem Kodierer") {
             auto x = sine(frames, channels, 37.0, 12000.0);
             std::vector<int16_t> recon;
             auto block = encode_block(x.data(), frames, channels, pred, 64, recon);
-            CHECK_EQ(static_cast<int>(block.size()), static_cast<int>(adpcm::header_size(channels)) + (frames - 2) * channels / 2);
+            CHECK_EQ(static_cast<int>(block.size()),
+                     static_cast<int>(adpcm::header_size(channels)) + (frames - 2) * channels / 2);
             std::vector<int16_t> out(static_cast<size_t>(frames * channels));
             REQUIRE(decode(block, channels, out.data(), frames) == frames);
             CHECK(out == recon);  // bitgleich zur Rekonstruktion des Kodierers
@@ -380,7 +381,8 @@ TEST("audio: ADPCM bitgleich zum ACM (selbst kodiert)") {
         }
         CHECK_EQ(pcm->samples.size(), acm.size());
         if (pcm->samples.size() != acm.size())
-            std::printf("    ACM %zu Samples, eigener Dekoder %zu (Kanäle %d)\n", acm.size(), pcm->samples.size(), channels);
+            std::printf("    ACM %zu Samples, eigener Dekoder %zu (Kanäle %d)\n", acm.size(), pcm->samples.size(),
+                        channels);
     }
 }
 
@@ -441,17 +443,19 @@ TEST("audio: ADPCM bitgleich zum ACM (Spieldateien)") {
         size_t first = 0;
         const size_t diff = count_diff(mine->samples, acm, first);
         ++compared;
-        if (diff == 0) ++identical;
+        if (diff == 0)
+            ++identical;
         else
-            test::fail(__FILE__, __LINE__,
-                       wavs[i] + ": " + std::to_string(diff) + " Samples verschieden, erstes bei " + std::to_string(first));
+            test::fail(
+                __FILE__, __LINE__,
+                wavs[i] + ": " + std::to_string(diff) + " Samples verschieden, erstes bei " + std::to_string(first));
         // Länge: der ACM kennt fact nicht und dekodiert alle Blöcke samt gekürztem Restblock, genau data_frames().
         // Das belegt auch die 227 Dateien mit fact = Frames + 1: Auch der ACM findet den letzten Frame nicht.
         CHECK_EQ(acm.size(), info->data_frames() * static_cast<size_t>(info->channels));
         if (acm.size() != mine->samples.size()) ++tail_files;
     }
-    std::printf("    %zu Dateien mit dem ACM verglichen, %zu bitgleich, %zu länger als fact erlaubt\n", compared, identical,
-                tail_files);
+    std::printf("    %zu Dateien mit dem ACM verglichen, %zu bitgleich, %zu länger als fact erlaubt\n", compared,
+                identical, tail_files);
     CHECK_EQ(identical, compared);
 }
 #endif

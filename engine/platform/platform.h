@@ -1,5 +1,6 @@
 // Plattformschicht der Engine: Zeit, Dateisystem, Fenster mit OpenGL-Kontext, Eingabe, Ton, Einstieg.
-// Nur engine/platform/ kennt Betriebssystem und Bibliotheken (Win32, SDL2, POSIX); alles andere sieht diese Schnittstelle.
+// Nur engine/platform/ kennt Betriebssystem und Bibliotheken (Win32, SDL2, POSIX); alles andere sieht diese
+// Schnittstelle.
 //
 // Backends:
 //   system:  win32_system.cpp (Windows) | posix.cpp (Linux, macOS)       -> in restta_core, auch für die Tests
@@ -73,42 +74,130 @@ constexpr char kPathSep =
 // input_read_devices 0x532e30, GetDeviceState(256, ...)). So passen Belegungen aus dem Original ohne Umrechnung.
 enum class Key : uint8_t {
     Unknown = 0x00,
-    Escape = 0x01, D1 = 0x02, D2 = 0x03, D3 = 0x04, D4 = 0x05, D5 = 0x06, D6 = 0x07, D7 = 0x08, D8 = 0x09,
-    D9 = 0x0A, D0 = 0x0B, Minus = 0x0C, Equals = 0x0D, Backspace = 0x0E, Tab = 0x0F,
-    Q = 0x10, W = 0x11, E = 0x12, R = 0x13, T = 0x14, Y = 0x15, U = 0x16, I = 0x17, O = 0x18, P = 0x19,
-    LeftBracket = 0x1A, RightBracket = 0x1B, Enter = 0x1C, LeftCtrl = 0x1D,
-    A = 0x1E, S = 0x1F, D = 0x20, F = 0x21, G = 0x22, H = 0x23, J = 0x24, K = 0x25, L = 0x26,
-    Semicolon = 0x27, Apostrophe = 0x28, Grave = 0x29, LeftShift = 0x2A, Backslash = 0x2B,
-    Z = 0x2C, X = 0x2D, C = 0x2E, V = 0x2F, B = 0x30, N = 0x31, M = 0x32,
-    Comma = 0x33, Period = 0x34, Slash = 0x35, RightShift = 0x36, KpMultiply = 0x37, LeftAlt = 0x38,
-    Space = 0x39, CapsLock = 0x3A,
-    F1 = 0x3B, F2 = 0x3C, F3 = 0x3D, F4 = 0x3E, F5 = 0x3F, F6 = 0x40, F7 = 0x41, F8 = 0x42, F9 = 0x43, F10 = 0x44,
-    NumLock = 0x45, ScrollLock = 0x46,
-    Kp7 = 0x47, Kp8 = 0x48, Kp9 = 0x49, KpMinus = 0x4A, Kp4 = 0x4B, Kp5 = 0x4C, Kp6 = 0x4D, KpPlus = 0x4E,
-    Kp1 = 0x4F, Kp2 = 0x50, Kp3 = 0x51, Kp0 = 0x52, KpPeriod = 0x53, NonUsBackslash = 0x56,
-    F11 = 0x57, F12 = 0x58,
-    KpEnter = 0x9C, RightCtrl = 0x9D, KpDivide = 0xB5, PrintScreen = 0xB7, RightAlt = 0xB8, Pause = 0xC5,
-    Home = 0xC7, Up = 0xC8, PageUp = 0xC9, Left = 0xCB, Right = 0xCD, End = 0xCF, Down = 0xD0, PageDown = 0xD1,
-    Insert = 0xD2, Delete = 0xD3, LeftSuper = 0xDB, RightSuper = 0xDC, Menu = 0xDD,
+    Escape = 0x01,
+    D1 = 0x02,
+    D2 = 0x03,
+    D3 = 0x04,
+    D4 = 0x05,
+    D5 = 0x06,
+    D6 = 0x07,
+    D7 = 0x08,
+    D8 = 0x09,
+    D9 = 0x0A,
+    D0 = 0x0B,
+    Minus = 0x0C,
+    Equals = 0x0D,
+    Backspace = 0x0E,
+    Tab = 0x0F,
+    Q = 0x10,
+    W = 0x11,
+    E = 0x12,
+    R = 0x13,
+    T = 0x14,
+    Y = 0x15,
+    U = 0x16,
+    I = 0x17,
+    O = 0x18,
+    P = 0x19,
+    LeftBracket = 0x1A,
+    RightBracket = 0x1B,
+    Enter = 0x1C,
+    LeftCtrl = 0x1D,
+    A = 0x1E,
+    S = 0x1F,
+    D = 0x20,
+    F = 0x21,
+    G = 0x22,
+    H = 0x23,
+    J = 0x24,
+    K = 0x25,
+    L = 0x26,
+    Semicolon = 0x27,
+    Apostrophe = 0x28,
+    Grave = 0x29,
+    LeftShift = 0x2A,
+    Backslash = 0x2B,
+    Z = 0x2C,
+    X = 0x2D,
+    C = 0x2E,
+    V = 0x2F,
+    B = 0x30,
+    N = 0x31,
+    M = 0x32,
+    Comma = 0x33,
+    Period = 0x34,
+    Slash = 0x35,
+    RightShift = 0x36,
+    KpMultiply = 0x37,
+    LeftAlt = 0x38,
+    Space = 0x39,
+    CapsLock = 0x3A,
+    F1 = 0x3B,
+    F2 = 0x3C,
+    F3 = 0x3D,
+    F4 = 0x3E,
+    F5 = 0x3F,
+    F6 = 0x40,
+    F7 = 0x41,
+    F8 = 0x42,
+    F9 = 0x43,
+    F10 = 0x44,
+    NumLock = 0x45,
+    ScrollLock = 0x46,
+    Kp7 = 0x47,
+    Kp8 = 0x48,
+    Kp9 = 0x49,
+    KpMinus = 0x4A,
+    Kp4 = 0x4B,
+    Kp5 = 0x4C,
+    Kp6 = 0x4D,
+    KpPlus = 0x4E,
+    Kp1 = 0x4F,
+    Kp2 = 0x50,
+    Kp3 = 0x51,
+    Kp0 = 0x52,
+    KpPeriod = 0x53,
+    NonUsBackslash = 0x56,
+    F11 = 0x57,
+    F12 = 0x58,
+    KpEnter = 0x9C,
+    RightCtrl = 0x9D,
+    KpDivide = 0xB5,
+    PrintScreen = 0xB7,
+    RightAlt = 0xB8,
+    Pause = 0xC5,
+    Home = 0xC7,
+    Up = 0xC8,
+    PageUp = 0xC9,
+    Left = 0xCB,
+    Right = 0xCD,
+    End = 0xCF,
+    Down = 0xD0,
+    PageDown = 0xD1,
+    Insert = 0xD2,
+    Delete = 0xD3,
+    LeftSuper = 0xDB,
+    RightSuper = 0xDC,
+    Menu = 0xDD,
 };
 
 // Bits wie im Gerätefeld der Maus des Originals (docs/eingabe.md: Bit 0 links, Bit 1 rechts, Bit 2 Mitte).
 enum MouseButton : uint8_t { MouseLeft = 1, MouseRight = 2, MouseMiddle = 4 };
 
 enum class EventType {
-    Quit,         // Fenster soll schließen (Schließknopf, Alt+F4, Signal)
-    KeyDown,      // key, repeat
-    KeyUp,        // key
-    Text,         // codepoint (Unicode), für Texteingabe (Namen); Steuerzeichen kommen nicht
-    MouseMove,    // x, y (Fensterinhalt in Pixeln)
-    MouseDown,    // x, y, button
-    MouseUp,      // x, y, button
-    MouseWheel,   // wheel (positiv: vom Benutzer weg), in Rasten
+    Quit,        // Fenster soll schließen (Schließknopf, Alt+F4, Signal)
+    KeyDown,     // key, repeat
+    KeyUp,       // key
+    Text,        // codepoint (Unicode), für Texteingabe (Namen); Steuerzeichen kommen nicht
+    MouseMove,   // x, y (Fensterinhalt in Pixeln)
+    MouseDown,   // x, y, button
+    MouseUp,     // x, y, button
+    MouseWheel,  // wheel (positiv: vom Benutzer weg), in Rasten
     FocusGained,
     FocusLost,
-    Resized,      // x, y = neue Größe des Fensterinhalts
-    MouseDelta,   // dx, dy = Rohbewegung der Maus in Zählimpulsen, auch am Bildrand und im Modus Captured
-                  // (Wunsch docs/engine/eingabe.md 4.2; Umsetzung Paket w2-plattform, Win32 über WM_INPUT)
+    Resized,     // x, y = neue Größe des Fensterinhalts
+    MouseDelta,  // dx, dy = Rohbewegung der Maus in Zählimpulsen, auch am Bildrand und im Modus Captured
+                 // (Wunsch docs/engine/eingabe.md 4.2; Umsetzung Paket w2-plattform, Win32 über WM_INPUT)
     // Alt+Enter (seit der Vorbereitung von Welle 9, Handbuch 7, Umsetzung w9-anzeige): einmal je Druck, ohne
     // Wiederholung; das Enter dazu kommt nicht als KeyDown/Text an. Die Engine schaltet daraufhin zwischen Fenster und
     // dem eingestellten Vollbildmodus (app/display_control.h). Im Hintergrundmodus schickt die Plattform es nicht.
@@ -141,7 +230,7 @@ void apply_event(InputState& state, const Event& e);
 // ---------------------------------------------------------------- Fenster und OpenGL
 
 struct WindowConfig {
-    int width = 640;   // Front End des Originals: 640x480 (docs/start-und-schleife.md, game_init 0x401e70)
+    int width = 640;  // Front End des Originals: 640x480 (docs/start-und-schleife.md, game_init 0x401e70)
     int height = 480;
     const char* title = "Starship Troopers (restta)";
     bool fullscreen = false;  // Vollbild mit Moduswechsel auf width x height
@@ -204,7 +293,8 @@ public:
     // Maus auf den Bildbereich einfangen (Handbuch 8): rect in Fensterpixeln (x, y, Breite, Höhe), nullptr gibt frei.
     // Die Entscheidung, wann gefangen wird, trifft die Engine (app/display_control.h, reine Funktion mit Tests); das
     // Fenster fängt nur, wenn es vorne ist und nicht minimiert, prüft je Aufruf mit GetClipCursor nach und gibt bei
-    // Fokusverlust, Minimieren und WM_ENTERSIZEMOVE selbst frei (meldet dann FocusLost). Bis zur Umsetzung ohne Wirkung.
+    // Fokusverlust, Minimieren und WM_ENTERSIZEMOVE selbst frei (meldet dann FocusLost). Bis zur Umsetzung ohne
+    // Wirkung.
     void set_mouse_clip(const int* rect);
     void size(int& width, int& height) const;  // Fensterinhalt in Pixeln
     // Fenster mittig auf den Bildschirm wie main_window_center 0x403a20 (game_init 0x401e70 und Wurzel bei jedem
@@ -227,14 +317,15 @@ private:
 // w2-plattform; bis dahin nur deklariert.
 std::vector<DisplayMode> display_modes();
 
-// Adresse einer OpenGL-Funktion (für alles über 1.1 nötig). Erst nach Window::open gültig. nullptr, wenn es sie nicht gibt.
+// Adresse einer OpenGL-Funktion (für alles über 1.1 nötig). Erst nach Window::open gültig. nullptr, wenn es sie nicht
+// gibt.
 void* gl_proc(const char* name);
 
 // ---------------------------------------------------------------- Ton
 
 struct AudioSpec {
-    int rate = 22050;      // Abtastrate in Hz
-    int channels = 2;      // 1 oder 2, Samples verschränkt
+    int rate = 22050;          // Abtastrate in Hz
+    int channels = 2;          // 1 oder 2, Samples verschränkt
     int buffer_frames = 1024;  // Frames je Puffer (Latenz etwa 4 Puffer)
 };
 

@@ -68,7 +68,8 @@ RE_HOOK(0x55430b, crt_heap_init_55430b, "33 c0 6a 00 39 44 24 08 68 00 10 00");
 
 // Alle SEH-Rahmen bis zum übergebenen Rahmen per RtlUnwind (Thunk 0x559960) abwickeln, EBX/ESI/EDI/EBP bleiben.
 // PUSH 0x554380 (TargetIp) zeigt auf den Epilog des Originals (+0x18, vom Hook nicht berührt) und bleibt bewusst die
-// Exe-Adresse: ob RtlUnwind dort oder hinter dem Call im Nachbau weitermacht, beide Epiloge sind bytegleich bei gleichem Stapel.
+// Exe-Adresse: ob RtlUnwind dort oder hinter dem Call im Nachbau weitermacht, beide Epiloge sind bytegleich bei
+// gleichem Stapel.
 // FUNCTION: STTA 0x554368
 __declspec(naked) void __cdecl crt_global_unwind_554368(void* /*frame*/) {
     __asm {

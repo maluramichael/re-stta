@@ -6,12 +6,12 @@
 
 namespace {
 int& g_sound_enabled = re::global<int>(0x5baf34);
-void*& g_sound_buffer = re::global<void*>(0x5ba06c);   // beim Schließen freigegeben, Inhalt unbekannt
+void*& g_sound_buffer = re::global<void*>(0x5ba06c);  // beim Schließen freigegeben, Inhalt unbekannt
 float& g_volume_plain = re::global<float>(0x5b86d8);
 float& g_volume_flag4 = re::global<float>(0x5b86dc);
 float& g_volume_channels = re::global<float>(0x5b9f64);
 const float& g_volume_min = re::global<const float>(0x55c324);    // 0.0
-const float& g_float_one = re::global<const float>(0x55c30c);    // 1.0
+const float& g_float_one = re::global<const float>(0x55c30c);     // 1.0
 const float& g_volume_scale = re::global<const float>(0x55c314);  // 255.0, FMOD-Lautstärke 0..255
 
 // 30 FMOD-Kanäle (0x5bae2c bis 0x5baea4), -1 = frei
@@ -22,7 +22,7 @@ struct Sample {
     int channel;    // +0x00 FMOD-Kanal
     uint8_t flags;  // +0x04 Bit 0: belegt, Bit 2: unterscheidet die beiden Lautstärkegruppen
     uint8_t pad[0x33];
-    int volume;     // +0x38 Grundlautstärke, wird mit der Gruppenlautstärke multipliziert
+    int volume;  // +0x38 Grundlautstärke, wird mit der Gruppenlautstärke multipliziert
     uint8_t pad2[0x10];
 };
 static_assert(sizeof(Sample) == 0x4c);

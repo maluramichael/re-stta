@@ -1,8 +1,8 @@
 // Ton des Einsatzes (app/mission_audio.h): Ereignisse zu Effekten über das Tonsystem ohne Gerät (wie
 // tests/audio/test_sound_system.cpp), Dialog mit DialogueStarted und DialogueFinished nach der richtigen Zahl Ticks,
 // Ladegruppen, Musik, Debug-Befehl "sounds"; mit RESTTA_DATA die Dialoge von C1M1A.
-#include "test.h"
 #include "exe_image.h"
+#include "test.h"
 
 #include "app/mission_audio.h"
 #include "audio/sound_def.h"
@@ -11,8 +11,8 @@
 #include "audio/voice.h"
 #include "core/debug_commands.h"
 #include "core/files.h"
-#include "game/events.h"
 #include "core/random.h"
+#include "game/events.h"
 #include "game/units/preset_table.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
@@ -20,8 +20,8 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <memory>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,7 +38,9 @@ void put32(std::vector<uint8_t>& b, uint32_t v) {
     put16(b, v & 0xffff);
     put16(b, v >> 16);
 }
-void put_tag(std::vector<uint8_t>& b, const char* t) { b.insert(b.end(), t, t + 4); }
+void put_tag(std::vector<uint8_t>& b, const char* t) {
+    b.insert(b.end(), t, t + 4);
+}
 
 std::vector<uint8_t> pcm_wav(int frames, int rate, int channels = 1, int16_t value = 3000) {
     const uint32_t data = static_cast<uint32_t>(frames * channels * 2);
@@ -142,7 +144,7 @@ TEST("app: MissionAudio Ereignisse zu Effekten") {
         h.pos = vec3{0, 10, 0};  // 10 m, Reichweite 50: hörbar
         q.push(h);
         q.push(game::EventKind::UnitKilled, 7, game::units::kNoUnit, 98);  // Typ 98: keine Regel greift
-        q.push(game::EventKind::OrderIssued, 7);                             // keine Regel: stumm
+        q.push(game::EventKind::OrderIssued, 7);                           // keine Regel: stumm
         q.push(game::EventKind::SelectionChanged, game::units::kNoUnit, game::units::kNoUnit, 1);
     });
     CHECK_EQ(audio.effects_last_tick(), 2);
@@ -645,8 +647,10 @@ TEST("app: MissionAudio Regeln gegen die Exe (RESTTA_DATA)") {
         CHECK_EQ(exe.u32(p.base_at), static_cast<uint32_t>(p.base));
         if (p.count_at) {
             const uint32_t v = exe.u32(p.count_at);
-            if (p.count_from_and) CHECK_EQ(v, 0x80000000u | static_cast<uint32_t>(p.count - 1));
-            else CHECK_EQ(v, static_cast<uint32_t>(p.count));
+            if (p.count_from_and)
+                CHECK_EQ(v, 0x80000000u | static_cast<uint32_t>(p.count - 1));
+            else
+                CHECK_EQ(v, static_cast<uint32_t>(p.count));
         } else {
             CHECK_EQ(p.count, 1);
         }

@@ -60,8 +60,8 @@ bool compute_hit(const DamageSource& src, const DamageTarget& dst, float distanc
             out.d_armor = frame_seconds * out.d_armor;
         }
     }
-    const bool safe = (invulnerable.terrans && (dst.flags & kFlagTerran)) ||
-                      (invulnerable.arachnids && (dst.flags & kFlagArachnid));
+    const bool safe =
+        (invulnerable.terrans && (dst.flags & kFlagTerran)) || (invulnerable.arachnids && (dst.flags & kFlagArachnid));
     out.apply = !safe;
 
     out.at = at ? *at : dst.position;
@@ -96,12 +96,39 @@ void apply_hit(Vitals& v, float d_health, float d_armor, bool no_partial) {
 
 bool low_health_uses_health(TypeId t) {
     switch (t) {
-        case 96: case 97: case 102: case 103:
-        case 108: case 109: case 110: case 111: case 112: case 113: case 114: case 115:
-        case 120: case 121: case 122: case 123: case 124: case 125: case 126: case 127: case 128:
+        case 96:
+        case 97:
+        case 102:
+        case 103:
+        case 108:
+        case 109:
+        case 110:
+        case 111:
+        case 112:
+        case 113:
+        case 114:
+        case 115:
+        case 120:
+        case 121:
+        case 122:
+        case 123:
+        case 124:
+        case 125:
+        case 126:
+        case 127:
+        case 128:
         case 132:
-        case 135: case 136: case 137: case 138: case 139: case 140: case 141: case 142:
-        case 211: case 212: case 213:
+        case 135:
+        case 136:
+        case 137:
+        case 138:
+        case 139:
+        case 140:
+        case 141:
+        case 142:
+        case 211:
+        case 212:
+        case 213:
             return true;
         default:
             return false;

@@ -58,7 +58,7 @@ public:
         u.model = req.model;
         u.flags = req.flags;
         u.label = req.label;
-        u.kind = !req.model.empty() ? game::units::UnitKind::Object
+        u.kind = !req.model.empty()        ? game::units::UnitKind::Object
                  : req.side == Side::Human ? game::units::UnitKind::Soldier
                                            : game::units::UnitKind::Structure;
         u.place(req.position, req.yaw);
@@ -150,14 +150,19 @@ struct Run {
     std::vector<GameEvent> seen;  // alle Ereignisse seit Create (die Warteschlange hält nur zwei Ticks)
 
     Run() {
-        host.nodes = {{"LZ", {517.0f, 60.0f, 21.0f}},  {"SS6", {730.0f, 380.0f, 3.0f}},
-                      {"RZone", {1220.0f, 830.0f, 12.0f}}, {"Left", {870.0f, 1200.0f, 1.0f}},
+        host.nodes = {{"LZ", {517.0f, 60.0f, 21.0f}},
+                      {"SS6", {730.0f, 380.0f, 3.0f}},
+                      {"RZone", {1220.0f, 830.0f, 12.0f}},
+                      {"Left", {870.0f, 1200.0f, 1.0f}},
                       {"Right", {910.0f, 1200.0f, 1.0f}}};
         lieutenant = add_unit(host, Side::Human, "", {520, 70, 22},
                               game::units::UnitLeader | game::units::UnitStrikeTeam, -1, 0);
         trooper = add_unit(host, Side::Human, "", {522, 70, 22}, game::units::UnitStrikeTeam, -1, 6);
         zim = add_unit(host, Side::Human, "ZIM", {879.8f, 1195.7f, 2.6f}, game::units::UnitAsleep);
-        const vec3 tp[5] = {{874, 1187.5f, 0.2f}, {882, 1186.5f, 0}, {916.5f, 1196.5f, 0.1f}, {885.6f, 1206, 0},
+        const vec3 tp[5] = {{874, 1187.5f, 0.2f},
+                            {882, 1186.5f, 0},
+                            {916.5f, 1196.5f, 0.1f},
+                            {885.6f, 1206, 0},
                             {903.5f, 1207.7f, 0.8f}};
         for (int i = 0; i < 5; ++i) {
             char label[16];
@@ -170,7 +175,8 @@ struct Run {
         // Spucker: zwei an Zone a, einer an Zone b (beide im Umkreis von 110 m um 0x574c98), einer weit weg.
         for (const vec3 p : {vec3{830, 1220, 11}, vec3{835, 1224, 11}, vec3{945, 1234, 11}, vec3{264, 544, 17}})
             spitters.push_back(add_unit(host, Side::Computer, "", p, 0, 0x18));
-        for (const char* l : {"1_1", "1_2", "2_1"}) holes.push_back(add_unit(host, Side::Computer, l, {100, 100, 0}, 0, 0x22));
+        for (const char* l : {"1_1", "1_2", "2_1"})
+            holes.push_back(add_unit(host, Side::Computer, l, {100, 100, 0}, 0, 0x22));
         script.create(host);
         collect();
     }
@@ -504,7 +510,8 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     CHECK_EQ(z->order.point.x, v.zim_target.p.x);
     CHECK(!z->has(game::units::UnitAsleep));
     // Bewegung: die Soldaten kommen an und stehen.
-    for (int i = 0; i < 4; ++i) r.host.units_.find(r.troops[static_cast<size_t>(i)])->place(c1m7_sigma5_targets()[static_cast<size_t>(i)].p, 0);
+    for (int i = 0; i < 4; ++i)
+        r.host.units_.find(r.troops[static_cast<size_t>(i)])->place(c1m7_sigma5_targets()[static_cast<size_t>(i)].p, 0);
     r.step();
     CHECK(!r.logged("C1M7: Haul the brain away (SS8)"));
     r.host.units_.find(r.troops[4])->place(c1m7_sigma5_targets()[4].p, 0);
@@ -584,7 +591,8 @@ TEST("mission: C1M7 Ablauf von der Landung bis Mission completed (Won)") {
     CHECK_EQ(r.host.releases, 3);
     // Reihenfolge der wichtigsten Logmarken.
     CHECK(r.index_of("C1M7: Dropship landed") < r.index_of("C1M7: Play SS1 dialogue"));
-    CHECK(r.index_of("C1M7: Haul the brain away (SS8)") < r.index_of("C1M7: Play SS8 dialogue (Cleared for retrieval)"));
+    CHECK(r.index_of("C1M7: Haul the brain away (SS8)") <
+          r.index_of("C1M7: Play SS8 dialogue (Cleared for retrieval)"));
     CHECK(r.index_of("C1M7: Retrieval escort leave") < r.index_of("C1M7: Mission completed"));
     CHECK(r.script.debug_state().find("c1m7_zustand: 7") != std::string::npos);
 }
@@ -833,9 +841,14 @@ TEST("mission: C1M7 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK_EQ(exe.cstring(0x575b44), std::string(kC1m7Right));
     CHECK_EQ(exe.cstring(0x56ddcc), std::string(kC1m7RZone));
     CHECK_EQ(exe.cstring(0x57513c), std::string(kC1m7Launch));
-    for (const auto& [addr, note] : std::vector<std::pair<uint32_t, std::string>>{
-             {0x5690b8, "SS1"}, {0x56ddb8, "SS2"}, {0x56dd80, "SS3"}, {0x56dd68, "SS4"},
-             {0x56fc4c, "SS5"}, {0x570d4c, "SS6"}, {0x56dd50, "SS7"}, {0x56fc48, "SS8"}})
+    for (const auto& [addr, note] : std::vector<std::pair<uint32_t, std::string>>{{0x5690b8, "SS1"},
+                                                                                  {0x56ddb8, "SS2"},
+                                                                                  {0x56dd80, "SS3"},
+                                                                                  {0x56dd68, "SS4"},
+                                                                                  {0x56fc4c, "SS5"},
+                                                                                  {0x570d4c, "SS6"},
+                                                                                  {0x56dd50, "SS7"},
+                                                                                  {0x56fc48, "SS8"}})
         CHECK_EQ(exe.cstring(addr), note);
     // Logmarken, die das Skript wörtlich schreibt (Formate mit Platzhaltern wie in der Exe).
     const std::vector<std::pair<uint32_t, std::string>> marks = {
@@ -942,7 +955,8 @@ TEST("mission: C1M7 Knoten im Wegnetz und Labels in der Platzierung von c1m7") {
         CHECK((mesh.node(n).flags & 0x2000000u) != 0);
     }
     for (const char* note : {"LZ", "Left", "Right", "Drip", "Wall"}) {
-        if (mesh.find_by_note(note) == nav::kNoIndex) test::fail(__FILE__, __LINE__, std::string("kein Knoten ") + note);
+        if (mesh.find_by_note(note) == nav::kNoIndex)
+            test::fail(__FILE__, __LINE__, std::string("kein Knoten ") + note);
     }
     int drips = 0;
     mesh.for_each_by_note("Drip", [&](nav::NodeIndex) {
@@ -968,7 +982,8 @@ TEST("mission: C1M7 Knoten im Wegnetz und Labels in der Platzierung von c1m7") {
         // Sigma-5-Soldaten stehen in der Platzierung höchstens 4 m darüber, das Bergen ist also erreichbar.
         if (label->size() == 7 && files::iequals(std::string_view(*label).substr(0, 5), kC1m7Troop)) {
             const int i = (*label)[6] - '1';
-            if (i >= 0 && i < 5) CHECK(std::abs(u.position.z - c1m7_sigma5_targets()[static_cast<size_t>(i)].p.z) < 4.0f);
+            if (i >= 0 && i < 5)
+                CHECK(std::abs(u.position.z - c1m7_sigma5_targets()[static_cast<size_t>(i)].p.z) < 4.0f);
         }
     }
     int zim = 0, escorts = 0;

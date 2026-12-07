@@ -37,12 +37,18 @@ std::optional<game_data::MissionText> load_text(FrontEndContext& ctx) {
 
 const char* outcome_name(mission::MissionOutcome o) {
     switch (o) {
-    case mission::MissionOutcome::Running: return "läuft";
-    case mission::MissionOutcome::Won: return "Sieg";
-    case mission::MissionOutcome::Lost: return "Niederlage";
-    case mission::MissionOutcome::Aborted: return "Abbruch";
-    case mission::MissionOutcome::Restart: return "Neustart";
-    case mission::MissionOutcome::LieutenantDead: return "Leutnant tot";
+        case mission::MissionOutcome::Running:
+            return "läuft";
+        case mission::MissionOutcome::Won:
+            return "Sieg";
+        case mission::MissionOutcome::Lost:
+            return "Niederlage";
+        case mission::MissionOutcome::Aborted:
+            return "Abbruch";
+        case mission::MissionOutcome::Restart:
+            return "Neustart";
+        case mission::MissionOutcome::LieutenantDead:
+            return "Leutnant tot";
     }
     return "?";
 }
@@ -59,8 +65,8 @@ void NewPlatoonScreen::on_open() {
     if (insignia_icons_) insignia_icons_.root->set_visible(false);
     if (!frame_) return;
     // Lage aus den Bildern 3 und 4 des Rahmens (child_node_add_47a1d0 mit x, y, w, h des Bildes).
-    platoon_ = &frame_.root->emplace<EditBox>(bitmap_rect(ctx_.bitmap(kFrameNewPlatoon, 3)), kPlatoonBoxId,
-                                              kPlatoonLimit);
+    platoon_ =
+        &frame_.root->emplace<EditBox>(bitmap_rect(ctx_.bitmap(kFrameNewPlatoon, 3)), kPlatoonBoxId, kPlatoonLimit);
     lieutenant_ = &frame_.root->emplace<EditBox>(bitmap_rect(ctx_.bitmap(kFrameNewPlatoon, 4)), kLieutenantBoxId,
                                                  kLieutenantLimit);
     set_insignia(0);  // cycle_text_send_8a5_527010 am Ende von Art 1
@@ -120,31 +126,31 @@ void NewPlatoonScreen::draw(Canvas& canvas) const {
 
 void NewPlatoonScreen::on_click(int id) {
     switch (id) {
-    case kNpPlatoonLeft:
-        set_insignia(insignia_ - 1);
-        break;
-    case kNpPlatoonRight:
-        set_insignia(insignia_ + 1);
-        break;
-    case kNpNameLeft:
-        if (--value_9c_ == 1) value_9c_ = 0x13;
-        break;
-    case kNpNameRight:
-        if (++value_9c_ == 0x14) value_9c_ = 2;
-        break;
-    case kNpOk:
-        if (!platoon_ || !lieutenant_ || platoon_->text().empty() || lieutenant_->text().empty()) break;
-        ctx_.campaign.lieutenant = lieutenant_->text();
-        ctx_.campaign.platoon_name = platoon_->text();
-        ctx_.campaign.template_80 = insignia_;
-        ctx_.campaign.template_84 = value_9c_;
-        leave(1);
-        break;
-    case kNpCancel:
-        leave(0);
-        break;
-    default:
-        break;
+        case kNpPlatoonLeft:
+            set_insignia(insignia_ - 1);
+            break;
+        case kNpPlatoonRight:
+            set_insignia(insignia_ + 1);
+            break;
+        case kNpNameLeft:
+            if (--value_9c_ == 1) value_9c_ = 0x13;
+            break;
+        case kNpNameRight:
+            if (++value_9c_ == 0x14) value_9c_ = 2;
+            break;
+        case kNpOk:
+            if (!platoon_ || !lieutenant_ || platoon_->text().empty() || lieutenant_->text().empty()) break;
+            ctx_.campaign.lieutenant = lieutenant_->text();
+            ctx_.campaign.platoon_name = platoon_->text();
+            ctx_.campaign.template_80 = insignia_;
+            ctx_.campaign.template_84 = value_9c_;
+            leave(1);
+            break;
+        case kNpCancel:
+            leave(0);
+            break;
+        default:
+            break;
     }
 }
 
@@ -192,9 +198,8 @@ void LoadSaveScreen::read_list() {
             const mission::LevelEntry* e = mission::level_by_name(ctx_.host.levels(), file.current_level);
             const std::string title =
                 e && e->title_line >= 0 ? std::string(ctx_.line(e->title_line)) : file.current_level;
-            infos_[i] = format_line(format_line(format_line(ctx_.line(kLineSaveListEntry), file.lieutenant),
-                                                file.platoon_name),
-                                    title);
+            infos_[i] = format_line(
+                format_line(format_line(ctx_.line(kLineSaveListEntry), file.lieutenant), file.platoon_name), title);
             if (b) b->set_visible(true);
         } else if (!save_) {
             texts_[i].clear();
@@ -236,32 +241,32 @@ void LoadSaveScreen::on_click(int id) {
         return;
     }
     switch (id) {
-    case kLoadOk: {  // 0x5261cd
-        if (selection_ < 0 || !slots_[static_cast<size_t>(selection_)]) break;
-        const game_data::PlatoonFile p = *slots_[static_cast<size_t>(selection_)];
-        // 0x5bb1a8 ist nach dem Hauptmenü inplay.plt (0x5bb1a4 = 0): fn_4afa00 schreibt ihn als laufenden Zug.
-        ctx_.campaign = CampaignState{};
-        ctx_.campaign.platoon = p;
-        ctx_.campaign.level = p.current_level;
-        ctx_.write_platoon(p);
-        leave(id);
-        break;
-    }
-    case kSaveOk: {  // 0x526247
-        if (selection_ < 0 || !name_ || name_->text().empty() || !ctx_.campaign.platoon) break;
-        game_data::PlatoonFile p = *ctx_.campaign.platoon;
-        p.save_name = name_->text();  // +0x10 aus dem Eingabefeld (0x8a4, 0x40 Byte)
-        if (p.save_name.size() > static_cast<size_t>(kNameLimit - 1)) p.save_name.resize(kNameLimit - 1);
-        if (ctx_.write_platoon_as(slot_file_name(selection_), p)) ctx_.campaign.platoon->save_name = p.save_name;
-        leave(id);
-        break;
-    }
-    case kLoadCancel:
-    case kSaveCancel:
-        leave(id);
-        break;
-    default:
-        break;
+        case kLoadOk: {  // 0x5261cd
+            if (selection_ < 0 || !slots_[static_cast<size_t>(selection_)]) break;
+            const game_data::PlatoonFile p = *slots_[static_cast<size_t>(selection_)];
+            // 0x5bb1a8 ist nach dem Hauptmenü inplay.plt (0x5bb1a4 = 0): fn_4afa00 schreibt ihn als laufenden Zug.
+            ctx_.campaign = CampaignState{};
+            ctx_.campaign.platoon = p;
+            ctx_.campaign.level = p.current_level;
+            ctx_.write_platoon(p);
+            leave(id);
+            break;
+        }
+        case kSaveOk: {  // 0x526247
+            if (selection_ < 0 || !name_ || name_->text().empty() || !ctx_.campaign.platoon) break;
+            game_data::PlatoonFile p = *ctx_.campaign.platoon;
+            p.save_name = name_->text();  // +0x10 aus dem Eingabefeld (0x8a4, 0x40 Byte)
+            if (p.save_name.size() > static_cast<size_t>(kNameLimit - 1)) p.save_name.resize(kNameLimit - 1);
+            if (ctx_.write_platoon_as(slot_file_name(selection_), p)) ctx_.campaign.platoon->save_name = p.save_name;
+            leave(id);
+            break;
+        }
+        case kLoadCancel:
+        case kSaveCancel:
+            leave(id);
+            break;
+        default:
+            break;
     }
 }
 
@@ -269,8 +274,8 @@ void LoadSaveScreen::draw(Canvas& canvas) const {
     FrontEndScreen::draw(canvas);
     // widget_draw_5263a0: Überschrift 0x3eb (Laden) bzw. 0x3ec (Speichern) mittig über Bild 1 von FederalNetwork,
     // die Platznummern 0 bis 10 mittig über den Bildern 10 bis 20 des Rahmens.
-    draw_centered(canvas, ctx_.line(save_ ? kLineSaveTitle : kLineLoadTitle), ctx_.bitmap(kFrameFederalNetwork, 1), 0, 0,
-                  true);
+    draw_centered(canvas, ctx_.line(save_ ? kLineSaveTitle : kLineLoadTitle), ctx_.bitmap(kFrameFederalNetwork, 1), 0,
+                  0, true);
     for (int slot = 0; slot < game_data::kSaveSlotCount; ++slot)
         draw_centered(canvas, std::to_string(slot), ctx_.bitmap(kFrameLoadSave, 10 + slot), 0, 0, true);
     // Texte der Zeilen (input_dispatch_843_4069c0: Text, Schrift 1, Farbe) links in ihrer Zeile; die Auswahl in
@@ -421,8 +426,9 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
                   launch_.max_leaders);
         out.print("gewaehlt: %d", selected_slot_);
         out.print("reserve: %d/%d", roster_count(), kRosterSlots);
-        out.line("knoepfe: LaunchTeam, AutoSelect, MissionBriefing, UnitDescription, UnitEquip, ExitCampaign, "
-                 "s1..s21, s19up..s21down");
+        out.line(
+            "knoepfe: LaunchTeam, AutoSelect, MissionBriefing, UnitDescription, UnitEquip, ExitCampaign, "
+            "s1..s21, s19up..s21down");
         if (page_ == kPagePlatoon || page_ == kPageEquip)
             out.line("knoepfe_reserve: p1..p36; Umsetzen mit drag X1,Y1 X2,Y2 (Mitten aus ui)");
         if (ctx_.campaign.platoon) {
@@ -438,10 +444,12 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
         }
     }
     if (page_ == kPageEquip) {
-        if (ctx_.campaign.platoon && selected_slot_ >= 0 && ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)]) {
+        if (ctx_.campaign.platoon && selected_slot_ >= 0 &&
+            ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)]) {
             const game_data::SavedUnit& u = *ctx_.campaign.platoon->units[static_cast<size_t>(selected_slot_)];
             out.print("ausruestung: Platz %d %s, Waffen %s / %s, Technik %s / %s", selected_slot_, u.name.c_str(),
-                      u.type_names[3].c_str(), u.type_names[4].c_str(), u.type_names[5].c_str(), u.type_names[6].c_str());
+                      u.type_names[3].c_str(), u.type_names[4].c_str(), u.type_names[5].c_str(),
+                      u.type_names[6].c_str());
         } else {
             out.line("ausruestung: kein Soldat");
         }
@@ -450,8 +458,9 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
         out.print("technikliste: %s, %s, %s (ab %d)", type_name(tech_shown_[0]).c_str(),
                   type_name(tech_shown_[1]).c_str(), type_name(tech_shown_[2]).c_str(), tech_scroll_);
         out.print("gewaehlter_gegenstand: %s", type_name(picked_).c_str());
-        out.line("knoepfe_ausruestung: eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi4 (ablegen), UEWeaponUp, "
-                 "UEWeaponDown, UETechUp, UETechDown, SetDefaultWeapons, SetDefaultTech");
+        out.line(
+            "knoepfe_ausruestung: eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi4 (ablegen), UEWeaponUp, "
+            "UEWeaponDown, UETechUp, UETechDown, SetDefaultWeapons, SetDefaultTech");
     }
     if (page_ != kPageDebriefing) return;
     out.print("zustand: %d", debrief_state());
@@ -463,8 +472,8 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
     }
     const game::Debriefing& d = *debrief_;
     out.print("nachbesprechung: Level %s, Punkte %d (%s), UP %d, Tötungen %d, gefallen %d, Rekruten %d",
-              ctx_.campaign.level.c_str(), d.score, d.points_awarded ? "vergeben" : "Wiederholung", d.after.upgrade_points,
-              d.kills_total, d.fallen, d.recruits);
+              ctx_.campaign.level.c_str(), d.score, d.points_awarded ? "vergeben" : "Wiederholung",
+              d.after.upgrade_points, d.kills_total, d.fallen, d.recruits);
     out.print("zaehlung: Zustand %d, Schritt %d, Faktor %.2f, Medaille %d, UP angezeigt %d", tally_.state(),
               tally_.step(), tally_.factor(), tally_.medal(), static_cast<int>(tally_.points_shown()));
     out.print("aufruestungen: %s", tally_.upgrades() ? "erlaubt" : "aus (c1m2, c3m7 oder Neustarts)");
@@ -481,10 +490,11 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
             for (int k = 0; k < game::kTallyMedals; ++k)
                 if (after->ints_b[static_cast<size_t>(k)] != before->ints_b[static_cast<size_t>(k)])
                     medals += (medals.empty() ? "" : " ") + std::to_string(k);
-            out.print("soldat %d: %s, lebt, Rang %d%s, Tötungen %d (+%d), Erfahrung %d (+%d), Einsätze %d, neue "
-                      "Medaillen %s",
-                      slot, after->name.c_str(), after->ints_a[0], promoted ? " (befördert)" : "", after->ints_a[1],
-                      st.kills, after->ints_a[2], st.experience, after->ints_a[3], medals.empty() ? "-" : medals.c_str());
+            out.print(
+                "soldat %d: %s, lebt, Rang %d%s, Tötungen %d (+%d), Erfahrung %d (+%d), Einsätze %d, neue "
+                "Medaillen %s",
+                slot, after->name.c_str(), after->ints_a[0], promoted ? " (befördert)" : "", after->ints_a[1], st.kills,
+                after->ints_a[2], st.experience, after->ints_a[3], medals.empty() ? "-" : medals.c_str());
         } else {
             out.print("soldat %d: %s, gefallen", slot, before->name.c_str());
         }
@@ -606,95 +616,96 @@ void CampaignScreen::set_page(int page) {
     page_ = page;
     if (page < kPageBriefing || page > kPageEquip) return;
     page_root_ = pages_layer_ ? &pages_layer_->emplace<Group>(RectF::xywh(0, 0, 640, 480))
-                               : &ui().emplace<Group>(RectF::xywh(0, 0, 640, 480));
+                              : &ui().emplace<Group>(RectF::xywh(0, 0, 640, 480));
     switch (page) {
-    case kPageBriefing: {  // 0x29
-        page_frame_ = add_frame(kFrameMissionBrief, Anchor::TopLeft, page_root_);
-        map_frame_ = add_frame(kFrameMissionMap, Anchor::TopRight, page_root_);
-        xeno_frame_ = add_frame(kFrameXenograph, Anchor::TopRight, page_root_);
-        set_map_mode(0);
-        // +0x20 aus der Besprechung und Bild 2 von MissionBrief (fn_51cc70).
-        const assets::B2dBitmap* box2 = ctx_.bitmap(kFrameMissionBrief, 2);
-        if (text_ && box2)
-            scroll_max_ = briefing_scroll_max(ctx_.host.text(), text_->briefing, static_cast<float>(box2->w),
-                                              static_cast<float>(box2->h));
-        // Karte (tacmap_load_51d660).
-        const std::string name = format_line(kTacMapFormat, ctx_.campaign.level);
-        const assets::B2dDocument* doc = ctx_.tacmaps_doc();
-        const assets::B2dFrame* tf = doc ? doc->find_frame(name) : nullptr;
-        const assets::B2dBitmap* map = tf ? tf->find_id(0) : nullptr;
-        const assets::B2dBitmap* slot = ctx_.bitmap(kFrameMissionMap, 1);
-        if (map && slot && map_frame_) {
-            tacmap_ = hidden_frame(kTacMapsB2d, name, page_root_);
-            tacmap_icons_ = hidden_frame(kTacMapsB2d, kTacMapIcons, page_root_);
-            // 0x51d900: (Bild-1-Breite - Kartenbreite) * 0.5 + (640 - Rahmenbreite) + Bild-x, ebenso y ohne Versatz.
-            const float fx = static_cast<float>(slot->w - map->w) * 0.5f + (640.0f - map_frame_.width) +
-                             static_cast<float>(slot->x);
-            const float fy = static_cast<float>(slot->h - map->h) * 0.5f + static_cast<float>(slot->y);
-            map_rect_ = RectF::xywh(fx, fy, static_cast<float>(map->w), static_cast<float>(map->h));
-            // Marken: Bild 1 und 2 je einmal (das letzte der Datei), alle Bilder 3 und 4 in Listenreihenfolge.
-            auto centre = [](const assets::B2dBitmap& b) {
-                // Ganzzahlig halbiert wie das Original.
-                const int cx = b.w / 2 + b.x, cy = b.h / 2 + b.y;
-                return Marker{0, static_cast<float>(cx), static_cast<float>(cy)};
-            };
-            for (int id : {1, 2}) {
-                if (const assets::B2dBitmap* b = tf->find_id(id)) {
-                    Marker m = centre(*b);
-                    m.icon = id;
-                    if (m.cx >= 0.0f) markers_.push_back(m);  // 0x51d900 zeichnet nur bei x >= 0.0 (0x55c324)
+        case kPageBriefing: {  // 0x29
+            page_frame_ = add_frame(kFrameMissionBrief, Anchor::TopLeft, page_root_);
+            map_frame_ = add_frame(kFrameMissionMap, Anchor::TopRight, page_root_);
+            xeno_frame_ = add_frame(kFrameXenograph, Anchor::TopRight, page_root_);
+            set_map_mode(0);
+            // +0x20 aus der Besprechung und Bild 2 von MissionBrief (fn_51cc70).
+            const assets::B2dBitmap* box2 = ctx_.bitmap(kFrameMissionBrief, 2);
+            if (text_ && box2)
+                scroll_max_ = briefing_scroll_max(ctx_.host.text(), text_->briefing, static_cast<float>(box2->w),
+                                                  static_cast<float>(box2->h));
+            // Karte (tacmap_load_51d660).
+            const std::string name = format_line(kTacMapFormat, ctx_.campaign.level);
+            const assets::B2dDocument* doc = ctx_.tacmaps_doc();
+            const assets::B2dFrame* tf = doc ? doc->find_frame(name) : nullptr;
+            const assets::B2dBitmap* map = tf ? tf->find_id(0) : nullptr;
+            const assets::B2dBitmap* slot = ctx_.bitmap(kFrameMissionMap, 1);
+            if (map && slot && map_frame_) {
+                tacmap_ = hidden_frame(kTacMapsB2d, name, page_root_);
+                tacmap_icons_ = hidden_frame(kTacMapsB2d, kTacMapIcons, page_root_);
+                // 0x51d900: (Bild-1-Breite - Kartenbreite) * 0.5 + (640 - Rahmenbreite) + Bild-x, ebenso y ohne
+                // Versatz.
+                const float fx = static_cast<float>(slot->w - map->w) * 0.5f + (640.0f - map_frame_.width) +
+                                 static_cast<float>(slot->x);
+                const float fy = static_cast<float>(slot->h - map->h) * 0.5f + static_cast<float>(slot->y);
+                map_rect_ = RectF::xywh(fx, fy, static_cast<float>(map->w), static_cast<float>(map->h));
+                // Marken: Bild 1 und 2 je einmal (das letzte der Datei), alle Bilder 3 und 4 in Listenreihenfolge.
+                auto centre = [](const assets::B2dBitmap& b) {
+                    // Ganzzahlig halbiert wie das Original.
+                    const int cx = b.w / 2 + b.x, cy = b.h / 2 + b.y;
+                    return Marker{0, static_cast<float>(cx), static_cast<float>(cy)};
+                };
+                for (int id : {1, 2}) {
+                    if (const assets::B2dBitmap* b = tf->find_id(id)) {
+                        Marker m = centre(*b);
+                        m.icon = id;
+                        if (m.cx >= 0.0f) markers_.push_back(m);  // 0x51d900 zeichnet nur bei x >= 0.0 (0x55c324)
+                    }
                 }
-            }
-            for (int id : {3, 4}) {
-                for (auto it = tf->bitmaps.rbegin(); it != tf->bitmaps.rend(); ++it) {
-                    if (it->id != id) continue;
-                    Marker m = centre(*it);
-                    m.icon = id;
-                    markers_.push_back(m);
+                for (int id : {3, 4}) {
+                    for (auto it = tf->bitmaps.rbegin(); it != tf->bitmaps.rend(); ++it) {
+                        if (it->id != id) continue;
+                        Marker m = centre(*it);
+                        m.icon = id;
+                        markers_.push_back(m);
+                    }
                 }
+            } else {
+                log::warn("Front End: Karte %s fehlt in %s", name.c_str(), std::string(kTacMapsB2d).c_str());
             }
-        } else {
-            log::warn("Front End: Karte %s fehlt in %s", name.c_str(), std::string(kTacMapsB2d).c_str());
+            break;
         }
-        break;
-    }
-    case kPageDebriefing: {  // 0x2a (entry_2a_message_51e550)
-        page_frame_ = add_frame(kFrameMissionDebrief, Anchor::TopLeft, page_root_);
-        results_frame_ = add_frame(kFrameMissionResults, Anchor::TopRight, page_root_, false);
-        upgrades_frame_ = add_frame(kFrameUpgrades, Anchor::TopRight, page_root_);  // mit UG0 bis UG13
-        if (upgrades_frame_) upgrades_frame_.root->set_visible(false);
-        upgrades_shown_ = false;
-        {
-            const auto list = frame_list();
-            overlays_ = hidden_frame(kInterfaceB2d, list[static_cast<size_t>(kFrameDbOverlays)].name, page_root_);
+        case kPageDebriefing: {  // 0x2a (entry_2a_message_51e550)
+            page_frame_ = add_frame(kFrameMissionDebrief, Anchor::TopLeft, page_root_);
+            results_frame_ = add_frame(kFrameMissionResults, Anchor::TopRight, page_root_, false);
+            upgrades_frame_ = add_frame(kFrameUpgrades, Anchor::TopRight, page_root_);  // mit UG0 bis UG13
+            if (upgrades_frame_) upgrades_frame_.root->set_visible(false);
+            upgrades_shown_ = false;
+            {
+                const auto list = frame_list();
+                overlays_ = hidden_frame(kInterfaceB2d, list[static_cast<size_t>(kFrameDbOverlays)].name, page_root_);
+            }
+            if (strike_team_) strike_team_.root->set_visible(false);  // obj_set_flag4_list_4056a0(+0x44, 0)
+            if (panel_) panel_.root->set_visible(false);
+            if (debrief_panel_) debrief_panel_.root->set_visible(true);
+            // Rollgrenze +0x1c aus dem Nachbesprechungstext und Bild 2 (wie fn_51cc70 mit Schrift 0).
+            const assets::B2dBitmap* box2 = ctx_.bitmap(kFrameMissionDebrief, 2);
+            debrief_scroll_ = 0;
+            debrief_scroll_max_ = text_ && box2
+                                      ? briefing_scroll_max(ctx_.host.text(), text_->debriefing,
+                                                            static_cast<float>(box2->w), static_cast<float>(box2->h))
+                                      : 0;
+            ctx_.host.play_music(kMusicMainMenu);  // sound_stream_play_4f5260(6) bei 0x51e7c5
+            start_debriefing();
+            break;
         }
-        if (strike_team_) strike_team_.root->set_visible(false);  // obj_set_flag4_list_4056a0(+0x44, 0)
-        if (panel_) panel_.root->set_visible(false);
-        if (debrief_panel_) debrief_panel_.root->set_visible(true);
-        // Rollgrenze +0x1c aus dem Nachbesprechungstext und Bild 2 (wie fn_51cc70 mit Schrift 0).
-        const assets::B2dBitmap* box2 = ctx_.bitmap(kFrameMissionDebrief, 2);
-        debrief_scroll_ = 0;
-        debrief_scroll_max_ = text_ && box2 ? briefing_scroll_max(ctx_.host.text(), text_->debriefing,
-                                                                  static_cast<float>(box2->w),
-                                                                  static_cast<float>(box2->h))
-                                            : 0;
-        ctx_.host.play_music(kMusicMainMenu);  // sound_stream_play_4f5260(6) bei 0x51e7c5
-        start_debriefing();
-        break;
-    }
-    case kPagePlatoon:  // 0x2c und 0x2d: Soldatenblatt links, Reserve rechts oben
-        page_frame_ = add_frame(kFrameUnitDescription, Anchor::TopLeft, page_root_);
-        roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
-        apply_roster();
-        break;
-    case kPageEquip:  // 0x2c und 0x2e: UnitEquip links (rect_update_all mit (0, 0) in 0x522140)
-        page_frame_ = add_frame(kFrameUnitEquip, Anchor::TopLeft, page_root_);
-        roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
-        apply_roster();
-        open_equipment();
-        break;
-    default:
-        break;
+        case kPagePlatoon:  // 0x2c und 0x2d: Soldatenblatt links, Reserve rechts oben
+            page_frame_ = add_frame(kFrameUnitDescription, Anchor::TopLeft, page_root_);
+            roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
+            apply_roster();
+            break;
+        case kPageEquip:  // 0x2c und 0x2e: UnitEquip links (rect_update_all mit (0, 0) in 0x522140)
+            page_frame_ = add_frame(kFrameUnitEquip, Anchor::TopLeft, page_root_);
+            roster_ = add_frame(kFramePlatoonSetup, Anchor::TopRight, page_root_);
+            apply_roster();
+            open_equipment();
+            break;
+        default:
+            break;
     }
     // 0x14: LaunchTeam nach entry_limits_ok_529300, auf Seite 2 unverändert.
     if (page != kPageDebriefing) update_launch();
@@ -756,55 +767,56 @@ void CampaignScreen::on_click(int id) {
         return;
     }
     switch (id) {
-    case kMissionBriefing:
-        set_page(kPageBriefing);
-        break;
-    case kUnitDescription:
-        set_page(kPagePlatoon);
-        break;
-    case kUnitEquip:
-        set_page(kPageEquip);
-        break;
-    case kLaunchTeam:
-        leave(id);
-        break;
-    case kExitCampaign:
-        ctx_.campaign.platoon = entry_platoon_;  // das Original lädt den Zug neu
-        leave(id);
-        break;
-    case kAutoSelect:
-        if (page_ != kPageDebriefing) run_auto_select();
-        break;
-    case kExitDebrief:
-        // Art 2 der Nachbesprechung: replace_field18_by_field304_51fce0 (Zug fortschreiben und schreiben).
-        if (page_ == kPageDebriefing) finish_debriefing();
-        leave(id);
-        break;
-    case kDebriefUp:
-        if (page_ == kPageDebriefing && --debrief_scroll_ < 0) debrief_scroll_ = 0;
-        break;
-    case kDebriefDown:
-        if (page_ == kPageDebriefing && ++debrief_scroll_ > debrief_scroll_max_) debrief_scroll_ = debrief_scroll_max_;
-        break;
-    case kBriefUp:  // 0x51d1b9: -1, nicht unter 0
-        if (page_ == kPageBriefing && --scroll_ < 0) scroll_ = 0;
-        break;
-    case kBriefDown:  // 0x51d1d2: +1, nicht über +0x20
-        if (page_ == kPageBriefing && ++scroll_ > scroll_max_) scroll_ = scroll_max_;
-        break;
-    case kMissionMap:
-        if (page_ == kPageBriefing) set_map_mode(0);
-        break;
-    case kXenograph:
-        if (page_ == kPageBriefing) set_map_mode(1);
-        break;
-    case kStToggleIconDisplay:  // 0x520f11: +0x1814 im Kreis 0 bis 4, dann 0x14 (entries_apply_5215c0)
-        icon_mode_ = (icon_mode_ + 1) % 5;
-        apply_strike_team();
-        apply_roster();
-        break;
-    default:
-        break;
+        case kMissionBriefing:
+            set_page(kPageBriefing);
+            break;
+        case kUnitDescription:
+            set_page(kPagePlatoon);
+            break;
+        case kUnitEquip:
+            set_page(kPageEquip);
+            break;
+        case kLaunchTeam:
+            leave(id);
+            break;
+        case kExitCampaign:
+            ctx_.campaign.platoon = entry_platoon_;  // das Original lädt den Zug neu
+            leave(id);
+            break;
+        case kAutoSelect:
+            if (page_ != kPageDebriefing) run_auto_select();
+            break;
+        case kExitDebrief:
+            // Art 2 der Nachbesprechung: replace_field18_by_field304_51fce0 (Zug fortschreiben und schreiben).
+            if (page_ == kPageDebriefing) finish_debriefing();
+            leave(id);
+            break;
+        case kDebriefUp:
+            if (page_ == kPageDebriefing && --debrief_scroll_ < 0) debrief_scroll_ = 0;
+            break;
+        case kDebriefDown:
+            if (page_ == kPageDebriefing && ++debrief_scroll_ > debrief_scroll_max_)
+                debrief_scroll_ = debrief_scroll_max_;
+            break;
+        case kBriefUp:  // 0x51d1b9: -1, nicht unter 0
+            if (page_ == kPageBriefing && --scroll_ < 0) scroll_ = 0;
+            break;
+        case kBriefDown:  // 0x51d1d2: +1, nicht über +0x20
+            if (page_ == kPageBriefing && ++scroll_ > scroll_max_) scroll_ = scroll_max_;
+            break;
+        case kMissionMap:
+            if (page_ == kPageBriefing) set_map_mode(0);
+            break;
+        case kXenograph:
+            if (page_ == kPageBriefing) set_map_mode(1);
+            break;
+        case kStToggleIconDisplay:  // 0x520f11: +0x1814 im Kreis 0 bis 4, dann 0x14 (entries_apply_5215c0)
+            icon_mode_ = (icon_mode_ + 1) % 5;
+            apply_strike_team();
+            apply_roster();
+            break;
+        default:
+            break;
     }
 }
 
@@ -814,7 +826,8 @@ void CampaignScreen::draw_briefing(Canvas& canvas) const {
     const TextRenderer& text = ctx_.host.text();
     if (const assets::B2dBitmap* info = ctx_.bitmap(kFrameMissionBrief, 400)) {
         const mission::LevelEntry* e = ctx_.level_entry();
-        // Level +0x08 steht nicht im Repo; die Locale-Zeile mit demselben Text, wo es eine gibt (mission/level_table.h).
+        // Level +0x08 steht nicht im Repo; die Locale-Zeile mit demselben Text, wo es eine gibt
+        // (mission/level_table.h).
         if (e && e->title_line >= 0)
             draw_text(canvas, ctx_.line(e->title_line), o.x0 + static_cast<float>(info->x),
                       o.y0 + static_cast<float>(info->y), FontId::TextBlocks, TextAlign::Left, kTextColour);
@@ -933,8 +946,8 @@ void CampaignScreen::start_debriefing() {
         return;
     }
     // Der Level der Regeln ist der des Zugs (+0xd8, Nachbesprechung +0x14 = Leveltabelle zum Zug).
-    // ABWEICHUNG: Das Original kennt nur das Ergebnis des gerade beendeten Einsatzes. Hier lebt es in der Engine weiter;
-    // passt es nicht zum Zug (schon fortgeschrieben, anderer Zug geladen), wird nichts fortgeschrieben.
+    // ABWEICHUNG: Das Original kennt nur das Ergebnis des gerade beendeten Einsatzes. Hier lebt es in der Engine
+    // weiter; passt es nicht zum Zug (schon fortgeschrieben, anderer Zug geladen), wird nichts fortgeschrieben.
     if (!files::iequals(r->level, ctx_.campaign.level)) {
         log::warn("Front End: Nachbesprechung: Ergebnis von %s, Zug in %s, Zug bleibt", r->level.c_str(),
                   ctx_.campaign.level.c_str());
@@ -990,7 +1003,8 @@ void CampaignScreen::update_upgrade_buttons() {
     if (!debrief_) return;
     const game::CampaignTables t = ctx_.campaign_tables();
     for (int row = 0; row < game::units::kUpgradeCount; ++row) {
-        const game::UpgradeRow r = game::upgrade_row(debrief_->before, debrief_->after, row, tally_.upgrades(), t.types);
+        const game::UpgradeRow r =
+            game::upgrade_row(debrief_->before, debrief_->after, row, tally_.upgrades(), t.types);
         if (Button* b = upgrades_frame_.button(kUpgrade0 + row))
             b->set_visible(r == game::UpgradeRow::Bought || r == game::UpgradeRow::Affordable);
     }
@@ -1061,8 +1075,8 @@ void CampaignScreen::draw_results(Canvas& canvas) const {
     auto at = [&](int id) -> const assets::B2dBitmap* { return ctx_.bitmap(kFrameMissionResults, id); };
     auto label = [&](int id, std::string_view s, Argb colour) {
         if (const assets::B2dBitmap* bm = at(id))
-            draw_text(canvas, s, o.x0 + static_cast<float>(bm->x), o.y0 + static_cast<float>(bm->y),
-                      FontId::TextBlocks, TextAlign::Left, colour);
+            draw_text(canvas, s, o.x0 + static_cast<float>(bm->x), o.y0 + static_cast<float>(bm->y), FontId::TextBlocks,
+                      TextAlign::Left, colour);
     };
     auto value = [&](int id, int v, Argb colour) {  // string_draw_minus_width_538730 an x + w
         if (const assets::B2dBitmap* bm = at(id))
@@ -1105,7 +1119,8 @@ void CampaignScreen::draw_results(Canvas& canvas) const {
     }
     if (const int ov = tally_.fallen_overlay()) {
         // Bild 60 (0x58b048), Helligkeit +0x2e4 * 255 (g_volume_scale, vermutet 255).
-        const uint32_t c = static_cast<uint32_t>(static_cast<uint8_t>(static_cast<int>(tally_.fallen_alpha() * 255.0f)));
+        const uint32_t c =
+            static_cast<uint32_t>(static_cast<uint8_t>(static_cast<int>(tally_.fallen_alpha() * 255.0f)));
         icon(overlays_, ov, 60, 0xff000000u | (c << 16) | (c << 8) | c);
         return;
     }
@@ -1124,8 +1139,8 @@ void CampaignScreen::draw_upgrades(Canvas& canvas) const {
     auto at = [&](int id) -> const assets::B2dBitmap* { return ctx_.bitmap(kFrameUpgrades, id); };
     auto left = [&](int id, std::string_view s, Argb colour) {
         if (const assets::B2dBitmap* bm = at(id))
-            draw_text(canvas, s, u.x0 + static_cast<float>(bm->x), u.y0 + static_cast<float>(bm->y),
-                      FontId::TextBlocks, TextAlign::Left, colour);
+            draw_text(canvas, s, u.x0 + static_cast<float>(bm->x), u.y0 + static_cast<float>(bm->y), FontId::TextBlocks,
+                      TextAlign::Left, colour);
     };
     auto right = [&](int id, std::string_view s, Argb colour) {
         if (const assets::B2dBitmap* bm = at(id))
@@ -1142,7 +1157,8 @@ void CampaignScreen::draw_upgrades(Canvas& canvas) const {
     const auto& table = game::units::upgrade_table();
     for (int row = 0; row < game::units::kUpgradeCount; ++row) {
         const int name_id = row < 11 ? 10 + 2 * row : 50 + 2 * (row - 11);
-        const game::UpgradeRow r = game::upgrade_row(debrief_->before, debrief_->after, row, tally_.upgrades(), t.types);
+        const game::UpgradeRow r =
+            game::upgrade_row(debrief_->before, debrief_->after, row, tally_.upgrades(), t.types);
         const Argb colour = game::kUpgradeRowColours[static_cast<int>(r)];
         const game::units::UpgradeEntry& e = table[static_cast<size_t>(row)];
         left(name_id, ctx_.host.locale().line(0, e.base), colour);
@@ -1157,7 +1173,9 @@ void CampaignScreen::draw_upgrades(Canvas& canvas) const {
 
 OptionsScreen::OptionsScreen(FrontEndContext& ctx) : FrontEndScreen(kKind, ctx) {}
 
-void OptionsScreen::on_open() { frame_ = add_frame(kFrameOptions, Anchor::TopLeft); }
+void OptionsScreen::on_open() {
+    frame_ = add_frame(kFrameOptions, Anchor::TopLeft);
+}
 
 void OptionsScreen::on_click(int id) {
     if (id == kOptionsOk || id == kOptionsCancel) leave(id);

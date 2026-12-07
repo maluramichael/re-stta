@@ -16,7 +16,7 @@
 namespace restta::world {
 
 struct Plane {
-    vec3 normal;   // normiert, zeigt nach innen
+    vec3 normal;  // normiert, zeigt nach innen
     float d = 0.0f;
     float distance(vec3 p) const { return dot(normal, p) - d; }
 };

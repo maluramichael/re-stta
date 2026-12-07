@@ -26,12 +26,14 @@ using namespace restta::world;
 
 namespace {
 
-const char* const kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6",
-                             "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6", "c2m7", "c3m1",
+const char* const kMaps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
+                             "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
                              "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
 constexpr size_t kMapCount = sizeof(kMaps) / sizeof(kMaps[0]);
 
-float frand(MsvcRand& r) { return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax); }
+float frand(MsvcRand& r) {
+    return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
+}
 
 struct LoadedMap {
     std::string name;
@@ -54,8 +56,10 @@ const std::vector<LoadedMap>& all_maps() {
         const auto t0 = std::chrono::steady_clock::now();
         auto r = load_map_file(fs, name, &m.diag);
         m.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        if (r) m.map = r.take();
-        else m.error = r.error();
+        if (r)
+            m.map = r.take();
+        else
+            m.error = r.error();
         maps.push_back(std::move(m));
     }
     return maps;
@@ -184,7 +188,8 @@ TEST("world: Kartendatei-Invarianten über 25 Karten") {
         const uint32_t gx = (t.cells_x + 7) / 8, gy = (t.cells_y + 7) / 8;
         size_t mar = 0;
         for (const std::string& f : fs.list(map_path(n, "tsource"))) {
-            if (f.size() == 14 && files::iequals(f.substr(0, 3), "mar") && files::iequals(f.substr(7), "128.ppm")) ++mar;
+            if (f.size() == 14 && files::iequals(f.substr(0, 3), "mar") && files::iequals(f.substr(7), "128.ppm"))
+                ++mar;
         }
         CHECK_EQ(mar, size_t{gx} * gy);
         for (uint32_t x = 0; x < gx; ++x)
@@ -258,13 +263,15 @@ TEST("world: Kartendatei-Invarianten über 25 Karten") {
                     if (std::fabs(p.at(r, c) - (r == c ? 1.0f : 0.0f)) > 1e-3f)
                         test::fail(__FILE__, __LINE__, n + ": Matrix mal Kehrmatrix bei " + inst.name);
             REQUIRE(inst.colours.size() == model.parts.size());
-            for (size_t k = 0; k < model.parts.size(); ++k) CHECK_EQ(inst.colours[k].size(), model.parts[k].vertices.size());
+            for (size_t k = 0; k < model.parts.size(); ++k)
+                CHECK_EQ(inst.colours[k].size(), model.parts[k].vertices.size());
             static const char* const kNotPlaced[] = {"Sky", "Fog", "Water", "Lava", "Lava Skirt", "Skirt"};
             if (std::none_of(std::begin(kNotPlaced), std::end(kNotPlaced),
                              [&](const char* c) { return model.class_name == c; })) {
                 ++placed;
                 const vec3 c = instance_sphere(model, inst).center;
-                const float w = static_cast<float>(t.cells_x) * kCellEdge, d = static_cast<float>(t.cells_y) * kCellEdge;
+                const float w = static_cast<float>(t.cells_x) * kCellEdge,
+                            d = static_cast<float>(t.cells_y) * kCellEdge;
                 if (c.x >= 0.0f && c.x <= w && c.y >= 0.0f && c.y <= d) ++in_area;
             }
         }
@@ -366,7 +373,8 @@ TEST("world: Höhenfeld-Strahltest gleich Brute Force auf 3 Karten") {
             ++hits;
             CHECK_EQ(a->t, *b);
         }
-        if (mismatch) test::fail(__FILE__, __LINE__, std::string(name) + ": " + std::to_string(mismatch) + " Abweichungen");
+        if (mismatch)
+            test::fail(__FILE__, __LINE__, std::string(name) + ": " + std::to_string(mismatch) + " Abweichungen");
         CHECK(hits > 2000);
         total_hits += hits;
     }
@@ -387,10 +395,11 @@ TEST("world: Modell-Strahltest gleich Brute Force über alle Instanzen") {
             const Model& model = m.models[inst.model];
             const Sphere s = instance_sphere(model, inst);
             for (int k = 0; k < 20; ++k) {
-                const vec3 target = s.center + vec3{frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f,
-                                                    frand(r) * 2.0f - 1.0f} * s.radius;
-                const vec3 from = s.center + normalize(vec3{frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f,
-                                                            frand(r) * 2.0f - 0.5f}) * (s.radius * 1.5f + 1.0f);
+                const vec3 target =
+                    s.center + vec3{frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f} * s.radius;
+                const vec3 from =
+                    s.center + normalize(vec3{frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 0.5f}) *
+                                   (s.radius * 1.5f + 1.0f);
                 const Ray ray{from, normalize(target - from)};
                 float best_a = 1e12f, best_b = 1e12f;
                 const auto a = raycast_instance(model, inst, ray, best_a);
@@ -478,7 +487,8 @@ TEST("world: Bodenhöhe auf der Brücke von c1m1a liegt auf der Brücke") {
         const float ground = std::max(grid, hit->hit.point.z);
         CHECK_NEAR(ground, deck.z, 0.05);
         CHECK(ground > grid + 1.0f);
-        std::printf("             Brücke %s: Fahrbahn %.2f m, Gitter darunter %.2f m\n", inst.name.c_str(), ground, grid);
+        std::printf("             Brücke %s: Fahrbahn %.2f m, Gitter darunter %.2f m\n", inst.name.c_str(), ground,
+                    grid);
     }
     CHECK_EQ(bridges, 1);
 }

@@ -56,7 +56,9 @@ public:
 };
 
 std::vector<std::string> g_log;
-void capture(log::Level, const char* text, void*) { g_log.emplace_back(text); }
+void capture(log::Level, const char* text, void*) {
+    g_log.emplace_back(text);
+}
 bool logged(const std::string& needle) {
     for (const std::string& l : g_log)
         if (l.find(needle) != std::string::npos) return true;

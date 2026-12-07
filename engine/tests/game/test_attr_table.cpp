@@ -48,9 +48,9 @@ TEST("game: st_db_attr Spaltenzuordnung nach Format 0x56b428") {
     CHECK_EQ(r->context_value, 8.5f);
     CHECK_EQ(r->class_index, 9);
     const float expected[kAttrStatCount] = {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28};
-    const float got[kAttrStatCount] = {r->stats.acc,  r->stats.mor,   r->stats.arm,   r->stats.hp,     r->stats.range,
-                                       r->stats.psi,  r->stats.spd,   r->stats.str,   r->stats.ammo,   r->stats.mass,
-                                       r->stats.force, r->stats.size, r->stats.ru,    r->stats.nhr,    r->stats.nhl,
+    const float got[kAttrStatCount] = {r->stats.acc,   r->stats.mor,  r->stats.arm,     r->stats.hp,     r->stats.range,
+                                       r->stats.psi,   r->stats.spd,  r->stats.str,     r->stats.ammo,   r->stats.mass,
+                                       r->stats.force, r->stats.size, r->stats.ru,      r->stats.nhr,    r->stats.nhl,
                                        r->stats.intel, r->stats.gnt,  r->stats.ability, r->stats.arrival};
     for (int k = 0; k < kAttrStatCount; ++k) CHECK_EQ(got[k], expected[k]);
     CHECK_EQ(r->flags, 4268374528u);

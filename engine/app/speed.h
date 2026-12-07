@@ -6,7 +6,8 @@
 //   - laufen Skript, Live-Kanal und geplante Eingaben je Tick statt je Bild (LoopConfig::after_tick);
 //   - wird kopflos nur gezeichnet, wenn ein Befehl oder --shot-tick ein Bild braucht (LoopConfig::draw_wanted), mit
 //     Fenster höchstens etwa 30 Bilder je Sekunde echter Zeit; immer mit alpha 1 (Zustand nach dem letzten Tick);
-//   - reicht ein einzelnes Bild für eine Aufnahme: Zwischenbilder, Animation und HUD hängen nur an Ticks, es gibt keinen
+//   - reicht ein einzelnes Bild für eine Aufnahme: Zwischenbilder, Animation und HUD hängen nur an Ticks, es gibt
+//   keinen
 //     Zustand, der erst über mehrere gezeichnete Bilder entsteht (nfsu zeichnet dafür 4 Bilder, Handbuch 29).
 #pragma once
 
@@ -29,7 +30,9 @@ inline constexpr int kUnclockedBatch = 64;
 // Bild.
 inline constexpr int kWatchPictureTicks = 5;
 
-constexpr bool is_speed_mode(int speed, bool headless) { return speed != 1 || headless; }
+constexpr bool is_speed_mode(int speed, bool headless) {
+    return speed != 1 || headless;
+}
 
 // Schlusszeile eines Laufs im Speed-Modus: "x s Spielzeit in y s" (Ticks durch tick_hz gegen echte Zeit).
 std::string speed_summary(uint64_t ticks, double tick_hz, double seconds);
@@ -54,7 +57,7 @@ PictureNeed picture_need(std::string_view name, const debug::Args& args);
 // Das nächste Stück eines Skripts, das auf einmal an den Abarbeiter geht: eine Zeile, oder ein ganzer Block der
 // Ablaufsteuerung (repeat, while, if ... end, core/debug_script.h), weil dessen Zeilen zusammen vorliegen müssen.
 struct ScriptChunk {
-    size_t lines = 0;  // Zahl der Zeilen (mindestens 1, solange first im Skript liegt)
+    size_t lines = 0;      // Zahl der Zeilen (mindestens 1, solange first im Skript liegt)
     bool command = false;  // false: Leerzeile oder Kommentar
     bool block = false;
     // Bei einem Block: Once, wenn irgendeine Zeile oder Bedingung darin ein Bild braucht (dann bekommt der ganze Block

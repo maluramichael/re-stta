@@ -29,17 +29,21 @@ constexpr std::array<KillBonus, kKillBonusCount> kKillBonuses = {{
 }};
 
 // Level mit Sonderregeln (Namen aus der Exe, Vergleich ohne Groß-/Kleinschreibung über __strcmpi 0x54e130).
-constexpr std::string_view kLevelNoRecruitsA = "c1m2";  // 0x56d458
-constexpr std::string_view kLevelNoRecruitsB = "c3m7";  // 0x58b214
-constexpr std::string_view kLevelRecruits3A = "c1m7";   // 0x58b20c
-constexpr std::string_view kLevelRecruits3B = "c2m7";   // 0x58b204
+constexpr std::string_view kLevelNoRecruitsA = "c1m2";                              // 0x56d458
+constexpr std::string_view kLevelNoRecruitsB = "c3m7";                              // 0x58b214
+constexpr std::string_view kLevelRecruits3A = "c1m7";                               // 0x58b20c
+constexpr std::string_view kLevelRecruits3B = "c2m7";                               // 0x58b204
 constexpr std::array<std::string_view, 3> kAwardLevels = {"c1m3", "c2m2", "c3m3"};  // 0x58b2d8, 0x58b2d0, 0x58b2c8
 
 constexpr std::string_view kRecruitNameSeparator = " ";  // 0x56dcb4
 
-size_t idx(int i) { return static_cast<size_t>(i); }
+size_t idx(int i) {
+    return static_cast<size_t>(i);
+}
 
-float& stat(u::Soldier& s, u::SoldierStat k) { return s.stats[static_cast<size_t>(k)]; }
+float& stat(u::Soldier& s, u::SoldierStat k) {
+    return s.stats[static_cast<size_t>(k)];
+}
 
 // 0x4ae620: Soldaten mit diesem Rang in allen 57 Plätzen.
 int count_rank(const u::PlatoonSoldiers& soldiers, int rank) {
@@ -73,7 +77,9 @@ game_data::PlatoonFile with_soldiers(const game_data::PlatoonFile& base, u::Plat
 
 }  // namespace
 
-std::span<const KillBonus> kill_bonus_table() { return kKillBonuses; }
+std::span<const KillBonus> kill_bonus_table() {
+    return kKillBonuses;
+}
 
 int kill_bonus(int32_t kills) {
     for (const KillBonus& b : kKillBonuses)
@@ -102,8 +108,7 @@ int count_strike_rank_slots(const u::PlatoonSoldiers& soldiers) {
     return n;
 }
 
-int free_unrevalidated(u::PlatoonSoldiers& soldiers, const u::PlatoonUpgrades& upgrades,
-                       const u::LoadoutContext& ctx) {
+int free_unrevalidated(u::PlatoonSoldiers& soldiers, const u::PlatoonUpgrades& upgrades, const u::LoadoutContext& ctx) {
     int freed = 0;
     for (auto& s : soldiers) {
         if (!s || u::revalidate_equipment(*s, &upgrades, ctx)) continue;
@@ -123,7 +128,8 @@ int score_rating(const u::PlatoonSoldiers& before, const u::PlatoonSoldiers& aft
         const float r = static_cast<float>(new_count) / static_cast<float>(old_count) * 10.0f;
         ratio = static_cast<int>(r);
     } else if (diag) {
-        diag->push_back({0, std::string(kCampaignDiagNoStart), "keine Soldaten auf den Plätzen 36..53 vor dem Einsatz"});
+        diag->push_back(
+            {0, std::string(kCampaignDiagNoStart), "keine Soldaten auf den Plätzen 36..53 vor dem Einsatz"});
     }
     int kills = 0, bugholes = 0;
     for (int i = 0; i < kStrikeTeamSlots; ++i) {
@@ -290,9 +296,10 @@ Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const Campaig
     if (result.retries == 0) {
         out.upgrade_points += d.score;
         d.points_awarded = true;
-        log::info("[DEBRIEFING]: The new platoon was awarded [%d] more upgrade points, bringing it a total of [%d] "
-                  "points",
-                  d.score, out.upgrade_points);  // 0x58b260
+        log::info(
+            "[DEBRIEFING]: The new platoon was awarded [%d] more upgrade points, bringing it a total of [%d] "
+            "points",
+            d.score, out.upgrade_points);  // 0x58b260
     } else {
         log::info("[DEBRIEFING]: [%d] retries were used so no upgrade points awarded!", result.retries);  // 0x58b21c
     }
@@ -392,41 +399,43 @@ int DebriefTally::next_medal(std::vector<int>* effects) {
     return -1;
 }
 
-void DebriefTally::finish() { state_ = kUpgrades; }
+void DebriefTally::finish() {
+    state_ = kUpgrades;
+}
 
 void DebriefTally::update(float seconds, std::vector<int>* effects) {
     const Entry* e = slot_ >= 0 ? &entries_[idx(slot_)] : nullptr;
     switch (step_) {
-    case kCounting:
-        if (e && (e->flags & u::kSoldierDead)) {
-            fallen_alpha_ += seconds;
-            if (fallen_alpha_ > 1.0f) fallen_alpha_ = 1.0f;
-        }
-        if (step_time_ > kTallyCountSeconds) {
+        case kCounting:
+            if (e && (e->flags & u::kSoldierDead)) {
+                fallen_alpha_ += seconds;
+                if (fallen_alpha_ > 1.0f) fallen_alpha_ = 1.0f;
+            }
+            if (step_time_ > kTallyCountSeconds) {
+                step_time_ = 0;
+                pause_ = kTallyPauseAfterCount;
+                step_ = kPause;
+            }
+            break;
+        case kMedal:
+            medal_alpha_ += seconds;
+            if (medal_alpha_ > 1.0f) medal_alpha_ = 1.0f;
+            if (step_time_ > kTallyMedalFade) {
+                medal_alpha_ = 1.0f;
+                step_time_ = 0;
+                pause_ = kTallyPauseAfterMedal;
+                step_ = kPause;
+            }
+            break;
+        case kPause:
+            if (!(step_time_ > pause_)) break;
             step_time_ = 0;
-            pause_ = kTallyPauseAfterCount;
-            step_ = kPause;
-        }
-        break;
-    case kMedal:
-        medal_alpha_ += seconds;
-        if (medal_alpha_ > 1.0f) medal_alpha_ = 1.0f;
-        if (step_time_ > kTallyMedalFade) {
-            medal_alpha_ = 1.0f;
-            step_time_ = 0;
-            pause_ = kTallyPauseAfterMedal;
-            step_ = kPause;
-        }
-        break;
-    case kPause:
-        if (!(step_time_ > pause_)) break;
-        step_time_ = 0;
-        if (next_medal(effects) != -1) break;
-        if (advance(effects) != -1) break;
-        finish();
-        break;
-    default:
-        break;
+            if (next_medal(effects) != -1) break;
+            if (advance(effects) != -1) break;
+            finish();
+            break;
+        default:
+            break;
     }
 }
 
@@ -435,31 +444,31 @@ void DebriefTally::tick(float seconds, std::vector<int>* effects) {
     wait_time_ += seconds;
     step_time_ += seconds;
     switch (state_) {
-    case kWaiting:
-        if (wait_time_ > kTallyStartWait) {  // fcomp 0x55c358, test ah, 0x41: nur bei echt größer
-            wait_time_ = 0;
-            step_time_ = 0;
-            state_ = kSoldiers;
-            if (advance(effects) == -1) finish();
+        case kWaiting:
+            if (wait_time_ > kTallyStartWait) {  // fcomp 0x55c358, test ah, 0x41: nur bei echt größer
+                wait_time_ = 0;
+                step_time_ = 0;
+                state_ = kSoldiers;
+                if (advance(effects) == -1) finish();
+            }
+            break;
+        case kSoldiers:
+            update(seconds, effects);
+            break;
+        case kUpgrades: {
+            // +0x2fc auf die UP zu, 50 je Sekunde, ohne Überschießen (0x51e95d bis 0x51e9e1).
+            const float target = static_cast<float>(points_target_);
+            if (target < points_) {
+                points_ -= seconds * kTallyPointsPerSecond;
+                if (points_ < target) points_ = target;
+            } else if (target > points_) {
+                points_ += seconds * kTallyPointsPerSecond;
+                if (points_ > target) points_ = target;
+            }
+            break;
         }
-        break;
-    case kSoldiers:
-        update(seconds, effects);
-        break;
-    case kUpgrades: {
-        // +0x2fc auf die UP zu, 50 je Sekunde, ohne Überschießen (0x51e95d bis 0x51e9e1).
-        const float target = static_cast<float>(points_target_);
-        if (target < points_) {
-            points_ -= seconds * kTallyPointsPerSecond;
-            if (points_ < target) points_ = target;
-        } else if (target > points_) {
-            points_ += seconds * kTallyPointsPerSecond;
-            if (points_ > target) points_ = target;
-        }
-        break;
-    }
-    default:
-        break;
+        default:
+            break;
     }
 }
 
@@ -520,7 +529,8 @@ bool DebriefTally::medal_announced(int i) const {
 namespace {
 
 // [UPGRADES] aus den Merkern neu, in Typreihenfolge.
-void set_upgrade_names(game_data::PlatoonFile& p, const u::PlatoonUpgrades& up, const game_data::UnitTypeLookup& types) {
+void set_upgrade_names(game_data::PlatoonFile& p, const u::PlatoonUpgrades& up,
+                       const game_data::UnitTypeLookup& types) {
     p.upgrades.clear();
     for (int t = 0; t < u::kTypeCount; ++t)
         if (up.unlocked[idx(t)]) p.upgrades.push_back(std::string(types.name_of(t)));
@@ -528,8 +538,8 @@ void set_upgrade_names(game_data::PlatoonFile& p, const u::PlatoonUpgrades& up, 
 
 }  // namespace
 
-UpgradeRow upgrade_row(const game_data::PlatoonFile& before, const game_data::PlatoonFile& after, int row,
-                       bool allowed, const game_data::UnitTypeLookup& types, const u::LoadoutRules& rules) {
+UpgradeRow upgrade_row(const game_data::PlatoonFile& before, const game_data::PlatoonFile& after, int row, bool allowed,
+                       const game_data::UnitTypeLookup& types, const u::LoadoutRules& rules) {
     if (row < 0 || row >= u::kUpgradeCount) return UpgradeRow::Locked;
     const u::UpgradeEntry& e = u::upgrade_table()[idx(row)];
     if (u::upgrade_unlocked(platoon_upgrades(before, types), e.base) || !allowed) return UpgradeRow::Locked;
@@ -563,9 +573,9 @@ bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::Uni
 
 namespace {
 
-constexpr uint32_t kAttrItemMask = 0x28;   // count_slots_or_matching_529280: Gegenstand (Waffe 8 oder 0x20)
-constexpr uint32_t kAttrFemale = 0x2;      // count_slots_of_type_4b05d0: weiblicher Typ, Gegenstück e - 1
-constexpr int kStrikeEquipSlots = 18;      // count_matching_88_all_5220a0: 0x12 Plätze ab +0x1f4
+constexpr uint32_t kAttrItemMask = 0x28;  // count_slots_or_matching_529280: Gegenstand (Waffe 8 oder 0x20)
+constexpr uint32_t kAttrFemale = 0x2;     // count_slots_of_type_4b05d0: weiblicher Typ, Gegenstück e - 1
+constexpr int kStrikeEquipSlots = 18;     // count_matching_88_all_5220a0: 0x12 Plätze ab +0x1f4
 
 // count_matching_88_522050: Stück von t (oder beiden Fassungen seiner Aufrüstung) in den vier Plätzen.
 int count_in(const u::Soldier& s, u::TypeId t) {
@@ -579,7 +589,9 @@ int count_in(const u::Soldier& s, u::TypeId t) {
     return n;
 }
 
-u::TypeId tid(int t) { return static_cast<u::TypeId>(t); }
+u::TypeId tid(int t) {
+    return static_cast<u::TypeId>(t);
+}
 
 u::TypeId base_of(u::TypeId t) {
     const u::UpgradeEntry* e = u::find_upgrade(t);
@@ -630,7 +642,8 @@ LaunchCheck check_launch(const u::PlatoonSoldiers& soldiers, const game_data::In
         if (count_equipped(soldiers, tid(i)) > it[idx(i)].tech_count) c.too_many.push_back(tid(i));
     }
     c.strike = count_strike_rank_slots(soldiers);
-    for (int i = kStrikeRankSlots; i < kStrikeTeamSlots; ++i) c.leaders += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
+    for (int i = kStrikeRankSlots; i < kStrikeTeamSlots; ++i)
+        c.leaders += soldiers[idx(kStrikeTeamFirstSlot + i)] ? 1 : 0;
     c.ok = c.missing.empty() && c.too_many.empty() && c.strike <= max_units && c.leaders <= max_leaders;
     return c;
 }
@@ -734,8 +747,12 @@ constexpr uint32_t kAttrMandatoryTech = 0x20;   // 0x521ae0: Byte +0x94 & 0x20
 constexpr uint32_t kAttrMandatoryWeapon = 0x8;  // 0x521ae0: Byte +0x94 & 8
 constexpr int kAutoSelectGuard = 256;           // Grenze je Schleife (ABWEICHUNG, Kopf in campaign.h)
 
-bool is_leader_slot(int slot) { return slot >= kStrikeLeaderFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; }
-bool is_strike_slot(int slot) { return slot >= kStrikeTeamFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots; }
+bool is_leader_slot(int slot) {
+    return slot >= kStrikeLeaderFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots;
+}
+bool is_strike_slot(int slot) {
+    return slot >= kStrikeTeamFirstSlot && slot < kStrikeTeamFirstSlot + kStrikeTeamSlots;
+}
 
 int count_leader_slots(const u::PlatoonSoldiers& soldiers) {  // count_used_table23c_4b05b0
     int n = 0;
@@ -770,7 +787,9 @@ void clear_marks(u::PlatoonSoldiers& soldiers) {  // array164_clear_flag2_521ab0
 }
 
 // entry1c_field_c_521a60: [mandatory] am Typ selbst, false für -1.
-bool mandatory_at(const TeamContext& ctx, u::TypeId t) { return u::valid_type(t) && ctx.it[idx(t)].mandatory; }
+bool mandatory_at(const TeamContext& ctx, u::TypeId t) {
+    return u::valid_type(t) && ctx.it[idx(t)].mandatory;
+}
 
 // entry_count_reached_5292c0: Zahl des Grundtyps erreicht die Zahl am Eintrag des Grundtyps.
 bool count_reached(const u::PlatoonSoldiers& soldiers, const TeamContext& ctx, u::TypeId t) {

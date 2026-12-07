@@ -83,9 +83,9 @@ TEST("ui: Text Breite ist die Summe der Vorschübe (0x5384b0)") {
     Fixture t;
     CHECK(t.fonts.loaded());
     CHECK_EQ(t.fonts.width(FontId::FrontEnd, "AB"), 11);
-    CHECK_EQ(t.fonts.width(FontId::FrontEnd, "Ax"), 10);  // ohne Bild trotzdem Vorschub
+    CHECK_EQ(t.fonts.width(FontId::FrontEnd, "Ax"), 10);                        // ohne Bild trotzdem Vorschub
     CHECK_EQ(t.fonts.width(FontId::FrontEnd, std::string_view("A\0B", 3)), 6);  // ORIGINAL: Nullbyte beendet
-    CHECK_EQ(t.fonts.line_height(FontId::FrontEnd), 8);  // größte Glyphenhöhe (0x5383e0 Wort 0)
+    CHECK_EQ(t.fonts.line_height(FontId::FrontEnd), 8);                         // größte Glyphenhöhe (0x5383e0 Wort 0)
     CHECK(t.fonts.glyph_texture(FontId::Verdana20, 'A') == kTex);
     CHECK(t.fonts.glyph_texture(FontId::Verdana20, 'x') == kNoTexture);
     CHECK(t.fonts.glyph_texture(static_cast<FontId>(9), 'A') == kNoTexture);
@@ -345,9 +345,8 @@ TEST("ui: Text Beobachter meldet jeden Aufruf und jede gezeichnete Zeile (Debug-
         Argb colour;
     };
     std::vector<Seen> seen;
-    t.fonts.set_observer([&](const DrawnText& d) {
-        seen.push_back({std::string(d.text), d.x, d.y, d.width, d.block, d.colour});
-    });
+    t.fonts.set_observer(
+        [&](const DrawnText& d) { seen.push_back({std::string(d.text), d.x, d.y, d.width, d.block, d.colour}); });
     TextStyle s = style(TextAlign::Center);
     s.shadow = true;  // Schatten wird nicht gemeldet
     t.fonts.draw(t.canvas, "AB", 100, 10, s);
@@ -430,7 +429,8 @@ TEST("ui: Text Komma: Box und Lage wie 0x538550, Punkt der Box in Schrift 1 unte
         int low = 0, high = 0;
         for (int r = 0; r < g.h; ++r)
             for (int x = x0; x < x0 + g.w; ++x) {
-                const size_t i = (static_cast<size_t>(y0 + r) * static_cast<size_t>(img->width) + static_cast<size_t>(x)) * 4;
+                const size_t i =
+                    (static_cast<size_t>(y0 + r) * static_cast<size_t>(img->width) + static_cast<size_t>(x)) * 4;
                 if (img->pixels[i + 3] <= 128) continue;
                 (2 * r >= g.h ? low : high) += 1;
             }

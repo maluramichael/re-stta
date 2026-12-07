@@ -11,10 +11,12 @@ namespace restta::video {
 namespace {
 
 constexpr int64_t kChunkHeader = 8;
-constexpr uint32_t kMaxHdrlSize = 1u << 20;    // hdrl der Installation: 308 bzw. 342 Byte
-constexpr uint32_t kMaxIdx1Size = 64u << 20;   // idx1 der Installation: höchstens 34 208 Byte
+constexpr uint32_t kMaxHdrlSize = 1u << 20;   // hdrl der Installation: 308 bzw. 342 Byte
+constexpr uint32_t kMaxIdx1Size = 64u << 20;  // idx1 der Installation: höchstens 34 208 Byte
 
-bool fourcc_eq(const FourCC& a, const FourCC& b) { return a == b; }
+bool fourcc_eq(const FourCC& a, const FourCC& b) {
+    return a == b;
+}
 
 // Kennungen bestehen aus druckbaren ASCII-Zeichen (auch Leerzeichen, "rec ", "AVI "). Grundlage der Prüfung, ob an
 // einer Stelle ein Chunk-Kopf steht (fehlendes Füllbyte, Index gegen movi).
@@ -32,7 +34,9 @@ int stream_of(const FourCC& id) {
     return (id[0] - '0') * 10 + (id[1] - '0');
 }
 
-std::string num(int64_t v) { return std::to_string(v); }
+std::string num(int64_t v) {
+    return std::to_string(v);
+}
 
 }  // namespace
 
@@ -146,8 +150,8 @@ Status AviParser::run() {
     }
     int64_t riff_end = kChunkHeader + static_cast<int64_t>(load_le32(head + 4));
     if (riff_end > file_size) {
-        diag("avi-len", "RIFF-Länge " + num(riff_end - kChunkHeader) + " reicht über das Dateiende (" + num(file_size) +
-                            ")");
+        diag("avi-len",
+             "RIFF-Länge " + num(riff_end - kChunkHeader) + " reicht über das Dateiende (" + num(file_size) + ")");
         riff_end = file_size;
     } else if (file_size - riff_end >= kChunkHeader) {
         // Weitere RIFF-Teile (AVIX, OpenDML) kommen in der Installation nicht vor.
@@ -339,8 +343,8 @@ void AviParser::parse_strf(AviStream& st) {
             w.extra_size = r.u16();
             size_t n = w.extra_size;
             if (n > r.remaining()) {
-                diag("avi-strf", who + ": cbSize " + num(w.extra_size) + ", vorhanden " +
-                                     num(static_cast<int64_t>(r.remaining())));
+                diag("avi-strf",
+                     who + ": cbSize " + num(w.extra_size) + ", vorhanden " + num(static_cast<int64_t>(r.remaining())));
                 n = r.remaining();
             }
             const auto e = r.bytes(n);
@@ -360,12 +364,12 @@ void AviParser::parse_strf(AviStream& st) {
             }
             w.coef_count = std::max(n, 0);
             if (!x.ok() || w.coef_count != declared) {
-                diag("avi-adpcm", who + ": " + num(declared) + " Koeffizientenpaare angegeben, " + num(w.coef_count) +
-                                      " gelesen");
+                diag("avi-adpcm",
+                     who + ": " + num(declared) + " Koeffizientenpaare angegeben, " + num(w.coef_count) + " gelesen");
             }
             if (w.block_align == 0 || w.samples_per_block == 0) {
-                diag("avi-adpcm", who + ": block_align " + num(w.block_align) + ", samples_per_block " +
-                                      num(w.samples_per_block));
+                diag("avi-adpcm",
+                     who + ": block_align " + num(w.block_align) + ", samples_per_block " + num(w.samples_per_block));
             }
         }
         st.audio = std::move(w);
@@ -383,7 +387,8 @@ void AviParser::build_index() {
 // ab Dateianfang zählen, legt der erste Eintrag fest, dessen Kopf an einer der beiden Stellen passt.
 bool AviParser::index_from_idx1() {
     if (idx1_.size() % 16 != 0) {
-        diag("avi-idx1", "idx1-Länge " + num(static_cast<int64_t>(idx1_.size())) + " ist kein Vielfaches von 16, Rest ignoriert");
+        diag("avi-idx1",
+             "idx1-Länge " + num(static_cast<int64_t>(idx1_.size())) + " ist kein Vielfaches von 16, Rest ignoriert");
     }
     struct Raw {
         FourCC id;

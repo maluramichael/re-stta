@@ -98,8 +98,8 @@ TEST("render: Rückseitentest") {
     const vec3 n{0, 0, 1}, v0{0, 0, 0};
     CHECK(face_visible(n, v0, {0, 0, 5}, false));
     CHECK(!face_visible(n, v0, {0, 0, -5}, false));
-    CHECK(face_visible(n, v0, {0, 0, -5}, true));  // beidseitig (Bit 0)
-    CHECK(!face_visible(n, v0, {3, 4, 0}, false)); // in der Ebene: 0 gilt als Rückseite
+    CHECK(face_visible(n, v0, {0, 0, -5}, true));   // beidseitig (Bit 0)
+    CHECK(!face_visible(n, v0, {3, 4, 0}, false));  // in der Ebene: 0 gilt als Rückseite
     CHECK(face_visible(n, {1, 1, 1}, {0, 0, 1.5f}, false));
     const float nan = std::numeric_limits<float>::quiet_NaN();
     CHECK(!face_visible(n, v0, {nan, 0, 0}, false));

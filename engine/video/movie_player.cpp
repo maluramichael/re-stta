@@ -124,8 +124,8 @@ struct MoviePlayer::Impl {
     std::vector<uint8_t> chunk;  // Lesepuffer für Chunks
     std::vector<uint8_t> rgba;   // leer bis zum ersten Bild
     double time = 0.0;
-    int next_frame = 0;   // nächstes zu dekodierendes Bild
-    int frame_index = -1; // Bild in rgba
+    int next_frame = 0;    // nächstes zu dekodierendes Bild
+    int frame_index = -1;  // Bild in rgba
     int decode_errors = 0;
 
     // Ton
@@ -142,9 +142,7 @@ struct MoviePlayer::Impl {
     bool audio_finished = false;   // finish() gerufen
     bool bad_block_logged = false;
 
-    bool finished() const {
-        return next_frame >= info.frame_count && time + kTimeEpsilon >= info.seconds;
-    }
+    bool finished() const { return next_frame >= info.frame_count && time + kTimeEpsilon >= info.seconds; }
 
     // Zahl der Bilder, deren Anfang bis time liegt (Bild i beginnt bei i / fps).
     int due_frames() const {
@@ -298,8 +296,7 @@ Result<MoviePlayer> MoviePlayer::open(const files::FileSystem& fs, std::string_v
         if (channels_ok && w->format_tag == kWaveFormatPcm && w->bits_per_sample == 16) {
             m.codec = AudioCodec::Pcm16;
         } else if (channels_ok && w->format_tag == kWaveFormatMsAdpcm && w->bits_per_sample == 4 &&
-                   w->samples_per_block > 0 &&
-                   audio::adpcm::frames_in_block(w->block_align, w->channels) > 0) {
+                   w->samples_per_block > 0 && audio::adpcm::frames_in_block(w->block_align, w->channels) > 0) {
             m.codec = AudioCodec::MsAdpcm;
             m.block_align = w->block_align;
             m.samples_per_block = w->samples_per_block;
@@ -324,7 +321,9 @@ Result<MoviePlayer> MoviePlayer::open(const files::FileSystem& fs, std::string_v
     return Result<MoviePlayer>(std::move(p));
 }
 
-const MovieInfo& MoviePlayer::info() const { return impl_->info; }
+const MovieInfo& MoviePlayer::info() const {
+    return impl_->info;
+}
 
 bool MoviePlayer::advance(double seconds) {
     Impl& m = *impl_;
@@ -339,12 +338,26 @@ bool MoviePlayer::advance(double seconds) {
     return changed;
 }
 
-double MoviePlayer::time() const { return impl_->time; }
-int MoviePlayer::frame_index() const { return impl_->frame_index; }
-bool MoviePlayer::finished() const { return impl_->finished(); }
-std::span<const uint8_t> MoviePlayer::rgba() const { return impl_->rgba; }
-std::shared_ptr<audio::StreamSource> MoviePlayer::audio() const { return impl_->source; }
-int MoviePlayer::decode_errors() const { return impl_->decode_errors; }
-uint64_t MoviePlayer::audio_frames_queued() const { return impl_->queued; }
+double MoviePlayer::time() const {
+    return impl_->time;
+}
+int MoviePlayer::frame_index() const {
+    return impl_->frame_index;
+}
+bool MoviePlayer::finished() const {
+    return impl_->finished();
+}
+std::span<const uint8_t> MoviePlayer::rgba() const {
+    return impl_->rgba;
+}
+std::shared_ptr<audio::StreamSource> MoviePlayer::audio() const {
+    return impl_->source;
+}
+int MoviePlayer::decode_errors() const {
+    return impl_->decode_errors;
+}
+uint64_t MoviePlayer::audio_frames_queued() const {
+    return impl_->queued;
+}
 
 }  // namespace restta::video

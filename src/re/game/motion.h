@@ -74,8 +74,8 @@ inline int clamp_spin(void* n) {
     if (!run) return r;
     const uint32_t mode = field<uint32_t>(n, 0x98);
     for (int i = 0; i < 3; ++i) {
-        if (mode & (0x40u << i)) clamp_axis(field<float>(n, 0x58 + 4 * i), field<float>(n, 0x78 + 4 * i),
-                                            field<float>(n, 0x64 + 4 * i));
+        if (mode & (0x40u << i))
+            clamp_axis(field<float>(n, 0x58 + 4 * i), field<float>(n, 0x78 + 4 * i), field<float>(n, 0x64 + 4 * i));
     }
     return 1;
 }

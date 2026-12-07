@@ -12,7 +12,8 @@
 // - Knotenmatrix: tqs_stack_push_53d780 (0x53d780): q = q_elter * q_knoten (quat_mul_53cef0, Hamilton-Produkt),
 //   p = p_elter + R(q_elter) * p_knoten; quat_to_matrix4_53cb90 mit matrix_transform_vec3_53c7d0 ist die übliche
 //   Drehung q v q* (nachgerechnet mit einem x87-Nachbau beider Funktionen). Spaltenweise also
-//   Modell_kind = Modell_elter * translate(p) * R(q). Das achte Wort des Knochens (+0x38, "Maßstab") liest 0x53d780 nicht.
+//   Modell_kind = Modell_elter * translate(p) * R(q). Das achte Wort des Knochens (+0x38, "Maßstab") liest 0x53d780
+//   nicht.
 // - Reihenfolge: spw_instance_draw_recursive_541200 (0x541200, text_54.cpp) läuft den Baum in Vorordnung über die
 //   Kinderzahl (+0x00) ab; Knoten 0 bekommt die Lage des Objekts (obj+0x18), also im Modellraum die Einheitsmatrix.
 //   Daten: in allen 322 PDO ist Knoten 0 die Wurzel, jeder Elternindex kleiner als der eigene und die Vorordnung über
@@ -59,10 +60,10 @@ struct Pose {
 };
 
 // Quaternionen (x, y, z, w) wie im Original.
-vec4 quat_mul(vec4 a, vec4 b);              // Hamilton-Produkt a * b (quat_mul_53cef0)
-vec4 quat_nlerp(vec4 a, vec4 b, float t);   // quat_nlerp_53cde0 samt Vorzeichenregel 0x53cfb0
-mat4 quat_to_mat4(vec4 q);                  // Drehung q v q* (quat_to_matrix4_53cb90), ohne Normieren
-mat4 node_matrix(const NodeTransform& t);   // translate(pos) * R(rot)
+vec4 quat_mul(vec4 a, vec4 b);             // Hamilton-Produkt a * b (quat_mul_53cef0)
+vec4 quat_nlerp(vec4 a, vec4 b, float t);  // quat_nlerp_53cde0 samt Vorzeichenregel 0x53cfb0
+mat4 quat_to_mat4(vec4 q);                 // Drehung q v q* (quat_to_matrix4_53cb90), ohne Normieren
+mat4 node_matrix(const NodeTransform& t);  // translate(pos) * R(rot)
 
 // Ruhelage eines Knotens: Wörter +0x44..+0x5c des letzten Abschnitts (0x53faa0), Lage ohne Maßstab (ORIGINAL).
 NodeTransform rest_transform(const assets::PdoModel& model, size_t node);
@@ -74,10 +75,9 @@ NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPool
 
 // Pose des Abschnitts level zur Zeit time (Ticks) der Animation animation. animation außerhalb (z.B. -1): Ruhelage.
 // level außerhalb: leere Pose.
-void sample_pose(const assets::PdoModel& model, size_t level, int animation, float time,
-                 const assets::KeyPools& pools, Pose& out);
-Pose sample_pose(const assets::PdoModel& model, size_t level, int animation, float time,
-                 const assets::KeyPools& pools);
+void sample_pose(const assets::PdoModel& model, size_t level, int animation, float time, const assets::KeyPools& pools,
+                 Pose& out);
+Pose sample_pose(const assets::PdoModel& model, size_t level, int animation, float time, const assets::KeyPools& pools);
 
 // Index des Anhängepunkts name (Art == 2 in Abschnitt 0) oder -1. Die Suche des Originals in angehängten
 // Unterobjekten (Knochen +0x44) gehört zur Instanz, nicht zum Modell.
@@ -114,7 +114,7 @@ public:
     int tick(const FrameTime& time);
     int tick(const FrameTime& time, uint64_t tick_number);
 
-    float time() const { return time_.current(); }                // Zeit nach dem letzten Tick
+    float time() const { return time_.current(); }  // Zeit nach dem letzten Tick
     const Interpolated<float>& time_track() const { return time_; }
     // Zeit zum Zeichnen: zwischen den Ticks überblendet, über einen Umlauf hinweg vorwärts.
     float time_at(const DrawTime& draw) const;

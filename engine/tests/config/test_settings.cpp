@@ -145,7 +145,7 @@ TEST("config: erster Start liest die Altwerte genau einmal und legt restta.ini a
     CHECK_EQ(s.display.height, 600);
     CHECK(s.display.fullscreen);
     CHECK(s.display.mode == config::ScreenMode::Fullscreen);  // "Full Screen" des Originals
-    CHECK(s.display.vsync);                // nicht in der Registry: Vorgabe
+    CHECK(s.display.vsync);                                   // nicht in der Registry: Vorgabe
     CHECK_EQ(s.display.max_fps, 250);
     files::FileSystem check(dir);
     REQUIRE(check.exists(config::kSettingsFile));
@@ -184,7 +184,7 @@ TEST("config: kaputte Altwerte ergeben Vorgaben mit Diagnose") {
     blob[0x10] = 9;
     legacy.values.options = std::vector<uint8_t>(blob.begin(), blob.end());
     legacy.values.current_locale = "xyz";
-    legacy.values.width = 320;          // kleiner als das Front End
+    legacy.values.width = 320;  // kleiner als das Front End
     legacy.values.height = 0xffffffffu;
     files::FileSystem fs(dir);
     Diagnostics diag;
@@ -239,7 +239,7 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
     CHECK(d.skip_intro);  // Vorgabe: Intro-Filme überspringen
     CHECK_EQ(s.display.width, d.display.width);
     CHECK_EQ(s.display.height, d.display.height);
-    CHECK(s.display.fullscreen);  // gültig gelesen
+    CHECK(s.display.fullscreen);                              // gültig gelesen
     CHECK(s.display.mode == config::ScreenMode::Fullscreen);  // ohne Mode gilt der alte Schlüssel
     CHECK_EQ(s.display.max_fps, d.display.max_fps);
     CHECK_EQ(s.options.detail_10, 1);
@@ -254,8 +254,10 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
         missing += x.code == "settings.missing";
         unknown += x.code == "settings.unknown_key";
         // Seit Welle 4 mit Zeile (data::Ini::line_of): kaputte und unbekannte Schlüssel haben eine, fehlende nicht.
-        if (x.code == "settings.missing") CHECK_EQ(x.line, 0);
-        else CHECK(x.line > 0);
+        if (x.code == "settings.missing")
+            CHECK_EQ(x.line, 0);
+        else
+            CHECK(x.line > 0);
     }
     // Zeilen genau: Language steht in Zeile 3, Colour in 5, Width in 7, unknown_38 in 16.
     for (const Diagnostic& x : diag) {
@@ -279,8 +281,9 @@ TEST("config: Anzeige-Schlüssel der Welle 9 und der alte Schlüssel Fullscreen"
         REQUIRE(r.ok());
         return r->display;
     };
-    config::DisplaySettings d = parse("Mode=Borderless\r\nFullscreenMode=FULLSCREEN\r\nIntegerScale=0\r\n"
-                                      "Borders=black\r\nMaxScale=3\r\nMouseCapture=0\r\n");
+    config::DisplaySettings d = parse(
+        "Mode=Borderless\r\nFullscreenMode=FULLSCREEN\r\nIntegerScale=0\r\n"
+        "Borders=black\r\nMaxScale=3\r\nMouseCapture=0\r\n");
     CHECK(d.mode == config::ScreenMode::Borderless);
     CHECK(!d.fullscreen);
     CHECK(d.fullscreen_mode == config::ScreenMode::Fullscreen);
@@ -298,9 +301,10 @@ TEST("config: Anzeige-Schlüssel der Welle 9 und der alte Schlüssel Fullscreen"
 
     // Ungültig: Vorgabe mit Diagnose. Alt+Enter ins Fenster wäre kein Umschalten.
     Diagnostics diag;
-    d = parse("Mode=full\r\nFullscreenMode=window\r\nIntegerScale=2\r\nBorders=red\r\nMaxScale=99\r\n"
-              "MouseCapture=maybe\r\n",
-              &diag);
+    d = parse(
+        "Mode=full\r\nFullscreenMode=window\r\nIntegerScale=2\r\nBorders=red\r\nMaxScale=99\r\n"
+        "MouseCapture=maybe\r\n",
+        &diag);
     const config::DisplaySettings def;
     CHECK(d.mode == def.mode);
     CHECK(d.fullscreen_mode == def.fullscreen_mode);
@@ -318,7 +322,8 @@ TEST("config: Anzeige-Schlüssel der Welle 9 und der alte Schlüssel Fullscreen"
     CHECK(config::parse_screen_mode("WINDOW") == config::ScreenMode::Window);
     CHECK(!config::parse_screen_mode("").has_value());
     CHECK(config::parse_border_style("Blur") == config::BorderStyle::Blur);
-    CHECK_EQ(std::string_view(config::screen_mode_name(config::ScreenMode::Borderless)), std::string_view("borderless"));
+    CHECK_EQ(std::string_view(config::screen_mode_name(config::ScreenMode::Borderless)),
+             std::string_view("borderless"));
     CHECK_EQ(std::string_view(config::border_style_name(config::BorderStyle::Black)), std::string_view("black"));
 }
 
@@ -449,12 +454,11 @@ TEST("config: restta.ini im beschreibbaren Spielordner") {
     const std::string game = test::temp_dir("config_ort_spiel");
     const std::string user = test::temp_dir("config_ort_benutzer") + "restta/";
     int asked = 0;
-    const config::SettingsLocation loc =
-        config::choose_settings_location(game, user, "", [&](const std::string& dir) {
-            ++asked;
-            CHECK_EQ(dir, game);
-            return true;
-        });
+    const config::SettingsLocation loc = config::choose_settings_location(game, user, "", [&](const std::string& dir) {
+        ++asked;
+        CHECK_EQ(dir, game);
+        return true;
+    });
     CHECK_EQ(asked, 1);
     CHECK(loc.place == config::SettingsPlace::GameDir);
     CHECK_EQ(loc.dir, game);
@@ -600,8 +604,7 @@ bool bts_read(const wchar_t* sub, const wchar_t* name, void* out, DWORD size, DW
         } else {
             wsprintfW(path, L"SOFTWARE\\BTS\\%s", sub);
         }
-        if (RegOpenKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, KEY_READ, &k) != ERROR_SUCCESS)
-            continue;
+        if (RegOpenKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
         DWORD s = size;
         const bool ok = RegQueryValueExW(k, name, nullptr, nullptr, static_cast<BYTE*>(out), &s) == ERROR_SUCCESS;
         RegCloseKey(k);
@@ -641,11 +644,12 @@ TEST("config: Registry des Originals wie bts_read (nur lesen)") {
         Diagnostics diag;
         const GameOptions o = config::options_or_defaults(*v.options, &diag);
         CHECK(diag.empty());
-        std::printf("    Options: %zu Byte, detail_10=%d unknown_14=%d level_18=%d flag_1c=%d sound_quality=%d "
-                    "hardware_sound=%d value_28=%g volume=%g/%g/%g unknown_38=%u\n",
-                    v.options->size(), o.detail_10, o.unknown_14, o.level_18, o.flag_1c, o.sound_quality,
-                    o.hardware_sound, static_cast<double>(o.value_28), static_cast<double>(o.volume_effects),
-                    static_cast<double>(o.volume_music), static_cast<double>(o.volume_speech), o.unknown_38);
+        std::printf(
+            "    Options: %zu Byte, detail_10=%d unknown_14=%d level_18=%d flag_1c=%d sound_quality=%d "
+            "hardware_sound=%d value_28=%g volume=%g/%g/%g unknown_38=%u\n",
+            v.options->size(), o.detail_10, o.unknown_14, o.level_18, o.flag_1c, o.sound_quality, o.hardware_sound,
+            static_cast<double>(o.value_28), static_cast<double>(o.volume_effects), static_cast<double>(o.volume_music),
+            static_cast<double>(o.volume_speech), o.unknown_38);
     }
 
     wchar_t loc[64] = {};

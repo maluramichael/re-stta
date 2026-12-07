@@ -224,11 +224,8 @@ TEST("game: Waffen ausrüsten mit Daten für die Soldatentypen des Trainings") {
     // training.plt: ein Soldat Typ 122 mit Smart Rifle 190. 123 (weiblich) trägt laut Katalog das Leichtgewehr 167,
     // 211 bis 213 die Smart Rifle. Munition = NumClips mal AMMO der Munition (190: 7 mit 150, 167: 0 mit 75).
     const Want want[] = {
-        {122, 190, 750, 0.1f, 1.5f},
-        {123, 167, 375, 0.0f, 1.25f},
-        {211, 190, 750, 0.1f, 1.5f},
-        {212, 190, 750, 0.1f, 1.5f},
-        {213, 190, 750, 0.1f, 1.5f},
+        {122, 190, 750, 0.1f, 1.5f}, {123, 167, 375, 0.0f, 1.25f}, {211, 190, 750, 0.1f, 1.5f},
+        {212, 190, 750, 0.1f, 1.5f}, {213, 190, 750, 0.1f, 1.5f},
     };
     UnitList units;
     for (const Want& wnt : want) {
@@ -403,9 +400,8 @@ TEST("game: Waffen Verhaltensmodi") {
         bool fires;
     };
     const Case cases[] = {
-        {Behaviour::Stealth, 7.0f, true},     {Behaviour::Stealth, 8.0f, false},
-        {Behaviour::Aggressive, 11.0f, true}, {Behaviour::Aggressive, 13.0f, false},
-        {Behaviour::Normal, 20.0f, true},     {Behaviour::Berserk, 20.0f, true},
+        {Behaviour::Stealth, 7.0f, true},      {Behaviour::Stealth, 8.0f, false}, {Behaviour::Aggressive, 11.0f, true},
+        {Behaviour::Aggressive, 13.0f, false}, {Behaviour::Normal, 20.0f, true},  {Behaviour::Berserk, 20.0f, true},
     };
     for (const Case& c : cases) {
         Fixture f;
@@ -664,15 +660,21 @@ TEST("game: Waffenklassen und Einzelwerte gegen die Exe") {
     for (int t = 42; t <= 44; ++t) CHECK_EQ(cat.entry(t)->class_id, kPopTargetClass);
     for (const WeaponConstant& c : weapon_constants()) {
         switch (c.kind) {
-            case ConstantKind::F32: CHECK_EQ(static_cast<double>(f32(c.address)), c.value); break;
-            case ConstantKind::F64: CHECK_EQ(f64(c.address), c.value); break;
+            case ConstantKind::F32:
+                CHECK_EQ(static_cast<double>(f32(c.address)), c.value);
+                break;
+            case ConstantKind::F64:
+                CHECK_EQ(f64(c.address), c.value);
+                break;
             case ConstantKind::U8: {
                 auto b = exe.bytes(c.address, 1);
                 REQUIRE(b.size() == 1);
                 CHECK_EQ(static_cast<double>(b[0]), c.value);
                 break;
             }
-            case ConstantKind::U32: CHECK_EQ(static_cast<double>(exe.u32(c.address)), c.value); break;
+            case ConstantKind::U32:
+                CHECK_EQ(static_cast<double>(exe.u32(c.address)), c.value);
+                break;
         }
     }
     // Seit Welle 8: Fanggewehr, Netz, Plasma-Bug und Granate.

@@ -44,6 +44,8 @@ const LevelEntry& first_level_of_rank(int rank);
 // Vermutet: Die neun Zeilen line424 bis line432 der LocaleData.eng sind die Rangnamen in Rangreihenfolge (vom
 // niedrigsten zum höchsten, line422/423 und line433 leer); die Stelle im Code, die sie liest, ist nicht gefunden.
 inline constexpr int kRankLocaleFirstLine = 424;
-constexpr int rank_locale_line(int rank) { return kRankLocaleFirstLine + rank; }
+constexpr int rank_locale_line(int rank) {
+    return kRankLocaleFirstLine + rank;
+}
 
 }  // namespace restta::game::units

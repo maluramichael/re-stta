@@ -17,8 +17,24 @@ T& at(void* p, int offset) {
 // FUNCTION: STTA 0x41f900
 int __cdecl id_in_set_41f900(int id) {
     switch (id) {
-        case 0x5d: case 0x5f: case 0x61: case 0x63: case 0x65: case 0x67: case 0x69: case 0x6b: case 0x6d:
-        case 0x6f: case 0x71: case 0x73: case 0x75: case 0x79: case 0x7b: case 0x7d: case 0x7f: case 0x8d:
+        case 0x5d:
+        case 0x5f:
+        case 0x61:
+        case 0x63:
+        case 0x65:
+        case 0x67:
+        case 0x69:
+        case 0x6b:
+        case 0x6d:
+        case 0x6f:
+        case 0x71:
+        case 0x73:
+        case 0x75:
+        case 0x79:
+        case 0x7b:
+        case 0x7d:
+        case 0x7f:
+        case 0x8d:
             return 1;
         default:
             return 0;
@@ -29,7 +45,14 @@ RE_HOOK(0x41f900, id_in_set_41f900, "8b 44 24 04 83 c0 a3");
 // FUNCTION: STTA 0x41f960
 int __cdecl id_in_set_41f960(int id) {
     switch (id) {
-        case 0x5c: case 0x5d: case 0x62: case 0x63: case 0x68: case 0x69: case 0x74: case 0x75:
+        case 0x5c:
+        case 0x5d:
+        case 0x62:
+        case 0x63:
+        case 0x68:
+        case 0x69:
+        case 0x74:
+        case 0x75:
             return 1;
         default:
             return 0;
@@ -40,7 +63,12 @@ RE_HOOK(0x41f960, id_in_set_41f960, "8b 44 24 04 83 c0 a4");
 // FUNCTION: STTA 0x41f9b0
 int __cdecl id_in_set_41f9b0(int id) {
     switch (id) {
-        case 0x5e: case 0x5f: case 0x64: case 0x65: case 0x6a: case 0x6b:
+        case 0x5e:
+        case 0x5f:
+        case 0x64:
+        case 0x65:
+        case 0x6a:
+        case 0x6b:
             return 1;
         default:
             return 0;
@@ -51,10 +79,39 @@ RE_HOOK(0x41f9b0, id_in_set_41f9b0, "8b 44 24 04 83 c0 a2");
 // FUNCTION: STTA 0x41f9f0
 int __cdecl id_in_set_41f9f0(int id) {
     switch (id) {
-        case 0x60: case 0x61: case 0x66: case 0x67: case 0x6c: case 0x6d: case 0x6e: case 0x6f: case 0x70:
-        case 0x71: case 0x72: case 0x73: case 0x78: case 0x79: case 0x7a: case 0x7b: case 0x7c: case 0x7d:
-        case 0x7e: case 0x7f: case 0x80: case 0x84: case 0x87: case 0x88: case 0x89: case 0x8a: case 0x8b:
-        case 0x8c: case 0x8d: case 0x8e: case 0xd3: case 0xd4: case 0xd5:
+        case 0x60:
+        case 0x61:
+        case 0x66:
+        case 0x67:
+        case 0x6c:
+        case 0x6d:
+        case 0x6e:
+        case 0x6f:
+        case 0x70:
+        case 0x71:
+        case 0x72:
+        case 0x73:
+        case 0x78:
+        case 0x79:
+        case 0x7a:
+        case 0x7b:
+        case 0x7c:
+        case 0x7d:
+        case 0x7e:
+        case 0x7f:
+        case 0x80:
+        case 0x84:
+        case 0x87:
+        case 0x88:
+        case 0x89:
+        case 0x8a:
+        case 0x8b:
+        case 0x8c:
+        case 0x8d:
+        case 0x8e:
+        case 0xd3:
+        case 0xd4:
+        case 0xd5:
             return 1;
         default:
             return 0;
@@ -65,7 +122,12 @@ RE_HOOK(0x41f9f0, id_in_set_41f9f0, "8b 44 24 04 83 c0 a0");
 // FUNCTION: STTA 0x41faa0
 int __cdecl id_in_set_41faa0(int id) {
     switch (id) {
-        case 0x60: case 0x61: case 0x66: case 0x67: case 0x6c: case 0x6d:
+        case 0x60:
+        case 0x61:
+        case 0x66:
+        case 0x67:
+        case 0x6c:
+        case 0x6d:
             return 1;
         default:
             return 0;
@@ -76,7 +138,15 @@ RE_HOOK(0x41faa0, id_in_set_41faa0, "8b 44 24 04 83 c0 a0");
 // FUNCTION: STTA 0x41fb40
 int __cdecl id_in_set_41fb40(int id) {
     switch (id) {
-        case 0x6e: case 0x6f: case 0x70: case 0x71: case 0x72: case 0x73: case 0x8b: case 0x8c: case 0x8d:
+        case 0x6e:
+        case 0x6f:
+        case 0x70:
+        case 0x71:
+        case 0x72:
+        case 0x73:
+        case 0x8b:
+        case 0x8c:
+        case 0x8d:
         case 0x8e:
             return 1;
         default:
@@ -88,7 +158,10 @@ RE_HOOK(0x41fb40, id_in_set_41fb40, "8b 44 24 04 83 c0 92");
 // FUNCTION: STTA 0x41fb90
 int __cdecl id_in_set_41fb90(int id) {
     switch (id) {
-        case 0x7a: case 0x7b: case 0x87: case 0x88:
+        case 0x7a:
+        case 0x7b:
+        case 0x87:
+        case 0x88:
             return 1;
         default:
             return 0;
@@ -100,9 +173,21 @@ RE_HOOK(0x41fb90, id_in_set_41fb90, "8b 44 24 04 83 c0 86");
 // FUNCTION: STTA 0x41fae0
 int __cdecl id_class_41fae0(int id) {
     switch (id) {
-        case 0x5c: case 0x5d: case 0x62: case 0x63: case 0x68: case 0x69: case 0x74: case 0x75:
+        case 0x5c:
+        case 0x5d:
+        case 0x62:
+        case 0x63:
+        case 0x68:
+        case 0x69:
+        case 0x74:
+        case 0x75:
             return 1;
-        case 0x5e: case 0x5f: case 0x64: case 0x65: case 0x6a: case 0x6b:
+        case 0x5e:
+        case 0x5f:
+        case 0x64:
+        case 0x65:
+        case 0x6a:
+        case 0x6b:
             return 2;
         default:
             return 3;
@@ -224,10 +309,15 @@ namespace {
 auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
 auto* const list_next = re::orig<void* __cdecl(void*, void*)>(0x53bf90);
 auto* const fill_bytes_backward_5455a0 = re::orig<void* __cdecl(void*, int, int)>(0x5455a0);
-void* as_ptr(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
-void* ptr_at(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+void* as_ptr(int v) {
+    return reinterpret_cast<void*>(static_cast<intptr_t>(v));
+}
+void* ptr_at(void* p, int offset) {
+    return static_cast<uint8_t*>(p) + offset;
+}
 
-// 1, wenn (e - c) im Quadrat (x, y, z ab +0x20) kleiner als der Wert bei 0x55c318 ist (NaN ebenfalls, wie C0 im Original).
+// 1, wenn (e - c) im Quadrat (x, y, z ab +0x20) kleiner als der Wert bei 0x55c318 ist (NaN ebenfalls, wie C0 im
+// Original).
 __declspec(naked) int __cdecl dist2_below_55c318(void* e, void* c) {
     __asm {
         mov edx, [esp + 4]
@@ -305,8 +395,8 @@ int __cdecl send_113_416750(void* p, int a2) {
 RE_HOOK(0x416750, send_113_416750, "83 ec 40 56 8b 74 24 48 8b 54 24 4c");
 
 // Hat das erste Element der Liste +0xd8 Bit 31, werden alle Einträge der Liste +0x30 des Ziels mit Bit 0x40 markiert
-// und danach die Einträge der Liste +0x30 des ersten Elements zurückgesetzt; Rückgabe: dessen erster Eintrag (+8), sonst p.
-// Ohne Bit 31: erster Eintrag (+8) der Liste +0x30.
+// und danach die Einträge der Liste +0x30 des ersten Elements zurückgesetzt; Rückgabe: dessen erster Eintrag (+8),
+// sonst p. Ohne Bit 31: erster Eintrag (+8) der Liste +0x30.
 // FUNCTION: STTA 0x41b830
 int __cdecl list_pick_first_41b830(int p) {
     void* o = at<void*>(as_ptr(p), 0x26c);
@@ -451,8 +541,8 @@ int __cdecl table_entry_set_f5_41e3c0() {
 }
 RE_HOOK(0x41e3c0, table_entry_set_f5_41e3c0, "83 ec 34 a0 8c 18 5b 00 56 57");
 
-// Wert +0x8c des Objekts (p[0]) abbauen (Bit 4 in +0x2c: bei < 0 Nachricht 0x25b und Wert 0; Bit 0x800 in +0x28: bei < 0
-// Bit löschen und Wert 0) oder sonst bis +0x264 aufbauen. Die Rückgabe im Original ist ein Rest von EAX (Flags, FPU-
+// Wert +0x8c des Objekts (p[0]) abbauen (Bit 4 in +0x2c: bei < 0 Nachricht 0x25b und Wert 0; Bit 0x800 in +0x28: bei <
+// 0 Bit löschen und Wert 0) oder sonst bis +0x264 aufbauen. Die Rückgabe im Original ist ein Rest von EAX (Flags, FPU-
 // Status), hier: neue +0x28-Flags beim Löschen von Bit 0x800, sonst 0.
 // FUNCTION: STTA 0x41b710
 int __cdecl fade_field8c_41b710(void* p) {
@@ -460,8 +550,9 @@ int __cdecl fade_field8c_41b710(void* p) {
     bool decayed = false;
     if (at<uint8_t>(p, 0x2c) & 4) {
         const double d = static_cast<double>(frame_seconds_avg());
-        at<float>(obj, 0x8c) = static_cast<float>(static_cast<double>(at<float>(obj, 0x8c)) -
-                                                  d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d4));
+        at<float>(obj, 0x8c) =
+            static_cast<float>(static_cast<double>(at<float>(obj, 0x8c)) -
+                               d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d4));
         if (!(at<float>(obj, 0x8c) >= g_volume_min)) {
             input_dispatch(at<int>(obj, 0xcc), 0x25b, nullptr, nullptr);
             at<int>(at<void*>(p, 0), 0x8c) = 0;
@@ -471,8 +562,9 @@ int __cdecl fade_field8c_41b710(void* p) {
     if (at<uint32_t>(p, 0x28) & 0x800) {
         const double d = static_cast<double>(frame_seconds_avg());
         obj = at<uint8_t*>(p, 0);
-        at<float>(obj, 0x8c) = static_cast<float>(static_cast<double>(at<float>(obj, 0x8c)) -
-                                                  d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d4));
+        at<float>(obj, 0x8c) =
+            static_cast<float>(static_cast<double>(at<float>(obj, 0x8c)) -
+                               d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d4));
         if (!(at<float>(obj, 0x8c) >= g_volume_min)) {
             at<uint32_t>(p, 0x28) &= ~0x800u;
             at<int>(obj, 0x8c) = 0;
@@ -481,8 +573,9 @@ int __cdecl fade_field8c_41b710(void* p) {
     } else if (!decayed) {
         if (!(at<float>(obj, 0x8c) >= at<float>(p, 0x264))) {
             const double d = static_cast<double>(frame_seconds_avg());
-            at<float>(obj, 0x8c) = static_cast<float>(d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d0) +
-                                                      static_cast<double>(at<float>(obj, 0x8c)));
+            at<float>(obj, 0x8c) =
+                static_cast<float>(d * static_cast<double>(at<float>(p, 0x264)) * static_cast<double>(g_float_55c3d0) +
+                                   static_cast<double>(at<float>(obj, 0x8c)));
             if (at<float>(obj, 0x8c) > at<float>(p, 0x264)) at<float>(obj, 0x8c) = at<float>(p, 0x264);
         }
     }
@@ -560,8 +653,18 @@ auto* const unit_slot_assign_4f1fa0 = re::orig<int __cdecl(void*)>(0x4f1fa0);
 // FUNCTION: STTA 0x41fbd0
 int __cdecl id_node_not_flagged_41fbd0(int id, int p2) {
     switch (id) {
-        case 0x5c: case 0x5d: case 0x5e: case 0x5f: case 0x62: case 0x63: case 0x64: case 0x65:
-        case 0x68: case 0x69: case 0x6a: case 0x6b: {
+        case 0x5c:
+        case 0x5d:
+        case 0x5e:
+        case 0x5f:
+        case 0x62:
+        case 0x63:
+        case 0x64:
+        case 0x65:
+        case 0x68:
+        case 0x69:
+        case 0x6a:
+        case 0x6b: {
             if (!p2) return 1;
             void* n = find_entry_containing_point_488dc0(g_node_5d20fc, p2);
             if (!n) return 1;
@@ -600,9 +703,9 @@ const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);
 const float& g_float_55c344 = re::global<const float>(0x55c344);
 }  // namespace
 
-// Gibt das Ziel (Kennung +0x1ec) frei: Nachricht 0x1c15 an das Ziel; ist es Art 0xc7, Nachricht 0x1c25 mit der Kennung von
-// +0x26c, bei Antwort Prüfung über 0x488dc0 und Nachrichten 0x228/0x24b/0x262/0x244 an +0x26c (Flag 0x400000 in dessen +0x18).
-// Danach Eintrag +0x310 über 0x423ca0 auswählen, 0x49eb90 und +0x1ec = -1, +0x310 = 0. Rückgabe wie EAX.
+// Gibt das Ziel (Kennung +0x1ec) frei: Nachricht 0x1c15 an das Ziel; ist es Art 0xc7, Nachricht 0x1c25 mit der Kennung
+// von +0x26c, bei Antwort Prüfung über 0x488dc0 und Nachrichten 0x228/0x24b/0x262/0x244 an +0x26c (Flag 0x400000 in
+// dessen +0x18). Danach Eintrag +0x310 über 0x423ca0 auswählen, 0x49eb90 und +0x1ec = -1, +0x310 = 0. Rückgabe wie EAX.
 // FUNCTION: STTA 0x416590
 int __cdecl target_release_1c15_416590(void* p) {
     const int found = list_find_last_8_49af90(at<int>(p, 0x26c), 0x13);
@@ -613,14 +716,14 @@ int __cdecl target_release_1c15_416590(void* p) {
     if (!t) return 0;
     input_dispatch(at<int>(t, 0xcc), 0x1c15, nullptr, nullptr);
     if (at<int>(t, 0x1c) == 0xc7) {
-        const int h = input_dispatch(at<int>(t, 0xcc), 0x1c25, reinterpret_cast<void*>(at<intptr_t>(at<void*>(p, 0x26c), 0x10)),
-                                     nullptr);
+        const int h = input_dispatch(at<int>(t, 0xcc), 0x1c25,
+                                     reinterpret_cast<void*>(at<intptr_t>(at<void*>(p, 0x26c), 0x10)), nullptr);
         if (h != 0) {
             if (!find_entry_containing_point_488dc0(g_node_5d20fc, h)) return 0;
             input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x228, reinterpret_cast<void*>(1), nullptr);
             if (at<uint32_t>(p, 0x28) & 0x800000) {
-                input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x24b, reinterpret_cast<void*>(static_cast<intptr_t>(h)),
-                               nullptr);
+                input_dispatch(at<int>(at<void*>(p, 0x26c), 0xcc), 0x24b,
+                               reinterpret_cast<void*>(static_cast<intptr_t>(h)), nullptr);
                 at<uint32_t>(p, 0x28) &= 0xff7fffff;
             }
             at<uint32_t>(at<void*>(p, 0x26c), 0x18) |= 0x400000;
@@ -668,8 +771,8 @@ int __cdecl ray_or_ground_check_41ebe0(void* p1, float p2, const float* p3, cons
 }
 RE_HOOK(0x41ebe0, ray_or_ground_check_41ebe0, "83 ec 2c 53 56 8b 74 24 40");
 
-// Begrenzt p2 auf das Rechteck p1+0x20..+0x2c und die Höhe p1+0x40, hebt z auf den Boden unter dem Punkt (Strahl nach unten
-// ab z + g_float_55c3b0, Abstand g_float_55c344) und begrenzt danach wieder auf p1+0x40.
+// Begrenzt p2 auf das Rechteck p1+0x20..+0x2c und die Höhe p1+0x40, hebt z auf den Boden unter dem Punkt (Strahl nach
+// unten ab z + g_float_55c3b0, Abstand g_float_55c344) und begrenzt danach wieder auf p1+0x40.
 // FUNCTION: STTA 0x41ed80
 void __cdecl clamp_to_bounds_ground_41ed80(void* p1, float* p2) {
     float base[3] = {p2[0], p2[1], p2[2]};
@@ -687,7 +790,8 @@ void __cdecl clamp_to_bounds_ground_41ed80(void* p1, float* p2) {
     const float dir[3] = {0.0f, 0.0f, -1.0f};
     float out[3];
     float d2 = 100.0f;
-    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 10.0f, out, &d2) && out[2] > base[2]) base[2] = out[2];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 10.0f, out, &d2) && out[2] > base[2])
+        base[2] = out[2];
     const float t = base[2] + g_float_55c344;
     if (t > p2[2]) p2[2] = t;
     if (p2[2] > at<float>(p1, 0x40)) p2[2] = at<float>(p1, 0x40);
@@ -713,8 +817,8 @@ const float& g_float_55c404 = re::global<const float>(0x55c404);
 
 // Schritt einer Einheit p (*p = Einheit): Ist sie markiert (+0x18 Bit 0x1000000), p+0x228 frei und 0x4f3a30 == 1, wird
 // die erste andere Einheit der Liste (+0xf0, Zahl +0xf4) gesucht, deren Maske +0x14 sich mit a1+8 überschneidet, deren
-// Id +0x10 nicht in der Liste p+0x22c (Zahl p+0x24c) steht und deren Position im Quadrat höchstens 0x55c318 entfernt ist;
-// für sie Meldung 0x41e (p+0x2c Bit 0x20) bzw. 0x7b-Objekt, 0x927, 0x225 und 0x11f an target. Danach den letzten
+// Id +0x10 nicht in der Liste p+0x22c (Zahl p+0x24c) steht und deren Position im Quadrat höchstens 0x55c318 entfernt
+// ist; für sie Meldung 0x41e (p+0x2c Bit 0x20) bzw. 0x7b-Objekt, 0x927, 0x225 und 0x11f an target. Danach den letzten
 // Befehl der Einheit (0x49ae40) ausführen: Typ 3 (Ziel erreicht unter 0x55c404 im Quadrat: anhalten, sonst 0x15 und
 // 0x429e90) oder Typ 0x16 (Blickrichtung setzen, Code wie 0x420980). Rückgabe 1 nur bei Typ 0x16 mit Bit 8, sonst 0.
 // FUNCTION: STTA 0x41fce0
@@ -739,7 +843,8 @@ int __cdecl unit_order_step_41fce0(int, void* a1, int target, int* p) {
                     }
                     // FCOMP, TEST AH,0x41: kleiner, gleich oder NaN.
                     if (!listed && o != u &&
-                        !(vec3_dist_sq_53c960(&at<float>(o, 0x20), &at<float>(u, 0x20)) > static_cast<double>(g_float_55c318))) {
+                        !(vec3_dist_sq_53c960(&at<float>(o, 0x20), &at<float>(u, 0x20)) >
+                          static_cast<double>(g_float_55c318))) {
                         found = true;
                         break;
                     }
@@ -806,7 +911,8 @@ int __cdecl unit_order_step_41fce0(int, void* a1, int target, int* p) {
         input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x17, nullptr, nullptr);
         input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x1f, &at<int>(cmd, 0x24), nullptr);
         input_dispatch(at<int>(as_ptr(p[0]), 0xc8), 0x1b, nullptr, nullptr);
-        if (p[0x22] == 0) p[0x22] = reinterpret_cast<int>(list_node_add_33_4a0630(at<void*>(as_ptr(p[0]), 0xc4), 1, 0, 0));
+        if (p[0x22] == 0)
+            p[0x22] = reinterpret_cast<int>(list_node_add_33_4a0630(at<void*>(as_ptr(p[0]), 0xc4), 1, 0, 0));
         p[0xf] = 0x19;
         p[0xe] = 0x19;
         // Im Original eingebettet, Befehl für Befehl gleich 0x420980 (atan2, sin, cos auf dem x87-Stapel).

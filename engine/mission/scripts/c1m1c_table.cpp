@@ -75,7 +75,9 @@ constexpr C1m1cValues kValues = {
 
 }  // namespace
 
-std::span<const C1m1cDialogue> c1m1c_dialogues() { return kDialogues; }
+std::span<const C1m1cDialogue> c1m1c_dialogues() {
+    return kDialogues;
+}
 
 const C1m1cDialogue* c1m1c_dialogue(int number) {
     for (const C1m1cDialogue& d : kDialogues)
@@ -83,6 +85,8 @@ const C1m1cDialogue* c1m1c_dialogue(int number) {
     return nullptr;
 }
 
-const C1m1cValues& c1m1c_values() { return kValues; }
+const C1m1cValues& c1m1c_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

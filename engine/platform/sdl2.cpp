@@ -32,76 +32,141 @@ Key key_from_scancode(SDL_Scancode sc) {
         return static_cast<Key>(static_cast<int>(Key::F1) + (sc - SDL_SCANCODE_F1));
     }
     switch (sc) {
-    case SDL_SCANCODE_RETURN: return Key::Enter;
-    case SDL_SCANCODE_ESCAPE: return Key::Escape;
-    case SDL_SCANCODE_BACKSPACE: return Key::Backspace;
-    case SDL_SCANCODE_TAB: return Key::Tab;
-    case SDL_SCANCODE_SPACE: return Key::Space;
-    case SDL_SCANCODE_MINUS: return Key::Minus;
-    case SDL_SCANCODE_EQUALS: return Key::Equals;
-    case SDL_SCANCODE_LEFTBRACKET: return Key::LeftBracket;
-    case SDL_SCANCODE_RIGHTBRACKET: return Key::RightBracket;
-    case SDL_SCANCODE_BACKSLASH: return Key::Backslash;
-    case SDL_SCANCODE_NONUSHASH: return Key::Backslash;
-    case SDL_SCANCODE_SEMICOLON: return Key::Semicolon;
-    case SDL_SCANCODE_APOSTROPHE: return Key::Apostrophe;
-    case SDL_SCANCODE_GRAVE: return Key::Grave;
-    case SDL_SCANCODE_COMMA: return Key::Comma;
-    case SDL_SCANCODE_PERIOD: return Key::Period;
-    case SDL_SCANCODE_SLASH: return Key::Slash;
-    case SDL_SCANCODE_CAPSLOCK: return Key::CapsLock;
-    case SDL_SCANCODE_F11: return Key::F11;
-    case SDL_SCANCODE_F12: return Key::F12;
-    case SDL_SCANCODE_PRINTSCREEN: return Key::PrintScreen;
-    case SDL_SCANCODE_SCROLLLOCK: return Key::ScrollLock;
-    case SDL_SCANCODE_PAUSE: return Key::Pause;
-    case SDL_SCANCODE_INSERT: return Key::Insert;
-    case SDL_SCANCODE_HOME: return Key::Home;
-    case SDL_SCANCODE_PAGEUP: return Key::PageUp;
-    case SDL_SCANCODE_DELETE: return Key::Delete;
-    case SDL_SCANCODE_END: return Key::End;
-    case SDL_SCANCODE_PAGEDOWN: return Key::PageDown;
-    case SDL_SCANCODE_RIGHT: return Key::Right;
-    case SDL_SCANCODE_LEFT: return Key::Left;
-    case SDL_SCANCODE_DOWN: return Key::Down;
-    case SDL_SCANCODE_UP: return Key::Up;
-    case SDL_SCANCODE_NUMLOCKCLEAR: return Key::NumLock;
-    case SDL_SCANCODE_KP_DIVIDE: return Key::KpDivide;
-    case SDL_SCANCODE_KP_MULTIPLY: return Key::KpMultiply;
-    case SDL_SCANCODE_KP_MINUS: return Key::KpMinus;
-    case SDL_SCANCODE_KP_PLUS: return Key::KpPlus;
-    case SDL_SCANCODE_KP_ENTER: return Key::KpEnter;
-    case SDL_SCANCODE_KP_1: return Key::Kp1;
-    case SDL_SCANCODE_KP_2: return Key::Kp2;
-    case SDL_SCANCODE_KP_3: return Key::Kp3;
-    case SDL_SCANCODE_KP_4: return Key::Kp4;
-    case SDL_SCANCODE_KP_5: return Key::Kp5;
-    case SDL_SCANCODE_KP_6: return Key::Kp6;
-    case SDL_SCANCODE_KP_7: return Key::Kp7;
-    case SDL_SCANCODE_KP_8: return Key::Kp8;
-    case SDL_SCANCODE_KP_9: return Key::Kp9;
-    case SDL_SCANCODE_KP_0: return Key::Kp0;
-    case SDL_SCANCODE_KP_PERIOD: return Key::KpPeriod;
-    case SDL_SCANCODE_NONUSBACKSLASH: return Key::NonUsBackslash;
-    case SDL_SCANCODE_APPLICATION: return Key::Menu;
-    case SDL_SCANCODE_LCTRL: return Key::LeftCtrl;
-    case SDL_SCANCODE_LSHIFT: return Key::LeftShift;
-    case SDL_SCANCODE_LALT: return Key::LeftAlt;
-    case SDL_SCANCODE_LGUI: return Key::LeftSuper;
-    case SDL_SCANCODE_RCTRL: return Key::RightCtrl;
-    case SDL_SCANCODE_RSHIFT: return Key::RightShift;
-    case SDL_SCANCODE_RALT: return Key::RightAlt;
-    case SDL_SCANCODE_RGUI: return Key::RightSuper;
-    default: return Key::Unknown;
+        case SDL_SCANCODE_RETURN:
+            return Key::Enter;
+        case SDL_SCANCODE_ESCAPE:
+            return Key::Escape;
+        case SDL_SCANCODE_BACKSPACE:
+            return Key::Backspace;
+        case SDL_SCANCODE_TAB:
+            return Key::Tab;
+        case SDL_SCANCODE_SPACE:
+            return Key::Space;
+        case SDL_SCANCODE_MINUS:
+            return Key::Minus;
+        case SDL_SCANCODE_EQUALS:
+            return Key::Equals;
+        case SDL_SCANCODE_LEFTBRACKET:
+            return Key::LeftBracket;
+        case SDL_SCANCODE_RIGHTBRACKET:
+            return Key::RightBracket;
+        case SDL_SCANCODE_BACKSLASH:
+            return Key::Backslash;
+        case SDL_SCANCODE_NONUSHASH:
+            return Key::Backslash;
+        case SDL_SCANCODE_SEMICOLON:
+            return Key::Semicolon;
+        case SDL_SCANCODE_APOSTROPHE:
+            return Key::Apostrophe;
+        case SDL_SCANCODE_GRAVE:
+            return Key::Grave;
+        case SDL_SCANCODE_COMMA:
+            return Key::Comma;
+        case SDL_SCANCODE_PERIOD:
+            return Key::Period;
+        case SDL_SCANCODE_SLASH:
+            return Key::Slash;
+        case SDL_SCANCODE_CAPSLOCK:
+            return Key::CapsLock;
+        case SDL_SCANCODE_F11:
+            return Key::F11;
+        case SDL_SCANCODE_F12:
+            return Key::F12;
+        case SDL_SCANCODE_PRINTSCREEN:
+            return Key::PrintScreen;
+        case SDL_SCANCODE_SCROLLLOCK:
+            return Key::ScrollLock;
+        case SDL_SCANCODE_PAUSE:
+            return Key::Pause;
+        case SDL_SCANCODE_INSERT:
+            return Key::Insert;
+        case SDL_SCANCODE_HOME:
+            return Key::Home;
+        case SDL_SCANCODE_PAGEUP:
+            return Key::PageUp;
+        case SDL_SCANCODE_DELETE:
+            return Key::Delete;
+        case SDL_SCANCODE_END:
+            return Key::End;
+        case SDL_SCANCODE_PAGEDOWN:
+            return Key::PageDown;
+        case SDL_SCANCODE_RIGHT:
+            return Key::Right;
+        case SDL_SCANCODE_LEFT:
+            return Key::Left;
+        case SDL_SCANCODE_DOWN:
+            return Key::Down;
+        case SDL_SCANCODE_UP:
+            return Key::Up;
+        case SDL_SCANCODE_NUMLOCKCLEAR:
+            return Key::NumLock;
+        case SDL_SCANCODE_KP_DIVIDE:
+            return Key::KpDivide;
+        case SDL_SCANCODE_KP_MULTIPLY:
+            return Key::KpMultiply;
+        case SDL_SCANCODE_KP_MINUS:
+            return Key::KpMinus;
+        case SDL_SCANCODE_KP_PLUS:
+            return Key::KpPlus;
+        case SDL_SCANCODE_KP_ENTER:
+            return Key::KpEnter;
+        case SDL_SCANCODE_KP_1:
+            return Key::Kp1;
+        case SDL_SCANCODE_KP_2:
+            return Key::Kp2;
+        case SDL_SCANCODE_KP_3:
+            return Key::Kp3;
+        case SDL_SCANCODE_KP_4:
+            return Key::Kp4;
+        case SDL_SCANCODE_KP_5:
+            return Key::Kp5;
+        case SDL_SCANCODE_KP_6:
+            return Key::Kp6;
+        case SDL_SCANCODE_KP_7:
+            return Key::Kp7;
+        case SDL_SCANCODE_KP_8:
+            return Key::Kp8;
+        case SDL_SCANCODE_KP_9:
+            return Key::Kp9;
+        case SDL_SCANCODE_KP_0:
+            return Key::Kp0;
+        case SDL_SCANCODE_KP_PERIOD:
+            return Key::KpPeriod;
+        case SDL_SCANCODE_NONUSBACKSLASH:
+            return Key::NonUsBackslash;
+        case SDL_SCANCODE_APPLICATION:
+            return Key::Menu;
+        case SDL_SCANCODE_LCTRL:
+            return Key::LeftCtrl;
+        case SDL_SCANCODE_LSHIFT:
+            return Key::LeftShift;
+        case SDL_SCANCODE_LALT:
+            return Key::LeftAlt;
+        case SDL_SCANCODE_LGUI:
+            return Key::LeftSuper;
+        case SDL_SCANCODE_RCTRL:
+            return Key::RightCtrl;
+        case SDL_SCANCODE_RSHIFT:
+            return Key::RightShift;
+        case SDL_SCANCODE_RALT:
+            return Key::RightAlt;
+        case SDL_SCANCODE_RGUI:
+            return Key::RightSuper;
+        default:
+            return Key::Unknown;
     }
 }
 
 uint8_t button_bit(Uint8 b) {
     switch (b) {
-    case SDL_BUTTON_LEFT: return MouseLeft;
-    case SDL_BUTTON_RIGHT: return MouseRight;
-    case SDL_BUTTON_MIDDLE: return MouseMiddle;
-    default: return 0;
+        case SDL_BUTTON_LEFT:
+            return MouseLeft;
+        case SDL_BUTTON_RIGHT:
+            return MouseRight;
+        case SDL_BUTTON_MIDDLE:
+            return MouseMiddle;
+        default:
+            return 0;
     }
 }
 
@@ -184,7 +249,9 @@ struct Window::Impl {
 };
 
 Window::Window() : impl_(std::make_unique<Impl>()) {}
-Window::~Window() { close(); }
+Window::~Window() {
+    close();
+}
 
 bool Window::open(const WindowConfig& config) {
     close();
@@ -238,7 +305,9 @@ void Window::close() {
     w.window = nullptr;
 }
 
-bool Window::is_open() const { return impl_->window != nullptr; }
+bool Window::is_open() const {
+    return impl_->window != nullptr;
+}
 
 bool Window::pump() {
     Impl& w = *impl_;
@@ -246,92 +315,94 @@ bool Window::pump() {
     while (SDL_PollEvent(&ev)) {
         Event e;
         switch (ev.type) {
-        case SDL_QUIT:
-            e.type = EventType::Quit;
-            w.quit = true;
-            w.push(e);
-            break;
-        case SDL_KEYDOWN:
-        case SDL_KEYUP:
-            e.type = ev.type == SDL_KEYDOWN ? EventType::KeyDown : EventType::KeyUp;
-            e.key = key_from_scancode(ev.key.keysym.scancode);
-            e.repeat = ev.key.repeat != 0;
-            // Alt+Enter: einmal je Druck umschalten, das Enter kommt nicht an; im Hintergrund ohne Wirkung.
-            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_RETURN && (ev.key.keysym.mod & KMOD_ALT)) {
-                if (!e.repeat && w.config.activate) {
+            case SDL_QUIT:
+                e.type = EventType::Quit;
+                w.quit = true;
+                w.push(e);
+                break;
+            case SDL_KEYDOWN:
+            case SDL_KEYUP:
+                e.type = ev.type == SDL_KEYDOWN ? EventType::KeyDown : EventType::KeyUp;
+                e.key = key_from_scancode(ev.key.keysym.scancode);
+                e.repeat = ev.key.repeat != 0;
+                // Alt+Enter: einmal je Druck umschalten, das Enter kommt nicht an; im Hintergrund ohne Wirkung.
+                if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_RETURN && (ev.key.keysym.mod & KMOD_ALT)) {
+                    if (!e.repeat && w.config.activate) {
+                        Event t;
+                        t.type = EventType::DisplayToggle;
+                        w.push(t);
+                    }
+                    w.swallowed_enter = ev.key.keysym.scancode;
+                    break;
+                }
+                if (w.swallowed_enter != SDL_SCANCODE_UNKNOWN && ev.key.keysym.scancode == w.swallowed_enter) {
+                    if (ev.type == SDL_KEYUP) w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
+                    if (ev.type == SDL_KEYUP || e.repeat) break;
+                    w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
+                }
+                w.push(e);
+                break;
+            case SDL_TEXTINPUT: {
+                const char* p = ev.text.text;
+                while (*p) {
+                    const uint32_t cp = next_utf8(p);
+                    if (cp < 0x20 || cp == 0x7F) continue;
                     Event t;
-                    t.type = EventType::DisplayToggle;
+                    t.type = EventType::Text;
+                    t.codepoint = cp;
                     w.push(t);
                 }
-                w.swallowed_enter = ev.key.keysym.scancode;
                 break;
             }
-            if (w.swallowed_enter != SDL_SCANCODE_UNKNOWN && ev.key.keysym.scancode == w.swallowed_enter) {
-                if (ev.type == SDL_KEYUP) w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
-                if (ev.type == SDL_KEYUP || e.repeat) break;
-                w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
-            }
-            w.push(e);
-            break;
-        case SDL_TEXTINPUT: {
-            const char* p = ev.text.text;
-            while (*p) {
-                const uint32_t cp = next_utf8(p);
-                if (cp < 0x20 || cp == 0x7F) continue;
-                Event t;
-                t.type = EventType::Text;
-                t.codepoint = cp;
-                w.push(t);
-            }
-            break;
-        }
-        case SDL_MOUSEMOTION:
-            e.type = EventType::MouseMove;
-            e.x = ev.motion.x;
-            e.y = ev.motion.y;
-            w.push(e);
-            // Rohbewegung: in Captured (relative Maus) ungebremst auch am Rand; sonst die Bewegung des Zeigers in
-            // Pixeln, die am Bildrand stehen bleibt (Unterschied zu Win32 mit Raw Input, siehe Bericht w2-plattform).
-            if (ev.motion.xrel || ev.motion.yrel) {
-                Event d;
-                d.type = EventType::MouseDelta;
-                d.dx = ev.motion.xrel;
-                d.dy = ev.motion.yrel;
-                w.push(d);
-            }
-            break;
-        case SDL_MOUSEBUTTONDOWN:
-        case SDL_MOUSEBUTTONUP:
-            e.type = ev.type == SDL_MOUSEBUTTONDOWN ? EventType::MouseDown : EventType::MouseUp;
-            e.x = ev.button.x;
-            e.y = ev.button.y;
-            e.button = button_bit(ev.button.button);
-            if (e.button) w.push(e);
-            break;
-        case SDL_MOUSEWHEEL:
-            e.type = EventType::MouseWheel;
-            e.wheel = ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.wheel.y : ev.wheel.y;
-            e.x = w.input.mouse_x;
-            e.y = w.input.mouse_y;
-            if (e.wheel) w.push(e);
-            break;
-        case SDL_WINDOWEVENT:
-            if (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
-                e.type = EventType::FocusGained;
+            case SDL_MOUSEMOTION:
+                e.type = EventType::MouseMove;
+                e.x = ev.motion.x;
+                e.y = ev.motion.y;
                 w.push(e);
-            } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
-                       ev.window.event == SDL_WINDOWEVENT_MINIMIZED) {
-                w.release_mouse_clip();
-                w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
-                e.type = EventType::FocusLost;
-                w.push(e);
-            } else if (ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
-                e.type = EventType::Resized;
-                SDL_GL_GetDrawableSize(w.window, &e.x, &e.y);
-                w.push(e);
-            }
-            break;
-        default: break;
+                // Rohbewegung: in Captured (relative Maus) ungebremst auch am Rand; sonst die Bewegung des Zeigers in
+                // Pixeln, die am Bildrand stehen bleibt (Unterschied zu Win32 mit Raw Input, siehe Bericht
+                // w2-plattform).
+                if (ev.motion.xrel || ev.motion.yrel) {
+                    Event d;
+                    d.type = EventType::MouseDelta;
+                    d.dx = ev.motion.xrel;
+                    d.dy = ev.motion.yrel;
+                    w.push(d);
+                }
+                break;
+            case SDL_MOUSEBUTTONDOWN:
+            case SDL_MOUSEBUTTONUP:
+                e.type = ev.type == SDL_MOUSEBUTTONDOWN ? EventType::MouseDown : EventType::MouseUp;
+                e.x = ev.button.x;
+                e.y = ev.button.y;
+                e.button = button_bit(ev.button.button);
+                if (e.button) w.push(e);
+                break;
+            case SDL_MOUSEWHEEL:
+                e.type = EventType::MouseWheel;
+                e.wheel = ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.wheel.y : ev.wheel.y;
+                e.x = w.input.mouse_x;
+                e.y = w.input.mouse_y;
+                if (e.wheel) w.push(e);
+                break;
+            case SDL_WINDOWEVENT:
+                if (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+                    e.type = EventType::FocusGained;
+                    w.push(e);
+                } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
+                           ev.window.event == SDL_WINDOWEVENT_MINIMIZED) {
+                    w.release_mouse_clip();
+                    w.swallowed_enter = SDL_SCANCODE_UNKNOWN;
+                    e.type = EventType::FocusLost;
+                    w.push(e);
+                } else if (ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+                    e.type = EventType::Resized;
+                    SDL_GL_GetDrawableSize(w.window, &e.x, &e.y);
+                    w.push(e);
+                }
+                break;
+            default:
+                break;
         }
     }
     return !w.quit;
@@ -344,16 +415,24 @@ bool Window::poll_event(Event& out) {
     return true;
 }
 
-const InputState& Window::input() const { return impl_->input; }
-void Window::swap() { SDL_GL_SwapWindow(impl_->window); }
-void Window::set_vsync(bool on) { SDL_GL_SetSwapInterval(on ? 1 : 0); }
+const InputState& Window::input() const {
+    return impl_->input;
+}
+void Window::swap() {
+    SDL_GL_SwapWindow(impl_->window);
+}
+void Window::set_vsync(bool on) {
+    SDL_GL_SetSwapInterval(on ? 1 : 0);
+}
 
 bool Window::set_fullscreen(bool on) {
     set_window_mode(on ? WindowMode::Fullscreen : WindowMode::Windowed);
     return on == fullscreen();
 }
 
-bool Window::fullscreen() const { return impl_->mode != WindowMode::Windowed; }
+bool Window::fullscreen() const {
+    return impl_->mode != WindowMode::Windowed;
+}
 
 // Randlos ist SDL_WINDOW_FULLSCREEN_DESKTOP, exklusiv der nächste Modus nach Größe (SDL_GetClosestDisplayMode) mit
 // Rückfall auf randlos. Zurück ins Fenster stellt SDL die vorige Lage und Größe selbst her.
@@ -392,7 +471,9 @@ bool Window::set_window_mode(WindowMode mode) {
     return true;
 }
 
-WindowMode Window::window_mode() const { return impl_->mode; }
+WindowMode Window::window_mode() const {
+    return impl_->mode;
+}
 
 // Nur mit Fokus. Ab SDL 2.0.18 auf das Rechteck, davor nur auf das ganze Fenster.
 void Window::set_mouse_clip(const int* rect) {
@@ -442,7 +523,9 @@ void Window::set_cursor_mode(CursorMode mode) {
     w.apply_cursor_mode();
 }
 
-CursorMode Window::cursor_mode() const { return impl_->cursor_mode; }
+CursorMode Window::cursor_mode() const {
+    return impl_->cursor_mode;
+}
 
 // Modi des ersten Bildschirms (Index 0) über SDL_GetNumDisplayModes/SDL_GetDisplayMode, ohne doppelte, sortiert
 // nach Breite, Höhe, Farbtiefe, Hz (platform.h). Farbtiefe: Formate mit 4 Byte je Pixel zählen als 32 Bit wie unter
@@ -473,7 +556,9 @@ std::vector<DisplayMode> display_modes() {
     return out;
 }
 
-void* gl_proc(const char* name) { return SDL_GL_GetProcAddress(name); }
+void* gl_proc(const char* name) {
+    return SDL_GL_GetProcAddress(name);
+}
 
 // ---------------------------------------------------------------- Ton
 
@@ -494,7 +579,9 @@ struct AudioDevice::Impl {
 };
 
 AudioDevice::AudioDevice() : impl_(std::make_unique<Impl>()) {}
-AudioDevice::~AudioDevice() { close(); }
+AudioDevice::~AudioDevice() {
+    close();
+}
 
 bool AudioDevice::open(const AudioSpec& wanted, AudioCallback callback) {
     close();
@@ -534,8 +621,12 @@ void AudioDevice::close() {
     a.callback = nullptr;
 }
 
-bool AudioDevice::is_open() const { return impl_->device != 0; }
-AudioSpec AudioDevice::spec() const { return impl_->spec; }
+bool AudioDevice::is_open() const {
+    return impl_->device != 0;
+}
+AudioSpec AudioDevice::spec() const {
+    return impl_->spec;
+}
 void AudioDevice::set_paused(bool paused) {
     if (impl_->device) SDL_PauseAudioDevice(impl_->device, paused ? 1 : 0);
 }

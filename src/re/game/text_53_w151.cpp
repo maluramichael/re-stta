@@ -21,7 +21,7 @@ auto* const text_lines_draw_spaced_5388d0 =
     re::orig<int __cdecl(uint32_t, uint8_t*, void*, int, uint32_t, uint32_t, uint32_t, uint32_t)>(0x5388d0);
 uint32_t& g_text_color_5bcb00 = re::global<uint32_t>(0x5bcb00);
 uint32_t& g_color_table_5acee4 = re::global<uint32_t>(0x5acee4);  // Farbtabelle, Index = Zeichen nach '^'
-const float& g_float_one = re::global<const float>(0x55c30c);    // 1.0
+const float& g_float_one = re::global<const float>(0x55c30c);     // 1.0
 
 // Mathematik
 auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
@@ -62,9 +62,10 @@ struct TextWord {
 }  // namespace
 
 // Sammelt ab s Wörter (0x5389b0), solange die Summe aus Breiten (0x5384f0) und Wortabständen (font+0x69c) nicht über
-// max_w liegt; '\n' beendet die Zeile, "^x" setzt die Farbe aus der Tabelle 0x5acee4 (auch nach 0x5bcb00). Mit a1 werden
-// die Wörter gezeichnet: bei Überlauf und mehr als einem Wort im Blocksatz (0x538950, Abstand (max_w - Summe) / (n - 1)),
-// sonst mit festem Abstand (0x5388d0). Rückgabe: Position nach dem letzten passenden Wort (0, wenn keins passt).
+// max_w liegt; '\n' beendet die Zeile, "^x" setzt die Farbe aus der Tabelle 0x5acee4 (auch nach 0x5bcb00). Mit a1
+// werden die Wörter gezeichnet: bei Überlauf und mehr als einem Wort im Blocksatz (0x538950, Abstand (max_w - Summe) /
+// (n - 1)), sonst mit festem Abstand (0x5388d0). Rückgabe: Position nach dem letzten passenden Wort (0, wenn keins
+// passt).
 // FUNCTION: STTA 0x538a30
 char* __cdecl fn_538a30(uint32_t a1, uint8_t* font, char* s, float max_w, uint32_t a5, uint32_t a6, uint32_t a7,
                         uint32_t color) {
@@ -118,8 +119,8 @@ char* __cdecl fn_538a30(uint32_t a1, uint8_t* font, char* s, float max_w, uint32
 }
 RE_HOOK(0x538a30, fn_538a30, "b8 1c 19 00 00 e8 d6 5c 01 00");
 
-// Quaternion q nach Eulerwinkeln out[0..2] (über die Matrix von 0x53cb90 und 0x53c590 = atan2). Bei cos nahe 0 (zwischen
-// den Grenzen 0x55c9f0 und 0x55c3e0) gilt der Sonderfall mit out[2] = 0.
+// Quaternion q nach Eulerwinkeln out[0..2] (über die Matrix von 0x53cb90 und 0x53c590 = atan2). Bei cos nahe 0
+// (zwischen den Grenzen 0x55c9f0 und 0x55c3e0) gilt der Sonderfall mit out[2] = 0.
 // FUNCTION: STTA 0x53d250
 void __cdecl quat_to_euler_53d250(const float* q, float* out) {
     float m[16];
@@ -150,9 +151,8 @@ RE_HOOK(0x53d250, quat_to_euler_53d250, "83 ec 48 8b 44 24 4c 8d 4c 24 08");
 // vier Eckpunkte = src+0x14, Viereck über 0x53e280 (Winkel src+0x20, Maße src+0x40/+0x44), hängt es an ctx+0x130.
 // ctx = src+0xc. Rückgabe: das Objekt oder 0.
 // FUNCTION: STTA 0x53e0d0
-void* __cdecl fn_53e0d0(uint8_t* src, uint32_t a2, uint32_t flags, uint32_t a4, uint32_t a5,
-                                             const uint32_t* offset, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10,
-                                             uint32_t a11) {
+void* __cdecl fn_53e0d0(uint8_t* src, uint32_t a2, uint32_t flags, uint32_t a4, uint32_t a5, const uint32_t* offset,
+                        uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11) {
     if (!src) return nullptr;
     uint8_t* ctx = at<uint8_t*>(src, 0xc);
     if (!ctx) return nullptr;

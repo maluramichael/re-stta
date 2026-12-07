@@ -28,10 +28,10 @@
 // Wegnetzes, nur lesen, Entscheidung 13.13), damit Prüfläufe Punkte wie SS2 über world:X,Y anklicken können.
 #pragma once
 
-#include "app/mission_audio.h"
-#include "app/mission_scene.h"
 #include "ai/bug_ai.h"
 #include "ai/formation_file.h"
+#include "app/mission_audio.h"
+#include "app/mission_scene.h"
 #include "audio/sound_system.h"
 #include "core/debug_commands.h"
 #include "core/files.h"

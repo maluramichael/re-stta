@@ -27,8 +27,10 @@ bool on_screen_edge(int x, int y, int logical_w, int logical_h) {
 }
 
 void MissionInput::set_edge_pan(bool on) {
-    if (on) state_.flags |= UserEdgePan;
-    else state_.flags &= ~static_cast<uint32_t>(UserEdgePan);
+    if (on)
+        state_.flags |= UserEdgePan;
+    else
+        state_.flags &= ~static_cast<uint32_t>(UserEdgePan);
 }
 
 void MissionInput::tick(const InputFrame& in, double dt, int logical_w, int logical_h, CameraControl& camera,
@@ -90,32 +92,48 @@ void MissionInput::tick_keys(const InputFrame& in, CameraControl& camera, Camera
 // außer der Kamera an den Sink.
 void MissionInput::apply(const ActionEvent& e, CameraControl& camera, CameraWorld& world, const ActionSink& sink) {
     switch (e.action) {
-    case Action::CameraCenterGroup: camera.center_next_group(world); return;  // 0x62c
-    case Action::CameraDynamicDistance: camera.dynamic_distance(); return;    // 0x62d
-    case Action::CameraZoomOut: camera.zoom_out(); return;                    // 0x62e
-    case Action::CameraZoomIn: camera.zoom_in(); return;                      // 0x62f
-    case Action::CameraShift: camera.set_shift(e.a != 0); return;             // 0x630
-    case Action::CameraPreset: camera.preset(e.a, world); return;             // 0x631
-    case Action::KeypadMinusHeld:  // L_47cbec, L_47cc01
-        if (e.a != 0) state_.flags |= UserKeypadMinus;
-        else state_.flags &= ~static_cast<uint32_t>(UserKeypadMinus);
-        break;
-    case Action::KeypadPlusHeld:  // L_47cc16, L_47cc2c
-        if (e.a != 0) state_.flags |= UserKeypadPlus;
-        else state_.flags &= ~static_cast<uint32_t>(UserKeypadPlus);
-        break;
-    case Action::DebugCameraToggle:  // Anfang bis L_47cb15: st[0] ^= 0x2
-        state_.flags ^= UserDebugCamera;
-        break;
-    case Action::CancelCommand:
-        // state_reset_47ca20 0x47ca20: Zustand (+0x50) und Kommando (+0x68) auf 0 (dazu +0x70, hier nicht geführt).
-        // Was dort sonst geschieht (Sondermodus 0xf verlassen 0x47df50, 0x256 bei 0x10, set_flag40_slots_480d10,
-        // obj_5b7f08_clear1d14 am HUD), macht der Empfänger des Sinks.
-        state_.command = 0;
-        state_.special_mode = 0;
-        break;
-    default:
-        break;
+        case Action::CameraCenterGroup:
+            camera.center_next_group(world);
+            return;  // 0x62c
+        case Action::CameraDynamicDistance:
+            camera.dynamic_distance();
+            return;  // 0x62d
+        case Action::CameraZoomOut:
+            camera.zoom_out();
+            return;  // 0x62e
+        case Action::CameraZoomIn:
+            camera.zoom_in();
+            return;  // 0x62f
+        case Action::CameraShift:
+            camera.set_shift(e.a != 0);
+            return;  // 0x630
+        case Action::CameraPreset:
+            camera.preset(e.a, world);
+            return;                    // 0x631
+        case Action::KeypadMinusHeld:  // L_47cbec, L_47cc01
+            if (e.a != 0)
+                state_.flags |= UserKeypadMinus;
+            else
+                state_.flags &= ~static_cast<uint32_t>(UserKeypadMinus);
+            break;
+        case Action::KeypadPlusHeld:  // L_47cc16, L_47cc2c
+            if (e.a != 0)
+                state_.flags |= UserKeypadPlus;
+            else
+                state_.flags &= ~static_cast<uint32_t>(UserKeypadPlus);
+            break;
+        case Action::DebugCameraToggle:  // Anfang bis L_47cb15: st[0] ^= 0x2
+            state_.flags ^= UserDebugCamera;
+            break;
+        case Action::CancelCommand:
+            // state_reset_47ca20 0x47ca20: Zustand (+0x50) und Kommando (+0x68) auf 0 (dazu +0x70, hier nicht geführt).
+            // Was dort sonst geschieht (Sondermodus 0xf verlassen 0x47df50, 0x256 bei 0x10, set_flag40_slots_480d10,
+            // obj_5b7f08_clear1d14 am HUD), macht der Empfänger des Sinks.
+            state_.command = 0;
+            state_.special_mode = 0;
+            break;
+        default:
+            break;
     }
     if (sink) sink(e);
 }

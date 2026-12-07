@@ -31,8 +31,8 @@ UnitId add(UnitList& units, UnitKind kind, vec3 pos) {
     u.side = kind == UnitKind::Bug ? Side::Computer : Side::Human;
     u.radius = kind == UnitKind::Bug ? 1.4f : 1.1f;
     if (kind == UnitKind::Bug) {
-        u.weapons[0].type = 148;     // Klaue des Kriegers
-        u.weapons[0].range = 3.2f;   // SIZE + RANGE der Klaue, wie game::WeaponSystem sie setzt
+        u.weapons[0].type = 148;    // Klaue des Kriegers
+        u.weapons[0].range = 3.2f;  // SIZE + RANGE der Klaue, wie game::WeaponSystem sie setzt
     }
     u.place(pos, 0.0f);
     return units.add(u);

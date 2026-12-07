@@ -3,12 +3,12 @@
 
 #include "core/files.h"
 #include "core/log.h"
-#include "ui/frontend/campaign.h"
 #include "game/units/attr_table.h"
 #include "game/units/loadout.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/promote_table.h"
 #include "game/units/type_catalog.h"
+#include "ui/frontend/campaign.h"
 
 #include <string>
 
@@ -258,14 +258,18 @@ const mission::LevelEntry* FrontEndContext::level_entry() const {
     return mission::level_by_name(host.levels(), campaign.level);
 }
 
-int FrontEndContext::level_index() const { return mission::level_index(host.levels(), campaign.level); }
+int FrontEndContext::level_index() const {
+    return mission::level_index(host.levels(), campaign.level);
+}
 
 void FrontEndContext::play_music(int track) {
     host.stop_music();
     host.play_music(track);
 }
 
-void FrontEndContext::stop_music() { host.stop_music(); }
+void FrontEndContext::stop_music() {
+    host.stop_music();
+}
 
 std::string format_line(std::string_view fmt, std::string_view arg) {
     std::string out;
@@ -295,26 +299,26 @@ FrontEndScreen::FrontEndScreen(int kind, FrontEndContext& ctx) : Screen(kind), c
 void FrontEndScreen::on_widget(const WidgetEvent& e) {
     const int id = e.widget ? e.widget->id : -1;
     switch (e.type) {
-    case UiEvent::HoverBegin:  // 0x821
-        ctx_.host.play_effect(kEffectHover);
-        on_hover(id);
-        break;
-    case UiEvent::HoverEnd:  // 0x822
-        on_hover_end(id);
-        break;
-    case UiEvent::PressBegin:  // 0x81f
-        ctx_.host.play_effect(kEffectPress);
-        if (extra_press_effect_ >= 0) ctx_.host.play_effect(extra_press_effect_);
-        on_press(id);
-        break;
-    case UiEvent::Click:  // 0x823
-        if (!leaving()) on_click(id);
-        break;
-    case UiEvent::Pointer:  // 0x82e: Tooltip (0x52b3f3, 0x51d27e)
-        if (id >= 0) ctx_.host.set_tooltip(ctx_.host.locale().line(kLineTooltipBase, id));
-        break;
-    default:
-        break;
+        case UiEvent::HoverBegin:  // 0x821
+            ctx_.host.play_effect(kEffectHover);
+            on_hover(id);
+            break;
+        case UiEvent::HoverEnd:  // 0x822
+            on_hover_end(id);
+            break;
+        case UiEvent::PressBegin:  // 0x81f
+            ctx_.host.play_effect(kEffectPress);
+            if (extra_press_effect_ >= 0) ctx_.host.play_effect(extra_press_effect_);
+            on_press(id);
+            break;
+        case UiEvent::Click:  // 0x823
+            if (!leaving()) on_click(id);
+            break;
+        case UiEvent::Pointer:  // 0x82e: Tooltip (0x52b3f3, 0x51d27e)
+            if (id >= 0) ctx_.host.set_tooltip(ctx_.host.locale().line(kLineTooltipBase, id));
+            break;
+        default:
+            break;
     }
 }
 
@@ -337,22 +341,22 @@ FrameRefs FrontEndScreen::add_frame_from(std::string_view b2d_path, std::string_
     const float w = refs.width, h = refs.height;
     float x = 0, y = 0;
     switch (anchor) {
-    case Anchor::TopLeft:
-        break;
-    case Anchor::BottomRight:
-        x = 640.0f - w;
-        y = 480.0f - h;
-        break;
-    case Anchor::BottomLeft:
-        y = 480.0f - h;
-        break;
-    case Anchor::TopRight:
-        x = 640.0f - w;
-        break;
-    case Anchor::Center:
-        x = 320.0f - w * 0.5f;
-        y = 240.0f - h * 0.5f;
-        break;
+        case Anchor::TopLeft:
+            break;
+        case Anchor::BottomRight:
+            x = 640.0f - w;
+            y = 480.0f - h;
+            break;
+        case Anchor::BottomLeft:
+            y = 480.0f - h;
+            break;
+        case Anchor::TopRight:
+            x = 640.0f - w;
+            break;
+        case Anchor::Center:
+            x = 320.0f - w * 0.5f;
+            y = 240.0f - h * 0.5f;
+            break;
     }
     // Nur den Ursprung setzen: die Verwaltung darf das Rechteck über die D=-Größe hinaus anlegen (Knöpfe am Rand).
     refs.root->rect = refs.root->rect.offset(x - refs.root->rect.x0, y - refs.root->rect.y0);
@@ -363,7 +367,9 @@ void FrontEndScreen::set_enabled(const FrameRefs& refs, int id, bool enabled) {
     if (Button* b = refs.button(id)) b->enabled = enabled;
 }
 
-RectF FrontEndScreen::frame_rect(const FrameRefs& refs) { return refs.root ? refs.root->rect : RectF{}; }
+RectF FrontEndScreen::frame_rect(const FrameRefs& refs) {
+    return refs.root ? refs.root->rect : RectF{};
+}
 
 void FrontEndScreen::leave(int64_t result) {
     if (leaving()) return;

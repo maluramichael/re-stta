@@ -29,7 +29,9 @@ constexpr int kSpotRings = 24;
 constexpr float kFollowRetarget = 2.0f;
 constexpr uint64_t kFollowTicks = 15;
 
-float plane_len(vec3 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
+float plane_len(vec3 v) {
+    return std::sqrt(v.x * v.x + v.y * v.y);
+}
 float plane_dist_sq(vec3 a, vec3 b) {
     const float dx = b.x - a.x, dy = b.y - a.y;
     return dx * dx + dy * dy;
@@ -54,21 +56,30 @@ bool tangible(const Unit& u) {
 
 const char* order_name(OrderKind k) {
     switch (k) {
-        case OrderKind::None: return "None";
-        case OrderKind::Move: return "Move";
-        case OrderKind::Attack: return "Attack";
-        case OrderKind::Stop: return "Stop";
-        case OrderKind::Hold: return "Hold";
-        case OrderKind::Follow: return "Follow";
+        case OrderKind::None:
+            return "None";
+        case OrderKind::Move:
+            return "Move";
+        case OrderKind::Attack:
+            return "Attack";
+        case OrderKind::Stop:
+            return "Stop";
+        case OrderKind::Hold:
+            return "Hold";
+        case OrderKind::Follow:
+            return "Follow";
     }
     return "?";
 }
 
 const char* steer_name(nav::Steer s) {
     switch (s) {
-        case nav::Steer::Toward: return "Toward";
-        case nav::Steer::Arrive: return "Arrive";
-        case nav::Steer::Arrived: return "Arrived";
+        case nav::Steer::Toward:
+            return "Toward";
+        case nav::Steer::Arrive:
+            return "Arrive";
+        case nav::Steer::Arrived:
+            return "Arrived";
     }
     return "?";
 }
@@ -207,7 +218,8 @@ void steer_arrive(Mover& m, vec3 pos, vec3 target, float brake, const MoveParams
     }
     float want = dist / brake * p.max_speed;
     if (want > p.max_speed) want = p.max_speed;
-    const float cur = std::sqrt(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y + m.velocity.z * m.velocity.z);
+    const float cur =
+        std::sqrt(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y + m.velocity.z * m.velocity.z);
     if (cur < want) want = std::min(want, cur + p.acceleration * dt);
     const vec3 dir{d.x / dist, d.y / dist, 0.0f};
     const vec3 nd = rotate_toward(m.heading, dir, dt * p.turn_rate);
@@ -295,8 +307,7 @@ void MovementSystem::build_route(const Unit& u, UnitMove& m) {
         // nicht (entry_87_message_49d710 kehrt ohne Region zurück, node_list_rebuild_49cef0 scheitert ohne Ziel).
         // Hier fährt sie geradeaus, damit eine knapp neben dem Netz angelegte Einheit nicht für immer steht.
         m.straight = true;
-        log::info("Bewegung: Einheit %u %s außerhalb des Wegnetzes, fährt geradeaus", u.id,
-                  rs ? "Ziel" : "Start");
+        log::info("Bewegung: Einheit %u %s außerhalb des Wegnetzes, fährt geradeaus", u.id, rs ? "Ziel" : "Start");
         return;
     }
     nav::PathQuery q;
@@ -423,7 +434,9 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
         m.returning = false;
         m.home.reset();
         switch (u.order.kind) {
-            case OrderKind::Move: add_to_group(u); break;
+            case OrderKind::Move:
+                add_to_group(u);
+                break;
             case OrderKind::Stop:
                 // "Stop pressed": Route verwerfen, ausrollen (vec3_decay_length_49c690), Auftrag erledigt.
                 m.active = false;
@@ -472,8 +485,8 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
         // dem größten Feld +0x58 (vermutet Rang) und sortiert die übrigen per qsort danach absteigend (0x492370); hier
         // der Leutnant (UnitLeader), sonst die kleinste Kennung, die übrigen nach Kennung.
         std::stable_sort(group.begin(), group.end(), [](const Unit* a, const Unit* b) { return a->id < b->id; });
-        const auto lead = std::find_if(group.begin(), group.end(),
-                                       [](const Unit* u) { return u->has(game::units::UnitLeader); });
+        const auto lead =
+            std::find_if(group.begin(), group.end(), [](const Unit* u) { return u->has(game::units::UnitLeader); });
         if (lead != group.end()) std::rotate(group.begin(), lead, lead + 1);
         const Unit& leader = *group.front();
         const size_t n = group.size();
@@ -731,7 +744,9 @@ void MovementSystem::step_unit(const Body& self, game::EventQueue& events, float
             m.steer_point = s.point;
             m.progress = s.index;
             switch (s.steer) {
-                case nav::Steer::Toward: steer_toward(m.mover, u.position, s.point, m.params, dt); break;
+                case nav::Steer::Toward:
+                    steer_toward(m.mover, u.position, s.point, m.params, dt);
+                    break;
                 case nav::Steer::Arrive:
                     steer_arrive(m.mover, u.position, s.point, m.params.follow.brake_distance, m.params, dt);
                     break;
@@ -823,8 +838,10 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
     }
     bodies_.clear();
     for (auto it = moves_.begin(); it != moves_.end();) {
-        if (!units.find(it->first)) it = moves_.erase(it);
-        else ++it;
+        if (!units.find(it->first))
+            it = moves_.erase(it);
+        else
+            ++it;
     }
 }
 
@@ -869,8 +886,10 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         if (m && m->active) {
             add(", ziel %.2f,%.2f,%.2f", static_cast<double>(m->target.x), static_cast<double>(m->target.y),
                 static_cast<double>(m->target.z));
-            if (m->straight || m->route.empty()) add(", route geradeaus");
-            else add(", route %u/%zu", m->progress + 1, m->route.nodes.size());
+            if (m->straight || m->route.empty())
+                add(", route geradeaus");
+            else
+                add(", route %u/%zu", m->progress + 1, m->route.nodes.size());
             add(", steuer %s %.2f,%.2f", steer_name(m->steer), static_cast<double>(m->steer_point.x),
                 static_cast<double>(m->steer_point.y));
         } else if (m && m->no_path) {
@@ -907,8 +926,8 @@ debug::Outcome MovementSystem::debug_path(const debug::Args& args, debug::Output
     const std::optional<nav::RegionIndex> rb = mesh_->region_at(*b);
     const auto region_line = [&](const char* key, vec3 p, std::optional<nav::RegionIndex> r) {
         if (r)
-            out.print("%s: %.2f,%.2f,%.2f region %u knoten %d", key, static_cast<double>(p.x),
-                      static_cast<double>(p.y), static_cast<double>(p.z), *r, mesh_->node(mesh_->region(*r).node).id);
+            out.print("%s: %.2f,%.2f,%.2f region %u knoten %d", key, static_cast<double>(p.x), static_cast<double>(p.y),
+                      static_cast<double>(p.z), *r, mesh_->node(mesh_->region(*r).node).id);
         else
             out.print("%s: %.2f,%.2f,%.2f außerhalb des Netzes", key, static_cast<double>(p.x),
                       static_cast<double>(p.y), static_cast<double>(p.z));

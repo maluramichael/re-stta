@@ -46,12 +46,11 @@ namespace {
 
 constexpr std::array<WeaponClassEntry, 7> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
-    {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false,
-     false, 100.0f, 0x46c683},
+    {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
+     100.0f, 0x46c683},
     {0x9b, 0x4601e0, FireKind::Launcher, CooldownRule::InverseSpd, 10.0f, 0x4604f2, kAimConeCos, 0x4604f7, false, true,
      100.0f, 0x4604ed},
-    {0x9c, 0x462c80, FireKind::Beam, CooldownRule::Spd, 1.25f, 0x46314d, kAimConeCos, 0x463152, false, false, -1.0f,
-     0},
+    {0x9c, 0x462c80, FireKind::Beam, CooldownRule::Spd, 1.25f, 0x46314d, kAimConeCos, 0x463152, false, false, -1.0f, 0},
     {0xa0, 0x468f70, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x4693a5, kAimConeCos, 0x4693aa, false, false,
      -1.0f, 0},
     {0xa6, 0x45b800, FireKind::Melee, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
@@ -65,9 +64,8 @@ constexpr std::array<WeaponClassEntry, 7> kClasses = {{
 
 // ABWEICHUNG: Die übrigen Waffenklassen (Kettenkanone, Flammenwerfer, Bug-Spucke ...) sind nicht gelesen.
 // Sie feuern als Sofortschuss mit Takt 1 / SPD, ohne Mindestabstand, mit dem Kegel der Gewehre (vermutet).
-constexpr WeaponClassEntry kFallbackClass = {-1,           0,           FireKind::Bullet, CooldownRule::InverseSpd,
-                                             0.0f,         0,           kAimConeCos,      0,
-                                             false,        false,       -1.0f,            0};
+constexpr WeaponClassEntry kFallbackClass = {
+    -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 
 constexpr std::array<WeaponConstant, 28> kConstants = {{
     {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},  // ADD EAX,0x28 bei 0x42d750
@@ -84,18 +82,18 @@ constexpr std::array<WeaponConstant, 28> kConstants = {{
     {"interval_numerator", 0x55c30c, ConstantKind::F32, 1.0},  // g_volume_max: Zähler von 1 / SPD
     {"dead_threshold", 0x55c324, ConstantKind::F32, 0.0},      // g_volume_min: tot bei Gesundheit <= 0 (0x21c)
     // Seit Welle 8 (w8-waffen):
-    {"kGrenadeHalfGravity", 0x55c5dc, ConstantKind::F32, kGrenadeHalfGravity},   // 0x453ec0 Nachricht 0x214
-    {"grenade_lift", 0x55c5f4, ConstantKind::F32, -kGrenadeHalfGravity},         // 0x453ec0 Nachricht 0x23b
-    {"kGrenadeDetonateSq", 0x55c3b0, ConstantKind::F32, kGrenadeDetonateSq},     // 0x453ec0 Nachricht 0x213
-    {"kBlastHeightOffset", 0x55c358, ConstantKind::F32, kBlastHeightOffset},     // 0x453ec0 Nachricht 0x213
-    {"kNetArriveSq", 0x55c404, ConstantKind::F32, kNetArriveSq},                 // FCOMP bei 0x452cca
-    {"kNetDecayFactor", 0x55c31c, ConstantKind::F32, kNetDecayFactor},           // FMUL bei 0x452814
-    {"kPlasmaMinRange", 0x55c3ec, ConstantKind::F32, kPlasmaMinRange},           // 0x448e60 Nachricht 0x31c
-    {"kPlasmaMaxRange", 0x55c4e4, ConstantKind::F32, kPlasmaMaxRange},           // 0x448e60 Nachricht 0x31c
-    {"kPlasmaCeiling", 0x55c484, ConstantKind::F32, kPlasmaCeiling},             // FCOMP bei 0x456999
+    {"kGrenadeHalfGravity", 0x55c5dc, ConstantKind::F32, kGrenadeHalfGravity},             // 0x453ec0 Nachricht 0x214
+    {"grenade_lift", 0x55c5f4, ConstantKind::F32, -kGrenadeHalfGravity},                   // 0x453ec0 Nachricht 0x23b
+    {"kGrenadeDetonateSq", 0x55c3b0, ConstantKind::F32, kGrenadeDetonateSq},               // 0x453ec0 Nachricht 0x213
+    {"kBlastHeightOffset", 0x55c358, ConstantKind::F32, kBlastHeightOffset},               // 0x453ec0 Nachricht 0x213
+    {"kNetArriveSq", 0x55c404, ConstantKind::F32, kNetArriveSq},                           // FCOMP bei 0x452cca
+    {"kNetDecayFactor", 0x55c31c, ConstantKind::F32, kNetDecayFactor},                     // FMUL bei 0x452814
+    {"kPlasmaMinRange", 0x55c3ec, ConstantKind::F32, kPlasmaMinRange},                     // 0x448e60 Nachricht 0x31c
+    {"kPlasmaMaxRange", 0x55c4e4, ConstantKind::F32, kPlasmaMaxRange},                     // 0x448e60 Nachricht 0x31c
+    {"kPlasmaCeiling", 0x55c484, ConstantKind::F32, kPlasmaCeiling},                       // FCOMP bei 0x456999
     {"plasma_lifetime_ms", 0x4567cf, ConstantKind::U32, kPlasmaLifetimeSeconds * 1000.0},  // push 0x186a0
-    {"kPlasmaProjectileType", 0x45c52e, ConstantKind::U32, kPlasmaProjectileType},  // MOV [ESP+0x14],0x4c
-    {"kPopTargetProjectileType", 0x4740a7, ConstantKind::U32, kPopTargetProjectileType},  // MOV EAX,0x53
+    {"kPlasmaProjectileType", 0x45c52e, ConstantKind::U32, kPlasmaProjectileType},         // MOV [ESP+0x14],0x4c
+    {"kPopTargetProjectileType", 0x4740a7, ConstantKind::U32, kPopTargetProjectileType},   // MOV EAX,0x53
     {"kCapturePickupCommandIndex", 0x589de4, ConstantKind::U32, kCapturePickupCommandIndex},  // nach 0x589e54
     // Seit Welle 9 (w9-gefecht):
     {"kTargetRetainSeconds", 0x423563, ConstantKind::F32, kTargetRetainSeconds},  // MOV bei 0x42355d
@@ -120,10 +118,12 @@ bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_cap
     if (target_captured) return false;
     switch (weapon_type) {
         case 0xba:
-        case 0xbb: return capturable_bug_type(target_type);
+        case 0xbb:
+            return capturable_bug_type(target_type);
         case 0xc8: {
             // Kulisse (is_33_36_or_39_3b_4a5730) und die genannten Typen nicht.
-            const bool scenery = (target_type >= 0x33 && target_type <= 0x36) || (target_type >= 0x39 && target_type <= 0x3b);
+            const bool scenery =
+                (target_type >= 0x33 && target_type <= 0x36) || (target_type >= 0x39 && target_type <= 0x3b);
             if (scenery) return false;
             return !type_in(target_type, {0x1e, 0x21, 0x22, 0x24, 0x2d, 0x2e, 0x3c, 0x41});
         }
@@ -133,7 +133,9 @@ bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_cap
     }
 }
 
-std::span<const WeaponClassEntry> weapon_class_table() { return kClasses; }
+std::span<const WeaponClassEntry> weapon_class_table() {
+    return kClasses;
+}
 
 const WeaponClassEntry& weapon_class(int32_t class_id) {
     for (const WeaponClassEntry& e : kClasses)
@@ -141,6 +143,8 @@ const WeaponClassEntry& weapon_class(int32_t class_id) {
     return kFallbackClass;
 }
 
-std::span<const WeaponConstant> weapon_constants() { return kConstants; }
+std::span<const WeaponConstant> weapon_constants() {
+    return kConstants;
+}
 
 }  // namespace restta::game

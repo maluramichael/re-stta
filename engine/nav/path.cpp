@@ -23,8 +23,12 @@ float plane_dist_sq(vec3 a, vec3 b) {
     return dx * dx + dy * dy;
 }
 
-vec3 start_point(const NavMesh& mesh, const PathQuery& q) { return q.from ? *q.from : mesh.node(q.start).pos; }
-vec3 goal_point(const NavMesh& mesh, const PathQuery& q) { return q.to ? *q.to : mesh.node(q.goal).pos; }
+vec3 start_point(const NavMesh& mesh, const PathQuery& q) {
+    return q.from ? *q.from : mesh.node(q.start).pos;
+}
+vec3 goal_point(const NavMesh& mesh, const PathQuery& q) {
+    return q.to ? *q.to : mesh.node(q.goal).pos;
+}
 
 // Gemeinsamer Kern von edge_nearest_point_4885b0 und nearest_edge_point_488a30 (target != nullptr).
 std::optional<vec3> nearest_portal(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 p,
@@ -96,7 +100,9 @@ std::optional<vec3> nearest_portal(const NavMesh& mesh, NodeIndex region_node, N
     return out;
 }
 
-double cross2(double ax, double ay, double bx, double by) { return ax * by - ay * bx; }
+double cross2(double ax, double ay, double bx, double by) {
+    return ax * by - ay * bx;
+}
 
 }  // namespace
 
@@ -164,24 +170,32 @@ void PathSearch::open_insert(uint32_t e) {
     if (at == kNone) {  // hinten anhängen
         x.prev = tail_;
         x.next = kNone;
-        if (tail_ != kNone) entries_[tail_].next = e;
-        else head_ = e;
+        if (tail_ != kNone)
+            entries_[tail_].next = e;
+        else
+            head_ = e;
         tail_ = e;
         return;
     }
     x.next = at;
     x.prev = entries_[at].prev;
-    if (x.prev != kNone) entries_[x.prev].next = e;
-    else head_ = e;
+    if (x.prev != kNone)
+        entries_[x.prev].next = e;
+    else
+        head_ = e;
     entries_[at].prev = e;
 }
 
 void PathSearch::open_remove(uint32_t e) {
     Entry& x = entries_[e];
-    if (x.prev != kNone) entries_[x.prev].next = x.next;
-    else head_ = x.next;
-    if (x.next != kNone) entries_[x.next].prev = x.prev;
-    else tail_ = x.prev;
+    if (x.prev != kNone)
+        entries_[x.prev].next = x.next;
+    else
+        head_ = x.next;
+    if (x.next != kNone)
+        entries_[x.next].prev = x.prev;
+    else
+        tail_ = x.prev;
     x.prev = x.next = kNone;
     x.open = false;
 }
@@ -195,10 +209,14 @@ void PathSearch::open_reinsert(uint32_t e) {
     x.open = true;
     x.prev = p;
     x.next = p == kNone ? head_ : entries_[p].next;
-    if (p != kNone) entries_[p].next = e;
-    else head_ = e;
-    if (x.next != kNone) entries_[x.next].prev = e;
-    else tail_ = e;
+    if (p != kNone)
+        entries_[p].next = e;
+    else
+        head_ = e;
+    if (x.next != kNone)
+        entries_[x.next].prev = e;
+    else
+        tail_ = e;
 }
 
 uint32_t PathSearch::open_pop() {
@@ -473,17 +491,16 @@ FollowStep follow_route(const NavMesh& mesh, const Route& route, uint32_t curren
             point = route.target;
             const std::optional<NodeIndex> end = los(pos, route.target);
             if (!end || *end != route.nodes[current + 1]) {
-                const std::optional<vec3> pt =
-                    portal_point_toward(mesh, route.nodes[current], route.nodes[current + 1], pos, route.target,
-                                        p.radius);
+                const std::optional<vec3> pt = portal_point_toward(mesh, route.nodes[current], route.nodes[current + 1],
+                                                                   pos, route.target, p.radius);
                 point = pt ? *pt : mesh.node(route.nodes[current + 1]).pos;
             }
         }
         if (!(plane_dist_sq(pos, point) < adv2)) return FollowStep{Steer::Toward, point, idx - 1};
-        // ABWEICHUNG: Ist der Punkt schon erreicht, steuert das Original im selben Durchlauf auf den folgenden Punkt und
-        // prüft weiter; die letzte Steuerung des Durchlaufs gewinnt, und nach der Schleife kommt immer das Routenende.
-        // Hier gilt nur die Entscheidung, die das Original am Ende wirksam lässt (Steuerpunkt weiter unten oder
-        // Routenende); die zusätzlichen Zwischensteuerungen entfallen.
+        // ABWEICHUNG: Ist der Punkt schon erreicht, steuert das Original im selben Durchlauf auf den folgenden Punkt
+        // und prüft weiter; die letzte Steuerung des Durchlaufs gewinnt, und nach der Schleife kommt immer das
+        // Routenende. Hier gilt nur die Entscheidung, die das Original am Ende wirksam lässt (Steuerpunkt weiter unten
+        // oder Routenende); die zusätzlichen Zwischensteuerungen entfallen.
     }
     return route_end(route, pos, p, current);
 }

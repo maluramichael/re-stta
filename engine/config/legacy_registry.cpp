@@ -72,8 +72,7 @@ GameOptions options_or_defaults(std::span<const uint8_t> blob, Diagnostics* diag
     // registry_read_struct 0x5317f0), der Rest bleibt, was vorher dort stand. Die Engine verwirft ihn. Ein längerer
     // Wert scheitert im Original mit ERROR_MORE_DATA und ergibt die Standardwerte, hier ebenso.
     if (blob.size() != kOptionsBlobSize) {
-        add(diag, "options.size",
-            "Optionsblob hat " + std::to_string(blob.size()) + " statt 60 Byte, Standardwerte");
+        add(diag, "options.size", "Optionsblob hat " + std::to_string(blob.size()) + " statt 60 Byte, Standardwerte");
         return GameOptions{};
     }
     if (auto o = GameOptions::from_blob(blob.first<kOptionsBlobSize>())) return *o;

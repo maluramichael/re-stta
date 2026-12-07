@@ -186,12 +186,12 @@ TEST("game: Panzerung und Gesundheit wie float_pair_step_4a5660") {
 }
 
 TEST("game: wenig Leben ab 0.2 wie low_health_notify_42c760 (NaN zählt)") {
-    CHECK(!low_health(Vitals{2, 0, 10, 0}, false));   // 0.2 ist nicht wenig
+    CHECK(!low_health(Vitals{2, 0, 10, 0}, false));  // 0.2 ist nicht wenig
     CHECK(low_health(Vitals{1.9f, 0, 10, 0}, false));
     CHECK(!low_health(Vitals{0, 5, 0, 10}, true));
     CHECK(low_health(Vitals{0, 1, 10, 10}, true));
-    CHECK(low_health(Vitals{0, 0, 0, 0}, false));      // ORIGINAL: 0 / 0 = NaN meldet sofort
-    CHECK(!low_health(Vitals{1, 0, 0, 0}, false));     // 1 / 0 = unendlich
+    CHECK(low_health(Vitals{0, 0, 0, 0}, false));   // ORIGINAL: 0 / 0 = NaN meldet sofort
+    CHECK(!low_health(Vitals{1, 0, 0, 0}, false));  // 1 / 0 = unendlich
     CHECK(low_health_uses_health(96));
     CHECK(low_health_uses_health(123));
     CHECK(low_health_uses_health(213));

@@ -112,7 +112,7 @@ struct C1m2Sequence {
     int index = 0;
     uint32_t address = 0;  // Pfad in der Exe
     std::string_view path;
-    int32_t flags = 0;     // Schalter für SequenceStart (b)
+    int32_t flags = 0;  // Schalter für SequenceStart (b)
 };
 inline constexpr int kC1m2SequenceCount = 3;
 inline constexpr int kC1m2SequenceDropship = 0;  // Feld +0x16c, Instanz +0x1a4
@@ -163,17 +163,17 @@ struct C1m2Values {
 const C1m2Values& c1m2_values();
 
 // Namen und Pfade der Exe (Bezeichner, keine Spieltexte).
-inline constexpr std::string_view kC1m2RZone = "RZone";                   // 0x56ddcc
-inline constexpr std::string_view kC1m2Ss2 = "SS2";                       // 0x56ddb8
-inline constexpr std::string_view kC1m2Ss2a = "SS2A";                     // 0x56dd9c
-inline constexpr std::string_view kC1m2Ss2b = "SS2B";                     // 0x56ddc4 (Soldaten der Gruppe A)
-inline constexpr std::string_view kC1m2Ss2c = "SS2C";                     // 0x56ddbc (Soldaten der Gruppe B)
-inline constexpr std::string_view kC1m2Ss3 = "SS3";                       // 0x56dd80
-inline constexpr std::string_view kC1m2Ss4 = "SS4";                       // 0x56dd68
-inline constexpr std::string_view kC1m2Ss7 = "SS7";                       // 0x56dd50 (nur 0x914, Verlassen)
-inline constexpr std::string_view kC1m2TrooperLabel = "Trooper";          // 0x56deb8
+inline constexpr std::string_view kC1m2RZone = "RZone";                       // 0x56ddcc
+inline constexpr std::string_view kC1m2Ss2 = "SS2";                           // 0x56ddb8
+inline constexpr std::string_view kC1m2Ss2a = "SS2A";                         // 0x56dd9c
+inline constexpr std::string_view kC1m2Ss2b = "SS2B";                         // 0x56ddc4 (Soldaten der Gruppe A)
+inline constexpr std::string_view kC1m2Ss2c = "SS2C";                         // 0x56ddbc (Soldaten der Gruppe B)
+inline constexpr std::string_view kC1m2Ss3 = "SS3";                           // 0x56dd80
+inline constexpr std::string_view kC1m2Ss4 = "SS4";                           // 0x56dd68
+inline constexpr std::string_view kC1m2Ss7 = "SS7";                           // 0x56dd50 (nur 0x914, Verlassen)
+inline constexpr std::string_view kC1m2TrooperLabel = "Trooper";              // 0x56deb8
 inline constexpr std::string_view kC1m2AstheticName = "Strange Asthetic Th";  // 0x56dde0 (Klasse von Kartenobjekten)
-inline constexpr std::string_view kC1m2DamRetName = "c1m2DamRet2";        // 0x56ddd4 (Name einer Instanz)
+inline constexpr std::string_view kC1m2DamRetName = "c1m2DamRet2";            // 0x56ddd4 (Name einer Instanz)
 // Modelle, die Create vorlädt (file_load_dispatch_wrapper_545d20); die Engine lädt Modelle beim Anlegen.
 inline constexpr std::array<std::string_view, 4> kC1m2Models = {
     "Export/Pows/retboat.pow",      // 0x56de48
@@ -183,19 +183,19 @@ inline constexpr std::array<std::string_view, 4> kC1m2Models = {
 };
 
 // Locale-Zeilen der Zieltexte (locale_get_string 0x401730: Zeile n).
-inline constexpr int kC1m2TextCleared = 0x290;     // alle Löcher zerstört
-inline constexpr int kC1m2TextOneLeft = 0x291;     // noch ein Loch
-inline constexpr int kC1m2TextCountHead = 0x292;   // "%s %d %s" 0x56dd30: 0x292, Zahl, 0x293
+inline constexpr int kC1m2TextCleared = 0x290;    // alle Löcher zerstört
+inline constexpr int kC1m2TextOneLeft = 0x291;    // noch ein Loch
+inline constexpr int kC1m2TextCountHead = 0x292;  // "%s %d %s" 0x56dd30: 0x292, Zahl, 0x293
 inline constexpr int kC1m2TextCountTail = 0x293;
-inline constexpr int kC1m2TextRetrieval = 0x294;   // Rückholung
+inline constexpr int kC1m2TextRetrieval = 0x294;                  // Rückholung
 inline constexpr std::string_view kC1m2CountFormat = "%s %d %s";  // 0x56dd30
 
 // Nachrichten der Sequenzobjekte an die Mission (SequenceMessage a), die fn_4b1a30 behandelt.
-inline constexpr int32_t kC1m2MessageShowAsthetic = 0x93a;  // ssc1m2ss2_on_message_501120 (SSC1M2SS2 in ss2B.SSE):
-                                                            // Kartenobjekt "Strange Asthetic Th" zeigen; in C1M2 ist
-                                                            // 0x93a nicht der Stop-Knopf (nur C1M1A)
-inline constexpr int32_t kC1m2MessageDropshipLeave = 0x92c; // Landungsschiff, solange DropShip läuft: Instanz 0xf4
-                                                            // (SSDropShipLeave) setzt das Strike-Team ab
+inline constexpr int32_t kC1m2MessageShowAsthetic = 0x93a;   // ssc1m2ss2_on_message_501120 (SSC1M2SS2 in ss2B.SSE):
+                                                             // Kartenobjekt "Strange Asthetic Th" zeigen; in C1M2 ist
+                                                             // 0x93a nicht der Stop-Knopf (nur C1M1A)
+inline constexpr int32_t kC1m2MessageDropshipLeave = 0x92c;  // Landungsschiff, solange DropShip läuft: Instanz 0xf4
+                                                             // (SSDropShipLeave) setzt das Strike-Team ab
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text), 13.27 d
 
@@ -235,17 +235,17 @@ public:
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
-    void on_bughole_destroyed(ScriptHost& host);           // 0x918
-    void on_sequence_end(ScriptHost& host, int index);     // 0xc13
-    void on_call_retrieval(ScriptHost& host);              // 0x928
-    void on_frame(ScriptHost& host, double seconds);       // 8
-    void ambient(ScriptHost& host, double seconds);        // Zustand 4
+    void on_bughole_destroyed(ScriptHost& host);        // 0x918
+    void on_sequence_end(ScriptHost& host, int index);  // 0xc13
+    void on_call_retrieval(ScriptHost& host);           // 0x928
+    void on_frame(ScriptHost& host, double seconds);    // 8
+    void ambient(ScriptHost& host, double seconds);     // Zustand 4
 
     void spawn_troopers(ScriptHost& host, vec3 at, std::array<game::units::UnitId, 3>& out);  // 0x4b2db0
     void alert_troopers(ScriptHost& host, const std::array<game::units::UnitId, 3>& group);
     bool move_group(ScriptHost& host, const std::array<game::units::UnitId, 3>& group, float dx);
     void start_sequence(ScriptHost& host, int index);
-    void show_count(ScriptHost& host);                     // "%s %d %s" nach +0x68, send_72b_4add70
+    void show_count(ScriptHost& host);  // "%s %d %s" nach +0x68, send_72b_4add70
     void play(ScriptHost& host, int number);
     void set_instance_hidden(ScriptHost& host, int which, bool hidden);
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
@@ -257,37 +257,37 @@ private:
     bool rand_even(ScriptHost& host);
 
     // Datenblock (0x2a8 Byte im Original), Offsets im Kommentar.
-    float timer_ = 0.0f;              // +0x0c Zeit seit dem letzten Abschnitt
-    float saved_timer_ = 0.0f;        // +0x10 (0x919 Leutnant tot merkt, 0x939 Resurrect holt zurück)
-    float run_time_ = 0.0f;           // +0x14 Zeit seit Create (nur gezählt)
-    int state_ = 0;                   // +0x18
-    bool first_sound_ = false;        // +0x28
-    bool dropship_done_ = false;      // +0x2c
-    bool ss2_ = false;                // +0x30
-    bool trooper_sound_ = false;      // +0x34
-    bool ss2a_ = false;               // +0x38
-    bool ss3_ = false;                // +0x3c
-    bool ss4_ = false;                // +0x40
-    bool cleared_ = false;            // +0x48 alle Löcher zerstört ("Unit entering SS6")
-    bool flag_4c_ = false;            // +0x4c (Create 1, alle Löcher 0, 0x928 1; nicht gelesen)
-    bool retrieval_done_ = false;     // +0x54 Sequenz ret-in zu Ende
-    int bugholes_left_ = 0;           // +0x60
-    int objective_line_ = -1;         // Text +0x68 (char[]): zuletzt gezeigte Zeile, bei "%s %d %s" 0x292
-    std::string objective_text_;      // Text +0x68 zusammengesetzt (leer, wenn eine Zeile gilt)
-    std::optional<vec3> rzone_;       // +0x168 Knoten RZone
-    bool dropship_playing_ = false;   // +0x1a4 Instanz der Sequenz DropShip (0x92c prüft sie)
-    bool sequence_busy_ = false;      // +0x1dc
-    int rzone_leave_ = 0;             // +0x1e0 (0x914 SS7 nach "SS6"; nicht gelesen)
-    float flyby_timer_ = 0.0f;        // +0x224
-    float flyby_delay_ = 0.0f;        // +0x228
-    bool flyby_active_ = false;       // +0x22c
+    float timer_ = 0.0f;                            // +0x0c Zeit seit dem letzten Abschnitt
+    float saved_timer_ = 0.0f;                      // +0x10 (0x919 Leutnant tot merkt, 0x939 Resurrect holt zurück)
+    float run_time_ = 0.0f;                         // +0x14 Zeit seit Create (nur gezählt)
+    int state_ = 0;                                 // +0x18
+    bool first_sound_ = false;                      // +0x28
+    bool dropship_done_ = false;                    // +0x2c
+    bool ss2_ = false;                              // +0x30
+    bool trooper_sound_ = false;                    // +0x34
+    bool ss2a_ = false;                             // +0x38
+    bool ss3_ = false;                              // +0x3c
+    bool ss4_ = false;                              // +0x40
+    bool cleared_ = false;                          // +0x48 alle Löcher zerstört ("Unit entering SS6")
+    bool flag_4c_ = false;                          // +0x4c (Create 1, alle Löcher 0, 0x928 1; nicht gelesen)
+    bool retrieval_done_ = false;                   // +0x54 Sequenz ret-in zu Ende
+    int bugholes_left_ = 0;                         // +0x60
+    int objective_line_ = -1;                       // Text +0x68 (char[]): zuletzt gezeigte Zeile, bei "%s %d %s" 0x292
+    std::string objective_text_;                    // Text +0x68 zusammengesetzt (leer, wenn eine Zeile gilt)
+    std::optional<vec3> rzone_;                     // +0x168 Knoten RZone
+    bool dropship_playing_ = false;                 // +0x1a4 Instanz der Sequenz DropShip (0x92c prüft sie)
+    bool sequence_busy_ = false;                    // +0x1dc
+    int rzone_leave_ = 0;                           // +0x1e0 (0x914 SS7 nach "SS6"; nicht gelesen)
+    float flyby_timer_ = 0.0f;                      // +0x224
+    float flyby_delay_ = 0.0f;                      // +0x228
+    bool flyby_active_ = false;                     // +0x22c
     std::array<game::units::UnitId, 3> group_a_{};  // +0x230 Soldaten am Knoten SS2B
     std::array<game::units::UnitId, 3> group_b_{};  // +0x23c Soldaten am Knoten SS2C
-    float trooper_timer_ = 0.0f;      // +0x260
-    bool group_a_moved_ = false;      // +0x264
-    bool group_b_moved_ = false;      // +0x268
-    float effect_delay_ = 0.0f;       // +0x298
-    float effect_timer_ = 0.0f;       // +0x29c
+    float trooper_timer_ = 0.0f;                    // +0x260
+    bool group_a_moved_ = false;                    // +0x264
+    bool group_b_moved_ = false;                    // +0x268
+    float effect_delay_ = 0.0f;                     // +0x298
+    float effect_timer_ = 0.0f;                     // +0x29c
 
     // Engine: Zeiger der Ereigniswarteschlange, gezählte Löcher, erste Landung, ret-in gestartet.
     uint64_t cursor_ = 0;

@@ -22,7 +22,9 @@ std::vector<ScreenVertex> poly(int n, float tag = 0.0f) {
     return v;
 }
 
-std::vector<float> zs(int n, float z) { return std::vector<float>(static_cast<size_t>(n), z); }
+std::vector<float> zs(int n, float z) {
+    return std::vector<float>(static_cast<size_t>(n), z);
+}
 
 std::vector<int> passes_of(const DrawList& l) {
     std::vector<int> r;
@@ -36,8 +38,12 @@ std::vector<uint32_t> textures_of(const DrawList& l) {
     return r;
 }
 
-bool same(const std::vector<int>& a, const std::vector<int>& b) { return a == b; }
-bool same(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) { return a == b; }
+bool same(const std::vector<int>& a, const std::vector<int>& b) {
+    return a == b;
+}
+bool same(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
+    return a == b;
+}
 
 // Eine Fläche in jeden Durchgang, Textur = Index + 1.
 void fill_all_passes(DrawQueue& q) {
@@ -68,8 +74,8 @@ TEST("render: Fachberechnung, Grenzen und 0x3ff") {
     CHECK_EQ(sort_bin(0.0f), 0);
     CHECK_EQ(sort_bin(0.25f), 256);
     CHECK_EQ(sort_bin(1023.4f / 1024.0f), 1023);
-    CHECK_EQ(sort_bin(1.0f), 0x3ff);                 // 1024 -> höchstens 0x3ff
-    CHECK_EQ(sort_bin(1023.5f / 1024.0f), 0x3ff);    // rundet auf 1024, dann 0x3ff
+    CHECK_EQ(sort_bin(1.0f), 0x3ff);               // 1024 -> höchstens 0x3ff
+    CHECK_EQ(sort_bin(1023.5f / 1024.0f), 0x3ff);  // rundet auf 1024, dann 0x3ff
     CHECK_EQ(sort_bin(5.0f), 0x3ff);
     CHECK_EQ(sort_bin(1e30f), 0x3ff);
     // ABWEICHUNG (Original: Index vor dem Feld): negativ und NaN ergeben Fach 0.
@@ -231,7 +237,7 @@ TEST("render: Flush-Arten liefern genau ihre Pässe") {
         q.flush(FlushKind::All, out);
         CHECK(same(passes_of(out), kAllUnsorted));
         CHECK_EQ(q.pending_vertices(Pass::AlphaSorted), 4u);  // nicht betroffen
-        q.flush(FlushKind::Alpha, out);                        // an dieselbe Liste angehängt
+        q.flush(FlushKind::Alpha, out);                       // an dieselbe Liste angehängt
         std::vector<int> expect = kAllUnsorted;
         expect.push_back(12);
         CHECK(same(passes_of(out), expect));

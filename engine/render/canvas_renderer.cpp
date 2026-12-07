@@ -11,9 +11,9 @@
 // der Reihenfolge der ersten Nutzung (render/draw_queue.h, node_draw_batches_10009b00); im Original ordnet darum nur
 // das z der Aufrufe die Oberfläche (0x52a000: Rahmen 2.0, Knopfleiste 1.5, Text 1.0). Der Canvas verspricht dagegen
 // Malerreihenfolge innerhalb einer Ebene. Darum schickt der Adapter den HUD-Durchgang ab (Renderer::flush_hud), bevor
-// ein Viereck mit einer anderen Textur als das vorige kommt; so bleibt die Reihenfolge der Aufrufe erhalten. Voraussetzung
-// wie im Original (view_draw 0x5363c0 schickt am Ende jedes Ansichtsknotens ab): was hinter der Oberfläche liegt
-// (Welt), ist vor dem ersten Canvas-Aufruf eines Bildes schon abgeschickt.
+// ein Viereck mit einer anderen Textur als das vorige kommt; so bleibt die Reihenfolge der Aufrufe erhalten.
+// Voraussetzung wie im Original (view_draw 0x5363c0 schickt am Ende jedes Ansichtsknotens ab): was hinter der
+// Oberfläche liegt (Welt), ist vor dem ersten Canvas-Aufruf eines Bildes schon abgeschickt.
 #include "render/canvas_renderer.h"
 
 #include "render/canvas_clip.h"
@@ -26,15 +26,17 @@ namespace restta::render {
 
 namespace {
 
-ClipRect to_clip(const ui::RectF& r) { return {r.x0, r.y0, r.x1, r.y1}; }
+ClipRect to_clip(const ui::RectF& r) {
+    return {r.x0, r.y0, r.x1, r.y1};
+}
 
 }  // namespace
 
 struct CanvasRenderer::Impl {
     Renderer& renderer;
-    std::vector<ClipRect> clips;   // wirksames Rechteck je Stufe (schon mit der äußeren geschnitten)
+    std::vector<ClipRect> clips;  // wirksames Rechteck je Stufe (schon mit der äußeren geschnitten)
     int layer = 0;
-    bool pending = false;          // seit dem letzten flush_hud Vierecke eingereicht
+    bool pending = false;  // seit dem letzten flush_hud Vierecke eingereicht
     TextureId pending_texture = kNoTexture;
 
     explicit Impl(Renderer& r) : renderer(r) {}
@@ -86,7 +88,8 @@ void CanvasRenderer::quad_rotated(ui::TextureId texture, const ui::RectF& dst, c
                                   float angle, float pivot_x, float pivot_y) {
     Impl& m = *impl_;
     if (!(dst.x1 > dst.x0) || !(dst.y1 > dst.y0)) return;
-    const std::array<CanvasVertex, 4> c = rotate_corners(quad_corners(to_clip(dst), to_clip(uv)), angle, pivot_x, pivot_y);
+    const std::array<CanvasVertex, 4> c =
+        rotate_corners(quad_corners(to_clip(dst), to_clip(uv)), angle, pivot_x, pivot_y);
     if (m.clips.empty()) {
         m.submit(texture, c, colour);
         return;
@@ -114,10 +117,16 @@ void CanvasRenderer::pop_clip() {
     if (!impl_->clips.empty()) impl_->clips.pop_back();
 }
 
-void CanvasRenderer::set_layer(int sort_key) { impl_->layer = sort_key; }
+void CanvasRenderer::set_layer(int sort_key) {
+    impl_->layer = sort_key;
+}
 
-int CanvasRenderer::clip_depth() const { return static_cast<int>(impl_->clips.size()); }
+int CanvasRenderer::clip_depth() const {
+    return static_cast<int>(impl_->clips.size());
+}
 
-int CanvasRenderer::layer() const { return impl_->layer; }
+int CanvasRenderer::layer() const {
+    return impl_->layer;
+}
 
 }  // namespace restta::render

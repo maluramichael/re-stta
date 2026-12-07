@@ -467,8 +467,8 @@ TEST("mission: C1M2 liest die Marken je Level aus Welle 7 nicht mehr") {
     // Ein umgestelltes Skript reagiert nur auf die Arten aus game/events.h (13.27 a). Die früheren Eingangsmarken
     // bleiben ohne Wirkung; geprüft wird hier, dass sie nichts auslösen.
     Run r;
-    for (const char* mark : {"dropship_landed", "sequence_end", "call_retrieval", "dropship_complete",
-                             "c1m2_show_asthetic"}) {
+    for (const char* mark :
+         {"dropship_landed", "sequence_end", "call_retrieval", "dropship_complete", "c1m2_show_asthetic"}) {
         GameEvent e;
         e.kind = EventKind::ScriptSignal;
         e.text = mark;
@@ -644,7 +644,7 @@ TEST("mission: C1M2 Tabellen und Logmarken gegen die Exe") {
     CHECK(in_code(kHandler, kHandlerSize, lef(0, v.asthetic_point.y)));
     CHECK(in_code(kHandler, kHandlerSize, lef(0, v.asthetic_point.z)));
     CHECK(in_code(kHandler, kHandlerSize, lef(0, v.damret_point.x)));
-    CHECK(in_code(kHandler, kHandlerSize, le32(0x68, 0x134)));                           // UNIMAN: Löcher zählen
+    CHECK(in_code(kHandler, kHandlerSize, le32(0x68, 0x134)));                            // UNIMAN: Löcher zählen
     CHECK(in_code(kHandler, kHandlerSize, {0x6a, static_cast<uint8_t>(v.sound_group)}));  // push 0x40
     CHECK(in_code(kHandler, kHandlerSize, {0x6a, static_cast<uint8_t>(v.battle_music)}));
     CHECK(in_code(kHandler, kHandlerSize, {0x6a, static_cast<uint8_t>(v.first_sound)}));
@@ -693,16 +693,13 @@ TEST("mission: C1M2 Tabellen und Logmarken gegen die Exe") {
     CHECK_EQ(exe.cstring(0x56de10), std::string(kC1m2Models[2]));
     CHECK_EQ(exe.cstring(0x56ddf4), std::string(kC1m2Models[3]));
     CHECK_EQ(exe.cstring(0x56dd30), std::string(kC1m2CountFormat));
-    for (const int line : {kC1m2TextCleared, kC1m2TextOneLeft, kC1m2TextCountHead, kC1m2TextCountTail,
-                           kC1m2TextRetrieval})
+    for (const int line :
+         {kC1m2TextCleared, kC1m2TextOneLeft, kC1m2TextCountHead, kC1m2TextCountTail, kC1m2TextRetrieval})
         CHECK(in_code(kHandler, kHandlerSize, le32(0x68, static_cast<uint32_t>(line))));
     // Logmarken, die das Skript wörtlich schreibt (ohne Zeilenumbruch).
     const std::vector<std::pair<uint32_t, std::string>> marks = {
-        {0x56dda4, "Unit entering SS2!"},
-        {0x56dd84, "Unit entering SS2A!"},
-        {0x56dd6c, "Unit entering SS3!"},
-        {0x56dd3c, "Unit entering SS6"},
-        {0x56dd54, "Dropship complete!"},
+        {0x56dda4, "Unit entering SS2!"}, {0x56dd84, "Unit entering SS2A!"}, {0x56dd6c, "Unit entering SS3!"},
+        {0x56dd3c, "Unit entering SS6"},  {0x56dd54, "Dropship complete!"},
     };
     for (const auto& [addr, text] : marks) {
         CHECK_EQ(exe.cstring(addr), text + "\n");
@@ -725,8 +722,8 @@ TEST("mission: C1M2 Zieltexte stehen in der Locale") {
     auto loc = game_data::load_locale(fs, game_data::Language::English);
     REQUIRE(loc.ok());
     // locale_get_string(n) (0x401730) ist Zeile n.
-    for (const int line : {kC1m2TextCleared, kC1m2TextOneLeft, kC1m2TextCountHead, kC1m2TextCountTail,
-                           kC1m2TextRetrieval})
+    for (const int line :
+         {kC1m2TextCleared, kC1m2TextOneLeft, kC1m2TextCountHead, kC1m2TextCountTail, kC1m2TextRetrieval})
         CHECK(!loc->line(line).empty());
 }
 

@@ -70,11 +70,18 @@ constexpr std::array<C1m7CameraKey, kC1m7CameraKeyCount> kCameraKeys = {{
     {0x574cc8, {896.676025f, 1141.15002f, 10.0f}, 0x574d10, {0.673482001f, 0.0385110006f, 0.0421429984f, 0.736995995f}},
     {0x574cd4, {813.801025f, 1217.38306f, 55.0f}, 0x574d20, {0.290926993f, -0.392450988f, -0.700953007f, 0.519622982f}},
     {0x574ce0, {900.997986f, 1153.55005f, 47.0f}, 0x574d30, {0.483821988f, 0.0179680008f, 0.0324719995f, 0.874378979f}},
-    {0x574cec, {1179.86304f, 792.249023f, 16.0720005f}, 0x574d40,
+    {0x574cec,
+     {1179.86304f, 792.249023f, 16.0720005f},
+     0x574d40,
      {0.610741019f, -0.295020998f, -0.319620013f, 0.661665022f}},
-    {0x574cf8, {511.468994f, 116.174004f, 33.0009995f}, 0x574d50,
+    {0x574cf8,
+     {511.468994f, 116.174004f, 33.0009995f},
+     0x574d50,
      {-0.0600950010f, 0.671899974f, 0.735265017f, -0.0657629967f}},
-    {0x574d04, {542.291016f, 11.6169996f, 35.8110008f}, 0x574d60, {0.626290023f, 0.115464002f, 0.139785007f, 0.758215010f}},
+    {0x574d04,
+     {542.291016f, 11.6169996f, 35.8110008f},
+     0x574d60,
+     {0.626290023f, 0.115464002f, 0.139785007f, 0.758215010f}},
 }};
 
 // clang-format off
@@ -139,7 +146,9 @@ constexpr C1m7Values kValues = {
 
 }  // namespace
 
-std::span<const C1m7Dialogue> c1m7_dialogues() { return kDialogues; }
+std::span<const C1m7Dialogue> c1m7_dialogues() {
+    return kDialogues;
+}
 
 const C1m7Dialogue* c1m7_dialogue(int number) {
     for (const C1m7Dialogue& d : kDialogues)
@@ -153,7 +162,9 @@ const C1m7Dialogue* c1m7_dialogue_tag(std::string_view tag) {
     return nullptr;
 }
 
-std::span<const C1m7Sequence> c1m7_sequences() { return kSequences; }
+std::span<const C1m7Sequence> c1m7_sequences() {
+    return kSequences;
+}
 
 const C1m7Sequence* c1m7_sequence(int32_t index) {
     for (const C1m7Sequence& q : kSequences)
@@ -161,10 +172,20 @@ const C1m7Sequence* c1m7_sequence(int32_t index) {
     return nullptr;
 }
 
-std::span<const C1m7CameraKey> c1m7_camera_keys() { return kCameraKeys; }
-std::span<const C1m7Point> c1m7_flares() { return kFlares; }
-std::span<const C1m7Point> c1m7_escort_targets() { return kEscortTargets; }
-std::span<const C1m7Point> c1m7_sigma5_targets() { return kSigma5Targets; }
-const C1m7Values& c1m7_values() { return kValues; }
+std::span<const C1m7CameraKey> c1m7_camera_keys() {
+    return kCameraKeys;
+}
+std::span<const C1m7Point> c1m7_flares() {
+    return kFlares;
+}
+std::span<const C1m7Point> c1m7_escort_targets() {
+    return kEscortTargets;
+}
+std::span<const C1m7Point> c1m7_sigma5_targets() {
+    return kSigma5Targets;
+}
+const C1m7Values& c1m7_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

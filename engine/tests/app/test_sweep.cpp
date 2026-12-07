@@ -1,9 +1,10 @@
 // Tests des Durchlaufs aller Einsätze (app/sweep.h, Startschalter --sweep, Entscheidung 13.19, Paket w7-ablauf): Liste
 // der Level, Ablauf über drei Level mit Attrappen (Start, N Ticks, Ende mit Neustart auf den nächsten, nach dem letzten
 // Programmende), Logzeilen, Zählung der Ereignisse und Einheiten, Ladefehler, Ende durch das Skript, Programmende vor
-// dem letzten Level, Debug-Befehl sweep, Fehlerzählung. Dazu ein Lauf mit echter Wurzel (game/flow), echtem Einsatz-Task
-// (mission/mission_task) und dem MissionHost der Engine (app/mission_host) über drei Level; die Szene ist eine Attrappe
-// mit dem Laufzeitzustand der Engine (app::MissionRuntime) und derselben Anbindung wie app::Engine (hook_sweep).
+// dem letzten Level, Debug-Befehl sweep, Fehlerzählung. Dazu ein Lauf mit echter Wurzel (game/flow), echtem
+// Einsatz-Task (mission/mission_task) und dem MissionHost der Engine (app/mission_host) über drei Level; die Szene ist
+// eine Attrappe mit dem Laufzeitzustand der Engine (app::MissionRuntime) und derselben Anbindung wie app::Engine
+// (hook_sweep).
 #include "test.h"
 
 #include "app/flow_host.h"
@@ -73,7 +74,9 @@ struct Probe {
     }
 };
 
-std::vector<SweepLevel> three_levels() { return {{"C1M1A", true}, {"C1M2", false}, {"C1M3", false}}; }
+std::vector<SweepLevel> three_levels() {
+    return {{"C1M1A", true}, {"C1M2", false}, {"C1M3", false}};
+}
 
 // Einheiten eines Einsatzes: zwei Soldaten des Strike-Teams (einer im Wegnetz), ein lebender und ein toter Bug, eine
 // Struktur.
@@ -98,7 +101,9 @@ void fill_units(u::UnitList& units) {
 }
 
 // Im Wegnetz: x >= 0 (Attrappe von nav::NavMesh::region_at).
-bool nav_right(vec3 p) { return p.x >= 0.0f; }
+bool nav_right(vec3 p) {
+    return p.x >= 0.0f;
+}
 
 }  // namespace
 
@@ -212,8 +217,9 @@ TEST("app: Durchlauf zählt Schaden und Tote aus den Ereignissen, Fehler seit de
     events.begin_tick(102);
     s.tick(units, events, mission::MissionOutcome::Running, {});  // letzter Level: Programmende
     // Ohne Abfrage des Wegnetzes "?" (die Integration setzt sie, EngineMissionScene::set_nav_query).
-    CHECK(p.has("Durchlauf: C1M3 fertig, 3 Ticks, Einheiten 4 (Strike-Team 2, davon im Wegnetz ?), Bugs 1, Schaden 3, "
-                "Tote 1, Fehler 2"));
+    CHECK(
+        p.has("Durchlauf: C1M3 fertig, 3 Ticks, Einheiten 4 (Strike-Team 2, davon im Wegnetz ?), Bugs 1, Schaden 3, "
+              "Tote 1, Fehler 2"));
     CHECK(p.has("Durchlauf: 1 von 1 Einsätzen gelaufen"));
 
     // Zählung der Einheiten allein.
@@ -349,10 +355,9 @@ TEST("app: Durchlauf: Debug-Befehl sweep (nur lesen)") {
     q.errors = 2;
     debug::Output out;
     (*cmd)(args, out);
-    const std::vector<std::string> want = {"aktiv: ja",      "zustand: läuft",     "einsatz: 2/3",
-                                           "level: C1M2",    "ticks: 17",          "ziel_ticks: 300",
-                                           "fertig: 1",      "fehler: 2",          "schaden: 0 (summe 0.0)",
-                                           "tote: 1"};
+    const std::vector<std::string> want = {
+        "aktiv: ja", "zustand: läuft", "einsatz: 2/3",           "level: C1M2", "ticks: 17", "ziel_ticks: 300",
+        "fertig: 1", "fehler: 2",      "schaden: 0 (summe 0.0)", "tote: 1"};
     CHECK(out.lines() == want);
     for (const std::string& l : out.lines()) std::printf("    sweep| %s\n", l.c_str());
 }
@@ -484,10 +489,13 @@ struct SweepBench {
                 copy(in, t);
             }
         });
-        kernel.register_class(game::kFrontEndClass, [this]() {
-            ++front_ends;
-            return std::make_unique<IdleTask>();
-        }, "Attrappe Front End");
+        kernel.register_class(
+            game::kFrontEndClass,
+            [this]() {
+                ++front_ends;
+                return std::make_unique<IdleTask>();
+            },
+            "Attrappe Front End");
         input::register_input_task_class(kernel);
         mission::register_mission_class(kernel, host);
         flow.register_classes();

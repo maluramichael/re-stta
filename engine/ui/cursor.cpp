@@ -56,12 +56,12 @@ struct MouseCursor::Impl {
     int frame = 0;               // 0x5b1eb8
     float anim_time = 0;         // 0x5b1eb4, Sekunden
 
-    int x = 0, y = 0;            // Cursor 0x5b1cd8/0x5b1cdc
-    uint8_t buttons = 0;         // Tasten 0x5b1cec
-    input::Rect area;            // Grenzen des Tooltips (Anzeige, L_479717)
+    int x = 0, y = 0;     // Cursor 0x5b1cd8/0x5b1cdc
+    uint8_t buttons = 0;  // Tasten 0x5b1cec
+    input::Rect area;     // Grenzen des Tooltips (Anzeige, L_479717)
 
     input::HoverTimer hover;
-    std::string tooltip;         // 0x5b1cfc; leer = Zeiger 0x5b1dfc ist 0
+    std::string tooltip;  // 0x5b1cfc; leer = Zeiger 0x5b1dfc ist 0
 };
 
 MouseCursor::MouseCursor() : impl_(std::make_unique<Impl>()) {}
@@ -111,7 +111,9 @@ void MouseCursor::set_shape(int shape) {
     impl_->anim_time = 0;
 }
 
-int MouseCursor::shape() const { return impl_->shape; }
+int MouseCursor::shape() const {
+    return impl_->shape;
+}
 
 void MouseCursor::set_tooltip(std::string_view text) {
     // ABWEICHUNG: Nachricht 0x17 kopiert ohne Grenze in den 256-Byte-Puffer 0x5b1cfc (dahinter liegt der Zeiger
@@ -157,9 +159,15 @@ void MouseCursor::tick(const input::InputFrame& in, float tick_seconds) {
     }
 }
 
-float MouseCursor::x() const { return static_cast<float>(impl_->x); }
-float MouseCursor::y() const { return static_cast<float>(impl_->y); }
-int MouseCursor::frame() const { return impl_->frame; }
+float MouseCursor::x() const {
+    return static_cast<float>(impl_->x);
+}
+float MouseCursor::y() const {
+    return static_cast<float>(impl_->y);
+}
+int MouseCursor::frame() const {
+    return impl_->frame;
+}
 
 void MouseCursor::draw(Canvas& canvas) const {
     const Impl& s = *impl_;
@@ -230,7 +238,8 @@ void MouseCursor::draw_tooltip(Canvas& canvas, const TextRenderer& text) const {
     // Links (quad_submit_53a900 in Boxgröße), Mitte gestreckt auf Textbreite x Höhe der Mitte (0x53ad60), rechts
     // an x + Gesamtbreite - rechte Breite (0x53a900). Die B2D-Lage der Boxen (+0x0c/+0x10) nutzt das Original nicht.
     if (left.present) canvas.quad(left.texture, RectF::xywh(x, y, left.w, left.h), left.uv, box_colour);
-    if (middle.present) canvas.quad(middle.texture, RectF::xywh(x + left.w, y, text_w, middle.h), middle.uv, box_colour);
+    if (middle.present)
+        canvas.quad(middle.texture, RectF::xywh(x + left.w, y, text_w, middle.h), middle.uv, box_colour);
     if (right.present) {
         canvas.quad(right.texture, RectF::xywh(x + total_w - right.w, y, right.w, right.h), right.uv, box_colour);
     }

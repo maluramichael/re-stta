@@ -1,7 +1,7 @@
 // Sprache des Sprechkopfs (audio/voice.h): Länge aus dem WAV-Kopf in Ticks, Ende ohne Gerät (Entscheidung 13.11),
 // Regel des Originals bei einem zweiten Dialog (0x530700, 0x1713), mit RESTTA_DATA die Sprachdateien von C1M1A.
-#include "test.h"
 #include "exe_image.h"
+#include "test.h"
 
 #include "audio/sound_def.h"
 #include "audio/sound_system.h"
@@ -28,7 +28,9 @@ void put32(std::vector<uint8_t>& b, uint32_t v) {
     put16(b, v & 0xffff);
     put16(b, v >> 16);
 }
-void put_tag(std::vector<uint8_t>& b, const char* t) { b.insert(b.end(), t, t + 4); }
+void put_tag(std::vector<uint8_t>& b, const char* t) {
+    b.insert(b.end(), t, t + 4);
+}
 
 // PCM 16 Bit mono mit konstantem Wert.
 std::vector<uint8_t> pcm_wav(int frames, int rate, int16_t value = 1000) {
@@ -102,8 +104,8 @@ TEST("audio: Voice Dauer aus dem WAV-Kopf in Ticks") {
     CHECK_EQ(audio::speech_ticks(22051, 22050), 31);
     CHECK_EQ(audio::speech_ticks(22050, 22050), 30);
     CHECK_EQ(audio::speech_ticks(1, 44100), 1);
-    CHECK_EQ(audio::speech_ticks(0, 44100), 1);   // Ende frühestens im nächsten Tick
-    CHECK_EQ(audio::speech_ticks(1000, 0), 0);    // keine Rate
+    CHECK_EQ(audio::speech_ticks(0, 44100), 1);  // Ende frühestens im nächsten Tick
+    CHECK_EQ(audio::speech_ticks(1000, 0), 0);   // keine Rate
     CHECK_EQ(audio::speech_ticks(44100, 22050, 60), 120);
     CHECK_EQ(audio::missing_speech_ticks(), 90);  // 13.11: 3 s
     // Kein WAV: keine Länge.
@@ -178,7 +180,8 @@ TEST("audio: Voice kurzer Ton blendet vor dem vollen Einblenden aus") {
         CHECK_EQ(ticks_until_finished(v), static_cast<int>(predicted));
     }
     // n = 3: Deckkraft 0,13, 0,27, 0,4, dann endet der Ton; 0,27, 0,13, rechnerisch 0 im 6. Tick. In float bleibt
-    // nach drei Schritten zu 0,1333 ein Rest über 0, die Klemme greift erst im 7. (das Original rechnet ebenso in float).
+    // nach drei Schritten zu 0,1333 ein Rest über 0, die Klemme greift erst im 7. (das Original rechnet ebenso in
+    // float).
     FakeOutput out;
     out.lengths[7] = {3000, 30000};
     audio::Voice v(out);
@@ -207,7 +210,7 @@ TEST("audio: Voice Zeilen eines Ablaufs nacheinander, Abschlusswert") {
     CHECK_EQ(ticks_until_finished(v), 68);
     REQUIRE(v.finished().size() == 1u);
     CHECK_EQ(v.finished()[0].end_value, 42);  // 0x1717 meldet +0x04 des Abschlusseintrags
-    CHECK_EQ(out.duck_on, 1);                  // einmal für den ganzen Ablauf
+    CHECK_EQ(out.duck_on, 1);                 // einmal für den ganzen Ablauf
     CHECK_EQ(out.duck_off, 1);
 }
 
@@ -278,8 +281,7 @@ TEST("audio: SoundSystemSpeech Länge, Dialogbus und Absenken") {
     files::FileSystem fs(test::temp_dir("audio_voice_sss"));
     // sounddef mit allen Einträgen auf Lautstärke 255.
     std::string def = "[SoundEffectRunTimeBindingData]\r\n";
-    for (int n = 0; n < audio::kSoundDefCount; ++n)
-        def += "File" + std::to_string(n) + "=200,255,1,0,10000   ;T\r\n";
+    for (int n = 0; n < audio::kSoundDefCount; ++n) def += "File" + std::to_string(n) + "=200,255,1,0,10000   ;T\r\n";
     REQUIRE(fs.write_text(audio::kSoundDefPath, def));
     REQUIRE(fs.write_all(audio::effect_def(65)->path, pcm_wav(22050, 22050, 8000)));
 

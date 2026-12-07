@@ -84,10 +84,24 @@ inline constexpr std::string_view kSignalC3m4Escort = "c3m4_escort";
 
 // Bits +0x00.
 enum C3m4Event : uint32_t {
-    kC3m4TalkDone = 0x2, kC3m4Clear = 0x4, kC3m4Ss1Said = 0x8, kC3m4Ss2Said = 0x10, kC3m4ChengShip = 0x20,
-    kC3m4ChengDown = 0x40, kC3m4Orders = 0x80, kC3m4Ss5Said = 0x200, kC3m4Ss3Said = 0x400, kC3m4Battle = 0x1800,
-    kC3m4Victor = 0x2000, kC3m4AtRamp = 0x4000, kC3m4Respawning = 0x8000, kC3m4Ss4Said = 0x10000,
-    kC3m4Pan = 0x20000, kC3m4Failed = 0x80000, kC3m4ZoneLocked = 0x100000, kC3m4Complete = 0x2000000,
+    kC3m4TalkDone = 0x2,
+    kC3m4Clear = 0x4,
+    kC3m4Ss1Said = 0x8,
+    kC3m4Ss2Said = 0x10,
+    kC3m4ChengShip = 0x20,
+    kC3m4ChengDown = 0x40,
+    kC3m4Orders = 0x80,
+    kC3m4Ss5Said = 0x200,
+    kC3m4Ss3Said = 0x400,
+    kC3m4Battle = 0x1800,
+    kC3m4Victor = 0x2000,
+    kC3m4AtRamp = 0x4000,
+    kC3m4Respawning = 0x8000,
+    kC3m4Ss4Said = 0x10000,
+    kC3m4Pan = 0x20000,
+    kC3m4Failed = 0x80000,
+    kC3m4ZoneLocked = 0x100000,
+    kC3m4Complete = 0x2000000,
 };
 
 class C3m4Script final : public C3mScript {
@@ -118,15 +132,15 @@ private:
     void send_victor(ScriptHost& host);
     void fail(ScriptHost& host, int line);
 
-    int phase_ = 0;             // +0x84
-    uint32_t events_ = 0;       // +0x00
-    float since_ = 0.0f;        // +0x60
-    float respawn_time_ = 0.0f; // +0x78
-    float talk_time_ = 0.0f;    // +0x138
-    float resend_time_ = 0.0f;  // +0x80
+    int phase_ = 0;                                      // +0x84
+    uint32_t events_ = 0;                                // +0x00
+    float since_ = 0.0f;                                 // +0x60
+    float respawn_time_ = 0.0f;                          // +0x78
+    float talk_time_ = 0.0f;                             // +0x138
+    float resend_time_ = 0.0f;                           // +0x80
     game::units::UnitId cheng_ = game::units::kNoUnit;   // +0x140
     game::units::UnitId victor_ = game::units::kNoUnit;  // +0x1c4
-    int plasma_ = 0;            // +0x1b4
+    int plasma_ = 0;                                     // +0x1b4
 };
 
 }  // namespace restta::mission::scripts

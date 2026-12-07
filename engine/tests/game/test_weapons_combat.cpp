@@ -24,15 +24,15 @@ using namespace restta::game::units;
 namespace {
 
 constexpr TypeId kSoldier = 122;
-constexpr TypeId kRifle = 190;        // Smart Rifle, Klasse 0xa0
-constexpr TypeId kLauncher = 160;     // Granatwerfer, Klasse 0x9b
+constexpr TypeId kRifle = 190;     // Smart Rifle, Klasse 0xa0
+constexpr TypeId kLauncher = 160;  // Granatwerfer, Klasse 0x9b
 constexpr TypeId kGrenadeAmmo = 2;
-constexpr TypeId kGrenade = 80;       // Klasse 0xb0
-constexpr TypeId kPlasmaBug = 21;     // Klasse 0x98
-constexpr TypeId kPlasmaWeapon = 153; // Klasse 0xac
-constexpr TypeId kPlasmaBall = 76;    // Typ 0x4c, Klasse 0xad
+constexpr TypeId kGrenade = 80;        // Klasse 0xb0
+constexpr TypeId kPlasmaBug = 21;      // Klasse 0x98
+constexpr TypeId kPlasmaWeapon = 153;  // Klasse 0xac
+constexpr TypeId kPlasmaBall = 76;     // Typ 0x4c, Klasse 0xad
 constexpr TypeId kBughole = 34;
-constexpr TypeId kVehicle = 55;       // ST_UNIT_TYPE_PE_CONSTRUCTION_VEHICLE (C3M4, Partei Computer)
+constexpr TypeId kVehicle = 55;  // ST_UNIT_TYPE_PE_CONSTRUCTION_VEHICLE (C3M4, Partei Computer)
 constexpr TypeId kRed = 44, kGreen = 43;
 
 AttrRecord& row(AttrTable& t, TypeId id) {
@@ -181,8 +181,8 @@ struct Fixture {
 // Strike-Team in Keilform um den Führer bei origin (Abstand 2 m wie Launch_V im Lauf C3M4), Blick +x.
 std::vector<UnitId> squad(Fixture& f, vec3 origin, TypeId weapon) {
     std::vector<UnitId> ids;
-    const vec3 offsets[] = {{-2, 2, 0}, {-2, -2, 0}, {-4, 4, 0}, {-4, -4, 0}, {-4, 0, 0}, {-6, 2, 0},
-                            {-6, -2, 0}, {-6, 6, 0}, {-6, -6, 0}, {-8, 0, 0}, {-8, 4, 0}};
+    const vec3 offsets[] = {{-2, 2, 0},  {-2, -2, 0}, {-4, 4, 0},  {-4, -4, 0}, {-4, 0, 0}, {-6, 2, 0},
+                            {-6, -2, 0}, {-6, 6, 0},  {-6, -6, 0}, {-8, 0, 0},  {-8, 4, 0}};
     for (const vec3& o : offsets) ids.push_back(f.soldier(origin + o, weapon));
     return ids;
 }
@@ -322,7 +322,7 @@ TEST("game: Granate explodiert an der Welt und trifft Einheiten im Umkreis samt 
     f.proj.launch(lp, f.tick);
     f.step(60);
     CHECK_EQ(f.proj.counters().world_hits, 1u);
-    CHECK(f.at(e).health < 50.0f);           // im Umkreis 15 m der Explosion an der Wand
+    CHECK(f.at(e).health < 50.0f);            // im Umkreis 15 m der Explosion an der Wand
     CHECK_NEAR(f.at(s).health, 50.0f, 0.0f);  // 20 m entfernt
     // Der Schütze selbst steht im Umkreis, wenn er zu nah zielt (fn_4a5280 kennt keine Partei, die Liste +0xf0 nur
     // die Granate selbst nicht).

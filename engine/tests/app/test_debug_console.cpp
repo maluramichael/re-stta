@@ -44,9 +44,8 @@ struct Fake {
                 return debug::Outcome::done();
             });
         }
-        r.add("wait", "wait", [](const debug::Args& a, debug::Output&) {
-            return debug::Outcome::frames(a.integer(0).value_or(0));
-        });
+        r.add("wait", "wait",
+              [](const debug::Args& a, debug::Output&) { return debug::Outcome::frames(a.integer(0).value_or(0)); });
         r.add("waitfor", "waitfor", [this](const debug::Args&, debug::Output&) {
             return debug::Outcome::pending([this] { return ready; }, 100, "waitfor");
         });
@@ -61,9 +60,8 @@ struct Fake {
             ran.push_back("key@" + std::to_string(t0) + (in_frame ? " im Bild" : ""));
             return debug::Outcome::pending([this, t0] { return tick >= t0 + 2; }, 100, "key");
         });
-        r.add("quit", "quit", [](const debug::Args& a, debug::Output&) {
-            return debug::Outcome::quit(a.integer(0).value_or(0));
-        });
+        r.add("quit", "quit",
+              [](const debug::Args& a, debug::Output&) { return debug::Outcome::quit(a.integer(0).value_or(0)); });
     }
 
     // Ein Bild: in_frame merkt sich, dass die Befehle dort laufen.

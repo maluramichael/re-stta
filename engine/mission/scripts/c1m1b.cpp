@@ -48,7 +48,9 @@ bool is_popup_type(int type) {
     return type == v.popup_blue || type == v.popup_green || type == v.popup_red;
 }
 
-bool in_pair(const int (&pair)[2], int v) { return v == pair[0] || v == pair[1]; }
+bool in_pair(const int (&pair)[2], int v) {
+    return v == pair[0] || v == pair[1];
+}
 
 }  // namespace
 
@@ -61,11 +63,12 @@ void C1m1bScript::create(ScriptHost& host) {
     *this = C1m1bScript{};
     cursor_ = host.events().next_seq();
     created_ = true;
-    if (const auto lz = host.node_position(kC1m1bNodeLz)) lz_ = *lz;           // foreach_result_488110, 0x5753e0
-    if (const auto rz = host.node_position("RZone")) rzone_ = *rz;            // 0x56ddcc
+    if (const auto lz = host.node_position(kC1m1bNodeLz)) lz_ = *lz;  // foreach_result_488110, 0x5753e0
+    if (const auto rz = host.node_position("RZone")) rzone_ = *rz;    // 0x56ddcc
     state_ = kC1m1bStateLaunch;
     // computer_types_2a_2c_collect_4e99a0: Symbol der Taktikkarte (Art 0xe) an jedem Klappziel der Partei Computer.
-    // ABWEICHUNG: Das Original legt höchstens 20 Symbole ab (+0xdc, +0x12c) und prüft die Grenze nicht; hier eine Liste.
+    // ABWEICHUNG: Das Original legt höchstens 20 Symbole ab (+0xdc, +0x12c) und prüft die Grenze nicht; hier eine
+    // Liste.
     host.units().for_each([&](const Unit& u) {
         if (u.side != Side::Computer || !is_popup_type(u.type)) return;
         target_icons_.push_back(u.id);
@@ -109,7 +112,9 @@ void C1m1bScript::on_event(ScriptHost& host, const GameEvent& e) {
                 on_restart(host);
             }
             break;
-        case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_finished(host, e);
+            break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
             if (u && u->side == Side::Human) {
@@ -119,14 +124,17 @@ void C1m1bScript::on_event(ScriptHost& host, const GameEvent& e) {
             if (is_popup_type(e.a)) on_target_killed(host, e.unit);
             break;
         }
-        case EventKind::UnitAwake: log_line(host, "C1M1B: Terran awake UnitID=%u", e.unit); break;  // 0x57b8bc
+        case EventKind::UnitAwake:
+            log_line(host, "C1M1B: Terran awake UnitID=%u", e.unit);
+            break;  // 0x57b8bc
         case EventKind::SequenceEnded:
             // 0xc13 (0x4e8df0 L_4e9538): nur die Logzeile. ABWEICHUNG: statt der Zeiger auf Task und Daten der Sequenz
             // stehen Kennung und 0 in der Zeile (Zeiger gibt es in der Engine nicht).
             log_line(host, "C1M1B: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", static_cast<unsigned>(e.a),
                      0u);  // 0x57b844
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -168,11 +176,16 @@ void C1m1bScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             ss2_pending_ = true;
             ss2_left_ = c1m1b_values().ss2_delay_ms / 1000.0;
             break;
-        case 6: bits_ |= kC1m1bBitLzReached; break;
+        case 6:
+            bits_ |= kC1m1bBitLzReached;
+            break;
         case 7:
         case 8:
-        case 9: state_ = kC1m1bStateFailed; break;
-        default: break;
+        case 9:
+            state_ = kC1m1bStateFailed;
+            break;
+        default:
+            break;
     }
 }
 
@@ -203,9 +216,12 @@ void C1m1bScript::targets_done(ScriptHost& host) {
 void C1m1bScript::on_wrong_weapon(ScriptHost& host, int weapon) {
     const C1m1bValues& v = c1m1b_values();
     int slot = -1;
-    if (in_pair(v.wrong_light_rifle, weapon)) slot = 0;
-    else if (in_pair(v.wrong_smart_rifle, weapon)) slot = 1;
-    else if (in_pair(v.wrong_missile, weapon)) slot = 2;
+    if (in_pair(v.wrong_light_rifle, weapon))
+        slot = 0;
+    else if (in_pair(v.wrong_smart_rifle, weapon))
+        slot = 1;
+    else if (in_pair(v.wrong_missile, weapon))
+        slot = 2;
     if (slot < 0 || wrong_[static_cast<size_t>(slot)]) return;
     wrong_[static_cast<size_t>(slot)] = true;
     if (slot == 2) {
@@ -220,9 +236,12 @@ void C1m1bScript::on_wrong_weapon(ScriptHost& host, int weapon) {
 // 0x929 "C1M1B: SGM_ST_MISSCONT_EVENT_TACTMAP_TIMER_EXPIRED." (0x57b884): SS7, SS8 oder SS9 nach dem Zähler +0x220.
 void C1m1bScript::on_timer_expired(ScriptHost& host) {
     host.log("C1M1B: SGM_ST_MISSCONT_EVENT_TACTMAP_TIMER_EXPIRED.");
-    if (restarts_ == 0) play(host, 7);
-    else if (restarts_ == 1) play(host, 8);
-    else if (restarts_ == 2) play(host, 9);
+    if (restarts_ == 0)
+        play(host, 7);
+    else if (restarts_ == 1)
+        play(host, 8);
+    else if (restarts_ == 2)
+        play(host, 9);
 }
 
 // 0x939: Zähler +0x220 weiter, neue Landung (0x4e9760); sind schon alle Klappziele zerstört, gleich Zustand 2.
@@ -266,7 +285,9 @@ void C1m1bScript::on_frame(ScriptHost& host, double seconds) {
 void C1m1bScript::step(ScriptHost& host) {
     const C1m1bValues& v = c1m1b_values();
     switch (state_) {
-        case kC1m1bStateLaunch: launch(host); return;
+        case kC1m1bStateLaunch:
+            launch(host);
+            return;
         case kC1m1bStateTargets: {
             // Restzeit der Taktikkarte (sound_get_volume_4f9dd0, 0xb21), Vergleich double <= Grenze.
             const double left = timer_running_ ? timer_left_ : 0.0;
@@ -287,7 +308,8 @@ void C1m1bScript::step(ScriptHost& host) {
             host.finish(MissionOutcome::Lost, "Mission failed");
             state_ = kC1m1bStateDone;
             return;
-        default: return;
+        default:
+            return;
     }
 }
 
@@ -353,13 +375,15 @@ std::string C1m1bScript::debug_state() const {
                   "c1m1b_zustand: %d\nc1m1b_bits: 0x%08x\nc1m1b_klappziele: %d\nc1m1b_restzeit: %.1f\n"
                   "c1m1b_zeitgeber: %s\nc1m1b_zeit: %.2f\nc1m1b_warnungen: %d%d%d\nc1m1b_falsche_waffe: %d%d%d\n"
                   "c1m1b_landepunkt: %.1f,%.1f,%.1f\nc1m1b_neustarts: %d",
-                  state_, bits_, targets_, timer_left_, timer_running_ ? "läuft" : "steht",
-                  static_cast<double>(timer_), warned_[0] ? 1 : 0, warned_[1] ? 1 : 0, warned_[2] ? 1 : 0,
-                  wrong_[0] ? 1 : 0, wrong_[1] ? 1 : 0, wrong_[2] ? 1 : 0, static_cast<double>(lz_.x),
-                  static_cast<double>(lz_.y), static_cast<double>(lz_.z), restarts_);
+                  state_, bits_, targets_, timer_left_, timer_running_ ? "läuft" : "steht", static_cast<double>(timer_),
+                  warned_[0] ? 1 : 0, warned_[1] ? 1 : 0, warned_[2] ? 1 : 0, wrong_[0] ? 1 : 0, wrong_[1] ? 1 : 0,
+                  wrong_[2] ? 1 : 0, static_cast<double>(lz_.x), static_cast<double>(lz_.y), static_cast<double>(lz_.z),
+                  restarts_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m1b() { return std::make_unique<C1m1bScript>(); }
+std::unique_ptr<MissionScript> make_c1m1b() {
+    return std::make_unique<C1m1bScript>();
+}
 
 }  // namespace restta::mission::scripts

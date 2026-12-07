@@ -18,7 +18,9 @@ uint32_t be32(const uint8_t* p) {
     return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]);
 }
 
-std::span<const uint8_t> bytes_of(const char* s) { return {reinterpret_cast<const uint8_t*>(s), std::strlen(s)}; }
+std::span<const uint8_t> bytes_of(const char* s) {
+    return {reinterpret_cast<const uint8_t*>(s), std::strlen(s)};
+}
 
 // Rohdaten aus dem IDAT-Block zurückholen (nur unkomprimierte Blöcke, wie der Schreiber sie erzeugt).
 std::vector<uint8_t> inflate_stored(const uint8_t* z, size_t n) {

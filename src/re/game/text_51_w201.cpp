@@ -32,16 +32,19 @@ auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
 auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
 auto* const thrustmain_draw_516ff0 = re::orig<int __cdecl(uint8_t* arg, uint8_t* obj)>(0x516ff0);
 auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
-auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
+auto* const file_load_dispatch_wrapper_545d20 =
+    re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
 auto* const dynamic_object_create_5400b0 = re::orig<int __cdecl(int, int, int, int, int, int)>(0x5400b0);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
 auto* const set_name_field_148_542720 = re::orig<char* __cdecl(int, const char*)>(0x542720);
 auto* const sound_play_plain_volume_4f4c10 = re::orig<int __cdecl(int, const void*)>(0x4f4c10);
 auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(void*, const char*)>(0x5401a0);
 auto* const call_5421a0_cb516e40_516e10 = re::orig<int __cdecl(void* p)>(0x516e10);
 auto* const entry_find_or_create_511c10 = re::orig<int __cdecl(int, int*, int)>(0x511c10);
 auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const node_slot_acquire_30_5165a0 = re::orig<int __cdecl(int a1, uint8_t* p, int idx)>(0x5165a0);
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
 auto* const quat_rotate_vec3_53d050 = re::orig<float* __cdecl(const float*, const float*, float*)>(0x53d050);
@@ -53,8 +56,8 @@ auto* const entries_clear_bit1_by_key_51cba0 = re::orig<int __cdecl(int, int)>(0
 auto* const node_recycle_by_key_511d90 = re::orig<int __cdecl(int)>(0x511d90);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);  // Ergebnis in ST0
-auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);  // Ergebnis in ST0
-auto* const fpu_atan2 = re::orig<double __cdecl(float, float)>(0x53c590);  // Ergebnis in ST0
+auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);                  // Ergebnis in ST0
+auto* const fpu_atan2 = re::orig<double __cdecl(float, float)>(0x53c590);        // Ergebnis in ST0
 auto* const table_entry_by_name_51bb70 = re::orig<char* __cdecl(uint8_t*, const char*)>(0x51bb70);
 auto* const global_5b7ecc_get = re::orig<int __cdecl()>(0x4f0030);
 auto* const global_5b1908_get = re::orig<int __cdecl()>(0x402d40);
@@ -74,13 +77,15 @@ auto* const __ftol = re::orig<int __cdecl()>(0x54dd50);  // Argument und Ergebni
 
 int __cdecl ds10ship_thrusters_5155d0(void* data, void* state, int which);
 
-// DS10-Schiff: Nachrichtenfunktion (self+0x2c -> +0x8 = Zustand st, Sprungtabellen 0x515548/0x51556c/0x51558c als cmp/je-Kette).
-// Erzeugen (StartBackThrusters, Timer, Sprite thrusters2.ppm), Abschuss ("DS10ship killed!"), Rahmen-Update (Sound, Lage, Bremsdüse),
-// Schubdüsen über 0x5155d0, Modell Export/Pows/DS10.pow laden, Tür/Landung/Objektmeldungen; am Ende immer 0x538140.
-// Rückgabe: EAX wie im Original (Ergebnis von 0x538140).
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
+// DS10-Schiff: Nachrichtenfunktion (self+0x2c -> +0x8 = Zustand st, Sprungtabellen 0x515548/0x51556c/0x51558c als
+// cmp/je-Kette). Erzeugen (StartBackThrusters, Timer, Sprite thrusters2.ppm), Abschuss ("DS10ship killed!"),
+// Rahmen-Update (Sound, Lage, Bremsdüse), Schubdüsen über 0x5155d0, Modell Export/Pows/DS10.pow laden,
+// Tür/Landung/Objektmeldungen; am Ende immer 0x538140. Rückgabe: EAX wie im Original (Ergebnis von 0x538140).
+// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur
+// DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x514780
-__declspec(naked) int __cdecl ds10ship_message_514780(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl ds10ship_message_514780(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x15c
         push ebx
@@ -1222,9 +1227,10 @@ __declspec(naked) int __cdecl ds10ship_message_514780(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x514780, ds10ship_message_514780, "81 ec 5c 01 00 00");
 
-// DS10-Schiff: Schubdüsen-Effekte (thrustmain1/thrustmain4/thrustbrake1) für den Zustand state aktualisieren, which = 0 oder 1
-// (aus 0x514780). Lichter über 0x53ed30, Matrizen über 0x53c7d0/0x53c760, Zufall 0x54e0bf, Lautstärkegrenzen 0x55c324/0x55c30c.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
+// DS10-Schiff: Schubdüsen-Effekte (thrustmain1/thrustmain4/thrustbrake1) für den Zustand state aktualisieren, which = 0
+// oder 1 (aus 0x514780). Lichter über 0x53ed30, Matrizen über 0x53c7d0/0x53c760, Zufall 0x54e0bf, Lautstärkegrenzen
+// 0x55c324/0x55c30c. x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen;
+// abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x5155d0
 __declspec(naked) int __cdecl ds10ship_thrusters_5155d0(void* /*data*/, void* /*state*/, int /*which*/) {
     __asm {
@@ -2227,8 +2233,9 @@ __declspec(naked) int __cdecl ds10ship_thrusters_5155d0(void* /*data*/, void* /*
 }
 RE_HOOK(0x5155d0, ds10ship_thrusters_5155d0, "81 ec 34 01 00 00");
 
-// Schubdüsen-Effekte (ThrustMain1/thrustbrake2) für den Zustand state aktualisieren, gleiches Muster wie 0x5155d0 (Zähler state+0x60/+0x5c).
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
+// Schubdüsen-Effekte (ThrustMain1/thrustbrake2) für den Zustand state aktualisieren, gleiches Muster wie 0x5155d0
+// (Zähler state+0x60/+0x5c). x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe
+// verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x517d00
 __declspec(naked) int __cdecl thrusters_update_517d00(void* /*data*/, void* /*state*/, int /*which*/) {
     __asm {

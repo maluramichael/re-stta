@@ -25,9 +25,9 @@ namespace restta::audio {
 // Leseschleife in 0x4f3ab0; ebenso groß sind die Zähler 0x5b92b0 und die Samples 0x5ba074). Index = Effekt-ID.
 inline constexpr int kSoundDefCount = 812;
 
-inline constexpr std::string_view kSoundDefPath = "sound/sounddef.txt";                  // 0x586038
-inline constexpr std::string_view kSoundDefSection = "SoundEffectRunTimeBindingData";     // 0x585fd0
-inline constexpr std::string_view kSoundDefKeyPrefix = "File";                            // "File%d" 0x585ff0
+inline constexpr std::string_view kSoundDefPath = "sound/sounddef.txt";                // 0x586038
+inline constexpr std::string_view kSoundDefSection = "SoundEffectRunTimeBindingData";  // 0x585fd0
+inline constexpr std::string_view kSoundDefKeyPrefix = "File";                         // "File%d" 0x585ff0
 
 // Ein Eintrag; Felder in der Reihenfolge der Spalten. Die Zahlen bleiben roh wie im Original (keine Klemme), Regeln
 // über Bereiche gehören dem Nutzer (SoundSystem).

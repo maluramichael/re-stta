@@ -23,26 +23,26 @@ namespace restta::mission {
 
 // Ein Soldat des Strike-Teams am Ende des Einsatzes.
 struct SoldierResult {
-    int32_t platoon_slot = -1;                     // Unit::platoon_slot (Zählung wie mission/units.h)
+    int32_t platoon_slot = -1;  // Unit::platoon_slot (Zählung wie mission/units.h)
     game::units::UnitId unit = game::units::kNoUnit;
     game::units::TypeId type = game::units::kNoType;
     bool alive = true;
-    bool leader = false;                           // UnitLeader (Leutnant)
-    float health = 1.0f;                           // Unit::health am Ende
+    bool leader = false;  // UnitLeader (Leutnant)
+    float health = 1.0f;  // Unit::health am Ende
     float max_health = 1.0f;
-    int kills = 0;                                 // Einheiten der Gegenseite mit Unit::killer == unit
-    uint32_t shots = 0;                            // Summe WeaponState::shots
+    int kills = 0;       // Einheiten der Gegenseite mit Unit::killer == unit
+    uint32_t shots = 0;  // Summe WeaponState::shots
 };
 
 struct MissionResult {
-    std::string level;                             // Name der Leveltabelle ("C1M1A")
+    std::string level;  // Name der Leveltabelle ("C1M1A")
     MissionOutcome outcome = MissionOutcome::Running;
-    std::string outcome_reason;                    // MissionStatus::outcome_reason
-    bool training = false;                         // MissionHost::training
-    double seconds = 0.0;                          // MissionStatus::seconds
-    std::vector<SoldierResult> soldiers;           // Strike-Team (Side::Human, platoon_slot >= 0), Reihenfolge Kennung
-    int enemies_killed = 0;                        // tote Einheiten der Partei Computer
-    int soldiers_killed = 0;                       // tote Soldaten des Strike-Teams
+    std::string outcome_reason;           // MissionStatus::outcome_reason
+    bool training = false;                // MissionHost::training
+    double seconds = 0.0;                 // MissionStatus::seconds
+    std::vector<SoldierResult> soldiers;  // Strike-Team (Side::Human, platoon_slot >= 0), Reihenfolge Kennung
+    int enemies_killed = 0;               // tote Einheiten der Partei Computer
+    int soldiers_killed = 0;              // tote Soldaten des Strike-Teams
 };
 
 // Ergebnis aus dem Laufzeitzustand am Ende des Einsatzes (vor dem Abbau der Szene).

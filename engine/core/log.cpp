@@ -18,10 +18,14 @@ double g_start = -1.0;
 
 const char* tag(Level level) {
     switch (level) {
-    case Level::Debug: return "DEBUG ";
-    case Level::Warn: return "WARN ";
-    case Level::Error: return "FEHLER ";
-    default: return "";
+        case Level::Debug:
+            return "DEBUG ";
+        case Level::Warn:
+            return "WARN ";
+        case Level::Error:
+            return "FEHLER ";
+        default:
+            return "";
     }
 }
 
@@ -61,9 +65,15 @@ void close() {
     g_file = nullptr;
 }
 
-void set_level(Level level) { g_level = level; }
-Level level() { return g_level; }
-void set_echo(bool on) { g_echo = on; }
+void set_level(Level level) {
+    g_level = level;
+}
+Level level() {
+    return g_level;
+}
+void set_echo(bool on) {
+    g_echo = on;
+}
 
 void set_sink(Sink sink, void* user) {
     g_sink = sink;
@@ -77,12 +87,12 @@ void write(Level level, const char* fmt, ...) {
     va_end(args);
 }
 
-#define RESTTA_LOG_FN(name, lvl)          \
-    void name(const char* fmt, ...) {     \
-        va_list args;                     \
-        va_start(args, fmt);              \
-        vwrite(lvl, fmt, args);           \
-        va_end(args);                     \
+#define RESTTA_LOG_FN(name, lvl)      \
+    void name(const char* fmt, ...) { \
+        va_list args;                 \
+        va_start(args, fmt);          \
+        vwrite(lvl, fmt, args);       \
+        va_end(args);                 \
     }
 RESTTA_LOG_FN(debug, Level::Debug)
 RESTTA_LOG_FN(info, Level::Info)

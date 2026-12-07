@@ -10,9 +10,9 @@ namespace restta::input {
 
 namespace {
 
-constexpr float kHalfPi = 1.57079637f;     // 0x55c3c0 (0x3fc90fdb)
-constexpr float kPiF = 3.14159274f;        // 0x55c338 (0x40490fdb)
-constexpr float kTwoPiF = 6.28318548f;     // 0x55c47c (0x40c90fdb)
+constexpr float kHalfPi = 1.57079637f;          // 0x55c3c0 (0x3fc90fdb)
+constexpr float kPiF = 3.14159274f;             // 0x55c338 (0x40490fdb)
+constexpr float kTwoPiF = 6.28318548f;          // 0x55c47c (0x40c90fdb)
 constexpr double kTwoPiD = 6.2831854820251465;  // 0x55c500, 0x55c508 (negativ)
 
 // clamp_float_47b3f0: unter lo (auch NaN) wird lo, über hi wird hi.
@@ -51,25 +51,39 @@ int zoom_class(float distance) {
 
 float zoom_distance(int cls) {
     switch (cls) {
-    case 1: return CameraControl::kMinDistance;
-    case 2: return CameraControl::kMidDistance;
-    case 3: return CameraControl::kMaxDistance;
-    default: return -1.0f;
+        case 1:
+            return CameraControl::kMinDistance;
+        case 2:
+            return CameraControl::kMidDistance;
+        case 3:
+            return CameraControl::kMaxDistance;
+        default:
+            return -1.0f;
     }
 }
 
 float preset_offset(int n) {
     switch (n) {
-    case 1: return 2.35619450f;  // 0x55c774, 3pi/4
-    case 2: return kPiF;         // 0x55c338
-    case 3: return 3.92699099f;  // 0x55c770, 5pi/4
-    case 4: return kHalfPi;      // 0x55c3c0
-    case 5: return kPiF;         // 0x55c338 (mit Nicken pi/2)
-    case 6: return 4.71238899f;  // 0x55c76c, 3pi/2
-    case 7: return 0.785398185f; // 0x55c5b0, pi/4
-    case 8: return 0.0f;         // L_47b7dc: ohne Addition
-    case 9: return 5.49778748f;  // 0x55c768, 7pi/4
-    default: return 0.0f;
+        case 1:
+            return 2.35619450f;  // 0x55c774, 3pi/4
+        case 2:
+            return kPiF;  // 0x55c338
+        case 3:
+            return 3.92699099f;  // 0x55c770, 5pi/4
+        case 4:
+            return kHalfPi;  // 0x55c3c0
+        case 5:
+            return kPiF;  // 0x55c338 (mit Nicken pi/2)
+        case 6:
+            return 4.71238899f;  // 0x55c76c, 3pi/2
+        case 7:
+            return 0.785398185f;  // 0x55c5b0, pi/4
+        case 8:
+            return 0.0f;  // L_47b7dc: ohne Addition
+        case 9:
+            return 5.49778748f;  // 0x55c768, 7pi/4
+        default:
+            return 0.0f;
     }
 }
 
@@ -87,11 +101,15 @@ void CameraControl::change_distance(int v) {
 void CameraControl::wheel(int notches) {
     // ORIGINAL: send_626_by_sign_47ece0 sendet je Bild nur das Vorzeichen (Rad z > 0: -10, z < 0: +10), mehrere
     // Rasten in einem Takt zählen wie eine.
-    if (notches > 0) change_distance(-kWheelStep);
-    else if (notches < 0) change_distance(kWheelStep);
+    if (notches > 0)
+        change_distance(-kWheelStep);
+    else if (notches < 0)
+        change_distance(kWheelStep);
 }
 
-void CameraControl::drag_zoom(int dy) { change_distance(dy); }
+void CameraControl::drag_zoom(int dy) {
+    change_distance(dy);
+}
 
 // orbit_target_offset_47bd50: ohne Bit 0 und 3 der Verwaltung folgt der Blick dem Orbit (+0x44 = pi/2 - Nicken,
 // +0x48 = 0, +0x4c = Gieren + pi, ohne Faltung). Den Feinschliff mit dem Augpunkt (orbit_pitch_47bda0, nur für die
@@ -179,7 +197,9 @@ void CameraControl::center_next_group(CameraWorld& world) {
     group_ = next;
 }
 
-void CameraControl::dynamic_distance() { flags_ |= CameraDynamic; }  // L_47aeaf
+void CameraControl::dynamic_distance() {
+    flags_ |= CameraDynamic;
+}  // L_47aeaf
 
 void CameraControl::zoom_out() {  // L_47aeba
     int c = zoom_class(pose_.distance);
@@ -196,8 +216,10 @@ void CameraControl::zoom_in() {  // L_47aecb
 }
 
 void CameraControl::set_shift(bool held) {  // L_47aeef
-    if (held) flags_ |= CameraLook;
-    else flags_ &= ~static_cast<uint32_t>(CameraLook);
+    if (held)
+        flags_ |= CameraLook;
+    else
+        flags_ &= ~static_cast<uint32_t>(CameraLook);
     flags_ &= ~static_cast<uint32_t>(CameraFlag10);
 }
 
@@ -207,8 +229,8 @@ void CameraControl::preset(int n, const CameraWorld& world) {
     if (!world.group_direction(group_, v)) return;  // list_avg_vec3_47bb20 liefert 0: keine Wirkung
     // L_47b67a: Grundwinkel = acos(y / Länge), negiert bei x > 0 (Befehle d9 44 24 1c / d8 7c 24 78 in der Exe:
     // Zähler ist die zweite Komponente, Vorzeichen aus der ersten).
-    const float len = static_cast<float>(std::sqrt(static_cast<double>(v.x) * v.x + static_cast<double>(v.y) * v.y +
-                                                    static_cast<double>(v.z) * v.z));
+    const float len = static_cast<float>(
+        std::sqrt(static_cast<double>(v.x) * v.x + static_cast<double>(v.y) * v.y + static_cast<double>(v.z) * v.z));
     // ABWEICHUNG: Länge 0 (Richtungen heben sich auf) teilt im Original durch 0 und setzt NaN als Gieren; hier ohne
     // Wirkung wie ohne Gruppe. Das Verhältnis wird auf [-1, 1] begrenzt (Rundung, sonst NaN aus acos).
     if (!(len > 0.0f)) return;
@@ -231,7 +253,9 @@ void CameraControl::cut(const CameraPose& pose) {
     jump_ = true;
 }
 
-void CameraControl::tick(double dt, CameraWorld& world) { world.follow(pose_, flags_, group_, dt); }
+void CameraControl::tick(double dt, CameraWorld& world) {
+    world.follow(pose_, flags_, group_, dt);
+}
 
 bool CameraControl::take_jump() {
     const bool j = jump_;
@@ -240,8 +264,10 @@ bool CameraControl::take_jump() {
 }
 
 void CameraControl::publish(Interpolated<CameraPose>& out, uint64_t tick) {
-    if (take_jump()) out.reset(pose_);
-    else out.store(tick, pose_);
+    if (take_jump())
+        out.reset(pose_);
+    else
+        out.store(tick, pose_);
 }
 
 void CameraControl::drop_group(int group) {

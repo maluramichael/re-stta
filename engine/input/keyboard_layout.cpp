@@ -32,13 +32,33 @@ constexpr Tables make_tables() {
     put(t.us_shift, 0x1e, "ASDFGHJKL:\"~");
     put(t.us_shift, 0x2b, "|ZXCVBNM<>?");
     // DE: ß 0xdf, ´ 0xb4, ü 0xfc, ö 0xf6, ä 0xe4, § 0xa7, Ü 0xdc, Ö 0xd6, Ä 0xc4, ° 0xb0 (cp1252).
-    put(t.de, 0x02, "1234567890" "\xdf" "\xb4");
-    put(t.de, 0x10, "qwertzuiop" "\xfc" "+");
-    put(t.de, 0x1e, "asdfghjkl" "\xf6" "\xe4" "^");
+    put(t.de, 0x02,
+        "1234567890"
+        "\xdf"
+        "\xb4");
+    put(t.de, 0x10,
+        "qwertzuiop"
+        "\xfc"
+        "+");
+    put(t.de, 0x1e,
+        "asdfghjkl"
+        "\xf6"
+        "\xe4"
+        "^");
     put(t.de, 0x2b, "#yxcvbnm,.-");
-    put(t.de_shift, 0x02, "!\"" "\xa7" "$%&/()=?`");
-    put(t.de_shift, 0x10, "QWERTZUIOP" "\xdc" "*");
-    put(t.de_shift, 0x1e, "ASDFGHJKL" "\xd6" "\xc4" "\xb0");
+    put(t.de_shift, 0x02,
+        "!\""
+        "\xa7"
+        "$%&/()=?`");
+    put(t.de_shift, 0x10,
+        "QWERTZUIOP"
+        "\xdc"
+        "*");
+    put(t.de_shift, 0x1e,
+        "ASDFGHJKL"
+        "\xd6"
+        "\xc4"
+        "\xb0");
     put(t.de_shift, 0x2b, "'YXCVBNM;:_");
     for (Table* p : {&t.us, &t.us_shift, &t.de, &t.de_shift}) {
         (*p)[0x37] = '*';
@@ -61,7 +81,9 @@ constexpr uint16_t kCp1252High[32] = {
 
 }  // namespace
 
-Layout layout_from_locale_index(int index) { return index == 1 ? Layout::German : Layout::English; }
+Layout layout_from_locale_index(int index) {
+    return index == 1 ? Layout::German : Layout::English;
+}
 
 uint8_t char_for(Layout layout, Key key, bool shift) {
     const uint8_t k = key_index(key);
@@ -69,9 +91,13 @@ uint8_t char_for(Layout layout, Key key, bool shift) {
     return shift ? kTables.us_shift[k] : kTables.us[k];
 }
 
-bool types_char(Layout layout, Key key) { return char_for(layout, key, false) != 0 && char_for(layout, key, true) != 0; }
+bool types_char(Layout layout, Key key) {
+    return char_for(layout, key, false) != 0 && char_for(layout, key, true) != 0;
+}
 
-void swap_yz(std::array<bool, 256>& keys) { std::swap(keys[key_index(Key::Y)], keys[key_index(Key::Z)]); }
+void swap_yz(std::array<bool, 256>& keys) {
+    std::swap(keys[key_index(Key::Y)], keys[key_index(Key::Z)]);
+}
 
 Key swap_yz(Key key) {
     if (key == Key::Y) return Key::Z;

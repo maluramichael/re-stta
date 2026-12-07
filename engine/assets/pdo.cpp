@@ -19,10 +19,14 @@ std::string hex(uint64_t v) {
 
 // Passen count Sätze zu je bytes noch in den Leser? In 64 Bit gerechnet, damit große Anzahlen unter Win32 nicht
 // überlaufen und keine riesigen Vektoren angelegt werden.
-bool fits(const BinaryReader& r, uint64_t count, uint64_t bytes) { return count * bytes <= r.remaining(); }
+bool fits(const BinaryReader& r, uint64_t count, uint64_t bytes) {
+    return count * bytes <= r.remaining();
+}
 
 // Gespeicherter Offset muss auf die Stelle zeigen, an der der Ablauf von 0x5340e0 steht.
-bool offset_ok(const BinaryReader& r, uint32_t stored) { return stored == r.pos(); }
+bool offset_ok(const BinaryReader& r, uint32_t stored) {
+    return stored == r.pos();
+}
 
 PdoVertex read_vertex(BinaryReader& r) {
     PdoVertex v;
@@ -88,7 +92,8 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
     const uint32_t n = m.node_count;
 
     // Animationen (0x24), danach je Animation die Spurtabelle und die Schlüssel.
-    if (!fits(r, anim_count, kPdoAnimationBytes)) return Error{"pdo: " + std::to_string(anim_count) + " Animationen passen nicht"};
+    if (!fits(r, anim_count, kPdoAnimationBytes))
+        return Error{"pdo: " + std::to_string(anim_count) + " Animationen passen nicht"};
     m.animations.resize(anim_count);
     std::vector<uint32_t> track_offsets(anim_count);
     for (uint32_t i = 0; i < anim_count; ++i) {
@@ -103,7 +108,8 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
         if (!offset_ok(r, track_offsets[i]))
             return Error{"pdo: Spurtabelle von Animation " + std::to_string(i) + " bei " + hex(track_offsets[i]) +
                          " statt " + hex(r.pos())};
-        if (!fits(r, n, kPdoTrackEntryBytes)) return Error{"pdo: Spurtabelle von Animation " + std::to_string(i) + " passt nicht"};
+        if (!fits(r, n, kPdoTrackEntryBytes))
+            return Error{"pdo: Spurtabelle von Animation " + std::to_string(i) + " passt nicht"};
         std::vector<uint32_t> counts(n), offsets(n);
         for (uint32_t j = 0; j < n; ++j) {
             counts[j] = r.u32();
@@ -113,9 +119,10 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
         for (uint32_t j = 0; j < n; ++j) {
             if (!counts[j]) continue;
             if (!offset_ok(r, offsets[j]))
-                return Error{"pdo: Schlüssel von Animation " + std::to_string(i) + ", Spur " + std::to_string(j) + " bei " +
-                             hex(offsets[j]) + " statt " + hex(r.pos())};
-            if (!fits(r, counts[j], 4)) return Error{"pdo: Schlüssel von Animation " + std::to_string(i) + " passen nicht"};
+                return Error{"pdo: Schlüssel von Animation " + std::to_string(i) + ", Spur " + std::to_string(j) +
+                             " bei " + hex(offsets[j]) + " statt " + hex(r.pos())};
+            if (!fits(r, counts[j], 4))
+                return Error{"pdo: Schlüssel von Animation " + std::to_string(i) + " passen nicht"};
             auto& keys = a.tracks[j].keys;
             keys.resize(counts[j]);
             for (uint32_t& k : keys) k = r.u32();
@@ -123,7 +130,8 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
     }
 
     // Abschnitte (0x10), danach je Abschnitt die Knotensätze und je Knoten Eckpunkte und Dreiecke.
-    if (!fits(r, level_count, kPdoLevelBytes)) return Error{"pdo: " + std::to_string(level_count) + " Abschnitte passen nicht"};
+    if (!fits(r, level_count, kPdoLevelBytes))
+        return Error{"pdo: " + std::to_string(level_count) + " Abschnitte passen nicht"};
     m.levels.resize(level_count);
     std::vector<uint32_t> node_offsets(level_count);
     for (uint32_t k = 0; k < level_count; ++k) {
@@ -145,20 +153,23 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
         for (uint32_t j = 0; j < n; ++j) {
             PdoNode& node = l.nodes[j];
             const std::string at = where + ", Knoten " + std::to_string(j);
-            // ABWEICHUNG: Das Original setzt den Elternzeiger ungeprüft (blk + index * 0x7c); außerhalb ist hier ein Fehler.
+            // ABWEICHUNG: Das Original setzt den Elternzeiger ungeprüft (blk + index * 0x7c); außerhalb ist hier ein
+            // Fehler.
             if (parents[j] >= n) return Error{"pdo: Elternindex " + std::to_string(parents[j]) + " außerhalb, " + at};
             node.parent = parents[j] == j ? -1 : static_cast<int>(parents[j]);
             const uint32_t nv = node.raw[0x34 / 4], nt = node.raw[0x38 / 4];
             if (nv) {
                 if (!offset_ok(r, node.raw[0x64 / 4]))
-                    return Error{"pdo: Eckpunkte von " + at + " bei " + hex(node.raw[0x64 / 4]) + " statt " + hex(r.pos())};
+                    return Error{"pdo: Eckpunkte von " + at + " bei " + hex(node.raw[0x64 / 4]) + " statt " +
+                                 hex(r.pos())};
                 if (!fits(r, nv, kPdoVertexBytes)) return Error{"pdo: Eckpunkte von " + at + " passen nicht"};
                 node.vertices.resize(nv);
                 for (PdoVertex& v : node.vertices) v = read_vertex(r);
             }
             if (nt) {
                 if (!offset_ok(r, node.raw[0x68 / 4]))
-                    return Error{"pdo: Dreiecke von " + at + " bei " + hex(node.raw[0x68 / 4]) + " statt " + hex(r.pos())};
+                    return Error{"pdo: Dreiecke von " + at + " bei " + hex(node.raw[0x68 / 4]) + " statt " +
+                                 hex(r.pos())};
                 if (!fits(r, nt, kPdoTriangleBytes)) return Error{"pdo: Dreiecke von " + at + " passen nicht"};
                 node.triangles.resize(nt);
                 for (PdoTriangle& t : node.triangles) {
@@ -182,8 +193,8 @@ Result<PdoModel> parse_pdo(std::span<const uint8_t> file) {
     }
 
     if (!r.ok()) return Error{"pdo: Lesefehler"};
-    // ABWEICHUNG: Das Original übergeht Bytes zwischen dem Ende des Modells und dem Längenwort; hier ist das ein Fehler,
-    // weil es auf einen falschen Aufbau hindeutet (Daten: 322/322 Dateien enden genau dort).
+    // ABWEICHUNG: Das Original übergeht Bytes zwischen dem Ende des Modells und dem Längenwort; hier ist das ein
+    // Fehler, weil es auf einen falschen Aufbau hindeutet (Daten: 322/322 Dateien enden genau dort).
     if (r.pos() != word) return Error{"pdo: Modell endet bei " + hex(r.pos()) + ", Längenwort sagt " + hex(word)};
     return m;
 }

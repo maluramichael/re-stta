@@ -61,7 +61,7 @@ public:
 
     // ---------------------------------------------------------------- Ton (ohne audio::SoundSystem: nichts)
     virtual void play_effect(int effect_id) { (void)effect_id; }  // Index in sounddef.txt (Effekttabelle 0x597c78)
-    virtual void play_music(int track) { (void)track; }          // Index der Musiktabelle 0x59e218
+    virtual void play_music(int track) { (void)track; }           // Index der Musiktabelle 0x59e218
     virtual void stop_music() {}
     // Ladegruppen der Effekte (seit Vorbereitung Welle 5, additiv): Das Front End lädt beim Anlegen die Effekte der
     // Gruppe 8 und gibt sie beim Beenden frei (0x4f4550 bzw. 0x4f4590 aus 0x52abf0; Maske belegt w5-oberflaeche).
@@ -84,9 +84,9 @@ public:
         return false;
     }
 
-    // ---------------------------------------------------------------- Filme und Kampagne (seit Vorbereitung Welle 7, additiv)
-    // Ausgabe der Filme für den Filmbildschirm 0x32 (ui/movie_screen.h; Engine-Seite app/movie_output, Paket w7-film).
-    // nullptr: kein Filmspieler, Filme werden übersprungen.
+    // ---------------------------------------------------------------- Filme und Kampagne (seit Vorbereitung Welle 7,
+    // additiv) Ausgabe der Filme für den Filmbildschirm 0x32 (ui/movie_screen.h; Engine-Seite app/movie_output, Paket
+    // w7-film). nullptr: kein Filmspieler, Filme werden übersprungen.
     virtual MovieOutput* movie_output() { return nullptr; }
     // Ergebnis des zuletzt beendeten Einsatzes (mission/mission_result.h) für die Nachbesprechung (Modus 1, Seite 2;
     // Engine-Seite w7-ablauf, Auswertung w7-kampagne). nullptr, wenn in diesem Lauf noch kein Einsatz endete.

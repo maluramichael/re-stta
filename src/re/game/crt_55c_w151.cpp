@@ -27,8 +27,7 @@ auto* const crt_is_zero3_556c01 = re::orig<int __cdecl(const uint32_t*)>(0x556c0
 auto* const crt_shr96_556c1c = re::orig<int __cdecl(uint32_t*, int)>(0x556c1c);
 auto* const fn_55768d = re::orig<int __cdecl(void*, const char**, const char*, int, int, int, int)>(0x55768d);
 auto* const crt_dbl_to_ext_556f76 = re::orig<uint32_t* __cdecl(uint32_t*, const uint32_t*)>(0x556f76);
-auto* const crt_fn_557454 =
-    re::orig<void __cdecl(int, int, int, int, int, int, int, int, int, int, int)>(0x557454);
+auto* const crt_fn_557454 = re::orig<void __cdecl(int, int, int, int, int, int, int, int, int, int, int)>(0x557454);
 auto* const crt_isctype_54e73f = re::orig<int __cdecl(int, int)>(0x54e73f);
 auto* const crt_fn_557c3f = re::orig<int __cdecl(uint8_t, uint32_t, uint8_t)>(0x557c3f);
 auto* const crt_fldcw_mask_558e7d = re::orig<int __cdecl(int, int)>(0x558e7d);
@@ -60,7 +59,8 @@ int& g_dos_error_5ca9b0 = re::global<int>(0x5ca9b0);
 int& g_codepage_5caa58 = re::global<int>(0x5caa58);
 int& g_mb_active_5caa48 = re::global<int>(0x5caa48);
 int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
-uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+uint8_t*& g_lead_table_5ad7e0 =
+    re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
 uintptr_t* const g_osfile_table = reinterpret_cast<uintptr_t*>(0x86b1e0);
 unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
 
@@ -630,16 +630,30 @@ int __cdecl crt_fp_error_dispatch_557b5e(int op, int* info, const uint16_t* pcw)
     int cause = 0;
     switch (info[0]) {
         case 1:
-        case 5: cause = 8; break;
-        case 2: cause = 4; break;
-        case 3: cause = 0x11; break;
-        case 4: cause = 0x12; break;
-        case 7: info[0] = 1; break;
-        case 8: cause = 0x10; break;
-        default: break;
+        case 5:
+            cause = 8;
+            break;
+        case 2:
+            cause = 4;
+            break;
+        case 3:
+            cause = 0x11;
+            break;
+        case 4:
+            cause = 0x12;
+            break;
+        case 7:
+            info[0] = 1;
+            break;
+        case 8:
+            cause = 0x10;
+            break;
+        default:
+            break;
     }
     if (cause != 0) {
-        if (crt_handle_fp_exception_558c20(static_cast<unsigned>(cause), reinterpret_cast<double*>(info + 6), cw) == 0) {
+        if (crt_handle_fp_exception_558c20(static_cast<unsigned>(cause), reinterpret_cast<double*>(info + 6), cw) ==
+            0) {
             alignas(8) uint32_t rec[0x16] = {};
             if (op == 0x10 || op == 0x16 || op == 0x1d) {
                 const uint32_t f = rec[0xe];
@@ -649,7 +663,8 @@ int __cdecl crt_fp_error_dispatch_557b5e(int op, int* info, const uint16_t* pcw)
                 rec[0xe] &= 0xfffffffe;
             }
             crt_raise_fp_exception_55896d(rec, &cw, static_cast<uint32_t>(cause), static_cast<uint32_t>(op),
-                                          reinterpret_cast<const double*>(info + 2), reinterpret_cast<double*>(info + 6));
+                                          reinterpret_cast<const double*>(info + 2),
+                                          reinterpret_cast<double*>(info + 6));
         }
     }
     crt_fldcw_mask_558e7d(static_cast<int>(cw), 0xffff);
@@ -742,8 +757,8 @@ unsigned long __cdecl crt_strtoxl_557c87(const char* str, const char** end, unsi
     if ((flags & 8) == 0) {
         if (end != nullptr) q = s;
         acc = 0;
-    } else if ((flags & 4) != 0 ||
-               ((flags & 1) == 0 && (((flags & 2) != 0 && acc > 0x80000000u) || ((flags & 2) == 0 && acc > 0x7fffffffu)))) {
+    } else if ((flags & 4) != 0 || ((flags & 1) == 0 && (((flags & 2) != 0 && acc > 0x80000000u) ||
+                                                         ((flags & 2) == 0 && acc > 0x7fffffffu)))) {
         g_dos_error_5ca9ac = 0x22;
         if (flags & 1) {
             acc = 0xffffffffu;
@@ -1009,8 +1024,8 @@ char* __cdecl crt_getenv_558654(const char* name) {
     const size_t len = std::strlen(name);
     for (; *env != nullptr; env++) {
         if (std::strlen(*env) > len && (*env)[len] == '=' &&
-            mbsnbicoll_559038(reinterpret_cast<const unsigned char*>(*env), reinterpret_cast<const unsigned char*>(name),
-                              len) == 0) {
+            mbsnbicoll_559038(reinterpret_cast<const unsigned char*>(*env),
+                              reinterpret_cast<const unsigned char*>(name), len) == 0) {
             return *env + len + 1;
         }
     }
@@ -1203,17 +1218,33 @@ uint32_t* __cdecl crt_raise_fp_exception_55896d(uint32_t* rec, uint32_t* pcw, ui
     if (st & 0x10) rec[3] |= 2;
     if (st & 0x20) rec[3] |= 1;
     switch (*pcw & 0xc00) {
-        case 0: rec[0] &= 0xfffffffc; break;
-        case 0x400: rec[0] = (rec[0] & 0xfffffffd) | 1; break;
-        case 0x800: rec[0] = (rec[0] & 0xfffffffe) | 2; break;
-        case 0xc00: rec[0] |= 3; break;
-        default: break;
+        case 0:
+            rec[0] &= 0xfffffffc;
+            break;
+        case 0x400:
+            rec[0] = (rec[0] & 0xfffffffd) | 1;
+            break;
+        case 0x800:
+            rec[0] = (rec[0] & 0xfffffffe) | 2;
+            break;
+        case 0xc00:
+            rec[0] |= 3;
+            break;
+        default:
+            break;
     }
     switch (*pcw & 0x300) {
-        case 0: rec[0] = (rec[0] & 0xffffffeb) | 8; break;
-        case 0x200: rec[0] = (rec[0] & 0xffffffe7) | 4; break;
-        case 0x300: rec[0] &= 0xffffffe3; break;
-        default: break;
+        case 0:
+            rec[0] = (rec[0] & 0xffffffeb) | 8;
+            break;
+        case 0x200:
+            rec[0] = (rec[0] & 0xffffffe7) | 4;
+            break;
+        case 0x300:
+            rec[0] &= 0xffffffe3;
+            break;
+        default:
+            break;
     }
     rec[0] = ((op & 0xfff) << 5) | (rec[0] & 0xfffe001f);
     rec[8] |= 1;
@@ -1231,17 +1262,32 @@ uint32_t* __cdecl crt_raise_fp_exception_55896d(uint32_t* rec, uint32_t* pcw, ui
     if (rec[2] & 2) *pcw &= 0xffffffef;
     if (rec[2] & 1) *pcw &= 0xffffffdf;
     switch (rec[0] & 3) {
-        case 0: *pcw &= 0xfffff3ff; break;
-        case 1: *pcw = (*pcw & 0xfffff7ff) | 0x400; break;
-        case 2: *pcw = (*pcw & 0xfffffbff) | 0x800; break;
-        default: *pcw |= 0xc00; break;
+        case 0:
+            *pcw &= 0xfffff3ff;
+            break;
+        case 1:
+            *pcw = (*pcw & 0xfffff7ff) | 0x400;
+            break;
+        case 2:
+            *pcw = (*pcw & 0xfffffbff) | 0x800;
+            break;
+        default:
+            *pcw |= 0xc00;
+            break;
     }
     // Genauigkeit: das Original löscht hier mit 0xfffff3ff (Rundungsbits), nicht mit 0xfffffcff.
     switch ((rec[0] >> 2) & 7) {
-        case 0: *pcw = (*pcw & 0xfffff3ff) | 0x300; break;
-        case 1: *pcw = (*pcw & 0xfffff3ff) | 0x200; break;
-        case 2: *pcw &= 0xfffff3ff; break;
-        default: break;
+        case 0:
+            *pcw = (*pcw & 0xfffff3ff) | 0x300;
+            break;
+        case 1:
+            *pcw = (*pcw & 0xfffff3ff) | 0x200;
+            break;
+        case 2:
+            *pcw &= 0xfffff3ff;
+            break;
+        default:
+            break;
     }
     fld_fstp_copy(res, reinterpret_cast<const double*>(rec + 0x10));
     return rec;
@@ -1510,7 +1556,7 @@ int __cdecl crt_toupper_558ef6(int c) {
     }
     uint8_t out[4] = {};
     const int r = fn_55323b(g_mb_active_5caa48, 0x200, reinterpret_cast<const char*>(buf), len,
-                                   reinterpret_cast<char*>(out), 3, 0, 1);
+                            reinterpret_cast<char*>(out), 3, 0, 1);
     if (r == 0) return c;
     if (r == 1) return out[0];
     return (out[1] << 8) | out[0];
@@ -1786,7 +1832,8 @@ char* __cdecl fn_55bacd(char* s) {
             char* p = s;
             do {
                 const char c = *p;
-                if (static_cast<signed char>(c) >= 'A' && static_cast<signed char>(c) <= 'Z') *p = static_cast<char>(c + 0x20);
+                if (static_cast<signed char>(c) >= 'A' && static_cast<signed char>(c) <= 'Z')
+                    *p = static_cast<char>(c + 0x20);
                 p++;
             } while (*p != 0);
         }

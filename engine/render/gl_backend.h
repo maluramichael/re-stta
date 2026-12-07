@@ -124,8 +124,8 @@ public:
     static constexpr int kInterval = 4;
 
     struct Stats {
-        uint32_t updates = 0;     // Neuberechnungen des Rasters
-        double total_ms = 0.0;    // Zeit darin (Rücklesen, Mitteln, Hochladen, Kopieren)
+        uint32_t updates = 0;   // Neuberechnungen des Rasters
+        double total_ms = 0.0;  // Zeit darin (Rücklesen, Mitteln, Hochladen, Kopieren)
         double average_ms() const { return updates ? total_ms / updates : 0.0; }
     };
 

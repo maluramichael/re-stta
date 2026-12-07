@@ -14,7 +14,9 @@ T& at(P p, int offset) {
     return *reinterpret_cast<T*>((uintptr_t)(p) + offset);
 }
 
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr)); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr));
+}
 
 auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
 auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
@@ -35,7 +37,8 @@ auto* const strcmpi_crt = re::orig<int __cdecl(const char*, const char*)>(0x54e1
 auto* const fn_55ba20 = re::orig<int __cdecl(const char*, const char*, int)>(0x55ba20);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(int, int, int, int, int, int, uint32_t)>(0x5405b0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(int, int, int, int, int, int, uint32_t)>(0x5405b0);
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(int, int, float)>(0x5402d0);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(int)>(0x53f970);
 auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
@@ -63,7 +66,8 @@ auto* const tree_find_by_key_field_ec_54a410 = re::orig<int __cdecl(int, const c
 auto* const obj_sphere_walk2_549650 = re::orig<int __cdecl(int, int, uint32_t, int, int)>(0x549650);
 auto* const pos_quat_to_matrix4_53f580 = re::orig<int __cdecl(int, int)>(0x53f580);
 auto* const inverse_pos_quat_to_matrix4_53f500 = re::orig<int __cdecl(int, int)>(0x53f500);
-auto* const string_draw_minus_scaled_width_5386e0 = re::orig<int __cdecl(int, int, const char*, float, int, uint32_t, int)>(0x5386e0);
+auto* const string_draw_minus_scaled_width_5386e0 =
+    re::orig<int __cdecl(int, int, const char*, float, int, uint32_t, int)>(0x5386e0);
 auto* const table_instance_new_5379f0 = re::orig<int __cdecl(int, int, int, const void*, int)>(0x5379f0);
 auto* const node_foreach_others_set_flag31_4f15d0 = re::orig<int __cdecl(int, int)>(0x4f15d0);
 auto* const c3m5_stampeding_bug_setup_4e20a0 = re::orig<int __cdecl(int, int)>(0x4e20a0);
@@ -105,11 +109,15 @@ const float& k = re::global<const float>(0x55c944);
 
 // Tabelleneintrag 0xe0 (text_47.cpp): Rückruf ohne Wirkung, Rückgabe 0. Drei Byte, danach Füll-Bytes 0x90.
 // FUNCTION: STTA 0x472180
-int __cdecl return_0_472180() { return 0; }
+int __cdecl return_0_472180() {
+    return 0;
+}
 RE_HOOK(0x472180, return_0_472180, "33 c0 c3 90 90");
 
 // FUNCTION: STTA 0x402d00
-int __cdecl return_1_402d00() { return 1; }
+int __cdecl return_1_402d00() {
+    return 1;
+}
 RE_HOOK(0x402d00, return_1_402d00, "b8 01 00 00 00 c3");
 
 // Ereignisrückruf "bugholeexplode": Bit 8 in (*ctx)+0x38 setzen. Rückgabe *ctx (EAX).
@@ -123,7 +131,9 @@ RE_HOOK(0x46f270, event_flag38_set8_46f270, "8b 44 24 08 8b 00 83 48 38 08");
 
 // C1M1A: Meldung "Bug cage opened". Rückgabe: Ergebnis von bt_log.
 // FUNCTION: STTA 0x4e8670
-int __cdecl c1m1a_log_bug_cage_opened_4e8670() { return bt_log(str(0x57b38c)); }
+int __cdecl c1m1a_log_bug_cage_opened_4e8670() {
+    return bt_log(str(0x57b38c));
+}
 RE_HOOK(0x4e8670, c1m1a_log_bug_cage_opened_4e8670, "68 8c b3 57 00");
 
 // Zählrückruf für 0x541970: *n += 1, Rückgabe 1.
@@ -167,7 +177,9 @@ RE_HOOK(0x4e8380, c1m1a_log_move_pressed_4e8380, "e8 5b 57 00 00");
 
 // qsort-Vergleich (text_54.cpp): Feld +4 aufsteigend.
 // FUNCTION: STTA 0x547610
-int __cdecl cmp_field4_547610(int a, int b) { return at(a, 4) - at(b, 4); }
+int __cdecl cmp_field4_547610(int a, int b) {
+    return at(a, 4) - at(b, 4);
+}
 RE_HOOK(0x547610, cmp_field4_547610, "8b 44 24 04 8b 4c 24 08");
 
 // Kantenrückruf: c+8 = *d. Rückgabe 1.
@@ -188,7 +200,9 @@ RE_HOOK(0x488400, link_flag14_clear40_488400, "8b 44 24 0c 8b 48 14");
 
 // Sortiereintrag der Ansicht (text_53.cpp): 1, wenn (p+0x74)->+8 gesetzt ist, sonst -1.
 // FUNCTION: STTA 0x534d00
-int __cdecl view_field8_sign_534d00(int p) { return at(at(p, 0x74), 8) != 0 ? 1 : -1; }
+int __cdecl view_field8_sign_534d00(int p) {
+    return at(at(p, 0x74), 8) != 0 ? 1 : -1;
+}
 RE_HOOK(0x534d00, view_field8_sign_534d00, "8b 44 24 04 8b 48 74");
 
 // Rückruf der Nachricht 0x12b (text_4a.cpp): p+0x150 = 0, Rückgabe 1.
@@ -219,7 +233,9 @@ RE_HOOK(0x45bb30, event_end_set14_45bb30, "8b 44 24 08 8b 48 04");
 
 // qsort-Vergleich (text_49.cpp): Feld +0x58 der Einheiten absteigend.
 // FUNCTION: STTA 0x492370
-int __cdecl cmp_unit58_desc_492370(int* a, int* b) { return at(*b, 0x58) - at(*a, 0x58); }
+int __cdecl cmp_unit58_desc_492370(int* a, int* b) {
+    return at(*b, 0x58) - at(*a, 0x58);
+}
 RE_HOOK(0x492370, cmp_unit58_desc_492370, "8b 44 24 04 8b 54 24 08");
 
 // Knotenrückruf (text_43.cpp): b != d[1] -> d[3] = b. Rückgabe 1.
@@ -232,12 +248,16 @@ RE_HOOK(0x43f9d0, node_other_store_43f9d0, "8b 4c 24 10 8b 44 24 08");
 
 // qsort-Vergleich (text_48_w151.cpp): Feld +0x10 der Einheiten aufsteigend.
 // FUNCTION: STTA 0x48e870
-int __cdecl cmp_unit10_48e870(int* a, int* b) { return at(*a, 0x10) - at(*b, 0x10); }
+int __cdecl cmp_unit10_48e870(int* a, int* b) {
+    return at(*a, 0x10) - at(*b, 0x10);
+}
 RE_HOOK(0x48e870, cmp_unit10_48e870, "8b 44 24 04 8b 54 24 08");
 
 // C1M1A (obj_5b7f08_set3058): Nachricht 0x93a an die Mission.
 // FUNCTION: STTA 0x4e8360
-int __cdecl c1m1a_dispatch_93a_4e8360() { return input_dispatch(global_5b7ec8_get(), 0x93a, 0, 0); }
+int __cdecl c1m1a_dispatch_93a_4e8360() {
+    return input_dispatch(global_5b7ec8_get(), 0x93a, 0, 0);
+}
 RE_HOOK(0x4e8360, c1m1a_dispatch_93a_4e8360, "6a 00 6a 00 68 3a 09 00 00");
 
 // Knotenrückruf (text_47.cpp): *d = min(*d, c+8) (vorzeichenbehaftet). Rückgabe 1.
@@ -274,7 +294,9 @@ RE_HOOK(0x4d4c70, link_dir1_cb_4d4c70, "8b 44 24 0c 8b 4c 24 04");
 
 // Ereignisrückruf: Sound 800 an (**ctx)+0x18. Rückgabe: Ergebnis von sound_play_slot_plain_4f4870.
 // FUNCTION: STTA 0x500a00
-int __cdecl event_sound_800_500a00(int, int* ctx) { return sound_play_slot_plain_4f4870(800, at(ctx[0], 0) + 0x18); }
+int __cdecl event_sound_800_500a00(int, int* ctx) {
+    return sound_play_slot_plain_4f4870(800, at(ctx[0], 0) + 0x18);
+}
 RE_HOOK(0x500a00, event_sound_800_500a00, "8b 44 24 08 8b 08 8b 11");
 
 // qsort-Vergleich (text_54.cpp): Differenz der Gleitkommafelder +0x58, Bitmuster des float als int zurück.
@@ -576,17 +598,17 @@ RE_HOOK(0x408020, entry_copy_pos_size_408020, "8b 44 24 08 8b 4c 24 04");
 // FUNCTION: STTA 0x43d030
 int __cdecl kind_size_43d030(int kind) {
     switch (kind) {
-    case 0x14:
-    case 0x1a:
-    case 0x1c:
-        return 4;
-    case 0x1b:
-        return 8;
-    case 0x2b:
-    case 0x2c:
-        return 0xc;
-    default:
-        return 0;
+        case 0x14:
+        case 0x1a:
+        case 0x1c:
+            return 4;
+        case 0x1b:
+            return 8;
+        case 0x2b:
+        case 0x2c:
+            return 0xc;
+        default:
+            return 0;
     }
 }
 RE_HOOK(0x43d030, kind_size_43d030, "8b 44 24 04 83 c0 ec");
@@ -702,7 +724,8 @@ RE_HOOK(0x401a90, input_swap_keys_2c_15_401a90, "e8 1b fd ff ff");
 // Knotenrückruf: Knoten mit Byte +0xe == *d über 0x485d00 mit den Werten 0x56a318..0x56a320 laden. Rückgabe 1.
 // FUNCTION: STTA 0x4869c0
 int __cdecl ai_node_load_if_kind_4869c0(int, int b, int, uint32_t* d) {
-    if (b != 0 && at<uint8_t>(b, 0xe) == *d) ai_edit_node_load_registry_485d00(b, g_dat_56a318, g_dat_56a31c, g_dat_56a320);
+    if (b != 0 && at<uint8_t>(b, 0xe) == *d)
+        ai_edit_node_load_registry_485d00(b, g_dat_56a318, g_dat_56a31c, g_dat_56a320);
     return 1;
 }
 RE_HOOK(0x4869c0, ai_node_load_if_kind_4869c0, "8b 44 24 08 85 c0");
@@ -892,7 +915,8 @@ int __cdecl mission_target_dispatch_266_4e21d0(int, int, int c) {
 }
 RE_HOOK(0x4e21d0, mission_target_dispatch_266_4e21d0, "e8 0b b9 00 00");
 
-// Listeneintrag-Rückruf (text_40.cpp): 16 Farbbytes p+0x48.. = q+8..+0xb (viermal), Position p+0x14.. = q+0xc... Rückgabe 1.
+// Listeneintrag-Rückruf (text_40.cpp): 16 Farbbytes p+0x48.. = q+8..+0xb (viermal), Position p+0x14.. = q+0xc...
+// Rückgabe 1.
 // FUNCTION: STTA 0x408050
 int __cdecl entry_copy_color_pos_408050(int p, int q) {
     for (int i = 0; i < 4; ++i) {
@@ -1012,8 +1036,8 @@ int __cdecl c3m3_camera_end_cheng_4db4c0(int p) {
 }
 RE_HOOK(0x4db4c0, c3m3_camera_end_cheng_4db4c0, "56 e8 fa 66 01 00");
 
-// C3M3: Kamera auf Col. Cheng (p+0xf0): Block 0x5b859c (50, 8, 0, 60.0, &p+0xf0, 1), dann 0x4f19e0. Rückgabe EAX: dessen
-// Ergebnis bzw. 0.
+// C3M3: Kamera auf Col. Cheng (p+0xf0): Block 0x5b859c (50, 8, 0, 60.0, &p+0xf0, 1), dann 0x4f19e0. Rückgabe EAX:
+// dessen Ergebnis bzw. 0.
 // FUNCTION: STTA 0x4dad70
 int __cdecl c3m3_focus_cheng_4dad70(int p) {
     uint32_t* const cam = global_5b859c_addr();
@@ -1164,7 +1188,8 @@ int __cdecl c3m3_restore_suits_4db3d0() {
     void* const lst = reinterpret_cast<void*>(send_11b_49adc0() + 0xc);
     for (void* e = list_first(lst); e != nullptr; e = list_next(lst, e)) {
         const uint32_t f = at<uint32_t>(e, 0x18);
-        if ((f & 0xc8) == 0 && (f & 0x4000) == 0 && id_in_set_41f9f0(at(e, 0x1c)) == 0) input_dispatch(at(e, 0xcc), 0x27f, 0, 0);
+        if ((f & 0xc8) == 0 && (f & 0x4000) == 0 && id_in_set_41f9f0(at(e, 0x1c)) == 0)
+            input_dispatch(at(e, 0xcc), 0x27f, 0, 0);
     }
     return 0;
 }
@@ -1176,7 +1201,8 @@ int __cdecl c3m3_restore_troopers_4db360() {
     void* const lst = reinterpret_cast<void*>(send_11b_49adc0() + 0xc);
     for (void* e = list_first(lst); e != nullptr; e = list_next(lst, e)) {
         const uint32_t f = at<uint32_t>(e, 0x18);
-        if ((f & 0xc8) == 0 && (f & 0x4000) == 0 && id_in_set_41f9f0(at(e, 0x1c)) == 1) input_dispatch(at(e, 0xcc), 0x27f, 0, 0);
+        if ((f & 0xc8) == 0 && (f & 0x4000) == 0 && id_in_set_41f9f0(at(e, 0x1c)) == 1)
+            input_dispatch(at(e, 0xcc), 0x27f, 0, 0);
     }
     return 0;
 }
@@ -1212,21 +1238,24 @@ RE_HOOK(0x4db440, c3m3_units_319_1_4db440, "56 57 68 60 7e 57 00");
 // Rückgabe 1.
 // FUNCTION: STTA 0x5031b0
 int __cdecl door_d_dispatch_14_5031b0(int, int b, int c, int d) {
-    if (std::strcmp(reinterpret_cast<const char*>(b + 0x44), str(0x560c38)) == 0) input_dispatch(at(at(d, 0x14), 0xcc), 0x23d, c, 0);
+    if (std::strcmp(reinterpret_cast<const char*>(b + 0x44), str(0x560c38)) == 0)
+        input_dispatch(at(at(d, 0x14), 0xcc), 0x23d, c, 0);
     return 1;
 }
 RE_HOOK(0x5031b0, door_d_dispatch_14_5031b0, "8b 44 24 08 53 56 be 38 0c 56 00");
 
 // FUNCTION: STTA 0x504610
 int __cdecl door_d_dispatch_20_504610(int, int b, int c, int d) {
-    if (std::strcmp(reinterpret_cast<const char*>(b + 0x44), str(0x560c38)) == 0) input_dispatch(at(at(d, 0x20), 0xcc), 0x23d, c, 0);
+    if (std::strcmp(reinterpret_cast<const char*>(b + 0x44), str(0x560c38)) == 0)
+        input_dispatch(at(at(d, 0x20), 0xcc), 0x23d, c, 0);
     return 1;
 }
 RE_HOOK(0x504610, door_d_dispatch_20_504610, "8b 44 24 08 53 56 be 38 0c 56 00");
 
 // FUNCTION: STTA 0x504680
 int __cdecl door_d_dispatch_18_504680(int, int b, int c, int d) {
-    if (std::strcmp(reinterpret_cast<const char*>(b + 0x44), str(0x560c38)) == 0) input_dispatch(at(at(d, 0x18), 0xcc), 0x23d, c, 0);
+    if (std::strcmp(reinterpret_cast<const char*>(b + 0x44), str(0x560c38)) == 0)
+        input_dispatch(at(at(d, 0x18), 0xcc), 0x23d, c, 0);
     return 1;
 }
 RE_HOOK(0x504680, door_d_dispatch_18_504680, "8b 44 24 08 53 56 be 38 0c 56 00");

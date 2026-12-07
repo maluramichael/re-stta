@@ -87,8 +87,8 @@ TEST("render: Randraster aus einem Bild, das unten beginnt (OpenGL)") {
 }
 
 TEST("render: Mip-Stufe für das Randraster") {
-    CHECK_EQ(blur_source_level(1280, 960), 5);  // 40x30
-    CHECK_EQ(blur_source_level(640, 480), 4);   // 40x30
+    CHECK_EQ(blur_source_level(1280, 960), 5);   // 40x30
+    CHECK_EQ(blur_source_level(640, 480), 4);    // 40x30
     CHECK_EQ(blur_source_level(1920, 1080), 5);  // 60x33
     CHECK_EQ(blur_source_level(64, 48), 1);      // genau 32x24
     CHECK_EQ(blur_source_level(63, 47), 0);

@@ -49,7 +49,8 @@ struct Rig {
             spawned.push_back(r);
             units::Unit u;
             u.type = r.type;
-            u.kind = r.type == units::kNoType && r.type_name.empty() ? units::UnitKind::Object : units::UnitKind::Soldier;
+            u.kind =
+                r.type == units::kNoType && r.type_name.empty() ? units::UnitKind::Object : units::UnitKind::Soldier;
             u.side = r.side;
             u.flags = r.flags;
             u.label = r.label;
@@ -181,16 +182,17 @@ TEST("mission: Sequenz ohne Datei endet sofort, Stop ohne Ende-Meldung, Schleife
     CHECK(s.player->running().empty());
     CHECK_EQ(s.count(EventKind::SequenceEnded), 0);
     REQUIRE(!s.cameras.empty());
-    CHECK(!s.cameras.back().has_value());          // Kamera frei (13.28)
-    CHECK(s.units.find(ship) == nullptr);          // Modell des Landungsschiffs entfernt
+    CHECK(!s.cameras.back().has_value());  // Kamera frei (13.28)
+    CHECK(s.units.find(ship) == nullptr);  // Modell des Landungsschiffs entfernt
     for (int i = 0; i < 60; ++i) s.step();
     CHECK_EQ(s.count(EventKind::SequenceEnded), 0);
 
     Rig l;
-    l.texts["a.sse"] = def(320, 1) + "[C0]\nName=Scene Root\nNCK=3\n"
-                                     "N0=0\nN0C0=7 \"ssc1m4ss1\" \"T\" \" \"\n"
-                                     "N1=160\nN1C0=8 \"T\" \"StopTrucks\" \" \"\n"
-                                     "N2=320\nN2C0=8 \"T\" \"CargoShipsLand\" \" \"\n";
+    l.texts["a.sse"] = def(320, 1) +
+                       "[C0]\nName=Scene Root\nNCK=3\n"
+                       "N0=0\nN0C0=7 \"ssc1m4ss1\" \"T\" \" \"\n"
+                       "N1=160\nN1C0=8 \"T\" \"StopTrucks\" \" \"\n"
+                       "N2=320\nN2C0=8 \"T\" \"CargoShipsLand\" \" \"\n";
     (void)start_sequence(l.q, 9, "a.sse", game::kSequenceLoop);
     l.step();
     for (int i = 0; i < 4; ++i) l.step();
@@ -330,7 +332,7 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     CHECK_NEAR(r.units.find(actor)->position.x, 30.0, 1e-4);
     CHECK(!r.units.find(actor)->has(units::UnitScripted));  // wieder frei
     CHECK(r.units.find(second)->has(units::UnitScripted));  // war vorher gesetzt (ohne Komponente Trooper02)
-    CHECK(r.spawned.empty());                                // NichtDa ist keine Klasse
+    CHECK(r.spawned.empty());                               // NichtDa ist keine Klasse
 
     // Destruktor: Kamera frei, auch wenn die Sequenz noch läuft.
     Rig d;
@@ -491,7 +493,8 @@ TEST("mission: Sequenz alle Sequenzen von Kapitel 1 laufen bis zum Ende") {
             if (n != want) test::fail(__FILE__, __LINE__, path + ": Ende nach " + std::to_string(n) + " Ticks");
             if (r.count(EventKind::SequenceEnded) != 1) test::fail(__FILE__, __LINE__, path + ": SequenceEnded");
             if (!r.cameras.empty() && r.cameras.back().has_value()) test::fail(__FILE__, __LINE__, path + ": Kamera");
-            for (const GameEvent& e : r.of(EventKind::SequenceMessage)) messages[std::string(level) + "/" + name].push_back(e.a);
+            for (const GameEvent& e : r.of(EventKind::SequenceMessage))
+                messages[std::string(level) + "/" + name].push_back(e.a);
             ++files;
         }
     }

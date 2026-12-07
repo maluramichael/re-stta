@@ -6,9 +6,9 @@
 // - pow_path_numbered_49b7f0(typ, bits, c, d): sprintf "%s/%s_%s%d%s%S.pow" (0x56b960) mit Ordner, Tragepunktname
 //   (bit_table_entry_49b7d0), Modellkürzel, Ausbaustufe + 1 (Attributsatz +0x18, Spalte RANK), c, d; Puffer 0x5b441c.
 //   Waffen: "h<n>_<kürzel><stufe><h|m>[L|R]".
-// Geladen wird über file_load_dispatch_wrapper_545d20 bzw. 0x545ca0 mit Anzeige, also immer spw_object_file_load_5344a0:
-// das zerlegt den Pfad (_splitpath) und setzt ihn mit der Endung "pdo" (0x5aca0c) neu zusammen (_makepath). Auf der
-// Platte heißen die Modelle darum "export/pows/<name>.pdo" (model_file_path).
+// Geladen wird über file_load_dispatch_wrapper_545d20 bzw. 0x545ca0 mit Anzeige, also immer
+// spw_object_file_load_5344a0: das zerlegt den Pfad (_splitpath) und setzt ihn mit der Endung "pdo" (0x5aca0c) neu
+// zusammen (_makepath). Auf der Platte heißen die Modelle darum "export/pows/<name>.pdo" (model_file_path).
 //
 // Welche Teile das Original für welchen Typ nimmt, steht in seinen Nutzern; die Funktionen unten bilden die belegten
 // Nutzer nach: Ausrüstungsbildschirm (unit_hires_view_setup_523f00), Waffenmodell im Einsatz
@@ -29,22 +29,24 @@
 namespace restta::game::units {
 
 // Teile der Pfade (Nvidia-Stand, Basis 0x400000).
-inline constexpr std::string_view kModelDir = "Export/POWs";            // 0x56b974
-inline constexpr std::string_view kModelExt = "pdo";                    // 0x5aca0c, Endung auf der Platte
-inline constexpr std::string_view kSexMale = "ma";                      // 0x561118
-inline constexpr std::string_view kSexFemale = "fe";                    // 0x56111c
-inline constexpr std::string_view kNoPart = "";                         // 0x5b188c (leere Zeichenkette in .data)
-inline constexpr std::string_view kSuffixSetup = "hsetup";              // 0x58b46c, Ausrüstungsbildschirm
-inline constexpr std::string_view kSuffixAnims = "manims";              // 0x561120
-inline constexpr std::string_view kSuffixAnimsShort = "anims";          // 0x5612d4 (Fähnrich, Zombies)
-inline constexpr std::string_view kSuffixEngineerAnims = "eermanims";   // 0x5611a8 ("tengin" + "eermanims")
-inline constexpr std::string_view kWeaponHires = "h";                   // 0x563c74, Ausrüstungsbildschirm
-inline constexpr std::string_view kWeaponMission = "m";                 // 0x563450, Einsatz
-inline constexpr std::string_view kHandLeft = "L";                      // 0x563448
-inline constexpr std::string_view kHandRight = "R";                     // 0x56344c
+inline constexpr std::string_view kModelDir = "Export/POWs";           // 0x56b974
+inline constexpr std::string_view kModelExt = "pdo";                   // 0x5aca0c, Endung auf der Platte
+inline constexpr std::string_view kSexMale = "ma";                     // 0x561118
+inline constexpr std::string_view kSexFemale = "fe";                   // 0x56111c
+inline constexpr std::string_view kNoPart = "";                        // 0x5b188c (leere Zeichenkette in .data)
+inline constexpr std::string_view kSuffixSetup = "hsetup";             // 0x58b46c, Ausrüstungsbildschirm
+inline constexpr std::string_view kSuffixAnims = "manims";             // 0x561120
+inline constexpr std::string_view kSuffixAnimsShort = "anims";         // 0x5612d4 (Fähnrich, Zombies)
+inline constexpr std::string_view kSuffixEngineerAnims = "eermanims";  // 0x5611a8 ("tengin" + "eermanims")
+inline constexpr std::string_view kWeaponHires = "h";                  // 0x563c74, Ausrüstungsbildschirm
+inline constexpr std::string_view kWeaponMission = "m";                // 0x563450, Einsatz
+inline constexpr std::string_view kHandLeft = "L";                     // 0x563448
+inline constexpr std::string_view kHandRight = "R";                    // 0x56344c
 
 // Gemeinsame Tragepunktbits zweier Katalogeinträge (unit_type_flags_and_49b780: +0x0c & +0x0c).
-constexpr uint32_t common_mount_bits(const TypeEntry& a, const TypeEntry& b) { return a.mount_bits & b.mount_bits; }
+constexpr uint32_t common_mount_bits(const TypeEntry& a, const TypeEntry& b) {
+    return a.mount_bits & b.mount_bits;
+}
 
 // Name des Tragepunkts zum höchsten gesetzten Bit (bit_table_entry_49b7d0, Zeigertabelle 0x56b61c: "h1" 0x56125c,
 // "h2" 0x56558c, "h3" 0x5653a0, "h4" 0x56539c). Leer für 0 und für Bits über 3.
@@ -76,8 +78,8 @@ std::string_view model_key(std::string_view pow_path);
 // Attributzeile (female) und "hsetup". Leer, wenn der Typ kein Modellkürzel hat (das Original lädt dann nichts).
 std::string setup_model_path(const TypeEntry& unit, bool female);
 
-// Ausrüstungsbildschirm unit_hires_view_setup_523f00: Modelle der ersten Waffe (Soldat +0x88) mit kWeaponHires. Sind die
-// gemeinsamen Bits genau 8, zwei Modelle (links "L", rechts "R"), sonst eins ohne Hand. Leer, wenn die Typen keine
+// Ausrüstungsbildschirm unit_hires_view_setup_523f00: Modelle der ersten Waffe (Soldat +0x88) mit kWeaponHires. Sind
+// die gemeinsamen Bits genau 8, zwei Modelle (links "L", rechts "R"), sonst eins ohne Hand. Leer, wenn die Typen keine
 // gemeinsamen Bits haben (das Original meldet "Unit [%s] is unable to hold weap..." 0x58b434 und lädt nichts).
 std::vector<std::string> setup_weapon_paths(const TypeEntry& unit, const TypeEntry& weapon, int32_t weapon_rank);
 
@@ -94,13 +96,13 @@ std::string mission_weapon_path(const TypeEntry& holder, const TypeEntry& weapon
 
 // Geschlechtsteil eines Animationsmodells.
 enum class SexPart : uint8_t {
-    None,    // kNoPart
-    Male,    // immer kSexMale
-    BySex,   // kSexFemale bei Flag 2 der Attributzeile von model_type, sonst kSexMale
+    None,   // kNoPart
+    Male,   // immer kSexMale
+    BySex,  // kSexFemale bei Flag 2 der Attributzeile von model_type, sonst kSexMale
 };
 
 struct AnimsRule {
-    TypeId model_type = kNoType;   // Typ, dessen Modellkürzel genommen wird
+    TypeId model_type = kNoType;  // Typ, dessen Modellkürzel genommen wird
     SexPart sex = SexPart::None;
     std::string_view suffix;
 };

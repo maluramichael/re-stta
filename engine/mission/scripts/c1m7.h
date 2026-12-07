@@ -52,17 +52,24 @@ namespace restta::mission::scripts {
 // für ScriptHost::play_dialogue und DialogueFinished (Platz in der Tabelle + 1), das Original vergleicht die Adresse.
 struct C1m7Dialogue {
     int number = 0;
-    std::string_view tag;   // "SS1", "SS7B" ...
-    uint32_t address = 0;   // Lage des STTH_DEF (Logzeile 0x575038 "STTH_DEF=%08x")
+    std::string_view tag;  // "SS1", "SS7B" ...
+    uint32_t address = 0;  // Lage des STTH_DEF (Logzeile 0x575038 "STTH_DEF=%08x")
     DialogueDef def;
 };
 inline constexpr int kC1m7DialogueCount = 8;
 std::span<const C1m7Dialogue> c1m7_dialogues();
-const C1m7Dialogue* c1m7_dialogue(int number);           // nullptr ohne
+const C1m7Dialogue* c1m7_dialogue(int number);  // nullptr ohne
 const C1m7Dialogue* c1m7_dialogue_tag(std::string_view tag);
 // Eigene Nummern der Dialoge (Platz in c1m7_dialogues() + 1).
 enum C1m7DialogueNumber : int {
-    kC1m7Ss1 = 1, kC1m7Ss2, kC1m7Ss4, kC1m7Ss6, kC1m7Ss7, kC1m7Ss7b, kC1m7Ss8, kC1m7Ss9,
+    kC1m7Ss1 = 1,
+    kC1m7Ss2,
+    kC1m7Ss4,
+    kC1m7Ss6,
+    kC1m7Ss7,
+    kC1m7Ss7b,
+    kC1m7Ss8,
+    kC1m7Ss9,
 };
 
 // Punkt der Exe mit Quellenadresse.
@@ -131,23 +138,23 @@ struct C1m7Values {
     int haul_sound_b;              // 0x18c (Sigma-5-Soldat 1)
     int drip_sound;                // 0x329 (c1m7_drip_node_found_4d3200)
     int victory_music;             // 8 (sound_stream_close_then_play_8_4f2350)
-    int battle_music;              // Leveltabelle 0x596478 Eintrag 9 (C1M7) +0x74 (sound_stream_close_then_play_field_74)
-    int objective_base;            // 0x2c7: locale_get_string_offset(0x2c7, n)
-    int fail_line;                 // 0x2d0: Text der Niederlage (set_string_copy_4f25b0)
-    vec3 landing_facing;           // (0, 1, 0) im Code von 0x4cffb0 Nachricht 0x915
-    C1m7Point desilva_position;    // 0x574ba8
-    C1m7Point desilva_facing;      // 0x574bb8
-    C1m7Point haul_direction;      // 0x574bc8 (Nachricht 0x232)
-    C1m7Point zim_target;          // 0x574be8 (c1m7_enable_sigma5_4d1c00)
-    C1m7Point zim_exit;            // 0x574bf8 (c1m7_send_zim_to_exit_4d2900)
-    C1m7Point brain_position;      // 0x574c08 (c1m7_create_captured_brain_4d26f0)
-    C1m7Point rockwall_position;   // 0x574c28 (c1m7_create_in_game_units_4d0bc0)
-    C1m7Point rockwall_facing;     // 0x574c38
-    C1m7Point flare_direction;     // 0x574c58
-    C1m7Point zone_a;              // 0x574c68 (grid_zone_query_4d1f90)
-    C1m7Point zone_b;              // 0x574c78
-    C1m7Point spitter_centre;      // 0x574c98 (c1m7_spitters_attack_sigma_4d34f0)
-    C1m7Point zim_beacon;          // 0x574ca8 (Kartenmarke c1m7_init_list_entries_74_4d0ec0)
+    int battle_music;            // Leveltabelle 0x596478 Eintrag 9 (C1M7) +0x74 (sound_stream_close_then_play_field_74)
+    int objective_base;          // 0x2c7: locale_get_string_offset(0x2c7, n)
+    int fail_line;               // 0x2d0: Text der Niederlage (set_string_copy_4f25b0)
+    vec3 landing_facing;         // (0, 1, 0) im Code von 0x4cffb0 Nachricht 0x915
+    C1m7Point desilva_position;  // 0x574ba8
+    C1m7Point desilva_facing;    // 0x574bb8
+    C1m7Point haul_direction;    // 0x574bc8 (Nachricht 0x232)
+    C1m7Point zim_target;        // 0x574be8 (c1m7_enable_sigma5_4d1c00)
+    C1m7Point zim_exit;          // 0x574bf8 (c1m7_send_zim_to_exit_4d2900)
+    C1m7Point brain_position;    // 0x574c08 (c1m7_create_captured_brain_4d26f0)
+    C1m7Point rockwall_position;  // 0x574c28 (c1m7_create_in_game_units_4d0bc0)
+    C1m7Point rockwall_facing;    // 0x574c38
+    C1m7Point flare_direction;    // 0x574c58
+    C1m7Point zone_a;             // 0x574c68 (grid_zone_query_4d1f90)
+    C1m7Point zone_b;             // 0x574c78
+    C1m7Point spitter_centre;     // 0x574c98 (c1m7_spitters_attack_sigma_4d34f0)
+    C1m7Point zim_beacon;         // 0x574ca8 (Kartenmarke c1m7_init_list_entries_74_4d0ec0)
 };
 const C1m7Values& c1m7_values();
 
@@ -167,22 +174,23 @@ std::span<const C1m7Sequence> c1m7_sequences();
 const C1m7Sequence* c1m7_sequence(int32_t index);  // nullptr ohne
 
 // Namen und Pfade der Exe (Bezeichner, keine Spieltexte).
-inline constexpr std::string_view kC1m7BrainPath = "Export/Pows/capturedbrain.pow";     // 0x564a20
-inline constexpr std::string_view kC1m7FlarePath = "Export/Pows/flare.pow";             // 0x575914
-inline constexpr std::string_view kC1m7Zim = "Zim";                                     // 0x575350
-inline constexpr std::string_view kC1m7Troop = "Troop";                                 // 0x575348 (5 Zeichen)
-inline constexpr std::string_view kC1m7Escort = "Escort";                               // 0x57530c
-inline constexpr std::string_view kC1m7DeSilva = "DeSilva";                             // 0x575b54
-inline constexpr std::string_view kC1m7LandingZone = "LZ";                              // 0x5753e0
-inline constexpr std::string_view kC1m7Drip = "Drip";                                   // 0x575a3c
-inline constexpr std::string_view kC1m7Wall = "Wall";                                   // 0x575a74
-inline constexpr std::string_view kC1m7Left = "Left";                                   // 0x575b4c
-inline constexpr std::string_view kC1m7Right = "Right";                                 // 0x575b44
-inline constexpr std::string_view kC1m7RZone = "RZone";                                 // 0x56ddcc
-inline constexpr std::string_view kC1m7Launch = "launch_v";                             // 0x57513c
+inline constexpr std::string_view kC1m7BrainPath = "Export/Pows/capturedbrain.pow";  // 0x564a20
+inline constexpr std::string_view kC1m7FlarePath = "Export/Pows/flare.pow";          // 0x575914
+inline constexpr std::string_view kC1m7Zim = "Zim";                                  // 0x575350
+inline constexpr std::string_view kC1m7Troop = "Troop";                              // 0x575348 (5 Zeichen)
+inline constexpr std::string_view kC1m7Escort = "Escort";                            // 0x57530c
+inline constexpr std::string_view kC1m7DeSilva = "DeSilva";                          // 0x575b54
+inline constexpr std::string_view kC1m7LandingZone = "LZ";                           // 0x5753e0
+inline constexpr std::string_view kC1m7Drip = "Drip";                                // 0x575a3c
+inline constexpr std::string_view kC1m7Wall = "Wall";                                // 0x575a74
+inline constexpr std::string_view kC1m7Left = "Left";                                // 0x575b4c
+inline constexpr std::string_view kC1m7Right = "Right";                              // 0x575b44
+inline constexpr std::string_view kC1m7RZone = "RZone";                              // 0x56ddcc
+inline constexpr std::string_view kC1m7Launch = "launch_v";                          // 0x57513c
 // Schalter der Rückholzone (RetrievalZone b beim Anlegen): table_add_entry_4f2a80(Knoten, 1, 1) bei 0x4d0f52, also
 // Bit 0 und Bit 1. Mit Bit 1 hält table_entries_update_4f2ea0 die aktive Zone in Zustand 1 ("call retrieval" wird nie
-// frei), und rzone_table_update_4f2b10 holt Einheiten, die die Zone betreten, sofort an Bord (unit_mark_and_copy_4f26e0).
+// frei), und rzone_table_update_4f2b10 holt Einheiten, die die Zone betreten, sofort an Bord
+// (unit_mark_and_copy_4f26e0).
 inline constexpr int32_t kC1m7ZoneFlags = 0x3;
 
 // ---------------------------------------------------------------- Marken für ScriptSignal (Text, ausgehend)
@@ -231,36 +239,36 @@ inline constexpr std::string_view kSignalC1m7StopSound = "c1m7_stop_sound";
 
 // +0x00: ein Bit je Ereignis (fn_4d1470) und Zustandsbits. Namen nach den Logzeilen.
 enum C1m7Bit : uint32_t {
-    kC1m7DialogBusy = 0x1,           // set_flag1_send_1713_4e8340
-    kC1m7DialogEnded = 0x2,          // Dialog zu Ende, Zähler +0x7c läuft
+    kC1m7DialogBusy = 0x1,   // set_flag1_send_1713_4e8340
+    kC1m7DialogEnded = 0x2,  // Dialog zu Ende, Zähler +0x7c läuft
     kC1m7BitSs1 = 0x4,
     kC1m7BitSs2 = 0x8,
-    kC1m7BitCrash = 0x10,            // "Play SS3 crash sound"
+    kC1m7BitCrash = 0x10,  // "Play SS3 crash sound"
     kC1m7BitSs4 = 0x20,
-    kC1m7BitWave1 = 0x40,            // "Bug hole wave 1 destroyed"
+    kC1m7BitWave1 = 0x40,  // "Bug hole wave 1 destroyed"
     kC1m7BitWave2 = 0x80,
-    kC1m7BitTanker = 0x100,          // "Tanker triggered (SS5)"
-    kC1m7BitRescue = 0x200,          // "Rescue DeSilva triggered (SS6)"
+    kC1m7BitTanker = 0x100,  // "Tanker triggered (SS5)"
+    kC1m7BitRescue = 0x200,  // "Rescue DeSilva triggered (SS6)"
     kC1m7BitSs7 = 0x400,
     kC1m7BitSs7b = 0x800,
-    kC1m7BitSpitters = 0x1000,       // "Spitters attacking Sigma5 triggered"
-    kC1m7BitFoundZim = 0x2000,       // "Found Zima and Sigma5 troopers"
-    kC1m7BitPrepareHaul = 0x4000,    // "Prepare to haul brain"
-    kC1m7BitHaul = 0x8000,           // "Haul the brain away (SS8)"
-    kC1m7BitZimExit = 0x10000,       // "Send Zim to exit"
-    kC1m7BitSecondShot = 0x20000,    // "Set 2nd camera shot for hauling sequence"
-    kC1m7BitShotDone = 0x40000,      // "Camera shot for hauling sequence finished"
-    kC1m7BitFlares = 0x80000,        // "Create flares for retrieval"
-    kC1m7BitSs8 = 0x100000,          // "Play SS8 dialogue (Cleared for retrieval)"
+    kC1m7BitSpitters = 0x1000,     // "Spitters attacking Sigma5 triggered"
+    kC1m7BitFoundZim = 0x2000,     // "Found Zima and Sigma5 troopers"
+    kC1m7BitPrepareHaul = 0x4000,  // "Prepare to haul brain"
+    kC1m7BitHaul = 0x8000,         // "Haul the brain away (SS8)"
+    kC1m7BitZimExit = 0x10000,     // "Send Zim to exit"
+    kC1m7BitSecondShot = 0x20000,  // "Set 2nd camera shot for hauling sequence"
+    kC1m7BitShotDone = 0x40000,    // "Camera shot for hauling sequence finished"
+    kC1m7BitFlares = 0x80000,      // "Create flares for retrieval"
+    kC1m7BitSs8 = 0x100000,        // "Play SS8 dialogue (Cleared for retrieval)"
     kC1m7BitSs9 = 0x200000,
-    kC1m7BitBoatLanded = 0x800000,   // "Retrieval boat landed"
-    kC1m7BitEscortsDone = 0x1000000, // gesetzt mit 0x4000000, wenn vier Begleiter zurückgeholt sind
-    kC1m7BitEscortLeave = 0x2000000, // "Retrieval escort leave"
+    kC1m7BitBoatLanded = 0x800000,    // "Retrieval boat landed"
+    kC1m7BitEscortsDone = 0x1000000,  // gesetzt mit 0x4000000, wenn vier Begleiter zurückgeholt sind
+    kC1m7BitEscortLeave = 0x2000000,  // "Retrieval escort leave"
     kC1m7BitEscortsRetrieved = 0x4000000,
     kC1m7BitCompleted = 0x8000000,
-    kC1m7BitCamera2 = 0x10000000,    // Zustand 1: zweite Einstellung gesetzt
-    kC1m7BitCameraDone = 0x20000000, // Zustand 1: Kamerafahrt beendet
-    kC1m7BitExitSound = 0x40000000,  // Ton 0x183 an Zim gespielt
+    kC1m7BitCamera2 = 0x10000000,     // Zustand 1: zweite Einstellung gesetzt
+    kC1m7BitCameraDone = 0x20000000,  // Zustand 1: Kamerafahrt beendet
+    kC1m7BitExitSound = 0x40000000,   // Ton 0x183 an Zim gespielt
 };
 
 // Blickziel eines Kamerahalts: Augpunkt plus Blickrichtung (Quaternion dreht (0, 0, -1), Sichtraum wie world/camera.h)
@@ -297,94 +305,94 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
-    void on_dropship_landed(ScriptHost& host, vec3 position);       // 0x915
-    void on_boat_landed(ScriptHost& host);                          // 0x917
-    void on_sequence_end(ScriptHost& host, int32_t seq);            // 0xc13
+    void on_dropship_landed(ScriptHost& host, vec3 position);  // 0x915
+    void on_boat_landed(ScriptHost& host);                     // 0x917
+    void on_sequence_end(ScriptHost& host, int32_t seq);       // 0xc13
     void on_unit_killed(ScriptHost& host, const game::GameEvent& e);
-    void on_frame(ScriptHost& host, double seconds);                // 8
+    void on_frame(ScriptHost& host, double seconds);  // 8
 
     // Funktionen des Originals.
-    void update(ScriptHost& host, double seconds);                  // 0x4d0f80
-    void trigger(ScriptHost& host, uint32_t ev);                    // 0x4d1470
-    void begin_mission(ScriptHost& host);                           // 0x4d1380
-    void create_in_game_units(ScriptHost& host);                    // 0x4d0bc0
-    void find_troopers(ScriptHost& host);                           // 0x4d0cd0 mit 0x4d0cf0
-    void init_event_icons(ScriptHost& host);                        // 0x4d0e50
-    void init_list_entries(ScriptHost& host);                       // 0x4d0ec0
-    void set_retrieval_zone(ScriptHost& host);                      // 0x4d0f30
-    void protect_sigma5(ScriptHost& host);                          // 0x4d1d40
-    void protect_escorts(ScriptHost& host);                         // 0x4d1dc0
-    void make_strike_team_non_passive(ScriptHost& host);            // 0x4d1e10
-    void make_sigma5_non_passive(ScriptHost& host);                 // 0x4d33e0
-    void make_escorts_non_passive(ScriptHost& host);                // 0x4d34a0
-    void enable_sigma5(ScriptHost& host);                           // 0x4d1c00
-    void enable_escorts(ScriptHost& host);                          // 0x4d2180
-    void send_escorts_to_retrieval_zone(ScriptHost& host);          // 0x4d2230
-    void sigma5_begins_hauling(ScriptHost& host);                   // 0x4d22b0
-    void clear_sigma5_flags(ScriptHost& host);                      // 0x4d1bb0
-    void create_flares(ScriptHost& host, int first, int last);      // 0x4d2330
-    void find_drip_nodes(ScriptHost& host);                         // 0x4d31d0
-    void wall_links(ScriptHost& host, bool enable);                 // 0x4d32d0
-    void spitters_attack(ScriptHost& host);                         // 0x4d34f0
-    void release_desilva(ScriptHost& host);                         // 0x4d3270
-    void units_fade(ScriptHost& host);                              // 0x4d2570 mit 0x4d27d0
-    void send_zim_to_exit(ScriptHost& host);                        // 0x4d2900
-    void camera_shot(ScriptHost& host, int key, float seconds);     // camera_control_setup_4f18b0, Halt ohne Fahrt
-    void camera_end(ScriptHost& host);                              // camera_control_end_4f1bc0
+    void update(ScriptHost& host, double seconds);               // 0x4d0f80
+    void trigger(ScriptHost& host, uint32_t ev);                 // 0x4d1470
+    void begin_mission(ScriptHost& host);                        // 0x4d1380
+    void create_in_game_units(ScriptHost& host);                 // 0x4d0bc0
+    void find_troopers(ScriptHost& host);                        // 0x4d0cd0 mit 0x4d0cf0
+    void init_event_icons(ScriptHost& host);                     // 0x4d0e50
+    void init_list_entries(ScriptHost& host);                    // 0x4d0ec0
+    void set_retrieval_zone(ScriptHost& host);                   // 0x4d0f30
+    void protect_sigma5(ScriptHost& host);                       // 0x4d1d40
+    void protect_escorts(ScriptHost& host);                      // 0x4d1dc0
+    void make_strike_team_non_passive(ScriptHost& host);         // 0x4d1e10
+    void make_sigma5_non_passive(ScriptHost& host);              // 0x4d33e0
+    void make_escorts_non_passive(ScriptHost& host);             // 0x4d34a0
+    void enable_sigma5(ScriptHost& host);                        // 0x4d1c00
+    void enable_escorts(ScriptHost& host);                       // 0x4d2180
+    void send_escorts_to_retrieval_zone(ScriptHost& host);       // 0x4d2230
+    void sigma5_begins_hauling(ScriptHost& host);                // 0x4d22b0
+    void clear_sigma5_flags(ScriptHost& host);                   // 0x4d1bb0
+    void create_flares(ScriptHost& host, int first, int last);   // 0x4d2330
+    void find_drip_nodes(ScriptHost& host);                      // 0x4d31d0
+    void wall_links(ScriptHost& host, bool enable);              // 0x4d32d0
+    void spitters_attack(ScriptHost& host);                      // 0x4d34f0
+    void release_desilva(ScriptHost& host);                      // 0x4d3270
+    void units_fade(ScriptHost& host);                           // 0x4d2570 mit 0x4d27d0
+    void send_zim_to_exit(ScriptHost& host);                     // 0x4d2900
+    void camera_shot(ScriptHost& host, int key, float seconds);  // camera_control_setup_4f18b0, Halt ohne Fahrt
+    void camera_end(ScriptHost& host);                           // camera_control_end_4f1bc0
     void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
-    void zone(ScriptHost& host, RetrievalAction action);            // table_add_entry_4f2a80, 0x4f2d00, 0x4f2da0
-    void halt_mission(ScriptHost& host);                            // 0x4d36f0
-    int zone_query(ScriptHost& host);                               // 0x4d1f90
-    bool sigma5_in_place(ScriptHost& host) const;                   // 0x4d2470
-    bool camera_near_escort_target(ScriptHost& host) const;         // 0x4d3360
-    int player_troopers_left(ScriptHost& host) const;               // unit_count_flag_filter_497ba0
-    void play(ScriptHost& host, int number);                        // set_flag1_send_1713_4e8340
-    void show_objective(ScriptHost& host, int n);                   // send_72b(locale_get_string_offset(0x2c7, n))
+    void zone(ScriptHost& host, RetrievalAction action);                // table_add_entry_4f2a80, 0x4f2d00, 0x4f2da0
+    void halt_mission(ScriptHost& host);                                // 0x4d36f0
+    int zone_query(ScriptHost& host);                                   // 0x4d1f90
+    bool sigma5_in_place(ScriptHost& host) const;                       // 0x4d2470
+    bool camera_near_escort_target(ScriptHost& host) const;             // 0x4d3360
+    int player_troopers_left(ScriptHost& host) const;                   // unit_count_flag_filter_497ba0
+    void play(ScriptHost& host, int number);                            // set_flag1_send_1713_4e8340
+    void show_objective(ScriptHost& host, int n);                       // send_72b(locale_get_string_offset(0x2c7, n))
     void move(ScriptHost& host, game::units::UnitId unit, vec3 point);  // Nachricht 0x266 an die Einheit
     void unit_message(ScriptHost& host, game::units::UnitId unit, int32_t msg, int32_t value = 0, float f = 0.0f,
                       vec3 pos = {});
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     bool alive(ScriptHost& host, game::units::UnitId id) const;
-    bool running(ScriptHost& host) const;                           // global_5b7e84_get() != 0
+    bool running(ScriptHost& host) const;  // global_5b7e84_get() != 0
 
     // Datenblock (0x150 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;               // +0x00
-    uint32_t bits2_ = 0;              // +0x04 Bit 0: DeSilva hat einen Zugplatz (release_npc_88_c0_4d3270)
-    vec3 rzone_;                      // +0x38..+0x40 Lage des Knotens "RZone"
-    float event_timer_ = 0.0f;        // +0x48 Zeit seit dem letzten Ereignis
-    float flare_timer_ = 0.0f;        // +0x4c Zustand 5
-    float haul_timer_ = 0.0f;         // +0x54 Bergen
-    float zone_timer_ = 0.0f;         // +0x58 Zustand 3
-    float halted_timer_ = 0.0f;       // +0x5c (c1m7_halt_mission_4d36f0)
-    float camera_timer_ = 0.0f;       // +0x60 Zustand 1
-    int state_ = 0;                   // +0x64
-    int halted_state_ = 0;            // +0x68
-    float dialog_timer_ = 0.0f;       // +0x7c
-    bool beacon_playing_ = false;     // +0x80 Ton des Peilsenders (-1 ohne)
+    uint32_t bits_ = 0;            // +0x00
+    uint32_t bits2_ = 0;           // +0x04 Bit 0: DeSilva hat einen Zugplatz (release_npc_88_c0_4d3270)
+    vec3 rzone_;                   // +0x38..+0x40 Lage des Knotens "RZone"
+    float event_timer_ = 0.0f;     // +0x48 Zeit seit dem letzten Ereignis
+    float flare_timer_ = 0.0f;     // +0x4c Zustand 5
+    float haul_timer_ = 0.0f;      // +0x54 Bergen
+    float zone_timer_ = 0.0f;      // +0x58 Zustand 3
+    float halted_timer_ = 0.0f;    // +0x5c (c1m7_halt_mission_4d36f0)
+    float camera_timer_ = 0.0f;    // +0x60 Zustand 1
+    int state_ = 0;                // +0x64
+    int halted_state_ = 0;         // +0x68
+    float dialog_timer_ = 0.0f;    // +0x7c
+    bool beacon_playing_ = false;  // +0x80 Ton des Peilsenders (-1 ohne)
     game::units::UnitId rockwall_ = game::units::kNoUnit;  // +0x84
     game::units::UnitId desilva_ = game::units::kNoUnit;   // +0x88
     game::units::UnitId zim_ = game::units::kNoUnit;       // +0x8c
     game::units::UnitId troops_[5] = {};                   // +0x90..+0xa0 ("Troop1" bis "Troop5")
     game::units::UnitId escorts_[4] = {};                  // +0xa8..+0xb4
-    int escort_count_ = 0;            // +0xb8
-    int escorts_retrieved_ = 0;       // +0xbc
-    int spitters_near_ = 0;           // +0xc4 (grid_zone_query_4d1f90)
-    game::units::UnitId flares_[4] = {};  // +0xe8..+0xf4 Modelle der Leuchtfeuer
+    int escort_count_ = 0;                                 // +0xb8
+    int escorts_retrieved_ = 0;                            // +0xbc
+    int spitters_near_ = 0;                                // +0xc4 (grid_zone_query_4d1f90)
+    game::units::UnitId flares_[4] = {};                   // +0xe8..+0xf4 Modelle der Leuchtfeuer
     game::units::UnitId brain_ = game::units::kNoUnit;     // +0xf8
-    float brain_y_ = 0.0f;            // +0xfc letzte y-Lage von Sigma-5-Soldat 1 (Gehirn folgt ihm)
-    float fade_[5] = {1, 1, 1, 1, 1}; // +0x100..+0x110 Deckkraft der Sigma-5-Soldaten
-    float brain_fade_ = 1.0f;         // +0x114
+    float brain_y_ = 0.0f;             // +0xfc letzte y-Lage von Sigma-5-Soldat 1 (Gehirn folgt ihm)
+    float fade_[5] = {1, 1, 1, 1, 1};  // +0x100..+0x110 Deckkraft der Sigma-5-Soldaten
+    float brain_fade_ = 1.0f;          // +0x114
 
     // Engine: Zeiger der Ereigniswarteschlange, Befehlszähler.
     uint64_t cursor_ = 0;
     uint32_t order_serial_ = 0x40000000u;  // eigener Bereich, damit Aufträge des Skripts neue serial tragen
     float zim_fade_ = 1.0f;
     bool created_ = false;
-    bool finished_ = false;     // eigener Ausgang gemeldet (0x924)
-    bool landed_ = false;       // 0x915 ausgewertet (begin_mission)
-    bool rzone_found_ = false;  // Knoten "RZone" im Wegnetz
-    bool camera_held_ = false;  // Kamerahalt des Skripts aktiv (camera_move ohne camera_release)
+    bool finished_ = false;                       // eigener Ausgang gemeldet (0x924)
+    bool landed_ = false;                         // 0x915 ausgewertet (begin_mission)
+    bool rzone_found_ = false;                    // Knoten "RZone" im Wegnetz
+    bool camera_held_ = false;                    // Kamerahalt des Skripts aktiv (camera_move ohne camera_release)
     std::vector<game::units::UnitId> retrieved_;  // UnitRetrieved: an Bord
 };
 

@@ -136,21 +136,21 @@ private:
     void start_fight(ScriptHost& host);       // node "fight" bzw. 60 m
     void possess(ScriptHost& host, bool on);  // c2m7_possess_bishop_4c2aa0
     void scientist_gone(ScriptHost& host, game::units::UnitId id, bool saved);
-    void boat_leaves(ScriptHost& host);       // scientists_boat_create_4c2bc0
+    void boat_leaves(ScriptHost& host);  // scientists_boat_create_4c2bc0
 
-    uint32_t bits_ = 0;     // +0x2e8
-    int state_ = 0;         // +0x100
-    float timer_ = 0.0f;    // +0x004
-    float total_ = 0.0f;    // +0x3a8
-    float storm_at_ = 0.0f; // +0x3a0
+    uint32_t bits_ = 0;      // +0x2e8
+    int state_ = 0;          // +0x100
+    float timer_ = 0.0f;     // +0x004
+    float total_ = 0.0f;     // +0x3a8
+    float storm_at_ = 0.0f;  // +0x3a0
     bool storm_ = false;
-    bool camera_back_ = false;  // +0x3b4 == 1
-    bool ret_out_ = false;      // +0x010
-    int zombies_ = 0;           // +0x108
-    game::units::UnitId bishop_ = game::units::kNoUnit;   // +0x124
-    game::units::UnitId holland_ = game::units::kNoUnit;  // +0x128
-    game::units::UnitId brain_ = game::units::kNoUnit;    // +0x130
-    game::units::UnitId rippon_ = game::units::kNoUnit;   // +0x134
+    bool camera_back_ = false;                                   // +0x3b4 == 1
+    bool ret_out_ = false;                                       // +0x010
+    int zombies_ = 0;                                            // +0x108
+    game::units::UnitId bishop_ = game::units::kNoUnit;          // +0x124
+    game::units::UnitId holland_ = game::units::kNoUnit;         // +0x128
+    game::units::UnitId brain_ = game::units::kNoUnit;           // +0x130
+    game::units::UnitId rippon_ = game::units::kNoUnit;          // +0x134
     std::array<game::units::UnitId, kScientists> scientists_{};  // +0x10c, kNoUnit = weg (-1)
     std::array<game::units::UnitId, 5> bombers_{};               // +0x150
 };

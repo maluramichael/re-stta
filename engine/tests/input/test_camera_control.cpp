@@ -65,10 +65,10 @@ bool same_angle(double a, double b, double eps = kEps) {
 
 TEST("input: Kamera Anfangswerte") {
     const CameraControl c;
-    CHECK_NEAR(c.pose().distance, 32.5, 0);   // fn_47aba0 L_47ac8a: 0x42020000
-    CHECK_NEAR(c.pose().yaw, kPi, 0);         // fn_47b420 L_47b4a7: 0x40490fdb
-    CHECK_NEAR(c.pose().pitch, 0.5, 0);       // 0x3f000000
-    CHECK_NEAR(c.pose().target.x, 50.0, 0);   // 0x42480000
+    CHECK_NEAR(c.pose().distance, 32.5, 0);  // fn_47aba0 L_47ac8a: 0x42020000
+    CHECK_NEAR(c.pose().yaw, kPi, 0);        // fn_47b420 L_47b4a7: 0x40490fdb
+    CHECK_NEAR(c.pose().pitch, 0.5, 0);      // 0x3f000000
+    CHECK_NEAR(c.pose().target.x, 50.0, 0);  // 0x42480000
     CHECK_EQ(c.flags(), 0u);
     CHECK_EQ(c.group(), -1);
 }
@@ -182,7 +182,7 @@ TEST("input: Kamera Blick mit Umschalt und im freien Modus") {
     c.set_shift(true);
     CHECK(c.look_mode());
     const float yaw = c.pose().yaw, pitch = c.pose().pitch;
-    c.drag_rotate(10, 50);  // Blicknicken -= 0.5, Blickgieren -= 0.1
+    c.drag_rotate(10, 50);                    // Blicknicken -= 0.5, Blickgieren -= 0.1
     CHECK_NEAR(c.pose().look_pitch, 0.0, 0);  // von 0 aus geklemmt
     CHECK_NEAR(c.pose().look_yaw, -0.1, 1e-6);
     CHECK_EQ(c.pose().yaw, yaw);
@@ -445,8 +445,10 @@ TEST("input: Kamerakonstanten gegen die Exe") {
     // Versätze der Voreinstellungen (Sprungtabelle 0x47bad8)
     const uint32_t addr[10] = {0, 0x55c774, 0x55c338, 0x55c770, 0x55c3c0, 0x55c338, 0x55c76c, 0x55c5b0, 0, 0x55c768};
     for (int n = 1; n <= 9; ++n) {
-        if (addr[n] == 0) CHECK_EQ(preset_offset(n), 0.0f);
-        else CHECK_EQ(exe.f32(addr[n]), preset_offset(n));
+        if (addr[n] == 0)
+            CHECK_EQ(preset_offset(n), 0.0f);
+        else
+            CHECK_EQ(exe.f32(addr[n]), preset_offset(n));
     }
     // Faltung: Grenze 2pi als float, Teiler als double
     CHECK_EQ(exe.f32(0x55c47c), 6.28318548f);

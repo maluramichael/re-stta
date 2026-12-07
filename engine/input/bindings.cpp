@@ -5,8 +5,8 @@ namespace restta::input {
 
 namespace {
 
-constexpr Binding row(Key key, Trigger trigger, uint8_t mods, Guard guard, Action action, int a, int b,
-                      Dynamic dynamic, bool stop_after) {
+constexpr Binding row(Key key, Trigger trigger, uint8_t mods, Guard guard, Action action, int a, int b, Dynamic dynamic,
+                      bool stop_after) {
     Binding r;
     r.key = key;
     r.trigger = trigger;
@@ -205,32 +205,47 @@ constexpr std::array<uint8_t, 32> kEscCommandTable = {
 
 bool guard_holds(Guard g, const BindingContext& ctx) {
     switch (g) {
-    case Guard::None: return true;
-    case Guard::DebugToggleAllowed: return ctx.debug_toggle_allowed;
-    case Guard::EscOnly: return ctx.esc_only;
-    case Guard::CommandIs1e: return ctx.command == 0x1e;
-    case Guard::SpecialMode: return ctx.special_mode == 0xf || ctx.special_mode == 0x10;
-    case Guard::DebugObject: return ctx.debug_object;
-    case Guard::DebugCamera: return ctx.debug_object && ctx.debug_camera;
+        case Guard::None:
+            return true;
+        case Guard::DebugToggleAllowed:
+            return ctx.debug_toggle_allowed;
+        case Guard::EscOnly:
+            return ctx.esc_only;
+        case Guard::CommandIs1e:
+            return ctx.command == 0x1e;
+        case Guard::SpecialMode:
+            return ctx.special_mode == 0xf || ctx.special_mode == 0x10;
+        case Guard::DebugObject:
+            return ctx.debug_object;
+        case Guard::DebugCamera:
+            return ctx.debug_object && ctx.debug_camera;
     }
     return false;
 }
 
 bool trigger_holds(const Binding& r, const InputFrame& in) {
     switch (r.trigger) {
-    case Trigger::Released: return in.released(r.key);
-    case Trigger::Pressed: return in.pressed(r.key);
-    case Trigger::Held: return in.down(r.key);
-    case Trigger::Always: return true;
+        case Trigger::Released:
+            return in.released(r.key);
+        case Trigger::Pressed:
+            return in.pressed(r.key);
+        case Trigger::Held:
+            return in.down(r.key);
+        case Trigger::Always:
+            return true;
     }
     return false;
 }
 
 }  // namespace
 
-std::span<const Binding> default_mission_bindings() { return kMissionBindings; }
+std::span<const Binding> default_mission_bindings() {
+    return kMissionBindings;
+}
 
-const std::array<uint8_t, 32>& esc_command_table() { return kEscCommandTable; }
+const std::array<uint8_t, 32>& esc_command_table() {
+    return kEscCommandTable;
+}
 
 bool esc_cancels_command(int command) {
     const uint32_t index = static_cast<uint32_t>(command) - 2u;  // vorzeichenlos wie "add eax, -2; cmp eax, 0x1f; ja"
@@ -252,13 +267,20 @@ void BindingEvaluator::evaluate(const InputFrame& in, const BindingContext& star
             e.b = r.b;
             e.binding = &r;
             switch (r.dynamic) {
-            case Dynamic::None: break;
-            case Dynamic::AShift: e.a = in.shift() ? 1 : 0; break;
-            case Dynamic::BShift: e.b = in.shift() ? 1 : 0; break;
-            case Dynamic::AKeyDown: e.a = in.down(r.key) ? 1 : 0; break;
-            case Dynamic::EscCancelOrMenu:
-                e.action = esc_cancels_command(ctx.command) ? Action::CancelCommand : Action::GameMenu;
-                break;
+                case Dynamic::None:
+                    break;
+                case Dynamic::AShift:
+                    e.a = in.shift() ? 1 : 0;
+                    break;
+                case Dynamic::BShift:
+                    e.b = in.shift() ? 1 : 0;
+                    break;
+                case Dynamic::AKeyDown:
+                    e.a = in.down(r.key) ? 1 : 0;
+                    break;
+                case Dynamic::EscCancelOrMenu:
+                    e.action = esc_cancels_command(ctx.command) ? Action::CancelCommand : Action::GameMenu;
+                    break;
             }
             if (sink) sink(e);
             if (e.action == Action::CancelCommand) {

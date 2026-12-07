@@ -48,9 +48,9 @@
 
 namespace restta::app {
 
-inline constexpr int kDefaultSweepTicks = 300;   // Vorgabe von --sweep ohne Zahl (13.19)
-inline constexpr int kExitSweepLoadFailed = 5;   // ein Einsatz ließ sich nicht laden
-inline constexpr int kExitSweepUnfinished = 6;   // Programmende vor dem letzten Einsatz (--frames, Fenster zu)
+inline constexpr int kDefaultSweepTicks = 300;  // Vorgabe von --sweep ohne Zahl (13.19)
+inline constexpr int kExitSweepLoadFailed = 5;  // ein Einsatz ließ sich nicht laden
+inline constexpr int kExitSweepUnfinished = 6;  // Programmende vor dem letzten Einsatz (--frames, Fenster zu)
 
 struct SweepLevel {
     std::string name;       // Name der Leveltabelle ("C1M1A")
@@ -82,9 +82,10 @@ struct SweepEvents {
 // Was der Durchlauf von der Engine braucht. Leere Einträge: keine Wirkung (log: log::info).
 struct SweepHooks {
     std::function<void(std::string_view line)> log;
-    std::function<uint64_t()> errors;                 // Logzeilen der Stufe FEHLER seit Programmstart
-    std::function<void(const SweepLevel& level)> select;  // nächsten Einsatz wählen (EngineFrontEndHost::preselect_mission)
-    std::function<void()> quit;                       // Hauptschleife beenden
+    std::function<uint64_t()> errors;  // Logzeilen der Stufe FEHLER seit Programmstart
+    std::function<void(const SweepLevel& level)>
+        select;                  // nächsten Einsatz wählen (EngineFrontEndHost::preselect_mission)
+    std::function<void()> quit;  // Hauptschleife beenden
 };
 
 class Sweep {
@@ -110,8 +111,8 @@ public:
     // Ausgang der Steuerung (script_outcome != Running) Zeile "fertig" schreiben und den nächsten Level wählen.
     // Rückgabe true: Ende mit Neustart verlangen (MissionRuntime::request_end(Restart)). Nach dem letzten Level
     // schreibt der Durchlauf die Schlusszeile, ruft hooks.quit und liefert false.
-    bool tick(const game::units::UnitList& units, const game::EventQueue& events, mission::MissionOutcome script_outcome,
-              const NavQuery& in_nav);
+    bool tick(const game::units::UnitList& units, const game::EventQueue& events,
+              mission::MissionOutcome script_outcome, const NavQuery& in_nav);
     // Szene abgebaut (Destruktor). started: start() der Szene lief. Ohne verlangtes Ende ist das ein Ladefehler
     // (nicht gestartet) bzw. ein Ende von außen: Logzeile, hooks.quit, Exit-Code ungleich 0.
     void scene_closed(bool started);

@@ -21,9 +21,9 @@ enum class Kind : uint8_t { Int, Float };
 
 // Reihenfolge der Umwandlungen in 0x56b428.
 constexpr Kind kind_of(int field) {
-    if (field == 7) return Kind::Float;                   // ContextSensitiveValue
-    if (field >= 9 && field <= 27) return Kind::Float;    // ACC .. ARRIVAL
-    return Kind::Int;                                     // Type .. NumHarnessClips, Class, Flags, Verweise
+    if (field == 7) return Kind::Float;                 // ContextSensitiveValue
+    if (field >= 9 && field <= 27) return Kind::Float;  // ACC .. ARRIVAL
+    return Kind::Int;                                   // Type .. NumHarnessClips, Class, Flags, Verweise
 }
 
 void note(Diagnostics* diag, int line, std::string text) {
@@ -67,7 +67,7 @@ Result<AttrTable> parse_db_attr(std::string_view text, Diagnostics* diag) {
         ++line_no;
 
         if (line.find("//") != std::string_view::npos) continue;  // strstr(zeile, "//"), 0x563db0
-        if (line.empty()) {                                        // Zeichenzahl 0 (cmp esi, edi; jle)
+        if (line.empty()) {                                       // Zeichenzahl 0 (cmp esi, edi; jle)
             if (!text::trim(text.substr(pos)).empty())
                 note(diag, line_no, "leere Zeile beendet das Lesen, danach folgen noch Zeilen");
             break;
@@ -124,11 +124,10 @@ Result<AttrTable> parse_db_attr(std::string_view text, Diagnostics* diag) {
         r.num_harness_clips = static_cast<int32_t>(iv[6]);
         r.context_value = fv[7];
         r.class_index = static_cast<int32_t>(iv[8]);
-        float* const stats[kAttrStatCount] = {&r.stats.acc,   &r.stats.mor,   &r.stats.arm,     &r.stats.hp,
-                                              &r.stats.range, &r.stats.psi,   &r.stats.spd,     &r.stats.str,
-                                              &r.stats.ammo,  &r.stats.mass,  &r.stats.force,   &r.stats.size,
-                                              &r.stats.ru,    &r.stats.nhr,   &r.stats.nhl,     &r.stats.intel,
-                                              &r.stats.gnt,   &r.stats.ability, &r.stats.arrival};
+        float* const stats[kAttrStatCount] = {
+            &r.stats.acc, &r.stats.mor,   &r.stats.arm,  &r.stats.hp,      &r.stats.range,  &r.stats.psi, &r.stats.spd,
+            &r.stats.str, &r.stats.ammo,  &r.stats.mass, &r.stats.force,   &r.stats.size,   &r.stats.ru,  &r.stats.nhr,
+            &r.stats.nhl, &r.stats.intel, &r.stats.gnt,  &r.stats.ability, &r.stats.arrival};
         for (int k = 0; k < kAttrStatCount; ++k) *stats[k] = fv[9 + k];
         // Verweise: je weiterem Feld ein Eintrag an +0x84 (0x495990, got - 0x1d Stück).
         for (int k = kAttrMinFields; k < got; ++k) {

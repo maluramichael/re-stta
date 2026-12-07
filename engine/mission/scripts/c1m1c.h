@@ -25,11 +25,11 @@
 //                                                                                           x), Kamerafahrt 25 s, 1
 //   1        5 s                                            Zeit                            SS1; dessen Ende gibt frei
 //   1        erster toter Bug                               0x91c                           SS2
-//   1        alle Psycho-Arbeiter tot                       0x91c                           Zieltext 0x27c, Bit 0x1000000
-//   1        Bug gefangen                                   0x91d                           SS3, Zieltext 0x27a
-//   1        gefangener Bug abgeholt                        0x91f                           SS9, Zieltext 0x27b, Bit 1
-//   1        Wanzenloch zerstört                            0x918                           Bit 0x800000
-//   1        Bits 1, 0x800000, 0x1000000                    Nachricht 8                     SS10, Rückholzone offen,
+//   1        alle Psycho-Arbeiter tot                       0x91c                           Zieltext 0x27c, Bit
+//   0x1000000 1        Bug gefangen                                   0x91d                           SS3, Zieltext
+//   0x27a 1        gefangener Bug abgeholt                        0x91f                           SS9, Zieltext 0x27b,
+//   Bit 1 1        Wanzenloch zerstört                            0x918                           Bit 0x800000 1 Bits
+//   1, 0x800000, 0x1000000                    Nachricht 8                     SS10, Rückholzone offen,
 //                                                                                           Zieltext 0x27c, 4
 //   1        Rückholung von außen (Herkunft offen)          0x935                           Rückholzone offen, 4
 //   4        alle Soldaten an Bord (UnitRetrieved)          Nachricht 8                     SS11, nach 10 s Sequenz des
@@ -101,52 +101,52 @@ std::span<const C1m1cDialogue> c1m1c_dialogues();
 const C1m1cDialogue* c1m1c_dialogue(int number);  // nullptr ohne
 
 struct C1m1cValues {
-    float first_dialog_seconds;   // 0x55c344 5.0: Zustand 1 spielt SS1
-    float ss8_delay_seconds;      // 0x55c30c 1.0: SS8 nach dem Ende von SS4/5/6
-    float dialog_clear_seconds;   // 0x55c358 2.0
-    float marker_radius;          // 0x55c358 2.0: Soldat am Symbol eines Ausgeschiedenen befreit ihn
-    float touch_radius;           // 0x55c340 3.0: Bug berührt Soldat
-    float icon_height;            // 0x55c358 2.0: Symbol über dem Ausgeschiedenen
-    float start_offset_x;         // 0x55c4d8 35.0: Startplatz = Verliererplatz + 35 m in x
-    double retboat_seconds;       // 0x55c900 10.0: nach SS11 das Rückholboot
-    float win_seconds;            // 0x55c3ec 10.0: nach dem Boot der Sieg
-    float worker_speed_factor;    // 0x55c308 0.5 (computer_units_1c_scale_4eae80)
-    int loser_nodes;              // 9 Knoten "loser1".."loser9" (Code 0x4e9b10)
-    int loser_count;              // 18 Plätze (0x12)
-    float loser_spacing;          // 7.0: Plätze 10 bis 18 hinter "loser9" je 7 m in y (Code 0x4e9b10)
-    vec3 camera_eye_from;         // (0x42bf4fdf, 0x43006625, 0x408bae14) im Code von 0x4ea5d0
-    vec3 camera_eye_to;           // (0x42bfd375, 0x43413439, 0x408bae14)
-    vec4 camera_rotation_from;    // 0x57b980
-    vec4 camera_rotation_to;      // 0x57b990
-    float camera_seconds;         // 0x41c80000 (25.0) im Code von 0x4ea5d0
-    vec3 start_facing;            // (1, 0, 0) im Code von 0x4ea5d0 und 0x4eafd0
-    int psycho_worker;            // 0x1c
-    int bug_first, bug_last;      // 13, 28 (cmp 0xc / 0x1d in 0x4ea910)
+    float first_dialog_seconds;       // 0x55c344 5.0: Zustand 1 spielt SS1
+    float ss8_delay_seconds;          // 0x55c30c 1.0: SS8 nach dem Ende von SS4/5/6
+    float dialog_clear_seconds;       // 0x55c358 2.0
+    float marker_radius;              // 0x55c358 2.0: Soldat am Symbol eines Ausgeschiedenen befreit ihn
+    float touch_radius;               // 0x55c340 3.0: Bug berührt Soldat
+    float icon_height;                // 0x55c358 2.0: Symbol über dem Ausgeschiedenen
+    float start_offset_x;             // 0x55c4d8 35.0: Startplatz = Verliererplatz + 35 m in x
+    double retboat_seconds;           // 0x55c900 10.0: nach SS11 das Rückholboot
+    float win_seconds;                // 0x55c3ec 10.0: nach dem Boot der Sieg
+    float worker_speed_factor;        // 0x55c308 0.5 (computer_units_1c_scale_4eae80)
+    int loser_nodes;                  // 9 Knoten "loser1".."loser9" (Code 0x4e9b10)
+    int loser_count;                  // 18 Plätze (0x12)
+    float loser_spacing;              // 7.0: Plätze 10 bis 18 hinter "loser9" je 7 m in y (Code 0x4e9b10)
+    vec3 camera_eye_from;             // (0x42bf4fdf, 0x43006625, 0x408bae14) im Code von 0x4ea5d0
+    vec3 camera_eye_to;               // (0x42bfd375, 0x43413439, 0x408bae14)
+    vec4 camera_rotation_from;        // 0x57b980
+    vec4 camera_rotation_to;          // 0x57b990
+    float camera_seconds;             // 0x41c80000 (25.0) im Code von 0x4ea5d0
+    vec3 start_facing;                // (1, 0, 0) im Code von 0x4ea5d0 und 0x4eafd0
+    int psycho_worker;                // 0x1c
+    int bug_first, bug_last;          // 13, 28 (cmp 0xc / 0x1d in 0x4ea910)
     int terran_first, terran_last;    // 92, 142 (0x5b / 0x8f)
     int capture_first, capture_last;  // 186, 187 (0xb9 / 0xbc in 0x4e9b10)
-    int capture_slots;            // 6: die Prüfung auf Fanggewehre läuft nur über die Zugplätze 0 bis 5 (Offsets
-                                  // 0x1f4 bis 0x208, cmp 0x20c in 0x4e9b10)
-    int bughole_type;             // 34 ST_UNIT_TYPE_PE_BUGHOLE (Engine: 0x918 als UnitKilled)
-    int marker_icon;              // 6 (world_icon_add_4948e0 Art 6)
-    int line_start;               // 0x279 Zieltext in Create
-    int line_captured;            // 0x27a
-    int line_pickup;              // 0x27b
-    int line_workers;             // 0x27c alle Psycho-Arbeiter tot
-    int line_retrieval_base;      // 0x277: locale_get_string_offset(0x277, 4) = 0x27c
-    int line_failed_leader;       // 0x282 Ergebnistext: Spielfigur berührt
-    int line_failed_capture;      // 0x2b0 Ergebnistext: kein Fanggewehr mehr
-    uint32_t sound_group;         // 0x10000000 (Create, Engine-Seite)
+    int capture_slots;                // 6: die Prüfung auf Fanggewehre läuft nur über die Zugplätze 0 bis 5 (Offsets
+                                      // 0x1f4 bis 0x208, cmp 0x20c in 0x4e9b10)
+    int bughole_type;                 // 34 ST_UNIT_TYPE_PE_BUGHOLE (Engine: 0x918 als UnitKilled)
+    int marker_icon;                  // 6 (world_icon_add_4948e0 Art 6)
+    int line_start;                   // 0x279 Zieltext in Create
+    int line_captured;                // 0x27a
+    int line_pickup;                  // 0x27b
+    int line_workers;                 // 0x27c alle Psycho-Arbeiter tot
+    int line_retrieval_base;          // 0x277: locale_get_string_offset(0x277, 4) = 0x27c
+    int line_failed_leader;           // 0x282 Ergebnistext: Spielfigur berührt
+    int line_failed_capture;          // 0x2b0 Ergebnistext: kein Fanggewehr mehr
+    uint32_t sound_group;             // 0x10000000 (Create, Engine-Seite)
 };
 const C1m1cValues& c1m1c_values();
 
 // Bezeichner der Exe.
-inline constexpr std::string_view kC1m1cNodeStart = "Start";    // 0x57be30 (im Netz "START")
-inline constexpr std::string_view kC1m1cNodeStartCaps = "START";  // 0x5605a4 (Vergleich in 0x913)
-inline constexpr std::string_view kC1m1cNodeLz = "LZ";          // 0x5753e0
-inline constexpr std::string_view kC1m1cLoserPrefix = "loser";  // 0x57be28 mit "%s%1d" 0x57be20
-inline constexpr std::string_view kC1m1cRetBoat = "retBoat";     // 0x57bf04
+inline constexpr std::string_view kC1m1cNodeStart = "Start";                        // 0x57be30 (im Netz "START")
+inline constexpr std::string_view kC1m1cNodeStartCaps = "START";                    // 0x5605a4 (Vergleich in 0x913)
+inline constexpr std::string_view kC1m1cNodeLz = "LZ";                              // 0x5753e0
+inline constexpr std::string_view kC1m1cLoserPrefix = "loser";                      // 0x57be28 mit "%s%1d" 0x57be20
+inline constexpr std::string_view kC1m1cRetBoat = "retBoat";                        // 0x57bf04
 inline constexpr std::string_view kC1m1cRetSse = "Export/SSE/C1M1c/C1M1C_ret.SSE";  // 0x57be00
-inline constexpr std::string_view kC1m1cNodeRZone = "RZone";    // 0x56ddcc (Rückholzone)
+inline constexpr std::string_view kC1m1cNodeRZone = "RZone";                        // 0x56ddcc (Rückholzone)
 
 // Sequenztabelle des Skripts (Entscheidung 13.27 b): Kennung = Index. C1M1C lädt nur eine Sequenz (Create +0x08).
 inline constexpr int32_t kC1m1cSequenceRetBoat = 0;
@@ -170,11 +170,11 @@ inline constexpr std::string_view kSignalC1m1cZoneIcon = "c1m1c_zone_icon";
 // ---------------------------------------------------------------- Bits des Datenblocks (+0x00)
 
 enum C1m1cBit : uint32_t {
-    kC1m1cBitPickup = 0x1,             // gefangener Bug abgeholt (0x91f)
+    kC1m1cBitPickup = 0x1,  // gefangener Bug abgeholt (0x91f)
     kC1m1cBitSs1 = 0x2,
-    kC1m1cBitSs2 = 0x4,                // erster toter Bug
-    kC1m1cBitSs3 = 0x8,                // Bug gefangen
-    kC1m1cBitSs7 = 0x80,               // Spielfigur berührt
+    kC1m1cBitSs2 = 0x4,   // erster toter Bug
+    kC1m1cBitSs3 = 0x8,   // Bug gefangen
+    kC1m1cBitSs7 = 0x80,  // Spielfigur berührt
     kC1m1cBitSs8 = 0x100,
     kC1m1cBitSs9 = 0x200,
     kC1m1cBitSs10 = 0x400,
@@ -183,7 +183,7 @@ enum C1m1cBit : uint32_t {
     kC1m1cBitDialogEnded = 0x2000,
     kC1m1cBitLeaderTouched = 0x100000,
     kC1m1cBitLeaderAtStart = 0x200000,
-    kC1m1cBitOutEnded = 0x400000,      // Ende von SS4/5/6: SS8 steht an
+    kC1m1cBitOutEnded = 0x400000,  // Ende von SS4/5/6: SS8 steht an
     kC1m1cBitBugholeDestroyed = 0x800000,
     kC1m1cBitWorkersDead = 0x1000000,
     kC1m1cBitSs7Ended = 0x2000000,
@@ -191,11 +191,11 @@ enum C1m1cBit : uint32_t {
 
 // Ausgeschiedener Soldat (Einträge +0x14c, je 0x1c Byte).
 struct C1m1cOut {
-    bool icon = false;                                   // +0x14c Symbol
-    vec3 pos;                                            // +0x150
-    game::units::UnitId unit = game::units::kNoUnit;     // +0x15c (-1 ohne)
-    bool rescued = false;                                // +0x160 (befreit)
-    bool dead = false;                                   // +0x164 (0x91a)
+    bool icon = false;                                // +0x14c Symbol
+    vec3 pos;                                         // +0x150
+    game::units::UnitId unit = game::units::kNoUnit;  // +0x15c (-1 ohne)
+    bool rescued = false;                             // +0x160 (befreit)
+    bool dead = false;                                // +0x164 (0x91a)
 };
 
 class C1m1cScript final : public MissionScript {
@@ -224,54 +224,54 @@ public:
 
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
-    void on_message(ScriptHost& host, int msg);        // 0x935, 0x939
-    void on_captured(ScriptHost& host, game::units::UnitId unit);    // 0x91d
-    void on_collected(ScriptHost& host, game::units::UnitId unit);   // 0x91f
+    void on_message(ScriptHost& host, int msg);                     // 0x935, 0x939
+    void on_captured(ScriptHost& host, game::units::UnitId unit);   // 0x91d
+    void on_collected(ScriptHost& host, game::units::UnitId unit);  // 0x91f
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
-    void on_bug_killed(ScriptHost& host, game::units::UnitId unit);   // 0x91c
+    void on_bug_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91c
     void on_frame(ScriptHost& host, double seconds);
 
-    void update(ScriptHost& host);                     // 0x4ea5d0
-    void touch(ScriptHost& host);                      // 0x4ea910
-    void open_zone(ScriptHost& host);                  // Teil von Nachricht 8 und 0x935
-    void ret_boat(ScriptHost& host);                   // 0x4eaef0
-    void hide_ret_boat(ScriptHost& host);              // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
-    void resurrect(ScriptHost& host);                  // 0x4eafd0
+    void update(ScriptHost& host);         // 0x4ea5d0
+    void touch(ScriptHost& host);          // 0x4ea910
+    void open_zone(ScriptHost& host);      // Teil von Nachricht 8 und 0x935
+    void ret_boat(ScriptHost& host);       // 0x4eaef0
+    void hide_ret_boat(ScriptHost& host);  // tree_find_by_key_field_ec_54a410("retBoat"), Bit 4
+    void resurrect(ScriptHost& host);      // 0x4eafd0
     void fail(ScriptHost& host, int line);
-    void play(ScriptHost& host, int number);           // 0x4ea8e0
+    void play(ScriptHost& host, int number);  // 0x4ea8e0
     void move(ScriptHost& host, game::units::UnitId unit, vec3 point, vec3 facing);
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     vec3 loser(int index) const;
     bool is_out(game::units::UnitId unit) const;
-    bool bug_active(const game::units::Unit& u) const;  // lebt und ist nicht gefangen (0x21c, siehe Kopf)
+    bool bug_active(const game::units::Unit& u) const;         // lebt und ist nicht gefangen (0x21c, siehe Kopf)
     game::units::UnitId leader(const ScriptHost& host) const;  // HUD 0x71d (vermutet: der Leutnant)
 
     // Datenblock (0x368 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;                  // +0x00
-    vec3 lz_;                            // +0x14
-    vec3 rzone_;                         // +0x2c
-    vec3 start_;                         // +0x38 Knoten "Start"
-    std::array<vec3, 18> losers_{};      // +0x44 Verliererplätze
-    int next_loser_ = 0;                 // +0x11c
-    float timer_ = 0.0f;                 // +0x124
-    int state_ = 0;                      // +0x128
-    float dialog_timer_ = 0.0f;          // +0x134
+    uint32_t bits_ = 0;                                // +0x00
+    vec3 lz_;                                          // +0x14
+    vec3 rzone_;                                       // +0x2c
+    vec3 start_;                                       // +0x38 Knoten "Start"
+    std::array<vec3, 18> losers_{};                    // +0x44 Verliererplätze
+    int next_loser_ = 0;                               // +0x11c
+    float timer_ = 0.0f;                               // +0x124
+    int state_ = 0;                                    // +0x128
+    float dialog_timer_ = 0.0f;                        // +0x134
     game::units::UnitId reid_ = game::units::kNoUnit;  // +0x13c
-    int cycle_ = 6;                      // +0x140 Wahl von SS4/SS5/SS6 (4, 5, 6)
-    int leader_touches_ = 0;             // +0x148
-    std::array<C1m1cOut, 18> outs_{};    // +0x14c
-    int out_count_ = 0;                  // +0x344
+    int cycle_ = 6;                                    // +0x140 Wahl von SS4/SS5/SS6 (4, 5, 6)
+    int leader_touches_ = 0;                           // +0x148
+    std::array<C1m1cOut, 18> outs_{};                  // +0x14c
+    int out_count_ = 0;                                // +0x344
 
-    bool has_zone_ = false;              // +0x364 Knoten "RZone" gefunden, Zone angelegt
+    bool has_zone_ = false;                    // +0x364 Knoten "RZone" gefunden, Zone angelegt
     std::set<game::units::UnitId> retrieved_;  // an Bord (UnitRetrieved)
     std::set<game::units::UnitId> captured_;   // gefangen (BugCaptured)
-    int zone_state_ = -1;                // RetrievalState der Zone (nur lesen, Debug)
-    bool sequence_started_ = false;      // Sequenz des Rückholboots gestartet (+0x10)
-    bool sequence_ended_ = false;        // SequenceEnded mit kC1m1cSequenceRetBoat
-    int ret_boat_hidden_ = -1;           // Objekt "retBoat": -1 nicht versucht, 0 nicht gefunden, 1 verborgen
-    uint32_t serial_ = 0x50000000u;           // eigene Befehlsnummern (apply_command)
+    int zone_state_ = -1;                      // RetrievalState der Zone (nur lesen, Debug)
+    bool sequence_started_ = false;            // Sequenz des Rückholboots gestartet (+0x10)
+    bool sequence_ended_ = false;              // SequenceEnded mit kC1m1cSequenceRetBoat
+    int ret_boat_hidden_ = -1;                 // Objekt "retBoat": -1 nicht versucht, 0 nicht gefunden, 1 verborgen
+    uint32_t serial_ = 0x50000000u;            // eigene Befehlsnummern (apply_command)
     uint64_t cursor_ = 0;
     bool created_ = false;
 };

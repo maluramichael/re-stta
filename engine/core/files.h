@@ -67,13 +67,15 @@ public:
     const std::vector<std::string>& roots() const { return roots_; }
 
     // Nativer Pfad einer vorhandenen Datei oder eines Ordners (erste Wurzel, die passt), sonst leer. Unter Linux und
-    // macOS in der Schreibung auf der Platte; unter Windows in der Schreibung der Anfrage (das System findet sie direkt).
+    // macOS in der Schreibung auf der Platte; unter Windows in der Schreibung der Anfrage (das System findet sie
+    // direkt).
     std::optional<std::string> find(std::string_view path) const;
     bool exists(std::string_view path) const { return find(path).has_value(); }
     bool is_dir(std::string_view path) const;
 
     std::optional<std::vector<uint8_t>> read_all(std::string_view path) const;
-    std::optional<std::string> read_text(std::string_view path) const;  // Bytes unverändert (Latin-1), kein Umbau von \r\n
+    std::optional<std::string> read_text(
+        std::string_view path) const;  // Bytes unverändert (Latin-1), kein Umbau von \r\n
     Stream open(std::string_view path) const;
 
     // Namen (wie auf der Platte) eines Ordners über alle Wurzeln, ohne doppelte (ohne Groß-/Kleinschreibung), sortiert.

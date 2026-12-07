@@ -44,8 +44,14 @@ constexpr C3m7Values kValues = {
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m7_dialogues() { return kDialogues; }
-std::span<const C3mSequence> c3m7_sequences() { return kSequences; }
-const C3m7Values& c3m7_values() { return kValues; }
+std::span<const C3mDialogue> c3m7_dialogues() {
+    return kDialogues;
+}
+std::span<const C3mSequence> c3m7_sequences() {
+    return kSequences;
+}
+const C3m7Values& c3m7_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

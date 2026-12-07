@@ -28,8 +28,8 @@ constexpr std::array<std::string_view, 2> kShieldGates = {"DGATE1", "DGATE2"};  
 void C2m3Script::on_create(ScriptHost& host) {
     icon(host, 1, true, "SS1b", 5.0f);
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
-    bishop_ = spawn_soldier(host, c2m3_values().bishop_type, node(host, "SS1b"), 0.0f, "Bishop",
-                            game::units::UnitStrikeTeam);
+    bishop_ =
+        spawn_soldier(host, c2m3_values().bishop_type, node(host, "SS1b"), 0.0f, "Bishop", game::units::UnitStrikeTeam);
     start(host, kC2m3SeqInit);
     start(host, kC2m3SeqDropShip);
     for (const std::string_view g : kShieldGates) block_node(host, g, true);
@@ -230,7 +230,9 @@ void C2m3Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m3Script::on_retrieval_called(ScriptHost& host) { start(host, kC2m3SeqRetIn); }
+void C2m3Script::on_retrieval_called(ScriptHost& host) {
+    start(host, kC2m3SeqRetIn);
+}
 
 void C2m3Script::on_countdown(ScriptHost& host) {
     const C2m3Values& v = c2m3_values();
@@ -309,13 +311,16 @@ void C2m3Script::on_frame(ScriptHost& host, double seconds) {
 
 std::string C2m3Script::state_lines() const {
     char buf[200];
-    std::snprintf(buf, sizeof buf, "c2m3_zustand: %d\nc2m3_zeit: %.1f\nc2m3_tore: %d %d\nc2m3_bishop: %u\n"
+    std::snprintf(buf, sizeof buf,
+                  "c2m3_zustand: %d\nc2m3_zeit: %.1f\nc2m3_tore: %d %d\nc2m3_bishop: %u\n"
                   "c2m3_stromtrupp: %u\nc2m3_aktivierer: %u\n",
                   state_, static_cast<double>(timer_), static_cast<int>(doors_[0].state),
                   static_cast<int>(doors_[1].state), bishop_, power_man_, activator_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c2m3() { return std::make_unique<C2m3Script>(); }
+std::unique_ptr<MissionScript> make_c2m3() {
+    return std::make_unique<C2m3Script>();
+}
 
 }  // namespace restta::mission::scripts

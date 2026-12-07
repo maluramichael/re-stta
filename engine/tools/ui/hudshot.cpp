@@ -5,7 +5,8 @@
 // bis 6, Ränge 0 bis 4), großes Gesicht in UnitInfo; mit --letterbox die Kinobalken einer Skriptfahrt. Seit w8-hud ist
 // Platz 1 der Leutnant mit freiem Sonderbefehl "call retrieval" (command_14), Munitionsbalken der aktiven Waffe auf
 // 60 %, Markierung der aktiven Waffe und Leer-Symbol auf weapon_2.
-// Zweck: Lage der Leisten gegen das Referenzbild des Originals (Einsatz C1M1A, 1040x827), Vergleich außerhalb des Repos.
+// Zweck: Lage der Leisten gegen das Referenzbild des Originals (Einsatz C1M1A, 1040x827), Vergleich außerhalb des
+// Repos.
 //
 // Aufruf: restta_hudshot [--data ORDNER] [--frames N] [--background] [--width W] [--height H] [--out DATEI]
 //                        [--letterbox] [--lang ENDUNG]
@@ -65,15 +66,24 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc) o.out = argv[++i];
-        else if (!std::strcmp(argv[i], "--width") && i + 1 < argc) o.width = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--height") && i + 1 < argc) o.height = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--letterbox")) o.letterbox = true;
-        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc) o.lang = argv[++i];
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+            o.data = argv[++i];
+        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
+            o.out = argv[++i];
+        else if (!std::strcmp(argv[i], "--width") && i + 1 < argc)
+            o.width = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--height") && i + 1 < argc)
+            o.height = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--letterbox"))
+            o.letterbox = true;
+        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc)
+            o.lang = argv[++i];
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
         if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
@@ -216,9 +226,8 @@ int restta_main(int argc, char** argv) {
         rlog::warn("Locale: %s", locale.error().c_str());
     }
     // Gesicht und Rang je Platz: Gesicht 2 + Platz, Rang = Platz (erfunden, sichtbar verschieden).
-    hud.set_slot_portraits([](const units::Unit& u) {
-        return ingame::Hud::SlotPortrait{2 + u.platoon_slot, u.platoon_slot};
-    });
+    hud.set_slot_portraits(
+        [](const units::Unit& u) { return ingame::Hud::SlotPortrait{2 + u.platoon_slot, u.platoon_slot}; });
     hud.set_letterbox(opt.letterbox);
 
     // Stand: fünf Soldaten, Plätze 1 und 2 gewählt, Formationsleiste offen (Knopf f), Dialog läuft, Kompass gedreht.

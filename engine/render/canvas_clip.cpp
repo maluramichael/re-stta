@@ -17,7 +17,7 @@ CanvasVertex lerp_vertex(const CanvasVertex& a, const CanvasVertex& b, float t) 
 struct Edge {
     bool vertical;  // true: x-Grenze, false: y-Grenze
     float limit;
-    float sign;     // +1: wert >= grenze ist innen, -1: wert <= grenze ist innen
+    float sign;  // +1: wert >= grenze ist innen, -1: wert <= grenze ist innen
     float distance(const CanvasVertex& p) const { return sign * ((vertical ? p.x : p.y) - limit); }
 };
 
@@ -102,7 +102,8 @@ ClipPolygon clip_polygon(std::span<const CanvasVertex> polygon, const ClipRect& 
     std::array<CanvasVertex, kMaxCanvasVertices> b{};
     size_t n = polygon.size();
     for (size_t i = 0; i < n; ++i) a[i] = polygon[i];
-    const Edge edges[4] = {{true, clip.x0, 1.0f}, {true, clip.x1, -1.0f}, {false, clip.y0, 1.0f}, {false, clip.y1, -1.0f}};
+    const Edge edges[4] = {
+        {true, clip.x0, 1.0f}, {true, clip.x1, -1.0f}, {false, clip.y0, 1.0f}, {false, clip.y1, -1.0f}};
     CanvasVertex* in = a.data();
     CanvasVertex* out = b.data();
     for (const Edge& e : edges) {
@@ -148,7 +149,8 @@ float layer_depth(int sort_key) {
     if (sort_key <= pts[0].key) return pts[0].depth;
     for (int i = 1; i < n; ++i) {
         if (sort_key <= pts[i].key) {
-            const float t = static_cast<float>(sort_key - pts[i - 1].key) / static_cast<float>(pts[i].key - pts[i - 1].key);
+            const float t =
+                static_cast<float>(sort_key - pts[i - 1].key) / static_cast<float>(pts[i].key - pts[i - 1].key);
             return pts[i - 1].depth + (pts[i].depth - pts[i - 1].depth) * t;
         }
     }

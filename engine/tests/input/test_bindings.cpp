@@ -140,9 +140,9 @@ TEST("input: Belegung Vorspann je Zeile") {
     BindingContext other_mode;
     other_mode.special_mode = 0x11;
     EXPECT("anderer Zustand", released(Key::Tab), other_mode, {{Action::HudMessage715}});
-    EXPECT("Tab", released(Key::Tab), kNone, {{Action::HudMessage715}});                       // L_47cc42
-    EXPECT("Leertaste", released(Key::Space), kNone, {{Action::CameraCenterGroup}});            // L_47cc6b
-    EXPECT("Kp-Enter", released(Key::KpEnter), kNone, {{Action::CameraDynamicDistance}});      // L_47cc91
+    EXPECT("Tab", released(Key::Tab), kNone, {{Action::HudMessage715}});                   // L_47cc42
+    EXPECT("Leertaste", released(Key::Space), kNone, {{Action::CameraCenterGroup}});       // L_47cc6b
+    EXPECT("Kp-Enter", released(Key::KpEnter), kNone, {{Action::CameraDynamicDistance}});  // L_47cc91
     EXPECT("Enter ist nicht Kp-Enter", released(Key::Enter), kNone, {});
     // L_47cd06: Umschalt jeden Takt
     EXPECT("Umschalt gehalten", held({Key::LeftShift}), kNone, {{Action::CameraShift, 1}}, true);
@@ -207,17 +207,17 @@ TEST("input: Belegung Befehle je Zeile") {
     EXPECT("V", released(Key::V), kNone, {{Action::Formation, 0}});            // L_47d7e6
     EXPECT("C", released(Key::C), kNone, {{Action::Formation, 1}});
     EXPECT("X", released(Key::X), kNone, {{Action::Formation, 2}});
-    EXPECT("Z", released(Key::Z), kNone, {{Action::Formation, 3}});           // L_47d83d
+    EXPECT("Z", released(Key::Z), kNone, {{Action::Formation, 3}});  // L_47d83d
     // Befehle reagieren auf "los", nicht auf "ab"; T ist nicht belegt
     EXPECT("A ab", pressed(Key::A), kNone, {});
     EXPECT("T", released(Key::T), kNone, {});
 }
 
 TEST("input: Belegung nach den Befehlen je Zeile") {
-    EXPECT("F10", released(Key::F10), kNone, {{Action::TacMapCycle}});                    // L_47d85a
-    EXPECT("F9", released(Key::F9), kNone, {{Action::HudMessage732, 1, 1}});               // L_47d955
+    EXPECT("F10", released(Key::F10), kNone, {{Action::TacMapCycle}});                                   // L_47d85a
+    EXPECT("F9", released(Key::F9), kNone, {{Action::HudMessage732, 1, 1}});                             // L_47d955
     EXPECT("F11", released(Key::F11), kNone, {{Action::UiSound, 0x3b}, {Action::HudMessage734, 1, 0}});  // L_47d972
-    EXPECT("Strg+Einfg", released(Key::Insert, {Key::RightCtrl}), kNone, {{Action::NameEasterEgg}});    // L_47d9a4
+    EXPECT("Strg+Einfg", released(Key::Insert, {Key::RightCtrl}), kNone, {{Action::NameEasterEgg}});     // L_47d9a4
     EXPECT("Einfg", released(Key::Insert), kNone, {});
     // L_47d9c0: Objekt aus 0x122 jeden Takt zurücksetzen, Pfeile nur mit Schalter "/"
     BindingContext obj;
@@ -251,7 +251,8 @@ TEST("input: Belegung Vorrang der Modifikatoren") {
 
 TEST("input: Belegung höchstens ein Befehl je Takt") {
     EXPECT("A und B", released_together({Key::A, Key::B}), kNone, {{Action::HudCommand, 1, 2}});
-    EXPECT("B und A", released_together({Key::B, Key::A}), kNone, {{Action::HudCommand, 1, 2}});  // Tabelle, nicht Eingang
+    EXPECT("B und A", released_together({Key::B, Key::A}), kNone,
+           {{Action::HudCommand, 1, 2}});  // Tabelle, nicht Eingang
     EXPECT("Z und 1", released_together({Key::Z, Key::D1}), kNone, {{Action::SquadSelect, 1, 0}});
     // Vorspann läuft mit: Tab und Leertaste vor dem Befehl
     EXPECT("Tab, Leertaste und B", released_together({Key::Tab, Key::Space, Key::B}), kNone,
@@ -273,7 +274,8 @@ TEST("input: Belegung Abbruch wirkt auf die folgenden Zeilen") {
     // Sondermodus und Kommando 0x1e: der Abbruch beendet den Sondermodus, die Torzeile hält nicht mehr an.
     BindingContext sm = with_command(0x1e);
     sm.special_mode = 0xf;
-    EXPECT("Leertaste im Sondermodus", released(Key::Space), sm, {{Action::CancelCommand}, {Action::CameraCenterGroup}});
+    EXPECT("Leertaste im Sondermodus", released(Key::Space), sm,
+           {{Action::CancelCommand}, {Action::CameraCenterGroup}});
     sm.command = 2;
     EXPECT("Esc und Tab im Sondermodus", released_together({Key::Escape, Key::Tab}), sm,
            {{Action::SkipSequence}, {Action::CancelCommand}, {Action::HudMessage715}});

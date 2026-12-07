@@ -237,9 +237,15 @@ TEST("mission: Debug-Befehl start") {
     debug::Output out;
     CHECK((*h)(debug::Args{}, out).kind() == debug::Outcome::Kind::Done);
     const std::vector<std::string> want = {
-        "level: C1M1A",     "art: skriptlandung", "knoten: SS1",
-        "punkt: -",         "formation: launch_v", "quelle: 0x4e725a",
-        "lage: -",          "blick: 0.00,1.00,0.00", "abgesetzt: -",
+        "level: C1M1A",
+        "art: skriptlandung",
+        "knoten: SS1",
+        "punkt: -",
+        "formation: launch_v",
+        "quelle: 0x4e725a",
+        "lage: -",
+        "blick: 0.00,1.00,0.00",
+        "abgesetzt: -",
         "strike-team: 2 Einheiten, im wegnetz 0",
     };
     CHECK_EQ(out.lines().size(), want.size());
@@ -275,7 +281,8 @@ TEST("mission: Belege der Startplätze in der Exe (Daten)") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    // Jede Quelle ist ein Push (68 imm32) einer Zeichenkette: Formation, Knoten oder Pfad einer Skriptsequenz des Levels.
+    // Jede Quelle ist ein Push (68 imm32) einer Zeichenkette: Formation, Knoten oder Pfad einer Skriptsequenz des
+    // Levels.
     for (const StartPlacement& s : start_placements()) {
         if (!s.source) continue;
         const std::string name(s.level);
@@ -332,9 +339,8 @@ TEST("mission: Belege der Startplätze in der Exe (Daten)") {
     CHECK_EQ(exe.f32(0x579304), c3m5->facing.y);
     CHECK_EQ(exe.f32(0x579308), c3m5->facing.z);
     // SSDropShipLeave (Klasse 0xf4, "SSDropShipLeave" 0x589f08): Push 0xf4 in den Skripten (Kopf der Tabelle).
-    const uint32_t leave[] = {0x4ea383, 0x4b2ad9, 0x4b61f8, 0x4b7b79, 0x4e2db5, 0x4cd552, 0x4c3e50,
-                              0x4bc72b, 0x4c5e45, 0x4c5f1d, 0x4bf11b, 0x4b8d3c, 0x4c1d4a, 0x4d69dc,
-                              0x4d85fd, 0x4dd80d, 0x4dd87b, 0x4e4afd};
+    const uint32_t leave[] = {0x4ea383, 0x4b2ad9, 0x4b61f8, 0x4b7b79, 0x4e2db5, 0x4cd552, 0x4c3e50, 0x4bc72b, 0x4c5e45,
+                              0x4c5f1d, 0x4bf11b, 0x4b8d3c, 0x4c1d4a, 0x4d69dc, 0x4d85fd, 0x4dd80d, 0x4dd87b, 0x4e4afd};
     for (const uint32_t va : leave) CHECK(pushes(va, 0xf4));
     CHECK_EQ(exe.cstring(0x589f08), std::string("SSDropShipLeave"));
     // Die übrigen Pushes von "launch_v" (Kopf der Tabelle).
@@ -433,12 +439,23 @@ TEST("mission: Punkte der Startplätze aus den Skriptsequenzen (Daten)") {
         const char* where;
     };
     const Want wants[] = {
-        {"C1M2", "Dropship01", "DoorOpen"}, {"C1M3", "Trooper01", "P0"},       {"C1M4", "Dropship01", "DoorOpen"},
-        {"C1M5", "Dropship01", "DoorOpen"}, {"C1M6", "Dropship01", "DoorOpen"}, {"C2M1", "Dropship01", "DoorOpen"},
-        {"C2M2", "Dropship01", "DoorOpen"}, {"C2M3", "Dropship01", "DoorOpen"}, {"C2M4", "Dropship01", "DoorOpen"},
-        {"C2M5", "Dropship01", "DoorOpen"}, {"C2M6", "Dropship01", "DoorOpen"}, {"C2M7", "DS10 Point", "DoorOpen"},
-        {"C3M1", "Point01", "Ende"},        {"C3M2", "Dropship01", "DoorOpen"}, {"C3M3", "Dropship01", "DoorOpen"},
-        {"C3M4", "Dropship01", "DoorOpen"}, {"C3M6", "Dropship-Cargo01", "DoorOpen"},
+        {"C1M2", "Dropship01", "DoorOpen"},
+        {"C1M3", "Trooper01", "P0"},
+        {"C1M4", "Dropship01", "DoorOpen"},
+        {"C1M5", "Dropship01", "DoorOpen"},
+        {"C1M6", "Dropship01", "DoorOpen"},
+        {"C2M1", "Dropship01", "DoorOpen"},
+        {"C2M2", "Dropship01", "DoorOpen"},
+        {"C2M3", "Dropship01", "DoorOpen"},
+        {"C2M4", "Dropship01", "DoorOpen"},
+        {"C2M5", "Dropship01", "DoorOpen"},
+        {"C2M6", "Dropship01", "DoorOpen"},
+        {"C2M7", "DS10 Point", "DoorOpen"},
+        {"C3M1", "Point01", "Ende"},
+        {"C3M2", "Dropship01", "DoorOpen"},
+        {"C3M3", "Dropship01", "DoorOpen"},
+        {"C3M4", "Dropship01", "DoorOpen"},
+        {"C3M6", "Dropship-Cargo01", "DoorOpen"},
     };
     int checked = 0;
     for (const Want& w : wants) {
@@ -541,8 +558,8 @@ TEST("mission: Startplatz aller 25 Einsätze im Wegnetz und auf der Karte (Daten
                     name.c_str(), r->how.c_str(), static_cast<double>(r->position.x),
                     static_cast<double>(r->position.y), static_cast<double>(r->position.z), c.in_nav, cp.in_nav);
         if (name == "C1M1A") {
-            // Abnahmelauf Welle 6: Landung am Knoten SS1 (201.8, 280.0, 9.6); die Logzeile der Brücke nennt die Lage des
-            // Knotens, die Einheit steht 2 m tiefer auf dem Hallenboden (Höhenfeld 7,578, test_units.cpp).
+            // Abnahmelauf Welle 6: Landung am Knoten SS1 (201.8, 280.0, 9.6); die Logzeile der Brücke nennt die Lage
+            // des Knotens, die Einheit steht 2 m tiefer auf dem Hallenboden (Höhenfeld 7,578, test_units.cpp).
             CHECK_NEAR(r->position.x, 201.8, 0.05);
             CHECK_NEAR(r->position.y, 280.0, 0.05);
             CHECK_NEAR(r->position.z, net->node(net->find_by_note("SS1")).pos.z - 2.0f, 1e-3);

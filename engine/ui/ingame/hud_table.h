@@ -1,5 +1,6 @@
 // Exe-Tabellen des HUD im Einsatz (Klasse 0xc5, Nachrichtenfunktion fn_4a73d0 0x4a73d0; docs/engine/oberflaeche.md
-// 2.6 und 3.9, architektur.md 15). Nur Namen, Pfade und Zahlen; Datentest gegen die Exe in tests/ui/test_ingame_hud.cpp.
+// 2.6 und 3.9, architektur.md 15). Nur Namen, Pfade und Zahlen; Datentest gegen die Exe in
+// tests/ui/test_ingame_hud.cpp.
 //
 // Belege (Nvidia-Stand, Basis 0x400000):
 //   fn_4a73d0 Nachricht 1 (L_4a756c) ruft names_lists_create_403610("hud/hud.b2d" 0x56c92c, ..., Rahmenliste 0x56bd58,
@@ -16,7 +17,7 @@
 
 namespace restta::ui::ingame {
 
-inline constexpr std::string_view kHudB2dPath = "hud/hud.b2d";                       // 0x56c92c
+inline constexpr std::string_view kHudB2dPath = "hud/hud.b2d";                         // 0x56c92c
 inline constexpr std::string_view kGreyoutSpritePath = "sprites/effects/greyout.ppm";  // 0x56c8fc
 // Sprechkopf (fn_530700 0x530700 lädt die Datei und sucht den Rahmen; Zeichner widget_draw_530ae0 0x530ae0).
 inline constexpr std::string_view kTalkingHeadB2dPath = "Common/TalkingHead.b2d";  // 0x58d15c
@@ -33,11 +34,11 @@ inline constexpr int kTalkingHeadCaptionBox = 2;
 // Start 0x2b78 = Eintrag 214, RankIcons) und table_entry_4aec60 (a 0x2d3, b 0xf1, Start 0x30f4 = Eintrag 241,
 // TalkingHeadIcons). Gelesen von slot_icons_submit_4abdb0 (Rang des Soldaten +0x54 je Platz der Leiste) und
 // fn_530700 Nachricht 0x1716 (Kopf des Sprechkopfs).
-inline constexpr std::string_view kCommonB2dPath = "common/common.b2d";              // 0x56665c
-inline constexpr std::string_view kRankIconsFrame = "RankIcons";                     // 0x56d43c
-inline constexpr std::string_view kTalkingHeadIconsFrame = "TalkingHeadIcons";       // 0x56d40c
-inline constexpr std::string_view kUnitTypeIconsFrame = "UnitTypeIcons";             // 0x56d448
-inline constexpr std::string_view kMiscIconsFrame = "MiscIcons";                     // 0x56d430
+inline constexpr std::string_view kCommonB2dPath = "common/common.b2d";         // 0x56665c
+inline constexpr std::string_view kRankIconsFrame = "RankIcons";                // 0x56d43c
+inline constexpr std::string_view kTalkingHeadIconsFrame = "TalkingHeadIcons";  // 0x56d40c
+inline constexpr std::string_view kUnitTypeIconsFrame = "UnitTypeIcons";        // 0x56d448
+inline constexpr std::string_view kMiscIconsFrame = "MiscIcons";                // 0x56d430
 inline constexpr int kRankIconCount = 9;
 // UnitInfo (slot_entry_draw_4ac7a0 0x4ac7a0, w8-hud): Leer-Symbol = MiscIcons Schlüssel 4 (table_entry_4aeb70(Tabelle,
 // 4): Eintrag 223 + 4 der Symboltabelle, 223 = 214 UnitTypeIcons + 9 RankIcons; in common.b2d "MISC_NO_AMMO"), oben
@@ -99,23 +100,23 @@ enum HudFrame : int {
 };
 
 // Kennungen der Knöpfe aus 0x56be60 (Kennung = Index der Tabelle).
-inline constexpr int kSlotButtonFirst = 0;        // slot_1 .. slot_21
+inline constexpr int kSlotButtonFirst = 0;  // slot_1 .. slot_21
 inline constexpr int kSlotCount = 21;
-inline constexpr int kGroupButtonFirst = 21;      // group_1 .. group_3
+inline constexpr int kGroupButtonFirst = 21;  // group_1 .. group_3
 inline constexpr int kGroupCount = 3;
-inline constexpr int kFormationIconButton = 24;   // f (Formationsleiste ein/aus, L_4a816d)
-inline constexpr int kCommandButtonFirst = 25;    // command_1 .. command_17
+inline constexpr int kFormationIconButton = 24;  // f (Formationsleiste ein/aus, L_4a816d)
+inline constexpr int kCommandButtonFirst = 25;   // command_1 .. command_17
 inline constexpr int kCommandButtonCount = 17;
 // command_14 .. command_17: Sonderbefehle der Einheit (+0x1d54, höchstens 4, sonst bt_fatal 0x56cc00).
 inline constexpr int kSpecialButtonFirst = kCommandButtonFirst + 13;
 inline constexpr int kSpecialButtonCount = 4;
-inline constexpr int kWeaponButtonFirst = 42;     // weapon_1, weapon_2
-inline constexpr int kTechButtonFirst = 44;       // tech_1, tech_2
-inline constexpr int kAggButtonFirst = 46;        // agg_1 .. agg_4
+inline constexpr int kWeaponButtonFirst = 42;  // weapon_1, weapon_2
+inline constexpr int kTechButtonFirst = 44;    // tech_1, tech_2
+inline constexpr int kAggButtonFirst = 46;     // agg_1 .. agg_4
 inline constexpr int kAggCount = 4;
-inline constexpr int kFormButtonFirst = 50;       // form_1 .. form_8
+inline constexpr int kFormButtonFirst = 50;  // form_1 .. form_8
 inline constexpr int kFormCount = 8;
-inline constexpr int kIconSwapButton = 58;        // is (0x734)
+inline constexpr int kIconSwapButton = 58;  // is (0x734)
 inline constexpr int kHudButtonCount = 59;
 
 // Rahmenliste 0x56bd58, 22 Einträge.

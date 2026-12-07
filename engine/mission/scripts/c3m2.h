@@ -6,12 +6,12 @@
 //                                        0x91b Struktur zerstört, 0x91c Bug getötet, 0x928 Rückholung, 0x92c, 0x93a,
 //                                        0xc13 Sequenz zu Ende, 0x1c14 Überflug zu Ende
 //   0x4d6d70 fn_4d6d70                   Zustände 0, 1, 2, 6 bis 10 (Feld +0x00)
-//   0x4d6d30 c3m2_change_state_4d6d30    Logzeile "C3M2 Changed State [%s]" (0x576174, Namen 0x575e10), sofort fn_4d6d70
-//   0x4d6fa0 set_flag20_if_no_blocker    alle Eier und Bugs (außer Chamäleon und Hopper) tot
-//   0x4d7020 c3m2_check_unit_group       niemand mehr im Feld -> Bit 0x400 und Musik 8
-//   0x4d7610 c3m2_generate_bug_4d7610    neuer Bug am Teleporter, Marschziel ein Knoten der Insel
-//   0x4d6b00/0x4d6ba0                    Licht der drei Teleporterteile an bzw. aus (0x1c13)
-//   0x4d6c20 collect_computer_units      Gehirnbugs (Typ 13), Teleporter (Typ 63), Wanzenloch (Typ 34)
+//   0x4d6d30 c3m2_change_state_4d6d30    Logzeile "C3M2 Changed State [%s]" (0x576174, Namen 0x575e10), sofort
+//   fn_4d6d70 0x4d6fa0 set_flag20_if_no_blocker    alle Eier und Bugs (außer Chamäleon und Hopper) tot 0x4d7020
+//   c3m2_check_unit_group       niemand mehr im Feld -> Bit 0x400 und Musik 8 0x4d7610 c3m2_generate_bug_4d7610 neuer
+//   Bug am Teleporter, Marschziel ein Knoten der Insel 0x4d6b00/0x4d6ba0                    Licht der drei
+//   Teleporterteile an bzw. aus (0x1c13) 0x4d6c20 collect_computer_units      Gehirnbugs (Typ 13), Teleporter (Typ 63),
+//   Wanzenloch (Typ 34)
 //
 // Ablauf (Zustand +0x00, Bits +0x04):
 //   Zustand | wartet auf                          | Auslöser (GameEvent)                    | danach
@@ -59,39 +59,39 @@ std::span<const std::string_view> c3m2_state_names();
 
 // Eine Insel mit Tempel: Auslöser, Umkreis für den Nachschub, Teleporter, Marschziele.
 struct C3m2Island {
-    std::string_view temple;     // TEMP1..3
-    std::string_view range_node; // Mitte des Umkreises (TEMP1, ISLE2, TEMP3)
+    std::string_view temple;      // TEMP1..3
+    std::string_view range_node;  // Mitte des Umkreises (TEMP1, ISLE2, TEMP3)
     float range = 0.0f;
-    std::string_view teleporter; // TP2, TP5, TP8
-    std::string_view goal;       // ISLE1..3
-    std::string_view goal_a;     // ISL1A..3A
-    int gong_effect = 0;         // 0x14a, 0x14b, 0x14c
-    std::array<vec3, 2> flames;  // 0x575e38 + 24 i
+    std::string_view teleporter;  // TP2, TP5, TP8
+    std::string_view goal;        // ISLE1..3
+    std::string_view goal_a;      // ISL1A..3A
+    int gong_effect = 0;          // 0x14a, 0x14b, 0x14c
+    std::array<vec3, 2> flames;   // 0x575e38 + 24 i
 };
 inline constexpr int kC3m2IslandCount = 3;
 std::span<const C3m2Island> c3m2_islands();
 
 struct C3m2Values {
-    int landed_line;          // 0x341
-    int retrieval_line;       // 0x342
-    int gong_common_effect;   // 0x149
-    int teleport_effect;      // 0x148
-    int gong_end_effect;      // 0x152
-    int spawn_effect;         // 0x147
-    int victory_music;        // 8
-    float gong_seconds;       // 0x55c358 2 s
-    float spawn_scale;        // 0x55c3ec 10
-    float spawn_base;         // 0x55c30c 1
-    float rand_unit;          // 0x55c4ac 1/32767
-    int queue_limit;          // 99
-    int egg_type;             // 33 ST_UNIT_TYPE_PE_EGG_CLUSTER
-    int bughole_type;         // 34
-    int brain_type;           // 13
-    int rhino_type;           // 22
-    int worker_type;          // 27
-    int bomber_type;          // 17 ST_UNIT_TYPE_BUG_CHERRYBOMBER
-    int chameleon_type;       // 15
-    int hopper_type;          // 19
+    int landed_line;         // 0x341
+    int retrieval_line;      // 0x342
+    int gong_common_effect;  // 0x149
+    int teleport_effect;     // 0x148
+    int gong_end_effect;     // 0x152
+    int spawn_effect;        // 0x147
+    int victory_music;       // 8
+    float gong_seconds;      // 0x55c358 2 s
+    float spawn_scale;       // 0x55c3ec 10
+    float spawn_base;        // 0x55c30c 1
+    float rand_unit;         // 0x55c4ac 1/32767
+    int queue_limit;         // 99
+    int egg_type;            // 33 ST_UNIT_TYPE_PE_EGG_CLUSTER
+    int bughole_type;        // 34
+    int brain_type;          // 13
+    int rhino_type;          // 22
+    int worker_type;         // 27
+    int bomber_type;         // 17 ST_UNIT_TYPE_BUG_CHERRYBOMBER
+    int chameleon_type;      // 15
+    int hopper_type;         // 19
 };
 const C3m2Values& c3m2_values();
 
@@ -149,16 +149,16 @@ private:
     void spawn_bug(ScriptHost& host, int island, int type);  // 0x4d7610
     float next_interval(ScriptHost& host) const;
 
-    int state_ = 0;                    // +0x00
-    uint32_t bits_ = 0;                // +0x04
-    float gong_time_ = 0.0f;           // +0x28
-    int island_ = 0;                   // +0x178
-    bool reinforcing_ = false;         // +0x17c
-    std::vector<int> queue_;           // +0x180 Typen, +0x310 Anzahl
-    float spawn_time_ = 0.0f;          // +0x314
-    float spawn_interval_ = 0.0f;      // +0x318
+    int state_ = 0;                                               // +0x00
+    uint32_t bits_ = 0;                                           // +0x04
+    float gong_time_ = 0.0f;                                      // +0x28
+    int island_ = 0;                                              // +0x178
+    bool reinforcing_ = false;                                    // +0x17c
+    std::vector<int> queue_;                                      // +0x180 Typen, +0x310 Anzahl
+    float spawn_time_ = 0.0f;                                     // +0x314
+    float spawn_interval_ = 0.0f;                                 // +0x318
     std::array<game::units::UnitId, kC3m2IslandCount> brains_{};  // +0x70 bis +0x78
-    std::array<bool, 11> revealed_{};  // +0xc4 je Teleporter TP1..TP10
+    std::array<bool, 11> revealed_{};                             // +0xc4 je Teleporter TP1..TP10
 };
 
 }  // namespace restta::mission::scripts

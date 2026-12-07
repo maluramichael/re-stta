@@ -5,9 +5,11 @@
 // - fopen "r", Zeilen über file_read_line_497ef0 (nur '\n' trennt, höchstens 255 Zeichen, Rest der Zeile entfällt).
 // - Ein Puffer mit 0x28 = 40 Plätzen zu 0x20 Byte, einmal vor der Datei vorbelegt (0x4991fc): Blickrichtung (0,-1,0),
 //   Versatz (0,0,0), +0x18 = -1.
-// - Je Zeile der Reihe nach sscanf mit " [ %s ] " (0x56b7fc, 1 Feld: neuer Abschnitt), " Orientation [ %d ] = ( %f , %f ,
+// - Je Zeile der Reihe nach sscanf mit " [ %s ] " (0x56b7fc, 1 Feld: neuer Abschnitt), " Orientation [ %d ] = ( %f , %f
+// ,
 //   %f) " (0x56b7d4, 4 Felder), " Offset [ %d ] = ( %f , %f , %f) " (0x56b7b0, 4 Felder), " Count = %d " (0x56b7a0).
-// - Beim nächsten Abschnitt und am Dateiende: named_array_add_499cd0(Name, Count, Count, Puffer) kopiert die ersten Count
+// - Beim nächsten Abschnitt und am Dateiende: named_array_add_499cd0(Name, Count, Count, Puffer) kopiert die ersten
+// Count
 //   Plätze des gemeinsamen Puffers.
 // - Danach je Formation (0x4994ec): Logzeile "Formation %s loaded" (0x56b770), Blickrichtungen normieren
 //   (vec3_normalize_53ca50), Versätze relativ zu Platz 0 (siehe prepare_formation).
@@ -32,8 +34,8 @@ struct FormationSlot {
 };
 
 struct Formation {
-    std::string name;  // Text aus "[ Name ]" (sscanf %s: bis zum ersten Leerraum)
-    int count = 0;     // Count dieses Abschnitts oder, ohne Count-Zeile, der zuletzt gelesene Wert
+    std::string name;          // Text aus "[ Name ]" (sscanf %s: bis zum ersten Leerraum)
+    int count = 0;             // Count dieses Abschnitts oder, ohne Count-Zeile, der zuletzt gelesene Wert
     bool count_given = false;  // Count-Zeile steht in diesem Abschnitt
     // Die ersten count Plätze des gemeinsamen Puffers beim Abschluss des Abschnitts, wie 0x499cd0 sie kopiert.
     std::vector<FormationSlot> slots;

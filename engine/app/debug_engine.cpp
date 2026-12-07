@@ -44,8 +44,8 @@ namespace restta::app {
 
 namespace {
 
-constexpr int kDefaultWaitTimeout = 900;   // Bilder (bei 30 bis 60 Bildern je Sekunde 15 bis 30 s)
-constexpr int kInputTimeout = 600;         // Bilder, bis eine Eingabe verarbeitet sein muss
+constexpr int kDefaultWaitTimeout = 900;  // Bilder (bei 30 bis 60 Bildern je Sekunde 15 bis 30 s)
+constexpr int kInputTimeout = 600;        // Bilder, bis eine Eingabe verarbeitet sein muss
 constexpr int kDefaultDragSteps = 10;
 
 // Klassenname ohne Namensraum aus typeid (MSVC "class a::b::C", GCC/Clang "N1a1b1CE").
@@ -79,9 +79,12 @@ std::string quote(std::string_view utf8) {
     std::string out = "\"";
     // Eine Zeile je Eintrag: Steuerzeichen als Folge (Texte wie das Datum der Übersicht beginnen mit '\n').
     for (const char c : utf8) {
-        if (c == '\n') out += "\\n";
-        else if (c == '\r') out += "\\r";
-        else if (c == '\t') out += "\\t";
+        if (c == '\n')
+            out += "\\n";
+        else if (c == '\r')
+            out += "\\r";
+        else if (c == '\t')
+            out += "\\t";
         else {
             if (c == '"' || c == '\\') out += '\\';
             out += c;
@@ -228,21 +231,24 @@ std::string Engine::debug_state_text() const {
         out += "einsatz: " + s->map_name() + (s->started() ? " läuft" : " lädt") + "\n";
         if (s->started()) {
             const input::CameraPose& p = s->stats().pose;
-            std::snprintf(buf, sizeof buf,
-                          "kamera: ziel=(%.2f, %.2f, %.2f) auge=(%.2f, %.2f, %.2f) abstand=%.2f gieren=%.3f nicken=%.3f\n",
-                          static_cast<double>(p.target.x), static_cast<double>(p.target.y),
-                          static_cast<double>(p.target.z), static_cast<double>(p.eye.x), static_cast<double>(p.eye.y),
-                          static_cast<double>(p.eye.z), static_cast<double>(p.distance), static_cast<double>(p.yaw),
-                          static_cast<double>(p.pitch));
+            std::snprintf(
+                buf, sizeof buf,
+                "kamera: ziel=(%.2f, %.2f, %.2f) auge=(%.2f, %.2f, %.2f) abstand=%.2f gieren=%.3f nicken=%.3f\n",
+                static_cast<double>(p.target.x), static_cast<double>(p.target.y), static_cast<double>(p.target.z),
+                static_cast<double>(p.eye.x), static_cast<double>(p.eye.y), static_cast<double>(p.eye.z),
+                static_cast<double>(p.distance), static_cast<double>(p.yaw), static_cast<double>(p.pitch));
             out += buf;
         }
         // Seit Welle 6 (w6-zusammenbau): Laufzeitzustand des Einsatzes (nur lesen, Entscheidung 13.13).
         const MissionRuntime& rt = s->runtime();
         int human = 0, computer = 0, dead = 0;
         rt.units.for_each([&](const game::units::Unit& u) {
-            if (!u.alive()) ++dead;
-            else if (u.side == game::units::Side::Human) ++human;
-            else ++computer;
+            if (!u.alive())
+                ++dead;
+            else if (u.side == game::units::Side::Human)
+                ++human;
+            else
+                ++computer;
         });
         std::snprintf(buf, sizeof buf, "einheiten: %zu (mensch %d, computer %d, tot %d)\n", rt.units.size(), human,
                       computer, dead);
@@ -261,8 +267,8 @@ std::string Engine::debug_state_text() const {
         // Integration Welle 6: laufender Sprechkopf-Dialog (MissionStatus::dialogue), damit Prüfläufe auf das Ende
         // eines Dialogs warten können, der mehrmals vorkommt (SS3, SS9).
         out += "dialog: " + (rt.status.dialogue.empty() ? std::string("-") : rt.status.dialogue) + "\n";
-        static const char* const kOutcome[] = {"läuft", "gewonnen", "verloren", "abgebrochen", "neustart",
-                                               "leutnant tot"};
+        static const char* const kOutcome[] = {"läuft",       "gewonnen", "verloren",
+                                               "abgebrochen", "neustart", "leutnant tot"};
         // Seit Welle 7: Ausgang der Szene (ein verlangtes Ende wie bei --sweep vor dem Stand der Steuerung).
         const size_t oi = static_cast<size_t>(rt.outcome());
         out += std::string("ausgang: ") + (oi < 6 ? kOutcome[oi] : "?") +
@@ -335,8 +341,8 @@ void Engine::register_debug_commands() {
                          error = "kein gezeichneter Einsatz";
                          return std::nullopt;
                      }
-                     const auto p = parse_world_point(
-                         spec, [s](float x, float y) { return s->ground_height(x, y); }, error);
+                     const auto p =
+                         parse_world_point(spec, [s](float x, float y) { return s->ground_height(x, y); }, error);
                      if (!p) return std::nullopt;
                      return world_to_screen(*view, *p, error);
                  });
@@ -425,8 +431,10 @@ void Engine::register_debug_commands() {
               if (a.empty() || a.size() > 2) return debug::Outcome::failed("click NAME|ID|X,Y [right]");
               uint8_t button = platform::MouseLeft;
               if (a.size() == 2) {
-                  if (files::iequals(a[1], "right")) button = platform::MouseRight;
-                  else if (!files::iequals(a[1], "left")) return debug::Outcome::failed("click: Taste left oder right");
+                  if (files::iequals(a[1], "right"))
+                      button = platform::MouseRight;
+                  else if (!files::iequals(a[1], "left"))
+                      return debug::Outcome::failed("click: Taste left oder right");
               }
               if (!renderer_.ready()) return debug::Outcome::failed("click: keine Anzeige");
               const render::Display& d = renderer_.display();
@@ -474,14 +482,19 @@ void Engine::register_debug_commands() {
     r.add("drag",
           "drag X1,Y1|ART:ZIEL X2,Y2|ART:ZIEL [left|right] [SCHRITTE]: Ziehen, je Schritt ein Tick (Vorgabe 10)",
           [this, &con, &r](const debug::Args& a, debug::Output& out) {
-              if (a.size() < 2 || a.size() > 4) return debug::Outcome::failed("drag X1,Y1 X2,Y2 [left|right] [SCHRITTE]");
+              if (a.size() < 2 || a.size() > 4)
+                  return debug::Outcome::failed("drag X1,Y1 X2,Y2 [left|right] [SCHRITTE]");
               uint8_t button = platform::MouseLeft;
               int steps = kDefaultDragSteps;
               for (size_t i = 2; i < a.size(); ++i) {
-                  if (files::iequals(a[i], "left")) button = platform::MouseLeft;
-                  else if (files::iequals(a[i], "right")) button = platform::MouseRight;
-                  else if (const auto n = a.integer(i); n && *n >= 1 && *n <= 1000) steps = *n;
-                  else return debug::Outcome::failed("drag: unbekanntes Argument " + a[i]);
+                  if (files::iequals(a[i], "left"))
+                      button = platform::MouseLeft;
+                  else if (files::iequals(a[i], "right"))
+                      button = platform::MouseRight;
+                  else if (const auto n = a.integer(i); n && *n >= 1 && *n <= 1000)
+                      steps = *n;
+                  else
+                      return debug::Outcome::failed("drag: unbekanntes Argument " + a[i]);
               }
               if (!renderer_.ready()) return debug::Outcome::failed("drag: keine Anzeige");
               const render::Display& d = renderer_.display();
@@ -572,11 +585,11 @@ void Engine::register_debug_commands() {
               return debug::Outcome::done();
           });
 
-    r.add("state", "state: Bildschirme, Tasks, Einsatz, Kamera, Bild und Tick", [this](const debug::Args&,
-                                                                                    debug::Output& out) {
-        out.line(debug_state_text());
-        return debug::Outcome::done();
-    });
+    r.add("state", "state: Bildschirme, Tasks, Einsatz, Kamera, Bild und Tick",
+          [this](const debug::Args&, debug::Output& out) {
+              out.line(debug_state_text());
+              return debug::Outcome::done();
+          });
     r.add("stats", "stats: Zählungen des letzten Bildes (Renderer, Terrain, Kartenobjekte)",
           [this](const debug::Args&, debug::Output& out) {
               out.line(debug_stats_text());
@@ -585,7 +598,8 @@ void Engine::register_debug_commands() {
 
     r.add("waitfor", "waitfor text|ui|log|state \"X\" [TIMEOUT]: warten, bis X erscheint (Bilder, Vorgabe 900)",
           [this, &con, &r](const debug::Args& a, debug::Output& out) {
-              if (a.size() < 2 || a.size() > 3) return debug::Outcome::failed("waitfor text|ui|log|state \"X\" [TIMEOUT]");
+              if (a.size() < 2 || a.size() > 3)
+                  return debug::Outcome::failed("waitfor text|ui|log|state \"X\" [TIMEOUT]");
               int timeout = 0;
               if (!timeout_arg(a, 2, timeout)) return debug::Outcome::failed("waitfor: TIMEOUT ist keine Zahl ab 1");
               const std::string& kind = a[0];

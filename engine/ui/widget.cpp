@@ -41,12 +41,18 @@ void Widget::destroy_child(Widget& child) {
     if (it != children_.end()) children_.erase(it);
 }
 
-bool Widget::hit(float, float) const { return true; }
+bool Widget::hit(float, float) const {
+    return true;
+}
 void Widget::on_hover_enter(UiRoot&) {}
 void Widget::on_hover_leave(UiRoot&) {}
-bool Widget::on_pointer(UiRoot&, const PointerEvent&) { return false; }
+bool Widget::on_pointer(UiRoot&, const PointerEvent&) {
+    return false;
+}
 void Widget::on_focus_gained(UiRoot&) {}
-bool Widget::on_focus_lost(UiRoot&, bool) { return true; }
+bool Widget::on_focus_lost(UiRoot&, bool) {
+    return true;
+}
 void Widget::on_hidden(UiRoot&) {}
 void Widget::tick(UiRoot&, const input::InputFrame&) {}
 void Widget::draw(Canvas&, const RectF&) const {}
@@ -63,7 +69,9 @@ void Widget::set_root(UiRoot* root) {
     for (auto& c : children_) c->set_root(root);
 }
 
-bool Group::hit(float, float) const { return false; }
+bool Group::hit(float, float) const {
+    return false;
+}
 
 // ---------------------------------------------------------------- UiRoot
 
@@ -260,7 +268,9 @@ void UiRoot::tick_tree(Widget& w, const input::InputFrame& in) {
     }
 }
 
-void UiRoot::draw(Canvas& canvas) const { draw_tree(base_, canvas, base_.rect.x0, base_.rect.y0); }
+void UiRoot::draw(Canvas& canvas) const {
+    draw_tree(base_, canvas, base_.rect.x0, base_.rect.y0);
+}
 
 void UiRoot::draw_tree(const Widget& w, Canvas& canvas, float ox, float oy) const {
     for (const auto& c : w.children_) {

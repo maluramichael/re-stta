@@ -20,19 +20,19 @@ namespace restta::render {
 
 // ---------------------------------------------------------------- Bits in Feld 0
 
-inline constexpr uint32_t kViewNear = 0x01;          // Feld 1
-inline constexpr uint32_t kViewFar = 0x02;           // Feld 2
-inline constexpr uint32_t kViewDepthMin = 0x04;      // Feld 3
-inline constexpr uint32_t kViewDepthMax = 0x08;      // Feld 4
-inline constexpr uint32_t kViewScaleX = 0x10;        // Feld 5
-inline constexpr uint32_t kViewScaleY = 0x20;        // Feld 6
-inline constexpr uint32_t kViewCenterX = 0x40;       // Feld 7
-inline constexpr uint32_t kViewCenterY = 0x80;       // Feld 8
-inline constexpr uint32_t kViewMatrices = 0x100;     // Felder 9, 10
-inline constexpr uint32_t kViewClipPlanes = 0x200;   // Felder 11 bis 13
-inline constexpr uint32_t kViewUnknown19 = 0x400;    // Feld 19
-inline constexpr uint32_t kViewColourRgb = 0x800;    // RGB von Feld 20
-inline constexpr uint32_t kViewColourAlpha = 0x1000; // Alpha von Feld 20
+inline constexpr uint32_t kViewNear = 0x01;             // Feld 1
+inline constexpr uint32_t kViewFar = 0x02;              // Feld 2
+inline constexpr uint32_t kViewDepthMin = 0x04;         // Feld 3
+inline constexpr uint32_t kViewDepthMax = 0x08;         // Feld 4
+inline constexpr uint32_t kViewScaleX = 0x10;           // Feld 5
+inline constexpr uint32_t kViewScaleY = 0x20;           // Feld 6
+inline constexpr uint32_t kViewCenterX = 0x40;          // Feld 7
+inline constexpr uint32_t kViewCenterY = 0x80;          // Feld 8
+inline constexpr uint32_t kViewMatrices = 0x100;        // Felder 9, 10
+inline constexpr uint32_t kViewClipPlanes = 0x200;      // Felder 11 bis 13
+inline constexpr uint32_t kViewUnknown19 = 0x400;       // Feld 19
+inline constexpr uint32_t kViewColourRgb = 0x800;       // RGB von Feld 20
+inline constexpr uint32_t kViewColourAlpha = 0x1000;    // Alpha von Feld 20
 inline constexpr uint32_t kViewTerrainDetail = 0x2000;  // Feld 21; im Systemzustand: Detailstufe ist gesetzt
 // RGB-Wahl (schließen sich aus): 0x4000 RGB aus Feld 20, 0x10000 Weiß. 0x4000 in der Maske unterdrückt außerdem
 // das Setzen der Nebelfarbe (Feld 22).
@@ -43,10 +43,10 @@ inline constexpr uint32_t kViewRgbWhite = 0x10000;
 // 0xff"; der Code zeigt das so nicht (Befund).
 inline constexpr uint32_t kViewAlphaFixed = 0x8000;
 inline constexpr uint32_t kViewAlphaUnset = 0x20000;
-inline constexpr uint32_t kViewWireframe = 0x40000;     // Drahtgitter ohne Textur (Debug), schließt 0x80000 aus
-inline constexpr uint32_t kViewUnknown80000 = 0x80000;  // Gegenstück zu 0x40000, Bedeutung offen
-inline constexpr uint32_t kViewDetailZero = 0x100000;   // Feld 21 = 0
-inline constexpr uint32_t kViewDetailOne = 0x200000;    // Feld 21 = 1.0
+inline constexpr uint32_t kViewWireframe = 0x40000;       // Drahtgitter ohne Textur (Debug), schließt 0x80000 aus
+inline constexpr uint32_t kViewUnknown80000 = 0x80000;    // Gegenstück zu 0x40000, Bedeutung offen
+inline constexpr uint32_t kViewDetailZero = 0x100000;     // Feld 21 = 0
+inline constexpr uint32_t kViewDetailOne = 0x200000;      // Feld 21 = 1.0
 inline constexpr uint32_t kViewDetailDefault = 0x400000;  // Feld 21 = 0.72 beim ersten Mal, dann Feld 21 aus Block
 
 // Vorgabe der Terrain-Detailstufe (0x3f3851ec).
@@ -61,26 +61,26 @@ struct ClipPlaneDef {
 
 // Gehaltener Ansichtszustand (Systemzustand 0x100baa80, erste 0x18 Dwords), Feldindex und Byte-Versatz im Kommentar.
 struct ViewParams {
-    uint32_t flags = 0;              // [0]  +0x00 Schalter (Bits oben), im Original sammelt es auch Maske & 0x7fff
-    float near_z = 1.0f;             // [1]  +0x04 nahe Ebene
-    float far_z = 2.0f;              // [2]  +0x08 ferne Ebene
-    float depth_min = 0.0f;          // [3]  +0x0c Tiefe vorn (Ausschnitt des Z-Puffers)
-    float depth_max = 1.0f;          // [4]  +0x10 Tiefe hinten
-    float scale_x = 1.0f;            // [5]  +0x14 Maßstab x
-    float scale_y = 1.0f;            // [6]  +0x18 Maßstab y
-    float center_x = 0.0f;           // [7]  +0x1c Mitte x (Bildschirmpixel)
-    float center_y = 0.0f;           // [8]  +0x20 Mitte y
-    mat4 model;                      // [9]  +0x24 Modellmatrix (im Original Zeiger, Kopie in rs[475])
-    mat4 view;                       // [10] +0x28 Kameramatrix (Zeiger, Kopie in rs[491])
-    uint32_t clip_plane_count = 0;   // [11] +0x2c Anzahl Clip-Ebenen, höchstens 32
+    uint32_t flags = 0;             // [0]  +0x00 Schalter (Bits oben), im Original sammelt es auch Maske & 0x7fff
+    float near_z = 1.0f;            // [1]  +0x04 nahe Ebene
+    float far_z = 2.0f;             // [2]  +0x08 ferne Ebene
+    float depth_min = 0.0f;         // [3]  +0x0c Tiefe vorn (Ausschnitt des Z-Puffers)
+    float depth_max = 1.0f;         // [4]  +0x10 Tiefe hinten
+    float scale_x = 1.0f;           // [5]  +0x14 Maßstab x
+    float scale_y = 1.0f;           // [6]  +0x18 Maßstab y
+    float center_x = 0.0f;          // [7]  +0x1c Mitte x (Bildschirmpixel)
+    float center_y = 0.0f;          // [8]  +0x20 Mitte y
+    mat4 model;                     // [9]  +0x24 Modellmatrix (im Original Zeiger, Kopie in rs[475])
+    mat4 view;                      // [10] +0x28 Kameramatrix (Zeiger, Kopie in rs[491])
+    uint32_t clip_plane_count = 0;  // [11] +0x2c Anzahl Clip-Ebenen, höchstens 32
     std::array<ClipPlaneDef, kMaxClipPlanes> clip_planes{};  // [12] +0x30 Normalen, [13] +0x34 Punkte
-    uint32_t unknown_14 = 0;         // [14] +0x38 übernommen bei Maske & 0x303, Bedeutung offen
-    uint32_t unknown_15 = 0;         // [15] +0x3c immer übernommen, Bedeutung offen
-    uint32_t unknown_16 = 0;         // [16] +0x40 immer übernommen, Bedeutung offen
-    uint32_t unknown_17 = 0;         // [17] +0x44 immer übernommen, Bedeutung offen
-    uint32_t unknown_18 = 0;         // [18] +0x48 immer übernommen, Bedeutung offen
-    uint32_t unknown_19 = 0;         // [19] +0x4c bei 0x400, Bedeutung offen
-    Argb colour = 0xffffffff;        // [20] +0x50 Farbe, RGB bei 0x800, Alpha bei 0x1000
+    uint32_t unknown_14 = 0;                                 // [14] +0x38 übernommen bei Maske & 0x303, Bedeutung offen
+    uint32_t unknown_15 = 0;                                 // [15] +0x3c immer übernommen, Bedeutung offen
+    uint32_t unknown_16 = 0;                                 // [16] +0x40 immer übernommen, Bedeutung offen
+    uint32_t unknown_17 = 0;                                 // [17] +0x44 immer übernommen, Bedeutung offen
+    uint32_t unknown_18 = 0;                                 // [18] +0x48 immer übernommen, Bedeutung offen
+    uint32_t unknown_19 = 0;                                 // [19] +0x4c bei 0x400, Bedeutung offen
+    Argb colour = 0xffffffff;                                // [20] +0x50 Farbe, RGB bei 0x800, Alpha bei 0x1000
     float terrain_detail = kDefaultTerrainDetail;  // [21] +0x54 Terrain-Detailstufe (terrain_lod_set STTA 0x403070)
     Argb fog_colour = kDefaultFogColour;           // [22] +0x58 Nebelfarbe (im Original sofort FOGCOLOR am Gerät)
     // [23] +0x5c: im Systemzustand Zeiger auf das Ansichtsobjekt des Aufrufs. Nicht übernommen: im Neubau kennt der
@@ -98,20 +98,20 @@ struct ViewParams {
 // Wer nur einzelne Felder ändern will, holt den Block erst mit view_block() und ändert dann (so terrain_lod_set
 // STTA 0x403070: SPPD_GetRenderState, Feld 21, Maske 0x402000, SPPD_SetRenderState).
 struct ViewUpdate {
-    uint32_t mask = 0;                // [0]
-    float near_z = 0, far_z = 0;      // [1], [2]
-    float depth_min = 0, depth_max = 0;  // [3], [4]
-    float scale_x = 0, scale_y = 0;   // [5], [6]
-    float center_x = 0, center_y = 0; // [7], [8]
-    const mat4* model = nullptr;      // [9]  beide 0: Einheitsmatrizen
-    const mat4* view = nullptr;       // [10]
-    uint32_t clip_plane_count = 0;    // [11]
+    uint32_t mask = 0;                    // [0]
+    float near_z = 0, far_z = 0;          // [1], [2]
+    float depth_min = 0, depth_max = 0;   // [3], [4]
+    float scale_x = 0, scale_y = 0;       // [5], [6]
+    float center_x = 0, center_y = 0;     // [7], [8]
+    const mat4* model = nullptr;          // [9]  beide 0: Einheitsmatrizen
+    const mat4* view = nullptr;           // [10]
+    uint32_t clip_plane_count = 0;        // [11]
     const vec3* plane_normals = nullptr;  // [12] 0: Normalen bleiben
     const vec3* plane_points = nullptr;   // [13] 0: Punkte bleiben
     uint32_t unknown_14 = 0, unknown_15 = 0, unknown_16 = 0, unknown_17 = 0, unknown_18 = 0, unknown_19 = 0;
-    Argb colour = 0;                  // [20]
-    float terrain_detail = 0;         // [21]
-    Argb fog_colour = 0;              // [22]
+    Argb colour = 0;           // [20]
+    float terrain_detail = 0;  // [21]
+    Argb fog_colour = 0;       // [22]
 };
 
 // SPPD_SetRenderState (0x10003810) ohne Gerät: übernimmt die Felder nach der Maske, führt die Schalter in flags

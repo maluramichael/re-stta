@@ -1,7 +1,8 @@
 // restta_mapshot: lädt eine Karte über world::World und zeichnet Kartenobjekte und Himmel über eine
-// render::SceneSink auf render::Renderer (ohne Terrain: draw_terrain zeichnet nichts), Texturen über gfx::TextureRegistry
-// und render::GlTextureBackend. Schreibt den Rückpuffer des letzten Bildes als restta_mapshot.png neben die Exe
-// (Paket w5-welt). Zweck: der Weg Kartendatei -> World -> SceneSink -> Renderer -> GL ohne Kamera- und Terrainpaket.
+// render::SceneSink auf render::Renderer (ohne Terrain: draw_terrain zeichnet nichts), Texturen über
+// gfx::TextureRegistry und render::GlTextureBackend. Schreibt den Rückpuffer des letzten Bildes als restta_mapshot.png
+// neben die Exe (Paket w5-welt). Zweck: der Weg Kartendatei -> World -> SceneSink -> Renderer -> GL ohne Kamera- und
+// Terrainpaket.
 //
 // Ansicht von Hand nach der Konvention aus world/camera.h (world::look_at_view aus world/map_objects.h, nicht
 // world::make_camera_view): Ziel über World::objects_centre auf Bodenhöhe (Entscheidung 13.9), Augpunkt im Abstand
@@ -64,15 +65,24 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--map") && i + 1 < argc) o.map = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc) o.out = argv[++i];
-        else if (!std::strcmp(argv[i], "--distance") && i + 1 < argc) o.distance = static_cast<float>(std::atof(argv[++i]));
-        else if (!std::strcmp(argv[i], "--pitch") && i + 1 < argc) o.pitch = static_cast<float>(std::atof(argv[++i]));
-        else if (!std::strcmp(argv[i], "--yaw") && i + 1 < argc) o.yaw = static_cast<float>(std::atof(argv[++i]));
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+            o.data = argv[++i];
+        else if (!std::strcmp(argv[i], "--map") && i + 1 < argc)
+            o.map = argv[++i];
+        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
+            o.out = argv[++i];
+        else if (!std::strcmp(argv[i], "--distance") && i + 1 < argc)
+            o.distance = static_cast<float>(std::atof(argv[++i]));
+        else if (!std::strcmp(argv[i], "--pitch") && i + 1 < argc)
+            o.pitch = static_cast<float>(std::atof(argv[++i]));
+        else if (!std::strcmp(argv[i], "--yaw") && i + 1 < argc)
+            o.yaw = static_cast<float>(std::atof(argv[++i]));
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
         if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
@@ -159,7 +169,8 @@ int restta_main(int argc, char** argv) {
         const vec3 c = map.objects_centre();
         const vec3 target{c.x, c.y, map.ground_height(c.x, c.y).value_or(c.z)};
         const float h = opt.distance * std::cos(opt.pitch);
-        const vec3 eye = target + vec3{h * std::cos(opt.yaw), h * std::sin(opt.yaw), opt.distance * std::sin(opt.pitch)};
+        const vec3 eye =
+            target + vec3{h * std::cos(opt.yaw), h * std::sin(opt.yaw), opt.distance * std::sin(opt.pitch)};
         view = world::look_at_view(eye, target, kWidth, kHeight);
         rlog::info("Ansicht: Ziel (%.2f, %.2f, %.2f) über objects_centre (%.2f, %.2f, %.2f), Auge (%.2f, %.2f, %.2f)",
                    target.x, target.y, target.z, c.x, c.y, c.z, eye.x, eye.y, eye.z);
@@ -184,17 +195,18 @@ int restta_main(int argc, char** argv) {
         ++frame_count;
         if (frame_count == 1) {
             const render::FrameStats& fs1 = renderer.stats();
-            rlog::info("Bild 1: WorldDrawStats %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s; "
-                       "Renderer %u Polygone, %u ganz weggeschnitten, %u abgelehnt, %u Batches",
-                       stats.instances_drawn, stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein",
-                       fs1.polygons, fs1.culled, fs1.rejected, fs1.batches);
+            rlog::info(
+                "Bild 1: WorldDrawStats %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s; "
+                "Renderer %u Polygone, %u ganz weggeschnitten, %u abgelehnt, %u Batches",
+                stats.instances_drawn, stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein", fs1.polygons,
+                fs1.culled, fs1.rejected, fs1.batches);
         }
         if (frame_count == opt.max_frames) rgb = renderer.read_logical_rgb();
         window.swap();
     }
     if (code == 0) {
-        rlog::info("WorldDrawStats: %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s", stats.instances_drawn,
-                   stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein");
+        rlog::info("WorldDrawStats: %u Instanzen gezeichnet, %u verworfen, %u Polygone, Himmel %s",
+                   stats.instances_drawn, stats.instances_culled, stats.polygons, stats.sky ? "ja" : "nein");
         if (stats.polygons == 0) {
             rlog::error("Keine Polygone gezeichnet");
             code = 5;
@@ -204,7 +216,8 @@ int restta_main(int argc, char** argv) {
         const int w = renderer.display().logical_width();
         const int h = renderer.display().logical_height();
         if (rgb.empty() || rgb.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 3) {
-            rlog::error("Nur %d von %d Bildern gezeichnet oder Bild nicht gelesen, kein PNG", frame_count, opt.max_frames);
+            rlog::error("Nur %d von %d Bildern gezeichnet oder Bild nicht gelesen, kein PNG", frame_count,
+                        opt.max_frames);
             code = 6;
         } else {
             const std::vector<uint8_t> png = assets::encode_png_rgb(w, h, rgb);

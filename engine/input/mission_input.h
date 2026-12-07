@@ -41,11 +41,11 @@ enum UserInputFlag : uint32_t {
     // set_flags_clear_unit_bits_4ed860 st[0] (Bit 0x200), geprüft je Aufruf das folgende Stück des Nachbaus.
     // Vermutet: Im Nvidia-Stand schwenkt der Bildrand nie. Vorgabe darum aus wie im Original.
     UserEdgePan = 0x1,
-    UserDebugCamera = 0x2,  // Schalter "/" (Entwicklerkamera vermutet), BindingContext::debug_camera
-    UserFlag40 = 0x40,      // aus: "/" immer erlaubt (BindingContext::debug_toggle_allowed); Bedeutung offen
-    UserKeypadMinus = 0x80, // Ziffernblock - gehalten (für die Sondermodi in 0x47dfe0)
-    UserKeypadPlus = 0x100, // Ziffernblock + gehalten
-    UserEscOnly = 0x200,    // nur Esc (0x934 an die Mission); gesetzt von set_flags_clear_unit_bits_4ed860
+    UserDebugCamera = 0x2,   // Schalter "/" (Entwicklerkamera vermutet), BindingContext::debug_camera
+    UserFlag40 = 0x40,       // aus: "/" immer erlaubt (BindingContext::debug_toggle_allowed); Bedeutung offen
+    UserKeypadMinus = 0x80,  // Ziffernblock - gehalten (für die Sondermodi in 0x47dfe0)
+    UserKeypadPlus = 0x100,  // Ziffernblock + gehalten
+    UserEscOnly = 0x200,     // nur Esc (0x934 an die Mission); gesetzt von set_flags_clear_unit_bits_4ed860
 };
 
 // Zustand von st_UserInput, soweit die Eingabe ihn liest. Was HUD und Mission ändern (Kommando, Sondermodus,
@@ -58,8 +58,8 @@ struct UserInputState {
     // Zieh-Bits st+0x5c (Anlage 0x80). Bit 0: Formation wird gezogen (0x480d40 L_4810da), sperrt den Zoom mit beiden
     // Tasten (input_flags_dispatch_47ec40). Gesetzt und gelöscht von der Auswahl (später).
     uint32_t mouse_flags = 0x80;
-    bool debug_table = false;   // Tabelle 0x58cd38[4] == 1 (table_58cd38_get4 0x52b950)
-    bool debug_object = false;  // Nachricht 0x122 an die Welt liefert ein Objekt (send_122_49ab00)
+    bool debug_table = false;        // Tabelle 0x58cd38[4] == 1 (table_58cd38_get4 0x52b950)
+    bool debug_object = false;       // Nachricht 0x122 an die Welt liefert ein Objekt (send_122_49ab00)
     int cursor_x = 0, cursor_y = 0;  // st+0x48, st+0x4c: Cursor vor dem Mausteil (0x480d40 L_480f0a)
 
     // Sicht der Belegung auf diesen Zustand.

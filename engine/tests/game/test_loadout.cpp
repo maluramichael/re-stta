@@ -81,7 +81,7 @@ TEST("game: Ausrüstung, alle sechs Tragfähigkeitszeilen wie 0x4b0ff0 und 0x4b1
         {"Anzug Class 0", kSuit0, kNoType, false, CarryRowId::SuitClass0},
         {"Anzug Class 1", kSuit1, kNoType, true, CarryRowId::SuitClass1},  // Anzug vor Kampfgeschirr
         {"Anzug Class 2", kSuit2, kNoType, false, CarryRowId::SuitClass2},
-        {"Spezialist", kSuit0, kSpec, true, CarryRowId::Specialist},     // Spezialist vor allem
+        {"Spezialist", kSuit0, kSpec, true, CarryRowId::Specialist},  // Spezialist vor allem
     };
     for (const Case& c : cases) {
         Soldier s = soldier();
@@ -92,8 +92,9 @@ TEST("game: Ausrüstung, alle sechs Tragfähigkeitszeilen wie 0x4b0ff0 und 0x4b1
         REQUIRE(row == &carry_row(c.row));
         for (int b = 0; b < 4; ++b) {
             const int32_t v = row->slots[static_cast<size_t>(b)];
-            const EquipCheck want = v == 0 ? EquipCheck::NotApplicable
-                                           : v > row->max_slots ? EquipCheck::TooMany : EquipCheck::Ok;
+            const EquipCheck want = v == 0               ? EquipCheck::NotApplicable
+                                    : v > row->max_slots ? EquipCheck::TooMany
+                                                         : EquipCheck::Ok;
             if (check_item(s, kItemBit[b], ctx) != want)
                 test::fail(__FILE__, __LINE__, std::string(c.what) + ": Bit " + std::to_string(b));
         }
@@ -103,10 +104,10 @@ TEST("game: Ausrüstung, alle sechs Tragfähigkeitszeilen wie 0x4b0ff0 und 0x4b1
 TEST("game: Ausrüstung, Prüfregeln von row_check_4b1050") {
     World w;
     Soldier s = soldier(3);
-    CHECK(check_item(s, kNoPlayerItem, w.ctx()) == EquipCheck::NotApplicable);   // (f & 9) != 9
-    CHECK(check_item(s, kHarnessType, w.ctx()) == EquipCheck::NotApplicable);    // keine Waffe
-    CHECK(check_item(s, 17, w.ctx()) == EquipCheck::NotApplicable);              // keine Attributzeile
-    CHECK(check_item(s, kSpecItem, w.ctx()) == EquipCheck::NotApplicable);       // 0x10 ohne Spezialist
+    CHECK(check_item(s, kNoPlayerItem, w.ctx()) == EquipCheck::NotApplicable);  // (f & 9) != 9
+    CHECK(check_item(s, kHarnessType, w.ctx()) == EquipCheck::NotApplicable);   // keine Waffe
+    CHECK(check_item(s, 17, w.ctx()) == EquipCheck::NotApplicable);             // keine Attributzeile
+    CHECK(check_item(s, kSpecItem, w.ctx()) == EquipCheck::NotApplicable);      // 0x10 ohne Spezialist
     s.specialist = kSpec;
     CHECK(check_item(s, kSpecItem, w.ctx()) == EquipCheck::Ok);
     s.specialist = kNoType;
@@ -141,8 +142,8 @@ TEST("game: Ausrüstung, Prüfregeln von row_check_4b1050") {
 }
 
 TEST("game: Ausrüstung, TooMany kommt mit den Tabellen der Exe nie vor") {
-    // Befund: In allen sechs Zeilen 0x56d288..0x56d317 ist kein Platzwert größer als die Höchstzahl [0]; row_check_4b1050
-    // liefert 2 darum mit den Daten des Originals nie.
+    // Befund: In allen sechs Zeilen 0x56d288..0x56d317 ist kein Platzwert größer als die Höchstzahl [0];
+    // row_check_4b1050 liefert 2 darum mit den Daten des Originals nie.
     for (const CarryRow& r : carry_rows())
         for (int32_t v : r.slots) CHECK(v <= r.max_slots);
 }

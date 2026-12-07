@@ -5,7 +5,9 @@
 
 namespace restta::text {
 
-bool is_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f'; }
+bool is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f';
+}
 
 std::string_view trim(std::string_view s) {
     while (!s.empty() && is_space(s.front())) s.remove_prefix(1);
@@ -68,15 +70,21 @@ bool parse_real(std::string_view s, double& out) {
 
 }  // namespace
 
-bool parse_int(std::string_view s, int32_t& out) { return parse_integer(s, out); }
-bool parse_i64(std::string_view s, int64_t& out) { return parse_integer(s, out); }
+bool parse_int(std::string_view s, int32_t& out) {
+    return parse_integer(s, out);
+}
+bool parse_i64(std::string_view s, int64_t& out) {
+    return parse_integer(s, out);
+}
 bool parse_u32(std::string_view s, uint32_t& out) {
     s = trim(s);
     if (!s.empty() && s.front() == '-') return false;
     return parse_integer(s, out);
 }
 
-bool parse_double(std::string_view s, double& out) { return parse_real(s, out); }
+bool parse_double(std::string_view s, double& out) {
+    return parse_real(s, out);
+}
 bool parse_float(std::string_view s, float& out) {
     double d;
     if (!parse_real(s, d)) return false;

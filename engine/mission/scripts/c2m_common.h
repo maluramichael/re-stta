@@ -37,8 +37,8 @@ namespace restta::mission::scripts {
 // der Index in der Tabelle des Skripts (DialogueFinished::a).
 struct C2Dialogue {
     uint32_t address = 0;
-    DialogueDef def;   // die ersten 24 Byte (erste Zeile und was folgt)
-    int lines = 1;     // Zeilen vor dem Ende
+    DialogueDef def;  // die ersten 24 Byte (erste Zeile und was folgt)
+    int lines = 1;    // Zeilen vor dem Ende
 };
 
 // Skriptsequenz (scripted_sequence_load_51ad50 in Create). Die Nummer ist der Index in der Tabelle
@@ -46,7 +46,7 @@ struct C2Dialogue {
 struct C2Sequence {
     uint32_t address = 0;   // Lage des Pfads in der Exe
     std::string_view path;  // Spielpfad wie in der Exe
-    bool camera = false;    // die Datei führt die Kamera (CameraLock bzw. Befehl 1 an "Camera") -> kSequenceCamera, 13.28
+    bool camera = false;  // die Datei führt die Kamera (CameraLock bzw. Befehl 1 an "Camera") -> kSequenceCamera, 13.28
 };
 
 // Spiegel eines Tors der Klasse 0xc1 (fn_46f6c0): Die Engine hat keine Türklasse; das Skript führt Zustand und Dauer
@@ -109,11 +109,11 @@ protected:
     static void logf(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);  // bt_log
     // "<Level>: TalkingHead dialogue finished (soundID=%d) (STTH_DEF=%08x)." (0x1717)
     void log_dialogue_end(ScriptHost& host, int number) const;
-    void play(ScriptHost& host, int number);                 // send_1713_530c70
+    void play(ScriptHost& host, int number);  // send_1713_530c70
     void start(ScriptHost& host, int id, game::units::UnitId actor = game::units::kNoUnit,
                game::units::UnitId actor2 = game::units::kNoUnit);  // table_instance_new_1f_51ba50
     void stop(ScriptHost& host, int id);
-    void objective(ScriptHost& host, int locale_line);       // send_72b_4add70(locale_get_string(Zeile))
+    void objective(ScriptHost& host, int locale_line);  // send_72b_4add70(locale_get_string(Zeile))
     // Zieltext "%s (%d %s)" (0x56e440) aus Zeile, Zahl und Nachsatz; ohne Locale bleibt die Zeile.
     void objective_count(ScriptHost& host, int locale_line, int count, int suffix_line);
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0,
@@ -143,7 +143,7 @@ protected:
     // Neue menschliche Einheit eines Skripts (fn_4f2740, dispatch_113_49ade0).
     static game::units::UnitId spawn_soldier(ScriptHost& host, int type, vec3 position, float yaw,
                                              std::string_view label, uint32_t flags);
-    void win(ScriptHost& host);                              // 0x924 mit 1
+    void win(ScriptHost& host);                                             // 0x924 mit 1
     void lose(ScriptHost& host, int locale_line, std::string_view reason);  // set_string_copy_4f25b0, 0x924 mit 2
 
 private:
@@ -158,8 +158,8 @@ private:
     bool finished_ = false;
     float countdown_ = -1.0f;
     std::string countdown_mark_;
-    std::vector<int> running_;                      // laufende Sequenzen
-    std::vector<game::units::UnitId> retrieved_;    // UnitRetrieved
+    std::vector<int> running_;                    // laufende Sequenzen
+    std::vector<game::units::UnitId> retrieved_;  // UnitRetrieved
 };
 
 }  // namespace restta::mission::scripts

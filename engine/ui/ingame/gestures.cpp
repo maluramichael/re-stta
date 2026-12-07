@@ -72,7 +72,8 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
     if (left_down_) {
         left_x_ = m.x;
         left_y_ = m.y;
-        // Beide Tasten zoomen (input_flags_dispatch_47ec40, MissionInput); das Ziehen ist dann kein Klick und kein Rahmen.
+        // Beide Tasten zoomen (input_flags_dispatch_47ec40, MissionInput); das Ziehen ist dann kein Klick und kein
+        // Rahmen.
         if ((m.buttons & platform::MouseRight) && (m.buttons & platform::MouseLeft)) left_down_ = false;
     }
     if ((m.released & platform::MouseLeft) && left_down_) {

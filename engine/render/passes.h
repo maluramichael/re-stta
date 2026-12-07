@@ -18,10 +18,11 @@
 namespace restta::render {
 
 // Bits der Durchgangsflags (belegt: feature_create_10009870, feature_set_render_state_100093a0).
-inline constexpr uint32_t kPassFlagBlendMask = 0xff;          // Byte 0: Mischart
-inline constexpr uint32_t kPassFlagReleaseDraws = 0x1000000;  // Rückruf 0x10009360 beim Batchwechsel: volle Batches sofort zeichnen
-inline constexpr uint32_t kPassFlagCullCw = 0x2000000;        // CULLMODE = D3DCULL_CW, sonst D3DCULL_NONE
-inline constexpr uint32_t kPassFlagSorted = 0x4000000;        // sortiert in 0x400 Fächern
+inline constexpr uint32_t kPassFlagBlendMask = 0xff;  // Byte 0: Mischart
+inline constexpr uint32_t kPassFlagReleaseDraws =
+    0x1000000;  // Rückruf 0x10009360 beim Batchwechsel: volle Batches sofort zeichnen
+inline constexpr uint32_t kPassFlagCullCw = 0x2000000;  // CULLMODE = D3DCULL_CW, sonst D3DCULL_NONE
+inline constexpr uint32_t kPassFlagSorted = 0x4000000;  // sortiert in 0x400 Fächern
 
 // Blendfaktoren in Byte 1 und 2 der Flags bei Mischart 6 (D3DBLEND-Werte aus d3dtypes.h).
 inline constexpr uint8_t kD3dBlendSrcAlpha = 5;
@@ -29,13 +30,13 @@ inline constexpr uint8_t kD3dBlendInvSrcAlpha = 6;
 
 struct PassDesc {
     Pass pass;
-    uint16_t key;          // Schlüssel: Reihenfolge beim Abschicken, aufsteigend
-    uint32_t flags;        // Rohwert wie im Original
-    BlendMode blend;       // flags & 0xff
-    bool cull;             // flags & 0x2000000: Rückseiten weg (im Uhrzeigersinn auf dem Bildschirm)
-    bool sorted;           // flags & 0x4000000
-    bool release_draws;    // flags & 0x1000000
-    uint16_t device_field; // Feld im Gerät (+0x13c + 4 * Index), Beleg in display_create_10003110
+    uint16_t key;           // Schlüssel: Reihenfolge beim Abschicken, aufsteigend
+    uint32_t flags;         // Rohwert wie im Original
+    BlendMode blend;        // flags & 0xff
+    bool cull;              // flags & 0x2000000: Rückseiten weg (im Uhrzeigersinn auf dem Bildschirm)
+    bool sorted;            // flags & 0x4000000
+    bool release_draws;     // flags & 0x1000000
+    uint16_t device_field;  // Feld im Gerät (+0x13c + 4 * Index), Beleg in display_create_10003110
 };
 
 // Beschreibung eines Durchgangs.
@@ -49,7 +50,11 @@ std::span<const Pass, kPassCount> submit_order();
 std::optional<Pass> pass_from_index(int index);
 
 // Byte 1 und 2 der Flags (Quell- und Zielfaktor als D3DBLEND-Wert); nur bei Mischart 6 belegt, sonst 0.
-constexpr uint8_t pass_src_blend(const PassDesc& d) { return uint8_t(d.flags >> 8); }
-constexpr uint8_t pass_dst_blend(const PassDesc& d) { return uint8_t(d.flags >> 16); }
+constexpr uint8_t pass_src_blend(const PassDesc& d) {
+    return uint8_t(d.flags >> 8);
+}
+constexpr uint8_t pass_dst_blend(const PassDesc& d) {
+    return uint8_t(d.flags >> 16);
+}
 
 }  // namespace restta::render

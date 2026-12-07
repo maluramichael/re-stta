@@ -87,7 +87,7 @@ void C1m1dScript::create(ScriptHost& host) {
     if (const auto rz = host.node_position("RZone")) rzone_ = *rz;  // 0x56ddcc
     host.log("C1M1D: Play battle music");                           // 0x57c6d8
     host.play_music(10);  // sound_stream_close_then_play_field_74_4f2330: Leveltabelle C1M1D +0x74 = 10
-    host.log("C1M1D: Create in game units");                        // 0x57c96c (log_create_units, sonst nichts)
+    host.log("C1M1D: Create in game units");  // 0x57c96c (log_create_units, sonst nichts)
     // c1m1d_find_special_units_4ec3b0 mit c1m1d_special_unit_reid_4ec3e0: Label "Reid" (Flag 0x10000), Flags
     // &= 0xef1fffff (0x800000 gewählt, vermutet; die übrigen Bits ohne Gegenstück).
     host.log("C1M1D: Find Special Units");  // 0x57c98c
@@ -140,14 +140,19 @@ void C1m1dScript::on_event(ScriptHost& host, const GameEvent& e) {
                 resurrect(host);
             }
             break;
-        case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_finished(host, e);
+            break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
             if (u && u->side == Side::Human) log_line(host, "C1M1D: Terran unit killed UnitID=%u", e.unit);  // 0x57c698
             break;
         }
-        case EventKind::UnitAwake: log_line(host, "C1M1D: Terran awake UnitID=%u", e.unit); break;  // 0x57c644
-        default: break;
+        case EventKind::UnitAwake:
+            log_line(host, "C1M1D: Terran awake UnitID=%u", e.unit);
+            break;  // 0x57c644
+        default:
+            break;
     }
 }
 
@@ -209,7 +214,9 @@ void C1m1dScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             halt_mission(host);
             end();
             return;
-        default: end(); return;
+        default:
+            end();
+            return;
     }
 }
 
@@ -236,8 +243,10 @@ void C1m1dScript::on_frame(ScriptHost& host, double seconds) {
 // ---------------------------------------------------------------- Zustände (0x4eb8a0)
 
 void C1m1dScript::condition(bool ok) {
-    if (ok) bits_ |= kC1m1dBitCondition;
-    else bits_ &= ~static_cast<uint32_t>(kC1m1dBitCondition);
+    if (ok)
+        bits_ |= kC1m1dBitCondition;
+    else
+        bits_ &= ~static_cast<uint32_t>(kC1m1dBitCondition);
 }
 
 bool C1m1dScript::exam(ScriptHost& host, uint32_t instruction, uint32_t praise, float limit) {
@@ -258,7 +267,9 @@ bool C1m1dScript::exam(ScriptHost& host, uint32_t instruction, uint32_t praise, 
 void C1m1dScript::update(ScriptHost& host) {
     const C1m1dValues& v = c1m1d_values();
     switch (state_) {
-        case 0: begin_mission(host); return;
+        case 0:
+            begin_mission(host);
+            return;
         case 1:
             if (!(bits_ & kC1m1dBitSs1) && timer_ > v.first_dialog_seconds) trigger(host, kC1m1dBitSs1);
             return;
@@ -332,7 +343,8 @@ void C1m1dScript::update(ScriptHost& host) {
             }
             if (hud(v.hud_extended_line)) condition(true);
             return;
-        default: return;  // 11 angehalten
+        default:
+            return;  // 11 angehalten
     }
 }
 
@@ -412,8 +424,8 @@ void C1m1dScript::begin_mission(ScriptHost& host) {
     host.log("C1M1D: Enable Major Reid");  // 0x57ca4c (c1m1d_enable_major_reid_4ecb20: Flags &= 0xef3fffff)
     // Gleiche Maske wie c1m1a_enable_major_reid_4e87f0; vermutet wecken und zeigen, 0x800000 gewählt.
     if (Unit* r = host.units().find(reid_))
-        r->flags &= ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden |
-                                           game::units::UnitSelected);
+        r->flags &=
+            ~static_cast<uint32_t>(game::units::UnitAsleep | game::units::UnitHidden | game::units::UnitSelected);
     const vec3 target = camera_target(v.camera_eye, v.camera_rotation);
     host.camera_move(target, v.camera_eye, target, v.camera_eye, v.camera_seconds);
     state_ = 1;
@@ -432,7 +444,8 @@ void C1m1dScript::deploy_squads(ScriptHost& host) {
             const UnitId id = slot_unit(host, squad * v.squad_size + i);
             Unit* u = host.units().find(id);
             if (!u) continue;
-            log_line(host, squad == 0 ? "C1M1D: Deploying squad 1 trooper (%3u)" : "C1M1D: Deploying squad 2 trooper (%3u)",
+            log_line(host,
+                     squad == 0 ? "C1M1D: Deploying squad 1 trooper (%3u)" : "C1M1D: Deploying squad 2 trooper (%3u)",
                      id);  // 0x57ca0c, 0x57c9e4
             Command c;
             c.kind = CommandKind::Move;
@@ -477,25 +490,43 @@ void C1m1dScript::collect_specials(ScriptHost& host) {
 // Fehlversuchen die Übung wiederholen (Prüfzeit, Bedingung und Anweisungsbit löschen, Zustand 6/7 auch die Trupps).
 void C1m1dScript::fail_step(ScriptHost& host) {
     take_hud();
-    if (fail_count_ == 0) trigger(host, kC1m1dBitSs15);
-    else if (fail_count_ == 1) trigger(host, kC1m1dBitSs16);
-    else if (fail_count_ == 2) trigger(host, kC1m1dBitSs17);
+    if (fail_count_ == 0)
+        trigger(host, kC1m1dBitSs15);
+    else if (fail_count_ == 1)
+        trigger(host, kC1m1dBitSs16);
+    else if (fail_count_ == 2)
+        trigger(host, kC1m1dBitSs17);
     const int n = fail_count_++;
     if (n < 2) {
         uint32_t keep = ~static_cast<uint32_t>(kC1m1dBitExam | kC1m1dBitCondition);
         switch (state_) {
-            case 2: keep &= ~static_cast<uint32_t>(kC1m1dBitSs2); break;
-            case 3: keep &= ~static_cast<uint32_t>(kC1m1dBitSs4); break;
-            case 4: keep &= ~static_cast<uint32_t>(kC1m1dBitSs6); break;
-            case 5: keep &= ~static_cast<uint32_t>(kC1m1dBitSs7); break;
+            case 2:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs2);
+                break;
+            case 3:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs4);
+                break;
+            case 4:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs6);
+                break;
+            case 5:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs7);
+                break;
             case 6:
             case 7:
                 keep &= ~static_cast<uint32_t>(kC1m1dBitSs9 | kC1m1dBitSquad1Set | kC1m1dBitSquad2Set);
                 break;
-            case 8: keep &= ~static_cast<uint32_t>(kC1m1dBitSs11); break;
-            case 9: keep &= ~static_cast<uint32_t>(kC1m1dBitSs12); break;
-            case 10: keep &= ~static_cast<uint32_t>(kC1m1dBitSs13); break;
-            default: break;
+            case 8:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs11);
+                break;
+            case 9:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs12);
+                break;
+            case 10:
+                keep &= ~static_cast<uint32_t>(kC1m1dBitSs13);
+                break;
+            default:
+                break;
         }
         bits_ &= keep;
     }
@@ -508,15 +539,30 @@ void C1m1dScript::advance(ScriptHost& host) {
     take_hud();
     bits_ &= ~static_cast<uint32_t>(kC1m1dBitCondition);
     switch (state_) {
-        case 2: state_ = 3; break;
-        case 3: state_ = 4; break;
-        case 4: state_ = 5; break;
-        case 5: state_ = 6; break;
+        case 2:
+            state_ = 3;
+            break;
+        case 3:
+            state_ = 4;
+            break;
+        case 4:
+            state_ = 5;
+            break;
+        case 5:
+            state_ = 6;
+            break;
         case 6:
-        case 7: state_ = 8; break;
-        case 8: state_ = 9; break;
-        case 9: state_ = 10; break;
-        default: break;
+        case 7:
+            state_ = 8;
+            break;
+        case 8:
+            state_ = 9;
+            break;
+        case 9:
+            state_ = 10;
+            break;
+        default:
+            break;
     }
 }
 
@@ -527,16 +573,33 @@ void C1m1dScript::resurrect(ScriptHost& host) {
     fail_count_ = 0;
     uint32_t keep = ~static_cast<uint32_t>(kC1m1dBitExam | kC1m1dBitCondition);
     switch (state_) {
-        case 2: keep &= ~static_cast<uint32_t>(kC1m1dBitSs2); break;
-        case 3: keep &= ~static_cast<uint32_t>(kC1m1dBitSs4); break;
-        case 4: keep &= ~static_cast<uint32_t>(kC1m1dBitSs6); break;
-        case 5: keep &= ~static_cast<uint32_t>(kC1m1dBitSs7); break;
+        case 2:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs2);
+            break;
+        case 3:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs4);
+            break;
+        case 4:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs6);
+            break;
+        case 5:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs7);
+            break;
         case 6:
-        case 7: keep &= ~static_cast<uint32_t>(kC1m1dBitSs9 | kC1m1dBitSquad1Set | kC1m1dBitSquad2Set); break;
-        case 8: keep &= ~static_cast<uint32_t>(kC1m1dBitSs11); break;
-        case 9: keep &= ~static_cast<uint32_t>(kC1m1dBitSs12); break;
-        case 10: keep &= ~static_cast<uint32_t>(kC1m1dBitSs13); break;
-        default: break;
+        case 7:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs9 | kC1m1dBitSquad1Set | kC1m1dBitSquad2Set);
+            break;
+        case 8:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs11);
+            break;
+        case 9:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs12);
+            break;
+        case 10:
+            keep &= ~static_cast<uint32_t>(kC1m1dBitSs13);
+            break;
+        default:
+            break;
     }
     bits_ &= keep;
 }
@@ -605,6 +668,8 @@ std::string C1m1dScript::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m1d() { return std::make_unique<C1m1dScript>(); }
+std::unique_ptr<MissionScript> make_c1m1d() {
+    return std::make_unique<C1m1dScript>();
+}
 
 }  // namespace restta::mission::scripts

@@ -12,9 +12,9 @@
 #pragma comment(lib, "winmm.lib")
 
 namespace {
-void*& g_objects = re::global<void*>(0x869d58);       // Liste aller Spielobjekte (angelegt in heap_pools_init)
-float& g_time_scale = re::global<float>(0x869d50);    // Zeitfaktor eines Frames, 1.0 = 30 ms, höchstens 10
-float& g_frame_seconds = re::global<float>(0x5bca48);  // Dauer des letzten Frames in Sekunden
+void*& g_objects = re::global<void*>(0x869d58);           // Liste aller Spielobjekte (angelegt in heap_pools_init)
+float& g_time_scale = re::global<float>(0x869d50);        // Zeitfaktor eines Frames, 1.0 = 30 ms, höchstens 10
+float& g_frame_seconds = re::global<float>(0x5bca48);     // Dauer des letzten Frames in Sekunden
 void* (&g_systems)[2] = re::global<void* [2]>(0x5bc314);  // [0] "System", [1] "DObject system"
 uint32_t& g_time_prev = re::global<uint32_t>(0x869f70);
 uint32_t& g_time_now = re::global<uint32_t>(0x869f54);
@@ -37,18 +37,18 @@ auto* const object_phase_e = re::orig<void __cdecl(void*)>(0x536b10);
 auto* const engine_noop = re::orig<void __cdecl()>(0x53f5c0);
 
 // Bildzeit und FPS (frame_stats_update)
-uint32_t& g_frame_start_ms = re::global<uint32_t>(0x5bc310);   // timeGetTime am Frame-Anfang
-float& g_frame_start_sec = re::global<float>(0x5bca54);        // dieselbe Zeit in Sekunden
-float (&g_frame_hist)[3] = re::global<float[3]>(0x5bc304);     // letzte drei Frame-Dauern
+uint32_t& g_frame_start_ms = re::global<uint32_t>(0x5bc310);  // timeGetTime am Frame-Anfang
+float& g_frame_start_sec = re::global<float>(0x5bca54);       // dieselbe Zeit in Sekunden
+float (&g_frame_hist)[3] = re::global<float[3]>(0x5bc304);    // letzte drei Frame-Dauern
 int& g_frame_hist_pos = re::global<int>(0x5bc820);
-float& g_frame_seconds_avg = re::global<float>(0x5bca4c);      // Mittel der letzten drei
-int& g_fps_frames = re::global<int>(0x5bca58);                 // Frames seit Beginn der FPS-Periode
+float& g_frame_seconds_avg = re::global<float>(0x5bca4c);  // Mittel der letzten drei
+int& g_fps_frames = re::global<int>(0x5bca58);             // Frames seit Beginn der FPS-Periode
 int& g_fps_frames_last = re::global<int>(0x5bc82c);
 float& g_fps_period_start = re::global<float>(0x5bca50);
 float& g_fps_period_len = re::global<float>(0x5bc828);
 int& g_fps_periods = re::global<int>(0x5bca5c);
 float& g_fps = re::global<float>(0x5bc830);
-float& g_fps_min = re::global<float>(0x5bc824);                // erst ab der vierten Periode
+float& g_fps_min = re::global<float>(0x5bc824);  // erst ab der vierten Periode
 float& g_fps_max = re::global<float>(0x5bc300);
 auto* const profile_frame_end = re::orig<void __cdecl(void* system)>(0x534af0);
 auto* const profile_frame_begin = re::orig<void __cdecl(void* system)>(0x534ae0);
@@ -60,17 +60,17 @@ struct RenderCallback {
     uint32_t order;  // +0x08 Sortierschlüssel (list_insert_sorted); Bit 31: erst nach der Szene
     int enabled;     // +0x0c
     int(__cdecl* fn)(void* view, int* data);  // +0x10, Rückgabe ungleich 1 bricht das ganze Rendern ab
-    int* data;       // +0x14 referenzgezählt: [0] Zähler, [2] Puffer
+    int* data;                                // +0x14 referenzgezählt: [0] Zähler, [2] Puffer
 };
 struct View {
     Node link;
     uint8_t pad0[8];
     float draw_a, draw_b;  // +0x10, +0x14: gehen an view_draw (Clip-Rechteck rechts unten)
     uint8_t pad1[0x3c - 0x18];
-    uint32_t flags;    // +0x3c Bit 2: aus, Bit 8: Zeiger weiterschalten, Bit 9: zeichnen
-    Node callbacks;    // +0x40
+    uint32_t flags;       // +0x3c Bit 2: aus, Bit 8: Zeiger weiterschalten, Bit 9: zeichnen
+    Node callbacks;       // +0x40
     uint8_t scene[0x14];  // +0x48 geht an view_draw
-    Node* cursor[2];   // +0x5c, +0x60 laufen reihum durch +0x68
+    Node* cursor[2];      // +0x5c, +0x60 laufen reihum durch +0x68
     uint32_t pad2;
     Node cursor_list;  // +0x68
 };
@@ -86,12 +86,12 @@ struct SceneNode {
     uint8_t bounds[0x10];  // +0x10 Rechteck des Knotens (rect_intersect)
     float x, y;            // +0x20, +0x24 Lage relativ zum Elternknoten
     uint8_t pad1[0x34 - 0x28];
-    uint32_t flags;        // +0x34 Bit 2: ausgeblendet
-    Node callbacks;        // +0x38 wie RenderCallback, aber fn(knoten, &zustand, daten)
-    Node children;         // +0x40
+    uint32_t flags;  // +0x34 Bit 2: ausgeblendet
+    Node callbacks;  // +0x38 wie RenderCallback, aber fn(knoten, &zustand, daten)
+    Node children;   // +0x40
     uint8_t pad2[4];
-    int skip_frames;       // +0x4c > 0: diesen Frame nur herunterzählen
-    uint8_t* renderer;     // +0x50 Zeichenobjekt: +0x50 Zustand holen, +0x54 nach den Rückrufen, +0x74 Tabelle
+    int skip_frames;    // +0x4c > 0: diesen Frame nur herunterzählen
+    uint8_t* renderer;  // +0x50 Zeichenobjekt: +0x50 Zustand holen, +0x54 nach den Rückrufen, +0x74 Tabelle
 };
 static_assert(offsetof(SceneNode, x) == 0x20 && offsetof(SceneNode, flags) == 0x34 &&
               offsetof(SceneNode, skip_frames) == 0x4c && offsetof(SceneNode, renderer) == 0x50);

@@ -23,14 +23,14 @@
 // Je Tick (MissionRuntime, Phasen wie architektur.md 3 und 14 Verbindungen 2): Phase Input beginnt mit
 // EventQueue::begin_tick, dann die Einhänger der Phase Input (HUD, Gesten), dann MissionInput mit Kamera; Phasen A bis
 // E (world_phase 0 bis 4) rufen die Einhänger ihrer Phase (A Bewegung und Geschosse, B Bug-KI und Wanzenlöcher,
-// C Waffen und Schaden, D Missionssteuerung und Skript, E Aufräumen). outcome() ist MissionStatus::outcome, seit Welle 7
-// (w7-ablauf) davor ein von außen verlangtes Ende (request_end, --sweep); beim ersten Ausgang ungleich Running meldet die
-// Szene einmal MissionSceneServices::ended (Ergebnis des Einsatzes für die Nachbesprechung).
-// Je Bild (Zeichenebene Welt): make_camera_view aus der interpolierten Pose, set_view, Terrainkacheln, Kartenobjekte
-// und Himmel, dann die Zeichen-Einhänger (Einheiten über game/units/unit_draw, Geschosse), flush(false), flush_alpha.
-// Die Ansicht der Pose des letzten Kameratakts (last_view, seit Integration Welle 9 nicht mehr das gezeichnete
-// Zwischenbild) ist die Quelle der Treffertests, der Klickziele unit: und world: (Debug-Schnittstelle) und des
-// Kamerapunkts der Wanzenlöcher; kopflos und mit Fenster gleich.
+// C Waffen und Schaden, D Missionssteuerung und Skript, E Aufräumen). outcome() ist MissionStatus::outcome, seit Welle
+// 7 (w7-ablauf) davor ein von außen verlangtes Ende (request_end, --sweep); beim ersten Ausgang ungleich Running meldet
+// die Szene einmal MissionSceneServices::ended (Ergebnis des Einsatzes für die Nachbesprechung). Je Bild (Zeichenebene
+// Welt): make_camera_view aus der interpolierten Pose, set_view, Terrainkacheln, Kartenobjekte und Himmel, dann die
+// Zeichen-Einhänger (Einheiten über game/units/unit_draw, Geschosse), flush(false), flush_alpha. Die Ansicht der Pose
+// des letzten Kameratakts (last_view, seit Integration Welle 9 nicht mehr das gezeichnete Zwischenbild) ist die Quelle
+// der Treffertests, der Klickziele unit: und world: (Debug-Schnittstelle) und des Kamerapunkts der Wanzenlöcher;
+// kopflos und mit Fenster gleich.
 //
 // Nutzt Renderer und TerrainRenderer (GL-Teil): Die Klasse EngineMissionScene darf kein Test brauchen
 // (architektur.md 10). MissionRuntime und strike_team_centre stehen darum vollständig hier im Header (inline) und
@@ -81,12 +81,18 @@ enum class MissionStage : uint8_t { Input, A, B, C, D, E };
 inline constexpr int kMissionStageCount = 6;
 inline const char* mission_stage_name(MissionStage s) {
     switch (s) {
-        case MissionStage::Input: return "Input";
-        case MissionStage::A: return "A";
-        case MissionStage::B: return "B";
-        case MissionStage::C: return "C";
-        case MissionStage::D: return "D";
-        case MissionStage::E: return "E";
+        case MissionStage::Input:
+            return "Input";
+        case MissionStage::A:
+            return "A";
+        case MissionStage::B:
+            return "B";
+        case MissionStage::C:
+            return "C";
+        case MissionStage::D:
+            return "D";
+        case MissionStage::E:
+            return "E";
     }
     return "?";
 }
@@ -357,12 +363,12 @@ private:
 
     MissionSceneServices services_;
     ActiveSceneSlot active_ = nullptr;
-    std::string map_;                       // Kartenordner (Levelname, Schreibweise egal)
+    std::string map_;  // Kartenordner (Levelname, Schreibweise egal)
     world::MissionViewSettings view_settings_;
     MissionRuntime runtime_;
-    world::World world_;                     // vor camera_: GameCamera hält eine Referenz auf das Höhenfeld
+    world::World world_;  // vor camera_: GameCamera hält eine Referenz auf das Höhenfeld
     bool map_loaded_ = false;
-    render::TerrainBatch batch_;             // Kacheln mit Hüllkästen für visible_tiles (Puffer im TerrainRenderer)
+    render::TerrainBatch batch_;  // Kacheln mit Hüllkästen für visible_tiles (Puffer im TerrainRenderer)
     std::unique_ptr<world::GameCamera> camera_;
     input::CameraControl control_;
     input::MissionInput input_;

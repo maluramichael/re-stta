@@ -1,7 +1,8 @@
 // CRT-Rest der Exe aus 0x54d000 bis 0x553000, 1:1 aus der Disassembly, Beleg ghidra/dump.py <adresse>.
 // Startcode, Exit-Pfade, _chkstk und der Kern von malloc/free als naked asm (Welle X, #3174): stta.exe setzt alle Hooks
-// am Einsprungpunkt, bevor Startcode läuft. Je Funktion mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen;
-// abweichend nur DS-Präfix und Call/Endsprung über re::orig-Zeiger bzw. direkt auf den Nachbau in dieser Datei.
+// am Einsprungpunkt, bevor Startcode läuft. Je Funktion mit cl übersetzt und Befehl für Befehl gegen die Exe
+// verglichen; abweichend nur DS-Präfix und Call/Endsprung über re::orig-Zeiger bzw. direkt auf den Nachbau in dieser
+// Datei.
 #include "re.h"
 
 #include <windows.h>

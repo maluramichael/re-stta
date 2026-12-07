@@ -71,18 +71,18 @@ inline constexpr int kSoldierAnimCount = kSoldierAnimsPerGroup * kSoldierAnimGro
 
 // Versätze innerhalb einer Gruppe (Index in die Namensliste), die 0x4213a0, 0x423010 und diese Regel nutzen.
 enum SoldierAnimSlot : int {
-    kSlotIdleLookAround = 0,      // idle_lkaround, Platz der Gruppe (0x423010)
-    kSlotFire1 = 4,               // fire1 (UPPER_FIRING, 0x421ce1)
-    kSlotBodyHitF = 6,            // bodyhitF (TAKINGDAMAGE, +0x54 == 1)
-    kSlotBodyHitB = 7,            // bodyhitB
-    kSlotDeath1 = 0xa,            // death1 (DEATH)
-    kSlotRun = 0x11,              // run (RUNNING)
-    kSlotStealthWalk = 0x13,      // stealthwalk (RUNNING ohne +0x64 & 3)
-    kSlotWalkBack = 0x14,         // walkback (STEALTHWALKBACKWARDS)
+    kSlotIdleLookAround = 0,        // idle_lkaround, Platz der Gruppe (0x423010)
+    kSlotFire1 = 4,                 // fire1 (UPPER_FIRING, 0x421ce1)
+    kSlotBodyHitF = 6,              // bodyhitF (TAKINGDAMAGE, +0x54 == 1)
+    kSlotBodyHitB = 7,              // bodyhitB
+    kSlotDeath1 = 0xa,              // death1 (DEATH)
+    kSlotRun = 0x11,                // run (RUNNING)
+    kSlotStealthWalk = 0x13,        // stealthwalk (RUNNING ohne +0x64 & 3)
+    kSlotWalkBack = 0x14,           // walkback (STEALTHWALKBACKWARDS)
     kSlotStealthLookAround = 0x17,  // stealthlkaround (IDLE ohne +0x64 & 3)
     kSlotRelaxedLookAround = 0x1a,  // relaxedlkarnd, zweiter Ersatz (0x423010: Gruppe + 26)
-    kSlotCelebrate = 0x21,        // celebrate (CELEBRATE)
-    kSlotCommunicate = 0x24,      // communicate (COMMUNICATE)
+    kSlotCelebrate = 0x21,          // celebrate (CELEBRATE)
+    kSlotCommunicate = 0x24,        // communicate (COMMUNICATE)
 };
 
 // Die 210 Namen der Liste 0x561884 in Reihenfolge (Index = Gruppe · 70 + Versatz).
@@ -103,16 +103,16 @@ int soldier_anim_group(TypeId holder, const TypeEntry* weapon);
 // ---------------------------------------------------------------- Bugs
 
 struct BugAnimTable {
-    int32_t class_id = 0;          // Typkatalog +0x04
-    uint32_t handler = 0;          // Klassenfunktion (Eintrag in 0x499db0)
-    uint32_t names_address = 0;    // Namensliste (mov edi, ...; Schleife bis names_address + 4 · names.size())
+    int32_t class_id = 0;        // Typkatalog +0x04
+    uint32_t handler = 0;        // Klassenfunktion (Eintrag in 0x499db0)
+    uint32_t names_address = 0;  // Namensliste (mov edi, ...; Schleife bis names_address + 4 · names.size())
     std::span<const std::string_view> names;
-    std::string_view model;        // fester Modellpfad im Klassencode
-    uint32_t model_address = 0;    // Adresse der Zeichenkette
-    std::string_view model_alt;    // zweites Modell (nur Klasse 0x8c: Typ alt_type), sonst leer
+    std::string_view model;      // fester Modellpfad im Klassencode
+    uint32_t model_address = 0;  // Adresse der Zeichenkette
+    std::string_view model_alt;  // zweites Modell (nur Klasse 0x8c: Typ alt_type), sonst leer
     uint32_t model_alt_address = 0;
     TypeId alt_type = kNoType;
-    float model_scale = 1.0f;      // Faktor auf SIZE beim Laden (0x8c: 0.4, 0x55c34c), sonst 1
+    float model_scale = 1.0f;  // Faktor auf SIZE beim Laden (0x8c: 0.4, 0x55c34c), sonst 1
 };
 
 // Die 14 Bug-Klassen in Reihenfolge der Klassenkennung.
@@ -126,12 +126,12 @@ std::string_view bug_model_path(const BugAnimTable& table, TypeId type);
 
 // Was zu einem UnitAnim gezeichnet wird.
 struct AnimChoice {
-    std::string name;                         // Name der Animation im Modell; leer: Animation 0 (Objekte) bzw. keine
-    int index = -1;                           // Index der Namensliste (Soldat: Gruppe · 70 + Versatz, Bug: Platz)
-    int model_index = -1;                     // Objekte: Animation dieses Index im Modell statt eines Namens (-1 nein)
+    std::string name;      // Name der Animation im Modell; leer: Animation 0 (Objekte) bzw. keine
+    int index = -1;        // Index der Namensliste (Soldat: Gruppe · 70 + Versatz, Bug: Platz)
+    int model_index = -1;  // Objekte: Animation dieses Index im Modell statt eines Namens (-1 nein)
     anim::EndMode mode = anim::EndMode::Loop;
-    float speed = 1.0f;                       // Tempo; 0 hält die Zeit an
-    bool start_at_end = false;                // Dead: gleich das letzte Bild (Halt auf der Länge)
+    float speed = 1.0f;         // Tempo; 0 hält die Zeit an
+    bool start_at_end = false;  // Dead: gleich das letzte Bild (Halt auf der Länge)
 };
 
 // Für den Ersatz: true, wenn das Modell eine Animation dieses Namens hat (ohne Groß-/Kleinschreibung).
@@ -139,8 +139,7 @@ using HasAnimationFn = std::function<bool(std::string_view name)>;
 
 // Soldat: Regel nach 0x4213a0 mit Ersatz nach 0x423010. speed_mps ist die Geschwindigkeit in m/s (Unit::velocity).
 // has: Animationen des Modells für den Ersatz; leer nimmt den Namen ohne Prüfung.
-AnimChoice soldier_anim(UnitAnim anim, Behaviour behaviour, int group, float speed_mps,
-                        const HasAnimationFn& has = {});
+AnimChoice soldier_anim(UnitAnim anim, Behaviour behaviour, int group, float speed_mps, const HasAnimationFn& has = {});
 // Bug: Regel nach Namen in der Liste der Klasse (siehe Kopf); speed_mps wie oben.
 AnimChoice bug_anim(const BugAnimTable& table, UnitAnim anim, float speed_mps);
 // Fahrzeuge, Kulisse, Objekte.
@@ -184,8 +183,8 @@ enum class StructureRotation : uint8_t { UnitYaw, None };
 
 struct StructureModel {
     TypeId type = kNoType;
-    int32_t class_id = 0;             // Typkatalog +0x04
-    uint32_t handler = 0;             // Klassenfunktion (Tabelle 0x869f3c)
+    int32_t class_id = 0;              // Typkatalog +0x04
+    uint32_t handler = 0;              // Klassenfunktion (Tabelle 0x869f3c)
     std::span<const ModelRef> models;  // Varianten; mehrere nur, wo das Original per rand() wählt
     std::span<const ModelRef> parts;   // weitere Modelle an derselben Lage (Twin80: Kanzel und zwei Rohre)
     ModelRef damaged;                  // zerstörte Fassung (Klappziele), leer ohne
@@ -212,8 +211,8 @@ struct StructureWithoutModel {
     int32_t class_id = 0;
     uint32_t handler = 0;
     NoModelReason reason = NoModelReason::MapObject;
-    uint32_t evidence = 0;              // Adresse des Belegs
-    std::string_view map_object;        // Klassenname der Karteninstanz (Tabelle 0x58d190 + 4 · Typ), leer ohne
+    uint32_t evidence = 0;                // Adresse des Belegs
+    std::string_view map_object;          // Klassenname der Karteninstanz (Tabelle 0x58d190 + 4 · Typ), leer ohne
     std::string_view map_object_damaged;  // zerstörte Instanz (Tabelle 0x58d4e8 + 4 · Typ), leer ohne
 };
 inline constexpr uint32_t kMapObjectNames = 0x58d190;         // Zeiger je Typ (obj_nearest_by_name1c_c8_54ab50)
@@ -250,11 +249,11 @@ struct TraceNames {
     uint32_t address = 0;
     std::span<const std::string_view> names;
 };
-TraceNames pop_target_traces();   // 0x565a64: "up", "Down" (zerstört, +0x54/+0x58), "up", "down" (+0x0c/+0x10)
-TraceNames bughole_traces();      // 0x563b38: "bugholeopen", "close"
-TraceNames open_close_traces();   // 0x565590: "open", "close" (Munitionslager)
-TraceNames cage_traces();         // 0x57a9b0: "open", "close" (Käfig C1M1A)
-TraceNames wound_traces();        // 0x5613a8: "wounded", "helpMe", "getup", "pullrope" (wound_events_init_42bfd0)
+TraceNames pop_target_traces();  // 0x565a64: "up", "Down" (zerstört, +0x54/+0x58), "up", "down" (+0x0c/+0x10)
+TraceNames bughole_traces();     // 0x563b38: "bugholeopen", "close"
+TraceNames open_close_traces();  // 0x565590: "open", "close" (Munitionslager)
+TraceNames cage_traces();        // 0x57a9b0: "open", "close" (Käfig C1M1A)
+TraceNames wound_traces();       // 0x5613a8: "wounded", "helpMe", "getup", "pullrope" (wound_events_init_42bfd0)
 
 // Modelle, die Skripte per Pfad anlegen (Unit::model), mit eigener Regel.
 inline constexpr ModelRef kBugCageModel{"Export/Pows/c1m1_bugcage.pow", 0x57b354, 0x4e8539};  // 0x4e84e0
@@ -289,7 +288,7 @@ struct LevelLight {
 inline constexpr uint32_t kLevelTableAddress = 0x596478;
 inline constexpr uint32_t kLevelEntryBytes = 0xc8;
 inline constexpr uint32_t kLevelLightOffset = 0x28;
-std::span<const LevelLight> level_lights();  // 25 Einträge in Reihenfolge der Leveltabelle
+std::span<const LevelLight> level_lights();             // 25 Einträge in Reihenfolge der Leveltabelle
 const LevelLight* level_light(std::string_view level);  // ohne Groß-/Kleinschreibung, nullptr ohne
 
 // Farbe am Ort aus Bodenfarbe und Versatz wie object_sample_rgb_4970c0: je Kanal (Bodenfarbe + Versatz), unter 0

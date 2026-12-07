@@ -105,9 +105,13 @@ std::vector<std::array<uint32_t, 2>> tile_cells(const render::TerrainBatch& b, c
 }
 
 using Tri = std::array<float, 9>;
-Tri tri_of(vec3 a, vec3 b, vec3 c) { return {a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z}; }
+Tri tri_of(vec3 a, vec3 b, vec3 c) {
+    return {a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z};
+}
 
-float cross_z(vec3 a, vec3 b, vec3 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+float cross_z(vec3 a, vec3 b, vec3 c) {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
 
 // Alle Abnahmeprüfungen ohne Daten an einer Karte.
 void check_batch(const MapFile& m, const Heightfield& f, const render::TerrainBatch& b, const FakeTextures& tex) {
@@ -139,13 +143,15 @@ void check_batch(const MapFile& m, const Heightfield& f, const render::TerrainBa
             const uint32_t orient = surface_orientation(f.cell_surface(cx, cy));
             for (int i = 0; i < 5; ++i)
                 for (int j = 0; j < 5; ++j) {
-                    const render::TerrainVertex& v = b.vertices[t.first_vertex + c * 25 + static_cast<size_t>(i * 5 + j)];
+                    const render::TerrainVertex& v =
+                        b.vertices[t.first_vertex + c * 25 + static_cast<size_t>(i * 5 + j)];
                     const uint32_t gx = cx * 4 + static_cast<uint32_t>(j), gy = cy * 4 + static_cast<uint32_t>(i);
                     CHECK_EQ(v.pos.x, static_cast<float>(gx) * f.step() + f.offset().x);
                     CHECK_EQ(v.pos.y, static_cast<float>(gy) * f.step() + f.offset().y);
                     CHECK_EQ(v.pos.z, f.point_height(gx, gy) + f.offset().z);
                     CHECK(v.uv_detail == surface_uv(orient, i, j));
-                    // Großtextur: u = (x & 7)/8 + j/32, v = 1 - (y & 7)/8 - i/32 (fn_543820, D3D 0x1000dc80/0x1000d970).
+                    // Großtextur: u = (x & 7)/8 + j/32, v = 1 - (y & 7)/8 - i/32 (fn_543820, D3D
+                    // 0x1000dc80/0x1000d970).
                     CHECK_EQ(v.uv_base.x, static_cast<float>((cx & 7) * 4 + static_cast<uint32_t>(j)) / 32.0f);
                     CHECK_EQ(v.uv_base.y, 1.0f - static_cast<float>((cy & 7) * 4 + static_cast<uint32_t>(i)) / 32.0f);
                     CHECK_EQ(v.colour, f.point_colour(gx, gy));
@@ -253,9 +259,9 @@ TEST("world: Terrainnetz 9 x 9 Zellen (Randkacheln) mit Versatz") {
     CHECK(diag.empty());
     REQUIRE(b.tiles.size() == 4);
     CHECK_EQ(b.tiles[0].vertex_count, 64u * 25u);
-    CHECK_EQ(b.tiles[1].vertex_count, 8u * 25u);   // Spalte 8
-    CHECK_EQ(b.tiles[2].vertex_count, 8u * 25u);   // Zeile 8
-    CHECK_EQ(b.tiles[3].vertex_count, 25u);        // Ecke
+    CHECK_EQ(b.tiles[1].vertex_count, 8u * 25u);  // Spalte 8
+    CHECK_EQ(b.tiles[2].vertex_count, 8u * 25u);  // Zeile 8
+    CHECK_EQ(b.tiles[3].vertex_count, 25u);       // Ecke
     // Vier Großtexturen, die Kachel (1, 0) nimmt mar0100.
     CHECK_EQ(b.tiles[1].base.texture, tex.ids.at("Export/Terrain/testmap/tsource/mar0100128.ppm"));
     CHECK_EQ(b.tiles[2].base.texture, tex.ids.at("Export/Terrain/testmap/tsource/mar0001128.ppm"));
@@ -295,7 +301,8 @@ TEST("world: Terrainnetz Großtextur ohne Sprung an Zellgrenzen") {
         const render::TerrainVertex& v = b.vertices[t.first_vertex + k];
         const auto key = std::make_pair(v.pos.x, v.pos.y);
         const auto it = uv_at.find(key);
-        if (it == uv_at.end()) uv_at.emplace(key, v.uv_base);
+        if (it == uv_at.end())
+            uv_at.emplace(key, v.uv_base);
         else {
             CHECK(it->second == v.uv_base);
             ++shared;
@@ -329,7 +336,8 @@ TEST("world: Terrainnetz Material ohne Verweis nimmt die Textur der vorigen Zell
     // Textur je Zelle aus den Zeichenaufrufen: Zelle 0 kNoTexture (ABWEICHUNG), Zelle 2 die von Zelle 1.
     std::map<uint32_t, render::TextureId> cell_tex;
     for (const auto& d : b.tiles[0].detail)
-        for (uint32_t k = d.first_index; k < d.first_index + d.index_count; ++k) cell_tex[b.indices[k] / 25] = d.texture;
+        for (uint32_t k = d.first_index; k < d.first_index + d.index_count; ++k)
+            cell_tex[b.indices[k] / 25] = d.texture;
     CHECK_EQ(cell_tex.at(0), render::kNoTexture);
     CHECK_EQ(cell_tex.at(1), t0);
     CHECK_EQ(cell_tex.at(2), t0);
@@ -428,18 +436,18 @@ TEST("world: Terrainnetz Konstanten gegen die Exe") {
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
     CHECK_EQ(exe.cstring(0x5ad254), std::string("tsource/mar%02d%02d128.ppm"));  // fn_543820
-    CHECK_EQ(exe.f32(0x55c55c), 0.125f);    // Zellversatz der Großtextur
-    CHECK_EQ(exe.f32(0x55ca10), 0.03125f);  // u-Schritt der ersten Tabelle
-    CHECK_EQ(exe.f32(0x55ca14), -0.03125f); // v-Schritt der ersten Tabelle
-    CHECK_EQ(exe.f32(0x55c418), 0.25f);     // Schritt der Oberflächen-UV
+    CHECK_EQ(exe.f32(0x55c55c), 0.125f);                                         // Zellversatz der Großtextur
+    CHECK_EQ(exe.f32(0x55ca10), 0.03125f);                                       // u-Schritt der ersten Tabelle
+    CHECK_EQ(exe.f32(0x55ca14), -0.03125f);                                      // v-Schritt der ersten Tabelle
+    CHECK_EQ(exe.f32(0x55c418), 0.25f);                                          // Schritt der Oberflächen-UV
     CHECK_EQ(exe.cstring(0x5ad4d0).rfind("POW ERROR: The terrain pow file [%s] has a missing texture", 0), size_t{0});
 }
 
 TEST("world: Terrainnetz aller 25 Karten") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const char* const maps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6",
-                                "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6", "c2m7", "c3m1",
+    const char* const maps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
+                                "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
                                 "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
     const files::FileSystem fs(dir);
     double total = 0.0, slowest = 0.0;
@@ -462,7 +470,8 @@ TEST("world: Terrainnetz aller 25 Karten") {
             const std::string s(p);
             ++count[s];
             std::string l = s;
-            std::transform(l.begin(), l.end(), l.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            std::transform(l.begin(), l.end(), l.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             lower.insert(l);
             return fs.find(s) ? next++ : render::kNoTexture;
         };
@@ -502,7 +511,8 @@ TEST("world: Terrainnetz aller 25 Karten") {
         vertices += b.vertices.size();
         diagnostics += diag.size();
     }
-    std::printf("             25 Karten: %zu Kacheln, %zu Ecken, %zu Texturen, %zu Diagnosen, %zu Terrainmaterialien "
-                "ohne Verweis; Bauzeit %.3f s (langsamste Karte %.3f s)\n",
-                tiles, vertices, requests, diagnostics, no_ref, total, slowest);
+    std::printf(
+        "             25 Karten: %zu Kacheln, %zu Ecken, %zu Texturen, %zu Diagnosen, %zu Terrainmaterialien "
+        "ohne Verweis; Bauzeit %.3f s (langsamste Karte %.3f s)\n",
+        tiles, vertices, requests, diagnostics, no_ref, total, slowest);
 }

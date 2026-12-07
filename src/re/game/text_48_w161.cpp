@@ -1,6 +1,7 @@
-// Nachbauten aus dem Adressbereich 0x480000 bis 0x48ffff (Welle 16, Paket 4): nächster Punkt auf Polygonkanten, Randverfolgung
-// über Kantenwinkel, Wegsuche über Knotenliste, Partikel und Nachrichten von GENERIC_FLAME. Beleg: ghidra/dump.py <adresse>.
-// Gleitkomma in float wie die x87-FPU unter D3D7 (24 Bit, docs/architektur.md), FPATAN als Originalbefehl.
+// Nachbauten aus dem Adressbereich 0x480000 bis 0x48ffff (Welle 16, Paket 4): nächster Punkt auf Polygonkanten,
+// Randverfolgung über Kantenwinkel, Wegsuche über Knotenliste, Partikel und Nachrichten von GENERIC_FLAME. Beleg:
+// ghidra/dump.py <adresse>. Gleitkomma in float wie die x87-FPU unter D3D7 (24 Bit, docs/architektur.md), FPATAN als
+// Originalbefehl.
 #include "re.h"
 
 #include <windows.h>
@@ -16,13 +17,15 @@ template <class T = int>
 T& at(int p, int offset) {
     return at<T>(reinterpret_cast<void*>(p), offset);
 }
-const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+const char* str_at(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
 void copy3(void* dst, const void* src) {
     for (int i = 0; i < 3; ++i) static_cast<uint32_t*>(dst)[i] = static_cast<const uint32_t*>(src)[i];
 }
 
-// FPATAN wie im Original: atan2(y, x) auf der x87-FPU. Ist das Ergebnis größer als *best (FCOM + TEST AH,0x41, NaN gilt nicht
-// als größer), wird es als float nach *best geschrieben und 1 zurückgegeben, sonst 0.
+// FPATAN wie im Original: atan2(y, x) auf der x87-FPU. Ist das Ergebnis größer als *best (FCOM + TEST AH,0x41, NaN gilt
+// nicht als größer), wird es als float nach *best geschrieben und 1 zurückgegeben, sonst 0.
 __declspec(naked) int __cdecl fpatan_store_if_greater(float /*y*/, float /*x*/, float* /*best*/) {
     __asm {
         fld dword ptr [esp + 4]
@@ -68,7 +71,8 @@ auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0)
 auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
 auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
-auto* const segments_intersect_4889c0 = re::orig<int __cdecl(const float*, const float*, const float*, const float*)>(0x4889c0);
+auto* const segments_intersect_4889c0 =
+    re::orig<int __cdecl(const float*, const float*, const float*, const float*)>(0x4889c0);
 auto* const edge_matches_48a7e0 = re::orig<int __cdecl(void*, uint32_t)>(0x48a7e0);
 auto* const list_clone_48ae30 = re::orig<int __cdecl(void*, void*, void*)>(0x48ae30);
 auto* const lists_merge_bump_48af10 = re::orig<unsigned __cdecl(void*)>(0x48af10);
@@ -86,7 +90,8 @@ auto* const list_move_unflagged_48ff00 = re::orig<int __cdecl(void*)>(0x48ff00);
 auto* const centroid_radius_48ff80 = re::orig<void __cdecl(void*)>(0x48ff80);
 auto* const grid_visit_cells_at_30_4900c0 = re::orig<int __cdecl(uint8_t*)>(0x4900c0);
 auto* const fn_490360 = re::orig<int __cdecl(void*, void*)>(0x490360);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
 auto* const dispatch_113_49ade0 = re::orig<int __cdecl(int, int)>(0x49ade0);
 auto* const ray_cast_bounds_4a5c00 =
@@ -107,14 +112,15 @@ auto* const list_d0_add_entry_538f00 =
     re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
 }  // namespace
 
-// Nächster Punkt auf den Kanten eines Polygons. Eckpunkte: Zeigerliste mesh+0x14 und Flagliste mesh+0x18 ab Index poly+0x30,
-// Anzahl poly+0x2c; nur Kanten, deren Flag (Wert & 0x56a858 & 3) == 0 und (Wert >> 2) & 0xfffff == key+8 ist. Jede Kante
-// (Vorgänger -> Eckpunkt, xy aus +0x10/+0x14, z = 0) wird an beiden Enden um r gekürzt (nur bei Länge >= 2r). Schneidet die
-// Strecke p -> q die Kante (0x4889c0): *out = q, *best = 0, Rückgabe 1. Sonst nächster Kantenpunkt zu p, Abstand im Quadrat
-// (beim Lot auf die Kante durch die Kantenlänge im Quadrat geteilt) nach *best, wenn kleiner als bisher. Rückgabe 1 bei Treffer.
+// Nächster Punkt auf den Kanten eines Polygons. Eckpunkte: Zeigerliste mesh+0x14 und Flagliste mesh+0x18 ab Index
+// poly+0x30, Anzahl poly+0x2c; nur Kanten, deren Flag (Wert & 0x56a858 & 3) == 0 und (Wert >> 2) & 0xfffff == key+8
+// ist. Jede Kante (Vorgänger -> Eckpunkt, xy aus +0x10/+0x14, z = 0) wird an beiden Enden um r gekürzt (nur bei Länge
+// >= 2r). Schneidet die Strecke p -> q die Kante (0x4889c0): *out = q, *best = 0, Rückgabe 1. Sonst nächster
+// Kantenpunkt zu p, Abstand im Quadrat (beim Lot auf die Kante durch die Kantenlänge im Quadrat geteilt) nach *best,
+// wenn kleiner als bisher. Rückgabe 1 bei Treffer.
 // FUNCTION: STTA 0x488a30
-int __cdecl nearest_edge_point_488a30(void* mesh, void* poly, void* key, const float* p, const float* q, float r, float* out,
-                                      float* best) {
+int __cdecl nearest_edge_point_488a30(void* mesh, void* poly, void* key, const float* p, const float* q, float r,
+                                      float* out, float* best) {
     const int first = at<int>(poly, 0x30) * 4;
     void** const verts = reinterpret_cast<void**>(at<uint8_t*>(mesh, 0x14) + first);
     const uint32_t* const flags = reinterpret_cast<const uint32_t*>(at<uint8_t*>(mesh, 0x18) + first);
@@ -186,11 +192,12 @@ int __cdecl nearest_edge_point_488a30(void* mesh, void* poly, void* key, const f
 }
 RE_HOOK(0x488a30, nearest_edge_point_488a30, "83 ec 4c 8b 54 24 54 53");
 
-// Randverfolgung: unter den Gruppen der Liste mesh+8 (Typ (+0xc & 0xff0000) == 0x10000) die Kante suchen, die key trifft
-// (0x48a7e0), sonst die Kante mit beiden z (+0x18) in p.z +- 0x55c788, die die Waagerechte durch p kreuzt, mit dem kleinsten
-// x-Abstand. Deren Endpunkte nach out[0], out[1] (Reihenfolge nach dem Vorzeichen des Kreuzprodukts), dann je Schritt am
-// aktuellen Eckpunkt die Nachbarkante mit dem größten Winkel (FPATAN) zur bisherigen Richtung nehmen, bis der Startpunkt wieder
-// erreicht ist (Rückgabe Anzahl) oder max erreicht bzw. keine Kante da ist (Rückgabe 0).
+// Randverfolgung: unter den Gruppen der Liste mesh+8 (Typ (+0xc & 0xff0000) == 0x10000) die Kante suchen, die key
+// trifft (0x48a7e0), sonst die Kante mit beiden z (+0x18) in p.z +- 0x55c788, die die Waagerechte durch p kreuzt, mit
+// dem kleinsten x-Abstand. Deren Endpunkte nach out[0], out[1] (Reihenfolge nach dem Vorzeichen des Kreuzprodukts),
+// dann je Schritt am aktuellen Eckpunkt die Nachbarkante mit dem größten Winkel (FPATAN) zur bisherigen Richtung
+// nehmen, bis der Startpunkt wieder erreicht ist (Rückgabe Anzahl) oder max erreicht bzw. keine Kante da ist (Rückgabe
+// 0).
 // FUNCTION: STTA 0x48a830
 int __cdecl edge_loop_trace_48a830(void* mesh, const float* p, uint32_t max, uint32_t key, void** out) {
     if (max < 3 || !out || !mesh || !p) return 0;
@@ -277,14 +284,15 @@ int __cdecl edge_loop_trace_48a830(void* mesh, const float* p, uint32_t max, uin
 }
 RE_HOOK(0x48a830, edge_loop_trace_48a830, "8b 44 24 0c 83 ec 3c");
 
-// Wegsuche von start nach goal über die Knotenliste (offene Liste ctx+0x18 nach +0x20 sortiert, Kosten g in +0x18, Schätzung
-// h über 0x48b320 = Manhattan-Abstand zu goal in +0x1c, f = g + h in +0x20). Kantenkosten: vom Start aus Abstand from -> Nachbar,
-// zum Ziel Abstand to -> Knoten, sonst Kantenwert +0 bzw. +4 je Richtung. Übersprungen: Kante zum Vorgänger, Gewicht +8 über
-// max_cost (ohne Vorzeichen), Kantenbit 4 in +0x14, Knoten mit Typ in +0xc oder Breite +0x1c unter min_width. Ziel erreicht:
-// Weg über 0x48ae30 nach path, Rückgabe 1; offene Liste leer: Rückgabe 0. Zweck aus dem Rechenmuster geschlossen (A*).
+// Wegsuche von start nach goal über die Knotenliste (offene Liste ctx+0x18 nach +0x20 sortiert, Kosten g in +0x18,
+// Schätzung h über 0x48b320 = Manhattan-Abstand zu goal in +0x1c, f = g + h in +0x20). Kantenkosten: vom Start aus
+// Abstand from -> Nachbar, zum Ziel Abstand to -> Knoten, sonst Kantenwert +0 bzw. +4 je Richtung. Übersprungen: Kante
+// zum Vorgänger, Gewicht +8 über max_cost (ohne Vorzeichen), Kantenbit 4 in +0x14, Knoten mit Typ in +0xc oder Breite
+// +0x1c unter min_width. Ziel erreicht: Weg über 0x48ae30 nach path, Rückgabe 1; offene Liste leer: Rückgabe 0. Zweck
+// aus dem Rechenmuster geschlossen (A*).
 // FUNCTION: STTA 0x48b3c0
-int __cdecl fn_48b3c0(int /*unused*/, void* ctx, void* start, void* goal, void* path, uint32_t max_cost, const float* from,
-                      const float* to, float min_width) {
+int __cdecl fn_48b3c0(int /*unused*/, void* ctx, void* start, void* goal, void* path, uint32_t max_cost,
+                      const float* from, const float* to, float min_width) {
     x7_g_5b313c = goal;
     x7_g_5b3140 = nullptr;
     void* const n0 = list_pop_first_28_48b190(ctx);
@@ -384,10 +392,11 @@ int __cdecl fn_48b3c0(int /*unused*/, void* ctx, void* start, void* goal, void* 
 }
 RE_HOOK(0x48b3c0, fn_48b3c0, "8b 44 24 10 83 ec 24 a3 3c 31 5b 00");
 
-// GENERIC_FLAME: ein Partikel an pos mit Geschwindigkeit vel ausstoßen. Ohne Bit 2 in p+4 vorher Nachricht 0x1c13 an den
-// Besitzer, ohne Klang (+0x48 < 0) Klang +0x58 starten. Eintrag aus p+0x20 oder neu (0x48 Byte) nach p+0x18; mit Bit 4 ohne
-// Sprite (Knoten +0x74 einmalig über 0x491fa0), sonst Sprite über 0x538f00 mit Rückruf 0x48f4c0. Lebensweg +0x30 aus dem
-// Besitzer +0x88, durch Strahltest (0x4a5c00) gekürzt; mit Bit 1 zusätzlich ein Spureintrag nach p+8. Rückgabe 1, Fehler 0.
+// GENERIC_FLAME: ein Partikel an pos mit Geschwindigkeit vel ausstoßen. Ohne Bit 2 in p+4 vorher Nachricht 0x1c13 an
+// den Besitzer, ohne Klang (+0x48 < 0) Klang +0x58 starten. Eintrag aus p+0x20 oder neu (0x48 Byte) nach p+0x18; mit
+// Bit 4 ohne Sprite (Knoten +0x74 einmalig über 0x491fa0), sonst Sprite über 0x538f00 mit Rückruf 0x48f4c0. Lebensweg
+// +0x30 aus dem Besitzer +0x88, durch Strahltest (0x4a5c00) gekürzt; mit Bit 1 zusätzlich ein Spureintrag nach p+8.
+// Rückgabe 1, Fehler 0.
 // FUNCTION: STTA 0x48f550
 int __cdecl generic_flame_emit_48f550(uint8_t* p, const float* pos, const float* vel, int ignore) {
     int dispatched = 0;
@@ -420,8 +429,8 @@ int __cdecl generic_flame_emit_48f550(uint8_t* p, const float* pos, const float*
     } else {
         int s[7] = {0, 0, 0, 0, 0, 0, 0x3f800000};
         copy3(s, pos);
-        void* const r = list_d0_add_entry_538f00(global_5b7f14_get(), at<int>(p, 0x40), s, at<int>(p, 0x6c), at<int>(p, 0x6c),
-                                                 0x3f800000, nullptr, 0x1008c8);
+        void* const r = list_d0_add_entry_538f00(global_5b7f14_get(), at<int>(p, 0x40), s, at<int>(p, 0x6c),
+                                                 at<int>(p, 0x6c), 0x3f800000, nullptr, 0x1008c8);
         at<void*>(e, 0x38) = r;
         if (!r) {
             bt_log(str_at(0x56ad74));
@@ -470,126 +479,127 @@ int __cdecl generic_flame_emit_48f550(uint8_t* p, const float* pos, const float*
 }
 RE_HOOK(0x48f550, generic_flame_emit_48f550, "83 ec 38 53 55 56 57");
 
-// GENERIC_FLAME: Nachrichten an das Objekt (Daten bei obj+0x2c -> +8). 1: Listen anlegen, Zeitgeber 1000 / +0x64 ms, Wert +0x4c
-// über Nachricht 0x113; 2: Klang stoppen, Sprites und Listen freigeben; 6: Bit 1 setzen; 0x10: bei data+0x10 == 1 und Bit 4
-// 0x490360; 0x213: Klangort nachführen, nach fünf Aufrufen 0x1c14 an sich selbst, Partikel bewegen; 0x1413: Klang vergessen;
-// 0x1c13/0x1c14: Klang +0x54 bzw. +0x5c starten (0x1c14 hängt vorher den letzten Partikel an die Spur). Danach immer 0x538140.
+// GENERIC_FLAME: Nachrichten an das Objekt (Daten bei obj+0x2c -> +8). 1: Listen anlegen, Zeitgeber 1000 / +0x64 ms,
+// Wert +0x4c über Nachricht 0x113; 2: Klang stoppen, Sprites und Listen freigeben; 6: Bit 1 setzen; 0x10: bei data+0x10
+// == 1 und Bit 4 0x490360; 0x213: Klangort nachführen, nach fünf Aufrufen 0x1c14 an sich selbst, Partikel bewegen;
+// 0x1413: Klang vergessen; 0x1c13/0x1c14: Klang +0x54 bzw. +0x5c starten (0x1c14 hängt vorher den letzten Partikel an
+// die Spur). Danach immer 0x538140.
 // FUNCTION: STTA 0x48f8b0
 int __cdecl generic_flame_on_message_48f8b0(uint8_t* obj, int a2, uint32_t msg, uint8_t* data, int a5) {
     uint8_t* const p = at<uint8_t*>(at<uint8_t*>(obj, 0x2c), 8);
     const int self = reinterpret_cast<int>(obj);
     switch (msg) {
-    case 1: {
-        at<int>(p, 4) = 0;
-        list_init(p + 8);
-        list_init(p + 0x10);
-        list_init(p + 0x18);
-        list_init(p + 0x20);
-        at<void*>(p, 0x28) = timer_ms_add_e0_537530(self, 1000 / at<int>(p, 0x64), nullptr, 1);
-        const int r = input_dispatch(global_5b7ec4_get(), 0x123, at<int>(at<int>(p, 0), 0x14), 0);
-        const int owner = at<int>(p, 0);
-        int m[14] = {};
-        m[0] = 0x4f;
-        m[1] = at<int>(r, 8);
-        copy3(&m[2], reinterpret_cast<uint8_t*>(owner) + 0x20);
-        m[8] = r + 0xc;
-        m[9] = 0;
-        m[10] = 1;
-        m[11] = 0x3f800000;
-        m[12] = 0;
-        m[13] = 0;
-        const int d = dispatch_113_49ade0(reinterpret_cast<int>(m), 0);
-        at<int>(p, 0x4c) = 0;
-        if (d) at<int>(p, 0x4c) = at<int>(d, 0x10);
-        at<int>(p, 0x74) = 0;
-        at<int>(p, 0x48) = -1;
-        at<int>(p, 0x50) = 6;
-        break;
-    }
-    case 2:
-        sample_stop_4f4c70(at<int>(p, 0x48));
-        for (void* it = list_first(p + 0x18); it; it = list_next(p + 0x18, it)) {
-            if (at<void*>(it, 0x38)) {
-                list_delete_safe(at<void*>(it, 0x38));
-                at<void*>(it, 0x38) = nullptr;
-            }
-        }
-        list_free_all(p + 8);
-        list_free_all(p + 0x10);
-        list_free_all(p + 0x18);
-        list_free_all(p + 0x20);
-        if (at<void*>(p, 0x28)) timer_delete(at<void*>(p, 0x28));
-        if (at<void*>(p, 0x74)) {
-            node_release_492030(at<void*>(p, 0x74));
-            at<void*>(p, 0x74) = nullptr;
-        }
-        break;
-    case 6:
-        at<uint32_t>(p, 4) |= 1;
-        break;
-    case 0x10:
-        if (at<int>(data, 0x10) == 1 && (at<uint8_t>(p, 4) & 4)) fn_490360(data, p);
-        break;
-    case 0x213: {
-        if (at<int>(p, 0x48) != -1) {
-            uint8_t* const o = at<uint8_t*>(at<uint8_t*>(p, 0), 0xf8);
-            if (o) sound_set_entry_vec3_4f55d0(at<int>(p, 0x48), o + 0x20);
-        }
-        if (at<int>(p, 0x50) < 5) {
-            const int c = at<int>(p, 0x50) + 1;
-            at<int>(p, 0x50) = c;
-            if (c >= 5) input_dispatch(self, 0x1c14, 0, 0);
-        }
-        moving_entries_update_48fc80(p);
-        if (list_move_unflagged_48ff00(p) == 1) {
-            centroid_radius_48ff80(p);
-            grid_visit_cells_at_30_4900c0(p);
-        }
-        break;
-    }
-    case 0x1413:
-        at<int>(p, 0x48) = -1;
-        break;
-    case 0x1c13: {
-        if (at<int>(p, 0x48) >= 0) {
-            sample_stop_4f4c70(at<int>(p, 0x48));
+        case 1: {
+            at<int>(p, 4) = 0;
+            list_init(p + 8);
+            list_init(p + 0x10);
+            list_init(p + 0x18);
+            list_init(p + 0x20);
+            at<void*>(p, 0x28) = timer_ms_add_e0_537530(self, 1000 / at<int>(p, 0x64), nullptr, 1);
+            const int r = input_dispatch(global_5b7ec4_get(), 0x123, at<int>(at<int>(p, 0), 0x14), 0);
+            const int owner = at<int>(p, 0);
+            int m[14] = {};
+            m[0] = 0x4f;
+            m[1] = at<int>(r, 8);
+            copy3(&m[2], reinterpret_cast<uint8_t*>(owner) + 0x20);
+            m[8] = r + 0xc;
+            m[9] = 0;
+            m[10] = 1;
+            m[11] = 0x3f800000;
+            m[12] = 0;
+            m[13] = 0;
+            const int d = dispatch_113_49ade0(reinterpret_cast<int>(m), 0);
+            at<int>(p, 0x4c) = 0;
+            if (d) at<int>(p, 0x4c) = at<int>(d, 0x10);
+            at<int>(p, 0x74) = 0;
             at<int>(p, 0x48) = -1;
+            at<int>(p, 0x50) = 6;
+            break;
         }
-        const int s = sound_play_slot_plain_4f4870(at<int>(p, 0x54), at<uint8_t*>(at<uint8_t*>(p, 0), 0xf8) + 0x20);
-        at<int>(p, 0x48) = s;
-        sound_set_entry_value_4f5410(s, self);
-        at<uint32_t>(p, 4) |= 2;
-        break;
-    }
-    case 0x1c14: {
-        uint8_t* const a = static_cast<uint8_t*>(list_last(p + 8));
-        if (a) {
-            void* const b = list_last(p + 0x18);
-            if (b && at<void*>(a, 8) != b) {
-                uint8_t* l = static_cast<uint8_t*>(list_take_first(p + 0x10));
-                if (!l) l = static_cast<uint8_t*>(heap_alloc(g_main_heap, 0x10));
-                if (!l) {
-                    bt_log(str_at(0x56adfc));
-                } else {
-                    at<void*>(l, 8) = b;
-                    at<int>(l, 0xc) = 0;
-                    list_push_back(p + 8, l);
-                    at<uint32_t>(a, 0xc) |= 1;
+        case 2:
+            sample_stop_4f4c70(at<int>(p, 0x48));
+            for (void* it = list_first(p + 0x18); it; it = list_next(p + 0x18, it)) {
+                if (at<void*>(it, 0x38)) {
+                    list_delete_safe(at<void*>(it, 0x38));
+                    at<void*>(it, 0x38) = nullptr;
                 }
             }
+            list_free_all(p + 8);
+            list_free_all(p + 0x10);
+            list_free_all(p + 0x18);
+            list_free_all(p + 0x20);
+            if (at<void*>(p, 0x28)) timer_delete(at<void*>(p, 0x28));
+            if (at<void*>(p, 0x74)) {
+                node_release_492030(at<void*>(p, 0x74));
+                at<void*>(p, 0x74) = nullptr;
+            }
+            break;
+        case 6:
+            at<uint32_t>(p, 4) |= 1;
+            break;
+        case 0x10:
+            if (at<int>(data, 0x10) == 1 && (at<uint8_t>(p, 4) & 4)) fn_490360(data, p);
+            break;
+        case 0x213: {
+            if (at<int>(p, 0x48) != -1) {
+                uint8_t* const o = at<uint8_t*>(at<uint8_t*>(p, 0), 0xf8);
+                if (o) sound_set_entry_vec3_4f55d0(at<int>(p, 0x48), o + 0x20);
+            }
+            if (at<int>(p, 0x50) < 5) {
+                const int c = at<int>(p, 0x50) + 1;
+                at<int>(p, 0x50) = c;
+                if (c >= 5) input_dispatch(self, 0x1c14, 0, 0);
+            }
+            moving_entries_update_48fc80(p);
+            if (list_move_unflagged_48ff00(p) == 1) {
+                centroid_radius_48ff80(p);
+                grid_visit_cells_at_30_4900c0(p);
+            }
+            break;
         }
-        at<uint32_t>(p, 4) &= ~2u;
-        if (at<int>(p, 0x48) >= 0) {
-            sample_stop_4f4c70(at<int>(p, 0x48));
+        case 0x1413:
             at<int>(p, 0x48) = -1;
+            break;
+        case 0x1c13: {
+            if (at<int>(p, 0x48) >= 0) {
+                sample_stop_4f4c70(at<int>(p, 0x48));
+                at<int>(p, 0x48) = -1;
+            }
+            const int s = sound_play_slot_plain_4f4870(at<int>(p, 0x54), at<uint8_t*>(at<uint8_t*>(p, 0), 0xf8) + 0x20);
+            at<int>(p, 0x48) = s;
+            sound_set_entry_value_4f5410(s, self);
+            at<uint32_t>(p, 4) |= 2;
+            break;
         }
-        const int s = sound_play_slot_plain_4f4870(at<int>(p, 0x5c), at<uint8_t*>(at<uint8_t*>(p, 0), 0xf8) + 0x20);
-        at<int>(p, 0x48) = s;
-        sound_set_entry_value_4f5410(s, self);
-        break;
-    }
-    default:
-        break;
+        case 0x1c14: {
+            uint8_t* const a = static_cast<uint8_t*>(list_last(p + 8));
+            if (a) {
+                void* const b = list_last(p + 0x18);
+                if (b && at<void*>(a, 8) != b) {
+                    uint8_t* l = static_cast<uint8_t*>(list_take_first(p + 0x10));
+                    if (!l) l = static_cast<uint8_t*>(heap_alloc(g_main_heap, 0x10));
+                    if (!l) {
+                        bt_log(str_at(0x56adfc));
+                    } else {
+                        at<void*>(l, 8) = b;
+                        at<int>(l, 0xc) = 0;
+                        list_push_back(p + 8, l);
+                        at<uint32_t>(a, 0xc) |= 1;
+                    }
+                }
+            }
+            at<uint32_t>(p, 4) &= ~2u;
+            if (at<int>(p, 0x48) >= 0) {
+                sample_stop_4f4c70(at<int>(p, 0x48));
+                at<int>(p, 0x48) = -1;
+            }
+            const int s = sound_play_slot_plain_4f4870(at<int>(p, 0x5c), at<uint8_t*>(at<uint8_t*>(p, 0), 0xf8) + 0x20);
+            at<int>(p, 0x48) = s;
+            sound_set_entry_value_4f5410(s, self);
+            break;
+        }
+        default:
+            break;
     }
     return message_on_2_release_notify_538140(obj, a2, static_cast<int>(msg), reinterpret_cast<int>(data), a5);
 }

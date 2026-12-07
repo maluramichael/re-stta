@@ -11,50 +11,118 @@ T& at(void* p, int offset) {
 }
 
 // Zeiger als 32-Bit-Wert bzw. umgekehrt (Win32).
-inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
-inline uint8_t* ptr8(uint32_t v) { return reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(v)); }
-inline uint16_t& w16(uint32_t addr) { return *reinterpret_cast<uint16_t*>(static_cast<uintptr_t>(addr)); }
+inline uint32_t u32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
+inline uint8_t* ptr8(uint32_t v) {
+    return reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(v));
+}
+inline uint16_t& w16(uint32_t addr) {
+    return *reinterpret_cast<uint16_t*>(static_cast<uintptr_t>(addr));
+}
 
 // Originalfunktionen, schon nachgebaut (Namen wie in src/d3d).
-auto list_first_10015fd0() { return d3d::orig<uint32_t __cdecl(uint32_t*)>(0x10015fd0); }
-auto list_unlink_10015f00() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015f00); }
-auto list_push_front_10015f90() { return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015f90); }
-auto heap_alloc_10016510() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510); }
-auto record_fill_add_indices_1000d1a0() { return d3d::orig<uint32_t __cdecl(int, int)>(0x1000d1a0); }
-auto vertex_batch_add_triangle_1000ca70() { return d3d::orig<int __cdecl(uint8_t*, uint8_t*)>(0x1000ca70); }
+auto list_first_10015fd0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t*)>(0x10015fd0);
+}
+auto list_unlink_10015f00() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015f00);
+}
+auto list_push_front_10015f90() {
+    return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015f90);
+}
+auto heap_alloc_10016510() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510);
+}
+auto record_fill_add_indices_1000d1a0() {
+    return d3d::orig<uint32_t __cdecl(int, int)>(0x1000d1a0);
+}
+auto vertex_batch_add_triangle_1000ca70() {
+    return d3d::orig<int __cdecl(uint8_t*, uint8_t*)>(0x1000ca70);
+}
 
 // Originalfunktionen, noch nicht nachgebaut (Signatur aus PUSHes und ADD ESP).
 auto render_polygon_biased_1000aa00() {
-    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
-                                      uint32_t)>(0x1000aa00);
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(
+        0x1000aa00);
 }
-auto node_acquire_vertex_batch_10009950() { return d3d::orig<uint8_t* __cdecl(uint8_t*, int, int)>(0x10009950); }
-auto features_flush_opaque_10009eb0() { return d3d::orig<int __cdecl(uint32_t)>(0x10009eb0); }
-auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
+auto node_acquire_vertex_batch_10009950() {
+    return d3d::orig<uint8_t* __cdecl(uint8_t*, int, int)>(0x10009950);
+}
+auto features_flush_opaque_10009eb0() {
+    return d3d::orig<int __cdecl(uint32_t)>(0x10009eb0);
+}
+auto debug_printf_10016040() {
+    return d3d::orig<int __cdecl(const char*, ...)>(0x10016040);
+}
 
 // Globals (Namen wie in src/d3d, wo vorhanden).
-uint8_t*& g_100b9fe4() { return d3d::global<uint8_t*>(0x100b9fe4); }
-uint8_t*& g_100b9fec() { return d3d::global<uint8_t*>(0x100b9fec); }  // Eckpunkte zu 0x24 Byte
-float* g_100b9ff0() { return &d3d::global<float>(0x100b9ff0); }       // drei floats (0x100b9ff0..f8)
-float& g_float_zero_100231b0() { return d3d::global<float>(0x100231b0); }
-uint32_t& g_10037250() { return d3d::global<uint32_t>(0x10037250); }
-const char* g_str_unable_to_allocate_10028448() { return &d3d::global<const char>(0x10028448); }
-uint32_t& g_100d2400() { return d3d::global<uint32_t>(0x100d2400); }
-uint32_t& g_100bb3dc() { return d3d::global<uint32_t>(0x100bb3dc); }
-uint32_t& g_100bb3bc() { return d3d::global<uint32_t>(0x100bb3bc); }
-uint32_t& g_100bb360() { return d3d::global<uint32_t>(0x100bb360); }
-uint32_t& g_100bb2dc() { return d3d::global<uint32_t>(0x100bb2dc); }
-uint16_t& g_100bb2d8() { return d3d::global<uint16_t>(0x100bb2d8); }
-uint16_t& g_100bb2da() { return d3d::global<uint16_t>(0x100bb2da); }
-uint32_t& g_100ba9f0() { return d3d::global<uint32_t>(0x100ba9f0); }
-uint16_t& g_100ba9f8() { return d3d::global<uint16_t>(0x100ba9f8); }
-uint32_t& g_100bb2a4() { return d3d::global<uint32_t>(0x100bb2a4); }
-uint16_t& g_100bb3c0() { return d3d::global<uint16_t>(0x100bb3c0); }
-uint32_t& g_100bb2a8() { return d3d::global<uint32_t>(0x100bb2a8); }
-uint32_t& g_100bb2ac() { return d3d::global<uint32_t>(0x100bb2ac); }
-uint32_t& g_100bb2b4() { return d3d::global<uint32_t>(0x100bb2b4); }
-uint32_t& g_100bb2b8() { return d3d::global<uint32_t>(0x100bb2b8); }
-uint32_t& g_100bb2d4() { return d3d::global<uint32_t>(0x100bb2d4); }
+uint8_t*& g_100b9fe4() {
+    return d3d::global<uint8_t*>(0x100b9fe4);
+}
+uint8_t*& g_100b9fec() {
+    return d3d::global<uint8_t*>(0x100b9fec);
+}  // Eckpunkte zu 0x24 Byte
+float* g_100b9ff0() {
+    return &d3d::global<float>(0x100b9ff0);
+}  // drei floats (0x100b9ff0..f8)
+float& g_float_zero_100231b0() {
+    return d3d::global<float>(0x100231b0);
+}
+uint32_t& g_10037250() {
+    return d3d::global<uint32_t>(0x10037250);
+}
+const char* g_str_unable_to_allocate_10028448() {
+    return &d3d::global<const char>(0x10028448);
+}
+uint32_t& g_100d2400() {
+    return d3d::global<uint32_t>(0x100d2400);
+}
+uint32_t& g_100bb3dc() {
+    return d3d::global<uint32_t>(0x100bb3dc);
+}
+uint32_t& g_100bb3bc() {
+    return d3d::global<uint32_t>(0x100bb3bc);
+}
+uint32_t& g_100bb360() {
+    return d3d::global<uint32_t>(0x100bb360);
+}
+uint32_t& g_100bb2dc() {
+    return d3d::global<uint32_t>(0x100bb2dc);
+}
+uint16_t& g_100bb2d8() {
+    return d3d::global<uint16_t>(0x100bb2d8);
+}
+uint16_t& g_100bb2da() {
+    return d3d::global<uint16_t>(0x100bb2da);
+}
+uint32_t& g_100ba9f0() {
+    return d3d::global<uint32_t>(0x100ba9f0);
+}
+uint16_t& g_100ba9f8() {
+    return d3d::global<uint16_t>(0x100ba9f8);
+}
+uint32_t& g_100bb2a4() {
+    return d3d::global<uint32_t>(0x100bb2a4);
+}
+uint16_t& g_100bb3c0() {
+    return d3d::global<uint16_t>(0x100bb3c0);
+}
+uint32_t& g_100bb2a8() {
+    return d3d::global<uint32_t>(0x100bb2a8);
+}
+uint32_t& g_100bb2ac() {
+    return d3d::global<uint32_t>(0x100bb2ac);
+}
+uint32_t& g_100bb2b4() {
+    return d3d::global<uint32_t>(0x100bb2b4);
+}
+uint32_t& g_100bb2b8() {
+    return d3d::global<uint32_t>(0x100bb2b8);
+}
+uint32_t& g_100bb2d4() {
+    return d3d::global<uint32_t>(0x100bb2d4);
+}
 
 // ((e[2]-v[2])*n[2] + (e[1]-v[1])*n[1]) + (e[0]-v[0])*n[0] > *zero als x87-Kette wie 0x1000cc4d
 // (Zwischenwerte im Register; NaN ergibt 0 wie TEST AH,0x41).
@@ -103,11 +171,11 @@ int __cdecl record_fill_subdivide_1000d220(int a, int b, int c, int n);
 uint32_t __cdecl record_fill_dual_1000d970(int a, int b);
 int __cdecl record_fill_subdivide_dual_1000dfb0(int a, int b, int c, int n);
 
-// Export SPPD_RenderFVFPolygonLayer: render_polygon_biased_1000aa00 mit der Textur [[[p1+0x74]+8] + 0x13c + layer*4] statt layer,
-// übrige Argumente unverändert. EAX beim RET: Ergebnis von render_polygon_biased_1000aa00.
+// Export SPPD_RenderFVFPolygonLayer: render_polygon_biased_1000aa00 mit der Textur [[[p1+0x74]+8] + 0x13c + layer*4]
+// statt layer, übrige Argumente unverändert. EAX beim RET: Ergebnis von render_polygon_biased_1000aa00.
 // FUNCTION: D3D 0x1000b400
-uint32_t __cdecl render_fvf_polygon_layer_1000b400(uint32_t p1, uint32_t layer, uint32_t p3, uint32_t p4,
-                                                  uint32_t p5, uint32_t p6, uint32_t p7, uint32_t p8) {
+uint32_t __cdecl render_fvf_polygon_layer_1000b400(uint32_t p1, uint32_t layer, uint32_t p3, uint32_t p4, uint32_t p5,
+                                                   uint32_t p6, uint32_t p7, uint32_t p8) {
     uint8_t* tab = at<uint8_t*>(at<uint8_t*>(ptr8(p1), 0x74), 8);
     uint32_t tex = at<uint32_t>(tab, 0x13c + layer * 4);
     return render_polygon_biased_1000aa00()(p1, tex, p3, p4, p5, p6, p7, p8);
@@ -166,16 +234,15 @@ D3D_HOOK(0x1000ca10, render_node_clipped_1000ca10, "53 57 8b 7c 24 0c 33 db");
 
 // Export SPPD_RenderNodeNonClippedNCVB: Vertex-Batch [e+0x10] des Eintrags e = [[0x100b9fe4]+0x160]+0x2c +
 // [erstes Dreieck]*32; reicht der Platz nicht (Vertices [b+0xc]-[b+0x10] < [node+0x34] oder Indizes
-// [b+0x1c]-[b+0x20] < 3*Anzahl, vorzeichenlos), neuer Batch über node_acquire_vertex_batch_10009950(e, 1000, 3000), bei Fehlschlag
-// einmal features_flush_opaque_10009eb0([[e+0x14]+0x3c]) und erneut. Dann jedes Dreieck, dessen Normale (+4) zum Punkt
-// 0x100b9ff0 zeigt (Skalarprodukt mit Punkt minus Eckpunkt [tri+0x14] > 0), an den Batch hängen.
-// EAX beim RET: Anzahl, 0 bei leerem Knoten oder ohne Batch.
+// [b+0x1c]-[b+0x20] < 3*Anzahl, vorzeichenlos), neuer Batch über node_acquire_vertex_batch_10009950(e, 1000, 3000), bei
+// Fehlschlag einmal features_flush_opaque_10009eb0([[e+0x14]+0x3c]) und erneut. Dann jedes Dreieck, dessen Normale (+4)
+// zum Punkt 0x100b9ff0 zeigt (Skalarprodukt mit Punkt minus Eckpunkt [tri+0x14] > 0), an den Batch hängen. EAX beim
+// RET: Anzahl, 0 bei leerem Knoten oder ohne Batch.
 // FUNCTION: D3D 0x1000cbb0
 uint32_t __cdecl render_node_non_clipped_ncvb_1000cbb0(uint8_t* node, float* /*m*/) {
     uint32_t count = at<uint32_t>(node, 0x38);
     if (count == 0) return 0;
-    uint8_t* e = at<uint8_t*>(at<uint8_t*>(g_100b9fe4(), 0x160), 0x2c) +
-                 at<uint32_t>(at<uint8_t*>(node, 0x68), 0) * 32;
+    uint8_t* e = at<uint8_t*>(at<uint8_t*>(g_100b9fe4(), 0x160), 0x2c) + at<uint32_t>(at<uint8_t*>(node, 0x68), 0) * 32;
     uint8_t* b = at<uint8_t*>(e, 0x10);
     if (!b || at<uint32_t>(node, 0x34) > at<uint32_t>(b, 0xc) - at<uint32_t>(b, 0x10) ||
         count * 3 > at<uint32_t>(b, 0x1c) - at<uint32_t>(b, 0x20)) {
@@ -317,15 +384,33 @@ D3D_HOOK(0x1000df00, record_fill_strip_dual_1000df00, "8b 44 24 14 56 8b 74 24 0
 namespace {
 
 // Globals für 0x1000dc80 (Namen wie in src/d3d, wo vorhanden).
-uint32_t& g_100bb3f0() { return d3d::global<uint32_t>(0x100bb3f0); }
-uint32_t& g_100bb374() { return d3d::global<uint32_t>(0x100bb374); }  // Batch 1 der Terrainfüllung
-uint32_t& g_100bb3ec() { return d3d::global<uint32_t>(0x100bb3ec); }  // Batch 2 der Terrainfüllung
-uint32_t& g_100ba9f4() { return d3d::global<uint32_t>(0x100ba9f4); }
-uint32_t& g_100bb2a0() { return d3d::global<uint32_t>(0x100bb2a0); }
-float& g_100bb280() { return d3d::global<float>(0x100bb280); }
-float& g_100bb29c() { return d3d::global<float>(0x100bb29c); }
-uint8_t*& g_100bb284() { return d3d::global<uint8_t*>(0x100bb284); }  // Einträge zu 8 Byte
-float& g_float_one_100231b4() { return d3d::global<float>(0x100231b4); }  // 1.0f
+uint32_t& g_100bb3f0() {
+    return d3d::global<uint32_t>(0x100bb3f0);
+}
+uint32_t& g_100bb374() {
+    return d3d::global<uint32_t>(0x100bb374);
+}  // Batch 1 der Terrainfüllung
+uint32_t& g_100bb3ec() {
+    return d3d::global<uint32_t>(0x100bb3ec);
+}  // Batch 2 der Terrainfüllung
+uint32_t& g_100ba9f4() {
+    return d3d::global<uint32_t>(0x100ba9f4);
+}
+uint32_t& g_100bb2a0() {
+    return d3d::global<uint32_t>(0x100bb2a0);
+}
+float& g_100bb280() {
+    return d3d::global<float>(0x100bb280);
+}
+float& g_100bb29c() {
+    return d3d::global<float>(0x100bb29c);
+}
+uint8_t*& g_100bb284() {
+    return d3d::global<uint8_t*>(0x100bb284);
+}  // Einträge zu 8 Byte
+float& g_float_one_100231b4() {
+    return d3d::global<float>(0x100231b4);
+}  // 1.0f
 
 // Die großen x87-Funktionen laufen 1:1 als naked Rumpf. Jeder Zugriff des Originals auf eine absolute Adresse X
 // der DLL geht über die Zelle va_X, die X + delta enthält (fill_va, einmalig): Speicheroperanden als
@@ -334,7 +419,9 @@ float& g_float_one_100231b4() { return d3d::global<float>(0x100231b4); }  // 1.0
 // call [va_X], Adressen als Direktwert als push [va_X]. Alle übrigen Befehle sind bytegleich mit dem Original
 // (geprüft per dumpbin gegen die Disassembly).
 bool g_va_ready = false;
-uint32_t resolve_va(uint32_t a) { return u32(&d3d::global<char>(a)); }
+uint32_t resolve_va(uint32_t a) {
+    return u32(&d3d::global<char>(a));
+}
 
 // Adressen der Original-DLL für die naked-Helfer (Ghidra-Adresse + delta, gefüllt von fill_va()).
 uint32_t va_10001320;
@@ -1863,7 +1950,8 @@ __declspec(naked) uint32_t __cdecl asm_1000bec0(uint8_t* /*tri*/) {
 }
 
 // Rumpf von 0x1000ccf0 1:1, absolute Adressen über va_*.
-__declspec(naked) uint32_t __cdecl asm_1000ccf0(uint8_t*, uint8_t*, float*, float*, uint32_t, uint32_t, uint32_t*, uint32_t) {
+__declspec(naked) uint32_t __cdecl asm_1000ccf0(uint8_t*, uint8_t*, float*, float*, uint32_t, uint32_t, uint32_t*,
+                                                uint32_t) {
     __asm {
         mov eax, va_100baadc
         mov eax, [eax]
@@ -3075,7 +3163,8 @@ __declspec(naked) uint32_t __cdecl asm_1000d4a0(uint8_t* /*patch*/) {
 }
 
 // Rumpf von 0x1000b440 1:1, absolute Adressen über va_*.
-__declspec(naked) uint32_t __cdecl asm_1000b440(uint8_t*, uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, float, float) {
+__declspec(naked) uint32_t __cdecl asm_1000b440(uint8_t*, uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                                                float, float) {
     __asm {
         sub esp, 0x8
         mov ecx, dword ptr [esp + 0x18]
@@ -3700,9 +3789,9 @@ D3D_HOOK(0x1000b970, render_fvf_polygon_alpha_1000b970, "83 ec 08 8b 44 24 0c");
 // 0x1000b970, die Farbe aber für z >= near über 0x10015bf0 mit (z - [0x100badf4] bzw. [0x100baf74]) * scale
 // gemischt; Summe -z hier über den Stapel (float). Rumpf im naked Helfer.
 // FUNCTION: D3D 0x1000b440
-uint32_t __cdecl render_fvf_polygon_near_blend_1000b440(uint8_t* display, uint8_t* verts, uint32_t n,
-                                                        uint32_t extra, uint32_t key, uint32_t p6, uint32_t planes,
-                                                        float near_z, float scale) {
+uint32_t __cdecl render_fvf_polygon_near_blend_1000b440(uint8_t* display, uint8_t* verts, uint32_t n, uint32_t extra,
+                                                        uint32_t key, uint32_t p6, uint32_t planes, float near_z,
+                                                        float scale) {
     fill_va();
     return asm_1000b440(display, verts, n, extra, key, p6, planes, near_z, scale);
 }

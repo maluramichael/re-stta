@@ -23,8 +23,7 @@ Result<PromoteTable> parse_promote(std::string_view text, Diagnostics* diag) {
             }
         }
     }
-    if (!data::at_end(in) && diag)
-        diag->push_back(Diagnostic{0, "st_promote", "Text nach der 56. Zahl ignoriert"});
+    if (!data::at_end(in) && diag) diag->push_back(Diagnostic{0, "st_promote", "Text nach der 56. Zahl ignoriert"});
     return t;
 }
 

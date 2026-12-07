@@ -24,7 +24,9 @@ namespace restta::data {
 
 namespace {
 
-bool ini_space(char c) { return static_cast<unsigned char>(c) <= 0x20; }
+bool ini_space(char c) {
+    return static_cast<unsigned char>(c) <= 0x20;
+}
 
 std::string_view trim_ini(std::string_view s) {
     size_t b = 0;
@@ -43,7 +45,9 @@ std::string_view trim_query(std::string_view s) {
     return s.substr(b, e - b);
 }
 
-char ascii_lower(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+char ascii_lower(char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 bool name_equal(std::string_view a, std::string_view b) {
     if (a.size() != b.size()) return false;
@@ -54,7 +58,8 @@ bool name_equal(std::string_view a, std::string_view b) {
 }
 
 std::string_view unquote_ini(std::string_view v) {
-    if (v.size() >= 2 && (v.front() == '"' || v.front() == '\'') && v.back() == v.front()) return v.substr(1, v.size() - 2);
+    if (v.size() >= 2 && (v.front() == '"' || v.front() == '\'') && v.back() == v.front())
+        return v.substr(1, v.size() - 2);
     return v;
 }
 
@@ -133,7 +138,9 @@ Ini Ini::parse(std::string_view text) {
     return ini;
 }
 
-bool Ini::has_section(std::string_view section) const { return impl_ && impl_->find_section(section) != nullptr; }
+bool Ini::has_section(std::string_view section) const {
+    return impl_ && impl_->find_section(section) != nullptr;
+}
 
 std::optional<std::string_view> Ini::get(std::string_view section, std::string_view key) const {
     if (!impl_) return std::nullopt;
@@ -148,7 +155,8 @@ int Ini::line_of(std::string_view section, std::string_view key) const {
     return e ? e->line : 0;
 }
 
-std::string Ini::get_string(std::string_view section, std::string_view key, std::string_view def, size_t max_len) const {
+std::string Ini::get_string(std::string_view section, std::string_view key, std::string_view def,
+                            size_t max_len) const {
     std::string_view v;
     if (const auto found = get(section, key)) {
         v = *found;
@@ -177,19 +185,26 @@ int32_t Ini::get_int(std::string_view section, std::string_view key, int32_t def
     }
     uint32_t base = 10;
     if (i + 1 < s.size() && s[i] == '0') {
-        if (s[i + 1] == 'x') base = 16;
-        else if (s[i + 1] == 'o') base = 8;
-        else if (s[i + 1] == 'b') base = 2;
+        if (s[i + 1] == 'x')
+            base = 16;
+        else if (s[i + 1] == 'o')
+            base = 8;
+        else if (s[i + 1] == 'b')
+            base = 2;
         if (base != 10) i += 2;
     }
     uint32_t v = 0;
     for (; i < s.size(); ++i) {
         const char c = s[i];
         uint32_t d;
-        if (c >= '0' && c <= '9') d = static_cast<uint32_t>(c - '0');
-        else if (c >= 'A' && c <= 'Z') d = static_cast<uint32_t>(c - 'A' + 10);
-        else if (c >= 'a' && c <= 'z') d = static_cast<uint32_t>(c - 'a' + 10);
-        else break;
+        if (c >= '0' && c <= '9')
+            d = static_cast<uint32_t>(c - '0');
+        else if (c >= 'A' && c <= 'Z')
+            d = static_cast<uint32_t>(c - 'A' + 10);
+        else if (c >= 'a' && c <= 'z')
+            d = static_cast<uint32_t>(c - 'a' + 10);
+        else
+            break;
         if (d >= base) break;
         v = v * base + d;
     }

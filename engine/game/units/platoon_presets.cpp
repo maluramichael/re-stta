@@ -95,8 +95,7 @@ PlatoonSoldiers preset_soldiers(const PresetUnits& units, const PresetContext& c
         const bool from_block = template_block && i == template_slot;
         Soldier s = new_soldier(tables, rng);  // unit_new_4aef70, erstes rand()
         s.slot = i;
-        s.name = from_block ? cap(template_block->lieutenant, diag)
-                            : resolve(ctx, e.name, kDefaultSoldierName, diag);
+        s.name = from_block ? cap(template_block->lieutenant, diag) : resolve(ctx, e.name, kDefaultSoldierName, diag);
         s.face = from_block ? template_block->profile : e.face;
         s.rank = e.rank;
         // unit_slot_assign_4aeec0(Zug, Einheit, 0x7b oder 0x7a): Vorgaben der Ausrüstung noch auf Stufe 1.
@@ -138,13 +137,13 @@ Result<game_data::PlatoonFile> new_platoon_from_preset(int preset, const PresetC
         note(diag, kPresetDiagNoLeader, "Vorlage " + std::to_string(preset) + " ohne Soldaten, LtName bleibt Vorgabe");
     }
     p.platoon_name = resolve(ctx, kPresetPlatoonName, kNewPlatoonName, diag);  // +0x90 "OCS Team"
-    p.insignia = kPresetInsignia;                                               // +0xd0 = 9
+    p.insignia = kPresetInsignia;                                              // +0xd0 = 9
 
     if (v.extra_weapons) {
         const LoadoutContext lctx{ctx.attr, ctx.catalog, {}};
         for (const PresetWeapon& w : preset_extra_weapons()) {
             auto& s = soldiers[static_cast<size_t>(w.slot)];
-            if (!s) continue;  // ABWEICHUNG siehe platoon_presets.h
+            if (!s) continue;                              // ABWEICHUNG siehe platoon_presets.h
             equip_item(*s, w.item, kWeapon0, lctx, diag);  // row_slot_set_4b1180(Platz, Zeile, 0)
         }
     }

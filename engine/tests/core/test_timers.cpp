@@ -48,7 +48,9 @@ private:
 struct Setup {
     Rig rig;
     TaskKernel k;
-    Setup() { k.register_class(1, [this] { return std::make_unique<Target>(rig); }, "ziel"); }
+    Setup() {
+        k.register_class(1, [this] { return std::make_unique<Target>(rig); }, "ziel");
+    }
     TaskId make() { return k.spawn(1, {}); }
 };
 
@@ -159,8 +161,8 @@ TEST("core: FrameTimers gesperrtes Ziel verliert die Nachricht, Zeitgeber läuft
     Setup s;
     const TaskId t = s.make();
     FrameTimers ft;
-    ft.add(t, 1, 0);                 // einmalig
-    ft.add(t, 2, TimerRepeat);       // zählt weiter
+    ft.add(t, 1, 0);            // einmalig
+    ft.add(t, 2, TimerRepeat);  // zählt weiter
     s.k.set_blocked(t, true);
     CHECK(run_frames(s, ft, 3).empty());
     s.k.set_blocked(t, false);

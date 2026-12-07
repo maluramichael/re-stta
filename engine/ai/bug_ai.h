@@ -12,8 +12,8 @@
 //   von 200 ms (+0xc4).
 // - Zustände +0xf8 in target_state_step_4361e0: 1 wählen (Abstand im Quadrat über 900 = 0x55c438: 2, sonst 4),
 //   2 annähern (kleinster Abstand +0x17c, Berührung bei Radius + Radius + 10 = 0x55c3ec; Rückfall mit + 8 = 0x55c380;
-//   nahe dran Satz nach vorn leap_forward_436080 und Zustand 3), 3 warten (bis die Bewegung des Satzes endet, Rest unter
-//   0,5 m = 0x55c308), 4 angreifen (approach_target_435c10: in Reichweite anhalten, sonst Weg zum Ziel).
+//   nahe dran Satz nach vorn leap_forward_436080 und Zustand 3), 3 warten (bis die Bewegung des Satzes endet, Rest
+//   unter 0,5 m = 0x55c308), 4 angreifen (approach_target_435c10: in Reichweite anhalten, sonst Weg zum Ziel).
 // - Ohne Ziel laufen Bugs über ihren Zielstapel (fn_435240, 45 Arten), z.B. den Knotenlauf node_walk_state_438e40
 //   (Knoten anlaufen, warten, Elternknoten) und Zufallsschritte (random_pick_1_2_5_6_433eb0, state_7_random_advance
 //   _433d70).
@@ -71,17 +71,17 @@ enum class BugAiState : uint8_t { Idle, Choose, Approach, Wait, Attack, Wander }
 const char* bug_ai_state_name(BugAiState s);
 
 struct BugAiParams {
-    float sight_range = 15.0f;        // Einheit +0x88 = 15,0 (state_reset_433750)
-    float choose_far_sq = 900.0f;     // 0x55c438: darüber annähern, sonst angreifen
-    float contact_extra = 10.0f;      // 0x55c3ec: Berührung bei Radius + Radius + 10
-    float leave_extra = 8.0f;         // 0x55c380: Rückfall, wenn der Abstand wieder darüber liegt
-    float retain_seconds = 0.4f;      // 0x3ecccccd: Haltezeit eines neuen Ziels (target_find_nearest_423260)
-    uint32_t think_ms = 200;          // Zeitgeber des Blocks (state_reset_433750); Zielwahl je Ablauf
+    float sight_range = 15.0f;     // Einheit +0x88 = 15,0 (state_reset_433750)
+    float choose_far_sq = 900.0f;  // 0x55c438: darüber annähern, sonst angreifen
+    float contact_extra = 10.0f;   // 0x55c3ec: Berührung bei Radius + Radius + 10
+    float leave_extra = 8.0f;      // 0x55c380: Rückfall, wenn der Abstand wieder darüber liegt
+    float retain_seconds = 0.4f;   // 0x3ecccccd: Haltezeit eines neuen Ziels (target_find_nearest_423260)
+    uint32_t think_ms = 200;       // Zeitgeber des Blocks (state_reset_433750); Zielwahl je Ablauf
     // Eigene Werte (keine Stelle im Original, ABWEICHUNG Wandern statt Zielstapel):
-    float repath_distance = 2.0f;     // neuer Move-Auftrag erst, wenn das Ziel so weit vom Auftragspunkt weg ist
-    float melee_extra = 1.0f;         // Reichweite ohne Waffe: Radius + Radius + melee_extra
-    bool wander = true;               // ohne Ziel um den Startpunkt laufen
-    float wander_radius = 10.0f;      // m um den Startpunkt
+    float repath_distance = 2.0f;  // neuer Move-Auftrag erst, wenn das Ziel so weit vom Auftragspunkt weg ist
+    float melee_extra = 1.0f;      // Reichweite ohne Waffe: Radius + Radius + melee_extra
+    bool wander = true;            // ohne Ziel um den Startpunkt laufen
+    float wander_radius = 10.0f;   // m um den Startpunkt
     uint32_t wander_pause_min_ms = 2000;
     uint32_t wander_pause_max_ms = 6000;
     // Seit Welle 9: bis dahin bleibt ein Bug am Angreifer (RANGE des Kriegers in st_db_attr.txt; ABWEICHUNG: ein Wert
@@ -94,18 +94,18 @@ struct BugBrain {
     game::units::UnitId unit = game::units::kNoUnit;
     BugAiState state = BugAiState::Idle;
     game::units::UnitId target = game::units::kNoUnit;
-    float target_dist = -1.0f;        // m (3D), -1 ohne Ziel
-    float retain = -1.0f;             // Haltezeit in s (+0x84)
-    float min_dist_sq = 1e17f;        // kleinster Abstand beim Annähern (+0x17c, Startwert 1e17)
-    uint32_t think_left_ms = 0;       // bis zur nächsten Zielwahl
-    uint32_t wander_left_ms = 0;      // Pause vor dem nächsten Wanderschritt
-    vec3 home;                        // Lage beim ersten Tick
+    float target_dist = -1.0f;    // m (3D), -1 ohne Ziel
+    float retain = -1.0f;         // Haltezeit in s (+0x84)
+    float min_dist_sq = 1e17f;    // kleinster Abstand beim Annähern (+0x17c, Startwert 1e17)
+    uint32_t think_left_ms = 0;   // bis zur nächsten Zielwahl
+    uint32_t wander_left_ms = 0;  // Pause vor dem nächsten Wanderschritt
+    vec3 home;                    // Lage beim ersten Tick
     BugSettings settings;
     bool configured = false;
-    uint32_t orders = 0;              // erteilte Aufträge
-    uint32_t last_serial = 0;         // serial des letzten eigenen Auftrags
+    uint32_t orders = 0;       // erteilte Aufträge
+    uint32_t last_serial = 0;  // serial des letzten eigenen Auftrags
     // Seit Welle 9: Vergeltung.
-    uint64_t seen_hit_tick = 0;       // zuletzt ausgewerteter Unit::last_hit_tick
+    uint64_t seen_hit_tick = 0;                        // zuletzt ausgewerteter Unit::last_hit_tick
     game::units::UnitId alarm = game::units::kNoUnit;  // Angreifer, dem dieser Bug oder seine Gruppe nachgeht
 };
 

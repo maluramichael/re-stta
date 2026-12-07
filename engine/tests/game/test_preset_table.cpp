@@ -83,7 +83,7 @@ TEST("game: Vorlagentabellen, Aufbau") {
     CHECK_EQ(female, 5 + 22 + 2);  // PIFL_0..4, PIF_0..21, zwei Sonderporträts
     CHECK(!face_is_female(2));     // Johnny
     CHECK(face_is_female(84));
-    CHECK(!face_is_female(-1));    // ABWEICHUNG: außerhalb der Tabelle männlich
+    CHECK(!face_is_female(-1));  // ABWEICHUNG: außerhalb der Tabelle männlich
     CHECK(!face_is_female(kFaceCount));
 }
 

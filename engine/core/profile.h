@@ -34,7 +34,7 @@ public:
     // Marke mit printf-Text ins Log (Stufe Info). Gibt die Zeile zurück (ohne Zeitstempel des Logs).
     std::string checkpoint(const char* fmt, ...) RESTTA_PRINTF(2, 3);
 
-    double total() const;           // Sekunden seit reset()
+    double total() const;             // Sekunden seit reset()
     double since_checkpoint() const;  // Sekunden seit der letzten Marke bzw. reset()
 
 private:

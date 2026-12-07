@@ -62,15 +62,23 @@ auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0)
 auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
 auto* const global_5bcaf8_get = re::orig<int __cdecl()>(0x5383c0);
 auto* const string_draw_5386a0 = re::orig<int __cdecl(int, int, const char*, float, float, float, uint32_t)>(0x5386a0);
-auto* const string_draw_minus_scaled_width_5386e0 = re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
-auto* const string_draw_with_shadow_538780 = re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
-auto* const string_draw_minus_scaled_width_shadow_5387f0 = re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x5387f0);
-auto* const string_draw_minus_width_shadow_538860 = re::orig<int __cdecl(uint32_t a1, int a2, const char* s, uint32_t a4, uint32_t a5, uint32_t a6, uint32_t a7)>(0x538860);
-auto* const list_d0_add_entry_538f00 = re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const string_draw_minus_scaled_width_5386e0 =
+    re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
+auto* const string_draw_with_shadow_538780 =
+    re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
+auto* const string_draw_minus_scaled_width_shadow_5387f0 =
+    re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x5387f0);
+auto* const string_draw_minus_width_shadow_538860 =
+    re::orig<int __cdecl(uint32_t a1, int a2, const char* s, uint32_t a4, uint32_t a5, uint32_t a6, uint32_t a7)>(
+        0x538860);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
 auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
-auto* const quad_submit_scaled_53abe0 = re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t, float, float)>(0x53abe0);
+auto* const quad_submit_scaled_53abe0 =
+    re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t, float, float)>(0x53abe0);
 auto* const list58_call_53a780_53b030 = re::orig<int __cdecl(void*, uint8_t*, float, float, uint32_t)>(0x53b030);
-auto* const list58_call_53ad60_scaled_53b090 = re::orig<int __cdecl(void* a, uint8_t* b, float x, float y, uint32_t e, float sx, float sy)>(0x53b090);
+auto* const list58_call_53ad60_scaled_53b090 =
+    re::orig<int __cdecl(void* a, uint8_t* b, float x, float y, uint32_t e, float sx, float sy)>(0x53b090);
 auto* const list_next = re::orig<void* __cdecl(void*, void*)>(0x53bf90);
 auto* const list_push_back = re::orig<int __cdecl(void*, void*)>(0x53c0e0);
 auto* const list_first = re::orig<void* __cdecl(void*)>(0x53c140);
@@ -82,8 +90,10 @@ auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const dynamic_object_create_5400b0 = re::orig<void* __cdecl(int, int, int, int, void*, int)>(0x5400b0);
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
 auto* const spw_set_slot_speed = re::orig<int __cdecl(void*, uint32_t, float)>(0x540300);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
-auto* const spw_attach_by_locator_541c60 = re::orig<int __cdecl(void*, void*, uint32_t, uint32_t, const char*, const char*)>(0x541c60);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const spw_attach_by_locator_541c60 =
+    re::orig<int __cdecl(void*, void*, uint32_t, uint32_t, const char*, const char*)>(0x541c60);
 auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(void*, int, int, uint32_t, void*)>(0x5421a0);
 auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char*, void*, int*, uint32_t)>(0x545d20);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
@@ -93,13 +103,15 @@ auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
 }  // namespace
 
 // Nachrichtenempfänger C3M7SS1 (Tabelleneintrag 0x71, Zustand st = (obj+0x2c) -> +8): 1 merkt a4 und a5[0], löst die
-// Tabelle 0x589a50 auf (SetTerranMode, 2 Einträge), Timer nach st+0, Startvektor aus CAM_TARG (0x53d050, 0x497b60 'launch_v',
-// 0x4adf00); 2 meldet 0x27f an alle Einheiten der Liste 0x4f0290 (+500..+0x244), löscht den Timer, Logzeile 'killed';
-// 0xc13 Meldung 0x93a und Nachricht 2 einreihen; 0xc14 Art 0: Terraner-Modus (0x51a9b0), Logzeile a5[6].
+// Tabelle 0x589a50 auf (SetTerranMode, 2 Einträge), Timer nach st+0, Startvektor aus CAM_TARG (0x53d050, 0x497b60
+// 'launch_v', 0x4adf00); 2 meldet 0x27f an alle Einheiten der Liste 0x4f0290 (+500..+0x244), löscht den Timer, Logzeile
+// 'killed'; 0xc13 Meldung 0x93a und Nachricht 2 einreihen; 0xc14 Art 0: Terraner-Modus (0x51a9b0), Logzeile a5[6].
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x50c110
-__declspec(naked) int __cdecl c3m7_ss1_on_message_50c110(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c3m7_ss1_on_message_50c110(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x24
         push ebx
@@ -273,9 +285,11 @@ RE_HOOK(0x50c110, c3m7_ss1_on_message_50c110, "83 ec 24 53 8b 5c 24 38");
 // (Einheit aus 0x51cb40 -> st+0x14, Meldung 0x228) und spielt Dialog 0xa3; 2 Logzeile 'killed'; 0xc13 meldet 0x27f an
 // st+0x14 und reiht Nachricht 2 ein; 0xc14 Art 0: Einheitenmodus aus a5[6] ('%s %s', 0x27e), Logzeilen.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x509f50
-__declspec(naked) int __cdecl c1m7_ss6_on_message_509f50(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c1m7_ss6_on_message_509f50(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x54
         push ebx
@@ -444,13 +458,15 @@ __declspec(naked) int __cdecl c1m7_ss6_on_message_509f50(void* /*obj*/, int /*a2
 }
 RE_HOOK(0x509f50, c1m7_ss6_on_message_509f50, "83 ec 54 53 8b 5c 24 68");
 
-// Nachrichtenempfänger C2M1SS2B (Tabelleneintrag 0x52): 1 löst die Tabelle 0x589188 auf (SetTerranMode, 3 Einträge), Timer,
-// Bishop (st+0x10) über 0x266 zum Knoten aus 0x488110 schicken, 0x93d an st+0x14; 2 Timer löschen, Logzeile 'killed';
-// 0xc13 Nachricht 2 einreihen; 0xc14 Art 0 Terraner-Modus, 1/2 Meldung 0x23b/0x23c an st+0xc, Logzeile a5[6].
+// Nachrichtenempfänger C2M1SS2B (Tabelleneintrag 0x52): 1 löst die Tabelle 0x589188 auf (SetTerranMode, 3 Einträge),
+// Timer, Bishop (st+0x10) über 0x266 zum Knoten aus 0x488110 schicken, 0x93d an st+0x14; 2 Timer löschen, Logzeile
+// 'killed'; 0xc13 Nachricht 2 einreihen; 0xc14 Art 0 Terraner-Modus, 1/2 Meldung 0x23b/0x23c an st+0xc, Logzeile a5[6].
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x509a10
-__declspec(naked) int __cdecl c2m1_ss2b_on_message_509a10(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c2m1_ss2b_on_message_509a10(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                          int* /*a5*/) {
     __asm {
         sub esp, 0x10
         push ebx
@@ -633,9 +649,11 @@ RE_HOOK(0x509a10, c2m1_ss2b_on_message_509a10, "83 ec 10 53 8b 5c 24 18");
 // (Ereignis 0x500a00, Animation mit Zufallsphase) und einen Timer; 2 löscht den Timer; 8 dreht das Rad nach Wind
 // (0x4f12e0, sin/cos, Geschwindigkeit 0x540300).
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x500a20
-__declspec(naked) int __cdecl windmill_on_message_500a20(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl windmill_on_message_500a20(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x28
         push ebp
@@ -798,9 +816,11 @@ RE_HOOK(0x500a20, windmill_on_message_500a20, "83 ec 28 55 56 57");
 // Liste owner+0x30 und per Locator an owner+0xf8, merkt das Ergebnis von 0x216; 2 gibt alle Modelle frei; 0x216 liefert
 // das erste Modell, 0x241 liefert 0.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x413700
-__declspec(naked) int __cdecl revolver_on_message_413700(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl revolver_on_message_413700(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         sub esp, 0x24
@@ -988,9 +1008,10 @@ __declspec(naked) int __cdecl revolver_on_message_413700(void* /*obj*/, int /*a2
 }
 RE_HOOK(0x413700, revolver_on_message_413700, "8b 44 24 04 83 ec 24");
 
-// Zeichenrückruf: erst 0x404040, Überblendung nach node+8 (+0x10/+0x14, 0x404100); ohne 0x5d2230 Text 'Version expired';
-// bei 0x5b1bb8 == 1 Sound-Debug (0x4f5440); bei 0x5b1bb4 == 1 FPS, Treiberzeilen, SOUND_MEM und SCHED. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Zeichenrückruf: erst 0x404040, Überblendung nach node+8 (+0x10/+0x14, 0x404100); ohne 0x5d2230 Text 'Version
+// expired'; bei 0x5b1bb8 == 1 Sound-Debug (0x4f5440); bei 0x5b1bb4 == 1 FPS, Treiberzeilen, SOUND_MEM und SCHED.
+// Rückgabe 1. Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur
+// DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x403e30
 __declspec(naked) int __cdecl debug_overlay_draw_403e30(int /*target*/, int /*a2*/, void* /*node*/) {
     __asm {
@@ -1180,12 +1201,13 @@ __declspec(naked) int __cdecl debug_overlay_draw_403e30(int /*target*/, int /*a2
 }
 RE_HOOK(0x403e30, debug_overlay_draw_403e30, "8b 44 24 0c 53 8b 5c 24 08");
 
-// Nachrichtenempfänger des Tabelleneintrags 0xdb: 0x23f Abstandstest a4 gegen owner+0xf8 (1 oder 4), 0x245 liefert 0xd6,
-// 0x216/0x241/0x24f liefern 0; 1 merkt a4; 0x23b Richtung zur Einheit, 0x4a5280 und Effekt über 0x538f00.
-// Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Nachrichtenempfänger des Tabelleneintrags 0xdb: 0x23f Abstandstest a4 gegen owner+0xf8 (1 oder 4), 0x245 liefert
+// 0xd6, 0x216/0x241/0x24f liefern 0; 1 merkt a4; 0x23b Richtung zur Einheit, 0x4a5280 und Effekt über 0x538f00. Danach
+// weiter an 0x538140, Rückgabe dessen Ergebnis (EAX). Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen
+// die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x466ef0
-__declspec(naked) int __cdecl entry_db_on_message_466ef0(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl entry_db_on_message_466ef0(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         sub esp, 0x28
@@ -1372,9 +1394,10 @@ __declspec(naked) int __cdecl entry_db_on_message_466ef0(void* /*obj*/, int /*a2
 }
 RE_HOOK(0x466ef0, entry_db_on_message_466ef0, "8b 44 24 04 83 ec 28");
 
-// Zeichenrückruf des Raster-Objekts (0x481610, sortierter Eintrag 1): je Zelle mit Wert != 9 ein Quad, Texturkoordinaten
-// aus den beiden Halbbytes des Werts, über Treiberfunktion +0xd4; danach 0x481ad0. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Zeichenrückruf des Raster-Objekts (0x481610, sortierter Eintrag 1): je Zelle mit Wert != 9 ein Quad,
+// Texturkoordinaten aus den beiden Halbbytes des Werts, über Treiberfunktion +0xd4; danach 0x481ad0. Rückgabe 1. Als
+// naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x481830
 __declspec(naked) int __cdecl grid_object_draw_cells_481830(void* /*entry*/, void* /*view*/) {
     __asm {
@@ -1524,7 +1547,8 @@ RE_HOOK(0x481830, grid_object_draw_cells_481830, "81 ec 98 00 00 00");
 
 // Zeichenrückruf: 0x51d490, Hintergrund, Symbole (0x521840), Texte 0x41f/0x420 und Zähler '%d/%d' (0x4b0590), bei
 // node+0x1810 == 1 und 0x47a590 == 1 eine zweite Ebene. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x5213a0
 __declspec(naked) int __cdecl ui_draw_slot_panel_5213a0(void* /*target*/, void* /*a2*/, void* /*node*/) {
     __asm {
@@ -1716,12 +1740,13 @@ __declspec(naked) int __cdecl ui_draw_slot_panel_5213a0(void* /*target*/, void* 
 RE_HOOK(0x5213a0, ui_draw_slot_panel_5213a0, "8b 44 24 0c 8b 54 24 08");
 
 // Nachrichtenempfänger C2M5SS5 (Tabelleneintrag 0x57): 1 merkt obj in 0x5bb168, löst die Tabelle 0x588ce0 auf, setzt
-// Bishop (st+0x10, Meldung 0x13), Logzeile mit Position; 2 löscht 0x5bb168; 0xc13 meldet 0x27f, löst Bishop vom Eintrag,
-// reiht Nachricht 2 ein; 0xc14 Art 0: Einheitenmodus aus a5[6].
-// Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Bishop (st+0x10, Meldung 0x13), Logzeile mit Position; 2 löscht 0x5bb168; 0xc13 meldet 0x27f, löst Bishop vom
+// Eintrag, reiht Nachricht 2 ein; 0xc14 Art 0: Einheitenmodus aus a5[6]. Danach weiter an 0x538140, Rückgabe dessen
+// Ergebnis (EAX). Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur
+// DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x5079d0
-__declspec(naked) int __cdecl c2m5_ss5_on_message_5079d0(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c2m5_ss5_on_message_5079d0(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x54
         push ebx
@@ -1898,9 +1923,11 @@ RE_HOOK(0x5079d0, c2m5_ss5_on_message_5079d0, "83 ec 54 53 8b 5c 24 5c");
 
 // Nachrichtenempfänger C2M5SS6 (Tabelleneintrag 0x58), wie 0x5079d0 mit 0x5bb16c und der Tabelle 0x588d30.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x507c60
-__declspec(naked) int __cdecl c2m5_ss6_on_message_507c60(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c2m5_ss6_on_message_507c60(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x54
         push ebx
@@ -2077,7 +2104,8 @@ RE_HOOK(0x507c60, c2m5_ss6_on_message_507c60, "83 ec 54 53 8b 5c 24 5c");
 
 // Zeichenrückruf: Fortschritt node+0x22c / node+0x228 als skaliertes Quad (0x53abe0), Hintergrund (0x53b090) und die
 // Texte node+0x20 und node+0x120 ('%s', Farbe node+0x220). Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x52c760
 __declspec(naked) int __cdecl ui_draw_progress_panel_52c760(void* /*target*/, void* /*a2*/, void* /*node*/) {
     __asm {
@@ -2270,9 +2298,11 @@ RE_HOOK(0x52c760, ui_draw_progress_panel_52c760, "83 ec 44 53 55 56");
 // Meldung 0x17 an alle Einheiten aus 0x49adc0; 8 einmalig 0x49ac20 und Marschbefehl 0x266; 2 Timer löschen;
 // 0xc13 Nachricht 2; 0xc14 Art 0 Salute-Animation (0x27e), Art 1 Meldung 0x93b.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x50d110
-__declspec(naked) int __cdecl c3m6_ss5_on_message_50d110(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c3m6_ss5_on_message_50d110(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x10
         push ebx
@@ -2472,9 +2502,11 @@ RE_HOOK(0x50d110, c3m6_ss5_on_message_50d110, "83 ec 10 53 8b 5c 24 18");
 // Nachrichtenempfänger C2M1SS2 (Tabelleneintrag 0x4f): wie 0x509a10 mit MAJ_BISHOP und der Tabelle 0x5890f8,
 // Logzeilen 'C2M1SS2 killed!' und 'Put Bishop at'.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x509760
-__declspec(naked) int __cdecl c2m1_ss2_on_message_509760(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c2m1_ss2_on_message_509760(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         push ecx
         push ebx
@@ -2674,9 +2706,11 @@ RE_HOOK(0x509760, c2m1_ss2_on_message_509760, "51 53 8b 5c 24 0c");
 // Nachrichtenempfänger des Tabelleneintrags 0xa6: 0x23f Abstandstest (4) und Richtungstest gegen dir (0x20), sonst 1;
 // 0x245 liefert 0xd6, 0x216/0x241/0x24f liefern 0; 1 merkt a4; 0x23b 0x45b750 und 0x4a5280 Richtung owner+0xf8.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x45b800
-__declspec(naked) int __cdecl entry_a6_on_message_45b800(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, float* /*dir*/) {
+__declspec(naked) int __cdecl entry_a6_on_message_45b800(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         float* /*dir*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         sub esp, 0x18
@@ -2876,9 +2910,11 @@ RE_HOOK(0x45b800, entry_a6_on_message_45b800, "8b 44 24 04 83 ec 18");
 // der Liste 0x4f0290 binden; 2 meldet 0x27f an alle, löscht den Timer; 0xc13 Meldung 0x93b und Nachricht 2;
 // 0xc14 Art 0 Terraner-Modus.
 // Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x50aa70
-__declspec(naked) int __cdecl c3m1_ss1_on_message_50aa70(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c3m1_ss1_on_message_50aa70(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         push ecx
         push ebx
@@ -3083,11 +3119,12 @@ __declspec(naked) int __cdecl c3m1_ss1_on_message_50aa70(void* /*obj*/, int /*a2
 RE_HOOK(0x50aa70, c3m1_ss1_on_message_50aa70, "51 53 8b 5c 24 14");
 
 // Nachrichtenempfänger C2M7SS8 (Tabelleneintrag 0x65): 1 Tabelle 0x588f98 (4 Einträge), Einheiten aus 0x51cb40;
-// 2 Logzeile; 0xc13 Meldung 0x31b an Holland, Nachricht 2; 0xc14 Art 0 Einheitenmodus (0x27e) oder 'stationary' (0x318).
-// Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// 2 Logzeile; 0xc13 Meldung 0x31b an Holland, Nachricht 2; 0xc14 Art 0 Einheitenmodus (0x27e) oder 'stationary'
+// (0x318). Danach weiter an 0x538140, Rückgabe dessen Ergebnis (EAX). Als naked asm 1:1 (mit cl übersetzt und Befehl
+// für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x508be0
-__declspec(naked) int __cdecl c2m7_ss8_on_message_508be0(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, int* /*a5*/) {
+__declspec(naked) int __cdecl c2m7_ss8_on_message_508be0(void* /*obj*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         int* /*a5*/) {
     __asm {
         sub esp, 0x80
         push ebx

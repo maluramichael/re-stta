@@ -39,7 +39,9 @@ namespace units = restta::game::units;
 
 constexpr vec3 kRZone{607.85f, 133.58f, 11.69f};  // C1M2, Knoten "RZone" (Probe der Vorbereitung)
 
-vec3 offset(vec3 p, float dx, float dy = 0.0f, float dz = 0.0f) { return {p.x + dx, p.y + dy, p.z + dz}; }
+vec3 offset(vec3 p, float dx, float dy = 0.0f, float dz = 0.0f) {
+    return {p.x + dx, p.y + dy, p.z + dz};
+}
 
 UnitId add_soldier(UnitList& list, vec3 p, uint32_t flags, int slot = 36) {
     Unit u;
@@ -61,7 +63,9 @@ UnitId add_bug(UnitList& list, vec3 p) {
     return list.add(u);
 }
 
-void move(UnitList& list, UnitId id, vec3 p) { list.find(id)->place(p, 0.0f); }
+void move(UnitList& list, UnitId id, vec3 p) {
+    list.find(id)->place(p, 0.0f);
+}
 
 // Ereignisse einer Art ab cursor (cursor rückt vor).
 std::vector<GameEvent> take(const EventQueue& q, uint64_t& cursor, EventKind kind) {
@@ -571,13 +575,8 @@ TEST("mission: Rückholung, Zonen der Skripte im Wegnetz von C1M1C und C1M2 bis 
         std::vector<const char*> notes;  // Notizen, die die Skripte für Zonen nennen
     };
     const std::vector<Case> cases = {
-        {"c1m1c", {"RZone"}},
-        {"c1m2", {"RZone"}},
-        {"c1m3", {"RZone"}},
-        {"c1m4", {"RDOOR", "T1DOOR", "T2DOOR"}},
-        {"c1m5", {"RDoor", "CDoor"}},
-        {"c1m6", {"RZone"}},
-        {"c1m7", {"RZone"}},
+        {"c1m1c", {"RZone"}},         {"c1m2", {"RZone"}}, {"c1m3", {"RZone"}}, {"c1m4", {"RDOOR", "T1DOOR", "T2DOOR"}},
+        {"c1m5", {"RDoor", "CDoor"}}, {"c1m6", {"RZone"}}, {"c1m7", {"RZone"}},
     };
     using restta::nav::NavMesh;
     using restta::nav::NodeIndex;
@@ -623,7 +622,8 @@ TEST("mission: Rückholung, Zonen der Skripte im Wegnetz von C1M1C und C1M2 bis 
             else
                 CHECK(reach < 10.0f);
             // 40 m neben dem Knoten liegt man nicht mehr in der Zone.
-            CHECK(!restta::mission::retrieval_zone_contains(*mesh, n, vec3{node.pos.x + 40.0f, node.pos.y, node.pos.z}));
+            CHECK(
+                !restta::mission::retrieval_zone_contains(*mesh, n, vec3{node.pos.x + 40.0f, node.pos.y, node.pos.z}));
         }
     }
 }

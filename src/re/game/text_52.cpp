@@ -112,7 +112,8 @@ int __cdecl send_1213_to_5b7ffc_52cf50(int a, int b) {
 }
 RE_HOOK(0x52cf50, send_1213_to_5b7ffc_52cf50, "83 ec 08 8b 44 24 0c 8b 4c 24 10");
 
-// Setzt drei Felder (+0x2c, +0x30, +0x34) auf Konstanten (Float-Bitmuster), +0x28 auf 0 und 0x5ad10c auf 1. Gibt p zurück.
+// Setzt drei Felder (+0x2c, +0x30, +0x34) auf Konstanten (Float-Bitmuster), +0x28 auf 0 und 0x5ad10c auf 1. Gibt p
+// zurück.
 // FUNCTION: STTA 0x52d6d0
 void* __cdecl set_defaults_2c_30_34_52d6d0(void* p) {
     at<uint32_t>(p, 0x2c) = 0xbe900000;
@@ -131,7 +132,8 @@ auto* const locale_get_string = re::orig<const char* __cdecl(int)>(0x401730);
 auto* const bt_fatal = re::orig<int __cdecl(const char*, ...)>(0x531f30);
 }  // namespace
 
-// Zähler +0x98 in 0 bis 8 umlaufen lassen (>= 9 gibt 0, < 0 gibt 8), Text locale_text_1bc davon an das Objekt (+0xa0)->+0xc (Nachricht 0x8a5).
+// Zähler +0x98 in 0 bis 8 umlaufen lassen (>= 9 gibt 0, < 0 gibt 8), Text locale_text_1bc davon an das Objekt
+// (+0xa0)->+0xc (Nachricht 0x8a5).
 // FUNCTION: STTA 0x527010
 int __cdecl cycle_text_send_8a5_527010(uint8_t* p) {
     if (at<int>(p, 0x98) >= 9) at<int>(p, 0x98) = 0;
@@ -189,7 +191,8 @@ RE_HOOK(0x52cf80, store_angles_tan_52cf80, "8b 44 24 04 8b 54 24 08 d9 44 24 08"
 // ---- Welle 7, Paket 3 (101 bis 160 Byte)
 namespace {
 auto* const renderer_table = re::orig<uint8_t* __cdecl()>(0x402460);
-auto* const display_get = re::orig<void* __cdecl()>(0x402450);  // Anzeigeobjekt, die Stapelargumente des Aufrufers ignoriert es
+auto* const display_get =
+    re::orig<void* __cdecl()>(0x402450);  // Anzeigeobjekt, die Stapelargumente des Aufrufers ignoriert es
 }  // namespace
 
 // Fragt über renderer_table()+0x100 (Methode (Anzeigeobjekt, Index, Puffer, arg), 0 am Ende) die Anzeigemodi ab und
@@ -344,15 +347,21 @@ uint32_t __cdecl set_flags4_by_level_528500(int* pv, void* a, void* b) {
 RE_HOOK(0x528500, set_flags4_by_level_528500, "53 55 8b 6c 24 10 56 57 8b 7c 24 14");
 
 // FUNCTION: STTA 0x52c2a0
-int __cdecl send_35fff_table560990_0_52c2a0(uint8_t* p1, uint8_t* p2) { return send_35fff_table(p1, p2, 0); }
+int __cdecl send_35fff_table560990_0_52c2a0(uint8_t* p1, uint8_t* p2) {
+    return send_35fff_table(p1, p2, 0);
+}
 RE_HOOK(0x52c2a0, send_35fff_table560990_0_52c2a0, "83 ec 60 53 56 57 8b 7c 24 70");
 
 // FUNCTION: STTA 0x5239f0
-int __cdecl send_35fff_table560990_9_5239f0(uint8_t* p1, uint8_t* p2) { return send_35fff_table(p1, p2, 9); }
+int __cdecl send_35fff_table560990_9_5239f0(uint8_t* p1, uint8_t* p2) {
+    return send_35fff_table(p1, p2, 9);
+}
 RE_HOOK(0x5239f0, send_35fff_table560990_9_5239f0, "83 ec 60 53 56 57 8b 7c 24 70");
 
 // FUNCTION: STTA 0x52ce00
-int __cdecl send_35fff_table560990_3_52ce00(uint8_t* p1, uint8_t* p2) { return send_35fff_table(p1, p2, 3); }
+int __cdecl send_35fff_table560990_3_52ce00(uint8_t* p1, uint8_t* p2) {
+    return send_35fff_table(p1, p2, 3);
+}
 RE_HOOK(0x52ce00, send_35fff_table560990_3_52ce00, "83 ec 60 53 56 57 8b 7c 24 70");
 
 // *pv = ftol(*pv * k1 + k2) * k3 (float), danach Flag-Bit 2 von a und b löschen und wieder setzen: b bei Wert unter
@@ -378,16 +387,19 @@ uint32_t __cdecl set_flags4_by_scaled_value_528570(float* pv, void* a, void* b) 
 }
 RE_HOOK(0x528570, set_flags4_by_scaled_value_528570, "56 8b 74 24 08 57 d9 06");
 
-// Objekt (+0x18)-Liste: Objekte 0x79 und 0x7a ausschalten, 0x79 wieder an, wenn +0x20 > 0 (sonst +0x20 = 0, höchstens 7).
-// Sammelt bis zu 3 Indizes ab +0x20, an denen p2[0x98 + i*4] == 1 ist, in +0x24 bis +0x2c (sonst -1); bei mehr als 3
-// Treffern wird 0x7a eingeschaltet. Rückgabe: wie im Original EAX (-1 ohne p2, sonst 8 oder Ergebnis des letzten Aufrufs).
+// Objekt (+0x18)-Liste: Objekte 0x79 und 0x7a ausschalten, 0x79 wieder an, wenn +0x20 > 0 (sonst +0x20 = 0, höchstens
+// 7). Sammelt bis zu 3 Indizes ab +0x20, an denen p2[0x98 + i*4] == 1 ist, in +0x24 bis +0x2c (sonst -1); bei mehr als
+// 3 Treffern wird 0x7a eingeschaltet. Rückgabe: wie im Original EAX (-1 ohne p2, sonst 8 oder Ergebnis des letzten
+// Aufrufs).
 // FUNCTION: STTA 0x525a40
 int __cdecl list_slots_update_525a40(uint8_t* p1, uint8_t* p2) {
     void* list = at<void*>(p1, 0x18);
     obj_set_flag4_4056e0(list_find_obj_by_10_405530(list, 0x79), 0);
     obj_set_flag4_4056e0(list_find_obj_by_10_405530(at<void*>(p1, 0x18), 0x7a), 0);
-    if (at<int>(p1, 0x20) <= 0) at<int>(p1, 0x20) = 0;
-    else obj_set_flag4_4056e0(list_find_obj_by_10_405530(at<void*>(p1, 0x18), 0x79), 1);
+    if (at<int>(p1, 0x20) <= 0)
+        at<int>(p1, 0x20) = 0;
+    else
+        obj_set_flag4_4056e0(list_find_obj_by_10_405530(at<void*>(p1, 0x18), 0x79), 1);
     if (at<int>(p1, 0x20) >= 8) at<int>(p1, 0x20) = 7;
     int* o = &at<int>(p1, 0x24);
     o[0] = o[1] = o[2] = -1;
@@ -419,12 +431,13 @@ auto* const global_5b7b3c_get = re::orig<uint8_t* __cdecl()>(0x4b08d0);
 auto* const record_with_flags_5_4b0c30 = re::orig<uint8_t* __cdecl(int)>(0x4b0c30);
 auto* const slot_rule_check_4b0f30 = re::orig<int __cdecl(void*, void*, int)>(0x4b0f30);
 auto* const last_not_minus1_of3_at48_4aea90 = re::orig<int __cdecl(int)>(0x4aea90);
-auto* const table_entry_set_537960 = re::orig<int __cdecl(int, int, int, int, int, int, int, int, int, int, int, int, int)>(0x537960);
+auto* const table_entry_set_537960 =
+    re::orig<int __cdecl(int, int, int, int, int, int, int, int, int, int, int, int, int)>(0x537960);
 int& g_58cfc8 = re::global<int>(0x58cfc8);
 int& g_58cfcc = re::global<int>(0x58cfcc);
 
-// Trägt Eintrag idx (Handler, Modus, Größe, zwei weitere Werte) über table_entry_set_537960 ein, 1 bei Erfolg. Die übrigen
-// Stapelwörter des Originals sind unbelegter Stapelinhalt und werden hier 0.
+// Trägt Eintrag idx (Handler, Modus, Größe, zwei weitere Werte) über table_entry_set_537960 ein, 1 bei Erfolg. Die
+// übrigen Stapelwörter des Originals sind unbelegter Stapelinhalt und werden hier 0.
 int register_table_entry(int idx, int handler, int mode, int size, int w5 = 0, int w6 = 0) {
     return table_entry_set_537960(idx, handler, mode, size, 0, w5, w6, 0, 0, 0, 0, 0, 0) != 0;
 }
@@ -507,72 +520,106 @@ RE_HOOK(0x523ab0, collect_matching_records_523ab0, "83 ec 08 53 8b 5c 24 20 55 3
 // Die folgenden Funktionen tragen je einen Eintrag (Nummer, Handler, Modus, Größe) in die Tabelle von
 // table_entry_set_537960 ein; Rückgabe 1 bei Erfolg.
 // FUNCTION: STTA 0x520170
-int __cdecl register_entry_2c_520170() { return register_table_entry(0x2c, 0x5201d0, 8, 0x172c); }
+int __cdecl register_entry_2c_520170() {
+    return register_table_entry(0x2c, 0x5201d0, 8, 0x172c);
+}
 RE_HOOK(0x520170, register_entry_2c_520170, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x520b00
-int __cdecl register_entry_2b_520b00() { return register_table_entry(0x2b, 0x520b60, 8, 0xd94); }
+int __cdecl register_entry_2b_520b00() {
+    return register_table_entry(0x2b, 0x520b60, 8, 0xd94);
+}
 RE_HOOK(0x520b00, register_entry_2b_520b00, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x5220e0
-int __cdecl register_entry_2e_5220e0() { return register_table_entry(0x2e, 0x522140, 8, 0xb90); }
+int __cdecl register_entry_2e_5220e0() {
+    return register_table_entry(0x2e, 0x522140, 8, 0xb90);
+}
 RE_HOOK(0x5220e0, register_entry_2e_5220e0, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x5247a0
-int __cdecl register_entry_2d_5247a0() { return register_table_entry(0x2d, 0x524800, 8, 0x30); }
+int __cdecl register_entry_2d_5247a0() {
+    return register_table_entry(0x2d, 0x524800, 8, 0x30);
+}
 RE_HOOK(0x5247a0, register_entry_2d_5247a0, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x525b10
-int __cdecl register_entry_25_525b10() { return register_table_entry(0x25, 0x525b70, 8, 0x18ec); }
+int __cdecl register_entry_25_525b10() {
+    return register_table_entry(0x25, 0x525b70, 8, 0x18ec);
+}
 RE_HOOK(0x525b10, register_entry_25_525b10, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x526690
-int __cdecl register_entry_24_526690() { return register_table_entry(0x24, 0x5266f0, 8, 0xb0); }
+int __cdecl register_entry_24_526690() {
+    return register_table_entry(0x24, 0x5266f0, 8, 0xb0);
+}
 RE_HOOK(0x526690, register_entry_24_526690, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x527070
-int __cdecl register_entry_36_527070() { return register_table_entry(0x36, 0x5270d0, 8, 0x158); }
+int __cdecl register_entry_36_527070() {
+    return register_table_entry(0x36, 0x5270d0, 8, 0x158);
+}
 RE_HOOK(0x527070, register_entry_36_527070, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x528810
-int __cdecl register_entry_28_528810() { return register_table_entry(0x28, 0x528870, 8, 0xb0); }
+int __cdecl register_entry_28_528810() {
+    return register_table_entry(0x28, 0x528870, 8, 0xb0);
+}
 RE_HOOK(0x528810, register_entry_28_528810, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x5293c0
-int __cdecl register_entry_27_5293c0() { return register_table_entry(0x27, 0x529420, 8, 0x2c); }
+int __cdecl register_entry_27_5293c0() {
+    return register_table_entry(0x27, 0x529420, 8, 0x2c);
+}
 RE_HOOK(0x5293c0, register_entry_27_5293c0, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x529ba0
-int __cdecl register_entry_23_529ba0() { return register_table_entry(0x23, 0x529c00, 8, 0x18); }
+int __cdecl register_entry_23_529ba0() {
+    return register_table_entry(0x23, 0x529c00, 8, 0x18);
+}
 RE_HOOK(0x529ba0, register_entry_23_529ba0, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x52a3f0
-int __cdecl register_entry_31_52a3f0() { return register_table_entry(0x31, 0x52a450, 8, 0x1c); }
+int __cdecl register_entry_31_52a3f0() {
+    return register_table_entry(0x31, 0x52a450, 8, 0x1c);
+}
 RE_HOOK(0x52a3f0, register_entry_31_52a3f0, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x52b990
-int __cdecl register_entry_34_52b990() { return register_table_entry(0x34, 0x52b9f0, 8, 0x2c); }
+int __cdecl register_entry_34_52b990() {
+    return register_table_entry(0x34, 0x52b9f0, 8, 0x2c);
+}
 RE_HOOK(0x52b990, register_entry_34_52b990, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x52c3a0
-int __cdecl register_entry_3b_52c3a0() { return register_table_entry(0x3b, 0x52c400, 8, 0x234); }
+int __cdecl register_entry_3b_52c3a0() {
+    return register_table_entry(0x3b, 0x52c400, 8, 0x234);
+}
 RE_HOOK(0x52c3a0, register_entry_3b_52c3a0, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x52ca20
-int __cdecl register_entry_33_52ca20() { return register_table_entry(0x33, 0x52ca80, 8, 0x1c); }
+int __cdecl register_entry_33_52ca20() {
+    return register_table_entry(0x33, 0x52ca80, 8, 0x1c);
+}
 RE_HOOK(0x52ca20, register_entry_33_52ca20, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x52d140
-int __cdecl register_entry_32_52d140() { return register_table_entry(0x32, 0x52d1a0, 8, 0x2c); }
+int __cdecl register_entry_32_52d140() {
+    return register_table_entry(0x32, 0x52d1a0, 8, 0x2c);
+}
 RE_HOOK(0x52d140, register_entry_32_52d140, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // FUNCTION: STTA 0x52d670
-int __cdecl register_entry_21_52d670() { return register_table_entry(0x21, 0x52d700, 8, 0x48); }
+int __cdecl register_entry_21_52d670() {
+    return register_table_entry(0x21, 0x52d700, 8, 0x48);
+}
 RE_HOOK(0x52d670, register_entry_21_52d670, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // Wie die übrigen, Modus 4 und zwei Werte aus 0x58cfc8 und 0x58cfcc.
 // FUNCTION: STTA 0x52de40
-int __cdecl register_entry_f3_52de40() { return register_table_entry(0xf3, 0x52deb0, 4, 0x489c, g_58cfc8, g_58cfcc); }
+int __cdecl register_entry_f3_52de40() {
+    return register_table_entry(0xf3, 0x52deb0, 4, 0x489c, g_58cfc8, g_58cfcc);
+}
 RE_HOOK(0x52de40, register_entry_f3_52de40, "83 ec 34 8b 0d cc cf 58 00");
 
 // ---- Welle 10, Paket 9
@@ -596,8 +643,8 @@ auto* const entry_by_flags_4aeaf0 = re::orig<void* __cdecl(void*, int)>(0x4aeaf0
 auto* const chain_405570 = re::orig<uint8_t* __cdecl(void*)>(0x405570);
 }  // namespace
 
-// Zählt je nach Bit 0x28 im Byte +0x94 des Datensatzes idx (Größe 0x9c, Tabelle 0x5b7b3c) mit count_matching_88_all oder
-// count_slots_of_type (Modus 1).
+// Zählt je nach Bit 0x28 im Byte +0x94 des Datensatzes idx (Größe 0x9c, Tabelle 0x5b7b3c) mit count_matching_88_all
+// oder count_slots_of_type (Modus 1).
 // FUNCTION: STTA 0x529280
 int __cdecl count_slots_or_matching_529280(int, void* a, int idx) {
     uint8_t* g = global_5b7b3c_get();
@@ -628,7 +675,8 @@ int __cdecl register_entries_all_52ab50() {
 RE_HOOK(0x52ab50, register_entries_all_52ab50, "83 ec 34 56 57 83 ec 34 33 c0");
 
 // Wie collect_matching_records_523ab0, aber mit record_with_flags_9, row_check_4b1050 und Zusatzprüfung über
-// entry1c_field14 (Wert 1 ergibt -1) und den Eintrag 0x56d318 (kein Treffer ergibt 3). 1, wenn es mehr Treffer als count gab.
+// entry1c_field14 (Wert 1 ergibt -1) und den Eintrag 0x56d318 (kein Treffer ergibt 3). 1, wenn es mehr Treffer als
+// count gab.
 // FUNCTION: STTA 0x523ba0
 int __cdecl collect_matching_records_9_523ba0(uint8_t* p1, void* p2, void* obj, int* arr, int count, int skip) {
     for (int i = 0; i < count; i++) {
@@ -693,8 +741,10 @@ void __cdecl copy_entry_states_5208e0(int, uint8_t* p2, int* p3) {
                 const int v = at<int>(ent, 0x84 + mode * 4);
                 src = (v != -1) ? entry52_unless_dead_4aead0(at<void*>(ctx, 0x1c), v) : nullptr;
             }
-            if (src) memcpy(e + 0x2c, src, 0x34);
-            else at<int>(e, 0x34) = 0;
+            if (src)
+                memcpy(e + 0x2c, src, 0x34);
+            else
+                at<int>(e, 0x34) = 0;
             at<int>(e, 0x68) = 0;
             at<int>(e, 0x9c) = 0;
             at<uint32_t>(e, 8) |= 0x100;
@@ -703,8 +753,9 @@ void __cdecl copy_entry_states_5208e0(int, uint8_t* p2, int* p3) {
 }
 RE_HOOK(0x5208e0, copy_entry_states_5208e0, "83 ec 08 8b 44 24 10 8b 4c 24 14");
 
-// Für count Objekte (h = p4[k], Paar = p2[2k], p2[2k+1]) die Zustandskopie des Objekts in der Kette: ohne Eintrag (p2[2k] == 0)
-// aus dem Datensatz (+0x64) und Wert -1 in +0x9c, sonst aus entry52_unless_dead. p6 und p7 setzen Bit 0x100 und 0x200.
+// Für count Objekte (h = p4[k], Paar = p2[2k], p2[2k+1]) die Zustandskopie des Objekts in der Kette: ohne Eintrag
+// (p2[2k] == 0) aus dem Datensatz (+0x64) und Wert -1 in +0x9c, sonst aus entry52_unless_dead. p6 und p7 setzen Bit
+// 0x100 und 0x200.
 // FUNCTION: STTA 0x524510
 void __cdecl set_entry_states_524510(void* base, int* p2, int, int* p4, int count, int p6, int p7) {
     for (int k = 0; k < count; k++) {
@@ -737,7 +788,8 @@ void __cdecl set_entry_states_524510(void* base, int* p2, int, int* p4, int coun
 RE_HOOK(0x524510, set_entry_states_524510, "51 8b 44 24 18 85 c0");
 
 // Übernimmt die Optionen aus p+0x2c (0x3c Byte) in die Spieloptionen, speichert sie in die Registry, wendet sie an und
-// initialisiert bei gesetzten Anzeigeschaltern (+0x20, +0x24, +0x28 gleich 1) die Anzeige über die Renderertabelle (+0x1c) neu.
+// initialisiert bei gesetzten Anzeigeschaltern (+0x20, +0x24, +0x28 gleich 1) die Anzeige über die Renderertabelle
+// (+0x1c) neu.
 // FUNCTION: STTA 0x5286b0
 void __cdecl options_apply_reinit_5286b0(uint8_t* p) {
     memcpy(options_get(), p + 0x2c, 0x3c);
@@ -930,7 +982,8 @@ int __cdecl collect_entries_523cc0(uint8_t* p1, uint8_t* p2, uint8_t* p3, int* p
                     bool b = false;
                     uint8_t* ent = static_cast<uint8_t*>(entry1c_if_state1_52b580(p1, id));
                     int cnt = count_matching_88_all_5220a0(p2, id);
-                    if (cnt >= at<int>(ent, 8) && find_slot_table164_4b0010(p2, reinterpret_cast<int>(p3)) >= 0x24) b = true;
+                    if (cnt >= at<int>(ent, 8) && find_slot_table164_4b0010(p2, reinterpret_cast<int>(p3)) >= 0x24)
+                        b = true;
                     if (id == 0xcb && (at<int>(p3, 0x4c) != -1 || count_matching_88_522050(p3, 0xcb) > 0)) b = true;
                     if ((id == 0xce || id == 0xcf) && count_matching_88_522050(p3, id) > 0) b = true;
                     if (((id == 0xcc || id == 0xcd) && count_matching_88_522050(p3, id) > 0) || b)
@@ -959,8 +1012,9 @@ auto* const find_entry_side_up_accepted_4b0df0 = re::orig<void* __cdecl(uint8_t*
 }  // namespace
 
 // Prüft die Grenzen einer Aufstellung ctx = *p: jeder Eintrag (0xd6 ab +0xb4, Schritt 0x1c) mit Zustand 1 muss
-// entry_count_reached bestehen, jeder Eintrag mit entry1c_if_state1 darf höchstens count_matching_88_all viele haben, und die
-// Zähler count_used_table1f4 / 23c dürfen die Grenzen +0x90 / +0x94 von p+0x24 nicht überschreiten. Rückgabe 1/0.
+// entry_count_reached bestehen, jeder Eintrag mit entry1c_if_state1 darf höchstens count_matching_88_all viele haben,
+// und die Zähler count_used_table1f4 / 23c dürfen die Grenzen +0x90 / +0x94 von p+0x24 nicht überschreiten. Rückgabe
+// 1/0.
 // FUNCTION: STTA 0x529300
 int __cdecl entry_limits_ok_529300(void* p) {
     uint8_t* const ctx = at<uint8_t*>(p, 0);
@@ -979,12 +1033,13 @@ int __cdecl entry_limits_ok_529300(void* p) {
 }
 RE_HOOK(0x529300, entry_limits_ok_529300, "53 8b 5c 24 08 55 56 8b 03 57 33 f6");
 
-// Setzt für die 21 Einträge idx = 0x24 bis 0x38 der Objektliste a3 (ab +0x1c, Werte aus a2 ab +0x1f4) die Daten des Knotens
-// chain_405570(Objekt): Wert 0: die 3 mal 13 Wörter aus dem Datensatz (Objekt +0x64) nach +0x2c, +0x60, +0x94, Bit 8 in +8
-// löschen; sonst den Eintrag (entry52_unless_dead bzw. entry_by_flags) nach +0x2c, oder +0x34 = 0, dann +0x68 = 0, +0x9c = 0,
-// Bit 8 in +8 setzen. Für idx 0x36 bis 0x39 die Nachbarobjekte (idx - 2, idx + 1) umschalten (find_entry_side_down / up), für
-// idx 0x24 die Bits 8 und 9 in +8 löschen. Danach die Objekte 0x4c bis 0x4e der Liste in a3->0x10->0x10->0x44 einschalten
-// und je nach freien Plätzen (3 - (a3+0xd90)->0x94) ab +0x23c von a2 wieder ausschalten. a1 wird nicht benutzt.
+// Setzt für die 21 Einträge idx = 0x24 bis 0x38 der Objektliste a3 (ab +0x1c, Werte aus a2 ab +0x1f4) die Daten des
+// Knotens chain_405570(Objekt): Wert 0: die 3 mal 13 Wörter aus dem Datensatz (Objekt +0x64) nach +0x2c, +0x60, +0x94,
+// Bit 8 in +8 löschen; sonst den Eintrag (entry52_unless_dead bzw. entry_by_flags) nach +0x2c, oder +0x34 = 0, dann
+// +0x68 = 0, +0x9c = 0, Bit 8 in +8 setzen. Für idx 0x36 bis 0x39 die Nachbarobjekte (idx - 2, idx + 1) umschalten
+// (find_entry_side_down / up), für idx 0x24 die Bits 8 und 9 in +8 löschen. Danach die Objekte 0x4c bis 0x4e der Liste
+// in a3->0x10->0x10->0x44 einschalten und je nach freien Plätzen (3 - (a3+0xd90)->0x94) ab +0x23c von a2 wieder
+// ausschalten. a1 wird nicht benutzt.
 // FUNCTION: STTA 0x5215c0
 void __cdecl entries_apply_5215c0(int /*a1*/, uint8_t* a2, uint8_t* a3) {
     int* c = reinterpret_cast<int*>(a3 + 0x1c);
@@ -1010,10 +1065,12 @@ void __cdecl entries_apply_5215c0(int /*a1*/, uint8_t* a2, uint8_t* a3) {
                     by_flags = true;
                 } else if (m >= 1 && m <= 4) {
                     const int e = at(v, 0x84 + m * 4);
-                    sel = e != -1 ? static_cast<uint8_t*>(entry52_unless_dead_4aead0(at<void*>(ctx, 0x1c), e)) : nullptr;
+                    sel =
+                        e != -1 ? static_cast<uint8_t*>(entry52_unless_dead_4aead0(at<void*>(ctx, 0x1c), e)) : nullptr;
                 }
             }
-            if (by_flags) sel = static_cast<uint8_t*>(entry_by_flags_4aeaf0(at<void*>(ctx, 0x1c), reinterpret_cast<int>(v)));
+            if (by_flags)
+                sel = static_cast<uint8_t*>(entry_by_flags_4aeaf0(at<void*>(ctx, 0x1c), reinterpret_cast<int>(v)));
             if (!sel)
                 at(node, 0x34) = 0;
             else
@@ -1057,7 +1114,9 @@ RE_HOOK(0x5215c0, entries_apply_5215c0, "83 ec 14 8b 44 24 20 8b 4c 24 1c 53");
 
 // ---- Paket w14_8: Nachbauten aus 0x520000 bis 0x52ffff ----
 namespace {
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, int)>(0x4f4870);
 auto* const unit_slot_assign_4aeec0 = re::orig<int __cdecl(void*, void*, int)>(0x4aeec0);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
@@ -1070,21 +1129,25 @@ auto* const unit_type_set_fields90_94_4b0490 = re::orig<int __cdecl(void*)>(0x4b
 auto* const slots88_revalidate_4b1560 = re::orig<int __cdecl(void*, void*)>(0x4b1560);
 auto* const table_592488_field4_of_84_4aeab0 = re::orig<int __cdecl(void*)>(0x4aeab0);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
-auto* const ini_read_section =
-    re::orig<void __cdecl(const char*, const char*, void*, void*, void*, int)>(0x403820);
+auto* const ini_read_section = re::orig<void __cdecl(const char*, const char*, void*, void*, void*, int)>(0x403820);
 auto* const table_58cd38_entry = re::orig<void* __cdecl(int)>(0x52b940);
 auto* const font_get_402d70 = re::orig<int* __cdecl(int)>(0x402d70);
-auto* const string_draw_with_shadow_538780 = re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
+auto* const string_draw_with_shadow_538780 =
+    re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
 const float& g_volume_scale = re::global<const float>(0x55c314);
 }  // namespace
 int __cdecl unit_hires_view_setup_523f00(void* pv);  // nachgebaut weiter unten
 
 // FUNCTION: STTA 0x52b500
-int __cdecl call_4f4870_37_52b500() { return sound_play_slot_plain_4f4870(0x37, 0); }
+int __cdecl call_4f4870_37_52b500() {
+    return sound_play_slot_plain_4f4870(0x37, 0);
+}
 RE_HOOK(0x52b500, call_4f4870_37_52b500, "6a 00 6a 37 e8 67 93 fc ff");
 
 // FUNCTION: STTA 0x52b510
-int __cdecl call_4f4870_38_52b510() { return sound_play_slot_plain_4f4870(0x38, 0); }
+int __cdecl call_4f4870_38_52b510() {
+    return sound_play_slot_plain_4f4870(0x38, 0);
+}
 RE_HOOK(0x52b510, call_4f4870_38_52b510, "6a 00 6a 38 e8 57 93 fc ff");
 
 // Kopiert die sieben Dwords ab +0x44 nach +0x28 und ruft unit_hires_view_setup_523f00. Rückgabe wie EAX.
@@ -1095,8 +1158,8 @@ int __cdecl copy_fields_44_to_28_call_523f00_524770(void* p) {
 }
 RE_HOOK(0x524770, copy_fields_44_to_28_call_523f00_524770, "8b 54 24 04 56 b9 07 00 00 00");
 
-// Eintrag mit +0x50 != -1: Zeile in der Tabelle ctx+0xa8 suchen (Seite "up"), ohne Treffer -1, sonst unit_slot_assign_4aeec0.
-// Danach last_not_minus1_of3_at48_4aea90. Rückgabe wie EAX.
+// Eintrag mit +0x50 != -1: Zeile in der Tabelle ctx+0xa8 suchen (Seite "up"), ohne Treffer -1, sonst
+// unit_slot_assign_4aeec0. Danach last_not_minus1_of3_at48_4aea90. Rückgabe wie EAX.
 // FUNCTION: STTA 0x521920
 int __cdecl entry_apply_side_up_521920(void* a, uint8_t* e) {
     if (at(e, 0x50) != -1) {
@@ -1122,7 +1185,8 @@ int __cdecl entry_apply_side_down_521970(void* a, uint8_t* e) {
 RE_HOOK(0x521970, entry_apply_side_down_521970, "56 8b 74 24 0c 57 83 7e 50 ff 74 31");
 
 // Hires-POW-Objekt anlegen: altes Objekt in *out freigeben, POW zu name laden, Objekt erzeugen und in *out ablegen.
-// Das Original reicht seinen eigenen Parameterplatz out als Ausgabe an file_load_dispatch_wrapper_545d20 weiter (handle). Rückgabe immer 1.
+// Das Original reicht seinen eigenen Parameterplatz out als Ausgabe an file_load_dispatch_wrapper_545d20 weiter
+// (handle). Rückgabe immer 1.
 // FUNCTION: STTA 0x524650
 int __cdecl pow_create_hires_object_524650(const char* name, void* world, int* out) {
     if (*out) spw_object_free_53f970(reinterpret_cast<void*>(*out));
@@ -1140,8 +1204,8 @@ int __cdecl pow_create_hires_object_524650(const char* name, void* world, int* o
 }
 RE_HOOK(0x524650, pow_create_hires_object_524650, "83 ec 20 56 8b 74 24 30 57 8b 06");
 
-// Je 57 Einträge ab +0x164 und 21 Einträge ab +0x23c von p durchgehen und Typzeilen gegen die Tabelle in ctx+0xa8 prüfen.
-// Rückgabe wie EAX (Ergebnis der letzten Prüfung, bei Treffer unit_slot_assign_4aeec0).
+// Je 57 Einträge ab +0x164 und 21 Einträge ab +0x23c von p durchgehen und Typzeilen gegen die Tabelle in ctx+0xa8
+// prüfen. Rückgabe wie EAX (Ergebnis der letzten Prüfung, bei Treffer unit_slot_assign_4aeec0).
 // FUNCTION: STTA 0x529aa0
 int __cdecl unit_slots_apply_types_529aa0(void* a, uint8_t* p) {
     uint8_t* const tbl = at<uint8_t*>(a, 0) + 0xa8;
@@ -1166,8 +1230,9 @@ int __cdecl unit_slots_apply_types_529aa0(void* a, uint8_t* p) {
 }
 RE_HOOK(0x529aa0, unit_slots_apply_types_529aa0, "8b 44 24 04 53 8b 5c 24 0c 55 56 57");
 
-// Liest missions/<name>/interface.txt: Tabelle in p (214 Einträge zu 0x1c Byte) leeren, dann fünf Abschnitte mit eigenen
-// Zeilenfunktionen lesen (0x52b6d0, 0x52b720, 0x52b7a0 "mandatory", 0x52b850 "excluded", 0x52b8a0 "visitors"). Rückgabe 1.
+// Liest missions/<name>/interface.txt: Tabelle in p (214 Einträge zu 0x1c Byte) leeren, dann fünf Abschnitte mit
+// eigenen Zeilenfunktionen lesen (0x52b6d0, 0x52b720, 0x52b7a0 "mandatory", 0x52b850 "excluded", 0x52b8a0 "visitors").
+// Rückgabe 1.
 // FUNCTION: STTA 0x52b5d0
 int __cdecl mission_interface_file_read_52b5d0(void* a, void* p) {
     for (int k = 0; k < 0xd6; ++k) {
@@ -1206,7 +1271,8 @@ float __cdecl level_select_list_draw_52a280(void* p1, void* surface) {
         } else if (table_500_find_by_key_5382c0(re::global<int>(s - 4))) {
             color = 0xffffffff;
         } else {
-            const int v = static_cast<int>(static_cast<double>(at<float>(p1, 0x10)) * static_cast<double>(g_volume_scale));
+            const int v =
+                static_cast<int>(static_cast<double>(at<float>(p1, 0x10)) * static_cast<double>(g_volume_scale));
             color = (static_cast<uint32_t>(static_cast<uint8_t>(v)) << 16) | 0xff003232;
         }
         string_draw_with_shadow_538780(surface, font_get_402d70(0), buf, 0.0f, y, 1.0f, color);
@@ -1215,7 +1281,8 @@ float __cdecl level_select_list_draw_52a280(void* p1, void* surface) {
 }
 RE_HOOK(0x52a280, level_select_list_draw_52a280, "81 ec 08 02 00 00 53 55 56 57 6a ff");
 
-// Die drei folgenden Funktionen bilden das x87-Verhalten des Originals Befehl für Befehl nach (Zwischenwerte in Erweiterung).
+// Die drei folgenden Funktionen bilden das x87-Verhalten des Originals Befehl für Befehl nach (Zwischenwerte in
+// Erweiterung).
 
 // Effekt (Typ 4) an der Kameraposition (global_5b7f18 + 0x18), um die Kameramatrix verschoben; Argument an fn_52ea80.
 // FUNCTION: STTA 0x52f180
@@ -1455,9 +1522,11 @@ auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0
 auto* const file_exists = re::orig<int __cdecl(const char*)>(0x4037f0);
 auto* const ini_uuid_check_4af3b0 = re::orig<int __cdecl(int)>(0x4af3b0);
 auto* const fn_4af440 = re::orig<uint8_t* __cdecl(const char*)>(0x4af440);  // Zug aus der Datei laden, 0 bei Fehler
-auto* const crt_snprintf_54dcfe = re::orig<int __cdecl(char*, int, const char*, ...)>(0x54dcfe);  // Ziel, Größe, Format, ...
+auto* const crt_snprintf_54dcfe =
+    re::orig<int __cdecl(char*, int, const char*, ...)>(0x54dcfe);  // Ziel, Größe, Format, ...
 auto* const table_596478_entry_by_name_4f03e0 = re::orig<void* __cdecl(const char*)>(0x4f03e0);
-auto* const input_dispatch_843_4069c0 = re::orig<int __cdecl(void*, const char*, int, uint32_t, int, int, int)>(0x4069c0);
+auto* const input_dispatch_843_4069c0 =
+    re::orig<int __cdecl(void*, const char*, int, uint32_t, int, int, int)>(0x4069c0);
 auto* const obj_free_with_slots_4aee70 = re::orig<int __cdecl(void*)>(0x4aee70);
 auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
 auto* const global_5b7e94_get = re::orig<uint8_t* __cdecl()>(0x4f0000);
@@ -1524,9 +1593,9 @@ float x87_sub_mul_52(float a, float t, float c) {  // a - t * c
 }  // namespace
 
 // Für jeden Eintrag der Liste +0x7c mit Zuordnung (Objekt +8 +0x64, +0x9c nicht -1): Grenze (+8 des Eintrags aus
-// 0x52b580 zu *p +0xa8) und die aktuelle Zahl (0x5220a0 auf *p +0x18) an der Position des Objekts (+0x28/+0x2c ganzzahlig,
-// +0x40/+0x30 bzw. +0x44/+0x34, plus target +0x20/+0x24) mit Format 0x5610d4 zeichnen, die Zahl grün bis zur Grenze,
-// sonst rot, eine Zeile tiefer. x87 wie im Original. Rückgabe wie EAX: 0.
+// 0x52b580 zu *p +0xa8) und die aktuelle Zahl (0x5220a0 auf *p +0x18) an der Position des Objekts (+0x28/+0x2c
+// ganzzahlig, +0x40/+0x30 bzw. +0x44/+0x34, plus target +0x20/+0x24) mit Format 0x5610d4 zeichnen, die Zahl grün bis
+// zur Grenze, sonst rot, eine Zeile tiefer. x87 wie im Original. Rückgabe wie EAX: 0.
 // FUNCTION: STTA 0x523830
 int __cdecl slot_counts_draw_523830(uint8_t* target, uint8_t* p) {
     int* const font = reinterpret_cast<int*>(global_5b1910_get());
@@ -1537,12 +1606,14 @@ int __cdecl slot_counts_draw_523830(uint8_t* target, uint8_t* p) {
         const int id = at(o, 0x9c);
         if (id == -1) continue;
         uint8_t* const ent = static_cast<uint8_t*>(entry1c_if_state1_52b580(at<uint8_t*>(p, 0) + 0xa8, id));
-        const int x1 = ftol_iadd2_52(at(s, 0x28), at<float>(s, 0x40), at<float>(s, 0x30)) + ftol_52(at<float>(target, 0x20));
+        const int x1 =
+            ftol_iadd2_52(at(s, 0x28), at<float>(s, 0x40), at<float>(s, 0x30)) + ftol_52(at<float>(target, 0x20));
         const int y1 = ftol_add_52(at<float>(s, 0x44), at<float>(s, 0x34)) + ftol_52(at<float>(target, 0x24));
         const char* t1 = va_format(reinterpret_cast<const char*>(0x5610d4), at(ent, 8));
         string_draw_minus_width_538730(target, reinterpret_cast<int>(font), t1, x87_int_sub_52(x1, g_float_one),
                                        x87_int_add_52(y1, g_float_one), 1.0f, 0xffffffff);
-        const int x2 = ftol_iadd2_52(at(s, 0x28), at<float>(s, 0x40), at<float>(s, 0x30)) + ftol_52(at<float>(target, 0x20));
+        const int x2 =
+            ftol_iadd2_52(at(s, 0x28), at<float>(s, 0x40), at<float>(s, 0x30)) + ftol_52(at<float>(target, 0x20));
         int y2 = ftol_iadd2_52(at(s, 0x2c), at<float>(s, 0x44), at<float>(s, 0x34));
         y2 += ftol_52(at<float>(target, 0x24));
         y2 -= *font;
@@ -1579,7 +1650,8 @@ int __cdecl platoon_files_list_5264f0(uint8_t* p) {
             const char* fmt = locale_get_string(0x42e);
             crt_snprintf_54dcfe(desc, 0x200, fmt, obj + 0x50, obj + 0x90, v);
             const int font = global_5b1910_get();
-            input_dispatch_843_4069c0(list_find_obj_by_10_405530(at<void*>(p, 0x18), id), text, font, 0xffcfe1ffu, 0, 0, 0);
+            input_dispatch_843_4069c0(list_find_obj_by_10_405530(at<void*>(p, 0x18), id), text, font, 0xffcfe1ffu, 0, 0,
+                                      0);
             obj_free_with_slots_4aee70(obj);
         } else {
             if (!at(p, 0x24)) {
@@ -1594,7 +1666,8 @@ int __cdecl platoon_files_list_5264f0(uint8_t* p) {
                 crt_snprintf_54dcfe(desc, 0x200, s2, 0x42d, text, 0x40, s1, 0x42c);
             }
             const int font = global_5b1910_get();
-            input_dispatch_843_4069c0(list_find_obj_by_10_405530(at<void*>(p, 0x18), id), text, font, 0xffcf7d9bu, 0, 0, 0);
+            input_dispatch_843_4069c0(list_find_obj_by_10_405530(at<void*>(p, 0x18), id), text, font, 0xffcf7d9bu, 0, 0,
+                                      0);
         }
     }
     return 0xb;
@@ -1602,8 +1675,9 @@ int __cdecl platoon_files_list_5264f0(uint8_t* p) {
 RE_HOOK(0x5264f0, platoon_files_list_5264f0, "83 ec 08 53 55 56 8b 74 24 18");
 
 // Effekt (Typ 2) an der Kameraposition (global_5b7f18 + 0x18), um die Kameramatrix (Zeile 3 mal 0x55c3ac, z + 0x55c344)
-// verschoben; vorher einmalig Sound 0x322 in +0x4874 des Objekts p +0x2c +8. Argument an 0x52ea80, Lage des Stapels wie im
-// Original (0x52ea80 bekommt einen Zeiger in den Rahmen). x87 Befehl für Befehl wie im Original. Rückgabe von 0x52ea80.
+// verschoben; vorher einmalig Sound 0x322 in +0x4874 des Objekts p +0x2c +8. Argument an 0x52ea80, Lage des Stapels wie
+// im Original (0x52ea80 bekommt einen Zeiger in den Rahmen). x87 Befehl für Befehl wie im Original. Rückgabe von
+// 0x52ea80.
 // FUNCTION: STTA 0x52eef0
 __declspec(naked) int __cdecl effect_at_camera_type2_52eef0(void*) {
     __asm {
@@ -1691,8 +1765,8 @@ RE_HOOK(0x52eef0, effect_at_camera_type2_52eef0, "81 ec a0 00 00 00 56 57");
 // Ausblenden: +0x4860 zählt die Zeit hoch, +0x485c fällt um Zeit * 0x55c3ec. Mit Objekt +0x4858: Felder setzen (+0x1c =
 // -Höhe aus global_5b7e94 +0x54 +8 +0x10, Größe 100, +0x2c = 10), vier Farben (200, 200, 200, Alpha = +0x485c) und bei
 // Alpha <= 0 (oder NaN) das Objekt löschen. Solange +0x4860 unter 0x55c3f0 liegt (NaN eingeschlossen) neuer Effekt über
-// 0x52eef0 (dessen Rückgabe); sonst Sound +0x4874 stoppen (-> -2) und +0x47f8 = 0x1619. Rückgabe sonst wie EAX: Ergebnis
-// von sample_stop_4f4c70 bzw. -1.
+// 0x52eef0 (dessen Rückgabe); sonst Sound +0x4874 stoppen (-> -2) und +0x47f8 = 0x1619. Rückgabe sonst wie EAX:
+// Ergebnis von sample_stop_4f4c70 bzw. -1.
 // FUNCTION: STTA 0x52f030
 int __cdecl effect_fade_update_52f030(void* p1, uint8_t* p2) {
     at<float>(p2, 0x4860) = frame_seconds_get() + at<float>(p2, 0x4860);
@@ -1740,9 +1814,9 @@ auto* const string_draw_minus_scaled_width_shadow_5387f0 =
 }  // namespace
 
 // Tonseite der Optionen: Tabelle 0x560990 senden (0x52c2a0), Hintergrund (0x53b030, Versatz a3+8 +0x1c/+0x20) und
-// Eingabeelemente zeichnen, dann mit Schatten (Größe 1.5, Farbe 0xffcfe1ff) die Texte 0x1ed, 0x1ef, 0x1ee an den Rechtecken
-// 1, 2, 3 der Liste und mittig an den Rechtecken 10 bis 15 "SFX Volume", "Music Volume", "Dialogue Volume" mit den Werten
-// der Optionen +0x2c, +0x30, +0x34 (0x528680). Gibt 1 zurück.
+// Eingabeelemente zeichnen, dann mit Schatten (Größe 1.5, Farbe 0xffcfe1ff) die Texte 0x1ed, 0x1ef, 0x1ee an den
+// Rechtecken 1, 2, 3 der Liste und mittig an den Rechtecken 10 bis 15 "SFX Volume", "Music Volume", "Dialogue Volume"
+// mit den Werten der Optionen +0x2c, +0x30, +0x34 (0x528680). Gibt 1 zurück.
 // FUNCTION: STTA 0x52bf70
 int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
     uint8_t* const s = at<uint8_t*>(a3, 8);
@@ -1756,8 +1830,8 @@ int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
         uint8_t* const e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(list, 0, l[0]));
         const float y = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
         const float x = x87_int_add_52(at(e, 0xc), at<float>(s, 0x1c));
-        string_draw_with_shadow_538780(view, reinterpret_cast<int*>(global_5b1910_get()), locale_get_string(l[1]), x, y, 1.5f,
-                                       0xffcfe1ff);
+        string_draw_with_shadow_538780(view, reinterpret_cast<int*>(global_5b1910_get()), locale_get_string(l[1]), x, y,
+                                       1.5f, 0xffcfe1ff);
     }
     static const uint32_t names[3] = {0x58ceb0, 0x58cea0, 0x58ce90};
     for (int i = 0; i < 3; ++i) {
@@ -1765,14 +1839,14 @@ int __cdecl options_sound_draw_52bf70(uint8_t* view, uint8_t* a2, uint8_t* a3) {
         float y = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
         float x = x87_int_add_52(at(e, 0x14) / 2 + at(e, 0xc), at<float>(s, 0x1c));
         string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()),
-                                                     reinterpret_cast<const char*>(static_cast<uintptr_t>(names[i])), x, y,
-                                                     1.5f, 0xffcfe1ff);
+                                                     reinterpret_cast<const char*>(static_cast<uintptr_t>(names[i])), x,
+                                                     y, 1.5f, 0xffcfe1ff);
         e = reinterpret_cast<uint8_t*>(list_58_find_next_by_key_539f20(list, 0, 11 + 2 * i));
         y = x87_int_add_52(at(e, 0x10), at<float>(s, 0x20));
         x = x87_int_add_52(at(e, 0x14) / 2 + at(e, 0xc), at<float>(s, 0x1c));
         const char* const value = format_scaled_int_528680(at<float>(options_get(), 0x2c + 4 * i));
-        string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()), value, x, y, 1.5f,
-                                                     0xffcfe1ff);
+        string_draw_minus_scaled_width_shadow_5387f0(view, reinterpret_cast<int*>(global_5b1910_get()), value, x, y,
+                                                     1.5f, 0xffcfe1ff);
     }
     return 1;
 }
@@ -1799,14 +1873,16 @@ auto* const unit_reset_fields50_4c_notify_4b13c0 = re::orig<int __cdecl(void*, v
 auto* const slots_swap_best_count6_all_4b0850 = re::orig<int __cdecl(void*)>(0x4b0850);
 auto* const renderer_call_104 = re::orig<int __cdecl()>(0x5284e0);
 
-int to_int_w17(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+int to_int_w17(const void* p) {
+    return static_cast<int>(reinterpret_cast<uintptr_t>(p));
+}
 }  // namespace
 
 // Automatische Trupp-Auswahl (Zustand p: p[0] = Basis, Trupp sq = Basis+0x18, Tabelle der Einheitentypen Basis+0xa8,
-// Vorgaben p[0x364]): erst die Zahl belegter Plätze auf Vorgabe +0x90 bringen (tauschen über 0x4b08a0), dann je Typ (0xd6)
-// überzählige Zuweisungen +0x88 lösen, Pflicht-Spezialisten (global_5b7b3c Flag 0x10, Fallback-Platz +0x94) setzen,
-// Typen mit Flag 0x20 in +0x90/+0x94 und mit Flag 8 über 0x4b00e0 verteilen; Fehler über bt_fatal ([AUTOSELECT]).
-// Rückgabe: Ergebnis von 0x4b0850.
+// Vorgaben p[0x364]): erst die Zahl belegter Plätze auf Vorgabe +0x90 bringen (tauschen über 0x4b08a0), dann je Typ
+// (0xd6) überzählige Zuweisungen +0x88 lösen, Pflicht-Spezialisten (global_5b7b3c Flag 0x10, Fallback-Platz +0x94)
+// setzen, Typen mit Flag 0x20 in +0x90/+0x94 und mit Flag 8 über 0x4b00e0 verteilen; Fehler über bt_fatal
+// ([AUTOSELECT]). Rückgabe: Ergebnis von 0x4b0850.
 // FUNCTION: STTA 0x521ae0
 int __cdecl autoselect_squad_521ae0(int* p) {
     uint8_t* const cfg = reinterpret_cast<uint8_t*>(p[0x364]);
@@ -1864,7 +1940,8 @@ int __cdecl autoselect_squad_521ae0(int* p) {
                 uint8_t* const u = array164_get_4b0650(sq, s);
                 int row = last_not_minus1_of3_at48_4aea90(to_int_w17(u));
                 if (table_592488_field4_of_84_4aeab0(u) == 1) --row;
-                if (at(tbl, row * 0x1c + 0xc) == 1 && counter_inc_limited_5219c0(counters, row, at(tbl, row * 0x1c + 0x10)) == 0) {
+                if (at(tbl, row * 0x1c + 0xc) == 1 &&
+                    counter_inc_limited_5219c0(counters, row, at(tbl, row * 0x1c + 0x10)) == 0) {
                     at<uint32_t>(u, 0x44) |= 2;
                     assign = false;
                 }
@@ -2022,10 +2099,10 @@ RE_HOOK(0x527f60, options_video_menu_init_527f60, "83 ec 24 53 55 56 8b 74 24 34
 
 // Wetter-Partikel (Zustand st = (p+0x2c) -> +8, Beschreibung d): Zahl d+0x40 (höchstens 500) nach st+0x38; je freiem
 // Platz (Flag 0x400 in +0x40, Schritt 0x24 ab st) ein Sprite um d+4 mit Zufallsversatz (d+0x28..+0x30, rand * 0x55c4ac)
-// und Größe (rand * 2 * 0x55c4ac + 1) * d+0x3c: Art 2 Regen (st+4, Farbe 50/50/50/0, Neigung aus der Kameramatrix, vorher
-// Objekt st+0x4858 einstellen), 4 Schnee (st+8, 100/100/100/0), 8 Asche (st+0xc, 50/50/50/100) über 0x538f00; Zeit +0x54,
-// Dauer +0x58, Richtung d+0x1c, Flags d[0] | 0x400. Schleife nur weiter, solange der gefundene Platz > 0 ist. Bei
-// fehlgeschlagenem Sprite Logzeile und Ende. x87 Befehl für Befehl wie im Original, Rückgabe wie EAX.
+// und Größe (rand * 2 * 0x55c4ac + 1) * d+0x3c: Art 2 Regen (st+4, Farbe 50/50/50/0, Neigung aus der Kameramatrix,
+// vorher Objekt st+0x4858 einstellen), 4 Schnee (st+8, 100/100/100/0), 8 Asche (st+0xc, 50/50/50/100) über 0x538f00;
+// Zeit +0x54, Dauer +0x58, Richtung d+0x1c, Flags d[0] | 0x400. Schleife nur weiter, solange der gefundene Platz > 0
+// ist. Bei fehlgeschlagenem Sprite Logzeile und Ende. x87 Befehl für Befehl wie im Original, Rückgabe wie EAX.
 // FUNCTION: STTA 0x52ea80
 __declspec(naked) int __cdecl weather_particles_spawn_52ea80(void* /*p*/, const void* /*d*/) {
     __asm {
@@ -2141,7 +2218,7 @@ __declspec(naked) int __cdecl weather_particles_spawn_52ea80(void* /*p*/, const 
         jz L52ec7f
         sub eax, 0x4
         jnz L52ee41
-        // Art 8: Asche
+             // Art 8: Asche
         mov ecx, dword ptr [esp + 0x10]
         mov edx, dword ptr [esp + 0x14]
         push 0xac8
@@ -2176,7 +2253,7 @@ __declspec(naked) int __cdecl weather_particles_spawn_52ea80(void* /*p*/, const 
         mov byte ptr [eax + ecx + 0x47], 0x64
         jl L52ec52
         jmp L52ee41
-        // Art 4: Schnee
+                   // Art 4: Schnee
     L52ec7f:
         mov eax, dword ptr [esp + 0x10]
         mov ecx, dword ptr [esp + 0x14]
@@ -2213,7 +2290,7 @@ __declspec(naked) int __cdecl weather_particles_spawn_52ea80(void* /*p*/, const 
         mov byte ptr [eax + edx + 0x47], 0x0
         jl L52ecbc
         jmp L52ee41
-        // Art 2: Regen
+             // Art 2: Regen
     L52ece9:
         mov eax, dword ptr [edi + 0x4858]
         xor ecx, ecx
@@ -2396,10 +2473,10 @@ auto* const spw_attach_by_locator_541c60 =
 auto* const spw_find_trace_by_name_or_minus1_540210 = re::orig<uint32_t __cdecl(void*, const char*)>(0x540210);
 }  // namespace
 
-// Ansicht des ausgewählten Objekts (input_dispatch 0x17) neu aufbauen: Einträge der Listen +0x8c/+0xa8/+0xb4/+0xc0/+0xc8
-// aus den passenden Datensätzen setzen, Schalter 0x7b..0x80/0x8e/0x8f über obj_set_flag4_4056e0, dann das
-// Hires-Modell der Einheitenart ("hsetup") und ihre Waffe (Locator nach bit_table_entry_49b7d0) in +0xb84..+0xb8c
-// laden. Fehler über bt_fatal. Rückgabe wie EAX.
+// Ansicht des ausgewählten Objekts (input_dispatch 0x17) neu aufbauen: Einträge der Listen
+// +0x8c/+0xa8/+0xb4/+0xc0/+0xc8 aus den passenden Datensätzen setzen, Schalter 0x7b..0x80/0x8e/0x8f über
+// obj_set_flag4_4056e0, dann das Hires-Modell der Einheitenart ("hsetup") und ihre Waffe (Locator nach
+// bit_table_entry_49b7d0) in +0xb84..+0xb8c laden. Fehler über bt_fatal. Rückgabe wie EAX.
 // FUNCTION: STTA 0x523f00
 int __cdecl unit_hires_view_setup_523f00(void* pv) {
     int* const p = static_cast<int*>(pv);
@@ -2470,7 +2547,8 @@ int __cdecl unit_hires_view_setup_523f00(void* pv) {
     u = last_not_minus1_of3_at48_4aea90(sel);
     const int entry = unit_type_entry(u);
     if (entry != 0 && at<const char*>(vp(entry), 8)[0] != '\0') {
-        const char* const kind = (at<uint8_t>(global_5b7b3c_get(), u * 0x9c + 0x94) & 2) ? str(0x56111c) : str(0x561118);
+        const char* const kind =
+            (at<uint8_t>(global_5b7b3c_get(), u * 0x9c + 0x94) & 2) ? str(0x56111c) : str(0x561118);
         char* const path = pow_path_by_unit_type_49b850(u, kind, str(0x58b46c));  // "hsetup"
         pow_create_hires_object_524650(path, vp(p[0x2df]), p + 0x2e1);
     }
@@ -2501,8 +2579,9 @@ int __cdecl unit_hires_view_setup_523f00(void* pv) {
                                        p + 0x2e3);
         spw_attach_by_locator_541c60(vp(p[0x2e1]), vp(p[0x2e3]), 0, 0, str(0x565398), loc);
     } else {
-        pow_create_hires_object_524650(pow_path_numbered_49b7f0(w, static_cast<uint32_t>(fl), str(0x563c74), str(0x5b188c)),
-                                       vp(p[0x2df]), p + 0x2e2);
+        pow_create_hires_object_524650(
+            pow_path_numbered_49b7f0(w, static_cast<uint32_t>(fl), str(0x563c74), str(0x5b188c)), vp(p[0x2df]),
+            p + 0x2e2);
         spw_attach_by_locator_541c60(vp(p[0x2e1]), vp(p[0x2e2]), 0, 0, str(0x561258), loc);
     }
     const int idx = static_cast<int>(spw_find_trace_by_name_or_minus1_540210(vp(p[0x2e1]), loc));
@@ -2523,11 +2602,14 @@ auto* const table_entry_4aec80 = re::orig<void* __cdecl(void*, int)>(0x4aec80);
 auto* const table_entry_4aeb90 = re::orig<void* __cdecl(void*, int)>(0x4aeb90);
 auto* const quad_submit_53a900 = re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t)>(0x53a900);
 auto* const locale_text_1b1 = re::orig<const char* __cdecl(int)>(0x4aecf0);
-auto* const string_draw_5386a0 = re::orig<int __cdecl(uint8_t*, int, const char*, float, float, float, uint32_t)>(0x5386a0);
+auto* const string_draw_5386a0 =
+    re::orig<int __cdecl(uint8_t*, int, const char*, float, float, float, uint32_t)>(0x5386a0);
 auto* const string_sum_table_1c_5384b0 = re::orig<int __cdecl(int, const char*)>(0x5384b0);
 
 // Zeiger aus der Layouttabelle (Rechteck x +0xc, y +0x10, Breite +0x14).
-uint8_t* layout_w194(uint32_t addr) { return re::global<uint8_t*>(addr); }
+uint8_t* layout_w194(uint32_t addr) {
+    return re::global<uint8_t*>(addr);
+}
 
 // FILD a, FIADD b, FSTP float wie im Original.
 float x87_iadd_w194(int a, int b) {
@@ -2574,15 +2656,15 @@ int x87_delta_w194(float a, float b, int* v) {
 }
 }  // namespace
 
-// Vergleichsseite des ausgewählten Eintrags u (input_dispatch Art 0x17 auf (*p)+0x14): Bild, Bilder für +0x88, +0x4c und
-// die drei Felder p+0x24.., Kopfzeilen 0x408..0x40c mit den Werten aus u, dann sieben Werte u+0x5c.. (Beschriftung
-// 0x40d..0x413) mit der Abweichung zur Summe aus 0x4b1470 dahinter: grün bei größer, rot bei kleiner oder NaN, nichts bei
-// gleich. x87 wie im Original. Rückgabe wie EAX (Ergebnis der letzten Zeichnung, bei Gleichheit nicht bitgleich).
+// Vergleichsseite des ausgewählten Eintrags u (input_dispatch Art 0x17 auf (*p)+0x14): Bild, Bilder für +0x88, +0x4c
+// und die drei Felder p+0x24.., Kopfzeilen 0x408..0x40c mit den Werten aus u, dann sieben Werte u+0x5c.. (Beschriftung
+// 0x40d..0x413) mit der Abweichung zur Summe aus 0x4b1470 dahinter: grün bei größer, rot bei kleiner oder NaN, nichts
+// bei gleich. x87 wie im Original. Rückgabe wie EAX (Ergebnis der letzten Zeichnung, bei Gleichheit nicht bitgleich).
 // FUNCTION: STTA 0x524e90
 int __cdecl unit_stats_compare_draw_524e90(uint8_t* view, uint8_t* p) {
     const int font = global_5b1910_get();
-    uint8_t* const u =
-        reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(input_dispatch(at<int>(at<uint8_t*>(p, 0), 0x14), 0x17, 0, 0)));
+    uint8_t* const u = reinterpret_cast<uint8_t*>(
+        static_cast<uintptr_t>(input_dispatch(at<int>(at<uint8_t*>(p, 0), 0x14), 0x17, 0, 0)));
     if (!u) return 0;
     float sum[7];
     add_slot_block_4b1470(u, sum);
@@ -2603,9 +2685,11 @@ int __cdecl unit_stats_compare_draw_524e90(uint8_t* view, uint8_t* p) {
         quad(row, table_entry_4aec80(at<void*>(o, 0x1c), at<int>(at<uint8_t*>(o, 0x18), 0xd0)));
     }
     row = layout_w194(0x58b4f0);
-    if (at<int>(u, 0x88) != -1) quad(row, entry52_unless_dead_4aead0(at<void*>(at<uint8_t*>(p, 4), 0x1c), at<int>(u, 0x88)));
+    if (at<int>(u, 0x88) != -1)
+        quad(row, entry52_unless_dead_4aead0(at<void*>(at<uint8_t*>(p, 4), 0x1c), at<int>(u, 0x88)));
     row = layout_w194(0x58b4fc);
-    if (at<int>(u, 0x4c) != -1) quad(row, entry52_unless_dead_4aead0(at<void*>(at<uint8_t*>(p, 4), 0x1c), at<int>(u, 0x4c)));
+    if (at<int>(u, 0x4c) != -1)
+        quad(row, entry52_unless_dead_4aead0(at<void*>(at<uint8_t*>(p, 4), 0x1c), at<int>(u, 0x4c)));
     for (int i = 0; i < 3; ++i) {
         row = layout_w194(0x58b628 + i * 0xc);
         const int v = at<int>(p, 0x24 + i * 4);
@@ -2677,18 +2761,20 @@ auto* const global_5b7f18_get = re::orig<int __cdecl()>(0x4f0090);
 auto* const quat_to_matrix4_53cb90 = re::orig<void __cdecl(float*, const float*)>(0x53cb90);
 auto* const vec3_distance_53c990 = re::orig<double __cdecl(const float*, const float*)>(0x53c990);
 auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
-auto* const ray_vs_bounds_54a280 = re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x54a280);
-auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const ray_vs_bounds_54a280 =
+    re::orig<int __cdecl(int g, const float* origin, const float* dir, float dist, void* out, float* d2)>(0x54a280);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
 auto* const __ftol = re::orig<int __cdecl()>(0x54dd50);  // Argument und Ergebnis über ST0 / EAX
 auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
 }  // namespace
 
-// Einträge des Objekts (obj+0x2c -> +0x8) je Bild fortschreiben (Funktion über Zeiger, kein direkter Aufrufer): Einträge ab +0x40
-// (Anzahl +0x38, je 0x24 Byte, Flag 0x400 aktiv, Laufzeit +0x14/+0x18, Bewegung nach Flags 2/4/8 mit fpu_sin/crt_rand, Ablauf über
-// list_delete_safe); bei Flag 0x4000 in +0x3c zehn Elemente ab +0x4694 entlang der Linie Kamera -> Punkt +0x4810 platzieren,
-// Sichtprüfung über 0x54a280/0x549420 (Flag 0x8000), Ausblenden über +0x47fc; danach Zustände +0x4864/+0x4868/+0x4880.
-// Rückgabe: EAX wie im Original.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Einträge des Objekts (obj+0x2c -> +0x8) je Bild fortschreiben (Funktion über Zeiger, kein direkter Aufrufer):
+// Einträge ab +0x40 (Anzahl +0x38, je 0x24 Byte, Flag 0x400 aktiv, Laufzeit +0x14/+0x18, Bewegung nach Flags 2/4/8 mit
+// fpu_sin/crt_rand, Ablauf über list_delete_safe); bei Flag 0x4000 in +0x3c zehn Elemente ab +0x4694 entlang der Linie
+// Kamera -> Punkt +0x4810 platzieren, Sichtprüfung über 0x54a280/0x549420 (Flag 0x8000), Ausblenden über +0x47fc;
+// danach Zustände +0x4864/+0x4868/+0x4880. Rückgabe: EAX wie im Original. x87/Ablauf als naked asm 1:1 (mit cl
+// übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x52f4c0
 __declspec(naked) int __cdecl timed_entries_update_52f4c0(void* /*obj*/) {
     __asm {

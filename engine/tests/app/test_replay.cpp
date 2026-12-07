@@ -14,9 +14,15 @@ using Frame = input::InputFrameData;
 
 // ---------------------------------------------------------------- Zufällige Takte
 
-bool chance(MsvcRand& r, int percent) { return r.next() % 100 < percent; }
-int range(MsvcRand& r, int lo, int hi) { return lo + r.next() % (hi - lo + 1); }
-int wide(MsvcRand& r) { return (r.next() << 16 | r.next()) - 0x20000000; }
+bool chance(MsvcRand& r, int percent) {
+    return r.next() % 100 < percent;
+}
+int range(MsvcRand& r, int lo, int hi) {
+    return lo + r.next() % (hi - lo + 1);
+}
+int wide(MsvcRand& r) {
+    return (r.next() << 16 | r.next()) - 0x20000000;
+}
 
 void random_keys(MsvcRand& r, std::array<bool, 256>& set) {
     set.fill(false);
@@ -31,8 +37,9 @@ void mutate(MsvcRand& r, Frame& f) {
     if (chance(r, 20)) random_keys(r, f.released);
     if (chance(r, 20)) {
         f.presses.clear();
-        for (int i = range(r, 0, 4); i > 0; --i) // Beliebige Scancodes sind Absicht (Key hat uint8_t darunter).
-            f.presses.push_back(static_cast<input::Key>(range(r, 0, 255)));  // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
+        for (int i = range(r, 0, 4); i > 0; --i)  // Beliebige Scancodes sind Absicht (Key hat uint8_t darunter).
+            f.presses.push_back(
+                static_cast<input::Key>(range(r, 0, 255)));  // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
     }
     if (chance(r, 15)) f.mods = static_cast<uint8_t>(range(r, 0, 7));
     if (chance(r, 40)) {
@@ -134,7 +141,9 @@ Frame at(int x, int y) {
     return f;
 }
 
-input::InputFrame frame_of(const Frame& f) { return input::InputFrame::from_data(f); }
+input::InputFrame frame_of(const Frame& f) {
+    return input::InputFrame::from_data(f);
+}
 
 struct Command {
     bool ok = false;
@@ -221,13 +230,13 @@ TEST("app: kaputte Eingabeaufzeichnung nennt die Zeile") {
         {"restta-input 2\n", 1},
         {"restta-input 1\nlevel\n", 2},
         {"restta-input 1\nlevel C1M2\nseed -1\n", 3},
-        {"restta-input 1\nlevel C1M2\n", 2},                      // Kopf unvollständig
-        {"restta-input 1\nlevel C1M2\nt 1\n", 3},                 // t vor dem Kopf
-        {head + "seed 2\n", 8},                                   // doppelt
+        {"restta-input 1\nlevel C1M2\n", 2},       // Kopf unvollständig
+        {"restta-input 1\nlevel C1M2\nt 1\n", 3},  // t vor dem Kopf
+        {head + "seed 2\n", 8},                    // doppelt
         {head + "unsinn 1\n", 8},
         {head + "t 0\n", 8},
-        {head + "t 3\nt 3\n", 9},                                 // nicht aufsteigend
-        {head + "t 11\n", 8},                                     // hinter end
+        {head + "t 3\nt 3\n", 9},  // nicht aufsteigend
+        {head + "t 11\n", 8},      // hinter end
         {head + "t 1\nt x\n", 9},
         {head + "t 1 pos=1\n", 8},
         {head + "t 1 mb=256\n", 8},

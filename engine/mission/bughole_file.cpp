@@ -66,18 +66,20 @@ constexpr std::array<BugKindName, kBugKindCount> kKinds = {{
 // Logzeilen des Originals (ohne Zeilenende).
 constexpr std::string_view kUnknownLog = "[BUGHOLE] Fail to recognise string: ";  // 0x563f64
 constexpr std::string_view kWorkerLog =
-    "[BUGHOLE] Worker bug found in offensive bug list in bughole text file, ignoring.";  // 0x5643e8
-constexpr std::string_view kThresholdLog = "[BUGHOLE] Failed to read threshold value.";     // 0x56434c
-constexpr std::string_view kNumWorkersLog = "[BUGHOLE] Failed to read NumWorkers value.";   // 0x564318
-constexpr std::string_view kCentreBugsLog = "[BUGHOLE] Failed to read CentreBugs value.";   // 0x5642ec
-constexpr std::string_view kTotalBugsLog = "[BUGHOLE] Failed to read TotalBugs value.";     // 0x5642c0
+    "[BUGHOLE] Worker bug found in offensive bug list in bughole text file, ignoring.";    // 0x5643e8
+constexpr std::string_view kThresholdLog = "[BUGHOLE] Failed to read threshold value.";    // 0x56434c
+constexpr std::string_view kNumWorkersLog = "[BUGHOLE] Failed to read NumWorkers value.";  // 0x564318
+constexpr std::string_view kCentreBugsLog = "[BUGHOLE] Failed to read CentreBugs value.";  // 0x5642ec
+constexpr std::string_view kTotalBugsLog = "[BUGHOLE] Failed to read TotalBugs value.";    // 0x5642c0
 
 void add(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back({line, code, std::move(text)});
 }
 
 // tolower 0x54e2c2 im Gebietsschema "C": nur A bis Z.
-char lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+char lower(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 // Steuerzeichen für Diagnosen sichtbar machen ("\r" statt des Bytes).
 std::string printable(std::string_view s) {
@@ -105,7 +107,9 @@ bool starts_with(std::string_view s, std::string_view prefix) {
 }
 
 // "%s = " des Formats: Schlüsselwort, Leerraum, '=', Leerraum.
-data::Scanner& key_eq(data::Scanner& sc, std::string& name) { return sc.word(name).space().literal('=').space(); }
+data::Scanner& key_eq(data::Scanner& sc, std::string& name) {
+    return sc.word(name).space().literal('=').space();
+}
 
 // %i der CRT erkennt die Basis am Präfix (0x: 16, 0: 8). data/scan.h hat dafür keinen Leser; die Engine liest
 // dezimal. ABWEICHUNG nur bei führender 0 vor einer Ziffer oder x, das meldet diese Prüfung (in der Installation
@@ -161,134 +165,134 @@ private:
     void read_key(BugholeKey key, std::string_view s, int line) {
         std::string name;
         switch (key) {
-        case BugholeKey::Comment:
-            return;
-        case BugholeKey::Passive:
-        case BugholeKey::Alert:
-        case BugholeKey::Special: {
-            // "%s = %i %d"; nur mit allen drei Feldern (cmp eax, 3).
-            data::Scanner sc(s);
-            int32_t a = 0, b = 0;
-            key_eq(sc, name);
-            check_radix(sc.rest(), line, diag_);
-            sc.i32(a).space().i32(b);
-            if (sc.fields() != 3) {
-                no_effect(line, s, "Modus braucht zwei Werte");
+            case BugholeKey::Comment:
                 return;
-            }
-            BugholeMode& m = out_.modes[static_cast<size_t>(key) - 1];
-            m.count = a;
-            if (b != 0) m.time_ms = b;
-            return;
-        }
-        case BugholeKey::BugType: {
-            // "%s = %s %d"
-            data::Scanner sc(s);
-            std::string type;
-            int32_t percent = 0;
-            key_eq(sc, name).word(type).space().i32(percent);
-            if (sc.fields() < 2) {
-                // ABWEICHUNG: Das Original vergleicht dann den nicht beschriebenen Stapelpuffer.
-                no_effect(line, s, "bug_type ohne Typnamen");
-                return;
-            }
-            if (type == "worker") {  // strcmp 0x5454f0 mit 0x56443c, genau
-                add(diag_, line, "bughole.worker", std::string(kWorkerLog));
-                return;
-            }
-            for (int i = 0; i < kBugKindCount; ++i) {
-                if (!starts_with(type, kKinds[static_cast<size_t>(i)].name)) continue;
-                if (sc.fields() < 3) {
-                    // ABWEICHUNG: Das Original schickt den nicht beschriebenen Stapelwert als Anteil; hier 0.
-                    add(diag_, line, "bughole.no_effect", "bug_type ohne Anteil, Anteil 0: " + printable(s));
+            case BugholeKey::Passive:
+            case BugholeKey::Alert:
+            case BugholeKey::Special: {
+                // "%s = %i %d"; nur mit allen drei Feldern (cmp eax, 3).
+                data::Scanner sc(s);
+                int32_t a = 0, b = 0;
+                key_eq(sc, name);
+                check_radix(sc.rest(), line, diag_);
+                sc.i32(a).space().i32(b);
+                if (sc.fields() != 3) {
+                    no_effect(line, s, "Modus braucht zwei Werte");
+                    return;
                 }
-                out_.bug_types.push_back({i, percent, line});
+                BugholeMode& m = out_.modes[static_cast<size_t>(key) - 1];
+                m.count = a;
+                if (b != 0) m.time_ms = b;
                 return;
             }
-            // ORIGINAL: kein Präfix passt ("larva" gegen "larval"), die Zeile bleibt ohne Wirkung.
-            no_effect(line, s, "bug_type ohne passenden Typnamen");
-            return;
-        }
-        case BugholeKey::Activated: {
-            // "%s = %s", dann strncmp mit "true" (4) bzw. "false" (5)
-            data::Scanner sc(s);
-            std::string value;
-            key_eq(sc, name).word(value);
-            if (sc.fields() < 2) {
-                // ABWEICHUNG: Das Original vergleicht dann den nicht beschriebenen Stapelpuffer.
-                no_effect(line, s, "activated ohne Wert");
+            case BugholeKey::BugType: {
+                // "%s = %s %d"
+                data::Scanner sc(s);
+                std::string type;
+                int32_t percent = 0;
+                key_eq(sc, name).word(type).space().i32(percent);
+                if (sc.fields() < 2) {
+                    // ABWEICHUNG: Das Original vergleicht dann den nicht beschriebenen Stapelpuffer.
+                    no_effect(line, s, "bug_type ohne Typnamen");
+                    return;
+                }
+                if (type == "worker") {  // strcmp 0x5454f0 mit 0x56443c, genau
+                    add(diag_, line, "bughole.worker", std::string(kWorkerLog));
+                    return;
+                }
+                for (int i = 0; i < kBugKindCount; ++i) {
+                    if (!starts_with(type, kKinds[static_cast<size_t>(i)].name)) continue;
+                    if (sc.fields() < 3) {
+                        // ABWEICHUNG: Das Original schickt den nicht beschriebenen Stapelwert als Anteil; hier 0.
+                        add(diag_, line, "bughole.no_effect", "bug_type ohne Anteil, Anteil 0: " + printable(s));
+                    }
+                    out_.bug_types.push_back({i, percent, line});
+                    return;
+                }
+                // ORIGINAL: kein Präfix passt ("larva" gegen "larval"), die Zeile bleibt ohne Wirkung.
+                no_effect(line, s, "bug_type ohne passenden Typnamen");
                 return;
             }
-            if (starts_with(value, "true")) {
-                out_.activated = true;
-            } else if (starts_with(value, "false")) {
-                out_.activated = false;
-            } else {
-                no_effect(line, s, "activated weder true noch false");
-            }
-            return;
-        }
-        case BugholeKey::Id: {
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name).i32(v);
-            if (sc.fields() != 2) {
-                no_effect(line, s, "id ohne Zahl");
+            case BugholeKey::Activated: {
+                // "%s = %s", dann strncmp mit "true" (4) bzw. "false" (5)
+                data::Scanner sc(s);
+                std::string value;
+                key_eq(sc, name).word(value);
+                if (sc.fields() < 2) {
+                    // ABWEICHUNG: Das Original vergleicht dann den nicht beschriebenen Stapelpuffer.
+                    no_effect(line, s, "activated ohne Wert");
+                    return;
+                }
+                if (starts_with(value, "true")) {
+                    out_.activated = true;
+                } else if (starts_with(value, "false")) {
+                    out_.activated = false;
+                } else {
+                    no_effect(line, s, "activated weder true noch false");
+                }
                 return;
             }
-            out_.id = v;
-            return;
-        }
-        case BugholeKey::StartMode: {
-            data::Scanner sc(s);
-            int32_t v = 0;
-            key_eq(sc, name).i32(v);
-            // Nur mit beiden Feldern und 0 bis 2 (vorzeichenlos geprüft).
-            if (sc.fields() != 2 || static_cast<uint32_t>(v) >= 3) {
-                no_effect(line, s, "startmode ohne Wert 0 bis 2");
+            case BugholeKey::Id: {
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name).i32(v);
+                if (sc.fields() != 2) {
+                    no_effect(line, s, "id ohne Zahl");
+                    return;
+                }
+                out_.id = v;
                 return;
             }
-            out_.start_mode = v;
-            return;
-        }
-        case BugholeKey::TankerHole:
-            out_.flags_set |= kBugholeTanker;
-            return;
-        case BugholeKey::Dormant:
-            out_.flags_set |= kBugholeDormant;
-            return;
-        case BugholeKey::EggCluster:
-            out_.flags_set |= kBugholeEggCluster;
-            return;
-        case BugholeKey::Threshold: {
-            data::Scanner sc(s);
-            float v = 0;
-            key_eq(sc, name).f32(v);
-            if (sc.fields() != 2) {
-                add(diag_, line, "bughole.threshold", std::string(kThresholdLog));
+            case BugholeKey::StartMode: {
+                data::Scanner sc(s);
+                int32_t v = 0;
+                key_eq(sc, name).i32(v);
+                // Nur mit beiden Feldern und 0 bis 2 (vorzeichenlos geprüft).
+                if (sc.fields() != 2 || static_cast<uint32_t>(v) >= 3) {
+                    no_effect(line, s, "startmode ohne Wert 0 bis 2");
+                    return;
+                }
+                out_.start_mode = v;
                 return;
             }
-            out_.threshold = v;
-            return;
-        }
-        case BugholeKey::NumWorkers:
-            read_count(s, line, out_.num_workers, "bughole.num_workers", kNumWorkersLog);
-            return;
-        case BugholeKey::CentreBugs:
-            read_count(s, line, out_.centre_bugs, "bughole.centre_bugs", kCentreBugsLog);
-            return;
-        case BugholeKey::TotalBugs:
-            read_count(s, line, out_.total_bugs, "bughole.total_bugs", kTotalBugsLog);
-            return;
-        case BugholeKey::SpawningPoint:
-        case BugholeKey::Cage:
-        case BugholeKey::HopperCage:
-        case BugholeKey::TrainingCage:
-        case BugholeKey::Queen:
-        case BugholeKey::Erupted:
-        case BugholeKey::Wall:
-            out_.designators.push_back({key, line});
-            return;
+            case BugholeKey::TankerHole:
+                out_.flags_set |= kBugholeTanker;
+                return;
+            case BugholeKey::Dormant:
+                out_.flags_set |= kBugholeDormant;
+                return;
+            case BugholeKey::EggCluster:
+                out_.flags_set |= kBugholeEggCluster;
+                return;
+            case BugholeKey::Threshold: {
+                data::Scanner sc(s);
+                float v = 0;
+                key_eq(sc, name).f32(v);
+                if (sc.fields() != 2) {
+                    add(diag_, line, "bughole.threshold", std::string(kThresholdLog));
+                    return;
+                }
+                out_.threshold = v;
+                return;
+            }
+            case BugholeKey::NumWorkers:
+                read_count(s, line, out_.num_workers, "bughole.num_workers", kNumWorkersLog);
+                return;
+            case BugholeKey::CentreBugs:
+                read_count(s, line, out_.centre_bugs, "bughole.centre_bugs", kCentreBugsLog);
+                return;
+            case BugholeKey::TotalBugs:
+                read_count(s, line, out_.total_bugs, "bughole.total_bugs", kTotalBugsLog);
+                return;
+            case BugholeKey::SpawningPoint:
+            case BugholeKey::Cage:
+            case BugholeKey::HopperCage:
+            case BugholeKey::TrainingCage:
+            case BugholeKey::Queen:
+            case BugholeKey::Erupted:
+            case BugholeKey::Wall:
+                out_.designators.push_back({key, line});
+                return;
         }
     }
 
@@ -298,8 +302,12 @@ private:
 
 }  // namespace
 
-std::span<const std::string_view> bughole_keys() { return kKeys; }
-std::span<const BugKindName> bug_kinds() { return kKinds; }
+std::span<const std::string_view> bughole_keys() {
+    return kKeys;
+}
+std::span<const BugKindName> bug_kinds() {
+    return kKinds;
+}
 
 std::string bughole_path(std::string_view mission, std::string_view note) {
     std::string p = "missions/";

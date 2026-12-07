@@ -57,7 +57,9 @@ void C2m5Script::on_destroy(ScriptHost& host) {
 }
 
 // locale_get_string_offset(0x30a, state)
-void C2m5Script::show(ScriptHost& host, int state) { objective(host, c2m5_values().objective_base + 1 + state); }
+void C2m5Script::show(ScriptHost& host, int state) {
+    objective(host, c2m5_values().objective_base + 1 + state);
+}
 
 void C2m5Script::icon(ScriptHost& host, int slot, bool on, std::string_view note) {
     signal(host, kSignalC2m5Icon, slot, on ? 1 : 0, kNoUnit, note.empty() ? vec3{} : node(host, note));
@@ -82,7 +84,9 @@ bool C2m5Script::bugs_near(ScriptHost& host, UnitId unit, float radius) {
 }
 
 // Flags |= 0x10e00000
-void C2m5Script::bishop_back(ScriptHost& host, UnitId bishop) { join_team(host, bishop); }
+void C2m5Script::bishop_back(ScriptHost& host, UnitId bishop) {
+    join_team(host, bishop);
+}
 
 // ---------------------------------------------------------------- Knoten
 
@@ -383,18 +387,22 @@ void C2m5Script::on_frame(ScriptHost& host, double seconds) {
                 timer_ = 0.0f;
             }
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
 std::string C2m5Script::state_lines() const {
     char buf[200];
-    std::snprintf(buf, sizeof buf, "c2m5_zustand: %d\nc2m5_ende: %d\nc2m5_zeit: %.1f\nc2m5_bishop: %u\n"
+    std::snprintf(buf, sizeof buf,
+                  "c2m5_zustand: %d\nc2m5_ende: %d\nc2m5_zeit: %.1f\nc2m5_bishop: %u\n"
                   "c2m5_freiwilliger: %u\n",
                   state_, end_, static_cast<double>(timer_), group_[0], candidate_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c2m5() { return std::make_unique<C2m5Script>(); }
+std::unique_ptr<MissionScript> make_c2m5() {
+    return std::make_unique<C2m5Script>();
+}
 
 }  // namespace restta::mission::scripts

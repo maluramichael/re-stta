@@ -17,12 +17,13 @@
 
 namespace restta::render {
 
-inline constexpr float kFogThreshold = std::bit_cast<float>(0x3f7f3b64u);        // 0.997, 0x100231cc
-inline constexpr float kFogScale = std::bit_cast<float>(0x47a603b4u);            // 84999.4, 0x100231d0
-inline constexpr float kAdditiveFadeScale = std::bit_cast<float>(0x43a6aa5eu);   // 333.331, 0x100231c8
-inline constexpr float kDepthBiasAdditive2 = std::bit_cast<float>(0x399d4952u);  // 0.0003, render_polygon_biased_1000aa00
-inline constexpr float kDepthBiasAlpha7 = std::bit_cast<float>(0x38d1b717u);     // 0.0001, ebenda
-inline constexpr uint8_t kNoFog = 255;  // Specular-Alpha 0xff: kein Nebel
+inline constexpr float kFogThreshold = std::bit_cast<float>(0x3f7f3b64u);       // 0.997, 0x100231cc
+inline constexpr float kFogScale = std::bit_cast<float>(0x47a603b4u);           // 84999.4, 0x100231d0
+inline constexpr float kAdditiveFadeScale = std::bit_cast<float>(0x43a6aa5eu);  // 333.331, 0x100231c8
+inline constexpr float kDepthBiasAdditive2 =
+    std::bit_cast<float>(0x399d4952u);                                        // 0.0003, render_polygon_biased_1000aa00
+inline constexpr float kDepthBiasAlpha7 = std::bit_cast<float>(0x38d1b717u);  // 0.0001, ebenda
+inline constexpr uint8_t kNoFog = 255;                                        // Specular-Alpha 0xff: kein Nebel
 
 // Punkt im Sichtraum (Blick entlang -z) auf den Bildschirm (x87_project_screen):
 // w = -1/z, x = (scale_x·x)·w + center_x, y = (scale_y·y)·w + center_y, depth = depth_offset - depth_scale·w,

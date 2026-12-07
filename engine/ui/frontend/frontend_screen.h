@@ -48,21 +48,21 @@ inline constexpr int kLineTrainingLabel1 = 0x1d8;   // TR_1 bis TR_4: 0x1d8 bis 
 inline constexpr int kLineTrainingTitle = 0x406;    // Kopf der Trainingsauswahl (fn_52a770)
 inline constexpr int kLineTrainingHeading = 0x407;  // Überschrift im Rahmen TrainingSelect (fn_52a770)
 inline constexpr int kLineLevelTitleBase = 0x436;   // Übersicht: locale_get_string_offset(0x436, Levelindex) (0x5298f0)
-inline constexpr int kLineControlPanelTitle = 0x433; // Kopf der Kampagnenleiste (slot_list_draw_529020)
-inline constexpr int kLineTooltipBase = 0xd8;       // Tooltip: locale_get_string_offset(0xd8, Kennung)
+inline constexpr int kLineControlPanelTitle = 0x433;  // Kopf der Kampagnenleiste (slot_list_draw_529020)
+inline constexpr int kLineTooltipBase = 0xd8;         // Tooltip: locale_get_string_offset(0xd8, Kennung)
 // Seit Welle 7 (w7-kampagne):
-inline constexpr int kLineRankBase = 0x1a7;         // Rangname: locale_get_string_offset(0x1a7, Rang) (0x4aed10)
-inline constexpr int kLineResultKills = 0x1e1;      // Nachbesprechung 0x51f080: Beschriftung der Tötungen (+0x10)
-inline constexpr int kLineResultBugholes = 0x1e2;   // Wanzenlöcher (+0x08)
-inline constexpr int kLineResultCaptured = 0x1e3;   // Gefangene (+0x0c)
-inline constexpr int kLineResultObjectives = 0x1e4; // Wert = Faktor der Zählung (0 oder 1)
-inline constexpr int kLineResultExperience = 0x1e5; // Erfahrung (+0x14), rot
-inline constexpr int kLineResultsTitle = 0x421;     // 0x51ecc0: mittig über Bild 1000 von MissionResults, Schrift 2
-inline constexpr int kLineUpgradesTitle = 0x422;    // 0x51ecc0: mittig über Bild 1000 von Upgrades, Schrift 2
-inline constexpr int kLineDebriefTitle = 0x424;     // 0x51ecc0: gedreht an Bild 1000 von MissionDebrief
-inline constexpr int kLineSaveListEntry = 0x42e;    // platoon_files_list_5264f0: Leutnant, Zug, Level (Tooltip)
-inline constexpr int kLineSaveEmpty = 0x42c;        // leerer Platz beim Speichern (Text)
-inline constexpr int kLineSaveEmptyInfo = 0x42d;    // leerer Platz beim Speichern (Tooltip)
+inline constexpr int kLineRankBase = 0x1a7;          // Rangname: locale_get_string_offset(0x1a7, Rang) (0x4aed10)
+inline constexpr int kLineResultKills = 0x1e1;       // Nachbesprechung 0x51f080: Beschriftung der Tötungen (+0x10)
+inline constexpr int kLineResultBugholes = 0x1e2;    // Wanzenlöcher (+0x08)
+inline constexpr int kLineResultCaptured = 0x1e3;    // Gefangene (+0x0c)
+inline constexpr int kLineResultObjectives = 0x1e4;  // Wert = Faktor der Zählung (0 oder 1)
+inline constexpr int kLineResultExperience = 0x1e5;  // Erfahrung (+0x14), rot
+inline constexpr int kLineResultsTitle = 0x421;      // 0x51ecc0: mittig über Bild 1000 von MissionResults, Schrift 2
+inline constexpr int kLineUpgradesTitle = 0x422;     // 0x51ecc0: mittig über Bild 1000 von Upgrades, Schrift 2
+inline constexpr int kLineDebriefTitle = 0x424;      // 0x51ecc0: gedreht an Bild 1000 von MissionDebrief
+inline constexpr int kLineSaveListEntry = 0x42e;     // platoon_files_list_5264f0: Leutnant, Zug, Level (Tooltip)
+inline constexpr int kLineSaveEmpty = 0x42c;         // leerer Platz beim Speichern (Text)
+inline constexpr int kLineSaveEmptyInfo = 0x42d;     // leerer Platz beim Speichern (Tooltip)
 
 // ---------------------------------------------------------------- Ton (Index der Effekttabelle 0x597c78 bzw. der
 // Musiktabelle 0x59e218, wie FrontEndHost::play_effect und play_music)
@@ -88,14 +88,14 @@ struct CampaignState {
 
 // Was die Kampagne zuletzt getan hat (Befehl campaign, seit Welle 7).
 struct CampaignInfo {
-    std::string last_level;    // Level des letzten Ergebnisses (FrontEndHost::last_mission_result)
-    std::string outcome;       // Ausgang des letzten Einsatzes ("Sieg", "Niederlage" ...), leer ohne Ergebnis
-    bool debriefed = false;    // Nachbesprechung hat den Zug fortgeschrieben
-    int score = 0;             // Punkte der letzten Nachbesprechung (score_rating_4b18f0)
+    std::string last_level;  // Level des letzten Ergebnisses (FrontEndHost::last_mission_result)
+    std::string outcome;     // Ausgang des letzten Einsatzes ("Sieg", "Niederlage" ...), leer ohne Ergebnis
+    bool debriefed = false;  // Nachbesprechung hat den Zug fortgeschrieben
+    int score = 0;           // Punkte der letzten Nachbesprechung (score_rating_4b18f0)
     bool points_awarded = false;
     int recruits = 0;
     int fallen = 0;
-    std::string next_level;    // Level nach der Nachbesprechung
+    std::string next_level;  // Level nach der Nachbesprechung
     // Seit Welle 8: offener Bildschirm des Kampagnenwegs ("Übersicht", "Besprechung", "Nachbesprechung", "Ausrüstung")
     // und der Knopf, der dort weiterführt (Steuername für click, oder "key Space"); leer außerhalb.
     std::string page;
@@ -251,8 +251,8 @@ protected:
     void draw_centered(Canvas& canvas, std::string_view text, const assets::B2dBitmap* b, float ox, float oy,
                        bool shadow, Argb colour = 0xffcfe1ff, FontId font = FontId::TextBlocks) const;
     // Eine Zeile mit Schrift, Ausrichtung, Farbe und Schatten (string_draw_5386a0 und Verwandte).
-    void draw_text(Canvas& canvas, std::string_view text, float x, float y, FontId font, TextAlign align,
-                   Argb colour, bool shadow = false) const;
+    void draw_text(Canvas& canvas, std::string_view text, float x, float y, FontId font, TextAlign align, Argb colour,
+                   bool shadow = false) const;
 
     FrontEndContext& ctx_;
     int extra_press_effect_ = -1;  // zweiter Effekt beim Drücken (0x28: 0x34)

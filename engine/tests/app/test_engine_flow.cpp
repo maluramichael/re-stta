@@ -243,11 +243,11 @@ TEST("app: Wurzel im Tick: Zeitgeber, Bild der Blende, Ende") {
     runner.start(0.0);
     for (int i = 0; i < 3; ++i) runner.pass(i / 30.0 + 0.001);
     CHECK_EQ(runner.ticks(), uint64_t{3});
-    CHECK_EQ(rig.root_ticks, 3);       // Art 8 je Tick
-    CHECK_EQ(rig.fade_reloads, 1);     // GraphicsReload der Blende an sich selbst beim Anlegen (0xe13)
+    CHECK_EQ(rig.root_ticks, 3);    // Art 8 je Tick
+    CHECK_EQ(rig.fade_reloads, 1);  // GraphicsReload der Blende an sich selbst beim Anlegen (0xe13)
     const game::FadeState* fade = rig.flow->fade_state();
     REQUIRE(fade != nullptr);
-    CHECK(!game::fade_draws(*fade));   // Blende aus, bis jemand sie startet
+    CHECK(!game::fade_draws(*fade));  // Blende aus, bis jemand sie startet
     // Front End fehlt (Klasse 0x22 kommt von w4-frontend): Wurzel läuft weiter.
     CHECK(static_cast<bool>(rig.flow->root()));
     // Alt-F4 (Msg::QuitKey): Wurzel beendet sich, die Schleife bekommt das Ende.
@@ -263,8 +263,8 @@ TEST("app: Front End startet einen Einsatz: Anzeige wechselt auf die Benutzerauf
     TaskId fe;
     int64_t mode = -1;
     rig.registrars.push_back([&](TaskKernel& k) {
-        k.register_class(game::kFrontEndClass, [&]() { return std::make_unique<FakeFrontEnd>(&fe, &mode); },
-                         "FakeFrontEnd");
+        k.register_class(
+            game::kFrontEndClass, [&]() { return std::make_unique<FakeFrontEnd>(&fe, &mode); }, "FakeFrontEnd");
     });
     rig.host.links().game_width = 1024;
     rig.host.links().game_height = 768;
@@ -478,12 +478,15 @@ struct TrainingRig {
     TrainingRig() {
         app::connect_training_flag(front, rig.host);
         rig.registrars.push_back([this](TaskKernel& k) {
-            k.register_class(game::kFrontEndClass, [this]() {
-                ++front_ends;
-                return std::make_unique<FakeFrontEnd>(&fe, &mode);
-            }, "FakeFrontEnd");
-            k.register_class(game::kMissionClass, [this]() { return std::make_unique<FakeMission>(&mission); },
-                             "FakeMission");
+            k.register_class(
+                game::kFrontEndClass,
+                [this]() {
+                    ++front_ends;
+                    return std::make_unique<FakeFrontEnd>(&fe, &mode);
+                },
+                "FakeFrontEnd");
+            k.register_class(
+                game::kMissionClass, [this]() { return std::make_unique<FakeMission>(&mission); }, "FakeMission");
         });
     }
     void tick() {
@@ -497,8 +500,8 @@ struct TrainingRig {
         for (int i = 0; i < limit && !pred(); ++i) tick();
         return pred();
     }
-    // Front End wählt den Einsatz (mission_selected wie FrontEndRoot::launch) und endet mit 1; der Einsatz wird geladen,
-    // entsperrt und endet mit result. Rückgabe: Modus des nächsten Front Ends.
+    // Front End wählt den Einsatz (mission_selected wie FrontEndRoot::launch) und endet mit 1; der Einsatz wird
+    // geladen, entsperrt und endet mit result. Rückgabe: Modus des nächsten Front Ends.
     int64_t play(std::string_view level, bool training, int64_t result) {
         REQUIRE(static_cast<bool>(fe));
         front.mission_selected(level, training);
@@ -540,10 +543,10 @@ TEST("app: --mission und --sweep zeigen keine Filme, auch ohne nomovies (start_m
     TaskId fe;
     int64_t mode = -1;
     rig.registrars.push_back([&](TaskKernel& k) {
-        k.register_class(game::kFrontEndClass, [&]() { return std::make_unique<FakeFrontEnd>(&fe, &mode); },
-                         "FakeFrontEnd");
+        k.register_class(
+            game::kFrontEndClass, [&]() { return std::make_unique<FakeFrontEnd>(&fe, &mode); }, "FakeFrontEnd");
     });
-    rig.options.play_movies = true;   // kein nomovies
+    rig.options.play_movies = true;    // kein nomovies
     rig.options.start_mission = true;  // wie Engine bei --mission bzw. --sweep (start_mission_)
     REQUIRE(rig.start());
     CHECK(!static_cast<bool>(fe));  // kein Front End, also auch kein Filmbildschirm (Modus 4)

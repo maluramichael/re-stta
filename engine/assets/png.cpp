@@ -88,14 +88,20 @@ std::vector<uint8_t> encode(int w, int h, std::span<const uint8_t> pixels, int c
 
 }  // namespace
 
-std::vector<uint8_t> encode_png_rgb(int w, int h, std::span<const uint8_t> rgb) { return encode(w, h, rgb, 3, 2); }
+std::vector<uint8_t> encode_png_rgb(int w, int h, std::span<const uint8_t> rgb) {
+    return encode(w, h, rgb, 3, 2);
+}
 
 std::vector<uint8_t> encode_png_rgba(int w, int h, std::span<const uint8_t> rgba) {
     return encode(w, h, rgba, 4, 6);
 }
 
-uint32_t png_crc32(std::span<const uint8_t> bytes) { return crc32_update(0, bytes.data(), bytes.size()); }
+uint32_t png_crc32(std::span<const uint8_t> bytes) {
+    return crc32_update(0, bytes.data(), bytes.size());
+}
 
-uint32_t png_adler32(std::span<const uint8_t> bytes) { return adler32(bytes.data(), bytes.size()); }
+uint32_t png_adler32(std::span<const uint8_t> bytes) {
+    return adler32(bytes.data(), bytes.size());
+}
 
 }  // namespace restta::assets

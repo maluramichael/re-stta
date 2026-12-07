@@ -9,18 +9,40 @@
 
 namespace {
 
-int& g_nstream_100d3660() { return d3d::global<int>(0x100d3660); }
-void**& g_piob_100d2648() { return d3d::global<void**>(0x100d2648); }
-uint8_t& g_exit_close_100caba4() { return d3d::global<uint8_t>(0x100caba4); }  // != 0: beim Ende alle Dateien schließen
-LPTOP_LEVEL_EXCEPTION_FILTER& g_prev_filter_100caff8() { return d3d::global<LPTOP_LEVEL_EXCEPTION_FILTER>(0x100caff8); }
-uint8_t* iob_1002a9a8() { return &d3d::global<uint8_t>(0x1002a9a8); }        // _iob[20], je 0x20 Byte
-uint8_t** pioinfo_100d3680() { return &d3d::global<uint8_t*>(0x100d3680); }  // __pioinfo[], Blöcke zu 32 x 8 Byte
+int& g_nstream_100d3660() {
+    return d3d::global<int>(0x100d3660);
+}
+void**& g_piob_100d2648() {
+    return d3d::global<void**>(0x100d2648);
+}
+uint8_t& g_exit_close_100caba4() {
+    return d3d::global<uint8_t>(0x100caba4);
+}  // != 0: beim Ende alle Dateien schließen
+LPTOP_LEVEL_EXCEPTION_FILTER& g_prev_filter_100caff8() {
+    return d3d::global<LPTOP_LEVEL_EXCEPTION_FILTER>(0x100caff8);
+}
+uint8_t* iob_1002a9a8() {
+    return &d3d::global<uint8_t>(0x1002a9a8);
+}  // _iob[20], je 0x20 Byte
+uint8_t** pioinfo_100d3680() {
+    return &d3d::global<uint8_t*>(0x100d3680);
+}  // __pioinfo[], Blöcke zu 32 x 8 Byte
 
-auto crt_calloc_1001752b() { return d3d::orig<void* __cdecl(int, int)>(0x1001752b); }
-auto crt_amsg_exit_10018660() { return d3d::orig<void __cdecl(int)>(0x10018660); }
-auto crt_flsall_100188f2() { return d3d::orig<int __cdecl(int)>(0x100188f2); }
-auto crt_fclose_1001834e() { return d3d::orig<int __cdecl(void*)>(0x1001834e); }
-auto crt_free_10018a43() { return d3d::orig<void __cdecl(void*)>(0x10018a43); }
+auto crt_calloc_1001752b() {
+    return d3d::orig<void* __cdecl(int, int)>(0x1001752b);
+}
+auto crt_amsg_exit_10018660() {
+    return d3d::orig<void __cdecl(int)>(0x10018660);
+}
+auto crt_flsall_100188f2() {
+    return d3d::orig<int __cdecl(int)>(0x100188f2);
+}
+auto crt_fclose_1001834e() {
+    return d3d::orig<int __cdecl(void*)>(0x1001834e);
+}
+auto crt_free_10018a43() {
+    return d3d::orig<void __cdecl(void*)>(0x10018a43);
+}
 
 }  // namespace
 
@@ -29,8 +51,10 @@ auto crt_free_10018a43() { return d3d::orig<void __cdecl(void*)>(0x10018a43); }
 // FUNCTION: D3D 0x1001ad91
 void __cdecl crt_init_stdio_1001ad91() {
     int& n = g_nstream_100d3660();
-    if (n == 0) n = 0x200;
-    else if (n < 0x14) n = 0x14;
+    if (n == 0)
+        n = 0x200;
+    else if (n < 0x14)
+        n = 0x14;
     g_piob_100d2648() = static_cast<void**>(crt_calloc_1001752b()(n, 4));
     if (!g_piob_100d2648()) {
         n = 0x14;
@@ -80,8 +104,7 @@ D3D_HOOK(0x1001ae36, crt_end_stdio_1001ae36, "e8 ae da ff ff 80 3d");
 // Initialisierer: C++-Filter 0x10022dd2 als Unhandled-Exception-Filter setzen, vorigen merken.
 // FUNCTION: D3D 0x10022e18
 void __cdecl crt_set_cxx_filter_10022e18() {
-    g_prev_filter_100caff8() =
-        SetUnhandledExceptionFilter(d3d::orig<long __stdcall(EXCEPTION_POINTERS*)>(0x10022dd2));
+    g_prev_filter_100caff8() = SetUnhandledExceptionFilter(d3d::orig<long __stdcall(EXCEPTION_POINTERS*)>(0x10022dd2));
 }
 D3D_HOOK(0x10022e18, crt_set_cxx_filter_10022e18, "68 d2 2d 02 10 ff 15");
 

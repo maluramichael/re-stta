@@ -49,7 +49,7 @@ int __cdecl app_set_active(int active) {
 }
 RE_HOOK(0x533b00, app_set_active, "8b 4c 24 04 a1 68 c9 5a 00");
 
-bool view_rect(RECT* r);  // input.cpp: true, solange die D3D.dll im Fenstermodus einpasst
+bool view_rect(RECT* r);             // input.cpp: true, solange die D3D.dll im Fenstermodus einpasst
 void mouse_capture_arm(bool armed);  // input.cpp: Maus im Einsatz einfangen (#3321)
 
 namespace {
@@ -161,7 +161,8 @@ RE_HOOK(0x401fe0, create_main_window, "81 ec 30 02 00 00 56 57 8d 44 24 38");
 // Meldung, wenn das Anlegen des Spiels in game_init scheitert; auch aus 0x401e50 gerufen.
 // FUNCTION: STTA 0x401e30
 void __cdecl reinstall_message() {
-    MessageBoxA(get_main_window(), "Please uninstall and then reinstall Starship Troopers", "Reinstall Required", MB_OK);
+    MessageBoxA(get_main_window(), "Please uninstall and then reinstall Starship Troopers", "Reinstall Required",
+                MB_OK);
 }
 RE_HOOK(0x401e30, reinstall_message, "6a 00 68 40 05 56 00 68 08 05 56 00");
 

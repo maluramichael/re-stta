@@ -1,4 +1,5 @@
-// Nachbauten aus dem Adressbereich 0x420000 bis 0x42ffff (Welle 20, Paket 1, große Funktionen), Beleg ghidra/dump.py <adresse>.
+// Nachbauten aus dem Adressbereich 0x420000 bis 0x42ffff (Welle 20, Paket 1, große Funktionen), Beleg ghidra/dump.py
+// <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -32,7 +33,8 @@ auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
 auto* const wounded_pow_load_42bef0 = re::orig<int __cdecl(void* p1, int* p2, int p3)>(0x42bef0);
 auto* const wound_events_init_42bfd0 = re::orig<int __cdecl(void* p1, void* p2)>(0x42bfd0);
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
 auto* const dispatch_12a_pop_until_49b020 = re::orig<int __cdecl(void*)>(0x49b020);
 auto* const entry_remove_by_value_49af40 = re::orig<int __cdecl(void* a, int x)>(0x49af40);
 auto* const reset_state_424f30 = re::orig<int __cdecl(void* p)>(0x424f30);
@@ -47,7 +49,8 @@ auto* const list_first_atd0_423c80 = re::orig<void* __cdecl(int)>(0x423c80);
 auto* const list_select_next_423a40 = re::orig<void* __cdecl(void* p)>(0x423a40);
 auto* const send_11a_49ad60 = re::orig<void* __cdecl(int)>(0x49ad60);
 auto* const global_5b7b3c_get = re::orig<int __cdecl()>(0x4b08d0);
-auto* const range_flag_update_4235f0 = re::orig<int __cdecl(void* p1, const float* p2, int p3, int p4, int p5, int p6)>(0x4235f0);
+auto* const range_flag_update_4235f0 =
+    re::orig<int __cdecl(void* p1, const float* p2, int p3, int p4, int p5, int p6)>(0x4235f0);
 auto* const list_last_or_dispatch_12a_49ae40 = re::orig<int __cdecl(int)>(0x49ae40);
 auto* const entry_add_back_49ae70 = re::orig<int __cdecl(void* a, const uint32_t* src)>(0x49ae70);
 auto* const list_entry_insert_49aec0 = re::orig<void* __cdecl(void* owner, const void* src, int pos)>(0x49aec0);
@@ -76,17 +79,20 @@ auto* const list_node_add_33_4a0630 = re::orig<void* __cdecl(void*, int, int, ui
 auto* const list_entry_delete_496ef0 = re::orig<int __cdecl(int)>(0x496ef0);
 auto* const entity_create_7b_41fc80 = re::orig<int __cdecl(int, void* p2)>(0x41fc80);
 auto* const yaw_sincos_set_420980 = re::orig<void* __cdecl(void*, void*)>(0x420980);
-auto* const spw_list_set_fields_5404a0 = re::orig<int __cdecl(uint8_t* p, uint32_t* list, uint32_t a, uint32_t b, int d, int f)>(0x5404a0);
+auto* const spw_list_set_fields_5404a0 =
+    re::orig<int __cdecl(uint8_t* p, uint32_t* list, uint32_t a, uint32_t b, int d, int f)>(0x5404a0);
 auto* const spw_set_slot_speed = re::orig<int __cdecl(void*, uint32_t, float)>(0x540300);
 auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, int, int, int)>(0x538140);
 }  // namespace
 
-// Nachrichtenfunktion einer Einheit (Daten in self+0x2c -> +0x8): verzweigt nach msg (Vergleichskette und vier Sprungtabellen,
-// hier als cmp/je-Ketten), u. a. Verwundung (0x42bef0, 0x42bfd0), Sprachereignis 0x42c190, Listen self+0x30/+0xd0/+0xe8;
-// unbehandelte Nachrichten gehen an 0x538140. Rückgabe: EAX wie im Original.
-// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabellen als cmp/je-Kette).
+// Nachrichtenfunktion einer Einheit (Daten in self+0x2c -> +0x8): verzweigt nach msg (Vergleichskette und vier
+// Sprungtabellen, hier als cmp/je-Ketten), u. a. Verwundung (0x42bef0, 0x42bfd0), Sprachereignis 0x42c190, Listen
+// self+0x30/+0xd0/+0xe8; unbehandelte Nachrichten gehen an 0x538140. Rückgabe: EAX wie im Original. Ablauf als naked
+// asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger
+// und Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x427ad0
-__declspec(naked) int __cdecl unit_message_427ad0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*p1*/, void* /*p2*/) {
+__declspec(naked) int __cdecl unit_message_427ad0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*p1*/,
+                                                  void* /*p2*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         sub esp, 0x50

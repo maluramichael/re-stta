@@ -43,11 +43,11 @@ struct InterfaceUnit {
 };
 
 struct MissionInterface {
-    std::vector<std::string> bugs;          // erwartete Gegner (Bedeutung des Felds +0 vermutet)
-    std::vector<InterfaceUnit> tech;        // Ausrüstung mit Zahl (vermutet Höchstmenge im Ausrüstungsbildschirm)
-    std::vector<InterfaceUnit> mandatory;   // Pflichteinheiten mit Zahl
+    std::vector<std::string> bugs;         // erwartete Gegner (Bedeutung des Felds +0 vermutet)
+    std::vector<InterfaceUnit> tech;       // Ausrüstung mit Zahl (vermutet Höchstmenge im Ausrüstungsbildschirm)
+    std::vector<InterfaceUnit> mandatory;  // Pflichteinheiten mit Zahl
     std::vector<std::string> excluded;
-    std::vector<std::string> visitors;      // Installation: 4 Zeilen (c2m3, c2m6, c2m7, c3m5), sonst leer
+    std::vector<std::string> visitors;  // Installation: 4 Zeilen (c2m3, c2m6, c2m7, c3m5), sonst leer
 };
 
 // "missions/<mission>/interface.txt" wie 0x58cb80.
@@ -69,13 +69,13 @@ Result<MissionInterface> load_mission_interface(const files::FileSystem& fs, std
 
 // Wirkung der Datei auf die 214 Typen (Eintrag zu 0x1c Byte im Original, Feldnamen nach Abschnitt).
 struct InterfaceEntry {
-    bool bug = false;          // +0
-    bool tech = false;         // +4
-    int32_t tech_count = 0;    // +8 (vom Original vor dem Lesen nicht genullt; hier 0)
-    bool mandatory = false;    // +0xc
+    bool bug = false;             // +0
+    bool tech = false;            // +4
+    int32_t tech_count = 0;       // +8 (vom Original vor dem Lesen nicht genullt; hier 0)
+    bool mandatory = false;       // +0xc
     int32_t mandatory_count = 0;  // +0x10 (vom Original nicht genullt; hier 0)
-    bool excluded = false;     // +0x14
-    bool visitor = false;      // +0x18 (vom Original nicht genullt; hier false)
+    bool excluded = false;        // +0x14
+    bool visitor = false;         // +0x18 (vom Original nicht genullt; hier false)
 };
 using InterfaceTable = std::array<InterfaceEntry, kUnitTypeCount>;
 

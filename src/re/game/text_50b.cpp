@@ -1,5 +1,5 @@
-// Nachbauten aus dem Adressbereich 0x508000 bis 0x50ffff (zweite Hälfte von Block 0x50, die erste steht in text_50.cpp),
-// Beleg ghidra/dump.py <adresse>.
+// Nachbauten aus dem Adressbereich 0x508000 bis 0x50ffff (zweite Hälfte von Block 0x50, die erste steht in
+// text_50.cpp), Beleg ghidra/dump.py <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -10,7 +10,8 @@
 namespace {
 auto* const table_entry_set_537960 =
     re::orig<int __cdecl(int, int, int, int, int, int, int, int, int, int, int, int, int)>(0x537960);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const node_release_492030 = re::orig<void __cdecl(void* n)>(0x492030);
 auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
 auto* const global_5b7e90_field_94_4f0290 = re::orig<int __cdecl()>(0x4f0290);
@@ -24,9 +25,9 @@ T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
 
-// Die Registrierfunktionen unten bauen je einen Eintrag aus 13 Wörtern auf dem Stapel (Index, Callback, 4 oder 8, Größe, 0,
-// dann ab Wort 5 der Name aus dem .data, len Byte) und übergeben ihn per Wert an table_entry_set_537960. 1, wenn das gelang.
-// Die nicht belegten Wörter sind im Original Stapelinhalt, hier Null.
+// Die Registrierfunktionen unten bauen je einen Eintrag aus 13 Wörtern auf dem Stapel (Index, Callback, 4 oder 8,
+// Größe, 0, dann ab Wort 5 der Name aus dem .data, len Byte) und übergeben ihn per Wert an table_entry_set_537960. 1,
+// wenn das gelang. Die nicht belegten Wörter sind im Original Stapelinhalt, hier Null.
 int register_table_entry(int id, int callback, int kind, int size, uint32_t name_addr, int name_len) {
     int a[13] = {id, callback, kind, size, 0};
     memcpy(&a[5], reinterpret_cast<const void*>(name_addr), name_len);
@@ -34,8 +35,8 @@ int register_table_entry(int id, int callback, int kind, int size, uint32_t name
 }
 }  // namespace
 
-// Gibt den Knoten in Slot idx (ab +0x3c) frei und setzt den Slot auf 0. Ist danach der andere Slot leer, wird +0x74 gelöscht.
-// Rückgabe: 1, wenn idx 0 ist.
+// Gibt den Knoten in Slot idx (ab +0x3c) frei und setzt den Slot auf 0. Ist danach der andere Slot leer, wird +0x74
+// gelöscht. Rückgabe: 1, wenn idx 0 ist.
 // FUNCTION: STTA 0x50f670
 int __cdecl slot3c_release_50f670(void* p, int idx) {
     void* n = at<void*>(p, 0x3c + idx * 4);
@@ -49,8 +50,8 @@ int __cdecl slot3c_release_50f670(void* p, int idx) {
 }
 RE_HOOK(0x50f670, slot3c_release_50f670, "56 8b 74 24 08 57");
 
-// Belegt Slot idx (ab +0x3c) per node_acquire, falls leer, und setzt je nach Slot +0x80 oder +0x84 auf 0.15, +0x74 auf 1,
-// +0x6c auf 0.75. Rückgabe: Inhalt des Slots.
+// Belegt Slot idx (ab +0x3c) per node_acquire, falls leer, und setzt je nach Slot +0x80 oder +0x84 auf 0.15, +0x74 auf
+// 1, +0x6c auf 0.75. Rückgabe: Inhalt des Slots.
 // FUNCTION: STTA 0x50f600
 void* __cdecl slot3c_acquire_50f600(int a, void* p, int idx) {
     if (!at<void*>(p, 0x3c + idx * 4)) {
@@ -68,8 +69,9 @@ void* __cdecl slot3c_acquire_50f600(int a, void* p, int idx) {
 }
 RE_HOOK(0x50f600, slot3c_acquire_50f600, "56 8b 74 24 0c 57");
 
-// Füllt die Tabelle ab +0x70 von p (Anzahl bei +0x6c, höchstens 0x18) mit Werten ohne Dubletten: je nach Bits in Byte +0x10 von q
-// aus den 0x15 Zeigern ab +0x1f4 von global_5b7e90 (Feld +0x40), aus der Liste von send_11b (Feld +0x10) und aus dem Feld
+// Füllt die Tabelle ab +0x70 von p (Anzahl bei +0x6c, höchstens 0x18) mit Werten ohne Dubletten: je nach Bits in Byte
+// +0x10 von q aus den 0x15 Zeigern ab +0x1f4 von global_5b7e90 (Feld +0x40), aus der Liste von send_11b (Feld +0x10)
+// und aus dem Feld
 // (+8, Anzahl +0xc) von q. 1, wenn die Tabelle nicht leer ist, 0 auch bei fehlender Quelle.
 // FUNCTION: STTA 0x50fc80
 int __cdecl table70_collect_50fc80(void* p, void* q) {
@@ -114,115 +116,171 @@ RE_HOOK(0x50fc80, table70_collect_50fc80, "53 55 8b 6c 24 10 56");
 // ---- Tabelleneinträge registrieren (Aufrufer jeweils 0x51aa30); Name aus dem .data als Wörter 5 ff.
 
 // FUNCTION: STTA 0x508250
-int __cdecl table_entry_register_54_508250() { return register_table_entry(0x54, 0x5082d0, 4, 0x10, 0x588e20, 14); }
+int __cdecl table_entry_register_54_508250() {
+    return register_table_entry(0x54, 0x5082d0, 4, 0x10, 0x588e20, 14);
+}
 RE_HOOK(0x508250, table_entry_register_54_508250, "83 ec 34 a1 20 8e 58 00");
 
 // FUNCTION: STTA 0x5084b0
-int __cdecl table_entry_register_62_5084b0() { return register_table_entry(0x62, 0x508520, 4, 0x20, 0x588e88, 10); }
+int __cdecl table_entry_register_62_5084b0() {
+    return register_table_entry(0x62, 0x508520, 4, 0x20, 0x588e88, 10);
+}
 RE_HOOK(0x5084b0, table_entry_register_62_5084b0, "83 ec 34 8b 0d 8c 8e 58 00");
 
 // FUNCTION: STTA 0x508660
-int __cdecl table_entry_register_63_508660() { return register_table_entry(0x63, 0x5086d0, 4, 0x28, 0x588eec, 10); }
+int __cdecl table_entry_register_63_508660() {
+    return register_table_entry(0x63, 0x5086d0, 4, 0x28, 0x588eec, 10);
+}
 RE_HOOK(0x508660, table_entry_register_63_508660, "83 ec 34 8b 0d f0 8e 58 00");
 
 // FUNCTION: STTA 0x508880
-int __cdecl table_entry_register_64_508880() { return register_table_entry(0x64, 0x5088f0, 4, 0x18, 0x588f5c, 10); }
+int __cdecl table_entry_register_64_508880() {
+    return register_table_entry(0x64, 0x5088f0, 4, 0x18, 0x588f5c, 10);
+}
 RE_HOOK(0x508880, table_entry_register_64_508880, "83 ec 34 8b 0d 60 8f 58 00");
 
 // FUNCTION: STTA 0x508b70
-int __cdecl table_entry_register_65_508b70() { return register_table_entry(0x65, 0x508be0, 4, 0x18, 0x588fb8, 10); }
+int __cdecl table_entry_register_65_508b70() {
+    return register_table_entry(0x65, 0x508be0, 4, 0x18, 0x588fb8, 10);
+}
 RE_HOOK(0x508b70, table_entry_register_65_508b70, "83 ec 34 8b 0d bc 8f 58 00");
 
 // FUNCTION: STTA 0x508e20
-int __cdecl table_entry_register_4d_508e20() { return register_table_entry(0x4d, 0x508ea0, 4, 0x14, 0x589024, 15); }
+int __cdecl table_entry_register_4d_508e20() {
+    return register_table_entry(0x4d, 0x508ea0, 4, 0x14, 0x589024, 15);
+}
 RE_HOOK(0x508e20, table_entry_register_4d_508e20, "83 ec 34 a1 24 90 58 00");
 
 // FUNCTION: STTA 0x509110
-int __cdecl table_entry_register_4e_509110() { return register_table_entry(0x4e, 0x509190, 4, 0x24, 0x589090, 15); }
+int __cdecl table_entry_register_4e_509110() {
+    return register_table_entry(0x4e, 0x509190, 4, 0x24, 0x589090, 15);
+}
 RE_HOOK(0x509110, table_entry_register_4e_509110, "83 ec 34 a1 90 90 58 00");
 
 // FUNCTION: STTA 0x5096f0
-int __cdecl table_entry_register_4f_5096f0() { return register_table_entry(0x4f, 0x509760, 4, 0x18, 0x589128, 10); }
+int __cdecl table_entry_register_4f_5096f0() {
+    return register_table_entry(0x4f, 0x509760, 4, 0x18, 0x589128, 10);
+}
 RE_HOOK(0x5096f0, table_entry_register_4f_5096f0, "83 ec 34 8b 0d 2c 91 58 00");
 
 // FUNCTION: STTA 0x509990
-int __cdecl table_entry_register_52_509990() { return register_table_entry(0x52, 0x509a10, 4, 0x18, 0x5891a0, 15); }
+int __cdecl table_entry_register_52_509990() {
+    return register_table_entry(0x52, 0x509a10, 4, 0x18, 0x5891a0, 15);
+}
 RE_HOOK(0x509990, table_entry_register_52_509990, "83 ec 34 a1 a0 91 58 00");
 
 // FUNCTION: STTA 0x509c10
-int __cdecl table_entry_register_4a_509c10() { return register_table_entry(0x4a, 0x509c80, 4, 0x1c, 0x589268, 10); }
+int __cdecl table_entry_register_4a_509c10() {
+    return register_table_entry(0x4a, 0x509c80, 4, 0x1c, 0x589268, 10);
+}
 RE_HOOK(0x509c10, table_entry_register_4a_509c10, "83 ec 34 8b 0d 6c 92 58 00");
 
 // FUNCTION: STTA 0x509ee0
-int __cdecl table_entry_register_4b_509ee0() { return register_table_entry(0x4b, 0x509f50, 4, 0x18, 0x589310, 10); }
+int __cdecl table_entry_register_4b_509ee0() {
+    return register_table_entry(0x4b, 0x509f50, 4, 0x18, 0x589310, 10);
+}
 RE_HOOK(0x509ee0, table_entry_register_4b_509ee0, "83 ec 34 8b 0d 14 93 58 00");
 
 // FUNCTION: STTA 0x50a150
-int __cdecl table_entry_register_4c_50a150() { return register_table_entry(0x4c, 0x50a1c0, 4, 0x30, 0x589340, 10); }
+int __cdecl table_entry_register_4c_50a150() {
+    return register_table_entry(0x4c, 0x50a1c0, 4, 0x30, 0x589340, 10);
+}
 RE_HOOK(0x50a150, table_entry_register_4c_50a150, "83 ec 34 8b 0d 44 93 58 00");
 
 // FUNCTION: STTA 0x50a4b0
-int __cdecl table_entry_register_e7_50a4b0() { return register_table_entry(0xe7, 0x50a5c0, 4, 0x24, 0x589400, 15); }
+int __cdecl table_entry_register_e7_50a4b0() {
+    return register_table_entry(0xe7, 0x50a5c0, 4, 0x24, 0x589400, 15);
+}
 RE_HOOK(0x50a4b0, table_entry_register_e7_50a4b0, "83 ec 34 8b 0d 04 94 58 00");
 
 // FUNCTION: STTA 0x50aa00
-int __cdecl table_entry_register_69_50aa00() { return register_table_entry(0x69, 0x50aa70, 4, 0x10, 0x5895a8, 10); }
+int __cdecl table_entry_register_69_50aa00() {
+    return register_table_entry(0x69, 0x50aa70, 4, 0x10, 0x5895a8, 10);
+}
 RE_HOOK(0x50aa00, table_entry_register_69_50aa00, "83 ec 34 8b 0d ac 95 58 00");
 
 // FUNCTION: STTA 0x50aca0
-int __cdecl table_entry_register_6a_50aca0() { return register_table_entry(0x6a, 0x50ad10, 4, 0x20, 0x5895f8, 10); }
+int __cdecl table_entry_register_6a_50aca0() {
+    return register_table_entry(0x6a, 0x50ad10, 4, 0x20, 0x5895f8, 10);
+}
 RE_HOOK(0x50aca0, table_entry_register_6a_50aca0, "83 ec 34 8b 0d fc 95 58 00");
 
 // FUNCTION: STTA 0x50b130
-int __cdecl table_entry_register_6c_50b130() { return register_table_entry(0x6c, 0x50b1a0, 4, 0x24, 0x5896e8, 10); }
+int __cdecl table_entry_register_6c_50b130() {
+    return register_table_entry(0x6c, 0x50b1a0, 4, 0x24, 0x5896e8, 10);
+}
 RE_HOOK(0x50b130, table_entry_register_6c_50b130, "83 ec 34 8b 0d ec 96 58 00");
 
 // FUNCTION: STTA 0x50b370
-int __cdecl table_entry_register_f9_50b370() { return register_table_entry(0xf9, 0x50b490, 4, 0x44, 0x5897c4, 18); }
+int __cdecl table_entry_register_f9_50b370() {
+    return register_table_entry(0xf9, 0x50b490, 4, 0x44, 0x5897c4, 18);
+}
 RE_HOOK(0x50b370, table_entry_register_f9_50b370, "83 ec 34 8b 0d c8 97 58 00");
 
 // FUNCTION: STTA 0x50b400
-int __cdecl table_entry_register_fa_50b400() { return register_table_entry(0xfa, 0x50b790, 4, 0x44, 0x5897d8, 19); }
+int __cdecl table_entry_register_fa_50b400() {
+    return register_table_entry(0xfa, 0x50b790, 4, 0x44, 0x5897d8, 19);
+}
 RE_HOOK(0x50b400, table_entry_register_fa_50b400, "83 ec 34 8b 0d dc 97 58 00");
 
 // FUNCTION: STTA 0x50bf10
-int __cdecl table_entry_register_70_50bf10() { return register_table_entry(0x70, 0x50bf90, 4, 0x14, 0x589a24, 15); }
+int __cdecl table_entry_register_70_50bf10() {
+    return register_table_entry(0x70, 0x50bf90, 4, 0x14, 0x589a24, 15);
+}
 RE_HOOK(0x50bf10, table_entry_register_70_50bf10, "83 ec 34 a1 24 9a 58 00");
 
 // FUNCTION: STTA 0x50c0a0
-int __cdecl table_entry_register_71_50c0a0() { return register_table_entry(0x71, 0x50c110, 4, 0x10, 0x589a60, 10); }
+int __cdecl table_entry_register_71_50c0a0() {
+    return register_table_entry(0x71, 0x50c110, 4, 0x10, 0x589a60, 10);
+}
 RE_HOOK(0x50c0a0, table_entry_register_71_50c0a0, "83 ec 34 8b 0d 64 9a 58 00");
 
 // FUNCTION: STTA 0x50c300
-int __cdecl table_entry_register_6d_50c300() { return register_table_entry(0x6d, 0x50c370, 4, 0x30, 0x589b64, 10); }
+int __cdecl table_entry_register_6d_50c300() {
+    return register_table_entry(0x6d, 0x50c370, 4, 0x30, 0x589b64, 10);
+}
 RE_HOOK(0x50c300, table_entry_register_6d_50c300, "83 ec 34 8b 0d 68 9b 58 00");
 
 // FUNCTION: STTA 0x50cb90
-int __cdecl table_entry_register_6e_50cb90() { return register_table_entry(0x6e, 0x50cc00, 4, 0x38, 0x589c50, 10); }
+int __cdecl table_entry_register_6e_50cb90() {
+    return register_table_entry(0x6e, 0x50cc00, 4, 0x38, 0x589c50, 10);
+}
 RE_HOOK(0x50cb90, table_entry_register_6e_50cb90, "83 ec 34 8b 0d 54 9c 58 00");
 
 // FUNCTION: STTA 0x50d0a0
-int __cdecl table_entry_register_6f_50d0a0() { return register_table_entry(0x6f, 0x50d110, 4, 0x1c, 0x589d10, 10); }
+int __cdecl table_entry_register_6f_50d0a0() {
+    return register_table_entry(0x6f, 0x50d110, 4, 0x1c, 0x589d10, 10);
+}
 RE_HOOK(0x50d0a0, table_entry_register_6f_50d0a0, "83 ec 34 8b 0d 14 9d 58 00");
 
 // FUNCTION: STTA 0x50d340
-int __cdecl table_entry_register_79_50d340() { return register_table_entry(0x79, 0x50d3b0, 4, 0x38, 0x589d9c, 8); }
+int __cdecl table_entry_register_79_50d340() {
+    return register_table_entry(0x79, 0x50d3b0, 4, 0x38, 0x589d9c, 8);
+}
 RE_HOOK(0x50d340, table_entry_register_79_50d340, "83 ec 34 8b 0d a0 9d 58 00");
 
 // FUNCTION: STTA 0x50ddc0
-int __cdecl table_entry_register_ba_50ddc0() { return register_table_entry(0xba, 0x50de30, 4, 0x88, 0x589ea0, 12); }
+int __cdecl table_entry_register_ba_50ddc0() {
+    return register_table_entry(0xba, 0x50de30, 4, 0x88, 0x589ea0, 12);
+}
 RE_HOOK(0x50ddc0, table_entry_register_ba_50ddc0, "83 ec 34 8b 0d a4 9e 58 00");
 
 // FUNCTION: STTA 0x50f6b0
-int __cdecl table_entry_register_f4_50f6b0() { return register_table_entry(0xf4, 0x50f730, 4, 0xf4, 0x589f08, 16); }
+int __cdecl table_entry_register_f4_50f6b0() {
+    return register_table_entry(0xf4, 0x50f730, 4, 0xf4, 0x589f08, 16);
+}
 RE_HOOK(0x50f6b0, table_entry_register_f4_50f6b0, "83 ec 34 8b 0d 0c 9f 58 00");
 
 // FUNCTION: STTA 0x50fdd0
-int __cdecl table_entry_register_77_50fdd0() { return register_table_entry(0x77, 0x50fec0, 8, 0xa0, 0x58a068, 13); }
+int __cdecl table_entry_register_77_50fdd0() {
+    return register_table_entry(0x77, 0x50fec0, 8, 0xa0, 0x58a068, 13);
+}
 RE_HOOK(0x50fdd0, table_entry_register_77_50fdd0, "83 ec 34 a1 68 a0 58 00");
 
 // FUNCTION: STTA 0x50fe50
-int __cdecl table_entry_register_76_50fe50() { return register_table_entry(0x76, 0x510080, 8, 0xa0, 0x58a078, 12); }
+int __cdecl table_entry_register_76_50fe50() {
+    return register_table_entry(0x76, 0x510080, 8, 0xa0, 0x58a078, 12);
+}
 RE_HOOK(0x50fe50, table_entry_register_76_50fe50, "83 ec 34 8b 0d 7c a0 58 00");
 
 // ---- Paket w10_8
@@ -300,16 +358,16 @@ auto* const entry_create_493ca0 =
     re::orig<void* __cdecl(int, int, uint32_t, int, int, int, int, int, int, const int*)>(0x493ca0);
 }  // namespace
 
-// Legt (falls +0x8 gesetzt und +0x34 leer) per entry_create je nach Modus (0: Typ 9, 1: Typ 5, sonst 4) einen Eintrag an und
-// speichert ihn in +0x34. Rückgabe wie EAX: Ergebnis des Aufrufs, sonst +0x8.
+// Legt (falls +0x8 gesetzt und +0x34 leer) per entry_create je nach Modus (0: Typ 9, 1: Typ 5, sonst 4) einen Eintrag
+// an und speichert ihn in +0x34. Rückgabe wie EAX: Ergebnis des Aufrufs, sonst +0x8.
 // FUNCTION: STTA 0x50dc40
 void* __cdecl entry_create_by_mode_50dc40(void* p, int mode) {
     void* const a = at<void*>(p, 8);
     if (!a || at(p, 0x34) != 0) return a;
     const int local[2] = {0, static_cast<int>(0xbf800000)};
     const int type = mode == 0 ? 9 : mode == 1 ? 5 : 4;
-    void* e = entry_create_493ca0(type, reinterpret_cast<int>(a), 0x701, 0x41000000, 0x3dcccccd, 0x41700000, 0x431b0000, 0, 0,
-                                  local);
+    void* e = entry_create_493ca0(type, reinterpret_cast<int>(a), 0x701, 0x41000000, 0x3dcccccd, 0x41700000, 0x431b0000,
+                                  0, 0, local);
     at<void*>(p, 0x34) = e;
     return e;
 }
@@ -320,10 +378,12 @@ namespace {
 auto* const node_recycle_to_pool_493de0 = re::orig<int __cdecl(void*)>(0x493de0);
 auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
 auto* const grid_visit_cells_4a6e40 =
-    re::orig<int __cdecl(int(__cdecl*)(int, int, int), int, void*, int, const float*, float, uint32_t, uint32_t)>(0x4a6e40);
+    re::orig<int __cdecl(int(__cdecl*)(int, int, int), int, void*, int, const float*, float, uint32_t, uint32_t)>(
+        0x4a6e40);
 }  // namespace
 
-// Gibt den Knoten in +0x34 über node_recycle_to_pool frei und löscht das Feld. Rückgabe wie EAX: Ergebnis des Aufrufs, sonst 0.
+// Gibt den Knoten in +0x34 über node_recycle_to_pool frei und löscht das Feld. Rückgabe wie EAX: Ergebnis des Aufrufs,
+// sonst 0.
 // FUNCTION: STTA 0x50dd20
 int __cdecl node_recycle_field_34_50dd20(void* p) {
     void* const n = at<void*>(p, 0x34);
@@ -347,7 +407,8 @@ RE_HOOK(0x50ca00, grid_visit_at_pos_50ca00, "56 8b 74 24 08 68 c8 00 00 00");
 namespace {
 auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
 auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
-auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
 auto* const event_insert_type_field_5421a0 =
     re::orig<int __cdecl(uint8_t*, uint32_t, int, uint32_t, const uint32_t*)>(0x5421a0);
@@ -383,15 +444,20 @@ RE_HOOK(0x50bd40, event_insert_if_flag8_50bd40, "8b 44 24 04 83 ec 08 f6 40 04 0
 
 // Felder von Objekt +0x1c mit Index 0x5cdd28 setzen, 0x4f4870(0x2fd, ...) und Bit 8 in p setzen. Rückgabe: neue Flags.
 // FUNCTION: STTA 0x50bc80
-uint32_t __cdecl spw_fields_init_flag8_50bc80(uint8_t* p) { return spw_fields_init_and_flag(p, g_dat_5cdd28, 0x2fd, 8); }
+uint32_t __cdecl spw_fields_init_flag8_50bc80(uint8_t* p) {
+    return spw_fields_init_and_flag(p, g_dat_5cdd28, 0x2fd, 8);
+}
 RE_HOOK(0x50bc80, spw_fields_init_flag8_50bc80, "56 8b 74 24 08 8b 46 1c 85 c0 74 43");
 
 // Wie 0x50bc80 mit Index 0x5cdd2c, 0x4f4870(0x2fe, ...) und Bit 0x10.
 // FUNCTION: STTA 0x50bce0
-uint32_t __cdecl spw_fields_init_flag10_50bce0(uint8_t* p) { return spw_fields_init_and_flag(p, g_dat_5cdd2c, 0x2fe, 0x10); }
+uint32_t __cdecl spw_fields_init_flag10_50bce0(uint8_t* p) {
+    return spw_fields_init_and_flag(p, g_dat_5cdd2c, 0x2fe, 0x10);
+}
 RE_HOOK(0x50bce0, spw_fields_init_flag10_50bce0, "56 8b 74 24 08 8b 46 1c 85 c0 74 43");
 
-// Bodenhöhe unter dem Punkt p (wie 0x5061e0): größere von Gitterhöhe und Strahltreffer (z = 600 nach unten, Länge 1000).
+// Bodenhöhe unter dem Punkt p (wie 0x5061e0): größere von Gitterhöhe und Strahltreffer (z = 600 nach unten, Länge
+// 1000).
 // FUNCTION: STTA 0x50ba30
 float __cdecl ground_height_max_50ba30(const float* p) {
     float v[3] = {p[0], p[1], p[2]};
@@ -401,7 +467,8 @@ float __cdecl ground_height_max_50ba30(const float* p) {
     const float dir[3] = {0.0f, 0.0f, -1.0f};
     float dist = 1000000.0f;
     float hit[3];
-    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 1000.0f, hit, &dist) != 0 && h < hit[2]) return hit[2];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 1000.0f, hit, &dist) != 0 && h < hit[2])
+        return hit[2];
     return h;
 }
 RE_HOOK(0x50ba30, ground_height_max_50ba30, "83 ec 28 56 8b 74 24 30 8b c6 8b 08");
@@ -493,12 +560,12 @@ void sound_effect_slots_fill_50b(uint8_t* grp, uintptr_t fixed, float z_add, flo
 }
 }  // namespace
 
-// Sound-Effekt-Gruppe an p + 0x18: feste Punkte 0x589aa8 (z + 0x55c358, Größe 2 x 2), Quader 0x589a90, Größe mit 0x55c344
-// skaliert plus 0x55c358. Rückgabe: EAX im Original nicht belegt.
+// Sound-Effekt-Gruppe an p + 0x18: feste Punkte 0x589aa8 (z + 0x55c358, Größe 2 x 2), Quader 0x589a90, Größe mit
+// 0x55c344 skaliert plus 0x55c358. Rückgabe: EAX im Original nicht belegt.
 // FUNCTION: STTA 0x50c800
 void __cdecl sound_effect_slots_setup_50c800(uint8_t* p) {
-    sound_effect_slots_fill_50b(p + 0x18, 0x589aa8, g_float_55c358, 2.0f, 2.0f, 0x589a90, g_float_55c344, g_float_55c358,
-                                g_float_55c358);
+    sound_effect_slots_fill_50b(p + 0x18, 0x589aa8, g_float_55c358, 2.0f, 2.0f, 0x589a90, g_float_55c344,
+                                g_float_55c358, g_float_55c358);
 }
 RE_HOOK(0x50c800, sound_effect_slots_setup_50c800, "8b 44 24 04 83 ec 2c 53 8d 58 18");
 
@@ -506,8 +573,8 @@ RE_HOOK(0x50c800, sound_effect_slots_setup_50c800, "8b 44 24 04 83 ec 2c 53 8d 5
 // skaliert plus 0x55c570 (Breite) bzw. 0x55c344 (Höhe).
 // FUNCTION: STTA 0x50cd10
 void __cdecl sound_effect_slots_setup_50cd10(uint8_t* p) {
-    sound_effect_slots_fill_50b(p + 0x14, 0x589ba0, g_float_55c4b0, 10.0f, 6.0f, 0x589b88, g_float_55c310, g_float_55c570,
-                                g_float_55c344);
+    sound_effect_slots_fill_50b(p + 0x14, 0x589ba0, g_float_55c4b0, 10.0f, 6.0f, 0x589b88, g_float_55c310,
+                                g_float_55c570, g_float_55c344);
 }
 RE_HOOK(0x50cd10, sound_effect_slots_setup_50cd10, "8b 44 24 04 83 ec 2c 53 8d 58 14");
 
@@ -528,8 +595,12 @@ const float& g_float_one = re::global<const float>(0x55c30c);
 const float& g_float_55c63c = re::global<const float>(0x55c63c);
 const float& g_float_55c94c = re::global<const float>(0x55c94c);
 
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
-int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
+int to_i32(const void* p) {
+    return static_cast<int>(reinterpret_cast<uintptr_t>(p));
+}
 }  // namespace
 int __cdecl c3m4_dropship_create_50baf0(void*, float*, int);  // Nachbau weiter unten (0x50baf0)
 
@@ -595,7 +666,8 @@ int __cdecl c3m4_dropship_on_message_50b490(uint8_t* obj, int a1, uint32_t msg, 
         bt_log(str(0x5898a8), static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]));
         bt_log(str(0x589878), static_cast<double>(reinterpret_cast<const float*>(a3)[5]));
         bt_log(str(0x589848), static_cast<double>(at<float>(st, 0x24)));
-        bt_log(str(0x58980c), static_cast<double>(start[0]), static_cast<double>(start[1]), static_cast<double>(start[2]));
+        bt_log(str(0x58980c), static_cast<double>(start[0]), static_cast<double>(start[1]),
+               static_cast<double>(start[2]));
         event_insert_if_flag8_50bd40(st);
         at(st, 8) = timer_add_537610(to_i32(obj), 1, 0, 1);
         frame_stats_warmup();
@@ -650,28 +722,28 @@ int __cdecl c3m1_ss2_on_message_50ad10(uint8_t* obj, int a1, uint32_t msg, int a
     if (msg > 0xc13) {
         if (msg == 0xc14) {
             switch (static_cast<uint32_t>(a4[3])) {
-            case 0: {
-                uint8_t* const e = reinterpret_cast<uint8_t*>(a3);
-                if (e && (at<uint8_t>(e, 0x40) & 4) && at(e, 0x90) != 0) stss_set_terran_mode_51a9b0(e, a4);
-                break;
-            }
-            case 2: {
-                char mode[64];
-                if (crt_sscanf_54d6d9(reinterpret_cast<const char*>(a4[6]), str(0x56477c), mode) == 1) {
-                    void* const u = at<void*>(reinterpret_cast<void*>(a3), 0x90);
-                    if (u) {
-                        const int target = at(u, 0xcc);
-                        if (target) input_dispatch(target, 0x1c13, to_i32(mode), 0);
-                    }
+                case 0: {
+                    uint8_t* const e = reinterpret_cast<uint8_t*>(a3);
+                    if (e && (at<uint8_t>(e, 0x40) & 4) && at(e, 0x90) != 0) stss_set_terran_mode_51a9b0(e, a4);
+                    break;
                 }
-                bt_log(str(0x589604));
-                break;
-            }
-            case 3:
-                input_dispatch(global_5b7ec8_get(), 0x940, 0, 0);
-                break;
-            default:
-                break;
+                case 2: {
+                    char mode[64];
+                    if (crt_sscanf_54d6d9(reinterpret_cast<const char*>(a4[6]), str(0x56477c), mode) == 1) {
+                        void* const u = at<void*>(reinterpret_cast<void*>(a3), 0x90);
+                        if (u) {
+                            const int target = at(u, 0xcc);
+                            if (target) input_dispatch(target, 0x1c13, to_i32(mode), 0);
+                        }
+                    }
+                    bt_log(str(0x589604));
+                    break;
+                }
+                case 3:
+                    input_dispatch(global_5b7ec8_get(), 0x940, 0, 0);
+                    break;
+                default:
+                    break;
             }
             bt_log(str(0x5872a0), a4[6]);
         }
@@ -698,7 +770,7 @@ int __cdecl c3m1_ss2_on_message_50ad10(uint8_t* obj, int a1, uint32_t msg, int a
         s[1] = at(comp, 8);
         s[4] = static_cast<int>(0xc2c80000u);  // -100.0f
         s[10] = 1;
-        s[12] = 0x3f800000;                     // 1.0f
+        s[12] = 0x3f800000;  // 1.0f
         uint8_t* const sgt = dispatch_113_49ade0(s, 0);
         st[4] = to_i32(sgt);
         at<uint32_t>(at<void*>(sgt, 0xc4), 0x7c) &= ~0x80u;
@@ -752,8 +824,9 @@ auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, f
 }  // namespace
 
 // Gegenstück zu 0x505050 (Triebwerksflammen) mit Feldern +0x64/+0x60 (Zähler), +0x80/+0x84 und Knotentabellen 0x589da8
-// (thrustbrake2) und 0x589db0 (ThrustMain1 ...); Befehle bis auf Feldversätze und Tabellen gleich. Im Dump kein Aufrufer.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger, Sprungtabellen als cmp/je-Kette).
+// (thrustbrake2) und 0x589db0 (ThrustMain1 ...); Befehle bis auf Feldversätze und Tabellen gleich. Im Dump kein
+// Aufrufer. x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend
+// nur DS-Präfix, call über Zeiger, Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x50e6b0
 __declspec(naked) int __cdecl thrust_effects_50e6b0(int /*a*/, uint8_t* /*p*/, int /*b*/) {
     __asm {
@@ -1715,7 +1788,8 @@ RE_HOOK(0x50e6b0, thrust_effects_50e6b0, "81 ec 34 01 00 00 53 55 56");
 // ---- Welle 21, Paket 0: Funktionen mit Sprungtabellen als naked asm 1:1 ----
 namespace {
 auto* const display_get = re::orig<void* __cdecl()>(0x402450);
-auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
+auto* const file_load_dispatch_wrapper_545d20 =
+    re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
 auto* const euler_xyz_to_quat_53d170 = re::orig<void __cdecl(const float*, float*)>(0x53d170);
 auto* const vec4_normalize_53cd80 = re::orig<void __cdecl(float*)>(0x53cd80);
 auto* const dynamic_object_create_5400b0 = re::orig<int __cdecl(int, int, int, int, int, int)>(0x5400b0);
@@ -1730,7 +1804,8 @@ auto* const node_add_pos_pair_4a46f0 = re::orig<int __cdecl(void*, const int*, c
 
 // C3M4: Landungsschiff aus Pows_DS10.pow laden und bei pos mit Drehung erzeugen, Namen setzen, fünf Spuren
 // (Namen 0x589788) nach 0x5cdd20 suchen, Eintrag über 0x511c10. Rückgabe: EAX wie im Original.
-// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix,
+// call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x50baf0
 __declspec(naked) int __cdecl c3m4_dropship_create_50baf0(void*, float*, int) {
     __asm {
@@ -1832,7 +1907,8 @@ RE_HOOK(0x50baf0, c3m4_dropship_create_50baf0, "83 ec 38 56 57 8b 7c 24 44");
 
 // Wenn obj+8 gesetzt: Richtung aus der Drehung (quat_rotate_vec3_53d050), Versatz +0x1c..+0x30, Farbe per __ftol,
 // zwei Effekte 0x1313 nebeneinander erzeugen (+0x10/+0x14, node_add_pos_pair_4a46f0), Flag 8 in +0xc. Rückgabe wie EAX.
-// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
+// Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix,
+// call über Zeiger bzw. direkt und Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x50d940
 __declspec(naked) int __cdecl fx_1313_pair_spawn_50d940(void*, float*) {
     __asm {

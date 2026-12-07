@@ -16,6 +16,8 @@ namespace restta::app {
 
 inline constexpr const char* kBackgroundEnv = "RESTTA_BACKGROUND";
 
-inline bool background_mode() { return re::background_mode(kBackgroundEnv); }
+inline bool background_mode() {
+    return re::background_mode(kBackgroundEnv);
+}
 
 }  // namespace restta::app

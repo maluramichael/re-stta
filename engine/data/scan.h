@@ -67,21 +67,21 @@ class Scanner {
 public:
     explicit Scanner(std::string_view in) : in_(in) {}
 
-    Scanner& space();                       // Leerraum im Format: beliebig viel Leerraum, auch keiner
-    Scanner& literal(char c);               // Zeichen im Format (ohne Leerraum davor)
-    Scanner& literal(std::string_view s);   // mehrere Zeichen im Format
-    Scanner& chr(char& out);                // %c
-    Scanner& i32(int32_t& out);             // %d (Überlauf modulo 2^32 wie scan_i32_wrap)
-    Scanner& u32_wrap(uint32_t& out);       // %d als Bitmuster (Flagspalten über int32)
-    Scanner& f32(float& out);               // %f (Rundung des Originals)
-    Scanner& word(std::string& out);        // %s
-    Scanner& quoted(std::string& out);      // "\"%[^\"]\""
+    Scanner& space();                      // Leerraum im Format: beliebig viel Leerraum, auch keiner
+    Scanner& literal(char c);              // Zeichen im Format (ohne Leerraum davor)
+    Scanner& literal(std::string_view s);  // mehrere Zeichen im Format
+    Scanner& chr(char& out);               // %c
+    Scanner& i32(int32_t& out);            // %d (Überlauf modulo 2^32 wie scan_i32_wrap)
+    Scanner& u32_wrap(uint32_t& out);      // %d als Bitmuster (Flagspalten über int32)
+    Scanner& f32(float& out);              // %f (Rundung des Originals)
+    Scanner& word(std::string& out);       // %s
+    Scanner& quoted(std::string& out);     // "\"%[^\"]\""
 
     int fields() const { return fields_; }
     bool failed() const { return failed_; }
     bool input_end() const { return input_end_; }
     int result() const { return input_end_ && fields_ == 0 ? -1 : fields_; }
-    std::string_view rest() const { return in_; }   // noch nicht gelesener Text
+    std::string_view rest() const { return in_; }  // noch nicht gelesener Text
     bool at_end() const { return data::at_end(in_); }
 
 private:

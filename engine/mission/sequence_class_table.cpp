@@ -27,23 +27,23 @@ namespace {
 using A = SequenceAction;
 using K = SequenceStepKind;
 
-constexpr std::string_view kModelDropship = "Export/Pows/Dropship.pow";      // 0x56de2c
-constexpr std::string_view kModelRetboat = "Export/Pows/retboat.pow";        // 0x56de48
-constexpr std::string_view kModelDs10 = "Export/Pows/DS10.pow";              // 0x5657dc
-constexpr std::string_view kModelCargo = "Export/Pows/Cargo.pow";            // 0x58a120
+constexpr std::string_view kModelDropship = "Export/Pows/Dropship.pow";        // 0x56de2c
+constexpr std::string_view kModelRetboat = "Export/Pows/retboat.pow";          // 0x56de48
+constexpr std::string_view kModelDs10 = "Export/Pows/DS10.pow";                // 0x5657dc
+constexpr std::string_view kModelCargo = "Export/Pows/Cargo.pow";              // 0x58a120
 constexpr std::string_view kModelCaptureBoat = "Export/Pows/captureboat.pow";  // 0x56ddf4
-constexpr std::string_view kModelMedevac = "Export/Pows/MedEvacBoat.pow";    // 0x56de10
-constexpr std::string_view kModelTacfighter = "Export/Pows/Tacfighter.pow";  // 0x56fd38
-constexpr std::string_view kModelRock = "Export/Pows/rock.pow";              // 0x56fcc0
+constexpr std::string_view kModelMedevac = "Export/Pows/MedEvacBoat.pow";      // 0x56de10
+constexpr std::string_view kModelTacfighter = "Export/Pows/Tacfighter.pow";    // 0x56fd38
+constexpr std::string_view kModelRock = "Export/Pows/rock.pow";                // 0x56fcc0
 
 // Türmodelle der Klasse 193 (0xc1) nach der Nummer der Variante (Sprungtabelle 0x470020 in 0x46f6c0, Logzeile
 // "Creating Door Type [%d]" 0x565768).
-constexpr std::string_view kDoorPodA = "Export/Pows/PodDoor_A.pow";          // 0, 0x56574c
-constexpr std::string_view kDoorFortA = "Export/Pows/FortDoor_A.pow";        // 2, 0x565714
-constexpr std::string_view kDoorBase = "Export/Pows/BaseDoor.POW";           // 3, 0x5656f8
-constexpr std::string_view kDoorGate = "Export/Pows/GateUndamaged.POW";      // 4, 0x5656d8
+constexpr std::string_view kDoorPodA = "Export/Pows/PodDoor_A.pow";             // 0, 0x56574c
+constexpr std::string_view kDoorFortA = "Export/Pows/FortDoor_A.pow";           // 2, 0x565714
+constexpr std::string_view kDoorBase = "Export/Pows/BaseDoor.POW";              // 3, 0x5656f8
+constexpr std::string_view kDoorGate = "Export/Pows/GateUndamaged.POW";         // 4, 0x5656d8
 constexpr std::string_view kDoorStation = "Export/Pows/c2m3powrstatndoor.pow";  // 5, 0x5656b4
-constexpr std::string_view kDoorC2m3 = "Export/Pows/c2m3_baseDoor.pow";      // 6, 0x565694
+constexpr std::string_view kDoorC2m3 = "Export/Pows/c2m3_baseDoor.pow";         // 6, 0x565694
 
 // ---------------------------------------------------------------- Schiffe
 
@@ -251,7 +251,7 @@ constexpr std::array<SequenceCommandEntry, 5> kEndTacF = {{
     {"ETacFDie", 0, A::Die},
     {"ETacFCreate", 1, A::CreateModel, -1, 0, "Export/Pows/TacfighterEndSeq.pow"},  // 0x584bb0
     {"ETacFCreateBig", 2, A::CreateModel, -1, 0, kModelTacfighter},
-    {"ETacFCreateRV", 3, A::CreateModel, -1, 0, "Export/Pows/CaptureBoat.pow"},     // 0x584b94
+    {"ETacFCreateRV", 3, A::CreateModel, -1, 0, "Export/Pows/CaptureBoat.pow"},  // 0x584b94
     {"ETacFFade", 4, A::Unsupported},
 }};
 
@@ -278,7 +278,8 @@ constexpr std::array<SequenceCommandEntry, 1> kFlare = {{{"SetSize", 0, A::None}
 // Atomschlag (entry_7e_message_4fc0d0, Paartabelle 0x587388): Sprites und Ton 0x2c0.
 constexpr std::array<SequenceCommandEntry, 1> kNuke = {{{"Explode", 0, A::Sound, 0x2c0}}};
 // Explodierende Modelle (ssretrievalboatexplode_message_51a7e0 mit Export/Pows/RetboatExpC1m2s5.pow 0x58a940,
-// ssdropshipexplode_message_514260 mit Export/Pows/dropship_exp_c1m2s2.pow 0x58a3e0), je eine Paartabelle mit "Explode".
+// ssdropshipexplode_message_514260 mit Export/Pows/dropship_exp_c1m2s2.pow 0x58a3e0), je eine Paartabelle mit
+// "Explode".
 constexpr std::array<SequenceCommandEntry, 1> kRetrievalBoatExplode = {{{"Explode", 0, A::Unsupported}}};
 constexpr std::array<SequenceCommandEntry, 1> kDropShipExplode = {{{"Explode", 0, A::Unsupported}}};
 
@@ -637,16 +638,39 @@ constexpr std::array<SequenceClassEntry, 61> kClasses = {{
     // Landungsschiffe: Nachricht 2 gibt das Modell frei, wenn +0x18 == 1 (spw_object_free_53f970).
     {"SSDropShip", 0x58a2c4, 0x3c, 0x512180, 0x512180, 3216, 0x58a190, kDropShip, kModelDropship, 0x56de2c, "DropShip",
      0x58a38c, true, true},
-    {"SSDropShipM", 0x58a2b8, 0x3d, 0x511db0, 0x512180, 3216, 0x58a190, kDropShipM, kModelDropship, 0x56de2c, {}, 0,
-     true, true},
+    {"SSDropShipM",
+     0x58a2b8,
+     0x3d,
+     0x511db0,
+     0x512180,
+     3216,
+     0x58a190,
+     kDropShipM,
+     kModelDropship,
+     0x56de2c,
+     {},
+     0,
+     true,
+     true},
     plain("SSDropShipExplode", 0x58a3a0, 0x3e, 0x514260, 460, 0x58a398, kDropShipExplode),
     {"SSRetrievalBoat", 0x58a8bc, 0x72, 0x518d70, 0x518d70, 2100, 0x58a810, kRetrievalBoat, kModelRetboat, 0x56de48},
     plain("SSRetrievalBoatExplode", 0x58a8f0, 0x73, 0x51a7e0, 460, 0x58a8e8, kRetrievalBoatExplode),
     {"SSDS10Ship", 0x58a4fc, 0x74, 0x514780, 0x514780, 3527, 0x58a468, kDs10Ship, kModelDs10, 0x5657dc},
     {"SSDS10ShipM", 0x58a4f0, 0x75, 0x514590, 0x514780, 3527, 0x58a468, kDs10ShipM, kModelDs10, 0x5657dc},
-    {"SSCargoShip", 0x58a078, 0x76, 0x510080, 0x510080, 2404, 0x589f60, kCargoShip, kModelCargo, 0x58a120,
-     "CargoShip", 0x58a084, true},
-    {"SSCargoShipM", 0x58a068, 0x77, 0x50fec0, 0x510080, 2404, 0x589f60, kCargoShipM, kModelCargo, 0x58a120, {}, 0,
+    {"SSCargoShip", 0x58a078, 0x76, 0x510080, 0x510080, 2404, 0x589f60, kCargoShip, kModelCargo, 0x58a120, "CargoShip",
+     0x58a084, true},
+    {"SSCargoShipM",
+     0x58a068,
+     0x77,
+     0x50fec0,
+     0x510080,
+     2404,
+     0x589f60,
+     kCargoShipM,
+     kModelCargo,
+     0x58a120,
+     {},
+     0,
      true},
     plain("ExplosionEffect", 0x587780, 0x7a, 0x4fac30, 1659, 0x587248, kExplosion),
     plain("PlasmaBurstEffect", 0x58776c, 0x78, 0x4fd430, 1028, 0x5873a8, kPlasmaBurst),
@@ -718,7 +742,9 @@ constexpr std::array<SequenceAttachEntry, 2> kAttach = {{
 
 }  // namespace
 
-std::span<const SequenceClassEntry> sequence_classes() { return kClasses; }
+std::span<const SequenceClassEntry> sequence_classes() {
+    return kClasses;
+}
 
 const SequenceClassEntry* find_sequence_class(std::string_view name) {
     for (const SequenceClassEntry& c : kClasses)
@@ -732,6 +758,8 @@ const SequenceCommandEntry* find_sequence_command(const SequenceClassEntry& c, s
     return nullptr;
 }
 
-std::span<const SequenceAttachEntry> sequence_attach_entries() { return kAttach; }
+std::span<const SequenceAttachEntry> sequence_attach_entries() {
+    return kAttach;
+}
 
 }  // namespace restta::mission

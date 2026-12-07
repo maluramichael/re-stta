@@ -47,8 +47,10 @@ void C3m7Script::create(ScriptHost& host) {
     host.units().for_each([&](const Unit& u) {
         if (u.side == Side::Human) {
             const int n = carried_bombs(u);
-            if (n < 0) unlimited = true;
-            else bombs += n;
+            if (n < 0)
+                unlimited = true;
+            else
+                bombs += n;
         }
         if (u.side != Side::Computer || static_cast<int>(u.type) != v.brain_type) return;
         for (size_t i = 0; i < kC3m7Points; ++i) {
@@ -62,7 +64,9 @@ void C3m7Script::create(ScriptHost& host) {
     play_sequence(host, kC3m7SeqIntro, c3m7_sequences()[kC3m7SeqIntro]);
 }
 
-void C3m7Script::destroy(ScriptHost& host) { (void)host; }
+void C3m7Script::destroy(ScriptHost& host) {
+    (void)host;
+}
 
 // 0x93a (am Ende der Sequenz Intro): Ziel, Königin, Countdown.
 void C3m7Script::start(ScriptHost& host) {
@@ -98,7 +102,9 @@ void C3m7Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::SequenceMessage:
             if (e.a == 0x93a) start(host);
             break;
-        case EventKind::DropshipDone: host.log("Dropship complete!"); break;  // 0x56dd54
+        case EventKind::DropshipDone:
+            host.log("Dropship complete!");
+            break;  // 0x56dd54
         case EventKind::UnitKilled: {
             for (UnitId& b : brains_)
                 if (b != kNoUnit && b == e.unit) b = kNoUnit;  // 0x91c
@@ -110,7 +116,8 @@ void C3m7Script::on_event(ScriptHost& host, const GameEvent& e) {
             check_bombs(host);
             break;
         }
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -177,8 +184,8 @@ void C3m7Script::on_bomb(ScriptHost& host, vec3 where) {
 }
 
 void C3m7Script::log_bombs(ScriptHost& host) const {
-    log_line(host, "Bombs left = %d", bombs_);                          // 0x57a614
-    log_line(host, "Bombs planted = %d", kC3m7Points - needed_);        // 0x57a600
+    log_line(host, "Bombs left = %d", bombs_);                    // 0x57a614
+    log_line(host, "Bombs planted = %d", kC3m7Points - needed_);  // 0x57a600
 }
 
 void C3m7Script::check_bombs(ScriptHost& host) {
@@ -230,8 +237,11 @@ void C3m7Script::on_frame(ScriptHost& host, double seconds) {
             }
             break;
         }
-        case 5: finish_once(host, MissionOutcome::Won, "Mission completed"); break;  // 0x924 mit 1
-        default: break;
+        case 5:
+            finish_once(host, MissionOutcome::Won, "Mission completed");
+            break;  // 0x924 mit 1
+        default:
+            break;
     }
     host.status().objective = state_;
 }
@@ -246,12 +256,15 @@ void C3m7Script::fail(ScriptHost& host, int line) {
 
 std::string C3m7Script::debug_state() const {
     char buf[160];
-    std::snprintf(buf, sizeof buf, "c3m7_zustand: %d\nc3m7_abschnitt: %d\nc3m7_punkte_offen: %d\nc3m7_bomben: %d\n"
+    std::snprintf(buf, sizeof buf,
+                  "c3m7_zustand: %d\nc3m7_abschnitt: %d\nc3m7_punkte_offen: %d\nc3m7_bomben: %d\n"
                   "c3m7_countdown: %.1f",
                   state_, section_, needed_, bombs_, countdown_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m7() { return std::make_unique<C3m7Script>(); }
+std::unique_ptr<MissionScript> make_c3m7() {
+    return std::make_unique<C3m7Script>();
+}
 
 }  // namespace restta::mission::scripts

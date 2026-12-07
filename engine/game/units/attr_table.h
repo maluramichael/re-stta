@@ -40,8 +40,8 @@ enum AttrFlag : uint32_t {
     kFlagFx800 = 0x800,          // gemeinsame Bits lösen Effektnachrichten 0x1c15, 0x1c14, 0x1c13 aus (fn_4a5280)
     kFlagFx1000 = 0x1000,
     kFlagFx2000 = 0x2000,
-    kFlagTerran = 0x10000,       // Terraner (fn_4a5280)
-    kFlagArachnid = 0x20000,     // Arachniden (fn_4a5280)
+    kFlagTerran = 0x10000,    // Terraner (fn_4a5280)
+    kFlagArachnid = 0x20000,  // Arachniden (fn_4a5280)
 };
 
 // Spalten 10 bis 28 (Kopfzeile der Datei), Satz +0x38 bis +0x80, in Dateireihenfolge. Namen aus der Kopfzeile;
@@ -70,18 +70,18 @@ struct AttrStats {
 inline constexpr int kAttrStatCount = 19;
 
 struct AttrRecord {
-    TypeId id = -1;               // Spalte 1 Type, +0x00
-    int operator_kind = 0;        // Spalte 2 Operator, +0x14: 1, 2 oder 4, Bedeutung offen
-    int rank = 0;                 // Spalte 3 RANK, +0x18: Ausbaustufe 0/1 (pow_path_numbered_49b7f0)
-    int grade_needed = 0;         // Spalte 4 Grade Needed, +0x1c: Mindeststufe zum Ausrüsten (row_check_4b1050)
-    int experience_value = 0;     // Spalte 5 Experience Value, +0x24, Verwendung offen
-    int num_clips = 0;            // Spalte 6 NumClips, +0x28 (vermutet Magazine)
-    int num_harness_clips = 0;    // Spalte 7 NumHarnessClips, +0x2c (vermutet Magazine mit Kampfgeschirr)
-    float context_value = 0;      // Spalte 8 ContextSensitiveValue, +0x30: Munition: Preis (0x46d0d0)
-    int class_index = 0;          // Spalte 9 Class, +0x34: Anzüge: Stufe für die Tragfähigkeit (0x4b0ff0)
-    AttrStats stats;              // Spalten 10 bis 28
-    uint32_t flags = 0;           // Spalte 29, +0x94: Bitmaske AttrFlag
-    std::vector<TypeId> links;    // Spalten 30 bis 37, Liste +0x84 (nur 0x495990): Kindtypen
+    TypeId id = -1;             // Spalte 1 Type, +0x00
+    int operator_kind = 0;      // Spalte 2 Operator, +0x14: 1, 2 oder 4, Bedeutung offen
+    int rank = 0;               // Spalte 3 RANK, +0x18: Ausbaustufe 0/1 (pow_path_numbered_49b7f0)
+    int grade_needed = 0;       // Spalte 4 Grade Needed, +0x1c: Mindeststufe zum Ausrüsten (row_check_4b1050)
+    int experience_value = 0;   // Spalte 5 Experience Value, +0x24, Verwendung offen
+    int num_clips = 0;          // Spalte 6 NumClips, +0x28 (vermutet Magazine)
+    int num_harness_clips = 0;  // Spalte 7 NumHarnessClips, +0x2c (vermutet Magazine mit Kampfgeschirr)
+    float context_value = 0;    // Spalte 8 ContextSensitiveValue, +0x30: Munition: Preis (0x46d0d0)
+    int class_index = 0;        // Spalte 9 Class, +0x34: Anzüge: Stufe für die Tragfähigkeit (0x4b0ff0)
+    AttrStats stats;            // Spalten 10 bis 28
+    uint32_t flags = 0;         // Spalte 29, +0x94: Bitmaske AttrFlag
+    std::vector<TypeId> links;  // Spalten 30 bis 37, Liste +0x84 (nur 0x495990): Kindtypen
 };
 
 struct AttrTable {

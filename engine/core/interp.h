@@ -23,10 +23,18 @@ struct DrawTime {
 };
 
 // Überblendung je Typ; eigene Typen (z.B. input::CameraPose) definieren interpolate() in ihrem Namensraum.
-inline float interpolate(float a, float b, float t) { return a + (b - a) * t; }
-inline vec2 interpolate(const vec2& a, const vec2& b, float t) { return a + (b - a) * t; }
-inline vec3 interpolate(const vec3& a, const vec3& b, float t) { return a + (b - a) * t; }
-inline vec4 interpolate(const vec4& a, const vec4& b, float t) { return a + (b - a) * t; }
+inline float interpolate(float a, float b, float t) {
+    return a + (b - a) * t;
+}
+inline vec2 interpolate(const vec2& a, const vec2& b, float t) {
+    return a + (b - a) * t;
+}
+inline vec3 interpolate(const vec3& a, const vec3& b, float t) {
+    return a + (b - a) * t;
+}
+inline vec4 interpolate(const vec4& a, const vec4& b, float t) {
+    return a + (b - a) * t;
+}
 
 // Winkel im Bogenmaß auf dem kürzeren Weg (über ±pi hinweg).
 inline float interpolate_angle(float a, float b, float t) {

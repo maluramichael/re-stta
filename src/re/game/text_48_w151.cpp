@@ -17,9 +17,13 @@ template <class T = int>
 T& at(int p, int offset) {
     return at<T>(reinterpret_cast<void*>(p), offset);
 }
-const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+const char* str_at(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
 // FCOMP + FNSTSW + TEST AH,0x40: gleich oder ungeordnet (NaN).
-bool eq_or_unordered(double a, double b) { return !(a < b) && !(a > b); }
+bool eq_or_unordered(double a, double b) {
+    return !(a < b) && !(a > b);
+}
 
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const strncpy_crt = re::orig<char* __cdecl(char*, const char*, size_t)>(0x54d500);
@@ -55,7 +59,8 @@ auto* const tree_build_24_489ed0 = re::orig<int __cdecl(void*)>(0x489ed0);
 auto* const text_draw_quads_4813a0 = re::orig<int __cdecl(int, const char*, const float*, int, uint32_t)>(0x4813a0);
 auto* const segment_ray_hit_48d250 =
     re::orig<int __cdecl(void*, void*, float, const float*, const float*, float*, float*)>(0x48d250);
-auto* const ray_hit_sphere_48d540 = re::orig<int __cdecl(void*, void*, const float*, const float*, float*, float*)>(0x48d540);
+auto* const ray_hit_sphere_48d540 =
+    re::orig<int __cdecl(void*, void*, const float*, const float*, float*, float*)>(0x48d540);
 auto* const sort_entries_by_58_48dc70 = re::orig<int __cdecl(void*, uint32_t)>(0x48dc70);
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);  // Länge in ST0
 auto* const quat_from_vectors_fallback_53c220 =
@@ -88,13 +93,16 @@ const float& g_volume_min = re::global<const float>(0x55c324);
 const float& g_float_55c78c = re::global<const float>(0x55c78c);
 
 // Zeichenpuffer der Meldungen im Bindungsdialog.
-char* msg_buffer() { return reinterpret_cast<char*>(0x5b21f4); }
+char* msg_buffer() {
+    return reinterpret_cast<char*>(0x5b21f4);
+}
 }  // namespace
 
-// KI-Editor: Vorgaben eines Knotens aus der Registry lesen (Schlüssel wie 0x485b40: HKLM\software, "BTS\AI_Edit\v1.00.000",
-// Text 1 der Ressourcen, "Node Type %d" mit dem Byte +0xe). Je Schalter fFlags nach +0xc, fRadius nach +0x1c, szNote nach
-// +0x44; fehlt ein Wert, gilt der Eintrag der Tabelle 0x5692d8 (16 Byte je Typ) und am Ende wird der Knoten über 0x485b40
-// zurückgeschrieben (dessen Ergebnis ist die Rückgabe). Sonst 1, auch wenn +0xc den Wert 2 hat.
+// KI-Editor: Vorgaben eines Knotens aus der Registry lesen (Schlüssel wie 0x485b40: HKLM\software,
+// "BTS\AI_Edit\v1.00.000", Text 1 der Ressourcen, "Node Type %d" mit dem Byte +0xe). Je Schalter fFlags nach +0xc,
+// fRadius nach +0x1c, szNote nach +0x44; fehlt ein Wert, gilt der Eintrag der Tabelle 0x5692d8 (16 Byte je Typ) und am
+// Ende wird der Knoten über 0x485b40 zurückgeschrieben (dessen Ergebnis ist die Rückgabe). Sonst 1, auch wenn +0xc den
+// Wert 2 hat.
 // FUNCTION: STTA 0x485d00
 int __cdecl ai_edit_node_load_registry_485d00(uint8_t* a, int want_flags, int want_radius, int want_note) {
     uint32_t* const data = reinterpret_cast<uint32_t*>(a + 0xc);
@@ -111,7 +119,8 @@ int __cdecl ai_edit_node_load_registry_485d00(uint8_t* a, int want_flags, int wa
         if (RegCreateKeyExA(type_key, name, 0, nullptr, 0, 0x2001f, nullptr, &node_key, &size) == 0) {
             if (want_flags == 1) {
                 size = 4;
-                if (RegQueryValueExA(node_key, str_at(0x56a2e8), nullptr, &type, reinterpret_cast<BYTE*>(data), &size) != 0) {
+                if (RegQueryValueExA(node_key, str_at(0x56a2e8), nullptr, &type, reinterpret_cast<BYTE*>(data),
+                                     &size) != 0) {
                     missing = 1;
                     const uint32_t t = a[0xe];
                     *data = (re::global<uint32_t>(0x5692e0 + t * 16) & 0xff00ffff) | (t << 16);
@@ -183,9 +192,10 @@ int __cdecl binding_dialog_apply_486280(HWND dlg, uint32_t* binding) {
 }
 RE_HOOK(0x486280, binding_dialog_apply_486280, "81 ec 14 01 00 00 53");
 
-// Bodenhöhe an pos (0x544540, 0 bei Fehlschlag). Mit Objektliste (objs+0x28, Zähler und Zeiger) senkrecht von z = 1000 nach
-// unten gegen alle Objekte ohne Bit 2 in +0x20 testen (mit normal über 0x5491a0, sonst 0x548fb0); bei Treffer gilt dessen
-// z, wenn es über dem Boden liegt. Ohne Treffer Normale (0x543f60) und Farbe des Bodens (0x544cf0, dreifach). Rückgabe 1.
+// Bodenhöhe an pos (0x544540, 0 bei Fehlschlag). Mit Objektliste (objs+0x28, Zähler und Zeiger) senkrecht von z = 1000
+// nach unten gegen alle Objekte ohne Bit 2 in +0x20 testen (mit normal über 0x5491a0, sonst 0x548fb0); bei Treffer gilt
+// dessen z, wenn es über dem Boden liegt. Ohne Treffer Normale (0x543f60) und Farbe des Bodens (0x544cf0, dreifach).
+// Rückgabe 1.
 // FUNCTION: STTA 0x488fd0
 int __cdecl ground_height_objects_488fd0(int grid, int /*unbenutzt*/, uint8_t* objs, float* pos, void* normal,
                                          uint32_t* color) {
@@ -224,9 +234,10 @@ int __cdecl ground_height_objects_488fd0(int grid, int /*unbenutzt*/, uint8_t* o
 RE_HOOK(0x488fd0, ground_height_objects_488fd0, "83 ec 30 56 8b 74 24 44");
 
 // Netzwerkdatei path zeilenweise lesen (0x48bf30, Art per 0x48bf90): N beginnt einen Knoten (Satz 0x54 Byte, 0x48c040),
-// L sammelt Verbindungen (je 0x18 Byte), Zeilen der Art 4 suchen Objekte in tree, 5 und 6 füllen +0x38 und +0x3c des Satzes,
-// Art 7 beendet. Vor jedem neuen Knoten und am Ende: g_5b312c über die Knotennummer heben, Knoten anlegen (0x48bc80) und
-// die gesammelten Objekte verknüpfen (0x48ad00, Bit 0 in +0x20). Rückgabe fclose, 0 ohne Datei. Rahmen wie im Original.
+// L sammelt Verbindungen (je 0x18 Byte), Zeilen der Art 4 suchen Objekte in tree, 5 und 6 füllen +0x38 und +0x3c des
+// Satzes, Art 7 beendet. Vor jedem neuen Knoten und am Ende: g_5b312c über die Knotennummer heben, Knoten anlegen
+// (0x48bc80) und die gesammelten Objekte verknüpfen (0x48ad00, Bit 0 in +0x20). Rückgabe fclose, 0 ohne Datei. Rahmen
+// wie im Original.
 // FUNCTION: STTA 0x48c240
 int __cdecl fn_48c240(int tree, uint8_t* graph, const char* path) {
     struct Frame {
@@ -259,33 +270,35 @@ int __cdecl fn_48c240(int tree, uint8_t* graph, const char* path) {
         const int more = read_line_48bf30(f, fr.line);
         bool stop = false;
         switch (line_kind_48bf90(fr.line)) {
-        case 2:
-            if (have) flush();
-            have = parse_record_n_48c040(fr.rec, fr.line);
-            break;
-        case 3:
-            if (have && parse_record_l_48c0a0(fr.links + nlink * 0x18, fr.line)) ++nlink;
-            break;
-        case 4:
-            if (have && tree) {
-                fr.objs[nobj] = static_cast<uint8_t*>(tree_find_by_scanned_key_48c150(reinterpret_cast<void*>(tree), fr.line));
-                if (fr.objs[nobj]) ++nobj;
-            }
-            break;
-        case 5:
-            if (have) {
-                const int v = scan_c_int_int_match_48c1a0(graph, fr.line, at<int>(fr.rec, 0));
-                if (v) at<int>(fr.rec, 0x38) = v;
-            }
-            break;
-        case 6:
-            if (have) scan_c_int_str_48c1f0(graph, fr.line, at<int>(fr.rec, 0), reinterpret_cast<char*>(fr.rec + 0x3c));
-            break;
-        case 7:
-            stop = true;
-            break;
-        default:
-            break;
+            case 2:
+                if (have) flush();
+                have = parse_record_n_48c040(fr.rec, fr.line);
+                break;
+            case 3:
+                if (have && parse_record_l_48c0a0(fr.links + nlink * 0x18, fr.line)) ++nlink;
+                break;
+            case 4:
+                if (have && tree) {
+                    fr.objs[nobj] =
+                        static_cast<uint8_t*>(tree_find_by_scanned_key_48c150(reinterpret_cast<void*>(tree), fr.line));
+                    if (fr.objs[nobj]) ++nobj;
+                }
+                break;
+            case 5:
+                if (have) {
+                    const int v = scan_c_int_int_match_48c1a0(graph, fr.line, at<int>(fr.rec, 0));
+                    if (v) at<int>(fr.rec, 0x38) = v;
+                }
+                break;
+            case 6:
+                if (have)
+                    scan_c_int_str_48c1f0(graph, fr.line, at<int>(fr.rec, 0), reinterpret_cast<char*>(fr.rec + 0x3c));
+                break;
+            case 7:
+                stop = true;
+                break;
+            default:
+                break;
         }
         if (stop || !more) break;
     }
@@ -294,9 +307,9 @@ int __cdecl fn_48c240(int tree, uint8_t* graph, const char* path) {
 }
 RE_HOOK(0x48c240, fn_48c240, "b8 f4 34 01 00 e8 c6 24 0c 00");
 
-// Knoten der Liste g+8 nach Typ (+0xe des Knotens) stabil absteigend umnummerieren (Zählsortierung über 255 Typen, Tabelle
-// alte Nummer -> neue Nummer), Nummern in +8 und beide Hälften von +0x40 umsetzen, danach 0x48a240, 0x48a080, 0x489ed0.
-// Rückgabe deren letztes Ergebnis, 0 ohne Speicher.
+// Knoten der Liste g+8 nach Typ (+0xe des Knotens) stabil absteigend umnummerieren (Zählsortierung über 255 Typen,
+// Tabelle alte Nummer -> neue Nummer), Nummern in +8 und beide Hälften von +0x40 umsetzen, danach 0x48a240, 0x48a080,
+// 0x489ed0. Rückgabe deren letztes Ergebnis, 0 ohne Speicher.
 // FUNCTION: STTA 0x48c4a0
 int __cdecl graph_renumber_by_type_48c4a0(uint8_t* g) {
     int count[256] = {};  // Original: 255 Zähler auf dem Stapel
@@ -331,9 +344,9 @@ int __cdecl graph_renumber_by_type_48c4a0(uint8_t* g) {
 }
 RE_HOOK(0x48c4a0, graph_renumber_by_type_48c4a0, "81 ec fc 03 00 00 b9 ff 00 00 00");
 
-// Netzwerkdatei schreiben: Kopfzeile, je Knoten "N" (Nummer, +0xc, Position, Radius), seine Verbindungen "L" (eigene Nummer
-// zuerst, Gewicht +0 bzw. +4 je Richtung), Namen aus +0x28 als "F", +0x40 als "B", Text +0x44 als "A", am Ende die Zähler.
-// Ohne Datei Systemfehlertext per MessageBox. Rückgabe fclose bzw. MessageBoxA.
+// Netzwerkdatei schreiben: Kopfzeile, je Knoten "N" (Nummer, +0xc, Position, Radius), seine Verbindungen "L" (eigene
+// Nummer zuerst, Gewicht +0 bzw. +4 je Richtung), Namen aus +0x28 als "F", +0x40 als "B", Text +0x44 als "A", am Ende
+// die Zähler. Ohne Datei Systemfehlertext per MessageBox. Rückgabe fclose bzw. MessageBoxA.
 // FUNCTION: STTA 0x48c5d0
 int __cdecl network_file_write_48c5d0(int /*unbenutzt*/, uint8_t* g, const char* path) {
     int nodes = 0, links = 0, names = 0;
@@ -380,9 +393,9 @@ int __cdecl network_file_write_48c5d0(int /*unbenutzt*/, uint8_t* g, const char*
 }
 RE_HOOK(0x48c5d0, network_file_write_48c5d0, "55 8b ec 83 e4 f8 83 ec 1c");
 
-// Verbindung l zeichnen (nur wenn g_56a854): Farbe nach Bits 3/4 in +0x14 bzw. Bit 8 in +0xc beider Knoten, Linie über die
-// Funktion in drv+0xe4. Zwischen gewöhnlichen Knoten (Typ unter 0x30000, nicht 1 oder 2) zusätzlich die Gewichte als Text in
-// die Mitte (0x4813a0); sonst eigene Farben nach Bits 6/7/8.
+// Verbindung l zeichnen (nur wenn g_56a854): Farbe nach Bits 3/4 in +0x14 bzw. Bit 8 in +0xc beider Knoten, Linie über
+// die Funktion in drv+0xe4. Zwischen gewöhnlichen Knoten (Typ unter 0x30000, nicht 1 oder 2) zusätzlich die Gewichte
+// als Text in die Mitte (0x4813a0); sonst eigene Farben nach Bits 6/7/8.
 // FUNCTION: STTA 0x48cd60
 int __cdecl link_draw_48cd60(int ctx, uint8_t* drv, float* l) {
     using DrawFn = int(__cdecl*)(int, float*, float*, uint32_t*, uint32_t*);
@@ -391,7 +404,8 @@ int __cdecl link_draw_48cd60(int ctx, uint8_t* drv, float* l) {
     uint32_t c1 = 0, c2 = 0, c3 = 0;
     if (flags & 0x18) {
         c1 = c2 = (flags & 8) ? 0xfffc4373u : 0xffab6d02u;
-    } else if ((at<uint32_t>(at<uint8_t*>(l, 0xc), 0xc) & 0x100) && (at<uint32_t>(at<uint8_t*>(l, 0x10), 0xc) & 0x100)) {
+    } else if ((at<uint32_t>(at<uint8_t*>(l, 0xc), 0xc) & 0x100) &&
+               (at<uint32_t>(at<uint8_t*>(l, 0x10), 0xc) & 0x100)) {
         c1 = c2 = 0xffff0000u;
     } else {
         c1 = 0xff0000ffu;
@@ -436,16 +450,18 @@ int __cdecl link_draw_48cd60(int ctx, uint8_t* drv, float* l) {
             col = &c3;
         }
     }
-    return draw(ctx, reinterpret_cast<float*>(a + 0x10), reinterpret_cast<float*>(at<uint8_t*>(l, 0x10) + 0x10), col, col2);
+    return draw(ctx, reinterpret_cast<float*>(a + 0x10), reinterpret_cast<float*>(at<uint8_t*>(l, 0x10) + 0x10), col,
+                col2);
 }
 RE_HOOK(0x48cd60, link_draw_48cd60, "a1 54 a8 56 00 81 ec 18 01 00 00");
 
-// Strahl o + t*d gegen alle Knoten (Kugel, 0x48d540, nur mit out_node) und Verbindungen (Strecke mit Radius r, 0x48d250, nur
-// mit out_link; jede Verbindung über Bit 6 in +0x14 nur einmal je Knotenpaar) des Graphen g testen, Startabstand *max_dist.
-// Der nächste Treffer landet im passenden Ausgang, der andere wird 0. Rückgabe 1 bei Treffer, sonst 0.
+// Strahl o + t*d gegen alle Knoten (Kugel, 0x48d540, nur mit out_node) und Verbindungen (Strecke mit Radius r,
+// 0x48d250, nur mit out_link; jede Verbindung über Bit 6 in +0x14 nur einmal je Knotenpaar) des Graphen g testen,
+// Startabstand *max_dist. Der nächste Treffer landet im passenden Ausgang, der andere wird 0. Rückgabe 1 bei Treffer,
+// sonst 0.
 // FUNCTION: STTA 0x48d660
-int __cdecl graph_pick_nearest_48d660(uint8_t* g, const float* o, const float* d, float r, int, int, const float* max_dist,
-                                      uint8_t** out_node, uint8_t** out_link) {
+int __cdecl graph_pick_nearest_48d660(uint8_t* g, const float* o, const float* d, float r, int, int,
+                                      const float* max_dist, uint8_t** out_node, uint8_t** out_link) {
     uint8_t* best_link = nullptr;
     uint8_t* best_node = nullptr;
     float dist = *max_dist;
@@ -485,10 +501,10 @@ int __cdecl graph_pick_nearest_48d660(uint8_t* g, const float* o, const float* d
 }
 RE_HOOK(0x48d660, graph_pick_nearest_48d660, "83 ec 18 8b 44 24 34 53");
 
-// Prog-Formation aus n Einheiten aufbauen: Einheiten sortieren (0x48dc70), Blickrichtung der ersten (+0xc4: +0x54/+0x58)
-// als Drehung, je Einheit relative Position (+0xc4: +0x1c/+0x20) und Richtung gedreht in prog+0x48 (je 0x20 Byte, +0x18
-// = Einheit+0x10, +0x1c = Einheit) schreiben; Blickrichtung der Gruppe aus dem besten Eintrag (0x48e740) mit Protokoll.
-// Ohne Richtung (Länge wie g_volume_min) Abbruch ohne +0x68. Am Ende prog+0x68 = n.
+// Prog-Formation aus n Einheiten aufbauen: Einheiten sortieren (0x48dc70), Blickrichtung der ersten (+0xc4:
+// +0x54/+0x58) als Drehung, je Einheit relative Position (+0xc4: +0x1c/+0x20) und Richtung gedreht in prog+0x48 (je
+// 0x20 Byte, +0x18 = Einheit+0x10, +0x1c = Einheit) schreiben; Blickrichtung der Gruppe aus dem besten Eintrag
+// (0x48e740) mit Protokoll. Ohne Richtung (Länge wie g_volume_min) Abbruch ohne +0x68. Am Ende prog+0x68 = n.
 // FUNCTION: STTA 0x48e9d0
 void __cdecl fn_48e9d0(int /*unbenutzt*/, uint8_t* prog, uint8_t** units, uint32_t n) {
     if (n == 0) {
@@ -541,9 +557,9 @@ void __cdecl fn_48e9d0(int /*unbenutzt*/, uint8_t* prog, uint8_t** units, uint32
 }
 RE_HOOK(0x48e9d0, fn_48e9d0, "81 ec 84 00 00 00 53 55 56");
 
-// Formation von b nach a übernehmen: besten Eintrag von a (0x48e740) an die erste Stelle tauschen, die ersten min(a+0x68,
-// b+0x68) Einträge (Position und Richtung) aus b kopieren, die Einheiten ab der zweiten sortieren (qsort, 0x48e7f0) und
-// mit +0x10 wieder eintragen. Rückgabe 1, 0 ohne besten Eintrag.
+// Formation von b nach a übernehmen: besten Eintrag von a (0x48e740) an die erste Stelle tauschen, die ersten
+// min(a+0x68, b+0x68) Einträge (Position und Richtung) aus b kopieren, die Einheiten ab der zweiten sortieren (qsort,
+// 0x48e7f0) und mit +0x10 wieder eintragen. Rückgabe 1, 0 ohne besten Eintrag.
 // FUNCTION: STTA 0x48ec90
 int __cdecl fn_48ec90(uint8_t* a, uint8_t* b) {
     uint32_t n = at<uint32_t>(a, 0x68);
@@ -575,9 +591,9 @@ int __cdecl fn_48ec90(uint8_t* a, uint8_t* b) {
 }
 RE_HOOK(0x48ec90, fn_48ec90, "81 ec cc 00 00 00 53");
 
-// Prog name von target mit "Prog 0" abgleichen: beide auflösen und verdichten, gleiche Einheiten (nach 0x48e870 sortiert,
-// +0x10 je Stelle gleich) behalten die Ausrichtung (0x48e4f0, Nachricht 0x266), sonst neue Liste senden; Einträge von Prog 0
-// übernehmen und Quelle setzen. Rückgabe das Prog name (0 wenn eines fehlt).
+// Prog name von target mit "Prog 0" abgleichen: beide auflösen und verdichten, gleiche Einheiten (nach 0x48e870
+// sortiert, +0x10 je Stelle gleich) behalten die Ausrichtung (0x48e4f0, Nachricht 0x266), sonst neue Liste senden;
+// Einträge von Prog 0 übernehmen und Quelle setzen. Rückgabe das Prog name (0 wenn eines fehlt).
 // FUNCTION: STTA 0x48ef10
 int __cdecl prog_sync_from_prog0_48ef10(int target, int name) {
     const int prog = send_12f_48dc90(target, name);
@@ -616,10 +632,10 @@ int __cdecl prog_sync_from_prog0_48ef10(int target, int name) {
 }
 RE_HOOK(0x48ef10, prog_sync_from_prog0_48ef10, "8b 44 24 08 81 ec 44 01 00 00");
 
-// "Prog 0" von target bewegen: Maßstab aus *scale_in, sonst +0x5c (bei +0x60) oder 1.0; Richtung aus dir_in, sonst +0x50
-// (bei +0x60) oder umgekehrte Blickrichtung des besten Eintrags (Vorgabe 0,-1,0). Weiter an 0x48dcb0, Richtung und Maßstab
-// nach +0x50/+0x5c (mit propagate auch ins Unter-Prog +0x64, Protokoll). Bei Nachricht 0x266 mit spawn: Effekt an 0x5b3160,
-// wenn der beste Eintrag weiter als g_float_55c78c (Quadrat) entfernt ist und g_5b318c frei ist.
+// "Prog 0" von target bewegen: Maßstab aus *scale_in, sonst +0x5c (bei +0x60) oder 1.0; Richtung aus dir_in, sonst
+// +0x50 (bei +0x60) oder umgekehrte Blickrichtung des besten Eintrags (Vorgabe 0,-1,0). Weiter an 0x48dcb0, Richtung
+// und Maßstab nach +0x50/+0x5c (mit propagate auch ins Unter-Prog +0x64, Protokoll). Bei Nachricht 0x266 mit spawn:
+// Effekt an 0x5b3160, wenn der beste Eintrag weiter als g_float_55c78c (Quadrat) entfernt ist und g_5b318c frei ist.
 // FUNCTION: STTA 0x48f060
 void __cdecl fn_48f060(int target, int msg, int arg2, const float* dir_in, const uint32_t* scale_in, int propagate,
                        int spawn) {
@@ -681,9 +697,9 @@ void __cdecl fn_48f060(int target, int msg, int arg2, const float* dir_in, const
 }
 RE_HOOK(0x48f060, fn_48f060, "83 ec 0c 55 8b 6c 24 14 56");
 
-// Die sieben Progs eines Trupps (Prog 1 bis 6, dann Prog 0) mit Einheiten füllen: je Prog Plätze ab squad+0x164 (Tabelle
-// im Original als Sprungtabelle 0x48f498) plus ein Zusatzplatz, nur lebende Einheiten (Nachricht 0x11a, 0x21c ergibt 0),
-// höchstens 40; dann Formation 0x48e9d0.
+// Die sieben Progs eines Trupps (Prog 1 bis 6, dann Prog 0) mit Einheiten füllen: je Prog Plätze ab squad+0x164
+// (Tabelle im Original als Sprungtabelle 0x48f498) plus ein Zusatzplatz, nur lebende Einheiten (Nachricht 0x11a, 0x21c
+// ergibt 0), höchstens 40; dann Formation 0x48e9d0.
 // FUNCTION: STTA 0x48f270
 void __cdecl progs_assign_units_48f270(int target, uint8_t* squad) {
     struct Entry {
@@ -693,7 +709,7 @@ void __cdecl progs_assign_units_48f270(int target, uint8_t* squad) {
         int extra;
     };
     static const Entry table[7] = {
-        {0x24, 0x56ad28, 6, 0x36}, {0x2a, 0x56ad20, 6, 0x37}, {0x30, 0x56ad18, 6, 0x38}, {0x36, 0x56ad10, 1, -1},
+        {0x24, 0x56ad28, 6, 0x36}, {0x2a, 0x56ad20, 6, 0x37}, {0x30, 0x56ad18, 6, 0x38},  {0x36, 0x56ad10, 1, -1},
         {0x37, 0x56ad08, 1, -1},   {0x38, 0x56ad00, 1, -1},   {0x24, 0x56ac58, 0x15, -1},
     };
     for (uint32_t i = 0; i < 7; ++i) {

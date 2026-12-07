@@ -97,8 +97,8 @@ NodeDrawState node_draw_state(const ProjectionTerms& terms, float distance, floa
 // Licht im Sichtraum der Ansicht (wie die Lichter an SPPD_RenderNode).
 struct MeshLighting {
     vec4 ambient{255.0f, 255.0f, 255.0f, 255.0f};  // Grundfarbe RGBA 0..255 (Objekt +0x128.., Vorgabe 255.0, 0x53faa0)
-    vec3 back_direction;  // Gegenrichtung im Sichtraum (0x10039fc0)
-    vec3 back_colour;     // ihre Stärke je Kanal (Kamera +0x148); 0 = kein Gegenlicht
+    vec3 back_direction;                           // Gegenrichtung im Sichtraum (0x10039fc0)
+    vec3 back_colour;                              // ihre Stärke je Kanal (Kamera +0x148); 0 = kein Gegenlicht
     std::span<const Light> lights;
 };
 
@@ -106,7 +106,7 @@ struct MeshDrawParams {
     // Modell nach Welt: nur Drehung und Verschiebung (der Maßstab steckt schon in den Eckpunkten, apply_scale);
     // render/lighting.h rechnet mit der transponierten Drehung.
     mat4 model_to_world;
-    mat4 world_to_view;    // Welt nach Sicht (ViewParams::view der Ansicht)
+    mat4 world_to_view;     // Welt nach Sicht (ViewParams::view der Ansicht)
     ProjectionTerms terms;  // derive_terms der Ansicht: nah, fern, Tiefe für den Knotennebel
     MeshLighting lighting;
     uint32_t clip_mask = kAllClipPlanes;  // an submit_polygon; 0 = ohne Clipping (Variante NonClipped)

@@ -97,7 +97,7 @@ TEST("gfx: Kennungen ab 1 fortlaufend") {
     CHECK_EQ(reg.get_id("a.ppm"), TextureId(1));
     CHECK_EQ(reg.size(), size_t(3));
     CHECK_EQ(reg.find("b.ppm"), TextureId(2));
-    CHECK_EQ(reg.find("c.ppm"), kNoTexture);       // find legt nichts an
+    CHECK_EQ(reg.find("c.ppm"), kNoTexture);  // find legt nichts an
     CHECK_EQ(reg.size(), size_t(3));
     CHECK_EQ(reg.get_id(""), kNoTexture);
     CHECK(!reg.valid(0));
@@ -429,8 +429,10 @@ TEST("gfx: Installation, Effekte mit _l, nur terrain_c3m4 fällt auf die volle D
         REQUIRE(e != nullptr);
         CHECK(e->file_found);
         CHECK(texture_key(e->name) == texture_key(low_res_name("sprites/effects/" + n)));
-        if (texture_key(e->source) == texture_key(e->name)) ++low;
-        else fallbacks.push_back(n);
+        if (texture_key(e->source) == texture_key(e->name))
+            ++low;
+        else
+            fallbacks.push_back(n);
     }
     CHECK_EQ(full, 120);  // grafik-assets.md 2.3: 119 von 120 mit Zwilling
     CHECK_EQ(low, 119);

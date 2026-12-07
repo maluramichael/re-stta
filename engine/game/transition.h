@@ -1,12 +1,13 @@
 // Übergangsbildschirm, Task 0x3b (Handler entry_3b_message_52c400, Klasse eingetragen von register_entry_3b_52c3a0
 // mit Flag 8 und 0x234 Byte Daten). Nur das Protokoll (docs/engine/start-schleife.md 3.9); Aufbau und Aussehen
-// (Interface/Interface.b2d, Zeichenrückruf 0x52c760) gehören der Oberfläche, die den Zustand über transition_state liest.
+// (Interface/Interface.b2d, Zeichenrückruf 0x52c760) gehören der Oberfläche, die den Zustand über transition_state
+// liest.
 //
 // Ablauf mit der Wurzel (3.7, 3.9):
 //   Create(a = Herkunft, b = Ergebnis)  Blende auf 1.0 in 0.4 s, Rückmeldung an sich selbst mit x = 0
-//   FadeDone, x = 0                     TransitionShown(Herkunft, Ergebnis) an den Elter (der legt den neuen Zustand an)
-//   TransitionNext vom Elter            Blende auf 0.0 in 0.4 s, Rückmeldung mit x = 1
-//   FadeDone, x = 1                     TransitionNext(Herkunft, Ergebnis) an den Elter, dann finish(self, 0)
+//   FadeDone, x = 0                     TransitionShown(Herkunft, Ergebnis) an den Elter (der legt den neuen Zustand
+//   an) TransitionNext vom Elter            Blende auf 0.0 in 0.4 s, Rückmeldung mit x = 1 FadeDone, x = 1
+//   TransitionNext(Herkunft, Ergebnis) an den Elter, dann finish(self, 0)
 #pragma once
 
 #include "core/tasks.h"
@@ -39,9 +40,9 @@ struct TransitionState {
 };
 
 struct TransitionServices {
-    FrameTimers* timers = nullptr;            // Zeitgeber jeden Tick
-    std::function<float()> tick_seconds;      // Dauer eines Ticks (Original frame_seconds_get)
-    std::function<TaskId()> fade;             // die Blende (Global 0x5b1bb0)
+    FrameTimers* timers = nullptr;              // Zeitgeber jeden Tick
+    std::function<float()> tick_seconds;        // Dauer eines Ticks (Original frame_seconds_get)
+    std::function<TaskId()> fade;               // die Blende (Global 0x5b1bb0)
     std::function<void()> close_sound_streams;  // sound_stream_close_all_4f5230 beim Anlegen
 };
 

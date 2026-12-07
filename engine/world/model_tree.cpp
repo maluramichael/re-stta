@@ -118,8 +118,8 @@ std::optional<InstanceHit> raycast_instance(const Model& model, const Instance& 
     const float len2 = (local.dir.z * local.dir.z + local.dir.y * local.dir.y) + local.dir.x * local.dir.x;
     const float factor = 1.0f / len2;
     local.dir = normalize(local.dir);
-    const auto h = brute_force ? raycast_part_brute_force(part, local, factor, best)
-                               : raycast_part(part, local, factor, best);
+    const auto h =
+        brute_force ? raycast_part_brute_force(part, local, factor, best) : raycast_part(part, local, factor, best);
     if (!h) return std::nullopt;
     InstanceHit out;
     out.point = affine_point(inst.to_world, h->point);

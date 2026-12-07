@@ -11,25 +11,23 @@
 
 #define DELTA_HEADER 24
 
-static unsigned int delta_u32(const unsigned char *p)
-{
+static unsigned int delta_u32(const unsigned char* p) {
     return (unsigned int)p[0] | ((unsigned int)p[1] << 8) | ((unsigned int)p[2] << 16) | ((unsigned int)p[3] << 24);
 }
 
 /* Größe der neuen Datei, 0 wenn kein gültiger Kopf */
-static unsigned int delta_new_size(const unsigned char *d, unsigned int d_len)
-{
-    static const char magic[8] = { 'S','T','T','A','D','L','T','1' };
+static unsigned int delta_new_size(const unsigned char* d, unsigned int d_len) {
+    static const char magic[8] = {'S', 'T', 'T', 'A', 'D', 'L', 'T', '1'};
     int i;
     if (d_len < DELTA_HEADER) return 0;
-    for (i = 0; i < 8; i++) if (d[i] != (unsigned char)magic[i]) return 0;
+    for (i = 0; i < 8; i++)
+        if (d[i] != (unsigned char)magic[i]) return 0;
     return delta_u32(d + 8);
 }
 
 /* 1 bei Erfolg. out muss delta_new_size Bytes fassen. Prüft alle Grenzen, ein kaputtes Delta liefert 0. */
-static int delta_apply(const unsigned char *old, unsigned int old_len,
-                       const unsigned char *d, unsigned int d_len, unsigned char *out, unsigned int out_len)
-{
+static int delta_apply(const unsigned char* old, unsigned int old_len, const unsigned char* d, unsigned int d_len,
+                       unsigned char* out, unsigned int out_len) {
     unsigned int n_ctrl, diff_len, extra_len, i, k;
     const unsigned char *ctrl, *diff, *extra;
     unsigned int new_pos = 0, diff_pos = 0, extra_pos = 0;
@@ -53,10 +51,13 @@ static int delta_apply(const unsigned char *old, unsigned int old_len,
             unsigned char base = (o >= 0 && o < (long long)old_len) ? old[o] : 0;
             out[new_pos + k] = (unsigned char)(diff[diff_pos + k] + base);
         }
-        new_pos += x; diff_pos += x; old_pos += x;
+        new_pos += x;
+        diff_pos += x;
+        old_pos += x;
         if (y > out_len - new_pos || y > extra_len - extra_pos) return 0;
         for (k = 0; k < y; k++) out[new_pos + k] = extra[extra_pos + k];
-        new_pos += y; extra_pos += y;
+        new_pos += y;
+        extra_pos += y;
         old_pos += z;
     }
     return new_pos == out_len;

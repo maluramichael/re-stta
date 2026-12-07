@@ -33,9 +33,9 @@ namespace restta::world {
 
 namespace {
 
-constexpr size_t kNameBuffer = 0x20;     // Name, Target (0x51ad50: Puffer 0x20)
-constexpr size_t kValueBuffer = 0x400;   // Werte der Schlüssel (0x51ad50: Puffer 0x400)
-constexpr float kCentimetre = 0.01f;     // 0x55c31c
+constexpr size_t kNameBuffer = 0x20;    // Name, Target (0x51ad50: Puffer 0x20)
+constexpr size_t kValueBuffer = 0x400;  // Werte der Schlüssel (0x51ad50: Puffer 0x400)
+constexpr float kCentimetre = 0.01f;    // 0x55c31c
 
 void note(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{line, code, std::move(text)});
@@ -57,29 +57,29 @@ int read_command(std::string_view value, SseCommand& out) {
     out.args.clear();
     int want = 0;
     switch (op) {
-    case 0:
-    case 3:
-    case 5:
-    case 6:
-        want = 1;
-        break;
-    case 2:
-    case 4:
-        want = 2;
-        break;
-    case 7:
-    case 8:
-        want = 3;
-        break;
-    case 1:
-    case 9: {
-        int32_t v = 0;
-        s.space().i32(v);
-        out.args.push_back(s.fields() >= 2 ? std::to_string(v) : std::string{});
-        return s.fields() == 2 ? 2 : -s.fields();
-    }
-    default:
-        return -100;  // kein unterstützter Befehl
+        case 0:
+        case 3:
+        case 5:
+        case 6:
+            want = 1;
+            break;
+        case 2:
+        case 4:
+            want = 2;
+            break;
+        case 7:
+        case 8:
+            want = 3;
+            break;
+        case 1:
+        case 9: {
+            int32_t v = 0;
+            s.space().i32(v);
+            out.args.push_back(s.fields() >= 2 ? std::to_string(v) : std::string{});
+            return s.fields() == 2 ? 2 : -s.fields();
+        }
+        default:
+            return -100;  // kein unterstützter Befehl
     }
     for (int i = 0; i < want; ++i) {
         std::string a;
@@ -229,8 +229,8 @@ Result<SseFile> parse_sse(std::string_view text, Diagnostics* diag) {
                 }
                 if (got == -100) {
                     // "SS: [%d] is not a support command!" (0x58aa8c): kein Eintrag
-                    note(diag, line, "sse_command", "[" + sec + "] " + ckey + ": Befehl " + std::to_string(cmd.op) +
-                                                        " wird nicht unterstützt");
+                    note(diag, line, "sse_command",
+                         "[" + sec + "] " + ckey + ": Befehl " + std::to_string(cmd.op) + " wird nicht unterstützt");
                     continue;
                 }
                 if (got < 0) note(diag, line, "sse_command", "[" + sec + "] " + ckey + ": Argumente unvollständig");

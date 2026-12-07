@@ -116,8 +116,8 @@ UnitId add_unit(FakeHost& h, Side side, std::string label, uint32_t flags, int t
 }
 
 // Marken je Level aus Welle 7, für die es seit 13.27 eine eigene Art gibt; kein Ereignis darf sie noch tragen.
-const char* const kOldSignals[] = {"c1m6_msg", "c1m6_sse", "c1m6_rzone", "sequence_end", "dropship_landed",
-                                   "call_retrieval", "unit_retrieved"};
+const char* const kOldSignals[] = {"c1m6_msg",        "c1m6_sse",       "c1m6_rzone",    "sequence_end",
+                                   "dropship_landed", "call_retrieval", "unit_retrieved"};
 
 // Szene: Leutnant (Zugplatz 0, .plt-Platz 36) mit Fangwaffe 0xba, Soldat (Platz 1) mit Fangwaffe 0xbb, Soldat (Platz 7)
 // ohne, Wagenbugs und Hüpfer des Computers.
@@ -667,8 +667,8 @@ TEST("mission: C1M6 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         std::memcpy(&u, &f, 4);
         return le(prefix, u);
     };
-    for (const int ms : {v.timers.state4_ms, v.timers.state10_ms, v.timers.state13_ms, v.timers.state16_ms,
-                         v.timers.state17_ms})
+    for (const int ms :
+         {v.timers.state4_ms, v.timers.state10_ms, v.timers.state13_ms, v.timers.state16_ms, v.timers.state17_ms})
         CHECK(in_code(0x4e35f0, 1825, le(0x68, static_cast<uint32_t>(ms))));
     CHECK(in_code(0x4e35f0, 1825, le(0x68, static_cast<uint32_t>(v.beacon_sound))));
     CHECK(in_code(0x4e35f0, 1825, le(0x68, static_cast<uint32_t>(v.speech))));
@@ -697,9 +697,12 @@ TEST("mission: C1M6 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     // Logmarken und Namen.
     CHECK_EQ(exe.cstring(0x57a040), std::string("C1M6 Changed State [%d]\n"));
     CHECK_EQ(exe.cstring(0x56dd54), std::string("Dropship complete!\n"));
-    for (const auto& [addr, note] : std::vector<std::pair<uint32_t, std::string>>{
-             {0x5690b8, "SS1"}, {0x56ddb8, "SS2"}, {0x579f80, "SS9"}, {0x56dd80, "SS3"}, {0x56dd68, "SS4"},
-             {0x56ddcc, "RZone"}})
+    for (const auto& [addr, note] : std::vector<std::pair<uint32_t, std::string>>{{0x5690b8, "SS1"},
+                                                                                  {0x56ddb8, "SS2"},
+                                                                                  {0x579f80, "SS9"},
+                                                                                  {0x56dd80, "SS3"},
+                                                                                  {0x56dd68, "SS4"},
+                                                                                  {0x56ddcc, "RZone"}})
         CHECK_EQ(exe.cstring(addr), note);
     const game::units::TypeCatalog types(game::units::type_table());
     CHECK_EQ(types.name_of(v.capture_weapon_a), std::string_view("ST_UNIT_TYPE_WEAPON_SPECIMENCAPTURE_0"));
@@ -760,7 +763,7 @@ TEST("mission: C1M6 Sequenzen und Rückholzone des Siegwegs gibt es in der Insta
         }
         bool camera_on = false;
         const size_t c = text->find("Name=Camera\r\n") != std::string::npos ? text->find("Name=Camera\r\n")
-                                                                             : text->find("Name=Camera\n");
+                                                                            : text->find("Name=Camera\n");
         if (c != std::string::npos) {
             const size_t end = text->find("[C", c);
             const std::string comp = text->substr(c, end == std::string::npos ? std::string::npos : end - c);

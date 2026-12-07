@@ -18,16 +18,16 @@ struct Error {
 };
 
 struct Diagnostic {
-    int line = 0;       // 1-basiert, 0 = ohne Zeile
-    std::string code;   // kurze Kennung, leer erlaubt
-    std::string text;   // lesbarer Text
+    int line = 0;      // 1-basiert, 0 = ohne Zeile
+    std::string code;  // kurze Kennung, leer erlaubt
+    std::string text;  // lesbarer Text
 };
 using Diagnostics = std::vector<Diagnostic>;
 
 template <typename T>
 class Result {
 public:
-    Result(T value) : value_(std::move(value)) {}         // NOLINT: implizit gewollt (return wert;)
+    Result(T value) : value_(std::move(value)) {}           // NOLINT: implizit gewollt (return wert;)
     Result(Error error) : error_(std::move(error.text)) {}  // NOLINT: implizit gewollt (return Error{"..."};)
 
     bool ok() const { return value_.has_value(); }

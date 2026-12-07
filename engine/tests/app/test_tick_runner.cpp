@@ -30,10 +30,17 @@ struct Recorder : restta::Task {
     std::function<void(Msg)> on_msg;
     int64_t on_message(TaskKernel&, Msg m, const MsgArgs&) override {
         switch (m) {
-        case Msg::MsTimer: out->push_back("ms"); break;
-        case Msg::FrameTimer: out->push_back("frame"); break;
-        case Msg::GraphicsReload: out->push_back("post"); break;
-        default: break;
+            case Msg::MsTimer:
+                out->push_back("ms");
+                break;
+            case Msg::FrameTimer:
+                out->push_back("frame");
+                break;
+            case Msg::GraphicsReload:
+                out->push_back("post");
+                break;
+            default:
+                break;
         }
         if (on_msg) on_msg(m);
         return 0;
@@ -45,12 +52,15 @@ struct Rig {
 
     // Legt einen Recorder an; Nachrichten landen in log.
     TaskId recorder(std::function<void(Msg)> on_msg = {}) {
-        kernel.register_class(0x50, [this, on_msg] {
-            auto r = std::make_unique<Recorder>();
-            r->out = &log;
-            r->on_msg = on_msg;
-            return r;
-        }, "Recorder");
+        kernel.register_class(
+            0x50,
+            [this, on_msg] {
+                auto r = std::make_unique<Recorder>();
+                r->out = &log;
+                r->on_msg = on_msg;
+                return r;
+            },
+            "Recorder");
         return kernel.spawn(0x50, TaskId{});
     }
     void mark(Phase p, const char* name) {
@@ -94,7 +104,8 @@ TEST("app: TickRunner Schritte eines Ticks in Reihenfolge, Flush nach jedem Schr
     const TickRunner::Pass p = rig.runner.pass(0.0);
     CHECK_EQ(p.ticks, 1);
     CHECK(p.drawn);
-    const std::vector<std::string> want = {"ms", "Input", "post", "frame", "A", "B", "C", "post", "D", "E", "Draw", "post"};
+    const std::vector<std::string> want = {"ms", "Input", "post", "frame", "A",    "B",
+                                           "C",  "post",  "D",    "E",     "Draw", "post"};
     CHECK_EQ(rig.log.size(), want.size());
     for (size_t i = 0; i < want.size() && i < rig.log.size(); ++i) CHECK_EQ(rig.log[i], want[i]);
 }

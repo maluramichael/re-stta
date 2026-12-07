@@ -62,8 +62,10 @@ TEST("game_data: Missionstext endet am ersten leeren oder fehlenden Wert") {
     CHECK_EQ(count_code(d, "mission_text.ignored"), 3);
     for (const auto& x : d) {
         if (x.code != "mission_text.ignored") continue;
-        if (x.text.find("line2") != std::string::npos && x.text.find("[Objectives]") != std::string::npos) CHECK_EQ(x.line, 4);
-        if (x.text.find("line2") != std::string::npos && x.text.find("[Briefing]") != std::string::npos) CHECK_EQ(x.line, 7);
+        if (x.text.find("line2") != std::string::npos && x.text.find("[Objectives]") != std::string::npos)
+            CHECK_EQ(x.line, 4);
+        if (x.text.find("line2") != std::string::npos && x.text.find("[Briefing]") != std::string::npos)
+            CHECK_EQ(x.line, 7);
         if (x.text.find("notiz") != std::string::npos) CHECK_EQ(x.line, 8);
     }
     // Fehlende Abschnitte: Text "\n" wie bei leerer API-Antwort.

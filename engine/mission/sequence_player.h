@@ -7,7 +7,8 @@
 // Ende 0xc13 ("Scripted Sequence Dying", scripted_sequence_message_51ac90) an ihren Besitzer.
 //
 // Schnittstelle in der Engine (Entscheidung 13.27): nur Ereignisse aus game/events.h, keine Marken je Level.
-//   ein   SequenceStart (a = Kennung, text = Pfad, b = Schalter kSequenceCamera/kSequenceLoop, unit/other = Darsteller),
+//   ein   SequenceStart (a = Kennung, text = Pfad, b = Schalter kSequenceCamera/kSequenceLoop, unit/other =
+//   Darsteller),
 //         SequenceStop (a), SequenceRate (a, value)
 //   aus   SequenceEnded (a, text) genau einmal je gestarteter Sequenz ohne kSequenceLoop (auch wenn die Datei fehlt:
 //         dann sofort, mit Logzeile), SequenceMessage (Nachrichten der Objekte an die Mission), DropshipLanded und
@@ -20,8 +21,9 @@
 // Ende, bei SequenceStop und im Destruktor ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei),
 // damit keine Sequenz die Eingabe bis zum Ende des Einsatzes sperrt (Befund nach Welle 7).
 //
-// Zeit: tick(seconds) mit der Dauer des Ticks ohne Zeitfaktor (0x51bbc0 nutzt frame_seconds_get, Befund w8-sequenzen); Umrechnung in Einheiten der Datei über
-// world::kSseTicksPerSecond. Phase D nach der Missionssteuerung (Ereignisse des Skripts aus demselben Tick).
+// Zeit: tick(seconds) mit der Dauer des Ticks ohne Zeitfaktor (0x51bbc0 nutzt frame_seconds_get, Befund w8-sequenzen);
+// Umrechnung in Einheiten der Datei über world::kSseTicksPerSecond. Phase D nach der Missionssteuerung (Ereignisse des
+// Skripts aus demselben Tick).
 //
 // Debug: Befehl "sequences" (nur lesen, 13.13): je laufender Sequenz Kennung, Pfad, Zeit, Länge, Objekte, Kamera.
 #pragma once
@@ -61,9 +63,9 @@ public:
     using Loader = std::function<Result<world::SseFile>(std::string_view path)>;
 
     struct Running {
-        int32_t id = 0;            // Kennung aus SequenceStart::a
+        int32_t id = 0;  // Kennung aus SequenceStart::a
         std::string path;
-        double time = 0.0;         // Einheiten der Datei
+        double time = 0.0;  // Einheiten der Datei
         double length = 0.0;
         double rate = 1.0;
         bool camera = false;

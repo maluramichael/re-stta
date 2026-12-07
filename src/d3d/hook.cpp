@@ -82,7 +82,8 @@ std::vector<uint32_t> highlow_relocs(HMODULE mod) {
         if (blk->SizeOfBlock < sizeof(IMAGE_BASE_RELOCATION)) break;
         auto* e = reinterpret_cast<uint16_t*>(blk + 1);
         for (size_t i = 0; i < (blk->SizeOfBlock - sizeof(IMAGE_BASE_RELOCATION)) / 2; ++i) {
-            if (e[i] >> 12 == IMAGE_REL_BASED_HIGHLOW) out.push_back(kGhidraBase + blk->VirtualAddress + (e[i] & 0xfff));
+            if (e[i] >> 12 == IMAGE_REL_BASED_HIGHLOW)
+                out.push_back(kGhidraBase + blk->VirtualAddress + (e[i] & 0xfff));
         }
         pos += blk->SizeOfBlock;
     }
@@ -132,7 +133,8 @@ void install_all(bool wiped) {
             log("FEHLER 0x%08x %s: VirtualProtect %lu\n", h.va, h.name, GetLastError());
             continue;
         }
-        int32_t rel = static_cast<int32_t>(reinterpret_cast<uintptr_t>(h.fn) - (reinterpret_cast<uintptr_t>(target) + 5));
+        int32_t rel =
+            static_cast<int32_t>(reinterpret_cast<uintptr_t>(h.fn) - (reinterpret_cast<uintptr_t>(target) + 5));
         target[0] = 0xE9;
         std::memcpy(target + 1, &rel, 4);
         VirtualProtect(target, 5, old, &old);
@@ -167,7 +169,8 @@ uint8_t* map_dll(const char* path) {
     const uint32_t size = nt->OptionalHeader.SizeOfImage;
     auto* base = static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(static_cast<uintptr_t>(kGhidraBase)), size,
                                                     MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
-    if (!base) base = static_cast<uint8_t*>(VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    if (!base)
+        base = static_cast<uint8_t*>(VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
     if (!base) return nullptr;
     std::memcpy(base, file.data(), nt->OptionalHeader.SizeOfHeaders);
     auto* sec = IMAGE_FIRST_SECTION(nt);
@@ -196,8 +199,9 @@ uint8_t* map_dll(const char* path) {
         auto* slots = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + imp->FirstThunk);
         for (; names->u1.AddressOfData; ++names, ++slots) {
             const bool by_ordinal = IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal);
-            const char* name = by_ordinal ? reinterpret_cast<const char*>(static_cast<uintptr_t>(IMAGE_ORDINAL32(names->u1.Ordinal)))
-                                          : reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name;
+            const char* name =
+                by_ordinal ? reinterpret_cast<const char*>(static_cast<uintptr_t>(IMAGE_ORDINAL32(names->u1.Ordinal)))
+                           : reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name;
             FARPROC fn = GetProcAddress(m, name);
             if (!fn) {
                 log("FEHLER: %s!%s für D3D_orig fehlt\n", dll, by_ordinal ? "#" : name);
@@ -252,7 +256,8 @@ void* orig_export(const char* name) {
     auto* ordinals = reinterpret_cast<uint16_t*>(base + exp->AddressOfNameOrdinals);
     auto* functions = reinterpret_cast<uint32_t*>(base + exp->AddressOfFunctions);
     for (uint32_t i = 0; i < exp->NumberOfNames; ++i) {
-        if (std::strcmp(reinterpret_cast<const char*>(base + names[i]), name) == 0) return base + functions[ordinals[i]];
+        if (std::strcmp(reinterpret_cast<const char*>(base + names[i]), name) == 0)
+            return base + functions[ordinals[i]];
     }
     log("FEHLER: Export %s fehlt in D3D_orig\n", name);
     return nullptr;
@@ -309,8 +314,8 @@ HMODULE ensure_orig() {
     if (!base && wiped) log("FEHLER: %s nicht angelegt, weiter mit D3D_orig.dll\n", kImageFile);
     g_mapped = base != nullptr;
     if (!base) {
-        // Ohne Image der Windows-Lader wie vor #3175 (Startcode läuft dabei im LoadLibraryA, Hooks danach): Hook-Betrieb
-        // und Gegenproben bleiben so auch unter XP beim geprüften Weg.
+        // Ohne Image der Windows-Lader wie vor #3175 (Startcode läuft dabei im LoadLibraryA, Hooks danach):
+        // Hook-Betrieb und Gegenproben bleiben so auch unter XP beim geprüften Weg.
         wiped = false;
         g_orig = LoadLibraryA("D3D_orig.dll");
         if (!g_orig) {
@@ -371,17 +376,19 @@ extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, con
     }
     std::unordered_set<uint32_t> hooked;
     for (const Hook& h : hooks()) hooked.insert(h.va);
-    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(file.data() + reinterpret_cast<IMAGE_DOS_HEADER*>(file.data())->e_lfanew);
+    auto* nt =
+        reinterpret_cast<IMAGE_NT_HEADERS32*>(file.data() + reinterpret_cast<IMAGE_DOS_HEADER*>(file.data())->e_lfanew);
     auto* sec = IMAGE_FIRST_SECTION(nt);
     size_t wiped = 0;
     for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
         if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
         wiped += re::wipe_bodies(file.data(), file.size(), kGhidraBase + sec->VirtualAddress, sec->PointerToRawData,
                                  sec->SizeOfRawData, kBodies, [&](uint32_t e) { return hooked.count(e) != 0; });
-        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit, liest
-        // und führt kein Nachbau mehr Originalbytes aus .text aus.
+        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit,
+        // liest und führt kein Nachbau mehr Originalbytes aus .text aus.
         if (wipe_text("d3d") && sec->PointerToRawData < file.size()) {
-            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData), static_cast<size_t>(file.size() - sec->PointerToRawData));
+            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData),
+                                          static_cast<size_t>(file.size() - sec->PointerToRawData));
             std::memset(file.data() + sec->PointerToRawData, 0xCC, len);
             wiped = len;
         }
@@ -397,9 +404,7 @@ extern "C" __declspec(dllexport) int __cdecl d3d_make_image(const char* src, con
     return static_cast<int>(wiped);
 }
 
-namespace d3d {
-
-}  // namespace d3d
+namespace d3d {}  // namespace d3d
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     // Statt FreeLibrary: Ende-Code der selbst angelegten DLL (CRT: Dateien schließen, Heap freigeben).

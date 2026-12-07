@@ -5,7 +5,8 @@
 //
 // Create im Original (Art 1, ab L_4edb41), Reihenfolge:
 //   1. 0x5b7e88 = self, Block 0x5b7e90 (0x205 Wörter) nullen; Optionen +0x10 an den Renderer; ObjectCull und
-//      ObjectRadius aus der Registry (Vorgaben 157 und 4); Frame-Zeitgeber timer_add_537610(self, 1, 0, 1) nach 0x5b7e90.
+//      ObjectRadius aus der Registry (Vorgaben 157 und 4); Frame-Zeitgeber timer_add_537610(self, 1, 0, 1) nach
+//      0x5b7e90.
 //   2. Übergang: send_1117_to_5b191c_52c9c0(10) (TransitionFlagA = 10 Schritte), send_1118_to_5b191c_52c9f0(0),
 //      Text 1 = Locale 0x415, frame_step_402410 (Bild 1).
 //   3. Zug laden (fn_4af440(0x5bb1a8) nach 0x5b7f24), Level +0xd8 in der Leveltabelle suchen und nach 0x5b7f28
@@ -85,8 +86,9 @@ constexpr std::string_view kLogFailed =
 constexpr std::string_view kLogLieutenantDead =
     ">[MISSIONCONTROLLER] The HUD has informed the mission controller that the lieutenant has died!";  // 0x584ee0
 constexpr std::string_view kLogRestart =
-    ">[MISSIONCONTROLLER] The mission controller has been informed that the player wants to restart the mission!";  // 0x584e74
-constexpr std::string_view kLogExit = ">Exiting mission controller<";    // 0x5851c4 (Destroy, Anfang)
+    ">[MISSIONCONTROLLER] The mission controller has been informed that the player wants to restart the "
+    "mission!";                                                           // 0x584e74
+constexpr std::string_view kLogExit = ">Exiting mission controller<";     // 0x5851c4 (Destroy, Anfang)
 constexpr std::string_view kLogExited = ">!Exiting mission controller<";  // 0x585100 (Destroy, Ende)
 constexpr std::string_view kLogPurging = ">Purging all texture data...";  // 0x5850e0 (Destroy, danach)
 
@@ -114,24 +116,36 @@ int loading_text_line(int done, int n) {
 
 std::string_view outcome_name(MissionOutcome o) {
     switch (o) {
-        case MissionOutcome::Running: return "läuft";
-        case MissionOutcome::Won: return "gewonnen";
-        case MissionOutcome::Lost: return "verloren";
-        case MissionOutcome::Aborted: return "abgebrochen";
-        case MissionOutcome::Restart: return "Neustart";
-        case MissionOutcome::LieutenantDead: return "Leutnant tot";
+        case MissionOutcome::Running:
+            return "läuft";
+        case MissionOutcome::Won:
+            return "gewonnen";
+        case MissionOutcome::Lost:
+            return "verloren";
+        case MissionOutcome::Aborted:
+            return "abgebrochen";
+        case MissionOutcome::Restart:
+            return "Neustart";
+        case MissionOutcome::LieutenantDead:
+            return "Leutnant tot";
     }
     return "?";
 }
 
 std::string_view original_end_line(MissionOutcome o) {
     switch (o) {
-        case MissionOutcome::Won: return kLogSuccess;
-        case MissionOutcome::Lost: return kLogFailed;
-        case MissionOutcome::Aborted: return kLogQuit;
-        case MissionOutcome::Restart: return kLogRestart;
-        case MissionOutcome::LieutenantDead: return kLogLieutenantDead;
-        case MissionOutcome::Running: break;
+        case MissionOutcome::Won:
+            return kLogSuccess;
+        case MissionOutcome::Lost:
+            return kLogFailed;
+        case MissionOutcome::Aborted:
+            return kLogQuit;
+        case MissionOutcome::Restart:
+            return kLogRestart;
+        case MissionOutcome::LieutenantDead:
+            return kLogLieutenantDead;
+        case MissionOutcome::Running:
+            break;
     }
     return {};
 }
@@ -181,13 +195,13 @@ private:
     MissionHost& host_;
     std::unique_ptr<MissionScene> scene_;
     std::vector<uint32_t> hooks_;
-    std::string level_;  // Name für das Log
-    bool ended_ = false;     // Ausgang steht fest (0x5b8608 im Original): keine Eingabe, kein zweites Ende
-    bool fading_ = false;    // Schlussblende läuft, Ergebnis wartet in result_
-    bool finished_ = false;  // Ergebnis an die Wurzel geschickt
+    std::string level_;         // Name für das Log
+    bool ended_ = false;        // Ausgang steht fest (0x5b8608 im Original): keine Eingabe, kein zweites Ende
+    bool fading_ = false;       // Schlussblende läuft, Ergebnis wartet in result_
+    bool finished_ = false;     // Ergebnis an die Wurzel geschickt
     bool tick_hooked_ = false;  // Einhänger über add_tick (sonst fragt die Eingabe die Blende ab)
     int64_t result_ = 0;
-    int text_line_ = -1;     // zuletzt gesetzter Text 1
+    int text_line_ = -1;  // zuletzt gesetzter Text 1
 };
 
 void MissionTask::on_create() {
@@ -205,7 +219,8 @@ void MissionTask::on_create() {
         } else if (load(*level)) {
             scene_->start();
             // ABWEICHUNG: Das Original ruft in Create kein frame_stats_warmup (erst nach der Schlussblende); die feste
-            // Uhr der Engine hat nach dem Laden aber einen großen Rückstand, den settle_clock verwirft (architektur.md 3).
+            // Uhr der Engine hat nach dem Laden aber einen großen Rückstand, den settle_clock verwirft (architektur.md
+            // 3).
             host_.settle_clock();
             hook_scene();
         }
@@ -225,8 +240,8 @@ bool MissionTask::load(const LevelEntry& level) {
     const TaskId tr = host_.transition();
     // Werte des Originals: Flag A = 10 (feste Zahl der Abschnitte von fn_4edb00), Flag B = 0, Text 1 = 0x415, dann je
     // Abschnitt vor dem Bild B = 2, 3, ..., 10 (1 fehlt) und Text 0x416 bis 0x41e, 11 Bilder. Hier Flag A = Zahl der
-    // Ladeschritte der Szene, ein Bild vor dem ersten und nach jedem Schritt (n + 1 Bilder); mit 10 Schritten (die Szene
-    // der Engine folgt den Abschnitten von fn_4edb00) sind Flags, Texte und Bilder dieselben. Der Balken
+    // Ladeschritte der Szene, ein Bild vor dem ersten und nach jedem Schritt (n + 1 Bilder); mit 10 Schritten (die
+    // Szene der Engine folgt den Abschnitten von fn_4edb00) sind Flags, Texte und Bilder dieselben. Der Balken
     // (ui/loading_screen, 0x52c760: B / A) läuft wie im Original von leer bis voll. Text 2 (Titel des Levels, 0x1116)
     // setzt der Task nicht: Er erscheint im Original nie (architektur.md 16).
     game::transition_swap_flag_a(kernel_, tr, n);
@@ -342,7 +357,8 @@ void MissionTask::end(MissionOutcome o, bool original_line) {
     // Schlussblende wie input_dispatch_1014_5b7e88_4f2140(code): auf Schwarz in 0x5b7f10 = 1.0 s, Ende erst danach
     // (FadeDone, L_4ef820). Ein Abbruch beim Laden (original_line false) hat keine Welt zu verdunkeln und endet sofort.
     // ABWEICHUNG: Bei 2 (Ziele verfehlt) und 3 (Leutnant tot) zeigt das Original vorher den Bildschirm 0x35 (Handler
-    // 0x530d80, Musik 2) und blendet erst nach dessen Ende ab; den Bildschirm gibt es noch nicht, darum gleich die Blende.
+    // 0x530d80, Musik 2) und blendet erst nach dessen Ende ab; den Bildschirm gibt es noch nicht, darum gleich die
+    // Blende.
     if (original_line && host_.begin_end_fade(kEndFadeSeconds)) {
         fading_ = true;
         return;
@@ -369,7 +385,7 @@ void MissionTask::on_destroy() {
     ended_ = true;
     finished_ = true;
     host_.log_line(kLogExit);
-    unhook();       // erst die Einhänger, damit niemand die Szene mehr ruft
+    unhook();        // erst die Einhänger, damit niemand die Szene mehr ruft
     scene_.reset();  // dann die Szene (Welt, Terrain, Einheiten des Einsatzes)
     host_.log_line(kLogExited);
     // Texturen frei: Die Logzeile steht an ihrer Stelle; freigegeben wird in der Engine beim folgenden GraphicsReload
@@ -381,12 +397,18 @@ void MissionTask::on_destroy() {
 
 int64_t outcome_result(MissionOutcome outcome) {
     switch (outcome) {
-        case MissionOutcome::Running: return -1;
-        case MissionOutcome::Aborted: return 0;  // 0x924(0): Spieler bricht ab
-        case MissionOutcome::Won: return 1;      // 0x924(1): Ziele erreicht
-        case MissionOutcome::Lost: return 2;     // 0x924(2): Ziele verfehlt
-        case MissionOutcome::LieutenantDead: return 3;  // 0x924(3): Leutnant tot (Vorbereitung Welle 6)
-        case MissionOutcome::Restart: return game::kMissionRestart;  // 0x924(4)
+        case MissionOutcome::Running:
+            return -1;
+        case MissionOutcome::Aborted:
+            return 0;  // 0x924(0): Spieler bricht ab
+        case MissionOutcome::Won:
+            return 1;  // 0x924(1): Ziele erreicht
+        case MissionOutcome::Lost:
+            return 2;  // 0x924(2): Ziele verfehlt
+        case MissionOutcome::LieutenantDead:
+            return 3;  // 0x924(3): Leutnant tot (Vorbereitung Welle 6)
+        case MissionOutcome::Restart:
+            return game::kMissionRestart;  // 0x924(4)
     }
     return -1;
 }

@@ -13,11 +13,21 @@ template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
-uint8_t* bytes_at(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
-int ip(const void* p) { return static_cast<int>(reinterpret_cast<intptr_t>(p)); }
-void* vp(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
-int fbits(float f) { return std::bit_cast<int>(f); }
-float bitsf(int v) { return std::bit_cast<float>(v); }
+uint8_t* bytes_at(void* p, int offset) {
+    return static_cast<uint8_t*>(p) + offset;
+}
+int ip(const void* p) {
+    return static_cast<int>(reinterpret_cast<intptr_t>(p));
+}
+void* vp(int v) {
+    return reinterpret_cast<void*>(static_cast<intptr_t>(v));
+}
+int fbits(float f) {
+    return std::bit_cast<int>(f);
+}
+float bitsf(int v) {
+    return std::bit_cast<float>(v);
+}
 void copy3(void* dst, const void* src) {
     at<int>(dst, 0) = static_cast<const int*>(src)[0];
     at<int>(dst, 4) = static_cast<const int*>(src)[1];
@@ -41,7 +51,8 @@ auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
 auto* const fpu_cos = re::orig<float __cdecl(float)>(0x53c9d0);
 auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);
 auto* const fn_49fc60 =
-    re::orig<int __cdecl(void*, int, int, int, const void*, const void*, const void*, void*, void*, int*, int)>(0x49fc60);
+    re::orig<int __cdecl(void*, int, int, int, const void*, const void*, const void*, void*, void*, int*, int)>(
+        0x49fc60);
 auto* const frame_seconds_avg = re::orig<float __cdecl()>(0x533f10);
 auto* const global_5b7f18_get = re::orig<int __cdecl()>(0x4f0090);
 auto* const global_5b7f28_addr = re::orig<void* __cdecl()>(0x4f00d0);
@@ -156,8 +167,8 @@ int __cdecl path_node_advance_438b00(void* p, void* node) {
     if (at<int>(p, 0x124) == 0) {
         next = path_name_collect_43fbd0(field8_of_field2c_of_dispatch_43fb00(), at<void*>(p, 0x120), 1);
     } else {
-        next = foreach_others_collect_43fb90(field8_of_field2c_of_dispatch_43fb00(), at<int>(p, 0x120),
-                                             at<int>(p, 0x124));
+        next =
+            foreach_others_collect_43fb90(field8_of_field2c_of_dispatch_43fb00(), at<int>(p, 0x120), at<int>(p, 0x124));
     }
     if (next == 0) {
         if (at<uint8_t>(p, 0x12c) & 1) {
@@ -196,82 +207,83 @@ int __cdecl node_walk_state_438e40(void* p, void* node, int* st) {
             at<uint32_t>(p, 0x58) &= 0xbfffffffu;
         }
         switch (st[0]) {
-        case 1: {
-            if (fn_43e730(p, static_cast<uint8_t*>(vp(st[1])) + 0x28) == 0) return list_delete_wrapped_4392a0(node);
-            uint8_t* o = at<uint8_t*>(p, 0x2c);
-            at<int>(at<void*>(o, 0xc4), 0x50) = at<int>(vp(st[1]), 0x34);
-            at<int>(p, 0x60) = 1;
-            at<int>(p, 0x64) = 1;
-            st[0] = 2;
-            return ip(o);
-        }
-        case 2: {
-            const uint32_t f = at<uint32_t>(p, 0x58);
-            at<int>(p, 0x60) = 1;
-            at<int>(p, 0x64) = 1;
-            if (!(f & 0x10000)) st[0] = 3;
-            return static_cast<int>(f);
-        }
-        case 3: {
-            target_stop_43e890(p);
-            const uint32_t f = at<uint32_t>(p, 0x5c) | 0x40;
-            at<int>(p, 0x60) = 1;
-            at<int>(p, 0x64) = 1;
-            at<uint32_t>(p, 0x5c) = f;
-            st[0] = 4;
-            return static_cast<int>(f);
-        }
-        case 4: {
-            if (at<uint8_t>(p, 0x5c) & 0x40) return 3;
-            void* n = vp(st[1]);
-            st[2] = 0;
-            if (at<int>(n, 0x98) > 1) {
-                if (at<uint8_t>(n, 0x20) & 1) st[2] = 1;
-                st[0] = 5;
-                return ip(n);
+            case 1: {
+                if (fn_43e730(p, static_cast<uint8_t*>(vp(st[1])) + 0x28) == 0) return list_delete_wrapped_4392a0(node);
+                uint8_t* o = at<uint8_t*>(p, 0x2c);
+                at<int>(at<void*>(o, 0xc4), 0x50) = at<int>(vp(st[1]), 0x34);
+                at<int>(p, 0x60) = 1;
+                at<int>(p, 0x64) = 1;
+                st[0] = 2;
+                return ip(o);
             }
-            const int up = at<int>(n, 0x10);
-            if (up == 0) {
-                st[0] = 5;
-                return 0;
+            case 2: {
+                const uint32_t f = at<uint32_t>(p, 0x58);
+                at<int>(p, 0x60) = 1;
+                at<int>(p, 0x64) = 1;
+                if (!(f & 0x10000)) st[0] = 3;
+                return static_cast<int>(f);
             }
-            st[1] = up;
-            st[0] = 1;
-            return up;
-        }
-        case 5: {
-            at<uint32_t>(p, 0x58) &= 0xfffffff7u;
-            const double d = vec3_dist_sq_53c960(&at<float>(at<void*>(p, 0x2c), 0x20), &at<float>(at<void*>(p, 0x10c), 0x28));
-            const double r = at<float>(at<void*>(p, 0x10c), 0x34);
-            if (!(d > r * r)) {
-                st[0] = 6;
-                continue;
+            case 3: {
+                target_stop_43e890(p);
+                const uint32_t f = at<uint32_t>(p, 0x5c) | 0x40;
+                at<int>(p, 0x60) = 1;
+                at<int>(p, 0x64) = 1;
+                at<uint32_t>(p, 0x5c) = f;
+                st[0] = 4;
+                return static_cast<int>(f);
             }
-            if (fn_43e730(p, at<uint8_t*>(p, 0x10c) + 0x28) == 0) return list_delete_wrapped_4392a0(node);
-            uint8_t* o = at<uint8_t*>(p, 0x2c);
-            const int v = at<int>(o, 0xb8);
-            at<int>(at<void*>(o, 0xc4), 0x50) = v;
-            at<int>(p, 0x60) = 1;
-            at<int>(p, 0x64) = 1;
-            return v;
-        }
-        case 6: {
-            target_stop_43e890(p);
-            const uint32_t f58 = at<uint32_t>(p, 0x58) | 0x11;
-            const uint32_t f5c = at<uint32_t>(p, 0x5c) | 0x40;
-            at<int>(p, 0x60) = 8;
-            at<int>(p, 0x64) = 1;
-            at<uint32_t>(p, 0x58) = f58;
-            at<uint32_t>(p, 0x5c) = f5c;
-            st[0] = 7;
-            return static_cast<int>(f5c);
-        }
-        case 7:
-            if (at<uint8_t>(p, 0x5c) & 0x40) return 6;
-            if (st[2] != 0) targets_start_43f070(at<void*>(p, 0x10c), 0);
-            return list_delete_wrapped_4392a0(node);
-        default:
-            return st[0] - 1;
+            case 4: {
+                if (at<uint8_t>(p, 0x5c) & 0x40) return 3;
+                void* n = vp(st[1]);
+                st[2] = 0;
+                if (at<int>(n, 0x98) > 1) {
+                    if (at<uint8_t>(n, 0x20) & 1) st[2] = 1;
+                    st[0] = 5;
+                    return ip(n);
+                }
+                const int up = at<int>(n, 0x10);
+                if (up == 0) {
+                    st[0] = 5;
+                    return 0;
+                }
+                st[1] = up;
+                st[0] = 1;
+                return up;
+            }
+            case 5: {
+                at<uint32_t>(p, 0x58) &= 0xfffffff7u;
+                const double d =
+                    vec3_dist_sq_53c960(&at<float>(at<void*>(p, 0x2c), 0x20), &at<float>(at<void*>(p, 0x10c), 0x28));
+                const double r = at<float>(at<void*>(p, 0x10c), 0x34);
+                if (!(d > r * r)) {
+                    st[0] = 6;
+                    continue;
+                }
+                if (fn_43e730(p, at<uint8_t*>(p, 0x10c) + 0x28) == 0) return list_delete_wrapped_4392a0(node);
+                uint8_t* o = at<uint8_t*>(p, 0x2c);
+                const int v = at<int>(o, 0xb8);
+                at<int>(at<void*>(o, 0xc4), 0x50) = v;
+                at<int>(p, 0x60) = 1;
+                at<int>(p, 0x64) = 1;
+                return v;
+            }
+            case 6: {
+                target_stop_43e890(p);
+                const uint32_t f58 = at<uint32_t>(p, 0x58) | 0x11;
+                const uint32_t f5c = at<uint32_t>(p, 0x5c) | 0x40;
+                at<int>(p, 0x60) = 8;
+                at<int>(p, 0x64) = 1;
+                at<uint32_t>(p, 0x58) = f58;
+                at<uint32_t>(p, 0x5c) = f5c;
+                st[0] = 7;
+                return static_cast<int>(f5c);
+            }
+            case 7:
+                if (at<uint8_t>(p, 0x5c) & 0x40) return 6;
+                if (st[2] != 0) targets_start_43f070(at<void*>(p, 0x10c), 0);
+                return list_delete_wrapped_4392a0(node);
+            default:
+                return st[0] - 1;
         }
     }
 }
@@ -291,8 +303,8 @@ int __cdecl fn_4395c0(void* p, int kind_arg) {
     if (kind_arg != 0) {
         kind = kind_arg;
     } else {
-        const bool room = at<int>(p, 0x128) < at<int>(p, 0x12c) ||
-                          at<int>(p, 0x130) < at<int>(p, 0x134 + at<int>(p, 0x90) * 4);
+        const bool room =
+            at<int>(p, 0x128) < at<int>(p, 0x12c) || at<int>(p, 0x130) < at<int>(p, 0x134 + at<int>(p, 0x90) * 4);
         if (room && at<int>(p, 0x140) != 0 && !(at<uint32_t>(p, 0x18) & 0x1000000)) {
             const uint32_t f = at<uint32_t>(p, 0x18);
             const int left = at<int>(p, 0x140);
@@ -348,8 +360,7 @@ RE_HOOK(0x4395c0, fn_4395c0, "83 ec 50 53 56 57");
 // FUNCTION: STTA 0x439810
 void __cdecl place_at_random_ring_439810(void* n, void* e) {
     if (!n || !e) return;
-    const float ang =
-        static_cast<float>(static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c47c);
+    const float ang = static_cast<float>(static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c47c);
     const int h = input_dispatch(at<int>(e, 0xc8), 0x21, 0, 0);
     float dir[3];
     dir[0] = -fpu_sin(ang);
@@ -363,8 +374,8 @@ void __cdecl place_at_random_ring_439810(void* n, void* e) {
     int out[3] = {};
     int out2[3] = {};
     int slot = ip(e);  // Stapelplatz des zweiten Arguments, dient fn_49fc60 als Ausgabe
-    fn_49fc60(g_node_5d20fc, at<int>(n, 0x24), at<int>(at<void*>(e, 0xc4), 0x10), h, bytes_at(n, 0x28), pos, dir,
-              out, out2, &slot, 3);
+    fn_49fc60(g_node_5d20fc, at<int>(n, 0x24), at<int>(at<void*>(e, 0xc4), 0x10), h, bytes_at(n, 0x28), pos, dir, out,
+              out2, &slot, 3);
     input_dispatch(at<int>(e, 0xc8), 0x13, ip(out), 0);
 }
 RE_HOOK(0x439810, place_at_random_ring_439810, "83 ec 30 53 56 8b 74 24 3c");
@@ -381,8 +392,8 @@ void __cdecl spawn_pos_random_439940(void* p, void* e, float* out) {
     } else if (mode == 1) {
         spread = 0.5f;
     }
-    float dist = static_cast<float>(static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c344 +
-                                    g_float_55c3ec);
+    float dist =
+        static_cast<float>(static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c344 + g_float_55c3ec);
     if (at<uint32_t>(p, 0x18) & 0x4000) dist = static_cast<float>(static_cast<double>(dist) + dist);
     const int h = input_dispatch(at<int>(e, 0xc8), 0x21, 0, 0);
     float base[3];
@@ -391,8 +402,8 @@ void __cdecl spawn_pos_random_439940(void* p, void* e, float* out) {
     } else {
         copy3(base, at<uint8_t*>(p, 0) + 0x20);
     }
-    const float ang = static_cast<float>(
-        (static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * 2.0 - g_float_one) * spread);
+    const float ang =
+        static_cast<float>((static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * 2.0 - g_float_one) * spread);
     const float t1 = static_cast<float>(static_cast<double>(fpu_cos(ang)) * at<float>(p, 0x58));
     const float dx = static_cast<float>(t1 - static_cast<double>(fpu_sin(ang)) * at<float>(p, 0x5c));
     const float t2 = static_cast<float>(static_cast<double>(fpu_cos(ang)) * at<float>(p, 0x5c));
@@ -479,8 +490,7 @@ int __cdecl erupt_start_43afc0(void* p, int a2, int a3) {
         at<int>(p, 0x38) = 0;
         return list_remove_all_by_owner_494c30(at<int>(at<void*>(p, 0), 0x10));
     }
-    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x34), at<int>(p, 0x44), 0xffffffffu, cb_53f5d0, 0, 9,
-                                        0x3e99999a);
+    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x34), at<int>(p, 0x44), 0xffffffffu, cb_53f5d0, 0, 9, 0x3e99999a);
     spw_field_set_float_scaled_5402d0(at<void*>(p, 0x34), at<uint32_t>(p, 0x44), 0.0f);
     at<int>(p, 0xc) = 1;
     at<uint32_t>(p, 0x38) = 0x41000000;  // 8.0
@@ -525,20 +535,20 @@ int __cdecl random_child_effect_43b130(void* p) {
     s[14] = 0x3e99999a;  // 0.3
     s[16] = table_5bb148_int(0xd);
     s[17] = 0xe;
-    s[18] = 0x41c80000;  // 25.0
-    s[19] = 0x40200000;  // 2.5
-    s[23] = 0x3f800000;  // 1.0
+    s[18] = 0x41c80000;                     // 25.0
+    s[19] = 0x40200000;                     // 2.5
+    s[23] = 0x3f800000;                     // 1.0
     s[25] = static_cast<int>(0xc0800000u);  // -4.0
-    s[26] = 0x40800000;  // 4.0
-    s[27] = 0x3f4ccccd;  // 0.8
-    s[28] = 0x3f800000;  // 1.0
+    s[26] = 0x40800000;                     // 4.0
+    s[27] = 0x3f4ccccd;                     // 0.8
+    s[28] = 0x3f800000;                     // 1.0
     return input_dispatch(global_5b7ee4_get(), 0x1c13, ip(s), 0);
 }
 RE_HOOK(0x43b130, random_child_effect_43b130, "81 ec b8 00 00 00 56");
 
 // Text (cfg+0x114, Länge cfg+0x110) zeilenweise in Kleinbuchstaben lesen; Zeilen über 2 Zeichen, die nicht gleich
-// dem String 0x5604e8 sind, gegen die 22 Schlüsselwörter der Tabelle 0x563b40 prüfen und bughole_read_key_43bae0(a1, a2, Index,
-// Zeile) aufrufen (vor dem ersten Index 4 einmal Nachricht 0x34a an a1), sonst Logeintrag.
+// dem String 0x5604e8 sind, gegen die 22 Schlüsselwörter der Tabelle 0x563b40 prüfen und bughole_read_key_43bae0(a1,
+// a2, Index, Zeile) aufrufen (vor dem ersten Index 4 einmal Nachricht 0x34a an a1), sonst Logeintrag.
 // FUNCTION: STTA 0x43b990
 void __cdecl bughole_text_parse_43b990(int a1, int a2, void* cfg) {
     const char* text = at<const char*>(cfg, 0x114);
@@ -722,15 +732,13 @@ void __cdecl velocity_step_43d890(void* p, float dt) {
         const uint32_t f = at<uint32_t>(p, 0x58);
         if (at<int>(p, 0x60) == 0x18) {
             if (f & 0x4000) {
-                at<float>(p, 0x88) =
-                    static_cast<float>(at<float>(p, 0x88) - static_cast<double>(dt) * g_float_55c464);
+                at<float>(p, 0x88) = static_cast<float>(at<float>(p, 0x88) - static_cast<double>(dt) * g_float_55c464);
             } else {
                 reset_state_434800(p);
             }
         } else {
             if (f & 0x4000) {
-                at<float>(p, 0x88) =
-                    static_cast<float>(at<float>(p, 0x88) - static_cast<double>(dt) * g_float_55c464);
+                at<float>(p, 0x88) = static_cast<float>(at<float>(p, 0x88) - static_cast<double>(dt) * g_float_55c464);
             } else {
                 const double x = at<float>(p, 0x80);
                 const double y = at<float>(p, 0x84);
@@ -778,58 +786,58 @@ void __cdecl fn_43dec0(void* p, int idx, const char* line) {
     int val = 0;  // im Original ohne Vorbelegung
     char name[1024];
     switch (idx) {
-    case 1:
-        crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &val);
-        if (static_cast<uint32_t>(val) < 3 && val != 0) {
-            at<int>(p, 0x18) = val;
-            dispatch_22b_clear_dc_434c90(p);
-            list_reset_set_14_439510(p, val, 0x43d030);
-        }
-        return;
-    case 2:
-        crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &val);
-        at<int>(p, 0xb8) = val;
-        keyed_list_add_49b340(send_122_49ab00(), at<int>(p, 0x2c), val);
-        return;
-    case 3: {
-        float* r = &at<float>(p, 0xbc);
-        crt_sscanf_54d6d9(line, s_fmt_s_eq_f_564378, name, r);
-        *r = static_cast<float>(static_cast<double>(*r) * *r);
-        return;
-    }
-    case 4:
-        crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &at<int>(p, 0x54));
-        return;
-    case 5: {
-        void* q = at<void*>(p, 0x100);
-        crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &val);
-        if (val > 5) val = 5;
-        at<int>(p, 0x54) = val;
-        if (q) {
-            const int t = static_cast<int>(at<float>(at<void*>(p, 0x2c), 0x8c));  // __ftol
-            at<int>(q, 0x1fc) = t;
-            const int v = t + at<int>(p, 0x54) * 5;
-            at<int>(q, 0x1fc) = v;
-            at<int>(q, 0x200) = v;
-        }
-        return;
-    }
-    case 6: {
-        const int type = at<int>(at<void*>(p, 0x2c), 0x1c);
-        if (type != 0xd && type != 0xe) {
-            bt_log(s_BUG_UNIT_Bug_text_file_contain_5646e4);
+        case 1:
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &val);
+            if (static_cast<uint32_t>(val) < 3 && val != 0) {
+                at<int>(p, 0x18) = val;
+                dispatch_22b_clear_dc_434c90(p);
+                list_reset_set_14_439510(p, val, 0x43d030);
+            }
+            return;
+        case 2:
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &val);
+            at<int>(p, 0xb8) = val;
+            keyed_list_add_49b340(send_122_49ab00(), at<int>(p, 0x2c), val);
+            return;
+        case 3: {
+            float* r = &at<float>(p, 0xbc);
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_f_564378, name, r);
+            *r = static_cast<float>(static_cast<double>(*r) * *r);
             return;
         }
-        if (crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &val) == 2) {
+        case 4:
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &at<int>(p, 0x54));
+            return;
+        case 5: {
             void* q = at<void*>(p, 0x100);
-            if (q) at<int>(q, 0x30c) = val;
-        } else {
-            bt_log(s_BUG_UNIT_Failed_to_parse_line_5646bc, line);
+            crt_sscanf_54d6d9(line, s_fmt_s_eq_i_564344, name, &val);
+            if (val > 5) val = 5;
+            at<int>(p, 0x54) = val;
+            if (q) {
+                const int t = static_cast<int>(at<float>(at<void*>(p, 0x2c), 0x8c));  // __ftol
+                at<int>(q, 0x1fc) = t;
+                const int v = t + at<int>(p, 0x54) * 5;
+                at<int>(q, 0x1fc) = v;
+                at<int>(q, 0x200) = v;
+            }
+            return;
         }
-        return;
-    }
-    default:
-        return;
+        case 6: {
+            const int type = at<int>(at<void*>(p, 0x2c), 0x1c);
+            if (type != 0xd && type != 0xe) {
+                bt_log(s_BUG_UNIT_Bug_text_file_contain_5646e4);
+                return;
+            }
+            if (crt_sscanf_54d6d9(line, s_fmt_s_eq_d_5643c8, name, &val) == 2) {
+                void* q = at<void*>(p, 0x100);
+                if (q) at<int>(q, 0x30c) = val;
+            } else {
+                bt_log(s_BUG_UNIT_Failed_to_parse_line_5646bc, line);
+            }
+            return;
+        }
+        default:
+            return;
     }
 }
 RE_HOOK(0x43dec0, fn_43dec0, "8b 44 24 08 81 ec 04 04 00 00");

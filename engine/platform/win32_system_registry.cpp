@@ -18,7 +18,9 @@ std::wstring widen(std::string_view s) {
     return w;
 }
 
-HKEY hive(Root root) { return root == Root::LocalMachine ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER; }
+HKEY hive(Root root) {
+    return root == Root::LocalMachine ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+}
 
 // Liest einen Wert ganz: Typ und Bytes. false, wenn Schlüssel oder Wert fehlen.
 bool query(Root root, std::string_view key, std::string_view value, DWORD& type, std::vector<uint8_t>& out) {

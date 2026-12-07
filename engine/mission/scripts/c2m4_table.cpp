@@ -30,8 +30,18 @@ constexpr std::array<C2Sequence, 18> kSequences = {{
     {0x572f88, "Export/SSE/c2m4/c2m4_SS5.SSE", true},
     {0x572f44, "Export/SSE/c2m4/c2m4_RetBoatIn.SSE", false},
     {0x572f20, "Export/SSE/c2m4/c2m4_RetBoatOUT.SSE", true},
-    kFarmIn, kFarmIn, kFarmIn, kFarmIn, kFarmIn, kFarmIn,
-    kFarmOut, kFarmOut, kFarmOut, kFarmOut, kFarmOut, kFarmOut,
+    kFarmIn,
+    kFarmIn,
+    kFarmIn,
+    kFarmIn,
+    kFarmIn,
+    kFarmIn,
+    kFarmOut,
+    kFarmOut,
+    kFarmOut,
+    kFarmOut,
+    kFarmOut,
+    kFarmOut,
 }};
 
 constexpr C2m4Values kValues = {
@@ -60,8 +70,14 @@ constexpr C2m4Values kValues = {
 
 }  // namespace
 
-std::span<const C2Dialogue> c2m4_dialogues() { return kDialogues; }
-std::span<const C2Sequence> c2m4_sequences() { return kSequences; }
-const C2m4Values& c2m4_values() { return kValues; }
+std::span<const C2Dialogue> c2m4_dialogues() {
+    return kDialogues;
+}
+std::span<const C2Sequence> c2m4_sequences() {
+    return kSequences;
+}
+const C2m4Values& c2m4_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

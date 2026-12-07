@@ -22,8 +22,9 @@ std::string lower(std::string_view s) {
 
 // Windows-1252, 0x80 bis 0x9f; 0 = dort nicht belegt (dann gilt der gleichnamige Codepunkt).
 constexpr uint16_t kCp1252High[32] = {
-    0x20ac, 0,      0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017d, 0,
-    0,      0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0,      0x017e, 0x0178,
+    0x20ac, 0,      0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160,
+    0x2039, 0x0152, 0,      0x017d, 0,      0,      0x2018, 0x2019, 0x201c, 0x201d, 0x2022,
+    0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0,      0x017e, 0x0178,
 };
 
 void append_utf8(std::string& out, uint32_t cp) {
@@ -59,9 +60,12 @@ bool parse_int(std::string_view s, int& out) {
     for (; i < s.size(); ++i) {
         const char c = s[i];
         int d = -1;
-        if (c >= '0' && c <= '9') d = c - '0';
-        else if (base == 16 && c >= 'a' && c <= 'f') d = c - 'a' + 10;
-        else if (base == 16 && c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        if (c >= '0' && c <= '9')
+            d = c - '0';
+        else if (base == 16 && c >= 'a' && c <= 'f')
+            d = c - 'a' + 10;
+        else if (base == 16 && c >= 'A' && c <= 'F')
+            d = c - 'A' + 10;
         if (d < 0) return false;
         v = v * base + d;
         if (v > static_cast<long long>(INT_MAX) + 1) return false;
@@ -92,7 +96,9 @@ const std::string& Args::operator[](size_t i) const {
     return i < words_.size() ? words_[i] : kEmpty;
 }
 
-bool Args::quoted(size_t i) const { return i < quoted_.size() && quoted_[i]; }
+bool Args::quoted(size_t i) const {
+    return i < quoted_.size() && quoted_[i];
+}
 
 std::optional<int> Args::integer(size_t i) const {
     int v = 0;
@@ -211,7 +217,9 @@ void Output::line(std::string_view text) {
     }
 }
 
-void Output::error(std::string_view text) { emit("FEHLER: " + std::string(text), true); }
+void Output::error(std::string_view text) {
+    emit("FEHLER: " + std::string(text), true);
+}
 
 void Output::print(const char* fmt, ...) {
     char buf[2048];
@@ -323,15 +331,21 @@ std::vector<Registry::Info> Registry::list() const {
     return out;
 }
 
-Registry* active() { return g_active; }
-void set_active(Registry* registry) { g_active = registry; }
+Registry* active() {
+    return g_active;
+}
+void set_active(Registry* registry) {
+    g_active = registry;
+}
 
 // ---------------------------------------------------------------- Runner
 
 Runner::Runner(const Registry& registry, std::string label, bool line_numbers)
     : registry_(registry), label_(std::move(label)), line_numbers_(line_numbers) {}
 
-void Runner::add_line(std::string_view line) { script_.add(++numbered_, line); }
+void Runner::add_line(std::string_view line) {
+    script_.add(++numbered_, line);
+}
 
 void Runner::add_text(std::string_view text) {
     size_t start = 0;
@@ -411,17 +425,20 @@ Runner::State Runner::step(Output& out) {
         }
         Outcome o = (*h)(parsed->args, out);
         switch (o.kind()) {
-        case Outcome::Kind::Done: break;
-        case Outcome::Kind::Failed: fail(out, o.message()); return state_;
-        case Outcome::Kind::Quit:
-            quit_code_ = o.code();
-            state_ = State::Quit;
-            return state_;
-        case Outcome::Kind::Pending:
-            waiting_ = std::move(o);
-            waited_ = 0;
-            state_ = State::Waiting;
-            return state_;
+            case Outcome::Kind::Done:
+                break;
+            case Outcome::Kind::Failed:
+                fail(out, o.message());
+                return state_;
+            case Outcome::Kind::Quit:
+                quit_code_ = o.code();
+                state_ = State::Quit;
+                return state_;
+            case Outcome::Kind::Pending:
+                waiting_ = std::move(o);
+                waited_ = 0;
+                state_ = State::Waiting;
+                return state_;
         }
     }
     state_ = State::Idle;
@@ -432,8 +449,10 @@ void Runner::abandon(std::string_view reason, Output& out) {
     if (state_ == State::Failed || state_ == State::Quit) return;
     if (!busy()) return;
     std::string what(reason);
-    if (waiting_) what += " (wartet auf: " + waiting_->message() + ")";
-    else if (script_.pending()) what += " (nächste Zeile " + std::to_string(script_.next_line()) + ")";
+    if (waiting_)
+        what += " (wartet auf: " + waiting_->message() + ")";
+    else if (script_.pending())
+        what += " (nächste Zeile " + std::to_string(script_.next_line()) + ")";
     fail(out, what);
 }
 

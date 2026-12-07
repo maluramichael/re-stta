@@ -34,7 +34,7 @@ std::vector<Entry>& registry() {
     return r;
 }
 
-int g_failures = 0;  // im laufenden Test
+int g_failures = 0;       // im laufenden Test
 std::string g_temp_root;  // je Lauf eigener Ordner, damit parallele Läufe (mehrere Agents) sich nicht stören
 
 void remove_tree(const std::string& dir) {
@@ -42,8 +42,10 @@ void remove_tree(const std::string& dir) {
     if (!restta::platform::list_dir(dir, entries)) return;
     for (const auto& e : entries) {
         const std::string p = dir + "/" + e.name;
-        if (e.is_dir) remove_tree(p);
-        else restta::platform::remove_file(p);
+        if (e.is_dir)
+            remove_tree(p);
+        else
+            restta::platform::remove_file(p);
     }
     restta::platform::remove_dir(dir);
 }
@@ -120,7 +122,9 @@ void run_case(const Entry& t, std::string& note) {
 
 }  // namespace
 
-Registrar::Registrar(const char* name, const char* file, Fn fn) { registry().push_back({name, file, fn}); }
+Registrar::Registrar(const char* name, const char* file, Fn fn) {
+    registry().push_back({name, file, fn});
+}
 
 void fail(const char* file, int line, const std::string& what) {
     ++g_failures;
@@ -163,7 +167,7 @@ int main(int argc, char** argv) {
     limit_test_memory();  // Handbuch 18: 4 GB je Prozess, auch für Kindprozesse
 #endif
     test::no_dialogs();
-    std::setvbuf(stdout, nullptr, _IONBF, 0);  // bei einem Absturz steht der letzte Fall in der Ausgabe
+    std::setvbuf(stdout, nullptr, _IONBF, 0);          // bei einem Absturz steht der letzte Fall in der Ausgabe
     restta::log::set_level(restta::log::Level::Warn);  // Tests sollen still sein, Warnungen sichtbar
     restta::log::set_echo(true);
     const char* filter = argc > 1 && *argv[1] ? argv[1] : nullptr;
@@ -195,7 +199,8 @@ int main(int argc, char** argv) {
             const auto [it, fresh] = results.cases.try_emplace(t.name, true);
             it->second = it->second && !test::g_failures;
         }
-        std::printf("%-12s %s%s%s\n", status, t.name, note.empty() ? "" : "  (", note.empty() ? "" : (note + ")").c_str());
+        std::printf("%-12s %s%s%s\n", status, t.name, note.empty() ? "" : "  (",
+                    note.empty() ? "" : (note + ")").c_str());
     }
     std::printf("\n%d ok, %d Fehler, %d übersprungen\n", passed, failed, skipped);
     if (!test::g_temp_root.empty()) test::remove_tree(test::g_temp_root);  // nichts im Temp-Ordner zurücklassen

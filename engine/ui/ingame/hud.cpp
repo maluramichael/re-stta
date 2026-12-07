@@ -45,8 +45,8 @@ constexpr int kHealthBoxFirst = 1000;          // Boxen 1000 + i im Rahmen Strik
 FrameBox make_box(const assets::B2dDocument& doc, const assets::B2dBitmap& b, const TextureLookup& textures) {
     FrameBox box;
     box.id = b.id;
-    box.rect = RectF::xywh(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.w),
-                           static_cast<float>(b.h));
+    box.rect =
+        RectF::xywh(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.w), static_cast<float>(b.h));
     box.uv = RectF{b.u, b.v, b.u + b.du, b.v + b.dv};
     if (const assets::B2dTexture* t = doc.find_texture(b.texture_uid)) {
         const std::string path = doc.texture_path(*t);
@@ -77,11 +77,16 @@ std::string_view button_name(int id) {
 
 std::string_view behaviour_name(int level) {
     switch (level) {
-        case 0: return "stealth";
-        case 1: return "normal";
-        case 2: return "aggressive";
-        case 3: return "berserk";
-        default: return "?";
+        case 0:
+            return "stealth";
+        case 1:
+            return "normal";
+        case 2:
+            return "aggressive";
+        case 3:
+            return "berserk";
+        default:
+            return "?";
     }
 }
 
@@ -116,8 +121,8 @@ std::array<int, 7> group_slots(int g) {
 
 std::string_view command_name(int bit) {
     static constexpr std::string_view kStd[kStdCommandCount] = {
-        "move",         "stop",           "attack",          "hold",   "guard",         "light",        "waypoints",
-        "goto_waypoints", "patrol",       "retrieval_zone",  "bounce", "bug_retrieval", "truck_control",
+        "move",           "stop",   "attack",         "hold",   "guard",         "light",         "waypoints",
+        "goto_waypoints", "patrol", "retrieval_zone", "bounce", "bug_retrieval", "truck_control",
     };
     static constexpr std::string_view kUnique[4] = {"unique_1", "unique_2", "unique_3", "unique_4"};
     if (bit >= 0 && bit < kStdCommandCount) return kStd[bit];
@@ -127,10 +132,14 @@ std::string_view command_name(int bit) {
 
 std::string_view special_command_name(SpecialCommand c) {
     switch (c) {
-        case SpecialCommand::CallRetrieval: return "call_retrieval";
-        case SpecialCommand::Truck: return "truck";
-        case SpecialCommand::Bounce: return "bounce";
-        case SpecialCommand::BugPickup: return "bug_pickup";
+        case SpecialCommand::CallRetrieval:
+            return "call_retrieval";
+        case SpecialCommand::Truck:
+            return "truck";
+        case SpecialCommand::Bounce:
+            return "bounce";
+        case SpecialCommand::BugPickup:
+            return "bug_pickup";
     }
     return "?";
 }
@@ -141,10 +150,14 @@ int original_special_index(SpecialCommand c) {
 
 int special_std_bit(SpecialCommand c) {
     switch (c) {
-        case SpecialCommand::Truck: return static_cast<int>(StdCommand::TruckControl);   // Ext COM3, command_13
-        case SpecialCommand::Bounce: return static_cast<int>(StdCommand::Bounce);        // Ext COM1, command_11
-        case SpecialCommand::BugPickup: return static_cast<int>(StdCommand::BugRetrieval);  // Ext COM2, command_12
-        case SpecialCommand::CallRetrieval: return -1;
+        case SpecialCommand::Truck:
+            return static_cast<int>(StdCommand::TruckControl);  // Ext COM3, command_13
+        case SpecialCommand::Bounce:
+            return static_cast<int>(StdCommand::Bounce);  // Ext COM1, command_11
+        case SpecialCommand::BugPickup:
+            return static_cast<int>(StdCommand::BugRetrieval);  // Ext COM2, command_12
+        case SpecialCommand::CallRetrieval:
+            return -1;
     }
     return -1;
 }
@@ -161,29 +174,41 @@ uint32_t unit_command_mask(const units::Unit& u) {
 
 units::Behaviour behaviour_from_level(int level) {
     switch (level) {
-        case 0: return units::Behaviour::Stealth;
-        case 2: return units::Behaviour::Aggressive;
-        case 3: return units::Behaviour::Berserk;
-        default: return units::Behaviour::Normal;
+        case 0:
+            return units::Behaviour::Stealth;
+        case 2:
+            return units::Behaviour::Aggressive;
+        case 3:
+            return units::Behaviour::Berserk;
+        default:
+            return units::Behaviour::Normal;
     }
 }
 
 int level_from_behaviour(units::Behaviour b) {
     switch (b) {
-        case units::Behaviour::Stealth: return 0;
-        case units::Behaviour::Aggressive: return 2;
-        case units::Behaviour::Berserk: return 3;
-        case units::Behaviour::Normal: return 1;
+        case units::Behaviour::Stealth:
+            return 0;
+        case units::Behaviour::Aggressive:
+            return 2;
+        case units::Behaviour::Berserk:
+            return 3;
+        case units::Behaviour::Normal:
+            return 1;
     }
     return 1;
 }
 
 std::string_view pending_name(PendingCommand p) {
     switch (p) {
-        case PendingCommand::None: return "-";
-        case PendingCommand::Move: return "move";
-        case PendingCommand::Attack: return "attack";
-        case PendingCommand::Guard: return "guard";
+        case PendingCommand::None:
+            return "-";
+        case PendingCommand::Move:
+            return "move";
+        case PendingCommand::Attack:
+            return "attack";
+        case PendingCommand::Guard:
+            return "guard";
     }
     return "?";
 }
@@ -191,7 +216,8 @@ std::string_view pending_name(PendingCommand p) {
 // ------------------------------------------------------------------------------------------------ Lebensring
 
 HealthRing health_ring(float health, float max_health) {
-    // slot_fade_quad_4ac960: r = 1, wenn Leben >= Höchstwert (oder der Quotient über 1 liegt), sonst Leben / Höchstwert.
+    // slot_fade_quad_4ac960: r = 1, wenn Leben >= Höchstwert (oder der Quotient über 1 liegt), sonst Leben /
+    // Höchstwert.
     float r = 1.0f;
     if (!(health >= max_health)) {
         r = health / max_health;
@@ -221,10 +247,12 @@ bool Hud::build(const assets::B2dDocument& doc, const TextureLookup& textures, i
     misc_icons_.clear();
     if (common) {
         // w8-hud: MiscIcons für das Leer-Symbol (slot_entry_draw_4ac7a0, table_entry_4aeb70).
-        if (const assets::B2dFrame* f = common->find_frame(kMiscIconsFrame)) misc_icons_ = make_boxes(*common, *f, textures);
+        if (const assets::B2dFrame* f = common->find_frame(kMiscIconsFrame))
+            misc_icons_ = make_boxes(*common, *f, textures);
         if (const assets::B2dFrame* f = common->find_frame(kTalkingHeadIconsFrame))
             talking_head_icons_ = make_boxes(*common, *f, textures);
-        if (const assets::B2dFrame* f = common->find_frame(kRankIconsFrame)) rank_icons_ = make_boxes(*common, *f, textures);
+        if (const assets::B2dFrame* f = common->find_frame(kRankIconsFrame))
+            rank_icons_ = make_boxes(*common, *f, textures);
         // unit_type_icons_load_4b08e0: je Typ das Bild mit dem Typnamen, nur mit Textur.
         type_icons_.clear();
         if (const assets::B2dFrame* f = common->find_frame(kUnitTypeIconsFrame))
@@ -265,10 +293,10 @@ bool Hud::build(const assets::B2dDocument& doc, const TextureLookup& textures, i
     // Abschluss der Leiste als eigene Bilder vor der Leiste (sie liegen links neben deren Bildern, x 0..32).
     auto end_frame = [&](int index) -> FrameWidget* {
         if (frame_boxes_[static_cast<size_t>(index)].empty()) return nullptr;
-        return &ui_.emplace<FrameWidget>(RectF::xywh(0, 0, frame_w_[static_cast<size_t>(index)],
-                                                     frame_h_[static_cast<size_t>(index)]),
-                                         frame_boxes_[static_cast<size_t>(index)], frame_w_[static_cast<size_t>(index)],
-                                         frame_h_[static_cast<size_t>(index)]);
+        return &ui_.emplace<FrameWidget>(
+            RectF::xywh(0, 0, frame_w_[static_cast<size_t>(index)], frame_h_[static_cast<size_t>(index)]),
+            frame_boxes_[static_cast<size_t>(index)], frame_w_[static_cast<size_t>(index)],
+            frame_h_[static_cast<size_t>(index)]);
     };
     strike_end_ = end_frame(kFrameStrikeTeamEnd);
     strike_end2_ = end_frame(kFrameStrikeTeamEnd2);
@@ -328,12 +356,14 @@ Status Hud::load(const files::FileSystem& fs, const TextureLookup& textures, int
         log::warn("HUD: %s Zeile %d [%s] %s", std::string(kHudB2dPath).c_str(), d.line, d.code.c_str(), d.text.c_str());
     if (!doc) return Error{doc.error()};
     auto head = assets::load_b2d(fs, kTalkingHeadB2dPath);
-    if (!head) log::warn("HUD: %s fehlt, ohne Sprechkopf (%s)", std::string(kTalkingHeadB2dPath).c_str(),
-                         head.error().c_str());
+    if (!head)
+        log::warn("HUD: %s fehlt, ohne Sprechkopf (%s)", std::string(kTalkingHeadB2dPath).c_str(),
+                  head.error().c_str());
     // icon_tables_load_4ae7e0: Symbole aus common/common.b2d.
     auto common = assets::load_b2d(fs, kCommonB2dPath);
-    if (!common) log::warn("HUD: %s fehlt, ohne Gesicht im Sprechkopf und ohne Rangsymbole (%s)",
-                           std::string(kCommonB2dPath).c_str(), common.error().c_str());
+    if (!common)
+        log::warn("HUD: %s fehlt, ohne Gesicht im Sprechkopf und ohne Rangsymbole (%s)",
+                  std::string(kCommonB2dPath).c_str(), common.error().c_str());
     if (!build(*doc, textures, width, height, head ? &*head : nullptr, common ? &*common : nullptr))
         return Error{"HUD: Rahmen fehlen in hud/hud.b2d"};
     return Ok{};
@@ -379,9 +409,9 @@ void Hud::clear_pending() {
 bool Hud::over_hud(int x, int y) const {
     if (!built_) return false;
     const float fx = static_cast<float>(x), fy = static_cast<float>(y);
-    for (const Widget* w : {static_cast<const Widget*>(strike_.frame), static_cast<const Widget*>(command_.frame),
-                            static_cast<const Widget*>(info_.frame),
-                            static_cast<const Widget*>(formation_panel_widget_.frame)}) {
+    for (const Widget* w :
+         {static_cast<const Widget*>(strike_.frame), static_cast<const Widget*>(command_.frame),
+          static_cast<const Widget*>(info_.frame), static_cast<const Widget*>(formation_panel_widget_.frame)}) {
         if (!w || !w->visible()) continue;
         if (w->screen_rect().contains(fx, fy)) return true;
     }
@@ -566,7 +596,8 @@ bool Hud::press_special_std(int bit, HudContext& ctx) {
             case SpecialCommand::BugPickup:
                 log::info("HUD: EXt COM2 pressed: pick up bug");  // 0x56ca80 (L_4aa2bd)
                 break;
-            case SpecialCommand::CallRetrieval: break;
+            case SpecialCommand::CallRetrieval:
+                break;
         }
         // ABWEICHUNG: Bounce und pick up bug setzen im Original einen Zeigermodus (+0x50 = 4 bzw. 2, Ziel per Klick);
         // hier nur das Ereignis an das Skript, das Ziel wählt die Integration.
@@ -594,8 +625,8 @@ void Hud::press_special(int slot, HudContext& ctx) {
     }
     if (c == SpecialCommand::CallRetrieval) {
         // L_4aa6c7: "SP Com pressed: " 0x56ca1c und "call retrieval" 0x56c96c, 0x928 an die Mission (global_5b7e88);
-        // Ton 0x3a über sound_say_channel_4f5350 (Integration). Mit Schalter 0x100 in +0x28 (Ruf gesperrt) nur Ton 0x3b;
-        // hier entscheidet die Quelle, ein gesperrter Ruf hat keinen Knopf.
+        // Ton 0x3a über sound_say_channel_4f5350 (Integration). Mit Schalter 0x100 in +0x28 (Ruf gesperrt) nur Ton
+        // 0x3b; hier entscheidet die Quelle, ein gesperrter Ruf hat keinen Knopf.
         log::info("HUD: SP Com pressed: call retrieval");
         ctx.events.push(game::EventKind::RetrievalCalled, current_);
         last_command_ = format("call_retrieval an %u", static_cast<unsigned>(current_));
@@ -615,10 +646,10 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
     special_bits_ = cur && special_source_ ? special_source_(*cur) : 0;
     special_slot_.fill(-1);
     special_locked_.fill(false);
-    // ORIGINAL: Der Leutnant (Platz +0xdbc, panel_slot_buttons_update_4ab6f0 setzt dann Bit 0x1000) hat "call retrieval"
-    // immer; frei ist der Knopf nur ohne Schalter 0x100 in +0x28 (Fall 12 der Tabelle 0x4abd7c, L_4ab9c2). Das
-    // Referenzbild 3175-d3d-off-95s.png (C1M1A) zeigt das Bild darum gesperrt in command_14. Hier: mit Quelle und ohne
-    // Bit das Bild ohne Freigabe; klicken lässt sich nur der freie Knopf.
+    // ORIGINAL: Der Leutnant (Platz +0xdbc, panel_slot_buttons_update_4ab6f0 setzt dann Bit 0x1000) hat "call
+    // retrieval" immer; frei ist der Knopf nur ohne Schalter 0x100 in +0x28 (Fall 12 der Tabelle 0x4abd7c, L_4ab9c2).
+    // Das Referenzbild 3175-d3d-off-95s.png (C1M1A) zeigt das Bild darum gesperrt in command_14. Hier: mit Quelle und
+    // ohne Bit das Bild ohne Freigabe; klicken lässt sich nur der freie Knopf.
     const bool leader = special_source_ && cur && cur->has(units::UnitLeader);
     // panel_slot_buttons_update_4ab6f0: Sonderbefehle aufsteigend nach Index in command_14..17.
     int k = 0;
@@ -692,8 +723,8 @@ void Hud::update_ammo(const units::UnitList& list, const units::Unit* cur) {
     const AmmoSeen* seen = nullptr;
     for (const AmmoSeen& s : ammo_seen_)
         if (s.unit == cur->id) seen = &s;
-    // Aktive Waffe: der erste belegte Platz (dieselbe Regel wie WeaponSystem::tick, game/weapons.cpp). Im Original Bit 0
-    // von +0x24 der Antwort auf 0x247 (entry_flag1_or_minus1_4ab320), nur weapon_1 oder weapon_2.
+    // Aktive Waffe: der erste belegte Platz (dieselbe Regel wie WeaponSystem::tick, game/weapons.cpp). Im Original Bit
+    // 0 von +0x24 der Antwort auf 0x247 (entry_flag1_or_minus1_4ab320), nur weapon_1 oder weapon_2.
     int first = -1;
     for (int i = 0; i < units::kWeaponSlots && first < 0; ++i)
         if (cur->weapons[static_cast<size_t>(i)].type != units::kNoType) first = i;
@@ -736,14 +767,13 @@ void Hud::draw_unit_info_extras(Canvas& canvas) const {
                 canvas.quad(bar.texture, RectF{x0, y0, x0 + bar.rect.width() * f, y0 + bar.rect.height()},
                             RectF{bar.uv.x0, bar.uv.y0, bar.uv.x0 + bar.uv.width() * f, bar.uv.y1}, kWhite);
         }
-    // Markierung der aktiven Waffe (draw_quad_offset_4accf0 mit dem Bild +0x20 = white32): Bildgröße, eine Einheit links
-    // oben vor dem Knopf.
+    // Markierung der aktiven Waffe (draw_quad_offset_4accf0 mit dem Bild +0x20 = white32): Bildgröße, eine Einheit
+    // links oben vor dem Knopf.
     if (active_weapon_ >= 0 && !frame_boxes_[kFrameWhite32].empty())
         if (const Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + active_weapon_)]) {
             const FrameBox& white = frame_boxes_[kFrameWhite32].front();
             const RectF br = b->screen_rect();
-            draw_box_in(canvas, white,
-                        RectF::xywh(br.x0 - 1.0f, br.y0 - 1.0f, white.rect.width(), white.rect.height()),
+            draw_box_in(canvas, white, RectF::xywh(br.x0 - 1.0f, br.y0 - 1.0f, white.rect.width(), white.rect.height()),
                         kActiveWeaponColour);
         }
     // Leer-Symbol (quad_submit_53a900 mit MiscIcons[4]) oben links auf dem Knopf der leeren Waffe.
@@ -818,17 +848,18 @@ bool Hud::on_action(const input::ActionEvent& e, HudContext& ctx) {
             // 0x727(a, b), L_4a7d30: a = 1 drückt command_(b + 1), wenn der Befehl erlaubt ist; a = 0 führt einen
             // Sonderbefehl der gewählten Einheit aus (Maske +0xdc4), den es hier noch nicht gibt.
             if (e.a == 1) {
-                if (e.b >= 0 && e.b < kCommandBits && button_usable(kCommandButtonFirst + e.b))
-                    press_command(e.b, ctx);
+                if (e.b >= 0 && e.b < kCommandBits && button_usable(kCommandButtonFirst + e.b)) press_command(e.b, ctx);
             } else {
-                // L_4a7d98: b ist der Index des Sonderbefehls (Strg+R: 12 "call retrieval"); hat die Einheit ihn, drückt
-                // 0x81f den Knopf, auf dem er liegt.
+                // L_4a7d98: b ist der Index des Sonderbefehls (Strg+R: 12 "call retrieval"); hat die Einheit ihn,
+                // drückt 0x81f den Knopf, auf dem er liegt.
                 int id = -1;
                 for (int v = 0; v < kSpecialCommandCount && id < 0; ++v)
                     if (original_special_index(static_cast<SpecialCommand>(v)) == e.b)
                         id = special_button(static_cast<SpecialCommand>(v));
-                if (id >= 0 && button_usable(id)) press_command(id - kCommandButtonFirst, ctx);
-                else log::debug("HUD: Sonderbefehl %d nicht frei", e.b);
+                if (id >= 0 && button_usable(id))
+                    press_command(id - kCommandButtonFirst, ctx);
+                else
+                    log::debug("HUD: Sonderbefehl %d nicht frei", e.b);
             }
             return true;
         case Action::SquadSelect:  // 0x71a(n, Umschalt), L_4a797a "Group %d selected": Trupp wählen
@@ -872,8 +903,10 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     if (status.objective_line != objective_line_ || status.objective_text != objective_status_text_) {
         objective_line_ = status.objective_line;
         objective_status_text_ = status.objective_text;
-        if (!objective_status_text_.empty()) objective_text_ = objective_status_text_;
-        else objective_text_ = objective_line_ >= 0 && locale_ ? locale_(objective_line_) : std::string();
+        if (!objective_status_text_.empty())
+            objective_text_ = objective_status_text_;
+        else
+            objective_text_ = objective_line_ >= 0 && locale_ ? locale_(objective_line_) : std::string();
         blink_ticks_ = objective_line_ >= 0 || !objective_status_text_.empty() ? kObjectiveBlinkTicks : 0;
     } else if (blink_ticks_ > 0) {
         --blink_ticks_;
@@ -937,7 +970,8 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     // Gesicht und Rang je Platz und für UnitInfo (w7-hud-ton).
     for (int i = 0; i < kSlotCount; ++i) {
         SlotPortrait p;
-        if (const units::Unit* u = list.find(slots_[static_cast<size_t>(i)]); u && slot_portraits_) p = slot_portraits_(*u);
+        if (const units::Unit* u = list.find(slots_[static_cast<size_t>(i)]); u && slot_portraits_)
+            p = slot_portraits_(*u);
         slot_portrait_[static_cast<size_t>(i)] = p;
         slot_face_tex_[static_cast<size_t>(i)] = face_texture(p.face, false);
     }
@@ -958,8 +992,10 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     update_talking_head(status);
     // Kinobalken (Nachricht 8 des Objekts 0x5b7ffc, vermutet linear wie die Blende).
     const float step = kTickSeconds / kLetterboxSeconds;
-    if (letterbox_ < letterbox_target_) letterbox_ = std::min(letterbox_target_, letterbox_ + step);
-    else if (letterbox_ > letterbox_target_) letterbox_ = std::max(letterbox_target_, letterbox_ - step);
+    if (letterbox_ < letterbox_target_)
+        letterbox_ = std::min(letterbox_target_, letterbox_ + step);
+    else if (letterbox_ > letterbox_target_)
+        letterbox_ = std::max(letterbox_target_, letterbox_ - step);
     if (std::fabs(letterbox_ - letterbox_target_) < 1e-4f) letterbox_ = letterbox_target_;  // Rundung der Summe
 
     if (!built_) return;
@@ -980,7 +1016,8 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
             b->enabled = (enabled_ & command_bit(bit)) && (current_mask_ & command_bit(bit));
     for (int k = 0; k < 2; ++k) {
         if (Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + k)])
-            b->enabled = (enabled_ & kHudEquipment) && cur && cur->weapons[static_cast<size_t>(k)].type != units::kNoType;
+            b->enabled =
+                (enabled_ & kHudEquipment) && cur && cur->weapons[static_cast<size_t>(k)].type != units::kNoType;
         if (Button* b = buttons_[static_cast<size_t>(kTechButtonFirst + k)]) b->enabled = false;  // Technik fehlt
     }
     for (int k = 0; k < kAggCount; ++k)
@@ -991,7 +1028,8 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
                 b->set_image(ButtonState::Normal, button_image(*fb));
         }
     for (int k = 0; k < kFormCount; ++k)
-        if (Button* b = buttons_[static_cast<size_t>(kFormButtonFirst + k)]) b->enabled = (enabled_ & kHudFormations) != 0;
+        if (Button* b = buttons_[static_cast<size_t>(kFormButtonFirst + k)])
+            b->enabled = (enabled_ & kHudFormations) != 0;
     if (Button* b = buttons_[kIconSwapButton]) b->enabled = (enabled_ & kHudSelection) != 0;
 }
 
@@ -1006,17 +1044,23 @@ void Hud::apply_visibility() {
     if (info_.frame) info_.frame->set_visible(shown_ && unit);
 }
 
-// ------------------------------------------------------------------------------------------------ Sprechkopf, Gesichter
+// ------------------------------------------------------------------------------------------------ Sprechkopf,
+// Gesichter
 
-const FrameBox* Hud::head_icon(int head) const { return head >= 0 ? find_in(talking_head_icons_, head) : nullptr; }
+const FrameBox* Hud::head_icon(int head) const {
+    return head >= 0 ? find_in(talking_head_icons_, head) : nullptr;
+}
 
-const FrameBox* Hud::rank_icon(int rank) const { return rank >= 0 ? find_in(rank_icons_, rank) : nullptr; }
+const FrameBox* Hud::rank_icon(int rank) const {
+    return rank >= 0 ? find_in(rank_icons_, rank) : nullptr;
+}
 
 TextureId Hud::face_texture(int face, bool lit) {
     const auto faces = game::units::face_table();
     if (face < 0 || face >= static_cast<int>(faces.size()) || !textures_) return kNoTexture;
     // renderer_view_reset_4aebb0: Bild +0x0c (hervorgehoben) bei c == 1, sonst +0x08.
-    const std::string_view path = lit ? faces[static_cast<size_t>(face)].icon_lit : faces[static_cast<size_t>(face)].icon;
+    const std::string_view path =
+        lit ? faces[static_cast<size_t>(face)].icon_lit : faces[static_cast<size_t>(face)].icon;
     return path.empty() ? kNoTexture : textures_(path);
 }
 
@@ -1055,7 +1099,8 @@ void Hud::update_talking_head(const mission::MissionStatus& status) {
         talking_head_text_.clear();
     } else if (talking_head_.caption_line != old_line || talking_head_text_.empty()) {
         // ABWEICHUNG: Zeile 0 und negative Zeilen ohne Text (widget_draw_530ae0 prüft nur +0x44 != 0).
-        talking_head_text_ = talking_head_.caption_line > 0 && locale_ ? locale_(talking_head_.caption_line) : std::string();
+        talking_head_text_ =
+            talking_head_.caption_line > 0 && locale_ ? locale_(talking_head_.caption_line) : std::string();
     }
 }
 
@@ -1067,18 +1112,20 @@ void Hud::draw_portraits(Canvas& canvas) const {
         if (!b || slots_[static_cast<size_t>(i)] == units::kNoUnit) continue;
         const RectF br = b->screen_rect();
         // Gesicht laut Auftrag w7-hud-ton (nicht belegt; das Referenzbild 3175-d3d-off-95s.png zeigt im Platz eher ein
-        // Typsymbol aus UnitTypeIcons, Index über +0x20 der Typtabelle 0x5b7b3c, Herkunft offen): Bild der Gesichtertabelle 0x592488
-        // +0x08, quadratisch in die Höhe bzw. Breite des Platzes eingepasst, oben bündig und waagerecht mittig.
+        // Typsymbol aus UnitTypeIcons, Index über +0x20 der Typtabelle 0x5b7b3c, Herkunft offen): Bild der
+        // Gesichtertabelle 0x592488 +0x08, quadratisch in die Höhe bzw. Breite des Platzes eingepasst, oben bündig und
+        // waagerecht mittig.
         if (const TextureId t = slot_face_tex_[static_cast<size_t>(i)]; t != kNoTexture) {
             const float side = std::min(br.width(), br.height());
             const float x = br.x0 + (br.width() - side) * 0.5f;
             canvas.quad(t, RectF::xywh(x, br.y0, side, side), full, kWhite);
         }
-        // Rangsymbol (slot_icons_submit_4abdb0): RankIcons[Rang] rechts oben, x = rechte Kante - Breite - 2, y = oben + 2.
+        // Rangsymbol (slot_icons_submit_4abdb0): RankIcons[Rang] rechts oben, x = rechte Kante - Breite - 2, y = oben
+        // + 2.
         if (const FrameBox* r = rank_icon(slot_portrait_[static_cast<size_t>(i)].rank); r && r->drawn())
             canvas.quad(r->texture,
-                        RectF::xywh(br.x1 - r->rect.width() - kRankIconMargin, br.y0 + kRankIconMargin,
-                                    r->rect.width(), r->rect.height()),
+                        RectF::xywh(br.x1 - r->rect.width() - kRankIconMargin, br.y0 + kRankIconMargin, r->rect.width(),
+                                    r->rect.height()),
                         r->uv, kWhite);
     }
 }
@@ -1096,9 +1143,10 @@ void Hud::draw_talking_head(Canvas& canvas, const TextRenderer& text) const {
     // Gesicht: Box 1 des Rahmens, Bild TalkingHeadIcons[Kopf] in seiner Größe (quad_submit_53a900, z 1.5).
     if (const FrameBox* face_box = find_in(talking_head_boxes_, kTalkingHeadFaceBox))
         if (const FrameBox* icon = head_icon(talking_head_.head); icon && icon->drawn())
-            canvas.quad(icon->texture,
-                        RectF::xywh(x + face_box->rect.x0, y + face_box->rect.y0, icon->rect.width(), icon->rect.height()),
-                        icon->uv, a | kHeadFaceRgb);
+            canvas.quad(
+                icon->texture,
+                RectF::xywh(x + face_box->rect.x0, y + face_box->rect.y0, icon->rect.width(), icon->rect.height()),
+                icon->uv, a | kHeadFaceRgb);
     // Beschriftung: Locale-Zeile rechtsbündig an der rechten Kante der Box 2, oben bündig, Schrift 1 mit Schatten
     // (string_draw_minus_width_shadow_538860, z 1.0).
     if (!talking_head_text_.empty())
@@ -1132,8 +1180,9 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
     canvas.set_layer(kLayerFrames);
     // Kinobalken oben und unten (draw_bars_52cec0, Höhe Zustand · 64; vermutet schwarz, das Original zeichnet Box 0x65
     // einer Liste des Objekts 0x5b7ff8).
-    // Integration Welle 7: als volle Farbfläche (kNoTexture). Die Box White32 aus hud.b2d ist nicht durchgehend deckend,
-    // im Lauf blieben von den Balken nur die Ränder (Bild welle7-m6-c1m1a-ss1-sprechkopf.png vor der Korrektur).
+    // Integration Welle 7: als volle Farbfläche (kNoTexture). Die Box White32 aus hud.b2d ist nicht durchgehend
+    // deckend, im Lauf blieben von den Balken nur die Ränder (Bild welle7-m6-c1m1a-ss1-sprechkopf.png vor der
+    // Korrektur).
     if (letterbox_ > 0.0f) {
         const float bar = letterbox_ * kLetterboxHeight;
         canvas.quad(kNoTexture, RectF{0.0f, 0.0f, w, bar}, RectF{}, kLetterboxColour);
@@ -1160,8 +1209,8 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
             const HealthRing ring = health_ring(current_health_, current_max_health_);
             const float dw = d.rect.width(), dh = d.rect.height();
             canvas.set_layer(kLayerFrames - 1);
-            canvas.quad_rotated(d.texture, RectF::xywh(kHealthRingX - dw * 0.5f, kHealthRingY - dh * 0.5f, dw, dh), d.uv,
-                                ring.colour, ring.angle, kHealthRingX, kHealthRingY);
+            canvas.quad_rotated(d.texture, RectF::xywh(kHealthRingX - dw * 0.5f, kHealthRingY - dh * 0.5f, dw, dh),
+                                d.uv, ring.colour, ring.angle, kHealthRingX, kHealthRingY);
             canvas.set_layer(kLayerFrames);
         }
     }
@@ -1173,7 +1222,8 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
     // Plätze: Gesundheit (Boxen 1000 + i, Bild health_small), Auswahl, aktuelle Einheit.
     if (strike_.frame && strike_.frame->visible()) {
         const RectF sr = strike_.frame->screen_rect();
-        const FrameBox* bar = frame_boxes_[kFrameHealthSmall].empty() ? nullptr : &frame_boxes_[kFrameHealthSmall].front();
+        const FrameBox* bar =
+            frame_boxes_[kFrameHealthSmall].empty() ? nullptr : &frame_boxes_[kFrameHealthSmall].front();
         const FrameBox* white = frame_boxes_[kFrameWhite32].empty() ? nullptr : &frame_boxes_[kFrameWhite32].front();
         for (int i = 0; i < kSlotCount; ++i) {
             const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
@@ -1237,7 +1287,8 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
     // renderer_view_reset_4aebb0, 64 x 64 bei (41, 56) im Rahmen).
     if (info_.frame && info_.frame->visible() && current_face_tex_ != kNoTexture) {
         const RectF ir = info_.frame->screen_rect();
-        canvas.quad(current_face_tex_, RectF::xywh(ir.x0 + kUnitInfoFaceX, ir.y0 + kUnitInfoFaceY, kFaceSize, kFaceSize),
+        canvas.quad(current_face_tex_,
+                    RectF::xywh(ir.x0 + kUnitInfoFaceX, ir.y0 + kUnitInfoFaceY, kFaceSize, kFaceSize),
                     RectF{0.0f, 0.0f, 1.0f, 1.0f}, kWhite);
     }
     // Waffensymbole in weapon_1/2 (panel_slots_refresh_4ab3c0 setzt sie als Knopfbild, gezeichnet in ihrer Größe an der
@@ -1279,20 +1330,21 @@ void Hud::debug_layers(std::vector<DebugLayer>& out) const {
 }
 
 void Hud::register_debug(debug::Registry& registry) {
-    reg_ = debug::Registration(
-        registry, registry.add("hud", "hud: HUD des Einsatzes (Knöpfe mit Steuernamen und Freigabe, Zielzeile, "
-                                      "Sprechkopf, Auswahl, letzter Befehl, Sonderbefehle mit Knopf, hudstate, "
-                                      "Munition)",
-                               [this](const debug::Args&, debug::Output& out) {
-                                   for (const std::string& l : debug_lines()) out.line(l);
-                                   return debug::Outcome::done();
-                               }));
+    reg_ = debug::Registration(registry,
+                               registry.add("hud",
+                                            "hud: HUD des Einsatzes (Knöpfe mit Steuernamen und Freigabe, Zielzeile, "
+                                            "Sprechkopf, Auswahl, letzter Befehl, Sonderbefehle mit Knopf, hudstate, "
+                                            "Munition)",
+                                            [this](const debug::Args&, debug::Output& out) {
+                                                for (const std::string& l : debug_lines()) out.line(l);
+                                                return debug::Outcome::done();
+                                            }));
 }
 
 std::vector<std::string> Hud::debug_lines() const {
     std::vector<std::string> out;
-    out.push_back(format("hud: %s, gebaut %s, fläche %dx%d", shown_ ? "an" : "aus", built_ ? "ja" : "nein", width_,
-                         height_));
+    out.push_back(
+        format("hud: %s, gebaut %s, fläche %dx%d", shown_ ? "an" : "aus", built_ ? "ja" : "nein", width_, height_));
     out.push_back(format("zielzeile: %d \"%s\"%s", objective_line_, debug::utf8_from_cp1252(objective_text_).c_str(),
                          blink_ticks_ > 0 ? " blinkt" : ""));
     out.push_back("sprechkopf: " + (dialogue_.empty() ? std::string("-") : dialogue_));
@@ -1313,12 +1365,12 @@ std::vector<std::string> Hud::debug_lines() const {
         if (u == units::kNoUnit) continue;
         const SlotPortrait& p = slot_portrait_[static_cast<size_t>(i)];
         const FrameBox* r = rank_icon(p.rank);
-        out.push_back(format("leiste: platz %d einheit %u gesicht %d%s rang %d%s", i + 1, static_cast<unsigned>(u), p.face,
-                             slot_face_tex_[static_cast<size_t>(i)] != kNoTexture ? " bild" : " ohne_bild", p.rank,
-                             r ? " symbol" : " ohne_symbol"));
+        out.push_back(format("leiste: platz %d einheit %u gesicht %d%s rang %d%s", i + 1, static_cast<unsigned>(u),
+                             p.face, slot_face_tex_[static_cast<size_t>(i)] != kNoTexture ? " bild" : " ohne_bild",
+                             p.rank, r ? " symbol" : " ohne_symbol"));
     }
-    out.push_back(format("einheiteninfo_gesicht: %d%s", current_portrait_.face,
-                         current_face_tex_ != kNoTexture ? " bild" : ""));
+    out.push_back(
+        format("einheiteninfo_gesicht: %d%s", current_portrait_.face, current_face_tex_ != kNoTexture ? " bild" : ""));
     if (info_.frame && info_.frame->visible()) {
         const HealthRing ring = health_ring(current_health_, current_max_health_);
         out.push_back(format("lebensring: %.1f/%.1f winkel %.3f farbe 0x%08x", static_cast<double>(current_health_),
@@ -1348,13 +1400,15 @@ std::vector<std::string> Hud::debug_lines() const {
         std::string meaning;
         if (id < kGroupButtonFirst) {
             const units::UnitId u = slots_[static_cast<size_t>(id)];
-            meaning = u ? format("platz %d einheit %u", id + 1, static_cast<unsigned>(u)) : format("platz %d leer", id + 1);
+            meaning =
+                u ? format("platz %d einheit %u", id + 1, static_cast<unsigned>(u)) : format("platz %d leer", id + 1);
         } else if (id < kFormationIconButton) {
             meaning = format("gruppe %d", id - kGroupButtonFirst + 1);
         } else if (id == kFormationIconButton) {
             meaning = "formationsleiste";
         } else if (id < kWeaponButtonFirst) {
-            meaning = format("befehl %d %s", id - kCommandButtonFirst, std::string(command_name(id - kCommandButtonFirst)).c_str());
+            meaning = format("befehl %d %s", id - kCommandButtonFirst,
+                             std::string(command_name(id - kCommandButtonFirst)).c_str());
         } else if (id < kTechButtonFirst) {
             meaning = format("waffe %d", id - kWeaponButtonFirst + 1);
         } else if (id < kAggButtonFirst) {
@@ -1362,7 +1416,8 @@ std::vector<std::string> Hud::debug_lines() const {
         } else if (id < kFormButtonFirst) {
             meaning = format("modus %s", std::string(behaviour_name(id - kAggButtonFirst)).c_str());
         } else if (id < kIconSwapButton) {
-            meaning = format("formation %s", std::string(formation_templates()[static_cast<size_t>(id - kFormButtonFirst)]).c_str());
+            meaning = format("formation %s",
+                             std::string(formation_templates()[static_cast<size_t>(id - kFormButtonFirst)]).c_str());
         } else {
             meaning = "symbole";
         }
@@ -1370,13 +1425,16 @@ std::vector<std::string> Hud::debug_lines() const {
         for (const Widget* p = b; p; p = p->parent()) visible = visible && p->visible();
         const RectF r = b->screen_rect();
         out.push_back(format("knopf: %s %s %s mitte %d,%d", b->control_name.c_str(), meaning.c_str(),
-                             !visible ? "versteckt" : b->enabled ? "frei" : "gesperrt",
+                             !visible     ? "versteckt"
+                             : b->enabled ? "frei"
+                                          : "gesperrt",
                              static_cast<int>(std::floor((r.x0 + r.x1) * 0.5f)),
                              static_cast<int>(std::floor((r.y0 + r.y1) * 0.5f))));
     }
     // w8-hud: Zieltext, Sonderbefehle mit Knopf (Klickziel für click), HudState, Munition.
-    out.push_back(std::string("zieltext_quelle: ") +
-                  (!objective_status_text_.empty() ? "text" : objective_line_ >= 0 ? "zeile" : "-"));
+    out.push_back(std::string("zieltext_quelle: ") + (!objective_status_text_.empty() ? "text"
+                                                      : objective_line_ >= 0          ? "zeile"
+                                                                                      : "-"));
     std::string names;
     for (int v = 0; v < kSpecialCommandCount; ++v)
         if (special_bits_ & special_bit(static_cast<SpecialCommand>(v))) {
@@ -1396,15 +1454,18 @@ std::vector<std::string> Hud::debug_lines() const {
         bool visible = true;
         for (const Widget* p = b; p; p = p->parent()) visible = visible && p->visible();
         out.push_back(format("sonderbefehl: %s knopf %s %s", std::string(special_command_name(c)).c_str(),
-                             b->control_name.c_str(), !visible ? "versteckt" : b->enabled ? "frei" : "gesperrt"));
+                             b->control_name.c_str(),
+                             !visible     ? "versteckt"
+                             : b->enabled ? "frei"
+                                          : "gesperrt"));
     }
     for (int k = 0; k < kSpecialButtonCount; ++k)
         if (special_locked_[static_cast<size_t>(k)] && special_slot_[static_cast<size_t>(k)] >= 0)
-            out.push_back(format("sonderbefehl: %s knopf command_%d gesperrt (nicht frei)",
-                                 std::string(special_command_name(
-                                                 static_cast<SpecialCommand>(special_slot_[static_cast<size_t>(k)])))
-                                     .c_str(),
-                                 kStdCommandCount + 1 + k));
+            out.push_back(format(
+                "sonderbefehl: %s knopf command_%d gesperrt (nicht frei)",
+                std::string(special_command_name(static_cast<SpecialCommand>(special_slot_[static_cast<size_t>(k)])))
+                    .c_str(),
+                kStdCommandCount + 1 + k));
     out.push_back(format("truck: %s%s", truck_on_ ? "an" : "aus", truck_mode_ ? "" : " (ohne modus)"));
     out.push_back(format("hudstate: 0x%08x", static_cast<unsigned>(hud_state_)));
     if (has_weapon_) {

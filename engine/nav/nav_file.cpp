@@ -148,14 +148,22 @@ LineKind line_kind(std::string_view line) {
     while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
     if (i >= line.size()) return LineKind::Other;
     switch (line[i]) {
-        case '/': return LineKind::Comment;
-        case 'N': return LineKind::Node;
-        case 'L': return LineKind::Link;
-        case 'F': return LineKind::Object;
-        case 'B': return LineKind::Binding;
-        case 'A': return LineKind::Note;
-        case '*': return LineKind::End;
-        default: return LineKind::Other;
+        case '/':
+            return LineKind::Comment;
+        case 'N':
+            return LineKind::Node;
+        case 'L':
+            return LineKind::Link;
+        case 'F':
+            return LineKind::Object;
+        case 'B':
+            return LineKind::Binding;
+        case 'A':
+            return LineKind::Note;
+        case '*':
+            return LineKind::End;
+        default:
+            return LineKind::Other;
     }
 }
 
@@ -176,7 +184,7 @@ Result<NavFile> parse_nav_file(std::string_view text, Diagnostics* diag_out) {
     Diagnostics& diag = diag_out ? *diag_out : local;
     NavFile file;
     std::unordered_map<int32_t, int> first_line;  // Kennung -> Zeile der ersten N-Zeile
-    FileNode* cur = nullptr;                       // gültiger Knoten, zu dem L/F/B/A gehören (have in fn_48c240)
+    FileNode* cur = nullptr;                      // gültiger Knoten, zu dem L/F/B/A gehören (have in fn_48c240)
     size_t pos = 0;
     int line_no = 0;
     while (pos < text.size()) {

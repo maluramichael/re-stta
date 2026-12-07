@@ -20,37 +20,48 @@ Button::Button(const RectF& rect, int id, ButtonMode mode)
 
 int Button::slot(ButtonState state) {
     switch (state) {
-    case ButtonState::Normal: return 0;
-    case ButtonState::Hover: return 1;
-    case ButtonState::Pressed: return 2;
+        case ButtonState::Normal:
+            return 0;
+        case ButtonState::Hover:
+            return 1;
+        case ButtonState::Pressed:
+            return 2;
     }
     return 0;
 }
 
-void Button::set_image(ButtonState state, const ButtonImage& image) { images_[slot(state)] = image; }
-void Button::clear_image(ButtonState state) { images_[slot(state)].reset(); }
-const std::optional<ButtonImage>& Button::image(ButtonState state) const { return images_[slot(state)]; }
+void Button::set_image(ButtonState state, const ButtonImage& image) {
+    images_[slot(state)] = image;
+}
+void Button::clear_image(ButtonState state) {
+    images_[slot(state)].reset();
+}
+const std::optional<ButtonImage>& Button::image(ButtonState state) const {
+    return images_[slot(state)];
+}
 
-void Button::set_click_delay(int ticks) { delay_ = ticks < 0 ? 0 : ticks; }
+void Button::set_click_delay(int ticks) {
+    delay_ = ticks < 0 ? 0 : ticks;
+}
 
 void Button::set_state(UiRoot& root, ButtonState state) {
     if (state_ == state) return;  // jeder Fall prüft zuerst sein eigenes Bit
     switch (state) {
-    case ButtonState::Pressed:
-        // 0x4060fc: 0x81f an den Bildschirm, dann 0x81a(1) und 0x818(1) an sich selbst.
-        root.notify(*this, UiEvent::PressBegin);
-        if (state_ == ButtonState::Hover) root.notify(*this, UiEvent::HoverEnd);
-        break;
-    case ButtonState::Hover:
-        // 0x40626b: 0x821 an den Bildschirm, dann 0x819(1) und 0x818(1).
-        root.notify(*this, UiEvent::HoverBegin);
-        if (state_ == ButtonState::Pressed) root.notify(*this, UiEvent::PressEnd);
-        break;
-    case ButtonState::Normal:
-        // 0x406094: 0x819(1), dann 0x81a(1).
-        if (state_ == ButtonState::Pressed) root.notify(*this, UiEvent::PressEnd);
-        if (state_ == ButtonState::Hover) root.notify(*this, UiEvent::HoverEnd);
-        break;
+        case ButtonState::Pressed:
+            // 0x4060fc: 0x81f an den Bildschirm, dann 0x81a(1) und 0x818(1) an sich selbst.
+            root.notify(*this, UiEvent::PressBegin);
+            if (state_ == ButtonState::Hover) root.notify(*this, UiEvent::HoverEnd);
+            break;
+        case ButtonState::Hover:
+            // 0x40626b: 0x821 an den Bildschirm, dann 0x819(1) und 0x818(1).
+            root.notify(*this, UiEvent::HoverBegin);
+            if (state_ == ButtonState::Pressed) root.notify(*this, UiEvent::PressEnd);
+            break;
+        case ButtonState::Normal:
+            // 0x406094: 0x819(1), dann 0x81a(1).
+            if (state_ == ButtonState::Pressed) root.notify(*this, UiEvent::PressEnd);
+            if (state_ == ButtonState::Hover) root.notify(*this, UiEvent::HoverEnd);
+            break;
     }
     state_ = state;
 }
@@ -72,9 +83,13 @@ void Button::on_hover_leave(UiRoot& root) {
 bool Button::on_pointer(UiRoot& root, const PointerEvent& e) {
     // 0x815 (0x405f53): Art 5 -> 0x405a80, Art 6 -> 0x405890, sonst 0x82e an den Bildschirm.
     switch (e.kind) {
-    case PointerKind::LeftDown: return press(root, e);
-    case PointerKind::LeftUp: return release(root, e);
-    default: root.notify(*this, UiEvent::Pointer, e.kind); return false;
+        case PointerKind::LeftDown:
+            return press(root, e);
+        case PointerKind::LeftUp:
+            return release(root, e);
+        default:
+            root.notify(*this, UiEvent::Pointer, e.kind);
+            return false;
     }
 }
 
@@ -163,21 +178,22 @@ void Button::draw(Canvas& canvas, const RectF& screen) const {
     const std::optional<ButtonImage>* img = &images_[slot(ButtonState::Normal)];
     Argb colour = tint;
     switch (state_) {
-    case ButtonState::Normal: break;
-    case ButtonState::Pressed:
-        if (images_[slot(ButtonState::Pressed)]) {
-            img = &images_[slot(ButtonState::Pressed)];
-        } else {
-            colour = pressed_fallback;
-        }
-        break;
-    case ButtonState::Hover:
-        if (images_[slot(ButtonState::Hover)]) {
-            img = &images_[slot(ButtonState::Hover)];
-        } else {
-            colour = hover_fallback;
-        }
-        break;
+        case ButtonState::Normal:
+            break;
+        case ButtonState::Pressed:
+            if (images_[slot(ButtonState::Pressed)]) {
+                img = &images_[slot(ButtonState::Pressed)];
+            } else {
+                colour = pressed_fallback;
+            }
+            break;
+        case ButtonState::Hover:
+            if (images_[slot(ButtonState::Hover)]) {
+                img = &images_[slot(ButtonState::Hover)];
+            } else {
+                colour = hover_fallback;
+            }
+            break;
     }
     if (!enabled) {
         // Inaktiv: Normalbild, die bis hier bestimmte Farbe gedämpft.

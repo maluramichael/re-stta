@@ -13,7 +13,9 @@ namespace restta {
 using FourCC = std::array<char, 4>;
 
 // Aus einem Literal: fourcc("TERR").
-constexpr FourCC fourcc(const char (&s)[5]) { return {s[0], s[1], s[2], s[3]}; }
+constexpr FourCC fourcc(const char (&s)[5]) {
+    return {s[0], s[1], s[2], s[3]};
+}
 
 // Vier Bytes ab p in Dateireihenfolge.
 inline FourCC fourcc_at(const uint8_t* p) {

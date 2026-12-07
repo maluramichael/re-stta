@@ -27,7 +27,9 @@ void* __cdecl crt_malloc(size_t size);  // malloc der Exe-CRT, Nachbau am Dateie
 
 // Startwert des Zufallsgenerators setzen
 // FUNCTION: STTA 0x54e0b5
-void __cdecl crt_srand(unsigned seed) { g_rand_seed = static_cast<int>(seed); }
+void __cdecl crt_srand(unsigned seed) {
+    g_rand_seed = static_cast<int>(seed);
+}
 RE_HOOK(0x54e0b5, crt_srand, "8b 44 24 04 a3 60 d7 5a 00");
 
 // Linearer Kongruenzgenerator: seed = seed * 0x343fd + 0x269ec3, Ergebnis Bits 16 bis 30
@@ -385,8 +387,8 @@ RE_HOOK(0x54d260, matrix_euler_54d260, "83 ec 14 8b 44 24 20 53");
 
 // ---- Welle 15: Pfade, Streams, Zeichenklassen, qsort, Datei-Deskriptoren (Paket w15_11)
 // 0x54d7a4, 0x54ec55, 0x54ecb7, 0x54ed2b, 0x54f13a, 0x54f167 und 0x54f189 (Startcode, Programmende, Kern von
-// malloc und free) stehen seit Welle X (#3174) in crt_rest_0.cpp. Die Kerne von acos und asin (0x54e1dd, 0x54e3ad) stehen seit Welle 21
-// als naked asm am Dateiende.
+// malloc und free) stehen seit Welle X (#3174) in crt_rest_0.cpp. Die Kerne von acos und asin (0x54e1dd, 0x54e3ad)
+// stehen seit Welle 21 als naked asm am Dateiende.
 
 int __cdecl crt_isctype_54e73f(int c, int mask);
 void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag, void* stream);
@@ -395,14 +397,12 @@ char* __cdecl crt_getcwd_54eeb8(char* buf, int size);
 
 namespace {
 auto* const crt_strlen_550920 = re::orig<size_t __cdecl(const char*)>(0x550920);
-auto* const crt_spawn_ext_550a6c =
-    re::orig<int __cdecl(const char*, const char* const*, const char* const*)>(0x550a6c);
+auto* const crt_spawn_ext_550a6c = re::orig<int __cdecl(const char*, const char* const*, const char* const*)>(0x550a6c);
 auto* const crt_localtime_55118a = re::orig<int* __cdecl(const int*)>(0x55118a);
 auto* const crt_asctime_5510b4 = re::orig<char* __cdecl(const int*)>(0x5510b4);
 auto* const crt_fn_551e0b = re::orig<const uint8_t* __cdecl(const char*, size_t, int, int)>(0x551e0b);
 auto* const crt_fn_552158 = re::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x552158);
-auto* const fn_55323b =
-    re::orig<int __cdecl(int, unsigned, const uint8_t*, int, uint8_t*, int, int, int)>(0x55323b);
+auto* const fn_55323b = re::orig<int __cdecl(int, unsigned, const uint8_t*, int, uint8_t*, int, int, int)>(0x55323b);
 auto* const crt_getstringtype_553554 =
     re::orig<int __cdecl(unsigned, const uint8_t*, int, uint16_t*, int, int, int)>(0x553554);
 auto* const crt_fill_buffer_551ad5 = re::orig<int __cdecl(void*)>(0x551ad5);
@@ -420,7 +420,8 @@ auto* const crt_sopen_555eae = re::orig<int __cdecl(const char*, int, int, int)>
 auto* const crt_fn_556167 = re::orig<int __cdecl(unsigned)>(0x556167);
 
 int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
-uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+uint8_t*& g_lead_table_5ad7e0 =
+    re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
 int& g_mb_active_5caa48 = re::global<int>(0x5caa48);
 int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);
 int& g_dos_error_5ca9b0 = re::global<int>(0x5ca9b0);
@@ -429,8 +430,8 @@ int& g_buffers_allocated_5cabb0 = re::global<int>(0x5cabb0);
 int* const g_osfile_table = reinterpret_cast<int*>(0x86b1e0);
 unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
 uint8_t* const g_badioinfo_5ada58 = &re::global<uint8_t>(0x5ada58);  // Ersatzeintrag für Deskriptor -1
-uint8_t* const g_stream_5affd0 = &re::global<uint8_t>(0x5affd0);    // zweiter Eintrag der Stream-Tabelle
-uint8_t* const g_stream_5afff0 = &re::global<uint8_t>(0x5afff0);    // dritter Eintrag der Stream-Tabelle
+uint8_t* const g_stream_5affd0 = &re::global<uint8_t>(0x5affd0);     // zweiter Eintrag der Stream-Tabelle
+uint8_t* const g_stream_5afff0 = &re::global<uint8_t>(0x5afff0);     // dritter Eintrag der Stream-Tabelle
 
 // Zeichenklasse wie im Original: bei mehr als einem Byte je Zeichen über 0x54e73f, sonst unteres Byte der Tabelle.
 int ctype_test(int c, int mask) {
@@ -753,7 +754,9 @@ int __cdecl crt_atol_54e7b4(const char* s) {
 RE_HOOK(0x54e7b4, crt_atol_54e7b4, "53 55 56 57 8b 7c 24 14");
 
 // FUNCTION: STTA 0x54e83f
-int __cdecl crt_atoi_54e83f(const char* s) { return crt_atol_54e7b4(s); }
+int __cdecl crt_atoi_54e83f(const char* s) {
+    return crt_atol_54e7b4(s);
+}
 RE_HOOK(0x54e83f, crt_atoi_54e83f, "ff 74 24 04 e8 6c ff ff ff");
 
 // ungetc: Zeichen zurück in den Puffer (bei Zeichenketten-Streams nur, wenn es dort schon steht)
@@ -933,7 +936,9 @@ char* __cdecl crt_getdcwd_54eecb(int drive, char* buf, int size) {
 RE_HOOK(0x54eecb, crt_getdcwd_54eecb, "55 8b ec 81 ec 08 01 00 00");
 
 // FUNCTION: STTA 0x54eeb8
-char* __cdecl crt_getcwd_54eeb8(char* buf, int size) { return crt_getdcwd_54eecb(0, buf, size); }
+char* __cdecl crt_getcwd_54eeb8(char* buf, int size) {
+    return crt_getdcwd_54eecb(0, buf, size);
+}
 RE_HOOK(0x54eeb8, crt_getcwd_54eeb8, "ff 74 24 08 ff 74 24 08");
 
 // chdir: Verzeichnis wechseln und (außer bei UNC-Pfaden) die Umgebungsvariable "=X:" nachziehen; -1 bei Fehler
@@ -1061,7 +1066,10 @@ void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag
                 }
                 break;
             case 'D':
-                if (oflag & 0x40) valid = false; else oflag |= 0x40;
+                if (oflag & 0x40)
+                    valid = false;
+                else
+                    oflag |= 0x40;
                 break;
             case '+':
                 if (oflag & 2) {
@@ -1072,10 +1080,16 @@ void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag
                 }
                 break;
             case 'T':
-                if (oflag & 0x1000) valid = false; else oflag |= 0x1000;
+                if (oflag & 0x1000)
+                    valid = false;
+                else
+                    oflag |= 0x1000;
                 break;
             case 'b':
-                if (oflag & 0xc000) valid = false; else oflag |= 0x8000;
+                if (oflag & 0xc000)
+                    valid = false;
+                else
+                    oflag |= 0x8000;
                 break;
             case 'c':
                 if (commit_set) {
@@ -1094,7 +1108,10 @@ void* __cdecl crt_openfile_54f362(const char* name, const char* mode, int shflag
                 }
                 break;
             case 't':
-                if (oflag & 0xc000) valid = false; else oflag |= 0x4000;
+                if (oflag & 0xc000)
+                    valid = false;
+                else
+                    oflag |= 0x4000;
                 break;
             default:
                 valid = false;
@@ -1283,296 +1300,298 @@ int __cdecl crt_output_54f65f(void* stream, const char* fmt, va_list ap) {
         }
         state = g_printf_table_55ca3c[cls * 8 + state] >> 4;
         switch (state) {
-        case 0:
-        literal:
-            wide = 0;
-            if (g_lead_table_5ad7e0[ch * 2 + 1] & 0x80) {
+            case 0:
+            literal:
+                wide = 0;
+                if (g_lead_table_5ad7e0[ch * 2 + 1] & 0x80) {
+                    crt_write_char_54fda0(static_cast<int8_t>(ch), stream, &count);
+                    ch = *p++;  // Folgebyte ohne Prüfung auf 0, wie im Original
+                }
                 crt_write_char_54fda0(static_cast<int8_t>(ch), stream, &count);
-                ch = *p++;  // Folgebyte ohne Prüfung auf 0, wie im Original
-            }
-            crt_write_char_54fda0(static_cast<int8_t>(ch), stream, &count);
-            break;
-        case 1:
-            prec = -1;
-            caps = 0;
-            suppress = 0;
-            width = 0;
-            prefixlen = 0;
-            flags = 0;
-            wide = 0;
-            break;
-        case 2:
-            if (ch == ' ') {
-                flags |= 2;
-            } else if (ch == '#') {
-                flags |= 0x80;
-            } else if (ch == '+') {
-                flags |= 1;
-            } else if (ch == '-') {
-                flags |= 4;
-            } else if (ch == '0') {
-                flags |= 8;
-            }
-            break;
-        case 3:
-            if (ch == '*') {
-                width = crt_va_arg4_54fe3e(&args);
-                if (width < 0) {
+                break;
+            case 1:
+                prec = -1;
+                caps = 0;
+                suppress = 0;
+                width = 0;
+                prefixlen = 0;
+                flags = 0;
+                wide = 0;
+                break;
+            case 2:
+                if (ch == ' ') {
+                    flags |= 2;
+                } else if (ch == '#') {
+                    flags |= 0x80;
+                } else if (ch == '+') {
+                    flags |= 1;
+                } else if (ch == '-') {
                     flags |= 4;
-                    width = static_cast<int>(0u - static_cast<uint32_t>(width));
+                } else if (ch == '0') {
+                    flags |= 8;
                 }
-            } else {
-                width = static_cast<int>(static_cast<uint32_t>(width) * 10u +
-                                         static_cast<uint32_t>(static_cast<int8_t>(ch)) - 0x30u);
-            }
-            break;
-        case 4:
-            prec = 0;
-            break;
-        case 5:
-            if (ch == '*') {
-                prec = crt_va_arg4_54fe3e(&args);
-                if (prec < 0) prec = -1;
-            } else {
-                prec = static_cast<int>(static_cast<uint32_t>(prec) * 10u +
-                                        static_cast<uint32_t>(static_cast<int8_t>(ch)) - 0x30u);
-            }
-            break;
-        case 6:
-            if (ch == 'I') {
-                if (p[0] == '6' && p[1] == '4') {
-                    p += 2;
-                    flags |= 0x8000;
+                break;
+            case 3:
+                if (ch == '*') {
+                    width = crt_va_arg4_54fe3e(&args);
+                    if (width < 0) {
+                        flags |= 4;
+                        width = static_cast<int>(0u - static_cast<uint32_t>(width));
+                    }
                 } else {
-                    state = 0;
-                    goto literal;
+                    width = static_cast<int>(static_cast<uint32_t>(width) * 10u +
+                                             static_cast<uint32_t>(static_cast<int8_t>(ch)) - 0x30u);
                 }
-            } else if (ch == 'h') {
-                flags |= 0x20;
-            } else if (ch == 'l') {
-                flags |= 0x10;
-            } else if (ch == 'w') {
-                flags |= 0x800;
-            }
-            break;
-        case 7:
-            if (ch == 'S') {
-                if ((flags & 0x830) == 0) flags |= 0x800;
-                goto conv_s;
-            }
-            if (ch == 's') goto conv_s;
-            if (ch == 'C') {
-                if ((flags & 0x830) == 0) flags |= 0x800;
-                goto conv_c;
-            }
-            if (ch == 'c') goto conv_c;
-            if (ch == 'E' || ch == 'G') {
-                caps = 1;
-                ch = static_cast<uint8_t>(ch + 0x20);
-                goto conv_fp;
-            }
-            if (ch == 'e' || ch == 'f' || ch == 'g') goto conv_fp;
-            if (ch == 'Z') goto conv_z;
-            if (ch == 'n') goto conv_n;
-            if (ch == 'X') goto conv_upper_hex;
-            if (ch == 'x') {
-                hexoff = 0x27;
-                goto conv_hex;
-            }
-            if (ch == 'p') {
-                prec = 8;
-                goto conv_upper_hex;
-            }
-            if (ch == 'o') {
-                len = 8;
-                if (flags & 0x80) flags |= 0x200;
-                goto conv_int;
-            }
-            if (ch == 'd' || ch == 'i') {
-                flags |= 0x40;
-                len = 10;
-                goto conv_int;
-            }
-            if (ch == 'u') {
-                len = 10;
-                goto conv_int;
-            }
-            goto output;  // übrige Zeichen der Klasse 8 ('B'): Ausgabe mit dem stehengebliebenen Text
-
-        conv_s:
-            n = prec == -1 ? 0x7fffffff : prec;
-            text = reinterpret_cast<char*>(static_cast<intptr_t>(crt_va_arg4_54fe3e(&args)));
-            if (flags & 0x810) {
-                if (text == nullptr) text = reinterpret_cast<char*>(const_cast<uint16_t*>(g_null_wstr_5ada14));
-                wide = 1;
-                ws = reinterpret_cast<const uint16_t*>(text);
-                for (;;) {
-                    old = n--;
-                    if (old == 0 || *ws == 0) break;
-                    ++ws;
+                break;
+            case 4:
+                prec = 0;
+                break;
+            case 5:
+                if (ch == '*') {
+                    prec = crt_va_arg4_54fe3e(&args);
+                    if (prec < 0) prec = -1;
+                } else {
+                    prec = static_cast<int>(static_cast<uint32_t>(prec) * 10u +
+                                            static_cast<uint32_t>(static_cast<int8_t>(ch)) - 0x30u);
                 }
-                len = static_cast<int>(reinterpret_cast<const char*>(ws) - text) >> 1;
-            } else {
-                if (text == nullptr) text = const_cast<char*>(g_null_str_5ada10);
-                s = text;
-                for (;;) {
-                    old = n--;
-                    if (old == 0 || *s == 0) break;
-                    ++s;
+                break;
+            case 6:
+                if (ch == 'I') {
+                    if (p[0] == '6' && p[1] == '4') {
+                        p += 2;
+                        flags |= 0x8000;
+                    } else {
+                        state = 0;
+                        goto literal;
+                    }
+                } else if (ch == 'h') {
+                    flags |= 0x20;
+                } else if (ch == 'l') {
+                    flags |= 0x10;
+                } else if (ch == 'w') {
+                    flags |= 0x800;
                 }
-                len = static_cast<int>(s - text);
-            }
-            goto output;
+                break;
+            case 7:
+                if (ch == 'S') {
+                    if ((flags & 0x830) == 0) flags |= 0x800;
+                    goto conv_s;
+                }
+                if (ch == 's') goto conv_s;
+                if (ch == 'C') {
+                    if ((flags & 0x830) == 0) flags |= 0x800;
+                    goto conv_c;
+                }
+                if (ch == 'c') goto conv_c;
+                if (ch == 'E' || ch == 'G') {
+                    caps = 1;
+                    ch = static_cast<uint8_t>(ch + 0x20);
+                    goto conv_fp;
+                }
+                if (ch == 'e' || ch == 'f' || ch == 'g') goto conv_fp;
+                if (ch == 'Z') goto conv_z;
+                if (ch == 'n') goto conv_n;
+                if (ch == 'X') goto conv_upper_hex;
+                if (ch == 'x') {
+                    hexoff = 0x27;
+                    goto conv_hex;
+                }
+                if (ch == 'p') {
+                    prec = 8;
+                    goto conv_upper_hex;
+                }
+                if (ch == 'o') {
+                    len = 8;
+                    if (flags & 0x80) flags |= 0x200;
+                    goto conv_int;
+                }
+                if (ch == 'd' || ch == 'i') {
+                    flags |= 0x40;
+                    len = 10;
+                    goto conv_int;
+                }
+                if (ch == 'u') {
+                    len = 10;
+                    goto conv_int;
+                }
+                goto output;  // übrige Zeichen der Klasse 8 ('B'): Ausgabe mit dem stehengebliebenen Text
 
-        conv_c:
-            if (flags & 0x810) {
-                len = crt_wctomb_55618d(buf, static_cast<uint16_t>(crt_va_arg_word_54fe5b(&args)));
-                if (len < 0) suppress = 1;
-            } else {
-                buf[0] = static_cast<char>(crt_va_arg4_54fe3e(&args));
-                len = 1;
-            }
-            text = buf;
-            goto output;
-
-        conv_fp:
-            flags |= 0x40;
-            text = buf;
-            if (prec < 0) {
-                prec = 6;
-            } else if (prec == 0 && ch == 'g') {
-                prec = 1;
-            }
-            args += 8;
-            dbl[0] = *reinterpret_cast<const uint32_t*>(args - 8);
-            dbl[1] = *reinterpret_cast<const uint32_t*>(args - 4);
-            g_fp_format_5ada40(dbl, buf, static_cast<int8_t>(ch), prec, caps);
-            w = flags & 0x80;
-            if (w != 0 && prec == 0) g_fp_force_point_5ada4c(buf);
-            if (ch == 'g' && w == 0) g_fp_crop_zeros_5ada44(buf);
-            if (buf[0] == '-') {
-                flags |= 0x100;
-                text = buf + 1;
-            }
-            len = static_cast<int>(crt_strlen_550920(text));
-            goto output;
-
-        conv_z:  // Zeiger auf Zählstruktur: int16 Länge bei +0, Puffer bei +4
-            s = reinterpret_cast<const char*>(static_cast<intptr_t>(crt_va_arg4_54fe3e(&args)));
-            if (s != nullptr && *reinterpret_cast<char* const*>(s + 4) != nullptr) {
-                text = *reinterpret_cast<char* const*>(s + 4);
-                if (flags & 0x800) {
-                    // MOVSX, dann SHR (logisch)
-                    len = static_cast<int>(
-                        static_cast<uint32_t>(static_cast<int32_t>(*reinterpret_cast<const int16_t*>(s))) >> 1);
+            conv_s:
+                n = prec == -1 ? 0x7fffffff : prec;
+                text = reinterpret_cast<char*>(static_cast<intptr_t>(crt_va_arg4_54fe3e(&args)));
+                if (flags & 0x810) {
+                    if (text == nullptr) text = reinterpret_cast<char*>(const_cast<uint16_t*>(g_null_wstr_5ada14));
                     wide = 1;
+                    ws = reinterpret_cast<const uint16_t*>(text);
+                    for (;;) {
+                        old = n--;
+                        if (old == 0 || *ws == 0) break;
+                        ++ws;
+                    }
+                    len = static_cast<int>(reinterpret_cast<const char*>(ws) - text) >> 1;
                 } else {
-                    wide = 0;
-                    len = *reinterpret_cast<const int16_t*>(s);
+                    if (text == nullptr) text = const_cast<char*>(g_null_str_5ada10);
+                    s = text;
+                    for (;;) {
+                        old = n--;
+                        if (old == 0 || *s == 0) break;
+                        ++s;
+                    }
+                    len = static_cast<int>(s - text);
                 }
                 goto output;
-            }
-            text = const_cast<char*>(g_null_str_5ada10);
-            len = static_cast<int>(crt_strlen_550920(text));
-            goto output;
 
-        conv_n:
-            ptr = reinterpret_cast<void*>(static_cast<intptr_t>(crt_va_arg4_54fe3e(&args)));
-            if (flags & 0x20) {
-                *static_cast<int16_t*>(ptr) = static_cast<int16_t>(count);
-            } else {
-                *static_cast<int*>(ptr) = count;
-            }
-            suppress = 1;
-            break;
-
-        conv_upper_hex:
-            hexoff = 7;
-        conv_hex:
-            len = 16;
-            if (flags & 0x80) {
-                prefix[0] = '0';
-                prefix[1] = static_cast<char>(hexoff + 0x51);
-                prefixlen = 2;
-            }
-        conv_int:
-            if (flags & 0x8000) {
-                v = static_cast<uint64_t>(crt_va_arg8_54fe4b(&args));
-            } else if (flags & 0x20) {
-                if (flags & 0x40) {
-                    v = static_cast<uint64_t>(static_cast<int64_t>(static_cast<int16_t>(crt_va_arg4_54fe3e(&args))));
+            conv_c:
+                if (flags & 0x810) {
+                    len = crt_wctomb_55618d(buf, static_cast<uint16_t>(crt_va_arg_word_54fe5b(&args)));
+                    if (len < 0) suppress = 1;
                 } else {
-                    v = static_cast<uint16_t>(crt_va_arg4_54fe3e(&args));
+                    buf[0] = static_cast<char>(crt_va_arg4_54fe3e(&args));
+                    len = 1;
                 }
-            } else if (flags & 0x40) {
-                v = static_cast<uint64_t>(static_cast<int64_t>(crt_va_arg4_54fe3e(&args)));
-            } else {
-                v = static_cast<uint32_t>(crt_va_arg4_54fe3e(&args));
-            }
-            // negativ nur bei gesetztem Vorzeichenbit im oberen Doppelwort (TEST/JNC springt immer)
-            if ((flags & 0x40) && static_cast<int32_t>(v >> 32) < 0) {
-                v = 0 - v;
-                flags |= 0x100;
-            }
-            if ((flags & 0x8000) == 0) v &= 0xffffffffu;
-            if (prec < 0) {
-                prec = 1;
-            } else {
-                flags &= ~8u;
-            }
-            if (v == 0) prefixlen = 0;
-            text = buf_end;
-            for (;;) {
-                old = prec--;
-                if (old <= 0 && v == 0) break;
-                r = static_cast<int>(static_cast<uint32_t>(v % static_cast<uint64_t>(static_cast<int64_t>(len)))) + 0x30;
-                v = v / static_cast<uint64_t>(static_cast<int64_t>(len));
-                if (r > 0x39) r += hexoff;
-                *text-- = static_cast<char>(r);
-            }
-            len = static_cast<int>(buf_end - text);
-            ++text;
-            if ((flags & 0x200) && (len == 0 || *text != '0')) {
-                --text;
-                ++len;
-                *text = '0';
-            }
+                text = buf;
+                goto output;
 
-        output:
-            if (suppress != 0) break;
-            if (flags & 0x40) {
-                if (flags & 0x100) {
-                    prefix[0] = '-';
-                    prefixlen = 1;
-                } else if (flags & 1) {
-                    prefix[0] = '+';
-                    prefixlen = 1;
-                } else if (flags & 2) {
-                    prefix[0] = ' ';
-                    prefixlen = 1;
+            conv_fp:
+                flags |= 0x40;
+                text = buf;
+                if (prec < 0) {
+                    prec = 6;
+                } else if (prec == 0 && ch == 'g') {
+                    prec = 1;
                 }
-            }
-            pad = static_cast<int>(static_cast<uint32_t>(width) - static_cast<uint32_t>(prefixlen) -
-                                   static_cast<uint32_t>(len));
-            if ((flags & 0xc) == 0) crt_write_multi_char_54fdd5(' ', pad, stream, &count);
-            crt_write_string_54fe06(prefix, prefixlen, stream, &count);
-            if ((flags & 8) && (flags & 4) == 0) crt_write_multi_char_54fdd5('0', pad, stream, &count);
-            if (wide != 0 && len > 0) {
-                ws = reinterpret_cast<const uint16_t*>(text);
-                n = len - 1;
-                do {
-                    r = crt_wctomb_55618d(mb, *ws++);
-                    if (r <= 0) break;
-                    crt_write_string_54fe06(mb, r, stream, &count);
-                    old = n--;
-                } while (old != 0);
-            } else {
-                crt_write_string_54fe06(text, len, stream, &count);
-            }
-            if (flags & 4) crt_write_multi_char_54fdd5(' ', pad, stream, &count);
-            break;
-        default:
-            break;
+                args += 8;
+                dbl[0] = *reinterpret_cast<const uint32_t*>(args - 8);
+                dbl[1] = *reinterpret_cast<const uint32_t*>(args - 4);
+                g_fp_format_5ada40(dbl, buf, static_cast<int8_t>(ch), prec, caps);
+                w = flags & 0x80;
+                if (w != 0 && prec == 0) g_fp_force_point_5ada4c(buf);
+                if (ch == 'g' && w == 0) g_fp_crop_zeros_5ada44(buf);
+                if (buf[0] == '-') {
+                    flags |= 0x100;
+                    text = buf + 1;
+                }
+                len = static_cast<int>(crt_strlen_550920(text));
+                goto output;
+
+            conv_z:  // Zeiger auf Zählstruktur: int16 Länge bei +0, Puffer bei +4
+                s = reinterpret_cast<const char*>(static_cast<intptr_t>(crt_va_arg4_54fe3e(&args)));
+                if (s != nullptr && *reinterpret_cast<char* const*>(s + 4) != nullptr) {
+                    text = *reinterpret_cast<char* const*>(s + 4);
+                    if (flags & 0x800) {
+                        // MOVSX, dann SHR (logisch)
+                        len = static_cast<int>(
+                            static_cast<uint32_t>(static_cast<int32_t>(*reinterpret_cast<const int16_t*>(s))) >> 1);
+                        wide = 1;
+                    } else {
+                        wide = 0;
+                        len = *reinterpret_cast<const int16_t*>(s);
+                    }
+                    goto output;
+                }
+                text = const_cast<char*>(g_null_str_5ada10);
+                len = static_cast<int>(crt_strlen_550920(text));
+                goto output;
+
+            conv_n:
+                ptr = reinterpret_cast<void*>(static_cast<intptr_t>(crt_va_arg4_54fe3e(&args)));
+                if (flags & 0x20) {
+                    *static_cast<int16_t*>(ptr) = static_cast<int16_t>(count);
+                } else {
+                    *static_cast<int*>(ptr) = count;
+                }
+                suppress = 1;
+                break;
+
+            conv_upper_hex:
+                hexoff = 7;
+            conv_hex:
+                len = 16;
+                if (flags & 0x80) {
+                    prefix[0] = '0';
+                    prefix[1] = static_cast<char>(hexoff + 0x51);
+                    prefixlen = 2;
+                }
+            conv_int:
+                if (flags & 0x8000) {
+                    v = static_cast<uint64_t>(crt_va_arg8_54fe4b(&args));
+                } else if (flags & 0x20) {
+                    if (flags & 0x40) {
+                        v = static_cast<uint64_t>(
+                            static_cast<int64_t>(static_cast<int16_t>(crt_va_arg4_54fe3e(&args))));
+                    } else {
+                        v = static_cast<uint16_t>(crt_va_arg4_54fe3e(&args));
+                    }
+                } else if (flags & 0x40) {
+                    v = static_cast<uint64_t>(static_cast<int64_t>(crt_va_arg4_54fe3e(&args)));
+                } else {
+                    v = static_cast<uint32_t>(crt_va_arg4_54fe3e(&args));
+                }
+                // negativ nur bei gesetztem Vorzeichenbit im oberen Doppelwort (TEST/JNC springt immer)
+                if ((flags & 0x40) && static_cast<int32_t>(v >> 32) < 0) {
+                    v = 0 - v;
+                    flags |= 0x100;
+                }
+                if ((flags & 0x8000) == 0) v &= 0xffffffffu;
+                if (prec < 0) {
+                    prec = 1;
+                } else {
+                    flags &= ~8u;
+                }
+                if (v == 0) prefixlen = 0;
+                text = buf_end;
+                for (;;) {
+                    old = prec--;
+                    if (old <= 0 && v == 0) break;
+                    r = static_cast<int>(static_cast<uint32_t>(v % static_cast<uint64_t>(static_cast<int64_t>(len)))) +
+                        0x30;
+                    v = v / static_cast<uint64_t>(static_cast<int64_t>(len));
+                    if (r > 0x39) r += hexoff;
+                    *text-- = static_cast<char>(r);
+                }
+                len = static_cast<int>(buf_end - text);
+                ++text;
+                if ((flags & 0x200) && (len == 0 || *text != '0')) {
+                    --text;
+                    ++len;
+                    *text = '0';
+                }
+
+            output:
+                if (suppress != 0) break;
+                if (flags & 0x40) {
+                    if (flags & 0x100) {
+                        prefix[0] = '-';
+                        prefixlen = 1;
+                    } else if (flags & 1) {
+                        prefix[0] = '+';
+                        prefixlen = 1;
+                    } else if (flags & 2) {
+                        prefix[0] = ' ';
+                        prefixlen = 1;
+                    }
+                }
+                pad = static_cast<int>(static_cast<uint32_t>(width) - static_cast<uint32_t>(prefixlen) -
+                                       static_cast<uint32_t>(len));
+                if ((flags & 0xc) == 0) crt_write_multi_char_54fdd5(' ', pad, stream, &count);
+                crt_write_string_54fe06(prefix, prefixlen, stream, &count);
+                if ((flags & 8) && (flags & 4) == 0) crt_write_multi_char_54fdd5('0', pad, stream, &count);
+                if (wide != 0 && len > 0) {
+                    ws = reinterpret_cast<const uint16_t*>(text);
+                    n = len - 1;
+                    do {
+                        r = crt_wctomb_55618d(mb, *ws++);
+                        if (r <= 0) break;
+                        crt_write_string_54fe06(mb, r, stream, &count);
+                        old = n--;
+                    } while (old != 0);
+                } else {
+                    crt_write_string_54fe06(text, len, stream, &count);
+                }
+                if (flags & 4) crt_write_multi_char_54fdd5(' ', pad, stream, &count);
+                break;
+            default:
+                break;
         }
         ch = *p++;
     }
@@ -1615,31 +1634,31 @@ int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap) {
     const uint8_t* set = nullptr;                              // EDI beim Zerlegen der Zeichenmenge
     char fbuf[0x160] = {};                                     // [ebp-0x1c4], Text der Gleitkommazahl
     uint8_t bitmap[0x20] = {};                                 // [ebp-0x64]
-    uint8_t mb[4] = {};      // [ebp-0x38], mb[3] = [ebp-0x35] (bleibt 0, Startwert der Zeichenmenge)
-    uint16_t wc = 0;         // [ebp-0x3e]
-    int nread = 0;           // [ebp-0x4], gelesene Zeichen
-    int assigned = 0;        // [ebp-0x34]
-    uint8_t matched = 0;     // [ebp-0x15]
-    int cur = 0;             // [ebp-0x14], im Original vor dem ersten Lesen nicht gesetzt
-    void* dest = nullptr;    // [ebp-0x2c], im Original anfangs nicht gesetzt
-    uint64_t v64 = 0;        // [ebp-0x28], nur bei I64 auf 0 gesetzt
-    uint8_t reverse = 0;     // [ebp-0x18], 0 oder 0xff
-    uint8_t negative = 0;    // [ebp-0x17]
-    uint8_t suppress = 0;    // [ebp-0xe]
-    uint8_t done = 0;        // [ebp-0xf]
-    uint8_t wide = 0;        // [ebp-0x16]
-    int8_t wchar_mod = 0;    // [ebp-0x5]
-    int8_t size = 1;         // [ebp-0xd]
-    int digits = 0;          // [ebp-0x1c]
-    int width_given = 0;     // [ebp-0x20]
-    int width = 0;           // [ebp-0xc]
-    int i64 = 0;             // [ebp-0x30]
-    uint32_t ival = 0;       // EDI
-    int conv = 0;            // ESI bzw. [ebp-0x3c]
-    int c = 0;               // EBX
+    uint8_t mb[4] = {};    // [ebp-0x38], mb[3] = [ebp-0x35] (bleibt 0, Startwert der Zeichenmenge)
+    uint16_t wc = 0;       // [ebp-0x3e]
+    int nread = 0;         // [ebp-0x4], gelesene Zeichen
+    int assigned = 0;      // [ebp-0x34]
+    uint8_t matched = 0;   // [ebp-0x15]
+    int cur = 0;           // [ebp-0x14], im Original vor dem ersten Lesen nicht gesetzt
+    void* dest = nullptr;  // [ebp-0x2c], im Original anfangs nicht gesetzt
+    uint64_t v64 = 0;      // [ebp-0x28], nur bei I64 auf 0 gesetzt
+    uint8_t reverse = 0;   // [ebp-0x18], 0 oder 0xff
+    uint8_t negative = 0;  // [ebp-0x17]
+    uint8_t suppress = 0;  // [ebp-0xe]
+    uint8_t done = 0;      // [ebp-0xf]
+    uint8_t wide = 0;      // [ebp-0x16]
+    int8_t wchar_mod = 0;  // [ebp-0x5]
+    int8_t size = 1;       // [ebp-0xd]
+    int digits = 0;        // [ebp-0x1c]
+    int width_given = 0;   // [ebp-0x20]
+    int width = 0;         // [ebp-0xc]
+    int i64 = 0;           // [ebp-0x30]
+    uint32_t ival = 0;     // EDI
+    int conv = 0;          // ESI bzw. [ebp-0x3c]
+    int c = 0;             // EBX
     int c2 = 0;
     int f = 0;
-    uint8_t prev = 0;        // DL beim Zerlegen der Zeichenmenge
+    uint8_t prev = 0;  // DL beim Zerlegen der Zeichenmenge
     uint8_t lo = 0;
     uint8_t hi = 0;
     unsigned k = 0;
@@ -1835,7 +1854,8 @@ int __cdecl crt_input_54fe69(void* stream, const char* fmt, va_list ap) {
             c = crt_getc_5508c5(stream);
             cur = c;
             if (c == -1) break;
-            if (((static_cast<int>(static_cast<int8_t>(bitmap[c >> 3])) ^ static_cast<int>(static_cast<int8_t>(reverse))) &
+            if (((static_cast<int>(static_cast<int8_t>(bitmap[c >> 3])) ^
+                  static_cast<int>(static_cast<int8_t>(reverse))) &
                  (1 << (c & 7))) == 0) {
                 break;
             }
@@ -2086,11 +2106,12 @@ RE_HOOK(0x54fe69, crt_input_54fe69, "55 8b ec 81 ec c4 01 00 00");
 
 // ---- Welle 21 (Paket w21_2): Kerne von acos und asin, naked asm 1:1 aus dem Maschinencode.
 // Der gemeinsame Epilog 0x55216e (Stück von 0x54e3ad ohne eigenen Eingang) steht in beiden Kernen als Kopie (Welle 26),
-// der Sprung nach __math_exit 0x55217b als push/ret (Register, Flags und ESP wie beim Original-Sprung). Nicht nachgebaut aus diesem Bereich: siehe Welle 15 oben.
+// der Sprung nach __math_exit 0x55217b als push/ret (Register, Flags und ESP wie beim Original-Sprung). Nicht
+// nachgebaut aus diesem Bereich: siehe Welle 15 oben.
 
 namespace {
-auto* const crt_fpu_set_control_5520e5 = re::orig<void __cdecl()>(0x5520e5);  // Register-Konvention, nur aus asm
-auto* const crt_fn_5520fc = re::orig<void __cdecl()>(0x5520fc);               // Register-Konvention, nur aus asm
+auto* const crt_fpu_set_control_5520e5 = re::orig<void __cdecl()>(0x5520e5);      // Register-Konvention, nur aus asm
+auto* const crt_fn_5520fc = re::orig<void __cdecl()>(0x5520fc);                   // Register-Konvention, nur aus asm
 auto* const crt_start_one_arg_error_552087 = re::orig<void __cdecl()>(0x552087);  // ECX Tabelle, EDX Nummer, ST0
 }  // namespace
 
@@ -2257,7 +2278,7 @@ auto* const crt_memmove_5517a0 = re::orig<void* __cdecl(void*, const void*, size
 auto* const crt_read_551bae = re::orig<int __cdecl(unsigned, char*, unsigned)>(0x551bae);
 auto* const crt_loctotime_5512ea = re::orig<int __cdecl(int, int, int, int, int, int, int)>(0x5512ea);
 
-int& g_new_mode_5cab90 = re::global<int>(0x5cab90);  // ungleich 0: bei Fehlschlag den new-Handler rufen
+int& g_new_mode_5cab90 = re::global<int>(0x5cab90);   // ungleich 0: bei Fehlschlag den new-Handler rufen
 int& g_dst_cache_5ca988 = re::global<int>(0x5ca988);  // Sommerzeit-Ergebnis zur zwischengespeicherten UTC-Zeit
 SYSTEMTIME& g_systime_cache_5ca990 = re::global<SYSTEMTIME>(0x5ca990);  // UTC-Zeit der letzten Zeitzonenabfrage
 }  // namespace
@@ -2291,7 +2312,9 @@ void* __cdecl __nh_malloc(size_t size, int nhflag) {
 RE_HOOK(0x54ec8b, __nh_malloc, "83 7c 24 04 e0 77 22");
 
 // FUNCTION: STTA 0x54ec79
-void* __cdecl crt_malloc(size_t size) { return __nh_malloc(size, g_new_mode_5cab90); }
+void* __cdecl crt_malloc(size_t size) {
+    return __nh_malloc(size, g_new_mode_5cab90);
+}
 RE_HOOK(0x54ec79, crt_malloc, "ff 35 90 ab 5c 00 ff 74 24 08");
 
 // fclose: Stream mit Flag 0x40 (Zeichenkette) liefert -1; sonst leeren, Puffer freigeben, Deskriptor schließen, Name
@@ -2321,7 +2344,9 @@ RE_HOOK(0x54d5fe, crt_fclose, "56 8b 74 24 08 57 83 cf ff");
 
 // fopen: _fsopen mit Freigabemodus 0x40
 // FUNCTION: STTA 0x54d674
-void* __cdecl crt_fopen(const char* name, const char* mode) { return crt_fsopen_54d654(name, mode, 0x40); }
+void* __cdecl crt_fopen(const char* name, const char* mode) {
+    return crt_fsopen_54d654(name, mode, 0x40);
+}
 RE_HOOK(0x54d674, crt_fopen, "6a 40 ff 74 24 0c ff 74 24 0c");
 
 // sprintf: Schreib-Stream auf den Puffer (Flags 0x42, Zähler 0x7fffffff), Abschluss 0 nur, wenn noch Platz ist
@@ -2371,8 +2396,8 @@ int __cdecl crt_time(int* t) {
         c = utc;
         g_dst_cache_5ca988 = dst;
     }
-    const int v = crt_loctotime_5512ea(local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond,
-                                       dst);
+    const int v =
+        crt_loctotime_5512ea(local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond, dst);
     if (t != nullptr) *t = v;
     return v;
 }

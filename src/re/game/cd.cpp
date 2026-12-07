@@ -1,5 +1,6 @@
 // CD-Laufwerk finden und Install-Optionen (Daten von CD laden). Beleg: ghidra/dump.py 0x401000 0x401030 0x401160
-// 0x4011d0 0x401240 0x4012b0 0x4013c0 0x4f4130 0x4f4150 0x52d0b0, Beschreibung in docs/start-und-schleife.md (Abschnitt CD).
+// 0x4011d0 0x401240 0x4012b0 0x4013c0 0x4f4130 0x4f4150 0x52d0b0, Beschreibung in docs/start-und-schleife.md (Abschnitt
+// CD).
 #include "re.h"
 
 #include <windows.h>

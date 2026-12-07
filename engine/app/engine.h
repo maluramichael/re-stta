@@ -71,14 +71,13 @@
 // (app/sweep.h, 13.19): Startschritt CommandLine legt den Durchlauf an und wählt den ersten Level wie --mission;
 // make_scene schreibt die Startzeile und hängt in Phase E der Szene den Zähler ein (nach N Ticks
 // MissionRuntime::request_end(Restart), der nächste Level ist dann schon gewählt); der Abbau der Szene meldet
-// Ladefehler; run() liefert den Exit-Code des Durchlaufs. Fehlerzeilen zählt die Debug-Konsole bzw. ohne sie eine eigene
-// Logsenke (LogErrorCounter).
+// Ladefehler; run() liefert den Exit-Code des Durchlaufs. Fehlerzeilen zählt die Debug-Konsole bzw. ohne sie eine
+// eigene Logsenke (LogErrorCounter).
 #pragma once
 
 #include "app/command_line.h"
 #include "app/debug_console.h"
 #include "app/display_control.h"
-#include "app/replay.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
 #include "app/loop.h"
@@ -86,6 +85,7 @@
 #include "app/mission_scene.h"
 #include "app/mission_systems.h"
 #include "app/movie_output.h"
+#include "app/replay.h"
 #include "app/startup.h"
 #include "app/sweep.h"
 #include "audio/sound_system.h"
@@ -247,7 +247,7 @@ private:
     platform::Window window_;
     render::Renderer renderer_;
     render::CanvasRenderer canvas_{renderer_};  // Zeichenfläche der Oberfläche (begin_frame je Bild)
-    render::GlTextureBackend gl_textures_;  // vor textures_: das Register hält einen Zeiger darauf
+    render::GlTextureBackend gl_textures_;      // vor textures_: das Register hält einen Zeiger darauf
     gfx::TextureRegistry textures_;
     ui::FontSet fonts_;       // die vier Schriften, geladen bei "ROOT: Load Fonts"
     ui::MouseCursor cursor_;  // eigener Mauszeiger, Bilder mit den Schriften geladen
@@ -255,7 +255,8 @@ private:
     // Terrain des Einsatzes (render/terrain_renderer.h, w5-terrain-gl): angelegt in open_window nach Renderer::init,
     // Puffer frei in close_graphics vor Renderer::shutdown; Texturrückruf wie beim Renderer (texture_resolver).
     std::unique_ptr<render::TerrainRenderer> terrain_;
-    // Szene des laufenden Einsatzes (gehört dem Einsatz-Task; setzt und löscht sich selbst), für die Logzeile je --shot.
+    // Szene des laufenden Einsatzes (gehört dem Einsatz-Task; setzt und löscht sich selbst), für die Logzeile je
+    // --shot.
     EngineMissionScene* active_scene_ = nullptr;
     std::atomic<int> tone_frames_{0};  // vor audio_: der Ton-Thread liest es bis audio_.close()
     // Vor audio_: der Ton-Thread ruft sound_.mixer().render, solange sound_live_ gesetzt ist (bis audio_.close()).

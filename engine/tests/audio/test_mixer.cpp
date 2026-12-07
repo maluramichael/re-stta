@@ -456,8 +456,9 @@ TEST("audio: Mischer Rechenzeit 56 Stimmen bei 44,1 kHz") {
     }
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-    std::printf("    audio: 56 Stimmen, 10 s Ton bei 44100 Hz stereo: %.1f ms Rechenzeit (%.2f %% Echtzeit, Prüfwert %lld)\n",
-                ms, ms / 100.0, sum);
+    std::printf(
+        "    audio: 56 Stimmen, 10 s Ton bei 44100 Hz stereo: %.1f ms Rechenzeit (%.2f %% Echtzeit, Prüfwert %lld)\n",
+        ms, ms / 100.0, sum);
     CHECK(ms < 10000.0);  // grobe Schranke: schneller als Echtzeit
     CHECK_EQ(m.active_voices(), kVoices);
 }

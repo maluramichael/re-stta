@@ -12,8 +12,8 @@ namespace restta::game::units {
 
 namespace {
 
-constexpr float kScaleBase = 105.0f;            // 0x55c840
-constexpr float kScaleStep = 0.01f;             // 0x55c370
+constexpr float kScaleBase = 105.0f;  // 0x55c840
+constexpr float kScaleStep = 0.01f;   // 0x55c370
 
 // Indizes in SavedUnit::ints_a und type_names (Feldfolge der Unit-Zeile, soldier.h).
 enum IntA : size_t { kRank, kKills, kExperience, kMissions, kFace };
@@ -27,7 +27,9 @@ void note(Diagnostics* diag, std::string_view code, std::string text) {
     if (diag) diag->push_back(Diagnostic{0, std::string(code), std::move(text)});
 }
 
-std::string slot_prefix(int slot) { return "Unit" + std::to_string(slot) + ": "; }
+std::string slot_prefix(int slot) {
+    return "Unit" + std::to_string(slot) + ": ";
+}
 
 std::string cap_name(std::string_view name, Diagnostics* diag, const std::string& prefix = {}) {
     if (name.size() <= static_cast<size_t>(kSoldierNameMax)) return std::string(name);
@@ -185,8 +187,8 @@ game_data::SavedUnit to_saved(const Soldier& s, const game_data::UnitTypeLookup&
     return u;
 }
 
-std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female,
-                                              const game_data::UnitTypeLookup& types, Diagnostics* diag) {
+std::optional<game_data::SavedUnit> save_slot(Soldier& s, int slot, bool female, const game_data::UnitTypeLookup& types,
+                                              Diagnostics* diag) {
     // fn_4afa00: Platz leer, wenn kein Satz, Bit 2 in +0x44 oder Name leer; dann "Unit%d=" (0x56d968).
     if ((s.flags & kSoldierNotSaved) != 0 || s.name.empty()) return std::nullopt;
     s.flags &= game_data::kSavedFlagsMask;  // u+0x44 &= 0x21a, bleibt am Soldaten
@@ -214,8 +216,8 @@ PlatoonSoldiers soldiers_from_platoon(const game_data::PlatoonFile& p, const gam
     return out;
 }
 
-void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out,
-                         const game_data::UnitTypeLookup& types, const FaceIsFemale& face_female, Diagnostics* diag) {
+void soldiers_to_platoon(PlatoonSoldiers& soldiers, game_data::PlatoonFile& out, const game_data::UnitTypeLookup& types,
+                         const FaceIsFemale& face_female, Diagnostics* diag) {
     for (int i = 0; i < game_data::kPlatoonUnitSlots; ++i) {
         auto& s = soldiers[static_cast<size_t>(i)];
         auto& slot = out.units[static_cast<size_t>(i)];

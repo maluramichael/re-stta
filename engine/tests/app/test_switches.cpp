@@ -24,9 +24,10 @@ CommandLine parse(std::vector<std::string_view> args) {
 TEST("app: Startschalter der Welle 9 (Anzeige, Speed-Modus, Wiederholung, Trupp)") {
     using restta::config::BorderStyle;
     using restta::config::ScreenMode;
-    const CommandLine cl = parse({"--mode", "borderless", "--res", "1280x960", "--integer", "0", "--borders", "black",
-                                  "--mousecapture", "1", "--speed", "8", "--headless", "--shot-tick", "300,30,300",
-                                  "--dev", "--record", "a.rinp", "--replay", "b.rinp", "--platoon", "p.plt"});
+    const CommandLine cl = parse({"--mode",     "borderless",  "--res",          "1280x960", "--integer", "0",
+                                  "--borders",  "black",       "--mousecapture", "1",        "--speed",   "8",
+                                  "--headless", "--shot-tick", "300,30,300",     "--dev",    "--record",  "a.rinp",
+                                  "--replay",   "b.rinp",      "--platoon",      "p.plt"});
     CHECK(cl.warnings.empty());
     REQUIRE(cl.mode.has_value());
     CHECK(*cl.mode == ScreenMode::Borderless);

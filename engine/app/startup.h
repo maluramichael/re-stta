@@ -79,10 +79,10 @@ inline constexpr int kStopStepCount = 4;
 
 struct StartStepInfo {
     StartStep step;
-    const char* name;       // für das Log
-    const char* marker;     // Logmarke nach dem Schritt (start-schleife.md 3.2), nullptr = keine
-    bool reset_profiler;    // vor der Marke (bzw. nach dem Schritt) die Profiler-Uhr auf jetzt
-    const char* source;     // Beleg im Original
+    const char* name;     // für das Log
+    const char* marker;   // Logmarke nach dem Schritt (start-schleife.md 3.2), nullptr = keine
+    bool reset_profiler;  // vor der Marke (bzw. nach dem Schritt) die Profiler-Uhr auf jetzt
+    const char* source;   // Beleg im Original
 };
 
 // Alle Schritte in Reihenfolge.

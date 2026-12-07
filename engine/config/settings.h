@@ -44,7 +44,7 @@ inline constexpr const char* kSettingsFile = "restta.ini";
 // Seit der Vorbereitung von Welle 9 (Handbuch 5 bis 8, Entscheidung 13.44): Werte der Anzeige. Schlüssel in restta.ini
 // [Display] siehe setting_keys() (config/setting_keys.h).
 enum class ScreenMode : uint8_t { Window, Borderless, Fullscreen };  // Mode = window|borderless|fullscreen
-enum class BorderStyle : uint8_t { Blur, Black };                     // Borders = blur|black
+enum class BorderStyle : uint8_t { Blur, Black };                    // Borders = blur|black
 
 struct DisplaySettings {
     // Vorgaben: Front End des Originals 640x480 im Fenster (game_init 0x401e70, wie platform::WindowConfig);
@@ -55,13 +55,13 @@ struct DisplaySettings {
     // mode = Fullscreen), und beim Schreiben aus mode gesetzt. Es gilt mode.
     bool fullscreen = false;
     bool vsync = true;
-    int max_fps = 250;  // 0 = frei
-    ScreenMode mode = ScreenMode::Window;    // Mode (Handbuch 7; Vollbild-Vorgabe beim Umschalten: randlos)
+    int max_fps = 250;                     // 0 = frei
+    ScreenMode mode = ScreenMode::Window;  // Mode (Handbuch 7; Vollbild-Vorgabe beim Umschalten: randlos)
     ScreenMode fullscreen_mode = ScreenMode::Borderless;  // FullscreenMode: Ziel von Alt+Enter (borderless|fullscreen)
-    bool integer_scale = true;               // IntegerScale = 0|1 (Handbuch 5, 10-%-Regel über re::fit)
-    BorderStyle borders = BorderStyle::Blur; // Borders (Handbuch 6)
-    bool mouse_capture = true;               // MouseCapture = 0|1 (Handbuch 8, nur im laufenden Einsatz)
-    float max_scale = 0.0f;                  // MaxScale: Obergrenze des Faktors der Oberfläche, 0 = keine
+    bool integer_scale = true;                            // IntegerScale = 0|1 (Handbuch 5, 10-%-Regel über re::fit)
+    BorderStyle borders = BorderStyle::Blur;              // Borders (Handbuch 6)
+    bool mouse_capture = true;                            // MouseCapture = 0|1 (Handbuch 8, nur im laufenden Einsatz)
+    float max_scale = 0.0f;                               // MaxScale: Obergrenze des Faktors der Oberfläche, 0 = keine
 };
 
 // Grenzen für Anzeige-Werte. Unter 640x480 passt das Front End nicht (src/setup/setup.c bietet ebenfalls nur Modi ab
@@ -82,7 +82,7 @@ struct Settings {
     // Intro-Filme überspringen (Handbuch 11,06.12.2026), Vorgabe an. Aus: die Filme der Videotabelle laufen
     // wie im Original, bis ein Bild-Dekoder da ist nur mit Ton (video/movie_player.h).
     bool skip_intro = true;
-    std::string cd_dir;      // CD-Ersatz-Ordner (nativer Pfad), leer = keiner
+    std::string cd_dir;  // CD-Ersatz-Ordner (nativer Pfad), leer = keiner
 };
 
 // Sprachkennung wie locale_find_by_ext 0x401960 (_strcmpi gegen eng, ger, fre, spa): Treffer in Kleinbuchstaben,

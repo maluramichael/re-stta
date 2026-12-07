@@ -36,7 +36,9 @@ struct Syn {
 void put_tag(std::vector<uint8_t>& b, size_t at, std::string_view tag) {
     for (size_t i = 0; i < 4; ++i) b[at + i] = static_cast<uint8_t>(tag[i]);
 }
-void put32(std::vector<uint8_t>& b, size_t at, uint32_t v) { store_le32(b.data() + at, v); }
+void put32(std::vector<uint8_t>& b, size_t at, uint32_t v) {
+    store_le32(b.data() + at, v);
+}
 
 // Baut eine POW-Datei wie der Exporter: Felder ohne Bedeutung mit Mustern gefüllt (wie die Zeigerreste der echten
 // Dateien), alle Längen und Positionen stimmig.
@@ -85,13 +87,17 @@ Syn sample() {
                                 });
 }
 
-std::vector<uint8_t> bytes_of(std::span<const uint8_t> s) { return {s.begin(), s.end()}; }
+std::vector<uint8_t> bytes_of(std::span<const uint8_t> s) {
+    return {s.begin(), s.end()};
+}
 
 // Parse muss scheitern, mit Fehlertext (kein Absturz, keine Ausnahme).
 void expect_error(std::vector<uint8_t> bytes, const char* what) {
     auto r = PowFile::parse(std::move(bytes));
-    if (r.ok()) test::fail(__FILE__, __LINE__, std::string("kein Fehler bei: ") + what);
-    else if (r.error().empty()) test::fail(__FILE__, __LINE__, std::string("leerer Fehlertext bei: ") + what);
+    if (r.ok())
+        test::fail(__FILE__, __LINE__, std::string("kein Fehler bei: ") + what);
+    else if (r.error().empty())
+        test::fail(__FILE__, __LINE__, std::string("leerer Fehlertext bei: ") + what);
 }
 
 }  // namespace
@@ -123,9 +129,9 @@ TEST("data: pow gültige synthetische Datei") {
     REQUIRE(pow.find("MATF").size() == size_t{1});
     CHECK_EQ(bytes_of(pow.data(pow.find("MATF")[0]->entries[0])), (std::vector<uint8_t>{13, 14, 15, 16, 17}));
     CHECK(pow.find("XYZW").empty());
-    CHECK(pow.find("TER").empty());    // falsche Länge
+    CHECK(pow.find("TER").empty());  // falsche Länge
     CHECK(pow.find("TERRA").empty());
-    CHECK(pow.find("terr").empty());   // Kennungen exakt
+    CHECK(pow.find("terr").empty());  // Kennungen exakt
 
     // Letzter Eintrag endet genau am Dateiende.
     const auto& last = pow.blocks().back().entries.back();
@@ -185,7 +191,8 @@ TEST("data: pow zu kurz") {
     put32(mid, 0x100, 0x10);
     expect_error(mid, "halber Blockkopf");
     // Mitten im Eintragskopf zu Ende.
-    auto mid2 = std::vector<uint8_t>(s.bytes.begin(), s.bytes.begin() + static_cast<std::ptrdiff_t>(s.entry_pos[0] + 8));
+    auto mid2 =
+        std::vector<uint8_t>(s.bytes.begin(), s.bytes.begin() + static_cast<std::ptrdiff_t>(s.entry_pos[0] + 8));
     put32(mid2, 0x100, static_cast<uint32_t>(mid2.size() - 0x130));
     expect_error(mid2, "halber Eintragskopf");
 }
@@ -230,7 +237,8 @@ TEST("data: pow Positionen außerhalb") {
     expect_error(with(s.entry_pos[0] + 0x0c, n - 1), "Datenposition knapp vor dem Ende, Daten reichen hinaus");
     expect_error(with(s.entry_pos[0] + 0x0c, 0xfffffff0u), "Datenposition mit Überlauf");
     expect_error(with(s.entry_pos[0] + 0x0c, 0), "Datenposition auf den Kopf");
-    expect_error(with(s.entry_pos[0] + 0x0c, static_cast<uint32_t>(s.entry_pos[0] + 0x19)), "Datenposition um 1 daneben");
+    expect_error(with(s.entry_pos[0] + 0x0c, static_cast<uint32_t>(s.entry_pos[0] + 0x19)),
+                 "Datenposition um 1 daneben");
     expect_error(with(s.block_pos[0] + 0x14, 0xffffffffu), "Blockposition hinter dem Ende");
     expect_error(with(s.block_pos[1] + 0x14, static_cast<uint32_t>(s.block_pos[1])), "Blockposition auf den Blockkopf");
 }

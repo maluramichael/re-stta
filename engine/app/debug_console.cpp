@@ -108,7 +108,9 @@ bool read_native(const std::string& path, std::string& out) {
     return true;
 }
 
-bool is_sep(char c) { return c == '/' || c == '\\'; }
+bool is_sep(char c) {
+    return c == '/' || c == '\\';
+}
 
 std::string dir_of(const std::string& path) {
     for (size_t i = path.size(); i-- > 0;)
@@ -142,19 +144,26 @@ struct SpinGuard {
 
 const char* font_name(ui::FontId font) {
     switch (font) {
-    case ui::FontId::FrontEnd: return "FrontEnd";
-    case ui::FontId::TextBlocks: return "TextBlocks";
-    case ui::FontId::BigItalic: return "BigItalic";
-    case ui::FontId::Verdana20: return "Verdana20";
+        case ui::FontId::FrontEnd:
+            return "FrontEnd";
+        case ui::FontId::TextBlocks:
+            return "TextBlocks";
+        case ui::FontId::BigItalic:
+            return "BigItalic";
+        case ui::FontId::Verdana20:
+            return "Verdana20";
     }
     return "?";
 }
 
 const char* align_name(ui::TextAlign align) {
     switch (align) {
-    case ui::TextAlign::Left: return "links";
-    case ui::TextAlign::Center: return "mitte";
-    case ui::TextAlign::Right: return "rechts";
+        case ui::TextAlign::Left:
+            return "links";
+        case ui::TextAlign::Center:
+            return "mitte";
+        case ui::TextAlign::Right:
+            return "rechts";
     }
     return "?";
 }
@@ -183,7 +192,8 @@ bool DebugConsole::open() {
         live_dir_ = with_sep(config_.debug_dir);
         if (platform::path_kind(config_.debug_dir) == platform::PathKind::None) platform::make_dir(config_.debug_dir);
         // Reste eines früheren Laufs: eine alte Anfrage würde sonst sofort ausgeführt, eine alte Antwort gelesen.
-        for (const char* name : {"cmd.txt", "cmd.tmp", "out.txt", "out.txt.tmp"}) platform::remove_file(live_dir_ + name);
+        for (const char* name : {"cmd.txt", "cmd.tmp", "out.txt", "out.txt.tmp"})
+            platform::remove_file(live_dir_ + name);
         log::info("Debug: Live-Kanal %scmd.txt -> out.txt", live_dir_.c_str());
     }
     if (!config_.script_path.empty()) {
@@ -276,8 +286,10 @@ std::vector<ui::DebugLayer> DebugConsole::layers() const {
 // ---------------------------------------------------------------- Ausgabe
 
 void DebugConsole::write_line(std::string_view line, bool error, std::string* response) {
-    if (error) log::warn("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
-    else log::info("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
+    if (error)
+        log::warn("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
+    else
+        log::info("%s%.*s", kLogPrefix, static_cast<int>(line.size()), line.data());
     if (out_) {
         std::fwrite(line.data(), 1, line.size(), out_);
         std::fputc('\n', out_);
@@ -334,8 +346,10 @@ void DebugConsole::deliver_scheduled() {
     std::vector<Scheduled> keep;
     std::vector<platform::Event> due;
     for (const Scheduled& s : scheduled_) {
-        if (now >= s.after_tick) due.push_back(s.event);
-        else keep.push_back(s);
+        if (now >= s.after_tick)
+            due.push_back(s.event);
+        else
+            keep.push_back(s);
     }
     scheduled_.swap(keep);
     for (const platform::Event& e : due) inject(e);

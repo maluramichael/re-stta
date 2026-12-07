@@ -1,6 +1,6 @@
 // Nachbauten aus dem Adressbereich 0x490000 bis 0x49ffff (Welle 19, Paket w19_1), Beleg ghidra/dump.py <adresse>.
-// Bildschirm-Einblendung eines Objekts (0x495ea0): x87 mit Zwischenwerten im Register, darum 1:1 aus dem Maschinencode als
-// naked asm (Aufrufe über die Originaladressen, Namen im Kommentar).
+// Bildschirm-Einblendung eines Objekts (0x495ea0): x87 mit Zwischenwerten im Register, darum 1:1 aus dem Maschinencode
+// als naked asm (Aufrufe über die Originaladressen, Namen im Kommentar).
 #include "re.h"
 
 #include <windows.h>
@@ -16,12 +16,14 @@ T& at(void* p, int offset) {
 
 // Einblendung zu Objekt obj (Kennung obj+8) zeichnen: Eintrag über send_11a_49ad60(obj+8), Punkt Eintrag+0x20 mit z +
 // g_float_55c3b0 durch die Matrix 0x5cee40; ist z nicht kleiner als -(view+0x54 -> +8 -> +0x14) (oder NaN), nichts.
-// Bildschirmpunkt x, y über -1/z und 0x5b3c2c..0x5b3c38 (je __ftol). index -1 oder 0xe..0x10 ohne Balken, sonst Balken und
-// Werte je nach Eintrag+0x18 Bit 0x800000 (Antwort 0x247 der Einheit, 0x53bc60, 0x53b3e0, 0x53b920, "flash"-Protokoll).
-// Danach Symbol je Kennung: gleich 0x4f0290 -> +0x1f4 -> +0x40: Symbol style+0x14; gleich style+0x68 bzw. index 9..0x10:
-// Symbol style+0x18 + index * 4, bei 0xf vorher die Zahl obj+0x10 / 3 (0x5610d4). x87 1:1 aus dem Maschinencode.
+// Bildschirmpunkt x, y über -1/z und 0x5b3c2c..0x5b3c38 (je __ftol). index -1 oder 0xe..0x10 ohne Balken, sonst Balken
+// und Werte je nach Eintrag+0x18 Bit 0x800000 (Antwort 0x247 der Einheit, 0x53bc60, 0x53b3e0, 0x53b920,
+// "flash"-Protokoll). Danach Symbol je Kennung: gleich 0x4f0290 -> +0x1f4 -> +0x40: Symbol style+0x14; gleich
+// style+0x68 bzw. index 9..0x10: Symbol style+0x18 + index * 4, bei 0xf vorher die Zahl obj+0x10 / 3 (0x5610d4). x87
+// 1:1 aus dem Maschinencode.
 // FUNCTION: STTA 0x495ea0
-__declspec(naked) int __cdecl object_overlay_draw_495ea0(void* /*view*/, void* /*style*/, void* /*obj*/, int /*index*/) {
+__declspec(naked) int __cdecl object_overlay_draw_495ea0(void* /*view*/, void* /*style*/, void* /*obj*/,
+                                                         int /*index*/) {
     __asm {
         sub esp, 0x50
         push ebx

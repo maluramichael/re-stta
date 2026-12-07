@@ -29,8 +29,9 @@
 //   0x931, weil Zeit >= Dauer weiter gilt (C1M1A schreibt dann je Bild "Camera Control End (3)"). Hier meldet
 //   step_script das Ende genau einmal (eingefrorene Zusage in world/camera.h).
 // - ORIGINAL: Eine Fahrt ohne Weg (Augpunkt von = nach) oder ohne Dauer fährt nicht (Bit 3 fehlt): Die Kamera steht auf
-//   "von". Mit Dauer > 0 endet sie nie von selbst (Zeit bleibt 0), nur über end_script (C1M7 0x4d1380 und C1M1D 0x4ebe00
-//   halten so die Kamera); mit Dauer <= 0 endet sie im ersten Schritt. Tests in tests/world/test_camera_script.cpp.
+//   "von". Mit Dauer > 0 endet sie nie von selbst (Zeit bleibt 0), nur über end_script (C1M7 0x4d1380 und C1M1D
+//   0x4ebe00 halten so die Kamera); mit Dauer <= 0 endet sie im ersten Schritt. Tests in
+//   tests/world/test_camera_script.cpp.
 // - Die Pose: eye = Augpunkt, target = Augpunkt + Blick · Zielabstand (linear zwischen den Abständen von und nach),
 //   look_yaw und look_pitch aus der Drehung; yaw, pitch und distance (Orbit der Kameraverwaltung) bleiben unverändert,
 //   damit follow nach dem Ende dort weitermacht.
@@ -71,8 +72,10 @@ vec3 rotate_vec(vec4 q, vec3 v) {
 
 // quat_nlerp_53cde0: t auf [0, 1], b negiert bei a · b < 0, a + (b - a) · t, auf Länge 1 (0x5ad054) gebracht.
 vec4 nlerp(vec4 a, vec4 b, float t) {
-    if (!(t >= 0.0f)) t = 0.0f;
-    else if (t > 1.0f) t = 1.0f;
+    if (!(t >= 0.0f))
+        t = 0.0f;
+    else if (t > 1.0f)
+        t = 1.0f;
     if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f) b = -b;
     vec4 r = a + (b - a) * t;
     const float len = std::sqrt(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w);
@@ -112,7 +115,8 @@ void GameCamera::begin_script(vec3 target_from, vec3 eye_from, vec3 target_to, v
     s.target_distance_to = length(f1);
     float yaw0 = 0.0f, pitch0 = 0.0f, yaw1 = 0.0f, pitch1 = 0.0f;
     if (s.target_distance_from > 0.0f) angles_from_forward(f0 / s.target_distance_from, 0.0f, yaw0, pitch0);
-    if (s.target_distance_to > 0.0f) angles_from_forward(f1 / s.target_distance_to, yaw0, yaw1, pitch1);
+    if (s.target_distance_to > 0.0f)
+        angles_from_forward(f1 / s.target_distance_to, yaw0, yaw1, pitch1);
     else {
         yaw1 = yaw0;
         pitch1 = pitch0;
@@ -162,8 +166,10 @@ bool GameCamera::step_script(input::CameraPose& pose, double dt) {
         // camera_control_update_4f1c20: Zeit als float fortschreiben, Anteil, Drehung und Lage.
         s.elapsed = static_cast<float>(static_cast<double>(s.elapsed) + dt);
         float v = 1.0f - (s.seconds - s.elapsed) / s.seconds;
-        if (!(v >= 0.0f)) v = 0.0f;
-        else if (v > 1.0f) v = 1.0f;
+        if (!(v >= 0.0f))
+            v = 0.0f;
+        else if (v > 1.0f)
+            v = 1.0f;
         s.progress = v;
         const vec4 q = nlerp(s.rotation_from, s.rotation_to, v);
         s.pose.eye = s.eye_from + s.direction * (s.length * v);
@@ -239,8 +245,7 @@ void GameCamera::script_debug_register() const {
                        out.print("eingabe_gesperrt: %s", s->active ? "ja" : "nein");
                        out.print("fahrten: %llu, enden: %llu, abbrüche: %llu, schritte: %llu",
                                  static_cast<unsigned long long>(s->rides), static_cast<unsigned long long>(s->ends),
-                                 static_cast<unsigned long long>(s->aborts),
-                                 static_cast<unsigned long long>(s->steps));
+                                 static_cast<unsigned long long>(s->aborts), static_cast<unsigned long long>(s->steps));
                        return debug::Outcome::done();
                    }));
 }

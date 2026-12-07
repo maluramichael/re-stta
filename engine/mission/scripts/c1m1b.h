@@ -20,8 +20,9 @@
 //
 // Zielkette (Zustand +0xc4):
 //   Zustand  wartet auf                                  Auslöser                         nächster Zustand
-//   0        erstes Bild                                 Nachricht 8                      1 (Landung, SS1, Zeitgeber 600 s)
-//   1        alle Klappziele zerstört                    Tod der Typen 0x2a, 0x2b, 0x2c   2 (SS12, Symbol am Knoten LZ)
+//   0        erstes Bild                                 Nachricht 8                      1 (Landung, SS1, Zeitgeber
+//   600 s) 1        alle Klappziele zerstört                    Tod der Typen 0x2a, 0x2b, 0x2c   2 (SS12, Symbol am
+//   Knoten LZ)
 //            Restzeit <= 450, 300, 150 s                 Zeitgeber                        1 (SS3, SS4, SS5, je einmal)
 //            Ende SS1 + 6 s                              Zeitgeber 6000 ms (Nachricht 6) 1 (Zieltext 0x270, SS2)
 //            falsche Waffe (Gewehr / Rakete)             0x932                            1 (Zieltext 0x271 + SS10 bzw.
@@ -30,9 +31,11 @@
 //   2        eine Einheit am Knoten LZ                   0x913                            2 (SS6), dessen Ende Bit 0x80
 //            Bit 0x80                                    Nachricht 8                      3 "C1M1B: Mission completed",
 //                                                                                          0x924 mit 1 (Won)
-//   1, 2     Zeitgeber der Taktikkarte abgelaufen        0x929                            SS7 (SS8, SS9 nach Neustarts),
+//   1, 2     Zeitgeber der Taktikkarte abgelaufen        0x929                            SS7 (SS8, SS9 nach
+//   Neustarts),
 //                                                                                          dessen Ende Zustand 4
-//   4        nächstes Bild                               Nachricht 8                      3, Ergebnistext 0x276, 0x924 mit
+//   4        nächstes Bild                               Nachricht 8                      3, Ergebnistext 0x276, 0x924
+//   mit
 //                                                                                          2 (Lost)
 //
 // Abbildung auf die Engine (Ereignisse aus der EventQueue statt Nachrichten):
@@ -41,7 +44,8 @@
 //   0x913  ScriptSignal "node:<Notiz>" (MissionController) einer lebenden Einheit der Partei Human
 //   0x91a  UnitKilled einer Einheit der Partei Human (nur Logzeile)
 //   0x927  UnitAwake (nur Logzeile)
-//   0x929  eigener Zähler: Die Taktikkarte (TACTMAP 0x5b7efc, set_view_params_4f9ce0 setzt +0x14b0/+0x14b8 = 600.0) gibt
+//   0x929  eigener Zähler: Die Taktikkarte (TACTMAP 0x5b7efc, set_view_params_4f9ce0 setzt +0x14b0/+0x14b8 = 600.0)
+//   gibt
 //          es in der Engine noch nicht. Das Skript zählt die 600 s selbst ab 0x93b; die Restzeit liest das Original
 //          über sound_get_volume_4f9dd0 (Nachricht 0xb21 an die Taktikkarte; der Name ist irreführend, vermutet die
 //          Restzeit). Das Skript meldet den Start als Marke kSignalC1m1bTimer, damit HUD bzw. Taktikkarte ihn zeigen
@@ -54,10 +58,11 @@
 // Ergebnistext der Niederlage (set_string_copy_4f25b0 mit Zeile 0x276) über ScriptHost::set_result_text, nicht mehr als
 // Marke "c1m1b_result_text". Landung über die gemeinsame Marke launch_v (kSignalLaunch, kein Präfix je Level, setzt
 // MissionSystems::bridge_signals um); 0x915 wertet C1M1B nicht aus (keine Verzweigung in 0x4e8df0).
-// Ohne Gegenstück und darum nicht nachgebildet: 0x1413 "Sound finished" (nur Logzeile); 0x1016 mit Bit 0x200 (Neustart über die Blende input_dispatch_1014_p4_404210): kein Weg im Skript setzt
-// Bit 0x200, der Pfad ist tot. Die Ladegruppe der Effekte 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create) und
-// die HUD-Schalter (owner_flag80000_set_4ae340 mit 1, owner_flag28_bit7/bit8 und 0x737 bis 0x739 mit 0) gehören der
-// Engine (app/mission_systems.cpp mission_sound_group, HUD).
+// Ohne Gegenstück und darum nicht nachgebildet: 0x1413 "Sound finished" (nur Logzeile); 0x1016 mit Bit 0x200 (Neustart
+// über die Blende input_dispatch_1014_p4_404210): kein Weg im Skript setzt Bit 0x200, der Pfad ist tot. Die Ladegruppe
+// der Effekte 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create) und die HUD-Schalter (owner_flag80000_set_4ae340
+// mit 1, owner_flag28_bit7/bit8 und 0x737 bis 0x739 mit 0) gehören der Engine (app/mission_systems.cpp
+// mission_sound_group, HUD).
 #pragma once
 
 #include "core/math.h"
@@ -89,22 +94,22 @@ const C1m1bDialogue* c1m1b_dialogue(int number);  // nullptr ohne
 
 // Einzelwerte mit Quellenadresse (Datentest gegen die Exe).
 struct C1m1bValues {
-    float timer_seconds;      // 0x44160000 (600.0) im Code von 0x4e8df0, Nachricht 0x93b (set_view_params_4f9ce0)
-    double warn_seconds[3];   // 0x55c8f8 450.0, 0x55c8f0 300.0, 0x55c8e8 150.0: Restzeit für SS3, SS4, SS5
-    int ss2_delay_ms;         // 6000 im Code von 0x4e8df0 (timer_ms_add_e0_537530 am Ende von SS1)
-    int popup_blue;           // 0x2a (computer_types_2a_2c_collect_4e99a0, 0x135 in Create)
-    int popup_green;          // 0x2b
-    int popup_red;            // 0x2c
-    int line_launch;          // 0x273 Zieltext nach der Landung (0x4e9760)
-    int line_ss2;             // 0x270 Zieltext mit SS2 (Nachricht 6)
-    int line_rifle;           // 0x271 Zieltext bei falscher Waffe (Gewehr)
-    int line_missile;         // 0x272 Zieltext bei falscher Waffe (Rakete)
-    int line_failed;          // 0x276 Ergebnistext der Niederlage (set_string_copy_4f25b0 in 0x4e9810)
-    int wrong_light_rifle[2]; // 0xa7, 0xa8 Waffentypen der Nachricht 0x932 (Merker +0x80)
-    int wrong_smart_rifle[2]; // 0xbe, 0xbf (Merker +0x84)
-    int wrong_missile[2];     // 0x53, 0x54 (Merker +0x88)
-    vec3 launch_facing;       // (1, 0, 0) im Code von 0x4e9760 (0x3f800000, 0, 0)
-    uint32_t sound_group;     // 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create, Engine-Seite)
+    float timer_seconds;       // 0x44160000 (600.0) im Code von 0x4e8df0, Nachricht 0x93b (set_view_params_4f9ce0)
+    double warn_seconds[3];    // 0x55c8f8 450.0, 0x55c8f0 300.0, 0x55c8e8 150.0: Restzeit für SS3, SS4, SS5
+    int ss2_delay_ms;          // 6000 im Code von 0x4e8df0 (timer_ms_add_e0_537530 am Ende von SS1)
+    int popup_blue;            // 0x2a (computer_types_2a_2c_collect_4e99a0, 0x135 in Create)
+    int popup_green;           // 0x2b
+    int popup_red;             // 0x2c
+    int line_launch;           // 0x273 Zieltext nach der Landung (0x4e9760)
+    int line_ss2;              // 0x270 Zieltext mit SS2 (Nachricht 6)
+    int line_rifle;            // 0x271 Zieltext bei falscher Waffe (Gewehr)
+    int line_missile;          // 0x272 Zieltext bei falscher Waffe (Rakete)
+    int line_failed;           // 0x276 Ergebnistext der Niederlage (set_string_copy_4f25b0 in 0x4e9810)
+    int wrong_light_rifle[2];  // 0xa7, 0xa8 Waffentypen der Nachricht 0x932 (Merker +0x80)
+    int wrong_smart_rifle[2];  // 0xbe, 0xbf (Merker +0x84)
+    int wrong_missile[2];      // 0x53, 0x54 (Merker +0x88)
+    vec3 launch_facing;        // (1, 0, 0) im Code von 0x4e9760 (0x3f800000, 0, 0)
+    uint32_t sound_group;      // 0x8000000 (sound_table_597c80_by_mask_4f4550 in Create, Engine-Seite)
 };
 const C1m1bValues& c1m1b_values();
 
@@ -164,39 +169,39 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
-    void on_target_killed(ScriptHost& host, game::units::UnitId unit);    // 0x23e
-    void on_wrong_weapon(ScriptHost& host, int weapon);                   // 0x932
-    void on_timer_expired(ScriptHost& host);                              // 0x929
-    void on_restart(ScriptHost& host);                                    // 0x939
-    void on_frame(ScriptHost& host, double seconds);                      // 8
-    void on_ss2_timer(ScriptHost& host);                                  // 6
+    void on_target_killed(ScriptHost& host, game::units::UnitId unit);  // 0x23e
+    void on_wrong_weapon(ScriptHost& host, int weapon);                 // 0x932
+    void on_timer_expired(ScriptHost& host);                            // 0x929
+    void on_restart(ScriptHost& host);                                  // 0x939
+    void on_frame(ScriptHost& host, double seconds);                    // 8
+    void on_ss2_timer(ScriptHost& host);                                // 6
 
-    void launch(ScriptHost& host);         // 0x4e9760
-    void begin(ScriptHost& host);          // 0x93b
-    void step(ScriptHost& host);           // 0x4e9810
-    void completed(ScriptHost& host);      // 0x4e9930
-    void targets_done(ScriptHost& host);   // Zustand 2, SS12, Symbol am Landepunkt (L_4e9303)
+    void launch(ScriptHost& host);            // 0x4e9760
+    void begin(ScriptHost& host);             // 0x93b
+    void step(ScriptHost& host);              // 0x4e9810
+    void completed(ScriptHost& host);         // 0x4e9930
+    void targets_done(ScriptHost& host);      // Zustand 2, SS12, Symbol am Landepunkt (L_4e9303)
     void play(ScriptHost& host, int number);  // 0x4e9980
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0x224 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;                     // +0x00
-    bool lz_entered_ = false;               // +0x68 Knoten LZ außerhalb von Zustand 2 (nur Merker)
-    std::array<bool, 3> warned_{};          // +0x6c, +0x70, +0x74 SS3, SS4, SS5
-    bool ss13_ = false;                     // +0x7c
-    std::array<bool, 3> wrong_{};           // +0x80 Leichtgewehr, +0x84 Smart Rifle, +0x88 Rakete
-    bool lz_return_ = false;                // +0x8c Knoten LZ in Zustand 2
-    vec3 lz_;                               // +0x94..+0x9c Lage des Knotens "LZ"
-    vec3 rzone_;                            // +0xac..+0xb4 Lage des Knotens "RZone"
-    float timer_ = 0.0f;                    // +0xbc Zeit (Nachricht 8 zählt weiter, Sieg setzt 0)
-    bool ss2_pending_ = false;              // +0xc0 Zeitgeber 6000 ms läuft (Nachricht 6)
+    uint32_t bits_ = 0;             // +0x00
+    bool lz_entered_ = false;       // +0x68 Knoten LZ außerhalb von Zustand 2 (nur Merker)
+    std::array<bool, 3> warned_{};  // +0x6c, +0x70, +0x74 SS3, SS4, SS5
+    bool ss13_ = false;             // +0x7c
+    std::array<bool, 3> wrong_{};   // +0x80 Leichtgewehr, +0x84 Smart Rifle, +0x88 Rakete
+    bool lz_return_ = false;        // +0x8c Knoten LZ in Zustand 2
+    vec3 lz_;                       // +0x94..+0x9c Lage des Knotens "LZ"
+    vec3 rzone_;                    // +0xac..+0xb4 Lage des Knotens "RZone"
+    float timer_ = 0.0f;            // +0xbc Zeit (Nachricht 8 zählt weiter, Sieg setzt 0)
+    bool ss2_pending_ = false;      // +0xc0 Zeitgeber 6000 ms läuft (Nachricht 6)
     double ss2_left_ = 0.0;
-    int state_ = kC1m1bStateLaunch;         // +0xc4
-    int targets_ = 0;                       // +0xd8 Klappziele übrig
+    int state_ = kC1m1bStateLaunch;                  // +0xc4
+    int targets_ = 0;                                // +0xd8 Klappziele übrig
     std::vector<game::units::UnitId> target_icons_;  // +0xdc Symbole, +0x12c Lagen (je bis 20 im Original)
-    bool lz_icon_ = false;                  // +0x21c Symbol am Landepunkt
-    int restarts_ = 0;                      // +0x220 Zähler der Nachricht 0x939
+    bool lz_icon_ = false;                           // +0x21c Symbol am Landepunkt
+    int restarts_ = 0;                               // +0x220 Zähler der Nachricht 0x939
 
     // Taktikkarte (TACTMAP +0x14b0): Restzeit, läuft ab 0x93b.
     bool timer_running_ = false;

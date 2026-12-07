@@ -1,5 +1,6 @@
-// Nachbauten aus Welle 23, Paket 6: Rückrufe, die nur als Direktwert vorkommen (Nachrichtenfunktionen von Tabelleneinträgen,
-// Zeichen-, Raster- und Zustandsrückrufe), alle als naked asm 1:1 aus dem Listing. Beleg ghidra/dump.py <adresse>.
+// Nachbauten aus Welle 23, Paket 6: Rückrufe, die nur als Direktwert vorkommen (Nachrichtenfunktionen von
+// Tabelleneinträgen, Zeichen-, Raster- und Zustandsrückrufe), alle als naked asm 1:1 aus dem Listing. Beleg
+// ghidra/dump.py <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -36,7 +37,8 @@ auto* const cast_vector_from_quat_4704a0 = re::orig<void __cdecl(int, int)>(0x47
 auto* const spawn_random_debris_4722c0 = re::orig<void __cdecl(const float*, int, int, float)>(0x4722c0);
 auto* const global_5b1c30_get = re::orig<int __cdecl()>(0x47a290);
 auto* const text_lines_format_at_481a40 = re::orig<int __cdecl(int, int, const char*, int)>(0x481a40);
-auto* const draw_marker_quad_label_48c810 = re::orig<int __cdecl(int dev, int vt, const float* m, uint8_t* e, int t0, int t1, int t2, int t3)>(0x48c810);
+auto* const draw_marker_quad_label_48c810 =
+    re::orig<int __cdecl(int dev, int vt, const float* m, uint8_t* e, int t0, int t1, int t2, int t3)>(0x48c810);
 auto* const call_e4_with_flags_48cd20 = re::orig<int __cdecl(int a, void* b, int c, int d)>(0x48cd20);
 auto* const link_draw_48cd60 = re::orig<int __cdecl(int ctx, uint8_t* drv, float* l)>(0x48cd60);
 auto* const list_move_back_14_497300 = re::orig<int __cdecl(void*, void*)>(0x497300);
@@ -49,7 +51,8 @@ auto* const fn_4a5280 = re::orig<int __cdecl(void*, void*, uint32_t, const void*
 auto* const global_5b7ec8_get = re::orig<int __cdecl()>(0x4edae0);
 auto* const global_5b7ec4_get = re::orig<void* __cdecl()>(0x4f0020);
 auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
-auto* const fn_4f2740 = re::orig<int __cdecl(int, int, int, const char*, const void*, const void*, const void*, int, int, int)>(0x4f2740);
+auto* const fn_4f2740 =
+    re::orig<int __cdecl(int, int, int, const char*, const void*, const void*, const void*, int, int, int)>(0x4f2740);
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
 auto* const ground_height_max_50ba30 = re::orig<float __cdecl(const float* p)>(0x50ba30);
 auto* const c3m4_dropship_create_50baf0 = re::orig<int __cdecl(void*, float*, int)>(0x50baf0);
@@ -79,13 +82,19 @@ auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, 
 auto* const string_sum_table_1c_5384b0 = re::orig<int __cdecl(int, const char*)>(0x5384b0);
 auto* const global_5bcb18_set = re::orig<void __cdecl(int value)>(0x538540);
 auto* const string_draw_5386a0 = re::orig<int __cdecl(int, int, const char*, float, float, float, uint32_t)>(0x5386a0);
-auto* const string_draw_minus_scaled_width_5386e0 = re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
-auto* const string_draw_minus_width_538730 = re::orig<int __cdecl(int, int, int, float, float, float, uint32_t)>(0x538730);
-auto* const string_draw_with_shadow_538780 = re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
-auto* const string_draw_minus_scaled_width_shadow_5387f0 = re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x5387f0);
-auto* const list_d0_add_entry_538f00 = re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const string_draw_minus_scaled_width_5386e0 =
+    re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
+auto* const string_draw_minus_width_538730 =
+    re::orig<int __cdecl(int, int, int, float, float, float, uint32_t)>(0x538730);
+auto* const string_draw_with_shadow_538780 =
+    re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x538780);
+auto* const string_draw_minus_scaled_width_shadow_5387f0 =
+    re::orig<int __cdecl(void*, int*, const char*, float, float, float, uint32_t)>(0x5387f0);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
 auto* const list_delete_safe = re::orig<int __cdecl(int)>(0x539000);
-auto* const list_869d20_add_entry_539020 = re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
+auto* const list_869d20_add_entry_539020 =
+    re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
 auto* const list_58_find_next_by_key_539f20 = re::orig<int __cdecl(int, int, int)>(0x539f20);
 auto* const list58_call_53a780_53b030 = re::orig<int __cdecl(void*, uint8_t*, float, float, uint32_t)>(0x53b030);
 auto* const list_next = re::orig<void* __cdecl(void* list, void* node)>(0x53bf90);
@@ -103,18 +112,22 @@ auto* const quat_rotate_vec3_53d050 = re::orig<float* __cdecl(const float*, cons
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const dynamic_object_create_5400b0 = re::orig<int __cdecl(int, int, int, int, int, int)>(0x5400b0);
 auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(void*, const char*)>(0x5401a0);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
-auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(void* obj, uint32_t a, int idx, uint32_t b, const void* src)>(0x5421a0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const event_insert_type_field_5421a0 =
+    re::orig<int __cdecl(void* obj, uint32_t a, int idx, uint32_t b, const void* src)>(0x5421a0);
 auto* const list_28_find_by_name_542750 = re::orig<void* __cdecl(uint8_t*, const char*)>(0x542750);
-auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
+auto* const file_load_dispatch_wrapper_545d20 =
+    re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
 auto* const obj_nearest_by_name1c_54aa40 = re::orig<int __cdecl(void*, const char*, const float*, void*)>(0x54aa40);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const crt_sscanf_54d6d9 = re::orig<int __cdecl(const char*, const char*, ...)>(0x54d6d9);
 }  // namespace
 
 // Rückruf mit ev = {obj, Zustand}: verzweigt nach ev[1] (0 bis 0x10, Sprungtabelle 0x446ed0 als cmp/je-Kette), setzt
-// obj+0x60 aus obj+0x64, Bits in obj+0x58/obj+0x190, obj+0x18c = 0xe und ruft meist flags58_clear_43ea80(obj, alter obj+0x60).
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// obj+0x60 aus obj+0x64, Bits in obj+0x58/obj+0x190, obj+0x18c = 0xe und ruft meist flags58_clear_43ea80(obj, alter
+// obj+0x60). Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur
+// DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x446c90
 __declspec(naked) void __cdecl state_event_callback_446c90(int /*a*/, int* /*ev*/) {
     __asm {
@@ -387,10 +400,11 @@ __declspec(naked) void __cdecl state_event_callback_446c90(int /*a*/, int* /*ev*
 }
 RE_HOOK(0x446c90, state_event_callback_446c90, "8b 44 24 08 56 57");
 
-// Editor-Ansicht des Netzes g_node_5d20fc: lädt bei Bedarf die Sprites netnode/netreg/ball/unball (0x5b314c bis 0x5b3158)
-// über drv+0x30, zeichnet Knoten (0x48c810), Verbindungen (0x48cd60, Bit 0x40 in +0x14 umschalten) und bei 0x5b3134 die
-// Kanten (0x48cd20), danach die Textzeilen über 0x481a40. Rückgabe 1, wenn ctx und drv gesetzt sind, sonst -1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Editor-Ansicht des Netzes g_node_5d20fc: lädt bei Bedarf die Sprites netnode/netreg/ball/unball (0x5b314c bis
+// 0x5b3158) über drv+0x30, zeichnet Knoten (0x48c810), Verbindungen (0x48cd60, Bit 0x40 in +0x14 umschalten) und bei
+// 0x5b3134 die Kanten (0x48cd20), danach die Textzeilen über 0x481a40. Rückgabe 1, wenn ctx und drv gesetzt sind, sonst
+// -1. Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und
+// call über Zeiger).
 // FUNCTION: STTA 0x48d000
 __declspec(naked) int __cdecl netnode_editor_draw_48d000(void* /*ctx*/, void* /*drv*/) {
     __asm {
@@ -602,12 +616,14 @@ __declspec(naked) int __cdecl netnode_editor_draw_48d000(void* /*ctx*/, void* /*
 }
 RE_HOOK(0x48d000, netnode_editor_draw_48d000, "a1 44 31 5b 00 83 ec 64");
 
-// Dreht die Richtung obj+0x54 (in der Ebene) und die Neigung obj+0x5c um höchstens 0x5b4640 * obj+0x84 auf dir bzw. b+8 zu
-// (vec3_rotate_toward_53c3e0), Winkel über fpu_atan2 bzw. fld_arg_jump_54e390_53c570, daraus zwei Quaternionen (sin/cos),
-// Ergebnis über quat_mul_53cef0/quat_rotate_vec3_53d050 nach out; danach obj+0x6c..0x74 = Kreuzprodukt aus obj+0x60.. und obj+0x54..
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Dreht die Richtung obj+0x54 (in der Ebene) und die Neigung obj+0x5c um höchstens 0x5b4640 * obj+0x84 auf dir bzw. b+8
+// zu (vec3_rotate_toward_53c3e0), Winkel über fpu_atan2 bzw. fld_arg_jump_54e390_53c570, daraus zwei Quaternionen
+// (sin/cos), Ergebnis über quat_mul_53cef0/quat_rotate_vec3_53d050 nach out; danach obj+0x6c..0x74 = Kreuzprodukt aus
+// obj+0x60.. und obj+0x54.. Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen;
+// abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x49c1a0
-__declspec(naked) void __cdecl orient_quat_toward_49c1a0(void* /*obj*/, int /*a2*/, const float* /*dir*/, const float* /*b*/, float* /*out*/) {
+__declspec(naked) void __cdecl orient_quat_toward_49c1a0(void* /*obj*/, int /*a2*/, const float* /*dir*/,
+                                                         const float* /*b*/, float* /*out*/) {
     __asm {
         sub esp, 0x74
         push ebx
@@ -779,11 +795,13 @@ __declspec(naked) void __cdecl orient_quat_toward_49c1a0(void* /*obj*/, int /*a2
 }
 RE_HOOK(0x49c1a0, orient_quat_toward_49c1a0, "83 ec 74 53 56 8b b4 24 80 00 00 00");
 
-// C1M7 SS5: Nachrichtenfunktion des Tabelleneintrags 0x4a (Daten in self+0x2c -> +0x8): 1 Init (CollapseWall, Tanker über
-// 0x49ade0, Sound 0xa9), 2 Destroy, 0xc13 Dying, 0xc14 Trümmer; danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// C1M7 SS5: Nachrichtenfunktion des Tabelleneintrags 0x4a (Daten in self+0x2c -> +0x8): 1 Init (CollapseWall, Tanker
+// über 0x49ade0, Sound 0xa9), 2 Destroy, 0xc13 Dying, 0xc14 Trümmer; danach message_on_2_release_notify_538140. Als
+// naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x509c80
-__declspec(naked) int __cdecl c1m7_ss5_message_509c80(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl c1m7_ss5_message_509c80(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                      void* /*data*/) {
     __asm {
         sub esp, 0x44
         push ebx
@@ -970,9 +988,10 @@ __declspec(naked) int __cdecl c1m7_ss5_message_509c80(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x509c80, c1m7_ss5_message_509c80, "83 ec 44 53 55 8b 6c 24 50");
 
-// Zeichenrückruf: Grundelement (0x51d490), bei Modus (p+8)->+0x1c != 2 Überschrift 0x433 und je belegtem der 0xd6 Einträge
-// ab +0xb4 (Schritt 0x1c) eine Zeile "%d/%d %s%s" (0x529280, 0x5292c0), ohne Eintrag Text 0x403. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Zeichenrückruf: Grundelement (0x51d490), bei Modus (p+8)->+0x1c != 2 Überschrift 0x433 und je belegtem der 0xd6
+// Einträge ab +0xb4 (Schritt 0x1c) eine Zeile "%d/%d %s%s" (0x529280, 0x5292c0), ohne Eintrag Text 0x403. Rückgabe 1.
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x529020
 __declspec(naked) int __cdecl slot_list_draw_529020(void* /*view*/, void* /*a2*/, void* /*p*/) {
     __asm {
@@ -1190,9 +1209,10 @@ __declspec(naked) int __cdecl slot_list_draw_529020(void* /*view*/, void* /*a2*/
 }
 RE_HOOK(0x529020, slot_list_draw_529020, "83 ec 18 8b 44 24 24");
 
-// Rückruf von grid_visit_cells_at_30_4900c0: Position von unit (Nachricht 0x24d) gegen die Streckenzüge der Liste ctx+8,
-// Abstand kleiner ctx[0x1a]: Treffer über 0x4a5280, bei Flag 0x10000 in ctx[0]+0x18 zusätzlich send_235_42df10. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Rückruf von grid_visit_cells_at_30_4900c0: Position von unit (Nachricht 0x24d) gegen die Streckenzüge der Liste
+// ctx+8, Abstand kleiner ctx[0x1a]: Treffer über 0x4a5280, bei Flag 0x10000 in ctx[0]+0x18 zusätzlich send_235_42df10.
+// Rückgabe 1. Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur
+// DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x4900f0
 __declspec(naked) int __cdecl grid_cell_segment_hit_4900f0(int /*cell*/, void* /*unit*/, int* /*ctx*/) {
     __asm {
@@ -1408,9 +1428,11 @@ RE_HOOK(0x4900f0, grid_cell_segment_hit_4900f0, "83 ec 3c 53 8b 5c 24 48");
 
 // C2M1 SSDrop: Nachrichtenfunktion des Tabelleneintrags 0x4d (Col_Bishop absetzen, Timer, Terran-Modus über 0x51a9b0),
 // danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x508ea0
-__declspec(naked) int __cdecl c2m1_ssdrop_message_508ea0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl c2m1_ssdrop_message_508ea0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                         void* /*data*/) {
     __asm {
         push ecx
         push ebx
@@ -1628,11 +1650,12 @@ __declspec(naked) int __cdecl c2m1_ssdrop_message_508ea0(void* /*self*/, int /*a
 }
 RE_HOOK(0x508ea0, c2m1_ssdrop_message_508ea0, "51 53 8b 5c 24 18");
 
-// C2M7 SS7 (Holland): Nachrichtenfunktion des Tabelleneintrags 0x64 (STSS_MESS_SETUNITMODE; 0xc14 mit Sprungtabelle 0x508b60,
-// 4 Fälle, als cmp/je-Kette), danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// C2M7 SS7 (Holland): Nachrichtenfunktion des Tabelleneintrags 0x64 (STSS_MESS_SETUNITMODE; 0xc14 mit Sprungtabelle
+// 0x508b60, 4 Fälle, als cmp/je-Kette), danach message_on_2_release_notify_538140. Als naked asm 1:1 (mit cl übersetzt
+// und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x5088f0
-__declspec(naked) int __cdecl c2m7_ss7_message_5088f0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl c2m7_ss7_message_5088f0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                      void* /*data*/) {
     __asm {
         sub esp, 0x80
         push ebx
@@ -1835,9 +1858,11 @@ RE_HOOK(0x5088f0, c2m7_ss7_message_5088f0, "81 ec 80 00 00 00");
 
 // C2M5 SS2 (PlasmaBug01, Bridge): Nachrichtenfunktion des Tabelleneintrags 0x55 (STSS_MESS_SETBUGMODE),
 // danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x507350
-__declspec(naked) int __cdecl c2m5_ss2_message_507350(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl c2m5_ss2_message_507350(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                      void* /*data*/) {
     __asm {
         sub esp, 0x2c
         push ebx
@@ -2057,7 +2082,8 @@ RE_HOOK(0x507350, c2m5_ss2_message_507350, "83 ec 2c 53 55 8b 6c 24 38");
 
 // Zeichenrückruf: Grundelement (0x51d490), Überschrift 0x1d5/0x1d6, Liste über level_select_list_draw_52a280,
 // die Einträge 1 bis 3 von table_58cd38_entry und unten "Ver %s" mit build_version. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x52a000
 __declspec(naked) int __cdecl level_select_screen_draw_52a000(void* /*view*/, void* /*a2*/, void* /*p*/) {
     __asm {
@@ -2290,7 +2316,8 @@ RE_HOOK(0x52a000, level_select_screen_draw_52a000, "8b 44 24 0c 8b 54 24 08");
 
 // Zeichenrückruf: Grundelement (0x51d490), Rechtecke (0x51ef50), je nach Modus (p+8)->+0x2d8 die Texte 0x421/0x422,
 // unit_stats_screen_draw_51f080 (Modus 1) oder rows_14_draw_51fdd0 (Modus 2), gedrehter Text 0x424. Rückgabe 1.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x51ecc0
 __declspec(naked) int __cdecl unit_screen_draw_51ecc0(void* /*view*/, void* /*a2*/, void* /*p*/) {
     __asm {
@@ -2517,11 +2544,13 @@ __declspec(naked) int __cdecl unit_screen_draw_51ecc0(void* /*view*/, void* /*a2
 }
 RE_HOOK(0x51ecc0, unit_screen_draw_51ecc0, "8b 44 24 0c 8b 54 24 08");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xbd (Modell Export\Pows\statue.pow): 1 Init (Objekt anlegen, Spur, Ereignis),
-// 2 Objekte freigeben, 0x118/0x216/0x218/0x24f Abfragen, sonst message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Nachrichtenfunktion des Tabelleneintrags 0xbd (Modell Export\Pows\statue.pow): 1 Init (Objekt anlegen, Spur,
+// Ereignis), 2 Objekte freigeben, 0x118/0x216/0x218/0x24f Abfragen, sonst message_on_2_release_notify_538140. Als naked
+// asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über
+// Zeiger).
 // FUNCTION: STTA 0x475760
-__declspec(naked) int __cdecl pow_statue_message_475760(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl pow_statue_message_475760(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                        void* /*data*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         sub esp, 0x2c
@@ -2745,9 +2774,11 @@ RE_HOOK(0x475760, pow_statue_message_475760, "8b 44 24 04 83 ec 2c");
 
 // Nachrichtenfunktion des Tabelleneintrags 0x7c (Sprite flare01.ppm): 1 Init (Timer, Listeneinträge 0x539020/0x538f00),
 // 2 Freigabe, 8 Position nachführen, 0xc13/0xc14; danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x4fb6d0
-__declspec(naked) int __cdecl flare_effect_message_4fb6d0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl flare_effect_message_4fb6d0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                          void* /*data*/) {
     __asm {
         sub esp, 0x3c
         push ebx
@@ -2945,9 +2976,11 @@ RE_HOOK(0x4fb6d0, flare_effect_message_4fb6d0, "83 ec 3c 53 8b 5c 24 44");
 
 // SS C3M4 DS: Nachrichtenfunktion des Tabelleneintrags 0xfa (Landungsschiff suchen/anlegen, Deckenhöhe über 0x50ba30,
 // Timer), danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x50b790
-__declspec(naked) int __cdecl c3m4_dropship_message_50b790(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl c3m4_dropship_message_50b790(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                           void* /*data*/) {
     __asm {
         sub esp, 0xc
         push ebx
@@ -3190,9 +3223,11 @@ RE_HOOK(0x50b790, c3m4_dropship_message_50b790, "83 ec 0c 53 55 8b 6c 24 18");
 
 // C1M6 SS4 (Col/James Owen, Troop01): Nachrichtenfunktion des Tabelleneintrags 0x49 (0xc14 mit Sprungtabelle 0x5036c8,
 // 4 Fälle, als cmp/je-Kette), danach message_on_2_release_notify_538140.
-// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// Als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call
+// über Zeiger).
 // FUNCTION: STTA 0x503430
-__declspec(naked) int __cdecl c1m6_ss4_message_503430(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/, void* /*data*/) {
+__declspec(naked) int __cdecl c1m6_ss4_message_503430(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*a4*/,
+                                                      void* /*data*/) {
     __asm {
         sub esp, 0x14
         push ebx

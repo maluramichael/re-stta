@@ -20,8 +20,8 @@ using game::units::UnitId;
 
 constexpr float kArrive = 8.0f;  // ABWEICHUNG, siehe Kopf
 constexpr float kWake = 10.0f;   // unit_order_step_41fce0
-constexpr uint32_t kAboard = game::units::UnitHidden | game::units::UnitAsleep | game::units::UnitNoSelect |
-                             game::units::UnitInvulnerable;
+constexpr uint32_t kAboard =
+    game::units::UnitHidden | game::units::UnitAsleep | game::units::UnitNoSelect | game::units::UnitInvulnerable;
 
 // Begleiter Chengs: Label "ChengDS" (0x578a3c) bzw. "SB16" (0x578a00).
 bool escort(const Unit& u) {
@@ -64,7 +64,9 @@ void C3m4Script::create(ScriptHost& host) {
     log_line(host, "C3M4: Consorts = %d", consorts(host));
 }
 
-void C3m4Script::destroy(ScriptHost& host) { host.log("C3M4: Destroy"); }
+void C3m4Script::destroy(ScriptHost& host) {
+    host.log("C3M4: Destroy");
+}
 
 int C3m4Script::consorts(ScriptHost& host) const {
     int n = 0;
@@ -102,7 +104,9 @@ void C3m4Script::on_event(ScriptHost& host, const GameEvent& e) {
                 zone(host, RetrievalAction::Deactivate, kC3m4NodeRZone);
             }
             break;
-        case EventKind::DialogueFinished: on_dialogue_end(host, e.a); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_end(host, e.a);
+            break;
         case EventKind::UnitAwake:  // 0x927
             if (e.unit == cheng_ && !(events_ & kC3m4Ss5Said)) event(host, kC3m4Ss5Said);
             break;
@@ -112,8 +116,11 @@ void C3m4Script::on_event(ScriptHost& host, const GameEvent& e) {
                 events_ |= kC3m4ZoneLocked;
             }
             break;
-        case EventKind::UnitKilled: on_killed(host, e); break;
-        default: break;
+        case EventKind::UnitKilled:
+            on_killed(host, e);
+            break;
+        default:
+            break;
     }
 }
 
@@ -180,7 +187,8 @@ void C3m4Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             phase_ = 3;
             objective(host, phase_);
             break;
-        default: return;
+        default:
+            return;
     }
     events_ |= kC3m4TalkDone;
     talk_time_ = 0.0f;
@@ -261,11 +269,14 @@ void C3m4Script::update(ScriptHost& host) {
             }
             break;
         }
-        case 4: phase_ = 5; break;
+        case 4:
+            phase_ = 5;
+            break;
         case 5:
             if (!(events_ & kC3m4Complete) && (events_ & kC3m4Pan) && 8.0f < since_) event(host, kC3m4Complete);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -309,7 +320,9 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             say(host, c3m4_dialogues(), kC3m4Ss3);
             start_battle(host);
             break;
-        case kC3m4AtRamp: host.log("C3M4: Consort reached ramp"); return;
+        case kC3m4AtRamp:
+            host.log("C3M4: Consort reached ramp");
+            return;
         case kC3m4Ss4Said:
             host.log("C3M4: Play SS4 dialogue");
             say(host, c3m4_dialogues(), kC3m4Ss4);
@@ -325,7 +338,8 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             finish_once(host, MissionOutcome::Won, "Mission completed");  // 0x924 mit 1 und 5
             phase_ = 6;
             break;
-        default: return;
+        default:
+            return;
     }
     since_ = 0.0f;
 }
@@ -374,12 +388,15 @@ void C3m4Script::fail(ScriptHost& host, int line) {
 
 std::string C3m4Script::debug_state() const {
     char buf[192];
-    std::snprintf(buf, sizeof buf, "c3m4_phase: %d\nc3m4_ereignisse: 0x%07x\nc3m4_plasma: %d\nc3m4_cheng: %u\n"
+    std::snprintf(buf, sizeof buf,
+                  "c3m4_phase: %d\nc3m4_ereignisse: 0x%07x\nc3m4_plasma: %d\nc3m4_cheng: %u\n"
                   "c3m4_sieger: %u",
                   phase_, events_, plasma_, cheng_, victor_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m4() { return std::make_unique<C3m4Script>(); }
+std::unique_ptr<MissionScript> make_c3m4() {
+    return std::make_unique<C3m4Script>();
+}
 
 }  // namespace restta::mission::scripts

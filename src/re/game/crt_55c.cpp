@@ -17,13 +17,15 @@ namespace {
 int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);
 int& g_codepage_5caa58 = re::global<int>(0x5caa58);
 int& g_mb_codepage_flag = re::global<int>(0x86afbc);  // ungleich 0: Doppelbyte-Zeichensatz
-uint8_t& g_ctype_table_86b0c0 = re::global<uint8_t>(0x86b0c0);  // Zeichenklassen, Index Zeichen + 1, Bit 2 = Führungsbyte
+uint8_t& g_ctype_table_86b0c0 =
+    re::global<uint8_t>(0x86b0c0);  // Zeichenklassen, Index Zeichen + 1, Bit 2 = Führungsbyte
 uintptr_t* const g_osfile_table = reinterpret_cast<uintptr_t*>(0x86b1e0);
 unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
 
 int& g_mb_active_5caa48 = re::global<int>(0x5caa48);
 int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
-uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+uint8_t*& g_lead_table_5ad7e0 =
+    re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
 const uint16_t* const g_ctype16_5ad7ea = &re::global<uint16_t>(0x5ad7ea);
 char**& g_environ_5ca9d4 = re::global<char**>(0x5ca9d4);
 
@@ -295,13 +297,18 @@ uint32_t __cdecl crt_fn_556a26(uint32_t v) {
     if (v & 0x80000) r |= 2;
     const uint32_t rc = v & 0x300;
     if (rc != 0) {
-        if (rc == 0x100) r |= 0x400;
-        else if (rc == 0x200) r |= 0x800;
-        else if (rc == 0x300) r |= 0xc00;
+        if (rc == 0x100)
+            r |= 0x400;
+        else if (rc == 0x200)
+            r |= 0x800;
+        else if (rc == 0x300)
+            r |= 0xc00;
     }
     const uint32_t pc = v & 0x30000;
-    if (pc == 0) r |= 0x300;
-    else if (pc == 0x10000) r |= 0x200;
+    if (pc == 0)
+        r |= 0x300;
+    else if (pc == 0x10000)
+        r |= 0x200;
     if (v & 0x40000) r |= 0x1000;
     return r;
 }
@@ -317,13 +324,18 @@ uint32_t __cdecl crt_fn_556994(uint32_t v) {
     if (v & 2) r |= 0x80000;
     const uint32_t rc = v & 0xc00;
     if (rc != 0) {
-        if (rc == 0x400) r |= 0x100;
-        else if (rc == 0x800) r |= 0x200;
-        else if (rc == 0xc00) r |= 0x300;
+        if (rc == 0x400)
+            r |= 0x100;
+        else if (rc == 0x800)
+            r |= 0x200;
+        else if (rc == 0xc00)
+            r |= 0x300;
     }
     const uint32_t pc = v & 0x300;
-    if (pc == 0) r |= 0x20000;
-    else if (pc == 0x200) r |= 0x10000;
+    if (pc == 0)
+        r |= 0x20000;
+    else if (pc == 0x200)
+        r |= 0x10000;
     if (v & 0x1000) r |= 0x40000;
     return r;
 }
@@ -398,8 +410,8 @@ int __cdecl crt_wctomb_55618d(char* p, uint16_t wc) {
         }
     } else {
         BOOL used = 0;
-        const int r = WideCharToMultiByte(static_cast<UINT>(g_codepage_5caa58), 0x220, reinterpret_cast<LPCWSTR>(&wc), 1,
-                                          p, g_mb_cur_max_5ad9ec, nullptr, &used);
+        const int r = WideCharToMultiByte(static_cast<UINT>(g_codepage_5caa58), 0x220, reinterpret_cast<LPCWSTR>(&wc),
+                                          1, p, g_mb_cur_max_5ad9ec, nullptr, &used);
         if (r != 0 && used == 0) return r;
     }
     g_dos_error_5ca9ac = 0x2a;
@@ -407,7 +419,8 @@ int __cdecl crt_wctomb_55618d(char* p, uint16_t wc) {
 }
 RE_HOOK(0x55618d, crt_wctomb_55618d, "55 8b ec 8b 45 08 85 c0");
 
-// mbtowc: wandelt höchstens n Byte ab src in ein Zeichen nach dst, Rückgabe Byteanzahl, 0 bei Nullzeichen, -1 bei Fehler.
+// mbtowc: wandelt höchstens n Byte ab src in ein Zeichen nach dst, Rückgabe Byteanzahl, 0 bei Nullzeichen, -1 bei
+// Fehler.
 // FUNCTION: STTA 0x5562e5
 int __cdecl crt_mbtowc_5562e5(uint16_t* dst, const uint8_t* src, uint32_t n) {
     if (src == nullptr || n == 0) return 0;
@@ -520,7 +533,8 @@ RE_HOOK(0x557e8f, crt_messagebox_557e8f, "53 33 db 39 1d cc ac 5c 00");
 
 // ---- Zeit
 
-// gmtime: zerlegt die Sekunden seit 1970 in die struct tm der Exe (0x5caca8), Rückgabe: deren Adresse, 0 bei negativer Zeit.
+// gmtime: zerlegt die Sekunden seit 1970 in die struct tm der Exe (0x5caca8), Rückgabe: deren Adresse, 0 bei negativer
+// Zeit.
 // FUNCTION: STTA 0x557594
 int* __cdecl crt_gmtime_557594(const int* tp) {
     const int t = *tp;
@@ -572,16 +586,18 @@ RE_HOOK(0x557594, crt_gmtime_557594, "55 8b 6c 24 08 56 33 f6");
 // Rechnet einen Umschaltzeitpunkt der Sommerzeit (Jahr, Monat, Woche/Wochentag oder Tag, Uhrzeit) in Tag im Jahr und
 // Millisekunden um. which == 1: Beginn (0x5b0300 bis 0x5b0308), sonst Ende (0x5b0310 bis 0x5b0318).
 // FUNCTION: STTA 0x557454
-void __cdecl crt_fn_557454(int which, int by_weekday, int year, int month, int week, int dow, int date, int hour, int minute,
-                           int sec, int ms) {
+void __cdecl crt_fn_557454(int which, int by_weekday, int year, int month, int week, int dow, int date, int hour,
+                           int minute, int sec, int ms) {
     const bool leap_year = (year & 3) == 0;
     int yday;
     if (by_weekday == 1) {
         const int base = leap_year ? g_daytab_leap_5b031c[month - 1] : g_daytab_5b0350[month - 1];
         yday = base + 1;
         const int rem = (year * 0x16d + (yday + ((year - 1) >> 2)) - 0x63db) % 7;
-        if (rem > dow) yday += week * 7 - rem + dow;
-        else yday += week * 7 - rem + dow - 7;
+        if (rem > dow)
+            yday += week * 7 - rem + dow;
+        else
+            yday += week * 7 - rem + dow - 7;
         if (week == 5) {
             const int limit = leap_year ? g_daytab_leap_5b031c[month] : g_daytab_5b0350[month];
             if (yday > limit) yday -= 7;
@@ -655,7 +671,8 @@ RE_HOOK(0x55644f, crt_access_55644f, "ff 74 24 04 ff 15 64 c0 55 00");
 // über 0x5509b0. Ein Führungsbyte ohne Folgebyte beendet die Suche erfolglos, c == 0 findet das Ende.
 // FUNCTION: STTA 0x556493
 unsigned char* __cdecl crt_mbschr_556493(unsigned char* s, unsigned c) {
-    if (g_mb_codepage_flag == 0) return reinterpret_cast<unsigned char*>(crt_strchr_5509b0(reinterpret_cast<char*>(s), static_cast<int>(c)));
+    if (g_mb_codepage_flag == 0)
+        return reinterpret_cast<unsigned char*>(crt_strchr_5509b0(reinterpret_cast<char*>(s), static_cast<int>(c)));
     unsigned ch;
     for (;;) {
         ch = *s;
@@ -775,13 +792,15 @@ int is_digit_w177(signed char ch) {
 }
 }  // namespace
 
-// Zahl aus Text als Zustandsautomat (12 Zustände, im Original Sprungtabelle 0x557b2e) lesen: Leerraum, Vorzeichen, Ziffern
-// mit Dezimalzeichen 0x5ad9f0 (höchstens 25 gespeichert), Exponent nach E/e/D/d oder bei sign_exp != 0 nach + oder -
-// (höchstens 0x1451). *end = erstes nicht gelesenes Zeichen. Ziffern über 0x558271 in einen 12-Byte-Wert, Exponent (plus
-// exp_add ohne Exponentziffern, minus exp_sub ohne Nachkommastellen) über 0x5588f1 anwenden; Vorzeichen in Bit 15 des
-// letzten Worts. Rückgabe: 0 gelesen, 1 Unterlauf (Wert 0), 2 Überlauf (0x7fff/0x80000000), 4 keine Ziffern (Wert 0).
+// Zahl aus Text als Zustandsautomat (12 Zustände, im Original Sprungtabelle 0x557b2e) lesen: Leerraum, Vorzeichen,
+// Ziffern mit Dezimalzeichen 0x5ad9f0 (höchstens 25 gespeichert), Exponent nach E/e/D/d oder bei sign_exp != 0 nach +
+// oder - (höchstens 0x1451). *end = erstes nicht gelesenes Zeichen. Ziffern über 0x558271 in einen 12-Byte-Wert,
+// Exponent (plus exp_add ohne Exponentziffern, minus exp_sub ohne Nachkommastellen) über 0x5588f1 anwenden; Vorzeichen
+// in Bit 15 des letzten Worts. Rückgabe: 0 gelesen, 1 Unterlauf (Wert 0), 2 Überlauf (0x7fff/0x80000000), 4 keine
+// Ziffern (Wert 0).
 // FUNCTION: STTA 0x55768d
-int __cdecl fn_55768d(void* out, const char** end, const char* str, int round_mode, int exp_add, int exp_sub, int sign_exp) {
+int __cdecl fn_55768d(void* out, const char** end, const char* str, int round_mode, int exp_add, int exp_sub,
+                      int sign_exp) {
     char digits[0x1c];
     uint8_t ld[12];
     char* wp = digits;
@@ -808,178 +827,178 @@ int __cdecl fn_55768d(void* out, const char** end, const char* str, int round_mo
 next:
     c = static_cast<signed char>(*p++);
     switch (state) {
-    case 0:
-        if (c >= '1' && c <= '9') {
-            state = 3;
-            goto unread_next;
-        }
-        if (c == g_decimal_point_5ad9f0) {
-            state = 5;
-            goto next;
-        }
-        if (c == '+') {
-            sign = 0;
-            state = 2;
-            goto next;
-        }
-        if (c == '-') {
-            sign = 0x8000;
-            state = 2;
-            goto next;
-        }
-        if (c == '0') {
-            state = 1;
-            goto next;
-        }
-        goto unread_end;
-    case 1:
-        found = 1;
-        if (c >= '1' && c <= '9') {
-            state = 3;
-            goto unread_next;
-        }
-        if (c == g_decimal_point_5ad9f0) {
-            state = 4;
-            goto next;
-        }
-        if (c == '+' || c == '-') goto sign_exp_state;
-        if (c == '0') {
-            state = 1;
-            goto next;
-        }
-        goto exp_char;
-    case 2:
-        if (c >= '1' && c <= '9') {
-            state = 3;
-            goto unread_next;
-        }
-        if (c == g_decimal_point_5ad9f0) {
-            state = 5;
-            goto next;
-        }
-        if (c == '0') {
-            state = 1;
-            goto next;
-        }
-        p = saved;
-        goto done;
-    case 3:
-        found = 1;
-        while (is_digit_w177(c)) {
-            if (ndig < 0x19) {
-                ++ndig;
-                *wp++ = static_cast<char>(c - '0');
-            } else {
-                ++dexp;
+        case 0:
+            if (c >= '1' && c <= '9') {
+                state = 3;
+                goto unread_next;
             }
-            c = static_cast<signed char>(*p++);
-        }
-        if (c == g_decimal_point_5ad9f0) {
-            state = 4;
-            goto next;
-        }
-        goto sign_or_exp;
-    case 4:
-        found = 1;
-        frac = 1;
-        if (ndig == 0) {
-            while (c == '0') {
-                --dexp;
+            if (c == g_decimal_point_5ad9f0) {
+                state = 5;
+                goto next;
+            }
+            if (c == '+') {
+                sign = 0;
+                state = 2;
+                goto next;
+            }
+            if (c == '-') {
+                sign = 0x8000;
+                state = 2;
+                goto next;
+            }
+            if (c == '0') {
+                state = 1;
+                goto next;
+            }
+            goto unread_end;
+        case 1:
+            found = 1;
+            if (c >= '1' && c <= '9') {
+                state = 3;
+                goto unread_next;
+            }
+            if (c == g_decimal_point_5ad9f0) {
+                state = 4;
+                goto next;
+            }
+            if (c == '+' || c == '-') goto sign_exp_state;
+            if (c == '0') {
+                state = 1;
+                goto next;
+            }
+            goto exp_char;
+        case 2:
+            if (c >= '1' && c <= '9') {
+                state = 3;
+                goto unread_next;
+            }
+            if (c == g_decimal_point_5ad9f0) {
+                state = 5;
+                goto next;
+            }
+            if (c == '0') {
+                state = 1;
+                goto next;
+            }
+            p = saved;
+            goto done;
+        case 3:
+            found = 1;
+            while (is_digit_w177(c)) {
+                if (ndig < 0x19) {
+                    ++ndig;
+                    *wp++ = static_cast<char>(c - '0');
+                } else {
+                    ++dexp;
+                }
                 c = static_cast<signed char>(*p++);
             }
-        }
-        while (is_digit_w177(c)) {
-            if (ndig < 0x19) {
-                ++ndig;
-                *wp++ = static_cast<char>(c - '0');
-                --dexp;
+            if (c == g_decimal_point_5ad9f0) {
+                state = 4;
+                goto next;
             }
-            c = static_cast<signed char>(*p++);
-        }
-        goto sign_or_exp;
-    case 5:
-        frac = 1;
-        if (is_digit_w177(c)) {
-            state = 4;
-            goto unread_next;
-        }
-        p = saved;
-        goto done;
-    case 6:
-        saved = p - 2;
-        if (c >= '1' && c <= '9') {
-            state = 9;
-            goto unread_next;
-        }
-        if (c == '+') {
-            state = 7;
-            goto next;
-        }
-        if (c == '-') {
-            exp_sign = -1;
-            state = 7;
-            goto next;
-        }
-        if (c == '0') {
-            state = 8;
-            goto next;
-        }
-        p = saved;
-        goto done;
-    case 7:
-        if (c >= '1' && c <= '9') {
-            state = 9;
-            goto unread_next;
-        }
-        if (c == '0') {
-            state = 8;
-            goto next;
-        }
-        p = saved;
-        goto done;
-    case 8:
-        exp_digits = 1;
-        while (c == '0') c = static_cast<signed char>(*p++);
-        if (c < '1' || c > '9') goto unread_end;
-        state = 9;
-        goto unread_next;
-    case 9: {
-        exp_digits = 1;
-        int e = 0;
-        while (is_digit_w177(c)) {
-            e = c + e * 10 - '0';
-            if (e > 0x1450) {
-                e = 0x1451;
-                break;
+            goto sign_or_exp;
+        case 4:
+            found = 1;
+            frac = 1;
+            if (ndig == 0) {
+                while (c == '0') {
+                    --dexp;
+                    c = static_cast<signed char>(*p++);
+                }
             }
-            c = static_cast<signed char>(*p++);
-        }
-        expv = e;
-        while (is_digit_w177(c)) c = static_cast<signed char>(*p++);
-        goto unread_end;
-    }
-    case 10:
-        goto done;
-    case 11:
-        if (sign_exp == 0) {
-            state = 10;
-            --p;
+            while (is_digit_w177(c)) {
+                if (ndig < 0x19) {
+                    ++ndig;
+                    *wp++ = static_cast<char>(c - '0');
+                    --dexp;
+                }
+                c = static_cast<signed char>(*p++);
+            }
+            goto sign_or_exp;
+        case 5:
+            frac = 1;
+            if (is_digit_w177(c)) {
+                state = 4;
+                goto unread_next;
+            }
+            p = saved;
             goto done;
+        case 6:
+            saved = p - 2;
+            if (c >= '1' && c <= '9') {
+                state = 9;
+                goto unread_next;
+            }
+            if (c == '+') {
+                state = 7;
+                goto next;
+            }
+            if (c == '-') {
+                exp_sign = -1;
+                state = 7;
+                goto next;
+            }
+            if (c == '0') {
+                state = 8;
+                goto next;
+            }
+            p = saved;
+            goto done;
+        case 7:
+            if (c >= '1' && c <= '9') {
+                state = 9;
+                goto unread_next;
+            }
+            if (c == '0') {
+                state = 8;
+                goto next;
+            }
+            p = saved;
+            goto done;
+        case 8:
+            exp_digits = 1;
+            while (c == '0') c = static_cast<signed char>(*p++);
+            if (c < '1' || c > '9') goto unread_end;
+            state = 9;
+            goto unread_next;
+        case 9: {
+            exp_digits = 1;
+            int e = 0;
+            while (is_digit_w177(c)) {
+                e = c + e * 10 - '0';
+                if (e > 0x1450) {
+                    e = 0x1451;
+                    break;
+                }
+                c = static_cast<signed char>(*p++);
+            }
+            expv = e;
+            while (is_digit_w177(c)) c = static_cast<signed char>(*p++);
+            goto unread_end;
         }
-        saved = p - 1;
-        if (c == '+') {
-            state = 7;
+        case 10:
+            goto done;
+        case 11:
+            if (sign_exp == 0) {
+                state = 10;
+                --p;
+                goto done;
+            }
+            saved = p - 1;
+            if (c == '+') {
+                state = 7;
+                goto next;
+            }
+            if (c == '-') {
+                exp_sign = -1;
+                state = 7;
+                goto next;
+            }
+            p = saved;
+            goto done;
+        default:
             goto next;
-        }
-        if (c == '-') {
-            exp_sign = -1;
-            state = 7;
-            goto next;
-        }
-        p = saved;
-        goto done;
-    default:
-        goto next;
     }
 sign_or_exp:  // 0x557882
     if (c == '+' || c == '-') goto sign_exp_state;
@@ -1066,7 +1085,8 @@ auto* const crt_fn_554727 = re::orig<void* __cdecl(void*)>(0x554727);
 auto* const crt_fn_554752 = re::orig<void __cdecl(void*, void*)>(0x554752);
 auto* const crt_fn_554f30 = re::orig<int __cdecl(void*, void*, size_t)>(0x554f30);
 auto* const crt_fn_554a7b = re::orig<void* __cdecl(size_t)>(0x554a7b);
-// Small-Block-Heap (Modus 2): Block suchen (liefert Region und Seite), an Ort und Stelle ändern, neu anlegen, freigeben.
+// Small-Block-Heap (Modus 2): Block suchen (liefert Region und Seite), an Ort und Stelle ändern, neu anlegen,
+// freigeben.
 auto* const crt_fn_555482 = re::orig<uint8_t* __cdecl(void*, void**, void**)>(0x555482);
 auto* const crt_fn_55584a = re::orig<int __cdecl(void*, void*, uint8_t*, unsigned)>(0x55584a);
 auto* const crt_fn_55551e = re::orig<void* __cdecl(size_t)>(0x55551e);
@@ -1087,7 +1107,9 @@ unsigned round16_w213(unsigned sz) {
 
 // Abbruch über __amsg_exit (0x54ec30) mit Laufzeitfehler 2.
 // FUNCTION: STTA 0x55702c
-void __cdecl crt_amsg_exit_2_55702c() { crt_amsg_exit_54ec30(2); }
+void __cdecl crt_amsg_exit_2_55702c() {
+    crt_amsg_exit_54ec30(2);
+}
 RE_HOOK(0x55702c, crt_amsg_exit_2_55702c, "6a 02 e8 fd 7b ff ff");
 
 // Löst die x87-Ausnahmen aus, deren Bits in flags gesetzt sind: 1 ungültig (FISTP der Konstante 0x5b046c), 8 Überlauf
@@ -1141,13 +1163,13 @@ __declspec(naked) void __cdecl crt_fpu_raise_exceptions_558ea0(int /*flags*/) {
 }
 RE_HOOK(0x558ea0, crt_fpu_raise_exceptions_558ea0, "55 8b ec 51 51 8a 4d 08");
 
-
 // ---- Welle 22 (Paket w22_1): 64-Bit-Division und -Schieben, memset, strrchr, strcmp, 96-Bit-Addition, mbsnbicoll.
 // Die asm-Funktionen sind naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe
 // verglichen; abweichend nur DS-Präfix).
 
 namespace {
-auto* const fn_5591cf = re::orig<int __cdecl(int, int, const unsigned char*, int, const unsigned char*, int, int)>(0x5591cf);
+auto* const fn_5591cf =
+    re::orig<int __cdecl(int, int, const unsigned char*, int, const unsigned char*, int, int)>(0x5591cf);
 
 int& g_mb_lcid_86b1c4 = re::global<int>(0x86b1c4);
 int& g_mb_codepage_86afa8 = re::global<int>(0x86afa8);
@@ -1460,7 +1482,8 @@ RE_HOOK(0x5585d0, _strcmp, "8b 54 24 04 8b 4c 24 08");
 // FUNCTION: STTA 0x559038
 int __cdecl mbsnbicoll_559038(const unsigned char* s1, const unsigned char* s2, size_t n) {
     if (n == 0) return 0;
-    const int r = fn_5591cf(g_mb_lcid_86b1c4, 1, s1, static_cast<int>(n), s2, static_cast<int>(n), g_mb_codepage_86afa8);
+    const int r =
+        fn_5591cf(g_mb_lcid_86b1c4, 1, s1, static_cast<int>(n), s2, static_cast<int>(n), g_mb_codepage_86afa8);
     if (r == 0) return 0x7fffffff;
     return r - 2;
 }

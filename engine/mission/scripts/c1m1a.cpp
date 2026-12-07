@@ -62,7 +62,9 @@ std::string dialogue_name(int number) {
 
 // Erste Zeile von locale_get_string_offset(0x261, n) (game_data::LocaleTable: Zeile a + 1 + b).
 constexpr int kObjectiveBase = 0x261;
-constexpr int objective_line(int n) { return kObjectiveBase + 1 + n; }
+constexpr int objective_line(int n) {
+    return kObjectiveBase + 1 + n;
+}
 
 vec3 rotate(vec4 q, vec3 v) {
     // v' = v + 2w (u x v) + 2 u x (u x v), u = (x, y, z)
@@ -75,10 +77,14 @@ vec3 rotate(vec4 q, vec3 v) {
 
 int original_mode(Behaviour b) {
     switch (b) {
-        case Behaviour::Stealth: return 0;
-        case Behaviour::Normal: return 1;
-        case Behaviour::Aggressive: return 2;
-        case Behaviour::Berserk: return 3;
+        case Behaviour::Stealth:
+            return 0;
+        case Behaviour::Normal:
+            return 1;
+        case Behaviour::Aggressive:
+            return 2;
+        case Behaviour::Berserk:
+            return 3;
     }
     return 1;
 }
@@ -144,13 +150,15 @@ void C1m1aScript::tick(ScriptHost& host, double seconds) {
 void C1m1aScript::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
         case EventKind::ScriptSignal:
-            if (e.text.size() > kSignalNodePrefix.size() && e.text.compare(0, kSignalNodePrefix.size(),
-                                                                           kSignalNodePrefix) == 0)
+            if (e.text.size() > kSignalNodePrefix.size() &&
+                e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0)
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
             else if (e.text == kSignalCamera)
                 on_camera_end(host);
             break;
-        case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_finished(host, e);
+            break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
             if (u && u->side == Side::Human) {
@@ -165,7 +173,9 @@ void C1m1aScript::on_event(ScriptHost& host, const GameEvent& e) {
             show_objective(host, objective_);
             break;
         }
-        case EventKind::UnitAwake: log_line(host, "C1M1A: Terran awake UnitID=%u", e.unit); break;  // 0x57adb0 (0x927)
+        case EventKind::UnitAwake:
+            log_line(host, "C1M1A: Terran awake UnitID=%u", e.unit);
+            break;  // 0x57adb0 (0x927)
         case EventKind::OrderIssued: {
             const Unit* u = host.units().find(e.unit);
             if (!u || u->side != Side::Human) break;
@@ -192,7 +202,8 @@ void C1m1aScript::on_event(ScriptHost& host, const GameEvent& e) {
                 rmb_hold_ = e.value;
             }
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -340,7 +351,9 @@ void C1m1aScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             host.log("C1M1A: End dialog C1M1A_Dialogue_SS14 ()");  // 0x57aa00
             end();
             break;
-        default: end(); break;
+        default:
+            end();
+            break;
     }
 }
 
@@ -360,7 +373,7 @@ void C1m1aScript::on_camera_end(ScriptHost& host) {
 void C1m1aScript::on_dropship_landed(ScriptHost& host, vec3 position) {
     host.log("C1M1A: Dropship landed");  // 0x57ae20
     log_line(host, "C1M1A: Landing position  (%f,%f,%f)", static_cast<double>(position.x),
-         static_cast<double>(position.y), static_cast<double>(position.z));  // 0x57adf8
+             static_cast<double>(position.y), static_cast<double>(position.z));  // 0x57adf8
     signal(host, kSignalLaunch, 0, 0, 0.0f, kNoUnit, position);
 }
 
@@ -390,7 +403,9 @@ void C1m1aScript::update(ScriptHost& host, double seconds) {
     const C1m1aValues& v = c1m1a_values();
     const int state = objective_;
     switch (state) {
-        case 0: begin_mission(host); return;
+        case 0:
+            begin_mission(host);
+            return;
         case 1:
             if (bits_ & kBitSs1) return;
             if (timer_ > v.first_dialog_seconds) trigger(host, kBitSs1);
@@ -448,7 +463,8 @@ void C1m1aScript::update(ScriptHost& host, double seconds) {
             if ((bits_ & kBitDialogBusy) || !(bits2_ & kBit2Ss8) || (bits_ & kBitSs8) || !(bits_ & kBitSs14)) return;
             trigger(host, kBitSs8);
             return;
-        default: return;  // 10 angehalten, 11 bis 14 warten auf Dialog bzw. Knoten
+        default:
+            return;  // 10 angehalten, 11 bis 14 warten auf Dialog bzw. Knoten
     }
 }
 
@@ -464,18 +480,42 @@ void C1m1aScript::log_play(ScriptHost& host, std::string_view line, uint32_t kee
 void C1m1aScript::trigger(ScriptHost& host, uint32_t ev) {
     const C1m1aValues& v = c1m1a_values();
     switch (ev) {
-        case kBitSs1: log_play(host, "C1M1A: Play SS1 dialogue", 0xffffffffu, ev, 1); return;     // 0x57b1f8
-        case kBitSs2: log_play(host, "C1M1A: Play SS2 dialogue", 0xbfffffffu, ev, 2); return;     // 0x57b1dc
-        case kBitSs4: log_play(host, "C1M1A: Play SS4 dialogue", 0xbfffffffu, ev, 4); return;     // 0x57b1c0
-        case kBitSs5: log_play(host, "C1M1A: Play SS5 dialogue", 0xbfffffffu, ev, 5); return;     // 0x57b1a4
-        case kBitSs7: log_play(host, "C1M1A: Play SS7 dialogue", 0xbfffffffu, ev, 7); return;     // 0x57b188
-        case kBitSs8: log_play(host, "C1M1A: Play SS8 dialogue", 0xbfffffffu, ev, 8); return;     // 0x57b16c
-        case kBitSs9: log_play(host, "C1M1A: Play SS9 dialogue", 0xefffffffu, ev, 9); return;     // 0x57b134
-        case kBitSs10: log_play(host, "C1M1A: Play SS10 dialogue", 0xefffffffu, ev, 10); return;  // 0x57b150
-        case kBitSs11: log_play(host, "C1M1A: Play SS11 dialogue", 0xffffffffu, ev, 11); return;  // 0x57b118
-        case kBitSs12: log_play(host, "C1M1A: Play SS12 dialogue", 0xffffffffu, ev, 12); return;  // 0x57b0fc
-        case kBitSs13: log_play(host, "C1M1A: Play SS13 dialogue", 0xffffffffu, ev, 13); return;  // 0x57b0e0
-        case kBitSs14: log_play(host, "C1M1A: Play SS14 dialogue", 0xffffffffu, ev, 14); return;  // 0x57b094
+        case kBitSs1:
+            log_play(host, "C1M1A: Play SS1 dialogue", 0xffffffffu, ev, 1);
+            return;  // 0x57b1f8
+        case kBitSs2:
+            log_play(host, "C1M1A: Play SS2 dialogue", 0xbfffffffu, ev, 2);
+            return;  // 0x57b1dc
+        case kBitSs4:
+            log_play(host, "C1M1A: Play SS4 dialogue", 0xbfffffffu, ev, 4);
+            return;  // 0x57b1c0
+        case kBitSs5:
+            log_play(host, "C1M1A: Play SS5 dialogue", 0xbfffffffu, ev, 5);
+            return;  // 0x57b1a4
+        case kBitSs7:
+            log_play(host, "C1M1A: Play SS7 dialogue", 0xbfffffffu, ev, 7);
+            return;  // 0x57b188
+        case kBitSs8:
+            log_play(host, "C1M1A: Play SS8 dialogue", 0xbfffffffu, ev, 8);
+            return;  // 0x57b16c
+        case kBitSs9:
+            log_play(host, "C1M1A: Play SS9 dialogue", 0xefffffffu, ev, 9);
+            return;  // 0x57b134
+        case kBitSs10:
+            log_play(host, "C1M1A: Play SS10 dialogue", 0xefffffffu, ev, 10);
+            return;  // 0x57b150
+        case kBitSs11:
+            log_play(host, "C1M1A: Play SS11 dialogue", 0xffffffffu, ev, 11);
+            return;  // 0x57b118
+        case kBitSs12:
+            log_play(host, "C1M1A: Play SS12 dialogue", 0xffffffffu, ev, 12);
+            return;  // 0x57b0fc
+        case kBitSs13:
+            log_play(host, "C1M1A: Play SS13 dialogue", 0xffffffffu, ev, 13);
+            return;  // 0x57b0e0
+        case kBitSs14:
+            log_play(host, "C1M1A: Play SS14 dialogue", 0xffffffffu, ev, 14);
+            return;  // 0x57b094
         case kBitStopIssuedSs4:
             host.log("C1M1A: Play SS3 dialgoue. Stop issued (SS4)");  // 0x57b0b0 (Schreibfehler wie im Original)
             bits_ = (bits_ & 0xbfffffffu) | kBitStopCheck | kBitStopIssuedSs4;
@@ -530,7 +570,8 @@ void C1m1aScript::trigger(ScriptHost& host, uint32_t ev) {
             objective_ = 10;
             timer_ = 0.0f;
             return;
-        default: return;  // das Original liefert nur einen Rückgabewert
+        default:
+            return;  // das Original liefert nur einen Rückgabewert
     }
 }
 
@@ -554,7 +595,7 @@ std::string C1m1aScript::objective_text(const ScriptHost& host, int n) const {
 
 // c1m1a_begin_mission_4e7ab0
 void C1m1aScript::begin_mission(ScriptHost& host) {
-    host.log("C1M1A: Begin mission");  // 0x57af70
+    host.log("C1M1A: Begin mission");                                                // 0x57af70
     if (const auto ss1 = host.node_position("SS1")) on_dropship_landed(host, *ss1);  // 0x915 an sich selbst
     // Spielfigur: Nachricht 0x71d an das HUD (0x5b7f08). Vermutet: der Leutnant bzw. die erste Einheit des
     // Strike-Teams; danach 0x423 mit 1 an sie (Bedeutung offen).
@@ -590,18 +631,35 @@ void C1m1aScript::begin_mission(ScriptHost& host) {
 void C1m1aScript::next_objective(ScriptHost& host) {
     log_line(host, "C1M1A: Curr objective %d (%s)", objective_, objective_text(host, objective_).c_str());  // 0x57b3f0
     switch (objective_) {
-        case 1: objective_ = 2; break;
+        case 1:
+            objective_ = 2;
+            break;
         case 2:
-        case 12: objective_ = 3; break;
-        case 3: objective_ = 4; break;
+        case 12:
+            objective_ = 3;
+            break;
+        case 3:
+            objective_ = 4;
+            break;
         case 4:
-        case 13: objective_ = 5; break;
-        case 5: objective_ = 6; break;
+        case 13:
+            objective_ = 5;
+            break;
+        case 5:
+            objective_ = 6;
+            break;
         case 6:
-        case 14: objective_ = 7; break;
-        case 7: objective_ = 8; break;
-        case 8: objective_ = 9; break;
-        default: break;
+        case 14:
+            objective_ = 7;
+            break;
+        case 7:
+            objective_ = 8;
+            break;
+        case 8:
+            objective_ = 9;
+            break;
+        default:
+            break;
     }
     log_line(host, "C1M1A: Next objective %d (%s)", objective_, objective_text(host, objective_).c_str());  // 0x57b3d0
 }
@@ -609,13 +667,20 @@ void C1m1aScript::next_objective(ScriptHost& host) {
 // c1m1a_player_failed_objective_4e8680
 void C1m1aScript::player_failed(ScriptHost& host) {
     log_line(host, "C1M1A: Player failed in objective %d (%s)", objective_,
-         objective_text(host, objective_).c_str());  // 0x57b3a4
+             objective_text(host, objective_).c_str());  // 0x57b3a4
     uint32_t mask = 0;
     switch (failed_count_) {
-        case 0: mask = kBitSs11; break;
-        case 1: mask = kBitSs12; break;
-        case 2: mask = kBitSs13; break;
-        default: break;
+        case 0:
+            mask = kBitSs11;
+            break;
+        case 1:
+            mask = kBitSs12;
+            break;
+        case 2:
+            mask = kBitSs13;
+            break;
+        default:
+            break;
     }
     if (mask) trigger(host, mask);
     const int n = failed_count_++;
@@ -635,10 +700,14 @@ void C1m1aScript::player_stopped(ScriptHost& host) {
     bits_ &= 0xaffeffffu;
     const int n = stop_count_++;
     uint32_t mask = 0;
-    if (n == 0) mask = kBitSs4;
-    else if (n == 1) mask = kBitSs5;
-    else if (n == 2) mask = kBitSs7;
-    else return;
+    if (n == 0)
+        mask = kBitSs4;
+    else if (n == 1)
+        mask = kBitSs5;
+    else if (n == 2)
+        mask = kBitSs7;
+    else
+        return;
     trigger(host, mask);
     next_objective(host);
 }
@@ -657,7 +726,7 @@ void C1m1aScript::get_rmb_event(ScriptHost& host) {
 // fn_4e8920: letztes Ziel +0x50 neu starten.
 void C1m1aScript::restart_objective(ScriptHost& host) {
     log_line(host, "C1M1A: Restart last objective %d (%s)", old_objective_,
-         objective_text(host, old_objective_).c_str());  // 0x57b42c
+             objective_text(host, old_objective_).c_str());  // 0x57b42c
     for (const C1m1aRestart& r : c1m1a_restarts()) {
         if (old_objective_ != r.first && old_objective_ != r.second) continue;
         // entity_position_dir_set_497c80: Spielfigur an Start und Richtung. Vermutet: der Weg wird verworfen.
@@ -797,6 +866,8 @@ std::string C1m1aScript::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m1a() { return std::make_unique<C1m1aScript>(); }
+std::unique_ptr<MissionScript> make_c1m1a() {
+    return std::make_unique<C1m1aScript>();
+}
 
 }  // namespace restta::mission::scripts

@@ -73,7 +73,7 @@ constexpr float kShadowDx = 1.0f;
 constexpr float kShadowDy = 1.0f;
 
 // Farbcodes '0' bis '9' (Tabelle 0x5acee4, Index = Zeichen; '0' = Grundfarbe des Aufrufs).
-constexpr Argb kCodeColours[10] = {0, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff,
+constexpr Argb kCodeColours[10] = {0,          0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff,
                                    0xff000000, 0xff9dc2ff, 0xfffae59e, 0xffff0000, 0xfffae550};
 
 std::string_view until_nul(std::string_view s) {
@@ -117,10 +117,10 @@ struct LaidWord {
 };
 
 struct LaidLine {
-    std::string_view text;        // vom ersten bis zum letzten verbrauchten Stück (ohne '\n')
+    std::string_view text;  // vom ersten bis zum letzten verbrauchten Stück (ohne '\n')
     std::vector<LaidWord> words;
-    int total = 0;                // Summe der Wortbreiten
-    bool justify = false;         // Überlauf mit mehr als einem Wort: Blocksatz
+    int total = 0;         // Summe der Wortbreiten
+    bool justify = false;  // Überlauf mit mehr als einem Wort: Blocksatz
 };
 
 // Zeilen wie fn_538a30 nacheinander. base = Farbe des Aufrufs (Code '0').
@@ -260,8 +260,8 @@ Status FontSet::load(const files::FileSystem& fs, std::string_view language_ext,
         // ABWEICHUNG (oberflaeche.md 7 Frage 1): Es gibt nur Fonts_eng und Fonts_ger. Das Original scheitert ohne
         // Datei an font_frames_copy_5383e0 (bt_fatal 0x5acfcc); hier gilt die englische Schrift.
         if (diag) {
-            diag->push_back({0, "font.fallback",
-                             "Schriftdatei " + path + " fehlt, " + assets::font_file_path("eng") + " geladen"});
+            diag->push_back(
+                {0, "font.fallback", "Schriftdatei " + path + " fehlt, " + assets::font_file_path("eng") + " geladen"});
         }
         path = assets::font_file_path("eng");
     }
@@ -300,7 +300,8 @@ void FontSet::set_font(FontId id, const assets::Font& font, TextureId texture) {
     const int i = font_index(id);
     if (i < 0) return;
     impl_->fonts[static_cast<size_t>(i)] = font;
-    for (size_t c = 0; c < 256; ++c) impl_->textures[static_cast<size_t>(i)][c] = font.glyphs[c].present ? texture : kNoTexture;
+    for (size_t c = 0; c < 256; ++c)
+        impl_->textures[static_cast<size_t>(i)][c] = font.glyphs[c].present ? texture : kNoTexture;
     impl_->set[static_cast<size_t>(i)] = true;
 }
 
@@ -316,16 +317,22 @@ const assets::Font& FontSet::font(FontId id) const {
     return i < 0 ? empty_font() : impl_->fonts[static_cast<size_t>(i)];
 }
 
-void FontSet::set_observer(TextObserver observer) { impl_->observer = std::move(observer); }
+void FontSet::set_observer(TextObserver observer) {
+    impl_->observer = std::move(observer);
+}
 
 TextureId FontSet::glyph_texture(FontId id, uint8_t c) const {
     const int i = font_index(id);
     return i < 0 ? kNoTexture : impl_->textures[static_cast<size_t>(i)][c];
 }
 
-int FontSet::width(FontId font_id, std::string_view text) const { return font(font_id).text_width(text); }
+int FontSet::width(FontId font_id, std::string_view text) const {
+    return font(font_id).text_width(text);
+}
 
-int FontSet::line_height(FontId font_id) const { return font(font_id).max_h; }
+int FontSet::line_height(FontId font_id) const {
+    return font(font_id).max_h;
+}
 
 std::vector<std::string_view> FontSet::wrap(FontId font_id, std::string_view text, float max_width) const {
     std::vector<std::string_view> out;
@@ -339,8 +346,10 @@ float FontSet::draw(Canvas& canvas, std::string_view text, float x, float y, con
     const std::string_view s = until_nul(text);
     const float w = static_cast<float>(width(style.font, s)) * style.scale;
     float x0 = x;
-    if (style.align == TextAlign::Center) x0 = x - w * 0.5f;   // 0x5386e0
-    else if (style.align == TextAlign::Right) x0 = x - w;      // 0x538730
+    if (style.align == TextAlign::Center)
+        x0 = x - w * 0.5f;  // 0x5386e0
+    else if (style.align == TextAlign::Right)
+        x0 = x - w;  // 0x538730
     std::vector<RectF> covered;
     impl_->glyphs(canvas, f, s, x0, y, style.scale, style.colour, style.shadow ? &covered : nullptr);
     if (style.shadow) {

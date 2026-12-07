@@ -23,8 +23,11 @@ struct Run : C3mRun<C3m3Script> {
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
-        host.nodes = {{"SS1", {980, 280, 27}}, {"SS11", {320, 420, 32}}, {"RDoor", {900, 100, 20}},
-                      {"SDoor", {200, 600, 35}}, {"TDoor", {310, 390, 32}}};
+        host.nodes = {{"SS1", {980, 280, 27}},
+                      {"SS11", {320, 420, 32}},
+                      {"RDoor", {900, 100, 20}},
+                      {"SDoor", {200, 600, 35}},
+                      {"TDoor", {310, 390, 32}}};
         make_team({980, 270, 27});
         const C3m3Values& v = c3m3_values();
         egg = add(v.egg_type, Side::Computer, UnitKind::Structure, {600, 600, 30});

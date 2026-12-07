@@ -63,8 +63,8 @@ vec2 surface_uv(uint32_t orientation, int row, int col) {
 
 uint8_t edge_fade_for_distance(int d) {
     // fn_544720: Rand 255; innen d = kleinster Abstand zu einem Rand, ab 10 (0x55c3ec) 0, sonst
-    // (1 - d · 0.1) · 255 abgeschnitten, mindestens 1 (0x55c5bc = 0.1f, 0x55c314 = 255.0, in der Nvidia-Exe nachgelesen).
-    // Gerechnet in float wie das Original; in double käme bei d = 2 und 4 ein Wert weniger heraus.
+    // (1 - d · 0.1) · 255 abgeschnitten, mindestens 1 (0x55c5bc = 0.1f, 0x55c314 = 255.0, in der Nvidia-Exe
+    // nachgelesen). Gerechnet in float wie das Original; in double käme bei d = 2 und 4 ein Wert weniger heraus.
     if (d <= 0) return 255;
     if (d >= 10) return 0;
     const float v = (1.0f - static_cast<float>(d) * 0.1f) * 255.0f;
@@ -84,7 +84,8 @@ Status Heightfield::build(const HeightfieldDesc& d) {
     const uint32_t px = d.cells_x * kStepsPerCell + 1;
     const uint32_t py = d.cells_y * kStepsPerCell + 1;
     if (px > kMaxGridPoints || py > kMaxGridPoints)
-        return Error{"Höhenfeld: mehr als 257 Punkte je Achse (" + std::to_string(px) + " x " + std::to_string(py) + ")"};
+        return Error{"Höhenfeld: mehr als 257 Punkte je Achse (" + std::to_string(px) + " x " + std::to_string(py) +
+                     ")"};
     const size_t count = static_cast<size_t>(px) * py;
     if (d.heights.size() != count)
         return Error{"Höhenfeld: " + std::to_string(d.heights.size()) + " Höhen statt " + std::to_string(count)};
@@ -216,8 +217,10 @@ bool Heightfield::locate(float wx, float wy, Locate& out) const {
     out.sy = sy;
     out.fx = std::min(a - static_cast<double>(sx), 1.0);
     out.fy = std::min(static_cast<double>(bf) - static_cast<double>(sy), 1.0);
-    if (((sx ^ sy) & 1u) == 0) out.upper = out.fy >= out.fx;
-    else out.upper = out.fy >= 1.0 - out.fx;
+    if (((sx ^ sy) & 1u) == 0)
+        out.upper = out.fy >= out.fx;
+    else
+        out.upper = out.fy >= 1.0 - out.fx;
     return true;
 }
 

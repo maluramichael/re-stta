@@ -1,11 +1,11 @@
 // CRT-Funktionen der D3D.dll aus 0x1001fe3b bis 0x10023000, nachgebaut aus der Disassembly, Beleg ghidra/dump.py
-// <adresse> --modul D3D. Enthalten: Gleitkomma-Fehlerbehandlung und x87-Hilfen, 12-Byte-Gleitkomma (Ziffern, Multiplikation,
-// Zehnerpotenzen, Textumwandlung in beide Richtungen), sopen, chsize, setmode, mkdir, MessageBox, toupper, strlwr,
-// strcmpi, strnicmp, strrchr. Ganzzahllogik als C++, x87-Funktionen und die übrigen größeren Rümpfe als naked asm 1:1
-// (Zellen für absolute Adressen, Init über D3D_INIT, siehe unten).
-// Nicht nachgebaut: 0x10020e08 (__global_unwind2, SEH über RtlUnwind), 0x10020e4a (__local_unwind2, SEH über fs:[0]),
-// 0x10021a50 (Import-Thunk RtlUnwind, in crt_d3d_entry.cpp), 0x10022dd2 (Ausnahmefilter für C++-Ausnahmen 0xe06d7363, SEH, endet mit Sprung
-// nach 0x10022d7c).
+// <adresse> --modul D3D. Enthalten: Gleitkomma-Fehlerbehandlung und x87-Hilfen, 12-Byte-Gleitkomma (Ziffern,
+// Multiplikation, Zehnerpotenzen, Textumwandlung in beide Richtungen), sopen, chsize, setmode, mkdir, MessageBox,
+// toupper, strlwr, strcmpi, strnicmp, strrchr. Ganzzahllogik als C++, x87-Funktionen und die übrigen größeren Rümpfe
+// als naked asm 1:1 (Zellen für absolute Adressen, Init über D3D_INIT, siehe unten). Nicht nachgebaut: 0x10020e08
+// (__global_unwind2, SEH über RtlUnwind), 0x10020e4a (__local_unwind2, SEH über fs:[0]), 0x10021a50 (Import-Thunk
+// RtlUnwind, in crt_d3d_entry.cpp), 0x10022dd2 (Ausnahmefilter für C++-Ausnahmen 0xe06d7363, SEH, endet mit Sprung nach
+// 0x10022d7c).
 #include "../hook.h"
 
 #include <cstddef>
@@ -19,30 +19,62 @@ T& at(void* p, int offset) {
 }
 
 // Originalfunktionen außerhalb dieser Datei (Namen wie in src/d3d bzw. wie die Exe-Nachbauten).
-auto crt_map_oserr_1001befe() { return d3d::orig<void __cdecl(unsigned long)>(0x1001befe); }
-auto crt_isctype_1001c9c7() { return d3d::orig<int __cdecl(int, int)>(0x1001c9c7); }
-auto crt_strcpy_1001d1a0() { return d3d::orig<char* __cdecl(char*, const char*)>(0x1001d1a0); }
+auto crt_map_oserr_1001befe() {
+    return d3d::orig<void __cdecl(unsigned long)>(0x1001befe);
+}
+auto crt_isctype_1001c9c7() {
+    return d3d::orig<int __cdecl(int, int)>(0x1001c9c7);
+}
+auto crt_strcpy_1001d1a0() {
+    return d3d::orig<char* __cdecl(char*, const char*)>(0x1001d1a0);
+}
 // LCMapString-Hülle: (lcid, flags, src, srclen, dst, dstlen, codepage, fehler)
 auto crt_lcmap_string_1001ed0d() {
     return d3d::orig<int __cdecl(int, int, const char*, int, char*, int, int, int)>(0x1001ed0d);
 }
-auto crt_malloc_10018991() { return d3d::orig<void* __cdecl(uint32_t)>(0x10018991); }
-auto fn_10018a43() { return d3d::orig<int __cdecl(void*)>(0x10018a43); }  // free der DLL-CRT
+auto crt_malloc_10018991() {
+    return d3d::orig<void* __cdecl(uint32_t)>(0x10018991);
+}
+auto fn_10018a43() {
+    return d3d::orig<int __cdecl(void*)>(0x10018a43);
+}  // free der DLL-CRT
 
-int& g_errno_100cab64() { return d3d::global<int>(0x100cab64); }
-int& g_lc_ctype_handle_100cad30() { return d3d::global<int>(0x100cad30); }
-int& g_mb_cur_max_1002b14c() { return d3d::global<int>(0x1002b14c); }
-char& g_decimal_point_1002b150() { return d3d::global<char>(0x1002b150); }
-uint8_t*& g_lead_table_1002af40() { return d3d::global<uint8_t*>(0x1002af40); }  // 2 Byte je Zeichen
+int& g_errno_100cab64() {
+    return d3d::global<int>(0x100cab64);
+}
+int& g_lc_ctype_handle_100cad30() {
+    return d3d::global<int>(0x100cad30);
+}
+int& g_mb_cur_max_1002b14c() {
+    return d3d::global<int>(0x1002b14c);
+}
+char& g_decimal_point_1002b150() {
+    return d3d::global<char>(0x1002b150);
+}
+uint8_t*& g_lead_table_1002af40() {
+    return d3d::global<uint8_t*>(0x1002af40);
+}  // 2 Byte je Zeichen
 // Handle-Tabelle: Blockzeiger ab 0x100d3680 (32 Einträge zu 8 Byte, +4 Flags), Anzahl 0x100d3780.
-uint8_t** g_osfile_blocks_100d3680() { return &d3d::global<uint8_t*>(0x100d3680); }
-uint32_t& g_osfile_count_100d3780() { return d3d::global<uint32_t>(0x100d3780); }
+uint8_t** g_osfile_blocks_100d3680() {
+    return &d3d::global<uint8_t*>(0x100d3680);
+}
+uint32_t& g_osfile_count_100d3780() {
+    return d3d::global<uint32_t>(0x100d3780);
+}
 // MessageBox-Zugriff (beim ersten Aufruf aus user32.dll geholt)
-void*& g_messagebox_100cad54() { return d3d::global<void*>(0x100cad54); }
-void*& g_getactivewindow_100cad58() { return d3d::global<void*>(0x100cad58); }
-void*& g_getlastactivepopup_100cad5c() { return d3d::global<void*>(0x100cad5c); }
+void*& g_messagebox_100cad54() {
+    return d3d::global<void*>(0x100cad54);
+}
+void*& g_getactivewindow_100cad58() {
+    return d3d::global<void*>(0x100cad58);
+}
+void*& g_getlastactivepopup_100cad5c() {
+    return d3d::global<void*>(0x100cad5c);
+}
 
-const char* str(uint32_t va) { return &d3d::global<const char>(va); }
+const char* str(uint32_t va) {
+    return &d3d::global<const char>(va);
+}
 constexpr uint32_t kStrUser32 = 0x100237e4;              // "user32.dll"
 constexpr uint32_t kStrMessageBoxA = 0x100237d8;         // "MessageBoxA"
 constexpr uint32_t kStrGetActiveWindow = 0x100237c8;     // "GetActiveWindow"
@@ -471,7 +503,8 @@ int __cdecl crt_toupper_10020d3a(int c) {
         return c;
     }
     if (c < 0x100) {
-        const int lower = g_mb_cur_max_1002b14c() > 1 ? crt_isctype_1001c9c7()(c, 2) : (g_lead_table_1002af40()[c * 2] & 2);
+        const int lower =
+            g_mb_cur_max_1002b14c() > 1 ? crt_isctype_1001c9c7()(c, 2) : (g_lead_table_1002af40()[c * 2] & 2);
         if (lower == 0) return c;
     }
     uint8_t buf[4];  // im Original der Parameterplatz [ebp+8]
@@ -487,8 +520,8 @@ int __cdecl crt_toupper_10020d3a(int c) {
         n = 1;
     }
     uint8_t res[4];
-    const int r = crt_lcmap_string_1001ed0d()(g_lc_ctype_handle_100cad30(), 0x200, reinterpret_cast<const char*>(buf), n,
-                                              reinterpret_cast<char*>(res), 3, 0, 1);
+    const int r = crt_lcmap_string_1001ed0d()(g_lc_ctype_handle_100cad30(), 0x200, reinterpret_cast<const char*>(buf),
+                                              n, reinterpret_cast<char*>(res), 3, 0, 1);
     if (r == 0) return c;
     if (r == 1) return res[0];
     return (res[1] << 8) | res[0];
@@ -549,7 +582,8 @@ char* __cdecl fn_10022ad0(char* s) {
     const int n = crt_lcmap_string_1001ed0d()(lc, 0x100, s, -1, nullptr, 0, 0, 1);
     if (n != 0) {
         buf = static_cast<char*>(crt_malloc_10018991()(static_cast<uint32_t>(n)));
-        if (buf != nullptr && crt_lcmap_string_1001ed0d()(g_lc_ctype_handle_100cad30(), 0x100, s, -1, buf, n, 0, 1) != 0) {
+        if (buf != nullptr &&
+            crt_lcmap_string_1001ed0d()(g_lc_ctype_handle_100cad30(), 0x100, s, -1, buf, n, 0, 1) != 0) {
             crt_strcpy_1001d1a0()(s, buf);
         }
     }
@@ -714,9 +748,9 @@ D3D_INIT(fill_cells_dc4);
 
 }  // namespace
 
-// Fehlerart info[0] in Ausnahmeursache umsetzen (1/5 -> 8, 2 -> 4, 3 -> 0x11, 4 -> 0x12, 8 -> 0x10, 7 setzt info[0] = 1),
-// maskierte Ausnahme über 0x1002128b behandeln, sonst über 0x10020fd8 auslösen; danach Steuerwort zurück (0x100214e8)
-// und errno über 0x100214a2; ist die Art nicht 8 und 0x1002b638 == 0, zuerst 0x100214c8(info), dessen
+// Fehlerart info[0] in Ausnahmeursache umsetzen (1/5 -> 8, 2 -> 4, 3 -> 0x11, 4 -> 0x12, 8 -> 0x10, 7 setzt info[0] =
+// 1), maskierte Ausnahme über 0x1002128b behandeln, sonst über 0x10020fd8 auslösen; danach Steuerwort zurück
+// (0x100214e8) und errno über 0x100214a2; ist die Art nicht 8 und 0x1002b638 == 0, zuerst 0x100214c8(info), dessen
 // Ergebnis ungleich 0 stattdessen zurückgeht.
 // FUNCTION: D3D 0x1001fe3b
 __declspec(naked) int __cdecl crt_fp_error_dispatch_1001fe3b(int, int*, const uint16_t*) {
@@ -1063,8 +1097,8 @@ __declspec(naked) int __cdecl crt_fpclass_10020061(double) {
 }
 D3D_HOOK(0x10020061, crt_fpclass_10020061, "55 8b ec 8b 45 0e");
 
-// sopen: Datei öffnen (oflag, Freigabemodus, pmode): Zugriff, Freigabe und Anlegeart aus oflag bzw. shflag, Datei-Handle
-// über 0x1001e954 holen, CreateFileA, Typ über GetFileType, Handle über 0x1001e9e9 eintragen, Flags in der
+// sopen: Datei öffnen (oflag, Freigabemodus, pmode): Zugriff, Freigabe und Anlegeart aus oflag bzw. shflag,
+// Datei-Handle über 0x1001e954 holen, CreateFileA, Typ über GetFileType, Handle über 0x1001e9e9 eintragen, Flags in der
 // Handle-Tabelle 0x100d3680; Textdatei mit Lese-/Schreibzugriff: ein Strg-Z am Ende über 0x10021561 abschneiden.
 // Rückgabe: Handle oder -1 (errno 0x100cab64, DOS-Fehler 0x100cab68).
 // FUNCTION: D3D 0x100200f3
@@ -1090,7 +1124,7 @@ __declspec(naked) int __cdecl fn_100200f3(const char*, int, int, int) {
         mov dword ptr [ebp - 0x14], 0x1
     L_10020124:
         mov eax, 0x8000
-        // test eax,ecx (Rohbytes, MASM wählt eine andere Kodierung)
+         // test eax,ecx (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x85
         _emit 0xc8
         jnz L_1002013e
@@ -1192,7 +1226,7 @@ __declspec(naked) int __cdecl fn_100200f3(const char*, int, int, int) {
     L_10020221:
         mov eax, dword ptr [ebp + 0xc]
         mov esi, 0x80
-        // test edi,eax (Rohbytes, MASM wählt eine andere Kodierung)
+         // test edi,eax (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x85
         _emit 0xc7
         jz L_10020240
@@ -1645,7 +1679,8 @@ D3D_HOOK(0x10020aa7, crt_fn_10020aa7, "55 8b ec 83 ec 1c");
 // Ergebnis) und löst die passende Ausnahme 0xc000008e bis 0xc0000093 aus (RaiseException); danach Steuerwort und
 // Ergebnis aus rec. Rückgabe rec.
 // FUNCTION: D3D 0x10020fd8
-__declspec(naked) uint32_t* __cdecl crt_raise_fp_exception_10020fd8(uint32_t*, uint32_t*, uint32_t, uint32_t, const double*, double*) {
+__declspec(naked)
+uint32_t* __cdecl crt_raise_fp_exception_10020fd8(uint32_t*, uint32_t*, uint32_t, uint32_t, const double*, double*) {
     __asm {
         push ebp
         mov ebp, esp
@@ -1743,7 +1778,7 @@ __declspec(naked) uint32_t* __cdecl crt_raise_fp_exception_10020fd8(uint32_t*, u
         or ecx, edx
         mov dword ptr [eax + 0x8], ecx
         call dword ptr [va_100214cb]
-        // test bl,al (Rohbytes, MASM wählt eine andere Kodierung)
+         // test bl,al (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x84
         _emit 0xc3
         jz L_100210de
@@ -2633,7 +2668,7 @@ __declspec(naked) void __cdecl crt_ld12_mul_10021734(uint8_t*, const uint8_t*) {
         cmp dword ptr [ebp - 0x1e], -0x1
         jnz L_10021908
         and dword ptr [ebp - 0x1e], 0x0
-        // cmp word ptr [ebp + -0x1a],0xffff (Rohbytes, MASM wählt eine andere Kodierung)
+         // cmp word ptr [ebp + -0x1a],0xffff (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x66
         _emit 0x81
         _emit 0x7d
@@ -2751,8 +2786,8 @@ __declspec(naked) void __cdecl crt_ld12_mul_pow10_10021954(uint8_t*, int, int) {
 }
 D3D_HOOK(0x10021954, crt_ld12_mul_pow10_10021954, "55 8b ec 83 ec 0c");
 
-// strcmpi: Vergleich ohne Groß-/Kleinschreibung, ohne Gebietsschema (0x100cad30 == 0) A-Z als a-z, sonst beide Zeichen über
-// 0x1001dc4d abbilden und vergleichen.
+// strcmpi: Vergleich ohne Groß-/Kleinschreibung, ohne Gebietsschema (0x100cad30 == 0) A-Z als a-z, sonst beide Zeichen
+// über 0x1001dc4d abbilden und vergleichen.
 // FUNCTION: D3D 0x10022ba0
 __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
     __asm {
@@ -2777,7 +2812,7 @@ __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
         inc esi
         mov ah, byte ptr [edi]
         inc edi
-        // cmp ah,al (Rohbytes, MASM wählt eine andere Kodierung)
+             // cmp ah,al (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xc4
         jz L_10022bbc
@@ -2787,7 +2822,7 @@ __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
         and cl, 0x20
         add al, cl
         add al, 0x41
-        // xchg al,ah (Rohbytes, MASM wählt eine andere Kodierung)
+         // xchg al,ah (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x86
         _emit 0xe0
         sub al, 0x41
@@ -2796,7 +2831,7 @@ __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
         and cl, 0x20
         add al, cl
         add al, 0x41
-        // cmp al,ah (Rohbytes, MASM wählt eine andere Kodierung)
+         // cmp al,ah (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xe0
         jz L_10022bbc
@@ -2808,7 +2843,7 @@ __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
     L_10022bf3:
         mov eax, 0xff
         xor ebx, ebx
-        // mov edi,edi (Rohbytes, MASM wählt eine andere Kodierung)
+             // mov edi,edi (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x8b
         _emit 0xff
     L_10022bfc:
@@ -2818,7 +2853,7 @@ __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
         inc esi
         mov bl, byte ptr [edi]
         inc edi
-        // cmp al,bl (Rohbytes, MASM wählt eine andere Kodierung)
+             // cmp al,bl (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xd8
         jz L_10022bfc
@@ -2829,7 +2864,7 @@ __declspec(naked) int __cdecl fn_10022ba0(const char*, const char*) {
         add esp, 0x4
         call dword ptr [va_1001dc4d]
         add esp, 0x4
-        // cmp bl,al (Rohbytes, MASM wählt eine andere Kodierung)
+         // cmp bl,al (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xc3
         jz L_10022bfc
@@ -2878,11 +2913,11 @@ __declspec(naked) int __cdecl fn_10022c30(const char*, const char*, size_t) {
         jz L_10022c85
         inc esi
         inc edi
-        // cmp ah,bh (Rohbytes, MASM wählt eine andere Kodierung)
+             // cmp ah,bh (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xfc
         jc L_10022c74
-        // cmp ah,bl (Rohbytes, MASM wählt eine andere Kodierung)
+                 // cmp ah,bl (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xdc
         ja L_10022c74
@@ -2892,7 +2927,7 @@ __declspec(naked) int __cdecl fn_10022c30(const char*, const char*, size_t) {
         _emit 0x38
         _emit 0xf8
         jc L_10022c7e
-        // cmp al,bl (Rohbytes, MASM wählt eine andere Kodierung)
+            // cmp al,bl (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xd8
         ja L_10022c7e
@@ -2906,7 +2941,7 @@ __declspec(naked) int __cdecl fn_10022c30(const char*, const char*, size_t) {
         jnz L_10022c5c
     L_10022c85:
         xor ecx, ecx
-        // cmp ah,al (Rohbytes, MASM wählt eine andere Kodierung)
+             // cmp ah,al (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x38
         _emit 0xc4
         jz L_10022cd6
@@ -2918,7 +2953,7 @@ __declspec(naked) int __cdecl fn_10022c30(const char*, const char*, size_t) {
     L_10022c96:
         xor eax, eax
         xor ebx, ebx
-        // mov edi,edi (Rohbytes, MASM wählt eine andere Kodierung)
+             // mov edi,edi (Rohbytes, MASM wählt eine andere Kodierung)
         _emit 0x8b
         _emit 0xff
     L_10022c9c:

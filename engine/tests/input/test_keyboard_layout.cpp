@@ -137,8 +137,8 @@ TEST("input: Unicode auf cp1252") {
     CHECK_EQ(int(cp1252_from_unicode(0x0178)), 0x9f);  // Y mit Trema
     CHECK_EQ(int(cp1252_from_unicode(0x2122)), 0x99);  // Markenzeichen
     // Steuerzeichen, C1-Bereich und alles außerhalb von cp1252 entfällt.
-    for (const uint32_t cp : {0x00u, 0x09u, 0x0du, 0x1fu, 0x7fu, 0x80u, 0x85u, 0x9fu, 0x100u, 0x3b1u, 0x1f600u,
-                              0x110000u})
+    for (const uint32_t cp :
+         {0x00u, 0x09u, 0x0du, 0x1fu, 0x7fu, 0x80u, 0x85u, 0x9fu, 0x100u, 0x3b1u, 0x1f600u, 0x110000u})
         CHECK_EQ(int(cp1252_from_unicode(cp)), 0);
     // Jedes Byte ab 0x20 außer 0x7f und den fünf Lücken von cp1252 hat genau einen Codepunkt.
     int mapped = 0;
@@ -203,7 +203,8 @@ TEST("input: Zeichentabellen gegen die Exe (RESTTA_DATA)") {
         }
     }
     for (const Diff& f : found)
-        if (!expected.count(f)) CHECK_EQ(std::to_string(f.table) + ":" + std::to_string(f.code), std::string("erwartet"));
+        if (!expected.count(f))
+            CHECK_EQ(std::to_string(f.table) + ":" + std::to_string(f.code), std::string("erwartet"));
     for (const Diff& e : expected)
         if (!found.count(e)) CHECK_EQ(std::to_string(e.table) + ":" + std::to_string(e.code), std::string("gefunden"));
 }

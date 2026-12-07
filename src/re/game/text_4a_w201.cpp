@@ -1,4 +1,5 @@
-// Nachbauten aus dem Adressbereich 0x4a0000 bis 0x4affff (Welle 20, Paket 4, große Funktionen), Beleg ghidra/dump.py <adresse>.
+// Nachbauten aus dem Adressbereich 0x4a0000 bis 0x4affff (Welle 20, Paket 4, große Funktionen), Beleg ghidra/dump.py
+// <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -23,7 +24,8 @@ auto* const prog0_setup_48ec20 = re::orig<int __cdecl(int)>(0x48ec20);
 auto* const send_11a_field40_4ae370 = re::orig<uint8_t* __cdecl(void*)>(0x4ae370);
 auto* const dispatch_723_if_marked_4a7270 = re::orig<int __cdecl()>(0x4a7270);
 auto* const panel_slots_refresh_4ab3c0 = re::orig<int __cdecl(int, int, uint8_t* p)>(0x4ab3c0);
-auto* const panel_slot_buttons_update_4ab6f0 = re::orig<void __cdecl(int /*a1*/, int /*a2*/, void* /*panel*/)>(0x4ab6f0);
+auto* const panel_slot_buttons_update_4ab6f0 =
+    re::orig<void __cdecl(int /*a1*/, int /*a2*/, void* /*panel*/)>(0x4ab6f0);
 auto* const slot_by_field40_from_24_4b03e0 = re::orig<int __cdecl(int, int)>(0x4b03e0);
 auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const send_125_49ab80 = re::orig<int __cdecl(int, int, int)>(0x49ab80);
@@ -53,7 +55,8 @@ auto* const counter_below_field_9c_4f22a0 = re::orig<int __cdecl()>(0x4f22a0);
 auto* const owner_flags28_bit23_4ae3f0 = re::orig<uint32_t __cdecl(uint32_t* out)>(0x4ae3f0);
 auto* const owner_flags28_bit24_4ae3c0 = re::orig<uint32_t __cdecl(uint32_t* out)>(0x4ae3c0);
 auto* const global_5b7ff4_get = re::orig<int __cdecl()>(0x4f0370);
-auto* const grid_visit_cells_4a6e40 = re::orig<void __cdecl(void* cb, void* ctx, int grid, void* self, const float* pos, float radius, uint32_t want, uint32_t skip)>(0x4a6e40);
+auto* const grid_visit_cells_4a6e40 = re::orig<void __cdecl(void* cb, void* ctx, int grid, void* self, const float* pos,
+                                                            float radius, uint32_t want, uint32_t skip)>(0x4a6e40);
 auto* const is_33_36_or_39_3b_4a5730 = re::orig<int __cdecl(int)>(0x4a5730);
 auto* const send_11a_forward_49ace0 = re::orig<int __cdecl(int a, int b, int c, int d)>(0x49ace0);
 auto* const sound_slot_reserve_4f21e0 = re::orig<int __cdecl(int i)>(0x4f21e0);
@@ -65,11 +68,13 @@ auto* const global_5b8370_inc = re::orig<void __cdecl()>(0x4f22e0);
 auto* const obj_set_flag4_4056e0 = re::orig<uint32_t __cdecl(void*, int)>(0x4056e0);
 }  // namespace
 
-// Befehlstasten des Spielers auswerten (im Dump kein Aufrufer; Zustand an *(g_obj_5b79c0+0x2c)+8): Flags +0x28 der Slots aus 0x4ae390/0x5381c0
-// (Meldung 0x247, Fälle 0x62 bis 0x79), dann die gedrückte Taste +0x2e3c (COM1 bis COM10, Ext_COM1 bis 3, SP_Com: heal, repair,
-// Minen, Medevac, Luftschlag ... über die Tabellen 0x4aafb4/0x4ab070) und den laufenden Befehl +0x50/+0x68 (Tabelle 0x4aaff8),
-// Meldungen über bt_log, Ausführung über 0x49ab00/0x49ab80/0x49ad60 ..., am Ende Flag 4 der acht Objekte an +0x1124 über 0x4056e0.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger, Sprungtabellen als cmp/je-Kette).
+// Befehlstasten des Spielers auswerten (im Dump kein Aufrufer; Zustand an *(g_obj_5b79c0+0x2c)+8): Flags +0x28 der
+// Slots aus 0x4ae390/0x5381c0 (Meldung 0x247, Fälle 0x62 bis 0x79), dann die gedrückte Taste +0x2e3c (COM1 bis COM10,
+// Ext_COM1 bis 3, SP_Com: heal, repair, Minen, Medevac, Luftschlag ... über die Tabellen 0x4aafb4/0x4ab070) und den
+// laufenden Befehl +0x50/+0x68 (Tabelle 0x4aaff8), Meldungen über bt_log, Ausführung über 0x49ab00/0x49ab80/0x49ad60
+// ..., am Ende Flag 4 der acht Objekte an +0x1124 über 0x4056e0. x87/Ablauf als naked asm 1:1 (mit cl übersetzt und
+// Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger, Sprungtabellen als
+// cmp/je-Kette).
 // FUNCTION: STTA 0x4a98f0
 __declspec(naked) void __cdecl command_buttons_update_4a98f0() {
     __asm {

@@ -18,7 +18,7 @@ inline constexpr int kCarryRowCount = 6;
 inline constexpr int kHardpointBits = 4;  // Tragepunktbits 0..3 (Typkatalog 0x58e9f0 +0x0c, Werte bis 12)
 
 struct CarryRow {
-    int32_t max_slots = 0;                       // [0]: Höchstzahl Plätze je Gegenstand (row_check_4b1050: mehr ist 2)
+    int32_t max_slots = 0;                        // [0]: Höchstzahl Plätze je Gegenstand (row_check_4b1050: mehr ist 2)
     std::array<int32_t, kHardpointBits> slots{};  // [1..4]: Plätze je höchstem gemeinsamem Tragepunktbit 0..3
     int32_t second_weapon_same = 0;               // [5]: 1 = bei zwei Plätzen wird Waffe 1 gleich Waffe 0 (0x4b1180)
 };

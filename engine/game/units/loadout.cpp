@@ -9,10 +9,17 @@ namespace {
 // ABWEICHUNG: Bits über 4 lägen hinter der Zeile, sie ergeben 0.
 int32_t row_value(const CarryRow& row, int bit) {
     switch (bit + 1) {
-        case 0: return row.max_slots;
-        case 1: case 2: case 3: case 4: return row.slots[static_cast<size_t>(bit)];
-        case 5: return row.second_weapon_same;
-        default: return 0;
+        case 0:
+            return row.max_slots;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            return row.slots[static_cast<size_t>(bit)];
+        case 5:
+            return row.second_weapon_same;
+        default:
+            return 0;
     }
 }
 

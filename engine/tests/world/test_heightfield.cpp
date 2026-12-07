@@ -16,7 +16,9 @@ using namespace restta::world;
 
 namespace {
 
-float frand(MsvcRand& r) { return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax); }
+float frand(MsvcRand& r) {
+    return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
+}
 
 HeightfieldDesc make_desc(uint32_t cx, uint32_t cy, uint32_t seed, float step = kGridStep) {
     HeightfieldDesc d;
@@ -33,7 +35,8 @@ HeightfieldDesc make_desc(uint32_t cx, uint32_t cy, uint32_t seed, float step = 
                             2.0f * std::cos(static_cast<float>(y) * 0.2f) + 4.0f * frand(r);
             d.heights[y * px + x] = h;
             d.colours[y * px + x] = 0xff000000u | (static_cast<uint32_t>(r.next() & 0xff) << 16) |
-                                    (static_cast<uint32_t>(r.next() & 0xff) << 8) | static_cast<uint32_t>(r.next() & 0xff);
+                                    (static_cast<uint32_t>(r.next() & 0xff) << 8) |
+                                    static_cast<uint32_t>(r.next() & 0xff);
         }
     }
     return d;
@@ -58,9 +61,25 @@ float expected_height(const HeightfieldDesc& d, float x, float y) {
     const vec3 a = P(sx, sy), b = P(sx + 1, sy), c = P(sx + 1, sy + 1), dd = P(sx, sy + 1);
     vec3 t0, t1, t2;
     if (((sx + sy) % 2) == 0) {
-        if (fy >= fx) { t0 = a; t1 = dd; t2 = c; } else { t0 = a; t1 = c; t2 = b; }
+        if (fy >= fx) {
+            t0 = a;
+            t1 = dd;
+            t2 = c;
+        } else {
+            t0 = a;
+            t1 = c;
+            t2 = b;
+        }
     } else {
-        if (fy >= 1.0f - fx) { t0 = b; t1 = dd; t2 = c; } else { t0 = a; t1 = dd; t2 = b; }
+        if (fy >= 1.0f - fx) {
+            t0 = b;
+            t1 = dd;
+            t2 = c;
+        } else {
+            t0 = a;
+            t1 = dd;
+            t2 = b;
+        }
     }
     const vec3 n = cross(t1 - t0, t2 - t0);
     return t0.z - (n.x * (x - t0.x) + n.y * (y - t0.y)) / n.z;
@@ -354,7 +373,7 @@ void compare_rays(const Heightfield& h, uint32_t seed, int count, int& hits) {
         ray.origin = {frand(r) * (w + 60.0f) - 30.0f, frand(r) * (d + 60.0f) - 30.0f, frand(r) * 40.0f};
         vec3 dir{frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f, frand(r) * 2.0f - 1.0f};
         if (i % 3 == 0) dir.z = -std::fabs(dir.z) - 0.5f;  // jeder dritte steil nach unten
-        if (i % 50 == 0) dir = {0.0f, 0.0f, -1.0f};       // senkrecht (Kastentest mit Richtung 0)
+        if (i % 50 == 0) dir = {0.0f, 0.0f, -1.0f};        // senkrecht (Kastentest mit Richtung 0)
         if (i % 50 == 1) dir = {1.0f, 0.0f, 0.0f};
         ray.dir = normalize(dir);
         const float max_t = 1.0f + frand(r) * 300.0f;

@@ -44,7 +44,9 @@ inline constexpr UnitId kNoUnit = 0;
 
 // Partei wie die Spielertabelle der Platzierung (C-Zeile; Maske 1 Mensch, 2 Computer, mission/mission_files.h).
 enum class Side : uint8_t { Human = 0, Computer = 1 };
-constexpr uint32_t side_mask(Side s) { return 1u << static_cast<uint32_t>(s); }
+constexpr uint32_t side_mask(Side s) {
+    return 1u << static_cast<uint32_t>(s);
+}
 inline constexpr uint32_t kAllSides = 0x3;
 
 // Art der Einheit. Die Zuordnung der Typbereiche des Typkatalogs (0x58e9f0) belegt das Paket, das Einheiten anlegt.
@@ -73,11 +75,11 @@ enum class OrderKind : uint8_t {
 
 struct UnitOrder {
     OrderKind kind = OrderKind::None;
-    vec3 point;                // Move, Attack auf den Boden
-    UnitId target = kNoUnit;   // Attack, Follow
-    int formation = -1;        // 0..3 (V, C, X, Z; input::Action::Formation), -1 ohne
-    vec3 facing;               // Blickrichtung am Ziel, Nullvektor = keine
-    uint32_t serial = 0;       // fortlaufend je erteiltem Befehl (Systeme erkennen daran einen neuen Befehl)
+    vec3 point;               // Move, Attack auf den Boden
+    UnitId target = kNoUnit;  // Attack, Follow
+    int formation = -1;       // 0..3 (V, C, X, Z; input::Action::Formation), -1 ohne
+    vec3 facing;              // Blickrichtung am Ziel, Nullvektor = keine
+    uint32_t serial = 0;      // fortlaufend je erteiltem Befehl (Systeme erkennen daran einen neuen Befehl)
 };
 
 // Was die Logik zeigen will; das Zeichnen wählt dazu die Animation des Modells (game/units/unit_draw).
@@ -85,15 +87,15 @@ enum class UnitAnim : uint8_t { Idle, Walk, Run, Fire, Hit, Die, Dead, Special }
 
 // Waffenplatz. Die Waffenwerte setzt game::WeaponSystem beim Ausrüsten (Paket w6-waffen); KI und HUD lesen nur.
 struct WeaponState {
-    TypeId type = kNoType;    // Waffentyp im Typkatalog, kNoType = leer
-    float range = 0.0f;       // m
-    float min_range = 0.0f;   // m
-    int32_t ammo = -1;        // -1 = unbegrenzt
+    TypeId type = kNoType;   // Waffentyp im Typkatalog, kNoType = leer
+    float range = 0.0f;      // m
+    float min_range = 0.0f;  // m
+    int32_t ammo = -1;       // -1 = unbegrenzt
     // Höchstvorrat beim Ausrüsten (seit der Vorbereitung von Welle 9, Wunsch w8-hud; Nenner des Munitionsbalkens statt
     // des höchsten gesehenen Vorrats, 13.37 c). -1 = unbegrenzt bzw. unbekannt. Setzt game::WeaponSystem::equip.
     int32_t max_ammo = -1;
     int32_t cooldown_ticks = 0;
-    uint32_t shots = 0;       // abgegebene Schüsse (Zählung für Log und Debug)
+    uint32_t shots = 0;  // abgegebene Schüsse (Zählung für Log und Debug)
 };
 inline constexpr int kWeaponSlots = 4;
 
@@ -114,7 +116,9 @@ enum UnitFlag : uint32_t {
 struct Heading {
     float rad = 0.0f;
 };
-inline Heading interpolate(const Heading& a, const Heading& b, float t) { return {interpolate_angle(a.rad, b.rad, t)}; }
+inline Heading interpolate(const Heading& a, const Heading& b, float t) {
+    return {interpolate_angle(a.rad, b.rad, t)};
+}
 
 struct Unit {
     UnitId id = kNoUnit;
@@ -122,22 +126,22 @@ struct Unit {
     UnitKind kind = UnitKind::Soldier;
     Side side = Side::Human;
     uint32_t flags = 0;
-    std::string label;        // Name für Skripte (Label, F-Zeile der Platzierung, Notiz); leer ohne
-    std::string model;        // Modellpfad für gfx::ModelLibrary; leer = aus dem Typkatalog
+    std::string label;  // Name für Skripte (Label, F-Zeile der Platzierung, Notiz); leer ohne
+    std::string model;  // Modellpfad für gfx::ModelLibrary; leer = aus dem Typkatalog
     // Platz in der .plt-Datei (Strike-Team 36..56 ab mission::kStrikeTeamFirstSlot, misscont_create_units_4f00e0),
     // -1 sonst. Platz im Strike-Team 0..20 über mission::strike_team_place (Entscheidung 13.24, bestätigt in der
     // Vorbereitung von Welle 8 als einzige Regel; früher stand hier 0..20).
     int32_t platoon_slot = -1;
-    int32_t squad = -1;         // Trupp 0..9 (input::Action::SquadSelect), -1 ohne
-    UnitId owner = kNoUnit;     // erzeugt von (Wanzenloch, Fahrzeug), kNoUnit ohne
+    int32_t squad = -1;      // Trupp 0..9 (input::Action::SquadSelect), -1 ohne
+    UnitId owner = kNoUnit;  // erzeugt von (Wanzenloch, Fahrzeug), kNoUnit ohne
 
     // Lage nach dem letzten Tick (Logik). Welt in m, z oben (world/units.h).
     vec3 position;
-    float yaw = 0.0f;         // Blickrichtung um z, Bogenmaß, 0 = +x
-    vec3 velocity;            // m/s
-    float radius = 0.5f;      // Hüllkreis in der Ebene, m
-    float height = 2.0f;      // m
-    float max_speed = 0.0f;   // m/s
+    float yaw = 0.0f;        // Blickrichtung um z, Bogenmaß, 0 = +x
+    vec3 velocity;           // m/s
+    float radius = 0.5f;     // Hüllkreis in der Ebene, m
+    float height = 2.0f;     // m
+    float max_speed = 0.0f;  // m/s
 
     UnitState state = UnitState::Idle;
     Behaviour behaviour = Behaviour::Normal;
@@ -226,7 +230,7 @@ public:
     }
     const Unit* find_label(std::string_view label) const { return const_cast<UnitList*>(this)->find_label(label); }
 
-    size_t size() const { return count_; }       // vorhandene Einheiten (auch tote bis remove)
+    size_t size() const { return count_; }  // vorhandene Einheiten (auch tote bis remove)
     UnitId id_limit() const { return static_cast<UnitId>(slots_.size() + 1); }  // alle Kennungen sind kleiner
 
     // fn(Unit&) für jede vorhandene Einheit in Reihenfolge der Kennungen. Während des Laufs angelegte Einheiten werden

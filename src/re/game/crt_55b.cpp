@@ -1,7 +1,7 @@
 // CRT-Funktionen der Exe aus 0x554000 bis 0x555fff, nachgebaut aus der Disassembly, Beleg ghidra/dump.py <adresse>.
 // Enthalten: strcpy, strcat, Rückruf bei Speichermangel, Zugriff auf die Handle-Tabelle der Dateideskriptoren.
-// Nicht nachgebaut: Heap-Interna (0x5546df bis 0x55584a), SEH (0x55443e, 0x55451d), Startcode (0x554196). 0x555a20 (Suche in der
-// Signaltabelle für raise) steht in crt_55b_w211.cpp.
+// Nicht nachgebaut: Heap-Interna (0x5546df bis 0x55584a), SEH (0x55443e, 0x55451d), Startcode (0x554196). 0x555a20
+// (Suche in der Signaltabelle für raise) steht in crt_55b_w211.cpp.
 #include "re.h"
 
 #include <windows.h>
@@ -19,14 +19,16 @@ NewHandler& g_new_handler = re::global<NewHandler>(0x5cab94);
 // Tabelle der Dateideskriptoren: 64 Zeiger auf je 32 Einträge zu 8 Byte (Handle, Flags, Byte 5).
 int* const g_osfile_table = reinterpret_cast<int*>(0x86b1e0);
 unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
-int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);  // wird bei ungültigem Deskriptor auf 9 gesetzt
-int& g_dos_error_5ca9b0 = re::global<int>(0x5ca9b0);  // wird dabei auf 0 gesetzt
+int& g_dos_error_5ca9ac = re::global<int>(0x5ca9ac);         // wird bei ungültigem Deskriptor auf 9 gesetzt
+int& g_dos_error_5ca9b0 = re::global<int>(0x5ca9b0);         // wird dabei auf 0 gesetzt
 int& g_std_handles_mode_5ada04 = re::global<int>(0x5ada04);  // 1: SetStdHandle für Deskriptor 0 bis 2 nachziehen
 
 uint8_t* osfile_entry(unsigned fh) {
     return reinterpret_cast<uint8_t*>(g_osfile_table[static_cast<int>(fh) >> 5]) + (fh & 0x1f) * 8;
 }
-int& entry_handle(uint8_t* e) { return *reinterpret_cast<int*>(e); }
+int& entry_handle(uint8_t* e) {
+    return *reinterpret_cast<int*>(e);
+}
 
 int bad_descriptor() {
     g_dos_error_5ca9b0 = 0;
@@ -180,7 +182,7 @@ uintptr_t& g_signal_handler_22_5caba4 = re::global<uintptr_t>(0x5caba4);
 int& g_fmode_5cacd8 = re::global<int>(0x5cacd8);  // 0x8000: Standard ist Binärmodus
 int& g_umask_5ca9b4 = re::global<int>(0x5ca9b4);
 
-uint8_t& g_ctype_table_86b0c0 = re::global<uint8_t>(0x86b0c0);  // Zeichenklassen, Index Zeichen + 1
+uint8_t& g_ctype_table_86b0c0 = re::global<uint8_t>(0x86b0c0);        // Zeichenklassen, Index Zeichen + 1
 uint8_t* const g_mb_casemap_86afc0 = &re::global<uint8_t>(0x86afc0);  // Groß/Klein-Gegenstück je Zeichen
 int& g_mb_lcid_86b1c4 = re::global<int>(0x86b1c4);
 int& g_mb_codepage_86afa8 = re::global<int>(0x86afa8);
@@ -238,30 +240,31 @@ void __cdecl crt_fn_554538() {
 RE_HOOK(0x554538, crt_fn_554538, "a1 a8 a9 5c 00 83 f8 01");
 
 // Löst Signal sig aus: Handler 1 ignoriert, 0 beendet mit __exit(3), sonst wird er aufgerufen (für 8 mit dem
-// Gleitkomma-Code aus 0x5adedc, Handler bleibt dann stehen; sonst wird er vorher zurückgesetzt). -1 bei unbekanntem sig.
+// Gleitkomma-Code aus 0x5adedc, Handler bleibt dann stehen; sonst wird er vorher zurückgesetzt). -1 bei unbekanntem
+// sig.
 // FUNCTION: STTA 0x5558f3
 int __cdecl crt_raise_5558f3(int sig) {
     uintptr_t* slot;
     switch (sig) {
-    case 2:
-        slot = &g_signal_handler_2_5cab9c;
-        break;
-    case 4:
-    case 8:
-    case 0xb:
-        slot = reinterpret_cast<uintptr_t*>(static_cast<uint8_t*>(fn_555a20(sig)) + 8);
-        break;
-    case 0xf:
-        slot = &g_signal_handler_15_5caba8;
-        break;
-    case 0x15:
-        slot = &g_signal_handler_21_5caba0;
-        break;
-    case 0x16:
-        slot = &g_signal_handler_22_5caba4;
-        break;
-    default:
-        return -1;
+        case 2:
+            slot = &g_signal_handler_2_5cab9c;
+            break;
+        case 4:
+        case 8:
+        case 0xb:
+            slot = reinterpret_cast<uintptr_t*>(static_cast<uint8_t*>(fn_555a20(sig)) + 8);
+            break;
+        case 0xf:
+            slot = &g_signal_handler_15_5caba8;
+            break;
+        case 0x15:
+            slot = &g_signal_handler_21_5caba0;
+            break;
+        case 0x16:
+            slot = &g_signal_handler_22_5caba4;
+            break;
+        default:
+            return -1;
     }
     const uintptr_t handler = *slot;
     if (handler == 1) return 0;
@@ -341,30 +344,57 @@ int __cdecl crt_sopen_555eae(const char* path, unsigned oflag, int shflag, int p
 
     DWORD access;
     switch (oflag & 3) {
-    case 0: access = 0x80000000; break;
-    case 1: access = 0x40000000; break;
-    case 2: access = 0xc0000000; break;
-    default: return invalid_parameter();
+        case 0:
+            access = 0x80000000;
+            break;
+        case 1:
+            access = 0x40000000;
+            break;
+        case 2:
+            access = 0xc0000000;
+            break;
+        default:
+            return invalid_parameter();
     }
     DWORD share;
     switch (shflag) {
-    case 0x10: share = 0; break;
-    case 0x20: share = 1; break;
-    case 0x30: share = 2; break;
-    case 0x40: share = 3; break;
-    default: return invalid_parameter();
+        case 0x10:
+            share = 0;
+            break;
+        case 0x20:
+            share = 1;
+            break;
+        case 0x30:
+            share = 2;
+            break;
+        case 0x40:
+            share = 3;
+            break;
+        default:
+            return invalid_parameter();
     }
     DWORD disposition;
     switch (oflag & 0x700) {
-    case 0:
-    case 0x400: disposition = 3; break;
-    case 0x100: disposition = 4; break;
-    case 0x200:
-    case 0x600: disposition = 5; break;
-    case 0x300: disposition = 2; break;
-    case 0x500:
-    case 0x700: disposition = 1; break;
-    default: return invalid_parameter();
+        case 0:
+        case 0x400:
+            disposition = 3;
+            break;
+        case 0x100:
+            disposition = 4;
+            break;
+        case 0x200:
+        case 0x600:
+            disposition = 5;
+            break;
+        case 0x300:
+            disposition = 2;
+            break;
+        case 0x500:
+        case 0x700:
+            disposition = 1;
+            break;
+        default:
+            return invalid_parameter();
     }
     DWORD attr = 0x80;
     if ((oflag & 0x100) != 0 && ((~g_umask_5ca9b4 & pmode) & 0x80) == 0) attr = 1;

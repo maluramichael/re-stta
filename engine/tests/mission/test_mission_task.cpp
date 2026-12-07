@@ -124,9 +124,9 @@ struct Bench : FlowHost, MissionHost {
     std::map<uint32_t, std::pair<int, TickFn>> phases;
     std::map<uint32_t, DrawFn> draws;
     std::map<uint32_t, TickFn> tick_hooks;
-    std::vector<int> texts;      // set_loading_text je Aufruf
+    std::vector<int> texts;  // set_loading_text je Aufruf
     int fades_started = 0;
-    int fade_left = -1;          // Ticks bis end_fade_done, -1 ohne Blende
+    int fade_left = -1;  // Ticks bis end_fade_done, -1 ohne Blende
     float fade_seconds = 0.0f;
     uint32_t next_handle = 1;
 
@@ -141,8 +141,8 @@ struct Bench : FlowHost, MissionHost {
         level.name = "C1M1A";
         flow = std::make_unique<Flow>(k, timers, clock, static_cast<FlowHost&>(*this), FlowOptions{false});
         flow->register_classes();
-        k.register_class(game::kFrontEndClass, [this] { return std::make_unique<FrontEndProbe>(*this); },
-                         "Attrappe Front End");
+        k.register_class(
+            game::kFrontEndClass, [this] { return std::make_unique<FrontEndProbe>(*this); }, "Attrappe Front End");
         k.register_class(game::kInputTaskClass, [] { return std::make_unique<IdleTask>(); }, "Attrappe Eingabe");
         mission::register_mission_class(k, static_cast<MissionHost&>(*this));
     }
@@ -312,12 +312,16 @@ struct Bench : FlowHost, MissionHost {
     }
 };
 
-FakeScene::FakeScene(Bench& b) : b_(b) { ++b_.scenes_alive; }
+FakeScene::FakeScene(Bench& b) : b_(b) {
+    ++b_.scenes_alive;
+}
 FakeScene::~FakeScene() {
     --b_.scenes_alive;
     b_.calls.push_back("scene_freed");
 }
-int FakeScene::load_step_count() const { return b_.steps; }
+int FakeScene::load_step_count() const {
+    return b_.steps;
+}
 std::string_view FakeScene::load_step_name(int step) const {
     static const char* const names[] = {"welt", "terrain", "kamera", "rest"};
     return names[step < 3 ? step : 3];
@@ -328,11 +332,21 @@ Status FakeScene::load_step(int step, Diagnostics* diag) {
     if (step == b_.fail_step) return Error{"Datei fehlt"};
     return Ok{};
 }
-void FakeScene::start() { b_.calls.push_back("start"); }
-void FakeScene::input(const input::InputFrame&, const FrameTime&) { b_.calls.push_back("input"); }
-void FakeScene::world_phase(int phase, const FrameTime&) { b_.calls.push_back("world:" + std::to_string(phase)); }
-void FakeScene::draw(const DrawTime&) { b_.calls.push_back("draw"); }
-MissionOutcome FakeScene::outcome() const { return b_.outcome; }
+void FakeScene::start() {
+    b_.calls.push_back("start");
+}
+void FakeScene::input(const input::InputFrame&, const FrameTime&) {
+    b_.calls.push_back("input");
+}
+void FakeScene::world_phase(int phase, const FrameTime&) {
+    b_.calls.push_back("world:" + std::to_string(phase));
+}
+void FakeScene::draw(const DrawTime&) {
+    b_.calls.push_back("draw");
+}
+MissionOutcome FakeScene::outcome() const {
+    return b_.outcome;
+}
 
 int64_t FrontEndProbe::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
     if (msg == Msg::Create) {
@@ -345,7 +359,9 @@ int64_t FrontEndProbe::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
     return 0;
 }
 
-bool has_prefix(const std::string& s, std::string_view p) { return std::string_view(s).substr(0, p.size()) == p; }
+bool has_prefix(const std::string& s, std::string_view p) {
+    return std::string_view(s).substr(0, p.size()) == p;
+}
 
 }  // namespace
 
@@ -365,7 +381,7 @@ TEST("mission: Einsatz lädt nach dem Front End in Schritten, Sperre bis Transit
     // Laden synchron in Create: ein Bild vor dem ersten und nach jedem Schritt, Flag A = 3, Flag B zählt hoch.
     const Calls seq = b.calls_from("make_scene:C1M1A");
     const Calls want = {"make_scene:C1M1A", "frame 3/0", "step:0", "frame 3/1", "step:1", "frame 3/2",
-                        "step:2", "frame 3/3", "start", "settle", "pause:1"};
+                        "step:2",           "frame 3/3", "start",  "settle",    "pause:1"};
     REQUIRE(seq.size() >= want.size());
     for (size_t i = 0; i < want.size(); ++i) CHECK_EQ(seq[i], want[i]);
     CHECK_EQ(b.frames, 4);
@@ -568,8 +584,9 @@ TEST("mission: Schlussblende verzögert das Ende bis end_fade_done (Einhänger �
     // Ausgang steht fest, Logzeilen sofort, Blende auf Schwarz in 1.0 s (0x5b7f10), Ende erst danach.
     CHECK_EQ(b.fades_started, 1);
     CHECK_NEAR(b.fade_seconds, 1.0f, 1e-6f);
-    CHECK(b.logged(">[MISSIONCONTROLLER] A mission task has informed the mission controller that the missioned "
-                   "objectives have been met! SUCCESS!! Hooray!!! :)"));
+    CHECK(
+        b.logged(">[MISSIONCONTROLLER] A mission task has informed the mission controller that the missioned "
+                 "objectives have been met! SUCCESS!! Hooray!!! :)"));
     CHECK(b.logged("Einsatz beendet: C1M1A, gewonnen, Ergebnis 1"));
     CHECK(b.mission_alive());
     // Während der Blende: Welt läuft weiter, keine Eingabe mehr an die Szene, kein zweites Ende.
@@ -641,10 +658,10 @@ TEST("mission: Ladetexte und Flags je Schritt wie fn_4edb00 (10 Abschnitte)") {
     REQUIRE(b.run_until([&] { return b.scenes_made == 1; }));
     // ORIGINAL: Flag A = 10; nach dem ersten Abschnitt (Zug) bleibt B 0 und Text 1 gleich, danach B = 2..10.
     const Calls seq = b.calls_from("make_scene:C1M1A");
-    const Calls want = {"make_scene:C1M1A", "frame 10/0", "step:0", "frame 10/0", "step:1", "frame 10/2",
-                        "step:2", "frame 10/3", "step:3", "frame 10/4", "step:4", "frame 10/5",
-                        "step:5", "frame 10/6", "step:6", "frame 10/7", "step:7", "frame 10/8",
-                        "step:8", "frame 10/9", "step:9", "frame 10/10", "start"};
+    const Calls want = {"make_scene:C1M1A", "frame 10/0", "step:0", "frame 10/0",  "step:1", "frame 10/2",
+                        "step:2",           "frame 10/3", "step:3", "frame 10/4",  "step:4", "frame 10/5",
+                        "step:5",           "frame 10/6", "step:6", "frame 10/7",  "step:7", "frame 10/8",
+                        "step:8",           "frame 10/9", "step:9", "frame 10/10", "start"};
     REQUIRE(seq.size() >= want.size());
     for (size_t i = 0; i < want.size(); ++i) CHECK_EQ(seq[i], want[i]);
     CHECK_EQ(b.frames, 11);  // wie die 11 Aufrufe von frame_step_402410

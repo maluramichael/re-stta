@@ -181,9 +181,10 @@ private:
     bool created_ = false;
     bool destroyed_ = false;
     uint64_t cursor_ = 0;
-    std::vector<PendingDialogue> dialogues_;     // Vorgabe ohne Einhänger play_dialogue
-    std::optional<double> camera_left_;          // Vorgabe ohne Einhänger camera_move
-    std::vector<uint32_t> unit_nodes_;           // je Kennung: Knoten der Region (+0x9c), nav::kNoIndex ohne, kUnseen vor dem ersten Tick
+    std::vector<PendingDialogue> dialogues_;  // Vorgabe ohne Einhänger play_dialogue
+    std::optional<double> camera_left_;       // Vorgabe ohne Einhänger camera_move
+    std::vector<uint32_t>
+        unit_nodes_;  // je Kennung: Knoten der Region (+0x9c), nav::kNoIndex ohne, kUnseen vor dem ersten Tick
     debug::Registration debug_;
 };
 

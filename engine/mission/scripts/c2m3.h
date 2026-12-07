@@ -58,31 +58,31 @@ enum C2m3Sequence : int {
 std::span<const C2Sequence> c2m3_sequences();
 
 struct C2m3Values {
-    vec3 bishop_inside;            // 0x921 Tor B offen in Zustand 8
+    vec3 bishop_inside;                // 0x921 Tor B offen in Zustand 8
     std::array<vec3, 2> power_sounds;  // Orte der Töne 0xd2/0xd3 und 0xd4/0xd5
-    std::array<vec3, 2> nuke;      // 0x5705a0, 0x5705ac (Radius 150)
-    float power_seconds;           // 4 (Zustand 5: Töne)
-    float power_done_seconds;      // 9
-    float countdown;               // 120 (0x42f00000), beide Uhren
-    float warning;                 // 10: Dialog 10
-    float nuke_seconds;            // 20 (0x41a00000)
-    int objective_ss2;             // 0x2e9
-    int objective_ss3;             // 0x2ea
-    int objective_ss4;             // 0x2eb
-    int objective_ss5;             // 0x2ed
-    int objective_ss6;             // 0x2ee
-    int objective_ss7;             // 0x2ef
-    int objective_hold;            // 0x2f6
-    int objective_retrieval;       // 0x2f7
-    int failure_bishop;            // 0x319
-    int battle_music;              // Leveltabelle C2M3 +0x74
-    int nuke_music;                // 7
-    int victory_music;             // 8
-    int bishop_type;               // 0x80
-    int hole_id;                   // 2 (0x34e == 2)
+    std::array<vec3, 2> nuke;          // 0x5705a0, 0x5705ac (Radius 150)
+    float power_seconds;               // 4 (Zustand 5: Töne)
+    float power_done_seconds;          // 9
+    float countdown;                   // 120 (0x42f00000), beide Uhren
+    float warning;                     // 10: Dialog 10
+    float nuke_seconds;                // 20 (0x41a00000)
+    int objective_ss2;                 // 0x2e9
+    int objective_ss3;                 // 0x2ea
+    int objective_ss4;                 // 0x2eb
+    int objective_ss5;                 // 0x2ed
+    int objective_ss6;                 // 0x2ee
+    int objective_ss7;                 // 0x2ef
+    int objective_hold;                // 0x2f6
+    int objective_retrieval;           // 0x2f7
+    int failure_bishop;                // 0x319
+    int battle_music;                  // Leveltabelle C2M3 +0x74
+    int nuke_music;                    // 7
+    int victory_music;                 // 8
+    int bishop_type;                   // 0x80
+    int hole_id;                       // 2 (0x34e == 2)
     std::array<int, 6> power_effects;  // 0xd2 bis 0xd7
-    int shield_effect;             // 0xd1
-    int nuke_effect;               // 0x31e
+    int shield_effect;                 // 0xd1
+    int nuke_effect;                   // 0x31e
 };
 const C2m3Values& c2m3_values();
 
@@ -126,29 +126,29 @@ private:
     void icon(ScriptHost& host, int slot, bool on, std::string_view note = {}, float lift = 0.0f);
     void busy(ScriptHost& host, game::units::UnitId unit, bool on);
 
-    int state_ = 0;                // +0x138
-    float timer_ = 0.0f;           // +0x18
-    float nuke_left_ = 20.0f;      // +0x328
-    bool nuke_ = false;            // +0x364
+    int state_ = 0;            // +0x138
+    float timer_ = 0.0f;       // +0x18
+    float nuke_left_ = 20.0f;  // +0x328
+    bool nuke_ = false;        // +0x364
     int nuke_step_ = 0;
     // einmalige Auslöser
-    bool ss1b_ = false;            // +0x34
-    bool ss1c_done_ = true;        // +0x38 (Create setzt 1; SS1b gibt SS1c frei)
-    bool ss2_ = false;             // +0x3c
-    bool ss4_ = false;             // +0x44
-    bool door_a_closed_ = false;   // +0x48
-    bool power_sounds_ = false;    // +0x4c
-    bool d_ = false;               // +0x50
-    bool ss4b_ = false;            // +0x54
-    bool ss7_ = false;             // +0x60
-    bool warned_ = false;          // +0x64
-    bool ss7a_ = false;            // +0x68
-    bool ss7c_ = false;            // +0x6c
-    bool expired_ = false;         // +0x70
+    bool ss1b_ = false;              // +0x34
+    bool ss1c_done_ = true;          // +0x38 (Create setzt 1; SS1b gibt SS1c frei)
+    bool ss2_ = false;               // +0x3c
+    bool ss4_ = false;               // +0x44
+    bool door_a_closed_ = false;     // +0x48
+    bool power_sounds_ = false;      // +0x4c
+    bool d_ = false;                 // +0x50
+    bool ss4b_ = false;              // +0x54
+    bool ss7_ = false;               // +0x60
+    bool warned_ = false;            // +0x64
+    bool ss7a_ = false;              // +0x68
+    bool ss7c_ = false;              // +0x6c
+    bool expired_ = false;           // +0x70
     std::array<C2Door, 2> doors_{};  // +0x27c Tor A, +0x280 Tor B
     game::units::UnitId bishop_ = game::units::kNoUnit;
-    game::units::UnitId power_man_ = game::units::kNoUnit;   // +0x1f0
-    game::units::UnitId activator_ = game::units::kNoUnit;   // +0x1ec
+    game::units::UnitId power_man_ = game::units::kNoUnit;  // +0x1f0
+    game::units::UnitId activator_ = game::units::kNoUnit;  // +0x1ec
 };
 
 }  // namespace restta::mission::scripts

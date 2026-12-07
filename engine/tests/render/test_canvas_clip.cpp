@@ -14,7 +14,9 @@ using namespace restta::render;
 
 namespace {
 
-bool near(float a, float b, float eps = 1e-4f) { return std::fabs(a - b) <= eps; }
+bool near(float a, float b, float eps = 1e-4f) {
+    return std::fabs(a - b) <= eps;
+}
 
 bool same_rect(const ClipRect& a, const ClipRect& b, float eps = 1e-5f) {
     return near(a.x0, b.x0, eps) && near(a.y0, b.y0, eps) && near(a.x1, b.x1, eps) && near(a.y1, b.y1, eps);
@@ -76,7 +78,7 @@ TEST("render: Canvas-Drehung im Uhrzeigersinn wie 0x53aa40") {
     CHECK(near(c[3].x, 10) && near(c[3].y, 20));  // (20, 10) -> (10, 20)
     CHECK(near(c[1].x, 8) && near(c[1].y, 10));   // (10, 12) -> (8, 10)
     CHECK(near(c[2].x, 8) && near(c[2].y, 20));
-    CHECK(c[3].u == 1 && c[3].v == 0);            // UV wandert mit der Ecke
+    CHECK(c[3].u == 1 && c[3].v == 0);  // UV wandert mit der Ecke
     // Winkel 0 lässt alles, wie es ist.
     const auto same = rotate_corners(quad_corners({1, 2, 3, 4}, {0, 0, 1, 1}), 0.0f, 50, 50);
     CHECK(same == quad_corners({1, 2, 3, 4}, {0, 0, 1, 1}));
@@ -131,9 +133,9 @@ TEST("render: Canvas-Ebenen aus der Tabelle 0x560990, größerer Schlüssel weit
     CHECK(near(layer_depth(1100), 0.001f, 1e-6f));
     CHECK(near(layer_depth(1000), 0.009f, 1e-6f));
     CHECK(near(layer_depth(900), 0.04f, 1e-6f));
-    CHECK(near(layer_depth(300), 0.08f, 1e-6f));   // kleinster Tiefenbeginn der Einträge 3, 4, 7
-    CHECK(near(layer_depth(200), 0.17f, 1e-6f));   // Einträge 5 (0.17) und 8 (0.2)
-    CHECK(near(layer_depth(100), 0.2f, 1e-6f));    // Einträge 6 und 9 (0.75)
+    CHECK(near(layer_depth(300), 0.08f, 1e-6f));  // kleinster Tiefenbeginn der Einträge 3, 4, 7
+    CHECK(near(layer_depth(200), 0.17f, 1e-6f));  // Einträge 5 (0.17) und 8 (0.2)
+    CHECK(near(layer_depth(100), 0.2f, 1e-6f));   // Einträge 6 und 9 (0.75)
     CHECK(near(layer_depth(0), 0.9999f, 1e-6f));
     CHECK(near(layer_depth(-5), 0.9999f, 1e-6f));
     CHECK(near(layer_depth(5000), 0.001f, 1e-6f));

@@ -12,7 +12,9 @@ using namespace restta::world;
 
 namespace {
 
-float frand(MsvcRand& r) { return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax); }
+float frand(MsvcRand& r) {
+    return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
+}
 
 FrustumCamera known_camera() {
     // Lage (100, 100, 50), Blick nach +x, oben +z, 40 Grad waagerecht, Anzeige 4:3, nah 1, fern 500.
@@ -47,11 +49,11 @@ TEST("world: Pyramide einer bekannten Kamera ordnet Punkte zu") {
     REQUIRE(f.plane_count() == 6);
     CHECK_EQ(f.full_mask(), 0x3fu);
     const float th = std::tan(c.hfov * 0.5f), tv = std::tan(c.vfov * 0.5f);
-    CHECK(f.contains({200.0f, 100.0f, 50.0f}));     // geradeaus
-    CHECK(!f.contains({100.5f, 100.0f, 50.0f}));    // vor der nahen Ebene
+    CHECK(f.contains({200.0f, 100.0f, 50.0f}));   // geradeaus
+    CHECK(!f.contains({100.5f, 100.0f, 50.0f}));  // vor der nahen Ebene
     CHECK(f.contains({101.5f, 100.0f, 50.0f}));
-    CHECK(!f.contains({0.0f, 100.0f, 50.0f}));      // hinten
-    CHECK(!f.contains({601.0f, 100.0f, 50.0f}));    // hinter der fernen Ebene
+    CHECK(!f.contains({0.0f, 100.0f, 50.0f}));    // hinten
+    CHECK(!f.contains({601.0f, 100.0f, 50.0f}));  // hinter der fernen Ebene
     CHECK(f.contains({599.0f, 100.0f, 50.0f}));
     // Seiten in 100 m Abstand: +y ist links (rechts = -y bei Blick +x, oben +z).
     CHECK(f.contains({200.0f, 100.0f + 100.0f * th * 0.99f, 50.0f}));
@@ -83,9 +85,9 @@ TEST("world: Ebenenmaske 1 löscht Bit, 0 verwirft, -1 behält") {
     CHECK_EQ(static_cast<int>(Side::Intersect), -1);
 
     Frustum f;
-    CHECK(f.add_plane({1.0f, 0.0f, 0.0f}, 0.0f));   // x > 0
-    CHECK(f.add_plane({-2.0f, 0.0f, 0.0f}, -20.0f)); // x < 10 (wird normiert)
-    CHECK(f.add_plane({0.0f, 1.0f, 0.0f}, 0.0f));   // y > 0
+    CHECK(f.add_plane({1.0f, 0.0f, 0.0f}, 0.0f));     // x > 0
+    CHECK(f.add_plane({-2.0f, 0.0f, 0.0f}, -20.0f));  // x < 10 (wird normiert)
+    CHECK(f.add_plane({0.0f, 1.0f, 0.0f}, 0.0f));     // y > 0
     CHECK(!f.add_plane({0.0f, 0.0f, 0.0f}, 1.0f));
     CHECK_NEAR(f.plane(1).d, -10.0f, 1e-6);
     uint32_t m = f.full_mask();
@@ -158,7 +160,8 @@ TEST("world: Pyramide aus Matrix gleich Pyramide aus Kamera") {
         c.near_m = 1.0f;
         c.far_m = 300.0f + frand(r) * 700.0f;
         const Frustum a = Frustum::from_camera(c);
-        const mat4 vp = mat4::perspective(c.vfov, aspect, c.near_m, c.far_m) * mat4::look_at(c.eye, c.eye + c.forward, c.up);
+        const mat4 vp =
+            mat4::perspective(c.vfov, aspect, c.near_m, c.far_m) * mat4::look_at(c.eye, c.eye + c.forward, c.up);
         const Frustum b = Frustum::from_matrix(vp);
         REQUIRE(b.plane_count() == 6);
         for (int k = 0; k < 6; ++k) {
@@ -168,7 +171,8 @@ TEST("world: Pyramide aus Matrix gleich Pyramide aus Kamera") {
         }
         // Zufällige Punkte gleich zugeordnet (mit Abstand zu den Ebenen).
         for (int j = 0; j < 200; ++j) {
-            const vec3 p = c.eye + vec3{frand(r) * 800.0f - 400.0f, frand(r) * 800.0f - 400.0f, frand(r) * 200.0f - 100.0f};
+            const vec3 p =
+                c.eye + vec3{frand(r) * 800.0f - 400.0f, frand(r) * 800.0f - 400.0f, frand(r) * 200.0f - 100.0f};
             float margin = 1e30f;
             for (int k = 0; k < 6; ++k) margin = std::fmin(margin, std::fabs(a.plane(k).distance(p)));
             if (margin < 0.1f) continue;

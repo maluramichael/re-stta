@@ -9,9 +9,10 @@
 // Befehle (Debug-Schnittstelle, docs/engine.md "Speed-Modus"; Ausgabe "schlüssel: wert"):
 //   select WER                 Auswahl ersetzen. WER: team (lebendes Strike-Team), leader, unit:ID, label:NAME,
 //                              squad:N, special bzw. rifles (Waffe in der Hand Sonderwaffe oder nicht, seit der
-//                              Integration von Welle 9), Liste mit Komma ("unit:14,unit:15"). Wählbar wie im HUD: lebende, eigene
-//                              Einheiten ohne UnitHidden und UnitNoSelect; die übrigen entfallen (auch alle: dann ist
-//                              nichts gewählt). Unbekannte Kennung oder unbekanntes Label ist ein Fehler.
+//                              Integration von Welle 9), Liste mit Komma ("unit:14,unit:15"). Wählbar wie im HUD:
+//                              lebende, eigene Einheiten ohne UnitHidden und UnitNoSelect; die übrigen entfallen (auch
+//                              alle: dann ist nichts gewählt). Unbekannte Kennung oder unbekanntes Label ist ein
+//                              Fehler.
 //   order move X,Y [F]         Bewegen der Auswahl zum Weltpunkt (Bodenhöhe aus der Welt; "X,Y,Z" wie bei "nodes"
 //                              geht auch, Z zählt nicht). F = Formation 0..7 wie die HUD-Knöpfe form_1..8; ohne F die
 //                              zuletzt mit "order formation" gesetzte, sonst keine

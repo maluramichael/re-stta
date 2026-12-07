@@ -2,7 +2,8 @@
 //
 // Belegte Eigenheiten der Dateien (docs/formate.md, docs/locale.md, Installation D:/Games/stta/restta):
 // - Zeilenenden \r\n (localedata.eng), Leerzeichen am Zeilenende (units/st_db_attr.txt, units/st_promote.txt).
-// - Kommentarzeilen: Der Lader von st_db_attr.txt (0x4b0980) überspringt jede Zeile, die "//" irgendwo enthält (strstr).
+// - Kommentarzeilen: Der Lader von st_db_attr.txt (0x4b0980) überspringt jede Zeile, die "//" irgendwo enthält
+// (strstr).
 // - Zahlen getrennt durch beliebigen Leerraum, auch über Zeilen hinweg (ST_WeaponMods.txt, Lader 0x495d00, fscanf).
 // - INI-Form: "[LocaleStrings]", "line14=Text" (localedata.eng), "Name=\"...\"" (Spielstand .plt).
 #pragma once
@@ -25,7 +26,7 @@ std::vector<std::string_view> split(std::string_view s, char sep);  // leere Fel
 bool parse_int(std::string_view s, int32_t& out);
 bool parse_i64(std::string_view s, int64_t& out);
 bool parse_u32(std::string_view s, uint32_t& out);
-bool parse_float(std::string_view s, float& out);    // Dezimalpunkt, unabhängig vom Gebietsschema
+bool parse_float(std::string_view s, float& out);  // Dezimalpunkt, unabhängig vom Gebietsschema
 bool parse_double(std::string_view s, double& out);
 
 // "[Name]" -> Name (getrimmt).

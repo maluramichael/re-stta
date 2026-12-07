@@ -20,7 +20,8 @@
 //     0xffff0000) und UnitInfo.
 //   Knöpfe handeln beim Drücken (Nachricht 0x81f, Zweig L_4a8552), nicht beim Loslassen; Verteiler über die Bytetabelle
 //     0x4a9084 (Kennung - 0x15): Gruppen, f, Befehle, Waffe, Technik, agg_1..4, form_1..8, is.
-//   Befehlsknöpfe: command_(b + 1) gehört zu Befehlsbit b (0x727 mit a = 1 drückt +0x1d20 + 4b, L_4a7d30). Bits 0..12 sind
+//   Befehlsknöpfe: command_(b + 1) gehört zu Befehlsbit b (0x727 mit a = 1 drückt +0x1d20 + 4b, L_4a7d30). Bits 0..12
+//   sind
 //     die Standardbefehle (Bildkennung in commands_std, Logzeilen COM1 bis COM10, Ext COM1 bis 3 in
 //     command_buttons_update_4a98f0); command_14..17 tragen die Sonderbefehle der Einheit (+0x1d54, gezählt über die
 //     Maske +0xdc4 der gewählten Einheit).
@@ -30,7 +31,8 @@
 //     c1m1a_update_4e7680: Ziele 4, 6, 8 prüfen 0x255 gegen 0, 2, 3, Logzeilen "C1M1A: Stealth mode" 0x57b04c,
 //     "Aggressive mode" 0x57b004, "Berserk mode" 0x57afc8).
 //   Formationen: form_1..8 und 0x731 (F1 bis F8) wählen die Vorlagen 0x56bd38 ("TPL_...").
-//   Sprechkopf: eigenes Objekt (fn_530700 0x530700 lädt Common/TalkingHead.b2d, Rahmen TalkingHeadPanel 264x78; Zeichner
+//   Sprechkopf: eigenes Objekt (fn_530700 0x530700 lädt Common/TalkingHead.b2d, Rahmen TalkingHeadPanel 264x78;
+//   Zeichner
 //     widget_draw_530ae0 rechtsbündig, Gesicht in Box 1 und Text in Box 2 eingeblendet über 0.25 s). Der Rahmen
 //     "talkhead" in hud.b2d steht in keiner Tabelle der Exe und hat in seinem Texturausschnitt Alpha 0 (nicht benutzt).
 //     Seit w7-hud-ton (fn_530700 Nachricht 0x1716, widget_draw_530ae0): Gesicht = Box mit Kennung Kopf aus dem Rahmen
@@ -41,7 +43,8 @@
 //     Gesicht laut Auftrag (Befund: das Referenzbild zeigt im Platz eher ein Typsymbol aus UnitTypeIcons, offen); in
 //     UnitInfo das große Gesicht der aktuellen Einheit (fn_4a90f0).
 //
-// Zeit (architektur.md 3): Das HUD ändert sich nur in ganzen Ticks; draw ist konstant und darf je Bild beliebig oft laufen.
+// Zeit (architektur.md 3): Das HUD ändert sich nur in ganzen Ticks; draw ist konstant und darf je Bild beliebig oft
+// laufen.
 //
 // Aufrufreihenfolge je Tick (Integration, architektur.md 14 Verbindungen 2):
 //   Phase Input: EventQueue::begin_tick, Hud::tick_input, MissionGestures::tick, MissionInput::tick mit einem
@@ -67,12 +70,12 @@
 
 #include <array>
 #include <cstdint>
-#include <utility>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace restta::files {
@@ -85,11 +88,13 @@ namespace restta::ui::ingame {
 // MissionStatus::hud_enabled: Bit b (0..16) gibt command_(b + 1) frei, wie das Befehlsbit von 0x727 (mission/script.h).
 // Für die übrigen Knopfgruppen hat das Original keine Bits in diesem Sinn (es sperrt über die Schalter +0x28 des HUD,
 // 0x737 bis 0x73b); hier vom Paket gesetzt, Bestätigung durch die Missionssteuerung offen:
-// Sind alle Bits ab 17 null (ein Skript, das nur die Befehlsbits kennt), gelten die vier Gruppen als frei; sperren lassen
-// sie sich nur, wenn mindestens eines der oberen Bits gesetzt ist.
+// Sind alle Bits ab 17 null (ein Skript, das nur die Befehlsbits kennt), gelten die vier Gruppen als frei; sperren
+// lassen sie sich nur, wenn mindestens eines der oberen Bits gesetzt ist.
 inline constexpr int kCommandBits = 17;
 inline constexpr uint32_t kCommandMask = (1u << kCommandBits) - 1;
-constexpr uint32_t command_bit(int b) { return 1u << b; }
+constexpr uint32_t command_bit(int b) {
+    return 1u << b;
+}
 inline constexpr uint32_t kHudAggression = 1u << 24;  // agg_1..4 und Tasten V, C, X, Z
 inline constexpr uint32_t kHudFormations = 1u << 25;  // f, form_1..8 und F1 bis F8
 inline constexpr uint32_t kHudSelection = 1u << 26;   // slot_*, group_* und Tasten 1 bis 9
@@ -98,8 +103,8 @@ inline constexpr uint32_t kHudEquipment = 1u << 27;   // weapon_*, tech_*, is
 // Standardbefehle, Bit wie 0x727 b und Bildkennung in commands_std (hud.b2d [F25]); Logzeilen in
 // command_buttons_update_4a98f0: COM1 Move 0x56cbec, COM2 Freeze 0x56cbd4, COM3 Attack 0x56cbbc, COM4 Hold Ground
 // 0x56cba0, COM5 Guard unit 0x56cb84, COM6 search light 0x56cb60, COM7 waypoints 0x56cb40, COM8 goto waypoints
-// 0x56cb00, COM9 patrol 0x56cae0, COM10 retrieval zone 0x56cabc, Ext COM1 bounce 0x56caa0, Ext COM2 pick up bug 0x56ca80,
-// C1M4 truck 0x56ca30.
+// 0x56cb00, COM9 patrol 0x56cae0, COM10 retrieval zone 0x56cabc, Ext COM1 bounce 0x56caa0, Ext COM2 pick up bug
+// 0x56ca80, C1M4 truck 0x56ca30.
 enum class StdCommand : uint8_t {
     Move = 0,               // COM1: +0x68 = 1, +0x50 = 4, Ziel per Klick
     Stop = 1,               // COM2 "Freeze": sofort 0x27b und 0x26b an die Welt
@@ -118,9 +123,9 @@ enum class StdCommand : uint8_t {
 inline constexpr int kStdCommandCount = 13;
 // Lebensring um das Gesicht in UnitInfo (slot_fade_quad_4ac960 0x4ac960, draw_rotated_quad_flat_4aca20 0x4aca20): erste
 // Box von health_dial, gedreht um die feste Mitte (73, 90) (0x55c81c, 0x55c4e0) um (1 - r) · 2.4 (0x55c608), z 2.0
-// hinter dem Rahmen UnitInfo (z 1.8). r = Leben / Höchstwert, höchstens 1. Farbe 0xffRRGGBB mit RR = ftol(r · 111 + 114)
-// (0x55c824, 0x55c820), GG = BB = ftol((1 - r) · 58) (0x55c828). ABWEICHUNG: Das Original teilt durch einen Wert aus
-// add_slot_block_4b1470 (vermutet der Höchstwert des Platzes), hier Unit::max_health.
+// hinter dem Rahmen UnitInfo (z 1.8). r = Leben / Höchstwert, höchstens 1. Farbe 0xffRRGGBB mit RR = ftol(r · 111 +
+// 114) (0x55c824, 0x55c820), GG = BB = ftol((1 - r) · 58) (0x55c828). ABWEICHUNG: Das Original teilt durch einen Wert
+// aus add_slot_block_4b1470 (vermutet der Höchstwert des Platzes), hier Unit::max_health.
 inline constexpr float kHealthRingX = 73.0f;
 inline constexpr float kHealthRingY = 90.0f;
 struct HealthRing {
@@ -130,8 +135,8 @@ struct HealthRing {
 HealthRing health_ring(float health, float max_health);
 
 // Sonderbefehle (Ergänzung der Vorbereitung von Welle 8, additiv; Umsetzung Paket w8-hud). Im Original zeigen
-// command_14..17 die Sonderbefehle der gewählten Einheit (Maske +0xdc4, command_buttons_update_4a98f0); "call retrieval"
-// (0x56c96c, Sonderbefehl 0xc des Leutnants) ist frei, wenn MISSCONT owner_flag28_bit8_4aded0(1) gesetzt hat
+// command_14..17 die Sonderbefehle der gewählten Einheit (Maske +0xdc4, command_buttons_update_4a98f0); "call
+// retrieval" (0x56c96c, Sonderbefehl 0xc des Leutnants) ist frei, wenn MISSCONT owner_flag28_bit8_4aded0(1) gesetzt hat
 // (mission/retrieval.h). Drücken: CallRetrieval schickt GameEvent RetrievalCalled (0x928, unit = Einheit), die übrigen
 // GameEvent SpecialCommand (a = Wert unten, b = 1 an bzw. 0 aus). Die Bits liefert je Einheit die Quelle, die die
 // Integration setzt (set_special_commands); ohne Quelle gibt es keine Sonderbefehle.
@@ -142,15 +147,17 @@ enum class SpecialCommand : uint8_t {
     BugPickup = 3,      // Ext COM2 pick up bug 0x56ca80
 };
 inline constexpr int kSpecialCommandCount = 4;
-constexpr uint32_t special_bit(SpecialCommand c) { return 1u << static_cast<int>(c); }
+constexpr uint32_t special_bit(SpecialCommand c) {
+    return 1u << static_cast<int>(c);
+}
 using SpecialCommandSource = std::function<uint32_t(const game::units::Unit& unit)>;
 // Umsetzung w8-hud (neue Funktionen, additiv). Lage im Original (command_buttons_update_4a98f0, Sprungtabelle 0x4aafb4
 // über Kennung - 0x19; panel_slot_buttons_update_4ab6f0): nur "call retrieval" ist ein Sonderbefehl im engeren Sinn
 // ("SP Com", Index 12 der Tabelle 0x4ab070, Bild commands_unique Box 12) und liegt in command_14..17 (der k-te gesetzte
 // Sonderbefehl in command_(14 + k), aufsteigend nach Index). Truck, Bounce und BugPickup sind die Standardbefehle 12,
-// 10, 11 (Ext COM3, COM1, COM2) auf command_13, command_11, command_12 mit dem Bild aus commands_std; die Quelle schaltet
-// sie für die Einheit frei (im Original +0xf70 = 0x1000 in C1M4 bzw. Bits 0x400, 0x800 aus slot_flags_collect_4acf70).
-// Kurzname für Log und Debug ("call_retrieval", "truck", "bounce", "bug_pickup").
+// 10, 11 (Ext COM3, COM1, COM2) auf command_13, command_11, command_12 mit dem Bild aus commands_std; die Quelle
+// schaltet sie für die Einheit frei (im Original +0xf70 = 0x1000 in C1M4 bzw. Bits 0x400, 0x800 aus
+// slot_flags_collect_4acf70). Kurzname für Log und Debug ("call_retrieval", "truck", "bounce", "bug_pickup").
 std::string_view special_command_name(SpecialCommand c);
 // Index des Sonderbefehls im Original (Fall der Tabelle 0x4ab070, Bit der Maske +0xdc4, b von 0x727 mit a = 0), -1 für
 // die drei Standardbefehle.
@@ -163,7 +170,8 @@ std::string_view command_name(int bit);
 
 // Befehlsmaske einer Einheit (Bit b wie oben). ABWEICHUNG: Im Original kommt die Maske je Einheit aus der Platztabelle
 // (+0xdc0 der 21 Einträge, 0x4a9820); deren Herkunft ist nicht belegt. Hier je Art: Soldaten Move, Stop, Attack, Hold,
-// Guard und die Wegpunkte (abgelesen am Referenzbild 3175-d3d-off-95s.png, rote Knöpfe), sonst Move, Stop, Attack, Hold.
+// Guard und die Wegpunkte (abgelesen am Referenzbild 3175-d3d-off-95s.png, rote Knöpfe), sonst Move, Stop, Attack,
+// Hold.
 uint32_t unit_command_mask(const game::units::Unit& u);
 
 // Verhaltensstufe des Originals (0x21e, 0x255) zu units::Behaviour und zurück (Belege im Kopf).
@@ -193,8 +201,8 @@ public:
     static constexpr int kLayerFrames = 300;
     static constexpr int kLayerOverlay = 310;
     static constexpr int kLayerText = 320;
-    // Sprechkopf: Rahmen TalkingHeadPanel aus Common/TalkingHead.b2d am rechten Rand (widget_draw_530ae0: x = Breite der
-    // Anzeige - Rahmenbreite), y = Höhe des oberen Kinobalkens (Nachricht 0x1215 an 0x5b7ffc, Handler 0x52ca80:
+    // Sprechkopf: Rahmen TalkingHeadPanel aus Common/TalkingHead.b2d am rechten Rand (widget_draw_530ae0: x = Breite
+    // der Anzeige - Rahmenbreite), y = Höhe des oberen Kinobalkens (Nachricht 0x1215 an 0x5b7ffc, Handler 0x52ca80:
     // Grad +0x10 mal 64.0 aus 0x55c6a0), ohne Kinobalken also 0.
 
     // Ohne debug::active() keine Anmeldung; sonst Befehl "hud" (Entscheidung 13.13: liest nur).
@@ -326,7 +334,7 @@ private:
     void set_formation(int index, std::string_view how, HudContext& ctx);
     // w8-hud: Sonderbefehle, HudState, Zieltext, Munition.
     bool press_special_std(int bit, HudContext& ctx);  // command_11..13 mit Bit der Quelle; false: kein Sonderbefehl
-    void press_special(int slot, HudContext& ctx);       // command_(14 + slot)
+    void press_special(int slot, HudContext& ctx);     // command_(14 + slot)
     void push_hud_state(uint32_t bits, HudContext& ctx);
     void update_specials(const game::units::UnitList& list, const game::units::Unit* cur);
     void update_ammo(const game::units::UnitList& list, const game::units::Unit* cur);
@@ -350,16 +358,16 @@ private:
     std::vector<FrameBox> talking_head_boxes_;  // TalkingHeadPanel (Listenreihenfolge)
     float talking_head_w_ = 0;
     // Ergänzung w7-hud-ton: Symbole aus common/common.b2d, Gesichter, Sprechkopf, Kinobalken.
-    std::vector<FrameBox> talking_head_icons_;  // TalkingHeadIcons, Box-Kennung = Kopf
-    std::vector<FrameBox> rank_icons_;          // RankIcons, Box-Kennung = Rang
+    std::vector<FrameBox> talking_head_icons_;                  // TalkingHeadIcons, Box-Kennung = Kopf
+    std::vector<FrameBox> rank_icons_;                          // RankIcons, Box-Kennung = Rang
     std::vector<std::pair<std::string, FrameBox>> type_icons_;  // UnitTypeIcons: Bildname (Typname) und Box mit Textur
     TextureLookup textures_;
     TalkingHeadSource talking_head_source_;
     SlotPortraitSource slot_portraits_;
-    TalkingHeadView talking_head_;              // Stand nach dem letzten update
-    std::string talking_head_text_;             // Locale-Text von caption_line
-    int talking_head_number_ = -1;              // Dialog-Nummer (MissionStatus::dialogue_number)
-    uint64_t talking_head_ticks_ = 0;           // Ticks seit Beginn des laufenden Dialogs
+    TalkingHeadView talking_head_;     // Stand nach dem letzten update
+    std::string talking_head_text_;    // Locale-Text von caption_line
+    int talking_head_number_ = -1;     // Dialog-Nummer (MissionStatus::dialogue_number)
+    uint64_t talking_head_ticks_ = 0;  // Ticks seit Beginn des laufenden Dialogs
     std::array<SlotPortrait, kSlotCount> slot_portrait_{};
     std::array<TextureId, kSlotCount> slot_face_tex_{};
     SlotPortrait current_portrait_;
@@ -375,11 +383,12 @@ private:
     void draw_talking_head(Canvas& canvas, const TextRenderer& text) const;
     std::array<Button*, kHudButtonCount> buttons_{};
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
-    // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1 leer).
+    // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1
+    // leer).
     uint32_t special_bits_ = 0;
     std::array<int, 4> special_slot_{-1, -1, -1, -1};
     std::array<bool, 4> special_locked_{};  // Bild ohne Freigabe (call retrieval am Leutnant, Ruf nicht frei)
-    bool truck_on_ = false;    // +0x3054 Bit 0
+    bool truck_on_ = false;                 // +0x3054 Bit 0
     bool truck_mode_ = false;  // eine Einheit der Leiste hat Truck (+0xf70 = 0x1000, owner_set_mode_f70_4ade10)
     uint32_t hud_state_ = 0;   // +0x3060 (Debug)
     std::string objective_status_text_;  // MissionStatus::objective_text beim letzten Wechsel

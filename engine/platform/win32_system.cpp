@@ -18,7 +18,9 @@ double now_seconds() {
     return static_cast<double>(t.QuadPart) / freq;
 }
 
-void sleep_ms(int ms) { Sleep(ms > 0 ? static_cast<DWORD>(ms) : 0); }
+void sleep_ms(int ms) {
+    Sleep(ms > 0 ? static_cast<DWORD>(ms) : 0);
+}
 
 PathKind path_kind(const std::string& path) {
     const DWORD a = GetFileAttributesA(path.c_str());
@@ -26,7 +28,9 @@ PathKind path_kind(const std::string& path) {
     return (a & FILE_ATTRIBUTE_DIRECTORY) ? PathKind::Dir : PathKind::File;
 }
 
-bool file_exists(const std::string& path) { return path_kind(path) != PathKind::None; }
+bool file_exists(const std::string& path) {
+    return path_kind(path) != PathKind::None;
+}
 
 bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
     std::string pattern = dir;
@@ -48,11 +52,15 @@ bool make_dir(const std::string& path) {
     return CreateDirectoryA(path.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS;
 }
 
-bool remove_file(const std::string& path) { return DeleteFileA(path.c_str()) != 0; }
+bool remove_file(const std::string& path) {
+    return DeleteFileA(path.c_str()) != 0;
+}
 bool rename_file(const std::string& from, const std::string& to) {
     return MoveFileExA(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 }
-bool remove_dir(const std::string& path) { return RemoveDirectoryA(path.c_str()) != 0; }
+bool remove_dir(const std::string& path) {
+    return RemoveDirectoryA(path.c_str()) != 0;
+}
 
 std::string exe_dir() {
     char path[MAX_PATH] = {};

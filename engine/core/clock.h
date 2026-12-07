@@ -46,8 +46,8 @@ public:
     double wait_seconds(double now) const { return next_ > now ? next_ - now : 0.0; }
 
     double step() const { return step_; }
-    uint64_t steps() const { return steps_; }        // bisher gelieferte Schritte
-    uint64_t dropped() const { return dropped_; }    // verworfene Schritte
+    uint64_t steps() const { return steps_; }      // bisher gelieferte Schritte
+    uint64_t dropped() const { return dropped_; }  // verworfene Schritte
 
 private:
     double step_;

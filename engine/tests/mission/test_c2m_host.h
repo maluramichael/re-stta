@@ -101,7 +101,9 @@ public:
         outcome = o;
         outcome_reason = std::string(reason);
     }
-    std::string locale_text(int line) const override { return with_locale ? "L" + std::to_string(line) : std::string(); }
+    std::string locale_text(int line) const override {
+        return with_locale ? "L" + std::to_string(line) : std::string();
+    }
 
     mission::LevelEntry level_{};
     restta::game::units::UnitList units_;
@@ -160,10 +162,17 @@ struct Run {
     void collect() {
         host.events_.read(cursor, [&](const GameEvent& e) {
             switch (e.kind) {
-                case EventKind::ScriptSignal: signals.push_back(e); break;
-                case EventKind::SequenceStart: starts.push_back(e); break;
-                case EventKind::RetrievalZone: zones.push_back(e); break;
-                default: break;
+                case EventKind::ScriptSignal:
+                    signals.push_back(e);
+                    break;
+                case EventKind::SequenceStart:
+                    starts.push_back(e);
+                    break;
+                case EventKind::RetrievalZone:
+                    zones.push_back(e);
+                    break;
+                default:
+                    break;
             }
         });
     }
@@ -232,9 +241,12 @@ struct Run {
         return nullptr;
     }
     int start_count(int id) const {
-        return static_cast<int>(std::count_if(starts.begin(), starts.end(), [&](const GameEvent& e) { return e.a == id; }));
+        return static_cast<int>(
+            std::count_if(starts.begin(), starts.end(), [&](const GameEvent& e) { return e.a == id; }));
     }
-    bool running(int id) const { return start_count(id) > static_cast<int>(std::count(ended.begin(), ended.end(), id)); }
+    bool running(int id) const {
+        return start_count(id) > static_cast<int>(std::count(ended.begin(), ended.end(), id));
+    }
     // Ende einer laufenden Sequenz wie der Abspieler: dieselbe Kennung, derselbe Pfad, genau einmal.
     void end_sequence(int id) {
         REQUIRE(running(id));
@@ -311,7 +323,7 @@ inline bool sse_camera_on(std::string_view text) {
 
 // Dialoge und Sequenzpfade gegen die Exe, Dateien unter export/sse.
 inline void check_tables(const std::string& dir, std::span<const mission::scripts::C2Dialogue> dialogues,
-                  std::span<const mission::scripts::C2Sequence> sequences) {
+                         std::span<const mission::scripts::C2Sequence> sequences) {
     const test::ExeImage exe(dir);
     const files::FileSystem fs(dir);
     for (const mission::scripts::C2Sequence& s : sequences) {

@@ -1,5 +1,5 @@
-// restta_unitshot: zeichnet Laufzeiteinheiten über game::units::UnitDrawer und render::RendererSceneSink, prüft per Pixel
-// und schreibt Bilder als PNG (Pakete w6-einheit, w7-strukturen). Zwei Szenen:
+// restta_unitshot: zeichnet Laufzeiteinheiten über game::units::UnitDrawer und render::RendererSceneSink, prüft per
+// Pixel und schreibt Bilder als PNG (Pakete w6-einheit, w7-strukturen). Zwei Szenen:
 //
 // --scene strukturen (Vorgabe, w7-strukturen): auf der Karte C1M1A mit Terrain und Kartenobjekten (world::World,
 //   render::TerrainRenderer wie die Szene des Einsatzes) die drei Klappziele (rot, grün, blau, Typen 0x2c, 0x2b, 0x2a)
@@ -7,15 +7,17 @@
 //   Rohre) und ein Soldat (Typ 122) als Maßstab; der Käfig aus C1M1A (c1m1_bugcage.pow über Unit::model wie
 //   c1m1a_create_bugcage_4e84e0 an 0x57a870). Licht der Karte: Bodenfarbe aus dobjsample.dat (Heightfield::colour_at)
 //   plus Versatz des Levels (level_light), wie object_sample_rgb_4970c0; keine gerichteten Lichter.
-//   Ablauf in Ticks (30 Hz, je Tick ein Bild, Animationen bis zum Ende), zuerst je Ansicht ein Hintergrund ohne Einheiten:
+//   Ablauf in Ticks (30 Hz, je Tick ein Bild, Animationen bis zum Ende), zuerst je Ansicht ein Hintergrund ohne
+//   Einheiten:
 //     1. Klappziele ab (Special wie WeaponSystem::set_raised)     -> welle7-strukturen-klappziele-ab.png
 //     2. Klappziele auf (Idle)                                     -> welle7-strukturen-klappziele-auf.png
-//     3. Käfig zu, dann offen (Special wie die Marke cage_open)    -> welle7-strukturen-kaefig-zu.png, -kaefig-offen.png
+//     3. Käfig zu, dann offen (Special wie die Marke cage_open)    -> welle7-strukturen-kaefig-zu.png,
+//     -kaefig-offen.png
 //     4. Klappziele zerstört (Die, Fassung mitarg*damaged)         -> welle7-strukturen-zerstoert.png
 //   Prüfungen: jede Einheit lädt ihr Modell; aufgeklappte Klappziele, Lager, Twin80, Soldat und Käfig heben sich vom
-//   Hintergrund ab (200 Pixel deutlich verschieden um die projizierte Hüllkugel); jedes Klappziel ändert zwischen ab und
-//   auf mindestens 100 Pixel und zwischen auf und zerstört 50, der Käfig zwischen zu und offen 100; Twin80 zeichnet zwei
-//   Teile; die Grundfarbe kommt aus dem Licht der Karte (unitdraw "licht: karte").
+//   Hintergrund ab (200 Pixel deutlich verschieden um die projizierte Hüllkugel); jedes Klappziel ändert zwischen ab
+//   und auf mindestens 100 Pixel und zwischen auf und zerstört 50, der Käfig zwischen zu und offen 100; Twin80 zeichnet
+//   zwei Teile; die Grundfarbe kommt aus dem Licht der Karte (unitdraw "licht: karte").
 //
 // --scene einheiten (w6-einheit): Soldat (Typ 122 mit Vorgabewaffe), Warrior, Arbeiter-Bug mit Animation Walk; jede
 //   Einheit sichtbar, Pose ändert sich zwischen zwei Bildern -> welle7-unitshot-einheiten-a.png, -b.png (die Bilder der
@@ -93,12 +95,18 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc) o.out = argv[++i];
-        else if (!std::strcmp(argv[i], "--scene") && i + 1 < argc) o.scene = argv[++i];
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+            o.data = argv[++i];
+        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
+            o.out = argv[++i];
+        else if (!std::strcmp(argv[i], "--scene") && i + 1 < argc)
+            o.scene = argv[++i];
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
         if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
@@ -121,8 +129,10 @@ struct Checker {
         va_start(ap, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, ap);
         va_end(ap);
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", buf);
     }
 };
@@ -186,7 +196,9 @@ Rect sphere_rect(const world::CameraView& cv, vec3 centre, float radius) {
     return rc;
 }
 
-uint32_t luminance(const uint8_t* p) { return (p[0] * 299u + p[1] * 587u + p[2] * 114u) / 1000u; }
+uint32_t luminance(const uint8_t* p) {
+    return (p[0] * 299u + p[1] * 587u + p[2] * 114u) / 1000u;
+}
 
 int lit_pixels(const std::vector<uint8_t>& rgb, const Rect& r) {
     int n = 0;
@@ -267,7 +279,8 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     const world::TextureLookup lookup = [&registry](std::string_view path) { return registry.get_id(path); };
     gfx::ModelLibrary library(fs, lookup, [&registry](bool on) { return registry.set_low_res_all(on); });
     restta::Diagnostics diag;
-    if (const restta::Status st = library.load_shared(&diag); !st) rlog::warn("Gemeinsame Modelldaten: %s", st.error().c_str());
+    if (const restta::Status st = library.load_shared(&diag); !st)
+        rlog::warn("Gemeinsame Modelldaten: %s", st.error().c_str());
     auto attrs = units::load_db_attr(fs, &diag);
     check.check(static_cast<bool>(attrs), "units/st_db_attr.txt gelesen");
 
@@ -423,8 +436,10 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
     auto hide_all = [&](bool on) {
         for (size_t i = 0; i < kPicks; ++i) {
             units::Unit& u = *list.find(ids[i]);
-            if (on) u.flags |= units::UnitHidden;
-            else u.flags &= ~static_cast<uint32_t>(units::UnitHidden);
+            if (on)
+                u.flags |= units::UnitHidden;
+            else
+                u.flags &= ~static_cast<uint32_t>(units::UnitHidden);
         }
     };
 
@@ -521,8 +536,9 @@ int scene_structures(const Options& opt, const files::FileSystem& fs, Gl& gl, Ch
 
 int scene_units(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker& check) {
     gfx::TextureRegistry& registry = *gl.registry;
-    gfx::ModelLibrary library(fs, [&registry](std::string_view path) { return registry.get_id(path); },
-                              [&registry](bool on) { return registry.set_low_res_all(on); });
+    gfx::ModelLibrary library(
+        fs, [&registry](std::string_view path) { return registry.get_id(path); },
+        [&registry](bool on) { return registry.set_low_res_all(on); });
     restta::Diagnostics diag;
     auto attrs = units::load_db_attr(fs, &diag);
     check.check(static_cast<bool>(attrs), "units/st_db_attr.txt gelesen");
@@ -630,8 +646,10 @@ int scene_units(const Options& opt, const files::FileSystem& fs, Gl& gl, Checker
         check.check(la >= 300 && lb >= 300, "%s sichtbar: Rechteck %d,%d bis %d,%d, %d bzw. %d Pixel", picks[i].label,
                     r.x0, r.y0, r.x1, r.y1, la, lb);
         const int changed = changed_pixels(rgb_a, rgb_b, r);
-        check.check(changed >= 200, "%s Pose ändert sich: %d Pixel verschieden zwischen Bild %d und %d (%s, Zeit "
-                    "%.0f von %.0f)", picks[i].label, changed, frame_a, opt.max_frames, info->animation.c_str(),
+        check.check(changed >= 200,
+                    "%s Pose ändert sich: %d Pixel verschieden zwischen Bild %d und %d (%s, Zeit "
+                    "%.0f von %.0f)",
+                    picks[i].label, changed, frame_a, opt.max_frames, info->animation.c_str(),
                     static_cast<double>(info->time), static_cast<double>(info->length));
     }
     int code = 0;

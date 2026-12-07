@@ -225,12 +225,12 @@ struct Run {
     }
     // Von Create bis "Cleared for retrieval" (Zustand 4).
     void to_cleared() {
-        tick();          // Zustand 0: Begin mission, Lagerfeuer
-        seconds(4.2);    // SS1A nach 4 s
+        tick();        // Zustand 0: Begin mission, Lagerfeuer
+        seconds(4.2);  // SS1A nach 4 s
         end_dialogue(kC1m3DialogueSs1a);
         for (const UnitId id : script.troopers()) walk_to(id);
         end_dialogue(kC1m3DialogueSs1b);
-        seconds(2.2);    // Dialogzeit abgelaufen: SS3 und SS4 dürfen spielen
+        seconds(2.2);  // Dialogzeit abgelaufen: SS3 und SS4 dürfen spielen
         kill(plasma[0]);
         end_dialogue(kC1m3DialogueSs3);
         seconds(2.2);
@@ -238,9 +238,9 @@ struct Run {
         end_dialogue(kC1m3DialogueSs4);
         seconds(2.2);
         kill(plasma[2]);
-        tick();          // SS2
+        tick();  // SS2
         end_dialogue(kC1m3DialogueSs2);
-        tick();          // Zustand 3 -> 4
+        tick();  // Zustand 3 -> 4
     }
 };
 
@@ -313,8 +313,12 @@ TEST("mission: C1M3 Create legt die Verwundeten an und findet die Plasma-Bugs") 
     CHECK(r.starts.empty());
     char found[64];
     std::snprintf(found, sizeof found, "C1M3: Found plasma bug UnitID=%3u", r.plasma[0]);
-    const std::vector<std::string> head = {"C1M3: Create", "C1M3: Set retrieval zone", "C1M3: Play battle music",
-                                           "C1M3: Create in game units", "C1M3: Find Special Units", found};
+    const std::vector<std::string> head = {"C1M3: Create",
+                                           "C1M3: Set retrieval zone",
+                                           "C1M3: Play battle music",
+                                           "C1M3: Create in game units",
+                                           "C1M3: Find Special Units",
+                                           found};
     REQUIRE(r.host.lines.size() >= head.size());
     CHECK(std::equal(head.begin(), head.end(), r.host.lines.begin()));
     CHECK(r.logged("C1M3: Found 6 wounded troopers"));

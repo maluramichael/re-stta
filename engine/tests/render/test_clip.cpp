@@ -14,7 +14,9 @@ using namespace restta::render;
 
 namespace {
 
-PolyVertex pv(float x, float y, float z, Argb c = 0xffffffff, float u = 0, float v = 0) { return {{x, y, z}, c, u, v}; }
+PolyVertex pv(float x, float y, float z, Argb c = 0xffffffff, float u = 0, float v = 0) {
+    return {{x, y, z}, c, u, v};
+}
 
 bool vnear(vec3 a, vec3 b, float eps = 1e-5f) {
     return near_equal(a.x, b.x, eps) && near_equal(a.y, b.y, eps) && near_equal(a.z, b.z, eps);

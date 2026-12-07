@@ -63,11 +63,13 @@ auto* const heap_alloc = re::orig<void* __cdecl(int heap, int size)>(0x532310);
 auto* const global_5b7ec4_get = re::orig<int __cdecl()>(0x4f0020);
 auto* const vec3_dist_sq_53c960 = re::orig<double __cdecl(const float*, const float*)>(0x53c960);
 int& g_main_heap = re::global<int>(0x869d3c);
-void* as_ptr(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
+void* as_ptr(int v) {
+    return reinterpret_cast<void*>(static_cast<intptr_t>(v));
+}
 }  // namespace
 
-// Nächster Eintrag der Antwort-Liste (+0xc der Antwort von Nachricht 0x123 auf +0x14) vom Typ 0x22 mit Ziel, dessen Antwort auf
-// Nachricht 0x355 gleich 2 ist; Abstandsquadrat unter 1e17.
+// Nächster Eintrag der Antwort-Liste (+0xc der Antwort von Nachricht 0x123 auf +0x14) vom Typ 0x22 mit Ziel, dessen
+// Antwort auf Nachricht 0x355 gleich 2 ist; Abstandsquadrat unter 1e17.
 // FUNCTION: STTA 0x441f40
 int __cdecl nearest_type22_441f40(void* p) {
     void* best = nullptr;
@@ -92,8 +94,9 @@ int __cdecl nearest_type22_441f40(void* p) {
 }
 RE_HOOK(0x441f40, nearest_type22_441f40, "51 53 55 8b 6c 24 10 56 33 db 57");
 
-// Nachricht 0x113 mit einem 16-Wort-Block (Typ 0x10, Kennung +0x14, Position +0x20 des Unterobjekts +0x2c, Rest 0, Wort 10 = 1,
-// Wort 11 = 1.0f) bis zu zehnmal an die Antwort schicken; solange sie ein Ziel hat und +0x198 gesetzt ist, Nachricht 0x337.
+// Nachricht 0x113 mit einem 16-Wort-Block (Typ 0x10, Kennung +0x14, Position +0x20 des Unterobjekts +0x2c, Rest 0, Wort
+// 10 = 1, Wort 11 = 1.0f) bis zu zehnmal an die Antwort schicken; solange sie ein Ziel hat und +0x198 gesetzt ist,
+// Nachricht 0x337.
 // FUNCTION: STTA 0x441280
 void __cdecl dispatch_113_loop_441280(void* p) {
     void* o = at<void*>(p, 0x2c);
@@ -115,8 +118,9 @@ void __cdecl dispatch_113_loop_441280(void* p) {
 }
 RE_HOOK(0x441280, dispatch_113_loop_441280, "83 ec 40 53 8b 5c 24 48 56 33 f6");
 
-// Drei Listen (p, p+8, p+0x10) anlegen, je mit einem 0x20 Byte großen Knoten: (+8, +0xc, +0x14) = (0x16, 0x23, 0x15), (0, 0x21, -10), (0, 2, -10),
-// +0x10, +0x18, +0x1c = 0. Ergebnis: Rückgabe des letzten list_push_front, 0 wenn die Allokation scheitert.
+// Drei Listen (p, p+8, p+0x10) anlegen, je mit einem 0x20 Byte großen Knoten: (+8, +0xc, +0x14) = (0x16, 0x23, 0x15),
+// (0, 0x21, -10), (0, 2, -10), +0x10, +0x18, +0x1c = 0. Ergebnis: Rückgabe des letzten list_push_front, 0 wenn die
+// Allokation scheitert.
 // FUNCTION: STTA 0x448bd0
 int __cdecl lists_init_448bd0(void* p) {
     int r = 0;
@@ -171,8 +175,8 @@ const float& g_float_one = re::global<const float>(0x55c30c);
 const float& g_float_55c310 = re::global<const float>(0x55c310);
 }  // namespace
 
-// Für jeden Eintrag der Liste +0x184: Gewicht +0x18 = (1 - 0x55c310 / Abstand(Eintrag+0xc, Objekt +0x2c +0x20)) * Gewicht;
-// der Eintrag mit dem größten positiven Gewicht kommt nach +0x194 (sonst 0).
+// Für jeden Eintrag der Liste +0x184: Gewicht +0x18 = (1 - 0x55c310 / Abstand(Eintrag+0xc, Objekt +0x2c +0x20)) *
+// Gewicht; der Eintrag mit dem größten positiven Gewicht kommt nach +0x194 (sonst 0).
 // FUNCTION: STTA 0x4417d0
 void __cdecl entry_weights_4417d0(void* p) {
     float best = 0.0f;
@@ -271,8 +275,8 @@ int __cdecl nearest_assign_type22_entries_4413d0(void* p) {
 }
 RE_HOOK(0x4413d0, nearest_assign_type22_entries_4413d0, "8b 44 24 04 56 57 6a 00 8b 48 2c");
 
-// Zustand +0x198 in {6, 7, 8} (und +0x60 != 4): bei 6 und 7 Felder zurücksetzen (Gleitkommafeld 0, Felder mit 0.5), dann
-// +0x198 = 8 und Bit 0 in +0x58; Rückgabe 1, sonst 0.
+// Zustand +0x198 in {6, 7, 8} (und +0x60 != 4): bei 6 und 7 Felder zurücksetzen (Gleitkommafeld 0, Felder mit 0.5),
+// dann +0x198 = 8 und Bit 0 in +0x58; Rückgabe 1, sonst 0.
 // FUNCTION: STTA 0x4435b0
 int __cdecl state_198_to_8_4435b0(void* p) {
     if (at<int>(p, 0x60) == 4) return 0;
@@ -280,7 +284,8 @@ int __cdecl state_198_to_8_4435b0(void* p) {
     if (v != 6 && v != 7 && v != 8) return 0;
     if (v != 8) {
         spw_field_set_float_scaled_5402d0(at<void*>(p, 0x1c), at<uint32_t>(p, 0x178), 0.0f);
-        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x1c), at<int>(p, 0x178), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f000000);
+        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x1c), at<int>(p, 0x178), 0xffffffffu, 0x53f5d0, 0, 1,
+                                            0x3f000000);
     }
     at<int>(p, 0x198) = 8;
     at<uint32_t>(p, 0x58) |= 1;
@@ -289,8 +294,9 @@ int __cdecl state_198_to_8_4435b0(void* p) {
 RE_HOOK(0x4435b0, state_198_to_8_4435b0, "56 8b 74 24 08 83 7e 60 04 74 68");
 
 // Hat p ein Ziel +0x198 mit +0x98 < 10 und gibt es per nearest_type22_441f40 einen nächsten Eintrag, dessen Position
-// (+0x20) in einer 0x113-Nachricht (Struktur mit Kennung 0x10, Besitzer +0x2c/+0x14) angefragt wird: das Ergebnis erhält
-// die Nachricht 0x337 mit dem Ziel +0x198. Rückgabe wie EAX im Original (0, +0x198 bei +0x98 >= 10, sonst Ergebnis der letzten Nachricht).
+// (+0x20) in einer 0x113-Nachricht (Struktur mit Kennung 0x10, Besitzer +0x2c/+0x14) angefragt wird: das Ergebnis
+// erhält die Nachricht 0x337 mit dem Ziel +0x198. Rückgabe wie EAX im Original (0, +0x198 bei +0x98 >= 10, sonst
+// Ergebnis der letzten Nachricht).
 // FUNCTION: STTA 0x441e60
 int __cdecl dispatch_113_337_441e60(void* p) {
     void* t = at<void*>(p, 0x198);
@@ -310,10 +316,10 @@ int __cdecl dispatch_113_337_441e60(void* p) {
 }
 RE_HOOK(0x441e60, dispatch_113_337_441e60, "83 ec 40 56 8b 74 24 48 57 33 ff");
 
-// Laufender Mittelwert der Positionen (+0x20 von b) in den Clustern der Liste a1+0x184: sucht den nächsten Cluster (Abstand
-// zum Quadrat unter 400) oder legt einen neuen an (Knoten aus a1+0x18c oder 0x1c Byte vom Heap) und mittelt Position (+0xc),
-// zählt +8 hoch und summiert in +0x18 das Gewicht 2 * (b+0x9c * 0x55c2f0 + 1.0) mal Wert der Nachricht 0x250. Abbruch, wenn
-// dieser Wert unter 0x55c32c liegt.
+// Laufender Mittelwert der Positionen (+0x20 von b) in den Clustern der Liste a1+0x184: sucht den nächsten Cluster
+// (Abstand zum Quadrat unter 400) oder legt einen neuen an (Knoten aus a1+0x18c oder 0x1c Byte vom Heap) und mittelt
+// Position (+0xc), zählt +8 hoch und summiert in +0x18 das Gewicht 2 * (b+0x9c * 0x55c2f0 + 1.0) mal Wert der Nachricht
+// 0x250. Abbruch, wenn dieser Wert unter 0x55c32c liegt.
 // FUNCTION: STTA 0x441660
 void __cdecl position_cluster_add_441660(void* a1, void* b) {
     float nearest = 400.0f;
@@ -349,8 +355,9 @@ void __cdecl position_cluster_add_441660(void* a1, void* b) {
         float& m = at<float>(best, 0xc + 4 * k);
         m = static_cast<float>((c * static_cast<double>(m) + static_cast<double>(at<float>(b, 0x20 + 4 * k))) / c1);
     }
-    const float w = static_cast<float>(2.0 * (static_cast<double>(at<float>(b, 0x9c)) * static_cast<double>(g_float_55c2f0) +
-                                              static_cast<double>(g_float_one)));
+    const float w =
+        static_cast<float>(2.0 * (static_cast<double>(at<float>(b, 0x9c)) * static_cast<double>(g_float_55c2f0) +
+                                  static_cast<double>(g_float_one)));
     const float* r2 = reinterpret_cast<const float*>(input_dispatch(at<int>(b, 0xcc), 0x250, nullptr, nullptr));
     const double add = static_cast<double>(w) * static_cast<double>(*r2);
     const int n1 = at<int>(best, 8) + 1;
@@ -365,8 +372,8 @@ auto* const spw_set_slot_speed = re::orig<int __cdecl(void*, uint32_t, float)>(0
 const float& g_volume_min = re::global<const float>(0x55c324);
 const float& g_float_55c598 = re::global<const float>(0x55c598);
 
-// Neuer Listeneintrag (0x20 Byte, Wörter 8 bis 0x14 gesetzt, 0x18 und 0x1c auf 0) vorn in die Liste. Rückgabe: Ergebnis von
-// list_push_front, bei Speichermangel 0.
+// Neuer Listeneintrag (0x20 Byte, Wörter 8 bis 0x14 gesetzt, 0x18 und 0x1c auf 0) vorn in die Liste. Rückgabe: Ergebnis
+// von list_push_front, bei Speichermangel 0.
 int list_entry_push_front(void* list, int w8, int wc, int w10, int w14) {
     void* n = heap_alloc(g_main_heap, 0x20);
     if (!n) return 0;
@@ -380,9 +387,10 @@ int list_entry_push_front(void* list, int w8, int wc, int w10, int w14) {
 }
 }  // namespace
 
-// Das nächste Typ-22-Objekt (nearest_type22_441f40) merken: seine Kennung +0x10 per Nachricht 0x23b und 0x32c an die Ziele
-// der Liste +0x198 (Anzahl +0x98, Zeiger ab +0x48) schicken, ebenso für jeden Eintrag der Liste +0x1f4 (nach 0x313), dann
-// an alle Ziele der Antwort auf 0x123 mit Bit 17 und ohne Bit 14, 3 und 7 in +0x18 die Nachricht 0x33f (1, 0x14). Rückgabe 0.
+// Das nächste Typ-22-Objekt (nearest_type22_441f40) merken: seine Kennung +0x10 per Nachricht 0x23b und 0x32c an die
+// Ziele der Liste +0x198 (Anzahl +0x98, Zeiger ab +0x48) schicken, ebenso für jeden Eintrag der Liste +0x1f4 (nach
+// 0x313), dann an alle Ziele der Antwort auf 0x123 mit Bit 17 und ohne Bit 14, 3 und 7 in +0x18 die Nachricht 0x33f (1,
+// 0x14). Rückgabe 0.
 // FUNCTION: STTA 0x441fe0
 int __cdecl send_23b_32c_to_targets_441fe0(void* p) {
     const int best = nearest_type22_441f40(at<void*>(p, 0x2c));
@@ -471,9 +479,9 @@ int __cdecl list_defaults_init_446930(void* p) {
 }
 RE_HOOK(0x446930, list_defaults_init_446930, "53 8b 5c 24 08 56 57 53");
 
-// Animations-Slot (Index in *slot, Tabelle +0x158) nach Tempo wählen: Tempo über 0x55c324: Slot 10 (Bit 4 in +0x5c), 13 (Bit 0
-// in +0x154) oder 0, sonst 2 (ohne beide Bits) oder 9. Bei Wechsel (+0x198 anders) Felder des Objekts +0x1c setzen, danach
-// Tempo mal 0x55c598 (nur bei Tempo über 0x55c324) auf den Slot.
+// Animations-Slot (Index in *slot, Tabelle +0x158) nach Tempo wählen: Tempo über 0x55c324: Slot 10 (Bit 4 in +0x5c), 13
+// (Bit 0 in +0x154) oder 0, sonst 2 (ohne beide Bits) oder 9. Bei Wechsel (+0x198 anders) Felder des Objekts +0x1c
+// setzen, danach Tempo mal 0x55c598 (nur bei Tempo über 0x55c324) auf den Slot.
 // FUNCTION: STTA 0x443630
 void __cdecl spw_slot_select_speed_443630(void* p, float speed, int* slot) {
     void* h = at<void*>(p, 0x1c);
@@ -482,20 +490,23 @@ void __cdecl spw_slot_select_speed_443630(void* p, float speed, int* slot) {
             *slot = 10;
             if (at<int>(p, 0x198) != 10) {
                 spw_field_set_float_scaled_5402d0(h, at<uint32_t>(p, 0x180), 0.0f);
-                spw_entries_set_fields_flags_5405b0(h, at<int>(p, 0x158 + *slot * 4), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+                spw_entries_set_fields_flags_5405b0(h, at<int>(p, 0x158 + *slot * 4), 0xffffffffu, 0x53f5d0, 0, 1,
+                                                    0x3f800000);
                 at<uint32_t>(p, 0x154) |= 1;
             }
         } else if (at<uint8_t>(p, 0x154) & 1) {
             *slot = 0xd;
             if (at<int>(p, 0x198) != 0xd) {
                 spw_field_set_float_scaled_5402d0(h, at<uint32_t>(p, 0x18c), 0.0f);
-                spw_entries_set_fields_flags_5405b0(h, at<int>(p, 0x158 + *slot * 4), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+                spw_entries_set_fields_flags_5405b0(h, at<int>(p, 0x158 + *slot * 4), 0xffffffffu, 0x53f5d0, 0, 1,
+                                                    0x3f800000);
             }
         } else {
             *slot = 0;
             if (at<int>(p, 0x198) != 0) {
                 spw_field_set_float_scaled_5402d0(h, at<uint32_t>(p, 0x158), 0.0f);
-                spw_entries_set_fields_flags_5405b0(h, at<int>(p, 0x158 + *slot * 4), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+                spw_entries_set_fields_flags_5405b0(h, at<int>(p, 0x158 + *slot * 4), 0xffffffffu, 0x53f5d0, 0, 1,
+                                                    0x3f800000);
             }
         }
         spw_set_slot_speed(h, at<uint32_t>(p, 0x158 + *slot * 4), speed * g_float_55c598);
@@ -525,9 +536,9 @@ auto* const send_122_49ab00 = re::orig<void* __cdecl()>(0x49ab00);
 auto* const list_remove = re::orig<int __cdecl(void*)>(0x53c030);
 }  // namespace
 
-// Wählt per Zufall einen der Einträge (+0x19c, Zahl +0x1ec) und schickt ihn (Nachricht 0x33b) an das erste Ziel vom Typ 0x10
-// in der Liste von +0x198, das innerhalb des Radius +0x34 von +0x28 liegt. Rückgabe wie EAX: Ergebnis der Nachricht, bei
-// fehlender Auswahl der Quotient des Zufalls, bei leerer Liste der Listenzeiger, sonst 0.
+// Wählt per Zufall einen der Einträge (+0x19c, Zahl +0x1ec) und schickt ihn (Nachricht 0x33b) an das erste Ziel vom Typ
+// 0x10 in der Liste von +0x198, das innerhalb des Radius +0x34 von +0x28 liegt. Rückgabe wie EAX: Ergebnis der
+// Nachricht, bei fehlender Auswahl der Quotient des Zufalls, bei leerer Liste der Listenzeiger, sonst 0.
 // FUNCTION: STTA 0x441450
 int __cdecl random_entry_dispatch_441450(void* p) {
     void* list = at<void*>(p, 0x198);
@@ -557,9 +568,9 @@ int __cdecl random_entry_dispatch_441450(void* p) {
 }
 RE_HOOK(0x441450, random_entry_dispatch_441450, "51 53 55 56 57 8b 7c 24 18 8b 87 98 01 00 00");
 
-// Setzt die Listenknoten von p+0x184 (Werte +8, +0x18 auf 0) nach p+0x18c um, fragt über die Nachricht 0x123 den Besitzer
-// ab und ruft für jedes passende Kind (Typ-Bit 0x400000 und 0x10000 gesetzt, 0x10040c8 frei, Nachricht 0x21c verneint)
-// position_cluster_add_441660; danach entry_weights_4417d0. Ohne Besitzer passiert nichts.
+// Setzt die Listenknoten von p+0x184 (Werte +8, +0x18 auf 0) nach p+0x18c um, fragt über die Nachricht 0x123 den
+// Besitzer ab und ruft für jedes passende Kind (Typ-Bit 0x400000 und 0x10000 gesetzt, 0x10040c8 frei, Nachricht 0x21c
+// verneint) position_cluster_add_441660; danach entry_weights_4417d0. Ohne Besitzer passiert nichts.
 // FUNCTION: STTA 0x441540
 void __cdecl cluster_collect_441540(void* p) {
     void* owner_list = send_122_49ab00();
@@ -591,14 +602,15 @@ RE_HOOK(0x441540, cluster_collect_441540, "51 53 55 e8 b8 95 05 00 8b 5c 24 10")
 // ---- Welle 14: Einträge der Listen +0x184/+0x1f4 und Aufrufe von 0x541970/0x541a60 (0x4410d0 bis 0x44f570)
 namespace {
 auto* const fn_43eb90 = re::orig<int __cdecl(int, int, const void*, uint32_t, int, int, int, int, int, int)>(0x43eb90);
-auto* const list_delete =re::orig<int __cdecl(void*)>(0x53c010);
+auto* const list_delete = re::orig<int __cdecl(void*)>(0x53c010);
 auto* const move_position_43f940 = re::orig<void __cdecl(void*, const int*)>(0x43f940);
 auto* const tree_release_43ed30 = re::orig<int __cdecl(void*)>(0x43ed30);
 auto* const tree_time_update_43f270 = re::orig<int __cdecl(void*)>(0x43f270);
 auto* const flag0_clear_430d50 = re::orig<void* __cdecl(void*)>(0x430d50);
 auto* const entity_init_430d60 = re::orig<int __cdecl(void*, const void*, const void*)>(0x430d60);
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
-auto* const spw_visit_named_children_541970 = re::orig<int __cdecl(int, const void*, void*, void*, uint32_t, void*)>(0x541970);
+auto* const spw_visit_named_children_541970 =
+    re::orig<int __cdecl(int, const void*, void*, void*, uint32_t, void*)>(0x541970);
 auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int, const void*, void*, void*)>(0x541a60);
 auto* const event_insert_type_field_5421a0 = re::orig<int __cdecl(int, int, int, uint32_t, void*)>(0x5421a0);
 auto* const table_5bb148_int = re::orig<int __cdecl(int)>(0x4febf0);
@@ -613,7 +625,9 @@ const char* const s_BRAIN_BUG_Failed_to_allocate_m_564ab0 = &re::global<const ch
 const void* const g_table_561128 = reinterpret_cast<const void*>(0x561128);
 const void* const g_table_5610d0 = reinterpret_cast<const void*>(0x5610d0);
 
-uint8_t* byte_ptr(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+uint8_t* byte_ptr(void* p, int offset) {
+    return static_cast<uint8_t*>(p) + offset;
+}
 void copy_3_words(void* dst, const void* src) {
     at<int>(dst, 0) = static_cast<const int*>(src)[0];
     at<int>(dst, 4) = static_cast<const int*>(src)[1];
@@ -698,7 +712,7 @@ void __cdecl entry_update_441bd0(void* e, void* owner) {
                     uint8_t* cur = at<uint8_t*>(e, 0xc);
                     const float radius = at<float>(cur, 0x34);
                     const double d = vec3_dist_sq_53c960(reinterpret_cast<const float*>(byte_ptr(target, 0x20)),
-                                                          reinterpret_cast<const float*>(cur + 0x28));
+                                                         reinterpret_cast<const float*>(cur + 0x28));
                     const double rr = static_cast<double>(radius) * static_cast<double>(radius);
                     if (!(rr >= d)) return;  // FCOMPP, C0 (auch ungeordnet): Ziel liegt außerhalb
                 }
@@ -794,19 +808,27 @@ int query_cb_43b970(void* p, int q) {
 }  // namespace
 
 // FUNCTION: STTA 0x4499e0
-int __cdecl query_pow_cb_449a20_4499e0(void* p) { return query_cb_449a20(p); }
+int __cdecl query_pow_cb_449a20_4499e0(void* p) {
+    return query_cb_449a20(p);
+}
 RE_HOOK(0x4499e0, query_pow_cb_449a20_4499e0, "83 ec 08 8d 44 24 00 8d 4c 24 0c");
 
 // FUNCTION: STTA 0x44f230
-int __cdecl query_pow_cb_449a20_44f230(void* p) { return query_cb_449a20(p); }
+int __cdecl query_pow_cb_449a20_44f230(void* p) {
+    return query_cb_449a20(p);
+}
 RE_HOOK(0x44f230, query_pow_cb_449a20_44f230, "83 ec 08 8d 44 24 00 8d 4c 24 0c");
 
 // FUNCTION: STTA 0x449d20
-int __cdecl query_pow_cb_43b970_449d20(void* p, int q) { return query_cb_43b970(p, q); }
+int __cdecl query_pow_cb_43b970_449d20(void* p, int q) {
+    return query_cb_43b970(p, q);
+}
 RE_HOOK(0x449d20, query_pow_cb_43b970_449d20, "83 ec 0c 33 c0 8d 4c 24 00");
 
 // FUNCTION: STTA 0x44f570
-int __cdecl query_pow_cb_43b970_44f570(void* p, int q) { return query_cb_43b970(p, q); }
+int __cdecl query_pow_cb_43b970_44f570(void* p, int q) {
+    return query_cb_43b970(p, q);
+}
 RE_HOOK(0x44f570, query_pow_cb_43b970_44f570, "83 ec 0c 33 c0 8d 4c 24 00");
 
 // 0x541a60 füllt einen 0x3c Byte großen Puffer; dessen Vektor (+0x30) wird als Position in eine Struktur
@@ -873,7 +895,8 @@ RE_HOOK(0x446b80, vectors_copy_446b80, "56 8b 74 24 08 f7 46 58 00 00 40 00");
 namespace {
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
 auto* const fn_49fc60 =
-    re::orig<int __cdecl(void*, int, int, int, const void*, const void*, const void*, void*, void*, int*, int)>(0x49fc60);
+    re::orig<int __cdecl(void*, int, int, int, const void*, const void*, const void*, void*, void*, int*, int)>(
+        0x49fc60);
 auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
 auto* const fpu_cos = re::orig<float __cdecl(float)>(0x53c9d0);
 auto* const fpu_sin = re::orig<float __cdecl(float)>(0x53c9e0);
@@ -905,7 +928,9 @@ const char* const& g_ptr_564ff4 = re::global<const char* const>(0x564ff4);
 const char* const& g_ptr_explode_564ff8 = re::global<const char* const>(0x564ff8);
 const char* const s_Export_Pows_tankergibs_pow_565054 = &re::global<const char>(0x565054);
 const char* const s_Export_Pows_tankerexplode_pow_565070 = &re::global<const char>(0x565070);
-int int_of(const void* p) { return static_cast<int>(reinterpret_cast<intptr_t>(p)); }
+int int_of(const void* p) {
+    return static_cast<int>(reinterpret_cast<intptr_t>(p));
+}
 }  // namespace
 
 // Eintrag e (+0xc: Zonenknoten) neben owner platzieren: Richtung zum Ziel +0x194 (normiert nach Knoten+0x3c, Abstand
@@ -928,8 +953,7 @@ void __cdecl fn_441960(void* e, void* owner) {
         const float lim = static_cast<float>(static_cast<double>(len) + g_float_55c3ec);
         if (dist > lim) dist = lim;
     } else {
-        const float ang =
-            static_cast<float>(static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c47c);
+        const float ang = static_cast<float>(static_cast<double>(crt_rand_54e0bf()) * g_float_55c4ac * g_float_55c47c);
         d[0] = -fpu_sin(ang);
         d[1] = fpu_cos(ang);
         d[2] = 0.0f;
@@ -942,11 +966,10 @@ void __cdecl fn_441960(void* e, void* owner) {
     pos[2] = static_cast<float>(static_cast<double>(static_cast<float>(dist * d[2])) + at<float>(o, 0x28));
     int buf1[3] = {};  // [esp+0x24]
     int buf2[3] = {};  // [esp+0x30]
-    fn_49fc60(g_node_5d20fc, at<int>(at<void*>(e, 0xc), 0x24), 0x40800000, 1, o + 0x20, pos, d, buf2, buf1, &status,
-              3);
+    fn_49fc60(g_node_5d20fc, at<int>(at<void*>(e, 0xc), 0x24), 0x40800000, 1, o + 0x20, pos, d, buf2, buf1, &status, 3);
     if (status == 1) {
-        const double dd = vec3_distance_53c990(&at<float>(at<void*>(owner, 0x2c), 0x20),
-                                               &at<float>(at<void*>(e, 0xc), 0x28));
+        const double dd =
+            vec3_distance_53c990(&at<float>(at<void*>(owner, 0x2c), 0x20), &at<float>(at<void*>(e, 0xc), 0x28));
         void* tree = at<void*>(e, 0xc);
         const double k = dd - at<float>(tree, 0x34);
         if (k > g_float_55c358) {
@@ -973,8 +996,8 @@ RE_HOOK(0x441960, fn_441960, "83 ec 34 56 57 8b 7c 24 44");
 void __cdecl value_190_update_443300(void* p, float a2) {
     if (at<uint32_t>(p, 0x58) & 0x1000000) {
         if (!(at<float>(p, 0x190) >= const_55c52c)) {
-            at<float>(p, 0x190) = static_cast<float>(static_cast<double>(frame_seconds_avg()) * g_float_55c4c4 +
-                                                     at<float>(p, 0x190));
+            at<float>(p, 0x190) =
+                static_cast<float>(static_cast<double>(frame_seconds_avg()) * g_float_55c4c4 + at<float>(p, 0x190));
         }
     } else if (at<int>(p, 0x60) != 1) {
         const float v = at<float>(p, 0x190);
@@ -1115,7 +1138,8 @@ void* __cdecl tanker_explode_44ef90(void* p) {
         at<int>(at<void*>(p, 0x1a0), off) = at<int>(reinterpret_cast<void*>(static_cast<intptr_t>(g)), off + 0x10);
         at<int>(p, 0x1a4 + (off - 0x128)) = at<int>(at<void*>(p, 0x1a0), off);
     }
-    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x1a0), at<int>(p, 0x1b4), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x1a0), at<int>(p, 0x1b4), 0xffffffffu, 0x53f5d0, 0, 1,
+                                        0x3f800000);
     spw_field_set_float_scaled_5402d0(at<void*>(p, 0x1a0), at<uint32_t>(p, 0x1b4), 0.0f);
     return list_d0_add_from_541a60_449d70(p);
 }
@@ -1189,8 +1213,8 @@ int __cdecl spawn_part_1c13_449a30(void* p, int q) {
     float buf[16] = {};  // esp+0xc4, Vektor bei +0x30
     int scratch = 0;     // esp+0x70
     if (fn_541430(at<int>(p, 0x1c), r, 0, -1, buf, &scratch) == 0) return 0;
-    const int h =
-        input_dispatch(global_5b7ec4_get(), 0x123, reinterpret_cast<void*>(at<intptr_t>(at<void*>(p, 0x2c), 0x14)), nullptr);
+    const int h = input_dispatch(global_5b7ec4_get(), 0x123,
+                                 reinterpret_cast<void*>(at<intptr_t>(at<void*>(p, 0x2c), 0x14)), nullptr);
     if (h == 0) return 0;
     uint32_t s[20] = {};  // esp+0x74; nicht gesetzte Wörter sind im Original unbestimmt
     s[0] = 0x34;
@@ -1231,8 +1255,19 @@ int __cdecl spawn_part_1c13_449a30(void* p, int q) {
     v[2] = static_cast<float>(sc * v[2]);
     input_dispatch(at<int>(t, 0xcc), 0x1c13, v, nullptr);
     uint8_t* o = at<uint8_t*>(p, 0x2c);
-    uint32_t m[13] = {at<uint32_t>(o, 0x20), at<uint32_t>(o, 0x24), at<uint32_t>(o, 0x28), 0, 0, 0xbf800000, 0, 0,
-                      0x3f800000, static_cast<uint32_t>(int_of(o)), 0x40e00000, 0x41a00000, 0x3ecccccd};
+    uint32_t m[13] = {at<uint32_t>(o, 0x20),
+                      at<uint32_t>(o, 0x24),
+                      at<uint32_t>(o, 0x28),
+                      0,
+                      0,
+                      0xbf800000,
+                      0,
+                      0,
+                      0x3f800000,
+                      static_cast<uint32_t>(int_of(o)),
+                      0x40e00000,
+                      0x41a00000,
+                      0x3ecccccd};
     int last = 0;
     for (int i = 10; i != 0; --i) last = input_dispatch(field260_of_dispatch_122_49ab20(), 0x1c13, m, nullptr);
     return last;
@@ -1296,7 +1331,8 @@ void* __cdecl plasma_explode_4496f0(void* p) {
         at<int>(at<void*>(p, 0x16c), off) = at<int>(reinterpret_cast<void*>(static_cast<intptr_t>(g)), off + 0x10);
         at<int>(p, 0x170 + (off - 0x128)) = at<int>(at<void*>(p, 0x16c), off);
     }
-    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x16c), at<int>(p, 0x180), 0xffffffffu, 0x53f5d0, 0, 1, 0x3f800000);
+    spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x16c), at<int>(p, 0x180), 0xffffffffu, 0x53f5d0, 0, 1,
+                                        0x3f800000);
     spw_field_set_float_scaled_5402d0(at<void*>(p, 0x16c), at<uint32_t>(p, 0x180), 0.0f);
     return list_d0_add_from_541a60_449d70(p);
 }
@@ -1430,7 +1466,8 @@ int __cdecl fn_444590(void* p) {
 }
 RE_HOOK(0x444590, fn_444590, "53 55 8b 6c 24 0c 56 57");
 
-// Wie fn_4421c0, andere Einträge in p+8 und p+0x10. Rückgabe: Ergebnis des letzten list_push_front, 0 bei Speichermangel.
+// Wie fn_4421c0, andere Einträge in p+8 und p+0x10. Rückgabe: Ergebnis des letzten list_push_front, 0 bei
+// Speichermangel.
 // FUNCTION: STTA 0x445840
 int __cdecl fn_445840(void* p) {
     list_init(p);
@@ -1460,7 +1497,8 @@ int __cdecl fn_445840(void* p) {
 }
 RE_HOOK(0x445840, fn_445840, "53 55 8b 6c 24 0c 56 57");
 
-// Wie fn_4421c0, andere Einträge in p+8 und p+0x10. Rückgabe: Ergebnis des letzten list_push_front, 0 bei Speichermangel.
+// Wie fn_4421c0, andere Einträge in p+8 und p+0x10. Rückgabe: Ergebnis des letzten list_push_front, 0 bei
+// Speichermangel.
 // FUNCTION: STTA 0x447cb0
 int __cdecl fn_447cb0(void* p) {
     list_init(p);

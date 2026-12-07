@@ -15,7 +15,9 @@ using namespace restta::world;
 
 namespace {
 
-float frand(MsvcRand& r) { return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax); }
+float frand(MsvcRand& r) {
+    return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
+}
 
 struct Scene {
     std::vector<Sphere> spheres;
@@ -118,7 +120,8 @@ TEST("world: jede Blattkugel liegt in allen Vorfahren") {
     for (uint32_t leaf = 0; leaf < sc.spheres.size(); ++leaf) {
         const int32_t self = sc.tree.leaf_node(leaf);
         CHECK_EQ(n[static_cast<size_t>(self)].leaf, static_cast<int32_t>(leaf));
-        for (int32_t p = n[static_cast<size_t>(self)].parent; p != SphereTree::kNone; p = n[static_cast<size_t>(p)].parent) {
+        for (int32_t p = n[static_cast<size_t>(self)].parent; p != SphereTree::kNone;
+             p = n[static_cast<size_t>(p)].parent) {
             const Sphere& ps = n[static_cast<size_t>(p)].sphere;
             if (dist(ps.center, sc.spheres[leaf].center) + sc.spheres[leaf].radius > ps.radius) ++bad;
             if ((n[static_cast<size_t>(p)].mask & sc.masks[leaf]) != sc.masks[leaf]) ++bad;

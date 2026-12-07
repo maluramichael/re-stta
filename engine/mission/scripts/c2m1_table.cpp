@@ -70,8 +70,14 @@ constexpr C2m1Values kValues = {
 
 }  // namespace
 
-std::span<const C2Dialogue> c2m1_dialogues() { return kDialogues; }
-std::span<const C2Sequence> c2m1_sequences() { return kSequences; }
-const C2m1Values& c2m1_values() { return kValues; }
+std::span<const C2Dialogue> c2m1_dialogues() {
+    return kDialogues;
+}
+std::span<const C2Sequence> c2m1_sequences() {
+    return kSequences;
+}
+const C2m1Values& c2m1_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

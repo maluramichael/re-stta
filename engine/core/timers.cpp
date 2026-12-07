@@ -74,8 +74,10 @@ struct TimerList {
 
     void set_paused(uint32_t handle, bool paused) {
         if (Timer* t = find(handle)) {
-            if (paused) t->flags |= TimerPaused;
-            else t->flags &= ~static_cast<uint32_t>(TimerPaused);
+            if (paused)
+                t->flags |= TimerPaused;
+            else
+                t->flags &= ~static_cast<uint32_t>(TimerPaused);
         }
     }
 
@@ -117,10 +119,18 @@ struct FrameTimers::Impl {
 FrameTimers::FrameTimers() : impl_(std::make_unique<Impl>()) {}
 FrameTimers::~FrameTimers() = default;
 
-uint32_t FrameTimers::add(TaskId target, uint32_t period, uint32_t flags) { return impl_->list.add(target, period, flags); }
-void FrameTimers::remove(uint32_t handle) { impl_->list.remove(handle); }
-void FrameTimers::remove_all(TaskId target) { impl_->list.remove_all(target); }
-void FrameTimers::set_paused(uint32_t handle, bool paused) { impl_->list.set_paused(handle, paused); }
+uint32_t FrameTimers::add(TaskId target, uint32_t period, uint32_t flags) {
+    return impl_->list.add(target, period, flags);
+}
+void FrameTimers::remove(uint32_t handle) {
+    impl_->list.remove(handle);
+}
+void FrameTimers::remove_all(TaskId target) {
+    impl_->list.remove_all(target);
+}
+void FrameTimers::set_paused(uint32_t handle, bool paused) {
+    impl_->list.set_paused(handle, paused);
+}
 
 void FrameTimers::update(TaskKernel& k, uint32_t ticks_in_period) {
     TimerList& l = impl_->list;
@@ -165,9 +175,15 @@ MsTimers::~MsTimers() = default;
 uint32_t MsTimers::add(TaskId target, uint32_t period_ms, uint32_t flags) {
     return impl_->list.add(target, period_ms, flags);
 }
-void MsTimers::remove(uint32_t handle) { impl_->list.remove(handle); }
-void MsTimers::remove_all(TaskId target) { impl_->list.remove_all(target); }
-void MsTimers::set_paused(uint32_t handle, bool paused) { impl_->list.set_paused(handle, paused); }
+void MsTimers::remove(uint32_t handle) {
+    impl_->list.remove(handle);
+}
+void MsTimers::remove_all(TaskId target) {
+    impl_->list.remove_all(target);
+}
+void MsTimers::set_paused(uint32_t handle, bool paused) {
+    impl_->list.set_paused(handle, paused);
+}
 
 void MsTimers::update(TaskKernel& k, uint32_t elapsed_ms, uint64_t total_ms) {
     TimerList& l = impl_->list;

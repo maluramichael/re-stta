@@ -21,14 +21,14 @@
 namespace restta::game::units {
 
 struct TypeEntry {
-    std::string_view name;            // +0x00 "ST_UNIT_TYPE_..." (Schlüssel in .plt und interface.txt)
-    int32_t class_id = 0;             // +0x04 Index in die Klassentabelle 0x869f3c (table_entry_set_537960)
-    std::string_view model;           // +0x08 Modellkürzel; leer bei Nullzeiger
-    uint32_t mount_bits = 0;          // +0x0c Tragepunktbits
-    TypeId default_weapon = kNoType;  // +0x10 Vorgabewaffe (Typindex oder -1)
-    TypeId default_weapon2 = kNoType; // +0x14 zweite Vorgabewaffe
-    TypeId default_tech = kNoType;    // +0x18 Vorgabetechnik
-    TypeId default_tech2 = kNoType;   // +0x1c zweite Vorgabetechnik
+    std::string_view name;             // +0x00 "ST_UNIT_TYPE_..." (Schlüssel in .plt und interface.txt)
+    int32_t class_id = 0;              // +0x04 Index in die Klassentabelle 0x869f3c (table_entry_set_537960)
+    std::string_view model;            // +0x08 Modellkürzel; leer bei Nullzeiger
+    uint32_t mount_bits = 0;           // +0x0c Tragepunktbits
+    TypeId default_weapon = kNoType;   // +0x10 Vorgabewaffe (Typindex oder -1)
+    TypeId default_weapon2 = kNoType;  // +0x14 zweite Vorgabewaffe
+    TypeId default_tech = kNoType;     // +0x18 Vorgabetechnik
+    TypeId default_tech2 = kNoType;    // +0x1c zweite Vorgabetechnik
 };
 
 // Die kTypeCount Einträge, Index = TypeId (Paket w4-typkatalog).

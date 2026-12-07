@@ -44,23 +44,62 @@ constexpr std::array<C1m1aDialogue, kC1m1aDialogueCount> kDialogues = {{
 }};
 
 constexpr std::array<C1m1aCameraKey, kC1m1aCameraKeyCount> kCameraKeys = {{
-    {0x57a938, {563.801025f, 335.35199f, 124.336998f}, 0x57a980,
+    {0x57a938,
+     {563.801025f, 335.35199f, 124.336998f},
+     0x57a980,
      {0.298049986f, 0.522482991f, 0.693898022f, 0.395832986f}},
-    {0x57a944, {182.481003f, 363.186005f, 68.336998f}, 0x57a990,
+    {0x57a944,
+     {182.481003f, 363.186005f, 68.336998f},
+     0x57a990,
      {-0.157812998f, 0.516390979f, 0.804935992f, -0.245994002f}},
-    {0x57a950, {170.959f, 279.64801f, 12.9809999f}, 0x57a9a0,
+    {0x57a950,
+     {170.959f, 279.64801f, 12.9809999f},
+     0x57a9a0,
      {-0.474671006f, 0.468827009f, 0.523456991f, -0.529982984f}},
 }};
 
 constexpr float kPi = 3.14159265358979f;
 
 constexpr std::array<C1m1aRestart, kC1m1aRestartCount> kRestarts = {{
-    {3, 4, 0x57a8ac, {330.0f, 279.700012f, 6.4000001f}, 0x57a8dc, {1.0f, 0.0f, 0.0f}, 0x57a904, kPi / 2, 0x57a910, "Wall4",
-     0xafddffffu, 0, 12},
-    {5, 6, 0x57a8b8, {400.200012f, 200.0f, 6.4000001f}, 0x57a8e8, {0.0f, -1.0f, 0.0f}, 0x57a908, 0.0f, 0x57a914, "Wall5",
-     0xa7bbffffu, 1, 13},
-    {7, 8, 0x57a8c4, {221.0f, 145.0f, 6.4000001f}, 0x57a8f4, {0.0f, 1.0f, 0.0f}, 0x57a90c, kPi, 0x57a918, "Wall7",
-     0xa76fffffu, 2, 14},
+    {3,
+     4,
+     0x57a8ac,
+     {330.0f, 279.700012f, 6.4000001f},
+     0x57a8dc,
+     {1.0f, 0.0f, 0.0f},
+     0x57a904,
+     kPi / 2,
+     0x57a910,
+     "Wall4",
+     0xafddffffu,
+     0,
+     12},
+    {5,
+     6,
+     0x57a8b8,
+     {400.200012f, 200.0f, 6.4000001f},
+     0x57a8e8,
+     {0.0f, -1.0f, 0.0f},
+     0x57a908,
+     0.0f,
+     0x57a914,
+     "Wall5",
+     0xa7bbffffu,
+     1,
+     13},
+    {7,
+     8,
+     0x57a8c4,
+     {221.0f, 145.0f, 6.4000001f},
+     0x57a8f4,
+     {0.0f, 1.0f, 0.0f},
+     0x57a90c,
+     kPi,
+     0x57a918,
+     "Wall7",
+     0xa76fffffu,
+     2,
+     14},
 }};
 
 constexpr C1m1aValues kValues = {
@@ -86,7 +125,9 @@ constexpr C1m1aValues kValues = {
 
 }  // namespace
 
-std::span<const C1m1aDialogue> c1m1a_dialogues() { return kDialogues; }
+std::span<const C1m1aDialogue> c1m1a_dialogues() {
+    return kDialogues;
+}
 
 const C1m1aDialogue* c1m1a_dialogue(int number) {
     for (const C1m1aDialogue& d : kDialogues)
@@ -94,8 +135,14 @@ const C1m1aDialogue* c1m1a_dialogue(int number) {
     return nullptr;
 }
 
-std::span<const C1m1aCameraKey> c1m1a_camera_keys() { return kCameraKeys; }
-std::span<const C1m1aRestart> c1m1a_restarts() { return kRestarts; }
-const C1m1aValues& c1m1a_values() { return kValues; }
+std::span<const C1m1aCameraKey> c1m1a_camera_keys() {
+    return kCameraKeys;
+}
+std::span<const C1m1aRestart> c1m1a_restarts() {
+    return kRestarts;
+}
+const C1m1aValues& c1m1a_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

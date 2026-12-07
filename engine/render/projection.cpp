@@ -52,9 +52,12 @@ Argb additive_colour(Argb colour, float depth) {
 
 float depth_bias(BlendMode mode) {
     switch (mode) {
-        case BlendMode::Additive2: return kDepthBiasAdditive2;
-        case BlendMode::Alpha7: return kDepthBiasAlpha7;
-        default: return 0.0f;
+        case BlendMode::Additive2:
+            return kDepthBiasAdditive2;
+        case BlendMode::Alpha7:
+            return kDepthBiasAlpha7;
+        default:
+            return 0.0f;
     }
 }
 

@@ -39,10 +39,14 @@ namespace restta::game::units {
 namespace {
 
 // Text, den nur die Exe enthält (keine Zeile in LocaleData).
-constexpr PresetText exe_text(uint32_t address) { return PresetText{address, -1}; }
+constexpr PresetText exe_text(uint32_t address) {
+    return PresetText{address, -1};
+}
 constexpr PresetText kJohnny{0x58b780, 471};
 
-constexpr PresetUnit unit(PresetText name, int32_t rank, int32_t face) { return PresetUnit{name, rank, face}; }
+constexpr PresetUnit unit(PresetText name, int32_t rank, int32_t face) {
+    return PresetUnit{name, rank, face};
+}
 
 // Die zwölf Plätze 36..47 der Vorlagen 1 und 3 (Tabellen 0x593310 und 0x593870 sind ab Platz 36 gleich).
 constexpr void fill_squad_36(PresetUnits& t) {
@@ -133,8 +137,8 @@ constexpr PlatoonPreset kPresets[kPresetCount] = {
 
 constexpr PresetUnits kTemplate = make_template();
 
-// 0x4af2a2 (which 1 oder 3) bis 0x4af38a: Zeile a = 0x73c8 (Typ 190) für die Plätze 36..40, c = 0x6798 (170) für 41 und 47,
-// b = 0x65c4 (167) für 42..46; Reihenfolge der Aufrufe wie hier.
+// 0x4af2a2 (which 1 oder 3) bis 0x4af38a: Zeile a = 0x73c8 (Typ 190) für die Plätze 36..40, c = 0x6798 (170) für 41 und
+// 47, b = 0x65c4 (167) für 42..46; Reihenfolge der Aufrufe wie hier.
 constexpr PresetWeapon kExtraWeapons[] = {
     {36, 190}, {37, 190}, {38, 190}, {39, 190}, {40, 190}, {41, 170},
     {42, 167}, {43, 167}, {44, 167}, {45, 167}, {46, 167}, {47, 170},
@@ -268,13 +272,21 @@ constexpr FaceEntry kFaces[kFaceCount] = {
 
 }  // namespace
 
-std::span<const PlatoonPreset> platoon_presets() { return kPresets; }
+std::span<const PlatoonPreset> platoon_presets() {
+    return kPresets;
+}
 
-const PresetUnits& template_units() { return kTemplate; }
+const PresetUnits& template_units() {
+    return kTemplate;
+}
 
-std::span<const PresetWeapon> preset_extra_weapons() { return kExtraWeapons; }
+std::span<const PresetWeapon> preset_extra_weapons() {
+    return kExtraWeapons;
+}
 
-std::span<const FaceEntry> face_table() { return kFaces; }
+std::span<const FaceEntry> face_table() {
+    return kFaces;
+}
 
 bool face_is_female(int face) {
     if (face < 0 || face >= kFaceCount) return false;  // ABWEICHUNG siehe preset_table.h

@@ -12,13 +12,15 @@ namespace {
 
 bool is_modifier(uint8_t k) {
     switch (static_cast<Key>(k)) {
-    case Key::LeftShift:
-    case Key::RightShift:
-    case Key::LeftCtrl:
-    case Key::RightCtrl:
-    case Key::LeftAlt:
-    case Key::RightAlt: return true;
-    default: return false;
+        case Key::LeftShift:
+        case Key::RightShift:
+        case Key::LeftCtrl:
+        case Key::RightCtrl:
+        case Key::LeftAlt:
+        case Key::RightAlt:
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -33,7 +35,9 @@ uint8_t mods_of(const std::array<bool, 256>& down) {
 
 }  // namespace
 
-InputSampler::InputSampler() { clamp_cursor(); }
+InputSampler::InputSampler() {
+    clamp_cursor();
+}
 
 void InputSampler::set_cursor_area(const Rect& area) {
     area_ = area;
@@ -77,94 +81,100 @@ void InputSampler::remember_yz() {
 void InputSampler::on_event(const platform::Event& e) {
     using platform::EventType;
     switch (e.type) {
-    case EventType::KeyDown: {
-        const uint8_t k = key_index(e.key);
-        if (k == 0) break;
-        if (muted_[k]) {
-            if (e.repeat) break;  // weiter gehalten seit clear_keys
-            muted_[k] = false;    // neuer Druck ohne gemeldetes Loslassen
-        }
-        if (down_[k]) break;
-        down_[k] = true;
-        if (e.repeat) {
-            // Taste war schon gehalten, bevor wir sie sahen (z.B. beim Fokusgewinn): gehalten ohne Kante.
-            if (k == key_index(Key::Y) || k == key_index(Key::Z)) remember_yz();
+        case EventType::KeyDown: {
+            const uint8_t k = key_index(e.key);
+            if (k == 0) break;
+            if (muted_[k]) {
+                if (e.repeat) break;  // weiter gehalten seit clear_keys
+                muted_[k] = false;    // neuer Druck ohne gemeldetes Loslassen
+            }
+            if (down_[k]) break;
+            down_[k] = true;
+            if (e.repeat) {
+                // Taste war schon gehalten, bevor wir sie sahen (z.B. beim Fokusgewinn): gehalten ohne Kante.
+                if (k == key_index(Key::Y) || k == key_index(Key::Z)) remember_yz();
+                break;
+            }
+            pressed_[k] = true;
+            presses_.push_back(e.key);
             break;
         }
-        pressed_[k] = true;
-        presses_.push_back(e.key);
-        break;
-    }
-    case EventType::KeyUp: {
-        const uint8_t k = key_index(e.key);
-        if (k == 0) break;
-        if (muted_[k]) {
-            muted_[k] = false;
+        case EventType::KeyUp: {
+            const uint8_t k = key_index(e.key);
+            if (k == 0) break;
+            if (muted_[k]) {
+                muted_[k] = false;
+                break;
+            }
+            if (!down_[k]) break;
+            down_[k] = false;
+            released_[k] = true;
             break;
         }
-        if (!down_[k]) break;
-        down_[k] = false;
-        released_[k] = true;
-        break;
-    }
-    case EventType::Text: {
-        const uint8_t c = cp1252_from_unicode(e.codepoint);
-        if (c != 0) text_.push_back(static_cast<char>(c));
-        break;
-    }
-    case EventType::MouseMove:
-        window_x_ = e.x;
-        window_y_ = e.y;
-        break;
-    case EventType::MouseDown: {
-        window_x_ = e.x;
-        window_y_ = e.y;
-        const uint8_t b = static_cast<uint8_t>(e.button & ~buttons_);
-        buttons_ = static_cast<uint8_t>(buttons_ | b);
-        button_pressed_ = static_cast<uint8_t>(button_pressed_ | b);
-        break;
-    }
-    case EventType::MouseUp: {
-        window_x_ = e.x;
-        window_y_ = e.y;
-        const uint8_t b = static_cast<uint8_t>(e.button & buttons_);
-        buttons_ = static_cast<uint8_t>(buttons_ & ~b);
-        button_released_ = static_cast<uint8_t>(button_released_ | b);
-        break;
-    }
-    case EventType::MouseWheel: wheel_ += e.wheel; break;
-    case EventType::MouseDelta:
-        dx_ += e.dx;
-        dy_ += e.dy;
-        if (relative_) {
-            // Original 0x532e30: Cursor += Rohbewegung, geklemmt auf [min, min + Größe - 1].
-            cursor_x_ += e.dx * scale_;
-            cursor_y_ += e.dy * scale_;
-            clamp_cursor();
+        case EventType::Text: {
+            const uint8_t c = cp1252_from_unicode(e.codepoint);
+            if (c != 0) text_.push_back(static_cast<char>(c));
+            break;
         }
-        break;
-    case EventType::FocusGained: focused_ = true; break;
-    case EventType::FocusLost:
-        // Ohne Fokus kommen keine Loslass-Ereignisse mehr: alles los, ohne Loslass-Kanten, weil die meisten Befehle
-        // auf Loslassen reagieren (eingabe.md 3.2) und Alt+Tab sonst Befehle auslöste oder Ziehen beendete.
-        // Das Original liest ohne aktives Fenster gar nicht (app_is_active 0x533b10 in 0x532e30).
-        focused_ = false;
-        focus_lost_ = true;
-        down_.fill(false);
-        pressed_.fill(false);
-        released_.fill(false);
-        muted_.fill(false);
-        presses_.clear();
-        text_.clear();
-        buttons_ = button_pressed_ = button_released_ = 0;
-        remember_yz();
-        break;
-    case EventType::Resized:
-        client_w_ = e.x;
-        client_h_ = e.y;
-        break;
-    case EventType::Quit: break;
-    case EventType::DisplayToggle: break;  // Alt+Enter gehört der Anzeige (app/display_control.h), keine Taste
+        case EventType::MouseMove:
+            window_x_ = e.x;
+            window_y_ = e.y;
+            break;
+        case EventType::MouseDown: {
+            window_x_ = e.x;
+            window_y_ = e.y;
+            const uint8_t b = static_cast<uint8_t>(e.button & ~buttons_);
+            buttons_ = static_cast<uint8_t>(buttons_ | b);
+            button_pressed_ = static_cast<uint8_t>(button_pressed_ | b);
+            break;
+        }
+        case EventType::MouseUp: {
+            window_x_ = e.x;
+            window_y_ = e.y;
+            const uint8_t b = static_cast<uint8_t>(e.button & buttons_);
+            buttons_ = static_cast<uint8_t>(buttons_ & ~b);
+            button_released_ = static_cast<uint8_t>(button_released_ | b);
+            break;
+        }
+        case EventType::MouseWheel:
+            wheel_ += e.wheel;
+            break;
+        case EventType::MouseDelta:
+            dx_ += e.dx;
+            dy_ += e.dy;
+            if (relative_) {
+                // Original 0x532e30: Cursor += Rohbewegung, geklemmt auf [min, min + Größe - 1].
+                cursor_x_ += e.dx * scale_;
+                cursor_y_ += e.dy * scale_;
+                clamp_cursor();
+            }
+            break;
+        case EventType::FocusGained:
+            focused_ = true;
+            break;
+        case EventType::FocusLost:
+            // Ohne Fokus kommen keine Loslass-Ereignisse mehr: alles los, ohne Loslass-Kanten, weil die meisten Befehle
+            // auf Loslassen reagieren (eingabe.md 3.2) und Alt+Tab sonst Befehle auslöste oder Ziehen beendete.
+            // Das Original liest ohne aktives Fenster gar nicht (app_is_active 0x533b10 in 0x532e30).
+            focused_ = false;
+            focus_lost_ = true;
+            down_.fill(false);
+            pressed_.fill(false);
+            released_.fill(false);
+            muted_.fill(false);
+            presses_.clear();
+            text_.clear();
+            buttons_ = button_pressed_ = button_released_ = 0;
+            remember_yz();
+            break;
+        case EventType::Resized:
+            client_w_ = e.x;
+            client_h_ = e.y;
+            break;
+        case EventType::Quit:
+            break;
+        case EventType::DisplayToggle:
+            break;  // Alt+Enter gehört der Anzeige (app/display_control.h), keine Taste
     }
 }
 

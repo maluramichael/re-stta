@@ -49,7 +49,8 @@
 
 namespace restta::mission::scripts {
 
-// 0: SS1 (0x572308), 1: SS2, 2: SS3, 3: SS4, 4: SS5, 5: SS6a, 6: SS6b, 7: SS8 (zwei Zeilen), 8: SS9, 9: SS9b (0x5723f0).
+// 0: SS1 (0x572308), 1: SS2, 2: SS3, 3: SS4, 4: SS5, 5: SS6a, 6: SS6b, 7: SS8 (zwei Zeilen), 8: SS9, 9: SS9b
+// (0x5723f0).
 std::span<const C2Dialogue> c2m4_dialogues();
 
 enum C2m4Sequence : int {
@@ -59,7 +60,7 @@ enum C2m4Sequence : int {
     kC2m4SeqSs5,       // Funkstation
     kC2m4SeqRetIn,
     kC2m4SeqRetOut,
-    kC2m4SeqFarmIn,                      // + Hof 0..5
+    kC2m4SeqFarmIn,                        // + Hof 0..5
     kC2m4SeqFarmOut = kC2m4SeqFarmIn + 6,  // + Hof 0..5
 };
 std::span<const C2Sequence> c2m4_sequences();
@@ -127,11 +128,11 @@ public:
         int state = 1;
         float timer = 0.0f;
         std::array<game::units::UnitId, kSettlers> settlers{};  // kNoUnit: tot oder nie angelegt
-        int count = 0;       // lebende Siedler (+0x34)
-        int inside = 0;      // im Haus (+0x38)
-        int pending = 0;     // draußen bzw. noch im Schiff (+0x3c)
-        int next = -1;       // zuletzt losgeschickter Platz (+0x44)
-        uint32_t arrived = 0;  // je Platz schon angekommen (+0x7c)
+        int count = 0;                                          // lebende Siedler (+0x34)
+        int inside = 0;                                         // im Haus (+0x38)
+        int pending = 0;                                        // draußen bzw. noch im Schiff (+0x3c)
+        int next = -1;                                          // zuletzt losgeschickter Platz (+0x44)
+        uint32_t arrived = 0;                                   // je Platz schon angekommen (+0x7c)
         float dome_down = -1.0f;
         float attack = 0.0f;
     };
@@ -160,40 +161,40 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void begin(ScriptHost& host);                        // c2m4_begin_mission_4c6bd0
-    void update(ScriptHost& host, float seconds);        // c2m4_update_4c6760
-    void say(ScriptHost& host, int number);              // sample_stop_send_1713_4c7800
-    void show(ScriptHost& host, int n);                  // Zieltext 0x2fa + n
-    void show_farms(ScriptHost& host);                   // Zieltext 0x300 mit der Zahl der offenen Baken
-    void wave(ScriptHost& host, int id);                 // handles_notify_5b8374_4f1880
-    void bring_crew(ScriptHost& host);                   // 0x92c im Zustand 2
-    void wake_munroe(ScriptHost& host);                  // 0x927
+    void begin(ScriptHost& host);                             // c2m4_begin_mission_4c6bd0
+    void update(ScriptHost& host, float seconds);             // c2m4_update_4c6760
+    void say(ScriptHost& host, int number);                   // sample_stop_send_1713_4c7800
+    void show(ScriptHost& host, int n);                       // Zieltext 0x2fa + n
+    void show_farms(ScriptHost& host);                        // Zieltext 0x300 mit der Zahl der offenen Baken
+    void wave(ScriptHost& host, int id);                      // handles_notify_5b8374_4f1880
+    void bring_crew(ScriptHost& host);                        // 0x92c im Zustand 2
+    void wake_munroe(ScriptHost& host);                       // 0x927
     void init_farm(ScriptHost& host, int i, bool retrieval);  // fn_4c7e50
-    void create_settlers(ScriptHost& host, int i);       // c2m4_farm_create_settlers_4c8a80
+    void create_settlers(ScriptHost& host, int i);            // c2m4_farm_create_settlers_4c8a80
     void farm_event(ScriptHost& host, int i, uint32_t event);
     void farm_update(ScriptHost& host, int i, float seconds);
     void farm_arrivals(ScriptHost& host, int i);
     // c2m4_farm_release_settler_4c8ca0: Ziel Haus, Landeplatz bzw. Munroe, from = Platz vorher (leer: bleibt).
     void release(ScriptHost& host, Farm& f, vec3 to, const vec3* from, int& counter);
 
-    uint32_t bits_ = 0;          // +0x00
-    int state_ = 0;              // +0xd0
-    float timer_ = 0.0f;         // +0xc4
-    float quiet_ = 0.0f;         // +0x10c
-    float complaint_ = 0.0f;     // +0xc8
-    int complaints_ = 0;         // +0x610
-    int comments_ = 0;           // +0x608
-    int death_comments_ = 0;     // +0x60c
-    int beacons_ = 0;            // +0x154
-    int visits_ = 0;             // +0x158
-    int cameramen_dead_ = 0;     // +0x134
-    uint32_t cameras_seen_ = 0;  // +0x604
-    bool crew_here_ = false;     // Munroe ist ausgestiegen
-    vec3 drop_{};                // +0x9c: Landestelle
-    game::units::UnitId munroe_ = game::units::kNoUnit;                 // +0x120
-    std::array<game::units::UnitId, 3> cameramen_{};                    // +0x124
-    game::units::UnitId engineer_ = game::units::kNoUnit;               // +0x148
-    std::array<Farm, kFarms> farms_{};                                  // +0x15c
+    uint32_t bits_ = 0;                                    // +0x00
+    int state_ = 0;                                        // +0xd0
+    float timer_ = 0.0f;                                   // +0xc4
+    float quiet_ = 0.0f;                                   // +0x10c
+    float complaint_ = 0.0f;                               // +0xc8
+    int complaints_ = 0;                                   // +0x610
+    int comments_ = 0;                                     // +0x608
+    int death_comments_ = 0;                               // +0x60c
+    int beacons_ = 0;                                      // +0x154
+    int visits_ = 0;                                       // +0x158
+    int cameramen_dead_ = 0;                               // +0x134
+    uint32_t cameras_seen_ = 0;                            // +0x604
+    bool crew_here_ = false;                               // Munroe ist ausgestiegen
+    vec3 drop_{};                                          // +0x9c: Landestelle
+    game::units::UnitId munroe_ = game::units::kNoUnit;    // +0x120
+    std::array<game::units::UnitId, 3> cameramen_{};       // +0x124
+    game::units::UnitId engineer_ = game::units::kNoUnit;  // +0x148
+    std::array<Farm, kFarms> farms_{};                     // +0x15c
 };
 
 }  // namespace restta::mission::scripts

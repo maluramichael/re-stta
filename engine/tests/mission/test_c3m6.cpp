@@ -23,8 +23,8 @@ struct Run : C3mRun<C3m6Script> {
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
-        host.nodes = {{"B1", {1040, 110, 58}}, {"B2", {1050, 110, 58}}, {"B3", {1060, 110, 58}},
-                      {"MAJOR", {1070, 110, 58}}};
+        host.nodes = {
+            {"B1", {1040, 110, 58}}, {"B2", {1050, 110, 58}}, {"B3", {1060, 110, 58}}, {"MAJOR", {1070, 110, 58}}};
         make_team({100, 100, 20});
         const C3m6Values& v = c3m6_values();
         for (int i = 0; i < 3; ++i) plasma.push_back(add(v.plasma_type, Side::Computer, UnitKind::Bug, {500, 500, 20}));

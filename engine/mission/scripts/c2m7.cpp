@@ -25,7 +25,9 @@ using game::units::UnitKind;
 
 constexpr uint32_t kBusy = game::units::UnitNoSelect | game::units::UnitScripted;  // 0x600000
 
-bool zombie(int32_t type) { return type >= 0x87 && type <= 0x8a; }
+bool zombie(int32_t type) {
+    return type >= 0x87 && type <= 0x8a;
+}
 
 }  // namespace
 
@@ -66,8 +68,8 @@ void C2m7Script::on_create(ScriptHost& host) {
     (void)spawn_bug(host, v.bridge_type, v.bridge, "Bridge", game::units::UnitNoSelect);
     const vec3 pen = node(host, "Pen2");
     for (int i = 0; i < kScientists; ++i) {
-        const vec3 at = {pen.x + static_cast<float>(i * 3 > 5 ? i * 3 - 6 : i * 3),
-                         pen.y + (i * 3 > 5 ? 3.0f : 0.0f), pen.z};
+        const vec3 at = {pen.x + static_cast<float>(i * 3 > 5 ? i * 3 - 6 : i * 3), pen.y + (i * 3 > 5 ? 3.0f : 0.0f),
+                         pen.z};
         scientists_[static_cast<size_t>(i)] =
             spawn_soldier(host, host.rng().next() % 2 ? 0x8d : 0x8c, at, 0.0f, "Scientist", kBusy);
     }
@@ -76,7 +78,9 @@ void C2m7Script::on_create(ScriptHost& host) {
     start(host, kC2m7SeqDropShip);
 }
 
-void C2m7Script::on_destroy(ScriptHost& host) { host.log("C2M7: Destroy!"); }  // 0x571994
+void C2m7Script::on_destroy(ScriptHost& host) {
+    host.log("C2M7: Destroy!");
+}  // 0x571994
 
 void C2m7Script::follow(ScriptHost& host, UnitId unit, float seconds) {
     signal(host, kSignalC2m7Camera, 0, 0, unit, {}, seconds);
@@ -169,7 +173,8 @@ void C2m7Script::on_frame(ScriptHost& host, double seconds) {
         signal(host, kSignalC2m7Storm);
     }
     const Unit* bishop = host.units().find(bishop_);
-    if ((bits_ & kC2m7Ss4) && bishop && bishop->alive() && distance(bishop->position, node(host, "Fight")) < v.fight_radius)
+    if ((bits_ & kC2m7Ss4) && bishop && bishop->alive() &&
+        distance(bishop->position, node(host, "Fight")) < v.fight_radius)
         start_fight(host);
     if ((bits_ & kC2m7Ss8Over) && !(bits_ & kC2m7Chameleons) && timer_ > 10.0f) {
         bits_ |= kC2m7Chameleons;
@@ -254,7 +259,8 @@ void C2m7Script::on_frame(ScriptHost& host, double seconds) {
                 timer_ = 0.0f;
             }
             break;
-        default: break;
+        default:
+            break;
     }
 
     // Nach dem Beginn von SS8: Dialog, 25 s später übernimmt das Gehirn Bishop.
@@ -406,7 +412,9 @@ void C2m7Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m7Script::on_retrieval_called(ScriptHost& host) { start(host, kC2m7SeqRetIn); }
+void C2m7Script::on_retrieval_called(ScriptHost& host) {
+    start(host, kC2m7SeqRetIn);
+}
 
 std::string C2m7Script::state_lines() const {
     char buf[200];
@@ -417,6 +425,8 @@ std::string C2m7Script::state_lines() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c2m7() { return std::make_unique<C2m7Script>(); }
+std::unique_ptr<MissionScript> make_c2m7() {
+    return std::make_unique<C2m7Script>();
+}
 
 }  // namespace restta::mission::scripts

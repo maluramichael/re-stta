@@ -78,11 +78,11 @@ using StrikeStats = std::array<SlotStats, kStrikeTeamSlots>;
 
 // Stand des Einsatzes für die Kampagne (Original: Block 0x5b7bd8 und Flag 2 an den gefallenen Soldaten).
 struct CampaignResult {
-    std::string level;                         // gespielter Level (Zug +0xd8 vor dem Fortschreiben)
-    bool won = false;                          // Ergebnis 1; nur dann legt die Wurzel Modus 1 an
-    int retries = 0;                           // 0x5cee08: Neustarts; ungleich 0 gibt keine Punkte
-    std::array<bool, kStrikeTeamSlots> dead{}; // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
-    StrikeStats stats{};                       // Werteblöcke je Platz 36 + i
+    std::string level;                          // gespielter Level (Zug +0xd8 vor dem Fortschreiben)
+    bool won = false;                           // Ergebnis 1; nur dann legt die Wurzel Modus 1 an
+    int retries = 0;                            // 0x5cee08: Neustarts; ungleich 0 gibt keine Punkte
+    std::array<bool, kStrikeTeamSlots> dead{};  // Soldat auf Platz 36 + i gefallen (Flag 2, 0x4ef46b)
+    StrikeStats stats{};                        // Werteblöcke je Platz 36 + i
 };
 
 // Punkte nach Tötungen (Tabelle 0x56d3c0, 8 Paare int32: Höchstzahl, Punkte; score_rating_4b18f0 nimmt das erste
@@ -110,8 +110,8 @@ inline constexpr int kRecruitMaleNames = 0x4f;
 inline constexpr int kRecruitFemaleNames = 0x2f;
 using RecruitNameSource = std::function<std::optional<std::string>(bool female, int first, int last)>;
 
-inline constexpr std::string_view kCampaignDiagNoName = "campaign.no_name";      // Rekrut ohne Namen aus der Quelle
-inline constexpr std::string_view kCampaignDiagNoStart = "campaign.no_starters"; // 0x4b18f0 teilt durch 0
+inline constexpr std::string_view kCampaignDiagNoName = "campaign.no_name";       // Rekrut ohne Namen aus der Quelle
+inline constexpr std::string_view kCampaignDiagNoStart = "campaign.no_starters";  // 0x4b18f0 teilt durch 0
 
 // Tabellen, die das Fortschreiben braucht (wie das Front End sie für neue Züge lädt, ui/frontend/frontend_screen.cpp).
 struct CampaignTables {
@@ -150,8 +150,8 @@ int score_rating(const units::PlatoonSoldiers& before, const units::PlatoonSoldi
 //   2. HP (+0x68) += 2 * (Stufe neu - Stufe alt), Stufen aus level_for_experience.
 //   3. Ist der Rang der neuen Stufe höher als der Rang (table_field_c_gt_field54_4ae600): vom Zielrang abwärts bis über
 //      den jetzigen Rang den ersten Rang, dessen Höchstzahl (rank_limit, 0x56cfd8) im ganzen Zug (57 Plätze,
-//      0x4ae620) noch nicht erreicht ist; dann apply_ranks (0x4ae720) und Anzug ablegen (unit_reset_field4c_notify_4b1390:
-//      +0x4c = -1, assign_type mit dem wirksamen Typ und den Aufrüstungen des Zugs).
+//      0x4ae620) noch nicht erreicht ist; dann apply_ranks (0x4ae720) und Anzug ablegen
+//      (unit_reset_field4c_notify_4b1390: +0x4c = -1, assign_type mit dem wirksamen Typ und den Aufrüstungen des Zugs).
 //   4. Tötungen (+0x78) += stats.kills, Einsätze (+0x80) += 1.
 //   5. Level c1m3 (0x58b2d8), c2m2 (0x58b2d0), c3m3 (0x58b2c8): Auszeichnung 0, 1, 2 (+0x98, +0x9c, +0xa0) = 1.
 //   6. Tötungen > 20 und Auszeichnung 3 frei: STR * 1.2, Auszeichnung 3 = 1. Einsätze > 10 und Auszeichnung 4 frei:
@@ -194,9 +194,9 @@ struct Debriefing {
     int fallen = 0;                 // freigegebene Plätze (Gefallene ohne Flag 8)
 };
 
-// Nachbesprechung beginnen wie debriefing_score_platoon_51f9b0. platoon: Zug vor dem Einsatz (inplay.plt), result: Stand
-// des Einsatzes. rng zieht wie das Original ein rand() je belegtem Platz (Kopie über unit_new_4aef70) und die Zahlen
-// der Rekruten. Logzeilen 0x58b260 bzw. 0x58b21c.
+// Nachbesprechung beginnen wie debriefing_score_platoon_51f9b0. platoon: Zug vor dem Einsatz (inplay.plt), result:
+// Stand des Einsatzes. rng zieht wie das Original ein rand() je belegtem Platz (Kopie über unit_new_4aef70) und die
+// Zahlen der Rekruten. Logzeilen 0x58b260 bzw. 0x58b21c.
 Debriefing begin_debriefing(const game_data::PlatoonFile& platoon, const CampaignResult& result,
                             const CampaignTables& t, MsvcRand& rng, Diagnostics* diag = nullptr);
 
@@ -234,20 +234,20 @@ game_data::PlatoonFile advance_campaign(const game_data::PlatoonFile& platoon, c
 // übrigen Soldaten in den Zustand 2 (ORIGINAL: der einzige Tastenweg des Front Ends, Test in test_campaign.cpp).
 // Gefallene: advance_item_slot_51f8c0 gibt den gezeigten Soldaten zusätzlich im alten Zug frei (Nachricht 0x14 an die
 // Kampagne); hier bleibt der alte Zug für die Anzeige unverändert, er wird danach ohnehin verworfen (0x51fce0).
-inline constexpr float kTallyStartWait = 2.0f;           // 0x55c358
-inline constexpr float kTallyCountSeconds = 1.5f;        // 0x55c354
-inline constexpr float kTallyCountScale = 0.6666667f;    // 0x55c738 (0x3f2aaaab)
-inline constexpr float kTallyMedalFade = 0.5f;           // 0x55c308
-inline constexpr float kTallyPauseAfterCount = 0.5f;     // 0x3f000000 nach +0x2f0 (0x51f6e0)
-inline constexpr float kTallyPauseAfterMedal = 3.0f;     // 0x40400000 nach +0x2f0 (0x51f6e0)
-inline constexpr float kTallyPointsPerSecond = 50.0f;    // 0x55c52c
-inline constexpr int kTallyMedals = 8;                   // Felder +0x98..+0xb4 (find_next_differing_slot_51f840: i < 8)
-inline constexpr int kEffectMedal = 0x3d;                // neue Medaille (0x51f840)
-inline constexpr int kEffectFallen = 0x3e;               // Gefallener (0x51f8c0)
-inline constexpr int kEffectFallenFlag10 = 0x3f;         // Gefallener mit Flag 0x10
-inline constexpr int kEffectFallenFlag8 = 0x40;          // Gefallener mit Flag 8
-inline constexpr uint32_t kMedalGrey = 0xff323232;       // Medaille nicht verliehen (0x51f080)
-inline constexpr uint32_t kMedalWhite = 0xffffffff;      // Medaille verliehen
+inline constexpr float kTallyStartWait = 2.0f;         // 0x55c358
+inline constexpr float kTallyCountSeconds = 1.5f;      // 0x55c354
+inline constexpr float kTallyCountScale = 0.6666667f;  // 0x55c738 (0x3f2aaaab)
+inline constexpr float kTallyMedalFade = 0.5f;         // 0x55c308
+inline constexpr float kTallyPauseAfterCount = 0.5f;   // 0x3f000000 nach +0x2f0 (0x51f6e0)
+inline constexpr float kTallyPauseAfterMedal = 3.0f;   // 0x40400000 nach +0x2f0 (0x51f6e0)
+inline constexpr float kTallyPointsPerSecond = 50.0f;  // 0x55c52c
+inline constexpr int kTallyMedals = 8;                 // Felder +0x98..+0xb4 (find_next_differing_slot_51f840: i < 8)
+inline constexpr int kEffectMedal = 0x3d;              // neue Medaille (0x51f840)
+inline constexpr int kEffectFallen = 0x3e;             // Gefallener (0x51f8c0)
+inline constexpr int kEffectFallenFlag10 = 0x3f;       // Gefallener mit Flag 0x10
+inline constexpr int kEffectFallenFlag8 = 0x40;        // Gefallener mit Flag 8
+inline constexpr uint32_t kMedalGrey = 0xff323232;     // Medaille nicht verliehen (0x51f080)
+inline constexpr uint32_t kMedalWhite = 0xffffffff;    // Medaille verliehen
 
 // 0x51fd40: Aufrüstungen nach dem Level erlaubt (+0x300)? Nicht nach c3m7 (0x58b214) und c1m2 (0x56d458) und nicht
 // nach Neustarts (0x5cee08 != 0).
@@ -294,15 +294,15 @@ public:
 
 private:
     struct Entry {
-        bool present = false;            // Soldat im alten Zug (Block +0x18)
-        bool survived = false;           // Soldat im neuen Zug (+0x304)
-        uint32_t flags = 0;              // Flags im alten Zug (+0x44)
+        bool present = false;                        // Soldat im alten Zug (Block +0x18)
+        bool survived = false;                       // Soldat im neuen Zug (+0x304)
+        uint32_t flags = 0;                          // Flags im alten Zug (+0x44)
         std::array<int32_t, kTallyMedals> before{};  // +0x98.. im alten Zug
         std::array<int32_t, kTallyMedals> after{};   // im neuen Zug
     };
-    int advance(std::vector<int>* effects);       // advance_item_slot_51f8c0
-    int next_medal(std::vector<int>* effects);    // find_next_differing_slot_51f840
-    void finish();                                // obj_mode_init_51fd40
+    int advance(std::vector<int>* effects);                 // advance_item_slot_51f8c0
+    int next_medal(std::vector<int>* effects);              // find_next_differing_slot_51f840
+    void finish();                                          // obj_mode_init_51fd40
     void update(float seconds, std::vector<int>* effects);  // obj_mode_update_51f6e0
 
     std::array<Entry, kStrikeTeamSlots> entries_{};
@@ -332,8 +332,8 @@ private:
 enum class UpgradeRow : int { Locked = 0, Bought = 1, Affordable = 2, TooExpensive = 3 };
 inline constexpr uint32_t kUpgradeRowColours[4] = {0xff646464, 0xff008000, 0xff00e600, 0xffc80000};
 
-UpgradeRow upgrade_row(const game_data::PlatoonFile& before, const game_data::PlatoonFile& after, int row,
-                       bool allowed, const game_data::UnitTypeLookup& types, const units::LoadoutRules& rules = {});
+UpgradeRow upgrade_row(const game_data::PlatoonFile& before, const game_data::PlatoonFile& after, int row, bool allowed,
+                       const game_data::UnitTypeLookup& types, const units::LoadoutRules& rules = {});
 // Kauf oder Rückgabe; true, wenn sich der Zug geändert hat. [UPGRADES] bleibt bei einer Änderung nach Typnummer
 // geordnet (fn_4afa00 schreibt die Merker in Typreihenfolge).
 bool toggle_upgrade(game_data::PlatoonFile& after, int row, const game_data::UnitTypeLookup& types,
@@ -405,10 +405,10 @@ void default_tech(units::Soldier& s, const units::PlatoonUpgrades& up, const uni
 // Was die Regeln lesen. limits sind Level +0x90 und +0x94 (Leveltabelle 0x596478).
 struct TeamContext {
     const units::LoadoutContext& loadout;
-    const game_data::InterfaceTable& it;       // missions/<level>/interface.txt
-    const units::PlatoonUpgrades& upgrades;    // [UPGRADES] des Zugs
-    int max_units = 0;                         // Plätze 36..53
-    int max_leaders = 0;                       // Plätze 54..56
+    const game_data::InterfaceTable& it;     // missions/<level>/interface.txt
+    const units::PlatoonUpgrades& upgrades;  // [UPGRADES] des Zugs
+    int max_units = 0;                       // Plätze 36..53
+    int max_leaders = 0;                     // Plätze 54..56
 };
 
 inline constexpr int kStrikeLeaderFirstSlot = kStrikeTeamFirstSlot + kStrikeRankSlots;  // 54 (0x36)
@@ -419,8 +419,8 @@ int worst_slot(const units::PlatoonSoldiers& soldiers, int first, int count);
 
 // Nächster Spezialistentyp für den Soldaten wie find_entry_side_up_accepted_4b0df0 (step 1, ab specialist + 1) bzw.
 // find_entry_side_down_accepted_4b0ec0 (step -1, ab specialist - 1, nie unter 0): Typen mit (Flags & 0x11) == 0x11 und
-// (Flags & 0x28) == 0 (find_active_entry_up_4b0cf0), Geschlecht wie das Gesicht (Flag 2), nicht [excluded]. kNoType ohne
-// Treffer oder wenn der Soldat kein Spezialist ist.
+// (Flags & 0x28) == 0 (find_active_entry_up_4b0cf0), Geschlecht wie das Gesicht (Flag 2), nicht [excluded]. kNoType
+// ohne Treffer oder wenn der Soldat kein Spezialist ist.
 units::TypeId next_specialist(const units::Soldier& s, int step, const TeamContext& ctx);
 // entry_apply_side_up_521920 / _down_521970: den nächsten Typ zuweisen (unit_slot_assign_4aeec0). false ohne Treffer
 // oder ohne Spezialist.
@@ -439,9 +439,11 @@ bool move_soldier(units::PlatoonSoldiers& soldiers, int from, int to, const Team
 // Automatische Auswahl (autoselect_squad_521ae0):
 //   1. Plätze 36..53 auf max_units bringen: den schlechtesten in die Reserve, bzw. den besten der Reserve herein.
 //   2. [tech]: überzählige Gegenstände ablegen (Kampfgeschirr 203: dazu die Vorgabewaffen).
-//   3. [mandatory] Spezialisten (Flag 0x10): auf freie Führerplätze den besten der Reserve, sonst einen Führer umschulen.
+//   3. [mandatory] Spezialisten (Flag 0x10): auf freie Führerplätze den besten der Reserve, sonst einen Führer
+//   umschulen.
 //   4. [mandatory] Technik (Flag 0x20): in freie Technikplätze, sonst beim besten Soldaten.
-//   5. [mandatory] Waffen (Flag 8): beim ersten Soldaten, der sie tragen kann; sonst einem Anzugträger den Anzug nehmen.
+//   5. [mandatory] Waffen (Flag 8): beim ersten Soldaten, der sie tragen kann; sonst einem Anzugträger den Anzug
+//   nehmen.
 //   6. swap_best.
 // Flag 2 dient dabei als Merker "schon versorgt" und wird danach bei allen gelöscht (array164_clear_flag2_521ab0).
 // ORIGINAL: Im ersten Durchgang von Schritt 5 bekommt nur ein Soldat mit dem Kampfgeschirr im zweiten Waffenplatz die

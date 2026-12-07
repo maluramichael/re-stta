@@ -15,7 +15,8 @@
 // Speicheroperanden als push r / mov r, va_X / Befehl mit [r] / pop r, Laden eines 32-Bit-Registers als
 // mov r, va_X / mov r, [r], push [X] als push eax / push eax / mov eax, va_X / mov eax, [eax] / mov [esp+4], eax /
 // pop eax, Aufrufe als call [va_X] bzw. call [iat_X], Direktwerte als push va_X bzw. mov r, va_X, Vergleich mit
-// einem Direktwert als push r / mov r, va_X / cmp reg, r / pop r. Alle übrigen Befehle sind bytegleich mit dem Original.
+// einem Direktwert als push r / mov r, va_X / cmp reg, r / pop r. Alle übrigen Befehle sind bytegleich mit dem
+// Original.
 
 namespace {
 
@@ -39,27 +40,27 @@ uint32_t va_1001a54a;
 uint32_t va_1001a5a1;
 uint32_t va_1001a5e6;
 uint32_t va_1001a7ee;
-uint32_t va_1001b990;  // strchr
-uint32_t va_1001e2a0;  // memmove
-uint32_t va_1001e735;  // strtol
-uint32_t va_1002341c;  // "__GLOBAL_HEAP_SELECTED"
-uint32_t va_10023434;  // "__MSVCRT_HEAP_SELECT"
-uint32_t va_10028978;  // statischer erster Regionskopf (alter Kleinblock-Heap)
-uint32_t va_1002897c;  // Ringliste der Regionen (Zeiger im statischen Kopf)
-uint32_t va_10028988;  // Adressraum des statischen Kopfes (-1 = unbenutzt)
-uint32_t va_1002a998;  // Suchzeiger Region (alter Kleinblock-Heap)
-uint32_t va_1002a99c;  // Grenze des alten Kleinblock-Heaps
-uint32_t va_100cab54;  // new-Modus (malloc ruft new-Handler)
-uint32_t va_100cab58;  // Zahl ganz freier Seiten (alter Kleinblock-Heap)
-uint32_t va_100d3784;  // Kapazität der Regionstabelle
-uint32_t va_100d3788;  // Gruppennummer der gemerkten freien Gruppe
-uint32_t va_100d378c;  // Suchzeiger in der Regionstabelle
-uint32_t va_100d3790;  // Region der gemerkten freien Gruppe
-uint32_t va_100d3794;  // Zahl der Regionen
-uint32_t va_100d3798;  // Regionstabelle (0x14 Byte je Eintrag)
-uint32_t va_100d379c;  // Grenze des Small-Block-Heaps
-uint32_t va_100d37a0;  // Heap-Handle der CRT
-uint32_t va_100d37a4;  // Heap-Modus (1 System, 2 alter Kleinblock-Heap, 3 Small-Block-Heap)
+uint32_t va_1001b990;   // strchr
+uint32_t va_1001e2a0;   // memmove
+uint32_t va_1001e735;   // strtol
+uint32_t va_1002341c;   // "__GLOBAL_HEAP_SELECTED"
+uint32_t va_10023434;   // "__MSVCRT_HEAP_SELECT"
+uint32_t va_10028978;   // statischer erster Regionskopf (alter Kleinblock-Heap)
+uint32_t va_1002897c;   // Ringliste der Regionen (Zeiger im statischen Kopf)
+uint32_t va_10028988;   // Adressraum des statischen Kopfes (-1 = unbenutzt)
+uint32_t va_1002a998;   // Suchzeiger Region (alter Kleinblock-Heap)
+uint32_t va_1002a99c;   // Grenze des alten Kleinblock-Heaps
+uint32_t va_100cab54;   // new-Modus (malloc ruft new-Handler)
+uint32_t va_100cab58;   // Zahl ganz freier Seiten (alter Kleinblock-Heap)
+uint32_t va_100d3784;   // Kapazität der Regionstabelle
+uint32_t va_100d3788;   // Gruppennummer der gemerkten freien Gruppe
+uint32_t va_100d378c;   // Suchzeiger in der Regionstabelle
+uint32_t va_100d3790;   // Region der gemerkten freien Gruppe
+uint32_t va_100d3794;   // Zahl der Regionen
+uint32_t va_100d3798;   // Regionstabelle (0x14 Byte je Eintrag)
+uint32_t va_100d379c;   // Grenze des Small-Block-Heaps
+uint32_t va_100d37a0;   // Heap-Handle der CRT
+uint32_t va_100d37a4;   // Heap-Modus (1 System, 2 alter Kleinblock-Heap, 3 Small-Block-Heap)
 uint32_t iat_10023078;  // GetVersionExA
 uint32_t iat_10023094;  // HeapReAlloc
 uint32_t iat_100230b0;  // GetModuleFileNameA

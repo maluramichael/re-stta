@@ -58,7 +58,7 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
     w.u32(1);
     w.u32(0);
     w.u32(0);
-    w.f32(2.0f);                       // Radius
+    w.f32(2.0f);                                  // Radius
     for (float v : {1.0f, 2.0f, 3.0f}) w.f32(v);  // Ausdehnung
     REQUIRE(w.here() == kPdoHeaderBytes);
 
@@ -87,20 +87,20 @@ std::vector<uint8_t> minimal_model(Layout* layout = nullptr) {
 
     const size_t nodes = w.here();
     for (int j = 0; j < 2; ++j) {
-        w.u32(j == 0 ? 1 : 0);  // Kinder
+        w.u32(j == 0 ? 1 : 0);            // Kinder
         w.u32(static_cast<uint32_t>(j));  // Knochen
         w.u32(0);
         w.name(j == 0 ? "Scene Root" : "Box01", kPdoNodeNameBytes);
-        w.u32(0);                // erstes Kind (Laufzeit)
-        w.u32(0);                // Eltern: beide 0, Knoten 0 zeigt auf sich selbst
-        w.u32(j == 0 ? 0 : 2);   // Art
+        w.u32(0);               // erstes Kind (Laufzeit)
+        w.u32(0);               // Eltern: beide 0, Knoten 0 zeigt auf sich selbst
+        w.u32(j == 0 ? 0 : 2);  // Art
         w.u32(0);
         w.u32(j == 0 ? 0xffffffffu : 0);
-        w.u32(j == 0 ? 0 : 3);   // Eckpunkte
-        w.u32(j == 0 ? 0 : 1);   // Dreiecke
+        w.u32(j == 0 ? 0 : 3);                                                 // Eckpunkte
+        w.u32(j == 0 ? 0 : 1);                                                 // Dreiecke
         for (int k = 0; k < 10; ++k) w.u32(0x100 + static_cast<uint32_t>(k));  // +0x3c..+0x60 offen
-        w.u32(0);                // +0x64 Offset Eckpunkte
-        w.u32(0);                // +0x68 Offset Dreiecke
+        w.u32(0);                                                              // +0x64 Offset Eckpunkte
+        w.u32(0);                                                              // +0x68 Offset Dreiecke
         for (float v : {0.5f, 0.5f, 0.0f, 4.0f}) w.f32(v);
     }
     l.node1 = nodes + kPdoNodeBytes;
@@ -213,18 +213,18 @@ TEST("assets: pdo Fehlerdateien") {
         store_le32(f.data() + at, v);
         return parse_pdo(f);
     };
-    CHECK(!broken(l.anim_track_offset, 0x99).ok());              // Spurtabelle an falscher Stelle
-    CHECK(!broken(l.track0_offset, 0x10).ok());                  // Schlüssel an falscher Stelle
-    CHECK(!broken(l.level_node_offset, 0).ok());                 // Knoten an falscher Stelle
-    CHECK(!broken(l.node1 + 0x24, 2).ok());                      // Elternindex außerhalb
-    CHECK(!broken(l.node1 + 0x64, 0).ok());                      // Eckpunkt-Offset falsch
-    CHECK(!broken(l.triangle + 0x1c, 3).ok());                   // Eckpunktindex außerhalb
-    CHECK(!broken(l.node1 + 0x34, 0x7fffffff).ok());             // riesige Eckpunktzahl
-    CHECK(!broken(0x18, 0xffffffffu).ok());                      // riesige Animationszahl
-    CHECK(!broken(0x20, 0x10000000u).ok());                      // riesige Knotenzahl
-    CHECK(!broken(0x1c, 2).ok());                                // Abschnitt fehlt
+    CHECK(!broken(l.anim_track_offset, 0x99).ok());                  // Spurtabelle an falscher Stelle
+    CHECK(!broken(l.track0_offset, 0x10).ok());                      // Schlüssel an falscher Stelle
+    CHECK(!broken(l.level_node_offset, 0).ok());                     // Knoten an falscher Stelle
+    CHECK(!broken(l.node1 + 0x24, 2).ok());                          // Elternindex außerhalb
+    CHECK(!broken(l.node1 + 0x64, 0).ok());                          // Eckpunkt-Offset falsch
+    CHECK(!broken(l.triangle + 0x1c, 3).ok());                       // Eckpunktindex außerhalb
+    CHECK(!broken(l.node1 + 0x34, 0x7fffffff).ok());                 // riesige Eckpunktzahl
+    CHECK(!broken(0x18, 0xffffffffu).ok());                          // riesige Animationszahl
+    CHECK(!broken(0x20, 0x10000000u).ok());                          // riesige Knotenzahl
+    CHECK(!broken(0x1c, 2).ok());                                    // Abschnitt fehlt
     CHECK(!broken(0, static_cast<uint32_t>(good.size() + 4)).ok());  // Wort größer als die Datei
-    CHECK(!broken(0, 0x30).ok());                                // Kopf passt nicht ins Wort
+    CHECK(!broken(0, 0x30).ok());                                    // Kopf passt nicht ins Wort
 
     // Bytes zwischen Modellende und Längenwort: hier Fehler.
     auto padded = good;
@@ -269,7 +269,8 @@ TEST("assets: alle pdo der Installation") {
             continue;
         }
         // Ende = Dateigröße = Längenwort (parse_pdo verlangt Ende = Wort).
-        if (load_le32(file->data()) != file->size()) test::fail(__FILE__, __LINE__, name + ": Wort ungleich Dateigröße");
+        if (load_le32(file->data()) != file->size())
+            test::fail(__FILE__, __LINE__, name + ": Wort ungleich Dateigröße");
         const PdoModel& m = *r;
         auto refs = check_references(m, pools->pos.size(), pools->rot.size(), mats->paths.size());
         if (!refs.ok()) test::fail(__FILE__, __LINE__, name + ": " + refs.error());
@@ -306,7 +307,7 @@ TEST("assets: alle pdo der Installation") {
     CHECK_EQ(bad_times, 0);
     CHECK_EQ(bad_inv, 0);
     CHECK_EQ(bad_level, 0);
-    CHECK_EQ(max_pos, 6912u);   // jeder Pool passt genau
+    CHECK_EQ(max_pos, 6912u);  // jeder Pool passt genau
     CHECK_EQ(max_rot, 44767u);
     CHECK_EQ(max_mat, 406u);
     CHECK_EQ(keys, size_t{297995});

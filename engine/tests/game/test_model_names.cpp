@@ -17,7 +17,9 @@ namespace {
 
 constexpr uint32_t kFlagFemale = 0x2;  // Attributsatz +0x94 Bit 1: weiblich (0x523f00, Klassenfunktionen)
 
-const TypeEntry& type(int i) { return type_table()[static_cast<size_t>(i)]; }
+const TypeEntry& type(int i) {
+    return type_table()[static_cast<size_t>(i)];
+}
 
 std::string anims(int t, bool female) {
     const auto r = anims_rule(static_cast<TypeId>(t), type(t).class_id);
@@ -83,7 +85,7 @@ TEST("game: Modellnamen, Ausrüstungsbildschirm und Einsatz wie 0x523f00 und 0x4
 TEST("game: Modellnamen, Animationsmodelle der Klassenfunktionen") {
     CHECK_EQ(anims(122, false), std::string("Export/POWs/tcapmamanims.pow"));
     CHECK_EQ(anims(123, true), std::string("Export/POWs/tcapfemanims.pow"));
-    CHECK_EQ(anims(92, false), std::string("Export/POWs/tcom1manims.pow"));    // Anzugstufe 0/1 ohne Geschlecht
+    CHECK_EQ(anims(92, false), std::string("Export/POWs/tcom1manims.pow"));  // Anzugstufe 0/1 ohne Geschlecht
     CHECK_EQ(anims(93, true), std::string("Export/POWs/tcom1manims.pow"));
     CHECK_EQ(anims(97, true), std::string("Export/POWs/tcom3femanims.pow"));
     CHECK_EQ(anims(116, false), std::string("Export/POWs/tengineermanims.pow"));
@@ -129,7 +131,8 @@ TEST("game: Modellnamen, jeder erzeugte Name liegt in export/pows") {
     for (int i = 0; i < kTypeCount; ++i) {
         const uint32_t f = flags(i);
         const bool base = i == 116 || i == 117 || i == 122 || i == 123;
-        if ((f & kFlagWeapon) == 0 && (base || (f & (kFlagSuit | kFlagSpecialist)) != 0) && !t[static_cast<size_t>(i)].model.empty())
+        if ((f & kFlagWeapon) == 0 && (base || (f & (kFlagSuit | kFlagSpecialist)) != 0) &&
+            !t[static_cast<size_t>(i)].model.empty())
             soldiers.push_back(i);
     }
     CHECK_EQ(soldiers.size(), static_cast<size_t>(28));

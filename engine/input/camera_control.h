@@ -27,7 +27,7 @@ struct CameraPose {
     float pitch = 0.5f;                // Orbit-Nicken +0x20 (Anlage: 0.5), [0, pi/2]
     float look_pitch = 0.0f;           // Blicknicken +0x44, [0, pi]
     float look_yaw = 0.0f;             // Blickgieren +0x4c
-    float distance = 32.5f;            // Abstand der Verwaltung +0x38 (Anlage 32.5, fn_47aba0 L_47ac8a), 0 im freien Modus
+    float distance = 32.5f;  // Abstand der Verwaltung +0x38 (Anlage 32.5, fn_47aba0 L_47ac8a), 0 im freien Modus
 };
 
 // Überblendung für Interpolated<CameraPose>: Winkel über interpolate_angle (kürzester Weg), Punkte und Abstand linear.
@@ -35,13 +35,13 @@ CameraPose interpolate(const CameraPose& a, const CameraPose& b, float t);
 
 // Schalter der Verwaltung (Feld +0x00 von "CameraState"). Namen nach Wirkung, wo sie belegt ist, sonst nach Bit.
 enum CameraFlag : uint32_t {
-    CameraFree = 0x1,          // freie Kamera (Bildrandschwenk), beendet durch Leertaste; Deutung vermutet
-    CameraFlag02 = 0x2,        // von 0x635 gesetzt/gelöscht, Bedeutung offen
-    CameraDynamic = 0x4,       // dynamischer Abstand (Ziffernblock-Enter, 0x62d)
-    CameraLook = 0x8,          // Umschalt gehalten: Ziehen dreht den Blick statt des Orbits (0x630)
-    CameraFlag10 = 0x10,       // Nicken aus der Gruppe (camera_pitch_from_list_47c3f0); 0x632 schaltet, Drehen löscht
-    CameraFlag20 = 0x20,       // ohne Gruppenbildung im Takt (0x636), Bedeutung offen
-    CameraGroupCreated = 0x80, // Leertaste hat ohne vorhandene Gruppe eine neue angelegt (L_47ae26)
+    CameraFree = 0x1,           // freie Kamera (Bildrandschwenk), beendet durch Leertaste; Deutung vermutet
+    CameraFlag02 = 0x2,         // von 0x635 gesetzt/gelöscht, Bedeutung offen
+    CameraDynamic = 0x4,        // dynamischer Abstand (Ziffernblock-Enter, 0x62d)
+    CameraLook = 0x8,           // Umschalt gehalten: Ziehen dreht den Blick statt des Orbits (0x630)
+    CameraFlag10 = 0x10,        // Nicken aus der Gruppe (camera_pitch_from_list_47c3f0); 0x632 schaltet, Drehen löscht
+    CameraFlag20 = 0x20,        // ohne Gruppenbildung im Takt (0x636), Bedeutung offen
+    CameraGroupCreated = 0x80,  // Leertaste hat ohne vorhandene Gruppe eine neue angelegt (L_47ae26)
 };
 
 // Von der Welt bereitgestellt (Umsetzung Welle 4; Schnittstelle noch nicht von der Welt bestätigt).
@@ -64,17 +64,17 @@ public:
 class CameraControl {
 public:
     // Grenzen und Stufen (fn_47aba0, value_class_47a6f0, set_value_by_class_47a730).
-    static constexpr float kMinDistance = 15.0f;        // 0x41700000
-    static constexpr float kMaxDistance = 50.0f;        // 0x42480000
-    static constexpr float kMidDistance = 32.5f;        // 0x42020000
-    static constexpr float kClassLow = 23.75f;          // 0x55c764
-    static constexpr float kClassHigh = 41.25f;         // 0x55c760
-    static constexpr float kFreeExitDistance = 7.5f;    // 0x40f00000 (L_47ae07)
-    static constexpr int kWheelStep = 10;               // send_626_by_sign_47ece0
-    static constexpr float kRadiansPerCount = 0.01f;    // 0x55c31c
-    static constexpr float kPanForward = -3.0f;         // 0x55c778
-    static constexpr float kPanSide = 3.0f;             // 0x55c340
-    static constexpr double kPanMaxSeconds = 0.07f;     // 0x55c77c (float 0.07)
+    static constexpr float kMinDistance = 15.0f;      // 0x41700000
+    static constexpr float kMaxDistance = 50.0f;      // 0x42480000
+    static constexpr float kMidDistance = 32.5f;      // 0x42020000
+    static constexpr float kClassLow = 23.75f;        // 0x55c764
+    static constexpr float kClassHigh = 41.25f;       // 0x55c760
+    static constexpr float kFreeExitDistance = 7.5f;  // 0x40f00000 (L_47ae07)
+    static constexpr int kWheelStep = 10;             // send_626_by_sign_47ece0
+    static constexpr float kRadiansPerCount = 0.01f;  // 0x55c31c
+    static constexpr float kPanForward = -3.0f;       // 0x55c778
+    static constexpr float kPanSide = 3.0f;           // 0x55c340
+    static constexpr double kPanMaxSeconds = 0.07f;   // 0x55c77c (float 0.07)
 
     CameraControl() = default;
 

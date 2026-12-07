@@ -234,16 +234,17 @@ TEST("mission: Stop hält an, Auftrag None, UnitStopped unter der Grenze 0,125 (
 }
 
 TEST("mission: Formation verteilt vier Einheiten, Anführer vorn, Plätze mit der Blickrichtung gedreht (0x492390)") {
-    auto file = ai::parse_formation_file("[ Test_Box ]\n"
-                                         "Count = 4\n"
-                                         "Offset[ 0] = ( 10, 10, 0)\n"
-                                         "Orientation[ 0] = ( 0, 1, 0)\n"
-                                         "Offset[ 1] = ( 8, 8, 0)\n"
-                                         "Orientation[ 1] = ( 0, 1, 0)\n"
-                                         "Offset[ 2] = ( 12, 8, 0)\n"
-                                         "Orientation[ 2] = ( 0, 1, 0)\n"
-                                         "Offset[ 3] = ( 10, 6, 0)\n"
-                                         "Orientation[ 3] = ( -1, 0, 0)\n");
+    auto file = ai::parse_formation_file(
+        "[ Test_Box ]\n"
+        "Count = 4\n"
+        "Offset[ 0] = ( 10, 10, 0)\n"
+        "Orientation[ 0] = ( 0, 1, 0)\n"
+        "Offset[ 1] = ( 8, 8, 0)\n"
+        "Orientation[ 1] = ( 0, 1, 0)\n"
+        "Offset[ 2] = ( 12, 8, 0)\n"
+        "Orientation[ 2] = ( 0, 1, 0)\n"
+        "Offset[ 3] = ( 10, 6, 0)\n"
+        "Orientation[ 3] = ( -1, 0, 0)\n");
     REQUIRE(file.ok());
     MovementSystem ms(nullptr, {}, &*file);
     ms.set_formation_names({"Test_Box"});
@@ -399,7 +400,7 @@ TEST("mission: Auftrag der KI ohne neue serial, Folgen und Bodenhöhe") {
     sim.step(ms);
     CHECK_NEAR(u->position.x, 0.125, 1e-6);
     CHECK_NEAR(u->position.z, 0.0625, 1e-6);  // Bodenhöhe
-    u->order.point = {-5, 0, 0};  // neuer Punkt, gleiche serial
+    u->order.point = {-5, 0, 0};              // neuer Punkt, gleiche serial
     sim.step(ms);
     CHECK_NEAR(ms.state(id)->target.x, -5.0, 1e-6);
     // Folgen: Ziel ist die Lage einer anderen Einheit.
@@ -631,10 +632,11 @@ TEST("mission: Einheit fährt auf dem Netz von C1M1A von einem Knoten zu einem a
         if (sim.happened(EventKind::UnitArrived, id)) arrived_at = static_cast<int>(sim.tick);
     }
     const Unit* end = sim.units.find(id);
-    std::printf("             Knoten %d -> %d (%.1f m Luftlinie, Route %zu Regionen): Ankunft nach %d Ticks, %d Ticks "
-                "neben dem Netz, Ende %.2f m vom Ziel\n",
-                mesh.node(start).id, mesh.node(goal).id, static_cast<double>(best), route_size, arrived_at, off,
-                static_cast<double>(game::units::distance_xy(end->position, target)));
+    std::printf(
+        "             Knoten %d -> %d (%.1f m Luftlinie, Route %zu Regionen): Ankunft nach %d Ticks, %d Ticks "
+        "neben dem Netz, Ende %.2f m vom Ziel\n",
+        mesh.node(start).id, mesh.node(goal).id, static_cast<double>(best), route_size, arrived_at, off,
+        static_cast<double>(game::units::distance_xy(end->position, target)));
     CHECK(arrived_at > 0);
     CHECK(route_size >= 2);
     CHECK(game::units::distance_xy(end->position, target) < params.follow.arrive_radius + 0.5f);
@@ -905,7 +907,8 @@ TEST("mission: Extended Line und Keil an einem engen Wegnetz ohne zwei Plätze a
         ids.reserve(12);
         for (int i = 0; i < 12; ++i) {
             const int column = i / 2;
-            ids.push_back(sim.units.add(t.trooper({3.0f + static_cast<float>(column) * 2.5f, i % 2 ? 3.8f : 1.2f, 0.0f})));
+            ids.push_back(
+                sim.units.add(t.trooper({3.0f + static_cast<float>(column) * 2.5f, i % 2 ? 3.8f : 1.2f, 0.0f})));
         }
         move(sim.units, sim.events, ids, {60, 2.5f, 0}, which, {1, 0, 0});
         sim.step(ms);

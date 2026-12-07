@@ -22,9 +22,9 @@
 #define PATCHCORE_H
 
 #include <windows.h>
-#include "sha256.h"
 #include "delta.h"
 #include "patch_table.h"
+#include "sha256.h"
 
 #define BACKUP_DIR L"sttafix-backup"
 #define MANIFEST L"sttafix-backup\\files.txt"
@@ -36,12 +36,12 @@
 #define UNINSTALL_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-stta"
 #define UNINSTALL_KEY_COMMUNITY L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\STTACommunityPatch"
 
-static void say(const wchar_t *fmt, ...);
-static unsigned char *pkg_load(const wchar_t *name, DWORD *len);
+static void say(const wchar_t* fmt, ...);
+static unsigned char* pkg_load(const wchar_t* name, DWORD* len);
 
 struct todo {
-    const wchar_t *rel;
-    unsigned char *data;
+    const wchar_t* rel;
+    unsigned char* data;
     DWORD len;
 };
 
@@ -51,21 +51,20 @@ struct todo {
    sonst der gewünschte Faktor. Die Spielauflösung muss in der Modusliste stehen (modes: Breite << 16 | Höhe), das
    Original legt sonst auch im Fenster kein Gerät an (display_mode_select_10004b30); darum der größte Faktor bis zum
    gewünschten, der glatt aufgeht und gelistet ist, sonst 1. */
-static DWORD ui_scale_pick(DWORD w, DWORD h, DWORD setting, const DWORD *list, int n)
-{
+static DWORD ui_scale_pick(DWORD w, DWORD h, DWORD setting, const DWORD* list, int n) {
     DWORD s = setting ? setting : (h + 360) / 720;
     int i;
     if (s < 1) s = 1;
     for (; s > 1; s--) {
         if (w % s || h % s) continue;
-        for (i = 0; i < n && list[i] != ((w / s) << 16 | (h / s)); i++) {}
+        for (i = 0; i < n && list[i] != ((w / s) << 16 | (h / s)); i++) {
+        }
         if (i < n) return s;
     }
     return 1;
 }
 
-static int join(wchar_t *out, const wchar_t *dir, const wchar_t *rel)
-{
+static int join(wchar_t* out, const wchar_t* dir, const wchar_t* rel) {
     int n = lstrlenW(dir);
     if (n + 1 + lstrlenW(rel) >= MAX_PATH) return 0;
     lstrcpyW(out, dir);
@@ -74,17 +73,15 @@ static int join(wchar_t *out, const wchar_t *dir, const wchar_t *rel)
     return 1;
 }
 
-static int file_exists(const wchar_t *path)
-{
+static int file_exists(const wchar_t* path) {
     DWORD a = GetFileAttributesW(path);
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
 /* ganze Datei lesen, NULL wenn nicht vorhanden oder nicht lesbar. Freigabe mit HeapFree. */
-static unsigned char *read_file(const wchar_t *path, DWORD *len)
-{
+static unsigned char* read_file(const wchar_t* path, DWORD* len) {
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    unsigned char *buf;
+    unsigned char* buf;
     DWORD got = 0;
     if (f == INVALID_HANDLE_VALUE) return NULL;
     *len = GetFileSize(f, NULL);
@@ -98,12 +95,11 @@ static unsigned char *read_file(const wchar_t *path, DWORD *len)
 }
 
 /* fehlende Ordner auf dem Weg zu path anlegen */
-static void make_parent_dirs(const wchar_t *path)
-{
+static void make_parent_dirs(const wchar_t* path) {
     wchar_t dir[MAX_PATH];
     int i;
     lstrcpyW(dir, path);
-    for (i = 3; dir[i]; i++) {   /* nach "X:\" bzw. "\\" anfangen */
+    for (i = 3; dir[i]; i++) { /* nach "X:\" bzw. "\\" anfangen */
         if (dir[i] == L'\\') {
             dir[i] = 0;
             CreateDirectoryW(dir, NULL);
@@ -113,8 +109,7 @@ static void make_parent_dirs(const wchar_t *path)
 }
 
 /* über eine Zwischendatei schreiben, dann ersetzen. Schreibschutz (CD-Kopien) vorher entfernen. */
-static int write_file(const wchar_t *path, const unsigned char *data, DWORD len)
-{
+static int write_file(const wchar_t* path, const unsigned char* data, DWORD len) {
     wchar_t tmp[MAX_PATH];
     HANDLE f;
     DWORD done = 0;
@@ -138,14 +133,15 @@ static int write_file(const wchar_t *path, const unsigned char *data, DWORD len)
     return 1;
 }
 
-static int same_hash(const unsigned char *data, DWORD len, const char *expect)
-{
+static int same_hash(const unsigned char* data, DWORD len, const char* expect) {
     char hex[65];
     sha256_hex(data, len, hex);
     return lstrcmpA(hex, expect) == 0;
 }
 
-static DWORD le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (DWORD)p[3] << 24; }
+static DWORD le32(const unsigned char* p) {
+    return p[0] | p[1] << 8 | p[2] << 16 | (DWORD)p[3] << 24;
+}
 
 /*
  * Zusatztexte für stta-re-locale.txt (docs/locale.md): die englische localedata endet bei line1001, die fehlenden
@@ -153,43 +149,47 @@ static DWORD le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16
  * für jede Zeile mit stand (z.B. "v1.0") liest die Funktion den C-String an va aus der PE-Datei exe und schreibt
  * "line<n>=<Text>\r\n" nach out. Liefert die geschriebene Länge, 0 bei fremder Datei, Fehler oder ohne Treffer.
  */
-static DWORD locale_extract(const unsigned char *exe, DWORD len, const char *map, DWORD map_len, const char *stand,
-                            char *out, DWORD cap)
-{
+static DWORD locale_extract(const unsigned char* exe, DWORD len, const char* map, DWORD map_len, const char* stand,
+                            char* out, DWORD cap) {
     DWORD pe, base, sec, n_sec, pos = 0, i = 0;
     int stand_len = lstrlenA(stand);
     if (len < 0x40 || exe[0] != 'M' || exe[1] != 'Z') return 0;
     pe = le32(exe + 0x3c);
-    if (pe > len - 24 - 32 || le32(exe + pe) != 0x4550) return 0;   /* "PE\0\0" */
+    if (pe > len - 24 - 32 || le32(exe + pe) != 0x4550) return 0; /* "PE\0\0" */
     base = le32(exe + pe + 24 + 28);
     n_sec = exe[pe + 6] | exe[pe + 7] << 8;
     sec = pe + 24 + (exe[pe + 20] | exe[pe + 21] << 8);
     if (sec > len || n_sec > (len - sec) / 40) return 0;
     while (i < map_len) {
         DWORD start = i, num = i, va = 0, s, line_len;
-        const unsigned char *text = NULL;
+        const unsigned char* text = NULL;
         while (i < map_len && map[i] != '\n') i++;
         line_len = i++ - start;
         /* "n stand 0xva": Nummer, dann Stand, dann Adresse */
         while (num < start + line_len && map[num] >= '0' && map[num] <= '9') num++;
         if (num == start || num + 1 + stand_len + 3 > start + line_len || map[num] != ' ') continue;
-        for (s = 0; s < (DWORD)stand_len && map[num + 1 + s] == stand[s]; s++) {}
+        for (s = 0; s < (DWORD)stand_len && map[num + 1 + s] == stand[s]; s++) {
+        }
         if (s < (DWORD)stand_len || map[num + 1 + s] != ' ' || map[num + 2 + s] != '0') continue;
         for (s = num + 4 + stand_len; s < start + line_len; s++) {
             char c = map[s];
-            int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            int d = c >= '0' && c <= '9'   ? c - '0'
+                    : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                    : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                           : -1;
             if (d < 0) break;
             va = va << 4 | (DWORD)d;
         }
         for (s = 0; s < n_sec; s++) {
-            const unsigned char *h = exe + sec + 40 * s;
+            const unsigned char* h = exe + sec + 40 * s;
             DWORD rva = le32(h + 12), raw_size = le32(h + 16), raw = le32(h + 20), off, end;
             if (va - base < rva || va - base >= rva + raw_size || raw > len) continue;
             off = va - base - rva + raw;
             end = raw + raw_size < len ? raw + raw_size : len;
             text = exe + off;
             while (off < end && exe[off] && exe[off] != '\r' && exe[off] != '\n') off++;
-            if (off >= end || exe[off] || exe + off == text) text = NULL;   /* ohne Ende im Abschnitt oder leer */
+            if (off >= end || exe[off] || exe + off == text)
+                text = NULL; /* ohne Ende im Abschnitt oder leer */
             else {
                 DWORD tlen = (DWORD)(exe + off - text), nlen = num - start;
                 if (pos + 4 + nlen + 1 + tlen + 2 > cap) return 0;
@@ -208,8 +208,7 @@ static DWORD locale_extract(const unsigned char *exe, DWORD len, const char *map
 }
 
 /* Zeile "B <pfad>" bzw. "N <pfad>" an den Manifest-Puffer hängen (Pfade sind ASCII) */
-static void manifest_add(char *buf, int *pos, int size, char kind, const wchar_t *rel)
-{
+static void manifest_add(char* buf, int* pos, int size, char kind, const wchar_t* rel) {
     int i;
     if (*pos + lstrlenW(rel) + 4 >= size) return;
     buf[(*pos)++] = kind;
@@ -219,8 +218,7 @@ static void manifest_add(char *buf, int *pos, int size, char kind, const wchar_t
     buf[(*pos)++] = '\n';
 }
 
-static int core_is_installed(const wchar_t *game)
-{
+static int core_is_installed(const wchar_t* game) {
     wchar_t path[MAX_PATH];
     return join(path, game, MANIFEST) && file_exists(path);
 }
@@ -228,15 +226,14 @@ static int core_is_installed(const wchar_t *game)
 /* Quelldateien der Deltas einer Fassung vorhanden und unverändert (oder Ziel schon im Nvidia-Stand)? Prüft vorab,
    was core_install sonst erst beim Schreiben bemerkt (1.0: Schriften), damit das Setup-Fenster es gleich meldet.
    1 = ok, 0 = Meldung per say. */
-static int core_check_steps(const wchar_t *game, const struct patch_version *v)
-{
+static int core_check_steps(const wchar_t* game, const struct patch_version* v) {
     wchar_t path[MAX_PATH];
-    unsigned char *d;
+    unsigned char* d;
     DWORD len;
     char hex[65];
     int i, ok;
     for (i = 0; i < v->n_steps; i++) {
-        const struct patch_step *s = &v->steps[i];
+        const struct patch_step* s = &v->steps[i];
         join(path, game, s->dst);
         if ((d = read_file(path, &len)) != NULL) {
             ok = same_hash(d, len, s->dst_sha);
@@ -260,13 +257,12 @@ static int core_check_steps(const wchar_t *game, const struct patch_version *v)
 }
 
 /* Fassung erkennen. 0 = bekannt (*out gesetzt), 2 = Fehler (Meldung per say). */
-static int core_detect(const wchar_t *game, const struct patch_version **out)
-{
+static int core_detect(const wchar_t* game, const struct patch_version** out) {
     wchar_t path[MAX_PATH];
     unsigned char *exe, *d3d;
     DWORD exe_len, d3d_len;
     char exe_hex[65], d3d_hex[65];
-    const struct patch_version *v = NULL;
+    const struct patch_version* v = NULL;
     int i;
 
     join(path, game, L"StarshipTroopers.exe");
@@ -301,20 +297,18 @@ static int core_detect(const wchar_t *game, const struct patch_version **out)
 }
 
 /* Ziel einer Datei des Nvidia-Stands: Exe und D3D.dll bekommen ihren re-stta-Namen, der Rest bleibt */
-static const wchar_t *orig_name(const wchar_t *rel)
-{
+static const wchar_t* orig_name(const wchar_t* rel) {
     if (!lstrcmpiW(rel, L"StarshipTroopers.exe")) return ORIG_EXE;
     if (!lstrcmpiW(rel, L"D3D.dll")) return ORIG_D3D;
     return rel;
 }
 
 /* Exe bzw. D3D.dll liegt schon im Nvidia-Stand im Spielordner: unverändert als .orig übernehmen */
-static int add_current(struct todo *todo, int *n_todo, const wchar_t *game, const wchar_t *rel, const char *sha)
-{
+static int add_current(struct todo* todo, int* n_todo, const wchar_t* game, const wchar_t* rel, const char* sha) {
     wchar_t path[MAX_PATH];
     int i;
     for (i = 0; i < *n_todo; i++)
-        if (!lstrcmpiW(todo[i].rel, orig_name(rel))) return 1;   /* schon aus einem Delta erzeugt */
+        if (!lstrcmpiW(todo[i].rel, orig_name(rel))) return 1; /* schon aus einem Delta erzeugt */
     join(path, game, rel);
     todo[*n_todo].data = read_file(path, &todo[*n_todo].len);
     if (!todo[*n_todo].data || !same_hash(todo[*n_todo].data, todo[*n_todo].len, sha)) {
@@ -330,8 +324,7 @@ static int add_current(struct todo *todo, int *n_todo, const wchar_t *game, cons
  * stta-re.dll, Launcher, ...), landen im Manifest. confirm: Rückfrage vor dem Schreiben (NULL = ohne).
  * 0 ok, 1 abgebrochen, 2 Fehler.
  */
-static int core_install(const wchar_t *game, const struct todo *extra, int n_extra, int (*confirm)(void))
-{
+static int core_install(const wchar_t* game, const struct todo* extra, int n_extra, int (*confirm)(void)) {
     wchar_t path[MAX_PATH], src_path[MAX_PATH], backup[MAX_PATH];
     char manifest[4096];
     const struct patch_version *v, *nv = NULL;
@@ -339,21 +332,21 @@ static int core_install(const wchar_t *game, const struct todo *extra, int n_ext
     int n_todo = 0, i, j, mpos = 0, ok;
 
     for (i = 0; i < (int)(sizeof patch_versions / sizeof patch_versions[0]); i++)
-        if (!patch_versions[i].n_steps) nv = &patch_versions[i];   /* Zielstand: der ohne Schritte */
+        if (!patch_versions[i].n_steps) nv = &patch_versions[i]; /* Zielstand: der ohne Schritte */
 
     if (core_detect(game, &v)) return 2;
     say(L"Found: Starship Troopers %s in %s", v->name, game);
 
     /* alles im Speicher erzeugen und prüfen, bevor etwas geschrieben wird */
     for (i = 0; i < v->n_steps; i++) {
-        const struct patch_step *s = &v->steps[i];
+        const struct patch_step* s = &v->steps[i];
         unsigned char *old, *delta, *out;
         DWORD old_len, delta_len, out_len, cur_len;
         join(path, game, s->dst);
         if ((out = read_file(path, &cur_len)) != NULL) {
             ok = same_hash(out, cur_len, s->dst_sha);
             HeapFree(GetProcessHeap(), 0, out);
-            if (ok) continue;   /* schon im Zielstand */
+            if (ok) continue; /* schon im Zielstand */
         }
         join(src_path, game, s->src);
         old = read_file(src_path, &old_len);
@@ -364,7 +357,8 @@ static int core_install(const wchar_t *game, const struct todo *extra, int n_ext
         delta = pkg_load(s->delta, &delta_len);
         out_len = delta ? delta_new_size(delta, delta_len) : 0;
         out = out_len ? HeapAlloc(GetProcessHeap(), 0, out_len) : NULL;
-        if (!out || !delta_apply(old, old_len, delta, delta_len, out, out_len) || !same_hash(out, out_len, s->dst_sha)) {
+        if (!out || !delta_apply(old, old_len, delta, delta_len, out, out_len) ||
+            !same_hash(out, out_len, s->dst_sha)) {
             say(L"Patch data %s is missing or damaged. Download the package again.", s->delta);
             return 2;
         }
@@ -375,8 +369,8 @@ static int core_install(const wchar_t *game, const struct todo *extra, int n_ext
         todo[n_todo].len = out_len;
         n_todo++;
     }
-    if (!nv || !add_current(todo, &n_todo, game, L"StarshipTroopers.exe", nv->exe_sha)
-        || !add_current(todo, &n_todo, game, L"D3D.dll", nv->d3d_sha))
+    if (!nv || !add_current(todo, &n_todo, game, L"StarshipTroopers.exe", nv->exe_sha) ||
+        !add_current(todo, &n_todo, game, L"D3D.dll", nv->d3d_sha))
         return 2;
     for (i = 0; i < n_extra; i++) {
         if (n_todo == MAX_TODO) {
@@ -415,15 +409,15 @@ static int core_install(const wchar_t *game, const struct todo *extra, int n_ext
         }
     }
     join(path, game, MANIFEST);
-    if (!write_file(path, (unsigned char *)manifest, (DWORD)mpos)) {
+    if (!write_file(path, (unsigned char*)manifest, (DWORD)mpos)) {
         say(L"Cannot write %s (error %lu). Nothing was changed.", MANIFEST, GetLastError());
         return 2;
     }
     for (i = 0; i < n_todo; i++) {
         join(path, game, todo[i].rel);
         if (!write_file(path, todo[i].data, todo[i].len)) {
-            say(L"Writing %s failed (error %lu). Uninstall the patch to restore the originals.",
-                todo[i].rel, GetLastError());
+            say(L"Writing %s failed (error %lu). Uninstall the patch to restore the originals.", todo[i].rel,
+                GetLastError());
             return 2;
         }
     }
@@ -433,8 +427,7 @@ static int core_install(const wchar_t *game, const struct todo *extra, int n_ext
 }
 
 /* leere Ordner von path aufwärts bis stop entfernen */
-static void remove_empty_dirs(const wchar_t *path, int stop_len)
-{
+static void remove_empty_dirs(const wchar_t* path, int stop_len) {
     wchar_t dir[MAX_PATH];
     int i;
     lstrcpyW(dir, path);
@@ -447,18 +440,17 @@ static void remove_empty_dirs(const wchar_t *path, int stop_len)
 }
 
 /* Eintrag in "Apps" und Desktop-Verknüpfung eines Setups entfernen, falls sie zu diesem Spielordner gehören */
-static void remove_setup_trace(const wchar_t *game, const wchar_t *key)
-{
+static void remove_setup_trace(const wchar_t* game, const wchar_t* key) {
     HKEY k;
     wchar_t loc[MAX_PATH], lnk[MAX_PATH];
     DWORD size = sizeof loc, type;
     int mine;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return;
-    mine = RegQueryValueExW(k, L"InstallLocation", NULL, &type, (BYTE *)loc, &size) == ERROR_SUCCESS
-        && type == REG_SZ && size < sizeof loc && (loc[size / sizeof(wchar_t)] = 0, !lstrcmpiW(loc, game));
+    mine = RegQueryValueExW(k, L"InstallLocation", NULL, &type, (BYTE*)loc, &size) == ERROR_SUCCESS && type == REG_SZ &&
+           size < sizeof loc && (loc[size / sizeof(wchar_t)] = 0, !lstrcmpiW(loc, game));
     size = sizeof lnk;
-    if (mine && RegQueryValueExW(k, L"Shortcut", NULL, &type, (BYTE *)lnk, &size) == ERROR_SUCCESS
-        && type == REG_SZ && size < sizeof lnk) {
+    if (mine && RegQueryValueExW(k, L"Shortcut", NULL, &type, (BYTE*)lnk, &size) == ERROR_SUCCESS && type == REG_SZ &&
+        size < sizeof lnk) {
         lnk[size / sizeof(wchar_t)] = 0;
         DeleteFileW(lnk);
     }
@@ -466,18 +458,16 @@ static void remove_setup_trace(const wchar_t *game, const wchar_t *key)
     if (mine) RegDeleteKeyW(HKEY_CURRENT_USER, key);
 }
 
-static void remove_setup_traces(const wchar_t *game)
-{
+static void remove_setup_traces(const wchar_t* game) {
     remove_setup_trace(game, UNINSTALL_KEY);
     remove_setup_trace(game, UNINSTALL_KEY_COMMUNITY);
 }
 
 /* Originale zurückholen. skip: Datei, die nicht gelöscht werden kann, weil sie gerade läuft (NULL = keine),
    bleibt stehen und wird beim nächsten Neustart gelöscht. 0 ok, 2 Fehler. */
-static int core_undo(const wchar_t *game, const wchar_t *skip)
-{
+static int core_undo(const wchar_t* game, const wchar_t* skip) {
     wchar_t path[MAX_PATH], saved[MAX_PATH], backup[MAX_PATH], rel[MAX_PATH];
-    unsigned char *m;
+    unsigned char* m;
     DWORD len, i = 0;
     int failed = 0, pass;
 
@@ -516,7 +506,7 @@ static int core_undo(const wchar_t *game, const wchar_t *skip)
                     say(L"  %s %s", kind == 'B' ? L"restored" : L"removed ", rel);
                 }
             } else if (kind == 'B') {
-                SetFileAttributesW(saved, FILE_ATTRIBUTE_NORMAL);   /* CopyFile übernimmt den Schreibschutz */
+                SetFileAttributesW(saved, FILE_ATTRIBUTE_NORMAL); /* CopyFile übernimmt den Schreibschutz */
                 DeleteFileW(saved);
                 remove_empty_dirs(saved, lstrlenW(backup));
             }
@@ -534,7 +524,7 @@ static int core_undo(const wchar_t *game, const wchar_t *skip)
        Image (#3175). Unter Program Files schreibt das Spiel (ohne Manifest, also virtualisiert) sie nach
        %LOCALAPPDATA%\VirtualStore\<Pfad ohne Laufwerk>, dort ebenfalls entfernen (Dateien des Spiels bleiben). */
     {
-        static const wchar_t *logs[] = { L"sttafix.log", L"stta-re.log", L"stta-d3d.log", L"stta-re-image.log" };
+        static const wchar_t* logs[] = {L"sttafix.log", L"stta-re.log", L"stta-d3d.log", L"stta-re-image.log"};
         wchar_t vs[MAX_PATH];
         int n, k;
         n = (int)GetEnvironmentVariableW(L"LOCALAPPDATA", vs, MAX_PATH);

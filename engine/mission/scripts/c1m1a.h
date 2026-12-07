@@ -38,8 +38,8 @@ namespace restta::mission::scripts {
 
 // Sprechkopf-Dialog: STTH_DEF ab 0x57a728 (13 Einträge zu 24 Byte, SS6 fehlt) mit der SS-Nummer der Logzeilen.
 struct C1m1aDialogue {
-    int number = 0;         // SS-Nummer (Logzeilen "C1M1A: Play SSn dialogue", "End dialog C1M1A_Dialogue_SSn")
-    uint32_t address = 0;   // Lage des STTH_DEF in der Exe (Logzeile 0x57ace0 "STTH_DEF=%08x")
+    int number = 0;        // SS-Nummer (Logzeilen "C1M1A: Play SSn dialogue", "End dialog C1M1A_Dialogue_SSn")
+    uint32_t address = 0;  // Lage des STTH_DEF in der Exe (Logzeile 0x57ace0 "STTH_DEF=%08x")
     DialogueDef def;
 };
 inline constexpr int kC1m1aDialogueCount = 13;
@@ -61,40 +61,40 @@ std::span<const C1m1aCameraKey> c1m1a_camera_keys();
 
 // Neustart eines Ziels (fn_4e8920, Sprungtabelle 0x4e8a78): Spielfigur an Start und Richtung, Kamera, Bits, Zähler.
 struct C1m1aRestart {
-    int first = 0, second = 0;     // altes Ziel +0x50 (3/4, 5/6, 7/8)
+    int first = 0, second = 0;  // altes Ziel +0x50 (3/4, 5/6, 7/8)
     uint32_t position_address = 0;
     vec3 position;
     uint32_t facing_address = 0;
     vec3 facing;
-    uint32_t yaw_address = 0;      // Wert für 0x629 an die Kamera (dispatch_629_set_vec3_4e2440)
+    uint32_t yaw_address = 0;  // Wert für 0x629 an die Kamera (dispatch_629_set_vec3_4e2440)
     float camera_yaw = 0.0f;
-    uint32_t wall_address = 0;     // Zeiger auf die Notiz der Mauer (foreach_others_cb4e8850_4e8870 mit 0)
+    uint32_t wall_address = 0;  // Zeiger auf die Notiz der Mauer (foreach_others_cb4e8850_4e8870 mit 0)
     std::string_view wall;
-    uint32_t keep_bits = 0;        // Maske für +0x00
-    int stop_count = 0;            // +0x70
-    int objective = 0;             // neues Ziel +0x48 (12, 13, 14)
+    uint32_t keep_bits = 0;  // Maske für +0x00
+    int stop_count = 0;      // +0x70
+    int objective = 0;       // neues Ziel +0x48 (12, 13, 14)
 };
 inline constexpr int kC1m1aRestartCount = 3;
 std::span<const C1m1aRestart> c1m1a_restarts();
 
 // Einzelwerte mit Quellenadresse (c1m1a_table.cpp, Datentest gegen die Exe).
 struct C1m1aValues {
-    float dialog_clear_seconds;   // 0x55c30c 1.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1 (Nachricht 8)
-    float first_dialog_seconds;   // 0x55c30c 1.0: Zustand 1 spielt SS1 nach dieser Zeit
-    float stop_seconds;           // 0x55c4b0 6.0: Anhalten in Zustand 3, 5, 7
-    float mode_seconds;           // 0x55c3ec 10.0: Verhaltensmodus in Zustand 4, 6, 8
-    float popup_fail_seconds;     // 0x55c358 2.0: Klappziele aktiv, danach Fehlversuch
-    float stop_speed_sq;          // 0x55c55c 0.125: speed_sq_below_limit_4e83a0
-    int battle_music;             // Leveltabelle 0x596478 Eintrag 0 +0x74 (sound_stream_close_then_play_field_74_4f2330)
-    int worker_bug_type;          // 0x1b (c1m1a_respawn_worker_bug_4e8c30, Nachricht 0x91c prüft denselben Typ)
-    int poptarget_red;            // 0x2c (ST_UNIT_TYPE_PE_POPTARGET_RED, c1m1a_find_special_units_4e81b0)
-    int poptarget_green;          // 0x2b
-    int poptarget_blue;           // 0x2a
-    float poptarget_red_param;    // 0x3da3d70a, Wert der Nachricht 0x242 an die roten Klappziele (4e81b0)
-    float poptarget_blue_param;   // 0x3d851eb8, an die blauen
-    vec3 cage_position;           // 0x57a870
-    vec3 worker_bug_position;     // 0x57a880
-    float first_camera_seconds;   // 0x41200000 im Code von 0x4e7ab0 (10 s)
+    float dialog_clear_seconds;  // 0x55c30c 1.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1 (Nachricht 8)
+    float first_dialog_seconds;  // 0x55c30c 1.0: Zustand 1 spielt SS1 nach dieser Zeit
+    float stop_seconds;          // 0x55c4b0 6.0: Anhalten in Zustand 3, 5, 7
+    float mode_seconds;          // 0x55c3ec 10.0: Verhaltensmodus in Zustand 4, 6, 8
+    float popup_fail_seconds;    // 0x55c358 2.0: Klappziele aktiv, danach Fehlversuch
+    float stop_speed_sq;         // 0x55c55c 0.125: speed_sq_below_limit_4e83a0
+    int battle_music;            // Leveltabelle 0x596478 Eintrag 0 +0x74 (sound_stream_close_then_play_field_74_4f2330)
+    int worker_bug_type;         // 0x1b (c1m1a_respawn_worker_bug_4e8c30, Nachricht 0x91c prüft denselben Typ)
+    int poptarget_red;           // 0x2c (ST_UNIT_TYPE_PE_POPTARGET_RED, c1m1a_find_special_units_4e81b0)
+    int poptarget_green;         // 0x2b
+    int poptarget_blue;          // 0x2a
+    float poptarget_red_param;   // 0x3da3d70a, Wert der Nachricht 0x242 an die roten Klappziele (4e81b0)
+    float poptarget_blue_param;  // 0x3d851eb8, an die blauen
+    vec3 cage_position;          // 0x57a870
+    vec3 worker_bug_position;    // 0x57a880
+    float first_camera_seconds;  // 0x41200000 im Code von 0x4e7ab0 (10 s)
     float second_camera_seconds;  // 0x40800000 im Code von 0x4e6b20 (4 s)
     float camera_yaw_after_ss1;   // 0x57a900 (pi/2), 0x629 an die Kamera nach SS1
 };
@@ -102,8 +102,8 @@ const C1m1aValues& c1m1a_values();
 
 // Namen und Pfade der Exe (Bezeichner, keine Spieltexte).
 inline constexpr std::string_view kC1m1aCagePath = "Export/Pows/c1m1_bugcage.pow";  // 0x57b354
-inline constexpr std::string_view kC1m1aCageOpenTrack = "open";                    // 0x57a9b0 -> 0x565598
-inline constexpr std::string_view kC1m1aCageCloseTrack = "close";                  // 0x57a9b4 -> 0x563db4
+inline constexpr std::string_view kC1m1aCageOpenTrack = "open";                     // 0x57a9b0 -> 0x565598
+inline constexpr std::string_view kC1m1aCageCloseTrack = "close";                   // 0x57a9b4 -> 0x563db4
 inline constexpr std::string_view kC1m1aReidLabel = "Reid";                         // 0x57b2d8
 inline constexpr std::string_view kC1m1aLaunch = "launch_v";                        // 0x57513c (dispatch_133_497b60)
 inline constexpr std::string_view kC1m1aWall4 = "Wall4";                            // 0x57a910 -> 0x57a9c8
@@ -135,8 +135,8 @@ inline constexpr std::string_view kSignalEventIcon = "event_icon";
 
 // +0x00 (Ereignisse und Zustand). Namen nach der Wirkung im Original.
 enum C1m1aBit : uint32_t {
-    kBitDialogBusy = 0x1,          // Dialog läuft (set_flag1_send_1713_4e8340), bis 1 s nach dem Ende
-    kBitDialogEnded = 0x2,         // Dialog zu Ende, Zeitzähler +0x5c läuft
+    kBitDialogBusy = 0x1,   // Dialog läuft (set_flag1_send_1713_4e8340), bis 1 s nach dem Ende
+    kBitDialogEnded = 0x2,  // Dialog zu Ende, Zeitzähler +0x5c läuft
     kBitSs1 = 0x4,
     kBitSs2 = 0x8,
     kBitSs4 = 0x10,
@@ -149,16 +149,16 @@ enum C1m1aBit : uint32_t {
     kBitSs12 = 0x1000,
     kBitSs13 = 0x2000,
     kBitSs14 = 0x4000,
-    kBitMouseLook = 0x8000,        // Knoten "Look": Rechtsklick prüfen
-    kBitStopCheck = 0x10000,       // Anhalten prüfen (Zustand 3, 5, 7)
+    kBitMouseLook = 0x8000,   // Knoten "Look": Rechtsklick prüfen
+    kBitStopCheck = 0x10000,  // Anhalten prüfen (Zustand 3, 5, 7)
     kBitStopIssuedSs4 = 0x20000,
     kBitStopIssuedSs5 = 0x40000,
     kBitStopIssuedSs7 = 0x100000,
     kBitStealth = 0x200000,
     kBitAggressive = 0x400000,
     kBitBerserk = 0x800000,
-    kBitPopup1 = 0x1000000,        // Ereignis "PopUp targets 1 activated"
-    kBitPopup2 = 0x2000000,        // Ereignis "PopUp targets 2 deactivated"
+    kBitPopup1 = 0x1000000,  // Ereignis "PopUp targets 1 activated"
+    kBitPopup2 = 0x2000000,  // Ereignis "PopUp targets 2 deactivated"
     kBitPopup1Active = 0x4000000,
     kBitPopup2Done = 0x8000000,
     kBitExamTimer = 0x10000000,    // Prüfzeit +0x44 läuft
@@ -209,47 +209,47 @@ private:
     void on_frame(ScriptHost& host, double seconds);
 
     // Funktionen des Originals.
-    void update(ScriptHost& host, double seconds);         // 0x4e7680
-    void trigger(ScriptHost& host, uint32_t ev);           // 0x4e7bd0
-    void begin_mission(ScriptHost& host);                  // 0x4e7ab0
-    void next_objective(ScriptHost& host);                 // 0x4e8710
-    void player_failed(ScriptHost& host);                  // 0x4e8680
-    void player_stopped(ScriptHost& host);                 // 0x4e83f0
-    void get_rmb_event(ScriptHost& host);                  // 0x4e8480
-    void restart_objective(ScriptHost& host);              // 0x4e8920
-    void halt_mission(ScriptHost& host);                   // 0x4e8d70
-    void respawn_worker_bug(ScriptHost& host);             // 0x4e8c30
-    void find_special_units(ScriptHost& host);             // 0x4e81b0
-    void play(ScriptHost& host, int number);               // set_flag1_send_1713_4e8340
+    void update(ScriptHost& host, double seconds);  // 0x4e7680
+    void trigger(ScriptHost& host, uint32_t ev);    // 0x4e7bd0
+    void begin_mission(ScriptHost& host);           // 0x4e7ab0
+    void next_objective(ScriptHost& host);          // 0x4e8710
+    void player_failed(ScriptHost& host);           // 0x4e8680
+    void player_stopped(ScriptHost& host);          // 0x4e83f0
+    void get_rmb_event(ScriptHost& host);           // 0x4e8480
+    void restart_objective(ScriptHost& host);       // 0x4e8920
+    void halt_mission(ScriptHost& host);            // 0x4e8d70
+    void respawn_worker_bug(ScriptHost& host);      // 0x4e8c30
+    void find_special_units(ScriptHost& host);      // 0x4e81b0
+    void play(ScriptHost& host, int number);        // set_flag1_send_1713_4e8340
     void log_play(ScriptHost& host, std::string_view line, uint32_t keep, uint32_t set, int number);  // log_flag_send
-    void show_objective(ScriptHost& host, int n);          // send_72b_4add70(locale_get_string_offset(0x261, n), 1)
+    void show_objective(ScriptHost& host, int n);  // send_72b_4add70(locale_get_string_offset(0x261, n), 1)
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
     void set_node_links(ScriptHost& host, std::string_view note, bool open);  // link_set_dir_488240 je Kante
     void walls(ScriptHost& host, std::string_view note, int arg);             // foreach_others_cb4e8850_4e8870
-    bool stop_timer_over(double seconds, float limit);     // c1m1a_timer_over (Zähler +0x44)
-    bool speed_below_limit(ScriptHost& host) const;        // 0x4e83a0
-    bool mode_is(ScriptHost& host, int mode) const;        // 0x4e88e0
+    bool stop_timer_over(double seconds, float limit);                        // c1m1a_timer_over (Zähler +0x44)
+    bool speed_below_limit(ScriptHost& host) const;                           // 0x4e83a0
+    bool mode_is(ScriptHost& host, int mode) const;                           // 0x4e88e0
     std::string objective_text(const ScriptHost& host, int n) const;
 
     // Datenblock (0x90 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;                // +0x00
-    uint32_t bits2_ = 0;               // +0x04
-    vec3 rzone_;                       // +0x30..+0x38 Lage des Knotens "RZone"
-    float timer_ = 0.0f;               // +0x40 Zeit seit dem letzten Ereignis (Nachricht 8 zählt weiter)
-    float stop_timer_ = 0.0f;          // +0x44 Prüfzeit (nur beim Prüfen weitergezählt)
-    int objective_ = 0;                // +0x48
-    int halted_objective_ = 0;         // +0x4c (c1m1a_halt_mission_4e8d70)
-    int old_objective_ = 11;           // +0x50 (Create setzt 0xb)
-    float dialog_timer_ = 0.0f;        // +0x5c
-    game::units::UnitId reid_ = game::units::kNoUnit;    // +0x64 Major Reid
-    game::units::UnitId player_ = game::units::kNoUnit;  // +0x68 Spielfigur (HUD 0x71d)
-    game::units::UnitId worker_ = game::units::kNoUnit;  // +0x6c Arbeiter-Bug
-    int stop_count_ = 0;               // +0x70 bestandene Anhalteprüfungen
-    int failed_count_ = 0;             // +0x74 Fehlversuche
-    game::units::UnitId cage_ = game::units::kNoUnit;    // +0x78 Käfig
+    uint32_t bits_ = 0;          // +0x00
+    uint32_t bits2_ = 0;         // +0x04
+    vec3 rzone_;                 // +0x30..+0x38 Lage des Knotens "RZone"
+    float timer_ = 0.0f;         // +0x40 Zeit seit dem letzten Ereignis (Nachricht 8 zählt weiter)
+    float stop_timer_ = 0.0f;    // +0x44 Prüfzeit (nur beim Prüfen weitergezählt)
+    int objective_ = 0;          // +0x48
+    int halted_objective_ = 0;   // +0x4c (c1m1a_halt_mission_4e8d70)
+    int old_objective_ = 11;     // +0x50 (Create setzt 0xb)
+    float dialog_timer_ = 0.0f;  // +0x5c
+    game::units::UnitId reid_ = game::units::kNoUnit;       // +0x64 Major Reid
+    game::units::UnitId player_ = game::units::kNoUnit;     // +0x68 Spielfigur (HUD 0x71d)
+    game::units::UnitId worker_ = game::units::kNoUnit;     // +0x6c Arbeiter-Bug
+    int stop_count_ = 0;                                    // +0x70 bestandene Anhalteprüfungen
+    int failed_count_ = 0;                                  // +0x74 Fehlversuche
+    game::units::UnitId cage_ = game::units::kNoUnit;       // +0x78 Käfig
     int popup_red_ = 0, popup_green_ = 0, popup_blue_ = 0;  // +0x84, +0x88, +0x8c
-    int camera_tag_ = 0;               // Feld +0x68 der Kamerasteuerung 0x5b859c (2: erste Fahrt, 3: zweite)
+    int camera_tag_ = 0;  // Feld +0x68 der Kamerasteuerung 0x5b859c (2: erste Fahrt, 3: zweite)
 
     // Engine: Zeiger der Ereigniswarteschlange, Rechtsklick seit "Look" (obj_value64_if_flags_481240), Befehle.
     uint64_t cursor_ = 0;
@@ -258,7 +258,7 @@ private:
     float rmb_hold_ = 0.0f;
     uint32_t last_move_serial_ = 0;
     uint32_t last_stop_serial_ = 0;
-    bool stop_event_ = false;          // UnitStopped der Spielfigur seit dem letzten Bild
+    bool stop_event_ = false;  // UnitStopped der Spielfigur seit dem letzten Bild
     bool created_ = false;
 };
 

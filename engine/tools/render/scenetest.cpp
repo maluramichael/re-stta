@@ -44,10 +44,10 @@ using namespace restta::render;
 
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
-constexpr int kTolerance = 3;          // je Kanal, Rundung beim Mischen
-constexpr int kFramesPerTick = 3;      // 90 Bilder je Sekunde bei 30 Ticks
-constexpr int kMinFrames = 21;         // Schnitt in Tick 7 (Bild 18) und zwei Ticks danach
-constexpr float kFocal = 320.0f;       // Maßstab x und -y der 3D-Ansicht
+constexpr int kTolerance = 3;      // je Kanal, Rundung beim Mischen
+constexpr int kFramesPerTick = 3;  // 90 Bilder je Sekunde bei 30 Ticks
+constexpr int kMinFrames = 21;     // Schnitt in Tick 7 (Bild 18) und zwei Ticks danach
+constexpr float kFocal = 320.0f;   // Maßstab x und -y der 3D-Ansicht
 
 constexpr Argb kBackground = 0xff404040;
 constexpr Argb kGreen = 0xff20c020;
@@ -73,9 +73,12 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     return o;
 }
@@ -84,10 +87,14 @@ Options parse_args(int argc, char** argv) {
 
 int ch(Argb c, int i) {
     switch (i) {
-    case 0: return argb_r(c);
-    case 1: return argb_g(c);
-    case 2: return argb_b(c);
-    default: return argb_a(c);
+        case 0:
+            return argb_r(c);
+        case 1:
+            return argb_g(c);
+        case 2:
+            return argb_b(c);
+        default:
+            return argb_a(c);
     }
 }
 
@@ -136,8 +143,10 @@ struct Checker {
     void colour(const char* what, int x, int y, Argb got, Argb want) {
         bool pass = true;
         for (int i = 0; i < 3; ++i) pass = pass && std::abs(ch(got, i) - ch(want, i)) <= kTolerance;
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         if (verbose || !pass) {
             rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s bei (%d,%d): %d,%d,%d erwartet %d,%d,%d",
                         pass ? "ok    " : "Fehler", what, x, y, ch(got, 0), ch(got, 1), ch(got, 2), ch(want, 0),
@@ -145,9 +154,12 @@ struct Checker {
         }
     }
     void plain(bool pass, const char* what) {
-        if (pass) ++ok;
-        else ++failed;
-        if (verbose || !pass) rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", what);
+        if (pass)
+            ++ok;
+        else
+            ++failed;
+        if (verbose || !pass)
+            rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", what);
     }
 };
 
@@ -201,7 +213,9 @@ constexpr double kSpeed = 1.5;  // Einheiten je Tick
 constexpr int kCutTick = 7;
 constexpr double kCutX = 2.0;
 constexpr double kCamY = 2.0;
-double camera_x_at_tick(int n) { return n < kCutTick ? kSpeed * n : kCutX + kSpeed * (n - kCutTick); }
+double camera_x_at_tick(int n) {
+    return n < kCutTick ? kSpeed * n : kCutX + kSpeed * (n - kCutTick);
+}
 // Unabhängig von Interpolated gerechnet: Bild f gehört zu Tick f/3 + 1 mit alpha (f % 3) / 3; im Schnitt-Tick keine
 // Überblendung.
 double expected_camera_x(int frame) {
@@ -214,7 +228,9 @@ double expected_camera_x(int frame) {
 // Markierungsquad in Weltkoordinaten: x -4..4, Bildschirm-y 380..420 bei d = 50 und Kamera-y 2.
 constexpr float kMarkerHalf = 4.0f;
 constexpr float kMarkerDist = 50.0f;
-float marker_world_y(float sy) { return (240.0f - sy) * kMarkerDist / kFocal + static_cast<float>(kCamY); }
+float marker_world_y(float sy) {
+    return (240.0f - sy) * kMarkerDist / kFocal + static_cast<float>(kCamY);
+}
 
 struct Scene {
     Renderer* r = nullptr;
@@ -256,8 +272,10 @@ void draw_and_check(Scene& s, int frame, vec3 camera) {
     {
         std::vector<PolyVertex> q = view_quad(0, 380, 0, 420, kMarkerDist, kMarker);
         const float wy0 = marker_world_y(380.0f), wy1 = marker_world_y(420.0f);
-        const vec3 world[4] = {{-kMarkerHalf, wy0, -kMarkerDist}, {kMarkerHalf, wy0, -kMarkerDist},
-                               {kMarkerHalf, wy1, -kMarkerDist}, {-kMarkerHalf, wy1, -kMarkerDist}};
+        const vec3 world[4] = {{-kMarkerHalf, wy0, -kMarkerDist},
+                               {kMarkerHalf, wy0, -kMarkerDist},
+                               {kMarkerHalf, wy1, -kMarkerDist},
+                               {-kMarkerHalf, wy1, -kMarkerDist}};
         for (int i = 0; i < 4; ++i) q[i].pos = world[i] - camera;
         r.submit_polygon(PolyKind::World, q, kNoTexture, 0);
     }
@@ -267,7 +285,8 @@ void draw_and_check(Scene& s, int frame, vec3 camera) {
     r.submit_polygon(PolyKind::WorldNoFog, view_quad(20, 290, 60, 310, 80, kQuadBehindLine), kNoTexture, 0);
     // Sichtraumlinie senkrecht bei x 250, y 120..160, 20 Einheiten.
     r.draw_line_view(vec3{(250.0f - 320.0f) * 20.0f / kFocal, (240.0f - 120.0f) * 20.0f / kFocal, -20.0f},
-                     vec3{(250.0f - 320.0f) * 20.0f / kFocal, (240.0f - 160.0f) * 20.0f / kFocal, -20.0f}, kCyan, kCyan);
+                     vec3{(250.0f - 320.0f) * 20.0f / kFocal, (240.0f - 160.0f) * 20.0f / kFocal, -20.0f}, kCyan,
+                     kCyan);
     // J: Layer 7 (Mischart 0) multipliziert bei eingeschaltetem Durchgang 5; Layer 6 ist ausgeschaltet.
     r.submit_polygon_layer(Pass::Layer7, view_quad(380, 130, 480, 170, 50, kMultiplier), kNoTexture, 0);
     r.submit_polygon_layer(Pass::Layer6, view_quad(500, 130, 600, 170, 50, kGrey96), kNoTexture, 0);
@@ -306,7 +325,8 @@ void draw_and_check(Scene& s, int frame, vec3 camera) {
     s.expect("Additiv nah ohne Ausblendung", 430, 60, add(kGrey96, kBackground));
     s.expect("Alpha sortiert: fern allein", 40, 150, over(kRedHalf, kBackground));
     s.expect("Alpha sortiert: nah allein", 180, 250, over(kBlueHalf, kBackground));
-    s.expect("Alpha sortiert: nah über fern (Maler-Reihenfolge)", 110, 200, over(kBlueHalf, over(kRedHalf, kBackground)));
+    s.expect("Alpha sortiert: nah über fern (Maler-Reihenfolge)", 110, 200,
+             over(kBlueHalf, over(kRedHalf, kBackground)));
     s.expect("Clipping: innerhalb der Ebene", 300, 345, kOrange);
     s.expect("Clipping: außerhalb der Ebene weggeschnitten", 340, 345, kBackground);
     s.expect("Clipping: ganz außerhalb nichts", 450, 230, kBackground);
@@ -320,7 +340,8 @@ void draw_and_check(Scene& s, int frame, vec3 camera) {
     s.expect("Sichtraumlinie eine Spalte weiter frei", 251, 140, kBackground);
     s.expect("Layer 7 multipliziert (DESTCOLOR/ZERO)", 430, 150, multiply(kMultiplier, kBackground));
     s.expect("Layer 6 ausgeschaltet: nichts", 550, 150, kBackground);
-    s.expect("NearBlend geschnitten: Bezug z 0, Alpha 102", 60, 455, over((kWhite & 0x00ffffffu) | (102u << 24), kBackground));
+    s.expect("NearBlend geschnitten: Bezug z 0, Alpha 102", 60, 455,
+             over((kWhite & 0x00ffffffu) | (102u << 24), kBackground));
     s.expect("NearBlend ungeschnitten: Bezug Modellmatrix, Alpha 51", 160, 455,
              over((kWhite & 0x00ffffffu) | (51u << 24), kBackground));
     s.expect("NearBlend vor near unverändert", 260, 455, kPurple);

@@ -29,11 +29,11 @@ constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScript
 // Plasma-Bugs zählen (c2m6_check_unit_4b9cb0).
 void C2m6Script::on_create(ScriptHost& host) {
     const C2m6Values& v = c2m6_values();
-    host.log("C2M6: Create");                  // 0x56fe00
-    host.log("C2M6: Set retrieval zone");      // 0x570208
+    host.log("C2M6: Create");              // 0x56fe00
+    host.log("C2M6: Set retrieval zone");  // 0x570208
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
     start(host, kC2m6SeqTransports);
-    host.log("C2M6: Create in game units");    // 0x5700c4
+    host.log("C2M6: Create in game units");  // 0x5700c4
     bishop_ = spawn_soldier(host, v.bishop_type, node(host, "SS2"), 0.0f, "Bishop", kNotYet);
     chaplin_ = spawn_soldier(host, v.chaplin_type, v.chaplin, 1.1948f, "Chaplin", kNotYet);
     kursov_ = spawn_soldier(host, v.kursov_type, v.kursov, 1.1948f, "Kursov", kNotYet);
@@ -63,20 +63,20 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
     bits_ |= b;
     switch (b) {
         case kC2m6DropClear:
-            host.log("C2M6: Dropship clear");      // 0x5700ac
-            host.log("C2M6: Play battle music");   // 0x570090
+            host.log("C2M6: Dropship clear");     // 0x5700ac
+            host.log("C2M6: Play battle music");  // 0x570090
             host.play_music(c2m6_values().battle_music);
             break;
         case kC2m6Ss1:
-            host.log("C2M6: Play SS1 dialogue");   // 0x570074
+            host.log("C2M6: Play SS1 dialogue");  // 0x570074
             say(host, 0);
             break;
         case kC2m6Ss2:
-            host.log("C2M6: Play SS2 dialogue");   // 0x570058
+            host.log("C2M6: Play SS2 dialogue");  // 0x570058
             say(host, 1);
             break;
         case kC2m6Ss3:
-            host.log("C2M6: Play SS3 dialogue");   // 0x57003c
+            host.log("C2M6: Play SS3 dialogue");  // 0x57003c
             say(host, 2);
             signal(host, kSignalC2m6Hud, 1);
             break;
@@ -139,9 +139,9 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
             zone(host, RetrievalAction::Unlock, "RZone");
             return;
         case kC2m6Out:
-            host.log("C2M6: Play retrieval out");     // 0x56fe78
+            host.log("C2M6: Play retrieval out");  // 0x56fe78
             start(host, kC2m6SeqRetOut);
-            host.log("C2M6: Play victory music");     // 0x56fe5c
+            host.log("C2M6: Play victory music");  // 0x56fe5c
             host.play_music(c2m6_values().victory_music);
             break;
         case kC2m6Done:
@@ -149,7 +149,8 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
             state_ = 7;
             win(host);
             break;
-        default: break;
+        default:
+            break;
     }
     timer_ = 0.0f;
 }
@@ -198,8 +199,8 @@ void C2m6Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
         return;
     }
     if (unit && unit->has(game::units::UnitLeader)) {  // 0x919
-        host.log("C2M6: Lieutenant killed.");         // 0x56fad4
-        host.log("C2M6: Halt mission");               // 0x570458
+        host.log("C2M6: Lieutenant killed.");          // 0x56fad4
+        host.log("C2M6: Halt mission");                // 0x570458
         state_ = 7;
     }
     if (e.unit == kNoUnit || (e.unit != bishop_ && e.unit != chaplin_ && e.unit != kursov_)) return;
@@ -260,7 +261,8 @@ void C2m6Script::on_dialogue_end(ScriptHost& host, int number) {
             show(host);
             timer_ = 0.0f;
             break;
-        default: break;
+        default:
+            break;
     }
     quiet_ = 0.0f;
     bits_ |= kC2m6DialogueDone;
@@ -290,7 +292,7 @@ void C2m6Script::on_retrieval_called(ScriptHost& host) {
 
 void C2m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
-        case game::EventKind::UnitAwake:  // 0x927
+        case game::EventKind::UnitAwake:                         // 0x927
             logf(host, "C2M6: Terran awake UnitID=%u", e.unit);  // 0x56fc04
             signal(host, kSignalC2m6Awake, 0, 0, e.unit);
             break;
@@ -300,7 +302,8 @@ void C2m6Script::on_event(ScriptHost& host, const GameEvent& e) {
         case game::EventKind::SequenceMessage:
             if (e.a == 0x93d) trigger(host, kC2m6Ss5);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -319,7 +322,7 @@ void C2m6Script::on_frame(ScriptHost& host, double seconds) {
         }
     }
     switch (state_) {
-        case 0:  // c2m6_begin_mission_4b9530
+        case 0:                               // c2m6_begin_mission_4b9530
             host.log("C2M6: Begin mission");  // 0x56fe28
             block_node(host, "br_03", false);
             start(host, kC2m6SeqDropShip);
@@ -354,12 +357,15 @@ void C2m6Script::on_frame(ScriptHost& host, double seconds) {
             }
             break;
         }
-        case 5: state_ = 6; break;
+        case 5:
+            state_ = 6;
+            break;
         case 6:
             if ((bits_ & kC2m6Boat) && !(bits_ & kC2m6Out) && team_outside(host) == 0) trigger(host, kC2m6Out);
             if ((bits_ & kC2m6Out) && !(bits_ & kC2m6Done) && timer_ > v.rout_seconds) trigger(host, kC2m6Done);
             break;
-        default: break;
+        default:
+            break;
     }
     // Kamera des Ausbruchs: zwei Fahrten, danach 0x4000.
     if (camera_step_ > 0) {
@@ -387,12 +393,15 @@ void C2m6Script::on_frame(ScriptHost& host, double seconds) {
 
 std::string C2m6Script::state_lines() const {
     char buf[200];
-    std::snprintf(buf, sizeof buf, "c2m6_zustand: %d\nc2m6_bits: 0x%07x\nc2m6_zeit: %.1f\nc2m6_plasma: %d\n"
+    std::snprintf(buf, sizeof buf,
+                  "c2m6_zustand: %d\nc2m6_bits: 0x%07x\nc2m6_zeit: %.1f\nc2m6_plasma: %d\n"
                   "c2m6_besondere: %u %u %u\n",
                   state_, bits_, static_cast<double>(timer_), plasma_, bishop_, chaplin_, kursov_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c2m6() { return std::make_unique<C2m6Script>(); }
+std::unique_ptr<MissionScript> make_c2m6() {
+    return std::make_unique<C2m6Script>();
+}
 
 }  // namespace restta::mission::scripts

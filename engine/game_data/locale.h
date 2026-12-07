@@ -50,16 +50,16 @@ inline constexpr int kLocaleOverlayFirstLine = 1002;
 
 // Name und Beschreibung eines Textes am ersten ':' (locale_split_colon_51e040).
 struct ColonSplit {
-    std::string_view name;          // Text vor dem ersten ':'; ohne ':' leer (Original: Länge 0)
-    std::string_view description;   // Text nach dem ersten ':' (mit führendem Leerraum); ohne ':' leer
-    bool missing_colon = false;     // Text nicht leer und ohne ':': Original meldet 0x58ae7c ("Bug [%s] ...")
+    std::string_view name;         // Text vor dem ersten ':'; ohne ':' leer (Original: Länge 0)
+    std::string_view description;  // Text nach dem ersten ':' (mit führendem Leerraum); ohne ':' leer
+    bool missing_colon = false;    // Text nicht leer und ohne ':': Original meldet 0x58ae7c ("Bug [%s] ...")
 };
 // ABWEICHUNG: Ohne ':' liefert das Original als Beschreibung einen Nullzeiger, hier einen leeren Text.
 ColonSplit split_colon(std::string_view text);
 
 class LocaleTable {
 public:
-    static constexpr int kLineCount = 1104;   // line_count bei 0x5ac3d8 (0x450)
+    static constexpr int kLineCount = 1104;  // line_count bei 0x5ac3d8 (0x450)
 
     LocaleTable() : lines_(kLineCount) {}
 

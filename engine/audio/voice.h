@@ -8,7 +8,8 @@
 //   meldet 0x1717(Ablauf, Ton des Abschlusseintrags) an den Besitzer. Die 24 Byte von mission::DialogueDef sind darum
 //   eine Zeile und der Abschluss (C1M1A ab 0x57a728: 13 Abläufe {14, 65..78 ohne 70, 908, -1, -1, 0}).
 // - Ton +0x04 ist eine Effekt-ID der Effekttabelle 0x597c78, abgespielt über sound_play_dialogue_4f4c30 (Lautstärke
-//   Dialog, Bit 0x4 im Kanal), nicht ein Eintrag der Sprachgruppen 0x5a3398 (C1M1A: 65 = Sound/Missions/c1m1/C1m1as1.wav).
+//   Dialog, Bit 0x4 im Kanal), nicht ein Eintrag der Sprachgruppen 0x5a3398 (C1M1A: 65 =
+//   Sound/Missions/c1m1/C1m1as1.wav).
 // - Kopf +0x00 ist das Bild aus TalkingHeadIcons (table_entry_4aec60 mit +0x34), Beschriftung +0x08 eine Locale-Zeile,
 //   die das Feld unter dem Kopf zeichnet (0x530ae0: locale_get_string(+0x44) in Box 2; C1M1A: line908, der Name des
 //   Sprechers, kein Untertitel).
@@ -54,10 +55,10 @@ struct SpeechLine {
 };
 inline constexpr int32_t kSpeechEndHead = -1;
 
-inline constexpr int kTickRate = 30;                // Logik-Takt (architektur.md 4)
+inline constexpr int kTickRate = 30;                  // Logik-Takt (architektur.md 4)
 inline constexpr double kMissingSpeechSeconds = 3.0;  // Entscheidung 13.11 (Annahme)
-inline constexpr float kHeadFadeSeconds = 0.25f;     // 0x530700: +0x40 = 0x3e800000
-inline constexpr float kDuckFactor = 0.1f;           // sound_volumes_reapply_4f5810: 0x55c33c
+inline constexpr float kHeadFadeSeconds = 0.25f;      // 0x530700: +0x40 = 0x3e800000
+inline constexpr float kDuckFactor = 0.1f;            // sound_volumes_reapply_4f5810: 0x55c33c
 
 // Länge eines Sprachsamples laut WAV-Kopf (WavInfo::frames(), mit fact begrenzt, und Rate).
 struct SpeechLength {
@@ -89,10 +90,10 @@ public:
 
 // Ende eines Ablaufs (0x1717).
 struct VoiceEnd {
-    int number = 0;         // Nummer des Aufrufers (Dialog-Nummer des Skripts)
-    std::string name;       // Name des Aufrufers ("C1M1A_Dialogue_SS1")
-    int32_t end_value = -1; // +0x04 des Abschlusseintrags (0x1717 zweites Argument; C1M1A immer -1)
-    int64_t ticks = 0;      // Ticks seit dem Start (für Log und Debug)
+    int number = 0;          // Nummer des Aufrufers (Dialog-Nummer des Skripts)
+    std::string name;        // Name des Aufrufers ("C1M1A_Dialogue_SS1")
+    int32_t end_value = -1;  // +0x04 des Abschlusseintrags (0x1717 zweites Argument; C1M1A immer -1)
+    int64_t ticks = 0;       // Ticks seit dem Start (für Log und Debug)
 };
 
 class Voice {
@@ -122,7 +123,7 @@ public:
     const SpeechLine* line() const;
     int line_index() const { return index_ - 1; }  // 0-basiert, -1 ohne
     int line_count() const { return static_cast<int>(lines_.size()); }
-    float alpha() const { return alpha_; }         // Deckkraft des Kopfs 0..1 (+0x38)
+    float alpha() const { return alpha_; }  // Deckkraft des Kopfs 0..1 (+0x38)
     int64_t speech_ticks_left() const { return speech_left_; }
     int64_t elapsed_ticks() const { return elapsed_; }
     // Ticks bis zur Ende-Meldung, wenn nichts dazwischenkommt (gerechnet wie tick()); 0 ohne Ablauf.
@@ -142,17 +143,17 @@ private:
     bool active_ = false;
     int number_ = 0;
     std::string name_;
-    std::vector<SpeechLine> lines_;   // ohne Abschluss
-    std::vector<int64_t> ticks_;      // Länge je Zeile in Ticks
+    std::vector<SpeechLine> lines_;  // ohne Abschluss
+    std::vector<int64_t> ticks_;     // Länge je Zeile in Ticks
     int32_t end_value_ = -1;
-    int index_ = 0;                   // nächste Zeile (+0x18)
-    Channel channel_ = kNoChannel;    // +0x20
+    int index_ = 0;                 // nächste Zeile (+0x18)
+    Channel channel_ = kNoChannel;  // +0x20
     int64_t speech_left_ = 0;
-    float alpha_ = 0.0f;              // +0x38
-    float target_ = 0.0f;             // +0x3c
+    float alpha_ = 0.0f;   // +0x38
+    float target_ = 0.0f;  // +0x3c
     int64_t elapsed_ = 0;
     bool ducked_ = false;
-    std::vector<VoiceEnd> pending_;   // 0x1717 fällig, gemeldet im nächsten bzw. laufenden tick()
+    std::vector<VoiceEnd> pending_;  // 0x1717 fällig, gemeldet im nächsten bzw. laufenden tick()
     std::vector<VoiceEnd> finished_;
     uint64_t finished_count_ = 0;
     uint64_t interrupted_count_ = 0;
@@ -176,8 +177,8 @@ public:
     void stop(Channel channel) override;
     void duck(bool on) override;
 
-    void stop_all();      // alle hier gestarteten Stimmen
-    void forget_all();    // stop_all und Puffer frei (Ende des Einsatzes)
+    void stop_all();    // alle hier gestarteten Stimmen
+    void forget_all();  // stop_all und Puffer frei (Ende des Einsatzes)
     bool ducked() const { return ducked_; }
 
 private:

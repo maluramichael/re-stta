@@ -87,9 +87,17 @@ constexpr C1m4Values kValues = {
 
 }  // namespace
 
-std::span<const C1m4Dialogue> c1m4_dialogues() { return kDialogues; }
-std::span<const C1m4SequenceFile> c1m4_sequences() { return kSequences; }
-std::span<const C1m4Transport> c1m4_transports() { return kTransports; }
-const C1m4Values& c1m4_values() { return kValues; }
+std::span<const C1m4Dialogue> c1m4_dialogues() {
+    return kDialogues;
+}
+std::span<const C1m4SequenceFile> c1m4_sequences() {
+    return kSequences;
+}
+std::span<const C1m4Transport> c1m4_transports() {
+    return kTransports;
+}
+const C1m4Values& c1m4_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

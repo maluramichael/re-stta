@@ -17,7 +17,8 @@
 //   A: bt_fatal "ST_PLACEMENT_LINE_APPENDAGE not implemented yet!" 0x56a6f8 (0x531f30: mit aktivem Log Abbruch, sonst
 //      läuft es weiter, docs/grundbibliothek.md).
 //   C: " %c %s %d %d %d %d " 0x56a7f4, nur mit 6 Feldern: Spieler anlegen (Nachricht 0x124 mit dem Namen), dessen +8
-//      kommt in die Spielertabelle (32 Plätze, vorher genullt) an Platz lowest_set_bit(erste Zahl) (0x53c5e0, -1 bei 0).
+//      kommt in die Spielertabelle (32 Plätze, vorher genullt) an Platz lowest_set_bit(erste Zahl) (0x53c5e0, -1 bei
+//      0).
 //   F: " %c %s " 0x56a7ec, nur mit 2 Feldern: Name merken, Merker setzen (kein Bezug auf eine P-Zeile).
 //   I: " %c %d %d %d " 0x56a808, gelesen und nicht genutzt.
 //   P: Zuerst wird eine wartende Einheit der vorigen P-Zeile angelegt (mit dem gemerkten F-Namen, wenn der Merker
@@ -84,28 +85,28 @@ struct PlacementInfo {
 // Kennung und Platzmaske (Human 1, Computer 2).
 struct PlacementPlayer {
     std::string name;
-    int32_t id = 0;          // +0x08, zugleich Platzmaske (Platz = niedrigstes gesetztes Bit)
+    int32_t id = 0;  // +0x08, zugleich Platzmaske (Platz = niedrigstes gesetztes Bit)
     int32_t unknown_14 = 0;
     int32_t unknown_18 = 0;
     int32_t unknown_1c = 0;
-    int slot = -1;           // lowest_set_bit(id), -1 bei 0
+    int slot = -1;  // lowest_set_bit(id), -1 bei 0
     int line = 0;
 };
 
 struct PlacementUnit {
-    std::string type_name;      // wie in der Datei
-    int type = -1;              // Index über UnitTypeLookup
-    uint32_t owner_mask = 0;    // 1 Mensch, 2 Computer
-    int player = -1;            // Index in Placement::players (letzte C-Zeile dieses Platzes), -1 ohne
+    std::string type_name;    // wie in der Datei
+    int type = -1;            // Index über UnitTypeLookup
+    uint32_t owner_mask = 0;  // 1 Mensch, 2 Computer
+    int player = -1;          // Index in Placement::players (letzte C-Zeile dieses Platzes), -1 ohne
     vec3 position;
-    vec3 facing;                // wie gelesen; wirksam ist placement_facing(facing)
-    std::string data_ref;       // F-Verweis wie in der Datei (".\\MISSIONS\\C1M7\\Zim_Data.txt"), leer ohne
-    int data_file = -1;         // Index in MissionFiles::data_files (nur load_mission_files), -1 ohne
+    vec3 facing;           // wie gelesen; wirksam ist placement_facing(facing)
+    std::string data_ref;  // F-Verweis wie in der Datei (".\\MISSIONS\\C1M7\\Zim_Data.txt"), leer ohne
+    int data_file = -1;    // Index in MissionFiles::data_files (nur load_mission_files), -1 ohne
     // ORIGINAL: plparse_scale_493570 (HPScale) läuft nur für Einheiten, die beim Lesen der nächsten P-Zeile entstehen;
     // die Einheit, die erst am Dateiende angelegt wird, bekommt es nicht.
     bool runs_hp_scale = true;
-    int line = 0;               // Zeile der P-Zeile
-    int data_line = 0;          // Zeile der gebundenen F-Zeile, 0 ohne
+    int line = 0;       // Zeile der P-Zeile
+    int data_line = 0;  // Zeile der gebundenen F-Zeile, 0 ohne
 };
 
 struct Placement {
@@ -159,27 +160,27 @@ Result<Placement> load_placement(const files::FileSystem& fs, std::string_view m
 
 // Befehlsnummern der Schlüsseltabelle 0x56aef8 (Sprungtabelle 0x493514 in plparse_commands_493060).
 enum class UnitDataKey : int32_t {
-    User = 0,             // Nachricht 0x221 mit dem Text
-    Rank = 1,             // +0x58
-    AddWeapon = 2,        // gelesen, ohne Wirkung
-    AddAmmo = 3,          // gelesen, ohne Wirkung
-    Hp = 4,               // gelesen, ohne Wirkung
-    Arm = 5,              // gelesen, ohne Wirkung
-    Exp = 6,              // gelesen, ohne Wirkung
-    AndFlagsC = 7,        // Bits in +0x18 löschen
-    OrFlags = 8,          // Bits in +0x18 setzen
-    ExcAndFlagsC = 9,     // +0x3c
+    User = 0,          // Nachricht 0x221 mit dem Text
+    Rank = 1,          // +0x58
+    AddWeapon = 2,     // gelesen, ohne Wirkung
+    AddAmmo = 3,       // gelesen, ohne Wirkung
+    Hp = 4,            // gelesen, ohne Wirkung
+    Arm = 5,           // gelesen, ohne Wirkung
+    Exp = 6,           // gelesen, ohne Wirkung
+    AndFlagsC = 7,     // Bits in +0x18 löschen
+    OrFlags = 8,       // Bits in +0x18 setzen
+    ExcAndFlagsC = 9,  // +0x3c
     ExcOrFlags = 10,
-    IncAndFlagsC = 11,    // +0x38
+    IncAndFlagsC = 11,  // +0x38
     IncOrFlags = 12,
-    ProfileId = 13,       // Nachricht 0x222
-    Label = 14,           // Bezeichner +0x100 (0x49b310)
-    Name = 15,            // "%d %d" 0x56b0b8, Nachricht 0x223
-    Grade = 16,           // gelesen, ohne Wirkung
-    SetDormant = 17,      // Wahrheitswert, Nachricht 0x225
-    DormantActivity = 18, // Nachricht 0x226
-    Visible = 19,         // Wahrheitswert, Nachricht 0x228
-    HpScale = 20,         // "%f"; in 0x493060 nur gelesen, angewandt von plparse_scale_493570
+    ProfileId = 13,        // Nachricht 0x222
+    Label = 14,            // Bezeichner +0x100 (0x49b310)
+    Name = 15,             // "%d %d" 0x56b0b8, Nachricht 0x223
+    Grade = 16,            // gelesen, ohne Wirkung
+    SetDormant = 17,       // Wahrheitswert, Nachricht 0x225
+    DormantActivity = 18,  // Nachricht 0x226
+    Visible = 19,          // Wahrheitswert, Nachricht 0x228
+    HpScale = 20,          // "%f"; in 0x493060 nur gelesen, angewandt von plparse_scale_493570
 };
 inline constexpr int kUnitDataKeyCount = 21;
 
@@ -208,17 +209,17 @@ struct FlagEdit {
 struct UnitData {
     std::vector<UnitDataCommand> commands;  // alle erkannten Zeilen bis zum Ende bzw. zum unbekannten Schlüssel
     // Wirkung nach plparse_commands_493060 (je Feld die letzte wirksame Zeile):
-    std::optional<std::string> user;             // 0x221
-    std::optional<int32_t> rank;                 // +0x58 (atoi)
-    FlagEdit flags_18;                           // AndFlagsC, OrFlags
-    FlagEdit flags_3c;                           // ExcAndFlagsC, ExcOrFlags
-    FlagEdit flags_38;                           // IncAndFlagsC, IncOrFlags
-    std::optional<int32_t> profile_id;           // 0x222
-    std::optional<std::string> label;            // +0x100
+    std::optional<std::string> user;                  // 0x221
+    std::optional<int32_t> rank;                      // +0x58 (atoi)
+    FlagEdit flags_18;                                // AndFlagsC, OrFlags
+    FlagEdit flags_3c;                                // ExcAndFlagsC, ExcOrFlags
+    FlagEdit flags_38;                                // IncAndFlagsC, IncOrFlags
+    std::optional<int32_t> profile_id;                // 0x222
+    std::optional<std::string> label;                 // +0x100
     std::optional<std::pair<int32_t, int32_t>> name;  // 0x223, zwei Textnummern
-    std::optional<bool> dormant;                 // 0x225
-    std::optional<int32_t> dormant_activity;     // 0x226
-    std::optional<bool> visible;                 // 0x228
+    std::optional<bool> dormant;                      // 0x225
+    std::optional<int32_t> dormant_activity;          // 0x226
+    std::optional<bool> visible;                      // 0x228
     // Faktor für +0x84 nach plparse_scale_493570, nullopt: keine Wirkung. ORIGINAL: Gültig ist ein Wert mit
     // 0 < f < 100 (0x55c324, 0x55c318); ist einmal ein gültiger gelesen, multipliziert das Original am Ende mit dem
     // zuletzt gelesenen Wert, auch wenn der ungültig war.
@@ -245,17 +246,19 @@ inline constexpr int kBugDataKeyCount = 7;
 std::span<const std::string_view> bug_data_keys();
 
 // Gehirn-Typen für brain_bughole_group (fn_43dec0 prüft den Typ +0x1c der Einheit auf 0xd und 0xe).
-inline constexpr bool bug_type_has_brain(int type) { return type == 0xd || type == 0xe; }
+inline constexpr bool bug_type_has_brain(int type) {
+    return type == 0xd || type == 0xe;
+}
 
 struct BugData {
-    std::optional<int32_t> state;         // +0x18, nur 1 oder 2 (letzte gültige Zeile)
+    std::optional<int32_t> state;  // +0x18, nur 1 oder 2 (letzte gültige Zeile)
     // Je group-Zeile ein Gruppenschlüssel (keyed_list_add_49b340), der letzte steht in +0xb8. ORIGINAL: Wegen des
     // Präfixvergleichs trifft "group_dist = 10" schon "group" und liest 10 als Gruppe; Eintrag 3 (group_dist,
     // Radius +0xbc) wird nie erreicht.
     std::vector<int32_t> groups;
     // +0x54 aus aggression und psi_level (beide schreiben dasselbe Feld, die letzte Zeile gewinnt).
     std::optional<int32_t> level_54;
-    std::optional<int32_t> psi_level;     // letzter psi_level, höchstens 5 (setzt zusätzlich Werte am Gehirnobjekt)
+    std::optional<int32_t> psi_level;  // letzter psi_level, höchstens 5 (setzt zusätzlich Werte am Gehirnobjekt)
     std::optional<int32_t> brain_bughole_group;  // +0x30c am Gehirnobjekt, nur bei Gehirn-Typen
 };
 
@@ -269,7 +272,9 @@ Result<BugData> parse_bug_data(std::string_view text, int unit_type, Diagnostics
 
 // Bugs im Sinne der Datendateien: Typen 13 bis 28 (BUG_BRAIN bis BUG_PSYCHO_WORKER, Kategorien in
 // game/units/type_catalog.h). Dass genau diese über bug_message_431da0 laufen, ist vermutet.
-inline constexpr bool bug_type_reads_bug_data(int type) { return type >= 13 && type <= 28; }
+inline constexpr bool bug_type_reads_bug_data(int type) {
+    return type >= 13 && type <= 28;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Alles eines Einsatzes
@@ -283,14 +288,14 @@ struct MissionDataFile {
 };
 
 struct MissionBughole {
-    std::string note;    // Notiz des Knotens (aus dem Dateinamen bh_<note>.txt)
+    std::string note;  // Notiz des Knotens (aus dem Dateinamen bh_<note>.txt)
     BugholeFile file;
 };
 
 struct MissionFiles {
-    std::string mission;                     // Levelname (LevelEntry::name)
-    std::optional<Placement> placement;      // nullopt ohne placement.txt (c1m1a, endgame)
-    std::vector<MissionDataFile> data_files; // je verschiedenem Verweis einmal, in Reihenfolge des ersten Auftretens
+    std::string mission;                      // Levelname (LevelEntry::name)
+    std::optional<Placement> placement;       // nullopt ohne placement.txt (c1m1a, endgame)
+    std::vector<MissionDataFile> data_files;  // je verschiedenem Verweis einmal, in Reihenfolge des ersten Auftretens
     // Je Einheit der Platzierung (gleicher Index): Bugdaten, wenn die Einheit ein Bug mit gefundener Datendatei ist.
     std::vector<std::optional<BugData>> unit_bug_data;
     // Alle bh_*.txt des Ordners, nach Namen sortiert, auch Dateien ohne passenden Knoten (c1m2/bh_sample.txt). Das

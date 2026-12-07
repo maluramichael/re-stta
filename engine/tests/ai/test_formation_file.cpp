@@ -18,7 +18,6 @@ FormationFile parse_ok(std::string_view text, Diagnostics& diag) {
     return r.take();
 }
 
-
 bool has_code(const Diagnostics& diag, const std::string& code, int line = -1) {
     for (const Diagnostic& d : diag) {
         if (d.code == code && (line < 0 || d.line == line)) return true;
@@ -26,7 +25,9 @@ bool has_code(const Diagnostics& diag, const std::string& code, int line = -1) {
     return false;
 }
 
-bool near3(vec3 a, vec3 b) { return near_equal(a.x, b.x) && near_equal(a.y, b.y) && near_equal(a.z, b.z); }
+bool near3(vec3 a, vec3 b) {
+    return near_equal(a.x, b.x) && near_equal(a.y, b.y) && near_equal(a.z, b.z);
+}
 
 }  // namespace
 
@@ -88,7 +89,7 @@ TEST("ai: Formationen erben Puffer und Count des vorigen Abschnitts") {
     CHECK_EQ(b.count, 2);
     CHECK(!b.count_given);
     REQUIRE(b.slots.size() == 2u);
-    CHECK((b.slots[0].offset == vec3{1.0f, 1.0f, 1.0f}));     // aus A
+    CHECK((b.slots[0].offset == vec3{1.0f, 1.0f, 1.0f}));        // aus A
     CHECK((b.slots[0].orientation == vec3{0.0f, -1.0f, 0.0f}));  // Vorbelegung
     CHECK((b.slots[1].offset == vec3{5.0f, 5.0f, 5.0f}));
     CHECK((b.slots[1].orientation == vec3{1.0f, 0.0f, 0.0f}));  // aus A
@@ -107,17 +108,18 @@ TEST("ai: Abschnittsname wie sscanf %s") {
 
 TEST("ai: Formationen, Fehlerzeilen ergeben Diagnosen") {
     const std::string long_line = "Count = 1" + std::string(300, ' ') + "x";
-    const std::string text = "Count = 1\n"                      // 1 vor dem ersten Abschnitt
-                             "[ A ]\n"                          // 2
-                             "Offset[ 40] = ( 1, 1, 1)\n"       // 3 außerhalb
-                             "Orientation[ -1] = ( 1, 1, 1)\n"  // 4 außerhalb
-                             "Offset[ 3] = ( 1, 1)\n"           // 5 nur drei Felder: übergangen
-                             "Unsinn\n"                         // 6
-                             "Count = 50\n"                     // 7 zu groß
-                             "[ B ]\n"                          // 8
-                             "Count = -2\n"                     // 9 negativ
-                             "[ C ]\n"                          // 10
-                             + long_line + "\n";                // 11 gekürzt, Count 1
+    const std::string text =
+        "Count = 1\n"                      // 1 vor dem ersten Abschnitt
+        "[ A ]\n"                          // 2
+        "Offset[ 40] = ( 1, 1, 1)\n"       // 3 außerhalb
+        "Orientation[ -1] = ( 1, 1, 1)\n"  // 4 außerhalb
+        "Offset[ 3] = ( 1, 1)\n"           // 5 nur drei Felder: übergangen
+        "Unsinn\n"                         // 6
+        "Count = 50\n"                     // 7 zu groß
+        "[ B ]\n"                          // 8
+        "Count = -2\n"                     // 9 negativ
+        "[ C ]\n"                          // 10
+        + long_line + "\n";                // 11 gekürzt, Count 1
     Diagnostics diag;
     const FormationFile f = parse_ok(text, diag);
     CHECK(has_code(diag, "formation.orphan", 1));
@@ -167,8 +169,8 @@ TEST("ai: formations.txt der Installation") {
     Diagnostics diag;
     const FormationFile f = parse_ok(*text, diag);
     CHECK(diag.empty());
-    const char* const names[] = {"Launch_V",      "TPL_ArrowHead", "TPL_SingleFile", "TPL_ExtendedLine", "TPL_Spearhead",
-                                 "TPL_TwinFile",  "TPL_Circle",    "TPL_SemiCircle", "TPL_Scatter"};
+    const char* const names[] = {"Launch_V",     "TPL_ArrowHead", "TPL_SingleFile", "TPL_ExtendedLine", "TPL_Spearhead",
+                                 "TPL_TwinFile", "TPL_Circle",    "TPL_SemiCircle", "TPL_Scatter"};
     REQUIRE(f.formations.size() == 9u);
     for (size_t i = 0; i < 9; ++i) {
         const Formation& m = f.formations[i];

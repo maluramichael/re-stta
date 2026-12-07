@@ -10,34 +10,34 @@ InputTask::InputTask(InputTaskHooks hooks) : hooks_(std::move(hooks)) {}
 
 int64_t InputTask::on_message(TaskKernel& /*k*/, Msg msg, const MsgArgs& /*args*/) {
     switch (msg) {
-    case Msg::Create:
-        // L_4795aa: 0x5b1c28 = self (hier find_input_task), 0xe13 an sich selbst (Bilder laden), Zeigerbild 0
-        // (input_dispatch_14_479fe0(0)), Zeitgeber je Bild (timer_add_537610(self, 1, 0, 1), Tooltip-Verzögerung:
-        // ui::MouseCursor), Empfänger beim Eingabedienst (input_listener_add_533730(1, 3, self): die Engine ruft
-        // deliver), Wartezeit, Empfänger, Tooltip-Anker und -Text auf 0, dann swap_5b1cd0_47a520(1),
-        // swap_5b1cd4_47a540(1), swap_5b1eb0_resort_47a560(2).
-        reload_graphics();
-        set_cursor_shape(0);
-        receiver_ = nullptr;
-        tooltip_.clear();
-        has_tooltip_ = false;
-        set_area_follows_display(true);
-        set_enabled(true);
-        set_cursor_layer(kCursorLayer);
-        return 0;
-    case Msg::Destroy:
-        // L_479661: Tooltip-Liste 0x5b1e04, Empfänger beim Eingabedienst, Datenblock, Zeitgeber und Knoten freigeben,
-        // 0x5b1c28 = 0. Der Kern gibt den Task danach frei; hier bleibt nur der Empfänger zu lösen.
-        receiver_ = nullptr;
-        tooltip_.clear();
-        has_tooltip_ = false;
-        return 0;
-    case Msg::GraphicsReload:  // 0x479982: Bildschirmknoten, Zeigerbilder, Tooltip-Rahmen neu
-        reload_graphics();
-        return 0;
-    default:
-        // Nachricht 8 (Tooltip-Verzögerung, L_4797ca) läuft in ui::MouseCursor über input::HoverTimer.
-        return 0;
+        case Msg::Create:
+            // L_4795aa: 0x5b1c28 = self (hier find_input_task), 0xe13 an sich selbst (Bilder laden), Zeigerbild 0
+            // (input_dispatch_14_479fe0(0)), Zeitgeber je Bild (timer_add_537610(self, 1, 0, 1), Tooltip-Verzögerung:
+            // ui::MouseCursor), Empfänger beim Eingabedienst (input_listener_add_533730(1, 3, self): die Engine ruft
+            // deliver), Wartezeit, Empfänger, Tooltip-Anker und -Text auf 0, dann swap_5b1cd0_47a520(1),
+            // swap_5b1cd4_47a540(1), swap_5b1eb0_resort_47a560(2).
+            reload_graphics();
+            set_cursor_shape(0);
+            receiver_ = nullptr;
+            tooltip_.clear();
+            has_tooltip_ = false;
+            set_area_follows_display(true);
+            set_enabled(true);
+            set_cursor_layer(kCursorLayer);
+            return 0;
+        case Msg::Destroy:
+            // L_479661: Tooltip-Liste 0x5b1e04, Empfänger beim Eingabedienst, Datenblock, Zeitgeber und Knoten
+            // freigeben, 0x5b1c28 = 0. Der Kern gibt den Task danach frei; hier bleibt nur der Empfänger zu lösen.
+            receiver_ = nullptr;
+            tooltip_.clear();
+            has_tooltip_ = false;
+            return 0;
+        case Msg::GraphicsReload:  // 0x479982: Bildschirmknoten, Zeigerbilder, Tooltip-Rahmen neu
+            reload_graphics();
+            return 0;
+        default:
+            // Nachricht 8 (Tooltip-Verzögerung, L_4797ca) läuft in ui::MouseCursor über input::HoverTimer.
+            return 0;
     }
 }
 
@@ -115,8 +115,7 @@ void InputTask::reload_graphics() {
 }
 
 void register_input_task_class(TaskKernel& kernel, InputTaskHooks hooks) {
-    kernel.register_class(
-        kInputTaskClass, [hooks]() { return std::make_unique<InputTask>(hooks); }, kInputTaskName);
+    kernel.register_class(kInputTaskClass, [hooks]() { return std::make_unique<InputTask>(hooks); }, kInputTaskName);
 }
 
 InputTask* find_input_task(TaskKernel& kernel, TaskId id) {

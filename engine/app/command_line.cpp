@@ -36,8 +36,8 @@ bool next_own_int(std::span<const std::string_view> args, size_t& i, int& out, C
     }
     int32_t v = 0;
     if (!text::parse_int(args[i + 1], v) || v < 0) {
-        cl.warnings.push_back("Startschalter " + std::string(name) + ": kein gültiger Wert: " +
-                              std::string(args[i + 1]));
+        cl.warnings.push_back("Startschalter " + std::string(name) +
+                              ": kein gültiger Wert: " + std::string(args[i + 1]));
         ++i;  // der Wert gehört zum Schalter, auch wenn er nicht passt
         return false;
     }
@@ -122,22 +122,32 @@ void parse_shot_ticks(CommandLine& cl, std::string_view name, std::string_view v
 
 // 0|1 hinter einem eigenen Schalter.
 void parse_flag(CommandLine& cl, std::string_view name, std::string_view value, std::optional<bool>& out) {
-    if (value == "0") out = false;
-    else if (value == "1") out = true;
-    else bad_value(cl, name, value, "0 oder 1");
+    if (value == "0")
+        out = false;
+    else if (value == "1")
+        out = true;
+    else
+        bad_value(cl, name, value, "0 oder 1");
 }
 
 void parse_mode(CommandLine& cl, std::string_view name, std::string_view value) {
-    if (files::iequals(value, "window")) cl.mode = config::ScreenMode::Window;
-    else if (files::iequals(value, "borderless")) cl.mode = config::ScreenMode::Borderless;
-    else if (files::iequals(value, "fullscreen")) cl.mode = config::ScreenMode::Fullscreen;
-    else bad_value(cl, name, value, "window, borderless oder fullscreen");
+    if (files::iequals(value, "window"))
+        cl.mode = config::ScreenMode::Window;
+    else if (files::iequals(value, "borderless"))
+        cl.mode = config::ScreenMode::Borderless;
+    else if (files::iequals(value, "fullscreen"))
+        cl.mode = config::ScreenMode::Fullscreen;
+    else
+        bad_value(cl, name, value, "window, borderless oder fullscreen");
 }
 
 void parse_borders(CommandLine& cl, std::string_view name, std::string_view value) {
-    if (files::iequals(value, "blur")) cl.borders = config::BorderStyle::Blur;
-    else if (files::iequals(value, "black")) cl.borders = config::BorderStyle::Black;
-    else bad_value(cl, name, value, "blur oder black");
+    if (files::iequals(value, "blur"))
+        cl.borders = config::BorderStyle::Blur;
+    else if (files::iequals(value, "black"))
+        cl.borders = config::BorderStyle::Black;
+    else
+        bad_value(cl, name, value, "blur oder black");
 }
 
 void parse_res(CommandLine& cl, std::string_view name, std::string_view value) {
@@ -182,8 +192,10 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
         } else if (a == "--ticks") {
             if (next_own_int(args, i, v, cl)) cl.ticks = v;
         } else if (a == "--data") {
-            if (i + 1 < args.size()) cl.data_dir = std::string(args[++i]);
-            else cl.warnings.push_back("Startschalter --data ohne Ordner");
+            if (i + 1 < args.size())
+                cl.data_dir = std::string(args[++i]);
+            else
+                cl.warnings.push_back("Startschalter --data ohne Ordner");
         } else if (a == "--fullscreen") {
             cl.fullscreen = true;
         } else if (a == "-skipintro" || a == "--skipintro") {
@@ -217,8 +229,10 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
         } else if (a == "--seed") {
             if (const auto s = next_value(args, i, cl)) {
                 uint32_t seed_value = 0;
-                if (text::parse_u32(*s, seed_value)) cl.seed = seed_value;
-                else bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
+                if (text::parse_u32(*s, seed_value))
+                    cl.seed = seed_value;
+                else
+                    bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
             }
         } else if (a == "--sweep") {
             // Zahl optional (Kopf von app/command_line.h): nur ein Argument, das wie eine Zahl beginnt, gehört dazu.
@@ -226,8 +240,10 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (i + 1 < args.size() && looks_numeric(args[i + 1])) {
                 const std::string_view s = args[++i];
                 int32_t n = 0;
-                if (text::parse_int(s, n) && n >= 1) cl.sweep = n;
-                else bad_value(cl, a, s, "Ticks je Einsatz ab 1, es gilt die Vorgabe 300");
+                if (text::parse_int(s, n) && n >= 1)
+                    cl.sweep = n;
+                else
+                    bad_value(cl, a, s, "Ticks je Einsatz ab 1, es gilt die Vorgabe 300");
             }
         }
         // Seit der Vorbereitung von Welle 9 (Kopf von command_line.h).
@@ -382,8 +398,8 @@ Result<MissionChoice> resolve_mission(std::string_view name, std::span<const mis
             if (!known.empty()) known += ", ";
             known += std::string(e.name);
         }
-        return Error{"--mission: unbekannter Einsatz " + std::string(n) + " (bekannt: " +
-                     (known.empty() ? std::string("keiner") : known) + ")"};
+        return Error{"--mission: unbekannter Einsatz " + std::string(n) +
+                     " (bekannt: " + (known.empty() ? std::string("keiner") : known) + ")"};
     }
     // Training ist, was die Trainingsauswahl 0x31 anbietet (Levelnamen der Knöpfe TR_1 bis TR_4, 0x58bf4c).
     for (const std::string_view t : training)

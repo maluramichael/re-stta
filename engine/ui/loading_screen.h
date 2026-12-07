@@ -54,10 +54,10 @@ inline constexpr std::array<std::string_view, kLoadingFrameCount> kLoadingFrames
 inline constexpr int kLoadingBarFrame = 3;
 
 // Boxkennungen im Hintergrundrahmen bzw. im Balkenrahmen (0x52c760, list_58_find_next_by_key_539f20).
-inline constexpr int kLoadingTextBox = 1;     // Text 1 (+0x20), in load_1 "LoadingText"
-inline constexpr int kLoadingText2Box = 2;    // Text 2 (+0x120), in load_1 "MissionName"
-inline constexpr int kLoadingBarSlotBox = 3;  // Lage des Balkens, in load_1 "LoadingBar"
-inline constexpr int kLoadingBarImageBox = 0; // Bild des Balkens in load_bar
+inline constexpr int kLoadingTextBox = 1;      // Text 1 (+0x20), in load_1 "LoadingText"
+inline constexpr int kLoadingText2Box = 2;     // Text 2 (+0x120), in load_1 "MissionName"
+inline constexpr int kLoadingBarSlotBox = 3;   // Lage des Balkens, in load_1 "LoadingBar"
+inline constexpr int kLoadingBarImageBox = 0;  // Bild des Balkens in load_bar
 
 enum class LoadingStyle : uint8_t { Normal = 0, Dead = 1, MissionFailed = 2 };
 

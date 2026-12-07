@@ -12,15 +12,15 @@
 namespace {
 
 // Startschalter und Zustand
-int& g_sound_enabled = re::global<int>(0x5baf34);         // "sound %d", Standard 1
-int& g_sound_device = re::global<int>(0x5baf2c);          // "sounddevice %d"
-int& g_sound_software_only = re::global<int>(0x5baf30);   // "soundsoftwareonly"
-int& g_sound_latency = re::global<int>(0x5baf38);         // "soundsetlatency %d"
-int& g_no_movies = re::global<int>(0x5b1b28);             // "nomovies"
-int& g_log_enabled = re::global<int>(0x5bc1bc);           // "debuglog"
-int& g_input_exclusive = re::global<int>(0x5ac65c);       // 0 mit "nonexclusive"
+int& g_sound_enabled = re::global<int>(0x5baf34);        // "sound %d", Standard 1
+int& g_sound_device = re::global<int>(0x5baf2c);         // "sounddevice %d"
+int& g_sound_software_only = re::global<int>(0x5baf30);  // "soundsoftwareonly"
+int& g_sound_latency = re::global<int>(0x5baf38);        // "soundsetlatency %d"
+int& g_no_movies = re::global<int>(0x5b1b28);            // "nomovies"
+int& g_log_enabled = re::global<int>(0x5bc1bc);          // "debuglog"
+int& g_input_exclusive = re::global<int>(0x5ac65c);      // 0 mit "nonexclusive"
 int& g_quit_requested = re::global<int>(0x5bc834);
-int& g_cd_check_skip = re::global<int>(0x5b1770);         // != 0: Spiel startet auch ohne CD (Setzer unbekannt)
+int& g_cd_check_skip = re::global<int>(0x5b1770);               // != 0: Spiel startet auch ohne CD (Setzer unbekannt)
 const char*& g_build_time = re::global<const char*>(0x560b88);  // "20:44:01"
 const char*& g_build_date = re::global<const char*>(0x560b84);  // "Oct 29 2001"
 const char*& g_build_type = re::global<const char*>(0x560b8c);  // "Final"
@@ -29,9 +29,9 @@ char (&g_va_buffer)[1024] = re::global<char[1024]>(0x5bc420);
 
 auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const log_create = re::orig<int __cdecl()>(0x532000);
-auto* const options_read = re::orig<void __cdecl(void* options)>(0x402f90);        // liest "Options" aus der Registry
+auto* const options_read = re::orig<void __cdecl(void* options)>(0x402f90);  // liest "Options" aus der Registry
 auto* const sub_402fe0 = re::orig<void __cdecl(void* options)>(0x402fe0);
-auto* const cd_check = re::orig<int __cdecl()>(0x4012b0);                         // Laufwerk "Troopers" vorhanden?
+auto* const cd_check = re::orig<int __cdecl()>(0x4012b0);  // Laufwerk "Troopers" vorhanden?
 auto* const install_option_cdsound = re::orig<void __cdecl()>(0x4011d0);
 auto* const install_option_cdmusic = re::orig<void __cdecl()>(0x401240);
 auto* const install_option_cdvideo = re::orig<void __cdecl()>(0x401160);
@@ -41,8 +41,8 @@ auto* const sub_534060 = re::orig<void __cdecl(const char* path)>(0x534060);    
 auto* const sub_5340a0 = re::orig<void __cdecl(const char* path)>(0x5340a0);      // bekommt EXPORT/Pows/materials.dat
 auto* const game_init = re::orig<int __cdecl()>(0x401e70);                        // "STMAIN: Initialising game..."
 auto* const sub_52b970 = re::orig<void __cdecl(int index, int value)>(0x52b970);  // mit "cbugeye": (4, 1)
-auto* const game_frame = re::orig<void __cdecl()>(0x402240);                      // ein Frame, wenn keine Nachricht anliegt
-auto* const game_shutdown = re::orig<void __cdecl()>(0x402100);                   // "STMAIN: Deinitialising game..."
+auto* const game_frame = re::orig<void __cdecl()>(0x402240);     // ein Frame, wenn keine Nachricht anliegt
+auto* const game_shutdown = re::orig<void __cdecl()>(0x402100);  // "STMAIN: Deinitialising game..."
 auto* const engine_shutdown = re::orig<void __cdecl()>(0x533aa0);
 
 // "name %d" hinter dem Schalter lesen; 0, wenn keine Zahl folgt.
@@ -114,7 +114,8 @@ RE_HOOK(0x532d80, input_set_exclusive, "8b 44 24 04 a3 5c c6 5a 00 c3");
 int __stdcall game_winmain(HINSTANCE instance, HINSTANCE, LPSTR cmdline, int) {
     // ABWEICHUNG (#3311): DPI-bewusst vor dem ersten Fenster, sonst zieht Windows bei 125/150 % das Fenster unscharf
     // hoch und meldet Größen in Teilen der echten (re-playbook Abschnitt 4). Per GetProcAddress, XP kennt es nicht.
-    if (auto* aware = reinterpret_cast<BOOL(WINAPI*)()>(GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDPIAware")))
+    if (auto* aware =
+            reinterpret_cast<BOOL(WINAPI*)()>(GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDPIAware")))
         aware();
     log_create();
     bt_log(va_format("> Build: %s-%s-%s: [%s]\n", build_type(), build_date(), build_time(), build_version()));
@@ -133,7 +134,8 @@ int __stdcall game_winmain(HINSTANCE instance, HINSTANCE, LPSTR cmdline, int) {
     }
     if (const char* s = std::strstr(cmdline, "sounddevice")) g_sound_device = switch_value(s, "sounddevice %d");
     if (std::strstr(cmdline, "soundsoftwareonly")) g_sound_software_only = 1;
-    if (const char* s = std::strstr(cmdline, "soundsetlatency")) g_sound_latency = switch_value(s, "soundsetlatency %d");
+    if (const char* s = std::strstr(cmdline, "soundsetlatency"))
+        g_sound_latency = switch_value(s, "soundsetlatency %d");
     if (std::strstr(cmdline, "nonexclusive")) input_set_exclusive(0);
     if (std::strstr(cmdline, "nomovies")) g_no_movies = 1;
     if (std::strstr(cmdline, "debuglog")) g_log_enabled = 1;

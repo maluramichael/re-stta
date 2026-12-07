@@ -18,7 +18,9 @@ using game::units::Side;
 using game::units::Unit;
 using game::units::UnitId;
 
-float yaw_of(vec3 d) { return std::atan2(d.y, d.x); }
+float yaw_of(vec3 d) {
+    return std::atan2(d.y, d.x);
+}
 
 }  // namespace
 
@@ -31,8 +33,9 @@ void C3m6Script::create(ScriptHost& host) {
     play_sequence(host, kC3m6SeqDrop, c3m6_sequences()[kC3m6SeqDrop]);
     block_node_links(host, kC3m6NodeMajor, true);
     // 0x135 an UNIMAN: Zahl je Art, vor dem Anlegen der beiden Tanker.
-    // ORIGINAL: Die beiden zählen darum nicht mit; wird einer getötet, wird der Zähler negativ (im Original vorzeichenlos,
-    // also nicht 0). Das wirkt nur, wenn der Countdown abläuft, und dann leben ohnehin noch andere (Test).
+    // ORIGINAL: Die beiden zählen darum nicht mit; wird einer getötet, wird der Zähler negativ (im Original
+    // vorzeichenlos, also nicht 0). Das wirkt nur, wenn der Countdown abläuft, und dann leben ohnehin noch andere
+    // (Test).
     host.units().for_each([&](const Unit& u) {
         if (u.side != Side::Computer || !u.alive()) return;
         const int type = static_cast<int>(u.type);
@@ -62,7 +65,9 @@ void C3m6Script::create(ScriptHost& host) {
     signal(host, kSignalC3m6Dome, 1);
 }
 
-void C3m6Script::destroy(ScriptHost& host) { (void)host; }
+void C3m6Script::destroy(ScriptHost& host) {
+    (void)host;
+}
 
 void C3m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     const C3m6Values& v = c3m6_values();
@@ -98,7 +103,9 @@ void C3m6Script::on_event(ScriptHost& host, const GameEvent& e) {
             landed_ = true;
             host.play_music(v.landing_music);
             break;
-        case EventKind::DropshipDone: host.log("Dropship complete!"); break;  // 0x56dd54
+        case EventKind::DropshipDone:
+            host.log("Dropship complete!");
+            break;  // 0x56dd54
         case EventKind::DialogueFinished:
             host.log("C3M6: TalkingHead dialogue finished");
             if (e.a == kC3m6Major && spoke_) {
@@ -109,7 +116,8 @@ void C3m6Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::UnitKilled:
             if (const Unit* u = host.units().find(e.unit); u && u->side == Side::Computer) on_bug_killed(host, e.a);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -197,12 +205,15 @@ void C3m6Script::on_frame(ScriptHost& host, double seconds) {
 
 std::string C3m6Script::debug_state() const {
     char buf[192];
-    std::snprintf(buf, sizeof buf, "c3m6_phase: %d\nc3m6_plasma: %d\nc3m6_gehirnbugs: %d\nc3m6_tanker: %d\n"
+    std::snprintf(buf, sizeof buf,
+                  "c3m6_phase: %d\nc3m6_plasma: %d\nc3m6_gehirnbugs: %d\nc3m6_tanker: %d\n"
                   "c3m6_countdown: %.1f\nc3m6_angetreten: %s",
                   phase_, plasma_, brains_, tankers_, countdown_, mustered_ ? "ja" : "nein");
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m6() { return std::make_unique<C3m6Script>(); }
+std::unique_ptr<MissionScript> make_c3m6() {
+    return std::make_unique<C3m6Script>();
+}
 
 }  // namespace restta::mission::scripts

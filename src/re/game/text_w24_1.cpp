@@ -1,5 +1,6 @@
 // Nachbauten aus Welle 24, Paket 1 (0x4025f0 bis 0x431510): Rückrufe, die nur als Direktwert vorkommen
-// (meist Nachrichtenfunktionen von Tabelleneinträgen), alle als naked asm 1:1 aus dem Listing. Beleg ghidra/dump.py <adresse>.
+// (meist Nachrichtenfunktionen von Tabelleneinträgen), alle als naked asm 1:1 aus dem Listing. Beleg ghidra/dump.py
+// <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -41,9 +42,11 @@ auto* const hit_message_1c15_408350 = re::orig<int __cdecl(void* p1, void* p2, v
 auto* const input_dispatch_1c16_4084f0 = re::orig<int __cdecl(void* p)>(0x4084f0);
 auto* const sprite_effects_init_408520 = re::orig<int __cdecl(void* a, void* b)>(0x408520);
 auto* const state1_forward_409500_408620 = re::orig<int __cdecl(int* p1, int p2, int p3, int p4)>(0x408620);
-auto* const lights_state_set_408650 = re::orig<int __cdecl(void* p, int mode, const float* pos, const float* dir)>(0x408650);
+auto* const lights_state_set_408650 =
+    re::orig<int __cdecl(void* p, int mode, const float* pos, const float* dir)>(0x408650);
 auto* const obj_release_nodes_408730 = re::orig<int __cdecl(void* p)>(0x408730);
-auto* const draw_anchor_quads_4087c0 = re::orig<int __cdecl(void* obj, const float* pos, const float* fwd, int handle, void* ctx)>(0x4087c0);
+auto* const draw_anchor_quads_4087c0 =
+    re::orig<int __cdecl(void* obj, const float* pos, const float* fwd, int handle, void* ctx)>(0x4087c0);
 auto* const fields_clear_409830 = re::orig<int __cdecl(int* p)>(0x409830);
 auto* const obj_free_table_409850 = re::orig<int __cdecl(void* obj)>(0x409850);
 auto* const obj_init_from_desc_4098c0 = re::orig<int __cdecl(int* a, int* b)>(0x4098c0);
@@ -63,7 +66,8 @@ auto* const look_delta_clamp_418d20 = re::orig<int __cdecl(void* p1, void* p2, i
 auto* const proximity_notify_41b650 = re::orig<void __cdecl(void* p)>(0x41b650);
 auto* const fade_field8c_41b710 = re::orig<int __cdecl(void* p)>(0x41b710);
 auto* const list_pick_first_41b830 = re::orig<int __cdecl(int p)>(0x41b830);
-auto* const ray_or_ground_check_41ebe0 = re::orig<int __cdecl(void* p1, float p2, const float* p3, const float* p4)>(0x41ebe0);
+auto* const ray_or_ground_check_41ebe0 =
+    re::orig<int __cdecl(void* p1, float p2, const float* p3, const float* p4)>(0x41ebe0);
 auto* const clamp_to_bounds_ground_41ed80 = re::orig<void __cdecl(void* p1, float* p2)>(0x41ed80);
 auto* const snooper_hud_draw_41eed0 = re::orig<int __cdecl(void* /*ctx*/, int* /*obj*/)>(0x41eed0);
 auto* const id_in_set_41f960 = re::orig<int __cdecl(int)>(0x41f960);
@@ -93,12 +97,14 @@ auto* const cmd_target_step_4241d0 = re::orig<int __cdecl(int, void*, void*, voi
 auto* const jump_arc_setup_424d90 = re::orig<int __cdecl(void* p1, const float* p2)>(0x424d90);
 auto* const clear_fields_424f10 = re::orig<void* __cdecl(void* p)>(0x424f10);
 auto* const reset_state_424f30 = re::orig<int __cdecl(void* p)>(0x424f30);
-auto* const unit_command_update_424f70 = re::orig<int __cdecl(int /*a1*/, int /*a2*/, int /*a3*/, int* /*self*/)>(0x424f70);
+auto* const unit_command_update_424f70 =
+    re::orig<int __cdecl(int /*a1*/, int /*a2*/, int /*a3*/, int* /*self*/)>(0x424f70);
 auto* const locator_pos_get_427130 = re::orig<int __cdecl(int p1, uint32_t* p2, const char* p3)>(0x427130);
 auto* const anim_quad_draw_427180 = re::orig<void __cdecl(void* obj, int, const float* pos, int* state)>(0x427180);
 auto* const screen_quad_draw_427540 = re::orig<int __cdecl(void* p1, int p2, const float* p3)>(0x427540);
 auto* const draw_dir_line_4277e0 = re::orig<int __cdecl(const float* p, const float* d, float s)>(0x4277e0);
-auto* const unit_message_427ad0 = re::orig<int __cdecl(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*p1*/, void* /*p2*/)>(0x427ad0);
+auto* const unit_message_427ad0 =
+    re::orig<int __cdecl(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*p1*/, void* /*p2*/)>(0x427ad0);
 auto* const follow_target_4296c0 = re::orig<float* __cdecl(void* p)>(0x4296c0);
 auto* const unit_ai_init_4299a0 = re::orig<int __cdecl(void* p, void* unit, void* spw)>(0x4299a0);
 auto* const debug_num_attackers_429d00 = re::orig<int __cdecl(void* p1)>(0x429d00);
@@ -125,7 +131,8 @@ auto* const list_first_value_42cac0 = re::orig<int __cdecl(void* p)>(0x42cac0);
 auto* const list_clear_1f0_42cae0 = re::orig<int __cdecl(void* p)>(0x42cae0);
 auto* const dispatch_if_no_current_42cb70 = re::orig<int __cdecl(void* p, int msg)>(0x42cb70);
 auto* const first_entry_type_in_set_42cfa0 = re::orig<int __cdecl(void*)>(0x42cfa0);
-auto* const locator_find_or_default_42d480 = re::orig<int __cdecl(void* p1, int p2, int* p3, uint32_t* p4, uint32_t* p5)>(0x42d480);
+auto* const locator_find_or_default_42d480 =
+    re::orig<int __cdecl(void* p1, int p2, int* p3, uint32_t* p4, uint32_t* p5)>(0x42d480);
 auto* const set_field20_if_neg_42dec0 = re::orig<int __cdecl(void* p, int id, int v)>(0x42dec0);
 auto* const entry_id_in_list_42e1d0 = re::orig<int __cdecl(void* p)>(0x42e1d0);
 auto* const nearest_flagged_in_list_4318a0 = re::orig<void* __cdecl(void* list, const float* pos)>(0x4318a0);
@@ -138,16 +145,19 @@ auto* const pow_slots_call_458ff0_458830 = re::orig<int __cdecl(int* p, unsigned
 auto* const free_array_4588f0 = re::orig<int __cdecl(void** pp, uint32_t n)>(0x4588f0);
 auto* const swap_5b1cd0_47a520 = re::orig<int __cdecl(int)>(0x47a520);
 auto* const display_call_rom_ppm_4815e0 = re::orig<int __cdecl()>(0x4815e0);
-auto* const grid_object_create_481610 = re::orig<void* __cdecl(int a1, int a2, int w, int h, int a5, int a6, const int* color, int a8)>(0x481610);
+auto* const grid_object_create_481610 =
+    re::orig<void* __cdecl(int a1, int a2, int w, int h, int a5, int a6, const int* color, int a8)>(0x481610);
 auto* const list_find_byte_e_488520 = re::orig<void* __cdecl(void*, uint32_t)>(0x488520);
 auto* const next_same_byte_488560 = re::orig<void* __cdecl(void*, void*)>(0x488560);
 auto* const find_entry_containing_point_488dc0 = re::orig<void* __cdecl(void*, int)>(0x488dc0);
 auto* const dispatch_a14_491910 = re::orig<int __cdecl(int)>(0x491910);
 auto* const node_pool_init_491e80 = re::orig<int __cdecl(int heap, int count)>(0x491e80);
 auto* const reset_lists_5b3178_491f60 = re::orig<int __cdecl()>(0x491f60);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
-auto* const entry_create_493ca0 = re::orig<void* __cdecl(int, void*, int, float, uint32_t, int, int, int, int, const int*)>(0x493ca0);
+auto* const entry_create_493ca0 =
+    re::orig<void* __cdecl(int, void*, int, float, uint32_t, int, int, int, int, const int*)>(0x493ca0);
 auto* const node_recycle_to_pool_493de0 = re::orig<int __cdecl(void*)>(0x493de0);
 auto* const list_move_back_14_497300 = re::orig<int __cdecl(void*, void*)>(0x497300);
 auto* const list_take_first_14_497330 = re::orig<void* __cdecl(void*)>(0x497330);
@@ -215,7 +225,8 @@ auto* const profile_checkpoint = re::orig<void __cdecl(const char*)>(0x534c10);
 auto* const atan_ratio_tan_tan_535640 = re::orig<float __cdecl(int, float)>(0x535640);
 auto* const sorted_entry_add_38_535c60 = re::orig<void* __cdecl(void*, int, int, void*)>(0x535c60);
 auto* const node_delete_535cc0 = re::orig<int __cdecl(void*)>(0x535cc0);
-auto* const view_node_create_535ce0 = re::orig<void* __cdecl(int, int, const int*, const int*, int, int*, uint8_t*, uint8_t*, int, int*)>(0x535ce0);
+auto* const view_node_create_535ce0 =
+    re::orig<void* __cdecl(int, int, const int*, const int*, int, int*, uint8_t*, uint8_t*, int, int*)>(0x535ce0);
 auto* const view_node_destroy_535f00 = re::orig<int __cdecl(void*)>(0x535f00);
 auto* const timer_delete = re::orig<void __cdecl(void* timer)>(0x537560);
 auto* const timer_add_537610 = re::orig<int __cdecl(void*, int, int, int)>(0x537610);
@@ -230,10 +241,13 @@ auto* const receivers_unblock_538370 = re::orig<int __cdecl(void*)>(0x538370);
 auto* const always_true = re::orig<int __cdecl()>(0x5383d0);
 auto* const char_table_sum_5384f0 = re::orig<int __cdecl(uint8_t*, const uint8_t*, int)>(0x5384f0);
 auto* const string_draw_5386a0 = re::orig<int __cdecl(int, int, const char*, float, float, float, uint32_t)>(0x5386a0);
-auto* const string_draw_minus_scaled_width_5386e0 = re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
+auto* const string_draw_minus_scaled_width_5386e0 =
+    re::orig<int __cdecl(void*, int, int, float, float, uint32_t, uint32_t)>(0x5386e0);
 auto* const fields58_5c_set_538ee0 = re::orig<void* __cdecl(void*, int, int)>(0x538ee0);
-auto* const list_d0_add_entry_538f00 = re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
-auto* const list_869d20_add_entry_539020 = re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
+auto* const list_d0_add_entry_538f00 =
+    re::orig<void* __cdecl(int, int, const int*, int, int, int, const int*, uint32_t)>(0x538f00);
+auto* const list_869d20_add_entry_539020 =
+    re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
 auto* const quad_submit_rect_53aeb0 = re::orig<int __cdecl(void*, void*, float, float, uint32_t, uint32_t)>(0x53aeb0);
 auto* const list_init = re::orig<void __cdecl(void* list)>(0x53bf30);
 auto* const list_free_all = re::orig<int __cdecl(void* list)>(0x53bf50);
@@ -252,15 +266,20 @@ auto* const return_zero_53f4f0 = re::orig<int __cdecl(void*)>(0x53f4f0);
 auto* const engine_noop = re::orig<void __cdecl()>(0x53f5c0);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const dynamic_object_create_5400b0 = re::orig<int __cdecl(int, int, int, int, int, int)>(0x5400b0);
-auto* const dynamic_object_create_arg7_540120 = re::orig<void* __cdecl(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g)>(0x540120);
+auto* const dynamic_object_create_arg7_540120 =
+    re::orig<void* __cdecl(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g)>(
+        0x540120);
 auto* const spw_find_trace_by_name_5401a0 = re::orig<int __cdecl(void*, const char*)>(0x5401a0);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
 auto* const free_block_and_field4_5407f0 = re::orig<void __cdecl(int, void* p)>(0x5407f0);
 auto* const fn_541430 = re::orig<int __cdecl(int handle, int a, int b, int c, void* out, int* scratch)>(0x541430);
 auto* const spw_find_named_child_then_541430_541a60 = re::orig<int __cdecl(int, const char*, void*, int*)>(0x541a60);
 auto* const fill_bytes_backward_5455a0 = re::orig<void* __cdecl(void*, int, int)>(0x5455a0);
-auto* const file_load_dispatch_545ca0 = re::orig<int __cdecl(const char* a, const char* b, int sel, void* out, uint32_t val)>(0x545ca0);
-auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
+auto* const file_load_dispatch_545ca0 =
+    re::orig<int __cdecl(const char* a, const char* b, int sel, void* out, uint32_t val)>(0x545ca0);
+auto* const file_load_dispatch_wrapper_545d20 =
+    re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
 auto* const strncpy_crt = re::orig<char* __cdecl(char*, const char*, size_t)>(0x54d500);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const crt_ctime_54d7f4 = re::orig<char* __cdecl(const int*)>(0x54d7f4);
@@ -270,8 +289,9 @@ auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
 }  // namespace
 
 // Rückruf, nur als Direktwert erreichbar (Fundstelle text_40.cpp, effects_sprites_init_407910).
-// Ruft u. a. crt_time, crt_ctime_54d7f4, strncpy_crt, tables_register_all_403110; Texte "ROOT:_START", "ROOT:_Load_Fonts"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Ruft u. a. crt_time, crt_ctime_54d7f4, strncpy_crt, tables_register_all_403110; Texte "ROOT:_START",
+// "ROOT:_Load_Fonts"; 2 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und
+// Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4025f0
 __declspec(naked) int __cdecl fn_4025f0() {
     __asm {
@@ -850,11 +870,12 @@ __declspec(naked) int __cdecl fn_4025f0() {
 }
 RE_HOOK(0x4025f0, fn_4025f0, "8b 44 24 0c 83 ec 1c");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xc3 (eingetragen in text_40.cpp, tables_register_all_403110), nur als Direktwert erreichbar.
-// Ruft u. a. time_now, timer_delete, message_deliver, hit_test_node_404540; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xc3 (eingetragen in text_40.cpp, tables_register_all_403110), nur als
+// Direktwert erreichbar. Ruft u. a. time_now, timer_delete, message_deliver, hit_test_node_404540; 2 Sprungtabellen als
+// cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x405c90
-__declspec(naked) int __cdecl entry_c3_message_405c90(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_c3_message_405c90(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x24
         push ebx
@@ -2024,11 +2045,13 @@ __declspec(naked) int __cdecl entry_c3_message_405c90(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x405c90, entry_c3_message_405c90, "83 ec 24 53 55 56");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xc4 (eingetragen in text_40.cpp, tables_register_all_403110), nur als Direktwert erreichbar.
-// Ruft u. a. frame_seconds_get, timer_delete, input_device_find_by_mask_5337b0, table280_284_clear_533500; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xc4 (eingetragen in text_40.cpp, tables_register_all_403110), nur als
+// Direktwert erreichbar. Ruft u. a. frame_seconds_get, timer_delete, input_device_find_by_mask_5337b0,
+// table280_284_clear_533500; 2 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt
+// und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x407060
-__declspec(naked) int __cdecl entry_c4_message_407060(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_c4_message_407060(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x114
         push ebx
@@ -2723,11 +2746,13 @@ __declspec(naked) int __cdecl entry_c4_message_407060(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x407060, entry_c4_message_407060, "81 ec 14 01 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xe5 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. global_5b7b3c_get, pow_path_by_unit_type_49b850, sub_402450, file_load_dispatch_545ca0; Texte "manims", "EXPORT/Pows/TChild1MAnims.po"; 7 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xe5 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. global_5b7b3c_get, pow_path_by_unit_type_49b850, sub_402450, file_load_dispatch_545ca0; Texte
+// "manims", "EXPORT/Pows/TChild1MAnims.po"; 7 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit
+// cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x40a2b0
-__declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x58
         push ebx
@@ -4484,11 +4509,13 @@ __declspec(naked) int __cdecl entry_e5_message_40a2b0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x40a2b0, entry_e5_message_40a2b0, "83 ec 58 53 8b 5c 24 60");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xd5 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. sprite_effects_init_408520, fields_clear_409830, pow_path_by_unit_type_49b850, sub_402450; Texte "eermanims", "Export/Pows/TMar1Explode.pow"; 8 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xd5 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. sprite_effects_init_408520, fields_clear_409830, pow_path_by_unit_type_49b850, sub_402450;
+// Texte "eermanims", "Export/Pows/TMar1Explode.pow"; 8 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem
+// Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x40b930
-__declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x94
         push ebx
@@ -7301,11 +7328,13 @@ __declspec(naked) int __cdecl entry_d5_message_40b930(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x40b930, entry_d5_message_40b930, "81 ec 94 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xcb (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. dispatch_computer_23_4080a0, sprite_effects_init_408520, sub_402450, effects_sprites_init_407910; Texte "sprites/effects/thrusters2.p", "manims"; 10 Sprungtabellen als cmp/je-Kette.
+// Nachrichtenfunktion des Tabelleneintrags 0xcb (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. dispatch_computer_23_4080a0, sprite_effects_init_408520, sub_402450,
+// effects_sprites_init_407910; Texte "sprites/effects/thrusters2.p", "manims"; 10 Sprungtabellen als cmp/je-Kette.
 // naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x40e1c0
-__declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         mov ecx, dword ptr [esp + 0x4]
         sub esp, 0x90
@@ -10448,11 +10477,13 @@ __declspec(naked) int __cdecl entry_cb_message_40e1c0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x40e1c0, entry_cb_message_40e1c0, "8b 4c 24 04 81 ec 90 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xca (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. sprite_effects_init_408520, sub_402450, effects_sprites_init_407910, pow_path_by_unit_type_49b850; Texte "sprites/effects/thrusters2.p", "manims"; 9 Sprungtabellen als cmp/je-Kette.
+// Nachrichtenfunktion des Tabelleneintrags 0xca (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. sprite_effects_init_408520, sub_402450, effects_sprites_init_407910,
+// pow_path_by_unit_type_49b850; Texte "sprites/effects/thrusters2.p", "manims"; 9 Sprungtabellen als cmp/je-Kette.
 // naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x410cf0
-__declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         mov ecx, dword ptr [esp + 0x4]
         sub esp, 0x94
@@ -13573,11 +13604,13 @@ __declspec(naked) int __cdecl entry_ca_message_410cf0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x410cf0, entry_ca_message_410cf0, "8b 4c 24 04 81 ec 94 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xc8 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. sprite_effects_init_408520, effects_sprites_init_407910, global_5b7b3c_get, pow_path_by_unit_type_49b850; Texte "manims", "EXPORT/Pows/TCapMaMAnims.pow"; 10 Sprungtabellen als cmp/je-Kette.
+// Nachrichtenfunktion des Tabelleneintrags 0xc8 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. sprite_effects_init_408520, effects_sprites_init_407910, global_5b7b3c_get,
+// pow_path_by_unit_type_49b850; Texte "manims", "EXPORT/Pows/TCapMaMAnims.pow"; 10 Sprungtabellen als cmp/je-Kette.
 // naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x413930
-__declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         mov eax, dword ptr [esp + 0x4]
         sub esp, 0x90
@@ -16759,11 +16792,13 @@ __declspec(naked) int __cdecl entry_c8_message_413930(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x413930, entry_c8_message_413930, "8b 44 24 04 81 ec 90 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xc9 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. sprite_effects_init_408520, effects_sprites_init_407910, global_5b7b3c_get, pow_path_by_unit_type_49b850; Texte "manims", "EXPORT/Pows/TCapMaMAnims.pow"; 9 Sprungtabellen als cmp/je-Kette.
+// Nachrichtenfunktion des Tabelleneintrags 0xc9 (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. sprite_effects_init_408520, effects_sprites_init_407910, global_5b7b3c_get,
+// pow_path_by_unit_type_49b850; Texte "manims", "EXPORT/Pows/TCapMaMAnims.pow"; 9 Sprungtabellen als cmp/je-Kette.
 // naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x416810
-__declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x8c
         push ebx
@@ -19569,11 +19604,13 @@ __declspec(naked) int __cdecl entry_c9_message_416810(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x416810, entry_c9_message_416810, "81 ec 8c 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xcd (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. dispatch_computer_23_4080a0, sprite_effects_init_408520, effects_sprites_init_407910, sub_402450; Texte "sprites/effects/Flare01.ppm", "manims"; 9 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xcd (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. dispatch_computer_23_4080a0, sprite_effects_init_408520, effects_sprites_init_407910,
+// sub_402450; Texte "sprites/effects/Flare01.ppm", "manims"; 9 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem
+// Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x418ed0
-__declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x80
         push ebx
@@ -22391,11 +22428,13 @@ __declspec(naked) int __cdecl entry_cd_message_418ed0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x418ed0, entry_cd_message_418ed0, "81 ec 80 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xcc (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert erreichbar.
-// Ruft u. a. id_class_41fae0, sprite_effects_init_408520, sub_402450, effects_sprites_init_407910; Texte "sprites/effects/thrusters2.p", "manims"; 9 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xcc (eingetragen in text_49.cpp, k_entries_499db0_a), nur als Direktwert
+// erreichbar. Ruft u. a. id_class_41fae0, sprite_effects_init_408520, sub_402450, effects_sprites_init_407910; Texte
+// "sprites/effects/thrusters2.p", "manims"; 9 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit
+// cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x41b920
-__declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         mov ecx, dword ptr [esp + 0x4]
         sub esp, 0x90
@@ -25637,8 +25676,9 @@ __declspec(naked) int __cdecl entry_cc_message_41b920(void* /*self*/, int /*a2*/
 RE_HOOK(0x41b920, entry_cc_message_41b920, "8b 4c 24 04 81 ec 90 00 00 00");
 
 // Rückruf, nur als Direktwert erreichbar (Fundstelle text_41.cpp, volume_ramp_410c00).
-// Ruft u. a. node_release_492030, sample_stop_4f4c70, send_122_49ab00, list_first; Texte "Export/Pows/grenade.pow", "sprites/effects/circle.ppm"; 1 Sprungtabelle als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Ruft u. a. node_release_492030, sample_stop_4f4c70, send_122_49ab00, list_first; Texte "Export/Pows/grenade.pow",
+// "sprites/effects/circle.ppm"; 1 Sprungtabelle als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt
+// und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x41e420
 __declspec(naked) int __cdecl fn_41e420() {
     __asm {
@@ -26250,8 +26290,9 @@ __declspec(naked) int __cdecl fn_41e420() {
 RE_HOOK(0x41e420, fn_41e420, "8b 44 24 04 83 ec 48");
 
 // Rückruf, nur als Direktwert erreichbar (Fundstelle laut work/x_inventory.txt eine andere Rückruffunktion).
-// Ruft u. a. list_last_or_dispatch_12a_49ae40, frame_seconds_avg, debug_num_attackers_429d00, send_122_49ab00; 1 Sprungtabelle als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Ruft u. a. list_last_or_dispatch_12a_49ae40, frame_seconds_avg, debug_num_attackers_429d00, send_122_49ab00; 1
+// Sprungtabelle als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die
+// Exe verglichen).
 // FUNCTION: STTA 0x42a710
 __declspec(naked) int __cdecl fn_42a710() {
     __asm {
@@ -26785,11 +26826,13 @@ __declspec(naked) int __cdecl fn_42a710() {
 }
 RE_HOOK(0x42a710, fn_42a710, "83 ec 0c 53 55 56");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x86 (eingetragen in text_43.cpp, table_entry_set_86_4313e0), nur als Direktwert erreichbar.
-// Ruft u. a. list_free_all, timer_delete, list_init, list_find_byte_e_488520; Texte "[AMBUSH_ZONES]_Error:_Specif", "[AMBUSH_ZONE]_Error:_Ambush_".
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x86 (eingetragen in text_43.cpp, table_entry_set_86_4313e0), nur als
+// Direktwert erreichbar. Ruft u. a. list_free_all, timer_delete, list_init, list_find_byte_e_488520; Texte
+// "[AMBUSH_ZONES]_Error:_Specif", "[AMBUSH_ZONE]_Error:_Ambush_". naked asm 1:1 aus dem Maschinencode (mit cl übersetzt
+// und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x431510
-__declspec(naked) int __cdecl entry_86_message_431510(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_86_message_431510(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x14
         push ebx

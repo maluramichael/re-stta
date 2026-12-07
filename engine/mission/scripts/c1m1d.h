@@ -11,9 +11,9 @@
 //   0x4eb8a0 c1m1d_update_4eb8a0           Zustände 0 bis 10 (Feld +0x44)
 //   0x4ebe00 c1m1d_begin_mission_4ebe00    Trupps aufstellen, Sonderfiguren, Reid, feste Kamera, Zieltext
 //   0x4ebe80 c1m1d_event_4ebe80            Ereignisse (ein Bit je Dialog SS1 bis SS17, Sieg)
-//   0x4ec690 c1m1d_deploy_squads_4ec690    Plätze 0 bis 5 nach 0x57c0a8, 6 bis 11 nach 0x57c0b8, Blick (0, -1, 0), gewählt
-//   0x4ec460 collect_state_aa_ad_units_4ec460  drei Sonderfiguren (+0x60): Platz 6, dann Träger der Waffen 0xaa bis 0xad
-//   0x4ec850 group_flag_800000_consistent_4ec850  Trupp n genau gewählt (Flag 0x800000 = gewählt, vermutet)
+//   0x4ec690 c1m1d_deploy_squads_4ec690    Plätze 0 bis 5 nach 0x57c0a8, 6 bis 11 nach 0x57c0b8, Blick (0, -1, 0),
+//   gewählt 0x4ec460 collect_state_aa_ad_units_4ec460  drei Sonderfiguren (+0x60): Platz 6, dann Träger der Waffen 0xaa
+//   bis 0xad 0x4ec850 group_flag_800000_consistent_4ec850  Trupp n genau gewählt (Flag 0x800000 = gewählt, vermutet)
 //   0x4ec550 three_units_flag_800000_4ec550 genau die drei Sonderfiguren gewählt
 //   0x4ec5f0 three_units_in_rect_4ec5f0    die drei Sonderfiguren im Zielfeld 0x57c0c8 bis 0x57c0e0
 //   0x4ec8c0 c1m1d_stage_advance_4ec8c0    Fehlversuch (SS15, SS16, SS17), Übung wiederholen
@@ -85,31 +85,31 @@ std::span<const C1m1dDialogue> c1m1d_dialogues();
 const C1m1dDialogue* c1m1d_dialogue(int number);  // nullptr ohne
 
 struct C1m1dValues {
-    float first_dialog_seconds;   // 0x55c30c 1.0: Zustand 1 spielt SS1
-    float instruction_seconds;    // 0x55c358 2.0: Anweisung einer Übung nach dieser Zeit
-    float dialog_clear_seconds;   // 0x55c358 2.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1
-    float exam_seconds;           // 0x55c3f0 12.0: Prüfzeit der Übungen
-    float rect_exam_seconds;      // 0x55c3bc 30.0: Prüfzeit der Übung 8 (Zielfeld)
-    vec3 squad1_start;            // 0x57c0a8
-    vec3 squad2_start;            // 0x57c0b8
-    vec3 deploy_facing;           // (0, -1, 0) im Code von 0x4ec690
-    float spacing_x;              // 0x55c410 1.75: x -= Radius * 1.75 je Soldat
-    float spacing_y;              // 0x55c6e8 2.25: nach dem ersten Soldaten y += Radius * 2.25
-    vec3 rect_min;                // 0x57c0c8 (Ecke des Zielfelds, auch Rahmen in 0x4eca50)
-    vec3 rect_max;                // 0x57c0e0
-    vec3 camera_eye;              // 0x57c0f8
-    vec4 camera_rotation;         // 0x57c108 (x, y, z, w; Create normiert über vec4_normalize_53cd80)
-    float camera_seconds;         // 0x3f800000 im Code von 0x4ebe00
-    int objective_base;           // 0x283: Zieltext locale_get_string_offset(0x283, Zustand)
-    int missile_first;            // 0xaa: Waffentypen der Sonderfiguren 0xaa bis 0xad (0x4ec460)
-    int missile_last;             // 0xad
-    int squad_size;               // 6 Plätze je Trupp (0x4ec690, 0x4ec850)
-    int special_slot;             // 6: erste Sonderfigur ist Platz 6 (0x4ec460, Offset 0x20c)
-    uint32_t hud_arrowhead;       // 1 (form_1, TPL_ArrowHead)
-    uint32_t hud_extended_line;   // 4 (form_3, TPL_ExtendedLine)
-    uint32_t hud_spearhead;       // 8 (form_4, TPL_Spearhead)
-    uint32_t hud_group7;          // 0x4000 ("Group 7 stored")
-    uint32_t sound_group;         // 0x20000000 (Create, Engine-Seite)
+    float first_dialog_seconds;  // 0x55c30c 1.0: Zustand 1 spielt SS1
+    float instruction_seconds;   // 0x55c358 2.0: Anweisung einer Übung nach dieser Zeit
+    float dialog_clear_seconds;  // 0x55c358 2.0: Ende eines Dialogs + diese Zeit löscht Bits 0 und 1
+    float exam_seconds;          // 0x55c3f0 12.0: Prüfzeit der Übungen
+    float rect_exam_seconds;     // 0x55c3bc 30.0: Prüfzeit der Übung 8 (Zielfeld)
+    vec3 squad1_start;           // 0x57c0a8
+    vec3 squad2_start;           // 0x57c0b8
+    vec3 deploy_facing;          // (0, -1, 0) im Code von 0x4ec690
+    float spacing_x;             // 0x55c410 1.75: x -= Radius * 1.75 je Soldat
+    float spacing_y;             // 0x55c6e8 2.25: nach dem ersten Soldaten y += Radius * 2.25
+    vec3 rect_min;               // 0x57c0c8 (Ecke des Zielfelds, auch Rahmen in 0x4eca50)
+    vec3 rect_max;               // 0x57c0e0
+    vec3 camera_eye;             // 0x57c0f8
+    vec4 camera_rotation;        // 0x57c108 (x, y, z, w; Create normiert über vec4_normalize_53cd80)
+    float camera_seconds;        // 0x3f800000 im Code von 0x4ebe00
+    int objective_base;          // 0x283: Zieltext locale_get_string_offset(0x283, Zustand)
+    int missile_first;           // 0xaa: Waffentypen der Sonderfiguren 0xaa bis 0xad (0x4ec460)
+    int missile_last;            // 0xad
+    int squad_size;              // 6 Plätze je Trupp (0x4ec690, 0x4ec850)
+    int special_slot;            // 6: erste Sonderfigur ist Platz 6 (0x4ec460, Offset 0x20c)
+    uint32_t hud_arrowhead;      // 1 (form_1, TPL_ArrowHead)
+    uint32_t hud_extended_line;  // 4 (form_3, TPL_ExtendedLine)
+    uint32_t hud_spearhead;      // 8 (form_4, TPL_Spearhead)
+    uint32_t hud_group7;         // 0x4000 ("Group 7 stored")
+    uint32_t sound_group;        // 0x20000000 (Create, Engine-Seite)
 };
 const C1m1dValues& c1m1d_values();
 
@@ -142,10 +142,10 @@ enum C1m1dBit : uint32_t {
     kC1m1dBitSs17 = 0x40000,
     kC1m1dBitSquad1Set = 0x80000,
     kC1m1dBitSquad2Set = 0x100000,
-    kC1m1dBitExam = 0x200000,      // Prüfzeit läuft (Ende der Anweisung)
-    kC1m1dBitCondition = 0x400000, // Bedingung erfüllt
+    kC1m1dBitExam = 0x200000,       // Prüfzeit läuft (Ende der Anweisung)
+    kC1m1dBitCondition = 0x400000,  // Bedingung erfüllt
     kC1m1dBitCompleted = 0x10000000,
-    kC1m1dBitFail = 0x20000000,    // im nächsten Bild 0x924 mit 2
+    kC1m1dBitFail = 0x20000000,  // im nächsten Bild 0x924 mit 2
 };
 
 class C1m1dScript final : public MissionScript {
@@ -169,40 +169,40 @@ private:
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);
     void on_frame(ScriptHost& host, double seconds);
 
-    void update(ScriptHost& host);                     // 0x4eb8a0
-    void trigger(ScriptHost& host, uint32_t ev);       // 0x4ebe80
-    void begin_mission(ScriptHost& host);              // 0x4ebe00
-    void deploy_squads(ScriptHost& host);              // 0x4ec690
-    void collect_specials(ScriptHost& host);           // 0x4ec460
-    void fail_step(ScriptHost& host);                  // 0x4ec8c0
-    void advance(ScriptHost& host);                    // 0x4ec9d0
-    void resurrect(ScriptHost& host);                  // 0x4ecb50
-    void halt_mission(ScriptHost& host);               // 0x4ecbd0
-    void exam_started();                               // Ende einer Anweisung: Prüfzeit läuft
+    void update(ScriptHost& host);                // 0x4eb8a0
+    void trigger(ScriptHost& host, uint32_t ev);  // 0x4ebe80
+    void begin_mission(ScriptHost& host);         // 0x4ebe00
+    void deploy_squads(ScriptHost& host);         // 0x4ec690
+    void collect_specials(ScriptHost& host);      // 0x4ec460
+    void fail_step(ScriptHost& host);             // 0x4ec8c0
+    void advance(ScriptHost& host);               // 0x4ec9d0
+    void resurrect(ScriptHost& host);             // 0x4ecb50
+    void halt_mission(ScriptHost& host);          // 0x4ecbd0
+    void exam_started();                          // Ende einer Anweisung: Prüfzeit läuft
     // Gemeinsamer Ablauf der Übungen 2 bis 10: Anweisung nach 2 s, Prüfzeit, Lob oder Fehlversuch. false, solange die
     // Anweisung noch nicht gespielt ist.
     bool exam(ScriptHost& host, uint32_t instruction, uint32_t praise, float limit);
-    bool squad_selected(const ScriptHost& host, int squad) const;     // 0x4ec850
-    bool specials_selected(const ScriptHost& host) const;             // 0x4ec550
-    bool specials_in_rect(const ScriptHost& host) const;              // 0x4ec5f0
+    bool squad_selected(const ScriptHost& host, int squad) const;      // 0x4ec850
+    bool specials_selected(const ScriptHost& host) const;              // 0x4ec550
+    bool specials_in_rect(const ScriptHost& host) const;               // 0x4ec5f0
     bool hud(uint32_t mask) const { return (hud_bits_ & mask) != 0; }  // owner_flags3060_test_4ae2e0
     void take_hud() { hud_bits_ = 0; }                                 // owner_flags3060_take_4ae310
     void play(ScriptHost& host, int number);                           // set_flag1_send_1713_4e8340
     void show_objective(ScriptHost& host, int n);
-    void condition(bool ok);                                           // Bit 0x400000 setzen bzw. löschen
+    void condition(bool ok);  // Bit 0x400000 setzen bzw. löschen
 
     // Datenblock (0x74 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;          // +0x00
-    vec3 rzone_;                 // +0x2c..+0x34 Lage des Knotens "RZone"
-    float timer_ = 0.0f;         // +0x3c Zeit seit dem letzten Ereignis
-    int state_ = 0;              // +0x44
-    int halted_state_ = 0;       // +0x48 (c1m1d_halt_mission_4ecbd0, Resurrect)
-    float dialog_timer_ = 0.0f;  // +0x54
-    game::units::UnitId reid_ = game::units::kNoUnit;          // +0x5c Major Reid
-    std::array<game::units::UnitId, 3> specials_{};            // +0x60..+0x68 Sonderfiguren
-    int fail_count_ = 0;         // +0x6c
-    uint32_t hud_bits_ = 0;      // HUD +0x3060 (owner_flags3060), Kopie aus HudState
-    bool landed_ = false;        // erste Landung gemeldet (0x915, 13.27 c)
+    uint32_t bits_ = 0;                                // +0x00
+    vec3 rzone_;                                       // +0x2c..+0x34 Lage des Knotens "RZone"
+    float timer_ = 0.0f;                               // +0x3c Zeit seit dem letzten Ereignis
+    int state_ = 0;                                    // +0x44
+    int halted_state_ = 0;                             // +0x48 (c1m1d_halt_mission_4ecbd0, Resurrect)
+    float dialog_timer_ = 0.0f;                        // +0x54
+    game::units::UnitId reid_ = game::units::kNoUnit;  // +0x5c Major Reid
+    std::array<game::units::UnitId, 3> specials_{};    // +0x60..+0x68 Sonderfiguren
+    int fail_count_ = 0;                               // +0x6c
+    uint32_t hud_bits_ = 0;                            // HUD +0x3060 (owner_flags3060), Kopie aus HudState
+    bool landed_ = false;                              // erste Landung gemeldet (0x915, 13.27 c)
 
     uint32_t serial_ = 0x40000000u;  // eigene Befehlsnummern (apply_command), getrennt von denen des HUD
     uint64_t cursor_ = 0;

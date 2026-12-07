@@ -57,7 +57,9 @@ constexpr std::array<int, 10> kRandomCameraSounds = {0x2c5, 0x2c3, 0x2c4, 0x2b7,
 constexpr uint32_t kScriptSerialBase = 0x40000000u;
 
 // Zeitzähler wie das Original: float + Bilddauer, als float gespeichert.
-float add_time(float t, double seconds) { return static_cast<float>(seconds + static_cast<double>(t)); }
+float add_time(float t, double seconds) {
+    return static_cast<float>(seconds + static_cast<double>(t));
+}
 
 }  // namespace
 
@@ -89,8 +91,7 @@ void C1m2Script::create(ScriptHost& host) {
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
     rzone_ = host.node_position(kC1m2RZone);  // foreach_result_488110
     if (rzone_)
-        (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m2RZone, *rzone_,
-                                      v.rzone_entry_flags);
+        (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m2RZone, *rzone_, v.rzone_entry_flags);
     if (const auto at = host.node_position(kC1m2Ss2b)) spawn_troopers(host, *at, group_a_);
     if (const auto at = host.node_position(kC1m2Ss2c)) spawn_troopers(host, *at, group_b_);
     sequence_busy_ = true;
@@ -104,7 +105,9 @@ void C1m2Script::create(ScriptHost& host) {
 
 // Destroy (Nachricht 2): Ton der Landung anhalten, Soldaten entfernen (0x114 an UNIMAN), Tongruppe, Musik, Sequenzen
 // und Zeitgeber frei, Überflug beenden. In der Engine endet mit dem Einsatz alles davon; das Skript schreibt nichts.
-void C1m2Script::destroy(ScriptHost& host) { (void)host; }
+void C1m2Script::destroy(ScriptHost& host) {
+    (void)host;
+}
 
 void C1m2Script::tick(ScriptHost& host, double seconds) {
     if (!created_) return;
@@ -135,7 +138,7 @@ void C1m2Script::on_event(ScriptHost& host, const GameEvent& e) {
             state_ = 1;
             timer_ = 0.0f;
             break;
-        case EventKind::DropshipDone:   // 0x916
+        case EventKind::DropshipDone:        // 0x916
             host.log("Dropship complete!");  // 0x56dd54
             break;
         case EventKind::SequenceEnded:  // 0xc13
@@ -164,7 +167,8 @@ void C1m2Script::on_event(ScriptHost& host, const GameEvent& e) {
             }
             break;
         }
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -250,9 +254,9 @@ void C1m2Script::on_bughole_destroyed(ScriptHost& host) {
 }
 
 // sprintf(+0x68, "%s %d %s" 0x56dd30, locale_get_string(0x292), +0x60, locale_get_string(0x293)),
-// send_72b_4add70(+0x68, 1). In der Engine: Zeile 0x292 als Rückfall (MissionStatus::objective_line, ohne Locale) und der zusammengesetzte
-// Text über ScriptHost::show_objective_text (MissionStatus::objective_text, das HUD zeigt ihn vor der Zeile).
-// ABWEICHUNG: +0x68 fasst 0x100 Byte (bis +0x168) und sprintf prüft keine Grenze; hier snprintf mit Grenze.
+// send_72b_4add70(+0x68, 1). In der Engine: Zeile 0x292 als Rückfall (MissionStatus::objective_line, ohne Locale) und
+// der zusammengesetzte Text über ScriptHost::show_objective_text (MissionStatus::objective_text, das HUD zeigt ihn vor
+// der Zeile). ABWEICHUNG: +0x68 fasst 0x100 Byte (bis +0x168) und sprintf prüft keine Grenze; hier snprintf mit Grenze.
 void C1m2Script::show_count(ScriptHost& host) {
     objective_line_ = kC1m2TextCountHead;
     const std::string head = host.locale_text(kC1m2TextCountHead);
@@ -344,7 +348,9 @@ void C1m2Script::on_frame(ScriptHost& host, double seconds) {
                 state_ = 4;
             }
             break;
-        case 4: ambient(host, seconds); break;
+        case 4:
+            ambient(host, seconds);
+            break;
         case 5:
             // 0x924 mit 1 an den Einsatz; das Original schickt sie in jedem Bild nach 12 s, bis der Einsatz endet.
             if (timer_ > v.win_seconds && !finished_) {
@@ -352,7 +358,8 @@ void C1m2Script::on_frame(ScriptHost& host, double seconds) {
                 host.finish(MissionOutcome::Won, "Mission completed");
             }
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -489,11 +496,12 @@ void C1m2Script::set_instance_hidden(ScriptHost& host, int which, bool hidden) {
     float best_d2 = 0.0f;
     for (size_t i = 0; i < map.instances.size(); ++i) {
         const world::Instance& inst = map.instances[i];
-        // obj_nearest_by_name1c_54aa40 vergleicht den Klassennamen (Objekt +0x1c, FOBI+0x14), obj_nearest_by_name8_54ad00
-        // den Namen der Instanz (+0x08, FOBI+0x00); belegt an der Karte c1m2 (Test).
+        // obj_nearest_by_name1c_54aa40 vergleicht den Klassennamen (Objekt +0x1c, FOBI+0x14),
+        // obj_nearest_by_name8_54ad00 den Namen der Instanz (+0x08, FOBI+0x00); belegt an der Karte c1m2 (Test).
         if (!files::iequals(which == 0 ? inst.class_name : inst.name, name)) continue;
-        const vec3 c = inst.model < map.models.size() ? world::instance_sphere(map.models[inst.model], inst).center
-                                                      : vec3{inst.to_world.m[12], inst.to_world.m[13], inst.to_world.m[14]};
+        const vec3 c = inst.model < map.models.size()
+                           ? world::instance_sphere(map.models[inst.model], inst).center
+                           : vec3{inst.to_world.m[12], inst.to_world.m[13], inst.to_world.m[14]};
         const vec3 d = c - point;
         const float d2 = dot(d, d);
         if (best < 0 || d2 < best_d2) {
@@ -542,7 +550,9 @@ vec3 C1m2Script::camera_point(ScriptHost& host) const {
 }
 
 // rand() & 0x80000001 == 0: gerade (rand ist nie negativ).
-bool C1m2Script::rand_even(ScriptHost& host) { return (rand(host) & 1) == 0; }
+bool C1m2Script::rand_even(ScriptHost& host) {
+    return (rand(host) & 1) == 0;
+}
 
 std::string C1m2Script::debug_state() const {
     char buf[512];
@@ -558,6 +568,8 @@ std::string C1m2Script::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m2() { return std::make_unique<C1m2Script>(); }
+std::unique_ptr<MissionScript> make_c1m2() {
+    return std::make_unique<C1m2Script>();
+}
 
 }  // namespace restta::mission::scripts

@@ -21,9 +21,10 @@ struct Setup {
     Game g;
     std::vector<UnitId> plasma;
     Setup() {
-        g.host.nodes = {{"SS2", {100, 100, 20}}, {"SS4", {200, 100, 20}}, {"SS5", {1018, 1043, 26}},
-                        {"RZone", {9, 9, 0}}};
-        for (int i = 0; i < 3; ++i) plasma.push_back(g.add(kPlasma, {800.0f + static_cast<float>(i), 0, 0}, UnitKind::Bug));
+        g.host.nodes = {
+            {"SS2", {100, 100, 20}}, {"SS4", {200, 100, 20}}, {"SS5", {1018, 1043, 26}}, {"RZone", {9, 9, 0}}};
+        for (int i = 0; i < 3; ++i)
+            plasma.push_back(g.add(kPlasma, {800.0f + static_cast<float>(i), 0, 0}, UnitKind::Bug));
         g.begin();
     }
     void to_plasma() {

@@ -72,7 +72,9 @@ private:
     std::vector<std::string> names_;
 };
 
-std::string f6(float v) { return game_data::format_crt_f6(v); }
+std::string f6(float v) {
+    return game_data::format_crt_f6(v);
+}
 
 bool has_code(const Diagnostics& d, std::string_view code) {
     for (const auto& x : d)
@@ -288,7 +290,6 @@ TEST("game: Ränge hochzählen und Stufe zurücksetzen wie 0x4ae720 und 0x4ae7b0
     CHECK_EQ(s.stats[6], 7.0f);
 }
 
-
 TEST("game: Soldat aus SavedUnit wie fn_4af440 (jedes Feld an seinem Platz)") {
     FakeLookup types;
     Diagnostics d;
@@ -370,8 +371,8 @@ TEST("game: Soldat nach SavedUnit wie fn_4afa00 (jedes Feld an seinem Platz)") {
     CHECK_EQ(u.flags, 0x10u);
     CHECK(u.values == s.stats);
     CHECK(u.ints_a == (std::array<int32_t, 5>{4, 41, 42, 43, 44}));
-    CHECK(u.type_names == (std::array<std::string, 7>{"TYPE_123", "TYPE_92", "NULL", "TYPE_190", "NULL", "TYPE_203",
-                                                      "TYPE_204"}));
+    CHECK(u.type_names ==
+          (std::array<std::string, 7>{"TYPE_123", "TYPE_92", "NULL", "TYPE_190", "NULL", "TYPE_203", "TYPE_204"}));
     CHECK(u.ints_b == s.awards);
     // Rückweg über den Text der .plt (einziger Leser und Schreiber: game_data/platoon_file).
     game_data::PlatoonFile p;
@@ -392,7 +393,7 @@ TEST("game: Soldat nach SavedUnit wie fn_4afa00 (jedes Feld an seinem Platz)") {
     CHECK(back->units[3]->type_names == u.type_names);
     CHECK_EQ(t.stats[0], -1.5f);
     CHECK_EQ(t.stats[1], 1234567.0f);
-    CHECK_EQ(t.stats[2], 0.0f);       // %f mit 6 Nachkommastellen
+    CHECK_EQ(t.stats[2], 0.0f);  // %f mit 6 Nachkommastellen
     CHECK_EQ(t.stats[3], 0.000001f);
     CHECK_EQ(t.face, 44);
     CHECK_EQ(t.awards[7], -8);
@@ -492,7 +493,7 @@ TEST("game: ganzer Zug aus und nach PlatoonFile") {
     p.units[54]->type_names[0] = "NULL";
     p.units[54]->ints_a[4] = 90;  // Gesicht
     p.units[55] = saved_line();
-    p.units[55]->flags = 0x4;     // gelesen wird er, geschrieben nicht
+    p.units[55]->flags = 0x4;  // gelesen wird er, geschrieben nicht
     Diagnostics d;
     PlatoonSoldiers soldiers = soldiers_from_platoon(p, types, &d);
     CHECK(soldiers[0].has_value());

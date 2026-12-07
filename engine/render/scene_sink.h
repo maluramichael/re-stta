@@ -83,7 +83,7 @@ public:
     std::vector<Polygon> polygons;               // je submit_polygon
     std::vector<std::vector<uint32_t>> terrain;  // je draw_terrain die Kacheln
     int flushes = 0, flushes_with_hud = 0, alpha_flushes = 0;
-    bool accept = true;                          // Rückgabe von submit_polygon
+    bool accept = true;  // Rückgabe von submit_polygon
 
     void set_view(const ViewParams& view) override {
         current_ = view;
@@ -93,7 +93,8 @@ public:
     const ViewParams& view() const override { return current_; }
     bool submit_polygon(PolyKind kind, std::span<const PolyVertex> vertices, TextureId texture,
                         uint32_t clip_mask = kAllClipPlanes) override {
-        polygons.push_back(Polygon{kind, std::vector<PolyVertex>(vertices.begin(), vertices.end()), texture, clip_mask});
+        polygons.push_back(
+            Polygon{kind, std::vector<PolyVertex>(vertices.begin(), vertices.end()), texture, clip_mask});
         calls.push_back(Call::Polygon);
         return accept;
     }

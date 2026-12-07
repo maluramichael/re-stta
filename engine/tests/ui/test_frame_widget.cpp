@@ -312,9 +312,9 @@ namespace {
 
 // Knopfkennungen aus docs/engine/oberflaeche.md 2.6 (Front-End-Tabelle 0x58bb28, nur die hier gebrauchten Namen).
 const ui::NameId kMenuNames[] = {
-    {"ContinueGame", 0x00}, {"NewGame", 0x01}, {"LoadGame", 0x02}, {"GameOptions", 0x03}, {"ExitGame", 0x04},
-    {"Training", 0x05},     {"TR_CANCEL", 0x92}, {"TR_1", 0x93},    {"TR_2", 0x94},        {"TR_3", 0x95},
-    {"TR_4", 0x96},
+    {"ContinueGame", 0x00}, {"NewGame", 0x01},  {"LoadGame", 0x02},  {"GameOptions", 0x03},
+    {"ExitGame", 0x04},     {"Training", 0x05}, {"TR_CANCEL", 0x92}, {"TR_1", 0x93},
+    {"TR_2", 0x94},         {"TR_3", 0x95},     {"TR_4", 0x96},
 };
 
 ui::TextureLookup any_texture() {

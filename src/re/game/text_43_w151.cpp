@@ -41,7 +41,8 @@ auto* const timer_delete = re::orig<int __cdecl(void*)>(0x537560);
 auto* const timer_add_537610 = re::orig<int __cdecl(void*, int, int, int)>(0x537610);
 auto* const timer_ms_add_e0_537530 = re::orig<void* __cdecl(int, int, int*, int)>(0x537530);
 auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const input_dispatch = re::orig<int __cdecl(int target, int kind, void* listener, void* device)>(0x5381c0);
 auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
 auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, uint32_t, void*, int)>(0x538140);
@@ -61,13 +62,14 @@ auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);
 auto* const fld_arg_jump_54e1c0_53c580 = re::orig<double __cdecl(float)>(0x53c580);  // ST0 rein/raus über 0x54e1c0
 auto* const vec3_dist_sq_53c960 = re::orig<double __cdecl(const float*, const float*)>(0x53c960);
 auto* const vec3_normalize_53ca50 = re::orig<double __cdecl(float*)>(0x53ca50);
-auto* const fn_49fc60 = re::orig<int __cdecl(void*, int, int, int, void*, void*, void*, void*, void*, int*, int)>(0x49fc60);
+auto* const fn_49fc60 =
+    re::orig<int __cdecl(void*, int, int, int, void*, void*, void*, void*, void*, int*, int)>(0x49fc60);
 auto* const find_entry_containing_point_488dc0 = re::orig<void* __cdecl(void*, const void*)>(0x488dc0);
 auto* const random_point_in_rect_4a5930 = re::orig<int __cdecl(void*, float*)>(0x4a5930);
 auto* const spray_random_dir_4a6600 =
     re::orig<int __cdecl(const float*, const float*, float, float, int, int, void*, float*)>(0x4a6600);
-auto* const grid_visit_cells_4a6e40 =
-    re::orig<int __cdecl(void* cb, void* ctx, int grid, void* a4, const void* pos, float radius, uint32_t want, uint32_t skip)>(0x4a6e40);
+auto* const grid_visit_cells_4a6e40 = re::orig<int __cdecl(void* cb, void* ctx, int grid, void* a4, const void* pos,
+                                                           float radius, uint32_t want, uint32_t skip)>(0x4a6e40);
 auto* const object_sample_rgb_4970c0 = re::orig<int __cdecl(void*)>(0x4970c0);
 auto* const rotation_quat_update_431170 = re::orig<void __cdecl(void*, void*, int)>(0x431170);
 auto* const submit_tri_prim_4312b0 = re::orig<int __cdecl(void*, void*, void*, void*, void*)>(0x4312b0);
@@ -123,13 +125,15 @@ void delta_from_obj(void* p, int off, void* t, int toff) {
     at<float>(p, off + 8) = at<float>(t, toff + 8) - at<float>(o, 0x28);
 }
 
-// Suchradius der Rasterabfrage: Tabelle aus Antwort 0x122 (+0xa0), Eintrag Typ (+0x1c des Objekts) * 0x9c + 0x48, mal +0x13c.
+// Suchradius der Rasterabfrage: Tabelle aus Antwort 0x122 (+0xa0), Eintrag Typ (+0x1c des Objekts) * 0x9c + 0x48, mal
+// +0x13c.
 float search_radius(void* p, void* o) {
     void* tbl = at<void*>(send_122_49ab00(), 0xa0);
     return at<float>(tbl, at<int>(o, 0x1c) * 0x9c + 0x48) * at<float>(p, 0x13c);
 }
 
-// x87-Teil der Richtungsberechnung: Winkel a -> (-sin a, cos a, 0). Die verworfenen fpu_cos/fpu_sin-Aufrufe wie im Original.
+// x87-Teil der Richtungsberechnung: Winkel a -> (-sin a, cos a, 0). Die verworfenen fpu_cos/fpu_sin-Aufrufe wie im
+// Original.
 void heading_from_angle(float a, float* dir) {
     fpu_cos(a);
     dir[0] = static_cast<float>(-fpu_sin(a));
@@ -199,9 +203,10 @@ int __cdecl fn_4309e0(void* p) {
 }
 RE_HOOK(0x4309e0, fn_4309e0, "56 8b 74 24 08 57 8b 3e");
 
-// Nachrichtenbehandlung eines Objekts mit Knotenliste (Daten +0x2c -> +8: Liste +0, Freiliste +8, Knoten +0x10, Zeitgeber
-// +0x14). 1: anlegen, 2: abbauen, 8: alle Knoten über 0x431170, 0x10: alle Knoten über 0x4312b0 zeichnen, 0x1c13: Knoten
-// (0xa8 Byte) aus der Freiliste oder dem Heap holen und zurückgeben, 0x1c14: Knoten in die Freiliste. Sonst und danach 0x538140.
+// Nachrichtenbehandlung eines Objekts mit Knotenliste (Daten +0x2c -> +8: Liste +0, Freiliste +8, Knoten +0x10,
+// Zeitgeber +0x14). 1: anlegen, 2: abbauen, 8: alle Knoten über 0x431170, 0x10: alle Knoten über 0x4312b0 zeichnen,
+// 0x1c13: Knoten (0xa8 Byte) aus der Freiliste oder dem Heap holen und zurückgeben, 0x1c14: Knoten in die Freiliste.
+// Sonst und danach 0x538140.
 // FUNCTION: STTA 0x430f90
 int __cdecl msg_handler_node_pool_430f90(void* obj, int a2, uint32_t msg, void* a4, int a5) {
     void* d = at<void*>(at<void*>(obj, 0x2c), 8);
@@ -256,9 +261,10 @@ int __cdecl msg_handler_node_pool_430f90(void* obj, int a2, uint32_t msg, void* 
 }
 RE_HOOK(0x430f90, msg_handler_node_pool_430f90, "53 8b 5c 24 08 55 8b 6c 24 14");
 
-// Ringe um den Mittelpunkt +0x10 mit Radius +0x1c abtasten: je 15 Winkel (i * 0x55c510 + Startwinkel, Startwinkel ab 2pi/15 je
-// Ring mal 0x55c424), bis zu 4 Ringe; Strahltest 0x49fc60 vom Mittelpunkt, Endpunkte ohne Treffer nach +0x74 (Zähler +0x30),
-// mit Treffer nach +0x128 (Zähler +0x34), je höchstens 15. +0x28 = kleinerer Zähler. Rückgabe: Zähler +0x30 (EAX).
+// Ringe um den Mittelpunkt +0x10 mit Radius +0x1c abtasten: je 15 Winkel (i * 0x55c510 + Startwinkel, Startwinkel ab
+// 2pi/15 je Ring mal 0x55c424), bis zu 4 Ringe; Strahltest 0x49fc60 vom Mittelpunkt, Endpunkte ohne Treffer nach +0x74
+// (Zähler +0x30), mit Treffer nach +0x128 (Zähler +0x34), je höchstens 15. +0x28 = kleinerer Zähler. Rückgabe: Zähler
+// +0x30 (EAX).
 // FUNCTION: STTA 0x431940
 uint32_t __cdecl ring_probe_431940(void* p) {
     int i = 0;
@@ -301,9 +307,9 @@ uint32_t __cdecl ring_probe_431940(void* p) {
 }
 RE_HOOK(0x431940, ring_probe_431940, "83 ec 3c 53 55 56 8b 74 24 4c");
 
-// Zustand eines KI-Objekts vollständig zurücksetzen (Felder in Originalreihenfolge), +0xc8 kurz rand % 15, Liste 0x439190,
-// Aktualisierung 0x4392d0 mit 0x43d030, Bereich 0x488dc0 nach +0x34, Nachricht 0x13, Zeitgeber 200 ms nach +0xc4, 0x4970c0.
-// Rückgabe: EAX von 0x4970c0.
+// Zustand eines KI-Objekts vollständig zurücksetzen (Felder in Originalreihenfolge), +0xc8 kurz rand % 15, Liste
+// 0x439190, Aktualisierung 0x4392d0 mit 0x43d030, Bereich 0x488dc0 nach +0x34, Nachricht 0x13, Zeitgeber 200 ms nach
+// +0xc4, 0x4970c0. Rückgabe: EAX von 0x4970c0.
 // FUNCTION: STTA 0x433750
 int __cdecl state_reset_433750(void* p, int a2, int timer_owner) {
     at<int>(p, 0x100) = a2;
@@ -389,9 +395,10 @@ int __cdecl state_reset_433750(void* p, int a2, int timer_owner) {
 }
 RE_HOOK(0x433750, state_reset_433750, "8b 44 24 08 53 55 56 8b 74 24 10");
 
-// Zweitziel ctx[1] aus der Rasterabfrage von 0x435830: ohne Zweitziel 0x434d30. Sonst (ohne Bit 0x10000) waagrechte Richtung
-// zum Ziel normieren (+0x9c..+0xa4, Bit 4); länger als 0x55c3bc: Punkt über 0x4a6600 vom Ziel entgegen dieser Richtung
-// (15.0/1.0) nach +0xec und anlaufen, sonst stoppen und zufällig Bit 0x2000000. +0x60/+0x64 = 1. Rückgabe: EAX des Originals.
+// Zweitziel ctx[1] aus der Rasterabfrage von 0x435830: ohne Zweitziel 0x434d30. Sonst (ohne Bit 0x10000) waagrechte
+// Richtung zum Ziel normieren (+0x9c..+0xa4, Bit 4); länger als 0x55c3bc: Punkt über 0x4a6600 vom Ziel entgegen dieser
+// Richtung (15.0/1.0) nach +0xec und anlaufen, sonst stoppen und zufällig Bit 0x2000000. +0x60/+0x64 = 1. Rückgabe: EAX
+// des Originals.
 // FUNCTION: STTA 0x434d60
 int __cdecl spray_from_target_434d60(void* p, int* ctx, void* node) {
     if (ctx[1] == 0) return dispatch_by_10c_434d30(p, node);
@@ -434,9 +441,9 @@ int __cdecl spray_from_target_434d60(void* p, int* ctx, void* node) {
 }
 RE_HOOK(0x434d60, spray_from_target_434d60, "83 ec 18 53 56 57 8b 7c 24 2c");
 
-// Ziel per Rasterabfrage suchen (Modus 0: 0x435af0, 1: 0x435a30; Modus 1 erzwungen, wenn +0xfc gesetzt). Gefunden: Kennung
-// übernehmen (0x434cd0), bei Wechsel Bit 0x2000000, Zielposition nach +0x3c..+0x44, Nachricht 0x22a an das neue und 0x22b an
-// das alte Ziel. Nichts gefunden: 0x434c90 und 0x434d60 mit dem Zweitziel. Abbruch bei Bit 8 in +0x5c.
+// Ziel per Rasterabfrage suchen (Modus 0: 0x435af0, 1: 0x435a30; Modus 1 erzwungen, wenn +0xfc gesetzt). Gefunden:
+// Kennung übernehmen (0x434cd0), bei Wechsel Bit 0x2000000, Zielposition nach +0x3c..+0x44, Nachricht 0x22a an das neue
+// und 0x22b an das alte Ziel. Nichts gefunden: 0x434c90 und 0x434d60 mit dem Zweitziel. Abbruch bei Bit 8 in +0x5c.
 // FUNCTION: STTA 0x435830
 void __cdecl fn_435830(void* p, int, int mode, void* node) {
     if (at<uint32_t>(p, 0x5c) & 8) return;
@@ -457,7 +464,8 @@ void __cdecl fn_435830(void* p, int, int mode, void* node) {
         void* o = at<void*>(p, 0x2c);
         const float radius = search_radius(p, o);
         const int grid = global_5b7ff4_get();
-        void* cb = m == 0 ? reinterpret_cast<void*>(nearest_by_class_435af0) : reinterpret_cast<void*>(nearest_by_class_prio_435a30);
+        void* cb = m == 0 ? reinterpret_cast<void*>(nearest_by_class_435af0)
+                          : reinterpret_cast<void*>(nearest_by_class_prio_435a30);
         grid_visit_cells_4a6e40(cb, ctx, grid, o, fptr(o, 0x20), radius, 0x400000, 0x10040c8);
     }
     if (ctx[0] == 0) {
@@ -524,8 +532,9 @@ void __cdecl face_entity_435cc0(void* p, void* t) {
 RE_HOOK(0x435cc0, face_entity_435cc0, "83 ec 0c 53 55 56 8b 74 24 1c");
 
 // Stufen +0xf8 (1 bis 5): 1 bis auf Reichweite (+0xc4->+0x10 + t+0xa4 + 0x55c320) an t heranlaufen, sonst weiter zu 2;
-// 2/3 stoppen mit Ziel 0x14/4 und Bit 0x2000; 4 Zufallspunkt vor dem Objekt (Bereich 0x488dc0 oder 0x4a5930) anlaufen und
-// Bit 0x400, beim nächsten Mal Bit löschen und weiter, ohne Punkt zurück auf 1 und Knotenliste 8 löschen; 5 stoppen (0x14).
+// 2/3 stoppen mit Ziel 0x14/4 und Bit 0x2000; 4 Zufallspunkt vor dem Objekt (Bereich 0x488dc0 oder 0x4a5930) anlaufen
+// und Bit 0x400, beim nächsten Mal Bit löschen und weiter, ohne Punkt zurück auf 1 und Knotenliste 8 löschen; 5 stoppen
+// (0x14).
 // FUNCTION: STTA 0x435e00
 void __cdecl approach_or_wander_435e00(void* p, void* t) {
     for (;;) {
@@ -601,8 +610,9 @@ void __cdecl approach_or_wander_435e00(void* p, void* t) {
 }
 RE_HOOK(0x435e00, approach_or_wander_435e00, "83 ec 18 56 8b 74 24 20 57");
 
-// Sprung/Satz nach vorn: Weite = Abstand (+0xc4: +0x28 zu +0x1c) * 0x55c4e4 entlang +0x54..+0x5c, Strahltest 0x49fc60 nach
-// +0xec, dann +0xc4: +0x48 = Weite * 0x55c308, +0x50 = 2.0, +0x44 = +0x90 * 0x55c4a0, Ziel 2/2, anlaufen. 0 ohne Bereich.
+// Sprung/Satz nach vorn: Weite = Abstand (+0xc4: +0x28 zu +0x1c) * 0x55c4e4 entlang +0x54..+0x5c, Strahltest 0x49fc60
+// nach +0xec, dann +0xc4: +0x48 = Weite * 0x55c308, +0x50 = 2.0, +0x44 = +0x90 * 0x55c4a0, Ziel 2/2, anlaufen. 0 ohne
+// Bereich.
 // FUNCTION: STTA 0x436080
 int __cdecl leap_forward_436080(void* p) {
     void* area = find_entry_containing_point_488dc0(g_node_5d20fc, fptr(at<void*>(p, 0x2c), 0x20));
@@ -622,7 +632,8 @@ int __cdecl leap_forward_436080(void* p) {
     pt[2] = dir[2] + at<float>(o, 0x28);
     uint8_t extra[12];
     int hit = 0;
-    fn_49fc60(g_node_5d20fc, ptr_to_int(area), at<int>(o, 0xa4), k, fptr(o, 0x20), pt, dir, bytes(p, 0xec), extra, &hit, 3);
+    fn_49fc60(g_node_5d20fc, ptr_to_int(area), at<int>(o, 0xa4), k, fptr(o, 0x20), pt, dir, bytes(p, 0xec), extra, &hit,
+              3);
     at<float>(at<void*>(at<void*>(p, 0x2c), 0xc4), 0x48) = len * x7_const_55c308;
     at<uint32_t>(at<void*>(at<void*>(p, 0x2c), 0xc4), 0x50) = 0x40000000;  // 2.0f
     o = at<void*>(p, 0x2c);
@@ -634,8 +645,9 @@ int __cdecl leap_forward_436080(void* p) {
 }
 RE_HOOK(0x436080, leap_forward_436080, "83 ec 28 8b 0d fc 20 5d 00");
 
-// Alle Ziele des Objekts (+0xf0/+0xf4), die 0x43e5d0 annimmt, einordnen: Abstand, Winkel zur Blickrichtung (+0xc4 +0x54..,
-// über 0x54e1c0, hinter der Seitenachse +0x6c.. gespiegelt um 0x55c47c), Zählung über 0x4364e0 in a (Treffer 0x43d500) oder b.
+// Alle Ziele des Objekts (+0xf0/+0xf4), die 0x43e5d0 annimmt, einordnen: Abstand, Winkel zur Blickrichtung (+0xc4
+// +0x54.., über 0x54e1c0, hinter der Seitenachse +0x6c.. gespiegelt um 0x55c47c), Zählung über 0x4364e0 in a (Treffer
+// 0x43d500) oder b.
 // FUNCTION: STTA 0x436590
 void __cdecl fn_436590(void* p, int* a, int* b, void*) {
     float best = std::bit_cast<float>(0x5bb1a2bcu);
@@ -672,9 +684,9 @@ void __cdecl fn_436590(void* p, int* a, int* b, void*) {
 }
 RE_HOOK(0x436590, fn_436590, "83 ec 2c 53 8b 5c 24 38");
 
-// Hinterhalt-Angriff: ohne +0x108 Fehlermeldung und Knoten löschen. Ziel über 0x43d6b0 (sonst Suche 0x435830; weiter ohne
-// Ziel: Bit 0x2000 löschen, Ziel 2/2). Richtung zum Ziel, bei Bit 0x2000 oder Treffer (0x43d500) Ziel 4/4 und stoppen, sonst
-// zum Ziel laufen (2/2). Danach Nachricht 0x335 (0x1b).
+// Hinterhalt-Angriff: ohne +0x108 Fehlermeldung und Knoten löschen. Ziel über 0x43d6b0 (sonst Suche 0x435830; weiter
+// ohne Ziel: Bit 0x2000 löschen, Ziel 2/2). Richtung zum Ziel, bei Bit 0x2000 oder Treffer (0x43d500) Ziel 4/4 und
+// stoppen, sonst zum Ziel laufen (2/2). Danach Nachricht 0x335 (0x1b).
 // FUNCTION: STTA 0x436b20
 void __cdecl ambush_attack_436b20(void* p, void* node) {
     if (at<int>(p, 0x108) == 0) {
@@ -716,8 +728,9 @@ void __cdecl ambush_attack_436b20(void* p, void* node) {
 }
 RE_HOOK(0x436b20, ambush_attack_436b20, "56 8b 74 24 08 8b 86 08 01 00 00");
 
-// Ohne Ziel (+0xdc) per Rasterabfrage 0x435af0 eines suchen. Zielobjekt (0x11a): Stufe 1 bis auf Reichweite (+0xc4->+0x10 +
-// Ziel +0xa4 + 1.0) heranlaufen (Ziel 2/1), in Reichweite oder bei Bit 0x1000 in +0x5c weiter zu 2; Stufe 2 stoppen (Ziel 5).
+// Ohne Ziel (+0xdc) per Rasterabfrage 0x435af0 eines suchen. Zielobjekt (0x11a): Stufe 1 bis auf Reichweite
+// (+0xc4->+0x10 + Ziel +0xa4 + 1.0) heranlaufen (Ziel 2/1), in Reichweite oder bei Bit 0x1000 in +0x5c weiter zu 2;
+// Stufe 2 stoppen (Ziel 5).
 // FUNCTION: STTA 0x436e90
 void __cdecl seek_target_436e90(void* p) {
     if (field_dc_get_434d20(p) == 0) {
@@ -729,8 +742,8 @@ void __cdecl seek_target_436e90(void* p) {
         void* o = at<void*>(p, 0x2c);
         const float radius = search_radius(p, o);
         const int grid = global_5b7ff4_get();
-        grid_visit_cells_4a6e40(reinterpret_cast<void*>(nearest_by_class_435af0), ctx, grid, o, fptr(o, 0x20), radius, 0x400000,
-                                0x10040c8);
+        grid_visit_cells_4a6e40(reinterpret_cast<void*>(nearest_by_class_435af0), ctx, grid, o, fptr(o, 0x20), radius,
+                                0x400000, 0x10040c8);
         if (ctx[0])
             replace_id_434cd0(p, at<int>(as_ptr(ctx[0]), 0x10));
         else
@@ -761,10 +774,10 @@ void __cdecl seek_target_436e90(void* p) {
 }
 RE_HOOK(0x436e90, seek_target_436e90, "83 ec 1c 53 56 8b 74 24 28");
 
-// Patrouillenzone +0x10c: kleinste Geschwindigkeit (+0xc4 +0x44) der Mitglieder (+0x48.., Anzahl +0x98) übernehmen. Stufe 1:
-// Index des Objekts in der Zone (0x43f910), Winkel daraus (gerade/ungerade), Punkt auf dem Kreis (Radius +0x34 * 0x55c424)
-// um +0x28 per Strahltest 0x49fc60 anlaufen, Richtung nach +0x9c. Stufe 2: zurück auf 1, ohne Bit 0x10000 stoppen.
-// Immer Ziel 1/1 und Bit 0x10000000 (außer bei ungültigem Index).
+// Patrouillenzone +0x10c: kleinste Geschwindigkeit (+0xc4 +0x44) der Mitglieder (+0x48.., Anzahl +0x98) übernehmen.
+// Stufe 1: Index des Objekts in der Zone (0x43f910), Winkel daraus (gerade/ungerade), Punkt auf dem Kreis (Radius +0x34
+// * 0x55c424) um +0x28 per Strahltest 0x49fc60 anlaufen, Richtung nach +0x9c. Stufe 2: zurück auf 1, ohne Bit 0x10000
+// stoppen. Immer Ziel 1/1 und Bit 0x10000000 (außer bei ungültigem Index).
 // FUNCTION: STTA 0x437130
 void __cdecl fn_437130(void* p, void*) {
     float mn = at<float>(at<void*>(p, 0x2c), 0x90);
@@ -802,8 +815,8 @@ void __cdecl fn_437130(void* p, void*) {
         pt[2] = r * dir[2] + at<float>(z, 0x30);
         int out[3];
         uint8_t extra[12];
-        fn_49fc60(g_node_5d20fc, at<int>(z, 0x24), at<int>(at<void*>(at<void*>(p, 0x2c), 0xc4), 0x10), k, fptr(z, 0x28), pt, dir,
-                  out, extra, &hit, 3);
+        fn_49fc60(g_node_5d20fc, at<int>(z, 0x24), at<int>(at<void*>(at<void*>(p, 0x2c), 0xc4), 0x10), k, fptr(z, 0x28),
+                  pt, dir, out, extra, &hit, 3);
         fn_43e730(p, out);
         void* o = at<void*>(p, 0x2c);
         at<int>(at<void*>(o, 0xc4), 0x50) = at<int>(o, 0xb8);
@@ -822,9 +835,10 @@ void __cdecl fn_437130(void* p, void*) {
 }
 RE_HOOK(0x437130, fn_437130, "83 ec 34 53 55 56 8b 74 24 44");
 
-// Zufälliger Punkt im Kreis der Zone +0x10c (Radius +0x34 um +0x28): Stufe 1 bis zu zwei Strahltests (0x49fc60 vom Objekt aus,
-// wiederholt solange Treffer 1), anlaufen, +0xc4 +0x50 = +0xb8, Stufe 2. Stufe 2: ohne Bit 0x10000 Stufe 3 mit Bit 0x40 in +0x5c,
-// mit Bit 0x1000 in +0x5c zurück auf 1. Stufe 3: stoppen, ohne Bit 0x40 zurück auf 1. Immer Ziel 1/1.
+// Zufälliger Punkt im Kreis der Zone +0x10c (Radius +0x34 um +0x28): Stufe 1 bis zu zwei Strahltests (0x49fc60 vom
+// Objekt aus, wiederholt solange Treffer 1), anlaufen, +0xc4 +0x50 = +0xb8, Stufe 2. Stufe 2: ohne Bit 0x10000 Stufe 3
+// mit Bit 0x40 in +0x5c, mit Bit 0x1000 in +0x5c zurück auf 1. Stufe 3: stoppen, ohne Bit 0x40 zurück auf 1. Immer Ziel
+// 1/1.
 // FUNCTION: STTA 0x4373b0
 void __cdecl fn_4373b0(void* p, void*) {
     const int s = at<int>(p, 0xf8);
@@ -846,8 +860,8 @@ void __cdecl fn_4373b0(void* p, void*) {
             pt[0] = r * dir[0] + at<float>(z, 0x28);
             pt[1] = r * dir[1] + at<float>(z, 0x2c);
             pt[2] = r * dir[2] + at<float>(z, 0x30);
-            fn_49fc60(g_node_5d20fc, at<int>(z, 0x24), at<int>(at<void*>(o, 0xc4), 0x10), k, fptr(o, 0x20), pt, dir, out, extra,
-                      &hit, 3);
+            fn_49fc60(g_node_5d20fc, at<int>(z, 0x24), at<int>(at<void*>(o, 0xc4), 0x10), k, fptr(o, 0x20), pt, dir,
+                      out, extra, &hit, 3);
             ++n;
         } while (hit == 1);
         fn_43e730(p, out);
@@ -870,9 +884,10 @@ void __cdecl fn_4373b0(void* p, void*) {
 }
 RE_HOOK(0x4373b0, fn_4373b0, "83 ec 34 56 8b 74 24 3c");
 
-// Wegpunkt der Zone +0x10c: Stufe 1 Wegpunkt +0x10 (Position +0x28, Wert +0x34 nach +0xc4 +0x50) oder Objekt zu Kennung +0x14
-// anlaufen (Ziel 2/2), Stufe 2 bis Bit 0x10000 warten, dann 3; Stufe 3 Richtung zum Objekt nach +0xec, stoppen, Ziel 8/1,
-// Bits 0x11 und 0x40 in +0x5c; Stufe 4 nach Ende von Bit 0x40: Ziele starten (0x43f070), Nachricht 0x315, Knoten löschen.
+// Wegpunkt der Zone +0x10c: Stufe 1 Wegpunkt +0x10 (Position +0x28, Wert +0x34 nach +0xc4 +0x50) oder Objekt zu Kennung
+// +0x14 anlaufen (Ziel 2/2), Stufe 2 bis Bit 0x10000 warten, dann 3; Stufe 3 Richtung zum Objekt nach +0xec, stoppen,
+// Ziel 8/1, Bits 0x11 und 0x40 in +0x5c; Stufe 4 nach Ende von Bit 0x40: Ziele starten (0x43f070), Nachricht 0x315,
+// Knoten löschen.
 // FUNCTION: STTA 0x4375c0
 void __cdecl follow_waypoint_4375c0(void* p, void* node) {
     void* t = at<void*>(p, 0x10c);
@@ -886,7 +901,8 @@ void __cdecl follow_waypoint_4375c0(void* p, void* node) {
                 void* w = at<void*>(t, 0x10);
                 if (w) {
                     fn_43e730(p, fptr(w, 0x28));
-                    at<int>(at<void*>(at<void*>(p, 0x2c), 0xc4), 0x50) = at<int>(at<void*>(at<void*>(p, 0x10c), 0x10), 0x34);
+                    at<int>(at<void*>(at<void*>(p, 0x2c), 0xc4), 0x50) =
+                        at<int>(at<void*>(at<void*>(p, 0x10c), 0x10), 0x34);
                     at<int>(p, 0x60) = 2;
                     at<int>(p, 0x64) = 2;
                     at<int>(p, 0xf8) = 2;
@@ -944,8 +960,9 @@ void __cdecl follow_waypoint_4375c0(void* p, void* node) {
 }
 RE_HOOK(0x4375c0, follow_waypoint_4375c0, "53 56 8b 74 24 0c 57");
 
-// Wie 0x4375c0, aber mit Wegknoten t (Position +0x28, Wert +0x34, Folgeknoten +0x10): Stufe 4 sucht ab t+0x10 den letzten
-// Knoten der Kette (bis Bit 1 in +0x20, Schleifenschutz mit Meldung), löscht Bits 0x3c in +0x58 und meldet ihn (0x43f190).
+// Wie 0x4375c0, aber mit Wegknoten t (Position +0x28, Wert +0x34, Folgeknoten +0x10): Stufe 4 sucht ab t+0x10 den
+// letzten Knoten der Kette (bis Bit 1 in +0x20, Schleifenschutz mit Meldung), löscht Bits 0x3c in +0x58 und meldet ihn
+// (0x43f190).
 // FUNCTION: STTA 0x437790
 void __cdecl follow_node_437790(void* p, void* node, void* t) {
     if (t) {
@@ -1008,9 +1025,10 @@ void __cdecl follow_node_437790(void* p, void* node, void* t) {
 }
 RE_HOOK(0x437790, follow_node_437790, "53 8b 5c 24 10 56 57");
 
-// Objekt mit Kennung id verfolgen: Stufe 1 anlaufen, +0xc4 +0x50 = Summe der Radien + 0x55c514, Stufe 2; Stufe 2 außerhalb
-// (Abstandsquadrat > +0x50 im Quadrat) weiterlaufen, sonst stoppen und Stufe 3; Stufe 3 Richtung, Ziel 8/1, Bit 0x40, Stufe 4;
-// Stufe 4 nach Ende von Bit 0x40: +0x74 = Kennung des Objekts, 0x43ea10, Knoten löschen. Ohne Objekt Knoten löschen.
+// Objekt mit Kennung id verfolgen: Stufe 1 anlaufen, +0xc4 +0x50 = Summe der Radien + 0x55c514, Stufe 2; Stufe 2
+// außerhalb (Abstandsquadrat > +0x50 im Quadrat) weiterlaufen, sonst stoppen und Stufe 3; Stufe 3 Richtung, Ziel 8/1,
+// Bit 0x40, Stufe 4; Stufe 4 nach Ende von Bit 0x40: +0x74 = Kennung des Objekts, 0x43ea10, Knoten löschen. Ohne Objekt
+// Knoten löschen.
 // FUNCTION: STTA 0x437af0
 void __cdecl follow_entity_437af0(void* p, void* node, int id) {
     void* e = send_11a_49ad60(id);
@@ -1062,8 +1080,8 @@ void __cdecl follow_entity_437af0(void* p, void* node, int id) {
 }
 RE_HOOK(0x437af0, follow_entity_437af0, "53 8b 5c 24 10 56 57 53");
 
-// Ziel +0xe8 (ohne Bit 0x80 in +0x58 auf id gesetzt) verfolgen: normierte Richtung nach +0x9c, waagrechter Abstand größer als
-// +0xb8 + Ziel +0x2c und kein Bit 0x80: anlaufen (Ziel 1/1), sonst Bit 0x80, stoppen, Ziel 0xd/1.
+// Ziel +0xe8 (ohne Bit 0x80 in +0x58 auf id gesetzt) verfolgen: normierte Richtung nach +0x9c, waagrechter Abstand
+// größer als +0xb8 + Ziel +0x2c und kein Bit 0x80: anlaufen (Ziel 1/1), sonst Bit 0x80, stoppen, Ziel 0xd/1.
 // FUNCTION: STTA 0x437d50
 void __cdecl follow_target_e8_437d50(void* p, int, int id) {
     if (!(at<uint8_t>(p, 0x58) & 0x80)) at<int>(p, 0xe8) = id;
@@ -1099,9 +1117,10 @@ void __cdecl follow_target_e8_437d50(void* p, int, int id) {
 }
 RE_HOOK(0x437d50, follow_target_e8_437d50, "83 ec 0c 55 56 8b 74 24 18");
 
-// Ziel +0x30 verfolgen: Stufe 1 anlaufen, Stufe 2; Stufe 2 nach Ankunft (Bit 0x10000) mit Bit 2 in +0x5c: liegt die Kamera
-// (0x5b7f18 +0x18) näher als 0x5b7f28 +0x58, Stufe 3 und sofort erneut; sonst Ziel 1/1. Stufe 3: Typ 0x1b Ziel 7, Bit 0x40,
-// stoppen, Stufe 4; sonst Stufe 5. Stufe 4 nach Ende von Bit 0x40 Stufe 5. Stufe 5: Nachricht 0x114 in die Warteschlange.
+// Ziel +0x30 verfolgen: Stufe 1 anlaufen, Stufe 2; Stufe 2 nach Ankunft (Bit 0x10000) mit Bit 2 in +0x5c: liegt die
+// Kamera (0x5b7f18 +0x18) näher als 0x5b7f28 +0x58, Stufe 3 und sofort erneut; sonst Ziel 1/1. Stufe 3: Typ 0x1b Ziel
+// 7, Bit 0x40, stoppen, Stufe 4; sonst Stufe 5. Stufe 4 nach Ende von Bit 0x40 Stufe 5. Stufe 5: Nachricht 0x114 in die
+// Warteschlange.
 // FUNCTION: STTA 0x437e80
 void __cdecl follow_target_30_437e80(void* p, void* node) {
     void* e = send_11a_49ad60(at<int>(p, 0x30));
@@ -1163,9 +1182,10 @@ void __cdecl follow_target_30_437e80(void* p, void* node) {
 }
 RE_HOOK(0x437e80, follow_target_30_437e80, "83 ec 0c 56 8b 74 24 14 57");
 
-// Ziel +0xfc verfolgen (ohne Ziel 0x437a00): Stufe 1 außerhalb der Radiensumme + 0x55c340 anlaufen (Ziel 1/1, sonst Knoten
-// löschen), innerhalb Stufe 2; Stufe 2 Richtung, stoppen, Ziel 8/1, Bits 0x11/0x40, Stufe 3; Stufe 3 nach Ende von Bit 0x40:
-// Bits 0x14 löschen, +0x74 = +0xfc, Nachricht 0x316 an die Einträge, Ziele der Zone starten, Knoten löschen.
+// Ziel +0xfc verfolgen (ohne Ziel 0x437a00): Stufe 1 außerhalb der Radiensumme + 0x55c340 anlaufen (Ziel 1/1, sonst
+// Knoten löschen), innerhalb Stufe 2; Stufe 2 Richtung, stoppen, Ziel 8/1, Bits 0x11/0x40, Stufe 3; Stufe 3 nach Ende
+// von Bit 0x40: Bits 0x14 löschen, +0x74 = +0xfc, Nachricht 0x316 an die Einträge, Ziele der Zone starten, Knoten
+// löschen.
 // FUNCTION: STTA 0x438810
 void __cdecl follow_target_fc_438810(void* p, void* node) {
     void* e = send_11a_49ad60(at<int>(p, 0xfc));

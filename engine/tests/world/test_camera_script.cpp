@@ -90,7 +90,7 @@ TEST("world: Skriptfahrt C1M1A Anfang, Mitte und Ende wie camera_control_update_
     CHECK(near3(pose.eye, a.eye, 1e-3f));
     CHECK(near3(pose_forward(pose), rot(norm4(a.rotation), vec3{0, 0, -1}), 1e-4f));
     CHECK(near3(pose.target, key_target(a), 1e-2f));
-    CHECK_NEAR(pose.yaw, 1.25f, 0.0f);       // Orbit der Verwaltung bleibt
+    CHECK_NEAR(pose.yaw, 1.25f, 0.0f);  // Orbit der Verwaltung bleibt
     CHECK_NEAR(pose.distance, 50.0f, 0.0f);
 
     // Mitte: 150 Schritte zu 1/30 s = 5 s, Anteil 0,5.

@@ -12,22 +12,50 @@ template <class T = uint32_t>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
-uint32_t u(const void* p) { return reinterpret_cast<uint32_t>(p); }
-uint32_t* up(uint32_t a) { return reinterpret_cast<uint32_t*>(a); }
-uint8_t* bp(uint32_t a) { return reinterpret_cast<uint8_t*>(a); }
+uint32_t u(const void* p) {
+    return reinterpret_cast<uint32_t>(p);
+}
+uint32_t* up(uint32_t a) {
+    return reinterpret_cast<uint32_t*>(a);
+}
+uint8_t* bp(uint32_t a) {
+    return reinterpret_cast<uint8_t*>(a);
+}
 
 // Originalfunktionen (Namen wie in src/d3d vorhanden, sonst fn_ADR).
-auto terrain_set_ambient_colour_1000e8d0() { return d3d::orig<uint32_t __cdecl(uint32_t)>(0x1000e8d0); }
-auto sppd_return_success_10003800() { return d3d::orig<int __cdecl(uint8_t*, int)>(0x10003800); }
-auto owner_slot_release_com_10010e40() { return d3d::orig<int __cdecl(uint8_t*, int)>(0x10010e40); }
-auto slot_groups_release_all_10011160() { return d3d::orig<int __cdecl(uint8_t*)>(0x10011160); }
-auto path_slashes_to_backslashes_100117b0() { return d3d::orig<void __cdecl(char*)>(0x100117b0); }
-auto list_init_10015e50() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50); }
-auto list_free_all_10015e70() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e70); }
-auto list_next_10015ea0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t*)>(0x10015ea0); }
-auto list_first_10015fd0() { return d3d::orig<uint32_t __cdecl(uint32_t*)>(0x10015fd0); }
-auto heap_free_10016620() { return d3d::orig<int __cdecl(uint32_t)>(0x10016620); }
-auto heap_realloc_100166d0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x100166d0); }
+auto terrain_set_ambient_colour_1000e8d0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t)>(0x1000e8d0);
+}
+auto sppd_return_success_10003800() {
+    return d3d::orig<int __cdecl(uint8_t*, int)>(0x10003800);
+}
+auto owner_slot_release_com_10010e40() {
+    return d3d::orig<int __cdecl(uint8_t*, int)>(0x10010e40);
+}
+auto slot_groups_release_all_10011160() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x10011160);
+}
+auto path_slashes_to_backslashes_100117b0() {
+    return d3d::orig<void __cdecl(char*)>(0x100117b0);
+}
+auto list_init_10015e50() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50);
+}
+auto list_free_all_10015e70() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015e70);
+}
+auto list_next_10015ea0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t*)>(0x10015ea0);
+}
+auto list_first_10015fd0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t*)>(0x10015fd0);
+}
+auto heap_free_10016620() {
+    return d3d::orig<int __cdecl(uint32_t)>(0x10016620);
+}
+auto heap_realloc_100166d0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x100166d0);
+}
 auto vec3_transform_affine_10015c30() {
     return d3d::orig<void __cdecl(const float*, const float*, float*)>(0x10015c30);
 }
@@ -35,36 +63,86 @@ auto vec3_transform_affine_10015c30() {
 auto texture_cache_convert_1000fd10() {
     return d3d::orig<int __cdecl(uint8_t*, int, uint32_t, int*, uint32_t*, int*)>(0x1000fd10);
 }
-auto patch_emit_100128b0() { return d3d::orig<int __cdecl(uint32_t, uint8_t*, float*, uint32_t, uint32_t)>(0x100128b0); }
-auto node_list_update_10013490() { return d3d::orig<int __cdecl(uint8_t*, uint32_t, uint32_t)>(0x10013490); }
-auto terrain_init_cells_10013ee0() { return d3d::orig<int __cdecl(uint8_t*)>(0x10013ee0); }
-auto mem_free_10016450() { return d3d::orig<int __cdecl(uint32_t)>(0x10016450); }
-auto list_set_flag1_100171d0() { return d3d::orig<int __cdecl(uint8_t*)>(0x100171d0); }
-auto crt_makepath_10017aee() { return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee); }
-auto crt_splitpath_10017b7f() { return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f); }
-auto crt_filbuf_10017f8d() { return d3d::orig<int __cdecl(uint8_t*)>(0x10017f8d); }
-auto crt_isdigit_10018066() { return d3d::orig<int __cdecl(int)>(0x10018066); }
-auto crt_isspace_1001808e() { return d3d::orig<int __cdecl(int)>(0x1001808e); }
-auto crt_fread_100180b6() { return d3d::orig<uint32_t __cdecl(void*, uint32_t, uint32_t, uint8_t*)>(0x100180b6); }
-auto crt_fclose_1001834e() { return d3d::orig<int __cdecl(uint8_t*)>(0x1001834e); }
-auto crt_fopen_100183c4() { return d3d::orig<uint8_t* __cdecl(const char*, const char*)>(0x100183c4); }
-auto crt_operator_delete_100183e5() { return d3d::orig<void __cdecl(void*)>(0x100183e5); }
-auto crt_getcwd_100183f0() { return d3d::orig<int __cdecl(char*, int)>(0x100183f0); }
-auto fn_10022ad0() { return d3d::orig<int __cdecl(char*)>(0x10022ad0); }
+auto patch_emit_100128b0() {
+    return d3d::orig<int __cdecl(uint32_t, uint8_t*, float*, uint32_t, uint32_t)>(0x100128b0);
+}
+auto node_list_update_10013490() {
+    return d3d::orig<int __cdecl(uint8_t*, uint32_t, uint32_t)>(0x10013490);
+}
+auto terrain_init_cells_10013ee0() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x10013ee0);
+}
+auto mem_free_10016450() {
+    return d3d::orig<int __cdecl(uint32_t)>(0x10016450);
+}
+auto list_set_flag1_100171d0() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x100171d0);
+}
+auto crt_makepath_10017aee() {
+    return d3d::orig<void __cdecl(char*, const char*, const char*, const char*, const char*)>(0x10017aee);
+}
+auto crt_splitpath_10017b7f() {
+    return d3d::orig<void __cdecl(const char*, char*, char*, char*, char*)>(0x10017b7f);
+}
+auto crt_filbuf_10017f8d() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x10017f8d);
+}
+auto crt_isdigit_10018066() {
+    return d3d::orig<int __cdecl(int)>(0x10018066);
+}
+auto crt_isspace_1001808e() {
+    return d3d::orig<int __cdecl(int)>(0x1001808e);
+}
+auto crt_fread_100180b6() {
+    return d3d::orig<uint32_t __cdecl(void*, uint32_t, uint32_t, uint8_t*)>(0x100180b6);
+}
+auto crt_fclose_1001834e() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x1001834e);
+}
+auto crt_fopen_100183c4() {
+    return d3d::orig<uint8_t* __cdecl(const char*, const char*)>(0x100183c4);
+}
+auto crt_operator_delete_100183e5() {
+    return d3d::orig<void __cdecl(void*)>(0x100183e5);
+}
+auto crt_getcwd_100183f0() {
+    return d3d::orig<int __cdecl(char*, int)>(0x100183f0);
+}
+auto fn_10022ad0() {
+    return d3d::orig<int __cdecl(char*)>(0x10022ad0);
+}
 
-const char* g_str_10028400() { return &d3d::global<char>(0x10028400); }
-const char* g_str_100285ac() { return &d3d::global<char>(0x100285ac); }
-const char* g_str_100285b0() { return &d3d::global<char>(0x100285b0); }
-float* g_matrix_100ba9b0() { return &d3d::global<float>(0x100ba9b0); }
-uint32_t& g_100bb2e4() { return d3d::global<uint32_t>(0x100bb2e4); }
-char* g_l4_path_100bba70() { return &d3d::global<char>(0x100bba70); }
-char* g_path_100bbb74() { return &d3d::global<char>(0x100bbb74); }
+const char* g_str_10028400() {
+    return &d3d::global<char>(0x10028400);
+}
+const char* g_str_100285ac() {
+    return &d3d::global<char>(0x100285ac);
+}
+const char* g_str_100285b0() {
+    return &d3d::global<char>(0x100285b0);
+}
+float* g_matrix_100ba9b0() {
+    return &d3d::global<float>(0x100ba9b0);
+}
+uint32_t& g_100bb2e4() {
+    return d3d::global<uint32_t>(0x100bb2e4);
+}
+char* g_l4_path_100bba70() {
+    return &d3d::global<char>(0x100bba70);
+}
+char* g_path_100bbb74() {
+    return &d3d::global<char>(0x100bbb74);
+}
 
 // strcat inline wie im Original (REPNE SCASB, REP MOVSD/MOVSB).
-void append_str(char* dst, const char* src) { std::memcpy(dst + std::strlen(dst), src, std::strlen(src) + 1); }
+void append_str(char* dst, const char* src) {
+    std::memcpy(dst + std::strlen(dst), src, std::strlen(src) + 1);
+}
 
 // strcpy wie REPNE SCASB + REP MOVSD/MOVSB: Länge samt Nullbyte.
-void copy_str(char* dst, const char* src) { std::memcpy(dst, src, std::strlen(src) + 1); }
+void copy_str(char* dst, const char* src) {
+    std::memcpy(dst, src, std::strlen(src) + 1);
+}
 
 // Inline-getc des MSVC-CRT: --_cnt, bei < 0 _filbuf (0x10017f8d), sonst *_ptr++ (FILE: +0 _ptr, +4 _cnt).
 int file_getc(uint8_t* f) {
@@ -440,105 +518,257 @@ D3D_HOOK(0x10010f40, texture_slot_load_10010f40, "83 ec 0c 8b 4c 24 10");
 namespace {
 
 // Originalfunktionen (Namen wie in src/d3d vorhanden, sonst fn_ADR).
-auto heap_alloc_zeroed_100165e0() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x100165e0); }
-auto heap_alloc_10016510() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510); }
-auto list_push_back_10015ec0() { return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015ec0); }
-auto list_is_empty_10015ff0() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015ff0); }
-auto list_unlink_10015f00() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015f00); }
-auto crt_operator_new_100183d7() { return d3d::orig<void* __cdecl(uint32_t)>(0x100183d7); }
-auto format_bits_lookup_1000e910() { return d3d::orig<void __cdecl(void*, uint32_t*, uint32_t*)>(0x1000e910); }
+auto heap_alloc_zeroed_100165e0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x100165e0);
+}
+auto heap_alloc_10016510() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510);
+}
+auto list_push_back_10015ec0() {
+    return d3d::orig<int __cdecl(uint32_t*, uint32_t*)>(0x10015ec0);
+}
+auto list_is_empty_10015ff0() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015ff0);
+}
+auto list_unlink_10015f00() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015f00);
+}
+auto crt_operator_new_100183d7() {
+    return d3d::orig<void* __cdecl(uint32_t)>(0x100183d7);
+}
+auto format_bits_lookup_1000e910() {
+    return d3d::orig<void __cdecl(void*, uint32_t*, uint32_t*)>(0x1000e910);
+}
 auto format_pick_more_colour_bits_1000ea40() {
     return d3d::orig<uint8_t* __cdecl(uint8_t*, uint8_t*, int)>(0x1000ea40);
 }
 auto format_pick_more_alpha_bits_1000eaa0() {
     return d3d::orig<uint8_t* __cdecl(uint8_t*, uint8_t*, int)>(0x1000eaa0);
 }
-auto terrain_fill_patch_clipped_1000d4a0() { return d3d::orig<int __cdecl(uint8_t*)>(0x1000d4a0); }
-auto terrain_fill_patch_dual_1000dc80() { return d3d::orig<int __cdecl(uint8_t*)>(0x1000dc80); }
-auto terrain_block_classify_10014970() { return d3d::orig<int __cdecl(uint8_t*)>(0x10014970); }
-auto mem_compare_100163e0() { return d3d::orig<int __cdecl(const uint8_t*, const uint8_t*, uint32_t)>(0x100163e0); }
-auto colour_net_init_10007b20() { return d3d::orig<void __cdecl(void*, int, int)>(0x10007b20); }
-auto colour_net_learn_100080e0() { return d3d::orig<int __cdecl()>(0x100080e0); }
-auto colour_net_unbias_10007b90() { return d3d::orig<void __cdecl()>(0x10007b90); }
-auto colour_net_write_map_10007bc0() { return d3d::orig<void __cdecl(uint8_t*)>(0x10007bc0); }
-auto colour_net_build_index_10007bf0() { return d3d::orig<void __cdecl()>(0x10007bf0); }
-auto colour_net_search_10007d00() { return d3d::orig<int __cdecl(int, int, int)>(0x10007d00); }
-auto crt_strstr_10017970() { return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970); }
-auto crt_fullpath_10017cc6() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6); }
-auto name_checksum_ff_100117d0() { return d3d::orig<uint32_t __cdecl(const char*)>(0x100117d0); }
-auto name_checksum_7ff_10011200() { return d3d::orig<uint32_t __cdecl(const char*)>(0x10011200); }
-auto fn_10022ba0() { return d3d::orig<int __cdecl(const char*, const char*)>(0x10022ba0); }
-auto fn_10022c30() { return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10022c30); }
-auto crt_strncpy_100179f0() { return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0); }
-auto next_pow2_1000e8e0() { return d3d::orig<uint32_t __cdecl(uint32_t)>(0x1000e8e0); }
-auto dx_error_string_10002250() { return d3d::orig<const char* __cdecl(int)>(0x10002250); }
-auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
+auto terrain_fill_patch_clipped_1000d4a0() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x1000d4a0);
+}
+auto terrain_fill_patch_dual_1000dc80() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x1000dc80);
+}
+auto terrain_block_classify_10014970() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x10014970);
+}
+auto mem_compare_100163e0() {
+    return d3d::orig<int __cdecl(const uint8_t*, const uint8_t*, uint32_t)>(0x100163e0);
+}
+auto colour_net_init_10007b20() {
+    return d3d::orig<void __cdecl(void*, int, int)>(0x10007b20);
+}
+auto colour_net_learn_100080e0() {
+    return d3d::orig<int __cdecl()>(0x100080e0);
+}
+auto colour_net_unbias_10007b90() {
+    return d3d::orig<void __cdecl()>(0x10007b90);
+}
+auto colour_net_write_map_10007bc0() {
+    return d3d::orig<void __cdecl(uint8_t*)>(0x10007bc0);
+}
+auto colour_net_build_index_10007bf0() {
+    return d3d::orig<void __cdecl()>(0x10007bf0);
+}
+auto colour_net_search_10007d00() {
+    return d3d::orig<int __cdecl(int, int, int)>(0x10007d00);
+}
+auto crt_strstr_10017970() {
+    return d3d::orig<char* __cdecl(const char*, const char*)>(0x10017970);
+}
+auto crt_fullpath_10017cc6() {
+    return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x10017cc6);
+}
+auto name_checksum_ff_100117d0() {
+    return d3d::orig<uint32_t __cdecl(const char*)>(0x100117d0);
+}
+auto name_checksum_7ff_10011200() {
+    return d3d::orig<uint32_t __cdecl(const char*)>(0x10011200);
+}
+auto fn_10022ba0() {
+    return d3d::orig<int __cdecl(const char*, const char*)>(0x10022ba0);
+}
+auto fn_10022c30() {
+    return d3d::orig<int __cdecl(const char*, const char*, uint32_t)>(0x10022c30);
+}
+auto crt_strncpy_100179f0() {
+    return d3d::orig<char* __cdecl(char*, const char*, uint32_t)>(0x100179f0);
+}
+auto next_pow2_1000e8e0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t)>(0x1000e8e0);
+}
+auto dx_error_string_10002250() {
+    return d3d::orig<const char* __cdecl(int)>(0x10002250);
+}
+auto debug_printf_10016040() {
+    return d3d::orig<int __cdecl(const char*, ...)>(0x10016040);
+}
 // Rückruf für EnumAttachedSurfaces (LAB_10010540), nur als Adresse weitergereicht.
-auto fn_10010540() { return d3d::orig<HRESULT __stdcall(void*, void*, void*)>(0x10010540); }
-auto crt_fseek_100181b8() { return d3d::orig<int __cdecl(uint8_t*, int, int)>(0x100181b8); }
-auto crt_getc_1001819e() { return d3d::orig<int __cdecl(uint8_t*)>(0x1001819e); }
-auto mem_alloc_10016440() { return d3d::orig<void* __cdecl(uint32_t)>(0x10016440); }
+auto fn_10010540() {
+    return d3d::orig<HRESULT __stdcall(void*, void*, void*)>(0x10010540);
+}
+auto crt_fseek_100181b8() {
+    return d3d::orig<int __cdecl(uint8_t*, int, int)>(0x100181b8);
+}
+auto crt_getc_1001819e() {
+    return d3d::orig<int __cdecl(uint8_t*)>(0x1001819e);
+}
+auto mem_alloc_10016440() {
+    return d3d::orig<void* __cdecl(uint32_t)>(0x10016440);
+}
 auto vec3_transform_bias_10015ca0() {
     return d3d::orig<void __cdecl(const float*, const float*, float*)>(0x10015ca0);
 }
 auto terrain_box_query_100148e0() {
     return d3d::orig<uint32_t __cdecl(uint8_t*, int, int, int, int, int, int, int, uint32_t)>(0x100148e0);
 }
-auto sphere_list_cull_10016c60() { return d3d::orig<uint32_t __cdecl(uint8_t*, uint8_t*, uint32_t)>(0x10016c60); }
+auto sphere_list_cull_10016c60() {
+    return d3d::orig<uint32_t __cdecl(uint8_t*, uint8_t*, uint32_t)>(0x10016c60);
+}
 auto terrain_node_metrics_10013570() {
     return d3d::orig<void __cdecl(const uint8_t*, float*, float*)>(0x10013570);
 }
 // _CIpow-artig: Argumente in ST1/ST0, Ergebnis in ST0; nur über den naked Helfer aufrufbar.
-void* fn_10017d70() { return reinterpret_cast<void*>(d3d::orig<void()>(0x10017d70)); }
+void* fn_10017d70() {
+    return reinterpret_cast<void*>(d3d::orig<void()>(0x10017d70));
+}
 
-HRESULT& g_last_result() { return d3d::global<HRESULT>(0x10037ee4); }
-uint32_t& g_100bb3dc() { return d3d::global<uint32_t>(0x100bb3dc); }
-uint32_t& g_100bb3f4() { return d3d::global<uint32_t>(0x100bb3f4); }
-float& g_100bb3e0() { return d3d::global<float>(0x100bb3e0); }
-uint32_t& g_100bb288() { return d3d::global<uint32_t>(0x100bb288); }
-uint32_t& g_100bb3b8() { return d3d::global<uint32_t>(0x100bb3b8); }
-uint32_t& g_100bb3f0() { return d3d::global<uint32_t>(0x100bb3f0); }
-uint32_t& g_100bb3d4() { return d3d::global<uint32_t>(0x100bb3d4); }
-uint32_t& g_100bb2d0() { return d3d::global<uint32_t>(0x100bb2d0); }
-uint32_t& g_100bb3d8() { return d3d::global<uint32_t>(0x100bb3d8); }
-uint32_t& g_100bb2cc() { return d3d::global<uint32_t>(0x100bb2cc); }
-uint16_t& g_100bb2da() { return d3d::global<uint16_t>(0x100bb2da); }
-uint16_t& g_100bb3c0() { return d3d::global<uint16_t>(0x100bb3c0); }
-uint32_t* g_100bb378() { return &d3d::global<uint32_t>(0x100bb378); }
-float* g_100bb3c8() { return &d3d::global<float>(0x100bb3c8); }
-float* g_100bb368() { return &d3d::global<float>(0x100bb368); }
-float* g_100bb290() { return &d3d::global<float>(0x100bb290); }
-float* g_100bb2c0() { return &d3d::global<float>(0x100bb2c0); }
-uint32_t* g_render_state() { return &d3d::global<uint32_t>(0x100baa80); }
-uint32_t& g_100bb400() { return d3d::global<uint32_t>(0x100bb400); }
-uint32_t& g_100bb864() { return d3d::global<uint32_t>(0x100bb864); }
-char* g_texture_replace_extension_100bb96c() { return &d3d::global<char>(0x100bb96c); }
-char* g_texture_comparison_extension_100bb868() { return &d3d::global<char>(0x100bb868); }
-uint32_t& g_texture_preload_100284a8() { return d3d::global<uint32_t>(0x100284a8); }
-const uint8_t* g_sppd_guid_10026ee0() { return &d3d::global<uint8_t>(0x10026ee0); }
+HRESULT& g_last_result() {
+    return d3d::global<HRESULT>(0x10037ee4);
+}
+uint32_t& g_100bb3dc() {
+    return d3d::global<uint32_t>(0x100bb3dc);
+}
+uint32_t& g_100bb3f4() {
+    return d3d::global<uint32_t>(0x100bb3f4);
+}
+float& g_100bb3e0() {
+    return d3d::global<float>(0x100bb3e0);
+}
+uint32_t& g_100bb288() {
+    return d3d::global<uint32_t>(0x100bb288);
+}
+uint32_t& g_100bb3b8() {
+    return d3d::global<uint32_t>(0x100bb3b8);
+}
+uint32_t& g_100bb3f0() {
+    return d3d::global<uint32_t>(0x100bb3f0);
+}
+uint32_t& g_100bb3d4() {
+    return d3d::global<uint32_t>(0x100bb3d4);
+}
+uint32_t& g_100bb2d0() {
+    return d3d::global<uint32_t>(0x100bb2d0);
+}
+uint32_t& g_100bb3d8() {
+    return d3d::global<uint32_t>(0x100bb3d8);
+}
+uint32_t& g_100bb2cc() {
+    return d3d::global<uint32_t>(0x100bb2cc);
+}
+uint16_t& g_100bb2da() {
+    return d3d::global<uint16_t>(0x100bb2da);
+}
+uint16_t& g_100bb3c0() {
+    return d3d::global<uint16_t>(0x100bb3c0);
+}
+uint32_t* g_100bb378() {
+    return &d3d::global<uint32_t>(0x100bb378);
+}
+float* g_100bb3c8() {
+    return &d3d::global<float>(0x100bb3c8);
+}
+float* g_100bb368() {
+    return &d3d::global<float>(0x100bb368);
+}
+float* g_100bb290() {
+    return &d3d::global<float>(0x100bb290);
+}
+float* g_100bb2c0() {
+    return &d3d::global<float>(0x100bb2c0);
+}
+uint32_t* g_render_state() {
+    return &d3d::global<uint32_t>(0x100baa80);
+}
+uint32_t& g_100bb400() {
+    return d3d::global<uint32_t>(0x100bb400);
+}
+uint32_t& g_100bb864() {
+    return d3d::global<uint32_t>(0x100bb864);
+}
+char* g_texture_replace_extension_100bb96c() {
+    return &d3d::global<char>(0x100bb96c);
+}
+char* g_texture_comparison_extension_100bb868() {
+    return &d3d::global<char>(0x100bb868);
+}
+uint32_t& g_texture_preload_100284a8() {
+    return d3d::global<uint32_t>(0x100284a8);
+}
+const uint8_t* g_sppd_guid_10026ee0() {
+    return &d3d::global<uint8_t>(0x10026ee0);
+}
 using PathRelativePathToFn = BOOL(WINAPI*)(LPSTR, LPCSTR, DWORD, LPCSTR, DWORD);
 PathRelativePathToFn g_path_relative_path_to_1002314c() {
     return d3d::global<PathRelativePathToFn>(0x1002314c);  // IAT-Eintrag shlwapi!PathRelativePathToA
 }
-const char* g_str_tcache_10028404() { return &d3d::global<char>(0x10028404); }
-const char* g_str_sphere_10028484() { return &d3d::global<char>(0x10028484); }
-const char* g_str_100286c0() { return &d3d::global<char>(0x100286c0); }
-const char* g_str_effects_100286c4() { return &d3d::global<char>(0x100286c4); }
-const char* g_str_not_pow2_1002861c() { return &d3d::global<char>(0x1002861c); }
-const char* g_str_set_palette_failed_10028638() { return &d3d::global<char>(0x10028638); }
-const char* g_str_lock_failed_10028658() { return &d3d::global<char>(0x10028658); }
-const char* g_str_create_surface_failed_10028678() { return &d3d::global<char>(0x10028678); }
-const char* g_str_create_palette_failed_1002869c() { return &d3d::global<char>(0x1002869c); }
-const float* g_100231d8() { return &d3d::global<float>(0x100231d8); }
-const double* g_100231e0() { return &d3d::global<double>(0x100231e0); }
-const double* g_100231e8() { return &d3d::global<double>(0x100231e8); }
-const double* g_100231f0() { return &d3d::global<double>(0x100231f0); }
-const float* g_100231f8() { return &d3d::global<float>(0x100231f8); }
-const float* g_100231fc() { return &d3d::global<float>(0x100231fc); }
-const double* g_10023200() { return &d3d::global<double>(0x10023200); }
+const char* g_str_tcache_10028404() {
+    return &d3d::global<char>(0x10028404);
+}
+const char* g_str_sphere_10028484() {
+    return &d3d::global<char>(0x10028484);
+}
+const char* g_str_100286c0() {
+    return &d3d::global<char>(0x100286c0);
+}
+const char* g_str_effects_100286c4() {
+    return &d3d::global<char>(0x100286c4);
+}
+const char* g_str_not_pow2_1002861c() {
+    return &d3d::global<char>(0x1002861c);
+}
+const char* g_str_set_palette_failed_10028638() {
+    return &d3d::global<char>(0x10028638);
+}
+const char* g_str_lock_failed_10028658() {
+    return &d3d::global<char>(0x10028658);
+}
+const char* g_str_create_surface_failed_10028678() {
+    return &d3d::global<char>(0x10028678);
+}
+const char* g_str_create_palette_failed_1002869c() {
+    return &d3d::global<char>(0x1002869c);
+}
+const float* g_100231d8() {
+    return &d3d::global<float>(0x100231d8);
+}
+const double* g_100231e0() {
+    return &d3d::global<double>(0x100231e0);
+}
+const double* g_100231e8() {
+    return &d3d::global<double>(0x100231e8);
+}
+const double* g_100231f0() {
+    return &d3d::global<double>(0x100231f0);
+}
+const float* g_100231f8() {
+    return &d3d::global<float>(0x100231f8);
+}
+const float* g_100231fc() {
+    return &d3d::global<float>(0x100231fc);
+}
+const double* g_10023200() {
+    return &d3d::global<double>(0x10023200);
+}
 
-const char* cp(uint32_t a) { return reinterpret_cast<const char*>(a); }
-char* mp(uint32_t a) { return reinterpret_cast<char*>(a); }
+const char* cp(uint32_t a) {
+    return reinterpret_cast<const char*>(a);
+}
+char* mp(uint32_t a) {
+    return reinterpret_cast<char*>(a);
+}
 
 // COM-Methode an Vtable-Offset off.
 template <class F>
@@ -621,8 +851,7 @@ __declspec(naked) void __cdecl pow_chain_fstp(const double* /*base*/, const floa
 }
 
 // FLD float *a, FMUL float *b, FMUL float *c, FSTP float *out (ohne Zwischenrundung).
-__declspec(naked) void __cdecl fmul3_fstp(const float* /*a*/, const float* /*b*/, const float* /*c*/,
-                                          float* /*out*/) {
+__declspec(naked) void __cdecl fmul3_fstp(const float* /*a*/, const float* /*b*/, const float* /*c*/, float* /*out*/) {
     __asm {
         mov eax, [esp + 4]
         fld dword ptr [eax]
@@ -702,8 +931,8 @@ uint8_t* __cdecl texture_table_create_10011240(uint8_t* display, uint32_t n) {
     at(obj, 0x8020) = a;
     at(obj, 0x8024) = b;
     void* mem = crt_operator_new_100183d7()(0xc18);
-    at(obj, 0x8028) = mem ? u(tex_paths_construct_10011710(static_cast<uint8_t*>(mem), nullptr, at(obj, 0x8020), u(obj)))
-                          : 0u;
+    at(obj, 0x8028) =
+        mem ? u(tex_paths_construct_10011710(static_cast<uint8_t*>(mem), nullptr, at(obj, 0x8020), u(obj))) : 0u;
     return obj;
 }
 D3D_HOOK(0x10011240, texture_table_create_10011240, "83 ec 08 8b 44 24 0c");
@@ -1036,8 +1265,8 @@ HRESULT __stdcall copy_to_attached_surface_10010540(void* surf, void* /*desc*/, 
     vfn<HRESULT __stdcall(uint32_t, void*, void*)>(s, 0x24)(s, ctx, reinterpret_cast<void*>(fn_10010540()));
     uint32_t fx[25] = {};
     fx[0] = 0x64;
-    const HRESULT hr =
-        vfn<HRESULT __stdcall(uint32_t, void*, void*, void*, uint32_t, void*)>(s, 0x14)(s, nullptr, ctx, nullptr, 0x1000800, fx);
+    const HRESULT hr = vfn<HRESULT __stdcall(uint32_t, void*, void*, void*, uint32_t, void*)>(s, 0x14)(
+        s, nullptr, ctx, nullptr, 0x1000800, fx);
     if (hr < 0) {
         debug_printf_10016040()(&d3d::global<const char>(0x100285fc), dx_error_string_10002250()(hr));
         return hr;
@@ -1073,7 +1302,8 @@ int __cdecl texture_surface_from_memory_100105c0(uint8_t* owner, uint8_t* hdr, u
     if (dd_failed(hr, g_str_create_surface_failed_10028678())) return -1;
     std::memset(desc, 0, sizeof(desc));
     desc[0] = 0x7c;
-    hr = vfn<HRESULT __stdcall(uint32_t, void*, uint32_t*, uint32_t, void*)>(surf, 0x64)(surf, nullptr, desc, 0, nullptr);
+    hr = vfn<HRESULT __stdcall(uint32_t, void*, uint32_t*, uint32_t, void*)>(surf, 0x64)(surf, nullptr, desc, 0,
+                                                                                         nullptr);
     if (dd_failed(hr, g_str_lock_failed_10028658())) return -1;
     std::memcpy(bp(desc[9]), data, at(hdr, 0x10) * at(hdr, 0xc) * at(hdr, 8));
     vfn<HRESULT __stdcall(uint32_t, void*)>(surf, 0x80)(surf, nullptr);
@@ -1113,7 +1343,8 @@ int __cdecl texture_surface_from_file_100108d0(uint8_t* owner, uint8_t* hdr, uin
     if (dd_failed(hr, g_str_create_surface_failed_10028678())) return -1;
     std::memset(desc, 0, sizeof(desc));
     desc[0] = 0x7c;
-    hr = vfn<HRESULT __stdcall(uint32_t, void*, uint32_t*, uint32_t, void*)>(surf, 0x64)(surf, nullptr, desc, 0, nullptr);
+    hr = vfn<HRESULT __stdcall(uint32_t, void*, uint32_t*, uint32_t, void*)>(surf, 0x64)(surf, nullptr, desc, 0,
+                                                                                         nullptr);
     if (dd_failed(hr, g_str_lock_failed_10028658())) return -1;
     if (!crt_fread_100180b6()(bp(desc[9]), at(hdr, 0x10) * at(hdr, 0xc) * at(hdr, 8), 1, f)) return -1;
     vfn<HRESULT __stdcall(uint32_t, void*)>(surf, 0x80)(surf, nullptr);
@@ -1151,7 +1382,8 @@ int __cdecl texture_load_surface_10010c00(uint8_t* owner, int index, int hdr, ui
     if (!f) return -1;
     int ret = -1;
     uint8_t head[0x5c];
-    if (crt_fread_100180b6()(head, 0x2c, 1, f) && mem_compare_100163e0()(head + 0x1c, g_sppd_guid_10026ee0(), 0x10) == 0 &&
+    if (crt_fread_100180b6()(head, 0x2c, 1, f) &&
+        mem_compare_100163e0()(head + 0x1c, g_sppd_guid_10026ee0(), 0x10) == 0 &&
         crt_fread_100180b6()(head + 0x2c, 0x30, 1, f) &&
         mem_compare_100163e0()(head + 0x4c, bp(at(owner, 0x384) + 4), 0x10) == 0) {
         ret = texture_surface_from_file_100108d0(owner, head, entry, f);

@@ -53,8 +53,8 @@ void read_section(const data::Ini& ini, std::string_view text, std::string_view 
 }
 
 // "%s %d" (0x58cc24) wie sscanf in 0x52b720/0x52b7a0.
-InterfaceUnit scan_unit(std::string_view text, std::string_view section, const std::string& key,
-                        std::string_view value, Diagnostics* diag) {
+InterfaceUnit scan_unit(std::string_view text, std::string_view section, const std::string& key, std::string_view value,
+                        Diagnostics* diag) {
     InterfaceUnit u;
     data::Scanner s(value);
     s.word(u.type).space().i32(u.count);
@@ -83,8 +83,7 @@ Result<MissionInterface> parse_mission_interface(std::string_view text, Diagnost
         return Error{"keiner der Abschnitte bugs, tech, mandatory, excluded, visitors vorhanden"};
     }
     MissionInterface out;
-    read_section(ini, text, kBugs, diag,
-                 [&](const std::string&, std::string_view v) { out.bugs.emplace_back(v); });
+    read_section(ini, text, kBugs, diag, [&](const std::string&, std::string_view v) { out.bugs.emplace_back(v); });
     read_section(ini, text, kTech, diag, [&](const std::string& key, std::string_view v) {
         out.tech.push_back(scan_unit(text, kTech, key, v, diag));
     });
@@ -117,7 +116,7 @@ InterfaceTable resolve_mission_interface(const MissionInterface& mi, const UnitT
     };
     // Rückrufe 0x52b6d0, 0x52b850, 0x52b8a0: Name ganz (sscanf nur in tech/mandatory).
     const auto flags = [&](const std::vector<std::string>& names, std::string_view section, const char* message,
-                           bool InterfaceEntry::*field) {
+                           bool InterfaceEntry::* field) {
         for (const auto& name : names) {
             const auto i = types.index_of(name);
             if (!i || *i < 0 || *i >= kUnitTypeCount) {
@@ -129,7 +128,7 @@ InterfaceTable resolve_mission_interface(const MissionInterface& mi, const UnitT
     };
     // Rückrufe 0x52b720, 0x52b7a0.
     const auto units = [&](const std::vector<InterfaceUnit>& list, std::string_view section, const char* message,
-                           bool InterfaceEntry::*field, int32_t InterfaceEntry::*count) {
+                           bool InterfaceEntry::* field, int32_t InterfaceEntry::* count) {
         for (const auto& u : list) {
             const auto i = types.index_of(u.type);
             if (!i || *i < 0 || *i >= kUnitTypeCount) {

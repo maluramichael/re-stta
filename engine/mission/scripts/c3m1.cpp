@@ -23,7 +23,9 @@ bool zombie(const Unit& u) {
 }
 
 // Flag 0x10000 (Terraner), das die Knotenauslöser 0x913 verlangen.
-bool terran(const Unit& u) { return u.side == Side::Human && u.alive(); }
+bool terran(const Unit& u) {
+    return u.side == Side::Human && u.alive();
+}
 
 }  // namespace
 
@@ -41,7 +43,8 @@ void C3m1Script::create(ScriptHost& host) {
         if (zombie(u)) u.flags |= game::units::UnitAsleep | game::units::UnitInvulnerable;
     });
     zone(host, RetrievalAction::Create, kC3m1NodeRZone, kRetrievalZoneCall | kRetrievalZoneWalkIn);
-    if (const auto p = host.node_position(kC3m1NodeBlast)) signal(host, kSignalC3m1Marker, kC3m1MarkerBlast, 1, kNoUnit, *p);
+    if (const auto p = host.node_position(kC3m1NodeBlast))
+        signal(host, kSignalC3m1Marker, kC3m1MarkerBlast, 1, kNoUnit, *p);
     if (const auto p = host.node_position(kC3m1NodeSergeant))
         signal(host, kSignalC3m1Marker, kC3m1MarkerSergeant, 1, kNoUnit, *p);
     state_bits_ = 2;
@@ -50,7 +53,9 @@ void C3m1Script::create(ScriptHost& host) {
 }
 
 // Nachricht 2: Zeitgeber, Objekte und Sequenzen freigeben (Sache der Engine).
-void C3m1Script::destroy(ScriptHost& host) { (void)host; }
+void C3m1Script::destroy(ScriptHost& host) {
+    (void)host;
+}
 
 void C3m1Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
@@ -73,7 +78,8 @@ void C3m1Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::UnitKilled:
             on_killed(host, e);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -264,7 +270,8 @@ bool C3m1Script::step(ScriptHost& host) {
             // 0x924 mit 1 und 10 (zweiter Wert, vermutet Verzögerung der Blende).
             finish_once(host, MissionOutcome::Won, "Mission completed");
             return false;
-        default: return false;
+        default:
+            return false;
     }
 }
 
@@ -340,6 +347,8 @@ std::string C3m1Script::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m1() { return std::make_unique<C3m1Script>(); }
+std::unique_ptr<MissionScript> make_c3m1() {
+    return std::make_unique<C3m1Script>();
+}
 
 }  // namespace restta::mission::scripts

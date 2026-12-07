@@ -1,16 +1,16 @@
 // Missionsskript C2M2 (Klasse 16, table_entry_set_10_4c2d50: Handler entry_10_message_4c2db0 0x4c2db0, Daten 0x384
-// Byte; Welt "mars": Bohrtürme). Paket w9-skripte-c2. Gelesen am Nachbau (src/re/game/text_w24_7.cpp) und am Dekompilat;
-// Hilfen 0x4c4150 bis 0x4c5250.
+// Byte; Welt "mars": Bohrtürme). Paket w9-skripte-c2. Gelesen am Nachbau (src/re/game/text_w24_7.cpp) und am
+// Dekompilat; Hilfen 0x4c4150 bis 0x4c5250.
 //
 // Zielkette (Ziel +0x154, Zieltext locale_get_string_offset(0x2dd, Ziel) = Zeile 0x2de + Ziel):
 //   Ziel | wartet auf                                    | Auslöser (GameEvent)               | danach
 //   0    | Landung                                       | DropshipLanded                     | Zieltext, Musik
 //   0    | Pionier (0x74/0x75) an REP1, REP2, REP4, REP3 | node:REPn, je 10 s Reparatur       | "%d %s" (0x2e4), Dialog
 //        | oder REP5 (fünf Bohrtürme)                    |                                    |
-//   0    | 24 s nach REP4                                | Zeit                               | Sequenz SS1 (Atomschlag)
-//   2    | alle Wanzenlöcher zerstört                    | Zählung je Tick                    | 3, Rückholzone aktiv
-//   3    | Rückholung rufen                              | RetrievalCalled                    | 4, RetIN
-//   4    | alle an Bord, 4 s (oder Ende RetOUT)          | UnitRetrieved, Zeit, SequenceEnded | 5; Sieg
+//   0    | 24 s nach REP4                                | Zeit                               | Sequenz SS1
+//   (Atomschlag) 2    | alle Wanzenlöcher zerstört                    | Zählung je Tick                    | 3,
+//   Rückholzone aktiv 3    | Rückholung rufen                              | RetrievalCalled                    | 4,
+//   RetIN 4    | alle an Bord, 4 s (oder Ende RetOUT)          | UnitRetrieved, Zeit, SequenceEnded | 5; Sieg
 // Nebenziel Ölarbeiter: OILW1 betreten (Ziel 1, Boot FarmerIN, Arbeiter laufen zum Boot), jeder Arbeiter (Typ 0x72),
 // der OILW2 betritt, ist gerettet. Die Rückholzone wird erst aktiv, wenn keine Arbeiter mehr unterwegs sind.
 // Niederlage: der letzte Pionier stirbt, solange ein Turm brennt (Locale 0x2e5), 5 s später 0x924 mit 2.
@@ -48,23 +48,23 @@ enum C2m2Sequence : int {
 std::span<const C2Sequence> c2m2_sequences();
 
 struct C2m2Values {
-    float repair_seconds;     // 10 (0x41200000)
-    float nuke_after;         // 24 s nach REP4
-    float flash_after;        // 7 s nach SS1
-    float landed_seconds;     // 8 (Ende +0x14c = 1)
-    float lose_seconds;       // 5 (Ende 5)
-    float win_seconds;        // 4 (Ende 6)
-    float burn_damage;        // 1000 (0x219 an Einheit in FIREn)
-    int objective_base;       // 0x2dd
-    int derricks_line;        // 0x2e4 (Nachsatz "%d %s" 0x572150)
-    int failure_engineers;    // 0x2e5
-    int victory_music;        // 8
-    int sound_group;          // 0x2000
-    int worker_type;          // 0x72 ST_UNIT_TYPE_TERRAN_CIVILIAN3
-    int fire_sound;           // 0xc2 (sechs Brandorte 0x571e80)
-    int repaired_sound;       // 0x192
-    int boat_sound;           // 0x303
-    int battle_music;         // Leveltabelle C2M2 +0x74
+    float repair_seconds;             // 10 (0x41200000)
+    float nuke_after;                 // 24 s nach REP4
+    float flash_after;                // 7 s nach SS1
+    float landed_seconds;             // 8 (Ende +0x14c = 1)
+    float lose_seconds;               // 5 (Ende 5)
+    float win_seconds;                // 4 (Ende 6)
+    float burn_damage;                // 1000 (0x219 an Einheit in FIREn)
+    int objective_base;               // 0x2dd
+    int derricks_line;                // 0x2e4 (Nachsatz "%d %s" 0x572150)
+    int failure_engineers;            // 0x2e5
+    int victory_music;                // 8
+    int sound_group;                  // 0x2000
+    int worker_type;                  // 0x72 ST_UNIT_TYPE_TERRAN_CIVILIAN3
+    int fire_sound;                   // 0xc2 (sechs Brandorte 0x571e80)
+    int repaired_sound;               // 0x192
+    int boat_sound;                   // 0x303
+    int battle_music;                 // Leveltabelle C2M2 +0x74
     std::array<vec3, 6> fire_places;  // 0x571e80
 };
 const C2m2Values& c2m2_values();
@@ -86,7 +86,7 @@ inline constexpr std::array<std::string_view, 5> kC2m2FireNodes = {"FIRE1", "FIR
 enum C2m2Bit : uint32_t {
     kC2m2WorkersFound = 0x1,
     kC2m2WorkersDone = 0x2,
-    kC2m2NukeArmed = 0x4,     // REP4 begonnen
+    kC2m2NukeArmed = 0x4,  // REP4 begonnen
     kC2m2LaserOff = 0x8,
     kC2m2DerricksDone = 0x10,
     kC2m2HolesDone = 0x20,
@@ -127,19 +127,19 @@ private:
     std::string state_lines() const override;
 
     void start_repair(ScriptHost& host, int slot, game::units::Unit& engineer);
-    void repaired(ScriptHost& host, int slot);          // c2m4_derrick_timers_tick_4c43a0
-    void open_fence(ScriptHost& host);                  // c2m2_laser01_flag4_4c4ee0, Dialog 6
+    void repaired(ScriptHost& host, int slot);  // c2m4_derrick_timers_tick_4c43a0
+    void open_fence(ScriptHost& host);          // c2m2_laser01_flag4_4c4ee0, Dialog 6
     void worker_gone(game::units::UnitId id);
     void show(ScriptHost& host, int objective);
 
-    int objective_ = 0;          // +0x154
-    int end_ = 0;                // +0x14c
-    float timer_ = 0.0f;         // +0x04
-    uint32_t bits_ = 0;          // +0x1b4
-    int derricks_left_ = 5;      // +0x1b0
-    int engineers_ = 0;          // +0x318
-    bool nuke_ = false;          // +0x1a8
-    bool flash_ = false;         // +0x1ac
+    int objective_ = 0;      // +0x154
+    int end_ = 0;            // +0x14c
+    float timer_ = 0.0f;     // +0x04
+    uint32_t bits_ = 0;      // +0x1b4
+    int derricks_left_ = 5;  // +0x1b0
+    int engineers_ = 0;      // +0x318
+    bool nuke_ = false;      // +0x1a8
+    bool flash_ = false;     // +0x1ac
     std::array<Derrick, 5> derricks_{};
     std::array<game::units::UnitId, 4> workers_{};  // +0x1c0, kNoUnit = weg (-1)
 };

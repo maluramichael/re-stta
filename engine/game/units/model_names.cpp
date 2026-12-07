@@ -22,9 +22,12 @@ int top_bit(uint32_t v) {
 
 std::string_view sex_text(SexPart sex, bool female) {
     switch (sex) {
-        case SexPart::None: return kNoPart;
-        case SexPart::Male: return kSexMale;
-        case SexPart::BySex: return female ? kSexFemale : kSexMale;
+        case SexPart::None:
+            return kNoPart;
+        case SexPart::Male:
+            return kSexMale;
+        case SexPart::BySex:
+            return female ? kSexFemale : kSexMale;
     }
     return kNoPart;
 }
@@ -132,7 +135,7 @@ std::optional<AnimsRule> anims_rule(TypeId t, int32_t class_id) {
             if (t == 134) return AnimsRule{t, SexPart::None, kSuffixAnimsShort};
             if (in(t, {135, 136, 137, 138})) return AnimsRule{t, SexPart::BySex, kSuffixAnimsShort};
             return AnimsRule{122, SexPart::Male, kSuffixAnims};  // push 0x7a
-        case 0xc9:  // entry_c9_message_416810, Bereich 0x7c..0x7d
+        case 0xc9:                                               // entry_c9_message_416810, Bereich 0x7c..0x7d
             if (t == 124 || t == 125) return AnimsRule{t, SexPart::BySex, kSuffixAnims};
             return AnimsRule{124, SexPart::Male, kSuffixAnims};
         case 0xca:  // entry_ca_message_410cf0, Typ - 0x62, Sprungtabelle 0x4134b8
@@ -158,7 +161,8 @@ std::optional<AnimsRule> anims_rule(TypeId t, int32_t class_id) {
             if (t == 114 || t == 115) return AnimsRule{t, SexPart::Male, kSuffixAnims};
             if (t == 133 || t == 142) return AnimsRule{t, SexPart::None, kSuffixAnims};
             return AnimsRule{110, SexPart::Male, kSuffixAnims};
-        default: return std::nullopt;
+        default:
+            return std::nullopt;
     }
 }
 

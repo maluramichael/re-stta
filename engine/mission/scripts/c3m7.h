@@ -1,5 +1,5 @@
-// Missionsskript C3M7 (Klasse 28, table_entry_init_id1c_4e55a0 0x4e55a0: Handler entry_1c_message_4e5600 0x4e5600, Daten
-// 0x2d4 Byte), der letzte Einsatz. Paket w9-skripte-c3.
+// Missionsskript C3M7 (Klasse 28, table_entry_init_id1c_4e55a0 0x4e55a0: Handler entry_1c_message_4e5600 0x4e5600,
+// Daten 0x2d4 Byte), der letzte Einsatz. Paket w9-skripte-c3.
 //
 // Gelesen am Decompilat und an der Disassembly (Nvidia-Stand):
 //   0x4e5600 entry_1c_message_4e5600  Nachrichten 1, 2, 8, 0x73c, 0x913, 0x914, 0x916, 0x919, 0x91a, 0x91c, 0x929,
@@ -10,20 +10,20 @@
 //   0x50c110 c3m7_ss1_on_message      Sequenzobjekt SSC3M7SS1: schickt am Ende 0x93a
 //
 // Ablauf (Zustand +0x2c, Abschnitt +0x1a8):
-//   Intro          Sequenz C3m7_Intro; ihr Ende (0x93a): Ziel 0x375, Sequenz init (Königin), Countdown 3600 s, Zustand 1
-//   Zustand 1      nach 5 s Dialog 0, Zustand 2 (Gehirnbugs wecken ihre Löcher, Laute der Königin)
-//   SS2            Dialog 1, Marke FakeT
-//   SS3            Sequenz ss3 (Königin), Ziel 0x376; danach die sechs Bombenpunkte
-//   Bomben         Nova-Bombe höchstens 7,07 m (Abstand² 50) von einem Punkt zählt; Ziel "noch n" (0x378/0x379), beim
+//   Intro          Sequenz C3m7_Intro; ihr Ende (0x93a): Ziel 0x375, Sequenz init (Königin), Countdown 3600 s, Zustand
+//   1 Zustand 1      nach 5 s Dialog 0, Zustand 2 (Gehirnbugs wecken ihre Löcher, Laute der Königin) SS2 Dialog 1,
+//   Marke FakeT SS3            Sequenz ss3 (Königin), Ziel 0x376; danach die sechs Bombenpunkte Bomben Nova-Bombe
+//   höchstens 7,07 m (Abstand² 50) von einem Punkt zählt; Ziel "noch n" (0x378/0x379), beim
 //                  letzten 0x37a; alle sechs: Rückholzone (zum Betreten) aktiv, Dialog 2, Ziel 0x377
 //   Sieg           niemand mehr im Feld: 0x924 mit 1
 // Niederlage: Countdown abgelaufen (Grund 0x37c), weniger Bomben als offene Punkte (Grund 0x37b); Leutnant tot beendet
 // die Missionssteuerung selbst.
 //
-// ORIGINAL: Beim Tod eines Terraners prüft das Original "übrige Bomben < 6" statt "< offene Punkte" (0x4e5e33), nach der
-// ersten gelegten Bombe verliert also jeder Tod den Einsatz. ABWEICHUNG: hier wie beim Legen "< offene Punkte" (13.5).
-// ABWEICHUNG: Gezählt wird die Munition der Waffen Typ 196. Ist sie unbegrenzt (so rüstet die Engine heute den
-// Leutnant aus) oder führt niemand eine mit, gilt der Vorrat als unbegrenzt; sonst wäre jede Detonation eine Niederlage.
+// ORIGINAL: Beim Tod eines Terraners prüft das Original "übrige Bomben < 6" statt "< offene Punkte" (0x4e5e33), nach
+// der ersten gelegten Bombe verliert also jeder Tod den Einsatz. ABWEICHUNG: hier wie beim Legen "< offene Punkte"
+// (13.5). ABWEICHUNG: Gezählt wird die Munition der Waffen Typ 196. Ist sie unbegrenzt (so rüstet die Engine heute den
+// Leutnant aus) oder führt niemand eine mit, gilt der Vorrat als unbegrenzt; sonst wäre jede Detonation eine
+// Niederlage.
 //
 // Schnittstelle (13.27): SequenceStart/SequenceEnded/SequenceMessage 0x93a, RetrievalZone, UnitRetrieved, UnitKilled,
 // DropshipDone; eingehend kSignalC3mNovaBomb. Nicht nachgebildet: Modell und Animation der Königin, Teleportereffekt,
@@ -49,25 +49,25 @@ std::span<const C3mSequence> c3m7_sequences();
 inline constexpr int kC3m7Points = 6;
 
 struct C3m7Values {
-    std::array<vec3, kC3m7Points> bomb_points;  // 0x57a4d8
-    std::array<vec3, kC3m7Points> brain_points; // 0x57a520 (Abstand² <= 50)
-    float point_distance_sq;  // 0x55c52c 50
-    float alarm_radius;       // 0x42c80000 100 m (grid_visit_collect_4f1610)
-    float alarm_seconds;      // 0x55c564 45
-    float countdown;          // 0x45610000 3600 s
-    int brain_type;           // 0xd
-    int start_line;           // 0x375
-    int queen_line;           // 0x376
-    int planted_line;         // 0x377
-    int left_before_line;     // 0x378
-    int left_after_line;      // 0x379
-    int last_line;            // 0x37a
-    int no_bombs_line;        // 0x37b
-    int time_up_line;         // 0x37c
-    int level_music;          // Leveltabelle Eintrag 23 +0x74
-    int queen_sound;          // 0x2b2 bis 0x2b4
-    int bomb_sound;           // 0x2f4
-    int retrieval_sound;      // 0x146
+    std::array<vec3, kC3m7Points> bomb_points;   // 0x57a4d8
+    std::array<vec3, kC3m7Points> brain_points;  // 0x57a520 (Abstand² <= 50)
+    float point_distance_sq;                     // 0x55c52c 50
+    float alarm_radius;                          // 0x42c80000 100 m (grid_visit_collect_4f1610)
+    float alarm_seconds;                         // 0x55c564 45
+    float countdown;                             // 0x45610000 3600 s
+    int brain_type;                              // 0xd
+    int start_line;                              // 0x375
+    int queen_line;                              // 0x376
+    int planted_line;                            // 0x377
+    int left_before_line;                        // 0x378
+    int left_after_line;                         // 0x379
+    int last_line;                               // 0x37a
+    int no_bombs_line;                           // 0x37b
+    int time_up_line;                            // 0x37c
+    int level_music;                             // Leveltabelle Eintrag 23 +0x74
+    int queen_sound;                             // 0x2b2 bis 0x2b4
+    int bomb_sound;                              // 0x2f4
+    int retrieval_sound;                         // 0x146
 };
 const C3m7Values& c3m7_values();
 
@@ -116,19 +116,19 @@ private:
     void check_bombs(ScriptHost& host);
     void fail(ScriptHost& host, int line);
 
-    int state_ = 0;            // +0x2c: 1 Beginn, 2 Jagd, 4 verloren, 5 gewonnen
-    int section_ = 0;          // +0x1a8: 1 Königin, 2 Rückzug
-    float time_ = 0.0f;        // +0x24
-    float growl_time_ = 0.0f;  // +0x200
-    float growl_wait_ = 0.0f;  // +0x1fc
-    float alarm_time_ = 45.0f; // +0x2a0
-    double countdown_ = -1.0;  // Taktikkarte (double: float liefe bei 3600 s um 12 s vor)
-    int needed_ = kC3m7Points; // +0x2a4
-    int bombs_ = -1;           // +0x2a8
-    bool started_ = false;     // 0x93a
-    bool seen_ss2_ = false;    // +0x3c
-    bool seen_ss3_ = false;    // +0x40
-    bool seen_fake_ = false;   // +0x48
+    int state_ = 0;             // +0x2c: 1 Beginn, 2 Jagd, 4 verloren, 5 gewonnen
+    int section_ = 0;           // +0x1a8: 1 Königin, 2 Rückzug
+    float time_ = 0.0f;         // +0x24
+    float growl_time_ = 0.0f;   // +0x200
+    float growl_wait_ = 0.0f;   // +0x1fc
+    float alarm_time_ = 45.0f;  // +0x2a0
+    double countdown_ = -1.0;   // Taktikkarte (double: float liefe bei 3600 s um 12 s vor)
+    int needed_ = kC3m7Points;  // +0x2a4
+    int bombs_ = -1;            // +0x2a8
+    bool started_ = false;      // 0x93a
+    bool seen_ss2_ = false;     // +0x3c
+    bool seen_ss3_ = false;     // +0x40
+    bool seen_fake_ = false;    // +0x48
     std::array<bool, kC3m7Points> planted_{};
     std::array<game::units::UnitId, kC3m7Points> brains_{};  // +0x240
 };

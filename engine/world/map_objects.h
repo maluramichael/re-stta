@@ -97,17 +97,17 @@ void fit_sky(ModelPart& part, float max_dist);
 // kNoTexture. Angefragt wird nur, was eine Fläche eines Kartenobjekts nutzt, jede Datei einmal, in der Reihenfolge
 // Modelle, Teile, Flächen. Ergebnis hat so viele Einträge wie map.materials.
 std::vector<render::TextureId> object_material_textures(const MapFile& map, const TextureLookup& textures,
-                                                       uint32_t* lookups = nullptr);
+                                                        uint32_t* lookups = nullptr);
 
 // Textur einer Fläche: Material -1 (fn_546480 setzt dann 0) oder außerhalb: kNoTexture.
 render::TextureId face_texture(const ModelFace& face, std::span<const render::TextureId> material_textures);
 
 // Zählung je gezeichneter Instanz.
 struct InstanceDraw {
-    uint32_t level = 0;        // Detailstufe (Teil)
-    uint32_t polygons = 0;     // an den Sink gegeben
-    uint32_t back_faces = 0;   // vom Rückseitentest verworfen
-    uint32_t near_blend = 0;   // im Original NearBlend, hier als World gezeichnet (ABWEICHUNG, siehe .cpp)
+    uint32_t level = 0;       // Detailstufe (Teil)
+    uint32_t polygons = 0;    // an den Sink gegeben
+    uint32_t back_faces = 0;  // vom Rückseitentest verworfen
+    uint32_t near_blend = 0;  // im Original NearBlend, hier als World gezeichnet (ABWEICHUNG, siehe .cpp)
 };
 
 // Eine Instanz wie bsp_leaf_process_54bc90 ohne Lichter: Detailstufe, Knotenbaum des Teils gegen view.frustum ab

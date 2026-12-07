@@ -62,9 +62,9 @@ using MaterialTextureLookup = std::function<render::TextureId(std::string_view p
 using LowResSwitch = std::function<bool(bool on)>;
 
 struct LoadedModel {
-    std::string name;  // Suchname: Dateiname ohne Ordner und Endung (data::model_name_for)
-    std::string file;  // gelesener Spielpfad (data::pdo_path_for)
-    float scale = 1.0f;  // Maßstab des ersten Ladens
+    std::string name;        // Suchname: Dateiname ohne Ordner und Endung (data::model_name_for)
+    std::string file;        // gelesener Spielpfad (data::pdo_path_for)
+    float scale = 1.0f;      // Maßstab des ersten Ladens
     assets::PdoModel model;  // nach assets::apply_scale; Materialindizes wie in der Datei
     // Index = Materialindex aus materials.dat. Belegt nur für benutzte Materialien (Rückgabe der Textursuche), sonst
     // kNoTexture. Gegenstück zum Überschreiben von Dreieck +0x00 mit der Textur-ID in 0x5340e0.

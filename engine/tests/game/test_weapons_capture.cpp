@@ -347,8 +347,8 @@ TEST("game: Fang Netz vergeht nach 100 s, dann kein Abholen") {
 TEST("game: Fang Zielwahl nach Waffe (cmd_allowed_for_type_429d40)") {
     // Fanggewehr: nur die Bugs 0xd, 0xf, 0x10 bis 0x14, 0x17, 0x18, 0x1a bis 0x1c.
     for (int32_t t = 0; t < kTypeCount; ++t) {
-        const bool want = t == 0xd || t == 0xf || (t >= 0x10 && t <= 0x14) || t == 0x17 || t == 0x18 ||
-                          (t >= 0x1a && t <= 0x1c);
+        const bool want =
+            t == 0xd || t == 0xf || (t >= 0x10 && t <= 0x14) || t == 0x17 || t == 0x18 || (t >= 0x1a && t <= 0x1c);
         CHECK_EQ(weapon_may_target(0xba, t, false), want);
         CHECK_EQ(weapon_may_target(0xbb, t, false), want);
         CHECK_EQ(capturable_bug_type(t), want);

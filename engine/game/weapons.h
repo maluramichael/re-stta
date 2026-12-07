@@ -9,8 +9,8 @@
 //   schon gesetzt ist. Nur Ergebnis 0 trifft; 0x80 allein verbraucht Munition, setzt die Abklingzeit aber nicht zurück.
 // - Sofortschüsse (Leichtgewehr, Smart Rifle) treffen ohne Geschoss: fn_4a5280(Waffe, Ziel, Abstand 0, ...).
 // - Zielwahl ohne Auftrag (unit_command_update_424f70 Fall 0, target_find_nearest_423260): nächster Gegner der
-//   anderen Partei innerhalb RANGE des Trägers mal Sichtfaktor des Gegners (Tarnung 0.5), lebend, ohne die Typen 29, 30,
-//   45; in den Modi Tarnung und Normal ohne die Typen 16 (Chariot) und 27 (Arbeiter-Bug). Unterwegs (Auftrag Move)
+//   anderen Partei innerhalb RANGE des Trägers mal Sichtfaktor des Gegners (Tarnung 0.5), lebend, ohne die Typen 29,
+//   30, 45; in den Modi Tarnung und Normal ohne die Typen 16 (Chariot) und 27 (Arbeiter-Bug). Unterwegs (Auftrag Move)
 //   nach dispatch_by_mode64_429e90: Tarnung feuert nur bis 7.5 m, Angriffslust bis 12 m, Normal und Berserker auf
 //   jeden erfassten Gegner.
 //
@@ -29,7 +29,8 @@
 // - Granaten fliegen im Bogen zum Zielpunkt (ProjectileFlight::Ballistic), Plasma-Bugs feuern ohne Schaden.
 //
 // Seit Welle 9 (w9-gefecht), das Gefecht aus der Nähe (Belege aus Ghidra, Nvidia-Stand, Einzelheiten in weapons.cpp):
-// - Vergeltung: Das Original gibt Soldaten den Angreifer NICHT als Ziel. Nachricht 0x219 (entry_c8_message_413930) setzt
+// - Vergeltung: Das Original gibt Soldaten den Angreifer NICHT als Ziel. Nachricht 0x219 (entry_c8_message_413930)
+// setzt
 //   nur +0x6c (getroffen) und tauscht eine Sonderwaffe in der Hand gegen eine gewöhnliche (select_best_entry_42b8b0,
 //   Bit 0x100 in +0x2c), bis sich das Ziel ändert (target_find_nearest_423260 stellt die alte Waffe wieder her). Den
 //   Angreifer nehmen nur Bugs (msg_335_handle_43db70, siehe ai/bug_ai.h).
@@ -41,8 +42,8 @@
 // - Aktive Waffe: Unit::active_weapon (im Original der erste Eintrag der Liste +0xd0); bei leerer Waffe Wechsel auf die
 //   nächste mit Munition (list_select_next_423a40).
 // - Anhalten zum Kämpfen (dispatch_by_mode64_429e90): Ein Soldat unterwegs (Auftrag Move) bleibt stehen, in Tarnung und
-//   Normal sobald er getroffen wurde und das Ziel in Reichweite ist, in Angriffslust sobald das Ziel unter 12 m ist; der
-//   Auftrag bleibt und läuft weiter, wenn die Lage vorbei ist. Hier: state = Attacking bei Auftrag Move (halted()).
+//   Normal sobald er getroffen wurde und das Ziel in Reichweite ist, in Angriffslust sobald das Ziel unter 12 m ist;
+//   der Auftrag bleibt und läuft weiter, wenn die Lage vorbei ist. Hier: state = Attacking bei Auftrag Move (halted()).
 //   Die Bewegung (mission/move) muss dann stehen bleiben (Verbindung der Integration).
 //
 // Befund C3M4 (Durchlauf Welle 7: elf Soldaten tot in 10 s, 26 Schadensereignisse, zusammen 733,2, kein Bug im Bild):
@@ -52,8 +53,8 @@
 // gerade aus 1.2 m Höhe und traf den nächsten Kameraden der Keilform als Einheitenkreis (0.5 + 0.1 m), Explosion mit
 // RANGE 15 der Granate 80 (HP -50, ARM -30, Flag 0x100: ungeteilt) mitten im Team. Im Original fliegt die Granate im
 // Bogen (0x453ec0) und prüft im Flug nur Karte und Kartenobjekte, nicht Einheiten. Plasma-Bugs waren nicht beteiligt
-// (sechs auf der Karte, alle über 300 m entfernt) und machen im Original keinen Schaden (Klasse 0xac hat keinen Fall für
-// 0x23b, die Kugel der Klasse 0xad ruft fn_4a5280 nie). Die Zielwahl selbst ist wie im Original: der Bauwagen (Typ
+// (sechs auf der Karte, alle über 300 m entfernt) und machen im Original keinen Schaden (Klasse 0xac hat keinen Fall
+// für 0x23b, die Kugel der Klasse 0xad ruft fn_4a5280 nie). Die Zielwahl selbst ist wie im Original: der Bauwagen (Typ
 // 0x37, Klasse 0xbc antwortet auf 0x21c immer 0) ist ein gültiges Ziel. Korrektur: Bogenflug, Test in
 // test_weapons_combat.cpp mit den Werten der Installation (kein Schaden am Team in 10 s).
 //
@@ -108,15 +109,15 @@ enum FireCheck : uint32_t {
 
 // Laufzeit einer Waffe, die WeaponState nicht trägt.
 struct WeaponRuntime {
-    float since_shot = 0.0f;   // s seit dem letzten Treffer (Waffenobjekt +0x08)
-    float interval = 0.0f;     // s, Takt der Klasse (CooldownRule)
-    float ammo = -1.0f;        // Munitionseinheiten (Summe aller Magazine), < 0 unbegrenzt
+    float since_shot = 0.0f;     // s seit dem letzten Treffer (Waffenobjekt +0x08)
+    float interval = 0.0f;       // s, Takt der Klasse (CooldownRule)
+    float ammo = -1.0f;          // Munitionseinheiten (Summe aller Magazine), < 0 unbegrenzt
     float ammo_per_shot = 0.0f;  // AMMO der Waffe (Attribut +0x58, negativ = Verbrauch); Strahl: je Sekunde
     int32_t class_id = -1;
-    uint32_t last_check = 0;   // Ergebnis des letzten Versuchs
+    uint32_t last_check = 0;  // Ergebnis des letzten Versuchs
     uint64_t last_fire_tick = 0;
-    // Seit der Integration von Welle 9 (Nachschub am Munitionsdepot, unit_refill_in_range_46d0d0): Munitionstyp (Kind mit
-    // Flag 0x40), Inhalt eines Magazins (AMMO der Munition) und voller Vorrat (Magazine mal Inhalt); kNoType ohne.
+    // Seit der Integration von Welle 9 (Nachschub am Munitionsdepot, unit_refill_in_range_46d0d0): Munitionstyp (Kind
+    // mit Flag 0x40), Inhalt eines Magazins (AMMO der Munition) und voller Vorrat (Magazine mal Inhalt); kNoType ohne.
     units::TypeId ammo_type = units::kNoType;
     float clip = 0.0f;
     float full = 0.0f;
@@ -155,9 +156,9 @@ public:
     bool is_pop_target(const units::Unit& u) const;
     bool target_raised(units::UnitId id) const;
 
-    // ---------------------------------------------------------------- Munitionsdepot (seit der Integration von Welle 9)
-    // Klasse 0xbe (entry_be_message_46d730): Vorrat beim Anlegen = ContextSensitiveValue des Typs (+0x368, +0x36c), je
-    // Takt (0x213) unit_refill_in_range_46d0d0. Rest des Vorrats, leer für Einheiten, die kein Depot sind.
+    // ---------------------------------------------------------------- Munitionsdepot (seit der Integration von Welle
+    // 9) Klasse 0xbe (entry_be_message_46d730): Vorrat beim Anlegen = ContextSensitiveValue des Typs (+0x368, +0x36c),
+    // je Takt (0x213) unit_refill_in_range_46d0d0. Rest des Vorrats, leer für Einheiten, die kein Depot sind.
     std::optional<float> dump_stock(units::UnitId id) const;
 
     // ---------------------------------------------------------------- Abfragen
@@ -185,16 +186,16 @@ public:
     bool captured(units::UnitId bug) const { return projectiles_.captured(bug); }
 
     struct Counters {
-        uint64_t attempts = 0;  // Versuche (Nachricht 0x23b)
-        uint64_t shots = 0;     // abgegebene Schüsse (Treffer und Fehlschüsse)
-        uint64_t hits = 0;      // Schüsse mit Ergebnis 0
-        uint64_t misses = 0;    // Ergebnis 0x80
-        uint64_t melee = 0;     // Nahkampftreffer
-        uint64_t nets = 0;      // abgefeuerte Fangnetze (seit Welle 8)
-        uint64_t pickups = 0;   // angeforderte Abholungen
-        uint64_t collected = 0; // abgeholte Bugs (CaptureCollected)
-        uint64_t switches = 0;  // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
-        uint64_t halts = 0;     // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
+        uint64_t attempts = 0;   // Versuche (Nachricht 0x23b)
+        uint64_t shots = 0;      // abgegebene Schüsse (Treffer und Fehlschüsse)
+        uint64_t hits = 0;       // Schüsse mit Ergebnis 0
+        uint64_t misses = 0;     // Ergebnis 0x80
+        uint64_t melee = 0;      // Nahkampftreffer
+        uint64_t nets = 0;       // abgefeuerte Fangnetze (seit Welle 8)
+        uint64_t pickups = 0;    // angeforderte Abholungen
+        uint64_t collected = 0;  // abgeholte Bugs (CaptureCollected)
+        uint64_t switches = 0;   // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
+        uint64_t halts = 0;      // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
     };
     const Counters& counters() const { return counters_; }
 
@@ -213,7 +214,7 @@ private:
         bool enabled = true;         // Bit 0x10 von +0x38 gelöscht
         bool timer_running = false;  // Lebensbalken sichtbar (+0x40 Bit 0 gelöscht), Zeitzähler +0x4c läuft
         float timer = 0.0f;
-        bool anim_set = false;       // Animation nach dem Zustand gesetzt (erster Tick)
+        bool anim_set = false;  // Animation nach dem Zustand gesetzt (erster Tick)
     };
     struct UnitSlots {
         std::array<WeaponRuntime, units::kWeaponSlots> slots{};
@@ -263,7 +264,7 @@ private:
     RayTest ray_;
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;
-    std::unordered_map<units::UnitId, float> dumps_;  // Munitionsdepot -> Rest des Vorrats (+0x36c)
+    std::unordered_map<units::UnitId, float> dumps_;      // Munitionsdepot -> Rest des Vorrats (+0x36c)
     std::unordered_map<int32_t, units::UnitId> pending_;  // angeforderte Sequenzen des Fangschiffs: Kennung -> Bug
     const units::UnitList* last_units_ = nullptr;
     Counters counters_;

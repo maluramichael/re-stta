@@ -38,8 +38,14 @@ public:
     int root_ticks = 0;
     int volumes = 0;
 
-    bool set_display_front_end() override { calls.push_back("display_front_end"); return display_ok; }
-    bool set_display_game() override { calls.push_back("display_game"); return display_ok; }
+    bool set_display_front_end() override {
+        calls.push_back("display_front_end");
+        return display_ok;
+    }
+    bool set_display_game() override {
+        calls.push_back("display_game");
+        return display_ok;
+    }
     void center_window() override { calls.push_back("center"); }
     void init_sound() override { calls.push_back("init_sound"); }
     void bind_sound_to_window() override { calls.push_back("bind_sound"); }
@@ -208,8 +214,7 @@ TEST("game: Flow Art 1 mit Filmen: Front End mit Modus 4 (Filmbildschirm 0x32)")
     Harness h(true);
     CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
                 "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
-                "log:[ROOT]: Play movies!", "mark:ROOT: First task created", "bind_sound", "settle",
-                "mark:ROOT: Done");
+                "log:[ROOT]: Play movies!", "mark:ROOT: First task created", "bind_sound", "settle", "mark:ROOT: Done");
     const auto fe = h.creates(kFrontEndClass);
     REQUIRE(fe.size() == 1);
     CHECK_EQ(fe[0].a, kFrontEndMovies);
@@ -252,7 +257,7 @@ TEST("game: Flow Front End Ergebnis 1: Benutzerauflösung, Rundruf, Übergang, E
     CHECK_EQ(m[0].a, int64_t{0});
     CHECK_EQ(m[0].b, int64_t{0});
     CHECK(h.flow.mission() == m[0].id);
-    CHECK(h.k.is_blocked(m[0].id));  // der Einsatz sperrt sich nach dem Laden
+    CHECK(h.k.is_blocked(m[0].id));   // der Einsatz sperrt sich nach dem Laden
     CHECK_EQ(h.fade().target, 0.0f);  // Übergang blendet aus
     CHECK(!h.has("play_stream"));
 
@@ -517,8 +522,8 @@ TEST("game: Flow --mission: Start ohne Front End direkt in den Einsatz wie nach 
     o.start_mission = true;
     Harness h(o);
     REQUIRE(h.flow.root());
-    // Wurzel Create: Blende und Eingabe wie immer, dann statt Front End der Wechsel wie change_resolution_640x480_402e80
-    // (Benutzerauflösung, Rundruf, Übergang von 0x22), Marken bis "ROOT: Done".
+    // Wurzel Create: Blende und Eingabe wie immer, dann statt Front End der Wechsel wie
+    // change_resolution_640x480_402e80 (Benutzerauflösung, Rundruf, Übergang von 0x22), Marken bis "ROOT: Done".
     CHECK_CALLS(h.host.calls, "mark:ROOT: START", "fonts", "mark:ROOT: Load Fonts", "init_sound",
                 "mark:ROOT: Platman Init", "fade_image", "mark:ROOT: Transition controller", "mark:ROOT: Input task",
                 "log:[ROOT]: Startschalter --mission: Einsatz ohne Front End",

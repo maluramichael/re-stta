@@ -78,7 +78,9 @@ EngineMissionScene::~EngineMissionScene() {
     if (services_.released) services_.released();
 }
 
-int EngineMissionScene::load_step_count() const { return kMissionLoadSteps; }
+int EngineMissionScene::load_step_count() const {
+    return kMissionLoadSteps;
+}
 
 std::string_view EngineMissionScene::load_step_name(int step) const {
     return step >= 0 && step < kMissionLoadSteps ? kStepNames[step] : std::string_view("?");
@@ -101,11 +103,16 @@ Status EngineMissionScene::load_step(int step, Diagnostics* diag) {
     const MissionLoadStep s = static_cast<MissionLoadStep>(step);
     Status own = Ok{};
     switch (s) {
-        case MissionLoadStep::Platoon: own = load_platoon(diag); break;
-        case MissionLoadStep::Map: own = load_map(diag); break;
+        case MissionLoadStep::Platoon:
+            own = load_platoon(diag);
+            break;
+        case MissionLoadStep::Map:
+            own = load_map(diag);
+            break;
         // Einhängestellen ohne eigene Arbeit der Engine (Kopf von app/mission_scene.h): Szene (Ansicht steht seit dem
         // Konstruktor), Texturen, Wegnetz, Verwaltung, Ton, Objekte, Strike-Team, Skript.
-        default: break;
+        default:
+            break;
     }
     if (!own) return own;
     return run_load_hooks(s, diag);
@@ -132,9 +139,9 @@ Status EngineMissionScene::load_platoon(Diagnostics* diag) {
             p = Error{services_.platoon_path + ": nicht lesbar (--platoon)"};
         }
     } else {
-        p = load_mission_platoon(fs, services_.training, [&]() {
-            return training_preset_zero(fs, services_.locale, services_.seed, diag);
-        }, diag);
+        p = load_mission_platoon(
+            fs, services_.training, [&]() { return training_preset_zero(fs, services_.locale, services_.seed, diag); },
+            diag);
     }
     if (!p) {
         // Kein Abbruch: Ohne Zug fehlt nur das Strike-Team (die Einheiten legt die Integration an).
@@ -208,9 +215,9 @@ void EngineMissionScene::start() {
     (void)control_.take_jump();
     started_ = true;
     const input::CameraPose& p = control_.pose();
-    log::info("Kamera %s (%s): Ziel (%.1f, %.1f, %.1f), Auge (%.1f, %.1f, %.1f), Abstand %.1f, Gieren %.2f, Nicken %.2f",
-              map_.c_str(), rule, p.target.x, p.target.y, p.target.z, p.eye.x, p.eye.y, p.eye.z, p.distance, p.yaw,
-              p.pitch);
+    log::info(
+        "Kamera %s (%s): Ziel (%.1f, %.1f, %.1f), Auge (%.1f, %.1f, %.1f), Abstand %.1f, Gieren %.2f, Nicken %.2f",
+        map_.c_str(), rule, p.target.x, p.target.y, p.target.z, p.eye.x, p.eye.y, p.eye.z, p.distance, p.yaw, p.pitch);
 }
 
 void EngineMissionScene::input(const input::InputFrame& in, const FrameTime& t) {
@@ -237,8 +244,10 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
     // Aktionen ohne Kamera (Befehle, Modi, Trupps) gehen an das HUD (set_action_sink, Integration Welle 6); ohne
     // Empfänger ins Debug-Log.
     const input::ActionSink sink = [this](const input::ActionEvent& e) {
-        if (action_sink_) action_sink_(e);
-        else log::debug("Einsatz: Aktion %u", static_cast<unsigned>(e.action));
+        if (action_sink_)
+            action_sink_(e);
+        else
+            log::debug("Einsatz: Aktion %u", static_cast<unsigned>(e.action));
     };
     if (camera_->script_active()) {
         // Skriptfahrt (Integration Welle 7, world/camera_script.cpp): step_script statt follow, die Eingabe der Kamera
@@ -246,8 +255,10 @@ void EngineMissionScene::camera_tick(const input::InputFrame& in, const FrameTim
         // der Fahrt meldet ScriptSignal "camera" (0x931), das Skript liest es in Phase D.
         input::CameraPose p = control_.pose();
         const bool done = camera_->step_script(p, t.seconds);
-        if (script_ride_) control_.set_pose(p);
-        else control_.cut(p);
+        if (script_ride_)
+            control_.set_pose(p);
+        else
+            control_.cut(p);
         script_ride_ = true;
         if (done) {
             game::GameEvent e;
@@ -280,8 +291,10 @@ void EngineMissionScene::world_phase(int phase, const FrameTime& t) {
         // Zeitgeber des Einsatzes (camera_control_timer_4f3950), den die Sperre des Eingabe-Tasks nicht anhält. Ohne
         // Eingabe in diesem Tick mit leerem InputFrame; sonst nur erneut veröffentlichen (Änderungen der Phasen A bis
         // E, ein zweites store im selben Tick setzt nur den Wert "nachher").
-        if (camera_tick_ != t.tick) camera_tick(input::InputFrame{}, t);
-        else control_.publish(pose_, t.tick);
+        if (camera_tick_ != t.tick)
+            camera_tick(input::InputFrame{}, t);
+        else
+            control_.publish(pose_, t.tick);
     }
     // Nach der letzten Welt-Phase fragt der Einsatz-Task outcome() (mission/mission_task.cpp check_outcome): Ergebnis
     // vorher festhalten, solange die Szene vollständig ist.

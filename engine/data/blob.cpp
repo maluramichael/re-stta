@@ -19,7 +19,9 @@ Result<std::span<const uint8_t>> sized_payload(std::span<const uint8_t> file) {
 
 namespace {
 
-bool is_separator(char c) { return c == '/' || c == '\\'; }
+bool is_separator(char c) {
+    return c == '/' || c == '\\';
+}
 
 // Beginn des Dateinamens (nach dem letzten Trenner oder dem Laufwerk) und Beginn der Endung (letzter '.' im
 // Dateinamen, sonst Ende), wie _splitpath.

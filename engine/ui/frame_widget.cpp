@@ -53,8 +53,8 @@ namespace {
 FrameBox make_box(const assets::B2dDocument& doc, const assets::B2dBitmap& b, const TextureLookup& textures) {
     FrameBox box;
     box.id = b.id;
-    box.rect = RectF::xywh(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.w),
-                           static_cast<float>(b.h));
+    box.rect =
+        RectF::xywh(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.w), static_cast<float>(b.h));
     box.uv = RectF{b.u, b.v, b.u + b.du, b.v + b.dv};
     if (const assets::B2dTexture* t = doc.find_texture(b.texture_uid)) {
         const std::string path = doc.texture_path(*t);
@@ -94,8 +94,8 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
             h = std::max(h, static_cast<float>(pb.y + pb.h));
         }
     }
-    auto widget = std::make_unique<FrameWidget>(RectF::xywh(spec.x, spec.y, w, h), make_boxes(doc, *frame, textures),
-                                                fw, fh);
+    auto widget =
+        std::make_unique<FrameWidget>(RectF::xywh(spec.x, spec.y, w, h), make_boxes(doc, *frame, textures), fw, fh);
     widget->frame_name = std::string(spec.frame);
     FrameWidget& fwidget = parent.add(std::move(widget));
     refs.root = &fwidget;
@@ -111,10 +111,9 @@ FrameRefs build_frame_widget(Widget& parent, const assets::B2dDocument& doc, con
         // sein einziger Aufrufer names_lists_create_403610 übergibt aber a4 = 0, also ohne sichtbaren Unterschied.
         int id = name_table_lookup(spec.names, pb.control);
         if (id != -1) id += spec.id_offset;
-        auto button = std::make_unique<Button>(
-            RectF::xywh(static_cast<float>(pb.x), static_cast<float>(pb.y), static_cast<float>(pb.w),
-                        static_cast<float>(pb.h)),
-            id, ButtonMode::ClickOnRelease);
+        auto button = std::make_unique<Button>(RectF::xywh(static_cast<float>(pb.x), static_cast<float>(pb.y),
+                                                           static_cast<float>(pb.w), static_cast<float>(pb.h)),
+                                               id, ButtonMode::ClickOnRelease);
         button->control_name = pb.control;
         // Zustandsbilder: 0x404e50 sucht den zweiten Namen in den Rahmen der Datei (list_4_find_by_name_539ed0) und
         // legt die Boxen 0x64, 0x65, 0x66 nach +0x60, +0x64, +0x68; 0x405230 schickt sie mit 0x844 als Zustand 4, 2,

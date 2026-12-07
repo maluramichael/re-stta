@@ -31,7 +31,7 @@ TEST("files: Suche ohne Groß-/Kleinschreibung") {
     CHECK(pf::path_kind(root + "locale") == pf::PathKind::Dir);  // neu angelegt wie übergeben
 
     CHECK(fs.exists("locale/localedata.eng"));
-    CHECK(fs.exists("Locale/LocaleData.eng"));   // so fragt locale_load 0x4017e0
+    CHECK(fs.exists("Locale/LocaleData.eng"));  // so fragt locale_load 0x4017e0
     CHECK(fs.exists("LOCALE\\LOCALEDATA.ENG"));
     CHECK(fs.is_dir("Units"));
     CHECK(!fs.is_dir("units/ST_PROMOTE.TXT"));
@@ -68,7 +68,7 @@ TEST("files: mehrere Wurzeln") {
         REQUIRE(fb.write_text("sound/a.wav", "B"));
     }
     files::FileSystem fs(a);
-    fs.add_root(b);  // z.B. CD-Ersatz hinter dem Spielordner
+    fs.add_root(b);                                            // z.B. CD-Ersatz hinter dem Spielordner
     CHECK_EQ(*fs.read_text("sound/a.wav"), std::string("A"));  // erste Wurzel gewinnt
     CHECK_EQ(*fs.read_text("SOUND/B.WAV"), std::string("B"));
     CHECK_EQ(fs.list("sound").size(), static_cast<size_t>(2));  // ohne doppelte

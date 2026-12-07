@@ -6,14 +6,18 @@
 namespace {
 
 // Zeiger als 32-Bit-Wert (Win32).
-inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
+inline uint32_t u32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
 
 // Der Rumpf läuft 1:1 als naked asm. Jeder Zugriff des Originals auf eine absolute Adresse X der DLL geht über
 // die Zelle va_X, die X + delta enthält (fill_va, einmalig): CALL X als call [va_X], Direktwert X als
 // push [va_X] bzw. mov r, [va_X], Speicheroperand [X] beim Laden von r als mov r, [va_X] / mov r, [r]
 // (mov ändert keine Flags). Alle übrigen Befehle sind bytegleich mit dem Original (per dumpbin geprüft).
 bool g_va_ready = false;
-uint32_t resolve_va(uint32_t a) { return u32(&d3d::global<char>(a)); }
+uint32_t resolve_va(uint32_t a) {
+    return u32(&d3d::global<char>(a));
+}
 
 uint32_t va_10003800;  // SPPD_PreRender (sppd_return_success_10003800)
 uint32_t va_1000eb00;  // format_list_pick_1000eb00

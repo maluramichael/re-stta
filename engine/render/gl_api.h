@@ -14,37 +14,37 @@
 
 // Konstanten über 1.1. Die Kopfdateien der Systeme kennen oft nur 1.1 (Windows), andere bringen sie mit.
 #ifndef GL_CLAMP_TO_EDGE
-#define GL_CLAMP_TO_EDGE 0x812F            // 1.2
+#define GL_CLAMP_TO_EDGE 0x812F  // 1.2
 #endif
 #ifndef GL_TEXTURE_MAX_LEVEL
-#define GL_TEXTURE_MAX_LEVEL 0x813D        // 1.2
+#define GL_TEXTURE_MAX_LEVEL 0x813D  // 1.2
 #endif
 #ifndef GL_ARRAY_BUFFER
-#define GL_ARRAY_BUFFER 0x8892             // 1.5
+#define GL_ARRAY_BUFFER 0x8892  // 1.5
 #endif
 #ifndef GL_ELEMENT_ARRAY_BUFFER
-#define GL_ELEMENT_ARRAY_BUFFER 0x8893     // 1.5
+#define GL_ELEMENT_ARRAY_BUFFER 0x8893  // 1.5
 #endif
 #ifndef GL_STREAM_DRAW
-#define GL_STREAM_DRAW 0x88E0              // 1.5
+#define GL_STREAM_DRAW 0x88E0  // 1.5
 #endif
 #ifndef GL_FRAGMENT_SHADER
-#define GL_FRAGMENT_SHADER 0x8B30          // 2.0
+#define GL_FRAGMENT_SHADER 0x8B30  // 2.0
 #endif
 #ifndef GL_VERTEX_SHADER
-#define GL_VERTEX_SHADER 0x8B31            // 2.0
+#define GL_VERTEX_SHADER 0x8B31  // 2.0
 #endif
 #ifndef GL_COMPILE_STATUS
-#define GL_COMPILE_STATUS 0x8B81           // 2.0
+#define GL_COMPILE_STATUS 0x8B81  // 2.0
 #endif
 #ifndef GL_LINK_STATUS
-#define GL_LINK_STATUS 0x8B82              // 2.0
+#define GL_LINK_STATUS 0x8B82  // 2.0
 #endif
 #ifndef GL_INFO_LOG_LENGTH
-#define GL_INFO_LOG_LENGTH 0x8B84          // 2.0
+#define GL_INFO_LOG_LENGTH 0x8B84  // 2.0
 #endif
 #ifndef GL_SHADING_LANGUAGE_VERSION
-#define GL_SHADING_LANGUAGE_VERSION 0x8B8C // 2.0
+#define GL_SHADING_LANGUAGE_VERSION 0x8B8C  // 2.0
 #endif
 
 #if defined(_WIN32)

@@ -10,49 +10,109 @@ namespace restta {
 
 inline constexpr float kPi = 3.14159265358979323846f;
 
-constexpr float deg_to_rad(float d) { return d * (kPi / 180.0f); }
-constexpr float rad_to_deg(float r) { return r * (180.0f / kPi); }
+constexpr float deg_to_rad(float d) {
+    return d * (kPi / 180.0f);
+}
+constexpr float rad_to_deg(float r) {
+    return r * (180.0f / kPi);
+}
 template <typename T>
-constexpr T clamp(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
-constexpr float lerp(float a, float b, float t) { return a + (b - a) * t; }
-inline bool near_equal(float a, float b, float eps = 1e-5f) { return std::fabs(a - b) <= eps; }
+constexpr T clamp(T v, T lo, T hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+constexpr float lerp(float a, float b, float t) {
+    return a + (b - a) * t;
+}
+inline bool near_equal(float a, float b, float eps = 1e-5f) {
+    return std::fabs(a - b) <= eps;
+}
 
 // ---------------------------------------------------------------- vec2
 
 struct vec2 {
     float x = 0, y = 0;
 };
-constexpr vec2 operator+(vec2 a, vec2 b) { return {a.x + b.x, a.y + b.y}; }
-constexpr vec2 operator-(vec2 a, vec2 b) { return {a.x - b.x, a.y - b.y}; }
-constexpr vec2 operator*(vec2 a, vec2 b) { return {a.x * b.x, a.y * b.y}; }
-constexpr vec2 operator*(vec2 a, float s) { return {a.x * s, a.y * s}; }
-constexpr vec2 operator*(float s, vec2 a) { return a * s; }
-constexpr vec2 operator/(vec2 a, float s) { return {a.x / s, a.y / s}; }
-constexpr vec2 operator-(vec2 a) { return {-a.x, -a.y}; }
-constexpr vec2& operator+=(vec2& a, vec2 b) { return a = a + b; }
-constexpr vec2& operator-=(vec2& a, vec2 b) { return a = a - b; }
-constexpr vec2& operator*=(vec2& a, float s) { return a = a * s; }
-constexpr bool operator==(vec2 a, vec2 b) { return a.x == b.x && a.y == b.y; }
-constexpr float dot(vec2 a, vec2 b) { return a.x * b.x + a.y * b.y; }
+constexpr vec2 operator+(vec2 a, vec2 b) {
+    return {a.x + b.x, a.y + b.y};
+}
+constexpr vec2 operator-(vec2 a, vec2 b) {
+    return {a.x - b.x, a.y - b.y};
+}
+constexpr vec2 operator*(vec2 a, vec2 b) {
+    return {a.x * b.x, a.y * b.y};
+}
+constexpr vec2 operator*(vec2 a, float s) {
+    return {a.x * s, a.y * s};
+}
+constexpr vec2 operator*(float s, vec2 a) {
+    return a * s;
+}
+constexpr vec2 operator/(vec2 a, float s) {
+    return {a.x / s, a.y / s};
+}
+constexpr vec2 operator-(vec2 a) {
+    return {-a.x, -a.y};
+}
+constexpr vec2& operator+=(vec2& a, vec2 b) {
+    return a = a + b;
+}
+constexpr vec2& operator-=(vec2& a, vec2 b) {
+    return a = a - b;
+}
+constexpr vec2& operator*=(vec2& a, float s) {
+    return a = a * s;
+}
+constexpr bool operator==(vec2 a, vec2 b) {
+    return a.x == b.x && a.y == b.y;
+}
+constexpr float dot(vec2 a, vec2 b) {
+    return a.x * b.x + a.y * b.y;
+}
 
 // ---------------------------------------------------------------- vec3
 
 struct vec3 {
     float x = 0, y = 0, z = 0;
 };
-constexpr vec3 operator+(vec3 a, vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-constexpr vec3 operator-(vec3 a, vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-constexpr vec3 operator*(vec3 a, vec3 b) { return {a.x * b.x, a.y * b.y, a.z * b.z}; }
-constexpr vec3 operator*(vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
-constexpr vec3 operator*(float s, vec3 a) { return a * s; }
-constexpr vec3 operator/(vec3 a, float s) { return {a.x / s, a.y / s, a.z / s}; }
-constexpr vec3 operator-(vec3 a) { return {-a.x, -a.y, -a.z}; }
-constexpr vec3& operator+=(vec3& a, vec3 b) { return a = a + b; }
-constexpr vec3& operator-=(vec3& a, vec3 b) { return a = a - b; }
-constexpr vec3& operator*=(vec3& a, float s) { return a = a * s; }
-constexpr bool operator==(vec3 a, vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
-constexpr float dot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-constexpr vec3 cross(vec3 a, vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+constexpr vec3 operator+(vec3 a, vec3 b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+constexpr vec3 operator-(vec3 a, vec3 b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+constexpr vec3 operator*(vec3 a, vec3 b) {
+    return {a.x * b.x, a.y * b.y, a.z * b.z};
+}
+constexpr vec3 operator*(vec3 a, float s) {
+    return {a.x * s, a.y * s, a.z * s};
+}
+constexpr vec3 operator*(float s, vec3 a) {
+    return a * s;
+}
+constexpr vec3 operator/(vec3 a, float s) {
+    return {a.x / s, a.y / s, a.z / s};
+}
+constexpr vec3 operator-(vec3 a) {
+    return {-a.x, -a.y, -a.z};
+}
+constexpr vec3& operator+=(vec3& a, vec3 b) {
+    return a = a + b;
+}
+constexpr vec3& operator-=(vec3& a, vec3 b) {
+    return a = a - b;
+}
+constexpr vec3& operator*=(vec3& a, float s) {
+    return a = a * s;
+}
+constexpr bool operator==(vec3 a, vec3 b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+constexpr float dot(vec3 a, vec3 b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+constexpr vec3 cross(vec3 a, vec3 b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
 
 // ---------------------------------------------------------------- vec4
 
@@ -60,29 +120,55 @@ struct vec4 {
     float x = 0, y = 0, z = 0, w = 0;
     constexpr vec3 xyz() const { return {x, y, z}; }
 };
-constexpr vec4 make_vec4(vec3 v, float w) { return {v.x, v.y, v.z, w}; }
-constexpr vec4 operator+(vec4 a, vec4 b) { return {a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w}; }
-constexpr vec4 operator-(vec4 a, vec4 b) { return {a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w}; }
-constexpr vec4 operator*(vec4 a, vec4 b) { return {a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w}; }
-constexpr vec4 operator*(vec4 a, float s) { return {a.x * s, a.y * s, a.z * s, a.w * s}; }
-constexpr vec4 operator*(float s, vec4 a) { return a * s; }
-constexpr vec4 operator/(vec4 a, float s) { return {a.x / s, a.y / s, a.z / s, a.w / s}; }
-constexpr vec4 operator-(vec4 a) { return {-a.x, -a.y, -a.z, -a.w}; }
-constexpr bool operator==(vec4 a, vec4 b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; }
-constexpr float dot(vec4 a, vec4 b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
+constexpr vec4 make_vec4(vec3 v, float w) {
+    return {v.x, v.y, v.z, w};
+}
+constexpr vec4 operator+(vec4 a, vec4 b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
+}
+constexpr vec4 operator-(vec4 a, vec4 b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w};
+}
+constexpr vec4 operator*(vec4 a, vec4 b) {
+    return {a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w};
+}
+constexpr vec4 operator*(vec4 a, float s) {
+    return {a.x * s, a.y * s, a.z * s, a.w * s};
+}
+constexpr vec4 operator*(float s, vec4 a) {
+    return a * s;
+}
+constexpr vec4 operator/(vec4 a, float s) {
+    return {a.x / s, a.y / s, a.z / s, a.w / s};
+}
+constexpr vec4 operator-(vec4 a) {
+    return {-a.x, -a.y, -a.z, -a.w};
+}
+constexpr bool operator==(vec4 a, vec4 b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+}
+constexpr float dot(vec4 a, vec4 b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
 
 // ---------------------------------------------------------------- gemeinsame Hilfen
 
 template <typename V>
-inline float length(V a) { return std::sqrt(dot(a, a)); }
+inline float length(V a) {
+    return std::sqrt(dot(a, a));
+}
 template <typename V>
 inline V normalize(V a) {
     const float l = length(a);
     return l > 0.0f ? a / l : a;
 }
 template <typename V>
-constexpr V lerp(V a, V b, float t) { return a + (b - a) * t; }
-inline float distance(vec3 a, vec3 b) { return length(a - b); }
+constexpr V lerp(V a, V b, float t) {
+    return a + (b - a) * t;
+}
+inline float distance(vec3 a, vec3 b) {
+    return length(a - b);
+}
 
 // ---------------------------------------------------------------- mat4 (spaltenweise)
 
@@ -128,7 +214,9 @@ inline vec3 transform_point(const mat4& a, vec3 p) {
     const vec4 r = a * vec4{p.x, p.y, p.z, 1.0f};
     return r.w != 0.0f && r.w != 1.0f ? r.xyz() / r.w : r.xyz();
 }
-constexpr vec3 transform_dir(const mat4& a, vec3 d) { return (a * vec4{d.x, d.y, d.z, 0.0f}).xyz(); }
+constexpr vec3 transform_dir(const mat4& a, vec3 d) {
+    return (a * vec4{d.x, d.y, d.z, 0.0f}).xyz();
+}
 
 mat4 transpose(const mat4& a);
 // Allgemeine Inverse; ok = false (und Einheitsmatrix), wenn die Matrix singulär ist.

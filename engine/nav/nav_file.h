@@ -25,7 +25,16 @@
 namespace restta::nav {
 
 // Zeilenart wie 0x48bf90 (Werte wie im Original).
-enum class LineKind : uint8_t { Other = 0, Comment = 1, Node = 2, Link = 3, Object = 4, Binding = 5, Note = 6, End = 7 };
+enum class LineKind : uint8_t {
+    Other = 0,
+    Comment = 1,
+    Node = 2,
+    Link = 3,
+    Object = 4,
+    Binding = 5,
+    Note = 6,
+    End = 7
+};
 LineKind line_kind(std::string_view line);
 
 // L-Zeile: Kante aus Sicht des Knotens, unter dem sie steht. Jede Kante steht zweimal in der Datei (0x48c5d0).
@@ -93,21 +102,33 @@ Result<NavFile> load_nav_file(const files::FileSystem& fs, std::string_view miss
 // wie die Dateien der Installation (Textmodus), sonst "\n". F, B, A nur, wo vorhanden.
 std::string write_nav_file(const NavFile& file, bool crlf = true);
 
-// Prüft den Zusammenhang: Kanten zu unbekannten Knoten (bstar.link_target; Original legt dann einen Platzhalterknoten mit
-// Bit 1 an, 0x48bc80) und Kanten ohne Gegenstück unter dem Nachbarn (bstar.link_single).
+// Prüft den Zusammenhang: Kanten zu unbekannten Knoten (bstar.link_target; Original legt dann einen Platzhalterknoten
+// mit Bit 1 an, 0x48bc80) und Kanten ohne Gegenstück unter dem Nachbarn (bstar.link_single).
 void check_nav_file(const NavFile& file, Diagnostics& diag);
 
 // Knotentyp: Bits 16..23 der Flags (Byte +0xe im Knoten des Originals).
-constexpr uint8_t node_type(uint32_t flags) { return static_cast<uint8_t>((flags >> 16) & 0xff); }
+constexpr uint8_t node_type(uint32_t flags) {
+    return static_cast<uint8_t>((flags >> 16) & 0xff);
+}
 // Schalterbits 24..31 (Kontrollkästchen im Editor, 0x485f80).
-constexpr uint8_t node_switches(uint32_t flags) { return static_cast<uint8_t>(flags >> 24); }
+constexpr uint8_t node_switches(uint32_t flags) {
+    return static_cast<uint8_t>(flags >> 24);
+}
 // Flags, wie sie nach dem Laden im Knoten stehen: Bits 0 und 2..8 gelöscht (fn_48c240, & 0xfffffe02).
-constexpr uint32_t loaded_node_flags(uint32_t flags) { return flags & 0xfffffe02u; }
+constexpr uint32_t loaded_node_flags(uint32_t flags) {
+    return flags & 0xfffffe02u;
+}
 // Kantenflags nach dem Laden: nur Bits 0..2 bleiben (0x48c0a0 maskiert Feld 3 mit 7, 0x48bc80 übernimmt es nach
 // Kante +0x14). Bit 2 sperrt die Kante für die Wegsuche (fn_48b3c0).
-constexpr uint32_t loaded_link_flags(uint32_t flags) { return flags & 7u; }
+constexpr uint32_t loaded_link_flags(uint32_t flags) {
+    return flags & 7u;
+}
 // Bindung zerlegen: zwei Knotenkennungen (Bindungsdialog 0x486280).
-constexpr uint32_t binding_hi(uint32_t binding) { return binding >> 16; }
-constexpr uint32_t binding_lo(uint32_t binding) { return binding & 0xffff; }
+constexpr uint32_t binding_hi(uint32_t binding) {
+    return binding >> 16;
+}
+constexpr uint32_t binding_lo(uint32_t binding) {
+    return binding & 0xffff;
+}
 
 }  // namespace restta::nav

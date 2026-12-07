@@ -119,17 +119,17 @@ std::vector<uint8_t> build_pdo(const std::vector<std::vector<NodeSpec>>& levels)
             w.u32(0);
             w.u32(static_cast<uint32_t>(s.verts.size()));
             w.u32(static_cast<uint32_t>(s.tris.size()));
-            w.u32(0);  // +0x3c
-            w.u32(0);  // +0x40
-            w.v3(s.t);  // +0x44
+            w.u32(0);      // +0x3c
+            w.u32(0);      // +0x40
+            w.v3(s.t);     // +0x44
             w.f32(s.q.x);  // +0x50
             w.f32(s.q.y);
             w.f32(s.q.z);
             w.f32(s.q.w);
-            w.f32(1.0f);  // +0x60
-            w.u32(0);     // +0x64
-            w.u32(0);     // +0x68
-            w.v3({0, 0, 0});  // +0x6c
+            w.f32(1.0f);           // +0x60
+            w.u32(0);              // +0x64
+            w.u32(0);              // +0x68
+            w.v3({0, 0, 0});       // +0x6c
             w.f32(s.fade_radius);  // +0x78
         }
         for (size_t j = 0; j < level.size(); ++j) {
@@ -178,7 +178,7 @@ NodeSpec cube_node(uint32_t tri_flags = 0) {
     const struct {
         vec3 n;
         uint32_t v[4];
-    } faces[6] = {{{-1, 0, 0}, {0, 2, 6, 4}}, {{1, 0, 0}, {1, 5, 7, 3}}, {{0, -1, 0}, {0, 4, 5, 1}},
+    } faces[6] = {{{-1, 0, 0}, {0, 2, 6, 4}}, {{1, 0, 0}, {1, 5, 7, 3}},  {{0, -1, 0}, {0, 4, 5, 1}},
                   {{0, 1, 0}, {2, 3, 7, 6}},  {{0, 0, -1}, {0, 1, 3, 2}}, {{0, 0, 1}, {4, 6, 7, 5}}};
     for (uint32_t f = 0; f < 6; ++f) {
         s.tris.push_back({f, faces[f].n, tri_flags, faces[f].v[0], faces[f].v[1], faces[f].v[2]});
@@ -241,8 +241,8 @@ bool near_vec(vec3 a, vec3 b, float eps = 1e-4f) {
 TEST("render: quat_to_mat4 wie quat_to_matrix4_53cb90") {
     // Erwartung aus der nachgerechneten x87-Folge von 0x53cb90 (Speicher, spaltenweise gelesen).
     const vec4 q{0.200000003f, -0.400000006f, 0.100000001f, 0.888819456f};
-    const float want[12] = {0.65999999f,  0.0177638891f, 0.751055577f,  0, -0.337763899f, 0.899999997f,
-                            0.275527785f, 0,             -0.671055574f, -0.43552779f, 0.599999988f, 0};
+    const float want[12] = {0.65999999f,   0.0177638891f, 0.751055577f, 0, -0.337763899f, 0.899999997f, 0.275527785f, 0,
+                            -0.671055574f, -0.43552779f,  0.599999988f, 0};
     const mat4 m = quat_to_mat4(q);
     for (int i = 0; i < 12; ++i) {
         if (i % 4 == 3) continue;

@@ -19,18 +19,18 @@
 namespace restta::assets {
 
 struct Glyph {
-    bool present = false;   // wird gezeichnet: Kennung != 0 und Textur vorhanden (0x538550)
-    int w = 0, h = 0;       // w ist der Vorschub, auch ohne Bild
+    bool present = false;  // wird gezeichnet: Kennung != 0 und Textur vorhanden (0x538550)
+    int w = 0, h = 0;      // w ist der Vorschub, auch ohne Bild
     float u = 0, v = 0, du = 0, dv = 0;
-    int texture_uid = -1;   // UId im B2D-Dokument (B2dDocument::find_texture)
+    int texture_uid = -1;  // UId im B2D-Dokument (B2dDocument::find_texture)
     // Lage im Rahmen (Editorwert). Beim Zeichnen ungenutzt: 0x53a900 liest vom Bild nur Größe und UV, die Lage
     // kommt vom Stift.
     int frame_x = 0, frame_y = 0;
 };
 
 struct Font {
-    int max_w = 0, max_h = 0;          // +4 und +0 der Tabelle (0x5383e0)
-    std::array<Glyph, 256> glyphs{};   // Index = Kennung des Bildes = Zeichencode
+    int max_w = 0, max_h = 0;         // +4 und +0 der Tabelle (0x5383e0)
+    std::array<Glyph, 256> glyphs{};  // Index = Kennung des Bildes = Zeichencode
 
     int advance(uint8_t c) const { return glyphs[c].w; }
     // Summe der Vorschübe (0x5384b0). ORIGINAL: das Original läuft über einen C-String, ein Nullbyte beendet den

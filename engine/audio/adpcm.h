@@ -31,14 +31,16 @@ struct Coef {
 };
 
 // Standardsatz der Spezifikation; alle 1050 WAV der Installation tragen genau diese sieben (ton-video.md 2.2).
-inline constexpr std::array<Coef, 7> kStandardCoefs{{
-    {256, 0}, {512, -256}, {0, 0}, {192, 64}, {240, 0}, {460, -208}, {392, -232}}};
+inline constexpr std::array<Coef, 7> kStandardCoefs{
+    {{256, 0}, {512, -256}, {0, 0}, {192, 64}, {240, 0}, {460, -208}, {392, -232}}};
 
 // Rückgabe von decode_block bei kaputtem Block (Kopf unvollständig, Prädiktorindex außerhalb der Tabelle).
 inline constexpr int kBadBlock = -1;
 
 // Kopfgröße eines Blocks in Byte.
-constexpr size_t header_size(int channels) { return 7 * static_cast<size_t>(channels); }
+constexpr size_t header_size(int channels) {
+    return 7 * static_cast<size_t>(channels);
+}
 
 // Frames, die ein Block von block_size Byte trägt: 2 aus dem Kopf und 2 je Byte und Kanal danach.
 // 0, wenn der Kopf nicht hineinpasst oder channels nicht 1 oder 2 ist.

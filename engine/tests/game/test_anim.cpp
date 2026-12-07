@@ -26,7 +26,9 @@ namespace {
 constexpr float kHalfSqrt2 = 0.70710678f;
 
 // Drehung um z um den Winkel a.
-vec4 rot_z(float a) { return {0, 0, std::sin(a / 2), std::cos(a / 2)}; }
+vec4 rot_z(float a) {
+    return {0, 0, std::sin(a / 2), std::cos(a / 2)};
+}
 
 void set_rest(PdoNode& n, vec3 p, vec4 q) {
     const float v[7] = {p.x, p.y, p.z, q.x, q.y, q.z, q.w};
@@ -81,13 +83,17 @@ PdoModel make_model(std::vector<PdoNode> nodes, uint32_t len = 4800) {
     return m;
 }
 
-vec3 origin(const mat4& m) { return transform_point(m, {0, 0, 0}); }
+vec3 origin(const mat4& m) {
+    return transform_point(m, {0, 0, 0});
+}
 
 bool near(vec3 a, vec3 b, float eps = 1e-5f) {
     return near_equal(a.x, b.x, eps) && near_equal(a.y, b.y, eps) && near_equal(a.z, b.z, eps);
 }
 // q und -q sind dieselbe Drehung: Vergleich über |Skalarprodukt|.
-bool same_rotation(vec4 a, vec4 b, float eps = 1e-5f) { return near_equal(std::fabs(dot(a, b)), 1.0f, eps); }
+bool same_rotation(vec4 a, vec4 b, float eps = 1e-5f) {
+    return near_equal(std::fabs(dot(a, b)), 1.0f, eps);
+}
 
 FrameTime frame(uint32_t tick, double seconds_avg = 1.0 / 30.0) {
     FrameTime t;
@@ -143,7 +149,8 @@ TEST("game: anim Spur mit zwei Schlüsseln bei halber Zeit") {
 
 TEST("game: anim Ende der Spur und ein Schlüssel") {
     Builder b;
-    const auto keys = b.track({{0.0f, {0, 0, 0}, rot_z(0)}, {100.0f, {1, 0, 0}, rot_z(0.5f)}, {200.0f, {5, 0, 0}, rot_z(1)}});
+    const auto keys =
+        b.track({{0.0f, {0, 0, 0}, rot_z(0)}, {100.0f, {1, 0, 0}, rot_z(0.5f)}, {200.0f, {5, 0, 0}, rot_z(1)}});
     // Ab der Zeit des letzten Schlüssels gilt er unverändert.
     for (float t : {200.0f, 250.0f, 1e6f}) {
         const NodeTransform e = sample_track(keys, b.pools, t, 1.0f, {});
@@ -209,8 +216,8 @@ TEST("game: anim Kind folgt dem Elter") {
 
 TEST("game: anim Wurzel und statischer Knoten") {
     Builder b;
-    auto m = make_model({make_node("Scene Root", -1), make_node("arm", 0),
-                         make_node("weapon", 1, assets::kNodeKindAttach)});
+    auto m =
+        make_model({make_node("Scene Root", -1), make_node("arm", 0), make_node("weapon", 1, assets::kNodeKindAttach)});
     set_rest(m.levels[0].nodes[2], {0, 0, 3}, rot_z(0));
     // Wurzel mit Schlüsseln: bleibt Einheitsmatrix (0x541200 nimmt die Lage des Objekts).
     m.animations[0].tracks[0].keys = b.track({{0.0f, {9, 9, 9}, rot_z(1)}});
@@ -336,9 +343,10 @@ TEST("game: anim Interpolation der Zeit zwischen zwei Ticks") {
 }
 
 TEST("game: anim Anhängepunkt per Name") {
-    auto m = make_model({make_node("Scene Root", -1), make_node("Weapon", 0),  // Art 0: kein Anhängepunkt
-                         make_node("weapon", 0, assets::kNodeKindAttach), make_node("Weapon", 0, assets::kNodeKindAttach),
-                         make_node("abcdefghijklmnopqrstUVW", 0, assets::kNodeKindAttach)});
+    auto m =
+        make_model({make_node("Scene Root", -1), make_node("Weapon", 0),  // Art 0: kein Anhängepunkt
+                    make_node("weapon", 0, assets::kNodeKindAttach), make_node("Weapon", 0, assets::kNodeKindAttach),
+                    make_node("abcdefghijklmnopqrstUVW", 0, assets::kNodeKindAttach)});
     CHECK_EQ(attach_point(m, "WEAPON"), 2);  // erster Treffer mit Art 2, ohne Groß-/Kleinschreibung
     CHECK_EQ(attach_point(m, "missing"), -1);
     CHECK_EQ(attach_point(m, "weapon2"), -1);
@@ -359,7 +367,7 @@ TEST("game: anim Zeitbasis 4800 in der Exe") {
     CHECK_EQ(f(0x55ca0c), kTicksPerSecond);  // spw_animate_object 0x5422a0
     CHECK_EQ(f(0x5ad03c), 2.0f);             // quat_to_matrix4_53cb90
     CHECK_EQ(f(0x5ad040), 1.0f);
-    CHECK_EQ(f(0x5ad054), 1.0f);             // Ziellänge in quat_nlerp_53cde0
+    CHECK_EQ(f(0x5ad054), 1.0f);  // Ziellänge in quat_nlerp_53cde0
     CHECK_EQ(f(0x55c324), 0.0f);
     CHECK_EQ(f(0x55c30c), 1.0f);
 }

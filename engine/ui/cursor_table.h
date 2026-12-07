@@ -55,7 +55,7 @@ inline constexpr int kCursorLayerOverDialog = 1100;
 
 // Tooltip (tooltip_boxes_load_47a2a0, text_box_draw_47a330, Aufruf in sorted_entry_draw_479b20).
 inline constexpr std::string_view kTooltipB2dPath = "common/common.b2d";  // 0x56665c
-inline constexpr std::string_view kTooltipFrame = "ToolTipBox";            // 0x566650
+inline constexpr std::string_view kTooltipFrame = "ToolTipBox";           // 0x566650
 // Kennungen der drei Boxen (list_58_find_next_by_key_539f20 mit 0, 1, 2): links, Mitte (auf Textbreite gestreckt),
 // rechts; in common.b2d heißen sie so ("Left", "Middle", "Right").
 inline constexpr int kTooltipBoxLeft = 0;

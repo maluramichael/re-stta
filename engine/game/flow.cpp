@@ -36,7 +36,9 @@ MsgArgs ab(int64_t a, int64_t b) {
 Flow::Flow(TaskKernel& kernel, FrameTimers& timers, const FrameClock& clock, FlowHost& host, FlowOptions options)
     : kernel_(kernel), timers_(timers), clock_(clock), host_(host), options_(options) {}
 
-float Flow::tick_seconds() const { return static_cast<float>(clock_.time().seconds); }
+float Flow::tick_seconds() const {
+    return static_cast<float>(clock_.time().seconds);
+}
 
 void Flow::register_classes() {
     // table_entry_1_register_402580: Klasse 1, Handler 0x4025f0, Daten 4 Byte.
@@ -180,8 +182,10 @@ void RootTask::on_child_ended(TaskKernel& k, const MsgArgs& args) {
     const int64_t r = args.b;
     switch (static_cast<TaskClass>(args.a)) {
         case kFrontEndClass:
-            if (r == kFrontEndQuit) k.finish(id(), 0);
-            else if (r == kFrontEndStartMission) change_to_game_display(k);
+            if (r == kFrontEndQuit)
+                k.finish(id(), 0);
+            else if (r == kFrontEndStartMission)
+                change_to_game_display(k);
             return;
         case kMissionClass: {
             char line[96];

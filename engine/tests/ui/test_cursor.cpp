@@ -323,8 +323,8 @@ TEST("ui: cursor Tooltip erscheint nach 0.15 s ohne Bewegung und blendet mit 10 
     FakeText text;
     ui::MouseCursor c;
     c.load_tooltip_frame(tooltip_doc(), look.fn());
-    CHECK((look.asked == std::vector<std::string>{"common/textures/tip.ppm", "common/textures/tip.ppm",
-                                                  "common/textures/tip.ppm"}));
+    CHECK((look.asked ==
+           std::vector<std::string>{"common/textures/tip.ppm", "common/textures/tip.ppm", "common/textures/tip.ppm"}));
 
     feed.move(100, 100);
     std::vector<int> alpha;  // Alphabyte des Textes je Takt, -1 = nicht gezeichnet

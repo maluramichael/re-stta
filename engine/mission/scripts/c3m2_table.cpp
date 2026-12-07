@@ -38,27 +38,31 @@ constexpr std::array<std::string_view, 9> kStateNames = {
 };
 
 constexpr std::array<C3m2Island, kC3m2IslandCount> kIslands = {{
-    {"TEMP1", "TEMP1", 250.0f, "TP2", "ISLE1", "ISL1A", 0x14a,
-     {{{184.5f, 838.2f, 64.2f}, {206.9f, 854.7f, 64.2f}}}},
-    {"TEMP2", "ISLE2", 300.0f, "TP5", "ISLE2", "ISL2A", 0x14b,
-     {{{819.6f, 846.7f, 65.2f}, {847.9f, 849.6f, 65.2f}}}},
-    {"TEMP3", "TEMP3", 350.0f, "TP8", "ISLE3", "ISL3A", 0x14c,
-     {{{208.3f, 170.0f, 60.7f}, {189.3f, 190.3f, 60.7f}}}},
+    {"TEMP1", "TEMP1", 250.0f, "TP2", "ISLE1", "ISL1A", 0x14a, {{{184.5f, 838.2f, 64.2f}, {206.9f, 854.7f, 64.2f}}}},
+    {"TEMP2", "ISLE2", 300.0f, "TP5", "ISLE2", "ISL2A", 0x14b, {{{819.6f, 846.7f, 65.2f}, {847.9f, 849.6f, 65.2f}}}},
+    {"TEMP3", "TEMP3", 350.0f, "TP8", "ISLE3", "ISL3A", 0x14c, {{{208.3f, 170.0f, 60.7f}, {189.3f, 190.3f, 60.7f}}}},
 }};
 
 constexpr C3m2Values kValues = {
-    0x341, 0x342, 0x149, 0x148, 0x152, 0x147, 8,
-    2.0f, 10.0f, 1.0f, 1.0f / 32767.0f,
-    99,
-    33, 34, 13, 22, 27, 17, 15, 19,
+    0x341, 0x342, 0x149, 0x148, 0x152, 0x147, 8, 2.0f, 10.0f, 1.0f, 1.0f / 32767.0f, 99, 33, 34, 13, 22, 27, 17, 15, 19,
 };
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m2_dialogues() { return kDialogues; }
-std::span<const C3mSequence> c3m2_sequences() { return kSequences; }
-std::span<const std::string_view> c3m2_state_names() { return kStateNames; }
-std::span<const C3m2Island> c3m2_islands() { return kIslands; }
-const C3m2Values& c3m2_values() { return kValues; }
+std::span<const C3mDialogue> c3m2_dialogues() {
+    return kDialogues;
+}
+std::span<const C3mSequence> c3m2_sequences() {
+    return kSequences;
+}
+std::span<const std::string_view> c3m2_state_names() {
+    return kStateNames;
+}
+std::span<const C3m2Island> c3m2_islands() {
+    return kIslands;
+}
+const C3m2Values& c3m2_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

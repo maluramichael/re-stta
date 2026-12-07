@@ -100,8 +100,6 @@ struct TaskKernel::Impl {
     };
 };
 
-
-
 TaskKernel::TaskKernel() : impl_(std::make_unique<Impl>()) {}
 
 // Beim Abbau des Kerns werden übrige Tasks ohne Nachrichten gelöscht; geordnetes Beenden ist destroy_now der Wurzel
@@ -167,8 +165,10 @@ TaskId TaskKernel::spawn(TaskClass cls, TaskId parent, const MsgArgs& args) {
     s.dying = false;
     s.children.clear();
     ++m.live;
-    if (parent) m.slot(parent)->children.push_back(id);
-    else m.roots.push_back(id);
+    if (parent)
+        m.slot(parent)->children.push_back(id);
+    else
+        m.roots.push_back(id);
 
     deliver(id, Msg::Create, args);
     return id;
@@ -184,7 +184,9 @@ int64_t TaskKernel::send(TaskId to, Msg msg, const MsgArgs& args) {
     return deliver(to, msg, args);
 }
 
-void TaskKernel::post(TaskId to, Msg msg, const MsgArgs& args) { impl_->queue.push_back({to, msg, args}); }
+void TaskKernel::post(TaskId to, Msg msg, const MsgArgs& args) {
+    impl_->queue.push_back({to, msg, args});
+}
 
 void TaskKernel::broadcast(TaskId root, Msg msg, const MsgArgs& args) {
     Impl::Guard guard(*impl_);
@@ -203,7 +205,9 @@ void TaskKernel::flush() {
     }
 }
 
-void TaskKernel::clear_queue() { impl_->queue.clear(); }
+void TaskKernel::clear_queue() {
+    impl_->queue.clear();
+}
 
 void TaskKernel::finish(TaskId self, int64_t result) {
     // Original: message_queue_add_norc_5381f0(self, 2, ergebnis, 0).
@@ -224,8 +228,10 @@ void TaskKernel::set_blocked(TaskId subtree, bool blocked) {
     if (!s) return;
     // ORIGINAL: Sperre ist ein Zähler (0x538300 erhöht, 0x538310 senkt bis 0). Zweimal sperren braucht zweimal
     // entsperren. Reihenfolge wie list_walk_recursive 0x537b60 (Knoten, dann Kinder von vorn nach hinten).
-    if (blocked) ++s->block_count;
-    else if (s->block_count > 0) --s->block_count;
+    if (blocked)
+        ++s->block_count;
+    else if (s->block_count > 0)
+        --s->block_count;
     const std::vector<TaskId> children = s->children;
     for (TaskId c : children) set_blocked(c, blocked);
 }
@@ -240,7 +246,9 @@ const Task* TaskKernel::get(TaskId id) const {
     return s ? s->task.get() : nullptr;
 }
 
-size_t TaskKernel::live_count() const { return impl_->live; }
+size_t TaskKernel::live_count() const {
+    return impl_->live;
+}
 
 void TaskKernel::for_each_task(const std::function<void(const Task& task, int depth)>& fn) const {
     if (!fn) return;
@@ -319,8 +327,10 @@ int64_t TaskKernel::destroy(TaskId id, const MsgArgs& args) {
     Task* t = s->task.get();
     const TaskId parent = t->parent();
     const TaskClass cls = t->task_class();
-    if (Impl::Slot* ps = m.slot(parent)) Impl::erase_id(ps->children, id);
-    else if (!parent) Impl::erase_id(m.roots, id);
+    if (Impl::Slot* ps = m.slot(parent))
+        Impl::erase_id(ps->children, id);
+    else if (!parent)
+        Impl::erase_id(m.roots, id);
     m.graveyard.push_back(std::move(s->task));
     if (++s->generation == 0) s->generation = 1;
     s->dying = false;

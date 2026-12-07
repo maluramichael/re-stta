@@ -250,7 +250,9 @@ unsigned header_bit(std::string_view key) {
     return 0;
 }
 
-bool is_sep(char c) { return c == '/' || c == '\\'; }
+bool is_sep(char c) {
+    return c == '/' || c == '\\';
+}
 
 std::string with_sep(std::string dir) {
     if (!dir.empty() && !is_sep(dir.back())) dir += '/';
@@ -266,7 +268,9 @@ std::string numbered_path(const std::string& path, int number) {
     return path.substr(0, dot) + "-" + std::to_string(number) + path.substr(dot);
 }
 
-unsigned long long ull(uint64_t v) { return static_cast<unsigned long long>(v); }
+unsigned long long ull(uint64_t v) {
+    return static_cast<unsigned long long>(v);
+}
 
 }  // namespace
 
@@ -369,27 +373,34 @@ Result<InputLog> parse_input_log(std::string_view source) {
         seen |= bit;
         bool ok = false;
         switch (bit) {
-        case kLevel:
-            ok = w.size() == 2;
-            if (ok) h.level = std::string(w[1]);
-            break;
-        case kSeed: ok = w.size() == 2 && text::parse_u32(w[1], h.seed); break;
-        case kTraining: ok = w.size() == 2 && parse_bool(w[1], h.training); break;
-        case kPlatoon: {
-            // Rest der Zeile: Pfade dürfen Leerzeichen und '#' enthalten.
-            std::string_view rest = text::trim(line);
-            rest.remove_prefix(w[0].size());
-            rest = text::trim(rest);
-            ok = !rest.empty();
-            if (ok && rest != "-") h.platoon = std::string(rest);
-            break;
-        }
-        case kArea:
-            ok = w.size() == 3 && text::parse_int(w[1], h.area_width) && text::parse_int(w[2], h.area_height) &&
-                 h.area_width > 0 && h.area_height > 0;
-            break;
-        case kEnd: ok = w.size() == 2 && parse_unsigned(w[1], log.end_tick); break;
-        default: break;
+            case kLevel:
+                ok = w.size() == 2;
+                if (ok) h.level = std::string(w[1]);
+                break;
+            case kSeed:
+                ok = w.size() == 2 && text::parse_u32(w[1], h.seed);
+                break;
+            case kTraining:
+                ok = w.size() == 2 && parse_bool(w[1], h.training);
+                break;
+            case kPlatoon: {
+                // Rest der Zeile: Pfade dürfen Leerzeichen und '#' enthalten.
+                std::string_view rest = text::trim(line);
+                rest.remove_prefix(w[0].size());
+                rest = text::trim(rest);
+                ok = !rest.empty();
+                if (ok && rest != "-") h.platoon = std::string(rest);
+                break;
+            }
+            case kArea:
+                ok = w.size() == 3 && text::parse_int(w[1], h.area_width) && text::parse_int(w[2], h.area_height) &&
+                     h.area_width > 0 && h.area_height > 0;
+                break;
+            case kEnd:
+                ok = w.size() == 2 && parse_unsigned(w[1], log.end_tick);
+                break;
+            default:
+                break;
         }
         if (!ok) return line_error(n, std::string(w[0]) + " nicht lesbar");
     }
@@ -417,7 +428,9 @@ Status ReplayControl::load() {
     return Ok{};
 }
 
-const InputLogHeader* ReplayControl::replay_header() const { return replay_ ? &replay_->header : nullptr; }
+const InputLogHeader* ReplayControl::replay_header() const {
+    return replay_ ? &replay_->header : nullptr;
+}
 
 void ReplayControl::mission_started(const InputLogHeader& header) {
     recording_ = !cl_.record_path.empty() || commands_registered_;
@@ -494,7 +507,9 @@ input::InputFrame ReplayControl::filter(const input::InputFrame& sampled, bool i
     return input::InputFrame::from_data(frame);
 }
 
-bool ReplayControl::replaying() const { return replay_pending_; }
+bool ReplayControl::replaying() const {
+    return replay_pending_;
+}
 
 void ReplayControl::finish_replay() {
     replay_mission_ = false;
@@ -558,16 +573,16 @@ debug::Outcome ReplayControl::snapshot_command(const debug::Args& args, debug::O
 
 void ReplayControl::register_debug(debug::Registry& reg) {
     commands_registered_ = true;
-    reg_replay_ = debug::Registration(
-        reg, reg.add("replay", "replay: Aufzeichnung und Wiederholung der Eingabe (nur lesen)",
-                     [this](const debug::Args&, debug::Output& out) {
-                         out.print("aufnahme: %s", in_mission_ && recording_ ? "an" : "aus");
-                         out.print("wiederholung: %s", replaying() ? "an" : "aus");
-                         out.print("tick: %llu", ull(mission_tick_));
-                         out.print("end_tick: %llu", ull(replay_ ? replay_->end_tick : 0));
-                         out.print("einträge: %zu", record_.entries.size());
-                         return debug::Outcome::done();
-                     }));
+    reg_replay_ =
+        debug::Registration(reg, reg.add("replay", "replay: Aufzeichnung und Wiederholung der Eingabe (nur lesen)",
+                                         [this](const debug::Args&, debug::Output& out) {
+                                             out.print("aufnahme: %s", in_mission_ && recording_ ? "an" : "aus");
+                                             out.print("wiederholung: %s", replaying() ? "an" : "aus");
+                                             out.print("tick: %llu", ull(mission_tick_));
+                                             out.print("end_tick: %llu", ull(replay_ ? replay_->end_tick : 0));
+                                             out.print("einträge: %zu", record_.entries.size());
+                                             return debug::Outcome::done();
+                                         }));
     reg_snapshot_ = debug::Registration(
         reg, reg.add("snapshot", "snapshot save PFAD: bisherige Eingabe des Einsatzes als Datei für --replay",
                      [this](const debug::Args& a, debug::Output& out) { return snapshot_command(a, out); }));

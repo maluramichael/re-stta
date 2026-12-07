@@ -25,13 +25,25 @@ int __cdecl crt_positive_10018c0b(const double*);
 namespace {
 
 // Originalfunktionen außerhalb dieser Datei (Namen wie in src/d3d).
-auto crt_malloc_10018991() { return d3d::orig<void* __cdecl(uint32_t)>(0x10018991); }
-auto fn_10018a43() { return d3d::orig<int __cdecl(void*)>(0x10018a43); }  // free der DLL-CRT
-auto crt_memmove_1001ca40() { return d3d::orig<void* __cdecl(void*, const void*, uint32_t)>(0x1001ca40); }
+auto crt_malloc_10018991() {
+    return d3d::orig<void* __cdecl(uint32_t)>(0x10018991);
+}
+auto fn_10018a43() {
+    return d3d::orig<int __cdecl(void*)>(0x10018a43);
+}  // free der DLL-CRT
+auto crt_memmove_1001ca40() {
+    return d3d::orig<void* __cdecl(void*, const void*, uint32_t)>(0x1001ca40);
+}
 
-int& g_codepage_is_system_100cab60() { return d3d::global<int>(0x100cab60); }
-int& g_codepage_100cad40() { return d3d::global<int>(0x100cad40); }
-int& g_env_strings_mode_100cacb4() { return d3d::global<int>(0x100cacb4); }
+int& g_codepage_is_system_100cab60() {
+    return d3d::global<int>(0x100cab60);
+}
+int& g_codepage_100cad40() {
+    return d3d::global<int>(0x100cad40);
+}
+int& g_env_strings_mode_100cacb4() {
+    return d3d::global<int>(0x100cacb4);
+}
 
 // API über die IAT der Original-DLL (wie das Original).
 template <class F>
@@ -81,11 +93,16 @@ D3D_HOOK(0x1001bc2d, crt_resolve_codepage_1001bc2d, "8b 44 24 04 83 25 60 ab 0c 
 // FUNCTION: D3D 0x1001bc77
 int __cdecl crt_codepage_to_langid_1001bc77(int codepage) {
     switch (codepage) {
-        case 0x3a4: return 0x411;
-        case 0x3a8: return 0x804;
-        case 0x3b5: return 0x412;
-        case 0x3b6: return 0x404;
-        default: return 0;
+        case 0x3a4:
+            return 0x411;
+        case 0x3a8:
+            return 0x804;
+        case 0x3b5:
+            return 0x412;
+        case 0x3b6:
+            return 0x404;
+        default:
+            return 0;
     }
 }
 D3D_HOOK(0x1001bc77, crt_codepage_to_langid_1001bc77, "8b 44 24 04 2d a4 03 00 00");
@@ -303,7 +320,7 @@ void fill_cells_d3d5() {
     va_10018b3a = static_cast<uint32_t>(0x10018b3a + d);
     va_10018b63 = static_cast<uint32_t>(0x10018b63 + d);
     va_10018bbd = reinterpret_cast<uint32_t>(&crt_cropzeros_10018bbd);  // eigener Nachbau (#3175)
-    va_10018c0b = reinterpret_cast<uint32_t>(&crt_positive_10018c0b);  // eigener Nachbau (#3175)
+    va_10018c0b = reinterpret_cast<uint32_t>(&crt_positive_10018c0b);   // eigener Nachbau (#3175)
     va_10018c23 = static_cast<uint32_t>(0x10018c23 + d);
     va_10018f28 = static_cast<uint32_t>(0x10018f28 + d);
     va_100197b0 = static_cast<uint32_t>(0x100197b0 + d);
@@ -325,7 +342,8 @@ void fill_cells_d3d5() {
     va_1001db1c = static_cast<uint32_t>(0x1001db1c + d);
     va_1001ed0d = static_cast<uint32_t>(0x1001ed0d + d);
     va_1001ef5c = static_cast<uint32_t>(0x1001ef5c + d);
-    va_10020f00 = static_cast<uint32_t>(0x10020f00 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
+    va_10020f00 =
+        static_cast<uint32_t>(0x10020f00 + d);  // Originaladresse, Hook leitet in crt_d3d_seh.cpp (SafeSEH, #3175)
     va_100231e0 = static_cast<uint32_t>(0x100231e0 + d);
     va_10023368 = static_cast<uint32_t>(0x10023368 + d);
     va_10023370 = static_cast<uint32_t>(0x10023370 + d);

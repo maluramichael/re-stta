@@ -30,9 +30,9 @@ using game::units::UnitKind;
 constexpr uint32_t kWaiting =
     game::units::UnitNoSelect | game::units::UnitScripted | game::units::UnitHidden | game::units::UnitInvulnerable;
 constexpr uint32_t kBusy = game::units::UnitNoSelect | game::units::UnitScripted;
-constexpr float kWakeRadius = 10.0f;   // 0x41c (0xc0000): geweckt von der eigenen Seite höchstens 10 m daneben
-constexpr float kNodeRadius = 5.0f;    // ohne Wegnetz bzw. Knoten ohne Radius
-constexpr int kWarriorType = 0x1a;     // c2m4_spawn_warriors_4ca2d0
+constexpr float kWakeRadius = 10.0f;  // 0x41c (0xc0000): geweckt von der eigenen Seite höchstens 10 m daneben
+constexpr float kNodeRadius = 5.0f;   // ohne Wegnetz bzw. Knoten ohne Radius
+constexpr int kWarriorType = 0x1a;    // c2m4_spawn_warriors_4ca2d0
 constexpr int kBugholeType = 0x22;
 
 float node_radius(ScriptHost& host, std::string_view note) {
@@ -54,14 +54,18 @@ void C2m4Script::on_create(ScriptHost& host) {
     host.log("C2M4: Create in game units");  // 0x57338c
     munroe_ = spawn_soldier(host, v.munroe_type, v.munroe, -0.388f, "Munroe", kWaiting);
     for (size_t i = 0; i < cameramen_.size(); ++i)
-        cameramen_[i] = spawn_soldier(host, v.cameraman_type, v.cameramen[i], 1.958f,
-                                      "Camera" + std::to_string(i + 1), kWaiting);
+        cameramen_[i] =
+            spawn_soldier(host, v.cameraman_type, v.cameramen[i], 1.958f, "Camera" + std::to_string(i + 1), kWaiting);
     start(host, kC2m4SeqInit);  // c2m4_water_drum_create_4c99b0
 }
 
-void C2m4Script::on_destroy(ScriptHost& host) { host.log("C2M4: Destroy"); }  // 0x573004
+void C2m4Script::on_destroy(ScriptHost& host) {
+    host.log("C2M4: Destroy");
+}  // 0x573004
 
-void C2m4Script::show(ScriptHost& host, int n) { objective(host, c2m4_values().objective_base + 1 + n); }
+void C2m4Script::show(ScriptHost& host, int n) {
+    objective(host, c2m4_values().objective_base + 1 + n);
+}
 
 void C2m4Script::show_farms(ScriptHost& host) {
     const C2m4Values& v = c2m4_values();
@@ -160,7 +164,9 @@ void C2m4Script::farm_event(ScriptHost& host, int i, uint32_t event) {
             start(host, kC2m4SeqFarmIn + i);
             signal(host, kSignalC2m4Ship, i, 1, kNoUnit, pad, c2m4_values().ship_yaw[static_cast<size_t>(i)]);
             break;
-        case kFarmLanded: logf(host, "C2M4: Farm %d dropship landed", i + 1); break;  // 0x572bc0
+        case kFarmLanded:
+            logf(host, "C2M4: Farm %d dropship landed", i + 1);
+            break;  // 0x572bc0
         case kFarmDoor:
             logf(host, "C2M4: Farm %d dropship door open", i + 1);  // 0x573708
             host.play_effect(0x303, pad);
@@ -184,7 +190,8 @@ void C2m4Script::farm_event(ScriptHost& host, int i, uint32_t event) {
             logf(host, "C2M4: Farm %d deactivates dome", i + 1);  // 0x5736ac
             f.dome_down = kC2m4DomeDownSeconds;
             break;
-        default: break;
+        default:
+            break;
     }
     f.timer = 0.0f;
 }
@@ -196,8 +203,8 @@ void C2m4Script::release(ScriptHost& host, Farm& f, vec3 to, const vec3* from, i
         if (!u || !u->alive()) continue;
         f.next = k;
         --counter;
-        u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden | game::units::UnitScripted |
-                                           game::units::UnitInvulnerable);
+        u->flags &=
+            ~static_cast<uint32_t>(game::units::UnitHidden | game::units::UnitScripted | game::units::UnitInvulnerable);
         if (from) u->place(*from, u->yaw);
         move(host, u->id, to);
         return;
@@ -263,7 +270,8 @@ void C2m4Script::farm_update(ScriptHost& host, int i, float seconds) {
             logf(host, "C2M4: Farm %d disabled", i + 1);  // 0x573674
             f.flags &= ~kFarmEnabled;
             return;
-        default: return;  // 3: wartet auf die Bake (nur Schreie, Ton)
+        default:
+            return;  // 3: wartet auf die Bake (nur Schreie, Ton)
     }
     // Zustände 0 und 1: Start des leeren Schiffs, Schirm, wenn alle im Haus sind.
     if (!(f.flags & kFarmTakeoff) && f.pending == 0 && f.timer > 5.0f) farm_event(host, i, kFarmTakeoff);
@@ -291,7 +299,7 @@ void C2m4Script::farm_arrivals(ScriptHost& host, int i) {
         int& counter = to_pad ? f.pending : f.inside;
         if (++counter == f.count) f.timer = 0.0f;
         if (to_pad) {
-            u->flags |= game::units::UnitHidden;  // an Bord (vermutet)
+            u->flags |= game::units::UnitHidden;                       // an Bord (vermutet)
             logf(host, "C2M4: Settler for farm %d retrieved", i + 1);  // 0x572e80
         } else {
             logf(host, "C2M4: Settler entered farm %d", i + 1);  // 0x572ea8
@@ -382,7 +390,9 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
         timer_ = 0.0f;
     };
     switch (state_) {
-        case 0: begin(host); return;
+        case 0:
+            begin(host);
+            return;
         case 1: {
             if ((bits_ & kC2m4Ss1) || !(bits_ & kC2m4Airstrip) || !(bits_ & kC2m4DropClear) || timer_ <= 5.0f) return;
             bool bugs = false;
@@ -489,8 +499,9 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
             return;
         case 7:
         case 9:
-            if (!(bits_ & kC2m4FarmRetrieval) &&
-                std::none_of(farms_.begin(), farms_.end(), [](const Farm& f) { return (f.flags & kFarmEnabled) != 0; })) {
+            if (!(bits_ & kC2m4FarmRetrieval) && std::none_of(farms_.begin(), farms_.end(), [](const Farm& f) {
+                    return (f.flags & kFarmEnabled) != 0;
+                })) {
                 bits_ |= kC2m4FarmRetrieval;
                 host.log("C2M4: Farm retrieval start");  // 0x57316c
                 for (int i = 0; i < kFarms; ++i)
@@ -517,7 +528,8 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
                 win(host);
             }
             return;
-        default: return;
+        default:
+            return;
     }
 }
 
@@ -526,7 +538,8 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
 void C2m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     if (!human_mobile(unit)) return;
     if (is(note, "SS3")) {
-        if (state_ != 3 || (bits_ & kC2m4Repairing) || !engineer(unit) || !unit.has(game::units::UnitStrikeTeam)) return;
+        if (state_ != 3 || (bits_ & kC2m4Repairing) || !engineer(unit) || !unit.has(game::units::UnitStrikeTeam))
+            return;
         engineer_ = unit.id;
         bits_ |= kC2m4Repairing;
         host.log("C2M4: Start Hydro-generator repairs");  // 0x5732a8
@@ -538,7 +551,8 @@ void C2m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         return;
     }
     // c2m4_camera_comment_4ca150: ein Kameramann an "cam1" bis "cam9", je Ort einmal.
-    if (unit.type != static_cast<TypeId>(c2m4_values().cameraman_type) || note.size() != 4 || !is(note.substr(0, 3), "cam"))
+    if (unit.type != static_cast<TypeId>(c2m4_values().cameraman_type) || note.size() != 4 ||
+        !is(note.substr(0, 3), "cam"))
         return;
     const int n = note[3] - '1';
     if (n < 0 || n > 8 || (cameras_seen_ & (1u << n))) return;
@@ -630,7 +644,9 @@ void C2m4Script::on_dialogue_end(ScriptHost& host, int number) {
             state_ = 4;
             show(host, 4);
             break;
-        case 3: host.log("C2M4: End dialog C2M4_Dialogue_SS4 (Increased bug action (1st wave bug-holes))"); break;
+        case 3:
+            host.log("C2M4: End dialog C2M4_Dialogue_SS4 (Increased bug action (1st wave bug-holes))");
+            break;
         case 4:
             host.log("C2M4: End dialog C2M4_Dialogue_SS5 (Munroe to enter comms)");  // 0x572a24
             if (!(bits_ & kC2m4InComms) && (bits_ & kC2m4Ss5)) {
@@ -682,7 +698,8 @@ void C2m4Script::on_dialogue_end(ScriptHost& host, int number) {
             state_ = 7;
             show(host, 7);
             break;
-        default: break;
+        default:
+            break;
     }
     bits_ |= kC2m4DialogueDone;
     quiet_ = 0.0f;
@@ -733,7 +750,8 @@ void C2m4Script::on_sequence_end(ScriptHost& host, int id) {
         host.log("C2M4: Final Retrieval sequence ended.");  // 0x572be0
     } else if (id >= kC2m4SeqFarmIn && id < kC2m4SeqFarmIn + kFarms) {
         const int i = id - kC2m4SeqFarmIn;
-        if ((farms_[static_cast<size_t>(i)].flags & kFarmEnabled) && !(farms_[static_cast<size_t>(i)].flags & kFarmLanded))
+        if ((farms_[static_cast<size_t>(i)].flags & kFarmEnabled) &&
+            !(farms_[static_cast<size_t>(i)].flags & kFarmLanded))
             farm_event(host, i, kFarmLanded);
     } else if (id >= kC2m4SeqFarmOut) {
         logf(host, "C2M4: Farm %d dropship has left", id - kC2m4SeqFarmOut + 1);  // 0x572b9c
@@ -754,7 +772,7 @@ void C2m4Script::on_event(ScriptHost& host, const GameEvent& e) {
     if (e.kind != game::EventKind::RetrievalState || !is(e.text, "MDoor") ||
         e.b != static_cast<int32_t>(RetrievalZoneState::Locked) || state_ != 2 || (bits_ & kC2m4ZoneLocked))
         return;
-    host.log("C2M4: RZone locked.");                // 0x572cbc
+    host.log("C2M4: RZone locked.");                 // 0x572cbc
     host.log("C2M4: Munroe dropship zone locked.");  // 0x572c98
     bits_ |= kC2m4ZoneLocked;
     zone(host, RetrievalAction::Deactivate, "MDoor");
@@ -762,14 +780,17 @@ void C2m4Script::on_event(ScriptHost& host, const GameEvent& e) {
 
 std::string C2m4Script::state_lines() const {
     char buf[160];
-    std::snprintf(buf, sizeof buf, "c2m4_zustand: %d\nc2m4_bits: 0x%08x\nc2m4_zeit: %.1f\nc2m4_baken: %d\nc2m4_höfe:",
-                  state_, bits_, static_cast<double>(timer_), beacons_);
+    std::snprintf(buf, sizeof buf,
+                  "c2m4_zustand: %d\nc2m4_bits: 0x%08x\nc2m4_zeit: %.1f\nc2m4_baken: %d\nc2m4_höfe:", state_, bits_,
+                  static_cast<double>(timer_), beacons_);
     std::string out = buf;
     for (const Farm& f : farms_)
         out += " " + std::to_string(f.state) + ":" + std::to_string(f.inside) + "/" + std::to_string(f.count);
     return out + "\n";
 }
 
-std::unique_ptr<MissionScript> make_c2m4() { return std::make_unique<C2m4Script>(); }
+std::unique_ptr<MissionScript> make_c2m4() {
+    return std::make_unique<C2m4Script>();
+}
 
 }  // namespace restta::mission::scripts

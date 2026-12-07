@@ -23,8 +23,11 @@ struct Run : C3mRun<C3m7Script> {
     // bombs: Nova-Bomben des Soldaten (Munition), 0 = keine Waffe, -1 = unbegrenzt.
     explicit Run(int bombs = 0, nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
-        host.nodes = {{"RZone", {500, 900, 20}}, {"SS2", {600, 900, 20}}, {"SS3", {550, 960, 15}},
-                      {"FakeT", {560, 940, 15}}, {"QUEEN", {540, 990, 10}}};
+        host.nodes = {{"RZone", {500, 900, 20}},
+                      {"SS2", {600, 900, 20}},
+                      {"SS3", {550, 960, 15}},
+                      {"FakeT", {560, 940, 15}},
+                      {"QUEEN", {540, 990, 10}}};
         make_team({100, 100, 20});
         if (bombs != 0) {
             unit(trooper).weapons[0].type = static_cast<game::units::TypeId>(kC3mNovaBombType);

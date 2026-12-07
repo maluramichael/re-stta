@@ -23,7 +23,9 @@ void note(Diagnostics* diag, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{0, code, std::move(text)});
 }
 
-std::string key_of(int id) { return std::string(kSoundDefKeyPrefix) + std::to_string(id); }  // sprintf "File%d"
+std::string key_of(int id) {
+    return std::string(kSoundDefKeyPrefix) + std::to_string(id);
+}  // sprintf "File%d"
 
 void note_missing(Diagnostics* diag, int first, int last) {
     if (first < 0) return;
@@ -35,7 +37,8 @@ void note_missing(Diagnostics* diag, int first, int last) {
 
 // "File<ziffern>" mit Nummer >= kSoundDefCount (Groß-/Kleinschreibung egal wie bei der Abfrage).
 bool is_extra_key(std::string_view key) {
-    if (key.size() <= kSoundDefKeyPrefix.size() || !files::iequals(key.substr(0, kSoundDefKeyPrefix.size()), kSoundDefKeyPrefix))
+    if (key.size() <= kSoundDefKeyPrefix.size() ||
+        !files::iequals(key.substr(0, kSoundDefKeyPrefix.size()), kSoundDefKeyPrefix))
         return false;
     int32_t n = 0;
     return text::parse_int(key.substr(kSoundDefKeyPrefix.size()), n) && n >= kSoundDefCount;
@@ -81,8 +84,15 @@ Result<SoundDefTable> parse_sounddef(std::string_view text, Diagnostics* diag) {
         int32_t priority = 0, volume = 0, max_instances = 0;
         float min_distance = 0.0f, max_distance = 0.0f;
         data::Scanner s(value);
-        s.i32(priority).literal(',').i32(volume).literal(',').f32(min_distance).literal(',').f32(max_distance)
-            .literal(',').i32(max_instances);
+        s.i32(priority)
+            .literal(',')
+            .i32(volume)
+            .literal(',')
+            .f32(min_distance)
+            .literal(',')
+            .f32(max_distance)
+            .literal(',')
+            .i32(max_instances);
         if (s.result() != 5) {
             // ABWEICHUNG: Das Original bricht ab (bt_fatal, sound_init_4f3ab0 liefert 0, darauf liefert game_init
             // 0x401e70 ebenfalls 0, Nachbau src/re/game/init.cpp; das Spiel startet nicht).

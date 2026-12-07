@@ -1,12 +1,12 @@
 // Tests für game/campaign (Nachbesprechung und Fortschreiben des Zugs, Belege im Kopf von game/campaign.h).
 // Ohne Spieldaten: Züge von Hand gebaut, Ergebnisse von Hand gerechnet. Mit RESTTA_DATA: Tabelle 0x56d3c0, die
-// Levelnamen der Sonderregeln und die Namenstabellen der Rekruten gegen die Nvidia-Exe (test::ExeImage; die Namen selbst
-// bleiben im Test und kommen nicht ins Repo).
+// Levelnamen der Sonderregeln und die Namenstabellen der Rekruten gegen die Nvidia-Exe (test::ExeImage; die Namen
+// selbst bleiben im Test und kommen nicht ins Repo).
 #include "test.h"
 
-#include "exe_image.h"
 #include "core/files.h"
 #include "core/random.h"
+#include "exe_image.h"
 #include "game/campaign.h"
 #include "game/units/loadout.h"
 #include "game/units/platoon_presets.h"
@@ -43,13 +43,12 @@ struct Tables {
         promote.rows[2] = {1, 2, 3, 4, 5, 6, 7};
     }
     CampaignTables view() {
-        return CampaignTables{attr, promote, catalog, types,
-                              [this](bool female, int first, int last) -> std::optional<std::string> {
-                                  std::string n = std::string(female ? "F" : "M") + std::to_string(first) + "_" +
-                                                  std::to_string(last);
-                                  asked.push_back(n);
-                                  return n;
-                              }};
+        return CampaignTables{
+            attr, promote, catalog, types, [this](bool female, int first, int last) -> std::optional<std::string> {
+                std::string n = std::string(female ? "F" : "M") + std::to_string(first) + "_" + std::to_string(last);
+                asked.push_back(n);
+                return n;
+            }};
     }
 };
 
@@ -379,7 +378,9 @@ TEST("game: Kampagne Tabellen und Namen gegen die Exe") {
     CHECK_EQ(exe.cstring(0x58b2c8), std::string("c3m3"));
     CHECK_EQ(exe.f32(0x55c398), game::kBonusFactor);
     // Namenstabellen: jede Zeile ein nicht leerer Text (Zeiger in die Exe); ein Rekrut mit Namen aus der Exe.
-    auto name_at = [&](uint32_t table_va, int i) { return exe.cstring(exe.u32(table_va + static_cast<uint32_t>(i) * 4)); };
+    auto name_at = [&](uint32_t table_va, int i) {
+        return exe.cstring(exe.u32(table_va + static_cast<uint32_t>(i) * 4));
+    };
     for (int i = 0; i < game::kRecruitMaleNames; ++i) {
         CHECK(!name_at(game::kRecruitFirstMaleVa, i).empty());
         CHECK(!name_at(game::kRecruitLastMaleVa, i).empty());
@@ -621,7 +622,8 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
     auto limits_of = [&](std::string_view level) {
         for (uint32_t i = 0; i < 25; ++i) {
             const uint32_t e = 0x596478 + i * 0xc8;
-            if (files::iequals(exe.cstring(exe.u32(e + 4)), level)) return std::pair<int, int>{exe.i32(e + 0x90), exe.i32(e + 0x94)};
+            if (files::iequals(exe.cstring(exe.u32(e + 4)), level))
+                return std::pair<int, int>{exe.i32(e + 0x90), exe.i32(e + 0x94)};
         }
         return std::pair<int, int>{0, 0};
     };
@@ -656,7 +658,8 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
     // Neuer Kampagnenzug (C1M2).
     MsvcRand rng(1);
     std::tm now{};
-    const game_data::PlatoonFile fresh = u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, pc, rng, now);
+    const game_data::PlatoonFile fresh =
+        u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, pc, rng, now);
     check(fresh, fresh.current_level);
 }
 

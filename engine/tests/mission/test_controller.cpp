@@ -266,8 +266,9 @@ TEST("mission: Steuerung Einhänger ohne Engine (Vorgaben)") {
         f.next_tick();
         c.tick(1.0 / 30);
     }
-    CHECK(std::none_of(s->seen.begin(), s->seen.end(),
-                       [](const GameEvent& e) { return e.kind == EventKind::ScriptSignal && e.text == kSignalCamera; }));
+    CHECK(std::none_of(s->seen.begin(), s->seen.end(), [](const GameEvent& e) {
+        return e.kind == EventKind::ScriptSignal && e.text == kSignalCamera;
+    }));
 }
 
 TEST("mission: Steuerung Einhänger der Engine werden gerufen") {
@@ -312,8 +313,9 @@ TEST("mission: Steuerung Einhänger der Engine werden gerufen") {
     c.camera_release();
     c.set_hud_enabled(3);
     CHECK_EQ(c.locale_text(612), std::string("Zeile 612"));
-    const std::vector<std::string> want = {"spawn x.pow", "remove 5", "objective 612", "dialogue 1 SS 65", "music 10",
-                                           "effect 2 pos", "camera 563 10", "release", "hud 3"};
+    const std::vector<std::string> want = {"spawn x.pow",      "remove 5", "objective 612",
+                                           "dialogue 1 SS 65", "music 10", "effect 2 pos",
+                                           "camera 563 10",    "release",  "hud 3"};
     CHECK(calls == want);
     // Mit Einhänger keine Vorgaben: kein Dialogende und keine Kamerameldung von der Steuerung.
     c.create();
@@ -441,9 +443,9 @@ TEST("mission: Steuerung Debug-Befehl objectives") {
     const debug::Outcome r = (*h)(debug::Args{}, out);
     CHECK(r.kind() == debug::Outcome::Kind::Done);
     const std::vector<std::string> want = {
-        "level: C1M1A", "skript: PROBE", "ziel: 0",       "zielzeile: 612", "dialog: C1M1A_Dialogue_SS3",
-        "ausgang: läuft", "grund: -",    "zeit: 0.00",    "strike_team: 0/0", "hud: 0xffffffff",
-        "probe_a: 1",    "probe_b: zwei"};
+        "level: C1M1A",   "skript: PROBE", "ziel: 0",    "zielzeile: 612",   "dialog: C1M1A_Dialogue_SS3",
+        "ausgang: läuft", "grund: -",      "zeit: 0.00", "strike_team: 0/0", "hud: 0xffffffff",
+        "probe_a: 1",     "probe_b: zwei"};
     CHECK(out.lines() == want);
     // Abmelden beim Zerstören: Nach dem Ende einer zweiten Steuerung gilt wieder der Befehl der ersten.
     {

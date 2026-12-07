@@ -60,7 +60,9 @@ Screen* ScreenManager::screen(size_t index) const {
     return index < screens_.size() ? screens_[index].screen.get() : nullptr;
 }
 
-Screen* ScreenManager::top() const { return screens_.empty() ? nullptr : screens_.back().screen.get(); }
+Screen* ScreenManager::top() const {
+    return screens_.empty() ? nullptr : screens_.back().screen.get();
+}
 
 bool ScreenManager::closing(const Screen& screen) const {
     if (index_of(&screen) < 0) return false;
@@ -263,7 +265,8 @@ void ScreenManager::draw(Canvas& canvas) const {
     if (!game::fade_draws(fade_)) return;
     if (!fade_texture_) fade_texture_ = textures_ ? textures_(game::kFadeImagePath) : kNoTexture;
     const Argb alpha = static_cast<Argb>(game::fade_overlay_alpha(fade_)) << 24;
-    // ABWEICHUNG: Ohne fadeblank.ppm wird schwarz ohne Textur gezeichnet; mit 0xffffff ohne Textur wäre die Blende weiß.
+    // ABWEICHUNG: Ohne fadeblank.ppm wird schwarz ohne Textur gezeichnet; mit 0xffffff ohne Textur wäre die Blende
+    // weiß.
     const TextureId tex = *fade_texture_;
     canvas.quad(tex, fade_rect_, RectF{0, 0, 1, 1}, alpha | (tex != kNoTexture ? 0x00ffffffu : 0u));
 }

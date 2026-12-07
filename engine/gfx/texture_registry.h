@@ -50,7 +50,7 @@ struct StreamingTexture {
     BackendHandle handle = 0;  // 0: Anlegen fehlgeschlagen
     int width = 0;             // Bildgröße wie angefordert
     int height = 0;
-    float u_max = 1.0f;        // rechter bzw. unterer Rand des Bildes in Texturkoordinaten
+    float u_max = 1.0f;  // rechter bzw. unterer Rand des Bildes in Texturkoordinaten
     float v_max = 1.0f;
 };
 
@@ -82,24 +82,25 @@ enum class TextureState : uint8_t {
 };
 
 struct TextureSettings {
-    bool low_res_all = false;      // SPPD_SetLowResTextureState (owner+0x1b8), Vorgabe aus display_create_10003110
-    bool low_res_effects = true;   // SPPD_SetLowResEffectTextureState (owner+0x1bc), Vorgabe 1 aus display_create_10003110
-    bool preload = true;           // SPPD_EnableTexturePreLoad, Vorgabe 1 (0x100284a8)
-    bool mipmaps = true;           // Treibereinstellung AutoMipMap (owner+0x1a4); Vorgabe des Originals offen, Annahme an
+    bool low_res_all = false;  // SPPD_SetLowResTextureState (owner+0x1b8), Vorgabe aus display_create_10003110
+    bool low_res_effects =
+        true;             // SPPD_SetLowResEffectTextureState (owner+0x1bc), Vorgabe 1 aus display_create_10003110
+    bool preload = true;  // SPPD_EnableTexturePreLoad, Vorgabe 1 (0x100284a8)
+    bool mipmaps = true;  // Treibereinstellung AutoMipMap (owner+0x1a4); Vorgabe des Originals offen, Annahme an
     // ABWEICHUNG: Fehlt die "_l"-Datei (z.B. sprites/effects/terrain_c3m4_l.ppm), wird die volle Datei gelesen.
     // Was das Original dann zeichnet, ist offen (grafik-assets.md 7, Frage 3).
     bool fallback_to_full = true;
 };
 
 struct TextureInfo {
-    std::string name;      // Name nach den Regeln (mit "_l" und Ersatz), Schreibweise des ersten Aufrufs
-    std::string source;    // gelesene Datei: name, oder bei Fallback der Name ohne "_l"; leer, wenn keine Datei da ist
+    std::string name;    // Name nach den Regeln (mit "_l" und Ersatz), Schreibweise des ersten Aufrufs
+    std::string source;  // gelesene Datei: name, oder bei Fallback der Name ohne "_l"; leer, wenn keine Datei da ist
     TextureState state = TextureState::Registered;
-    bool alpha = false;    // Kopf "P7" (Flag 0x10)
+    bool alpha = false;  // Kopf "P7" (Flag 0x10)
     bool file_found = false;
-    int width = 0;         // aus dem Kopf, 0 ohne Datei
+    int width = 0;  // aus dem Kopf, 0 ohne Datei
     int height = 0;
-    int mip_levels = 0;    // hochgeladene Stufen über 0 (nur im Zustand Ready aussagekräftig)
+    int mip_levels = 0;  // hochgeladene Stufen über 0 (nur im Zustand Ready aussagekräftig)
     BackendHandle handle = 0;
     // Seit der Vorbereitung von Welle 7: Eintrag einer Streaming-Textur (create_streaming), ohne Datei. u_max/v_max wie
     // StreamingTexture; nach unload nicht wieder ladbar (Zustand Failed).
@@ -129,10 +130,10 @@ public:
     std::string resolve_name(std::string_view name) const;
 
     bool valid(TextureId id) const { return id != kNoTexture && id <= entries_.size(); }
-    size_t size() const { return entries_.size(); }  // vergebene Kennungen; die nächste ist size() + 1
-    const TextureInfo* info(TextureId id) const;      // nullptr bei ungültiger Kennung
-    bool is_alpha(TextureId id) const;                // Flag 0x10 (Kopf P7), ohne die Datei zu laden
-    TextureState state(TextureId id) const;           // ungültige Kennung: Failed
+    size_t size() const { return entries_.size(); }        // vergebene Kennungen; die nächste ist size() + 1
+    const TextureInfo* info(TextureId id) const;           // nullptr bei ungültiger Kennung
+    bool is_alpha(TextureId id) const;                     // Flag 0x10 (Kopf P7), ohne die Datei zu laden
+    TextureState state(TextureId id) const;                // ungültige Kennung: Failed
     const std::string& resolved_path(TextureId id) const;  // info()->name, leer bei ungültiger Kennung
 
     // Für den Renderer beim ersten Zeichnen (texture_slot_load_10010f40 aus bucket_draw_fans_10009c80): lädt, wenn
@@ -191,7 +192,7 @@ private:
     TextureSettings settings_;
     std::string compare_;
     std::string replace_;
-    std::vector<TextureInfo> entries_;                // Index = Kennung - 1
+    std::vector<TextureInfo> entries_;                 // Index = Kennung - 1
     std::unordered_map<std::string, TextureId> keys_;  // Schlüssel: normalisiert, klein
 };
 

@@ -38,10 +38,10 @@ int name_table_lookup(std::span<const NameId> names, std::string_view name);
 
 // Eine Box (B<n>) eines gebauten Rahmens.
 struct FrameBox {
-    int id = 0;                       // Feld 1 der Box (+0x08): 100/101/102 bei Knopfrahmen, sonst frei
-    RectF rect;                       // linke obere Ecke und Größe relativ zum Rahmen (Felder 2 bis 5)
-    TextureId texture = kNoTexture;   // kNoTexture: ohne Bild (UId < 0, UId ohne [T]-Abschnitt, Textur nicht geladen)
-    RectF uv;                         // u, v, u + du, v + dv (Felder 8 bis 11)
+    int id = 0;                      // Feld 1 der Box (+0x08): 100/101/102 bei Knopfrahmen, sonst frei
+    RectF rect;                      // linke obere Ecke und Größe relativ zum Rahmen (Felder 2 bis 5)
+    TextureId texture = kNoTexture;  // kNoTexture: ohne Bild (UId < 0, UId ohne [T]-Abschnitt, Textur nicht geladen)
+    RectF uv;                        // u, v, u + du, v + dv (Felder 8 bis 11)
 
     bool drawn() const { return texture != kNoTexture; }
 };

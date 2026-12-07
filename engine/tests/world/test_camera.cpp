@@ -43,14 +43,17 @@ Heightfield make_field(uint32_t cells_x, uint32_t cells_y, const std::function<f
     d.heights.resize(static_cast<size_t>(px) * py);
     for (uint32_t y = 0; y < py; ++y)
         for (uint32_t x = 0; x < px; ++x)
-            d.heights[static_cast<size_t>(y) * px + x] = f(static_cast<float>(x) * kGridStep, static_cast<float>(y) * kGridStep);
+            d.heights[static_cast<size_t>(y) * px + x] =
+                f(static_cast<float>(x) * kGridStep, static_cast<float>(y) * kGridStep);
     Heightfield h;
     const Status st = h.build(d);
     if (!st) test::fail(__FILE__, __LINE__, st.error());
     return h;
 }
 
-float hills(float x, float y) { return 5.0f + 3.0f * std::sin(x / 30.0f) * std::cos(y / 40.0f); }
+float hills(float x, float y) {
+    return 5.0f + 3.0f * std::sin(x / 30.0f) * std::cos(y / 40.0f);
+}
 
 render::ScreenVertex project(const CameraView& cv, vec3 world) {
     return render::project(render::derive_terms(cv.view), transform_point(cv.world_to_view, world));
@@ -241,8 +244,8 @@ TEST("world: Kamera Sichtpyramide in Welt und Sichtraum gleich (1000 Punkte)") {
     };
     int inside = 0, outside = 0, skipped = 0, compared = 0;
     for (int k = 0; k < 4; ++k) {
-        const input::CameraPose pose = pose_at(field, {100.0f, 100.0f, hills(100.0f, 100.0f)},
-                                               frand(-6.0f, 6.0f), frand(0.0f, 1.5707964f), frand(15.0f, 50.0f));
+        const input::CameraPose pose = pose_at(field, {100.0f, 100.0f, hills(100.0f, 100.0f)}, frand(-6.0f, 6.0f),
+                                               frand(0.0f, 1.5707964f), frand(15.0f, 50.0f));
         const CameraView cv = make_camera_view(pose, kW, kH);
         bool ok = false;
         const mat4 to_world = inverse(cv.world_to_view, &ok);
@@ -435,7 +438,7 @@ TEST("world: Kamera Zwischenbild zwischen zwei Ticks") {
     ctl.cut(cam.start_pose({120.0f, 100.0f}));
     Interpolated<input::CameraPose> pose;
     ctl.tick(1.0 / 30.0, cam);
-    ctl.publish(pose, 1);  // Sprung: reset
+    ctl.publish(pose, 1);     // Sprung: reset
     ctl.drag_rotate(10, 10);  // 0,1 rad Gieren und Nicken in einem Takt
     ctl.tick(1.0 / 30.0, cam);
     ctl.publish(pose, 2);
@@ -493,8 +496,8 @@ TEST("world: Kamera Konstanten und Levelwerte der Exe") {
 TEST("world: Kamera auf allen 25 Karten") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const char* const maps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6",
-                                "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6", "c2m7", "c3m1",
+    const char* const maps[] = {"c1m1a", "c1m1b", "c1m1c", "c1m1d", "c1m2", "c1m3", "c1m4",   "c1m5", "c1m6",
+                                "c1m7",  "c2m1",  "c2m2",  "c2m3",  "c2m4", "c2m5", "c2m6",   "c2m7", "c3m1",
                                 "c3m2",  "c3m3",  "c3m4",  "c3m5",  "c3m6", "c3m7", "endgame"};
     const files::FileSystem fs(dir);
     int done = 0;

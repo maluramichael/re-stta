@@ -1,10 +1,10 @@
 // Nachbauten aus D3D.dll, 0x10004000 bis 0x10007fff (Welle D3), Beleg ghidra/dump.py --modul D3D <adresse>.
 // Einrichtung des Treibers auf dem Display-Kontext: DirectDraw-Treiber, D3D-Geräte, Anzeigemodi, Z-Puffer- und
 // Texturformate aufzählen, filtern und anlegen. Ergebnis jedes DirectX-Aufrufs nach 0x10037ee4.
+#include "../../re/game/display_window.h"
+#include "../border_blur.h"
 #include "../hook.h"
 #include "../letterbox.h"
-#include "../border_blur.h"
-#include "../../re/game/display_window.h"
 
 #include <objbase.h>
 
@@ -29,23 +29,51 @@ R vcall(void* obj, int offset, A... args) {
 }
 
 // String, GUID bzw. Code (Rückruf) in der Original-DLL.
-const char* str(uint32_t va) { return &d3d::global<const char>(va); }
-const GUID* guid(uint32_t va) { return &d3d::global<const GUID>(va); }
-void* code(uint32_t va) { return &d3d::global<uint8_t>(va); }
+const char* str(uint32_t va) {
+    return &d3d::global<const char>(va);
+}
+const GUID* guid(uint32_t va) {
+    return &d3d::global<const GUID>(va);
+}
+void* code(uint32_t va) {
+    return &d3d::global<uint8_t>(va);
+}
 
-HRESULT& g_last_result() { return d3d::global<HRESULT>(0x10037ee4); }
+HRESULT& g_last_result() {
+    return d3d::global<HRESULT>(0x10037ee4);
+}
 
-auto dx_error_string_10002250() { return d3d::orig<const char* __cdecl(int)>(0x10002250); }
-auto driver_log_error_10002ac0() { return d3d::orig<int __cdecl(const char*, ...)>(0x10002ac0); }
-auto debug_printf_10016040() { return d3d::orig<int __cdecl(const char*, ...)>(0x10016040); }
-auto mem_alloc_10016440() { return d3d::orig<void* __cdecl(uint32_t)>(0x10016440); }
-auto mem_free_10016450() { return d3d::orig<int __cdecl(void*)>(0x10016450); }
-auto bpp_to_ddbd_100043a0() { return d3d::orig<uint32_t __cdecl(int)>(0x100043a0); }
-auto free_display_modes_10003ff0() { return d3d::orig<int __cdecl(void*)>(0x10003ff0); }
-auto free_driver_list_10003fa0() { return d3d::orig<int __cdecl(void*)>(0x10003fa0); }
+auto dx_error_string_10002250() {
+    return d3d::orig<const char* __cdecl(int)>(0x10002250);
+}
+auto driver_log_error_10002ac0() {
+    return d3d::orig<int __cdecl(const char*, ...)>(0x10002ac0);
+}
+auto debug_printf_10016040() {
+    return d3d::orig<int __cdecl(const char*, ...)>(0x10016040);
+}
+auto mem_alloc_10016440() {
+    return d3d::orig<void* __cdecl(uint32_t)>(0x10016440);
+}
+auto mem_free_10016450() {
+    return d3d::orig<int __cdecl(void*)>(0x10016450);
+}
+auto bpp_to_ddbd_100043a0() {
+    return d3d::orig<uint32_t __cdecl(int)>(0x100043a0);
+}
+auto free_display_modes_10003ff0() {
+    return d3d::orig<int __cdecl(void*)>(0x10003ff0);
+}
+auto free_driver_list_10003fa0() {
+    return d3d::orig<int __cdecl(void*)>(0x10003fa0);
+}
 // Import-Thunks (JMP [IAT]) der DLL.
-auto DirectDrawEnumerateExA() { return d3d::orig<HRESULT __stdcall(void*, void*, uint32_t)>(0x100159e0); }
-auto DirectDrawCreateEx() { return d3d::orig<HRESULT __stdcall(const GUID*, void**, const GUID*, void*)>(0x100159e6); }
+auto DirectDrawEnumerateExA() {
+    return d3d::orig<HRESULT __stdcall(void*, void*, uint32_t)>(0x100159e0);
+}
+auto DirectDrawCreateEx() {
+    return d3d::orig<HRESULT __stdcall(const GUID*, void**, const GUID*, void*)>(0x100159e6);
+}
 
 // Gemeinsames Ende der Aufzähl- und Anlegefunktionen: Fehlertext mit dem Text zum Code melden, 0 zurück.
 int report_failure(uint32_t message, HRESULT hr) {
@@ -121,7 +149,8 @@ D3D_HOOK(0x10004b90, query_d3d7_interface_10004b90, "8b 4c 24 04 8b 81 54 03 00 
 HRESULT __stdcall d3d_device_callback_10004be0(const char* desc, const char* name, const void* dd, void* ctx) {
     const size_t desc_len = std::strlen(desc) + 1;
     const size_t name_len = std::strlen(name) + 1;
-    auto* node = static_cast<uint8_t*>(d3d::orig<void* __cdecl(size_t, size_t)>(0x1001752b)(desc_len + name_len + 0x130, 1));
+    auto* node =
+        static_cast<uint8_t*>(d3d::orig<void* __cdecl(size_t, size_t)>(0x1001752b)(desc_len + name_len + 0x130, 1));
     if (!node) return 0;
     at<void*>(node, 0) = at<void*>(ctx, 0x390);
     at<void*>(ctx, 0x390) = node;
@@ -150,9 +179,9 @@ HRESULT __stdcall d3d_device_callback_10004be0(const char* desc, const char* nam
         if (at<uint32_t>(node, 0x118)) debug_printf_10016040()(str(0x1002731c));
         debug_printf_10016040()(str(0x100272e0), static_cast<unsigned>(at<uint16_t>(node, 0x11c)),
                                 static_cast<unsigned>(at<uint16_t>(node, 0x11e)));
-        debug_printf_10016040()(str(0x100272a4), static_cast<double>(at<float>(node, 0x120)),
-                                static_cast<double>(at<float>(node, 0x124)), static_cast<double>(at<float>(node, 0x128)),
-                                static_cast<double>(at<float>(node, 0x12c)));
+        debug_printf_10016040()(
+            str(0x100272a4), static_cast<double>(at<float>(node, 0x120)), static_cast<double>(at<float>(node, 0x124)),
+            static_cast<double>(at<float>(node, 0x128)), static_cast<double>(at<float>(node, 0x12c)));
         debug_printf_10016040()(str(0x10027294));
     }
     return 1;
@@ -250,8 +279,8 @@ D3D_HOOK(0x100048f0, display_mode_callback_100048f0, "6a 14 e8 49 1b 01 00");
 // FUNCTION: D3D 0x10004ae0
 int __cdecl enumerate_display_modes_10004ae0(void* ctx) {
     free_display_modes_10003ff0()(ctx);
-    HRESULT hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x20, 0u, static_cast<void*>(nullptr), ctx,
-                                         code(0x100048f0));
+    HRESULT hr = g_last_result() =
+        vcall(at<void*>(ctx, 0x354), 0x20, 0u, static_cast<void*>(nullptr), ctx, code(0x100048f0));
     if (hr < 0) return report_failure(0x10027204, hr);  // "Display enumeration failed (%s)..."
     return 1;
 }
@@ -314,8 +343,8 @@ D3D_HOOK(0x10007720, texture_format_probe_10007720, "51 56 8b 74 24 0c 8d 54 24 
 // {next, GUID (NULL -> GUID bei 0x10026ef0), Beschreibung, Name, Texte} vorn in die Treiberliste +0x380.
 // 0, wenn die Anforderung scheitert, sonst 1.
 // FUNCTION: D3D 0x10004640
-int __stdcall ddraw_enum_driver_callback_10004640(const GUID* id, const char* description, const char* name,
-                                                  void* ctx, void* /*monitor*/) {
+int __stdcall ddraw_enum_driver_callback_10004640(const GUID* id, const char* description, const char* name, void* ctx,
+                                                  void* /*monitor*/) {
     const uint32_t desc_size = static_cast<uint32_t>(std::strlen(description)) + 1;
     const uint32_t name_size = static_cast<uint32_t>(std::strlen(name)) + 1;
     uint32_t* node = static_cast<uint32_t*>(mem_alloc_10016440()(name_size + desc_size + 0x1c));
@@ -488,35 +517,75 @@ D3D_HOOK(0x100049c0, display_modes_filter_100049c0, "57 8b 7c 24 18 8b 87 94 03 
 // Einstellungen in der Registry.
 namespace {
 
-void*& g_display_context() { return d3d::global<void*>(0x100380ec); }
-int& g_surface_error_count_10038300() { return d3d::global<int>(0x10038300); }
-uint32_t& g_driver_heap_10038304() { return d3d::global<uint32_t>(0x10038304); }
+void*& g_display_context() {
+    return d3d::global<void*>(0x100380ec);
+}
+int& g_surface_error_count_10038300() {
+    return d3d::global<int>(0x10038300);
+}
+uint32_t& g_driver_heap_10038304() {
+    return d3d::global<uint32_t>(0x10038304);
+}
 
-auto get_dx_version_10002b00() { return d3d::orig<void __cdecl(DWORD*, DWORD*)>(0x10002b00); }
-auto purge_textures_100032d0() { return d3d::orig<int __cdecl(void*)>(0x100032d0); }
-auto display_mode_select_10004b30() { return d3d::orig<int __cdecl(void*)>(0x10004b30); }
-auto update_client_area_10004e20() { return d3d::orig<int __cdecl(void*)>(0x10004e20); }
-auto list390_select_by_guid_10004f00() { return d3d::orig<int __cdecl(void*)>(0x10004f00); }
-auto set_display_mode_10005000() { return d3d::orig<int __cdecl(void*)>(0x10005000); }
-auto list398_select_10005480() { return d3d::orig<int __cdecl(void*)>(0x10005480); }
-auto set_default_render_states_100058d0() { return d3d::orig<int __cdecl(void*)>(0x100058d0); }
-auto texture_table_free_10011390() { return d3d::orig<int __cdecl(uint32_t)>(0x10011390); }
-auto texture_set_preload_100116c0() { return d3d::orig<uint32_t __cdecl(uint32_t)>(0x100116c0); }
-auto list_init_10015e50() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50); }
-auto list_free_all_10015e70() { return d3d::orig<int __cdecl(uint32_t*)>(0x10015e70); }
-auto heap_create_10016460() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, const char*)>(0x10016460); }
-auto heap_alloc_10016510() { return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510); }
-auto return_0x10_10016820() { return d3d::orig<int __cdecl()>(0x10016820); }
-auto heap_overhead_10016830() { return d3d::orig<int __cdecl()>(0x10016830); }
+auto get_dx_version_10002b00() {
+    return d3d::orig<void __cdecl(DWORD*, DWORD*)>(0x10002b00);
+}
+auto purge_textures_100032d0() {
+    return d3d::orig<int __cdecl(void*)>(0x100032d0);
+}
+auto display_mode_select_10004b30() {
+    return d3d::orig<int __cdecl(void*)>(0x10004b30);
+}
+auto update_client_area_10004e20() {
+    return d3d::orig<int __cdecl(void*)>(0x10004e20);
+}
+auto list390_select_by_guid_10004f00() {
+    return d3d::orig<int __cdecl(void*)>(0x10004f00);
+}
+auto set_display_mode_10005000() {
+    return d3d::orig<int __cdecl(void*)>(0x10005000);
+}
+auto list398_select_10005480() {
+    return d3d::orig<int __cdecl(void*)>(0x10005480);
+}
+auto set_default_render_states_100058d0() {
+    return d3d::orig<int __cdecl(void*)>(0x100058d0);
+}
+auto texture_table_free_10011390() {
+    return d3d::orig<int __cdecl(uint32_t)>(0x10011390);
+}
+auto texture_set_preload_100116c0() {
+    return d3d::orig<uint32_t __cdecl(uint32_t)>(0x100116c0);
+}
+auto list_init_10015e50() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015e50);
+}
+auto list_free_all_10015e70() {
+    return d3d::orig<int __cdecl(uint32_t*)>(0x10015e70);
+}
+auto heap_create_10016460() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t, const char*)>(0x10016460);
+}
+auto heap_alloc_10016510() {
+    return d3d::orig<uint32_t __cdecl(uint32_t, uint32_t)>(0x10016510);
+}
+auto return_0x10_10016820() {
+    return d3d::orig<int __cdecl()>(0x10016820);
+}
+auto heap_overhead_10016830() {
+    return d3d::orig<int __cdecl()>(0x10016830);
+}
 
-constexpr HRESULT kSurfaceLost = static_cast<HRESULT>(0x887601c2);         // DDERR_SURFACELOST
-constexpr HRESULT kOutOfMemory = static_cast<HRESULT>(0x8007000e);         // E_OUTOFMEMORY
-constexpr HRESULT kOutOfVideoMemory = static_cast<HRESULT>(0x8876017c);    // DDERR_OUTOFVIDEOMEMORY
-constexpr HRESULT kWasStillDrawing = static_cast<HRESULT>(0x8876021c);     // DDERR_WASSTILLDRAWING
+constexpr HRESULT kSurfaceLost = static_cast<HRESULT>(0x887601c2);       // DDERR_SURFACELOST
+constexpr HRESULT kOutOfMemory = static_cast<HRESULT>(0x8007000e);       // E_OUTOFMEMORY
+constexpr HRESULT kOutOfVideoMemory = static_cast<HRESULT>(0x8876017c);  // DDERR_OUTOFVIDEOMEMORY
+constexpr HRESULT kWasStillDrawing = static_cast<HRESULT>(0x8876021c);   // DDERR_WASSTILLDRAWING
 constexpr HRESULT kBltStatusBusy = static_cast<HRESULT>(0x887601ae);
 
 // Display-Kontext des Anzeigeobjekts: [[obj + 0x74] + 8].
-uint8_t* display_of(void* obj) { return at<uint8_t*>(at<void*>(obj, 0x74), 8); }
+uint8_t* display_of(void* obj) {
+    return at<uint8_t*>(at<void*>(obj, 0x74), 8);
+}
 
 // COM-Zeiger im Feld offset freigeben (Release, Vtable +8) und das Feld auf 0.
 void release_field(void* obj, int offset) {
@@ -561,7 +630,8 @@ int __cdecl clear_surfaces_10004430(void* ctx) {
     uint32_t desc[0x1f] = {};
     desc[0] = 0x7c;
     const int fields[2] = {0x364, 0x368};
-    const uint32_t desc_failed[2] = {0x10026fd0, 0x10026f50};  // "[%d] Failure getting the surface ...", "... while ..."
+    const uint32_t desc_failed[2] = {0x10026fd0,
+                                     0x10026f50};  // "[%d] Failure getting the surface ...", "... while ..."
     for (int k = 0; k < 2; ++k) {
         const int field = fields[k];
         if (!at<void*>(ctx, field)) continue;
@@ -641,13 +711,17 @@ bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
     int dw = 0, dh = 0;
     desktop_size(&dw, &dh);
     const char* why = nullptr;
-    if (at(ctx, 0x1a0) != 1) why = "kein Vollbild";
-    else if (ddraw_wrapper()) why = "DirectDraw-Wrapper im Spielordner skaliert selbst";
-    else if (dw <= 0 || w <= 0 || h <= 0 || w > dw || h > dh) why = "Modus nicht kleiner als der Desktop";
-    else if (static_cast<long long>(w) * dh == static_cast<long long>(h) * dw) why = "gleiches Seitenverhältnis";
+    if (at(ctx, 0x1a0) != 1)
+        why = "kein Vollbild";
+    else if (ddraw_wrapper())
+        why = "DirectDraw-Wrapper im Spielordner skaliert selbst";
+    else if (dw <= 0 || w <= 0 || h <= 0 || w > dw || h > dh)
+        why = "Modus nicht kleiner als der Desktop";
+    else if (static_cast<long long>(w) * dh == static_cast<long long>(h) * dw)
+        why = "gleiches Seitenverhältnis";
     else if (!mode_listed(ctx, static_cast<uint32_t>(dw), static_cast<uint32_t>(dh), at<uint32_t>(ctx, 0x1cc)))
         why = "Desktop-Auflösung in dieser Farbtiefe nicht in der Modusliste";  // dann wie im Original strecken
-    static int last = -1;  // Entscheidung nur bei Wechsel ins Log
+    static int last = -1;                                                       // Entscheidung nur bei Wechsel ins Log
     const int key = why ? 0 : 1;
     if (key != last) {
         d3d::log("Menü mit Rand: %s (Modus %dx%d, Desktop %dx%d)\n", why ? why : "an", w, h, dw, dh);
@@ -659,9 +733,9 @@ bool d3d::letterbox_screen(void* ctx, int* screen_w, int* screen_h) {
     return true;
 }
 
-// ---- ABWEICHUNG (#3311, #3312, #3314,05.12.2026): Fenster und randlos. Im Fenstermodus (+0x1a0 == 0) legt das
-// erste driver_create das Fenster einmal an: Fenster mit Rahmen und Client exakt in der Launcher-Auflösung (passend in
-// die Arbeitsfläche des Monitors, sonst mit gleichem Seitenverhältnis kleiner) oder randlos über den ganzen Monitor
+// ---- ABWEICHUNG (#3311, #3312, #3314,05.12.2026): Fenster und randlos. Im Fenstermodus (+0x1a0 == 0) legt
+// das erste driver_create das Fenster einmal an: Fenster mit Rahmen und Client exakt in der Launcher-Auflösung (passend
+// in die Arbeitsfläche des Monitors, sonst mit gleichem Seitenverhältnis kleiner) oder randlos über den ganzen Monitor
 // (HKCU\Software\re-stta DisplayMode = 1). Danach bleibt die Größe beim Spieler: Moduswechsel (Menü 640x480, Einsatz)
 // fassen das Fenster nicht mehr an, das Fenster ist frei skalierbar. present_10004110 passt das Bild per d3d::fit
 // (Seitenverhältnis, ganzzahlig nach der 10-%-Regel) mittig in den Client ein und füllt den Rest schwarz. Der Mausfix
@@ -675,7 +749,8 @@ DWORD own_setting(const char* name, DWORD fallback) {
     DWORD v = fallback, size = sizeof v;
     HKEY k;
     if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, KEY_READ, &k) == ERROR_SUCCESS) {
-        if (RegQueryValueExA(k, name, nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) != ERROR_SUCCESS) v = fallback;
+        if (RegQueryValueExA(k, name, nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) != ERROR_SUCCESS)
+            v = fallback;
         RegCloseKey(k);
     }
     return v;
@@ -711,8 +786,8 @@ void window_first_setup(HWND hwnd, int w, int h) {
 namespace {
 struct BlurSurfaces {
     void* ddraw = nullptr;
-    void* low = nullptr;    // 160x120
-    void* big = nullptr;    // Client / 8
+    void* low = nullptr;  // 160x120
+    void* big = nullptr;  // Client / 8
     int big_w = 0, big_h = 0;
     bool failed = false;
 };
@@ -833,8 +908,8 @@ int __cdecl present_10004110(void* ctx) {
         static int last_key = 0;  // Änderung ins Log
         if (const int key = client.right * 7919 + client.bottom * 31 + src.right; key != last_key) {
             last_key = key;
-            d3d::log("Fenster: Bild %ldx%ld in Client %ldx%ld bei %d,%d als %dx%d\n", src.right, src.bottom, client.right,
-                     client.bottom, g_view.x, g_view.y, g_view.w, g_view.h);
+            d3d::log("Fenster: Bild %ldx%ld in Client %ldx%ld bei %d,%d als %dx%d\n", src.right, src.bottom,
+                     client.right, client.bottom, g_view.x, g_view.y, g_view.w, g_view.h);
         }
         RECT dst;
         SetRect(&dst, g_view.x, g_view.y, g_view.x + g_view.w, g_view.y + g_view.h);
@@ -847,7 +922,8 @@ int __cdecl present_10004110(void* ctx) {
         for (const d3d::Rect& b : bars) any_bar = any_bar || !b.empty();
         LARGE_INTEGER t0, t1;
         QueryPerformanceCounter(&t0);
-        const bool blurred = any_bar && !black && blur_update(ctx, at<void*>(ctx, 0x368), src, client.right, client.bottom);
+        const bool blurred =
+            any_bar && !black && blur_update(ctx, at<void*>(ctx, 0x368), src, client.right, client.bottom);
         static bool timed = false;
         if (blurred && !timed) {  // Kosten der Ränder: einmal das Mittel über die ersten 300 Bilder ins Log
             static long long sum = 0;
@@ -918,16 +994,16 @@ int __cdecl create_surfaces_10005040(void* ctx) {
         // Menü mit Rand (ABWEICHUNG oben): Vorderpuffer ohne Flip-Kette, Rückpuffer Spielgröße mit 3D-Gerät.
         g_box = d3d::letterbox(screen_w, screen_h, static_cast<int>(width), static_cast<int>(height));
         desc[0] = 0x7c;
-        desc[1] = 1;  // DDSD_CAPS
+        desc[1] = 1;         // DDSD_CAPS
         desc[0x1a] = 0x200;  // DDSCAPS_PRIMARYSURFACE
         hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, front, static_cast<void*>(nullptr));
         if (hr < 0) return create_surface_failure(hr, 0x10027764, 0x1002768c);
         desc[2] = height;
         desc[3] = width;
-        desc[1] = 7;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
+        desc[1] = 7;          // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
         desc[0x1a] = 0x2040;  // DDSCAPS_OFFSCREENPLAIN | DDSCAPS_3DDEVICE
-        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, &at<void*>(ctx, 0x368),
-                                     static_cast<void*>(nullptr));
+        hr = g_last_result() =
+            vcall(at<void*>(ctx, 0x354), 0x18, desc, &at<void*>(ctx, 0x368), static_cast<void*>(nullptr));
         if (hr < 0) return create_surface_failure(hr, 0x10027634, 0x10027550);
     } else if (at(ctx, 0x1a0) == 1) {
         desc[0] = 0x7c;
@@ -953,8 +1029,8 @@ int __cdecl create_surfaces_10005040(void* ctx) {
         desc[3] = at<uint32_t>(ctx, 0x1c4);
         desc[1] = 7;  // DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
         desc[0x1a] = 0x2040;
-        hr = g_last_result() = vcall(at<void*>(ctx, 0x354), 0x18, desc, &at<void*>(ctx, 0x368),
-                                     static_cast<void*>(nullptr));
+        hr = g_last_result() =
+            vcall(at<void*>(ctx, 0x354), 0x18, desc, &at<void*>(ctx, 0x368), static_cast<void*>(nullptr));
         // "CreateSurface for window back bu...", "There was not enough video memor..."
         if (hr < 0) return create_surface_failure(hr, 0x10027634, 0x10027550);
         void** clipper = &at<void*>(ctx, 0x360);
@@ -1089,15 +1165,14 @@ int __cdecl prefs_load_10005cc0(void* ctx) {
                 WideCharToMultiByte(0, 0, wide, -1, text, 0x800, nullptr, nullptr);
                 debug_printf_10016040()(str(0x10027dec), text);  // "[D3D]: Driver GUID: [%s]"
                 if (RegCreateKeyExA(display, text, 0, nullptr, 0, 0x2001f, nullptr, &guid_key, &disposition) == 0 &&
-                    RegCreateKeyExA(guid_key, str(0x10027c68), 0, nullptr, 0, 0x2001f, nullptr, &prefs,
-                                    &disposition) == 0) {
+                    RegCreateKeyExA(guid_key, str(0x10027c68), 0, nullptr, 0, 0x2001f, nullptr, &prefs, &disposition) ==
+                        0) {
                     int r = 1;
                     // Name, Feld, Logzeile ("[D3D]: REG> FULLSCREEN: [%d]" usw.)
-                    const uint32_t values[8][3] = {
-                        {0x10027c5c, 0x1a0, 0x10027dcc}, {0x10027c54, 0x1c4, 0x10027db0},
-                        {0x10027c4c, 0x1c8, 0x10027d94}, {0x10027c48, 0x1cc, 0x10027d7c},
-                        {0x10027c40, 0x1d4, 0x10027d64}, {0x10027c38, 0x1d0, 0x10027d48},
-                        {0x10027c30, 0x1b0, 0x10027d2c}, {0x10027c24, 0x1a4, 0x10027d0c}};
+                    const uint32_t values[8][3] = {{0x10027c5c, 0x1a0, 0x10027dcc}, {0x10027c54, 0x1c4, 0x10027db0},
+                                                   {0x10027c4c, 0x1c8, 0x10027d94}, {0x10027c48, 0x1cc, 0x10027d7c},
+                                                   {0x10027c40, 0x1d4, 0x10027d64}, {0x10027c38, 0x1d0, 0x10027d48},
+                                                   {0x10027c30, 0x1b0, 0x10027d2c}, {0x10027c24, 0x1a4, 0x10027d0c}};
                     for (const auto& v : values) {
                         size = 4;
                         if (RegQueryValueExA(prefs, str(v[0]), nullptr, &type, &at<BYTE>(ctx, static_cast<int>(v[1])),
@@ -1145,9 +1220,15 @@ D3D_HOOK(0x10005cc0, prefs_load_10005cc0, "b8 20 18 00 00 e8 16 19 01 00");
 // (2) beendet mit 0; Befehl 3 setzt LB_SETCURSEL 3 und meldet 0 (nicht behandelt), wie im Original.
 namespace {
 
-auto crt_sprintf_100174b0() { return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0); }
-auto display_mode_find_100066c0() { return d3d::orig<uint32_t* __cdecl(uint32_t, uint32_t, uint32_t)>(0x100066c0); }
-auto list398_pick_max_100069e0() { return d3d::orig<uint32_t* __cdecl()>(0x100069e0); }
+auto crt_sprintf_100174b0() {
+    return d3d::orig<int __cdecl(char*, const char*, ...)>(0x100174b0);
+}
+auto display_mode_find_100066c0() {
+    return d3d::orig<uint32_t* __cdecl(uint32_t, uint32_t, uint32_t)>(0x100066c0);
+}
+auto list398_pick_max_100069e0() {
+    return d3d::orig<uint32_t* __cdecl()>(0x100069e0);
+}
 auto crt_qsort_1001760f() {
     return d3d::orig<void __cdecl(void*, size_t, size_t, int(__cdecl*)(const void*, const void*))>(0x1001760f);
 }
@@ -1218,20 +1299,20 @@ INT_PTR __stdcall configure_mode_dialog_10006160(HWND dlg, UINT msg, WPARAM wpar
     }
     if (msg != WM_COMMAND) return 0;
     switch (LOWORD(wparam)) {
-    case 1:
-        at<uint32_t>(ctx, 0x1a0) = 1;
-        at<uint32_t>(ctx, 0x1a4) = SendMessageA(GetDlgItem(dlg, 0x3e9), BM_GETCHECK, 0, 0) != 0;
-        at<uint32_t>(ctx, 0x1a8) = 0;
-        d3d::global<uint32_t>(0x100382f4) = 0;
-        at<uint32_t>(ctx, 0x1d4) = SendMessageA(GetDlgItem(dlg, 0x3f0), BM_GETCHECK, 0, 0) ? 0x20 : 0x10;
-        at<uint32_t>(ctx, 0x1b0) = 0;
-        EndDialog(dlg, 1);
-        return 1;
-    case 2:
-        EndDialog(dlg, 0);
-        return 1;
-    default:
-        return 0;
+        case 1:
+            at<uint32_t>(ctx, 0x1a0) = 1;
+            at<uint32_t>(ctx, 0x1a4) = SendMessageA(GetDlgItem(dlg, 0x3e9), BM_GETCHECK, 0, 0) != 0;
+            at<uint32_t>(ctx, 0x1a8) = 0;
+            d3d::global<uint32_t>(0x100382f4) = 0;
+            at<uint32_t>(ctx, 0x1d4) = SendMessageA(GetDlgItem(dlg, 0x3f0), BM_GETCHECK, 0, 0) ? 0x20 : 0x10;
+            at<uint32_t>(ctx, 0x1b0) = 0;
+            EndDialog(dlg, 1);
+            return 1;
+        case 2:
+            EndDialog(dlg, 0);
+            return 1;
+        default:
+            return 0;
     }
 }
 D3D_HOOK(0x10006160, configure_mode_dialog_10006160, "8b 44 24 08 55 2d 10 01 00 00");
@@ -1252,27 +1333,27 @@ INT_PTR __stdcall configure_driver_dialog_100062d0(HWND dlg, UINT msg, WPARAM wp
     }
     if (msg != WM_COMMAND) return 0;
     switch (LOWORD(wparam)) {
-    case 1: {
-        uint8_t* e = selected_entry(dlg, 0x3ec, 0x380, -1);
-        if (!e) {
-            EndDialog(dlg, 0);
+        case 1: {
+            uint8_t* e = selected_entry(dlg, 0x3ec, 0x380, -1);
+            if (!e) {
+                EndDialog(dlg, 0);
+                return 1;
+            }
+            std::memcpy(&at<uint8_t>(ctx, 0x190), e + 4, 16);
+            if (std::memcmp(&at<uint8_t>(ctx, 0x190), guid(0x10026ef0), 16) != 0) {
+                const int answer = MessageBoxA(dlg, str(0x10027e78), str(0x10027edc), MB_YESNO | MB_ICONQUESTION);
+                at<uint32_t>(g_display_context(), 0x1a4) = answer == IDYES;
+            }
+            EndDialog(dlg, 1);
             return 1;
         }
-        std::memcpy(&at<uint8_t>(ctx, 0x190), e + 4, 16);
-        if (std::memcmp(&at<uint8_t>(ctx, 0x190), guid(0x10026ef0), 16) != 0) {
-            const int answer = MessageBoxA(dlg, str(0x10027e78), str(0x10027edc), MB_YESNO | MB_ICONQUESTION);
-            at<uint32_t>(g_display_context(), 0x1a4) = answer == IDYES;
-        }
-        EndDialog(dlg, 1);
-        return 1;
-    }
-    case 2:
-        EndDialog(dlg, 0);
-        return 1;
-    case 3:
-        return select_third(dlg, 0x3ec);
-    default:
-        return 0;
+        case 2:
+            EndDialog(dlg, 0);
+            return 1;
+        case 3:
+            return select_third(dlg, 0x3ec);
+        default:
+            return 0;
     }
 }
 D3D_HOOK(0x100062d0, configure_driver_dialog_100062d0, "8b 44 24 08 53 56 2d 10 01 00 00");
@@ -1306,23 +1387,23 @@ INT_PTR __stdcall configure_device_dialog_100064a0(HWND dlg, UINT msg, WPARAM wp
     }
     if (msg != WM_COMMAND) return 0;
     switch (LOWORD(wparam)) {
-    case 1: {
-        uint8_t* e = selected_entry(dlg, 0x3ed, 0x390, -1);
-        if (!e) {
-            EndDialog(dlg, 0);
+        case 1: {
+            uint8_t* e = selected_entry(dlg, 0x3ed, 0x390, -1);
+            if (!e) {
+                EndDialog(dlg, 0);
+                return 1;
+            }
+            std::memcpy(&at<uint8_t>(g_display_context(), 0x180), e + 0xf8, 16);
+            EndDialog(dlg, 1);
             return 1;
         }
-        std::memcpy(&at<uint8_t>(g_display_context(), 0x180), e + 0xf8, 16);
-        EndDialog(dlg, 1);
-        return 1;
-    }
-    case 2:
-        EndDialog(dlg, 0);
-        return 1;
-    case 3:
-        return select_third(dlg, 0x3ed);
-    default:
-        return 0;
+        case 2:
+            EndDialog(dlg, 0);
+            return 1;
+        case 3:
+            return select_third(dlg, 0x3ed);
+        default:
+            return 0;
     }
 }
 D3D_HOOK(0x100064a0, configure_device_dialog_100064a0, "8b 44 24 08 56 2d 10 01 00 00");
@@ -1377,23 +1458,23 @@ INT_PTR __stdcall configure_display_mode_dialog_10006700(HWND dlg, UINT msg, WPA
     }
     if (msg != WM_COMMAND) return 0;
     switch (LOWORD(wparam)) {
-    case 1: {
-        uint8_t* e = selected_entry(dlg, 0x3ee, 0x388, 0x10);
-        if (!e) {
-            EndDialog(dlg, 0);
+        case 1: {
+            uint8_t* e = selected_entry(dlg, 0x3ee, 0x388, 0x10);
+            if (!e) {
+                EndDialog(dlg, 0);
+                return 1;
+            }
+            take(reinterpret_cast<uint32_t*>(e));
+            EndDialog(dlg, 1);
             return 1;
         }
-        take(reinterpret_cast<uint32_t*>(e));
-        EndDialog(dlg, 1);
-        return 1;
-    }
-    case 2:
-        EndDialog(dlg, 0);
-        return 1;
-    case 3:
-        return select_third(dlg, 0x3ee);
-    default:
-        return 0;
+        case 2:
+            EndDialog(dlg, 0);
+            return 1;
+        case 3:
+            return select_third(dlg, 0x3ee);
+        default:
+            return 0;
     }
 }
 D3D_HOOK(0x10006700, configure_display_mode_dialog_10006700, "8b 44 24 08 53 56 2d 10 01 00 00");
@@ -1425,23 +1506,23 @@ INT_PTR __stdcall configure_zbuffer_dialog_10006a20(HWND dlg, UINT msg, WPARAM w
     }
     if (msg != WM_COMMAND) return 0;
     switch (LOWORD(wparam)) {
-    case 1: {
-        uint8_t* e = selected_entry(dlg, 0x3ef, 0x398, 0x2c);
-        if (!e) {
-            EndDialog(dlg, 0);
+        case 1: {
+            uint8_t* e = selected_entry(dlg, 0x3ef, 0x398, 0x2c);
+            if (!e) {
+                EndDialog(dlg, 0);
+                return 1;
+            }
+            at<uint32_t>(g_display_context(), 0x1d0) = at<uint32_t>(e, 0x10);
+            EndDialog(dlg, 1);
             return 1;
         }
-        at<uint32_t>(g_display_context(), 0x1d0) = at<uint32_t>(e, 0x10);
-        EndDialog(dlg, 1);
-        return 1;
-    }
-    case 2:
-        EndDialog(dlg, 0);
-        return 1;
-    case 3:
-        return select_third(dlg, 0x3ef);
-    default:
-        return 0;
+        case 2:
+            EndDialog(dlg, 0);
+            return 1;
+        case 3:
+            return select_third(dlg, 0x3ef);
+        default:
+            return 0;
     }
 }
 D3D_HOOK(0x10006a20, configure_zbuffer_dialog_10006a20, "8b 44 24 08 53 56 2d 10 01 00 00");
@@ -1494,15 +1575,33 @@ int __cdecl log_dx_version_10006ec0() {
     const char* os = str(platform == 1 ? 0x100280fc : platform == 2 ? 0x1002810c : 0x1002811c);
     uint32_t dx;
     switch (version) {
-        case 0: dx = 0x100280d0; break;      // "Dx: No DirectX installed"
-        case 0x100: dx = 0x100280ec; break;  // "Dx: DirectX 1"
-        case 0x200: dx = 0x100280c0; break;
-        case 0x300: dx = 0x100280b0; break;
-        case 0x500: dx = 0x100280a0; break;
-        case 0x600: dx = 0x10028040; break;
-        case 0x601: dx = 0x10028050; break;  // "Dx: DirectX 6.1"
-        case 0x700: dx = 0x10028060; break;  // "Dx: DirectX 7 or better"
-        default: dx = 0x10028078; break;     // "Unknown version of DirectX insta..."
+        case 0:
+            dx = 0x100280d0;
+            break;  // "Dx: No DirectX installed"
+        case 0x100:
+            dx = 0x100280ec;
+            break;  // "Dx: DirectX 1"
+        case 0x200:
+            dx = 0x100280c0;
+            break;
+        case 0x300:
+            dx = 0x100280b0;
+            break;
+        case 0x500:
+            dx = 0x100280a0;
+            break;
+        case 0x600:
+            dx = 0x10028040;
+            break;
+        case 0x601:
+            dx = 0x10028050;
+            break;  // "Dx: DirectX 6.1"
+        case 0x700:
+            dx = 0x10028060;
+            break;  // "Dx: DirectX 7 or better"
+        default:
+            dx = 0x10028078;
+            break;  // "Unknown version of DirectX insta..."
     }
     char text[0x100];
     const size_t os_len = std::strlen(os);
@@ -1531,10 +1630,11 @@ int __cdecl driver_create_10007020(void* obj, uint32_t window) {
     const int unit = return_0x10_10016820()();
     const uint32_t driver_size = static_cast<uint32_t>(unit * 3 + overhead * 4 + 0x387520);
     const uint32_t driver_mem = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(mem_alloc_10016440()(driver_size)));
-    at<uint32_t>(ctx, 0x108) = heap_create_10016460()(driver_mem, driver_size, str(0x10028270));  // "SPPDD3D_DriverBlock"
-    const uint32_t blocks[3][3] = {{0x927c0, 0x10028258, 0x10c},    // "SPPDD3D_GeneralBlock"
-                                   {0x186a0, 0x1002823c, 0x110},    // "SPPDD3D_TextureNamesBlock"
-                                   {0x2dc6c0, 0x10028224, 0x114}};  // "SPPDD3D_TextureBlock"
+    at<uint32_t>(ctx, 0x108) =
+        heap_create_10016460()(driver_mem, driver_size, str(0x10028270));  // "SPPDD3D_DriverBlock"
+    const uint32_t blocks[3][3] = {{0x927c0, 0x10028258, 0x10c},           // "SPPDD3D_GeneralBlock"
+                                   {0x186a0, 0x1002823c, 0x110},           // "SPPDD3D_TextureNamesBlock"
+                                   {0x2dc6c0, 0x10028224, 0x114}};         // "SPPDD3D_TextureBlock"
     for (const auto& b : blocks) {
         const uint32_t size = static_cast<uint32_t>(heap_overhead_10016830()()) + b[0];
         const uint32_t alloc_size = static_cast<uint32_t>(heap_overhead_10016830()()) + b[0];

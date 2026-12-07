@@ -19,8 +19,7 @@ static const sha_u32 sha256_k[64] = {
 
 #define SHA_ROR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
 
-static void sha256_block(sha_u32 h[8], const unsigned char *p)
-{
+static void sha256_block(sha_u32 h[8], const unsigned char* p) {
     sha_u32 w[64], a, b, c, d, e, f, g, hh, t1, t2;
     int i;
     for (i = 0; i < 16; i++)
@@ -30,20 +29,40 @@ static void sha256_block(sha_u32 h[8], const unsigned char *p)
         sha_u32 s1 = SHA_ROR(w[i - 2], 17) ^ SHA_ROR(w[i - 2], 19) ^ (w[i - 2] >> 10);
         w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
-    a = h[0]; b = h[1]; c = h[2]; d = h[3]; e = h[4]; f = h[5]; g = h[6]; hh = h[7];
+    a = h[0];
+    b = h[1];
+    c = h[2];
+    d = h[3];
+    e = h[4];
+    f = h[5];
+    g = h[6];
+    hh = h[7];
     for (i = 0; i < 64; i++) {
         t1 = hh + (SHA_ROR(e, 6) ^ SHA_ROR(e, 11) ^ SHA_ROR(e, 25)) + ((e & f) ^ (~e & g)) + sha256_k[i] + w[i];
         t2 = (SHA_ROR(a, 2) ^ SHA_ROR(a, 13) ^ SHA_ROR(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
-        hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+        hh = g;
+        g = f;
+        f = e;
+        e = d + t1;
+        d = c;
+        c = b;
+        b = a;
+        a = t1 + t2;
     }
-    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+    h[5] += f;
+    h[6] += g;
+    h[7] += hh;
 }
 
 /* hex: 65 Zeichen (64 Kleinbuchstaben-Hex plus 0) */
-static void sha256_hex(const unsigned char *data, unsigned int len, char hex[65])
-{
+static void sha256_hex(const unsigned char* data, unsigned int len, char hex[65]) {
     static const char digits[] = "0123456789abcdef";
-    sha_u32 h[8] = { 0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19 };
+    sha_u32 h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     unsigned char tail[128];
     unsigned int i, rest = len % 64, tail_len = rest < 56 ? 64 : 128;
     unsigned long long bits = (unsigned long long)len * 8;

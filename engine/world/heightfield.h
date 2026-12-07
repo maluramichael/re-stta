@@ -23,18 +23,22 @@ namespace restta::world {
 inline constexpr uint32_t kDefaultPointColour = 0xff6d6f65u;
 
 struct HeightfieldDesc {
-    uint32_t cells_x = 0;                 // TERI+0x14
-    uint32_t cells_y = 0;                 // TERI+0x18
-    float step = kGridStep;               // Gitterschritt in m (TERI+0x1c mal 0.01)
-    vec3 offset;                          // TERI+0x20..0x28 mal 0.01, in allen Karten 0
-    std::vector<float> heights;           // in m, (4·cells_x+1)·(4·cells_y+1), x innen
-    std::vector<uint32_t> colours;        // 0xAARRGGBB je Punkt; leer: kDefaultPointColour
-    std::vector<uint32_t> surface;        // je Zelle (cells_x·cells_y): Bits 0..28 Material, 29..31 Ausrichtung; leer: 0
+    uint32_t cells_x = 0;           // TERI+0x14
+    uint32_t cells_y = 0;           // TERI+0x18
+    float step = kGridStep;         // Gitterschritt in m (TERI+0x1c mal 0.01)
+    vec3 offset;                    // TERI+0x20..0x28 mal 0.01, in allen Karten 0
+    std::vector<float> heights;     // in m, (4·cells_x+1)·(4·cells_y+1), x innen
+    std::vector<uint32_t> colours;  // 0xAARRGGBB je Punkt; leer: kDefaultPointColour
+    std::vector<uint32_t> surface;  // je Zelle (cells_x·cells_y): Bits 0..28 Material, 29..31 Ausrichtung; leer: 0
 };
 
 // Teile eines Oberflächenwerts (TSUR, fn_545d60 STTA 0x545d60).
-constexpr uint32_t surface_material(uint32_t v) { return v & 0x1fffffffu; }
-constexpr uint32_t surface_orientation(uint32_t v) { return v >> 29; }
+constexpr uint32_t surface_material(uint32_t v) {
+    return v & 0x1fffffffu;
+}
+constexpr uint32_t surface_orientation(uint32_t v) {
+    return v >> 29;
+}
 // Oberflächen-UV des Punkts (Zeile row, Spalte col, je 0..4) im 5 x 5-Block einer Zelle für die Ausrichtung
 // orientation (0..7 = Bits 29..31 des Oberflächenwerts), Regel aus grid_tables_init_543c70 STTA 0x543c70.
 vec2 surface_uv(uint32_t orientation, int row, int col);
@@ -43,9 +47,9 @@ vec2 surface_uv(uint32_t orientation, int row, int col);
 uint8_t edge_fade_for_distance(int d);
 
 struct HeightfieldHit {
-    float t = 0.0f;        // Strahlparameter
+    float t = 0.0f;  // Strahlparameter
     vec3 point;
-    vec3 normal;           // Normale des getroffenen Dreiecks (z > 0)
+    vec3 normal;  // Normale des getroffenen Dreiecks (z > 0)
     uint32_t square_x = 0, square_y = 0;
 };
 

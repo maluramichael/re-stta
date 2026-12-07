@@ -33,12 +33,12 @@ using namespace restta::render;
 
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
-constexpr Argb kBackground = 0xff808080;      // Grau 128
-constexpr Argb kTestColour = 0x804080c0;      // Alpha 128, R 64, G 128, B 192
-constexpr Argb kProbeColour = 0xff00ff00;     // Grün, Mischart 1
+constexpr Argb kBackground = 0xff808080;   // Grau 128
+constexpr Argb kTestColour = 0x804080c0;   // Alpha 128, R 64, G 128, B 192
+constexpr Argb kProbeColour = 0xff00ff00;  // Grün, Mischart 1
 constexpr Argb kRed = 0xffff0000;
 constexpr Argb kBlue = 0xff0000ff;
-constexpr int kTolerance = 3;                 // je Kanal, Rundung beim Mischen
+constexpr int kTolerance = 3;  // je Kanal, Rundung beim Mischen
 
 struct Options {
     int max_frames = 0;
@@ -48,9 +48,12 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     return o;
 }
@@ -94,16 +97,26 @@ Mesh rect(float x0, float y0, float x1, float y1, float depth, Argb c, uint8_t f
 
 float factor(BlendFactor f, int ch, const float s[4], const float d[4]) {
     switch (f) {
-    case BlendFactor::Zero: return 0.0f;
-    case BlendFactor::One: return 1.0f;
-    case BlendFactor::SrcColor: return s[ch];
-    case BlendFactor::OneMinusSrcColor: return 1.0f - s[ch];
-    case BlendFactor::SrcAlpha: return s[3];
-    case BlendFactor::OneMinusSrcAlpha: return 1.0f - s[3];
-    case BlendFactor::DstAlpha: return d[3];
-    case BlendFactor::OneMinusDstAlpha: return 1.0f - d[3];
-    case BlendFactor::DstColor: return d[ch];
-    case BlendFactor::OneMinusDstColor: return 1.0f - d[ch];
+        case BlendFactor::Zero:
+            return 0.0f;
+        case BlendFactor::One:
+            return 1.0f;
+        case BlendFactor::SrcColor:
+            return s[ch];
+        case BlendFactor::OneMinusSrcColor:
+            return 1.0f - s[ch];
+        case BlendFactor::SrcAlpha:
+            return s[3];
+        case BlendFactor::OneMinusSrcAlpha:
+            return 1.0f - s[3];
+        case BlendFactor::DstAlpha:
+            return d[3];
+        case BlendFactor::OneMinusDstAlpha:
+            return 1.0f - d[3];
+        case BlendFactor::DstColor:
+            return d[ch];
+        case BlendFactor::OneMinusDstColor:
+            return 1.0f - d[ch];
     }
     return 0.0f;
 }
@@ -135,8 +148,10 @@ struct Checker {
         record(pass, what, x, y, got, want);
     }
     void record(bool pass, const char* what, int x, int y, Argb got, Argb want) {
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         if (verbose || !pass) {
             rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s bei (%d,%d): %u,%u,%u erwartet %u,%u,%u",
                         pass ? "ok    " : "Fehler", what, x, y, unsigned(argb_r(got)), unsigned(argb_g(got)),
@@ -144,9 +159,12 @@ struct Checker {
         }
     }
     void plain(bool pass, const char* what) {
-        if (pass) ++ok;
-        else ++failed;
-        if (verbose || !pass) rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", what);
+        if (pass)
+            ++ok;
+        else
+            ++failed;
+        if (verbose || !pass)
+            rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", what);
     }
 };
 
@@ -185,7 +203,8 @@ void case_blend(Context& c, const char* name, BlendMode mode, bool pass5) {
     const Argb mixed = blend(st, kTestColour, kBackground);
     std::string what = std::string(name) + ": Farbe nach dem Mischen";
     c.expect(what.c_str(), 160, 240, mixed);
-    what = std::string(name) + (st.depth_write ? ": Tiefe geschrieben, Probe verdeckt" : ": keine Tiefe, Probe sichtbar");
+    what =
+        std::string(name) + (st.depth_write ? ": Tiefe geschrieben, Probe verdeckt" : ": keine Tiefe, Probe sichtbar");
     c.expect(what.c_str(), 480, 240, st.depth_write ? mixed : kProbeColour);
     what = std::string(name) + ": Hintergrund";
     c.expect(what.c_str(), 320, 60, kBackground);
@@ -213,8 +232,10 @@ void case_backface(Context& c, bool cull) {
     m.i = {0, 1, 2};
     c.check->plain(culled_cw(m.v[0], m.v[1], m.v[2]), "Rückseite: Dreieck A B C läuft im Uhrzeigersinn");
     c.draw(m, blend_state(BlendMode::Opaque1, false), cull);
-    if (cull) c.expect("Rückseite mit Cull: Dreieck verschwindet", 320, 283, kBackground);
-    else c.expect("Rückseite ohne Cull: Dreieck erscheint", 320, 283, kRed);
+    if (cull)
+        c.expect("Rückseite mit Cull: Dreieck verschwindet", 320, 283, kBackground);
+    else
+        c.expect("Rückseite ohne Cull: Dreieck erscheint", 320, 283, kRed);
     c.expect("Rückseite: außerhalb", 60, 60, kBackground);
 }
 
@@ -237,10 +258,14 @@ void case_letterbox(Context& c) {
     const ViewportRect vp = c.gl->viewport();
     c.check->plain(vp == (ViewportRect{0, 60, 640, 360}), "Briefkasten: Viewport (0,60,640,360)");
     const Argb black = 0xff000000;
-    struct P { int y; Argb want; const char* what; };
-    const P pts[] = {{0, black, "Briefkasten: Rand oben"},     {59, black, "Briefkasten: letzte Randzeile oben"},
+    struct P {
+        int y;
+        Argb want;
+        const char* what;
+    };
+    const P pts[] = {{0, black, "Briefkasten: Rand oben"},         {59, black, "Briefkasten: letzte Randzeile oben"},
                      {60, kRed, "Briefkasten: erste Zeile innen"}, {419, kRed, "Briefkasten: letzte Zeile innen"},
-                     {420, black, "Briefkasten: Rand unten"},  {479, black, "Briefkasten: unterste Zeile"}};
+                     {420, black, "Briefkasten: Rand unten"},      {479, black, "Briefkasten: unterste Zeile"}};
     for (const P& p : pts) c.check->colour(p.what, 320, p.y, c.gl->read_pixel(320, p.y), p.want);
 }
 
@@ -288,9 +313,16 @@ const Case kCases[] = {
 constexpr int kCaseCount = static_cast<int>(sizeof(kCases) / sizeof(kCases[0]));
 
 void check_version_parser(Checker& check) {
-    struct V { const char* text; int major, minor; };
-    const V vs[] = {{"2.1.2", 2, 1}, {"4.6.0 NVIDIA 566.36", 4, 6}, {"1.20 NVIDIA via Cg compiler", 1, 20},
-                    {"2.0", 2, 0}, {"", 0, 0}, {"kaputt", 0, 0}};
+    struct V {
+        const char* text;
+        int major, minor;
+    };
+    const V vs[] = {{"2.1.2", 2, 1},
+                    {"4.6.0 NVIDIA 566.36", 4, 6},
+                    {"1.20 NVIDIA via Cg compiler", 1, 20},
+                    {"2.0", 2, 0},
+                    {"", 0, 0},
+                    {"kaputt", 0, 0}};
     for (const V& v : vs) {
         const GlVersion g = parse_gl_version(v.text);
         const std::string what = std::string("Versionstext \"") + v.text + "\" ergibt " + std::to_string(v.major) +
@@ -370,8 +402,9 @@ int restta_main(int argc, char** argv) {
     backend.shutdown();
     window.close();
     const bool pass = check.failed == 0 && missing == 0;
-    rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "Ende nach %d Bildern: %d Prüfungen ok, %d Fehler, %d Fälle fehlen: %s",
-                frames, check.ok, check.failed, missing, pass ? "alles ok" : "FEHLER");
+    rlog::write(pass ? rlog::Level::Info : rlog::Level::Error,
+                "Ende nach %d Bildern: %d Prüfungen ok, %d Fehler, %d Fälle fehlen: %s", frames, check.ok, check.failed,
+                missing, pass ? "alles ok" : "FEHLER");
     rlog::close();
     return pass ? 0 : 1;
 }

@@ -192,7 +192,8 @@ struct Run {
     }
     void order(OrderKind k) {
         ++serial;
-        host.events_.push(EventKind::OrderIssued, cadet, kNoUnit, static_cast<int32_t>(k), static_cast<int32_t>(serial));
+        host.events_.push(EventKind::OrderIssued, cadet, kNoUnit, static_cast<int32_t>(k),
+                          static_cast<int32_t>(serial));
         step();
     }
     int count(std::string_view line) const {

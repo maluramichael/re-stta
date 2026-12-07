@@ -179,7 +179,7 @@ TEST("ui: ingame Sprechkopf zeichnet Gesicht und Beschriftung nur während eines
     const auto faces = quads_with(c1, icons);
     REQUIRE(faces.size() == 1);
     CHECK(faces[0].dst == ui::RectF::xywh(x + 189.0f, y + 7.0f, 60.0f, 62.0f));  // Box 1, Größe des Symbols
-    CHECK_EQ(faces[0].colour, 0x7fffffffu);  // (int)(0.5 · 255) = 127
+    CHECK_EQ(faces[0].colour, 0x7fffffffu);                                      // (int)(0.5 · 255) = 127
     REQUIRE(t1.drawn.size() == 1);
     CHECK_EQ(t1.drawn[0].text, std::string("Sprecher"));
     CHECK_NEAR(t1.drawn[0].x, x + 180.0f, 1e-4);  // rechte Kante von Box 2
@@ -269,10 +269,10 @@ TEST("ui: ingame Leiste zeichnet Gesicht und Rang je Platz") {
                       [&](const ui::DrawCall& q) { return q.dst == ui::RectF::xywh(41, 56, 64, 64); }));
     // Debug-Zeilen
     const std::vector<std::string> lines = f.hud.debug_lines();
-    CHECK(std::find(lines.begin(), lines.end(), std::string("leiste: platz 1 einheit 1 gesicht 2 bild rang 3 symbol")) !=
-          lines.end());
-    CHECK(std::find(lines.begin(), lines.end(), std::string("leiste: platz 2 einheit 2 gesicht 15 bild rang 8 symbol")) !=
-          lines.end());
+    CHECK(std::find(lines.begin(), lines.end(),
+                    std::string("leiste: platz 1 einheit 1 gesicht 2 bild rang 3 symbol")) != lines.end());
+    CHECK(std::find(lines.begin(), lines.end(),
+                    std::string("leiste: platz 2 einheit 2 gesicht 15 bild rang 8 symbol")) != lines.end());
     CHECK(std::find(lines.begin(), lines.end(), std::string("einheiteninfo_gesicht: 2 bild")) != lines.end());
 }
 
@@ -281,8 +281,8 @@ TEST("ui: ingame Leiste ohne Quelle und ohne common.b2d bleibt ohne Gesicht und 
     f.hud.set_slot_portraits([](const units::Unit&) { return ingame::Hud::SlotPortrait{-1, 4}; });
     f.hud.update(f.list, f.status);
     const std::vector<std::string> lines = f.hud.debug_lines();
-    CHECK(std::find(lines.begin(), lines.end(), std::string("leiste: platz 1 einheit 1 gesicht -1 ohne_bild rang 4 ohne_symbol")) !=
-          lines.end());
+    CHECK(std::find(lines.begin(), lines.end(),
+                    std::string("leiste: platz 1 einheit 1 gesicht -1 ohne_bild rang 4 ohne_symbol")) != lines.end());
 }
 
 TEST("ui: ingame Kinobalken laufen in 0,5 s ein und aus und schieben den Sprechkopf") {

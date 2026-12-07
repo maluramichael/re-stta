@@ -1,5 +1,6 @@
 // Nachbauten aus Welle 24, Paket 8 (0x4c52f0 bis 0x4ecc50): Rückrufe, die nur als Direktwert vorkommen
-// (meist Nachrichtenfunktionen von Tabelleneinträgen), alle als naked asm 1:1 aus dem Listing. Beleg ghidra/dump.py <adresse>.
+// (meist Nachrichtenfunktionen von Tabelleneinträgen), alle als naked asm 1:1 aus dem Listing. Beleg ghidra/dump.py
+// <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -25,7 +26,8 @@ auto* const flags_clear_all_458940 = re::orig<void __cdecl(uint8_t* a, uint32_t 
 auto* const swap_5b1cd0_47a520 = re::orig<int __cdecl(int)>(0x47a520);
 auto* const foreach_result_488110 = re::orig<int __cdecl(void*, const char*)>(0x488110);
 auto* const prog0_setup_48ec20 = re::orig<int __cdecl(int)>(0x48ec20);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
 auto* const world_icon_add_4948e0 = re::orig<int __cdecl(uint32_t, const int*, const int*, const int*, int)>(0x4948e0);
 auto* const list_set_flag1_5b7edc_494a90 = re::orig<void* __cdecl(int)>(0x494a90);
@@ -245,7 +247,8 @@ auto* const fn_4e35f0 = re::orig<int __cdecl(void* pv, int a)>(0x4e35f0);
 auto* const flag_40000_set_138_4e3e10 = re::orig<uint32_t __cdecl(int unused, void* p, int v)>(0x4e3e10);
 auto* const clear_flag200000_4e3e60 = re::orig<void* __cdecl(int, void* b)>(0x4e3e60);
 auto* const spawn_12_objects_4e4ed0 = re::orig<int __cdecl(void* p)>(0x4e4ed0);
-auto* const units_follow_path_points_4e4fe0 = re::orig<int __cdecl(void* p, int, int key, const int* pos, const float* dir)>(0x4e4fe0);
+auto* const units_follow_path_points_4e4fe0 =
+    re::orig<int __cdecl(void* p, int, int key, const int* pos, const float* dir)>(0x4e4fe0);
 auto* const spawn_type_19_pair_4e5190 = re::orig<int __cdecl(void* p)>(0x4e5190);
 auto* const foreach_others_cb4d4c10_4e5290 = re::orig<int __cdecl(const void* key)>(0x4e5290);
 auto* const foreach_others_cb4d4c70_4e52d0 = re::orig<int __cdecl(const void* key)>(0x4e52d0);
@@ -363,7 +366,8 @@ auto* const frame_stats_warmup = re::orig<void __cdecl()>(0x533f50);
 auto* const va_format = re::orig<const char* __cdecl(const char*, ...)>(0x533ff0);
 auto* const view_node_release_535950 = re::orig<int __cdecl(uint8_t* p)>(0x535950);
 auto* const sorted_entry_add_38_535c60 = re::orig<void* __cdecl(void*, int, int, void*)>(0x535c60);
-auto* const view_node_create_535ce0 = re::orig<void* __cdecl(int, int, const int*, const int*, int, int*, uint8_t*, uint8_t*, int, int*)>(0x535ce0);
+auto* const view_node_create_535ce0 =
+    re::orig<void* __cdecl(int, int, const int*, const int*, int, int*, uint8_t*, uint8_t*, int, int*)>(0x535ce0);
 auto* const timer_ms_add_e0_537530 = re::orig<void* __cdecl(int, int, int*, int)>(0x537530);
 auto* const timer_delete = re::orig<void __cdecl(void* timer)>(0x537560);
 auto* const timer_add_537610 = re::orig<int __cdecl(void*, int, int, int)>(0x537610);
@@ -372,7 +376,8 @@ auto* const table_instance_new_5379f0 = re::orig<void* __cdecl(int, void*, int, 
 auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, int, int, int)>(0x538140);
 auto* const input_dispatch = re::orig<void __cdecl(int target, int kind, void* listener, void* device)>(0x5381c0);
 auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
-auto* const list_869d20_add_entry_539020 = re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
+auto* const list_869d20_add_entry_539020 =
+    re::orig<void* __cdecl(int, int, const int*, const int*, const int*, const int*, int)>(0x539020);
 auto* const object_remove_by_key_5391e0 = re::orig<int __cdecl(int)>(0x5391e0);
 auto* const list_4_find_by_name_539ed0 = re::orig<void* __cdecl(void*, const char*)>(0x539ed0);
 auto* const call_53a030_zero_53a010 = re::orig<void* __cdecl(int, int)>(0x53a010);
@@ -388,21 +393,26 @@ auto* const vec4_normalize_53cd80 = re::orig<void __cdecl(float*)>(0x53cd80);
 auto* const node_move_children_and_requeue_53f1f0 = re::orig<int __cdecl(void*)>(0x53f1f0);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(void*)>(0x53f970);
 auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint32_t, float)>(0x5402d0);
-auto* const spw_entries_set_fields_flags_5405b0 = re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
-auto* const file_load_dispatch_wrapper_545d20 = re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
+auto* const spw_entries_set_fields_flags_5405b0 =
+    re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
+auto* const file_load_dispatch_wrapper_545d20 =
+    re::orig<int __cdecl(const char* path, void* display, int* out, int a)>(0x545d20);
 auto* const obj_nearest_by_name1c_54aa40 = re::orig<int __cdecl(void*, const char*, const float*, void*)>(0x54aa40);
-auto* const obj_nearest_by_name1c_c8_54ab50 = re::orig<int __cdecl(uint8_t* p, const char* name, const float* pos, void** out)>(0x54ab50);
+auto* const obj_nearest_by_name1c_c8_54ab50 =
+    re::orig<int __cdecl(uint8_t* p, const char* name, const float* pos, void** out)>(0x54ab50);
 auto* const obj_nearest_by_name8_54ad00 = re::orig<int __cdecl(int, const char*, const float*, void**)>(0x54ad00);
 auto* const crt_sprintf = re::orig<int __cdecl(char*, const char*, ...)>(0x54d687);
 auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
 auto* const strcmpi_crt = re::orig<int __cdecl(const char*, const char*)>(0x54e130);
 }  // namespace
 
-// Nachrichtenfunktion des Tabelleneintrags 0x12 (eingetragen in text_4c.cpp, table_entry_set_12_4c5290), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590, sound_stream_close_all_4f5230; Texte "C2M4:_Destroy", "C2M4:_Create"; 3 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x12 (eingetragen in text_4c.cpp, table_entry_set_12_4c5290), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590,
+// sound_stream_close_all_4f5230; Texte "C2M4:_Destroy", "C2M4:_Create"; 3 Sprungtabellen als cmp/je-Kette. naked asm
+// 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4c52f0
-__declspec(naked) int __cdecl entry_12_message_4c52f0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_12_message_4c52f0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x44
         push ebx
@@ -1919,11 +1929,13 @@ __declspec(naked) int __cdecl entry_12_message_4c52f0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4c52f0, entry_12_message_4c52f0, "83 ec 44 53 8b 5c 24 4c");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xf (eingetragen in text_4c.cpp, table_entry_set_0f_4caa40), nur als Direktwert erreichbar.
-// Ruft u. a. input_dispatch, set_flags_and_1dc_4ce940, send_733_flag0_4adf00, global_5b7ec4_get; Texte "Salute", "Missions/c1m2/2d/c1m2.b2d"; 3 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xf (eingetragen in text_4c.cpp, table_entry_set_0f_4caa40), nur als
+// Direktwert erreichbar. Ruft u. a. input_dispatch, set_flags_and_1dc_4ce940, send_733_flag0_4adf00, global_5b7ec4_get;
+// Texte "Salute", "Missions/c1m2/2d/c1m2.b2d"; 3 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode
+// (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4caaa0
-__declspec(naked) int __cdecl entry_f_message_4caaa0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_f_message_4caaa0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                     void* /*a5*/) {
     __asm {
         sub esp, 0x84
         push ebx
@@ -5433,11 +5445,13 @@ __declspec(naked) int __cdecl entry_f_message_4caaa0(void* /*self*/, int /*a2*/,
 }
 RE_HOOK(0x4caaa0, entry_f_message_4caaa0, "81 ec 84 00 00 00");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xe (eingetragen in text_4c.cpp, table_entry_set_0e_4cff50), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, c1m7_set_retrieval_zone_4d0f30, vec4_normalize_53cd80, sound_buffer_get; Texte "C1M7:_Create", "Export/SSE/c1m7/c1m7_init.SS"; 1 Sprungtabelle als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xe (eingetragen in text_4c.cpp, table_entry_set_0e_4cff50), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, c1m7_set_retrieval_zone_4d0f30, vec4_normalize_53cd80, sound_buffer_get;
+// Texte "C1M7:_Create", "Export/SSE/c1m7/c1m7_init.SS"; 1 Sprungtabelle als cmp/je-Kette. naked asm 1:1 aus dem
+// Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4cffb0
-__declspec(naked) int __cdecl entry_e_message_4cffb0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_e_message_4cffb0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                     void* /*a5*/) {
     __asm {
         sub esp, 0xc
         push ebx
@@ -6421,11 +6435,13 @@ __declspec(naked) int __cdecl entry_e_message_4cffb0(void* /*self*/, int /*a2*/,
 }
 RE_HOOK(0x4cffb0, entry_e_message_4cffb0, "83 ec 0c 53 55 8b 6c 24 18");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x16 (eingetragen in text_4d.cpp, table_entry_set_16_4d3720), nur als Direktwert erreichbar.
-// Ruft u. a. scripted_sequence_load_51ad50, sub_402450, list_869d20_add_entry_539020, sound_buffer_get; Texte "Export/SSE/C3M1/Ss_Intro.sse", "Export/SSE/C3M1/ss_peatree.s"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x16 (eingetragen in text_4d.cpp, table_entry_set_16_4d3720), nur als
+// Direktwert erreichbar. Ruft u. a. scripted_sequence_load_51ad50, sub_402450, list_869d20_add_entry_539020,
+// sound_buffer_get; Texte "Export/SSE/C3M1/Ss_Intro.sse", "Export/SSE/C3M1/ss_peatree.s"; 2 Sprungtabellen als
+// cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4d3790
-__declspec(naked) int __cdecl entry_16_message_4d3790(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_16_message_4d3790(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x24
         push ebx
@@ -7181,11 +7197,13 @@ __declspec(naked) int __cdecl entry_16_message_4d3790(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4d3790, entry_16_message_4d3790, "83 ec 24 53 55 8b 6c 24 30");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x17 (eingetragen in text_4d.cpp, table_entry_set_17_4d55a0), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, sample_free_by_mask_4f4590, sound_stream_close_all_4f5230, heap_free_field4_500900; Texte "c3m2_destroy!", "c3m2_start!"; 3 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x17 (eingetragen in text_4d.cpp, table_entry_set_17_4d55a0), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, sample_free_by_mask_4f4590, sound_stream_close_all_4f5230,
+// heap_free_field4_500900; Texte "c3m2_destroy!", "c3m2_start!"; 3 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus
+// dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4d5600
-__declspec(naked) int __cdecl entry_17_message_4d5600(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_17_message_4d5600(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         mov ecx, dword ptr [esp + 0x4]
         sub esp, 0x54
@@ -8753,11 +8771,13 @@ __declspec(naked) int __cdecl entry_17_message_4d5600(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4d5600, entry_17_message_4d5600, "8b 4c 24 04 83 ec 54");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x18 (eingetragen in text_4d.cpp, table_entry_set_18_4d77f0), nur als Direktwert erreichbar.
-// Ruft u. a. frame_seconds_get, bt_log, c3m3_update_4d8e00, global_5b7e84_get; Texte "C3M3:_Dialog_timer_cleared", "C3M3:_Destroy"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x18 (eingetragen in text_4d.cpp, table_entry_set_18_4d77f0), nur als
+// Direktwert erreichbar. Ruft u. a. frame_seconds_get, bt_log, c3m3_update_4d8e00, global_5b7e84_get; Texte
+// "C3M3:_Dialog_timer_cleared", "C3M3:_Destroy"; 2 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode
+// (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4d7850
-__declspec(naked) int __cdecl entry_18_message_4d7850(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_18_message_4d7850(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x44
         push ebx
@@ -10381,11 +10401,13 @@ __declspec(naked) int __cdecl entry_18_message_4d7850(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4d7850, entry_18_message_4d7850, "83 ec 44 53 8b 5c 24 4c");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x19 (eingetragen in text_4d.cpp, table_entry_set_19_4dcc90), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590, sound_stream_close_all_4f5230; Texte "C3M4:_Destroy", "C3M4:_Create"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x19 (eingetragen in text_4d.cpp, table_entry_set_19_4dcc90), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590,
+// sound_stream_close_all_4f5230; Texte "C3M4:_Destroy", "C3M4:_Create"; 2 Sprungtabellen als cmp/je-Kette. naked asm
+// 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4dccf0
-__declspec(naked) int __cdecl entry_19_message_4dccf0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_19_message_4dccf0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x44
         push ebx
@@ -11555,11 +11577,13 @@ __declspec(naked) int __cdecl entry_19_message_4dccf0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4dccf0, entry_19_message_4dccf0, "83 ec 44 53 55 56");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x1a (eingetragen in text_4e.cpp, table_entry_init_id1a_4e05e0), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590, sound_stream_close_all_4f5230; Texte "C3M5:_Destroy", "C3M5:_Create"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x1a (eingetragen in text_4e.cpp, table_entry_init_id1a_4e05e0), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590,
+// sound_stream_close_all_4f5230; Texte "C3M5:_Destroy", "C3M5:_Create"; 2 Sprungtabellen als cmp/je-Kette. naked asm
+// 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4e0640
-__declspec(naked) int __cdecl entry_1a_message_4e0640(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_1a_message_4e0640(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         push ecx
         push ebx
@@ -12345,11 +12369,13 @@ __declspec(naked) int __cdecl entry_1a_message_4e0640(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4e0640, entry_1a_message_4e0640, "51 53 55 8b 6c 24 10");
 
-// Nachrichtenfunktion des Tabelleneintrags 0xd (eingetragen in text_4e.cpp, table_entry_init_id0d_4e27a0), nur als Direktwert erreichbar.
-// Ruft u. a. sample_free_by_mask_4f4590, free_entries_and_self_51b960, timer_delete, sound_buffer_get; Texte "Export/SSE/c1m6/c1m6initiali", "Export/SSE/c1m6/c1m6sDROP.SS"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0xd (eingetragen in text_4e.cpp, table_entry_init_id0d_4e27a0), nur als
+// Direktwert erreichbar. Ruft u. a. sample_free_by_mask_4f4590, free_entries_and_self_51b960, timer_delete,
+// sound_buffer_get; Texte "Export/SSE/c1m6/c1m6initiali", "Export/SSE/c1m6/c1m6sDROP.SS"; 2 Sprungtabellen als
+// cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4e27f0
-__declspec(naked) int __cdecl entry_d_message_4e27f0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_d_message_4e27f0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                     void* /*a5*/) {
     __asm {
         sub esp, 0x54
         mov edx, dword ptr [esp + 0x64]
@@ -13340,11 +13366,14 @@ __declspec(naked) int __cdecl entry_d_message_4e27f0(void* /*self*/, int /*a2*/,
 }
 RE_HOOK(0x4e27f0, entry_d_message_4e27f0, "83 ec 54 8b 54 24 64");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x1b (eingetragen in text_4e.cpp, table_entry_init_id1b_4e3e80), nur als Direktwert erreichbar.
-// Ruft u. a. timer_add_537610, scripted_sequence_load_51ad50, sub_402450, file_load_dispatch_wrapper_545d20; Texte "Export/SSE/c3m6/c3m6_Drop.SS", "Export/SSE/c3m6/c3m6_ss1.SSE"; 3 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x1b (eingetragen in text_4e.cpp, table_entry_init_id1b_4e3e80), nur als
+// Direktwert erreichbar. Ruft u. a. timer_add_537610, scripted_sequence_load_51ad50, sub_402450,
+// file_load_dispatch_wrapper_545d20; Texte "Export/SSE/c3m6/c3m6_Drop.SS", "Export/SSE/c3m6/c3m6_ss1.SSE"; 3
+// Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen
+// die Exe verglichen).
 // FUNCTION: STTA 0x4e3ee0
-__declspec(naked) int __cdecl entry_1b_message_4e3ee0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_1b_message_4e3ee0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0x50
         push ebx
@@ -14495,11 +14524,14 @@ __declspec(naked) int __cdecl entry_1b_message_4e3ee0(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4e3ee0, entry_1b_message_4e3ee0, "83 ec 50 53 55 8b 6c 24 5c");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x1c (eingetragen in text_4e.cpp, table_entry_init_id1c_4e55a0), nur als Direktwert erreichbar.
-// Ruft u. a. sample_free_by_mask_4f4590, sound_stream_close_all_4f5230, free_entries_and_self_51b960, node_move_children_and_requeue_53f1f0; Texte "Export/SSE/C3M7/C3m7_init.SS", "Export/SSE/C3M7/C3m7_Intro.S"; 3 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x1c (eingetragen in text_4e.cpp, table_entry_init_id1c_4e55a0), nur als
+// Direktwert erreichbar. Ruft u. a. sample_free_by_mask_4f4590, sound_stream_close_all_4f5230,
+// free_entries_and_self_51b960, node_move_children_and_requeue_53f1f0; Texte "Export/SSE/C3M7/C3m7_init.SS",
+// "Export/SSE/C3M7/C3m7_Intro.S"; 3 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl
+// übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4e5600
-__declspec(naked) int __cdecl entry_1c_message_4e5600(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_1c_message_4e5600(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0xc
         push ebx
@@ -15509,11 +15541,13 @@ __declspec(naked) int __cdecl entry_1c_message_4e5600(void* /*self*/, int /*a2*/
 }
 RE_HOOK(0x4e5600, entry_1c_message_4e5600, "83 ec 0c 53 55 56");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x6 (eingetragen in text_4e.cpp, table_entry_init_id06_4e8d90), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, foreach_result_488110, sound_buffer_get, sound_init_block_4f4f40; Texte "C1M1B:_Create", "RZone"; 2 Sprungtabellen als cmp/je-Kette.
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x6 (eingetragen in text_4e.cpp, table_entry_init_id06_4e8d90), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, foreach_result_488110, sound_buffer_get, sound_init_block_4f4f40; Texte
+// "C1M1B:_Create", "RZone"; 2 Sprungtabellen als cmp/je-Kette. naked asm 1:1 aus dem Maschinencode (mit cl übersetzt
+// und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4e8df0
-__declspec(naked) int __cdecl entry_6_message_4e8df0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_6_message_4e8df0(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                     void* /*a5*/) {
     __asm {
         push ecx
         push ebx
@@ -16226,11 +16260,13 @@ __declspec(naked) int __cdecl entry_6_message_4e8df0(void* /*self*/, int /*a2*/,
 }
 RE_HOOK(0x4e8df0, entry_6_message_4e8df0, "51 53 8b 5c 24 0c");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x7 (eingetragen in text_4e.cpp, table_entry_init_id07_4e9ab0), nur als Direktwert erreichbar.
-// Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590, sound_stream_close_all_4f5230; Texte "C1M1C:_Destroy", "C1M1C:_Create".
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x7 (eingetragen in text_4e.cpp, table_entry_init_id07_4e9ab0), nur als
+// Direktwert erreichbar. Ruft u. a. bt_log, sample_stop_4f4c70, sample_free_by_mask_4f4590,
+// sound_stream_close_all_4f5230; Texte "C1M1C:_Destroy", "C1M1C:_Create". naked asm 1:1 aus dem Maschinencode (mit cl
+// übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4e9b10
-__declspec(naked) int __cdecl entry_7_message_4e9b10(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_7_message_4e9b10(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                     void* /*a5*/) {
     __asm {
         sub esp, 0x2c
         push ebx
@@ -17098,11 +17134,13 @@ __declspec(naked) int __cdecl entry_7_message_4e9b10(void* /*self*/, int /*a2*/,
 }
 RE_HOOK(0x4e9b10, entry_7_message_4e9b10, "83 ec 2c 53 55 56");
 
-// Nachrichtenfunktion des Tabelleneintrags 0x1d (eingetragen in text_4e.cpp, table_entry_init_id1d_4ecbf0), nur als Direktwert erreichbar.
-// Ruft u. a. send_714_4a71d0, send_b2c_then_b21_4f9f30, dispatch_d14_0_496ed0, swap_5b1cd0_47a520; Texte "Export/Pows/TacfighterEndSeq", "Export/Pows/Tacfighter.pow".
-// naked asm 1:1 aus dem Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
+// Nachrichtenfunktion des Tabelleneintrags 0x1d (eingetragen in text_4e.cpp, table_entry_init_id1d_4ecbf0), nur als
+// Direktwert erreichbar. Ruft u. a. send_714_4a71d0, send_b2c_then_b21_4f9f30, dispatch_d14_0_496ed0,
+// swap_5b1cd0_47a520; Texte "Export/Pows/TacfighterEndSeq", "Export/Pows/Tacfighter.pow". naked asm 1:1 aus dem
+// Maschinencode (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen).
 // FUNCTION: STTA 0x4ecc50
-__declspec(naked) int __cdecl entry_1d_message_4ecc50(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/, void* /*a5*/) {
+__declspec(naked) int __cdecl entry_1d_message_4ecc50(void* /*self*/, int /*a2*/, uint32_t /*msg*/, void* /*data*/,
+                                                      void* /*a5*/) {
     __asm {
         sub esp, 0xc
         push ebx

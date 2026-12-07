@@ -10,14 +10,15 @@ namespace restta::app {
 namespace {
 
 // Befehle, die Bild oder gezeichnete Ansicht lesen: Rückpuffer (shot), aufgezeichnete Texte (texts, ui), Zählungen und
-// Kamera des letzten Bildes (stats, state, camera), Bildschirmlage (units, unit), Zustand des Zeichners (unitdraw, hud).
-constexpr std::string_view kOnce[] = {"shot", "texts", "ui",       "stats", "state",
-                                      "units", "unit", "unitdraw", "hud",   "camera"};
+// Kamera des letzten Bildes (stats, state, camera), Bildschirmlage (units, unit), Zustand des Zeichners (unitdraw,
+// hud).
+constexpr std::string_view kOnce[] = {"shot",  "texts", "ui",       "stats", "state",
+                                      "units", "unit",  "unitdraw", "hud",   "camera"};
 constexpr std::string_view kInput[] = {"click", "drag", "key"};
 // Teile von "state", die erst beim Zeichnen entstehen (Engine::debug_state_text: Pose der zuletzt gezeichneten Kamera,
 // Ladebildschirm, Bildzähler). Alles andere dort ist Zustand der Logik.
-constexpr std::string_view kDrawnState[] = {"kamera",  "ziel=",    "auge=",    "abstand=",       "gieren=",
-                                            "nicken=", "bild:",    "fps:",     "ladebildschirm"};
+constexpr std::string_view kDrawnState[] = {
+    "kamera", "ziel=", "auge=", "abstand=", "gieren=", "nicken=", "bild:", "fps:", "ladebildschirm"};
 // Logzeilen, die erst eine Zeichenebene schreibt (Engine::draw_loading_screen, take_shot): kopflos kämen sie sonst nie.
 constexpr std::string_view kDrawnLog[] = {"ladebildschirm", "bildschirmfoto"};
 

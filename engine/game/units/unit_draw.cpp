@@ -47,7 +47,9 @@ std::string_view file_name(std::string_view path) {
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
-bool dying(const Unit& u) { return !u.alive() || u.anim == UnitAnim::Die || u.anim == UnitAnim::Dead; }
+bool dying(const Unit& u) {
+    return !u.alive() || u.anim == UnitAnim::Die || u.anim == UnitAnim::Dead;
+}
 
 void count_type(std::vector<UnitTypeCount>& list, TypeId type, std::optional<NoModelReason> reason) {
     for (UnitTypeCount& c : list) {
@@ -107,7 +109,7 @@ struct UnitDrawer::Entry {
         const gfx::LoadedModel* loaded = nullptr;
         std::string point;  // Anhängepunkt am Träger
         int parent_node = -1;
-        mat4 child_inv;     // Kehrmatrix des Punkts H1..H4 in der Ruhelage der Waffe
+        mat4 child_inv;  // Kehrmatrix des Punkts H1..H4 in der Ruhelage der Waffe
         std::vector<mat4> rest;
     };
     bool load_failed = false;  // Laden gescheitert; erst ein neuer Pfad versucht es wieder
@@ -166,7 +168,9 @@ UnitDrawer::Entry* UnitDrawer::entry(UnitId id) {
     return entries_[id - 1].get();
 }
 
-const UnitDrawer::Entry* UnitDrawer::entry(UnitId id) const { return const_cast<UnitDrawer*>(this)->entry(id); }
+const UnitDrawer::Entry* UnitDrawer::entry(UnitId id) const {
+    return const_cast<UnitDrawer*>(this)->entry(id);
+}
 
 const TypeEntry* UnitDrawer::type_entry(TypeId t) const {
     if (t < 0 || static_cast<size_t>(t) >= types_.size()) return nullptr;
@@ -214,7 +218,8 @@ std::string UnitDrawer::model_path(const Unit& u) const {
             const BugAnimTable* b = bug_anim_table(t->class_id);
             return b ? std::string(bug_model_path(*b, u.type)) : std::string();
         }
-        case AnimClass::Object: break;
+        case AnimClass::Object:
+            break;
     }
     // Übrige Fahrzeuge, Kulisse, Objekte: Modell nur über Unit::model (feste Pfade im Klassencode bzw. Skript).
     return {};
@@ -295,8 +300,10 @@ void UnitDrawer::load_model(Entry& e, const Unit& u, Diagnostics* diag) {
     if (e.path.empty()) return;
     e.model = load(e.path, e.scale, diag);
     e.loaded = models_.get(e.model);
-    if (e.loaded) e.player.set_model(&e.loaded->model);
-    else e.load_failed = true;
+    if (e.loaded)
+        e.player.set_model(&e.loaded->model);
+    else
+        e.load_failed = true;
     if (e.loaded && s && !e.damaged) build_parts(e, u, diag);
 }
 
@@ -352,8 +359,9 @@ void UnitDrawer::build_weapons(Entry& e, const Unit& u, Diagnostics* diag) {
         w.parent_node = anim::attach_point(e.loaded->model, part.point);
         w.rest = render::rest_pose(lm->model);
         const int child = anim::attach_point(lm->model, child_point);
-        w.child_inv = child >= 0 && static_cast<size_t>(child) < w.rest.size() ? inverse(w.rest[static_cast<size_t>(child)])
-                                                                               : mat4::identity();
+        w.child_inv = child >= 0 && static_cast<size_t>(child) < w.rest.size()
+                          ? inverse(w.rest[static_cast<size_t>(child)])
+                          : mat4::identity();
         if (w.parent_node < 0 && diag)
             diag->push_back(Diagnostic{0, "unitdraw.weapon", e.path + ": kein Anhängepunkt " + w.point});
         e.weapons.push_back(std::move(w));
@@ -510,8 +518,10 @@ void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tic
             e->bughole = d;
             // Nach dem Ausbruch geht das Loch in Zustand 2, das Bild bleibt am Ende von "bugholeopen" stehen
             // (event_bug_spawn_439550 startet keine Spur); nur Open ohne Ausbruch zeigt "close".
-            if (now != was && !(was == BugholePhase::Erupting && now == BugholePhase::Open)) restart = true;
-            else if (e->chosen) restart = false;  // UnitAnim gilt für Wanzenlöcher nicht
+            if (now != was && !(was == BugholePhase::Erupting && now == BugholePhase::Open))
+                restart = true;
+            else if (e->chosen)
+                restart = false;  // UnitAnim gilt für Wanzenlöcher nicht
         }
         if (restart) {
             choose(*e, u, tick);
@@ -520,8 +530,10 @@ void UnitDrawer::tick(const UnitList& units, const FrameTime& time, uint64_t tic
             // Tempo der Bewegung je Tick aus der Geschwindigkeit (0x4216cc, 0x4500b7).
             const float speed = length(u.velocity);
             float s = e->choice.speed;
-            if (e->cls == AnimClass::Soldier) s = soldier_anim(u.anim, u.behaviour, e->group, speed).speed;
-            else if (e->bug) s = bug_anim(*e->bug, u.anim, speed).speed;
+            if (e->cls == AnimClass::Soldier)
+                s = soldier_anim(u.anim, u.behaviour, e->group, speed).speed;
+            else if (e->bug)
+                s = bug_anim(*e->bug, u.anim, speed).speed;
             e->player.set_speed(s);
         }
         e->player.tick(time, tick);
@@ -583,7 +595,8 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
         params.lighting.ambient = lighting_.ambient;
         if (map_light_.ground && e->lit)
             params.lighting.ambient = vec4{e->colour.x, e->colour.y, e->colour.z, lighting_.ambient.w};
-        const render::MeshDrawStats ms = render::draw_mesh(sink, level, pose_.nodes, e->loaded->material_textures, params);
+        const render::MeshDrawStats ms =
+            render::draw_mesh(sink, level, pose_.nodes, e->loaded->material_textures, params);
         st.polygons += ms.submitted;
         st.rejected += ms.rejected;
         st.nodes_hidden += ms.nodes_hidden;
@@ -597,7 +610,8 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
             const uint32_t pl = unit_lod_level(dot(d, d), pm.levels.size());
             render::MeshDrawParams pp = params;
             pp.clip_mask = full_mask;
-            const render::MeshDrawStats ps = render::draw_mesh(sink, pm.levels[pl], p.rest, p.loaded->material_textures, pp);
+            const render::MeshDrawStats ps =
+                render::draw_mesh(sink, pm.levels[pl], p.rest, p.loaded->material_textures, pp);
             st.polygons += ps.submitted;
             st.rejected += ps.rejected;
             ++st.parts;
@@ -636,8 +650,10 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
                     v[i].pos = transform_point(view.world_to_view, pts[i]);
                     v[i].colour = kSelectionColour;
                 }
-                if (sink.submit_polygon(render::PolyKind::WorldNoFog, v, render::kNoTexture, full_mask)) ++st.polygons;
-                else ++st.rejected;
+                if (sink.submit_polygon(render::PolyKind::WorldNoFog, v, render::kNoTexture, full_mask))
+                    ++st.polygons;
+                else
+                    ++st.rejected;
             }
             ++st.markers;
         }
@@ -739,13 +755,14 @@ void UnitDrawer::debug_lines(debug::Output& out) const {
         std::snprintf(colour, sizeof colour, " farbe=%.0f,%.0f,%.0f%s", static_cast<double>(i.colour.x),
                       static_cast<double>(i.colour.y), static_cast<double>(i.colour.z), i.lit ? "" : "(fest)");
         extra += colour;
-        out.print("einheit %u: label=%s modell=%s anim=%s animation=%s(%d) zeit=%.0f/%.0f tempo=%.3f %s stufe=%u "
-                  "waffen=%zu gezeichnet=%s%s",
-                  i.id, i.label.empty() ? "-" : i.label.c_str(), model.empty() ? "-" : model.c_str(),
-                  std::string(unit_anim_name(i.anim)).c_str(), i.animation.empty() ? "-" : i.animation.c_str(),
-                  i.animation_index, static_cast<double>(i.time), static_cast<double>(i.length),
-                  static_cast<double>(i.speed), i.mode == anim::EndMode::Hold ? "halt" : "schleife", i.level, i.weapons,
-                  i.drawn ? "ja" : "nein", extra.c_str());
+        out.print(
+            "einheit %u: label=%s modell=%s anim=%s animation=%s(%d) zeit=%.0f/%.0f tempo=%.3f %s stufe=%u "
+            "waffen=%zu gezeichnet=%s%s",
+            i.id, i.label.empty() ? "-" : i.label.c_str(), model.empty() ? "-" : model.c_str(),
+            std::string(unit_anim_name(i.anim)).c_str(), i.animation.empty() ? "-" : i.animation.c_str(),
+            i.animation_index, static_cast<double>(i.time), static_cast<double>(i.length), static_cast<double>(i.speed),
+            i.mode == anim::EndMode::Hold ? "halt" : "schleife", i.level, i.weapons, i.drawn ? "ja" : "nein",
+            extra.c_str());
     }
 }
 

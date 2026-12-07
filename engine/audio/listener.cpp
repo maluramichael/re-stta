@@ -7,7 +7,9 @@ namespace restta::audio {
 
 namespace {
 
-bool same(const vec3& a, const vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+bool same(const vec3& a, const vec3& b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
 
 bool same(const Listener& a, const Listener& b) {
     return same(a.pos, b.pos) && same(a.forward, b.forward) && same(a.up, b.up) && same(a.velocity, b.velocity);

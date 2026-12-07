@@ -20,11 +20,11 @@
 
 namespace restta::game::units {
 
-inline constexpr float kFalloffAtRange = -0.5f;     // 0x55c4cc: Abfall bis auf 0.5 bei voller Reichweite
-inline constexpr float kLowHealthRatio = 0.2f;      // 0x55c32c
-inline constexpr int kPainChancePercent = 10;       // low_health_notify_42c760: rand() % 100 < 10
-inline constexpr uint32_t kNotifyLowHealth = 0x8;   // Wert der Nachricht 0x283
-inline constexpr uint32_t kNotifyPain = 0x8000;     // Wert der Nachricht 0x283 bei negativem Schaden
+inline constexpr float kFalloffAtRange = -0.5f;    // 0x55c4cc: Abfall bis auf 0.5 bei voller Reichweite
+inline constexpr float kLowHealthRatio = 0.2f;     // 0x55c32c
+inline constexpr int kPainChancePercent = 10;      // low_health_notify_42c760: rand() % 100 < 10
+inline constexpr uint32_t kNotifyLowHealth = 0x8;  // Wert der Nachricht 0x283
+inline constexpr uint32_t kNotifyPain = 0x8000;    // Wert der Nachricht 0x283 bei negativem Schaden
 inline constexpr uint32_t kDamageSourceFlags = kFlagWeapon | kFlagProjectile;  // 0x88
 inline constexpr uint32_t kDamageFxFlags = kFlagFx800 | kFlagFx1000 | kFlagFx2000;
 
@@ -59,17 +59,17 @@ struct Invulnerability {
 
 // Schadenssatz der Nachricht 0x219 (und der Effektnachrichten).
 struct DamageHit {
-    float d_health = 0;        // nach Faktor, Abfall, Teiler bzw. Bildzeit
+    float d_health = 0;  // nach Faktor, Abfall, Teiler bzw. Bildzeit
     float d_armor = 0;
-    float falloff = 1;         // f
+    float falloff = 1;           // f
     bool range_clamped = false;  // Abstand über der Reichweite (Logzeile 0x56bc34)
-    bool apply = true;         // false bei Unverwundbarkeit: kein apply_hit, Treffer wird trotzdem gemeldet
-    vec3 at{};                 // Ort (Vorgabe: Position des Ziels)
-    vec3 dir{};                // Richtung (Vorgabe: Ort - Quelle, normiert wie vec3_normalize_53ca50)
-    vec3 normal{0, 0, 1};      // Normale (Vorgabe 0, 0, 1)
-    vec3 push{};               // Rückstoß = f * STR * dir
-    bool mark400 = false;      // Flag 0x400 bei Quelle und Ziel
-    uint32_t fx_bits = 0;      // gemeinsame Bits 0x800 (Nachricht 0x1c15), 0x1000 (0x1c14), 0x2000 (0x1c13)
+    bool apply = true;           // false bei Unverwundbarkeit: kein apply_hit, Treffer wird trotzdem gemeldet
+    vec3 at{};                   // Ort (Vorgabe: Position des Ziels)
+    vec3 dir{};                  // Richtung (Vorgabe: Ort - Quelle, normiert wie vec3_normalize_53ca50)
+    vec3 normal{0, 0, 1};        // Normale (Vorgabe 0, 0, 1)
+    vec3 push{};                 // Rückstoß = f * STR * dir
+    bool mark400 = false;        // Flag 0x400 bei Quelle und Ziel
+    uint32_t fx_bits = 0;        // gemeinsame Bits 0x800 (Nachricht 0x1c15), 0x1000 (0x1c14), 0x2000 (0x1c13)
     TypeId source_type = kNoType;
     uint32_t source_flags = 0;
 };

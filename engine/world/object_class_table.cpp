@@ -99,7 +99,9 @@ static_assert(names_fit());
 
 }  // namespace
 
-std::span<const ObjectClass> object_classes() { return kClasses; }
+std::span<const ObjectClass> object_classes() {
+    return kClasses;
+}
 
 std::optional<size_t> find_object_class(std::string_view class_name) {
     // strncmp(tabelle, name, 20): gleich, wenn beide bis zum ersten Nullbyte (höchstens 20 Zeichen) übereinstimmen.

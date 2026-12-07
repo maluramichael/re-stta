@@ -146,8 +146,8 @@ TEST("mission: bh Typnamen sind Präfixe, larva und worker (ORIGINAL)") {
         const BugholeFile f = parse_ok("Bug_Type = RoyalWarriors 60\nbug_type = larva 20\nbug_type = larval 20\n", &d);
         CHECK(f.replaces_bug_types);
         REQUIRE(f.bug_types.size() == 2);
-        CHECK_EQ(f.bug_types[0].kind, 10);  // Kleinschreibung, "royalwarriors" beginnt mit "royalwarrior"
-        CHECK_EQ(f.bug_types[1].kind, 7);   // larval
+        CHECK_EQ(f.bug_types[0].kind, 10);                // Kleinschreibung, "royalwarriors" beginnt mit "royalwarrior"
+        CHECK_EQ(f.bug_types[1].kind, 7);                 // larval
         CHECK_EQ(count_code(d, "bughole.no_effect"), 1);  // larva trifft larval nicht
         CHECK_EQ(d[0].line, 2);
     }
@@ -172,8 +172,8 @@ TEST("mission: bh Typnamen sind Präfixe, larva und worker (ORIGINAL)") {
 
 TEST("mission: bh zu wenige sscanf-Felder bleiben ohne Wirkung (ORIGINAL)") {
     Diagnostics d;
-    const BugholeFile f =
-        parse_ok("startmode 2\nspecial 0 0\nid=5\nstartmode = 3\nalert = 4\nactivated = yes\nactivated = falsely\n", &d);
+    const BugholeFile f = parse_ok(
+        "startmode 2\nspecial 0 0\nid=5\nstartmode = 3\nalert = 4\nactivated = yes\nactivated = falsely\n", &d);
     CHECK(!f.start_mode.has_value());
     CHECK(!f.modes[2].count.has_value());
     CHECK(!f.modes[1].count.has_value());
@@ -323,7 +323,7 @@ TEST("mission: bh alle 238 Dateien der Installation, Diagnosen genau gezählt") 
     CHECK_EQ(unknown_keys[""], 1);
     CHECK_EQ(unknown_keys["bugcentre"], 5);
     CHECK_EQ(unknown_keys["bugtotal"], 5);
-    for (const char* k : {"bug_limit", "reserve_bug_limit", "reserve_timer", "normal_timer", "proximity_radius",
-                          "visible", "hp"})
+    for (const char* k :
+         {"bug_limit", "reserve_bug_limit", "reserve_timer", "normal_timer", "proximity_radius", "visible", "hp"})
         CHECK_EQ(unknown_keys[k], 1);
 }

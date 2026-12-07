@@ -1,7 +1,7 @@
 // Laufzeiteinheiten zeichnen (docs/engine/objekte-einheiten.md 2.6, 3.8, 3.9; Paket w6-einheit): je Einheit das Modell
 // ihres Typs (gfx::ModelLibrary), die Animation zu ihrem Zustand (Unit::anim, game/units/unit_anim_table.h,
-// game::anim::AnimationPlayer), Lage und Richtung aus den Zwischenbildern (Unit::draw_position, draw_yaw), gezeichnet als
-// Polygone über render::draw_mesh und render::SceneSink wie die Kartenobjekte (architektur.md 10). Kein OpenGL.
+// game::anim::AnimationPlayer), Lage und Richtung aus den Zwischenbildern (Unit::draw_position, draw_yaw), gezeichnet
+// als Polygone über render::draw_mesh und render::SceneSink wie die Kartenobjekte (architektur.md 10). Kein OpenGL.
 //
 // Belege (Nvidia-Stand, Nachbau src/re/game):
 // - Lage des Objekts: yaw_sincos_set_420980 (0x420980) setzt je Bild die Drehung als Quaternion um z mit dem halben
@@ -21,7 +21,8 @@
 //   Punkt mit dem Tragepunktnamen in der Waffe ("H1".."H4", Vergleich ohne Groß-/Kleinschreibung über 0x14 Zeichen;
 //   Beleg der Paarung am Ausrüstungsbildschirm 0x524420..0x5244a0, im Einsatz 0x45e5aa ff.). Gezeichnet wird die Waffe
 //   so, dass ihr Punkt auf dem des Trägers liegt (vermutet aus 0x541c60: Platz und Gegenplatz der beiden Objekte).
-// - Hüllkugel: PdoModel::extent (Kopf +0x38) ist die Mitte, PdoModel::radius (+0x34) der Radius einer Kugel um das Modell
+// - Hüllkugel: PdoModel::extent (Kopf +0x38) ist die Mitte, PdoModel::radius (+0x34) der Radius einer Kugel um das
+// Modell
 //   (Daten: Soldat Mitte z 1.08, Radius 1.62; Befund gegen "vermutet Halbachsen" in assets/pdo.h).
 //
 // Ablauf (architektur.md 3): prepare nach dem Anlegen und nach Änderungen der Einheiten (lädt fehlende Modelle, gibt
@@ -90,8 +91,8 @@ inline constexpr std::string_view kWeaponPointRight = "pR";
 // schlichten Ring aus Vierecken flach über dem Boden, bis das HUD-Paket eine belegte Markierung liefert.)
 inline constexpr int kSelectionSegments = 16;
 inline constexpr render::Argb kSelectionColour = 0xff40ff40u;
-inline constexpr float kSelectionWidth = 0.12f;   // m
-inline constexpr float kSelectionLift = 0.05f;    // m über der Lage der Einheit
+inline constexpr float kSelectionWidth = 0.12f;  // m
+inline constexpr float kSelectionLift = 0.05f;   // m über der Lage der Einheit
 
 struct UnitDrawStats {
     uint32_t units = 0;         // Einheiten in der Liste
@@ -133,21 +134,21 @@ inline constexpr TypeId kBugholeType = 0x22;  // ST_UNIT_TYPE_PE_BUGHOLE
 struct UnitDrawInfo {
     UnitId id = kNoUnit;
     std::string label;
-    std::string model;            // Modellpfad (leer ohne)
+    std::string model;  // Modellpfad (leer ohne)
     bool loaded = false;
     AnimClass anim_class = AnimClass::Object;
     UnitAnim anim = UnitAnim::Idle;  // zuletzt umgesetzter Wunsch
-    std::string animation;        // Name der laufenden Animation im Modell, leer ohne
-    int animation_index = -1;     // Index im Modell
-    int table_index = -1;         // Index der Namensliste (AnimChoice::index)
-    int group = 0;                // Soldaten: Gruppe der Namensliste
-    float time = 0.0f;            // Animationszeit nach dem letzten Tick (Ticks zu 1/4800 s)
+    std::string animation;           // Name der laufenden Animation im Modell, leer ohne
+    int animation_index = -1;        // Index im Modell
+    int table_index = -1;            // Index der Namensliste (AnimChoice::index)
+    int group = 0;                   // Soldaten: Gruppe der Namensliste
+    float time = 0.0f;               // Animationszeit nach dem letzten Tick (Ticks zu 1/4800 s)
     float length = 0.0f;
     float speed = 0.0f;
     anim::EndMode mode = anim::EndMode::Loop;
-    uint32_t level = 0;           // zuletzt gezeichneter Abschnitt
-    size_t weapons = 0;           // Waffenmodelle
-    bool drawn = false;           // im letzten draw gezeichnet
+    uint32_t level = 0;  // zuletzt gezeichneter Abschnitt
+    size_t weapons = 0;  // Waffenmodelle
+    bool drawn = false;  // im letzten draw gezeichnet
     // Seit Welle 7:
     StructureAnims rule = StructureAnims::None;  // Regel der Spuren (Strukturen, Käfig, Wanzenloch)
     bool damaged = false;                        // zerstörte Fassung
@@ -192,8 +193,8 @@ public:
     void register_debug(debug::Registry& registry);
 
     // Lädt fehlende Modelle (Unit::model, sonst aus Typ und Art), legt je Einheit einen Spieler an, baut Waffenmodelle
-    // für die erste Waffe neu, wenn sie sich geändert hat, und gibt Spieler entfernter Einheiten frei. Fehler beim Laden
-    // gehen nach diag (Kennung "unitdraw.model"); die Einheit wird dann nicht gezeichnet.
+    // für die erste Waffe neu, wenn sie sich geändert hat, und gibt Spieler entfernter Einheiten frei. Fehler beim
+    // Laden gehen nach diag (Kennung "unitdraw.model"); die Einheit wird dann nicht gezeichnet.
     void prepare(const UnitList& units, Diagnostics* diag = nullptr);
     // Spieler einer Einheit freigeben (entfernte Einheit).
     void forget(UnitId id);
@@ -201,8 +202,8 @@ public:
     void clear();
 
     // Ein Logik-Tick: neuer Wunsch (Unit::anim oder Unit::anim_since_tick geändert) startet die Animation neu (Schleife
-    // oder einmal, Die hält das letzte Bild, Dead beginnt dort), Tempo der Bewegung aus Unit::velocity, Zeit fortschreiben
-    // (Interpolated::store unter tick).
+    // oder einmal, Die hält das letzte Bild, Dead beginnt dort), Tempo der Bewegung aus Unit::velocity, Zeit
+    // fortschreiben (Interpolated::store unter tick).
     void tick(const UnitList& units, const FrameTime& time, uint64_t tick);
 
     // Zeichnet alle vorbereiteten Einheiten ohne UnitHidden: Lage und Richtung aus den Zwischenbildern, Hüllkugel gegen
@@ -215,7 +216,7 @@ public:
     // Zustand einer Einheit; leer, wenn sie keinen Spieler hat.
     std::optional<UnitDrawInfo> info(UnitId id) const;
     std::vector<UnitDrawInfo> infos() const;
-    size_t players() const;                       // Einheiten mit Spieler
+    size_t players() const;                          // Einheiten mit Spieler
     uint32_t model_loads() const { return loads_; }  // Aufrufe von ModelLibrary::load für neue Modelle
 
     // Modellpfad, den prepare für die Einheit nimmt (".pow" wie das Original), leer ohne.

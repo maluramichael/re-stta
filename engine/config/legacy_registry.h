@@ -29,9 +29,9 @@ struct Settings;
 // Rohwerte, wie sie in der Registry stehen; nullopt = nicht vorhanden. Gedeutet und geprüft werden sie erst in
 // apply_legacy.
 struct LegacyValues {
-    std::optional<std::vector<uint8_t>> options;  // Stuff\Options, Länge ungeprüft
-    std::optional<std::string> current_locale;    // Locale\CurrentLocale
-    std::optional<std::string> display_driver;    // General\Driver
+    std::optional<std::vector<uint8_t>> options;              // Stuff\Options, Länge ungeprüft
+    std::optional<std::string> current_locale;                // Locale\CurrentLocale
+    std::optional<std::string> display_driver;                // General\Driver
     std::optional<uint32_t> width, height, bpp, full_screen;  // <Driver>\Preferences
 
     bool empty() const {

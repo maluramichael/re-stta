@@ -4,8 +4,8 @@
 #include "motion.h"
 #include "re.h"
 
-#include <cstdint>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 
 namespace {
@@ -20,7 +20,8 @@ T& at(void* base, int offset) {
 float& g_time_scale = re::global<float>(0x869d50);
 
 // Unterfunktionen, Bedeutung noch offen (Namen folgen mit ihrem Nachbau)
-uint8_t*& g_spw_types = re::global<uint8_t*>(0x869d24);  // je Art 0x60 Byte: +0x28 Knochenliste, +0x2c Breakpoint-Spuren
+uint8_t*& g_spw_types =
+    re::global<uint8_t*>(0x869d24);  // je Art 0x60 Byte: +0x28 Knochenliste, +0x2c Breakpoint-Spuren
 auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const heap_alloc = re::orig<void* __cdecl(void* heap, int size)>(0x532310);
 uint8_t*& g_anim_table = re::global<uint8_t*>(0x869d54);  // je Animationssatz 180 Byte, +0x38: Längen je Spur
@@ -118,8 +119,10 @@ void __cdecl anim_node_place(uint8_t* target, uint8_t* n) {
     if (Node* e = at<Node*>(n, 0xc8)) {
         l::remove(e);
         auto* list = &at<Node>(target, 0x18);
-        if (at<int>(n, 0x14) == 0x2ba) l::insert_after(list, e);
-        else l::insert_before(list, e);
+        if (at<int>(n, 0x14) == 0x2ba)
+            l::insert_after(list, e);
+        else
+            l::insert_before(list, e);
     }
 }
 RE_HOOK(0x54d190, anim_node_place, "83 ec 4c 56 8b 74 24 58");
@@ -231,7 +234,8 @@ float __cdecl frame_seconds_avg();
 
 // Breakpoint-Spuren eines Knotens fortschreiben (Logtext nennt spsystem:SPW_AnimateObjects). Ohne Flag +0xc Bit 9:
 // - Bit 21 (Neustart): Bit 17 und 21 löschen, Fortschritt +0xe8 = 0, je Knochen der Art (Liste g_spw_types[art +0x14]
-//   +0x28: Anzahl +0, Einträge à 0x7c ab +0xc, Knochen-ID +4; Knochen à 0x4c ab +0xe4) Slot +4 = Slot +8, Bit 28 setzen.
+//   +0x28: Anzahl +0, Einträge à 0x7c ab +0xc, Knochen-ID +4; Knochen à 0x4c ab +0xe4) Slot +4 = Slot +8, Bit 28
+//   setzen.
 // - Bit 17: Fortschritt += Zeitfaktor * Tempo +0xec, ab 1.0 auf 1.0 und Bit 21 setzen.
 // - Bit 28: aktive Liste +0x168 neu aufbauen (Slots à 0x14 ab +0xe0, Bit 5 = eingereiht) aus den Slots +4/+8 der
 //   Knochen mit +0x14 != 0, dann Bit 28 löschen.
@@ -373,8 +377,8 @@ void __cdecl sprite_anim_step(uint8_t* n) {
     auto ftol = [](float f) { return static_cast<uint32_t>(static_cast<int64_t>(f)); };
     uint8_t* sheet = at<uint8_t*>(n, 0x08);
     uint32_t frame = ftol(at<float>(n, 0x38));
-    const float add = (at<uint32_t>(n, 0x10) & 0x400000) ? frame_seconds_avg() * at<float>(n, 0x3c) * 30.0f
-                                                         : at<float>(n, 0x3c);
+    const float add =
+        (at<uint32_t>(n, 0x10) & 0x400000) ? frame_seconds_avg() * at<float>(n, 0x3c) * 30.0f : at<float>(n, 0x3c);
     at<float>(n, 0x38) += add;
     uint32_t last = ftol(at<float>(n, 0x38));
     for (++frame; frame <= last; ++frame) {
@@ -469,8 +473,10 @@ void __cdecl motion_update(Node* list, float dt) {
         if (boxed) {
             for (int i = 0; i < 3; ++i) {
                 float& p = f(0x18 + 4 * i);
-                if (!(p > f(0x104 + 4 * i))) p = f(0x104 + 4 * i);
-                else if (!(p < f(0x110 + 4 * i))) p = f(0x110 + 4 * i);
+                if (!(p > f(0x104 + 4 * i)))
+                    p = f(0x104 + 4 * i);
+                else if (!(p < f(0x110 + 4 * i)))
+                    p = f(0x110 + 4 * i);
             }
         }
         for (int i = 0; i < 3; ++i) f(0x24 + 4 * i) = step * f(0x58 + 4 * i) + f(0x24 + 4 * i);

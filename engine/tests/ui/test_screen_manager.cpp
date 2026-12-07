@@ -101,9 +101,8 @@ struct Feed {
 };
 
 ui::TextureLookup fade_lookup() {
-    return [](std::string_view path) -> ui::TextureId {
-        return path == game::kFadeImagePath ? kFadeTex : ui::kNoTexture;
-    };
+    return
+        [](std::string_view path) -> ui::TextureId { return path == game::kFadeImagePath ? kFadeTex : ui::kNoTexture; };
 }
 
 void run(ui::ScreenManager& m, int n) {

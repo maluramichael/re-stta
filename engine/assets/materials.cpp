@@ -9,7 +9,8 @@ Result<MaterialNames> parse_materials(std::span<const uint8_t> file) {
     auto payload = data::sized_payload(file);
     if (!payload) return Error{"materials: " + payload.error()};
     if (payload->size() % kMaterialPathBytes != 0)
-        return Error{"materials: " + std::to_string(payload->size()) + " Byte Nutzdaten sind kein Vielfaches von 0x104"};
+        return Error{"materials: " + std::to_string(payload->size()) +
+                     " Byte Nutzdaten sind kein Vielfaches von 0x104"};
     BinaryReader r(*payload);
     MaterialNames out;
     out.paths.resize(payload->size() / kMaterialPathBytes);

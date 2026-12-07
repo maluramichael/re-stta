@@ -31,11 +31,16 @@ std::string_view mission_section_name(MissionSection s) {
 
 const std::string& MissionText::section(MissionSection s) const {
     switch (s) {
-        case MissionSection::Objectives: return objectives;
-        case MissionSection::Briefing: return briefing;
-        case MissionSection::Debriefing: return debriefing;
-        case MissionSection::Story: return story;
-        case MissionSection::Time: break;
+        case MissionSection::Objectives:
+            return objectives;
+        case MissionSection::Briefing:
+            return briefing;
+        case MissionSection::Debriefing:
+            return debriefing;
+        case MissionSection::Story:
+            return story;
+        case MissionSection::Time:
+            break;
     }
     return time;
 }

@@ -42,7 +42,7 @@ namespace restta::mission::scripts {
 std::span<const C2Dialogue> c2m6_dialogues();
 
 enum C2m6Sequence : int {
-    kC2m6SeqDropShip,  // dropplusone
+    kC2m6SeqDropShip,    // dropplusone
     kC2m6SeqTransports,  // c2m6s3, Create startet sie
     kC2m6SeqSs4,
     kC2m6SeqSs5,  // geladen, nie gestartet
@@ -52,29 +52,29 @@ enum C2m6Sequence : int {
 std::span<const C2Sequence> c2m6_sequences();
 
 struct C2m6Values {
-    vec3 chaplin;        // 0x56f330
-    vec3 kursov;         // 0x56f350
-    std::array<vec3, 3> meet;  // 0x56f390: Bishop, 0x56f3a0: Chaplin, 0x56f3b0: Kursov
+    vec3 chaplin;                // 0x56f330
+    vec3 kursov;                 // 0x56f350
+    std::array<vec3, 3> meet;    // 0x56f390: Bishop, 0x56f3a0: Chaplin, 0x56f3b0: Kursov
     std::array<vec3, 3> rumble;  // 0x56f3c0: Ton 0x119
-    float ss1_seconds;      // 16
-    float left_seconds;     // 15
-    float eruption_after;   // 5
-    float camera_first;     // 9.5
-    float camera_second;    // 9
-    float dialogue_after;   // 3
-    float rout_seconds;     // 7
-    float meet_radius;      // 15 (Abstand² <= 225)
-    int objective_base;     // 0x31a
-    int plasma_line;        // 0x323 ("%s (%d %s)" 0x56e440)
-    int failure_bishop;     // 0x324
-    int failure_kursov;     // 0x325
-    int failure_chaplin;    // 0x326
-    int battle_music;       // Leveltabelle C2M6 +0x74
-    int victory_music;      // 8
-    int bishop_type;        // 0x80
-    int chaplin_type;       // 0xd3
-    int kursov_type;        // 0x7c
-    int plasma_type;        // 0x15
+    float ss1_seconds;           // 16
+    float left_seconds;          // 15
+    float eruption_after;        // 5
+    float camera_first;          // 9.5
+    float camera_second;         // 9
+    float dialogue_after;        // 3
+    float rout_seconds;          // 7
+    float meet_radius;           // 15 (Abstand² <= 225)
+    int objective_base;          // 0x31a
+    int plasma_line;             // 0x323 ("%s (%d %s)" 0x56e440)
+    int failure_bishop;          // 0x324
+    int failure_kursov;          // 0x325
+    int failure_chaplin;         // 0x326
+    int battle_music;            // Leveltabelle C2M6 +0x74
+    int victory_music;           // 8
+    int bishop_type;             // 0x80
+    int chaplin_type;            // 0xd3
+    int kursov_type;             // 0x7c
+    int plasma_type;             // 0x15
 };
 const C2m6Values& c2m6_values();
 
@@ -114,16 +114,16 @@ private:
     void show(ScriptHost& host);                   // Zieltext zum Zustand
     void say(ScriptHost& host, int number);        // set_flag1_send_1713_4e8340
 
-    uint32_t bits_ = 0;      // +0x00
-    int state_ = 0;          // +0xac
-    float timer_ = 0.0f;     // +0x8c
-    float left_ = 0.0f;      // +0xa8
-    float quiet_ = 0.0f;     // +0xc8 (Dialogsperre: Bit 0 fällt 2 s nach dem Ende)
-    float stage_ = 0.0f;     // +0xa4 (Begegnung an SS5)
-    float camera_ = 0.0f;    // Kamerafahrt des Ausbruchs
+    uint32_t bits_ = 0;    // +0x00
+    int state_ = 0;        // +0xac
+    float timer_ = 0.0f;   // +0x8c
+    float left_ = 0.0f;    // +0xa8
+    float quiet_ = 0.0f;   // +0xc8 (Dialogsperre: Bit 0 fällt 2 s nach dem Ende)
+    float stage_ = 0.0f;   // +0xa4 (Begegnung an SS5)
+    float camera_ = 0.0f;  // Kamerafahrt des Ausbruchs
     int camera_step_ = 0;
     int stage_step_ = -1;
-    int plasma_ = 0;         // +0x100
+    int plasma_ = 0;                                      // +0x100
     game::units::UnitId bishop_ = game::units::kNoUnit;   // +0xe8
     game::units::UnitId chaplin_ = game::units::kNoUnit;  // +0xec
     game::units::UnitId kursov_ = game::units::kNoUnit;   // +0xf0
@@ -131,11 +131,10 @@ private:
 
 // Bits +0x00 (Namen nach den Logzeilen von c2m6_trigger_event_4b95c0).
 inline constexpr uint32_t kC2m6Talking = 0x1, kC2m6DialogueDone = 0x2, kC2m6DropClear = 0x4, kC2m6Ss1 = 0x8,
-                          kC2m6Left = 0x10, kC2m6Ss2 = 0x20, kC2m6Ss3 = 0x40, kC2m6Transport = 0x80,
-                          kC2m6Crash = 0x100, kC2m6Kursov = 0x200, kC2m6KursovSaid = 0x400, kC2m6Eruption = 0x1000,
-                          kC2m6Erupts = 0x2000, kC2m6VolcanoOver = 0x4000, kC2m6Ss4b = 0x40000,
-                          kC2m6Chaplin = 0x100000, kC2m6Ss5 = 0x200000, kC2m6Cleared = 0x400000,
-                          kC2m6Retrieval = 0x800000, kC2m6Boat = 0x1000000, kC2m6Out = 0x2000000,
-                          kC2m6Done = 0x4000000, kC2m6Disembark = 0x8000000;
+                          kC2m6Left = 0x10, kC2m6Ss2 = 0x20, kC2m6Ss3 = 0x40, kC2m6Transport = 0x80, kC2m6Crash = 0x100,
+                          kC2m6Kursov = 0x200, kC2m6KursovSaid = 0x400, kC2m6Eruption = 0x1000, kC2m6Erupts = 0x2000,
+                          kC2m6VolcanoOver = 0x4000, kC2m6Ss4b = 0x40000, kC2m6Chaplin = 0x100000, kC2m6Ss5 = 0x200000,
+                          kC2m6Cleared = 0x400000, kC2m6Retrieval = 0x800000, kC2m6Boat = 0x1000000,
+                          kC2m6Out = 0x2000000, kC2m6Done = 0x4000000, kC2m6Disembark = 0x8000000;
 
 }  // namespace restta::mission::scripts

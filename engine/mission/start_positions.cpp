@@ -15,7 +15,9 @@ namespace {
 
 // Ein Punkt (0, 0) gilt als "kein Punkt": Einträge mit Knoten lassen point leer. (0, 0) ist die Ecke der Karte, dort
 // stand das Strike-Team ohne Landung (Befund Integration Welle 6).
-bool has_point(const StartPlacement& s) { return s.point.x != 0.0f || s.point.y != 0.0f; }
+bool has_point(const StartPlacement& s) {
+    return s.point.x != 0.0f || s.point.y != 0.0f;
+}
 
 // z auf den Boden; ohne ground bleibt z. Leer, wenn ground außerhalb der Karte nichts liefert.
 std::optional<vec3> on_ground(vec3 p, const GroundFn& ground) {
@@ -28,10 +30,14 @@ std::optional<vec3> on_ground(vec3 p, const GroundFn& ground) {
 
 std::string_view kind_name(StartKind k) {
     switch (k) {
-        case StartKind::Unknown: return "unbekannt";
-        case StartKind::ScriptLanding: return "skriptlandung";
-        case StartKind::NavNode: return "knoten";
-        case StartKind::Point: return "punkt";
+        case StartKind::Unknown:
+            return "unbekannt";
+        case StartKind::ScriptLanding:
+            return "skriptlandung";
+        case StartKind::NavNode:
+            return "knoten";
+        case StartKind::Point:
+            return "punkt";
     }
     return "?";
 }
@@ -140,8 +146,10 @@ debug::Outcome StartDebug::cmd_start(const debug::Args& args, debug::Output& out
         out.print("punkt: %s", has_point(s) ? vec_text(s.point).c_str() : "-");
         out.print("formation: %.*s", static_cast<int>(s.formation.empty() ? 1 : s.formation.size()),
                   s.formation.empty() ? "-" : s.formation.data());
-        if (s.source) out.print("quelle: 0x%x", s.source);
-        else out.print("quelle: vermutet");
+        if (s.source)
+            out.print("quelle: 0x%x", s.source);
+        else
+            out.print("quelle: vermutet");
     }
     if (landing_ && landing_->landed) {
         out.print("lage: %s", vec_text(landing_->position).c_str());

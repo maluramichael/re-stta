@@ -13,7 +13,9 @@ int peek(std::string_view in, size_t i) {
     return static_cast<unsigned char>(in[i]);
 }
 
-bool is_digit(int c) { return c >= '0' && c <= '9'; }
+bool is_digit(int c) {
+    return c >= '0' && c <= '9';
+}
 
 size_t skip_space_at(std::string_view in, size_t i) {
     for (int c = peek(in, i); c != -1 && crt_isspace(static_cast<char>(c)); c = peek(in, ++i)) {
@@ -29,7 +31,9 @@ struct Ext80 {
     uint16_t w[6] = {};
 };
 
-bool mantissa_zero(const Ext80& a) { return a.w[0] == 0 && a.w[1] == 0 && a.w[2] == 0 && a.w[3] == 0 && a.w[4] == 0; }
+bool mantissa_zero(const Ext80& a) {
+    return a.w[0] == 0 && a.w[1] == 0 && a.w[2] == 0 && a.w[3] == 0 && a.w[4] == 0;
+}
 
 void set_infinite(Ext80& a, uint32_t sign) {
     a = Ext80{};
@@ -272,8 +276,10 @@ Ext80 ext_from_text(std::string_view t) {
     auto at = [&](size_t k) { return k < t.size() ? static_cast<unsigned char>(t[k]) : 0; };
     while (at(i) == '0') ++i;
     while (is_digit(at(i))) {
-        if (ndig < 25) digits[ndig++] = static_cast<uint8_t>(at(i) - '0');
-        else ++dexp;
+        if (ndig < 25)
+            digits[ndig++] = static_cast<uint8_t>(at(i) - '0');
+        else
+            ++dexp;
         ++i;
     }
     if (at(i) == '.') {
@@ -478,9 +484,13 @@ size_t collect_float(std::string_view in, size_t i, std::string& text, int& digi
 
 }  // namespace
 
-bool crt_isspace(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+bool crt_isspace(char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+}
 
-void skip_space(std::string_view& in) { in.remove_prefix(skip_space_at(in, 0)); }
+void skip_space(std::string_view& in) {
+    in.remove_prefix(skip_space_at(in, 0));
+}
 
 bool scan_literal(std::string_view& in, char c) {
     if (peek(in, 0) != static_cast<unsigned char>(c)) return false;
@@ -551,7 +561,9 @@ bool scan_char(std::string_view& in, char& out) {
     return true;
 }
 
-bool at_end(std::string_view in) { return peek(in, skip_space_at(in, 0)) == -1; }
+bool at_end(std::string_view in) {
+    return peek(in, skip_space_at(in, 0)) == -1;
+}
 
 void Scanner::fail(std::string_view skip_chars) {
     failed_ = true;

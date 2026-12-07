@@ -46,8 +46,8 @@
 
 #include "app/front_end_host.h"
 #include "app/loop.h"
-#include "core/files.h"
 #include "core/debug_commands.h"
+#include "core/files.h"
 #include "core/frame_clock.h"
 #include "core/interp.h"
 #include "core/result.h"
@@ -87,21 +87,21 @@ public:
         std::function<std::span<const mission::LevelEntry>()> levels;  // Engine: mission::level_table()
         // Szene des Einsatzes (Integration Welle 5: app/mission_scene, setzt mission::MissionScene um).
         std::function<std::unique_ptr<mission::MissionScene>(const mission::LevelEntry&)> make_scene;
-        std::function<bool()> loading_frame;           // MainLoop::loading_frame
-        std::function<void()> settle_clock;            // MainLoop::settle_clock
-        std::function<void(bool)> set_world_paused;    // MainLoop::set_world_paused
-        std::function<uint32_t(Phase, PhaseFn)> add_phase;  // MainLoop::add_phase
-        std::function<void(uint32_t)> remove_phase;    // MainLoop::remove_phase
+        std::function<bool()> loading_frame;                    // MainLoop::loading_frame
+        std::function<void()> settle_clock;                     // MainLoop::settle_clock
+        std::function<void(bool)> set_world_paused;             // MainLoop::set_world_paused
+        std::function<uint32_t(Phase, PhaseFn)> add_phase;      // MainLoop::add_phase
+        std::function<void(uint32_t)> remove_phase;             // MainLoop::remove_phase
         std::function<void(InputReceiver)> set_input_receiver;  // Engine::set_input_receiver; leer = Front End
-        std::function<TaskId()> transition;            // game::Flow::transition
-        std::function<void(std::string_view)> log;     // ohne: log::info
-        std::function<void(std::string_view)> checkpoint;  // Profiler; ohne: Logzeile wie profile_checkpoint
+        std::function<TaskId()> transition;                     // game::Flow::transition
+        std::function<void(std::string_view)> log;              // ohne: log::info
+        std::function<void(std::string_view)> checkpoint;       // Profiler; ohne: Logzeile wie profile_checkpoint
         // Seit Welle 6 (w6-zusammenbau):
-        TaskKernel* kernel = nullptr;                  // Übergang (Ladetext) und Blende der Wurzel; ohne: keine Wirkung
-        std::function<std::string(int)> locale_text;   // Locale-Zeile (Engine: LocaleTable::line); ohne: leerer Text
-        std::function<TaskId()> fade;                  // game::Flow::fade (0x5b1bb0); ohne: keine Schlussblende
-        std::function<input::InputTask*()> input_task;  // Klasse 2 der Wurzel; ohne: Eingabe direkt an den Einsatz
-        input::InputSampler* sampler = nullptr;        // für InputTask::deliver (Cursorbereich)
+        TaskKernel* kernel = nullptr;                 // Übergang (Ladetext) und Blende der Wurzel; ohne: keine Wirkung
+        std::function<std::string(int)> locale_text;  // Locale-Zeile (Engine: LocaleTable::line); ohne: leerer Text
+        std::function<TaskId()> fade;                 // game::Flow::fade (0x5b1bb0); ohne: keine Schlussblende
+        std::function<input::InputTask*()> input_task;     // Klasse 2 der Wurzel; ohne: Eingabe direkt an den Einsatz
+        input::InputSampler* sampler = nullptr;            // für InputTask::deliver (Cursorbereich)
         std::function<void(int& w, int& h)> display_size;  // logische Fläche der Anzeige (Cursorbereich)
     };
 
@@ -138,19 +138,19 @@ public:
     void draw_world(const DrawTime& t);
     // Eingabe-Phase, solange der Empfänger auf dem Einsatz steht: alle Eingabe-Empfänger des Einsatzes.
     void deliver_input(const input::InputFrame& in, const FrameTime& t);
-    // Empfänger der Engine (set_input_receiver) im Einsatz: über den Eingabe-Task Klasse 2 (InputTask::deliver: gesperrt
-    // nichts, sonst Cursorbereich und Empfänger), ohne Task direkt deliver_input.
-    // Beleg: Im Einsatz geht jede Gerätenachricht über den Task 0x479580 an st_UserInput; set_input_locked_52cfe0 sperrt
-    // (0x5b1cd4 = 0) bei Skriptfahrten der Kamera (camera_control_flag1_set_4f19e0) und gibt mit Empfänger und
-    // Cursorbereich wieder frei (camera_control_end_4f1bc0: 0x5b1cd4 = 1, 0x5b1cd0 = 1, send_15_479fc0(0x5b7ed0)).
-    // C1M1A fährt die Kamera beim Beginn 10 s (camera_control_setup_4f18b0); ohne Sperre über den Task könnte ein
-    // Prüflauf währenddessen eingreifen.
+    // Empfänger der Engine (set_input_receiver) im Einsatz: über den Eingabe-Task Klasse 2 (InputTask::deliver:
+    // gesperrt nichts, sonst Cursorbereich und Empfänger), ohne Task direkt deliver_input. Beleg: Im Einsatz geht jede
+    // Gerätenachricht über den Task 0x479580 an st_UserInput; set_input_locked_52cfe0 sperrt (0x5b1cd4 = 0) bei
+    // Skriptfahrten der Kamera (camera_control_flag1_set_4f19e0) und gibt mit Empfänger und Cursorbereich wieder frei
+    // (camera_control_end_4f1bc0: 0x5b1cd4 = 1, 0x5b1cd0 = 1, send_15_479fc0(0x5b7ed0)). C1M1A fährt die Kamera beim
+    // Beginn 10 s (camera_control_setup_4f18b0); ohne Sperre über den Task könnte ein Prüflauf währenddessen
+    // eingreifen.
     void route_input(const input::InputFrame& in, const FrameTime& t);
-    // Gegenstück zu set_input_locked_52cfe0 für die Integration (Skriptfahrten der Kamera über ScriptHost): false sperrt
-    // die Eingabe im Task, true gibt sie frei, lässt den Cursorbereich der Anzeige folgen und setzt den Empfänger
-    // wieder auf den Einsatz. Rückgabe: ob sie vorher frei war (ohne Task: true, keine Wirkung).
+    // Gegenstück zu set_input_locked_52cfe0 für die Integration (Skriptfahrten der Kamera über ScriptHost): false
+    // sperrt die Eingabe im Task, true gibt sie frei, lässt den Cursorbereich der Anzeige folgen und setzt den
+    // Empfänger wieder auf den Einsatz. Rückgabe: ob sie vorher frei war (ohne Task: true, keine Wirkung).
     bool set_input_enabled(bool on);
-    bool input_enabled() const;  // ohne Task: true
+    bool input_enabled() const;                          // ohne Task: true
     bool input_active() const { return input_active_; }  // Empfänger der Eingabe-Phase steht auf dem Einsatz
     size_t input_count() const;
     size_t draw_count() const;

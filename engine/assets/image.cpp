@@ -88,7 +88,9 @@ private:
     size_t pos_ = 0;
 };
 
-bool is_pow2(int v) { return v > 0 && (v & (v - 1)) == 0; }
+bool is_pow2(int v) {
+    return v > 0 && (v & (v - 1)) == 0;
+}
 
 }  // namespace
 
@@ -124,8 +126,8 @@ Result<Image> decode_ppm(std::span<const uint8_t> data) {
     img.width = h.width;
     img.height = h.height;
     img.format = h.alpha ? PixelFormat::Rgba8 : PixelFormat::Rgb8;
-    const uint64_t need = static_cast<uint64_t>(h.width) * static_cast<uint64_t>(h.height) *
-                          static_cast<uint64_t>(img.channels());
+    const uint64_t need =
+        static_cast<uint64_t>(h.width) * static_cast<uint64_t>(h.height) * static_cast<uint64_t>(img.channels());
     const uint64_t have = data.size() - h.data_offset;
     // ABWEICHUNG: Das Original liest am Dateiende weiter (getc liefert -1, ergibt 0xff je Kanal); hier Fehler.
     // Bytes nach dem Bild ignoriert es wie das Original.

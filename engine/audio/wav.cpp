@@ -10,7 +10,9 @@ namespace restta::audio {
 
 namespace {
 
-bool id_is(const uint8_t* p, const char (&id)[5]) { return std::memcmp(p, id, 4) == 0; }
+bool id_is(const uint8_t* p, const char (&id)[5]) {
+    return std::memcmp(p, id, 4) == 0;
+}
 
 void note(Diagnostics* diag, const char* code, std::string text) {
     if (diag) diag->push_back(Diagnostic{0, code, std::move(text)});
@@ -118,7 +120,8 @@ Result<WavInfo> parse_wav(std::span<const uint8_t> file, Diagnostics* diag) {
                 note(diag, "wav-no-fact", "MS ADPCM ohne fact-Block, Länge aus den Blöcken");
             return info;
         }
-        if (size > avail) return Error{"Block " + std::string(reinterpret_cast<const char*>(head), 4) + " über das Dateiende"};
+        if (size > avail)
+            return Error{"Block " + std::string(reinterpret_cast<const char*>(head), 4) + " über das Dateiende"};
         const auto chunk = file.subspan(body, size);
         if (id_is(head, "fmt ")) {
             if (have_fmt) {

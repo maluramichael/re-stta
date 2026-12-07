@@ -1,4 +1,5 @@
-// Nachbauten aus dem Adressbereich 0x490000 bis 0x49ffff (Welle 19, Paket 2, große Funktionen), Beleg ghidra/dump.py <adresse>.
+// Nachbauten aus dem Adressbereich 0x490000 bis 0x49ffff (Welle 19, Paket 2, große Funktionen), Beleg ghidra/dump.py
+// <adresse>.
 #include "re.h"
 
 #include <windows.h>
@@ -16,9 +17,10 @@ auto* const sqrt_guarded_53c9f0 = re::orig<double __cdecl(float)>(0x53c9f0);  //
 }  // namespace
 
 // Kantentest für den Knoten e (Bit 0 in e+0xc wird gesetzt): Für jede der e+0x2c Kanten ab Index e+0x30 in den Tabellen
-// *(0x5b46fc)+0x14/+0x18 Abstands- und Schnitttests gegen die Punkte 0x5b4688 und 0x5b4698 (Richtung 0x5b4678, Faktor 0x5b46b4),
-// Nachbarknoten über 0x49ec80 (rekursiv). Bei Treffer: Ergebnis in 0x5b46a8 bis 0x5b46f8 (+ Zähler 0x5b46e4), Rückgabe 1, sonst 0.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix und call über Zeiger).
+// *(0x5b46fc)+0x14/+0x18 Abstands- und Schnitttests gegen die Punkte 0x5b4688 und 0x5b4698 (Richtung 0x5b4678, Faktor
+// 0x5b46b4), Nachbarknoten über 0x49ec80 (rekursiv). Bei Treffer: Ergebnis in 0x5b46a8 bis 0x5b46f8 (+ Zähler
+// 0x5b46e4), Rückgabe 1, sonst 0. x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe
+// verglichen; abweichend nur DS-Präfix und call über Zeiger).
 // FUNCTION: STTA 0x49ed70
 __declspec(naked) int __cdecl fn_49ed70(void* /*e*/) {
     __asm {

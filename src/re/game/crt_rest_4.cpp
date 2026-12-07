@@ -9,14 +9,15 @@
 #include <cstddef>
 #include <cstdint>
 
-// C4733 (FS:0 im Inline-asm): Der Rahmen registriert den Exe-Handler 0x554460 wie das Original, kein Handler dieser DLL.
+// C4733 (FS:0 im Inline-asm): Der Rahmen registriert den Exe-Handler 0x554460 wie das Original, kein Handler dieser
+// DLL.
 #pragma warning(disable : 4733)
 
 namespace {
 auto* const crt_strnlen_55345f = re::orig<int __cdecl(const unsigned char*, int)>(0x55345f);
-auto* const fn_54e710 = re::orig<void __cdecl()>(0x54e710);  // Stapelprobe, Größe in EAX, verschiebt ESP
+auto* const fn_54e710 = re::orig<void __cdecl()>(0x54e710);          // Stapelprobe, Größe in EAX, verschiebt ESP
 auto* const crt_malloc = re::orig<void* __cdecl(size_t)>(0x54ec79);  // malloc der Exe-CRT
-auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);      // free der Exe-CRT
 auto* const crt_fn_554727 = re::orig<void* __cdecl(void*)>(0x554727);
 auto* const crt_fn_554f30 = re::orig<int __cdecl(void*, void*, size_t)>(0x554f30);
 auto* const crt_fn_554a7b = re::orig<void* __cdecl(size_t)>(0x554a7b);
@@ -26,7 +27,8 @@ auto* const crt_call_new_handler_5546c4 = re::orig<int __cdecl(size_t)>(0x5546c4
 auto* const crt_fn_555482 = re::orig<uint8_t* __cdecl(void*, void**, void**)>(0x555482);
 auto* const crt_fn_55551e = re::orig<void* __cdecl(size_t)>(0x55551e);
 auto* const crt_fn_5554d9 = re::orig<void __cdecl(void*, void*, uint8_t*)>(0x5554d9);
-auto* const crt_nlg_notify1_554435 = re::orig<void __cdecl()>(0x554435);  // Notify-Haken für den Debugger, Register-Konvention
+auto* const crt_nlg_notify1_554435 =
+    re::orig<void __cdecl()>(0x554435);  // Notify-Haken für den Debugger, Register-Konvention
 auto* const crt_abort = re::orig<void __cdecl()>(0x54ed94);
 }  // namespace
 
@@ -286,7 +288,8 @@ RE_HOOK(0x55584a, crt_fn_55584a, "55 8b ec 51 8b 55 10");
 // auf Filter/Handler 0x559386/0x55938a und 0x5593f5/0x5593f9 im Original; die laufen bei einer Ausnahme dort und
 // springen in den Originalrest ab 0x55939c bzw. 0x559407 (Originalbytes ab +5 unverändert). Darum fehlen sie hier.
 // FUNCTION: STTA 0x5591cf
-__declspec(naked) int __cdecl fn_5591cf(int /*lcid*/, int /*flags*/, const unsigned char* /*a*/, int /*na*/, const unsigned char* /*b*/, int /*nb*/, int /*cp*/) {
+__declspec(naked) int __cdecl fn_5591cf(int /*lcid*/, int /*flags*/, const unsigned char* /*a*/, int /*na*/,
+                                        const unsigned char* /*b*/, int /*nb*/, int /*cp*/) {
     __asm {
         push ebp
         mov ebp, esp
@@ -824,7 +827,8 @@ RE_HOOK(0x559692, crt_realloc_559692, "55 8b ec 51 83 7d 08 00");
 
 // Import-Thunk RtlUnwind: springt über den IAT-Eintrag 0x55c048 der Exe.
 // FUNCTION: STTA 0x559960
-__declspec(naked) void __stdcall crt_rtlunwind_559960(void* /*frame*/, void* /*ip*/, void* /*record*/, void* /*value*/) {
+__declspec(naked) void __stdcall crt_rtlunwind_559960(void* /*frame*/, void* /*ip*/, void* /*record*/,
+                                                      void* /*value*/) {
     __asm {
         jmp dword ptr ds:[0x55c048]
     }

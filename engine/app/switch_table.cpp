@@ -56,6 +56,8 @@ constexpr SwitchInfo kSwitches[] = {
 
 }  // namespace
 
-std::span<const SwitchInfo> switch_table() { return kSwitches; }
+std::span<const SwitchInfo> switch_table() {
+    return kSwitches;
+}
 
 }  // namespace restta::app

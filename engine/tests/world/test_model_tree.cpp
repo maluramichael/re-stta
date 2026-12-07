@@ -7,9 +7,9 @@
 #include "world/sphere_tree.h"
 #include "world/terrain_file.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <algorithm>
 #include <deque>
 #include <limits>
 #include <optional>
@@ -20,7 +20,9 @@ using namespace restta::world;
 
 namespace {
 
-float frand(MsvcRand& r) { return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax); }
+float frand(MsvcRand& r) {
+    return static_cast<float>(r.next()) / static_cast<float>(MsvcRand::kMax);
+}
 
 // Teil aus Eckpunkten und Flächen; Knotenbaum wie im Exporter vermutet: je Fläche ein Blatt, dann paarweise von
 // vorn zusammengefasst, Wurzel zuletzt (nn = 2·nf - 1, Kinder vor dem Elter).
@@ -206,8 +208,8 @@ TEST("world: Instanz-Strahltest über Kehrmatrix, nur Teil 0") {
     model.parts.push_back(make_part({{30, 0, 1}, {40, 0, 1}, {40, 10, 1}}, {{0, 1, 2}}));
     model.bounds = {{5, 5, 1}, 30.0f};
     Instance inst;
-    inst.to_world = mat4::translate({100.0f, 200.0f, 5.0f}) * mat4::rotate_z(deg_to_rad(90.0f)) *
-                    mat4::scale({2.0f, 2.0f, 2.0f});
+    inst.to_world =
+        mat4::translate({100.0f, 200.0f, 5.0f}) * mat4::rotate_z(deg_to_rad(90.0f)) * mat4::scale({2.0f, 2.0f, 2.0f});
     inst.to_local = inverse(inst.to_world);
     inst.scale = max_axis_length(inst.to_world);
     CHECK_NEAR(inst.scale, 2.0f, 1e-5);

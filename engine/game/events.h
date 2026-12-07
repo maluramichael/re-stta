@@ -26,20 +26,20 @@ namespace restta::game {
 
 enum class EventKind : uint16_t {
     // Einheiten
-    UnitCreated,     // unit
-    UnitRemoved,     // unit
-    UnitDamaged,     // unit = getroffen, other = Schütze, value = Schaden; seit Welle 8 a = Typ der Quelle, b = 1 bei
-                     // einem Geschoss (w8-waffen)
-    UnitKilled,      // unit = Opfer, other = Schütze (kNoUnit ohne), a = Typ des Opfers
-    UnitAwake,       // unit ("Terran awake", 0x57adb0)
-    OrderIssued,     // unit, a = units::OrderKind, b = serial; einmal je Einheit eines Befehls
-    UnitArrived,     // unit hat das Ziel eines Move-Befehls erreicht (Nachricht 0x17, object_follow_route_49d030)
-    UnitStopped,     // unit steht (Geschwindigkeit unter der Grenze, C1M1A speed_sq_below_limit_4e83a0)
-    ModeChanged,     // unit, a = units::Behaviour
+    UnitCreated,  // unit
+    UnitRemoved,  // unit
+    UnitDamaged,  // unit = getroffen, other = Schütze, value = Schaden; seit Welle 8 a = Typ der Quelle, b = 1 bei
+                  // einem Geschoss (w8-waffen)
+    UnitKilled,   // unit = Opfer, other = Schütze (kNoUnit ohne), a = Typ des Opfers
+    UnitAwake,    // unit ("Terran awake", 0x57adb0)
+    OrderIssued,  // unit, a = units::OrderKind, b = serial; einmal je Einheit eines Befehls
+    UnitArrived,  // unit hat das Ziel eines Move-Befehls erreicht (Nachricht 0x17, object_follow_route_49d030)
+    UnitStopped,  // unit steht (Geschwindigkeit unter der Grenze, C1M1A speed_sq_below_limit_4e83a0)
+    ModeChanged,  // unit, a = units::Behaviour
     // Kampf
-    WeaponFired,     // unit = Schütze, a = Waffenplatz, b = Waffentyp, pos = Mündung
-    ProjectileHit,   // unit = Schütze, other = getroffene Einheit (kNoUnit: Welt), a = Instanz der Karte (-1), pos
-    BugSpawned,      // unit = neuer Bug, other = Wanzenloch (Einheit), a = Typ
+    WeaponFired,    // unit = Schütze, a = Waffenplatz, b = Waffentyp, pos = Mündung
+    ProjectileHit,  // unit = Schütze, other = getroffene Einheit (kNoUnit: Welt), a = Instanz der Karte (-1), pos
+    BugSpawned,     // unit = neuer Bug, other = Wanzenloch (Einheit), a = Typ
     // Spieler und Oberfläche
     SelectionChanged,  // a = Zahl der gewählten Einheiten
     HudCommand,        // a = Befehlsknopf (Bit wie 0x727 b, input::Action::HudCommand), b = 1 gedrückt
@@ -52,44 +52,47 @@ enum class EventKind : uint16_t {
     ScriptSignal,      // freie Marke eines Skripts: a, b, text
 
     // Seit der Vorbereitung von Welle 8 (additiv, hinten angehängt; architektur.md 7, Entscheidung 13.27): eine
-    // gemeinsame Schnittstelle für Skriptsequenzen, Landungsschiffe, Rückholung, Fang und Sonderbefehle statt der Marken
+    // gemeinsame Schnittstelle für Skriptsequenzen, Landungsschiffe, Rückholung, Fang und Sonderbefehle statt der
+    // Marken
     // mit Präfix je Level ("c1m4_sse_end", "c1m6_msg" mit a = 0xc13 ...). Erzeuger und Leser stehen je Art dabei.
     // Skriptsequenzen (mission/sequence_player.h; im Original table_instance_new_1f_51ba50 legt eine Instanz der
     // Klasse 0x1f an, scripted_sequence_message_51ac90 reicht 0xc13 an den Besitzer weiter):
-    SequenceStart,     // Skript -> Abspieler: text = Spielpfad der .sse, a = Kennung des Skripts (frei, je Einsatz
-                       // eindeutig, z.B. Index der eigenen Sequenztabelle), b = Schalter (kSequence...), unit = Darsteller
-                       // (an die erste Komponente "Trooper.." gebunden, kNoUnit ohne), other = zweiter Darsteller
-    SequenceStop,      // Skript -> Abspieler: a = Kennung; Abbruch ohne SequenceEnded
-    SequenceRate,      // Skript -> Abspieler: a = Kennung, value = Rate (field30_exchangef_51cbf0, 1 = normal)
-    SequenceEnded,     // Abspieler -> Skript: a = Kennung, text = Pfad (0xc13 "Scripted Sequence Dying"); genau einmal
-    SequenceMessage,   // Abspieler -> Skript: Nachricht eines Objekts der Sequenz an die Mission ohne eigene Art
-                       // (z.B. 0x93a bis 0x940 der Sequenzklassen ssc1m*_on_message): a = Nummer des Originals,
-                       // b = Wert, unit = Einheit der Komponente (kNoUnit ohne), text = Befehl der .sse ("StopTrucks")
-    DropshipLanded,    // Landungsschiff gelandet (0x915, dropship_on_message_512180): unit = Schiff (kNoUnit ohne),
-                       // pos = Landepunkt. Sender: Abspieler (Objekt SSDropShip) bzw. die Tabellenlandung (13.20, 13.27)
-    DropshipDone,      // Landungsschiff fertig und weg (0x916, "Dropship complete!"): unit = Schiff
+    SequenceStart,  // Skript -> Abspieler: text = Spielpfad der .sse, a = Kennung des Skripts (frei, je Einsatz
+                    // eindeutig, z.B. Index der eigenen Sequenztabelle), b = Schalter (kSequence...), unit = Darsteller
+                    // (an die erste Komponente "Trooper.." gebunden, kNoUnit ohne), other = zweiter Darsteller
+    SequenceStop,   // Skript -> Abspieler: a = Kennung; Abbruch ohne SequenceEnded
+    SequenceRate,   // Skript -> Abspieler: a = Kennung, value = Rate (field30_exchangef_51cbf0, 1 = normal)
+    SequenceEnded,  // Abspieler -> Skript: a = Kennung, text = Pfad (0xc13 "Scripted Sequence Dying"); genau einmal
+    SequenceMessage,  // Abspieler -> Skript: Nachricht eines Objekts der Sequenz an die Mission ohne eigene Art
+                      // (z.B. 0x93a bis 0x940 der Sequenzklassen ssc1m*_on_message): a = Nummer des Originals,
+                      // b = Wert, unit = Einheit der Komponente (kNoUnit ohne), text = Befehl der .sse ("StopTrucks")
+    DropshipLanded,   // Landungsschiff gelandet (0x915, dropship_on_message_512180): unit = Schiff (kNoUnit ohne),
+                      // pos = Landepunkt. Sender: Abspieler (Objekt SSDropShip) bzw. die Tabellenlandung (13.20, 13.27)
+    DropshipDone,     // Landungsschiff fertig und weg (0x916, "Dropship complete!"): unit = Schiff
     // Rückholung (mission/retrieval.h; MISSCONT Tabelle 0x5b8620, table_entries_update_4f2ea0):
-    RetrievalZone,     // Skript -> Rückholung: a = mission::RetrievalAction, b = Schalter der Zone, text = Notiz des
-                       // Knotens ("RZone", "T1DOOR"), pos = Lage (Nullvektor: aus dem Wegnetz)
-    RetrievalState,    // Rückholung -> HUD, Skript, Debug: a = Index der Zone, b = mission::RetrievalZoneState,
-                       // value = Zähler +8 (Terraner in der Region der Zone), text = Notiz, pos = Lage (w8-rueckholung)
-    RetrievalCalled,   // HUD -> Skript und Rückholung: unit = Leutnant (0x928, Sonderbefehl "call retrieval" 0x56c96c)
-    RetrievalBoatLanded,  // Rückholboot gelandet (0x917, Rückholboot von Kapitel 1 0x518d70 Fall 9 "Land"; 0x5048a0 ist SSC2M4_FarmOUT, Befund w8-sequenzen): pos, unit = Boot
-    UnitRetrieved,     // Einheit des Strike-Teams ist an Bord (Flags 0x1000000/0x4000 im Original): unit, a = Zone
+    RetrievalZone,    // Skript -> Rückholung: a = mission::RetrievalAction, b = Schalter der Zone, text = Notiz des
+                      // Knotens ("RZone", "T1DOOR"), pos = Lage (Nullvektor: aus dem Wegnetz)
+    RetrievalState,   // Rückholung -> HUD, Skript, Debug: a = Index der Zone, b = mission::RetrievalZoneState,
+                      // value = Zähler +8 (Terraner in der Region der Zone), text = Notiz, pos = Lage (w8-rueckholung)
+    RetrievalCalled,  // HUD -> Skript und Rückholung: unit = Leutnant (0x928, Sonderbefehl "call retrieval" 0x56c96c)
+    RetrievalBoatLanded,  // Rückholboot gelandet (0x917, Rückholboot von Kapitel 1 0x518d70 Fall 9 "Land"; 0x5048a0 ist
+                          // SSC2M4_FarmOUT, Befund w8-sequenzen): pos, unit = Boot
+    UnitRetrieved,        // Einheit des Strike-Teams ist an Bord (Flags 0x1000000/0x4000 im Original): unit, a = Zone
     // Fang (game/weapons; Klasse 0xba entry_ba_message_50de30, Bug-Klasse bug_message_431da0):
     BugCaptured,       // unit = Bug, other = Schütze, a = Typ des Bugs (0x91d)
     CaptureCollected,  // gefangener Bug abgeholt: unit = Bug, a = Typ (0x91f), b = 1 bei Erfolg (w8-waffen)
     // Oberfläche:
-    SpecialCommand,    // HUD -> Skript: Sonderbefehl der gewählten Einheit außer "call retrieval" (command_14..17,
-                       // Maske +0xdc4): unit, a = ui::ingame::SpecialCommand, b = 1 an, 0 aus (Truck C1M4 Ext COM3)
-    HudState,          // HUD -> Skript: a = Bitmaske wie +0x3060 des HUD (C1M1D: form_n 1 << (n - 1), Gruppe n
-                       // gespeichert 1 << (n + 7)), gesendet je Druck mit den Bits dieses
-                       // Drucks (seit Welle 8; das Skript sammelt selbst, Befund w8-training/w8-hud)
+    SpecialCommand,  // HUD -> Skript: Sonderbefehl der gewählten Einheit außer "call retrieval" (command_14..17,
+                     // Maske +0xdc4): unit, a = ui::ingame::SpecialCommand, b = 1 an, 0 aus (Truck C1M4 Ext COM3)
+    HudState,        // HUD -> Skript: a = Bitmaske wie +0x3060 des HUD (C1M1D: form_n 1 << (n - 1), Gruppe n
+                     // gespeichert 1 << (n + 7)), gesendet je Druck mit den Bits dieses
+                     // Drucks (seit Welle 8; das Skript sammelt selbst, Befund w8-training/w8-hud)
 };
 
 // Schalter von SequenceStart (b), seit der Vorbereitung von Welle 8.
-inline constexpr int32_t kSequenceCamera = 0x1;   // die Kamera der Sequenz übernimmt die Ansicht (Kinobalken, Eingabe zu)
-inline constexpr int32_t kSequenceLoop = 0x2;     // am Ende von vorn (Spur ohne Bit 8 in 0x5422a0), kein SequenceEnded
+inline constexpr int32_t kSequenceCamera =
+    0x1;                                       // die Kamera der Sequenz übernimmt die Ansicht (Kinobalken, Eingabe zu)
+inline constexpr int32_t kSequenceLoop = 0x2;  // am Ende von vorn (Spur ohne Bit 8 in 0x5422a0), kein SequenceEnded
 
 struct GameEvent {
     EventKind kind = EventKind::ScriptSignal;

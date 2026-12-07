@@ -21,12 +21,20 @@ namespace {
 // {EAA64F58-035E-4EFA-824B-908DA8B8D911} in der Speicherform von GUID (Data1..3 little endian), Bytes bei 0x55c2f8
 // (Nvidia-Stand; Datentest in tests/config/test_options.cpp gegen die Exe).
 constexpr std::array<uint8_t, 16> kOptionsGuid = {0x58, 0x4f, 0xa6, 0xea, 0x5e, 0x03, 0xfa, 0x4e,
-                                                   0x82, 0x4b, 0x90, 0x8d, 0xa8, 0xb8, 0xd9, 0x11};
+                                                  0x82, 0x4b, 0x90, 0x8d, 0xa8, 0xb8, 0xd9, 0x11};
 
-int32_t get_i32(const uint8_t* p) { return static_cast<int32_t>(load_le32(p)); }
-float get_f32(const uint8_t* p) { return std::bit_cast<float>(load_le32(p)); }
-void put_i32(uint8_t* p, int32_t v) { store_le32(p, static_cast<uint32_t>(v)); }
-void put_f32(uint8_t* p, float v) { store_le32(p, std::bit_cast<uint32_t>(v)); }
+int32_t get_i32(const uint8_t* p) {
+    return static_cast<int32_t>(load_le32(p));
+}
+float get_f32(const uint8_t* p) {
+    return std::bit_cast<float>(load_le32(p));
+}
+void put_i32(uint8_t* p, int32_t v) {
+    store_le32(p, static_cast<uint32_t>(v));
+}
+void put_f32(uint8_t* p, float v) {
+    store_le32(p, std::bit_cast<uint32_t>(v));
+}
 
 }  // namespace
 

@@ -58,12 +58,12 @@ units::AttrTable small_attr() {
         r.flags = flags;
         t.present[static_cast<size_t>(type)] = true;
     };
-    row(15, 70.0f, 1.22f, 0xfe680400u);     // BUG_WARRIOR
-    row(kTypeBughole, 150.0f, 5.0f, 0);     // PE_BUGHOLE
-    row(kTypeTargetRed, 40.0f, 0.0f, 0);    // Klappziele
+    row(15, 70.0f, 1.22f, 0xfe680400u);   // BUG_WARRIOR
+    row(kTypeBughole, 150.0f, 5.0f, 0);   // PE_BUGHOLE
+    row(kTypeTargetRed, 40.0f, 0.0f, 0);  // Klappziele
     row(kTypeTargetBlue, 40.0f, 0.0f, 0);
-    row(122, 80.0f, 1.1f, 0xfe680001u);     // TERRAN_MI_0
-    row(123, 80.0f, 1.1f, 0xfe680003u);     // TERRAN_MI_FEM_0 (Flag 2 weiblich)
+    row(122, 80.0f, 1.1f, 0xfe680001u);  // TERRAN_MI_0
+    row(123, 80.0f, 1.1f, 0xfe680003u);  // TERRAN_MI_FEM_0 (Flag 2 weiblich)
     return t;
 }
 
@@ -93,7 +93,7 @@ TEST("mission: Einheiten Typbereiche und Parteien") {
     CHECK(unit_kind(29) == units::UnitKind::Structure);
     CHECK(unit_kind(kTypeBughole) == units::UnitKind::Structure);
     CHECK(unit_kind(kTypeTargetRed) == units::UnitKind::Structure);
-    CHECK(unit_kind(92) == units::UnitKind::Soldier);   // Anzug als wirksamer Typ
+    CHECK(unit_kind(92) == units::UnitKind::Soldier);  // Anzug als wirksamer Typ
     CHECK(unit_kind(122) == units::UnitKind::Soldier);
     CHECK(unit_kind(142) == units::UnitKind::Soldier);
     CHECK(unit_kind(143) == units::UnitKind::Structure);
@@ -198,15 +198,15 @@ TEST("mission: Einheiten aus Platzierung, Kartenobjekten, Knoten und Zug") {
     CHECK_EQ(u1->label, std::string("Bossbug"));
     CHECK(u1->has(units::UnitAsleep));
     CHECK(u1->has(units::UnitHidden));
-    CHECK_NEAR(u1->health, 35.0f, 1e-5);       // HPScale 0.5 auf HP 70
+    CHECK_NEAR(u1->health, 35.0f, 1e-5);  // HPScale 0.5 auf HP 70
     CHECK_NEAR(u1->max_health, 70.0f, 1e-5);
-    CHECK_NEAR(u1->radius, 1.22f, 1e-6);       // SIZE
-    CHECK_NEAR(u1->position.z, 4.0f, 1e-6);    // Bodenhöhe statt z der Datei
+    CHECK_NEAR(u1->radius, 1.22f, 1e-6);     // SIZE
+    CHECK_NEAR(u1->position.z, 4.0f, 1e-6);  // Bodenhöhe statt z der Datei
     CHECK_NEAR(u1->yaw, -1.5707963, 1e-6);
     CHECK_NEAR(u1->draw_position.current().x, 10.0f, 1e-6);
     const units::Unit* u2 = list.find(2);
     REQUIRE(u2);
-    CHECK_NEAR(u2->health, 70.0f, 1e-5);  // ORIGINAL: letzte Einheit der Datei ohne plparse_scale_493570
+    CHECK_NEAR(u2->health, 70.0f, 1e-5);          // ORIGINAL: letzte Einheit der Datei ohne plparse_scale_493570
     CHECK_EQ(u2->label, std::string("Bossbug"));  // übrige Schlüssel der Datendatei wirken trotzdem
     CHECK(u2->has(units::UnitAsleep | units::UnitHidden));
     CHECK(list.find(3)->type == kTypeTargetRed);
@@ -669,7 +669,8 @@ TEST("mission: alle 25 Einsätze legen ihre Einheiten an, Zahl je Typ (Daten)") 
             if (soldiers[static_cast<size_t>(s)]) ++expect[soldiers[static_cast<size_t>(s)]->effective_type()];
         int sum = 0;
         for (const auto& [type, n] : expect) {
-            CHECK_EQ(name + " Typ " + std::to_string(type) + ": " + std::to_string(count_type(list, static_cast<units::TypeId>(type))),
+            CHECK_EQ(name + " Typ " + std::to_string(type) + ": " +
+                         std::to_string(count_type(list, static_cast<units::TypeId>(type))),
                      name + " Typ " + std::to_string(type) + ": " + std::to_string(n));
             sum += n;
         }
@@ -682,7 +683,7 @@ TEST("mission: alle 25 Einsätze legen ihre Einheiten an, Zahl je Typ (Daten)") 
             if (!(u.health > 0.0f))
                 CHECK_EQ(name + " ohne Gesundheit: " + std::string(catalog().name_of(u.type)), std::string());
         });
-            ++levels;
+        ++levels;
         total += static_cast<int>(list.size());
     }
     CHECK_EQ(levels, 25);
@@ -730,9 +731,8 @@ TEST("mission: Bug-Daten der Platzierung an die angelegten Bugs (apply_placement
     CHECK_EQ(report.placement_units[1].first, 2u);
     CHECK_EQ(report.placement_units[2].first, 3u);
     std::vector<std::pair<units::UnitId, BugData>> got;
-    const int n = apply_placement_bug_data(list, files, report, [&](units::Unit& u, const BugData& d) {
-        got.emplace_back(u.id, d);
-    });
+    const int n = apply_placement_bug_data(list, files, report,
+                                           [&](units::Unit& u, const BugData& d) { got.emplace_back(u.id, d); });
     CHECK_EQ(n, 2);
     REQUIRE(got.size() == 2u);
     CHECK_EQ(got[0].first, report.placement_units[0].second);

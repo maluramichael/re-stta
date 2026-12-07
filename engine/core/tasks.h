@@ -44,7 +44,9 @@ enum class Msg : uint32_t {
 };
 
 // Arten, die ein gesperrter Task noch annimmt (message_deliver 0x537db0): Destroy und alles ab 0x13.
-constexpr bool passes_block(Msg m) { return m == Msg::Destroy || static_cast<uint32_t>(m) >= 0x13; }
+constexpr bool passes_block(Msg m) {
+    return m == Msg::Destroy || static_cast<uint32_t>(m) >= 0x13;
+}
 
 // Griff auf einen Task: Index plus Generation. Ein beendeter Task liefert über get() nullptr statt eines hängenden
 // Zeigers. generation 0 = ungültig.

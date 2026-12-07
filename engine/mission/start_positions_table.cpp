@@ -110,7 +110,12 @@ constexpr std::array<StartPlacement, 25> kStarts = {{
     // 21 C3M5: c3m5_begin_mission_4e1220 schickt 0x915 mit den festen Vektoren 0x5792f0 (Lage) und 0x579300
     // (Richtung), Pushes bei 0x4e1234 und 0x4e122f; der Handler (Klasse 0x1a, 0x4e0640) ruft
     // dispatch_133_497b60("launch_v", ...), Push bei 0x4e0a6f.
-    {"C3M5", StartKind::ScriptLanding, "", {151.5f, 1200.3f, 76.8f}, {0.99503702f, 0.09950300f, 0.0f}, "launch_v",
+    {"C3M5",
+     StartKind::ScriptLanding,
+     "",
+     {151.5f, 1200.3f, 76.8f},
+     {0.99503702f, 0.09950300f, 0.0f},
+     "launch_v",
      0x4e0a6f},
     // 22 C3M6: Weg b, Export/SSE/c3m6/c3m6_Drop.SSE (Push bei 0x4e3f54), Dropship-Cargo01 DoorOpen bei t 95840. Das
     // launch_v bei 0x4e4828 gehört zu einem Knotenauslöser mitten im Einsatz.
@@ -129,6 +134,8 @@ constexpr std::array<StartPlacement, 25> kStarts = {{
 
 }  // namespace
 
-std::span<const StartPlacement> start_placements() { return kStarts; }
+std::span<const StartPlacement> start_placements() {
+    return kStarts;
+}
 
 }  // namespace restta::mission

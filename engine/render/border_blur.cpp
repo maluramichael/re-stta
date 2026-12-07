@@ -58,8 +58,8 @@ bool has_borders(int window_w, int window_h, const DisplayRect& image) {
 std::array<uint8_t, 3> blur_sample(const BlurGrid& grid, int window_w, int window_h, int x, int y) {
     if (window_w <= 0 || window_h <= 0) return {0, 0, 0};
     // Pixelmitte im Fenster auf Texelkoordinaten des Rasters (Texelmitte i + 0,5).
-    const float fx = std::clamp((static_cast<float>(x) + 0.5f) * kBlurWidth / static_cast<float>(window_w) - 0.5f,
-                                0.0f, static_cast<float>(kBlurWidth - 1));
+    const float fx = std::clamp((static_cast<float>(x) + 0.5f) * kBlurWidth / static_cast<float>(window_w) - 0.5f, 0.0f,
+                                static_cast<float>(kBlurWidth - 1));
     const float fy = std::clamp((static_cast<float>(y) + 0.5f) * kBlurHeight / static_cast<float>(window_h) - 0.5f,
                                 0.0f, static_cast<float>(kBlurHeight - 1));
     const int x0 = static_cast<int>(fx), y0 = static_cast<int>(fy);

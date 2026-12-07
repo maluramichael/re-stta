@@ -1,10 +1,10 @@
 // Rückholzonen und Rückholung des Strike-Teams wie MISSCONT (mission/retrieval.h; Paket w8-rueckholung).
 //
 // Gelesen am Nachbau (Nvidia-Stand, Basis 0x400000): src/re/game/text_4f.cpp (table_add_entry_4f2a80,
-// rzone_table_update_4f2b10, table_entry_flag4_set_4f2d00, table_entry_deactivate_4f2da0, missioncont_unlock_rzone_4f3180,
-// misscont_lock_rzone_4f3290, missioncont_count_unit_4f3470, rwall_check_4f3620, find_rzone_4f2c90,
-// unit_mark_and_copy_4f26e0, table_set_flag80_4f33e0, table_value_not_positive_4f2cc0), text_4f_w151.cpp
-// (table_entries_update_4f2ea0, table_entry_set_state_4f3020), text_4a.cpp (owner_flag28_bit7_4adea0,
+// rzone_table_update_4f2b10, table_entry_flag4_set_4f2d00, table_entry_deactivate_4f2da0,
+// missioncont_unlock_rzone_4f3180, misscont_lock_rzone_4f3290, missioncont_count_unit_4f3470, rwall_check_4f3620,
+// find_rzone_4f2c90, unit_mark_and_copy_4f26e0, table_set_flag80_4f33e0, table_value_not_positive_4f2cc0),
+// text_4f_w151.cpp (table_entries_update_4f2ea0, table_entry_set_state_4f3020), text_4a.cpp (owner_flag28_bit7_4adea0,
 // owner_flag28_bit8_4aded0), text_4a_w201.cpp (command_buttons_update: 0x4aa161 COM10 nur ohne Bit 0x80, 0x4aa6c7
 // "call retrieval" nur ohne Bit 0x100, dann 0x928 an MISSCONT), text_42.cpp und text_42_w201.cpp (Zähler beim Anlegen
 // unit_ai_init_4299a0 und bei Nachricht 0x225 in 0x427ad0), text_w23_1.cpp (node_find_rzone_4b8230, link_dir0/1_cb
@@ -91,7 +91,9 @@ constexpr uint32_t kBitOpen = 0x20;
 constexpr uint32_t kBitAutoLocked = 0x40;
 constexpr uint32_t kBitSilent = 0x80;
 
-bool is_zero(vec3 v) { return v.x == 0.0f && v.y == 0.0f && v.z == 0.0f; }
+bool is_zero(vec3 v) {
+    return v.x == 0.0f && v.y == 0.0f && v.z == 0.0f;
+}
 
 float dist_sq(vec3 a, vec3 b) {
     const vec3 d = a - b;
@@ -100,24 +102,36 @@ float dist_sq(vec3 a, vec3 b) {
 
 const char* state_name(RetrievalZoneState s) {
     switch (s) {
-        case RetrievalZoneState::Off: return "Off";
-        case RetrievalZoneState::Waiting: return "Waiting";
-        case RetrievalZoneState::Blocked: return "Blocked";
-        case RetrievalZoneState::Ready: return "Ready";
-        case RetrievalZoneState::Open: return "Open";
-        case RetrievalZoneState::Locked: return "Locked";
+        case RetrievalZoneState::Off:
+            return "Off";
+        case RetrievalZoneState::Waiting:
+            return "Waiting";
+        case RetrievalZoneState::Blocked:
+            return "Blocked";
+        case RetrievalZoneState::Ready:
+            return "Ready";
+        case RetrievalZoneState::Open:
+            return "Open";
+        case RetrievalZoneState::Locked:
+            return "Locked";
     }
     return "?";
 }
 
 RetrievalZoneState from_original(int n) {
     switch (n) {
-        case 1: return RetrievalZoneState::Waiting;
-        case 2: return RetrievalZoneState::Blocked;
-        case 3: return RetrievalZoneState::Ready;
-        case 4: return RetrievalZoneState::Locked;
-        case 5: return RetrievalZoneState::Open;
-        default: return RetrievalZoneState::Off;
+        case 1:
+            return RetrievalZoneState::Waiting;
+        case 2:
+            return RetrievalZoneState::Blocked;
+        case 3:
+            return RetrievalZoneState::Ready;
+        case 4:
+            return RetrievalZoneState::Locked;
+        case 5:
+            return RetrievalZoneState::Open;
+        default:
+            return RetrievalZoneState::Off;
     }
 }
 
@@ -135,13 +149,13 @@ bool is_terran(const Unit& u) {
 struct Retrieval::Impl {
     // Engine-Teil je Eintrag neben dem öffentlichen RetrievalZone.
     struct Entry {
-        uint32_t bits = 0;                 // +0x00
-        int count = 0;                     // +0x08 (je Tick neu gezählt)
-        int state = 0;                     // +0x0c, -1: nach Activate neu bestimmen (ABWEICHUNG unten)
+        uint32_t bits = 0;  // +0x00
+        int count = 0;      // +0x08 (je Tick neu gezählt)
+        int state = 0;      // +0x0c, -1: nach Activate neu bestimmen (ABWEICHUNG unten)
         bool has_position = false;
-        bool reported = false;             // RetrievalState schon einmal gemeldet
+        bool reported = false;  // RetrievalState schon einmal gemeldet
         RetrievalZoneState last = RetrievalZoneState::Off;
-        int last_count = 0;                // zuletzt gemeldeter Zähler +8
+        int last_count = 0;                 // zuletzt gemeldeter Zähler +8
         std::vector<UnitId> humans_inside;  // Einheiten des Spielers in der Zone nach dem letzten Tick (Betreten)
     };
 
@@ -284,8 +298,8 @@ struct Retrieval::Impl {
             case RetrievalAction::Activate:
                 en.bits |= kBitActive;
                 if (en.bits & kBitCall) {
-                    call = false;           // owner_flag28_bit8_4aded0(0)
-                    zone_command = false;   // owner_flag28_bit7_4adea0(0)
+                    call = false;          // owner_flag28_bit8_4aded0(0)
+                    zone_command = false;  // owner_flag28_bit7_4adea0(0)
                 }
                 // ABWEICHUNG: Im Original bleibt +0xc beim Einschalten stehen; war der Zustand schon 3, bliebe der Ruf
                 // nach dem Sperren oben zu, bis sich der Zustand ändert. Hier wird er im nächsten Abgleich neu gesetzt.
@@ -299,7 +313,9 @@ struct Retrieval::Impl {
                 set_state(first, 0);
                 log::info("Rückholzone %d (%s) abgeschaltet", zones[first].index, zones[first].note.c_str());
                 break;
-            case RetrievalAction::Lock: lock_group(first); break;
+            case RetrievalAction::Lock:
+                lock_group(first);
+                break;
             case RetrievalAction::Unlock: {
                 log::info("[MISSCONT]: stMISSCONT_UnlockRZoneDoor() Zone %d %s, Terraner in der Zone %d",
                           zones[first].index, zones[first].note.c_str(), en.count);
@@ -307,7 +323,9 @@ struct Retrieval::Impl {
                 for (size_t i : group) entries[i].bits |= kBitOpen;
                 break;
             }
-            default: log::warn("Rückholung: unbekannte Aktion %d für %s", e.a, e.text.c_str()); break;
+            default:
+                log::warn("Rückholung: unbekannte Aktion %d für %s", e.a, e.text.c_str());
+                break;
         }
     }
 
@@ -342,9 +360,10 @@ struct Retrieval::Impl {
         entries.push_back(std::move(en));
         const size_t i = zones.size() - 1;
         entries[i].humans_inside = humans_inside(i);
-        log::info("Rückholzone %d angelegt: %s (%.2f, %.2f, %.2f), Schalter 0x%x", zones[i].index, zones[i].note.c_str(),
-                  static_cast<double>(zones[i].position.x), static_cast<double>(zones[i].position.y),
-                  static_cast<double>(zones[i].position.z), static_cast<unsigned>(e.b));
+        log::info("Rückholzone %d angelegt: %s (%.2f, %.2f, %.2f), Schalter 0x%x", zones[i].index,
+                  zones[i].note.c_str(), static_cast<double>(zones[i].position.x),
+                  static_cast<double>(zones[i].position.y), static_cast<double>(zones[i].position.z),
+                  static_cast<unsigned>(e.b));
     }
 
     RetrievalZoneState engine_state(size_t i) const {
@@ -383,8 +402,8 @@ struct Retrieval::Impl {
         for (size_t i = 0; i < zones.size(); ++i) {
             Entry& en = entries[i];
             std::vector<UnitId> now = humans_inside(i);
-            const bool acts = (en.bits & kBitActive) &&
-                              ((en.bits & kBitOpen) || ((en.bits & kBitWalkIn) && en.state == 1));
+            const bool acts =
+                (en.bits & kBitActive) && ((en.bits & kBitOpen) || ((en.bits & kBitWalkIn) && en.state == 1));
             if (acts) {
                 for (UnitId id : now) {
                     if (std::find(en.humans_inside.begin(), en.humans_inside.end(), id) != en.humans_inside.end())
@@ -479,7 +498,9 @@ void Retrieval::tick(double seconds) {
     Impl& m = *impl_;
     m.events.read(m.cursor, [&](const GameEvent& e) {
         switch (e.kind) {
-            case EventKind::RetrievalZone: m.on_zone(e); break;
+            case EventKind::RetrievalZone:
+                m.on_zone(e);
+                break;
             case EventKind::RetrievalCalled:
                 // 0x928 geht an die Mission; die Tabelle reagiert nicht (das Skript startet das Boot).
                 ++m.calls;
@@ -493,15 +514,20 @@ void Retrieval::tick(double seconds) {
                 log::info("Rückholboot gelandet bei (%.2f, %.2f, %.2f)", static_cast<double>(e.pos.x),
                           static_cast<double>(e.pos.y), static_cast<double>(e.pos.z));
                 break;
-            default: break;
+            default:
+                break;
         }
     });
     m.update();
 }
 
-bool Retrieval::call_enabled() const { return impl_->call; }
+bool Retrieval::call_enabled() const {
+    return impl_->call;
+}
 
-bool Retrieval::zone_command_enabled() const { return impl_->zone_command; }
+bool Retrieval::zone_command_enabled() const {
+    return impl_->zone_command;
+}
 
 int Retrieval::strike_team_outside() const {
     int n = 0;
@@ -511,15 +537,17 @@ int Retrieval::strike_team_outside() const {
     return n;
 }
 
-std::span<const RetrievalZone> Retrieval::zones() const { return impl_->zones; }
+std::span<const RetrievalZone> Retrieval::zones() const {
+    return impl_->zones;
+}
 
 void Retrieval::register_debug(debug::Registry& registry) {
-    impl_->reg = debug::Registration(
-        registry, registry.add("retrieval", "retrieval: Rückholzonen, Ruf frei, Strike-Team draußen",
-                               [this](const debug::Args&, debug::Output& out) {
-                                   for (const std::string& l : debug_lines()) out.line(l);
-                                   return debug::Outcome::done();
-                               }));
+    impl_->reg = debug::Registration(registry,
+                                     registry.add("retrieval", "retrieval: Rückholzonen, Ruf frei, Strike-Team draußen",
+                                                  [this](const debug::Args&, debug::Output& out) {
+                                                      for (const std::string& l : debug_lines()) out.line(l);
+                                                      return debug::Outcome::done();
+                                                  }));
 }
 
 std::vector<std::string> Retrieval::debug_lines() const {

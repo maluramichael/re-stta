@@ -183,13 +183,13 @@ TEST("assets: B2D falsche Feldzahl") {
     const std::string_view text =
         "[F0]\nD=\"eins\" 10 10\n"
         "B0=\"a\" 0 0 0 0 1 1 0 0 0 0 1 1\n"
-        "B1=\"b\" 0 0 0 0 1 1 0 0 0 0 1\n"          // 12 Felder: Bildfolge endet
+        "B1=\"b\" 0 0 0 0 1 1 0 0 0 0 1\n"  // 12 Felder: Bildfolge endet
         "B2=\"c\" 0 0 0 0 1 1 0 0 0 0 1 1\n"
-        "PB0=\"k\" \"eins\" 0 1 2 3 4\n"            // Knöpfe eigener Durchlauf (0x404e50)
-        "PB1=\"k\" \"eins\" 0 1 2 3\n"              // 6 Felder: Knopffolge endet
+        "PB0=\"k\" \"eins\" 0 1 2 3 4\n"  // Knöpfe eigener Durchlauf (0x404e50)
+        "PB1=\"k\" \"eins\" 0 1 2 3\n"    // 6 Felder: Knopffolge endet
         "[F1]\nD=\"zwei\" 5 5\n"
-        "B0=\"d\" 0 0 0 0 1 1 0 0 0 0 1 1 99\n"     // 14 Felder: passt (ORIGINAL, sscanf liest nur 13)
-        "[F2]\nD=\"drei\" 5\n"                      // 2 Felder: Rahmenfolge endet
+        "B0=\"d\" 0 0 0 0 1 1 0 0 0 0 1 1 99\n"  // 14 Felder: passt (ORIGINAL, sscanf liest nur 13)
+        "[F2]\nD=\"drei\" 5\n"                   // 2 Felder: Rahmenfolge endet
         "[F3]\nD=\"vier\" 5 5\n";
     Diagnostics d;
     auto r = parse_b2d(text, &d);
@@ -212,11 +212,11 @@ TEST("assets: B2D falsche Feldzahl") {
 TEST("assets: B2D UId ungleich Index und unbekannte UId") {
     const std::string_view text =
         "[T0]\nF=a.ppm\nUId=9\n"
-        "[T1]\nF=b.ppm\n"                          // ohne UId: -1, kein Verweisziel
-        "[T2]\nF=c.ppm\nUId=9\n"                   // doppelt: erste gilt (list_c_find_c_539d40)
+        "[T1]\nF=b.ppm\n"         // ohne UId: -1, kein Verweisziel
+        "[T2]\nF=c.ppm\nUId=9\n"  // doppelt: erste gilt (list_c_find_c_539d40)
         "[F0]\nD=\"r\" 1 1\n"
         "B0=\"a\" 9 0 0 0 1 1 0 0 0 0 1 1\n"
-        "B1=\"b\" 0 0 0 0 1 1 0 0 0 0 1 1\n"       // UId 0 gibt es nicht
+        "B1=\"b\" 0 0 0 0 1 1 0 0 0 0 1 1\n"  // UId 0 gibt es nicht
         "B2=\"c\" -1 0 0 0 1 1 0 0 0 0 1 1\n";
     Diagnostics d;
     auto r = parse_b2d(text, &d);

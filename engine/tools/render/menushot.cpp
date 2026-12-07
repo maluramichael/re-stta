@@ -28,7 +28,8 @@
 // Canvas über Ebenen nach (render/canvas_clip.h layer_depth): Rahmen 200, Knopfleiste und Schatten 250, Text 300.
 // Wie im Original liegt der Schatten (z 1.5) hinter dem Text (z 1.0) und wird nach ihm gezeichnet, darum verdecken ihn
 // die Glyphenvierecke (Tiefe ohne Alphatest, Kopf von ui/text.cpp).
-// Nicht gezeichnet: Mauszeiger (oben links) und Versionszeile "Ver: ..." (unten Mitte), beide kommen nicht aus 0x52a000.
+// Nicht gezeichnet: Mauszeiger (oben links) und Versionszeile "Ver: ..." (unten Mitte), beide kommen nicht aus
+// 0x52a000.
 #include "assets/b2d.h"
 #include "assets/png.h"
 #include "core/files.h"
@@ -82,12 +83,18 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc) o.lang = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc) o.out = argv[++i];
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+            o.data = argv[++i];
+        else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc)
+            o.lang = argv[++i];
+        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
+            o.out = argv[++i];
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
         if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
@@ -201,8 +208,8 @@ int restta_main(int argc, char** argv) {
     std::string welcome;
     if (platoon) {
         welcome = format_name(locale->line(kLineWelcomeBack), platoon->lieutenant);
-        rlog::info("Zug %s geladen, Willkommenszeile aus Zeile 0x%x", std::string(gd::platoon_path(gd::kSlotInPlay)).c_str(),
-                   kLineWelcomeBack);
+        rlog::info("Zug %s geladen, Willkommenszeile aus Zeile 0x%x",
+                   std::string(gd::platoon_path(gd::kSlotInPlay)).c_str(), kLineWelcomeBack);
     } else {
         welcome = std::string(locale->line(kLineWelcome));
         rlog::info("Kein Zug (%s), Willkommenszeile aus Zeile 0x%x", platoon.error().c_str(), kLineWelcome);

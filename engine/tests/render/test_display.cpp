@@ -68,8 +68,9 @@ TEST("render: Skalierung 640x480 nach der Tabelle des Handbuchs (10-%-Regel, 25-
         CHECK_NEAR(d.scale_x(), c.factor, 1e-4);
         CHECK_NEAR(d.scale_y(), c.factor, 1e-4);
         if (!(d.viewport() == c.rect))
-            test::fail(__FILE__, __LINE__, std::to_string(c.w) + "x" + std::to_string(c.h) + ": Bildrechteck " +
-                                               std::to_string(d.viewport().x) + "," + std::to_string(d.viewport().y));
+            test::fail(__FILE__, __LINE__,
+                       std::to_string(c.w) + "x" + std::to_string(c.h) + ": Bildrechteck " +
+                           std::to_string(d.viewport().x) + "," + std::to_string(d.viewport().y));
     }
 }
 
@@ -146,7 +147,7 @@ TEST("render: logische Koordinaten zu Fensterpixeln und zurück (Pflichtfall 2)"
 TEST("render: Modusliste nach Tiefe, Breite, Höhe wie display_mode_compare_10006670") {
     using platform::DisplayMode;
     std::vector<DisplayMode> modes = {
-        {1024, 768, 32, 60}, {640, 480, 16, 60}, {800, 600, 32, 60}, {640, 480, 32, 60},
+        {1024, 768, 32, 60}, {640, 480, 16, 60},  {800, 600, 32, 60}, {640, 480, 32, 60},
         {800, 600, 16, 60},  {1024, 768, 32, 75}, {640, 400, 32, 60}, {800, 600, 32, 60},
     };
     sort_modes_original(modes);

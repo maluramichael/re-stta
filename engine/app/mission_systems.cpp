@@ -7,11 +7,11 @@
 #include "mission/scripts/c1m1a.h"
 #include "mission/scripts/c1m4.h"
 #include "mission/scripts/c1m7.h"
-#include "world/sse_file.h"
 #include "nav/nav_file.h"
 #include "render/projection.h"
 #include "render/scene_state.h"
 #include "ui/ingame/hud_table.h"
+#include "world/sse_file.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,8 +26,10 @@ namespace {
 
 void log_diag(const char* what, const Diagnostics& diag) {
     for (const Diagnostic& d : diag) {
-        if (d.line > 0) log::warn("%s, Zeile %d: %s (%s)", what, d.line, d.text.c_str(), d.code.c_str());
-        else log::warn("%s: %s (%s)", what, d.text.c_str(), d.code.c_str());
+        if (d.line > 0)
+            log::warn("%s, Zeile %d: %s (%s)", what, d.line, d.text.c_str(), d.code.c_str());
+        else
+            log::warn("%s: %s (%s)", what, d.text.c_str(), d.code.c_str());
     }
 }
 
@@ -174,8 +176,8 @@ MissionSystems::MissionSystems(EngineMissionScene& scene, MissionSystemsServices
             rt_.status = controller_->status_view();
         }
         bridge_signals(t.tick);
-        // Vorbereitung Welle 8 (13.27): Sequenzen nach dem Skript (SequenceStart aus demselben Tick), dann die Rückholung
-        // (RetrievalBoatLanded aus dem Abspieler); ihre Ereignisse lesen Skript und HUD im nächsten Tick.
+        // Vorbereitung Welle 8 (13.27): Sequenzen nach dem Skript (SequenceStart aus demselben Tick), dann die
+        // Rückholung (RetrievalBoatLanded aus dem Abspieler); ihre Ereignisse lesen Skript und HUD im nächsten Tick.
         if (sequences_) sequences_->tick(t.seconds);
         if (retrieval_) retrieval_->tick(t.seconds);
         // 13.20: Skripte, die selbst landen (C1M1B, C1M7: launch_v im ersten Tick), bekommen genau einen Tick; kam die
@@ -257,8 +259,10 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     auto mods = units::load_weapon_mods(fs, diag);
     if (!mods) return Error{"ST_WeaponMods: " + mods.error()};
     mods_.emplace(mods.take());
-    if (auto f = ai::load_formation_file(fs, diag)) formations_ = f.take();
-    else log::warn("formations.txt: %s", f.error().c_str());
+    if (auto f = ai::load_formation_file(fs, diag))
+        formations_ = f.take();
+    else
+        log::warn("formations.txt: %s", f.error().c_str());
 
     auto mf = mission::load_mission_files(fs, scene_.level(), catalog_, diag);
     if (mf) {
@@ -273,7 +277,8 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     world::World& w = scene_.world();
     const nav::NavMesh* mesh = nav_ ? &*nav_ : nullptr;
 
-    // Bewegung (Phase A, w6-bewegung): Werte aus st_db_attr (ohne Tabelle liefen alle Einheiten mit den Soldatenwerten).
+    // Bewegung (Phase A, w6-bewegung): Werte aus st_db_attr (ohne Tabelle liefen alle Einheiten mit den
+    // Soldatenwerten).
     movement_ = std::make_unique<mission::MovementSystem>(mesh, ground(), &formations_);
     movement_->set_attr_table(&*attr_);
     // Integration Welle 9 (Befund w9-c1m6): Boden unter der Einheit, Decken (Tunnel C1M7) zählen nicht.
@@ -295,8 +300,8 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
     projectiles_ = std::make_unique<game::ProjectileSystem>(*attr_, *mods_, game::ray_test_for(w));
     projectiles_->set_combat_values([this](const units::Unit& u) { return combat_values(u); });
     projectiles_->set_texture_lookup([t = services_.textures](std::string_view p) { return t->get_id(p); });
-    weapons_ = std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_,
-                                                     game::ray_test_for(w));
+    weapons_ =
+        std::make_unique<game::WeaponSystem>(catalog_, *attr_, *mods_, rt_.rng, *projectiles_, game::ray_test_for(w));
     // Integration Welle 9 (w9-gefecht): ein Soldat mit Auftrag Move hält zum Kämpfen an, solange die Waffen es sagen.
     movement_->set_hold_source([this](const units::Unit& u) { return weapons_ && weapons_->halted(u.id); });
     movement_->set_attack_range_source(
@@ -369,10 +374,9 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
               placed, feat, holes);
     // Bug-Daten der Platzierung an die Bug-KI (w7-einsatzstart, ki-missionen.md 2.5; parse_state_lines_43e670).
     if (files_ && bug_ai_) {
-        const int n = mission::apply_placement_bug_data(rt_.units, *files_, report_,
-                                                         [this](units::Unit& u, const mission::BugData& d) {
-                                                             mission::configure_bug(*bug_ai_, u, d);
-                                                         });
+        const int n = mission::apply_placement_bug_data(
+            rt_.units, *files_, report_,
+            [this](units::Unit& u, const mission::BugData& d) { mission::configure_bug(*bug_ai_, u, d); });
         if (n > 0) log::info("Bug-Daten der Platzierung %s: %d Einheiten", scene_.map_name().c_str(), n);
     }
 
@@ -402,20 +406,29 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
             const mission::Bughole* h = bugholes_ ? bugholes_->find(u.id) : nullptr;
             if (!h) return std::nullopt;
             units::BugholeDraw d;
-            if (h->flags & mission::kHoleCage) d.shape = units::BugholeShape::Cage;
-            else if (h->flags & mission::kHoleHopperCage) d.shape = units::BugholeShape::HopperCage;
-            else if (h->flags & mission::kHoleTrainingCage) d.shape = units::BugholeShape::TrainingCage;
-            else if (h->flags & mission::kHoleQueen) d.shape = units::BugholeShape::Queen;
-            else d.shape = units::BugholeShape::Dynamic;
+            if (h->flags & mission::kHoleCage)
+                d.shape = units::BugholeShape::Cage;
+            else if (h->flags & mission::kHoleHopperCage)
+                d.shape = units::BugholeShape::HopperCage;
+            else if (h->flags & mission::kHoleTrainingCage)
+                d.shape = units::BugholeShape::TrainingCage;
+            else if (h->flags & mission::kHoleQueen)
+                d.shape = units::BugholeShape::Queen;
+            else
+                d.shape = units::BugholeShape::Dynamic;
             using P = units::BugholePhase;
-            if (h->kind == mission::HoleKind::Feature || h->kind == mission::HoleKind::SpawningPoint) d.phase = P::None;
-            else if (h->state == mission::HoleState::Destroyed) d.phase = P::None;
+            if (h->kind == mission::HoleKind::Feature || h->kind == mission::HoleKind::SpawningPoint)
+                d.phase = P::None;
+            else if (h->state == mission::HoleState::Destroyed)
+                d.phase = P::None;
             else if (h->state == mission::HoleState::Closed)
                 d.phase = (h->flags & (mission::kHoleCage | mission::kHoleHopperCage | mission::kHoleTrainingCage))
                               ? P::Closed
                               : P::None;
-            else if (h->state == mission::HoleState::Erupting) d.phase = P::Erupting;
-            else d.phase = P::Open;
+            else if (h->state == mission::HoleState::Erupting)
+                d.phase = P::Erupting;
+            else
+                d.phase = P::Open;
             return d;
         });
     }
@@ -423,8 +436,7 @@ Status MissionSystems::load_objects(Diagnostics* diag) {
         static const std::vector<mission::MissionBughole> kNone;
         const std::vector<mission::MissionBughole>& bh = files_ ? files_->bugholes : kNone;
         const int n = bugholes_->create(*nav_, bh, scene_.level(), rt_.units, &rt_.events, diag);
-        log::info("Wanzenlöcher %s: %d, Grenze lebender Bugs %d", scene_.map_name().c_str(), n,
-                  bugholes_->bug_limit());
+        log::info("Wanzenlöcher %s: %d, Grenze lebender Bugs %d", scene_.map_name().c_str(), n, bugholes_->bug_limit());
     }
     ctx.diag = nullptr;  // diag lebt nur im Ladeschritt
     return Ok{};
@@ -466,7 +478,8 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
         h = services_.renderer->display().logical_height();
     }
     gfx::TextureRegistry* reg = services_.textures;
-    if (const Status st = hud_->load(*services_.files, [reg](std::string_view p) { return reg->get_id(p); }, w, h);
+    if (const Status st = hud_->load(
+            *services_.files, [reg](std::string_view p) { return reg->get_id(p); }, w, h);
         !st) {
         log::warn("HUD: %s", st.error().c_str());
     }
@@ -481,8 +494,8 @@ Status MissionSystems::load_strike_team(Diagnostics* diag) {
     // Entwicklerbefehle nur mit --dev. Meldet seine Befehle nur mit Debug-Schnittstelle an.
     {
         const nav::NavMesh* mesh = nav_ ? &*nav_ : nullptr;
-        autopilot_ = std::make_unique<mission::Autopilot>(rt_.units, rt_.commands, rt_.events, mesh, ground(),
-                                                          services_.dev);
+        autopilot_ =
+            std::make_unique<mission::Autopilot>(rt_.units, rt_.commands, rt_.events, mesh, ground(), services_.dev);
         autopilot_->set_input_gate(services_.input_enabled);
         if (debug::Registry* r = debug::active()) autopilot_->register_debug(*r);
     }
@@ -515,8 +528,8 @@ Status MissionSystems::load_script(Diagnostics*) {
     // meldet die Szene je Tick mit ScriptSignal "camera" (EngineMissionScene::camera_tick).
     if (scene_.camera()) {
         l.camera_move = [this](vec3 target_from, vec3 eye_from, vec3 target_to, vec3 eye_to, float seconds) {
-            if (world::GameCamera* cam = scene_.camera()) cam->begin_script(target_from, eye_from, target_to, eye_to,
-                                                                             seconds);
+            if (world::GameCamera* cam = scene_.camera())
+                cam->begin_script(target_from, eye_from, target_to, eye_to, seconds);
             if (services_.set_input_enabled) (void)services_.set_input_enabled(false);
             if (hud_) hud_->set_letterbox(true);
             log::info("Kamerafahrt des Skripts: %.1f s, Eingabe gesperrt", static_cast<double>(seconds));
@@ -537,8 +550,8 @@ Status MissionSystems::load_script(Diagnostics*) {
         const input::CameraPose& p = scene_.camera_control().pose();
         return mission::CameraLook{p.target, p.eye};
     };
-    controller_ = std::make_unique<mission::MissionController>(scene_.level(), rt_.units, rt_.events, rt_.rng,
-                                                                std::move(l));
+    controller_ =
+        std::make_unique<mission::MissionController>(scene_.level(), rt_.units, rt_.events, rt_.rng, std::move(l));
     controller_->set_nav(nav_ ? &*nav_ : nullptr);
     controller_->set_world(&scene_.world());
     bridge_cursor_ = rt_.events.next_seq();
@@ -563,8 +576,10 @@ Status MissionSystems::load_script(Diagnostics*) {
     // Entscheidung 13.20: ohne Landung des Skripts nach der Tabelle absetzen, vor start() (Kamera über dem Team).
     if (!landed_) {
         const mission::StartPlacement* s = mission::find_start_placement(scene_.map_name());
-        if (s && s->kind == mission::StartKind::ScriptLanding && controller_->script()) landing_fallback_ = true;
-        else land_from_table(controller_->script() ? "Skript landet nicht selbst" : "ohne Skript");
+        if (s && s->kind == mission::StartKind::ScriptLanding && controller_->script())
+            landing_fallback_ = true;
+        else
+            land_from_table(controller_->script() ? "Skript landet nicht selbst" : "ohne Skript");
     }
     return Ok{};
 }
@@ -631,8 +646,8 @@ void MissionSystems::equip_mandatory() {
         std::array<units::TypeId, 2> pair{u.weapons[0].type, u.weapons[1].type};
         pair[round == 0 ? 1 : 0] = t;
         const int n = weapons_->equip(u, std::span<const units::TypeId>(pair.data(), 2));
-        log::info("Pflichtausrüstung %s: %s an Einheit %u (Platz %d, Waffenplatz %d), %d Waffen", scene_.map_name().c_str(),
-                  it->type.c_str(), u.id, u.platoon_slot, round == 0 ? 1 : 0, n);
+        log::info("Pflichtausrüstung %s: %s an Einheit %u (Platz %d, Waffenplatz %d), %d Waffen",
+                  scene_.map_name().c_str(), it->type.c_str(), u.id, u.platoon_slot, round == 0 ? 1 : 0, n);
     }
 }
 
@@ -659,7 +674,8 @@ void MissionSystems::connect_presentation() {
                 p.rank = s->rank;
                 // Waffenplätze +0x88, +0x8c (panel_slots_refresh_4ab3c0) als Typnamen für das Symbol in weapon_1/2.
                 for (size_t k = 0; k < p.weapons.size(); ++k)
-                    if (units::valid_type(s->equipment[k])) p.weapons[k] = std::string(catalog_.name_of(s->equipment[k]));
+                    if (units::valid_type(s->equipment[k]))
+                        p.weapons[k] = std::string(catalog_.name_of(s->equipment[k]));
             }
             return p;
         });

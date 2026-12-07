@@ -101,7 +101,9 @@ void strip(render::SceneSink& sink, vec3 a, vec3 b, float width, render::Argb co
     sink.submit_polygon(render::PolyKind::Additive, v, tex);
 }
 
-vec3 centre_of(const Unit& u) { return u.position + vec3{0.0f, 0.0f, u.height * 0.5f}; }
+vec3 centre_of(const Unit& u) {
+    return u.position + vec3{0.0f, 0.0f, u.height * 0.5f};
+}
 
 }  // namespace
 
@@ -240,7 +242,8 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
         case ProjectileFlight::Ballistic: {
             // 0x453ec0 Nachricht 0x23b (Ziel ohne Steuerung +0xc4): T = Abstand / SPD, waagerecht (Ziel - Start) / T,
             // senkrecht dz / T - T · 0x55c5f4 (= -4.9). ABWEICHUNG: Ziele mit Steuerung (bewegte Einheiten) zielt das
-            // Original mit Vorhalt und Streuung (rand() % 1000 bei 0x45429a); hier immer auf den Zielpunkt beim Abschuss.
+            // Original mit Vorhalt und Streuung (rand() % 1000 bei 0x45429a); hier immer auf den Zielpunkt beim
+            // Abschuss.
             const float speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd);
             const vec3 d = p.aim - p.from;
             const float dist = length(d);
@@ -254,12 +257,15 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
             q.speed = p.speed > 0.0f ? p.speed : kNetSpeedFactor * spd;  // 0x4526a0: 2 · Bildzeit · SPD je Tick
             q.lifetime = std::max(p.lifetime, kPlasmaLifetimeSeconds);
             break;
-        case ProjectileFlight::Plasma: q.lifetime = kPlasmaLifetimeSeconds; break;
+        case ProjectileFlight::Plasma:
+            q.lifetime = kPlasmaLifetimeSeconds;
+            break;
         case ProjectileFlight::Rocket:
             q.speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd * 0.2777778f);  // Beweger: SPD in km/h
             q.lifetime = kRocketLifetimeSeconds;
             break;
-        case ProjectileFlight::Straight: break;
+        case ProjectileFlight::Straight:
+            break;
     }
     q.draw_position.reset(p.from);
     projectiles_.push_back(q);
@@ -386,8 +392,8 @@ void ProjectileSystem::explode(UnitList& units, EventQueue& events, const Projec
                                uint64_t tick) {
     // 0x453ec0 Nachricht 0x213: fn_4a5280(Granate, Einheit, Abstand, Lage der Einheit, Richtung) für jede Einheit der
     // Liste +0xf0 der Granate außer ihr selbst, Abstand zur Lage der Einheit plus 0x55c358 = 2 m in z. Eigene Leute und
-    // der Schütze zählen mit (fn_4a5280 kennt keine Partei). Vermutet: die Liste +0xf0 sind die Einheiten im Radius RANGE
-    // des Geschosses (der Abstand wird in fn_4a5280 ohnehin auf RANGE geklemmt).
+    // der Schütze zählen mit (fn_4a5280 kennt keine Partei). Vermutet: die Liste +0xf0 sind die Einheiten im Radius
+    // RANGE des Geschosses (der Abstand wird in fn_4a5280 ohnehin auf RANGE geklemmt).
     const float blast = attr_[p.type].stats.range;
     std::vector<UnitId> victims;
     units.for_each([&](const Unit& u) {
@@ -561,10 +567,18 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
     for (Projectile& p : projectiles_) {
         bool alive = false;
         switch (p.flight) {
-            case ProjectileFlight::Straight: alive = step_straight(units, events, p, dt, tick); break;
-            case ProjectileFlight::Ballistic: alive = step_ballistic(units, events, p, dt, tick); break;
-            case ProjectileFlight::Homing: alive = step_homing(units, events, p, dt, tick); break;
-            case ProjectileFlight::Rocket: alive = step_rocket(units, events, p, dt, tick); break;
+            case ProjectileFlight::Straight:
+                alive = step_straight(units, events, p, dt, tick);
+                break;
+            case ProjectileFlight::Ballistic:
+                alive = step_ballistic(units, events, p, dt, tick);
+                break;
+            case ProjectileFlight::Homing:
+                alive = step_homing(units, events, p, dt, tick);
+                break;
+            case ProjectileFlight::Rocket:
+                alive = step_rocket(units, events, p, dt, tick);
+                break;
             case ProjectileFlight::Plasma:
                 alive = step_plasma(p, dt);
                 if (alive) p.draw_position.store(tick, p.position);
@@ -655,10 +669,18 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
         const vec3 a = transform_point(m, v.from);
         const vec3 b = transform_point(m, v.to);
         switch (v.kind) {
-            case ShotVisualKind::Beam: strip(sink, a, b, kBeamWidth, kBeamColour, beam_tex); break;
-            case ShotVisualKind::Tracer: strip(sink, a, b, kTracerWidth, kTracerColour, render::kNoTexture); break;
-            case ShotVisualKind::MuzzleFlash: billboard(sink, a, kFlashSize, kFlashColour, flash_tex); break;
-            case ShotVisualKind::Impact: billboard(sink, a, kImpactSize, kImpactColour, render::kNoTexture); break;
+            case ShotVisualKind::Beam:
+                strip(sink, a, b, kBeamWidth, kBeamColour, beam_tex);
+                break;
+            case ShotVisualKind::Tracer:
+                strip(sink, a, b, kTracerWidth, kTracerColour, render::kNoTexture);
+                break;
+            case ShotVisualKind::MuzzleFlash:
+                billboard(sink, a, kFlashSize, kFlashColour, flash_tex);
+                break;
+            case ShotVisualKind::Impact:
+                billboard(sink, a, kImpactSize, kImpactColour, render::kNoTexture);
+                break;
         }
     }
 }

@@ -76,7 +76,9 @@ std::vector<int32_t> corner_ids(const NavMesh& m, RegionIndex r) {
     return ids;
 }
 
-std::pair<int32_t, int32_t> pair_key(int32_t a, int32_t b) { return a < b ? std::pair(a, b) : std::pair(b, a); }
+std::pair<int32_t, int32_t> pair_key(int32_t a, int32_t b) {
+    return a < b ? std::pair(a, b) : std::pair(b, a);
+}
 
 std::set<int32_t> corner_set(const NavMesh& m, RegionIndex r) {
     const std::vector<int32_t> ids = corner_ids(m, r);
@@ -549,14 +551,15 @@ TEST("nav: alle Netze der Installation") {
         portal_errors += rep.portal_errors;
         conflicts += rep.portal_conflicts;
         placeholders += rep.placeholders;
-        CHECK_EQ(static_cast<int>(diag.size()), rep.region_errors + rep.portal_errors + rep.portal_conflicts +
-                                                     rep.placeholders);
+        CHECK_EQ(static_cast<int>(diag.size()),
+                 rep.region_errors + rep.portal_errors + rep.portal_conflicts + rep.placeholders);
         if (rep.region_errors || rep.portal_errors || rep.portal_conflicts || rep.placeholders) {
             std::printf("  %s: %d Saatknoten, %d Regionen, %d Fehlerzeilen N, %d GEx, %d Konflikte, %d Platzhalter%s\n",
                         mission.c_str(), rep.region_seeds, rep.regions, rep.region_errors, rep.portal_errors,
                         rep.portal_conflicts, rep.placeholders, dump(diag).substr(0, 400).c_str());
         }
-        for (const NavRegion& r : m.regions()) max_corners = std::max<long>(max_corners, static_cast<long>(r.corners.size()));
+        for (const NavRegion& r : m.regions())
+            max_corners = std::max<long>(max_corners, static_cast<long>(r.corners.size()));
         // Jeder Typ-0-Knoten: eigene Region unter seinem Ort, und in wie vielen Ringen er in x/y liegt.
         for (NodeIndex i = 0; i < m.nodes().size(); ++i) {
             const NavNode& n = m.node(i);
@@ -608,12 +611,14 @@ TEST("nav: alle Netze der Installation") {
             }
         }
     }
-    std::printf("  %d Netze: %ld Saatknoten, %ld Regionen (bis %ld Ecken), Fehlerzeilen %ld N / %ld GEx, %ld Konflikte, "
-                "%ld Platzhalter\n",
-                nets, seeds, regions, max_corners, region_errors, portal_errors, conflicts, placeholders);
-    std::printf("  region_at eigene Region %ld, sonst %ld; in x/y in mehreren Ringen %ld, davon gleicher "
-                "Höhenabstand %ld\n",
-                own, not_own, multi_2d, z_ties);
+    std::printf(
+        "  %d Netze: %ld Saatknoten, %ld Regionen (bis %ld Ecken), Fehlerzeilen %ld N / %ld GEx, %ld Konflikte, "
+        "%ld Platzhalter\n",
+        nets, seeds, regions, max_corners, region_errors, portal_errors, conflicts, placeholders);
+    std::printf(
+        "  region_at eigene Region %ld, sonst %ld; in x/y in mehreren Ringen %ld, davon gleicher "
+        "Höhenabstand %ld\n",
+        own, not_own, multi_2d, z_ties);
     std::printf("  Portale: Datei (Bit 256) %ld Paare, Netz %ld Kanten; Gewicht je Richtung verschieden %ld\n",
                 file_portal_pairs, mesh_portal_links, weight_asym);
     for (const std::string& s : mismatches) std::printf("  Portal verschieden: %s\n", s.c_str());

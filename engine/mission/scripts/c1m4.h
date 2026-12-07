@@ -1,9 +1,9 @@
 // Missionsskript C1M4 (Klasse 11, table_register_11_4b5400 0x4b5400: Handler fn_4b5460 0x4b5460, Daten 0xf4 Byte;
 // docs/engine/ki-missionen.md 3.5). Paket w7-skripte-c1m4, seit w8-c1m4 auf den gemeinsamen Ereignissen (13.27).
 //
-// Das Original ist eine Nachrichtenfunktion mit einem Datenblock; hier eine eigene Zustandsmaschine mit denselben Feldern
-// unter eigenen Namen (Offsets im Kommentar). Gelesen am Nachbau src/re/game/text_w24_7.cpp (fn_4b5460, naked asm) und
-// den Hilfen in text_4b.cpp, text_4a.cpp, text_4f.cpp, text_w23_1.cpp, text_w23_4.cpp:
+// Das Original ist eine Nachrichtenfunktion mit einem Datenblock; hier eine eigene Zustandsmaschine mit denselben
+// Feldern unter eigenen Namen (Offsets im Kommentar). Gelesen am Nachbau src/re/game/text_w24_7.cpp (fn_4b5460, naked
+// asm) und den Hilfen in text_4b.cpp, text_4a.cpp, text_4f.cpp, text_w23_1.cpp, text_w23_4.cpp:
 //   0x4b5460 fn_4b5460                       Nachrichten 1 Create, 2 Destroy, 8 je Bild, 0x10 Zeichnen (Billboards der
 //                                            Transporter), 0x913 Knoten, 0x915 Musik, 0x916 Landungsschiff fertig,
 //                                            0x919 Leutnant tot, 0x91a Terraner tot, 0x928 Rückholung gerufen,
@@ -24,18 +24,19 @@
 // Zielkette (Ziel +0x50, Locale-Zeile 0x29e + 1 + Ziel; Logzeile Create 0x56ec1c nennt die Ziele):
 //   Ziel | wartet auf                                  | Auslöser (GameEvent)                   | danach
 //   0    | Strike-Team betritt SS1                     | ScriptSignal node:SS1 (0x913)          | Dialog 0x56e9e8, 15 s
-//   0    | 15 s nach SS1 (+0x70, +0x6c = 0)            | Zeit                                   | "SS1 trucks activated", 1
-//   1    | Transporter fahren lassen (HUD Truck)       | SpecialCommand a = 1, b = 1 (0x92b)    | Rate steigt bis 0,8
-//   1    | Sequenz Transports: StopTrucks              | SequenceMessage 0x93a                  | 2, Dialog 0x56ea30
-//   2    | Zonen T1DOOR/T2DOOR frei vom Strike-Team    | Zählung je Tick (Wegnetz)              | Zonen zu, Rate 0,8
-//   2    | Sequenz: CargoShipsLand, PickupTrucks       | SequenceMessage 0x93b, 0x93c           | Zonen auf, Trucks weg
-//   2    | Sequenz: PickupTrucksGone                   | SequenceMessage 0x93d                  | 3, Zone RDOOR aktiv
-//   3    | Rückholung rufen (HUD, Leutnant)            | RetrievalCalled (0x928)                | Sequenz RetIN
-//   3    | RetIN zu Ende                               | SequenceEnded a = RetIn (0xc13)        | 4, Zone RDOOR offen
-//   4    | kein Mitglied des Strike-Teams mehr draußen | UnitRetrieved je Soldat, Zählung       | 5, RetOUT, Musik 8
-//   5    | 18 s (+0x04, Ende +0xd0 = 4)                | Zeit                                   | 0x924 mit 1: Sieg
-//   Niederlage: Tod des dritten Transporters MITransport15 (+0x7c, Roscoe) -> Locale 0x2a5 als Grund (Ergebnistext),
-//   nach 5 s 0x924 mit 2. Tod des Leutnants beendet die Missionssteuerung selbst (MissionOutcome::LieutenantDead).
+//   0    | 15 s nach SS1 (+0x70, +0x6c = 0)            | Zeit                                   | "SS1 trucks
+//   activated", 1 1    | Transporter fahren lassen (HUD Truck)       | SpecialCommand a = 1, b = 1 (0x92b)    | Rate
+//   steigt bis 0,8 1    | Sequenz Transports: StopTrucks              | SequenceMessage 0x93a                  | 2,
+//   Dialog 0x56ea30 2    | Zonen T1DOOR/T2DOOR frei vom Strike-Team    | Zählung je Tick (Wegnetz)              | Zonen
+//   zu, Rate 0,8 2    | Sequenz: CargoShipsLand, PickupTrucks       | SequenceMessage 0x93b, 0x93c           | Zonen
+//   auf, Trucks weg 2    | Sequenz: PickupTrucksGone                   | SequenceMessage 0x93d                  | 3,
+//   Zone RDOOR aktiv 3    | Rückholung rufen (HUD, Leutnant)            | RetrievalCalled (0x928)                |
+//   Sequenz RetIN 3    | RetIN zu Ende                               | SequenceEnded a = RetIn (0xc13)        | 4, Zone
+//   RDOOR offen 4    | kein Mitglied des Strike-Teams mehr draußen | UnitRetrieved je Soldat, Zählung       | 5,
+//   RetOUT, Musik 8 5    | 18 s (+0x04, Ende +0xd0 = 4)                | Zeit                                   | 0x924
+//   mit 1: Sieg Niederlage: Tod des dritten Transporters MITransport15 (+0x7c, Roscoe) -> Locale 0x2a5 als Grund
+//   (Ergebnistext), nach 5 s 0x924 mit 2. Tod des Leutnants beendet die Missionssteuerung selbst
+//   (MissionOutcome::LieutenantDead).
 //
 // Schnittstelle (Entscheidung 13.27, game/events.h):
 //   liest     ScriptSignal "node:<Notiz>", UnitKilled, SequenceEnded, SequenceMessage, DropshipLanded (nur die erste),
@@ -44,7 +45,8 @@
 //             SequenceRate (a = Transports), RetrievalZone (text = Notiz der Tür RDOOR/T1DOOR/T2DOOR, pos = Lage des
 //             Nachbarknotens RZone, b bei Create = Schalter des Tabelleneintrags), ScriptSignal-Marken mit Präfix für
 //             Dinge ohne eigene Art (unten)
-// Was die Missionssteuerung dem Skript schon gibt (Ton, Sprechkopf, Zieltext, Ergebnistext, Einheiten), geht über ScriptHost.
+// Was die Missionssteuerung dem Skript schon gibt (Ton, Sprechkopf, Zieltext, Ergebnistext, Einheiten), geht über
+// ScriptHost.
 #pragma once
 
 #include "core/math.h"
@@ -74,11 +76,12 @@ namespace restta::mission::scripts {
 struct C1m4Dialogue {
     int number = 0;
     uint32_t address = 0;
-    DialogueDef def;   // die ersten 24 Byte wie C1M1A (eine Zeile und das Ende)
-    int lines = 1;     // Zeilen vor dem Ende {-1, -1, 0}
+    DialogueDef def;  // die ersten 24 Byte wie C1M1A (eine Zeile und das Ende)
+    int lines = 1;    // Zeilen vor dem Ende {-1, -1, 0}
 };
 inline constexpr int kC1m4DialogueCount = 4;
-// 0: SS1 (0x56e9e8), 1: zweiter Transporter verloren (0x56ea00), 2: nur noch einer (0x56ea18), 3: StopTrucks (0x56ea30).
+// 0: SS1 (0x56e9e8), 1: zweiter Transporter verloren (0x56ea00), 2: nur noch einer (0x56ea18), 3: StopTrucks
+// (0x56ea30).
 std::span<const C1m4Dialogue> c1m4_dialogues();
 
 // Sequenzen (scripted_sequence_load_51ad50 in Create, Datenblock +0x28 bis +0x38; Instanzen +0x3c bis +0x4c). Der Wert
@@ -89,9 +92,9 @@ struct C1m4SequenceFile {
     C1m4Sequence id;
     uint32_t address;       // Lage des Pfads in der Exe (push in Create)
     std::string_view path;  // Datei der Installation (Spielpfad wie in der Exe)
-    // Die Datei führt die Kamera: Komponente "Camera" mit Befehl 1 und Wert 1 (Datentest gegen export/sse). Das Original
-    // übergibt table_instance_new_1f_51ba50 keine Schalter, die Kamera kommt allein aus der Datei; in der Engine setzt
-    // das Skript dafür kSequenceCamera (Entscheidung 13.28).
+    // Die Datei führt die Kamera: Komponente "Camera" mit Befehl 1 und Wert 1 (Datentest gegen export/sse). Das
+    // Original übergibt table_instance_new_1f_51ba50 keine Schalter, die Kamera kommt allein aus der Datei; in der
+    // Engine setzt das Skript dafür kSequenceCamera (Entscheidung 13.28).
     bool camera;
 };
 std::span<const C1m4SequenceFile> c1m4_sequences();
@@ -199,7 +202,7 @@ enum C1m4ZoneFlag : uint32_t {
     kZoneActive = 0x4,
     kZoneLocked = 0x10,
     kZoneUnlocked = 0x20,
-    kZoneFlag80 = 0x80,    // table_set_flag80_4f33e0
+    kZoneFlag80 = 0x80,  // table_set_flag80_4f33e0
 };
 
 class C1m4Script final : public MissionScript {
@@ -211,12 +214,12 @@ public:
     std::string debug_state() const override;
 
     struct Zone {
-        std::string_view door;   // Notiz der Tür, deren Nachbar "RZone" die Zone ist; Name der Zone in RetrievalZone
+        std::string_view door;  // Notiz der Tür, deren Nachbar "RZone" die Zone ist; Name der Zone in RetrievalZone
         uint32_t node = 0xffffffffu;  // Knoten RZone (nav::NodeIndex), kNoIndex ohne Wegnetz
-        vec3 pos;                // Lage des Knotens RZone (Nullvektor ohne Wegnetz)
+        vec3 pos;                     // Lage des Knotens RZone (Nullvektor ohne Wegnetz)
         uint32_t flags = 0;
-        int count = 0;           // Soldaten des Spielers in der Zone (Tabelle +0x08)
-        int state = 0;           // letzter RetrievalState der Rückholung (mission::RetrievalZoneState), nur Debug
+        int count = 0;  // Soldaten des Spielers in der Zone (Tabelle +0x08)
+        int state = 0;  // letzter RetrievalState der Rückholung (mission::RetrievalZoneState), nur Debug
     };
 
     // Für Tests und Debug (nur lesen).
@@ -238,47 +241,47 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
     void on_node(ScriptHost& host, game::units::UnitId unit, std::string_view note);
     void on_frame(ScriptHost& host, double seconds);
-    void on_terran_killed(ScriptHost& host, game::units::UnitId unit);   // 0x91a
-    void on_truck_button(ScriptHost& host, bool drive);                  // 0x92b
-    void on_sequence_end(ScriptHost& host, C1m4Sequence s);              // 0xc13
-    void on_sequence_command(ScriptHost& host, int message);             // 0x93a bis 0x93d
-    void on_retrieval_called(ScriptHost& host);                          // 0x928
+    void on_terran_killed(ScriptHost& host, game::units::UnitId unit);  // 0x91a
+    void on_truck_button(ScriptHost& host, bool drive);                 // 0x92b
+    void on_sequence_end(ScriptHost& host, C1m4Sequence s);             // 0xc13
+    void on_sequence_command(ScriptHost& host, int message);            // 0x93a bis 0x93d
+    void on_retrieval_called(ScriptHost& host);                         // 0x928
 
-    void activate_trucks(ScriptHost& host);                              // "SS1 trucks activated"
-    void select_first_one();                                             // 0x4b6550
-    void check_player_units(ScriptHost& host);                           // 0x4b6580
+    void activate_trucks(ScriptHost& host);                                        // "SS1 trucks activated"
+    void select_first_one();                                                       // 0x4b6550
+    void check_player_units(ScriptHost& host);                                     // 0x4b6580
     void set_truck_parked(ScriptHost& host, game::units::UnitId id, bool parked);  // Bit 0x400000
-    void detach_truck(ScriptHost& host, int index);                      // 0x4b6620
-    void set_truck_mode(ScriptHost& host, bool on);                      // 0x4ade10
-    void start_sequence(ScriptHost& host, C1m4Sequence s);               // table_instance_new_1f_51ba50
-    void set_rate(ScriptHost& host, C1m4Sequence s, float rate);         // field30_exchangef_51cbf0
+    void detach_truck(ScriptHost& host, int index);                                // 0x4b6620
+    void set_truck_mode(ScriptHost& host, bool on);                                // 0x4ade10
+    void start_sequence(ScriptHost& host, C1m4Sequence s);                         // table_instance_new_1f_51ba50
+    void set_rate(ScriptHost& host, C1m4Sequence s, float rate);                   // field30_exchangef_51cbf0
     void zone_action(ScriptHost& host, int zone, RetrievalAction a);
-    void zone_link_class(ScriptHost& host, int zone, int cost_class);    // foreach_others_79c0_4b6c90
-    void truck_links(ScriptHost& host, bool open);                       // 0x4b6670 / 0x4b6690
+    void zone_link_class(ScriptHost& host, int zone, int cost_class);  // foreach_others_79c0_4b6c90
+    void truck_links(ScriptHost& host, bool open);                     // 0x4b6670 / 0x4b6690
     void update_zone_counts(ScriptHost& host);
-    bool outside(const game::units::Unit& u) const;                      // Mitglied draußen, nicht an Bord
-    void play(ScriptHost& host, int index);                              // send_1713_530c70
-    void show_objective(ScriptHost& host, int n);                        // send_72b_4add70(0x29e + 1 + n)
+    bool outside(const game::units::Unit& u) const;  // Mitglied draußen, nicht an Bord
+    void play(ScriptHost& host, int index);          // send_1713_530c70
+    void show_objective(ScriptHost& host, int n);    // send_72b_4add70(0x29e + 1 + n)
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0xf4 Byte im Original).
-    float time_ = 0.0f;           // +0x04 (Rampe, Ende +0xd0; nur an wenigen Stellen genullt)
-    float time2_ = 0.0f;          // +0x08 (nur gezählt)
-    int never_set_20_ = 0;        // +0x20 (nur in Create genullt; schützt den Weg "Roscoe tot" nie)
-    int objective_ = 0;           // +0x50
+    float time_ = 0.0f;                   // +0x04 (Rampe, Ende +0xd0; nur an wenigen Stellen genullt)
+    float time2_ = 0.0f;                  // +0x08 (nur gezählt)
+    int never_set_20_ = 0;                // +0x20 (nur in Create genullt; schützt den Weg "Roscoe tot" nie)
+    int objective_ = 0;                   // +0x50
     std::array<int, 6> pending_flags_{};  // +0x54 .. +0x68
-    int pending_ = -1;            // +0x6c
-    float pending_timer_ = 0.0f;  // +0x70
+    int pending_ = -1;                    // +0x6c
+    float pending_timer_ = 0.0f;          // +0x70
     std::array<game::units::UnitId, kC1m4TransportCount> trucks_{};  // +0x74 .. +0x7c Objekte, +0x80 .. Kennungen
-    int trucks_left_ = 0;         // +0x8c
-    float rate_ = 0.0f;           // +0xc4 Wiedergaberate der Sequenz Transports
-    int ramp_ = 4;                // +0xc8 1 anfahren, 2 bremsen, 4 steht, 8 fährt mit 0,8
-    bool truck_sound_ = false;    // +0xcc Ton 0x30d läuft (>= 0)
-    int end_state_ = 0;           // +0xd0 0, 1 ruht, 3 Niederlage nach 5 s, 4 Sieg nach 18 s
-    bool draw_trucks_ = false;    // +0xe0 Billboards der Transporter (Nachricht 0x10)
-    uint32_t bits_ = 0;           // +0xe4
-    std::array<Zone, 3> zones_{};  // +0xe8 RDOOR, +0xec T1DOOR, +0xf0 T2DOOR
+    int trucks_left_ = 0;                                            // +0x8c
+    float rate_ = 0.0f;                                              // +0xc4 Wiedergaberate der Sequenz Transports
+    int ramp_ = 4;                                    // +0xc8 1 anfahren, 2 bremsen, 4 steht, 8 fährt mit 0,8
+    bool truck_sound_ = false;                        // +0xcc Ton 0x30d läuft (>= 0)
+    int end_state_ = 0;                               // +0xd0 0, 1 ruht, 3 Niederlage nach 5 s, 4 Sieg nach 18 s
+    bool draw_trucks_ = false;                        // +0xe0 Billboards der Transporter (Nachricht 0x10)
+    uint32_t bits_ = 0;                               // +0xe4
+    std::array<Zone, 3> zones_{};                     // +0xe8 RDOOR, +0xec T1DOOR, +0xf0 T2DOOR
     std::array<bool, kC1m4SequenceCount> running_{};  // Instanzen +0x3c .. +0x4c ungleich 0
     std::array<float, kC1m4SequenceCount> sent_rate_{};
 

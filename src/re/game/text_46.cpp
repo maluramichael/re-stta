@@ -61,8 +61,8 @@ float& g_volume_min = re::global<float>(0x55c324);
 float& g_5c5e8 = re::global<float>(0x55c5e8);
 }  // namespace
 
-// Wert +0x98 des ersten Knotens der Liste ab +0xe0 (sonst g_volume_min); out bekommt dann den Eintrag +0x58 + Index*0x9c
-// der Tabelle aus global_5b7b3c.
+// Wert +0x98 des ersten Knotens der Liste ab +0xe0 (sonst g_volume_min); out bekommt dann den Eintrag +0x58 +
+// Index*0x9c der Tabelle aus global_5b7b3c.
 // FUNCTION: STTA 0x46b8f0
 float __cdecl first_value_46b8f0(void* p, int* out) {
     void* n = list_first(static_cast<uint8_t*>(p) + 0xe0);
@@ -94,7 +94,9 @@ namespace {
 auto* const send_11a_49ad60 = re::orig<void* __cdecl(int)>(0x49ad60);
 auto* const send_122_49ab00 = re::orig<void* __cdecl()>(0x49ab00);
 auto* const list_next = re::orig<void* __cdecl(void*, void*)>(0x53bf90);
-void* ptr_at(void* p, int offset) { return static_cast<uint8_t*>(p) + offset; }
+void* ptr_at(void* p, int offset) {
+    return static_cast<uint8_t*>(p) + offset;
+}
 }  // namespace
 
 // Ziel +0x15c (über send_11a) fragen (Nachricht 0x216): am Antwortobjekt Bit 25 in +0xc löschen und die vier Werte
@@ -182,7 +184,8 @@ __declspec(naked) void __cdecl launch_vel_464180(const float* a, const float* b,
 }
 RE_HOOK(0x464180, launch_vel_464180, "56 8b 74 24 0c 57 8b 7c 24 0c d9 06");
 
-// Sichtfeld aus p->+0x1a0 berechnen und in den Datenblock (global_5b7e94 +0x54 -> +8) schreiben: +0x9c/0xa0 Winkel, +0xa4/0xa8 Tangens.
+// Sichtfeld aus p->+0x1a0 berechnen und in den Datenblock (global_5b7e94 +0x54 -> +8) schreiben: +0x9c/0xa0 Winkel,
+// +0xa4/0xa8 Tangens.
 // FUNCTION: STTA 0x46b860
 __declspec(naked) void __cdecl view_fov_set_46b860(void* p) {
     __asm {
@@ -231,7 +234,6 @@ __declspec(naked) void __cdecl view_fov_set_46b860(void* p) {
 }
 RE_HOOK(0x46b860, view_fov_set_46b860, "51 8b 44 24 08 56 d9 80 a0 01 00 00");
 
-
 // ---- Runde w9_12 (Adressen 0x46xxxx)
 
 #include <cstring>
@@ -261,12 +263,16 @@ TableEntry table_entry_base(int id, uint32_t callback, int size) {
 
 // Tabelleneintrag 0xed (Rückruf 0x468020, 4, 0x16c) setzen. Rückgabe: Ergebnis von 0x537960.
 // FUNCTION: STTA 0x468b30
-int __cdecl table_entry_ed_468b30() { return table_entry_set_537960(table_entry_base(0xed, 0x468020, 0x16c)); }
+int __cdecl table_entry_ed_468b30() {
+    return table_entry_set_537960(table_entry_base(0xed, 0x468020, 0x16c));
+}
 RE_HOOK(0x468b30, table_entry_ed_468b30, "83 ec 34 56 57 b8 34 00 00 00");
 
 // Tabelleneintrag 0xec (Rückruf 0x469b30, 4, 0x1b4) setzen. Rückgabe: Ergebnis von 0x537960.
 // FUNCTION: STTA 0x46a370
-int __cdecl table_entry_ec_46a370() { return table_entry_set_537960(table_entry_base(0xec, 0x469b30, 0x1b4)); }
+int __cdecl table_entry_ec_46a370() {
+    return table_entry_set_537960(table_entry_base(0xec, 0x469b30, 0x1b4));
+}
 RE_HOOK(0x46a370, table_entry_ec_46a370, "83 ec 34 56 57 b8 34 00 00 00");
 
 // Tabelleneintrag 0xc0 (Rückruf 0x46dbb0, 4, 0x34, acht Byte aus 0x56560c) setzen. Rückgabe: Ergebnis != 0.
@@ -453,7 +459,8 @@ int __cdecl list_first_release_464110(void* p) {
 RE_HOOK(0x464110, list_first_release_464110, "53 56 e8 e9 69 03 00 8b 74 24 0c");
 
 // ---- Paket w13_2
-// Vier Eckpunkte um die Strecke (a nach b) aufbauen, durch die Matrix aus 0x53c8f0(0x5cee40) transformieren und über die Renderer-Tabelle (+0xf0) zeichnen; Zähler *c läuft 0 bis 5 im Kreis.
+// Vier Eckpunkte um die Strecke (a nach b) aufbauen, durch die Matrix aus 0x53c8f0(0x5cee40) transformieren und über
+// die Renderer-Tabelle (+0xf0) zeichnen; Zähler *c läuft 0 bis 5 im Kreis.
 // FUNCTION: STTA 0x4628f0
 __declspec(naked) void __cdecl draw_quad_line_4628f0(void* obj, const float* seg, uint32_t* counter, float w) {
     __asm {
@@ -669,7 +676,6 @@ __declspec(naked) void __cdecl draw_quad_line_4628f0(void* obj, const float* seg
 }
 RE_HOOK(0x4628f0, draw_quad_line_4628f0, "81 ec b0 00 00 00");
 
-
 // ---- Welle 14: Nachrichten 0x11a an Ziele, Töne nach Modus (+0x3c) und Pow-Felder (0x462c10 bis 0x46f5e0)
 namespace {
 auto* const sound_play_slot_plain_4f4870 = re::orig<int __cdecl(int, const void*)>(0x4f4870);
@@ -704,9 +710,12 @@ int pow_fields_load(const char* name, void* dst, int* idx, int base) {
 int __cdecl sound_by_mode_46f570(void* p) {
     const void* pos = at<uint8_t*>(p, 8) + 0x18;
     switch (at<uint32_t>(p, 0x3c)) {
-        case 2: return sound_play_slot_plain_4f4870(0x31b, pos);
-        case 4: return sound_play_slot_plain_4f4870(0xb1, pos);
-        default: return sound_play_slot_plain_4f4870(0x2fd, pos);
+        case 2:
+            return sound_play_slot_plain_4f4870(0x31b, pos);
+        case 4:
+            return sound_play_slot_plain_4f4870(0xb1, pos);
+        default:
+            return sound_play_slot_plain_4f4870(0x2fd, pos);
     }
 }
 RE_HOOK(0x46f570, sound_by_mode_46f570, "8b 44 24 04 8b 48 3c 83 f9 04");
@@ -715,9 +724,12 @@ RE_HOOK(0x46f570, sound_by_mode_46f570, "8b 44 24 04 8b 48 3c 83 f9 04");
 int __cdecl sound_by_mode_46f5e0(void* p) {
     const void* pos = at<uint8_t*>(p, 8) + 0x18;
     switch (at<uint32_t>(p, 0x3c)) {
-        case 2: return sound_play_slot_plain_4f4870(0x31c, pos);
-        case 4: return sound_play_slot_plain_4f4870(0xb2, pos);
-        default: return sound_play_slot_plain_4f4870(0x2fe, pos);
+        case 2:
+            return sound_play_slot_plain_4f4870(0x31c, pos);
+        case 4:
+            return sound_play_slot_plain_4f4870(0xb2, pos);
+        default:
+            return sound_play_slot_plain_4f4870(0x2fe, pos);
     }
 }
 RE_HOOK(0x46f5e0, sound_by_mode_46f5e0, "8b 44 24 04 8b 48 3c 83 f9 04");
@@ -757,7 +769,9 @@ int __cdecl input_11a_clear_4c_468f00(void* p, void* q) {
 RE_HOOK(0x468f00, input_11a_clear_4c_468f00, "56 8b 74 24 0c 57 6a 00 8b 46 44");
 
 // FUNCTION: STTA 0x46e820
-int __cdecl pow_fields_load_46e820(const char* name, void* dst, int* idx) { return pow_fields_load(name, dst, idx, 4); }
+int __cdecl pow_fields_load_46e820(const char* name, void* dst, int* idx) {
+    return pow_fields_load(name, dst, idx, 4);
+}
 RE_HOOK(0x46e820, pow_fields_load_46e820, "56 8b 74 24 10 68 00 00 80 3f 56");
 
 // ---- Welle 15 (Paket w15_3)
@@ -2151,7 +2165,8 @@ RE_HOOK(0x467c50, draw_beam_quad_467c50, "81 ec c0 00 00 00");
 // weiterzählen; ab a5 - 1.0 Treffer (0x4a5280), Knoten q[0x16] freigeben, Effekt über 0x538f00 und Ton 0x265 bis 0x269.
 // Rückgabe: EAX beim RET (wie das Original). x87 bitgleich, darum naked asm nach der Disassembly.
 // FUNCTION: STTA 0x460cb0
-__declspec(naked) int __cdecl beam_quad_draw_expire_460cb0(void* p, float* line, float* timer, int a4, unsigned a5, int* q) {
+__declspec(naked) int __cdecl beam_quad_draw_expire_460cb0(void* p, float* line, float* timer, int a4, unsigned a5,
+                                                           int* q) {
     __asm {
         sub esp, 0xd8
         mov eax, dword ptr [esp + 0xe4]
@@ -2460,9 +2475,9 @@ __declspec(naked) int __cdecl beam_quad_draw_expire_460cb0(void* p, float* line,
 }
 RE_HOOK(0x460cb0, beam_quad_draw_expire_460cb0, "81 ec d8 00 00 00");
 
-// Strahl-Slot i von obj fortschreiben (wenn obj[i+0xe] aktiv): alten Strahl über 0x464e30 löschen, Länge wachsen lassen,
-// Effekte über 0x538f00, am Ziel (0x42d5d0) oder bei Reichweite abschalten, Nachricht 0x23e, Bildzähler obj[0x5a] modulo 5.
-// Rückgabe: EAX beim RET (wie das Original). x87 bitgleich, darum naked asm nach der Disassembly.
+// Strahl-Slot i von obj fortschreiben (wenn obj[i+0xe] aktiv): alten Strahl über 0x464e30 löschen, Länge wachsen
+// lassen, Effekte über 0x538f00, am Ziel (0x42d5d0) oder bei Reichweite abschalten, Nachricht 0x23e, Bildzähler
+// obj[0x5a] modulo 5. Rückgabe: EAX beim RET (wie das Original). x87 bitgleich, darum naked asm nach der Disassembly.
 // FUNCTION: STTA 0x464a20
 __declspec(naked) int __cdecl beam_slot_update_464a20(void* a, int* obj, int i) {
     __asm {
@@ -2769,11 +2784,18 @@ struct QuadVertex {
     float s;
     float t;
 };
-using QuadDrawFn = int(__cdecl*)(void* dev, const void* verts, int count, int one, int tex, const float* normal, int m1);
-void* w18_ptr(int v) { return reinterpret_cast<void*>(static_cast<intptr_t>(v)); }
-int w18_int(const void* p) { return static_cast<int>(reinterpret_cast<intptr_t>(p)); }
+using QuadDrawFn = int(__cdecl*)(void* dev, const void* verts, int count, int one, int tex, const float* normal,
+                                 int m1);
+void* w18_ptr(int v) {
+    return reinterpret_cast<void*>(static_cast<intptr_t>(v));
+}
+int w18_int(const void* p) {
+    return static_cast<int>(reinterpret_cast<intptr_t>(p));
+}
 // __ftol der Exe: abschneiden über einen 64-Bit-Wert, EAX = unteres Wort.
-int w18_ftol(float f) { return static_cast<int>(static_cast<int64_t>(f)); }
+int w18_ftol(float f) {
+    return static_cast<int>(static_cast<int64_t>(f));
+}
 auto* const frame_seconds_get = re::orig<float __cdecl()>(0x533f00);
 auto* const stack_top_53c8f0 = re::orig<void* __cdecl(void*)>(0x53c8f0);
 auto* const matrix_transform_vec3_53c7d0 = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c7d0);
@@ -2797,7 +2819,7 @@ auto* const spw_field_set_float_scaled_5402d0 = re::orig<int __cdecl(void*, uint
 auto* const spw_entries_set_fields_flags_5405b0 =
     re::orig<int __cdecl(void*, int, uint32_t, uint32_t, int, uint32_t, uint32_t)>(0x5405b0);
 int& g_5b1c14 = re::global<int>(0x5b1c14);
-const float& g_const_55c32c = re::global<const float>(0x55c32c);  // 0.2
+const float& g_const_55c32c = re::global<const float>(0x55c32c);   // 0.2
 const float& x7_const_55c308 = re::global<const float>(0x55c308);  // 0.5
 const float& g_float_55c3b0 = re::global<const float>(0x55c3b0);   // 4.0
 const float& g_float_55c3bc = re::global<const float>(0x55c3bc);   // 30.0
@@ -2866,7 +2888,8 @@ int __cdecl beam_update_461450(void* ctx, void* s, int i) {
         v[3].pos[0] = v[1].pos[0] + e2x;
         v[3].pos[1] = v[1].pos[1] + e2y;
         v[3].pos[2] = v[1].pos[2] + e2z;
-        if (void* const nd = at<void*>(s, 0x154 + i * 4)) copy3_to_28_53f260(nd, reinterpret_cast<const int*>(v[0].pos));
+        if (void* const nd = at<void*>(s, 0x154 + i * 4))
+            copy3_to_28_53f260(nd, reinterpret_cast<const int*>(v[0].pos));
         float t[3] = {0.0f, 0.0f, 0.0f};
         double dist;
         if (tgt) {
@@ -2913,8 +2936,8 @@ int __cdecl beam_update_461450(void* ctx, void* s, int i) {
                 }
                 const int kind = table_5bb148_int(0x1f);
                 const int owner = global_5b7f14_get();
-                list_d0_add_entry_538f00(owner, kind, reinterpret_cast<const int*>(desc), size, size, 0x3f4ccccd, &color,
-                                         0x180a88);
+                list_d0_add_entry_538f00(owner, kind, reinterpret_cast<const int*>(desc), size, size, 0x3f4ccccd,
+                                         &color, 0x180a88);
             }
         }
         c[0] = c[0] * g_const_55c32c;
@@ -2957,9 +2980,9 @@ RE_HOOK(0x461450, beam_update_461450, "81 ec 08 01 00 00 56");
 
 // Nachschub für die Einheit p (Daten p+0x364 = s): Ziel t aus Nachricht 0x123 an global_5b7ec4. Für jede Einheit e der
 // Liste s+0xf0 (Anzahl s+0xf4) mit Maske e+0x14 & t+0x14, anderer Partei (+0x10), ohne Flags 0x40c0, mit Flag 0x10000
-// und Abstandsquadrat unter (s+0xa4 + 4.5)^2: in_range = 1; je Waffe der Liste e+0xd0 Munitionstyp über 0x46cfd0, Bedarf
-// über Nachricht 0x261, Menge = min(Bedarf, p+0x36c / Preis (Tabelle +0xa0 von send_122, Eintrag 0x9c, +0x30)) über
-// 0x49b590 nachfüllen und p+0x36c belasten; bei Typ 0xb9 am Ende Nachricht 0x246 mit der letzten Kennung. Typen
+// und Abstandsquadrat unter (s+0xa4 + 4.5)^2: in_range = 1; je Waffe der Liste e+0xd0 Munitionstyp über 0x46cfd0,
+// Bedarf über Nachricht 0x261, Menge = min(Bedarf, p+0x36c / Preis (Tabelle +0xa0 von send_122, Eintrag 0x9c, +0x30))
+// über 0x49b590 nachfüllen und p+0x36c belasten; bei Typ 0xb9 am Ende Nachricht 0x246 mit der letzten Kennung. Typen
 // 0x62..0x65 zusätzlich Typ 0xc5, danach Spezialgegenstände (Slot über 0x4b03a0, Kosten +0x7704, Nachricht 0x240 mit 2
 // bzw. 3). Danach Anzeige über 0x5402d0/0x5405b0 und Ton 0x321 je nach Wechsel von in_range (Merker p+0x37c).
 // Rückgabe: 1, sobald eine Waffenliste ganz durchlaufen wurde (EAX des Originals).
@@ -2974,8 +2997,8 @@ int __cdecl unit_refill_in_range_46d0d0(void* p) {
         auto elem = [&] { return at<void**>(s, 0xf0)[i]; };
         void* const e = elem();
         const uint32_t mask = at<uint32_t>(e, 0x14);
-        // Das Original führt hier bei t+0x18 & mask noch das kleinste Abstandsquadrat in einer lokalen Variable, die nie
-        // gelesen wird.
+        // Das Original führt hier bei t+0x18 & mask noch das kleinste Abstandsquadrat in einer lokalen Variable, die
+        // nie gelesen wird.
         if ((at<uint32_t>(t, 0x14) & mask) == 0) continue;
         if (at<int>(e, 0x10) == at<int>(s, 0x10)) continue;
         const uint32_t flags = at<uint32_t>(e, 0x18);
@@ -3064,12 +3087,14 @@ int __cdecl unit_refill_in_range_46d0d0(void* p) {
     if (in_range == 1) {
         if (at<int>(p, 0x37c) != 0) return result;
         spw_field_set_float_scaled_5402d0(at<void*>(p, 0x358), at<uint32_t>(p, 0x35c), 0.0f);
-        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x358), at<int>(p, 0x35c), 0xffffffffu, 0x53f5d0, 0, 9, 0x3f800000);
+        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x358), at<int>(p, 0x35c), 0xffffffffu, 0x53f5d0, 0, 9,
+                                            0x3f800000);
         at<int>(p, 0x37c) = 1;
     } else {
         if (at<int>(p, 0x37c) != 1) return result;
         spw_field_set_float_scaled_5402d0(at<void*>(p, 0x358), at<uint32_t>(p, 0x360), 0.0f);
-        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x358), at<int>(p, 0x360), 0xffffffffu, 0x53f5d0, 0, 9, 0x3f800000);
+        spw_entries_set_fields_flags_5405b0(at<void*>(p, 0x358), at<int>(p, 0x360), 0xffffffffu, 0x53f5d0, 0, 9,
+                                            0x3f800000);
         at<int>(p, 0x37c) = 0;
     }
     sound_play_slot_plain_4f4870(0x321, static_cast<uint8_t*>(at<void*>(p, 0x364)) + 0x20);
@@ -3083,7 +3108,8 @@ namespace {
 const float& g_float_55c3a8 = re::global<const float>(0x55c3a8);  // -1.0
 
 // Zeichenfunktion des Geräts (+0xd4 bzw. +0xf0): Kontext, Eckpunkte, Anzahl, 1, Textur, Normale, Farbe.
-using StripDrawFn_46e8e0 = int(__cdecl*)(void* ctx, void* verts, int count, int one, int tex, const float* normal, int color);
+using StripDrawFn_46e8e0 = int(__cdecl*)(void* ctx, void* verts, int count, int one, int tex, const float* normal,
+                                         int color);
 
 // Eckpunkt fürs Zeichnen (0x1c Byte): +4 Farbe, +8 Position, +0x14 UV; +0 bleibt ungeschrieben.
 struct StripVertex46e8e0 {
@@ -3154,7 +3180,8 @@ int __cdecl grid_rows_draw_two_sided_46e8e0(void* scene, void* grid) {
     StripVertex46e8e0 verts[4];
     const int mode = at<int>(p, 0x48);
     if (mode == 2) {
-        for (int i = at<int>(p, 0x14) - 1; i >= at<int>(p, 0x58); --i) strip_row_46e8e0(p, i, ctx, draw, m, color, verts);
+        for (int i = at<int>(p, 0x14) - 1; i >= at<int>(p, 0x58); --i)
+            strip_row_46e8e0(p, i, ctx, draw, m, color, verts);
     } else if (mode == 3) {
         for (int i = 0; i < at<int>(p, 0x58); ++i) strip_row_46e8e0(p, i, ctx, draw, m, color, verts);
     } else {
@@ -3175,12 +3202,13 @@ auto* const string_draw_5386a0 = re::orig<int __cdecl(int, int, const char*, flo
 auto* const chain_491e60 = re::orig<int __cdecl(void* p)>(0x491e60);
 }  // namespace
 
-// Zeichnet die Anzeige des Objekts obj (zweites Argument) über das Gerät aus ctx+0x50 (ctx = erstes Argument): Quads mit
-// den Farben obj+0x134/+0x138/+0x14c, blinkender Rahmen (obj+0x140/+0x144, Bit 0x10 in obj+0x18, Schritt aus frame_seconds_avg),
-// zweimal 9 Linien über screen_ray_dir_481330, die Werte obj+0x158/+0x150/+0x15c/+0x1a0/+0x154 als Text ("%04.04f",
-// string_draw_5386a0), Balken nach first_value_46b8f0(*obj), bei (obj+0x18 & 3) == 1 Rahmen obj+0x164 bis +0x180 aufziehen
-// bzw. am Ende Bits 6 setzen und Nachricht 0x216 an send_11a_49ad60(obj+0x15c). Rückgabe: EAX wie im Original.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger und Sprungtabelle als cmp/je-Kette).
+// Zeichnet die Anzeige des Objekts obj (zweites Argument) über das Gerät aus ctx+0x50 (ctx = erstes Argument): Quads
+// mit den Farben obj+0x134/+0x138/+0x14c, blinkender Rahmen (obj+0x140/+0x144, Bit 0x10 in obj+0x18, Schritt aus
+// frame_seconds_avg), zweimal 9 Linien über screen_ray_dir_481330, die Werte obj+0x158/+0x150/+0x15c/+0x1a0/+0x154 als
+// Text ("%04.04f", string_draw_5386a0), Balken nach first_value_46b8f0(*obj), bei (obj+0x18 & 3) == 1 Rahmen obj+0x164
+// bis +0x180 aufziehen bzw. am Ende Bits 6 setzen und Nachricht 0x216 an send_11a_49ad60(obj+0x15c). Rückgabe: EAX wie
+// im Original. x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen;
+// abweichend nur DS-Präfix, call über Zeiger und Sprungtabelle als cmp/je-Kette).
 // FUNCTION: STTA 0x46a9c0
 __declspec(naked) int __cdecl panel_draw_46a9c0(void* /*ctx*/, void* /*obj*/) {
     __asm {

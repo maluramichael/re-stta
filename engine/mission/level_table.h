@@ -27,9 +27,9 @@ struct LevelEntry {
     // +0x08 Titel der Levelauswahl ist Spieltext und steht nicht im Repo (architektur.md 15). Hier die Zeile der
     // Locale-Tabelle, falls der Titel dort belegt ist, sonst -1.
     int title_line = -1;
-    int32_t campaign = 0;      // +0x0c Kampagne 0, 1, 2
-    std::string_view suffix;   // +0x10 Zusatz ("_d1", "_a1"; Bedeutung vermutet, Welt)
-    std::string_view world;    // +0x14 Gelände- bzw. Weltname ("training", "klendathu" ...)
+    int32_t campaign = 0;            // +0x0c Kampagne 0, 1, 2
+    std::string_view suffix;         // +0x10 Zusatz ("_d1", "_a1"; Bedeutung vermutet, Welt)
+    std::string_view world;          // +0x14 Gelände- bzw. Weltname ("training", "klendathu" ...)
     int32_t bughole_workers = 0;     // +0xac Vorgabe num_workers je Wanzenloch (bughole_init_43cba0 -> +0x124)
     int32_t bughole_centrebugs = 0;  // +0xb0 Vorgabe centrebugs + 1 (-> +0x1f4)
     int32_t unknown_b4 = 0;          // +0xb4 Vorgabe für Loch +0x138, Bedeutung offen

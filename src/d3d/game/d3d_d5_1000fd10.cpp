@@ -121,7 +121,7 @@ void fill_va() {
 // Rumpf von 0x1000fd10 1:1, absolute Adressen über va_*. 0x10011e40 und 0x10011e60 bauen ihr Stapelargument
 // selbst ab (RET 4), darum fehlt dort das ADD ESP.
 __declspec(naked) int __cdecl asm_1000fd10(uint8_t* /*owner*/, int /*index*/, uint32_t /*mode*/, int* /*out_hdr*/,
-                                          uint32_t* /*out_buf*/, int* /*out_pal*/) {
+                                           uint32_t* /*out_buf*/, int* /*out_pal*/) {
     __asm {
         sub esp, 0x438
         mov eax, dword ptr [esp + 0x44c]

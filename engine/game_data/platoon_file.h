@@ -43,31 +43,32 @@ namespace restta::game_data {
 // Hinweis zum Original: ini_uuid_check_4af3b0 liefert für Prüfsumme, fehlende, unlesbare und fremde GUID dieselbe 0,
 // und fn_4af440 zeigt dann immer die Meldung 0x56d890 ("checksum invalid"). Die Meldungen 0x56d830 (keine GUID) und
 // 0x56d7cc (altes Format) in fn_4af440 werden darum nie erreicht. Die Kennungen trennen die Fälle trotzdem.
-inline constexpr std::string_view kPltMissing = "plt.missing";      // Datei fehlt (nur load_platoon)
-inline constexpr std::string_view kPltChecksum = "plt.checksum";    // Prüfsumme falsch oder Datei unter 4 Byte (0x56d890)
-inline constexpr std::string_view kPltNoGuid = "plt.no_guid";       // [GUID] guid fehlt oder leer (0x56d830)
-inline constexpr std::string_view kPltBadGuid = "plt.bad_guid";     // guid kein UUID-Text (UuidFromStringA scheitert)
-inline constexpr std::string_view kPltOldFormat = "plt.old_format"; // guid ist eine andere GUID (0x56d7cc)
-inline constexpr std::string_view kPltField = "plt.field";          // Pflichtfeld fehlt (fn_4af440 ohne Meldung)
-inline constexpr std::string_view kPltUnit = "plt.unit";            // Unit%d ohne 29 Felder (0x56d55c)
-inline constexpr std::string_view kPltUpgrade = "plt.upgrade";      // unbekannter Typ in [UPGRADES] (0x56d50c),
-                                                                    // nur check_platoon_types
+inline constexpr std::string_view kPltMissing = "plt.missing";    // Datei fehlt (nur load_platoon)
+inline constexpr std::string_view kPltChecksum = "plt.checksum";  // Prüfsumme falsch oder Datei unter 4 Byte (0x56d890)
+inline constexpr std::string_view kPltNoGuid = "plt.no_guid";     // [GUID] guid fehlt oder leer (0x56d830)
+inline constexpr std::string_view kPltBadGuid = "plt.bad_guid";   // guid kein UUID-Text (UuidFromStringA scheitert)
+inline constexpr std::string_view kPltOldFormat = "plt.old_format";  // guid ist eine andere GUID (0x56d7cc)
+inline constexpr std::string_view kPltField = "plt.field";           // Pflichtfeld fehlt (fn_4af440 ohne Meldung)
+inline constexpr std::string_view kPltUnit = "plt.unit";             // Unit%d ohne 29 Felder (0x56d55c)
+inline constexpr std::string_view kPltUpgrade = "plt.upgrade";       // unbekannter Typ in [UPGRADES] (0x56d50c),
+                                                                     // nur check_platoon_types
 
 // Kennungen der Diagnostics (überstanden, Datei bleibt brauchbar).
-inline constexpr std::string_view kPltDiagName = "plt.name_default";       // Name fehlt, "UnNamed" (0x56d7c4)
-inline constexpr std::string_view kPltDiagUnitRest = "plt.unit_rest";      // Text nach Feld 29 (sscanf übergeht ihn)
-inline constexpr std::string_view kPltDiagUpgrades = "plt.upgrades_limit"; // mehr als 214 Einträge, Rest übergangen
-inline constexpr std::string_view kPltDiagNoTypes = "plt.unit_no_types";   // alle drei Grundtypen ungültig (0x56d644)
-inline constexpr std::string_view kPltDiagNoBase = "plt.unit_no_base";     // erster Grundtyp ungültig (0x56d5e0)
-inline constexpr std::string_view kPltDiagEmptyName = "plt.empty_name";    // Schreiber: leerer Name ersetzt (0x56dc14 ...)
-inline constexpr std::string_view kPltDiagNotFinite = "plt.not_finite";    // Schreiber: NaN/Unendlich als 0 geschrieben
+inline constexpr std::string_view kPltDiagName = "plt.name_default";        // Name fehlt, "UnNamed" (0x56d7c4)
+inline constexpr std::string_view kPltDiagUnitRest = "plt.unit_rest";       // Text nach Feld 29 (sscanf übergeht ihn)
+inline constexpr std::string_view kPltDiagUpgrades = "plt.upgrades_limit";  // mehr als 214 Einträge, Rest übergangen
+inline constexpr std::string_view kPltDiagNoTypes = "plt.unit_no_types";    // alle drei Grundtypen ungültig (0x56d644)
+inline constexpr std::string_view kPltDiagNoBase = "plt.unit_no_base";      // erster Grundtyp ungültig (0x56d5e0)
+inline constexpr std::string_view kPltDiagEmptyName =
+    "plt.empty_name";  // Schreiber: leerer Name ersetzt (0x56dc14 ...)
+inline constexpr std::string_view kPltDiagNotFinite = "plt.not_finite";  // Schreiber: NaN/Unendlich als 0 geschrieben
 
 // Kennung am Anfang eines Fehlertexts ("plt.unit: ..." -> "plt.unit"), leer ohne Kennung.
 std::string_view platoon_error_code(std::string_view error_text);
 
-inline constexpr int kPlatoonUnitSlots = 57;      // Plätze +0x164, Schleifen bis 0x39 in fn_4af440/fn_4afa00
-inline constexpr int kPlatoonMaxUpgrades = 214;   // 0xd6, wie game_data::kUnitTypeCount
-inline constexpr int kSaveSlotCount = 11;         // sg0 bis sg10 (Tabelle 0x58b66c)
+inline constexpr int kPlatoonUnitSlots = 57;     // Plätze +0x164, Schleifen bis 0x39 in fn_4af440/fn_4afa00
+inline constexpr int kPlatoonMaxUpgrades = 214;  // 0xd6, wie game_data::kUnitTypeCount
+inline constexpr int kSaveSlotCount = 11;        // sg0 bis sg10 (Tabelle 0x58b66c)
 
 // Formatkennung 0x55c830 als Bytes im Speicher (UUID: Data1..Data3 little endian).
 inline constexpr std::array<uint8_t, 16> kPlatoonGuid = {0xbe, 0x92, 0xd1, 0xb7, 0xee, 0xd3, 0x26, 0x41,
@@ -85,13 +86,13 @@ inline constexpr uint32_t kFlagNotSaved = 0x4;
 
 // Eine Einheitenzeile, Felder in Dateireihenfolge (Format 0x56d974 bzw. 0x56d6a8), Bedeutung in game/units/soldier.h.
 struct SavedUnit {
-    std::string name;                        // Feld 1, "%[^\"]" (u+0)
-    uint32_t flags = 0;                      // Feld 2, %d (u+0x44), Bitmuster
-    std::array<float, 7> values{};           // Felder 3 bis 9, %f (u+0x5c bis u+0x74)
-    std::array<int32_t, 5> ints_a{};         // Felder 10 bis 14, %d (u+0x54, u+0x78, u+0x7c, u+0x80, u+0x84)
-    std::array<std::string, 7> type_names;   // Felder 15 bis 21, %s: drei Grundtypen (u+0x48, u+0x4c, u+0x50),
-                                             // vier weitere (u+0x88 bis u+0x94); "NULL" = keiner
-    std::array<int32_t, 8> ints_b{};         // Felder 22 bis 29, %d (u+0x98 bis u+0xb4)
+    std::string name;                       // Feld 1, "%[^\"]" (u+0)
+    uint32_t flags = 0;                     // Feld 2, %d (u+0x44), Bitmuster
+    std::array<float, 7> values{};          // Felder 3 bis 9, %f (u+0x5c bis u+0x74)
+    std::array<int32_t, 5> ints_a{};        // Felder 10 bis 14, %d (u+0x54, u+0x78, u+0x7c, u+0x80, u+0x84)
+    std::array<std::string, 7> type_names;  // Felder 15 bis 21, %s: drei Grundtypen (u+0x48, u+0x4c, u+0x50),
+                                            // vier weitere (u+0x88 bis u+0x94); "NULL" = keiner
+    std::array<int32_t, 8> ints_b{};        // Felder 22 bis 29, %d (u+0x98 bis u+0xb4)
 
     bool operator==(const SavedUnit&) const = default;
 };
@@ -108,7 +109,7 @@ struct PlatoonFile {
     std::string current_level;   // CurrentLevel, Missionsname wie "C1M1A" (+0xd8)
     int32_t upgrade_points = 0;  // UP (+0x158)
     std::array<std::optional<SavedUnit>, kPlatoonUnitSlots> units;
-    std::vector<std::string> upgrades;   // [UPGRADES] Typnamen in Dateireihenfolge
+    std::vector<std::string> upgrades;  // [UPGRADES] Typnamen in Dateireihenfolge
 
     bool operator==(const PlatoonFile&) const = default;
 };
@@ -131,8 +132,8 @@ Result<PlatoonFile> parse_platoon(std::span<const uint8_t> file, Diagnostics* di
 
 // Pfad eines Spielstands: slot 0 bis 10 ergibt "platoons/sg<n>.plt", kSlotInPlay und kSlotTraining die beiden
 // laufenden Züge; sonst leer.
-inline constexpr int kSlotInPlay = -1;     // "platoons/inplay.plt" (Kampagne, 0x58b8ec)
-inline constexpr int kSlotTraining = -2;   // "platoons/training.plt" (Training, 0x58cab0)
+inline constexpr int kSlotInPlay = -1;    // "platoons/inplay.plt" (Kampagne, 0x58b8ec)
+inline constexpr int kSlotTraining = -2;  // "platoons/training.plt" (Training, 0x58cab0)
 std::string_view platoon_path(int slot);
 
 // Liest platoon_path(slot) über die Dateischicht; Error kPltMissing bei unbekanntem Slot oder fehlender Datei.

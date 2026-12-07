@@ -9,7 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// C4733 (FS:0 im Inline-asm): Der Rahmen registriert den Exe-Handler 0x554460 wie das Original, kein Handler dieser DLL.
+// C4733 (FS:0 im Inline-asm): Der Rahmen registriert den Exe-Handler 0x554460 wie das Original, kein Handler dieser
+// DLL.
 #pragma warning(disable : 4733)
 
 namespace {
@@ -18,7 +19,7 @@ auto* const strncmp_54e4b0 = re::orig<int __cdecl(const char*, const char*, int)
 auto* const fn_54e710 = re::orig<void __cdecl()>(0x54e710);  // Stapelprobe, Größe in EAX, verschiebt ESP
 auto* const crt_amsg_exit_54ec30 = re::orig<void __cdecl(int)>(0x54ec30);
 auto* const crt_malloc = re::orig<void* __cdecl(size_t)>(0x54ec79);  // malloc der Exe-CRT
-auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT
+auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);      // free der Exe-CRT
 auto* const crt_strlen_550920 = re::orig<size_t __cdecl(const char*)>(0x550920);
 auto* const crt_strchr_5509b0 = re::orig<char* __cdecl(const char*, int)>(0x5509b0);
 auto* const crt_strnlen_55345f = re::orig<int __cdecl(const unsigned char*, int)>(0x55345f);
@@ -31,8 +32,10 @@ auto* const crt_is_lead_byte_557c2e = re::orig<int __cdecl(int)>(0x557c2e);
 auto* const crt_strtol_557c70 = re::orig<long __cdecl(const char*, const char**, unsigned)>(0x557c70);
 }  // namespace
 
-int __cdecl fn_55323b(int /*lcid*/, unsigned /*flags*/, const char* /*src*/, int /*srclen*/, char* /*dst*/, int /*dstlen*/, int /*cp*/, int /*err*/);
-int __cdecl crt_getstringtype_553554(unsigned /*type*/, const uint8_t* /*src*/, int /*n*/, uint16_t* /*out*/, int /*cp*/, int /*lcid*/, int /*err*/);
+int __cdecl fn_55323b(int /*lcid*/, unsigned /*flags*/, const char* /*src*/, int /*srclen*/, char* /*dst*/,
+                      int /*dstlen*/, int /*cp*/, int /*err*/);
+int __cdecl crt_getstringtype_553554(unsigned /*type*/, const uint8_t* /*src*/, int /*n*/, uint16_t* /*out*/,
+                                     int /*cp*/, int /*lcid*/, int /*err*/);
 int __cdecl crt_setmbcp_553718(int /*codepage*/);
 void __cdecl crt_mbctype_clear_55392e();
 void __cdecl crt_mbctype_case_tables_553957();
@@ -41,7 +44,8 @@ int __cdecl crt_exception_filter_553b82(unsigned long /*code*/, void* /*pointers
 char* __cdecl crt_cmdline_args_553d06();
 void __cdecl crt_setup_environ_553d5e();
 int __cdecl crt_setup_argv_553e17();
-void __cdecl crt_parse_cmdline_553eb0(const char* /*cmd*/, char** /*argv*/, char* /*args*/, int* /*numargs*/, int* /*numchars*/);
+void __cdecl crt_parse_cmdline_553eb0(const char* /*cmd*/, char** /*argv*/, char* /*args*/, int* /*numargs*/,
+                                      int* /*numchars*/);
 void __cdecl crt_linker_version_554196(void* /*out*/);
 int __cdecl crt_heap_select_5541c3();
 
@@ -50,10 +54,12 @@ int __cdecl crt_heap_select_5541c3();
 // (Codepage Argument 7, sonst 0x5caa58) in einen Stapelpuffer (0x54e710), abbilden; bei Flag 0x400 Ergebnis direkt,
 // sonst über einen zweiten Stapelpuffer und WideCharToMultiByte zurück. Rückgabe: Länge, 0 bei Fehler.
 // SEH-Rahmen mit Handler 0x554460 und Scope-Tabelle 0x55cba8 (Direktwerte bleiben Exe-Adressen). Die Tabelle zeigt
-// auf Filter/Handler 0x55334b/0x55334f und 0x5533ff/0x553403 im Original; die laufen bei einer Ausnahme in der Stapelprobe dort und springen in den
-// Originalrest ab 0x55335e bzw. 0x553411 (Originalbytes ab +5 unverändert, gleicher Rahmen einschließlich [ebp-0x18]). Darum fehlen sie hier.
+// auf Filter/Handler 0x55334b/0x55334f und 0x5533ff/0x553403 im Original; die laufen bei einer Ausnahme in der
+// Stapelprobe dort und springen in den Originalrest ab 0x55335e bzw. 0x553411 (Originalbytes ab +5 unverändert,
+// gleicher Rahmen einschließlich [ebp-0x18]). Darum fehlen sie hier.
 // FUNCTION: STTA 0x55323b
-__declspec(naked) int __cdecl fn_55323b(int /*lcid*/, unsigned /*flags*/, const char* /*src*/, int /*srclen*/, char* /*dst*/, int /*dstlen*/, int /*cp*/, int /*err*/) {
+__declspec(naked) int __cdecl fn_55323b(int /*lcid*/, unsigned /*flags*/, const char* /*src*/, int /*srclen*/,
+                                        char* /*dst*/, int /*dstlen*/, int /*cp*/, int /*err*/) {
     __asm {
         push ebp
         mov ebp, esp
@@ -254,10 +260,12 @@ RE_HOOK(0x55323b, fn_55323b, "55 8b ec 6a ff 68 a8 cb 55 00");
 // MultiByteToWideChar in einen genullten Stapelpuffer (0x54e710, 0x5563b0), dann GetStringTypeW. Rückgabe wie
 // GetStringType, 0 bei Fehler.
 // SEH-Rahmen mit Handler 0x554460 und Scope-Tabelle 0x55cbc0 (Direktwerte bleiben Exe-Adressen). Die Tabelle zeigt
-// auf Filter/Handler 0x55364d/0x553651 im Original; die laufen bei einer Ausnahme in der Stapelprobe dort und springen in den
-// Originalrest ab 0x553658 (Originalbytes ab +5 unverändert, gleicher Rahmen einschließlich [ebp-0x18]). Darum fehlen sie hier.
+// auf Filter/Handler 0x55364d/0x553651 im Original; die laufen bei einer Ausnahme in der Stapelprobe dort und springen
+// in den Originalrest ab 0x553658 (Originalbytes ab +5 unverändert, gleicher Rahmen einschließlich [ebp-0x18]). Darum
+// fehlen sie hier.
 // FUNCTION: STTA 0x553554
-__declspec(naked) int __cdecl crt_getstringtype_553554(unsigned /*type*/, const uint8_t* /*src*/, int /*n*/, uint16_t* /*out*/, int /*cp*/, int /*lcid*/, int /*err*/) {
+__declspec(naked) int __cdecl crt_getstringtype_553554(unsigned /*type*/, const uint8_t* /*src*/, int /*n*/,
+                                                       uint16_t* /*out*/, int /*cp*/, int /*lcid*/, int /*err*/) {
     __asm {
         push ebp
         mov ebp, esp
@@ -1090,7 +1098,8 @@ RE_HOOK(0x553e17, crt_setup_argv_553e17, "55 8b ec 51 51 53");
 // Backslashes vor einem Anführungszeichen werden halbiert, Lead-Bytes (Bit 4 in 0x86b0c1) samt Folgebyte. Mit
 // argv/args = 0 nur zählen: Zeiger (Argument 4, mit abschließender Null) und Zeichen (Argument 5).
 // FUNCTION: STTA 0x553eb0
-__declspec(naked) void __cdecl crt_parse_cmdline_553eb0(const char* /*cmd*/, char** /*argv*/, char* /*args*/, int* /*numargs*/, int* /*numchars*/) {
+__declspec(naked) void __cdecl crt_parse_cmdline_553eb0(const char* /*cmd*/, char** /*argv*/, char* /*args*/,
+                                                        int* /*numargs*/, int* /*numchars*/) {
     __asm {
         push ebp
         mov ebp, esp

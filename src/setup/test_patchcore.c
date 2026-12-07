@@ -2,43 +2,58 @@
    .orig ab, setzt die Setup-Dateien darüber und schreibt das Manifest; core_undo stellt den Ordner byte-gleich
    wieder her. Dazu: doppelte Zieldatei wird abgelehnt, ohne etwas zu schreiben. ctest oder direkt starten.
    Statt patch_table.h eine Tabelle mit den Hashes der Testdateien. */
+#include <windows.h>
 #include <stdio.h>
 #include <string.h>
-#include <windows.h>
 #include "sha256.h"
 
 #define PATCH_TABLE_H
-struct patch_step { const wchar_t *dst; const wchar_t *src; const char *src_sha; const wchar_t *delta; const char *dst_sha; };
-struct patch_version { const wchar_t *name; const char *exe_sha; const char *d3d_sha; const struct patch_step *steps; int n_steps; };
+struct patch_step {
+    const wchar_t* dst;
+    const wchar_t* src;
+    const char* src_sha;
+    const wchar_t* delta;
+    const char* dst_sha;
+};
+struct patch_version {
+    const wchar_t* name;
+    const char* exe_sha;
+    const char* d3d_sha;
+    const struct patch_step* steps;
+    int n_steps;
+};
 static char nv_exe_sha[65], nv_d3d_sha[65];
-static struct patch_version patch_versions[] = { { L"Nvidia patch", nv_exe_sha, nv_d3d_sha, 0, 0 } };
+static struct patch_version patch_versions[] = {{L"Nvidia patch", nv_exe_sha, nv_d3d_sha, 0, 0}};
 
-static void say(const wchar_t *fmt, ...) { (void)fmt; }
-static unsigned char *pkg_load(const wchar_t *name, DWORD *len) { (void)name; (void)len; return NULL; }
+static void say(const wchar_t* fmt, ...) {
+    (void)fmt;
+}
+static unsigned char* pkg_load(const wchar_t* name, DWORD* len) {
+    (void)name;
+    (void)len;
+    return NULL;
+}
 #include "patchcore.h"
 
 static int failures;
 
-static void check(int ok, const char *what)
-{
+static void check(int ok, const char* what) {
     if (!ok) {
         printf("FEHLER: %s\n", what);
         failures++;
     }
 }
 
-static void put(const wchar_t *dir, const wchar_t *rel, const char *text)
-{
+static void put(const wchar_t* dir, const wchar_t* rel, const char* text) {
     wchar_t p[MAX_PATH];
     join(p, dir, rel);
-    check(write_file(p, (const unsigned char *)text, (DWORD)strlen(text)), "Testdatei schreiben");
+    check(write_file(p, (const unsigned char*)text, (DWORD)strlen(text)), "Testdatei schreiben");
 }
 
-static int has(const wchar_t *dir, const wchar_t *rel, const char *text)
-{
+static int has(const wchar_t* dir, const wchar_t* rel, const char* text) {
     wchar_t p[MAX_PATH];
     DWORD len;
-    unsigned char *d;
+    unsigned char* d;
     int ok;
     join(p, dir, rel);
     d = read_file(p, &len);
@@ -48,15 +63,13 @@ static int has(const wchar_t *dir, const wchar_t *rel, const char *text)
     return ok;
 }
 
-static int gone(const wchar_t *dir, const wchar_t *rel)
-{
+static int gone(const wchar_t* dir, const wchar_t* rel) {
     wchar_t p[MAX_PATH];
     join(p, dir, rel);
     return GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
 }
 
-static struct todo file(const wchar_t *rel, const char *text)
-{
+static struct todo file(const wchar_t* rel, const char* text) {
     struct todo t;
     t.rel = rel;
     t.len = (DWORD)strlen(text);
@@ -65,14 +78,13 @@ static struct todo file(const wchar_t *rel, const char *text)
     return t;
 }
 
-int main(void)
-{
+int main(void) {
     wchar_t tmp[MAX_PATH], game[MAX_PATH], p[MAX_PATH], vs_root[MAX_PATH], vs_game[MAX_PATH];
     struct todo extra[5];
     GetTempPathW(MAX_PATH, tmp);
     wsprintfW(game, L"%srestta-test-%lu", tmp, GetCurrentProcessId());
-    sha256_hex((const unsigned char *)"nv exe", 6, nv_exe_sha);
-    sha256_hex((const unsigned char *)"nv d3d", 6, nv_d3d_sha);
+    sha256_hex((const unsigned char*)"nv exe", 6, nv_exe_sha);
+    sha256_hex((const unsigned char*)"nv d3d", 6, nv_d3d_sha);
     put(game, L"StarshipTroopers.exe", "nv exe");
     put(game, L"D3D.dll", "nv d3d");
     put(game, L"fmod.dll", "fmod");
@@ -95,8 +107,9 @@ int main(void)
     check(has(game, L"StarshipTroopers.exe", "starter"), "Starter unter StarshipTroopers.exe");
     check(has(game, L"D3D.dll", "our d3d"), "eigene D3D.dll");
     check(has(game, L"stta-re.dll", "re"), "stta-re.dll");
-    check(has(game, MANIFEST, "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
-                              "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\n"),
+    check(has(game, MANIFEST,
+              "N StarshipTroopers.orig.exe\r\nN D3D_orig.dll\r\nB StarshipTroopers.exe\r\n"
+              "N stta-re.dll\r\nB D3D.dll\r\nN stta-re-locale.txt\r\nN restta-launcher.exe\r\n"),
           "Manifest: B nur für Exe und D3D.dll");
     check(has(game, L"sttafix-backup\\StarshipTroopers.exe", "nv exe"), "Sicherung der Exe");
 
@@ -112,14 +125,17 @@ int main(void)
     check(core_undo(game, L"restta-launcher.exe") == 0, "core_undo meldet Erfolg");
     check(gone(vs_game, L"stta-re.log") && has(vs_game, L"btlog.log", "game"),
           "Protokoll im VirtualStore entfernt, Datei des Spiels bleibt");
-    join(p, vs_game, L"btlog.log"); DeleteFileW(p);
+    join(p, vs_game, L"btlog.log");
+    DeleteFileW(p);
     join(p, vs_game, L"x");
     remove_empty_dirs(p, lstrlenW(tmp) - 1);
     check(GetFileAttributesW(vs_root) == INVALID_FILE_ATTRIBUTES, "Test-VirtualStore aufgeräumt");
-    check(has(game, L"StarshipTroopers.exe", "nv exe") && has(game, L"D3D.dll", "nv d3d")
-          && has(game, L"fmod.dll", "fmod"), "Originale zurück");
-    check(gone(game, ORIG_EXE) && gone(game, ORIG_D3D) && gone(game, L"stta-re.dll")
-          && gone(game, L"stta-re-locale.txt") && gone(game, L"restta-launcher.exe"), "neue Dateien entfernt");
+    check(has(game, L"StarshipTroopers.exe", "nv exe") && has(game, L"D3D.dll", "nv d3d") &&
+              has(game, L"fmod.dll", "fmod"),
+          "Originale zurück");
+    check(gone(game, ORIG_EXE) && gone(game, ORIG_D3D) && gone(game, L"stta-re.dll") &&
+              gone(game, L"stta-re-locale.txt") && gone(game, L"restta-launcher.exe"),
+          "neue Dateien entfernt");
     check(gone(game, L"stta-re.log") && gone(game, L"stta-d3d.log"), "Protokolle entfernt");
     check(gone(game, BACKUP_DIR), "Sicherung entfernt");
     check(core_undo(game, NULL) == 2, "zweites Undo meldet: nicht installiert");
@@ -127,10 +143,10 @@ int main(void)
     /* core_check_steps: Quelle eines Deltas fehlt, ist verändert, ist richtig, oder das Ziel ist schon erreicht */
     {
         static char src_sha[65], dst_sha[65];
-        static struct patch_step steps[] = { { L"FONTS\\new.b2d", L"fonts\\font.b2d", src_sha, L"x.dlt", dst_sha } };
-        struct patch_version v10 = { L"1.0 (CD)", "", "", steps, 1 };
-        sha256_hex((const unsigned char *)"font", 4, src_sha);
-        sha256_hex((const unsigned char *)"new font", 8, dst_sha);
+        static struct patch_step steps[] = {{L"FONTS\\new.b2d", L"fonts\\font.b2d", src_sha, L"x.dlt", dst_sha}};
+        struct patch_version v10 = {L"1.0 (CD)", "", "", steps, 1};
+        sha256_hex((const unsigned char*)"font", 4, src_sha);
+        sha256_hex((const unsigned char*)"new font", 8, dst_sha);
         check(!core_check_steps(game, &v10), "Schrift fehlt: abgelehnt");
         put(game, L"fonts\\font.b2d", "other font");
         check(!core_check_steps(game, &v10), "Schrift verändert: abgelehnt");
@@ -139,18 +155,24 @@ int main(void)
         put(game, L"fonts\\font.b2d", "other font");
         put(game, L"FONTS\\new.b2d", "new font");
         check(core_check_steps(game, &v10), "Ziel schon im Nvidia-Stand: ok");
-        join(p, game, L"fonts\\font.b2d"); DeleteFileW(p);
-        join(p, game, L"FONTS\\new.b2d"); DeleteFileW(p);
-        join(p, game, L"fonts"); RemoveDirectoryW(p);
+        join(p, game, L"fonts\\font.b2d");
+        DeleteFileW(p);
+        join(p, game, L"FONTS\\new.b2d");
+        DeleteFileW(p);
+        join(p, game, L"fonts");
+        RemoveDirectoryW(p);
     }
 
-    join(p, game, L"StarshipTroopers.exe"); DeleteFileW(p);
-    join(p, game, L"D3D.dll"); DeleteFileW(p);
-    join(p, game, L"fmod.dll"); DeleteFileW(p);
+    join(p, game, L"StarshipTroopers.exe");
+    DeleteFileW(p);
+    join(p, game, L"D3D.dll");
+    DeleteFileW(p);
+    join(p, game, L"fmod.dll");
+    DeleteFileW(p);
     RemoveDirectoryW(game);
 
-    {   /* UI-Skalierung (#3313): ui_scale_pick */
-        static const DWORD list[] = { 1280u << 16 | 720, 1920u << 16 | 1080, 2560u << 16 | 1440, 3840u << 16 | 2160 };
+    { /* UI-Skalierung (#3313): ui_scale_pick */
+        static const DWORD list[] = {1280u << 16 | 720, 1920u << 16 | 1080, 2560u << 16 | 1440, 3840u << 16 | 2160};
         check(ui_scale_pick(2560, 1440, 0, list, 4) == 2, "auto 2560x1440 -> 2 (1280x720)");
         check(ui_scale_pick(3840, 2160, 0, list, 4) == 3, "auto 3840x2160 -> 3 (1280x720)");
         check(ui_scale_pick(1920, 1080, 0, list, 4) == 1, "auto 1920x1080 -> 1 (960x540 nicht gelistet)");
@@ -159,22 +181,26 @@ int main(void)
         check(ui_scale_pick(3840, 2160, 2, list, 4) == 2, "fest 2 (1920x1080)");
     }
 
-    {   /* Zusatztexte (#3355): locale_extract auf einer kleinen PE-Datei, Abschnitt RVA 0x1000 ab Rohoffset 0x200 */
+    { /* Zusatztexte (#3355): locale_extract auf einer kleinen PE-Datei, Abschnitt RVA 0x1000 ab Rohoffset 0x200 */
         static unsigned char exe[0x300];
-        static const char map[] = "1004 v1.0 0x401001\r\n1004 v1.1 0x401002\r\n1005 v1.0 0x401007\n"
-                                  "1006 v1.0 0x5000\n1007 v1.0 0x4010fe\nkaputt\n";
+        static const char map[] =
+            "1004 v1.0 0x401001\r\n1004 v1.1 0x401002\r\n1005 v1.0 0x401007\n"
+            "1006 v1.0 0x5000\n1007 v1.0 0x4010fe\nkaputt\n";
         char out[128];
         DWORD n;
-        exe[0] = 'M'; exe[1] = 'Z'; exe[0x3c] = 0x40;
+        exe[0] = 'M';
+        exe[1] = 'Z';
+        exe[0x3c] = 0x40;
         CopyMemory(exe + 0x40, "PE\0\0", 4);
-        exe[0x46] = 1;                                   /* ein Abschnitt */
-        exe[0x54] = 0xe0;                                /* optionaler Header 0xe0 Bytes ab 0x58 */
-        exe[0x58 + 28 + 2] = 0x40;                       /* ImageBase 0x400000 */
-        exe[0x138 + 13] = 0x10;                          /* VirtualAddress 0x1000 */
-        exe[0x138 + 17] = 0x01;                          /* SizeOfRawData 0x100 */
-        exe[0x138 + 21] = 0x02;                          /* PointerToRawData 0x200 */
+        exe[0x46] = 1;             /* ein Abschnitt */
+        exe[0x54] = 0xe0;          /* optionaler Header 0xe0 Bytes ab 0x58 */
+        exe[0x58 + 28 + 2] = 0x40; /* ImageBase 0x400000 */
+        exe[0x138 + 13] = 0x10;    /* VirtualAddress 0x1000 */
+        exe[0x138 + 17] = 0x01;    /* SizeOfRawData 0x100 */
+        exe[0x138 + 21] = 0x02;    /* PointerToRawData 0x200 */
         CopyMemory(exe + 0x201, "Hello\0Zweiter Text", 18);
-        exe[0x2fe] = 'x'; exe[0x2ff] = 'y';              /* ohne Ende im Abschnitt */
+        exe[0x2fe] = 'x';
+        exe[0x2ff] = 'y'; /* ohne Ende im Abschnitt */
         n = locale_extract(exe, sizeof exe, map, sizeof map - 1, "v1.0", out, sizeof out);
         out[n] = 0;
         check(!strcmp(out, "line1004=Hello\r\nline1005=Zweiter Text\r\n"), "Zusatztexte v1.0");

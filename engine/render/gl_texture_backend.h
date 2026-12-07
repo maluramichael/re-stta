@@ -1,4 +1,5 @@
-// OpenGL-2.1-Umsetzung von gfx::TextureBackend (architektur.md 10, grafik-assets.md 4.4, Arbeitspaket 11; Paket w3-tex).
+// OpenGL-2.1-Umsetzung von gfx::TextureBackend (architektur.md 10, grafik-assets.md 4.4, Arbeitspaket 11; Paket
+// w3-tex).
 //
 // - Bilder als GL_RGBA8 (P6 wird beim Hochladen mit Alpha 1 erweitert, das Bild selbst nicht kopiert), Unpack-Alignment
 //   1 (Breiten 4 und 8), Mip-Stufen von der CPU (assets::build_mips; GL 2.1 hat kein glGenerateMipmap) und
@@ -59,11 +60,11 @@ public:
 
 private:
     struct Info {
-        int width = 0;          // angelegte Größe
+        int width = 0;  // angelegte Größe
         int height = 0;
-        int levels = 1;         // Stufen einschließlich 0
+        int levels = 1;  // Stufen einschließlich 0
         bool streaming = false;
-        int image_width = 0;    // Streaming: Bildgröße
+        int image_width = 0;  // Streaming: Bildgröße
         int image_height = 0;
     };
     void apply_params(bool has_mips) const;

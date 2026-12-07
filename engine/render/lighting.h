@@ -48,9 +48,9 @@ ModelLight light_to_model(const mat4& model_view, const Light& light);
 
 // Beleuchtung eines Knotens, schon im Modellraum.
 struct NodeLighting {
-    vec4 ambient;           // Grundfarbe R, G, B, A, Skala 0..255 (0x10039fd0)
-    vec3 back_direction;    // Gegenrichtung (0x10039fa8)
-    vec3 back_colour;       // ihre Stärke je Kanal (0x100ba008)
+    vec4 ambient;         // Grundfarbe R, G, B, A, Skala 0..255 (0x10039fd0)
+    vec3 back_direction;  // Gegenrichtung (0x10039fa8)
+    vec3 back_colour;     // ihre Stärke je Kanal (0x100ba008)
     std::span<const ModelLight> lights;
 };
 

@@ -10,9 +10,11 @@ namespace restta::render {
 namespace {
 
 constexpr float kInv255 = std::bit_cast<float>(0x3b808081u);  // 1/255, 0x100231bc
-constexpr float k255 = 255.0f;                                 // 0x100231b8
+constexpr float k255 = 255.0f;                                // 0x100231b8
 
-float raw_float(const assets::PdoNode& node, size_t offset) { return std::bit_cast<float>(node.raw[offset / 4]); }
+float raw_float(const assets::PdoNode& node, size_t offset) {
+    return std::bit_cast<float>(node.raw[offset / 4]);
+}
 
 }  // namespace
 
@@ -56,8 +58,10 @@ std::vector<mat4> rest_pose(const assets::PdoLevel& level) {
     for (size_t j = 1; j < level.nodes.size(); ++j) {
         const assets::PdoNode& node = level.nodes[j];
         const mat4 local = node_rest_local(node);
-        if (node.parent >= 0 && static_cast<size_t>(node.parent) < j) pose[j] = pose[static_cast<size_t>(node.parent)] * local;
-        else pose[j] = local;
+        if (node.parent >= 0 && static_cast<size_t>(node.parent) < j)
+            pose[j] = pose[static_cast<size_t>(node.parent)] * local;
+        else
+            pose[j] = local;
     }
     return pose;
 }
@@ -111,9 +115,9 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
         ++st.nodes;
         const mat4 mv = j < pose.size() ? model_view * pose[j] : model_view;
         const float distance = -mv.m[14];
-        const NodeDrawState ns = node_draw_state(params.terms, distance, raw_float(node, 0x78),
-                                                 (node.flags & assets::kNodeFlagNoFade) != 0,
-                                                 params.lighting.ambient.w);
+        const NodeDrawState ns =
+            node_draw_state(params.terms, distance, raw_float(node, 0x78), (node.flags & assets::kNodeFlagNoFade) != 0,
+                            params.lighting.ambient.w);
         if (!ns.visible) {
             ++st.nodes_hidden;
             continue;
@@ -139,7 +143,8 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
                 ++st.back_faces;
                 continue;
             }
-            const TextureId texture = t.material < material_textures.size() ? material_textures[t.material] : kNoTexture;
+            const TextureId texture =
+                t.material < material_textures.size() ? material_textures[t.material] : kNoTexture;
             Argb face = vertex_colour(lighting, t.normal);
             bool sorted = ns.always_alpha;
             if (ns.always_alpha) {
@@ -153,8 +158,10 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
                 Argb colour = face;
                 if (use_cache && !sorted) {
                     CachedColour& c = cache[t.v[static_cast<size_t>(k)]];
-                    if (c.valid && c.texture == texture) colour = c.colour;
-                    else c = CachedColour{texture, face, true};
+                    if (c.valid && c.texture == texture)
+                        colour = c.colour;
+                    else
+                        c = CachedColour{texture, face, true};
                 }
                 pv[k].pos = transform_point(mv, v.pos);
                 pv[k].colour = colour;
@@ -163,8 +170,10 @@ MeshDrawStats draw_mesh(SceneSink& sink, const assets::PdoLevel& level, std::spa
             }
             const PolyKind kind = sorted ? (fog ? PolyKind::Alpha : PolyKind::AlphaNoFog)
                                          : (fog ? PolyKind::World : PolyKind::WorldNoFog);
-            if (sink.submit_polygon(kind, pv, texture, params.clip_mask)) ++st.submitted;
-            else ++st.rejected;
+            if (sink.submit_polygon(kind, pv, texture, params.clip_mask))
+                ++st.submitted;
+            else
+                ++st.rejected;
         }
     }
     return st;

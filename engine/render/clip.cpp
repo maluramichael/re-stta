@@ -15,7 +15,9 @@ float line_plane_distance(const Plane& pl, vec3 p) {
 }
 
 // (c - p) · t + p wie lerp_x87.
-float lerp_orig(float p, float c, float t) { return (c - p) * t + p; }
+float lerp_orig(float p, float c, float t) {
+    return (c - p) * t + p;
+}
 
 vec3 lerp_orig(vec3 p, vec3 c, float t) {
     return {lerp_orig(p.x, c.x, t), lerp_orig(p.y, c.y, t), lerp_orig(p.z, c.z, t)};
@@ -27,7 +29,9 @@ uint32_t channel_byte(float c) {
     return static_cast<uint32_t>(std::nearbyint(c));  // Standard-Rundung: nächste, .5 zur geraden wie 2^23-Trick
 }
 
-bool plane_selected(uint32_t mask, std::size_t i) { return (mask >> i) & 1u; }
+bool plane_selected(uint32_t mask, std::size_t i) {
+    return (mask >> i) & 1u;
+}
 
 }  // namespace
 

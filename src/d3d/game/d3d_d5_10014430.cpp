@@ -6,7 +6,9 @@
 
 namespace {
 
-inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); }
+inline uint32_t u32(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
 
 // Jeder Zugriff des Originals auf eine absolute Adresse X der DLL geht über die Zelle va_X = X + delta (fill_va,
 // einmalig): Speicheroperanden als push r / mov r, va_X / Befehl mit [r] / pop r (r im Befehl unbenutzt; lädt
@@ -14,7 +16,9 @@ inline uint32_t u32(const void* p) { return static_cast<uint32_t>(reinterpret_ca
 // push [va_X] bzw. mov reg, [va_X], Direktwert in den Speicher über ein gesichertes Register (ESP-Versatz +4).
 // mov/push/pop ändern weder Flags noch x87. Alle übrigen Befehle sind bytegleich mit dem Original (dumpbin).
 bool g_va_ready = false;
-uint32_t resolve_va(uint32_t a) { return u32(&d3d::global<char>(a)); }
+uint32_t resolve_va(uint32_t a) {
+    return u32(&d3d::global<char>(a));
+}
 
 uint32_t va_10013ff0;
 uint32_t va_100141a0;
@@ -521,7 +525,9 @@ __declspec(naked) uint32_t __cdecl asm_10014430(uint8_t* /*node*/, const float* 
 }
 
 // Rumpf von 0x10016d20 1:1, absolute Adressen über va_*.
-__declspec(naked) uint32_t __cdecl asm_10016d20(uint8_t* /*verts*/, uint32_t /*extra*/, uint32_t* /*count*/, const float* const* /*bound*/, uint32_t /*nbound*/, uint32_t /*flags*/, float /*scale_rgb*/, float /*scale_a*/) {
+__declspec(naked) uint32_t __cdecl asm_10016d20(uint8_t* /*verts*/, uint32_t /*extra*/, uint32_t* /*count*/,
+                                                const float* const* /*bound*/, uint32_t /*nbound*/, uint32_t /*flags*/,
+                                                float /*scale_rgb*/, float /*scale_a*/) {
     __asm {
         mov edx, dword ptr [esp + 0x14]
         sub esp, 0xb4

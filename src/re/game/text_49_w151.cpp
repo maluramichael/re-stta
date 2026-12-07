@@ -1,5 +1,6 @@
-// Nachbauten aus dem Adressbereich 0x490000 bis 0x49ffff (Welle 15, Paket 5: Steuerung entlang Routen, Ausweichen, Farbe am Ort),
-// Beleg ghidra/dump.py <adresse>. Alle Funktionen x87-lastig und darum 1:1 aus dem Maschinencode als naked asm.
+// Nachbauten aus dem Adressbereich 0x490000 bis 0x49ffff (Welle 15, Paket 5: Steuerung entlang Routen, Ausweichen,
+// Farbe am Ort), Beleg ghidra/dump.py <adresse>. Alle Funktionen x87-lastig und darum 1:1 aus dem Maschinencode als
+// naked asm.
 #include "re.h"
 
 #include <windows.h>
@@ -17,9 +18,10 @@ T& at(int p, int offset) {
 }
 }  // namespace
 
-// Farbe am Ort des Objekts: Punkt +0xc0 plus +0x18 (3 Float) an 0x545150 (obj+0xdc, Punkt, obj+0xcc, &Treffer), Ergebnis RGB
-// gepackt. Kanäle (Bits 16, 8, 0) als Float; bei Treffer plus global_5b7f28_addr+0x28 (3 Float) und begrenzt: R, G <= 0x55c324
-// auf 0, >= 0x55c314 auf 255.0; B auf die beiden Grenzwerte. Ergebnis nach +0x138, +0x13c, +0x140. x87 1:1 aus dem Maschinencode.
+// Farbe am Ort des Objekts: Punkt +0xc0 plus +0x18 (3 Float) an 0x545150 (obj+0xdc, Punkt, obj+0xcc, &Treffer),
+// Ergebnis RGB gepackt. Kanäle (Bits 16, 8, 0) als Float; bei Treffer plus global_5b7f28_addr+0x28 (3 Float) und
+// begrenzt: R, G <= 0x55c324 auf 0, >= 0x55c314 auf 255.0; B auf die beiden Grenzwerte. Ergebnis nach +0x138, +0x13c,
+// +0x140. x87 1:1 aus dem Maschinencode.
 // FUNCTION: STTA 0x4970c0
 __declspec(naked) int __cdecl object_sample_rgb_4970c0(void* /*obj*/) {
     __asm {
@@ -137,10 +139,11 @@ __declspec(naked) int __cdecl object_sample_rgb_4970c0(void* /*obj*/) {
 }
 RE_HOOK(0x4970c0, object_sample_rgb_4970c0, "83 ec 28 56 57 e8 06 90 05 00");
 
-// Wie 0x49c720 (Ziel ansteuern), aber mit Bremsweg radius: radius <= 0x55c324 ruft 0x49c720. Sonst Abstand d zum Ziel (bei Bit 0
-// in +0x7c ohne z) über 0x53c9f0; d == 0: Geschwindigkeit +0x34..+0x3c auf 0. Sonst Sollbetrag min(d / radius * +0x44, +0x44), bei
-// kleinerer aktueller Geschwindigkeit höchstens deren Betrag plus +0x40 * +0x18 * 0x5cee10; Richtung zum Ziel normiert (0x53cac0) und
-// von der Ausrichtung +0x54 aus per 0x53c3e0 um 0x5cee10 * +0x84 gedreht; Betrag mal Richtung nach +0x34. x87 1:1.
+// Wie 0x49c720 (Ziel ansteuern), aber mit Bremsweg radius: radius <= 0x55c324 ruft 0x49c720. Sonst Abstand d zum Ziel
+// (bei Bit 0 in +0x7c ohne z) über 0x53c9f0; d == 0: Geschwindigkeit +0x34..+0x3c auf 0. Sonst Sollbetrag min(d /
+// radius * +0x44, +0x44), bei kleinerer aktueller Geschwindigkeit höchstens deren Betrag plus +0x40 * +0x18 * 0x5cee10;
+// Richtung zum Ziel normiert (0x53cac0) und von der Ausrichtung +0x54 aus per 0x53c3e0 um 0x5cee10 * +0x84 gedreht;
+// Betrag mal Richtung nach +0x34. x87 1:1.
 // FUNCTION: STTA 0x49c880
 __declspec(naked) int __cdecl object_steer_arrive_49c880(void* /*obj*/, const float* /*target*/, float /*radius*/) {
     __asm {
@@ -294,11 +297,11 @@ __declspec(naked) int __cdecl object_steer_arrive_49c880(void* /*obj*/, const fl
 }
 RE_HOOK(0x49c880, object_steer_arrive_49c880, "d9 44 24 0c d8 1d 24 c3 55 00");
 
-// Ausweichen: Bit 31 in (+0x9c)+0xc gesetzt oder +8 leer: 0. Sonst ctx nach 0x5b466c; liefert Nachricht 0x118 an (+8)+0x14 etwas,
-// acc nullen und 0x49c400 mit Rückruf 0x49cb30 besuchen. Abstoßung über 0x49ca20 (Anzahl n, Summe s): n == 0: 0. n >= 2: Ausrichtung
-// +0x54 per 0x53c3e0 (0x5cee10 * +0x84) zur Richtung von s drehen, Geschwindigkeit (Betrag aus +0x34, +0x38) entlang der neuen
-// Ausrichtung. n == 1: Ausrichtung senkrecht zur Ausweichrichtung, Seite nach dem Vorzeichen gegenüber dem Objekt 0x5cee1c.
-// acc (x, y) += s, Rückgabe 1. x87 1:1.
+// Ausweichen: Bit 31 in (+0x9c)+0xc gesetzt oder +8 leer: 0. Sonst ctx nach 0x5b466c; liefert Nachricht 0x118 an
+// (+8)+0x14 etwas, acc nullen und 0x49c400 mit Rückruf 0x49cb30 besuchen. Abstoßung über 0x49ca20 (Anzahl n, Summe s):
+// n == 0: 0. n >= 2: Ausrichtung +0x54 per 0x53c3e0 (0x5cee10 * +0x84) zur Richtung von s drehen, Geschwindigkeit
+// (Betrag aus +0x34, +0x38) entlang der neuen Ausrichtung. n == 1: Ausrichtung senkrecht zur Ausweichrichtung, Seite
+// nach dem Vorzeichen gegenüber dem Objekt 0x5cee1c. acc (x, y) += s, Rückgabe 1. x87 1:1.
 // FUNCTION: STTA 0x49cc60
 __declspec(naked) int __cdecl object_steer_avoid_49cc60(int /*ctx*/, void* /*obj*/, float* /*acc*/) {
     __asm {
@@ -527,10 +530,11 @@ __declspec(naked) int __cdecl object_steer_avoid_49cc60(int /*ctx*/, void* /*obj
 }
 RE_HOOK(0x49cc60, object_steer_avoid_49cc60, "83 ec 38 53 56 8b 74 24 48");
 
-// Route abfahren: ab Knoten node in der Liste route+0x18 (0x48aea0) weiter. Je Kante Zielpunkt über 0x488a30 (letzte Kante, Ziel
-// route+0xc) bzw. 0x4885b0 (Netz (route[0]+0xc)+0x28), sonst Knotenpunkt +0x10. Liegt er weiter als +0x4c vom Objekt route[0] entfernt
-// (0x49cfa0), dorthin über 0x49c720 steuern, sonst nächste Kante. Listenende: Abstand zum Ziel kleiner als +0x50: Nachricht 0x17 an
-// unit und 0x2c (route[0]) an unit+0x14, sonst 0x49c880 mit Bremsweg +0x48. x87 1:1.
+// Route abfahren: ab Knoten node in der Liste route+0x18 (0x48aea0) weiter. Je Kante Zielpunkt über 0x488a30 (letzte
+// Kante, Ziel route+0xc) bzw. 0x4885b0 (Netz (route[0]+0xc)+0x28), sonst Knotenpunkt +0x10. Liegt er weiter als +0x4c
+// vom Objekt route[0] entfernt (0x49cfa0), dorthin über 0x49c720 steuern, sonst nächste Kante. Listenende: Abstand zum
+// Ziel kleiner als +0x50: Nachricht 0x17 an unit und 0x2c (route[0]) an unit+0x14, sonst 0x49c880 mit Bremsweg +0x48.
+// x87 1:1.
 // FUNCTION: STTA 0x49d030
 __declspec(naked) int __cdecl object_follow_route_49d030(int* /*route*/, int /*unit*/, void* /*node*/) {
     __asm {
@@ -701,9 +705,10 @@ __declspec(naked) int __cdecl object_follow_route_49d030(int* /*route*/, int /*u
 }
 RE_HOOK(0x49d030, object_follow_route_49d030, "83 ec 0c 53 8b 5c 24 14");
 
-// global_56a858 für die Dauer auf 1 (0x488510). Nur bei node mit Bit 31 in +0xc: 0x488480 auf (route[0]+0xc)+0x28, dann alle
-// Kanten der Liste node (Gewicht +8 höchstens route[0xe], vorzeichenlos) per 0x4885b0 prüfen und den nächsten Treffer merken. Richtung
-// dorthin (ohne z) normieren (0x53ca50); bei Länge != 0 Geschwindigkeit +0x34..+0x3c nullen, Ort route[0] +0x1c/+0x20 um Richtung
+// global_56a858 für die Dauer auf 1 (0x488510). Nur bei node mit Bit 31 in +0xc: 0x488480 auf (route[0]+0xc)+0x28, dann
+// alle Kanten der Liste node (Gewicht +8 höchstens route[0xe], vorzeichenlos) per 0x4885b0 prüfen und den nächsten
+// Treffer merken. Richtung dorthin (ohne z) normieren (0x53ca50); bei Länge != 0 Geschwindigkeit +0x34..+0x3c nullen,
+// Ort route[0] +0x1c/+0x20 um Richtung
 // * +0x44 * scale versetzen, Rückgabe 1. Sonst 0. x87 1:1.
 // FUNCTION: STTA 0x49d500
 __declspec(naked) int __cdecl object_step_to_best_link_49d500(int* /*route*/, void* /*node*/, float /*scale*/) {

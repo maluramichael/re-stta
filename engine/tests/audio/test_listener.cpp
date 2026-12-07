@@ -27,7 +27,9 @@ void put32(std::vector<uint8_t>& b, uint32_t v) {
     put16(b, v & 0xffff);
     put16(b, v >> 16);
 }
-void put_tag(std::vector<uint8_t>& b, const char* t) { b.insert(b.end(), t, t + 4); }
+void put_tag(std::vector<uint8_t>& b, const char* t) {
+    b.insert(b.end(), t, t + 4);
+}
 
 std::vector<uint8_t> pcm_wav(int frames, int rate, int16_t value) {
     const uint32_t data = static_cast<uint32_t>(frames * 2);
@@ -112,7 +114,7 @@ TEST("audio: ListenerTracker Zustand wie 0x5ba06c") {
     CHECK(near3(t.previous_position(), vec3{0, 0, 10}));
     CHECK(near3(t.listener().pos, vec3{5, 0, 10}));
     CHECK(near3(t.listener().velocity, vec3{}));  // ORIGINAL: Geschwindigkeit verworfen
-    t.reset();  // sound_init_block_4f4f40
+    t.reset();                                    // sound_init_block_4f4f40
     CHECK(!t.has_listener());
     t.update(vec3{7, 0, 10}, view2);
     CHECK(near3(t.previous_position(), vec3{7, 0, 10}));
@@ -129,8 +131,7 @@ TEST("audio: ListenerTracker gibt den Hörer an den Mischer") {
         }
     REQUIRE(id >= 0);
     std::string def = "[SoundEffectRunTimeBindingData]\r\n";
-    for (int n = 0; n < audio::kSoundDefCount; ++n)
-        def += "File" + std::to_string(n) + "=200,255,1,0,10000   ;T\r\n";
+    for (int n = 0; n < audio::kSoundDefCount; ++n) def += "File" + std::to_string(n) + "=200,255,1,0,10000   ;T\r\n";
     REQUIRE(fs.write_text(audio::kSoundDefPath, def));
     REQUIRE(fs.write_all(audio::effect_def(id)->path, pcm_wav(20000, 44100, 10000)));
 

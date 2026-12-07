@@ -55,10 +55,10 @@ struct AdpcmSpec {
     int channels = 1;
     int rate = 22050;
     int block_align = 256;
-    int blocks = 10;      // volle Blöcke
-    int rest = 0;         // Byte des gekürzten letzten Blocks
+    int blocks = 10;  // volle Blöcke
+    int rest = 0;     // Byte des gekürzten letzten Blocks
     Fact fact = Fact::Exact;
-    int bad_block = -1;   // Block mit Prädiktorindex außerhalb der Tabelle
+    int bad_block = -1;  // Block mit Prädiktorindex außerhalb der Tabelle
     uint32_t seed = 1;
 };
 
@@ -97,14 +97,22 @@ std::vector<uint8_t> make_adpcm(const AdpcmSpec& s) {
         }
         data.insert(data.end(), blk.begin(), blk.end());
     }
-    const size_t frames = static_cast<size_t>(s.blocks) * static_cast<size_t>(spb) +
-                          static_cast<size_t>(std::min(adpcm::frames_in_block(static_cast<size_t>(s.rest), s.channels), spb));
+    const size_t frames =
+        static_cast<size_t>(s.blocks) * static_cast<size_t>(spb) +
+        static_cast<size_t>(std::min(adpcm::frames_in_block(static_cast<size_t>(s.rest), s.channels), spb));
     std::vector<uint8_t> fact;
     switch (s.fact) {
-    case Fact::None: return riff(fmt, nullptr, data);
-    case Fact::Exact: put32(fact, static_cast<uint32_t>(frames)); break;
-    case Fact::Less: put32(fact, static_cast<uint32_t>(frames - frames / 3)); break;
-    case Fact::PlusOne: put32(fact, static_cast<uint32_t>(frames + 1)); break;
+        case Fact::None:
+            return riff(fmt, nullptr, data);
+        case Fact::Exact:
+            put32(fact, static_cast<uint32_t>(frames));
+            break;
+        case Fact::Less:
+            put32(fact, static_cast<uint32_t>(frames - frames / 3));
+            break;
+        case Fact::PlusOne:
+            put32(fact, static_cast<uint32_t>(frames + 1));
+            break;
     }
     return riff(fmt, &fact, data);
 }
@@ -124,7 +132,8 @@ std::vector<uint8_t> make_pcm(int channels, int bits, int frames, uint32_t seed)
 }
 
 // Liest den Strom in Stücken der Größen aus sizes (reihum) bis max_total Frames oder bis zum Ende.
-std::vector<int16_t> read_all(MusicStream& s, const std::vector<int>& sizes, size_t max_total, bool* short_mid = nullptr) {
+std::vector<int16_t> read_all(MusicStream& s, const std::vector<int>& sizes, size_t max_total,
+                              bool* short_mid = nullptr) {
     std::vector<int16_t> out;
     const size_t ch = static_cast<size_t>(s.channels());
     std::vector<int16_t> buf;
@@ -372,8 +381,10 @@ TEST("audio: Musikstücke der Installation als Strom") {
         }
         std::printf("  %-24s frames %8zu  Naht %5d  größter Nachbarsprung %5d\n", name.c_str(), n, seam, max_step);
         // dropshipsequence und endgame schleifen im Original nicht (Modus 0x2000, ton-video.md 2.4).
-        const bool loops_in_original = !files::iequals(name, "dropshipsequence.wav") && !files::iequals(name, "endgame.wav");
+        const bool loops_in_original =
+            !files::iequals(name, "dropshipsequence.wav") && !files::iequals(name, "endgame.wav");
         if (loops_in_original && seam > max_step)
-            test::fail(__FILE__, __LINE__, path + ": Sprung an der Naht " + std::to_string(seam) + " größer als jeder im Stück");
+            test::fail(__FILE__, __LINE__,
+                       path + ": Sprung an der Naht " + std::to_string(seam) + " größer als jeder im Stück");
     }
 }

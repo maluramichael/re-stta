@@ -226,7 +226,7 @@ TEST("gfx: Modell Zwischenspeicher liefert dieselbe Instanz") {
 
 TEST("gfx: Modell Freigabe einzeln und je Einsatz") {
     files::FileSystem fs = probe_dir("modellbib_frei", {{"export/pows/one.pdo", build_pdo("one", {0})},
-                                                         {"export/pows/two.pdo", build_pdo("two", {0})}});
+                                                        {"export/pows/two.pdo", build_pdo("two", {0})}});
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
     lib.set_shared(fake_pools(1, 1), fake_materials(1));
@@ -250,9 +250,11 @@ TEST("gfx: Modell Freigabe einzeln und je Einsatz") {
 }
 
 TEST("gfx: Modell fehlt oder verweist außerhalb") {
-    files::FileSystem fs = probe_dir("modellbib_fehler", {{"export/pows/mat.pdo", build_pdo("mat", {0, 7})},
-                                                           {"export/pows/key.pdo", build_pdo("key", {0}, {assets::pack_key(0, 0), assets::pack_key(2, 0)})},
-                                                           {"export/pows/bad.pdo", {1, 2, 3}}});
+    files::FileSystem fs =
+        probe_dir("modellbib_fehler",
+                  {{"export/pows/mat.pdo", build_pdo("mat", {0, 7})},
+                   {"export/pows/key.pdo", build_pdo("key", {0}, {assets::pack_key(0, 0), assets::pack_key(2, 0)})},
+                   {"export/pows/bad.pdo", {1, 2, 3}}});
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
     lib.set_shared(fake_pools(2, 2), fake_materials(4));
@@ -267,8 +269,8 @@ TEST("gfx: Modell fehlt oder verweist außerhalb") {
 }
 
 TEST("gfx: Modelltexturen in geringer Auflösung") {
-    files::FileSystem fs = probe_dir("modellbib_lowres", {{"export/pows/a.pdo", build_pdo("a", {0})},
-                                                          {"export/pows/b.pdo", build_pdo("b", {1})}});
+    files::FileSystem fs = probe_dir(
+        "modellbib_lowres", {{"export/pows/a.pdo", build_pdo("a", {0})}, {"export/pows/b.pdo", build_pdo("b", {1})}});
     // Ohne Schalter: Name mit "_l" vor der Endung.
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
@@ -301,10 +303,11 @@ TEST("gfx: Modelltexturen in geringer Auflösung") {
 }
 
 TEST("gfx: Modell gemeinsame Daten einmal laden") {
-    files::FileSystem fs = probe_dir("modellbib_shared", {{"export/pows/probe.pdo", build_pdo("probe", {2})},
-                                                          {"EXPORT/Pows/tset.dat", sized_file(3, assets::kPosKeyBytes)},
-                                                          {"EXPORT/Pows/qtset.dat", sized_file(5, assets::kRotKeyBytes)},
-                                                          {"EXPORT/Pows/materials.dat", sized_file(4, assets::kMaterialPathBytes)}});
+    files::FileSystem fs =
+        probe_dir("modellbib_shared", {{"export/pows/probe.pdo", build_pdo("probe", {2})},
+                                       {"EXPORT/Pows/tset.dat", sized_file(3, assets::kPosKeyBytes)},
+                                       {"EXPORT/Pows/qtset.dat", sized_file(5, assets::kRotKeyBytes)},
+                                       {"EXPORT/Pows/materials.dat", sized_file(4, assets::kMaterialPathBytes)}});
     FakeTextures tex;
     ModelLibrary lib(fs, tex.fn());
     CHECK(!lib.has_shared());

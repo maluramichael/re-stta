@@ -27,7 +27,9 @@ void fade_begin(FadeState& s, float target, float duration, TaskId notify, int64
     fade_apply(s, r, target, duration);
 }
 
-void fade_halt(FadeState& s) { fade_apply(s, FadeRequest{}, 0.0f, 0.0f); }
+void fade_halt(FadeState& s) {
+    fade_apply(s, FadeRequest{}, 0.0f, 0.0f);
+}
 
 FadeStep fade_step(FadeState& s, float tick_seconds, FadeRequest* reached) {
     if (s.request.mode != 1) return FadeStep::Idle;
@@ -54,9 +56,13 @@ FadeStep fade_step(FadeState& s, float tick_seconds, FadeRequest* reached) {
     return FadeStep::Moved;
 }
 
-float fade_volume(const FadeState& s) { return s.sound_follows == 1 ? s.value : 1.0f; }
+float fade_volume(const FadeState& s) {
+    return s.sound_follows == 1 ? s.value : 1.0f;
+}
 
-bool fade_draws(const FadeState& s) { return s.request.mode == 1 || s.request.mode == 2; }
+bool fade_draws(const FadeState& s) {
+    return s.request.mode == 1 || s.request.mode == 2;
+}
 
 uint8_t fade_overlay_alpha(const FadeState& s) {
     if (!fade_draws(s)) return 0;
@@ -100,7 +106,8 @@ int64_t FadeTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
                     break;
                 case FadeStep::Reached:
                     // Sofort zugestellt (input_dispatch); der Empfänger darf dabei schon die nächste Blende starten,
-                    // darum hier danach nichts mehr am Zustand ändern (auch keine Lautstärke, wie 0x403cf1 übersprungen).
+                    // darum hier danach nichts mehr am Zustand ändern (auch keine Lautstärke, wie 0x403cf1
+                    // übersprungen).
                     if (done.notify) {
                         MsgArgs m;
                         m.a = done.x;
@@ -143,7 +150,8 @@ int64_t FadeTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) {
 }
 
 void register_fade_class(TaskKernel& k, FadeServices services) {
-    k.register_class(kFadeClass, [services]() { return std::make_unique<FadeTask>(services); }, "Transition controller");
+    k.register_class(
+        kFadeClass, [services]() { return std::make_unique<FadeTask>(services); }, "Transition controller");
 }
 
 void fade_start(TaskKernel& k, TaskId fade, TaskId notify, int64_t x, int64_t y, float target, float duration) {

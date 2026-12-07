@@ -10,10 +10,11 @@
 //   Breite / Höhe (renderer.md 3.2, SPPD_Modify).
 // - 0x534d80 baut daraus den Block für SPPD_SetRenderState: Maske 0x31fff, [1] nah = Ansicht +0x10, [2] fern =
 //   sqrt(m[14]² + (Ansicht +0x0c)²) mit m = Matrix +0x1c (Kamera nach Welt aus 0x534d40, m[14] = Augpunkt z),
-//   [3]/[4] Tiefe, [5] scale_x = (B/2) / tan(p17/2), [6] scale_y = -(H/2) / tan(p18/2), [7]/[8] Mitte, [9]/[10] Matrizen,
-//   [11] 6 Ebenen, [14] 0x3f, [15] p17/2, [16] p18/2, [17] tan(p17/2), [18] tan(p18/2), [19] 0, [22] Nebelfarbe.
-//   Folge: 0x3f32b8c2 (40 Grad, world::kMissionHfov) ist das SENKRECHTE Sichtfeld, das waagerechte p17 entsteht aus
-//   dem Seitenverhältnis mit doppeltem Tangens (world::vertical_fov_like_original rechnet genau diese Formel).
+//   [3]/[4] Tiefe, [5] scale_x = (B/2) / tan(p17/2), [6] scale_y = -(H/2) / tan(p18/2), [7]/[8] Mitte, [9]/[10]
+//   Matrizen, [11] 6 Ebenen, [14] 0x3f, [15] p17/2, [16] p18/2, [17] tan(p17/2), [18] tan(p18/2), [19] 0, [22]
+//   Nebelfarbe. Folge: 0x3f32b8c2 (40 Grad, world::kMissionHfov) ist das SENKRECHTE Sichtfeld, das waagerechte p17
+//   entsteht aus dem Seitenverhältnis mit doppeltem Tangens (world::vertical_fov_like_original rechnet genau diese
+//   Formel).
 // - Ebenen im Sichtraum (Normalen ab Stapel +0x88, Punkte 0x5bca80): 0 nah (0, 0, -1) durch (0, 0, -nah), 1 fern
 //   (0, 0, 1) durch (0, 0, -fern), 2 links (sx, 0, -B/2)/L, 3 rechts (-sx, 0, -B/2)/L, 4 oben (0, -|sy|, -H/2)/L,
 //   5 unten (0, |sy|, -H/2)/L, die Seiten durch den Augpunkt (Punkte ab 0x5bca98 setzt 0x534d80 nicht, vermutet 0).
@@ -81,7 +82,9 @@ mat4 view_matrix(const Basis& b, vec3 eye) {
 }
 
 // Sichtraum nach Welt (nur Drehung): Spalten rechts, oben, hinten.
-vec3 to_world_dir(const Basis& b, vec3 v) { return b.right * v.x + b.up * v.y + b.forward * (-v.z); }
+vec3 to_world_dir(const Basis& b, vec3 v) {
+    return b.right * v.x + b.up * v.y + b.forward * (-v.z);
+}
 
 // clamp_to_camera_42fd80: erst nach oben auf min + Rand, dann nach unten auf max - Rand, Vergleiche wie dort.
 void clamp_xy(vec3& p, const Box& b, float margin) {
@@ -97,7 +100,9 @@ void clamp_xy(vec3& p, const Box& b, float margin) {
 }
 
 // sqrt_guarded_53c9f0: unter 0 (vermutet auch NaN) 0.
-double sqrt_guarded(double v) { return v > 0.0 ? std::sqrt(v) : 0.0; }
+double sqrt_guarded(double v) {
+    return v > 0.0 ? std::sqrt(v) : 0.0;
+}
 
 // camera_update_47bfa0 ohne Auswahl (follow und start_pose).
 void follow_rules(const Heightfield& ground, input::CameraPose& pose, uint32_t flags) {
@@ -199,9 +204,9 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
     const render::DepthLayer& layer = render::depth_layer(kMissionDepthLayer);
     const float near_z = layer.near_z;
     // 0x534d80: fern = sqrt_guarded(m[14]² + fern²), m[14] = Augpunkt z der Matrix Kamera nach Welt.
-    const float far_z = static_cast<float>(sqrt_guarded(static_cast<double>(pose.eye.z) * pose.eye.z +
-                                                        static_cast<double>(settings.view_distance) *
-                                                            settings.view_distance));
+    const float far_z =
+        static_cast<float>(sqrt_guarded(static_cast<double>(pose.eye.z) * pose.eye.z +
+                                        static_cast<double>(settings.view_distance) * settings.view_distance));
 
     // Ebenen im Sichtraum. Reihenfolge der Engine (Frustum::PlaneIndex): nah, fern, links, rechts, unten, oben.
     // Das Original legt oben (4) vor unten (5); die Reihenfolge ändert nur, welches Maskenbit welche Ebene trägt.
@@ -210,12 +215,12 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
     const float lx = std::sqrt(half_w * half_w + sx * sx);
     const float ly = std::sqrt(half_h * half_h + sy * sy);
     const vec3 normals[kPlaneCount] = {
-        {0.0f, 0.0f, -1.0f},              // nah
-        {0.0f, 0.0f, 1.0f},               // fern
-        {sx / lx, 0.0f, -half_w / lx},    // links
-        {-sx / lx, 0.0f, -half_w / lx},   // rechts
-        {0.0f, sy / ly, -half_h / ly},    // unten
-        {0.0f, -sy / ly, -half_h / ly},   // oben
+        {0.0f, 0.0f, -1.0f},             // nah
+        {0.0f, 0.0f, 1.0f},              // fern
+        {sx / lx, 0.0f, -half_w / lx},   // links
+        {-sx / lx, 0.0f, -half_w / lx},  // rechts
+        {0.0f, sy / ly, -half_h / ly},   // unten
+        {0.0f, -sy / ly, -half_h / ly},  // oben
     };
     const vec3 points[kPlaneCount] = {
         {0.0f, 0.0f, -near_z}, {0.0f, 0.0f, -far_z}, {}, {}, {}, {},
@@ -271,9 +276,13 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
 
 GameCamera::GameCamera(const Heightfield& ground) : ground_(ground) {}
 
-void GameCamera::set_ground_height(GroundHeightFn fn) { ground_height_ = std::move(fn); }
+void GameCamera::set_ground_height(GroundHeightFn fn) {
+    ground_height_ = std::move(fn);
+}
 
-Box GameCamera::bounds() const { return ground_.bounds(); }
+Box GameCamera::bounds() const {
+    return ground_.bounds();
+}
 
 input::CameraPose GameCamera::start_pose(vec2 target_xy) const {
     input::CameraPose pose;  // Abstand 32.5, Nicken 0.5, Gieren pi (Anlage fn_47b420, fn_47aba0)
@@ -365,7 +374,9 @@ float dynamic_distance(float max_dist) {
 
 }  // namespace
 
-void GameCamera::set_members(MembersFn fn) { members_ = std::move(fn); }
+void GameCamera::set_members(MembersFn fn) {
+    members_ = std::move(fn);
+}
 
 int GameCamera::next_group(int current, bool& created) {
     if (!members_) return -1;  // Welle 5: ohne Quelle keine Gruppen

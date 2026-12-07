@@ -57,8 +57,10 @@ void C2Script::tick(ScriptHost& host, double seconds) {
         switch (e.kind) {
             case EventKind::ScriptSignal: {
                 const std::string_view text = e.text;
-                if (text.size() > kSignalNodePrefix.size() && text.substr(0, kSignalNodePrefix.size()) == kSignalNodePrefix) {
-                    // 0x913 liest das Flag der Einheit auch ohne Einheit (Absturz im Original). ABWEICHUNG: ohne Wirkung.
+                if (text.size() > kSignalNodePrefix.size() &&
+                    text.substr(0, kSignalNodePrefix.size()) == kSignalNodePrefix) {
+                    // 0x913 liest das Flag der Einheit auch ohne Einheit (Absturz im Original). ABWEICHUNG: ohne
+                    // Wirkung.
                     if (Unit* u = host.units().find(e.unit)) on_node(host, *u, text.substr(kSignalNodePrefix.size()));
                 } else {
                     on_event(host, e);
@@ -70,7 +72,9 @@ void C2Script::tick(ScriptHost& host, double seconds) {
                 landed_ = true;
                 on_landed(host);
                 break;
-            case EventKind::UnitKilled: on_killed(host, e, host.units().find(e.unit)); break;
+            case EventKind::UnitKilled:
+                on_killed(host, e, host.units().find(e.unit));
+                break;
             case EventKind::DialogueFinished:
                 if (e.a >= 0 && e.a < static_cast<int>(dialogue_table().size()) && e.text == dialogue_name(e.a))
                     on_dialogue_end(host, e.a);
@@ -93,7 +97,9 @@ void C2Script::tick(ScriptHost& host, double seconds) {
                 called_ = true;
                 on_retrieval_called(host);
                 break;
-            default: on_event(host, e); break;
+            default:
+                on_event(host, e);
+                break;
         }
     });
     if (countdown_ >= 0.0f) {
@@ -126,7 +132,9 @@ bool C2Script::retrieved(UnitId id) const {
     return std::find(retrieved_.begin(), retrieved_.end(), id) != retrieved_.end();
 }
 
-std::string C2Script::dialogue_name(int number) const { return level_ + "_Dialogue_" + std::to_string(number); }
+std::string C2Script::dialogue_name(int number) const {
+    return level_ + "_Dialogue_" + std::to_string(number);
+}
 
 void C2Script::logf(ScriptHost& host, const char* fmt, ...) {
     char buf[256];
@@ -161,7 +169,9 @@ void C2Script::stop(ScriptHost& host, int id) {
     host.events().push(EventKind::SequenceStop, kNoUnit, kNoUnit, id);
 }
 
-void C2Script::objective(ScriptHost& host, int locale_line) { host.show_objective(locale_line); }
+void C2Script::objective(ScriptHost& host, int locale_line) {
+    host.show_objective(locale_line);
+}
 
 void C2Script::objective_count(ScriptHost& host, int locale_line, int count, int suffix_line) {
     const std::string head = host.locale_text(locale_line);
@@ -218,7 +228,8 @@ vec3 C2Script::node(const ScriptHost& host, std::string_view note) {
 int C2Script::team_outside(ScriptHost& host) const {
     int count = 0;
     host.units().for_each([&](const Unit& u) {
-        if (u.alive() && u.has(game::units::UnitStrikeTeam) && !u.has(game::units::UnitHidden) && !retrieved(u.id)) ++count;
+        if (u.alive() && u.has(game::units::UnitStrikeTeam) && !u.has(game::units::UnitHidden) && !retrieved(u.id))
+            ++count;
     });
     return count;
 }
@@ -239,8 +250,8 @@ bool C2Script::human_mobile(const Unit& u) {
 
 bool C2Script::engineer(const Unit& u) {
     const auto role = [](TypeId t) { return t == 0x74 || t == 0x75; };  // ST_UNIT_TYPE_TERRAN_COMBATENG(_FEM)
-    return role(u.type) ||
-           std::any_of(u.weapons.begin(), u.weapons.end(), [&](const game::units::WeaponState& w) { return role(w.type); });
+    return role(u.type) || std::any_of(u.weapons.begin(), u.weapons.end(),
+                                       [&](const game::units::WeaponState& w) { return role(w.type); });
 }
 
 void C2Script::move(ScriptHost& host, UnitId unit, vec3 point) {

@@ -28,16 +28,32 @@ constexpr C3m4Values kValues = {
     {1071.5f, 195.5f, 58.1f},
     {3, 3, 4},
     400.0f,
-    0x84, 0x12, 0x15,
-    6, 9, 20.0f,
-    0x352, 0x35b, 0x357, 0x35d, 0x35e, 0x35f,
-    26, 8,
+    0x84,
+    0x12,
+    0x15,
+    6,
+    9,
+    20.0f,
+    0x352,
+    0x35b,
+    0x357,
+    0x35d,
+    0x35e,
+    0x35f,
+    26,
+    8,
 };
 
 }  // namespace
 
-std::span<const C3mDialogue> c3m4_dialogues() { return kDialogues; }
-std::span<const C3mSequence> c3m4_sequences() { return kSequences; }
-const C3m4Values& c3m4_values() { return kValues; }
+std::span<const C3mDialogue> c3m4_dialogues() {
+    return kDialogues;
+}
+std::span<const C3mSequence> c3m4_sequences() {
+    return kSequences;
+}
+const C3m4Values& c3m4_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

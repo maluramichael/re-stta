@@ -18,7 +18,7 @@ namespace {
 using Game = Run<C2m1Script>;
 
 void prepare(Game& g, TypeId weapon = 0x9e) {
-    g.host.nodes = {{"SS2", {284, 860, 24}}, {"SS3", {200, 1060, 20}}, {"SS11", {640, 850, 20}},
+    g.host.nodes = {{"SS2", {284, 860, 24}},  {"SS3", {200, 1060, 20}}, {"SS11", {640, 850, 20}},
                     {"SS12", {350, 890, 20}}, {"SS13", {220, 960, 20}}, {"RZone", {900, 200, 8}}};
     g.begin();
     g.host.units_.find(g.team[1])->weapons[0].type = weapon;

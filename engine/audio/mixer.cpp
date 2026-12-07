@@ -16,11 +16,15 @@ float unit(float v) {  // 0..1, NaN wird 0 (wie die Lautstärke-Setzer des Origi
     return clamp(v, 0.0f, 1.0f);
 }
 
-int32_t to_q15(float g) { return static_cast<int32_t>(unit(g) * static_cast<float>(kGainOne) + 0.5f); }
+int32_t to_q15(float g) {
+    return static_cast<int32_t>(unit(g) * static_cast<float>(kGainOne) + 0.5f);
+}
 
 // Lineare Interpolation in Ganzzahlen: w ist der Bruchteil in Q15 (0..32767). (b - a) * w passt in int32
 // (65535 * 32767 < 2^31), >> rundet zur kleineren Zahl hin (arithmetisch, C++20).
-inline int32_t interp(int32_t a, int32_t b, int32_t w) { return a + (((b - a) * w) >> 15); }
+inline int32_t interp(int32_t a, int32_t b, int32_t w) {
+    return a + (((b - a) * w) >> 15);
+}
 
 }  // namespace
 

@@ -19,7 +19,9 @@ void put32(std::vector<uint8_t>& b, uint32_t v) {
     b.resize(o + 4);
     store_le32(b.data() + o, v);
 }
-void putf(std::vector<uint8_t>& b, float v) { put32(b, std::bit_cast<uint32_t>(v)); }
+void putf(std::vector<uint8_t>& b, float v) {
+    put32(b, std::bit_cast<uint32_t>(v));
+}
 
 // Rechnung des Originals in anim_track_sample_53f5d0 (pos_key_w161): Byte-Offset off * 1.5 mit
 // off = (packed >> 13) & 0x7fff8, in ganzen Zahlen off + off / 2.

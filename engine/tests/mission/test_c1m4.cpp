@@ -3,11 +3,10 @@
 // Knoten betreten ("node:<Notiz>" der Missionssteuerung), Zeit, Dialogende, Tod von Einheiten (UnitKilled), Landung
 // (DropshipLanded von Tabellenlandung und Landungsschiff, DropshipDone), Sonderbefehl "move/stop the truck"
 // (SpecialCommand), Nachrichten und Ende der Sequenzen (SequenceMessage, SequenceEnded nur nach SequenceStart mit
-// derselben Kennung und demselben Pfad), Rückholung (RetrievalState, RetrievalCalled, RetrievalBoatLanded, UnitRetrieved
-// erst nach den passenden RetrievalZone des Skripts).
-// Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Pfade und Kamera der
-// Sequenzen unter export/sse, Knoten und Zonen im Wegnetz von c1m4 und der Sieg mit dem echten Wegnetz.
-// Pakete w7-skripte-c1m4, w8-c1m4.
+// derselben Kennung und demselben Pfad), Rückholung (RetrievalState, RetrievalCalled, RetrievalBoatLanded,
+// UnitRetrieved erst nach den passenden RetrievalZone des Skripts). Mit RESTTA_DATA: Tabellen, Logmarken und
+// Code-Konstanten gegen die Exe, Zieltexte in der Locale, Pfade und Kamera der Sequenzen unter export/sse, Knoten und
+// Zonen im Wegnetz von c1m4 und der Sieg mit dem echten Wegnetz. Pakete w7-skripte-c1m4, w8-c1m4.
 #include "test.h"
 
 #include "core/files.h"
@@ -139,7 +138,7 @@ struct Run {
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
-        host.nodes = {{"SS1", {752.4f, 910.3f, 28.9f}}, {"FEN1", {1, 2, 3}},     {"FEN2", {4, 5, 6}},
+        host.nodes = {{"SS1", {752.4f, 910.3f, 28.9f}}, {"FEN1", {1, 2, 3}},        {"FEN2", {4, 5, 6}},
                       {"truck1", {770, 907, 22}},       {"truck2", {780, 910, 22}}, {"truck3", {790, 915, 22}}};
         for (int i = 0; i < 2; ++i) {
             Unit u;
@@ -156,11 +155,20 @@ struct Run {
     void collect() {
         host.events_.read(cursor, [&](const GameEvent& e) {
             switch (e.kind) {
-                case EventKind::ScriptSignal: signals.push_back(e); break;
-                case EventKind::SequenceStart: starts.push_back(e); break;
-                case EventKind::SequenceRate: rates.push_back(e); break;
-                case EventKind::RetrievalZone: zones.push_back(e); break;
-                default: break;
+                case EventKind::ScriptSignal:
+                    signals.push_back(e);
+                    break;
+                case EventKind::SequenceStart:
+                    starts.push_back(e);
+                    break;
+                case EventKind::SequenceRate:
+                    rates.push_back(e);
+                    break;
+                case EventKind::RetrievalZone:
+                    zones.push_back(e);
+                    break;
+                default:
+                    break;
             }
         });
     }
@@ -192,7 +200,9 @@ struct Run {
         e.unit = unit;
         push(e);
     }
-    void node(std::string_view note, UnitId unit) { signal(std::string(kSignalNodePrefix) + std::string(note), 0, unit); }
+    void node(std::string_view note, UnitId unit) {
+        signal(std::string(kSignalNodePrefix) + std::string(note), 0, unit);
+    }
     void killed(UnitId unit) {
         const Unit* u = host.units_.find(unit);
         const int32_t type = u ? static_cast<int32_t>(u->type) : 0;
@@ -378,9 +388,11 @@ TEST("mission: C1M4 Fabrik und Create legen Transporter, Sequenzen, Zonen und Sy
     Run r;
     const C1m4Values& v = c1m4_values();
     REQUIRE(r.host.lines.size() >= 2u);
-    CHECK_EQ(r.host.lines[0], std::string("C1M4: Mission Created - Objectives are Locate Munitions Facility,Escort "
-                                          "Roscoe To The Airport,Goto Retrieval Zone,Finished Mission,Mission Failed,"));
-    CHECK_EQ(r.host.lines[1], std::string("C1M4: Mission Created - SS are Dropship, Transport trucks, Ret-in, Ret-out"));
+    CHECK_EQ(r.host.lines[0],
+             std::string("C1M4: Mission Created - Objectives are Locate Munitions Facility,Escort "
+                         "Roscoe To The Airport,Goto Retrieval Zone,Finished Mission,Mission Failed,"));
+    CHECK_EQ(r.host.lines[1],
+             std::string("C1M4: Mission Created - SS are Dropship, Transport trucks, Ret-in, Ret-out"));
     // Drei Transporter vom Typ 0xc9 für den Spieler an den Lagen der Sequenz init, Blick zum Lenkpunkt (nach Westen).
     REQUIRE(r.host.spawns.size() == 3u);
     for (size_t i = 0; i < 3; ++i) {
@@ -592,8 +604,8 @@ TEST("mission: C1M4 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         return std::search(code.begin(), code.end(), pattern.begin(), pattern.end()) != code.end();
     };
     const auto le = [](uint32_t x) {
-        return std::vector<uint8_t>{static_cast<uint8_t>(x), static_cast<uint8_t>(x >> 8), static_cast<uint8_t>(x >> 16),
-                                    static_cast<uint8_t>(x >> 24)};
+        return std::vector<uint8_t>{static_cast<uint8_t>(x), static_cast<uint8_t>(x >> 8),
+                                    static_cast<uint8_t>(x >> 16), static_cast<uint8_t>(x >> 24)};
     };
     const auto push = [&](uint32_t x) {
         std::vector<uint8_t> p{0x68};
@@ -644,15 +656,16 @@ TEST("mission: C1M4 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     }
     // Notizen der Knoten.
     const std::pair<uint32_t, std::string_view> notes[] = {
-        {0x5690b8, kC1m4NodeSs1},    {0x56eb08, kC1m4NodeFen1},   {0x56eb00, kC1m4NodeFen2},
-        {0x56eae0, kC1m4NodeRDoor},  {0x56ead8, kC1m4NodeT1Door}, {0x56ead0, kC1m4NodeT2Door},
-        {0x56ddcc, kC1m4NodeRZone},  {0x56ed5c, kC1m4NodeRWall},
+        {0x5690b8, kC1m4NodeSs1},   {0x56eb08, kC1m4NodeFen1},   {0x56eb00, kC1m4NodeFen2},
+        {0x56eae0, kC1m4NodeRDoor}, {0x56ead8, kC1m4NodeT1Door}, {0x56ead0, kC1m4NodeT2Door},
+        {0x56ddcc, kC1m4NodeRZone}, {0x56ed5c, kC1m4NodeRWall},
     };
     for (const auto& [addr, text] : notes) CHECK_EQ(exe.cstring(addr), std::string(text));
     // Logmarken (ohne Zeilenumbruch).
     const std::pair<uint32_t, const char*> logs[] = {
-        {0x56ec1c, "C1M4: Mission Created - Objectives are Locate Munitions Facility,Escort Roscoe To The Airport,"
-                   "Goto Retrieval Zone,Finished Mission,Mission Failed,\n"},
+        {0x56ec1c,
+         "C1M4: Mission Created - Objectives are Locate Munitions Facility,Escort Roscoe To The Airport,"
+         "Goto Retrieval Zone,Finished Mission,Mission Failed,\n"},
         {0x56ebd0, "C1M4: Mission Created - SS are Dropship, Transport trucks, Ret-in, Ret-out\n"},
         {0x56ecb0, "C1M4: Mission destroyed\n"},
         {0x56ea98, "C1M4: SS1 Dialog activated\n"},
@@ -770,8 +783,8 @@ TEST("mission: C1M4 Knoten und Zonen im Wegnetz von c1m4, Sieg mit dem echten We
         }
         CHECK(changed > 0);
     }
-    // Sieg mit einem frischen Netz: jede RetrievalZone nennt eine Notiz des Wegnetzes und liegt am Knoten RZone daneben,
-    // jedes SequenceStart einen Pfad der Installation.
+    // Sieg mit einem frischen Netz: jede RetrievalZone nennt eine Notiz des Wegnetzes und liegt am Knoten RZone
+    // daneben, jedes SequenceStart einen Pfad der Installation.
     auto built2 = nav::NavMesh::build(*file);
     REQUIRE(built2.ok());
     nav::NavMesh mesh2 = built2.take();

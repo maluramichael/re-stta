@@ -62,7 +62,9 @@ void C3m5Script::create(ScriptHost& host) {
     signal(host, kSignalC3m5Stampede, 1);
 }
 
-void C3m5Script::destroy(ScriptHost& host) { host.log("C3M5: Destroy"); }
+void C3m5Script::destroy(ScriptHost& host) {
+    host.log("C3M5: Destroy");
+}
 
 void C3m5Script::on_event(ScriptHost& host, const GameEvent& e) {
     const C3m5Values& v = c3m5_values();
@@ -81,7 +83,9 @@ void C3m5Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (e.a == kC3m5SeqRetIn && !(events_ & kC3m5BoatDown)) event(host, kC3m5BoatDown);
             if (e.a == kC3m5SeqRetOut) host.log("C3M5: Final Retrieval sequence ended.");
             break;
-        case EventKind::DialogueFinished: on_dialogue_end(host, e.a); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_end(host, e.a);
+            break;
         case EventKind::RetrievalCalled:  // 0x928
             host.log("C3M5: SGM_ST_MISSCONT_EVENT_LT_CALL_RETRIEVAL.");
             if (events_ & kC3m5Called) break;
@@ -113,7 +117,8 @@ void C3m5Script::on_event(ScriptHost& host, const GameEvent& e) {
                 }
             }
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -126,10 +131,18 @@ void C3m5Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             phase_ = 1;
             host.show_objective(v.objective_base + 1 + 1);
             break;
-        case kC3m5Ss2: host.log("C3M5: End dialog C3M5_Dialogue_SS2 (...)"); break;
-        case kC3m5Ss3: host.log("C3M5: End dialog C3M5_Dialogue_SS3 ()"); break;
-        case kC3m5Ss4: host.log("C3M5: End dialog C3M5_Dialogue_SS4 ()"); break;
-        case kC3m5Ss5: host.log("C3M5: End dialog C3M5_Dialogue_SS5 ()"); break;
+        case kC3m5Ss2:
+            host.log("C3M5: End dialog C3M5_Dialogue_SS2 (...)");
+            break;
+        case kC3m5Ss3:
+            host.log("C3M5: End dialog C3M5_Dialogue_SS3 ()");
+            break;
+        case kC3m5Ss4:
+            host.log("C3M5: End dialog C3M5_Dialogue_SS4 ()");
+            break;
+        case kC3m5Ss5:
+            host.log("C3M5: End dialog C3M5_Dialogue_SS5 ()");
+            break;
         case kC3m5Ss6:
             host.log("C3M5: End dialog C3M5_Dialogue_SS6 ()");
             host.show_objective(v.lair_line);
@@ -140,7 +153,8 @@ void C3m5Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             phase_ = 2;
             host.show_objective(v.objective_base + 1 + 2);
             break;
-        default: return;
+        default:
+            return;
     }
     events_ |= kC3m5TalkDone;
     talk_time_ = 0.0f;
@@ -197,13 +211,16 @@ void C3m5Script::update(ScriptHost& host) {
             if (!(events_ & kC3m5Ss7Said) && (events_ & kC3m5ConsortDown) && 5.0f < since_) event(host, kC3m5Ss7Said);
             break;
         }
-        case 2: phase_ = 3; break;
+        case 2:
+            phase_ = 3;
+            break;
         case 3:
             if (!(events_ & kC3m5BoatOff) && (events_ & kC3m5BoatDown) && team_in_field(host) == 0)
                 event(host, kC3m5BoatOff);
             if (!(events_ & kC3m5Complete) && (events_ & kC3m5BoatOff) && 8.0f < since_) event(host, kC3m5Complete);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -275,7 +292,8 @@ void C3m5Script::event(ScriptHost& host, uint32_t bit) {
             finish_once(host, MissionOutcome::Won, "Mission completed");  // 0x924 mit 1 und 5
             phase_ = 4;
             break;
-        default: return;
+        default:
+            return;
     }
     since_ = 0.0f;
 }
@@ -303,12 +321,15 @@ void C3m5Script::fail(ScriptHost& host, int line) {
 
 std::string C3m5Script::debug_state() const {
     char buf[192];
-    std::snprintf(buf, sizeof buf, "c3m5_phase: %d\nc3m5_ereignisse: 0x%07x\nc3m5_plasma: %d\nc3m5_cheng: %u\n"
+    std::snprintf(buf, sizeof buf,
+                  "c3m5_phase: %d\nc3m5_ereignisse: 0x%07x\nc3m5_plasma: %d\nc3m5_cheng: %u\n"
                   "c3m5_consort: %u\nc3m5_bau: %u",
                   phase_, events_, plasma_, cheng_, consort_, lair_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m5() { return std::make_unique<C3m5Script>(); }
+std::unique_ptr<MissionScript> make_c3m5() {
+    return std::make_unique<C3m5Script>();
+}
 
 }  // namespace restta::mission::scripts

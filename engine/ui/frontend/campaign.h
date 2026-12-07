@@ -76,8 +76,8 @@ private:
     FrameRefs insignia_icons_;
     EditBox* platoon_ = nullptr;
     EditBox* lieutenant_ = nullptr;
-    int insignia_ = 0;    // +0x98
-    int value_9c_ = 2;    // +0x9c
+    int insignia_ = 0;  // +0x98
+    int value_9c_ = 2;  // +0x9c
 };
 
 // ---------------------------------------------------------------- 0x25 Laden und Speichern (entry_25_message_525b70)
@@ -107,8 +107,8 @@ private:
 class LoadSaveScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x25;
-    static constexpr int kNameBoxId = 0x25;      // eigene Kennung des Eingabefelds (das Original hält es nur in +0x1c)
-    static constexpr int kNameLimit = 0x40;      // Grenze des Eingabefelds (push 0x40 bei 0x525eac)
+    static constexpr int kNameBoxId = 0x25;       // eigene Kennung des Eingabefelds (das Original hält es nur in +0x1c)
+    static constexpr int kNameLimit = 0x40;       // Grenze des Eingabefelds (push 0x40 bei 0x525eac)
     static constexpr int kLineLoadTitle = 0x3eb;  // widget_draw_5263a0
     static constexpr int kLineSaveTitle = 0x3ec;
     static constexpr Argb kTextColour = 0xffcfe1ff;
@@ -198,8 +198,8 @@ private:
 //   Xenograph (0xc) schalten. Texte alle mit Schrift 1 (global_5b1910_get) in 0xffcfe1ff:
 //     Bild 400 (infobox): Leveltitel (Level +0x08, string_draw_5386a0 an der Bildecke)
 //     Bild 1: Abschnitt Objectives (text_draw_until_width_538c40)
-//     Bild 2: Abschnitt Briefing ab Zeile +0x18 (text_lines_draw_limited_538cd0 überspringt, 0x538c40 zeichnet den Rest)
-//     Bild 1000: Locale 0x423 mit Schrift 2, Farbe 0xff3b3b3b, um pi/2 gedreht (0x5bcb18 = 0x3fc90fdb), Drehpunkt
+//     Bild 2: Abschnitt Briefing ab Zeile +0x18 (text_lines_draw_limited_538cd0 überspringt, 0x538c40 zeichnet den
+//     Rest) Bild 1000: Locale 0x423 mit Schrift 2, Farbe 0xff3b3b3b, um pi/2 gedreht (0x5bcb18 = 0x3fc90fdb), Drehpunkt
 //       x = Bild-x, y = Bild-y + h/2 - Breite/2 (ganzzahlig wie cdq/sar).
 //   Karte (0x51d660, 0x51d900): Rahmen "tacmap_<Level des Zugs>" aus Interface/FrontEndTacMaps.b2d, Bild 0 mittig in
 //   Bild 1 von MissionMap; Marken der Bilder 1, 2 (je das letzte der Datei, nur mit Mitte x >= 0) und aller Bilder 3
@@ -266,7 +266,8 @@ private:
 //   Ablegen zwischen den Plätzen (0x824 bis 0x826); alles in game/campaign.h.
 // LaunchTeam (seit Welle 8): außer auf Seite 2 nur an, wenn game::check_launch (entry_limits_ok_529300) den Zug gegen
 //   missions/<Level>/interface.txt besteht; neu geprüft beim Seitenwechsel und nach jeder Änderung der Ausrüstung
-//   (Nachricht 0x14). Ohne Zug im Speicher bleibt LaunchTeam an (ABWEICHUNG: das Original liest dann hinter einem Nullzeiger).
+//   (Nachricht 0x14). Ohne Zug im Speicher bleibt LaunchTeam an (ABWEICHUNG: das Original liest dann hinter einem
+//   Nullzeiger).
 // Auswahl (seit Welle 9): gewählt ist beim Anlegen der Leutnant (best_slot_le6_4affd0 in 0x528870); Drücken auf einen
 //   belegten Platz wählt den Soldaten (Nachricht 0x15), markiert ihn rot und beginnt das Ziehen. Die Auswahl hängt am
 //   Soldaten: nach jeder Änderung sortiert 0x14 die Gruppen (swap_best) und die Markierung wandert mit.
@@ -278,16 +279,16 @@ private:
 //   Nicht nachgebaut: Gesicht (Bild 401), Umbenennen (Eingabefeld an Bild 400, Nachricht 0x8ab), das Symbol am Zeiger
 //   beim Ziehen.
 // Seite 4, Ausrüstung 0x2e (entry_2e_message_522140, Listen über unit_hires_view_setup_523f00; seit Welle 8):
-//   Rahmen UnitEquip (22) bei (0, 0) (seit Welle 9 berichtigt, rect_update_all mit (0, 0)), rechts oben die Reserve, UnitEquipFront (23), UnitEquipWeapon (25, eqw1 bis eqw3), UnitEquipTech (26,
-//   eqt1 bis eqt3), UnitEquipWeaponInventory (27, eqi1 und eqi2 = Waffenplätze +0x88, +0x8c) und
-//   UnitEquipTechInventory (28, eqi3 und eqi4 = Technik +0x90, +0x94) am selben Ursprung. Listen nach
-//   game::weapon_choices und game::tech_choices, je drei sichtbar ab +0x34 bzw. +0x38 (UEWeaponUp/Down 0x7b/0x7c,
-//   UETechUp/Down 0x7d/0x7e); eqi2 nur bei zwei Waffenplätzen (sonst +0x8c = -1). SetDefaultWeapons 0x7f,
-//   SetDefaultTech 0x80. Symbole der Typen aus UnitTypeIcons wie im Strike Team.
-//   ABWEICHUNG: Das Original legt per Ziehen ab (Nachrichten ab 0x824, +0x1810 = 2 bzw. 3, Ablegen auf eqi1 bis eqi4);
-//   hier wählt ein Klick auf eqw/eqt den Gegenstand, ein Klick auf eqi legt ihn ab (auch per Debug-Befehl click).
-//   Nicht nachgebaut: Anzüge eqs1 bis eqs7 (unit_slot_assign_4aeec0), das 3D-Modell des Soldaten (hsetup), Tooltips
-//   der Gegenstände (Locale-Zeile des Typs).
+//   Rahmen UnitEquip (22) bei (0, 0) (seit Welle 9 berichtigt, rect_update_all mit (0, 0)), rechts oben die Reserve,
+//   UnitEquipFront (23), UnitEquipWeapon (25, eqw1 bis eqw3), UnitEquipTech (26, eqt1 bis eqt3),
+//   UnitEquipWeaponInventory (27, eqi1 und eqi2 = Waffenplätze +0x88, +0x8c) und UnitEquipTechInventory (28, eqi3 und
+//   eqi4 = Technik +0x90, +0x94) am selben Ursprung. Listen nach game::weapon_choices und game::tech_choices, je drei
+//   sichtbar ab +0x34 bzw. +0x38 (UEWeaponUp/Down 0x7b/0x7c, UETechUp/Down 0x7d/0x7e); eqi2 nur bei zwei Waffenplätzen
+//   (sonst +0x8c = -1). SetDefaultWeapons 0x7f, SetDefaultTech 0x80. Symbole der Typen aus UnitTypeIcons wie im Strike
+//   Team. ABWEICHUNG: Das Original legt per Ziehen ab (Nachrichten ab 0x824, +0x1810 = 2 bzw. 3, Ablegen auf eqi1 bis
+//   eqi4); hier wählt ein Klick auf eqw/eqt den Gegenstand, ein Klick auf eqi legt ihn ab (auch per Debug-Befehl
+//   click). Nicht nachgebaut: Anzüge eqs1 bis eqs7 (unit_slot_assign_4aeec0), das 3D-Modell des Soldaten (hsetup),
+//   Tooltips der Gegenstände (Locale-Zeile des Typs).
 class CampaignScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x28;
@@ -302,10 +303,10 @@ public:
     static constexpr Argb kTextColour = 0xffcfe1ff;
     static constexpr float kTitleAngle = 1.57079637f;  // 0x3fc90fdb
 
-    static constexpr int kRosterSlots = 36;      // Reserve, Zugplätze 0..35
-    static constexpr int kLineShortRankBase = 0x1b1;     // locale_text_1b1 (0x4aecf0)
-    static constexpr int kLineLevelFormat = 0x1bb;       // "%d" = Stufe (0x524e90)
-    static constexpr int kLineStatBase = 0x40d;          // 0x40d..0x413: die sieben Werte
+    static constexpr int kRosterSlots = 36;           // Reserve, Zugplätze 0..35
+    static constexpr int kLineShortRankBase = 0x1b1;  // locale_text_1b1 (0x4aecf0)
+    static constexpr int kLineLevelFormat = 0x1bb;    // "%d" = Stufe (0x524e90)
+    static constexpr int kLineStatBase = 0x40d;       // 0x40d..0x413: die sieben Werte
     static constexpr int kLineEquipTitle = 0x427;
     static constexpr int kLineDescriptionTitle = 0x428;  // panel_draw_title_428_524da0
     static constexpr Argb kLabelColour = 0xffff0000;
@@ -353,9 +354,9 @@ public:
 
     // ---------------------------------------------------------------- Nachbesprechung (seit Welle 7)
     static constexpr Argb kObjectivesColour = 0xffffae00;
-    static constexpr int kLineMedalBase = 0x1c6;      // Name der Medaille i: locale_text_1c6 (0x4aed50)
-    static constexpr int kLinePromoted = 0x3ed;       // "%s" = neuer Rang (0x51f080)
-    static constexpr int kLineUpgradesHead = 0x1e7;   // "%s" = Zugname (+0x90), rows_14_draw_51fdd0
+    static constexpr int kLineMedalBase = 0x1c6;     // Name der Medaille i: locale_text_1c6 (0x4aed50)
+    static constexpr int kLinePromoted = 0x3ed;      // "%s" = neuer Rang (0x51f080)
+    static constexpr int kLineUpgradesHead = 0x1e7;  // "%s" = Zugname (+0x90), rows_14_draw_51fdd0
     static constexpr int kLineUpgradesName = 0x1e8;
     static constexpr int kLineUpgradesCost = 0x1e9;
     static constexpr int kLineUpgradesPoints = 0x1ea;
@@ -379,14 +380,14 @@ public:
     // Zeile des Kastens in der Leiste (slot_list_draw_529020): ein Typ mit [mandatory].
     struct Required {
         int type = 0;
-        int have = 0;   // count_slots_or_matching_529280
-        int need = 0;   // Eintrag +0x10
+        int have = 0;  // count_slots_or_matching_529280
+        int need = 0;  // Eintrag +0x10
         bool reached = false;
     };
     const std::vector<Required>& required() const { return required_; }
-    static constexpr int kLineNoRequired = 0x403;       // keine Pflichtausrüstung
+    static constexpr int kLineNoRequired = 0x403;  // keine Pflichtausrüstung
     static constexpr Argb kRequiredOpen = 0xffff0000;
-    static constexpr Argb kRequiredDone = 0xff67707f;   // 0xff68707f - 0x10000
+    static constexpr Argb kRequiredDone = 0xff67707f;     // 0xff68707f - 0x10000
     int selected_slot() const { return selected_slot_; }  // Zugplatz 0..56 des gewählten Soldaten, -1 keiner
     // Sichtbare Einträge der Listen (Typ, -1 leer) und der gewählte Gegenstand (Klick auf eqw/eqt), -1 keiner.
     const std::array<int, 3>& weapon_list() const { return weapon_shown_; }
@@ -487,8 +488,8 @@ private:
     bool upgrades_shown_ = false;
     FrameRefs results_frame_;
     FrameRefs upgrades_frame_;
-    FrameRefs overlays_;     // DBOverlays (Rahmen 30), versteckt
-    FrameRefs medal_icons_;  // MedalIcons aus common.b2d, versteckt
+    FrameRefs overlays_;          // DBOverlays (Rahmen 30), versteckt
+    FrameRefs medal_icons_;       // MedalIcons aus common.b2d, versteckt
     int debrief_scroll_ = 0;      // +0x18 auf Seite 2
     int debrief_scroll_max_ = 0;  // +0x1c
     // Start und Ausrüstung
@@ -511,8 +512,8 @@ private:
     FrameRefs roster_;
     FrameRefs insignia_icons_;
     std::array<StrikeSlot, kRosterSlots> roster_slots_{};
-    int drag_from_ = -1;     // Zugplatz, von dem gerade gezogen wird
-    int medal_scroll_ = 0;   // +0x20 des Soldatenblatts
+    int drag_from_ = -1;                                   // Zugplatz, von dem gerade gezogen wird
+    int medal_scroll_ = 0;                                 // +0x20 des Soldatenblatts
     std::optional<game_data::PlatoonFile> entry_platoon_;  // Zug beim Anlegen (ExitCampaign)
 };
 

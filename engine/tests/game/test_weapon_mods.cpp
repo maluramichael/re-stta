@@ -52,7 +52,7 @@ TEST("game: st_weaponmods lookup ergibt 1.0 bei -1 und außerhalb") {
     CHECK_EQ(m->lookup(0, 100), 1.0f);  // Ziel ohne Spalte
     CHECK_EQ(m->lookup(-1, 0), 1.0f);   // ABWEICHUNG: Typ außerhalb
     CHECK_EQ(m->lookup(0, 214), 1.0f);
-    const WeaponMods empty;             // Vorgabe ohne Datei
+    const WeaponMods empty;  // Vorgabe ohne Datei
     CHECK_EQ(empty.lookup(0, 0), 1.0f);
     CHECK_EQ(empty.source_row[0], -1);
 }

@@ -39,10 +39,10 @@
 #include "ui/text.h"
 #include "world/camera.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <functional>
-#include <atomic>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -196,7 +196,7 @@ private:
     debug::Runner live_;
     Feed script_feed_;
     Feed live_feed_;
-    bool per_tick_ = false;    // Speed-Modus: after_tick treibt Skript und Live-Kanal
+    bool per_tick_ = false;  // Speed-Modus: after_tick treibt Skript und Live-Kanal
     bool wants_draw_ = false;
     std::string script_dir_;
     std::string live_dir_;  // mit abschließendem Trenner
@@ -214,9 +214,9 @@ private:
     std::vector<LayerSource> layer_sources_;
 
     // Live-Kanal
-    bool live_open_ = false;        // Anfrage läuft
-    std::string response_;          // Antwort der laufenden bzw. noch nicht veröffentlichten Anfrage
-    bool response_ready_ = false;   // fertig, wartet auf das Umbenennen
+    bool live_open_ = false;       // Anfrage läuft
+    std::string response_;         // Antwort der laufenden bzw. noch nicht veröffentlichten Anfrage
+    bool response_ready_ = false;  // fertig, wartet auf das Umbenennen
     uint64_t sequence_ = 0;
     std::string request_token_;
     bool live_failed_ = false;

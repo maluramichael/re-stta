@@ -44,13 +44,13 @@ inline constexpr int64_t kFrontEndMovies = 4;
 // Ergebnisse von Front End und Einsatz (b von ChildEnded). Werte belegt (0x4025f0). Beim Einsatz ist seit Welle 5 auch
 // die Bedeutung belegt (architektur.md 16, Befund w5-einsatz an der Nachricht 0x924 in fn_4edb00): 0 Abbruch durch den
 // Spieler, 1 Ziele erreicht, 2 Ziele verfehlt, 3 Leutnant tot, 4 Neustart.
-inline constexpr int64_t kFrontEndQuit = 0;       // Programmende
+inline constexpr int64_t kFrontEndQuit = 0;  // Programmende
 inline constexpr int64_t kFrontEndStartMission = 1;
 inline constexpr int64_t kMissionAborted = 0;         // 0x924(0), Logzeile 0x585048
 inline constexpr int64_t kMissionWon = 1;             // 0x924(1), Logzeile 0x584fbc
 inline constexpr int64_t kMissionLost = 2;            // 0x924(2), Logzeile 0x584f40
 inline constexpr int64_t kMissionLieutenantDead = 3;  // 0x924(3), Logzeile 0x584ee0
-inline constexpr int64_t kMissionRestart = 4;     // Übergang wie vom Front End, neuer Einsatz
+inline constexpr int64_t kMissionRestart = 4;         // Übergang wie vom Front End, neuer Einsatz
 // Kampagnenstufe, nach der die Wurzel ins Hauptmenü statt in die Kampagne geht (0x402c4e: Index 0x18, letzter
 // Eintrag der Leveltabelle 0x596478 mit 25 Einträgen; Bedeutung "letzter Einsatz" vermutet).
 inline constexpr int kLastCampaignLevel = 0x18;
@@ -73,16 +73,16 @@ public:
     virtual void center_window() = 0;  // main_window_center
 
     // Ton.
-    virtual void init_sound() {}                 // Wurzel Create: Ton-Init (sound_init_4f3ab0) und Dienste der Welt
-    virtual void bind_sound_to_window() {}       // sound_set_window, Ende von Create
-    virtual void close_sound_streams() {}        // sound_stream_close_all_4f5230 (Übergang)
-    virtual void play_stream_after_load() = 0;   // sound_stream_close_then_play_field_70_4f2300 (nach dem Einsatz-Laden)
-    virtual void set_sfx_volume(float) {}        // sound_set_sfx_master_volume_4f5720 (Blende)
-    virtual void close_sound() {}                // Wurzel Destroy
+    virtual void init_sound() {}                // Wurzel Create: Ton-Init (sound_init_4f3ab0) und Dienste der Welt
+    virtual void bind_sound_to_window() {}      // sound_set_window, Ende von Create
+    virtual void close_sound_streams() {}       // sound_stream_close_all_4f5230 (Übergang)
+    virtual void play_stream_after_load() = 0;  // sound_stream_close_then_play_field_70_4f2300 (nach dem Einsatz-Laden)
+    virtual void set_sfx_volume(float) {}       // sound_set_sfx_master_volume_4f5720 (Blende)
+    virtual void close_sound() {}               // Wurzel Destroy
 
     // Grafik.
-    virtual void load_fonts() {}           // fonts_load_402dc0: Create und GraphicsReload
-    virtual void reload_fade_image() {}    // Blende bei GraphicsReload (fadeblank.ppm)
+    virtual void load_fonts() {}         // fonts_load_402dc0: Create und GraphicsReload
+    virtual void reload_fade_image() {}  // Blende bei GraphicsReload (fadeblank.ppm)
 
     // Log und Texte. log_line bekommt die Zeilen des Originals ohne Zeilenumbruch; checkpoint die Profiler-Marken
     // (profile_checkpoint 0x534c10, "ROOT: START" ...).
@@ -99,9 +99,9 @@ public:
     virtual int campaign_level_index() = 0;
 
     // Schleife.
-    virtual void request_quit() = 0;               // quit_request 0x533f60
+    virtual void request_quit() = 0;                 // quit_request 0x533f60
     virtual void set_world_paused(bool paused) = 0;  // unk_5b18a8_set 0x402470
-    virtual void settle_clock() = 0;               // frame_stats_warmup 0x533f50
+    virtual void settle_clock() = 0;                 // frame_stats_warmup 0x533f50
 
     // Art 8 der Wurzel (jeden Tick): Das Original schreibt die Uhrzeit als ctime-Text nach 0x5b1a21 (Nutzer offen,
     // start-schleife.md 7 Frage 12).

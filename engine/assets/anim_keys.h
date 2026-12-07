@@ -6,7 +6,8 @@
 //   file_load_sized_534780 (Längenwort, data/blob.h).
 // - Abtasten in anim_track_sample_53f5d0 (0x53f5d0): Drehung = qtset + (packed & 0xffff) * 0x18, Zeit bei +0x10,
 //   Kehrwert der Dauer bei +0x14; Position = tset + off * 1.5 mit off = (packed >> 13) & 0x7fff8.
-// - Zeitbasis 4800 Ticks je Sekunde: spw_animate_object 0x5422a0 rechnet "mittlere Bilddauer * 4800 (0x55ca0c) * Tempo".
+// - Zeitbasis 4800 Ticks je Sekunde: spw_animate_object 0x5422a0 rechnet "mittlere Bilddauer * 4800 (0x55ca0c) *
+// Tempo".
 //
 // Umsetzung: Paket w2-modelle.
 #pragma once
@@ -23,9 +24,9 @@
 namespace restta::assets {
 
 inline constexpr int kTicksPerSecond = 4800;
-inline constexpr size_t kPosKeyBytes = 12;  // tset.dat: f32 x, y, z
-inline constexpr size_t kRotKeyBytes = 24;  // qtset.dat: f32 qx, qy, qz, qw, zeit, kehrwert
-inline constexpr const char* kPosKeysPath = "EXPORT/Pows/tset.dat";    // Schreibweise wie WinMain
+inline constexpr size_t kPosKeyBytes = 12;                           // tset.dat: f32 x, y, z
+inline constexpr size_t kRotKeyBytes = 24;                           // qtset.dat: f32 qx, qy, qz, qw, zeit, kehrwert
+inline constexpr const char* kPosKeysPath = "EXPORT/Pows/tset.dat";  // Schreibweise wie WinMain
 inline constexpr const char* kRotKeysPath = "EXPORT/Pows/qtset.dat";
 
 struct PosKey {
@@ -39,11 +40,17 @@ struct RotKey {
 };
 
 // Gepackter Schlüssel: untere 16 Bit Drehung, obere 16 Bit Position.
-constexpr uint32_t rot_index(uint32_t packed) { return packed & 0xffffu; }
+constexpr uint32_t rot_index(uint32_t packed) {
+    return packed & 0xffffu;
+}
 // Gleichwertig zur Rechnung des Originals ((packed >> 13) & 0x7fff8) / 8: 0x7fff8 ist 0xffff << 3, die Maske lässt
 // also genau die 16 Bit 16..31 von packed übrig (Test "assets: pos_index wie das Original").
-constexpr uint32_t pos_index(uint32_t packed) { return packed >> 16; }
-constexpr uint32_t pack_key(uint32_t pos, uint32_t rot) { return (pos << 16) | (rot & 0xffffu); }
+constexpr uint32_t pos_index(uint32_t packed) {
+    return packed >> 16;
+}
+constexpr uint32_t pack_key(uint32_t pos, uint32_t rot) {
+    return (pos << 16) | (rot & 0xffffu);
+}
 
 struct KeyPools {
     std::vector<PosKey> pos;  // tset.dat

@@ -142,7 +142,8 @@ struct World {
     ingame::SpecialCommandSource source() {
         return [this](const units::Unit& u) -> uint32_t {
             uint32_t bits = 0;
-            if (retrieval && u.has(units::UnitLeader)) bits |= ingame::special_bit(ingame::SpecialCommand::CallRetrieval);
+            if (retrieval && u.has(units::UnitLeader))
+                bits |= ingame::special_bit(ingame::SpecialCommand::CallRetrieval);
             if (truck) bits |= ingame::special_bit(ingame::SpecialCommand::Truck);
             if (ext)
                 bits |= ingame::special_bit(ingame::SpecialCommand::Bounce) |
@@ -213,7 +214,8 @@ bool usable(const ingame::Hud& hud, int id) {
 }
 
 bool has_line(const std::vector<std::string>& lines, std::string_view s) {
-    return std::any_of(lines.begin(), lines.end(), [&](const std::string& l) { return l.find(s) != std::string::npos; });
+    return std::any_of(lines.begin(), lines.end(),
+                       [&](const std::string& l) { return l.find(s) != std::string::npos; });
 }
 
 // TextRenderer-Attrappe ohne Ausgabe.
@@ -427,7 +429,7 @@ TEST("ui: ingame HUD HudState bei Formation 3 und gespeicherter Gruppe 2") {
     World w;
     w.list.select(w.leader);
     b.hud.update(w.list, w.status);
-    CHECK(act(b.hud, w, input::Action::HudSlot, 2));  // F3: 0x731(2), L_4a8030
+    CHECK(act(b.hud, w, input::Action::HudSlot, 2));   // F3: 0x731(2), L_4a8030
     CHECK(act(b.hud, w, input::Action::SquadAlt, 2));  // Alt+2: "Group 2 stored", L_4a7a91
     CHECK(act(b.hud, w, input::Action::SquadAlt, 0));  // n = 0 setzt kein Bit (nur 1..9)
     const auto hs = w.all(game::EventKind::HudState);
@@ -628,7 +630,8 @@ TEST("ui: ingame HUD Belege der Sonderbefehle gegen die Exe (RESTTA_DATA)") {
     CHECK_EQ(exe.u32(0x4aa6c7) & 0xffffffu, 0x28458bu);
     CHECK_EQ(exe.u32(0x4aa6d0), 0x56c96cu);
     CHECK_EQ(exe.u32(0x4aa6df), 0x928u);
-    // L_4a8880: mov eax, [ebp + 0x3060]; shl edx, cl; or; mov [ebp + 0x3060], eax. Gruppe: lea ecx, [edi + 7] (0x4a7ac7).
+    // L_4a8880: mov eax, [ebp + 0x3060]; shl edx, cl; or; mov [ebp + 0x3060], eax. Gruppe: lea ecx, [edi + 7]
+    // (0x4a7ac7).
     CHECK_EQ(exe.u32(0x4a8882), 0x3060u);
     CHECK_EQ(exe.u32(0x4a7ac7) & 0xffffffu, 0x074f8du);
     CHECK_EQ(exe.cstring(0x56c8b0), std::string("Group %d stored\n"));

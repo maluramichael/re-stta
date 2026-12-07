@@ -33,16 +33,20 @@ int& g_5b92b0 = re::global<int>(0x5b92b0);  // Zähler je Soundeffekt, 0x32c St�
 int& g_5ba074 = re::global<int>(0x5ba074);  // Samples der Soundeffekte, 0x32c Stück
 int (&g_channels)[30] = re::global<int[30]>(0x5bae2c);
 int (&g_channel_flags)[30] = re::global<int[30]>(0x5baeb0);
-int& g_5b87e4 = re::global<int>(0x5b87e4);              // Sprach-Samples, Abstand 0x28 Byte je Eintrag
-uint8_t* (&g_5a3398)[10] = re::global<uint8_t*[10]>(0x5a3398);  // Zeiger auf die Sprachtabellen
+int& g_5b87e4 = re::global<int>(0x5b87e4);                       // Sprach-Samples, Abstand 0x28 Byte je Eintrag
+uint8_t* (&g_5a3398)[10] = re::global<uint8_t* [10]>(0x5a3398);  // Zeiger auf die Sprachtabellen
 const float& g_fmod_version_55c924 = re::global<const float>(0x55c924);
 
 template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
-int& mem(uint32_t addr) { return *reinterpret_cast<int*>(static_cast<uintptr_t>(addr)); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
+int& mem(uint32_t addr) {
+    return *reinterpret_cast<int*>(static_cast<uintptr_t>(addr));
+}
 // Funktion aus dem Importverzeichnis (IAT-Eintrag), so wie der Originalcode sie über CALL [adr] ruft.
 template <class F>
 F* iat(uint32_t addr) {
@@ -119,11 +123,20 @@ int __cdecl sound_init_4f3ab0() {
         bt_log(str(0x586460));
         bt_log(str(0x586708));
         switch (iat<int __stdcall()>(0x55c2ac)()) {
-        case 0: bt_log(str(0x58643c)); break;
-        case 1: bt_log(str(0x586404)); break;
-        case 2: bt_log(str(0x5863dc)); break;
-        case 3: bt_log(str(0x5863bc)); break;
-        default: break;
+            case 0:
+                bt_log(str(0x58643c));
+                break;
+            case 1:
+                bt_log(str(0x586404));
+                break;
+            case 2:
+                bt_log(str(0x5863dc));
+                break;
+            case 3:
+                bt_log(str(0x5863bc));
+                break;
+            default:
+                break;
         }
         bt_log(str(0x5863a0), iat<const char* __stdcall(int)>(0x55c2b0)(get_driver()));
         if (caps == 0) bt_log(str(0x586334));
@@ -195,8 +208,8 @@ int __cdecl sound_init_4f3ab0() {
                     fail_fmt = str(0x585ea8);
                     break;
                 }
-                if (crt_sscanf_54d6d9(line, str(0x585fc0), &mem(e + 0xc), &mem(e + 0x10), &mem(e + 0x14), &mem(e + 0x18),
-                                      &mem(e + 0x1c)) != 5) {
+                if (crt_sscanf_54d6d9(line, str(0x585fc0), &mem(e + 0xc), &mem(e + 0x10), &mem(e + 0x14),
+                                      &mem(e + 0x18), &mem(e + 0x1c)) != 5) {
                     fail_arg = reinterpret_cast<const char*>(mem(e));
                     fail_fmt = str(0x585ef8);
                     break;

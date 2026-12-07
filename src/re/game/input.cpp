@@ -28,12 +28,12 @@ R vcall(void* obj, int offset, A... args) {
 constexpr int kRelease = 0x08, kGetCapabilities = 0x0c, kSetDataFormat = 0x2c, kSetCooperativeLevel = 0x34,
               kGetDeviceInfo = 0x3c, kCreateDeviceEx = 0x24, kAcquire = 0x1c, kGetDeviceState = 0x24, kPoll = 0x64;
 
-void*& g_dinput = re::global<void*>(0x5bc1dc);                // IDirectInput7
-void* (&g_devices)[3] = re::global<void* [3]>(0x5bc1e0);      // BTINPUT-Geräte (Maus, Tastatur, ...)
+void*& g_dinput = re::global<void*>(0x5bc1dc);            // IDirectInput7
+void* (&g_devices)[3] = re::global<void* [3]>(0x5bc1e0);  // BTINPUT-Geräte (Maus, Tastatur, ...)
 int& g_device_count = re::global<int>(0x5bc1ec);
 void*& g_main_heap = re::global<void*>(0x869d3c);
 int& g_input_exclusive = re::global<int>(0x5ac65c);
-uint8_t& g_input_listeners = re::global<uint8_t>(0x5bc1f0);    // Liste der Empfänger von Eingabeereignissen
+uint8_t& g_input_listeners = re::global<uint8_t>(0x5bc1f0);  // Liste der Empfänger von Eingabeereignissen
 
 auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const heap_alloc_zero = re::orig<void* __cdecl(void*, int)>(0x5323e0);
@@ -65,7 +65,9 @@ struct DataFormat {
     DWORD size, obj_size, flags, data_size, count;
     const ObjFormat* objs;
 };
-const void* guid_at(uint32_t a) { return reinterpret_cast<const void*>(static_cast<uintptr_t>(a)); }
+const void* guid_at(uint32_t a) {
+    return reinterpret_cast<const void*>(static_cast<uintptr_t>(a));
+}
 const ObjFormat kMouseObjs[7] = {
     {guid_at(0x55d0d0), 0x0, 0x00ffff03, 0}, {guid_at(0x55d0c0), 0x4, 0x00ffff03, 0},
     {guid_at(0x55d0b0), 0x8, 0x80ffff03, 0}, {nullptr, 0xc, 0x00ffff0c, 0},
@@ -85,10 +87,10 @@ const void* const kFormatKeyboard = &kKeyboardFormat;
 constexpr DWORD kNonExclusive = 0x2, kForeground = 0x4, kBackground = 0x8, kNoWinKey = 0x10;
 
 // Felder der BTINPUT-Gerätestruktur (int-Indizes bzw. Byte-Offsets)
-constexpr int kType = 0;              // 1 Maus, 2 Tastatur (zugleich Bitmaske für Empfänger)
-constexpr int kOffCaps = 0x24c;       // DIDEVCAPS, dwSize 0x2c
-constexpr int kOffDevice = 0x278;     // IDirectInputDevice7*
-constexpr int kOffKeyIndex = 0x27c;   // Tastatur: welcher Puffer aktuell ist
+constexpr int kType = 0;             // 1 Maus, 2 Tastatur (zugleich Bitmaske für Empfänger)
+constexpr int kOffCaps = 0x24c;      // DIDEVCAPS, dwSize 0x2c
+constexpr int kOffDevice = 0x278;    // IDirectInputDevice7*
+constexpr int kOffKeyIndex = 0x27c;  // Tastatur: welcher Puffer aktuell ist
 constexpr int kOffKeyCur = 0x280, kOffKeyPrev = 0x284, kOffKeyBuf = 0x288;  // 2 x 256 Byte
 constexpr int kMouseX = 0xa3, kMouseY = 0xa4, kMouseMinX = 0xab, kMouseMinY = 0xac, kMouseW = 0xad, kMouseH = 0xae;
 
@@ -106,7 +108,8 @@ re::mouse::Scaler* mouse_scalers() {
         DWORD percent = re::mouse::kDefaultSpeedPercent, v = 0, size = sizeof v;
         HKEY k;
         if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, KEY_READ, &k) == ERROR_SUCCESS) {
-            if (RegQueryValueExA(k, "MouseSpeed", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) == ERROR_SUCCESS &&
+            if (RegQueryValueExA(k, "MouseSpeed", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) ==
+                    ERROR_SUCCESS &&
                 v >= 1 && v <= 1000)
                 percent = v;
             RegCloseKey(k);
@@ -175,7 +178,7 @@ void apply_test_click() {
         char v[1024] = {};
         size_t n = 0;
         getenv_s(&n, v, sizeof v, "STTA_RE_CLICK");
-        for (char* ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
+        for (char *ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
             Click c;
             if (sscanf_s(part, "%d,%d,%d,%d", &c.x, &c.y, &c.frame, &c.mask) >= 3) {
                 clicks.push_back(c);
@@ -206,7 +209,8 @@ void apply_test_click() {
             FILETIME now;
             GetSystemTimeAsFileTime(&now);
             const auto ms = static_cast<long long>((reinterpret_cast<ULARGE_INTEGER&>(now).QuadPart -
-                                                    reinterpret_cast<ULARGE_INTEGER&>(created).QuadPart) / 10000);
+                                                    reinterpret_cast<ULARGE_INTEGER&>(created).QuadPart) /
+                                                   10000);
             re::log("Testklick: gedrückt bei %d,%d, %lld ms nach Prozessstart\n", dev[kMouseX], dev[kMouseY], ms);
         } else if (frame == at_frame + 1) {
             dev[0x9f] &= ~mask;
@@ -390,7 +394,7 @@ bool apply_test_keys(uint8_t* cur, bool read) {
         char v[1024] = {};
         size_t n = 0;
         getenv_s(&n, v, sizeof v, "STTA_RE_KEYS");
-        for (char* ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
+        for (char *ctx = nullptr, *part = strtok_s(v, ";", &ctx); part; part = strtok_s(nullptr, ";", &ctx)) {
             Key k;
             char* end = nullptr;
             k.dik = static_cast<int>(strtol(part, &end, 0));
@@ -448,13 +452,16 @@ void __cdecl input_read_devices() {
         if (HRESULT hr = vcall<HRESULT>(di, kAcquire); FAILED(hr)) {
             bt_log("BTINPUT: (ERROR) failed to acquire [%s:%s]! - [%s]\n", dev + 0x30, dev + 0x134, dierr_string(hr));
             // Testtasten (STTA_RE_KEYS) auch im Hintergrund-Modus, wo das Gerät nur im Vordergrund liest
-            if (at<int>(dev, kType) == 2 && GetEnvironmentVariableA("STTA_RE_KEYS", nullptr, 0) > 1) read_keyboard(dev, nullptr);
+            if (at<int>(dev, kType) == 2 && GetEnvironmentVariableA("STTA_RE_KEYS", nullptr, 0) > 1)
+                read_keyboard(dev, nullptr);
             if (at<int>(dev, kType) == 1 && test_mouse().on) read_mouse(dev, nullptr);  // Testmaus (STTA_RE_MOUSE)
             continue;
         }
         vcall<HRESULT>(di, kPoll);
-        if (at<int>(dev, kType) == 1) read_mouse(dev, di);
-        else if (at<int>(dev, kType) == 2) read_keyboard(dev, di);
+        if (at<int>(dev, kType) == 1)
+            read_mouse(dev, di);
+        else if (at<int>(dev, kType) == 2)
+            read_keyboard(dev, di);
     }
 }
 RE_HOOK(0x532e30, input_read_devices, "83 ec 28 53 e8 d7 0c 00 00");
@@ -497,7 +504,8 @@ void update_mouse_capture(HWND window, int area_w, int area_h) {
         DWORD v = 1, size = sizeof v;
         HKEY k;
         if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\re-stta", 0, KEY_READ, &k) == ERROR_SUCCESS) {
-            if (RegQueryValueExA(k, "MouseCapture", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) != ERROR_SUCCESS)
+            if (RegQueryValueExA(k, "MouseCapture", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) !=
+                ERROR_SUCCESS)
                 v = 1;
             RegCloseKey(k);
         }
@@ -508,7 +516,7 @@ void update_mouse_capture(HWND window, int area_w, int area_h) {
     s.armed = g_capture_armed;
     s.background = re::background_mode();
     s.active = app_is_active() == 1 && window && GetForegroundWindow() == window;  // nur, wenn das Fenster vorn ist
-    s.in_mission = !(area_w == 640 && area_h == 480);  // Front End fest 640x480
+    s.in_mission = !(area_w == 640 && area_h == 480);                              // Front End fest 640x480
     s.has_view = window && view_rect(&s.view);
     RECT want_rect{};
     if (s.has_view) {
@@ -523,7 +531,8 @@ void update_mouse_capture(HWND window, int area_w, int area_h) {
     static RECT logged{};
     if (!EqualRect(&logged, &want_rect)) {
         logged = want_rect;
-        re::log("Maus: eingefangen %ld,%ld bis %ld,%ld\n", want_rect.left, want_rect.top, want_rect.right, want_rect.bottom);
+        re::log("Maus: eingefangen %ld,%ld bis %ld,%ld\n", want_rect.left, want_rect.top, want_rect.right,
+                want_rect.bottom);
     }
     RECT now{};
     GetClipCursor(&now);

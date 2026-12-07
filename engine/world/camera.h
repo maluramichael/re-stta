@@ -49,10 +49,10 @@ inline constexpr float kCameraGroundClearance = 2.0f;
 inline constexpr float kCameraBoundsMargin = 15.0f;
 
 struct CameraView {
-    render::ViewParams view;  // für Renderer::set_view bzw. render::SceneSink::set_view
-    Frustum frustum;          // dieselbe Pyramide in Weltkoordinaten (Terrainkacheln, Kartenobjekte)
-    mat4 world_to_view;       // gleich view.view
-    vec3 eye;                 // Augpunkt in der Welt
+    render::ViewParams view;         // für Renderer::set_view bzw. render::SceneSink::set_view
+    Frustum frustum;                 // dieselbe Pyramide in Weltkoordinaten (Terrainkacheln, Kartenobjekte)
+    mat4 world_to_view;              // gleich view.view
+    vec3 eye;                        // Augpunkt in der Welt
     vec3 forward{1.0f, 0.0f, 0.0f};  // Blickrichtung in der Welt, normiert
     int width = 0, height = 0;       // Fläche in logischen Pixeln
 };
@@ -69,7 +69,8 @@ CameraView make_camera_view(const input::CameraPose& pose, int width, int height
 // Nebelfarbe aus Level +0x24 (über 0x5b7f4c und field58_exchange_5365d0, umgerechnet wie mission_fog_colour).
 // make_camera_view mit drei Argumenten nimmt die Vorgaben dieser Struktur.
 struct MissionViewSettings {
-    float view_distance = 500.0f;  // Level +0x58 (C1M1A 1200, häufigster Wert 500 bei 12 von 25); Vorgabe = Eintrag 6 fern
+    float view_distance =
+        500.0f;  // Level +0x58 (C1M1A 1200, häufigster Wert 500 bei 12 von 25); Vorgabe = Eintrag 6 fern
     render::Argb fog_colour = render::kDefaultFogColour;  // Feld 22 des Blocks; mission_fog_colour(Level +0x24)
 };
 CameraView make_camera_view(const input::CameraPose& pose, int width, int height, const MissionViewSettings& settings);
@@ -101,7 +102,7 @@ public:
     // Die Quelle liefert je Tick die Einheiten, die dafür zählen (game::units::UnitCameraGroup); ohne Quelle gibt es
     // keine Gruppen (Verhalten wie in Welle 5).
     struct Member {
-        uint32_t unit = 0;            // game::units::UnitId
+        uint32_t unit = 0;  // game::units::UnitId
         vec3 position;
         vec3 direction{1.0f, 0.0f, 0.0f};  // Blickrichtung der Einheit (list_avg_vec3_47bb20)
         bool selected = false;
@@ -133,8 +134,9 @@ public:
     // die Steuerung ScriptSignal "camera", mission/script.h kSignalCamera). Ohne Fahrt: nichts, false.
     bool step_script(input::CameraPose& pose, double dt);
     // Integration Welle 9 (w9-sequenzen, 13.28): Kamera einer Skriptsequenz je Tick auf eine Pose halten. Ohne laufende
-    // Fahrt beginnt eine ohne Weg (sie endet nie von selbst, nur über end_script); sonst nur Ziel und Augpunkt ersetzen,
-    // ohne Logzeile und ohne Ende-Meldung (begin_script je Tick schriebe je Tick eine Zeile und meldete "camera").
+    // Fahrt beginnt eine ohne Weg (sie endet nie von selbst, nur über end_script); sonst nur Ziel und Augpunkt
+    // ersetzen, ohne Logzeile und ohne Ende-Meldung (begin_script je Tick schriebe je Tick eine Zeile und meldete
+    // "camera").
     void hold_script(vec3 target, vec3 eye);
 
 private:
@@ -145,9 +147,9 @@ private:
     // Zustand der Skriptfahrt (w7-hud-ton, world/camera_script.cpp; im Original der Block 0x5b859c bis 0x5b8604).
     // Nur private Mitglieder mit Vorgabewerten, damit der Konstruktor in world/camera.cpp unverändert bleibt.
     struct ScriptRide {
-        bool active = false;     // Bit 0 von 0x5b859c: Skript führt die Kamera (bis end_script)
-        bool moving = false;     // Bit 3: Fahrt läuft (Weg > 0 und Dauer > 0, camera_control_flag1_set_4f19e0)
-        bool done = false;       // Ende gemeldet, die Kamera hält die letzte Pose bis end_script
+        bool active = false;  // Bit 0 von 0x5b859c: Skript führt die Kamera (bis end_script)
+        bool moving = false;  // Bit 3: Fahrt läuft (Weg > 0 und Dauer > 0, camera_control_flag1_set_4f19e0)
+        bool done = false;    // Ende gemeldet, die Kamera hält die letzte Pose bis end_script
         vec3 target_from, eye_from, target_to, eye_to;
         vec4 rotation_from{0.0f, 0.0f, 0.0f, 1.0f};  // 0x5b85c0 (Quaternion x, y, z, w)
         vec4 rotation_to{0.0f, 0.0f, 0.0f, 1.0f};    // 0x5b85dc

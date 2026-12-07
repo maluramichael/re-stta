@@ -84,7 +84,8 @@ TEST("mission: Sequenz Klassentabelle Suchregeln") {
     CHECK(find_sequence_command(*cargo, "Die2")->action == SequenceAction::Die);
     // 0x915 beim Schließen der Tür, 0x917 bei Land (Rückholboot).
     CHECK_EQ(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorClose")->message, 0x915);
-    CHECK(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorOpen")->action == SequenceAction::Sound);
+    CHECK(find_sequence_command(*find_sequence_class("SSDropShip"), "DropShipDoorOpen")->action ==
+          SequenceAction::Sound);
     CHECK_EQ(find_sequence_command(*find_sequence_class("SSRetrievalBoat"), "land")->message, 0x917);
 }
 
@@ -104,7 +105,8 @@ TEST("mission: Sequenz Klassentabelle gegen die Exe (Namen, Paartabellen, Modell
                 bad("Paartabelle Eintrag " + std::to_string(i));
         }
         if (!c.model.empty() && exe.cstring(c.model_address) != c.model) bad("Modell");
-        if (!c.init_object.empty() && exe.cstring(c.init_object_address) != c.init_object) bad("Objekt aus Nachricht 1");
+        if (!c.init_object.empty() && exe.cstring(c.init_object_address) != c.init_object)
+            bad("Objekt aus Nachricht 1");
         // Jede Nachrichten- und Tonnummer steht als Direktwert (push imm32 oder mov reg, imm32) im Code der Klasse.
         const auto code = exe.bytes(c.code, c.code_size);
         REQUIRE(code.size() == c.code_size);
@@ -131,7 +133,8 @@ TEST("mission: Sequenz Klassentabelle gegen die Exe (Namen, Paartabellen, Modell
     }
     for (const SequenceAttachEntry& a : sequence_attach_entries()) {
         REQUIRE(a.components.size() == a.addresses.size());
-        for (size_t i = 0; i < a.components.size(); ++i) CHECK_EQ(exe.cstring(a.addresses[i]), std::string(a.components[i]));
+        for (size_t i = 0; i < a.components.size(); ++i)
+            CHECK_EQ(exe.cstring(a.addresses[i]), std::string(a.components[i]));
     }
     // Nicht angemeldet: Der Name steht in keinem Block der Exe (Code und Daten ab 0x401000).
     const std::string needle = "ssc1m4truckdropin";
@@ -236,7 +239,8 @@ TEST("mission: Sequenz alle 135 .sse: jede Klasse bekannt, Befehle und Einträge
     CHECK_EQ(created["FlareEffect2"], 1);
     CHECK_EQ(created["ssc1m4TRUCKDROPIN"], 1);
     CHECK_EQ(created["SSDS10Ship"], 35);
-    // Jede Klasse der Tabelle kommt in einer Datei vor, außer SSDS10ShipM (im Original angemeldet, von keiner Datei angelegt).
+    // Jede Klasse der Tabelle kommt in einer Datei vor, außer SSDS10ShipM (im Original angemeldet, von keiner Datei
+    // angelegt).
     std::string unused;
     for (const SequenceClassEntry& c : sequence_classes())
         if (created[std::string(c.name)] == 0) unused += std::string(c.name) + "; ";

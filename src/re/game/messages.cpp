@@ -22,15 +22,16 @@ struct Timer {
     void* link[2];
     Receiver* target;  // +0x08
     int* data;         // +0x0c
-    uint32_t period;  // +0x10 Frames
-    uint32_t count;   // +0x14 Frames bis zum nächsten Auslösen
-    uint8_t flags;    // +0x18 Bit 0: wiederholen, Bit 3: pausiert
+    uint32_t period;   // +0x10 Frames
+    uint32_t count;    // +0x14 Frames bis zum nächsten Auslösen
+    uint8_t flags;     // +0x18 Bit 0: wiederholen, Bit 3: pausiert
 };
 
 // Empfänger einer Nachricht (Ausschnitt): Handler bei +0x8, Sperre bei +0x28
 struct Receiver {
     void* link[2];
-    int(__cdecl* handler)(Receiver* self, int* data, int kind, int a, int b);  // +0x08, (kind, a, b) im Original als Struktur
+    int(__cdecl* handler)(Receiver* self, int* data, int kind, int a,
+                          int b);  // +0x08, (kind, a, b) im Original als Struktur
     uint8_t pad[0x28 - 0x0c];
     int blocked;  // +0x28: nimmt nur Art 2 und Arten ab 0x13 an
 };
@@ -106,8 +107,7 @@ void __cdecl timers_update() {
         }
         t->count = t->period;
         int now = time_now();
-        message_deliver(t->target, t->data, kTimerEvent,
-                        static_cast<int>(reinterpret_cast<uintptr_t>(t)), now);
+        message_deliver(t->target, t->data, kTimerEvent, static_cast<int>(reinterpret_cast<uintptr_t>(t)), now);
         if (!(t->flags & 1)) timer_delete(t);
     }
     list_append_all(g_timers, done);

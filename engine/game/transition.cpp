@@ -61,7 +61,8 @@ int64_t TransitionTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) 
             m.a = state_.origin;
             m.b = state_.result;
             if (args.a == 1) {
-                // Ausgeblendet: Elter sofort benachrichtigen, dann über die Warteschlange beenden (0x5381f0(self, 2, 0, 0)).
+                // Ausgeblendet: Elter sofort benachrichtigen, dann über die Warteschlange beenden (0x5381f0(self, 2, 0,
+                // 0)).
                 k.send(parent(), Msg::TransitionNext, m);
                 k.finish(id(), 0);
             } else if (parent()) {
@@ -101,8 +102,8 @@ int64_t TransitionTask::on_message(TaskKernel& k, Msg msg, const MsgArgs& args) 
 }
 
 void register_transition_class(TaskKernel& k, TransitionServices services) {
-    k.register_class(kTransitionClass, [services]() { return std::make_unique<TransitionTask>(services); },
-                     "Transition screen");
+    k.register_class(
+        kTransitionClass, [services]() { return std::make_unique<TransitionTask>(services); }, "Transition screen");
 }
 
 void transition_set_text1(TaskKernel& k, TaskId t, std::string_view text, int64_t arg) {

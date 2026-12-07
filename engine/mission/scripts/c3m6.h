@@ -1,5 +1,5 @@
-// Missionsskript C3M6 (Klasse 27, table_entry_init_id1b_4e3e80 0x4e3e80: Handler entry_1b_message_4e3ee0 0x4e3ee0, Daten
-// 0x2a8 Byte). Paket w9-skripte-c3.
+// Missionsskript C3M6 (Klasse 27, table_entry_init_id1b_4e3e80 0x4e3e80: Handler entry_1b_message_4e3ee0 0x4e3ee0,
+// Daten 0x2a8 Byte). Paket w9-skripte-c3.
 //
 // Gelesen am Decompilat und an der Disassembly (Nvidia-Stand):
 //   0x4e3ee0 entry_1b_message_4e3ee0  Nachrichten 1, 2, 3, 6 Zeitgeber, 8, 0x913, 0x914, 0x915, 0x916, 0x919, 0x91c
@@ -55,21 +55,21 @@ struct C3m6Soldier {
 std::span<const C3m6Soldier> c3m6_soldiers();
 
 struct C3m6Values {
-    std::array<vec3, 2> tanker_at;      // Sofortwerte in 0x4e5190
+    std::array<vec3, 2> tanker_at;  // Sofortwerte in 0x4e5190
     std::array<vec3, 2> tanker_facing;
-    vec3 muster_at;       // (1058,2; 109,7; 58,2): Aufstellung "launch_v"
-    vec3 major_goal;      // (1087,8; 108,8; 58,2): der Major (erster Soldat) geht dorthin
-    int plasma_type;      // 0x15
-    int brain_type;       // 0xd
-    int tanker_type;      // 0x19
-    int drop_line;        // 0x36b
-    int base_line;        // 0x36c
-    int fail_line;        // 0x372
-    int timer_ms;         // 5000
-    float countdown;      // 0x44160000 600 s
-    int landing_music;    // 0x1c
-    int battle_music;     // 7
-    float wander_seconds; // 0x55c344 5 s
+    vec3 muster_at;        // (1058,2; 109,7; 58,2): Aufstellung "launch_v"
+    vec3 major_goal;       // (1087,8; 108,8; 58,2): der Major (erster Soldat) geht dorthin
+    int plasma_type;       // 0x15
+    int brain_type;        // 0xd
+    int tanker_type;       // 0x19
+    int drop_line;         // 0x36b
+    int base_line;         // 0x36c
+    int fail_line;         // 0x372
+    int timer_ms;          // 5000
+    float countdown;       // 0x44160000 600 s
+    int landing_music;     // 0x1c
+    int battle_music;      // 7
+    float wander_seconds;  // 0x55c344 5 s
 };
 const C3m6Values& c3m6_values();
 
@@ -115,16 +115,16 @@ private:
     void muster(ScriptHost& host);
     void major_speaks(ScriptHost& host);
 
-    int phase_ = 1;            // +0x1a0: 1 Jagd, 2 Basis, 3 Ende
-    float time_ = 0.0f;        // +0x18
-    float order_left_ = -1.0f; // Zeitgeber +0x1b0
-    double countdown_ = -1.0;  // Taktikkarte, -1 aus
-    int plasma_ = 0;           // +0x1bc
-    int brains_ = 0;           // +0x1c4
-    int tankers_ = 0;          // +0x1c8
-    bool mustered_ = false;    // +0x168
-    bool spoke_ = false;       // Dialog 2 gestartet
-    bool landed_ = false;      // +0x20 = 2
+    int phase_ = 1;                                              // +0x1a0: 1 Jagd, 2 Basis, 3 Ende
+    float time_ = 0.0f;                                          // +0x18
+    float order_left_ = -1.0f;                                   // Zeitgeber +0x1b0
+    double countdown_ = -1.0;                                    // Taktikkarte, -1 aus
+    int plasma_ = 0;                                             // +0x1bc
+    int brains_ = 0;                                             // +0x1c4
+    int tankers_ = 0;                                            // +0x1c8
+    bool mustered_ = false;                                      // +0x168
+    bool spoke_ = false;                                         // Dialog 2 gestartet
+    bool landed_ = false;                                        // +0x20 = 2
     std::array<game::units::UnitId, kC3m6Soldiers> soldiers_{};  // +0x1e8
 };
 

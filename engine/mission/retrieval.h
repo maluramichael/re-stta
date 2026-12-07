@@ -18,7 +18,8 @@
 //         HUD), RetrievalBoatLanded (vom Abspieler der Sequenzen); die beiden letzten nur gemerkt (Debug), die
 //         Rückholzone reagiert im Original nicht darauf, das Skript schickt Lock bzw. Unlock
 //   aus   RetrievalState (a = Index der Zone, b = RetrievalZoneState, value = Zähler +8: Terraner in der Zone, text =
-//         Notiz, pos = Lage) beim Anlegen und bei jeder Änderung von Zustand oder Zähler, UnitRetrieved (unit, a = Zone)
+//         Notiz, pos = Lage) beim Anlegen und bei jeder Änderung von Zustand oder Zähler, UnitRetrieved (unit, a =
+//         Zone)
 // Zurückgeholte Einheiten bekommen UnitHidden, UnitNoSelect und UnitInvulnerable und zählen nicht mehr als draußen. Das
 // Original entfernt sie (0x114 an UNIMAN nach unit_mark_and_copy_4f26e0, Platz im Zug +0x44 Bit 1); die Engine behält
 // sie, damit die Nachbesprechung sie im Ergebnis als lebend zählt.
@@ -61,31 +62,34 @@ enum class RetrievalAction : int32_t {
 inline constexpr int32_t kRetrievalZoneCall = 0x1;    // Argument b != 0: Rückholzone des Leutnants (Ruf, HUD-Meldung)
 inline constexpr int32_t kRetrievalZoneWalkIn = 0x2;  // Argument c != 0: ohne Ruf, Strike-Team steigt beim Betreten ein
                                                       // (C1M7 mit 1, 1)
-inline constexpr int32_t kRetrievalZoneSilent = 0x80; // table_set_flag80_4f33e0: Tür meldet betretende Einheiten nicht
-                                                      // (C1M4 T1DOOR/T2DOOR, C1M5 CDoor)
+inline constexpr int32_t kRetrievalZoneSilent = 0x80;  // table_set_flag80_4f33e0: Tür meldet betretende Einheiten nicht
+                                                       // (C1M4 T1DOOR/T2DOOR, C1M5 CDoor)
 
 // GameEvent::b von RetrievalState. Die Zahlen 0 bis 3 sind die Zustände des Originals (+0xc,
 // table_entry_set_state_4f3020); Open und Locked sind dort 5 und 4 (retrieval_original_state).
 enum class RetrievalZoneState : int32_t {
-    Off = 0,       // angelegt, nicht aktiv
-    Waiting = 1,   // aktiv, Leutnant zu weit weg ("Get To The Retrieval Zone!", Locale 0x1dc)
-    Blocked = 2,   // aktiv, Leutnant nah, aber Terraner in der Zone ("Clear The Retrieval Zone!", 0x1dd)
-    Ready = 3,     // aktiv, Leutnant nah, Zone frei: "call retrieval" frei (0x1de)
-    Open = 4,      // offen (Unlock, Bit 0x20), Soldaten steigen ein (Original 5, "Board Retrieval Boat" 0x1e0)
-    Locked = 5,    // gesperrt (Lock, Bit 0x10), Boot im Anflug (Original 4, "Awaiting Retrieval" 0x1df; seit
-                   // w8-rueckholung, additiv)
+    Off = 0,      // angelegt, nicht aktiv
+    Waiting = 1,  // aktiv, Leutnant zu weit weg ("Get To The Retrieval Zone!", Locale 0x1dc)
+    Blocked = 2,  // aktiv, Leutnant nah, aber Terraner in der Zone ("Clear The Retrieval Zone!", 0x1dd)
+    Ready = 3,    // aktiv, Leutnant nah, Zone frei: "call retrieval" frei (0x1de)
+    Open = 4,     // offen (Unlock, Bit 0x20), Soldaten steigen ein (Original 5, "Board Retrieval Boat" 0x1e0)
+    Locked = 5,   // gesperrt (Lock, Bit 0x10), Boot im Anflug (Original 4, "Awaiting Retrieval" 0x1df; seit
+                  // w8-rueckholung, additiv)
 };
 
 // Zustand im Original (+0xc des Eintrags): Off 0, Waiting 1, Blocked 2, Ready 3, Locked 4, Open 5.
 constexpr int retrieval_original_state(RetrievalZoneState s) {
     switch (s) {
-        case RetrievalZoneState::Open: return 5;
-        case RetrievalZoneState::Locked: return 4;
-        default: return static_cast<int>(s);
+        case RetrievalZoneState::Open:
+            return 5;
+        case RetrievalZoneState::Locked:
+            return 4;
+        default:
+            return static_cast<int>(s);
     }
 }
-// Locale-Zeile der HUD-Meldung beim Wechsel (send_72b_4add70(locale 0x1dc + Zustand - 1) in table_entry_set_state_4f3020),
-// -1 für Off (keine Meldung). Nur Rückholzonen (kRetrievalZoneCall) melden.
+// Locale-Zeile der HUD-Meldung beim Wechsel (send_72b_4add70(locale 0x1dc + Zustand - 1) in
+// table_entry_set_state_4f3020), -1 für Off (keine Meldung). Nur Rückholzonen (kRetrievalZoneCall) melden.
 constexpr int retrieval_state_text(RetrievalZoneState s) {
     const int n = retrieval_original_state(s);
     return n >= 1 && n <= 5 ? 0x1dc + n - 1 : -1;
@@ -93,14 +97,14 @@ constexpr int retrieval_state_text(RetrievalZoneState s) {
 
 struct RetrievalZone {
     int index = 0;
-    std::string note;          // Notiz des Knotens
+    std::string note;  // Notiz des Knotens
     vec3 position;
-    uint32_t flags = 0;        // Schalter aus RetrievalZone::b
+    uint32_t flags = 0;  // Schalter aus RetrievalZone::b
     bool active = false;
     bool locked = false;
     RetrievalZoneState state = RetrievalZoneState::Off;
-    int inside = 0;            // Mitglieder des Strike-Teams in der Zone
-    int retrieved = 0;         // davon an Bord
+    int inside = 0;     // Mitglieder des Strike-Teams in der Zone
+    int retrieved = 0;  // davon an Bord
 };
 
 class Retrieval {

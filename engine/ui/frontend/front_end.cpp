@@ -69,118 +69,119 @@ public:
 
     void start(int64_t mode, int64_t b) {
         switch (mode) {
-        case game::kFrontEndMainMenu:
-            open_main_menu();
-            break;
-        case game::kFrontEndCampaign:
-            // Seit Welle 8: Modus 1 gibt es nur nach einem Sieg (Tabelle 3.7, 0x402bc8; game/flow.cpp). Liegt trotzdem
-            // ein Ergebnis ohne Sieg vor, führt der Weg wie nach Niederlage und Abbruch ins Hauptmenü.
-            if (const mission::MissionResult* r = ctx_.host.last_mission_result();
-                r && r->outcome != mission::MissionOutcome::Won) {
-                log::warn("Front End: Modus 1 nach %s in %s, Hauptmenü", outcome_name(r->outcome), r->level.c_str());
+            case game::kFrontEndMainMenu:
                 open_main_menu();
                 break;
-            }
-            // Zug aus 0x5bb1a8; im Modus 1 ist das immer inplay.plt (das Training kommt als Modus 3 zurück).
-            if (!load_inplay()) {
+            case game::kFrontEndCampaign:
+                // Seit Welle 8: Modus 1 gibt es nur nach einem Sieg (Tabelle 3.7, 0x402bc8; game/flow.cpp). Liegt
+                // trotzdem ein Ergebnis ohne Sieg vor, führt der Weg wie nach Niederlage und Abbruch ins Hauptmenü.
+                if (const mission::MissionResult* r = ctx_.host.last_mission_result();
+                    r && r->outcome != mission::MissionOutcome::Won) {
+                    log::warn("Front End: Modus 1 nach %s in %s, Hauptmenü", outcome_name(r->outcome),
+                              r->level.c_str());
+                    open_main_menu();
+                    break;
+                }
+                // Zug aus 0x5bb1a8; im Modus 1 ist das immer inplay.plt (das Training kommt als Modus 3 zurück).
+                if (!load_inplay()) {
+                    open_main_menu();
+                    break;
+                }
+                open(std::make_unique<CampaignScreen>(ctx_, CampaignScreen::kPageDebriefing, b));
+                break;
+            case game::kFrontEndTraining:
+                open(std::make_unique<TrainingSelectScreen>(ctx_));
+                break;
+            case game::kFrontEndMovies:
+                // Modus 4 (seit der Vorbereitung von Welle 7): Filmbildschirm 0x32 mit dem ersten Film der Videotabelle
+                // (b = 0); jeder weitere nach Art 5 Fall 6 unten. Ohne Filmspieler überspringt der Bildschirm den Film.
+                open(std::make_unique<MovieScreen>(ctx_.host.movie_output(), 0));
+                break;
+            default:
+                // ABWEICHUNG: Modus 2 und unbekannte Modi legen im Original nichts an (Front End ohne Bildschirm).
+                log::warn("Front End: unbekannter Modus %lld, Hauptmenü", static_cast<long long>(mode));
                 open_main_menu();
                 break;
-            }
-            open(std::make_unique<CampaignScreen>(ctx_, CampaignScreen::kPageDebriefing, b));
-            break;
-        case game::kFrontEndTraining:
-            open(std::make_unique<TrainingSelectScreen>(ctx_));
-            break;
-        case game::kFrontEndMovies:
-            // Modus 4 (seit der Vorbereitung von Welle 7): Filmbildschirm 0x32 mit dem ersten Film der Videotabelle
-            // (b = 0); jeder weitere nach Art 5 Fall 6 unten. Ohne Filmspieler überspringt der Bildschirm den Film.
-            open(std::make_unique<MovieScreen>(ctx_.host.movie_output(), 0));
-            break;
-        default:
-            // ABWEICHUNG: Modus 2 und unbekannte Modi legen im Original nichts an (Front End ohne Bildschirm).
-            log::warn("Front End: unbekannter Modus %lld, Hauptmenü", static_cast<long long>(mode));
-            open_main_menu();
-            break;
         }
     }
 
     void on_child_closed(int child_kind, int64_t result) override {
         switch (child_kind) {
-        case MainMenuScreen::kKind:
-            main_menu_result(result);
-            break;
-        case NewPlatoonScreen::kKind:
-            if (result == 1) {
-                // platoon_new_from_template_4af050(Block +0x20): Level 0x56d458, Namen aus der Vorlage; dann fn_4afa00
-                // nach 0x5bb1a8 (inplay.plt, 0x5bb1a4 ist 0 seit dem Hauptmenü) und 0x27.
-                ctx_.campaign.training = false;
-                ctx_.campaign.platoon = ctx_.new_campaign_platoon();
-                ctx_.campaign.level = ctx_.campaign.platoon->current_level;
-                if (ctx_.campaign.level.empty()) ctx_.campaign.level = std::string(kNewPlatoonLevel);
-                ctx_.write_platoon(*ctx_.campaign.platoon);
-                open_overview();
-            } else {
-                open_main_menu();
-            }
-            break;
-        case LoadSaveScreen::kKind:
-            // Original: 0xa4, 0xa6, 0xa7 laden inplay.plt neu (Fall 0 von 0x23). inplay.plt ist dort immer der laufende
-            // Zug (geschrieben bei NP_OK, beim Laden kopiert); hier lebt er im Speicher, LoadSaveScreen setzt ihn beim
-            // Laden.
-            if (result == kLoadCancel) {
-                overview_result(kOverviewBack);
-            } else {
-                open_overview();
-            }
-            break;
-        case OverviewScreen::kKind:
-            overview_result(result);
-            break;
-        case CampaignScreen::kKind:
-            if (result == kLaunchTeam) {
-                launch();
-            } else {
-                open_overview();  // 0xa, 0x11: Zug neu laden (hier unverändert im Speicher), 0x27
-            }
-            break;
-        case TrainingSelectScreen::kKind:
-            if (result >= kTraining1 && result <= kTraining4) {
-                const auto names = ctx_.host.training_levels();
-                const size_t k = static_cast<size_t>(result - kTraining1);
-                if (k >= names.size()) {
-                    log::error("Front End: kein Level für Trainingsknopf %lld", static_cast<long long>(result));
-                    open(std::make_unique<TrainingSelectScreen>(ctx_));
-                    break;
-                }
-                // 0x5bb1a4 = 1, 0x5bb1a8 = "platoons/training.plt", platoon_new_preset_4af160(0x58bf4c[Kennung]),
-                // fn_4afa00, 0x27. Der Level kommt aus der Vorlage; die Trainingsliste des Hosts ist dieselbe
-                // Reihenfolge (mission/level_table.cpp) und bleibt Rückfall, wenn der Zug nicht entsteht.
-                ctx_.campaign = CampaignState{};
-                ctx_.campaign.training = true;
-                ctx_.campaign.level = std::string(names[k]);
-                if (auto p = ctx_.new_training_platoon(kTrainingPresets[k])) {
-                    ctx_.campaign.platoon = std::move(*p);
-                    if (!ctx_.campaign.platoon->current_level.empty())
-                        ctx_.campaign.level = ctx_.campaign.platoon->current_level;
+            case MainMenuScreen::kKind:
+                main_menu_result(result);
+                break;
+            case NewPlatoonScreen::kKind:
+                if (result == 1) {
+                    // platoon_new_from_template_4af050(Block +0x20): Level 0x56d458, Namen aus der Vorlage; dann
+                    // fn_4afa00 nach 0x5bb1a8 (inplay.plt, 0x5bb1a4 ist 0 seit dem Hauptmenü) und 0x27.
+                    ctx_.campaign.training = false;
+                    ctx_.campaign.platoon = ctx_.new_campaign_platoon();
+                    ctx_.campaign.level = ctx_.campaign.platoon->current_level;
+                    if (ctx_.campaign.level.empty()) ctx_.campaign.level = std::string(kNewPlatoonLevel);
                     ctx_.write_platoon(*ctx_.campaign.platoon);
+                    open_overview();
+                } else {
+                    open_main_menu();
                 }
-                open_overview();
-            } else {
+                break;
+            case LoadSaveScreen::kKind:
+                // Original: 0xa4, 0xa6, 0xa7 laden inplay.plt neu (Fall 0 von 0x23). inplay.plt ist dort immer der
+                // laufende Zug (geschrieben bei NP_OK, beim Laden kopiert); hier lebt er im Speicher, LoadSaveScreen
+                // setzt ihn beim Laden.
+                if (result == kLoadCancel) {
+                    overview_result(kOverviewBack);
+                } else {
+                    open_overview();
+                }
+                break;
+            case OverviewScreen::kKind:
+                overview_result(result);
+                break;
+            case CampaignScreen::kKind:
+                if (result == kLaunchTeam) {
+                    launch();
+                } else {
+                    open_overview();  // 0xa, 0x11: Zug neu laden (hier unverändert im Speicher), 0x27
+                }
+                break;
+            case TrainingSelectScreen::kKind:
+                if (result >= kTraining1 && result <= kTraining4) {
+                    const auto names = ctx_.host.training_levels();
+                    const size_t k = static_cast<size_t>(result - kTraining1);
+                    if (k >= names.size()) {
+                        log::error("Front End: kein Level für Trainingsknopf %lld", static_cast<long long>(result));
+                        open(std::make_unique<TrainingSelectScreen>(ctx_));
+                        break;
+                    }
+                    // 0x5bb1a4 = 1, 0x5bb1a8 = "platoons/training.plt", platoon_new_preset_4af160(0x58bf4c[Kennung]),
+                    // fn_4afa00, 0x27. Der Level kommt aus der Vorlage; die Trainingsliste des Hosts ist dieselbe
+                    // Reihenfolge (mission/level_table.cpp) und bleibt Rückfall, wenn der Zug nicht entsteht.
+                    ctx_.campaign = CampaignState{};
+                    ctx_.campaign.training = true;
+                    ctx_.campaign.level = std::string(names[k]);
+                    if (auto p = ctx_.new_training_platoon(kTrainingPresets[k])) {
+                        ctx_.campaign.platoon = std::move(*p);
+                        if (!ctx_.campaign.platoon->current_level.empty())
+                            ctx_.campaign.level = ctx_.campaign.platoon->current_level;
+                        ctx_.write_platoon(*ctx_.campaign.platoon);
+                    }
+                    open_overview();
+                } else {
+                    open_main_menu();
+                }
+                break;
+            case MovieScreen::kKind:
+                // Fall 6: 0 -> 0x32 mit b = 1, 1 -> 0x32 mit b = 2, sonst (2) -> 0x23.
+                if (result >= 0 && result + 1 < video::kIntroMovieCount)
+                    open(std::make_unique<MovieScreen>(ctx_.host.movie_output(), static_cast<int>(result) + 1));
+                else
+                    open_main_menu();
+                break;
+            case OptionsScreen::kKind:
                 open_main_menu();
-            }
-            break;
-        case MovieScreen::kKind:
-            // Fall 6: 0 -> 0x32 mit b = 1, 1 -> 0x32 mit b = 2, sonst (2) -> 0x23.
-            if (result >= 0 && result + 1 < video::kIntroMovieCount)
-                open(std::make_unique<MovieScreen>(ctx_.host.movie_output(), static_cast<int>(result) + 1));
-            else
-                open_main_menu();
-            break;
-        case OptionsScreen::kKind:
-            open_main_menu();
-            break;
-        default:
-            break;
+                break;
+            default:
+                break;
         }
     }
 
@@ -204,58 +205,59 @@ private:
 
     void main_menu_result(int64_t result) {
         switch (result) {
-        case kContinueGame:
-            if (load_inplay()) {
-                open_overview();
-            } else {
-                open_main_menu();
-            }
-            break;
-        case kNewGame:
-            open(std::make_unique<NewPlatoonScreen>(ctx_));
-            break;
-        case kLoadGame:
-            open(std::make_unique<LoadSaveScreen>(ctx_, false));
-            break;
-        case kGameOptions:
-            open(std::make_unique<OptionsScreen>(ctx_));
-            break;
-        case kExitGame:
-            if (ctx_.finish) ctx_.finish(game::kFrontEndQuit);
-            break;
-        case kTraining:
-            open(std::make_unique<TrainingSelectScreen>(ctx_));
-            break;
-        default:
-            break;
+            case kContinueGame:
+                if (load_inplay()) {
+                    open_overview();
+                } else {
+                    open_main_menu();
+                }
+                break;
+            case kNewGame:
+                open(std::make_unique<NewPlatoonScreen>(ctx_));
+                break;
+            case kLoadGame:
+                open(std::make_unique<LoadSaveScreen>(ctx_, false));
+                break;
+            case kGameOptions:
+                open(std::make_unique<OptionsScreen>(ctx_));
+                break;
+            case kExitGame:
+                if (ctx_.finish) ctx_.finish(game::kFrontEndQuit);
+                break;
+            case kTraining:
+                open(std::make_unique<TrainingSelectScreen>(ctx_));
+                break;
+            default:
+                break;
         }
     }
 
     void overview_result(int64_t result) {
         switch (result) {
-        case kOverviewSave:
-            // Original gibt den Zug frei und lädt ihn nach dem Speichern aus inplay.plt neu; hier bleibt er im Speicher.
-            open(std::make_unique<LoadSaveScreen>(ctx_, true));
-            break;
-        case kOverviewLaunch:
-            if (files::iequals(ctx_.campaign.level, kEndgameLevel)) {
-                launch();
-            } else {
-                open(std::make_unique<CampaignScreen>(ctx_, CampaignScreen::kPageBriefing));
+            case kOverviewSave:
+                // Original gibt den Zug frei und lädt ihn nach dem Speichern aus inplay.plt neu; hier bleibt er im
+                // Speicher.
+                open(std::make_unique<LoadSaveScreen>(ctx_, true));
+                break;
+            case kOverviewLaunch:
+                if (files::iequals(ctx_.campaign.level, kEndgameLevel)) {
+                    launch();
+                } else {
+                    open(std::make_unique<CampaignScreen>(ctx_, CampaignScreen::kPageBriefing));
+                }
+                break;
+            case kOverviewBack: {
+                const bool training = ctx_.campaign.training;
+                ctx_.campaign.platoon.reset();
+                if (training) {
+                    open(std::make_unique<TrainingSelectScreen>(ctx_));
+                } else {
+                    open_main_menu();
+                }
+                break;
             }
-            break;
-        case kOverviewBack: {
-            const bool training = ctx_.campaign.training;
-            ctx_.campaign.platoon.reset();
-            if (training) {
-                open(std::make_unique<TrainingSelectScreen>(ctx_));
-            } else {
-                open_main_menu();
-            }
-            break;
-        }
-        default:
-            break;
+            default:
+                break;
         }
     }
 
@@ -280,14 +282,14 @@ public:
 
     int64_t on_message(TaskKernel& k, Msg msg, const MsgArgs& args) override {
         switch (msg) {
-        case Msg::Create:
-            create(k, args);
-            break;
-        case Msg::Destroy:
-            shut_down();
-            break;
-        default:
-            break;
+            case Msg::Create:
+                create(k, args);
+                break;
+            case Msg::Destroy:
+                shut_down();
+                break;
+            default:
+                break;
         }
         return 0;
     }
@@ -297,7 +299,7 @@ private:
         ctx_ = std::make_unique<FrontEndContext>(host_);
         const TaskId self = id();
         ctx_->finish = [&k, self](int64_t result) { k.finish(self, result); };
-        ctx_->stop_music();  // sound_stream_close_all_4f5230
+        ctx_->stop_music();                // sound_stream_close_all_4f5230
         host_.load_effects(kEffectGroup);  // sound_table_597c80_by_mask_4f4550(8)
         effects_loaded_ = true;
         screens_ = host_.make_screens();

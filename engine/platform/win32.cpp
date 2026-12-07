@@ -37,10 +37,10 @@ struct Window::Impl {
     wchar_t high_surrogate = 0;
     // Fenstermodus
     WindowMode mode = WindowMode::Windowed;
-    bool mode_changed = false;       // exklusiver Moduswechsel gerade aktiv
-    DEVMODEA exclusive_mode = {};    // gewählter Modus für die Rückkehr nach Alt+Tab
+    bool mode_changed = false;        // exklusiver Moduswechsel gerade aktiv
+    DEVMODEA exclusive_mode = {};     // gewählter Modus für die Rückkehr nach Alt+Tab
     char device[CCHDEVICENAME] = {};  // Bildschirm des exklusiven Modus
-    WINDOWPLACEMENT placement = {};  // Lage im Fenster vor randlos oder exklusiv
+    WINDOWPLACEMENT placement = {};   // Lage im Fenster vor randlos oder exklusiv
     // Alt+Enter: dessen Enter kommt nicht an, auch nicht beim Loslassen
     Key swallowed_enter = Key::Unknown;
     // Mausfang (set_mouse_clip)
@@ -315,188 +315,197 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (!w) return DefWindowProcW(hwnd, msg, wparam, lparam);
 
     switch (msg) {
-    case WM_CLOSE: {
-        Event e;
-        e.type = EventType::Quit;
-        w->push(e);
-        w->quit = true;
-        return 0;
-    }
-    case WM_KEYDOWN:
-    case WM_SYSKEYDOWN: {
-        if (msg == WM_SYSKEYDOWN && wparam == VK_F4) break;  // Alt+F4: DefWindowProc schickt WM_CLOSE
-        Event e;
-        e.type = EventType::KeyDown;
-        e.key = key_from_lparam(wparam, lparam);
-        e.repeat = (lparam >> 30) & 1;
-        // Alt+Enter (Bit 29 = Alt): einmal je Druck umschalten, das Enter kommt im Spiel nicht an (Handbuch 7). Im
-        // Hintergrundmodus ohne Wirkung.
-        if (msg == WM_SYSKEYDOWN && wparam == VK_RETURN && ((lparam >> 29) & 1)) {
-            if (!e.repeat && w->config.activate) push_type(*w, EventType::DisplayToggle);
-            w->swallowed_enter = e.key;
-            return 0;
-        }
-        if (e.key == w->swallowed_enter) {
-            if (e.repeat) return 0;  // Alt vor Enter losgelassen
-            w->swallowed_enter = Key::Unknown;
-        }
-        w->push(e);
-        return 0;
-    }
-    case WM_KEYUP:
-    case WM_SYSKEYUP: {
-        Event e;
-        e.type = EventType::KeyUp;
-        e.key = key_from_lparam(wparam, lparam);
-        if (e.key != Key::Unknown && e.key == w->swallowed_enter) {
-            w->swallowed_enter = Key::Unknown;
-            return 0;
-        }
-        w->push(e);
-        return 0;
-    }
-    case WM_SYSCHAR:
-        if (wparam == VK_RETURN) return 0;  // sonst Warnton
-        break;
-    case WM_CHAR: {
-        const auto unit = static_cast<wchar_t>(wparam);
-        uint32_t cp = unit;
-        if (unit >= 0xD800 && unit < 0xDC00) {
-            w->high_surrogate = unit;
-            return 0;
-        }
-        if (unit >= 0xDC00 && unit < 0xE000) {
-            if (!w->high_surrogate) return 0;
-            cp = 0x10000 + ((static_cast<uint32_t>(w->high_surrogate) - 0xD800) << 10) + (unit - 0xDC00);
-        }
-        w->high_surrogate = 0;
-        if (cp < 0x20 || cp == 0x7F) return 0;  // Steuerzeichen kommen als KeyDown
-        Event e;
-        e.type = EventType::Text;
-        e.codepoint = cp;
-        w->push(e);
-        return 0;
-    }
-    case WM_MOUSEMOVE: w->push(mouse_event(EventType::MouseMove, lparam, 0)); return 0;
-    case WM_LBUTTONDOWN:
-    case WM_RBUTTONDOWN:
-    case WM_MBUTTONDOWN: {
-        const uint8_t b = msg == WM_LBUTTONDOWN ? MouseLeft : msg == WM_RBUTTONDOWN ? MouseRight : MouseMiddle;
-        SetCapture(hwnd);
-        w->push(mouse_event(EventType::MouseDown, lparam, b));
-        return 0;
-    }
-    case WM_LBUTTONUP:
-    case WM_RBUTTONUP:
-    case WM_MBUTTONUP: {
-        const uint8_t b = msg == WM_LBUTTONUP ? MouseLeft : msg == WM_RBUTTONUP ? MouseRight : MouseMiddle;
-        w->push(mouse_event(EventType::MouseUp, lparam, b));
-        if (!w->input.buttons) ReleaseCapture();
-        return 0;
-    }
-    case WM_MOUSEWHEEL: {
-        w->wheel_rest += GET_WHEEL_DELTA_WPARAM(wparam);
-        const int steps = w->wheel_rest / WHEEL_DELTA;
-        if (steps) {
-            w->wheel_rest -= steps * WHEEL_DELTA;
+        case WM_CLOSE: {
             Event e;
-            e.type = EventType::MouseWheel;
-            e.wheel = steps;
-            e.x = w->input.mouse_x;
-            e.y = w->input.mouse_y;
+            e.type = EventType::Quit;
             w->push(e);
+            w->quit = true;
+            return 0;
         }
-        return 0;
-    }
-    case WM_INPUT: {
-        RAWINPUT ri;
-        UINT size = sizeof ri;
-        if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam), RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) !=
-                static_cast<UINT>(-1) &&
-            ri.header.dwType == RIM_TYPEMOUSE) {
-            handle_raw_mouse(*w, ri.data.mouse);
-        }
-        break;  // DefWindowProc gibt die Rohdaten frei (Vorgabe der Win32-Doku zu WM_INPUT)
-    }
-    case WM_SETCURSOR:
-        // Original: main_wndproc 0x4021b0 versteckt den Systemzeiger mit SetCursor(nullptr) bei WM_ACTIVATE,
-        // create_main_window 0x401fe0 registriert die Klasse ohne Zeiger. Hier nur über dem Inhalt, damit Rahmen
-        // und Titelleiste im Fenster bedienbar bleiben.
-        if (w->cursor_mode != CursorMode::Normal && reinterpret_cast<HWND>(wparam) == hwnd &&
-            LOWORD(lparam) == HTCLIENT) {
-            SetCursor(nullptr);
-            return TRUE;
-        }
-        break;
-    case WM_SETFOCUS:
-    case WM_KILLFOCUS: {
-        w->has_focus = msg == WM_SETFOCUS;
-        w->abs_valid = false;
-        w->swallowed_enter = Key::Unknown;
-        // Captured: beim Fokusverlust lösen, beim Fokusgewinn wieder setzen. Der Mausfang wird beim Verlust vergessen.
-        if (msg == WM_KILLFOCUS) release_mouse_clip(*w);
-        else update_clip(*w);
-        push_type(*w, msg == WM_SETFOCUS ? EventType::FocusGained : EventType::FocusLost);
-        return 0;
-    }
-    case WM_ACTIVATE:
-        if (LOWORD(wparam) == WA_INACTIVE) release_mouse_clip(*w);
-        break;  // DefWindowProc setzt beim Aktivieren den Fokus
-    case WM_ENTERSIZEMOVE:
-        // Fenster ziehen oder Größe ändern: Fang lösen und über FocusLost entschärfen (platform.h).
-        w->in_size_move = true;
-        release_mouse_clip(*w);
-        push_type(*w, EventType::FocusLost);
-        break;
-    case WM_EXITSIZEMOVE:
-        w->in_size_move = false;
-        update_clip(*w);
-        if (w->has_focus) push_type(*w, EventType::FocusGained);
-        break;
-    case WM_MOVE:
-        update_clip(*w);
-        return 0;
-    case WM_ACTIVATEAPP:
-        if (!wparam) release_mouse_clip(*w);
-        // Exklusiv: beim Wegschalten Desktop-Modus zurück und minimieren, beim Zurückkommen über eine nachgereichte
-        // Nachricht wieder umstellen, nicht verschachtelt im Aktivierungsaufruf (Handbuch 7).
-        if (w->mode == WindowMode::Fullscreen && w->config.visible) {
-            if (!wparam && w->mode_changed) {
-                restore_desktop(*w);
-                ShowWindow(hwnd, SW_MINIMIZE);
-            } else if (wparam && !w->mode_changed) {
-                PostMessageW(hwnd, kMsgReenterFullscreen, 0, 0);
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN: {
+            if (msg == WM_SYSKEYDOWN && wparam == VK_F4) break;  // Alt+F4: DefWindowProc schickt WM_CLOSE
+            Event e;
+            e.type = EventType::KeyDown;
+            e.key = key_from_lparam(wparam, lparam);
+            e.repeat = (lparam >> 30) & 1;
+            // Alt+Enter (Bit 29 = Alt): einmal je Druck umschalten, das Enter kommt im Spiel nicht an (Handbuch 7). Im
+            // Hintergrundmodus ohne Wirkung.
+            if (msg == WM_SYSKEYDOWN && wparam == VK_RETURN && ((lparam >> 29) & 1)) {
+                if (!e.repeat && w->config.activate) push_type(*w, EventType::DisplayToggle);
+                w->swallowed_enter = e.key;
+                return 0;
             }
-        }
-        break;
-    case kMsgReenterFullscreen:
-        if (w->mode == WindowMode::Fullscreen && !w->mode_changed) {
-            w->mode_changed = apply_exclusive(*w, CDS_FULLSCREEN);
-            ShowWindow(hwnd, SW_RESTORE);
-            cover_monitor(*w);
-        }
-        return 0;
-    case WM_SIZE:
-        if (wparam != SIZE_MINIMIZED) {
-            w->width = LOWORD(lparam);
-            w->height = HIWORD(lparam);
-            Event e;
-            e.type = EventType::Resized;
-            e.x = w->width;
-            e.y = w->height;
+            if (e.key == w->swallowed_enter) {
+                if (e.repeat) return 0;  // Alt vor Enter losgelassen
+                w->swallowed_enter = Key::Unknown;
+            }
             w->push(e);
-            update_clip(*w);
-        } else {
-            release_mouse_clip(*w);
-            push_type(*w, EventType::FocusLost);  // minimiert (platform.h)
+            return 0;
         }
-        return 0;
-    case WM_SYSCOMMAND:
-        if ((wparam & 0xFFF0) == SC_KEYMENU) return 0;  // Alt öffnet kein Menü (sonst hält das Spiel an)
-        if (w->mode != WindowMode::Windowed && ((wparam & 0xFFF0) == SC_SCREENSAVE || (wparam & 0xFFF0) == SC_MONITORPOWER)) return 0;
-        break;
-    case WM_ERASEBKGND: return 1;
-    default: break;
+        case WM_KEYUP:
+        case WM_SYSKEYUP: {
+            Event e;
+            e.type = EventType::KeyUp;
+            e.key = key_from_lparam(wparam, lparam);
+            if (e.key != Key::Unknown && e.key == w->swallowed_enter) {
+                w->swallowed_enter = Key::Unknown;
+                return 0;
+            }
+            w->push(e);
+            return 0;
+        }
+        case WM_SYSCHAR:
+            if (wparam == VK_RETURN) return 0;  // sonst Warnton
+            break;
+        case WM_CHAR: {
+            const auto unit = static_cast<wchar_t>(wparam);
+            uint32_t cp = unit;
+            if (unit >= 0xD800 && unit < 0xDC00) {
+                w->high_surrogate = unit;
+                return 0;
+            }
+            if (unit >= 0xDC00 && unit < 0xE000) {
+                if (!w->high_surrogate) return 0;
+                cp = 0x10000 + ((static_cast<uint32_t>(w->high_surrogate) - 0xD800) << 10) + (unit - 0xDC00);
+            }
+            w->high_surrogate = 0;
+            if (cp < 0x20 || cp == 0x7F) return 0;  // Steuerzeichen kommen als KeyDown
+            Event e;
+            e.type = EventType::Text;
+            e.codepoint = cp;
+            w->push(e);
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            w->push(mouse_event(EventType::MouseMove, lparam, 0));
+            return 0;
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN:
+        case WM_MBUTTONDOWN: {
+            const uint8_t b = msg == WM_LBUTTONDOWN ? MouseLeft : msg == WM_RBUTTONDOWN ? MouseRight : MouseMiddle;
+            SetCapture(hwnd);
+            w->push(mouse_event(EventType::MouseDown, lparam, b));
+            return 0;
+        }
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP:
+        case WM_MBUTTONUP: {
+            const uint8_t b = msg == WM_LBUTTONUP ? MouseLeft : msg == WM_RBUTTONUP ? MouseRight : MouseMiddle;
+            w->push(mouse_event(EventType::MouseUp, lparam, b));
+            if (!w->input.buttons) ReleaseCapture();
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            w->wheel_rest += GET_WHEEL_DELTA_WPARAM(wparam);
+            const int steps = w->wheel_rest / WHEEL_DELTA;
+            if (steps) {
+                w->wheel_rest -= steps * WHEEL_DELTA;
+                Event e;
+                e.type = EventType::MouseWheel;
+                e.wheel = steps;
+                e.x = w->input.mouse_x;
+                e.y = w->input.mouse_y;
+                w->push(e);
+            }
+            return 0;
+        }
+        case WM_INPUT: {
+            RAWINPUT ri;
+            UINT size = sizeof ri;
+            if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam), RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) !=
+                    static_cast<UINT>(-1) &&
+                ri.header.dwType == RIM_TYPEMOUSE) {
+                handle_raw_mouse(*w, ri.data.mouse);
+            }
+            break;  // DefWindowProc gibt die Rohdaten frei (Vorgabe der Win32-Doku zu WM_INPUT)
+        }
+        case WM_SETCURSOR:
+            // Original: main_wndproc 0x4021b0 versteckt den Systemzeiger mit SetCursor(nullptr) bei WM_ACTIVATE,
+            // create_main_window 0x401fe0 registriert die Klasse ohne Zeiger. Hier nur über dem Inhalt, damit Rahmen
+            // und Titelleiste im Fenster bedienbar bleiben.
+            if (w->cursor_mode != CursorMode::Normal && reinterpret_cast<HWND>(wparam) == hwnd &&
+                LOWORD(lparam) == HTCLIENT) {
+                SetCursor(nullptr);
+                return TRUE;
+            }
+            break;
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS: {
+            w->has_focus = msg == WM_SETFOCUS;
+            w->abs_valid = false;
+            w->swallowed_enter = Key::Unknown;
+            // Captured: beim Fokusverlust lösen, beim Fokusgewinn wieder setzen. Der Mausfang wird beim Verlust
+            // vergessen.
+            if (msg == WM_KILLFOCUS)
+                release_mouse_clip(*w);
+            else
+                update_clip(*w);
+            push_type(*w, msg == WM_SETFOCUS ? EventType::FocusGained : EventType::FocusLost);
+            return 0;
+        }
+        case WM_ACTIVATE:
+            if (LOWORD(wparam) == WA_INACTIVE) release_mouse_clip(*w);
+            break;  // DefWindowProc setzt beim Aktivieren den Fokus
+        case WM_ENTERSIZEMOVE:
+            // Fenster ziehen oder Größe ändern: Fang lösen und über FocusLost entschärfen (platform.h).
+            w->in_size_move = true;
+            release_mouse_clip(*w);
+            push_type(*w, EventType::FocusLost);
+            break;
+        case WM_EXITSIZEMOVE:
+            w->in_size_move = false;
+            update_clip(*w);
+            if (w->has_focus) push_type(*w, EventType::FocusGained);
+            break;
+        case WM_MOVE:
+            update_clip(*w);
+            return 0;
+        case WM_ACTIVATEAPP:
+            if (!wparam) release_mouse_clip(*w);
+            // Exklusiv: beim Wegschalten Desktop-Modus zurück und minimieren, beim Zurückkommen über eine nachgereichte
+            // Nachricht wieder umstellen, nicht verschachtelt im Aktivierungsaufruf (Handbuch 7).
+            if (w->mode == WindowMode::Fullscreen && w->config.visible) {
+                if (!wparam && w->mode_changed) {
+                    restore_desktop(*w);
+                    ShowWindow(hwnd, SW_MINIMIZE);
+                } else if (wparam && !w->mode_changed) {
+                    PostMessageW(hwnd, kMsgReenterFullscreen, 0, 0);
+                }
+            }
+            break;
+        case kMsgReenterFullscreen:
+            if (w->mode == WindowMode::Fullscreen && !w->mode_changed) {
+                w->mode_changed = apply_exclusive(*w, CDS_FULLSCREEN);
+                ShowWindow(hwnd, SW_RESTORE);
+                cover_monitor(*w);
+            }
+            return 0;
+        case WM_SIZE:
+            if (wparam != SIZE_MINIMIZED) {
+                w->width = LOWORD(lparam);
+                w->height = HIWORD(lparam);
+                Event e;
+                e.type = EventType::Resized;
+                e.x = w->width;
+                e.y = w->height;
+                w->push(e);
+                update_clip(*w);
+            } else {
+                release_mouse_clip(*w);
+                push_type(*w, EventType::FocusLost);  // minimiert (platform.h)
+            }
+            return 0;
+        case WM_SYSCOMMAND:
+            if ((wparam & 0xFFF0) == SC_KEYMENU) return 0;  // Alt öffnet kein Menü (sonst hält das Spiel an)
+            if (w->mode != WindowMode::Windowed &&
+                ((wparam & 0xFFF0) == SC_SCREENSAVE || (wparam & 0xFFF0) == SC_MONITORPOWER))
+                return 0;
+            break;
+        case WM_ERASEBKGND:
+            return 1;
+        default:
+            break;
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
@@ -528,7 +537,9 @@ const char* gl_string(GLenum name) {
 }  // namespace
 
 Window::Window() : impl_(std::make_unique<Impl>()) {}
-Window::~Window() { close(); }
+Window::~Window() {
+    close();
+}
 
 bool Window::open(const WindowConfig& config) {
     close();
@@ -585,8 +596,10 @@ bool Window::open(const WindowConfig& config) {
     // config.visible = false (kopflos): nie zeigen. Hintergrund: ohne Aktivierung ganz nach hinten. Über SetWindowPos,
     // weil Windows das erste ShowWindow eines Prozesses durch die Angabe des Aufrufers ersetzt (Handbuch 18).
     if (config.visible) {
-        if (config.activate) ShowWindow(hwnd, SW_SHOW);
-        else SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        if (config.activate)
+            ShowWindow(hwnd, SW_SHOW);
+        else
+            SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     w.has_focus = GetFocus() == hwnd;
     w.raw_input = register_raw_mouse(hwnd);  // ohne Raw Input läuft alles andere weiter, nur MouseDelta fehlt
@@ -621,7 +634,9 @@ void Window::close() {
     w.timer_period = false;
 }
 
-bool Window::is_open() const { return impl_->hwnd != nullptr; }
+bool Window::is_open() const {
+    return impl_->hwnd != nullptr;
+}
 
 bool Window::pump() {
     MSG msg;
@@ -647,9 +662,13 @@ bool Window::poll_event(Event& out) {
     return true;
 }
 
-const InputState& Window::input() const { return impl_->input; }
+const InputState& Window::input() const {
+    return impl_->input;
+}
 
-void Window::swap() { SwapBuffers(impl_->hdc); }
+void Window::swap() {
+    SwapBuffers(impl_->hdc);
+}
 
 void Window::set_vsync(bool on) {
     using SwapInterval = BOOL(WINAPI*)(int);
@@ -662,7 +681,9 @@ bool Window::set_fullscreen(bool on) {
 }
 
 // Randlos und exklusiv gelten beide als Vollbild.
-bool Window::fullscreen() const { return impl_->mode != WindowMode::Windowed; }
+bool Window::fullscreen() const {
+    return impl_->mode != WindowMode::Windowed;
+}
 
 bool Window::set_window_mode(WindowMode mode) {
     Impl& w = *impl_;
@@ -682,8 +703,10 @@ bool Window::set_window_mode(WindowMode mode) {
                      SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | (w.config.visible ? 0 : SWP_NOACTIVATE));
         // Zurück mit der letzten Lage und Größe.
         WINDOWPLACEMENT p = w.placement;
-        if (!w.config.visible) p.showCmd = SW_HIDE;
-        else if (p.showCmd == SW_SHOWMINIMIZED) p.showCmd = SW_SHOWNORMAL;
+        if (!w.config.visible)
+            p.showCmd = SW_HIDE;
+        else if (p.showCmd == SW_SHOWMINIMIZED)
+            p.showCmd = SW_SHOWNORMAL;
         SetWindowPlacement(w.hwnd, &p);
         w.mode = mode;
     } else {
@@ -698,7 +721,9 @@ bool Window::set_window_mode(WindowMode mode) {
     return true;
 }
 
-WindowMode Window::window_mode() const { return impl_->mode; }
+WindowMode Window::window_mode() const {
+    return impl_->mode;
+}
 
 void Window::set_mouse_clip(const int* rect) {
     Impl& w = *impl_;
@@ -743,7 +768,9 @@ bool Window::center() {
     return true;
 }
 
-GlInfo Window::gl_info() const { return {gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION)}; }
+GlInfo Window::gl_info() const {
+    return {gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION)};
+}
 
 // Hidden und Captured verstecken den Zeiger über WM_SETCURSOR, Captured beschränkt ihn zusätzlich per ClipCursor
 // auf den Inhalt, solange das Fenster den Fokus hat. Vorbild Captured: die Maus des Originals läuft exklusiv im
@@ -757,7 +784,9 @@ void Window::set_cursor_mode(CursorMode mode) {
     update_cursor_now(w);
 }
 
-CursorMode Window::cursor_mode() const { return impl_->cursor_mode; }
+CursorMode Window::cursor_mode() const {
+    return impl_->cursor_mode;
+}
 
 // Alle Modi des Hauptbildschirms über EnumDisplaySettingsA (gibt es seit Windows 95). Windows listet viele Modi
 // mehrfach (Ausrichtung, Skalierung, Ausgabeart); doppelte fallen weg. Sortiert nach Breite, Höhe, Farbtiefe, Hz wie
@@ -773,7 +802,8 @@ std::vector<DisplayMode> display_modes() {
         m.width = static_cast<int>(dm.dmPelsWidth);
         m.height = static_cast<int>(dm.dmPelsHeight);
         m.bits = static_cast<int>(dm.dmBitsPerPel);
-        m.hz = dm.dmDisplayFrequency > 1 ? static_cast<int>(dm.dmDisplayFrequency) : 0;  // 0 und 1: Vorgabe der Hardware
+        m.hz =
+            dm.dmDisplayFrequency > 1 ? static_cast<int>(dm.dmDisplayFrequency) : 0;  // 0 und 1: Vorgabe der Hardware
         out.push_back(m);
     }
     auto key = [](const DisplayMode& m) { return std::make_tuple(m.width, m.height, m.bits, m.hz); };
@@ -797,4 +827,6 @@ void* gl_proc(const char* name) {
 }  // namespace restta::platform
 
 // Einstieg: die CRT zerlegt die Kommandozeile auch für WinMain-Programme in __argc/__argv.
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) { return restta_main(__argc, __argv); }
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    return restta_main(__argc, __argv);
+}

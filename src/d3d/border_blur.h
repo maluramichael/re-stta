@@ -30,7 +30,8 @@ struct Channel {
 struct Format {
     Channel r, g, b;
     int bytes = 4;
-    Format(uint32_t rm, uint32_t gm, uint32_t bm, int bits_per_pixel) : r(rm), g(gm), b(bm), bytes(bits_per_pixel / 8) {}
+    Format(uint32_t rm, uint32_t gm, uint32_t bm, int bits_per_pixel)
+        : r(rm), g(gm), b(bm), bytes(bits_per_pixel / 8) {}
     uint32_t read(const uint8_t* p) const {
         uint32_t v = 0;
         std::memcpy(&v, p, bytes == 2 ? 2 : 4);

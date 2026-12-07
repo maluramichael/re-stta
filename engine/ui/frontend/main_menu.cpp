@@ -44,6 +44,8 @@ void MainMenuScreen::draw(Canvas& canvas) const {
     draw_text(canvas, version_line(), 320.0f, y, FontId::TextBlocks, TextAlign::Right, 0xffffffff);
 }
 
-std::string MainMenuScreen::version_line() { return format_line(kVersionFormat, kBuildVersion); }
+std::string MainMenuScreen::version_line() {
+    return format_line(kVersionFormat, kBuildVersion);
+}
 
 }  // namespace restta::ui::frontend

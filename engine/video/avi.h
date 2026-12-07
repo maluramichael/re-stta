@@ -2,13 +2,13 @@
 // Durchlauf durch movi) und einzelne Chunks je Strom über files::Stream, ohne die Datei ganz zu laden.
 //
 // Belege: Das Original liest AVIs nicht selbst. Die D3D.dll öffnet sie über DirectShow (video_stream_open 0x10015250,
-// AMMultiMediaStream) und holt je Takt ein Bild (video_frame_update 0x10015580), docs/engine/ton-video.md 3.8. Aufbau und
-// Formate der drei Videos der Installation (fmv/*.avi) stehen in ton-video.md 2.7; der Datentest in
+// AMMultiMediaStream) und holt je Takt ein Bild (video_frame_update 0x10015580), docs/engine/ton-video.md 3.8. Aufbau
+// und Formate der drei Videos der Installation (fmv/*.avi) stehen in ton-video.md 2.7; der Datentest in
 // engine/tests/video/test_avi.cpp prüft sie.
 //
 // ABWEICHUNG von der Skizze in ton-video.md 4.2 (AviReader über der ganzen Datei im Speicher): AviFile liest über
-// files::Stream nur Kopf und Index; Chunks holt read_chunk einzeln. Das größte Video hat 25 MB, ein Film braucht aber je
-// Bild nur einen Chunk.
+// files::Stream nur Kopf und Index; Chunks holt read_chunk einzeln. Das größte Video hat 25 MB, ein Film braucht aber
+// je Bild nur einen Chunk.
 //
 // Fehlermodell: Was ohne Kopf, Ströme oder movi nicht lesbar ist, liefert einen Fehlertext. Kaputte Längen (über das
 // Ende der Datei oder des Elternblocks), fehlende Füllbytes, unpassende Indexeinträge und fehlende Formate übersteht
@@ -107,11 +107,11 @@ struct AviStream {
     uint32_t sample_size = 0;
     int32_t frame_left = 0, frame_top = 0, frame_right = 0, frame_bottom = 0;  // rcFrame (16- oder 32-Bit-Felder)
 
-    std::vector<uint8_t> format;        // strf roh
-    std::optional<BitmapInfo> video;    // nur Video, wenn strf lesbar
-    std::optional<WaveFormat> audio;    // nur Ton, wenn strf lesbar
-    std::string name;                   // strn, sonst leer
-    std::vector<uint32_t> chunks;       // Positionen in AviFile::index(), in Dateireihenfolge
+    std::vector<uint8_t> format;      // strf roh
+    std::optional<BitmapInfo> video;  // nur Video, wenn strf lesbar
+    std::optional<WaveFormat> audio;  // nur Ton, wenn strf lesbar
+    std::string name;                 // strn, sonst leer
+    std::vector<uint32_t> chunks;     // Positionen in AviFile::index(), in Dateireihenfolge
 
     double units_per_second() const { return scale ? static_cast<double>(rate) / scale : 0.0; }
     double seconds() const { return rate ? static_cast<double>(length) * scale / rate : 0.0; }
@@ -121,11 +121,11 @@ constexpr uint32_t kAviIfList = 0x01;
 constexpr uint32_t kAviIfKeyframe = 0x10;
 
 struct AviChunk {
-    FourCC id{};          // "00dc", "01wb", ...
-    int stream = -1;      // Index in AviFile::streams()
-    uint32_t flags = 0;   // Flags aus idx1 (kAviIfKeyframe); beim Durchlauf ohne idx1 siehe IndexSource::MoviScan
-    int64_t offset = 0;   // Dateiposition der Daten (hinter dem 8-Byte-Kopf)
-    uint32_t size = 0;    // Länge der Daten ohne Füllbyte
+    FourCC id{};         // "00dc", "01wb", ...
+    int stream = -1;     // Index in AviFile::streams()
+    uint32_t flags = 0;  // Flags aus idx1 (kAviIfKeyframe); beim Durchlauf ohne idx1 siehe IndexSource::MoviScan
+    int64_t offset = 0;  // Dateiposition der Daten (hinter dem 8-Byte-Kopf)
+    uint32_t size = 0;   // Länge der Daten ohne Füllbyte
     bool keyframe() const { return (flags & kAviIfKeyframe) != 0; }
 };
 

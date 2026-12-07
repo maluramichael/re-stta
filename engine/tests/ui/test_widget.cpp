@@ -52,8 +52,8 @@ struct Probe : ui::Widget {
         : Widget(r, id), log(log), name(std::move(name)) {}
     std::vector<std::string>& log;
     std::string name;
-    bool refuse = false;           // Fokusabgabe ohne Zwang ablehnen
-    bool consume = false;          // Zeigerereignisse als behandelt melden
+    bool refuse = false;   // Fokusabgabe ohne Zwang ablehnen
+    bool consume = false;  // Zeigerereignisse als behandelt melden
     bool destroy_on_pointer = false;
     bool take_focus_on_press = false;
 
@@ -86,8 +86,8 @@ std::unique_ptr<Probe> probe(std::vector<std::string>& log, const char* name, fl
 TEST("ui: RectF halboffen, Schnitt wie rect_intersect") {
     const ui::RectF r = ui::RectF::xywh(10, 20, 30, 40);
     CHECK(r.contains(10, 20));
-    CHECK(!r.contains(40, 30));   // rechte Kante gehört nicht dazu
-    CHECK(!r.contains(20, 60));   // untere Kante auch nicht
+    CHECK(!r.contains(40, 30));  // rechte Kante gehört nicht dazu
+    CHECK(!r.contains(20, 60));  // untere Kante auch nicht
     CHECK(r.contains(39.5f, 59.5f));
     ui::RectF out;
     CHECK(ui::intersect(r, ui::RectF::xywh(30, 50, 100, 100), &out));
@@ -131,9 +131,9 @@ TEST("ui: Treffertest oberstes Kind gewinnt") {
     Probe& a = root.add(probe(log, "a", 0, 0, 100, 100));
     Probe& b = root.add(probe(log, "b", 50, 50, 100, 100));
     Probe& c = a.add(probe(log, "c", 10, 10, 20, 20));
-    CHECK(root.hit_test(60, 60) == &b);    // zuletzt eingefügt liegt oben
+    CHECK(root.hit_test(60, 60) == &b);  // zuletzt eingefügt liegt oben
     CHECK(root.hit_test(40, 40) == &a);
-    CHECK(root.hit_test(15, 15) == &c);    // Kinder vor dem Elter
+    CHECK(root.hit_test(15, 15) == &c);  // Kinder vor dem Elter
     CHECK(root.hit_test(5, 5) == &a);
     CHECK(root.hit_test(200, 200) == nullptr);
     CHECK(c.screen_rect() == ui::RectF::xywh(10, 10, 20, 20));

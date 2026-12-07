@@ -162,11 +162,23 @@ TEST("mission: C3M2 Tabellen gegen die Exe") {
     CHECK_EQ(exe.f32(0x55c3ec), v.spawn_scale);
     CHECK_EQ(exe.f32(0x55c30c), v.spawn_base);
     CHECK_EQ(exe.f32(0x55c4ac), v.rand_unit);
-    c3m_check_strings(exe, {{0x576040, "TEMP1"}, {0x576038, "TEMP2"}, {0x576030, "TEMP3"}, {0x576060, "ISLE1"},
-                            {0x576058, "ISL1A"}, {0x576080, "ISLE2"}, {0x576078, "ISL2A"}, {0x5760a0, "ISLE3"},
-                            {0x576098, "ISL3A"}, {0x5760d0, "TP1"},   {0x5760cc, "TP2"},   {0x5760c0, "TP5"},
-                            {0x5760b4, "TP8"},   {0x5760a8, "TP10"},  {0x576154, "c3m2 start!\n"},
-                            {0x576164, "c3m2 destroy!\n"},            {0x576174, "C3M2 Changed State [%s]\n"}});
+    c3m_check_strings(exe, {{0x576040, "TEMP1"},
+                            {0x576038, "TEMP2"},
+                            {0x576030, "TEMP3"},
+                            {0x576060, "ISLE1"},
+                            {0x576058, "ISL1A"},
+                            {0x576080, "ISLE2"},
+                            {0x576078, "ISL2A"},
+                            {0x5760a0, "ISLE3"},
+                            {0x576098, "ISL3A"},
+                            {0x5760d0, "TP1"},
+                            {0x5760cc, "TP2"},
+                            {0x5760c0, "TP5"},
+                            {0x5760b4, "TP8"},
+                            {0x5760a8, "TP10"},
+                            {0x576154, "c3m2 start!\n"},
+                            {0x576164, "c3m2 destroy!\n"},
+                            {0x576174, "C3M2 Changed State [%s]\n"}});
     CHECK_EQ(exe.cstring(0x576194).substr(0, 34), std::string("C3M2: Unable to generate a new bug"));
 }
 

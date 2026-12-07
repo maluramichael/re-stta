@@ -10,7 +10,9 @@ namespace pf = restta::platform;
 
 namespace {
 
-char lower(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+char lower(char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 std::vector<std::string> split(const std::string& norm) {
     std::vector<std::string> parts;
@@ -52,8 +54,10 @@ std::string normalize(std::string_view path) {
         cur.clear();
     };
     for (char c : path) {
-        if (c == '/' || c == '\\') flush();
-        else cur += c;
+        if (c == '/' || c == '\\')
+            flush();
+        else
+            cur += c;
     }
     flush();
     std::string out;
@@ -73,7 +77,9 @@ Stream::Stream(const std::string& native_path) {
     std::fseek(file_, 0, SEEK_SET);
 }
 
-Stream::~Stream() { close(); }
+Stream::~Stream() {
+    close();
+}
 
 Stream::Stream(Stream&& other) noexcept : file_(other.file_), size_(other.size_) {
     other.file_ = nullptr;
@@ -97,9 +103,13 @@ void Stream::close() {
     size_ = 0;
 }
 
-size_t Stream::read(void* dst, size_t n) { return file_ && n ? std::fread(dst, 1, n, file_) : 0; }
+size_t Stream::read(void* dst, size_t n) {
+    return file_ && n ? std::fread(dst, 1, n, file_) : 0;
+}
 
-bool Stream::read_exact(void* dst, size_t n) { return read(dst, n) == n; }
+bool Stream::read_exact(void* dst, size_t n) {
+    return read(dst, n) == n;
+}
 
 // Dateien des Spiels sind klein (unter 2 GB): long reicht für fseek/ftell auf allen Zielen.
 bool Stream::seek(int64_t offset) {
@@ -107,13 +117,19 @@ bool Stream::seek(int64_t offset) {
     return std::fseek(file_, static_cast<long>(offset), SEEK_SET) == 0;
 }
 
-bool Stream::skip(int64_t offset) { return seek(tell() + offset); }
+bool Stream::skip(int64_t offset) {
+    return seek(tell() + offset);
+}
 
-int64_t Stream::tell() const { return file_ ? std::ftell(file_) : 0; }
+int64_t Stream::tell() const {
+    return file_ ? std::ftell(file_) : 0;
+}
 
 // ---------------------------------------------------------------- FileSystem
 
-void FileSystem::add_root(std::string dir) { roots_.push_back(with_sep(std::move(dir))); }
+void FileSystem::add_root(std::string dir) {
+    roots_.push_back(with_sep(std::move(dir)));
+}
 
 const std::vector<std::pair<std::string, bool>>& FileSystem::entries(const std::string& native_dir) const {
     auto it = cache_.find(native_dir);
@@ -123,7 +139,8 @@ const std::vector<std::pair<std::string, bool>>& FileSystem::entries(const std::
     std::vector<std::pair<std::string, bool>> list;
     list.reserve(raw.size());
     for (auto& e : raw) list.emplace_back(std::move(e.name), e.is_dir);
-    std::sort(list.begin(), list.end());  // feste Reihenfolge, falls zwei Namen sich nur in der Schreibung unterscheiden
+    std::sort(list.begin(),
+              list.end());  // feste Reihenfolge, falls zwei Namen sich nur in der Schreibung unterscheiden
     return cache_.emplace(native_dir, std::move(list)).first->second;
 }
 
@@ -144,9 +161,8 @@ std::optional<std::string> FileSystem::resolve_in(const std::string& root, const
         std::string next = cur + parts[i];
         if (pf::path_kind(next) == pf::PathKind::None) {
             const auto& list = entries(cur);
-            auto hit = std::find_if(list.begin(), list.end(), [&](const auto& e) {
-                return iequals(e.first, parts[i]) && (last || e.second);
-            });
+            auto hit = std::find_if(list.begin(), list.end(),
+                                    [&](const auto& e) { return iequals(e.first, parts[i]) && (last || e.second); });
             if (hit == list.end()) return std::nullopt;
             next = cur + hit->first;
         }
@@ -196,7 +212,8 @@ std::vector<std::string> FileSystem::list(std::string_view dir) const {
         const auto p = resolve_in(root, norm);
         if (!p || pf::path_kind(*p) != pf::PathKind::Dir) continue;
         for (const auto& e : entries(with_sep(*p))) {
-            const bool dup = std::any_of(names.begin(), names.end(), [&](const auto& n) { return iequals(n, e.first); });
+            const bool dup =
+                std::any_of(names.begin(), names.end(), [&](const auto& n) { return iequals(n, e.first); });
             if (!dup) names.push_back(e.first);
         }
     }
@@ -214,9 +231,8 @@ bool FileSystem::write_all(std::string_view path, std::span<const uint8_t> data)
         std::string next = cur + parts[i];
         if (pf::path_kind(next) == pf::PathKind::None) {
             const auto& list = entries(cur);
-            auto hit = std::find_if(list.begin(), list.end(), [&](const auto& e) {
-                return iequals(e.first, parts[i]) && e.second != last;
-            });
+            auto hit = std::find_if(list.begin(), list.end(),
+                                    [&](const auto& e) { return iequals(e.first, parts[i]) && e.second != last; });
             if (hit != list.end()) {
                 next = cur + hit->first;
             } else {

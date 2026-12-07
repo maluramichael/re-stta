@@ -27,10 +27,14 @@ using namespace restta::game_data;
 
 namespace {
 
-std::vector<uint8_t> bytes_of(std::string_view s) { return std::vector<uint8_t>(s.begin(), s.end()); }
+std::vector<uint8_t> bytes_of(std::string_view s) {
+    return std::vector<uint8_t>(s.begin(), s.end());
+}
 
 // Text ohne die 4 Byte Prüfsumme.
-std::string body_of(const std::vector<uint8_t>& file) { return std::string(file.begin(), file.end() - 4); }
+std::string body_of(const std::vector<uint8_t>& file) {
+    return std::string(file.begin(), file.end() - 4);
+}
 
 // Text mit '\n' in CRLF umsetzen und gültige Prüfsumme anhängen.
 std::vector<uint8_t> make_file(std::string_view text_lf) {
@@ -87,7 +91,9 @@ PlatoonFile sample() {
     return p;
 }
 
-std::string code_of(const Result<PlatoonFile>& r) { return std::string(platoon_error_code(r.error())); }
+std::string code_of(const Result<PlatoonFile>& r) {
+    return std::string(platoon_error_code(r.error()));
+}
 
 bool has_code(const Diagnostics& d, std::string_view code) {
     for (const auto& x : d) {
@@ -115,12 +121,12 @@ TEST("game_data: plt Prüfsumme von Hand") {
     const std::vector<uint8_t> b = {1, 2, 255, 0x80};
     CHECK_EQ(platoon_checksum(b), 1u + 2u + 255u + 128u);  // ohne Vorzeichen addiert (0x403450)
     std::vector<uint8_t> f = {10, 20, 30, 60, 0, 0, 0};
-    CHECK(platoon_checksum_ok(f));   // 10 + 20 + 30 = 60 als 4 Byte little endian
+    CHECK(platoon_checksum_ok(f));  // 10 + 20 + 30 = 60 als 4 Byte little endian
     f[4] = 1;
     CHECK(!platoon_checksum_ok(f));
     CHECK(platoon_checksum_ok(std::vector<uint8_t>{0, 0, 0, 0}));  // leerer Text, Summe 0
-    CHECK(!platoon_checksum_ok(std::vector<uint8_t>{0, 0, 0}));     // unter 4 Byte (ABWEICHUNG)
-    std::vector<uint8_t> big(0x1000000 / 255 + 10, 0xff);           // Summe über 2^24, bleibt genau
+    CHECK(!platoon_checksum_ok(std::vector<uint8_t>{0, 0, 0}));    // unter 4 Byte (ABWEICHUNG)
+    std::vector<uint8_t> big(0x1000000 / 255 + 10, 0xff);          // Summe über 2^24, bleibt genau
     CHECK_EQ(platoon_checksum(big), static_cast<uint32_t>(big.size() * 255u));
 }
 
@@ -235,7 +241,8 @@ TEST("game_data: plt Lesen ohne Schreiber") {
         "Insignia=0\n"
         "CurrentLevel=\"T1M2\"\n"
         "UP=12\n"
-        "Unit0=\"Bert Muster\" -1 1.5 2 3 4 5 6 7 1 2 3 4 5 TYP_SOLDAT NULL NULL TYP_GEWEHR NULL NULL NULL 8 7 6 5 4 3 2 1\n"
+        "Unit0=\"Bert Muster\" -1 1.5 2 3 4 5 6 7 1 2 3 4 5 TYP_SOLDAT NULL NULL TYP_GEWEHR NULL NULL NULL 8 7 6 5 4 3 "
+        "2 1\n"
         "Unit1=\"\"\n"
         "[UPGRADES]\n"
         "unit0=TYP_GEWEHR\n"
@@ -282,7 +289,8 @@ TEST("game_data: plt Fehler plt.checksum") {
 TEST("game_data: plt Fehler plt.no_guid") {
     const std::string body = body_of(write_platoon(sample(), "x\n"));
     for (const char* repl : {"guid=\r\n", "gu_id=b7d192be-d3ee-4126-a5f1-5e0045ff9897\r\n"}) {
-        auto r = parse_platoon(with_checksum(replace_once(body, "guid=b7d192be-d3ee-4126-a5f1-5e0045ff9897\r\n", repl)));
+        auto r =
+            parse_platoon(with_checksum(replace_once(body, "guid=b7d192be-d3ee-4126-a5f1-5e0045ff9897\r\n", repl)));
         REQUIRE(!r.ok());
         CHECK_EQ(code_of(r), std::string(kPltNoGuid));
     }
@@ -344,8 +352,8 @@ TEST("game_data: plt Fehler plt.unit") {
     CHECK_EQ(code_of(r), std::string(kPltUnit));
     CHECK(r.error().find("Unit7") != std::string::npos);
     // Buchstaben statt Zahl im dritten Feld.
-    auto s = parse_platoon(with_checksum(replace_once(body, "Unit0=\"Bert Muster\" 16 19.500000",
-                                                      "Unit0=\"Bert Muster\" 16 abc")));
+    auto s = parse_platoon(
+        with_checksum(replace_once(body, "Unit0=\"Bert Muster\" 16 19.500000", "Unit0=\"Bert Muster\" 16 abc")));
     REQUIRE(!s.ok());
     CHECK_EQ(code_of(s), std::string(kPltUnit));
     // Ohne Anführungszeichen: "%[^\"]" scheitert schon am ersten Zeichen.
@@ -383,7 +391,7 @@ TEST("game_data: plt Typprüfung meldet Grundtypen") {
     p.units[56]->type_names = {"NULL", "TYP_X", "NULL", "NULL", "NULL", "NULL", "NULL"};
     const FakeTypes types;
     Diagnostics d;
-    CHECK(check_platoon_types(p, types, &d).ok());   // Original: Meldung, kein Abbruch
+    CHECK(check_platoon_types(p, types, &d).ok());  // Original: Meldung, kein Abbruch
     int no_types = 0, no_base = 0;
     for (const auto& x : d) {
         if (x.code == kPltDiagNoTypes) ++no_types;
@@ -404,8 +412,9 @@ TEST("game_data: plt Diagnostics beim Lesen") {
     }
     {
         Diagnostics d;
-        auto r = parse_platoon(with_checksum(replace_once(body, "Unit1=\r\n", "Unit1=\"Eva\" 0 1 2 3 4 5 6 7 1 2 3 4 5 "
-                                                                              "A B C D E F G 1 2 3 4 5 6 7 8 Rest\r\n")),
+        auto r = parse_platoon(with_checksum(replace_once(body, "Unit1=\r\n",
+                                                          "Unit1=\"Eva\" 0 1 2 3 4 5 6 7 1 2 3 4 5 "
+                                                          "A B C D E F G 1 2 3 4 5 6 7 8 Rest\r\n")),
                                &d);
         REQUIRE(r.ok());
         CHECK(r->units[1].has_value());
@@ -454,7 +463,7 @@ TEST("game_data: plt Schreiber ersetzt leere Namen") {
     CHECK_EQ(r->save_name, std::string("NoName"));
     CHECK_EQ(r->lieutenant, std::string("LtName"));
     CHECK_EQ(r->platoon_name, std::string("PlatName"));
-    CHECK(!r->units[0].has_value());   // leerer Name: "Unit0="
+    CHECK(!r->units[0].has_value());  // leerer Name: "Unit0="
     REQUIRE(r->units[7].has_value());
     CHECK_EQ(r->units[7]->type_names[2], std::string("NULL"));
     CHECK_EQ(r->units[7]->values[3], 0.0f);
@@ -594,8 +603,7 @@ SprintfFn msvcrt_sprintf() {
 UuidFromStringFn rpc_uuid_from_string() {
     static const UuidFromStringFn fn = [] {
         HMODULE h = LoadLibraryA("rpcrt4.dll");
-        return h ? reinterpret_cast<UuidFromStringFn>(GetProcAddress(h, "UuidFromStringA"))
-                 : nullptr;
+        return h ? reinterpret_cast<UuidFromStringFn>(GetProcAddress(h, "UuidFromStringA")) : nullptr;
     }();
     return fn;
 }

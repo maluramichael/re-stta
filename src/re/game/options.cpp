@@ -76,7 +76,8 @@ RE_HOOK(0x402f10, options_defaults, "8b 44 24 04 8b 15 f8 c2 55 00");
 
 // FUNCTION: STTA 0x402f90
 void __cdecl options_read(void* options) {
-    if (registry_read_struct("Options", options, 0x3c) == 1 && uuid_equal(&g_options_guid, static_cast<GUID*>(options))) {
+    if (registry_read_struct("Options", options, 0x3c) == 1 &&
+        uuid_equal(&g_options_guid, static_cast<GUID*>(options))) {
         return;
     }
     options_defaults(options);

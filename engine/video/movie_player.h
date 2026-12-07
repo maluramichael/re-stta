@@ -1,9 +1,9 @@
 // Filmspieler (docs/engine/ton-video.md T11, Meilenstein 7; Vorbereitung Welle 7, architektur.md 7).
 //
 // Eingefroren seit der Vorbereitung von Welle 7, Umsetzung Paket w7-film (video/movie_player.cpp). Spielt eine AVI der
-// Installation (video/avi.h) ohne Bild (der Indeo-5-Dekoder ist seit 04.12.2026 entfernt, rgba() bleibt leer) und Ton (PCM 16 Bit oder
-// MS ADPCM, audio/adpcm.h; Koeffizienten aus strf wie audio/wav.h) ab. Ohne Fenster, ohne OpenGL, ohne Tongerät
-// testbar: Bilder kommen als RGBA im Speicher, der Ton als audio::StreamSource für den Mischer.
+// Installation (video/avi.h) ohne Bild (der Indeo-5-Dekoder ist seit 04.12.2026 entfernt, rgba() bleibt leer) und Ton
+// (PCM 16 Bit oder MS ADPCM, audio/adpcm.h; Koeffizienten aus strf wie audio/wav.h) ab. Ohne Fenster, ohne OpenGL, ohne
+// Tongerät testbar: Bilder kommen als RGBA im Speicher, der Ton als audio::StreamSource für den Mischer.
 //
 // Original: Die D3D.dll spielt die Filme über DirectShow (video_stream_open 0x10015250, video_frame_update 0x100155..,
 // ton-video.md 3.8), angestoßen vom Filmbildschirm 0x32 (entry_32_message_52d1a0). Takt, Abbruch und Ende belegt das
@@ -31,14 +31,14 @@
 namespace restta::video {
 
 struct MovieInfo {
-    std::string path;           // Spielpfad wie übergeben ("FMV/Hasbro Logo.avi")
-    int width = 0;              // Bildgröße aus dem Videostrom (640 x 480, 344 bzw. 256)
+    std::string path;  // Spielpfad wie übergeben ("FMV/Hasbro Logo.avi")
+    int width = 0;     // Bildgröße aus dem Videostrom (640 x 480, 344 bzw. 256)
     int height = 0;
     double frames_per_second = 0.0;  // strh rate / scale des Videostroms
-    int frame_count = 0;        // strh length des Videostroms
-    double seconds = 0.0;       // frame_count / frames_per_second
-    int audio_rate = 0;         // Hz, 0 ohne Tonstrom
-    int audio_channels = 0;     // 1 oder 2, 0 ohne Tonstrom
+    int frame_count = 0;             // strh length des Videostroms
+    double seconds = 0.0;            // frame_count / frames_per_second
+    int audio_rate = 0;              // Hz, 0 ohne Tonstrom
+    int audio_channels = 0;          // 1 oder 2, 0 ohne Tonstrom
 };
 
 class MoviePlayer {
@@ -56,9 +56,9 @@ public:
     // trotzdem dekodiert, weil Zwischenbilder auf ihren Vorgängern aufbauen) und füllt den Tonstrom vor. true, wenn
     // seit dem letzten Aufruf ein neues Bild in rgba() liegt.
     bool advance(double seconds);
-    double time() const;        // Spielzeit seit open in s
-    int frame_index() const;    // Nummer des Bildes in rgba(), -1 vor dem ersten
-    bool finished() const;      // Zeit hinter dem letzten Bild
+    double time() const;      // Spielzeit seit open in s
+    int frame_index() const;  // Nummer des Bildes in rgba(), -1 vor dem ersten
+    bool finished() const;    // Zeit hinter dem letzten Bild
 
     // Letztes dekodiertes Bild, info().width * info().height * 4 Byte RGBA, Zeilen oben zuerst; leer vor dem ersten.
     std::span<const uint8_t> rgba() const;

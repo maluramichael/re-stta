@@ -7,7 +7,8 @@
 // - h ist der Manhattan-Abstand in 3D zum Zielknoten (track_nearest_manhattan_48b320 STTA 0x48b320; dx als double,
 //   dy und dz als float). Dieselbe Funktion merkt sich den Knoten mit dem kleinsten h (0x5b3140, Wert 0x5b3114).
 // - Kantenkosten: vom Startknoten aus der Abstand in der Ebene vom Startpunkt (from) zum Nachbarn, zum Zielknoten der
-//   Abstand vom Zielpunkt (to) zum aktuellen Knoten, sonst das Gewicht der Kante in Gehrichtung (+0 von a aus, +4 sonst).
+//   Abstand vom Zielpunkt (to) zum aktuellen Knoten, sonst das Gewicht der Kante in Gehrichtung (+0 von a aus, +4
+//   sonst).
 // - Übersprungen: die Kante, über die der Knoten erreicht wurde; Kostenklasse über max_cost_class (vorzeichenlos);
 //   gesperrte Kante (Bit 2); Nachbar mit Typbits (flags & 0xff0000, nur Regionen-Saatknoten Typ 0 sind begehbar);
 //   Nachbar mit Radius unter min_width.
@@ -62,7 +63,7 @@ struct PathQuery {
     std::optional<vec3> from;    // Startpunkt (fehlt: Lage des Startknotens, wie fn_48b3c0 bei from == 0)
     std::optional<vec3> to;      // Zielpunkt (fehlt: Lage des Zielknotens)
     uint32_t max_cost_class = kDefaultMaxCostClass;
-    float min_width = 0.0f;      // Radius der Einheit (Beweger +0x10); Knoten mit kleinerem Radius sind gesperrt
+    float min_width = 0.0f;  // Radius der Einheit (Beweger +0x10); Knoten mit kleinerem Radius sind gesperrt
 };
 
 struct PathResult {
@@ -104,7 +105,7 @@ public:
 private:
     struct Entry {
         NodeIndex node = kNoIndex;
-        uint32_t pred = kNone;  // Vorgänger-Eintrag (+0x14)
+        uint32_t pred = kNone;     // Vorgänger-Eintrag (+0x14)
         LinkIndex via = kNoIndex;  // Kante vom Vorgänger (+8)
         float g = 0, h = 0, f = 0;
         uint32_t prev = kNone, next = kNone;  // offene Liste
@@ -137,7 +138,8 @@ PathResult find_path(const NavMesh& mesh, const PathQuery& q);
 // Nächster Punkt auf dem Portal der Region von region_node zur Region von next_node, an beiden Enden um shrink gekürzt
 // (Portale kürzer als 2 * shrink und gesperrte Portale zählen nicht), wie edge_nearest_point_4885b0. Ergebnis mit
 // z = 0, leer ohne passendes Portal.
-std::optional<vec3> portal_point(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos, float shrink);
+std::optional<vec3> portal_point(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos,
+                                 float shrink);
 // Wie nearest_edge_point_488a30: kreuzt die Strecke pos -> target ein gekürztes Portal, ist das Ergebnis target
 // (z wie übergeben), sonst wie portal_point.
 std::optional<vec3> portal_point_toward(const NavMesh& mesh, NodeIndex region_node, NodeIndex next_node, vec3 pos,

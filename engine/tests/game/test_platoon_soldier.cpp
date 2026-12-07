@@ -36,8 +36,9 @@ public:
         return std::nullopt;
     }
     std::string_view name_of(int index) const override {
-        return index >= 0 && static_cast<size_t>(index) < names_.size() ? std::string_view(names_[static_cast<size_t>(index)])
-                                                                          : std::string_view();
+        return index >= 0 && static_cast<size_t>(index) < names_.size()
+                   ? std::string_view(names_[static_cast<size_t>(index)])
+                   : std::string_view();
     }
 
 private:

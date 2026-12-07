@@ -19,9 +19,13 @@ struct ChannelState {
     int s2 = 0;
 };
 
-int16_t read_i16(const uint8_t* p) { return static_cast<int16_t>(static_cast<uint16_t>(p[0] | (p[1] << 8))); }
+int16_t read_i16(const uint8_t* p) {
+    return static_cast<int16_t>(static_cast<uint16_t>(p[0] | (p[1] << 8)));
+}
 
-int16_t clamp16(int64_t v) { return static_cast<int16_t>(std::clamp<int64_t>(v, -32768, 32767)); }
+int16_t clamp16(int64_t v) {
+    return static_cast<int16_t>(std::clamp<int64_t>(v, -32768, 32767));
+}
 
 // Ein Nibble ausdehnen: Vorhersage aus den zwei letzten Samples plus Nibble mal Delta, danach Delta anpassen.
 int16_t expand(ChannelState& c, unsigned nibble) {

@@ -29,7 +29,9 @@ bool test_mask(const std::array<Plane, Frustum::kMaxPlanes>& planes, int count, 
 
 }  // namespace
 
-Side classify(const Plane& p, const Sphere& s) { return side_of(p.distance(s.center), s.radius); }
+Side classify(const Plane& p, const Sphere& s) {
+    return side_of(p.distance(s.center), s.radius);
+}
 
 Side classify(const Plane& p, const Box& b) {
     const vec3 c = (b.min + b.max) * 0.5f;
@@ -66,9 +68,9 @@ Frustum Frustum::from_camera(const FrustumCamera& cam) {
     Frustum fr;
     fr.add_plane(f, dot(f, cam.eye) + cam.near_m);
     fr.add_plane(-f, -(dot(f, cam.eye) + cam.far_m));
-    const vec3 nl = right * ch + f * sh;   // linke Ebene, Normale zeigt nach rechts innen
+    const vec3 nl = right * ch + f * sh;  // linke Ebene, Normale zeigt nach rechts innen
     const vec3 nr = right * -ch + f * sh;
-    const vec3 nb = up * cv + f * sv;      // untere Ebene, Normale zeigt nach oben innen
+    const vec3 nb = up * cv + f * sv;  // untere Ebene, Normale zeigt nach oben innen
     const vec3 nt = up * -cv + f * sv;
     fr.add_plane(nl, dot(nl, cam.eye));
     fr.add_plane(nr, dot(nr, cam.eye));
@@ -87,9 +89,13 @@ Frustum Frustum::from_matrix(const mat4& m) {
     return fr;
 }
 
-bool Frustum::test_sphere(const Sphere& s, uint32_t& mask) const { return test_mask(planes_, count_, s, mask); }
+bool Frustum::test_sphere(const Sphere& s, uint32_t& mask) const {
+    return test_mask(planes_, count_, s, mask);
+}
 
-bool Frustum::test_box(const Box& b, uint32_t& mask) const { return test_mask(planes_, count_, b, mask); }
+bool Frustum::test_box(const Box& b, uint32_t& mask) const {
+    return test_mask(planes_, count_, b, mask);
+}
 
 bool Frustum::contains(vec3 p) const {
     for (int k = 0; k < count_; ++k)

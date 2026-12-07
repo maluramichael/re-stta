@@ -35,16 +35,16 @@ namespace restta::world {
 
 // ---------------------------------------------------------------- Größen der Rohsätze in der Datei
 
-inline constexpr size_t kTeriSize = 0x30;          // TERI
-inline constexpr size_t kTsurHeaderSize = 0x18;    // TSUR, danach je Zelle ein u32
-inline constexpr size_t kMatsHeaderSize = 0x60;    // MATS bis zur Zahl der Verweise
+inline constexpr size_t kTeriSize = 0x30;             // TERI
+inline constexpr size_t kTsurHeaderSize = 0x18;       // TSUR, danach je Zelle ein u32
+inline constexpr size_t kMatsHeaderSize = 0x60;       // MATS bis zur Zahl der Verweise
 inline constexpr size_t kMatsTextureRefSize = 0x104;  // je Texturverweis in der Datei: i32 Art, char[256] Pfad
-inline constexpr size_t kFobjHeaderSize = 0x80;    // FOBJ bis zu den Daten
-inline constexpr size_t kFobjFaceBaseSize = 0x14;  // Fläche ohne Indizes: i32 Material, 3 f32 Normale, u32 Flags
-inline constexpr size_t kFobjNodeSize = 0x24;      // Knoten des Kugelbaums eines Modellteils
-inline constexpr size_t kFobiHeaderSize = 0xb4;    // FOBI bis zu den Eckpunktfarben
+inline constexpr size_t kFobjHeaderSize = 0x80;       // FOBJ bis zu den Daten
+inline constexpr size_t kFobjFaceBaseSize = 0x14;     // Fläche ohne Indizes: i32 Material, 3 f32 Normale, u32 Flags
+inline constexpr size_t kFobjNodeSize = 0x24;         // Knoten des Kugelbaums eines Modellteils
+inline constexpr size_t kFobiHeaderSize = 0xb4;       // FOBI bis zu den Eckpunktfarben
 
-inline constexpr uint32_t kMaxModels = 500;        // fn_546480: idx >= 0x1f4 bricht ab
+inline constexpr uint32_t kMaxModels = 500;                   // fn_546480: idx >= 0x1f4 bricht ab
 inline constexpr uint32_t kMissingPointColour = 0xff000000u;  // Punkt ohne Bilddaten (Puffer mit Nullen)
 
 // ---------------------------------------------------------------- Terrain (TERR, dobjsample.dat)
@@ -60,7 +60,7 @@ struct TerrainFile {
     std::vector<uint32_t> surface;   // TSUR je Zelle: Bits 0..28 Material, 29..31 Ausrichtung
     // Farbe je Gitterpunkt 0xAARRGGBB aus dobjsample.dat wie fn_544720; leer, wenn die Datei fehlt.
     std::vector<uint32_t> colours;
-    uint32_t sample_width = 0;       // Kopf von dobjsample.dat (0 ohne Datei)
+    uint32_t sample_width = 0;  // Kopf von dobjsample.dat (0 ohne Datei)
     uint32_t sample_height = 0;
 
     uint32_t points_x() const { return cells_x * kStepsPerCell + 1; }
@@ -69,7 +69,7 @@ struct TerrainFile {
 
 // dobjsample.dat: Text-Kopf " %d %d " (0x5853cc, fscanf, Datei "rb"), dann Breite·Höhe·3 Byte RGB.
 struct PointSamples {
-    uint32_t width = 0;   // wie fscanf es zuweist, 0 ohne Zuweisung
+    uint32_t width = 0;  // wie fscanf es zuweist, 0 ohne Zuweisung
     uint32_t height = 0;
     std::vector<uint8_t> rgb;  // alle Bytes hinter dem Kopf (Länge ungeprüft)
 };
@@ -87,41 +87,41 @@ std::vector<uint32_t> point_colours(const PointSamples& s, uint32_t points_x, ui
 // ---------------------------------------------------------------- Materialien (MATF, MATS)
 
 struct Material {
-    uint32_t id = 0;                    // +0x00, Materialnummer
-    std::string name;                   // +0x04, char[64] (z.B. "_0.bmp")
-    std::array<uint32_t, 6> values{};   // +0x44, drei Farben 00RRGGBB und weitere Werte (Bedeutung vermutet)
-    uint32_t texture_count = 0;         // +0x5c, Zahl der Texturverweise k
+    uint32_t id = 0;                   // +0x00, Materialnummer
+    std::string name;                  // +0x04, char[64] (z.B. "_0.bmp")
+    std::array<uint32_t, 6> values{};  // +0x44, drei Farben 00RRGGBB und weitere Werte (Bedeutung vermutet)
+    uint32_t texture_count = 0;        // +0x5c, Zahl der Texturverweise k
     // ORIGINAL: Beide Lader übernehmen nur den ersten Verweis (fn_545d60 und fn_546480 kopieren 0x108 Byte ab
     // +0x60); Kartenobjekte suchen danach Art 1 unter k Verweisen, finden aber nur diesen ersten.
     // In der Datei ist ein Verweis 0x104 Byte lang (i32 Art, char[256] Pfad): MATS mit k = 1 haben 0x164 Byte, mit
     // k = 2 0x268 Byte (alle 1670 MATS der 25 Karten). Die 0x108 Byte der Kopie reichen 4 Byte über den Verweis
     // hinaus (in den zweiten Verweis bzw. hinter den Eintrag); der Pfad endet vorher an seinem Nullbyte.
-    int32_t texture_kind = 0;           // erster Verweis +0x00 (1 = bevorzugt)
-    std::string texture;                // erster Verweis +0x04, Pfad relativ zum Kartenordner ("tsource/_0.ppm")
+    int32_t texture_kind = 0;  // erster Verweis +0x00 (1 = bevorzugt)
+    std::string texture;       // erster Verweis +0x04, Pfad relativ zum Kartenordner ("tsource/_0.ppm")
     bool has_texture() const { return texture_count > 0; }
 };
 
 // ---------------------------------------------------------------- Kartenobjekte (FOBF: FOBJ, FOBI)
 
 struct ModelVertex {
-    vec3 pos;   // m
-    vec2 uv;    // erster UV-Satz
+    vec3 pos;  // m
+    vec2 uv;   // erster UV-Satz
 };
 
 struct ModelFace {
-    int32_t material = -1;              // Index in MapFile::materials, -1 = ohne Textur (fn_546480 setzt dann 0)
-    vec3 normal;                        // Flächennormale
-    uint32_t flags = 0;                 // 1 oder 0x80000001, Bedeutung offen
-    std::array<uint32_t, 3> index{};    // Eckpunkte (< Zahl der Eckpunkte)
+    int32_t material = -1;            // Index in MapFile::materials, -1 = ohne Textur (fn_546480 setzt dann 0)
+    vec3 normal;                      // Flächennormale
+    uint32_t flags = 0;               // 1 oder 0x80000001, Bedeutung offen
+    std::array<uint32_t, 3> index{};  // Eckpunkte (< Zahl der Eckpunkte)
 };
 
 // Knoten des Kugelbaums über die Flächen eines Teils (36 Byte in der Datei). Die Suche beginnt am letzten Knoten.
 struct ModelNode {
-    int32_t self = -1;                  // +0x00, eigener Index
-    int32_t face = -1;                  // +0x04, Fläche des Blatts, -1 bei innerem Knoten
-    Sphere sphere;                      // +0x08 Mitte, +0x14 Radius (m)
-    int32_t parent = -1;                // +0x18, -1 an der Wurzel
-    int32_t child[2] = {-1, -1};        // +0x1c, +0x20, -1 am Blatt
+    int32_t self = -1;            // +0x00, eigener Index
+    int32_t face = -1;            // +0x04, Fläche des Blatts, -1 bei innerem Knoten
+    Sphere sphere;                // +0x08 Mitte, +0x14 Radius (m)
+    int32_t parent = -1;          // +0x18, -1 an der Wurzel
+    int32_t child[2] = {-1, -1};  // +0x1c, +0x20, -1 am Blatt
 };
 
 struct ModelPart {
@@ -136,31 +136,31 @@ struct ModelPart {
 };
 
 struct Model {
-    std::string name;                   // FOBJ+0x00
-    std::string class_name;             // FOBJ+0x14 (Building, Tree, Sky ...)
-    uint32_t key = 0;                   // FOBJ+0x28, Bedeutung offen
-    Sphere bounds;                      // FOBJ+0x70, Hüllkugel des ganzen Modells (m)
-    std::vector<ModelPart> parts;       // FOBJ+0x2c Stück, nach FOBJ+0x30 einsortiert
+    std::string name;              // FOBJ+0x00
+    std::string class_name;        // FOBJ+0x14 (Building, Tree, Sky ...)
+    uint32_t key = 0;              // FOBJ+0x28, Bedeutung offen
+    Sphere bounds;                 // FOBJ+0x70, Hüllkugel des ganzen Modells (m)
+    std::vector<ModelPart> parts;  // FOBJ+0x2c Stück, nach FOBJ+0x30 einsortiert
 };
 
 struct Instance {
-    std::string name;                   // FOBI+0x00, Name der Instanz
-    std::string class_name;             // FOBI+0x14
-    uint32_t key = 0;                   // FOBI+0x28, wie FOBJ+0x28
-    uint32_t id = 0;                    // FOBI+0x30, Instanznummer
-    uint32_t model = 0;                 // Index in MapFile::models (Modell des FOBF-Blocks)
-    mat4 to_world;                      // FOBI+0x34, Objekt nach Welt (Engine-Form, m)
-    mat4 to_local;                      // FOBI+0x74, Welt nach Objekt (Kehrmatrix aus der Datei)
-    float scale = 1.0f;                 // größte Achslänge von to_world (fn_546480 +0xac), 1 bei 0
+    std::string name;                            // FOBI+0x00, Name der Instanz
+    std::string class_name;                      // FOBI+0x14
+    uint32_t key = 0;                            // FOBI+0x28, wie FOBJ+0x28
+    uint32_t id = 0;                             // FOBI+0x30, Instanznummer
+    uint32_t model = 0;                          // Index in MapFile::models (Modell des FOBF-Blocks)
+    mat4 to_world;                               // FOBI+0x34, Objekt nach Welt (Engine-Form, m)
+    mat4 to_local;                               // FOBI+0x74, Welt nach Objekt (Kehrmatrix aus der Datei)
+    float scale = 1.0f;                          // größte Achslänge von to_world (fn_546480 +0xac), 1 bei 0
     std::vector<std::vector<uint32_t>> colours;  // je Teil nv Eckpunktfarben 0xAARRGGBB
 };
 
 struct MapFile {
-    std::string map;                    // Kartenname (Ordner unter Export/Terrain)
+    std::string map;  // Kartenname (Ordner unter Export/Terrain)
     TerrainFile terrain;
-    std::vector<Material> materials;    // alle MATS in Dateireihenfolge
-    std::vector<Model> models;          // in der Reihenfolge, in der fn_546480 sie anlegt
-    std::vector<Instance> instances;    // in Dateireihenfolge
+    std::vector<Material> materials;  // alle MATS in Dateireihenfolge
+    std::vector<Model> models;        // in der Reihenfolge, in der fn_546480 sie anlegt
+    std::vector<Instance> instances;  // in Dateireihenfolge
 };
 
 // ---------------------------------------------------------------- Lesen
@@ -198,8 +198,8 @@ Sphere instance_sphere(const Model& model, const Instance& inst);
 struct InstanceLeaves {
     std::vector<Sphere> spheres;
     std::vector<uint32_t> masks;
-    std::vector<uint32_t> instances;   // je Blatt der Index in MapFile::instances
-    int32_t sky = -1;                  // Instanz der Klasse Sky (die letzte, wie 0x5c7dc4), -1 ohne
+    std::vector<uint32_t> instances;  // je Blatt der Index in MapFile::instances
+    int32_t sky = -1;                 // Instanz der Klasse Sky (die letzte, wie 0x5c7dc4), -1 ohne
 };
 InstanceLeaves instance_leaves(const MapFile& map, Diagnostics* diag = nullptr);
 

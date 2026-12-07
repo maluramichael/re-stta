@@ -159,7 +159,7 @@ TEST("game: Blende fade_apply übernimmt Ziel und Dauer nur in Modus 1") {
     CHECK_EQ(s.request.mode, 2);
     CHECK_EQ(s.target, 1.0f);  // stehen geblieben
     CHECK_EQ(s.duration, 0.4f);
-    CHECK(!s.request.notify);  // die vier Wörter aber übernommen
+    CHECK(!s.request.notify);                      // die vier Wörter aber übernommen
     CHECK(fade_step(s, kTick) == FadeStep::Idle);  // Modus 2 bewegt sich nicht
     fade_halt(s);
     CHECK_EQ(s.request.mode, 0);

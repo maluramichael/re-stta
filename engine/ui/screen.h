@@ -54,9 +54,9 @@ struct FrameSpec {
 
 // Was build_frame angelegt hat. Die Widgets gehören dem Elter-Widget (Widget-Baum des Bildschirms).
 struct FrameRefs {
-    Widget* root = nullptr;         // Gruppe des Rahmens mit Bildern und Knöpfen; nullptr: Datei oder Rahmen fehlt
-    std::vector<Button*> buttons;   // Knöpfe in PB-Reihenfolge; Button::id = Kennung, -1 bei unbekanntem Steuernamen
-    float width = 0, height = 0;    // D= Breite Höhe des Rahmens
+    Widget* root = nullptr;        // Gruppe des Rahmens mit Bildern und Knöpfen; nullptr: Datei oder Rahmen fehlt
+    std::vector<Button*> buttons;  // Knöpfe in PB-Reihenfolge; Button::id = Kennung, -1 bei unbekanntem Steuernamen
+    float width = 0, height = 0;   // D= Breite Höhe des Rahmens
 
     explicit operator bool() const { return root != nullptr; }
     Button* button(int id) const {
@@ -90,7 +90,8 @@ public:
     // Wurzel setzen (on_open, Einblende); eine vorhandene Wurzel samt Kindern wird vorher ohne Meldung zerstört.
     virtual Screen& set_root(std::unique_ptr<Screen> root) = 0;
     // Ein Tick: nur der oberste Bildschirm bekommt die Eingabe (ui().update(in)), dann tick aller offenen Bildschirme
-    // von unten nach oben (die übrigen mit leerem InputFrame), dann Blende (game::fade_step), dann fällige Schließungen.
+    // von unten nach oben (die übrigen mit leerem InputFrame), dann Blende (game::fade_step), dann fällige
+    // Schließungen.
     virtual void update(const input::InputFrame& in, float tick_seconds) = 0;
     // Alle offenen Bildschirme von unten nach oben, danach die eigene Blende (falls game::fade_draws).
     virtual void draw(Canvas& canvas) const = 0;
@@ -124,13 +125,13 @@ public:
     }
 
     // Lebenslauf (Nachrichten des Originals in Klammern).
-    virtual void on_open() {}                                    // (1) host() ist gesetzt
-    virtual void on_close() {}                                   // (2) vor dem Zerstören
+    virtual void on_open() {}                                       // (1) host() ist gesetzt
+    virtual void on_close() {}                                      // (2) vor dem Zerstören
     virtual void on_child_closed(int child_kind, int64_t result) {  // (5)
         (void)child_kind;
         (void)result;
     }
-    virtual void on_widget(const WidgetEvent& e) { (void)e; }    // Meldungen des Widget-Baums (0x81f bis 0x8ac)
+    virtual void on_widget(const WidgetEvent& e) { (void)e; }  // Meldungen des Widget-Baums (0x81f bis 0x8ac)
     virtual void tick(const input::InputFrame& in, float tick_seconds) {  // (8) nach ui().update
         (void)in;
         (void)tick_seconds;

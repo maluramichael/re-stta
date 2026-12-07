@@ -1,6 +1,9 @@
 // Tests ohne Spiel: Hook-Hilfen und überlauffeste Taktrechnung. Lauf: ctest oder build/Release/re_tests.exe
-#include "re.h"
 #include "../engine/tests/mem_limit.h"
+#include "../src/d3d/border_blur.h"
+#include "../src/d3d/letterbox.h"
+#include "../src/d3d/reloc.h"
+#include "../src/launcher/mode.h"
 #include "../src/re/game/checksum.h"
 #include "../src/re/game/cursor.h"
 #include "../src/re/game/display_window.h"
@@ -10,22 +13,19 @@
 #include "../src/re/game/motion.h"
 #include "../src/re/game/mouse_scale.h"
 #include "../src/re/game/tsc.h"
-#include "../src/d3d/reloc.h"
-#include "../src/d3d/letterbox.h"
-#include "../src/d3d/border_blur.h"
 #include "image.h"
-#include "../src/launcher/mode.h"
+#include "re.h"
 
 #include <cstdio>
 #include <cstring>
 
 static int g_fail = 0;
-#define CHECK(c)                                                  \
-    do {                                                          \
-        if (!(c)) {                                               \
+#define CHECK(c)                                                       \
+    do {                                                               \
+        if (!(c)) {                                                    \
             std::printf("FEHLER %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            ++g_fail;                                             \
-        }                                                         \
+            ++g_fail;                                                  \
+        }                                                              \
     } while (0)
 
 // ---- #3361: Anzeige und Steuerung automatisch und unsichtbar (re-playbook HANDBUCH.md Abschnitt 22) ----------------
@@ -69,7 +69,9 @@ HWND make_window() {
 double factor(int w, int h, int src_w, int src_h) {
     return static_cast<double>(d3d::fit(w, h, src_w, src_h).w) / src_w;
 }
-bool close_to(double a, double b) { return a - b < 0.002 && b - a < 0.002; }
+bool close_to(double a, double b) {
+    return a - b < 0.002 && b - a < 0.002;
+}
 }  // namespace display_test
 
 static void display_tests() {
@@ -83,9 +85,9 @@ static void display_tests() {
             double f640, f1024;
         };
         const Case cases[] = {
-            {800, 600, 1, 0.78125},     {1280, 720, 1.5, 0.9375},  {1366, 768, 1.6, 1},     {1600, 900, 2, 1},
-            {1920, 1080, 2, 1.40625},   {2000, 855, 1.78125, 1},   {2560, 1080, 2, 1.40625}, {2560, 1440, 3, 2},
-            {3440, 1440, 3, 2},         {3840, 2160, 4, 3},
+            {800, 600, 1, 0.78125},   {1280, 720, 1.5, 0.9375}, {1366, 768, 1.6, 1},      {1600, 900, 2, 1},
+            {1920, 1080, 2, 1.40625}, {2000, 855, 1.78125, 1},  {2560, 1080, 2, 1.40625}, {2560, 1440, 3, 2},
+            {3440, 1440, 3, 2},       {3840, 2160, 4, 3},
         };
         for (const Case& c : cases) {
             CHECK(close_to(factor(c.w, c.h, 640, 480), c.f640));
@@ -93,7 +95,8 @@ static void display_tests() {
         }
     }
 
-    // 2. display_mouse_roundtrip, Maus zurück: Punkt im eingepassten Bild landet an derselben Spielstelle (input_poll: relativ zum Bild).
+    // 2. display_mouse_roundtrip, Maus zurück: Punkt im eingepassten Bild landet an derselben Spielstelle (input_poll:
+    // relativ zum Bild).
     {
         const d3d::Box v = d3d::fit(1600, 900, 640, 480);  // Faktor 2, bei 160,-30
         const int px = v.x + 100 * 2 + 1, py = v.y + 50 * 2 + 1;
@@ -122,12 +125,13 @@ static void display_tests() {
         const SIZE big = re::display::set_windowed(h, 16000, 9000, mi.rcWork);
         CHECK(big.cx < mi.rcWork.right - mi.rcWork.left && big.cy < mi.rcWork.bottom - mi.rcWork.top);
         CHECK(big.cx * 9 - big.cy * 16 < 16 && big.cy * 16 - big.cx * 9 < 16);  // 16:9 bis auf Rundung
-        CHECK(!IsWindowVisible(h));  // bleibt unsichtbar
+        CHECK(!IsWindowVisible(h));                                             // bleibt unsichtbar
         DestroyWindow(h);
         g_saved = {};
     }
 
-    // 4. display_alt_enter, Alt+Enter per Nachricht: einmal umschalten, gehalten nicht nochmal, WM_SYSCHAR verschluckt, Enter allein nicht;
+    // 4. display_alt_enter, Alt+Enter per Nachricht: einmal umschalten, gehalten nicht nochmal, WM_SYSCHAR verschluckt,
+    // Enter allein nicht;
     //    das Enter erreicht das Spiel nicht (keys.h löscht es im DirectInput-Puffer, solange Alt gedrückt ist).
     {
         HWND h = make_window();
@@ -157,7 +161,8 @@ static void display_tests() {
         g_saved = {};
     }
 
-    // 5. display_mouse_capture, Mausfang als Entscheidung: scharf nach Klick, frei bei WA_INACTIVE, WM_KILLFOCUS, WM_ENTERSIZEMOVE, Minimieren;
+    // 5. display_mouse_capture, Mausfang als Entscheidung: scharf nach Klick, frei bei WA_INACTIVE, WM_KILLFOCUS,
+    // WM_ENTERSIZEMOVE, Minimieren;
     //    im Menü und im Hintergrundmodus nie; Rechteck liegt im Client. Kein ClipCursor.
     {
         HWND h = make_window();
@@ -186,7 +191,7 @@ static void display_tests() {
         RECT r{};
         CHECK(re::display::capture_target(s, &r));
         CHECK(r.left >= 100 && r.top >= 50 && r.right <= 100 + 1594 && r.bottom <= 50 + 883);  // im Client
-        CHECK(r.left == 100 + v.x && r.top == 50);                                               // Bildkante, oben geschnitten
+        CHECK(r.left == 100 + v.x && r.top == 50);  // Bildkante, oben geschnitten
         auto without = [&](auto change) {
             re::display::CaptureState t = s;
             change(t);
@@ -201,7 +206,8 @@ static void display_tests() {
         CHECK(without([](auto& t) { t.has_view = false; }));    // echtes Vollbild (dgVoodoo)
     }
 
-    // 6. display_borders, Ränder als Pixelproben: Bild 640x480 in Rot auf 1280x720 (Faktor 1,5 gebrochen, Bild 960x720 ab x = 160), wie
+    // 6. display_borders, Ränder als Pixelproben: Bild 640x480 in Rot auf 1280x720 (Faktor 1,5 gebrochen, Bild 960x720
+    // ab x = 160), wie
     //    present_10004110: Inhalt gestreckt, Ränder aus der Achtel-Fläche (unscharf) oder schwarz.
     {
         const int cw = 1280, ch = 720;
@@ -209,9 +215,11 @@ static void display_tests() {
         CHECK(v.x == 160 && v.y == 0 && v.w == 960 && v.h == 720);
         d3d::Rect b[4];
         d3d::bars(cw, ch, v, b);
-        CHECK(b[0].empty() && b[1].empty() && b[2].left == 0 && b[2].right == 160 && b[3].left == 1120 && b[3].right == 1280);
+        CHECK(b[0].empty() && b[1].empty() && b[2].left == 0 && b[2].right == 160 && b[3].left == 1120 &&
+              b[3].right == 1280);
         static uint32_t low[120][160];  // Rückpuffer verkleinert (im Spiel per Blt)
-        for (auto& row : low) for (auto& p : row) p = 0x00c00000;
+        for (auto& row : low)
+            for (auto& p : row) p = 0x00c00000;
         const d3d::blur::Format f(0xff0000, 0xff00, 0xff, 32);
         d3d::blur::Grid g;
         d3d::blur::downsample(reinterpret_cast<const uint8_t*>(low), 160, 120, 160 * 4, f, g);
@@ -225,29 +233,32 @@ static void display_tests() {
                 out_black[y][x] = inside ? 0x00c00000u : 0u;
             }
         }
-        CHECK(out_blur[360][640] == 0x00c00000u);                                         // Inhalt unverändert
+        CHECK(out_blur[360][640] == 0x00c00000u);  // Inhalt unverändert
         const uint32_t edge = out_blur[360][20];
-        CHECK((edge & 0xffffff) != 0 && ((edge >> 16) & 0xff) < 0xc0 && ((edge >> 16) & 0xff) > 0x40);  // getönt, dunkler
-        CHECK(out_black[360][20] == 0);                                                   // schwarz
-        CHECK(out_blur[360][159] != 0x00c00000u && out_blur[360][160] == 0x00c00000u);    // Bildkante bei x = 160
+        CHECK((edge & 0xffffff) != 0 && ((edge >> 16) & 0xff) < 0xc0 &&
+              ((edge >> 16) & 0xff) > 0x40);                                            // getönt, dunkler
+        CHECK(out_black[360][20] == 0);                                                 // schwarz
+        CHECK(out_blur[360][159] != 0x00c00000u && out_blur[360][160] == 0x00c00000u);  // Bildkante bei x = 160
     }
 
-    // 7. display_input_edges, Eingaben: Tab allein bleibt Kante, Alt+Tab nicht; Fokusverlust: nach der Rückkehr keine Kanten aus Tasten,
+    // 7. display_input_edges, Eingaben: Tab allein bleibt Kante, Alt+Tab nicht; Fokusverlust: nach der Rückkehr keine
+    // Kanten aus Tasten,
     //    die außerhalb gedrückt oder losgelassen wurden, auch nicht Alt (keys.h). Mausrad: unverändert vom Original,
     //    kein eigener Code.
     {
         uint8_t cur[256] = {}, prev[256] = {};
-        prev[re::keys::kLeftAlt] = prev[re::keys::kTab] = 0x80;  // vor Alt+Tab im Spiel gedrückt
-        re::keys::sanitize(cur, prev, true);                       // zurück, alles losgelassen
+        prev[re::keys::kLeftAlt] = prev[re::keys::kTab] = 0x80;             // vor Alt+Tab im Spiel gedrückt
+        re::keys::sanitize(cur, prev, true);                                // zurück, alles losgelassen
         CHECK(prev[re::keys::kLeftAlt] == 0 && prev[re::keys::kTab] == 0);  // keine "los"-Kante
         prev[re::keys::kTab] = 0x80;
         re::keys::sanitize(cur, prev, false);
         CHECK(prev[re::keys::kTab] == 0x80 && cur[re::keys::kTab] == 0);  // Tab allein: Kante bleibt
     }
 
-    // 8. display_camera_speed, Kamera-Drehgeschwindigkeit: Zählimpulse mal Einstellung, kleine Bewegungen gehen über Bilder nicht verloren.
+    // 8. display_camera_speed, Kamera-Drehgeschwindigkeit: Zählimpulse mal Einstellung, kleine Bewegungen gehen über
+    // Bilder nicht verloren.
     {
-        re::mouse::Scaler s;  // 25 %
+        re::mouse::Scaler s;         // 25 %
         CHECK(s.apply(400) == 100);  // 400 Impulse: 100 Einheiten, also 1 rad (0x617: 0.01 rad je Einheit)
         int sum = 0;
         for (int i = 0; i < 12; ++i) sum += s.apply(1);
@@ -257,11 +268,13 @@ static void display_tests() {
         CHECK(s.apply(-3) + s.apply(-3) == -3);
     }
 
-    // 9. display_device_lost, Geräteverlust: übersprungen. Das Spiel zeichnet über DirectDraw 7 der Original-DLL unter dgVoodoo; ohne Spiel
+    // 9. display_device_lost, Geräteverlust: übersprungen. Das Spiel zeichnet über DirectDraw 7 der Original-DLL unter
+    // dgVoodoo; ohne Spiel
     //    und Treiber gibt es im Test kein Gerät. Alt+Tab im Spiel: siehe #3315 (Ursache war eine Tastenkante).
     std::printf("übersprungen: Geräteverlust (DirectDraw 7 unter dgVoodoo, kein Gerät im Test)\n");
 
-    // 10. display_background, Hintergrundmodus: Fenster zeigen, ohne den Vordergrund zu ändern (show_in_background wie game_init).
+    // 10. display_background, Hintergrundmodus: Fenster zeigen, ohne den Vordergrund zu ändern (show_in_background wie
+    // game_init).
     {
         HWND before = GetForegroundWindow();
         HWND h = make_window();
@@ -386,12 +399,12 @@ int main() {
         CHECK(h::at(a, static_cast<uint32_t>(-0x10))->size == (12u | 2 | 1));
         CHECK(h::at(a, static_cast<uint32_t>(-0x10))->next == pool);
         CHECK(h::free(static_cast<uint8_t*>(blk) + 1) == 0 && h::free(nullptr) == 0);
-        CHECK(h::free(blk) == 1);                                   // Mitte: neuer Freiblock
-        CHECK(h::alloc(pool, 100, 0) == blk);                       // First Fit nimmt ihn wieder
-        CHECK(h::free(blk) == 1 && h::free(a) == 1);                // a verschmilzt mit b
-        CHECK(h::free(c) == 1);                                   // c verschmilzt mit a+b und dem Rest
+        CHECK(h::free(blk) == 1);                     // Mitte: neuer Freiblock
+        CHECK(h::alloc(pool, 100, 0) == blk);         // First Fit nimmt ihn wieder
+        CHECK(h::free(blk) == 1 && h::free(a) == 1);  // a verschmilzt mit b
+        CHECK(h::free(c) == 1);                       // c verschmilzt mit a+b und dem Rest
         CHECK(pool->free && pool->free->size == whole && pool->free->next == nullptr);
-        void* d = h::alloc(pool, whole, 0);                       // passt genau, kein Teilen
+        void* d = h::alloc(pool, whole, 0);  // passt genau, kein Teilen
         CHECK(d && pool->free == nullptr && h::alloc(pool, 4, 0) == nullptr);
         CHECK(h::free(d) == 1 && pool->free->size == whole);
     }
@@ -402,9 +415,9 @@ int main() {
         CHECK(p.x == 320 && p.y == 240);
         p = re::cursor_to_game(640, 480, 1280, 960, 10, 20, 640, 480);  // doppelt so großes Fenster
         CHECK(p.x == 330 && p.y == 260);
-        p = re::cursor_to_game(-5, 9999, 640, 480, 0, 0, 640, 480);     // außerhalb: begrenzt
+        p = re::cursor_to_game(-5, 9999, 640, 480, 0, 0, 640, 480);  // außerhalb: begrenzt
         CHECK(p.x == 0 && p.y == 479);
-        p = re::cursor_to_game(5, 5, 0, 0, 0, 0, 0, 0);                 // Größe 0 ohne Division durch 0
+        p = re::cursor_to_game(5, 5, 0, 0, 0, 0, 0, 0);  // Größe 0 ohne Division durch 0
         CHECK(p.x == 0 && p.y == 0);
     }
 
@@ -414,16 +427,17 @@ int main() {
         CHECK(lb.x == 240 && lb.y == 0 && lb.w == 1440 && lb.h == 1080);
         lb = d3d::letterbox(1280, 1024, 640, 480);  // 5:4: volle Breite, Rand oben und unten
         CHECK(lb.x == 0 && lb.y == 32 && lb.w == 1280 && lb.h == 960);
-        lb = d3d::letterbox(1024, 768, 640, 480);   // gleiches Verhältnis: ganzer Bildschirm
+        lb = d3d::letterbox(1024, 768, 640, 480);  // gleiches Verhältnis: ganzer Bildschirm
         CHECK(lb.x == 0 && lb.y == 0 && lb.w == 1024 && lb.h == 768);
-        lb = d3d::letterbox(800, 600, 0, 0);        // ungültige Quelle: ganzer Bildschirm
+        lb = d3d::letterbox(800, 600, 0, 0);  // ungültige Quelle: ganzer Bildschirm
         CHECK(lb.x == 0 && lb.y == 0 && lb.w == 800 && lb.h == 600);
     }
     // Unscharfe Ränder (#3321, d3d::blur): gleichmäßiges Bild wird gleichmäßig und halb so hell, 565 und XRGB
     {
         const d3d::blur::Format x8(0xff0000, 0xff00, 0xff, 32), r565(0xf800, 0x7e0, 0x1f, 16);
         static uint32_t src32[120][160];
-        for (auto& row : src32) for (auto& p : row) p = 0x00c86440;  // 200, 100, 64
+        for (auto& row : src32)
+            for (auto& p : row) p = 0x00c86440;  // 200, 100, 64
         d3d::blur::Grid g;
         d3d::blur::downsample(reinterpret_cast<const uint8_t*>(src32), 160, 120, 160 * 4, x8, g);
         CHECK(g.rgb[0][0][0] == 200 && g.rgb[23][31][1] == 100 && g.rgb[12][16][2] == 64);
@@ -471,7 +485,7 @@ int main() {
         CHECK(l::init(&la) && l::empty(&la) && !l::first(&la) && l::count(&la) == 0 && l::init(nullptr) == 0);
         for (auto& i : x) l::insert_sorted(&la, &i.n);
         CHECK(l::count(&la) == 4 && l::first(&la) == &x[1].n && l::last(&la) == &x[3].n);
-        CHECK(l::next(&la, &x[0].n) == &x[2].n && l::next(&la, &x[3].n) == nullptr);   // 5 vor der späteren 5
+        CHECK(l::next(&la, &x[0].n) == &x[2].n && l::next(&la, &x[3].n) == nullptr);  // 5 vor der späteren 5
         CHECK(l::next_wrap(&la, &x[3].n) == &x[1].n && l::prev(&la, &x[1].n) == nullptr);
         l::init(&lb);
         CHECK(l::append_all(&lb, &la) == &lb && l::empty(&la) && l::count(&lb) == 4 && l::last(&lb) == &x[3].n);
@@ -479,7 +493,7 @@ int main() {
         CHECK(l::take_first(&lb) == &x[1].n && l::first(&lb) == &x[2].n && lb.next->prev == &lb);
         l::insert_after(&lb, &x[0].n);
         CHECK(l::first(&lb) == &x[0].n && l::prev(&lb, &x[2].n) == &x[0].n);
-        CHECK(l::append_all(&lb, &la) == &lb && l::count(&lb) == 3);                      // leere Quelle: nichts
+        CHECK(l::append_all(&lb, &la) == &lb && l::count(&lb) == 3);  // leere Quelle: nichts
     }
 
     // Bewegungsbegrenzung (0x536d60, 0x536eb0): Betrag kürzen, Achsen klemmen, Beschleunigung nullen
@@ -487,15 +501,28 @@ int main() {
         namespace m = re::motion;
         alignas(4) uint8_t owner[0x70] = {}, n[0x120] = {};
         auto f = [&](int off) -> float& { return m::field<float>(n, off); };
-        CHECK(m::clamp_velocity(nullptr) == 0 && m::clamp_velocity(n) == 0);   // ohne Eigentümer +0xe4
+        CHECK(m::clamp_velocity(nullptr) == 0 && m::clamp_velocity(n) == 0);  // ohne Eigentümer +0xe4
         m::field<void*>(n, 0xe4) = owner;
         m::field<uint32_t>(n, 0x98) = 0x08 | 0x10 | 0x40 | 0x100;
-        f(0x34) = 3; f(0x38) = 4; f(0x3c) = -9; f(0x40) = 1; f(0x48) = 1; f(0x70) = 2.5f; f(0x74) = 2;
+        f(0x34) = 3;
+        f(0x38) = 4;
+        f(0x3c) = -9;
+        f(0x40) = 1;
+        f(0x48) = 1;
+        f(0x70) = 2.5f;
+        f(0x74) = 2;
         CHECK(m::clamp_velocity(n) == 1);
         CHECK(f(0x34) == 1.5f && f(0x38) == 2.0f && f(0x40) == 0 && f(0x3c) == -2 && f(0x48) == 0);
-        f(0x58) = 5; f(0x64) = 1; f(0x78) = 1; f(0x5c) = 7; f(0x68) = 1; f(0x60) = -0.5f; f(0x6c) = 1; f(0x80) = 1;
+        f(0x58) = 5;
+        f(0x64) = 1;
+        f(0x78) = 1;
+        f(0x5c) = 7;
+        f(0x68) = 1;
+        f(0x60) = -0.5f;
+        f(0x6c) = 1;
+        f(0x80) = 1;
         CHECK(m::clamp_spin(n) == 1 && f(0x58) == 1 && f(0x64) == 0 && f(0x5c) == 7 && f(0x68) == 1 && f(0x6c) == 1);
-        m::field<uint32_t>(owner, 0x68) = 0x20;   // Eigentümer angehalten: nichts ändern, trotzdem 1
+        m::field<uint32_t>(owner, 0x68) = 0x20;  // Eigentümer angehalten: nichts ändern, trotzdem 1
         f(0x34) = 30;
         CHECK(m::clamp_velocity(n) == 1 && f(0x34) == 30);
     }

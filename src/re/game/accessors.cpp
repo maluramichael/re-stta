@@ -308,7 +308,6 @@ int __cdecl return_zero_53f4f0() {
 }
 RE_HOOK(0x53f4f0, return_zero_53f4f0, "33 c0 c3 90 90");
 
-
 // game_shutdown: Empfänger 0x5b1b24 bekommt Nachricht 2 (die einzige Art, die message_deliver auch gesperrten
 // Empfängern zustellt; vermutlich Zerstören, nicht verifiziert), dann Zeiger nullen.
 // FUNCTION: STTA 0x402d10

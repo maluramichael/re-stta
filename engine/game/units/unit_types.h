@@ -20,6 +20,8 @@ inline constexpr TypeId kNoType = -1;
 inline constexpr int kTypeCount = game_data::kUnitTypeCount;
 static_assert(kTypeCount == 214);
 
-constexpr bool valid_type(int32_t id) { return id >= 0 && id < kTypeCount; }
+constexpr bool valid_type(int32_t id) {
+    return id >= 0 && id < kTypeCount;
+}
 
 }  // namespace restta::game::units

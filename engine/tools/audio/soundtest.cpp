@@ -45,13 +45,20 @@ Options parse_args(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
         const bool more = i + 1 < argc;
-        if (!std::strcmp(a, "--music") && more) o.music = static_cast<int>(std::strtol(argv[++i], nullptr, 0));
-        else if (!std::strcmp(a, "--effect") && more) o.effect = static_cast<int>(std::strtol(argv[++i], nullptr, 0));
-        else if (!std::strcmp(a, "--seconds") && more) o.seconds = std::atof(argv[++i]);
-        else if (!std::strcmp(a, "--quality") && more) o.quality = std::atoi(argv[++i]);
-        else if (!std::strcmp(a, "--data") && more) o.data = argv[++i];
-        else if (!std::strcmp(a, "--background")) o.background = true;
-        else rlog::warn("Unbekanntes Argument: %s", a);
+        if (!std::strcmp(a, "--music") && more)
+            o.music = static_cast<int>(std::strtol(argv[++i], nullptr, 0));
+        else if (!std::strcmp(a, "--effect") && more)
+            o.effect = static_cast<int>(std::strtol(argv[++i], nullptr, 0));
+        else if (!std::strcmp(a, "--seconds") && more)
+            o.seconds = std::atof(argv[++i]);
+        else if (!std::strcmp(a, "--quality") && more)
+            o.quality = std::atoi(argv[++i]);
+        else if (!std::strcmp(a, "--data") && more)
+            o.data = argv[++i];
+        else if (!std::strcmp(a, "--background"))
+            o.background = true;
+        else
+            rlog::warn("Unbekanntes Argument: %s", a);
     }
     if (!(o.seconds > 0.0)) o.seconds = 1.0;
     if (o.data.empty()) o.data = pf::current_dir();
@@ -105,7 +112,8 @@ int restta_main(int argc, char** argv) {
     restta::Diagnostics diag;
     audio::SoundConfig config;
     const restta::Status st = sound.init(fs, config, spec.rate, spec.channels, &diag);
-    for (const restta::Diagnostic& d : diag) rlog::warn("sounddef.txt Zeile %d: %s %s", d.line, d.code.c_str(), d.text.c_str());
+    for (const restta::Diagnostic& d : diag)
+        rlog::warn("sounddef.txt Zeile %d: %s %s", d.line, d.code.c_str(), d.text.c_str());
     if (!st) {
         rlog::error("SoundSystem::init: %s", st.error().c_str());
         device.close();

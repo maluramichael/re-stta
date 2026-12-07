@@ -46,11 +46,17 @@ constexpr std::array<UpgradeEntry, kUpgradeCount> kUpgrades = {{
 
 }  // namespace
 
-const std::array<CarryRow, kCarryRowCount>& carry_rows() { return kCarryRows; }
+const std::array<CarryRow, kCarryRowCount>& carry_rows() {
+    return kCarryRows;
+}
 
-const CarryRow& carry_row(CarryRowId id) { return kCarryRows[static_cast<size_t>(id)]; }
+const CarryRow& carry_row(CarryRowId id) {
+    return kCarryRows[static_cast<size_t>(id)];
+}
 
-const std::array<UpgradeEntry, kUpgradeCount>& upgrade_table() { return kUpgrades; }
+const std::array<UpgradeEntry, kUpgradeCount>& upgrade_table() {
+    return kUpgrades;
+}
 
 const UpgradeEntry* find_upgrade(TypeId t) {
     for (const UpgradeEntry& e : kUpgrades)

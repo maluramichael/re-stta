@@ -21,7 +21,9 @@ using restta::data::Ini;
 
 namespace {
 
-std::string str(std::optional<std::string_view> v) { return v ? std::string(*v) : std::string("<fehlt>"); }
+std::string str(std::optional<std::string_view> v) {
+    return v ? std::string(*v) : std::string("<fehlt>");
+}
 
 std::vector<std::string> strings(const std::vector<std::string_view>& v) {
     std::vector<std::string> r;
@@ -103,7 +105,10 @@ TEST("data: Ini Zeilen, Kommentare, Anführungszeichen") {
     CHECK_EQ(str(ini.get("S", "")), std::string("nokey"));
     CHECK_EQ(str(ini.get("S", "eq")), std::string("a=b"));
     CHECK_EQ(str(ini.get("S", "k")), std::string("v"));  // Bytes <= 0x20 am Rand fallen weg
-    CHECK_EQ(str(ini.get("S", "\x7f" "x7f")), std::string("<fehlt>"));
+    CHECK_EQ(str(ini.get("S",
+                         "\x7f"
+                         "x7f")),
+             std::string("<fehlt>"));
     CHECK_EQ(str(ini.get("S", "x7f")), std::string("\x7fv\x7f"));  // 0x7f ist kein Leerraum
     CHECK(!ini.get("", "vorher"));
     CHECK_EQ(join(strings(ini.keys("S"))),
@@ -146,9 +151,13 @@ TEST("data: Ini Zeilenenden und Binärrest") {
     CHECK(b.has_section("END"));
     CHECK(b.keys("END").empty());
     // Nullbyte und 0x1a mitten im Wert bleiben.
-    const Ini c = Ini::parse(std::string("[S]\r\na=x\0y\r\nb=1\x1a" "2\r\n", 19));
+    const Ini c =
+        Ini::parse(std::string("[S]\r\na=x\0y\r\nb=1\x1a"
+                               "2\r\n",
+                               19));
     CHECK_EQ(str(c.get("S", "a")), std::string("x\0y", 3));
-    CHECK_EQ(str(c.get("S", "b")), std::string("1\x1a" "2"));
+    CHECK_EQ(str(c.get("S", "b")), std::string("1\x1a"
+                                               "2"));
 }
 
 TEST("data: Ini get_string wie GetPrivateProfileStringA") {
@@ -174,14 +183,18 @@ TEST("data: Ini get_int wie GetPrivateProfileIntA") {
         "i=99999999999\r\nj=\"7\"\r\nk=\r\nl=- 5\r\nm=010\r\nn=0b11\r\no=0o17\r\nq=-2147483648\r\nr=2147483648\r\n"
         "s=--5\r\nu=1e3\r\nv=0X1f\r\nw=0xg\r\nx=12 34\r\ny=-0x10\r\nz=\" 5\"\r\naa=0b102\r\nab=0o19\r\nac=00x5\r\n"
         "ad=\"\x01\x02-5\"\r\nae=\"\"\r\naf=0x\r\n"
-        "z255=" + std::string(254, '0') + "7\r\nz256=" + std::string(255, '0') + "7\r\n");
+        "z255=" +
+        std::string(254, '0') + "7\r\nz256=" + std::string(255, '0') + "7\r\n");
     const std::pair<const char*, int32_t> cases[] = {
-        {"a", 12},  {"b", -1},  {"c", 3},   {"d", 42},          {"e", 0},           {"f", 16},
-        {"g", -1},  {"h", static_cast<int32_t>(0xE0010040u)},    {"i", 1215752191},  {"j", 7},
-        {"k", -7},  {"l", 0},   {"m", 10},  {"n", 3},           {"o", 15},          {"q", INT32_MIN},
-        {"r", INT32_MIN},       {"s", 0},   {"u", 1},           {"v", 0},           {"w", 0},
-        {"x", 12},  {"y", -16}, {"z", 5},   {"aa", 2},          {"ab", 1},          {"ac", 0},
-        {"ad", -5}, {"ae", -7}, {"af", 0},  {"z255", 7},        {"z256", 0},        {"fehlt", -7},
+        {"a", 12},         {"b", -1}, {"c", 3},    {"d", 42},
+        {"e", 0},          {"f", 16}, {"g", -1},   {"h", static_cast<int32_t>(0xE0010040u)},
+        {"i", 1215752191}, {"j", 7},  {"k", -7},   {"l", 0},
+        {"m", 10},         {"n", 3},  {"o", 15},   {"q", INT32_MIN},
+        {"r", INT32_MIN},  {"s", 0},  {"u", 1},    {"v", 0},
+        {"w", 0},          {"x", 12}, {"y", -16},  {"z", 5},
+        {"aa", 2},         {"ab", 1}, {"ac", 0},   {"ad", -5},
+        {"ae", -7},        {"af", 0}, {"z255", 7}, {"z256", 0},
+        {"fehlt", -7},
     };
     for (const auto& [key, want] : cases) {
         const int32_t got = ini.get_int("S", key, -7);
@@ -190,8 +203,8 @@ TEST("data: Ini get_int wie GetPrivateProfileIntA") {
 }
 
 TEST("data: Ini for_each_line wie ini_read_section 0x403820") {
-    const Ini ini = Ini::parse("[T]\r\nline0=a\r\nline1=\r\nline2=c\r\nline4=e\r\nline5=" + std::string(1200, 'x') +
-                               "\r\n");
+    const Ini ini =
+        Ini::parse("[T]\r\nline0=a\r\nline1=\r\nline2=c\r\nline4=e\r\nline5=" + std::string(1200, 'x') + "\r\n");
     std::vector<std::string> seen;
     auto collect = [&](int n, std::string_view v) {
         seen.push_back(std::to_string(n) + ":" + std::string(v.substr(0, 3)));
@@ -208,16 +221,20 @@ TEST("data: Ini for_each_line wie ini_read_section 0x403820") {
     });
     CHECK_EQ(join(seen), std::string("[0:a][1:]"));
     // ORIGINAL: mit Grenze zählen fehlende und leere Werte gemeinsam und gesamt (nicht in Folge); erst wenn der
-    // Zähler die Grenze übersteigt, endet das Lesen. Grenze 2: line1 (leer) 1, line3 (fehlt) 2, line6 (fehlt) 3 -> Ende.
+    // Zähler die Grenze übersteigt, endet das Lesen. Grenze 2: line1 (leer) 1, line3 (fehlt) 2, line6 (fehlt) 3 ->
+    // Ende.
     seen.clear();
     ini.for_each_line("T", "line", collect, 2);
     CHECK_EQ(join(seen), std::string("[0:a][1:][2:c][3:][4:e][5:xxx]"));
     // ORIGINAL: Werte über einen Puffer von 1000 Zeichen, also höchstens 999.
     size_t len5 = 0;
-    ini.for_each_line("T", "line", [&](int n, std::string_view v) {
-        if (n == 5) len5 = v.size();
-        return true;
-    }, 10);
+    ini.for_each_line(
+        "T", "line",
+        [&](int n, std::string_view v) {
+            if (n == 5) len5 = v.size();
+            return true;
+        },
+        10);
     CHECK_EQ(len5, size_t{999});
     // Fehlender Abschnitt: mit Grenze 10 kommen 10 leere Werte, dann Ende.
     int calls = 0;
@@ -248,7 +265,8 @@ std::vector<std::string> installation_ini_files(const restta::files::FileSystem&
         return restta::files::iequals(std::string_view(s).substr(s.size() - suffix.size()), suffix);
     };
     auto starts_with = [](const std::string& s, std::string_view prefix) {
-        return s.size() >= prefix.size() && restta::files::iequals(std::string_view(s).substr(0, prefix.size()), prefix);
+        return s.size() >= prefix.size() &&
+               restta::files::iequals(std::string_view(s).substr(0, prefix.size()), prefix);
     };
     std::vector<std::string> dirs{""};
     while (!dirs.empty()) {
@@ -287,7 +305,8 @@ TEST("data: Ini liest alle INI-Dateien der Installation") {
         REQUIRE(text);
         const Ini ini = Ini::parse(*text);
         CHECK(!ini.sections().empty());
-        const bool by_lines = p.find("localedata.") != std::string::npos || p.find("missiontext.") != std::string::npos ||
+        const bool by_lines = p.find("localedata.") != std::string::npos ||
+                              p.find("missiontext.") != std::string::npos ||
                               p.find("interface.txt") != std::string::npos;
         if (by_lines) {
             for (auto s : ini.sections()) {
@@ -300,16 +319,23 @@ TEST("data: Ini liest alle INI-Dateien der Installation") {
                 }
             }
         }
-        if (p.size() > 4 && restta::files::iequals(std::string_view(p).substr(p.size() - 4), ".b2d")) ++b2d;
-        else if (p.find("localedata.") != std::string::npos) ++locale;
-        else if (p.find("missiontext.") != std::string::npos) ++mtext;
-        else if (p.find("interface.txt") != std::string::npos) ++iface;
-        else if (p.find("sounddef") != std::string::npos) ++sound;
-        else ++plt;
+        if (p.size() > 4 && restta::files::iequals(std::string_view(p).substr(p.size() - 4), ".b2d"))
+            ++b2d;
+        else if (p.find("localedata.") != std::string::npos)
+            ++locale;
+        else if (p.find("missiontext.") != std::string::npos)
+            ++mtext;
+        else if (p.find("interface.txt") != std::string::npos)
+            ++iface;
+        else if (p.find("sounddef") != std::string::npos)
+            ++sound;
+        else
+            ++plt;
     }
-    std::printf("    %d .b2d, %d localedata, %d missiontext, %d interface.txt, %d sounddef.txt, %d .plt; "
-                "längster Wert über ini_read_section: %zu Zeichen (%s)\n",
-                b2d, locale, mtext, iface, sound, plt, longest_read_section, longest_path.c_str());
+    std::printf(
+        "    %d .b2d, %d localedata, %d missiontext, %d interface.txt, %d sounddef.txt, %d .plt; "
+        "längster Wert über ini_read_section: %zu Zeichen (%s)\n",
+        b2d, locale, mtext, iface, sound, plt, longest_read_section, longest_path.c_str());
     CHECK_EQ(b2d, 14);
     CHECK(locale >= 4);  // eng, ger, spa, fre; die Testinstallation hat dazu localedata.eng.orig (Sicherung)
     for (const char* ext : {"eng", "ger", "spa", "fre"}) CHECK(fs.exists(std::string("locale/localedata.") + ext));
@@ -368,7 +394,8 @@ struct DiffStats {
     int files = 0, sections = 0, keys = 0, calls = 0, mismatches = 0;
 };
 
-void report(DiffStats& st, const std::string& file, const std::string& what, const std::string& api, const std::string& mine) {
+void report(DiffStats& st, const std::string& file, const std::string& what, const std::string& api,
+            const std::string& mine) {
     if (++st.mismatches <= 30) {
         auto show = [](const std::string& s) {
             std::string r;
@@ -413,12 +440,16 @@ void compare_with_api(const std::string& file, const Ini& ini, DiffStats& st) {
             if (key.empty() || key.find('\0') != std::string::npos) continue;
             ++st.keys;
             const std::string what = "[" + sec + "] " + key;
-            check(what, api_string(sec.c_str(), key.c_str(), "DEF", 65536, file), ini.get_string(sec, key, "DEF", 65536));
-            check(what + " (0x400)", api_string(sec.c_str(), key.c_str(), "DEF", 0x400, file), ini.get_string(sec, key, "DEF"));
+            check(what, api_string(sec.c_str(), key.c_str(), "DEF", 65536, file),
+                  ini.get_string(sec, key, "DEF", 65536));
+            check(what + " (0x400)", api_string(sec.c_str(), key.c_str(), "DEF", 0x400, file),
+                  ini.get_string(sec, key, "DEF"));
             check(what + " (1000)", api_string(sec.c_str(), key.c_str(), "DEF", 1000, file),
                   ini.get_string(sec, key, "DEF", 1000));
-            check(what + " (Int)", std::to_string(static_cast<int32_t>(GetPrivateProfileIntA(sec.c_str(), key.c_str(), -7, file.c_str()))),
-                  std::to_string(ini.get_int(sec, key, -7)));
+            check(
+                what + " (Int)",
+                std::to_string(static_cast<int32_t>(GetPrivateProfileIntA(sec.c_str(), key.c_str(), -7, file.c_str()))),
+                std::to_string(ini.get_int(sec, key, -7)));
         }
         // Abfragen in anderer Form, nur am ersten Schlüssel (die Regeln hängen nicht am Inhalt).
         const auto keys = ini.keys(sec);
@@ -428,7 +459,8 @@ void compare_with_api(const std::string& file, const Ini& ini, DiffStats& st) {
         for (char& c : upper_sec) c = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
         for (char& c : upper_key) c = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
         const std::pair<std::string, std::string> variants[] = {
-            {upper_sec, upper_key}, {"  " + sec + " ", " " + key + "  "}, {"\t" + sec, key}, {sec, key + "\t"},
+            {upper_sec, upper_key}, {"  " + sec + " ", " " + key + "  "},
+            {"\t" + sec, key},      {sec, key + "\t"},
             {sec, "__fehlt__"},     {"__fehlt__", key},
         };
         for (const auto& [s, k] : variants) {
@@ -455,8 +487,10 @@ bool write_file(const std::string& path, const std::string& content) {
 std::vector<std::string> synthetic_cases() {
     std::vector<std::string> c;
     c.push_back(
-        "; kommentar=x\r\n[Sec]\r\n  Key  =  value with  spaces  \r\nkey=second\r\nq1=\"quoted\"\r\nq2=\"a\" 1 \"b\"\r\n"
-        "q3='single'\r\nq4=\"open\r\nq5=\"\r\nq6=\"\"\r\nq7= \" spaced \" \r\nq8='mixed\"\r\nq9='\"x\"'\r\nqa=\"a\"b\"\r\n"
+        "; kommentar=x\r\n[Sec]\r\n  Key  =  value with  spaces  \r\nkey=second\r\nq1=\"quoted\"\r\nq2=\"a\" 1 "
+        "\"b\"\r\n"
+        "q3='single'\r\nq4=\"open\r\nq5=\"\r\nq6=\"\"\r\nq7= \" spaced \" "
+        "\r\nq8='mixed\"\r\nq9='\"x\"'\r\nqa=\"a\"b\"\r\n"
         "qb=''\r\nnoeq\r\nnoeq=later\r\n;c=commented\r\n  ;d=commented2\r\n#h=hash\r\ne=\r\n=novalkey\r\n"
         "tab\t=\tv\t\r\nvt\x0b=\x0bv\x0b\r\nff\x0c=v\r\na b = c d \r\neq=a=b\r\na;b=1\r\n"
         "[ sp ]\r\nk=sp\r\n[sec]\r\nkey=dupsection\r\nonly2=x\r\n[br]oken\r\nk=broken\r\n[nobr\r\nk=nobr\r\n"
@@ -465,9 +499,14 @@ std::vector<std::string> synthetic_cases() {
     c.push_back("[S]\na=1\rb=2\r\nc=3\n\rd=4\r\re=5\n");
     c.push_back("[S]\ra=1\rb=2\r");
     c.push_back("[S]\r\na=1\rb=2\r\nc=3");
-    c.push_back(std::string("[S]\r\na=1\r\n[END]\r\n\x10\x00" "4\x12\x00z=9\r\n", 27));
+    c.push_back(
+        std::string("[S]\r\na=1\r\n[END]\r\n\x10\x00"
+                    "4\x12\x00z=9\r\n",
+                    27));
     c.push_back(std::string("[S]\r\na=x\x00y\r\nb=2\r\n", 17));
-    c.push_back("[S]\r\na=x\x1ay\r\nb=2\x1a\r\n\x1a" "c=3\r\n");
+    c.push_back(
+        "[S]\r\na=x\x1ay\r\nb=2\x1a\r\n\x1a"
+        "c=3\r\n");
     c.push_back("a=before\r\n[S]\r\na=in\r\n");
     c.push_back("[S]\r\nlat=\xe4\xf6\xfc\x92\x81\x8d\x8f\x90\x9d\xff\r\n\xc4K=upper\r\n");
     c.push_back(
@@ -500,7 +539,9 @@ std::vector<std::string> synthetic_cases() {
         c.push_back(t);
     }
     c.push_back("\xef\xbb\xbf[S]\r\na=1\xc3\xa4\r\n");
-    c.push_back("\xef\xbb\xbf" "a=0\r\n[S]\r\na=1\r\n");
+    c.push_back(
+        "\xef\xbb\xbf"
+        "a=0\r\n[S]\r\na=1\r\n");
     c.push_back("");
     c.push_back("[S]");
     c.push_back("[S]\r\nk=\"\r\nl='\r\nm=\"'\r\nn= \"\" \r\no=\" \r\n");
@@ -557,13 +598,14 @@ TEST("data: Ini line_of zählt Zeilen wie get findet") {
     // CR LF zählt einmal, CR und LF allein ebenso; Kommentare, Leerzeilen und Zeilen ohne '=' zählen mit.
     const Ini ini = Ini::parse("; Kopf\r\n[A]\r\nx=1\r\n\r\n  Y = 2\rz\n[b]\nx=3\n[a]\nw=4\n");
     CHECK_EQ(ini.line_of("A", "x"), 3);
-    CHECK_EQ(ini.line_of("a", "y"), 5);   // ohne Groß-/Kleinschreibung, getrimmter Schlüssel
+    CHECK_EQ(ini.line_of("a", "y"), 5);    // ohne Groß-/Kleinschreibung, getrimmter Schlüssel
     CHECK_EQ(ini.line_of(" A ", "x"), 3);  // Abfrage um Leerzeichen gekürzt wie get
     CHECK_EQ(ini.line_of("B", "X"), 8);
-    CHECK_EQ(ini.line_of("A", "z"), 0);   // Zeile ohne '=' ist kein Schlüssel
-    CHECK_EQ(ini.line_of("A", "w"), 0);   // zweiter Abschnitt [a] bleibt unsichtbar wie bei get
+    CHECK_EQ(ini.line_of("A", "z"), 0);  // Zeile ohne '=' ist kein Schlüssel
+    CHECK_EQ(ini.line_of("A", "w"), 0);  // zweiter Abschnitt [a] bleibt unsichtbar wie bei get
     CHECK_EQ(ini.line_of("C", "x"), 0);
     CHECK_EQ(Ini{}.line_of("A", "x"), 0);
     // Gleiche Antwort wie get: wo get nullopt liefert, ist die Zeile 0, sonst größer 0.
-    for (const char* key : {"x", "y", "z", "w", "q"}) CHECK_EQ(ini.line_of("A", key) > 0, ini.get("A", key).has_value());
+    for (const char* key : {"x", "y", "z", "w", "q"})
+        CHECK_EQ(ini.line_of("A", key) > 0, ini.get("A", key).has_value());
 }

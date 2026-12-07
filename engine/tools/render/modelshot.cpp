@@ -4,9 +4,10 @@
 // Rückpuffer des letzten Bildes als restta_modelshot.png neben die Exe (Paket w5-modellbib).
 //
 // Bild 640 x 480 in 4 x 2 Feldern zu 160 x 240: Spalte = Modell, obere Reihe Licht von vorn links oben (aus Sicht der
-// Kamera), untere Reihe dasselbe Modell mit genau entgegengesetztem Licht (von hinten). Je Feld eine eigene Ansicht (Tiefe aus Eintrag 6 der Tabelle 0x560990 wie im Einsatz,
-// Mitte in der Feldmitte, Clip-Ebenen nah und die vier Feldränder), Kamera schräg von vorn oben, Abstand so groß, dass
-// kein Knoten in die Ausblendung über +0x78 kommt (render/mesh_draw.h).
+// Kamera), untere Reihe dasselbe Modell mit genau entgegengesetztem Licht (von hinten). Je Feld eine eigene Ansicht
+// (Tiefe aus Eintrag 6 der Tabelle 0x560990 wie im Einsatz, Mitte in der Feldmitte, Clip-Ebenen nah und die vier
+// Feldränder), Kamera schräg von vorn oben, Abstand so groß, dass kein Knoten in die Ausblendung über +0x78 kommt
+// (render/mesh_draw.h).
 //
 // Prüfungen (Exit 0 nur, wenn alle passen):
 //   - jedes Modell lädt, hat Dreiecke und jedes benutzte Material eine Textur
@@ -92,11 +93,16 @@ struct Options {
 Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
-        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) o.max_frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(argv[i], "--background")) o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc) o.data = argv[++i];
-        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc) o.out = argv[++i];
-        else rlog::warn("Unbekanntes Argument: %s", argv[i]);
+        if (!std::strcmp(argv[i], "--frames") && i + 1 < argc)
+            o.max_frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--background"))
+            o.background = true;
+        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+            o.data = argv[++i];
+        else if (!std::strcmp(argv[i], "--out") && i + 1 < argc)
+            o.out = argv[++i];
+        else
+            rlog::warn("Unbekanntes Argument: %s", argv[i]);
     }
     if (o.data.empty()) {
         if (const char* env = std::getenv("RESTTA_DATA"); env && *env) o.data = env;
@@ -114,8 +120,10 @@ struct Checker {
         va_start(ap, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, ap);
         va_end(ap);
-        if (pass) ++ok;
-        else ++failed;
+        if (pass)
+            ++ok;
+        else
+            ++failed;
         rlog::write(pass ? rlog::Level::Info : rlog::Level::Error, "%s %s", pass ? "ok    " : "Fehler", buf);
     }
 };
@@ -184,11 +192,13 @@ render::ViewParams cell_view(int col, int row, float scale, const mat4& world_to
     return v;
 }
 
-uint32_t luminance(const uint8_t* p) { return (p[0] * 299u + p[1] * 587u + p[2] * 114u) / 1000u; }
+uint32_t luminance(const uint8_t* p) {
+    return (p[0] * 299u + p[1] * 587u + p[2] * 114u) / 1000u;
+}
 
 struct CellPixels {
     int count = 0;
-    double cx = 0, cy = 0;     // Schwerpunkt, Pixel im Feld
+    double cx = 0, cy = 0;       // Schwerpunkt, Pixel im Feld
     double left = 0, right = 0;  // mittlere Helligkeit links und rechts der Mitte der Silhouette
 };
 
@@ -326,8 +336,9 @@ int restta_main(int argc, char** argv) {
     renderer.set_texture_alpha_query([&registry](render::TextureId id) { return registry.is_alpha(id); });
 
     Checker check;
-    gfx::ModelLibrary library(fs, [&registry](std::string_view path) { return registry.get_id(path); },
-                              [&registry](bool on) { return registry.set_low_res_all(on); });
+    gfx::ModelLibrary library(
+        fs, [&registry](std::string_view path) { return registry.get_id(path); },
+        [&registry](bool on) { return registry.set_low_res_all(on); });
     restta::Diagnostics diag;
     std::vector<Shot> shots;
     for (const ModelPick& pick : kPicks) {
@@ -347,11 +358,12 @@ int restta_main(int argc, char** argv) {
             for (const assets::PdoTriangle& t : node.triangles) untextured += s.model->texture(t.material) ? 0 : 1;
         }
         frame_model(s);
-        check.check(tris > 0 && untextured == 0, "%s %s: %zu Abschnitte, %zu Knoten, %zu Ecken, %zu Dreiecke, %zu ohne "
+        check.check(tris > 0 && untextured == 0,
+                    "%s %s: %zu Abschnitte, %zu Knoten, %zu Ecken, %zu Dreiecke, %zu ohne "
                     "Textur; Mitte %.2f %.2f %.2f, Radius %.2f, Abstand %.2f",
                     pick.group, s.model->file.c_str(), s.model->model.levels.size(),
-                    s.model->model.levels[0].nodes.size(), verts, tris, untextured, s.centre.x, s.centre.y,
-                    s.centre.z, s.radius, s.distance);
+                    s.model->model.levels[0].nodes.size(), verts, tris, untextured, s.centre.x, s.centre.y, s.centre.z,
+                    s.radius, s.distance);
         shots.push_back(std::move(s));
     }
     for (const restta::Diagnostic& d : diag) rlog::warn("Modell [%s] %s", d.code.c_str(), d.text.c_str());
@@ -391,7 +403,8 @@ int restta_main(int argc, char** argv) {
                 p.lighting.ambient = {60.0f, 60.0f, 60.0f, 255.0f};
                 p.lighting.lights = std::span<const render::Light>(row == 0 ? &light_front : &light_back, 1);
                 p.texture_alpha = [&registry](render::TextureId id) { return registry.is_alpha(id); };
-                stats[col][row] = render::draw_mesh(sink, s.model->model.levels[0], s.pose, s.model->material_textures, p);
+                stats[col][row] =
+                    render::draw_mesh(sink, s.model->model.levels[0], s.pose, s.model->material_textures, p);
                 sink.flush(false);
                 sink.flush_alpha();
             }
@@ -400,8 +413,8 @@ int restta_main(int argc, char** argv) {
         ++frame_count;
         if (frame_count == 1) {
             const render::FrameStats& st = renderer.stats();
-            rlog::info("Bild 1: %u Polygone, %u verworfen, %u abgelehnt, %u Batches", st.polygons, st.culled, st.rejected,
-                       st.batches);
+            rlog::info("Bild 1: %u Polygone, %u verworfen, %u abgelehnt, %u Batches", st.polygons, st.culled,
+                       st.rejected, st.batches);
         }
         if (frame_count == opt.max_frames) rgb = renderer.read_logical_rgb();
         window.swap();
@@ -424,25 +437,26 @@ int restta_main(int argc, char** argv) {
                             s.pick->group, col, row, ms.nodes, ms.triangles, ms.back_faces, ms.submitted, ms.rejected,
                             ms.nodes_hidden, ms.nodes_faded);
                 px[row] = measure(rgb, col, row);
-                const bool placed = std::fabs(px[row].cx - kCellW / 2) < kCellW / 4 &&
-                                    std::fabs(px[row].cy - kCellH / 2) < kCellH / 4;
+                const bool placed =
+                    std::fabs(px[row].cx - kCellW / 2) < kCellW / 4 && std::fabs(px[row].cy - kCellH / 2) < kCellH / 4;
                 check.check(px[row].count >= min_pixels && placed,
                             "%s Feld %d/%d sichtbar an seiner Stelle: %d Pixel (mindestens %d), Schwerpunkt %.1f %.1f",
                             s.pick->group, col, row, px[row].count, min_pixels, px[row].cx, px[row].cy);
             }
             const RowCompare rc = compare_rows(rgb, col);
-            check.check(rc.count > 0 && rc.top >= rc.bottom + 15.0 && rc.not_darker >= 0.7,
-                        "%s: dem Licht zugewandte Seite heller: Helligkeit %.1f (Licht von vorn) gegen %.1f (von hinten), "
-                        "an %.0f %% der %d Pixel nicht dunkler",
-                        s.pick->group, rc.top, rc.bottom, rc.not_darker * 100.0, rc.count);
-            rlog::info("%s: links minus rechts %.1f (Licht von vorn links) bzw. %.1f (von hinten rechts)", s.pick->group,
-                       px[0].left - px[0].right, px[1].left - px[1].right);
+            check.check(
+                rc.count > 0 && rc.top >= rc.bottom + 15.0 && rc.not_darker >= 0.7,
+                "%s: dem Licht zugewandte Seite heller: Helligkeit %.1f (Licht von vorn) gegen %.1f (von hinten), "
+                "an %.0f %% der %d Pixel nicht dunkler",
+                s.pick->group, rc.top, rc.bottom, rc.not_darker * 100.0, rc.count);
+            rlog::info("%s: links minus rechts %.1f (Licht von vorn links) bzw. %.1f (von hinten rechts)",
+                       s.pick->group, px[0].left - px[0].right, px[1].left - px[1].right);
         }
         const std::vector<uint8_t> png = assets::encode_png_rgb(kWidth, kHeight, rgb);
         files::FileSystem out(pf::exe_dir());
         if (out.write_all(opt.out, png)) {
-            rlog::info("%s%s geschrieben (%zu Byte) nach %d Bildern", pf::exe_dir().c_str(), opt.out.c_str(), png.size(),
-                       frame_count);
+            rlog::info("%s%s geschrieben (%zu Byte) nach %d Bildern", pf::exe_dir().c_str(), opt.out.c_str(),
+                       png.size(), frame_count);
         } else {
             rlog::error("%s nicht geschrieben", opt.out.c_str());
             code = 6;

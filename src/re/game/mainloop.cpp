@@ -9,14 +9,14 @@
 
 namespace {
 
-int& unk_5b18a8 = re::global<int>(0x5b18a8);   // != 0: Phasenblock im Frame wird übersprungen (Bedeutung offen)
+int& unk_5b18a8 = re::global<int>(0x5b18a8);  // != 0: Phasenblock im Frame wird übersprungen (Bedeutung offen)
 void*& unk_5b18a4 = re::global<void*>(0x5b18a4);
 
 auto* const bt_log = re::orig<void __cdecl(const char*, ...)>(0x531e00);
 auto* const app_quit_requested = re::orig<int __cdecl()>(0x533f70);
 auto* const get_main_window = re::orig<HWND __cdecl()>(0x533af0);
 auto* const locale_free = re::orig<void __cdecl()>(0x401910);
-auto* const input_poll = re::orig<void __cdecl()>(0x533660);      // Maus und Tastatur lesen (Maus 0x532e30)
+auto* const input_poll = re::orig<void __cdecl()>(0x533660);       // Maus und Tastatur lesen (Maus 0x532e30)
 auto* const heap_pools_free = re::orig<void __cdecl()>(0x532b70);  // gibt alle SPW-Pools frei
 // Profiler-Klammer: sub_534a80(sub_533fe0(0), n) ... sub_534ab0(sub_533fe0(0), n), vermutlich [BTPROFILE]
 auto* const sub_533fe0 = re::orig<void* __cdecl(int)>(0x533fe0);
@@ -79,8 +79,8 @@ void __cdecl game_frame() {
     if (quit()) return;
     sub_534a80(sub_533fe0(0), 1);
     if (!unk_5b18a8) {
-        if (phase(sub_536ad0) || phase(sub_537040) || phase(sub_536d20) || phase(sub_536a50) ||
-            phase(engine_noop) || phase(sub_536b70)) {
+        if (phase(sub_536ad0) || phase(sub_537040) || phase(sub_536d20) || phase(sub_536a50) || phase(engine_noop) ||
+            phase(sub_536b70)) {
             return;
         }
         sub_536630(sub_533f30());

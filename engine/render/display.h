@@ -33,7 +33,7 @@ inline constexpr int kFrontEndHeight = 480;
 
 // Ränder neben dem Bild (Handbuch 6).
 enum class Borders : uint8_t {
-    Blur,   // Bild auf 32x24 gemittelt, über das ganze Fenster gestreckt, halb so hell (render/border_blur.h)
+    Blur,  // Bild auf 32x24 gemittelt, über das ganze Fenster gestreckt, halb so hell (render/border_blur.h)
     Black,
 };
 
@@ -81,9 +81,7 @@ public:
     const DisplayOptions& options() const { return options_; }
 
     // Wo die logische Fläche im Fenster liegt (y von oben).
-    DisplayRect viewport() const {
-        return image_rect(window_w_, window_h_, logical_w_, logical_h_, options_);
-    }
+    DisplayRect viewport() const { return image_rect(window_w_, window_h_, logical_w_, logical_h_, options_); }
     // Fensterpixel je logischem Pixel waagrecht und senkrecht (bis auf Rundung gleich).
     float scale_x() const;
     float scale_y() const;

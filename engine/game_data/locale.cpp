@@ -20,7 +20,9 @@ void add(Diagnostics* diag, int line, const char* code, std::string text) {
     if (diag) diag->push_back({line, code, std::move(text)});
 }
 
-bool ini_space(char c) { return static_cast<unsigned char>(c) <= 0x20; }
+bool ini_space(char c) {
+    return static_cast<unsigned char>(c) <= 0x20;
+}
 
 std::string_view trim_ini(std::string_view s) {
     size_t b = 0;
@@ -44,7 +46,9 @@ std::optional<Language> language_from_ext(std::string_view ext) {
     return std::nullopt;
 }
 
-std::string locale_path(Language l) { return "Locale/LocaleData." + std::string(language_ext(l)); }
+std::string locale_path(Language l) {
+    return "Locale/LocaleData." + std::string(language_ext(l));
+}
 
 ColonSplit split_colon(std::string_view text) {
     ColonSplit out;
@@ -111,7 +115,8 @@ Result<LocaleTable> parse_locale(std::string_view text, Diagnostics* diag) {
 
     LocaleTable table;
     // 0x4017e0 mit max = -1: jeder Schlüssel line0..line1103 wird abgefragt, fehlende liefern "". for_each_line endet
-    // mit stop_after_missing = kLineCount nie an leeren Werten (es sind höchstens kLineCount) und kürzt auf 999 Zeichen.
+    // mit stop_after_missing = kLineCount nie an leeren Werten (es sind höchstens kLineCount) und kürzt auf 999
+    // Zeichen.
     int missing = 0;
     int first_missing = -1;
     ini.for_each_line(

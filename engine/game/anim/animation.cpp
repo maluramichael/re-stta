@@ -11,7 +11,9 @@ namespace {
 constexpr size_t kRestWord = 0x44 / 4;
 constexpr size_t kNameCompare = 0x14;
 
-float raw_float(const assets::PdoNode& node, size_t word) { return std::bit_cast<float>(node.raw[word]); }
+float raw_float(const assets::PdoNode& node, size_t word) {
+    return std::bit_cast<float>(node.raw[word]);
+}
 
 // vec4_negate_if_leading_below_53cfb0: Vorzeichen so, dass die erste Komponente ungleich 0, von w nach x gesehen,
 // positiv ist. Vergleiche wie dort über C0/C3: NaN zählt als kleiner.
@@ -33,7 +35,9 @@ vec4 canonical(vec4 q) {
     return negate ? -q : q;
 }
 
-char lower_ascii(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+char lower_ascii(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
 
 // Wie fn_55ba20 (0x55ba20): gleich ohne Groß-/Kleinschreibung (nur A bis Z) über höchstens limit Zeichen, Ende am
 // ersten Nullzeichen.
@@ -69,16 +73,16 @@ float lerp_scaled(float a, float n, float t, float s) {
 }  // namespace
 
 vec4 quat_mul(vec4 a, vec4 b) {
-    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
 
 vec4 quat_nlerp(vec4 a, vec4 b, float t) {
     // Anteil auf 0..1 (0x55c324 = 0.0, 0x55c30c = 1.0); NaN wird wie im Original 0.
-    if (!(t >= 0.0f)) t = 0.0f;
-    else if (t > 1.0f) t = 1.0f;
+    if (!(t >= 0.0f))
+        t = 0.0f;
+    else if (t > 1.0f)
+        t = 1.0f;
     // Skalarprodukt in der Reihenfolge x, y, z, w ab 0.0; negativ (oder NaN): zweiter Schlüssel negiert.
     // ABWEICHUNG: Das Original negiert ihn an Ort und Stelle (vec4_negate 0x53cf90 auf den Eintrag in qtset), der Pool
     // ändert sich also beim Abtasten. Hier bleiben die Pools unverändert; q und -q sind dieselbe Drehung.
@@ -124,9 +128,9 @@ mat4 node_matrix(const NodeTransform& t) {
 }
 
 NodeTransform rest_transform(const assets::PdoModel& model, size_t node) {
-    // ORIGINAL: 0x53faa0 schreibt die Ruhelage jedes Abschnitts an dieselben Knochenplätze, es gilt also die des letzten
-    // Abschnitts, auch wenn ein anderer gezeichnet wird (Daten: 1836 Knotensätze weichen zwischen Abschnitten ab).
-    // Die Lage wird nicht mit dem Maßstab multipliziert (0x5340e0 skaliert nur Eckpunkte, Radius und Ausdehnung).
+    // ORIGINAL: 0x53faa0 schreibt die Ruhelage jedes Abschnitts an dieselben Knochenplätze, es gilt also die des
+    // letzten Abschnitts, auch wenn ein anderer gezeichnet wird (Daten: 1836 Knotensätze weichen zwischen Abschnitten
+    // ab). Die Lage wird nicht mit dem Maßstab multipliziert (0x5340e0 skaliert nur Eckpunkte, Radius und Ausdehnung).
     // Test "game: anim Ruhelage aus dem letzten Abschnitt".
     NodeTransform t;
     if (model.levels.empty()) return t;
@@ -184,8 +188,8 @@ NodeTransform sample_track(std::span<const uint32_t> keys, const assets::KeyPool
     return t;
 }
 
-void sample_pose(const assets::PdoModel& model, size_t level, int animation, float time,
-                 const assets::KeyPools& pools, Pose& out) {
+void sample_pose(const assets::PdoModel& model, size_t level, int animation, float time, const assets::KeyPools& pools,
+                 Pose& out) {
     out.nodes.clear();
     if (level >= model.levels.size()) return;
     const assets::PdoLevel& lv = model.levels[level];
@@ -259,7 +263,8 @@ void AnimationPlayer::set_model(const assets::PdoModel* model) {
 }
 
 void AnimationPlayer::play(int animation, float speed, EndMode mode) {
-    animation_ = model_ && animation >= 0 && static_cast<size_t>(animation) < model_->animations.size() ? animation : -1;
+    animation_ =
+        model_ && animation >= 0 && static_cast<size_t>(animation) < model_->animations.size() ? animation : -1;
     speed_ = speed;
     mode_ = mode;
     time_.reset(0.0f);
@@ -284,7 +289,9 @@ float AnimationPlayer::length() const {
     return static_cast<float>(model_->animations[static_cast<size_t>(animation_)].length_ticks);
 }
 
-int AnimationPlayer::tick(const FrameTime& time) { return tick(time, time.tick); }
+int AnimationPlayer::tick(const FrameTime& time) {
+    return tick(time, time.tick);
+}
 
 int AnimationPlayer::tick(const FrameTime& time, uint64_t tick_number) {
     float t = time_.current();

@@ -42,7 +42,9 @@ void TickRunner::start(double now) {
     if (after_tick_) after_tick_(0);
 }
 
-bool TickRunner::speed_mode() const { return is_speed_mode(speed_, headless_); }
+bool TickRunner::speed_mode() const {
+    return is_speed_mode(speed_, headless_);
+}
 
 void TickRunner::set_speed(int factor) {
     const int f = factor > 0 ? factor : 0;
@@ -100,7 +102,9 @@ void TickRunner::compact() {
     removed_ = false;
 }
 
-void TickRunner::set_world_paused(bool paused) { paused_ = paused; }
+void TickRunner::set_world_paused(bool paused) {
+    paused_ = paused;
+}
 
 bool TickRunner::finished() const {
     return quit_ || (max_ticks_ > 0 && ticks_ >= static_cast<uint64_t>(max_ticks_)) ||
@@ -254,7 +258,9 @@ DrawTime TickRunner::draw(double now) {
     return draw_with(now, speed_mode() ? 1.0f : static_cast<float>(fixed_.alpha(now)));
 }
 
-DrawTime TickRunner::draw_loading(double now) { return draw_with(now, 1.0f); }
+DrawTime TickRunner::draw_loading(double now) {
+    return draw_with(now, 1.0f);
+}
 
 bool TickRunner::loading_step(double now) {
     if (!headless_) {

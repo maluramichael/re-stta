@@ -7,7 +7,7 @@
 #include <cstdint>
 
 namespace {
-void*& g_display = re::global<void*>(0x5b18a4);                  // Anzeige-Objekt aus display_create 0x5351e0
+void*& g_display = re::global<void*>(0x5b18a4);                   // Anzeige-Objekt aus display_create 0x5351e0
 FARPROC& g_terrain_render = re::global<FARPROC>(0x5b1890);        // SPPD_TERRAIN_RenderTerrainData
 FARPROC& g_terrain_render_setup = re::global<FARPROC>(0x5b1894);  // SPPD_TERRAIN_RenderTerrainDataSetup
 int& g_cd_check_skip = re::global<int>(0x5b1770);

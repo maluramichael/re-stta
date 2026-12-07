@@ -49,7 +49,7 @@ TEST("game: Stufentabelle, erste Stufe eines Rangs wie 0x4ae5d0") {
     CHECK_EQ(first_level_of_rank(1).xp_threshold, 800);
     CHECK_EQ(first_level_of_rank(2).level, 10);
     CHECK_EQ(first_level_of_rank(8).level, 45);
-    CHECK_EQ(first_level_of_rank(9).level, 45);   // ABWEICHUNG: geklemmt
+    CHECK_EQ(first_level_of_rank(9).level, 45);  // ABWEICHUNG: geklemmt
     CHECK_EQ(first_level_of_rank(-1).level, 1);
     CHECK_EQ(rank_limit(0), 57);
     CHECK_EQ(rank_limit(1), 6);

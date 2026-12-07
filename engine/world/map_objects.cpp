@@ -40,7 +40,9 @@ uint32_t lod_level(float depth_sq, float tan_half_fov, uint32_t max_level) {
     return level < max_level ? level : max_level;
 }
 
-vec3 eye_in_instance(const mat4& model_view) { return render::eye_in_model(model_view); }
+vec3 eye_in_instance(const mat4& model_view) {
+    return render::eye_in_model(model_view);
+}
 
 void fit_sky(ModelPart& part, float max_dist) {
     auto& v = part.vertices;
@@ -94,7 +96,7 @@ void fit_sky(ModelPart& part, float max_dist) {
 }
 
 std::vector<render::TextureId> object_material_textures(const MapFile& map, const TextureLookup& textures,
-                                                       uint32_t* lookups) {
+                                                        uint32_t* lookups) {
     std::vector<render::TextureId> ids(map.materials.size(), render::kNoTexture);
     std::vector<bool> done(map.materials.size(), false);
     uint32_t n = 0;
@@ -196,7 +198,8 @@ InstanceDraw draw_instance(render::SceneSink& sink, const CameraView& view, cons
                 if (!fr.test_sphere(s, it.mask)) break;  // ganz außerhalb einer offenen Ebene
             }
             if (n.face != -1) {
-                if (static_cast<size_t>(n.face) < part.faces.size()) emit(part.faces[static_cast<size_t>(n.face)], it.mask);
+                if (static_cast<size_t>(n.face) < part.faces.size())
+                    emit(part.faces[static_cast<size_t>(n.face)], it.mask);
                 break;
             }
             if (n.child[1] != -1) stack.push_back({n.child[1], it.mask});
@@ -257,7 +260,7 @@ CameraView look_at_view(vec3 eye, vec3 target, int width, int height) {
     p.depth_min = layer.depth_min;
     p.depth_max = layer.depth_max;
     const float focal = (static_cast<float>(width) * 0.5f) / std::tan(hfov * 0.5f);
-    p.scale_x = focal;   // rechts im Sichtraum ist rechts auf dem Bildschirm
+    p.scale_x = focal;  // rechts im Sichtraum ist rechts auf dem Bildschirm
     p.scale_y = -(static_cast<float>(height) * 0.5f) / std::tan(vfov * 0.5f);  // oben im Sichtraum ist kleineres y
     p.center_x = static_cast<float>(width) * 0.5f;
     p.center_y = static_cast<float>(height) * 0.5f;

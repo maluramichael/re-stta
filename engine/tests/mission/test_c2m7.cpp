@@ -22,9 +22,9 @@ struct Setup {
     std::vector<UnitId> zombies;
 
     Setup() {
-        g.host.nodes = {{"SS3", {100, 100, 8}},  {"SS4", {200, 100, 8}},   {"SS7", {1200, 300, 8}},
-                        {"Pen1", {300, 300, 8}}, {"Pen2", {320, 300, 8}},  {"Drop", {360, 360, 8}},
-                        {"Fight", {1100, 200, 8}}, {"RZone", {9, 9, 0}},   {"bNode", {812, 96, 8}}};
+        g.host.nodes = {{"SS3", {100, 100, 8}},    {"SS4", {200, 100, 8}},  {"SS7", {1200, 300, 8}},
+                        {"Pen1", {300, 300, 8}},   {"Pen2", {320, 300, 8}}, {"Drop", {360, 360, 8}},
+                        {"Fight", {1100, 200, 8}}, {"RZone", {9, 9, 0}},    {"bNode", {812, 96, 8}}};
         for (int i = 0; i < 3; ++i)
             zombies.push_back(g.add(kZombie, {700.0f + static_cast<float>(i), 0, 0}, UnitKind::Soldier));
         g.host.units_.find(zombies[0])->label = "Rippon";
@@ -178,8 +178,8 @@ TEST("mission: C2M7 Fabrik, Tabellen, Sequenzen und Zieltexte gegen die Installa
     auto loc = game_data::load_locale(fs, game_data::Language::English);
     REQUIRE(loc.ok());
     const C2m7Values& v = c2m7_values();
-    for (const int line : {v.objective_holland, v.objective_zombies, v.objective_scientists, v.objective_airstrip,
-                           v.failure_bishop})
+    for (const int line :
+         {v.objective_holland, v.objective_zombies, v.objective_scientists, v.objective_airstrip, v.failure_bishop})
         CHECK(!loc->line(line).empty());
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) return;

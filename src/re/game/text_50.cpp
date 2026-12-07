@@ -73,7 +73,8 @@ int __cdecl unit_type_index_by_name_5036e0(const char* name) {
 }
 RE_HOOK(0x5036e0, unit_type_index_by_name_5036e0, "53 55 8b 6c 24 0c 56 57 33 ff");
 
-// Richtung aus dem Vektor v (atan2(-x, y) * k + c) als Sinus und Kosinus in das Objekt +0x1c (+0x2c, +0x30), +0x24/+0x28 auf 0.
+// Richtung aus dem Vektor v (atan2(-x, y) * k + c) als Sinus und Kosinus in das Objekt +0x1c (+0x2c, +0x30),
+// +0x24/+0x28 auf 0.
 // FUNCTION: STTA 0x50bc20
 __declspec(naked) void __cdecl set_heading_sin_cos_50bc20(void*, const float*) {
     __asm {
@@ -143,7 +144,8 @@ RE_HOOK(0x500910, bytes48_sub15_scale_floats_500910, "56 8b 74 24 08 8a 46 4b 84
 namespace {
 auto* const table_entry_set_537960 =
     re::orig<int __cdecl(int, int, int, int, int, int, int, int, int, int, int, int, int)>(0x537960);
-auto* const node_acquire_491fa0 = re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
+auto* const node_acquire_491fa0 =
+    re::orig<void* __cdecl(int list, int a2, int* counter, int a4, uint32_t flags)>(0x491fa0);
 auto* const node_release_492030 = re::orig<void __cdecl(void*)>(0x492030);
 auto* const global_5b7f1c_get = re::orig<int __cdecl()>(0x4f00b0);
 auto* const global_5b7f14_get = re::orig<int __cdecl()>(0x4f0080);
@@ -169,8 +171,8 @@ int table_entry_init(int id, uint32_t callback, int size, uint32_t name_addr, in
 }
 }  // namespace
 
-// Gibt den Knoten in p[0x14 + idx * 4] frei und löscht ihn; fehlt der andere Knoten (Index 1 - idx), wird +0x4c auf 0 gesetzt.
-// Gibt idx == 0 zurück (EAX nach SETZ).
+// Gibt den Knoten in p[0x14 + idx * 4] frei und löscht ihn; fehlt der andere Knoten (Index 1 - idx), wird +0x4c auf 0
+// gesetzt. Gibt idx == 0 zurück (EAX nach SETZ).
 // FUNCTION: STTA 0x506000
 int __cdecl node_slot_release_506000(uint8_t* p, int idx) {
     void*& slot = at<void*>(p, 0x14 + idx * 4);
@@ -198,7 +200,8 @@ void* __cdecl node_slot_acquire_505f90(int a, uint8_t* p, int idx) {
 RE_HOOK(0x505f90, node_slot_acquire_505f90, "56 8b 74 24 0c 57 8b 7c 24 14");
 
 // Legt für Zeiger p (p[1] = Block) einen Listeneintrag an (Typ 0x15 der Tabelle 0x5bb148, Flags 0x100ac8), trägt die
-// Vektoren a (3 Werte) und b (2 Werte) in den Block ein und hängt scale_floats_500910 als Rückruf an. Gibt den Eintrag zurück.
+// Vektoren a (3 Werte) und b (2 Werte) in den Block ein und hängt scale_floats_500910 als Rückruf an. Gibt den Eintrag
+// zurück.
 // FUNCTION: STTA 0x500830
 void* __cdecl block_entry_create_500830(int* p, const int* a, const int* b) {
     if (p[0] == 0) p[0] = 1;
@@ -252,149 +255,206 @@ RE_HOOK(0x501250, smoke_created_501250, "83 ec 74 56 57 6a 06");
 
 // Trägt Tabelleneintrag 0x83 ein (Rückruf 0x500a20, Größe 0x8, Name 9 Bytes ab 0x587408). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x500990
-int __cdecl table_entry_init_id83_500990() { return table_entry_init(0x83, 0x500a20, 0x8, 0x587408, 9); }
+int __cdecl table_entry_init_id83_500990() {
+    return table_entry_init(0x83, 0x500a20, 0x8, 0x587408, 9);
+}
 RE_HOOK(0x500990, table_entry_init_id83_500990, "83 ec 34 8b 0d 0c 74 58 00");
 
 // Trägt Tabelleneintrag 0x40 ein (Rückruf 0x500c90, Größe 0x20, Name 10 Bytes ab 0x5877c4). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x500c20
-int __cdecl table_entry_init_id40_500c20() { return table_entry_init(0x40, 0x500c90, 0x20, 0x5877c4, 10); }
+int __cdecl table_entry_init_id40_500c20() {
+    return table_entry_init(0x40, 0x500c90, 0x20, 0x5877c4, 10);
+}
 RE_HOOK(0x500c20, table_entry_init_id40_500c20, "83 ec 34 8b 0d c8 77 58 00");
 
 // Trägt Tabelleneintrag 0x41 ein (Rückruf 0x501120, Größe 0x10, Name 10 Bytes ab 0x58782c). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5010b0
-int __cdecl table_entry_init_id41_5010b0() { return table_entry_init(0x41, 0x501120, 0x10, 0x58782c, 10); }
+int __cdecl table_entry_init_id41_5010b0() {
+    return table_entry_init(0x41, 0x501120, 0x10, 0x58782c, 10);
+}
 RE_HOOK(0x5010b0, table_entry_init_id41_5010b0, "83 ec 34 8b 0d 30 78 58 00");
 
 // Trägt Tabelleneintrag 0x42 ein (Rückruf 0x5013d0, Größe 0x10, Name 10 Bytes ab 0x587908). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x501360
-int __cdecl table_entry_init_id42_501360() { return table_entry_init(0x42, 0x5013d0, 0x10, 0x587908, 10); }
+int __cdecl table_entry_init_id42_501360() {
+    return table_entry_init(0x42, 0x5013d0, 0x10, 0x587908, 10);
+}
 RE_HOOK(0x501360, table_entry_init_id42_501360, "83 ec 34 8b 0d 0c 79 58 00");
 
 // Trägt Tabelleneintrag 0x5c ein (Rückruf 0x501610, Größe 0x1c, Name 10 Bytes ab 0x58796c). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5015a0
-int __cdecl table_entry_init_id5c_5015a0() { return table_entry_init(0x5c, 0x501610, 0x1c, 0x58796c, 10); }
+int __cdecl table_entry_init_id5c_5015a0() {
+    return table_entry_init(0x5c, 0x501610, 0x1c, 0x58796c, 10);
+}
 RE_HOOK(0x5015a0, table_entry_init_id5c_5015a0, "83 ec 34 8b 0d 70 79 58 00");
 
 // Trägt Tabelleneintrag 0x5e ein (Rückruf 0x501bc0, Größe 0xc, Name 10 Bytes ab 0x587dd8). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x501b50
-int __cdecl table_entry_init_id5e_501b50() { return table_entry_init(0x5e, 0x501bc0, 0xc, 0x587dd8, 10); }
+int __cdecl table_entry_init_id5e_501b50() {
+    return table_entry_init(0x5e, 0x501bc0, 0xc, 0x587dd8, 10);
+}
 RE_HOOK(0x501b50, table_entry_init_id5e_501b50, "83 ec 34 8b 0d dc 7d 58 00");
 
 // Trägt Tabelleneintrag 0x5f ein (Rückruf 0x501d10, Größe 0x14, Name 10 Bytes ab 0x587e24). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x501ca0
-int __cdecl table_entry_init_id5f_501ca0() { return table_entry_init(0x5f, 0x501d10, 0x14, 0x587e24, 10); }
+int __cdecl table_entry_init_id5f_501ca0() {
+    return table_entry_init(0x5f, 0x501d10, 0x14, 0x587e24, 10);
+}
 RE_HOOK(0x501ca0, table_entry_init_id5f_501ca0, "83 ec 34 8b 0d 28 7e 58 00");
 
 // Trägt Tabelleneintrag 0x60 ein (Rückruf 0x501ec0, Größe 0x10, Name 10 Bytes ab 0x587e94). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x501e50
-int __cdecl table_entry_init_id60_501e50() { return table_entry_init(0x60, 0x501ec0, 0x10, 0x587e94, 10); }
+int __cdecl table_entry_init_id60_501e50() {
+    return table_entry_init(0x60, 0x501ec0, 0x10, 0x587e94, 10);
+}
 RE_HOOK(0x501e50, table_entry_init_id60_501e50, "83 ec 34 8b 0d 98 7e 58 00");
 
 // Trägt Tabelleneintrag 0x61 ein (Rückruf 0x5020a0, Größe 0x14, Name 10 Bytes ab 0x587ec8). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x502030
-int __cdecl table_entry_init_id61_502030() { return table_entry_init(0x61, 0x5020a0, 0x14, 0x587ec8, 10); }
+int __cdecl table_entry_init_id61_502030() {
+    return table_entry_init(0x61, 0x5020a0, 0x14, 0x587ec8, 10);
+}
 RE_HOOK(0x502030, table_entry_init_id61_502030, "83 ec 34 8b 0d cc 7e 58 00");
 
 // Trägt Tabelleneintrag 0x44 ein (Rückruf 0x502480, Größe 0x20, Name 10 Bytes ab 0x587f64). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x502410
-int __cdecl table_entry_init_id44_502410() { return table_entry_init(0x44, 0x502480, 0x20, 0x587f64, 10); }
+int __cdecl table_entry_init_id44_502410() {
+    return table_entry_init(0x44, 0x502480, 0x20, 0x587f64, 10);
+}
 RE_HOOK(0x502410, table_entry_init_id44_502410, "83 ec 34 8b 0d 68 7f 58 00");
 
 // Trägt Tabelleneintrag 0x45 ein (Rückruf 0x5028d0, Größe 0x38, Name 10 Bytes ab 0x588090). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x502860
-int __cdecl table_entry_init_id45_502860() { return table_entry_init(0x45, 0x5028d0, 0x38, 0x588090, 10); }
+int __cdecl table_entry_init_id45_502860() {
+    return table_entry_init(0x45, 0x5028d0, 0x38, 0x588090, 10);
+}
 RE_HOOK(0x502860, table_entry_init_id45_502860, "83 ec 34 8b 0d 94 80 58 00");
 
 // Trägt Tabelleneintrag 0x48 ein (Rückruf 0x503290, Größe 0x1c, Name 10 Bytes ab 0x588270). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x503220
-int __cdecl table_entry_init_id48_503220() { return table_entry_init(0x48, 0x503290, 0x1c, 0x588270, 10); }
+int __cdecl table_entry_init_id48_503220() {
+    return table_entry_init(0x48, 0x503290, 0x1c, 0x588270, 10);
+}
 RE_HOOK(0x503220, table_entry_init_id48_503220, "83 ec 34 8b 0d 74 82 58 00");
 
 // Trägt Tabelleneintrag 0x49 ein (Rückruf 0x503430, Größe 0x38, Name 10 Bytes ab 0x5882c4). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5033c0
-int __cdecl table_entry_init_id49_5033c0() { return table_entry_init(0x49, 0x503430, 0x38, 0x5882c4, 10); }
+int __cdecl table_entry_init_id49_5033c0() {
+    return table_entry_init(0x49, 0x503430, 0x38, 0x5882c4, 10);
+}
 RE_HOOK(0x5033c0, table_entry_init_id49_5033c0, "83 ec 34 8b 0d c8 82 58 00");
 
 // Trägt Tabelleneintrag 0x55 ein (Rückruf 0x507350, Größe 0x1c, Name 10 Bytes ab 0x588c00). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5072e0
-int __cdecl table_entry_init_id55_5072e0() { return table_entry_init(0x55, 0x507350, 0x1c, 0x588c00, 10); }
+int __cdecl table_entry_init_id55_5072e0() {
+    return table_entry_init(0x55, 0x507350, 0x1c, 0x588c00, 10);
+}
 RE_HOOK(0x5072e0, table_entry_init_id55_5072e0, "83 ec 34 8b 0d 04 8c 58 00");
 
 // Trägt Tabelleneintrag 0x56 ein (Rückruf 0x507640, Größe 0x18, Name 10 Bytes ab 0x588c50). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5075d0
-int __cdecl table_entry_init_id56_5075d0() { return table_entry_init(0x56, 0x507640, 0x18, 0x588c50, 10); }
+int __cdecl table_entry_init_id56_5075d0() {
+    return table_entry_init(0x56, 0x507640, 0x18, 0x588c50, 10);
+}
 RE_HOOK(0x5075d0, table_entry_init_id56_5075d0, "83 ec 34 8b 0d 54 8c 58 00");
 
 // Trägt Tabelleneintrag 0x57 ein (Rückruf 0x5079d0, Größe 0x14, Name 10 Bytes ab 0x588ce8). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x507960
-int __cdecl table_entry_init_id57_507960() { return table_entry_init(0x57, 0x5079d0, 0x14, 0x588ce8, 10); }
+int __cdecl table_entry_init_id57_507960() {
+    return table_entry_init(0x57, 0x5079d0, 0x14, 0x588ce8, 10);
+}
 RE_HOOK(0x507960, table_entry_init_id57_507960, "83 ec 34 8b 0d ec 8c 58 00");
 
 // Trägt Tabelleneintrag 0x58 ein (Rückruf 0x507c60, Größe 0x14, Name 10 Bytes ab 0x588d38). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x507bf0
-int __cdecl table_entry_init_id58_507bf0() { return table_entry_init(0x58, 0x507c60, 0x14, 0x588d38, 10); }
+int __cdecl table_entry_init_id58_507bf0() {
+    return table_entry_init(0x58, 0x507c60, 0x14, 0x588d38, 10);
+}
 RE_HOOK(0x507bf0, table_entry_init_id58_507bf0, "83 ec 34 8b 0d 3c 8d 58 00");
 
 // Trägt Tabelleneintrag 0x5b ein (Rückruf 0x506320, Größe 0x18, Name 16 Bytes ab 0x588924). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5062a0
-int __cdecl table_entry_init_id5b_5062a0() { return table_entry_init(0x5b, 0x506320, 0x18, 0x588924, 16); }
+int __cdecl table_entry_init_id5b_5062a0() {
+    return table_entry_init(0x5b, 0x506320, 0x18, 0x588924, 16);
+}
 RE_HOOK(0x5062a0, table_entry_init_id5b_5062a0, "83 ec 34 a1 24 89 58 00");
 
 // Trägt Tabelleneintrag 0x43 ein (Rückruf 0x502300, Größe 0x10, Name 11 Bytes ab 0x587f00). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x502280
-int __cdecl table_entry_init_id43_502280() { return table_entry_init(0x43, 0x502300, 0x10, 0x587f00, 11); }
+int __cdecl table_entry_init_id43_502280() {
+    return table_entry_init(0x43, 0x502300, 0x10, 0x587f00, 11);
+}
 RE_HOOK(0x502280, table_entry_init_id43_502280, "83 ec 34 a1 00 7f 58 00");
 
 // Trägt Tabelleneintrag 0x47 ein (Rückruf 0x502e40, Größe 0x1c, Name 11 Bytes ab 0x588230). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x502dc0
-int __cdecl table_entry_init_id47_502dc0() { return table_entry_init(0x47, 0x502e40, 0x1c, 0x588230, 11); }
+int __cdecl table_entry_init_id47_502dc0() {
+    return table_entry_init(0x47, 0x502e40, 0x1c, 0x588230, 11);
+}
 RE_HOOK(0x502dc0, table_entry_init_id47_502dc0, "83 ec 34 a1 30 82 58 00");
 
 // Trägt Tabelleneintrag 0x66 ein (Rückruf 0x503800, Größe 0xd8, Name 11 Bytes ab 0x58844c). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x503780
-int __cdecl table_entry_init_id66_503780() { return table_entry_init(0x66, 0x503800, 0xd8, 0x58844c, 11); }
+int __cdecl table_entry_init_id66_503780() {
+    return table_entry_init(0x66, 0x503800, 0xd8, 0x58844c, 11);
+}
 RE_HOOK(0x503780, table_entry_init_id66_503780, "83 ec 34 a1 4c 84 58 00");
 
 // Trägt Tabelleneintrag 0x67 ein (Rückruf 0x5040a0, Größe 0x24, Name 11 Bytes ab 0x5884c8). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x504020
-int __cdecl table_entry_init_id67_504020() { return table_entry_init(0x67, 0x5040a0, 0x24, 0x5884c8, 11); }
+int __cdecl table_entry_init_id67_504020() {
+    return table_entry_init(0x67, 0x5040a0, 0x24, 0x5884c8, 11);
+}
 RE_HOOK(0x504020, table_entry_init_id67_504020, "83 ec 34 a1 c8 84 58 00");
 
 // Trägt Tabelleneintrag 0x50 ein (Rückruf 0x5060c0, Größe 0x84, Name 14 Bytes ab 0x5888f8). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x506040
-int __cdecl table_entry_init_id50_506040() { return table_entry_init(0x50, 0x5060c0, 0x84, 0x5888f8, 14); }
+int __cdecl table_entry_init_id50_506040() {
+    return table_entry_init(0x50, 0x5060c0, 0x84, 0x5888f8, 14);
+}
 RE_HOOK(0x506040, table_entry_init_id50_506040, "83 ec 34 a1 f8 88 58 00");
 
 // Trägt Tabelleneintrag 0x53 ein (Rückruf 0x506fb0, Größe 0x20, Name 11 Bytes ab 0x588b80). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x506f30
-int __cdecl table_entry_init_id53_506f30() { return table_entry_init(0x53, 0x506fb0, 0x20, 0x588b80, 11); }
+int __cdecl table_entry_init_id53_506f30() {
+    return table_entry_init(0x53, 0x506fb0, 0x20, 0x588b80, 11);
+}
 RE_HOOK(0x506f30, table_entry_init_id53_506f30, "83 ec 34 a1 80 8b 58 00");
 
 // Trägt Tabelleneintrag 0x59 ein (Rückruf 0x507f00, Größe 0x18, Name 11 Bytes ab 0x588d90). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x507e80
-int __cdecl table_entry_init_id59_507e80() { return table_entry_init(0x59, 0x507f00, 0x18, 0x588d90, 11); }
+int __cdecl table_entry_init_id59_507e80() {
+    return table_entry_init(0x59, 0x507f00, 0x18, 0x588d90, 11);
+}
 RE_HOOK(0x507e80, table_entry_init_id59_507e80, "83 ec 34 a1 90 8d 58 00");
 
 // Trägt Tabelleneintrag 0x5d ein (Rückruf 0x501850, Größe 0x44, Name 17 Bytes ab 0x587d9c). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5017c0
-int __cdecl table_entry_init_id5d_5017c0() { return table_entry_init(0x5d, 0x501850, 0x44, 0x587d9c, 17); }
+int __cdecl table_entry_init_id5d_5017c0() {
+    return table_entry_init(0x5d, 0x501850, 0x44, 0x587d9c, 17);
+}
 RE_HOOK(0x5017c0, table_entry_init_id5d_5017c0, "83 ec 34 8b 0d a0 7d 58 00");
 
 // Trägt Tabelleneintrag 0x51 ein (Rückruf 0x504780, Größe 0x84, Name 15 Bytes ab 0x5887e0). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5046f0
-int __cdecl table_entry_init_id51_5046f0() { return table_entry_init(0x51, 0x504780, 0x84, 0x5887e0, 15); }
+int __cdecl table_entry_init_id51_5046f0() {
+    return table_entry_init(0x51, 0x504780, 0x84, 0x5887e0, 15);
+}
 RE_HOOK(0x5046f0, table_entry_init_id51_5046f0, "83 ec 34 8b 0d e4 87 58 00");
 
 // Trägt Tabelleneintrag 0xe6 ein (Rückruf 0x5065e0, Größe 0x1c, Name 15 Bytes ab 0x588a04). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x506500
-int __cdecl table_entry_init_ide6_506500() { return table_entry_init(0xe6, 0x5065e0, 0x1c, 0x588a04, 15); }
+int __cdecl table_entry_init_ide6_506500() {
+    return table_entry_init(0xe6, 0x5065e0, 0x1c, 0x588a04, 15);
+}
 RE_HOOK(0x506500, table_entry_init_ide6_506500, "83 ec 34 8b 0d 08 8a 58 00");
 
 // Trägt Tabelleneintrag 0xe8 ein (Rückruf 0x506ad0, Größe 0x1c, Name 18 Bytes ab 0x588ae8). 1 bei Erfolg, sonst 0.
 // FUNCTION: STTA 0x5069f0
-int __cdecl table_entry_init_ide8_5069f0() { return table_entry_init(0xe8, 0x506ad0, 0x1c, 0x588ae8, 18); }
+int __cdecl table_entry_init_ide8_5069f0() {
+    return table_entry_init(0xe8, 0x506ad0, 0x1c, 0x588ae8, 18);
+}
 RE_HOOK(0x5069f0, table_entry_init_ide8_5069f0, "83 ec 34 8b 0d ec 8a 58 00");
-
 
 // ---- Welle 11, Paket 1 (Funktionen bis 600 Byte, Bereich 0x50) ---------------------------------------------------
 namespace {
@@ -422,7 +482,8 @@ RE_HOOK(0x5005e0, table_entries_init_5005e0, "83 ec 34 a1 80 77 58 00");
 // ---- Paket w14_6
 namespace {
 auto* const grid_tri_height_544540 = re::orig<int __cdecl(int, float*)>(0x544540);
-auto* const ray_sphere_tree_trace_549420 = re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
+auto* const ray_sphere_tree_trace_549420 =
+    re::orig<int __cdecl(int, const float*, const float*, float, float*, float*)>(0x549420);
 auto* const entries_resolve_type8_pairs_51ca70 = re::orig<int __cdecl(int, uint32_t, int)>(0x51ca70);
 auto* const message_queue_add_norc_5381f0 = re::orig<int __cdecl(int, int, int, int)>(0x5381f0);
 auto* const message_on_2_release_notify_538140 = re::orig<int __cdecl(void*, int, uint32_t, int, int)>(0x538140);
@@ -439,14 +500,15 @@ float __cdecl ground_height_max_5061e0(const float* p) {
     const float dir[3] = {0.0f, 0.0f, -1.0f};
     float dist = 1000000.0f;
     float hit[3];
-    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 1000.0f, hit, &dist) != 0 && h < hit[2]) return hit[2];
+    if (ray_sphere_tree_trace_549420(global_5b7f14_get(), org, dir, 1000.0f, hit, &dist) != 0 && h < hit[2])
+        return hit[2];
     return h;
 }
 RE_HOOK(0x5061e0, ground_height_max_5061e0, "83 ec 28 56 8b 74 24 30 8b c6 8b 08");
 
-// Nachrichtenempfänger C2M6SS3 (Zustand in (+0x2c)+8): 1 setzt Feld +4 und löst die Tabelle 0x587dc8 auf, meldet 0xc16 (1) an
-// +0x14 und löscht den Zustand; 2 löscht ihn mit Logzeile; 8 löscht ihn; 0xc13 reiht Nachricht 2 ein; 0xc19 meldet 0xc16 (0).
-// Danach weiter an 0x538140. Rückgabe wie EAX: dessen Ergebnis.
+// Nachrichtenempfänger C2M6SS3 (Zustand in (+0x2c)+8): 1 setzt Feld +4 und löst die Tabelle 0x587dc8 auf, meldet 0xc16
+// (1) an +0x14 und löscht den Zustand; 2 löscht ihn mit Logzeile; 8 löscht ihn; 0xc13 reiht Nachricht 2 ein; 0xc19
+// meldet 0xc16 (0). Danach weiter an 0x538140. Rückgabe wie EAX: dessen Ergebnis.
 // FUNCTION: STTA 0x501bc0
 int __cdecl c2m6_ss3_on_message_501bc0(void* a0, int a1, uint32_t code, int a3, int a4) {
     int* const st = at<int*>(at<void*>(a0, 0x2c), 8);
@@ -482,8 +544,12 @@ int& g_c1m5_ss2_obj_5bb154 = re::global<int>(0x5bb154);
 int& g_c2m5_ss4_obj_5bb164 = re::global<int>(0x5bb164);
 int& g_c2m5_ss6b_obj_5bb170 = re::global<int>(0x5bb170);
 
-const char* str(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
-int to_i32(const void* p) { return static_cast<int>(reinterpret_cast<uintptr_t>(p)); }
+const char* str(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
+int to_i32(const void* p) {
+    return static_cast<int>(reinterpret_cast<uintptr_t>(p));
+}
 
 // Einheit u (Ergebnis von 0x49ad60) an den Tabelleneintrag ent hängen: Meldung 0x13 an u+0xc8 mit Ziel (st+0xc)+0x44,
 // ent+0x40 Bits 0..2 = 4, ent+0x90 = u.
@@ -514,12 +580,12 @@ void set_unit_mode(int a3, const int* a4) {
 // Gemeinsamer Rumpf der Skripte mit zwei Einheiten (0x507640, 0x507f00).
 struct TwoUnitScript {
     int* obj_global;
-    uint32_t table;      // Tabelle für 0x51ca70
+    uint32_t table;  // Tabelle für 0x51ca70
     int table_count;
-    uint32_t killed;     // Logzeile bei 2
+    uint32_t killed;  // Logzeile bei 2
     uint32_t name1, fmt1, name2, fmt2;
-    uint32_t mode_log;   // Logzeile bei Art 1
-    int kind2_msg;       // Meldung an 0x4edae0 bei Art 2, 0 = keine
+    uint32_t mode_log;  // Logzeile bei Art 1
+    int kind2_msg;      // Meldung an 0x4edae0 bei Art 2, 0 = keine
 };
 int two_unit_script(const TwoUnitScript& s, uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
     uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
@@ -572,10 +638,11 @@ int two_unit_script(const TwoUnitScript& s, uint8_t* obj, int a1, uint32_t msg, 
 }
 }  // namespace
 
-// Nachrichtenempfänger C1M5SS2 (Zustand st = (obj+0x2c) -> +8): 1 merkt das Objekt in 0x5bb154, löst die Tabelle 0x587f30
-// auf und setzt die drei Pioniere Eng01..Eng03 (st+0x10..+0x18) und die Kapseltür (st+0x1c); 2 löscht 0x5bb154; 0xc13
-// meldet 0x27f an die Pioniere, löst sie von den Einträgen und reiht Nachricht 2 ein; 0xc14 (Art a4+0xc): 0 Einheitenmodus
-// setzen, 1 Tür öffnen (0x23b), 2 Meldung 0x93a. Danach weiter an 0x538140, Rückgabe dessen Ergebnis.
+// Nachrichtenempfänger C1M5SS2 (Zustand st = (obj+0x2c) -> +8): 1 merkt das Objekt in 0x5bb154, löst die Tabelle
+// 0x587f30 auf und setzt die drei Pioniere Eng01..Eng03 (st+0x10..+0x18) und die Kapseltür (st+0x1c); 2 löscht
+// 0x5bb154; 0xc13 meldet 0x27f an die Pioniere, löst sie von den Einträgen und reiht Nachricht 2 ein; 0xc14 (Art
+// a4+0xc): 0 Einheitenmodus setzen, 1 Tür öffnen (0x23b), 2 Meldung 0x93a. Danach weiter an 0x538140, Rückgabe dessen
+// Ergebnis.
 // FUNCTION: STTA 0x502480
 int __cdecl c1m5_ss2_on_message_502480(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
     uint8_t* const st = at<uint8_t*>(at<void*>(obj, 0x2c), 8);
@@ -631,8 +698,8 @@ RE_HOOK(0x502480, c1m5_ss2_on_message_502480, "55 8b ec 83 e4 f8 83 ec 5c 53 56 
 // Objekt in 0x5bb164); Art 1 setzt den Modus (STSS_MESS_SETSCHMIDTMODE, Meldung 0x1c13), Art 2 meldet 0x941.
 // FUNCTION: STTA 0x507640
 int __cdecl c2m5_ss4_on_message_507640(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
-    const TwoUnitScript s = {&g_c2m5_ss4_obj_5bb164, 0x588c20, 3, 0x588ccc, 0x571948, 0x588ca4,
-                             0x588b98, 0x588c78, 0x588c5c, 0x941};
+    const TwoUnitScript s = {
+        &g_c2m5_ss4_obj_5bb164, 0x588c20, 3, 0x588ccc, 0x571948, 0x588ca4, 0x588b98, 0x588c78, 0x588c5c, 0x941};
     return two_unit_script(s, obj, a1, msg, a3, a4);
 }
 RE_HOOK(0x507640, c2m5_ss4_on_message_507640, "55 8b ec 83 e4 f8 83 ec 5c 53");
@@ -641,8 +708,8 @@ RE_HOOK(0x507640, c2m5_ss4_on_message_507640, "55 8b ec 83 e4 f8 83 ec 5c 53");
 // setzt den Modus (STSS_MESS_SETVOLUNTEERMODE), Art 2 gibt es hier nicht.
 // FUNCTION: STTA 0x507f00
 int __cdecl c2m5_ss6b_on_message_507f00(uint8_t* obj, int a1, uint32_t msg, int a3, int* a4) {
-    const TwoUnitScript s = {&g_c2m5_ss6b_obj_5bb170, 0x588d80, 2, 0x588e08, 0x571948, 0x588ddc,
-                             0x588dc8, 0x588d9c, 0x588934, 0};
+    const TwoUnitScript s = {
+        &g_c2m5_ss6b_obj_5bb170, 0x588d80, 2, 0x588e08, 0x571948, 0x588ddc, 0x588dc8, 0x588d9c, 0x588934, 0};
     return two_unit_script(s, obj, a1, msg, a3, a4);
 }
 RE_HOOK(0x507f00, c2m5_ss6b_on_message_507f00, "55 8b ec 83 e4 f8 83 ec 5c 53");
@@ -656,10 +723,10 @@ auto* const list_foreach_others_48d950 = re::orig<int __cdecl(void*, int, void*,
 auto* const stss_set_terran_mode_51a9b0 = re::orig<int __cdecl(void*, void*)>(0x51a9b0);
 void*& g_node_5d20fc = re::global<void*>(0x5d20fc);
 
-// Eine Tür für C2M3INIT: Bauplan s (Art kind, Besitzer comp) über 0x49ade0 anlegen und in st+slot merken, Tabelleneintrag
-// name mit 0xc15 an die Tür melden, Lage loggen (fmt), 0x23f an die Tür, 0x93c (Tür, arg) an st+0x10, optional die
-// Knoten des Listennamens list mit Rückruf cb durchlaufen, zuletzt 0x23c an die Tür. Der Bauplan s wird wie im Original
-// über alle Türen weiterverwendet (nur die gleichen Felder neu gesetzt).
+// Eine Tür für C2M3INIT: Bauplan s (Art kind, Besitzer comp) über 0x49ade0 anlegen und in st+slot merken,
+// Tabelleneintrag name mit 0xc15 an die Tür melden, Lage loggen (fmt), 0x23f an die Tür, 0x93c (Tür, arg) an st+0x10,
+// optional die Knoten des Listennamens list mit Rückruf cb durchlaufen, zuletzt 0x23c an die Tür. Der Bauplan s wird
+// wie im Original über alle Türen weiterverwendet (nur die gleichen Felder neu gesetzt).
 void c2m3_door(uint8_t* st, int* s, int comp, int slot, uint32_t name, int kind, uint32_t fmt, int arg, int list,
                uint32_t cb) {
     char* const ent = table_entry_by_name_51bb70(at<uint8_t*>(st, 8), str(name));
@@ -753,7 +820,8 @@ auto* const entries_clear_bit1_by_key_51cba0 = re::orig<int __cdecl(int, int)>(0
 auto* const node_recycle_by_key_511d90 = re::orig<int __cdecl(int)>(0x511d90);
 auto* const spw_object_free_53f970 = re::orig<int __cdecl(int)>(0x53f970);
 const char* const& g_thrustbrake2_name_588614 = re::global<const char* const>(0x588614);
-const char* const (&g_retboat_trace_names_588600)[5] = re::global<const char* const[5]>(0x588600);  // geardown, gearup, ...
+const char* const (&g_retboat_trace_names_588600)[5] =
+    re::global<const char* const[5]>(0x588600);  // geardown, gearup, ...
 int (&g_retboat_traces_5cdd40)[5] = re::global<int[5]>(0x5cdd40);
 
 // Sprite name über die Ladefunktion der Anzeige (Tabelle +0x74, +8, Eintrag +0x7c) nach dst laden.
@@ -762,7 +830,8 @@ void display_load_sprite_5048a0(const char* name, void* dst) {
     reinterpret_cast<int(__cdecl*)(int, const char*, void*, int)>(at<void*>(vt, 0x7c))(display_get(), name, dst, 1);
 }
 
-// d = *a - *b (x87), bei d < 0.0 (oder NaN) Vorzeichen umdrehen; ist d < 0x55c3b0 (oder NaN), *dst = (d - 1.0) * 0x55c418.
+// d = *a - *b (x87), bei d < 0.0 (oder NaN) Vorzeichen umdrehen; ist d < 0x55c3b0 (oder NaN), *dst = (d - 1.0) *
+// 0x55c418.
 __declspec(naked) void __cdecl brake_volume_5048a0(const float* a, const float* b, float* dst) {
     __asm {
         mov eax, [esp + 4]
@@ -790,7 +859,8 @@ __declspec(naked) void __cdecl brake_volume_5048a0(const float* a, const float* 
     }
 }
 
-// *acc += frame_seconds_avg() (Summe ungerundet verglichen wie im Original); 1, wenn sie größer als 0x55c424 ist (NaN: 0).
+// *acc += frame_seconds_avg() (Summe ungerundet verglichen wie im Original); 1, wenn sie größer als 0x55c424 ist (NaN:
+// 0).
 __declspec(naked) int __cdecl frame_accum_gt_55c424_5048a0(float* acc) {
     __asm {
         mov eax, 0x533f10  // frame_seconds_avg
@@ -813,7 +883,8 @@ __declspec(naked) int __cdecl frame_accum_gt_55c424_5048a0(float* acc) {
 // Spur g_retboat_traces_5cdd40[i] am Objekt +0x64 starten (0x5402d0 mit 0.0, danach 0x5405b0 mit Rückruf 0x53f5d0).
 void retboat_trace_start_5048a0(uint8_t* p, int i, uint32_t flags, uint32_t scale) {
     spw_field_set_float_scaled_5402d0(at<int>(p, 0x64), g_retboat_traces_5cdd40[i], 0.0f);
-    spw_entries_set_fields_flags_5405b0(at<int>(p, 0x64), g_retboat_traces_5cdd40[i], 0xffffffffu, 0x53f5d0, 0, flags, scale);
+    spw_entries_set_fields_flags_5405b0(at<int>(p, 0x64), g_retboat_traces_5cdd40[i], 0xffffffffu, 0x53f5d0, 0, flags,
+                                        scale);
 }
 
 // Meldung fmt mit der Position (+0x18, +0x1c, +0x20) des Objekts q als double.
@@ -825,9 +896,10 @@ void retboat_log_pos_5048a0(uint32_t fmt, uint8_t* q) {
 
 int __cdecl fn_505050(int, uint8_t*, int);  // Nachbau unten (Welle 20)
 
-// Nachrichten des Rückholboots (Meldungen STSS_MESS_RETRIEVALBOAT_*): 1 Init (Sprites, Zeitgeber), 2 Abbau, 8 Triebwerkslautstärke
-// über den Knoten thrustbrake2 und die Bodenhöhe, 0x10 weiter an 0x505050, 0xc13 Nachricht 2, 0xc14 Skriptbefehl a5[3] (0 bis 13:
-// Slots, Fahrwerk, Tür, Flug, Landung, Anlegen/Entfernen des Objekts retboat.pow). Rückgabe immer 0.
+// Nachrichten des Rückholboots (Meldungen STSS_MESS_RETRIEVALBOAT_*): 1 Init (Sprites, Zeitgeber), 2 Abbau, 8
+// Triebwerkslautstärke über den Knoten thrustbrake2 und die Bodenhöhe, 0x10 weiter an 0x505050, 0xc13 Nachricht 2,
+// 0xc14 Skriptbefehl a5[3] (0 bis 13: Slots, Fahrwerk, Tür, Flug, Landung, Anlegen/Entfernen des Objekts retboat.pow).
+// Rückgabe immer 0.
 // FUNCTION: STTA 0x5048a0
 int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, int a4, int* a5) {
     (void)a2;
@@ -890,11 +962,12 @@ int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, 
                 at<int>(p, 0x64) = 0;
                 break;
             case 11: {
-                at<void*>(p, 0x64) =
-                    list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()), at<const char*>(p, 0x68));
+                at<void*>(p, 0x64) = list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()),
+                                                                 at<const char*>(p, 0x68));
                 if (!at<void*>(p, 0x64)) {
                     int h = 0;
-                    file_load_dispatch_wrapper_545d20(str(0x56de48), display_get(), &h, 1.0f);  // Export/Pows/retboat.pow
+                    file_load_dispatch_wrapper_545d20(str(0x56de48), display_get(), &h,
+                                                      1.0f);  // Export/Pows/retboat.pow
                     const float t[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f};
                     uint8_t* const r = dynamic_object_create_5400b0(global_5b7f14_get(), h, 0, 0, t, 0);
                     at<uint8_t*>(p, 0x64) = r;
@@ -904,7 +977,8 @@ int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, 
                     bt_log(str(0x5887f0), at<int>(p, 0x64));
                 }
                 for (int i = 0; i < 5; i++)
-                    g_retboat_traces_5cdd40[i] = spw_find_trace_by_name_5401a0(at<int>(p, 0x64), g_retboat_trace_names_588600[i]);
+                    g_retboat_traces_5cdd40[i] =
+                        spw_find_trace_by_name_5401a0(at<int>(p, 0x64), g_retboat_trace_names_588600[i]);
                 char nm[256];
                 crt_sscanf_54d6d9(reinterpret_cast<const char*>(a5[6]), str(0x56477c), nm);
                 char* const e = table_entry_by_name_51bb70(at<uint8_t*>(p, 0xc), nm);
@@ -914,8 +988,8 @@ int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, 
                 break;
             }
             case 12: {
-                void* const q =
-                    list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()), at<const char*>(p, 0x68));
+                void* const q = list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()),
+                                                            at<const char*>(p, 0x68));
                 if (q) {
                     entries_clear_bit1_by_key_51cba0(at<int>(obj, 0x14), to_i32(q));
                     node_recycle_by_key_511d90(to_i32(q));
@@ -926,8 +1000,8 @@ int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, 
                 break;
             }
             case 13: {
-                void* const q =
-                    list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()), at<const char*>(p, 0x68));
+                void* const q = list_28_find_by_name_542750(reinterpret_cast<uint8_t*>(global_5b7f14_get()),
+                                                            at<const char*>(p, 0x68));
                 if (q) entries_clear_bit1_by_key_51cba0(at<int>(obj, 0x14), to_i32(q));
                 break;
             }
@@ -990,8 +1064,10 @@ int __cdecl retrievalboat_on_message_5048a0(uint8_t* obj, int a2, uint32_t msg, 
         }
         uint32_t a[3] = {m[12], m[13], m[14]};
         uint32_t b[3] = {m[12], m[13], m[14]};
-        if (!grid_tri_height_544540(global_5b7f14_get(), reinterpret_cast<float*>(b))) at<uint32_t>(p, 0x48) = 0x3f800000;
-        brake_volume_5048a0(reinterpret_cast<const float*>(&a[2]), reinterpret_cast<const float*>(&b[2]), &at<float>(p, 0x48));
+        if (!grid_tri_height_544540(global_5b7f14_get(), reinterpret_cast<float*>(b)))
+            at<uint32_t>(p, 0x48) = 0x3f800000;
+        brake_volume_5048a0(reinterpret_cast<const float*>(&a[2]), reinterpret_cast<const float*>(&b[2]),
+                            &at<float>(p, 0x48));
         if (at<int>(p, 0x4c) == 1 && frame_accum_gt_55c424_5048a0(&at<float>(p, 0x44))) {
             at<int>(p, 0x44) = 0;
             if (at<int>(p, 0x60) == -1) at<int>(p, 0x60) = sound_play_slot_plain_4f4870(0x301, a);
@@ -1017,11 +1093,12 @@ auto* const crt_rand_54e0bf = re::orig<int __cdecl()>(0x54e0bf);
 auto* const vec3_transform = re::orig<void __cdecl(const float*, const float*, float*)>(0x53c760);
 }  // namespace
 
-// Triebwerksflammen des Rückholboots p (zweites Argument) für Fall b (drittes Argument), Aufrufer 0x5048a0: Zähler +0x3c/+0x38
-// (Phase 0 bis 5) weiterzählen, Richtung aus dem Matrixstapel 0x5d0760. b == 0: Wert +0x58 um frame_seconds_avg senken, Knoten
-// aus 0x588614 (thrustbrake2) über 0x541a60, Licht über 0x53ed30; b == 1: Wert +0x5c, Knoten ThrustMain1 ... (0x58861c bis 0x588628);
-// Flammen mit Zufallsversatz (crt_rand) über den Zeichenaufruf *(Anzeige)+0xf0; anderes b: nichts weiter.
-// x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger, Sprungtabellen als cmp/je-Kette).
+// Triebwerksflammen des Rückholboots p (zweites Argument) für Fall b (drittes Argument), Aufrufer 0x5048a0: Zähler
+// +0x3c/+0x38 (Phase 0 bis 5) weiterzählen, Richtung aus dem Matrixstapel 0x5d0760. b == 0: Wert +0x58 um
+// frame_seconds_avg senken, Knoten aus 0x588614 (thrustbrake2) über 0x541a60, Licht über 0x53ed30; b == 1: Wert +0x5c,
+// Knoten ThrustMain1 ... (0x58861c bis 0x588628); Flammen mit Zufallsversatz (crt_rand) über den Zeichenaufruf
+// *(Anzeige)+0xf0; anderes b: nichts weiter. x87/Ablauf als naked asm 1:1 (mit cl übersetzt und Befehl für Befehl gegen
+// die Exe verglichen; abweichend nur DS-Präfix, call über Zeiger, Sprungtabellen als cmp/je-Kette).
 // FUNCTION: STTA 0x505050
 __declspec(naked) int __cdecl fn_505050(int /*a*/, uint8_t* /*p*/, int /*b*/) {
     __asm {

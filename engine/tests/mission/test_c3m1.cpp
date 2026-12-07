@@ -28,8 +28,9 @@ struct Run : C3mRun<C3m1Script> {
 
     explicit Run(nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
-        host.nodes = {{"SS1", kSs1}, {"Blast", kBlast}, {"SgtPea", kSergeant}, {"SS3", {500, 500, 5}},
-                      {"RZone", {100, 100, 5}}, {"Hill", {600, 600, 20}}, {"LZ", {50, 50, 0}}};
+        host.nodes = {{"SS1", kSs1},          {"Blast", kBlast},        {"SgtPea", kSergeant},
+                      {"SS3", {500, 500, 5}}, {"RZone", {100, 100, 5}}, {"Hill", {600, 600, 20}},
+                      {"LZ", {50, 50, 0}}};
         make_team({50, 50, 0});
         const C3m1Values& v = c3m1_values();
         for (int i = 0; i < 3; ++i)
@@ -210,8 +211,8 @@ TEST("mission: C3M1 Sequenzen und Knoten der Installation") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     c3m_check_sequences(dir, c3m1_sequences());
     nav::NavMesh mesh = c3m_mesh(dir, "c3m1");
-    for (const std::string_view note : {kC3m1NodeHill, kC3m1NodeBlast, kC3m1NodeSs1, kC3m1NodeSs3, kC3m1NodeSergeant,
-                                        kC3m1NodeRZone})
+    for (const std::string_view note :
+         {kC3m1NodeHill, kC3m1NodeBlast, kC3m1NodeSs1, kC3m1NodeSs3, kC3m1NodeSergeant, kC3m1NodeRZone})
         CHECK(mesh.find_by_note(note) != nav::kNoIndex);
     Run r(&mesh);
     const nav::NodeIndex hill = mesh.find_by_note(kC3m1NodeHill);

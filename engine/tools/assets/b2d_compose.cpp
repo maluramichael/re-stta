@@ -104,7 +104,8 @@ void blit(Canvas& c, const Image& img, int x, int y, int w, int h, float u, floa
         const int ty = std::clamp(static_cast<int>(std::floor(t * static_cast<float>(img.height))), 0, img.height - 1);
         for (int i = 0; i < w; ++i) {
             const float s = u + (static_cast<float>(i) + 0.5f) / static_cast<float>(w) * du;
-            const int tx = std::clamp(static_cast<int>(std::floor(s * static_cast<float>(img.width))), 0, img.width - 1);
+            const int tx =
+                std::clamp(static_cast<int>(std::floor(s * static_cast<float>(img.width))), 0, img.width - 1);
             c.blend(x + i, y + j, &img.pixels[(static_cast<size_t>(ty) * img.width + tx) * 4]);
         }
     }
@@ -121,8 +122,10 @@ public:
         Image img;
         if (auto bytes = fs_.read_all(path)) {
             auto r = decode_ppm(*bytes);
-            if (r) img = to_rgba(*r);
-            else rlog::error("Textur %s: %s", path.c_str(), r.error().c_str());
+            if (r)
+                img = to_rgba(*r);
+            else
+                rlog::error("Textur %s: %s", path.c_str(), r.error().c_str());
         } else {
             rlog::error("Textur fehlt: %s", path.c_str());
         }
@@ -164,12 +167,18 @@ bool parse_args(int argc, char** argv, Options& o) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
         const bool has = i + 1 < argc;
-        if (a == "--data" && has) o.data = argv[++i];
-        else if (a == "--out" && has) o.out = argv[++i];
-        else if (a == "--font-frame" && has) o.font_frame = argv[++i];
-        else if (a == "--boxes") o.boxes = true;
-        else if (a == "--file-order") o.file_order = true;
-        else if (a == "--buttons" && has) o.button_id = std::atoi(argv[++i]);
+        if (a == "--data" && has)
+            o.data = argv[++i];
+        else if (a == "--out" && has)
+            o.out = argv[++i];
+        else if (a == "--font-frame" && has)
+            o.font_frame = argv[++i];
+        else if (a == "--boxes")
+            o.boxes = true;
+        else if (a == "--file-order")
+            o.file_order = true;
+        else if (a == "--buttons" && has)
+            o.button_id = std::atoi(argv[++i]);
         else if (a == "--canvas" && has) {
             if (!parse_pair(argv[++i], 'x', o.canvas_w, o.canvas_h)) return false;
         } else if (a == "--at" && has) {
@@ -206,8 +215,7 @@ void log_diagnostics(const char* what, const restta::Diagnostics& d) {
 }
 
 // Bilder eines Rahmens in der Reihenfolge des Originals (umgekehrt zur Datei, siehe Kopf).
-int draw_frame(Canvas& c, Textures& tex, const B2dDocument& doc, const B2dFrame& f, int ox, int oy,
-               const Options& o) {
+int draw_frame(Canvas& c, Textures& tex, const B2dDocument& doc, const B2dFrame& f, int ox, int oy, const Options& o) {
     int drawn = 0;
     const size_t n = f.bitmaps.size();
     for (size_t i = 0; i < n; ++i) {
@@ -229,8 +237,10 @@ int draw_frame(Canvas& c, Textures& tex, const B2dDocument& doc, const B2dFrame&
             const B2dBitmap* b = s ? s->find_id(o.button_id) : nullptr;
             const B2dTexture* t = b ? doc.find_texture(b->texture_uid) : nullptr;
             const Image* img = t ? tex.get(doc, *t) : nullptr;
-            if (img) blit(c, *img, ox + k.x, oy + k.y, b->w, b->h, b->u, b->v, b->du, b->dv);
-            else rlog::warn("Knopf %s: kein Zustandsbild %d in [%s]", k.control.c_str(), o.button_id, k.frame.c_str());
+            if (img)
+                blit(c, *img, ox + k.x, oy + k.y, b->w, b->h, b->u, b->v, b->du, b->dv);
+            else
+                rlog::warn("Knopf %s: kein Zustandsbild %d in [%s]", k.control.c_str(), o.button_id, k.frame.c_str());
         }
         if (o.boxes) c.outline(ox + k.x, oy + k.y, k.w, k.h, 0, 220, 0);
     }
@@ -244,9 +254,10 @@ int run(int argc, char** argv) {
     }
     Options o;
     if (!parse_args(argc, argv, o)) {
-        rlog::error("Aufruf: restta_b2d_compose --data ORDNER [--out NAME] [--canvas BxH] [--at X,Y] "
-                    "[--add RAHMEN@X,Y] [--buttons ID] [--boxes] [--font-frame NAME] [--text-at X,Y] "
-                    "B2D RAHMEN|- [TEXT [SCHRIFTDATEI]]");
+        rlog::error(
+            "Aufruf: restta_b2d_compose --data ORDNER [--out NAME] [--canvas BxH] [--at X,Y] "
+            "[--add RAHMEN@X,Y] [--buttons ID] [--boxes] [--font-frame NAME] [--text-at X,Y] "
+            "B2D RAHMEN|- [TEXT [SCHRIFTDATEI]]");
         return 2;
     }
     const files::FileSystem fs(o.data);

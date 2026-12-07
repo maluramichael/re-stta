@@ -19,7 +19,6 @@ NavFile parse_ok(std::string_view text, Diagnostics& diag) {
     return r.take();
 }
 
-
 bool has_code(const Diagnostics& diag, const std::string& code, int line = -1) {
     for (const Diagnostic& d : diag) {
         if (d.code == code && (line < 0 || d.line == line)) return true;
@@ -192,23 +191,23 @@ TEST("nav: L ohne Klasse gilt 1, Feld 3 roh") {
 
 TEST("nav: Fehlerzeilen ergeben Diagnosen statt Abbruch") {
     const char* text =
-        "\tL 0 1 0 1.0 1\n"                  // 1 ohne Knoten
-        "N 1 65536 (1,2,3)\n"                // 2 N ohne Radius: nicht lesbar
-        "\tL 1 2 0 1.0 1\n"                  // 3 gehört zu keinem Knoten
-        "N 1 65536 (1,2,3) 2\n"              // 4
-        "\tL 1 x 0 1.0 1\n"                  // 5 nicht lesbar
-        "\tL 9 2 0 1.0 1\n"                  // 6 fremde eigene Kennung, wird übernommen
-        "\tB 2 99\n"                         // 7 fremde Kennung
-        "\tB 1 0\n"                          // 8 Wert 0: keine Bindung, keine Meldung
-        "\tA 1 Notiz\n"                      // 9
-        "\tA 2 Anders\n"                     // 10 fremde Kennung: Notiz geleert
-        "\tF\n"                              // 11 ohne Namen
-        "Quatsch\n"                          // 12 übergangen
-        "N 1 0 (0,0,0) 1\n"                  // 13 doppelte Kennung
-        "\tA 1 ABCDEFGHIJKLMNOPQRSTUVWXYZ\n" // 14 zu lang für das Satzfeld
-        "N 2 0 (0,0,0) 1\n"                  // 15
-        "*\n"                                // 16 Ende
-        "N 3 0 (0,0,0) 1\n"                  // nicht mehr gelesen
+        "\tL 0 1 0 1.0 1\n"                   // 1 ohne Knoten
+        "N 1 65536 (1,2,3)\n"                 // 2 N ohne Radius: nicht lesbar
+        "\tL 1 2 0 1.0 1\n"                   // 3 gehört zu keinem Knoten
+        "N 1 65536 (1,2,3) 2\n"               // 4
+        "\tL 1 x 0 1.0 1\n"                   // 5 nicht lesbar
+        "\tL 9 2 0 1.0 1\n"                   // 6 fremde eigene Kennung, wird übernommen
+        "\tB 2 99\n"                          // 7 fremde Kennung
+        "\tB 1 0\n"                           // 8 Wert 0: keine Bindung, keine Meldung
+        "\tA 1 Notiz\n"                       // 9
+        "\tA 2 Anders\n"                      // 10 fremde Kennung: Notiz geleert
+        "\tF\n"                               // 11 ohne Namen
+        "Quatsch\n"                           // 12 übergangen
+        "N 1 0 (0,0,0) 1\n"                   // 13 doppelte Kennung
+        "\tA 1 ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"  // 14 zu lang für das Satzfeld
+        "N 2 0 (0,0,0) 1\n"                   // 15
+        "*\n"                                 // 16 Ende
+        "N 3 0 (0,0,0) 1\n"                   // nicht mehr gelesen
         "// Nodes = 9, Links = 9, FConnections=9\n";
     Diagnostics diag;
     const NavFile f = parse_ok(text, diag);
@@ -319,8 +318,8 @@ TEST("nav: alle 25 Wegnetze der Installation") {
     CHECK_EQ(nodes, 30808L);
     CHECK_EQ(links, 77780L);
     CHECK_EQ(objects, 1482L);
-    // Der Text ist gleich bis auf fünf N-Zeilen, die der Schreiber so nicht erzeugt (vermutet von Hand geändert): vier in
-    // c3m2 mit Radius "1.2" statt "1.200000", eine in c1m5 mit z = 33.581766 (als float 33.581764).
+    // Der Text ist gleich bis auf fünf N-Zeilen, die der Schreiber so nicht erzeugt (vermutet von Hand geändert): vier
+    // in c3m2 mit Radius "1.2" statt "1.200000", eine in c1m5 mit z = 33.581766 (als float 33.581764).
     CHECK_EQ(text_diff_lines, 5);
     // Typverteilung aus ki-missionen.md 2.2.
     const std::map<int, int> expect_types = {{0, 7222}, {1, 20899}, {2, 216}, {5, 335}, {6, 12},  {7, 54},   {8, 86},

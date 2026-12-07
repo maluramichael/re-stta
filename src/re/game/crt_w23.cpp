@@ -25,7 +25,7 @@ auto* const fn_54e710 = re::orig<void __cdecl()>(0x54e710);  // Stapelprobe, Gr�
 auto* const crt_global_unwind_554368 = re::orig<void __cdecl(void*)>(0x554368);
 auto* const crt_local_unwind_5543aa = re::orig<void __cdecl(void*, int)>(0x5543aa);
 auto* const crt_nlg_notify_55443e = re::orig<void __stdcall(int)>(0x55443e);  // Adresse in EAX, sichert ECX
-auto* const fn_557f18 = re::orig<void* __cdecl(size_t, size_t)>(0x557f18);  // calloc der Exe-CRT
+auto* const fn_557f18 = re::orig<void* __cdecl(size_t, size_t)>(0x557f18);    // calloc der Exe-CRT
 auto* const crt_amsg_exit_54ec30 = re::orig<void __cdecl(int)>(0x54ec30);
 auto* const crt_fclose = re::orig<int __cdecl(void*)>(0x54d5fe);
 auto* const fn_54ed2b = re::orig<int __cdecl(void*)>(0x54ed2b);  // free der Exe-CRT
@@ -216,8 +216,8 @@ __declspec(naked) void crt_fp_drop2_indefinite_552046() {
 RE_HOOK(0x552046, crt_fp_drop2_indefinite_552046, "dd d8 dd d8 db 2d d0 db 5a 00");
 
 // __except-Block 1 der LCMapString-Hülle 0x55323b (Scope-Tabelle 0x55cba8): Ausnahme in der ersten Stapelprobe.
-// ESP aus [EBP-0x18], Puffer 0, damit Rückgabe 0 über den Epilog (übrige Pfade 1:1). Enthält als eigene Kopie den Rest ab
-// 0x553411 (Teil von 0x553403), in den der Block springt; kein Sprung zurück in die Exe. Wird vom Handler 0x554460
+// ESP aus [EBP-0x18], Puffer 0, damit Rückgabe 0 über den Epilog (übrige Pfade 1:1). Enthält als eigene Kopie den Rest
+// ab 0x553411 (Teil von 0x553403), in den der Block springt; kein Sprung zurück in die Exe. Wird vom Handler 0x554460
 // mit dem Rahmen des Nachbaus von 0x55323b aufgerufen, der Rahmen ist identisch zum Original.
 // FUNCTION: STTA 0x55334f
 __declspec(naked) void crt_lcmapstring_except1_55334f() {
@@ -426,7 +426,8 @@ RE_HOOK(0x553651, crt_getstringtype_except_553651, "8b 65 e8 33 db 33 f6");
 // Abwickeln (Flags 6 im Record) den eigenen Rahmen in *dispatcher eintragen und 3 (ExceptionCollidedUnwind)
 // liefern, sonst 1 (weitersuchen).
 // FUNCTION: STTA 0x554388
-__declspec(naked) int __cdecl crt_unwind_handler_554388(EXCEPTION_RECORD* /*rec*/, void* /*frame*/, CONTEXT* /*ctx*/, void** /*dispatcher*/) {
+__declspec(naked) int __cdecl crt_unwind_handler_554388(EXCEPTION_RECORD* /*rec*/, void* /*frame*/, CONTEXT* /*ctx*/,
+                                                        void** /*dispatcher*/) {
     __asm {
         mov ecx, dword ptr [esp + 0x4]
         test dword ptr [ecx + 0x4], 0x6
@@ -450,7 +451,8 @@ RE_HOOK(0x554388, crt_unwind_handler_554388, "8b 4c 24 04 f7 41 04 06 00 00 00")
 // Nach dem Aufruf von 0x55443e liest der Code ECX: 0x55443e sichert ECX (push/pop), der Aufruf über den Zeiger
 // ändert keine Register (flow.py meldet das, erwartet).
 // FUNCTION: STTA 0x554460
-__declspec(naked) int __cdecl crt_except_handler3_554460(EXCEPTION_RECORD* /*rec*/, void* /*frame*/, CONTEXT* /*ctx*/, void* /*dispatcher*/) {
+__declspec(naked) int __cdecl crt_except_handler3_554460(EXCEPTION_RECORD* /*rec*/, void* /*frame*/, CONTEXT* /*ctx*/,
+                                                         void* /*dispatcher*/) {
     __asm {
         push ebp
         mov ebp, esp

@@ -59,7 +59,9 @@ void log_line(ScriptHost& host, const char* fmt, ...) {
     host.log(buf);
 }
 
-float add_time(float t, double seconds) { return static_cast<float>(seconds + static_cast<double>(t)); }
+float add_time(float t, double seconds) {
+    return static_cast<float>(seconds + static_cast<double>(t));
+}
 
 }  // namespace
 
@@ -80,12 +82,11 @@ void C1m3Script::create(ScriptHost& host) {
     host.log("C1M3: Set retrieval zone");  // 0x56e870
     rzone_ = host.node_position(kC1m3RZone);
     if (rzone_)
-        (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m3RZone, *rzone_,
-                                      v.rzone_entry_flags);
+        (void)mission::retrieval_zone(host.events(), RetrievalAction::Create, kC1m3RZone, *rzone_, v.rzone_entry_flags);
     effect_timer_ = 0.0f;
     effect_delay_ = rand_unit(host) * v.effect_period_min + v.effect_period_min;
     host.log("C1M3: Play battle music");  // 0x56e574
-    host.play_music(v.battle_music);       // sound_stream_close_then_play_field_74_4f2330
+    host.play_music(v.battle_music);      // sound_stream_close_then_play_field_74_4f2330
 
     // c1m3_create_in_game_units_4b4070: fn_4b4c50 für die sechs Verwundeten, dann je Verwundetem 0x225 (1), 0x226 (0),
     // 0x41c (0xc0000: wach werden bei Berührung, 0x927), 0x41e (1), Flags & 0xef3fffff, Gesundheit mal Faktor.
@@ -138,7 +139,9 @@ void C1m3Script::create(ScriptHost& host) {
 
 // Destroy (Nachricht 2): Töne, Tongruppe, Musik, Sequenzen, Symbole, Zeiger, Lichter und Zeitgeber frei; Verwundete,
 // die nicht ins Strike-Team kamen (+0x04), frei. In der Engine endet mit dem Einsatz alles davon.
-void C1m3Script::destroy(ScriptHost& host) { host.log("C1M3: Destroy"); }  // 0x56e5f8
+void C1m3Script::destroy(ScriptHost& host) {
+    host.log("C1M3: Destroy");
+}  // 0x56e5f8
 
 void C1m3Script::tick(ScriptHost& host, double seconds) {
     if (!created_) return;
@@ -158,16 +161,25 @@ void C1m3Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (e.a < 0 || e.a >= kC1m3SequenceCount) break;
             on_sequence_end(host, e.a);
             break;
-        case EventKind::RetrievalCalled: on_call_retrieval(host); break;  // 0x928
+        case EventKind::RetrievalCalled:
+            on_call_retrieval(host);
+            break;  // 0x928
         case EventKind::UnitRetrieved:
             for (const UnitId id : retrieved_)
                 if (id == e.unit) return;
             retrieved_.push_back(e.unit);
             break;
-        case EventKind::UnitAwake: on_awake(host, e.unit); break;
-        case EventKind::UnitKilled: on_unit_killed(host, e); break;
-        case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
-        default: break;  // DropshipLanded: siehe Kopf von c1m3.h (nur die eigene Landung in begin_mission zählt)
+        case EventKind::UnitAwake:
+            on_awake(host, e.unit);
+            break;
+        case EventKind::UnitKilled:
+            on_unit_killed(host, e);
+            break;
+        case EventKind::DialogueFinished:
+            on_dialogue_finished(host, e);
+            break;
+        default:
+            break;  // DropshipLanded: siehe Kopf von c1m3.h (nur die eigene Landung in begin_mission zählt)
     }
 }
 
@@ -306,15 +318,16 @@ void C1m3Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             state_ = 3;
             host.show_objective(c1m3_text(3));
             break;
-        default: break;  // SS3, SS4: nur Logzeile
+        default:
+            break;  // SS3, SS4: nur Logzeile
     }
     end();
 }
 
 // 0xc13 (0x56e28c): Ende der Sequenz ret_in bringt das Boot zum Landen, ret_out nur eine Logzeile.
 void C1m3Script::on_sequence_end(ScriptHost& host, int index) {
-    const C1m3Sequence* s = index >= 0 && index < kC1m3SequenceCount ? &c1m3_sequences()[static_cast<size_t>(index)]
-                                                                      : nullptr;
+    const C1m3Sequence* s =
+        index >= 0 && index < kC1m3SequenceCount ? &c1m3_sequences()[static_cast<size_t>(index)] : nullptr;
     // pSSTask hat in der Engine keinen Wert (0), pSSDef steht für die Lage des Pfads in der Exe.
     log_line(host, "C1M3: Scripted Sequence Dying (pSSTask=%08x) (pSSDef=%08x)", 0u, s ? s->address : 0u);
     if (index == kC1m3SequenceRetIn) {
@@ -399,21 +412,26 @@ void C1m3Script::wake_wounded(ScriptHost& host) {
 void C1m3Script::update(ScriptHost& host) {
     const C1m3Values& v = c1m3_values();
     switch (state_) {
-        case 0: begin_mission(host); return;
+        case 0:
+            begin_mission(host);
+            return;
         case 1:
         case 2:
             if (!(bits_ & kC1m3Ss1a) && v.ss1a_seconds < timer_) trigger(host, kC1m3Ss1a);
             if (!(bits_ & (kC1m3Ss2 | kC1m3DialogBusy)) && (bits_ & kC1m3AllFound) && (bits_ & kC1m3PlasmaDead))
                 trigger(host, kC1m3Ss2);
             return;
-        case 3: state_ = 4; return;
+        case 3:
+            state_ = 4;
+            return;
         case 4:
             if (!(bits_ & kC1m3RetrievalOut) && (bits_ & kC1m3BoatLanded) && on_ground(host) == 0)
                 trigger(host, kC1m3RetrievalOut);
             if (!(bits_ & kC1m3Completed) && (bits_ & kC1m3RetrievalOut) && v.completed_seconds < timer_)
                 trigger(host, kC1m3Completed);
             return;
-        default: return;
+        default:
+            return;
     }
 }
 
@@ -481,7 +499,7 @@ void C1m3Script::trigger(ScriptHost& host, uint32_t ev) {
             bits_ |= ev;
             start_sequence(host, kC1m3SequenceRetOut);
             host.log("C1M3: Play victory music");  // 0x56e63c
-            host.play_music(v.victory_music);       // Strom 7 aus, sound_stream_close_then_play_8_4f2350
+            host.play_music(v.victory_music);      // Strom 7 aus, sound_stream_close_then_play_8_4f2350
             break;
         case kC1m3Completed:
             host.log("C1M3: Mission completed");  // 0x56e620
@@ -493,7 +511,8 @@ void C1m3Script::trigger(ScriptHost& host, uint32_t ev) {
             saved_state_ = state_;
             state_ = 5;
             break;
-        default: return;
+        default:
+            return;
     }
     timer_ = 0.0f;
 }
@@ -690,6 +709,8 @@ std::string C1m3Script::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m3() { return std::make_unique<C1m3Script>(); }
+std::unique_ptr<MissionScript> make_c1m3() {
+    return std::make_unique<C1m3Script>();
+}
 
 }  // namespace restta::mission::scripts

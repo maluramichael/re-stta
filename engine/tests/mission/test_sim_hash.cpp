@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-using restta::mission::sim_hash;
 using restta::vec3;
+using restta::mission::sim_hash;
 namespace units = restta::game::units;
 
 namespace {
@@ -35,7 +35,9 @@ units::UnitList sample() {
     return list;
 }
 
-uint64_t hash_of(const units::UnitList& list) { return sim_hash(list, 0x1234u, 17); }
+uint64_t hash_of(const units::UnitList& list) {
+    return sim_hash(list, 0x1234u, 17);
+}
 
 }  // namespace
 

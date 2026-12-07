@@ -76,10 +76,10 @@ TEST("ai: Bug wählt die nächste Einheit der anderen Partei in Reichweite und b
     MsvcRand rand(1);
     BugAi ai(rand);
     const UnitId bug = add_bug(units, {0, 0, 0});
-    add_soldier(units, {1.8f, 0, 0});              // weiter weg
+    add_soldier(units, {1.8f, 0, 0});                         // weiter weg
     const UnitId near_id = add_soldier(units, {0, 1.5f, 0});  // am nächsten
-    add_soldier(units, {20, 0, 0});                // außerhalb der Sicht (15 m)
-    add_bug(units, {0.5f, 0, 0});                  // eigene Partei
+    add_soldier(units, {20, 0, 0});                           // außerhalb der Sicht (15 m)
+    add_bug(units, {0.5f, 0, 0});                             // eigene Partei
     Runner r;
     r.run(ai, units, 1);
     const Unit* u = units.find(bug);
@@ -236,8 +236,8 @@ TEST("ai: ausgeschlossene Zieltypen wie target_find_nearest_423260") {
     CHECK_EQ(*t, ok);
     CHECK_NEAR(d2, 4.0, 1e-6);
     // Sichtlinie als Funktion: verdeckt heißt kein Ziel.
-    const auto none = restta::ai::find_target(units, *units.find(bug), 15.0f, kNoUnit, false,
-                                              [](const Unit&, const Unit&) { return false; }, &d2);
+    const auto none = restta::ai::find_target(
+        units, *units.find(bug), 15.0f, kNoUnit, false, [](const Unit&, const Unit&) { return false; }, &d2);
     CHECK(!none.has_value());
     CHECK_NEAR(d2, 1e17, 1e10);
 }
@@ -356,8 +356,8 @@ TEST("ai: Debug-Befehl bugs listet Zustand, Ziel, Abstand und Auftrag") {
     CHECK(o.kind() == restta::debug::Outcome::Kind::Done);
     REQUIRE(out.lines().size() == 2);
     CHECK_EQ(out.lines()[0], std::string("bugs_ki: 1"));
-    const std::string want = "bug: id=" + std::to_string(bug) + " typ=26 ki=greift_an ziel=" + std::to_string(s) +
-                             " abstand=1.00";
+    const std::string want =
+        "bug: id=" + std::to_string(bug) + " typ=26 ki=greift_an ziel=" + std::to_string(s) + " abstand=1.00";
     CHECK(out.lines()[1].rfind(want, 0) == 0);
     CHECK(out.lines()[1].find("auftrag=Attack") != std::string::npos);
 }

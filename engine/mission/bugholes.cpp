@@ -21,20 +21,20 @@ using game::units::UnitList;
 
 namespace {
 
-constexpr double kRandScale = 1.0 / 32767.0;  // 0x55c4ac (3,0518509e-05 als float)
-constexpr float kPi = 3.14159274f;            // 0x40490fdb (spawn_pos_random_439940)
-constexpr uint32_t kInfluencePeriodMs = 2000; // bughole_init_43cba0: timer_ms_add_e0_537530(target, 2000, ...)
-constexpr float kAlarmHoldSeconds = 40.0f;    // 0x55c4c4 (timer_step_43cf80)
-constexpr float kZoneHoldSeconds = 40.0f;     // 0x55c4c4 (tree_time_update_43f270)
-constexpr float kAlarmDecay = 0.2f;           // 0x55c32c
-constexpr float kHitBonus = 5.0f;             // 0x55c344 (Nachricht 6, Bit 0x10000)
-constexpr float kBurstAlarmCap = 8.0f;        // 0x55c380 (limit_scale_439c20)
-constexpr float kBurstScale = 0.125f;         // 0x55c55c
-constexpr float kAgeCap = 900.0f;             // 0x55c438 (Nachricht 0x213, +0xa4)
-constexpr int kMaxUberCandidates = 0x27;      // node_collect_4f1300
-constexpr uint32_t kHoleRing = 0x1000;        // fn_4395c0: Platz auf dem Ring der Zone, Setzer nicht gefunden
-constexpr float kFeatureRadius = 150.0f;      // link_pair_43ce60: Einheit +0x88 = 0x43160000
-constexpr float kDynamicRadius = 60.0f;       // reset_state_43ce30: Einheit +0x88 = 0x42700000
+constexpr double kRandScale = 1.0 / 32767.0;   // 0x55c4ac (3,0518509e-05 als float)
+constexpr float kPi = 3.14159274f;             // 0x40490fdb (spawn_pos_random_439940)
+constexpr uint32_t kInfluencePeriodMs = 2000;  // bughole_init_43cba0: timer_ms_add_e0_537530(target, 2000, ...)
+constexpr float kAlarmHoldSeconds = 40.0f;     // 0x55c4c4 (timer_step_43cf80)
+constexpr float kZoneHoldSeconds = 40.0f;      // 0x55c4c4 (tree_time_update_43f270)
+constexpr float kAlarmDecay = 0.2f;            // 0x55c32c
+constexpr float kHitBonus = 5.0f;              // 0x55c344 (Nachricht 6, Bit 0x10000)
+constexpr float kBurstAlarmCap = 8.0f;         // 0x55c380 (limit_scale_439c20)
+constexpr float kBurstScale = 0.125f;          // 0x55c55c
+constexpr float kAgeCap = 900.0f;              // 0x55c438 (Nachricht 0x213, +0xa4)
+constexpr int kMaxUberCandidates = 0x27;       // node_collect_4f1300
+constexpr uint32_t kHoleRing = 0x1000;         // fn_4395c0: Platz auf dem Ring der Zone, Setzer nicht gefunden
+constexpr float kFeatureRadius = 150.0f;       // link_pair_43ce60: Einheit +0x88 = 0x43160000
+constexpr float kDynamicRadius = 60.0f;        // reset_state_43ce30: Einheit +0x88 = 0x42700000
 
 float dist_sq(vec3 a, vec3 b) {
     const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
@@ -63,11 +63,16 @@ std::string format(const char* fmt, double a, double b) {
 
 const char* designator_name(BugholeKey k) {
     switch (k) {
-        case BugholeKey::Cage: return "cage";
-        case BugholeKey::HopperCage: return "hopper cage";
-        case BugholeKey::TrainingCage: return "training cage";
-        case BugholeKey::Queen: return "queen";
-        default: return "?";
+        case BugholeKey::Cage:
+            return "cage";
+        case BugholeKey::HopperCage:
+            return "hopper cage";
+        case BugholeKey::TrainingCage:
+            return "training cage";
+        case BugholeKey::Queen:
+            return "queen";
+        default:
+            return "?";
     }
 }
 
@@ -75,26 +80,36 @@ const char* designator_name(BugholeKey k) {
 
 const char* hole_kind_name(HoleKind k) {
     switch (k) {
-        case HoleKind::Feature: return "feature";
-        case HoleKind::Dynamic: return "dynamisch";
-        case HoleKind::SpawningPoint: return "erzeugungspunkt";
+        case HoleKind::Feature:
+            return "feature";
+        case HoleKind::Dynamic:
+            return "dynamisch";
+        case HoleKind::SpawningPoint:
+            return "erzeugungspunkt";
     }
     return "?";
 }
 const char* hole_state_name(HoleState s) {
     switch (s) {
-        case HoleState::Closed: return "zu";
-        case HoleState::Erupting: return "bricht_aus";
-        case HoleState::Open: return "offen";
-        case HoleState::Destroyed: return "zerstört";
+        case HoleState::Closed:
+            return "zu";
+        case HoleState::Erupting:
+            return "bricht_aus";
+        case HoleState::Open:
+            return "offen";
+        case HoleState::Destroyed:
+            return "zerstört";
     }
     return "?";
 }
 const char* hole_mode_name(HoleMode m) {
     switch (m) {
-        case HoleMode::Passive: return "passiv";
-        case HoleMode::Alert: return "alarmiert";
-        case HoleMode::Special: return "speziell";
+        case HoleMode::Passive:
+            return "passiv";
+        case HoleMode::Alert:
+            return "alarmiert";
+        case HoleMode::Special:
+            return "speziell";
     }
     return "?";
 }
@@ -178,7 +193,9 @@ Bughole* Bugholes::find_mut(UnitId hole) {
         if (h.unit == hole) return &h;
     return nullptr;
 }
-const Bughole* Bugholes::find(UnitId hole) const { return const_cast<Bugholes*>(this)->find_mut(hole); }
+const Bughole* Bugholes::find(UnitId hole) const {
+    return const_cast<Bugholes*>(this)->find_mut(hole);
+}
 
 int Bugholes::create(const nav::NavMesh& nav, std::span<const MissionBughole> bh_files, const LevelEntry& level,
                      UnitList& units, game::EventQueue* events, Diagnostics* diag) {
@@ -289,7 +306,8 @@ Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFi
         h.direction_node = *site.direction_node;
         vec3 d{site.direction_node->x - h.position.x, site.direction_node->y - h.position.y, 0.0f};
         const float len = std::sqrt(d.x * d.x + d.y * d.y);
-        // ABWEICHUNG: Richtungsknoten genau auf dem Loch ergäbe im Original eine Division durch 0 (vec3_normalize_53ca50).
+        // ABWEICHUNG: Richtungsknoten genau auf dem Loch ergäbe im Original eine Division durch 0
+        // (vec3_normalize_53ca50).
         h.direction = len > 0.0f ? vec3{d.x / len, d.y / len, 0.0f} : vec3{1.0f, 0.0f, 0.0f};
     } else {
         note(diag, "bughole.no_direction",
@@ -345,7 +363,9 @@ Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFi
             if (!(h.flags & kHoleNoDirection)) h.flags |= kHoleFar;
             log::debug("[BUGHOLE] Feature Object Bughole Created. (%s)", h.note.c_str());
             break;
-        case HoleKind::Dynamic: log::debug("[BUGHOLE] Dynamic Object Bughole Created. (%s)", h.note.c_str()); break;
+        case HoleKind::Dynamic:
+            log::debug("[BUGHOLE] Dynamic Object Bughole Created. (%s)", h.note.c_str());
+            break;
         case HoleKind::SpawningPoint:
             log::debug("[BUGHOLE] Spawning Point Bughole Created. (%s)", h.note.c_str());
             break;
@@ -357,7 +377,7 @@ Bughole& Bugholes::add(Unit& hole_unit, const BugholeSite& site, const BugholeFi
 void Bugholes::apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) {
     // bughole_read_key_43bae0; die Werte gelten wie die letzte wirksame Zeile (bughole_file.h).
     for (size_t m = 0; m < 3; ++m) {
-        if (f.modes[m].count) h.mode_count[m] = *f.modes[m].count;     // 0x346
+        if (f.modes[m].count) h.mode_count[m] = *f.modes[m].count;        // 0x346
         if (f.modes[m].time_ms) h.mode_time_ms[m] = *f.modes[m].time_ms;  // 0x345
     }
     if (f.replaces_bug_types) {  // 0x34a vor dem ersten bug_type
@@ -408,8 +428,9 @@ void Bugholes::apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) {
                                      : d.key == BugholeKey::TrainingCage ? kHoleTrainingCage
                                                                          : kHoleQueen;
                 if (h.kind != HoleKind::Dynamic) {
-                    note(diag, "bughole.designator",
-                         std::string("[BUGHOLE] Designator ") + designator_name(d.key) + " not on dynamic bughole" + at);
+                    note(
+                        diag, "bughole.designator",
+                        std::string("[BUGHOLE] Designator ") + designator_name(d.key) + " not on dynamic bughole" + at);
                     break;
                 }
                 if (h.flags & bit) {
@@ -434,7 +455,8 @@ void Bugholes::apply_file(Bughole& h, const BugholeFile& f, Diagnostics* diag) {
                 }
                 h.flags |= kHoleWall;  // nur Lage des Objekts
                 break;
-            default: break;
+            default:
+                break;
         }
     }
 }
@@ -734,8 +756,7 @@ void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& 
             }
         }
         if (h.spawn_timer &&
-            countdown(h.spawn_left_ms, elapsed,
-                      static_cast<uint32_t>(h.mode_time_ms[static_cast<size_t>(h.mode)]))) {
+            countdown(h.spawn_left_ms, elapsed, static_cast<uint32_t>(h.mode_time_ms[static_cast<size_t>(h.mode)]))) {
             if (h.active() && h.state == HoleState::Open) spawn_bug(h, kNoType, units, events);
         }
 
@@ -765,7 +786,8 @@ void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& 
                 else if (h.mode == HoleMode::Alert && !h.zone_alert)
                     switch_mode(h, HoleMode::Passive);
                 break;
-            case HoleState::Destroyed: break;
+            case HoleState::Destroyed:
+                break;
         }
     }
 }
@@ -845,14 +867,15 @@ void Bugholes::debug_lines(debug::Output& out) const {
 
 debug::Registration Bugholes::register_debug(debug::Registry& registry) {
     return debug::Registration(
-        registry, registry.add("bugs",
-                               "bugs: KI der Bugs (Zustand, Ziel, Abstand, Auftrag) und Wanzenlöcher (Modus, Zeitgeber, "
-                               "erzeugt, übrig)",
-                               [this](const debug::Args&, debug::Output& out) {
-                                   if (ai_) ai_->debug_lines(out);
-                                   debug_lines(out);
-                                   return debug::Outcome::done();
-                               }));
+        registry,
+        registry.add("bugs",
+                     "bugs: KI der Bugs (Zustand, Ziel, Abstand, Auftrag) und Wanzenlöcher (Modus, Zeitgeber, "
+                     "erzeugt, übrig)",
+                     [this](const debug::Args&, debug::Output& out) {
+                         if (ai_) ai_->debug_lines(out);
+                         debug_lines(out);
+                         return debug::Outcome::done();
+                     }));
 }
 
 }  // namespace restta::mission

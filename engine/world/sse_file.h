@@ -61,8 +61,8 @@ struct SseRotationKey {
 };
 
 struct SseCommand {
-    int op = 0;                      // erste Zahl (1, 3, 7, 8 ...)
-    std::vector<std::string> args;   // Argumente ohne Anführungszeichen, cp1252, in Dateireihenfolge
+    int op = 0;                     // erste Zahl (1, 3, 7, 8 ...)
+    std::vector<std::string> args;  // Argumente ohne Anführungszeichen, cp1252, in Dateireihenfolge
 };
 
 struct SseCommandKey {
@@ -71,17 +71,17 @@ struct SseCommandKey {
 };
 
 struct SseComponent {
-    int index = 0;                     // i aus [C<i>]
+    int index = 0;  // i aus [C<i>]
     std::string name;
-    std::string target;                // Target= (Kamera), leer ohne
+    std::string target;  // Target= (Kamera), leer ohne
     std::vector<SsePositionKey> positions;
     std::vector<SseRotationKey> rotations;
     std::vector<SseCommandKey> commands;
 };
 
 struct SseFile {
-    std::string name;                  // [Definition] Name= ohne Anführungszeichen
-    uint32_t length = 0;               // [Definition] Length=
+    std::string name;                      // [Definition] Name= ohne Anführungszeichen
+    uint32_t length = 0;                   // [Definition] Length=
     std::vector<SseComponent> components;  // nach index
 
     const SseComponent* find(std::string_view component_name) const;  // ohne Groß-/Kleinschreibung

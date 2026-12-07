@@ -32,7 +32,8 @@
 //                                                                                                troopers", Dialog SS1B
 //   Dialog SS1B      Ende                               DialogueFinished                         Zeiger auf die
 //                                                                                                Plasma-Bugs, Zustand 2
-//   Bit 0x40         Plasma-Bugs (Typ 0x15) tot         0x91c -> UnitKilled mit a = 0x15          bei 2 übrig SS3, bei 1
+//   Bit 0x40         Plasma-Bugs (Typ 0x15) tot         0x91c -> UnitKilled mit a = 0x15          bei 2 übrig SS3, bei
+//   1
 //                                                                                                SS4 (nur Zustand 2)
 //   1/2, Bit 0x80    Bits 8 und 0x40, kein Dialog       Nachricht 8                              Dialog SS2
 //   Dialog SS2       Ende                               DialogueFinished                         Bit 0x100 "Cleared for
@@ -64,10 +65,10 @@
 // nicht ausgewertet (13.27 c). Ohne eigene Art bleiben die Marken mit Präfix "c1m3_" unten (13.27 d).
 //
 // Wecken (wake_wounded): Im Original gehört es zum Schritt jeder Einheit (unit_order_step_41fce0 0x41fce0, nach der
-// Animation unit_event_cb_4207c0): eine schlafende Einheit (+0x18 Bit 0x1000000) mit +0x28 Bit 0x80000 (das Skript setzt
-// 0x41c mit 0xc0000) meldet 0x927, sobald eine andere Einheit der eigenen Seite höchstens sqrt(0x55c318 = 100) = 10 m
-// entfernt ist. ABWEICHUNG: Die Engine hat dafür kein System der Einheiten; das Skript prüft seine sechs Verwundeten
-// selbst je Tick und schreibt UnitAwake. Ohne Animation des Aufstehens kommt die Meldung sofort.
+// Animation unit_event_cb_4207c0): eine schlafende Einheit (+0x18 Bit 0x1000000) mit +0x28 Bit 0x80000 (das Skript
+// setzt 0x41c mit 0xc0000) meldet 0x927, sobald eine andere Einheit der eigenen Seite höchstens sqrt(0x55c318 = 100) =
+// 10 m entfernt ist. ABWEICHUNG: Die Engine hat dafür kein System der Einheiten; das Skript prüft seine sechs
+// Verwundeten selbst je Tick und schreibt UnitAwake. Ohne Animation des Aufstehens kommt die Meldung sofort.
 #pragma once
 
 #include "core/math.h"
@@ -92,8 +93,8 @@ namespace restta::mission::scripts {
 struct C1m3Dialogue {
     int number = 0;
     uint32_t address = 0;
-    std::string_view name;      // "C1M3_Dialogue_SS1A"
-    uint32_t end_log = 0;       // Logzeile beim Ende (0x56e1cc ...)
+    std::string_view name;  // "C1M3_Dialogue_SS1A"
+    uint32_t end_log = 0;   // Logzeile beim Ende (0x56e1cc ...)
     DialogueDef def;
 };
 inline constexpr int kC1m3DialogueCount = 5;
@@ -123,13 +124,13 @@ std::span<const C1m3Sequence> c1m3_sequences();
 // Verwundete Soldaten (fn_4b4c50 Fall 0 bis 5 über fn_4f2740): Lage 0x56dfb0 + 12 i, Richtung 0x56dff8 + 12 i,
 // Gesundheit mal 0x56e040 + 4 i (c1m3_create_in_game_units_4b4070), Name über den Zeiger 0x56df94 + 4 i.
 struct C1m3Trooper {
-    int type = 0;          // erster Wert an fn_4f2740 (0x7a ST_UNIT_TYPE_TERRAN_MI_0, 0x78 ST_UNIT_TYPE_TERRAN_MEDIC)
-    int face = 0;          // zweiter Wert (0x1c bis 0x21, vermutet Gesicht)
-    int rank = 0;          // dritter Wert (2, 0, 0, 0, 0, 3; vermutet Rang)
-    int item = 0;          // letzter Wert (0x9c, 0, ..., 0xac; vermutet Ausrüstung)
+    int type = 0;  // erster Wert an fn_4f2740 (0x7a ST_UNIT_TYPE_TERRAN_MI_0, 0x78 ST_UNIT_TYPE_TERRAN_MEDIC)
+    int face = 0;  // zweiter Wert (0x1c bis 0x21, vermutet Gesicht)
+    int rank = 0;  // dritter Wert (2, 0, 0, 0, 0, 3; vermutet Rang)
+    int item = 0;  // letzter Wert (0x9c, 0, ..., 0xac; vermutet Ausrüstung)
     vec3 position;
     vec3 direction;
-    float health = 1.0f;   // Faktor auf die Gesundheit
+    float health = 1.0f;  // Faktor auf die Gesundheit
     uint32_t name_address = 0;
     std::string_view name;  // Bezeichner der Einheit (strcpy_at_100_49b310), auch in der Logzeile 0x56e4c0
 };
@@ -142,59 +143,61 @@ inline constexpr int kC1m3FireCount = 4;
 std::span<const vec3> c1m3_fires();
 
 struct C1m3Values {
-    float dialog_clear_seconds;   // 0x55c358 2.0: Bits 0 und 1 nach dem Ende eines Dialogs
-    float ss1a_seconds;           // 0x55c3b0 4.0
-    float completed_seconds;      // 0x55c844 24.0: nach "Play retrieval out"
-    float retrieval_seconds;      // 0x43520000 210.0 im Code von fn_4b3d30 (Uhr der Taktikkarte)
-    float timer_min_seconds;      // 0x55c848 52.5: c1m3_timer_reset_4b4e90 (Resurrect)
-    float rand_scale;             // 0x55c4ac
-    float effect_period_min;      // 0x55c3ec 10.0
-    float explosion_height;       // 0x55c310 20.0
-    float far_offset;             // 0x55c640 70.0
-    float full_turn;              // 0x55c47c
-    float near_offset;            // 0x55c52c 50.0
-    float flare_height;           // 0x42f00000 120.0 im Code von 0x4b4f60
-    float fire_light_radius;      // 0x40400000 3.0 (send_1c13_light_4b4ae0)
-    float fire_light_range;       // 0x41a00000 20.0
-    vec3 landing_point;           // 0x56df38 (Wert vor dem Lagerfeuer, Logzeile "Landing point")
-    vec3 landing_direction;       // 0x56df88
-    int plasma_type;              // 0x15 (c1m3_found_plasma_bug_4b4200)
-    int max_plasma;               // 3 (C1M3_MAX_PLASMA_BUGS, 0x56e820)
-    int awake_sound;              // 0x183 (0x927)
-    int fire_sound;               // 0x87 (sound_entry_find_play_4b48b0)
-    int sound_group;              // 0x80
-    int battle_music;             // Leveltabelle 0x596478 Eintrag 5 (C1M3) +0x74 = 0xc
-    int retrieval_music;          // 7 (sound_stream_play_4f5260 bei "Cleared for retrieval")
-    int victory_music;            // 8 (sound_stream_close_then_play_8_4f2350)
+    float dialog_clear_seconds;                  // 0x55c358 2.0: Bits 0 und 1 nach dem Ende eines Dialogs
+    float ss1a_seconds;                          // 0x55c3b0 4.0
+    float completed_seconds;                     // 0x55c844 24.0: nach "Play retrieval out"
+    float retrieval_seconds;                     // 0x43520000 210.0 im Code von fn_4b3d30 (Uhr der Taktikkarte)
+    float timer_min_seconds;                     // 0x55c848 52.5: c1m3_timer_reset_4b4e90 (Resurrect)
+    float rand_scale;                            // 0x55c4ac
+    float effect_period_min;                     // 0x55c3ec 10.0
+    float explosion_height;                      // 0x55c310 20.0
+    float far_offset;                            // 0x55c640 70.0
+    float full_turn;                             // 0x55c47c
+    float near_offset;                           // 0x55c52c 50.0
+    float flare_height;                          // 0x42f00000 120.0 im Code von 0x4b4f60
+    float fire_light_radius;                     // 0x40400000 3.0 (send_1c13_light_4b4ae0)
+    float fire_light_range;                      // 0x41a00000 20.0
+    vec3 landing_point;                          // 0x56df38 (Wert vor dem Lagerfeuer, Logzeile "Landing point")
+    vec3 landing_direction;                      // 0x56df88
+    int plasma_type;                             // 0x15 (c1m3_found_plasma_bug_4b4200)
+    int max_plasma;                              // 3 (C1M3_MAX_PLASMA_BUGS, 0x56e820)
+    int awake_sound;                             // 0x183 (0x927)
+    int fire_sound;                              // 0x87 (sound_entry_find_play_4b48b0)
+    int sound_group;                             // 0x80
+    int battle_music;                            // Leveltabelle 0x596478 Eintrag 5 (C1M3) +0x74 = 0xc
+    int retrieval_music;                         // 7 (sound_stream_play_4f5260 bei "Cleared for retrieval")
+    int victory_music;                           // 8 (sound_stream_close_then_play_8_4f2350)
     int explosion_sound_a, explosion_sound_b;    // 0x317, 0x315
     int explosion_effect_a, explosion_effect_b;  // 0x24, 0x23
-    int flare_instance;           // 0x7b
-    int rzone_entry_flags;        // 1: c1m3_set_retrieval_zone_4b4410 ruft table_add_entry_4f2a80(RZone, 1, 0)
-    float wake_distance_sq;       // 0x55c318 100.0: Quadrat der Entfernung zum Wecken (unit_order_step_41fce0)
+    int flare_instance;                          // 0x7b
+    int rzone_entry_flags;   // 1: c1m3_set_retrieval_zone_4b4410 ruft table_add_entry_4f2a80(RZone, 1, 0)
+    float wake_distance_sq;  // 0x55c318 100.0: Quadrat der Entfernung zum Wecken (unit_order_step_41fce0)
 };
 const C1m3Values& c1m3_values();
 
-inline constexpr std::string_view kC1m3RZone = "RZone";           // 0x56ddcc
+inline constexpr std::string_view kC1m3RZone = "RZone";               // 0x56ddcc
 inline constexpr std::string_view kC1m3TrooperEntry = "Trooper%02d";  // 0x56e900 (Einträge der Sequenz c1m3init)
 
 // Locale-Zeilen (locale_get_string_offset(0x295, n) = Zeile 0x296 + n; locale_get_string 0x29c, 0x29d).
 inline constexpr int kC1m3TextBase = 0x295;
-constexpr int c1m3_text(int n) { return kC1m3TextBase + 1 + n; }
+constexpr int c1m3_text(int n) {
+    return kC1m3TextBase + 1 + n;
+}
 inline constexpr int kC1m3TextCountSuffix = 0x29c;  // dritter Teil von "%s (%d %s)"
 inline constexpr int kC1m3TextFailed = 0x29d;       // Grund der Niederlage (set_string_copy_4f25b0)
 
 // Bits in +0x00.
 enum C1m3Bit : uint32_t {
-    kC1m3DialogBusy = 0x1,         // set_flag1_send_1713_4e8340
-    kC1m3DialogEnded = 0x2,        // bis 2 s nach dem Ende ("Dialog timer cleared")
+    kC1m3DialogBusy = 0x1,   // set_flag1_send_1713_4e8340
+    kC1m3DialogEnded = 0x2,  // bis 2 s nach dem Ende ("Dialog timer cleared")
     kC1m3Ss1a = 0x4,
     kC1m3AllFound = 0x8,
     kC1m3Ss3 = 0x10,
     kC1m3Ss4 = 0x20,
     kC1m3PlasmaDead = 0x40,
     kC1m3Ss2 = 0x80,
-    kC1m3Cleared = 0x100,          // SGF_C1M3_CLEARED_FOR_RETRIEVAL
-    kC1m3RetrievalStart = 0x200,   // SGF_C1M3_RETRIEVAL_START
+    kC1m3Cleared = 0x100,         // SGF_C1M3_CLEARED_FOR_RETRIEVAL
+    kC1m3RetrievalStart = 0x200,  // SGF_C1M3_RETRIEVAL_START
     kC1m3BoatLanded = 0x400,
     kC1m3RetrievalOut = 0x800,
     kC1m3Completed = 0x1000,
@@ -238,26 +241,26 @@ public:
 
 private:
     void on_event(ScriptHost& host, const game::GameEvent& e);
-    void on_landed(ScriptHost& host);                                  // 0x915
-    void wake_wounded(ScriptHost& host);                               // 0x41fce0 für die Verwundeten
-    void on_awake(ScriptHost& host, game::units::UnitId unit);         // 0x927
-    void on_unit_killed(ScriptHost& host, const game::GameEvent& e);   // 0x918, 0x919, 0x91a, 0x91c
+    void on_landed(ScriptHost& host);                                       // 0x915
+    void wake_wounded(ScriptHost& host);                                    // 0x41fce0 für die Verwundeten
+    void on_awake(ScriptHost& host, game::units::UnitId unit);              // 0x927
+    void on_unit_killed(ScriptHost& host, const game::GameEvent& e);        // 0x918, 0x919, 0x91a, 0x91c
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
-    void on_sequence_end(ScriptHost& host, int index);                 // 0xc13
-    void start_sequence(ScriptHost& host, int index);                  // table_instance_new_1f_51ba50
-    void zone(ScriptHost& host, int action);                           // RetrievalZone an RZone
-    void on_call_retrieval(ScriptHost& host);                          // 0x928
-    void on_timer_expired(ScriptHost& host);                           // 0x929
-    void on_frame(ScriptHost& host, double seconds);                   // 8
-    void update(ScriptHost& host);                                     // 0x4b3ba0
-    void trigger(ScriptHost& host, uint32_t ev);                       // 0x4b3d30
-    void begin_mission(ScriptHost& host);                              // 0x4b3cb0
-    void camp_fire(ScriptHost& host);                                  // 0x4b4490
-    void halt(ScriptHost& host);                                       // 0x4b4f10
-    void ambient(ScriptHost& host, double seconds);                    // 0x4b4f60
-    int on_ground(ScriptHost& host) const;                             // unit_count_flag_filter_497ba0
-    int slot_of(game::units::UnitId unit) const;                       // find_slot_tablecc_4b4460
-    void show_count(ScriptHost& host, int count);                      // "%s (%d %s)" mit Zeile des Zustands
+    void on_sequence_end(ScriptHost& host, int index);                      // 0xc13
+    void start_sequence(ScriptHost& host, int index);                       // table_instance_new_1f_51ba50
+    void zone(ScriptHost& host, int action);                                // RetrievalZone an RZone
+    void on_call_retrieval(ScriptHost& host);                               // 0x928
+    void on_timer_expired(ScriptHost& host);                                // 0x929
+    void on_frame(ScriptHost& host, double seconds);                        // 8
+    void update(ScriptHost& host);                                          // 0x4b3ba0
+    void trigger(ScriptHost& host, uint32_t ev);                            // 0x4b3d30
+    void begin_mission(ScriptHost& host);                                   // 0x4b3cb0
+    void camp_fire(ScriptHost& host);                                       // 0x4b4490
+    void halt(ScriptHost& host);                                            // 0x4b4f10
+    void ambient(ScriptHost& host, double seconds);                         // 0x4b4f60
+    int on_ground(ScriptHost& host) const;                                  // unit_count_flag_filter_497ba0
+    int slot_of(game::units::UnitId unit) const;                            // find_slot_tablecc_4b4460
+    void show_count(ScriptHost& host, int count);                           // "%s (%d %s)" mit Zeile des Zustands
     void play(ScriptHost& host, int number);
     void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
                 game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
@@ -266,23 +269,23 @@ private:
     bool rand_even(ScriptHost& host) { return (rand(host) & 1) == 0; }
 
     // Datenblock (0x170 Byte im Original), Offsets im Kommentar.
-    uint32_t bits_ = 0;                                     // +0x00
-    uint32_t joined_ = 0;                                   // +0x04 Verwundete im Strike-Team (Bit je Platz)
-    vec3 landing_point_, landing_direction_;                // +0x24, +0x30
-    std::optional<vec3> rzone_;                             // +0x3c, Knoten +0x16c
-    float timer_ = 0.0f;                                    // +0x4c
-    float stopped_at_ = 0.0f;                               // +0x58 Uhr beim Halt
-    int state_ = 0;                                         // +0x5c
-    int saved_state_ = 0;                                   // +0x60
-    float dialog_timer_ = 0.0f;                             // +0xb4
-    std::array<game::units::UnitId, 6> troopers_{};         // +0xcc
-    int trooper_count_ = 0;                                 // +0xe4
-    int troopers_left_ = 0;                                 // +0xe8
-    std::array<bool, 6> icon_{};                            // +0x84 Ereignissymbole
-    int plasma_left_ = 0;                                   // +0x104
-    std::array<game::units::UnitId, 3> plasma_{};           // +0x10c
-    float effect_delay_ = 0.0f;                             // +0x124
-    float effect_timer_ = 0.0f;                             // +0x128
+    uint32_t bits_ = 0;                              // +0x00
+    uint32_t joined_ = 0;                            // +0x04 Verwundete im Strike-Team (Bit je Platz)
+    vec3 landing_point_, landing_direction_;         // +0x24, +0x30
+    std::optional<vec3> rzone_;                      // +0x3c, Knoten +0x16c
+    float timer_ = 0.0f;                             // +0x4c
+    float stopped_at_ = 0.0f;                        // +0x58 Uhr beim Halt
+    int state_ = 0;                                  // +0x5c
+    int saved_state_ = 0;                            // +0x60
+    float dialog_timer_ = 0.0f;                      // +0xb4
+    std::array<game::units::UnitId, 6> troopers_{};  // +0xcc
+    int trooper_count_ = 0;                          // +0xe4
+    int troopers_left_ = 0;                          // +0xe8
+    std::array<bool, 6> icon_{};                     // +0x84 Ereignissymbole
+    int plasma_left_ = 0;                            // +0x104
+    std::array<game::units::UnitId, 3> plasma_{};    // +0x10c
+    float effect_delay_ = 0.0f;                      // +0x124
+    float effect_timer_ = 0.0f;                      // +0x128
 
     // Engine: Uhr der Taktikkarte (im Original HUD), Zeiger, Einheiten an Bord, ret_in gestartet.
     bool retrieval_running_ = false;

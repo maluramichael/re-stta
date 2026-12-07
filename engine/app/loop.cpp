@@ -31,20 +31,44 @@ MainLoop::MainLoop(platform::Window& window, TaskKernel& kernel, FrameTimers& fr
 
 MainLoop::~MainLoop() = default;
 
-uint32_t MainLoop::add_phase(Phase phase, PhaseFn fn) { return impl_->runner.add_phase(phase, std::move(fn)); }
-uint32_t MainLoop::add_draw(DrawFn fn) { return impl_->runner.add_draw(std::move(fn)); }
-void MainLoop::remove_phase(uint32_t handle) { impl_->runner.remove(handle); }
-void MainLoop::set_event_sink(std::function<void(const platform::Event&)> sink) { impl_->sink = std::move(sink); }
+uint32_t MainLoop::add_phase(Phase phase, PhaseFn fn) {
+    return impl_->runner.add_phase(phase, std::move(fn));
+}
+uint32_t MainLoop::add_draw(DrawFn fn) {
+    return impl_->runner.add_draw(std::move(fn));
+}
+void MainLoop::remove_phase(uint32_t handle) {
+    impl_->runner.remove(handle);
+}
+void MainLoop::set_event_sink(std::function<void(const platform::Event&)> sink) {
+    impl_->sink = std::move(sink);
+}
 
-void MainLoop::set_world_paused(bool paused) { impl_->runner.set_world_paused(paused); }
-bool MainLoop::world_paused() const { return impl_->runner.world_paused(); }
-void MainLoop::request_quit() { impl_->runner.request_quit(); }
-bool MainLoop::quit_requested() const { return impl_->runner.quit_requested(); }
+void MainLoop::set_world_paused(bool paused) {
+    impl_->runner.set_world_paused(paused);
+}
+bool MainLoop::world_paused() const {
+    return impl_->runner.world_paused();
+}
+void MainLoop::request_quit() {
+    impl_->runner.request_quit();
+}
+bool MainLoop::quit_requested() const {
+    return impl_->runner.quit_requested();
+}
 
-uint64_t MainLoop::ticks() const { return impl_->runner.ticks(); }
-uint64_t MainLoop::frames() const { return impl_->runner.frames(); }
-uint64_t MainLoop::dropped_ticks() const { return impl_->runner.dropped_ticks(); }
-const FpsStats& MainLoop::fps() const { return impl_->runner.measure_clock().fps(); }
+uint64_t MainLoop::ticks() const {
+    return impl_->runner.ticks();
+}
+uint64_t MainLoop::frames() const {
+    return impl_->runner.frames();
+}
+uint64_t MainLoop::dropped_ticks() const {
+    return impl_->runner.dropped_ticks();
+}
+const FpsStats& MainLoop::fps() const {
+    return impl_->runner.measure_clock().fps();
+}
 
 int MainLoop::run(const LoopConfig& config) {
     Impl& m = *impl_;
@@ -125,8 +149,7 @@ int MainLoop::run(const LoopConfig& config) {
     // FPS der Mess-Uhr erst nach einer vollen Periode von mehr als 1 s, das Minimum erst ab der vierten (0x533d10).
     const FpsStats& fps = r.measure_clock().fps();
     if (fps.fps_min > 0.0)
-        log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f, mindestens %.1f", fps.fps, fps.fps_max,
-                  fps.fps_min);
+        log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f, mindestens %.1f", fps.fps, fps.fps_max, fps.fps_min);
     else if (fps.fps > 0.0)
         log::info("FPS der Mess-Uhr: zuletzt %.1f, höchstens %.1f", fps.fps, fps.fps_max);
     if (r.speed_used()) log::info("%s", speed_summary(ticks, config.tick_hz, secs).c_str());
@@ -144,13 +167,17 @@ bool MainLoop::loading_frame() {
     return !m.runner.quit_requested();
 }
 
-void MainLoop::settle_clock() { impl_->runner.settle(platform::now_seconds()); }
+void MainLoop::settle_clock() {
+    impl_->runner.settle(platform::now_seconds());
+}
 
 void MainLoop::set_speed(int factor) {
     impl_->runner.set_speed(factor);
     impl_->apply_vsync();
 }
 
-int MainLoop::speed() const { return impl_->runner.speed(); }
+int MainLoop::speed() const {
+    return impl_->runner.speed();
+}
 
 }  // namespace restta::app

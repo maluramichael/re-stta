@@ -70,8 +70,8 @@ Result<FormationFile> parse_formation_file(std::string_view text, Diagnostics* d
     Diagnostics local;
     Diagnostics& diag = diag_out ? *diag_out : local;
     FormationFile file;
-    // ORIGINAL: ein Puffer und ein Count für die ganze Datei, nur einmal vorbelegt (0x4991fc). Ein Abschnitt ohne eigene
-    // Werte erbt Plätze und Count des vorigen.
+    // ORIGINAL: ein Puffer und ein Count für die ganze Datei, nur einmal vorbelegt (0x4991fc). Ein Abschnitt ohne
+    // eigene Werte erbt Plätze und Count des vorigen.
     FormationSlot buffer[kFormationSlots];
     int count = 0;
     Formation cur;

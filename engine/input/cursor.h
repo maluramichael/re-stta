@@ -21,8 +21,8 @@ Point window_to_game(int cx, int cy, const Rect& view, const Rect& area);
 // Zweig L_479717). Je Takt erst on_mouse (Eingabe, Schritt 3 der Schleife), dann tick (Zeitgeber, Schritt 4).
 class HoverTimer {
 public:
-    static constexpr double kDelay = 0.15;      // 0x55c5c0
-    static constexpr float kFadePerSecond = 10; // 0x55c3ec
+    static constexpr double kDelay = 0.15;       // 0x55c5c0
+    static constexpr float kFadePerSecond = 10;  // 0x55c3ec
 
     // Merkt Cursor x, y und Tasten. tick vergleicht die letzten beiden Aufrufe (0x5b1ce4/0x5b1ce8/0x5b1ce0 gegen
     // 0x5b1cd8/0x5b1cdc/0x5b1cec).

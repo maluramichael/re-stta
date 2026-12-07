@@ -50,8 +50,8 @@ private:
     FpsStats fps_;
     double last_ = 0.0;
     double history_[3] = {1.0 / 30.0, 1.0 / 30.0, 1.0 / 30.0};
-    uint32_t history_pos_ = 0;    // nächster Platz in history_ (0x5bc820)
-    uint32_t frames_ = 0;         // Ticks der laufenden FPS-Periode, fällt nach der Periode auf 0 (0x5bca58)
+    uint32_t history_pos_ = 0;  // nächster Platz in history_ (0x5bc820)
+    uint32_t frames_ = 0;       // Ticks der laufenden FPS-Periode, fällt nach der Periode auf 0 (0x5bca58)
     double period_start_ = 0.0;
     uint32_t periods_ = 0;
     bool fps_min_set_ = false;    // Original: fps_min startet mit FLT_MAX

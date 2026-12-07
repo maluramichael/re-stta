@@ -15,7 +15,9 @@ template <class T = int>
 T& at(int p, int offset) {
     return at<T>(reinterpret_cast<void*>(p), offset);
 }
-const char* str_at(uint32_t addr) { return reinterpret_cast<const char*>(addr); }
+const char* str_at(uint32_t addr) {
+    return reinterpret_cast<const char*>(addr);
+}
 
 // Wie die inline erzeugte Kopierschleife des Originals (REPNE SCASB + REP MOVS): src samt Nullbyte hinter dst anhängen.
 void str_append(char* dst, const char* src) {
@@ -35,8 +37,8 @@ const float& g_float_one = re::global<const float>(0x55c30c);
 const uint32_t (&g_56a860)[7] = re::global<const uint32_t[7]>(0x56a860);
 }  // namespace
 
-// Markierung des Eintrags e zeichnen: Quad (Halbkante s = 0x56a85c * e+0x1c, je nach Modus 0x5b3144 sonst 1) um die mit m
-// transformierte Position e+0x10 (bei 0x5b3130 und Typ 2 um e+0x1c angehoben), Farbe nach Bits 2/3, 5 bis 8 oder Typ
+// Markierung des Eintrags e zeichnen: Quad (Halbkante s = 0x56a85c * e+0x1c, je nach Modus 0x5b3144 sonst 1) um die mit
+// m transformierte Position e+0x10 (bei 0x5b3130 und Typ 2 um e+0x1c angehoben), Farbe nach Bits 2/3, 5 bis 8 oder Typ
 // (Byte e+0xe, Tabelle 0x56a860), Beschriftung je Typ über 0x4813a0, Zeichnen über vt+0xd4 mit t0..t3 je Typ, Zähler
 // 0x5d20f8 erhöhen, dann je Eintrag der Liste e+0x28 eine Linie über vt+0xe4. Rückgabe wie EAX: e+0x28.
 // FUNCTION: STTA 0x48c810
@@ -85,10 +87,14 @@ int __cdecl draw_marker_quad_label_48c810(int dev, int vt, const float* m, uint8
     if (f & 0xc) {
         col = (f & 4) ? 0xfffc4373u : 0xffab6d02u;
     } else if (f & 0x1e0) {
-        if (f & 0x20) col = 0xffbdd61au;
-        else if (f & 0x40) col = 0xffae58d2u;
-        else if (f & 0x80) col = 0xffbbbbbbu;
-        else col = 0xffff8062u;
+        if (f & 0x20)
+            col = 0xffbdd61au;
+        else if (f & 0x40)
+            col = 0xffae58d2u;
+        else if (f & 0x80)
+            col = 0xffbbbbbbu;
+        else
+            col = 0xffff8062u;
     } else if ((f & 0xff0000) < 0x30000) {
         col = 0xffffffffu;
     } else {
@@ -101,36 +107,37 @@ int __cdecl draw_marker_quad_label_48c810(int dev, int vt, const float* m, uint8
     const char* const nm = reinterpret_cast<const char*>(e + 0x44);
     int arg;
     switch (type) {
-    case 0:
-        if (nm[0]) crt_sprintf(name, str_at(0x56aac8), nm);
-        crt_sprintf(text, str_at(0x56aab0), at<int>(e, 8));
-        if (nm[0]) str_append(text, name);
-        text_draw_quads_4813a0(0, text, pos, &color, g_56a85c);
-        arg = t0;
-        break;
-    case 1:
-        if (nm[0]) {
-            crt_sprintf(name, str_at(0x56aab8), nm);
-            text_draw_quads_4813a0(0, name, pos, &color, g_56a85c);
-        }
-        arg = t1;
-        break;
-    case 2:
-        if (nm[0]) {
-            crt_sprintf(name, str_at(0x56aab8), nm);
-            text_draw_quads_4813a0(0, name, pos, &color, g_56a85c);
-        }
-        arg = t2;
-        break;
-    default:
-        if (nm[0]) crt_sprintf(name, str_at(0x56aac8), nm);
-        crt_sprintf(text, str_at(0x56aac0), static_cast<int>(at<uint8_t>(e, 0xe)), at<int>(e, 8));
-        if (nm[0]) str_append(text, name);
-        text_draw_quads_4813a0(0, text, pos, &color, g_56a85c);
-        arg = t3;
-        break;
+        case 0:
+            if (nm[0]) crt_sprintf(name, str_at(0x56aac8), nm);
+            crt_sprintf(text, str_at(0x56aab0), at<int>(e, 8));
+            if (nm[0]) str_append(text, name);
+            text_draw_quads_4813a0(0, text, pos, &color, g_56a85c);
+            arg = t0;
+            break;
+        case 1:
+            if (nm[0]) {
+                crt_sprintf(name, str_at(0x56aab8), nm);
+                text_draw_quads_4813a0(0, name, pos, &color, g_56a85c);
+            }
+            arg = t1;
+            break;
+        case 2:
+            if (nm[0]) {
+                crt_sprintf(name, str_at(0x56aab8), nm);
+                text_draw_quads_4813a0(0, name, pos, &color, g_56a85c);
+            }
+            arg = t2;
+            break;
+        default:
+            if (nm[0]) crt_sprintf(name, str_at(0x56aac8), nm);
+            crt_sprintf(text, str_at(0x56aac0), static_cast<int>(at<uint8_t>(e, 0xe)), at<int>(e, 8));
+            if (nm[0]) str_append(text, name);
+            text_draw_quads_4813a0(0, text, pos, &color, g_56a85c);
+            arg = t3;
+            break;
     }
-    reinterpret_cast<int(__cdecl*)(int, void*, int, int, int, int, int)>(at<int>(vt, 0xd4))(dev, vtx, static_cast<int>(0x80000004u), 1, arg, 0, -1);
+    reinterpret_cast<int(__cdecl*)(int, void*, int, int, int, int, int)>(at<int>(vt, 0xd4))(
+        dev, vtx, static_cast<int>(0x80000004u), 1, arg, 0, -1);
     ++g_5d20f8;
 
     uint32_t* list = at<uint32_t*>(e, 0x28);
@@ -142,7 +149,8 @@ int __cdecl draw_marker_quad_label_48c810(int dev, int vt, const float* m, uint8
             do {
                 const int item = static_cast<int>(list[1 + i]);
                 for (int k = 0; k < 3; ++k) at<uint32_t>(p, 4 * k) = at<uint32_t>(item, 0x5c + 4 * k);
-                reinterpret_cast<int(__cdecl*)(int, void*, void*, void*, int)>(at<int>(vt, 0xe4))(dev, e + 0x10, p, &line_color, 0);
+                reinterpret_cast<int(__cdecl*)(int, void*, void*, void*, int)>(at<int>(vt, 0xe4))(dev, e + 0x10, p,
+                                                                                                  &line_color, 0);
                 list = at<uint32_t*>(e, 0x28);
                 ++i;
             } while (i < list[0]);

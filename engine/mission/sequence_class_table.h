@@ -25,56 +25,56 @@ namespace restta::mission {
 
 // Wirkung eines Falls der Nachricht 0xc14 im Abspieler.
 enum class SequenceAction : uint8_t {
-    None,            // in der Engine ohne Wirkung (Triebwerke, Spuren, Sprites, Kopfmodus, Debugtext)
-    Unsupported,     // im Original mit Wirkung, in der Engine nicht umgesetzt (einmal ins Log)
-    CreateObject,    // Modell der Klasse anlegen bzw. vorhandenes Objekt mit dem Namen aus dem Argument nehmen (0xc19)
-    DestroyObject,   // Objekt mit dem Namen aus dem Argument entfernen
-    Die,             // Objekt endet (Nachricht 2 an sich selbst)
-    NotDestroy,      // Modell am Ende nicht entfernen
-    DropshipLanded,  // Nachricht 0x915 an die Mission (game::EventKind::DropshipLanded)
-    BoatLanded,      // Nachricht 0x917 an die Mission (game::EventKind::RetrievalBoatLanded)
-    CameraLock,      // Kamera folgt dem Modell mit Versatz (Argument "%f %f %f %f %f %f")
-    Message,         // Nachricht message an die Mission (game::EventKind::SequenceMessage)
-    Sound,           // nur der Ton sound an der Komponente
-    CreateModel,     // Modell text anlegen und an die Komponente des Befehls binden (EndTacF, SSC2M6SS0)
-    Anim,            // Animation der Einheit der Komponente (Argument "zustand animation [Komponente]")
-    BindArg,         // ersten Darsteller an die Komponente aus dem Argument binden (BindTerran)
-    BindFixed,       // ersten Darsteller an die Komponente text binden, dazu message (BindBishop)
-    ReleaseFixed,    // Komponente text lösen (UnBindBishop)
-    ReleaseState,    // Darsteller zurück in Ruhe (0x27f)
-    SetActorPos,     // ersten Darsteller an "x y z" setzen (0x13)
-    RestoreActorPos, // ersten Darsteller an die Lage beim Anlegen der Klasse setzen
-    Hide,            // "true|false Komponente": Einheit der Komponente verbergen bzw. zeigen
-    CreateUnit,      // "TYP Komponente": Statist des Typs anlegen und binden (CreateAndBindNewTerran)
-    DestroyExtra,    // "[Komponente]": angelegten Statisten der Komponente entfernen
-    RemoveUnit,      // Einheit der Komponente entfernen (0x114 an UNIMAN)
-    LockGround,      // "true|false Komponente": Höhe der Komponente auf den Boden
-    Pause,           // Sequenz anhalten (Rate 0, field30_exchangef_51cbf0), weiter mit SequenceRate
-    DoorOpen,        // Tür öffnen (0x23b): Einheit mit dem Label text, ohne text der zweite Darsteller
-    DoorClose,       // Tür schließen (0x23c), wie DoorOpen
-    Unbind,          // Komponente des Befehls lösen (UnbindDObject)
+    None,             // in der Engine ohne Wirkung (Triebwerke, Spuren, Sprites, Kopfmodus, Debugtext)
+    Unsupported,      // im Original mit Wirkung, in der Engine nicht umgesetzt (einmal ins Log)
+    CreateObject,     // Modell der Klasse anlegen bzw. vorhandenes Objekt mit dem Namen aus dem Argument nehmen (0xc19)
+    DestroyObject,    // Objekt mit dem Namen aus dem Argument entfernen
+    Die,              // Objekt endet (Nachricht 2 an sich selbst)
+    NotDestroy,       // Modell am Ende nicht entfernen
+    DropshipLanded,   // Nachricht 0x915 an die Mission (game::EventKind::DropshipLanded)
+    BoatLanded,       // Nachricht 0x917 an die Mission (game::EventKind::RetrievalBoatLanded)
+    CameraLock,       // Kamera folgt dem Modell mit Versatz (Argument "%f %f %f %f %f %f")
+    Message,          // Nachricht message an die Mission (game::EventKind::SequenceMessage)
+    Sound,            // nur der Ton sound an der Komponente
+    CreateModel,      // Modell text anlegen und an die Komponente des Befehls binden (EndTacF, SSC2M6SS0)
+    Anim,             // Animation der Einheit der Komponente (Argument "zustand animation [Komponente]")
+    BindArg,          // ersten Darsteller an die Komponente aus dem Argument binden (BindTerran)
+    BindFixed,        // ersten Darsteller an die Komponente text binden, dazu message (BindBishop)
+    ReleaseFixed,     // Komponente text lösen (UnBindBishop)
+    ReleaseState,     // Darsteller zurück in Ruhe (0x27f)
+    SetActorPos,      // ersten Darsteller an "x y z" setzen (0x13)
+    RestoreActorPos,  // ersten Darsteller an die Lage beim Anlegen der Klasse setzen
+    Hide,             // "true|false Komponente": Einheit der Komponente verbergen bzw. zeigen
+    CreateUnit,       // "TYP Komponente": Statist des Typs anlegen und binden (CreateAndBindNewTerran)
+    DestroyExtra,     // "[Komponente]": angelegten Statisten der Komponente entfernen
+    RemoveUnit,       // Einheit der Komponente entfernen (0x114 an UNIMAN)
+    LockGround,       // "true|false Komponente": Höhe der Komponente auf den Boden
+    Pause,            // Sequenz anhalten (Rate 0, field30_exchangef_51cbf0), weiter mit SequenceRate
+    DoorOpen,         // Tür öffnen (0x23b): Einheit mit dem Label text, ohne text der zweite Darsteller
+    DoorClose,        // Tür schließen (0x23c), wie DoorOpen
+    Unbind,           // Komponente des Befehls lösen (UnbindDObject)
 };
 
 struct SequenceCommandEntry {
-    std::string_view name;   // Name in der Paartabelle der Exe
-    int32_t value = 0;       // Wert in der Paartabelle (Fall der Nachricht 0xc14)
+    std::string_view name;  // Name in der Paartabelle der Exe
+    int32_t value = 0;      // Wert in der Paartabelle (Fall der Nachricht 0xc14)
     SequenceAction action = SequenceAction::None;
-    int32_t sound = -1;      // Ton (Effekttabelle wie ScriptHost::play_effect), -1 ohne
-    int32_t message = 0;     // Nachricht an die Mission (Message, DropshipLanded 0x915, BoatLanded 0x917), 0 ohne
+    int32_t sound = -1;       // Ton (Effekttabelle wie ScriptHost::play_effect), -1 ohne
+    int32_t message = 0;      // Nachricht an die Mission (Message, DropshipLanded 0x915, BoatLanded 0x917), 0 ohne
     std::string_view text{};  // Modellpfad (CreateModel), Komponente (BindFixed, ReleaseFixed), Label (DoorOpen)
 };
 
 // Schritt einer Klasse beim Anlegen (Nachricht 1) bzw. am Ende der Sequenz.
 enum class SequenceStepKind : uint8_t {
-    Message,     // SequenceMessage message, b; pos = Lage der Komponente, ohne Komponente unit = erster Darsteller (Ende)
-    Spawn,       // Einheit (type) bzw. Objekt (model) an die Komponente setzen und binden, dann message mit der Einheit
-    BindActor,   // Darsteller b (0 erster, 1 zweiter) an die Komponente binden
-    PlaceActor,  // Darsteller b einmal an die Lage der Komponente setzen (0xc15)
-    BindNamed,   // Einheit mit dem Label wie die Komponente an sie binden (SSC2M7SS6, Hopper1 bis Hopper5)
-    TeamPoints,  // Soldaten des Strike-Teams nach Platz p an die Komponente "Point%02d" (p + 1) binden
-    Launch,      // Strike-Team an der Komponente absetzen (ScriptSignal "launch_v")
-    Pause,       // Sequenz anhalten (SSC2M6SS3), weiter mit SequenceRate
-    RemoveBound, // Einheit der Komponente entfernen (0x114)
+    Message,  // SequenceMessage message, b; pos = Lage der Komponente, ohne Komponente unit = erster Darsteller (Ende)
+    Spawn,    // Einheit (type) bzw. Objekt (model) an die Komponente setzen und binden, dann message mit der Einheit
+    BindActor,    // Darsteller b (0 erster, 1 zweiter) an die Komponente binden
+    PlaceActor,   // Darsteller b einmal an die Lage der Komponente setzen (0xc15)
+    BindNamed,    // Einheit mit dem Label wie die Komponente an sie binden (SSC2M7SS6, Hopper1 bis Hopper5)
+    TeamPoints,   // Soldaten des Strike-Teams nach Platz p an die Komponente "Point%02d" (p + 1) binden
+    Launch,       // Strike-Team an der Komponente absetzen (ScriptSignal "launch_v")
+    Pause,        // Sequenz anhalten (SSC2M6SS3), weiter mit SequenceRate
+    RemoveBound,  // Einheit der Komponente entfernen (0x114)
 };
 
 // Schalter eines Schritts Spawn.
@@ -85,31 +85,31 @@ inline constexpr uint8_t kStepOpen = 0x8;   // Tür beim Anlegen offen (0x23b)
 
 struct SequenceStep {
     SequenceStepKind kind = SequenceStepKind::Message;
-    std::string_view component{};  // Name des Eintrags der Sequenz; "@": Komponente des Befehls 7; leer ohne
+    std::string_view component{};    // Name des Eintrags der Sequenz; "@": Komponente des Befehls 7; leer ohne
     uint32_t component_address = 0;  // Zeichenkette in der Exe (Datentest), 0 ohne
     int32_t message = 0;             // Nachricht an die Mission, 0 ohne
     int32_t b = 0;                   // zweites Argument (Rolle, Platz) bzw. Nummer des Darstellers
     int32_t type = -1;               // Typ im Typkatalog, -1 ohne
     std::string_view model{};        // Modellpfad (Spawn ohne Typ)
     uint32_t model_address = 0;
-    uint8_t flags = 0;               // kStep...
+    uint8_t flags = 0;  // kStep...
 };
 
 struct SequenceClassEntry {
-    std::string_view name;          // Klassenname (Befehl 7), Vergleich ohne Groß-/Kleinschreibung
-    uint32_t name_address = 0;      // Zeichenkette der Anmeldung, 0: in der Exe nicht angemeldet
-    int32_t class_id = 0;           // Tabelleneintrag
-    uint32_t handler = 0;           // Nachrichtenfunktion der Klasse
-    uint32_t code = 0;              // Funktion mit den Fällen von 0xc14 (bei *M- und Farm-Klassen die Grundklasse)
-    uint32_t code_size = 0;         // Größe von code in Byte (Datentest: Nummern im Code)
-    uint32_t table_address = 0;     // Paartabelle (Name, Wert), 0 ohne
+    std::string_view name;       // Klassenname (Befehl 7), Vergleich ohne Groß-/Kleinschreibung
+    uint32_t name_address = 0;   // Zeichenkette der Anmeldung, 0: in der Exe nicht angemeldet
+    int32_t class_id = 0;        // Tabelleneintrag
+    uint32_t handler = 0;        // Nachrichtenfunktion der Klasse
+    uint32_t code = 0;           // Funktion mit den Fällen von 0xc14 (bei *M- und Farm-Klassen die Grundklasse)
+    uint32_t code_size = 0;      // Größe von code in Byte (Datentest: Nummern im Code)
+    uint32_t table_address = 0;  // Paartabelle (Name, Wert), 0 ohne
     std::span<const SequenceCommandEntry> commands{};  // in Reihenfolge der Paartabelle
-    std::string_view model{};       // Modell der Klasse (Export/Pows/...), leer ohne
+    std::string_view model{};                          // Modell der Klasse (Export/Pows/...), leer ohne
     uint32_t model_address = 0;
     std::string_view init_object{};  // Objekt, das Nachricht 1 sucht oder anlegt (0xc19), leer ohne
     uint32_t init_object_address = 0;
-    bool remove_at_end = false;     // Nachricht 2 gibt das Modell frei (Ende der Sequenz, Die), außer NotDestroy
-    bool dropship = false;          // Landungsschiff: DropshipDone beim Entfernen des Modells (vermutet)
+    bool remove_at_end = false;            // Nachricht 2 gibt das Modell frei (Ende der Sequenz, Die), außer NotDestroy
+    bool dropship = false;                 // Landungsschiff: DropshipDone beim Entfernen des Modells (vermutet)
     std::span<const SequenceStep> init{};  // Nachricht 1 in dieser Reihenfolge
     std::span<const SequenceStep> end{};   // Ende der Sequenz (nicht bei SequenceStop)
 };

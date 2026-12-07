@@ -2,7 +2,8 @@
 // 0x380 Byte). Paket w9-skripte-c3.
 //
 // Gelesen am Decompilat und an der Disassembly (Nvidia-Stand):
-//   0x4d3790 entry_16_message_4d3790        Nachrichten 1 Create, 2 Destroy, 6 Zeitgeber in ms, 8 je Bild, 0x913 Knoten,
+//   0x4d3790 entry_16_message_4d3790        Nachrichten 1 Create, 2 Destroy, 6 Zeitgeber in ms, 8 je Bild, 0x913
+//   Knoten,
 //                                           0x914, 0x915 (ohne Wirkung), 0x918 Wanzenloch zerstört, 0x91a Terraner tot,
 //                                           0x930 Nova-Bombe, 0x935, 0x939, 0x93a Beginn, 0x93b Intro fertig, 0x93d
 //                                           Sergeant da, 0x940 Sergeant spricht, 0xc13 Sequenz zu Ende
@@ -38,8 +39,8 @@
 // Eine Nova-Bombe vor dem Ende des Intros wirkt nicht (Bit 1 fehlt).
 //
 // Schnittstelle (13.27): SequenceStart/SequenceEnded, SequenceMessage 0x93b, 0x93d, 0x940 (falls der Abspieler die
-// Klassen SSC3M1SS1 und SSC3M1SS2 kennt; sonst gelten die Ersatzwege am Ende der Sequenz), RetrievalZone, UnitRetrieved,
-// UnitKilled; eingehend die Marke kSignalC3mNovaBomb (keine eigene Art). Ausgehend die Marken unten.
+// Klassen SSC3M1SS1 und SSC3M1SS2 kennt; sonst gelten die Ersatzwege am Ende der Sequenz), RetrievalZone,
+// UnitRetrieved, UnitKilled; eingehend die Marke kSignalC3mNovaBomb (keine eigene Art). Ausgehend die Marken unten.
 //
 // Nicht nachgebildet: 0x935 und 0x939 (Test- bzw. Schummelnachrichten), Effektbilder (Rauch, Leuchtkörper,
 // c3m1_create_flares_4d5290), 0x161d an 0x5b7ef0 beim Beginn, HUD-Schalter in Create.
@@ -65,34 +66,34 @@ std::span<const C3mSequence> c3m1_sequences();
 inline constexpr int kC3m1StateCount = 13;
 
 struct C3m1Values {
-    std::array<int, kC3m1StateCount> state_delay_ms;  // 0x575bd4
+    std::array<int, kC3m1StateCount> state_delay_ms;   // 0x575bd4
     std::array<uint32_t, kC3m1StateCount> state_bits;  // 0x575c08
-    int objective_base;       // 0x32f (locale_get_string_offset: Zeile 0x330 + Zustand)
-    int tags_before_line;     // 0x33d
-    int tags_after_line;      // 0x33e
-    int sergeant_dead_line;   // 0x330
-    int wrong_blast_line;     // 0x33f
-    float blast_radius;       // 0x55c3bc 30 m um SS1
-    float tag_radius;         // 0x55c340 3 m
-    float tag_icon_height;    // 0x55c358 2 m
-    int fail_ms;              // 0x2710 (niemand mehr im Feld)
-    int zombie_first;         // 0x87 ST_UNIT_TYPE_TERRAN_ZOMBIE_ACTIVE
-    int zombie_last;          // 0x8a ST_UNIT_TYPE_TERRAN_ZOMBIE_FEM
-    int bughole_type;         // 0x22 ST_UNIT_TYPE_PE_BUGHOLE
-    int sergeant_type;        // 0x7a ST_UNIT_TYPE_TERRAN_MI_0 (fn_4f2740)
-    int level_music;          // Leveltabelle 0x596478 Eintrag 17 +0x74
-    int victory_music;        // 8 (sound_stream_close_then_play_8_4f2350)
-    int blast_effect;         // 700 (sound_play_slot_plain_4f4870 an Blast)
-    vec3 gate_point;          // (937, 81, 15): Suche nach "Horizontal Gate" und "Building"
+    int objective_base;                                // 0x32f (locale_get_string_offset: Zeile 0x330 + Zustand)
+    int tags_before_line;                              // 0x33d
+    int tags_after_line;                               // 0x33e
+    int sergeant_dead_line;                            // 0x330
+    int wrong_blast_line;                              // 0x33f
+    float blast_radius;                                // 0x55c3bc 30 m um SS1
+    float tag_radius;                                  // 0x55c340 3 m
+    float tag_icon_height;                             // 0x55c358 2 m
+    int fail_ms;                                       // 0x2710 (niemand mehr im Feld)
+    int zombie_first;                                  // 0x87 ST_UNIT_TYPE_TERRAN_ZOMBIE_ACTIVE
+    int zombie_last;                                   // 0x8a ST_UNIT_TYPE_TERRAN_ZOMBIE_FEM
+    int bughole_type;                                  // 0x22 ST_UNIT_TYPE_PE_BUGHOLE
+    int sergeant_type;                                 // 0x7a ST_UNIT_TYPE_TERRAN_MI_0 (fn_4f2740)
+    int level_music;                                   // Leveltabelle 0x596478 Eintrag 17 +0x74
+    int victory_music;                                 // 8 (sound_stream_close_then_play_8_4f2350)
+    int blast_effect;                                  // 700 (sound_play_slot_plain_4f4870 an Blast)
+    vec3 gate_point;                                   // (937, 81, 15): Suche nach "Horizontal Gate" und "Building"
 };
 const C3m1Values& c3m1_values();
 
-inline constexpr std::string_view kC3m1NodeHill = "Hill";      // 0x575ce4
-inline constexpr std::string_view kC3m1NodeBlast = "Blast";    // 0x575ccc
-inline constexpr std::string_view kC3m1NodeSs1 = "SS1";        // 0x5690b8
-inline constexpr std::string_view kC3m1NodeSs3 = "SS3";        // 0x56dd80
+inline constexpr std::string_view kC3m1NodeHill = "Hill";        // 0x575ce4
+inline constexpr std::string_view kC3m1NodeBlast = "Blast";      // 0x575ccc
+inline constexpr std::string_view kC3m1NodeSs1 = "SS1";          // 0x5690b8
+inline constexpr std::string_view kC3m1NodeSs3 = "SS3";          // 0x56dd80
 inline constexpr std::string_view kC3m1NodeSergeant = "SgtPea";  // 0x575cc4
-inline constexpr std::string_view kC3m1NodeRZone = "RZone";    // 0x56ddcc
+inline constexpr std::string_view kC3m1NodeRZone = "RZone";      // 0x56ddcc
 // Bezeichner der Einheit von Sergeant Peatree (Anzeigename setzt die Engine, 13.10).
 inline constexpr std::string_view kC3m1Sergeant = "SgtPeatree";
 
@@ -119,8 +120,8 @@ inline constexpr std::string_view kSignalC3m1Flash = "c3m1_flash";
 
 // Bits +0x28 (aus 0x575c08 je Zustand, dazu zur Laufzeit).
 enum C3m1StateBit : uint32_t {
-    kC3m1Waiting = 0x1,          // verzögerter Wechsel läuft
-    kC3m1Ss3Said = 0x100,        // Dialog an SS3 gespielt
+    kC3m1Waiting = 0x1,    // verzögerter Wechsel läuft
+    kC3m1Ss3Said = 0x100,  // Dialog an SS3 gespielt
     kC3m1SergeantDead = 0x200,
 };
 // Bits +0x2c.
@@ -168,29 +169,29 @@ private:
     void sergeant_talks(ScriptHost& host);
 
     void run_states(ScriptHost& host);
-    bool step(ScriptHost& host);                // fn_4d4170, true: gleich noch einmal
-    void enter(ScriptHost& host, int state);    // 0x4d4b00
-    void count_team(ScriptHost& host);          // 0x4d40d0
-    void collect_tags(ScriptHost& host);        // 0x4d4e70
-    void toggle_flash(ScriptHost& host);        // 0x4d4d00
-    void blow_up(ScriptHost& host);             // Zustand 3
+    bool step(ScriptHost& host);              // fn_4d4170, true: gleich noch einmal
+    void enter(ScriptHost& host, int state);  // 0x4d4b00
+    void count_team(ScriptHost& host);        // 0x4d40d0
+    void collect_tags(ScriptHost& host);      // 0x4d4e70
+    void toggle_flash(ScriptHost& host);      // 0x4d4d00
+    void blow_up(ScriptHost& host);           // Zustand 3
 
-    int state_ = 0;                 // +0x18
-    int next_state_ = 0;            // +0x1c
-    double phase_left_ = 0.0;       // +0x24 Zeitgeber des verzögerten Wechsels
-    uint32_t state_bits_ = 0;       // +0x28
-    uint32_t bits_ = 0;             // +0x2c
-    int team_ = -1;                 // +0x30
-    bool failing_ = false;          // +0x74 Zeitgeber "niemand mehr im Feld"
+    int state_ = 0;            // +0x18
+    int next_state_ = 0;       // +0x1c
+    double phase_left_ = 0.0;  // +0x24 Zeitgeber des verzögerten Wechsels
+    uint32_t state_bits_ = 0;  // +0x28
+    uint32_t bits_ = 0;        // +0x2c
+    int team_ = -1;            // +0x30
+    bool failing_ = false;     // +0x74 Zeitgeber "niemand mehr im Feld"
     double fail_left_ = 0.0;
-    float flash_time_ = 0.0f;       // +0x78
-    float flash_interval_ = 0.0f;   // +0x198
-    bool flash_on_ = false;         // +0x204
+    float flash_time_ = 0.0f;                              // +0x78
+    float flash_interval_ = 0.0f;                          // +0x198
+    bool flash_on_ = false;                                // +0x204
     game::units::UnitId sergeant_ = game::units::kNoUnit;  // +0x180
     game::units::UnitId trigger_ = game::units::kNoUnit;   // +0x184 Einheit an SgtPea
-    int zombies_open_ = 0;          // +0x194
-    std::vector<Tag> tags_;         // +0x20c bis +0x34c
-    bool talked_ = false;           // Dialog der Sequenz Peatree schon gespielt
+    int zombies_open_ = 0;                                 // +0x194
+    std::vector<Tag> tags_;                                // +0x20c bis +0x34c
+    bool talked_ = false;                                  // Dialog der Sequenz Peatree schon gespielt
 };
 
 }  // namespace restta::mission::scripts

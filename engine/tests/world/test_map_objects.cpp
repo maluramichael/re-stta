@@ -107,8 +107,12 @@ void add_colours(Instance& inst, const Model& m, uint32_t base) {
 }
 
 // Platte 4 x 4 m in z = h (zwei Flächen nach oben).
-std::vector<vec3> plate(float h) { return {{-2, -2, h}, {2, -2, h}, {2, 2, h}, {-2, 2, h}}; }
-std::vector<Tri> plate_tris(int32_t material) { return {{{0, 1, 2}, 1, material}, {{0, 2, 3}, 1, material}}; }
+std::vector<vec3> plate(float h) {
+    return {{-2, -2, h}, {2, -2, h}, {2, 2, h}, {-2, 2, h}};
+}
+std::vector<Tri> plate_tris(int32_t material) {
+    return {{{0, 1, 2}, 1, material}, {{0, 2, 3}, 1, material}};
+}
 
 }  // namespace
 
@@ -122,9 +126,9 @@ TEST("world: map_objects Detailstufe nach Tiefe wie level_by_threshold_535860") 
     CHECK_EQ(lod_level(87600.5f, t, 6), 4u);
     CHECK_EQ(lod_level(150000.5f, t, 6), 5u);
     CHECK_EQ(lod_level(220000.5f, t, 6), 6u);
-    CHECK_EQ(lod_level(1e9f, t, 7), 6u);    // höchstens Stufe 6
-    CHECK_EQ(lod_level(1e9f, t, 2), 2u);    // höchstens Teile - 1
-    CHECK_EQ(lod_level(1e9f, t, 0), 0u);    // ein Teil: immer 0
+    CHECK_EQ(lod_level(1e9f, t, 7), 6u);  // höchstens Stufe 6
+    CHECK_EQ(lod_level(1e9f, t, 2), 2u);  // höchstens Teile - 1
+    CHECK_EQ(lod_level(1e9f, t, 0), 0u);  // ein Teil: immer 0
     CHECK_EQ(lod_level(5000.0f, t, 1), 1u);
     CHECK_EQ(lod_level(std::nanf(""), t, 6), 1u);  // NaN wie im Original: Stufe 1
     // Halbes Sichtfeld: Faktor 0,25 auf das Quadrat, 3200 wirkt wie 800.
@@ -135,7 +139,8 @@ TEST("world: map_objects Detailstufe nach Tiefe wie level_by_threshold_535860") 
 TEST("world: map_objects Himmel einpassen wie vertex_array_recenter_scale_4efa50") {
     // Kuppel: Ring z = 2 (Radius 10) um (5, 6), Pol bei z = 8, dazu eine Fläche ohne den Pol, deren Ecken alle die
     // UV des Pols haben.
-    std::vector<vec3> pos = {{5, 6, 8}, {15, 6, 2}, {5, 16, 2}, {-5, 6, 2}, {5, -4, 2}, {6, 7, 3}, {7, 7, 3}, {6, 8, 3}};
+    std::vector<vec3> pos = {{5, 6, 8},  {15, 6, 2}, {5, 16, 2}, {-5, 6, 2},
+                             {5, -4, 2}, {6, 7, 3},  {7, 7, 3},  {6, 8, 3}};
     ModelPart p = make_part(pos, {{{0, 1, 2}}, {{0, 2, 3}}, {{0, 3, 4}}, {{0, 4, 1}}, {{5, 6, 7}}});
     const vec2 pole_uv{0.7f, 0.3f};
     p.vertices[0].uv = pole_uv;
@@ -380,8 +385,10 @@ TEST("world: map_objects Clip-Maske nur mit den offenen Ebenen") {
     for (const auto& p : sink.polygons) {
         CHECK_EQ(p.clip_mask & ~view.frustum.full_mask(), 0u);
         CHECK_EQ(p.clip_mask & 0x3u, 0u);  // nah und fern sind überall erledigt
-        if (p.clip_mask != 0) ++cut;
-        else ++inside;
+        if (p.clip_mask != 0)
+            ++cut;
+        else
+            ++inside;
         // Jede Ecke einer Fläche ohne offene Ebene liegt in der Pyramide.
         if (p.clip_mask == 0) {
             const mat4 to_world = inverse(view.world_to_view);

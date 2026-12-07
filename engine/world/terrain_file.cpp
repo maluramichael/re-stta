@@ -27,52 +27,52 @@ namespace {
 // ---------------------------------------------------------------- Rohsätze
 
 struct RawTeri {
-    char exporter_path[16];       // +0x00, ohne Bedeutung
-    uint32_t level;               // +0x10
-    uint32_t cells_x;             // +0x14
-    uint32_t cells_y;             // +0x18
-    uint32_t step_cm;             // +0x1c
-    int32_t offset_cm[3];         // +0x20
-    uint32_t terrain_materials;   // +0x2c
+    char exporter_path[16];      // +0x00, ohne Bedeutung
+    uint32_t level;              // +0x10
+    uint32_t cells_x;            // +0x14
+    uint32_t cells_y;            // +0x18
+    uint32_t step_cm;            // +0x1c
+    int32_t offset_cm[3];        // +0x20
+    uint32_t terrain_materials;  // +0x2c
 };
 static_assert(sizeof(RawTeri) == kTeriSize);
 
 struct RawMatsHeader {
-    uint32_t id;                  // +0x00
-    char name[64];                // +0x04
-    uint32_t values[6];           // +0x44
-    uint32_t texture_count;       // +0x5c
+    uint32_t id;             // +0x00
+    char name[64];           // +0x04
+    uint32_t values[6];      // +0x44
+    uint32_t texture_count;  // +0x5c
 };
 static_assert(sizeof(RawMatsHeader) == kMatsHeaderSize);
 
 struct RawTextureRef {
-    int32_t kind;                 // +0x00
-    char path[256];               // +0x04
+    int32_t kind;    // +0x00
+    char path[256];  // +0x04
 };
 static_assert(sizeof(RawTextureRef) == kMatsTextureRefSize);
 
 struct RawFobjHeader {
-    char model[20];               // +0x00
-    char class_name[20];          // +0x14
-    uint32_t key;                 // +0x28
-    uint32_t part_count;          // +0x2c
-    uint32_t part_index;          // +0x30
-    uint32_t unknown_34;          // +0x34
-    uint32_t unknown_38;          // +0x38
-    uint8_t unknown_3c[16];       // +0x3c, nicht initialisiert im Exporter
-    uint32_t vertex_count;        // +0x4c
-    uint32_t face_count;          // +0x50
-    uint32_t indices_per_face;    // +0x54
-    uint32_t uv_sets;             // +0x58
-    uint32_t node_count;          // +0x5c
-    float part_sphere[4];         // +0x60
-    float model_sphere[4];        // +0x70
+    char model[20];             // +0x00
+    char class_name[20];        // +0x14
+    uint32_t key;               // +0x28
+    uint32_t part_count;        // +0x2c
+    uint32_t part_index;        // +0x30
+    uint32_t unknown_34;        // +0x34
+    uint32_t unknown_38;        // +0x38
+    uint8_t unknown_3c[16];     // +0x3c, nicht initialisiert im Exporter
+    uint32_t vertex_count;      // +0x4c
+    uint32_t face_count;        // +0x50
+    uint32_t indices_per_face;  // +0x54
+    uint32_t uv_sets;           // +0x58
+    uint32_t node_count;        // +0x5c
+    float part_sphere[4];       // +0x60
+    float model_sphere[4];      // +0x70
 };
 static_assert(sizeof(RawFobjHeader) == kFobjHeaderSize);
 
 struct RawVertex {
     float pos[3];
-    float uv[2];                  // ein UV-Satz
+    float uv[2];  // ein UV-Satz
 };
 static_assert(sizeof(RawVertex) == 20);
 
@@ -80,7 +80,7 @@ struct RawFace {
     int32_t material;
     float normal[3];
     uint32_t flags;
-    uint32_t index[3];            // drei Indizes je Fläche
+    uint32_t index[3];  // drei Indizes je Fläche
 };
 static_assert(sizeof(RawFace) == kFobjFaceBaseSize + 3 * 4);
 
@@ -95,13 +95,13 @@ struct RawNode {
 static_assert(sizeof(RawNode) == kFobjNodeSize);
 
 struct RawFobiHeader {
-    char name[20];                // +0x00
-    char class_name[20];          // +0x14
-    uint32_t key;                 // +0x28
-    uint32_t part_count;          // +0x2c
-    uint32_t id;                  // +0x30
-    float to_world[16];           // +0x34
-    float to_local[16];           // +0x74
+    char name[20];        // +0x00
+    char class_name[20];  // +0x14
+    uint32_t key;         // +0x28
+    uint32_t part_count;  // +0x2c
+    uint32_t id;          // +0x30
+    float to_world[16];   // +0x34
+    float to_local[16];   // +0x74
 };
 static_assert(sizeof(RawFobiHeader) == kFobiHeaderSize);
 
@@ -212,8 +212,12 @@ std::string field_text(const char (&s)[N]) {
     return std::string(s, len);
 }
 
-vec3 sphere_center_m(const float (&s)[4]) { return {cm_to_m(s[0]), cm_to_m(s[1]), cm_to_m(s[2])}; }
-Sphere sphere_m(const float (&s)[4]) { return {sphere_center_m(s), cm_to_m(s[3])}; }
+vec3 sphere_center_m(const float (&s)[4]) {
+    return {cm_to_m(s[0]), cm_to_m(s[1]), cm_to_m(s[2])};
+}
+Sphere sphere_m(const float (&s)[4]) {
+    return {sphere_center_m(s), cm_to_m(s[3])};
+}
 
 void note(Diagnostics* diag, std::string code, std::string text) {
     if (diag) diag->push_back({0, std::move(code), std::move(text)});
@@ -222,7 +226,9 @@ void note(Diagnostics* diag, std::string code, std::string text) {
 const char* const kFormat = "terrain.ter";
 
 // Noch n Byte im Leser (n 64 Bit, damit Zahlen aus der Datei unter Win32 nicht überlaufen).
-bool has_bytes(const BinaryReader& r, uint64_t n) { return n <= r.remaining(); }
+bool has_bytes(const BinaryReader& r, uint64_t n) {
+    return n <= r.remaining();
+}
 
 const data::PowEntry* first_entry(const data::PowBlock& b, std::string_view tag) {
     for (const data::PowEntry& e : b.entries)
@@ -231,13 +237,13 @@ const data::PowEntry* first_entry(const data::PowBlock& b, std::string_view tag)
 }
 
 // Grenzen der Orthonormalprüfung basis_orthonormal_check_53d470 STTA 0x53d470 und der Achsprüfung in fn_546480.
-constexpr float kBasisMax = 1.0001f;           // 0x55ca08
-constexpr float kBasisMin = -1.0001f;          // 0x55ca04
-constexpr float kDotMax = 0.0001f;             // 0x55c474
-constexpr float kDotMin = -0.0001f;            // 0x55ca00
-constexpr float kTripleMin = 0.9999f;          // 0x55c9fc
-constexpr float kTripleNegMax = -0.9999f;      // 0x55c9f8
-constexpr float kAxisSpread = 0.1f;            // 0x55c33c
+constexpr float kBasisMax = 1.0001f;       // 0x55ca08
+constexpr float kBasisMin = -1.0001f;      // 0x55ca04
+constexpr float kDotMax = 0.0001f;         // 0x55c474
+constexpr float kDotMin = -0.0001f;        // 0x55ca00
+constexpr float kTripleMin = 0.9999f;      // 0x55c9fc
+constexpr float kTripleNegMax = -0.9999f;  // 0x55c9f8
+constexpr float kAxisSpread = 0.1f;        // 0x55c33c
 static_assert(std::bit_cast<uint32_t>(kBasisMax) == 0x3f800347u);
 static_assert(std::bit_cast<uint32_t>(kBasisMin) == 0xbf800347u);
 static_assert(std::bit_cast<uint32_t>(kDotMax) == 0x38d1b717u);
@@ -247,8 +253,12 @@ static_assert(std::bit_cast<uint32_t>(kTripleNegMax) == 0xbf7ff972u);
 static_assert(std::bit_cast<uint32_t>(kAxisSpread) == 0x3dcccccdu);
 
 // Zeile i der Dateimatrix (Zeilenvektor-Form) = Spalte i der Engine-Matrix, im Speicher dieselben drei Werte.
-vec3 file_row(const mat4& m, int i) { return {m.m[i * 4 + 0], m.m[i * 4 + 1], m.m[i * 4 + 2]}; }
-float dot3(vec3 a, vec3 b) { return (a.x * b.x + a.y * b.y) + a.z * b.z; }
+vec3 file_row(const mat4& m, int i) {
+    return {m.m[i * 4 + 0], m.m[i * 4 + 1], m.m[i * 4 + 2]};
+}
+float dot3(vec3 a, vec3 b) {
+    return (a.x * b.x + a.y * b.y) + a.z * b.z;
+}
 
 // basis_orthonormal_check_53d470: alle neun Werte in [-1.0001, 1.0001], paarweise Skalarprodukte der Zeilen in
 // [-0.0001, 0.0001], Spatprodukte (positiv) in [0.9999, 1.0001] bzw. (sonst) in [-1.0001, -0.9999].
@@ -723,7 +733,9 @@ HeightfieldDesc heightfield_desc(const TerrainFile& t) {
     return d;
 }
 
-float max_axis_length(const mat4& m) { return axis_lengths(m).max; }
+float max_axis_length(const mat4& m) {
+    return axis_lengths(m).max;
+}
 
 Sphere instance_sphere(const Model& model, const Instance& inst) {
     // bounding_sphere_tree_build_54a750: vec3_transform(Instanz +0x2c, Modell +0x54), Radius +0xac mal Modell +0x60.

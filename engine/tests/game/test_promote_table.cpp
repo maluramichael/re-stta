@@ -37,7 +37,7 @@ TEST("game: st_promote erfundene Tabelle, Zeile 0 bleibt 0") {
     CHECK_EQ(t->rows[1][0], 10.0f);
     CHECK_EQ(t->rows[8][6], 86.0f);
     CHECK_EQ(t->gain(3, PromoteColumn::Hp), 33.0f);
-    CHECK_EQ(t->gain(9)[0], 0.0f);   // außerhalb 0..8
+    CHECK_EQ(t->gain(9)[0], 0.0f);  // außerhalb 0..8
     CHECK_EQ(t->gain(-1)[0], 0.0f);
 }
 

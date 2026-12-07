@@ -3,9 +3,9 @@
 // Mischer (audio::SoundSystem::mixer, VoiceStart::stream) um.
 //
 // Eingefroren seit der Vorbereitung von Welle 7 (Konstruktor und öffentliche Funktionen); Umsetzung Paket w7-film
-// (app/movie_output.cpp, in der Vorbereitung ein Platzhalter: start liefert false, der Bildschirm überspringt den Film).
-// Die Engine besitzt eine Instanz (app/engine.cpp) und reicht sie über FrontEndHost::movie_output an das Front End.
-// Debug-Befehl "movie" (w7-film): Datei, Bild, Bilder gesamt, Zeit, läuft/fertig, Tonframes, Fehler.
+// (app/movie_output.cpp, in der Vorbereitung ein Platzhalter: start liefert false, der Bildschirm überspringt den
+// Film). Die Engine besitzt eine Instanz (app/engine.cpp) und reicht sie über FrontEndHost::movie_output an das Front
+// End. Debug-Befehl "movie" (w7-film): Datei, Bild, Bilder gesamt, Zeit, läuft/fertig, Tonframes, Fehler.
 #pragma once
 
 #include "audio/sound_system.h"

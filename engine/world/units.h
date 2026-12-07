@@ -26,17 +26,21 @@ namespace restta::world {
 
 // ---------------------------------------------------------------- Einheiten
 
-inline constexpr float kCmToM = 0.01f;            // 0x55c31c
-inline constexpr int kStepsPerCell = 4;           // 1 << TERI+0x10 (Stufe 2 in allen Karten), 0x55c3b0 = 4.0
-inline constexpr float kGridStep = 5.0f;          // 500 cm (TERI+0x1c), Terrainfeld +0x1da8
+inline constexpr float kCmToM = 0.01f;    // 0x55c31c
+inline constexpr int kStepsPerCell = 4;   // 1 << TERI+0x10 (Stufe 2 in allen Karten), 0x55c3b0 = 4.0
+inline constexpr float kGridStep = 5.0f;  // 500 cm (TERI+0x1c), Terrainfeld +0x1da8
 inline constexpr float kCellEdge = kGridStep * kStepsPerCell;  // 20 m, Terrainfeld +0x1db0
 inline constexpr float kHalfCellEdge = kCellEdge * 0.5f;       // 10 m, Terrainfeld +0x1db8
-inline constexpr uint32_t kMaxGridPoints = 257;   // je Achse; größte Karte 257 x 257 = 66049 Punkte (3.2)
+inline constexpr uint32_t kMaxGridPoints = 257;                // je Achse; größte Karte 257 x 257 = 66049 Punkte (3.2)
 
 inline constexpr vec3 kUp{0.0f, 0.0f, 1.0f};
 
-constexpr float cm_to_m(float cm) { return cm * kCmToM; }
-constexpr vec3 cm_to_m(vec3 cm) { return cm * kCmToM; }
+constexpr float cm_to_m(float cm) {
+    return cm * kCmToM;
+}
+constexpr vec3 cm_to_m(vec3 cm) {
+    return cm * kCmToM;
+}
 
 // Matrix der Datei (16 float in Dateireihenfolge, Zeilenvektor-Form, Verschiebung in cm) in die Engine-Form
 // (Spaltenvektor, spaltenweise, Verschiebung in m). Die übrigen 12 Werte bleiben, weil Eckpunkte schon beim Lesen

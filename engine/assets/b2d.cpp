@@ -100,9 +100,7 @@ private:
     void note(int line, const char* code, std::string text) {
         if (diag_) diag_->push_back({line, code, std::move(text)});
     }
-    int line_of(std::string_view section, std::string_view key) const {
-        return lines_ ? lines_->key(section, key) : 0;
-    }
+    int line_of(std::string_view section, std::string_view key) const { return lines_ ? lines_->key(section, key) : 0; }
 
     // Wert wie GetPrivateProfileStringA mit Puffer buffer; leer heißt "fehlt" (Rückgabe 0 im Original).
     std::string value(const std::string& section, const std::string& key, size_t buffer) {

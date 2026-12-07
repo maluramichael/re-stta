@@ -75,11 +75,11 @@ uint8_t fade_overlay_alpha(const FadeState& s);
 
 // Was der Blende-Task von außen braucht.
 struct FadeServices {
-    FrameTimers* timers = nullptr;                // Zeitgeber jeden Tick (timer_add_537610(self, 1, 0, 1))
-    std::function<float()> tick_seconds;          // Dauer eines Ticks (Spiel-Uhr; Original frame_seconds_get)
-    std::function<void(float)> set_sfx_volume;    // sound_set_sfx_master_volume_4f5720
-    std::function<void()> reload_image;           // GraphicsReload: fadeblank.ppm neu laden (Renderertabelle +0x7c)
-    std::function<void(TaskId)> announce;         // beim Anlegen: "die" Blende (Global 0x5b1bb0)
+    FrameTimers* timers = nullptr;              // Zeitgeber jeden Tick (timer_add_537610(self, 1, 0, 1))
+    std::function<float()> tick_seconds;        // Dauer eines Ticks (Spiel-Uhr; Original frame_seconds_get)
+    std::function<void(float)> set_sfx_volume;  // sound_set_sfx_master_volume_4f5720
+    std::function<void()> reload_image;         // GraphicsReload: fadeblank.ppm neu laden (Renderertabelle +0x7c)
+    std::function<void(TaskId)> announce;       // beim Anlegen: "die" Blende (Global 0x5b1bb0)
 };
 
 // Nachrichten (Handler 0x403b00):

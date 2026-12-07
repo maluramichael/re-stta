@@ -117,8 +117,8 @@ void EngineFrontEndHost::mission_selected(std::string_view level_name, bool trai
 
 void EngineFrontEndHost::preselect_mission(std::string_view level_name, bool training, std::string_view origin) {
     selection_ = Selection{std::string(level_name), training};
-    log::info("%.*s: Einsatz %.*s%s", static_cast<int>(origin.size()), origin.data(), static_cast<int>(level_name.size()),
-              level_name.data(), training ? " (Training)" : "");
+    log::info("%.*s: Einsatz %.*s%s", static_cast<int>(origin.size()), origin.data(),
+              static_cast<int>(level_name.size()), level_name.data(), training ? " (Training)" : "");
     if (links_.set_training) links_.set_training(training);
 }
 
@@ -166,9 +166,12 @@ SaveRoot choose_save_root(const std::string& game_dir, const std::string& user_d
 
 const char* save_place_name(SavePlace place) {
     switch (place) {
-        case SavePlace::GameDir: return "Spielordner";
-        case SavePlace::SettingsDir: return "neben --settings";
-        case SavePlace::UserDir: return "Benutzerordner";
+        case SavePlace::GameDir:
+            return "Spielordner";
+        case SavePlace::SettingsDir:
+            return "neben --settings";
+        case SavePlace::UserDir:
+            return "Benutzerordner";
     }
     return "?";
 }

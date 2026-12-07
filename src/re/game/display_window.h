@@ -29,7 +29,8 @@ inline SIZE set_windowed(HWND h, int w, int h_px, const RECT& work) {
             ch = static_cast<int>(static_cast<long long>(aw) * h_px / w);
         }
     }
-    const int x = work.left + (work.right - work.left - cw - fw) / 2, y = work.top + (work.bottom - work.top - ch - fh) / 2;
+    const int x = work.left + (work.right - work.left - cw - fw) / 2,
+              y = work.top + (work.bottom - work.top - ch - fh) / 2;
     SetWindowPos(h, nullptr, x, y, cw + fw, ch + fh, kQuiet);
     return {cw, ch};
 }
@@ -37,7 +38,8 @@ inline SIZE set_windowed(HWND h, int w, int h_px, const RECT& work) {
 // Randlos: WS_POPUP über den ganzen Monitor.
 inline void set_borderless(HWND h, const RECT& monitor) {
     SetWindowLongA(h, GWL_STYLE, WS_POPUP | (GetWindowLongA(h, GWL_STYLE) & WS_VISIBLE));
-    SetWindowPos(h, nullptr, monitor.left, monitor.top, monitor.right - monitor.left, monitor.bottom - monitor.top, kQuiet);
+    SetWindowPos(h, nullptr, monitor.left, monitor.top, monitor.right - monitor.left, monitor.bottom - monitor.top,
+                 kQuiet);
 }
 
 inline MONITORINFO monitor_of(HWND h) {
@@ -60,14 +62,17 @@ inline DWORD toggle_borderless(HWND h, WINDOWPLACEMENT& saved) {
     SetWindowLongA(h, GWL_STYLE, WS_OVERLAPPEDWINDOW | (GetWindowLongA(h, GWL_STYLE) & WS_VISIBLE));
     if (saved.length) {
         // Nie aktivieren und ein unsichtbares Fenster (Tests) nicht zeigen; maximiert bleibt maximiert.
-        if (!IsWindowVisible(h)) saved.showCmd = SW_HIDE;
-        else if (saved.showCmd != SW_SHOWMAXIMIZED) saved.showCmd = SW_SHOWNOACTIVATE;
+        if (!IsWindowVisible(h))
+            saved.showCmd = SW_HIDE;
+        else if (saved.showCmd != SW_SHOWMAXIMIZED)
+            saved.showCmd = SW_SHOWNOACTIVATE;
         SetWindowPlacement(h, &saved);
         SetWindowPos(h, nullptr, 0, 0, 0, 0, kQuiet | SWP_NOMOVE | SWP_NOSIZE);
     } else {
         const RECT& a = mi.rcWork;
         const int cw = (a.right - a.left) * 3 / 4, ch = (a.bottom - a.top) * 3 / 4;
-        SetWindowPos(h, nullptr, a.left + (a.right - a.left - cw) / 2, a.top + (a.bottom - a.top - ch) / 2, cw, ch, kQuiet);
+        SetWindowPos(h, nullptr, a.left + (a.right - a.left - cw) / 2, a.top + (a.bottom - a.top - ch) / 2, cw, ch,
+                     kQuiet);
     }
     return 0;
 }
@@ -77,7 +82,9 @@ inline bool is_alt_enter(UINT msg, WPARAM wp, LPARAM lp) {
     return msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (LPARAM(1) << 29)) && !(lp & (LPARAM(1) << 30));
 }
 // WM_SYSCHAR mit Enter verschlucken, sonst Warnton.
-inline bool swallow_syschar(UINT msg, WPARAM wp) { return msg == WM_SYSCHAR && wp == VK_RETURN; }
+inline bool swallow_syschar(UINT msg, WPARAM wp) {
+    return msg == WM_SYSCHAR && wp == VK_RETURN;
+}
 
 // Mausfang scharf schalten (+1, Klick in den Client) oder freigeben (-1: Alt+Tab, Fokus weg, Ziehen, Minimieren).
 inline int capture_arm_change(UINT msg, WPARAM wp) {

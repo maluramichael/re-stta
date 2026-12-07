@@ -72,17 +72,17 @@ public:
     // Stück track der Musiktabelle (sound_stream_play_4f5260): schließt vorher nur diesen Platz, Schleife nach dem
     // Modus-Bit 2 der Tabelle, Lautstärke über den Bus Musik. false: Datei fehlt oder kaputt (Log).
     bool music_play(int track);
-    void music_stop(int track);   // sound_stream_close_4f51e0
-    void music_stop_all();        // sound_stream_close_all_4f5230
+    void music_stop(int track);  // sound_stream_close_4f51e0
+    void music_stop_all();       // sound_stream_close_all_4f5230
     bool music_active(int track) const;
     // Vom Strom des Platzes track bisher gelieferte Frames (Rate der Datei), 0 ohne Strom. Für Log und Tests; der
     // Zähler läuft im Ton-Thread und ist aus dem Spielthread lesbar (Ergänzung w4-ton, additiv).
     uint64_t music_frames(int track) const;
 
     // ---------------------------------------------------------------- Lautstärken (geben den alten Wert zurück)
-    float set_sfx(float v);       // sound_set_volume_plain 0x4f5620
-    float set_music(float v);     // sound_set_volume_channels 0x4f56a0
-    float set_dialogue(float v);  // sound_set_volume_flag4 0x4f5770
+    float set_sfx(float v);         // sound_set_volume_plain 0x4f5620
+    float set_music(float v);       // sound_set_volume_channels 0x4f56a0
+    float set_dialogue(float v);    // sound_set_volume_flag4 0x4f5770
     void set_master_fade(float v);  // sound_set_sfx_master_volume_4f5720 (Blende)
 
     // Je Tick: Rückmeldungen des Mischers abholen (Mixer::poll, take_ended) und Kanaltabelle nachführen.

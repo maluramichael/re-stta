@@ -82,8 +82,8 @@ LONG CALLBACK image_veh(EXCEPTION_POINTERS* e) {
                                static_cast<LPCSTR>(r->ExceptionAddress), &h)) {
             GetModuleFileNameA(h, mod, sizeof mod);
         }
-        re::log("IMAGE: Ausnahme 0x%08lx bei 0x%08x (Ziel 0x%08lx) in %s, Basis %p, [esp] 0x%08x\n", r->ExceptionCode, at,
-                r->NumberParameters > 1 ? static_cast<unsigned long>(r->ExceptionInformation[1]) : 0ul, mod,
+        re::log("IMAGE: Ausnahme 0x%08lx bei 0x%08x (Ziel 0x%08lx) in %s, Basis %p, [esp] 0x%08x\n", r->ExceptionCode,
+                at, r->NumberParameters > 1 ? static_cast<unsigned long>(r->ExceptionInformation[1]) : 0ul, mod,
                 static_cast<void*>(h), *reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(e->ContextRecord->Esp)));
     }
     return EXCEPTION_CONTINUE_SEARCH;
@@ -101,14 +101,15 @@ bool resolve_imports(uint8_t* base) {
             re::log("IMAGE: FEHLER %s nicht ladbar (%lu)\n", dll, GetLastError());
             return false;
         }
-        auto* names = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk
-                                                                                             : imp->FirstThunk));
+        auto* names = reinterpret_cast<IMAGE_THUNK_DATA32*>(
+            base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
         auto* slots = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + imp->FirstThunk);
         for (; names->u1.AddressOfData; ++names, ++slots) {
-            const char* name = IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal)
-                                   ? reinterpret_cast<const char*>(static_cast<uintptr_t>(IMAGE_ORDINAL32(names->u1.Ordinal)))
-                                   : reinterpret_cast<const char*>(
-                                         reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name);
+            const char* name =
+                IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal)
+                    ? reinterpret_cast<const char*>(static_cast<uintptr_t>(IMAGE_ORDINAL32(names->u1.Ordinal)))
+                    : reinterpret_cast<const char*>(
+                          reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name);
             FARPROC fn = GetProcAddress(m, name);
             if (!fn) {
                 re::log("IMAGE: FEHLER %s!%s fehlt\n", dll, IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal) ? "#" : name);
@@ -153,10 +154,11 @@ extern "C" __declspec(dllexport) int __cdecl re_make_image(const char* exe, cons
         if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
         wiped += re::wipe_bodies(file.data(), file.size(), kBase + sec->VirtualAddress, sec->PointerToRawData,
                                  sec->SizeOfRawData, kBodies, [&](uint32_t e) { return hooked.count(e) != 0; });
-        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit, liest
-        // und führt kein Nachbau mehr Originalbytes aus .text aus.
+        // Testschalter (#3175): ganzen Codeabschnitt löschen, auch Lücken und Sprungtabellen. Läuft das Spiel damit,
+        // liest und führt kein Nachbau mehr Originalbytes aus .text aus.
         if (wipe_text("exe") && sec->PointerToRawData < file.size()) {
-            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData), static_cast<size_t>(file.size() - sec->PointerToRawData));
+            const size_t len = (std::min)(static_cast<size_t>(sec->SizeOfRawData),
+                                          static_cast<size_t>(file.size() - sec->PointerToRawData));
             std::memset(file.data() + sec->PointerToRawData, 0xCC, len);
             wiped = len;
         }

@@ -37,10 +37,10 @@ namespace restta::mission {
 
 // Schlüssel der Tabelle 0x563b40, Wert = Index (bughole_read_key_43bae0 springt nach dem Index).
 enum class BugholeKey : uint8_t {
-    Comment = 0,      // "//"
-    Passive = 1,      // Modus 0
-    Alert = 2,        // Modus 1
-    Special = 3,      // Modus 2
+    Comment = 0,  // "//"
+    Passive = 1,  // Modus 0
+    Alert = 2,    // Modus 1
+    Special = 3,  // Modus 2
     BugType = 4,
     Activated = 5,
     Id = 6,
@@ -78,10 +78,10 @@ std::span<const BugKindName> bug_kinds();
 
 // Bits, die die Datei in +0x18 des Lochs setzt bzw. löscht.
 enum BugholeFlag : uint32_t {
-    kBugholeInactive = 0x1,       // activated = false setzt, true löscht
-    kBugholeTanker = 0x4000,      // tanker_hole
-    kBugholeDormant = 0x8000,     // dormant
-    kBugholeEggCluster = 0x80000, // egg_cluster
+    kBugholeInactive = 0x1,        // activated = false setzt, true löscht
+    kBugholeTanker = 0x4000,       // tanker_hole
+    kBugholeDormant = 0x8000,      // dormant
+    kBugholeEggCluster = 0x80000,  // egg_cluster
 };
 
 // Modus passive, alert, special ("%s = %i %d"): erster Wert über Nachricht 0x346(Wert, Modus), zweiter über 0x345
@@ -93,8 +93,8 @@ struct BugholeMode {
 };
 
 struct BugholeBugType {
-    int kind = 0;           // Index in bug_kinds()
-    int32_t percent = 0;    // Anteil, Nachricht 0x34b(kind, percent)
+    int kind = 0;         // Index in bug_kinds()
+    int32_t percent = 0;  // Anteil, Nachricht 0x34b(kind, percent)
     int line = 0;
 };
 
@@ -106,7 +106,7 @@ struct BugholeDesignator {
 };
 
 struct BugholeFile {
-    std::array<BugholeMode, 3> modes{};          // passive, alert, special
+    std::array<BugholeMode, 3> modes{};  // passive, alert, special
     // Erste bug_type-Zeile gesehen: Nachricht 0x34a ging ab, die Vorgabe warrior 100 gilt nicht mehr, auch wenn keine
     // Zeile einen Typ trifft (bug_type = larva).
     bool replaces_bug_types = false;

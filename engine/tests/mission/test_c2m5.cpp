@@ -16,7 +16,7 @@ namespace {
 using Game = Run<C2m5Script>;
 
 void prepare(Game& g) {
-    g.host.nodes = {{"SS2", {100, 100, 0}}, {"SS3", {515, 760, 16}}, {"SS4", {600, 800, 16}},
+    g.host.nodes = {{"SS2", {100, 100, 0}},  {"SS3", {515, 760, 16}},  {"SS4", {600, 800, 16}},
                     {"SS5", {700, 800, 16}}, {"SWB3", {800, 850, 26}}, {"SWB4", {810, 860, 26}},
                     {"RZone", {9, 9, 0}}};
     g.begin(4);
@@ -80,8 +80,7 @@ TEST("mission: C2M5 die Gruppe kommt erst, wenn keine Bugs um Bishop sind") {
     g.killed(bug);
     g.step();
     CHECK_EQ(g.script.state(), 2);
-    for (int i = 0; i < 6; ++i)
-        CHECK(g.host.units_.find(g.script.member(i))->has(game::units::UnitStrikeTeam));
+    for (int i = 0; i < 6; ++i) CHECK(g.host.units_.find(g.script.member(i))->has(game::units::UnitStrikeTeam));
 }
 
 TEST("mission: C2M5 Sieg: Labor, Selbstzerstörung, Freiwilliger, Rückholung") {

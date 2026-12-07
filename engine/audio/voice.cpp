@@ -83,7 +83,9 @@ int64_t missing_speech_ticks(int tick_rate) {
 
 Voice::Voice(SpeechOutput& output, int tick_rate) : out_(output), tick_rate_(tick_rate > 0 ? tick_rate : kTickRate) {}
 
-Voice::~Voice() { release(); }
+Voice::~Voice() {
+    release();
+}
 
 float Voice::fade_step() const {
     // 0x530700, Nachricht 8: frame_seconds / +0x40 mit +0x40 = 0,25.
@@ -132,7 +134,7 @@ void Voice::play(int number, std::string name, std::span<const SpeechLine> lines
     active_ = true;
     out_.duck(true);  // sound_volumes_reapply_4f5810
     ducked_ = true;
-    next_line();      // 0x1716 sofort
+    next_line();  // 0x1716 sofort
 }
 
 void Voice::next_line() {
@@ -250,7 +252,9 @@ SoundSystemSpeech::Entry& SoundSystemSpeech::entry(int effect, bool need_pcm) {
     return e;
 }
 
-std::optional<SpeechLength> SoundSystemSpeech::length(int effect) { return entry(effect, false).length; }
+std::optional<SpeechLength> SoundSystemSpeech::length(int effect) {
+    return entry(effect, false).length;
+}
 
 Channel SoundSystemSpeech::start(int effect) {
     if (!sound_.ready()) return kNoChannel;  // Ton aus: wie g_sound_enabled == 0, Kanal -1

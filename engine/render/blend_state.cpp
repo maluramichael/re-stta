@@ -11,7 +11,9 @@ namespace {
 const float kDepthOffsetMode2 = std::bit_cast<float>(0x399d4952u);  // 0.0003
 const float kDepthOffsetMode7 = std::bit_cast<float>(0x38d1b717u);  // 0.0001
 
-BlendState opaque() { return {}; }  // ONE/ZERO, Tiefe schreiben, CLAMP, LINEAR mit Mipmaps
+BlendState opaque() {
+    return {};
+}  // ONE/ZERO, Tiefe schreiben, CLAMP, LINEAR mit Mipmaps
 
 BlendState additive(uint8_t zbias, float depth_offset) {
     BlendState s;
@@ -34,75 +36,91 @@ BlendState alpha() {
 
 BlendState blend_state(BlendMode mode, bool pass5_enabled) {
     switch (mode) {
-    case BlendMode::Opaque0: {
-        // ORIGINAL: SRCBLEND 9 (DESTCOLOR), solange Durchgang 5 eingeschaltet ist, sonst 2 (ONE); DESTBLEND 1 (ZERO).
-        // Der Schalter eines fremden Durchgangs ändert also diese Mischart (Test "render: Mischart 0 ...").
-        BlendState s = opaque();
-        if (pass5_enabled) s.src = BlendFactor::DstColor;
-        return s;
-    }
-    case BlendMode::Opaque1:
-        return opaque();
-    case BlendMode::Additive2:
-        return additive(1, kDepthOffsetMode2);   // ZWRITE 0, ZBIAS 1
-    case BlendMode::Additive3:
-        return additive(16, 0.0f);               // ZWRITE 0, ZBIAS 0x10
-    case BlendMode::Alpha6: {
-        BlendState s = alpha();                  // Faktoren aus den Flags, bei allen Durchgängen 5/6
-        s.wrap = TextureWrap::Repeat;            // ADDRESS 1 (WRAP)
-        s.square_fog_colour = true;              // ORIGINAL: Nebelfarbe quadriert (Test "render: Nebelfarbe ...")
-        return s;
-    }
-    case BlendMode::Alpha7: {
-        BlendState s = alpha();                  // SRCBLEND 5, DESTBLEND 6
-        s.depth_write = false;                   // ZWRITE 0
-        s.zbias = 15;                            // ZBIAS 0xf
-        s.depth_offset = kDepthOffsetMode7;
-        s.wrap = TextureWrap::Repeat;
-        return s;
-    }
-    case BlendMode::Screen8: {
-        BlendState s = alpha();
-        s.filter = TextureFilter::Nearest;       // MIN/MAG 1 (POINT)
-        s.mipmaps = false;                       // MIPFILTER 1 (NONE)
-        return s;
-    }
+        case BlendMode::Opaque0: {
+            // ORIGINAL: SRCBLEND 9 (DESTCOLOR), solange Durchgang 5 eingeschaltet ist, sonst 2 (ONE); DESTBLEND 1
+            // (ZERO). Der Schalter eines fremden Durchgangs ändert also diese Mischart (Test "render: Mischart 0 ...").
+            BlendState s = opaque();
+            if (pass5_enabled) s.src = BlendFactor::DstColor;
+            return s;
+        }
+        case BlendMode::Opaque1:
+            return opaque();
+        case BlendMode::Additive2:
+            return additive(1, kDepthOffsetMode2);  // ZWRITE 0, ZBIAS 1
+        case BlendMode::Additive3:
+            return additive(16, 0.0f);  // ZWRITE 0, ZBIAS 0x10
+        case BlendMode::Alpha6: {
+            BlendState s = alpha();        // Faktoren aus den Flags, bei allen Durchgängen 5/6
+            s.wrap = TextureWrap::Repeat;  // ADDRESS 1 (WRAP)
+            s.square_fog_colour = true;    // ORIGINAL: Nebelfarbe quadriert (Test "render: Nebelfarbe ...")
+            return s;
+        }
+        case BlendMode::Alpha7: {
+            BlendState s = alpha();  // SRCBLEND 5, DESTBLEND 6
+            s.depth_write = false;   // ZWRITE 0
+            s.zbias = 15;            // ZBIAS 0xf
+            s.depth_offset = kDepthOffsetMode7;
+            s.wrap = TextureWrap::Repeat;
+            return s;
+        }
+        case BlendMode::Screen8: {
+            BlendState s = alpha();
+            s.filter = TextureFilter::Nearest;  // MIN/MAG 1 (POINT)
+            s.mipmaps = false;                  // MIPFILTER 1 (NONE)
+            return s;
+        }
     }
     return opaque();
 }
 
 std::optional<BlendFactor> blend_factor_from_d3d(uint32_t d3dblend) {
     switch (d3dblend) {
-    case 1: return BlendFactor::Zero;
-    case 2: return BlendFactor::One;
-    case 3: return BlendFactor::SrcColor;
-    case 4: return BlendFactor::OneMinusSrcColor;
-    case 5: return BlendFactor::SrcAlpha;
-    case 6: return BlendFactor::OneMinusSrcAlpha;
-    case 7: return BlendFactor::DstAlpha;
-    case 8: return BlendFactor::OneMinusDstAlpha;
-    case 9: return BlendFactor::DstColor;
-    case 10: return BlendFactor::OneMinusDstColor;
-    default: return std::nullopt;
+        case 1:
+            return BlendFactor::Zero;
+        case 2:
+            return BlendFactor::One;
+        case 3:
+            return BlendFactor::SrcColor;
+        case 4:
+            return BlendFactor::OneMinusSrcColor;
+        case 5:
+            return BlendFactor::SrcAlpha;
+        case 6:
+            return BlendFactor::OneMinusSrcAlpha;
+        case 7:
+            return BlendFactor::DstAlpha;
+        case 8:
+            return BlendFactor::OneMinusDstAlpha;
+        case 9:
+            return BlendFactor::DstColor;
+        case 10:
+            return BlendFactor::OneMinusDstColor;
+        default:
+            return std::nullopt;
     }
 }
 
 std::optional<BlendState> blend_state_from_flags(uint32_t pass_flags, bool pass5_enabled) {
     const uint32_t mode = pass_flags & 0xff;
     switch (mode) {
-    case 0: case 1: case 2: case 3: case 7: case 8:
-        return blend_state(static_cast<BlendMode>(mode), pass5_enabled);
-    case 6: {
-        const auto src = blend_factor_from_d3d((pass_flags >> 8) & 0xff);
-        const auto dst = blend_factor_from_d3d((pass_flags >> 16) & 0xff);
-        if (!src || !dst) return std::nullopt;
-        BlendState s = blend_state(BlendMode::Alpha6, pass5_enabled);
-        s.src = *src;
-        s.dst = *dst;
-        return s;
-    }
-    default:
-        return std::nullopt;
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+        case 7:
+        case 8:
+            return blend_state(static_cast<BlendMode>(mode), pass5_enabled);
+        case 6: {
+            const auto src = blend_factor_from_d3d((pass_flags >> 8) & 0xff);
+            const auto dst = blend_factor_from_d3d((pass_flags >> 16) & 0xff);
+            if (!src || !dst) return std::nullopt;
+            BlendState s = blend_state(BlendMode::Alpha6, pass5_enabled);
+            s.src = *src;
+            s.dst = *dst;
+            return s;
+        }
+        default:
+            return std::nullopt;
     }
 }
 

@@ -44,10 +44,10 @@ inline constexpr uint32_t kInstanceHidden = 0x4;     // nicht gezeichnet (Skript
 
 // Treffer einer Abfrage gegen Terrain und Kartenobjekte.
 struct WorldHit {
-    float t = 0.0f;           // Strahlparameter
+    float t = 0.0f;  // Strahlparameter
     vec3 point;
     vec3 normal;
-    int32_t instance = -1;    // Index in map().instances, -1 = Terrain
+    int32_t instance = -1;  // Index in map().instances, -1 = Terrain
 };
 
 // Zählung des letzten draw (für das Log und die Abnahme).

@@ -57,9 +57,9 @@ enum class IndexMode { Relative, Absolute, None };
 
 struct Options {
     IndexMode index = IndexMode::Relative;
-    bool pad = true;       // Füllbyte nach ungeraden Chunks in movi
-    bool rec_list = false; // Chunks in LIST rec, mit JUNK in movi
-    bool pcm16 = false;    // Ton als PCM mit strf von 16 Byte (WAVEFORMAT ohne cbSize, wie Hasbro) statt MS ADPCM
+    bool pad = true;        // Füllbyte nach ungeraden Chunks in movi
+    bool rec_list = false;  // Chunks in LIST rec, mit JUNK in movi
+    bool pcm16 = false;     // Ton als PCM mit strf von 16 Byte (WAVEFORMAT ohne cbSize, wie Hasbro) statt MS ADPCM
 };
 
 struct Payload {

@@ -28,13 +28,20 @@ void load(Fn& fn, const char* name, std::string& missing) {
 
 const char* gl_error_name(GLenum e) {
     switch (e) {
-    case GL_INVALID_ENUM: return "GL_INVALID_ENUM";
-    case GL_INVALID_VALUE: return "GL_INVALID_VALUE";
-    case GL_INVALID_OPERATION: return "GL_INVALID_OPERATION";
-    case GL_STACK_OVERFLOW: return "GL_STACK_OVERFLOW";
-    case GL_STACK_UNDERFLOW: return "GL_STACK_UNDERFLOW";
-    case GL_OUT_OF_MEMORY: return "GL_OUT_OF_MEMORY";
-    default: return "?";
+        case GL_INVALID_ENUM:
+            return "GL_INVALID_ENUM";
+        case GL_INVALID_VALUE:
+            return "GL_INVALID_VALUE";
+        case GL_INVALID_OPERATION:
+            return "GL_INVALID_OPERATION";
+        case GL_STACK_OVERFLOW:
+            return "GL_STACK_OVERFLOW";
+        case GL_STACK_UNDERFLOW:
+            return "GL_STACK_UNDERFLOW";
+        case GL_OUT_OF_MEMORY:
+            return "GL_OUT_OF_MEMORY";
+        default:
+            return "?";
     }
 }
 
@@ -88,8 +95,8 @@ Status load_gl_api(GlApi& gl) {
     // Verlangt: 2.1, oder 2.0 mit GLSL 1.20 (alle Shader sind #version 120).
     const bool ok_version = gl.version.at_least(2, 1) || (gl.version.at_least(2, 0) && gl.glsl.at_least(1, 20));
     if (!ok_version) {
-        log::error("OpenGL %d.%d mit GLSL %d.%02d reicht nicht: verlangt 2.1 oder 2.0 mit GLSL 1.20",
-                   gl.version.major, gl.version.minor, gl.glsl.major, gl.glsl.minor);
+        log::error("OpenGL %d.%d mit GLSL %d.%02d reicht nicht: verlangt 2.1 oder 2.0 mit GLSL 1.20", gl.version.major,
+                   gl.version.minor, gl.glsl.major, gl.glsl.minor);
         return Error{"OpenGL 2.1 fehlt"};
     }
 

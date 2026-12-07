@@ -34,7 +34,7 @@ struct SettingKey {
     double min = 0, max = 0;   // Int und Float
     std::string_view choices;  // Choice: "window|borderless|fullscreen"
     LauncherTab tab = LauncherTab::Game;
-    std::string_view label;    // Beschriftung im Launcher (englisch)
+    std::string_view label;  // Beschriftung im Launcher (englisch)
 };
 
 // Alle Schlüssel in der Reihenfolge der Datei.

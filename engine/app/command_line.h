@@ -133,34 +133,34 @@ struct ScriptedKey {
 
 struct CommandLine {
     // Originalschalter. Nicht angegeben: std::nullopt bzw. false (dann gilt die Einstellung oder die Vorgabe).
-    std::optional<bool> sound;           // "sound N"
-    std::optional<int> sound_device;     // "sounddevice N"
-    bool sound_software_only = false;    // "soundsoftwareonly"
-    std::optional<int> sound_latency;    // "soundsetlatency N"
-    bool nonexclusive = false;           // "nonexclusive"
-    bool no_movies = false;              // "nomovies"
-    bool debug_log = false;              // "debuglog"
-    bool cbugeye = false;                // "cbugeye"
+    std::optional<bool> sound;         // "sound N"
+    std::optional<int> sound_device;   // "sounddevice N"
+    bool sound_software_only = false;  // "soundsoftwareonly"
+    std::optional<int> sound_latency;  // "soundsetlatency N"
+    bool nonexclusive = false;         // "nonexclusive"
+    bool no_movies = false;            // "nomovies"
+    bool debug_log = false;            // "debuglog"
+    bool cbugeye = false;              // "cbugeye"
 
     // Eigene Schalter.
-    int frames = 0;         // --frames N, 0 = ohne Grenze
-    int ticks = 0;          // --ticks N, 0 = ohne Grenze
-    std::string data_dir;   // --data ORDNER, leer = suchen
+    int frames = 0;        // --frames N, 0 = ohne Grenze
+    int ticks = 0;         // --ticks N, 0 = ohne Grenze
+    std::string data_dir;  // --data ORDNER, leer = suchen
     bool fullscreen = false;
     bool background = false;
     bool tone = false;
     bool no_sound = false;  // --nosound
     bool no_vsync = false;  // --novsync
     bool debug = false;
-    std::string settings_path;           // --settings DATEI, leer = Ort nach Entscheidung 13.6
-    std::vector<ScriptedClick> clicks;   // --click, in Reihenfolge der Angabe
-    std::vector<ScriptedKey> keys;       // --key
-    std::vector<int> shots;              // --shot, aufsteigend ohne doppelte
-    std::string script_path;             // --script DATEI, leer = ohne
-    std::string debug_dir;               // --debug-dir ORDNER, leer = ohne
-    std::string mission;                 // --mission NAME, leer = Start im Hauptmenü
-    std::optional<uint32_t> seed;        // --seed N, leer = Uhrzeit
-    int sweep = 0;                       // --sweep [N]: Ticks je Einsatz (ohne Zahl 300), 0 = kein Durchlauf
+    std::string settings_path;          // --settings DATEI, leer = Ort nach Entscheidung 13.6
+    std::vector<ScriptedClick> clicks;  // --click, in Reihenfolge der Angabe
+    std::vector<ScriptedKey> keys;      // --key
+    std::vector<int> shots;             // --shot, aufsteigend ohne doppelte
+    std::string script_path;            // --script DATEI, leer = ohne
+    std::string debug_dir;              // --debug-dir ORDNER, leer = ohne
+    std::string mission;                // --mission NAME, leer = Start im Hauptmenü
+    std::optional<uint32_t> seed;       // --seed N, leer = Uhrzeit
+    int sweep = 0;                      // --sweep [N]: Ticks je Einsatz (ohne Zahl 300), 0 = kein Durchlauf
 
     // Seit der Vorbereitung von Welle 9 (Kopf dieser Datei). Nicht angegeben: std::nullopt bzw. leer.
     std::optional<config::ScreenMode> mode;      // --mode
@@ -255,13 +255,13 @@ enum class SwitchArg : uint8_t {
     List,    // Werte mit Komma (--shot, --shot-tick, --click, --key)
 };
 // Reihenfolge der Felder wie in den Zeilen der Tabelle, nicht nach Füllbytes.
-struct SwitchInfo {  // NOLINT(clang-analyzer-optin.performance.Padding)
-    std::string_view name;     // wie auf der Kommandozeile, z.B. "--speed", "nomovies"
+struct SwitchInfo {         // NOLINT(clang-analyzer-optin.performance.Padding)
+    std::string_view name;  // wie auf der Kommandozeile, z.B. "--speed", "nomovies"
     SwitchArg arg = SwitchArg::None;
     std::string_view choices;  // Choice: "window|borderless|fullscreen"
     std::string_view example;  // gültiger Beispielwert (Tests), leer bei None
     config::LauncherTab tab = config::LauncherTab::Developer;
-    std::string_view label;    // Beschriftung im Launcher (englisch)
+    std::string_view label;  // Beschriftung im Launcher (englisch)
 };
 std::span<const SwitchInfo> switch_table();
 

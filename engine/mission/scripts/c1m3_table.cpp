@@ -38,18 +38,60 @@ constexpr std::array<C1m3Sequence, kC1m3SequenceCount> kSequences = {{
 }};
 
 constexpr std::array<C1m3Trooper, kC1m3TrooperCount> kTroopers = {{
-    {0x7a, 0x1c, 2, 0x9c, {518.900024f, 449.899994f, 14.8000002f}, {-0.891287982f, 0.453438014f, 0.0f}, 0.600000024f,
-     0x56e090, "Corporal"},
-    {0x78, 0x1d, 0, 0, {508.299988f, 469.600006f, 14.5f}, {-0.836443007f, -0.548053026f, 0.0f}, 0.5f, 0x56e088,
+    {0x7a,
+     0x1c,
+     2,
+     0x9c,
+     {518.900024f, 449.899994f, 14.8000002f},
+     {-0.891287982f, 0.453438014f, 0.0f},
+     0.600000024f,
+     0x56e090,
+     "Corporal"},
+    {0x78,
+     0x1d,
+     0,
+     0,
+     {508.299988f, 469.600006f, 14.5f},
+     {-0.836443007f, -0.548053026f, 0.0f},
+     0.5f,
+     0x56e088,
      "Medic"},
-    {0x7a, 0x1e, 0, 0, {559.0f, 432.5f, 14.3000002f}, {-0.895658016f, -0.444743991f, 0.0f}, 0.550000012f, 0x56e07c,
+    {0x7a,
+     0x1e,
+     0,
+     0,
+     {559.0f, 432.5f, 14.3000002f},
+     {-0.895658016f, -0.444743991f, 0.0f},
+     0.550000012f,
+     0x56e07c,
      "Private1"},
-    {0x7a, 0x1f, 0, 0, {540.200012f, 433.200012f, 13.6999998f}, {-0.781921029f, -0.623377025f, 0.0f}, 0.349999994f,
-     0x56e070, "Private2"},
-    {0x7a, 0x20, 0, 0, {535.5f, 454.100006f, 14.0f}, {-0.302399009f, -0.953181028f, 0.0f}, 0.400000006f, 0x56e064,
+    {0x7a,
+     0x1f,
+     0,
+     0,
+     {540.200012f, 433.200012f, 13.6999998f},
+     {-0.781921029f, -0.623377025f, 0.0f},
+     0.349999994f,
+     0x56e070,
+     "Private2"},
+    {0x7a,
+     0x20,
+     0,
+     0,
+     {535.5f, 454.100006f, 14.0f},
+     {-0.302399009f, -0.953181028f, 0.0f},
+     0.400000006f,
+     0x56e064,
      "Private3"},
-    {0x7a, 0x21, 3, 0xac, {501.399994f, 443.899994f, 13.8999996f}, {-0.745859027f, 0.666104019f, 0.0f}, 0.449999988f,
-     0x56e058, "Sergeant"},
+    {0x7a,
+     0x21,
+     3,
+     0xac,
+     {501.399994f, 443.899994f, 13.8999996f},
+     {-0.745859027f, 0.666104019f, 0.0f},
+     0.449999988f,
+     0x56e058,
+     "Sergeant"},
 }};
 
 constexpr std::array<vec3, kC1m3FireCount> kFires = {{
@@ -95,7 +137,9 @@ constexpr C1m3Values kValues = {
 
 }  // namespace
 
-std::span<const C1m3Dialogue> c1m3_dialogues() { return kDialogues; }
+std::span<const C1m3Dialogue> c1m3_dialogues() {
+    return kDialogues;
+}
 
 const C1m3Dialogue* c1m3_dialogue(int number) {
     for (const C1m3Dialogue& d : kDialogues)
@@ -103,9 +147,17 @@ const C1m3Dialogue* c1m3_dialogue(int number) {
     return nullptr;
 }
 
-std::span<const C1m3Sequence> c1m3_sequences() { return kSequences; }
-std::span<const C1m3Trooper> c1m3_troopers() { return kTroopers; }
-std::span<const vec3> c1m3_fires() { return kFires; }
-const C1m3Values& c1m3_values() { return kValues; }
+std::span<const C1m3Sequence> c1m3_sequences() {
+    return kSequences;
+}
+std::span<const C1m3Trooper> c1m3_troopers() {
+    return kTroopers;
+}
+std::span<const vec3> c1m3_fires() {
+    return kFires;
+}
+const C1m3Values& c1m3_values() {
+    return kValues;
+}
 
 }  // namespace restta::mission::scripts

@@ -405,7 +405,9 @@ void C2m1Script::on_sequence_end(ScriptHost& host, int id) {
     }
 }
 
-void C2m1Script::on_retrieval_called(ScriptHost& host) { start(host, kC2m1SeqRetIn); }
+void C2m1Script::on_retrieval_called(ScriptHost& host) {
+    start(host, kC2m1SeqRetIn);
+}
 
 // 0x22f: Der Spieler bedient ein freigeschaltetes Außentor.
 void C2m1Script::on_event(ScriptHost& host, const GameEvent& e) {
@@ -527,6 +529,8 @@ std::string C2m1Script::state_lines() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c2m1() { return std::make_unique<C2m1Script>(); }
+std::unique_ptr<MissionScript> make_c2m1() {
+    return std::make_unique<C2m1Script>();
+}
 
 }  // namespace restta::mission::scripts

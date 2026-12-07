@@ -11,7 +11,9 @@ namespace restta::gfx {
 
 namespace {
 
-char lower_ascii(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c; }
+char lower_ascii(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c;
+}
 
 }  // namespace
 
@@ -78,8 +80,8 @@ Result<ModelId> ModelLibrary::load(std::string_view path, float scale, Diagnosti
         return Error{lm.file + ": " + st.error()};
     }
     // ABWEICHUNG: Das Original sucht mit dem Dateinamen nach dem Namen im Kopf (+0x04); weicht er ab, lädt es die Datei
-    // bei jedem Aufruf neu in einen weiteren Platz. Hier zählt der Dateiname; in allen 322 Dateien der Installation sind
-    // beide gleich (Test "gfx: alle Modelle der Installation"), die Abweichung kommt als Diagnose.
+    // bei jedem Aufruf neu in einen weiteren Platz. Hier zählt der Dateiname; in allen 322 Dateien der Installation
+    // sind beide gleich (Test "gfx: alle Modelle der Installation"), die Abweichung kommt als Diagnose.
     if (diag && !model_name_equal(lm.name, lm.model.name)) {
         diag->push_back({0, "pdo-name", lm.file + ": Name im Kopf \"" + lm.model.name + "\" weicht vom Dateinamen ab"});
     }
@@ -98,9 +100,9 @@ Result<ModelId> ModelLibrary::load(std::string_view path, float scale, Diagnosti
                 asked[t.material] = true;
                 lm.material_textures[t.material] = lookup_texture(materials_.paths[t.material]);
                 if (diag && lm.material_textures[t.material] == render::kNoTexture) {
-                    diag->push_back({0, "pdo-texture", lm.file + ": keine Textur für Material " +
-                                                           std::to_string(t.material) + " (" +
-                                                           materials_.paths[t.material] + ")"});
+                    diag->push_back({0, "pdo-texture",
+                                     lm.file + ": keine Textur für Material " + std::to_string(t.material) + " (" +
+                                         materials_.paths[t.material] + ")"});
                 }
             }
         }

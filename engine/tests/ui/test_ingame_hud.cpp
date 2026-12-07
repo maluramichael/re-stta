@@ -494,7 +494,8 @@ TEST("ui: ingame HUD Debug-Befehl hud") {
     CHECK(o.kind() == debug::Outcome::Kind::Done);
     const auto& lines = out.lines();
     auto has = [&](std::string_view s) {
-        return std::any_of(lines.begin(), lines.end(), [&](const std::string& l) { return l.find(s) != std::string::npos; });
+        return std::any_of(lines.begin(), lines.end(),
+                           [&](const std::string& l) { return l.find(s) != std::string::npos; });
     };
     CHECK(has("hud: an"));
     CHECK(has("auswahl: 1"));

@@ -48,7 +48,9 @@ FourCC read_tag(BinaryReader& r) {
 }
 
 // Bereich [offset, offset + size) liegt in einer Datei der Größe n (ohne Überlauf, size_t ist unter Win32 32 Bit).
-bool range_ok(uint64_t offset, uint64_t size, uint64_t n) { return offset <= n && size <= n - offset; }
+bool range_ok(uint64_t offset, uint64_t size, uint64_t n) {
+    return offset <= n && size <= n - offset;
+}
 
 }  // namespace
 
@@ -77,15 +79,15 @@ Result<PowFile> PowFile::parse(std::vector<uint8_t> file) {
     for (uint32_t b = 0; b < block_count; ++b) {
         const size_t block_pos = r.pos();
         if (!r.has(kPowBlockHeaderSize))
-            return Error{"POW: Blockkopf " + std::to_string(b) + " von " + std::to_string(block_count) +
-                         " an " + hex(block_pos) + " hinter dem Dateiende"};
+            return Error{"POW: Blockkopf " + std::to_string(b) + " von " + std::to_string(block_count) + " an " +
+                         hex(block_pos) + " hinter dem Dateiende"};
         PowBlock block;
-        r.skip(8);  // +0x00, +0x04: Zeigerreste
-        block.tag = read_tag(r);              // +0x08
-        block.size = r.u32();                 // +0x0c
+        r.skip(8);                             // +0x00, +0x04: Zeigerreste
+        block.tag = read_tag(r);               // +0x08
+        block.size = r.u32();                  // +0x0c
         const uint32_t entry_count = r.u32();  // +0x10
-        block.offset = r.u32();               // +0x14
-        r.skip(8);  // +0x18, +0x1c: im Speicher Listenzeiger
+        block.offset = r.u32();                // +0x14
+        r.skip(8);                             // +0x18, +0x1c: im Speicher Listenzeiger
         if (!r.ok()) return Error{"POW: Blockkopf " + std::to_string(b) + " nicht lesbar"};
 
         const std::string where = "POW: Block " + std::to_string(b) + " (" + fourcc_text(block.tag) + ")";
@@ -116,8 +118,7 @@ Result<PowFile> PowFile::parse(std::vector<uint8_t> file) {
             if (entry.offset != r.pos())
                 return Error{ewhere + ": Datenposition +0x0c " + hex(entry.offset) + " statt " + hex(r.pos())};
             // Daten überspringen wie pow_skip_chunk_data_54cb20.
-            if (!r.skip(entry.size))
-                return Error{ewhere + ": Daten reichen hinter das Dateiende"};
+            if (!r.skip(entry.size)) return Error{ewhere + ": Daten reichen hinter das Dateiende"};
             block_bytes += kPowEntryHeaderSize + uint64_t{entry.size};
             block.entries.push_back(entry);
         }

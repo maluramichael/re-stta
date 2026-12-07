@@ -21,9 +21,9 @@ namespace {
 // Fängt Logzeilen ab Stufe Info, solange das Objekt lebt.
 struct LogCapture {
     LogCapture() : before(restta::log::level()) {
-        restta::log::set_sink([](restta::log::Level, const char* t, void* u) {
-            static_cast<std::vector<std::string>*>(u)->push_back(t);
-        }, &lines);
+        restta::log::set_sink(
+            [](restta::log::Level, const char* t, void* u) { static_cast<std::vector<std::string>*>(u)->push_back(t); },
+            &lines);
         restta::log::set_level(restta::log::Level::Info);
         restta::log::set_echo(false);
     }
@@ -59,7 +59,9 @@ struct LogCapture {
 };
 
 double g_fake_now = 0.0;
-double fake_now() { return g_fake_now; }
+double fake_now() {
+    return g_fake_now;
+}
 
 }  // namespace
 
@@ -67,7 +69,8 @@ TEST("app: Profiler-Marke im Format von profile_checkpoint 0x534c10") {
     CHECK_EQ(restta::format_checkpoint("START", 2.0, 0.5),
              std::string("[BTPROFILE]: [START]-> ET=[2.000000], DT=[0.500000], %25.000000"));
     // ABWEICHUNG: Gesamtzeit 0 ergibt Anteil 0 statt 0/0.
-    CHECK_EQ(restta::format_checkpoint("X", 0.0, 0.0), std::string("[BTPROFILE]: [X]-> ET=[0.000000], DT=[0.000000], %0.000000"));
+    CHECK_EQ(restta::format_checkpoint("X", 0.0, 0.0),
+             std::string("[BTPROFILE]: [X]-> ET=[0.000000], DT=[0.000000], %0.000000"));
 
     g_fake_now = 10.0;
     restta::Profiler p(&fake_now);

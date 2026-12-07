@@ -21,7 +21,8 @@ int& g_codepage_5caa58 = re::global<int>(0x5caa58);
 int& g_codepage_is_system_5caa7c = re::global<int>(0x5caa7c);
 int& g_buffers_allocated_5cabb0 = re::global<int>(0x5cabb0);
 int& g_mb_codepage_flag = re::global<int>(0x86afbc);  // ungleich 0: Doppelbyte-Zeichensatz
-uint8_t& g_ctype_table_86b0c0 = re::global<uint8_t>(0x86b0c0);  // Zeichenklassen, Index Zeichen + 1, Bit 2 = Führungsbyte
+uint8_t& g_ctype_table_86b0c0 =
+    re::global<uint8_t>(0x86b0c0);  // Zeichenklassen, Index Zeichen + 1, Bit 2 = Führungsbyte
 
 // Tabelle der Fehlerabbildung: 8-Byte-Einträge (Code, Wert) von 0x5ada60 bis 0x5adbc8.
 int* const g_error_map_begin = reinterpret_cast<int*>(0x5ada60);
@@ -31,7 +32,9 @@ int* const g_error_map_end = reinterpret_cast<int*>(0x5adbc8);
 int* const g_keyed_table_5ade58 = reinterpret_cast<int*>(0x5ade58);
 int& g_keyed_table_count_5aded8 = re::global<int>(0x5aded8);
 
-bool is_lead_byte(uint8_t c) { return ((&g_ctype_table_86b0c0)[c + 1] & 4) != 0; }
+bool is_lead_byte(uint8_t c) {
+    return ((&g_ctype_table_86b0c0)[c + 1] & 4) != 0;
+}
 }  // namespace
 
 // Zeichen in einer Zeichenkette suchen (Zeichen als Byte verglichen, das Ende zählt als Zeichen).
@@ -45,7 +48,8 @@ char* __cdecl crt_strchr_5509b0(const char* s, int c) {
 }
 RE_HOOK(0x5509b0, crt_strchr_5509b0, "33 c0 8a 44 24 08 53 8b d8");
 
-// Schreibt zwei Dezimalziffern von value (Quotient und Rest durch 10, vorzeichenbehaftet) und gibt den Zeiger dahinter zurück.
+// Schreibt zwei Dezimalziffern von value (Quotient und Rest durch 10, vorzeichenbehaftet) und gibt den Zeiger dahinter
+// zurück.
 // FUNCTION: STTA 0x551162
 char* __cdecl crt_put_two_digits_551162(char* out, int value) {
     out[0] = static_cast<char>(value / 10 + '0');
@@ -86,7 +90,8 @@ __declspec(naked) void __cdecl crt_fpu_set_control_5520e5(unsigned) {
 }
 RE_HOOK(0x5520e5, crt_fpu_set_control_5520e5, "8b 54 24 04 81 e2 00 03 00 00");
 
-// Register-Konvention: EAX = Statuswort-Bits, ST0 wird verändert. Ergebnis 7, wenn Bit 0x80000 gesetzt, sonst 1 (ST0 += Konstante).
+// Register-Konvention: EAX = Statuswort-Bits, ST0 wird verändert. Ergebnis 7, wenn Bit 0x80000 gesetzt, sonst 1 (ST0 +=
+// Konstante).
 // FUNCTION: STTA 0x5520fc
 __declspec(naked) int crt_fn_5520fc() {
     __asm {
@@ -135,7 +140,8 @@ __declspec(naked) int __cdecl crt_fn_550c12() {
 }
 RE_HOOK(0x550c12, crt_fn_550c12, "55 8b ec 83 ec 18 dd 05 e0 ca 55 00");
 
-// Länge einer Zeichenkette, höchstens n (gibt n zurück, wenn bei n Zeichen noch kein Ende kommt). Liest wie das Original p[n].
+// Länge einer Zeichenkette, höchstens n (gibt n zurück, wenn bei n Zeichen noch kein Ende kommt). Liest wie das
+// Original p[n].
 // FUNCTION: STTA 0x55345f
 int __cdecl crt_strnlen_55345f(const char* s, unsigned n) {
     const char* p = s;
@@ -157,11 +163,16 @@ RE_HOOK(0x55345f, crt_strnlen_55345f, "8b 54 24 08 8b 44 24 04 85 d2");
 // FUNCTION: STTA 0x5538fb
 int __cdecl crt_codepage_to_langid_5538fb(int codepage) {
     switch (codepage) {
-        case 0x3a4: return 0x411;
-        case 0x3a8: return 0x804;
-        case 0x3b5: return 0x412;
-        case 0x3b6: return 0x404;
-        default: return 0;
+        case 0x3a4:
+            return 0x411;
+        case 0x3a8:
+            return 0x804;
+        case 0x3b5:
+            return 0x412;
+        case 0x3b6:
+            return 0x404;
+        default:
+            return 0;
     }
 }
 RE_HOOK(0x5538fb, crt_codepage_to_langid_5538fb, "8b 44 24 04 2d a4 03 00 00");
@@ -182,8 +193,9 @@ int* __cdecl crt_table_find_553cc3(int key) {
 }
 RE_HOOK(0x553cc3, crt_table_find_553cc3, "8b 54 24 04 8b 0d d8 de 5a 00");
 
-// Puffer für einen Datenstrom (FILE in der Exe-CRT) anlegen: 0x1000 Byte per malloc, sonst der 2-Byte-Puffer im Strom selbst.
-// Felder: 0 Zeiger, 4 Restzahl, 8 Puffer, 0xc Flags, 0x14 Notpuffer, 0x18 Puffergröße. Gibt den Pufferzeiger zurück.
+// Puffer für einen Datenstrom (FILE in der Exe-CRT) anlegen: 0x1000 Byte per malloc, sonst der 2-Byte-Puffer im Strom
+// selbst. Felder: 0 Zeiger, 4 Restzahl, 8 Puffer, 0xc Flags, 0x14 Notpuffer, 0x18 Puffergröße. Gibt den Pufferzeiger
+// zurück.
 // FUNCTION: STTA 0x5536d4
 void* __cdecl crt_stream_alloc_buffer_5536d4(uint8_t* stream) {
     auto field = [stream](int offset) -> int& { return *reinterpret_cast<int*>(stream + offset); };
@@ -224,7 +236,8 @@ int __cdecl crt_resolve_codepage_5538b1(int codepage) {
 }
 RE_HOOK(0x5538b1, crt_resolve_codepage_5538b1, "8b 44 24 04 83 25 7c aa 5c 00 00");
 
-// Fehlercode (Windows) auf den C-Fehlercode abbilden: Tabelle bei 0x5ada60, sonst Bereiche. Rückgabe des Originals ist undefiniert.
+// Fehlercode (Windows) auf den C-Fehlercode abbilden: Tabelle bei 0x5ada60, sonst Bereiche. Rückgabe des Originals ist
+// undefiniert.
 // FUNCTION: STTA 0x551da4
 void __cdecl crt_map_oserr_551da4(unsigned code) {
     g_dos_error_5ca9b0 = static_cast<int>(code);
@@ -327,11 +340,12 @@ auto* const crt_fn_5572a8 = re::orig<int __cdecl(int*)>(0x5572a8);
 auto* const crt_get_osfhandle_555e71 = re::orig<int __cdecl(unsigned)>(0x555e71);
 
 int& g_mb_cur_max_5ad9ec = re::global<int>(0x5ad9ec);
-uint8_t*& g_lead_table_5ad7e0 = re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
+uint8_t*& g_lead_table_5ad7e0 =
+    re::global<uint8_t*>(0x5ad7e0);  // 2 Byte je Zeichen, Bit 0x80 im zweiten = Führungsbyte
 char& g_decimal_point_5ad9f0 = re::global<char>(0x5ad9f0);
-uint8_t& g_cvt_flag_5ca9fc = re::global<uint8_t>(0x5ca9fc);   // 1 während 0x550ff4/0x55101b: Ziffern liegen schon vor
-int*& g_cvt_strflt_5ca9f8 = re::global<int*>(0x5ca9f8);       // Ergebnis von 0x556f12 aus 0x550f59
-int& g_cvt_exp_5caa00 = re::global<int>(0x5caa00);            // Exponent - 1
+uint8_t& g_cvt_flag_5ca9fc = re::global<uint8_t>(0x5ca9fc);     // 1 während 0x550ff4/0x55101b: Ziffern liegen schon vor
+int*& g_cvt_strflt_5ca9f8 = re::global<int*>(0x5ca9f8);         // Ergebnis von 0x556f12 aus 0x550f59
+int& g_cvt_exp_5caa00 = re::global<int>(0x5caa00);              // Exponent - 1
 uint8_t& g_cvt_rounded_5caa04 = re::global<uint8_t>(0x5caa04);  // Rundung hat den Exponenten erhöht
 int& g_spawn_mode_5b0230 = re::global<int>(0x5b0230);
 int& g_timezone_5b0268 = re::global<int>(0x5b0268);
@@ -339,10 +353,10 @@ int& g_daylight_5b026c = re::global<int>(0x5b026c);
 int& g_timezone_bias_5b0270 = re::global<int>(0x5b0270);
 const int* const g_daytab_5b0350 = &re::global<int>(0x5b0350);
 char* const g_asctime_buf_5caa08 = &re::global<char>(0x5caa08);
-const char* const g_day_names_55cee8 = &re::global<const char>(0x55cee8);    // "SunMonTueWedThuFriSat"
-const char* const g_month_names_55cf00 = &re::global<const char>(0x55cf00);  // "JanFebMar..."
-const char* const g_exp_template_55cb10 = &re::global<const char>(0x55cb10);  // "e+000"
-const char* const g_str_55cad0 = &re::global<const char>(0x55cad0);           // Vorsatz vor Namen ohne Pfad
+const char* const g_day_names_55cee8 = &re::global<const char>(0x55cee8);         // "SunMonTueWedThuFriSat"
+const char* const g_month_names_55cf00 = &re::global<const char>(0x55cf00);       // "JanFebMar..."
+const char* const g_exp_template_55cb10 = &re::global<const char>(0x55cb10);      // "e+000"
+const char* const g_str_55cad0 = &re::global<const char>(0x55cad0);               // Vorsatz vor Namen ohne Pfad
 const char* const* const g_exec_ext_5ada30 = &re::global<const char*>(0x5ada30);  // 4 Endungen, von hinten probiert
 int* const g_osfile_table = reinterpret_cast<int*>(0x86b1e0);
 unsigned& g_osfile_count = re::global<unsigned>(0x86b2e0);
@@ -722,8 +736,8 @@ int __cdecl crt_loctotime_5512ea(int yr, int mo, int dy, int hr, int mn, int sec
     int yday = g_daytab_5b0350[mo - 1] + dy;
     if ((y & 3) == 0 && mo > 2) ++yday;
     crt_fn_557035();
-    const uint32_t days = static_cast<uint32_t>(y) * 0x16d + static_cast<uint32_t>(yday) +
-                          static_cast<uint32_t>((y - 1) >> 2);
+    const uint32_t days =
+        static_cast<uint32_t>(y) * 0x16d + static_cast<uint32_t>(yday) + static_cast<uint32_t>((y - 1) >> 2);
     uint32_t t = (days * 24 + static_cast<uint32_t>(hr)) * 60;
     t = (t + static_cast<uint32_t>(mn)) * 60;
     t += static_cast<uint32_t>(g_timezone_5b0268) + static_cast<uint32_t>(sec) + 0x7c558180u;
@@ -842,7 +856,7 @@ __declspec(naked) void crt_two_arg_error_handling_552070() {
         mov dword ptr [ebp - 0x10], eax
         mov eax, dword ptr [ebp + 0x1c]
         mov dword ptr [ebp - 0xc], eax
-        // ab hier Kopie des gemeinsamen Körpers 0x552090 bis 0x5520c2 von 0x552087 (Welle 26)
+            // ab hier Kopie des gemeinsamen Körpers 0x552090 bis 0x5520c2 von 0x552087 (Welle 26)
         fstp qword ptr [ebp - 0x8]
         mov dword ptr [ebp - 0x1c], ecx
         mov eax, dword ptr [ebp + 0x10]

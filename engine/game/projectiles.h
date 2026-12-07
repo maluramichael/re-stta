@@ -9,8 +9,8 @@
 //   wie float_pair_step_4a5660, Ereignisse UnitDamaged, UnitKilled, Tod mit killer, Zustand Dying und Animation Die).
 //   WeaponSystem (game/weapons.h) ruft sie für Sofortschüsse und Nahkampf, tick für Geschosse.
 //
-// Zustand, den Unit nicht trägt (Panzerung, Treffsicherheit, Sichtweite), hält diese Klasse je Kennung. Die Werte kommen
-// aus CombatValuesFn (Soldaten: Werteblock aus dem Zug, Integration) oder sonst aus der Attributzeile des Typs.
+// Zustand, den Unit nicht trägt (Panzerung, Treffsicherheit, Sichtweite), hält diese Klasse je Kennung. Die Werte
+// kommen aus CombatValuesFn (Soldaten: Werteblock aus dem Zug, Integration) oder sonst aus der Attributzeile des Typs.
 //
 // Phase: tick in Phase A (Bewegung und Geschosse, architektur.md 14 Verbindungen 2), draw in der Welt-Ebene nach den
 // Einheiten.
@@ -89,20 +89,20 @@ struct Projectile {
     units::UnitId owner = units::kNoUnit;   // Schütze
     units::UnitId target = units::kNoUnit;  // Ziel beim Abschuss (Homing: verfolgt)
     vec3 position;
-    vec3 velocity;           // m/s (Ballistic: Startgeschwindigkeit samt vz)
-    float gravity = 0.0f;    // m/s² nach unten
-    float age = 0.0f;        // s
-    float lifetime = 0.0f;   // s; danach zerfällt es ohne Treffer
-    float radius = 0.1f;     // m, Treffer gegen Einheitenkreise
+    vec3 velocity;          // m/s (Ballistic: Startgeschwindigkeit samt vz)
+    float gravity = 0.0f;   // m/s² nach unten
+    float age = 0.0f;       // s
+    float lifetime = 0.0f;  // s; danach zerfällt es ohne Treffer
+    float radius = 0.1f;    // m, Treffer gegen Einheitenkreise
     Interpolated<vec3> draw_position;
     // Seit Welle 8.
     ProjectileFlight flight = ProjectileFlight::Straight;
-    vec3 start;                    // Ballistic: Abschusspunkt (0x453ec0 +0x14)
-    vec3 aim;                      // Ballistic: Zielpunkt (+0x44)
-    float flight_time = 0.0f;      // Ballistic: Abstand / SPD (+0x58)
-    float speed = 0.0f;            // Homing: m/s (2 · SPD), Rocket: SPD mal 0,2777778
+    vec3 start;                            // Ballistic: Abschusspunkt (0x453ec0 +0x14)
+    vec3 aim;                              // Ballistic: Zielpunkt (+0x44)
+    float flight_time = 0.0f;              // Ballistic: Abstand / SPD (+0x58)
+    float speed = 0.0f;                    // Homing: m/s (2 · SPD), Rocket: SPD mal 0,2777778
     units::UnitId holds = units::kNoUnit;  // Homing: gefangener Bug (Netz hängt an ihm)
-    float net_health = 0.0f;       // Homing: Gesundheit des Netzes nach dem Fang
+    float net_health = 0.0f;               // Homing: Gesundheit des Netzes nach dem Fang
 };
 
 // Abschuss eines Geschosses.
@@ -128,11 +128,11 @@ struct CaptureState {
     units::UnitId bug = units::kNoUnit;
     units::TypeId bug_type = units::kNoType;
     units::UnitId shooter = units::kNoUnit;
-    uint32_t net = 0;            // Kennung des Netzes (Projectile::id)
-    bool net_alive = true;       // Netz noch da (Gesundheit > 0)
-    bool collected = false;      // vom Fangschiff abgeholt (0x91f, CaptureCollected)
+    uint32_t net = 0;               // Kennung des Netzes (Projectile::id)
+    bool net_alive = true;          // Netz noch da (Gesundheit > 0)
+    bool collected = false;         // vom Fangschiff abgeholt (0x91f, CaptureCollected)
     bool pickup_requested = false;  // Sequenz des Fangschiffs angefordert (0xf13)
-    int32_t sequence = 0;        // Kennung der angeforderten Sequenz (SequenceStart a)
+    int32_t sequence = 0;           // Kennung der angeforderten Sequenz (SequenceStart a)
     uint64_t captured_tick = 0;
 };
 
@@ -148,20 +148,20 @@ struct ShotVisual {
 
 // Ergebnis eines Treffers.
 struct DamageResult {
-    bool applied = false;   // Schaden angerechnet (compute_hit lieferte true und apply)
-    bool killed = false;    // in diesem Treffer getötet
+    bool applied = false;  // Schaden angerechnet (compute_hit lieferte true und apply)
+    bool killed = false;   // in diesem Treffer getötet
     float d_health = 0.0f;
     float d_armor = 0.0f;
 };
 
 // Zählungen für Log und Debug-Schnittstelle.
 struct CombatCounters {
-    uint64_t hits = 0;              // Treffer mit Schaden (alle Wege)
-    uint64_t kills = 0;             // Tote durch apply_damage
-    uint64_t projectiles = 0;       // abgefeuerte Geschosse
-    uint64_t projectile_hits = 0;   // Geschosse, die eine Einheit trafen
-    uint64_t world_hits = 0;        // Geschosse, die die Welt trafen
-    uint64_t expired = 0;           // Geschosse ohne Treffer zerfallen
+    uint64_t hits = 0;             // Treffer mit Schaden (alle Wege)
+    uint64_t kills = 0;            // Tote durch apply_damage
+    uint64_t projectiles = 0;      // abgefeuerte Geschosse
+    uint64_t projectile_hits = 0;  // Geschosse, die eine Einheit trafen
+    uint64_t world_hits = 0;       // Geschosse, die die Welt trafen
+    uint64_t expired = 0;          // Geschosse ohne Treffer zerfallen
 };
 
 class ProjectileSystem {
@@ -183,8 +183,8 @@ public:
     // Explosionszentrum (Sofortschüsse 0) auf target. shooter ist der Träger (Ereignisse, killer). frame_seconds wie
     // frame_seconds_avg (Dauerschaden bei SPD 0). Einzige Stelle, die Gesundheit, Tod und killer schreibt.
     DamageResult apply_damage(units::UnitList& units, EventQueue& events, units::TypeId source_type,
-                              units::UnitId shooter, vec3 source_position, units::Unit& target, float distance,
-                              vec3 at, vec3 dir, float frame_seconds, uint64_t tick);
+                              units::UnitId shooter, vec3 source_position, units::Unit& target, float distance, vec3 at,
+                              vec3 dir, float frame_seconds, uint64_t tick);
 
     uint32_t launch(const LaunchParams& p, uint64_t tick);
     void add_visual(const ShotVisual& v) { visuals_.push_back(v); }

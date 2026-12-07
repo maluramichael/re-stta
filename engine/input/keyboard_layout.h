@@ -23,7 +23,9 @@ enum class Layout { English, German };
 
 Layout layout_from_locale_index(int index);
 
-inline uint8_t key_index(Key k) { return static_cast<uint8_t>(k); }
+inline uint8_t key_index(Key k) {
+    return static_cast<uint8_t>(k);
+}
 
 // Zeichen (cp1252) für Positionscode und Umschalt; 0 = kein Zeichen. Codes ab 0x80 (erweiterte Tasten) und der
 // Ziffernblock außer * (0x37) ergeben 0, wie in den Tabellen des Originals (0x560c40, belegte Codes bis 0x39).

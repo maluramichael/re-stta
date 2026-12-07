@@ -38,8 +38,10 @@ constexpr size_t kFormationMaxUnits = 0x18;
 constexpr uint32_t kAttrFemale = 0x2;
 
 void emit(const SpawnContext& ctx, const std::string& line) {
-    if (ctx.log) ctx.log(line);
-    else log::info("%s", line.c_str());
+    if (ctx.log)
+        ctx.log(line);
+    else
+        log::info("%s", line.c_str());
 }
 
 void diagnose(const SpawnContext& ctx, std::string code, std::string text) {
@@ -68,9 +70,7 @@ vec3 grounded(const SpawnContext& ctx, vec3 p) {
 struct Rotation {
     vec3 axis{0.0f, 0.0f, 1.0f};
     float c = 1.0f, s = 0.0f;
-    vec3 apply(vec3 v) const {
-        return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0f - c));
-    }
+    vec3 apply(vec3 v) const { return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0f - c)); }
 };
 Rotation rotation_between(vec3 a, vec3 b) {
     Rotation r;
@@ -112,9 +112,9 @@ UnitId add_unit(UnitList& units, Unit u, SpawnReport* report) {
 // Tabellen und Hilfen
 
 std::span<const FeatureRule> feature_rules() {
-    // mission_object_callbacks_register_4f0df0: Klassennamen 0x565b74, 0x5855d4, 0x5855c8, 0x5855b4, 0x5855a8, 0x585598,
-    // 0x58558c; Partei über Nachricht 0x124 "Computer" (0x56107c) bzw. send_11b_49adc0 (Mensch). GeoThermalGenerator
-    // nimmt den Besitzer der vorigen Zeile weiter (l[2] bleibt send_11b).
+    // mission_object_callbacks_register_4f0df0: Klassennamen 0x565b74, 0x5855d4, 0x5855c8, 0x5855b4, 0x5855a8,
+    // 0x585598, 0x58558c; Partei über Nachricht 0x124 "Computer" (0x56107c) bzw. send_11b_49adc0 (Mensch).
+    // GeoThermalGenerator nimmt den Besitzer der vorigen Zeile weiter (l[2] bleibt send_11b).
     static constexpr FeatureRule kRules[] = {
         {"TelePort Gate", 0x3f, Side::Computer},
         {"Twin50 Base", 0xc6, Side::Human},
@@ -169,17 +169,18 @@ Unit make_unit(TypeId type, Side side, vec3 p, float yaw, const SpawnContext& ct
     u.side = side;
     if (const game::units::AttrRecord* a = ctx.attr.find(type)) {
         // HP +0x44 -> Einheit +0x84 (Kopf von units.h).
-        // ABWEICHUNG (offen): Waffentypen als Einheit (Twin50 0xc6, Twin80 0xc7: HP-Spalte ist der Schaden, -30 und -40)
-        // und Spezialisten-Zeilen (z.B. 116 TERRAN_COMBATENG: HP 0, nur Zuschlag zum Grundtyp) haben keine positive
-        // Gesundheit. Wo das Original die Gesundheit solcher Einheiten hernimmt, ist nicht gelesen; hier bleibt die
-        // Vorgabe 1, damit sie nicht schon beim Anlegen als tot gelten.
+        // ABWEICHUNG (offen): Waffentypen als Einheit (Twin50 0xc6, Twin80 0xc7: HP-Spalte ist der Schaden, -30 und
+        // -40) und Spezialisten-Zeilen (z.B. 116 TERRAN_COMBATENG: HP 0, nur Zuschlag zum Grundtyp) haben keine
+        // positive Gesundheit. Wo das Original die Gesundheit solcher Einheiten hernimmt, ist nicht gelesen; hier
+        // bleibt die Vorgabe 1, damit sie nicht schon beim Anlegen als tot gelten.
         if (a->stats.hp > 0.0f) {
             u.health = a->stats.hp;
             u.max_health = a->stats.hp;
         } else if (u.kind == UnitKind::Soldier) {
-            // Integration Welle 9 (Befund w9-c1m2): Spezialistenzeilen der Soldaten (z.B. 120 TERRAN_MEDIC: HP 0, SPD 0)
-            // sind Zuschläge zum Grundtyp. unit_new_4aef70 legt den Soldaten mit Grundtyp 122 an, add_slot_block_4b1470
-            // addiert die Zeile des Spezialisten; ohne das stand ein Sanitäter mit Tempo 0 und Gesundheit 1.
+            // Integration Welle 9 (Befund w9-c1m2): Spezialistenzeilen der Soldaten (z.B. 120 TERRAN_MEDIC: HP 0, SPD
+            // 0) sind Zuschläge zum Grundtyp. unit_new_4aef70 legt den Soldaten mit Grundtyp 122 an,
+            // add_slot_block_4b1470 addiert die Zeile des Spezialisten; ohne das stand ein Sanitäter mit Tempo 0 und
+            // Gesundheit 1.
             if (const game::units::AttrRecord* base = ctx.attr.find(game::units::kDefaultSoldierType)) {
                 const float hp = base->stats.hp + a->stats.hp;
                 if (hp > 0.0f) {
@@ -196,7 +197,8 @@ Unit make_unit(TypeId type, Side side, vec3 p, float yaw, const SpawnContext& ct
     if (const game::units::TypeEntry* e = ctx.types.entry(type)) {
         if (const std::optional<game::units::AnimsRule> rule = game::units::anims_rule(type, e->class_id)) {
             bool female = false;
-            if (const game::units::AttrRecord* m = ctx.attr.find(rule->model_type)) female = (m->flags & kAttrFemale) != 0;
+            if (const game::units::AttrRecord* m = ctx.attr.find(rule->model_type))
+                female = (m->flags & kAttrFemale) != 0;
             u.model = game::units::anims_model_path(*rule, ctx.types.entries(), female);
         }
     }
@@ -216,14 +218,14 @@ int spawn_placement(UnitList& units, const SpawnContext& ctx, SpawnReport* repor
         const PlacementUnit& pu = files.placement->units[index];
         if (!game::units::valid_type(pu.type)) {
             // Der Leser legt unbekannte Typen nicht an (placement.unknown_type); hier nur zur Sicherheit.
-            diagnose(ctx, "mission.spawn_type", "Platzierung Zeile " + std::to_string(pu.line) + ": Typ " +
-                                                    pu.type_name + " unbekannt");
+            diagnose(ctx, "mission.spawn_type",
+                     "Platzierung Zeile " + std::to_string(pu.line) + ": Typ " + pu.type_name + " unbekannt");
             if (report) ++report->failed;
             continue;
         }
         const TypeId type = static_cast<TypeId>(pu.type);
-        Unit u = make_unit(type, side_from_mask(pu.owner_mask), pu.position, yaw_from_direction(placement_facing(pu.facing)),
-                           ctx);
+        Unit u = make_unit(type, side_from_mask(pu.owner_mask), pu.position,
+                           yaw_from_direction(placement_facing(pu.facing)), ctx);
         if (const MissionDataFile* df = data_file_of(files, pu)) {
             const UnitData& d = df->unit;
             if (d.label) u.label = *d.label;
@@ -231,8 +233,8 @@ int spawn_placement(UnitList& units, const SpawnContext& ctx, SpawnReport* repor
             // Flags der Laufzeiteinheit ist eine Festlegung der Engine.
             if (d.dormant && *d.dormant) u.flags |= game::units::UnitAsleep;
             if (d.visible && !*d.visible) u.flags |= game::units::UnitHidden;
-            // ORIGINAL: plparse_scale_493570 multipliziert nur die Gesundheit +0x84 und nur, wenn die Einheit beim Lesen
-            // der nächsten P-Zeile entsteht (PlacementUnit::runs_hp_scale).
+            // ORIGINAL: plparse_scale_493570 multipliziert nur die Gesundheit +0x84 und nur, wenn die Einheit beim
+            // Lesen der nächsten P-Zeile entsteht (PlacementUnit::runs_hp_scale).
             if (d.hp_scale && pu.runs_hp_scale) u.health *= *d.hp_scale;
         }
         const UnitId id = add_unit(units, std::move(u), report);
@@ -485,8 +487,10 @@ int land_strike_team(UnitList& units, vec3 position, vec3 facing, const ai::Form
             float lo = 0.0f, hi = 1.0f;
             for (int k = 0; k < 16; ++k) {
                 const float mid = 0.5f * (lo + hi);
-                if (nav->region_at(ground_at(lead + (p - lead) * mid))) lo = mid;
-                else hi = mid;
+                if (nav->region_at(ground_at(lead + (p - lead) * mid)))
+                    lo = mid;
+                else
+                    hi = mid;
             }
             p = ground_at(lead + (p - lead) * lo);
         }
@@ -556,36 +560,49 @@ world::GameCamera::MembersFn camera_members(const UnitList& units) {
 
 std::string_view unit_kind_name(UnitKind kind) {
     switch (kind) {
-        case UnitKind::Soldier: return "soldat";
-        case UnitKind::Bug: return "bug";
-        case UnitKind::Vehicle: return "fahrzeug";
-        case UnitKind::Structure: return "struktur";
-        case UnitKind::Object: return "objekt";
+        case UnitKind::Soldier:
+            return "soldat";
+        case UnitKind::Bug:
+            return "bug";
+        case UnitKind::Vehicle:
+            return "fahrzeug";
+        case UnitKind::Structure:
+            return "struktur";
+        case UnitKind::Object:
+            return "objekt";
     }
     return "?";
 }
 
-std::string_view side_name(Side side) { return side == Side::Human ? "mensch" : "computer"; }
+std::string_view side_name(Side side) {
+    return side == Side::Human ? "mensch" : "computer";
+}
 
 std::string_view order_name(game::units::OrderKind kind) {
     switch (kind) {
-        case game::units::OrderKind::None: return "keiner";
-        case game::units::OrderKind::Move: return "bewegen";
-        case game::units::OrderKind::Attack: return "angreifen";
-        case game::units::OrderKind::Stop: return "halt";
-        case game::units::OrderKind::Hold: return "halten";
-        case game::units::OrderKind::Follow: return "folgen";
+        case game::units::OrderKind::None:
+            return "keiner";
+        case game::units::OrderKind::Move:
+            return "bewegen";
+        case game::units::OrderKind::Attack:
+            return "angreifen";
+        case game::units::OrderKind::Stop:
+            return "halt";
+        case game::units::OrderKind::Hold:
+            return "halten";
+        case game::units::OrderKind::Follow:
+            return "folgen";
     }
     return "?";
 }
 
 std::string unit_flag_names(uint32_t flags) {
     static constexpr std::pair<uint32_t, std::string_view> kNames[] = {
-        {game::units::UnitSelected, "gewählt"},    {game::units::UnitDead, "tot"},
-        {game::units::UnitHidden, "verborgen"},     {game::units::UnitInvulnerable, "unverwundbar"},
-        {game::units::UnitScripted, "skript"},      {game::units::UnitStrikeTeam, "striketeam"},
+        {game::units::UnitSelected, "gewählt"},      {game::units::UnitDead, "tot"},
+        {game::units::UnitHidden, "verborgen"},      {game::units::UnitInvulnerable, "unverwundbar"},
+        {game::units::UnitScripted, "skript"},       {game::units::UnitStrikeTeam, "striketeam"},
         {game::units::UnitNoSelect, "nichtwählbar"}, {game::units::UnitLeader, "leutnant"},
-        {game::units::UnitAsleep, "schläft"},       {game::units::UnitCameraGroup, "kamera"},
+        {game::units::UnitAsleep, "schläft"},        {game::units::UnitCameraGroup, "kamera"},
     };
     std::string s;
     uint32_t rest = flags;
@@ -608,35 +625,52 @@ namespace {
 
 std::string_view state_name(game::units::UnitState s) {
     switch (s) {
-        case game::units::UnitState::Idle: return "ruht";
-        case game::units::UnitState::Moving: return "bewegt";
-        case game::units::UnitState::Attacking: return "greift an";
-        case game::units::UnitState::Dying: return "stirbt";
-        case game::units::UnitState::Dead: return "tot";
+        case game::units::UnitState::Idle:
+            return "ruht";
+        case game::units::UnitState::Moving:
+            return "bewegt";
+        case game::units::UnitState::Attacking:
+            return "greift an";
+        case game::units::UnitState::Dying:
+            return "stirbt";
+        case game::units::UnitState::Dead:
+            return "tot";
     }
     return "?";
 }
 
 std::string_view behaviour_name(game::units::Behaviour b) {
     switch (b) {
-        case game::units::Behaviour::Normal: return "normal";
-        case game::units::Behaviour::Stealth: return "stealth";
-        case game::units::Behaviour::Aggressive: return "aggressive";
-        case game::units::Behaviour::Berserk: return "berserk";
+        case game::units::Behaviour::Normal:
+            return "normal";
+        case game::units::Behaviour::Stealth:
+            return "stealth";
+        case game::units::Behaviour::Aggressive:
+            return "aggressive";
+        case game::units::Behaviour::Berserk:
+            return "berserk";
     }
     return "?";
 }
 
 std::string_view anim_name(game::units::UnitAnim a) {
     switch (a) {
-        case game::units::UnitAnim::Idle: return "idle";
-        case game::units::UnitAnim::Walk: return "walk";
-        case game::units::UnitAnim::Run: return "run";
-        case game::units::UnitAnim::Fire: return "fire";
-        case game::units::UnitAnim::Hit: return "hit";
-        case game::units::UnitAnim::Die: return "die";
-        case game::units::UnitAnim::Dead: return "dead";
-        case game::units::UnitAnim::Special: return "special";
+        case game::units::UnitAnim::Idle:
+            return "idle";
+        case game::units::UnitAnim::Walk:
+            return "walk";
+        case game::units::UnitAnim::Run:
+            return "run";
+        case game::units::UnitAnim::Fire:
+            return "fire";
+        case game::units::UnitAnim::Hit:
+            return "hit";
+        case game::units::UnitAnim::Die:
+            return "die";
+        case game::units::UnitAnim::Dead:
+            return "dead";
+        case game::units::UnitAnim::Special:
+            return "special";
     }
     return "?";
 }
@@ -672,10 +706,9 @@ void UnitDebug::register_debug(debug::Registry& registry) {
         registry, registry.add("unit", "unit ID|LABEL: alle Felder einer Einheit",
                                [this](const debug::Args& a, debug::Output& out) { return cmd_unit(a, out); }));
     reg_target_ = debug::Registration(
-        registry, registry.add_target("unit", "unit:LABEL|ID|NAME: Bildschirmpunkt einer Einheit",
-                                      [this](std::string_view name, std::string& error) {
-                                          return resolve(name, error);
-                                      }));
+        registry,
+        registry.add_target("unit", "unit:LABEL|ID|NAME: Bildschirmpunkt einer Einheit",
+                            [this](std::string_view name, std::string& error) { return resolve(name, error); }));
 }
 
 std::string_view UnitDebug::name_of(UnitId id) const {
@@ -710,17 +743,20 @@ debug::Outcome UnitDebug::cmd_units(const debug::Args& args, debug::Output& out)
     int alive[2] = {0, 0}, dead[2] = {0, 0};
     units_.for_each([&](const Unit& u) {
         const std::string_view name = name_of(u.id);
-        out.print("%u label=%s name=%.*s typ=%s art=%.*s partei=%.*s lage=%s gesundheit=%.1f/%.1f auftrag=%.*s "
-                  "flags=%s",
-                  u.id, u.label.empty() ? "-" : u.label.c_str(), static_cast<int>(name.empty() ? 1 : name.size()),
-                  name.empty() ? "-" : name.data(), short_type(types_, u.type).c_str(),
-                  static_cast<int>(unit_kind_name(u.kind).size()), unit_kind_name(u.kind).data(),
-                  static_cast<int>(side_name(u.side).size()), side_name(u.side).data(), vec_text(u.position).c_str(),
-                  u.health, u.max_health, static_cast<int>(order_name(u.order.kind).size()),
-                  order_name(u.order.kind).data(), unit_flag_names(u.flags).c_str());
+        out.print(
+            "%u label=%s name=%.*s typ=%s art=%.*s partei=%.*s lage=%s gesundheit=%.1f/%.1f auftrag=%.*s "
+            "flags=%s",
+            u.id, u.label.empty() ? "-" : u.label.c_str(), static_cast<int>(name.empty() ? 1 : name.size()),
+            name.empty() ? "-" : name.data(), short_type(types_, u.type).c_str(),
+            static_cast<int>(unit_kind_name(u.kind).size()), unit_kind_name(u.kind).data(),
+            static_cast<int>(side_name(u.side).size()), side_name(u.side).data(), vec_text(u.position).c_str(),
+            u.health, u.max_health, static_cast<int>(order_name(u.order.kind).size()), order_name(u.order.kind).data(),
+            unit_flag_names(u.flags).c_str());
         const int s = u.side == Side::Human ? 0 : 1;
-        if (u.alive()) ++alive[s];
-        else ++dead[s];
+        if (u.alive())
+            ++alive[s];
+        else
+            ++dead[s];
     });
     out.print("mensch: %d lebend, %d tot", alive[0], dead[0]);
     out.print("computer: %d lebend, %d tot", alive[1], dead[1]);

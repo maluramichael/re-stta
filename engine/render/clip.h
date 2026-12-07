@@ -45,7 +45,9 @@ Plane plane_through(vec3 normal, vec3 point);
 float plane_distance(const Plane& plane, vec3 p);
 
 // Innen heißt Abstand >= 0; NaN zählt als außen (FCOMP mit C0 bei "kleiner" und "ungeordnet").
-constexpr bool plane_inside(float distance) { return distance >= 0.0f; }
+constexpr bool plane_inside(float distance) {
+    return distance >= 0.0f;
+}
 
 // ---------------------------------------------------------------- Farbkanäle
 

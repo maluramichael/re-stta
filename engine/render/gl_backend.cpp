@@ -56,21 +56,33 @@ void main() {
 
 GLenum gl_factor(BlendFactor f) {
     switch (f) {
-    case BlendFactor::Zero: return GL_ZERO;
-    case BlendFactor::One: return GL_ONE;
-    case BlendFactor::SrcColor: return GL_SRC_COLOR;
-    case BlendFactor::OneMinusSrcColor: return GL_ONE_MINUS_SRC_COLOR;
-    case BlendFactor::SrcAlpha: return GL_SRC_ALPHA;
-    case BlendFactor::OneMinusSrcAlpha: return GL_ONE_MINUS_SRC_ALPHA;
-    case BlendFactor::DstAlpha: return GL_DST_ALPHA;
-    case BlendFactor::OneMinusDstAlpha: return GL_ONE_MINUS_DST_ALPHA;
-    case BlendFactor::DstColor: return GL_DST_COLOR;
-    case BlendFactor::OneMinusDstColor: return GL_ONE_MINUS_DST_COLOR;
+        case BlendFactor::Zero:
+            return GL_ZERO;
+        case BlendFactor::One:
+            return GL_ONE;
+        case BlendFactor::SrcColor:
+            return GL_SRC_COLOR;
+        case BlendFactor::OneMinusSrcColor:
+            return GL_ONE_MINUS_SRC_COLOR;
+        case BlendFactor::SrcAlpha:
+            return GL_SRC_ALPHA;
+        case BlendFactor::OneMinusSrcAlpha:
+            return GL_ONE_MINUS_SRC_ALPHA;
+        case BlendFactor::DstAlpha:
+            return GL_DST_ALPHA;
+        case BlendFactor::OneMinusDstAlpha:
+            return GL_ONE_MINUS_DST_ALPHA;
+        case BlendFactor::DstColor:
+            return GL_DST_COLOR;
+        case BlendFactor::OneMinusDstColor:
+            return GL_ONE_MINUS_DST_COLOR;
     }
     return GL_ONE;
 }
 
-float channel(uint8_t c) { return static_cast<float>(c) / 255.0f; }
+float channel(uint8_t c) {
+    return static_cast<float>(c) / 255.0f;
+}
 
 }  // namespace
 
@@ -284,8 +296,10 @@ void GlBackend::set_state(const BlendState& state, bool cull_cw) {
             glDisable(GL_POLYGON_OFFSET_FILL);
             glDisable(GL_POLYGON_OFFSET_LINE);
         }
-        if (cull_cw) glEnable(GL_CULL_FACE);
-        else glDisable(GL_CULL_FACE);
+        if (cull_cw)
+            glEnable(GL_CULL_FACE);
+        else
+            glDisable(GL_CULL_FACE);
         const bool params_change = !state_valid_ || state.wrap != state_.wrap || state.filter != state_.filter ||
                                    state.mipmaps != state_.mipmaps;
         state_ = state;
@@ -365,8 +379,7 @@ void GlBackend::draw_indexed(unsigned mode, size_t per_primitive, std::span<cons
 
     // Streaming: Inhalt je Aufruf neu, glBufferData mit GL_STREAM_DRAW gibt dem Treiber jedes Mal frischen Speicher.
     gl.BindBuffer(GL_ARRAY_BUFFER, vbo_);
-    gl.BufferData(GL_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(vertices.size_bytes()), vertices.data(),
-                  GL_STREAM_DRAW);
+    gl.BufferData(GL_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(vertices.size_bytes()), vertices.data(), GL_STREAM_DRAW);
     gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo_);
     gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<std::ptrdiff_t>(count * sizeof(uint16_t)), indices.data(),
                   GL_STREAM_DRAW);

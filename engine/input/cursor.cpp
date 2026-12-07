@@ -49,6 +49,8 @@ void HoverTimer::tick(double dt) {
     if (alpha_ > 1.0f) alpha_ = 1.0f;  // 0x55c30c
 }
 
-void HoverTimer::reset() { *this = HoverTimer{}; }
+void HoverTimer::reset() {
+    *this = HoverTimer{};
+}
 
 }  // namespace restta::input

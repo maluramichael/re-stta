@@ -102,7 +102,9 @@ void log_line(ScriptHost& host, const char* fmt, ...) {
     host.log(buf);
 }
 
-std::string dialogue_name(const C1m7Dialogue& d) { return "C1M7_Dialogue_" + std::string(d.tag); }
+std::string dialogue_name(const C1m7Dialogue& d) {
+    return "C1M7_Dialogue_" + std::string(d.tag);
+}
 
 vec3 rotate(vec4 q, vec3 v) {
     const vec3 u{q.x, q.y, q.z};
@@ -116,7 +118,9 @@ float dist_sq(vec3 a, vec3 b) {
 }
 
 // Gieren aus einer Blickrichtung (Unit::yaw, 0 = +x).
-float yaw_of(vec3 dir) { return std::atan2(dir.y, dir.x); }
+float yaw_of(vec3 dir) {
+    return std::atan2(dir.y, dir.x);
+}
 
 // Welle eines Wanzenlochs aus der Notiz seines Knotens ("1_3" -> 1); 0 ohne.
 int bughole_wave(std::string_view label) {
@@ -134,10 +138,10 @@ struct SlotGroup {
     int first, count;
 };
 constexpr SlotGroup kSlotGroups[] = {
-    {"C1M7: Squad1 Slot=%d UnitID=%d set to non-passive", 0, 6},      // 0x575850, +500..+0x20c
-    {"C1M7: Squad2 Slot=%d UnitID=%d set to non-passive", 6, 6},      // 0x57581c, +0x20c..+0x224
-    {"C1M7: Squad3 Slot=%d UnitID=%d set to non-passive", 12, 6},     // 0x5757e8, +0x224..+0x23c
-    {"C1M7: Specialist Slot=%d UnitID=%d set to non-passive", 18, 3}, // 0x5757b0, +0x23c..+0x248
+    {"C1M7: Squad1 Slot=%d UnitID=%d set to non-passive", 0, 6},       // 0x575850, +500..+0x20c
+    {"C1M7: Squad2 Slot=%d UnitID=%d set to non-passive", 6, 6},       // 0x57581c, +0x20c..+0x224
+    {"C1M7: Squad3 Slot=%d UnitID=%d set to non-passive", 12, 6},      // 0x5757e8, +0x224..+0x23c
+    {"C1M7: Specialist Slot=%d UnitID=%d set to non-passive", 18, 3},  // 0x5757b0, +0x23c..+0x248
 };
 
 }  // namespace
@@ -193,9 +197,15 @@ void C1m7Script::on_event(ScriptHost& host, const GameEvent& e) {
                 e.text.compare(0, kSignalNodePrefix.size(), kSignalNodePrefix) == 0)
                 on_node(host, e.unit, std::string_view(e.text).substr(kSignalNodePrefix.size()));
             break;
-        case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
-        case EventKind::UnitKilled: on_unit_killed(host, e); break;
-        case EventKind::UnitAwake: log_line(host, "C1M7: Terran awake UnitID=%u", e.unit); break;  // 0x575100 (0x927)
+        case EventKind::DialogueFinished:
+            on_dialogue_finished(host, e);
+            break;
+        case EventKind::UnitKilled:
+            on_unit_killed(host, e);
+            break;
+        case EventKind::UnitAwake:
+            log_line(host, "C1M7: Terran awake UnitID=%u", e.unit);
+            break;  // 0x575100 (0x927)
         case EventKind::SequenceEnded: {
             const C1m7Sequence* q = c1m7_sequence(e.a);
             if (q && (e.text.empty() || files::iequals(e.text, q->path))) on_sequence_end(host, e.a);
@@ -208,9 +218,11 @@ void C1m7Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (!(bits_ & kC1m7BitBoatLanded)) on_boat_landed(host);
             break;
         case EventKind::UnitRetrieved:
-            if (std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end()) retrieved_.push_back(e.unit);
+            if (std::find(retrieved_.begin(), retrieved_.end(), e.unit) == retrieved_.end())
+                retrieved_.push_back(e.unit);
             break;
-        default: break;  // u. a. DropshipLanded (Landung über begin_mission) und RetrievalCalled (0x928 ohne Fall)
+        default:
+            break;  // u. a. DropshipLanded (Landung über begin_mission) und RetrievalCalled (0x928 ohne Fall)
     }
 }
 
@@ -302,7 +314,7 @@ void C1m7Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             return;
         case kC1m7Ss7b:
             host.log("C1M7: End dialog C1M7_Dialogue_SS7B (Barrie responds to Zim distress call)");  // 0x574eb4
-            host.log("C1M7: Barrie activates beacon");                                             // 0x574e94
+            host.log("C1M7: Barrie activates beacon");                                               // 0x574e94
             signal(host, kSignalC1m7Marker, kC1m7MarkerZimMap, 2, 0.0f, kNoUnit, v.zim_beacon.p);
             state_ = 3;
             show_objective(host, 3);
@@ -316,7 +328,9 @@ void C1m7Script::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             end();
             return;
         }
-        default: end(); return;  // SS9 und unbekannte: nur Zähler
+        default:
+            end();
+            return;  // SS9 und unbekannte: nur Zähler
     }
 }
 
@@ -434,7 +448,9 @@ void C1m7Script::on_frame(ScriptHost& host, double seconds) {
 void C1m7Script::update(ScriptHost& host, double seconds) {
     const C1m7Values& v = c1m7_values();
     switch (state_) {
-        case 0: begin_mission(host); return;
+        case 0:
+            begin_mission(host);
+            return;
         case 1: {
             if (!(bits_ & kC1m7BitCameraDone)) {
                 const double t = seconds + static_cast<double>(camera_timer_);
@@ -479,7 +495,9 @@ void C1m7Script::update(ScriptHost& host, double seconds) {
             if (!(bits_ & kC1m7BitSs8) && (bits_ & kC1m7BitHaul) && event_timer_ > v.ss7b_seconds)
                 trigger(host, kC1m7BitSs8);
             return;
-        case 4: state_ = 5; return;  // ORIGINAL: kein Weg setzt 4 (0x917 springt von 3 nach 5)
+        case 4:
+            state_ = 5;
+            return;  // ORIGINAL: kein Weg setzt 4 (0x917 springt von 3 nach 5)
         case 5: {
             if (!(bits_ & kC1m7BitFlares)) {
                 const double t = seconds + static_cast<double>(flare_timer_);
@@ -503,7 +521,8 @@ void C1m7Script::update(ScriptHost& host, double seconds) {
             if (!(bits_ & kC1m7BitCompleted) && (bits_ & kC1m7BitEscortsDone) && event_timer_ > v.complete_seconds)
                 trigger(host, kC1m7BitCompleted);
             return;
-        default: return;  // 7: angehalten bzw. gewonnen
+        default:
+            return;  // 7: angehalten bzw. gewonnen
     }
 }
 
@@ -647,7 +666,8 @@ void C1m7Script::trigger(ScriptHost& host, uint32_t ev) {
             state_ = 7;
             camera_end(host);  // ABWEICHUNG: Halt 3 frei (Kopf)
             break;
-        default: return;
+        default:
+            return;
     }
     event_timer_ = 0.0f;
 }
@@ -669,7 +689,7 @@ void C1m7Script::show_objective(ScriptHost& host, int n) {
 // c1m7_begin_mission_4d1380
 void C1m7Script::begin_mission(ScriptHost& host) {
     const C1m7Values& v = c1m7_values();
-    host.log("C1M7: Begin mission");  // 0x5753e4
+    host.log("C1M7: Begin mission");                                                  // 0x5753e4
     on_dropship_landed(host, host.node_position(kC1m7LandingZone).value_or(vec3{}));  // 0x915 an sich selbst
     host.play_effect(v.landing_sound);
     find_drip_nodes(host);
@@ -729,10 +749,10 @@ void C1m7Script::find_troopers(ScriptHost& host) {
         if (!u) continue;
         if (u->type == static_cast<game::units::TypeId>(v.desilva_type)) {
             desilva_ = id;
-            u->flags |= game::units::UnitAsleep;                         // 0x225 mit 1 (SetDormant, L_427bf8)
+            u->flags |= game::units::UnitAsleep;  // 0x225 mit 1 (SetDormant, L_427bf8)
             unit_message(host, id, 0x41c, 0xc0000);
             unit_message(host, id, 0x226, 1);
-            u->flags |= game::units::UnitHidden;                         // 0x228 mit 0 (Visible aus, L_427cfa)
+            u->flags |= game::units::UnitHidden;  // 0x228 mit 0 (Visible aus, L_427cfa)
             continue;
         }
         if (files::iequals(u->label, kC1m7Zim)) {
@@ -746,8 +766,10 @@ void C1m7Script::find_troopers(ScriptHost& host) {
             // Grenzprüfung; Nummern außerhalb 0..5 werden übergangen.
             const int i = static_cast<int>(std::strtol(u->label.c_str() + kC1m7Troop.size(), nullptr, 0));
             log_line(host, "C1M7: Found Sigma5 trooper <%s> UnitID=%u", u->label.c_str(), id);  // 0x575314
-            if (i == 0) zim_ = id;
-            else if (i >= 1 && i <= 5) troops_[i - 1] = id;
+            if (i == 0)
+                zim_ = id;
+            else if (i >= 1 && i <= 5)
+                troops_[i - 1] = id;
             continue;
         }
         if (files::iequals(u->label, kC1m7Escort)) {
@@ -762,13 +784,15 @@ void C1m7Script::find_troopers(ScriptHost& host) {
 // c1m7_init_event_icons_4d0e50: Symbol Art 2 an SS6 (+0x6c), Art 0 an RZone (+0x70).
 void C1m7Script::init_event_icons(ScriptHost& host) {
     host.log("C1M7: Initialise Event icons");  // 0x575354
-    signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaIcon, 1, 0.0f, kNoUnit, host.node_position("SS6").value_or(vec3{}));
+    signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaIcon, 1, 0.0f, kNoUnit,
+           host.node_position("SS6").value_or(vec3{}));
     signal(host, kSignalC1m7Marker, kC1m7MarkerRZoneIcon, 1, 0.0f, kNoUnit, rzone_);
 }
 
 // c1m7_init_list_entries_74_4d0ec0: Kartenmarken an SS6 (+0x74) und 0x574ca8 (+0x78).
 void C1m7Script::init_list_entries(ScriptHost& host) {
-    signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaMap, 1, 0.0f, kNoUnit, host.node_position("SS6").value_or(vec3{}));
+    signal(host, kSignalC1m7Marker, kC1m7MarkerDeSilvaMap, 1, 0.0f, kNoUnit,
+           host.node_position("SS6").value_or(vec3{}));
     signal(host, kSignalC1m7Marker, kC1m7MarkerZimMap, 1, 0.0f, kNoUnit, c1m7_values().zim_beacon.p);
 }
 
@@ -808,7 +832,8 @@ void C1m7Script::make_strike_team_non_passive(ScriptHost& host) {
         for (int i = 0; i < g.count; ++i) {
             UnitId id = kNoUnit;
             host.units().for_each([&](const Unit& u) {
-                if (id == kNoUnit && u.has(game::units::UnitStrikeTeam) && strike_team_place(u) == g.first + i) id = u.id;
+                if (id == kNoUnit && u.has(game::units::UnitStrikeTeam) && strike_team_place(u) == g.first + i)
+                    id = u.id;
             });
             if (id == kNoUnit) continue;
             log_line(host, g.fmt, i, id);
@@ -1011,7 +1036,7 @@ void C1m7Script::units_fade(ScriptHost& host) {
     if (Unit* b = host.units().find(brain_)) {
         b->place(vec3{b->position.x, b->position.y + (troop1_y - brain_y_), b->position.z}, b->yaw);
         const float f = v.brain_exit_y - b->position.y;
-        if (f < v.ss7b_seconds) {  // 0x55c6b8 (17) als Strecke
+        if (f < v.ss7b_seconds) {                              // 0x55c6b8 (17) als Strecke
             brain_fade_ = std::max(0.0f, f * (1.0f / 17.0f));  // 0x55c8a0
             if (!(bits_ & kC1m7BitZimExit)) send_zim_to_exit(host);
         }
@@ -1044,7 +1069,8 @@ void C1m7Script::camera_end(ScriptHost& host) {
 
 // table_instance_new_1f_51ba50(Definition, Darsteller, self): SequenceStart mit dem Index der Tabelle als Kennung.
 void C1m7Script::sequence(ScriptHost& host, int32_t seq, UnitId actor) {
-    if (const C1m7Sequence* q = c1m7_sequence(seq)) (void)start_sequence(host.events(), q->index, q->path, q->flags, actor);
+    if (const C1m7Sequence* q = c1m7_sequence(seq))
+        (void)start_sequence(host.events(), q->index, q->path, q->flags, actor);
 }
 
 // Rückholzone über MISSCONT (Knoten "RZone", Lage +0x38); ohne Knoten keine Zone.
@@ -1189,8 +1215,12 @@ std::string C1m7Script::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m7_script() { return std::make_unique<C1m7Script>(); }
+std::unique_ptr<MissionScript> make_c1m7_script() {
+    return std::make_unique<C1m7Script>();
+}
 
-std::unique_ptr<MissionScript> make_c1m7() { return make_c1m7_script(); }
+std::unique_ptr<MissionScript> make_c1m7() {
+    return make_c1m7_script();
+}
 
 }  // namespace restta::mission::scripts

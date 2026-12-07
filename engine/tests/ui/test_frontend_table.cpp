@@ -1,7 +1,7 @@
 // Datentest der Exe-Tabellen des Front Ends (ui/frontend/frontend_table.h, architektur.md 15): Knopfnamen 0x58bb28
 // und Rahmenliste 0x58b948 Zeile für Zeile gegen StarshipTroopers.exe (Nvidia-Stand).
-#include "../test.h"
 #include "../exe_image.h"
+#include "../test.h"
 
 #include "assets/b2d.h"
 #include "core/files.h"
@@ -192,8 +192,8 @@ TEST("ui: frontend_table Seit Welle 8: Medaillen, Teilrahmen der Ausrüstung und
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
     CHECK_EQ(exe.cstring(0x56d400), std::string(fe::kMedalIcons));
-    // Lagentabelle 0x58af28 (table_resolve_4037b0, 12 Byte: Zeiger, Rahmen, Bild): Medaillen an 29/10..17, Name an 29/18,
-    // Beförderung an 29/50, Bild der Gefallenen an 29/60 aus 30/1..3.
+    // Lagentabelle 0x58af28 (table_resolve_4037b0, 12 Byte: Zeiger, Rahmen, Bild): Medaillen an 29/10..17, Name an
+    // 29/18, Beförderung an 29/50, Bild der Gefallenen an 29/60 aus 30/1..3.
     for (int i = 0; i < 8; ++i) {
         CHECK_EQ(exe.i32(0x58af4c + static_cast<uint32_t>(i) * 12 + 4), static_cast<int32_t>(fe::kFrameMissionResults));
         CHECK_EQ(exe.i32(0x58af4c + static_cast<uint32_t>(i) * 12 + 8), 10 + i);

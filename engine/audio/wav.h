@@ -26,17 +26,17 @@ enum class WavFormat : uint16_t {
 };
 
 struct WavInfo {
-    uint16_t format = 0;         // wFormatTag: 1 PCM, 2 MS ADPCM (andere lehnt parse_wav ab)
-    int channels = 0;            // 1 oder 2
-    int rate = 0;                // Abtastrate in Hz
-    int bits = 0;                // Bit je Sample: PCM 8 oder 16, ADPCM 4
-    int block_align = 0;         // nBlockAlign: PCM Byte je Frame, ADPCM Byte je Block
-    int samples_per_block = 0;   // ADPCM: Frames je vollem Block (wSamplesPerBlock); PCM 1
+    uint16_t format = 0;             // wFormatTag: 1 PCM, 2 MS ADPCM (andere lehnt parse_wav ab)
+    int channels = 0;                // 1 oder 2
+    int rate = 0;                    // Abtastrate in Hz
+    int bits = 0;                    // Bit je Sample: PCM 8 oder 16, ADPCM 4
+    int block_align = 0;             // nBlockAlign: PCM Byte je Frame, ADPCM Byte je Block
+    int samples_per_block = 0;       // ADPCM: Frames je vollem Block (wSamplesPerBlock); PCM 1
     std::vector<adpcm::Coef> coefs;  // ADPCM: Koeffizienten aus fmt (Installation: immer kStandardCoefs)
     bool has_fact = false;
-    uint32_t fact_frames = 0;    // Frames je Kanal laut fact, 0 ohne fact-Block
-    size_t data_offset = 0;      // Anfang der Nutzdaten in der Datei
-    size_t data_size = 0;        // Länge der Nutzdaten, auf das Dateiende begrenzt
+    uint32_t fact_frames = 0;  // Frames je Kanal laut fact, 0 ohne fact-Block
+    size_t data_offset = 0;    // Anfang der Nutzdaten in der Datei
+    size_t data_size = 0;      // Länge der Nutzdaten, auf das Dateiende begrenzt
     // Frames, die die Nutzdaten tragen (ohne Begrenzung durch fact).
     size_t data_frames() const;
     // Frames, die decode_wav liefert: data_frames(), mit fact-Block höchstens fact_frames.

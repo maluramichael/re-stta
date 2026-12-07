@@ -42,12 +42,12 @@ namespace restta::mission {
 // (Tabelle) bzw. w6-ton-einsatz (Abspielen): head = Sprechkopf (Bild), speech = Ton in der Sprachtabelle 0x5a3398,
 // text_line = Locale-Zeile des Untertitels.
 struct DialogueDef {
-    int32_t head = -1;         // +0x00
-    int32_t speech = -1;       // +0x04
-    int32_t text_line = -1;    // +0x08
-    int32_t unknown_0c = -1;   // +0x0c
-    int32_t unknown_10 = -1;   // +0x10
-    int32_t unknown_14 = 0;    // +0x14
+    int32_t head = -1;        // +0x00
+    int32_t speech = -1;      // +0x04
+    int32_t text_line = -1;   // +0x08
+    int32_t unknown_0c = -1;  // +0x0c
+    int32_t unknown_10 = -1;  // +0x10
+    int32_t unknown_14 = 0;   // +0x14
 };
 
 // Platz einer Einheit im Strike-Team 0..20 (Zugplatz +0x1f4 + 4 · Platz, misscont_create_units_4f00e0), -1 ohne.
@@ -70,34 +70,34 @@ inline constexpr std::string_view kSignalNodePrefix = "node:";
 // Neue Einheit oder neues Objekt für ein Skript.
 struct SpawnRequest {
     game::units::TypeId type = game::units::kNoType;  // Typkatalog; kNoType mit model: reines Objekt
-    std::string type_name;   // statt type: "ST_UNIT_TYPE_..." (leer: type gilt)
-    std::string model;       // Modellpfad für Objekte ("Export/Pows/..."), leer = aus dem Typ
+    std::string type_name;                            // statt type: "ST_UNIT_TYPE_..." (leer: type gilt)
+    std::string model;                                // Modellpfad für Objekte ("Export/Pows/..."), leer = aus dem Typ
     game::units::Side side = game::units::Side::Computer;
     vec3 position;
     float yaw = 0.0f;
     std::string label;
-    uint32_t flags = 0;      // zusätzliche units::UnitFlag
+    uint32_t flags = 0;  // zusätzliche units::UnitFlag
 };
 
 // Stand des Einsatzes für HUD, Log und Debug-Schnittstelle (Befehl "objectives").
 struct MissionStatus {
-    std::string level;                  // "C1M1A"
-    std::string script;                 // Name des Skripts, leer ohne
-    int objective = 0;                  // Zielnummer des Skripts (C1M1A +0x48)
-    int objective_line = -1;            // Locale-Zeile des Zieltexts für die HUD-Zeile (0x72b), -1 ohne
-    std::string dialogue;               // laufender Dialog, leer ohne
-    uint32_t hud_enabled = 0xffffffffu; // freigegebene HUD-Knöpfe (Bits wie 0x727 b; Training gibt schrittweise frei)
+    std::string level;                   // "C1M1A"
+    std::string script;                  // Name des Skripts, leer ohne
+    int objective = 0;                   // Zielnummer des Skripts (C1M1A +0x48)
+    int objective_line = -1;             // Locale-Zeile des Zieltexts für die HUD-Zeile (0x72b), -1 ohne
+    std::string dialogue;                // laufender Dialog, leer ohne
+    uint32_t hud_enabled = 0xffffffffu;  // freigegebene HUD-Knöpfe (Bits wie 0x727 b; Training gibt schrittweise frei)
     MissionOutcome outcome = MissionOutcome::Running;
-    std::string outcome_reason;         // "Mission completed", "Mission failed - ..." (Logzeile)
-    double seconds = 0.0;               // Spielzeit seit Beginn des Skripts
+    std::string outcome_reason;  // "Mission completed", "Mission failed - ..." (Logzeile)
+    double seconds = 0.0;        // Spielzeit seit Beginn des Skripts
     // Ergänzung der Vorbereitung von Welle 7 (additiv, Wunsch w6-hud): laufender Sprechkopf für das HUD (Gesicht über
     // DialogueDef::head, Beschriftung über text_line). dialogue_number -1 ohne; gesetzt von
     // MissionController::play_dialogue, gelöscht beim Ende des Dialogs (zusammen mit dialogue).
     int dialogue_number = -1;
     DialogueDef dialogue_def;
-    // Ergänzung der Vorbereitung von Welle 8 (additiv, Wünsche der Skript-Pakete von Welle 7): Zieltext mit Zahl, den das
-    // Skript selbst zusammensetzt (C1M2 "%s %d %s" 0x56dd30 aus 0x292, Zahl, 0x293), cp1252; leer: objective_line gilt.
-    // Gesetzt über ScriptHost::show_objective_text, gelöscht von show_objective.
+    // Ergänzung der Vorbereitung von Welle 8 (additiv, Wünsche der Skript-Pakete von Welle 7): Zieltext mit Zahl, den
+    // das Skript selbst zusammensetzt (C1M2 "%s %d %s" 0x56dd30 aus 0x292, Zahl, 0x293), cp1252; leer: objective_line
+    // gilt. Gesetzt über ScriptHost::show_objective_text, gelöscht von show_objective.
     std::string objective_text;
     // Locale-Zeile des Ergebnistexts für die Nachbesprechung (C1M1B 0x276, C1M1C 0x282 und 0x2b0, C1M4 0x2a5, C1M5
     // 0x2b0; im Original send_72b an das HUD bzw. Feld des Zugs), -1 ohne. Gesetzt über ScriptHost::set_result_text.
@@ -118,12 +118,12 @@ public:
     // ---------------------------------------------------------------- Zustand
     virtual game::units::UnitList& units() = 0;
     virtual game::EventQueue& events() = 0;
-    virtual MsvcRand& rng() = 0;               // eine Instanz je Einsatz (architektur.md 6)
+    virtual MsvcRand& rng() = 0;  // eine Instanz je Einsatz (architektur.md 6)
     virtual const LevelEntry& level() const = 0;
     virtual MissionStatus& status() = 0;
-    virtual nav::NavMesh* nav() = 0;           // nullptr ohne Wegnetz
-    virtual world::World* world() = 0;         // nullptr ohne Karte (Tests)
-    virtual uint64_t tick() const = 0;         // laufender Tick
+    virtual nav::NavMesh* nav() = 0;    // nullptr ohne Wegnetz
+    virtual world::World* world() = 0;  // nullptr ohne Karte (Tests)
+    virtual uint64_t tick() const = 0;  // laufender Tick
 
     // ---------------------------------------------------------------- Einheiten
     // Neue Einheit (Werte aus dem Typkatalog, Ausrüstung, Modell); kNoUnit bei Fehler (Logzeile).

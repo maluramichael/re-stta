@@ -8,7 +8,9 @@ namespace restta::render {
 namespace {
 
 // (c.z · n.z + c.y · n.y) + c.x · n.x wie x87_ambient_minus und x87_light_add.
-float dot_zyx(vec3 c, vec3 n) { return (c.z * n.z + c.y * n.y) + c.x * n.x; }
+float dot_zyx(vec3 c, vec3 n) {
+    return (c.z * n.z + c.y * n.y) + c.x * n.x;
+}
 
 }  // namespace
 
@@ -21,7 +23,9 @@ vec3 view_to_model_negated(const mat4& mv, vec3 v) {
     return r;
 }
 
-vec3 eye_in_model(const mat4& mv) { return view_to_model_negated(mv, vec3{mv.m[12], mv.m[13], mv.m[14]}); }
+vec3 eye_in_model(const mat4& mv) {
+    return view_to_model_negated(mv, vec3{mv.m[12], mv.m[13], mv.m[14]});
+}
 
 ModelLight light_to_model(const mat4& mv, const Light& light) {
     return ModelLight{view_to_model_negated(mv, light.direction), light.intensity, light.colour};

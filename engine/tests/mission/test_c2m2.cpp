@@ -22,9 +22,8 @@ struct Setup {
     Game g;
     UnitId hole = kNoUnit;
     explicit Setup(int engineers = 2) {
-        g.host.nodes = {{"REP1", {1, 1, 0}}, {"REP2", {2, 2, 0}}, {"REP3", {3, 3, 0}},  {"REP4", {4, 4, 0}},
-                        {"REP5", {5, 5, 0}}, {"RZone", {9, 9, 0}}, {"OILW1", {100, 100, 5}},
-                        {"OILW2", {120, 100, 5}}};
+        g.host.nodes = {{"REP1", {1, 1, 0}}, {"REP2", {2, 2, 0}},  {"REP3", {3, 3, 0}},      {"REP4", {4, 4, 0}},
+                        {"REP5", {5, 5, 0}}, {"RZone", {9, 9, 0}}, {"OILW1", {100, 100, 5}}, {"OILW2", {120, 100, 5}}};
         // Pioniere vor Create anlegen: Create zählt sie.
         for (int i = 0; i < 3; ++i) {
             Unit u;

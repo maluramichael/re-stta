@@ -49,11 +49,16 @@ Options parse_args(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
-        if (!std::strcmp(a, "--frames") && i + 1 < argc) o.frames = std::atoi(argv[++i]);
-        else if (!std::strcmp(a, "--background")) o.background = true;
-        else if (!std::strcmp(a, "--capture")) o.capture = true;
-        else if (!std::strcmp(a, "--debug")) o.debug = true;
-        else rlog::warn("Unbekanntes Argument: %s", a);
+        if (!std::strcmp(a, "--frames") && i + 1 < argc)
+            o.frames = std::atoi(argv[++i]);
+        else if (!std::strcmp(a, "--background"))
+            o.background = true;
+        else if (!std::strcmp(a, "--capture"))
+            o.capture = true;
+        else if (!std::strcmp(a, "--debug"))
+            o.debug = true;
+        else
+            rlog::warn("Unbekanntes Argument: %s", a);
     }
     if (o.frames < 1) o.frames = 1;
     return o;
@@ -72,9 +77,12 @@ void check(bool pass, const char* what) {
 
 const char* mode_name(pf::CursorMode m) {
     switch (m) {
-    case pf::CursorMode::Normal: return "Normal";
-    case pf::CursorMode::Hidden: return "Hidden";
-    case pf::CursorMode::Captured: return "Captured";
+        case pf::CursorMode::Normal:
+            return "Normal";
+        case pf::CursorMode::Hidden:
+            return "Hidden";
+        case pf::CursorMode::Captured:
+            return "Captured";
     }
     return "?";
 }
@@ -153,18 +161,23 @@ bool cursor_phases(const Options& opt) {
         pf::Event e;
         while (window.poll_event(e)) {
             switch (e.type) {
-            case pf::EventType::MouseDelta:
-                ++st.deltas;
-                st.sum_dx += e.dx;
-                st.sum_dy += e.dy;
-                if (opt.debug) rlog::info("MouseDelta %d %d", e.dx, e.dy);
-                break;
-            case pf::EventType::MouseMove: ++st.moves; break;
-            case pf::EventType::KeyDown:
-                if (e.key == pf::Key::Escape) running = false;
-                break;
-            case pf::EventType::Quit: running = false; break;
-            default: break;
+                case pf::EventType::MouseDelta:
+                    ++st.deltas;
+                    st.sum_dx += e.dx;
+                    st.sum_dy += e.dy;
+                    if (opt.debug) rlog::info("MouseDelta %d %d", e.dx, e.dy);
+                    break;
+                case pf::EventType::MouseMove:
+                    ++st.moves;
+                    break;
+                case pf::EventType::KeyDown:
+                    if (e.key == pf::Key::Escape) running = false;
+                    break;
+                case pf::EventType::Quit:
+                    running = false;
+                    break;
+                default:
+                    break;
             }
         }
         // Farbe je Modus, damit man beim Probieren sieht, welche Phase läuft.
@@ -388,8 +401,8 @@ void check_capture_messages() {
     check(w.input().down(pf::Key::W) && w.input().down(pf::Key::LeftAlt), "W und Alt gedrückt");
     SendMessageW(h, WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
     std::vector<pf::Event> e = drain(w);
-    const auto wheel = std::find_if(e.begin(), e.end(),
-                                    [](const pf::Event& x) { return x.type == pf::EventType::MouseWheel; });
+    const auto wheel =
+        std::find_if(e.begin(), e.end(), [](const pf::Event& x) { return x.type == pf::EventType::MouseWheel; });
     check(wheel != e.end() && wheel->wheel == 1, "Mausrad: eine Raste");
     SendMessageW(h, WM_ACTIVATE, WA_INACTIVE, 0);
     SendMessageW(h, WM_KILLFOCUS, 0, 0);

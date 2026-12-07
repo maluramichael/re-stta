@@ -12,12 +12,18 @@ namespace {
 
 const char* outcome_text(mission::MissionOutcome o) {
     switch (o) {
-        case mission::MissionOutcome::Running: return "läuft";
-        case mission::MissionOutcome::Won: return "gewonnen";
-        case mission::MissionOutcome::Lost: return "verloren";
-        case mission::MissionOutcome::Aborted: return "abgebrochen";
-        case mission::MissionOutcome::Restart: return "Neustart";
-        case mission::MissionOutcome::LieutenantDead: return "Leutnant tot";
+        case mission::MissionOutcome::Running:
+            return "läuft";
+        case mission::MissionOutcome::Won:
+            return "gewonnen";
+        case mission::MissionOutcome::Lost:
+            return "verloren";
+        case mission::MissionOutcome::Aborted:
+            return "abgebrochen";
+        case mission::MissionOutcome::Restart:
+            return "Neustart";
+        case mission::MissionOutcome::LieutenantDead:
+            return "Leutnant tot";
     }
     return "?";
 }
@@ -59,8 +65,10 @@ Sweep::Sweep(std::vector<SweepLevel> levels, int ticks_per_mission, SweepHooks h
       hooks_(std::move(hooks)) {}
 
 void Sweep::log(std::string_view line) const {
-    if (hooks_.log) hooks_.log(line);
-    else log::info("%.*s", static_cast<int>(line.size()), line.data());
+    if (hooks_.log)
+        hooks_.log(line);
+    else
+        log::info("%.*s", static_cast<int>(line.size()), line.data());
 }
 
 void Sweep::fail(std::string_view line, int code) {
@@ -96,8 +104,10 @@ void Sweep::mission_created(std::string_view level) {
     if (!files::iequals(level, want.name)) {
         // Darf nicht vorkommen (die Engine wählt genau diesen Level); der Lauf zählt trotzdem unter dem erwarteten.
         const std::string w = "Durchlauf: erwartet " + want.name + ", angelegt " + mission_;
-        if (hooks_.log) hooks_.log(w);
-        else log::warn("%s", w.c_str());
+        if (hooks_.log)
+            hooks_.log(w);
+        else
+            log::warn("%s", w.c_str());
     }
     char line[160];
     std::snprintf(line, sizeof line, "Durchlauf: Start %zu/%zu %s", index_ + 1, levels_.size(), want.name.c_str());
@@ -130,15 +140,18 @@ bool Sweep::tick(const game::units::UnitList& units, const game::EventQueue& eve
     const SweepLevel& level = levels_[index_];
     char line[320];
     if (early && ticks_ < target_) {
-        std::snprintf(line, sizeof line, "Durchlauf: %s: Skript meldet Ausgang %s nach %d von %d Ticks, Ende mit Neustart",
+        std::snprintf(line, sizeof line,
+                      "Durchlauf: %s: Skript meldet Ausgang %s nach %d von %d Ticks, Ende mit Neustart",
                       level.name.c_str(), outcome_text(script_outcome), ticks_, target_);
         log(line);
         early_.push_back(level.name);
     }
     const SweepCounts c = count_units(units, in_nav);
     char nav[16];
-    if (c.strike_in_nav >= 0) std::snprintf(nav, sizeof nav, "%d", c.strike_in_nav);
-    else std::snprintf(nav, sizeof nav, "?");
+    if (c.strike_in_nav >= 0)
+        std::snprintf(nav, sizeof nav, "%d", c.strike_in_nav);
+    else
+        std::snprintf(nav, sizeof nav, "?");
     std::snprintf(line, sizeof line,
                   "Durchlauf: %s fertig, %d Ticks, Einheiten %d (Strike-Team %d, davon im Wegnetz %s), Bugs %d, "
                   "Schaden %u, Tote %u, Fehler %llu",
@@ -218,12 +231,18 @@ int Sweep::exit_code(int loop_code) const {
 
 const char* sweep_state_name(Sweep::State s) {
     switch (s) {
-        case Sweep::State::Waiting: return "wartet";
-        case Sweep::State::Loading: return "lädt";
-        case Sweep::State::Running: return "läuft";
-        case Sweep::State::Ending: return "endet";
-        case Sweep::State::Done: return "fertig";
-        case Sweep::State::Failed: return "fehlgeschlagen";
+        case Sweep::State::Waiting:
+            return "wartet";
+        case Sweep::State::Loading:
+            return "lädt";
+        case Sweep::State::Running:
+            return "läuft";
+        case Sweep::State::Ending:
+            return "endet";
+        case Sweep::State::Done:
+            return "fertig";
+        case Sweep::State::Failed:
+            return "fehlgeschlagen";
     }
     return "?";
 }

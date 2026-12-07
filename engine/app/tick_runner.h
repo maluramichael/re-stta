@@ -158,8 +158,8 @@ private:
     std::function<void(uint64_t)> after_tick_;
     std::function<double()> clock_;
     std::function<void()> present_;
-    uint64_t owed_ = 0;       // fällige, noch nicht gerechnete Ticks
-    uint64_t dropped_ = 0;    // verworfene Ticks
+    uint64_t owed_ = 0;        // fällige, noch nicht gerechnete Ticks
+    uint64_t dropped_ = 0;     // verworfene Ticks
     bool reschedule_ = false;  // Tick-Plan beim nächsten Durchlauf neu ansetzen (nach Faktor 0 oder Faktorwechsel)
     bool speed_changed_ = false;
     double last_draw_ = -1.0;  // Zeit des letzten Bildes, < 0: noch keines
@@ -167,9 +167,9 @@ private:
     HookList phases_[kPhaseCount];
     HookList draws_;
     uint32_t next_handle_ = 1;
-    int depth_ = 0;          // laufende Aufrufe von Einhängern (verschachtelt beim Laden aus einer Phase)
-    bool removed_ = false;   // es gibt abgemeldete Einträge, die beim nächsten compact() wegfallen
-    bool settled_ = false;   // settle() während run_due_ticks: keine weiteren Ticks in diesem Durchlauf
+    int depth_ = 0;         // laufende Aufrufe von Einhängern (verschachtelt beim Laden aus einer Phase)
+    bool removed_ = false;  // es gibt abgemeldete Einträge, die beim nächsten compact() wegfallen
+    bool settled_ = false;  // settle() während run_due_ticks: keine weiteren Ticks in diesem Durchlauf
 
     bool paused_ = false;
     bool quit_ = false;

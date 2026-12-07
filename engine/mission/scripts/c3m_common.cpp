@@ -25,7 +25,9 @@ std::string_view c3m_node_note(const GameEvent& e) {
     return text.substr(kSignalNodePrefix.size());
 }
 
-bool c3m_team_member(const Unit& u) { return u.alive() && u.has(game::units::UnitStrikeTeam); }
+bool c3m_team_member(const Unit& u) {
+    return u.alive() && u.has(game::units::UnitStrikeTeam);
+}
 
 void C3mScript::begin(ScriptHost& host) {
     cursor_ = host.events().next_seq();

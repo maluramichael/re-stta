@@ -57,10 +57,10 @@ namespace restta::app {
 // Regeln des Originals als Exe-Tabelle (Entscheidung 13.1; Werte und Fundstellen in mission_audio.cpp, Datentest jeder
 // Zeile in tests/app/test_mission_audio.cpp gegen die Exe). Ein Ton ist base + rand() % count.
 struct SoundPick {
-    int32_t base = -1;          // Effekt-ID (0x597c78)
-    int32_t count = 1;          // Zahl der Varianten
-    uint32_t base_at = 0;       // Adresse des Operanden (push imm32, add reg,imm32) im Code
-    uint32_t count_at = 0;      // Adresse von mov ecx,N bzw. and eax,0x8000000X; 0 bei einer Variante
+    int32_t base = -1;            // Effekt-ID (0x597c78)
+    int32_t count = 1;            // Zahl der Varianten
+    uint32_t base_at = 0;         // Adresse des Operanden (push imm32, add reg,imm32) im Code
+    uint32_t count_at = 0;        // Adresse von mov ecx,N bzw. and eax,0x8000000X; 0 bei einer Variante
     bool count_from_and = false;  // count_at ist and eax,0x8000000X (count = X + 1)
 };
 // Tod je Bug-Klasse (Typkatalog +0x04): Klassencode der Bugs spielt beim Sterben base + rand() % count an der Lage.
@@ -74,11 +74,11 @@ std::span<const DeathSound> death_sounds();
 const DeathSound* death_sound(int32_t class_id);
 // Smart Rifle (Klasse 0xa0, entry_a0_message_468f70) und Leichtgewehr (0x9c, entry_9c_message_462c80).
 struct RifleSounds {
-    SoundPick smart_hit;       // Treffer: Moritaloop 718 + rand() % 5 an der Mündung
-    SoundPick smart_plasma;    // Treffer auf Typ 21 (Plasma-Bug): 578 + rand() % 3 an der Mündung
-    SoundPick smart_armour;    // Treffer auf Typ 22 oder 25 (Rhino, Tanker): Querschläger 757 + rand() % 4 am Ziel
-    SoundPick smart_miss;      // Fehlschuss (0x80): Querschläger 757 + rand() % 4 am Zielpunkt
-    SoundPick beam_hit;        // Leichtgewehr: 725 an der Waffe, solange kein Ton der Waffe läuft
+    SoundPick smart_hit;     // Treffer: Moritaloop 718 + rand() % 5 an der Mündung
+    SoundPick smart_plasma;  // Treffer auf Typ 21 (Plasma-Bug): 578 + rand() % 3 an der Mündung
+    SoundPick smart_armour;  // Treffer auf Typ 22 oder 25 (Rhino, Tanker): Querschläger 757 + rand() % 4 am Ziel
+    SoundPick smart_miss;    // Fehlschuss (0x80): Querschläger 757 + rand() % 4 am Zielpunkt
+    SoundPick beam_hit;      // Leichtgewehr: 725 an der Waffe, solange kein Ton der Waffe läuft
     int32_t plasma_type = 21, rhino_type = 22, tanker_type = 25;
     float beam_stop_seconds = 0.3f;  // 0x55c320: Ton der Waffe aus, wenn so lange kein Treffer kam
 };
@@ -86,11 +86,11 @@ const RifleSounds& rifle_sounds();
 inline constexpr int32_t kSmartRifleClass = 0xa0;
 inline constexpr int32_t kLightRifleClass = 0x9c;
 // Rufe der Soldaten (unit_voice_event_42c190 über sound_say_for_unit_4f53c0): Eintrag der Sprachgruppe des Gesichts.
-inline constexpr int kScreamEntry = 0x30;     // Fall 0x8000: 0x30 + rand() % 10 (Mscream1..10 bzw. Fscream)
+inline constexpr int kScreamEntry = 0x30;  // Fall 0x8000: 0x30 + rand() % 10 (Mscream1..10 bzw. Fscream)
 inline constexpr int kScreamVariants = 10;
-inline constexpr int kScreamChance = 10;      // low_health_notify_42c760: rand() % 100 < 10 bei Gesundheit < 0
-inline constexpr int kWoundEntry = 0xe;       // Fall 8: 0xe + rand() % 2
-inline constexpr float kWoundRatio = 0.2f;    // 0x55c32c: erstes Unterschreiten von Gesundheit / Höchstwert
+inline constexpr int kScreamChance = 10;    // low_health_notify_42c760: rand() % 100 < 10 bei Gesundheit < 0
+inline constexpr int kWoundEntry = 0xe;     // Fall 8: 0xe + rand() % 2
+inline constexpr float kWoundRatio = 0.2f;  // 0x55c32c: erstes Unterschreiten von Gesundheit / Höchstwert
 
 // Zeilen eines Sprechkopf-Ablaufs aus STTH_DEF (24 Byte = zwei Einträge zu 12 Byte, audio/voice.h): Zeile
 // {head, speech, text_line} und Abschluss {unknown_0c, unknown_10, unknown_14}. Ist unknown_0c nicht -1, ist der
@@ -215,12 +215,12 @@ private:
     int last_cue_sound_ = -1;
     struct WeaponSound {
         audio::Channel channel = audio::kNoChannel;  // Smart Rifle +0x168, Leichtgewehr +0x48
-        uint64_t last_hit_tick = 0;                   // Leichtgewehr +0x34 (Zeit seit dem letzten Treffer)
+        uint64_t last_hit_tick = 0;                  // Leichtgewehr +0x34 (Zeit seit dem letzten Treffer)
         bool beam = false;
     };
-    std::map<uint64_t, WeaponSound> weapon_sounds_;              // Schlüssel: Einheit · 8 + Waffenplatz
-    std::map<game::units::UnitId, audio::Channel> unit_voices_;  // Stimme je Einheit (+0x37 der Steuerung)
-    std::map<game::units::UnitId, bool> wounded_;                // Verwundungsruf gemeldet (+0x2c Bit 0x800)
+    std::map<uint64_t, WeaponSound> weapon_sounds_;                       // Schlüssel: Einheit · 8 + Waffenplatz
+    std::map<game::units::UnitId, audio::Channel> unit_voices_;           // Stimme je Einheit (+0x37 der Steuerung)
+    std::map<game::units::UnitId, bool> wounded_;                         // Verwundungsruf gemeldet (+0x2c Bit 0x800)
     std::map<int, std::shared_ptr<const audio::PcmBuffer>> voice_cache_;  // 1000 · Gruppe + Eintrag
     std::map<int, bool> voice_tried_;
 

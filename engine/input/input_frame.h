@@ -34,12 +34,12 @@ struct Rect {
 };
 
 struct MouseFrame {
-    int x = 0, y = 0;     // Spielcursor, immer in [area.x, area.x + area.w - 1] bzw. y (wie +0x28c, +0x290)
-    int dx = 0, dy = 0;   // Rohbewegung seit dem letzten Takt in Zählimpulsen (wie +0x294, +0x298), aus MouseDelta
-    int wheel = 0;        // Rasten seit dem letzten Takt, positiv vom Benutzer weg (Vorzeichen wie +0x29c)
-    uint8_t buttons = 0;  // platform::MouseButton-Bits, gehalten (wie +0x27c)
-    uint8_t pressed = 0;  // im Takt gedrückt (wie +0x280)
-    uint8_t released = 0; // im Takt losgelassen (wie +0x284)
+    int x = 0, y = 0;      // Spielcursor, immer in [area.x, area.x + area.w - 1] bzw. y (wie +0x28c, +0x290)
+    int dx = 0, dy = 0;    // Rohbewegung seit dem letzten Takt in Zählimpulsen (wie +0x294, +0x298), aus MouseDelta
+    int wheel = 0;         // Rasten seit dem letzten Takt, positiv vom Benutzer weg (Vorzeichen wie +0x29c)
+    uint8_t buttons = 0;   // platform::MouseButton-Bits, gehalten (wie +0x27c)
+    uint8_t pressed = 0;   // im Takt gedrückt (wie +0x280)
+    uint8_t released = 0;  // im Takt losgelassen (wie +0x284)
 };
 
 // Alle Werte eines Takts als offene Daten (seit der Vorbereitung von Welle 9, Entscheidung 13.43): Aufzeichnung und
@@ -60,8 +60,8 @@ struct InputFrameData {
 class InputFrame {
 public:
     InputFrameData data() const {
-        return InputFrameData{down_, pressed_, released_, mods_, mouse_, presses_, text_,
-                              dt_,   area_,    yz_swapped_, focus_lost_, focused_};
+        return InputFrameData{down_, pressed_, released_, mods_,       mouse_,      presses_,
+                              text_, dt_,      area_,     yz_swapped_, focus_lost_, focused_};
     }
     static InputFrame from_data(const InputFrameData& d) {
         InputFrame f;
@@ -80,12 +80,12 @@ public:
         return f;
     }
 
-    bool down(Key k) const { return down_[key_index(k)]; }       // wie table280_bit7_533480
-    bool pressed(Key k) const { return pressed_[key_index(k)]; } // wie table_280_not_284_5334d0
-    bool released(Key k) const { return released_[key_index(k)]; } // wie table_284_not_280_5334a0
-    bool shift() const { return (mods_ & ModShift) != 0; }       // shift_down_533860: 0x2a oder 0x36
-    bool ctrl() const { return (mods_ & ModCtrl) != 0; }         // ctrl_down_533890: 0x1d oder 0x9d
-    bool alt() const { return (mods_ & ModAlt) != 0; }           // alt_down_5338d0: 0x38 oder 0xb8
+    bool down(Key k) const { return down_[key_index(k)]; }          // wie table280_bit7_533480
+    bool pressed(Key k) const { return pressed_[key_index(k)]; }    // wie table_280_not_284_5334d0
+    bool released(Key k) const { return released_[key_index(k)]; }  // wie table_284_not_280_5334a0
+    bool shift() const { return (mods_ & ModShift) != 0; }          // shift_down_533860: 0x2a oder 0x36
+    bool ctrl() const { return (mods_ & ModCtrl) != 0; }            // ctrl_down_533890: 0x1d oder 0x9d
+    bool alt() const { return (mods_ & ModAlt) != 0; }              // alt_down_5338d0: 0x38 oder 0xb8
     uint8_t mods() const { return mods_; }
     const MouseFrame& mouse() const { return mouse_; }
     // Tastendrücke dieses Takts in der Reihenfolge des Eintreffens (nach dem Y/Z-Tausch), auch mehrfach dieselbe
@@ -184,7 +184,7 @@ private:
     std::vector<Key> presses_;
     std::string text_;
     uint8_t buttons_ = 0, button_pressed_ = 0, button_released_ = 0;
-    int window_x_ = 0, window_y_ = 0;  // letzte Fensterposition des Systemcursors
+    int window_x_ = 0, window_y_ = 0;     // letzte Fensterposition des Systemcursors
     double cursor_x_ = 0, cursor_y_ = 0;  // Spielcursor im relativen Modus (mit Nachkommastellen bei scale != 1)
     int dx_ = 0, dy_ = 0, wheel_ = 0;
     bool focus_lost_ = false;

@@ -9,8 +9,7 @@
  */
 #include <windows.h>
 
-static FARPROC real(const char *name, FARPROC *cache)
-{
+static FARPROC real(const char* name, FARPROC* cache) {
     FARPROC p = *cache;
     if (!p) {
         /* Mehrere Threads können hier gleichzeitig ankommen, alle schreiben denselben Wert (Zeigergröße, atomar). */
@@ -20,60 +19,55 @@ static FARPROC real(const char *name, FARPROC *cache)
     }
     return p == (FARPROC)1 ? NULL : p;
 }
-#define REAL(name, ret, args)              \
-    typedef ret(WINAPI * name##_t) args;   \
-    static FARPROC cache_##name;           \
+#define REAL(name, ret, args)           \
+    typedef ret(WINAPI* name##_t) args; \
+    static FARPROC cache_##name;        \
     name##_t fn = (name##_t)real(#name, &cache_##name)
 
 /* Fls* -> Tls*: Unter XP gibt es keine Fasern-lokalen Daten. Der Rückruf beim Thread-Ende entfällt, die
    Thread-Daten der CRT (wenige hundert Byte je Thread) werden dann nicht freigegeben. */
-DWORD WINAPI xp_FlsAlloc(PFLS_CALLBACK_FUNCTION cb)
-{
+DWORD WINAPI xp_FlsAlloc(PFLS_CALLBACK_FUNCTION cb) {
     REAL(FlsAlloc, DWORD, (PFLS_CALLBACK_FUNCTION));
     return fn ? fn(cb) : TlsAlloc();
 }
 
-BOOL WINAPI xp_FlsFree(DWORD i)
-{
+BOOL WINAPI xp_FlsFree(DWORD i) {
     REAL(FlsFree, BOOL, (DWORD));
     return fn ? fn(i) : TlsFree(i);
 }
 
-PVOID WINAPI xp_FlsGetValue(DWORD i)
-{
+PVOID WINAPI xp_FlsGetValue(DWORD i) {
     REAL(FlsGetValue, PVOID, (DWORD));
     return fn ? fn(i) : TlsGetValue(i);
 }
 
-BOOL WINAPI xp_FlsSetValue(DWORD i, PVOID v)
-{
+BOOL WINAPI xp_FlsSetValue(DWORD i, PVOID v) {
     REAL(FlsSetValue, BOOL, (DWORD, PVOID));
     return fn ? fn(i, v) : TlsSetValue(i, v);
 }
 
-BOOL WINAPI xp_InitializeCriticalSectionEx(LPCRITICAL_SECTION cs, DWORD spin, DWORD flags)
-{
+BOOL WINAPI xp_InitializeCriticalSectionEx(LPCRITICAL_SECTION cs, DWORD spin, DWORD flags) {
     REAL(InitializeCriticalSectionEx, BOOL, (LPCRITICAL_SECTION, DWORD, DWORD));
     return fn ? fn(cs, spin, flags) : InitializeCriticalSectionAndSpinCount(cs, spin);
 }
 
 /* Gebietsschema per Name -> LCID: XP kennt nur LCIDs. Leerer Name = invariant, NULL = Benutzer,
    "!x-sys-default-locale" = System, andere Namen fallen auf den Benutzer zurück (die CRT nutzt hier nur diese). */
-int WINAPI xp_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int n, LPWSTR dst, int dn,
-                            LPNLSVERSIONINFO ver, LPVOID reserved, LPARAM sort)
-{
+int WINAPI xp_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int n, LPWSTR dst, int dn, LPNLSVERSIONINFO ver,
+                            LPVOID reserved, LPARAM sort) {
     LCID id = LOCALE_USER_DEFAULT;
     REAL(LCMapStringEx, int, (LPCWSTR, DWORD, LPCWSTR, int, LPWSTR, int, LPNLSVERSIONINFO, LPVOID, LPARAM));
     if (fn) return fn(locale, flags, src, n, dst, dn, ver, reserved, sort);
-    if (locale && !locale[0]) id = LOCALE_INVARIANT;
-    else if (locale && !lstrcmpW(locale, L"!x-sys-default-locale")) id = LOCALE_SYSTEM_DEFAULT;
+    if (locale && !locale[0])
+        id = LOCALE_INVARIANT;
+    else if (locale && !lstrcmpW(locale, L"!x-sys-default-locale"))
+        id = LOCALE_SYSTEM_DEFAULT;
     return LCMapStringW(id, flags, src, n, dst, dn);
 }
 
 /* SRW-Sperre nur exklusiv (mehr nutzt die CRT nicht): unter XP ein Spinlock auf dem Zeigerfeld, 0 = frei.
    ponytail: Spinlock mit Sleep(0), bei echter Konkurrenz teurer als SRW; reicht für die seltenen Sperren der CRT. */
-void WINAPI xp_AcquireSRWLockExclusive(PSRWLOCK lock)
-{
+void WINAPI xp_AcquireSRWLockExclusive(PSRWLOCK lock) {
     REAL(AcquireSRWLockExclusive, void, (PSRWLOCK));
     if (fn) {
         fn(lock);
@@ -82,8 +76,7 @@ void WINAPI xp_AcquireSRWLockExclusive(PSRWLOCK lock)
     while (InterlockedCompareExchangePointer(&lock->Ptr, (PVOID)1, NULL) != NULL) Sleep(0);
 }
 
-void WINAPI xp_ReleaseSRWLockExclusive(PSRWLOCK lock)
-{
+void WINAPI xp_ReleaseSRWLockExclusive(PSRWLOCK lock) {
     REAL(ReleaseSRWLockExclusive, void, (PSRWLOCK));
     if (fn) {
         fn(lock);
@@ -94,8 +87,7 @@ void WINAPI xp_ReleaseSRWLockExclusive(PSRWLOCK lock)
 
 /* Bedingungsvariable unter XP: kurz schlafen und als (erlaubtes) Scheinaufwachen zurückkehren. Die Aufrufer der
    CRT prüfen ihre Bedingung in einer Schleife; WakeAll braucht dann nichts zu tun. */
-BOOL WINAPI xp_SleepConditionVariableSRW(PCONDITION_VARIABLE cv, PSRWLOCK lock, DWORD ms, ULONG flags)
-{
+BOOL WINAPI xp_SleepConditionVariableSRW(PCONDITION_VARIABLE cv, PSRWLOCK lock, DWORD ms, ULONG flags) {
     REAL(SleepConditionVariableSRW, BOOL, (PCONDITION_VARIABLE, PSRWLOCK, DWORD, ULONG));
     if (fn) return fn(cv, lock, ms, flags);
     xp_ReleaseSRWLockExclusive(lock);
@@ -104,8 +96,7 @@ BOOL WINAPI xp_SleepConditionVariableSRW(PCONDITION_VARIABLE cv, PSRWLOCK lock, 
     return TRUE;
 }
 
-void WINAPI xp_WakeAllConditionVariable(PCONDITION_VARIABLE cv)
-{
+void WINAPI xp_WakeAllConditionVariable(PCONDITION_VARIABLE cv) {
     REAL(WakeAllConditionVariable, void, (PCONDITION_VARIABLE));
     if (fn) fn(cv);
 }

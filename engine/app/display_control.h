@@ -34,8 +34,10 @@ namespace restta::app {
 // --borders, --mousecapture). Nur für den Lauf: gespeichert wird nie dieses Ergebnis.
 inline config::DisplaySettings effective_display(const config::DisplaySettings& d, const CommandLine& cl) {
     config::DisplaySettings e = d;
-    if (cl.mode) e.mode = *cl.mode;
-    else if (cl.fullscreen) e.mode = config::ScreenMode::Fullscreen;
+    if (cl.mode)
+        e.mode = *cl.mode;
+    else if (cl.fullscreen)
+        e.mode = config::ScreenMode::Fullscreen;
     e.fullscreen = e.mode == config::ScreenMode::Fullscreen;
     if (cl.res_width && cl.res_height) {
         e.width = *cl.res_width;
@@ -49,9 +51,12 @@ inline config::DisplaySettings effective_display(const config::DisplaySettings& 
 
 inline platform::WindowMode window_mode_of(config::ScreenMode m) {
     switch (m) {
-    case config::ScreenMode::Window: return platform::WindowMode::Windowed;
-    case config::ScreenMode::Borderless: return platform::WindowMode::Borderless;
-    case config::ScreenMode::Fullscreen: return platform::WindowMode::Fullscreen;
+        case config::ScreenMode::Window:
+            return platform::WindowMode::Windowed;
+        case config::ScreenMode::Borderless:
+            return platform::WindowMode::Borderless;
+        case config::ScreenMode::Fullscreen:
+            return platform::WindowMode::Fullscreen;
     }
     return platform::WindowMode::Windowed;
 }
@@ -112,8 +117,8 @@ public:
         if (e.type == platform::EventType::FocusLost) {
             armed_ = false;
         } else if (e.type == platform::EventType::MouseDown &&
-                   (e.button & (platform::MouseLeft | platform::MouseRight)) != 0 && e.x >= image.x &&
-                   e.y >= image.y && e.x < image.x + image.width && e.y < image.y + image.height) {
+                   (e.button & (platform::MouseLeft | platform::MouseRight)) != 0 && e.x >= image.x && e.y >= image.y &&
+                   e.x < image.x + image.width && e.y < image.y + image.height) {
             armed_ = true;
         }
     }

@@ -21,6 +21,8 @@ constexpr std::array<std::string_view, kIntroMovieCount> kIntroMovies = {
 
 }  // namespace
 
-std::span<const std::string_view> intro_movies() { return kIntroMovies; }
+std::span<const std::string_view> intro_movies() {
+    return kIntroMovies;
+}
 
 }  // namespace restta::video

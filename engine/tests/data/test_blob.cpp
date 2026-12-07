@@ -45,8 +45,8 @@ TEST("data: sized_payload liefert genau Wort - 4 Byte") {
 TEST("data: sized_payload Fehlerfälle") {
     const std::vector<uint8_t> tiny = {1, 0, 0};
     CHECK(!data::sized_payload(tiny).ok());
-    CHECK(!data::sized_payload(with_word(3, {1, 2})).ok());   // Wort kleiner als 4
-    CHECK(!data::sized_payload(with_word(9, {1, 2})).ok());   // Wort größer als die Datei
+    CHECK(!data::sized_payload(with_word(3, {1, 2})).ok());  // Wort kleiner als 4
+    CHECK(!data::sized_payload(with_word(9, {1, 2})).ok());  // Wort größer als die Datei
     CHECK(!data::sized_payload(std::span<const uint8_t>()).ok());
 }
 
@@ -60,8 +60,8 @@ TEST("data: pdo_path_for ersetzt die Endung") {
     CHECK_EQ(data::pdo_path_for("Export/Pows/box.pow"), std::string("Export/Pows/box.pdo"));
     CHECK_EQ(data::pdo_path_for("EXPORT\\Pows\\brain.POW"), std::string("EXPORT\\Pows\\brain.pdo"));
     CHECK_EQ(data::pdo_path_for("export/pows/box"), std::string("export/pows/box.pdo"));
-    CHECK_EQ(data::pdo_path_for("a.b/box"), std::string("a.b/box.pdo"));          // Punkt im Ordner ist keine Endung
-    CHECK_EQ(data::pdo_path_for("box.tar.pow"), std::string("box.tar.pdo"));     // nur die letzte Endung
+    CHECK_EQ(data::pdo_path_for("a.b/box"), std::string("a.b/box.pdo"));      // Punkt im Ordner ist keine Endung
+    CHECK_EQ(data::pdo_path_for("box.tar.pow"), std::string("box.tar.pdo"));  // nur die letzte Endung
     CHECK_EQ(data::pdo_path_for("C:box.pow"), std::string("C:box.pdo"));
     CHECK_EQ(data::pdo_path_for("x.pdo"), std::string("x.pdo"));
 }

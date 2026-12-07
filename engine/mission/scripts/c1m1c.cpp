@@ -57,7 +57,9 @@ vec3 camera_target(vec3 eye, vec4 q) {
     return eye + forward * kC1m1aCameraTargetDistance;
 }
 
-bool in_range(int v, int first, int last) { return v >= first && v <= last; }
+bool in_range(int v, int first, int last) {
+    return v >= first && v <= last;
+}
 
 }  // namespace
 
@@ -140,7 +142,9 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
             else if (e.text == kSignalC1m1cMessage)
                 on_message(host, e.a);
             break;
-        case EventKind::DialogueFinished: on_dialogue_finished(host, e); break;
+        case EventKind::DialogueFinished:
+            on_dialogue_finished(host, e);
+            break;
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
             if (u && u->side == Side::Human) {
@@ -149,13 +153,21 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
                     if (o.unit == e.unit) o.dead = true;
                 break;
             }
-            if (e.a == v.bughole_type) bits_ |= kC1m1cBitBugholeDestroyed;  // 0x918
-            else if (in_range(e.a, v.bug_first, v.bug_last)) on_bug_killed(host, e.unit);
+            if (e.a == v.bughole_type)
+                bits_ |= kC1m1cBitBugholeDestroyed;  // 0x918
+            else if (in_range(e.a, v.bug_first, v.bug_last))
+                on_bug_killed(host, e.unit);
             break;
         }
-        case EventKind::UnitAwake: log_line(host, "C1M1C: Terran awake UnitID=%u", e.unit); break;  // 0x57bd54
-        case EventKind::BugCaptured: on_captured(host, e.unit); break;
-        case EventKind::CaptureCollected: on_collected(host, e.unit); break;
+        case EventKind::UnitAwake:
+            log_line(host, "C1M1C: Terran awake UnitID=%u", e.unit);
+            break;  // 0x57bd54
+        case EventKind::BugCaptured:
+            on_captured(host, e.unit);
+            break;
+        case EventKind::CaptureCollected:
+            on_collected(host, e.unit);
+            break;
         case EventKind::UnitRetrieved: {
             // Flags 0x1000000/0x4000 an der Einheit (MISSCONT bei offener Zone); nur Soldaten des Zugs.
             const Unit* u = host.units().find(e.unit);
@@ -171,16 +183,22 @@ void C1m1cScript::on_event(ScriptHost& host, const GameEvent& e) {
                      0u);  // 0x57babc
             if (e.a == kC1m1cSequenceRetBoat && sequence_started_) sequence_ended_ = true;
             break;
-        default: break;
+        default:
+            break;
     }
 }
 
 // 0x935 (L_4ea2f6): Rückholzone öffnen, Zustand 4, ohne SS10 und ohne Zieltext; 0x939 Resurrect.
 void C1m1cScript::on_message(ScriptHost& host, int msg) {
     switch (msg) {
-        case 0x935: open_zone(host); return;
-        case 0x939: resurrect(host); return;
-        default: return;
+        case 0x935:
+            open_zone(host);
+            return;
+        case 0x939:
+            resurrect(host);
+            return;
+        default:
+            return;
     }
 }
 
@@ -256,8 +274,7 @@ void C1m1cScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
         end();
         return;
     }
-    if (d->number != 7)
-        log_line(host, "C1M1C: End dialog C1M1C_Dialogue_SS%d ()", d->number);  // 0x57bce4 bis 0x57bb2c
+    if (d->number != 7) log_line(host, "C1M1C: End dialog C1M1C_Dialogue_SS%d ()", d->number);  // 0x57bce4 bis 0x57bb2c
     switch (d->number) {
         case 1:
             // send_1213_to_5b7ffc_52cf50(0, 0.5) und die Sequenzteile (0x4eae20) ohne Gegenstück.
@@ -284,7 +301,9 @@ void C1m1cScript::on_dialogue_finished(ScriptHost& host, const GameEvent& e) {
             }
             end();
             return;
-        default: end(); return;
+        default:
+            end();
+            return;
     }
 }
 
@@ -297,7 +316,8 @@ void C1m1cScript::on_frame(ScriptHost& host, double seconds) {
     if (!(bits_ & kC1m1cBitPickup)) {
         bool armed = false;
         host.units().for_each([&](const Unit& u) {
-            if (armed || u.side != Side::Human || strike_team_place(u) < 0 || strike_team_place(u) >= v.capture_slots) return;
+            if (armed || u.side != Side::Human || strike_team_place(u) < 0 || strike_team_place(u) >= v.capture_slots)
+                return;
             if (is_out(u.id)) return;
             for (int w = 0; w < 2; ++w)
                 if (in_range(static_cast<int>(u.weapons[static_cast<size_t>(w)].type), v.capture_first, v.capture_last))
@@ -339,8 +359,9 @@ void C1m1cScript::update(ScriptHost& host) {
     const C1m1cValues& v = c1m1c_values();
     switch (state_) {
         case 0: {
-            // Alle 21 Zugplätze an den Start (Verliererplatz + 35 m in x, Blick (1, 0, 0), Nachricht 0x24b), Kamerafahrt
-            // camera_control_setup_4f18b0 in 25 s, HUD (owner_flag28_set_send_733_4ae210, Engine), Zustand 1.
+            // Alle 21 Zugplätze an den Start (Verliererplatz + 35 m in x, Blick (1, 0, 0), Nachricht 0x24b),
+            // Kamerafahrt camera_control_setup_4f18b0 in 25 s, HUD (owner_flag28_set_send_733_4ae210, Engine),
+            // Zustand 1.
             next_loser_ = 0;
             for (int slot = 0; slot < 21; ++slot) {
                 UnitId id = kNoUnit;
@@ -364,11 +385,14 @@ void C1m1cScript::update(ScriptHost& host) {
                 play(host, 1);
             }
             return;
-        case 4: ret_boat(host); return;
+        case 4:
+            ret_boat(host);
+            return;
         case 5:
             if (timer_ > v.win_seconds) host.finish(MissionOutcome::Won, "Mission completed");  // 0x924 mit 1
             return;
-        default: return;
+        default:
+            return;
     }
 }
 
@@ -587,7 +611,9 @@ bool C1m1cScript::is_out(UnitId unit) const {
     return false;
 }
 
-bool C1m1cScript::bug_active(const Unit& u) const { return u.alive() && !captured(u.id); }
+bool C1m1cScript::bug_active(const Unit& u) const {
+    return u.alive() && !captured(u.id);
+}
 
 int C1m1cScript::slot_state(UnitId unit) const {
     for (const C1m1cOut& o : outs_)
@@ -618,10 +644,16 @@ std::string C1m1cScript::debug_state() const {
                   "c1m1c_sequenz: %s\nc1m1c_retboat: %s\nc1m1c_folge: %d\nc1m1c_reid: %u",
                   state_, bits_, static_cast<double>(timer_), static_cast<double>(dialog_timer_), out, out_count_,
                   next_loser_, leader_touches_, retrieved_.size(), captured_.size(), has_zone_ ? "RZone" : "-",
-                  zone_state_, sequence_ended_ ? "beendet" : sequence_started_ ? "läuft" : "-", boat, cycle_, reid_);
+                  zone_state_,
+                  sequence_ended_     ? "beendet"
+                  : sequence_started_ ? "läuft"
+                                      : "-",
+                  boat, cycle_, reid_);
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c1m1c() { return std::make_unique<C1m1cScript>(); }
+std::unique_ptr<MissionScript> make_c1m1c() {
+    return std::make_unique<C1m1cScript>();
+}
 
 }  // namespace restta::mission::scripts

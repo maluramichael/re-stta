@@ -66,11 +66,11 @@ struct PdoWriter {
 
 struct NodeSpec {
     const char* name;
-    int parent;           // Index, -1 = Wurzel
-    uint32_t kind = 0;    // 2 = Anhängepunkt
-    vec3 rest;            // Ruhelage (Verschiebung)
+    int parent;             // Index, -1 = Wurzel
+    uint32_t kind = 0;      // 2 = Anhängepunkt
+    vec3 rest;              // Ruhelage (Verschiebung)
     bool triangle = false;  // ein Dreieck (0,0,0), (1,0,0), (0,1,0), beidseitig
-    bool keyed = false;   // Spur: Drehung um z von 0 auf 90 Grad über die Länge
+    bool keyed = false;     // Spur: Drehung um z von 0 auf 90 Grad über die Länge
 };
 
 constexpr uint32_t kAnimLength = 4800;
@@ -136,26 +136,26 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
         w.u32(j);
         w.u32(j);
         w.name(s.name, assets::kPdoNodeNameBytes);
-        w.u32(0);                                                          // +0x20
-        w.u32(s.parent < 0 ? j : static_cast<uint32_t>(s.parent));         // +0x24
-        w.u32(s.kind);                                                     // +0x28
-        w.u32(s.triangle ? assets::kNodeFlagNoFade : 0);                   // +0x2c
-        w.u32(0);                                                          // +0x30
-        w.u32(s.triangle ? 3 : 0);                                         // +0x34
-        w.u32(s.triangle ? 1 : 0);                                         // +0x38
-        w.u32(0);                                                          // +0x3c
-        w.u32(0);                                                          // +0x40
-        w.f32(s.rest.x);                                                   // +0x44
+        w.u32(0);                                                   // +0x20
+        w.u32(s.parent < 0 ? j : static_cast<uint32_t>(s.parent));  // +0x24
+        w.u32(s.kind);                                              // +0x28
+        w.u32(s.triangle ? assets::kNodeFlagNoFade : 0);            // +0x2c
+        w.u32(0);                                                   // +0x30
+        w.u32(s.triangle ? 3 : 0);                                  // +0x34
+        w.u32(s.triangle ? 1 : 0);                                  // +0x38
+        w.u32(0);                                                   // +0x3c
+        w.u32(0);                                                   // +0x40
+        w.f32(s.rest.x);                                            // +0x44
         w.f32(s.rest.y);
         w.f32(s.rest.z);
-        w.f32(0.0f);                                                       // +0x50 Drehung
+        w.f32(0.0f);  // +0x50 Drehung
         w.f32(0.0f);
         w.f32(0.0f);
         w.f32(1.0f);
-        w.f32(1.0f);                                                       // +0x60
-        w.u32(0);                                                          // +0x64 Eckpunkte
-        w.u32(0);                                                          // +0x68 Dreiecke
-        for (int k = 0; k < 4; ++k) w.u32(0);                              // +0x6c..+0x78
+        w.f32(1.0f);                           // +0x60
+        w.u32(0);                              // +0x64 Eckpunkte
+        w.u32(0);                              // +0x68 Dreiecke
+        for (int k = 0; k < 4; ++k) w.u32(0);  // +0x6c..+0x78
     }
     for (uint32_t j = 0; j < n; ++j) {
         if (!specs[j].triangle) continue;
@@ -187,7 +187,9 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
     return w.b;
 }
 
-vec4 rot_z(float a) { return {0, 0, std::sin(a / 2), std::cos(a / 2)}; }
+vec4 rot_z(float a) {
+    return {0, 0, std::sin(a / 2), std::cos(a / 2)};
+}
 
 // Pools: Lage 0; Drehung 0 bei Zeit 0, 90 Grad bei kAnimLength.
 assets::KeyPools test_pools() {
@@ -206,7 +208,7 @@ assets::MaterialNames test_materials() {
 
 // Soldat mit Anhängepunkt "p" (Knoten 2, eine Einheit vor dem Körper), Namen aus beiden Klassen.
 const std::vector<std::string> kProbeAnims = {"H1_idle_lkaround", "H1_run", "H1_fire1", "H1_death1",
-                                              "stationary", "walk", "attack1", "death1"};
+                                              "stationary",       "walk",   "attack1",  "death1"};
 const std::vector<NodeSpec> kProbeNodes = {
     {"Scene Root", -1, 0, {}, false, false},
     {"Body", 0, 0, {}, true, true},
@@ -302,10 +304,10 @@ int marker_polygons(const render::RecordingSceneSink& s) {
     return n;
 }
 
-constexpr TypeId kTypeMi0 = 122;        // ST_UNIT_TYPE_TERRAN_MI_0
-constexpr TypeId kTypeWarrior = 26;     // ST_UNIT_TYPE_BUG_WARRIOR
-constexpr TypeId kTypeWorker = 27;      // ST_UNIT_TYPE_BUG_WORKER
-constexpr TypeId kTypeLightRifle = 167; // ST_UNIT_TYPE_WEAPON_LIGHTRIFLE_0
+constexpr TypeId kTypeMi0 = 122;         // ST_UNIT_TYPE_TERRAN_MI_0
+constexpr TypeId kTypeWarrior = 26;      // ST_UNIT_TYPE_BUG_WARRIOR
+constexpr TypeId kTypeWorker = 27;       // ST_UNIT_TYPE_BUG_WORKER
+constexpr TypeId kTypeLightRifle = 167;  // ST_UNIT_TYPE_WEAPON_LIGHTRIFLE_0
 
 }  // namespace
 
@@ -455,7 +457,7 @@ TEST("game: unit_anim Gruppe der Namensliste nach 0x422f10") {
         int32_t cls;
         int reply;  // -1: Stufe 1 ergibt 2, sonst 0
     };
-    constexpr Reply kReplies[] = {{0x9a, 1}, {0x9b, 0}, {0x9c, 0}, {0x9e, 2}, {0xa0, 0},
+    constexpr Reply kReplies[] = {{0x9a, 1}, {0x9b, 0},  {0x9c, 0},  {0x9e, 2}, {0xa0, 0},
                                   {0xa1, 0}, {0xa2, -1}, {0xd8, -1}, {0xec, 0}, {0xed, 0}};
     int checked = 0;
     for (TypeId t = 143; t <= 200; ++t) {
@@ -562,8 +564,9 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
                 for (UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die}) {
                     const AnimChoice c = soldier_anim(a, Behaviour::Normal, g, 0.0f, has);
                     if (!has(c.name))
-                        test::fail(__FILE__, __LINE__, path + " Gruppe " + std::to_string(g) + ": " +
-                                                           std::string(unit_anim_name(a)) + " ohne Animation");
+                        test::fail(__FILE__, __LINE__,
+                                   path + " Gruppe " + std::to_string(g) + ": " + std::string(unit_anim_name(a)) +
+                                       " ohne Animation");
                 }
             }
         }
@@ -589,8 +592,9 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
             for (UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die}) {
                 const AnimChoice c = bug_anim(t, a, 0.0f);
                 if (!has(c.name))
-                    test::fail(__FILE__, __LINE__, std::string(path) + ": " + std::string(unit_anim_name(a)) +
-                                                       " -> " + c.name + " fehlt im Modell");
+                    test::fail(__FILE__, __LINE__,
+                               std::string(path) + ": " + std::string(unit_anim_name(a)) + " -> " + c.name +
+                                   " fehlt im Modell");
             }
         }
     }
@@ -873,7 +877,8 @@ TEST("game: unit_draw Debug-Befehl unitdraw") {
     for (const std::string& l : out.lines()) all += l + "\n";
     CHECK(debug::contains_nocase(all, "gezeichnet: 2"));
     CHECK(debug::contains_nocase(all, "verworfen: 0"));
-    CHECK(debug::contains_nocase(all, "einheit 1: label=Reid modell=probe.pow anim=Idle animation=H1_idle_lkaround(0)"));
+    CHECK(
+        debug::contains_nocase(all, "einheit 1: label=Reid modell=probe.pow anim=Idle animation=H1_idle_lkaround(0)"));
     CHECK(debug::contains_nocase(all, "einheit 2: label=- modell=probe.pow anim=Idle animation=stationary(4)"));
     CHECK(debug::contains_nocase(all, "zeit=160/4800"));
     // Abmelden beim Zerstören: danach antwortet wieder der erste Zeichner (zwei Einheiten).
@@ -976,7 +981,8 @@ TEST("game: unit_draw Strukturtabellen gleich der Exe (Modelle, Spuren, Kartenob
                  std::string(w.map_object_damaged));
     }
     // Spurnamen.
-    for (const TraceNames& t : {pop_target_traces(), bughole_traces(), open_close_traces(), cage_traces(), wound_traces()})
+    for (const TraceNames& t :
+         {pop_target_traces(), bughole_traces(), open_close_traces(), cage_traces(), wound_traces()})
         for (size_t i = 0; i < t.names.size(); ++i)
             CHECK_EQ(exe.cstring(exe.u32(t.address + static_cast<uint32_t>(4 * i))), std::string(t.names[i]));
     // Konstanten: Maßstab der Königin, Felsen, Lagen der Geschütze, Angleichung.
@@ -1217,8 +1223,10 @@ TEST("game: unit_draw Licht der Karte wirkt auf die Farben") {
     ground = 0xffffffffu;
     drawer.tick(units, tick_time(3), 3);
     info = drawer.info(id);
-    CHECK_NEAR(info->colour.x, 100.0f + 10.0f * (map_light_target(ground, light.offset).x - 100.0f) /
-                                            (map_light_target(ground, light.offset).z - 0.0f), 1e-3);
+    CHECK_NEAR(info->colour.x,
+               100.0f + 10.0f * (map_light_target(ground, light.offset).x - 100.0f) /
+                            (map_light_target(ground, light.offset).z - 0.0f),
+               1e-3);
     CHECK_NEAR(info->colour.z, 10.0f, 1e-3);
     for (int i = 0; i < 60; ++i) drawer.tick(units, tick_time(4), 4 + static_cast<uint64_t>(i));
     info = drawer.info(id);
@@ -1257,7 +1265,8 @@ TEST("game: unit_draw Typen ohne eigenes Modell zählen getrennt, Debug nennt Ty
     CHECK(debug::contains_nocase(all, "ohne_eigenes_modell: 1\n"));
     CHECK(debug::contains_nocase(all, "ohne_modell_typ 44 ST_UNIT_TYPE_PE_POPTARGET_RED: 1"));
     CHECK(debug::contains_nocase(
-        all, "ohne_eigenes_modell_typ 71 ST_UNIT_TYPE_PE_GEOTHERMAL_GENERATOR: 1 grund=kartenobjekt GeoThermalGenerator"));
+        all,
+        "ohne_eigenes_modell_typ 71 ST_UNIT_TYPE_PE_GEOTHERMAL_GENERATOR: 1 grund=kartenobjekt GeoThermalGenerator"));
     CHECK(debug::contains_nocase(all, "licht: fest grund=255,255,255 lichter=0"));
     CHECK(debug::contains_nocase(all, "regel=klappziel"));
     MapLight light;
@@ -1290,9 +1299,9 @@ struct FeatureType {
     std::string_view class_name;
     TypeId type;
 };
-constexpr FeatureType kFeatureTypes[] = {{"TelePort Gate", 0x3f}, {"Twin50 Base", 0xc6}, {"Twin80 Base", 0xc7},
-                                         {"GeoThermalGenerator", 0x47}, {"Target Red", 44}, {"Target Green", 43},
-                                         {"Target Blue", 42}};
+constexpr FeatureType kFeatureTypes[] = {
+    {"TelePort Gate", 0x3f}, {"Twin50 Base", 0xc6}, {"Twin80 Base", 0xc7}, {"GeoThermalGenerator", 0x47},
+    {"Target Red", 44},      {"Target Green", 43},  {"Target Blue", 42}};
 
 // Bugart der bh-Datei zum Typ wie pick_bug_type in mission/bugholes.cpp (weighted_pick_439bd0): Index + 0xd, 0x1b wird
 // 0x1c.
@@ -1369,9 +1378,8 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
     drawer.set_attributes(&*attrs);
     // Wanzenlöcher: Form aus dem Zustand des Einhängers; hier je Form ausgebrochen, damit jedes Modell geprüft wird.
     BugholeShape shape = BugholeShape::Dynamic;
-    drawer.set_bughole_state([&shape](const Unit&) {
-        return std::optional<BugholeDraw>(BugholeDraw{shape, BugholePhase::Erupting});
-    });
+    drawer.set_bughole_state(
+        [&shape](const Unit&) { return std::optional<BugholeDraw>(BugholeDraw{shape, BugholePhase::Erupting}); });
 
     std::map<TypeId, std::set<std::string>> where;  // Typ -> Level
     std::set<BugholeShape> shapes;
@@ -1438,8 +1446,10 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
         const std::string path = drawer.model_path(u);
         if (path.empty()) {
             const std::optional<NoModelReason> r = drawer.no_model_reason(u);
-            if (!r) test::fail(__FILE__, __LINE__, what + ": kein Modell und kein Beleg");
-            else without[u.type] = *r;
+            if (!r)
+                test::fail(__FILE__, __LINE__, what + ": kein Modell und kein Beleg");
+            else
+                without[u.type] = *r;
             return;
         }
         ++checked;
@@ -1452,7 +1462,8 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
     };
     for (const auto& [type, levels] : where) {
         Unit u = structure_unit(type, {}, kind_of(type));
-        const std::string what = std::string(type_table()[static_cast<size_t>(type)].name) + " (" + *levels.begin() + ")";
+        const std::string what =
+            std::string(type_table()[static_cast<size_t>(type)].name) + " (" + *levels.begin() + ")";
         if (type == kBugholeType) {
             // Ohne Einhänger kein Modell (Beleg), mit Einhänger jede Form der Daten.
             UnitDrawer plain(lib, type_table());
@@ -1479,16 +1490,16 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
     const std::map<TypeId, NoModelReason> expected = {
         {TypeId{30}, NoModelReason::MapObject},  // Snow Mound
         {TypeId{33}, NoModelReason::MapObject},  // Egg Fall
-        {TypeId{63}, NoModelReason::HiddenEffect},
-        {TypeId{65}, NoModelReason::HiddenPlaceholder},
+        {TypeId{63}, NoModelReason::HiddenEffect}, {TypeId{65}, NoModelReason::HiddenPlaceholder},
         {TypeId{71}, NoModelReason::MapObject},
     };
     for (const auto& [type, reason] : without) {
         const auto it = expected.find(type);
         if (it == expected.end() || it->second != reason)
-            test::fail(__FILE__, __LINE__, std::string("ohne Modell unerwartet: ") +
-                                               std::string(type_table()[static_cast<size_t>(type)].name) + " " +
-                                               std::string(no_model_reason_name(reason)));
+            test::fail(__FILE__, __LINE__,
+                       std::string("ohne Modell unerwartet: ") +
+                           std::string(type_table()[static_cast<size_t>(type)].name) + " " +
+                           std::string(no_model_reason_name(reason)));
     }
     for (const auto& [type, reason] : expected) {
         if (!without.count(type))
@@ -1496,7 +1507,8 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
                        std::string("erwartet ohne Modell, kommt nicht vor oder hat eins: ") +
                            std::string(type_table()[static_cast<size_t>(type)].name));
     }
-    std::printf("unit_draw: %zu Typen, %d Modelle geprüft, %zu ohne eigenes Modell, %d Kartenobjekte mit Einheit "
-                "(Geschütze %d), %zu Formen der Wanzenlöcher\n",
-                where.size(), checked, without.size(), features, twins, shapes.size());
+    std::printf(
+        "unit_draw: %zu Typen, %d Modelle geprüft, %zu ohne eigenes Modell, %d Kartenobjekte mit Einheit "
+        "(Geschütze %d), %zu Formen der Wanzenlöcher\n",
+        where.size(), checked, without.size(), features, twins, shapes.size());
 }

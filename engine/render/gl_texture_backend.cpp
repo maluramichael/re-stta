@@ -33,12 +33,14 @@ private:
 
 bool image_ok(const assets::Image& img) {
     if (img.width <= 0 || img.height <= 0) return false;
-    const size_t need = static_cast<size_t>(img.width) * static_cast<size_t>(img.height) *
-                        static_cast<size_t>(img.channels());
+    const size_t need =
+        static_cast<size_t>(img.width) * static_cast<size_t>(img.height) * static_cast<size_t>(img.channels());
     return img.pixels.size() >= need;
 }
 
-GLenum source_format(const assets::Image& img) { return img.format == assets::PixelFormat::Rgba8 ? GL_RGBA : GL_RGB; }
+GLenum source_format(const assets::Image& img) {
+    return img.format == assets::PixelFormat::Rgba8 ? GL_RGBA : GL_RGB;
+}
 
 // Stufe 0 bis levels - 1 einer Textur width x height in RGBA8.
 size_t chain_bytes(int width, int height, int levels) {
@@ -167,7 +169,8 @@ bool GlTextureBackend::update_rgba(gfx::BackendHandle handle, std::span<const ui
     const auto it = textures_.find(gl_name(handle));
     if (handle == 0 || it == textures_.end() || !it->second.streaming) return false;
     const Info& info = it->second;
-    if (rgba.size() != static_cast<size_t>(info.image_width) * static_cast<size_t>(info.image_height) * 4u) return false;
+    if (rgba.size() != static_cast<size_t>(info.image_width) * static_cast<size_t>(info.image_height) * 4u)
+        return false;
     {
         BindingGuard bind(it->first);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

@@ -12,7 +12,9 @@ template <class T = int>
 T& at(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + offset);
 }
-const char* cstr(uintptr_t a) { return reinterpret_cast<const char*>(a); }
+const char* cstr(uintptr_t a) {
+    return reinterpret_cast<const char*>(a);
+}
 
 auto* const input_dispatch = re::orig<int __cdecl(int, int, int, int)>(0x5381c0);
 auto* const bt_log = re::orig<int __cdecl(const char*, ...)>(0x531e00);
@@ -80,48 +82,53 @@ float rand_lerp(int r, float lo, float hi) {
 int __cdecl c2m6_state_update_4b9270(int a, void* p) {
     uint32_t& f = at<uint32_t>(p, 0);
     switch (at<uint32_t>(p, 0xac)) {
-    case 0:
-        c2m6_begin_mission_4b9530(a, p);
-        break;
-    case 1:
-        if (!(f & 8) && at<float>(p, 0x8c) > g_scale_55c568) c2m6_trigger_event_4b95c0(a, p, 8);
-        if (!(f & 0x10) && (f & 0x8000000)) {
-            const double t = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p, 0xa8));
-            at<float>(p, 0xa8) = static_cast<float>(t);
-            if (t > g_float_55c4e4) f |= 0x10;
-        }
-        if (!(f & 0x21) && (f & 0x10) && (f & 8) && at<float>(p, 0x8c) > g_float_one) c2m6_trigger_event_4b95c0(a, p, 0x20);
-        break;
-    case 3:
-        if (!(f & 0x1000) && (f & 0x400) && at<float>(p, 0x8c) > g_float_55c344) c2m6_trigger_event_4b95c0(a, p, 0x1000);
-        if (!(f & 0x40000) && (f & 0x4000) && at<float>(p, 0x8c) > g_float_55c340) c2m6_trigger_event_4b95c0(a, p, 0x40000);
-        break;
-    case 4:
-        if (!(f & 0x100000) && zone_targets_near_4ba690(p) == 1) {
-            c2m6_trigger_event_4b95c0(a, p, 0x100000);
-            if (!(f & 0x200000)) c2m6_trigger_event_4b95c0(a, p, 0x200000);
-        }
-        if (at<uint8_t>(p, 4) & 1) c2m6_timer_stages_4bad10(p);
-        break;
-    case 5:
-        at<uint32_t>(p, 0xac) = 6;
-        break;
-    case 6:
-        if (!(f & 0x2000000) && (f & 0x1000000)) {
-            uint8_t* const u = send_11b_49adc0();
-            if (u && unit_count_flag_filter_497ba0(at<int>(u, 8), 0x1004000, 0x10000000) == 0) c2m6_trigger_event_4b95c0(a, p, 0x2000000);
-        }
-        {
-            const uint32_t c = f;
-            if (!(c & 0x10000) && (c & 0x2000000) && at<float>(p, 0x8c) > g_float_55c340) {
-                f = c | 0x10000;
-                msgs_1914_1915_4baa80(p, 1);
+        case 0:
+            c2m6_begin_mission_4b9530(a, p);
+            break;
+        case 1:
+            if (!(f & 8) && at<float>(p, 0x8c) > g_scale_55c568) c2m6_trigger_event_4b95c0(a, p, 8);
+            if (!(f & 0x10) && (f & 0x8000000)) {
+                const double t = static_cast<double>(frame_seconds_get()) + static_cast<double>(at<float>(p, 0xa8));
+                at<float>(p, 0xa8) = static_cast<float>(t);
+                if (t > g_float_55c4e4) f |= 0x10;
             }
-        }
-        if (!(f & 0x4000000) && (f & 0x2000000) && at<float>(p, 0x8c) > g_float_55c570) c2m6_trigger_event_4b95c0(a, p, 0x4000000);
-        break;
-    default:
-        break;
+            if (!(f & 0x21) && (f & 0x10) && (f & 8) && at<float>(p, 0x8c) > g_float_one)
+                c2m6_trigger_event_4b95c0(a, p, 0x20);
+            break;
+        case 3:
+            if (!(f & 0x1000) && (f & 0x400) && at<float>(p, 0x8c) > g_float_55c344)
+                c2m6_trigger_event_4b95c0(a, p, 0x1000);
+            if (!(f & 0x40000) && (f & 0x4000) && at<float>(p, 0x8c) > g_float_55c340)
+                c2m6_trigger_event_4b95c0(a, p, 0x40000);
+            break;
+        case 4:
+            if (!(f & 0x100000) && zone_targets_near_4ba690(p) == 1) {
+                c2m6_trigger_event_4b95c0(a, p, 0x100000);
+                if (!(f & 0x200000)) c2m6_trigger_event_4b95c0(a, p, 0x200000);
+            }
+            if (at<uint8_t>(p, 4) & 1) c2m6_timer_stages_4bad10(p);
+            break;
+        case 5:
+            at<uint32_t>(p, 0xac) = 6;
+            break;
+        case 6:
+            if (!(f & 0x2000000) && (f & 0x1000000)) {
+                uint8_t* const u = send_11b_49adc0();
+                if (u && unit_count_flag_filter_497ba0(at<int>(u, 8), 0x1004000, 0x10000000) == 0)
+                    c2m6_trigger_event_4b95c0(a, p, 0x2000000);
+            }
+            {
+                const uint32_t c = f;
+                if (!(c & 0x10000) && (c & 0x2000000) && at<float>(p, 0x8c) > g_float_55c340) {
+                    f = c | 0x10000;
+                    msgs_1914_1915_4baa80(p, 1);
+                }
+            }
+            if (!(f & 0x4000000) && (f & 0x2000000) && at<float>(p, 0x8c) > g_float_55c570)
+                c2m6_trigger_event_4b95c0(a, p, 0x4000000);
+            break;
+        default:
+            break;
     }
     const uint32_t g = f;
     if ((g & 0x8000) || !(g & 4)) return static_cast<int>(g);
@@ -139,8 +146,9 @@ RE_HOOK(0x4b9270, c2m6_state_update_4b9270, "56 8b 74 24 0c 57 8b 7c 24 0c");
 
 // Mission C2M6 "Fire ball impact": Bit 0x20000 in +0 löschen, Objekt +0x124 mit Bit 0x40 markieren, Explosion
 // (Tabelle 0x23 oder 0x24 zufällig) an Punkt +0x13c der Tabelle 0x56f568 in die Liste 0x5b7f14, Sound 0x315 oder 0x317,
-// Nachricht 0x637 mit Position aus 0x5b7f18 +0x18 an 0x5b7ecc, +0x9c = 0, +0x138 = rand * 0x55c4ac * 0x55c344 + 0x55c344.
-// Rückgabe wie EAX: Ergebnis des letzten rand. Name wie der Platzhalter beim Aufrufer 0x4ba3a0 in text_4b.cpp.
+// Nachricht 0x637 mit Position aus 0x5b7f18 +0x18 an 0x5b7ecc, +0x9c = 0, +0x138 = rand * 0x55c4ac * 0x55c344 +
+// 0x55c344. Rückgabe wie EAX: Ergebnis des letzten rand. Name wie der Platzhalter beim Aufrufer 0x4ba3a0 in
+// text_4b.cpp.
 // FUNCTION: STTA 0x4ba4c0
 int __cdecl fn_4ba4c0(int, void* p) {
     bt_log(cstr(0x57037c));
@@ -174,7 +182,8 @@ int __cdecl fn_4ba4c0(int, void* p) {
     input_dispatch(global_5b7ecc_get(), 0x637, reinterpret_cast<int>(buf), 0);
     const int r3 = crt_rand_54e0bf();
     at<uint32_t>(p, 0x9c) = 0;
-    at<float>(p, 0x138) = static_cast<float>(static_cast<double>(r3) * g_float_55c4ac * g_float_55c344 + g_float_55c344);
+    at<float>(p, 0x138) =
+        static_cast<float>(static_cast<double>(r3) * g_float_55c4ac * g_float_55c344 + g_float_55c344);
     return r3;
 }
 RE_HOOK(0x4ba4c0, fn_4ba4c0, "83 ec 3c 56 57 68 7c 03 57 00");
@@ -244,7 +253,8 @@ void __cdecl sound_effect_groups_fill_4bd840(void* p) {
             v[3] = rand_lerp(crt_rand_54e0bf(), lo1, hi1);
             v[4] = rand_lerp(crt_rand_54e0bf(), lo2, hi2);
             const int r0 = crt_rand_54e0bf();
-            v[0] = static_cast<float>(static_cast<double>(r0 % 1000) * g_float_55c2f0 * g_float_55c310 + g_float_55c570);
+            v[0] =
+                static_cast<float>(static_cast<double>(r0 % 1000) * g_float_55c2f0 * g_float_55c310 + g_float_55c570);
             const int r1 = crt_rand_54e0bf();
             const double h = static_cast<double>(r1 % 1000) * g_float_55c2f0 * g_float_55c310 + g_float_55c344;
             v[1] = static_cast<float>(h);
@@ -286,7 +296,8 @@ int __cdecl c2m5_request_selected_volunteer_4bfc60(void* self) {
         } else if (at<uint8_t*>(s, 0x114) != sel) {
             at<int>(s, 0x94) = 7;
             at<int>(s, 0x114) = 0;
-        } else if (const int id71d = input_dispatch(global_5b7f08_thunk_4a71c0(), 0x71d, 0, 0); at<int>(sel, 0x10) == id71d) {
+        } else if (const int id71d = input_dispatch(global_5b7f08_thunk_4a71c0(), 0x71d, 0, 0);
+                   at<int>(sel, 0x10) == id71d) {
             send_1713_530c70(global_5b82c8_get(), 0x571068);
             at<int>(s, 0x94) = 7;
             at<int>(s, 0x114) = 0;

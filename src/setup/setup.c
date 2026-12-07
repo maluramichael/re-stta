@@ -28,9 +28,9 @@
  * Ausgaben auf Englisch (öffentliches Paket), Kommentare deutsch wie im übrigen Repo.
  */
 #include <windows.h>
+#include <commctrl.h>
 #include <shellapi.h>
 #include <shlobj.h>
-#include <commctrl.h>
 #include <stdarg.h>
 #include "setup_ids.h"
 
@@ -58,8 +58,7 @@ static wchar_t lastmsg[1100];
 static HWND log_hwnd;
 static wchar_t self_path[MAX_PATH], self_dir[MAX_PATH];
 
-static void say(const wchar_t *fmt, ...)
-{
+static void say(const wchar_t* fmt, ...) {
     va_list ap;
     int n;
     va_start(ap, fmt);
@@ -83,12 +82,11 @@ static void write_log(void);
 #include "patchcore.h"
 #include "payload.h"
 
-static unsigned char *pkg_load(const wchar_t *name, DWORD *len)
-{
+static unsigned char* pkg_load(const wchar_t* name, DWORD* len) {
     int i;
     HRSRC r;
     HGLOBAL g;
-    unsigned char *buf;
+    unsigned char* buf;
     for (i = 0; i < (int)(sizeof payload / sizeof payload[0]); i++) {
         if (lstrcmpiW(payload[i].name, name)) continue;
         r = FindResourceW(NULL, MAKEINTRESOURCEW(payload[i].id), (LPCWSTR)RT_RCDATA);
@@ -103,10 +101,9 @@ static unsigned char *pkg_load(const wchar_t *name, DWORD *len)
 
 /* ---------- kleine Helfer ---------- */
 
-static int is_vista(void)
-{
+static int is_vista(void) {
     /* GetVersion: ohne Kompatibilitäts-Manifest höchstens 6.2, für ">= Vista" reicht das */
-#pragma warning(suppress: 4996)
+#pragma warning(suppress : 4996)
     return LOBYTE(LOWORD(GetVersion())) >= 6;
 }
 
@@ -115,61 +112,57 @@ static int is_vista(void)
    Spiel über das DirectDraw des Systems, dort bleiben die Dateien weg. Unsere dgVoodoo.conf hat FullScreenMode = true:
    Damit entscheidet der Registry-Wert "Full Screen" des Launchers (geprüft 3.12.2026: 0 ergibt ein Fenster), der
    Launcher muss die Datei nicht ändern. Das könnte er unter Program Files ohne Adminrechte auch nicht. */
-static int is_win7(void)
-{
-#pragma warning(suppress: 4996)
+static int is_win7(void) {
+#pragma warning(suppress : 4996)
     DWORD v = GetVersion();
     return LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1);
 }
 
-static int is_wrapper_file(const wchar_t *name)
-{
+static int is_wrapper_file(const wchar_t* name) {
     return !lstrcmpiW(name, L"DDraw.dll") || !lstrcmpiW(name, L"D3DImm.dll") || !lstrcmpiW(name, L"dgVoodoo.conf");
 }
 
-static void trim_dir(wchar_t *d)
-{
+static void trim_dir(wchar_t* d) {
     int n = lstrlenW(d);
     while (n > 3 && d[n - 1] == L'\\') d[--n] = 0;
 }
 
-static void strip_last(wchar_t *path)
-{
+static void strip_last(wchar_t* path) {
     wchar_t *p, *slash = NULL;
-    for (p = path; *p; p++) if (*p == L'\\') slash = p;
+    for (p = path; *p; p++)
+        if (*p == L'\\') slash = p;
     if (slash) *slash = 0;
 }
 
-static const wchar_t *last_part(const wchar_t *path)
-{
+static const wchar_t* last_part(const wchar_t* path) {
     const wchar_t *p, *r = path;
-    for (p = path; *p; p++) if (*p == L'\\') r = p + 1;
+    for (p = path; *p; p++)
+        if (*p == L'\\') r = p + 1;
     return r;
 }
 
-static int contains(const wchar_t *hay, const wchar_t *needle)
-{
+static int contains(const wchar_t* hay, const wchar_t* needle) {
     int i, j;
     for (i = 0; hay[i]; i++) {
-        for (j = 0; needle[j] && hay[i + j] == needle[j]; j++) {}
+        for (j = 0; needle[j] && hay[i + j] == needle[j]; j++) {
+        }
         if (!needle[j]) return 1;
     }
     return 0;
 }
 
-static int game_ok(const wchar_t *dir)
-{
+static int game_ok(const wchar_t* dir) {
     wchar_t p[MAX_PATH];
     return dir[0] && join(p, dir, L"StarshipTroopers.exe") && file_exists(p);
 }
 
 /* Spielordner nicht beschreibbar und Windows mit UAC: dann muss das Programm mit runas neu starten */
-static int needs_elevation(const wchar_t *dir)
-{
+static int needs_elevation(const wchar_t* dir) {
     wchar_t p[MAX_PATH];
     HANDLE f;
     if (!is_vista() || !join(p, dir, L"restta-write-test.tmp")) return 0;
-    f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,
+                    NULL);
     if (f != INVALID_HANDLE_VALUE) {
         CloseHandle(f);
         return 0;
@@ -177,8 +170,7 @@ static int needs_elevation(const wchar_t *dir)
     return GetLastError() == ERROR_ACCESS_DENIED;
 }
 
-static int relaunch(const wchar_t *exe, const wchar_t *args, int elevate)
-{
+static int relaunch(const wchar_t* exe, const wchar_t* args, int elevate) {
     SHELLEXECUTEINFOW sei;
     ZeroMemory(&sei, sizeof sei);
     sei.cbSize = sizeof sei;
@@ -190,13 +182,13 @@ static int relaunch(const wchar_t *exe, const wchar_t *args, int elevate)
     return ShellExecuteExW(&sei);
 }
 
-static int reg_str(HKEY root, const wchar_t *key, const wchar_t *name, wchar_t *out, DWORD chars)
-{
+static int reg_str(HKEY root, const wchar_t* key, const wchar_t* name, wchar_t* out, DWORD chars) {
     HKEY k;
     DWORD size = (chars - 1) * sizeof(wchar_t), type;
     int ok = 0;
     if (RegOpenKeyExW(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
-    if (RegQueryValueExW(k, name, NULL, &type, (BYTE *)out, &size) == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ)) {
+    if (RegQueryValueExW(k, name, NULL, &type, (BYTE*)out, &size) == ERROR_SUCCESS &&
+        (type == REG_SZ || type == REG_EXPAND_SZ)) {
         out[size / sizeof(wchar_t)] = 0;
         ok = 1;
     }
@@ -204,14 +196,12 @@ static int reg_str(HKEY root, const wchar_t *key, const wchar_t *name, wchar_t *
     return ok;
 }
 
-static void reg_set_str(HKEY k, const wchar_t *name, const wchar_t *v)
-{
-    RegSetValueExW(k, name, 0, REG_SZ, (const BYTE *)v, (lstrlenW(v) + 1) * sizeof(wchar_t));
+static void reg_set_str(HKEY k, const wchar_t* name, const wchar_t* v) {
+    RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v, (lstrlenW(v) + 1) * sizeof(wchar_t));
 }
 
-static void reg_set_dword(HKEY k, const wchar_t *name, DWORD v)
-{
-    RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE *)&v, sizeof v);
+static void reg_set_dword(HKEY k, const wchar_t* name, DWORD v) {
+    RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&v, sizeof v);
 }
 
 /* ---------- Spielordner finden (Setup) ---------- */
@@ -220,10 +210,9 @@ static void reg_set_dword(HKEY k, const wchar_t *name, DWORD v)
    vermutlich App Paths\StarshipTroopers.exe. Dazu die Uninstall-Einträge und zwei übliche Ordner.
    Auf dem XP-Testrechner (Original-Installer) findet das Setup den Ordner, welcher Weg greift, ist nicht einzeln
    geprüft. Findet sich nichts, wählt der Spieler den Ordner. */
-static int find_game(wchar_t *out)
-{
-    static const wchar_t *guesses[] = { L"\\Hasbro Interactive\\Starship Troopers", L"\\Starship Troopers" };
-    const wchar_t *ukey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+static int find_game(wchar_t* out) {
+    static const wchar_t* guesses[] = {L"\\Hasbro Interactive\\Starship Troopers", L"\\Starship Troopers"};
+    const wchar_t* ukey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
     wchar_t buf[MAX_PATH], sub[256], key[400];
     HKEY k;
     DWORD i, n;
@@ -233,39 +222,57 @@ static int find_game(wchar_t *out)
         lstrcpyW(out, self_dir);
         return 1;
     }
-    if (reg_str(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\StarshipTroopers.exe", L"Path", buf, MAX_PATH)) {
+    if (reg_str(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\StarshipTroopers.exe",
+                L"Path", buf, MAX_PATH)) {
         trim_dir(buf);
-        if (game_ok(buf)) { lstrcpyW(out, buf); return 1; }
+        if (game_ok(buf)) {
+            lstrcpyW(out, buf);
+            return 1;
+        }
     }
-    if (reg_str(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\StarshipTroopers.exe", NULL, buf, MAX_PATH)) {
-        wchar_t *p = buf;
-        if (*p == L'"') { p++; p[lstrlenW(p) - 1] = 0; }
+    if (reg_str(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\StarshipTroopers.exe",
+                NULL, buf, MAX_PATH)) {
+        wchar_t* p = buf;
+        if (*p == L'"') {
+            p++;
+            p[lstrlenW(p) - 1] = 0;
+        }
         strip_last(p);
-        if (game_ok(p)) { lstrcpyW(out, p); return 1; }
+        if (game_ok(p)) {
+            lstrcpyW(out, p);
+            return 1;
+        }
     }
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, ukey, 0, KEY_READ, &k) == ERROR_SUCCESS) {
         for (i = 0; !ok && (n = 256, RegEnumKeyExW(k, i, sub, &n, NULL, NULL, NULL, NULL)) == ERROR_SUCCESS; i++) {
             wsprintfW(key, L"%s\\%s", ukey, sub);
-            if (reg_str(HKEY_LOCAL_MACHINE, key, L"DisplayName", buf, MAX_PATH) && contains(buf, L"Starship Troopers")
-                && reg_str(HKEY_LOCAL_MACHINE, key, L"InstallLocation", buf, MAX_PATH)) {
+            if (reg_str(HKEY_LOCAL_MACHINE, key, L"DisplayName", buf, MAX_PATH) &&
+                contains(buf, L"Starship Troopers") &&
+                reg_str(HKEY_LOCAL_MACHINE, key, L"InstallLocation", buf, MAX_PATH)) {
                 trim_dir(buf);
-                if (game_ok(buf)) { lstrcpyW(out, buf); ok = 1; }
+                if (game_ok(buf)) {
+                    lstrcpyW(out, buf);
+                    ok = 1;
+                }
             }
         }
         RegCloseKey(k);
         if (ok) return 1;
     }
     for (i = 0; i < 2; i++) {
-        if (SHGetSpecialFolderPathW(NULL, buf, CSIDL_PROGRAM_FILES, FALSE) && lstrlenW(buf) + lstrlenW(guesses[i]) < MAX_PATH) {
+        if (SHGetSpecialFolderPathW(NULL, buf, CSIDL_PROGRAM_FILES, FALSE) &&
+            lstrlenW(buf) + lstrlenW(guesses[i]) < MAX_PATH) {
             lstrcatW(buf, guesses[i]);
-            if (game_ok(buf)) { lstrcpyW(out, buf); return 1; }
+            if (game_ok(buf)) {
+                lstrcpyW(out, buf);
+                return 1;
+            }
         }
     }
     return 0;
 }
 
-static int browse_for_game(HWND owner, wchar_t *out)
-{
+static int browse_for_game(HWND owner, wchar_t* out) {
     BROWSEINFOW bi;
     LPITEMIDLIST pidl;
     int ok;
@@ -282,21 +289,20 @@ static int browse_for_game(HWND owner, wchar_t *out)
 
 /* ---------- Installieren und Entfernen ---------- */
 
-static int make_shortcut(const wchar_t *dir, wchar_t *lnk)
-{
+static int make_shortcut(const wchar_t* dir, wchar_t* lnk) {
     wchar_t desk[MAX_PATH], target[MAX_PATH], icon[MAX_PATH];
-    IShellLinkW *sl;
-    IPersistFile *pf;
+    IShellLinkW* sl;
+    IPersistFile* pf;
     int ok = 0;
     if (!SHGetSpecialFolderPathW(NULL, desk, CSIDL_DESKTOPDIRECTORY, TRUE) || !join(lnk, desk, SHORTCUT_NAME)) return 0;
     join(target, dir, LAUNCHER_EXE);
-    lstrcpyW(icon, target);   /* #3310: eigenes Icon des Launchers */
-    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&sl))) return 0;
+    lstrcpyW(icon, target); /* #3310: eigenes Icon des Launchers */
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void**)&sl))) return 0;
     sl->lpVtbl->SetPath(sl, target);
     sl->lpVtbl->SetWorkingDirectory(sl, dir);
     sl->lpVtbl->SetIconLocation(sl, icon, 0);
     sl->lpVtbl->SetDescription(sl, L"Starship Troopers: Terran Ascendancy with re-stta");
-    if (SUCCEEDED(sl->lpVtbl->QueryInterface(sl, &IID_IPersistFile, (void **)&pf))) {
+    if (SUCCEEDED(sl->lpVtbl->QueryInterface(sl, &IID_IPersistFile, (void**)&pf))) {
         ok = SUCCEEDED(pf->lpVtbl->Save(pf, lnk, TRUE));
         pf->lpVtbl->Release(pf);
     }
@@ -304,8 +310,7 @@ static int make_shortcut(const wchar_t *dir, wchar_t *lnk)
     return ok;
 }
 
-static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
-{
+static void register_uninstall(const wchar_t* dir, const wchar_t* lnk) {
     HKEY k;
     wchar_t buf[2 * MAX_PATH + 40];
     if (RegCreateKeyExW(HKEY_CURRENT_USER, UNINSTALL_KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) != ERROR_SUCCESS) {
@@ -319,7 +324,7 @@ static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
     reg_set_str(k, L"InstallLocation", dir);
     wsprintfW(buf, L"\"%s\\%s\" /uninstall \"%s\"", dir, LAUNCHER_EXE, dir);
     reg_set_str(k, L"UninstallString", buf);
-    join(buf, dir, LAUNCHER_EXE);   /* #3310: eigenes Icon des Launchers */
+    join(buf, dir, LAUNCHER_EXE); /* #3310: eigenes Icon des Launchers */
     lstrcatW(buf, L",0");
     reg_set_str(k, L"DisplayIcon", buf);
     if (lnk) reg_set_str(k, L"Shortcut", lnk);
@@ -330,31 +335,31 @@ static void register_uninstall(const wchar_t *dir, const wchar_t *lnk)
 
 /* Spiel-Icon in den Starter übernehmen: RT_ICON und RT_GROUP_ICON aus StarshipTroopers.orig.exe nach
    StarshipTroopers.exe. Die Icon-Daten kommen so aus der Installation des Spielers, nicht aus dem Repo. */
-struct icon_copy { HANDLE upd; int n; };
+struct icon_copy {
+    HANDLE upd;
+    int n;
+};
 
-static BOOL CALLBACK icon_lang(HMODULE m, LPCWSTR type, LPCWSTR name, WORD lang, LONG_PTR p)
-{
-    struct icon_copy *c = (struct icon_copy *)p;
+static BOOL CALLBACK icon_lang(HMODULE m, LPCWSTR type, LPCWSTR name, WORD lang, LONG_PTR p) {
+    struct icon_copy* c = (struct icon_copy*)p;
     HRSRC r = FindResourceExW(m, type, name, lang);
     HGLOBAL g = r ? LoadResource(m, r) : NULL;
     if (g && UpdateResourceW(c->upd, type, name, lang, LockResource(g), SizeofResource(m, r))) c->n++;
     return TRUE;
 }
 
-static BOOL CALLBACK icon_name(HMODULE m, LPCWSTR type, LPWSTR name, LONG_PTR p)
-{
+static BOOL CALLBACK icon_name(HMODULE m, LPCWSTR type, LPWSTR name, LONG_PTR p) {
     EnumResourceLanguagesW(m, type, name, icon_lang, p);
     return TRUE;
 }
 
-static void copy_icon(const wchar_t *dir)
-{
+static void copy_icon(const wchar_t* dir) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     struct icon_copy c;
     HMODULE m;
-    /* Unter XP nicht: UpdateResourceW von XP SP3 hängt an den Starter (ohne .rsrc, weil stta.exe ohne Manifest gelinkt ist) einen leeren Abschnitt und setzt
-       SizeOfImage auf 0, danach startet er nicht mehr (XP-Testrechner, 30.11.2026, #3248). Verknüpfungen und Uninstall-Eintrag
-       nehmen ihr Icon ohnehin aus StarshipTroopers.orig.exe. */
+    /* Unter XP nicht: UpdateResourceW von XP SP3 hängt an den Starter (ohne .rsrc, weil stta.exe ohne Manifest gelinkt
+       ist) einen leeren Abschnitt und setzt SizeOfImage auf 0, danach startet er nicht mehr (XP-Testrechner, 30.11.2026, #3248).
+       Verknüpfungen und Uninstall-Eintrag nehmen ihr Icon ohnehin aus StarshipTroopers.orig.exe. */
     if (!is_vista()) return;
     c.n = 0;
     join(src, dir, ORIG_EXE);
@@ -376,15 +381,14 @@ static void copy_icon(const wchar_t *dir)
    Neuinstallation, ein neues stta-re.dll bekommt immer ein passendes Image. Scheitert es, startet der Starter das
    Spiel wie bisher über die Original-Exe. */
 #define IMAGE_FILE L"stta-image.bin"
-#define D3D_IMAGE_FILE L"stta-d3d-image.bin"   /* dasselbe für D3D_orig.dll (#3175 Schritt 5) */
+#define D3D_IMAGE_FILE L"stta-d3d-image.bin" /* dasselbe für D3D_orig.dll (#3175 Schritt 5) */
 
-static void make_image(const wchar_t *dir)
-{
+static void make_image(const wchar_t* dir) {
     wchar_t path[MAX_PATH], cmd[MAX_PATH + 32];
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     unsigned char *m, *out;
-    DWORD len, code = 3;   /* Starter nicht gestartet: beide fehlen */
+    DWORD len, code = 3; /* Starter nicht gestartet: beide fehlen */
     int pos;
     join(path, dir, MANIFEST);
     if (!(m = read_file(path, &len))) return;
@@ -393,8 +397,8 @@ static void make_image(const wchar_t *dir)
     CopyMemory(out, m, len);
     HeapFree(GetProcessHeap(), 0, m);
     pos = (int)len;
-    manifest_add((char *)out, &pos, (int)len + 64, 'N', IMAGE_FILE);
-    manifest_add((char *)out, &pos, (int)len + 64, 'N', D3D_IMAGE_FILE);
+    manifest_add((char*)out, &pos, (int)len + 64, 'N', IMAGE_FILE);
+    manifest_add((char*)out, &pos, (int)len + 64, 'N', D3D_IMAGE_FILE);
     if (!write_file(path, out, (DWORD)pos)) {
         HeapFree(GetProcessHeap(), 0, out);
         return;
@@ -411,39 +415,45 @@ static void make_image(const wchar_t *dir)
         CloseHandle(pi.hProcess);
     }
     /* Exitcode des Starters: Bit 1 Exe-Image fehlt, Bit 2 D3D-Image fehlt (src/launcher/launcher.cpp) */
-    if (code & ~2u) say(L"Could not prepare %s (details in stta-re.log). The game starts the old way.", IMAGE_FILE);
-    else say(L"Prepared %s.", IMAGE_FILE);
-    if (code & 2) say(L"Could not prepare %s (details in stta-d3d.log). The game uses D3D_orig.dll.", D3D_IMAGE_FILE);
-    else say(L"Prepared %s.", D3D_IMAGE_FILE);
+    if (code & ~2u)
+        say(L"Could not prepare %s (details in stta-re.log). The game starts the old way.", IMAGE_FILE);
+    else
+        say(L"Prepared %s.", IMAGE_FILE);
+    if (code & 2)
+        say(L"Could not prepare %s (details in stta-d3d.log). The game uses D3D_orig.dll.", D3D_IMAGE_FILE);
+    else
+        say(L"Prepared %s.", D3D_IMAGE_FILE);
 }
 
 /* stta-re-locale.txt aus der Exe des Spielers (1.0: alle Zusatztexte, 1.1: ein Teil, Nvidia: keine; docs/locale.md).
    Die Zuordnung tools/locale_extra_map.txt steckt als RCDATA 1999 im Setup. 1 = *t gefüllt, 0 = keine Texte. */
-static int locale_file(const wchar_t *dir, struct todo *t)
-{
+static int locale_file(const wchar_t* dir, struct todo* t) {
     wchar_t path[MAX_PATH];
-    unsigned char *exe;
+    unsigned char* exe;
     DWORD len, map_len, cap = 64 * 1024;
     char hex[65];
-    const char *stand = NULL;
+    const char* stand = NULL;
     HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(1999), (LPCWSTR)RT_RCDATA);
     HGLOBAL g = r ? LoadResource(NULL, r) : NULL;
     if (!g || !join(path, dir, L"StarshipTroopers.exe") || !(exe = read_file(path, &len))) return 0;
     map_len = SizeofResource(NULL, r);
     sha256_hex(exe, len, hex);
-    if (!lstrcmpA(hex, patch_versions[0].exe_sha)) stand = "v1.0";
-    else if (!lstrcmpA(hex, patch_versions[1].exe_sha)) stand = "v1.1";
+    if (!lstrcmpA(hex, patch_versions[0].exe_sha))
+        stand = "v1.0";
+    else if (!lstrcmpA(hex, patch_versions[1].exe_sha))
+        stand = "v1.1";
     t->rel = L"stta-re-locale.txt";
     t->data = stand ? HeapAlloc(GetProcessHeap(), 0, cap) : NULL;
-    t->len = t->data ? locale_extract(exe, len, LockResource(g), map_len, stand, (char *)t->data, cap) : 0;
+    t->len = t->data ? locale_extract(exe, len, LockResource(g), map_len, stand, (char*)t->data, cap) : 0;
     HeapFree(GetProcessHeap(), 0, exe);
-    if (t->len) say(L"Read the missing menu texts from StarshipTroopers.exe %S.", stand + 1);
-    else if (t->data) HeapFree(GetProcessHeap(), 0, t->data);
+    if (t->len)
+        say(L"Read the missing menu texts from StarshipTroopers.exe %S.", stand + 1);
+    else if (t->data)
+        HeapFree(GetProcessHeap(), 0, t->data);
     return t->len != 0;
 }
 
-static int do_install(const wchar_t *dir, int shortcut)
-{
+static int do_install(const wchar_t* dir, int shortcut) {
     struct todo extra[MAX_TODO];
     wchar_t lnk[MAX_PATH];
     int rc, i, n = 0;
@@ -469,8 +479,9 @@ static int do_install(const wchar_t *dir, int shortcut)
         say(L"Removing the installed re-stta or community patch first.");
         if (core_undo(dir, NULL)) return 2;
     }
-    for (i = 0; i < n && lstrcmpiW(extra[i].rel, L"stta-re-locale.txt"); i++) {}
-    if (i == n && n < MAX_TODO) n += locale_file(dir, &extra[n]);   /* Setup ohne die Datei (GitHub) */
+    for (i = 0; i < n && lstrcmpiW(extra[i].rel, L"stta-re-locale.txt"); i++) {
+    }
+    if (i == n && n < MAX_TODO) n += locale_file(dir, &extra[n]); /* Setup ohne die Datei (GitHub) */
     rc = core_install(dir, extra, n, NULL);
     if (rc) return rc;
     copy_icon(dir);
@@ -483,16 +494,16 @@ static int do_install(const wchar_t *dir, int shortcut)
     return 0;
 }
 
-static int run_uninstall(const wchar_t *dir, DWORD wait_pid, int yes)
-{
+static int run_uninstall(const wchar_t* dir, DWORD wait_pid, int yes) {
     wchar_t tmp[MAX_PATH], exe[MAX_PATH], args[MAX_PATH + 64];
     int rc;
     if (!core_is_installed(dir)) {
         if (!quiet) MessageBoxW(NULL, L"re-stta is not installed in this folder.", TITLE, MB_ICONINFORMATION);
         return 2;
     }
-    if (!yes && !quiet && MessageBoxW(NULL, L"Remove re-stta and restore the original game files?",
-                                       TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES)
+    if (!yes && !quiet &&
+        MessageBoxW(NULL, L"Remove re-stta and restore the original game files?", TITLE, MB_YESNO | MB_ICONQUESTION) !=
+            IDYES)
         return 1;
     /* Eine laufende Exe lässt sich nicht löschen: aus dem Spielordner heraus über eine Kopie im Temp-Ordner */
     if (!wait_pid && !lstrcmpiW(self_dir, dir)) {
@@ -517,10 +528,12 @@ static int run_uninstall(const wchar_t *dir, DWORD wait_pid, int yes)
         return relaunch(self_path, args, 1) ? 0 : 2;
     }
     rc = core_undo(dir, LAUNCHER_EXE);
-    if (wait_pid) MoveFileExW(self_path, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);   /* Temp-Kopie, klappt nur als Admin */
+    if (wait_pid) MoveFileExW(self_path, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); /* Temp-Kopie, klappt nur als Admin */
     if (!quiet) {
-        if (rc) MessageBoxW(NULL, logbuf, TITLE L": uninstall failed", MB_ICONERROR);
-        else MessageBoxW(NULL, L"re-stta was removed. The original game files are back.", TITLE, MB_ICONINFORMATION);
+        if (rc)
+            MessageBoxW(NULL, logbuf, TITLE L": uninstall failed", MB_ICONERROR);
+        else
+            MessageBoxW(NULL, L"re-stta was removed. The original game files are back.", TITLE, MB_ICONINFORMATION);
     }
     return rc;
 }
@@ -530,8 +543,7 @@ static int run_uninstall(const wchar_t *dir, DWORD wait_pid, int yes)
 static HFONT title_font, sub_font;
 static HICON header_icon;
 
-static HFONT make_font(HDC dc, int pt, int weight)
-{
+static HFONT make_font(HDC dc, int pt, int weight) {
     LOGFONTW lf;
     ZeroMemory(&lf, sizeof lf);
     lf.lfHeight = -MulDiv(pt, GetDeviceCaps(dc, LOGPIXELSY), 72);
@@ -541,10 +553,9 @@ static HFONT make_font(HDC dc, int pt, int weight)
     return CreateFontIndirectW(&lf);
 }
 
-static void header_paint(HWND dlg, const wchar_t *title, const wchar_t *sub)
-{
+static void header_paint(HWND dlg, const wchar_t* title, const wchar_t* sub) {
     PAINTSTRUCT ps;
-    RECT band = { 0, 0, 300, 44 }, client, line;
+    RECT band = {0, 0, 300, 44}, client, line;
     HDC dc = BeginPaint(dlg, &ps);
     HBRUSH b;
     int x;
@@ -565,7 +576,7 @@ static void header_paint(HWND dlg, const wchar_t *title, const wchar_t *sub)
     DeleteObject(b);
     x = band.bottom / 4;
     if (header_icon) {
-        int size = band.bottom * 3 / 5 / 32 * 32;   /* ganzzahlig vergrößern, das Spiel-Icon hat nur 32x32 */
+        int size = band.bottom * 3 / 5 / 32 * 32; /* ganzzahlig vergrößern, das Spiel-Icon hat nur 32x32 */
         if (size < 32) size = 32;
         DrawIconEx(dc, x, (band.bottom - size) / 2, header_icon, size, size, 0, NULL, DI_NORMAL);
         x += size + band.bottom / 4;
@@ -582,8 +593,7 @@ static void header_paint(HWND dlg, const wchar_t *title, const wchar_t *sub)
 
 /* Eigenes Icon (#3310, Ressource 1 aus tools/make-icon.ps1) für Kopfzeile und Fenster: Man sieht sofort, dass re-stta
    läuft. Vorher kam das Spiel-Icon aus StarshipTroopers.orig.exe. */
-static void use_own_icon(HWND dlg)
-{
+static void use_own_icon(HWND dlg) {
     HINSTANCE self = GetModuleHandleW(NULL);
     HICON small_icon = (HICON)LoadImageW(self, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
                                          GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
@@ -595,25 +605,27 @@ static void use_own_icon(HWND dlg)
 /* ---------- Setup-Fenster ---------- */
 
 static int setup_done;
-static wchar_t game_dir[MAX_PATH];   /* Spielordner des Launchers bzw. der Deinstallation aus einem Fenster */
-#define RUN_UNINSTALL 100            /* Rückgabe eines Fensters: danach deinstallieren */
+static wchar_t game_dir[MAX_PATH]; /* Spielordner des Launchers bzw. der Deinstallation aus einem Fenster */
+#define RUN_UNINSTALL 100          /* Rückgabe eines Fensters: danach deinstallieren */
 
 struct setup_args {
-    const wchar_t *dir;   /* "" = suchen */
+    const wchar_t* dir; /* "" = suchen */
     int noshortcut, autostart;
 };
 
-static void setup_refresh(HWND dlg)
-{
+static void setup_refresh(HWND dlg) {
     wchar_t dir[MAX_PATH], status[1400];
-    const struct patch_version *v;
+    const struct patch_version* v;
     int can = 0, installed = 0;
     GetDlgItemTextW(dlg, IDC_DIR, dir, MAX_PATH);
     trim_dir(dir);
     if (!game_ok(dir)) {
-        lstrcpyW(status, L"Choose the folder where Starship Troopers is installed (the one with StarshipTroopers.exe).");
+        lstrcpyW(status,
+                 L"Choose the folder where Starship Troopers is installed (the one with StarshipTroopers.exe).");
     } else if (core_is_installed(dir)) {
-        lstrcpyW(status, L"re-stta or the community patch is installed in this folder. Reinstall re-stta, or uninstall to get the original files back.");
+        lstrcpyW(status,
+                 L"re-stta or the community patch is installed in this folder. Reinstall re-stta, or uninstall to get "
+                 L"the original files back.");
         can = installed = 1;
     } else {
         mute = 1;
@@ -624,18 +636,25 @@ static void setup_refresh(HWND dlg)
             logbuf[0] = 0;
             say(L"Checked %s:", dir);
             core_detect(dir, &v);
-            say(L"Fix: install the official patch 1.1 for Starship Troopers over this installation, then run this setup again. "
+            say(L"Fix: install the official patch 1.1 for Starship Troopers over this installation, then run this "
+                L"setup again. "
                 L"It replaces StarshipTroopers.exe and D3D.dll with known files. Help: " HELP_URL);
             write_log();
-            lstrcpyW(status, L"This game version is not supported yet. Install the official patch 1.1, then run this setup again. Details below.");
+            lstrcpyW(status,
+                     L"This game version is not supported yet. Install the official patch 1.1, then run this setup "
+                     L"again. Details below.");
         } else {
-            wsprintfW(status, L"Found Starship Troopers %s. Setup installs re-stta (based on the Nvidia patch) and keeps a backup of the original files.", v->name);
+            wsprintfW(status,
+                      L"Found Starship Troopers %s. Setup installs re-stta (based on the Nvidia patch) and keeps a "
+                      L"backup of the original files.",
+                      v->name);
             can = 1;
         }
         mute = 0;
     }
     if (game_ok(dir) && contains(last_part(dir), L"."))
-        lstrcatW(status, L" Warning: the game does not start from a folder with a dot in its name. Rename the folder first.");
+        lstrcatW(status,
+                 L" Warning: the game does not start from a folder with a dot in its name. Rename the folder first.");
     SetDlgItemTextW(dlg, IDC_STATUS, status);
     SetDlgItemTextW(dlg, IDOK, installed ? L"Reinstall" : L"Install");
     EnableWindow(GetDlgItem(dlg, IDOK), can);
@@ -643,8 +662,7 @@ static void setup_refresh(HWND dlg)
     SendDlgItemMessageW(dlg, IDOK, BCM_SETSHIELD, 0, can && needs_elevation(dir));
 }
 
-static void setup_install(HWND dlg)
-{
+static void setup_install(HWND dlg) {
     wchar_t dir[MAX_PATH], args[MAX_PATH + 40], exe[MAX_PATH];
     int shortcut = IsDlgButtonChecked(dlg, IDC_SHORTCUT) == BST_CHECKED, rc;
     GetDlgItemTextW(dlg, IDC_DIR, dir, MAX_PATH);
@@ -664,7 +682,9 @@ static void setup_install(HWND dlg)
     SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     rc = do_install(dir, shortcut);
     if (rc == 0) {
-        SetDlgItemTextW(dlg, IDC_STATUS, L"Installed. Start the game with the launcher, from the desktop shortcut or restta-launcher.exe in the game folder.");
+        SetDlgItemTextW(dlg, IDC_STATUS,
+                        L"Installed. Start the game with the launcher, from the desktop shortcut or "
+                        L"restta-launcher.exe in the game folder.");
         SetDlgItemTextW(dlg, IDOK, L"Start launcher");
         ShowWindow(GetDlgItem(dlg, IDC_UNINSTALL), SW_HIDE);
         EnableWindow(GetDlgItem(dlg, IDC_DIR), FALSE);
@@ -672,97 +692,104 @@ static void setup_install(HWND dlg)
         setup_done = 1;
     } else {
         write_log();
-        SetDlgItemTextW(dlg, IDC_STATUS, L"Installation failed, see the details below (also saved as restta-setup.log in your Temp folder).");
+        SetDlgItemTextW(
+            dlg, IDC_STATUS,
+            L"Installation failed, see the details below (also saved as restta-setup.log in your Temp folder).");
     }
     SendDlgItemMessageW(dlg, IDOK, BCM_SETSHIELD, 0, FALSE);
     EnableWindow(GetDlgItem(dlg, IDOK), TRUE);
 }
 
-static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
-{
+static INT_PTR CALLBACK setup_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     wchar_t dir[MAX_PATH];
     switch (msg) {
-    case WM_INITDIALOG: {
-        const struct setup_args *a = (const struct setup_args *)lp;
-        use_own_icon(dlg);
-        log_hwnd = GetDlgItem(dlg, IDC_LOG);
-        ShowWindow(log_hwnd, SW_HIDE);   /* erscheint mit der ersten Meldung */
-        CheckDlgButton(dlg, IDC_SHORTCUT, a->noshortcut ? BST_UNCHECKED : BST_CHECKED);
-        if (a->dir[0]) lstrcpyW(dir, a->dir);
-        else if (!find_game(dir)) dir[0] = 0;
-        SetDlgItemTextW(dlg, IDC_DIR, dir);   /* löst EN_CHANGE und damit setup_refresh aus */
-        setup_refresh(dlg);
-        if (a->autostart) PostMessageW(dlg, WM_COMMAND, IDOK, 0);
-        return TRUE;
-    }
-    case WM_PAINT:
-        header_paint(dlg, L"Starship Troopers", L"Terran Ascendancy  \x00b7  re-stta " VERSION_W L"  \x00b7  Setup");
-        return TRUE;
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDC_DIR:
-            if (HIWORD(wp) == EN_CHANGE) setup_refresh(dlg);
-            return TRUE;
-        case IDC_BROWSE:
-            if (browse_for_game(dlg, dir)) SetDlgItemTextW(dlg, IDC_DIR, dir);
-            return TRUE;
-        case IDOK:
-            setup_install(dlg);
-            return TRUE;
-        case IDC_UNINSTALL:
-            GetDlgItemTextW(dlg, IDC_DIR, game_dir, MAX_PATH);
-            trim_dir(game_dir);
-            EndDialog(dlg, RUN_UNINSTALL);   /* run() deinstalliert, wenn das Fenster zu ist */
-            return TRUE;
-        case IDCANCEL:
-            EndDialog(dlg, setup_done ? 0 : 1);
+        case WM_INITDIALOG: {
+            const struct setup_args* a = (const struct setup_args*)lp;
+            use_own_icon(dlg);
+            log_hwnd = GetDlgItem(dlg, IDC_LOG);
+            ShowWindow(log_hwnd, SW_HIDE); /* erscheint mit der ersten Meldung */
+            CheckDlgButton(dlg, IDC_SHORTCUT, a->noshortcut ? BST_UNCHECKED : BST_CHECKED);
+            if (a->dir[0])
+                lstrcpyW(dir, a->dir);
+            else if (!find_game(dir))
+                dir[0] = 0;
+            SetDlgItemTextW(dlg, IDC_DIR, dir); /* löst EN_CHANGE und damit setup_refresh aus */
+            setup_refresh(dlg);
+            if (a->autostart) PostMessageW(dlg, WM_COMMAND, IDOK, 0);
             return TRUE;
         }
-        break;
+        case WM_PAINT:
+            header_paint(dlg, L"Starship Troopers",
+                         L"Terran Ascendancy  \x00b7  re-stta " VERSION_W L"  \x00b7  Setup");
+            return TRUE;
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDC_DIR:
+                    if (HIWORD(wp) == EN_CHANGE) setup_refresh(dlg);
+                    return TRUE;
+                case IDC_BROWSE:
+                    if (browse_for_game(dlg, dir)) SetDlgItemTextW(dlg, IDC_DIR, dir);
+                    return TRUE;
+                case IDOK:
+                    setup_install(dlg);
+                    return TRUE;
+                case IDC_UNINSTALL:
+                    GetDlgItemTextW(dlg, IDC_DIR, game_dir, MAX_PATH);
+                    trim_dir(game_dir);
+                    EndDialog(dlg, RUN_UNINSTALL); /* run() deinstalliert, wenn das Fenster zu ist */
+                    return TRUE;
+                case IDCANCEL:
+                    EndDialog(dlg, setup_done ? 0 : 1);
+                    return TRUE;
+            }
+            break;
     }
     return FALSE;
 }
 
 /* ---------- Launcher ---------- */
 
-static DWORD modes[64];   /* Breite << 16 | Höhe, aufsteigend */
+static DWORD modes[64]; /* Breite << 16 | Höhe, aufsteigend */
 static int n_modes;
-static const wchar_t *lang_code[] = { L"eng", L"ger", L"fre", L"spa" };
-static const wchar_t *lang_name[] = { L"English", L"Deutsch", L"Fran\x00e7" L"ais", L"Espa\x00f1" L"ol" };
+static const wchar_t* lang_code[] = {L"eng", L"ger", L"fre", L"spa"};
+static const wchar_t* lang_name[] = {L"English", L"Deutsch",
+                                     L"Fran\x00e7"
+                                     L"ais",
+                                     L"Espa\x00f1"
+                                     L"ol"};
 
 /* i = 0: VirtualStore des Spiels (ab Vista), i = 1: HKLM\SOFTWARE\BTS (unter 64 Bit WOW6432Node) */
-static int bts_open(int i, const wchar_t *sub, int write, HKEY *k)
-{
+static int bts_open(int i, const wchar_t* sub, int write, HKEY* k) {
     wchar_t path[300];
     BOOL wow = FALSE;
     if (i == 0) {
         if (!is_vista()) return 0;
         IsWow64Process(GetCurrentProcess(), &wow);
-        wsprintfW(path, L"Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\%sBTS\\%s", wow ? L"WOW6432Node\\" : L"", sub);
+        wsprintfW(path, L"Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\%sBTS\\%s", wow ? L"WOW6432Node\\" : L"",
+                  sub);
     } else {
         wsprintfW(path, L"SOFTWARE\\BTS\\%s", sub);
     }
     if (write)
-        return RegCreateKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, NULL, 0, KEY_WRITE, NULL, k, NULL) == ERROR_SUCCESS;
+        return RegCreateKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, NULL, 0, KEY_WRITE, NULL, k,
+                               NULL) == ERROR_SUCCESS;
     return RegOpenKeyExW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, path, 0, KEY_READ, k) == ERROR_SUCCESS;
 }
 
 /* Wert so lesen, wie das Spiel ihn sieht: erst VirtualStore, dann HKLM. 1 = gefunden. */
-static int bts_read(const wchar_t *sub, const wchar_t *name, void *out, DWORD size)
-{
+static int bts_read(const wchar_t* sub, const wchar_t* name, void* out, DWORD size) {
     HKEY k;
     int i, ok = 0;
     for (i = 0; i < 2 && !ok; i++) {
         DWORD s = size;
         if (!bts_open(i, sub, 0, &k)) continue;
-        ok = RegQueryValueExW(k, name, NULL, NULL, (BYTE *)out, &s) == ERROR_SUCCESS;
+        ok = RegQueryValueExW(k, name, NULL, NULL, (BYTE*)out, &s) == ERROR_SUCCESS;
         RegCloseKey(k);
     }
     return ok;
 }
 
-static DWORD bts_dword(const wchar_t *sub, const wchar_t *name, DWORD def)
-{
+static DWORD bts_dword(const wchar_t* sub, const wchar_t* name, DWORD def) {
     DWORD v;
     return bts_read(sub, name, &v, sizeof v) ? v : def;
 }
@@ -770,11 +797,11 @@ static DWORD bts_dword(const wchar_t *sub, const wchar_t *name, DWORD def)
 struct bts_value {
     const wchar_t *sub, *name;
     DWORD type, dword;
-    const wchar_t *str;
+    const wchar_t* str;
 };
 
-static void bts_add(struct bts_value *v, int *n, const wchar_t *sub, const wchar_t *name, DWORD dword, const wchar_t *str)
-{
+static void bts_add(struct bts_value* v, int* n, const wchar_t* sub, const wchar_t* name, DWORD dword,
+                    const wchar_t* str) {
     v[*n].sub = sub;
     v[*n].name = name;
     v[*n].type = str ? REG_SZ : REG_DWORD;
@@ -784,15 +811,16 @@ static void bts_add(struct bts_value *v, int *n, const wchar_t *sub, const wchar
 }
 
 /* an beide Stellen schreiben, 1 wenn mindestens eine ganz geklappt hat */
-static int bts_write(const struct bts_value *v, int n)
-{
+static int bts_write(const struct bts_value* v, int n) {
     HKEY k;
     int i, j, ok = 0;
     for (i = 0; i < 2; i++) {
         for (j = 0; j < n; j++) {
             if (!bts_open(i, v[j].sub, 1, &k)) break;
-            if (v[j].type == REG_DWORD) reg_set_dword(k, v[j].name, v[j].dword);
-            else reg_set_str(k, v[j].name, v[j].str);
+            if (v[j].type == REG_DWORD)
+                reg_set_dword(k, v[j].name, v[j].dword);
+            else
+                reg_set_str(k, v[j].name, v[j].str);
             RegCloseKey(k);
         }
         if (j == n) ok = 1;
@@ -801,10 +829,9 @@ static int bts_write(const struct bts_value *v, int n)
 }
 
 /* 1, wenn mindestens eine Zeile "lineN=<text>" nicht leer ist */
-static int locale_has_text(const wchar_t *path)
-{
+static int locale_has_text(const wchar_t* path) {
     DWORD len, i;
-    unsigned char *d = read_file(path, &len);
+    unsigned char* d = read_file(path, &len);
     int found = 0;
     if (!d) return 0;
     for (i = 0; i + 5 < len && !found; i++) {
@@ -818,8 +845,7 @@ static int locale_has_text(const wchar_t *path)
     return found;
 }
 
-static void collect_modes(void)
-{
+static void collect_modes(void) {
     DEVMODEW dm;
     DWORD i, m;
     int j, k;
@@ -828,34 +854,34 @@ static void collect_modes(void)
     for (i = 0; EnumDisplaySettingsW(NULL, i, &dm) && n_modes < 64; i++) {
         if (dm.dmPelsWidth < 640 || dm.dmPelsHeight < 480 || (dm.dmBitsPerPel != 16 && dm.dmBitsPerPel != 32)) continue;
         m = dm.dmPelsWidth << 16 | dm.dmPelsHeight;
-        for (j = 0; j < n_modes && modes[j] != m; j++) {}
+        for (j = 0; j < n_modes && modes[j] != m; j++) {
+        }
         if (j < n_modes) continue;
-        for (k = n_modes++; k > 0 && modes[k - 1] > m; k--) modes[k] = modes[k - 1];   /* sortiert einfügen */
+        for (k = n_modes++; k > 0 && modes[k - 1] > m; k--) modes[k] = modes[k - 1]; /* sortiert einfügen */
         modes[k] = m;
     }
 }
 
 /* DWORD aus HKCU\Software\re-stta, fallback wenn er fehlt */
-static DWORD own_dword(const wchar_t *name, DWORD fallback)
-{
+static DWORD own_dword(const wchar_t* name, DWORD fallback) {
     DWORD v = fallback, size = sizeof v;
     HKEY k;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
-        if (RegQueryValueExW(k, name, NULL, NULL, (BYTE *)&v, &size) != ERROR_SUCCESS) v = fallback;
+        if (RegQueryValueExW(k, name, NULL, NULL, (BYTE*)&v, &size) != ERROR_SUCCESS) v = fallback;
         RegCloseKey(k);
     }
     return v;
 }
 
-static void launcher_init(HWND dlg)
-{
+static void launcher_init(HWND dlg) {
     wchar_t buf[64], path[MAX_PATH], cur[8];
     DWORD w = bts_dword(BTS_PREFS, L"Width", 1024), h = bts_dword(BTS_PREFS, L"Height", 768);
     DWORD bpp = bts_dword(BTS_PREFS, L"BPP", 32), want, nomovies = 0, size = sizeof nomovies;
     HKEY k;
     int i, sel = -1, fallback = 0;
 
-    /* #3313: gewählt ist die Fenstergröße (WindowWidth/WindowHeight), das Spiel rendert in Width/Height = Fenster / UI-Faktor */
+    /* #3313: gewählt ist die Fenstergröße (WindowWidth/WindowHeight), das Spiel rendert in Width/Height = Fenster /
+     * UI-Faktor */
     w = own_dword(L"WindowWidth", w);
     h = own_dword(L"WindowHeight", h);
     want = w << 16 | h;
@@ -880,8 +906,8 @@ static void launcher_init(HWND dlg)
         if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
             DWORD v = 0;
             size = sizeof v;
-            if (RegQueryValueExW(k, L"DisplayMode", NULL, NULL, (BYTE *)&v, &size) == ERROR_SUCCESS && v <= 2
-                && (v == 2) == (mode == 2))
+            if (RegQueryValueExW(k, L"DisplayMode", NULL, NULL, (BYTE*)&v, &size) == ERROR_SUCCESS && v <= 2 &&
+                (v == 2) == (mode == 2))
                 mode = v;
             RegCloseKey(k);
         }
@@ -892,7 +918,8 @@ static void launcher_init(HWND dlg)
     SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"1x");
     SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"2x");
     SendDlgItemMessageW(dlg, IDC_UISCALE, CB_ADDSTRING, 0, (LPARAM)L"3x");
-    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_SETCURSEL, own_dword(L"UiScale", 0) <= 3 ? own_dword(L"UiScale", 0) : 0, 0);
+    SendDlgItemMessageW(dlg, IDC_UISCALE, CB_SETCURSEL, own_dword(L"UiScale", 0) <= 3 ? own_dword(L"UiScale", 0) : 0,
+                        0);
     SendDlgItemMessageW(dlg, IDC_BORDERS, CB_ADDSTRING, 0, (LPARAM)L"Blurred");
     SendDlgItemMessageW(dlg, IDC_BORDERS, CB_ADDSTRING, 0, (LPARAM)L"Black");
     SendDlgItemMessageW(dlg, IDC_BORDERS, CB_SETCURSEL, own_dword(L"Borders", 0) == 1 ? 1 : 0, 0);
@@ -915,14 +942,13 @@ static void launcher_init(HWND dlg)
     SendDlgItemMessageW(dlg, IDC_LANG, CB_SETCURSEL, sel, 0);
 
     if (RegOpenKeyExW(HKEY_CURRENT_USER, OWN_KEY, 0, KEY_READ, &k) == ERROR_SUCCESS) {
-        RegQueryValueExW(k, L"NoMovies", NULL, NULL, (BYTE *)&nomovies, &size);
+        RegQueryValueExW(k, L"NoMovies", NULL, NULL, (BYTE*)&nomovies, &size);
         RegCloseKey(k);
     }
     CheckDlgButton(dlg, IDC_NOMOVIES, nomovies ? BST_CHECKED : BST_UNCHECKED);
 }
 
-static int launcher_save(HWND dlg)
-{
+static int launcher_save(HWND dlg) {
     int r = (int)SendDlgItemMessageW(dlg, IDC_RES, CB_GETCURSEL, 0, 0);
     int l = (int)SendDlgItemMessageW(dlg, IDC_LANG, CB_GETCURSEL, 0, 0);
     DWORD m = r >= 0 && r < n_modes ? modes[r] : (1024 << 16 | 768);
@@ -943,7 +969,8 @@ static int launcher_save(HWND dlg)
     bts_add(v, &n, BTS_PREFS, L"TBPP", bpp, NULL);
     bts_add(v, &n, BTS_PREFS, L"Full Screen", dispmode == 2, NULL);
     if (l >= 0)
-        bts_add(v, &n, L"Locale", L"CurrentLocale", 0, lang_code[SendDlgItemMessageW(dlg, IDC_LANG, CB_GETITEMDATA, l, 0)]);
+        bts_add(v, &n, L"Locale", L"CurrentLocale", 0,
+                lang_code[SendDlgItemMessageW(dlg, IDC_LANG, CB_GETITEMDATA, l, 0)]);
     /* Werte, die sonst nur das Konfigurationsprogramm des Spiels anlegt. Fehlen sie, meldet das Spiel
        "Reinstall Required" (docs/testaufbau.md). Vorhandene Werte bleiben, wie sie sind. */
     if (!bts_read(BTS_GENERAL, L"Driver", s, sizeof s))
@@ -967,12 +994,12 @@ static int launcher_save(HWND dlg)
         RegCloseKey(k);
     }
     if (bts_write(v, n)) return 1;
-    MessageBoxW(dlg, L"Could not save the settings. On Windows XP this needs an administrator account.", TITLE, MB_ICONERROR);
+    MessageBoxW(dlg, L"Could not save the settings. On Windows XP this needs an administrator account.", TITLE,
+                MB_ICONERROR);
     return 0;
 }
 
-static int launcher_play(HWND dlg)
-{
+static int launcher_play(HWND dlg) {
     wchar_t exe[MAX_PATH], cmd[MAX_PATH + 32];
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
@@ -990,39 +1017,37 @@ static int launcher_play(HWND dlg)
     return 1;
 }
 
-static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
-{
+static INT_PTR CALLBACK launcher_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     (void)lp;
     switch (msg) {
-    case WM_INITDIALOG:
-        use_own_icon(dlg);
-        launcher_init(dlg);
-        return TRUE;
-    case WM_PAINT:
-        header_paint(dlg, L"Starship Troopers", L"Terran Ascendancy  \x00b7  re-stta " VERSION_W);
-        return TRUE;
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDOK:
-            if (launcher_save(dlg) && launcher_play(dlg)) EndDialog(dlg, 0);
+        case WM_INITDIALOG:
+            use_own_icon(dlg);
+            launcher_init(dlg);
             return TRUE;
-        case IDC_UNINSTALL:
-            EndDialog(dlg, RUN_UNINSTALL);
+        case WM_PAINT:
+            header_paint(dlg, L"Starship Troopers", L"Terran Ascendancy  \x00b7  re-stta " VERSION_W);
             return TRUE;
-        case IDCANCEL:
-            launcher_save(dlg);
-            EndDialog(dlg, 0);
-            return TRUE;
-        }
-        break;
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDOK:
+                    if (launcher_save(dlg) && launcher_play(dlg)) EndDialog(dlg, 0);
+                    return TRUE;
+                case IDC_UNINSTALL:
+                    EndDialog(dlg, RUN_UNINSTALL);
+                    return TRUE;
+                case IDCANCEL:
+                    launcher_save(dlg);
+                    EndDialog(dlg, 0);
+                    return TRUE;
+            }
+            break;
     }
     return FALSE;
 }
 
 /* ---------- Start ---------- */
 
-static void write_log(void)
-{
+static void write_log(void) {
     static char utf8[3 * sizeof logbuf / sizeof logbuf[0]];
     wchar_t tmp[MAX_PATH], path[MAX_PATH];
     HANDLE f;
@@ -1036,8 +1061,7 @@ static void write_log(void)
     CloseHandle(f);
 }
 
-static int run(void)
-{
+static int run(void) {
     wchar_t **argv, dir[MAX_PATH];
     int argc, i, mode = 0, yes = 0, rc;
     DWORD wait_pid = 0;
@@ -1050,23 +1074,29 @@ static int run(void)
     ZeroMemory(&a, sizeof a);
     argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     for (i = 1; argv && i < argc; i++) {
-        const wchar_t *s = argv[i];
-        if (!lstrcmpiW(s, L"/install")) mode = 1;
-        else if (!lstrcmpiW(s, L"/uninstall")) mode = 2;
-        else if (!lstrcmpiW(s, L"/quiet")) quiet = 1;
-        else if (!lstrcmpiW(s, L"/yes")) yes = 1;
-        else if (!lstrcmpiW(s, L"/noshortcut")) a.noshortcut = 1;
-        else if (!lstrcmpiW(s, L"/elevated")) elevated_run = 1;
+        const wchar_t* s = argv[i];
+        if (!lstrcmpiW(s, L"/install"))
+            mode = 1;
+        else if (!lstrcmpiW(s, L"/uninstall"))
+            mode = 2;
+        else if (!lstrcmpiW(s, L"/quiet"))
+            quiet = 1;
+        else if (!lstrcmpiW(s, L"/yes"))
+            yes = 1;
+        else if (!lstrcmpiW(s, L"/noshortcut"))
+            a.noshortcut = 1;
+        else if (!lstrcmpiW(s, L"/elevated"))
+            elevated_run = 1;
         else if (!lstrcmpiW(s, L"/wait") && i + 1 < argc) {
-            const wchar_t *p;
+            const wchar_t* p;
             for (p = argv[++i]; *p >= L'0' && *p <= L'9'; p++) wait_pid = wait_pid * 10 + (DWORD)(*p - L'0');
         } else if (s[0] != L'/' && lstrlenW(s) < MAX_PATH) {
             lstrcpyW(dir, s);
             trim_dir(dir);
         }
     }
-    if (mode == 1 && !game_ok(dir)) mode = 0;   /* ungültiger Ordner: normales Setup-Fenster */
-    if (mode == 1) elevated_run = 1;             /* /install kommt vom Setup selbst, nicht noch einmal runas */
+    if (mode == 1 && !game_ok(dir)) mode = 0; /* ungültiger Ordner: normales Setup-Fenster */
+    if (mode == 1) elevated_run = 1;          /* /install kommt vom Setup selbst, nicht noch einmal runas */
     InitCommonControls();
     CoInitialize(NULL);
 
@@ -1084,11 +1114,10 @@ static int run(void)
         rc = (int)DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_SETUP), NULL, setup_proc, (LPARAM)&a);
     }
     if (rc == RUN_UNINSTALL) rc = run_uninstall(game_dir, 0, 0);
-    write_log();   /* immer: %TEMP%\restta-setup.log, auch für Meldungen aus dem Fenster */
+    write_log(); /* immer: %TEMP%\restta-setup.log, auch für Meldungen aus dem Fenster */
     return rc;
 }
 
-void __cdecl entry(void)
-{
+void __cdecl entry(void) {
     ExitProcess((UINT)run());
 }

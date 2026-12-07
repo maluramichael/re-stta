@@ -25,7 +25,9 @@ constexpr struct {
     int colour;
 } kTeleporters[] = {{1, 1}, {3, 2}, {4, 2}, {6, 4}, {7, 4}, {9, 1}};
 
-std::string teleporter_note(int number) { return "TP" + std::to_string(number); }
+std::string teleporter_note(int number) {
+    return "TP" + std::to_string(number);
+}
 
 }  // namespace
 
@@ -46,7 +48,9 @@ void C3m2Script::create(ScriptHost& host) {
     spawn_interval_ = next_interval(host);
 }
 
-void C3m2Script::destroy(ScriptHost& host) { host.log("c3m2 destroy!"); }  // 0x576164
+void C3m2Script::destroy(ScriptHost& host) {
+    host.log("c3m2 destroy!");
+}  // 0x576164
 
 void C3m2Script::on_event(ScriptHost& host, const GameEvent& e) {
     const C3m2Values& v = c3m2_values();
@@ -60,7 +64,9 @@ void C3m2Script::on_event(ScriptHost& host, const GameEvent& e) {
             if (e.a == kC3m2SeqRetIn) bits_ |= kC3m2BitRetIn;
             if (e.a == kC3m2SeqRetOut) bits_ |= kC3m2BitRetOut;
             break;
-        case EventKind::DropshipDone: host.log("Dropship complete!"); break;  // 0x916, 0x56dd54
+        case EventKind::DropshipDone:
+            host.log("Dropship complete!");
+            break;  // 0x916, 0x56dd54
         case EventKind::RetrievalCalled:
             // 0x928. ABWEICHUNG: nur ein Rückholboot (Kennungen der Sequenzen sind je Einsatz eindeutig, 13.27 b).
             if (bits_ & kC3m2BitCalled) break;
@@ -70,12 +76,13 @@ void C3m2Script::on_event(ScriptHost& host, const GameEvent& e) {
         case EventKind::UnitKilled: {
             const Unit* u = host.units().find(e.unit);
             for (UnitId& b : brains_)
-                if (b != kNoUnit && b == e.unit) b = kNoUnit;  // 0x91c
+                if (b != kNoUnit && b == e.unit) b = kNoUnit;                 // 0x91c
             if (e.a == v.egg_type) signal(host, kSignalC3m2Bugholes, 0x343);  // 0x91b
             if (u && u->side == Side::Computer && u->kind == UnitKind::Bug) on_bug_killed(host, e.unit, e.a);
             break;
         }
-        default: break;
+        default:
+            break;
     }
 }
 
@@ -255,9 +262,14 @@ void C3m2Script::step(ScriptHost& host) {
             if (!(bits_ & kC3m2BitRetOut)) return;
             change_state(host, 9);
             return;
-        case 9: finish_once(host, MissionOutcome::Won, "Mission completed"); return;
-        case 10: finish_once(host, MissionOutcome::Lost, "Mission failed"); return;
-        default: return;
+        case 9:
+            finish_once(host, MissionOutcome::Won, "Mission completed");
+            return;
+        case 10:
+            finish_once(host, MissionOutcome::Lost, "Mission failed");
+            return;
+        default:
+            return;
     }
 }
 
@@ -285,6 +297,8 @@ std::string C3m2Script::debug_state() const {
     return buf;
 }
 
-std::unique_ptr<MissionScript> make_c3m2() { return std::make_unique<C3m2Script>(); }
+std::unique_ptr<MissionScript> make_c3m2() {
+    return std::make_unique<C3m2Script>();
+}
 
 }  // namespace restta::mission::scripts

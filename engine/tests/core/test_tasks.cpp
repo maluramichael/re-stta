@@ -57,11 +57,12 @@ private:
 };
 
 void register_probes(TaskKernel& k, World& w, std::initializer_list<TaskClass> classes) {
-    for (TaskClass c : classes)
-        k.register_class(c, [&w] { return std::make_unique<Probe>(w); }, "probe");
+    for (TaskClass c : classes) k.register_class(c, [&w] { return std::make_unique<Probe>(w); }, "probe");
 }
 
-bool same(const Event& e, TaskClass who, Msg msg) { return e.who == who && e.msg == msg; }
+bool same(const Event& e, TaskClass who, Msg msg) {
+    return e.who == who && e.msg == msg;
+}
 
 }  // namespace
 

@@ -170,10 +170,12 @@ TEST("app: MissionHost: add_input schaltet den Empfänger auf den Einsatz, remov
     r.pass();
     CHECK_EQ(r.front_end_inputs, 1);
     std::vector<uint32_t> seen_a, seen_b;
-    const uint32_t a = r.host.add_input([&](const input::InputFrame&, const FrameTime& t) { seen_a.push_back(t.tick); });
+    const uint32_t a =
+        r.host.add_input([&](const input::InputFrame&, const FrameTime& t) { seen_a.push_back(t.tick); });
     CHECK(r.host.input_active());
     CHECK_EQ(r.switches, 1);
-    const uint32_t b = r.host.add_input([&](const input::InputFrame&, const FrameTime& t) { seen_b.push_back(t.tick); });
+    const uint32_t b =
+        r.host.add_input([&](const input::InputFrame&, const FrameTime& t) { seen_b.push_back(t.tick); });
     CHECK_EQ(r.switches, 1);  // schon auf dem Einsatz
     CHECK(a != 0 && b != 0 && a != b);
     CHECK_EQ(r.host.input_count(), size_t{2});
@@ -334,8 +336,8 @@ TEST("app: MissionHost: Übergang aus der Ablaufsteuerung, Ladebildschirm solang
     app::EngineFlowHost flow_host;  // ohne Einhänger (Anzeige, Ton): die Wurzel läuft trotzdem
     game::Flow flow(r.kernel, r.ft, r.clock, flow_host);
     TaskId fe;
-    r.kernel.register_class(game::kFrontEndClass, [&fe]() { return std::make_unique<FrontEndStub>(&fe); },
-                            "FrontEndStub");
+    r.kernel.register_class(
+        game::kFrontEndClass, [&fe]() { return std::make_unique<FrontEndStub>(&fe); }, "FrontEndStub");
     flow.register_classes();
     REQUIRE(static_cast<bool>(flow.start()));
     r.kernel.flush();
@@ -424,7 +426,7 @@ TEST("app: Ladebildschirm mit den Rahmen der Installation (load_1, load_bar)") {
     s.flag_b = 1;
     REQUIRE(layer.update(&s, TaskId{1, 1}, nullptr));
     REQUIRE(layer.screen() != nullptr);
-    REQUIRE(layer.screen()->frame(0) != nullptr);  // load_1
+    REQUIRE(layer.screen()->frame(0) != nullptr);                     // load_1
     REQUIRE(layer.screen()->frame(ui::kLoadingBarFrame) != nullptr);  // load_bar
     ui::RecordingCanvas a;
     layer.draw(a, 640, 480);
@@ -464,8 +466,8 @@ namespace {
 // Blende, Übergang, Locale und Eingabe-Task wie in app::Engine::link_services.
 struct FlowRig : Rig {
     FlowRig() : flow(kernel, ft, clock, flow_host) {
-        kernel.register_class(game::kFrontEndClass, [this]() { return std::make_unique<FrontEndStub>(&fe); },
-                              "FrontEndStub");
+        kernel.register_class(
+            game::kFrontEndClass, [this]() { return std::make_unique<FrontEndStub>(&fe); }, "FrontEndStub");
         input::register_input_task_class(kernel);
         flow.register_classes();
         REQUIRE(static_cast<bool>(flow.start()));
@@ -547,7 +549,7 @@ TEST("app: MissionHost Ladetexte über Text 1 des Übergangs (Locale 0x415 bis 0
     REQUIRE(s != nullptr);
     CHECK_EQ(s->text1, std::string("Lade 416"));
     CHECK_EQ(s->text_arg, int64_t{-1});  // Farbe -1 wie send_1115_to_5b191c_52c990 in fn_4edb00
-    r.host.set_loading_text(0x41e);       // Zeile ohne Text: leer
+    r.host.set_loading_text(0x41e);      // Zeile ohne Text: leer
     CHECK(s->text1.empty());
     CHECK_EQ(r.host.loading_text_line(), 0x41e);
 }
@@ -632,8 +634,14 @@ TEST("app: Ort der eigenen Spielstände nach 13.14") {
     using app::choose_save_root;
     using app::SavePlace;
     int asked = 0;
-    const auto yes = [&](const std::string&) { ++asked; return true; };
-    const auto no = [&](const std::string&) { ++asked; return false; };
+    const auto yes = [&](const std::string&) {
+        ++asked;
+        return true;
+    };
+    const auto no = [&](const std::string&) {
+        ++asked;
+        return false;
+    };
     // --settings: daneben, der Spielordner wird nicht einmal geprüft (Prüfläufe schreiben dort nie).
     auto a = choose_save_root("D:/Spiel", "C:/Users/x/AppData/Roaming/restta", "C:/Temp/lauf/", yes);
     CHECK(a.place == SavePlace::SettingsDir);
@@ -743,13 +751,13 @@ TEST("app: Zug des Einsatzes: training.plt bzw. Vorlage 0, sonst inplay.plt; eig
 
 TEST("app: Klickziele art:name über ein eigenes Register (click, drag, waitfor ui)") {
     debug::Registry reg;
-    reg.add_target("unit", "unit:LABEL|ID", [](std::string_view name, std::string& error)
-                                                -> std::optional<debug::Point> {
-        if (name == "Reid") return debug::Point{100, 200};
-        if (name == "Fern") return debug::Point{900, 10};
-        error = "keine Einheit " + std::string(name);
-        return std::nullopt;
-    });
+    reg.add_target("unit", "unit:LABEL|ID",
+                   [](std::string_view name, std::string& error) -> std::optional<debug::Point> {
+                       if (name == "Reid") return debug::Point{100, 200};
+                       if (name == "Fern") return debug::Point{900, 10};
+                       error = "keine Einheit " + std::string(name);
+                       return std::nullopt;
+                   });
     const app::TargetPoint a = app::resolve_target_point(reg, "unit:Reid", 640, 480);
     CHECK(a.target);
     CHECK(a.ok);
@@ -790,8 +798,8 @@ TEST("app: Klickziel world: Weltpunkt zum Bildschirmpunkt der zuletzt gezeichnet
     auto right_up = app::world_to_screen(cv, vec3{1.0f, 1.0f, -10.0f}, error);
     REQUIRE(right_up.has_value());
     CHECK(*right_up == (debug::Point{330, 230}));  // x rechts, y oben im Sichtraum, y unten auf dem Bildschirm
-    CHECK(!app::world_to_screen(cv, vec3{0.0f, 0.0f, 5.0f}, error).has_value());   // hinter der Kamera
-    CHECK(!app::world_to_screen(cv, vec3{0.0f, 0.0f, -0.5f}, error).has_value());  // vor der nahen Ebene
+    CHECK(!app::world_to_screen(cv, vec3{0.0f, 0.0f, 5.0f}, error).has_value());      // hinter der Kamera
+    CHECK(!app::world_to_screen(cv, vec3{0.0f, 0.0f, -0.5f}, error).has_value());     // vor der nahen Ebene
     CHECK(!app::world_to_screen(cv, vec3{100.0f, 0.0f, -10.0f}, error).has_value());  // außerhalb
     CHECK(error.find("außerhalb") != std::string::npos);
     // Verschobene Kamera: world_to_view bildet die Welt ab.
@@ -940,7 +948,8 @@ TEST("app: Ergebnis des Einsatzes nach Won und Lost an FrontEndHost::last_missio
     CHECK_EQ(res->soldiers[0].shots, uint32_t{12});
     CHECK(!res->soldiers[1].alive);
     REQUIRE(!lines.empty());
-    CHECK_EQ(lines.back(), std::string("Ergebnis des Einsatzes: C1M2 gewonnen, 2 Soldaten (1 tot), 1 Feinde tot, 186.2 s"));
+    CHECK_EQ(lines.back(),
+             std::string("Ergebnis des Einsatzes: C1M2 gewonnen, 2 Soldaten (1 tot), 1 Feinde tot, 186.2 s"));
 
     // Niederlage im Training: ersetzt das vorige Ergebnis.
     app::MissionRuntime lost("C1M1A", 2);
@@ -968,8 +977,14 @@ TEST("app: Ergebnis des Einsatzes nach Won und Lost an FrontEndHost::last_missio
     debug::Args args;
     CHECK((*cmd)(args, out).kind() == debug::Outcome::Kind::Done);
     const std::vector<std::string> want = {
-        "level: C1M1A", "ausgang: verloren", "grund: Ziel verfehlt", "training: ja", "sekunden: 12.0",
-        "soldaten: 2", "tote: 1", "feinde_tot: 1",
+        "level: C1M1A",
+        "ausgang: verloren",
+        "grund: Ziel verfehlt",
+        "training: ja",
+        "sekunden: 12.0",
+        "soldaten: 2",
+        "tote: 1",
+        "feinde_tot: 1",
         "soldat: platz 0 einheit 1 typ 3 lebt ja leutnant ja gesundheit 0.75/1.00 abschüsse 1 schüsse 12",
         "soldat: platz 1 einheit 2 typ 4 lebt nein leutnant nein gesundheit 0.00/1.00 abschüsse 0 schüsse 0"};
     CHECK(out.lines() == want);

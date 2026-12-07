@@ -64,7 +64,8 @@ TEST("app: Anzeige: Startschalter gehen für den Lauf vor restta.ini") {
     const render::DisplayOptions o = app::render_options(e);
     CHECK(!o.integer_scale);
     CHECK(o.borders == render::Borders::Black);
-    CHECK(app::render_options(config::DisplaySettings{}) == (render::DisplayOptions{true, 0.0f, render::Borders::Blur}));
+    CHECK(app::render_options(config::DisplaySettings{}) ==
+          (render::DisplayOptions{true, 0.0f, render::Borders::Blur}));
 }
 
 TEST("app: Fenstermodus beim Start: --mode vor --fullscreen vor Mode, im Hintergrund immer Fenster") {
@@ -128,7 +129,7 @@ TEST("app: Mausfang: erst nach Klick ins Bild scharf, frei bei Fokusverlust und 
     const auto step = [&](bool playing, bool fullscreen = false) {
         return arm.update(true, playing, fullscreen, true, false, false);
     };
-    CHECK(!step(true));  // Titelleiste bleibt greifbar
+    CHECK(!step(true));                        // Titelleiste bleibt greifbar
     arm.on_event(mouse_down(20, 100), image);  // Klick auf den Rand
     CHECK(!step(true));
     arm.on_event(mouse_down(500, 100, platform::MouseMiddle), image);

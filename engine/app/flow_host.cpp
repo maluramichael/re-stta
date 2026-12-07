@@ -84,7 +84,9 @@ std::string EngineFlowHost::locale_text(int line) {
     return std::string(links_.locale->line(line));
 }
 
-bool EngineFlowHost::campaign_fresh_start() { return fresh_start_; }
+bool EngineFlowHost::campaign_fresh_start() {
+    return fresh_start_;
+}
 
 int EngineFlowHost::campaign_level_index() {
     if (!links_.files) return -1;

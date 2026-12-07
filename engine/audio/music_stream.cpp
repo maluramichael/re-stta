@@ -15,7 +15,9 @@ namespace {
 
 constexpr size_t kPcmChunk = 1024;  // Frames je Nachladen bei PCM-Dateien (Musik der Installation ist ADPCM)
 
-bool is_adpcm(const WavInfo& info) { return info.format == static_cast<uint16_t>(WavFormat::MsAdpcm); }
+bool is_adpcm(const WavInfo& info) {
+    return info.format == static_cast<uint16_t>(WavFormat::MsAdpcm);
+}
 
 }  // namespace
 
@@ -32,9 +34,9 @@ Result<std::shared_ptr<const MusicData>> parse_music(std::vector<uint8_t>&& file
     if (i.has_fact && i.data_frames() < i.fact_frames && diag) {
         // Wie decode_wav: kein Sample wird erfunden; bekannte Eigenheit von 227 Dateien der Installation.
         const bool one = i.data_frames() + 1 == i.fact_frames;
-        diag->push_back(Diagnostic{0, one ? "wav-fact-plus-1" : "wav-short",
-                                   "fact nennt " + std::to_string(i.fact_frames) + " Frames, data trägt " +
-                                       std::to_string(i.data_frames())});
+        diag->push_back(Diagnostic{
+            0, one ? "wav-fact-plus-1" : "wav-short",
+            "fact nennt " + std::to_string(i.fact_frames) + " Frames, data trägt " + std::to_string(i.data_frames())});
     }
     data->file = std::move(file);
     return std::shared_ptr<const MusicData>(std::move(data));
@@ -64,9 +66,13 @@ MusicStream::MusicStream(std::shared_ptr<const MusicData> data, bool loop) : dat
     buf_.assign(per_fill * static_cast<size_t>(info.channels), int16_t{0});
 }
 
-int MusicStream::rate() const { return data_ ? data_->info.rate : 22050; }
+int MusicStream::rate() const {
+    return data_ ? data_->info.rate : 22050;
+}
 
-int MusicStream::channels() const { return data_ ? data_->info.channels : 1; }
+int MusicStream::channels() const {
+    return data_ ? data_->info.channels : 1;
+}
 
 bool MusicStream::fill() {
     const MusicData& d = *data_;

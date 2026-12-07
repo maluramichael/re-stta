@@ -140,9 +140,9 @@ struct Rig {
 
 bool same_pose(const CameraPose& a, const CameraPose& b) {
     auto eq = [](float x, float y) { return std::fabs(static_cast<double>(x) - y) <= kEps; };
-    return eq(a.target.x, b.target.x) && eq(a.target.y, b.target.y) && eq(a.target.z, b.target.z) &&
-           eq(a.yaw, b.yaw) && eq(a.pitch, b.pitch) && eq(a.look_pitch, b.look_pitch) &&
-           eq(a.look_yaw, b.look_yaw) && eq(a.distance, b.distance);
+    return eq(a.target.x, b.target.x) && eq(a.target.y, b.target.y) && eq(a.target.z, b.target.z) && eq(a.yaw, b.yaw) &&
+           eq(a.pitch, b.pitch) && eq(a.look_pitch, b.look_pitch) && eq(a.look_yaw, b.look_yaw) &&
+           eq(a.distance, b.distance);
 }
 
 std::string show(const std::vector<Ev>& v) {
@@ -541,8 +541,7 @@ TEST("input: MissionInput übrige Aktionen im Sink in Tabellenreihenfolge") {
     r.tick(f.end());
     f.key_down(Key::X).key_up(Key::X);
     r.tick(f.end());
-    check_events(r.events, {{Action::SquadSelect, 3, 1}, {Action::HudSlot, 1, 0}, {Action::Formation, 2, 0}},
-                 __LINE__);
+    check_events(r.events, {{Action::SquadSelect, 3, 1}, {Action::HudSlot, 1, 0}, {Action::Formation, 2, 0}}, __LINE__);
 }
 
 TEST("input: MissionInput Leertaste bricht Kommando 0x1e ab und zentriert") {
@@ -576,7 +575,7 @@ TEST("input: MissionInput Torzeilen beenden die Auswertung") {
         r.tick(f.end());
         CHECK(r.events.empty());
         CHECK_NEAR(r.camera.pose().distance, 22.5, kEps);  // Rad wirkt
-        CHECK(!r.camera.look_mode());                       // 0x630 nicht erreicht
+        CHECK(!r.camera.look_mode());                      // 0x630 nicht erreicht
         CHECK((r.input.state().flags & UserKeypadMinus) == 0);
         CHECK_EQ(r.world.follow_calls, 1);
         f.key_down(Key::Escape).key_up(Key::Escape);

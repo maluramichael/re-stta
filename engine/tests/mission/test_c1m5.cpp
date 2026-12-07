@@ -2,11 +2,11 @@
 // EventQueue. Der Test erzeugt nur Ereignisse, die Spieler und Systeme im Spiel erzeugen würden (Entscheidung 13.27):
 // Knoten betreten ("node:<Notiz>"), Zeit, Dialogende, Tod von Einheiten (UnitKilled), Landung (DropshipLanded von
 // Tabellenlandung und Landungsschiff, DropshipDone), Fang des Hoppers (BugCaptured, dann CaptureCollected), Nachrichten
-// und Ende der Sequenzen (SequenceMessage, SequenceEnded nur nach SequenceStart mit derselben Kennung und demselben Pfad),
-// Rückholung (RetrievalState, RetrievalCalled, RetrievalBoatLanded, UnitRetrieved erst nach den passenden RetrievalZone).
-// Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale, Pfade und Kamera der
-// Sequenzen unter export/sse, Knoten und Zonen im Wegnetz von c1m5 und der Sieg mit dem echten Wegnetz.
-// Pakete w7-skripte-c1m4, w8-c1m4.
+// und Ende der Sequenzen (SequenceMessage, SequenceEnded nur nach SequenceStart mit derselben Kennung und demselben
+// Pfad), Rückholung (RetrievalState, RetrievalCalled, RetrievalBoatLanded, UnitRetrieved erst nach den passenden
+// RetrievalZone). Mit RESTTA_DATA: Tabellen, Logmarken und Code-Konstanten gegen die Exe, Zieltexte in der Locale,
+// Pfade und Kamera der Sequenzen unter export/sse, Knoten und Zonen im Wegnetz von c1m5 und der Sieg mit dem echten
+// Wegnetz. Pakete w7-skripte-c1m4, w8-c1m4.
 #include "test.h"
 
 #include "core/files.h"
@@ -133,8 +133,10 @@ struct Run {
     // capture: Fanggerät (Typ 0xba) als Waffe 0 des Leutnants.
     explicit Run(bool capture = true, nav::NavMesh* mesh = nullptr) {
         host.mesh = mesh;
-        host.nodes = {{"SS1", {199.5f, 308.8f, 32.1f}}, {"SS2", {213.5f, 810.3f, 18.7f}},
-                      {"SS3", {412.4f, 810.5f, 26.0f}}, {"SS4", {492.4f, 740.6f, 34.9f}}};
+        host.nodes = {{"SS1", {199.5f, 308.8f, 32.1f}},
+                      {"SS2", {213.5f, 810.3f, 18.7f}},
+                      {"SS3", {412.4f, 810.5f, 26.0f}},
+                      {"SS4", {492.4f, 740.6f, 34.9f}}};
         for (int i = 0; i < 2; ++i) {
             Unit u;
             u.side = Side::Human;
@@ -151,11 +153,20 @@ struct Run {
     void collect() {
         host.events_.read(cursor, [&](const GameEvent& e) {
             switch (e.kind) {
-                case EventKind::ScriptSignal: signals.push_back(e); break;
-                case EventKind::SequenceStart: starts.push_back(e); break;
-                case EventKind::SequenceRate: rates.push_back(e); break;
-                case EventKind::RetrievalZone: zones.push_back(e); break;
-                default: break;
+                case EventKind::ScriptSignal:
+                    signals.push_back(e);
+                    break;
+                case EventKind::SequenceStart:
+                    starts.push_back(e);
+                    break;
+                case EventKind::SequenceRate:
+                    rates.push_back(e);
+                    break;
+                case EventKind::RetrievalZone:
+                    zones.push_back(e);
+                    break;
+                default:
+                    break;
             }
         });
     }
@@ -457,8 +468,7 @@ TEST("mission: C1M5 Fabrik und Create legen Pioniere, Familie, Kapsel, Sequenzen
     CHECK_EQ(r.starts[0].b, 0);
     CHECK_EQ(r.starts[1].a, static_cast<int32_t>(C1m5Sequence::DropShip));
     CHECK_EQ(r.starts[1].b, game::kSequenceCamera);
-    for (const GameEvent& e : r.starts)
-        CHECK_EQ(e.text, std::string(c1m5_sequences()[static_cast<size_t>(e.a)].path));
+    for (const GameEvent& e : r.starts) CHECK_EQ(e.text, std::string(c1m5_sequences()[static_cast<size_t>(e.a)].path));
     // Zwei Zonen an den Türen: RDoor Rückholzone (Schalter 1), CDoor 0x80.
     REQUIRE(r.zones.size() == 2u);
     CHECK_EQ(r.zones[0].a, static_cast<int32_t>(RetrievalAction::Create));
@@ -702,8 +712,8 @@ TEST("mission: C1M5 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK_EQ(exe.cstring(exe.u32(level + 4)), std::string("C1M5"));
     CHECK_EQ(exe.i32(level + 0x74), v.battle_music);
     const auto le = [](uint32_t x) {
-        return std::vector<uint8_t>{static_cast<uint8_t>(x), static_cast<uint8_t>(x >> 8), static_cast<uint8_t>(x >> 16),
-                                    static_cast<uint8_t>(x >> 24)};
+        return std::vector<uint8_t>{static_cast<uint8_t>(x), static_cast<uint8_t>(x >> 8),
+                                    static_cast<uint8_t>(x >> 16), static_cast<uint8_t>(x >> 24)};
     };
     const auto f2u = [](float f) {
         uint32_t u = 0;
@@ -712,7 +722,8 @@ TEST("mission: C1M5 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     };
     const auto has = [&](uint32_t at, size_t size, std::vector<uint8_t> pattern) {
         const auto code = exe.bytes(at, size);
-        return code.size() == size && std::search(code.begin(), code.end(), pattern.begin(), pattern.end()) != code.end();
+        return code.size() == size &&
+               std::search(code.begin(), code.end(), pattern.begin(), pattern.end()) != code.end();
     };
     const auto with = [&](std::vector<uint8_t> head, uint32_t x) {
         for (uint8_t b : le(x)) head.push_back(b);
@@ -733,8 +744,8 @@ TEST("mission: C1M5 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(has(kMain, kMainSize, {0x83, 0x7c, 0x24, 0x50, 0x13}));                          // cmp [esp+0x50], 0x13
     CHECK(has(kMain, kMainSize, with({0x81, 0x7b, 0x1c}, static_cast<uint32_t>(0x74))) ||  // cmp [ebx+0x1c], 0x74
           has(kMain, kMainSize, {0x83, 0x7b, 0x1c, 0x74}));
-    CHECK(has(kMain, kMainSize, with({0x3d}, static_cast<uint32_t>(v.capture_first))));    // cmp eax, 0xba
-    CHECK(has(kMain, kMainSize, with({0x3d}, static_cast<uint32_t>(v.capture_last))));     // cmp eax, 0xbb
+    CHECK(has(kMain, kMainSize, with({0x3d}, static_cast<uint32_t>(v.capture_first))));               // cmp eax, 0xba
+    CHECK(has(kMain, kMainSize, with({0x3d}, static_cast<uint32_t>(v.capture_last))));                // cmp eax, 0xbb
     CHECK(has(kMain, kMainSize, with({0x3d}, 0x1f4u + static_cast<uint32_t>(v.capture_slots) * 4)));  // cmp eax, 0x20c
     // Verteiler: add eax, -0x91f (0xfffff6e1) vor der Bytetabelle 0x4b7da0; deren Eintrag 0 (0x91f, abgeholt) führt
     // zum Fall mit cmp [esp+0x50], 0x13, Eintrag 9 (0x928) zur Rückholung; 0x91d liegt vor der Tabelle.
@@ -753,14 +764,14 @@ TEST("mission: C1M5 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     CHECK(has(0x4b80b0, 198, le(static_cast<uint32_t>(v.hopper_type))));
     // Notizen und Logmarken.
     const std::pair<uint32_t, std::string_view> notes[] = {
-        {0x5690b8, kC1m5NodeSs1},   {0x56ddb8, kC1m5NodeSs2},   {0x56dd80, kC1m5NodeSs3},
-        {0x56dd68, kC1m5NodeSs4},   {0x56ef7c, kC1m5NodeRDoor}, {0x56ef74, kC1m5NodeCDoor},
-        {0x56ee9c, kC1m5Flare},
+        {0x5690b8, kC1m5NodeSs1},   {0x56ddb8, kC1m5NodeSs2},   {0x56dd80, kC1m5NodeSs3}, {0x56dd68, kC1m5NodeSs4},
+        {0x56ef7c, kC1m5NodeRDoor}, {0x56ef74, kC1m5NodeCDoor}, {0x56ee9c, kC1m5Flare},
     };
     for (const auto& [addr, text] : notes) CHECK_EQ(exe.cstring(addr), std::string(text));
     const std::pair<uint32_t, const char*> logs[] = {
-        {0x56f090, "C1M5: Mission Created - Objectives are LOCATE_JOE_SMITH,LOCATE_ENGINEER,LOCATE_FAMILY,"
-                   "CAPTURE_HOPPER,GOTO_RZONE,FINISHED_MISSION,\n"},
+        {0x56f090,
+         "C1M5: Mission Created - Objectives are LOCATE_JOE_SMITH,LOCATE_ENGINEER,LOCATE_FAMILY,"
+         "CAPTURE_HOPPER,GOTO_RZONE,FINISHED_MISSION,\n"},
         {0x56f04c, "C1M5: Mission Created - SS are Dropship SS2,SS3,SS4,Ret-in,Ret-out\n"},
         {0x56f114, "C1M5: Mission Destroyed\n"},
         {0x56eefc, "[c1m5] Unit entering Fort Smith!\n"},
@@ -806,7 +817,8 @@ TEST("mission: C1M5 Sequenzen stehen unter export/sse, Kamera wie in der Datei, 
     REQUIRE(ss4.has_value());
     CHECK(ss2->find("\"ssc1m5ss2Task\" \"" + std::string(kC1m5CmdEngineerTalk) + "\"") != std::string::npos);
     CHECK(ss4->find("\"ssc1m5ss4Task\" \"" + std::string(kC1m5CmdCivsShipLand) + "\"") != std::string::npos);
-    for (const C1m5Engineer& e : c1m5_engineers()) CHECK(ss2->find("Name=" + std::string(e.entry)) != std::string::npos);
+    for (const C1m5Engineer& e : c1m5_engineers())
+        CHECK(ss2->find("Name=" + std::string(e.entry)) != std::string::npos);
     CHECK(ss3->find("Name=" + std::string(kC1m5Flare)) != std::string::npos);
     // Die Einträge, an die das Skript die Darsteller hängt, stehen in ss4 (und Eng01..Eng03 in ss2).
     for (const std::string_view entry : {"Eng01", "Eng02", "Eng03", "Civilian01", "Civilian02"})

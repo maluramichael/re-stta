@@ -14,8 +14,8 @@ Result<std::span<const uint8_t>> records(std::span<const uint8_t> file, size_t r
     auto payload = data::sized_payload(file);
     if (!payload) return Error{std::string(what) + ": " + payload.error()};
     if (payload->size() % record_bytes != 0)
-        return Error{std::string(what) + ": " + std::to_string(payload->size()) + " Byte Nutzdaten sind kein Vielfaches von " +
-                     std::to_string(record_bytes)};
+        return Error{std::string(what) + ": " + std::to_string(payload->size()) +
+                     " Byte Nutzdaten sind kein Vielfaches von " + std::to_string(record_bytes)};
     return *payload;
 }
 
