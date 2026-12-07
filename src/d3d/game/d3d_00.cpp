@@ -2059,7 +2059,7 @@ int __cdecl display_apply_mode_100033b0(uint8_t* ctx, const uint32_t* mode) {
     at<uint32_t>(ctx, 0x1c8) = mode[1];
     at<uint32_t>(ctx, 0x1cc) = mode[2];
     at<uint32_t>(ctx, 0x1d4) = mode[3];
-    at<uint32_t>(ctx, 0x1a0) = d3d::background_mode() ? 0 : mode[4];  // ABWEICHUNG nur im Testmodus: nie Vollbild
+    at<uint32_t>(ctx, 0x1a0) = d3d::test_forces_window() ? 0 : mode[4];  // ABWEICHUNG nur im Testmodus: nie Vollbild
     return prefs_save_100059d0()(ctx);
 }
 D3D_HOOK(0x100033b0, display_apply_mode_100033b0, "8b 4c 24 08 8b 44 24 04");

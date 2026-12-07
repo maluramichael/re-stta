@@ -1665,7 +1665,7 @@ int __cdecl driver_create_10007020(void* obj, uint32_t window) {
     list_init_10015e50()(&at<uint32_t>(ctx, 0x170));
     at<uint32_t*>(ctx, 0x138) = &at<uint32_t>(ctx, 0x130);
     if (prefs_load_10005cc0(ctx) != 1) return -1;
-    if (d3d::background_mode()) at<uint32_t>(ctx, 0x1a0) = 0;  // ABWEICHUNG nur im Testmodus: nie Vollbild
+    if (d3d::test_forces_window()) at<uint32_t>(ctx, 0x1a0) = 0;  // ABWEICHUNG nur im Testmodus: nie Vollbild
     at<uint32_t>(ctx, 0x1ac) = 1;
     if (!enumerate_ddraw_drivers_10004730(ctx)) return -1;
     if (!create_ddraw_for_driver_10004790(ctx)) return -1;

@@ -43,6 +43,12 @@ inline bool background_mode() {
     return on == 1;
 }
 
+// Testmodus: nie Vollbild. STTA_RE_FULLSCREEN=1 lässt den Vollbild-Weg trotzdem laufen, nur für Testordner, deren
+// dgVoodoo.conf ihn als Fenster zeigt (FullScreenMode und AppControlledScreenMode = false).
+inline bool test_forces_window() {
+    return background_mode() && GetEnvironmentVariableA("STTA_RE_FULLSCREEN", nullptr, 0) == 0;
+}
+
 // Originalfunktion an der Ghidra-Adresse va, z.B. d3d::orig<int __cdecl(int)>(0x10003ea0)(5).
 template <class F>
 inline F* orig(uint32_t va) {

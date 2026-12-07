@@ -104,6 +104,9 @@ int __cdecl sound_init_4f3ab0() {
         bt_fatal(str(0x5864fc), 0xa0000000u, 0x40099999u);  // die beiden Hälften des double wie im Original
         return 0;
     }
+    // ABWEICHUNG nur im Testmodus: stumme Ausgabe (FSOUND_OUTPUT_NOSOUND). Der Ton läuft dabei normal, damit die
+    // Tonwege mitgetestet werden: abgeschaltet verdeckte er den Absturz beim Einsatzstart (0x4fcb10).
+    if (re::background_mode()) output = 0;
     const char* fail_fmt;
     const char* fail_arg;
     if (!iat<int8_t __stdcall(int)>(0x55c264)(output)) {

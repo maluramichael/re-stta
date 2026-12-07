@@ -196,9 +196,16 @@ void apply_test_click() {
         }
     }
     const int tx = cur->x, ty = cur->y, at_frame = cur->frame, mask = cur->mask;
+    // "Neu gedrückt" und "losgelassen" gelten ein Bild. Im Hintergrund liest niemand die Maus (Acquire scheitert),
+    // darum löscht sie der Testschalter selbst, sonst löst jeder Knopf unter dem Cursor in jedem Bild aus.
+    static int edges = 0;
+    const int stale = edges;
+    edges = frame == at_frame || frame == at_frame + 1 ? mask : 0;
     for (int i = 0; i < g_device_count; ++i) {
         auto* dev = static_cast<int*>(g_devices[i]);
         if (!dev || dev[kType] != 1) continue;
+        dev[0xa0] &= ~stale;
+        dev[0xa1] &= ~stale;
         dev[kMouseX] = dev[kMouseMinX] + tx;
         dev[kMouseY] = dev[kMouseMinY] + ty;
         if (frame == at_frame) {
