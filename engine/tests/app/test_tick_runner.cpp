@@ -391,7 +391,7 @@ TEST("app: TickRunner Bild beim Laden mit alpha 1 aus einer Phase heraus") {
     CHECK_EQ(rig.runner.frames(), uint64_t{5});
 }
 
-// ------------------------------------------------------------------------------------------------ Zeitquelle (13.76)
+// Zeitquelle (13.76)
 
 TEST("app: TickRunner Zeitquelle ein Schritt je Tick, auch bei Pause, nicht bei Verworfenem und Laden") {
     Rig rig;

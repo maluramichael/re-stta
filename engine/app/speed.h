@@ -28,7 +28,7 @@
 
 namespace restta::app {
 
-// ---------------------------------------------------------------- Zeitquelle
+// Zeitquelle
 
 // Grund eines Sprungs als Wort für Log und Debug "time".
 std::string_view jump_reason_name(JumpReason why);
@@ -64,7 +64,7 @@ private:
     TimeSource::ListenerId id_ = 0;
 };
 
-// ---------------------------------------------------------------- Speed-Modus
+// Speed-Modus
 
 // Längste Strecke, die die Schleife im Speed-Modus am Stück rechnet, bevor sie wieder Nachrichten holt (und mit Fenster
 // zeichnet).
@@ -85,7 +85,7 @@ std::string speed_summary(uint64_t ticks, double tick_hz, double seconds);
 // hängt das in Engine::debug_state_text (app/debug_engine.cpp) an.
 std::string speed_state_text(int speed, bool headless);
 
-// ---------------------------------------------------------------- Welcher Befehl braucht ein Bild?
+// Welcher Befehl braucht ein Bild?
 
 enum class PictureNeed : uint8_t {
     None,   // liest nur Zustand der Logik (simhash, wait, waitfor log, order ...)

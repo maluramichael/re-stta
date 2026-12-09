@@ -249,7 +249,7 @@ void MissionAudio::on_event(const std::vector<game::GameEvent>& batch, size_t in
     (void)cue_effect(cue_kind, effect, pos);
 }
 
-// ------------------------------------------------------------------------------------------------ Regeln des Originals
+// Regeln des Originals
 
 int MissionAudio::pick(int base, int count) {
     if (count <= 1 || !rng_) return base;
@@ -440,7 +440,7 @@ void MissionAudio::tick() {
     seen_tick_ = now_tick();
 }
 
-// ------------------------------------------------------------------------------------------------ Zeit (13.76)
+// Zeit (13.76)
 
 uint64_t MissionAudio::now_tick() const {
     return config_.time ? config_.time->tick() : ticks_;

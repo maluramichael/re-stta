@@ -46,7 +46,7 @@ constexpr int kStreamReadAhead = 1026;
 constexpr double kHeardTolerance = kTick + static_cast<double>(kDeviceBlock) / kDeviceRate;
 constexpr double kMusicTolerance = kHeardTolerance + static_cast<double>(kStreamReadAhead) / kMusicRate;
 
-// ---------------------------------------------------------------- Dateien
+// Dateien
 
 struct Bytes {
     std::vector<uint8_t> b;
@@ -72,8 +72,10 @@ struct Bytes {
     }
 };
 
+enum class Signal : uint8_t { Ramp, Silence };
+
 // WAV mono 16 Bit: Rampe (Wert = Frame) oder Stille.
-std::vector<uint8_t> wav(int frames, int rate, bool ramp) {
+std::vector<uint8_t> wav(int frames, int rate, Signal signal) {
     Bytes w;
     const size_t riff = w.begin("RIFF");
     w.tag("WAVE");
@@ -86,7 +88,7 @@ std::vector<uint8_t> wav(int frames, int rate, bool ramp) {
     w.u16(16);
     w.end(fmt);
     const size_t data = w.begin("data");
-    for (int i = 0; i < frames; ++i) w.u16(ramp ? static_cast<uint32_t>(i) : 0u);
+    for (int i = 0; i < frames; ++i) w.u16(signal == Signal::Ramp ? static_cast<uint32_t>(i) : 0u);
     w.end(data);
     w.end(riff);
     return w.b;
@@ -179,7 +181,7 @@ int looping_track() {
 // Dialog mit zwei Zeilen (Effekte 65 und 66), ohne Abschlusseintrag: Zeile 1 dauert 3 s, Zeile 2 2 s.
 constexpr mission::DialogueDef kTwoLines{14, 65, 908, 14, 66, 908};
 
-// ---------------------------------------------------------------- Ton-Doppel
+// Ton-Doppel
 
 class FakeDevice {
 public:
@@ -211,7 +213,7 @@ private:
     uint64_t rendered_ = 0;
 };
 
-// ---------------------------------------------------------------- Aufbau
+// Aufbau
 
 struct Finished {
     uint64_t tick = 0;
@@ -224,11 +226,11 @@ struct Rig {
         for (int n = 0; n < audio::kSoundDefCount; ++n)
             def += "File" + std::to_string(n) + "=200,255,1,0,10000   ;T\r\n";
         REQUIRE(fs.write_text(audio::kSoundDefPath, def));
-        REQUIRE(fs.write_all(audio::effect_def(65)->path, wav(3 * kRampRate, kRampRate, true)));
-        REQUIRE(fs.write_all(audio::effect_def(66)->path, wav(2 * kRampRate, kRampRate, true)));
+        REQUIRE(fs.write_all(audio::effect_def(65)->path, wav(3 * kRampRate, kRampRate, Signal::Ramp)));
+        REQUIRE(fs.write_all(audio::effect_def(66)->path, wav(2 * kRampRate, kRampRate, Signal::Ramp)));
         track = looping_track();
         REQUIRE(track >= 0);
-        REQUIRE(fs.write_all(audio::music_def(track)->path, wav(5 * kMusicRate, kMusicRate, false)));
+        REQUIRE(fs.write_all(audio::music_def(track)->path, wav(5 * kMusicRate, kMusicRate, Signal::Silence)));
         for (const std::string_view path : video::intro_movies()) REQUIRE(fs.write_all(path, avi(3)));
 
         audio::SoundConfig config;

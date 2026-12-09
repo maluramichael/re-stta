@@ -46,6 +46,8 @@ constexpr int kDefaultWait = 900;                  // Ticks von waitfor ohne Ang
 constexpr std::string_view kEcho = "dbg| ";        // Vorsatz der Befehlsausgaben im Log (wie DebugConsole)
 constexpr std::string_view kTickGate = "ab_tick";  // intern: warten bis zum Tick der Zeile
 constexpr size_t kMaxTickDigits = 9;               // passt in int (Argument von ab_tick)
+constexpr bool kNumberedLines = true;              // Zeilennummern in den Meldungen des Skripts
+constexpr bool kUnblocked = false;                 // Task der Einsatzwurzel nicht gesperrt
 
 struct FightCommand {
     uint64_t tick = 0;
@@ -57,34 +59,54 @@ bool is_flow_word(std::string_view name) {
     return name == "repeat" || name == "while" || name == "if" || name == "else" || name == "end";
 }
 
+// Zahl am Anfang der Zeile: die Zeile des Befehls ist "TICK BEFEHL ...". pos steht danach hinter der Zahl.
+std::optional<uint64_t> leading_tick(const std::string& line, size_t& pos) {
+    uint64_t tick = 0;
+    size_t digits = 0;
+    for (; pos < line.size() && line[pos] >= '0' && line[pos] <= '9'; ++pos, ++digits)
+        tick = tick * 10 + static_cast<uint64_t>(line[pos] - '0');
+    if (digits == 0 || digits > kMaxTickDigits) return std::nullopt;
+    return tick;
+}
+
+// Grund, warum der Befehl in einem Prüflauf nicht laufen darf; leer, wenn er darf.
+std::string_view forbidden_reason(const FightCommand& c, const debug::ParsedLine& parsed) {
+    // 13.46: Entwicklerbefehle nie in Prüfläufen.
+    if (c.name == "teleport" || c.name == "god") return "Entwicklerbefehl";
+    if (c.name == "abort" && !parsed.args.empty()) return "abort ohne Argumente";
+    if (c.name == kTickGate) return "interner Befehl";
+    return {};
+}
+
+Result<FightCommand> parse_command(size_t number, const std::string& line) {
+    const auto bad = [&](const std::string& why) {
+        return Error{"run_fight: Befehlszeile " + std::to_string(number) + " unlesbar (" + why + "): " + line};
+    };
+    size_t pos = line.find_first_not_of(" \t");
+    if (pos == std::string::npos) return bad("leer");
+    FightCommand c;
+    const std::optional<uint64_t> tick = leading_tick(line, pos);
+    if (!tick) return bad("kein Tick");
+    c.tick = *tick;
+    if (pos >= line.size() || (line[pos] != ' ' && line[pos] != '\t')) return bad("kein Befehl nach dem Tick");
+    pos = line.find_first_not_of(" \t", pos);
+    if (pos == std::string::npos) return bad("kein Befehl nach dem Tick");
+    c.text = line.substr(pos);
+    auto parsed = debug::parse_line(c.text);
+    if (!parsed) return bad(parsed.error());
+    c.name = parsed->name;
+    if (c.name.empty()) return bad("kein Befehl nach dem Tick");
+    if (const std::string_view why = forbidden_reason(c, *parsed); !why.empty()) return bad(std::string(why));
+    return c;
+}
+
 Result<std::vector<FightCommand>> parse_commands(const std::vector<std::string>& lines) {
     std::vector<FightCommand> out;
     out.reserve(lines.size());
     for (size_t i = 0; i < lines.size(); ++i) {
-        const std::string& line = lines[i];
-        const auto bad = [&](const std::string& why) {
-            return Error{"run_fight: Befehlszeile " + std::to_string(i + 1) + " unlesbar (" + why + "): " + line};
-        };
-        size_t pos = line.find_first_not_of(" \t");
-        if (pos == std::string::npos) return bad("leer");
-        FightCommand c;
-        size_t digits = 0;
-        for (; pos < line.size() && line[pos] >= '0' && line[pos] <= '9'; ++pos, ++digits)
-            c.tick = c.tick * 10 + static_cast<uint64_t>(line[pos] - '0');
-        if (digits == 0 || digits > kMaxTickDigits) return bad("kein Tick");
-        if (pos >= line.size() || (line[pos] != ' ' && line[pos] != '\t')) return bad("kein Befehl nach dem Tick");
-        pos = line.find_first_not_of(" \t", pos);
-        if (pos == std::string::npos) return bad("kein Befehl nach dem Tick");
-        c.text = line.substr(pos);
-        auto parsed = debug::parse_line(c.text);
-        if (!parsed) return bad(parsed.error());
-        c.name = parsed->name;
-        if (c.name.empty()) return bad("kein Befehl nach dem Tick");
-        // 13.46: Entwicklerbefehle nie in Prüfläufen.
-        if (c.name == "teleport" || c.name == "god") return bad("Entwicklerbefehl");
-        if (c.name == "abort" && !parsed->args.empty()) return bad("abort ohne Argumente");
-        if (c.name == kTickGate) return bad("interner Befehl");
-        out.push_back(std::move(c));
+        Result<FightCommand> c = parse_command(i + 1, lines[i]);
+        if (!c) return Error{c.error()};
+        out.push_back(std::move(*c));
     }
     return out;
 }
@@ -102,6 +124,8 @@ public:
     }
     LogCapture(const LogCapture&) = delete;
     LogCapture& operator=(const LogCapture&) = delete;
+    LogCapture(LogCapture&&) = delete;
+    LogCapture& operator=(LogCapture&&) = delete;
 
     const std::vector<std::string>& lines() const { return lines_; }
 
@@ -120,6 +144,8 @@ public:
     ~ActiveRegistry() { debug::set_active(before_); }
     ActiveRegistry(const ActiveRegistry&) = delete;
     ActiveRegistry& operator=(const ActiveRegistry&) = delete;
+    ActiveRegistry(ActiveRegistry&&) = delete;
+    ActiveRegistry& operator=(ActiveRegistry&&) = delete;
 
 private:
     debug::Registry* before_;
@@ -132,12 +158,17 @@ public:
     ~Fight();
     Fight(const Fight&) = delete;
     Fight& operator=(const Fight&) = delete;
+    Fight(Fight&&) = delete;
+    Fight& operator=(Fight&&) = delete;
 
     Result<FightReport> run();
 
 private:
     void link_host();
     void register_commands();
+    void register_basic_commands();
+    debug::Outcome wait_for(const debug::Args& a);
+    debug::Outcome click(const debug::Args& a, debug::Output& out);
     std::unique_ptr<mission::MissionScene> make_scene(const mission::LevelEntry& level);
     void on_input(const FrameTime& t);
     void after_tick(uint64_t tick);
@@ -192,7 +223,7 @@ Fight::Fight(const files::FileSystem& fs, const FightSetup& setup, const Mission
       front_(fs, locale_),
       host_(front_),
       runner_(kernel_, frame_timers_, ms_timers_, clock_),
-      script_(registry_, "run_fight", true),
+      script_(registry_, "run_fight", kNumberedLines),
       out_([](std::string_view line, bool) {
           log::info("%.*s%.*s", static_cast<int>(kEcho.size()), kEcho.data(), static_cast<int>(line.size()),
                     line.data());
@@ -294,6 +325,14 @@ std::function<bool()> Fight::log_condition(std::string needle) const {
 // Befehle, die sonst die Engine anmeldet (app/debug_engine.cpp); die Befehle der Spielsysteme (select, order, team,
 // objectives, retrieval, sequences, units, ...) melden diese selbst an. Zeiten zählen in Ticks wie im Zeitraffer.
 void Fight::register_commands() {
+    register_basic_commands();
+    registry_.add("waitfor", "waitfor ui|log|state \"X\" [TIMEOUT]",
+                  [this](const debug::Args& a, debug::Output&) { return wait_for(a); });
+    registry_.add("click", "click NAME [right]",
+                  [this](const debug::Args& a, debug::Output& out) { return click(a, out); });
+}
+
+void Fight::register_basic_commands() {
     registry_.add(std::string(kTickGate), "ab_tick N: intern", [this](const debug::Args& a, debug::Output&) {
         const uint64_t want = static_cast<uint64_t>(a.integer(0).value_or(0));
         if (tick_ >= want) return debug::Outcome::done();
@@ -322,48 +361,50 @@ void Fight::register_commands() {
             out.line("ohne Bild");
             return debug::Outcome::done();
         });
-    registry_.add("waitfor", "waitfor ui|log|state \"X\" [TIMEOUT]", [this](const debug::Args& a, debug::Output&) {
-        if (a.size() < 2 || a.size() > 3) return debug::Outcome::failed("waitfor ui|log|state \"X\" [TIMEOUT]");
-        const std::optional<int> timeout = a.size() == 3 ? a.integer(2) : std::optional<int>(kDefaultWait);
-        if (!timeout || *timeout < 1) return debug::Outcome::failed("waitfor: TIMEOUT ist keine Zahl ab 1");
-        const std::string& kind = a[0];
-        const std::string& what = a[1];  // Lambdas fangen eine Kopie
-        std::function<bool()> cond;
-        if (kind == "ui")
-            cond = [this, what] { return ui::resolve_click(layers(), what).ok; };
-        else if (kind == "log")
-            cond = log_condition(what);
-        else if (kind == "state")
-            cond = [this, what] { return debug::contains_nocase(state_text(), what); };
-        else
-            return debug::Outcome::failed("waitfor: Art ui, log oder state, nicht " + kind);
-        if (cond()) return debug::Outcome::done();
-        return debug::Outcome::pending(std::move(cond), *timeout, "waitfor " + kind + " " + what);
-    });
-    // Klick auf einen Knopf des HUD wie der Befehl click der Engine: Bewegen und Drücken jetzt, Loslassen nach dem
-    // Tick, der das Drücken gelesen hat; Weg über InputSampler, Eingabe-Task und HUD.
-    registry_.add("click", "click NAME [right]", [this](const debug::Args& a, debug::Output& out) {
-        if (a.empty() || a.size() > 2) return debug::Outcome::failed("click NAME [right]");
-        const uint8_t button = a.size() == 2 && a[1] == "right" ? platform::MouseRight : platform::MouseLeft;
-        const std::vector<ui::DebugLayer> ls = layers();
-        const ui::ClickPoint cp = ui::resolve_click(ls, a[0]);
-        if (!cp.ok) return debug::Outcome::failed("click " + a[0] + ": " + cp.error);
-        out.print("klick %s -> %d,%d", a[0].c_str(), cp.x, cp.y);
-        platform::Event move;
-        move.type = platform::EventType::MouseMove;
-        move.x = cp.x;
-        move.y = cp.y;
-        platform::Event down = move;
-        down.type = platform::EventType::MouseDown;
-        down.button = button;
-        platform::Event up = down;
-        up.type = platform::EventType::MouseUp;
-        sampler_.on_event(move);
-        sampler_.on_event(down);
-        release_ = up;
-        const uint64_t t0 = tick_;
-        return debug::Outcome::pending([this, t0] { return tick_ >= t0 + 2; }, kDefaultWait, "Klick verarbeitet");
-    });
+}
+
+debug::Outcome Fight::wait_for(const debug::Args& a) {
+    if (a.size() < 2 || a.size() > 3) return debug::Outcome::failed("waitfor ui|log|state \"X\" [TIMEOUT]");
+    const std::optional<int> timeout = a.size() == 3 ? a.integer(2) : std::optional<int>(kDefaultWait);
+    if (!timeout || *timeout < 1) return debug::Outcome::failed("waitfor: TIMEOUT ist keine Zahl ab 1");
+    const std::string& kind = a[0];
+    const std::string& what = a[1];  // Lambdas fangen eine Kopie
+    std::function<bool()> cond;
+    if (kind == "ui")
+        cond = [this, what] { return ui::resolve_click(layers(), what).ok; };
+    else if (kind == "log")
+        cond = log_condition(what);
+    else if (kind == "state")
+        cond = [this, what] { return debug::contains_nocase(state_text(), what); };
+    else
+        return debug::Outcome::failed("waitfor: Art ui, log oder state, nicht " + kind);
+    if (cond()) return debug::Outcome::done();
+    return debug::Outcome::pending(std::move(cond), *timeout, "waitfor " + kind + " " + what);
+}
+
+// Klick auf einen Knopf des HUD wie der Befehl click der Engine: Bewegen und Drücken jetzt, Loslassen nach dem
+// Tick, der das Drücken gelesen hat; Weg über InputSampler, Eingabe-Task und HUD.
+debug::Outcome Fight::click(const debug::Args& a, debug::Output& out) {
+    if (a.empty() || a.size() > 2) return debug::Outcome::failed("click NAME [right]");
+    const uint8_t button = a.size() == 2 && a[1] == "right" ? platform::MouseRight : platform::MouseLeft;
+    const std::vector<ui::DebugLayer> ls = layers();
+    const ui::ClickPoint cp = ui::resolve_click(ls, a[0]);
+    if (!cp.ok) return debug::Outcome::failed("click " + a[0] + ": " + cp.error);
+    out.print("klick %s -> %d,%d", a[0].c_str(), cp.x, cp.y);
+    platform::Event move;
+    move.type = platform::EventType::MouseMove;
+    move.x = cp.x;
+    move.y = cp.y;
+    platform::Event down = move;
+    down.type = platform::EventType::MouseDown;
+    down.button = button;
+    platform::Event up = down;
+    up.type = platform::EventType::MouseUp;
+    sampler_.on_event(move);
+    sampler_.on_event(down);
+    release_ = up;
+    const uint64_t t0 = tick_;
+    return debug::Outcome::pending([this, t0] { return tick_ >= t0 + 2; }, kDefaultWait, "Klick verarbeitet");
 }
 
 // Nach jedem Tick (und einmal vor dem ersten), wie DebugConsole::after_tick im Zeitraffer.
@@ -441,7 +482,7 @@ Result<FightReport> Fight::run() {
         return Error{"run_fight: " + why};
     }
     // Was die Wurzel nach dem Übergang tut: Sperre und Pause aufheben (game/flow.cpp on_transition_next).
-    kernel_.set_blocked(mission_, false);
+    kernel_.set_blocked(mission_, kUnblocked);
     runner_.set_world_paused(false);
 
     for (const FightCommand& c : commands_) {
