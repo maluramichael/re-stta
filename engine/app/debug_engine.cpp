@@ -25,6 +25,7 @@
 // Einheiten), ziel, ausgang, saat, eingabe_frei, schlussblende; die Wahl des Einsatzes heißt jetzt einsatzwahl.
 #include "app/engine.h"
 
+#include "app/key_combo.h"
 #include "app/route_host.h"
 #include "app/screenshot.h"
 #include "app/speed.h"
@@ -490,16 +491,21 @@ void Engine::register_debug_commands() {
           });
 
     r.add("click",
-          "click NAME|ID|X,Y|ART:ZIEL [right]: Klick (Klickziel, Name/Kennung über ui zur Mitte), wartet bis zum "
-          "Loslassen",
+          "click NAME|ID|X,Y|ART:ZIEL [right] [shift|ctrl]: Klick (Klickziel, Name/Kennung über ui zur Mitte), "
+          "wartet bis zum Loslassen; shift und ctrl halten die Taste während des Klicks (Auswahl ergänzen)",
           [this, &con, &r](const debug::Args& a, debug::Output& out) {
-              if (a.empty() || a.size() > 2) return debug::Outcome::failed("click NAME|ID|X,Y [right]");
+              if (a.empty() || a.size() > 3) return debug::Outcome::failed("click NAME|ID|X,Y [right] [shift|ctrl]");
               uint8_t button = platform::MouseLeft;
-              if (a.size() == 2) {
-                  if (files::iequals(a[1], "right"))
+              std::optional<platform::Key> modifier;  // gehalten von vor dem Klick bis einen Tick danach
+              for (size_t i = 1; i < a.size(); ++i) {
+                  if (files::iequals(a[i], "right"))
                       button = platform::MouseRight;
-                  else if (!files::iequals(a[1], "left"))
-                      return debug::Outcome::failed("click: Taste left oder right");
+                  else if (files::iequals(a[i], "shift"))
+                      modifier = platform::Key::LeftShift;
+                  else if (files::iequals(a[i], "ctrl"))
+                      modifier = platform::Key::LeftCtrl;
+                  else if (!files::iequals(a[i], "left"))
+                      return debug::Outcome::failed("click: left, right, shift oder ctrl, nicht " + a[i]);
               }
               if (!renderer_.ready()) return debug::Outcome::failed("click: keine Anzeige");
               const render::Display& d = renderer_.display();
@@ -537,10 +543,19 @@ void Engine::register_debug_commands() {
               up.type = platform::EventType::MouseUp;
               up.button = button;
               const uint64_t t0 = con.ticks();
+              if (modifier) {
+                  platform::Event hold;
+                  hold.type = platform::EventType::KeyDown;
+                  hold.key = *modifier;
+                  con.inject(hold);
+                  hold.type = platform::EventType::KeyUp;
+                  con.schedule(hold, t0 + 2);  // nach dem Loslassen der Maustaste
+              }
               con.inject(move);
               con.inject(down);
               con.schedule(up, t0 + 1);  // nachdem ein Tick das Drücken gesehen hat
-              return debug::Outcome::pending([&con, t0] { return con.ticks() >= t0 + 2; }, kInputTimeout,
+              const uint64_t end = t0 + (modifier ? 3 : 2);
+              return debug::Outcome::pending([&con, end] { return con.ticks() >= end; }, kInputTimeout,
                                              "Klick verarbeitet (Ticks laufen nicht)");
           });
 
@@ -611,11 +626,13 @@ void Engine::register_debug_commands() {
                                              "Ziehen verarbeitet (Ticks laufen nicht)");
           });
 
-    r.add("key", "key NAME [TICKS]: Taste drücken, TICKS Ticks halten (Vorgabe 1), wartet bis zum Loslassen",
+    r.add("key",
+          "key NAME [TICKS]: Taste drücken (auch Ctrl+A, Alt+3, Shift+F1), TICKS Ticks halten (Vorgabe 1), wartet bis "
+          "zum Loslassen",
           [&con](const debug::Args& a, debug::Output& out) {
               if (a.empty() || a.size() > 2) return debug::Outcome::failed("key NAME [TICKS]");
-              const auto key = key_from_name(a[0]);
-              if (!key) return debug::Outcome::failed("key: unbekannter Tastenname " + a[0]);
+              const auto combo = key_combo_from_name(a[0]);
+              if (!combo) return debug::Outcome::failed("key: unbekannter Tastenname " + a[0]);
               int hold = 1;
               if (a.size() == 2) {
                   const auto n = a.integer(1);
@@ -623,15 +640,14 @@ void Engine::register_debug_commands() {
                   hold = *n;
               }
               const uint64_t t0 = con.ticks();
-              platform::Event down;
-              down.type = platform::EventType::KeyDown;
-              down.key = *key;
-              platform::Event up = down;
-              up.type = platform::EventType::KeyUp;
-              con.inject(down);
-              con.schedule(up, t0 + static_cast<uint64_t>(hold));
+              for (const TimedKeyEvent& e : key_combo_events(*combo, hold)) {
+                  if (e.after_ticks == 0)
+                      con.inject(e.event);
+                  else
+                      con.schedule(e.event, t0 + e.after_ticks);
+              }
               out.print("taste %s, %d Ticks", a[0].c_str(), hold);
-              const uint64_t end = t0 + static_cast<uint64_t>(hold) + 1;
+              const uint64_t end = t0 + key_combo_ticks(*combo, hold);
               return debug::Outcome::pending([&con, end] { return con.ticks() >= end; }, kInputTimeout + hold * 4,
                                              "Taste verarbeitet (Ticks laufen nicht)");
           });
