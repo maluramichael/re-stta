@@ -8,6 +8,7 @@
 #include "ui/frontend/campaign_parts.h"
 
 #include <algorithm>
+#include <cctype>
 #include <string>
 
 namespace restta::ui::frontend {
@@ -489,6 +490,7 @@ void CampaignScreen::open_equipment() {
         return r;
     };
     equip_front_ = sub(kFrameUnitEquipFront);
+    equip_suits_ = sub(kFrameUnitEquipSuit);
     equip_weapons_ = sub(kFrameUnitEquipWeapon);
     equip_tech_ = sub(kFrameUnitEquipTech);
     equip_weapon_inv_ = sub(kFrameUnitEquipWeaponInv);
@@ -516,6 +518,7 @@ void CampaignScreen::refresh_equipment() {
     // unit_hires_view_setup_523f00: Listen und Plätze des gewählten Soldaten.
     weapon_shown_ = {-1, -1, -1};
     tech_shown_ = {-1, -1, -1};
+    suit_shown_ = {-1, -1, -1, -1, -1, -1, -1};
     const std::unique_ptr<Team> team = make_team();
     const u::Soldier* s = nullptr;
     if (team && selected_slot_ >= 0 && team->soldiers[static_cast<size_t>(selected_slot_)])
@@ -526,6 +529,14 @@ void CampaignScreen::refresh_equipment() {
         weapons = game::weapon_choices(*s, team->upgrades, team->ctx.it, team->loadout);
         tech = game::tech_choices(*s, selected_slot_, team->soldiers, team->upgrades, team->ctx.it, team->tables.attr);
         weapon_slots = game::weapon_slot_count(*s, team->loadout);
+        // collect_matching_records_523ab0: die ersten sieben Anzüge (Versatz +0x30 bleibt 0).
+        const std::vector<u::TypeId> suits = game::suit_choices(*s, chapter(), team->tables.attr);
+        for (size_t k = 0; k < suit_shown_.size() && k < suits.size(); ++k) suit_shown_[k] = suits[k];
+    }
+    for (int k = 0; k < 7; ++k) {
+        const int type = suit_shown_[static_cast<size_t>(k)];
+        set_item_button(equip_suits_, kEquipSuit1 + k, type);
+        set_enabled(equip_suits_, kEquipSuit1 + k, type >= 0);
     }
     weapon_scroll_ = std::clamp(weapon_scroll_, 0, std::max(0, static_cast<int>(weapons.size()) - 3));
     tech_scroll_ = std::clamp(tech_scroll_, 0, std::max(0, static_cast<int>(tech.size()) - 3));
@@ -579,11 +590,97 @@ void CampaignScreen::equip_click(int id) {
                 picked_tech_ = true;
                 break;
             }
+            if (id >= kEquipSuit1 && id < kEquipSuit1 + 7) {
+                if (equip_suit(id)) return;  // commit_team hat die Seite neu aufgebaut
+                break;
+            }
             // Ändern: SetDefaultWeapons, SetDefaultTech oder Ablegen auf eqi1 bis eqi4.
             if (equip_change(id)) return;  // commit_team hat die Seite neu aufgebaut
             break;
     }
     refresh_equipment();
+}
+
+namespace {
+
+// Name ohne ST_UNIT_TYPE_ und ohne _FEM, Großbuchstaben: so nennt ein Spieler das Symbol, ob Soldat oder Soldatin.
+std::string item_key(std::string_view name) {
+    constexpr std::string_view kPrefix = "ST_UNIT_TYPE_";
+    constexpr std::string_view kFemale = "_FEM";
+    std::string s;
+    for (const char c : name) s += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (s.starts_with(kPrefix)) s.erase(0, kPrefix.size());
+    if (s.size() > kFemale.size() && s.ends_with(kFemale)) s.erase(s.size() - kFemale.size());
+    return s;
+}
+
+}  // namespace
+
+std::optional<debug::Point> CampaignScreen::item_point(std::string_view name, std::string& error) {
+    // Klickziel item:NAME: der Knopf, dessen Symbol den Gegenstand zeigt. Anzüge stehen alle auf den Knöpfen eqs1 bis
+    // eqs7; Waffen und Technik blättert die Seite wie ein Spieler (UEWeaponDown, UETechDown), bis der Eintrag unter
+    // eqw1 bis eqw3 bzw. eqt1 bis eqt3 steht.
+    if (page_ != kPageEquip) {
+        error = "die Ausrüstungsseite ist nicht offen";
+        return std::nullopt;
+    }
+    const std::unique_ptr<Team> team = make_team();
+    if (!team || selected_slot_ < 0 || !team->soldiers[static_cast<size_t>(selected_slot_)]) {
+        error = "kein Soldat gewählt";
+        return std::nullopt;
+    }
+    const u::Soldier& s = *team->soldiers[static_cast<size_t>(selected_slot_)];
+    const std::string want = item_key(name);
+    auto matches = [&](int type) { return type >= 0 && item_key(team->tables.types.name_of(type)) == want; };
+    auto centre = [&](const FrameRefs& refs, int id) -> std::optional<debug::Point> {
+        const Button* b = refs.button(id);
+        if (!b || !b->visible() || !b->enabled) return std::nullopt;
+        const RectF r = b->screen_rect();
+        return debug::Point{static_cast<int>((r.x0 + r.x1) * 0.5f), static_cast<int>((r.y0 + r.y1) * 0.5f)};
+    };
+    for (int k = 0; k < 7; ++k)
+        if (matches(suit_shown_[static_cast<size_t>(k)])) return centre(equip_suits_, kEquipSuit1 + k);
+    const auto weapons = game::weapon_choices(s, team->upgrades, team->ctx.it, team->loadout);
+    for (size_t i = 0; i < weapons.size(); ++i) {
+        if (!matches(weapons[i].type)) continue;
+        if (static_cast<int>(i) < weapon_scroll_ || static_cast<int>(i) >= weapon_scroll_ + 3) {
+            weapon_scroll_ = static_cast<int>(i);
+            refresh_equipment();
+        }
+        return centre(equip_weapons_, kEquipWeapon1 + static_cast<int>(i) - weapon_scroll_);
+    }
+    const auto tech =
+        game::tech_choices(s, selected_slot_, team->soldiers, team->upgrades, team->ctx.it, team->tables.attr);
+    for (size_t i = 0; i < tech.size(); ++i) {
+        if (!matches(tech[i].type) || tech[i].blocked) continue;
+        if (static_cast<int>(i) < tech_scroll_ || static_cast<int>(i) >= tech_scroll_ + 3) {
+            tech_scroll_ = static_cast<int>(i);
+            refresh_equipment();
+        }
+        return centre(equip_tech_, kEquipTech1 + static_cast<int>(i) - tech_scroll_);
+    }
+    error = "Gegenstand '" + std::string(name) + "' steht in keiner Liste von Platz " + std::to_string(selected_slot_);
+    return std::nullopt;
+}
+
+int CampaignScreen::chapter() const {
+    const mission::LevelEntry* e = ctx_.level_entry();
+    return e ? e->campaign : 0;
+}
+
+bool CampaignScreen::equip_suit(int id) {
+    // 0x823 mit 0x81 bis 0x87 (0x522ee6): unit_slot_assign_4aeec0 mit dem Typ des Knopfs (Feld +0x9c), danach
+    // clear_28_524730 und die Listen neu. Ein Knopf ohne Typ tut nichts.
+    const int type = suit_shown_[static_cast<size_t>(id - kEquipSuit1)];
+    if (type < 0) return false;
+    const std::unique_ptr<Team> team = make_team();
+    if (!team || selected_slot_ < 0 || !team->soldiers[static_cast<size_t>(selected_slot_)]) return false;
+    u::Soldier& s = *team->soldiers[static_cast<size_t>(selected_slot_)];
+    u::assign_type(s, static_cast<u::TypeId>(type), u::face_is_female(s.face), team->loadout, &team->upgrades);
+    log::info("Front End: Ausrüstung: Platz %d, Anzug %s", selected_slot_,
+              std::string(team->tables.types.name_of(type)).c_str());
+    commit_team(*team);
+    return true;
 }
 
 bool CampaignScreen::equip_change(int id) {

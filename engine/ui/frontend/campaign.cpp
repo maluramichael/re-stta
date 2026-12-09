@@ -382,6 +382,7 @@ CampaignScreen::CampaignScreen(FrontEndContext& ctx, int page, int64_t b)
 
 CampaignScreen::~CampaignScreen() {
     ctx_.page_info = nullptr;
+    ctx_.item_target = nullptr;
     ctx_.campaign_info.page.clear();
     ctx_.campaign_info.next_click.clear();
 }
@@ -468,6 +469,7 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
             out.print("ausruestung: Platz %d %s, Waffen %s / %s, Technik %s / %s", selected_slot_, u.name.c_str(),
                       u.type_names[3].c_str(), u.type_names[4].c_str(), u.type_names[5].c_str(),
                       u.type_names[6].c_str());
+            out.print("anzug: %s (Rang %d)", u.type_names[1].c_str(), u.ints_a[0]);
         } else {
             out.line("ausruestung: kein Soldat");
         }
@@ -475,9 +477,14 @@ void CampaignScreen::debug_lines(debug::Output& out) const {
                   type_name(weapon_shown_[1]).c_str(), type_name(weapon_shown_[2]).c_str(), weapon_scroll_);
         out.print("technikliste: %s, %s, %s (ab %d)", type_name(tech_shown_[0]).c_str(),
                   type_name(tech_shown_[1]).c_str(), type_name(tech_shown_[2]).c_str(), tech_scroll_);
+        out.print("anzugliste: %s, %s, %s, %s, %s, %s, %s (Kapitel %d)", type_name(suit_shown_[0]).c_str(),
+                  type_name(suit_shown_[1]).c_str(), type_name(suit_shown_[2]).c_str(),
+                  type_name(suit_shown_[3]).c_str(), type_name(suit_shown_[4]).c_str(),
+                  type_name(suit_shown_[5]).c_str(), type_name(suit_shown_[6]).c_str(), chapter() + 1);
         out.print("gewaehlter_gegenstand: %s", type_name(picked_).c_str());
         out.line(
-            "knoepfe_ausruestung: eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi4 (ablegen), UEWeaponUp, "
+            "knoepfe_ausruestung: eqs1..eqs7 (Anzug anlegen), eqw1..eqw3, eqt1..eqt3 (wählen), eqi1..eqi4 (ablegen), "
+            "UEWeaponUp, "
             "UEWeaponDown, UETechUp, UETechDown, SetDefaultWeapons, SetDefaultTech");
     }
     if (page_ != kPageDebriefing) return;
@@ -594,6 +601,7 @@ void CampaignScreen::on_open() {
     apply_strike_team();
     set_page(first_page_);
     ctx_.page_info = [this](debug::Output& out) { debug_lines(out); };
+    ctx_.item_target = [this](std::string_view name, std::string& error) { return item_point(name, error); };
 }
 
 void CampaignScreen::set_map_mode(int mode) {
@@ -614,6 +622,7 @@ void CampaignScreen::set_page(int page) {
     upgrades_frame_ = {};
     overlays_ = {};
     equip_front_ = {};
+    equip_suits_ = {};
     equip_weapons_ = {};
     equip_tech_ = {};
     equip_weapon_inv_ = {};

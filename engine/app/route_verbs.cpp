@@ -62,7 +62,7 @@ bool is_id(std::string_view s) {
     return !s.empty() && std::isdigit(static_cast<unsigned char>(s[0])) && debug::parse_int(s, v);
 }
 
-enum class Target { Name, Point, World, Unit, Field, Id, Invalid };
+enum class Target { Name, Point, World, Unit, Field, Item, Id, Invalid };
 struct Classified {
     Target kind = Target::Invalid;
     std::string reason;
@@ -81,6 +81,10 @@ Classified classify_prefixed(std::string_view w) {
         int n = 0;
         if (debug::parse_int(w.substr(6), n) && n >= 1 && n <= kMaxField) return Classified{Target::Field, {}};
         return invalid("field:N erwartet die Nummer des Eingabefelds auf dem Bildschirm (1 bis 9)");
+    }
+    if (w.starts_with("item:")) {
+        if (is_name(w.substr(5))) return Classified{Target::Item, {}};
+        return invalid("item:NAME erwartet den Namen des Symbols (SUIT_SCOUT_2, WEAPON_MISSILE_0)");
     }
     if (w.starts_with("unit:")) {
         if (is_name(w.substr(5))) return Classified{Target::Unit, {}};
@@ -104,7 +108,7 @@ bool is_button_word(std::string_view w) {
 }
 
 void verb_click(const Args& a, Translation& t) {
-    if (a.empty() || a.size() > 2) return fail(t, "click NAME|X,Y|world:X,Y|unit:NAME|field:N [right]");
+    if (a.empty() || a.size() > 2) return fail(t, "click NAME|X,Y|world:X,Y|unit:NAME|field:N|item:NAME [right]");
     const Classified c = classify_target(a[0]);
     if (c.kind == Target::Invalid) return fail(t, "click: " + c.reason);
     if (a.size() == 2 && !is_button_word(a[1])) return fail(t, "click: Taste left oder right");

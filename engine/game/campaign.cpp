@@ -6,6 +6,7 @@
 #include "game/units/preset_table.h"
 #include "game/units/rank_table.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -698,6 +699,39 @@ std::vector<EquipChoice> tech_choices(const u::Soldier& s, int slot, const u::Pl
         if (t == u::kHarnessType && (s.suit != u::kNoType || carried(t))) blocked = true;  // 0xcb
         if ((t == 0xce || t == 0xcf || t == 0xcc || t == 0xcd) && count_in(s, t) > 0) blocked = true;
         out.push_back({t, blocked});
+    }
+    return out;
+}
+
+namespace {
+
+// slot_rule_check_4b0f30 für einen Anzugtyp: Eintrag in der Zeile des Rangs, Geschlecht, Klasse gegen Kapitel.
+bool suit_allowed(const u::Soldier& s, u::TypeId t, int chapter, const u::AttrTable& attr) {
+    const u::AttrRecord* r = attr.find(t);
+    if (!r || s.specialist != u::kNoType) return false;
+    const bool listed = std::ranges::find(u::suit_row(s.rank), static_cast<int32_t>(t)) != u::suit_row(s.rank).end();
+    if (!listed || ((r->flags & kAttrFemale) != 0) != u::face_is_female(s.face)) return false;
+    switch (chapter) {
+        case 0:
+            return r->class_index == 2;
+        case 1:
+            return r->class_index == 1 || r->class_index == 2;
+        case 2:
+            return r->class_index >= 0 && r->class_index <= 2;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
+
+std::vector<u::TypeId> suit_choices(const u::Soldier& s, int chapter, const u::AttrTable& attr) {
+    std::vector<u::TypeId> out;
+    if (specialist(s, attr)) return out;
+    for (int i = 0; i < u::kTypeCount; ++i) {
+        const u::TypeId t = tid(i);
+        if ((attr_flags(attr, t) & 0xffu & 0x5u) != 0x5u) continue;  // record_with_flags_5_4b0c30
+        if (suit_allowed(s, t, chapter, attr)) out.push_back(t);
     }
     return out;
 }

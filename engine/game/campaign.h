@@ -384,6 +384,13 @@ std::vector<EquipChoice> weapon_choices(const units::Soldier& s, const units::Pl
 std::vector<EquipChoice> tech_choices(const units::Soldier& s, int slot, const units::PlatoonSoldiers& soldiers,
                                       const units::PlatoonUpgrades& up, const game_data::InterfaceTable& it,
                                       const units::AttrTable& attr);
+// Anzüge der Liste eqs1 bis eqs7 (collect_matching_records_523ab0): Typen mit (Flags & 5) == 5 in Typreihenfolge, die
+// slot_rule_check_4b0f30 für den Soldaten durchlässt: kein Spezialist, der Typ steht in der Zeile seines Rangs
+// (units::suit_row), sein Geschlecht (Flag 2) ist das des Gesichts, und die Klasse der Attributzeile passt zum Kapitel
+// der Kampagne (Leveltabelle +0xc: Kapitel 0 nur Klasse 2, Kapitel 1 Klasse 1 und 2, Kapitel 2 alle). Dazu nicht, wenn
+// der Typ des Soldaten ein Spezialist ist (Flag 0x10 bei last_not_minus1_of3_at48_4aea90). Die ersten sieben stehen auf
+// den Knöpfen (Versatz +0x30 des Bildschirms, im Original nie verändert).
+std::vector<units::TypeId> suit_choices(const units::Soldier& s, int chapter, const units::AttrTable& attr);
 // Zahl der Waffenplätze des Soldaten (Zeile der Tragfähigkeit [0], table_row_for_object_4b0ff0): eqi1 ab 1, eqi2 ab 2.
 int weapon_slot_count(const units::Soldier& s, const units::LoadoutContext& ctx);
 // Waffe auf Platz 0 oder 1 ablegen (Ablegen auf eqi1/eqi2: row_slot_set_4b1180 = units::equip_item).

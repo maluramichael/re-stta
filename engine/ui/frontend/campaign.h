@@ -297,7 +297,7 @@ private:
 //   (sonst +0x8c = -1). SetDefaultWeapons 0x7f, SetDefaultTech 0x80. Symbole der Typen aus UnitTypeIcons wie im Strike
 //   Team. ABWEICHUNG: Das Original legt per Ziehen ab (Nachrichten ab 0x824, +0x1810 = 2 bzw. 3, Ablegen auf eqi1 bis
 //   eqi4); hier wählt ein Klick auf eqw/eqt den Gegenstand, ein Klick auf eqi legt ihn ab (auch per Debug-Befehl
-//   click). Nicht nachgebaut: Anzüge eqs1 bis eqs7 (unit_slot_assign_4aeec0), das 3D-Modell des Soldaten (hsetup),
+//   click). Anzüge eqs1 bis eqs7 (seit der Ausrüstungsarbeit #3251: game::suit_choices, Klick = unit_slot_assign_4aeec0, Klickziel item:NAME). Nicht nachgebaut: das 3D-Modell des Soldaten (hsetup),
 //   Tooltips der Gegenstände (Locale-Zeile des Typs).
 class CampaignScreen final : public FrontEndScreen {
 public:
@@ -406,6 +406,7 @@ public:
     // Sichtbare Einträge der Listen (Typ, -1 leer) und der gewählte Gegenstand (Klick auf eqw/eqt), -1 keiner.
     const std::array<int, 3>& weapon_list() const { return weapon_shown_; }
     const std::array<int, 3>& tech_list() const { return tech_shown_; }
+    const std::array<int, 7>& suit_list() const { return suit_shown_; }  // eqs1 bis eqs7, Typ oder -1
     int picked_item() const { return picked_; }
     int weapon_scroll() const { return weapon_scroll_; }
     int tech_scroll() const { return tech_scroll_; }
@@ -466,6 +467,9 @@ private:
     void refresh_equipment();
     void equip_click(int id);
     bool equip_change(int id);  // Vorgaben oder Ablegen; true, wenn sich der Zug geändert hat
+    std::optional<debug::Point> item_point(std::string_view name, std::string& error);  // Klickziel item:NAME
+    bool equip_suit(int id);  // eqs1 bis eqs7: Anzug anlegen (unit_slot_assign_4aeec0); true, wenn der Zug sich änderte
+    int chapter() const;      // Kapitel der Kampagne des Levels (Leveltabelle +0xc), 0 ohne Level
     void draw_equipment(Canvas& canvas) const;
     void set_item_button(const FrameRefs& refs, int id, int type);
     // Hilfsrahmen aus b2d (versteckt, nur für Texturen und Lagen ihrer Bilder).
@@ -518,10 +522,12 @@ private:
     std::vector<Required> required_;
     int selected_slot_ = -1;
     FrameRefs equip_front_;
+    FrameRefs equip_suits_;
     FrameRefs equip_weapons_;
     FrameRefs equip_tech_;
     FrameRefs equip_weapon_inv_;
     FrameRefs equip_tech_inv_;
+    std::array<int, 7> suit_shown_{-1, -1, -1, -1, -1, -1, -1};
     std::array<int, 3> weapon_shown_{-1, -1, -1};
     std::array<int, 3> tech_shown_{-1, -1, -1};
     int weapon_scroll_ = 0;  // +0x34 (p[0xd])

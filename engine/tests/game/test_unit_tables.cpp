@@ -13,6 +13,7 @@ using namespace restta::game::units;
 
 namespace {
 
+constexpr uint32_t kSuitAddr = 0x56cffc;
 constexpr uint32_t kCarryAddr = 0x56d288;
 constexpr uint32_t kUpgradeAddr = 0x56d318;
 constexpr uint32_t kLevelAddr = 0x56ccb8;
@@ -99,6 +100,23 @@ TEST("game: Exe-Tabellen Tragfähigkeit und Aufrüstungen gleich der Exe") {
         ++compared;
     }
     CHECK_EQ(compared, kCarryRowCount + kUpgradeCount);
+}
+
+TEST("game: Exe-Tabelle der Anzüge je Rang gleich der Exe") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    for (int r = 0; r < kSuitRankCount; ++r)
+        for (int i = 0; i < kSuitRowLength; ++i) {
+            const uint32_t a = kSuitAddr + static_cast<uint32_t>(r * kSuitRowLength + i) * 4;
+            CHECK_EQ(exe.i32(a), suit_row(r)[static_cast<size_t>(i)]);
+        }
+    // Danach 4 Byte Null (Füllung vor der Tragfähigkeit).
+    CHECK_EQ(kSuitAddr + kSuitRankCount * kSuitRowLength * 4 + 4, kCarryAddr);
+    CHECK_EQ(exe.i32(kCarryAddr - 4), 0);
+    CHECK_EQ(suit_row(-1)[0], -1);
+    CHECK_EQ(suit_row(9)[0], -1);
 }
 
 TEST("game: Exe-Tabellen Stufen und Höchstzahl je Rang gleich der Exe") {

@@ -168,6 +168,7 @@ enum ButtonId : int {
     kTechDown = 0x7e,        // UETechDown (+0x38 + 1)
     kDefaultWeapons = 0x7f,  // SetDefaultWeapons (0x522e12)
     kDefaultTech = 0x80,     // SetDefaultTech (0x522e55)
+    kEquipSuit1 = 0x81,      // eqs1 bis eqs7: 0x81 bis 0x87, Anzug des gewählten Soldaten (0x522ee6)
     kEquipWeapon1 = 0x88,    // eqw1 bis eqw3: 0x88 bis 0x8a
     kEquipTech1 = 0x8b,      // eqt1 bis eqt3: 0x8b bis 0x8d
     kEquipSlot1 = 0x8e,      // eqi1 bis eqi4: 0x8e bis 0x91 = Ausrüstungsplätze +0x88 bis +0x94 (0x523175)

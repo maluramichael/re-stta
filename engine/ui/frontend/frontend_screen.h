@@ -182,6 +182,10 @@ public:
     void register_debug(debug::Registry& registry);
     void campaign_lines(debug::Output& out) const;
     std::function<void(debug::Output&)> page_info;
+    // Klickziel "item:NAME" (Autopilot, docs/autopilot.md 14): der Knopf der Ausrüstungsseite, dessen Symbol den
+    // Gegenstand NAME zeigt (Anzug, Waffe, Technik; Namen des Katalogs ohne ST_UNIT_TYPE_, ohne _FEM). Die Seite
+    // blättert dafür wie ein Spieler die Listen. Leer, solange keine Ausrüstungsseite offen ist.
+    std::function<std::optional<debug::Point>(std::string_view, std::string&)> item_target;
     const assets::B2dFrame* interface_frame(int frame_index) const;
     // Bild mit Kennung id im Rahmen wie list_58_find_next_by_key_539f20 (bei doppelter Kennung das letzte der Datei).
     const assets::B2dBitmap* bitmap(int frame_index, int id) const;
@@ -210,6 +214,7 @@ private:
     game::units::NameFile names_;
     ImageSource* images_ = nullptr;  // der Host selbst, wenn er Bilder laden kann
     debug::Registration debug_reg_;
+    debug::Registration item_reg_;
     debug::Registration campaign_reg_;
 };
 

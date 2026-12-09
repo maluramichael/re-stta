@@ -8,6 +8,7 @@
 //   +0x14 zweite Waffe gleich der ersten (1) oder leer.
 //   Gelesen von table_row_for_object_4b0ff0 (Zeilenwahl), row_check_4b1050, row_slot_set_4b1180,
 //   row_value_by_type_bit_4b1100.
+// Anzüge je Rang: Start 0x56cffc, 9 Zeilen zu 0x48 Byte (18 int32), gelesen von slot_rule_check_4b0f30.
 // Aufrüstungen: Start 0x56d318, 14 Einträge zu 12 Byte (bis 0x56d3bf), je 3 int32:
 //   +0x00 Grundtyp, +0x04 aufgerüsteter Typ, +0x08 Kosten in UP.
 //   Gelesen von find_entry_56d318_4b17a0, table_entry_match_4b1830, value_248_by_entry_4b1750,
@@ -26,6 +27,22 @@ constexpr std::array<CarryRow, kCarryRowCount> kCarryRows = {{
     {2, {1, 2, 1, 0}, 0},  // 0x56d2e8 Anzug Class 2
     {2, {1, 1, 1, 1}, 0},  // 0x56d300 Spezialist
 }};
+
+// Anzüge je Rang (0x56cffc + Rang * 0x48): 92 bis 109 sind Command, Marauder, Scout je Klasse 0 bis 2, männlich und
+// weiblich (Klasse 0 am stärksten, Spalte ARM der Attributzeile 300, 250, 145; Klasse 2 mit 75, 50, 25).
+constexpr std::array<SuitRow, kSuitRankCount> kSuitRows = {{
+    {-1},                                                                    // 0x56cffc Rang 0
+    {108, 109, 102, 103, -1},                                                // 0x56d044 Rang 1
+    {108, 109, 106, 107, 102, 103, 100, 101, -1},                            // 0x56d08c Rang 2
+    {108, 109, 106, 107, 104, 105, 102, 103, 100, 101, 98, 99, 96, 97, -1},  // 0x56d0d4 Rang 3
+    {98, 99, 96, 97, 94, 95, -1},                                            // 0x56d11c Rang 4
+    {98, 99, 96, 97, 94, 95, -1},                                            // 0x56d164 Rang 5
+    {96, 97, 94, 95, 92, 93, -1},                                            // 0x56d1ac Rang 6
+    {},                                                                      // 0x56d1f4 Rang 7 (Nullen)
+    {},                                                                      // 0x56d23c Rang 8 (Nullen)
+}};
+
+constexpr SuitRow kNoSuits{-1};
 
 constexpr std::array<UpgradeEntry, kUpgradeCount> kUpgrades = {{
     {156, 157, 55},  // 0x56d318
@@ -52,6 +69,14 @@ const std::array<CarryRow, kCarryRowCount>& carry_rows() {
 
 const CarryRow& carry_row(CarryRowId id) {
     return kCarryRows[static_cast<size_t>(id)];
+}
+
+const std::array<SuitRow, kSuitRankCount>& suit_rows() {
+    return kSuitRows;
+}
+
+const SuitRow& suit_row(int rank) {
+    return rank >= 0 && rank < kSuitRankCount ? kSuitRows[static_cast<size_t>(rank)] : kNoSuits;
 }
 
 const std::array<UpgradeEntry, kUpgradeCount>& upgrade_table() {

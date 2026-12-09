@@ -6,12 +6,14 @@
 // Aufruf: restta.exe --script tests/playthrough[/NN_name.route] ... (Ordner oder einzelne Datei, app/route_host.h).
 //
 // Zeilen (# beginnt einen Kommentar, Leerzeilen zählen nicht; Wörter wie in debug::parse_line):
-//   click NAME|X,Y|world:X,Y[,Z]|unit:NAME|field:N [right]
+//   click NAME|X,Y|world:X,Y[,Z]|unit:NAME|field:N|item:NAME [right]
 //                                                Klick auf ein sichtbares Widget (Name aus "ui"), einen
 //                                                Bildschirmpunkt, einen Weltpunkt (Z: Höhe der Mitte des Ziels, ohne Z
-//                                                der Boden), eine Figur nach ihrem Namen oder das N-te Eingabefeld des
-//                                                Bildschirms. Tasten der HUD-Leiste (command_N, form_N, weapon_N)
-//                                                sind Widgets wie alle anderen.
+//                                                der Boden), eine Figur nach ihrem Namen, das N-te Eingabefeld des
+//                                                Bildschirms oder ein Gegenstand der Ausrüstungsseite nach dem Namen
+//                                                seines Symbols (item:SUIT_SCOUT_2, item:WEAPON_MISSILE_0). Tasten der
+//                                                HUD-Leiste (command_N, form_N, weapon_N) sind Widgets wie alle
+//                                                anderen.
 //   drag A B [left|right] [SCHRITTE]             Ziehen von Punkt A nach Punkt B (X,Y, world: oder unit:)
 //   key NAME [TICKS]                             Taste (Namen wie --key), TICKS Ticks gehalten
 //   type TEXT                                    Buchstaben, Ziffern und Leerzeichen als Tasten

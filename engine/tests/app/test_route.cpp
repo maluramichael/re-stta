@@ -131,6 +131,18 @@ TEST("app: Route, field:N klickt das N-te Eingabefeld, ohne Kennung des Programm
     check_rejected("drag field:1 10,10", "Punkte");  // ein Feld ist kein Ziel zum Ziehen
 }
 
+TEST("app: Route, item:NAME klickt einen Gegenstand der Ausrüstungsseite nach dem Namen seines Symbols, ohne Hilfe") {
+    const route::Plan p = one("click s2\nclick item:SUIT_SCOUT_2\nclick item:WEAPON_MISSILE_0\nclick eqi1\n");
+    REQUIRE(p.ok());
+    CHECK((body_of(p, "01_x") ==
+           Strings{"click s2", "click item:SUIT_SCOUT_2", "click item:WEAPON_MISSILE_0", "click eqi1"}));
+    CHECK_EQ(p.helps.count(), 0);
+    check_rejected("click item:", "item:NAME");
+    check_rejected("click item:2x", "item:NAME");
+    check_rejected("click item:A-B", "item:NAME");
+    check_rejected("drag item:SUIT_SCOUT_2 10,10", "Punkte");  // ein Gegenstand wird angeklickt, nicht gezogen
+}
+
 TEST("app: Route, type schreibt Buchstaben, Ziffern und Leerzeichen als Tasten") {
     const route::Plan p = one("type \"Ab 1\"\n");
     REQUIRE(p.ok());

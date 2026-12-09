@@ -2051,6 +2051,80 @@ TEST("ui: frontend Ausrüstung C1M2: Granatwerfer ablegen gibt den Start frei, d
     CHECK(u->type_names[3] == "ST_UNIT_TYPE_WEAPON_GRENADE_0" || u->type_names[3] == "ST_UNIT_TYPE_WEAPON_GRENADE_1");
 }
 
+// Hauptmenü, Weiter, Übersicht, Besprechung: der Bildschirm der Kampagne (nullptr, wenn einer der Schritte scheitert).
+fe::CampaignScreen* continue_to_briefing(Rig& r) {
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    if (!r.click(fe::kContinueGame) || !r.click(fe::kOverviewLaunch) || r.top_kind() != fe::CampaignScreen::kKind)
+        return nullptr;
+    return static_cast<fe::CampaignScreen*>(r.top());
+}
+
+TEST("ui: frontend Ausrüstung C1M7: Anzüge nach Rang, Geschlecht und Kapitel, Klick auf eqs legt den Anzug an") {
+    debug::Registry reg;
+    const ActiveRegistry active(reg);
+    bool data = false;
+    const std::string root = game_root("frontend_equip_suit", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, interface.txt, inplay.plt)");
+    const std::string saves = test::temp_dir("frontend_equip_suit_saves");
+    auto inplay = game_data::load_platoon(files::FileSystem(root), game_data::kSlotInPlay);
+    REQUIRE(inplay.ok());
+    game_data::PlatoonFile p = *inplay;
+    p.current_level = "C1M7";
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+    Rig r(root, data, saves);
+    fe::CampaignScreen* camp = continue_to_briefing(r);
+    REQUIRE(camp != nullptr);
+    REQUIRE(r.click(fe::kUnitEquip));
+    auto suits = [&] { return camp->suit_list(); };
+    // Platz 36 (Johnny, Rang 4, männlich): im ersten Kapitel nur Klasse 2 aus der Zeile des Rangs 4 (98 bis 95):
+    // Command 2.
+    CHECK_EQ(camp->selected_slot(), 36);
+    CHECK_EQ(suits()[0], type_of("ST_UNIT_TYPE_SUIT_COMMAND_2"));
+    CHECK_EQ(suits()[1], -1);
+    CHECK(r.enabled(fe::kEquipSuit1));
+    CHECK(!r.enabled(fe::kEquipSuit1 + 1));
+    // Platz 37 (Joey, Rang 2, männlich): Marauder 2 und Scout 2 in Typreihenfolge.
+    REQUIRE(r.click(fe::kStrikeSlot1 + 1));
+    CHECK_EQ(camp->selected_slot(), 37);
+    CHECK_EQ(suits()[0], type_of("ST_UNIT_TYPE_SUIT_MARAUDER_2"));
+    CHECK_EQ(suits()[1], type_of("ST_UNIT_TYPE_SUIT_SCOUT_2"));
+    CHECK_EQ(suits()[2], -1);
+    // Platz 38 (Margaret, Rang 1, weiblich): die weiblichen Fassungen.
+    REQUIRE(r.click(fe::kStrikeSlot1 + 2));
+    CHECK_EQ(suits()[0], type_of("ST_UNIT_TYPE_SUIT_MARAUDER_2_FEM"));
+    CHECK_EQ(suits()[1], type_of("ST_UNIT_TYPE_SUIT_SCOUT_2_FEM"));
+    // Platz 39 (Ophelia, Rang 0): kein Anzug erlaubt.
+    REQUIRE(r.click(fe::kStrikeSlot1 + 3));
+    CHECK_EQ(suits()[0], -1);
+    CHECK(!r.enabled(fe::kEquipSuit1));
+    // Joey legt den Scout-Anzug an: der Anzug steht im Zug, der Typ des Soldaten ist der Anzug.
+    REQUIRE(r.click(fe::kStrikeSlot1 + 1));
+    REQUIRE(r.click(fe::kEquipSuit1 + 1));
+    CHECK(debug_has(reg, "frontend", "anzug: ST_UNIT_TYPE_SUIT_SCOUT_2 (Rang 2)"));
+    // Klickziel item:NAME (Route): der Knopf mit dem Symbol; Waffen blättert die Liste ins Bild.
+    std::string err;
+    bool known = false;
+    const auto scout = reg.resolve_target("item:SUIT_SCOUT_2", err, known);
+    CHECK(known);
+    REQUIRE(scout.has_value());
+    const auto* eqs2 = static_cast<const ui::Widget*>(r.widget(fe::kEquipSuit1 + 1));
+    REQUIRE(eqs2 != nullptr);
+    const ui::RectF box = eqs2->screen_rect();
+    CHECK_EQ(scout->x, static_cast<int>((box.x0 + box.x1) * 0.5f));
+    CHECK_EQ(scout->y, static_cast<int>((box.y0 + box.y1) * 0.5f));
+    CHECK(reg.resolve_target("item:SUIT_MARAUDER_2", err, known).has_value());
+    const int missile = type_of("ST_UNIT_TYPE_WEAPON_MISSILE_0");
+    const auto where = reg.resolve_target("item:WEAPON_MISSILE_0", err, known);
+    REQUIRE(where.has_value());
+    CHECK(camp->weapon_list()[0] == missile || camp->weapon_list()[1] == missile || camp->weapon_list()[2] == missile);
+    CHECK(!reg.resolve_target("item:SUIT_COMMAND_2", err, known).has_value());  // Rang 2 trägt ihn nicht
+    CHECK(err.find("steht in keiner Liste") != std::string::npos);
+    // Ein Klick auf einen Knopf ohne Anzug ändert nichts.
+    REQUIRE(r.click(fe::kEquipSuit1 + 4) || true);
+    CHECK(debug_has(reg, "frontend", "anzug: ST_UNIT_TYPE_SUIT_SCOUT_2 (Rang 2)"));
+}
+
 TEST("ui: frontend Nachbesprechung zeichnet Medaille, Beförderung und Aufrüstungen (C1M3, erfundener Zug)") {
     bool data = false;
     const std::string root = game_root("frontend_debrief_medal", &data);

@@ -36,6 +36,17 @@ enum class CarryRowId : int {
 const std::array<CarryRow, kCarryRowCount>& carry_rows();
 const CarryRow& carry_row(CarryRowId id);
 
+// Erlaubte Anzüge je Rang: 0x56cffc, 9 Zeilen zu 0x48 Byte (18 int32 je Rang 0..8, endet bei -1; Zeile 7 und 8 sind
+// Nullen, also ohne Treffer). Gelesen von slot_rule_check_4b0f30 (Zeile = Rang des Soldaten, +0x54). Danach 4 Byte Null
+// bis zur Tragfähigkeit 0x56d288.
+inline constexpr int kSuitRankCount = 9;
+inline constexpr int kSuitRowLength = 18;
+using SuitRow = std::array<int32_t, kSuitRowLength>;
+
+const std::array<SuitRow, kSuitRankCount>& suit_rows();
+// Zeile des Rangs; Ränge außerhalb 0..8 liefern die leere Zeile (das Original liest dort in die Nachbartabelle).
+const SuitRow& suit_row(int rank);
+
 // Aufrüstungen 0x56d318: 14 Einträge zu 12 Byte (Grundtyp, aufgerüsteter Typ, Kosten in UP).
 inline constexpr int kUpgradeCount = 14;
 

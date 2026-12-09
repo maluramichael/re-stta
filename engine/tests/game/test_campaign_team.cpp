@@ -222,3 +222,72 @@ TEST("game: Team AutoSelect auf dem neuen Zug erfüllt die Pflicht der Einsätze
         CHECK(game::check_launch(p, it, *attr, lim->max_units, lim->leader_94).ok);
     }
 }
+
+namespace {
+
+// Die 18 Anzüge 92 bis 109 wie in st_db_attr.txt: Flags 5 (männlich) bzw. 7 (weiblich), Klasse 0 bis 2 je Paar.
+void add_suits(Fake& f) {
+    for (int t = 92; t <= 109; ++t) {
+        f.set(static_cast<u::TypeId>(t), (t % 2) ? 0x7u : 0x5u);
+        f.attr.rows[static_cast<size_t>(t)].class_index = ((t - 92) / 2) % 3;
+    }
+}
+
+}  // namespace
+
+TEST("game: Anzugliste der Ausrüstung: Rang, Geschlecht und Kapitel (slot_rule_check_4b0f30)") {
+    Fake f;
+    add_suits(f);
+    u::Soldier m = named("M", 2);  // Rang 2, männliches Gesicht (22)
+    m.face = 22;
+    // Kapitel 1 (0): nur Klasse 2 aus der Zeile des Rangs 2 (108, 109, 106, 107, 102, 103, 100, 101): Marauder 2,
+    // Scout 2.
+    CHECK(game::suit_choices(m, 0, f.attr) == (std::vector<u::TypeId>{102, 108}));
+    // Kapitel 2 (1): Klasse 1 und 2: dazu Marauder 1 (100) und Scout 1 (106).
+    CHECK(game::suit_choices(m, 1, f.attr) == (std::vector<u::TypeId>{100, 102, 106, 108}));
+    // Kapitel 3 (2): alle Klassen der Zeile, gleiche Menge wie Kapitel 2, denn die Zeile des Rangs 2 hat keine Klasse
+    // 0.
+    CHECK(game::suit_choices(m, 2, f.attr) == (std::vector<u::TypeId>{100, 102, 106, 108}));
+    // Rang 3 hat Klasse 0: Command 0 ist nicht in der Zeile, Marauder 0 (98) und Scout 0 (104) schon.
+    u::Soldier m3 = named("M3", 3);
+    m3.face = 22;
+    CHECK(game::suit_choices(m3, 2, f.attr) == (std::vector<u::TypeId>{96, 98, 100, 102, 104, 106, 108}));
+    CHECK(game::suit_choices(m3, 0, f.attr) == (std::vector<u::TypeId>{96, 102, 108}));
+    // Weiblich (Gesicht 84): die Typen mit Flag 2.
+    u::Soldier w = named("W", 2);
+    w.face = 84;
+    CHECK(game::suit_choices(w, 0, f.attr) == (std::vector<u::TypeId>{103, 109}));
+    // Rang 0 und Rang 7: keine Anzüge; ein Spezialist trägt keinen.
+    u::Soldier r0 = named("R0", 0);
+    r0.face = 22;
+    CHECK(game::suit_choices(r0, 2, f.attr).empty());
+    u::Soldier r7 = named("R7", 7);
+    r7.face = 22;
+    CHECK(game::suit_choices(r7, 2, f.attr).empty());
+    u::Soldier sp = named("SP", 2);
+    sp.face = 22;
+    sp.specialist = f.medic;
+    CHECK(game::suit_choices(sp, 0, f.attr).empty());
+    // Ein Kapitel außerhalb 0..2 lässt nichts durch (das Original vergleicht dann gegen keinen der drei Fälle).
+    CHECK(game::suit_choices(m, 3, f.attr).empty());
+}
+
+TEST("game: Anzug anlegen setzt den Anzug und die Vorgaben seines Typs, die Werte kommen mit dem Anzug") {
+    Fake f;
+    add_suits(f);
+    // ARM des Anzugs 108 (Scout 2) wie in st_db_attr.txt: 25; RANGE 20.
+    f.attr.rows[108].stats.arm = 25;
+    f.attr.rows[108].stats.range = 20;
+    f.attr.rows[u::kDefaultSoldierType].stats.hp = 50;
+    u::Soldier s = named("Scout", 2);
+    s.face = 22;
+    s.stats = {10, 20, 30, 40, 5, 6, 0};  // ARM 0
+    const bool female = u::face_is_female(s.face);
+    u::assign_type(s, 108, female, f.loadout, &f.upgrades);
+    CHECK_EQ(s.suit, u::TypeId{108});
+    CHECK_EQ(s.effective_type(), u::TypeId{108});
+    const u::SoldierStats st = u::effective_stats(s, f.attr);
+    CHECK_EQ(st[static_cast<size_t>(u::SoldierStat::Arm)], 25.0f);
+    CHECK_EQ(st[static_cast<size_t>(u::SoldierStat::Range)], 50.0f);
+    CHECK_EQ(st[static_cast<size_t>(u::SoldierStat::Hp)], 40.0f);  // der Anzug ändert HP nicht (Spalte 0)
+}
