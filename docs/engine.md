@@ -1472,7 +1472,7 @@ Die übrigen Funde liegen in Paketen: Anhalten ohne Sichtprüfung und `kSightBod
 ## Internes Menü (#3799, Handbuch 37)
 
 - Gerüst: `re/menu.h` aus `common/`; hier `engine/app/internal_menu.*` (Einträge aus `config::setting_keys()`, dieselben Werte und Prüfungen wie der Launcher über `LauncherModel`) und der Zeichner auf `ui::Canvas` (Ebene 950 über dem Zeiger).
-- Taste: `MenuKey` in `[Game]` (Auswahl F10, F9, F11, F12, F8, F7, F6, Insert, Home, Pause; Vorgabe F10), im Launcher (Reiter Controls) und im Menü selbst einstellbar, die neue Taste gilt sofort. Kein Spieltaste der Engine liegt auf diesen Tasten (`engine/input/bindings.cpp`: nur Strg+Einfg).
+- Taste: `MenuKey` in `[Game]` (Auswahl F10, F9, F11, F12, F8, F7, F6, Insert, Home, Pause; Vorgabe F10), im Launcher (Reiter Controls) und im Menü selbst einstellbar, die neue Taste gilt sofort. Keine Spieltaste der Engine liegt auf diesen Tasten (`engine/input/bindings.cpp`: nur Strg+Einfg).
 - Reiter wie im Launcher; Sprache hat einen eigenen Reiter. Der Reiter Saves führt `platoons/*.plt` außer `inplay.plt` und `training.plt` auf, Löschen mit zweimal Enter. Laden und Speichern gibt es nicht: die Engine hat keine Zwischenstände, Stände entstehen nur über die Spielmenüs des Front Ends.
 - Öffnet nie im Hintergrundmodus, mit Skript, Aufzeichnung oder Wiederholung (`MenuMode.allowed`); solange es offen ist, steht der Einsatz und es verbraucht Tasten und Klicks.
 - Original-Modus: die Engine hat keinen, das Menü hat dort nur Einstellungen (die Reiter Cheats und Developer gibt es noch nicht, Developer erscheint nur mit `--dev`).
