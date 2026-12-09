@@ -30,9 +30,10 @@ bool HelpCounter::add(HelpKind kind, std::string_view what) {
 }
 
 void HelpCounter::add_from_command_line(const CommandLine& cl) {
-    if (cl.seed)
-        add(HelpKind::FixedSeed,
-            std::string(cl.seed_from_autopilot ? "-autopilot-seed " : "--seed ") + std::to_string(*cl.seed));
+    if (cl.seed) {
+        const bool autopilot = cl.autopilot_seed && cl.autopilot_seed == cl.seed;  // sonst gilt --seed
+        add(HelpKind::FixedSeed, std::string(autopilot ? "-autopilot-seed " : "--seed ") + std::to_string(*cl.seed));
+    }
     if (!cl.mission.empty()) add(HelpKind::DirectStart, "--mission " + cl.mission);
     if (cl.sweep > 0) add(HelpKind::DirectStart, "--sweep");
     if (!cl.replay_path.empty()) add(HelpKind::DirectStart, "--replay");

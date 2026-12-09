@@ -188,12 +188,13 @@ void parse_seed_value(CommandLine& cl, std::span<const std::string_view> args, s
         bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
 }
 
-// -autopilot-seed gilt als Saat des Laufs, außer --seed ist auch da (der Entwicklerschalter geht vor).
+// -autopilot-seed N (auch --autopilot-seed; Handbuch 30, docs/autopilot.md Abschnitt 10): Saat des Zufalls für einen
+// Lauf des Autopiloten, N von 0 bis 4294967295. Sie wirkt wie --seed (jeder Einsatz, neue Züge); ist --seed auch da,
+// gilt --seed (Warnung bei verschiedenen Werten). Im Hilfenzähler zählt sie als fester Seed ("-autopilot-seed N").
 void apply_autopilot_seed(CommandLine& cl) {
     if (!cl.autopilot_seed) return;
     if (!cl.seed) {
         cl.seed = cl.autopilot_seed;
-        cl.seed_from_autopilot = true;
     } else if (*cl.seed != *cl.autopilot_seed) {
         cl.warnings.push_back("-autopilot-seed " + std::to_string(*cl.autopilot_seed) + " wird von --seed " +
                               std::to_string(*cl.seed) + " überstimmt");

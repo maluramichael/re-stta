@@ -47,8 +47,7 @@
 // Debug-Schnittstelle (seit 3.12., app/debug_console.h, docs/engine.md Abschnitt Debug-Schnittstelle). Ohne beide
 // Schalter gibt es sie nicht (keine Kosten, kein anderes Verhalten).
 //   --script DATEI    Befehle Zeile für Zeile (# Kommentar), abgearbeitet nach und nach je gezeichnetem Bild; ein
-//                     Fehler oder eine Zeitüberschreitung beendet die Engine mit Exit-Code ungleich 0. Eine Datei .route
-//                     oder ein Ordner ist eine Route (app/route.h, tests/playthrough): nur Verben eines Spielers
+//                     Fehler oder eine Zeitüberschreitung beendet die Engine mit Exit-Code ungleich 0
 //   --debug-dir ORDNER  Live-Kanal: je Bild ORDNER/cmd.txt lesen und löschen, Antwort nach ORDNER/out.txt (beides
 //                     über eine .tmp-Datei und Umbenennen); Client tools/restta_dbg.py
 //
@@ -62,13 +61,6 @@
 //   --seed N          Saat des Zufalls jedes Einsatzes (ein MsvcRand je Einsatz, architektur.md 6), N von 0 bis
 //                     4294967295. Ohne Schalter die Uhrzeit wie srand(time(NULL)) in engine_init 0x533910. Die Saat
 //                     steht beim Anlegen des Einsatzes im Log ("Zufall: Saat N (--seed)" bzw. "(Uhrzeit)").
-//
-// Autopilot (Handbuch 30, Karte #3547, docs/autopilot.md Abschnitt 10; einfacher und doppelter Strich wie beim
-// Schaufenster):
-//   -autopilot-seed N   Saat des Zufalls für einen Lauf des Autopiloten (tests/playthrough), N von 0 bis 4294967295;
-//                     wirkt wie --seed (jeder Einsatz, auch neue Züge), steht im Launcher unter Developer und wird von
-//                     tools/autopilot.ps1 -Seed N bzw. -Seeds gesetzt. Mit --seed zugleich gilt --seed (Warnung, wenn
-//                     die Werte sich unterscheiden). Im Hilfenzähler zählt sie als fester Seed ("-autopilot-seed N").
 //
 // Durchlauf aller Einsätze (seit Welle 7, w7-ablauf; Entscheidung 13.19; app/sweep.h):
 //   --sweep [N]       alle 25 Level der Leveltabelle 0x596478 in ihrer Reihenfolge in einem Prozess, je N Ticks ab
@@ -178,9 +170,8 @@ struct CommandLine {
     std::string script_path;                 // --script DATEI, leer = ohne
     std::string debug_dir;                   // --debug-dir ORDNER, leer = ohne
     std::string mission;                     // --mission NAME, leer = Start im Hauptmenü
-    std::optional<uint32_t> seed;            // --seed N bzw. -autopilot-seed N (--seed geht vor), leer = Uhrzeit
-    std::optional<uint32_t> autopilot_seed;  // -autopilot-seed N
-    bool seed_from_autopilot = false;        // seed stammt aus -autopilot-seed (nicht aus --seed)
+    std::optional<uint32_t> seed;            // --seed N oder -autopilot-seed N (s. command_line.cpp), leer = Uhrzeit
+    std::optional<uint32_t> autopilot_seed;  // -autopilot-seed N: Saat eines Autopilot-Laufs
     int sweep = 0;                           // --sweep [N]: Ticks je Einsatz (ohne Zahl 300), 0 = kein Durchlauf
 
     // Seit der Vorbereitung von Welle 9 (Kopf dieser Datei). Nicht angegeben: std::nullopt bzw. leer.

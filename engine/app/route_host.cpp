@@ -14,18 +14,18 @@ namespace {
 
 constexpr std::string_view kExtension = ".route";
 
+// Ganze Datei auf einmal (Routen sind klein).
 bool read_file(const std::string& path, std::string& out) {
     std::FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return false;
-    out.clear();
-    char buf[4096];
-    size_t n = 0;
-    do {
-        n = std::fread(buf, 1, sizeof buf, f);
-        out.append(buf, n);
-    } while (n == sizeof buf);
+    std::fseek(f, 0, SEEK_END);
+    const long size = std::ftell(f);
+    std::rewind(f);
+    out.assign(size > 0 ? static_cast<size_t>(size) : 0, '\0');
+    const size_t got = out.empty() ? 0 : std::fread(out.data(), 1, out.size(), f);
     std::fclose(f);
-    return true;
+    out.resize(got);
+    return size >= 0;
 }
 
 bool has_extension(std::string_view name) {
