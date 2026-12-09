@@ -20,13 +20,14 @@
 //   order follow ZIEL | order stop | order hold | order behaviour normal|stealth|aggressive|berserk
 //   order weapon 1|2           Waffe des Platzes in die Hand wie die HUD-Knöpfe weapon_1/2 (seit Integration Welle 9)
 //   order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
-//                              ZIEL: unit:ID, label:NAME oder nearest:bug|fighter|bughole|structure (nächster lebender
-//                              Gegner zum Schwerpunkt der Auswahl, ohne Auswahl des Teams). Ist das Ziel tot, verborgen
-//                              oder keins da, geschieht wie beim Klick nichts ("einheiten: 0").
+//                              ZIEL: unit:ID, label:NAME oder nearest:bug|fighter|type:N|bughole|structure (nächster
+//                              lebender Gegner zum Schwerpunkt der Auswahl, ohne Auswahl des Teams). Ist das Ziel tot,
+//                              verborgen oder keins da, geschieht wie beim Klick nichts ("einheiten: 0").
 //   team                       je Soldat des Strike-Teams: Kennung, Lage, Gesundheit, Auftrag, Ziel (nur lesen),
 //                              dahinter lebend, tot, gewählt, in_bewegung (Auftrag Bewegen oder unterwegs),
 //                              schwerpunkt
-//   nearest bug|fighter|bughole|structure [X,Y] [R]   nächster lebender Gegner zum Schwerpunkt des Teams bzw. zum Punkt
+//   nearest bug|fighter|type:N|bughole|structure [X,Y] [R]   nächster lebender Gegner zum Schwerpunkt des Teams bzw.
+//   zum Punkt
 //                              ("kennung: -" ohne Treffer). fighter: Bugs, die kämpfen (ohne Arbeiter 0x1b und Fangbug
 //                              0x10). Mit RADIUS meldet die Ausgabe "innerhalb: ja|nein" (steht der nächste so nah?).
 // Entwicklerbefehle, nur mit --dev (nie in Abnahmeläufen; jede Benutzung schreibt "Entwicklerbefehl: ..." ins Log und

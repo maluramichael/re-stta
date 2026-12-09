@@ -325,6 +325,17 @@ TEST("mission: autopilot nearest fighter übergeht Arbeiter und Fangbug") {
     CHECK(w.said("innerhalb: ja"));
     CHECK(w.call("nearest fighter 15"));
     CHECK(w.said("innerhalb: nein"));
+    // Nach Typ: nur Bugs dieses Typs (der Tanker ist Typ 25), auch als Ziel eines Befehls.
+    CHECK(w.call("nearest type:27"));
+    CHECK(w.said("kennung: " + std::to_string(worker)));
+    CHECK(w.call("nearest type:13"));
+    CHECK(w.said("kennung: 8"));
+    CHECK(w.call("nearest type:99"));
+    CHECK(w.said("kennung: -"));
+    CHECK(!w.call("nearest type:x"));
+    CHECK(w.call("select leader"));
+    CHECK(w.call("order attack nearest:type:13"));
+    CHECK(w.unit(1).order.target == 8);
     w.unit(8).flags |= units::UnitDead;
     CHECK(w.call("nearest fighter 100"));
     CHECK(w.said("kennung: -"));  // nur noch Arbeiter und Fangbug

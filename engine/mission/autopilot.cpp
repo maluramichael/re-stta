@@ -24,7 +24,15 @@ using units::UnitId;
 
 namespace {
 
-enum class Enemy : uint8_t { Bug, Fighter, Bughole, Structure };
+std::optional<std::string_view> after(std::string_view word, std::string_view kind);
+
+enum class EnemyKind : uint8_t { Bug, Fighter, Bughole, Structure };
+
+// Art des Gegners, optional nur ein Typ ("type:25": Bugs dieses Typs, z.B. der Tanker).
+struct Enemy {
+    EnemyKind kind = EnemyKind::Bug;
+    std::optional<units::TypeId> type;
+};
 
 // Bugs, die Soldaten im Verhalten Normal nie von selbst angreifen (field1c_not_10_1b in target_find_nearest_423260):
 // Typ 0x10 (Fangbug) und 0x1b (Arbeiter). Sie greifen auch nicht an.
@@ -32,24 +40,29 @@ constexpr units::TypeId kTypeCaptureBug = 0x10;
 constexpr units::TypeId kTypeWorkerBug = 0x1b;
 
 std::optional<Enemy> enemy_from(std::string_view word) {
-    if (files::iequals(word, "bug")) return Enemy::Bug;
-    if (files::iequals(word, "fighter")) return Enemy::Fighter;
-    if (files::iequals(word, "bughole")) return Enemy::Bughole;
-    if (files::iequals(word, "structure")) return Enemy::Structure;
+    if (files::iequals(word, "bug")) return Enemy{EnemyKind::Bug, std::nullopt};
+    if (files::iequals(word, "fighter")) return Enemy{EnemyKind::Fighter, std::nullopt};
+    if (files::iequals(word, "bughole")) return Enemy{EnemyKind::Bughole, std::nullopt};
+    if (files::iequals(word, "structure")) return Enemy{EnemyKind::Structure, std::nullopt};
+    if (const auto digits = after(word, "type")) {
+        int32_t type = 0;
+        if (text::parse_int(*digits, type) && type >= 0) return Enemy{EnemyKind::Bug, static_cast<units::TypeId>(type)};
+    }
     return std::nullopt;
 }
 
 // Lebender, sichtbarer Gegner der Art.
-bool is_enemy(const Unit& u, Enemy kind) {
+bool is_enemy(const Unit& u, const Enemy& enemy) {
     if (!u.alive() || u.side != units::Side::Computer || u.has(units::UnitHidden)) return false;
-    switch (kind) {
-        case Enemy::Bug:
+    if (enemy.type && u.type != *enemy.type) return false;
+    switch (enemy.kind) {
+        case EnemyKind::Bug:
             return u.kind == units::UnitKind::Bug;
-        case Enemy::Fighter:
+        case EnemyKind::Fighter:
             return u.kind == units::UnitKind::Bug && u.type != kTypeCaptureBug && u.type != kTypeWorkerBug;
-        case Enemy::Bughole:
+        case EnemyKind::Bughole:
             return u.type == kTypeBughole;
-        case Enemy::Structure:
+        case EnemyKind::Structure:
             return u.kind == units::UnitKind::Structure;
     }
     return false;
@@ -61,7 +74,7 @@ struct Nearest {
     int count = 0;  // lebende Gegner der Art
 };
 
-Nearest nearest_enemy(const units::UnitList& list, Enemy kind, vec3 centre) {
+Nearest nearest_enemy(const units::UnitList& list, const Enemy& kind, vec3 centre) {
     Nearest n;
     list.for_each([&](const Unit& u) {
         if (!is_enemy(u, kind)) return;
@@ -143,7 +156,7 @@ void Autopilot::register_debug(debug::Registry& reg) {
         [this](const debug::Args& a, debug::Output& out) { return order(a, out); });
     add("team", "team: Soldaten des Strike-Teams (nur lesen)",
         [this](const debug::Args& a, debug::Output& out) { return team(a, out); });
-    add("nearest", "nearest bug|fighter|bughole|structure [X,Y] [RADIUS]: nächster lebender Gegner (nur lesen)",
+    add("nearest", "nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]: nächster lebender Gegner (nur lesen)",
         [this](const debug::Args& a, debug::Output& out) { return nearest(a, out); });
     regs_.emplace_back(reg, debug::add_waitcmd(reg));
     if (!dev_) return;
@@ -205,7 +218,8 @@ Result<UnitId> Autopilot::target(std::string_view word, std::string& why) const 
     }
     if (const auto kind_word = after(word, "nearest")) {
         const std::optional<Enemy> kind = enemy_from(*kind_word);
-        if (!kind) return Error{"nearest: bug, fighter, bughole oder structure, nicht " + std::string(*kind_word)};
+        if (!kind)
+            return Error{"nearest: bug, fighter, type:N, bughole oder structure, nicht " + std::string(*kind_word)};
         // Von dort, wo die Auswahl steht, ohne Auswahl vom Strike-Team.
         vec3 sum;
         int n = 0;
@@ -455,9 +469,9 @@ debug::Outcome Autopilot::team(const debug::Args& args, debug::Output& out) cons
 
 debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) const {
     if (args.empty() || args.size() > 3)
-        return debug::Outcome::failed("nearest bug|fighter|bughole|structure [X,Y] [RADIUS]");
+        return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]");
     const std::optional<Enemy> kind = enemy_from(args[0]);
-    if (!kind) return debug::Outcome::failed("nearest bug|fighter|bughole|structure [X,Y] [RADIUS]");
+    if (!kind) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]");
     // Ein Wort ohne Komma am Ende ist der Radius ("nearest bug 40": steht ein Gegner so nah beim Team?), ein Spieler
     // sieht denselben Abstand auf dem Bildschirm.
     std::optional<float> radius;
@@ -468,7 +482,7 @@ debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) c
         radius = r;
         --used;
     }
-    if (used > 2) return debug::Outcome::failed("nearest bug|fighter|bughole|structure [X,Y] [RADIUS]");
+    if (used > 2) return debug::Outcome::failed("nearest bug|fighter|type:N|bughole|structure [X,Y] [RADIUS]");
     std::optional<vec3> centre;
     if (used == 2) {
         const Result<vec3> p = ground_point(args[1]);
