@@ -365,7 +365,7 @@ TEST("game: Waffen Fehlschuss setzt die Abklingzeit nicht zurück (ORIGINAL)") {
 
 TEST("game: Waffen ohne Munition kein Schuss") {
     Fixture f;
-    f.attr.rows[190].num_clips = 0;
+    f.attr.rows[7].stats.ammo = 0;  // leere Magazine (ohne NumClips gälten 5 Magazine, mode_value_42e260)
     const UnitId s = add_soldier(f, {0, 0, 0});
     f.add(26, UnitKind::Bug, Side::Computer, {10, 0, 0});
     CHECK_EQ(f.at(s).weapons[0].ammo, 0);
@@ -464,32 +464,36 @@ TEST("game: Waffen Nahkampf der Bugs") {
     Unit& b = f.at(bug);
     b.order.kind = OrderKind::Attack;
     b.order.target = soldier;
-    f.step(1);
+    // Takt des Kriegers (0x44bc94, anim_event_44fad0): Angriffsanimation 1 / SPD = 2 s plus "attackpause" 3840 / 4800
+    // s, der Treffer bei Bild 7 von 23 bzw. 9 von 26 (hier das Mittel, 0,65 s nach Beginn).
+    CHECK_NEAR(f.weapons.runtime(bug, 0)->interval, 2.0f + 3840.0f / 4800.0f, 1e-6f);
+    f.step(19);
+    CHECK_EQ(f.weapons.counters().melee, 0u);
+    CHECK(f.weapons.halted(bug));  // während des Angriffs steht er (Bit 0x2000)
+    f.step(2);
     // Reichweite SIZE 1.2 + RANGE 2 + SIZE des Ziels 1.1 = 4.3 m; Schaden HP -8 durch SPD 0.5 = 16, ohne Wurf.
     CHECK_EQ(f.weapons.counters().melee, 1u);
     CHECK_NEAR(f.at(soldier).health, 34.0f, 1e-4f);
     CHECK_EQ(f.count(EventKind::WeaponFired), 1);
     CHECK_EQ(f.proj.projectiles().size(), 0u);  // kein Geschoss
-    // Takt des Kriegers: Angriffsanimation und Pause, 1,617 s (kWarriorClawInterval).
-    CHECK_NEAR(f.weapons.runtime(bug, 0)->interval, 7760.0f / 4800.0f, 1e-6f);
-    f.step(48);
+    f.step(83);                                 // Tick 104: noch vor dem Treffer des zweiten Angriffs
     CHECK_EQ(f.weapons.counters().melee, 1u);
     f.step(2);
     CHECK_EQ(f.weapons.counters().melee, 2u);
-    // Außer Reichweite: kein Schlag.
+    // Außer Reichweite: kein neuer Angriff.
     f.at(soldier).place({5.0f, 0, 0}, 0.0f);
-    f.step(40);
+    f.step(120);
     CHECK_EQ(f.weapons.counters().melee, 2u);
     CHECK((f.weapons.runtime(bug, 0)->last_check & FireOutOfRange) != 0);
     // Bugs suchen ihr Ziel nicht selbst (KI): ohne Auftrag und ohne target kein Schlag.
     f.at(soldier).place({3.0f, 0, 0}, 0.0f);
     f.at(bug).order.kind = OrderKind::None;
     f.at(bug).target = kNoUnit;
-    f.step(40);
+    f.step(90);
     CHECK_EQ(f.weapons.counters().melee, 2u);
     // Mit Ziel der KI schon.
     f.at(bug).target = soldier;
-    f.step(1);
+    f.step(22);
     CHECK_EQ(f.weapons.counters().melee, 3u);
 }
 

@@ -1,6 +1,7 @@
 // Geschosse, Schussbilder und Schaden (Kopf in game/projectiles.h).
 #include "game/projectiles.h"
 
+#include "game/units/hit_volume.h"
 #include "game/weapon_table.h"
 
 #include "render/scene_sink.h"
@@ -34,6 +35,9 @@ constexpr render::Argb kTracerColour = 0xffffe080;
 constexpr render::Argb kFlashColour = 0xffffffff;
 constexpr render::Argb kImpactColour = 0xffffa040;
 constexpr render::Argb kProjectileColour = 0xffffc040;
+// ABWEICHUNG: Spucke als schlichtes Viereck (Original: Sprite mit Schweif, entry_b2_message_451d10).
+constexpr float kSpitSize = 0.4f;
+constexpr render::Argb kSpitColour = 0xff80c040;
 // ABWEICHUNG: Netz (Original: Modell "Export/Pows/Netsphere.pow" 0x5651f4 mit Explosionssprites) und Plasmakugel
 // (Sprite "sprites/effects/bugplasma.ppm" 0x565210 mit Schweif 25 m, draw_beam_quad_4563c0) als schlichte Vierecke.
 constexpr float kNetSize = 0.8f;
@@ -42,38 +46,6 @@ constexpr render::Argb kNetColour = 0xff40ff60;
 constexpr render::Argb kPlasmaColour = 0xffff9818;  // Farbe 0xff, 0x98, 0x18 aus 0x456710 (table_5bb148_int)
 constexpr std::string_view kBeamTexture = "sprites/effects/fx_02.ppm";
 constexpr std::string_view kFlashTexture = "sprites/effects/muzzlf03.ppm";
-
-// Kleinstes t in [0, 1], an dem die Strecke a -> b den senkrechten Zylinder (Mitte c in x, y, Radius r, Höhe z0 bis
-// z1) berührt; leer ohne Berührung.
-std::optional<float> segment_cylinder(vec3 a, vec3 b, vec3 c, float r, float z0, float z1) {
-    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const float fx = a.x - c.x, fy = a.y - c.y;
-    float t0 = 0.0f, t1 = 1.0f;
-    const float qa = dx * dx + dy * dy;
-    const float qc = fx * fx + fy * fy - r * r;
-    if (qa < kTinyLength) {
-        if (qc > 0.0f) return std::nullopt;  // senkrechte Strecke außerhalb des Kreises
-    } else {
-        const float qb = 2.0f * (fx * dx + fy * dy);
-        const float disc = qb * qb - 4.0f * qa * qc;
-        if (disc < 0.0f) return std::nullopt;
-        const float s = std::sqrt(disc);
-        t0 = std::max(t0, (-qb - s) / (2.0f * qa));
-        t1 = std::min(t1, (-qb + s) / (2.0f * qa));
-        if (t0 > t1) return std::nullopt;
-    }
-    // Höhe: z(t) = a.z + dz * t muss in [z0, z1] liegen.
-    if (std::fabs(dz) < kTinyLength) {
-        if (a.z < z0 || a.z > z1) return std::nullopt;
-    } else {
-        float tz0 = (z0 - a.z) / dz, tz1 = (z1 - a.z) / dz;
-        if (tz0 > tz1) std::swap(tz0, tz1);
-        t0 = std::max(t0, tz0);
-        t1 = std::min(t1, tz1);
-        if (t0 > t1) return std::nullopt;
-    }
-    return t0;
-}
 
 // Viereck um p im Sichtraum (zur Kamera gedreht).
 void billboard(render::SceneSink& sink, vec3 p_view, float size, render::Argb colour, render::TextureId tex) {
@@ -178,9 +150,11 @@ DamageResult ProjectileSystem::apply_damage(UnitList& units, EventQueue& events,
     armor_[target.id] = v.armor;
     r.applied = true;
     ++counters_.hits;
-    // Schadensmeldung an das Opfer (Nachricht 0x219, letzte Zeile von fn_4a5280): Grundlage der Vergeltung.
+    // Schadensmeldung an das Opfer (Nachricht 0x219, letzte Zeile von fn_4a5280): Grundlage der Vergeltung, des
+    // Niederschlags und des Zuckens.
     target.last_attacker = shooter;
     target.last_hit_tick = tick;
+    reactions_.push_back({target.id, hit.d_health, hit.source_flags, hit.mark400});
 
     GameEvent e;
     e.kind = EventKind::UnitDamaged;
@@ -259,6 +233,10 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
             break;
         case ProjectileFlight::Plasma:
             q.lifetime = kPlasmaLifetimeSeconds;
+            break;
+        case ProjectileFlight::Spit:
+            q.gravity = kSpitGravity;
+            q.lifetime = kSpitLifetimeSeconds;
             break;
         case ProjectileFlight::Rocket:
             q.speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd * 0.2777778f);  // Beweger: SPD in km/h
@@ -501,6 +479,56 @@ void ProjectileSystem::capture(UnitList& units, EventQueue& events, Projectile& 
     events.push(std::move(e));
 }
 
+bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick) {
+    // 0x451d10 Nachricht 0x214: vz -= Bildzeit · 9, Lage += Bildzeit · Geschwindigkeit; die Strecke prüft fn_4a59c0
+    // gegen Kugelbaum und Gelände, ein Treffer ruft obj_place_452200. Nach 10 s fällt sie ebenfalls auf.
+    const vec3 a = p.position;
+    p.velocity.z -= p.gravity * dt;
+    const vec3 b = a + p.velocity * dt;
+    p.age += dt;
+    float best_t = 2.0f;
+    const float seg = length(b - a);
+    if (ray_ && seg > kTinyLength)
+        if (auto d = ray_(a, b)) best_t = std::clamp(*d / seg, 0.0f, 1.0f);
+    units.for_each([&](const Unit& u) {
+        if (u.id == p.owner || !u.alive() || u.has(UnitHidden)) return;
+        const auto t = segment_cylinder(a, b, u.position, u.radius + p.radius, u.position.z, u.position.z + u.height);
+        if (t && *t < best_t) best_t = *t;
+    });
+    if (best_t > 1.0f && p.age < p.lifetime) {
+        p.position = b;
+        p.draw_position.store(tick, b);
+        return true;
+    }
+    // obj_place_452200 und grid_cb_impact_sound_451bc0: alles im Umkreis RANGE um den Aufschlag, Abstand und Richtung
+    // zur Lage, ohne Rücksicht auf die Partei.
+    const vec3 at = a + (b - a) * std::min(best_t, 1.0f);
+    const float blast = attr_[p.type].stats.range;
+    std::vector<UnitId> victims;
+    units.for_each([&](const Unit& u) {
+        if (u.alive() && !u.has(UnitHidden) && distance(u.position, at) <= blast) victims.push_back(u.id);
+    });
+    for (UnitId id : victims) {
+        Unit* u = units.find(id);
+        if (!u) continue;
+        const float d = distance(u->position, at);
+        const vec3 dir = d > kTinyLength ? (u->position - at) / d : vec3{0.0f, 0.0f, 1.0f};
+        apply_damage(units, events, p.type, p.owner, at, *u, d, u->position, dir, dt, tick);
+    }
+    if (!victims.empty()) ++counters_.projectile_hits;
+    if (victims.empty() && best_t <= 1.0f) ++counters_.world_hits;
+    GameEvent e;
+    e.kind = EventKind::ProjectileHit;
+    e.unit = p.owner;
+    e.other = kNoUnit;
+    e.a = -1;
+    e.b = p.type;
+    e.pos = at;
+    events.push(std::move(e));
+    visuals_.push_back({ShotVisualKind::Impact, at, at, tick, 1});
+    return false;
+}
+
 bool ProjectileSystem::step_plasma(Projectile& p, float dt) {
     // 0x456710 Nachricht 0x214: Lage += Bildzeit · SPD · Richtung; über z = 250 (0x55c484) oder nach dem Zeitgeber
     // 100 s weg. Kein Treffer, kein Schaden (fn_4a5280 wird aus 0x456710 nie gerufen).
@@ -578,6 +606,9 @@ void ProjectileSystem::tick(UnitList& units, EventQueue& events, const FrameTime
                 break;
             case ProjectileFlight::Rocket:
                 alive = step_rocket(units, events, p, dt, tick);
+                break;
+            case ProjectileFlight::Spit:
+                alive = step_spit(units, events, p, dt, tick);
                 break;
             case ProjectileFlight::Plasma:
                 alive = step_plasma(p, dt);
@@ -660,6 +691,9 @@ void ProjectileSystem::draw(render::SceneSink& sink, const world::CameraView& vi
         } else if (p.flight == ProjectileFlight::Plasma) {
             size = kPlasmaSize;
             colour = kPlasmaColour;
+        } else if (p.flight == ProjectileFlight::Spit) {
+            size = kSpitSize;
+            colour = kSpitColour;
         }
         billboard(sink, transform_point(m, at), size, colour, render::kNoTexture);
     }
@@ -699,6 +733,7 @@ void ProjectileSystem::clear() {
     captures_.clear();
     projectiles_.clear();
     visuals_.clear();
+    reactions_.clear();
     counters_ = {};
     next_id_ = 1;
 }

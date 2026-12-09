@@ -15,6 +15,7 @@
 #include "game/weapons.h"
 
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -153,6 +154,15 @@ struct Fight {
         weapons.equip(*units.find(id));
         return id;
     }
+    // Bug mit den Werten seiner Attributzeile (Gesundheit, Größe, Tempo in km/h).
+    UnitId bug(TypeId type, vec3 pos) {
+        const AttrRecord& r = attr[type];
+        const UnitId id = add(type, UnitKind::Bug, Side::Computer, pos, r.stats.hp, r.stats.size);
+        at(id).max_speed = r.stats.spd * 0.2777778f;
+        at(id).yaw = 3.14159265f;
+        weapons.equip(*units.find(id));
+        return id;
+    }
     Unit& at(UnitId id) { return *units.find(id); }
 
     // Ersatz der Bewegung: Move-Aufträge der Bugs und nicht angehaltener Soldaten abfahren, nie näher als die Summe der
@@ -160,7 +170,7 @@ struct Fight {
     void move(float dt) {
         units.for_each([&](Unit& u) {
             if (!u.alive() || u.order.kind != OrderKind::Move || weapons.halted(u.id)) return;
-            const float speed = u.kind == UnitKind::Bug ? kWarriorSpeed : 8.0f;
+            const float speed = u.max_speed > 0.0f ? u.max_speed : u.kind == UnitKind::Bug ? kWarriorSpeed : 8.0f;
             vec3 d = u.order.point - u.position;
             d.z = 0.0f;
             const float len = length(d);
@@ -228,10 +238,10 @@ void charge(Fight& f) {
 
 }  // namespace
 
-// ABWEICHUNG vom Auftrag der Welle ("zwei Soldaten"): Mit den Zahlen der Installation gewinnen zwei Soldaten gegen drei
-// Krieger nie (Krieger 30 Panzerung und 35 Gesundheit, Smart Rifle 0,6 je Treffer bei 60 % Trefferchance, also rund
-// 15 s je Krieger und Soldat; die Klaue macht 16 alle 1,6 s, ein Soldat mit 50 Gesundheit fällt nach rund 5 s). Das
-// Spiel entscheidet das über die Zahl der Gewehre; geprüft wird darum ein Trupp von sechs.
+// ABWEICHUNG vom Auftrag der Welle 9 ("zwei Soldaten"): Mit den Zahlen der Installation gewinnen zwei Soldaten gegen
+// drei Krieger nie (Krieger 30 Panzerung und 35 Gesundheit, Smart Rifle 0,6 je Treffer bei 60 % Trefferchance, also
+// rund 15 s je Krieger und Soldat; die Klaue macht 16 alle 2,8 s, ein Soldat mit 50 Gesundheit fällt nach rund 9 s).
+// Das Spiel entscheidet das über die Zahl der Gewehre; geprüft wird darum ein Trupp von sechs.
 TEST("game: Gefecht drei Krieger gegen sechs Soldaten aus der Nähe") {
     Fight f;
     charge(f);
@@ -271,7 +281,7 @@ TEST("game: Gefecht Treffer setzen last_attacker, Ausrüsten setzt max_ammo") {
     CHECK_EQ(f.at(s).weapons[0].max_ammo, 750);
     CHECK_EQ(f.at(s).last_attacker, kNoUnit);
     const UnitId w = f.warrior({4, 0, 0});
-    f.step(5);
+    f.step(25);  // Treffer der Klaue 0,65 s nach Beginn des Angriffs
     CHECK_EQ(f.at(s).last_attacker, w);
     CHECK_EQ(f.at(w).last_attacker, s);
     CHECK(f.at(s).last_hit_tick > 0u);
@@ -424,4 +434,48 @@ TEST("game: Gefecht Rakete nur auf Befehl, ab 30 m, zwei Raketen zerstören ein 
     f.at(s).order.target = near_hole;
     f.step(120);
     CHECK_EQ(f.fired(s, kRocketLauncher), 2);
+}
+
+// Messreihe des Pakets w10-gefecht-original (Tabelle im Bericht): sechs Infanteristen (Typ 122, Smart Rifle,
+// Angriffslust) gegen sechs Bugs einer Art, je Saat 1 bis 13. Ausgabe je Saat: tote Soldaten, tote Bugs, Dauer.
+TEST("game: Gefecht Saatreihe sechs gegen sechs mit den Werten der Installation") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    auto attr = load_db_attr(fs);
+    REQUIRE(attr.ok());
+    auto mods = load_weapon_mods(fs);
+    REQUIRE(mods.ok());
+    struct Kind {
+        const char* name;
+        TypeId type;
+        float distance;
+    };
+    const Kind kinds[] = {{"Krieger", 26, 25.0f}, {"Hopper", 19, 25.0f}, {"Spucker", 24, 28.0f}};
+    for (const Kind& k : kinds) {
+        int dead_total = 0, bugs_total = 0, won = 0;
+        std::printf("    %s: Saat tote_Soldaten tote_Bugs Dauer_s\n", k.name);
+        for (uint32_t seed = 1; seed <= 13; ++seed) {
+            Fight f(attr.value(), mods.value());
+            f.rng.seed(seed);
+            for (int i = 0; i < 6; ++i) {
+                const UnitId s = f.soldier({0.0f, static_cast<float>(i) * 3.0f - 7.5f, 0.0f});
+                f.at(s).behaviour = Behaviour::Aggressive;
+                f.bug(k.type, {k.distance, static_cast<float>(i) * 4.0f - 10.0f, 0.0f});
+            }
+            int ticks = 0;
+            while (ticks < 3600 && f.alive(Side::Human) > 0 && f.alive(Side::Computer) > 0) {
+                f.step();
+                ++ticks;
+            }
+            const int dead = 6 - f.alive(Side::Human), killed = 6 - f.alive(Side::Computer);
+            dead_total += dead;
+            bugs_total += killed;
+            won += f.alive(Side::Computer) == 0;
+            std::printf("    %s %2u %d %d %.1f\n", k.name, seed, dead, killed, static_cast<double>(ticks) / 30.0);
+        }
+        std::printf("    %s Summe: %d tote Soldaten, %d tote Bugs, %d von 13 Saaten alle Bugs tot\n", k.name,
+                    dead_total, bugs_total, won);
+        CHECK(dead_total + bugs_total > 0);
+    }
 }

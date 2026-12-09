@@ -23,6 +23,38 @@ constexpr float kHalfPi = 1.57079632679489661923f;
 constexpr float kLodFovScale = 2.7474775f;
 constexpr float kLodThresholds[6] = {800.0f, 3600.0f, 14200.0f, 87600.0f, 150000.0f, 220000.0f};
 
+// Licht der Welt je Level: Leveltabelle 0x596478 + i · 0xc8, +0x34 Grundfarbe, +0x40 Sonnenfarbe, +0x4c Lage der
+// Sonne (Datentest gegen die Exe).
+constexpr LevelSceneLight kSceneLights[] = {
+    {"C1M1A", {109.0f, 111.0f, 101.0f}, {70.0f, 70.0f, 90.0f}, {24610.0977f, 39094.2656f, 16150.8252f}},
+    {"C1M1D", {109.0f, 111.0f, 101.0f}, {70.0f, 70.0f, 90.0f}, {24610.0977f, 39094.2656f, 16150.8252f}},
+    {"C1M1B", {109.0f, 111.0f, 101.0f}, {100.0f, 80.0f, 100.0f}, {24610.0977f, 39094.2656f, 16150.8252f}},
+    {"C1M1C", {109.0f, 111.0f, 101.0f}, {70.0f, 70.0f, 90.0f}, {42460.5469f, 14025.8926f, 17368.2012f}},
+    {"C1M2", {75.0f, 100.0f, 109.0f}, {50.0f, 50.0f, 90.0f}, {33290.9805f, 29494.0312f, 16651.2168f}},
+    {"C1M3", {75.0f, 100.0f, 109.0f}, {50.0f, 50.0f, 90.0f}, {31016.3262f, 30230.8906f, 17348.709f}},
+    {"C1M4", {131.0f, 148.0f, 134.0f}, {140.0f, 140.0f, 100.0f}, {32276.2305f, 26878.3125f, 18586.5f}},
+    {"C1M5", {158.0f, 173.0f, 125.0f}, {150.0f, 150.0f, 150.0f}, {36690.6367f, -24315.0742f, 16484.9941f}},
+    {"C1M6", {164.0f, 171.0f, 160.0f}, {180.0f, 180.0f, 100.0f}, {32153.9707f, -27680.1992f, 18373.9297f}},
+    {"C1M7", {118.0f, 120.0f, 76.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
+    {"C2M1", {172.0f, 172.0f, 195.0f}, {100.0f, 100.0f, 150.0f}, {26510.2871f, -36354.8242f, 15637.5615f}},
+    {"C2M2", {150.0f, 127.0f, 125.0f}, {120.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
+    {"C2M3", {45.0f, 45.0f, 50.0f}, {80.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
+    {"C2M4", {182.0f, 178.0f, 166.0f}, {80.0f, 80.0f, 80.0f}, {35322.3633f, -26190.0938f, 17336.498f}},
+    {"C2M5", {160.0f, 175.0f, 176.0f}, {80.0f, 60.0f, 80.0f}, {35712.418f, -27745.4824f, 14662.207f}},
+    {"C2M6", {132.0f, 97.0f, 68.0f}, {80.0f, 70.0f, 60.0f}, {32391.166f, 30698.7363f, 16277.915f}},
+    {"C2M7", {144.0f, 142.0f, 146.0f}, {60.0f, 60.0f, 60.0f}, {32326.7812f, -26444.8672f, 18941.3906f}},
+    {"C3M1", {52.0f, 69.0f, 46.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
+    {"C3M2", {162.0f, 161.0f, 184.0f}, {0.0f, 0.0f, 0.0f}, {30449.0586f, 32211.7695f, 16176.4385f}},
+    {"C3M3", {150.0f, 136.0f, 102.0f}, {100.0f, 100.0f, 90.0f}, {34106.1484f, -24974.332f, 17654.1113f}},
+    {"C3M4", {150.0f, 107.0f, 67.0f}, {80.0f, 80.0f, 80.0f}, {32148.3965f, -29735.7734f, 16305.4004f}},
+    {"C3M5", {200.0f, 185.0f, 202.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
+    {"C3M6", {186.0f, 153.0f, 106.0f}, {80.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
+    {"C3M7", {78.0f, 57.0f, 39.0f}, {0.0f, 0.0f, 0.0f}, {100.0f, 100.0f, 100.0f}},
+    {"ENDGAME", {217.0f, 153.0f, 106.0f}, {80.0f, 80.0f, 80.0f}, {100.0f, 100.0f, 100.0f}},
+};
+
+constexpr TypeId kRockType = 0x33;  // ST_UNIT_TYPE_PE_ROCK (Trümmer der Sequenz C1M7 SS5)
+
 bool equal_nocase(std::string_view a, std::string_view b) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); ++i) {
@@ -64,6 +96,16 @@ void count_type(std::vector<UnitTypeCount>& list, TypeId type, std::optional<NoM
 }  // namespace
 
 // ---------------------------------------------------------------- freie Funktionen
+
+std::span<const LevelSceneLight> level_scene_lights() {
+    return kSceneLights;
+}
+
+const LevelSceneLight* level_scene_light(std::string_view level) {
+    for (const LevelSceneLight& l : kSceneLights)
+        if (equal_nocase(l.level, level)) return &l;
+    return nullptr;
+}
 
 mat4 unit_model_to_world(vec3 position, float yaw) {
     return mat4::translate(position) * mat4::rotate_z(yaw + kHalfPi);
@@ -131,8 +173,9 @@ struct UnitDrawer::Entry {
     };
     std::vector<Part> parts;
 
-    // Licht der Karte: Grundfarbe RGB (object_sample_rgb_4970c0 nach +0x138).
+    // Licht der Karte: Grundfarbe RGB (object_sample_rgb_4970c0 nach +0x138) bzw. Farbe der Welt für Objekte.
     bool lit = false;
+    bool world_colour = false;
     vec3 colour;
 
     uint32_t level = 0;
@@ -226,6 +269,12 @@ std::string UnitDrawer::model_path(const Unit& u) const {
 }
 
 float UnitDrawer::model_scale(const Unit& u) const {
+    if (u.type == kNoType && !u.model.empty()) {
+        // Felsen als reines Objekt (Trümmer): Maßstab der Klasse 0xbc (1.4), nicht 1.
+        if (const StructureModel* rock = structure_model(kRockType))
+            for (const ModelRef& m : rock->models)
+                if (equal_nocase(m.path, u.model)) return rock->scale;
+    }
     if (u.model.empty()) {
         if (u.type == kBugholeType) {
             const std::optional<BugholeDraw> d = bughole_draw(u);
@@ -370,6 +419,13 @@ void UnitDrawer::build_weapons(Entry& e, const Unit& u, Diagnostics* diag) {
 
 void UnitDrawer::sample_colour(Entry& e, const Unit& u, bool approach) {
     if (!map_light_.ground) return;
+    // Objekte tastet das Original nicht ab: Farbe der Welt (Kopf "Seit Welle 10"), ohne Tabelle die feste.
+    e.world_colour = u.kind == UnitKind::Object && map_light_.scene;
+    if (u.kind == UnitKind::Object) {
+        if (map_light_.scene) e.colour = map_light_.scene->object_colour;
+        e.lit = map_light_.scene != nullptr;
+        return;
+    }
     // Punkt +0xc0 plus Lage +0x18: Mitte der Hüllkugel in der Welt, Radius +0xcc (object_sample_rgb_4970c0).
     vec3 centre = u.position;
     float radius = 0.0f;
@@ -551,6 +607,11 @@ void UnitDrawer::draw(const UnitList& units, render::SceneSink& sink, const worl
     params.lighting = lighting_;
     params.texture_alpha = texture_alpha_;
     const uint32_t full_mask = view.frustum.full_mask();
+    if (const LevelSceneLight* l = map_light_.scene) {
+        // Sonne der Welt für jedes Modell (Kopf "Seit Welle 10"): Richtung zur Sonne im Sichtraum.
+        params.lighting.back_direction = transform_dir(view.world_to_view, normalize(l->sun_position));
+        params.lighting.back_colour = l->sun_colour;
+    }
 
     units.for_each([&](const Unit& u) {
         ++st.units;
@@ -696,6 +757,7 @@ std::optional<UnitDrawInfo> UnitDrawer::info(UnitId id) const {
     i.reason = e->reason;
     i.bughole = e->bughole;
     i.lit = e->lit && static_cast<bool>(map_light_.ground);
+    i.world_colour = i.lit && e->world_colour;
     i.colour = i.lit ? e->colour : vec3{lighting_.ambient.x, lighting_.ambient.y, lighting_.ambient.z};
     return i;
 }
@@ -723,8 +785,18 @@ void UnitDrawer::debug_lines(debug::Output& out) const {
     out.print("ohne_eigenes_modell: %u", s.no_own_model);
     out.print("teile: %u", s.parts);
     if (map_light_.ground) {
-        out.print("licht: karte versatz=%.0f,%.0f,%.0f lichter=%zu", static_cast<double>(map_light_.offset.x),
-                  static_cast<double>(map_light_.offset.y), static_cast<double>(map_light_.offset.z), lights_.size());
+        std::string sun;
+        if (const LevelSceneLight* l = map_light_.scene) {
+            const vec3 dir = normalize(l->sun_position);
+            char text[128];
+            std::snprintf(text, sizeof text, " objekte=%.0f,%.0f,%.0f sonne=%.0f,%.0f,%.0f richtung=%.2f,%.2f,%.2f",
+                          l->object_colour.x, l->object_colour.y, l->object_colour.z, l->sun_colour.x, l->sun_colour.y,
+                          l->sun_colour.z, dir.x, dir.y, dir.z);
+            sun = text;
+        }
+        out.print("licht: karte versatz=%.0f,%.0f,%.0f lichter=%zu%s", static_cast<double>(map_light_.offset.x),
+                  static_cast<double>(map_light_.offset.y), static_cast<double>(map_light_.offset.z), lights_.size(),
+                  sun.c_str());
     } else {
         out.print("licht: fest grund=%.0f,%.0f,%.0f lichter=%zu", static_cast<double>(lighting_.ambient.x),
                   static_cast<double>(lighting_.ambient.y), static_cast<double>(lighting_.ambient.z), lights_.size());
@@ -753,7 +825,8 @@ void UnitDrawer::debug_lines(debug::Output& out) const {
         if (i.reason) extra += " ohne_eigenes_modell=" + std::string(no_model_reason_name(*i.reason));
         char colour[64];
         std::snprintf(colour, sizeof colour, " farbe=%.0f,%.0f,%.0f%s", static_cast<double>(i.colour.x),
-                      static_cast<double>(i.colour.y), static_cast<double>(i.colour.z), i.lit ? "" : "(fest)");
+                      static_cast<double>(i.colour.y), static_cast<double>(i.colour.z),
+                      i.world_colour ? "(welt)" : (i.lit ? "" : "(fest)"));
         extra += colour;
         out.print(
             "einheit %u: label=%s modell=%s anim=%s animation=%s(%d) zeit=%.0f/%.0f tempo=%.3f %s stufe=%u "

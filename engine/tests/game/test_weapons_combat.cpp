@@ -352,13 +352,14 @@ TEST("game: Plasma-Bug schießt ohne Schaden, nur zwischen 10 und 15 m") {
         CHECK_NEAR(f.at(bug).weapons[0].range, 15.0f, 0.0f);  // RANGE der Waffe 153
         const UnitId s = f.add(kSoldier, UnitKind::Soldier, Side::Human, {c.dist, 0, 0}, 50.0f);
         f.at(bug).target = s;  // Ziel der KI
-        f.step(300);
+        f.step(350);
         CHECK_EQ(f.count(EventKind::WeaponFired) > 0, c.fires);
         // 0x45c490 hat keinen Fall für 0x23b: kein Schaden, auch nicht durch die Kugel (0x456710).
         CHECK_NEAR(f.at(s).health, 50.0f, 0.0f);
         CHECK_EQ(f.count(EventKind::UnitDamaged), 0);
         if (c.fires) {
-            CHECK_EQ(f.count(EventKind::WeaponFired), 10);  // eine Kugel je Sekunde (ABWEICHUNG, weapon_table.cpp)
+            // Eine Kugel je Angriffsanimation: "attack" 49280 / 4800 = 10,3 s, Ereignis bei Bild 181 von 308 (6,0 s).
+            CHECK_EQ(f.count(EventKind::WeaponFired), 1);
             bool rising = false;
             for (const Projectile& p : f.proj.projectiles())
                 if (p.type == kPlasmaBall && p.flight == ProjectileFlight::Plasma && p.position.z > 100.0f)

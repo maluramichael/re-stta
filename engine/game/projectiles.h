@@ -26,6 +26,10 @@
 // Seit Welle 9 (w9-gefecht) setzt apply_damage mit UnitDamaged auch Unit::last_attacker und last_hit_tick (Nachricht
 // 0x219 an das Opfer, fn_4a5280); Waffen und Bug-KI lesen sie. Gerade Geschosse treffen wieder jede Einheit im Weg
 // (13.40 a ist mit dem Trennen der Einheiten hinfällig).
+//
+// Seit Welle 10 (w10-gefecht-original): Jeder angerechnete Treffer wird zusätzlich als HitReaction vorgemerkt (der
+// Inhalt der Nachricht 0x219); WeaponSystem macht daraus Niederschlag der Soldaten und Zucken der Bugs. Spucke fliegt
+// als eigene Flugart (ProjectileFlight::Spit).
 #pragma once
 
 #include "core/frame_clock.h"
@@ -43,6 +47,7 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace restta::render {
@@ -79,6 +84,7 @@ enum class ProjectileFlight : uint8_t {
     Homing,     // Fangnetz: folgt der Lage von target, fängt den Bug bei Ankunft (0x4526a0)
     Plasma,     // Plasmakugel: gerade mit velocity, ohne Treffer und ohne Schaden, weg über kPlasmaCeiling (0x456710)
     Rocket,     // Rakete: folgt dem Ziel (zuletzt gesehene Lage), Explosion am Ziel oder an der Welt (0x456ad0)
+    Spit,       // Spucke (seit Welle 10): Bogen mit kSpitGravity, Aufschlag an Einheit, Welt oder nach 10 s (0x451d10)
 };
 
 // Ein Geschoss im Flug.
@@ -154,6 +160,14 @@ struct DamageResult {
     float d_armor = 0.0f;
 };
 
+// Inhalt der Schadensmeldung 0x219 eines angerechneten Treffers (seit Welle 10).
+struct HitReaction {
+    units::UnitId unit = units::kNoUnit;  // getroffen
+    float d_health = 0.0f;                // errechneter Gesundheitsschaden (negativ), auch wenn die Panzerung ihn trug
+    uint32_t source_flags = 0;            // Typflags der Quelle (Waffe oder Geschoss)
+    bool mark400 = false;                 // Quelle und Ziel mit Typflag 0x400
+};
+
 // Zählungen für Log und Debug-Schnittstelle.
 struct CombatCounters {
     uint64_t hits = 0;             // Treffer mit Schaden (alle Wege)
@@ -198,6 +212,9 @@ public:
     // projectiles.cpp), alles im Durchgang Additive.
     void draw(render::SceneSink& sink, const world::CameraView& view, const DrawTime& time) const;
 
+    // Seit dem letzten Aufruf angerechnete Treffer in ihrer Reihenfolge (WeaponSystem).
+    std::vector<HitReaction> take_reactions() { return std::exchange(reactions_, {}); }
+
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     const std::vector<ShotVisual>& visuals() const { return visuals_; }
     const CombatCounters& counters() const { return counters_; }
@@ -228,6 +245,7 @@ private:
     bool step_ballistic(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     bool step_homing(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     bool step_plasma(Projectile& p, float dt);
+    bool step_spit(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     bool step_rocket(units::UnitList& units, EventQueue& events, Projectile& p, float dt, uint64_t tick);
     void explode(units::UnitList& units, EventQueue& events, const Projectile& p, vec3 at, float dt, uint64_t tick);
     void capture(units::UnitList& units, EventQueue& events, Projectile& p, units::Unit& bug, uint64_t tick);
@@ -246,6 +264,7 @@ private:
     std::unordered_map<units::UnitId, uint64_t> dying_since_;
     std::vector<Projectile> projectiles_;
     std::vector<ShotVisual> visuals_;
+    std::vector<HitReaction> reactions_;
     CombatCounters counters_;
     uint32_t next_id_ = 1;
 };

@@ -26,6 +26,8 @@ enum class FireKind : uint8_t {
               // entry_d9_message_4526a0), das dem Ziel folgt und es fängt; kein Schaden
     Plasma,   // Waffe des Plasma-Bugs (Klasse 0xac, entry_ac_on_message_45c490): 0x23b ohne Wirkung, die
               // Angriffsanimation schickt 0x23c und legt eine Plasmakugel (Typ 0x4c, Klasse 0xad) ohne Schaden an
+    Spit,     // Spucke (Klasse 0xab, entry_ab_message_45d1f0, seit Welle 10): 0x23b legt ein Geschoss (Typ 0x4e,
+              // Klasse 0xb2) an, das im Bogen mit Vorhalt fliegt und am Aufschlag im Umkreis Schaden macht
 };
 
 // Abklingzeit der Klasse: Wert, mit dem attack_check_flags_42d650 die Zeit seit dem letzten Schuss vergleicht.
@@ -148,12 +150,88 @@ inline constexpr int32_t kLastResortWeaponType = 0xb9;
 constexpr bool is_claw_weapon(int32_t t) {
     return t >= 144 && t <= 148;
 }
-// Takt der Klaue des Kriegers (Typ 148): Die Klaue schlägt einmal je Angriffsanimation (entry_92_message_44fc80
-// Nachricht 0x21b aus den Ereignissen bei Bild 7 von "attack1" bzw. Bild 9 von "attack2"), auf die immer "attackpause"
-// folgt (anim_event_44fad0 Fall 3 und 0xb). Längen aus export/pows/cwarm.pdo in 1/4800 s: attack1 3680, attack2 4160
-// (Mittel 3920), attackpause 3840.
 inline constexpr int32_t kWarriorClawType = 148;
-inline constexpr float kWarriorClawInterval = (3920.0f + 3840.0f) / 4800.0f;
+inline constexpr int32_t kHopperClawType = 145;
+
+// ---------------------------------------------------------------- Seit Welle 10 (w10-gefecht-original)
+// Angriffstakt eines Bugs: Der Angriff beginnt, wenn 0x23f an die Waffe 1 liefert (Reichweite und Kegel,
+// approach_target_435c10, Bit 0x2000 sperrt bis zum Ende), die Angriffsanimation schickt im genannten Bild 0x21b (die
+// Klaue 0x45b800 trifft dann ohne erneute Prüfung), danach folgt gegebenenfalls eine Pause. Bei den Klauen der Klassen
+// 0x8d, 0x92 und 0x95 läuft die Angriffsanimation mit Tempo = Länge in s mal SPD der Klaue (0x442d70, 0x4503df,
+// 0x44bc94: Länge / 160 mal 1/30 (0x55c3d4) mal Waffe +0x90), dauert also 1 / SPD Sekunden. Dazu die Dauer der
+// Reaktion auf Treffer (msg_335_handle_43db70: Zustand 9 "wounded", 10 "knockedback"). Längen in 1/4800 s aus den
+// Modellen der Installation (export/pows/<name>.pdo), Bilder aus den Ereignissen der Klassen.
+struct BugTiming {
+    int32_t weapon_type = 0;
+    float swing_seconds = 0.0f;      // Dauer der Angriffsanimation; 0: 1 / SPD der Waffe
+    float hit_fraction = 0.0f;       // Anteil der Animation beim Treffer (Bild / Bilder)
+    float pause_seconds = 0.0f;      // Pause danach (attackpause)
+    int hits = 1;                    // Treffer je Animation, gleich verteilt ab hit_fraction
+    float wounded_seconds = 0.0f;    // "wounded" bei Tempo 1, 0 = Modell ohne
+    float knockback_seconds = 0.0f;  // "knockedback", 0 = Modell ohne
+    // Seitensprung nach dem Angriff (nur Spucker, s. kHopRollModulus), 0 = keiner.
+    float hop_seconds = 0.0f;
+};
+// Spucker (Verhalten 7, face_entity_435cc0): Nach jedem Angriff springt er seitwärts, erst nach der einen, dann nach
+// der anderen Seite (Zustände 0x11 und 0x10, Animation "jump"). Am Ende jedes Sprungs geht es mit rand() % 3 == 1 zur
+// nächsten Seite bzw. zurück zum Angriff (state_7_random_advance_433d70, gerufen aus 0x44cbc0): im Mittel sechs
+// Sprünge zwischen zwei Spucken. Nur der Rückruf des Spuckers ruft die Funktion.
+inline constexpr int kHopRollModulus = 3;
+inline constexpr int kHopSides = 2;
+// Takt der Waffe eines Bugs oder nullptr (Waffe ohne gelesenen Takt).
+const BugTiming* bug_timing(int32_t weapon_type);
+std::span<const BugTiming> bug_timing_table();
+// Dauer der Angriffsanimation in s: swing_seconds, sonst 1 / spd (ohne spd 1 s).
+float swing_seconds(const BugTiming& t, float spd);
+
+// Reaktion eines Bugs auf Treffer (msg_335_handle_43db70): Quelle und Ziel mit Typflag 0x400 stoßen zurück. Sonst
+// "wounded", wenn seit der letzten Reaktion mehr als 1,5 s (0x55c354) vergangen sind und im letzten Fenster des
+// Zeitgebers (200 ms, state_reset_433750, field78_shift_43dd20) mehr als 10 (0x55c3ec, classify_float_4a58f0) an
+// Gesundheitsschaden ankamen (der errechnete, auch wenn die Panzerung ihn trug).
+inline constexpr float kBugWoundPauseSeconds = 1.5f;
+inline constexpr float kBugWoundThreshold = 10.0f;
+inline constexpr float kBugWoundWindowSeconds = 0.2f;
+
+// Niederschlag eines Soldaten (entry_c8_message_413930 Nachricht 0x219): Nur eine Quelle mit Typflag 0x200 und ohne
+// 0x800 wirft um (Klauen, Geschosse, Smart Rifle; nicht Plasma). Gesundheitsschaden ab -50 (0x55c3a4) ist Zustand 6
+// ("bodyhitF/B"), darunter Zustand 7 ("knockedoverB/F"). Bis zum Ende der Animation (unit_anim_event_cb_420a00 Fälle
+// 6 bis 9) wählt, dreht, schießt und läuft der Soldat nicht (unit_command_update_424f70 kehrt bei Zustand 6 und 7 vor
+// der Zielwahl zurück); weiterer Schaden gilt (0x21a lehnt nicht ab), wirft aber nicht neu um.
+// Die Richtung der Meldung mal -1 (0x55c3a8) wählt nur das Fallen nach vorn oder hinten, sie schiebt nicht.
+//
+// ABWEICHUNG (Rückstoß fehlt): Haben Quelle und Ziel das Typflag 0x400 (Explosivgeschosse, Klaue des Rhino 146), gibt
+// das Original dem Ziel eine Geschwindigkeit Schub / MASS (Schub = Abfall · STR der Quelle · Richtung, z nie negativ):
+// Soldaten Faktor 1 und höchstens 5 m/s (0x414 in 0x427ad0), Bugs Faktor 2 und höchstens 10 m/s (0x43db70), beide
+// über vec_accum_clamp_4a66f0. Die Lage gehört mission/move, das keinen Stoß von außen annimmt; wie das Original die
+// Geschwindigkeit abbaut (Verhaltensknoten 0x33, 0x4a0630), ist nicht gelesen.
+inline constexpr uint32_t kFlagKnockdown = 0x200;
+inline constexpr uint32_t kFlagNoKnockdown = 0x800;
+inline constexpr float kHeavyHitDamage = -50.0f;
+// Längen ohne Modell (Engine: UnitBodies::clip_seconds): "H1_bodyhitF" und "H1_knockedoverF" der Leutnantsmodelle
+// (export/pows/tcapmamanims.pdo 5280 und 10880 in 1/4800 s).
+inline constexpr float kBodyHitSeconds = 5280.0f / 4800.0f;
+inline constexpr float kKnockedOverSeconds = 10880.0f / 4800.0f;
+
+// Spucke (entry_ab_message_45d1f0, entry_b2_message_451d10): Geschoss Typ 0x4e (MOV 0x4e bei 0x45d2dc), waagerechtes
+// Tempo 13 m/s mit Vorhalt auf das laufende Ziel (circle_solve_out3_4a5df0 mit 0x41500000), Fall 9 m/s² (0x55c404),
+// Zeitgeber 10000 ms; der Aufschlag (obj_place_452200) schadet allem im Umkreis RANGE des Geschosses
+// (grid_cb_impact_sound_451bc0), auch Bugs.
+inline constexpr int32_t kSpitProjectileType = 0x4e;
+inline constexpr float kSpitSpeed = 13.0f;
+inline constexpr float kSpitGravity = 9.0f;
+inline constexpr float kSpitLifetimeSeconds = 10.0f;
+// Hopper (Klasse 0x91, dist_flags_update_4305a0): ein Treffer je Anflug; der nächste erst, nachdem er wieder mehr als
+// 15 m (0x55c4e4) weg war.
+inline constexpr float kHopperPassDistance = 15.0f;
+
+// Soldaten der Anzüge und Pioniere (id_class_41fae0: Typen 0x5c bis 0x5f, 0x62 bis 0x65, 0x68 bis 0x6b, 0x74, 0x75)
+// tragen NumHarnessClips Magazine auch ohne Geschirr (mode_value_42e260); ohne Angabe in der Tabelle 5 bzw. 10.
+constexpr bool carries_harness_clips(int32_t unit_type) {
+    return (unit_type >= 0x5c && unit_type <= 0x5f) || (unit_type >= 0x62 && unit_type <= 0x65) ||
+           (unit_type >= 0x68 && unit_type <= 0x6b) || unit_type == 0x74 || unit_type == 0x75;
+}
+inline constexpr int kDefaultClips = 5;
+inline constexpr int kDefaultHarnessClips = 10;
 
 // Raketenwerfer (Klasse 0x9a): Die Typen 172 und 173 haben 50 m Mindestabstand statt 30 m. Die Rakete (Klasse 0xae,
 // entry_ae_message_456ad0) folgt ihrem Ziel mit der Geschwindigkeit ihres Bewegers (SPD mal 0,2777778) und explodiert

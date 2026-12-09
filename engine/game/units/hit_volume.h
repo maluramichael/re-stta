@@ -1,0 +1,86 @@
+// Körper einer Einheit aus ihrem Modell: Dreiecke für Strahlen (Sichtlinie) und Längen der Animationen (Paket
+// w10-gefecht-original). Ohne Fenster und ohne OpenGL, testbar mit selbst gebauten Modellen.
+//
+// Belege (Nvidia-Stand, Basis 0x400000, Ghidra read-only):
+// - Sichtprobe fn_4a6340: erst die Welt (ray_vs_bounds_54a280), dann der Kugelbaum (ray_sphere_tree_trace_549420,
+//   fn_5492c0): je Blatt prüft fn_548fb0 den Strahl im Raum des Objekts gegen dessen Dreiecke (bsp_ray_walk_548dc0).
+//   Sichtbar ist das Ziel, wenn nichts getroffen wird oder der erste Treffer zum Ziel gehört (Knoten +0xc8). Einheiten
+//   verdecken also nur dort, wo ihr Modell Dreiecke hat, nicht mit ihrem Hüllkreis.
+// - Lage des Modells: yaw_sincos_set_420980 dreht um z mit Unit::yaw + pi/2 (wie units::unit_model_to_world).
+//
+// ABWEICHUNG: Das Original prüft die Dreiecke der laufenden Pose. Hier eine Pose je Modell (erstes Bild der Ruhe-
+// Animation "H1_idle_lkaround" bzw. "stationary", Abschnitt 0), einmal gerechnet und gehalten.
+#pragma once
+
+#include "assets/anim_keys.h"
+#include "assets/pdo.h"
+#include "core/math.h"
+#include "game/units/unit.h"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace restta::gfx {
+class ModelLibrary;
+}
+
+namespace restta::game::units {
+
+struct HitTriangle {
+    vec3 a, b, c;
+};
+
+// Dreiecke eines Modells in seinem Raum, mit Hüllquader zum Verwerfen.
+struct HitMesh {
+    std::vector<HitTriangle> triangles;
+    vec3 lo;
+    vec3 hi;
+};
+
+// Dreiecke des Abschnitts 0 in der Pose des ersten Bildes der ersten vorhandenen Ruhe-Animation (sonst Ruhelage).
+HitMesh build_hit_mesh(const assets::PdoModel& model, const assets::KeyPools& pools);
+
+// Kleinstes t in [0, 1], an dem die Strecke from -> to (Modellraum) ein Dreieck trifft (beide Seiten); leer ohne.
+std::optional<float> segment_mesh(const HitMesh& mesh, vec3 from, vec3 to);
+
+// Welt in den Modellraum einer Einheit mit Lage position und Blick yaw (Umkehrung von unit_model_to_world, 0x420980).
+vec3 world_to_unit_model(vec3 p, vec3 position, float yaw);
+
+// Kleinstes t in [0, 1], an dem die Strecke a -> b den senkrechten Zylinder (Mitte c in x, y, Radius r, Höhe z0 bis z1)
+// berührt; leer ohne. Für Geschosse und als Ersatz der Sicht ohne Modell.
+std::optional<float> segment_cylinder(vec3 a, vec3 b, vec3 c, float r, float z0, float z1);
+
+// Woher game::WeaponSystem Körper und Animationslängen nimmt.
+class UnitBodies {
+public:
+    virtual ~UnitBodies() = default;
+    // Dreiecke der Einheit oder nullptr (dann gilt der Rumpfzylinder).
+    virtual const HitMesh* mesh(const Unit& u) = 0;
+    // Länge der Animation clip des Modells in Sekunden (bei Tempo 1), leer ohne Modell oder Animation.
+    virtual std::optional<float> clip_seconds(const Unit& u, std::string_view clip) = 0;
+};
+
+// Körper aus der Modellbibliothek des Einsatzes. model_path nennt das Modell einer Einheit (Engine:
+// UnitDrawer::model_path). Es wird nur nachgeschlagen, was schon geladen ist: Der Zeichner lädt die Modelle mit dem
+// Maßstab ihrer Klasse; ein eigenes Laden hier legte sie mit Maßstab 1 an.
+class ModelBodies final : public UnitBodies {
+public:
+    using ModelPathFn = std::function<std::string(const Unit&)>;
+    // models lebt länger als dieses Objekt.
+    ModelBodies(const gfx::ModelLibrary& models, ModelPathFn model_path);
+
+    const HitMesh* mesh(const Unit& u) override;
+    std::optional<float> clip_seconds(const Unit& u, std::string_view clip) override;
+    size_t cached() const { return meshes_.size(); }
+
+private:
+    const gfx::ModelLibrary& models_;
+    ModelPathFn model_path_;
+    std::unordered_map<int32_t, HitMesh> meshes_;  // je Modellkennung
+};
+
+}  // namespace restta::game::units

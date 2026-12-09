@@ -46,6 +46,14 @@
 //   der Auftrag bleibt und läuft weiter, wenn die Lage vorbei ist. Hier: state = Attacking bei Auftrag Move (halted()).
 //   Die Bewegung (mission/move) muss dann stehen bleiben (Verbindung der Integration).
 //
+// Seit Welle 10 (w10-gefecht-original), am Original ausgerichtet (Adressen in weapons.cpp und game/weapon_table.h):
+// - Angriffstakt der Bugs aus der Angriffsanimation (Krieger 1 / SPD plus "attackpause" = 2,8 s statt 1,6 s), Treffer
+//   im Bild des Ereignisses 0x21b; Spucker spucken (Geschoss 78 im Bogen mit Vorhalt) statt wirkungslos zu feuern.
+// - Niederschlag: Ein Treffer mit Typflag 0x200 hält einen Soldaten für die Länge der Animation fest ("liegt"); Bugs
+//   zucken (zurückgestoßen von Quellen mit 0x400, sonst ab 10 Schaden in 200 ms), das bricht ihren Angriff ab.
+// - Sichtlinie gegen die Dreiecke der Modelle (units::UnitBodies, fn_4a6340), ohne Modelle ein Rumpfzylinder.
+// - Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf; Strukturen halten an wie jedes Ziel.
+//
 // Befund C3M4 (Durchlauf Welle 7: elf Soldaten tot in 10 s, 26 Schadensereignisse, zusammen 733,2, kein Bug im Bild):
 // Nachgestellt mit restta (Stand Vorbereitung Welle 8, --mission C3M4 --seed 1, Debug "weapons" nach 90 Bildern):
 // der Leutnant (Einheit 67, Granatwerfer 160) zielt auf einen Bauwagen ST_UNIT_TYPE_PE_CONSTRUCTION_VEHICLE der Partei
@@ -67,6 +75,7 @@
 #include "game/events.h"
 #include "game/projectiles.h"
 #include "game/units/attr_table.h"
+#include "game/units/hit_volume.h"
 #include "game/units/type_catalog.h"
 #include "game/units/unit.h"
 #include "game/units/weapon_mods.h"
@@ -75,6 +84,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -87,11 +97,19 @@ namespace restta::game {
 // Modus des Originals (+0x64 & 3): 0 Tarnung, 1 Normal, 2 Angriffslust, 3 Berserker.
 int original_mode(units::Behaviour b);
 
+// Anfangsgeschwindigkeit der Spucke wie circle_solve_out3_4a5df0 (seit Welle 10): waagerecht kSpitSpeed auf den Punkt,
+// an dem sie das mit target_velocity laufende Ziel trifft (ohne Lösung auf die Lage jetzt), senkrecht
+// dz / t + 4,9 t (0x55c5f4). ORIGINAL: Die Flugbahn fällt mit 9 statt 9,8 m/s², die Spucke kommt also etwas zu hoch an.
+vec3 spit_velocity(vec3 from, vec3 target, vec3 target_velocity);
+
 // Marken in GameEvent::text für EventKind::ScriptSignal, über die ein Missionsskript die Klappziele steuert, ohne
 // WeaponSystem zu kennen (mission::ScriptHost hat dafür keinen Weg): a = Typ, b = 0 oder 1. WeaponSystem liest sie im
 // nächsten Tick (Phase C nach dem Skript in Phase D).
 inline constexpr std::string_view kSignalPopRaise = "poptarget.raise";    // 0x23b, send_23b_to_computer_type_4e8ae0
 inline constexpr std::string_view kSignalPopEnable = "poptarget.enable";  // 0x241, send_241_to_computer_type_4e8b50
+// 0x242 (value = Faktor): Gesundheit der Klappziele des Typs a mal Faktor. C1M1A schickt sie beim Anlegen mit 0,08 an
+// Rot und 0,065 an Blau (c1m1a_find_special_units_4e81b0); der Text ist der der Marke in mission/scripts/c1m1a.h.
+inline constexpr std::string_view kSignalPopScale = "poptarget_242";
 // Marke des Klappziels bei falscher Waffe (Nachricht 0x932 an die Mission): unit = Ziel, other = Schütze, a = 0x932,
 // b = Waffentyp.
 inline constexpr std::string_view kSignalPopWrongWeapon = "poptarget.wrong_weapon";
@@ -133,6 +151,9 @@ public:
     WeaponSystem& operator=(const WeaponSystem&) = delete;
 
     void set_ray_test(RayTest ray) { ray_ = std::move(ray); }
+    // Seit Welle 10: Körper der Einheiten aus den Modellen (Engine: units::ModelBodies mit UnitDrawer::model_path) für
+    // Sichtlinie und Längen des Niederschlags. Ohne: Rumpfzylinder und die Längen aus game/weapon_table.h.
+    void set_bodies(std::shared_ptr<units::UnitBodies> bodies) { bodies_ = std::move(bodies); }
 
     // ---------------------------------------------------------------- Ausrüsten
     // Waffen aus dem Typ: Vorgabewaffe des Katalogs (+0x10), sonst die Verweise des Attributsatzes mit Flag 0x8
@@ -153,6 +174,8 @@ public:
     int raise_targets(units::UnitList& units, units::TypeId type, bool up, uint64_t tick);
     // Nachricht 0x241 (send_241_to_computer_type_4e8b50): 1 erlaubt Aufklappen bei Nähe eines Terraners, 0 sperrt es.
     int enable_targets(units::UnitList& units, units::TypeId type, bool on);
+    // Nachricht 0x242 (0x473b10): Gesundheit und Höchstwert mal factor.
+    int scale_targets(units::UnitList& units, units::TypeId type, float factor);
     bool is_pop_target(const units::Unit& u) const;
     bool target_raised(units::UnitId id) const;
 
@@ -167,8 +190,11 @@ public:
     float attack_range(const units::Unit& u) const;
     // Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte; -1 ohne Waffe.
     static int active_slot(const units::Unit& u);
-    // Unterwegs zum Kämpfen stehen geblieben (seit Welle 9, siehe Kopf).
+    // Die Einheit soll stehen bleiben: unterwegs zum Kämpfen angehalten (seit Welle 9), seit Welle 10 auch ein
+    // niedergeschlagener Soldat und ein Bug im Angriff oder beim Zucken.
     bool halted(units::UnitId id) const;
+    // Niedergeschlagen (Zustand 6 oder 7 des Originals).
+    bool down(units::UnitId id) const;
     // Darf a b als Ziel nehmen (Partei, lebend, Typfilter, Klappziel oben)? explicit_order: Auftrag Attack (ohne die
     // Typfilter der Modi).
     bool valid_target(const units::Unit& a, const units::Unit& b, bool explicit_order) const;
@@ -186,16 +212,18 @@ public:
     bool captured(units::UnitId bug) const { return projectiles_.captured(bug); }
 
     struct Counters {
-        uint64_t attempts = 0;   // Versuche (Nachricht 0x23b)
-        uint64_t shots = 0;      // abgegebene Schüsse (Treffer und Fehlschüsse)
-        uint64_t hits = 0;       // Schüsse mit Ergebnis 0
-        uint64_t misses = 0;     // Ergebnis 0x80
-        uint64_t melee = 0;      // Nahkampftreffer
-        uint64_t nets = 0;       // abgefeuerte Fangnetze (seit Welle 8)
-        uint64_t pickups = 0;    // angeforderte Abholungen
-        uint64_t collected = 0;  // abgeholte Bugs (CaptureCollected)
-        uint64_t switches = 0;   // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
-        uint64_t halts = 0;      // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
+        uint64_t attempts = 0;    // Versuche (Nachricht 0x23b)
+        uint64_t shots = 0;       // abgegebene Schüsse (Treffer und Fehlschüsse)
+        uint64_t hits = 0;        // Schüsse mit Ergebnis 0
+        uint64_t misses = 0;      // Ergebnis 0x80
+        uint64_t melee = 0;       // Nahkampftreffer
+        uint64_t nets = 0;        // abgefeuerte Fangnetze (seit Welle 8)
+        uint64_t pickups = 0;     // angeforderte Abholungen
+        uint64_t collected = 0;   // abgeholte Bugs (CaptureCollected)
+        uint64_t switches = 0;    // Waffenwechsel (getroffen, leer, Berserker, zurück), seit Welle 9
+        uint64_t halts = 0;       // unterwegs zum Kämpfen stehen geblieben, seit Welle 9
+        uint64_t knockdowns = 0;  // Niederschläge von Soldaten, seit Welle 10
+        uint64_t flinches = 0;    // Zucken oder Rückstoß eines Bugs, seit Welle 10
     };
     const Counters& counters() const { return counters_; }
 
@@ -216,6 +244,17 @@ private:
         float timer = 0.0f;
         bool anim_set = false;  // Animation nach dem Zustand gesetzt (erster Tick)
     };
+    // Laufender Angriff eines Bugs (approach_target_435c10, Bit 0x2000 bis zum Ende der Animation und der Pause).
+    struct Swing {
+        bool active = false;
+        float time = 0.0f;      // s seit Beginn
+        float length = 0.0f;    // s, Animation plus Pause
+        float next_hit = 0.0f;  // s des nächsten Treffers
+        float hit_step = 0.0f;  // s zwischen den Treffern
+        int hits_left = 0;
+        int slot = 0;
+        units::UnitId target = units::kNoUnit;
+    };
     struct UnitSlots {
         std::array<WeaponRuntime, units::kWeaponSlots> slots{};
         bool engaged = false;  // hat im letzten Tick ein Ziel bearbeitet (Zustand Attacking)
@@ -225,6 +264,15 @@ private:
         uint64_t seen_hit_tick = 0;  // zuletzt ausgewerteter Unit::last_hit_tick
         int switched_from = -1;      // Platz der Sonderwaffe, die ein Treffer weggesteckt hat (Bit 0x100 in +0x2c)
         bool halted = false;         // unterwegs stehen geblieben
+        // Seit Welle 10.
+        uint32_t seen_serial = 0;  // zuletzt gesehener Befehl: ein neuer löscht hit (0x266: +0x6c = 0)
+        float down_left = 0.0f;    // s, Soldat liegt
+        Swing swing;
+        float flinch_left = 0.0f;  // s, Bug zuckt
+        float since_wound = 0.0f;  // s seit der letzten Reaktion (+0x6c)
+        float wound_now = 0.0f;    // Schaden im laufenden Fenster (+0x78)
+        float wound_last = 0.0f;   // Schaden im letzten Fenster (+0x7c)
+        float wound_clock = 0.0f;  // s im laufenden Fenster
     };
 
     PopTarget& pop(const units::Unit& u);
@@ -247,7 +295,22 @@ private:
     // Auswirkungen der Schadensmeldung und der leeren Waffe auf die Waffe in der Hand, vor der Zielwahl.
     void update_weapon_in_hand(units::Unit& u, UnitSlots& s);
     // Anhalten zum Kämpfen unterwegs (dispatch_by_mode64_429e90).
-    void update_halt(units::Unit& u, UnitSlots& s, const units::Unit* target);
+    void update_halt(const units::UnitList& units, units::Unit& u, UnitSlots& s, const units::Unit* target);
+    // Vorgemerkte Treffer (Nachricht 0x219) in Niederschlag und Zucken umsetzen.
+    void apply_reactions(units::UnitList& units, uint64_t tick);
+    // Liegen, Zucken und der laufende Angriff eines Bugs; false: die Einheit handelt in diesem Tick nicht.
+    bool update_reaction(units::UnitList& units, EventQueue& events, units::Unit& u, UnitSlots& s, float dt,
+                         uint64_t tick);
+    float clip_length(const units::Unit& u, std::string_view clip, float fallback) const;
+    // Angriff eines Bugs beginnen (Klaue, Spucke, Plasma) und seine Treffer ausführen.
+    void start_swing(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target,
+                     uint64_t tick);
+    void advance_swing(units::UnitList& units, EventQueue& events, units::Unit& u, UnitSlots& s, float dt,
+                       uint64_t tick);
+    void swing_hit(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target, float dt,
+                   uint64_t tick);
+    // Zielwahl, Anhalten und Feuern einer Einheit, die weder liegt noch zuckt.
+    void engage(units::UnitList& units, EventQueue& events, units::Unit& u, UnitSlots& s, float dt, uint64_t tick);
     void fire(units::UnitList& units, EventQueue& events, units::Unit& u, int slot, units::Unit& target, float dt,
               uint64_t tick);
     vec3 muzzle_of(const units::Unit& u) const;
@@ -262,6 +325,7 @@ private:
     MsvcRand& rng_;
     ProjectileSystem& projectiles_;
     RayTest ray_;
+    std::shared_ptr<units::UnitBodies> bodies_;
     std::unordered_map<units::UnitId, UnitSlots> units_;
     std::unordered_map<units::UnitId, PopTarget> pops_;
     std::unordered_map<units::UnitId, float> dumps_;      // Munitionsdepot -> Rest des Vorrats (+0x36c)

@@ -1237,6 +1237,109 @@ TEST("game: unit_draw Licht der Karte wirkt auf die Farben") {
     CHECK_EQ(again.polygons[0].vertices[0].colour, white);
 }
 
+TEST("game: unit_draw Objekte mit der Farbe der Welt statt vom Boden, Sonne auf jedes Modell") {
+    debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
+    Scene sc("unit_draw_objektlicht");
+    UnitList units;
+    const UnitId soldier = units.add(make_unit(UnitKind::Soldier, kTypeMi0, {-3, 0, 0}, "Soldat"));
+    Unit boat = make_unit(UnitKind::Object, kNoType, {3, 0, 0}, "RetBoat");
+    const UnitId object = units.add(boat);
+    UnitDrawer drawer(sc.lib, type_table());
+    drawer.register_debug(reg);
+    // Dunkler Boden unter dem Versatz von C1M6: vorher war das Rückholboot schwarz.
+    MapLight light;
+    light.ground = [](vec3, float) { return std::optional<uint32_t>(0xff303030u); };
+    light.offset = level_light("C1M6")->offset;
+    drawer.set_map_light(light);
+    drawer.prepare(units);
+    CHECK_EQ(drawer.info(soldier)->colour.x, 0.0f);  // Soldat: Bodenfarbe plus Versatz
+    drawer.tick(units, tick_time(1), 1);
+    // Ohne Tabelle der Welt: die feste Grundfarbe, nie die Bodenfarbe.
+    CHECK(!drawer.info(object)->lit);
+    CHECK_EQ(drawer.info(object)->colour.x, 255.0f);
+    // Mit der Welt von C1M6: Objekt mit (164, 171, 160).
+    light.scene = level_scene_light("c1m6");
+    REQUIRE(light.scene != nullptr);
+    drawer.set_map_light(light);
+    drawer.prepare(units);
+    for (int i = 0; i < 3; ++i) drawer.tick(units, tick_time(2), 2);
+    const std::optional<UnitDrawInfo> o = drawer.info(object);
+    CHECK(o->lit && o->world_colour);
+    CHECK_EQ(o->colour.x, 164.0f);
+    CHECK_EQ(o->colour.y, 171.0f);
+    CHECK_EQ(o->colour.z, 160.0f);
+    CHECK(!drawer.info(soldier)->world_colour);
+
+    // Sonne: Fläche mit Normale +z, Grundfarbe plus Normale · Richtung mal Sonnenfarbe; von unten nichts.
+    const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
+    const auto colour_of = [&](const LevelSceneLight& scene) {
+        MapLight l = light;
+        l.scene = &scene;
+        drawer.set_map_light(l);
+        drawer.prepare(units);
+        UnitList only;
+        const UnitId id = only.add(boat);
+        UnitDrawer d2(sc.lib, type_table());
+        d2.set_map_light(l);
+        d2.prepare(only);
+        d2.tick(only, tick_time(1), 1);
+        const render::RecordingSceneSink s = draw_once(d2, only, view, 1);
+        REQUIRE(s.polygons.size() == 1 && d2.info(id).has_value());
+        return s.polygons[0].vertices[0].colour;
+    };
+    const LevelSceneLight above{"", {100.0f, 100.0f, 100.0f}, {100.0f, 40.0f, 0.0f}, {0.0f, 0.0f, 5.0f}};
+    const LevelSceneLight below{"", {100.0f, 100.0f, 100.0f}, {100.0f, 40.0f, 0.0f}, {0.0f, 0.0f, -5.0f}};
+    const LevelSceneLight slant{"", {100.0f, 100.0f, 100.0f}, {100.0f, 40.0f, 0.0f}, {3.0f, 0.0f, 4.0f}};
+    CHECK_EQ(colour_of(above) & 0xffffffu, 0xc88c64u);  // (200, 140, 100)
+    CHECK_EQ(colour_of(below) & 0xffffffu, 0x646464u);
+    CHECK_EQ(colour_of(slant) & 0xffffffu, 0xb48464u);  // 0,8 davon: (180, 132, 100)
+    // Debug: Farbe der Welt und Sonne.
+    light.scene = level_scene_light("C1M6");
+    drawer.set_map_light(light);
+    drawer.prepare(units);
+    debug::Output out;
+    (*reg.find("unitdraw"))(debug::Args{}, out);
+    std::string all;
+    for (const std::string& l : out.lines()) all += l + "\n";
+    CHECK(debug::contains_nocase(all, "objekte=164,171,160 sonne=180,180,100 richtung=0.70,-0.60,0.40"));
+    CHECK(debug::contains_nocase(all, "farbe=164,171,160(welt)"));
+}
+
+TEST("game: unit_draw Felsen der Trümmer als Objekt mit dem Maßstab der Klasse 0xbc") {
+    Scene sc("unit_draw_fels");
+    UnitDrawer drawer(sc.lib, type_table());
+    Unit rock;
+    rock.kind = UnitKind::Object;
+    rock.model = "export/pows/ROCK02.pow";
+    CHECK_NEAR(drawer.model_scale(rock), 1.4f, 1e-6);
+    rock.model = "Export/Pows/Dropship.pow";
+    CHECK_EQ(drawer.model_scale(rock), 1.0f);
+}
+
+TEST("game: unit_draw Licht der Welt je Level gleich der Exe (+0x34, +0x40, +0x4c)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
+    REQUIRE(level_scene_lights().size() == 25u);
+    for (size_t i = 0; i < level_scene_lights().size(); ++i) {
+        const LevelSceneLight& l = level_scene_lights()[i];
+        const uint32_t e = kLevelTableAddress + static_cast<uint32_t>(i) * kLevelEntryBytes;
+        CHECK_EQ(exe.cstring(exe.u32(e + 4)), std::string(l.level));
+        CHECK_EQ(l.level, level_lights()[i].level);
+        const std::pair<vec3, uint32_t> fields[] = {{l.object_colour, kLevelObjectColourOffset},
+                                                    {l.sun_colour, kLevelSunColourOffset},
+                                                    {l.sun_position, kLevelSunPositionOffset}};
+        for (const auto& [v, off] : fields) {
+            CHECK_NEAR(v.x, exe.f32(e + off), 1e-2);
+            CHECK_NEAR(v.y, exe.f32(e + off + 4), 1e-2);
+            CHECK_NEAR(v.z, exe.f32(e + off + 8), 1e-2);
+        }
+    }
+    CHECK(level_scene_light("endgame") != nullptr);
+    CHECK(level_scene_light("C9M9") == nullptr);
+}
+
 TEST("game: unit_draw Typen ohne eigenes Modell zählen getrennt, Debug nennt Typ, Grund und Licht") {
     debug::Registry reg;  // vor den angemeldeten Objekten: sie melden sich beim Zerstören ab
     Scene sc("unit_draw_ohne");

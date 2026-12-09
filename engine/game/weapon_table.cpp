@@ -44,7 +44,7 @@ namespace restta::game {
 
 namespace {
 
-constexpr std::array<WeaponClassEntry, 7> kClasses = {{
+constexpr std::array<WeaponClassEntry, 8> kClasses = {{
     // Kennung, Rückruf, Art, Takt, Mindestabstand (Adresse), Kegel (Adresse), double, verworfen, Treffsicherheit
     {0x9a, 0x46c360, FireKind::Launcher, CooldownRule::InverseSpd, 30.0f, 0x46c52e, kAimConeCos, 0x46c689, false, false,
      100.0f, 0x46c683},
@@ -54,9 +54,10 @@ constexpr std::array<WeaponClassEntry, 7> kClasses = {{
     {0xa0, 0x468f70, FireKind::Bullet, CooldownRule::InverseSpd, 1.5f, 0x4693a5, kAimConeCos, 0x4693aa, false, false,
      -1.0f, 0},
     {0xa6, 0x45b800, FireKind::Melee, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
-    // ABWEICHUNG (Plasma): Takt wie die Klaue (eine Kugel je Sekunde); im Original je Angriffsanimation (Ereignis 4 bei
-    // Schlüssel 181 der Spur "attack", 0x448e60), deren Länge nicht gelesen ist. Kein Kegel, kein Wurf. Mindestabstand
-    // nicht aus der Waffe, sondern aus der Bug-Klasse (0x448e60 Nachricht 0x31c, 0x55c3ec = 10).
+    // Spucke (seit Welle 10): 0x23f prüft RANGE und den Kegel der Klaue (FCOMP double 0x55c690), kein Wurf.
+    {0xab, 0x45d1f0, FireKind::Spit, CooldownRule::None, 0.0f, 0, 0.98481f, 0x55c690, true, false, -1.0f, 0},
+    // Plasma: eine Kugel je Angriffsanimation (bug_timing). Kein Kegel, kein Wurf. Mindestabstand nicht aus der Waffe,
+    // sondern aus der Bug-Klasse (0x448e60 Nachricht 0x31c, 0x55c3ec = 10).
     {0xac, 0x45c490, FireKind::Plasma, CooldownRule::None, kPlasmaMinRange, 0x55c3ec, -2.0f, 0, false, true, -1.0f, 0},
     {0xd8, 0x46b9d0, FireKind::Capture, CooldownRule::InverseSpd, 3.0f, 0x46bcf0, kAimConeCos, 0x46bcf5, false, false,
      100.0f, 0x46bceb},
@@ -67,7 +68,7 @@ constexpr std::array<WeaponClassEntry, 7> kClasses = {{
 constexpr WeaponClassEntry kFallbackClass = {
     -1, 0, FireKind::Bullet, CooldownRule::InverseSpd, 0.0f, 0, kAimConeCos, 0, false, false, -1.0f, 0};
 
-constexpr std::array<WeaponConstant, 28> kConstants = {{
+constexpr std::array<WeaponConstant, 36> kConstants = {{
     {"kHitChanceBase", 0x42d752, ConstantKind::U8, kHitChanceBase},  // ADD EAX,0x28 bei 0x42d750
     {"kAimConeCos", 0x463152, ConstantKind::F32, kAimConeCos},       // push 0x3f7c1c82
     {"kStealthEngageSq", 0x55c46c, ConstantKind::F32, kStealthEngageSq},
@@ -98,6 +99,45 @@ constexpr std::array<WeaponConstant, 28> kConstants = {{
     // Seit Welle 9 (w9-gefecht):
     {"kTargetRetainSeconds", 0x423563, ConstantKind::F32, kTargetRetainSeconds},  // MOV bei 0x42355d
     {"kHeavyRocketMinRange", 0x46c53a, ConstantKind::F32, kHeavyRocketMinRange},  // MOV bei 0x46c537
+    // Seit Welle 10 (w10-gefecht-original):
+    {"kHeavyHitDamage", 0x55c3a4, ConstantKind::F32, kHeavyHitDamage},              // 0x413930 Nachricht 0x219
+    {"kBugWoundPauseSeconds", 0x55c354, ConstantKind::F32, kBugWoundPauseSeconds},  // 0x43db70
+    {"kBugWoundThreshold", 0x55c3ec, ConstantKind::F32, kBugWoundThreshold},        // 0x4a58f0
+    {"swing_frames_to_seconds", 0x55c3d4, ConstantKind::F32, static_cast<float>(1.0f / 30.0f)},  // 0x4503df
+    {"kSpitGravity", 0x55c404, ConstantKind::F32, kSpitGravity},                      // 0x451d10 Nachricht 0x214
+    {"kSpitSpeed", 0x45d2b3, ConstantKind::F32, kSpitSpeed},                          // push 0x41500000
+    {"kHopperPassDistance", 0x55c4e4, ConstantKind::F32, kHopperPassDistance},        // 0x4305a0
+    {"kSpitLifetimeMs", 0x451e6b, ConstantKind::U32, kSpitLifetimeSeconds * 1000.0},  // push 10000
+}};
+
+constexpr float ticks(float t) {
+    return t / 4800.0f;
+}
+
+// Waffentyp, Dauer (0 = 1 / SPD), Trefferanteil, Pause, Treffer, wounded, knockedback. Bilder: Ereignisse mit 0x21b
+// (event_insert_scaled_542160 in Nachricht 1 der Klasse); Längen aus den .pdo.
+constexpr std::array<BugTiming, 10> kBugTimings = {{
+    // Chamäleon (Klasse 0x8d): Spur "attackloop", Bilder 0 und 5 von 15, Tempo nach SPD. Vermutet: Schleife.
+    {144, 0.0f, 0.0f, 0.0f, 2, 0.0f, ticks(3840)},
+    // Hopper (0x91): Anflug statt Animation, Dauer siehe weapons.cpp; "airwounded".
+    {145, 0.0f, 0.0f, 0.0f, 1, ticks(5280), 0.0f},
+    // Rhino (0x94): "attack1" in Schleife, Bild 25 von 39.
+    {146, ticks(6240), 25.0f / 39.0f, 0.0f, 1, ticks(4640), ticks(5760)},
+    // Königskrieger (0x95) und Krieger (0x92): "attack1" Bild 7 von 23 oder "attack2" Bild 9 von 26 per Zufall (hier
+    // das Mittel), danach "attackpause" (anim_event_44fad0 Fälle 3 und 0xb); "knockedback" mit Tempo 0,6 (0x3f19999a).
+    {147, 0.0f, (7.0f / 23.0f + 9.0f / 26.0f) / 2.0f, ticks(3840), 1, ticks(2080), ticks(2720) / 0.6f},
+    {kWarriorClawType, 0.0f, (7.0f / 23.0f + 9.0f / 26.0f) / 2.0f, ticks(3840), 1, ticks(2080), ticks(2720) / 0.6f},
+    // Funke (Consort, 0x90): "attack1" Bild 19 und 33 (24 Bilder lang; das zweite Ereignis liegt dahinter).
+    {154, ticks(3840), 19.0f / 24.0f, 0.0f, 1, ticks(1760), ticks(4800)},
+    // Plasma (0x98): "attack" Bild 181 von 308.
+    {153, ticks(49280), 181.0f / 308.0f, 0.0f, 1, 0.0f, 0.0f},
+    // Spucker (0x96): "attack1" mit Tempo 1,3, Bild 14 von 26; danach Seitensprünge "jump" 2560 mit Tempo 1,3
+    // (hop_seconds, state_event_cb_44cbc0 Fälle 2 und 9).
+    {155, ticks(4160) / 1.3f, 14.0f / 26.0f, 0.0f, 1, ticks(4000), ticks(3360), ticks(2560) / 1.3f},
+    // Larve (0x99): "attack" Bild 16 von 30.
+    {163, ticks(4800), 16.0f / 30.0f, 0.0f, 1, ticks(5600), ticks(4960)},
+    // Tanker (0x97): Flamme ohne gelesenen Takt (Waffe feuert wie bisher), nur die Reaktion.
+    {193, -1.0f, 0.0f, 0.0f, 1, ticks(10080), 0.0f},
 }};
 
 constexpr bool type_in(int32_t t, std::initializer_list<int32_t> set) {
@@ -145,6 +185,21 @@ const WeaponClassEntry& weapon_class(int32_t class_id) {
 
 std::span<const WeaponConstant> weapon_constants() {
     return kConstants;
+}
+
+std::span<const BugTiming> bug_timing_table() {
+    return kBugTimings;
+}
+
+const BugTiming* bug_timing(int32_t weapon_type) {
+    for (const BugTiming& t : kBugTimings)
+        if (t.weapon_type == weapon_type) return &t;
+    return nullptr;
+}
+
+float swing_seconds(const BugTiming& t, float spd) {
+    if (t.swing_seconds > 0.0f) return t.swing_seconds;
+    return spd > 0.0f ? 1.0f / spd : 1.0f;
 }
 
 }  // namespace restta::game
