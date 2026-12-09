@@ -102,11 +102,9 @@ TEST("app: Routen, Trockenübersetzung der Routen als Text (RESTTA_ROUTE_DUMP)")
     const route::Plan plan = restta::app::load_route(playthrough_dir(), restta::app::route_options_from_environment());
     report(plan, "Route");
     REQUIRE(plan.ok());
-    std::FILE* f = std::fopen(dump, "wb");
-    REQUIRE(f != nullptr);
-    const std::string text = plan.text();
-    std::fwrite(text.data(), 1, text.size(), f);
+    std::ofstream out(dump, std::ios::binary);
+    REQUIRE(out.good());
+    out << plan.text();
     std::fprintf(stderr, "  Route: %zu Abschnitte, %s%s%s\n", plan.sections.size(), plan.helps.summary().c_str(),
                  plan.gap.empty() ? "" : ", Lücke ", plan.gap.c_str());
-    std::fclose(f);
 }
