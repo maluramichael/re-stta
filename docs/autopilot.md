@@ -164,7 +164,7 @@ Aufwand: S = unter einem halben Tag eines Agenten, M = bis zwei Tage, L = mehrer
 8. **Routen C2M1 bis C2M7** aus Walkthrough und Skripten, mit den Verben aus Punkt 6; Wanzenlöcher nach Datei-id (Welle 10, `w10-c2`). L.
 9. **Routen C3M1 bis C3M7**, dazu C3M3 und die Nova-Bombe (C3M1, C3M7) im echten Lauf. L.
 10. **ENDGAME und Abspann:** Klasse 0x1d (`tables_register_all_51aa30`) lesen und umsetzen; Entscheidung, was der Abspann ohne Videodekoder ist (Lauf endet an der Endsequenz oder der Film wird nachgebaut). L, Entscheidung nötig.
-11. **Training C1M1B bis D als Routen** (oder Entscheidung, dass die Strecke bei C1M2 beginnt): `training-weg.txt` zeigt den Menüweg bis zur Karte C1M1B. S bis M.
+11. **ERLEDIGT als Entscheidung (Abschnitt 13)** Training C1M1B bis D als Routen (oder Entscheidung, dass die Strecke bei C1M2 beginnt): Die Strecke beginnt bei C1M2, das Training ist optional; der Menüweg steht als Route in `tests/playthrough/training/`. Routen für C1M1A bis D bis zum Sieg fehlen (Aufwand in Abschnitt 13). S bis M.
 12. **Schaufenster abrunden:** Bildpause in `loop`/`tick_runner` nach der Regel aus Handbuch 31, sichtbare Probe von Fokus, Klick und Esc, Eintrag `stta` in `showcase.json` (mit `"dash": "--"`) und Hinweis in den Eingang des Playbooks, sobald eine Route ganz läuft; schwarzes Rückholboot und fehlende Gesichter beheben. M.
 
 ## 9. Routenformat und Leser (Aufgabe 1)
@@ -287,3 +287,23 @@ Handbuch 30: der Lauf beginnt am Programmstart. Die Kette ist jetzt in einem Lau
 **Eigene Wahl beim Anlegen.** `01_menue` klickt `NP_PlatoonRight` und `NP_PlatoonLeft` (anderes Abzeichen, dann das erste zurück; der Zugname folgt dem Abzeichen). Das Gesicht des Leutnants (`NP_NameLeft`, `NP_NameRight`) bleibt: mit dem nächsten Gesicht gewann der Zug C1M2 nur in 9 von 13 Saaten (Lauf mit dem Stand von Abschnitt 11 und `NP_NameRight` einmal), mit dem ersten in 80 von 80. Der Ausgang hängt also am Profil (die Gründe stehen nicht in dieser Arbeit).
 
 **Ausrüstung.** Die Besprechung C1M2 verlangt "1/1 MXL Grenade Launcher" und "2/2 MR59 Missile Launchers" (Texte "Required Items", links unten); `AutoSelect` erfüllt beides. Die Wahl der Gegenstände ist mit Klicks möglich, neue Verben braucht sie nicht: `click s<N>` wählt den Soldaten im Strike Team, `click UnitEquip` die Seite, `click eqw1` bis `eqw3` (Waffen) bzw. `eqt1` bis `eqt3` (Technik) den Gegenstand in der Liste, `click eqi1` bis `eqi4` legt ihn auf den Platz (Waffenplätze eqi1, eqi2, Technik eqi3, eqi4), `UEWeaponUp/Down` und `UETechUp/Down` blättern; der Zustand "ausruestung: Platz N ..." steht in `frontend`. In `02_c1m2.route` benutzt: Soldat `s5` (Platz 40), `eqt1` (Kampfgurt, `ST_UNIT_TYPE_TECH_COMBAT_HARNESS`) auf `eqi3`, danach steht "2/2 MR59 Missile Launchers" weiter da (Lauf mit `frontend`: Technik des Platzes 40 vorher NULL, danach Kampfgurt, Pflicht erfüllt). Die Route trägt die Wahl, weil sie der Zug ändert; mit ihr 80 von 80 Saaten. **Nicht gefahren:** die Pflichtausrüstung von C1M5 (Fanggewehr), C2M1 (Flammenwerfer) und Kapitel 3, die Route kommt dort noch nicht hin (Aufgaben 7 bis 9). Die Klickfolge (Soldat wählen, `eqw` wählen, `eqi1` legen) ist für das Fanggewehr in C1M1C als Unit-Test belegt (`engine/tests/ui/test_frontend_flow.cpp`, Ausrüstung C1M1C: `pick_weapon`, `kEquipSlot1`).
+
+## 13. Training (Aufgabe 11)
+
+**Entscheidung: die Strecke vom Start bis zum Ende beginnt bei C1M2.** Das Training (C1M1A bis C1M1D) gehört nicht zur Kampagne und ist im Original wählbar; Belege:
+
+- Das Hauptmenü hat zwei getrennte Knöpfe, `NewGame` und `Training` (`engine/ui/frontend/frontend_table.cpp`, Kennungen 0x01 und 0x05). Nach `NewGame`, Zug anlegen und `NP_OK` zeigt die Übersicht die Besprechung von C1M2 ("Operation: Bughouse", "Mission Sector: 470"; `texts`, Lauf von `01_menue` und `02_c1m2`), nicht die eines Trainings. Der Weg Neue Kampagne -> Sieg C1M2 -> Übersicht C1M3 läuft durch (Abschnitt 11), ohne dass ein Training dazwischen lag.
+- Die Trainings starten über die Trainingsauswahl (`TR_1` bis `TR_4`) und haben einen eigenen Zug: `training.plt` bzw. Vorlage 0, die Kampagne `inplay.plt` (`engine/app/command_line.h`, Schalter `--mission`; `mission_platoon_slot`). Die Reihenfolge der Knöpfe ist C1M1A, C1M1D, C1M1B, C1M1C (`engine/mission/level_table.cpp`, Kopf).
+- Die Komplettlösung (Quelle A, Abschnitt 7) behandelt das Training nicht und beginnt mit "Bughouse I" (C1M2).
+
+Das Training ist damit keine Voraussetzung eines späteren Einsatzes. **Nicht belegt:** ob die Kampagne im Original eine Aufforderung zum Training zeigt; der Nachbau zeigt keine.
+
+**Menüweg als Route:** `tests/playthrough/training/00_training.route` (eigener Ordner, damit der Lauf der Kampagne ihn nicht abspielt): Hauptmenü -> `Training` -> `TR_1` (Sanctuary Officer Training School, "Training Selection") -> `c5` -> Besprechung ("Training Hangar: 457") -> `LaunchTeam` -> erste Zielzeile "Follow Major Reid's orders", Prüfung "C1M1A: Dropship landed". Aus den Zeilen 10 bis 44 von `tools/restta-scripts/training-weg.txt`, die Zustandswartezeiten durch Texte und Widgets ersetzt; **0 Hilfen**.
+
+```sh
+restta.exe nomovies --data <Spielordner> --settings <Temp>/restta.ini --background --nosound --headless --speed 0 -autopilot-seed 1 --ticks 5000 --script tests/playthrough/training
+```
+
+Gefahren: Exit 0, "Route: 1 Abschnitte, Hilfen: 0", rund eine Sekunde. Der Leser prüft die Datei im Test ohne Spieldaten (`engine/tests/app/test_route_files.cpp`, zweiter Fall).
+
+**Was für den Sieg im Training fehlt** (nicht gebaut, Aufwand M bis L): `c1m1a-sieg.txt` (nur `click`, `drag`, `key`) hat 37 Zeilen mit `waitfor log`, `waitfor state` und `click unit:13` (Kennung statt Name); jedes der neun Ziele wartet auf das Ende eines Sprechkopf-Dialogs (`docs/engine.md`, Zielkette von C1M1A). Als Route bräuchte es sichtbare Wartepunkte für jeden Dialog (Texte der Sprechköpfe, "Major Reid" und die Zielzeile; sie stehen in `texts`) und einen Namen für den Trainingssoldaten. C1M1B bis D (Waffe je Ziel, Formationstasten) haben ihren Sieg nur im Unit-Test (`test_c1m1b.cpp:209`, `test_c1m1c.cpp:303`, `test_c1m1d.cpp:217`).

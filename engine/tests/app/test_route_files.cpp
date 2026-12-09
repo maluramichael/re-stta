@@ -53,10 +53,8 @@ void report(const route::Plan& plan, const std::string& what) {
     for (const route::Error& e : plan.errors) test::fail(__FILE__, __LINE__, what + ": " + e.text());
 }
 
-}  // namespace
-
-TEST("app: Routen, alle Dateien unter tests/playthrough werden gelesen, keine abgewiesen") {
-    const std::string dir = playthrough_dir();
+// Alle Routen eines Ordners lesen und prüfen (jede für sich, alle zusammen, jeder Abschnitt als Einstieg).
+void check_directory(const std::string& dir) {
     REQUIRE(!dir.empty());
     const std::vector<std::string> files = route_files(dir);
     // Ein leerer oder fehlender Ordner wäre sonst still grün (die CI hat keine Spieldaten, aber diese Dateien).
@@ -90,6 +88,16 @@ TEST("app: Routen, alle Dateien unter tests/playthrough werden gelesen, keine ab
         o.to = src.name;
         report(route::make_plan(sources, o), "nur " + src.name);
     }
+}
+
+}  // namespace
+
+TEST("app: Routen, alle Dateien unter tests/playthrough werden gelesen, keine abgewiesen") {
+    check_directory(playthrough_dir());
+}
+
+TEST("app: Routen, die Trainingsroute unter tests/playthrough/training wird gelesen, keine abgewiesen") {
+    check_directory(playthrough_dir() + "/training");
 }
 
 TEST("app: Routen, Trockenübersetzung der Routen als Text (RESTTA_ROUTE_DUMP)") {

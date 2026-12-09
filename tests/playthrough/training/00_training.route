@@ -1,0 +1,25 @@
+# Training (optional, nicht Teil der Kampagne): Menüweg vom Hauptmenü über Training und das erste Training (C1M1A) bis
+# zur Landung. Format und erlaubte Verben: engine/app/route.h. Eigene Strecke, getrennt von tests/playthrough:
+# restta.exe --script tests/playthrough/training ... (docs/autopilot.md Abschnitt 13). Hilfen: keine.
+# Der Menüweg stammt aus tools/restta-scripts/training-weg.txt (Zeilen 10 bis 44).
+step Training
+waitfor ui Training 900
+wait 30
+click Training
+waitfor ui TR_1 300
+waitfor text "Training Selection" 300
+wait 30
+
+# Erstes Training (Sanctuary Officer Training School), dann die Besprechung (Übersicht, Kampagnenseite).
+click TR_1
+waitfor ui c5 900
+wait 30
+click c5
+waitfor ui LaunchTeam 900
+waitfor text "Training Hangar" 300
+wait 30
+click LaunchTeam
+
+# Einsatz C1M1A: Ladebildschirm, dann die erste Zielzeile; Major Reid spricht.
+waitfor text "Follow Major Reid's orders" 3000
+expect log "C1M1A: Dropship landed" 600
