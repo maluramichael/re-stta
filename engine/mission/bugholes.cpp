@@ -1,3 +1,31 @@
+// Wanzenlöcher des Einsatzes (Köpfe und Belege in bugholes.h).
+//
+// Belege (Nvidia-Stand, Basis 0x400000, Nachbau src/re/game/text_43*.cpp, text_w23_1.cpp, text_w24_2.cpp, text_4f.cpp):
+// - Anlegen misscont_spawn_uber_bugholes_4f1330 (aus fn_4edb00 nach den Features): je Typ-9-Knoten mit Bit 24
+//   (0x1000000) eine Einheit Typ 0x22 der Partei "Computer"; mit Bit 26 (0x4000000) ein Uber-Loch: Notiz "%d %d %d"
+//   (0x585714), zweite Zahl k; Kandidaten sind Nachbarknoten ohne Bit 26, höchstens 39 (node_collect_4f1300); unter k
+//   Kandidaten Logzeile 0x58568c, sonst k-mal rand() % Kandidaten (Kandidat entfernt) und je eine Einheit am
+//   Uber-Knoten. Unmittelbar davor setzt fn_4edb00 den Zähler lebender Bugs 0x5b851c auf 0 und die Grenze 0x5b8520 auf
+//   Level +0xc4 (text_w24_9.cpp, "mov eax, [0x5b7fec]"; 0x5b7fec - 0x5b7f28 = 0xc4).
+// - Nachrichtenfunktion entry_b5_message_439d20 (Klasse 0xb5, naked asm, Befehl für Befehl gelesen):
+//   Nachricht 1 (Anlegen): bughole_init_43ca20 (Richtungsknoten: erster Nachbar vom Typ 9 ohne Bit 24,
+//   node_find_type9_43ce00; ohne ihn Richtung (0, 0, 1) und Bit 0x100000 "Hopper"; Weltobjekte "Bug Hole" und
+//   "BugHoleClosed" am Knoten: Art 0 Feature mit link_pair_43ce60 = offen, Radius 150; sonst Art 1 dynamisch mit
+//   reset_state_43ce30 = zu, Radius 60), bughole_init_43cba0 (Vorgaben aus dem Level, Zeitgeber 2000 ms), die Datei
+//   bh_<Notiz>.txt (send_300_mission_text_43cf10), dann Zeitgeber +0x20 mit der Zeit des Startmodus, Zone
+//   (spawn_marker_43ae40), Logzeilen 0x563e18/0x563e44/0x563e70 je Art.
+//   Nachricht 6 (Zeitgeber): +0x20 erzeugt einen Bug (fn_4395c0) bei aktivem, offenem Loch; +0x24 (2000 ms) rechnet bei
+//   dynamischen, nicht schlafenden Löchern den Einfluss (influence_sum_434b00) und hebt den Alarm +0xb4.
+//   Nachricht 0x213 (je Bild): timer_step_43cf80 (Alarm hält 40 s, 0x55c4c4, dann -0,2/s, 0x55c32c, nicht unter den
+//   Einfluss), Zustand 0 zu: Ausbruch bei Alarm > Schwelle (dispatch_123_cmp_43b3c0), 2 offen: Nähe des Spielers
+//   (near_check_toggle_43ac00) und Modus passiv/alarmiert nach der Zone (timer_slot_sync_43b400).
+//   Nachricht 0x219 (Treffer): Bit 0x10000 (Einfluss + 5 beim nächsten Zeitgeber), bei Gesundheit <= 0 Abbau.
+//   Nachrichten 0x341 bis 0x35f: erzeugen, aktiv, wecken (0x344), Zeit und Zahl je Modus (0x345, 0x346), Tod eines
+//   Kindes (0x349), Typverteilung (0x34a, 0x34b), Modus setzen (0x353), Abfragen.
+// - Erzeugen fn_4395c0 mit add_target_439b00, weighted_pick_439bd0, spawn_pos_random_439940; Ausbruch
+// erupt_start_43afc0,
+//   Ende des Ausbruchs event_bug_spawn_439550 mit limit_scale_439c20.
+//
 #include "mission/bugholes.h"
 
 #include "core/files.h"
@@ -558,7 +586,7 @@ void Bugholes::update_zone(Bughole& h, const UnitList& units, float seconds) {
     if (h.zone_quiet > kZoneHoldSeconds) h.zone_alert = false;
 }
 
-float Bugholes::influence_sum(const Bughole& h, const UnitList& units) const {
+float Bugholes::influence_sum(const Bughole& h, const UnitList& units) {
     // influence_sum_434b00: je Gegner im Radius c (Einheit +0x88 des Lochs) e * Faktor * (1 - d²/c²), der erste + 1.
     // ABWEICHUNG: e = (+0x9c * 0,001 + 1) * 2 mit +0x9c = 0 und Faktor (Nachricht 0x250) = 1; beide Werte der
     // Einheiten sind nicht gelesen.
@@ -589,7 +617,7 @@ void Bugholes::near_check(Bughole& h, const UnitList& units, float seconds_avg) 
         h.near_time += seconds_avg;
         if (!(h.near_time >= params_.near_period_s)) return;
     }
-    h.near_time = 0.0f;
+    h.near_time = 0.0;
     const float zr = h.radius;  // +0xd8: Radius der Zone (group_center_radius_43f7d0 mit Einheit +0x88)
     bool is_near = false;
     if (params_.camera_point) {
@@ -645,7 +673,7 @@ bool Bugholes::spawn_bug(Bughole& h, TypeId type_arg, UnitList& units, game::Eve
     const UnitId id = make_bug(r, units, events);
     if (id == kNoUnit) return false;
     register_child(h, id, type);
-    report_spawn(h, id, type, r.position, events);
+    report_spawn(h, {id, type}, r.position, events);
     return true;
 }
 
@@ -692,13 +720,13 @@ void Bugholes::register_child(Bughole& h, UnitId id, TypeId type) {
     if (registered) h.children.push_back(BugholeChild{id, type});
 }
 
-void Bugholes::report_spawn(Bughole& h, UnitId id, TypeId type, vec3 pos, game::EventQueue& events) {
+void Bugholes::report_spawn(Bughole& h, const BugholeChild& child, vec3 pos, game::EventQueue& events) {
     ++h.spawned;
     game::GameEvent e;
     e.kind = game::EventKind::BugSpawned;
-    e.unit = id;
+    e.unit = child.unit;
     e.other = h.unit;
-    e.a = type;
+    e.a = child.type;
     e.pos = pos;
     events.push(std::move(e));
 }
@@ -717,7 +745,7 @@ void Bugholes::spawn_tanker(Bughole& h, UnitList& units, game::EventQueue& event
     if (id == kNoUnit) return;
     h.tanker = id;
     register_child(h, id, r.type);
-    report_spawn(h, id, r.type, r.position, events);
+    report_spawn(h, {id, r.type}, r.position, events);
     log::info("[BUGHOLE] Tanker-Bug %u aus Loch %s", static_cast<unsigned>(id), h.note.c_str());
 }
 
@@ -801,8 +829,9 @@ bool Bugholes::apply_message(Bughole& h, int32_t what, float value, vec3 pos, Un
     }
 }
 
-int Bugholes::control(int32_t id, int32_t what, float value, vec3 pos, UnitList& units, game::EventQueue& events) {
-    const int32_t message = what & ~(kHoleOnlyFirst | kHoleOnlyLast);
+int Bugholes::control(int32_t id, const HoleMessage& message, UnitList& units, game::EventQueue& events) {
+    const int32_t what = message.what;
+    const int32_t number = what & ~(kHoleOnlyFirst | kHoleOnlyLast);
     const Bughole* last = nullptr;
     if (what & kHoleOnlyLast)
         for (const Bughole& h : holes_)
@@ -810,7 +839,7 @@ int Bugholes::control(int32_t id, int32_t what, float value, vec3 pos, UnitList&
     int n = 0;
     for (Bughole& h : holes_) {
         if (h.id != id || h.state == HoleState::Destroyed || (last && &h != last)) continue;
-        if (!apply_message(h, message, value, pos, units, events)) break;
+        if (!apply_message(h, number, message.value, message.pos, units, events)) break;
         ++n;
         if (what & kHoleOnlyFirst) break;
     }
@@ -819,7 +848,7 @@ int Bugholes::control(int32_t id, int32_t what, float value, vec3 pos, UnitList&
     last_control_id_ = id;
     last_control_holes_ = n;
     log::info("[BUGHOLE] Steuerung id=%d nachricht=0x%x wert=%g: %d Löcher", id, static_cast<unsigned>(what),
-              static_cast<double>(value), n);
+              static_cast<double>(message.value), n);
     return n;
 }
 
@@ -827,7 +856,7 @@ bool Bugholes::read_level_mark(const game::GameEvent& e, UnitList& units, game::
     // Marken je Level aus Welle 7 bis 9, Felder je Skript (Köpfe von mission/scripts/c*.h). Sie entfallen mit der
     // Integration von Welle 10 (13.73); bis dahin versteht Bugholes beide Wege.
     const std::string_view t = e.text;
-    const auto send = [&](int32_t id, int32_t what) { control(id, what, e.value, e.pos, units, events); };
+    const auto send = [&](int32_t id, int32_t what) { control(id, {what, e.value, e.pos}, units, events); };
     if (t == "c1m4_bugholes" || t == "c1m5_bugholes") {
         send(e.b, e.a);  // a = Nachricht, b = Datei-id
     } else if (t == "c3m1_bugholes") {
@@ -836,7 +865,7 @@ bool Bugholes::read_level_mark(const game::GameEvent& e, UnitList& units, game::
         if (e.b == 1) {  // 0x93a bis 0x93c: a = Datei-id 2, 3 oder 4
             send(e.a, kHoleMsgWake);
             send(e.a, kHoleMsgActivate);
-            if (e.a == 4) control(e.a, kHoleMsgUnitAtHole, kTankerBugType, e.pos, units, events);
+            if (e.a == 4) control(e.a, {kHoleMsgUnitAtHole, kTankerBugType, e.pos}, units, events);
         } else if (e.b == 2) {  // 0x93b: Löcher mit der Datei-id 0 oder 1
             send(0, kHoleMsgRetreat);
             send(1, kHoleMsgRetreat);
@@ -935,13 +964,13 @@ void Bugholes::tick(UnitList& units, game::EventQueue& events, const FrameTime& 
     // Nachrichten der Skripte (BugholeControl und die Marken) kommen aus demselben Zeiger.
     events.read(cursor_, [&](const game::GameEvent& e) {
         if (e.kind == game::EventKind::BugholeControl) {
-            control(e.a, e.b, e.value, e.pos, units, events);
+            control(e.a, {e.b, e.value, e.pos}, units, events);
             return;
         }
         if (e.kind == game::EventKind::ScriptSignal) {
             if (e.text == kSignalBugholeMode) {
                 if (e.b >= 0 && e.b <= static_cast<int32_t>(HoleMode::Special))
-                    control(e.a, e.b, e.value, e.pos, units, events);
+                    control(e.a, {e.b, e.value, e.pos}, units, events);
             } else {
                 read_level_mark(e, units, events);
             }

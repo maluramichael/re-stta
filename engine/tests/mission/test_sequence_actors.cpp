@@ -360,16 +360,22 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     const units::UnitId truck = s.units.add(t);
     const units::UnitId eng = s.actor("Pionier");
     (void)start_sequence(s.q, 4, "t.sse");
-    const auto bind = [&](bool on, int index, units::UnitId unit, int id = 4) {
+    const auto send = [&](EventKind kind, int index, units::UnitId unit, int id) {
         GameEvent e;
-        e.kind = on ? EventKind::SequenceAttach : EventKind::SequenceDetach;
+        e.kind = kind;
         e.a = id;
         e.b = index;
         e.unit = unit;
         s.q.push(std::move(e));
     };
+    const auto attach = [&](int index, units::UnitId unit, int id = 4) {
+        send(EventKind::SequenceAttach, index, unit, id);
+    };
+    const auto detach = [&](int index, units::UnitId unit, int id = 4) {
+        send(EventKind::SequenceDetach, index, unit, id);
+    };
     // Index 1 der Namensliste, die zur Sequenz passt: MITransport13 (C1M4); Index 1 von C1M5 ist "Eng02".
-    bind(true, 1, truck);
+    attach(1, truck);
     s.signal("c1m4_sse_attach", 4, 1, truck);  // alte Marke dazu wie c1m45_attach.h: ändert nichts mehr
     s.step();
     CHECK(s.units.find(truck)->has(units::UnitScripted));
@@ -378,11 +384,11 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     s.steps(10);
     CHECK(s.units.find(truck)->position.y > 25.0f);
     // Andere Kennung oder falsches Objekt: ohne Wirkung.
-    bind(false, 1, truck, 5);
-    bind(false, 1, eng);
+    detach(1, truck, 5);
+    detach(1, eng);
     s.step();
     CHECK(s.units.find(truck)->has(units::UnitScripted));
-    bind(false, 1, truck);
+    detach(1, truck);
     s.signal("c1m4_sse_detach", 4, 1, truck);
     s.step();
     CHECK(!s.units.find(truck)->has(units::UnitScripted));
@@ -392,7 +398,7 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     // Eine Sequenz mit "Eng01" bis "Eng03" nimmt die Liste von C1M5.
     s.texts["e.sse"] = def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component(1, "Eng03", 4800, 700, 800, 700, 800);
     (void)start_sequence(s.q, 6, "e.sse");
-    bind(true, 2, eng, 6);
+    attach(2, eng, 6);
     s.step();
     CHECK_NEAR(s.units.find(eng)->position.x, 7.0, 1e-4);
     // C3M3 bindet den Lastwagen mit Index 0 an "Truck" (ohne alte Marke).
@@ -401,7 +407,7 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     l.kind = units::UnitKind::Vehicle;
     const units::UnitId lorry = s.units.add(l);
     (void)start_sequence(s.q, 9, "l.sse");
-    bind(true, 0, lorry, 9);
+    attach(0, lorry, 9);
     s.step();
     CHECK(s.units.find(lorry)->has(units::UnitScripted));
     CHECK_NEAR(s.units.find(lorry)->position.x, 3.0, 1e-4);

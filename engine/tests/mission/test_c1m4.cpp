@@ -10,6 +10,7 @@
 #include "test.h"
 
 #include "core/files.h"
+#include "dialogue_check.h"
 #include "exe_image.h"
 #include "game_data/locale.h"
 #include "mission/controller.h"
@@ -600,19 +601,7 @@ TEST("mission: C1M4 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand");
-    for (const C1m4Dialogue& d : c1m4_dialogues()) {
-        CHECK_EQ(exe.i32(d.address + 0x00), d.def.head);
-        CHECK_EQ(exe.i32(d.address + 0x04), d.def.speech);
-        CHECK_EQ(exe.i32(d.address + 0x08), d.def.text_line);
-        CHECK_EQ(exe.i32(d.address + 0x0c), d.def.unknown_0c);
-        CHECK_EQ(exe.i32(d.address + 0x10), d.def.unknown_10);
-        CHECK_EQ(exe.i32(d.address + 0x14), d.def.unknown_14);
-        // Ende {-1, -1, 0} nach lines Zeilen.
-        const uint32_t end = d.address + static_cast<uint32_t>(d.lines) * 12;
-        CHECK_EQ(exe.i32(end), -1);
-        CHECK_EQ(exe.i32(end + 4), -1);
-        CHECK_EQ(exe.i32(end + 8), 0);
-    }
+    for (const C1m4Dialogue& d : c1m4_dialogues()) test_mission::check_dialogue_entry(exe, d.address, d.def, d.lines);
     for (const C1m4SequenceFile& s : c1m4_sequences()) CHECK_EQ(exe.cstring(s.address), std::string(s.path));
     for (size_t i = 0; i < c1m4_transports().size(); ++i) {
         const C1m4Transport& t = c1m4_transports()[i];

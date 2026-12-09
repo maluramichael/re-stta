@@ -1,58 +1,8 @@
 // Bewegung der Einheiten im Einsatz (Paket w6-bewegung; docs/engine/ki-missionen.md 3.2, 3.4, 3.7;
 // docs/engine/objekte-einheiten.md 3.9).
 //
-// Im Original bewegt ein eigenes Objekt der Klasse 0x87 (Beweger, Nachrichtenfunktion entry_87_message_49d710 STTA
-// 0x49d710, angelegt in uniman_create_unit_497420 STTA 0x497420) jede Einheit. Belegt aus dem Nachbau:
-// - Zeit: Je Bild nimmt der Beweger die mittlere Bildzeit (store_frame_time_49ea60 STTA 0x49ea60 nach 0x5cee0c) und
-//   zerlegt sie in Teilschritte von höchstens 1/15 s (time_step_5cee0c_49ea90 STTA 0x49ea90, dt nach 0x5cee10). Er
-//   nutzt also Sekunden, nicht den Zeitfaktor g_time_scale. Hier: FrameTime::seconds_avg mit SubStepper(kLower15,
-//   kUpper15, kStep15); bei 30 Ticks je Sekunde ein Teilschritt von 1/30 s. Das ist dieselbe Strecke wie max_speed mal
-//   FrameTime::scale mal 0,03 (architektur.md 4).
-// - Werte (Beschreibung des Bewegers in 0x497420, Spalten aus units/st_db_attr.txt): Höchstgeschwindigkeit +0x44 = SPD
-//   der Einheit mal 0,2777778 (0x55c4a0, km/h zu m/s); Beschleunigung +0x40 mal +0x18 = FORCE / MASS des Typs; Drehrate
-//   +0x84 = NHR (rad/s); Radius +0x10 = SIZE des Typs; +0x4c = INT, +0x50 = GNT, +0x48 = ARRIVAL (siehe nav/path.h).
-// - Pro Teilschritt: Region unter der Einheit (find_entry_containing_point_488dc0), Route ab dieser Region abfahren
-//   (nav::follow_route), Steuern (object_steer_toward_49c720 STTA 0x49c720, object_steer_arrive_49c880 STTA 0x49c880),
-//   ohne Route die Geschwindigkeit um Beschleunigung mal dt verkürzen (vec3_decay_length_49c690 STTA 0x49c690), Lage +=
-//   Geschwindigkeit mal dt, Ausrichtung aus der Geschwindigkeit (object_heading_from_velocity_49c650 STTA 0x49c650).
-//   Gesteuert wird in der Ebene (Beweger +0x7c Bit 0 beim Anlegen gesetzt); die Höhe kommt nach den Teilschritten vom
-//   Boden (ground_height_objects_488fd0 STTA 0x488fd0, Aufruf 0x49e527): Gitter und nur die Weltobjekte, die der
-//   Knoten der Region unter der Einheit nennt (world/ground_height.h, set_object_ground).
-// - Region unter der Einheit (Beweger +0x9c): Der Wandtest fn_49fc60 reicht den Knoten über die Portale weiter. Hier
-//   gilt die bisherige Region, solange sie die Einheit enthält, dann eine Nachbarregion über ein Portal, erst dann die
-//   Suche nach der Höhe (find_entry_containing_point_488dc0).
-// - Halt: speed_sq_below_limit_4e83a0 STTA 0x4e83a0 (C1M1A "Player stopped") prüft das Quadrat der Geschwindigkeit
-//   gegen 0,125 (0x55c55c). Darunter gilt die Einheit als stehend; das System meldet UnitStopped, sobald eine Einheit
-//   nach einer Bewegung darunter fällt.
-// - Formationen: formation_apply_492390 STTA 0x492390 (benannte Formation) und unitman_formation_create_492a40 STTA
-//   0x492a40 (ohne Formation: Anordnung um den Anführer bzw. den Schwerpunkt bleibt erhalten).
-//
-// Trennen der Einheiten (Paket w9-trennen). Im Original schiebt der Beweger je Teilschritt: Lage += Geschwindigkeit mal
-// dt, dann object_steer_avoid_49cc60 STTA 0x49cc60, dessen Summe sofort zur Lage addiert wird (0x49d710, Zweige mit und
-// ohne Route), erst danach der Wandtest fn_49fc60. Die Geschwindigkeit bleibt, wie sie ist.
-// - Wer: Das Raster liefert Einheiten, deren Typflags passen (uniman_create_unit_497420: Maske +0x38 = Flag 0x200000
-// mal
-//   2, also fragt nur ein Typ mit 0x200000 und findet nur Typen mit 0x400000; ohne Beweger, Flag 0x80000, ruft
-//   node_pair_call_49c440 nichts). Flag 0x40000000 fehlt: Beweger +0x7c Bit 0x10, die Einheit schiebt niemanden.
-// - Paar (repel_accumulate_49cb30 STTA 0x49cb30): Radien +0x10 = SIZE, Abstand d in 3D. Ist d < ra + rb, bekommt die
-//   gerade bewegte Einheit (d - ra - rb) * 0,5 / d (0x55c308) mal Vektor zum Nachbarn, in der Ebene: die halbe
-//   Überlappung vom Nachbarn weg. d == 0 schiebt dort gar nicht.
-// - Veto (Nachricht 0x2f an das Gehirn der bewegten Einheit): Soldaten (0x413930, Zweig 0x413f06) weichen Freunden
-//   immer, Gegnern nur, wenn deren MASS (Einheit +0x9c) größer als die eigene ist; Bugs (bug_message_431da0, Zweig
-//   0x432068) weichen niemandem, der leichter ist. "Gegner" ist die Maske aus Antwort 0x123 (Deutung vermutet).
-// - Verdrängt im Stand (0x49d710, Zweig 0x49e08c): Der Beweger merkt sich den Platz (+0x7c Bit 0x80) und läuft zurück,
-//   sobald ihn niemand mehr berührt (node_list_rebuild_49cef0).
-//
-// Hinderniskugeln (Paket w10-wegnetz). object_steer_avoid_49cc60 holt außerdem den Schub der Kugeln des Wegnetzes
-// (nav/obstacles.h, jeder Beweger) und lenkt um sie herum; der Schub wird mit dem der Einheiten zur Lage addiert.
-// - Zwei und mehr Kugeln: Ausrichtung höchstens um Drehrate mal dt zur Schubrichtung drehen.
-// - Genau eine Kugel: Ausrichtung sofort quer zur Richtung n von der Kugelmitte zur um den Schub versetzten Einheit,
-//   Drehsinn nach cross(Schub, Ausrichtung): >= 0 ergibt (-n.y, n.x), sonst (n.y, -n.x). Die Seite liegt so von der
-//   Kugel weg.
-// - Der Betrag der Geschwindigkeit bleibt, sie zeigt entlang der neuen Ausrichtung.
-// Steuerblock 0x20 der Skripte (belegt, Kostenklasse): c1m7_enable_sigma5_4d1c00 schickt Nachricht 0x20 mit 4 an den
-// Beweger (Einheit +0xc8); in dessen Sprungtabelle 0x49e840 führt 0x20 nach L_49e774: Wert über 7 wird 4, dann nach
-// route +0x38 (höchste Kostenklasse der Wegsuche). 0x21 (L_49e766) liest sie.
+// Belege (Beweger, Teilschritte, Region, Halt, Formationen, Trennen, Hinderniskugeln, Steuerblock 0x20): Kopf von
+// move.cpp.
 //
 // Bugs bekommen ihre Aufträge von der KI (ai/bug_ai) und laufen über dasselbe System. Einheiten mit UnitDead, Art
 // Structure oder Object bewegen sich nicht. Das System schreibt je Einheit position, yaw, velocity, state (nur
@@ -143,10 +93,15 @@ MoveParams move_params_from_attr(const game::units::AttrRecord& rec, float spd =
 // Fahrzeuge trennen sich nicht (wie der Transporter, Typ 201). Annahme, nur für Einheiten ohne Typsatz.
 MoveParams default_move_params(const game::units::Unit& u);
 
-// Verschiebung der Einheit an a gegenüber dem Nachbarn an b (repel_accumulate_49cb30): die halbe Überlappung der
+// Hüllkreis einer Einheit.
+struct Disc {
+    vec3 position;
+    float radius = 0.0f;
+};
+// Verschiebung der Einheit a gegenüber dem Nachbarn b (repel_accumulate_49cb30): die halbe Überlappung der
 // Hüllkugeln, nur in der Ebene; Nullvektor ohne Überlappung. tie wählt die Richtung, wenn beide in der Ebene auf einem
 // Punkt stehen (z.B. die Kennung von a).
-vec3 separation_push(vec3 a, float radius_a, vec3 b, float radius_b, uint32_t tie);
+vec3 separation_push(const Disc& a, const Disc& b, uint32_t tie);
 // Weicht a (Masse mass_a) vor b (Masse mass_b)? Veto der Nachricht 0x2f (Kopf oben).
 bool yields_to(const game::units::Unit& a, float mass_a, const game::units::Unit& b, float mass_b);
 

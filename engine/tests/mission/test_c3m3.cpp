@@ -102,7 +102,7 @@ struct Run : chaptertest::Run<C3m3Script> {
         // Die Schüler laufen zum Heck (Bewegung der Engine) und steigen ein.
         seconds(8);
         for (int i = 0; i < kC3m3Students; ++i)
-            if (game::units::Unit* u = host.units_.find(script.student(i))) {
+            if (game::units::Unit* u = host.units().find(script.student(i))) {
                 CHECK(u->order.kind == game::units::OrderKind::Move);
                 u->position = script.pickup();
             }
@@ -191,7 +191,7 @@ TEST("mission: C3M3 Niederlage: Nova-Countdown abgelaufen") {
     r.push(EventKind::RetrievalCalled, r.lt);
     r.seconds(9.5 + 127);
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m3_values().time_up_line);
+    CHECK_EQ(r.host.status().result_line, c3m3_values().time_up_line);
     CHECK_EQ(r.count_line("C3M3: Mission failed - time elapsed."), 1);
 }
 
@@ -200,13 +200,13 @@ TEST("mission: C3M3 Niederlagen: Cheng, Lastwagen, alle Schüler") {
         Run r;
         r.killed(r.ch());
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-        CHECK_EQ(r.host.status_.result_line, c3m3_values().cheng_dead_line);
+        CHECK_EQ(r.host.status().result_line, c3m3_values().cheng_dead_line);
     }
     {
         Run r;
         r.killed(r.script.truck());
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-        CHECK_EQ(r.host.status_.result_line, c3m3_values().students_dead_line);
+        CHECK_EQ(r.host.status().result_line, c3m3_values().students_dead_line);
     }
     Run r;
     for (int i = 0; i < kC3m3Students; ++i) {

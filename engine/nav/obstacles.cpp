@@ -31,11 +31,11 @@ std::vector<NodeIndex> obstacles_in_range(const NavMesh& mesh, vec3 pos, float r
     return out;
 }
 
-ObstacleRepel obstacle_repel(const NavMesh& mesh, vec3 pos, float radius, bool bug) {
+ObstacleRepel obstacle_repel(const NavMesh& mesh, vec3 pos, float radius, Walker walker) {
     ObstacleRepel r;
     for (const NodeIndex n : obstacles_in_range(mesh, pos, radius)) {
         const NavNode& node = mesh.node(n);
-        if (bug && bugs_ignore_obstacle(node)) continue;
+        if (walker == Walker::Bug && bugs_ignore_obstacle(node)) continue;
         const vec3 d{node.pos.x - pos.x, node.pos.y - pos.y, node.pos.z - pos.z};
         const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
         if (len == 0.0f) continue;

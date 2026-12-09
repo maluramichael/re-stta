@@ -86,7 +86,7 @@ TEST("mission: C3M6 Niederlage: Countdown abgelaufen") {
     r.killed(r.plasma[0]);
     r.seconds(601);
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m6_values().fail_line);
+    CHECK_EQ(r.host.status().result_line, c3m6_values().fail_line);
 }
 
 TEST("mission: C3M6 Tabellen gegen die Exe") {

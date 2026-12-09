@@ -743,19 +743,19 @@ nav::NavMesh corridor(float width) {
 
 TEST("mission: Abstoßung schiebt um die halbe Überlappung wie repel_accumulate_49cb30, Veto nach Masse und Seite") {
     // d = 1, Radien 1,1 und 1,1: Überlappung 1,2, die bewegte Einheit weicht um 0,6.
-    vec3 p = separation_push({0, 0, 0}, 1.1f, {1, 0, 0}, 1.1f, 1);
+    vec3 p = separation_push({{0, 0, 0}, 1.1f}, {{1, 0, 0}, 1.1f}, 1);
     CHECK_NEAR(p.x, -0.6, 1e-5);
     CHECK_NEAR(p.y, 0.0, 1e-6);
-    p = separation_push({0, 0, 0}, 1.1f, {2.3f, 0, 0}, 1.1f, 1);
+    p = separation_push({{0, 0, 0}, 1.1f}, {{2.3f, 0, 0}, 1.1f}, 1);
     CHECK(p == (vec3{}));
     // Abstand in 3D, Schub nur in der Ebene: (d - r) * 0,5 / d mal Vektor.
-    p = separation_push({0, 0, 0}, 1.0f, {0.6f, 0.0f, 0.8f}, 1.0f, 1);
+    p = separation_push({{0, 0, 0}, 1.0f}, {{0.6f, 0.0f, 0.8f}, 1.0f}, 1);
     CHECK_NEAR(p.x, -0.3, 1e-5);
     CHECK_EQ(p.z, 0.0f);
     // Auf einem Punkt (Original: kein Schub): halbe Überlappung in eine Richtung je Kennung.
-    p = separation_push({3, 4, 0}, 1.0f, {3, 4, 0}, 1.0f, 1);
+    p = separation_push({{3, 4, 0}, 1.0f}, {{3, 4, 0}, 1.0f}, 1);
     CHECK_NEAR(std::sqrt(p.x * p.x + p.y * p.y), 1.0, 1e-5);
-    const vec3 q = separation_push({3, 4, 0}, 1.0f, {3, 4, 0}, 1.0f, 2);
+    const vec3 q = separation_push({{3, 4, 0}, 1.0f}, {{3, 4, 0}, 1.0f}, 2);
     CHECK(!(p == q));
 
     const Types t;

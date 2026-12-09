@@ -68,11 +68,9 @@ class NavMesh;
 
 namespace restta::mission::scripts {
 
-// ---------------------------------------------------------------- Tabellen der Exe (c1m4_table.cpp)
-
-// Sprechkopf-Dialog (STTH_DEF, Folge von Zeilen zu drei int32 {Kopf, Sprache, Text}, Ende {-1, -1, 0}). Das Original
-// schickt die Adresse mit 0x1713 an den Sprechkopf (send_1713_530c70); eine SS-Nummer gibt es in C1M4 nicht, die
-// Nummer hier ist der Index in der Tabelle (für DialogueFinished und Logzeilen der Engine).
+// Tabellen der Exe (c1m4_table.cpp). Sprechkopf-Dialog (STTH_DEF, Folge von Zeilen zu drei int32 {Kopf, Sprache, Text},
+// Ende {-1, -1, 0}). Das Original schickt die Adresse mit 0x1713 an den Sprechkopf (send_1713_530c70); eine SS-Nummer
+// gibt es in C1M4 nicht, die Nummer hier ist der Index in der Tabelle (für DialogueFinished und Logzeilen der Engine).
 struct C1m4Dialogue {
     int number = 0;
     uint32_t address = 0;
@@ -148,10 +146,8 @@ inline constexpr std::string_view kC1m4NodeT2Door = "T2DOOR";  // 0x56ead0
 inline constexpr std::string_view kC1m4NodeRZone = "RZone";    // 0x56ddcc (node_find_rzone_4b8230)
 inline constexpr std::string_view kC1m4NodeRWall = "RWall";    // 0x56ed5c (0x4c79c0, rzone_table_update_4f2b10)
 
-// ---------------------------------------------------------------- Nachrichten und Sonderbefehl
-
-// Befehle der Sequenz Transports an die Mission (ssc1m4ss1_message_5013d0 0x5013d0, Nachricht 0xc14 mit Befehl 2 bis 5;
-// in der Engine SequenceMessage mit a = Nummer und text = Befehl der .sse).
+// Nachrichten und Sonderbefehl. Befehle der Sequenz Transports an die Mission (ssc1m4ss1_message_5013d0 0x5013d0,
+// Nachricht 0xc14 mit Befehl 2 bis 5; in der Engine SequenceMessage mit a = Nummer und text = Befehl der .sse).
 inline constexpr int32_t kC1m4MsgStopTrucks = 0x93a;
 inline constexpr int32_t kC1m4MsgCargoShipsLand = 0x93b;
 inline constexpr int32_t kC1m4MsgPickupTrucks = 0x93c;
@@ -166,18 +162,16 @@ inline constexpr std::string_view kC1m4CmdPickupTrucksGone = "PickupTrucksGone";
 // c1m4_toggle_truck_flag_4ae500 schickt 0x92b mit dem neuen Bit): 1 fahren, 0 halten.
 inline constexpr int32_t kC1m4SpecialTruck = 1;
 
-// ---------------------------------------------------------------- Marken für ScriptSignal (Text)
-
-// Seit Welle 10 (13.73) mit eigener Art: SequenceAttach/SequenceDetach (c1m26_events.h) und HudSpecialMode (a =
-// kC1m4SpecialTruck, b = 1 an, 0 aus, unit = kNoUnit; HUD-Sondermodus 0x1000 mit dem Knopf "move/stop the truck",
-// owner_set_mode_f70_4ade10, beim Einschalten löscht das Original den Umschalter des HUD, Bit 0 von +0x3054, und
-// schickt 0x92b(0)). Transporter an einen benannten Eintrag der Sequenz hängen (table_entry_by_name_51bb70, Eintrag
-// +0x90 = Objekt, Bits +0x40 = 4, Nachricht 0x1c14(0, 1) an die Einheit) bzw. lösen (mitransport_reset_4b6620: +0x90 =
-// 0): a = C1m4Sequence (Transports), b = Index in c1m4_transports() (Name des Eintrags dort), unit = Transporter. Kein
-// SequenceStart mit Darstellern: das Original bindet drei Einheiten an Einträge nach Namen, nachdem die Sequenz läuft,
-// und löst einzelne wieder; SequenceStart kennt zwei Darsteller beim Start, SequenceStop bricht die ganze Sequenz ab.
-// Die alten Marken (entfallen mit der Integration von Welle 10; app/mission_systems.cpp nennt kSignalC1m4TruckMode
-// noch, gesendet wird sie nicht mehr):
+// Marken für ScriptSignal (Text). Seit Welle 10 (13.73) mit eigener Art: SequenceAttach/SequenceDetach (c1m26_events.h)
+// und HudSpecialMode (a = kC1m4SpecialTruck, b = 1 an, 0 aus, unit = kNoUnit; HUD-Sondermodus 0x1000 mit dem Knopf
+// "move/stop the truck", owner_set_mode_f70_4ade10, beim Einschalten löscht das Original den Umschalter des HUD, Bit 0
+// von +0x3054, und schickt 0x92b(0)). Transporter an einen benannten Eintrag der Sequenz hängen
+// (table_entry_by_name_51bb70, Eintrag +0x90 = Objekt, Bits +0x40 = 4, Nachricht 0x1c14(0, 1) an die Einheit) bzw.
+// lösen (mitransport_reset_4b6620: +0x90 = 0): a = C1m4Sequence (Transports), b = Index in c1m4_transports() (Name des
+// Eintrags dort), unit = Transporter. Kein SequenceStart mit Darstellern: das Original bindet drei Einheiten an
+// Einträge nach Namen, nachdem die Sequenz läuft, und löst einzelne wieder; SequenceStart kennt zwei Darsteller beim
+// Start, SequenceStop bricht die ganze Sequenz ab. Die alten Marken (entfallen mit der Integration von Welle 10;
+// app/mission_systems.cpp nennt kSignalC1m4TruckMode noch, gesendet wird sie nicht mehr):
 inline constexpr std::string_view kSignalC1m4SseAttach = "c1m4_sse_attach";
 inline constexpr std::string_view kSignalC1m4SseDetach = "c1m4_sse_detach";
 inline constexpr std::string_view kSignalC1m4TruckMode = "c1m4_truck_mode";

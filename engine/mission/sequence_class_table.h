@@ -68,7 +68,7 @@ enum class SequenceAction : uint8_t {
 struct SequenceCollapseData {
     std::string_view model;       // Einsturzmodell (Tabelle 0x58d840 + 4 · Typ der Wand)
     int32_t structure_type = 0;   // Typ der Wand (69, ST_UNIT_TYPE_PE_ROCKWALL_C1M7)
-    float model_seconds = 0.0f;   // Länge der Animation "collapse" (8800 Ticks zu 1/4800 s, Datentest)
+    double model_seconds = 0.0;   // Länge der Animation "collapse" (8800 Ticks zu 1/4800 s, Datentest)
     vec3 debris_point;            // 0x589230
     uint32_t debris_address = 0;  // Zeiger auf den Punkt in der Exe
     float debris_lift = 0.0f;     // Höhe über dem Punkt (0x55c494 = 1.8)
@@ -170,7 +170,7 @@ const SequenceClassEntry* find_sequence_class(std::string_view name);
 const SequenceCommandEntry* find_sequence_command(const SequenceClassEntry& c, std::string_view name);
 std::span<const SequenceAttachEntry> sequence_attach_entries();
 
-// ---------------------------------------------------------------- Einsturz (mission/sequence_collapse.cpp)
+// Einsturz (mission/sequence_collapse.cpp)
 
 // Läuft neben den Sequenzen weiter: Das Einsturzmodell spielt länger als SSC1M7SS5 (3,33 s Befehl + 1,83 s Animation
 // bei 4 s Länge), und die Trümmer bleiben liegen.

@@ -153,10 +153,10 @@ TEST("mission: Kapitelskript Wanzenlöcher, Zieltext mit Zahl, Trupp im Feld, Be
     CHECK_EQ(g.holes[0].value, 1000.0f);
 
     g.script.objective_count(g.host, 10, 4, 11);  // ohne Locale bleibt die Zeile
-    CHECK_EQ(g.host.status_.objective_line, 10);
+    CHECK_EQ(g.host.status().objective_line, 10);
     g.host.with_locale = true;
     g.script.objective_count(g.host, 10, 4, 11);
-    CHECK_EQ(g.host.status_.objective_text, std::string("L10 (4 L11)"));  // "%s (%d %s)" 0x56e440
+    CHECK_EQ(g.host.status().objective_text, std::string("L10 (4 L11)"));  // "%s (%d %s)" 0x56e440
 
     CHECK_EQ(g.script.team_in_field(g.host), 3);
     g.retrieve(g.trooper);
@@ -181,7 +181,7 @@ TEST("mission: Kapitelskript Wanzenlöcher, Zieltext mit Zahl, Trupp im Feld, Be
     g.script.win(g.host);
     CHECK_EQ(g.host.finish_calls, 1);
     CHECK_EQ(g.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(g.host.status_.result_line, 42);
+    CHECK_EQ(g.host.status().result_line, 42);
     g.script.destroy(g.host);
     g.script.destroy(g.host);
     CHECK_EQ(count(g.script, "destroy"), 1);

@@ -211,20 +211,20 @@ private:
     void on_dialogue_finished(ScriptHost& host, const game::GameEvent& e);  // 0x1717
     void on_frame(ScriptHost& host, double seconds);                        // 6 und 8
 
-    void update(ScriptHost& host);                                            // 0x4e35f0
-    void change_state(ScriptHost& host, int state);                           // 0x4e3580
-    void say(ScriptHost& host, int number);                                   // flag_40000_set_138_4e3e10
-    void play(ScriptHost& host, int number);                                  // send_1713_530c70
-    void start_timer(int ms);                                                 // timer_ms_add_e0_537530
-    void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
+    void update(ScriptHost& host);                                                   // 0x4e35f0
+    void change_state(ScriptHost& host, int state);                                  // 0x4e3580
+    void say(ScriptHost& host, int number);                                          // flag_40000_set_138_4e3e10
+    static void play(ScriptHost& host, int number);                                  // send_1713_530c70
+    void start_timer(int ms);                                                        // timer_ms_add_e0_537530
+    static void sequence(ScriptHost& host, int32_t seq, game::units::UnitId actor);  // table_instance_new_1f_51ba50
     void zone(ScriptHost& host, RetrievalAction action);  // table_add_entry_4f2a80, 0x4f2d00, 0x4f3290, 0x4f3180
     void capture_failed(ScriptHost& host);                // 0x91a und Zustand 7
-    void bugholes(ScriptHost& host, int mode);            // 0x93a bis 0x93c
+    static void bugholes(ScriptHost& host, int mode);     // 0x93a bis 0x93c
     int strike_team_in_field(ScriptHost& host) const;     // unit_count_flag_filter_497ba0
     bool zone_occupied() const;                           // !table_value_not_positive_4f2cc0
-    bool capture_weapon_left(ScriptHost& host, game::units::UnitId dying) const;
-    void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
-                game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
+    static bool capture_weapon_left(ScriptHost& host, game::units::UnitId dying);
+    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0, float value = 0.0f,
+                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {});
 
     // Datenblock (0x140 Byte im Original), Offsets im Kommentar.
     int state_ = 0;              // +0x00

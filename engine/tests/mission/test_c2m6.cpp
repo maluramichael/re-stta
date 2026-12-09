@@ -52,8 +52,8 @@ struct Setup {
     }
     void meet() {
         const vec3 ss5 = g.host.nodes["SS5"];
-        g.host.units_.find(g.script.bishop())->position = ss5;
-        g.host.units_.find(g.script.kursov())->position = {ss5.x + 5, ss5.y, ss5.z};
+        g.host.units().find(g.script.bishop())->position = ss5;
+        g.host.units().find(g.script.kursov())->position = {ss5.x + 5, ss5.y, ss5.z};
         g.step();
     }
 };
@@ -73,8 +73,8 @@ TEST("mission: C2M6 Create: Bishop, Chaplin, Kursov, Plasma-Bugs gezählt, Trans
     CHECK_EQ(s.g.start_count(kC2m6SeqDropShip), 1);
     CHECK(s.g.objective_shown(0x31c));
     s.g.landed();
-    CHECK(s.g.host.units_.find(s.g.script.bishop())->has(game::units::UnitStrikeTeam));
-    CHECK(!s.g.host.units_.find(s.g.script.chaplin())->has(game::units::UnitStrikeTeam));
+    CHECK(s.g.host.units().find(s.g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(!s.g.host.units().find(s.g.script.chaplin())->has(game::units::UnitStrikeTeam));
 }
 
 TEST("mission: C2M6 meldet das Wecken der Verwundeten (0x927, UnitAwake von mission::WakeSystem)") {
@@ -90,9 +90,9 @@ TEST("mission: C2M6 Sieg: Plasma-Bugs, Absturzstelle, Vulkan, Chaplin, Rückholu
     s.g.host.with_locale = true;
     s.to_plasma();
     CHECK_EQ(s.g.script.state(), 2);
-    CHECK_EQ(s.g.host.status_.objective_text, std::string("L797 (3 L803)"));
+    CHECK_EQ(s.g.host.status().objective_text, std::string("L797 (3 L803)"));
     s.g.killed(s.plasma[0]);
-    CHECK_EQ(s.g.host.status_.objective_text, std::string("L797 (2 L803)"));
+    CHECK_EQ(s.g.host.status().objective_text, std::string("L797 (2 L803)"));
     s.g.killed(s.plasma[1]);
     s.g.killed(s.plasma[2]);
     CHECK_EQ(s.g.host.dialogues.back(), 2);
@@ -105,7 +105,7 @@ TEST("mission: C2M6 Sieg: Plasma-Bugs, Absturzstelle, Vulkan, Chaplin, Rückholu
     s.g.node("SS4", s.g.team[1]);
     CHECK_EQ(s.g.started(kC2m6SeqSs4)->unit, s.g.team[1]);
     s.g.end_sequence(kC2m6SeqSs4);
-    CHECK(s.g.host.units_.find(s.g.script.kursov())->has(game::units::UnitStrikeTeam));
+    CHECK(s.g.host.units().find(s.g.script.kursov())->has(game::units::UnitStrikeTeam));
     s.g.dialogue_done(3);
     s.g.seconds(5.1);
     CHECK_EQ(s.g.count_line("C2M6: Begin volcano erruption"), 1);
@@ -122,10 +122,10 @@ TEST("mission: C2M6 Sieg: Plasma-Bugs, Absturzstelle, Vulkan, Chaplin, Rückholu
     CHECK(s.g.script.bit(kC2m6Chaplin));
     CHECK_EQ(s.g.host.dialogues.back(), 5);
     s.g.seconds(7.1);
-    CHECK_EQ(s.g.host.units_.find(s.g.script.chaplin())->order.kind, game::units::OrderKind::Move);
+    CHECK_EQ(s.g.host.units().find(s.g.script.chaplin())->order.kind, game::units::OrderKind::Move);
     s.g.dialogue_done(5);
     CHECK_EQ(s.g.script.state(), 6);
-    CHECK(s.g.host.units_.find(s.g.script.chaplin())->has(game::units::UnitStrikeTeam));
+    CHECK(s.g.host.units().find(s.g.script.chaplin())->has(game::units::UnitStrikeTeam));
     CHECK(s.g.objective_shown(0x321));
     s.g.call_retrieval();
     CHECK_EQ(s.g.count_line("C2M6:   SGF_C2M6_CLEARED_FOR_RETRIEVAL set."), 1);
@@ -162,7 +162,7 @@ TEST("mission: C2M6 Niederlage: Bishop, Chaplin oder Kursov tot") {
         const UnitId id = c.who == 0 ? s.g.script.bishop() : (c.who == 1 ? s.g.script.chaplin() : s.g.script.kursov());
         s.g.killed(id);
         CHECK(s.g.host.outcome == MissionOutcome::Lost);
-        CHECK_EQ(s.g.host.status_.result_line, c.line);
+        CHECK_EQ(s.g.host.status().result_line, c.line);
     }
 }
 

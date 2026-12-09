@@ -480,7 +480,7 @@ void C1m4Script::activate_trucks(ScriptHost& host) {
     const C1m4Values& v = c1m4_values();
     host.log("C1M4: SS1 trucks activated");  // 0x56eab4
     // Wanzenlöcher des Computers (Typ 0x22), deren Antwort auf 0x34e 2 ist, bekommen 0x358.
-    send_bughole_control(host.events(), kC1m4WakeBugholeId, kC1HoleDormant);  // 0x358 (0): Schlaf aus
+    send_bughole_control(host.events(), kC1m4WakeBugholeId, {kC1HoleDormant});  // 0x358 (0): Schlaf aus
     std::optional<vec3> truck3;
     if (const Unit* u = host.units().find(trucks_[2])) truck3 = u->position;
     host.play_effect(v.truck_effect, truck3);  // +0xcc
@@ -496,8 +496,8 @@ void C1m4Script::activate_trucks(ScriptHost& host) {
     // Transporter an die Einträge der Sequenz hängen (Bit 0x400000 an, Eintrag +0x90, Bits +0x40 = 4, 0x1c14(0, 1)).
     for (size_t i = 0; i < trucks_.size(); ++i) {
         set_truck_parked(host, trucks_[i], false);  // Bit 0x400000 an
-        send_sequence_binding(host.events(), true, kSignalC1m4SseAttach, static_cast<int32_t>(C1m4Sequence::Transports),
-                              static_cast<int32_t>(i), trucks_[i]);
+        send_sequence_binding(host.events(), BindingKind::Attach, kSignalC1m4SseAttach,
+                              {static_cast<int32_t>(C1m4Sequence::Transports), static_cast<int32_t>(i), trucks_[i]});
     }
     show_objective(host, objective_);
 }
@@ -551,8 +551,8 @@ void C1m4Script::set_truck_parked(ScriptHost& host, UnitId id, bool parked) {
 
 // mitransport_reset_4b6620
 void C1m4Script::detach_truck(ScriptHost& host, int index) {
-    send_sequence_binding(host.events(), false, kSignalC1m4SseDetach, static_cast<int32_t>(C1m4Sequence::Transports),
-                          index, trucks_[static_cast<size_t>(index)]);
+    send_sequence_binding(host.events(), BindingKind::Detach, kSignalC1m4SseDetach,
+                          {static_cast<int32_t>(C1m4Sequence::Transports), index, trucks_[static_cast<size_t>(index)]});
 }
 
 // owner_set_mode_f70_4ade10: Sondermodus 0x1000 im HUD (Truck-Knopf), an: Bit 0 von +0x3054 aus und 0x92b(0).

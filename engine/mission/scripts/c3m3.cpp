@@ -275,9 +275,9 @@ void C3m3Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* u) 
         host.log("C3M3: Students' truck destroyed.");
         if (!(truck_bits_ & kC3m3TruckDead)) {
             truck_bits_ |= kC3m3TruckDead;
-            truck_mode(host, false);
+            truck_mode(host, TruckControl::Off);
             if (u) host.play_effect(v.truck_lost_sound, u->position);
-            truck_bind(host, kC3m3SeqTruckB, false);  // c3m3_truck_unit_reset_4dc640
+            detach_truck(host, kC3m3SeqTruckB);  // c3m3_truck_unit_reset_4dc640
         }
         line = v.students_dead_line;
     } else if (index_of(students_, e.unit) >= 0) {
@@ -339,12 +339,12 @@ void C3m3Script::on_sequence_end(ScriptHost& host, int id) {
             break;
         case kC3m3SeqTruckB:
             host.log("C3M3: Truck reached retrieval zone.");
-            truck_bind(host, kC3m3SeqTruckB, false);
+            detach_truck(host, kC3m3SeqTruckB);
             host.log("C3M3: Student truck retrieved");  // 0x4dac10
             truck_bits_ |= kC3m3TruckGone;
             if (truck_ != kNoUnit && host.units().find(truck_)) host.remove(truck_);
             truck_ = kNoUnit;
-            truck_mode(host, false);
+            truck_mode(host, TruckControl::Off);
             break;
         default:
             break;
@@ -764,11 +764,11 @@ void C3m3Script::truck_event(ScriptHost& host, uint32_t bit) {
         host.log("C3M3: Truck sent to pickup students");
         start(host, kC3m3SeqTruckA);
         rate(kC3m3SeqTruckA, v.truck_a_rate);
-        truck_bind(host, kC3m3SeqTruckA, true);
-        truck_mode(host, false);
+        attach_truck(host, kC3m3SeqTruckA);
+        truck_mode(host, TruckControl::Off);
     } else if (bit == kC3m3TruckReady) {
         host.log("C3M3: Truck ready to pickup students");
-        truck_bind(host, kC3m3SeqTruckA, false);
+        detach_truck(host, kC3m3SeqTruckA);
         host.log("C3M3: Enable truck to take passengers");
         // Einsteigepunkt: Lage - Blick · Hüllkreis (0x4dc7d0, +0x1e0).
         if (const Unit* t = host.units().find(truck_))
@@ -779,13 +779,14 @@ void C3m3Script::truck_event(ScriptHost& host, uint32_t bit) {
         rate(kC3m3SeqTruckB, 0.0f);
         truck_rate_ = 0.0f;
         truck_go_ = false;
-        truck_bind(host, kC3m3SeqTruckB, true);
-        truck_mode(host, true);
+        attach_truck(host, kC3m3SeqTruckB);
+        truck_mode(host, TruckControl::On);
     }
 }
 
 // 0x4dc540: Steuerung des Lastwagens durch den Spieler.
-void C3m3Script::truck_mode(ScriptHost& host, bool on) {
+void C3m3Script::truck_mode(ScriptHost& host, TruckControl control) {
+    const bool on = control == TruckControl::On;
     logf(host, "C3M3: Enable Truck (user control %s)", on ? "on" : "off");
     if (on) {
         truck_bits_ |= kC3m3TruckUser;
@@ -797,9 +798,12 @@ void C3m3Script::truck_mode(ScriptHost& host, bool on) {
     host.events().push(EventKind::HudSpecialMode, kNoUnit, kNoUnit, kC3m3SpecialTruck, on ? 1 : 0);
 }
 
-void C3m3Script::truck_bind(ScriptHost& host, int sequence, bool on) {
-    host.events().push(on ? EventKind::SequenceAttach : EventKind::SequenceDetach, truck_, kNoUnit, sequence,
-                       kC3m3TruckEntry);
+void C3m3Script::attach_truck(ScriptHost& host, int sequence) const {
+    host.events().push(EventKind::SequenceAttach, truck_, kNoUnit, sequence, kC3m3TruckEntry);
+}
+
+void C3m3Script::detach_truck(ScriptHost& host, int sequence) const {
+    host.events().push(EventKind::SequenceDetach, truck_, kNoUnit, sequence, kC3m3TruckEntry);
 }
 
 void C3m3Script::truck_ramp(ScriptHost& host, float dt) {
@@ -839,7 +843,7 @@ void C3m3Script::board_students(ScriptHost& host) {
 // Ansagen und Wellen nach der Restzeit der Uhr.
 void C3m3Script::nova(ScriptHost& host) {
     if (!(nova_bits_ & 0x2) || countdown() < 0.0f || phase_ == 8) return;
-    const float nova_left = countdown();
+    const float nova_left = static_cast<float>(countdown());
     const auto say_at = [&](float left, uint32_t bit, const char* minute, const char* play, int speech) {
         if ((nova_bits_ & bit) || nova_left > left) return;
         host.log(minute);

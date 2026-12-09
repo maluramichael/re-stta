@@ -441,8 +441,8 @@ TEST("mission: an den Hinderniskugeln aller Wegnetze bleibt kein Soldat hängen"
                 const auto a = mesh.region_at(from), b = mesh.region_at(to);
                 if (!a || !b) continue;
                 // Start und Ziel frei von Kugeln (Einheiten stehen nach dem ersten Bild nie darin).
-                if (nav::obstacle_repel(mesh, from, 1.1f, false).count > 0 ||
-                    nav::obstacle_repel(mesh, to, 1.1f, false).count > 0)
+                if (nav::obstacle_repel(mesh, from, 1.1f, nav::Walker::Other).count > 0 ||
+                    nav::obstacle_repel(mesh, to, 1.1f, nav::Walker::Other).count > 0)
                     continue;
                 int ticks[2] = {0, 0};
                 float closest = 1e9f, end = 0.0f;

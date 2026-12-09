@@ -123,10 +123,10 @@ void C1m5Script::create(ScriptHost& host) {
     for (float& r : sent_rate_) r = -1.0f;
     const C1m5Values& v = c1m5_values();
     create_objects(host);
-    busy_ = true;                                                 // +0x88 = 1 bis zum Ende der Sequenz DropShip
-    start_sequence(host, C1m5Sequence::Initialise, capsule_);     // +0x40 mit der Kennung der Kapsel
-    start_sequence(host, C1m5Sequence::DropShip);                 // +0x44
-    send_bughole_control(host.events(), 2, kC1HoleImmune, 1.0f);  // computer_state2_send_35b_4b8030
+    busy_ = true;                                                   // +0x88 = 1 bis zum Ende der Sequenz DropShip
+    start_sequence(host, C1m5Sequence::Initialise, capsule_);       // +0x40 mit der Kennung der Kapsel
+    start_sequence(host, C1m5Sequence::DropShip);                   // +0x44
+    send_bughole_control(host.events(), 2, {kC1HoleImmune, 1.0f});  // computer_state2_send_35b_4b8030
     host.play_effect(v.ambient_effect, c1m5_ambient_points()[0].pos);
     sound_timer_ = 0.0f;
     sounds_started_ = 1;
@@ -242,8 +242,8 @@ void C1m5Script::on_node(ScriptHost& host, UnitId unit, std::string_view note, v
         objective_ = 1;
         show_objective(host, objective_);
         // Wanzenlöcher (Computer, Typ 0x22) mit Antwort 3 auf 0x34e: 0x344 (wecken), dann 0x342.
-        send_bughole_control(host.events(), 3, kC1HoleWake);
-        send_bughole_control(host.events(), 3, kC1HoleActivate);
+        send_bughole_control(host.events(), 3, {kC1HoleWake});
+        send_bughole_control(host.events(), 3, {kC1HoleActivate});
     } else if (files::iequals(note, kC1m5NodeSs2)) {
         if (ss2_ || busy_) return;
         if (!ss1_) {
@@ -286,8 +286,8 @@ void C1m5Script::on_terran_killed(ScriptHost& host, UnitId unit) {
     for (size_t i = 0; i < engineers_.size(); ++i) {
         if (engineers_[i] != unit || unit == kNoUnit) continue;
         // Eintrag Eng0i der Sequenz ss2 lösen (+0x90 = 0, Bits +0x40 = 4).
-        send_sequence_binding(host.events(), false, kSignalC1m5SseDetach, static_cast<int32_t>(C1m5Sequence::Ss2),
-                              static_cast<int32_t>(i), unit);
+        send_sequence_binding(host.events(), BindingKind::Detach, kSignalC1m5SseDetach,
+                              {static_cast<int32_t>(C1m5Sequence::Ss2), static_cast<int32_t>(i), unit});
         break;
     }
     if (bits_ & kC1m5BitHopperCaptured) return;
@@ -498,7 +498,8 @@ void C1m5Script::show_actors(ScriptHost& host, C1m5Sequence s, int count) {
         Unit* u = host.units().find(id);
         if (!u || !u->alive()) continue;
         u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden);
-        send_sequence_binding(host.events(), true, kSignalC1m5SseAttach, static_cast<int32_t>(s), i, id);
+        send_sequence_binding(host.events(), BindingKind::Attach, kSignalC1m5SseAttach,
+                              {static_cast<int32_t>(s), i, id});
     }
 }
 
@@ -525,7 +526,7 @@ void C1m5Script::found_family(ScriptHost& host) {
     time_ = 0.0f;
     state_ = 6;
     flag_fc_ = 1;
-    send_bughole_control(host.events(), 2, kC1HoleActivate);                       // computer_state2_send_342_4b8180
+    send_bughole_control(host.events(), 2, {kC1HoleActivate});                     // computer_state2_send_342_4b8180
     signal(host, kSignalC1m5Icon, 3, 1, 0.0f, kNoUnit, c1m5_values().marker.pos);  // flag20/200 (+0x11c)
     objective_ = 4;
     spawn_hopper(host);

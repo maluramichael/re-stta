@@ -27,10 +27,10 @@ struct Setup {
                         {"Fight", {1100, 200, 8}}, {"RZone", {9, 9, 0}},    {"bNode", {812, 96, 8}}};
         for (int i = 0; i < 3; ++i)
             zombies.push_back(g.add(kZombie, {700.0f + static_cast<float>(i), 0, 0}, UnitKind::Soldier));
-        g.host.units_.find(zombies[0])->label = "Rippon";
+        g.host.units().find(zombies[0])->label = "Rippon";
         g.begin();
     }
-    Unit& unit(UnitId id) { return *g.host.units_.find(id); }
+    Unit& unit(UnitId id) { return *g.host.units().find(id); }
     void to_zombies_dead() {
         g.landed();
         g.end_sequence(kC2m7SeqDropShip);
@@ -158,7 +158,7 @@ TEST("mission: C2M7 Niederlage: Bishop tot (0x319) nach 5 s; sterben die Forsche
     CHECK(s.g.host.outcome == MissionOutcome::Running);
     s.g.seconds(0.6);
     CHECK(s.g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(s.g.host.status_.result_line, 0x319);
+    CHECK_EQ(s.g.host.status().result_line, 0x319);
 }
 
 TEST("mission: C2M7 ein toter Cherry-Bomber sprengt die Brücke, einmal") {

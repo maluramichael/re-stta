@@ -235,9 +235,11 @@ private:
     void talk(ScriptHost& host, int dialogue);     // set_flag1_send_1713_4e8340
     void show_phase(ScriptHost& host, int phase);
     void truck_event(ScriptHost& host, uint32_t bit);  // 0x4d9fd0
-    void truck_mode(ScriptHost& host, bool on);
-    void truck_bind(ScriptHost& host, int sequence, bool on);  // 0x4dc0e0 bzw. 0x4dc160
-    void truck_ramp(ScriptHost& host, float seconds);          // 0x4dc700
+    enum class TruckControl : uint8_t { Off, On };
+    void truck_mode(ScriptHost& host, TruckControl control);
+    void attach_truck(ScriptHost& host, int sequence) const;  // 0x4dc0e0
+    void detach_truck(ScriptHost& host, int sequence) const;  // 0x4dc160
+    void truck_ramp(ScriptHost& host, float seconds);         // 0x4dc700
     void nova(ScriptHost& host);
     void eggfall(ScriptHost& host, float seconds);  // 0x4db860
     void hole_spawn(ScriptHost& host, game::units::UnitId hole, int count, int type) const;

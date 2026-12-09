@@ -8,7 +8,7 @@ namespace restta::mission::scripts {
 using game::units::TypeId;
 using game::units::Unit;
 
-bool C2Door::command(bool open, float seconds) {
+bool C2Door::command(bool open, double seconds) {
     if (state == State::Destroyed) return false;
     const bool opening = state == State::Open || state == State::Opening;
     if (opening == open) return false;
@@ -17,10 +17,10 @@ bool C2Door::command(bool open, float seconds) {
     return true;
 }
 
-std::optional<bool> C2Door::step(float seconds) {
+std::optional<bool> C2Door::step(double seconds) {
     if (state != State::Opening && state != State::Closing) return std::nullopt;
     left -= seconds;
-    if (left > 0.0f) return std::nullopt;
+    if (left > 0.0) return std::nullopt;
     const bool open = state == State::Opening;
     state = open ? State::Open : State::Closed;
     return open;

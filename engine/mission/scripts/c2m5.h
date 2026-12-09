@@ -118,7 +118,7 @@ private:
     std::string state_lines() const override;
 
     void show(ScriptHost& host, int state);
-    void icon(ScriptHost& host, int slot, bool on, std::string_view note = {});
+    static void icon(ScriptHost& host, int slot, bool on, std::string_view note = {});
     void request_volunteer(ScriptHost& host);  // c2m5_request_selected_volunteer_4bfc60
     void accept_volunteer(ScriptHost& host);   // 0x940
     void spawn_wave(ScriptHost& host);         // mission_create_warriors_bsw_4bf910

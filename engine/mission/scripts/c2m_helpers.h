@@ -17,12 +17,12 @@ struct C2Door {
     enum class State : uint8_t { Closed, Opening, Open, Closing, Destroyed };
     State state = State::Closed;
     bool usable = false;  // 0x241: der Spieler darf es bedienen
-    float left = 0.0f;
+    double left = 0.0;
 
     // 0x23b (open) bzw. 0x23c: false, wenn zerstört oder schon in dieser Richtung.
-    bool command(bool open, float seconds);
+    bool command(bool open, double seconds);
     // Zeit weiterführen; ist die Bewegung fertig: true = offen, false = zu.
-    std::optional<bool> step(float seconds);
+    std::optional<bool> step(double seconds);
 };
 // Dauer der Türanimation (vermutet; die Spur des Modells ist nicht gelesen).
 inline constexpr float kC2DoorSeconds = 3.0f;

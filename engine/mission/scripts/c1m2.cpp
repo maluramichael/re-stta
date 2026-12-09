@@ -203,7 +203,7 @@ void C1m2Script::on_node(ScriptHost& host, UnitId unit, std::string_view note) {
         // einen festen Typ, darum ohne Marke. computer_state3_send_353_4b2d30: Löcher mit Datei-id 3 auf Modus 1.
         // 0x353 an die Löcher der Datei-id 3 (13.73); die alte Marke liest der Stand vor Welle 10 noch (idempotent,
         // entfällt mit der Integration von Welle 10).
-        send_bughole_control(host.events(), c1m2_values().alert_bughole_id, c1m2_values().alert_mode);
+        send_bughole_control(host.events(), c1m2_values().alert_bughole_id, {c1m2_values().alert_mode});
         signal(host, kSignalBugholeMode, c1m2_values().alert_bughole_id, c1m2_values().alert_mode);
     } else if (is(kC1m2Ss2a)) {
         if (ss2a_) return;

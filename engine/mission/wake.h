@@ -4,7 +4,7 @@
 // Die Regel gehört zu den Einheiten, nicht zu einem Missionsskript: WakeSystem läuft je Tick für alle Einsätze in
 // Phase A nach der Bewegung und meldet jedes Wecken als EventKind::UnitAwake (unit = Geweckter, other = Wecker).
 //
-// ---------------------------------------------------------------- Belege (Nvidia-Stand, Nachbau src/re/game)
+// Belege (Nvidia-Stand, Nachbau src/re/game)
 //
 // Aufruf: die Nachrichtenfunktionen der acht Infanterieklassen 0xc8 bis 0xcd, 0xd5 und 0xe5 (entry_c8_message_413930
 // ... entry_e5_message_40a2b0; Klassenkennung des Typkatalogs 200 bis 205, 213, 229: alle Anzüge und Terraner samt
@@ -40,7 +40,7 @@
 // (unit_dispatch_226_41c_4de710), beide mit ihren Begleitern in der Ignorierliste (c2m4_find_special_units_4c7460,
 // c3m4_find_special_units_4de220). C1M3 und C3M1 nennen keine DormantActivity.
 //
-// ---------------------------------------------------------------- Umsetzung
+// Umsetzung
 //
 // Schläfer: lebende Einheit der Art Soldier (Typen 92 bis 142 und 211 bis 213) mit UnitAsleep und ohne UnitHidden,
 // UnitInvulnerable und UnitScripted, deren letzte DormantActivity 0 ist. Wecker: andere lebende, wache, sichtbare

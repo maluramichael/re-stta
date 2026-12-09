@@ -602,10 +602,10 @@ void C1m6Script::capture_failed(ScriptHost& host) {
 void C1m6Script::bugholes(ScriptHost& host, int mode) {
     const C1m6Values& v = c1m6_values();
     // ORIGINAL: +0xfc bis +0x104 setzt nur Create (0); Modus 4 blickt also nach (0, 0, 0).
-    send_bughole_control(host.events(), mode, kC1HoleWake);
-    send_bughole_control(host.events(), mode, kC1HoleActivate);
+    send_bughole_control(host.events(), mode, {kC1HoleWake});
+    send_bughole_control(host.events(), mode, {kC1HoleActivate});
     if (mode == kC1m6UnitAtHoleId)
-        send_bughole_control(host.events(), mode, kC1HoleUnitAtHole, static_cast<float>(kC1m6UnitAtHoleType));
+        send_bughole_control(host.events(), mode, {kC1HoleUnitAtHole, static_cast<float>(kC1m6UnitAtHoleType)});
     if (mode != 3) return;
     std::vector<UnitId> gone;
     host.units().for_each([&](const Unit& u) {
@@ -615,7 +615,7 @@ void C1m6Script::bugholes(ScriptHost& host, int mode) {
             gone.push_back(u.id);  // 0x114 an UNIMAN
     });
     for (const UnitId id : gone) host.remove(id);
-    for (const int32_t id : {0, 1}) send_bughole_control(host.events(), id, kC1HoleRetreat);
+    for (const int32_t id : {0, 1}) send_bughole_control(host.events(), id, {kC1HoleRetreat});
 }
 
 // unit_count_flag_filter_497ba0(Partei, 0x1004000, 0x10000000): lebende, nicht zurückgeholte Soldaten des Zugs. Hier
@@ -642,7 +642,7 @@ bool C1m6Script::zone_occupied() const {
 
 // Schleife in 0x91a über die Zugplätze +500 bis +0x208 (Plätze 0 bis 5): lebender Soldat außer dem gerade getöteten
 // mit Waffentyp 0xba oder 0xbb in Waffenplatz 0 oder 1 (+0x88, +0x8c).
-bool C1m6Script::capture_weapon_left(ScriptHost& host, UnitId dying) const {
+bool C1m6Script::capture_weapon_left(ScriptHost& host, UnitId dying) {
     const C1m6Values& v = c1m6_values();
     bool found = false;
     host.units().for_each([&](const Unit& u) {

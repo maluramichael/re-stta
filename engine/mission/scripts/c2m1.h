@@ -160,8 +160,8 @@ private:
     void retrieval_open(ScriptHost& host);            // Zustand 4 -> 5
     // Nachricht an das eine Loch der Datei-id, das das Skript kennt.
     static void one_hole(ScriptHost& host, int id, int32_t message, float value = 0.0f, vec3 pos = {});
-    void bugs_move(ScriptHost& host, std::string_view note, float radius = 0.0f);
-    void icon(ScriptHost& host, int slot, bool on, vec3 pos = {});
+    static void bugs_move(ScriptHost& host, std::string_view note, float radius = 0.0f);
+    static void icon(ScriptHost& host, int slot, bool on, vec3 pos = {});
     std::string_view variant_node() const;
 
     int state_ = 0;              // +0x110

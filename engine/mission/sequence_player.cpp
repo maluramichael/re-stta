@@ -368,7 +368,7 @@ struct SequencePlayer::Impl {
 
     void bind_default_actor(Seq& s, units::UnitId id, std::initializer_list<std::string_view> names) {
         if (id == units::kNoUnit) return;
-        for (std::string_view n : names)
+        for (const std::string_view n : names)
             if (bind_unit(s, component(s, n), id)) return;
     }
 
@@ -386,7 +386,7 @@ struct SequencePlayer::Impl {
             c.actor = false;
             c.anim.reset();
         }
-        for (units::UnitId id : s.hidden)
+        for (const units::UnitId id : s.hidden)
             if (units::Unit* u = units.find(id)) u->flags &= ~static_cast<uint32_t>(units::UnitHidden);
         s.hidden.clear();
     }
@@ -825,7 +825,7 @@ struct SequencePlayer::Impl {
     // Objekt der Welt mit dem Namen (list_28_find_by_name_542750): zuerst die Modelle dieser Sequenz, dann alle
     // Einheiten mit dem Label.
     units::UnitId find_model(Seq& s, const std::string& name) {
-        for (Object& o : s.objects)
+        for (const Object& o : s.objects)
             if (o.unit != units::kNoUnit)
                 if (const units::Unit* u = units.find(o.unit))
                     if (files::iequals(u->label, name)) return o.unit;
@@ -1045,7 +1045,7 @@ struct SequencePlayer::Impl {
                 std::vector<units::UnitId> gone;
                 for (const Extra& x : o.extras)
                     if (x.comp == at) gone.push_back(x.unit);
-                for (units::UnitId id : gone) remove_unit(id);
+                for (const units::UnitId id : gone) remove_unit(id);
                 break;
             }
             case SequenceAction::RemoveUnit:
@@ -1083,7 +1083,7 @@ struct SequencePlayer::Impl {
     }
 
     // Der Eintrag gibt die Kamera ab, das Objekt führt sie (0x636/0x62c, +0x90 = 1); ohne Eintrag nichts.
-    void take_camera(Seq& s, Object& o, std::string_view name) {
+    void take_camera(Seq& s, Object& o, std::string_view name) const {
         const size_t cam = component(s, name);
         if (cam == kNoComponent) return;
         s.comps[cam].camera = false;
@@ -1111,7 +1111,7 @@ struct SequencePlayer::Impl {
     // Einheit an den Eintrag binden und gleich dorthin setzen bzw. lösen. Doppelte Meldungen (neue Art und alte
     // Marke bis zur Integration von Welle 10) ändern beim zweiten Mal nichts.
     void bind_by_script(Seq& s, size_t ci, units::UnitId unit, bool on) {
-        Comp& c = s.comps[ci];
+        const Comp& c = s.comps[ci];
         if (!on) {
             if (c.actor && c.bound == unit) unbind_actor(s, ci);
             return;

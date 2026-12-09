@@ -22,6 +22,7 @@
 #include "nav/nav_mesh.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -44,7 +45,10 @@ bool bugs_ignore_obstacle(const NavNode& node);
 // Kugeln, die die Kugel um pos mit radius schneiden (feste und dynamische), höchstens kMaxObstacleHits.
 std::vector<NodeIndex> obstacles_in_range(const NavMesh& mesh, vec3 pos, float radius);
 
-// Schub wie 0x49ca20 für eine Einheit an pos mit Radius radius; bug: Veto der Notiz "BUG".
-ObstacleRepel obstacle_repel(const NavMesh& mesh, vec3 pos, float radius, bool bug);
+// Wer eine Kugel umgeht: Bugs übergehen Kugeln mit der Notiz "BUG" (Veto 0x30).
+enum class Walker : uint8_t { Other, Bug };
+
+// Schub wie 0x49ca20 für eine Einheit an pos mit Radius radius.
+ObstacleRepel obstacle_repel(const NavMesh& mesh, vec3 pos, float radius, Walker walker);
 
 }  // namespace restta::nav

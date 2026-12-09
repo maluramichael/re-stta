@@ -31,11 +31,11 @@ struct Setup {
             u.type = i > 0 && i <= engineers ? kEngineer : 0x7a;
             u.flags = game::units::UnitStrikeTeam | (i == 0 ? game::units::UnitLeader : 0u);
             u.place({500, 500, 20}, 0);
-            g.team.push_back(g.host.units_.add(u));
+            g.team.push_back(g.host.units().add(u));
         }
         g.lt = g.team.front();
         hole = g.add(0x22, {50, 50, 0});
-        g.cursor = g.host.events_.next_seq();
+        g.cursor = g.host.events().next_seq();
         g.script.create(g.host);
         g.collect();
     }
@@ -72,9 +72,9 @@ TEST("mission: C2M2 nur Pioniere reparieren, Brandzonen töten bis zur Reparatur
     s.g.node("FIRE3", s.g.team[0]);
     CHECK_EQ(s.g.count_signal(kSignalC2m2Burn), 1);
     s.g.node("REP4", s.g.team[1]);
-    CHECK(s.g.host.units_.find(s.g.team[1])->has(game::units::UnitScripted));
+    CHECK(s.g.host.units().find(s.g.team[1])->has(game::units::UnitScripted));
     s.g.seconds(10.1);
-    CHECK(!s.g.host.units_.find(s.g.team[1])->has(game::units::UnitScripted));
+    CHECK(!s.g.host.units().find(s.g.team[1])->has(game::units::UnitScripted));
     CHECK_EQ(s.g.script.derricks_left(), 4);
     CHECK_EQ(s.g.host.dialogues.back(), 1);
     s.g.node("FIRE3", s.g.team[0]);  // Turm REP4 liegt auf Platz 2
@@ -123,7 +123,7 @@ TEST("mission: C2M2 Ölarbeiter retten: Zaun, Boot, Rückholung erst danach") {
     CHECK(s.g.objective_shown(0x2df));
     CHECK_EQ(s.g.start_count(kC2m2SeqFarmerIn), 1);
     s.g.end_sequence(kC2m2SeqFarmerIn);
-    CHECK_EQ(s.g.host.units_.find(s.g.script.worker(0))->order.kind, game::units::OrderKind::Move);
+    CHECK_EQ(s.g.host.units().find(s.g.script.worker(0))->order.kind, game::units::OrderKind::Move);
     s.repair_all();
     s.g.killed(s.hole);
     s.g.step(3);
@@ -148,7 +148,7 @@ TEST("mission: C2M2 sterben die Arbeiter, fällt das Nebenziel weg") {
 TEST("mission: C2M2 die Pionierrolle als Ausrüstung zählt wie der Typ") {
     Setup s(0);
     s.g.landed();
-    s.g.host.units_.find(s.g.team[1])->weapons[1].type = kEngineer;
+    s.g.host.units().find(s.g.team[1])->weapons[1].type = kEngineer;
     s.g.node("REP1", s.g.team[1]);
     CHECK_EQ(s.g.count_signal(kSignalC2m2Repair), 1);
 }
@@ -158,7 +158,7 @@ TEST("mission: C2M2 Niederlage: letzter Pionier tot (Locale 0x2e5)") {
     s.g.landed();
     s.g.killed(s.g.team[1]);
     CHECK(s.g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(s.g.host.status_.result_line, 0x2e5);
+    CHECK_EQ(s.g.host.status().result_line, 0x2e5);
 }
 
 TEST("mission: C2M2 nach der Reparatur zählen tote Pioniere nicht mehr") {

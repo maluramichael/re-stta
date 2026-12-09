@@ -54,7 +54,7 @@ TEST("mission: C2M3 Create: Bishop im Trupp, Zone, Landung und DropShip führen 
     prepare(g);
     CHECK_EQ(g.host.spawns.size(), 1u);
     CHECK_EQ(g.host.spawns[0].type, 0x80);
-    const Unit* b = g.host.units_.find(g.script.bishop());
+    const Unit* b = g.host.units().find(g.script.bishop());
     REQUIRE(b != nullptr);
     CHECK(b->has(game::units::UnitStrikeTeam));
     CHECK_NEAR(b->position.x, 503.0f, 0.1);  // neben dem Leutnant
@@ -80,15 +80,15 @@ TEST("mission: C2M3 Sieg: Strom, Schild, Bishop in die Basis, Verteidigen, Rück
     CHECK(g.objective_shown(0x2eb));
     g.node("SS4", g.team[1]);
     CHECK_EQ(g.script.state(), 5);
-    CHECK(g.host.units_.find(g.team[1])->has(game::units::UnitScripted));
+    CHECK(g.host.units().find(g.team[1])->has(game::units::UnitScripted));
     g.seconds(kC2DoorSeconds);
-    CHECK_NEAR(g.host.units_.find(g.team[1])->order.point.x, 41.0f, 0.1);  // SS4A
+    CHECK_NEAR(g.host.units().find(g.team[1])->order.point.x, 41.0f, 0.1);  // SS4A
     g.node("D", g.team[1]);
     g.seconds(kC2DoorSeconds);
     g.seconds(9.1);
     CHECK_EQ(g.script.state(), 6);
     CHECK(g.objective_shown(0x2ed));
-    CHECK(!g.host.units_.find(g.team[1])->has(game::units::UnitScripted));
+    CHECK(!g.host.units().find(g.team[1])->has(game::units::UnitScripted));
     g.seconds(kC2DoorSeconds);
     g.node("SS4B", g.team[1]);
     g.node("SS5", g.script.bishop());  // Bishop zählt nicht
@@ -100,9 +100,9 @@ TEST("mission: C2M3 Sieg: Strom, Schild, Bishop in die Basis, Verteidigen, Rück
     CHECK_EQ(g.script.state(), 8);
     CHECK_EQ(g.count_signal(kSignalC2m3Shield), 1);
     g.node("SS7", g.script.bishop());
-    CHECK(!g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(!g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     g.seconds(kC2DoorSeconds);
-    CHECK_NEAR(g.host.units_.find(g.script.bishop())->order.point.y, 483.5f, 0.1);
+    CHECK_NEAR(g.host.units().find(g.script.bishop())->order.point.y, 483.5f, 0.1);
     g.node("SS7B", g.script.bishop());
     CHECK_EQ(g.script.state(), 9);
     CHECK_EQ(g.count_hole(2, 0x344), 1);
@@ -116,7 +116,7 @@ TEST("mission: C2M3 Sieg: Strom, Schild, Bishop in die Basis, Verteidigen, Rück
     g.node("SS7A", g.script.bishop());
     g.seconds(kC2DoorSeconds);
     g.node("SS7C", g.script.bishop());
-    CHECK(g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     g.call_retrieval();
     g.end_sequence(kC2m3SeqRetIn);
     g.board_team();
@@ -157,7 +157,7 @@ TEST("mission: C2M3 Niederlage: Bishop tot (Locale 0x319)") {
     prepare(g);
     g.killed(g.script.bishop());
     CHECK(g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(g.host.status_.result_line, 0x319);
+    CHECK_EQ(g.host.status().result_line, 0x319);
 }
 
 TEST("mission: C2M3 Fabrik, Tabellen, Sequenzen und Zieltexte gegen die Installation") {

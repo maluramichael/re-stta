@@ -1,177 +1,10 @@
 // Wanzenlöcher (mission/bugholes.h): Vorgaben aus Level und Datei, Zeitgeber in ms, Grenzen (totalbugs, Höchstzahl des
 // Levels), Moduswechsel, Ausbruch dynamischer Löcher, Zählung beim Tod der Kinder (ORIGINAL), Typverteilung
-// (ABWEICHUNG bei Summe 0), Zerstören, Uber-Notiz, Debug; mit RESTTA_DATA alle Löcher der 25 Einsätze.
+// (ABWEICHUNG bei Summe 0), Zerstören, Uber-Notiz, Debug; mit RESTTA_DATA alle Löcher der 25 Einsätze (Steuerung durch
+// Skripte: test_bugholes_control.cpp).
 #include "test.h"
 
-#include "core/debug_commands.h"
-#include "core/files.h"
-#include "core/frame_clock.h"
-#include "core/random.h"
-#include "game/events.h"
-#include "game/units/unit.h"
-#include "mission/bughole_file.h"
-#include "mission/bugholes.h"
-#include "mission/level_table.h"
-#include "nav/nav_file.h"
-#include "nav/nav_mesh.h"
-#include "world/terrain_file.h"
-
-#include <cstdio>
-#include <map>
-#include <string>
-#include <vector>
-
-namespace {
-
-using restta::FrameClock;
-using restta::MsvcRand;
-using restta::vec3;
-using restta::game::EventKind;
-using restta::game::EventQueue;
-using restta::game::units::kNoType;
-using restta::game::units::kNoUnit;
-using restta::game::units::Side;
-using restta::game::units::Unit;
-using restta::game::units::UnitId;
-using restta::game::units::UnitKind;
-using restta::game::units::UnitList;
-using restta::mission::Bughole;
-using restta::mission::Bugholes;
-using restta::mission::BugholeSite;
-using restta::mission::HoleKind;
-using restta::mission::HoleMode;
-using restta::mission::HoleState;
-using restta::mission::LevelEntry;
-
-LevelEntry test_level() {
-    LevelEntry l;
-    l.name = "TEST";
-    l.bughole_workers = 2;     // +0xac
-    l.bughole_centrebugs = 3;  // +0xb0: Mitte 3 - 1 = 2
-    l.unknown_b4 = 1;          // Zahl im Modus alarmiert
-    l.timer_b8_ms = 1000;      // passiv
-    l.timer_bc_ms = 500;       // alarmiert
-    l.total_bugs = -1;
-    l.unknown_c4 = 100;  // Höchstzahl lebender Bugs
-    l.view_distance = 500.0f;
-    return l;
-}
-
-UnitId add_hole_unit(UnitList& units, vec3 pos) {
-    Unit u;
-    u.kind = UnitKind::Structure;
-    u.type = restta::mission::kBugholeUnitType;
-    u.side = Side::Computer;
-    u.place(pos, 0.0f);
-    return units.add(u);
-}
-
-UnitId add_soldier(UnitList& units, vec3 pos) {
-    Unit u;
-    u.kind = UnitKind::Soldier;
-    u.type = 0x5a;
-    u.side = Side::Human;
-    u.place(pos, 0.0f);
-    return units.add(u);
-}
-
-BugholeSite site(vec3 pos, bool feature) {
-    BugholeSite s;
-    s.position = pos;
-    s.direction_node = vec3{pos.x + 10.0f, pos.y, pos.z};
-    s.feature = feature;
-    s.note = "1_1";
-    return s;
-}
-
-restta::mission::BugholeFile file_of(const char* text) {
-    auto r = restta::mission::parse_bughole(text);
-    REQUIRE(r.ok());
-    return r.take();
-}
-
-struct Runner {
-    FrameClock clock;
-    EventQueue events;
-    uint64_t tick = 0;
-    std::vector<restta::game::GameEvent> spawned;
-    void run(Bugholes& holes, UnitList& units, int n) {
-        for (int i = 0; i < n; ++i) {
-            ++tick;
-            events.begin_tick(tick);
-            clock.begin_tick(static_cast<double>(tick) / 30.0);
-            holes.tick(units, events, clock.time(), tick);
-            for (const auto& e : events.events())
-                if (e.kind == EventKind::BugSpawned && e.tick == tick) spawned.push_back(e);
-        }
-    }
-};
-
-// Wegnetz, Karte und bh-Dateien eines Einsatzes aus RESTTA_DATA, wie die Engine sie an create gibt.
-struct MissionNet {
-    restta::nav::NavMesh mesh;
-    restta::world::MapFile map;
-    std::vector<restta::mission::MissionBughole> files;
-    int nodes = 0;  // Typ-9-Knoten mit Bit 24
-};
-
-MissionNet load_mission_net(const restta::files::FileSystem& fs, std::string_view name) {
-    MissionNet net;
-    auto nf = restta::nav::load_nav_file(fs, name);
-    REQUIRE(nf.ok());
-    auto mesh = restta::nav::NavMesh::build(*nf);
-    REQUIRE(mesh.ok());
-    net.mesh = mesh.take();
-    for (const auto& n : net.mesh.nodes()) {
-        if (n.type() != restta::nav::kTypeBughole || !(n.flags & restta::mission::kNodeBughole)) continue;
-        ++net.nodes;
-        restta::Diagnostics fd;
-        auto f = restta::mission::load_bughole(fs, name, n.note, &fd);
-        if (!f) continue;
-        restta::mission::MissionBughole mb;
-        mb.note = n.note;
-        mb.file = f.take();
-        net.files.push_back(std::move(mb));
-    }
-    auto map = restta::world::load_map_file(fs, name);
-    REQUIRE(map.ok());
-    net.map = map.take();
-    return net;
-}
-
-restta::game::GameEvent control_event(int32_t id, int32_t what, float value = 0.0f, vec3 pos = {}) {
-    restta::game::GameEvent e;
-    e.kind = EventKind::BugholeControl;
-    e.a = id;
-    e.b = what;
-    e.value = value;
-    e.pos = pos;
-    return e;
-}
-
-restta::game::GameEvent mark_event(const char* text, int32_t a, int32_t b = 0, float value = 0.0f) {
-    restta::game::GameEvent e;
-    e.kind = EventKind::ScriptSignal;
-    e.text = text;
-    e.a = a;
-    e.b = b;
-    e.value = value;
-    return e;
-}
-
-// Ein dynamisches Loch bzw. Feature-Loch mit der bh-Datei text an der Stelle x.
-UnitId add_hole(Bugholes& holes, UnitList& units, float x, const char* text, bool feature = false) {
-    const auto file = file_of(text);
-    const UnitId u = add_hole_unit(units, {x, 0, 0});
-    holes.add(*units.find(u), site({x, 0, 0}, feature), &file, test_level());
-    return u;
-}
-
-bool invulnerable(const UnitList& units, UnitId u) {
-    return units.find(u)->has(restta::game::units::UnitInvulnerable);
-}
-
-}  // namespace
+#include "test_bugholes_support.h"
 
 TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     UnitList units;
@@ -180,7 +13,7 @@ TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     const LevelEntry lvl = test_level();
     restta::Diagnostics diag;
     const UnitId fu = add_hole_unit(units, {0, 0, 0});
-    const Bughole& f = holes.add(*units.find(fu), site({0, 0, 0}, true), nullptr, lvl, &diag);
+    const Bughole& f = holes.add(*units.find(fu), site({0, 0, 0}, kFeature), nullptr, lvl, &diag);
     CHECK(f.kind == HoleKind::Feature);
     CHECK(f.state == HoleState::Open);
     CHECK_NEAR(f.radius, 150.0, 0.0);
@@ -205,7 +38,7 @@ TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     CHECK(diag.empty());
 
     const UnitId du = add_hole_unit(units, {100, 0, 0});
-    const Bughole& d = holes.add(*units.find(du), site({100, 0, 0}, false), nullptr, lvl, &diag);
+    const Bughole& d = holes.add(*units.find(du), site({100, 0, 0}, kDynamic), nullptr, lvl, &diag);
     CHECK(d.kind == HoleKind::Dynamic);
     CHECK(d.state == HoleState::Closed);
     CHECK_NEAR(d.radius, 60.0, 0.0);
@@ -213,7 +46,7 @@ TEST("mission: Wanzenloch Vorgaben aus dem Level (bughole_init_43cba0)") {
     CHECK((d.flags & restta::mission::kHoleFar) == 0);
 
     // Ohne Richtungsknoten: Hopper-Loch, Diagnose 0x5645b8, Richtung nach oben, keine Region.
-    BugholeSite s = site({200, 0, 0}, true);
+    BugholeSite s = site({200, 0, 0}, kFeature);
     s.direction_node.reset();
     const UnitId hu = add_hole_unit(units, {200, 0, 0});
     const Bughole& h = holes.add(*units.find(hu), s, nullptr, lvl, &diag);
@@ -234,7 +67,7 @@ TEST("mission: Wanzenloch Werte aus der Datei überschreiben die Vorgaben") {
         "passive = 3 2500\r\nalert = 5 800\r\nbug_type = hopper 25\r\nbug_type = warrior 75\r\ntotalbugs = 4\r\n"
         "startmode = 1\r\nid = 7\r\nthreshold = 2.5\r\nnum_workers = 3\r\ncentrebugs = 6\r\ndormant\r\n");
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    const Bughole& h = holes.add(*units.find(u), site({0, 0, 0}, false), &file, lvl);
+    const Bughole& h = holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
     CHECK_EQ(h.mode_count[0], 3);
     CHECK_EQ(h.mode_count[1], 5);
     CHECK_EQ(h.mode_time_ms[0], 2500);
@@ -255,7 +88,7 @@ TEST("mission: Wanzenloch Werte aus der Datei überschreiben die Vorgaben") {
     // bug_type = larva trifft keinen Namen: Verteilung leer (0x34a), Summe 0.
     const auto larva = file_of("bug_type = larva 100\n");
     const UnitId u2 = add_hole_unit(units, {50, 0, 0});
-    const Bughole& h2 = holes.add(*units.find(u2), site({50, 0, 0}, false), &larva, lvl);
+    const Bughole& h2 = holes.add(*units.find(u2), site({50, 0, 0}, kDynamic), &larva, lvl);
     CHECK_EQ(h2.weight_sum, 0);
 }
 
@@ -267,7 +100,7 @@ TEST("mission: Wanzenloch Bezeichner spawning_point, erupted, Käfig nach Zustan
     restta::Diagnostics diag;
     const auto sp = file_of("spawning_point\nnum_workers = 4\n");
     const UnitId a = add_hole_unit(units, {0, 0, 0});
-    const Bughole& p = holes.add(*units.find(a), site({0, 0, 0}, false), &sp, lvl, &diag);
+    const Bughole& p = holes.add(*units.find(a), site({0, 0, 0}, kDynamic), &sp, lvl, &diag);
     CHECK(p.kind == HoleKind::SpawningPoint);
     CHECK(p.state == HoleState::Open);
     CHECK_EQ(p.num_workers, 0);
@@ -275,14 +108,14 @@ TEST("mission: Wanzenloch Bezeichner spawning_point, erupted, Käfig nach Zustan
     // Feature-Loch kann kein Erzeugungspunkt werden (0x564380), Käfig nur am dynamischen Loch.
     const auto bad = file_of("spawning_point\ncage\n");
     const UnitId b = add_hole_unit(units, {50, 0, 0});
-    const Bughole& f = holes.add(*units.find(b), site({50, 0, 0}, true), &bad, lvl, &diag);
+    const Bughole& f = holes.add(*units.find(b), site({50, 0, 0}, kFeature), &bad, lvl, &diag);
     CHECK(f.kind == HoleKind::Feature);
     CHECK_EQ(diag.size(), 2u);
     // erupted: dynamisches Loch sofort offen (erupt_start_43afc0(p, 0, 1)).
     const auto er = file_of("erupted\ntraining_cage\ntraining_cage\n");
     diag.clear();
     const UnitId c = add_hole_unit(units, {100, 0, 0});
-    const Bughole& e = holes.add(*units.find(c), site({100, 0, 0}, false), &er, lvl, &diag);
+    const Bughole& e = holes.add(*units.find(c), site({100, 0, 0}, kDynamic), &er, lvl, &diag);
     CHECK(e.state == HoleState::Open);
     CHECK((e.flags & restta::mission::kHoleTrainingCage) != 0);
     REQUIRE(diag.size() == 1);  // zweiter training_cage
@@ -297,7 +130,7 @@ TEST("mission: Wanzenloch Zeitgeber in ms erzeugt im Takt des Modus") {
     Bugholes holes(rand, {}, params);
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, true), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
     Runner r;
     // 1000 ms bei 30 Ticks je Sekunde: total_ms 33, 67, 100 ... erreicht 1000 in Tick 30 (Regel wie MsTimers).
     r.run(holes, units, 29);
@@ -338,7 +171,7 @@ TEST("mission: Wanzenloch Spieler fern: nur Arbeiter") {
     Bugholes holes(rand, {});  // ohne Kamera und ohne Menschen: fern
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, true), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
     Runner r;
     r.run(holes, units, 30);
     REQUIRE(r.spawned.size() == 1);
@@ -360,7 +193,7 @@ TEST("mission: Wanzenloch Grenzen totalbugs und Höchstzahl des Levels") {
     lvl.total_bugs = 2;
     lvl.timer_b8_ms = 100;
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, false), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), nullptr, lvl);
     // Dynamisch und zu: der Zeitgeber erzeugt nichts.
     Runner r;
     r.run(holes, units, 30);
@@ -381,8 +214,8 @@ TEST("mission: Wanzenloch Grenzen totalbugs und Höchstzahl des Levels") {
     l2.bughole_centrebugs = 11;
     const UnitId a = add_hole_unit(units2, {0, 0, 0});
     const UnitId b = add_hole_unit(units2, {100, 0, 0});
-    holes2.add(*units2.find(a), site({0, 0, 0}, false), nullptr, l2);
-    holes2.add(*units2.find(b), site({100, 0, 0}, false), nullptr, l2);
+    holes2.add(*units2.find(a), site({0, 0, 0}, kDynamic), nullptr, l2);
+    holes2.add(*units2.find(b), site({100, 0, 0}, kDynamic), nullptr, l2);
     EventQueue ev;
     CHECK(holes2.spawn(a, kNoType, units2, ev));
     CHECK(!holes2.spawn(b, kNoType, units2, ev));
@@ -401,7 +234,7 @@ TEST("mission: Wanzenloch Grenzen totalbugs und Höchstzahl des Levels") {
     LevelEntry l3 = test_level();
     l3.unknown_c4 = 0;
     const UnitId c = add_hole_unit(units3, {0, 0, 0});
-    holes3.add(*units3.find(c), site({0, 0, 0}, false), nullptr, l3);
+    holes3.add(*units3.find(c), site({0, 0, 0}, kDynamic), nullptr, l3);
     CHECK(!holes3.spawn(c, kNoType, units3, ev));
 }
 
@@ -413,7 +246,7 @@ TEST("mission: Wanzenloch Tod der Kinder zählt zuerst den Modus ab (ORIGINAL)")
     lvl.bughole_centrebugs = 2;  // Mitte 1
     const auto file = file_of("passive = 5 1000\n");
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, false), &file, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
     EventQueue ev;
     CHECK(holes.spawn(u, kNoType, units, ev));  // Mitte
     CHECK(holes.spawn(u, kNoType, units, ev));  // Modus
@@ -445,7 +278,7 @@ TEST("mission: Wanzenloch Moduswechsel passiv, alarmiert, speziell") {
     Bugholes holes(rand, {}, params);
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, true), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
     Runner r;
     r.run(holes, units, 5);
     const Bughole& h = holes.holes()[0];
@@ -480,9 +313,9 @@ TEST("mission: Wanzenloch Skriptmarke 0x353 setzt den Modus der Löcher mit der 
     // Wie bh_3.txt von C1M2: Startmodus speziell ("special = 0 0" lässt die Zeit der Vorgabe, 20000 ms).
     const auto three = file_of("id = 3\nstartmode = 2\nspecial = 0 0\n");
     const UnitId a = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(a), site({0, 0, 0}, true), &three, lvl);
+    holes.add(*units.find(a), site({0, 0, 0}, kFeature), &three, lvl);
     const UnitId b = add_hole_unit(units, {500, 0, 0});
-    holes.add(*units.find(b), site({500, 0, 0}, true), nullptr, lvl);
+    holes.add(*units.find(b), site({500, 0, 0}, kFeature), nullptr, lvl);
     CHECK(holes.find(a)->mode == HoleMode::Special);
     CHECK_EQ(holes.find(a)->spawn_left_ms, 20000u);
     Runner r;
@@ -512,7 +345,7 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     const LevelEntry lvl = test_level();
     const auto file = file_of("passive = 6 1000\n");
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, false), &file, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
     // Soldat in 30 m (außerhalb der Zone, im Radius 60): Einfluss 2 * (1 - 900/3600) + 1 = 2,5 > Schwelle 1.
     add_soldier(units, {30, 0, 0});
     Runner r;
@@ -538,7 +371,7 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     Bugholes holes2(rand2, {});
     const auto sleepy = file_of("dormant\n");
     const UnitId v = add_hole_unit(units2, {0, 0, 0});
-    holes2.add(*units2.find(v), site({0, 0, 0}, false), &sleepy, lvl);
+    holes2.add(*units2.find(v), site({0, 0, 0}, kDynamic), &sleepy, lvl);
     add_soldier(units2, {5, 0, 0});
     Runner r2;
     r2.run(holes2, units2, 90);
@@ -554,7 +387,7 @@ TEST("mission: Wanzenloch dynamisch bricht nach Alarm aus und erzeugt die Welle"
     MsvcRand rand3(1);
     Bugholes holes3(rand3, {});
     const UnitId w = add_hole_unit(units3, {0, 0, 0});
-    holes3.add(*units3.find(w), site({0, 0, 0}, false), nullptr, lvl);
+    holes3.add(*units3.find(w), site({0, 0, 0}, kDynamic), nullptr, lvl);
     Runner r3;
     r3.run(holes3, units3, 10);
     r3.events.push(EventKind::UnitDamaged, w);
@@ -570,7 +403,7 @@ TEST("mission: Wanzenloch Alarm hält 40 s und fällt dann mit 0,2 je s") {
     const LevelEntry lvl = test_level();
     const auto file = file_of("threshold = 100\n");  // nie ausbrechen
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, false), &file, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), &file, lvl);
     const UnitId s = add_soldier(units, {0, 0, 0});  // Mitte: 2 + 1 = 3
     Runner r;
     r.run(holes, units, 60);
@@ -620,8 +453,8 @@ TEST("mission: Wanzenloch zerstört erzeugt nicht mehr") {
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
     const UnitId v = add_hole_unit(units, {500, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, true), nullptr, lvl);
-    holes.add(*units.find(v), site({500, 0, 0}, true), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kFeature), nullptr, lvl);
+    holes.add(*units.find(v), site({500, 0, 0}, kFeature), nullptr, lvl);
     Runner r;
     r.run(holes, units, 30);
     CHECK_EQ(r.spawned.size(), 2u);
@@ -636,7 +469,7 @@ TEST("mission: Wanzenloch zerstört erzeugt nicht mehr") {
 
     // Gesundheit zählt nur beim Treffer (Nachricht 0x219, L_43a473), nicht in jedem Bild.
     const UnitId w = add_hole_unit(units, {900, 0, 0});
-    holes.add(*units.find(w), site({900, 0, 0}, false), nullptr, lvl);
+    holes.add(*units.find(w), site({900, 0, 0}, kDynamic), nullptr, lvl);
     units.find(w)->health = 0.0f;
     r.run(holes, units, 5);
     CHECK(holes.holes()[2].state == HoleState::Closed);
@@ -734,7 +567,7 @@ TEST("mission: Debug-Befehl bugs mit KI und Wanzenlöchern") {
     holes.set_ai(&ai);
     const LevelEntry lvl = test_level();
     const UnitId u = add_hole_unit(units, {0, 0, 0});
-    holes.add(*units.find(u), site({0, 0, 0}, false), nullptr, lvl);
+    holes.add(*units.find(u), site({0, 0, 0}, kDynamic), nullptr, lvl);
     EventQueue ev;
     CHECK(holes.spawn(u, kNoType, units, ev));
     FrameClock clock;
@@ -825,398 +658,4 @@ TEST("mission: alle Wanzenlöcher der 25 Einsätze werden aus ihren bh-Dateien a
     CHECK_EQ(codes["bughole.designator"], 0);
     CHECK_EQ(kinds[0], 106);
     CHECK_EQ(guessed_features, 108);
-}
-
-TEST("mission: BugholeControl Modus an alle Löcher der Datei-id (Nachricht 0x353)") {
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    // Dynamisch und zu: der Modus bleibt stehen, bis das Skript ihn ändert (die Zone wirkt nur am offenen Loch).
-    const UnitId a = add_hole(holes, units, 0, "id = 3\n");
-    const UnitId b = add_hole(holes, units, 500, "id = 3\n");
-    const UnitId c = add_hole(holes, units, 1000, "");  // ohne Zeile: Datei-id 0
-    Runner r;
-    r.run(holes, units, 3);
-    for (const HoleMode mode : {HoleMode::Special, HoleMode::Alert, HoleMode::Passive}) {
-        r.events.push(control_event(3, static_cast<int32_t>(mode)));
-        r.run(holes, units, 1);
-        CHECK(holes.find(a)->mode == mode);
-        CHECK(holes.find(b)->mode == mode);
-        CHECK(holes.find(c)->mode == HoleMode::Passive);
-    }
-    CHECK_EQ(holes.control(0, static_cast<int32_t>(HoleMode::Special), 0.0f, {}, units, r.events), 1);
-    CHECK(holes.find(c)->mode == HoleMode::Special);
-    CHECK_EQ(holes.control(3, restta::mission::kHoleMsgMode, 1.0f, {}, units, r.events), 2);
-    CHECK(holes.find(a)->mode == HoleMode::Alert);
-    CHECK_EQ(holes.control(3, restta::mission::kHoleMsgMode, 3.0f, {}, units, r.events), 0);  // kein Modus 3
-    CHECK_EQ(holes.control(3, 0x34e, 0.0f, {}, units, r.events), 0);                          // keine Nachricht
-    CHECK_EQ(holes.control(9, restta::mission::kHoleMsgWake, 0.0f, {}, units, r.events), 0);  // keine solche Datei
-    // Nur ein Loch der Datei-id: das zuletzt angelegte (C2M1) bzw. das erste nicht zerstörte (C3M1).
-    CHECK_EQ(holes.control(3, restta::mission::kHoleOnlyLast | 2, 0.0f, {}, units, r.events), 1);
-    CHECK(holes.find(a)->mode == HoleMode::Alert);
-    CHECK(holes.find(b)->mode == HoleMode::Special);
-    CHECK(holes.destroy(a));  // zerstörte Löcher zählen nicht
-    CHECK_EQ(holes.control(3, restta::mission::kHoleOnlyFirst | 2, 0.0f, {}, units, r.events), 1);
-    CHECK(holes.find(b)->mode == HoleMode::Special);
-
-    restta::debug::Registry reg;
-    const restta::debug::Registration keep = holes.register_debug(reg);
-    restta::debug::Output out;
-    (*reg.find("bugs"))(restta::debug::Args{}, out);
-    CHECK_EQ(out.lines().back(), std::string("steuerung: anzahl=10 zuletzt=0x10002 id=3 löcher=1"));
-}
-
-TEST("mission: BugholeControl aktiv, inaktiv, wecken, schlafen, Takt, Zahl, erzeugen, Abbau") {
-    namespace m = restta::mission;
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    const UnitId a = add_hole(holes, units, 0, "id = 2\ndormant\nactivated = false\n");
-    Runner r;
-    const Bughole& h = *holes.find(a);
-    CHECK(!h.active());
-    CHECK(h.dormant());
-    // 0x358 mit 0 (C1M4): wach, aber weder Modus noch Ausbruch.
-    r.events.push(control_event(2, m::kHoleMsgDormant, 0.0f));
-    r.run(holes, units, 1);
-    CHECK(!h.dormant());
-    CHECK(h.mode == HoleMode::Passive);
-    CHECK(h.state == HoleState::Closed);
-    r.events.push(control_event(2, m::kHoleMsgDormant, 1.0f));
-    r.events.push(control_event(2, m::kHoleMsgActivate));
-    r.run(holes, units, 1);
-    CHECK(h.dormant());
-    CHECK(h.active());
-    // 0x346 und 0x345 setzen Zahl und Takt des Modus speziell, 0x344 weckt: speziell, Ausbruch, neuer Takt.
-    r.events.push(control_event(2, m::kHoleMsgCount, 20.0f));
-    r.events.push(control_event(2, m::kHoleMsgTime, 1000.0f));
-    r.events.push(control_event(2, m::kHoleMsgWake));
-    r.run(holes, units, 1);
-    CHECK(!h.dormant());
-    CHECK(h.mode == HoleMode::Special);
-    CHECK(h.state == HoleState::Erupting);
-    CHECK_EQ(h.mode_count[2], 20);
-    CHECK_EQ(h.mode_time_ms[2], 1000);
-    CHECK(h.spawn_left_ms <= 1000u);
-    r.events.push(control_event(2, m::kHoleMsgTime, 250.0f));  // im laufenden Modus: Zeitgeber neu
-    r.run(holes, units, 1);
-    CHECK(h.spawn_left_ms <= 250u);
-    // 0x341 mit Typ (C2M4: Krieger), ohne Typ nach den Regeln.
-    const size_t before = r.spawned.size();
-    r.events.push(control_event(2, m::kHoleMsgSpawn, 0x13));
-    r.run(holes, units, 1);
-    REQUIRE(r.spawned.size() == before + 1);
-    CHECK_EQ(r.spawned.back().a, 0x13);
-    r.events.push(control_event(2, m::kHoleMsgDeactivate));
-    r.run(holes, units, 1);
-    CHECK(!h.active());
-    r.events.push(control_event(2, m::kHoleMsgDestroy));
-    r.run(holes, units, 1);
-    CHECK(h.state == HoleState::Destroyed);
-}
-
-TEST("mission: BugholeControl unverwundbar (0x35b) und Schutz nach 0x21a") {
-    namespace m = restta::mission;
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    const UnitId a = add_hole(holes, units, 0, "id = 2\n", true);  // Feature: offen und verwundbar
-    CHECK(!invulnerable(units, a));
-    CHECK(!m::hole_immune(*holes.find(a)));
-    Runner r;
-    r.events.push(control_event(2, m::kHoleMsgImmune, 1.0f));
-    r.run(holes, units, 1);
-    CHECK(invulnerable(units, a));
-    CHECK(m::hole_immune(*holes.find(a)));
-    r.events.push(control_event(2, m::kHoleMsgImmune, 0.0f));
-    r.run(holes, units, 1);
-    CHECK(!invulnerable(units, a));
-    // Ein Schutz, den ein Skript an der Einheit setzt, bleibt stehen.
-    units.find(a)->flags |= restta::game::units::UnitInvulnerable;
-    r.run(holes, units, 2);
-    CHECK(invulnerable(units, a));
-
-    // Erzeugungspunkt: unsichtbar, nicht wählbar, geschützt. Königin: geschützt. Zu ohne Schalter: verwundbar.
-    const UnitId s = add_hole(holes, units, 100, "spawning_point\n");
-    const UnitId q = add_hole(holes, units, 200, "queen\n");
-    const UnitId d = add_hole(holes, units, 300, "");
-    CHECK(units.find(s)->has(restta::game::units::UnitHidden));
-    CHECK(units.find(s)->has(restta::game::units::UnitNoSelect));
-    CHECK(invulnerable(units, s));
-    CHECK(invulnerable(units, q));
-    CHECK(!units.find(q)->has(restta::game::units::UnitHidden));
-    CHECK(!invulnerable(units, d));
-    CHECK(m::hole_immune(*holes.find(d)));  // das Original nähme hier keinen Schaden (ABWEICHUNG der Vorgabe)
-
-    // Mit shield_closed wie im Original: geschützt, solange das Loch nicht offen ist.
-    UnitList units2;
-    MsvcRand rand2(1);
-    m::BugholeParams params;
-    params.shield_closed = true;
-    Bugholes closed(rand2, {}, params);
-    const UnitId c = add_hole(closed, units2, 0, "id = 1\n");
-    CHECK(invulnerable(units2, c));
-    Runner r2;
-    r2.events.push(control_event(1, m::kHoleMsgWake));
-    r2.run(closed, units2, 30);
-    CHECK(closed.find(c)->state == HoleState::Erupting);
-    CHECK(invulnerable(units2, c));
-    r2.run(closed, units2, 90);
-    CHECK(closed.find(c)->state == HoleState::Open);
-    CHECK(!invulnerable(units2, c));
-}
-
-TEST("mission: Tanker-Loch bringt beim Ausbruch einen Tanker mit, 0x35e schickt ihn los (fn_43c3a0)") {
-    namespace m = restta::mission;
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    const UnitId a = add_hole(holes, units, 0, "id = 11\ntanker_hole\ndormant\n");
-    Runner r;
-    r.run(holes, units, 5);
-    CHECK_EQ(holes.find(a)->tanker, kNoUnit);
-    r.events.push(control_event(11, m::kHoleMsgWake));
-    r.run(holes, units, 1);
-    const Bughole& h = *holes.find(a);
-    REQUIRE(h.tanker != kNoUnit);
-    const Unit* t = units.find(h.tanker);
-    REQUIRE(t != nullptr);
-    CHECK_EQ(t->type, m::kTankerBugType);
-    CHECK_EQ(t->owner, a);
-    CHECK_NEAR(t->position.x, 16.0, 1e-5);  // Loch + Richtung (1, 0, 0) * 16
-    CHECK_EQ(h.centre_alive, 1);            // Kind wie jeder andere Bug (0x34d)
-    CHECK_EQ(holes.alive_bugs(), 1);
-    REQUIRE(r.spawned.size() == 1);
-    CHECK_EQ(r.spawned[0].unit, h.tanker);
-    r.events.push(control_event(11, m::kHoleMsgWake));  // offen bzw. ausbrechend: kein zweiter
-    r.run(holes, units, 200);
-    int tankers = 0;
-    units.for_each([&](const Unit& u) { tankers += u.type == m::kTankerBugType; });
-    CHECK_EQ(tankers, 1);
-
-    r.events.push(control_event(11, m::kHoleMsgTankerTo, 0.0f, {40, 7, 0}));
-    r.run(holes, units, 1);
-    const Unit* moved = units.find(h.tanker);
-    CHECK(moved->order.kind == restta::game::units::OrderKind::Move);
-    CHECK_NEAR(moved->order.point.y, 7.0, 0.0);
-
-    // Ohne den Schalter bleibt es beim doppelten Abstand der Bugs.
-    UnitList units2;
-    MsvcRand rand2(1);
-    m::BugholeParams params;
-    params.tanker_bug = false;
-    Bugholes off(rand2, {}, params);
-    const UnitId b = add_hole(off, units2, 0, "id = 1\ntanker_hole\nerupted\n");
-    Runner r2;
-    r2.run(off, units2, 2);
-    CHECK_EQ(off.find(b)->tanker, kNoUnit);
-}
-
-TEST("mission: Marken je Level wirken wie BugholeControl (bis zur Integration von Welle 10)") {
-    namespace m = restta::mission;
-    const auto sleeping = [](Bugholes& holes, UnitList& units, float x, int id) {
-        const std::string text = "id = " + std::to_string(id) + "\ndormant\nactivated = false\n";
-        return add_hole(holes, units, x, text.c_str());
-    };
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    const UnitId two = sleeping(holes, units, 0, 2);
-    const UnitId two_b = sleeping(holes, units, 100, 2);
-    const UnitId three = sleeping(holes, units, 200, 3);
-    const UnitId four = sleeping(holes, units, 300, 4);
-    const UnitId none = add_hole(holes, units, 400, "");
-    Runner r;
-    const auto send = [&](const char* text, int32_t a, int32_t b = 0, float value = 0.0f) {
-        r.events.push(mark_event(text, a, b, value));
-        r.run(holes, units, 1);
-    };
-    send("c1m4_bugholes", 0x358, 2);  // a = Nachricht, b = Datei-id; 0x358 mit 0
-    CHECK(!holes.find(two)->dormant());
-    CHECK(!holes.find(two_b)->dormant());
-    CHECK(holes.find(three)->dormant());
-    send("c1m5_bugholes", 0x35b, 2, 1.0f);
-    CHECK(invulnerable(units, two));
-    CHECK(invulnerable(units, two_b));
-    send("c1m5_bugholes", 0x344, 3);
-    send("c1m5_bugholes", 0x342, 3);
-    CHECK(holes.find(three)->active());
-    CHECK(holes.find(three)->mode == HoleMode::Special);
-    CHECK(holes.find(three)->state == HoleState::Erupting);
-    // C1M6: a = Datei-id mit b = 1 wecken und aktivieren, id 4 dazu ein Tanker am Loch (0x113 Typ 0x19).
-    send("c1m6_bugholes", 4, 1);
-    CHECK(holes.find(four)->active());
-    CHECK(holes.find(four)->state == HoleState::Erupting);
-    int tankers = 0;
-    units.for_each([&](const Unit& u) {
-        if (u.type != m::kTankerBugType) return;
-        ++tankers;
-        CHECK_NEAR(u.position.x, 300.0, 0.0);
-        CHECK_NEAR(std::cos(u.yaw), -1.0, 1e-5);  // Blick zum Ursprung der Karte (ORIGINAL)
-        CHECK_EQ(u.owner, kNoUnit);
-    });
-    CHECK_EQ(tankers, 1);
-    // a = 0, b = 2: 0x35c an die Löcher 0 und 1, ihre Bugs laufen zurück.
-    CHECK(holes.spawn(none, 0x1a, units, r.events));
-    const UnitId bug = holes.find(none)->children[0].unit;
-    send("c1m6_bugholes", 0, 2);
-    CHECK(units.find(bug)->order.kind == restta::game::units::OrderKind::Move);
-    CHECK_NEAR(units.find(bug)->order.point.x, 400.0, 0.0);
-
-    // C2: a = Datei-id, b = Nachricht; C2M1 kennt je Datei-id nur ein Loch (das zuletzt angelegte). C2M7: nur die
-    // Nachricht, Datei-id 2.
-    send("c2m1_bughole", 2, 0x342);
-    CHECK(!holes.find(two)->active());
-    CHECK(holes.find(two_b)->active());
-    send("c2m3_bughole", 2, 0x342);
-    CHECK(holes.find(two)->active());
-    send("c2m3_bughole", 2, 0x343);
-    CHECK(!holes.find(two_b)->active());
-    send("c2m3_bughole", 2, 0x342);
-    send("c2m4_bughole", 2, 0x344);
-    CHECK(holes.find(two)->mode == HoleMode::Special);
-    holes.set_mode_by_id(2, HoleMode::Passive);
-    send("c2m7_bughole", 0x344);
-    CHECK(holes.find(two)->mode == HoleMode::Special);
-    // C3M1: a = Nachricht, b = Datei-id, nur das erste Loch.
-    send("c2m3_bughole", 2, 0x343);
-    send("c3m1_bugholes", 0x342, 2);
-    CHECK(holes.find(two)->active());
-    CHECK(!holes.find(two_b)->active());
-    // C3M2: nur die Nachricht an das Loch ohne Zeile "id".
-    send("c3m2_bugholes", 0x343);
-    CHECK(!holes.find(none)->active());
-    // Fremde Marken bleiben ohne Wirkung.
-    send("c2m1_door", 2, 0x343);
-    CHECK(holes.find(two)->active());
-}
-
-TEST("mission: Marken an ein einzelnes Loch (c3m3_hole) und an eines der Consort-Löcher (c3m4_consort_spawn)") {
-    namespace m = restta::mission;
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    const UnitId student = add_hole(holes, units, 0, "id = 2\ndormant\nactivated = false\n");
-    const UnitId other = add_hole(holes, units, 100, "id = 2\ndormant\nactivated = false\n");
-    Runner r;
-    const auto single = [&](UnitId hole, int32_t a, int32_t b = 0, float value = 0.0f) {
-        auto e = mark_event("c3m3_hole", a, b, value);
-        e.unit = hole;
-        r.events.push(std::move(e));
-        r.run(holes, units, 1);
-    };
-    // Neue Datei-id: die Welle an die id 2 geht danach an dem Loch vorbei.
-    single(student, 0, 5);
-    CHECK_EQ(holes.find(student)->id, 5);
-    r.events.push(control_event(2, m::kHoleMsgActivate));
-    r.run(holes, units, 1);
-    CHECK(!holes.find(student)->active());
-    CHECK(holes.find(other)->active());
-    single(student, m::kHoleMsgActivate);
-    CHECK(holes.find(student)->active());
-    CHECK(!holes.find(student)->dormant());
-    CHECK(holes.find(student)->mode == HoleMode::Special);
-    const size_t before = r.spawned.size();
-    single(student, m::kHoleMsgSpawn, 2, 0x1a);
-    REQUIRE(r.spawned.size() == before + 2);
-    CHECK_EQ(r.spawned.back().a, 0x1a);
-    CHECK_EQ(r.spawned.back().other, student);
-
-    // Consort: nur eines der höchstens drei ersten Löcher mit der Datei-id 5.
-    const UnitId five = add_hole(holes, units, 200, "id = 5\n");
-    const UnitId six = add_hole(holes, units, 300, "id = 5\n");
-    const UnitId fourth = add_hole(holes, units, 400, "id = 5\n");
-    const size_t spawned = r.spawned.size();
-    for (int i = 0; i < 12; ++i) {
-        r.events.push(mark_event("c3m4_consort_spawn", 0));
-        r.run(holes, units, 1);
-    }
-    REQUIRE(r.spawned.size() == spawned + 12);
-    for (size_t i = spawned; i < r.spawned.size(); ++i) {
-        CHECK_EQ(r.spawned[i].a, static_cast<int32_t>(m::kConsortBugType));
-        CHECK(r.spawned[i].other == student || r.spawned[i].other == five || r.spawned[i].other == six);
-    }
-    CHECK_EQ(holes.find(fourth)->spawned, 0);
-}
-
-TEST("mission: C1M2 Datei-id 3 ist ein Loch, bh_sample.txt keins (fünf Löcher)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const restta::files::FileSystem fs(dir);
-    const MissionNet net = load_mission_net(fs, "C1M2");
-    CHECK_EQ(net.nodes, 5);  // "5 Bugholes": bh_sample.txt hat keinen Knoten (13.57 d)
-    const LevelEntry* lvl = nullptr;
-    for (const LevelEntry& l : restta::mission::level_table())
-        if (l.name == "C1M2") lvl = &l;
-    REQUIRE(lvl != nullptr);
-    restta::mission::BugholeParams params;
-    params.is_feature = restta::mission::bughole_feature_check(net.map);
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {}, params);
-    CHECK_EQ(holes.create(net.mesh, net.files, *lvl, units, nullptr, nullptr), 5);
-    const Bughole* three = nullptr;
-    for (const Bughole& h : holes.holes()) {
-        CHECK(h.id == 0 || h.id == 3);
-        if (h.id == 3) three = &h;
-    }
-    REQUIRE(three != nullptr);
-    CHECK_EQ(three->note, std::string("3"));
-    CHECK(three->mode == HoleMode::Special);
-    Runner r;
-    CHECK_EQ(holes.control(3, 1, 0.0f, {}, units, r.events), 1);  // computer_state3_send_353_4b2d30
-    CHECK(three->mode == HoleMode::Alert);
-}
-
-TEST("mission: C2M1 Löcher nach Datei-id, Erzeugungspunkte und Tanker-Welle") {
-    namespace m = restta::mission;
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const restta::files::FileSystem fs(dir);
-    const MissionNet net = load_mission_net(fs, "C2M1");
-    const LevelEntry* lvl = nullptr;
-    for (const LevelEntry& l : restta::mission::level_table())
-        if (l.name == "C2M1") lvl = &l;
-    REQUIRE(lvl != nullptr);
-    m::BugholeParams params;
-    params.is_feature = m::bughole_feature_check(net.map);
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {}, params);
-    // 19 Knoten, 13 bh-Dateien: mehrere Knoten teilen sich T_1, 2_2, 4_1 und 5_1; für 2_1 (id 5) gibt es keinen
-    // Knoten, die Nachrichten an die Datei-id 5 treffen niemanden.
-    CHECK_EQ(holes.create(net.mesh, net.files, *lvl, units, nullptr, nullptr), 19);
-    std::map<int, int> by_id;
-    for (const Bughole& h : holes.holes()) ++by_id[h.id];
-    const std::map<int, int> expected{{0, 3}, {1, 1}, {2, 1}, {3, 1},  {4, 1},  {6, 2},
-                                      {7, 1}, {8, 1}, {9, 1}, {10, 3}, {11, 1}, {12, 3}};
-    CHECK(by_id == expected);
-    for (const Bughole& h : holes.holes()) {
-        const bool point = h.id >= 1 && h.id <= 4;  // bh_1_1 bis bh_1_4
-        CHECK((h.kind == HoleKind::SpawningPoint) == point);
-        CHECK(units.find(h.unit)->has(restta::game::units::UnitHidden) == point);
-    }
-    // Create des Skripts: 1 bis 4 aus; third_wave: 10 bis 12 wecken und aktivieren.
-    Runner r;
-    for (int id = 1; id <= 4; ++id) r.events.push(control_event(id, m::kHoleMsgDeactivate));
-    r.run(holes, units, 1);
-    for (const Bughole& h : holes.holes())
-        if (h.kind == HoleKind::SpawningPoint) CHECK(!h.active());
-    for (int id = 10; id <= 12; ++id) {
-        r.events.push(control_event(id, m::kHoleMsgWake));
-        r.events.push(control_event(id, m::kHoleMsgActivate));
-    }
-    r.run(holes, units, 1);
-    const Bughole* tanker_hole = nullptr;
-    for (const Bughole& h : holes.holes())
-        if (h.id == 11) tanker_hole = &h;
-    REQUIRE(tanker_hole != nullptr);
-    CHECK(restta::files::iequals(tanker_hole->note, "t_2"));
-    REQUIRE(tanker_hole->tanker != kNoUnit);
-    CHECK_EQ(units.find(tanker_hole->tanker)->type, m::kTankerBugType);
-    const restta::nav::NodeIndex ss13 = net.mesh.find_by_note("SS13");
-    REQUIRE(ss13 != restta::nav::kNoIndex);
-    r.events.push(control_event(11, m::kHoleMsgTankerTo, 0.0f, net.mesh.nodes()[ss13].pos));
-    r.run(holes, units, 1);
-    CHECK(units.find(tanker_hole->tanker)->order.kind == restta::game::units::OrderKind::Move);
 }

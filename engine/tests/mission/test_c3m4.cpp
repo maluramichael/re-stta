@@ -31,7 +31,8 @@ struct Run : chaptertest::Run<C3m4Script> {
         for (int i = 0; i < 2; ++i) plasma.push_back(add(v.plasma_type, {200, 200, 20}, UnitKind::Bug, Side::Computer));
         for (int i = 0; i < 8; ++i)
             consort.push_back(add(v.consort_type, {950, 250, 50}, UnitKind::Bug, Side::Computer));
-        guard = add(122, {405, 300, 40}, UnitKind::Soldier, Side::Human, "SB16");
+        guard = add(122, {405, 300, 40}, UnitKind::Soldier, Side::Human);
+        unit(guard).label = "SB16";
         create();
         step();
     }
@@ -123,14 +124,14 @@ TEST("mission: C3M4 Niederlagen: Cheng tot bzw. alle Consorts tot") {
         Run r;
         r.killed(r.script.cheng());
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-        CHECK_EQ(r.host.status_.result_line, c3m4_values().cheng_dead_line);
+        CHECK_EQ(r.host.status().result_line, c3m4_values().cheng_dead_line);
     }
     Run r;
     r.to_cheng();
     r.node("SS3", r.script.cheng());
     for (const UnitId c : r.consort) r.killed(c);
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m4_values().consorts_dead_line);
+    CHECK_EQ(r.host.status().result_line, c3m4_values().consorts_dead_line);
 }
 
 TEST("mission: C3M4 Tabellen gegen die Exe") {

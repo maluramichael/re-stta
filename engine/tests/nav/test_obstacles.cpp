@@ -48,17 +48,17 @@ TEST("nav: Hinderniskugel schiebt um die halbe Überlappung von der Mitte weg") 
     const NavMesh mesh = s.build();
     CHECK_EQ(mesh.sphere_nodes().size(), size_t{1});
     // R = 1, r = 4, d = 3: Überlappung 2, Schub 1 von der Mitte weg.
-    const ObstacleRepel r = obstacle_repel(mesh, {0, 0, 0}, 1.0f, false);
+    const ObstacleRepel r = obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Other);
     CHECK_EQ(r.count, 1);
     CHECK_NEAR(r.push.x, -1.0, 1e-5);
     CHECK_NEAR(r.push.y, 0.0, 1e-6);
     CHECK_EQ(r.push.z, 0.0f);
     CHECK_EQ(r.last, 0u);
     // Berührung (d = R + r) und weiter weg: nichts.
-    CHECK_EQ(obstacle_repel(mesh, {-2, 0, 0}, 1.0f, false).count, 0);
-    CHECK_EQ(obstacle_repel(mesh, {-3, 0, 0}, 1.0f, false).count, 0);
+    CHECK_EQ(obstacle_repel(mesh, {-2, 0, 0}, 1.0f, Walker::Other).count, 0);
+    CHECK_EQ(obstacle_repel(mesh, {-3, 0, 0}, 1.0f, Walker::Other).count, 0);
     // Genau auf der Mitte schiebt die Kugel nicht (d == 0).
-    CHECK_EQ(obstacle_repel(mesh, {3, 0, 0}, 1.0f, false).count, 0);
+    CHECK_EQ(obstacle_repel(mesh, {3, 0, 0}, 1.0f, Walker::Other).count, 0);
     CHECK_EQ(obstacles_in_range(mesh, {3, 0, 0}, 1.0f).size(), size_t{1});
 }
 
@@ -67,12 +67,12 @@ TEST("nav: Hinderniskugel rechnet in 3D und schiebt nur in der Ebene") {
     s.add({3, 0, 4}, 5.0f);
     const NavMesh mesh = s.build();
     // d = 5 (3-4-5), R = 1: Faktor (5 - 1 - 5) * 0,5 / 5 = -0,1 auf (3, 0).
-    const ObstacleRepel r = obstacle_repel(mesh, {0, 0, 0}, 1.0f, false);
+    const ObstacleRepel r = obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Other);
     CHECK_EQ(r.count, 1);
     CHECK_NEAR(r.push.x, -0.3, 1e-5);
     CHECK_EQ(r.push.z, 0.0f);
     // Weit darüber: die Kugel reicht nicht herauf.
-    CHECK_EQ(obstacle_repel(mesh, {3, 0, 11}, 1.0f, false).count, 0);
+    CHECK_EQ(obstacle_repel(mesh, {3, 0, 11}, 1.0f, Walker::Other).count, 0);
 }
 
 TEST("nav: Bugs übergehen Kugeln mit Notiz BUG, Soldaten nicht; dynamische Objekte zählen") {
@@ -82,19 +82,19 @@ TEST("nav: Bugs übergehen Kugeln mit Notiz BUG, Soldaten nicht; dynamische Obje
     NavMesh mesh = s.build();
     CHECK(bugs_ignore_obstacle(mesh.node(0)));
     CHECK(!bugs_ignore_obstacle(mesh.node(1)));
-    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, false).count, 2);
-    const ObstacleRepel bug = obstacle_repel(mesh, {0, 0, 0}, 1.0f, true);
+    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Other).count, 2);
+    const ObstacleRepel bug = obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Bug);
     CHECK_EQ(bug.count, 1);
     CHECK(bug.push.y > 0.0f);
     // Wie net_object_add_489930: ein Wanzenloch zur Laufzeit, danach wieder weg.
     const NodeIndex hole = mesh.add_dynamic_object({3, 0, 0}, 4.0f, "BUG");
-    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, false).count, 3);
-    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, true).count, 1);
+    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Other).count, 3);
+    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Bug).count, 1);
     const NodeIndex bomb = mesh.add_dynamic_object({-3, 0, 0}, 4.0f, "BOMB");
-    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, true).count, 2);
+    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Bug).count, 2);
     CHECK(mesh.remove_dynamic_object(hole));
     CHECK(mesh.remove_dynamic_object(bomb));
-    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, false).count, 2);
+    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Other).count, 2);
 }
 
 TEST("nav: höchstens 20 Hinderniskugeln je Abfrage") {
@@ -102,7 +102,7 @@ TEST("nav: höchstens 20 Hinderniskugeln je Abfrage") {
     for (int i = 0; i < 30; ++i) s.add({0.1f * static_cast<float>(i + 1), 0, 0}, 5.0f);
     const NavMesh mesh = s.build();
     CHECK_EQ(obstacles_in_range(mesh, {0, 0, 0}, 1.0f).size(), kMaxObstacleHits);
-    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, false).count, static_cast<int>(kMaxObstacleHits));
+    CHECK_EQ(obstacle_repel(mesh, {0, 0, 0}, 1.0f, Walker::Other).count, static_cast<int>(kMaxObstacleHits));
 }
 
 TEST("nav: Hinderniskugeln der Installation sind die Typ-2-Knoten (C1M2, C1M3, C1M7)") {
@@ -127,7 +127,7 @@ TEST("nav: Hinderniskugeln der Installation sind die Typ-2-Knoten (C1M2, C1M3, C
             // Die Kugel wird an ihrem Rand gefunden und schiebt nach außen.
             const vec3 c = mesh.node(n).pos;
             const float edge = mesh.node(n).radius + 0.5f;
-            const ObstacleRepel r = obstacle_repel(mesh, {c.x + edge, c.y, c.z}, 1.1f, false);
+            const ObstacleRepel r = obstacle_repel(mesh, {c.x + edge, c.y, c.z}, 1.1f, Walker::Other);
             CHECK(r.count >= 1);
             if (mesh.region_at(c)) ++in_region;
         }

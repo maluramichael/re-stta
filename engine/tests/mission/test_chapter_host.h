@@ -9,13 +9,12 @@
 
 #include "core/files.h"
 #include "core/random.h"
-#include "exe_image.h"
 #include "mission/level_table.h"
 #include "mission/retrieval.h"
 #include "mission/script.h"
 #include "mission/scripts/chapter_script.h"
-#include "nav/nav_file.h"
 #include "nav/nav_mesh.h"
+#include "test_chapter_tables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -97,7 +96,8 @@ public:
     }
     void play_music(int track) override { music.push_back(track); }
     void play_effect(int effect, std::optional<vec3>) override { effects.push_back(effect); }
-    void camera_move(vec3, vec3, vec3, vec3, float seconds) override { camera_moves.push_back(seconds); }
+    // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle mission::ScriptHost
+    void camera_move(vec3, vec3, vec3, vec3, float duration) override { camera_moves.push_back(duration); }
     void camera_release() override { ++camera_releases; }
     void set_hud_enabled(uint32_t b) override { status_.hud_enabled = b; }
     void log(std::string_view line) override { lines.emplace_back(line); }
@@ -111,11 +111,6 @@ public:
         return with_locale ? "L" + std::to_string(line) : std::string();
     }
 
-    mission::LevelEntry level_{};
-    restta::game::units::UnitList units_;
-    restta::game::EventQueue events_;
-    restta::MsvcRand rng_{1};
-    mission::MissionStatus status_;
     nav::NavMesh* mesh = nullptr;
     bool with_locale = false;
     std::map<std::string, vec3> nodes;
@@ -134,7 +129,23 @@ public:
     mission::MissionOutcome outcome = mission::MissionOutcome::Running;
     std::string outcome_reason;
     int finish_calls = 0;
+
+private:
+    mission::LevelEntry level_{};
+    restta::game::units::UnitList units_;
+    restta::game::EventQueue events_;
+    restta::MsvcRand rng_{1};
+    mission::MissionStatus status_;
 };
+
+inline GameEvent event_of(EventKind kind, UnitId unit = kNoUnit, int32_t a = 0, int32_t b = 0) {
+    GameEvent e;
+    e.kind = kind;
+    e.unit = unit;
+    e.a = a;
+    e.b = b;
+    return e;
+}
 
 // Ein Lauf: Strike-Team mit Leutnant und weiteren Soldaten, Ticks zu 1/30 s. Hält fest, was das Skript an Abspieler,
 // Rückholung, Wanzenlöcher und Integration schickt.
@@ -162,13 +173,13 @@ struct Run {
             u.flags = restta::game::units::UnitStrikeTeam | (i == 0 ? restta::game::units::UnitLeader : 0u);
             u.platoon_slot = 36 + i;
             u.place({at.x + static_cast<float>(i), at.y, at.z}, 0);
-            team.push_back(host.units_.add(u));
+            team.push_back(host.units().add(u));
         }
         lt = team.front();
         if (team.size() > 1) trooper = team[1];
     }
     void create() {
-        cursor = host.events_.next_seq();
+        cursor = host.events().next_seq();
         script.create(host);
         collect();
     }
@@ -177,62 +188,51 @@ struct Run {
         make_team({500.0f, 500.0f, 20.0f}, soldiers);
         create();
     }
+    // Der Sammler zu einer Art von Ereignis; leer für Arten, die die Tests nicht auswerten.
+    std::vector<GameEvent>* bucket_of(EventKind kind) {
+        switch (kind) {
+            case EventKind::ScriptSignal:
+                return &signals;
+            case EventKind::SequenceStart:
+                return &starts;
+            case EventKind::RetrievalZone:
+                return &zones;
+            case EventKind::BugholeControl:
+                return &holes;
+            case EventKind::SequenceAttach:
+            case EventKind::SequenceDetach:
+            case EventKind::SequenceRate:
+            case EventKind::HudSpecialMode:
+            case EventKind::UnitControl:
+                return &others;
+            default:
+                return nullptr;
+        }
+    }
     void collect() {
-        host.events_.read(cursor, [&](const GameEvent& e) {
-            switch (e.kind) {
-                case EventKind::ScriptSignal:
-                    signals.push_back(e);
-                    break;
-                case EventKind::SequenceStart:
-                    starts.push_back(e);
-                    break;
-                case EventKind::RetrievalZone:
-                    zones.push_back(e);
-                    break;
-                case EventKind::BugholeControl:
-                    holes.push_back(e);
-                    break;
-                case EventKind::SequenceAttach:
-                case EventKind::SequenceDetach:
-                case EventKind::SequenceRate:
-                case EventKind::HudSpecialMode:
-                case EventKind::UnitControl:
-                    others.push_back(e);
-                    break;
-                default:
-                    break;
-            }
+        host.events().read(cursor, [&](const GameEvent& e) {
+            if (std::vector<GameEvent>* bucket = bucket_of(e.kind)) bucket->push_back(e);
         });
     }
+    void tick_once() {
+        host.events().begin_tick(++tick_no);
+        script.tick(host, kTick);
+        collect();
+    }
     void step(int n = 1) {
-        for (int i = 0; i < n; ++i) {
-            host.events_.begin_tick(++tick_no);
-            script.tick(host, kTick);
-            collect();
-        }
+        for (int i = 0; i < n; ++i) tick_once();
     }
     // Mindestens s Sekunden (ein Tick Reserve).
     void seconds(double s) { step(static_cast<int>(std::lround(s * 30.0)) + 1); }
     void push(GameEvent e) {
-        host.events_.push(std::move(e));
+        host.events().push(std::move(e));
         step();
     }
-    void push(EventKind kind, UnitId unit = kNoUnit, int32_t a = 0, int32_t b = 0) {
-        GameEvent e;
-        e.kind = kind;
-        e.unit = unit;
-        e.a = a;
-        e.b = b;
-        push(e);
-    }
+    void push(EventKind kind, UnitId unit = kNoUnit, int32_t a = 0, int32_t b = 0) { push(event_of(kind, unit, a, b)); }
     void signal(std::string_view text, int32_t a = 0, UnitId unit = kNoUnit, int32_t b = 0) {
-        GameEvent e;
-        e.kind = EventKind::ScriptSignal;
+        GameEvent e = event_of(EventKind::ScriptSignal, unit, a, b);
         e.text = std::string(text);
-        e.a = a;
-        e.b = b;
-        e.unit = unit;
-        push(e);
+        push(std::move(e));
     }
     void node(std::string_view note, UnitId unit) {
         signal(std::string(mission::kSignalNodePrefix) + std::string(note), 0, unit);
@@ -240,42 +240,37 @@ struct Run {
     void landed() { push(EventKind::DropshipLanded); }
     // Tod wie die Waffen: Flag UnitDead und UnitKilled mit dem Typ in a.
     void killed(UnitId unit) {
-        Unit* u = host.units_.find(unit);
+        Unit* u = host.units().find(unit);
         REQUIRE(u != nullptr);
         const int32_t type = static_cast<int32_t>(u->type);
         u->flags |= restta::game::units::UnitDead;
         push(EventKind::UnitKilled, unit, type);
     }
     // Neue Einheit der Gegenseite bzw. eines Neutralen (Platzierung, Wanzenloch).
-    UnitId add(int type, vec3 pos, UnitKind kind = UnitKind::Structure, Side side = Side::Computer,
-               std::string label = {}) {
+    UnitId add(int type, vec3 pos, UnitKind kind = UnitKind::Structure, Side side = Side::Computer) {
         Unit u;
         u.type = static_cast<TypeId>(type);
         u.kind = kind;
         u.side = side;
-        u.label = std::move(label);
         u.place(pos, 0);
-        return host.units_.add(u);
+        return host.units().add(u);
     }
     Unit& unit(UnitId id) {
-        Unit* u = host.units_.find(id);
+        Unit* u = host.units().find(id);
         REQUIRE(u != nullptr);
         return *u;
     }
-    // ---------------------------------------------------------------- Dialoge, Sequenzen
+    // Dialoge, Sequenzen
     // Ende des zuletzt gespielten Dialogs mit dieser Nummer (Sprechkopf bzw. 13.11).
     void dialogue_done(int number) {
         REQUIRE(std::count(host.dialogues.begin(), host.dialogues.end(), number) > 0);
-        GameEvent e;
-        e.kind = EventKind::DialogueFinished;
-        e.a = number;
+        GameEvent e = event_of(EventKind::DialogueFinished, kNoUnit, number);
         e.text = host.dialogue_names[number];
-        push(e);
+        push(std::move(e));
     }
     const GameEvent* started(int id) const {
-        for (auto it = starts.rbegin(); it != starts.rend(); ++it)
-            if (it->a == id) return &*it;
-        return nullptr;
+        const auto it = std::find_if(starts.rbegin(), starts.rend(), [&](const GameEvent& e) { return e.a == id; });
+        return it == starts.rend() ? nullptr : &*it;
     }
     int start_count(int id) const {
         return static_cast<int>(
@@ -287,16 +282,14 @@ struct Run {
     // Ende einer laufenden Sequenz wie der Abspieler: dieselbe Kennung, derselbe Pfad, genau einmal.
     void end_sequence(int id) {
         REQUIRE(running(id));
-        GameEvent e;
-        e.kind = EventKind::SequenceEnded;
-        e.a = id;
+        GameEvent e = event_of(EventKind::SequenceEnded, kNoUnit, id);
         e.text = started(id)->text;
         ended.push_back(id);
-        push(e);
+        push(std::move(e));
     }
     // Nachricht eines Objekts einer Sequenz an die Mission.
     void message(int32_t number, UnitId unit = kNoUnit) { push(EventKind::SequenceMessage, unit, number); }
-    // ---------------------------------------------------------------- Rückholung
+    // Rückholung
     int zone_count(mission::RetrievalAction a, std::string_view note) const {
         return static_cast<int>(std::count_if(zones.begin(), zones.end(), [&](const GameEvent& e) {
             return e.a == static_cast<int32_t>(a) && files::iequals(e.text, note);
@@ -309,7 +302,7 @@ struct Run {
     }
     // Einsteigen: die Rückholung verbirgt die Einheit und meldet UnitRetrieved.
     void retrieve(UnitId unit) {
-        Unit* u = host.units_.find(unit);
+        Unit* u = host.units().find(unit);
         REQUIRE(u != nullptr);
         u->flags |= restta::game::units::UnitHidden | restta::game::units::UnitNoSelect;
         push(EventKind::UnitRetrieved, unit, 0);
@@ -321,7 +314,7 @@ struct Run {
     }
     std::vector<UnitId> team_outside() {
         std::vector<UnitId> ids;
-        host.units_.for_each([&](const Unit& u) {
+        host.units().for_each([&](const Unit& u) {
             if (mission::scripts::chapter_team_member(u) && !u.has(restta::game::units::UnitHidden))
                 ids.push_back(u.id);
         });
@@ -334,7 +327,7 @@ struct Run {
     void retrieve_team() {
         for (const UnitId id : team_outside()) retrieve(id);
     }
-    // ---------------------------------------------------------------- Zählen
+    // Zählen
     int count_line(std::string_view line) const {
         return static_cast<int>(std::count(host.lines.begin(), host.lines.end(), std::string(line)));
     }
@@ -354,84 +347,6 @@ struct Run {
         return std::count(host.objectives.begin(), host.objectives.end(), line) > 0;
     }
 };
-
-// ---------------------------------------------------------------- Datentests
-
-// Die Datei führt die Kamera: Komponente "Camera" bzw. "CAM" mit Befehl 1 und Wert 1, wie die Tests von C1M4 und C1M1C
-// (13.34 b).
-inline bool sse_camera_on(std::string_view text) {
-    bool camera = false;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        std::string_view line = text.substr(pos, end - pos);
-        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-        if (!line.empty() && line.front() == '[') {
-            camera = false;
-        } else if (line.substr(0, 5) == "Name=") {
-            camera = line.substr(5) == "Camera" || line.substr(5) == "CAM";
-        } else if (camera && !line.empty() && line.front() == 'N') {
-            const size_t eq = line.find('=');
-            if (eq != std::string_view::npos && line.substr(eq + 1) == "1 1") return true;
-        }
-        pos = end + 1;
-    }
-    return false;
-}
-
-// Dialogtabelle gegen die Exe: erste 24 Byte, Ende {-1, -1, 0} nach lines Zeilen.
-inline void check_dialogues(const test::ExeImage& exe, std::span<const mission::scripts::ChapterDialogue> table) {
-    for (const mission::scripts::ChapterDialogue& d : table) {
-        CHECK_EQ(exe.i32(d.address + 0x00), d.def.head);
-        CHECK_EQ(exe.i32(d.address + 0x04), d.def.speech);
-        CHECK_EQ(exe.i32(d.address + 0x08), d.def.text_line);
-        CHECK_EQ(exe.i32(d.address + 0x0c), d.def.unknown_0c);
-        CHECK_EQ(exe.i32(d.address + 0x10), d.def.unknown_10);
-        CHECK_EQ(exe.i32(d.address + 0x14), d.def.unknown_14);
-        const uint32_t end = d.address + static_cast<uint32_t>(d.lines) * 12;
-        CHECK_EQ(exe.i32(end), -1);
-        CHECK_EQ(exe.i32(end + 4), -1);
-        CHECK_EQ(exe.i32(end + 8), 0);
-    }
-}
-
-// Sequenzen: Pfad in der Exe (nur Nvidia-Stand), Datei unter export/sse, Kamera wie in der Datei.
-inline void check_sequences(const std::string& dir, std::span<const mission::scripts::ChapterSequence> table) {
-    const files::FileSystem fs(dir);
-    const test::ExeImage exe(dir);
-    for (const mission::scripts::ChapterSequence& s : table) {
-        if (exe.is_nvidia()) CHECK_EQ(exe.cstring(s.address), std::string(s.path));
-        CHECK(files::iequals(s.path.substr(0, 11), "export/sse/"));
-        const auto text = fs.read_text(s.path);
-        REQUIRE(text.has_value());
-        CHECK_EQ(sse_camera_on(*text), s.camera);
-    }
-}
-
-// Beides; die Dialoge nur mit der Exe des Nvidia-Stands.
-inline void check_tables(const std::string& dir, std::span<const mission::scripts::ChapterDialogue> dialogues,
-                         std::span<const mission::scripts::ChapterSequence> sequences) {
-    check_sequences(dir, sequences);
-    const test::ExeImage exe(dir);
-    if (exe.is_nvidia()) check_dialogues(exe, dialogues);
-}
-
-// Zeichenketten der Exe an ihren Adressen.
-inline void check_strings(const test::ExeImage& exe,
-                          std::initializer_list<std::pair<uint32_t, std::string_view>> strings) {
-    for (const auto& [address, text] : strings) CHECK_EQ(exe.cstring(address), std::string(text));
-}
-
-// Wegnetz eines Levels der Installation ("c3m1").
-inline nav::NavMesh load_mesh(const std::string& dir, std::string_view level) {
-    const files::FileSystem fs(dir);
-    auto file = nav::load_nav_file(fs, level);
-    REQUIRE(file.ok());
-    auto built = nav::NavMesh::build(*file);
-    REQUIRE(built.ok());
-    return built.take();
-}
 
 }  // namespace chaptertest
 

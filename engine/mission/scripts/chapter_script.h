@@ -81,7 +81,7 @@ public:
     bool landed() const { return landed_; }
     bool called() const { return called_; }
     bool finished() const { return finished_; }
-    float countdown() const { return static_cast<float>(countdown_); }  // Uhr der Taktikkarte in s, < 0 ohne
+    double countdown() const { return countdown_; }  // Uhr der Taktikkarte in s, < 0 ohne
     bool sequence_running(int id) const;
     bool retrieved(game::units::UnitId id) const;
 
@@ -112,7 +112,7 @@ protected:
     // Zeilen für "objectives", durch '\n' getrennt.
     virtual std::string state_lines() const { return {}; }
 
-    // ---------------------------------------------------------------- Dienste
+    // Dienste
     // Vergleich von Notizen wie _strcmpi im Handler.
     static bool is(std::string_view note, std::string_view name) { return files::iequals(note, name); }
     static void logf(ScriptHost& host, const char* fmt, ...) RESTTA_PRINTF(2, 3);  // bt_log

@@ -165,7 +165,7 @@ private:
     void say(ScriptHost& host, int number);                   // sample_stop_send_1713_4c7800
     void show(ScriptHost& host, int n);                       // Zieltext 0x2fa + n
     void show_farms(ScriptHost& host);                        // Zieltext 0x300 mit der Zahl der offenen Baken
-    void wave(ScriptHost& host, int id);                      // handles_notify_5b8374_4f1880
+    static void wave(ScriptHost& host, int id);               // handles_notify_5b8374_4f1880
     void bring_crew(ScriptHost& host);                        // 0x92c im Zustand 2
     void wake_munroe(ScriptHost& host);                       // 0x927
     void init_farm(ScriptHost& host, int i, bool retrieval);  // fn_4c7e50

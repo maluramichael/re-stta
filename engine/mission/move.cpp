@@ -1,3 +1,58 @@
+// Bewegung der Einheiten im Einsatz (Köpfe in move.h).
+//
+// Im Original bewegt ein eigenes Objekt der Klasse 0x87 (Beweger, Nachrichtenfunktion entry_87_message_49d710 STTA
+// 0x49d710, angelegt in uniman_create_unit_497420 STTA 0x497420) jede Einheit. Belegt aus dem Nachbau:
+// - Zeit: Je Bild nimmt der Beweger die mittlere Bildzeit (store_frame_time_49ea60 STTA 0x49ea60 nach 0x5cee0c) und
+//   zerlegt sie in Teilschritte von höchstens 1/15 s (time_step_5cee0c_49ea90 STTA 0x49ea90, dt nach 0x5cee10). Er
+//   nutzt also Sekunden, nicht den Zeitfaktor g_time_scale. Hier: FrameTime::seconds_avg mit SubStepper(kLower15,
+//   kUpper15, kStep15); bei 30 Ticks je Sekunde ein Teilschritt von 1/30 s. Das ist dieselbe Strecke wie max_speed mal
+//   FrameTime::scale mal 0,03 (architektur.md 4).
+// - Werte (Beschreibung des Bewegers in 0x497420, Spalten aus units/st_db_attr.txt): Höchstgeschwindigkeit +0x44 = SPD
+//   der Einheit mal 0,2777778 (0x55c4a0, km/h zu m/s); Beschleunigung +0x40 mal +0x18 = FORCE / MASS des Typs; Drehrate
+//   +0x84 = NHR (rad/s); Radius +0x10 = SIZE des Typs; +0x4c = INT, +0x50 = GNT, +0x48 = ARRIVAL (siehe nav/path.h).
+// - Pro Teilschritt: Region unter der Einheit (find_entry_containing_point_488dc0), Route ab dieser Region abfahren
+//   (nav::follow_route), Steuern (object_steer_toward_49c720 STTA 0x49c720, object_steer_arrive_49c880 STTA 0x49c880),
+//   ohne Route die Geschwindigkeit um Beschleunigung mal dt verkürzen (vec3_decay_length_49c690 STTA 0x49c690), Lage +=
+//   Geschwindigkeit mal dt, Ausrichtung aus der Geschwindigkeit (object_heading_from_velocity_49c650 STTA 0x49c650).
+//   Gesteuert wird in der Ebene (Beweger +0x7c Bit 0 beim Anlegen gesetzt); die Höhe kommt nach den Teilschritten vom
+//   Boden (ground_height_objects_488fd0 STTA 0x488fd0, Aufruf 0x49e527): Gitter und nur die Weltobjekte, die der
+//   Knoten der Region unter der Einheit nennt (world/ground_height.h, set_object_ground).
+// - Region unter der Einheit (Beweger +0x9c): Der Wandtest fn_49fc60 reicht den Knoten über die Portale weiter. Hier
+//   gilt die bisherige Region, solange sie die Einheit enthält, dann eine Nachbarregion über ein Portal, erst dann die
+//   Suche nach der Höhe (find_entry_containing_point_488dc0).
+// - Halt: speed_sq_below_limit_4e83a0 STTA 0x4e83a0 (C1M1A "Player stopped") prüft das Quadrat der Geschwindigkeit
+//   gegen 0,125 (0x55c55c). Darunter gilt die Einheit als stehend; das System meldet UnitStopped, sobald eine Einheit
+//   nach einer Bewegung darunter fällt.
+// - Formationen: formation_apply_492390 STTA 0x492390 (benannte Formation) und unitman_formation_create_492a40 STTA
+//   0x492a40 (ohne Formation: Anordnung um den Anführer bzw. den Schwerpunkt bleibt erhalten).
+//
+// Trennen der Einheiten (Paket w9-trennen). Im Original schiebt der Beweger je Teilschritt: Lage += Geschwindigkeit mal
+// dt, dann object_steer_avoid_49cc60 STTA 0x49cc60, dessen Summe sofort zur Lage addiert wird (0x49d710, Zweige mit und
+// ohne Route), erst danach der Wandtest fn_49fc60. Die Geschwindigkeit bleibt, wie sie ist.
+// - Wer: Das Raster liefert Einheiten, deren Typflags passen (uniman_create_unit_497420: Maske +0x38 = Flag 0x200000
+// mal
+//   2, also fragt nur ein Typ mit 0x200000 und findet nur Typen mit 0x400000; ohne Beweger, Flag 0x80000, ruft
+//   node_pair_call_49c440 nichts). Flag 0x40000000 fehlt: Beweger +0x7c Bit 0x10, die Einheit schiebt niemanden.
+// - Paar (repel_accumulate_49cb30 STTA 0x49cb30): Radien +0x10 = SIZE, Abstand d in 3D. Ist d < ra + rb, bekommt die
+//   gerade bewegte Einheit (d - ra - rb) * 0,5 / d (0x55c308) mal Vektor zum Nachbarn, in der Ebene: die halbe
+//   Überlappung vom Nachbarn weg. d == 0 schiebt dort gar nicht.
+// - Veto (Nachricht 0x2f an das Gehirn der bewegten Einheit): Soldaten (0x413930, Zweig 0x413f06) weichen Freunden
+//   immer, Gegnern nur, wenn deren MASS (Einheit +0x9c) größer als die eigene ist; Bugs (bug_message_431da0, Zweig
+//   0x432068) weichen niemandem, der leichter ist. "Gegner" ist die Maske aus Antwort 0x123 (Deutung vermutet).
+// - Verdrängt im Stand (0x49d710, Zweig 0x49e08c): Der Beweger merkt sich den Platz (+0x7c Bit 0x80) und läuft zurück,
+//   sobald ihn niemand mehr berührt (node_list_rebuild_49cef0).
+//
+// Hinderniskugeln (Paket w10-wegnetz). object_steer_avoid_49cc60 holt außerdem den Schub der Kugeln des Wegnetzes
+// (nav/obstacles.h, jeder Beweger) und lenkt um sie herum; der Schub wird mit dem der Einheiten zur Lage addiert.
+// - Zwei und mehr Kugeln: Ausrichtung höchstens um Drehrate mal dt zur Schubrichtung drehen.
+// - Genau eine Kugel: Ausrichtung sofort quer zur Richtung n von der Kugelmitte zur um den Schub versetzten Einheit,
+//   Drehsinn nach cross(Schub, Ausrichtung): >= 0 ergibt (-n.y, n.x), sonst (n.y, -n.x). Die Seite liegt so von der
+//   Kugel weg.
+// - Der Betrag der Geschwindigkeit bleibt, sie zeigt entlang der neuen Ausrichtung.
+// Steuerblock 0x20 der Skripte (belegt, Kostenklasse): c1m7_enable_sigma5_4d1c00 schickt Nachricht 0x20 mit 4 an den
+// Beweger (Einheit +0xc8); in dessen Sprungtabelle 0x49e840 führt 0x20 nach L_49e774: Wert über 7 wird 4, dann nach
+// route +0x38 (höchste Kostenklasse der Wegsuche). 0x21 (L_49e766) liest sie.
+//
 #include "mission/move.h"
 
 #include "core/log.h"
@@ -58,6 +113,27 @@ bool movable(const Unit& u) {
 // Steht der Nachbar dem Trennen überhaupt im Weg (verladen oder sterbend nicht; Soldatenzustand 8/9 im Original)?
 bool tangible(const Unit& u) {
     return !u.has(game::units::UnitHidden) && u.state != UnitState::Dying;
+}
+
+nav::Walker walker_of(const Unit& u) {
+    return u.kind == UnitKind::Bug ? nav::Walker::Bug : nav::Walker::Other;
+}
+
+struct Neighbour {
+    const Unit* unit = nullptr;
+    float distance = 0.0f;
+};
+
+// Nächster Nachbar unter den Einheiten, die sich trennen.
+Neighbour nearest_neighbour(const game::units::UnitList& units, const Unit& u) {
+    Neighbour best;
+    if (!movable(u) || !tangible(u)) return best;
+    units.for_each([&](const Unit& o) {
+        if (o.id == u.id || !movable(o) || !tangible(o)) return;
+        const float d = game::units::distance_xy(u.position, o.position);
+        if (!best.unit || d < best.distance) best = {&o, d};
+    });
+    return best;
 }
 
 const char* order_name(OrderKind k) {
@@ -143,10 +219,10 @@ MoveParams default_move_params(const Unit& u) {
 
 // ---------------------------------------------------------------- Trennen
 
-vec3 separation_push(vec3 a, float radius_a, vec3 b, float radius_b, uint32_t tie) {
-    const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
+vec3 separation_push(const Disc& a, const Disc& b, uint32_t tie) {
+    const vec3 d{b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z};
     const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
-    const float r = radius_a + radius_b;
+    const float r = a.radius + b.radius;
     if (!(d2 < r * r)) return vec3{};
     const float len = std::sqrt(d2);
     if (d.x * d.x + d.y * d.y < 1e-8f) {
@@ -157,7 +233,7 @@ vec3 separation_push(vec3 a, float radius_a, vec3 b, float radius_b, uint32_t ti
         return vec3{std::cos(angle) * s, std::sin(angle) * s, 0.0f};
     }
     // (d - ra - rb) * 0,5 / d mal Vektor zum Nachbarn; z entfällt (Beweger +0x7c Bit 0).
-    const float f = (len - radius_a - radius_b) * kSeparationFactor / len;
+    const float f = (len - a.radius - b.radius) * kSeparationFactor / len;
     return vec3{f * d.x, f * d.y, 0.0f};
 }
 
@@ -787,12 +863,12 @@ void MovementSystem::settle_ground(Unit& u, const UnitMove& m) const {
 }
 
 vec3 MovementSystem::avoid_obstacles(const Body& self, float dt) {
-    Unit& u = *self.unit;
+    const Unit& u = *self.unit;
     UnitMove& m = *self.move;
     if (m.avoiding > 0) --m.avoiding;
     // Veto 0x30: Soldaten nicht verladen oder sterbend; Skripteinheiten lenkt wie beim Trennen nichts.
     if (!mesh_ || !m.params.mover || !tangible(u) || u.has(game::units::UnitScripted)) return vec3{};
-    const nav::ObstacleRepel r = nav::obstacle_repel(*mesh_, u.position, u.radius, u.kind == UnitKind::Bug);
+    const nav::ObstacleRepel r = nav::obstacle_repel(*mesh_, u.position, u.radius, walker_of(u));
     if (r.count == 0) return vec3{};
     m.avoiding = kAvoidMemory;
     // ABWEICHUNG: Im Stand nur der Schub. Das Original dreht auch eine stehende Einheit quer zur Kugel, hier gehört
@@ -804,7 +880,7 @@ vec3 MovementSystem::avoid_obstacles(const Body& self, float dt) {
 
 bool MovementSystem::inside_obstacle(const Unit& u, vec3 p) const {
     if (!mesh_) return false;
-    return nav::obstacle_repel(*mesh_, p, u.radius, u.kind == UnitKind::Bug).count > 0;
+    return nav::obstacle_repel(*mesh_, p, u.radius, walker_of(u)).count > 0;
 }
 
 bool MovementSystem::hold_before_obstacle(const Body& self, game::EventQueue& events) {
@@ -851,7 +927,7 @@ void MovementSystem::separate(const Body& self, float dt) {
     if (self.avoids) {
         for (const Body& o : bodies_) {
             if (o.unit == &u || !o.pushes) continue;
-            const vec3 d = separation_push(u.position, u.radius, o.unit->position, o.unit->radius, u.id);
+            const vec3 d = separation_push({u.position, u.radius}, {o.unit->position, o.unit->radius}, u.id);
             if (d.x == 0.0f && d.y == 0.0f) continue;
             if (!yields_to(u, m.params.mass, *o.unit, o.move->params.mass)) continue;
             push = push + d;
@@ -1048,8 +1124,8 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
 // ---------------------------------------------------------------- Debug
 
 debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Output& out) const {
-    const bool all = args.size() > 0 && args[0] == "all";
-    if (args.size() > 0 && !all) return debug::Outcome::failed("Aufruf: orders [all]");
+    const bool all = !args.empty() && args[0] == "all";
+    if (!args.empty() && !all) return debug::Outcome::failed("Aufruf: orders [all]");
     if (!units_) {
         out.line("einheiten: 0 (noch kein Tick)");
         return debug::Outcome::done();
@@ -1059,19 +1135,7 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         const auto it = moves_.find(u.id);
         const UnitMove* m = it == moves_.end() ? nullptr : &it->second;
         const float speed = std::sqrt(u.velocity.x * u.velocity.x + u.velocity.y * u.velocity.y);
-        // Nächster Nachbar unter den Einheiten, die sich trennen.
-        const Unit* near = nullptr;
-        float near_d = 0.0f;
-        if (movable(u) && tangible(u)) {
-            units_->for_each([&](const Unit& o) {
-                if (o.id == u.id || !movable(o) || !tangible(o)) return;
-                const float d = game::units::distance_xy(u.position, o.position);
-                if (!near || d < near_d) {
-                    near = &o;
-                    near_d = d;
-                }
-            });
-        }
+        const auto [near, near_d] = nearest_neighbour(*units_, u);
         const bool overlap = near && near_d < u.radius + near->radius - kContactSlack;
         if (!(all && movable(u)) && u.order.kind == OrderKind::None && speed * speed < kStoppedSpeedSq &&
             !(m && (m->active || m->no_path)) && !overlap)

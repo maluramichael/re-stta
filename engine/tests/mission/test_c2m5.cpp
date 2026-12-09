@@ -25,8 +25,8 @@ void prepare(Game& g) {
 
 // Auswahl wie das HUD: nur diese Einheiten gewählt.
 void select(Game& g, std::initializer_list<UnitId> ids) {
-    g.host.units_.clear_selection();
-    for (const UnitId id : ids) REQUIRE(g.host.units_.select(id));
+    g.host.units().clear_selection();
+    for (const UnitId id : ids) REQUIRE(g.host.units().select(id));
     g.step();
 }
 
@@ -60,7 +60,7 @@ TEST("mission: C2M5 Create: Gruppe um Bishop außerhalb des Trupps, Schmidt, Zon
     CHECK_EQ(g.host.spawns.size(), 8u);
     CHECK_EQ(g.host.spawns[1].type, 0xd4);
     CHECK_EQ(g.host.spawns[6].type, 0x82);
-    CHECK(!g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(!g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     CHECK(g.objective_shown(0x30b));
     CHECK_EQ(g.zone_count(RetrievalAction::Create, "RZone"), 1);
     CHECK_EQ(g.started(kC2m5SeqInit)->unit, g.script.schmidt());
@@ -80,7 +80,7 @@ TEST("mission: C2M5 die Gruppe kommt erst, wenn keine Bugs um Bishop sind") {
     g.killed(bug);
     g.step();
     CHECK_EQ(g.script.state(), 2);
-    for (int i = 0; i < 6; ++i) CHECK(g.host.units_.find(g.script.member(i))->has(game::units::UnitStrikeTeam));
+    for (int i = 0; i < 6; ++i) CHECK(g.host.units().find(g.script.member(i))->has(game::units::UnitStrikeTeam));
 }
 
 TEST("mission: C2M5 Sieg: Labor, Selbstzerstörung, Freiwilliger, Rückholung") {
@@ -88,11 +88,11 @@ TEST("mission: C2M5 Sieg: Labor, Selbstzerstörung, Freiwilliger, Rückholung") 
     prepare(g);
     to_lab(g);
     CHECK_EQ(g.script.state(), 5);
-    CHECK(!g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(!g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     g.end_sequence(kC2m5SeqSs5);
     g.seconds(15.1);
     CHECK_EQ(g.count_line("Second wave bug attack start!"), 1);
-    CHECK_EQ(g.host.units_.find(g.script.warrior(3))->order.kind, game::units::OrderKind::Move);
+    CHECK_EQ(g.host.units().find(g.script.warrior(3))->order.kind, game::units::OrderKind::Move);
     for (int i = 0; i < 4; ++i) g.killed(g.script.warrior(i));
     CHECK_EQ(g.script.state(), 6);
     CHECK_NEAR(g.script.countdown(), 60.0, 0.5);
@@ -105,16 +105,16 @@ TEST("mission: C2M5 Sieg: Labor, Selbstzerstörung, Freiwilliger, Rückholung") 
     CHECK_EQ(g.start_count(kC2m5SeqSs6), 1);
     g.end_sequence(kC2m5SeqSs6);
     CHECK_EQ(g.script.state(), 7);
-    CHECK(g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     // Der Leutnant taugt nicht als Freiwilliger.
     select(g, {g.script.bishop(), g.lt});
     CHECK_EQ(g.script.state(), 8);
-    CHECK(g.host.units_.selected().empty());
+    CHECK(g.host.units().selected().empty());
     select(g, {g.lt});
     CHECK_EQ(g.script.state(), 7);
     CHECK_EQ(g.host.dialogues.back(), 8);
     // Ein anderer Soldat wird bestätigt.
-    g.host.units_.clear_selection();
+    g.host.units().clear_selection();
     select(g, {g.script.bishop(), g.team[1]});
     select(g, {g.team[1]});
     CHECK_EQ(g.script.state(), 9);
@@ -122,18 +122,18 @@ TEST("mission: C2M5 Sieg: Labor, Selbstzerstörung, Freiwilliger, Rückholung") 
     CHECK_EQ(g.host.dialogues.back(), 5);
     g.node("SS5", g.team[1]);
     CHECK_EQ(g.script.state(), 10);
-    CHECK(g.host.units_.find(g.team[1])->has(game::units::UnitHidden));
+    CHECK(g.host.units().find(g.team[1])->has(game::units::UnitHidden));
     CHECK_EQ(g.zone_count(RetrievalAction::Activate, "RZone"), 1);
     g.end_sequence(kC2m5SeqSs6b);
-    CHECK(!g.host.units_.find(g.team[1])->alive());
-    CHECK(g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(!g.host.units().find(g.team[1])->alive());
+    CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     const UnitId enemy = g.add(0x1a, {50, 50, 0}, UnitKind::Bug);
     g.call_retrieval();
     g.end_sequence(kC2m5SeqRetIn);
     g.board_team();
     g.step();
     CHECK_EQ(g.script.state(), 0xc);
-    CHECK(g.host.units_.find(enemy) == nullptr);
+    CHECK(g.host.units().find(enemy) == nullptr);
     CHECK_EQ(g.host.music.back(), 8);
     g.seconds(21.5);
     CHECK(g.host.outcome == MissionOutcome::Running);
@@ -159,7 +159,7 @@ TEST("mission: C2M5 Niederlagen: Bishop tot (0x319), Trupp unter drei Mann (0x31
     g.killed(g.script.bishop());
     g.step();
     CHECK(g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(g.host.status_.result_line, 0x319);
+    CHECK_EQ(g.host.status().result_line, 0x319);
 
     Game h;
     prepare(h);
@@ -171,7 +171,7 @@ TEST("mission: C2M5 Niederlagen: Bishop tot (0x319), Trupp unter drei Mann (0x31
     for (int i = 1; i < 4; ++i) h.killed(h.team[static_cast<size_t>(i)]);
     h.step();
     CHECK(h.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(h.host.status_.result_line, 0x318);
+    CHECK_EQ(h.host.status().result_line, 0x318);
 }
 
 TEST("mission: C2M5 Fabrik, Tabellen, Sequenzen und Zieltexte gegen die Installation") {

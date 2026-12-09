@@ -21,7 +21,7 @@ void prepare(Game& g, TypeId weapon = 0x9e) {
     g.host.nodes = {{"SS2", {284, 860, 24}},  {"SS3", {200, 1060, 20}}, {"SS11", {640, 850, 20}},
                     {"SS12", {350, 890, 20}}, {"SS13", {220, 960, 20}}, {"RZone", {900, 200, 8}}};
     g.begin();
-    g.host.units_.find(g.team[1])->weapons[0].type = weapon;
+    g.host.units().find(g.team[1])->weapons[0].type = weapon;
 }
 
 // Landung bis zum Beitritt Bishops (6 s) samt Ende des Dialogs.
@@ -70,11 +70,11 @@ TEST("mission: C2M1 Create legt Torwände, Bishop, Zone und Sequenzen an") {
     CHECK_EQ(g.host.spawns.size(), 4u);
     CHECK_EQ(g.host.spawns[0].type, 0x41);
     CHECK_EQ(g.host.spawns[3].type, 0x80);
-    const Unit* b = g.host.units_.find(g.script.bishop());
+    const Unit* b = g.host.units().find(g.script.bishop());
     REQUIRE(b != nullptr);
     CHECK(b->has(game::units::UnitNoSelect));
     CHECK(!b->has(game::units::UnitStrikeTeam));
-    for (int i = 0; i < 3; ++i) CHECK(g.host.units_.find(g.script.wall(i))->has(game::units::UnitHidden));
+    for (int i = 0; i < 3; ++i) CHECK(g.host.units().find(g.script.wall(i))->has(game::units::UnitHidden));
     CHECK_EQ(g.zone_count(RetrievalAction::Create, "RZone"), 1);
     REQUIRE(g.starts.size() == 2u);
     CHECK_EQ(g.starts[0].a, kC2m1SeqInit);
@@ -91,11 +91,11 @@ TEST("mission: C2M1 Bishop tritt 6 s nach der Landung dem Trupp bei") {
     Game g;
     prepare(g);
     g.landed();
-    CHECK_EQ(g.host.units_.find(g.script.bishop())->order.kind, game::units::OrderKind::Move);
+    CHECK_EQ(g.host.units().find(g.script.bishop())->order.kind, game::units::OrderKind::Move);
     g.seconds(5.5);
     CHECK(g.host.objectives.empty());
     g.seconds(1.0);
-    CHECK(g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     CHECK(g.objective_shown(0x2d3));
     CHECK_EQ(g.host.dialogues.size(), 1u);
     g.dialogue_done(0);
@@ -108,7 +108,7 @@ TEST("mission: C2M1 ohne Flammenwerfer anderer Zieltext an SS2") {
     prepare(g, 0xa7);
     land(g);
     g.node("SS2", g.lt);
-    CHECK_EQ(g.host.status_.objective_line, 0x2d6);
+    CHECK_EQ(g.host.status().objective_line, 0x2d6);
 }
 
 TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückholung") {
@@ -123,27 +123,27 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     CHECK(g.script.door(1).state == C2Door::State::Closed);
     melt(g);
     CHECK_EQ(g.script.mounds(), 3);
-    CHECK_EQ(g.host.status_.objective_line, 0x2d5);
+    CHECK_EQ(g.host.status().objective_line, 0x2d5);
     CHECK_EQ(g.count_signal(kSignalC2m1Door, -1000, 0x241), 3);
     g.signal(kSignalC2m1DoorUse, 1);
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 2);
-    CHECK_EQ(g.host.status_.objective_line, 0x2d7);
+    CHECK_EQ(g.host.status().objective_line, 0x2d7);
     // Bishop geht an SS3 hinein: Haupttor auf, Torwände 2 und 3 werden angreifbar, Tor 1 steht offen.
     g.node("SS3", g.lt);  // nur Bishop zählt
     CHECK(g.script.door(0).state == C2Door::State::Closed);
     g.node("SS3", g.script.bishop());
-    CHECK(g.host.units_.find(g.script.bishop())->has(game::units::UnitScripted));
-    CHECK(g.host.units_.find(g.script.wall(0))->has(game::units::UnitHidden));
-    CHECK(!g.host.units_.find(g.script.wall(1))->has(game::units::UnitHidden));
+    CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitScripted));
+    CHECK(g.host.units().find(g.script.wall(0))->has(game::units::UnitHidden));
+    CHECK(!g.host.units().find(g.script.wall(1))->has(game::units::UnitHidden));
     g.seconds(kC2DoorSeconds);
-    CHECK_NEAR(g.host.units_.find(g.script.bishop())->order.point.y, c2m1_values().bishop_inside.y, 0.1);
+    CHECK_NEAR(g.host.units().find(g.script.bishop())->order.point.y, c2m1_values().bishop_inside.y, 0.1);
     g.node("BASE", g.script.bishop());
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 3);
     g.seconds(5.1);
     CHECK_EQ(g.script.state(), 4);
-    CHECK_EQ(g.host.status_.objective_line, 0x2d8);
+    CHECK_EQ(g.host.status().objective_line, 0x2d8);
     CHECK_NEAR(g.script.countdown(), 180.0, 1.0);
     g.dialogue_done(2);
     CHECK_EQ(g.count_line("3rd Wave Bugs!"), 1);
@@ -157,7 +157,7 @@ TEST("mission: C2M1 Sieg: Hügel, Tor, Bishop in die Basis, Verteidigung, Rückh
     g.seconds(kC2DoorSeconds);
     CHECK(g.script.door(0).state == C2Door::State::Open);
     g.node("SS3", g.script.bishop());
-    CHECK(g.host.units_.find(g.script.bishop())->has(game::units::UnitStrikeTeam));
+    CHECK(g.host.units().find(g.script.bishop())->has(game::units::UnitStrikeTeam));
     g.seconds(kC2DoorSeconds);
     CHECK_EQ(g.script.state(), 5);
     CHECK_EQ(g.count_line("4TH WAVE BUGS!"), 1);
@@ -205,7 +205,7 @@ TEST("mission: C2M1 zweite Welle an SS11 bis SS13, Löcher nach 90 s wieder aus"
     g.node("SS12", g.lt);
     CHECK_EQ(g.count_line("2nd Wave Bugs!"), 1);
     CHECK_EQ(g.script.state(), 1);
-    CHECK_EQ(g.host.status_.objective_line, 0x2d5);
+    CHECK_EQ(g.host.status().objective_line, 0x2d5);
     CHECK_EQ(g.count_hole(1, 0x342), 1);
     g.node("SS11", g.lt);  // nur einmal
     CHECK_EQ(g.count_line("2nd Wave Bugs!"), 1);
@@ -234,7 +234,7 @@ TEST("mission: C2M1 Niederlage: Bishop tot (Locale 0x319)") {
     g.killed(g.script.bishop());
     g.step();
     CHECK(g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(g.host.status_.result_line, 0x319);
+    CHECK_EQ(g.host.status().result_line, 0x319);
 }
 
 TEST("mission: C2M1 Leutnant tot hält das Skript an (Ausgang meldet die Steuerung)") {

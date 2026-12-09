@@ -11,7 +11,6 @@ namespace restta::mission::scripts {
 
 namespace {
 
-using game::EventKind;
 using game::GameEvent;
 using game::units::distance_xy;
 using game::units::kNoUnit;

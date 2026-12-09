@@ -126,7 +126,7 @@ TEST("mission: C3M7 Niederlage: Countdown abgelaufen") {
     CHECK_EQ(r.host.outcome, MissionOutcome::Running);
     r.seconds(2);
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m7_values().time_up_line);
+    CHECK_EQ(r.host.status().result_line, c3m7_values().time_up_line);
 }
 
 TEST("mission: C3M7 Niederlage durch Bomben: Fehlzündung, Tod des Trägers, zu wenige beim Start") {
@@ -135,7 +135,7 @@ TEST("mission: C3M7 Niederlage durch Bomben: Fehlzündung, Tod des Trägers, zu 
         r.bomb({0, 0, 0});
         CHECK_EQ(r.script.bombs_left(), kC3m7Points - 1);
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-        CHECK_EQ(r.host.status_.result_line, c3m7_values().no_bombs_line);
+        CHECK_EQ(r.host.status().result_line, c3m7_values().no_bombs_line);
     }
     {
         Run r;  // zwei Punkte gelegt, dann stirbt der Träger mit den übrigen vier
@@ -145,7 +145,7 @@ TEST("mission: C3M7 Niederlage durch Bomben: Fehlzündung, Tod des Trägers, zu 
         r.killed(r.trooper);
         CHECK_EQ(r.script.bombs_left(), 0);
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-        CHECK_EQ(r.host.status_.result_line, c3m7_values().no_bombs_line);
+        CHECK_EQ(r.host.status().result_line, c3m7_values().no_bombs_line);
     }
     {
         Run r;  // ein Tod ohne Bomben nach der ersten Bombe verliert nicht (Original: "< 6", 0x4e5e33)

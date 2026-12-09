@@ -25,9 +25,11 @@ struct Run : chaptertest::Run<C3m5Script> {
         host.nodes = {{"RZone", {150, 1100, 80}}, {"RDoor", {150, 1090, 80}}, {"SS5", {400, 900, 60}}};
         make_team({150, 1200, 80}, 2);
         const C3m5Values& v = c3m5_values();
-        consort_unit = add(v.consort_type, {500, 700, 50}, UnitKind::Bug, Side::Computer, "LEADER");
+        consort_unit = add(v.consort_type, {500, 700, 50}, UnitKind::Bug, Side::Computer);
+        unit(consort_unit).label = "LEADER";
         plasma = add(v.plasma_type, {900, 900, 50}, UnitKind::Bug, Side::Computer);
-        lair = add(34, {700, 500, 40}, UnitKind::Structure, Side::Computer, std::string(kC3m5Lair));
+        lair = add(34, {700, 500, 40}, UnitKind::Structure, Side::Computer);
+        unit(lair).label = std::string(kC3m5Lair);
         create();
         step();
     }
@@ -118,13 +120,13 @@ TEST("mission: C3M5 Niederlagen: Consort vor SS6 tot bzw. Cheng tot") {
         Run r;
         r.killed(r.consort_unit);
         CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-        CHECK_EQ(r.host.status_.result_line, c3m5_values().consort_dead_line);
+        CHECK_EQ(r.host.status().result_line, c3m5_values().consort_dead_line);
     }
     Run r;
     r.to_ss6();
     r.killed(r.script.cheng());
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m5_values().cheng_dead_line);
+    CHECK_EQ(r.host.status().result_line, c3m5_values().cheng_dead_line);
 }
 
 TEST("mission: C3M5 Tabellen gegen die Exe") {

@@ -123,7 +123,7 @@ private:
 
     void door_command(ScriptHost& host, int door, bool open);
     void door_done(ScriptHost& host, int door, bool open);  // 0x921
-    void icon(ScriptHost& host, int slot, bool on, std::string_view note = {}, float lift = 0.0f);
+    static void icon(ScriptHost& host, int slot, bool on, std::string_view note = {}, float lift = 0.0f);
     void busy(ScriptHost& host, game::units::UnitId unit, bool on);
 
     int state_ = 0;            // +0x138

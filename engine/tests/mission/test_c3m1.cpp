@@ -152,7 +152,7 @@ TEST("mission: C3M1 Niederlage: Sergeant Peatree stirbt") {
     r.to_tags();
     r.killed(r.script.sergeant());
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m1_values().sergeant_dead_line);
+    CHECK_EQ(r.host.status().result_line, c3m1_values().sergeant_dead_line);
 }
 
 TEST("mission: C3M1 Niederlage: Nova-Bombe zu weit vom Gebäude, nahe vor dem Intro wirkt nicht") {
@@ -168,7 +168,7 @@ TEST("mission: C3M1 Niederlage: Nova-Bombe zu weit vom Gebäude, nahe vor dem In
     r.end_sequence(kC3m1SeqIntro);
     r.blast({kSs1.x + 31, kSs1.y, kSs1.z});
     CHECK_EQ(r.host.outcome, MissionOutcome::Lost);
-    CHECK_EQ(r.host.status_.result_line, c3m1_values().wrong_blast_line);
+    CHECK_EQ(r.host.status().result_line, c3m1_values().wrong_blast_line);
 }
 
 TEST("mission: C3M1 Niederlage: niemand mehr im Feld, nach 10 s") {

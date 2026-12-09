@@ -31,15 +31,15 @@ struct Setup {
         g.host.nodes["SS3"] = {300, 300, 0};
         g.host.nodes["SS5"] = c2m4_values().comms;
         g.begin();
-        g.host.units_.find(g.team[1])->type = kEngineer;
+        g.host.units().find(g.team[1])->type = kEngineer;
         airstrip = g.add(0x22, {20, 20, 0});
-        g.host.units_.find(airstrip)->label = std::string(c2m4_values().airstrip_note);
+        g.host.units().find(airstrip)->label = std::string(c2m4_values().airstrip_note);
     }
-    Unit& unit(UnitId id) { return *g.host.units_.find(id); }
+    Unit& unit(UnitId id) { return *g.host.units().find(id); }
     // Das Bewegungssystem: jede Einheit mit Gehbefehl kommt an.
     void walk() {
         std::vector<UnitId> ids;
-        g.host.units_.for_each([&](const Unit& u) {
+        g.host.units().for_each([&](const Unit& u) {
             if (u.order.kind == game::units::OrderKind::Move) ids.push_back(u.id);
         });
         for (const UnitId id : ids) unit(id).position = unit(id).order.point;
@@ -262,13 +262,13 @@ TEST("mission: C2M4 Niederlagen: Munroe tot (0x306), letzter Pionier tot (0x307)
     CHECK(s.g.host.outcome == MissionOutcome::Running);
     s.g.killed(s.g.script.munroe());
     CHECK(s.g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(s.g.host.status_.result_line, 0x306);
+    CHECK_EQ(s.g.host.status().result_line, 0x306);
 
     Setup t;
     t.g.step();
     t.g.killed(t.g.team[1]);
     CHECK(t.g.host.outcome == MissionOutcome::Lost);
-    CHECK_EQ(t.g.host.status_.result_line, 0x307);
+    CHECK_EQ(t.g.host.status().result_line, 0x307);
 }
 
 TEST("mission: C2M4 Fabrik, Tabellen, Sequenzen und Zieltexte gegen die Installation") {

@@ -7,6 +7,7 @@
 #include "core/math.h"
 #include "game/events.h"
 #include "game/units/unit.h"
+#include "mission/bughole_messages.h"
 
 #include <cstdint>
 #include <string>
@@ -23,16 +24,25 @@ inline constexpr int32_t kC1HoleDormant = 0x358;  // value != 0: schläft, 0: wa
 inline constexpr int32_t kC1HoleImmune = 0x35b;   // value != 0: nimmt keinen Schaden
 inline constexpr int32_t kC1HoleRetreat = 0x35c;  // die Bugs des Lochs zurück zum Loch
 
-// on: SequenceAttach, sonst SequenceDetach; sequence = Kennung (SequenceStart a), actor = Index des Darstellers in
-// der Klassentabelle. Dazu die alte Marke old_mark mit denselben Feldern: Der Abspieler liest bis zur Integration nur
-// sie (die zweite Meldung entfällt mit der Integration von Welle 10).
-inline void send_sequence_binding(game::EventQueue& events, bool on, std::string_view old_mark, int32_t sequence,
-                                  int32_t actor, game::units::UnitId unit) {
+enum class BindingKind : uint8_t { Attach, Detach };
+
+// Darsteller einer laufenden Sequenz: sequence = Kennung (SequenceStart a), actor = Index des Darstellers in der
+// Klassentabelle.
+struct SequenceBinding {
+    int32_t sequence = 0;
+    int32_t actor = 0;
+    game::units::UnitId unit = game::units::kNoUnit;
+};
+
+// how: SequenceAttach oder SequenceDetach. Dazu die alte Marke old_mark mit denselben Feldern: Der Abspieler liest bis
+// zur Integration nur sie (die zweite Meldung entfällt mit der Integration von Welle 10).
+inline void send_sequence_binding(game::EventQueue& events, BindingKind how, std::string_view old_mark,
+                                  const SequenceBinding& binding) {
     game::GameEvent e;
-    e.kind = on ? game::EventKind::SequenceAttach : game::EventKind::SequenceDetach;
-    e.a = sequence;
-    e.b = actor;
-    e.unit = unit;
+    e.kind = how == BindingKind::Attach ? game::EventKind::SequenceAttach : game::EventKind::SequenceDetach;
+    e.a = binding.sequence;
+    e.b = binding.actor;
+    e.unit = binding.unit;
     game::GameEvent mark = e;
     mark.kind = game::EventKind::ScriptSignal;
     mark.text = std::string(old_mark);
@@ -40,16 +50,15 @@ inline void send_sequence_binding(game::EventQueue& events, bool on, std::string
     events.push(std::move(mark));
 }
 
-// BugholeControl an die Löcher der Datei-id: what = Modus 0 bis 2 (Nachricht 0x353) oder die Nummer der Nachricht
-// (kC1Hole...), value = erster Wert der Nachricht (Leser mission/bugholes, w10-wanzenloecher).
-inline void send_bughole_control(game::EventQueue& events, int32_t file_id, int32_t what, float value = 0.0f,
-                                 vec3 pos = {}) {
+// BugholeControl an die Löcher der Datei-id: message.what = Modus 0 bis 2 (Nachricht 0x353) oder die Nummer der
+// Nachricht (kC1Hole...), message.value = erster Wert der Nachricht (Leser mission/bugholes, w10-wanzenloecher).
+inline void send_bughole_control(game::EventQueue& events, int32_t file_id, const HoleMessage& message) {
     game::GameEvent e;
     e.kind = game::EventKind::BugholeControl;
     e.a = file_id;
-    e.b = what;
-    e.value = value;
-    e.pos = pos;
+    e.b = message.what;
+    e.value = message.value;
+    e.pos = message.pos;
     events.push(std::move(e));
 }
 
