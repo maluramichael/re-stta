@@ -100,8 +100,9 @@ int kill_bonus(int32_t kills);
 
 // Namen der Rekruten (random_name_4b0280): Vor- und Nachname aus zwei Tabellen der Exe, männlich 0x592098 und
 // 0x5921d4 (je 79 Zeiger, rand() % 0x4f), weiblich 0x592310 und 0x5923cc (je 47, rand() % 0x2f), verbunden mit " "
-// (0x56dcb4). Die Namen sind Spieltext und stehen nicht im Repo (Entscheidung 13.10): der Aufrufer liefert sie; ohne
-// Text bleibt der Name des neuen Soldaten "Name" (0x56afd4, unit_new_4aef70) mit der Diagnose kCampaignDiagNoName.
+// (0x56dcb4). Die Namen sind Spieltext und stehen nicht im Repo (Entscheidung 13.10): der Aufrufer liefert sie (Front
+// End: game::units::NameFile::recruit aus restta-names.txt); ohne Text bleibt der Name des neuen Soldaten "Name"
+// (0x56afd4, unit_new_4aef70) mit der Diagnose kCampaignDiagNoName.
 inline constexpr uint32_t kRecruitFirstMaleVa = 0x592098;
 inline constexpr uint32_t kRecruitLastMaleVa = 0x5921d4;
 inline constexpr uint32_t kRecruitFirstFemaleVa = 0x592310;

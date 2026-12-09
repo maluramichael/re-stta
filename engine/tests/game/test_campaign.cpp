@@ -17,8 +17,11 @@
 #include "game/units/type_catalog.h"
 #include "game_data/mission_interface.h"
 #include "game_data/platoon_file.h"
+#include "mission/level_table.h"
+#include "ui/frontend/frontend_table.h"
 
 #include <cstdio>
+#include <ctime>
 #include <optional>
 #include <string>
 #include <vector>
@@ -676,4 +679,86 @@ TEST("game: Kampagne Zeiten und Töne der Zählung gegen die Exe") {
     // obj_mode_update_51f6e0: mov [esi + 0x2f0], 0x3f000000 bzw. 0x40400000.
     CHECK_EQ(game::kTallyPauseAfterCount, 0.5f);
     CHECK_EQ(game::kTallyPauseAfterMedal, 3.0f);
+}
+
+// ================================================================ Seit Welle 10 (w10-frontend): Ende von Kapitel 1
+
+TEST("game: Kampagne nach C1M7 folgt C2M1, mit Nachschub und Aufrüstungen") {
+    const mission::LevelEntry* c1m7 = mission::level_by_name(mission::level_table(), "C1M7");
+    REQUIRE(c1m7 != nullptr);
+    const mission::LevelEntry* next = mission::next_level(mission::level_table(), *c1m7);
+    REQUIRE(next != nullptr);
+    CHECK_EQ(next->name, std::string_view("C2M1"));
+    CHECK_EQ(next->campaign, 1);
+    // ORIGINAL: c1m7 bekommt 6 Rekruten (der Zweig mit 3 ist unerreichbar) und erlaubt Aufrüstungen.
+    CHECK_EQ(game::recruits_after("C1M7"), game::kRecruitsPerMission);
+    CHECK(game::upgrades_allowed("C1M7", 0));
+}
+
+TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, st_promote.txt, interface.txt)");
+    const files::FileSystem fs(dir);
+    auto attr = u::load_db_attr(fs);
+    auto promote = u::load_promote(fs);
+    REQUIRE(attr.ok());
+    REQUIRE(promote.ok());
+    const u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
+    const u::TypeCatalog types{u::type_table()};
+    const CampaignTables tables{*attr, *promote, catalog, types, {}};
+    const u::PresetContext pc{*attr, *promote, catalog, types, {}};
+    const u::LoadoutContext loadout{*attr, catalog, {}};
+
+    // Neuer Zug, für C1M7 aufgestellt, Einsatz gewonnen, ein Soldat gefallen.
+    MsvcRand rng(10);
+    game_data::PlatoonFile p = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, pc, rng, std::tm{});
+    p.current_level = "C1M7";
+    auto team_of = [&](const game_data::PlatoonFile& file, const char* level, game_data::InterfaceTable& it) {
+        auto mi = game_data::load_mission_interface(fs, level);
+        REQUIRE(mi.ok());
+        it = game_data::resolve_mission_interface(*mi, types, nullptr);
+        return u::soldiers_from_platoon(file, types);
+    };
+    game_data::InterfaceTable it7{};
+    u::PlatoonSoldiers s = team_of(p, "C1M7", it7);
+    const ui::frontend::LevelTeamLimit* lim7 = ui::frontend::level_team_limit("C1M7");
+    REQUIRE(lim7 != nullptr);
+    const u::PlatoonUpgrades none = game::platoon_upgrades(p, types);
+    game::auto_select(s, game::TeamContext{loadout, it7, none, lim7->max_units, lim7->leader_94});
+    u::soldiers_to_platoon(s, p, types, u::face_is_female);
+
+    CampaignResult r;
+    r.level = "C1M7";
+    r.won = true;
+    r.dead[1] = true;
+    const game::Debriefing d = game::begin_debriefing(p, r, tables, rng);
+    CHECK_EQ(d.fallen, 1);
+    CHECK_EQ(d.recruits, game::kRecruitsPerMission);
+    CHECK(d.points_awarded);
+    const mission::LevelEntry* e = mission::level_by_name(mission::level_table(), "C1M7");
+    const mission::LevelEntry* next = mission::next_level(mission::level_table(), *e);
+    REQUIRE(next != nullptr);
+    const game_data::PlatoonFile after = game::finish_debriefing(d.after, next->name, tables);
+    CHECK_EQ(after.current_level, std::string("C2M1"));
+    CHECK_EQ(after.platoon_name, std::string("Zug"));
+
+    // C2M1 verlangt einen Flammenwerfer: ohne ihn kein Start, AutoSelect verteilt ihn.
+    game_data::InterfaceTable it{};
+    u::PlatoonSoldiers t = team_of(after, "C2M1", it);
+    const auto flame = types.index_of("ST_UNIT_TYPE_WEAPON_FLAME_0");
+    REQUIRE(flame.has_value());
+    const auto flame_type = static_cast<u::TypeId>(*flame);
+    CHECK(it[static_cast<size_t>(*flame)].mandatory);
+    const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit("C2M1");
+    REQUIRE(lim != nullptr);
+    const game::LaunchCheck before = game::check_launch(t, it, *attr, lim->max_units, lim->leader_94);
+    CHECK(!before.ok);
+    REQUIRE(before.missing.size() == 1);
+    CHECK_EQ(before.missing.front(), flame_type);
+    const u::PlatoonUpgrades up = game::platoon_upgrades(after, types);
+    Diagnostics diag;
+    game::auto_select(t, game::TeamContext{loadout, it, up, lim->max_units, lim->leader_94}, &diag);
+    for (const auto& x : diag) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
+    CHECK(game::check_launch(t, it, *attr, lim->max_units, lim->leader_94).ok);
+    CHECK_EQ(game::count_equipped(t, flame_type), 1);
 }
