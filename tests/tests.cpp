@@ -109,6 +109,21 @@ static void display_tests() {
         CHECK(p.x == 100 && p.y == 50);
     }
 
+    // 2b. display_fullscreen_mouse (#3788): echtes Vollbild 3440x1440, Menü 640x480 mit gleichem Seitenverhältnis mittig
+    // (dgVoodoo stretched_ar): Bild 1920x1440 ab x = 760; der Cursor erreicht das ganze Menü, nicht nur 19 x 33 %.
+    {
+        const re::ImageBox b = re::aspect_fit(3440, 1440, 640, 480);
+        CHECK(b.x == 760 && b.y == 0 && b.w == 1920 && b.h == 1440);
+        const auto mid = re::cursor_to_game(1720 - b.x, 720 - b.y, b.w, b.h, 0, 0, 640, 480);
+        CHECK(mid.x == 320 && mid.y == 240);
+        const auto edge = re::cursor_to_game(2600 - b.x, 1400 - b.y, b.w, b.h, 0, 0, 640, 480);
+        CHECK(edge.x == 613 && edge.y == 466);  // der Fehler: bei 640 breitem Rechteck stünde hier 639, 479
+        const re::ImageBox same = re::aspect_fit(1920, 1080, 1920, 1080);  // Modus gleich Monitor: unverändert
+        CHECK(same.x == 0 && same.y == 0 && same.w == 1920 && same.h == 1080);
+        const re::ImageBox tall = re::aspect_fit(1080, 1920, 640, 480);  // Hochkant: Ränder oben und unten
+        CHECK(tall.x == 0 && tall.w == 1080 && tall.h == 810 && tall.y == 555);
+    }
+
     // 3. display_window_modes, Fenster und randlos am unsichtbaren Fenster: Stil, Lage, zurück mit alter Zeichenfläche.
     {
         HWND h = make_window();

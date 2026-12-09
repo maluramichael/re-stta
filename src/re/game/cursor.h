@@ -22,4 +22,25 @@ inline GamePoint cursor_to_game(int cx, int cy, int client_w, int client_h, int 
     return {min_x + static_cast<int>(x), min_y + static_cast<int>(y)};
 }
 
+// Bildrechteck im echten Vollbild (#3788): dgVoodoo (ScalingMode stretched_ar) zeigt den Spielmodus gw x gh mit
+// gleichem Seitenverhältnis mittig auf dem Monitor mon_w x mon_h, der Windows-Cursor bleibt in Bildschirmkoordinaten.
+// Ohne Skalierung (Modus gleich Monitor) ist das Rechteck der ganze Monitor.
+struct ImageBox {
+    int x, y, w, h;
+};
+
+inline ImageBox aspect_fit(int mon_w, int mon_h, int gw, int gh) {
+    mon_w = std::max(mon_w, 1);
+    mon_h = std::max(mon_h, 1);
+    gw = std::max(gw, 1);
+    gh = std::max(gh, 1);
+    // Breiter als das Spiel: Höhe füllt, Ränder links und rechts; sonst umgekehrt.
+    if (static_cast<int64_t>(mon_w) * gh >= static_cast<int64_t>(mon_h) * gw) {
+        const int w = static_cast<int>(static_cast<int64_t>(mon_h) * gw / gh);
+        return {(mon_w - w) / 2, 0, std::max(w, 1), mon_h};
+    }
+    const int h = static_cast<int>(static_cast<int64_t>(mon_w) * gh / gw);
+    return {0, (mon_h - h) / 2, mon_w, std::max(h, 1)};
+}
+
 }  // namespace re

@@ -583,6 +583,20 @@ void __cdecl input_poll() {
             pt.x -= rc.left;
             pt.y -= rc.top;
             OffsetRect(&rc, -rc.left, -rc.top);
+        } else if (!(GetWindowLongA(window, GWL_STYLE) & WS_CAPTION)) {
+            // ABWEICHUNG (#3788): echtes Vollbild (dgVoodoo oder Moduswechsel), kein eigenes Einpassen. Der Spielmodus
+            // liegt mit gleichem Seitenverhältnis mittig auf dem Monitor, GetCursorPos bleibt in Bildschirmkoordinaten
+            // und GetClientRect des Fensters ist nicht der Bildschirm: Cursor relativ zu diesem Rechteck.
+            MONITORINFO mi{sizeof mi};
+            if (GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi)) {
+                POINT sp;
+                GetCursorPos(&sp);
+                const auto box = re::aspect_fit(mi.rcMonitor.right - mi.rcMonitor.left,
+                                                mi.rcMonitor.bottom - mi.rcMonitor.top, dev[kMouseW], dev[kMouseH]);
+                pt.x = sp.x - mi.rcMonitor.left - box.x;
+                pt.y = sp.y - mi.rcMonitor.top - box.y;
+                rc = {0, 0, box.w, box.h};
+            }
         }
         auto p = re::cursor_to_game(pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top, dev[kMouseMinX],
                                     dev[kMouseMinY], dev[kMouseW], dev[kMouseH]);
