@@ -368,6 +368,33 @@ void Engine::register_debug_commands() {
                      if (!p) return std::nullopt;
                      return world_to_screen(*view, *p, error);
                  });
+    // Klickziel field:N (Autopilot, docs/autopilot.md 8 Nr. 2): das N-te sichtbare, aktive Eingabefeld der Ebene mit
+    // Eingabe in der Reihenfolge des Widget-Baums (Zugname 1, Name des Leutnants 2). Ein Spieler sieht das Feld und
+    // klickt hinein; die Kennung des Programms (0x19) braucht er nicht. Die Mitte muss das Feld selbst treffen.
+    r.add_target("field", "field:N N-tes Eingabefeld der Ebene mit Eingabe, N ab 1 (Mitte; Zugname, Leutnant, ...)",
+                 [&con](std::string_view spec, std::string& error) -> std::optional<debug::Point> {
+                     int n = 0;
+                     if (!debug::parse_int(spec, n) || n < 1) {
+                         error = "field:N erwartet N ab 1";
+                         return std::nullopt;
+                     }
+                     for (const ui::DebugLayer& layer : con.layers()) {
+                         if (!layer.input || layer.closing || !layer.root) continue;
+                         int seen = 0;
+                         for (const ui::DebugNode& node : ui::debug_nodes(*layer.root)) {
+                             if (node.type != "EditBox" || !node.visible || !node.enabled || ++seen != n) continue;
+                             const int x = static_cast<int>((node.rect.x0 + node.rect.x1) * 0.5f);
+                             const int y = static_cast<int>((node.rect.y0 + node.rect.y1) * 0.5f);
+                             if (layer.root->hit_test(static_cast<float>(x), static_cast<float>(y)) != node.widget) {
+                                 error = "das Eingabefeld ist verdeckt";
+                                 return std::nullopt;
+                             }
+                             return debug::Point{x, y};
+                         }
+                     }
+                     error = "kein Eingabefeld Nr. " + std::to_string(n) + " auf der Ebene mit Eingabe";
+                     return std::nullopt;
+                 });
     r.add("echo", "echo TEXT: TEXT ausgeben", [](const debug::Args& a, debug::Output& out) {
         out.line(a.join(0));
         return debug::Outcome::done();

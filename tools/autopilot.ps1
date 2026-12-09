@@ -5,6 +5,7 @@
 #   pwsh -File tools/autopilot.ps1 -Seed 5                     eine Saat (wie -Seeds 5)
 #   pwsh -File tools/autopilot.ps1 -Seeds 1,2,5 -From 02 -To 03 -Ticks 200000
 #   pwsh -File tools/autopilot.ps1 -Seeds 1..3 -DryRun        nur die Kommandozeilen zeigen
+#   pwsh -File tools/autopilot.ps1 -Seed 1 -ViaLauncher       Programmstart über restta-launcher.exe -play (neben -Exe)
 # -Seeds: "1..8", "1-8", "1,2,5" oder gemischt. -Ticks ist die Grenze je Lauf (Logikticks), -TimeoutSec nur eine Wache
 # gegen Hänger. Die Läufe gehen nacheinander (restta.log liegt neben der Exe). Ausgaben unter -Out (Vorgabe work/autopilot).
 # Exitcode 0: jede Saat läuft durch oder endet an einer bekannten Lücke (Zeile gap); sonst 1.
@@ -19,6 +20,7 @@ param(
 	[string]$From = '',
 	[string]$To = '',
 	[switch]$ProbeGaps,
+	[switch]$ViaLauncher,
 	[string]$Out = (Join-Path $PSScriptRoot '..\work\autopilot'),
 	[switch]$DryRun
 )
@@ -30,6 +32,7 @@ if ($Data) { $list += @('--data', $Data) }
 if ($From) { $list += @('--from', $From) }
 if ($To) { $list += @('--to', $To) }
 if ($ProbeGaps) { $list += '--probe-gaps' }
+if ($ViaLauncher) { $list += '--via-launcher' }
 if ($DryRun) { $list += '--dry-run' }
 & uv run --no-project python -I (Join-Path $PSScriptRoot 'autopilot.py') @list
 exit $LASTEXITCODE

@@ -126,6 +126,18 @@ class CommandTest(unittest.TestCase):
         self.assertNotIn("--mission", cmd)  # der Weg beginnt am Programmstart
         self.assertNotIn("--seed", cmd)
 
+    def test_launcher_command_starts_the_engine_like_a_player(self):
+        plain = ap.build_command("D:/Spiel/restta.exe", "D:/Spiel", "tests/playthrough", 3, "out/restta.ini", self.options())
+        cmd = ap.build_command(
+            "D:/Spiel/restta.exe", "D:/Spiel", "tests/playthrough", 3, "out/restta.ini", self.options(via_launcher=True)
+        )
+        self.assertTrue(cmd[0].replace("\\", "/").endswith("D:/Spiel/restta-launcher.exe"))
+        self.assertEqual(cmd[-3:], ["-background", "-play", "-quit"])  # Hintergrundmodus, Knopf Play, danach Fenster schließen
+        self.assertEqual(cmd[1:-3], plain[1:])  # dieselben Schalter der Engine, vom Launcher nur weitergereicht
+        self.assertNotIn("--dev", cmd)
+        self.assertNotIn("--mission", cmd)
+        self.assertEqual(plain[0], "D:/Spiel/restta.exe")  # ohne den Schalter startet die Engine selbst
+
     def test_environment(self):
         env = ap.build_env(self.options(from_="02", to="03_c", probe_gaps=True), "out/saat-1")
         self.assertEqual(env["RESTTA_BACKGROUND"], "1")

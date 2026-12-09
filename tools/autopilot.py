@@ -12,6 +12,7 @@ ein einzelner Lauf belegt keine Ursache.
   uv run --no-project python -I tools/autopilot.py --exe build/Release/restta.exe --data <Spielordner> --seeds 1-8
   uv run --no-project python -I tools/autopilot.py ... --seeds 1,2,5 --from 02 --to 03 --ticks 200000
   uv run --no-project python -I tools/autopilot.py --dry-run --seeds 1-3     nur die Kommandozeilen zeigen
+  uv run --no-project python -I tools/autopilot.py ... --via-launcher         Start über restta-launcher.exe -play (Kette ab Programmstart)
 
 Die Grenze eines Laufs sind Logikticks (--ticks, Handbuch 30: "Läufe in Spielbildern begrenzen, nicht in Sekunden");
 die Wanduhr (--timeout-s) ist nur eine Wache gegen Hänger. Die Läufe gehen nacheinander: restta.log liegt neben der Exe.
@@ -43,6 +44,7 @@ EXIT_WATCHDOG = 124
 
 DEFAULT_TICKS = 300000  # rund 2,8 Stunden Spielzeit bei 30 Ticks je Sekunde
 DEFAULT_TIMEOUT_S = 3600
+LAUNCHER_EXE = "restta-launcher.exe"
 WIN_MARK = "Missionssteuerung: Ausgang gewonnen"
 
 HELPS_RE = re.compile(r"Hilfen: (\d+)(?: \(([^)]*)\))?\s*$")
@@ -209,9 +211,13 @@ def summary_lines(rows: list[Row]) -> list[str]:
 
 def build_command(exe: str, data: str, script: str, seed: int, ini: str, options: "Options") -> list[str]:
     """Kommandozeile eines Laufs: im Hintergrund, kopflos, Zeitraffer, mit Saat, Route und Grenze in Ticks."""
-    cmd = [exe, "nomovies", "--data", data, "--settings", ini, "--background", "--nosound", "--headless", "--speed", "0"]
-    cmd += ["-autopilot-seed", str(seed), "--ticks", str(options.ticks), "--script", script]
-    return cmd
+    args = ["nomovies", "--data", data, "--settings", ini, "--background", "--nosound", "--headless", "--speed", "0"]
+    args += ["-autopilot-seed", str(seed), "--ticks", str(options.ticks), "--script", script]
+    if not options.via_launcher:
+        return [exe, *args]
+    # Programmstart wie ein Spieler: der Launcher (Knopf Play, Schalter -play) legt restta.exe neben sich an und gibt ihren
+    # Exit-Code weiter (engine/launcher/launcher.cpp, play); -quit schließt sein Fenster danach (sonst bleibt der Prozess stehen).
+    return [str(Path(exe).with_name(LAUNCHER_EXE)), *args, "-background", "-play", "-quit"]
 
 
 def build_env(options: "Options", home: str) -> dict[str, str]:
@@ -242,6 +248,7 @@ class Options:
     from_: str = ""
     to: str = ""
     probe_gaps: bool = False
+    via_launcher: bool = False
 
 
 def read_text(path: Path) -> str:
@@ -253,13 +260,13 @@ def read_text(path: Path) -> str:
 
 def run_seed(seed: int, options: Options) -> Row:
     """Ein Lauf: eigener Ordner, restta.ini mit 640x480, Prozess mit Wache, Log und Ausgabe einsammeln."""
-    folder = options.out / f"saat-{seed}"
+    folder = (options.out / f"saat-{seed}").resolve()  # der Prozess läuft in diesem Ordner: alle Pfade absolut
     folder.mkdir(parents=True, exist_ok=True)
     ini = folder / "restta.ini"
     ini.write_text("[Display]\nWidth=640\nHeight=480\n", encoding="utf-8")
     exe_log = Path(options.exe).resolve().parent / "restta.log"
     exe_log.unlink(missing_ok=True)
-    cmd = build_command(options.exe, options.data, options.script, seed, str(ini), options)
+    cmd = build_command(str(Path(options.exe).resolve()), str(Path(options.data).resolve()), str(Path(options.script).resolve()), seed, str(ini), options)
     started = time.monotonic()
     exit_code: int | None
     try:
@@ -284,6 +291,7 @@ def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
     ap.add_argument("--from", dest="from_", default="", help="RESTTA_PLAY_FROM: ab diesem Abschnitt")
     ap.add_argument("--to", default="", help="RESTTA_PLAY_TO: bis zu diesem Abschnitt")
     ap.add_argument("--probe-gaps", action="store_true", help="RESTTA_PLAY_PROBE_GAPS: Zeilen hinter gap spielen")
+    ap.add_argument("--via-launcher", action="store_true", help="Start über restta-launcher.exe -play (Programmstart wie ein Spieler)")
     ap.add_argument("--out", default=str(ROOT / "work" / "autopilot"), help="Ordner für Läufe, Logs und Tabelle")
     ap.add_argument("--dry-run", action="store_true", help="nur die Kommandozeilen zeigen, nichts starten")
     args = ap.parse_args(argv)
@@ -298,7 +306,7 @@ def parse_arguments(argv: list[str]) -> tuple[argparse.Namespace, list[int]]:
 
 def main(argv: list[str] | None = None) -> int:
     args, seeds = parse_arguments(sys.argv[1:] if argv is None else argv)
-    options = Options(args.exe, args.data, args.script, Path(args.out), args.ticks, args.timeout_s, args.from_, args.to, args.probe_gaps)
+    options = Options(args.exe, args.data, args.script, Path(args.out), args.ticks, args.timeout_s, args.from_, args.to, args.probe_gaps, args.via_launcher)
     if args.dry_run:
         for seed in seeds:
             ini = str(options.out / f"saat-{seed}" / "restta.ini")
@@ -306,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not Path(options.exe).is_file():
         print(f"Exe fehlt: {options.exe}", file=sys.stderr)
+        return 1
+    if options.via_launcher and not Path(options.exe).with_name(LAUNCHER_EXE).is_file():
+        print(f"Launcher fehlt: {Path(options.exe).with_name(LAUNCHER_EXE)}", file=sys.stderr)
         return 1
     if not options.data or not Path(options.data).is_dir():
         print("Spielordner fehlt (--data oder RESTTA_DATA)", file=sys.stderr)

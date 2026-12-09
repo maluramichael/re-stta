@@ -1,9 +1,7 @@
-# Menüweg: Hauptmenü, neue Kampagne, Leutnant benennen, bis zur Kampagnenübersicht vor C1M2.
-# Format und erlaubte Verben: engine/app/route.h. Aufruf: restta.exe --script tests/playthrough ... (docs/autopilot.md 9).
-# Quelle: tools/restta-scripts/kampagne-c1.txt Zeilen 16 bis 37 (neue Kampagne), die Namen der Widgets stammen von dort.
-# Stand: aus dem Skript übersetzt, in dieser Form nicht gefahren. Die Wartezeiten auf die Bildschirmblende
-# (waitfor state "bildschirmblende: aus") sind durch waitfor ui und wait ersetzt: ein Spieler sieht die Blende, nicht den
-# Zustand.
+# Menüweg: Hauptmenü, neue Kampagne, Zug anlegen (Platoon Setup: Abzeichen, Gesicht, Name des Leutnants), bis zur
+# Kampagnenübersicht vor C1M2. Format und erlaubte Verben: engine/app/route.h. Aufruf: restta.exe --script
+# tests/playthrough ... (docs/autopilot.md 9). Hilfen: keine. Der Programmstart über den Launcher (-play) steht in
+# docs/autopilot.md Abschnitt 12 (tools/autopilot.py --launcher).
 step New game
 waitfor ui NewGame 900
 wait 30
@@ -11,11 +9,20 @@ click NewGame
 waitfor ui NP_Cancel 300
 wait 30
 
-# Der Zugname kommt aus dem Abzeichen (Vorgabe), der Leutnant heißt "rico". Das Eingabefeld hat keinen Namen im
-# Widget-Baum, nur die Kennung 0x19 (kampagne-c1.txt:23): eine Hilfe, die die Route zählt.
-click 0x19
+# Wahl des Spielers: anderes Abzeichen für den Zug (Pfeil rechts), dann wieder das erste (Pfeil links); der Zugname folgt
+# dem Abzeichen ("Apache" ist das erste). Das Gesicht des Leutnants (NP_NameLeft und NP_NameRight) bleibt: mit dem
+# nächsten Gesicht verlor der Zug C1M2 in vier von dreizehn Saaten (der Ausgang hängt also am Profil).
+click NP_PlatoonRight
+wait 5
+click NP_PlatoonLeft
+wait 5
+
+# Name des Leutnants: das zweite Eingabefeld des Bildschirms (unter "Enter Lieutenant Name") anklicken und tippen. Der
+# Name steht danach im Feld und in der Begrüßung oben ("Welcome Lieutenant rico."), erst dann gibt NP_OK frei.
+click field:2
 wait 5
 type "rico"
+waitfor text "Welcome Lieutenant rico." 60
 waitfor ui NP_OK 120
 click NP_OK
 

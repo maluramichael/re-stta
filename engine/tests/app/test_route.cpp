@@ -117,6 +117,20 @@ TEST("app: Route, erlaubte Verben werden gelesen und in Befehle der Debug-Schnit
     CHECK(contains(p.script, "echo \"route: fertig\""));
 }
 
+TEST("app: Route, field:N klickt das N-te Eingabefeld, ohne Kennung des Programms und ohne Hilfe") {
+    const route::Plan p = one("waitfor ui field:2 300\nclick field:2\ntype \"rico\"\nclick 0x19\n");
+    REQUIRE(p.ok());
+    CHECK((body_of(p, "01_x") ==
+           Strings{"waitfor ui field:2 300", "click field:2", "key R", "key I", "key C", "key O", "click 0x19"}));
+    CHECK_EQ(p.helps.count(), 1);  // nur die Kennung 0x19 zählt, field:2 nicht
+    CHECK(p.helps.items()[0].what.find("click 0x19") == 0);
+    check_rejected("click field:0", "field:N");
+    check_rejected("click field:10", "field:N");
+    check_rejected("click field:x", "field:N");
+    check_rejected("waitfor ui field:0");
+    check_rejected("drag field:1 10,10", "Punkte");  // ein Feld ist kein Ziel zum Ziehen
+}
+
 TEST("app: Route, type schreibt Buchstaben, Ziffern und Leerzeichen als Tasten") {
     const route::Plan p = one("type \"Ab 1\"\n");
     REQUIRE(p.ok());

@@ -6,11 +6,12 @@
 // Aufruf: restta.exe --script tests/playthrough[/NN_name.route] ... (Ordner oder einzelne Datei, app/route_host.h).
 //
 // Zeilen (# beginnt einen Kommentar, Leerzeilen zählen nicht; Wörter wie in debug::parse_line):
-//   click NAME|X,Y|world:X,Y|unit:NAME [right]   Klick auf ein sichtbares Widget (Name aus "ui"), einen
-//   Bildschirmpunkt,
-//                                                einen Weltpunkt oder eine Figur nach ihrem Namen. Tasten der
-//                                                HUD-Leiste (command_N, form_N, weapon_N) sind Widgets wie alle
-//                                                anderen.
+//   click NAME|X,Y|world:X,Y[,Z]|unit:NAME|field:N [right]
+//                                                Klick auf ein sichtbares Widget (Name aus "ui"), einen
+//                                                Bildschirmpunkt, einen Weltpunkt (Z: Höhe der Mitte des Ziels, ohne Z
+//                                                der Boden), eine Figur nach ihrem Namen oder das N-te Eingabefeld des
+//                                                Bildschirms. Tasten der HUD-Leiste (command_N, form_N, weapon_N)
+//                                                sind Widgets wie alle anderen.
 //   drag A B [left|right] [SCHRITTE]             Ziehen von Punkt A nach Punkt B (X,Y, world: oder unit:)
 //   key NAME [TICKS]                             Taste (Namen wie --key), TICKS Ticks gehalten
 //   type TEXT                                    Buchstaben, Ziffern und Leerzeichen als Tasten
@@ -26,7 +27,7 @@
 //                                                Probe (nur mit RESTTA_PLAY_PROBE_GAPS), sie enden mit einer Prüfung
 //
 // Als Hilfe gezählt (HelpKind::Insight, je Zeile eine): waitfor state und waitfor log (Zustand bzw. Log statt Bild),
-// click mit Kennung statt Namen (Eingabefelder haben keinen), attack nearest:bug|bughole|structure (Zielsuche im
+// click mit Kennung statt Namen (Eingabefelder sind field:N), attack nearest:bug|bughole|structure (Zielsuche im
 // Programm). Abgewiesen wird alles andere: state, units, objectives, nodes, team, teleport, god, waitcmd, quit,
 // repeat/while/if (Ablaufsteuerung, die jede Abfrage einschmuggeln könnte), label:N und unit:ID als Ziel, unbekannte
 // Verben. Der Einstieg mit RESTTA_PLAY_FROM zählt als Direktstart.
