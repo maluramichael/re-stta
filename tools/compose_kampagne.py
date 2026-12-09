@@ -16,6 +16,7 @@ DIR = pathlib.Path(__file__).resolve().parent / "restta-scripts"
 BEGIN = "# >>> Befehle im Einsatz"
 END = "# <<< Befehle im Einsatz"
 MARK = "# >>> hier läuft "
+MISSIONS = [f"c1m{n}" for n in range(2, 8)]
 HEAD = [
     "# ERZEUGT von tools/compose_kampagne.py aus kampagne-c1.txt und c1m2-sieg.txt bis c1m7-sieg.txt; nicht von Hand",
     "# ändern. Aufruf und Ablauf: Kopf von kampagne-c1.txt; im Zeitraffer (--headless) mit einer festen Saat (--seed):",
@@ -36,13 +37,18 @@ def mission_lines(name: str) -> list[str]:
 
 def compose() -> str:
     out = list(HEAD)
+    seen = []
     for line in (DIR / "kampagne-c1.txt").read_text(encoding="utf-8").splitlines():
         if line.startswith(MARK):
             name = line[len(MARK) :].split("-sieg.txt")[0]
+            seen.append(name)
             out.append(f"# ---------------------------------------------------------------- Befehle {name.upper()}")
             out.extend(mission_lines(name))
         else:
             out.append(line)
+    # Die Abnahme der Stufe 8 verlangt jeden Einsatz in Spielreihenfolge: eine fehlende Marke fiele sonst nicht auf.
+    if seen != MISSIONS:
+        raise SystemExit(f"kampagne-c1.txt: Marken {seen}, erwartet {MISSIONS}")
     return "\n".join(out) + "\n"
 
 

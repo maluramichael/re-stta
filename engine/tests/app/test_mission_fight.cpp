@@ -1,0 +1,263 @@
+// Gefechte mit echten Systemen (app::run_fight, Paket w10-gefecht-test, Entscheidung 13.77). Alle mit RESTTA_DATA:
+//   (a) C1M2 mit Saat 1 über 900 Ticks, Strike-Team abgesetzt
+//   (b) Abbau mitten in der Sequenz DropShip, die die Kamera führt (Audit nach Welle 9, Use-after-free in
+//       ~MissionSystems; scharf wird der Test erst unter ASan, tools/check.ps1 -Full)
+//   (c) Gefecht am Loch 2 von C1M2 mit den Befehlen aus tools/restta-scripts/c1m2-sieg.txt über die Saaten 1 bis 13
+//   (d) auf Wunsch ganze Einsätze über 13 Saaten: RESTTA_FIGHT_SERIES="C1M2,C1M3" (Tabelle für die Abnahme, 13.78)
+// Dazu die Fehler der Befehle, die erst mit geladenem Einsatz auffallen.
+#include "test.h"
+
+#include "app/mission_harness.h"
+#include "core/files.h"
+#include "core/log.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace restta;
+
+namespace {
+
+constexpr uint32_t kSeeds = 13;
+constexpr uint64_t kMissionTicks = 90000;  // 50 Minuten Spielzeit; ein Abnahmeskript endet weit vorher
+
+struct Quiet {
+    Quiet() { log::set_echo(false); }
+    ~Quiet() { log::set_echo(true); }
+    Quiet(const Quiet&) = delete;
+    Quiet& operator=(const Quiet&) = delete;
+};
+
+files::FileSystem game_files() {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    return files::FileSystem(dir);
+}
+
+bool has_line(const std::vector<std::string>& log, std::string_view part) {
+    for (const std::string& l : log)
+        if (l.find(part) != std::string::npos) return true;
+    return false;
+}
+
+// Zahlen aller Zeilen "dbg| <key>: N" (Ausgabe eines Befehls) in der Reihenfolge des Logs.
+std::vector<int> values(const std::vector<std::string>& log, const std::string& key) {
+    const std::string head = "dbg| " + key + ": ";
+    std::vector<int> out;
+    for (const std::string& l : log)
+        if (l.starts_with(head)) out.push_back(std::atoi(l.c_str() + head.size()));
+    return out;
+}
+
+double seconds_since(std::chrono::steady_clock::time_point t0) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+}
+
+// Die letzten Zeilen eines Laufs, damit ein roter Test sagt, woran es lag.
+void dump_tail(const std::vector<std::string>& log, size_t count = 25) {
+    for (size_t i = log.size() > count ? log.size() - count : 0; i < log.size(); ++i)
+        std::printf("      | %s\n", log[i].c_str());
+}
+
+// Befehle im Einsatz aus einem Abnahmeskript: die Zeilen zwischen den Marken ">>>" und "<<<" (wie
+// tools/compose_kampagne.py), bis einschließlich der Zeile, die last enthält (leer: alle). Jede mit Tick 0.
+std::vector<std::string> script_commands(const char* file, std::string_view last = {}) {
+    std::string root = __FILE__;  // <repo>/engine/tests/app/test_mission_fight.cpp
+    for (int up = 0; up < 4; ++up) {
+        const size_t cut = root.find_last_of("/\\");
+        root = cut == std::string::npos ? std::string() : root.substr(0, cut);
+    }
+    const files::FileSystem repo(root.empty() ? std::string(".") : root);
+    const auto text = repo.read_text(std::string("tools/restta-scripts/") + file);
+    std::vector<std::string> out;
+    if (!text) return out;
+    bool inside = false;
+    size_t pos = 0;
+    while (pos < text->size()) {
+        size_t nl = text->find('\n', pos);
+        if (nl == std::string::npos) nl = text->size();
+        std::string line = text->substr(pos, nl - pos);
+        pos = nl + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.starts_with("# >>>")) {
+            inside = true;
+            continue;
+        }
+        if (line.starts_with("# <<<")) break;
+        const size_t first = line.find_first_not_of(" \t");
+        if (!inside || first == std::string::npos || line[first] == '#') continue;
+        out.push_back("0 " + line);
+        if (!last.empty() && line.find(last) != std::string::npos) break;
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST("app: Gefecht C1M2 Saat 1 läuft 900 Ticks mit abgesetztem Strike-Team") {
+    const files::FileSystem fs = game_files();
+    const Quiet quiet;
+    const auto t0 = std::chrono::steady_clock::now();
+    app::FightSetup setup;
+    setup.level = "C1M2";
+    setup.seed = 1;
+    setup.ticks = 900;
+    setup.commands = {"899 team", "899 objectives"};
+    const auto r = app::run_fight(fs, setup);
+    if (!r) test::fail(__FILE__, __LINE__, r.error());
+    REQUIRE(r);
+    CHECK_EQ(r->ticks_run, 900u);
+    CHECK(!r->won);
+    CHECK(!r->lost);
+    CHECK(r->outcome.empty());
+    CHECK(r->soldiers_alive > 0);
+    CHECK_EQ(r->soldiers_dead, 0);
+    const std::vector<int> alive = values(r->log, "lebend");
+    REQUIRE(alive.size() == 1);
+    CHECK_EQ(alive.front(), r->soldiers_alive);
+    CHECK(r->sim_hash != 0);
+    // Abgesetzt: Die Landung meldet die Sequenz DropShip bzw. die Startplatz-Tabelle (13.20).
+    CHECK(has_line(r->log, "Strike-Team abgesetzt") || has_line(r->log, "Startplatz C1M2"));
+    if (r->soldiers_alive <= 0) dump_tail(r->log);
+
+    // Gleiche Saat, gleicher Stand: derselbe Lauf (13.43).
+    const auto again = app::run_fight(fs, setup);
+    REQUIRE(again);
+    CHECK_EQ(again->sim_hash, r->sim_hash);
+    std::printf("    C1M2 Saat 1, 900 Ticks: %d Soldaten, %d Feinde tot, zweimal in %.1f s\n", r->soldiers_alive,
+                r->enemies_dead, seconds_since(t0));
+}
+
+TEST("app: Gefecht C1M2 Abbau mitten in der Sequenz DropShip") {
+    const files::FileSystem fs = game_files();
+    const Quiet quiet;
+    const auto t0 = std::chrono::steady_clock::now();
+    app::FightSetup setup;
+    setup.level = "C1M2";
+    setup.seed = 1;
+    setup.ticks = 900;
+    setup.commands = {"5 abort"};
+    // Zweimal im selben Prozess: Nach dem Abbau bleibt nichts angemeldet, was der nächste Lauf träfe.
+    for (int run = 0; run < 2; ++run) {
+        const auto r = app::run_fight(fs, setup);
+        if (!r) test::fail(__FILE__, __LINE__, r.error());
+        REQUIRE(r);
+        CHECK_EQ(r->ticks_run, 5u);
+        CHECK(r->sequence_running);
+        CHECK_EQ(r->outcome, std::string("abgebrochen"));
+        CHECK(has_line(r->log, "Sequenz führt die Kamera"));
+        CHECK(has_line(r->log, ">!Exiting mission controller<"));  // Szene samt MissionSystems abgebaut
+        if (!r->sequence_running) dump_tail(r->log);
+    }
+    // Ende über die Tickgrenze mitten in der Sequenz: derselbe Abbau.
+    setup.commands.clear();
+    setup.ticks = 30;
+    const auto r = app::run_fight(fs, setup);
+    REQUIRE(r);
+    CHECK_EQ(r->ticks_run, 30u);
+    CHECK(r->sequence_running);
+    CHECK(r->outcome.empty());
+    std::printf("    Abbau in der Sequenz dreimal in %.1f s\n", seconds_since(t0));
+}
+
+TEST("app: Gefecht Fehler der Befehle: unbekannter Befehl, gescheiterter Befehl beendet den Lauf") {
+    const files::FileSystem fs = game_files();
+    const Quiet quiet;
+    app::FightSetup setup;
+    setup.level = "C1M2";
+    setup.ticks = 900;
+    setup.commands = {"0 fliege nach 1,2"};
+    const auto unknown = app::run_fight(fs, setup);
+    CHECK(!unknown);
+    if (!unknown) CHECK(unknown.error().find("unbekannter Befehl: fliege") != std::string::npos);
+
+    // Ein Befehl, der scheitert (kein solcher Knopf), beendet den Lauf im selben Tick statt bis ticks zu laufen.
+    setup.commands = {"10 click gibtsnicht"};
+    const auto r = app::run_fight(fs, setup);
+    REQUIRE(r);
+    CHECK_EQ(r->ticks_run, 10u);
+    CHECK(has_line(r->log, "run_fight: Befehle in Tick 10 abgebrochen"));
+    CHECK(r->outcome.empty());
+}
+
+TEST("app: Gefecht C1M2 am Loch 2 über die Saaten 1 bis 13") {
+    const files::FileSystem fs = game_files();
+    const Quiet quiet;
+    std::vector<std::string> commands = script_commands("c1m2-sieg.txt", "echo Loch 2");
+    REQUIRE(commands.size() > 10);
+    REQUIRE(commands.back().find("echo Loch 2") != std::string::npos);
+    commands.insert(commands.begin(), "0 team");
+    commands.emplace_back("0 team");
+    commands.emplace_back("0 abort");  // das Gefecht am Loch ist entschieden, der Rest des Einsatzes zählt hier nicht
+    const auto t0 = std::chrono::steady_clock::now();
+    int destroyed = 0;
+    for (uint32_t seed = 1; seed <= kSeeds; ++seed) {
+        app::FightSetup setup;
+        setup.level = "C1M2";
+        setup.seed = seed;
+        setup.ticks = 9000;
+        setup.commands = commands;
+        const auto r = app::run_fight(fs, setup);
+        if (!r) test::fail(__FILE__, __LINE__, "Saat " + std::to_string(seed) + ": " + r.error());
+        REQUIRE(r);
+        // "Strike-Team lebt am Start": die erste Ausgabe von team vor dem ersten Tick.
+        const std::vector<int> alive = values(r->log, "lebend");
+        const int at_start = alive.empty() ? -1 : alive.front();
+        CHECK(at_start > 0);
+        CHECK(r->ticks_run > 0);
+        const bool hole = has_line(r->log, "dbg| Loch 2 zerstört");
+        destroyed += hole ? 1 : 0;
+        std::printf("    C1M2 Loch 2, Saat %2u: %s nach %5llu Ticks, Soldaten %d/%d, Feinde tot %d, Hash %016llx\n",
+                    seed, hole ? "zerstört" : "offen   ", static_cast<unsigned long long>(r->ticks_run),
+                    r->soldiers_alive, at_start, r->enemies_dead, static_cast<unsigned long long>(r->sim_hash));
+        if (!hole) dump_tail(r->log, 4);
+    }
+    std::printf("    C1M2 Loch 2: mit %d von %u Saaten zerstört, %.1f s\n", destroyed, kSeeds, seconds_since(t0));
+}
+
+TEST("app: Gefecht Saatreihe ganzer Einsätze (RESTTA_FIGHT_SERIES)") {
+    const char* want = std::getenv("RESTTA_FIGHT_SERIES");
+    if (!want || !*want) SKIP("RESTTA_FIGHT_SERIES fehlt");
+    const files::FileSystem fs = game_files();
+    const Quiet quiet;
+    std::string rest = want;
+    while (!rest.empty()) {
+        const size_t comma = rest.find(',');
+        const std::string level = rest.substr(0, comma);
+        rest = comma == std::string::npos ? std::string() : rest.substr(comma + 1);
+        std::string file = level + "-sieg.txt";
+        for (char& c : file) c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        const std::vector<std::string> commands = script_commands(file.c_str());
+        if (commands.empty()) test::fail(__FILE__, __LINE__, file + ": keine Befehle im Einsatz");
+        if (commands.empty()) continue;
+        int won = 0;
+        for (uint32_t seed = 1; seed <= kSeeds; ++seed) {
+            app::FightSetup setup;
+            setup.level = level;
+            setup.seed = seed;
+            setup.ticks = kMissionTicks;
+            setup.commands = commands;
+            const auto t0 = std::chrono::steady_clock::now();
+            const auto r = app::run_fight(fs, setup);
+            if (!r) test::fail(__FILE__, __LINE__, level + " Saat " + std::to_string(seed) + ": " + r.error());
+            if (!r) continue;
+            won += r->won ? 1 : 0;
+            std::string stop;  // Abbruch der Befehle bzw. Ergebniszeile des Einsatzes
+            std::string hash;  // Ausgabe von simhash im Skript, zum Vergleich mit dem Lauf von restta
+            for (const std::string& l : r->log) {
+                if (l.starts_with("dbg| FEHLER")) stop = l.substr(5);
+                if (l.starts_with("Ergebnis des Einsatzes: ")) stop = "[" + l + "]";
+                if (l.starts_with("dbg| simhash: ")) hash = ", " + l.substr(5);
+            }
+            std::printf("    %s Saat %2u: %-12s %5llu Ticks, Soldaten %d (tot %d), Feinde tot %d, %.1f s %s%s\n",
+                        level.c_str(), seed, r->outcome.empty() ? "läuft" : r->outcome.c_str(),
+                        static_cast<unsigned long long>(r->ticks_run), r->soldiers_alive, r->soldiers_dead,
+                        r->enemies_dead, seconds_since(t0), stop.c_str(), hash.c_str());
+        }
+        std::printf("    %s: %d von %u Saaten gewonnen\n", level.c_str(), won, kSeeds);
+    }
+}

@@ -1,7 +1,15 @@
 // Testrahmen "Gefecht mit echten Systemen" (Vorbereitung Welle 10, architektur.md 7, Entscheidung 13.77).
 //
-// Eingefroren seit der Vorbereitung von Welle 10. Umsetzung `w10-gefecht-test` (app/mission_harness.cpp; die
-// Vorbereitung legt einen Platzhalter an, der "nicht umgesetzt" liefert).
+// Eingefroren seit der Vorbereitung von Welle 10. Umsetzung `w10-gefecht-test` (app/mission_harness.cpp, Aufbau und
+// Nullwege dort im Kopf; restta_tests braucht dazu bis zur Trennung vom GL-Teil
+// tests/app/test_mission_fight_ohne_gl.cpp).
+//
+// Befehle: eine Zeile läuft, sobald die vorigen erledigt sind, frühestens in ihrem Tick (0: sofort der Reihe nach).
+// Es gibt die Befehle der Spielsysteme (select, order, team, objectives, retrieval, units, sequences, simhash, ...),
+// die Ablaufsteuerung der Debug-Skripte (repeat, while, if, else, end, waitcmd) und von den Befehlen der Engine wait,
+// echo, state (nur die Zeilen des Einsatzes), waitfor ui|log|state und click auf Knöpfe des HUD; shot und texts tun
+// nichts. teleport und god werden abgelehnt (13.46). Scheitert ein Befehl, endet der Lauf in diesem Tick (Logzeile
+// "run_fight: Befehle in Tick N abgebrochen"); ein unbekannter Befehl ist ein Fehler vor dem ersten Tick.
 //
 // Zweck: Ein Einsatz läuft in restta_tests ohne Fenster, ohne OpenGL und ohne Ton mit allen Systemen, die
 // app::MissionSystems im Spiel zusammensteckt (Wegnetz, Einheiten, Bewegung, Waffen, Geschosse, Bug-KI, Wanzenlöcher,
