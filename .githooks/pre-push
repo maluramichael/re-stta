@@ -23,6 +23,9 @@ fi
 # 5. tools/sync-common.ps1 -Check: common/ passt zum Stand aus dem Playbook.
 # 6. tools/check.ps1: Format aller Dateien, Lint der geänderten, Tests mit AddressSanitizer. RE_CHECK_SKIP=1 git push
 #    überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
+# 7. tools/sauber.py --gate nach check.ps1 (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als
+#    .sauber-basis.json, neue Dateien sauber. RE_CHECK_SKIP=1 überspringt auch das, die CI holt es nicht nach.
+# 8. tests/test_mod_interface.py: die Schnittstellen, auf die sich Mods stützen (docs/modding.md).
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen weiter. Die Refs auf
 # der Standardeingabe gehören dem globalen pre-push, darum zuerst lesen.
 refs=$(cat)
@@ -75,6 +78,10 @@ if [ -f tools/sync-common.ps1 ]; then
   pwsh -NoProfile -File tools/sync-common.ps1 -Check >&2 || fail "common/ weicht ab (pwsh -File tools/sync-common.ps1)"
 fi
 
+if [ -f tests/test_mod_interface.py ]; then
+  uv run --no-project python -I tests/test_mod_interface.py >&2 < /dev/null || fail "Mod-Schnittstellen gebrochen (docs/modding.md)"
+fi
+
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum läuft nicht zweimal. Inhalt
   # vergleichen, nicht den Status (siehe oben). Mit uncommitteten Änderungen wird geprüft und nichts gemerkt.
@@ -84,6 +91,9 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
     pwsh -NoProfile -File tools/check.ps1 >&2 < /dev/null || fail "tools/check.ps1 fehlgeschlagen"
+    if [ -f tools/sauber.py ]; then
+      uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || fail "tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md im Playbook)"
+    fi
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi
 fi
