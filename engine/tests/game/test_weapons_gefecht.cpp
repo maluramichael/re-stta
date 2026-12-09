@@ -135,7 +135,7 @@ struct Fight {
         : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius) {
-        return units.add(make_unit(type, kind, side, pos, health, radius));
+        return units.add(make_unit({type, kind, side, pos, health, radius}));
     }
     UnitId soldier(vec3 pos, std::vector<TypeId> list = {kRifle}, float health = 50.0f) {
         const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos, health, 1.1f);

@@ -28,6 +28,7 @@ public:
     int width(ui::FontId, std::string_view text) const override { return static_cast<int>(text.size()) * 6; }
     int line_height(ui::FontId) const override { return 10; }
     std::vector<std::string_view> wrap(ui::FontId, std::string_view text, float) const override { return {text}; }
+    // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle ui::TextRenderer
     float draw(ui::Canvas&, std::string_view text, float, float, const ui::TextStyle&) const override {
         drawn.emplace_back(text);
         return 0;

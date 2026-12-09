@@ -10,6 +10,7 @@
 #include "app/mission_harness.h"
 #include "core/files.h"
 #include "core/log.h"
+#include "quiet_log.h"
 
 #include <chrono>
 #include <cstdio>
@@ -24,13 +25,6 @@ namespace {
 
 constexpr uint32_t kSeeds = 13;
 constexpr uint64_t kMissionTicks = 90000;  // 50 Minuten Spielzeit; ein Abnahmeskript endet weit vorher
-
-struct Quiet {
-    Quiet() { log::set_echo(false); }
-    ~Quiet() { log::set_echo(true); }
-    Quiet(const Quiet&) = delete;
-    Quiet& operator=(const Quiet&) = delete;
-};
 
 files::FileSystem game_files() {
     const std::string dir = test::data_dir();
@@ -100,7 +94,7 @@ std::vector<std::string> script_commands(const char* file, std::string_view last
 
 TEST("app: Gefecht C1M2 Saat 1 läuft 900 Ticks mit abgesetztem Strike-Team") {
     const files::FileSystem fs = game_files();
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     const auto t0 = std::chrono::steady_clock::now();
     app::FightSetup setup;
     setup.level = "C1M2";
@@ -134,7 +128,7 @@ TEST("app: Gefecht C1M2 Saat 1 läuft 900 Ticks mit abgesetztem Strike-Team") {
 
 TEST("app: Gefecht C1M2 Abbau mitten in der Sequenz DropShip") {
     const files::FileSystem fs = game_files();
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     const auto t0 = std::chrono::steady_clock::now();
     app::FightSetup setup;
     setup.level = "C1M2";
@@ -166,7 +160,7 @@ TEST("app: Gefecht C1M2 Abbau mitten in der Sequenz DropShip") {
 
 TEST("app: Gefecht Fehler der Befehle: unbekannter Befehl, gescheiterter Befehl beendet den Lauf") {
     const files::FileSystem fs = game_files();
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     app::FightSetup setup;
     setup.level = "C1M2";
     setup.ticks = 900;
@@ -186,7 +180,7 @@ TEST("app: Gefecht Fehler der Befehle: unbekannter Befehl, gescheiterter Befehl 
 
 TEST("app: Gefecht C1M2 am Loch 2 über die Saaten 1 bis 13") {
     const files::FileSystem fs = game_files();
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     std::vector<std::string> commands = script_commands("c1m2-sieg.txt", "echo Loch 2");
     REQUIRE(commands.size() > 10);
     REQUIRE(commands.back().find("echo Loch 2") != std::string::npos);
@@ -219,11 +213,55 @@ TEST("app: Gefecht C1M2 am Loch 2 über die Saaten 1 bis 13") {
     std::printf("    C1M2 Loch 2: mit %d von %u Saaten zerstört, %.1f s\n", destroyed, kSeeds, seconds_since(t0));
 }
 
+namespace {
+
+// Zeile des Einsatzergebnisses und Hash aus dem Log eines Laufs (Abbruch der Befehle bzw. Ergebniszeile, simhash zum
+// Vergleich mit dem Lauf von restta).
+struct LogMarks {
+    std::string stop;
+    std::string hash;
+};
+
+LogMarks marks_of(const std::vector<std::string>& log) {
+    LogMarks m;
+    for (const std::string& l : log) {
+        if (l.starts_with("dbg| FEHLER")) m.stop = l.substr(5);
+        if (l.starts_with("Ergebnis des Einsatzes: ")) m.stop = "[" + l + "]";
+        if (l.starts_with("dbg| simhash: ")) m.hash = ", " + l.substr(5);
+    }
+    return m;
+}
+
+// Eine Saatreihe eines Levels mit dem Abnahmeskript; Rückgabe: Zahl der gewonnenen Läufe.
+int run_level_series(const files::FileSystem& fs, const std::string& level, const std::vector<std::string>& commands) {
+    int won = 0;
+    for (uint32_t seed = 1; seed <= kSeeds; ++seed) {
+        app::FightSetup setup;
+        setup.level = level;
+        setup.seed = seed;
+        setup.ticks = kMissionTicks;
+        setup.commands = commands;
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto r = app::run_fight(fs, setup);
+        if (!r) test::fail(__FILE__, __LINE__, level + " Saat " + std::to_string(seed) + ": " + r.error());
+        if (!r) continue;
+        won += r->won ? 1 : 0;
+        const LogMarks marks = marks_of(r->log);
+        std::printf("    %s Saat %2u: %-12s %5llu Ticks, Soldaten %d (tot %d), Feinde tot %d, %.1f s %s%s\n",
+                    level.c_str(), seed, r->outcome.empty() ? "läuft" : r->outcome.c_str(),
+                    static_cast<unsigned long long>(r->ticks_run), r->soldiers_alive, r->soldiers_dead, r->enemies_dead,
+                    seconds_since(t0), marks.stop.c_str(), marks.hash.c_str());
+    }
+    return won;
+}
+
+}  // namespace
+
 TEST("app: Gefecht Saatreihe ganzer Einsätze (RESTTA_FIGHT_SERIES)") {
     const char* want = std::getenv("RESTTA_FIGHT_SERIES");
     if (!want || !*want) SKIP("RESTTA_FIGHT_SERIES fehlt");
     const files::FileSystem fs = game_files();
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     std::string rest = want;
     while (!rest.empty()) {
         const size_t comma = rest.find(',');
@@ -234,30 +272,7 @@ TEST("app: Gefecht Saatreihe ganzer Einsätze (RESTTA_FIGHT_SERIES)") {
         const std::vector<std::string> commands = script_commands(file.c_str());
         if (commands.empty()) test::fail(__FILE__, __LINE__, file + ": keine Befehle im Einsatz");
         if (commands.empty()) continue;
-        int won = 0;
-        for (uint32_t seed = 1; seed <= kSeeds; ++seed) {
-            app::FightSetup setup;
-            setup.level = level;
-            setup.seed = seed;
-            setup.ticks = kMissionTicks;
-            setup.commands = commands;
-            const auto t0 = std::chrono::steady_clock::now();
-            const auto r = app::run_fight(fs, setup);
-            if (!r) test::fail(__FILE__, __LINE__, level + " Saat " + std::to_string(seed) + ": " + r.error());
-            if (!r) continue;
-            won += r->won ? 1 : 0;
-            std::string stop;  // Abbruch der Befehle bzw. Ergebniszeile des Einsatzes
-            std::string hash;  // Ausgabe von simhash im Skript, zum Vergleich mit dem Lauf von restta
-            for (const std::string& l : r->log) {
-                if (l.starts_with("dbg| FEHLER")) stop = l.substr(5);
-                if (l.starts_with("Ergebnis des Einsatzes: ")) stop = "[" + l + "]";
-                if (l.starts_with("dbg| simhash: ")) hash = ", " + l.substr(5);
-            }
-            std::printf("    %s Saat %2u: %-12s %5llu Ticks, Soldaten %d (tot %d), Feinde tot %d, %.1f s %s%s\n",
-                        level.c_str(), seed, r->outcome.empty() ? "läuft" : r->outcome.c_str(),
-                        static_cast<unsigned long long>(r->ticks_run), r->soldiers_alive, r->soldiers_dead,
-                        r->enemies_dead, seconds_since(t0), stop.c_str(), hash.c_str());
-        }
+        const int won = run_level_series(fs, level, commands);
         std::printf("    %s: %d von %u Saaten gewonnen\n", level.c_str(), won, kSeeds);
     }
 }

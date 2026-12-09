@@ -12,16 +12,25 @@
 
 namespace restta::game::units {
 
-// Einheit an pos mit voller Gesundheit; radius: Vorgabe der Einheit, wenn nicht angegeben.
-inline Unit make_unit(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius = Unit{}.radius) {
+// Was make_unit anlegt: Einheit an pos mit voller Gesundheit; radius: Vorgabe der Einheit, wenn nicht angegeben.
+struct UnitSpec {
+    TypeId type = kNoType;
+    UnitKind kind = UnitKind::Soldier;
+    Side side = Side::Human;
+    vec3 pos;
+    float health = 100.0f;
+    float radius = Unit{}.radius;
+};
+
+inline Unit make_unit(const UnitSpec& spec) {
     Unit u;
-    u.type = type;
-    u.kind = kind;
-    u.side = side;
-    u.health = health;
-    u.max_health = health;
-    u.radius = radius;
-    u.place(pos, 0.0f);
+    u.type = spec.type;
+    u.kind = spec.kind;
+    u.side = spec.side;
+    u.health = spec.health;
+    u.max_health = spec.health;
+    u.radius = spec.radius;
+    u.place(spec.pos, 0.0f);
     return u;
 }
 

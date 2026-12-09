@@ -32,6 +32,7 @@ const Display& Renderer::display() const {
     return impl_->display;
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::Renderer
 bool Renderer::ready() const {
     return false;
 }
@@ -44,6 +45,7 @@ const ViewParams& Renderer::view() const {
     return impl_->view;
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::Renderer
 bool Renderer::submit_polygon(PolyKind, std::span<const PolyVertex>, TextureId, uint32_t) {
     return false;
 }
@@ -51,6 +53,7 @@ bool Renderer::submit_polygon(PolyKind, std::span<const PolyVertex>, TextureId, 
 void Renderer::flush(bool) {}
 void Renderer::flush_alpha() {}
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::TerrainRenderer
 Status TerrainRenderer::upload(const TerrainBatch&) {
     return Error{"kein OpenGL in restta_tests"};
 }
@@ -58,9 +61,10 @@ Status TerrainRenderer::upload(const TerrainBatch&) {
 void TerrainRenderer::release() {}
 void TerrainRenderer::draw(std::span<const uint32_t>) {}
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Ersatz der Methode von render::TerrainRenderer
 const TerrainDrawStats& TerrainRenderer::stats() const {
-    static const TerrainDrawStats kNone;
-    return kNone;
+    static const TerrainDrawStats none;
+    return none;
 }
 
 }  // namespace restta::render

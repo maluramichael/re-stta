@@ -94,59 +94,52 @@ std::vector<uint8_t> wav(int frames, int rate, Signal signal) {
     return w.b;
 }
 
-// Kleine AVI wie die Filme der Installation, soweit video::MoviePlayer sie braucht: Videostrom IV50 mit 25 Bildern je
-// Sekunde (leere Chunks), Tonstrom PCM mono mit Rampe.
-std::vector<uint8_t> avi(int seconds) {
-    constexpr uint32_t kFps = 25;
-    const uint32_t frames = kFps * static_cast<uint32_t>(seconds);
-    constexpr uint32_t kPerFrame = kRampRate / kFps;
-    Bytes a;
-    const size_t riff = a.begin("RIFF");
-    a.tag("AVI ");
-    const size_t hdrl = a.begin("LIST");
-    a.tag("hdrl");
-    const size_t avih = a.begin("avih");
-    for (const uint32_t v : {40000u, 0u, 0u, 0x10u, frames, 0u, 2u, 4096u, 16u, 16u, 0u, 0u, 0u, 0u}) a.u32(v);
-    a.end(avih);
-    for (int stream = 0; stream < 2; ++stream) {
-        const bool video = stream == 0;
-        const size_t strl = a.begin("LIST");
-        a.tag("strl");
-        const size_t strh = a.begin("strh");
-        a.tag(video ? "vids" : "auds");
-        if (video)
-            a.tag("IV50");
-        else
-            a.u32(0);
-        a.u32(0);
-        a.u32(0);
-        const uint32_t scale = video ? 1u : 2u;
-        const uint32_t rate = video ? kFps : kRampRate * 2u;
-        const uint32_t length = video ? frames : frames * kPerFrame;
-        for (const uint32_t v : {0u, scale, rate, 0u, length, 4096u, 0u, video ? 0u : 2u, 0u, 0u}) a.u32(v);
-        a.end(strh);
-        const size_t strf = a.begin("strf");
-        if (video) {
-            a.u32(40);
-            a.u32(16);
-            a.u32(16);
-            a.u16(1);
-            a.u16(24);
-            a.tag("IV50");
-            for (int i = 0; i < 5; ++i) a.u32(0);
-        } else {
-            a.u16(1);
-            a.u16(1);
-            a.u32(kRampRate);
-            a.u32(kRampRate * 2);
-            a.u16(2);
-            a.u16(16);
-        }
-        a.end(strf);
-        a.end(strl);
-    }
-    a.end(hdrl);
+constexpr uint32_t kFps = 25;  // Bilder je Sekunde der Probefilme
+constexpr uint32_t kPerFrame = kRampRate / kFps;
 
+enum class StreamKind : uint8_t { Video, Audio };
+
+// Strom des Films: Kopf (strh) und Format (strf).
+void write_avi_stream(Bytes& a, StreamKind kind, uint32_t frames) {
+    const bool video = kind == StreamKind::Video;
+    const size_t strl = a.begin("LIST");
+    a.tag("strl");
+    const size_t strh = a.begin("strh");
+    a.tag(video ? "vids" : "auds");
+    if (video)
+        a.tag("IV50");
+    else
+        a.u32(0);
+    a.u32(0);
+    a.u32(0);
+    const uint32_t scale = video ? 1u : 2u;
+    const uint32_t rate = video ? kFps : kRampRate * 2u;
+    const uint32_t length = video ? frames : frames * kPerFrame;
+    for (const uint32_t v : {0u, scale, rate, 0u, length, 4096u, 0u, video ? 0u : 2u, 0u, 0u}) a.u32(v);
+    a.end(strh);
+    const size_t strf = a.begin("strf");
+    if (video) {
+        a.u32(40);
+        a.u32(16);
+        a.u32(16);
+        a.u16(1);
+        a.u16(24);
+        a.tag("IV50");
+        for (int i = 0; i < 5; ++i) a.u32(0);
+    } else {
+        a.u16(1);
+        a.u16(1);
+        a.u32(kRampRate);
+        a.u32(kRampRate * 2);
+        a.u16(2);
+        a.u16(16);
+    }
+    a.end(strf);
+    a.end(strl);
+}
+
+// Die Daten (movi) mit je einem Ton- und einem leeren Bildchunk je Bild und der Index dazu (idx1).
+void write_avi_frames(Bytes& a, uint32_t frames) {
     Bytes index;
     const size_t movi = a.begin("LIST");
     a.tag("movi");
@@ -168,6 +161,24 @@ std::vector<uint8_t> avi(int seconds) {
     const size_t idx = a.begin("idx1");
     a.b.insert(a.b.end(), index.b.begin(), index.b.end());
     a.end(idx);
+}
+
+// Kleine AVI wie die Filme der Installation, soweit video::MoviePlayer sie braucht: Videostrom IV50 mit 25 Bildern je
+// Sekunde (leere Chunks), Tonstrom PCM mono mit Rampe.
+std::vector<uint8_t> avi(int seconds) {
+    const uint32_t frames = kFps * static_cast<uint32_t>(seconds);
+    Bytes a;
+    const size_t riff = a.begin("RIFF");
+    a.tag("AVI ");
+    const size_t hdrl = a.begin("LIST");
+    a.tag("hdrl");
+    const size_t avih = a.begin("avih");
+    for (const uint32_t v : {40000u, 0u, 0u, 0x10u, frames, 0u, 2u, 4096u, 16u, 16u, 0u, 0u, 0u, 0u}) a.u32(v);
+    a.end(avih);
+    write_avi_stream(a, StreamKind::Video, frames);
+    write_avi_stream(a, StreamKind::Audio, frames);
+    a.end(hdrl);
+    write_avi_frames(a, frames);
     a.end(riff);
     return a.b;
 }

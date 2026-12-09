@@ -6,6 +6,7 @@
 #include "core/debug_commands.h"
 #include "core/files.h"
 #include "core/log.h"
+#include "quiet_log.h"
 
 #include <string>
 #include <vector>
@@ -13,14 +14,6 @@
 using namespace restta;
 
 namespace {
-
-// Die Läufe fangen ihr Log selbst ein; auf stderr soll davon nichts erscheinen.
-struct Quiet {
-    Quiet() { log::set_echo(false); }
-    ~Quiet() { log::set_echo(true); }
-    Quiet(const Quiet&) = delete;
-    Quiet& operator=(const Quiet&) = delete;
-};
 
 std::string error_of(const Result<app::FightReport>& r) {
     return r ? std::string("kein Fehler") : r.error();
@@ -33,7 +26,7 @@ bool contains(const std::string& text, const char* part) {
 }  // namespace
 
 TEST("app: run_fight unbekannter Level ist ein Fehler") {
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     const files::FileSystem fs(test::temp_dir("app_harness_level"));
     app::FightSetup setup;
     setup.level = "C9M9";
@@ -45,7 +38,7 @@ TEST("app: run_fight unbekannter Level ist ein Fehler") {
 }
 
 TEST("app: run_fight lehnt unlesbare Befehlszeilen ab") {
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     const files::FileSystem fs(test::temp_dir("app_harness_lines"));
     app::FightSetup setup;
     setup.level = "C1M2";
@@ -74,7 +67,7 @@ TEST("app: run_fight lehnt unlesbare Befehlszeilen ab") {
 }
 
 TEST("app: run_fight ohne Spieldateien liefert den Grund und räumt auf") {
-    const Quiet quiet;
+    const test_app::QuietLog quiet;
     const files::FileSystem fs(test::temp_dir("app_harness_empty"));
     debug::Registry* const before = debug::active();
     const log::Level level = log::level();

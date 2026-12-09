@@ -188,43 +188,57 @@ TEST("mission: Tanker-Loch bringt beim Ausbruch einen Tanker mit, 0x35e schickt 
     CHECK_EQ(off.find(b)->tanker, kNoUnit);
 }
 
-TEST("mission: Marken je Level wirken wie BugholeControl (bis zur Integration von Welle 10)") {
-    namespace m = restta::mission;
-    const auto sleeping = [](Bugholes& holes, UnitList& units, float x, int id) {
+namespace {
+
+// Fünf Löcher (Datei-id 2 zweimal, 3, 4 und eines ohne id), die schlafen; send schickt eine Marke und lässt einen Tick
+// laufen.
+struct MarkRig {
+    UnitList units;
+    MsvcRand rand{1};
+    Bugholes holes{rand, {}};
+    Runner r;
+    UnitId two = kNoUnit, two_b = kNoUnit, three = kNoUnit, four = kNoUnit, none = kNoUnit;
+
+    MarkRig() {
+        two = sleeping(0, 2);
+        two_b = sleeping(100, 2);
+        three = sleeping(200, 3);
+        four = sleeping(300, 4);
+        none = add_hole(holes, units, 400, "");
+    }
+    UnitId sleeping(float x, int id) {
         const std::string text = "id = " + std::to_string(id) + "\ndormant\nactivated = false\n";
         return add_hole(holes, units, x, text.c_str());
-    };
-    UnitList units;
-    MsvcRand rand(1);
-    Bugholes holes(rand, {});
-    const UnitId two = sleeping(holes, units, 0, 2);
-    const UnitId two_b = sleeping(holes, units, 100, 2);
-    const UnitId three = sleeping(holes, units, 200, 3);
-    const UnitId four = sleeping(holes, units, 300, 4);
-    const UnitId none = add_hole(holes, units, 400, "");
-    Runner r;
-    const auto send = [&](const char* text, int32_t a, int32_t b = 0, float value = 0.0f) {
+    }
+    void send(const char* text, int32_t a, int32_t b = 0, float value = 0.0f) {
         r.events.push(mark_event(text, a, b, value));
         r.run(holes, units, 1);
-    };
-    send("c1m4_bugholes", 0x358, 2);  // a = Nachricht, b = Datei-id; 0x358 mit 0
-    CHECK(!holes.find(two)->dormant());
-    CHECK(!holes.find(two_b)->dormant());
-    CHECK(holes.find(three)->dormant());
-    send("c1m5_bugholes", 0x35b, 2, 1.0f);
-    CHECK(invulnerable(units, two));
-    CHECK(invulnerable(units, two_b));
-    send("c1m5_bugholes", 0x344, 3);
-    send("c1m5_bugholes", 0x342, 3);
-    CHECK(holes.find(three)->active());
-    CHECK(holes.find(three)->mode == HoleMode::Special);
-    CHECK(holes.find(three)->state == HoleState::Erupting);
+    }
+};
+
+}  // namespace
+
+TEST("mission: Marken je Level von C1 wirken wie BugholeControl (bis zur Integration von Welle 10)") {
+    namespace m = restta::mission;
+    MarkRig g;
+    g.send("c1m4_bugholes", 0x358, 2);  // a = Nachricht, b = Datei-id; 0x358 mit 0
+    CHECK(!g.holes.find(g.two)->dormant());
+    CHECK(!g.holes.find(g.two_b)->dormant());
+    CHECK(g.holes.find(g.three)->dormant());
+    g.send("c1m5_bugholes", 0x35b, 2, 1.0f);
+    CHECK(invulnerable(g.units, g.two));
+    CHECK(invulnerable(g.units, g.two_b));
+    g.send("c1m5_bugholes", 0x344, 3);
+    g.send("c1m5_bugholes", 0x342, 3);
+    CHECK(g.holes.find(g.three)->active());
+    CHECK(g.holes.find(g.three)->mode == HoleMode::Special);
+    CHECK(g.holes.find(g.three)->state == HoleState::Erupting);
     // C1M6: a = Datei-id mit b = 1 wecken und aktivieren, id 4 dazu ein Tanker am Loch (0x113 Typ 0x19).
-    send("c1m6_bugholes", 4, 1);
-    CHECK(holes.find(four)->active());
-    CHECK(holes.find(four)->state == HoleState::Erupting);
+    g.send("c1m6_bugholes", 4, 1);
+    CHECK(g.holes.find(g.four)->active());
+    CHECK(g.holes.find(g.four)->state == HoleState::Erupting);
     int tankers = 0;
-    units.for_each([&](const Unit& u) {
+    g.units.for_each([&](const Unit& u) {
         if (u.type != m::kTankerBugType) return;
         ++tankers;
         CHECK_NEAR(u.position.x, 300.0, 0.0);
@@ -233,38 +247,41 @@ TEST("mission: Marken je Level wirken wie BugholeControl (bis zur Integration vo
     });
     CHECK_EQ(tankers, 1);
     // a = 0, b = 2: 0x35c an die Löcher 0 und 1, ihre Bugs laufen zurück.
-    CHECK(holes.spawn(none, 0x1a, units, r.events));
-    const UnitId bug = holes.find(none)->children[0].unit;
-    send("c1m6_bugholes", 0, 2);
-    CHECK(units.find(bug)->order.kind == restta::game::units::OrderKind::Move);
-    CHECK_NEAR(units.find(bug)->order.point.x, 400.0, 0.0);
+    CHECK(g.holes.spawn(g.none, 0x1a, g.units, g.r.events));
+    const UnitId bug = g.holes.find(g.none)->children[0].unit;
+    g.send("c1m6_bugholes", 0, 2);
+    CHECK(g.units.find(bug)->order.kind == restta::game::units::OrderKind::Move);
+    CHECK_NEAR(g.units.find(bug)->order.point.x, 400.0, 0.0);
+}
 
+TEST("mission: Marken je Level von C2 und C3 wirken wie BugholeControl (bis zur Integration von Welle 10)") {
+    MarkRig g;
     // C2: a = Datei-id, b = Nachricht; C2M1 kennt je Datei-id nur ein Loch (das zuletzt angelegte). C2M7: nur die
     // Nachricht, Datei-id 2.
-    send("c2m1_bughole", 2, 0x342);
-    CHECK(!holes.find(two)->active());
-    CHECK(holes.find(two_b)->active());
-    send("c2m3_bughole", 2, 0x342);
-    CHECK(holes.find(two)->active());
-    send("c2m3_bughole", 2, 0x343);
-    CHECK(!holes.find(two_b)->active());
-    send("c2m3_bughole", 2, 0x342);
-    send("c2m4_bughole", 2, 0x344);
-    CHECK(holes.find(two)->mode == HoleMode::Special);
-    holes.set_mode_by_id(2, HoleMode::Passive);
-    send("c2m7_bughole", 0x344);
-    CHECK(holes.find(two)->mode == HoleMode::Special);
+    g.send("c2m1_bughole", 2, 0x342);
+    CHECK(!g.holes.find(g.two)->active());
+    CHECK(g.holes.find(g.two_b)->active());
+    g.send("c2m3_bughole", 2, 0x342);
+    CHECK(g.holes.find(g.two)->active());
+    g.send("c2m3_bughole", 2, 0x343);
+    CHECK(!g.holes.find(g.two_b)->active());
+    g.send("c2m3_bughole", 2, 0x342);
+    g.send("c2m4_bughole", 2, 0x344);
+    CHECK(g.holes.find(g.two)->mode == HoleMode::Special);
+    g.holes.set_mode_by_id(2, HoleMode::Passive);
+    g.send("c2m7_bughole", 0x344);
+    CHECK(g.holes.find(g.two)->mode == HoleMode::Special);
     // C3M1: a = Nachricht, b = Datei-id, nur das erste Loch.
-    send("c2m3_bughole", 2, 0x343);
-    send("c3m1_bugholes", 0x342, 2);
-    CHECK(holes.find(two)->active());
-    CHECK(!holes.find(two_b)->active());
+    g.send("c2m3_bughole", 2, 0x343);
+    g.send("c3m1_bugholes", 0x342, 2);
+    CHECK(g.holes.find(g.two)->active());
+    CHECK(!g.holes.find(g.two_b)->active());
     // C3M2: nur die Nachricht an das Loch ohne Zeile "id".
-    send("c3m2_bugholes", 0x343);
-    CHECK(!holes.find(none)->active());
+    g.send("c3m2_bugholes", 0x343);
+    CHECK(!g.holes.find(g.none)->active());
     // Fremde Marken bleiben ohne Wirkung.
-    send("c2m1_door", 2, 0x343);
-    CHECK(holes.find(two)->active());
+    g.send("c2m1_door", 2, 0x343);
+    CHECK(g.holes.find(g.two)->active());
 }
 
 TEST("mission: Marken an ein einzelnes Loch (c3m3_hole) und an eines der Consort-Löcher (c3m4_consort_spawn)") {

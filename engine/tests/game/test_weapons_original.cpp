@@ -41,6 +41,7 @@ constexpr TypeId kSpitter = 17;
 constexpr TypeId kSpitWeapon = 155;
 constexpr TypeId kSpit = 78;
 constexpr TypeId kBughole = 34;
+constexpr float kBodyRadius = 1.1f;  // Hüllkreis eines Soldaten (SIZE 1,1 aus st_db_attr)
 constexpr bool kWithHarness = true;  // Kampfgeschirr in der Ausrüstung: mehr Magazine
 
 AttrRecord& row(AttrTable& t, TypeId id) {
@@ -50,13 +51,22 @@ AttrRecord& row(AttrTable& t, TypeId id) {
     return r;
 }
 
-void claw(AttrTable& t, TypeId id, float hp, float arm, float range, float spd, uint32_t flags) {
+// Werte einer Klaue.
+struct ClawStats {
+    float hp = 0.0f;
+    float arm = 0.0f;
+    float range = 0.0f;
+    float spd = 0.0f;
+    uint32_t flags = 0;
+};
+
+void claw(AttrTable& t, TypeId id, const ClawStats& stats) {
     AttrRecord& c = row(t, id);
-    c.flags = flags;
-    c.stats.hp = hp;
-    c.stats.arm = arm;
-    c.stats.range = range;
-    c.stats.spd = spd;
+    c.flags = stats.flags;
+    c.stats.hp = stats.hp;
+    c.stats.arm = stats.arm;
+    c.stats.range = stats.range;
+    c.stats.spd = stats.spd;
     c.stats.size = 1.2f;
     c.stats.ammo = -1;
 }
@@ -91,11 +101,11 @@ AttrTable make_attr() {
     t.rows[kWarrior].links = {kWarriorClaw};
     t.rows[kHopper].links = {kHopperClaw};
     t.rows[kSpitter].links = {kSpitWeapon};
-    claw(t, kWarriorClaw, -8, -8, 2, 0.5f, kFlagWeapon | 0x200);
-    claw(t, kRoyalClaw, -20, -20, 3, 1, kFlagWeapon | 0x200);
-    claw(t, kHopperClaw, -35, -10, 2, 2, kFlagWeapon | kFlagInstantDamage | 0x200);
-    claw(t, kRhinoClaw, -30, -30, 2.5f, 5, kFlagWeapon | 0x200 | kFlagMark400);
-    claw(t, kSpitWeapon, 0, 0, 30, 0, kFlagWeapon | kFlagInstantDamage | 0x200);
+    claw(t, kWarriorClaw, {-8, -8, 2, 0.5f, kFlagWeapon | 0x200});
+    claw(t, kRoyalClaw, {-20, -20, 3, 1, kFlagWeapon | 0x200});
+    claw(t, kHopperClaw, {-35, -10, 2, 2, kFlagWeapon | kFlagInstantDamage | 0x200});
+    claw(t, kRhinoClaw, {-30, -30, 2.5f, 5, kFlagWeapon | 0x200 | kFlagMark400});
+    claw(t, kSpitWeapon, {0, 0, 30, 0, kFlagWeapon | kFlagInstantDamage | 0x200});
     AttrRecord& spit = row(t, kSpit);
     spit.flags = kFlagProjectile | kFlagInstantDamage | 0x200;
     spit.stats.hp = -16;
@@ -145,18 +155,16 @@ struct Fight {
               return length(to - from) * (*wall_x - from.x) / (to.x - from.x);
           }) {}
 
-    UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius = 1.1f) {
-        return units.add(make_unit(type, kind, side, pos, health, radius));
-    }
+    UnitId add(const UnitSpec& spec) { return units.add(make_unit(spec)); }
     UnitId soldier(vec3 pos, float health = 50.0f) {
-        const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos, health);
+        const UnitId id = add({kSoldier, UnitKind::Soldier, Side::Human, pos, health, kBodyRadius});
         const TypeId list[] = {kRifle};
         weapons.equip(*units.find(id), list);
         return id;
     }
     // Bug mit Blick nach -x (zum Soldaten links von ihm), von der KI unbewegt.
     UnitId bug(TypeId type, vec3 pos, float health = 40.0f) {
-        const UnitId id = add(type, UnitKind::Bug, Side::Computer, pos, health, 1.4f);
+        const UnitId id = add({type, UnitKind::Bug, Side::Computer, pos, health, 1.4f});
         weapons.equip(*units.find(id));
         at(id).yaw = 3.14159265f;
         return id;
@@ -468,7 +476,7 @@ TEST("game: Original Sicht gegen die Dreiecke der Modelle") {
     Fight f;
     const UnitId s = f.soldier({0, 0, 0});
     const UnitId b = f.bug(kWarrior, {20, 0, 0}, 1000.0f);
-    const UnitId mate = f.add(kSoldier, UnitKind::Soldier, Side::Human, {5, 0.6f, 0}, 50.0f);
+    const UnitId mate = f.add({kSoldier, UnitKind::Soldier, Side::Human, {5, 0.6f, 0}, 50.0f, kBodyRadius});
     // Ersatz ohne Modelle: Rumpfzylinder 0,3 m, bei 0,6 m Abstand zur Linie frei.
     f.step(3);
     CHECK(f.at(s).weapons[0].shots > 0u);
@@ -525,7 +533,7 @@ TEST("game: Original Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf
 TEST("game: Original Strukturen halten an wie jedes Ziel") {
     Fight f;
     const UnitId s = f.soldier({0, 0, 0});
-    const UnitId hole = f.add(kBughole, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f, 5.0f);
+    const UnitId hole = f.add({kBughole, UnitKind::Structure, Side::Computer, {10, 0, 0}, 150.0f, 5.0f});
     f.at(s).behaviour = Behaviour::Aggressive;  // Angriffslust: jedes Ziel unter 12 m (0x429e90)
     f.at(s).order.kind = OrderKind::Move;
     f.at(s).order.point = {-100, 0, 0};
@@ -543,7 +551,7 @@ TEST("game: Original C1M1A verkleinert die Klappziele, an denen der Soldat anhä
     Fight f;
     AttrRecord& blue = row(f.attr, 42);
     blue.stats.hp = 40;
-    const UnitId t = f.add(42, UnitKind::Structure, Side::Computer, {10, 0, 0}, 40.0f);
+    const UnitId t = f.add({42, UnitKind::Structure, Side::Computer, {10, 0, 0}, 40.0f, kBodyRadius});
     GameEvent scale;
     scale.kind = EventKind::ScriptSignal;
     scale.text = std::string(kSignalPopScale);
@@ -577,7 +585,7 @@ TEST("game: Original Magazine ohne Angabe, Anzüge und Pioniere mit Geschirr") {
     for (const int32_t t : {0x5b, 0x60, 0x66, 0x6c, 0x73, static_cast<int32_t>(kSoldier)})
         CHECK(!carries_harness_clips(t));
     row(f.attr, 0x62).flags = kFlagTerran;
-    const UnitId marauder = f.add(0x62, UnitKind::Soldier, Side::Human, {0, 0, 0}, 50.0f);
+    const UnitId marauder = f.add({0x62, UnitKind::Soldier, Side::Human, {0, 0, 0}, 50.0f, kBodyRadius});
     const TypeId list[] = {kRifle};
     f.weapons.equip(f.at(marauder), list);
     CHECK_EQ(f.at(marauder).weapons[0].ammo, 10 * 150);

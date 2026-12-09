@@ -124,7 +124,7 @@ struct Fixture {
     explicit Fixture(uint32_t seed = 1) { rng.seed(seed); }
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
-        return units.add(make_unit(type, kind, side, pos, health));
+        return units.add(make_unit({type, kind, side, pos, health}));
     }
     Unit& at(UnitId id) { return *units.find(id); }
     void step(int n = 1) {

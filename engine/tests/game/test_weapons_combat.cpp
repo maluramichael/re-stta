@@ -123,7 +123,7 @@ struct Fixture {
         : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
-        return units.add(make_unit(type, kind, side, pos, health));
+        return units.add(make_unit({type, kind, side, pos, health}));
     }
     UnitId soldier(vec3 pos, TypeId weapon, TypeId type = kSoldier) {
         const UnitId id = add(type, UnitKind::Soldier, Side::Human, pos, 50.0f);

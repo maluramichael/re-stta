@@ -163,22 +163,22 @@ inline restta::game::GameEvent mark_event(const char* text, int32_t a, int32_t b
     return e;
 }
 
-// Ein Loch mit der bh-Datei text an der Stelle x; site bestimmt, ob es dynamisch oder Feature-Loch ist.
-inline UnitId add_hole_at(Bugholes& holes, UnitList& units, float x, const char* text, bool feature) {
+// Ein Loch mit der bh-Datei text an der Lage von site.
+inline UnitId add_hole_at(Bugholes& holes, UnitList& units, const char* text, const BugholeSite& where) {
     const auto file = file_of(text);
-    const UnitId u = add_hole_unit(units, {x, 0, 0});
-    holes.add(*units.find(u), site({x, 0, 0}, feature), &file, test_level());
+    const UnitId u = add_hole_unit(units, where.position);
+    holes.add(*units.find(u), where, &file, test_level());
     return u;
 }
 
 // Ein dynamisches Loch mit der bh-Datei text an der Stelle x.
 inline UnitId add_hole(Bugholes& holes, UnitList& units, float x, const char* text) {
-    return add_hole_at(holes, units, x, text, kDynamic);
+    return add_hole_at(holes, units, text, site({x, 0, 0}, kDynamic));
 }
 
 // Ein Feature-Loch mit der bh-Datei text an der Stelle x.
 inline UnitId add_feature_hole(Bugholes& holes, UnitList& units, float x, const char* text) {
-    return add_hole_at(holes, units, x, text, kFeature);
+    return add_hole_at(holes, units, text, site({x, 0, 0}, kFeature));
 }
 
 inline bool invulnerable(const UnitList& units, UnitId u) {

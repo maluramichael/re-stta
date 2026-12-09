@@ -27,16 +27,24 @@ namespace {
 constexpr uint32_t kCornerFlags = 0x10000u;
 constexpr uint32_t kSphereFlags = 0x20000u;
 
+struct NodeSpec {
+    int32_t id = 0;
+    uint32_t flags = 0;
+    vec3 pos;
+    float radius = 2.0f;
+    const char* note = "";
+};
+
 struct Net {
     nav::NavFile file;
     int line = 1;
-    void node(int32_t id, uint32_t flags, vec3 pos, float radius = 2.0f, const char* note = "") {
+    void node(const NodeSpec& spec) {
         nav::FileNode n;
-        n.id = id;
-        n.flags = flags;
-        n.pos = pos;
-        n.radius = radius;
-        n.note = note;
+        n.id = spec.id;
+        n.flags = spec.flags;
+        n.pos = spec.pos;
+        n.radius = spec.radius;
+        n.note = spec.note;
         n.line = line++;
         file.nodes.push_back(n);
     }
@@ -63,11 +71,11 @@ struct Net {
 // Ein Platz 40 x 20 m mit dem Saatknoten 100; Kugeln hängt der Test selbst an.
 Net field() {
     Net n;
-    n.node(100, 0, {2, 10, 0}, 40.0f);
-    n.node(1, kCornerFlags, {0, 0, 0});
-    n.node(2, kCornerFlags, {40, 0, 0});
-    n.node(3, kCornerFlags, {40, 20, 0});
-    n.node(4, kCornerFlags, {0, 20, 0});
+    n.node({100, 0, {2, 10, 0}, 40.0f});
+    n.node({1, kCornerFlags, {0, 0, 0}});
+    n.node({2, kCornerFlags, {40, 0, 0}});
+    n.node({3, kCornerFlags, {40, 20, 0}});
+    n.node({4, kCornerFlags, {0, 20, 0}});
     n.ring({1, 2, 3, 4});
     return n;
 }
@@ -100,6 +108,23 @@ struct Sim {
         u.place(pos, 0.0f);
         return units.add(u);
     }
+    // Fährt die Einheit bis zur Ankunft.
+    struct Driven {
+        int ticks = 0;       // 0 = nicht angekommen
+        float min_d = 1e9f;  // kleinster Abstand zu centre
+    };
+    Driven drive(MovementSystem& ms, UnitId id, vec3 centre, int limit = 600) {
+        Driven d;
+        for (int i = 1; i <= limit; ++i) {
+            step(ms);
+            d.min_d = std::min(d.min_d, game::units::distance_xy(units.find(id)->position, centre));
+            if (arrived(id)) {
+                d.ticks = i;
+                return d;
+            }
+        }
+        return d;
+    }
     void order(std::vector<UnitId> ids, vec3 point) {
         DirectCommandSink sink(units, &events);
         Command c;
@@ -110,17 +135,6 @@ struct Sim {
         sink.issue(c);
     }
 };
-
-// Fährt die Einheit bis zur Ankunft; Rückgabe: Ticks (0 = nicht angekommen), kleinster Abstand zu centre nach min_d.
-int drive(Sim& sim, MovementSystem& ms, UnitId id, vec3 centre, float& min_d, int limit = 600) {
-    min_d = 1e9f;
-    for (int i = 1; i <= limit; ++i) {
-        sim.step(ms);
-        min_d = std::min(min_d, game::units::distance_xy(sim.units.find(id)->position, centre));
-        if (sim.arrived(id)) return i;
-    }
-    return 0;
-}
 
 }  // namespace
 
@@ -155,7 +169,7 @@ TEST("mission: Lenken um Hinderniskugeln wie object_steer_avoid_49cc60") {
 
 TEST("mission: Soldat fährt um eine Hinderniskugel herum, ein Bug durch eine BUG-Kugel hindurch") {
     Net n = field();
-    n.node(200, kSphereFlags, {20, 10.5f, 0}, 3.0f, "BUG");
+    n.node({200, kSphereFlags, {20, 10.5f, 0}, 3.0f, "BUG"});
     const nav::NavMesh mesh = n.build();
     const vec3 centre{20, 10.5f, 0};
     float min_soldier = 0.0f, min_bug = 0.0f;
@@ -164,8 +178,9 @@ TEST("mission: Soldat fährt um eine Hinderniskugel herum, ein Bug durch eine BU
         Sim sim;
         const UnitId id = sim.add({4, 10, 0});
         sim.order({id}, {36, 10, 0});
-        const int ticks = drive(sim, ms, id, centre, min_soldier);
-        CHECK(ticks > 0);
+        const Sim::Driven run = sim.drive(ms, id, centre);
+        min_soldier = run.min_d;
+        CHECK(run.ticks > 0);
         CHECK(min_soldier > 3.3f);  // Rand bei r + R = 4, kurz eingedrungen
         CHECK(game::units::distance_xy(sim.units.find(id)->position, {36, 10, 0}) < 1.5f);
     }
@@ -174,7 +189,9 @@ TEST("mission: Soldat fährt um eine Hinderniskugel herum, ein Bug durch eine BU
         Sim sim;
         const UnitId id = sim.add({4, 10, 0}, game::units::UnitKind::Bug);
         sim.order({id}, {36, 10, 0});
-        CHECK(drive(sim, ms, id, centre, min_bug) > 0);
+        const Sim::Driven run = sim.drive(ms, id, centre);
+        min_bug = run.min_d;
+        CHECK(run.ticks > 0);
         CHECK(min_bug < 1.0f);
     }
     std::printf("             nächster Abstand zur Kugelmitte: Soldat %.2f m, Bug %.2f m\n",
@@ -183,7 +200,7 @@ TEST("mission: Soldat fährt um eine Hinderniskugel herum, ein Bug durch eine BU
 
 TEST("mission: ohne Beweger-Flag und als Skripteinheit lenkt nichts um die Kugel") {
     Net n = field();
-    n.node(200, kSphereFlags, {20, 10.5f, 0}, 3.0f);
+    n.node({200, kSphereFlags, {20, 10.5f, 0}, 3.0f});
     const nav::NavMesh mesh = n.build();
     for (const bool scripted : {false, true}) {
         MovementSystem ms(&mesh, {});
@@ -197,26 +214,25 @@ TEST("mission: ohne Beweger-Flag und als Skripteinheit lenkt nichts um die Kugel
         const UnitId id = sim.add({4, 10, 0});
         if (scripted) sim.units.find(id)->flags |= game::units::UnitScripted;
         sim.order({id}, {36, 10, 0});
-        float min_d = 0.0f;
-        CHECK(drive(sim, ms, id, {20, 10.5f, 0}, min_d) > 0);
-        CHECK(min_d < 1.0f);
+        const Sim::Driven run = sim.drive(ms, id, {20, 10.5f, 0});
+        CHECK(run.ticks > 0);
+        CHECK(run.min_d < 1.0f);
     }
 }
 
 TEST("mission: Ziel in einer Hinderniskugel: der Befehl endet am Rand statt zu kreisen") {
     Net n = field();
-    n.node(200, kSphereFlags, {30, 10, 0}, 4.0f);
+    n.node({200, kSphereFlags, {30, 10, 0}, 4.0f});
     const nav::NavMesh mesh = n.build();
     MovementSystem ms(&mesh, {});
     Sim sim;
     const UnitId id = sim.add({4, 10.2f, 0});
     sim.order({id}, {30, 10, 0});
-    float min_d = 0.0f;
-    const int ticks = drive(sim, ms, id, {30, 10, 0}, min_d, 900);
-    REQUIRE(ticks > 0);
+    const Sim::Driven run = sim.drive(ms, id, {30, 10, 0}, 900);
+    REQUIRE(run.ticks > 0);
     const Unit* u = sim.units.find(id);
     CHECK(u->order.kind == game::units::OrderKind::None);
-    CHECK(min_d > 4.0f);
+    CHECK(run.min_d > 4.0f);
     CHECK(game::units::distance_xy(u->position, {30, 10, 0}) < 7.0f);
     // Danach steht sie und kehrt nicht in die Kugel zurück.
     for (int i = 0; i < 90; ++i) sim.step(ms);
@@ -227,7 +243,7 @@ TEST("mission: Ziel in einer Hinderniskugel: der Befehl endet am Rand statt zu k
 
 TEST("mission: stehende Einheit in einer Kugel wird hinausgeschoben, ohne sich zu drehen") {
     Net n = field();
-    n.node(200, kSphereFlags, {20, 10, 0}, 3.0f);
+    n.node({200, kSphereFlags, {20, 10, 0}, 3.0f});
     const nav::NavMesh mesh = n.build();
     MovementSystem ms(&mesh, {});
     Sim sim;
@@ -248,9 +264,9 @@ TEST("mission: dynamisches Hindernis zur Laufzeit lenkt eine schon fahrende Einh
     sim.order({id}, {36, 10, 0});
     for (int i = 0; i < 15; ++i) sim.step(ms);
     mesh.add_dynamic_object({22, 10.5f, 0}, 3.0f, "BOMB");
-    float min_d = 0.0f;
-    CHECK(drive(sim, ms, id, {22, 10.5f, 0}, min_d) > 0);
-    CHECK(min_d > 3.3f);
+    const Sim::Driven run = sim.drive(ms, id, {22, 10.5f, 0});
+    CHECK(run.ticks > 0);
+    CHECK(run.min_d > 3.3f);
 }
 
 namespace {
@@ -259,19 +275,19 @@ namespace {
 // etwa 4,2 m. Saatknoten 100, 101, 102.
 Net corridor() {
     Net n;
-    n.node(100, 0, {4, 4, 0}, 10.0f);
-    n.node(101, 0, {20, 20, 0}, 20.0f);
-    n.node(102, 0, {36, 36, 0}, 10.0f);
-    n.node(1, kCornerFlags, {0, 0, 0});
-    n.node(2, kCornerFlags, {10, 0, 0});
-    n.node(3, kCornerFlags, {10, 7, 0});
-    n.node(4, kCornerFlags, {7, 10, 0});
-    n.node(5, kCornerFlags, {0, 10, 0});
-    n.node(6, kCornerFlags, {33, 30, 0});
-    n.node(7, kCornerFlags, {30, 33, 0});
-    n.node(8, kCornerFlags, {40, 30, 0});
-    n.node(9, kCornerFlags, {40, 40, 0});
-    n.node(10, kCornerFlags, {30, 40, 0});
+    n.node({100, 0, {4, 4, 0}, 10.0f});
+    n.node({101, 0, {20, 20, 0}, 20.0f});
+    n.node({102, 0, {36, 36, 0}, 10.0f});
+    n.node({1, kCornerFlags, {0, 0, 0}});
+    n.node({2, kCornerFlags, {10, 0, 0}});
+    n.node({3, kCornerFlags, {10, 7, 0}});
+    n.node({4, kCornerFlags, {7, 10, 0}});
+    n.node({5, kCornerFlags, {0, 10, 0}});
+    n.node({6, kCornerFlags, {33, 30, 0}});
+    n.node({7, kCornerFlags, {30, 33, 0}});
+    n.node({8, kCornerFlags, {40, 30, 0}});
+    n.node({9, kCornerFlags, {40, 40, 0}});
+    n.node({10, kCornerFlags, {30, 40, 0}});
     n.ring({1, 2, 3, 4, 5});
     n.link(3, 6);
     n.link(6, 7);
@@ -335,14 +351,14 @@ namespace {
 // Zwei Felder (0..10) und (10..20), verbunden nur mit einer Kante der Klasse cost.
 Net two_fields(int32_t cost) {
     Net n;
-    n.node(100, 0, {5, 5, 0}, 10.0f);
-    n.node(101, 0, {15, 5, 0}, 10.0f);
-    n.node(1, kCornerFlags, {0, 0, 0});
-    n.node(2, kCornerFlags, {10, 0, 0});
-    n.node(3, kCornerFlags, {10, 10, 0});
-    n.node(4, kCornerFlags, {0, 10, 0});
-    n.node(5, kCornerFlags, {20, 0, 0});
-    n.node(6, kCornerFlags, {20, 10, 0});
+    n.node({100, 0, {5, 5, 0}, 10.0f});
+    n.node({101, 0, {15, 5, 0}, 10.0f});
+    n.node({1, kCornerFlags, {0, 0, 0}});
+    n.node({2, kCornerFlags, {10, 0, 0}});
+    n.node({3, kCornerFlags, {10, 10, 0}});
+    n.node({4, kCornerFlags, {0, 10, 0}});
+    n.node({5, kCornerFlags, {20, 0, 0}});
+    n.node({6, kCornerFlags, {20, 10, 0}});
     n.ring({1, 2, 3, 4});
     n.link(2, 5);
     n.link(5, 6);
@@ -357,8 +373,7 @@ bool reaches(const nav::NavMesh& mesh, std::optional<uint32_t> cls) {
     const UnitId id = sim.add({2, 5, 0});
     if (cls) ms.set_max_cost_class(id, *cls);
     sim.order({id}, {17, 5, 0});
-    float min_d = 0.0f;
-    return drive(sim, ms, id, {0, 0, 0}, min_d, 300) > 0 &&
+    return sim.drive(ms, id, {0, 0, 0}, 300).ticks > 0 &&
            game::units::distance_xy(sim.units.find(id)->position, {17, 5, 0}) < 2.0f;
 }
 
@@ -416,6 +431,71 @@ TEST("mission: Sigma 5 erreicht die Ziele in der Grube von C1M7 erst mit Kostenk
     CHECK(low < high);
 }
 
+namespace {
+
+// Eine Fahrt quer über eine Kugel: von from nach to, centre ist die Mitte der Kugel.
+struct Crossing {
+    vec3 from;
+    vec3 to;
+    vec3 centre;
+};
+
+struct CrossingResult {
+    int ticks = 0;
+    float closest = 0.0f;  // kleinster Abstand zur Mitte der Kugel
+    float end = 0.0f;      // Abstand zum Ziel am Ende
+};
+
+// Dieselbe Fahrt mit und ohne Beweger-Flag (avoid): ohne Flag lenkt nichts um die Kugeln.
+CrossingResult drive_across(const nav::NavMesh& mesh, const Crossing& c, bool avoid) {
+    MovementSystem ms(&mesh, {});
+    ms.set_params_source([avoid](const Unit& u) {
+        MoveParams p = default_move_params(u);
+        p.mover = avoid;
+        return p;
+    });
+    Sim sim;
+    const UnitId id = sim.add(c.from, game::units::UnitKind::Soldier, 1.1f);
+    sim.order({id}, c.to);
+    const Sim::Driven run = sim.drive(ms, id, c.centre, 900);
+    return {run.ticks, run.min_d, game::units::distance_xy(sim.units.find(id)->position, c.to)};
+}
+
+struct Tally {
+    int drives = 0;
+    int stuck = 0;
+    int deep = 0;
+};
+
+// Fahrten quer über eine Kugel in vier Richtungen, wo Start und Ziel im Netz liegen, frei von Kugeln sind und ein Weg
+// besteht.
+void tally_sphere(const nav::NavMesh& mesh, const nav::NavNode& sphere, const char* name, Tally& tally) {
+    const float out = sphere.radius + 5.0f;
+    for (const vec3 d : {vec3{1, 0, 0}, vec3{0, 1, 0}, vec3{-1, 0, 0}, vec3{0, -1, 0}}) {
+        const vec3 from{sphere.pos.x - d.x * out, sphere.pos.y - d.y * out, sphere.pos.z};
+        const vec3 to{sphere.pos.x + d.x * out, sphere.pos.y + d.y * out, sphere.pos.z};
+        if (!mesh.region_at(from) || !mesh.region_at(to)) continue;
+        // Start und Ziel frei von Kugeln (Einheiten stehen nach dem ersten Bild nie darin).
+        if (nav::obstacle_repel(mesh, from, 1.1f, nav::Walker::Other).count > 0 ||
+            nav::obstacle_repel(mesh, to, 1.1f, nav::Walker::Other).count > 0)
+            continue;
+        const Crossing crossing{from, to, sphere.pos};
+        const CrossingResult without = drive_across(mesh, crossing, false);
+        const CrossingResult with = drive_across(mesh, crossing, true);
+        if (without.ticks == 0 || without.ticks > 240) continue;  // ohne Kugeln schon kein kurzer Weg
+        ++tally.drives;
+        if (with.ticks == 0 || with.end > sphere.radius + 6.0f) {
+            ++tally.stuck;
+            std::printf("             %s: Kugel %d (r %.1f) Richtung %.0f,%.0f: %d Ticks, %.1f m vor dem Ziel\n", name,
+                        sphere.id, static_cast<double>(sphere.radius), static_cast<double>(d.x),
+                        static_cast<double>(d.y), with.ticks, static_cast<double>(with.end));
+        }
+        if (with.closest < 0.5f * (sphere.radius + 1.1f)) ++tally.deep;
+    }
+}
+
+}  // namespace
+
 TEST("mission: an den Hinderniskugeln aller Wegnetze bleibt kein Soldat hängen") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
@@ -423,56 +503,19 @@ TEST("mission: an den Hinderniskugeln aller Wegnetze bleibt kein Soldat hängen"
     const char* const missions[] = {"c1m1b", "c1m2", "c1m3", "c1m4", "c1m5", "c1m6", "c1m7",
                                     "c2m1",  "c2m2", "c2m3", "c2m4", "c2m5", "c2m6", "c2m7",
                                     "c3m1",  "c3m2", "c3m3", "c3m4", "c3m5", "c3m6", "c3m7"};
-    // Je Kugel Fahrten quer darüber in vier Richtungen, wo Start und Ziel im Netz liegen und ein Weg besteht.
-    // Verglichen wird mit derselben Fahrt ohne Kugeln (ohne Beweger-Flag): nur was dort ankommt, zählt.
-    int drives = 0, stuck = 0, deep = 0;
+    // Je Kugel Fahrten quer darüber in vier Richtungen. Verglichen wird mit derselben Fahrt ohne Kugeln (ohne
+    // Beweger-Flag): nur was dort ankommt, zählt.
+    Tally tally;
     for (const char* name : missions) {
         auto file = nav::load_nav_file(fs, name);
         REQUIRE(file.ok());
         auto built = nav::NavMesh::build(*file);
         REQUIRE(built.ok());
         const nav::NavMesh mesh = built.take();
-        for (const nav::NodeIndex n : mesh.sphere_nodes()) {
-            const nav::NavNode& sphere = mesh.node(n);
-            const float out = sphere.radius + 5.0f;
-            for (const vec3 d : {vec3{1, 0, 0}, vec3{0, 1, 0}, vec3{-1, 0, 0}, vec3{0, -1, 0}}) {
-                const vec3 from{sphere.pos.x - d.x * out, sphere.pos.y - d.y * out, sphere.pos.z};
-                const vec3 to{sphere.pos.x + d.x * out, sphere.pos.y + d.y * out, sphere.pos.z};
-                const auto a = mesh.region_at(from), b = mesh.region_at(to);
-                if (!a || !b) continue;
-                // Start und Ziel frei von Kugeln (Einheiten stehen nach dem ersten Bild nie darin).
-                if (nav::obstacle_repel(mesh, from, 1.1f, nav::Walker::Other).count > 0 ||
-                    nav::obstacle_repel(mesh, to, 1.1f, nav::Walker::Other).count > 0)
-                    continue;
-                int ticks[2] = {0, 0};
-                float closest = 1e9f, end = 0.0f;
-                for (const bool avoid : {false, true}) {
-                    MovementSystem ms(&mesh, {});
-                    ms.set_params_source([avoid](const Unit& u) {
-                        MoveParams p = default_move_params(u);
-                        p.mover = avoid;
-                        return p;
-                    });
-                    Sim sim;
-                    const UnitId id = sim.add(from, game::units::UnitKind::Soldier, 1.1f);
-                    sim.order({id}, to);
-                    ticks[avoid ? 1 : 0] = drive(sim, ms, id, sphere.pos, closest, 900);
-                    end = game::units::distance_xy(sim.units.find(id)->position, to);
-                }
-                if (ticks[0] == 0 || ticks[0] > 240) continue;  // ohne Kugeln schon kein kurzer Weg
-                ++drives;
-                if (ticks[1] == 0 || end > sphere.radius + 6.0f) {
-                    ++stuck;
-                    std::printf(
-                        "             %s: Kugel %d (r %.1f) Richtung %.0f,%.0f: %d Ticks, %.1f m vor dem Ziel\n", name,
-                        sphere.id, static_cast<double>(sphere.radius), static_cast<double>(d.x),
-                        static_cast<double>(d.y), ticks[1], static_cast<double>(end));
-                }
-                if (closest < 0.5f * (sphere.radius + 1.1f)) ++deep;
-            }
-        }
+        for (const nav::NodeIndex n : mesh.sphere_nodes()) tally_sphere(mesh, mesh.node(n), name, tally);
     }
-    std::printf("             %d Fahrten quer über Hinderniskugeln: %d hängen, %d tief hinein\n", drives, stuck, deep);
-    CHECK(drives > 200);
-    CHECK(stuck * 50 <= drives);  // höchstens 2 %
+    std::printf("             %d Fahrten quer über Hinderniskugeln: %d hängen, %d tief hinein\n", tally.drives,
+                tally.stuck, tally.deep);
+    CHECK(tally.drives > 200);
+    CHECK(tally.stuck * 50 <= tally.drives);  // höchstens 2 %
 }
