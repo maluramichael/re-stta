@@ -357,6 +357,7 @@ Status MissionSystems::load_sound(Diagnostics*) {
     if (!services_.sound) return Ok{};
     MissionAudioConfig c;
     c.language_ext = services_.language_ext;
+    c.time = services_.time;
     audio_ = std::make_unique<MissionAudio>(*services_.sound, rt_.events, *services_.files, c);
     audio_->set_units(&rt_.units);
     return Ok{};

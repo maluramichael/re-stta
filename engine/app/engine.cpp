@@ -310,6 +310,7 @@ void Engine::link_services() {
     EngineFrontEndHost::Links& fe = front_end_.links();
     // Filme (Vorbereitung Welle 7): Ausgabe des Filmbildschirms 0x32.
     movies_ = std::make_unique<EngineMovieOutput>(files_, &textures_, &sound_);
+    movies_->set_time_source(&loop_.time());  // Filmzeit aus den Ticks der Schleife (Karte 3472)
     fe.movie_output = [this]() -> ui::MovieOutput* { return movies_.get(); };
     fe.text = [this]() -> const ui::TextRenderer* { return fonts_.loaded() ? &fonts_ : nullptr; };
     fe.levels = [] { return mission::level_table(); };
@@ -464,6 +465,8 @@ void Engine::link_services() {
             if (sweep_) sweep_->scene_closed(sc.started());
             replay_.mission_ended();  // --record schreibt die Aufzeichnung (app/replay.h)
         };
+        // Szenenwechsel Front End <-> Einsatz: die eine Stelle für Sprünge (Karte 3472, Handbuch 28).
+        loop_.time().jump(loop_.time().tick(), JumpReason::SceneChange);
         auto scene = std::make_unique<EngineMissionScene>(s, level, &active_scene_);
         // Tooltip des Front Ends ("Launch Team!") nicht in den Einsatz mitnehmen (Bruch Integration Welle 6: der Knopf
         // meldet beim Abbau kein Verlassen, der Text blieb am Zeiger stehen).
@@ -474,6 +477,7 @@ void Engine::link_services() {
         ms.files = &files_;
         ms.textures = &textures_;
         ms.sound = &sound_;
+        ms.time = &loop_.time();
         ms.language_ext = std::string(game_data::language_ext(language_));
         ms.locale = &locale_;
         ms.renderer = &renderer_;

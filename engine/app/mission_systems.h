@@ -75,6 +75,7 @@ struct MissionSystemsServices {
     const files::FileSystem* files = nullptr;
     gfx::TextureRegistry* textures = nullptr;
     audio::SoundSystem* sound = nullptr;
+    TimeSource* time = nullptr;  // die Zeitquelle der Schleife für den Ton des Einsatzes (Karte 3472), leer: ohne
     std::string language_ext = "eng";
     const game_data::LocaleTable* locale = nullptr;
     const render::Renderer* renderer = nullptr;  // logische Fläche für das HUD
