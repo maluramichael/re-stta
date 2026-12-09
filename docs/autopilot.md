@@ -72,6 +72,8 @@ Hinweis zu den Hilfen: Die Spalte rechnet mit dem Hilfenzähler dieses Zweigs (`
 
 Handbuch 30: "Nur, was ein Spieler auch hat", "der Leser kennt nur Verben eines Spielers und weist alles andere ab", Routen als Dateien je Abschnitt, Ablegen und Laden je Abschnitt, `PLAY_FROM`/`PLAY_TO`, `gap`-Zeilen, Saat wählbar, Läufe in Bildern statt Sekunden, Hilfen über mehrere Saaten messen.
 
+Stand 09.12.2026: Punkte 1 bis 3 sind in `02_c1m2.route` ersetzt (Abschnitt 11), die Route zählt keine Hilfe. Der Text darunter beschreibt den Zustand vorher.
+
 1. **Lesende Befehle über Zustand, den ein Spieler nicht sieht.** `waitfor state "einsatz: C1M2 läuft"`, `"wurzelblende: aus"`, `"eingabe_frei: ja"` stehen in jeder Route (`kampagne-c1.txt:74-76`, `c1m2-sieg.txt:9-10`, `:14`); ihre Quelle ist `Engine::debug_state_text` (`engine/app/debug_engine.cpp:182-290` (Zeilen 231 und 278 für "einsatz" und "eingabe_frei")). Dazu `objectives`, `units`, `nodes`, `nearest`. Für einen Spieler sichtbar wären Texte und Widgets (`waitfor text`, `waitfor ui`).
 2. **Koordinaten und Namen aus dem Wegnetz.** `order move 576,456`, `order attack label:2` (`c1m2-sieg.txt:24`, `31`): Beschriftungen der Wanzenlöcher und Weltpunkte kennt ein Spieler nicht als Zahl; er klickt auf die Karte (`click world:X,Y` ist vorhanden, `engine/app/debug_engine.cpp:336`).
 3. **Skriptzähler als Wartebedingung.** `waitcmd "objectives" "c1m2_löcher: 4"` liest eine Skriptvariable (`c1m2-sieg.txt:56`); der Zieltext im HUD zeigt dieselbe Zahl.
@@ -153,7 +155,7 @@ Es gibt eine brauchbare Komplettlösung: das Walkthrough-PDF der Fan-Seite night
 Aufwand: S = unter einem halben Tag eines Agenten, M = bis zwei Tage, L = mehrere Tage oder mehrere Pakete.
 
 1. **ERLEDIGT (d235dc1, Abschnitt 9)** Routenformat und Leser (`tests/playthrough/NN_name.route`, nur Spielerverben, Test ohne Spieldaten, `gap`-Zeilen, `PLAY_FROM`/`PLAY_TO`, Stand nach jedem Abschnitt speichern und laden). Grundlage für alles Weitere. M.
-2. **Informationshilfen ersetzen und zählen:** `waitfor state ...` durch sichtbare Texte und Widgets, Löcher und Ziele per `click world:X,Y` statt `label:N`, Zählstand aus dem Zieltext statt `waitcmd "objectives"`; der Leser zählt, was er nicht ersetzen kann, in den Hilfenzähler. M.
+2. **ERLEDIGT (Abschnitt 11)** Informationshilfen ersetzen und zählen: `waitfor state ...` durch sichtbare Texte und Widgets, Löcher und Ziele per `click world:X,Y,Z` statt `label:N`, Zählstand aus dem Zieltext statt `waitcmd "objectives"`; der Leser zählt, was er nicht ersetzen kann, in den Hilfenzähler. `02_c1m2.route` läuft vom Menü bis zur Übersicht vor C1M3 mit 0 Hilfen der Route, 80 von 80 Saaten. M.
 3. **Wellen-10-Stand integrieren und neu messen** (C1 mit mindestens drei Saaten, C1M7, Gefechtstest `run_fight`): Voraussetzung für Routen jenseits C1M6, läuft bei einem anderen Agenten. L (nicht hier).
 4. **ERLEDIGT (8f6c146, b093cdd, Abschnitt 10)** Saat-Messung: `-autopilot-seed` (Engine, `tools/autopilot.ps1`, Launcher-Feld), Messwerkzeug für Siege und Hilfen über mehrere Saaten (Handbuch 30). S bis M.
 5. **Kette vom Programmstart:** Test, der den Launcher mit `-play` die Engine starten lässt, dann Hauptmenü, neue Kampagne (Feld `0x19` durch sichtbares Eingabefeld ersetzen), Zug anlegen mit eigener Ausrüstungswahl. M.
@@ -176,13 +178,13 @@ RESTTA_PLAY_FROM=02 RESTTA_PLAY_TO=02_c1m2 restta.exe ...        # Teilstrecke
 RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken proben
 ```
 
-**Dateien:** `tests/playthrough/NN_name.route` (zwei Ziffern, Kleinbuchstaben), je Abschnitt eine, zur Laufzeit gelesen, gespielt wird nach dem Namen. Jeder Abschnitt beginnt und endet in der Kampagnenübersicht (Knopf `c5` zur Besprechung, `c4` zum Speichern). Heute: `01_menue` (Hauptmenü, neue Kampagne, Leutnant benennen) und `02_c1m2` (Besprechung, Zug, Einsatz, Nachbesprechung, mit `gap` ab dem ersten Marsch). Quellen: `kampagne-c1.txt` und `c1m2-sieg.txt`, Namen der Widgets und Weltpunkte von dort; die Routen sind aus den Skripten übersetzt und **nicht gefahren** (kein Spielstart in dieser Arbeit). Wartezeiten auf unsichtbaren Zustand sind durch `waitfor ui` und `wait` ersetzt, die Zeiten dort geschätzt.
+**Dateien:** `tests/playthrough/NN_name.route` (zwei Ziffern, Kleinbuchstaben), je Abschnitt eine, zur Laufzeit gelesen, gespielt wird nach dem Namen. Jeder Abschnitt beginnt und endet in der Kampagnenübersicht (Knopf `c5` zur Besprechung, `c4` zum Speichern). Heute: `01_menue` (Hauptmenü, neue Kampagne, Leutnant benennen) und `02_c1m2` (Besprechung, Zug, Einsatz bis zum Sieg, Nachbesprechung). Quellen: `kampagne-c1.txt` und `c1m2-sieg.txt`, Namen der Widgets von dort. Stand 09.12.2026: beide Routen sind gefahren (Abschnitt 11), die erste Fassung (aus den Skripten übersetzt, mit `gap` ab dem ersten Marsch) ist ersetzt.
 
 **Verben** (Zeile, `#` Kommentar, Wörter wie `debug::parse_line`):
 
 | Route | Debug-Befehl | Bemerkung |
 |---|---|---|
-| `click NAME\|X,Y\|world:X,Y\|unit:NAME [right]` | `click ...` | Widgets der Oberfläche und der HUD-Leiste (`command_N`, `form_N`, `weapon_N`) nach Name; `unit:` nur mit dem Namen der Figur |
+| `click NAME\|X,Y\|world:X,Y[,Z]\|unit:NAME [right]` | `click ...` | Widgets der Oberfläche und der HUD-Leiste (`command_N`, `form_N`, `weapon_N`) nach Name; `unit:` nur mit dem Namen der Figur; `world:` mit Z klickt die Mitte eines Ziels (Abschnitt 11) |
 | `drag A B [left\|right] [SCHRITTE]` | `drag ...` | Anfang und Ende sind Punkte |
 | `key NAME [TICKS]`, `type "TEXT"` | `key ...` | Namen wie `--key` (geprüft mit `key_from_name`); `type` nur Buchstaben, Ziffern, Leerzeichen |
 | `select team\|leader\|special\|rifles\|squad:N` | `select ...` | Auswahl wie im HUD |
@@ -194,7 +196,7 @@ RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken probe
 
 **Abgewiesen** (Fehler mit `Abschnitt:Zeile`, die Engine startet dann nicht, Exit 1): alle übrigen Verben, mit Grund in der Meldung. Namentlich `state`, `units`, `objectives`, `nodes`, `team`, `nearest`, `ui`, `texts`, `order`, `teleport`, `god`, `give`, `set`, `waitcmd`, `quit` und die Ablaufsteuerung `repeat`, `while`, `if`, `else`, `end` (über `if cmd "state" ...` ließe sich jede Abfrage einschmuggeln). Verbotene Argumente in erlaubten Verben: `label:N` und `unit:ID` als Ziel, Kennungen statt Namen bei `unit:`, `select unit:...`, unbekannte Tasten, Formationen über 7. Test: `engine/tests/app/test_route.cpp` (jedes Verb, jeder verbotene Fall, Zählung).
 
-**Als Hilfe gezählt** (`HelpKind::Insight`, "Zustandswissen", **je Zeile eine**, der Text nennt `Abschnitt:Zeile`; ohne die Zeilenangabe würden 50 gleiche Wartezeilen zu einer Hilfe): `waitfor state` und `waitfor log` (Zustand bzw. Log statt Bild), `click` mit Kennung statt Name (das Eingabefeld des Zugnamens hat keinen Namen: `click 0x19`), `attack nearest:bug|bughole|structure` (Zielsuche im Programm statt Klick auf das Ziel). Der Einstieg mit `RESTTA_PLAY_FROM` zählt als Direktstart. Die Hilfen der gespielten Zeilen kommen beim Start in den Zähler des Laufs (`helps`, Logzeile "Hilfen: n" am Ende, Einblendung des Schaufensters). `01_menue` zählt eine Hilfe (`click 0x19`), `02_c1m2` ohne Probe keine (die Zeilen hinter `gap` laufen nicht).
+**Als Hilfe gezählt** (`HelpKind::Insight`, "Zustandswissen", **je Zeile eine**, der Text nennt `Abschnitt:Zeile`; ohne die Zeilenangabe würden 50 gleiche Wartezeilen zu einer Hilfe): `waitfor state` und `waitfor log` (Zustand bzw. Log statt Bild), `click` mit Kennung statt Name (das Eingabefeld des Zugnamens hat keinen Namen: `click 0x19`), `attack nearest:bug|bughole|structure` (Zielsuche im Programm statt Klick auf das Ziel). Der Einstieg mit `RESTTA_PLAY_FROM` zählt als Direktstart. Die Hilfen der gespielten Zeilen kommen beim Start in den Zähler des Laufs (`helps`, Logzeile "Hilfen: n" am Ende, Einblendung des Schaufensters). `01_menue` zählt eine Hilfe (`click 0x19`), `02_c1m2` keine (seit Abschnitt 11 ohne `gap`; die Probe der Lücken ist dort nicht mehr nötig).
 
 **Lücken:** `gap MELDUNG` in einer Route: der Abschnitt endet dort. Der Leser übersetzt zu `echo "route: gap NAME: MELDUNG"` und `quit 20`; der Lauf endet mit Exit 20 und gilt als grün, die Lücke steht im Bericht (Logzeile "Route: endet an der Lücke ..." beim Start, Marke `route: gap` in `debug_out.txt`). Alle Abschnitte dahinter laufen nicht (ihr Stand fehlt), nach einer Lücke wird kein Spielstand abgelegt. Zeilen hinter `gap` im selben Abschnitt sind die **Probe**: sie werden gelesen und geprüft, aber nur mit `RESTTA_PLAY_PROBE_GAPS=1` gespielt. Läuft der Abschnitt dann durch, endet der Lauf mit Exit 21 (rot: Zeile `gap` entfernen). Eine Probe braucht eine Prüfung am Ende (`expect log`), sonst bestünde sie immer; ohne Zeilen hinter `gap` gibt es keine Probe. **Offen:** Handbuch 30 verlangt auch Rot, wenn sich die Meldung der Lücke ändert; der Leser kennt die Fehlermeldung der Engine nicht, vergleichen müsste das Messwerkzeug. Exit-Codes: 3 und 4 gehören der Debug-Schnittstelle (Fehler, vorzeitiges Ende), 5 und 6 `--sweep`, 124 dem Testrahmen; 20 und 21 sind frei (`route::kExitGap`, `kExitGapClosed`).
 
@@ -228,3 +230,48 @@ Kommandozeile je Lauf: `restta.exe nomovies --data D --settings I --background -
 Ausgewertet werden: die letzte Zeile "Hilfen: n (Art k, ...)" des Logs (`Engine::run` schreibt sie am Ende jedes Laufs mit Skript; Artnamen mit Leerzeichen, "Eingriff in Daten", werden von rechts zerlegt), die Zeile "Missionssteuerung: Ausgang gewonnen" je gewonnenem Einsatz (Siege) und die Marken `route: abschnitt|ende|gap|gap geschlossen` aus `debug_out.txt` (die Zeilen der Befehle `> [n] echo "route: ..."` zählen nicht doppelt). Test: `tools/test_autopilot.py` (`uv run --no-project python -m unittest tools/test_autopilot.py`): Saaten, Hilfenzeile, Marken, Urteil je Exit-Code, Tabelle, Kommandozeile und Umgebung, `--dry-run` ohne Exe.
 
 **Nicht gefahren:** das Werkzeug wurde in dieser Arbeit nicht gegen die Engine gestartet (kein Spielstart); Aufruf und Auswertung sind nur dokumentiert und per Unit-Test und `-DryRun` belegt. Offen: Vergleich der Meldung einer Lücke zwischen den Saaten (Handbuch 30: "ändert sich die Meldung, wird er rot"), ein Merker "dieser Stand ist durchgelaufen" nur für den Standard-Startwert (Handbuch 26), Aufnahme in den Pre-Push.
+
+## 11. C1M2 ohne Informationshilfen (Aufgabe 2)
+
+`tests/playthrough/02_c1m2.route` spielt C1M2 vom Knopf `c5` der Übersicht bis zur Übersicht vor C1M3 nur mit Verben eines Spielers und zählt **keine Hilfe**; im Log des Laufs steht "Route: 2 Abschnitte, Hilfen: 0" und am Ende "Hilfen: 1 (fester Seed n)", das ist die Saat des Autopiloten (Abschnitt 10, Entscheidung offen). Gemessen mit `tools/autopilot.py` (Abschnitt 10), Saat 1 bis 80: **80 von 80 Saaten durch**, je Lauf vier bis sechs Sekunden Wanduhr, rund 19000 Ticks im Einsatz (Saat 1: "C1M2 gewonnen, 12 Soldaten (2 tot), 632.6 s"). Die Fassung ohne die Ausrüstungswahl (Abschnitt 12) verlor in Saat 62 den Leutnant auf dem Rückzug (49 von 50 in 31 bis 80); mit ihr fiel keine Saat aus. Hilfen aus der alten Fassung, die entfallen sind:
+
+| Hilfe vorher | Ersatz | Beleg |
+|---|---|---|
+| `waitfor state "einsatz: C1M2 läuft"`, `"wurzelblende: aus"`, `"eingabe_frei: ja"`, `"zeile 658)"` | `waitfor text "There are 5 Bugholes left to destroy"` | Die Zielzeile oben links erscheint bei Tick 1264, im selben Tick wird `eingabe_frei` wieder `ja` (davor, ab Tick 309: `nein`, Landung mit Kinobalken, Zielzeile leer; Lauf mit `state`, `texts`). Ein Spieler sieht die Zeile und kann ab dann Befehle geben |
+| `waitcmd "objectives" "c1m2_löcher: N"` | `waitfor text "There are N Bugholes left to destroy"`, bei einem Loch "Bughole left to destroy", bei keinem "All bugholes have been destroyed" | `texts` im Einsatz (HUD-Zielzeile, Text aus der Locale 0x291 bis 0x293, `engine/mission/scripts/c1m2.cpp`); `waitfor text` liest dieselben Texte wie `texts` |
+| `if not cmd "team" "in_bewegung: 0"` (Warten auf die Ankunft) | feste Wartezeit `wait N` | Kein Bildmerkmal zeigt die Ankunft; gemessene Marschzeiten im alten Lauf (Saat 1): 1350, 1919, 1769, 779, 2969 Ticks. Die Wartezeiten der Route (1800, 2400, 2200, 1200, 3600) liegen darüber; ein früh angekommener Zug steht am Halteplatz, der außerhalb der Reichweite des Lochs liegt |
+| `order attack label:N` | `click world:X,Y,Z right` auf das Loch | siehe unten |
+| `waitcmd "retrieval" "ruf_frei: ja"` | `select leader`, `waitfor ui command_14` | Der Knopf `command_14` (Befehl `unique_1`, Ruf des Rückholboots) ist in der Leiste versteckt, bis der Ruf frei ist; `waitfor ui` wartet auf sichtbar und aktiv |
+| `waitfor state "dialog: -"`, `"einsatz: nein"`, `"bildschirmblende: aus"` | entfallen; nach dem Sieg `key Space` und `waitfor ui ExitDebrief` | die Route lief ohne die Zustandswartezeiten durch |
+
+**Weltpunkte der Löcher** (Marke `unit N` im Einsatz, Lage; das Loch hat Höhe 2 m und Radius 5 m, die Engine nimmt beim Anklicken die Mitte in halber Höhe, `MissionSystems::Picker::unit_at`; Z ist darum Lage-z plus 1). Dieselben x und y tragen die Wegnetzknoten mit der Notiz 1 bis 5 (`nodes`: Knoten 642, 647, 651, 653, 658, dort z plus 3):
+
+| Loch | Weltpunkt (X,Y,Z) | Halteplatz (`move`, aus `c1m2-sieg.txt`) | Wartezeit | Drehung der Kamera (Zähler, Summe) |
+|---|---|---|---|---|
+| 2 | 598.48,453.67,15.09 | 576,456 | 1800 | +167 (167) |
+| 5 | 246.04,648.79,11.80 | 266,651 | 2400 | +293 (460, gleich -168) |
+| 3 | 301.76,355.11,22.13 | 296,376 | 2200 | -173 (287) |
+| 4 | 152.57,325.42,15.74 | 161,345 | 1200 | +67 (354) |
+| 1 | 686.90,716.95,14.36 | 665,716, Formation 5 | 3600 | -201 (153) |
+
+Reihenfolge 2, 5, 3, 4, 1 und die Halteplätze stammen aus der Welle 10 (`c1m2-sieg.txt`, Kopf: 43 Zufallsläufe, 13 Siege in 13 Saaten). Rückzug: Formation 5, `move 594.3,145.3` (Knoten MDoor, 594.31,145.27), 3500 Ticks warten, dann `select leader` und der Ruf. Die Kamera zoomt vorher mit `key KpMinus` dreimal heraus (Abstand 50).
+
+**Warum die Kamera gedreht wird (belegt, mit Läufen):**
+
+- Die Kamera folgt dem Zug mit festem Gieren (3,142, Blick nach +y). Vom Halteplatz liegt das Loch 20 bis 22 m entfernt; `click world:` meldet dann "Punkt außerhalb des Bildes" (866,338 bei Loch 2) oder der Punkt liegt unter den HUD-Rahmen (Zugleiste `StrikeTeam` ab x 274, y 301; Befehlsleiste links): dort gehört der Klick dem HUD (`Hud::over_hud`), ein Befehl entsteht nicht.
+- `drag A B right` dreht die Kamera um 0,01 rad je Zähler (`CameraControl::kRadiansPerCount`, Probe: +157 Zähler drehen Osten nach oben, das Loch 22 m östlich erscheint bei (373,116)). Die Drehungen oben zeigen das Loch vom Halteplatz aus geradeaus nach oben, bei 640x480 zwischen Zeile 100 und 280 und außerhalb der HUD-Rahmen. Der Peilwinkel je Loch folgt aus Halteplatz und Loch (96, 264, 164,5, 203 und 87,5 Grad); die Drehungen sind die Unterschiede.
+- Ein Rechtsklick auf den Boden unter dem Loch trifft meist einen Krieger neben dem Loch (Ziel 37, 57): der Zug steht dann im Befehl "angreifen" still (Lauf: Leutnant 1800 Ticks lang auf demselben Fleck, Loch auf 141,5 von 150). Darum trägt der Klick die Höhe der Mitte (Z); Z 14 traf den Krieger, Z 17 und 20 das Loch (Lauf an Loch 2).
+
+**Verworfene Wege (gemessen, Saat 1 bis 13, außer wo anders genannt):**
+
+- Näher heranmarschieren (4 bis 12 m vor das Loch, Loch im Bild ohne Drehung): der Leutnant stirbt am dritten oder vierten Loch, weil der Zug nach der Ankunft bis zum Klick am Loch steht (im Lauf starb er nach rund 1000 Ticks Stillstand am Loch 4). Mit den Halteplätzen der Skripte außerhalb der Reichweite der Löcher läuft der Zug dagegen durch.
+- Drei Klicks je Loch statt acht (60 Ticks Abstand): 29 von 30 Saaten (Saat 14 verliert den Leutnant); acht Klicks: 30 von 30.
+- Anderes Gesicht des Leutnants in `01_menue`: 9 von 13 Saaten (Abschnitt 12).
+
+**Nicht ersetzt, was bleibt:** die Wartezeiten sind feste Zahlen aus Messungen (Ankunft, Rückzug), kein Bildmerkmal zeigt sie. Ein Zug, der in einer anderen Saat später ankommt, wartet mit dem Klick bis die Zeit um ist; in 80 Saaten reichte das. Eine zu kurze Wartezeit würde sich als Hänger ("kein Eingabefeld", "Punkt außerhalb des Bildes") zeigen, nicht als stiller Fehler. Hilfen bleiben sonst in keiner Route: `attack nearest:...`, `waitfor state` und `waitfor log` kommen in `tests/playthrough` nicht mehr vor; der Leser zählt sie weiter, wo sie jemand schreibt.
+
+**Aufruf:**
+
+```sh
+pwsh -File tools/autopilot.ps1 -Data <Spielordner> -Seeds 1..30   # Tabelle; 80 von 80 mit dem Stand dieses Abschnitts
+```

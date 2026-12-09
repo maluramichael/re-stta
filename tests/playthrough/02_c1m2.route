@@ -1,15 +1,14 @@
-# C1M2: Besprechung, Zug zusammenstellen, Einsatz starten, Marsch zum ersten Wanzenloch, bis zur Übersicht vor C1M3.
-# Format und erlaubte Verben: engine/app/route.h. Beginnt in der Kampagnenübersicht (Ende von 01_menue).
-# Quellen: tools/restta-scripts/kampagne-c1.txt Zeilen 39 bis 73 (Besprechung, Platoon Setup, Start) und
-# tools/restta-scripts/c1m2-sieg.txt (Befehle im Einsatz, Nachbesprechung). Stand: aus den Skripten übersetzt, in dieser
-# Form nicht gefahren; Widget-Namen und Weltpunkte stammen aus den Skripten. Walkthrough: docs/autopilot.md Abschnitt 7.
+# C1M2 "Bughouse": Besprechung, Zug zusammenstellen, Einsatz starten, fünf Wanzenlöcher zerstören, Rückholung rufen,
+# Nachbesprechung, bis zur Übersicht vor C1M3. Format und erlaubte Verben: engine/app/route.h. Beginnt in der
+# Kampagnenübersicht (Ende von 01_menue). Hilfen: keine. Herkunft der Weltpunkte und Wartezeiten: docs/autopilot.md 11.
 step C1M2 briefing
 click c5
 waitfor ui AutoSelect 600
 wait 30
 
 # Platoon Setup: ein Reservist wird auf den zweiten Platz des Strike Teams gezogen, AutoSelect füllt das Team und
-# verteilt die Pflichtausrüstung.
+# verteilt die Pflichtausrüstung. Die Besprechung zeigt sie links unten als "Required Items"; sind beide erfüllt,
+# steht dort "1/1 MXL Grenade Launcher" und "2/2 MR59 Missile Launchers".
 click UnitDescription
 waitfor ui p1 300
 wait 5
@@ -19,40 +18,162 @@ click AutoSelect
 wait 5
 click UnitEquip
 waitfor ui SetDefaultWeapons 300
+
+# Eigene Wahl der Ausrüstung: einen Soldaten des Strike Teams anklicken (s5), in der Liste rechts einen Gegenstand
+# wählen (eqt1, Kampfgurt) und auf seinen Technikplatz legen (eqi3). Die Waffen wählen eqw1 bis eqw3 und eqi1/eqi2 ebenso;
+# die Pflichtausrüstung bleibt erfüllt.
+click s5
 wait 5
+click eqt1
+wait 5
+click eqi3
+wait 5
+waitfor text "2/2 MR59 Missile Launchers" 60
 click MissionBriefing
 waitfor ui BriefDown 300
 waitfor ui LaunchTeam 60
 click LaunchTeam
 
-# Einsatz: Ladebildschirm, Kamerafahrt, bis die Leiste da ist. Die Skripte warten dort auf einsatz, wurzelblende und
-# eingabe_frei; ein Spieler wartet auf die Befehlsleiste (command_1) und die Kamerafahrt (Zeit geschätzt, nicht gemessen).
+# Einsatz: Ladebildschirm ("GO! GO! GO!"), Landung des Schiffs mit Kinobalken. Die Zielzeile oben links erscheint,
+# sobald der Spieler Befehle geben kann.
 step C1M2 mission
-waitfor ui command_1 3000
-wait 600
+waitfor text "There are 5 Bugholes left to destroy" 3000
 select team
 formation 7
-behaviour berserk
+behaviour aggressive
+# Kamera ganz heraus (Ziffernblock minus): der Zug bleibt im Bild.
+key KpMinus
+key KpMinus
+key KpMinus
+
+# Loch 2: Marsch zum Halteplatz (576,456), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 598.48,453.67,15.09).
 select team
 move 576,456
+wait 1800
+drag 237,240 403,240 right 10
+wait 10
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+wait 60
+click world:598.48,453.67,15.09 right
+waitfor text "There are 4 Bugholes left to destroy" 1800
 
-gap C1M2 ab dem ersten Marsch: Ankunft nur über 'if not cmd team in_bewegung: 0' (c1m2-sieg.txt:26), Löcher nur über 'order attack label:N' (:31), Zählstand nur über 'waitcmd objectives c1m2_löcher: 4' (:56); Ersatz in Aufgabe 2 (docs/autopilot.md Abschnitt 8)
+# Loch 5: Marsch zum Halteplatz (266,651), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 246.04,648.79,11.80).
+select team
+move 266,651
+wait 2400
+drag 174,240 466,240 right 10
+wait 10
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+wait 60
+click world:246.04,648.79,11.80 right
+waitfor text "There are 3 Bugholes left to destroy" 1800
 
-# Probe (RESTTA_PLAY_PROBE_GAPS=1, ungeprüft): die Löcher ohne Namen aus den Daten, mit Zielsuche im Programm (zählt als
-# Hilfe). Der Abschnitt ist erst geschlossen, wenn der Sieg im Log steht; dann entfällt die Zeile gap.
-wait 1800
-attack nearest:bughole
-wait 1800
-attack nearest:bughole
-wait 1800
-attack nearest:bughole
-wait 1800
-attack nearest:bughole
-wait 1800
-attack nearest:bughole
+# Loch 3: Marsch zum Halteplatz (296,376), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 301.76,355.11,22.13).
+select team
+move 296,376
+wait 2200
+drag 406,240 234,240 right 10
+wait 10
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+wait 60
+click world:301.76,355.11,22.13 right
+waitfor text "There are 2 Bugholes left to destroy" 1800
+
+# Loch 4: Marsch zum Halteplatz (161,345), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 152.57,325.42,15.74).
+select team
+move 161,345
+wait 1200
+drag 287,240 353,240 right 10
+wait 10
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+wait 60
+click world:152.57,325.42,15.74 right
+waitfor text "Bughole left to destroy" 1800
+
+# Loch 1: Marsch zum Halteplatz (665,716), Kamera zum Loch drehen, dann Rechtsklick auf das Loch (Weltpunkt 686.90,716.95,14.36).
+select team
+move 665,716 5
+wait 3600
+drag 420,240 220,240 right 10
+wait 10
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+wait 60
+click world:686.90,716.95,14.36 right
+waitfor text "All bugholes have been destroyed" 1800
+
+# Rückzug zur Rückholzone (Weltpunkt des Knotens MDoor, 594.31,145.27): ist der Leutnant nahe genug, erscheint der Knopf
+# für den Ruf des Rückholboots (command_14, Befehl "unique_1") in der Leiste.
+step C1M2 retrieval
+select team
+formation 5
+move 594.3,145.3
+wait 3500
+select leader
+waitfor ui command_14 1800
+click command_14
 expect log "Missionssteuerung: Ausgang gewonnen" 3000
 
-# Nachbesprechung (c1m2-sieg.txt:236 bis 241) bis zur Übersicht vor C1M3.
+# Nachbesprechung bis zur Übersicht vor C1M3.
 key Space
 waitfor ui ExitDebrief 1800
 wait 30
