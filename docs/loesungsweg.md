@@ -431,13 +431,13 @@ Welt `desert`, Sektor 15, Skriptklasse 20.
 1. Alle Plasma-Bugs (Typ 21) töten; der Zähler steht im Zieltext (`c2m6.cpp:41-54`, `:189-199`). Danach Dialog SS3 (`:235-241`).
 2. Ein Soldat (nicht Kursov) an `SS4`: der MIST-Soldat Kursov wird sichtbar und tritt nach der Sequenz dem Team bei (`c2m6.cpp:175-179`, `:91-95`, `:274-275`). Er funktioniert nur nach den Plasma-Bugs.
 3. 5 s nach dem Kursov-Dialog bricht der Vulkan aus (nur Kamera, kein Schaden); danach lösen Bishop und Kursov, beide höchstens 15 m von `SS5`, Chaplin aus (`c2m6.cpp:345-359`, `:372-382`).
-4. Nach SS5: Rückholzone aktiv, Ruf, alle an Bord, 7 s später Sieg (`c2m6.cpp:129-131`, `:285-292`, `:364-367`).
+4. Nach SS5: Rückholzone aktiv, Ruf, alle an Bord, 7 s später Sieg (`c2m6.cpp:129-131`, `:285-292`, `:364-367`). Das Ziel "Call for Retrieval" wird nie angezeigt, nach Dialog 5 steht sofort "Go to Retrieval Zone" (`c2m6.cpp:361-363`).
 
 **Gefahren und Verluste.** **Bishop, Chaplin oder Kursov** tot: verloren (Locale 0x324 bis 0x326, `c2m6.cpp:206-219`).
 
 **Spezialaktionen.** Snipe (N) und Tarnung (J) des MIST-Soldaten sind in der Engine ohne Wirkung (#3857); das Skript verlangt sie nicht. Rückholung Strg+R.
 
-**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m6.cpp:80`), kein Lauf. #3859 (`c2m6_hud` ohne Leser; `c2m6_transports` wird gelesen, `engine/mission/sequence_class_table.h:160-162`), #3857.
+**Stand in der Engine.** *Nur Unit-Test* (`engine/tests/mission/test_c2m6.cpp:88`), kein Lauf. #3859 (`c2m6_hud` ohne Leser; `c2m6_transports` wird gelesen, `engine/mission/sequence_class_table.h:160-162`), #3857.
 
 ### C2M7 "CLASSIFIED"
 
@@ -450,10 +450,10 @@ Welt `jungle`, Sektor 01, Skriptklasse 21.
 **Weg** (Teilbericht, `engine/mission/scripts/c2m7.cpp`).
 1. Alle Zombies töten (`c2m7.cpp:28-30`, `:50-56`, `:340-353`); danach Dialog SS2.
 2. Ein Soldat an `SS3` (nur nach allen Zombies): Karte wird aufgedeckt, nach 25 s öffnen sich die Gehege (`c2m7.cpp:292-301`, `:219-236`). Danach Soldat an `SS4` (nur nach SS3): Holland und das Gehirn fliehen (`:302-311`).
-3. Zwei Wege: **(A)** Bishop kommt auf höchstens 60 m an den Punkt `Fight`: Dialog SS8, nach 25 s übernimmt das Gehirn Bishop, beide sterben, nach 10 s ist der Weg frei (`c2m7.cpp:112-125`, `:276-279`, `:369-373`). **(B)** 420 s nach SS4 ohne Kampf: Holland am Flugfeld, Xenophon tötet ihn, die Zone wird aktiv (`:198-206`, `:379-387`). Weg B verlangt, dass Bishop mehr als 60 m von `Fight` bleibt.
-4. Rückholzone `RZone` aktiv nach SS7 bzw. `Ds10Out`; die Brücke wird von einem Cherry-Bomber an `SS5` zerstört (Knoten `bNode` gesperrt) (`c2m7.cpp:103-110`, `:385-393`). Die Wissenschaftler in `Pen2` (Knoten `SCI`, Ziel `DROP`) zu retten ist nicht nötig (`:283-291`).
+3. Zwei Wege: **(A)** Bishop kommt auf höchstens 60 m an den Punkt `Fight`: Dialog SS8, nach 25 s übernimmt das Gehirn Bishop, beide sterben, nach 10 s ist der Weg frei (`c2m7.cpp:112-125`, `:276-279`, `:369-373`). **(B)** 420 s nach SS4 ohne Kampf: Holland am Flugfeld, Xenophon tötet ihn, die Zone wird aktiv (`:198-206`, `:379-387`). Weg B verlangt, dass Bishop mehr als 60 m von `Fight` bleibt. Das gemeinsame `timer_` wird auch bei den Gehegen und bei SCI zurückgesetzt: die 420 s laufen nicht strikt ab SS4, bei früher SS4 sind es etwa 445 s (`c2m7.cpp:222`, `:288`, `:309`).
+4. Rückholzone `RZone` aktiv nach SS7 bzw. `Ds10Out`; die Brücke zerstört ein menschlicher, beweglicher Soldat an `SS5` oder der Tod eines Cherry-Bombers (Knoten `bNode` gesperrt; der Kopfkommentar nennt nur den Bomber, `c2m7.cpp:312`, `:374`) (`c2m7.cpp:103-110`, `:385-393`). Die Wissenschaftler in `Pen2` (Knoten `SCI`, Ziel `DROP`) zu retten ist nicht nötig (`:283-291`).
 
-**Gefahren und Verluste.** Bishop stirbt vor Hollands Tod: nach 5 s verloren (`c2m7.cpp:330-338`, `:247-249`).
+**Gefahren und Verluste.** Bishop stirbt: nach 5 s verloren (`c2m7.cpp:330-338`, `:247-249`). Der Kopfkommentar `c2m7.h:21` begrenzt das auf die Zeit vor Hollands Tod; der Code prüft aber das Bit `Cleared`, und das setzt nur das Ende der Sequenz SS7 (Weg B, `c2m7.cpp:332`, `:381`). Auf Weg A verliert Bishops Tod daher bis zum Sieg immer. **Nicht belegt:** ob das Original `Cleared` auch auf Weg A setzt. Der Kopf `c2m7.h:1-2` nennt als Welt "ice", `level_table.cpp:75` "jungle".
 
 **Spezialaktionen.** Snipe (N) auf den Brain Bug ist Taktik, kein Skriptziel (#3857). Dog Tags: nichts setzt das Flag 8 am Gefallenen (`docs/anleitung-abgleich.md` Abschnitt 2.1, Nr 13). Rückholung Strg+R.
 
