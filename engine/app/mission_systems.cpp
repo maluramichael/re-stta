@@ -326,6 +326,10 @@ Status MissionSystems::load_managers(Diagnostics* diag) {
         log::warn("Modelle: gemeinsame Daten fehlen (%s), Einheiten ohne Modell", st.error().c_str());
     drawer_ = std::make_unique<units::UnitDrawer>(*models_, units::type_table());
     drawer_->set_attributes(&*attr_);
+    // Sichtlinie und Längen des Niederschlags aus den Modellen (w10-gefecht-original, game/units/hit_volume.h).
+    if (weapons_)
+        weapons_->set_bodies(std::make_shared<units::ModelBodies>(
+            *models_, [this](const units::Unit& u) { return drawer_->model_path(u); }));
     drawer_->set_texture_alpha([reg](render::TextureId id) { return reg->is_alpha(id); });
     render::MeshLighting lighting;
     if (const units::LevelLight* ll = units::level_light(scene_.map_name())) {
