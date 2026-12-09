@@ -16,7 +16,7 @@ namespace {
 
 using Strings = std::vector<std::string>;
 
-route::Plan plan_of(std::vector<route::Source> sources, route::Options options = {}) {
+route::Plan plan_of(const std::vector<route::Source>& sources, const route::Options& options = {}) {
     return route::make_plan(sources, options);
 }
 

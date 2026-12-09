@@ -6,6 +6,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <string_view>
 
 namespace restta::app {
@@ -16,16 +18,10 @@ constexpr std::string_view kExtension = ".route";
 
 // Ganze Datei auf einmal (Routen sind klein).
 bool read_file(const std::string& path, std::string& out) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
-    std::fseek(f, 0, SEEK_END);
-    const long size = std::ftell(f);
-    std::rewind(f);
-    out.assign(size > 0 ? static_cast<size_t>(size) : 0, '\0');
-    const size_t got = out.empty() ? 0 : std::fread(out.data(), 1, out.size(), f);
-    std::fclose(f);
-    out.resize(got);
-    return size >= 0;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return !in.bad();
 }
 
 bool has_extension(std::string_view name) {
