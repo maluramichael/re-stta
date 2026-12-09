@@ -13,6 +13,7 @@
 #include "game/units/weapon_mods.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
+#include "weapon_test_support.h"
 
 #include <cmath>
 #include <cstdio>
@@ -134,15 +135,7 @@ struct Fight {
         : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj), bugs(rng) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius) {
-        Unit u;
-        u.type = type;
-        u.kind = kind;
-        u.side = side;
-        u.health = health;
-        u.max_health = health;
-        u.radius = radius;
-        u.place(pos, 0.0f);
-        return units.add(std::move(u));
+        return units.add(make_unit(type, kind, side, pos, health, radius));
     }
     UnitId soldier(vec3 pos, std::vector<TypeId> list = {kRifle}, float health = 50.0f) {
         const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos, health, 1.1f);
@@ -257,13 +250,7 @@ TEST("game: Gefecht drei Krieger gegen sechs Soldaten aus der Nähe") {
 }
 
 TEST("game: Gefecht mit den Werten der Installation") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    REQUIRE(attr.ok());
-    auto mods = load_weapon_mods(fs);
-    REQUIRE(mods.ok());
+    auto [attr, mods] = load_installed_weapon_data();
     CHECK_NEAR(attr.value()[kClaw].stats.hp, -8.0f, 0.0f);
     CHECK_NEAR(attr.value()[kWarrior].stats.hp, 35.0f, 0.0f);
     CHECK_NEAR(attr.value()[kWarrior].stats.arm, 30.0f, 0.0f);
@@ -439,13 +426,7 @@ TEST("game: Gefecht Rakete nur auf Befehl, ab 30 m, zwei Raketen zerstören ein 
 // Messreihe des Pakets w10-gefecht-original (Tabelle im Bericht): sechs Infanteristen (Typ 122, Smart Rifle,
 // Angriffslust) gegen sechs Bugs einer Art, je Saat 1 bis 13. Ausgabe je Saat: tote Soldaten, tote Bugs, Dauer.
 TEST("game: Gefecht Saatreihe sechs gegen sechs mit den Werten der Installation") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    REQUIRE(attr.ok());
-    auto mods = load_weapon_mods(fs);
-    REQUIRE(mods.ok());
+    auto [attr, mods] = load_installed_weapon_data();
     struct Kind {
         const char* name;
         TypeId type;

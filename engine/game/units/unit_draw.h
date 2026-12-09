@@ -272,6 +272,8 @@ private:
     std::optional<BugholeDraw> bughole_draw(const Unit& u) const;
     gfx::ModelId load(std::string_view path, float scale, Diagnostics* diag);
     void debug_lines(debug::Output& out) const;
+    void debug_light(debug::Output& out) const;
+    void debug_types(debug::Output& out) const;
 
     gfx::ModelLibrary& models_;
     std::span<const TypeEntry> types_;

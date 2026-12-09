@@ -14,6 +14,7 @@
 #include "game/units/weapon_mods.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
+#include "weapon_test_support.h"
 
 #include <cmath>
 #include <memory>
@@ -40,6 +41,7 @@ constexpr TypeId kSpitter = 17;
 constexpr TypeId kSpitWeapon = 155;
 constexpr TypeId kSpit = 78;
 constexpr TypeId kBughole = 34;
+constexpr bool kWithHarness = true;  // Kampfgeschirr in der Ausrüstung: mehr Magazine
 
 AttrRecord& row(AttrTable& t, TypeId id) {
     t.present[static_cast<size_t>(id)] = true;
@@ -144,15 +146,7 @@ struct Fight {
           }) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health, float radius = 1.1f) {
-        Unit u;
-        u.type = type;
-        u.kind = kind;
-        u.side = side;
-        u.health = health;
-        u.max_health = health;
-        u.radius = radius;
-        u.place(pos, 0.0f);
-        return units.add(std::move(u));
+        return units.add(make_unit(type, kind, side, pos, health, radius));
     }
     UnitId soldier(vec3 pos, float health = 50.0f) {
         const UnitId id = add(kSoldier, UnitKind::Soldier, Side::Human, pos, health);
@@ -196,7 +190,7 @@ struct Fight {
 
 }  // namespace
 
-// ---------------------------------------------------------------- (1) Schaden mit Panzerung
+// (1) Schaden mit Panzerung
 
 TEST("game: Original Panzerung trägt die Treffer, bis sie aufgebraucht ist") {
     Fight f;
@@ -224,13 +218,7 @@ TEST("game: Original Panzerung trägt die Treffer, bis sie aufgebraucht ist") {
 }
 
 TEST("game: Original Schaden mit den Werten der Installation") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    REQUIRE(attr.ok());
-    auto mods = load_weapon_mods(fs);
-    REQUIRE(mods.ok());
+    auto [attr, mods] = load_installed_weapon_data();
     const AttrTable& a = attr.value();
     // Die Typflags, an denen Niederschlag, Rückstoß und die Teilung durch SPD hängen.
     CHECK((a[kWarriorClaw].flags & (kFlagKnockdown | kFlagNoKnockdown | kFlagInstantDamage)) == kFlagKnockdown);
@@ -266,7 +254,7 @@ TEST("game: Original Schaden mit den Werten der Installation") {
     CHECK_NEAR(a[kSpit].stats.range, 4.0f, 0.0f);
 }
 
-// ---------------------------------------------------------------- (2) Angriffstakt
+// (2) Angriffstakt
 
 TEST("game: Original Angriffstakt der Bugs aus den Animationen") {
     // Länge in 1/4800 s und Bild des Ereignisses 0x21b je Klasse (game/weapon_table.cpp).
@@ -371,7 +359,7 @@ TEST("game: Original Spucker springt zwischen zwei Spucken seitwärts") {
     CHECK(f.at(b).weapons[0].shots <= 52u);
 }
 
-// ---------------------------------------------------------------- (3) Niederschlag und Zucken
+// (3) Niederschlag und Zucken
 
 TEST("game: Original ein Klauentreffer wirft den Soldaten um, bis die Animation endet") {
     Fight f;
@@ -474,7 +462,7 @@ TEST("game: Original Bugs zucken ab 10 Schaden je 200 ms, Rückstoßquellen sofo
     CHECK_EQ(f.weapons.counters().melee, melee);
 }
 
-// ---------------------------------------------------------------- (4) Sicht
+// (4) Sicht
 
 TEST("game: Original Sicht gegen die Dreiecke der Modelle") {
     Fight f;
@@ -498,7 +486,7 @@ TEST("game: Original Sicht gegen die Dreiecke der Modelle") {
     CHECK(f.at(b).health < 1000.0f);
 }
 
-// ---------------------------------------------------------------- (5) und (6) Anhalten
+// (5) und (6) Anhalten
 
 TEST("game: Original Anhalten nur mit freier Sicht, ein neuer Befehl hebt es auf") {
     Fight f;
@@ -578,13 +566,13 @@ TEST("game: Original C1M1A verkleinert die Klappziele, an denen der Soldat anhä
     CHECK(!f.weapons.halted(s));
 }
 
-// ---------------------------------------------------------------- (8) Magazine
+// (8) Magazine
 
 TEST("game: Original Magazine ohne Angabe, Anzüge und Pioniere mit Geschirr") {
     Fight f;
     // mode_value_42e260: ohne NumClips 5 Magazine, mit Kampfgeschirr oder id_class_41fae0 ohne Angabe 10.
     CHECK_EQ(f.weapons.make_weapon(kRifle).ammo, 5 * 150);
-    CHECK_EQ(f.weapons.make_weapon(kRifle, true).ammo, 10 * 150);
+    CHECK_EQ(f.weapons.make_weapon(kRifle, kWithHarness).ammo, 10 * 150);
     for (int32_t t : {0x5c, 0x5f, 0x62, 0x65, 0x68, 0x6b, 0x74, 0x75}) CHECK(carries_harness_clips(t));
     for (int32_t t : {0x5b, 0x60, 0x66, 0x6c, 0x73, static_cast<int32_t>(kSoldier)}) CHECK(!carries_harness_clips(t));
     row(f.attr, 0x62).flags = kFlagTerran;

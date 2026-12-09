@@ -12,6 +12,7 @@
 #include "game/units/weapon_mods.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
+#include "weapon_test_support.h"
 
 #include <cmath>
 #include <cstring>
@@ -123,14 +124,7 @@ struct Fixture {
     explicit Fixture(uint32_t seed = 1) { rng.seed(seed); }
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
-        Unit u;
-        u.type = type;
-        u.kind = kind;
-        u.side = side;
-        u.health = health;
-        u.max_health = health;
-        u.place(pos, 0.0f);
-        return units.add(std::move(u));
+        return units.add(make_unit(type, kind, side, pos, health));
     }
     Unit& at(UnitId id) { return *units.find(id); }
     void step(int n = 1) {
@@ -203,13 +197,7 @@ TEST("game: Waffen ausrüsten aus Typ, Verweis und Ausrüstung") {
 }
 
 TEST("game: Waffen ausrüsten mit Daten für die Soldatentypen des Trainings") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    REQUIRE(attr.ok());
-    auto mods = load_weapon_mods(fs);
-    REQUIRE(mods.ok());
+    auto [attr, mods] = load_installed_weapon_data();
     const TypeCatalog catalog(type_table());
     MsvcRand rng(1);
     ProjectileSystem proj(attr.value(), mods.value());

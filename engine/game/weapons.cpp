@@ -129,7 +129,7 @@ vec3 spit_velocity(vec3 from, vec3 target, vec3 target_velocity) {
     return {ax / t, ay / t, (target.z - from.z) / t + t * kGrenadeHalfGravity};
 }
 
-// ---------------------------------------------------------------- Ausrüsten
+// Ausrüsten
 
 WeaponState WeaponSystem::make_weapon(TypeId weapon, bool harness) const {
     WeaponState w;
@@ -167,8 +167,9 @@ WeaponRuntime WeaponSystem::make_runtime(TypeId weapon, bool harness) const {
             break;
         case CooldownRule::None: {
             const BugTiming* t = bug_timing(weapon);
-            rt.interval = t && t->swing_seconds >= 0.0f ? swing_seconds(*t, r.stats.spd) + t->pause_seconds
-                                                        : kMeleeIntervalSeconds;
+            rt.interval = t && t->swing_seconds >= 0.0
+                              ? static_cast<float>(swing_seconds(*t, r.stats.spd) + t->pause_seconds)
+                              : kMeleeIntervalSeconds;
             break;
         }
     }
@@ -229,7 +230,7 @@ int WeaponSystem::equip(Unit& u, std::span<const TypeId> weapons, bool harness) 
     return n;
 }
 
-// ---------------------------------------------------------------- Abfragen
+// Abfragen
 
 float WeaponSystem::attack_range(const Unit& u) const {
     const int slot = active_slot(u);
@@ -283,7 +284,7 @@ TypeId WeaponSystem::active_weapon(const Unit& u) const {
     return slot < 0 ? kNoType : u.weapons[static_cast<size_t>(slot)].type;
 }
 
-// ---------------------------------------------------------------- Waffe in der Hand
+// Waffe in der Hand
 
 void WeaponSystem::switch_weapon(Unit& u, int slot) {
     if (slot < 0 || slot == active_slot(u)) return;
@@ -395,7 +396,7 @@ void WeaponSystem::update_halt(const UnitList& units, Unit& u, UnitSlots& s, con
         const float range = attack_range(u);
         const bool in_range = d2 < range * range;
         halt = in_range && ((mode <= 1 && s.hit) || (mode == 2 && d2 < kAggressiveEngageSq)) &&
-               !sight_blocked(units, muzzle_of(u), aim_point(*target), u.id, target->id);
+               !sight_blocked(units, {muzzle_of(u), aim_point(*target), u.id, target->id});
     }
     if (halt) {
         if (!s.halted) ++counters_.halts;
@@ -434,7 +435,11 @@ vec3 WeaponSystem::aim_point(const Unit& u) const {
     return u.position + vec3{0.0f, 0.0f, u.height * 0.5f};
 }
 
-bool WeaponSystem::sight_blocked(const UnitList& units, vec3 from, vec3 to, UnitId shooter, UnitId target) const {
+bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) const {
+    const vec3 from = line.from;
+    const vec3 to = line.to;
+    const UnitId shooter = line.shooter;
+    const UnitId target = line.target;
     const float len = length(to - from);
     const Unit* aim = units.find(target);
     if (ray_) {
@@ -473,9 +478,9 @@ bool WeaponSystem::sight_blocked(const UnitList& units, vec3 from, vec3 to, Unit
     return blocked;
 }
 
-// ---------------------------------------------------------------- Klappziele
+// Klappziele
 
-WeaponSystem::PopTarget& WeaponSystem::pop(const Unit& u) {
+PopTarget& WeaponSystem::pop(const Unit& u) {
     // Nachricht 1 (0x473b10): +0x38 = 0 (freigegeben, abgeklappt), Zeitzähler 30.0 (0x41f00000) mit Balken: im ersten
     // Tick klappt es ab und blendet den Balken aus. Hier gleich dieser Zustand.
     return pops_[u.id];
@@ -512,7 +517,7 @@ int WeaponSystem::raise_targets(UnitList& units, TypeId type, bool up, uint64_t 
         PopTarget& p = pop(u);
         set_raised(u, p, up, tick);
         if (!up) {  // 0x23b mit 0: Zeitzähler 0, Balken aus
-            p.timer = 0.0f;
+            p.timer = 0.0;
             p.timer_running = false;
         }
         ++n;
@@ -530,7 +535,7 @@ int WeaponSystem::enable_targets(UnitList& units, TypeId type, bool on) {
     return n;
 }
 
-int WeaponSystem::scale_targets(UnitList& units, TypeId type, float factor) {
+int WeaponSystem::scale_targets(UnitList& units, TypeId type, float factor) const {
     int n = 0;
     units.for_each([&](Unit& u) {
         if (u.type != type || u.side != Side::Computer || !is_pop_target(u)) return;
@@ -616,13 +621,13 @@ void WeaponSystem::tick_pop_targets(UnitList& units, EventQueue& events, float d
         if (p.enabled && terran_near(units, u)) {
             p.timer_running = true;
             if (!p.raised) set_raised(u, p, true, tick);
-            p.timer = 0.0f;
+            p.timer = 0.0;
         }
         // Läuft der Zähler 30 s ohne Nähe, klappt das Ziel ab und der Balken geht aus.
         if (p.timer_running) {
             p.timer += dt;
             if (!(p.timer < kPopTargetHoldSeconds)) {
-                p.timer = 0.0f;
+                p.timer = 0.0;
                 p.timer_running = false;
                 set_raised(u, p, false, tick);
             }
@@ -634,9 +639,9 @@ void WeaponSystem::tick_pop_targets(UnitList& units, EventQueue& events, float d
     });
 }
 
-// ---------------------------------------------------------------- Zielwahl und Feuern
+// Zielwahl und Feuern
 
-UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int mode) {
+std::optional<UnitId> WeaponSystem::fixed_target(UnitList& units, Unit& u) const {
     if (u.order.kind == OrderKind::Attack) {
         if (u.order.target == kNoUnit) return kNoUnit;  // ABWEICHUNG: Angriff auf den Boden ist nicht umgesetzt
         Unit* t = units.find(u.order.target);
@@ -654,6 +659,11 @@ UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int m
         const Unit* t = units.find(u.target);
         return t && valid_target(u, *t, true) ? t->id : kNoUnit;
     }
+    return std::nullopt;
+}
+
+UnitId WeaponSystem::choose_target(UnitList& units, Unit& u, UnitSlots& s, int mode) {
+    if (const std::optional<UnitId> fixed = fixed_target(units, u)) return *fixed;
     // target_find_nearest_423260: Gegner in RANGE des Trägers mal Sichtfaktor des Gegners, der nächste. Das bisherige
     // Ziel bleibt nur in Berserker oder während der Haltezeit +0x84; jede Wahl außerhalb davon setzt sie auf 0,4 s.
     const float sight = projectiles_.values_of(u).sight_range;
@@ -750,7 +760,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
         if (rt.since_shot < rt.interval) flags |= FireCooldown;
         rt.last_check = flags;
         if (flags != 0) return;
-        start_swing(units, events, u, slot, target, tick);
+        start_swing({units, events, dt, tick}, u, slot, target);
         return;
     }
 
@@ -771,7 +781,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     flat = flat_len > 1e-6f ? flat / flat_len : vec3{};
     if (dot(flat, facing_of(u)) < c.cone_cos) flags |= FireNotAimed;
     if (rt.since_shot < rt.interval) flags |= FireCooldown;
-    if (sight_blocked(units, from, to, u.id, target.id)) flags |= FireNoSight;
+    if (sight_blocked(units, {from, to, u.id, target.id})) flags |= FireNoSight;
     // Wurf in jedem Versuch: rand() % 100 + 1 > trunc(ACC) + 40 heißt verfehlt (ACC: Träger +0x78 oder fest).
     const float acc = c.fixed_accuracy >= 0.0f ? c.fixed_accuracy : projectiles_.values_of(u).accuracy;
     const int roll = rng_.next() % 100 + 1;
@@ -881,7 +891,7 @@ void WeaponSystem::fire(UnitList& units, EventQueue& events, Unit& u, int slot, 
     }
 }
 
-// ---------------------------------------------------------------- Angriff der Bugs, Niederschlag, Zucken (Welle 10)
+// Angriff der Bugs, Niederschlag, Zucken (Welle 10)
 
 float WeaponSystem::clip_length(const Unit& u, std::string_view clip, float fallback) const {
     if (bodies_)
@@ -889,7 +899,9 @@ float WeaponSystem::clip_length(const Unit& u, std::string_view clip, float fall
     return fallback;
 }
 
-void WeaponSystem::start_swing(UnitList& units, EventQueue& events, Unit& u, int slot, Unit& target, uint64_t tick) {
+void WeaponSystem::start_swing(const Step& step, Unit& u, int slot, Unit& target) {
+    const uint64_t tick = step.tick;
+    const Step first{step.units, step.events, 0.0f, tick};
     const TypeId type = u.weapons[static_cast<size_t>(slot)].type;
     UnitSlots& s = units_[u.id];
     WeaponRuntime& rt = s.slots[static_cast<size_t>(slot)];
@@ -901,7 +913,7 @@ void WeaponSystem::start_swing(UnitList& units, EventQueue& events, Unit& u, int
         rt.since_shot = 0.0f;
         rt.last_fire_tick = tick;
         u.set_anim(UnitAnim::Fire, tick);
-        swing_hit(units, events, u, slot, target, 0.0f, tick);
+        swing_hit(first, u, slot, target);
         return;
     }
     const BugTiming* t = bug_timing(type);
@@ -911,16 +923,16 @@ void WeaponSystem::start_swing(UnitList& units, EventQueue& events, Unit& u, int
     sw.target = target.id;
     sw.hits_left = 1;
     sw.length = kMeleeIntervalSeconds;
-    if (t && t->swing_seconds >= 0.0f) {
-        const float anim = swing_seconds(*t, attr_[type].stats.spd);
-        sw.length = anim + t->pause_seconds;
+    if (t && t->swing_seconds >= 0.0) {
+        const float anim = static_cast<float>(swing_seconds(*t, attr_[type].stats.spd));
+        sw.length = anim + static_cast<float>(t->pause_seconds);
         sw.hits_left = std::max(1, t->hits);
         sw.next_hit = anim * t->hit_fraction;
         sw.hit_step = anim / static_cast<float>(sw.hits_left);
-        if (t->hop_seconds > 0.0f) {
+        if (t->hop_seconds > 0.0) {
             // ABWEICHUNG: Der Spucker bleibt während der Sprünge stehen (die Bewegung kennt keinen Sprung).
             for (int side = 0; side < kHopSides; ++side) {
-                do sw.length += t->hop_seconds;
+                do sw.length += static_cast<float>(t->hop_seconds);
                 while (rng_.next() % kHopRollModulus != 1);
             }
         }
@@ -930,23 +942,24 @@ void WeaponSystem::start_swing(UnitList& units, EventQueue& events, Unit& u, int
     rt.last_fire_tick = tick;
     s.swing = sw;
     u.set_anim(UnitAnim::Fire, tick);
-    advance_swing(units, events, u, s, 0.0f, tick);
+    advance_swing(first, u, s);
 }
 
-void WeaponSystem::advance_swing(UnitList& units, EventQueue& events, Unit& u, UnitSlots& s, float dt, uint64_t tick) {
+void WeaponSystem::advance_swing(const Step& step, Unit& u, UnitSlots& s) {
+    const uint64_t tick = step.tick;
     Swing& sw = s.swing;
     if (!sw.active) return;
-    sw.time += dt;
+    sw.time += step.dt;
     // Ereignisse der Animation (0x21b): bis hierher fällige Treffer.
-    while (sw.hits_left > 0 && sw.time >= sw.next_hit - 1e-4f) {
+    while (sw.hits_left > 0 && sw.time >= static_cast<double>(sw.next_hit - 1e-4f)) {
         --sw.hits_left;
         sw.next_hit += sw.hit_step;
         s.slots[static_cast<size_t>(sw.slot)].last_fire_tick = tick;
         // Die Klaue trifft ohne erneute Prüfung (0x45b800: send_11a, dann fn_4a5280), solange es das Ziel gibt.
-        if (Unit* target = units.find(sw.target); target && target->alive() && !target->has(UnitHidden))
-            swing_hit(units, events, u, sw.slot, *target, dt, tick);
+        if (Unit* target = step.units.find(sw.target); target && target->alive() && !target->has(UnitHidden))
+            swing_hit(step, u, sw.slot, *target);
     }
-    if (sw.time >= sw.length - 1e-4f) {
+    if (sw.time >= static_cast<double>(sw.length - 1e-4f)) {
         sw.active = false;
         if (u.anim == UnitAnim::Fire) u.set_anim(UnitAnim::Idle, tick);
     } else if (u.anim == UnitAnim::Idle || u.anim == UnitAnim::Walk || u.anim == UnitAnim::Run) {
@@ -954,8 +967,9 @@ void WeaponSystem::advance_swing(UnitList& units, EventQueue& events, Unit& u, U
     }
 }
 
-void WeaponSystem::swing_hit(UnitList& units, EventQueue& events, Unit& u, int slot, Unit& target, float dt,
-                             uint64_t tick) {
+void WeaponSystem::swing_hit(const Step& step, Unit& u, int slot, Unit& target) {
+    EventQueue& events = step.events;
+    const uint64_t tick = step.tick;
     WeaponState& w = u.weapons[static_cast<size_t>(slot)];
     const WeaponClassEntry& c = weapon_class(units_[u.id].slots[static_cast<size_t>(slot)].class_id);
     ++w.shots;
@@ -1002,7 +1016,8 @@ void WeaponSystem::swing_hit(UnitList& units, EventQueue& events, Unit& u, int s
     const vec3 d = target.position - u.position;
     const float len = length(d);
     const vec3 dir = len > 1e-6f ? d / len : vec3{};
-    projectiles_.apply_damage(units, events, w.type, u.id, u.position, target, 0.0f, target.position, dir, dt, tick);
+    projectiles_.apply_damage(step.units, events, w.type, u.id, u.position, target, 0.0f, target.position, dir, step.dt,
+                              tick);
 }
 
 void WeaponSystem::apply_reactions(UnitList& units, uint64_t tick) {
@@ -1029,13 +1044,13 @@ void WeaponSystem::apply_reactions(UnitList& units, uint64_t tick) {
         s.wound_now -= r.d_health;
         const BugTiming* t = bug_timing(active_weapon(*u));
         if (!t) continue;
-        float seconds = 0.0f;
+        double seconds = 0.0;
         if (r.mark400)
             seconds = t->knockback_seconds;
         else if (s.since_wound > kBugWoundPauseSeconds && s.wound_last > kBugWoundThreshold)
             seconds = t->wounded_seconds;
-        if (!(seconds > 0.0f)) continue;
-        s.flinch_left = seconds;
+        if (!(seconds > 0.0)) continue;
+        s.flinch_left = static_cast<float>(seconds);
         s.since_wound = 0.0f;
         s.swing.active = false;  // Bit 0x2000 gelöscht: der Angriff ist abgebrochen
         u->velocity = {};
@@ -1044,8 +1059,9 @@ void WeaponSystem::apply_reactions(UnitList& units, uint64_t tick) {
     }
 }
 
-bool WeaponSystem::update_reaction(UnitList& units, EventQueue& events, Unit& u, UnitSlots& s, float dt,
-                                   uint64_t tick) {
+bool WeaponSystem::update_reaction(const Step& step, Unit& u, UnitSlots& s) {
+    const float dt = step.dt;
+    const uint64_t tick = step.tick;
     if (u.kind == UnitKind::Bug) {
         s.since_wound += dt;
         s.wound_clock += dt;
@@ -1065,11 +1081,11 @@ bool WeaponSystem::update_reaction(UnitList& units, EventQueue& events, Unit& u,
         left = 0.0f;
         if (u.anim == UnitAnim::Hit) u.set_anim(UnitAnim::Idle, tick);
     }
-    advance_swing(units, events, u, s, dt, tick);
+    advance_swing(step, u, s);
     return true;
 }
 
-// ---------------------------------------------------------------- Fang
+// Fang
 
 void WeaponSystem::hold_captured(Unit& u, uint64_t tick) {
     // Vermutet (siehe ProjectileSystem::capture): Ein gefangener Bug bleibt stehen und greift nicht an.
@@ -1137,7 +1153,9 @@ void WeaponSystem::on_sequence_message(UnitList& units, EventQueue& events, cons
     for (auto it = pending_.begin(); it != pending_.end();) it = it->second == bug ? pending_.erase(it) : std::next(it);
 }
 
-void WeaponSystem::engage(UnitList& units, EventQueue& events, Unit& u, UnitSlots& s, float dt, uint64_t tick) {
+void WeaponSystem::engage(const Step& step, Unit& u, UnitSlots& s) {
+    UnitList& units = step.units;
+    const uint64_t tick = step.tick;
     update_weapon_in_hand(u, s);
     const UnitId tid = choose_target(units, u, s, original_mode(u.behaviour));
     // target_find_nearest_423260: neues oder verlorenes Ziel gibt die weggesteckte Sonderwaffe zurück.
@@ -1154,7 +1172,7 @@ void WeaponSystem::engage(UnitList& units, EventQueue& events, Unit& u, UnitSlot
                       is_special_weapon(u.weapons[static_cast<size_t>(slot)].type);
     if (t) {
         if (!held && !s.swing.active) {
-            fire(units, events, u, slot, *t, dt, tick);
+            fire(units, step.events, u, slot, *t, step.dt, tick);
             // Ein Befehl mit einer Sonderwaffe gilt für einen Schuss: Nach dem Treffer (Rückgabe 1 von 0x23b)
             // verwirft unit_command_update_424f70 den Befehl (Fall 1 mit Bit 0x1000 in +0x2c).
             const WeaponRuntime& shot = s.slots[static_cast<size_t>(slot)];
@@ -1215,8 +1233,9 @@ void WeaponSystem::tick(UnitList& units, EventQueue& events, const FrameTime& ti
 
         if (s.retain > 0.0f) s.retain -= dt;  // unit_command_update_424f70: +0x84 -= Bildzeit
         // Liegen und Zucken (Zustand 6/7 bzw. 9/10): kein Ziel, kein Schuss, kein Drehen.
-        if (update_reaction(units, events, u, s, dt, tick)) {
-            engage(units, events, u, s, dt, tick);
+        const Step step{units, events, dt, tick};
+        if (update_reaction(step, u, s)) {
+            engage(step, u, s);
             apply_reactions(units, tick);  // Treffer dieser Einheit wirken sofort
         }
 
@@ -1297,55 +1316,57 @@ void WeaponSystem::forget(UnitId id) {
     for (auto it = pending_.begin(); it != pending_.end();) it = it->second == id ? pending_.erase(it) : std::next(it);
 }
 
-// ---------------------------------------------------------------- Debug-Schnittstelle
+// Debug-Schnittstelle
 
-std::vector<std::string> WeaponSystem::debug_lines() const {
-    std::vector<std::string> out;
+void WeaponSystem::debug_weapons(std::vector<std::string>& out, int& armed) const {
     char buf[512];
-    int armed = 0;
-    if (last_units_) {
-        last_units_->for_each([&](const Unit& u) {
-            bool any = false;
-            for (int i = 0; i < kWeaponSlots; ++i) {
-                const WeaponState& w = u.weapons[static_cast<size_t>(i)];
-                if (w.type == kNoType) continue;
-                any = true;
-                const WeaponRuntime* rt = runtime(u.id, i);
-                const TypeEntry* e = catalog_.entry(w.type);
-                // angreifer: Unit::last_attacker (0x219); vergeltung: ja, wenn das Ziel der Angreifer ist.
-                std::snprintf(buf, sizeof buf,
-                              "einheit %u %s platz %d: waffe %d %s klasse 0x%x reichweite %.1f min %.2f takt %.3f "
-                              "abklingzeit %d schüsse %u munition %d ziel %u modus %s %s prüfung 0x%x aktiv %s "
-                              "angreifer %u vergeltung %s gesundheit %.1f panzerung %.1f%s%s",
-                              u.id, u.label.empty() ? "-" : u.label.c_str(), i, w.type,
-                              e ? std::string(e->name).c_str() : "?", rt ? static_cast<unsigned>(rt->class_id) : 0u,
-                              static_cast<double>(w.range), static_cast<double>(w.min_range),
-                              rt ? static_cast<double>(rt->interval) : 0.0, w.cooldown_ticks, w.shots, w.ammo, u.target,
-                              mode_name(u.behaviour), u.alive() ? "lebt" : "tot", rt ? rt->last_check : 0u,
-                              active_slot(u) == i ? "ja" : "nein", u.last_attacker,
-                              u.last_attacker != kNoUnit && u.target == u.last_attacker ? "ja" : "nein",
-                              static_cast<double>(u.health), static_cast<double>(projectiles_.vitals(u).armor),
-                              halted(u.id) ? " hält" : "", down(u.id) ? " liegt" : "");
-                out.emplace_back(buf);
-            }
-            if (any) ++armed;
-        });
-        last_units_->for_each([&](const Unit& u) {
-            if (!is_pop_target(u)) return;
-            auto it = pops_.find(u.id);
-            const bool raised = it != pops_.end() && it->second.raised;
-            const bool enabled = it == pops_.end() || it->second.enabled;
-            const float timer = it != pops_.end() && it->second.timer_running ? it->second.timer : 0.0f;
-            const Vitals v = projectiles_.vitals(u);
-            std::snprintf(buf, sizeof buf, "klappziel %u typ %d: %s %s gesundheit %.2f panzerung %.2f zeit %.1f", u.id,
-                          u.type, !u.alive() ? "getroffen" : (raised ? "oben" : "unten"),
-                          enabled ? "aktiv" : "gesperrt", static_cast<double>(u.health), static_cast<double>(v.armor),
-                          static_cast<double>(timer));
+    last_units_->for_each([&](const Unit& u) {
+        bool any = false;
+        for (int i = 0; i < kWeaponSlots; ++i) {
+            const WeaponState& w = u.weapons[static_cast<size_t>(i)];
+            if (w.type == kNoType) continue;
+            any = true;
+            const WeaponRuntime* rt = runtime(u.id, i);
+            const TypeEntry* e = catalog_.entry(w.type);
+            // angreifer: Unit::last_attacker (0x219); vergeltung: ja, wenn das Ziel der Angreifer ist.
+            std::snprintf(buf, sizeof buf,
+                          "einheit %u %s platz %d: waffe %d %s klasse 0x%x reichweite %.1f min %.2f takt %.3f "
+                          "abklingzeit %d schüsse %u munition %d ziel %u modus %s %s prüfung 0x%x aktiv %s "
+                          "angreifer %u vergeltung %s gesundheit %.1f panzerung %.1f%s%s",
+                          u.id, u.label.empty() ? "-" : u.label.c_str(), i, w.type,
+                          e ? std::string(e->name).c_str() : "?", rt ? static_cast<unsigned>(rt->class_id) : 0u,
+                          static_cast<double>(w.range), static_cast<double>(w.min_range),
+                          rt ? static_cast<double>(rt->interval) : 0.0, w.cooldown_ticks, w.shots, w.ammo, u.target,
+                          mode_name(u.behaviour), u.alive() ? "lebt" : "tot", rt ? rt->last_check : 0u,
+                          active_slot(u) == i ? "ja" : "nein", u.last_attacker,
+                          u.last_attacker != kNoUnit && u.target == u.last_attacker ? "ja" : "nein",
+                          static_cast<double>(u.health), static_cast<double>(projectiles_.vitals(u).armor),
+                          halted(u.id) ? " hält" : "", down(u.id) ? " liegt" : "");
             out.emplace_back(buf);
-        });
-    }
-    // Fangzustand je Bug (seit Welle 8): Netz und Rest in Sekunden (Gesundheit / (HP des Netztyps · 0.01)).
-    int held = 0, collected = 0;
+        }
+        if (any) ++armed;
+    });
+}
+
+void WeaponSystem::debug_pop_targets(std::vector<std::string>& out) const {
+    char buf[512];
+    last_units_->for_each([&](const Unit& u) {
+        if (!is_pop_target(u)) return;
+        auto it = pops_.find(u.id);
+        const bool raised = it != pops_.end() && it->second.raised;
+        const bool enabled = it == pops_.end() || it->second.enabled;
+        const double timer = it != pops_.end() && it->second.timer_running ? it->second.timer : 0.0;
+        const Vitals v = projectiles_.vitals(u);
+        std::snprintf(buf, sizeof buf, "klappziel %u typ %d: %s %s gesundheit %.2f panzerung %.2f zeit %.1f", u.id,
+                      u.type, !u.alive() ? "getroffen" : (raised ? "oben" : "unten"), enabled ? "aktiv" : "gesperrt",
+                      static_cast<double>(u.health), static_cast<double>(v.armor), timer);
+        out.emplace_back(buf);
+    });
+}
+
+// Fangzustand je Bug (seit Welle 8): Netz und Rest in Sekunden (Gesundheit / (HP des Netztyps · 0.01)).
+void WeaponSystem::debug_captures(std::vector<std::string>& out, int& held, int& collected) const {
+    char buf[512];
     for (const CaptureState& c : projectiles_.captures()) {
         float rest = 0.0f;
         for (const Projectile& p : projectiles_.projectiles())
@@ -1363,6 +1384,18 @@ std::vector<std::string> WeaponSystem::debug_lines() const {
         else
             ++held;
     }
+}
+
+std::vector<std::string> WeaponSystem::debug_lines() const {
+    std::vector<std::string> out;
+    char buf[512];
+    int armed = 0;
+    if (last_units_) {
+        debug_weapons(out, armed);
+        debug_pop_targets(out);
+    }
+    int held = 0, collected = 0;
+    debug_captures(out, held, collected);
     for (const Projectile& p : projectiles_.projectiles()) {
         if (p.holds != kNoUnit) continue;  // Netz am Bug: Zeile "fang"
         const char* const flight = flight_name(p.flight);
@@ -1372,36 +1405,26 @@ std::vector<std::string> WeaponSystem::debug_lines() const {
         out.emplace_back(buf);
     }
     const CombatCounters& cc = projectiles_.counters();
-    std::snprintf(buf, sizeof buf, "bewaffnet: %d", armed);
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "geschosse: %zu", projectiles_.projectiles().size());
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "versuche: %llu", static_cast<unsigned long long>(counters_.attempts));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "schüsse: %llu", static_cast<unsigned long long>(counters_.shots));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "fehlschüsse: %llu", static_cast<unsigned long long>(counters_.misses));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "nahkampf: %llu", static_cast<unsigned long long>(counters_.melee));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "treffer: %llu", static_cast<unsigned long long>(cc.hits));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "tote: %llu", static_cast<unsigned long long>(cc.kills));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "netze: %llu", static_cast<unsigned long long>(counters_.nets));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "gefangen: %d", held);
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "abgeholt: %d", collected);
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "waffenwechsel: %llu", static_cast<unsigned long long>(counters_.switches));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "angehalten: %llu", static_cast<unsigned long long>(counters_.halts));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "niederschläge: %llu", static_cast<unsigned long long>(counters_.knockdowns));
-    out.emplace_back(buf);
-    std::snprintf(buf, sizeof buf, "zucken: %llu", static_cast<unsigned long long>(counters_.flinches));
-    out.emplace_back(buf);
+    const auto count = [&](const char* name, unsigned long long value) {
+        std::snprintf(buf, sizeof buf, "%s: %llu", name, value);
+        out.emplace_back(buf);
+    };
+    const auto number = [](uint64_t v) { return static_cast<unsigned long long>(v); };
+    count("bewaffnet", static_cast<unsigned long long>(armed));
+    count("geschosse", projectiles_.projectiles().size());
+    count("versuche", number(counters_.attempts));
+    count("schüsse", number(counters_.shots));
+    count("fehlschüsse", number(counters_.misses));
+    count("nahkampf", number(counters_.melee));
+    count("treffer", number(cc.hits));
+    count("tote", number(cc.kills));
+    count("netze", number(counters_.nets));
+    count("gefangen", static_cast<unsigned long long>(held));
+    count("abgeholt", static_cast<unsigned long long>(collected));
+    count("waffenwechsel", number(counters_.switches));
+    count("angehalten", number(counters_.halts));
+    count("niederschläge", number(counters_.knockdowns));
+    count("zucken", number(counters_.flinches));
     // Munitionsdepots (seit der Integration von Welle 9), nach Kennung sortiert.
     std::vector<std::pair<UnitId, float>> dumps(dumps_.begin(), dumps_.end());
     std::sort(dumps.begin(), dumps.end());

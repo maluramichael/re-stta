@@ -57,6 +57,11 @@ std::optional<float> segment_cylinder(vec3 a, vec3 b, vec3 c, float r, float z0,
 // Woher game::WeaponSystem Körper und Animationslängen nimmt.
 class UnitBodies {
 public:
+    UnitBodies() = default;
+    UnitBodies(const UnitBodies&) = delete;
+    UnitBodies& operator=(const UnitBodies&) = delete;
+    UnitBodies(UnitBodies&&) = delete;
+    UnitBodies& operator=(UnitBodies&&) = delete;
     virtual ~UnitBodies() = default;
     // Dreiecke der Einheit oder nullptr (dann gilt der Rumpfzylinder).
     virtual const HitMesh* mesh(const Unit& u) = 0;

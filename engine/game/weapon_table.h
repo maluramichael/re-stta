@@ -62,7 +62,7 @@ const WeaponClassEntry& weapon_class(int32_t class_id);
 // bis 44.
 inline constexpr int32_t kPopTargetClass = 0xf7;
 
-// ---------------------------------------------------------------- Einzelwerte mit Adresse
+// Einzelwerte mit Adresse
 // Treffer: rand() % 100 + 1 <= trunc(Treffsicherheit) + 40 (attack_check_flags_42d650: ADD EAX,0x28 bei 0x42d750,
 // Operand 0x42d752; sonst Ergebnisbit 0x80 "verfehlt").
 inline constexpr int kHitChanceBase = 40;
@@ -87,7 +87,7 @@ inline constexpr float kPopTargetRadiusSq = 900.0f;
 inline constexpr float kPopTargetGreenRadiusSq = 3600.0f;
 inline constexpr float kPopTargetHoldSeconds = 30.0f;
 
-// ---------------------------------------------------------------- Seit Welle 8 (w8-waffen)
+// Seit Welle 8 (w8-waffen)
 // Granate im Bogen (Klasse 0xb0, entry_b0_message_453ec0): Flugzeit T = Abstand zum Zielpunkt / SPD des Geschosses,
 // waagerecht gleichförmig, Höhe z(t) = z0 + vz t - 4.9 t² mit vz = dz / T + 4.9 T (0x55c5dc = 4.9, 0x55c5f4 = -4.9,
 // Nachricht 0x23b und 0x214). Explosion (Nachricht 0x213), sobald der Abstand² zum Zielpunkt <= 0x55c3b0 = 4 ist, die
@@ -111,7 +111,7 @@ inline constexpr float kNetDecayFactor = 0.01f;
 inline constexpr float kPlasmaMinRange = 10.0f;
 inline constexpr float kPlasmaMaxRange = 15.0f;
 inline constexpr float kPlasmaCeiling = 250.0f;
-inline constexpr float kPlasmaLifetimeSeconds = 100.0f;
+inline constexpr double kPlasmaLifetimeSeconds = 100.0;
 inline constexpr int32_t kPlasmaProjectileType = 0x4c;
 // Klappziel (0x473b10, Nachricht 0x219): Ist die Schadensquelle keine Waffe in der Liste +0xd0 einer Einheit (also ein
 // Geschoss), gilt sie als Typ 0x53 (MOV EAX,0x53 bei 0x4740a6).
@@ -132,7 +132,7 @@ inline constexpr std::string_view kCaptureSequencePath = "Export/SSE/Specimen_Ca
 bool weapon_may_target(int32_t weapon_type, int32_t target_type, bool target_captured);
 bool capturable_bug_type(int32_t target_type);
 
-// ---------------------------------------------------------------- Seit Welle 9 (w9-gefecht): Gefecht aus der Nähe
+// Seit Welle 9 (w9-gefecht): Gefecht aus der Nähe
 // Haltezeit eines neu gewählten Ziels in s (target_find_nearest_423260: MOV [ESI+0x84],0x3ecccccd bei 0x42355d, nur
 // außerhalb von Berserker). Danach gewinnt wieder der nächste erfasste Gegner.
 inline constexpr float kTargetRetainSeconds = std::bit_cast<float>(0x3ecccccdu);
@@ -153,7 +153,7 @@ constexpr bool is_claw_weapon(int32_t t) {
 inline constexpr int32_t kWarriorClawType = 148;
 inline constexpr int32_t kHopperClawType = 145;
 
-// ---------------------------------------------------------------- Seit Welle 10 (w10-gefecht-original)
+// Seit Welle 10 (w10-gefecht-original)
 // Angriffstakt eines Bugs: Der Angriff beginnt, wenn 0x23f an die Waffe 1 liefert (Reichweite und Kegel,
 // approach_target_435c10, Bit 0x2000 sperrt bis zum Ende), die Angriffsanimation schickt im genannten Bild 0x21b (die
 // Klaue 0x45b800 trifft dann ohne erneute Prüfung), danach folgt gegebenenfalls eine Pause. Bei den Klauen der Klassen
@@ -163,14 +163,14 @@ inline constexpr int32_t kHopperClawType = 145;
 // Modellen der Installation (export/pows/<name>.pdo), Bilder aus den Ereignissen der Klassen.
 struct BugTiming {
     int32_t weapon_type = 0;
-    float swing_seconds = 0.0f;      // Dauer der Angriffsanimation; 0: 1 / SPD der Waffe
+    double swing_seconds = 0.0;      // Dauer der Angriffsanimation; 0: 1 / SPD der Waffe
     float hit_fraction = 0.0f;       // Anteil der Animation beim Treffer (Bild / Bilder)
-    float pause_seconds = 0.0f;      // Pause danach (attackpause)
+    double pause_seconds = 0.0;      // Pause danach (attackpause)
     int hits = 1;                    // Treffer je Animation, gleich verteilt ab hit_fraction
-    float wounded_seconds = 0.0f;    // "wounded" bei Tempo 1, 0 = Modell ohne
-    float knockback_seconds = 0.0f;  // "knockedback", 0 = Modell ohne
+    double wounded_seconds = 0.0;    // "wounded" bei Tempo 1, 0 = Modell ohne
+    double knockback_seconds = 0.0;  // "knockedback", 0 = Modell ohne
     // Seitensprung nach dem Angriff (nur Spucker, s. kHopRollModulus), 0 = keiner.
-    float hop_seconds = 0.0f;
+    double hop_seconds = 0.0;
 };
 // Spucker (Verhalten 7, face_entity_435cc0): Nach jedem Angriff springt er seitwärts, erst nach der einen, dann nach
 // der anderen Seite (Zustände 0x11 und 0x10, Animation "jump"). Am Ende jedes Sprungs geht es mit rand() % 3 == 1 zur
@@ -182,7 +182,7 @@ inline constexpr int kHopSides = 2;
 const BugTiming* bug_timing(int32_t weapon_type);
 std::span<const BugTiming> bug_timing_table();
 // Dauer der Angriffsanimation in s: swing_seconds, sonst 1 / spd (ohne spd 1 s).
-float swing_seconds(const BugTiming& t, float spd);
+double swing_seconds(const BugTiming& t, float spd);
 
 // Reaktion eines Bugs auf Treffer (msg_335_handle_43db70): Quelle und Ziel mit Typflag 0x400 stoßen zurück. Sonst
 // "wounded", wenn seit der letzten Reaktion mehr als 1,5 s (0x55c354) vergangen sind und im letzten Fenster des
@@ -219,7 +219,7 @@ inline constexpr float kKnockedOverSeconds = 10880.0f / 4800.0f;
 inline constexpr int32_t kSpitProjectileType = 0x4e;
 inline constexpr float kSpitSpeed = 13.0f;
 inline constexpr float kSpitGravity = 9.0f;
-inline constexpr float kSpitLifetimeSeconds = 10.0f;
+inline constexpr double kSpitLifetimeSeconds = 10.0;
 // Hopper (Klasse 0x91, dist_flags_update_4305a0): ein Treffer je Anflug; der nächste erst, nachdem er wieder mehr als
 // 15 m (0x55c4e4) weg war.
 inline constexpr float kHopperPassDistance = 15.0f;
@@ -241,7 +241,7 @@ constexpr bool is_heavy_rocket_launcher(int32_t t) {
     return t == 0xac || t == 0xad;
 }
 inline constexpr int32_t kRocketClass = 0xae;
-inline constexpr float kRocketLifetimeSeconds = 8.0f;
+inline constexpr double kRocketLifetimeSeconds = 8.0;
 
 // Wert und Fundstelle eines Einzelwerts (für den Datentest).
 enum class ConstantKind : uint8_t { F32, F64, U8, U32 };

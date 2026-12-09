@@ -62,7 +62,7 @@ using PresetNameSource = std::function<std::optional<std::string>(const PresetTe
 // Texte aus der Locale-Tabelle (PresetText::locale_line); locale muss länger leben als die Quelle.
 PresetNameSource locale_name_source(const game_data::LocaleTable& locale);
 
-// ---------------------------------------------------------------- Namensdatei der Installation (Entscheidung 13.10)
+// Namensdatei der Installation (Entscheidung 13.10)
 // Die Namen der Vorlagensoldaten, der Zugname der Vorlagen und die Namenstabellen der Rekruten stehen nur in der Exe.
 // Sie kommen nicht ins Repo und die Engine liest die Exe nie (13.1): Ein Werkzeug schreibt sie aus der installierten
 // Exe als restta-names.txt in den Spielordner (wie stta-re-locale.txt), die Engine liest die Datei über die

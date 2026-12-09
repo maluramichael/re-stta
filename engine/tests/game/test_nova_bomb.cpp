@@ -19,6 +19,8 @@ using game::units::UnitId;
 
 namespace {
 
+constexpr bool kWithBomb = true;
+
 struct Bombs {
     units::UnitList list;
     EventQueue events;
@@ -32,7 +34,7 @@ struct Bombs {
 
     // ammo: Vorrat des Bombenplatzes, -1 ohne (wie die Engine ausrüstet).
     explicit Bombs(int ammo = -1) {
-        carrier = add({10, 20, 0}, ammo, true);
+        carrier = add({10, 20, 0}, ammo, kWithBomb);
         system.set_damage([this](units::UnitList&, EventQueue&, const NovaBombHit& h, uint64_t) { hits.push_back(h); });
         system.set_sound([this](int effect, vec3) { sounds.push_back(effect); });
     }

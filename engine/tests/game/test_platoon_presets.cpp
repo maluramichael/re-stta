@@ -23,6 +23,9 @@ using namespace restta::game::units;
 
 namespace {
 
+constexpr bool kMale = false;
+constexpr bool kFemale = true;
+
 // Erfundene Tabellen: Grundtypen 122 und 123, die drei Waffen der Vorlagen, Beförderung mit festen Zuwächsen.
 struct FakeData {
     AttrTable attr;
@@ -348,7 +351,7 @@ TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DA
                 matched);
 }
 
-// ================================================================ Seit Welle 10 (w10-frontend): Namensdatei (13.10)
+// Seit Welle 10 (w10-frontend): Namensdatei (13.10)
 
 namespace {
 
@@ -388,7 +391,7 @@ std::string name_file_text(const test::ExeImage& exe) {
 TEST("game: Namensdatei, Vorlagennamen und Rekruten (erfunden)") {
     CHECK(NameFile().empty());
     CHECK(!NameFile().preset(0x593c54).has_value());
-    CHECK(!NameFile().recruit(false, 0, 0).has_value());
+    CHECK(!NameFile().recruit(kMale, 0, 0).has_value());
     const NameFile n = NameFile::parse(
         "[preset]\r\n0x593c54=Erste Probe\r\n0x56d4c0=Probezug\r\n"
         "[first_male]\r\nline0=An\r\nline1=Bo\r\n[last_male]\r\nline0=Cy\r\n"
@@ -397,9 +400,9 @@ TEST("game: Namensdatei, Vorlagennamen und Rekruten (erfunden)") {
     CHECK_EQ(n.preset(0x593c54).value_or(""), std::string("Erste Probe"));
     CHECK_EQ(n.preset(kPresetPlatoonName.source).value_or(""), std::string("Probezug"));
     CHECK(!n.preset(0x593c44).has_value());
-    CHECK_EQ(n.recruit(false, 1, 0).value_or(""), std::string("Bo Cy"));
-    CHECK_EQ(n.recruit(true, 0, 0).value_or(""), std::string("Di Ed"));
-    CHECK(!n.recruit(false, 0, 1).has_value());  // Nachname fehlt
+    CHECK_EQ(n.recruit(kMale, 1, 0).value_or(""), std::string("Bo Cy"));
+    CHECK_EQ(n.recruit(kFemale, 0, 0).value_or(""), std::string("Di Ed"));
+    CHECK(!n.recruit(kMale, 0, 1).has_value());  // Nachname fehlt
 
     // Reihenfolge der Quellen: Datei, dann Locale; sonst die Vorgabe des Originals mit Diagnose.
     game_data::LocaleTable locale;

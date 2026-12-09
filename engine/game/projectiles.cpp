@@ -77,6 +77,18 @@ vec3 centre_of(const Unit& u) {
     return u.position + vec3{0.0f, 0.0f, u.height * 0.5f};
 }
 
+// Meldung eines Einschlags des Geschosses bei at; other: getroffene Einheit, kNoUnit ohne.
+void report_impact(EventQueue& events, const Projectile& p, UnitId other, vec3 at) {
+    GameEvent e;
+    e.kind = EventKind::ProjectileHit;
+    e.unit = p.owner;
+    e.other = other;
+    e.a = -1;  // Instanz der Karte: der Strahltest liefert nur den Abstand
+    e.b = p.type;
+    e.pos = at;
+    events.push(std::move(e));
+}
+
 }  // namespace
 
 CombatValues combat_values_from_attr(const AttrRecord& r) {
@@ -229,18 +241,18 @@ uint32_t ProjectileSystem::launch(const LaunchParams& p, uint64_t tick) {
         }
         case ProjectileFlight::Homing:
             q.speed = p.speed > 0.0f ? p.speed : kNetSpeedFactor * spd;  // 0x4526a0: 2 · Bildzeit · SPD je Tick
-            q.lifetime = std::max(p.lifetime, kPlasmaLifetimeSeconds);
+            q.lifetime = std::max(p.lifetime, static_cast<float>(kPlasmaLifetimeSeconds));
             break;
         case ProjectileFlight::Plasma:
-            q.lifetime = kPlasmaLifetimeSeconds;
+            q.lifetime = static_cast<float>(kPlasmaLifetimeSeconds);
             break;
         case ProjectileFlight::Spit:
             q.gravity = kSpitGravity;
-            q.lifetime = kSpitLifetimeSeconds;
+            q.lifetime = static_cast<float>(kSpitLifetimeSeconds);
             break;
         case ProjectileFlight::Rocket:
             q.speed = p.speed > 0.0f ? p.speed : std::max(1.0f, spd * 0.2777778f);  // Beweger: SPD in km/h
-            q.lifetime = kRocketLifetimeSeconds;
+            q.lifetime = static_cast<float>(kRocketLifetimeSeconds);
             break;
         case ProjectileFlight::Straight:
             break;
@@ -301,7 +313,7 @@ bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projec
                 if (!u.alive() || u.has(UnitHidden)) return;
                 if (u.id == hit_unit || distance(centre_of(u), impact) <= blast) victims.push_back(u.id);
             });
-            for (UnitId id : victims) {
+            for (const UnitId id : victims) {
                 Unit* u = units.find(id);
                 const float d = id == hit_unit ? 0.0f : distance(centre_of(*u), impact);
                 apply_damage(units, events, p.type, p.owner, impact, *u, d, centre_of(*u), dir, dt, tick);
@@ -311,14 +323,7 @@ bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projec
         }
         if (hit_unit != kNoUnit) ++counters_.projectile_hits;
         if (hit_world) ++counters_.world_hits;
-        GameEvent e;
-        e.kind = EventKind::ProjectileHit;
-        e.unit = p.owner;
-        e.other = hit_unit;
-        e.a = -1;  // Instanz der Karte: der Strahltest liefert nur den Abstand
-        e.b = p.type;
-        e.pos = impact;
-        events.push(std::move(e));
+        report_impact(events, p, hit_unit, impact);
         visuals_.push_back({ShotVisualKind::Impact, impact, impact, tick, 1});
         return false;
     }
@@ -380,7 +385,7 @@ void ProjectileSystem::explode(UnitList& units, EventQueue& events, const Projec
         if (distance(c, at) <= std::max(blast, 0.0f)) victims.push_back(u.id);
     });
     UnitId first = kNoUnit;
-    for (UnitId id : victims) {
+    for (const UnitId id : victims) {
         Unit* u = units.find(id);
         if (!u) continue;
         const vec3 c = u->position + vec3{0.0f, 0.0f, kBlastHeightOffset};
@@ -391,14 +396,7 @@ void ProjectileSystem::explode(UnitList& units, EventQueue& events, const Projec
             first = id;
     }
     if (first != kNoUnit) ++counters_.projectile_hits;
-    GameEvent e;
-    e.kind = EventKind::ProjectileHit;
-    e.unit = p.owner;
-    e.other = kNoUnit;  // die Granate trifft keine Einheit, sie explodiert
-    e.a = -1;
-    e.b = p.type;
-    e.pos = at;
-    events.push(std::move(e));
+    report_impact(events, p, kNoUnit, at);  // die Granate trifft keine Einheit, sie explodiert
     visuals_.push_back({ShotVisualKind::Impact, at, at, tick, 1});
 }
 
@@ -508,7 +506,7 @@ bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile
     units.for_each([&](const Unit& u) {
         if (u.alive() && !u.has(UnitHidden) && distance(u.position, at) <= blast) victims.push_back(u.id);
     });
-    for (UnitId id : victims) {
+    for (const UnitId id : victims) {
         Unit* u = units.find(id);
         if (!u) continue;
         const float d = distance(u->position, at);
@@ -517,14 +515,7 @@ bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile
     }
     if (!victims.empty()) ++counters_.projectile_hits;
     if (victims.empty() && best_t <= 1.0f) ++counters_.world_hits;
-    GameEvent e;
-    e.kind = EventKind::ProjectileHit;
-    e.unit = p.owner;
-    e.other = kNoUnit;
-    e.a = -1;
-    e.b = p.type;
-    e.pos = at;
-    events.push(std::move(e));
+    report_impact(events, p, kNoUnit, at);
     visuals_.push_back({ShotVisualKind::Impact, at, at, tick, 1});
     return false;
 }

@@ -75,19 +75,13 @@ struct NodeSpec {
 
 constexpr uint32_t kAnimLength = 4800;
 
-// PDO mit einem Abschnitt: Knoten nach specs, je Name in anims eine Animation der Länge kAnimLength. Hüllkugel Mitte
-// (0, 0, 0.5), Radius 1.5.
-// keyed_anims: je Animation, ob ihre Spuren Schlüssel haben (leer: alle).
-std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::string>& anims,
-                               const std::vector<NodeSpec>& specs, const std::vector<bool>& keyed_anims = {}) {
-    const uint32_t n = static_cast<uint32_t>(specs.size());
-    const std::vector<uint32_t> keys = {assets::pack_key(0, 0), assets::pack_key(0, 1)};
-    PdoWriter w;
+// Kopf der PDO-Datei: Name, Zahl der Animationen und Knoten, Hüllkugel Mitte (0, 0, 0.5), Radius 1.5.
+void write_pdo_header(PdoWriter& w, const char* model_name, size_t animations, size_t nodes) {
     w.u32(0);
     w.name(model_name, assets::kPdoNameBytes);
-    w.u32(static_cast<uint32_t>(anims.size()));
+    w.u32(static_cast<uint32_t>(animations));
     w.u32(1);
-    w.u32(n);
+    w.u32(static_cast<uint32_t>(nodes));
     w.f32(1.0f);
     w.u32(1);
     w.u32(0);
@@ -96,6 +90,13 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
     w.f32(0.0f);
     w.f32(0.0f);
     w.f32(0.5f);
+}
+
+// Je Name in anims eine Animation der Länge kAnimLength mit ihren Spuren (keyed_anims: siehe build_pdo).
+void write_pdo_animations(PdoWriter& w, const std::vector<std::string>& anims, const std::vector<NodeSpec>& specs,
+                          const std::vector<bool>& keyed_anims) {
+    const uint32_t n = static_cast<uint32_t>(specs.size());
+    const std::vector<uint32_t> keys = {assets::pack_key(0, 0), assets::pack_key(0, 1)};
     std::vector<size_t> track_at;
     for (const std::string& a : anims) {
         w.name(a, assets::kPdoAnimationNameBytes);
@@ -116,9 +117,14 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
         for (uint32_t j = 0; j < n; ++j) {
             if (!specs[j].keyed || !anim_keyed) continue;
             w.set(key_at[j], static_cast<uint32_t>(w.here()));
-            for (uint32_t k : keys) w.u32(k);
+            for (const uint32_t k : keys) w.u32(k);
         }
     }
+}
+
+// Die Knotensätze des Abschnitts; Rückgabe: Lage jedes Satzes in der Datei.
+std::vector<size_t> write_pdo_nodes(PdoWriter& w, const std::vector<NodeSpec>& specs) {
+    const uint32_t n = static_cast<uint32_t>(specs.size());
     w.u32(n);
     w.u32(1);
     w.u32(0);
@@ -157,6 +163,12 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
         w.u32(0);                              // +0x68 Dreiecke
         for (int k = 0; k < 4; ++k) w.u32(0);  // +0x6c..+0x78
     }
+    return rec;
+}
+
+// Eckpunkte und Dreieck der Knoten mit triangle; rec: Lage der Knotensätze.
+void write_pdo_triangles(PdoWriter& w, const std::vector<NodeSpec>& specs, const std::vector<size_t>& rec) {
+    const uint32_t n = static_cast<uint32_t>(specs.size());
     for (uint32_t j = 0; j < n; ++j) {
         if (!specs[j].triangle) continue;
         w.set(rec[j] + 0x64, static_cast<uint32_t>(w.here()));
@@ -183,6 +195,18 @@ std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::st
         w.u32(2);
         w.u32(0);
     }
+}
+
+// PDO mit einem Abschnitt: Knoten nach specs, je Name in anims eine Animation der Länge kAnimLength. Hüllkugel Mitte
+// (0, 0, 0.5), Radius 1.5.
+// keyed_anims: je Animation, ob ihre Spuren Schlüssel haben (leer: alle).
+std::vector<uint8_t> build_pdo(const char* model_name, const std::vector<std::string>& anims,
+                               const std::vector<NodeSpec>& specs, const std::vector<bool>& keyed_anims = {}) {
+    PdoWriter w;
+    write_pdo_header(w, model_name, anims.size(), specs.size());
+    write_pdo_animations(w, anims, specs, keyed_anims);
+    const std::vector<size_t> rec = write_pdo_nodes(w, specs);
+    write_pdo_triangles(w, specs, rec);
     w.set(0, static_cast<uint32_t>(w.here()));
     return w.b;
 }
@@ -444,12 +468,12 @@ TEST("game: unit_anim Gruppe der Namensliste nach 0x422f10") {
     CHECK_EQ(soldier_anim_group(kTypeMi0, weapon(156)), 2);              // Kettenkanone, 0x9e antwortet 2
     CHECK_EQ(soldier_anim_group(kTypeMi0, weapon(159)), 2);              // Flammenwerfer Stufe 1
     CHECK_EQ(soldier_anim_group(kTypeMi0, weapon(158)), 0);              // Flammenwerfer Stufe 0
-    for (int t : {0x5c, 0x5d, 0x62, 0x63, 0x68, 0x69, 0x74, 0x75})
+    for (const int t : {0x5c, 0x5d, 0x62, 0x63, 0x68, 0x69, 0x74, 0x75})
         CHECK_EQ(soldier_anim_group(static_cast<TypeId>(t), weapon(156)), 0);
     // Gelesene Antworten der Waffenklassen auf 0x241 (Kopf von unit_anim_table.h) gegen die Regel über das niedrigste
     // Tragepunktbit, für jede Waffe des Katalogs mit dieser Klasse. "_1"-Typen: Menge id_in_set_42d420.
     auto stage1 = [](TypeId t) {
-        for (int s : {0x9d, 0x9f, 0xa1, 0xa6, 0xa8, 0xab, 0xad, 0xaf, 0xb1, 0xb3, 0xbb, 0xbd, 0xbf})
+        for (const int s : {0x9d, 0x9f, 0xa1, 0xa6, 0xa8, 0xab, 0xad, 0xaf, 0xb1, 0xb3, 0xbb, 0xbd, 0xbf})
             if (t == s) return true;
         return false;
     };
@@ -549,7 +573,7 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
         const TypeEntry& e = types[static_cast<size_t>(t)];
         const auto rule = anims_rule(t, e.class_id);
         if (!rule) continue;
-        for (bool female : {false, true}) {
+        for (const bool female : {false, true}) {
             const std::string path = anims_model_path(*rule, types, female);
             if (!fs.exists(model_file_path(path))) continue;
             auto id = lib.load(path);
@@ -561,7 +585,7 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
                 bool group_used = false;
                 for (int i = 0; i < kSoldierAnimsPerGroup; ++i) group_used |= has(soldier_anim_name(g, i));
                 if (!group_used) continue;
-                for (UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die}) {
+                for (const UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die}) {
                     const AnimChoice c = soldier_anim(a, Behaviour::Normal, g, 0.0f, has);
                     if (!has(c.name))
                         test::fail(__FILE__, __LINE__,
@@ -579,17 +603,17 @@ TEST("game: unit_anim Modelle der Installation haben Idle, Walk, Fire und Die od
         auto id = lib.load(anims_model_path(*rule, types, false));
         REQUIRE(id);
         const HasAnimationFn has = has_in(lib.get(*id)->model);
-        for (UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die})
+        for (const UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die})
             CHECK(has(soldier_anim(a, Behaviour::Normal, 0, 0.0f).name));
     }
     // Bugs: jede Klasse, deren Modell es gibt; Warrior und Arbeiter (Training) ohne Ausnahme.
     for (const BugAnimTable& t : bug_anim_tables()) {
-        for (std::string_view path : {t.model, t.model_alt}) {
+        for (const std::string_view path : {t.model, t.model_alt}) {
             if (path.empty() || !fs.exists(model_file_path(path))) continue;
             auto id = lib.load(path);
             REQUIRE(id);
             const HasAnimationFn has = has_in(lib.get(*id)->model);
-            for (UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die}) {
+            for (const UnitAnim a : {UnitAnim::Idle, UnitAnim::Walk, UnitAnim::Fire, UnitAnim::Die}) {
                 const AnimChoice c = bug_anim(t, a, 0.0f);
                 if (!has(c.name))
                     test::fail(__FILE__, __LINE__,
@@ -710,7 +734,7 @@ TEST("game: unit_draw Lage aus dem Zwischenbild") {
     drawer.prepare(units);
     drawer.tick(units, tick_time(5), 5);
     const world::CameraView view = make_view({0, -20, 10}, {0, 0, 0});
-    for (float alpha : {0.0f, 0.5f, 1.0f}) {
+    for (const float alpha : {0.0f, 0.5f, 1.0f}) {
         render::RecordingSceneSink sink;
         drawer.draw(units, sink, view, DrawTime{5, alpha, 1, 0.0});
         REQUIRE(sink.polygons.size() == 1);
@@ -966,11 +990,11 @@ TEST("game: unit_draw Strukturtabellen gleich der Exe (Modelle, Spuren, Kartenob
     }
     for (const BugholeModel& b : bughole_models()) check_ref(b.model);
     check_ref(kBugCageModel);
-    for (TypeId t : std::initializer_list<TypeId>{129, 130, 131}) {
+    for (const TypeId t : std::initializer_list<TypeId>{129, 130, 131}) {
         check_ref(figure_model(t));
         CHECK_EQ(type_table()[static_cast<size_t>(t)].class_id, t == 129 ? 0xe7 : t == 130 ? 0xe6 : 0xe8);
     }
-    for (TypeId t : std::initializer_list<TypeId>{100, 0x78, 0x79, 0x7a, 0x7b, 0x7c}) check_ref(wounded_model(t));
+    for (const TypeId t : std::initializer_list<TypeId>{100, 0x78, 0x79, 0x7a, 0x7b, 0x7c}) check_ref(wounded_model(t));
     CHECK(refs >= 40);
     // Typen ohne eigenes Modell: Klasse wie im Katalog, Kartenobjekte aus 0x58d190/0x58d4e8.
     for (const StructureWithoutModel& w : structures_without_model()) {
@@ -1142,7 +1166,8 @@ TEST("game: unit_draw Käfig öffnet mit Special und schließt mit Idle") {
     CHECK_EQ(drawer.info(id)->animation, std::string("open"));
     CHECK_EQ(drawer.info(id)->time, static_cast<float>(kAnimLength));
     const render::RecordingSceneSink open = draw_once(drawer, units, view, tick);
-    REQUIRE(closed.polygons.size() == 1 && open.polygons.size() == 1);
+    REQUIRE(closed.polygons.size() == 1);
+    REQUIRE(open.polygons.size() == 1);
     CHECK(!near3(corner1(view, closed), corner1(view, open)));
     units.find(id)->set_anim(UnitAnim::Idle, tick);  // cage_close
     drawer.tick(units, tick_time(static_cast<uint32_t>(tick)), tick);
@@ -1284,7 +1309,8 @@ TEST("game: unit_draw Objekte mit der Farbe der Welt statt vom Boden, Sonne auf 
         d2.prepare(only);
         d2.tick(only, tick_time(1), 1);
         const render::RecordingSceneSink s = draw_once(d2, only, view, 1);
-        REQUIRE(s.polygons.size() == 1 && d2.info(id).has_value());
+        REQUIRE(s.polygons.size() == 1);
+        REQUIRE(d2.info(id).has_value());
         return s.polygons[0].vertices[0].colour;
     };
     const LevelSceneLight above{"", {100.0f, 100.0f, 100.0f}, {100.0f, 40.0f, 0.0f}, {0.0f, 0.0f, 5.0f}};
@@ -1307,7 +1333,7 @@ TEST("game: unit_draw Objekte mit der Farbe der Welt statt vom Boden, Sonne auf 
 
 TEST("game: unit_draw Felsen der Trümmer als Objekt mit dem Maßstab der Klasse 0xbc") {
     Scene sc("unit_draw_fels");
-    UnitDrawer drawer(sc.lib, type_table());
+    const UnitDrawer drawer(sc.lib, type_table());
     Unit rock;
     rock.kind = UnitKind::Object;
     rock.model = "export/pows/ROCK02.pow";
@@ -1439,13 +1465,13 @@ TEST("game: unit_draw Modelle aller Strukturen laden, Spurnamen in den Modellen"
         for (const ModelRef& r : s.parts) load_ok(r.path);
         if (!s.damaged.path.empty()) load_ok(s.damaged.path);
     }
-    for (TypeId t : std::initializer_list<TypeId>{129, 130, 131}) load_ok(figure_model(t).path);
-    for (TypeId t : std::initializer_list<TypeId>{0x7a, 0x78, 0x7b}) {
+    for (const TypeId t : std::initializer_list<TypeId>{129, 130, 131}) load_ok(figure_model(t).path);
+    for (const TypeId t : std::initializer_list<TypeId>{0x7a, 0x78, 0x7b}) {
         if (const assets::PdoModel* m = load_ok(wounded_model(t).path))
-            for (std::string_view n : wound_traces().names.first(1)) CHECK(model_has_trace(*m, n));
+            for (const std::string_view n : wound_traces().names.first(1)) CHECK(model_has_trace(*m, n));
     }
     // Spuren, die die Regeln nach Namen suchen.
-    for (TypeId t : std::initializer_list<TypeId>{42, 43, 44}) {
+    for (const TypeId t : std::initializer_list<TypeId>{42, 43, 44}) {
         const StructureModel& s = *structure_model(t);
         const assets::PdoModel* m = load_ok(s.models[0].path);
         REQUIRE(m);
@@ -1527,7 +1553,7 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
     // Strike-Team: alle Typen, die ein Soldat haben kann (Anzüge, Terraner), und die Typen der beiden Züge.
     for (TypeId t = 92; t <= 142; ++t) where[t].insert("strike-team");
     for (TypeId t = 211; t <= 213; ++t) where[t].insert("strike-team");
-    for (int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
+    for (const int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
         auto plt = game_data::load_platoon(fs, slot);
         if (!plt) continue;
         const PlatoonSoldiers soldiers = soldiers_from_platoon(*plt, catalog);
@@ -1569,10 +1595,10 @@ TEST("game: unit_draw alle Typen der 25 Einsätze mit Modell oder belegt ohne") 
             std::string(type_table()[static_cast<size_t>(type)].name) + " (" + *levels.begin() + ")";
         if (type == kBugholeType) {
             // Ohne Einhänger kein Modell (Beleg), mit Einhänger jede Form der Daten.
-            UnitDrawer plain(lib, type_table());
+            const UnitDrawer plain(lib, type_table());
             CHECK(plain.model_path(u).empty());
             CHECK(plain.no_model_reason(u) == NoModelReason::BugholeState);
-            for (BugholeShape s : shapes) {
+            for (const BugholeShape s : shapes) {
                 shape = s;
                 check_unit(u, what + " " + std::string(bughole_shape_name(s)));
             }

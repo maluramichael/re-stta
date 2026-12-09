@@ -406,7 +406,7 @@ TEST("game: Kampagne Tabellen und Namen gegen die Exe") {
     CHECK(s[0]->name != std::string(u::kDefaultSoldierName));
 }
 
-// ================================================================ Seit Welle 8 (w8-nachbesprechung)
+// Seit Welle 8 (w8-nachbesprechung)
 
 namespace {
 
@@ -681,7 +681,7 @@ TEST("game: Kampagne Zeiten und Töne der Zählung gegen die Exe") {
     CHECK_EQ(game::kTallyPauseAfterMedal, 3.0f);
 }
 
-// ================================================================ Seit Welle 10 (w10-frontend): Ende von Kapitel 1
+// Seit Welle 10 (w10-frontend): Ende von Kapitel 1
 
 TEST("game: Kampagne nach C1M7 folgt C2M1, mit Nachschub und Aufrüstungen") {
     const mission::LevelEntry* c1m7 = mission::level_by_name(mission::level_table(), "C1M7");

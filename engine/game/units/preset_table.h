@@ -91,7 +91,7 @@ std::span<const FaceEntry> face_table();
 // ABWEICHUNG: außerhalb 0..116 false (das Original liest ohne Grenzprüfung hinter die Tabelle).
 bool face_is_female(int face);
 
-// ---------------------------------------------------------------- Porträt (renderer_view_reset_4aebb0, 0x4aebb0)
+// Porträt (renderer_view_reset_4aebb0, 0x4aebb0)
 // Kantenlänge, mit der das Original ein Porträt zeichnet (Block 0x5b79c8: +0x14 und +0x18 = 0x40, UV 0 bis 1).
 inline constexpr int kPortraitSize = 64;
 // Spielpfad des Porträts: +0x0c (hervorgehoben) bei lit, sonst +0x08. Leer bei den Einträgen ohne Bild.

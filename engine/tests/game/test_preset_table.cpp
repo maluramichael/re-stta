@@ -17,6 +17,9 @@ using namespace restta::game::units;
 
 namespace {
 
+constexpr bool kPlain = false;  // Porträt ohne Hervorhebung
+constexpr bool kLit = true;     // Porträt hervorgehoben (_H)
+
 int used_slots(const PresetUnits& u) {
     int n = 0;
     for (const PresetUnit& e : u) n += e.used() ? 1 : 0;
@@ -224,22 +227,22 @@ TEST("game: Texte der Vorlagen nur über Locale-Zeile oder Quellenadresse (RESTT
     CHECK_EQ(texts.size(), 22u);  // 20 Soldatennamen, Platzhalter von 0x592f60, Zugname
 }
 
-// ================================================================ Seit Welle 10 (w10-frontend): Gesichterwahl
+// Seit Welle 10 (w10-frontend): Gesichterwahl
 
 TEST("game: Porträt je Gesicht und Fassung (renderer_view_reset_4aebb0)") {
-    CHECK_EQ(face_image(2, false), std::string_view("Common/ProfileIcons/Male/PIML_0.ppm"));
-    CHECK_EQ(face_image(2, true), std::string_view("Common/ProfileIcons/Male/PIML_0_H.ppm"));
-    CHECK_EQ(face_image(15, false), std::string_view("Common/ProfileIcons/Female/PIFL_0.ppm"));
-    CHECK_EQ(face_image(86, false), std::string_view("Common/ProfileIcons/Female/PIF_2.ppm"));
+    CHECK_EQ(face_image(2, kPlain), std::string_view("Common/ProfileIcons/Male/PIML_0.ppm"));
+    CHECK_EQ(face_image(2, kLit), std::string_view("Common/ProfileIcons/Male/PIML_0_H.ppm"));
+    CHECK_EQ(face_image(15, kPlain), std::string_view("Common/ProfileIcons/Female/PIFL_0.ppm"));
+    CHECK_EQ(face_image(86, kPlain), std::string_view("Common/ProfileIcons/Female/PIF_2.ppm"));
     // Einträge ohne Bild und außerhalb der Tabelle.
-    CHECK(face_image(0, false).empty());
-    CHECK(face_image(-1, false).empty());
-    CHECK(face_image(kFaceCount, true).empty());
+    CHECK(face_image(0, kPlain).empty());
+    CHECK(face_image(-1, kPlain).empty());
+    CHECK(face_image(kFaceCount, kLit).empty());
     // Alle Gesichter, die der Bildschirm des neuen Zugs durchläuft (2..0x13), haben ein Bild.
-    for (int f = 2; f <= 0x13; ++f) CHECK(!face_image(f, false).empty());
+    for (int f = 2; f <= 0x13; ++f) CHECK(!face_image(f, kPlain).empty());
     // Ebenso die Gesichter der Rekruten (roll_recruit: 22..81 und 84..105).
     for (int f = 22; f <= 105; ++f)
-        if (f <= 81 || f >= 84) CHECK(!face_image(f, false).empty() && !face_image(f, true).empty());
+        if (f <= 81 || f >= 84) CHECK(!face_image(f, kPlain).empty() && !face_image(f, kLit).empty());
 }
 
 TEST("game: hervorgehobenes Porträt wie entry_kind_check_4aeca0") {
@@ -260,7 +263,7 @@ TEST("game: jedes Porträt der Tabelle liegt in der Installation (RESTTA_DATA)")
     const files::FileSystem fs(dir);
     int images = 0;
     for (int f = 0; f < kFaceCount; ++f)
-        for (bool lit : {false, true}) {
+        for (const bool lit : {kPlain, kLit}) {
             const std::string_view path = face_image(f, lit);
             if (path.empty()) continue;
             ++images;

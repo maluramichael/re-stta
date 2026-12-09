@@ -292,6 +292,10 @@ Belegt sind außerdem: Schaden je Treffer über `fn_4a5280` (3.7), mit SPD als T
 - Zufall: MSVC-`rand` (`crt_rand_54e0bf`): `seed = seed * 0x343fd + 0x269ec3`, Ergebnis `(seed >> 16) & 0x7fff`; `srand` `0x54e0b5` (belegt).
 - Das Original rechnet unter D3D7 mit 24-Bit-FPU (`docs/architektur.md`, `docs/objekte.md`). Der Neubau rechnet in float mit SSE; Vergleiche mit dem Original brauchen Toleranzen.
 
+### 3.12 Befund C3M4: Granate im Team (Welle 7)
+
+Befund C3M4 (Durchlauf Welle 7: elf Soldaten tot in 10 s, 26 Schadensereignisse, zusammen 733,2, kein Bug im Bild): Nachgestellt mit restta (Stand Vorbereitung Welle 8, --mission C3M4 --seed 1, Debug "weapons" nach 90 Bildern): der Leutnant (Einheit 67, Granatwerfer 160) zielt auf einen Bauwagen ST_UNIT_TYPE_PE_CONSTRUCTION_VEHICLE der Partei Computer (Einheit 49, Platzierung "P ... 2", 73 m entfernt), "schüsse 3", "treffer 25", "tote 11". Die Granate flog gerade aus 1.2 m Höhe und traf den nächsten Kameraden der Keilform als Einheitenkreis (0.5 + 0.1 m), Explosion mit RANGE 15 der Granate 80 (HP -50, ARM -30, Flag 0x100: ungeteilt) mitten im Team. Im Original fliegt die Granate im Bogen (0x453ec0) und prüft im Flug nur Karte und Kartenobjekte, nicht Einheiten. Plasma-Bugs waren nicht beteiligt (sechs auf der Karte, alle über 300 m entfernt) und machen im Original keinen Schaden (Klasse 0xac hat keinen Fall für 0x23b, die Kugel der Klasse 0xad ruft fn_4a5280 nie). Die Zielwahl selbst ist wie im Original: der Bauwagen (Typ 0x37, Klasse 0xbc antwortet auf 0x21c immer 0) ist ein gültiges Ziel. Korrektur: Bogenflug, Test in test_weapons_combat.cpp mit den Werten der Installation (kein Schaden am Team in 10 s). 
+
 ## 4. Vorschlag für die saubere Umsetzung
 
 ### 4.1 Grundsätze

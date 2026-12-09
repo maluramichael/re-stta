@@ -100,18 +100,18 @@ constexpr std::array<WeaponConstant, 36> kConstants = {{
     {"kTargetRetainSeconds", 0x423563, ConstantKind::F32, kTargetRetainSeconds},  // MOV bei 0x42355d
     {"kHeavyRocketMinRange", 0x46c53a, ConstantKind::F32, kHeavyRocketMinRange},  // MOV bei 0x46c537
     // Seit Welle 10 (w10-gefecht-original):
-    {"kHeavyHitDamage", 0x55c3a4, ConstantKind::F32, kHeavyHitDamage},              // 0x413930 Nachricht 0x219
-    {"kBugWoundPauseSeconds", 0x55c354, ConstantKind::F32, kBugWoundPauseSeconds},  // 0x43db70
-    {"kBugWoundThreshold", 0x55c3ec, ConstantKind::F32, kBugWoundThreshold},        // 0x4a58f0
-    {"swing_frames_to_seconds", 0x55c3d4, ConstantKind::F32, static_cast<float>(1.0f / 30.0f)},  // 0x4503df
+    {"kHeavyHitDamage", 0x55c3a4, ConstantKind::F32, kHeavyHitDamage},                // 0x413930 Nachricht 0x219
+    {"kBugWoundPauseSeconds", 0x55c354, ConstantKind::F32, kBugWoundPauseSeconds},    // 0x43db70
+    {"kBugWoundThreshold", 0x55c3ec, ConstantKind::F32, kBugWoundThreshold},          // 0x4a58f0
+    {"swing_frames_to_seconds", 0x55c3d4, ConstantKind::F32, 1.0f / 30.0f},           // 0x4503df
     {"kSpitGravity", 0x55c404, ConstantKind::F32, kSpitGravity},                      // 0x451d10 Nachricht 0x214
     {"kSpitSpeed", 0x45d2b3, ConstantKind::F32, kSpitSpeed},                          // push 0x41500000
     {"kHopperPassDistance", 0x55c4e4, ConstantKind::F32, kHopperPassDistance},        // 0x4305a0
     {"kSpitLifetimeMs", 0x451e6b, ConstantKind::U32, kSpitLifetimeSeconds * 1000.0},  // push 10000
 }};
 
-constexpr float ticks(float t) {
-    return t / 4800.0f;
+constexpr double ticks(double t) {
+    return t / 4800.0;
 }
 
 // Waffentyp, Dauer (0 = 1 / SPD), Trefferanteil, Pause, Treffer, wounded, knockedback. Bilder: Ereignisse mit 0x21b
@@ -197,9 +197,9 @@ const BugTiming* bug_timing(int32_t weapon_type) {
     return nullptr;
 }
 
-float swing_seconds(const BugTiming& t, float spd) {
-    if (t.swing_seconds > 0.0f) return t.swing_seconds;
-    return spd > 0.0f ? 1.0f / spd : 1.0f;
+double swing_seconds(const BugTiming& t, float spd) {
+    if (t.swing_seconds > 0.0) return t.swing_seconds;
+    return spd > 0.0f ? 1.0 / static_cast<double>(spd) : 1.0;
 }
 
 }  // namespace restta::game

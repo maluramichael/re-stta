@@ -97,6 +97,9 @@ public:
     NovaBombSystem();
     NovaBombSystem(const NovaBombSystem&) = delete;
     NovaBombSystem& operator=(const NovaBombSystem&) = delete;
+    NovaBombSystem(NovaBombSystem&&) = delete;
+    NovaBombSystem& operator=(NovaBombSystem&&) = delete;
+    ~NovaBombSystem() = default;
 
     void set_damage(Damage damage) { damage_ = std::move(damage); }
     void set_sound(Sound sound) { sound_ = std::move(sound); }

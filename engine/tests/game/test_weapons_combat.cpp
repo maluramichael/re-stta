@@ -12,6 +12,7 @@
 #include "game/units/weapon_mods.h"
 #include "game/weapon_table.h"
 #include "game/weapons.h"
+#include "weapon_test_support.h"
 
 #include <cmath>
 #include <string>
@@ -122,14 +123,7 @@ struct Fixture {
         : attr(std::move(a)), mods(m), proj(attr, mods), weapons(catalog, attr, mods, rng, proj) {}
 
     UnitId add(TypeId type, UnitKind kind, Side side, vec3 pos, float health = 100.0f) {
-        Unit u;
-        u.type = type;
-        u.kind = kind;
-        u.side = side;
-        u.health = health;
-        u.max_health = health;
-        u.place(pos, 0.0f);
-        return units.add(std::move(u));
+        return units.add(make_unit(type, kind, side, pos, health));
     }
     UnitId soldier(vec3 pos, TypeId weapon, TypeId type = kSoldier) {
         const UnitId id = add(type, UnitKind::Soldier, Side::Human, pos, 50.0f);
@@ -413,13 +407,7 @@ TEST("game: Wanzenloch ist Ziel ohne Befehl (target_find_nearest_423260)") {
 // ---------------------------------------------------------------- Datentests
 
 TEST("game: Plasma-Bug und Granate mit den Werten der Installation") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    REQUIRE(attr.ok());
-    auto mods = load_weapon_mods(fs);
-    REQUIRE(mods.ok());
+    auto [attr, mods] = load_installed_weapon_data();
     // st_db_attr: Waffe 153 RANGE 15, SPD 5, Flags ohne 0x80; Kugel 76 SPD 25, RANGE 30; Granate 80 RANGE 15, SPD 40.
     const AttrTable& a = attr.value();
     CHECK_NEAR(a[kPlasmaWeapon].stats.range, 15.0f, 0.0f);
