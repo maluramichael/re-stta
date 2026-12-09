@@ -100,6 +100,10 @@ How the engine is put together: [`docs/architecture.md`](docs/architecture.md).
 
 Building and testing the rebuild: `CLAUDE.md` (German).
 
+## Mods
+
+[Federation War](https://github.com/Dottorpelli/federation-war) by Dottorpelli is the first community mod: more soldiers and bugs, extended ranks and medals, a scalable HUD and four device slots, built on the 0.3.1 runtime. Thanks to Dottorpelli for building on this project. What mods can rely on, and what we promise not to break, is listed in [`docs/modding.md`](docs/modding.md).
+
 ## Related
 
 - [stta-community-patch](https://github.com/maluramichael/stta-community-patch): unofficial patch that restores missing menu texts and fixes the mouse and the startup crash. Its findings are the starting point here.
