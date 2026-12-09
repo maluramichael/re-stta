@@ -3,13 +3,15 @@
 //   (b) Abbau mitten in der Sequenz DropShip, die die Kamera führt (Audit nach Welle 9, Use-after-free in
 //       ~MissionSystems; scharf wird der Test erst unter ASan, tools/check.ps1 -Full)
 //   (c) Gefecht am Loch 2 von C1M2 mit den Befehlen aus tools/restta-scripts/c1m2-sieg.txt über die Saaten 1 bis 13
-//   (d) auf Wunsch ganze Einsätze über 13 Saaten: RESTTA_FIGHT_SERIES="C1M2,C1M3" (Tabelle für die Abnahme, 13.78)
+//   (d) auf Wunsch ganze Einsätze über 13 Saaten: RESTTA_FIGHT_SERIES="C1M2,C1M3" (Tabelle für die Abnahme, 13.78),
+//       mit RESTTA_FIGHT_PLATOON=<Datei.plt> mit dem Zug dieser Datei statt dem des Spielordners
 // Dazu die Fehler der Befehle, die erst mit geladenem Einsatz auffallen.
 #include "test.h"
 
 #include "app/mission_harness.h"
 #include "core/files.h"
 #include "core/log.h"
+#include "game_data/platoon_file.h"
 #include "quiet_log.h"
 
 #include <chrono>
@@ -248,6 +250,50 @@ TEST("app: Gefecht C1M7 SS5: Felswand stürzt ein, Tanker fällt nur durch die S
 
 namespace {
 
+// Anzahl der Zeilen "dbg| einheit ..." des Befehls weapons, die "panzerung <wert>" nennen.
+int count_armor_lines(const std::vector<std::string>& log, std::string_view armor) {
+    const std::string key = "panzerung " + std::string(armor);
+    int n = 0;
+    for (const std::string& l : log)
+        n += (l.find("dbg| einheit ") != std::string::npos && l.find(key) != std::string::npos);
+    return n;
+}
+
+}  // namespace
+
+TEST("app: Gefecht Rüstung: der Anzug aus dem Zug wird zur Panzerung der Einheit (Scout 2: 25, Command 2: 75)") {
+    const files::FileSystem fs = game_files();
+    const test_app::QuietLog quiet;
+    auto plain = game_data::load_platoon(fs, game_data::kSlotInPlay);
+    REQUIRE(plain.ok());
+    game_data::PlatoonFile suited = *plain;
+    // Platz 36 (Leutnant, Rang 4) Command 2, Platz 37 (Rang 2) Scout 2: Spalte ARM der Attributzeilen 96 und 108.
+    suited.units[36]->type_names[1] = "ST_UNIT_TYPE_SUIT_COMMAND_2";
+    suited.units[37]->type_names[1] = "ST_UNIT_TYPE_SUIT_SCOUT_2";
+    const std::string dir = test::temp_dir("fight_armor");
+    files::FileSystem out(dir);
+    REQUIRE(out.write_all("suited.plt", game_data::write_platoon(suited, "Mon Jan 01 00:00:00 2001\n")));
+    REQUIRE(out.write_all("plain.plt", game_data::write_platoon(*plain, "Mon Jan 01 00:00:00 2001\n")));
+    int armored[2] = {};
+    int run = 0;
+    for (const char* file : {"plain.plt", "suited.plt"}) {
+        app::FightSetup setup;
+        setup.level = "C1M7";
+        setup.seed = 1;
+        setup.ticks = 120;
+        setup.platoon = dir + "/" + file;
+        setup.commands = {"100 weapons"};
+        const auto r = app::run_fight(fs, setup);
+        if (!r) test::fail(__FILE__, __LINE__, r.error());
+        REQUIRE(r);
+        armored[run++] = count_armor_lines(r->log, "25.0") * 100 + count_armor_lines(r->log, "75.0");
+    }
+    CHECK_EQ(armored[0], 0);    // Zug ohne Anzüge: Panzerung 0 (docs/engine.md, C1M7 Befund 3)
+    CHECK_EQ(armored[1], 101);  // je eine Einheit mit 25 und mit 75
+}
+
+namespace {
+
 // Zeile des Einsatzergebnisses und Hash aus dem Log eines Laufs (Abbruch der Befehle bzw. Ergebniszeile, simhash zum
 // Vergleich mit dem Lauf von restta).
 struct LogMarks {
@@ -274,6 +320,8 @@ int run_level_series(const files::FileSystem& fs, const std::string& level, cons
         setup.seed = seed;
         setup.ticks = kMissionTicks;
         setup.commands = commands;
+        // Zug einer eigenen Ausrüstung (Skript tools/restta-scripts/ausruestung-c1m7.txt, docs/autopilot.md 14).
+        if (const char* plt = std::getenv("RESTTA_FIGHT_PLATOON"); plt && *plt) setup.platoon = plt;
         const auto t0 = std::chrono::steady_clock::now();
         const auto r = app::run_fight(fs, setup);
         if (!r) test::fail(__FILE__, __LINE__, level + " Saat " + std::to_string(seed) + ": " + r.error());
