@@ -320,7 +320,7 @@ int run_level_series(const files::FileSystem& fs, const std::string& level, cons
         setup.seed = seed;
         setup.ticks = kMissionTicks;
         setup.commands = commands;
-        // Zug einer eigenen Ausrüstung (Skript tools/restta-scripts/ausruestung-c1m7.txt, docs/autopilot.md 14).
+        // Zug einer eigenen Ausrüstung (Skript tools/restta-scripts/ausruestung-c1m7.txt, docs/autopilot.md 15).
         if (const char* plt = std::getenv("RESTTA_FIGHT_PLATOON"); plt && *plt) setup.platoon = plt;
         const auto t0 = std::chrono::steady_clock::now();
         const auto r = app::run_fight(fs, setup);

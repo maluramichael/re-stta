@@ -262,6 +262,251 @@ waitfor ui LaunchTeam 60
 wait 5
 frontend
 shot ~/.claude/screenshots/re-stta/3251/welle10-c1-skripte-kampagne-29-besprechung-c1m7.png
+
+# Ausrüstung C1M7 wie ein Spieler (Platoon Setup, Seite UnitEquip; docs/autopilot.md 15): die ersten sechs Soldaten im
+# Strike Team (nach AutoSelect nach Rang sortiert; der Rang entscheidet, welche Anzüge die Liste bietet, und hängt von
+# den Beförderungen der Saat ab) anklicken, den besten angebotenen Anzug anlegen (Kapitel 1: nur Klasse 2; Scout 2 vor
+# Command 2) und die Waffe wählen: Scout 2 trägt einen Raketenwerfer, Command 2 den Granatwerfer (die Vorgabewaffe des
+# Anzugs ersetzt die vorige). Der letzte Soldat (Rang 0, keinen Anzug erlaubt) bekommt den dritten Raketenwerfer. Die
+# Bedingung liest die Zeile "anzugliste" der Ausrüstungsseite (die Symbole auf eqs1 bis eqs7, "X, -" heißt: X ist
+# das letzte Symbol der Liste), also was ein Spieler an den Symbolen sieht.
+click UnitEquip
+waitfor ui SetDefaultWeapons 300
+wait 5
+click s1
+wait 5
+if cmd "frontend" "SCOUT_2, -"
+  click item:SUIT_SCOUT_2
+  wait 5
+  click item:WEAPON_MISSILE_0
+  wait 5
+  click eqi1
+  wait 5
+else
+  if cmd "frontend" "SCOUT_2_FEM, -"
+    click item:SUIT_SCOUT_2
+    wait 5
+    click item:WEAPON_MISSILE_0
+    wait 5
+    click eqi1
+    wait 5
+  else
+    if cmd "frontend" "COMMAND_2, -"
+      click item:SUIT_COMMAND_2
+      wait 5
+      click item:WEAPON_GRENADE_0
+      wait 5
+      click eqi1
+      wait 5
+    else
+      if cmd "frontend" "COMMAND_2_FEM, -"
+        click item:SUIT_COMMAND_2
+        wait 5
+        click item:WEAPON_GRENADE_0
+        wait 5
+        click eqi1
+        wait 5
+      end
+    end
+  end
+end
+click s2
+wait 5
+if cmd "frontend" "SCOUT_2, -"
+  click item:SUIT_SCOUT_2
+  wait 5
+  click item:WEAPON_MISSILE_0
+  wait 5
+  click eqi1
+  wait 5
+else
+  if cmd "frontend" "SCOUT_2_FEM, -"
+    click item:SUIT_SCOUT_2
+    wait 5
+    click item:WEAPON_MISSILE_0
+    wait 5
+    click eqi1
+    wait 5
+  else
+    if cmd "frontend" "COMMAND_2, -"
+      click item:SUIT_COMMAND_2
+      wait 5
+      click item:WEAPON_GRENADE_0
+      wait 5
+      click eqi1
+      wait 5
+    else
+      if cmd "frontend" "COMMAND_2_FEM, -"
+        click item:SUIT_COMMAND_2
+        wait 5
+        click item:WEAPON_GRENADE_0
+        wait 5
+        click eqi1
+        wait 5
+      end
+    end
+  end
+end
+click s3
+wait 5
+if cmd "frontend" "SCOUT_2, -"
+  click item:SUIT_SCOUT_2
+  wait 5
+  click item:WEAPON_MISSILE_0
+  wait 5
+  click eqi1
+  wait 5
+else
+  if cmd "frontend" "SCOUT_2_FEM, -"
+    click item:SUIT_SCOUT_2
+    wait 5
+    click item:WEAPON_MISSILE_0
+    wait 5
+    click eqi1
+    wait 5
+  else
+    if cmd "frontend" "COMMAND_2, -"
+      click item:SUIT_COMMAND_2
+      wait 5
+      click item:WEAPON_GRENADE_0
+      wait 5
+      click eqi1
+      wait 5
+    else
+      if cmd "frontend" "COMMAND_2_FEM, -"
+        click item:SUIT_COMMAND_2
+        wait 5
+        click item:WEAPON_GRENADE_0
+        wait 5
+        click eqi1
+        wait 5
+      end
+    end
+  end
+end
+click s4
+wait 5
+if cmd "frontend" "SCOUT_2, -"
+  click item:SUIT_SCOUT_2
+  wait 5
+  click item:WEAPON_MISSILE_0
+  wait 5
+  click eqi1
+  wait 5
+else
+  if cmd "frontend" "SCOUT_2_FEM, -"
+    click item:SUIT_SCOUT_2
+    wait 5
+    click item:WEAPON_MISSILE_0
+    wait 5
+    click eqi1
+    wait 5
+  else
+    if cmd "frontend" "COMMAND_2, -"
+      click item:SUIT_COMMAND_2
+      wait 5
+      click item:WEAPON_GRENADE_0
+      wait 5
+      click eqi1
+      wait 5
+    else
+      if cmd "frontend" "COMMAND_2_FEM, -"
+        click item:SUIT_COMMAND_2
+        wait 5
+        click item:WEAPON_GRENADE_0
+        wait 5
+        click eqi1
+        wait 5
+      end
+    end
+  end
+end
+click s5
+wait 5
+if cmd "frontend" "SCOUT_2, -"
+  click item:SUIT_SCOUT_2
+  wait 5
+  click item:WEAPON_MISSILE_0
+  wait 5
+  click eqi1
+  wait 5
+else
+  if cmd "frontend" "SCOUT_2_FEM, -"
+    click item:SUIT_SCOUT_2
+    wait 5
+    click item:WEAPON_MISSILE_0
+    wait 5
+    click eqi1
+    wait 5
+  else
+    if cmd "frontend" "COMMAND_2, -"
+      click item:SUIT_COMMAND_2
+      wait 5
+      click item:WEAPON_GRENADE_0
+      wait 5
+      click eqi1
+      wait 5
+    else
+      if cmd "frontend" "COMMAND_2_FEM, -"
+        click item:SUIT_COMMAND_2
+        wait 5
+        click item:WEAPON_GRENADE_0
+        wait 5
+        click eqi1
+        wait 5
+      end
+    end
+  end
+end
+click s6
+wait 5
+if cmd "frontend" "SCOUT_2, -"
+  click item:SUIT_SCOUT_2
+  wait 5
+  click item:WEAPON_MISSILE_0
+  wait 5
+  click eqi1
+  wait 5
+else
+  if cmd "frontend" "SCOUT_2_FEM, -"
+    click item:SUIT_SCOUT_2
+    wait 5
+    click item:WEAPON_MISSILE_0
+    wait 5
+    click eqi1
+    wait 5
+  else
+    if cmd "frontend" "COMMAND_2, -"
+      click item:SUIT_COMMAND_2
+      wait 5
+      click item:WEAPON_GRENADE_0
+      wait 5
+      click eqi1
+      wait 5
+    else
+      if cmd "frontend" "COMMAND_2_FEM, -"
+        click item:SUIT_COMMAND_2
+        wait 5
+        click item:WEAPON_GRENADE_0
+        wait 5
+        click eqi1
+        wait 5
+      end
+    end
+  end
+end
+click s12
+wait 5
+click item:WEAPON_MISSILE_0
+wait 5
+click eqi1
+wait 5
+frontend
+shot ~/.claude/screenshots/re-stta/3251/ausruestung-c1m7.png
+click MissionBriefing
+waitfor ui BriefDown 300
+waitfor ui LaunchTeam 60
+wait 5
 click LaunchTeam
 waitfor state "einsatz: C1M7 läuft" 1800
 waitfor state "wurzelblende: aus" 600

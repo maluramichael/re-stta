@@ -1502,6 +1502,20 @@ Messungen mit dem Build des Zweigs (`--headless --background --nosound`, Spielor
 
 Offen für C1M7 (nach Rang): (a) Ausrüstung im Platoon Setup als Spielerbefehl (Rüstung, drei Raketenwerfer), (b) Sicht und Zielwahl der Sonderwaffen (ein Befehl auf ein Ziel ohne Sicht bleibt stehen, ein Team aus Sonderwaffenträgern wird so festgehalten), (c) der Leutnant gehört nicht in die erste Reihe (sein Tod beendet den Einsatz), (d) Spuckerrudel aus der Ferne mit Raketen (Reichweite 150 m, ein Schuss tötet ein bis drei Spucker durch den Splash), (e) Tunneldecke bei (611, 474).
 
+**C1M7 mit gewählter Ausrüstung (9.12., Zweig `equip`, Karten #3251 und #3547): weiter 0 von 13 Saaten, aber alle 13 bis zur letzten Strecke.** Messung im Testrahmen (`RESTTA_FIGHT_SERIES=C1M7 RESTTA_FIGHT_PLATOON=<Zug>`, Zug der Installation, im Platoon Setup per Klick ausgerüstet: Leutnant Command 2 und Granatwerfer, die Soldaten mit Rang 2 und 1 Scout 2 und je ein Raketenwerfer, ein Soldat mit Rang 0 der dritte Raketenwerfer; Aufbau und Belege in `docs/autopilot.md` 15).
+
+| Stand der Route | Ergebnis (13 Saaten) |
+|---|---|
+| Zug ohne Ausrüstung (Stand vor dieser Arbeit, `docs/engine.md` oben) | 0 Siege; sechs Saaten bis zur letzten Strecke, in den übrigen sieben fällt der Leutnant |
+| mit Ausrüstung, sonst unverändert | 0 Siege; 10 Saaten bis zur letzten Strecke (2 davon bis "Haul the brain away"), 3 Leutnant tot |
+| dazu Depotstrecken (Depot (488.7, 676.8) nach dem Tanker, (1060.5, 276.4) vor den Spuckern) | 0 Siege, 7 Leutnant tot: der Weg zum ersten Depot (rund 170 m abseits des Wegs) kostet mehr als das Nachladen bringt; verworfen |
+| Leutnant hinter dem Team (`order follow` auf den hintersten lebenden Soldaten 91 bis 96, nicht in der Gruppe `SQUAD`) | **0 Siege, kein toter Leutnant mehr, alle 13 Saaten bis zur letzten Strecke** (11 warten dort auf "Spitters attacking Sigma5 triggered", 2 auf "Haul the brain away"); Überlebende 1 bis 4 |
+| dazu erst schießen, dann marschieren (Marschbefehl nach jedem Feuerbefehl) | 0 Siege, nur noch 1 Überlebender je Saat: die Träger der Sonderwaffen laufen ohne Feuerschutz voraus und fallen; verworfen |
+
+**Messung im Kampagnenlauf (Saaten 1 bis 13, `kampagne-c1-sieg.txt` mit der Ausrüstungswahl vor C1M7, `restta.exe --headless`, Kampagnenzug):** C1M2 bis C1M6 gewonnen in 12 von 13 Saaten (Saat 11 scheitert wie vorher in C1M6 beim Warten auf "c1m6RET_IN.SSE"); C1M7 **0 Siege**: 9 Saaten warten bei der letzten Strecke auf "Spitters attacking Sigma5 triggered", 1 auf "Haul the brain away", 2 (Saaten 2 und 5) schon auf "Rescue DeSilva triggered" (Tanker oder Wegstrecke davor; nicht untersucht). Das Roster hängt von der Saat ab (Saat 5: Ränge 4, 2, 1; Saat 1: nur der Leutnant hat Rang), darum wählt das Skript den Anzug nach der Anzugliste der Seite.
+
+**Nächste Ursache (belegt am Lauf Saat 1, Teamausgabe vor der Wartestelle):** die Überlebenden sind die Träger der Sonderwaffen (85, 87, 88) und stehen bei (1000, 585) bis (998, 664), im Auftrag "angreifen" auf ein Plasma-Bug (Typ 26, Einheit 53), das sie nicht erreichen: der Befehl `order attack nearest:fighter` hält sie fest, und jede Runde (15 Ticks) setzt ihn neu. Die Gewehre sind vorher gefallen: Spucker (Typ 24, Splash 16 Schaden, Radius 4 m) und Plasma-Bugs töten in den Engstellen um (725, 390) und (1000, 600) jeweils vier bis fünf Soldaten in Sekunden. Die Rüstung hilft nur wenig: 25 Panzerung fängt einen Spuckschuss, den zweiten nicht; sie trägt aber nichts zur Lage in den Engstellen bei, weil ein Rudel viele Schüsse je Sekunde abgibt. Offen: (a) die Sonderwaffen nicht dauerhaft auf ein unerreichbares Ziel setzen, ohne die Rifles ungedeckt zu lassen (der Versuch "erst schießen, dann marschieren" war schlechter), (b) die Engstellen von Weitem mit den Raketen räumen und erst dann nachrücken (Sicht fehlt dem Befehl, ein Spieler klickt nur, was er sieht), (c) die Spuckerlöcher am Weg zerstören (das Loch bei (1102, 1116) wird nicht berührt), (d) mehr Panzerung: Rang 3 und höher bräuchten Beförderungen (die Engine gibt pauschal 100 Erfahrung je Überlebendem, `engine/game/campaign.h`).
+
 ## Stand
 
 - 30.11.: Branch und Plan angelegt.

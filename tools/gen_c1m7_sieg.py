@@ -11,7 +11,9 @@ import pathlib
 import sys
 
 OUT = pathlib.Path(__file__).resolve().parent / "restta-scripts" / "c1m7-sieg.txt"
-SQUAD = "select " + ",".join(f"unit:{i}" for i in range(85, 97))
+LEADER = 85  # der Leutnant (Platz 36): sein Tod verliert den Einsatz, er geht hinter dem Team
+SQUAD = "select " + ",".join(f"unit:{i}" for i in range(86, 97))  # die Soldaten ohne den Leutnant
+REAR = range(91, 97)  # der Leutnant folgt dem hintersten lebenden dieser Soldaten (ein toter Befehlsempfänger tut nichts)
 NEAR = 28  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
 HOLE = 45  # m: ein Wanzenloch so nah beim Team wird zerstört (es bringt immer neue Bugs)
 MARCH = 2  # Runden zu 15 Ticks Marsch am Anfang jeder Strecke
@@ -304,12 +306,17 @@ def leg(sel: str, point: str, ticks: int, far: int) -> list[str]:
     """Eine Strecke. far: bis zu diesem Abstand (m) greifen die Raketen- und Granatwerfer im Gehen an. Vor dem Tanker an
     SS5 nur bis 60 m: ihre zehn Raketen je Werfer sind für den Tanker da, mit 90 m waren sie dort leer."""
     choose = SQUAD if sel == "SQUAD" else "select " + sel
+    follow = []
+    if sel == "SQUAD":
+        for u in REAR:
+            follow += [f"select unit:{LEADER}", f"order follow unit:{u}"]
     fire = ["select special", "order attack nearest:fighter"]
     rounds = math.ceil(ticks / 15) + 3
     out = [
         'waitfor state "eingabe_frei: ja" 9000',
         choose,
         f"order move {point}",
+        *follow,
         # Jede Strecke beginnt mit zwei Runden Marsch (nur die Sonderwaffen feuern), damit ein Gegner, der nie angreift
         # und nicht zu erreichen ist, das Team nicht für immer festhält. Fünf Runden reinen Marschs waren schlechter:
         # die Träger der Sonderwaffen, die zurückbleiben und schießen, überleben, wer vorausgeht, fällt.

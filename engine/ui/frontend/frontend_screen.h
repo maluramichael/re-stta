@@ -182,7 +182,7 @@ public:
     void register_debug(debug::Registry& registry);
     void campaign_lines(debug::Output& out) const;
     std::function<void(debug::Output&)> page_info;
-    // Klickziel "item:NAME" (Autopilot, docs/autopilot.md 14): der Knopf der Ausrüstungsseite, dessen Symbol den
+    // Klickziel "item:NAME" (Autopilot, docs/autopilot.md 15): der Knopf der Ausrüstungsseite, dessen Symbol den
     // Gegenstand NAME zeigt (Anzug, Waffe, Technik; Namen des Katalogs ohne ST_UNIT_TYPE_, ohne _FEM). Die Seite
     // blättert dafür wie ein Spieler die Listen. Leer, solange keine Ausrüstungsseite offen ist.
     std::function<std::optional<debug::Point>(std::string_view, std::string&)> item_target;
