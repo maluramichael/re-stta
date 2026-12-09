@@ -56,7 +56,7 @@ Spalten: **Lauf** = was es auf `master` gibt (Beleg), **Hilfen** = was der Hilfe
 | C2M3 | Unit-Test `test_c2m3.cpp:74`; keine Route | n/a | Selbstmordkommando durch die Leitung, Minen, Air Strike |
 | C2M4 | Unit-Test `test_c2m4.cpp:198`; keine Route | n/a | Beacons auf sechs Farmen aktivieren, kein Air Strike, Kamera-Icons |
 | C2M5 | Unit-Test `test_c2m5.cpp:86`; keine Route | n/a | Freiwilliger für das Selbstmordkommando, Medic, Engineer |
-| C2M6 | Unit-Test `test_c2m6.cpp:80`; keine Route | n/a | MISt-Anzug aufnehmen und Snipe (Taste N), Tarnung |
+| C2M6 | Unit-Test `test_c2m6.cpp:88`; keine Route | n/a | MISt-Anzug aufnehmen und Snipe (Taste N), Tarnung |
 | C2M7 | Unit-Test `test_c2m7.cpp:72`; keine Route | n/a | MISt-Snipe auf den Brain Bug, Wissenschaftler eskortieren, Dog Tags einsammeln |
 | C3M1 | Unit-Test `test_c3m1.cpp:85`; keine Route | n/a | Nova-Bombe zünden (Nova-Bombe nicht umgesetzt, `docs/engine.md:1362`), 20 Zombie-Trooper |
 | C3M2 | Unit-Test `test_c3m2.cpp:65`; keine Route | n/a | Transportsteine mit dem ganzen Team (Formation F6), Air Strike auf das Eiergelege, MISt getarnt |
@@ -136,10 +136,10 @@ Es gibt eine brauchbare Komplettlösung: das Walkthrough-PDF der Fan-Seite night
 | C2M1 | Pflicht: zwei Cap Troopers, Flammenwerfer, zwei Nukes oder drei Raketenwerfer; drei Solargeneratoren schmelzen, Türen, Geschütze besetzen; vor Bishops Explosion draußen sein; danach endlose Warriors (A, "Black Ice"; Freischaltung Powerrüstung 2 in B) |
 | C2M2 | Combat Engineer Pflicht; Ölfeld-Brände löschen, Rhinos auf Abstand, Pioniere zur Landefläche im Canyon, Air Strike auf den Brain Bug (A, "Desert Swarm") |
 | C2M3 | Chameleons im Canyon, Spitter-Loch schnell ausschalten, Generator einschalten, Freiwilliger durch die Collection Duct schaltet den Schild ab, dann Flucht nach Süden (A, "Hydra") |
-| C2M4 | Kein Air Strike, Combat Engineer Pflicht; sechs Farmen mit je einem Beacon, Kamera-Icons ablaufen (A, "Young Pioneers") |
-| C2M5 | Medic und Engineer Pflicht, wenig Munition; östliches Tal meiden, Brücke bricht ein; Ziel Berg-Basis, am Ende ein Freiwilliger für das Selbstmordkommando (A, "Hell's Razor") |
-| C2M6 | Drei Nukes, Medic, Engineer; MISt-Anzug aufnehmen, Snipe (Taste N) auf Brain Bugs, Vulkanausbruch (A, "Invisible Fist") |
-| C2M7 | MISt und Medic Pflicht; Bugs nur aus Pillboxen; Wissenschaftler zur Landeplattform, Dog Tags, Brain Bug neben Holland per Snipe, sonst startet das Shuttle zerstört (A, "CLASSIFIED") |
+| C2M4 | Kein Air Strike; sechs Farmen mit je einem Beacon (Kamerastellen lösen nur Kommentare aus, keine Pflicht) (A, "Young Pioneers") |
+| C2M5 | Medic und Engineer laut Anleitung, in den Daten steht `[mandatory]` leer; wenig Munition; östliches Tal meiden, Brücke bricht ein; Ziel Berg-Basis, am Ende ein Freiwilliger für das Selbstmordkommando (A, "Hell's Razor") |
+| C2M6 | Drei Nukes, Medic, Engineer laut Anleitung (Daten: `[mandatory]` leer); MISt-Anzug aufnehmen, Snipe (Taste N) auf Brain Bugs, Vulkanausbruch (A, "Invisible Fist") |
+| C2M7 | MIST ist nicht ausgeschlossen, keine Pflicht; Bugs nur aus Pillboxen; Wissenschaftler zur Landeplattform, Dog Tags, Brain Bug neben Holland per Snipe, sonst startet das Shuttle zerstört (A, "CLASSIFIED") |
 | C3M1 | Nova-Bombe am markierten Punkt zünden, zurück zum Team, 20 Zombie-Trooper töten, 17 Trooper, MISt (A, "Recovery") |
 | C3M2 | Vier Inseln, Transportsteine mit dem ganzen Team (Formation F6), Eiergelege per Air Strike, MISt getarnt auf die Mittelinsel, drei Brain Bugs (A, "Heaven's Gate") |
 | C3M3 | Cheng am Landeplatz, Tech Engineers retten, Eiergelege per Air Strike, Schule: Trucks wie in C1M4, danach Zwei-Minuten-Grenze (A, "Mindsnare") |
@@ -351,7 +351,7 @@ Jedes Verb löst dieselbe Eingabe aus wie der Spieler: die Taste des Sonderbefeh
 
 **Lücken der Wirkung (je eine spätere Fehlerkarte; Befunde der Prüfung der Komplettlösung, soweit nicht anders genannt).**
 
-- Fast alle Marken der Skripte von Kapitel 2 und 3 haben in der Engine keinen Leser, nur ein Debug-Log "ohne Umsetzung" (`engine/app/mission_systems.cpp:825`; nur `c2m6_transports` hat einen). Betroffen sind Türen in C2M3, Brandzonen in C2M2, Teleporter in C3M2 (Transportstein), das Tor `c2m1_door_use`.
+- Fast alle Marken der Skripte von Kapitel 2 und 3 haben in der Engine keinen Leser, nur ein Debug-Log "ohne Umsetzung" (`engine/app/mission_systems.cpp:825`; `c2m6_transports`, `c3m4_consort_spawn` und `c3m3_hole` haben einen). Betroffen sind Türen in C2M3, Brandzonen in C2M2, Teleporter in C3M2 (Transportstein), das Tor `c2m1_door_use`.
 - Air Strike, Minen, MISt-Snipe, Tarnung, Schild, Heilen, Medevac und Reparatur haben keine Wirkung; Bounce und "Bug aufnehmen" sind nur HUD-Ereignisse. Der Combat Engineer hat laut Prüfung keine Waffe in `type_catalog_table.cpp`. Keine Einheit bietet die Sonderbefehle an (Maske +0xdc4 je Einheit ungelesen).
 - Dog Tags in C2M7 und Medevac: nichts setzt das Flag 8 am Gefallenen.
 - Nova-Bombe: `NovaBombSystem` nicht verdrahtet (Grep `NovaBomb` in `engine/app`: keine Treffer).
