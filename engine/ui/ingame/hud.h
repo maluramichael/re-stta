@@ -449,6 +449,7 @@ private:
     void update_talking_head(const mission::MissionStatus& status);
     void draw_portraits(Canvas& canvas) const;
     void draw_talking_head(Canvas& canvas, const TextRenderer& text) const;
+    mission::EndView end_view_;  // Endsequenz (ENDGAME, ui/ingame/end_view.h); mit hud_hidden zeichnet draw nur sie
     std::array<Button*, kHudButtonCount> buttons_{};
     SpecialCommandSource special_source_;  // Vorbereitung Welle 8 (w8-hud)
     // w8-hud: Stand der Sonderbefehle (aktuelle Einheit), Belegung von command_14..17 (Wert von SpecialCommand, -1

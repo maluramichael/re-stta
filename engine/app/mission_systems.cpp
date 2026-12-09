@@ -560,6 +560,12 @@ Status MissionSystems::load_script(Diagnostics*) {
                           freed ? "Eingabe frei" : "Eingabe bleibt gesperrt (Sequenz)");
         };
     }
+    // ENDGAME (#3547): Kreisfahrt des Abspanns. orbit_camera_update_4ed6e0 setzt Lage und Drehung des Kameraknotens
+    // je Bild direkt, ohne die Eingabe zu sperren (nur Esc zählt, set_flags_clear_unit_bits_4ed860) und ohne Balken.
+    if (scene_.camera())
+        l.camera_hold = [this](vec3 target, vec3 eye) {
+            if (world::GameCamera* cam = scene_.camera()) cam->hold_script(target, eye);
+        };
     if (const game_data::LocaleTable* loc = services_.locale)
         l.locale_text = [loc](int line) { return std::string(loc->line(line)); };
     // Vorbereitung Welle 8: Blick der Kamera für Skripte (C1M2 Explosionen neben der Kamera).

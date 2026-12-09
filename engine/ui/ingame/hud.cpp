@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "game/units/preset_table.h"
 #include "game/units/type_catalog.h"
+#include "ui/ingame/end_view.h"
 
 #include <algorithm>
 #include <cmath>
@@ -972,6 +973,13 @@ bool Hud::on_action(const input::ActionEvent& e, HudContext& ctx) {
             clear_pending();
             last_command_ = "abgebrochen";
             return true;
+        case Action::SkipSequence: {  // 0x934 an die Mission (Esc): nur ENDGAME wertet es aus (mission::kSignalSkip)
+            game::GameEvent skip;
+            skip.kind = game::EventKind::ScriptSignal;
+            skip.text = std::string(mission::kSignalSkip);
+            ctx.events.push(std::move(skip));
+            return true;
+        }
         case Action::HudMessage715:  // Tab: 0x715 schaltet zwischen 0x713 (an) und 0x714 (aus)
             shown_ = !shown_;
             apply_visibility();
@@ -985,6 +993,7 @@ bool Hud::on_action(const input::ActionEvent& e, HudContext& ctx) {
 
 void Hud::update(const units::UnitList& list, const mission::MissionStatus& status) {
     ++ticks_;
+    end_view_ = status.end_view;
     enabled_ = status.hud_enabled;
     // Kennt ein Skript nur die Befehlsbits (alle Bits ab 17 null), bleiben die übrigen Gruppen frei (hud.h).
     if ((enabled_ & ~kCommandMask) == 0) enabled_ |= kHudAggression | kHudFormations | kHudSelection | kHudEquipment;
@@ -1282,6 +1291,11 @@ void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     // Ab hier alles in der HUD-Fläche; ScaledCanvas streckt auf logische Pixel.
     ScaledCanvas canvas(screen, scale_);
     const float w = scale_.width, h = scale_.height;
+    // Endsequenz (ENDGAME): das Skript hält das HUD aus (send_714 je Bild), gezeichnet wird nur die Liste mit Blende.
+    if (end_view_.active && end_view_.hud_hidden) {
+        draw_end_view(canvas, text, end_view_, locale_, w, h);
+        return;
+    }
     canvas.set_layer(kLayerFrames);
     // Kinobalken oben und unten (draw_bars_52cec0, Höhe Zustand · 64; vermutet schwarz, das Original zeichnet Box 0x65
     // einer Liste des Objekts 0x5b7ff8).
