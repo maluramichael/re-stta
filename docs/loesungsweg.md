@@ -331,7 +331,7 @@ Welt `ice`, Sektor 67, Skriptklasse 15 (`engine/mission/level_table.cpp:69`, `mi
 
 **Spezialaktionen.** Rückholung Strg+R. Tore und Geschütze bedienen: Linksklick auf das Ziel, in der Engine ohne Wirkung. Flammenwerfer: Waffenknopf, Angriff (A).
 
-**Stand in der Engine.** *Blockiert*: #3851 (Tore: `c2m1_door` ohne Leser, `c2m1_door_use` ohne Sender) und #3852 (die Hügelmarken liegen 7 bis 10 m unter den Einheiten, die Zählung greift nie); Probelauf bis ans erste Tor, 11 von 13 am Leben (`tools/restta-scripts/c2m1-sieg.txt:1-7`). Dazu #3855 (Flammenwerfer-Träger), #3858 (Flammenwerfer als Fallback-Waffe), #3859. Unit-Test: `engine/tests/mission/test_c2m1.cpp:112`. **Nicht belegt:** Schaden der Sprengung, Zahl der Kanonen an den Toren.
+**Stand in der Engine.** *Blockiert*: #3851 (Tore: `c2m1_door` ohne Leser, `c2m1_door_use` ohne Sender) und #3852 (die Hügelmarken liegen 7 bis 10 m unter den Einheiten, die Zählung greift nie); Probelauf bis ans erste Tor, 11 von 13 am Leben (`tools/restta-scripts/c2m1-sieg.txt:1-7`). Dazu #3855 (Flammenwerfer-Träger), #3858 (Flammenwerfer als Fallback-Waffe), #3859. Unit-Test: `engine/tests/mission/test_c2m1.cpp:114`. **Nicht belegt:** Schaden der Sprengung, Zahl der Kanonen an den Toren.
 
 ### C2M2 "Desert Swarm"
 
@@ -368,7 +368,7 @@ Welt `jungle`, Sektor 01, Skriptklasse 17.
 2. Ein beliebiger Soldat an `SS4` (Strom): das Tor A öffnet sich, er wird bis `D`, `SS4B` geführt (`c2m3.cpp:98-116`, `:172-191`).
 3. Genau ein Soldat (nicht Bishop) an `SS5`, dann derselbe an `SS6` (Schildschalter); stirbt er, zurück zu `SS6` (`c2m3.cpp:118-138`, `:197-203`).
 4. Bishop allein an `SS7`: Tor B öffnet sich, Uhr von 120 s, die Löcher der Datei-id 2 werden geweckt (`c2m3.cpp:139-154`). Durchhalten, Löcher mit Raketen bekämpfen.
-5. Nach der Uhr: Rückholzone aktiv, Bishop läuft hinaus (`SS7A`, `SS7C`); eine zweite Uhr von 120 s, dann 20 s Sprengung der Basis, ohne Niederlage (`c2m3.cpp:237-254`, `:300-309`). Rückholung rufen.
+5. Nach der Uhr: Rückholzone aktiv, Bishop läuft hinaus (`SS7A`, `SS7C`); eine zweite Uhr von 120 s, dann die Sprengung der Basis in Stufen bei 0, 3, 6, 9 und 15 s (der Kopfkommentar `c2m3.h:24` nennt 20 s), ohne Niederlage (`c2m3.cpp:237-254`, `:300-309`). Rückholung rufen.
 
 **Gefahren und Verluste.** Bishop tot: verloren (`c2m3.cpp:204-208`).
 
