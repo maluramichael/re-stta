@@ -36,6 +36,7 @@ public:
     void quad(TextureId texture, const RectF& dst, const RectF& uv, Argb colour) override {
         target_.quad(texture, scale_.to_screen(dst), uv, colour);
     }
+    // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle Canvas
     void quad_rotated(TextureId texture, const RectF& dst, const RectF& uv, Argb colour, float angle, float pivot_x,
                       float pivot_y) override {
         target_.quad_rotated(texture, scale_.to_screen(dst), uv, colour, angle, pivot_x * scale_.factor,

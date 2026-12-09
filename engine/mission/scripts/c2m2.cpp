@@ -38,7 +38,7 @@ void C2m2Script::on_create(ScriptHost& host) {
     for (int i = 0; i < 5; ++i) {
         vec3 p = node(host, kC2m2RepairNodes[static_cast<size_t>(i)]);
         p.z += 2.0f;
-        signal(host, kSignalC2m2Icon, i, 1, kNoUnit, p);
+        signal(host, kSignalC2m2Icon, {i, 1, kNoUnit, p});
     }
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
     const vec3 camp = node(host, "OILW1");
@@ -127,7 +127,7 @@ void C2m2Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     const auto fire =
         std::find_if(kC2m2FireNodes.begin(), kC2m2FireNodes.end(), [&](std::string_view n) { return is(note, n); });
     if (fire != kC2m2FireNodes.end() && !derricks_[static_cast<size_t>(fire - kC2m2FireNodes.begin())].repaired)
-        signal(host, kSignalC2m2Burn, 0, 0x219, unit.id, unit.position, v.burn_damage);
+        signal(host, kSignalC2m2Burn, {0, 0x219, unit.id, unit.position, v.burn_damage});
 }
 
 // Die Arbeiter werden bedienbar (Flags |= 0x600000), Dialog 6, Laser aus (Kanten um InFEN offen).
@@ -137,7 +137,7 @@ void C2m2Script::open_fence(ScriptHost& host) {
     play(host, 6);
     bits_ |= kC2m2LaserOff;
     block_node(host, "InFEN", false);
-    signal(host, kSignalC2m2Laser, 0);
+    signal(host, kSignalC2m2Laser, {0});
 }
 
 // ---------------------------------------------------------------- Bohrtürme
@@ -150,8 +150,8 @@ void C2m2Script::start_repair(ScriptHost& host, int slot, Unit& unit) {
     halt(host, unit.id);
     unit.flags |= kBusy;
     unit.flags &= ~static_cast<uint32_t>(game::units::UnitSelected);
-    signal(host, kSignalC2m2Repair, slot, 1, unit.id);
-    signal(host, kSignalC2m2Icon, slot, 0);
+    signal(host, kSignalC2m2Repair, {slot, 1, unit.id});
+    signal(host, kSignalC2m2Icon, {slot, 0});
     if (slot == 2) {  // REP4
         timer_ = 0.0f;
         bits_ |= kC2m2NukeArmed;
@@ -167,9 +167,9 @@ void C2m2Script::repaired(ScriptHost& host, int slot) {
         u->flags &= ~kBusy;
         host.play_effect(v.repaired_sound, u->position);
     }
-    signal(host, kSignalC2m2Repair, slot, 0, d.engineer);
+    signal(host, kSignalC2m2Repair, {slot, 0, d.engineer});
     if (derricks_left_ >= 1 && derricks_left_ <= 5) play(host, 6 - derricks_left_);
-    signal(host, kSignalC2m2Fire, slot, 0);
+    signal(host, kSignalC2m2Fire, {slot, 0});
     --derricks_left_;
     const std::string suffix = host.locale_text(v.derricks_line);
     if (!suffix.empty()) host.show_objective_text(std::to_string(derricks_left_) + " " + suffix);
@@ -218,7 +218,7 @@ void C2m2Script::on_sequence_end(ScriptHost& host, int id) {
     }
     if (id == kC2m2SeqRetIn) zone(host, RetrievalAction::Unlock, "RZone");
     if (id == kC2m2SeqFarmerIn) {
-        signal(host, kSignalC2m2Boat, 0, 0, kNoUnit, node(host, "OILW2"));
+        signal(host, kSignalC2m2Boat, {0, 0, kNoUnit, node(host, "OILW2")});
         host.play_effect(c2m2_values().boat_sound, node(host, "OILW2"));
         for (const UnitId w : workers_) move(host, w, node(host, "OILW2"));  // 0x266 mit Laufen
     }

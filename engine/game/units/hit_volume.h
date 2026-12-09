@@ -50,9 +50,17 @@ std::optional<float> segment_mesh(const HitMesh& mesh, vec3 from, vec3 to);
 // Welt in den Modellraum einer Einheit mit Lage position und Blick yaw (Umkehrung von unit_model_to_world, 0x420980).
 vec3 world_to_unit_model(vec3 p, vec3 position, float yaw);
 
-// Kleinstes t in [0, 1], an dem die Strecke a -> b den senkrechten Zylinder (Mitte c in x, y, Radius r, Höhe z0 bis z1)
-// berührt; leer ohne. Für Geschosse und als Ersatz der Sicht ohne Modell.
-std::optional<float> segment_cylinder(vec3 a, vec3 b, vec3 c, float r, float z0, float z1);
+// Senkrechter Zylinder: Mitte in x und y von centre, Radius, Höhe z0 bis z1.
+struct Cylinder {
+    vec3 centre;
+    float radius = 0.0f;
+    float z0 = 0.0f;
+    float z1 = 0.0f;
+};
+
+// Kleinstes t in [0, 1], an dem die Strecke a -> b den Zylinder berührt; leer ohne. Für Geschosse und als Ersatz der
+// Sicht ohne Modell.
+std::optional<float> segment_cylinder(vec3 a, vec3 b, const Cylinder& cylinder);
 
 // Woher game::WeaponSystem Körper und Animationslängen nimmt.
 class UnitBodies {

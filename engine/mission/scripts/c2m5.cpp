@@ -33,15 +33,15 @@ constexpr uint32_t kNotYet = game::units::UnitNoSelect | game::units::UnitScript
 // Sequenzen init (mit Schmidt) und DropShip, Zieltext 0, Symbole an SS3 bis SS5, Rückholzone.
 void C2m5Script::on_create(ScriptHost& host) {
     const C2m5Values& v = c2m5_values();
-    group_[0] = spawn_soldier(host, v.bishop_type, v.bishop, 0.0f, "Bishop", kNotYet);
+    group_[0] = spawn_soldier(host, {v.bishop_type, v.bishop, 0.0f, "Bishop", kNotYet});
     for (size_t i = 0; i < v.offsets.size(); ++i) {
         const int type = i == 0 ? v.nixon_type : v.trooper_type;
-        group_[i + 1] = spawn_soldier(host, type, v.bishop + v.offsets[i], 0.0f, i == 0 ? "Nixon" : "", kNotYet);
+        group_[i + 1] = spawn_soldier(host, {type, v.bishop + v.offsets[i], 0.0f, i == 0 ? "Nixon" : "", kNotYet});
     }
     // Schmidt und die Figur für den Freiwilligen setzt das Original 100 m unter die Karte; die Sequenzen stellen sie.
     const vec3 ss4 = node(host, "SS4");
-    schmidt_ = spawn_soldier(host, v.schmidt_type, ss4, 0.0f, "Schmidt", kNotYet);
-    extra_ = spawn_soldier(host, v.volunteer_type, node(host, "SS5"), 0.0f, "", kNotYet | game::units::UnitHidden);
+    schmidt_ = spawn_soldier(host, {v.schmidt_type, ss4, 0.0f, "Schmidt", kNotYet});
+    extra_ = spawn_soldier(host, {v.volunteer_type, node(host, "SS5"), 0.0f, "", kNotYet | game::units::UnitHidden});
     start(host, kC2m5SeqInit, schmidt_);
     show(host, 0);
     start(host, kC2m5SeqDropShip);
@@ -62,7 +62,7 @@ void C2m5Script::show(ScriptHost& host, int state) {
 }
 
 void C2m5Script::icon(ScriptHost& host, int slot, bool on, std::string_view note) {
-    signal(host, kSignalC2m5Icon, slot, on ? 1 : 0, kNoUnit, note.empty() ? vec3{} : node(host, note));
+    signal(host, kSignalC2m5Icon, {slot, on ? 1 : 0, kNoUnit, note.empty() ? vec3{} : node(host, note)});
 }
 
 void C2m5Script::on_landed(ScriptHost& host) {
@@ -144,7 +144,7 @@ void C2m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
     const C2m5Values& v = c2m5_values();
     if ((unit ? unit->type : e.a) == v.plasma_type && (!unit || unit->side == Side::Computer)) {  // 0x91c
         // ORIGINAL: Der Zähler beginnt bei 0 und erreicht darum nie wieder 0.
-        if (--plasma_ == 0) signal(host, kSignalC2m5Hud, 1);
+        if (--plasma_ == 0) signal(host, kSignalC2m5Hud, {1});
         return;
     }
     if (!unit || unit->side != Side::Human) return;  // 0x91a
@@ -208,7 +208,7 @@ void C2m5Script::accept_volunteer(ScriptHost& host) {
     state_ = 9;
     show(host, 9);
     volunteered_ = true;
-    signal(host, kSignalC2m5Unit, 0, 0x244, candidate_);
+    signal(host, kSignalC2m5Unit, {0, 0x244, candidate_});
     if (Unit* b = host.units().find(bishop())) b->flags &= ~static_cast<uint32_t>(game::units::UnitStrikeTeam);
 }
 

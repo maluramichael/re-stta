@@ -56,7 +56,7 @@ void C3m5Script::on_create(ScriptHost& host) {
         host.log("C3M5: Special unit Consort");
         host.log("C3M5: Setting consort start state");
     }
-    signal(host, kSignalC3m5Stampede, 1);
+    signal(host, kSignalC3m5Stampede, {1});
 }
 
 void C3m5Script::on_destroy(ScriptHost& host) {
@@ -108,7 +108,7 @@ void C3m5Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit*) {
         logf(host, "C3M5: Plasma bug killed ID=%u, %d left", e.unit, plasma_);
         if (plasma_ == 0) {
             host.log("C3M5: Air services restored");
-            signal(host, kSignalC3m5Air, 1);
+            signal(host, kSignalC3m5Air, {1});
         }
     }
 }
@@ -235,18 +235,18 @@ void C3m5Script::event(ScriptHost& host, uint32_t bit) {
             std::optional<vec3> at;
             if (const auto look = host.camera_look()) at = look->eye;
             host.play_effect(v.nova_sound, at);
-            signal(host, kSignalC3m5Nova, 1);
+            signal(host, kSignalC3m5Nova, {1});
             break;
         }
         case kC3m5NovaOver:
             host.log("C3M5: End stampede.");
-            signal(host, kSignalC3m5Nova, 0);
-            signal(host, kSignalC3m5Stampede, 0);
+            signal(host, kSignalC3m5Nova, {0});
+            signal(host, kSignalC3m5Stampede, {0});
             break;
         case kC3m5AtLair:
             host.log("C3M5: Consort reached hole.");
             host.log("C3M5: Open enterance to Queen's lair");
-            signal(host, kSignalC3m5Lair, 0x341, v.royal_type, lair_);
+            signal(host, kSignalC3m5Lair, {0x341, v.royal_type, lair_});
             break;
         case kC3m5Attack:
             host.log("C3M5: Consort attack");

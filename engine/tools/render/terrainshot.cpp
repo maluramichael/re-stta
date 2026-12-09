@@ -86,8 +86,8 @@ constexpr Argb kD0Left = 0xffffa080, kD0Right = 0xff80ffc8;
 constexpr Argb kD1Left = 0xffa0c8ff, kD1Right = 0xffffff78;
 constexpr Argb kSolid = 0xff28c8c8;
 constexpr Argb kMagenta = 0xffff00ff;
-constexpr Argb kAmbient = 0xff80c040;
-constexpr Argb kWhite = 0xffffffff;
+constexpr Argb kAmbient = argb(0xff, 0x80, 0xc0, 0x40);
+constexpr Argb kWhite = argb(0xff, 0xff, 0xff, 0xff);
 
 struct Options {
     int max_frames = 30;

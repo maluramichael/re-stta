@@ -281,7 +281,7 @@ bool ProjectileSystem::step_straight(UnitList& units, EventQueue& events, Projec
     }
     units.for_each([&](const Unit& u) {
         if (u.id == p.owner || !u.alive() || u.has(UnitHidden)) return;
-        auto t = segment_cylinder(a, b, u.position, u.radius + p.radius, u.position.z, u.position.z + u.height);
+        auto t = segment_cylinder(a, b, {u.position, u.radius + p.radius, u.position.z, u.position.z + u.height});
         if (t && *t < best_t) {
             best_t = *t;
             hit_unit = u.id;
@@ -490,7 +490,7 @@ bool ProjectileSystem::step_spit(UnitList& units, EventQueue& events, Projectile
         if (auto d = ray_(a, b)) best_t = std::clamp(*d / seg, 0.0f, 1.0f);
     units.for_each([&](const Unit& u) {
         if (u.id == p.owner || !u.alive() || u.has(UnitHidden)) return;
-        const auto t = segment_cylinder(a, b, u.position, u.radius + p.radius, u.position.z, u.position.z + u.height);
+        const auto t = segment_cylinder(a, b, {u.position, u.radius + p.radius, u.position.z, u.position.z + u.height});
         if (t && *t < best_t) best_t = *t;
     });
     if (best_t > 1.0f && p.age < p.lifetime) {

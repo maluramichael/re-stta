@@ -129,7 +129,7 @@ private:
     std::string state_lines() const override;
 
     static game::units::UnitId spawn_bug(ScriptHost& host, int type, vec3 at, std::string_view label, uint32_t flags);
-    static void icon(ScriptHost& host, int which, bool on) { signal(host, kSignalC2m7Icon, which, on ? 1 : 0); }
+    static void icon(ScriptHost& host, int which, bool on) { signal(host, kSignalC2m7Icon, {which, on ? 1 : 0}); }
     static void follow(ScriptHost& host, game::units::UnitId unit, float seconds);  // Kamera auf die Einheit
     void blow_bridge(ScriptHost& host);
     void start_fight(ScriptHost& host);       // node "fight" bzw. 60 m

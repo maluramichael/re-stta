@@ -39,7 +39,7 @@ public:
     using StandingSource = std::function<Standing(const game::units::Unit& unit)>;
 
     // Ein Tick: neue Mitglieder bekommen einen Platz, wer einen hat, behält ihn.
-    void update(const game::units::UnitList& units, const StandingSource& standing = {});
+    void update(const game::units::UnitList& list, const StandingSource& standing = {});
 
     // Mitglied auf dem Platz, das gezeigt und gewählt werden kann (lebt, nicht versteckt, im Strike-Team).
     game::units::UnitId present(int place) const { return at(present_, place); }
@@ -60,7 +60,12 @@ private:
         return place >= 0 && place < kSlotCount ? p[static_cast<size_t>(place)] : game::units::kNoUnit;
     }
     int free_place(const game::units::Unit& u, bool with_row_heads) const;
-    void sort_rows(const game::units::UnitList& units, const StandingSource& standing);
+    void sort_rows(const game::units::UnitList& list, const StandingSource& standing);
+    // Die Schritte von update.
+    void release_missing(const game::units::UnitList& list);
+    void place_squad(const game::units::UnitList& list);
+    void place_homeless(const game::units::UnitList& list, const StandingSource& standing);
+    void refresh_presence(const game::units::UnitList& list);
 
     Places holder_{}, present_{}, fallen_{};
     std::array<bool, kSlotCount> joined_{};

@@ -473,7 +473,7 @@ bool WeaponSystem::sight_blocked(const UnitList& units, const Sightline& line) c
         }
         const float body =
             u.kind == UnitKind::Soldier ? kSoldierBodyHalfWidth : u.radius * kOtherBodyHalfWidthPerRadius;
-        blocked = segment_cylinder(from, to, u.position, body, u.position.z, u.position.z + u.height).has_value();
+        blocked = segment_cylinder(from, to, {u.position, body, u.position.z, u.position.z + u.height}).has_value();
     });
     return blocked;
 }

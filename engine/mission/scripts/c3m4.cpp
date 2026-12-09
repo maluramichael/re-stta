@@ -285,7 +285,7 @@ void C3m4Script::event(ScriptHost& host, uint32_t bit) {
             break;
         case kC3m4Orders:
             host.log("C3M4: Issue disembark orders");
-            signal(host, kSignalC3m4Escort, 1);
+            signal(host, kSignalC3m4Escort, {1});
             host.units().for_each([](Unit& u) {
                 if (escort(u)) u.flags &= ~static_cast<uint32_t>(game::units::UnitAsleep);
             });
@@ -337,7 +337,7 @@ void C3m4Script::start_battle(ScriptHost& host) {
             !u.alive())
             return;
         ++fighting;
-        signal(host, kSignalC3m4Consort, 1, 0, u.id);
+        signal(host, kSignalC3m4Consort, {1, 0, u.id});
     });
     // ABWEICHUNG: Ist beim Beginn schon nur noch einer da, ist er der Sieger (sonst käme kein Tod mehr).
     if (ready == 1) send_victor(host);
@@ -355,7 +355,7 @@ void C3m4Script::send_victor(ScriptHost& host) {
     host.log("C3M4: Send consort to ramp");
     victor_ = found;
     events_ |= kC3m4Victor;
-    signal(host, kSignalC3m4Consort, 2, 0, victor_);
+    signal(host, kSignalC3m4Consort, {2, 0, victor_});
     move(host, victor_, c3m4_values().ramp);
 }
 

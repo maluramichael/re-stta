@@ -28,8 +28,8 @@ constexpr std::array<std::string_view, 2> kShieldGates = {"DGATE1", "DGATE2"};  
 void C2m3Script::on_create(ScriptHost& host) {
     icon(host, 1, true, "SS1b", 5.0f);
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
-    bishop_ =
-        spawn_soldier(host, c2m3_values().bishop_type, node(host, "SS1b"), 0.0f, "Bishop", game::units::UnitStrikeTeam);
+    bishop_ = spawn_soldier(
+        host, {c2m3_values().bishop_type, node(host, "SS1b"), 0.0f, "Bishop", game::units::UnitStrikeTeam});
     start(host, kC2m3SeqInit);
     start(host, kC2m3SeqDropShip);
     for (const std::string_view g : kShieldGates) block_node(host, g, true);
@@ -45,7 +45,7 @@ void C2m3Script::on_landed(ScriptHost& host) {
 void C2m3Script::icon(ScriptHost& host, int slot, bool on, std::string_view note, float lift) {
     vec3 p = note.empty() ? vec3{} : node(host, note);
     p.z += lift;
-    signal(host, kSignalC2m3Icon, slot, on ? 1 : 0, kNoUnit, p);
+    signal(host, kSignalC2m3Icon, {slot, on ? 1 : 0, kNoUnit, p});
 }
 
 // Flags &= 0xef9fffff / 0x20 4 (nicht steuerbar) und zurück.
@@ -90,7 +90,7 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         if (state_ != 3 || !ss2_) return;
         host.log("Unit entering SS3 - find collection depot! (dialog only)");  // 0x570d50
         play(host, 4);
-        signal(host, kSignalC2m3Camera, 0, 0, bishop_, {}, 17.5f);
+        signal(host, kSignalC2m3Camera, {0, 0, bishop_, {}, 17.5f});
         icon(host, 3, false);
         state_ = 4;
         icon(host, 4, true, "SS4");
@@ -119,7 +119,7 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         if (state_ != 6 || !door_a_closed_ || bishop) return;
         icon(host, 5, false);
         activator_ = unit.id;
-        signal(host, kSignalC2m3Select, 0, 0x11f, activator_);
+        signal(host, kSignalC2m3Select, {0, 0x11f, activator_});
         start(host, kC2m3SeqSs5, activator_);
         play(host, 6);
         state_ = 7;
@@ -134,7 +134,7 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         icon(host, 7, true, "SS7");
         objective(host, v.objective_ss7);
         for (const std::string_view g : kShieldGates) block_node(host, g, false);
-        signal(host, kSignalC2m3Shield, 0);
+        signal(host, kSignalC2m3Shield, {0});
         host.play_effect(v.shield_effect);
     } else if (is(note, "SS7")) {
         if (ss7_ || state_ != 8 || !bishop) return;
@@ -150,8 +150,8 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         countdown_start(host, v.countdown, kSignalC2m3Countdown);
         play(host, 8);
         objective(host, v.objective_hold);
-        bughole(host, v.hole_id, kBugholeWake);  // handles_notify_4bd130
-        bughole(host, v.hole_id, kBugholeActivate);
+        bughole(host, v.hole_id, {kBugholeWake});  // handles_notify_4bd130
+        bughole(host, v.hole_id, {kBugholeActivate});
     } else if (is(note, "SS7A")) {
         if (state_ != 10 || ss7a_ || !bishop) return;
         ss7a_ = true;
@@ -171,7 +171,7 @@ void C2m3Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
 
 void C2m3Script::door_command(ScriptHost& host, int i, bool open) {
     if (doors_[static_cast<size_t>(i)].command(open, kC2DoorSeconds))
-        signal(host, kSignalC2m3Door, i, open ? 0x23b : 0x23c);
+        signal(host, kSignalC2m3Door, {i, open ? 0x23b : 0x23c});
 }
 
 // 0x921
@@ -282,7 +282,7 @@ void C2m3Script::on_frame(ScriptHost& host, double seconds) {
             state_ = 6;
             objective(host, v.objective_ss5);
             door_command(host, 0, true);
-            signal(host, kSignalC2m3Power, 1);
+            signal(host, kSignalC2m3Power, {1});
             timer_ = 0.0f;
         }
     } else if (state_ == 9) {
@@ -303,7 +303,8 @@ void C2m3Script::on_frame(ScriptHost& host, double seconds) {
         nuke_left_ -= dt;
         constexpr std::array<float, 5> kSteps = {20.0f, 17.0f, 14.0f, 11.0f, 5.0f};
         while (nuke_step_ < 5 && nuke_left_ < kSteps[static_cast<size_t>(nuke_step_)]) {
-            signal(host, kSignalC2m3Nuke, nuke_step_, 0, kNoUnit, v.nuke[static_cast<size_t>(nuke_step_ % 2)], 150.0f);
+            signal(host, kSignalC2m3Nuke,
+                   {nuke_step_, 0, kNoUnit, v.nuke[static_cast<size_t>(nuke_step_ % 2)], 150.0f});
             ++nuke_step_;
         }
     }

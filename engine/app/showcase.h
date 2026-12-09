@@ -118,9 +118,15 @@ private:
     int exit_code_ = 0;
 };
 
-// Einblendung unten links über dem Zeiger (Ebene 940, die des internen Menüs liegt mit 950 darüber). width und height
-// sind die logische Fläche. Zeichnet nichts bei leerer Liste.
+// Logische Fläche, auf die die Einblendung zeichnet.
+struct ShowcaseArea {
+    int width = 0;
+    int height = 0;
+};
+
+// Einblendung unten links über dem Zeiger (Ebene 940, die des internen Menüs liegt mit 950 darüber). Zeichnet nichts
+// bei leerer Liste.
 void draw_showcase_lines(ui::Canvas& canvas, const ui::TextRenderer& text, std::span<const std::string> lines,
-                         int width, int height);
+                         const ShowcaseArea& area);
 
 }  // namespace restta::app

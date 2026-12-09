@@ -53,10 +53,10 @@ void C2m4Script::on_create(ScriptHost& host) {
     zone(host, RetrievalAction::Create, "RDoor", kRetrievalZoneCall);
     zone(host, RetrievalAction::Create, "MDoor");
     host.log("C2M4: Create in game units");  // 0x57338c
-    munroe_ = spawn_soldier(host, v.munroe_type, v.munroe, -0.388f, "Munroe", kWaiting);
+    munroe_ = spawn_soldier(host, {v.munroe_type, v.munroe, -0.388f, "Munroe", kWaiting});
     for (size_t i = 0; i < cameramen_.size(); ++i)
         cameramen_[i] =
-            spawn_soldier(host, v.cameraman_type, v.cameramen[i], 1.958f, "Camera" + std::to_string(i + 1), kWaiting);
+            spawn_soldier(host, {v.cameraman_type, v.cameramen[i], 1.958f, "Camera" + std::to_string(i + 1), kWaiting});
     start(host, kC2m4SeqInit);  // c2m4_water_drum_create_4c99b0
 }
 
@@ -79,8 +79,8 @@ void C2m4Script::say(ScriptHost& host, int number) {
 }
 
 void C2m4Script::wave(ScriptHost& host, int id) {
-    bughole(host, id, kBugholeWake);
-    bughole(host, id, kBugholeActivate);
+    bughole(host, id, {kBugholeWake});
+    bughole(host, id, {kBugholeActivate});
 }
 
 // 0x915 und 0x92c im Zustand 1: die Landestelle merken (+0x9c).
@@ -123,7 +123,7 @@ void C2m4Script::create_settlers(ScriptHost& host, int i) {
         }
         logf(host, "C2M4: creating settler type=%d", type);  // 0x573808
         f.settlers[static_cast<size_t>(k)] =
-            spawn_soldier(host, type, node(host, kC2m4PadNodes[static_cast<size_t>(i)]), 0.0f, "Settler", kWaiting);
+            spawn_soldier(host, {type, node(host, kC2m4PadNodes[static_cast<size_t>(i)]), 0.0f, "Settler", kWaiting});
     }
     f.count = count;
 }
@@ -136,7 +136,7 @@ void C2m4Script::init_farm(ScriptHost& host, int i, bool retrieval) {
         f.state = 3;
         f.inside = f.count;
         f.pending = 0;
-        signal(host, kSignalC2m4Icon, 2 + i, 1);
+        signal(host, kSignalC2m4Icon, {2 + i, 1});
         logf(host, "C2M4: Farm %d beacon %s", i + 1, "enabled");  // 0x5737cc
     } else {
         f = Farm{};
@@ -156,14 +156,14 @@ void C2m4Script::farm_event(ScriptHost& host, int i, uint32_t event) {
         case kFarmBeacon:
             logf(host, "C2M4: Farm %d beacon activated", i + 1);  // 0x573778
             host.play_effect(0x31f, node(host, kC2m4BeaconNodes[static_cast<size_t>(i)]));
-            signal(host, kSignalC2m4Icon, 2 + i, 0);
+            signal(host, kSignalC2m4Icon, {2 + i, 0});
             if (f.state == 3) f.state = 2;
             break;
         case kFarmShipStart:
             logf(host, "C2M4: Farm %d dropship start", i + 1);  // 0x57372c
             logf(host, "C2M4: Play SSFarmIn %d", i + 1);        // 0x573798
             start(host, kC2m4SeqFarmIn + i);
-            signal(host, kSignalC2m4Ship, i, 1, kNoUnit, pad, c2m4_values().ship_yaw[static_cast<size_t>(i)]);
+            signal(host, kSignalC2m4Ship, {i, 1, kNoUnit, pad, c2m4_values().ship_yaw[static_cast<size_t>(i)]});
             break;
         case kFarmLanded:
             logf(host, "C2M4: Farm %d dropship landed", i + 1);
@@ -175,17 +175,17 @@ void C2m4Script::farm_event(ScriptHost& host, int i, uint32_t event) {
         case kFarmTakeoff:
             logf(host, "C2M4: Farm %d dropship takeoff", i + 1);  // 0x5736cc
             start(host, kC2m4SeqFarmOut + i);
-            signal(host, kSignalC2m4Ship, i, 0, kNoUnit, pad, c2m4_values().ship_yaw[static_cast<size_t>(i)]);
+            signal(host, kSignalC2m4Ship, {i, 0, kNoUnit, pad, c2m4_values().ship_yaw[static_cast<size_t>(i)]});
             break;
         case kFarmSs8:
             host.log("C2M4: Play SS8 dialogue");  // 0x5736ec
             say(host, 7);
-            signal(host, kSignalC2m4Camera, 0, 1, munroe_, {}, 30.0f);
+            signal(host, kSignalC2m4Camera, {0, 1, munroe_, {}, 30.0f});
             break;
         case kFarmDomeUp:
             logf(host, "C2M4: Farm %d activates dome", i + 1);  // 0x57368c
             f.flags |= kFarmDome;
-            signal(host, kSignalC2m4Dome, i, 1, kNoUnit, c2m4_values().domes[static_cast<size_t>(i)]);
+            signal(host, kSignalC2m4Dome, {i, 1, kNoUnit, c2m4_values().domes[static_cast<size_t>(i)]});
             break;
         case kFarmDomeDown:
             logf(host, "C2M4: Farm %d deactivates dome", i + 1);  // 0x5736ac
@@ -228,7 +228,7 @@ void C2m4Script::farm_update(ScriptHost& host, int i, float seconds) {
             const Unit* m = host.units().find(munroe_);
             if (!(f.flags & kFarmMetMunroe) && (f.flags & kFarmLanded) && m &&
                 distance(m->position, node(host, kC2m4BeaconNodes[static_cast<size_t>(i)])) <= 20.0f) {
-                signal(host, kSignalC2m4Icon, 2 + i, 0);
+                signal(host, kSignalC2m4Icon, {2 + i, 0});
                 farm_event(host, i, kFarmDoor);
                 f.flags |= kFarmMetMunroe;
             }
@@ -355,14 +355,14 @@ void C2m4Script::on_frame(ScriptHost& host, double seconds) {
             f.dome_down -= dt;
             if (f.dome_down < 0.0f) {
                 f.flags &= ~kFarmDome;  // Ton 0xf4 zu Ende (clear_entry_by_4c_4c9810)
-                signal(host, kSignalC2m4Dome, i, 0, kNoUnit, c2m4_values().domes[static_cast<size_t>(i)]);
+                signal(host, kSignalC2m4Dome, {i, 0, kNoUnit, c2m4_values().domes[static_cast<size_t>(i)]});
             }
         }
         if ((f.flags & kFarmDome) && (bits_ & kC2m4Wave3)) {
             f.attack += dt;
             if (f.attack > 5.0f) {
                 f.attack = 0.0f;
-                signal(host, kSignalC2m4DomeAttack, i, 0, kNoUnit, c2m4_values().domes[static_cast<size_t>(i)]);
+                signal(host, kSignalC2m4DomeAttack, {i, 0, kNoUnit, c2m4_values().domes[static_cast<size_t>(i)]});
             }
         }
     }
@@ -428,7 +428,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
                     u->flags &= ~kBusy;
                     host.play_effect(0x192, u->position);
                 }
-                signal(host, kSignalC2m4Repair, 0, 0, engineer_);
+                signal(host, kSignalC2m4Repair, {0, 0, engineer_});
                 engineer_ = kNoUnit;
             }
             if (!(bits_ & kC2m4Ss3) && (bits_ & kC2m4Repaired) && timer_ > 8.0f) {
@@ -441,7 +441,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
             if (!(bits_ & kC2m4Water) && (bits_ & kC2m4Repaired) && timer_ > 4.0f) {
                 bits_ |= kC2m4Water;
                 host.log("C2M4: Start Hydro-generator water");  // 0x573284
-                signal(host, kSignalC2m4Water, 1);
+                signal(host, kSignalC2m4Water, {1});
             }
             if (!(bits_ & kC2m4Ss4) && timer_ > 20.0f) {
                 once(kC2m4Ss4, "C2M4: Play SS4 dialogue");  // 0x573268
@@ -452,7 +452,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
             if (!(bits_ & kC2m4Ss5) && (bits_ & kC2m4Repaired) && m && distance(m->position, v.comms) <= 10.0f) {
                 once(kC2m4Ss5, "C2M4: Play SS5 dialogue");  // 0x573230
                 say(host, 4);
-                signal(host, kSignalC2m4Icon, 1, 0);
+                signal(host, kSignalC2m4Icon, {1, 0});
             }
             if (!(bits_ & kC2m4Ss6a) && (bits_ & kC2m4InComms) && timer_ > 60.0f) {
                 once(kC2m4Ss6a, "C2M4: Play SS6a dialogue");  // 0x573214
@@ -481,7 +481,7 @@ void C2m4Script::update(ScriptHost& host, float seconds) {
                 farm_event(host, 2, kFarmBeacon);
                 farm_event(host, 2, kFarmShipStart);
                 ++beacons_;
-                signal(host, kSignalC2m4Icon, 4, 1);
+                signal(host, kSignalC2m4Icon, {4, 1});
             }
             return;
         case 6:
@@ -546,8 +546,8 @@ void C2m4Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         host.log("C2M4: Start Hydro-generator repairs");  // 0x5732a8
         halt(host, unit.id);
         unit.flags |= kBusy;
-        signal(host, kSignalC2m4Repair, 0, 1, unit.id);
-        signal(host, kSignalC2m4Icon, 0, 0);
+        signal(host, kSignalC2m4Repair, {0, 1, unit.id});
+        signal(host, kSignalC2m4Icon, {0, 0});
         timer_ = 0.0f;
         return;
     }
@@ -590,7 +590,7 @@ void C2m4Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* uni
         }
         if (++cameramen_dead_ == static_cast<int>(cameramen_.size())) {
             host.log("C2M4: Hide all camera icons");  // 0x573a80
-            signal(host, kSignalC2m4Icon, 8, 0);
+            signal(host, kSignalC2m4Icon, {8, 0});
         }
         return;
     }
@@ -633,15 +633,15 @@ void C2m4Script::on_dialogue_end(ScriptHost& host, int number) {
             break;
         case 1:
             host.log("C2M4: End dialog C2M4_Dialogue_SS2 (Munroe greeting)");  // 0x572aec
-            signal(host, kSignalC2m4Icon, 0, 1);
+            signal(host, kSignalC2m4Icon, {0, 1});
             host.log("C2M4: Show all camera icons");  // 0x573a60
-            signal(host, kSignalC2m4Icon, 8, 1);
+            signal(host, kSignalC2m4Icon, {8, 1});
             state_ = 3;
             show(host, 3);
             break;
         case 2:
             host.log("C2M4: End dialog C2M4_Dialogue_SS3 (Munroe go to comms)");  // 0x572ab0
-            signal(host, kSignalC2m4Icon, 1, 1);
+            signal(host, kSignalC2m4Icon, {1, 1});
             state_ = 4;
             show(host, 4);
             break;
@@ -662,14 +662,14 @@ void C2m4Script::on_dialogue_end(ScriptHost& host, int number) {
             break;
         case 6:
             host.log("C2M4: End dialog C2M4_Dialogue_SS6B (Munroe apology)");  // 0x57299c
-            signal(host, kSignalC2m4Icon, 4, 1);
+            signal(host, kSignalC2m4Icon, {4, 1});
             state_ = 5;
             show(host, 5);
             timer_ = 0.0f;
             break;
         case 7: {
             host.log("C2M4: End dialog C2M4_Dialogue_SS8 (Munroe greets settlers)");  // 0x57295c
-            signal(host, kSignalC2m4Camera, 0, 0, munroe_);
+            signal(host, kSignalC2m4Camera, {0, 0, munroe_});
             Farm& first = farms_[2];
             first.flags |= kFarmGreeted;
             first.pending = first.count;
@@ -678,7 +678,7 @@ void C2m4Script::on_dialogue_end(ScriptHost& host, int number) {
                 if (i == 2) continue;
                 logf(host, "C2M4: Enabling farm %d", i + 1);  // 0x572944
                 farms_[static_cast<size_t>(i)].flags |= kFarmEnabled;
-                signal(host, kSignalC2m4Icon, 2 + i, 1);
+                signal(host, kSignalC2m4Icon, {2 + i, 1});
             }
             state_ = 6;
             show_farms(host);
@@ -728,7 +728,7 @@ void C2m4Script::on_sequence_end(ScriptHost& host, int id) {
         host.log("C2M4: Play battle music");  // 0x573314
         host.play_music(c2m4_values().battle_music);
         host.log("C2M4: Spawn warriors");  // 0x573aa0
-        for (int i = 0; i < 2; ++i) bughole(host, 5, kBugholeSpawn, static_cast<float>(kWarriorType));
+        for (int i = 0; i < 2; ++i) bughole(host, 5, {kBugholeSpawn, static_cast<float>(kWarriorType)});
         timer_ = 0.0f;
     } else if (id == kC2m4SeqCrewDrop) {
         bring_crew(host);

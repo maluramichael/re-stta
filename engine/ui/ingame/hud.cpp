@@ -94,7 +94,7 @@ std::string_view behaviour_name(int level) {
 std::string format(const char* fmt, ...) RESTTA_PRINTF(1, 2);
 std::string format(const char* fmt, ...) {
     char buf[512];
-    va_list ap;
+    va_list ap;  // NOLINT(cppcoreguidelines-init-variables): va_start setzt es
     va_start(ap, fmt);
     std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
@@ -103,7 +103,7 @@ std::string format(const char* fmt, ...) {
 
 std::string id_list(const std::vector<units::UnitId>& ids) {
     std::string s;
-    for (units::UnitId id : ids) {
+    for (const units::UnitId id : ids) {
         if (!s.empty()) s += ',';
         s += std::to_string(id);
     }
@@ -290,7 +290,7 @@ bool Hud::build(const assets::B2dDocument& doc, const TextureLookup& textures, i
         type_icons_.clear();
         if (const assets::B2dFrame* f = common->find_frame(kUnitTypeIconsFrame))
             for (const assets::B2dBitmap& bm : f->bitmaps)
-                if (FrameBox b = make_box(*common, bm, textures); b.drawn()) type_icons_.emplace_back(bm.name, b);
+                if (const FrameBox b = make_box(*common, bm, textures); b.drawn()) type_icons_.emplace_back(bm.name, b);
         if (talking_head_icons_.empty() || rank_icons_.empty())
             log::warn("HUD: %s ohne [%s] oder [%s]", std::string(kCommonB2dPath).c_str(),
                       std::string(kTalkingHeadIconsFrame).c_str(), std::string(kRankIconsFrame).c_str());
@@ -627,7 +627,7 @@ int Hud::special_button(SpecialCommand c) const {
 }
 
 bool Hud::press_special_std(int bit, HudContext& ctx) {
-    for (SpecialCommand c : {SpecialCommand::Truck, SpecialCommand::Bounce, SpecialCommand::BugPickup}) {
+    for (const SpecialCommand c : {SpecialCommand::Truck, SpecialCommand::Bounce, SpecialCommand::BugPickup}) {
         if (special_std_bit(c) != bit || !(special_bits_ & special_bit(c))) continue;
         clear_pending();
         game::GameEvent e;
@@ -712,7 +712,7 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
             const auto c = static_cast<SpecialCommand>(v);
             if (original_special_index(c) != index) continue;
             const bool on = (special_bits_ & special_bit(c)) != 0;
-            if (!on && !(leader && c == SpecialCommand::CallRetrieval)) continue;
+            if (!on && (!leader || c != SpecialCommand::CallRetrieval)) continue;
             if (k < kSpecialButtonCount) {
                 special_locked_[static_cast<size_t>(k)] = !on;
                 special_slot_[static_cast<size_t>(k++)] = v;
@@ -724,13 +724,13 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
         }
     for (int s = 0; s < k; ++s)
         if (!special_locked_[static_cast<size_t>(s)]) current_mask_ |= command_bit(kStdCommandCount + s);
-    for (SpecialCommand c : {SpecialCommand::Truck, SpecialCommand::Bounce, SpecialCommand::BugPickup})
+    for (const SpecialCommand c : {SpecialCommand::Truck, SpecialCommand::Bounce, SpecialCommand::BugPickup})
         if (special_bits_ & special_bit(c)) current_mask_ |= command_bit(special_std_bit(c));
 
     // Truck-Modus (+0xf70 = 0x1000) gilt im Original für das ganze HUD. Hier: eine Einheit der Leiste hat das Bit.
     bool mode = false;
     if (special_source_)
-        for (units::UnitId id : slots_)
+        for (const units::UnitId id : slots_)
             if (const units::Unit* u = list.find(id); u && (special_source_(*u) & special_bit(SpecialCommand::Truck))) {
                 mode = true;
                 break;
@@ -829,7 +829,7 @@ void Hud::select_slot(int slot, bool add, HudContext& ctx) {
 void Hud::select_group(int group, HudContext& ctx) {
     if (group < 0 || group >= kGroupCount) return;
     if (!ctrl_) ctx.units.clear_selection();
-    for (int s : group_slots(group))
+    for (const int s : group_slots(group))
         if (const units::UnitId id = slot_unit(s); id != units::kNoUnit) ctx.units.select(id);
     selection_changed(ctx);
 }
@@ -840,7 +840,7 @@ void Hud::select_squad(int squad, bool add, HudContext& ctx) {
     ctx.units.for_each([&](const units::Unit& u) {
         if (u.squad == squad && u.side == units::Side::Human) ids.push_back(u.id);
     });
-    for (units::UnitId id : ids) ctx.units.select(id);
+    for (const units::UnitId id : ids) ctx.units.select(id);
     log::info("HUD: Trupp %d gewählt (%zu Einheiten)", squad, ids.size());
     selection_changed(ctx);
 }
@@ -952,7 +952,7 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     const units::Unit* cur = list.find(current_);
     if (!cur || !cur->selected() || !cur->alive()) {
         current_ = units::kNoUnit;
-        for (int s : {0, 6, 12}) {
+        for (const int s : {0, 6, 12}) {
             const units::Unit* u = list.find(slots_[static_cast<size_t>(s)]);
             if (u && u->selected()) {
                 current_ = u->id;
@@ -1020,7 +1020,7 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     for (int g = 0; g < kGroupCount; ++g)
         if (Button* b = buttons_[static_cast<size_t>(kGroupButtonFirst + g)]) {
             bool any = false;
-            for (int s : group_slots(g)) any = any || slots_[static_cast<size_t>(s)] != units::kNoUnit;
+            for (const int s : group_slots(g)) any = any || slots_[static_cast<size_t>(s)] != units::kNoUnit;
             b->enabled = (enabled_ & kHudSelection) && any;
         }
     if (Button* b = buttons_[kFormationIconButton]) b->enabled = (enabled_ & kHudFormations) != 0;

@@ -34,9 +34,9 @@ void C2m6Script::on_create(ScriptHost& host) {
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
     start(host, kC2m6SeqTransports);
     host.log("C2M6: Create in game units");  // 0x5700c4
-    bishop_ = spawn_soldier(host, v.bishop_type, node(host, "SS2"), 0.0f, "Bishop", kNotYet);
-    chaplin_ = spawn_soldier(host, v.chaplin_type, v.chaplin, 1.1948f, "Chaplin", kNotYet);
-    kursov_ = spawn_soldier(host, v.kursov_type, v.kursov, 1.1948f, "Kursov", kNotYet);
+    bishop_ = spawn_soldier(host, {v.bishop_type, node(host, "SS2"), 0.0f, "Bishop", kNotYet});
+    chaplin_ = spawn_soldier(host, {v.chaplin_type, v.chaplin, 1.1948f, "Chaplin", kNotYet});
+    kursov_ = spawn_soldier(host, {v.kursov_type, v.kursov, 1.1948f, "Kursov", kNotYet});
     plasma_ = 0;
     host.units().for_each([&](const Unit& u) {
         if (u.alive() && u.side == Side::Computer && u.type == static_cast<game::units::TypeId>(v.plasma_type))
@@ -78,37 +78,37 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
         case kC2m6Ss3:
             host.log("C2M6: Play SS3 dialogue");  // 0x57003c
             say(host, 2);
-            signal(host, kSignalC2m6Hud, 1);
+            signal(host, kSignalC2m6Hud, {1});
             break;
         case kC2m6Transport:
             host.log("C2M6: Play transports leave script");  // 0x570004
-            signal(host, kSignalC2m6Transports, 1);
+            signal(host, kSignalC2m6Transports, {1});
             break;
         case kC2m6Crash:
             host.log("C2M6: Crash site revealed");  // 0x56ffd8
-            signal(host, kSignalC2m6Icon, 0, 1, kNoUnit, node(host, "SS4"));
+            signal(host, kSignalC2m6Icon, {0, 1, kNoUnit, node(host, "SS4")});
             break;
         case kC2m6Kursov:
             host.log("C2M6: Kursov found - Mist uncloaks");  // 0x56ffa0
             host.log("C2M6: Play SS4A dialogue");            // 0x56ff84
             say(host, 3);
-            signal(host, kSignalC2m6Icon, 0, 0);
+            signal(host, kSignalC2m6Icon, {0, 0});
             break;
         case kC2m6Eruption:
             host.log("C2M6: Begin volcano erruption");  // 0x570274
             host.play_effect(0x115);
-            signal(host, kSignalC2m6Volcano, 0);
-            signal(host, kSignalC2m6Camera, 0, 0, kNoUnit, {}, c2m6_values().camera_first);
+            signal(host, kSignalC2m6Volcano, {0});
+            signal(host, kSignalC2m6Camera, {0, 0, kNoUnit, {}, c2m6_values().camera_first});
             camera_ = 0.0f;
             camera_step_ = 1;
             break;
         case kC2m6Erupts:
             host.log("C2M6: Volcano errupts");  // 0x5702c4
             host.play_effect(0x116);
-            signal(host, kSignalC2m6Volcano, 1);
+            signal(host, kSignalC2m6Volcano, {1});
             break;
         case kC2m6VolcanoOver:
-            signal(host, kSignalC2m6Volcano, 2);
+            signal(host, kSignalC2m6Volcano, {2});
             host.camera_release();
             break;
         case kC2m6Ss4b:
@@ -117,8 +117,8 @@ void C2m6Script::trigger(ScriptHost& host, uint32_t b) {
             break;
         case kC2m6Chaplin:
             host.log("C2M6: Chaplin found - play SS5");  // 0x56ff10
-            signal(host, kSignalC2m6Camera, 3, 0, kNoUnit, {}, 15.0f);
-            signal(host, kSignalC2m6Icon, 1, 0);
+            signal(host, kSignalC2m6Camera, {3, 0, kNoUnit, {}, 15.0f});
+            signal(host, kSignalC2m6Icon, {1, 0});
             stage_ = 0.0f;
             stage_step_ = 0;
             break;
@@ -246,7 +246,7 @@ void C2m6Script::on_dialogue_end(ScriptHost& host, int number) {
             break;
         case 4:
             host.log("C2M6: End dialog C2M6_Dialogue_SS4B (...)");  // 0x56f728
-            signal(host, kSignalC2m6Icon, 1, 1, kNoUnit, node(host, "SS5"));
+            signal(host, kSignalC2m6Icon, {1, 1, kNoUnit, node(host, "SS5")});
             state_ = 4;
             show(host);
             timer_ = 0.0f;
@@ -295,7 +295,7 @@ void C2m6Script::on_event(ScriptHost& host, const GameEvent& e) {
     switch (e.kind) {
         case game::EventKind::UnitAwake:                         // 0x927
             logf(host, "C2M6: Terran awake UnitID=%u", e.unit);  // 0x56fc04
-            signal(host, kSignalC2m6Awake, 0, 0, e.unit);
+            signal(host, kSignalC2m6Awake, {0, 0, e.unit});
             break;
         case game::EventKind::SoundFinished:  // 0x1413: der Grollton 0x115 endet mit der Eruption
             if (e.b == 0x115) trigger(host, kC2m6Erupts);
@@ -374,7 +374,7 @@ void C2m6Script::on_frame(ScriptHost& host, double seconds) {
         if (camera_step_ == 1 && camera_ > v.camera_first) {
             camera_step_ = 2;
             camera_ = 0.0f;
-            signal(host, kSignalC2m6Camera, 1, 0, kNoUnit, {}, v.camera_second);
+            signal(host, kSignalC2m6Camera, {1, 0, kNoUnit, {}, v.camera_second});
         } else if (camera_step_ == 2 && camera_ > v.camera_second) {
             camera_step_ = 0;
             trigger(host, kC2m6VolcanoOver);

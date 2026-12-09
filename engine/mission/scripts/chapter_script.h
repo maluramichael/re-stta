@@ -23,6 +23,7 @@
 #include "core/math.h"
 #include "game/events.h"
 #include "game/units/unit.h"
+#include "mission/bughole_messages.h"
 #include "mission/retrieval.h"
 #include "mission/script.h"
 
@@ -122,13 +123,20 @@ protected:
     void start(ScriptHost& host, int id, game::units::UnitId actor = game::units::kNoUnit,
                game::units::UnitId actor2 = game::units::kNoUnit);  // table_instance_new_1f_51ba50
     void stop(ScriptHost& host, int id);
-    void objective(ScriptHost& host, int locale_line) const;  // send_72b_4add70(locale_get_string(Zeile))
+    static void objective(ScriptHost& host, int locale_line);  // send_72b_4add70(locale_get_string(Zeile))
     // Zieltext "%s (%d %s)" (0x56e440) aus Zeile, Zahl und Nachsatz; ohne Locale bleibt die Zeile.
-    void objective_count(ScriptHost& host, int locale_line, int count, int suffix_line) const;
-    static void signal(ScriptHost& host, std::string_view text, int32_t a = 0, int32_t b = 0,
-                       game::units::UnitId unit = game::units::kNoUnit, vec3 pos = {}, float value = 0.0f);
+    static void objective_count(ScriptHost& host, int locale_line, int count, int suffix_line);
+    // Felder einer Marke (ScriptSignal) außer dem Text.
+    struct SignalFields {
+        int32_t a = 0;
+        int32_t b = 0;
+        game::units::UnitId unit = game::units::kNoUnit;
+        vec3 pos;
+        float value = 0.0f;
+    };
+    static void signal(ScriptHost& host, std::string_view text, const SignalFields& fields = {});
     // Nachricht message (kBughole...) an alle Löcher mit der Datei-id.
-    static void bughole(ScriptHost& host, int id, int32_t message, float value = 0.0f, vec3 pos = {});
+    static void bughole(ScriptHost& host, int id, const HoleMessage& message);
     // Rückholzone am Knoten note (Lage aus dem Wegnetz).
     static void zone(ScriptHost& host, RetrievalAction action, std::string_view note, int32_t flags = 0);
     // Uhr der Taktikkarte: Marke mark mit a = 1 (value = Sekunden) beim Start, a = 0 beim Ende; abgelaufen ruft sie
@@ -152,8 +160,14 @@ protected:
     // Einheit zum Strike-Team nehmen (unit_slot_assign_4f1fa0, Flags |= 0x10000000, wählbar und steuerbar).
     static void join_team(ScriptHost& host, game::units::UnitId unit);
     // Neue menschliche Einheit eines Skripts (fn_4f2740, dispatch_113_49ade0).
-    static game::units::UnitId spawn_soldier(ScriptHost& host, int type, vec3 position, float yaw,
-                                             std::string_view label, uint32_t flags);
+    struct SoldierSpec {
+        int type = 0;
+        vec3 position;
+        float yaw = 0.0f;
+        std::string_view label;
+        uint32_t flags = 0;
+    };
+    static game::units::UnitId spawn_soldier(ScriptHost& host, const SoldierSpec& spec);
     // Einsatz beenden (0x924), nur einmal.
     void finish_once(ScriptHost& host, MissionOutcome outcome, std::string_view reason);
     void win(ScriptHost& host);  // 0x924 mit 1, "Mission completed"

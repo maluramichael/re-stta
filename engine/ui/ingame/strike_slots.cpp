@@ -68,11 +68,20 @@ void StrikeSlots::sort_rows(const units::UnitList& list, const StandingSource& s
 }
 
 void StrikeSlots::update(const units::UnitList& list, const StandingSource& standing) {
+    release_missing(list);
+    place_squad(list);
+    place_homeless(list, standing);
+    refresh_presence(list);
+}
+
+void StrikeSlots::release_missing(const units::UnitList& list) {
     // Entfernte Einheiten geben ihren Platz frei.
     for (units::UnitId& id : holder_)
         if (id != units::kNoUnit && !list.find(id)) id = units::kNoUnit;
     std::erase_if(homeless_, [&](units::UnitId id) { return !list.find(id); });
+}
 
+void StrikeSlots::place_squad(const units::UnitList& list) {
     // Zuerst der Zug auf seine Plätze; wer dort zu früh saß, sucht sich unten einen neuen.
     list.for_each([&](const units::Unit& u) {
         const int place = mission::strike_team_place(u);
@@ -82,6 +91,9 @@ void StrikeSlots::update(const units::UnitList& list, const StandingSource& stan
         holder_[i] = u.id;
         joined_[i] = false;
     });
+}
+
+void StrikeSlots::place_homeless(const units::UnitList& list, const StandingSource& standing) {
     // Dann alle ohne Platz in der Reihenfolge der Kennungen.
     list.for_each([&](const units::Unit& u) {
         if (!member(u) || !u.alive() || place_of(u.id) >= 0) return;
@@ -99,7 +111,9 @@ void StrikeSlots::update(const units::UnitList& list, const StandingSource& stan
                   existing ? "angeschlossen" : "neu im Team");
         if (existing) sort_rows(list, standing);
     });
+}
 
+void StrikeSlots::refresh_presence(const units::UnitList& list) {
     present_.fill(units::kNoUnit);
     fallen_.fill(units::kNoUnit);
     for (size_t i = 0; i < holder_.size(); ++i) {

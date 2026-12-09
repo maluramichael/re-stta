@@ -112,7 +112,8 @@ std::vector<std::string> Showcase::overlay(int helps) const {
 }
 
 void draw_showcase_lines(ui::Canvas& canvas, const ui::TextRenderer& text, std::span<const std::string> lines,
-                         int width, int height) {
+                         const ShowcaseArea& area) {
+    const int width = area.width, height = area.height;
     if (lines.empty()) return;
     constexpr ui::FontId kFont = ui::FontId::TextBlocks;
     const int scale = std::max(1, height / 480);

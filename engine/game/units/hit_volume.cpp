@@ -117,7 +117,9 @@ vec3 world_to_unit_model(vec3 p, vec3 position, float yaw) {
     return {c * d.x + s * d.y, -s * d.x + c * d.y, d.z};
 }
 
-std::optional<float> segment_cylinder(vec3 a, vec3 b, vec3 c, float r, float z0, float z1) {
+std::optional<float> segment_cylinder(vec3 a, vec3 b, const Cylinder& cylinder) {
+    const vec3 c = cylinder.centre;
+    const float r = cylinder.radius, z0 = cylinder.z0, z1 = cylinder.z1;
     const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const float fx = a.x - c.x, fy = a.y - c.y;
     float t0 = 0.0f, t1 = 1.0f;

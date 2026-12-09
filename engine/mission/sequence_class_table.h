@@ -82,9 +82,9 @@ struct SequenceCommandEntry {
     std::string_view name;  // Name in der Paartabelle der Exe
     int32_t value = 0;      // Wert in der Paartabelle (Fall der Nachricht 0xc14)
     SequenceAction action = SequenceAction::None;
-    int32_t sound = -1;       // Ton (Effekttabelle wie ScriptHost::play_effect), -1 ohne
-    int32_t message = 0;      // Nachricht an die Mission (Message, DropshipLanded 0x915, BoatLanded 0x917), 0 ohne
-    std::string_view text{};  // Modellpfad (CreateModel), Komponente (BindFixed, ReleaseFixed), Label (DoorOpen)
+    int32_t sound = -1;     // Ton (Effekttabelle wie ScriptHost::play_effect), -1 ohne
+    int32_t message = 0;    // Nachricht an die Mission (Message, DropshipLanded 0x915, BoatLanded 0x917), 0 ohne
+    std::string_view text;  // Modellpfad (CreateModel), Komponente (BindFixed, ReleaseFixed), Label (DoorOpen)
     const SequenceCollapseData* collapse = nullptr;  // nur Collapse
 };
 
@@ -112,12 +112,12 @@ inline constexpr uint8_t kStepOpen = 0x8;   // Tür beim Anlegen offen (0x23b)
 
 struct SequenceStep {
     SequenceStepKind kind = SequenceStepKind::Message;
-    std::string_view component{};    // Name des Eintrags der Sequenz; "@": Komponente des Befehls 7; leer ohne
+    std::string_view component;      // Name des Eintrags der Sequenz; "@": Komponente des Befehls 7; leer ohne
     uint32_t component_address = 0;  // Zeichenkette in der Exe (Datentest), 0 ohne
     int32_t message = 0;             // Nachricht an die Mission, 0 ohne
     int32_t b = 0;                   // zweites Argument (Rolle, Platz) bzw. Nummer des Darstellers
     int32_t type = -1;               // Typ im Typkatalog, -1 ohne
-    std::string_view model{};        // Modellpfad (Spawn ohne Typ)
+    std::string_view model;          // Modellpfad (Spawn ohne Typ)
     uint32_t model_address = 0;
     uint8_t flags = 0;              // kStep...
     vec3 position{};                // feste Lage (SpawnAt, Sound, Order)
@@ -135,15 +135,15 @@ struct SequenceClassEntry {
     uint32_t code = 0;           // Funktion mit den Fällen von 0xc14 (bei *M- und Farm-Klassen die Grundklasse)
     uint32_t code_size = 0;      // Größe von code in Byte (Datentest: Nummern im Code)
     uint32_t table_address = 0;  // Paartabelle (Name, Wert), 0 ohne
-    std::span<const SequenceCommandEntry> commands{};  // in Reihenfolge der Paartabelle
-    std::string_view model{};                          // Modell der Klasse (Export/Pows/...), leer ohne
+    std::span<const SequenceCommandEntry> commands;  // in Reihenfolge der Paartabelle
+    std::string_view model;                          // Modell der Klasse (Export/Pows/...), leer ohne
     uint32_t model_address = 0;
-    std::string_view init_object{};  // Objekt, das Nachricht 1 sucht oder anlegt (0xc19), leer ohne
+    std::string_view init_object;  // Objekt, das Nachricht 1 sucht oder anlegt (0xc19), leer ohne
     uint32_t init_object_address = 0;
-    bool remove_at_end = false;            // Nachricht 2 gibt das Modell frei (Ende der Sequenz, Die), außer NotDestroy
-    bool dropship = false;                 // Landungsschiff: DropshipDone beim Entfernen des Modells (vermutet)
-    std::span<const SequenceStep> init{};  // Nachricht 1 in dieser Reihenfolge
-    std::span<const SequenceStep> end{};   // Ende der Sequenz (nicht bei SequenceStop)
+    bool remove_at_end = false;          // Nachricht 2 gibt das Modell frei (Ende der Sequenz, Die), außer NotDestroy
+    bool dropship = false;               // Landungsschiff: DropshipDone beim Entfernen des Modells (vermutet)
+    std::span<const SequenceStep> init;  // Nachricht 1 in dieser Reihenfolge
+    std::span<const SequenceStep> end;   // Ende der Sequenz (nicht bei SequenceStop)
 };
 
 // Binden an Einträge einer laufenden Sequenz durch das Missionsskript (table_entry_by_name_51bb70 im Skript, in
@@ -178,8 +178,12 @@ class SequenceCollapses {
 public:
     // Einsturz der Struktur structure und Trümmer nach data beginnen. hooks.map_structure leer: kein Einsturz,
     // hooks.rng leer: keine Trümmer (je eine Logzeile).
-    void start(game::units::UnitList& units, const SequencePlayer::Hooks& hooks, game::units::UnitId structure,
-               const SequenceCollapseData& data, uint64_t tick);
+    struct Collapse {
+        game::units::UnitId structure;
+        const SequenceCollapseData& data;
+        uint64_t tick;
+    };
+    void start(game::units::UnitList& units, const SequencePlayer::Hooks& hooks, const Collapse& collapse);
     // Je Tick: Einsturz beenden (zerstörtes Kartenobjekt zeigen, Modell weg), Trümmer fliegen, prallen, liegen.
     void tick(game::units::UnitList& units, const SequencePlayer::Hooks& hooks, double seconds, uint64_t tick);
     size_t walls() const { return walls_.size(); }  // laufende Einstürze
@@ -187,6 +191,10 @@ public:
     std::vector<std::string> debug_lines(const game::units::UnitList& units) const;
 
 private:
+    void start_wall(game::units::UnitList& units, const SequencePlayer::Hooks& hooks, const Collapse& collapse);
+    void throw_debris(game::units::UnitList& units, const SequencePlayer::Hooks& hooks,
+                      const SequenceCollapseData& data);
+
     struct Wall {
         game::units::UnitId structure = game::units::kNoUnit;
         game::units::UnitId model = game::units::kNoUnit;

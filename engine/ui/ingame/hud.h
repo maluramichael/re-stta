@@ -303,7 +303,7 @@ public:
     // HudSlot, CancelCommand, HudMessage715. true, wenn die Aktion dem HUD gehört.
     bool on_action(const input::ActionEvent& e, HudContext& ctx);
     // Nach Phase D: Einheitenleiste, Knopfzustände, Zielzeile, Sprechkopf aus dem Stand des Einsatzes.
-    void update(const game::units::UnitList& units, const mission::MissionStatus& status);
+    void update(const game::units::UnitList& list, const mission::MissionStatus& status);
 
     // Liegt (x, y) über einem sichtbaren Rahmen des HUD (point_hit_47f430 prüft die Rechtecke der Tafeln)? Klicks dort
     // gehen an das HUD, nicht an die Karte.
@@ -318,7 +318,7 @@ public:
     void issue(const mission::Command& cmd, HudContext& ctx, std::string_view how);
 
     // ---------------------------------------------------------------- Zeichnen
-    void draw(Canvas& canvas, const TextRenderer& text) const;
+    void draw(Canvas& screen, const TextRenderer& text) const;
 
     // ---------------------------------------------------------------- Abfragen, Debug
     const UiRoot& ui() const { return ui_; }

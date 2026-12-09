@@ -951,7 +951,7 @@ struct SequencePlayer::Impl {
                 if (!w.empty()) take_camera(s, o, w.front());
                 break;
             case SequenceAction::Collapse:
-                if (e.collapse) collapses.start(units, hooks, s.args[0], *e.collapse, tick);
+                if (e.collapse) collapses.start(units, hooks, {s.args[0], *e.collapse, tick});
                 break;
             case SequenceAction::Message:
                 push_message(e.message, 0, s.comps[ci].bound, where, cmd_name);

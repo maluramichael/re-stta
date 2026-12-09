@@ -69,7 +69,7 @@ void C2m1Script::on_create(ScriptHost& host) {
     bishop_ = host.spawn(bishop);
     if (Unit* u = host.units().find(bishop_)) u->kind = UnitKind::Soldier;
     start(host, kC2m1SeqDropShip, bishop_);
-    for (int id = 1; id <= 4; ++id) one_hole(host, id, kBugholeDeactivate);
+    for (int id = 1; id <= 4; ++id) one_hole(host, id, {kBugholeDeactivate});
     for (const auto& names : kDoorNodes)
         for (const std::string_view n : names) block_node(host, n, true);
 }
@@ -93,7 +93,7 @@ void C2m1Script::join_bishop(ScriptHost& host) {
         u->flags &= ~kBishopOutOfTeam;
         u->flags |= game::units::UnitStrikeTeam;
     }
-    signal(host, kSignalC2m1Unit, 0, 0x27e, bishop_);
+    signal(host, kSignalC2m1Unit, {0, 0x27e, bishop_});
     play(host, 0);
     objective(host, c2m1_values().objective_start);
     vec3 ss2 = node(host, "SS2");
@@ -178,7 +178,7 @@ void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         bool& done = one ? stb1_ : stb2_;
         if (done || state_ != 5) return;
         done = true;
-        signal(host, kSignalC2m1Unit, 0, 0x31b, tankers_[one ? 1 : 0]);
+        signal(host, kSignalC2m1Unit, {0, 0x31b, tankers_[one ? 1 : 0]});
         bugs_move(host, "SS3", 300.0f);  // grid_visit_radius300_4cfe60 (0x32c)
     }
 }
@@ -188,7 +188,7 @@ void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
 void C2m1Script::door_command(ScriptHost& host, int i, bool open) {
     if (!doors_[static_cast<size_t>(i)].command(open, kC2DoorSeconds)) return;
     const vec3 pos = i == 0 ? c2m1_values().main_door : c2m1_values().doors[static_cast<size_t>(i - 1)];
-    signal(host, kSignalC2m1Door, i, open ? 0x23b : 0x23c, kNoUnit, pos);
+    signal(host, kSignalC2m1Door, {i, open ? 0x23b : 0x23c, kNoUnit, pos});
     if (!open && i > 0)  // 0x922 beim Beginn des Schließens
         for (const std::string_view n : kDoorNodes[static_cast<size_t>(i - 1)]) block_node(host, n, true);
 }
@@ -221,7 +221,7 @@ void C2m1Script::door_destroyed(ScriptHost& host, int i) {
     if (d.state == C2Door::State::Destroyed) return;
     d.state = C2Door::State::Destroyed;
     const vec3 pos = c2m1_values().doors[static_cast<size_t>(i - 1)];
-    signal(host, kSignalC2m1Door, i, 0x23e, kNoUnit, pos);
+    signal(host, kSignalC2m1Door, {i, 0x23e, kNoUnit, pos});
     host.play_effect(c2m1_values().door_effect, pos);
     bugs_move(host, "SS3");
     enter_ss3_state(host);
@@ -294,11 +294,11 @@ void C2m1Script::mound_destroyed(ScriptHost& host, int index, vec3 pos) {
     C2Door& d = doors_[static_cast<size_t>(index + 1)];
     if (d.state != C2Door::State::Destroyed) {
         d.usable = true;
-        signal(host, kSignalC2m1Door, index + 1, 0x241, kNoUnit, v.doors[static_cast<size_t>(index)]);
+        signal(host, kSignalC2m1Door, {index + 1, 0x241, kNoUnit, v.doors[static_cast<size_t>(index)]});
     }
     host.units().for_each([&](const Unit& u) {
         if (u.alive() && u.type == static_cast<game::units::TypeId>(v.twin_type) && distance(u.position, pos) <= 15.0f)
-            signal(host, kSignalC2m1Turret, 0, 0x1c1e, u.id);
+            signal(host, kSignalC2m1Turret, {0, 0x1c1e, u.id});
     });
 }
 
@@ -314,8 +314,8 @@ void C2m1Script::second_wave(ScriptHost& host, int variant) {
     wave_ = 5;
     timer_ = 0.0f;
     bugs_move(host, variant_node());
-    one_hole(host, 1, kBugholeActivate);
-    one_hole(host, 2, kBugholeActivate);
+    one_hole(host, 1, {kBugholeActivate});
+    one_hole(host, 2, {kBugholeActivate});
 }
 
 void C2m1Script::third_wave(ScriptHost& host) {
@@ -323,14 +323,14 @@ void C2m1Script::third_wave(ScriptHost& host) {
     wave_ = 6;
     timer_ = 0.0f;
     for (int id = 1; id <= 4; ++id) {
-        one_hole(host, id, kBugholeActivate);
-        one_hole(host, id, kBugholeCount, 20.0f);
-        one_hole(host, id, kBugholeInterval, 1000.0f);
-        one_hole(host, id, kBugholeWake);
+        one_hole(host, id, {kBugholeActivate});
+        one_hole(host, id, {kBugholeCount, 20.0f});
+        one_hole(host, id, {kBugholeInterval, 1000.0f});
+        one_hole(host, id, {kBugholeWake});
     }
     for (int id = 10; id <= 12; ++id) {
-        one_hole(host, id, kBugholeWake);
-        one_hole(host, id, kBugholeActivate);
+        one_hole(host, id, {kBugholeWake});
+        one_hole(host, id, {kBugholeActivate});
     }
     bugs_move(host, variant_node());
 }
@@ -346,20 +346,20 @@ void C2m1Script::fourth_wave(ScriptHost& host) {
         req.position = v.tankers[i];
         req.yaw = v.tanker_yaw[i];
         tankers_[i] = host.spawn(req);
-        signal(host, kSignalC2m1Unit, 4, 0x319, tankers_[i]);
+        signal(host, kSignalC2m1Unit, {4, 0x319, tankers_[i]});
     }
     for (int id = 1; id <= 2; ++id) {
-        one_hole(host, id, kBugholeActivate);
-        one_hole(host, id, kBugholeCount, 15.0f);
-        one_hole(host, id, kBugholeInterval, 4000.0f);
-        one_hole(host, id, kBugholeWake);
+        one_hole(host, id, {kBugholeActivate});
+        one_hole(host, id, {kBugholeCount, 15.0f});
+        one_hole(host, id, {kBugholeInterval, 4000.0f});
+        one_hole(host, id, {kBugholeWake});
     }
-    one_hole(host, 3, kBugholeActivate);
-    one_hole(host, 4, kBugholeActivate);
+    one_hole(host, 3, {kBugholeActivate});
+    one_hole(host, 4, {kBugholeActivate});
     // ORIGINAL: Der Zweig für Loch 7 (+0x2b0) schickt seine Nachrichten noch einmal an Loch 6 (+0x2ac).
     for (const int id : {5, 6, 6, 8, 9}) {
-        one_hole(host, id, kBugholeWake);
-        one_hole(host, id, kBugholeActivate);
+        one_hole(host, id, {kBugholeWake});
+        one_hole(host, id, {kBugholeActivate});
     }
 }
 
@@ -459,8 +459,8 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
             }
             if (bridge_time_[b] > v.bridge_melt[b] && !bridge_melted_[b]) {
                 bridge_melted_[b] = true;
-                signal(host, kSignalC2m1Bridge, static_cast<int32_t>(b) + 1);
-                signal(host, kSignalC2m1Unit, 0, 0x31b, tankers_[1 - b]);
+                signal(host, kSignalC2m1Bridge, {static_cast<int32_t>(b) + 1});
+                signal(host, kSignalC2m1Unit, {0, 0x31b, tankers_[1 - b]});
                 host.play_effect(v.bridge_effect[b], v.bridge_sound[b]);
             }
         }
@@ -475,7 +475,7 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
         nuke_left_ -= dt;
         constexpr std::array<float, 5> kSteps = {15.0f, 13.0f, 11.0f, 9.0f, 7.0f};
         while (nuke_step_ < 5 && nuke_left_ < kSteps[static_cast<size_t>(nuke_step_)]) {
-            signal(host, kSignalC2m1Nuke, nuke_step_, 0, kNoUnit, v.nuke_centre, 150.0f);
+            signal(host, kSignalC2m1Nuke, {nuke_step_, 0, kNoUnit, v.nuke_centre, 150.0f});
             ++nuke_step_;
         }
     }
@@ -485,18 +485,18 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
     } else if (wave_ == 5 && wave_pending_ && timer_ > v.wave2_seconds) {
         wave_ = 3;
         wave_pending_ = false;
-        one_hole(host, 1, kBugholeDeactivate);
-        one_hole(host, 2, kBugholeDeactivate);
+        one_hole(host, 1, {kBugholeDeactivate});
+        one_hole(host, 2, {kBugholeDeactivate});
     } else if (wave_ == 6 && wave_pending_ && timer_ > v.wave3_seconds) {
         bugs_move(host, "SS3");
         wave_ = 3;
         wave_pending_ = false;
-        for (int id = 1; id <= 4; ++id) one_hole(host, id, kBugholeDeactivate);
-        one_hole(host, 11, kBugholeTankerTo, 0.0f, node(host, "SS13"));  // das Tankerloch schickt seinen Tanker
+        for (int id = 1; id <= 4; ++id) one_hole(host, id, {kBugholeDeactivate});
+        one_hole(host, 11, {kBugholeTankerTo, 0.0f, node(host, "SS13")});  // das Tankerloch schickt seinen Tanker
     } else if (wave_ == 7 && wave_pending_) {
         wave_ = 3;
         wave_pending_ = false;
-        for (int id = 1; id <= 4; ++id) one_hole(host, id, kBugholeDeactivate);
+        for (int id = 1; id <= 4; ++id) one_hole(host, id, {kBugholeDeactivate});
         bugs_move(host, "SS3", 300.0f);
     } else if (wave_ == 0xc) {
         wave_ = 3;
@@ -508,16 +508,16 @@ void C2m1Script::on_frame(ScriptHost& host, double seconds) {
 
 // computer_register_units_352_4ce980 merkt je Datei-id ein Loch (+0x294 + id * 4), das spätere überschreibt das
 // frühere (c2m1 hat unter den Ids 6, 10 und 12 mehrere Knoten); alle Nachrichten des Skripts gehen nur dorthin.
-void C2m1Script::one_hole(ScriptHost& host, int id, int32_t message, float value, vec3 pos) {
-    bughole(host, id, message | kBugholeOnlyLast, value, pos);
+void C2m1Script::one_hole(ScriptHost& host, int id, const HoleMessage& message) {
+    bughole(host, id, {message.what | kBugholeOnlyLast, message.value, message.pos});
 }
 
 void C2m1Script::bugs_move(ScriptHost& host, std::string_view note, float radius) {
-    signal(host, kSignalC2m1BugsMove, static_cast<int32_t>(radius), 0, kNoUnit, node(host, note));
+    signal(host, kSignalC2m1BugsMove, {static_cast<int32_t>(radius), 0, kNoUnit, node(host, note)});
 }
 
 void C2m1Script::icon(ScriptHost& host, int slot, bool on, vec3 pos) {
-    signal(host, kSignalC2m1Icon, slot, on ? 1 : 0, kNoUnit, pos);
+    signal(host, kSignalC2m1Icon, {slot, on ? 1 : 0, kNoUnit, pos});
 }
 
 std::string C2m1Script::state_lines() const {

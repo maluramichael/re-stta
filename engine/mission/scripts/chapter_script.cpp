@@ -40,7 +40,7 @@ void ChapterScript::tick(ScriptHost& host, double seconds) {
         countdown_ -= seconds;
         if (countdown_ < 0.0) {
             countdown_ = -1.0;
-            signal(host, countdown_mark_, 0);
+            signal(host, countdown_mark_, {0});
             on_countdown(host);
         }
     }
@@ -120,7 +120,7 @@ std::string ChapterScript::dialogue_name(int number) const {
 
 void ChapterScript::logf(ScriptHost& host, const char* fmt, ...) {
     char buf[256];
-    va_list ap;
+    va_list ap;  // NOLINT(cppcoreguidelines-init-variables): va_start setzt es
     va_start(ap, fmt);
     std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
@@ -152,11 +152,11 @@ void ChapterScript::stop(ScriptHost& host, int id) {
     host.events().push(EventKind::SequenceStop, kNoUnit, kNoUnit, id);
 }
 
-void ChapterScript::objective(ScriptHost& host, int locale_line) const {
+void ChapterScript::objective(ScriptHost& host, int locale_line) {
     host.show_objective(locale_line);
 }
 
-void ChapterScript::objective_count(ScriptHost& host, int locale_line, int count, int suffix_line) const {
+void ChapterScript::objective_count(ScriptHost& host, int locale_line, int count, int suffix_line) {
     const std::string head = host.locale_text(locale_line);
     if (head.empty()) {
         host.show_objective(locale_line);
@@ -166,26 +166,25 @@ void ChapterScript::objective_count(ScriptHost& host, int locale_line, int count
     host.show_objective_text(head + " (" + std::to_string(count) + " " + host.locale_text(suffix_line) + ")");
 }
 
-void ChapterScript::signal(ScriptHost& host, std::string_view text, int32_t a, int32_t b, UnitId unit, vec3 pos,
-                           float value) {
+void ChapterScript::signal(ScriptHost& host, std::string_view text, const SignalFields& fields) {
     GameEvent e;
     e.kind = EventKind::ScriptSignal;
     e.text = std::string(text);
-    e.a = a;
-    e.b = b;
-    e.unit = unit;
-    e.pos = pos;
-    e.value = value;
+    e.a = fields.a;
+    e.b = fields.b;
+    e.unit = fields.unit;
+    e.pos = fields.pos;
+    e.value = fields.value;
     host.events().push(std::move(e));
 }
 
-void ChapterScript::bughole(ScriptHost& host, int id, int32_t message, float value, vec3 pos) {
+void ChapterScript::bughole(ScriptHost& host, int id, const HoleMessage& message) {
     GameEvent e;
     e.kind = EventKind::BugholeControl;
     e.a = id;
-    e.b = message;
-    e.value = value;
-    e.pos = pos;
+    e.b = message.what;
+    e.value = message.value;
+    e.pos = message.pos;
     host.events().push(std::move(e));
 }
 
@@ -196,13 +195,13 @@ void ChapterScript::zone(ScriptHost& host, RetrievalAction action, std::string_v
 void ChapterScript::countdown_start(ScriptHost& host, double seconds, std::string_view mark) {
     countdown_ = seconds;
     countdown_mark_ = std::string(mark);
-    signal(host, mark, 1, 0, kNoUnit, {}, static_cast<float>(seconds));
+    signal(host, mark, {1, 0, kNoUnit, {}, static_cast<float>(seconds)});
 }
 
 void ChapterScript::countdown_stop(ScriptHost& host, std::string_view mark) {
     if (countdown_ < 0.0) return;
     countdown_ = -1.0;
-    signal(host, mark, 0);
+    signal(host, mark, {0});
 }
 
 void ChapterScript::block_node(ScriptHost& host, std::string_view note, bool blocked) {
@@ -267,15 +266,14 @@ void ChapterScript::join_team(ScriptHost& host, UnitId unit) {
     u->flags |= game::units::UnitStrikeTeam;
 }
 
-UnitId ChapterScript::spawn_soldier(ScriptHost& host, int type, vec3 position, float yaw, std::string_view label,
-                                    uint32_t flags) {
+UnitId ChapterScript::spawn_soldier(ScriptHost& host, const SoldierSpec& spec) {
     SpawnRequest req;
-    req.type = static_cast<TypeId>(type);
+    req.type = static_cast<TypeId>(spec.type);
     req.side = Side::Human;
-    req.position = position;
-    req.yaw = yaw;
-    req.label = std::string(label);
-    req.flags = flags;
+    req.position = spec.position;
+    req.yaw = spec.yaw;
+    req.label = std::string(spec.label);
+    req.flags = spec.flags;
     const UnitId id = host.spawn(req);
     if (Unit* u = host.units().find(id)) u->kind = UnitKind::Soldier;
     return id;

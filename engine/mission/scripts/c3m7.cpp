@@ -36,8 +36,8 @@ void C3m7Script::on_create(ScriptHost& host) {
         }
     });
     count_bombs(host);
-    signal(host, game::kSignalNovaBombHold, 1);
-    signal(host, kSignalC3m7Queen, 0);
+    signal(host, game::kSignalNovaBombHold, {1});
+    signal(host, kSignalC3m7Queen, {0});
     zone(host, RetrievalAction::Create, kC3m7NodeRZone, kRetrievalZoneCall | kRetrievalZoneWalkIn);
     host.play_music(v.level_music);
     start(host, kC3m7SeqIntro);
@@ -59,7 +59,7 @@ void C3m7Script::count_bombs(ScriptHost& host) {
     if (first != kNoUnit && !stocked && bombs_ < kC3m7Points) {  // ABWEICHUNG, siehe Kopf
         carried_[first] += kC3m7Points - bombs_;
         bombs_ = kC3m7Points;
-        signal(host, game::kSignalNovaBombStock, carried_[first], 0, first);
+        signal(host, game::kSignalNovaBombStock, {carried_[first], 0, first});
         host.log("C3M7: Pflichtzahl der Nova-Bomben ergänzt");
     }
 }
@@ -82,7 +82,7 @@ void C3m7Script::on_sequence_end(ScriptHost& host, int id) {
     const C3m7Values& v = c3m7_values();
     for (int i = 0; i < kC3m7Points; ++i)
         if (!planted_[static_cast<size_t>(i)])
-            signal(host, kSignalC3m7Marker, i, 1, kNoUnit, v.bomb_points[static_cast<size_t>(i)]);
+            signal(host, kSignalC3m7Marker, {i, 1, kNoUnit, v.bomb_points[static_cast<size_t>(i)]});
 }
 
 void C3m7Script::on_event(ScriptHost& host, const GameEvent& e) {
@@ -124,7 +124,7 @@ void C3m7Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         if (seen_ss2_) return;
         seen_ss2_ = true;
         play(host, kC3m7Ss2);
-        if (const auto p = host.node_position(kC3m7NodeFake)) signal(host, kSignalC3m7Marker, 6, 1, kNoUnit, *p);
+        if (const auto p = host.node_position(kC3m7NodeFake)) signal(host, kSignalC3m7Marker, {6, 1, kNoUnit, *p});
     } else if (is(note, kC3m7NodeSs3)) {
         if (seen_ss3_ || sequence_running(kC3m7SeqIntro)) return;
         seen_ss3_ = true;
@@ -133,15 +133,15 @@ void C3m7Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
         std::optional<vec3> at;
         if (const auto look = host.camera_look()) at = look->eye;
         host.play_effect(v.queen_sound + 2, at);  // 0x2b4
-        signal(host, kSignalC3m7Queen, 1);
+        signal(host, kSignalC3m7Queen, {1});
         section_ = 1;
         host.show_objective(v.queen_line);
-        if (const auto p = host.node_position(kC3m7NodeQueen)) signal(host, kSignalC3m7Swarm, 0x317, 0, kNoUnit, *p);
+        if (const auto p = host.node_position(kC3m7NodeQueen)) signal(host, kSignalC3m7Swarm, {0x317, 0, kNoUnit, *p});
     } else if (is(note, kC3m7NodeFake)) {
         if (seen_fake_) return;
         seen_fake_ = true;
         host.log("Unit entering SS5!");  // 0x57a64c
-        signal(host, kSignalC3m7Marker, 6, 0);
+        signal(host, kSignalC3m7Marker, {6, 0});
     } else if (is(note, kC3m7NodeRZone) && section_ == 2) {
         host.play_effect(v.retrieval_sound, unit.position);
     }
@@ -159,11 +159,11 @@ void C3m7Script::on_bomb(ScriptHost& host, vec3 where) {
         hit = true;
         --needed_;
         --bombs_;
-        signal(host, kSignalC3m7Marker, i, 0);
+        signal(host, kSignalC3m7Marker, {i, 0});
         if (needed_ == 0) {
             section_ = 2;
             zone(host, RetrievalAction::Activate, kC3m7NodeRZone);
-            signal(host, kSignalC3m7Marker, 6, 0);
+            signal(host, kSignalC3m7Marker, {6, 0});
             play(host, kC3m7AllPlanted);
             host.show_objective(v.planted_line);
         } else if (needed_ == 1) {
@@ -219,8 +219,8 @@ void C3m7Script::on_frame(ScriptHost& host, double seconds) {
                         near = true;
                 });
                 if (!near) continue;
-                bughole(host, i + 1, kBugholeWake);  // die Löcher mit Datei-id i + 1
-                bughole(host, i + 1, kBugholeActivate);
+                bughole(host, i + 1, {kBugholeWake});  // die Löcher mit Datei-id i + 1
+                bughole(host, i + 1, {kBugholeActivate});
                 b = kNoUnit;
                 alarm_time_ = 0.0f;
             }

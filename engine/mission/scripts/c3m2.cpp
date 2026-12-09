@@ -42,7 +42,7 @@ void C3m2Script::on_create(ScriptHost& host) {
         if (u.side == Side::Computer && static_cast<int>(u.type) == c3m2_values().brain_type && n < brains_.size())
             brains_[n++] = u.id;
     });
-    signal(host, kSignalC3m2Gate, 0);
+    signal(host, kSignalC3m2Gate, {0});
     spawn_interval_ = next_interval(host);
 }
 
@@ -70,8 +70,8 @@ void C3m2Script::on_event(ScriptHost& host, const GameEvent& e) {
 
 void C3m2Script::on_killed(ScriptHost& host, const GameEvent& e, const Unit* u) {
     for (UnitId& b : brains_)
-        if (b != kNoUnit && b == e.unit) b = kNoUnit;                         // 0x91c
-    if (e.a == c3m2_values().egg_type) bughole(host, 0, kBugholeDeactivate);  // 0x91b
+        if (b != kNoUnit && b == e.unit) b = kNoUnit;                           // 0x91c
+    if (e.a == c3m2_values().egg_type) bughole(host, 0, {kBugholeDeactivate});  // 0x91b
     if (u && u->side == Side::Computer && u->kind == UnitKind::Bug) on_bug_killed(host, e.unit, e.a);
 }
 
@@ -99,11 +99,11 @@ void C3m2Script::on_temple(ScriptHost& host, int island) {
     const C3m2Island& t = c3m2_islands()[static_cast<size_t>(island)];
     const C3m2Values& v = c3m2_values();
     const uint32_t all = kC3m2BitTemple1 | (kC3m2BitTemple1 << 1) | (kC3m2BitTemple1 << 2);
-    if ((bits_ & all) == all) signal(host, kSignalC3m2Gate, 1);
+    if ((bits_ & all) == all) signal(host, kSignalC3m2Gate, {1});
     const std::optional<vec3> at = host.node_position(t.temple);
     host.play_effect(t.gong_effect, at);
     host.play_effect(v.gong_common_effect, at);
-    for (const vec3& flame : t.flames) signal(host, kSignalC3m2Flames, island, 0, kNoUnit, flame);
+    for (const vec3& flame : t.flames) signal(host, kSignalC3m2Flames, {island, 0, kNoUnit, flame});
     state_ = 3 + island;  // ohne c3m2_change_state_4d6d30, also ohne Logzeile
     // Der Teleporter der Insel (TP2, TP5, TP8) leuchtet einmal auf.
     on_teleporter(host, 2 + 3 * island, 0);
@@ -116,7 +116,7 @@ void C3m2Script::on_teleporter(ScriptHost& host, int number, int colour) {
     seen = true;
     const vec3 at = host.node_position(teleporter_note(number)).value_or(vec3{});
     host.play_effect(c3m2_values().teleport_effect, at);
-    signal(host, kSignalC3m2Teleport, number, colour, kNoUnit, at);
+    signal(host, kSignalC3m2Teleport, {number, colour, kNoUnit, at});
 }
 
 // 0x91c: Bug in der Nähe eines Tempels getötet -> zweimal in die Nachschubliste, seine Insel liefert.

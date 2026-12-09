@@ -56,13 +56,13 @@ void C2m7Script::on_create(ScriptHost& host) {
     if (rippon_ != kNoUnit) logf(host, "C2M7: Found Rippon UnitID=%u", rippon_);
     block_node(host, "Pen1", true);
     block_node(host, "Pen2", true);
-    signal(host, kSignalC2m7Zombies, 0);
+    signal(host, kSignalC2m7Zombies, {0});
     icon(host, 0, true);
     zone(host, RetrievalAction::Create, "RZone", kRetrievalZoneCall);
 
     // mission_setup_computer_bishop_4c2160. Bishop wartet verborgen bis zum Ausstieg.
-    bishop_ = spawn_soldier(host, v.bishop_type, node(host, "Drop"), 0.0f, "Alexander Bishop",
-                            kBusy | game::units::UnitHidden | game::units::UnitInvulnerable);
+    bishop_ = spawn_soldier(host, {v.bishop_type, node(host, "Drop"), 0.0f, "Alexander Bishop",
+                                   kBusy | game::units::UnitHidden | game::units::UnitInvulnerable});
     for (size_t i = 0; i < bombers_.size(); ++i)
         bombers_[i] = spawn_bug(host, v.bomber_type, v.bombers[i], "Bomber", game::units::UnitScripted);
     (void)spawn_bug(host, v.bridge_type, v.bridge, "Bridge", game::units::UnitNoSelect);
@@ -71,7 +71,7 @@ void C2m7Script::on_create(ScriptHost& host) {
         const vec3 at = {pen.x + static_cast<float>(i * 3 > 5 ? i * 3 - 6 : i * 3), pen.y + (i * 3 > 5 ? 3.0f : 0.0f),
                          pen.z};
         scientists_[static_cast<size_t>(i)] =
-            spawn_soldier(host, host.rng().next() % 2 ? 0x8d : 0x8c, at, 0.0f, "Scientist", kBusy);
+            spawn_soldier(host, {host.rng().next() % 2 ? 0x8d : 0x8c, at, 0.0f, "Scientist", kBusy});
     }
     storm_at_ = 300.0f + static_cast<float>(host.rng().next() % 180);
     objective(host, v.objective_holland);
@@ -83,7 +83,7 @@ void C2m7Script::on_destroy(ScriptHost& host) {
 }  // 0x571994
 
 void C2m7Script::follow(ScriptHost& host, UnitId unit, float seconds) {
-    signal(host, kSignalC2m7Camera, 0, 0, unit, {}, seconds);
+    signal(host, kSignalC2m7Camera, {0, 0, unit, {}, seconds});
 }
 
 // 0x915 und 0x92c: Dialog SS1, Kamera auf Rippon, Bishop steigt aus, die Zombies wachen auf.
@@ -97,7 +97,7 @@ void C2m7Script::on_landed(ScriptHost& host) {
         u->flags &= ~static_cast<uint32_t>(game::units::UnitHidden | game::units::UnitInvulnerable);
     place_by_leader(host, bishop_);
     join_team(host, bishop_);
-    signal(host, kSignalC2m7Zombies, 1);
+    signal(host, kSignalC2m7Zombies, {1});
 }
 
 void C2m7Script::blow_bridge(ScriptHost& host) {
@@ -137,12 +137,12 @@ void C2m7Script::possess(ScriptHost& host, bool on) {
         host.log("C2M7: Unpossess Bishop()");  // 0x571bb8
     }
     halt(host, bishop_);
-    signal(host, kSignalC2m7Possess, 0, on ? 1 : 0, bishop_);
+    signal(host, kSignalC2m7Possess, {0, on ? 1 : 0, bishop_});
 }
 
 void C2m7Script::boat_leaves(ScriptHost& host) {
     start(host, kC2m7SeqBoatOut);
-    signal(host, kSignalC2m7Boat, 0, 0, kNoUnit, node(host, "Drop"));
+    signal(host, kSignalC2m7Boat, {0, 0, kNoUnit, node(host, "Drop")});
     icon(host, 3, false);
 }
 
@@ -211,7 +211,7 @@ void C2m7Script::on_frame(ScriptHost& host, double seconds) {
             break;
         case 7:
             if (timer_ > 65.0f) {
-                bughole(host, 2, kBugholeWake);  // alle Löcher mit Datei-id 2 (0x34e == 2, in fn_4bffa0)
+                bughole(host, 2, {kBugholeWake});  // alle Löcher mit Datei-id 2 (0x34e == 2, in fn_4bffa0)
                 timer_ = 0.0f;
             }
             break;
@@ -231,14 +231,14 @@ void C2m7Script::on_frame(ScriptHost& host, double seconds) {
                         larvae.push_back(u.id);
                 });
                 for (const UnitId id : larvae) move(host, id, node(host, "Pen2"));
-                signal(host, kSignalC2m7Lasers, 0);
+                signal(host, kSignalC2m7Lasers, {0});
                 icon(host, 3, true);
             }
             break;
         case 9:
             if ((bits_ & kC2m7Sci) && timer_ > 25.0f) {
                 start(host, kC2m7SeqBoatIn);
-                signal(host, kSignalC2m7Boat, 1, 0, kNoUnit, node(host, "Drop"));
+                signal(host, kSignalC2m7Boat, {1, 0, kNoUnit, node(host, "Drop")});
                 for (const UnitId id : scientists_)
                     if (Unit* u = host.units().find(id)) u->flags &= ~static_cast<uint32_t>(game::units::UnitScripted);
                 state_ = 5;
@@ -292,7 +292,7 @@ void C2m7Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
     } else if (is(note, "SS3")) {
         if ((bits_ & kC2m7Ss3) || !(bits_ & kC2m7ZombiesDead)) return;
         host.log("C2M7: Full Tac Map revealed (SS3)");  // 0x57188c
-        signal(host, kSignalC2m7Map, 1);
+        signal(host, kSignalC2m7Map, {1});
         play(host, 2);
         state_ = 8;
         timer_ = 0.0f;

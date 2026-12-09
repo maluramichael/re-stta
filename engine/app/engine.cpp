@@ -1024,7 +1024,7 @@ void Engine::draw_showcase_overlay() {
     // Die Einblendung gehört nicht zu den Texten des Spiels: der Befehl texts und waitfor text sollen sie nie sehen.
     if (debug_) fonts_.set_observer({});
     const render::Display& d = renderer_.display();
-    draw_showcase_lines(canvas_, fonts_, lines, d.logical_width(), d.logical_height());
+    draw_showcase_lines(canvas_, fonts_, lines, {d.logical_width(), d.logical_height()});
     if (debug_) fonts_.set_observer([this](const ui::DrawnText& t) { debug_->record_text(t); });
     renderer_.flush_hud();
 }

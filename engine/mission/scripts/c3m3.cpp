@@ -122,9 +122,9 @@ void C3m3Script::on_create(ScriptHost& host) {
     for (const auto* holes : {&student_holes_, &retrieval_holes_})
         for (const UnitId id : *holes)
             if (const Unit* u = host.units().find(id))
-                signal(host, kSignalC3m3Hole, kC3m3HoleReassign, kC3m3HoleReservedId, id, u->position);
+                signal(host, kSignalC3m3Hole, {kC3m3HoleReassign, kC3m3HoleReservedId, id, u->position});
     host.log("C3M3: Initialise Event icons");
-    signal(host, kSignalC3m3Icon, 0, 1, kNoUnit, host.node_position("SS1").value_or(vec3{}));
+    signal(host, kSignalC3m3Icon, {0, 1, kNoUnit, host.node_position("SS1").value_or(vec3{})});
 }
 
 void C3m3Script::create_units(ScriptHost& host) {
@@ -225,7 +225,7 @@ void C3m3Script::on_node(ScriptHost& host, Unit& u, std::string_view note) {
             if (events_ & kC3m3Rhinos) return;
             if (rhinos_ == 0) {
                 events_ |= kC3m3Rhinos;
-                signal(host, kSignalC3m3Icon, 1, 1);
+                signal(host, kSignalC3m3Icon, {1, 1});
             } else {
                 event(host, kC3m3Rhinos);
             }
@@ -361,11 +361,11 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             break;
         case kC3m3Ss2:
             host.log("C3M3: End dialog C3M3_Dialogue_SS2 ()");
-            signal(host, kSignalC3m3Psi, 0x25a, 0, cheng_);
+            signal(host, kSignalC3m3Psi, {0x25a, 0, cheng_});
             break;
         case kC3m3Ss3:
             host.log("C3M3: End dialog C3M3_Dialogue_SS3 ()");
-            signal(host, kSignalC3m3Icon, 1, 1);
+            signal(host, kSignalC3m3Icon, {1, 1});
             break;
         case kC3m3Ss4:
             host.log("C3M3: End dialog C3M3_Dialogue_SS4 ()");
@@ -384,8 +384,8 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             host.log("C3M3: Enable students");  // 0x4dab40
             for (const UnitId id : students_)
                 if (Unit* u = host.units().find(id)) u->flags &= ~kDormant;
-            signal(host, kSignalC3m3Icon, 2, 1);
-            signal(host, kSignalC3m3Icon, 3, 1);
+            signal(host, kSignalC3m3Icon, {2, 1});
+            signal(host, kSignalC3m3Icon, {3, 1});
             phase_ = 4;
             show_phase(host, 4);
             break;
@@ -398,7 +398,7 @@ void C3m3Script::on_dialogue_end(ScriptHost& host, int dialogue) {
             host.log("C3M3: End dialog C3M3_Dialogue_SS9 ()");
             zone_bits_ |= kC3m3StudentZone;
             door_zone(host, RetrievalAction::Activate, kC3m3DoorStudents);
-            signal(host, kSignalC3m3Icon, 4, 1);
+            signal(host, kSignalC3m3Icon, {4, 1});
             show_phase(host, phase_);
             events_ |= kC3m3TalkDone;
             talk_time_ = 0.0f;
@@ -598,8 +598,8 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M3: Play SS1 dialogue");
             talk(host, kC3m3Ss1);
             host.log("C3M3: Col Cheng deactivates his psychic shield");
-            signal(host, kSignalC3m3Psi, 0x25b, 0, cheng_);
-            signal(host, kSignalC3m3Icon, 0, 0);
+            signal(host, kSignalC3m3Psi, {0x25b, 0, cheng_});
+            signal(host, kSignalC3m3Icon, {0, 0});
             since_ = 0.0f;
             return;
         case kC3m3Unmask:
@@ -635,7 +635,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M3: Egg Fall (SS6)");
             egg_time_ = 0.0f;
             host.play_effect(v.eggfall_sound, v.eggfall_point);
-            signal(host, kSignalC3m3Eggfall, 0, 0, kNoUnit, v.eggfall_point);
+            signal(host, kSignalC3m3Eggfall, {0, 0, kNoUnit, v.eggfall_point});
             since_ = 0.0f;
             return;
         case kC3m3Ss7Said:
@@ -649,8 +649,8 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M3: Arrive at Psychic Academy (SS8)");
             host.log("C3M3: Play SS8 dialogue");
             talk(host, kC3m3Ss8);
-            signal(host, kSignalC3m3Icon, 2, 0);
-            signal(host, kSignalC3m3Icon, 3, 0);
+            signal(host, kSignalC3m3Icon, {2, 0});
+            signal(host, kSignalC3m3Icon, {3, 0});
             since_ = 0.0f;
             return;
         case kC3m3Ss9Said:
@@ -666,7 +666,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             host.log("C3M3: Found Technicians (SS11)");
             host.log("C3M3: Play SS11 dialogue");
             talk(host, kC3m3Ss11);
-            signal(host, kSignalC3m3Icon, 1, 0);
+            signal(host, kSignalC3m3Icon, {1, 0});
             tech_time_ = 0.0f;
             return;
         case kC3m3Ss12Said:
@@ -689,7 +689,7 @@ void C3m3Script::event(ScriptHost& host, uint32_t bit) {
             return;
         case kC3m3StudentBoatOff:
             host.log("C3M3: Student retrieval boat take-off");
-            signal(host, kSignalC3m3Icon, 4, 0);
+            signal(host, kSignalC3m3Icon, {4, 0});
             start(host, kC3m3SeqStudentsOut);
             return;
         case kC3m3TechBoat:
@@ -849,7 +849,7 @@ void C3m3Script::nova(ScriptHost& host) {
         host.log(minute);
         nova_bits_ |= bit;
         host.log(play);
-        signal(host, "c3m3_speech", speech);  // sound_play_dialogue_4f4c30 ohne Sprechkopf
+        signal(host, "c3m3_speech", {speech});  // sound_play_dialogue_4f4c30 ohne Sprechkopf
     };
     say_at(120.0f, 0x4, "C3M3: 2 minutes..,", "C3M3: Play SS10B dialogue", 0x160);
     if (!(bits_ & 0x400) && nova_left <= 110.0f) {
@@ -897,7 +897,7 @@ void C3m3Script::on_countdown(ScriptHost& host) {
         std::optional<vec3> at;
         if (const auto look = host.camera_look()) at = look->eye;
         host.play_effect(c3m3_values().nova_sound, at);
-        signal(host, kSignalC3m3Nova, 2);
+        signal(host, kSignalC3m3Nova, {2});
     }
     if (events_ & kC3m3BoatOff) return;
     host.log("C3M3: Mission failed - time elapsed.");
@@ -912,12 +912,12 @@ void C3m3Script::eggfall(ScriptHost& host, float dt) {
     if (!egg_hit_ && egg_time_ > kEggImpact) {
         egg_hit_ = true;
         host.log("C3M3: Egg fall impact");
-        signal(host, kSignalC3m3Eggfall, 1, 0, kNoUnit, c3m3_values().eggfall_point);
+        signal(host, kSignalC3m3Eggfall, {1, 0, kNoUnit, c3m3_values().eggfall_point});
     }
     if (egg_time_ > kEggEnd) {
         egg_done_ = true;
         host.camera_release();  // camera_control_end_4f1bc0
-        signal(host, kSignalC3m3Eggfall, 2);
+        signal(host, kSignalC3m3Eggfall, {2});
         since_ = 0.0f;
     }
 }
@@ -926,19 +926,19 @@ void C3m3Script::eggfall(ScriptHost& host, float dt) {
 
 void C3m3Script::hole_spawn(ScriptHost& host, UnitId hole, int count, int type) const {
     const Unit* u = host.units().find(hole);
-    if (u && u->alive()) signal(host, kSignalC3m3Hole, 0x341, count, hole, u->position, static_cast<float>(type));
+    if (u && u->alive()) signal(host, kSignalC3m3Hole, {0x341, count, hole, u->position, static_cast<float>(type)});
 }
 
 void C3m3Script::hole_open(ScriptHost& host, UnitId hole) const {
     const Unit* u = host.units().find(hole);
-    if (u) signal(host, kSignalC3m3Hole, 0x342, 0, hole, u->position);
+    if (u) signal(host, kSignalC3m3Hole, {0x342, 0, hole, u->position});
 }
 
 // handles_notify_5b8374_4f1880(Datei-id): jedes Loch mit dieser id bekommt 0x344 und 0x342. Die Sekunden, die die
 // Aufrufer mitgeben, liest die Funktion nicht (handles_notify_49b700 hat nur Tabelle und Schlüssel).
 void C3m3Script::wave(ScriptHost& host, int number) const {
-    bughole(host, number, kBugholeWake);
-    bughole(host, number, kBugholeActivate);
+    bughole(host, number, {kBugholeWake});
+    bughole(host, number, {kBugholeActivate});
 }
 
 std::string C3m3Script::state_lines() const {

@@ -107,7 +107,7 @@ void InternalMenu::build_entries() {
             case SettingKind::Choice: {
                 e.kind = Kind::Choice;
                 std::vector<const char*>& names = name_lists_.emplace_back();
-                for (std::string_view n : text::split(k->choices, '|')) names.push_back(keep(n));
+                for (const std::string_view n : text::split(k->choices, '|')) names.push_back(keep(n));
                 e.names = names.data();
                 e.max = static_cast<int>(names.size()) - 1;
                 for (int i = 0; i <= e.max; ++i)

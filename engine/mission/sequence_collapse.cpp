@@ -91,16 +91,21 @@ std::optional<vec3> set_map_structure(world::World& world, const units::Unit& un
     return vec3{m.m[12], m.m[13], m.m[14]};
 }
 
-void SequenceCollapses::start(units::UnitList& units, const SequencePlayer::Hooks& hooks, units::UnitId structure,
-                              const SequenceCollapseData& data, uint64_t tick) {
+void SequenceCollapses::start(units::UnitList& units, const SequencePlayer::Hooks& hooks, const Collapse& collapse) {
+    start_wall(units, hooks, collapse);
+    throw_debris(units, hooks, collapse.data);
+}
+
+void SequenceCollapses::start_wall(units::UnitList& units, const SequencePlayer::Hooks& hooks,
+                                   const Collapse& collapse) {
     const std::optional<vec3> at =
-        hooks.map_structure ? hooks.map_structure(structure, MapStructureState::Collapsing) : std::nullopt;
+        hooks.map_structure ? hooks.map_structure(collapse.structure, MapStructureState::Collapsing) : std::nullopt;
     if (at) {
         Wall w;
-        w.structure = structure;
-        w.seconds = static_cast<double>(data.model_seconds);
+        w.structure = collapse.structure;
+        w.seconds = collapse.data.model_seconds;
         SpawnRequest req;
-        req.model = std::string(data.model);
+        req.model = std::string(collapse.data.model);
         req.side = units::Side::Computer;
         req.position = *at;
         req.yaw = -kHalfPi;  // ohne Drehung (unit_model_to_world schlägt die Vierteldrehung auf)
@@ -109,13 +114,17 @@ void SequenceCollapses::start(units::UnitList& units, const SequencePlayer::Hook
         if (units::Unit* u = units.find(w.model)) {
             u->place(*at, req.yaw);
             u->radius = 0.0f;
-            u->set_anim(units::UnitAnim::Special, tick);  // Animation 0 "collapse" einmal
+            u->set_anim(units::UnitAnim::Special, collapse.tick);  // Animation 0 "collapse" einmal
         }
         walls_.push_back(w);
         log::info("Wand stürzt ein: %s an (%.1f, %.1f, %.1f)", req.model.c_str(), at->x, at->y, at->z);
     } else {
-        log::info("Sequenz: Einsturz ohne Kartenobjekt (Einheit %u)", structure);
+        log::info("Sequenz: Einsturz ohne Kartenobjekt (Einheit %u)", collapse.structure);
     }
+}
+
+void SequenceCollapses::throw_debris(units::UnitList& units, const SequencePlayer::Hooks& hooks,
+                                     const SequenceCollapseData& data) {
     if (!hooks.rng) {
         log::info("Sequenz: Trümmer ohne Zufall des Einsatzes ausgelassen");
         return;
