@@ -18,6 +18,11 @@
 //   select team|leader|special|rifles|squad:N    Auswahl wie die Tasten und Knöpfe der Leiste
 //   move X,Y [F]  attack X,Y  formation N  behaviour normal|stealth|aggressive|berserk  weapon 1|2  hold  stop
 //                                                Befehle des Spielers an die Auswahl (Weltpunkt in m)
+//   heal|repair|snipe|medevac|airstrike|artillery|microrockets unit:NAME|world:X,Y[,Z]|X,Y
+//   mines X,Y  detonate  cloak                   Spezialaktionen: Taste des Sonderbefehls, dann Klick auf das Ziel
+//   nuke|novabomb 1|2 X,Y  transport X,Y  beacon X,Y  pickup X,Y  squad store|select N
+//   use unit:NAME|world:X,Y,Z  pick unit:NAME [unit:NAME ...]
+//                                                weitere Spielereingaben (app/route_special.h, docs/autopilot.md 14)
 //   wait N                                       N Bilder bzw. im Zeitraffer Ticks warten
 //   waitfor text "X" [T] | waitfor ui NAME [T]   auf einen sichtbaren Text bzw. ein klickbares Widget warten
 //   expect log "X" [T]                           Prüfung am Ende eines Abschnitts (Logzeile), zählt nicht als Hilfe

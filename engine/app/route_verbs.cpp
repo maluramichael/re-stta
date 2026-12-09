@@ -3,6 +3,7 @@
 #include "app/route_verbs.h"
 
 #include "app/command_line.h"
+#include "app/route_special.h"
 #include "core/files.h"
 #include "core/text.h"
 
@@ -380,6 +381,10 @@ Translation translate_line(const debug::ParsedLine& line) {
         if (!t.error.empty()) t = Translation{{}, {}, std::move(t.error)};
         return t;
     }
+    if (translate_special(line, t)) {
+        if (!t.error.empty()) t = Translation{{}, {}, std::move(t.error)};
+        return t;
+    }
     for (const Forbidden& f : kForbidden) {
         if (f.name == line.name) {
             t.error = "'" + line.name + "' ist kein Verb eines Spielers: " + std::string(f.reason);
@@ -388,7 +393,8 @@ Translation translate_line(const debug::ParsedLine& line) {
     }
     t.error = "unbekanntes Verb '" + line.name +
               "' (erlaubt: click, drag, key, type, select, move, attack, formation, behaviour, weapon, hold, stop, "
-              "wait, waitfor, expect, step, shot, echo)";
+              "wait, waitfor, expect, step, shot, echo, " +
+              special_verb_names() + ")";
     return t;
 }
 
