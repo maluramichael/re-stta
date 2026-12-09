@@ -423,6 +423,14 @@ TEST("ui: ingame HUD Belegung übersetzt Aktionen") {
     CHECK(act(input::Action::SquadAlt, 3));
     CHECK(act(input::Action::SquadSelect, 2));
     CHECK(w.list.selected() == std::vector<units::UnitId>{w.a});
+    // #3755: dieselbe Ziffer mehrmals wählt nur. Kein Befehl, kein Schritt, die Lage bleibt.
+    const auto order_before = w.list.find(w.a)->order.kind;
+    const auto position_before = w.list.find(w.a)->position;
+    for (int i = 0; i < 10; ++i) CHECK(act(input::Action::SquadSelect, 2));
+    CHECK(w.list.find(w.a)->order.kind == order_before);
+    CHECK_EQ(w.list.find(w.a)->position.x, position_before.x);
+    CHECK_EQ(w.list.find(w.a)->position.y, position_before.y);
+    CHECK(w.list.selected() == std::vector<units::UnitId>{w.a});
     CHECK(act(input::Action::SquadAssign, 3));
     CHECK((w.list.selected() == std::vector<units::UnitId>{w.a, w.b}));
     // Tab schaltet das HUD aus und wieder an.
