@@ -5,9 +5,13 @@
 // (ein LauncherModel, also dieselben Werte und Prüfungen wie der Launcher) und der Zeichner auf ui::Canvas. Kommazahlen
 // und Text haben keine Zeile im Menü, sie bleiben im Launcher. Der Reiter Developer erscheint nur mit --dev.
 //
-// Taste F10. Im Hintergrundmodus und bei Skript, Aufzeichnung und Wiederholung öffnet das Menü nie (Handbuch 18, 30).
+// Taste: MenuKey aus restta.ini (Vorgabe F10), im Launcher und im Reiter Controls einstellbar; die neue Taste gilt
+// sofort. Im Hintergrundmodus und bei Skript, Aufzeichnung und Wiederholung öffnet das Menü nie (Handbuch 18, 30).
 // Änderungen gelten ab dem nächsten Start (wie die Bedienelemente des Launchers); take_changes liefert sie.
-// ponytail: Taste nicht einstellbar (Handbuch 37 verlangt es), dazu fehlt der Schlüssel in config::setting_keys().
+//
+// Reiter Language (die Auswahl Language) und Saves: eine Zeile je Stand (platoons/*.plt außer inplay.plt und
+// training.plt) mit Löschen nach zweimaligem Enter. Einen Stand laden oder speichern gibt es hier nicht: die Engine
+// hat keine Zwischenstände, Stände entstehen und gelten nur über die Spielmenüs des Front Ends.
 #pragma once
 
 #include "app/launcher_model.h"
@@ -19,6 +23,7 @@
 #include <re/menu.h>
 
 #include <deque>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -26,15 +31,35 @@
 
 namespace restta::app {
 
+// Taste zum Namen aus der Auswahl von MenuKey (config::normalize_menu_key), nullopt bei Unbekanntem.
+std::optional<platform::Key> menu_key_from_name(std::string_view name);
+
+// Spielstände für den Reiter Saves: ihre Dateinamen (ohne Ordner) und das Löschen einer Datei (false: nicht gelöscht).
+struct SaveList {
+    std::vector<std::string> names;
+    std::function<bool(const std::string&)> remove;
+};
+
+// Wie das Menü im Lauf steht: developer = Reiter Developer sichtbar, allowed = false: öffnet nie.
+struct MenuMode {
+    bool developer = false;
+    bool allowed = true;
+};
+
 class InternalMenu {
 public:
-    // developer: Reiter Developer sichtbar. allowed false: öffnet nie.
-    InternalMenu(const config::Settings& current, bool developer, bool allowed);
-    InternalMenu(const InternalMenu&) = delete;  // die Rückrufe des Menüs zeigen auf dieses Objekt
+    InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves = {});
+    // Die Rückrufe des Menüs zeigen auf dieses Objekt: nicht kopier- und nicht verschiebbar.
+    InternalMenu(const InternalMenu&) = delete;
     InternalMenu& operator=(const InternalMenu&) = delete;
+    InternalMenu(InternalMenu&&) = delete;
+    InternalMenu& operator=(InternalMenu&&) = delete;
+    ~InternalMenu() = default;
 
     bool is_open() const { return menu_->is_open(); }
-    // Taste an das Menü. F10 öffnet und schließt; solange es offen ist, verbraucht es Pfeile, Enter, Tab, Esc (true).
+    platform::Key key() const { return key_; }
+    // Taste an das Menü. Die Menütaste öffnet und schließt; solange es offen ist, verbraucht es Pfeile, Enter, Tab, Esc
+    // (true).
     bool on_key(platform::Key key);
     // Zeichnet auf der w x h großen Fläche; nichts, solange es zu ist.
     void draw(ui::Canvas& canvas, const ui::TextRenderer& text, int width, int height) const;
@@ -50,10 +75,17 @@ private:
     void build_entries();
     std::string label(std::string_view id) const;
     void write_back();
+    void build_saves();
+    void on_action(std::string_view id);
 
     LauncherModel model_;
-    std::deque<std::string> text_;                     // Besitz der Zeichenketten, auf die Einträge zeigen
-    std::deque<std::vector<const char*>> name_lists_;  // Besitz der Namenslisten der Auswahlzeilen
+    platform::Key key_ = platform::Key::F10;
+    SaveList saves_;
+    std::string armed_;  // Stand, dessen Löschen schon einmal bestätigt wurde (zweiter Enter löscht)
+    std::unordered_map<std::string, std::string> save_names_;  // Zeilen-Id zu Dateiname
+    std::unordered_map<std::string, bool> removed_;            // Zeilen-Id zu "gelöscht"
+    std::deque<std::string> text_;                             // Besitz der Zeichenketten, auf die Einträge zeigen
+    std::deque<std::vector<const char*>> name_lists_;          // Besitz der Namenslisten der Auswahlzeilen
     std::vector<re::menu::Entry> entries_;
     std::unordered_map<std::string, std::string> labels_;
     std::optional<re::menu::Menu> menu_;  // erst nach den Einträgen gebaut

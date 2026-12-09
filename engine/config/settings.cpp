@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <vector>
 
 namespace restta::config {
@@ -213,6 +214,34 @@ std::optional<std::string> normalize_language(std::string_view ext) {
     return std::nullopt;
 }
 
+std::optional<std::string> normalize_menu_key(std::string_view name) {
+    const SettingKey* k = find_setting_key(kGame, "MenuKey");
+    if (!k) return std::nullopt;
+    for (const std::string_view c : text::split(k->choices, '|'))
+        if (files::iequals(name, c)) return std::string(c);
+    return std::nullopt;
+}
+
+// Ein Wort aus einer festen Liste (normalize liefert nullopt für Unbekanntes), sonst Diagnose und Vorgabe.
+static void read_word(Reader& r, const char* key, std::string& out,
+                      const std::function<std::optional<std::string>(std::string_view)>& normalize) {
+    const auto v = r.raw(kGame, key);
+    if (!v) return;
+    if (const auto w = normalize(*v)) {
+        out = *w;
+    } else {
+        r.bad(kGame, key, *v);
+    }
+}
+
+static void parse_game_section(Reader& r, Settings& s) {
+    read_word(r, "Language", s.language, normalize_language);
+    r.flag(kGame, "SkipIntro", s.skip_intro);
+    read_word(r, "MenuKey", s.menu_key, normalize_menu_key);
+    if (const auto v = r.raw(kGame, "CdDir")) s.cd_dir = std::string(*v);
+    r.unknown_keys(kGame);
+}
+
 Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
     const data::Ini ini = data::Ini::parse(text);
     if (!ini.has_section(kGame) && !ini.has_section(kDisplay) && !ini.has_section(kOptions))
@@ -220,17 +249,7 @@ Result<Settings> parse_settings(std::string_view text, Diagnostics* diag) {
 
     Settings s;
     Reader r(ini, diag);
-
-    if (const auto v = r.raw(kGame, "Language")) {
-        if (const auto l = normalize_language(*v)) {
-            s.language = *l;
-        } else {
-            r.bad(kGame, "Language", *v);
-        }
-    }
-    r.flag(kGame, "SkipIntro", s.skip_intro);
-    if (const auto v = r.raw(kGame, "CdDir")) s.cd_dir = std::string(*v);
-    r.unknown_keys(kGame);
+    parse_game_section(r, s);
 
     DisplaySettings& d = s.display;
     r.i32(kDisplay, "Width", d.width, kMinWidth, kMaxSide);
@@ -296,6 +315,8 @@ std::string format_file(const Settings& s, const Unknown& unknown) {
     kv("Language", s.language);
     line("; SkipIntro: 1 = start in the main menu, 0 = play the intro movies (sound only so far)");
     kv("SkipIntro", b(s.skip_intro));
+    line("; MenuKey: key that opens the internal menu (F10, F9, F11, F12, F8, F7, F6, Insert, Home, Pause)");
+    kv("MenuKey", s.menu_key);
     line("; CdDir: folder used in place of the CD, empty = none");
     const std::string cd = one_line(s.cd_dir);
     kv("CdDir", cd.empty() ? std::string() : "\"" + cd + "\"");  // Anführungszeichen schützen Leerzeichen am Rand

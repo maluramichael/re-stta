@@ -267,9 +267,9 @@ TEST("config: kaputte Werte in restta.ini ergeben Vorgaben mit Diagnose") {
         if (x.text.find("[Options] unknown_38") != std::string::npos) CHECK_EQ(x.line, 16);
     }
     CHECK_EQ(bad, 8);
-    // Fehlend: CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync, MouseCapture, unknown_14,
+    // Fehlend: MenuKey, CdDir, Mode, FullscreenMode, IntegerScale, Borders, MaxScale, VSync, MouseCapture, unknown_14,
     // flag_1c, sound_quality, hardware_sound, value_28, volume_effects.
-    CHECK_EQ(missing, 14);
+    CHECK_EQ(missing, 15);
     CHECK_EQ(unknown, 1);
     CHECK(has_text(diag, "[Game] Colour"));
     CHECK(has_text(diag, "[Display] Width"));

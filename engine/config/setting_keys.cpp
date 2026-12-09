@@ -13,9 +13,11 @@ using K = SettingKind;
 using T = LauncherTab;
 
 // Vorgaben wie config/settings.h (Settings, DisplaySettings, GameOptions).
-constexpr std::array<SettingKey, 25> kKeys = {{
+constexpr std::array<SettingKey, 26> kKeys = {{
     {"Game", "Language", K::Choice, "eng", 0, 0, "eng|ger|fre|spa", T::Game, "Language"},
     {"Game", "SkipIntro", K::Bool, "1", 0, 1, {}, T::Game, "Skip intro movies"},
+    {"Game", "MenuKey", K::Choice, "F10", 0, 0, "F10|F9|F11|F12|F8|F7|F6|Insert|Home|Pause", T::Controls,
+     "Key for the internal menu"},
     {"Game", "CdDir", K::Text, "", 0, 0, {}, T::Game, "CD folder (optional)"},
     {"Display", "Width", K::Int, "640", 640, 16384, {}, T::Graphics, "Width"},
     {"Display", "Height", K::Int, "480", 480, 16384, {}, T::Graphics, "Height"},

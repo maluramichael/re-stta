@@ -46,14 +46,33 @@ std::optional<Nav> nav_for(platform::Key key) {
 
 }  // namespace
 
-InternalMenu::InternalMenu(const config::Settings& current, bool developer, bool allowed) {
+std::optional<platform::Key> menu_key_from_name(std::string_view name) {
+    struct Named {
+        std::string_view name;
+        platform::Key key;
+    };
+    static constexpr Named kKeys[] = {
+        {"F6", platform::Key::F6},       {"F7", platform::Key::F7},         {"F8", platform::Key::F8},
+        {"F9", platform::Key::F9},       {"F10", platform::Key::F10},       {"F11", platform::Key::F11},
+        {"F12", platform::Key::F12},     {"Insert", platform::Key::Insert}, {"Home", platform::Key::Home},
+        {"Pause", platform::Key::Pause},
+    };
+    for (const Named& n : kKeys)
+        if (files::iequals(name, n.name)) return n.key;
+    return std::nullopt;
+}
+
+InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveList saves) : saves_(std::move(saves)) {
     model_.load(current);
+    key_ = menu_key_from_name(current.menu_key).value_or(platform::Key::F10);
     build_entries();
+    build_saves();
     re::menu::Hooks hooks;
     hooks.label = [this](std::string_view id) { return label(id); };
+    hooks.act = [this](const char* id) { on_action(id); };
     menu_.emplace(entries_, std::move(hooks));
-    menu_->set_allowed(allowed);
-    menu_->set_developer(developer);
+    menu_->set_allowed(mode.allowed);
+    menu_->set_developer(mode.developer);
     menu_->load(re::menu::Store{
         [this](const char* section, const char* key) -> std::optional<std::string> {
             const LauncherControl* c = model_.find(std::string(section) + "/" + key);
@@ -69,7 +88,8 @@ void InternalMenu::build_entries() {
     for (const LauncherControl& c : model_.controls()) {
         const SettingKey* k = c.setting;
         if (!k || c.read_only) continue;
-        const char* tab = keep(launcher_tab_name(k->tab));
+        // Die Sprache hat einen eigenen Reiter (Handbuch 37), sonst gelten die Reiter des Launchers.
+        const char* tab = keep(k->key == "Language" ? "Language" : launcher_tab_name(k->tab));
         Entry e{keep(c.id()), tab, Kind::Toggle, keep(k->section), keep(k->key)};
         e.developer = k->tab == LauncherTab::Developer;
         switch (k->kind) {
@@ -102,7 +122,34 @@ void InternalMenu::build_entries() {
     }
 }
 
+void InternalMenu::build_saves() {
+    const auto keep = [this](std::string_view s) { return text_.emplace_back(s).c_str(); };
+    for (const std::string& name : saves_.names) {
+        const char* id = keep("save:" + name);
+        save_names_[id] = name;
+        entries_.push_back(Entry{id, keep("Saves"), Kind::Action});
+    }
+    // Ohne Stände bleibt der Reiter leer, also gibt es ihn nicht.
+}
+
+void InternalMenu::on_action(std::string_view id) {
+    const auto it = save_names_.find(std::string(id));
+    if (it == save_names_.end() || removed_[it->first]) return;
+    if (armed_ != it->first) {  // erster Enter: nachfragen
+        armed_ = it->first;
+        return;
+    }
+    armed_.clear();
+    removed_[it->first] = saves_.remove && saves_.remove(it->second);
+}
+
 std::string InternalMenu::label(std::string_view id) const {
+    if (const auto s = save_names_.find(std::string(id)); s != save_names_.end()) {
+        const auto r = removed_.find(s->first);
+        if (r != removed_.end() && r->second) return s->second + " (deleted)";
+        if (armed_ == s->first) return "Delete " + s->second + "? Press Enter again";
+        return s->second + " (Enter deletes)";
+    }
     const auto it = labels_.find(std::string(id));
     if (it != labels_.end()) return it->second;
     if (id == "on") return "On";
@@ -111,7 +158,7 @@ std::string InternalMenu::label(std::string_view id) const {
 }
 
 bool InternalMenu::on_key(platform::Key key) {
-    if (key == platform::Key::F10) {
+    if (key == key_) {
         menu_->toggle();
         return true;
     }
@@ -141,9 +188,11 @@ void InternalMenu::draw(ui::Canvas& canvas, const ui::TextRenderer& text, int wi
         text.draw(canvas, s, static_cast<float>(x), static_cast<float>(y), style);
     };
     c.text_width = [&](const std::string& s) { return text.width(kFont, s); };
-    c.char_h = text.line_height(kFont);
+    // Menu::draw deckelt die Breite bei 160 * Maßstab: mit doppeltem Maßstab und halber Zeilenhöhe wird das Feld
+    // 320 breit (Zeilenabstand bleibt Schrifthöhe plus Rand), die Zeilen passen mit den langen Beschriftungen.
+    c.char_h = text.line_height(kFont) / 2;
     canvas.set_layer(950);  // über dem Zeiger (900)
-    menu_->draw(c, width, height, std::max(1, height / 480));
+    menu_->draw(c, width, height, 2 * std::max(1, height / 480));
 }
 
 void InternalMenu::write_back() {
@@ -160,6 +209,7 @@ std::optional<config::Settings> InternalMenu::take_changes(const config::Setting
     changed_ = false;
     write_back();
     config::Settings next = model_.apply(base);
+    key_ = menu_key_from_name(next.menu_key).value_or(key_);
     if (!settings_differ(next, base)) return std::nullopt;
     return next;
 }

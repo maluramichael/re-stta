@@ -9,6 +9,7 @@
 //   --background Fenster ohne Fokus
 //   --lang EXT   Sprache für Locale und Schrift (Vorgabe eng)
 //   --out NAME   Dateiname des PNG neben der Exe (Vorgabe restta_menushot.png)
+//   --internal-menu [REITER]  das interne Menü (F10, mit Developer) über dem Bild, optional in diesem Reiter
 // Log: restta_menushot.log neben der Exe. Exit 0 nur mit geschriebenem PNG.
 //
 // Was das Original im Hauptmenü zeichnet (Nvidia-Stand; entry_23_message_529c00 0x529c00 legt die Ansicht mit
@@ -30,6 +31,7 @@
 // die Glyphenvierecke (Tiefe ohne Alphatest, Kopf von ui/text.cpp).
 // Nicht gezeichnet: Mauszeiger (oben links) und Versionszeile "Ver: ..." (unten Mitte), beide kommen nicht aus
 // 0x52a000.
+#include "app/internal_menu.h"
 #include "assets/b2d.h"
 #include "assets/png.h"
 #include "core/files.h"
@@ -46,6 +48,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -78,6 +81,8 @@ struct Options {
     std::string out = "restta_menushot.png";
     int max_frames = 30;
     bool background = false;
+    bool internal_menu = false;  // --internal-menu [REITER]: internes Menü (F10) über dem Bild
+    std::string menu_tab;
 };
 
 Options parse_args(int argc, char** argv) {
@@ -87,7 +92,10 @@ Options parse_args(int argc, char** argv) {
             o.max_frames = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--background"))
             o.background = true;
-        else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
+        else if (!std::strcmp(argv[i], "--internal-menu")) {
+            o.internal_menu = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-') o.menu_tab = argv[++i];
+        } else if (!std::strcmp(argv[i], "--data") && i + 1 < argc)
             o.data = argv[++i];
         else if (!std::strcmp(argv[i], "--lang") && i + 1 < argc)
             o.lang = argv[++i];
@@ -261,6 +269,17 @@ int restta_main(int argc, char** argv) {
 
     std::vector<uint8_t> rgb;
     int frame_count = 0;
+    std::unique_ptr<restta::app::InternalMenu> menu;
+    if (opt.internal_menu) {
+        menu = std::make_unique<restta::app::InternalMenu>(restta::config::Settings{},
+                                                           restta::app::MenuMode{.developer = true});
+        menu->on_key(pf::Key::F10);
+        const size_t tab_count = menu->menu().tabs().size();
+        for (size_t i = 0; i < tab_count && !opt.menu_tab.empty() &&
+                           menu->menu().tabs()[static_cast<size_t>(menu->menu().tab())] != opt.menu_tab;
+             ++i)
+            menu->on_key(pf::Key::Tab);
+    }
     while (code == 0 && frame_count < opt.max_frames && window.pump()) {
         pf::Event e;
         while (window.poll_event(e)) {
@@ -284,6 +303,7 @@ int restta_main(int argc, char** argv) {
         shadow.colour = 0xff000000;
         canvas.set_layer(kLayerBar);
         fonts.draw(canvas, welcome, text_x - 1.0f, text_y + 1.0f, shadow);
+        if (menu) menu->draw(canvas, fonts, kWidth, kHeight);
         renderer.end_frame();
         ++frame_count;
         if (frame_count == 1) {

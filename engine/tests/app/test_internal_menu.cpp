@@ -9,6 +9,7 @@
 #include <string>
 
 using restta::app::InternalMenu;
+using restta::app::MenuMode;
 using restta::config::SettingKind;
 using restta::config::Settings;
 using restta::platform::Key;
@@ -16,6 +17,10 @@ namespace menu = re::menu;
 namespace ui = restta::ui;
 
 namespace {
+
+constexpr MenuMode kUser{.developer = false, .allowed = true};
+constexpr MenuMode kDev{.developer = true, .allowed = true};
+constexpr MenuMode kBlocked{.developer = true, .allowed = false};  // Hintergrundmodus, Skript, Aufzeichnung
 
 class StubText final : public ui::TextRenderer {
 public:
@@ -31,7 +36,7 @@ public:
 };
 
 // Bis zur ersten Zeile der Art kind im aktuellen Reiter hinunter.
-bool go_to_row(InternalMenu& m, menu::Kind kind) {
+bool go_to_row_here(InternalMenu& m, menu::Kind kind) {
     const std::size_t n = m.menu().rows().size();
     for (std::size_t i = 0; i <= n; ++i) {
         const auto rows = m.menu().rows();
@@ -41,12 +46,30 @@ bool go_to_row(InternalMenu& m, menu::Kind kind) {
     return false;
 }
 
+// Dasselbe, nötigenfalls über alle Reiter.
+bool go_to_row(InternalMenu& m, menu::Kind kind) {
+    for (std::size_t t = 0; t <= m.menu().tabs().size(); ++t) {
+        if (go_to_row_here(m, kind)) return true;
+        m.on_key(Key::Tab);
+    }
+    return false;
+}
+
+// Zum Reiter name.
+bool go_to_tab(InternalMenu& m, std::string_view name) {
+    for (std::size_t t = 0; t <= m.menu().tabs().size(); ++t) {
+        if (m.menu().tabs()[static_cast<std::size_t>(m.menu().tab())] == name) return true;
+        m.on_key(Key::Tab);
+    }
+    return false;
+}
+
 }  // namespace
 
 TEST("app: internes Menü hat nur bedienbare Einstellungen, Developer nur mit --dev") {
     const Settings s;
-    InternalMenu plain(s, false, true);
-    InternalMenu dev(s, true, true);
+    InternalMenu plain(s, kUser);
+    InternalMenu dev(s, kDev);
     std::size_t operable = 0;
     for (const auto& k : restta::config::setting_keys())
         if (k.kind != SettingKind::Float && k.kind != SettingKind::Text) ++operable;
@@ -66,7 +89,7 @@ TEST("app: internes Menü hat nur bedienbare Einstellungen, Developer nur mit --
 }
 
 TEST("app: internes Menü F10 öffnet, verbraucht Tasten und schließt mit Esc") {
-    InternalMenu m(Settings{}, false, true);
+    InternalMenu m(Settings{}, kUser);
     CHECK(!m.on_key(Key::Down));  // zu: Tasten gehören dem Spiel
     CHECK(!m.is_open());
     CHECK(m.on_key(Key::F10));
@@ -80,7 +103,7 @@ TEST("app: internes Menü F10 öffnet, verbraucht Tasten und schließt mit Esc")
 }
 
 TEST("app: internes Menü öffnet nie, wenn es nicht erlaubt ist") {
-    InternalMenu m(Settings{}, true, false);  // Hintergrundmodus, Skript, Aufzeichnung
+    InternalMenu m(Settings{}, kBlocked);  // Hintergrundmodus, Skript, Aufzeichnung
     m.on_key(Key::F10);
     CHECK(!m.is_open());
     ui::RecordingCanvas canvas;
@@ -91,7 +114,7 @@ TEST("app: internes Menü öffnet nie, wenn es nicht erlaubt ist") {
 
 TEST("app: internes Menü Änderung wird zu Einstellungen, ohne Änderung nichts") {
     const Settings base;
-    InternalMenu m(base, false, true);
+    InternalMenu m(base, kUser);
     m.on_key(Key::F10);
     CHECK(!m.take_changes(base).has_value());
     REQUIRE(go_to_row(m, menu::Kind::Toggle));
@@ -110,7 +133,7 @@ TEST("app: internes Menü Änderung wird zu Einstellungen, ohne Änderung nichts
 }
 
 TEST("app: internes Menü zeichnet Fenster und Zeilen mit den Beschriftungen des Launchers") {
-    InternalMenu m(Settings{}, false, true);
+    InternalMenu m(Settings{}, kUser);
     ui::RecordingCanvas canvas;
     StubText text;
     m.draw(canvas, text, 640, 480);
@@ -122,4 +145,60 @@ TEST("app: internes Menü zeichnet Fenster und Zeilen mit den Beschriftungen des
     const auto key = restta::config::setting_keys().front();
     CHECK(std::any_of(text.drawn.begin(), text.drawn.end(),
                       [&](const std::string& t) { return t == std::string(key.label); }));
+}
+
+TEST("app: internes Menü öffnet mit der eingestellten Taste, nicht mehr mit F10") {
+    Settings s;
+    s.menu_key = "F9";
+    InternalMenu m(s, kUser);
+    CHECK(m.key() == Key::F9);
+    CHECK(!m.on_key(Key::F10));  // frei für das Spiel
+    CHECK(!m.is_open());
+    CHECK(m.on_key(Key::F9));
+    CHECK(m.is_open());
+    CHECK(m.on_key(Key::F9));
+    CHECK(!m.is_open());
+    // Unbekannter Name in der Datei fällt schon beim Lesen auf die Vorgabe zurück; hier gilt dann F10.
+    CHECK(!restta::config::normalize_menu_key("F1").has_value());
+    CHECK_EQ(*restta::config::normalize_menu_key("insert"), "Insert");
+    CHECK(restta::app::menu_key_from_name("Pause") == Key::Pause);
+}
+
+TEST("app: internes Menü ändert die Taste im Reiter Controls, sofort und als Einstellung") {
+    const Settings base;
+    InternalMenu m(base, kUser);
+    m.on_key(Key::F10);
+    // Reiter Controls: dort steht die Auswahl der Taste (die erste Auswahl dort).
+    REQUIRE(go_to_tab(m, "Controls"));
+    REQUIRE(go_to_row_here(m, menu::Kind::Choice));
+    m.on_key(Key::Right);  // F10 -> F9
+    const auto next = m.take_changes(base);
+    REQUIRE(next.has_value());
+    CHECK_EQ(next->menu_key, "F9");
+    CHECK(m.key() == Key::F9);
+}
+
+TEST("app: internes Menü hat einen Reiter Language und löscht Stände erst nach dem zweiten Enter") {
+    std::vector<std::string> removed;
+    restta::app::SaveList saves;
+    saves.names = {"sg1.plt", "sg2.plt"};
+    saves.remove = [&](const std::string& n) {
+        removed.push_back(n);
+        return true;
+    };
+    InternalMenu m(Settings{}, kUser, saves);
+    m.on_key(Key::F10);
+    const auto tabs = m.menu().tabs();
+    CHECK(std::find(tabs.begin(), tabs.end(), "Language") != tabs.end());
+    REQUIRE(std::find(tabs.begin(), tabs.end(), "Saves") != tabs.end());
+    REQUIRE(go_to_tab(m, "Saves"));
+    REQUIRE(m.menu().rows().size() == 2);
+    m.on_key(Key::Enter);  // erster Enter: nur nachfragen
+    CHECK(removed.empty());
+    m.on_key(Key::Enter);  // zweiter: löschen
+    REQUIRE(removed.size() == 1);
+    CHECK_EQ(removed[0], "sg1.plt");
+    m.on_key(Key::Enter);  // schon gelöscht: nichts mehr
+    m.on_key(Key::Enter);
+    CHECK_EQ(removed.size(), 1u);
 }

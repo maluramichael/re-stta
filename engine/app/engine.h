@@ -207,6 +207,7 @@ private:
     void load_surface();
     bool load_settings();
     void set_save_root();
+    SaveList save_list();  // Spielstände für das interne Menü
     void purge_mission_textures();
     void load_locale();
     bool open_window();
@@ -300,7 +301,8 @@ private:
     // Fenster angelegt, vor ihm abgebaut (close_graphics).
     ReplayControl replay_;
     std::unique_ptr<DisplayControl> display_;
-    // Internes Menü (Handbuch 37, app/internal_menu.h): F10, nur in einem Lauf mit Fenster und ohne Automatik.
+    // Internes Menü (Handbuch 37, app/internal_menu.h): Taste MenuKey (F10), nur in einem Lauf mit Fenster und ohne
+    // Automatik.
     std::unique_ptr<InternalMenu> menu_;
     bool menu_paused_before_ = false;  // Zustand von loop_.world_paused() beim Öffnen
     uint64_t last_shot_tick_ = 0;      // --shot-tick: zuletzt aufgenommener Tick

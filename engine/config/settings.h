@@ -82,12 +82,17 @@ struct Settings {
     // Intro-Filme überspringen (Handbuch 11, 06.12.2026), Vorgabe an. Aus: die Filme der Videotabelle laufen
     // wie im Original, bis ein Bild-Dekoder da ist nur mit Ton (video/movie_player.h).
     bool skip_intro = true;
+    // Taste des internen Menüs (Handbuch 37): ein Name aus der Auswahl von MenuKey in setting_keys(), Vorgabe F10.
+    std::string menu_key = "F10";
     std::string cd_dir;  // CD-Ersatz-Ordner (nativer Pfad), leer = keiner
 };
 
 // Sprachkennung wie locale_find_by_ext 0x401960 (_strcmpi gegen eng, ger, fre, spa): Treffer in Kleinbuchstaben,
 // sonst nullopt (das Original nimmt dann Index 0 = eng).
 std::optional<std::string> normalize_language(std::string_view ext);
+// Taste des internen Menüs: Treffer aus der Auswahl von MenuKey in der Schreibung der Tabelle (ohne Groß- und
+// Kleinschreibung), sonst nullopt.
+std::optional<std::string> normalize_menu_key(std::string_view name);
 
 Result<Settings> parse_settings(std::string_view text, Diagnostics* diag = nullptr);
 // Ganze Datei als Text mit CRLF.

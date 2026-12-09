@@ -627,6 +627,25 @@ void Engine::set_save_root() {
     log::info("Spielstände: platoons/ unter %s (%s), zuerst gelesen", root.dir.c_str(), save_place_name(root.place));
 }
 
+// Spielstände für den Reiter Saves des internen Menüs: platoons/*.plt außer den Dateien der Kampagne (inplay.plt) und
+// des Trainings (training.plt). Löschen geht über die Fundstelle in der Dateischicht (eigener Ordner oder Spielordner).
+SaveList Engine::save_list() {
+    SaveList saves;
+    for (const std::string& name : files_.list("platoons")) {
+        if (name.size() < 4 || !files::iequals(std::string_view(name).substr(name.size() - 4), ".plt") ||
+            files::iequals(name, "inplay.plt") || files::iequals(name, "training.plt"))
+            continue;
+        saves.names.push_back(name);
+    }
+    saves.remove = [this](const std::string& name) {
+        const auto path = files_.find("platoons/" + name);
+        const bool ok = path && platform::remove_file(*path);
+        files_.clear_cache();
+        return ok;
+    };
+    return saves;
+}
+
 void Engine::purge_mission_textures() {
     // fn_4edb00 Destroy: ">Purging all texture data..." (die Zeile schreibt der Einsatz-Task) und Texturen frei beim
     // Renderer (SPPD_PurgeTextures, gfx::TextureRegistry::purge: alle Kennungen ungültig, die nächste ist wieder 1).
@@ -730,9 +749,12 @@ bool Engine::open_window() {
     }
     display_ = std::make_unique<DisplayControl>(std::move(dl));
     // Internes Menü (Handbuch 37): nie im Hintergrund, mit Skript, Aufzeichnung oder Wiederholung (Handbuch 18, 30).
-    menu_ = std::make_unique<InternalMenu>(settings_, command_line_.dev,
-                                           !background_ && !command_line_.debug_interface() &&
-                                               command_line_.record_path.empty() && command_line_.replay_path.empty());
+    menu_ = std::make_unique<InternalMenu>(
+        settings_,
+        MenuMode{.developer = command_line_.dev,
+                 .allowed = !background_ && !command_line_.debug_interface() && command_line_.record_path.empty() &&
+                            command_line_.replay_path.empty()},
+        save_list());
     display_->apply_start(settings_.display, command_line_);
     display_->attach_display(renderer_.display());  // Skalierung und Ränder dieses Laufs
     // "display shot PFAD": das Fenster samt Rändern (shot liest nur die logische Fläche).
@@ -865,14 +887,15 @@ void Engine::on_event(const platform::Event& e) {
         loop_.request_quit();
 }
 
-// F10 öffnet und schließt das interne Menü; solange es offen ist, steht der Einsatz und das Menü bekommt Tasten und
-// Mausklicks (ein Klick darf nicht in das Spiel dahinter gehen). Geänderte Einstellungen gehen sofort in restta.ini.
+// Die Menütaste (MenuKey, Vorgabe F10) öffnet und schließt das interne Menü; solange es offen ist, steht der Einsatz
+// und das Menü bekommt Tasten und Mausklicks (ein Klick darf nicht in das Spiel dahinter gehen). Geänderte
+// Einstellungen gehen sofort in restta.ini.
 bool Engine::menu_event(const platform::Event& e) {
     if (!menu_) return false;
     const bool was_open = menu_->is_open();
     bool used = false;
     if (e.type == platform::EventType::KeyDown) {
-        if (e.repeat && e.key == platform::Key::F10) return true;
+        if (e.repeat && e.key == menu_->key()) return true;
         used = menu_->on_key(e.key);
     } else if (was_open && (e.type == platform::EventType::MouseDown || e.type == platform::EventType::MouseUp ||
                             e.type == platform::EventType::MouseWheel)) {
