@@ -24,6 +24,7 @@ using game::GameEvent;
 using game::units::kNoUnit;
 using game::units::Side;
 using game::units::Unit;
+using game::units::UnitAnim;
 using game::units::UnitId;
 using game::units::UnitKind;
 
@@ -37,6 +38,7 @@ constexpr std::array<std::array<std::string_view, 3>, 3> kDoorNodes = {{
     {"Door2", "D2L", "D2R"},  // 0x574750, 0x57474c, 0x574748
     {"Door3", "D3L", "D3R"},  // 0x574740, 0x57473c, 0x574738
 }};
+constexpr std::array<std::string_view, 3> kDoorPoints = {"DoorPoint1", "DoorPoint2", "DoorPoint3"};  // c2m1_init.sse
 constexpr std::array<std::string_view, 2> kBridgeNodes = {"B1", "B2"};  // 0x574734, 0x574730
 
 }  // namespace
@@ -185,8 +187,16 @@ void C2m1Script::on_node(ScriptHost& host, Unit& unit, std::string_view note) {
 
 // ---------------------------------------------------------------- Türen
 
+// Die Einheit des Tors: SSC2M1INIT legt sie unter dem Namen des Sequenzpunkts an (Point01, DoorPoint1..3).
+Unit* C2m1Script::door_unit(ScriptHost& host, int i) {
+    return host.units().find_label(i == 0 ? std::string_view("Point01") : kDoorPoints[static_cast<size_t>(i - 1)]);
+}
+
+// Marke und Einheit zu einem Tor: Das Tor der Klasse 0xc1 bewegt sich selbst (Spur 0x23b bzw. 0x23c), hier fährt die
+// Animation der Einheit mit (Special offen, Idle zu).
 void C2m1Script::door_command(ScriptHost& host, int i, bool open) {
     if (!doors_[static_cast<size_t>(i)].command(open, kC2DoorSeconds)) return;
+    if (Unit* u = door_unit(host, i)) u->set_anim(open ? UnitAnim::Special : UnitAnim::Idle, host.events().tick());
     const vec3 pos = i == 0 ? c2m1_values().main_door : c2m1_values().doors[static_cast<size_t>(i - 1)];
     signal(host, kSignalC2m1Door, {i, open ? 0x23b : 0x23c, kNoUnit, pos});
     if (!open && i > 0)  // 0x922 beim Beginn des Schließens
@@ -220,6 +230,11 @@ void C2m1Script::door_destroyed(ScriptHost& host, int i) {
     C2Door& d = doors_[static_cast<size_t>(i)];
     if (d.state == C2Door::State::Destroyed) return;
     d.state = C2Door::State::Destroyed;
+    d.usable = false;
+    if (Unit* u = door_unit(host, i)) {  // das Tor verschwindet (+0x48 |= 0x40), kein Klick mehr
+        u->flags &= ~static_cast<uint32_t>(game::units::UnitUsable);
+        u->flags |= game::units::UnitHidden;
+    }
     const vec3 pos = c2m1_values().doors[static_cast<size_t>(i - 1)];
     signal(host, kSignalC2m1Door, {i, 0x23e, kNoUnit, pos});
     host.play_effect(c2m1_values().door_effect, pos);
@@ -294,6 +309,7 @@ void C2m1Script::mound_destroyed(ScriptHost& host, int index, vec3 pos) {
     C2Door& d = doors_[static_cast<size_t>(index + 1)];
     if (d.state != C2Door::State::Destroyed) {
         d.usable = true;
+        if (Unit* u = door_unit(host, index + 1)) u->flags |= game::units::UnitUsable;  // 0x24f liefert Modus 4
         signal(host, kSignalC2m1Door, {index + 1, 0x241, kNoUnit, v.doors[static_cast<size_t>(index)]});
     }
     host.units().for_each([&](const Unit& u) {
@@ -410,13 +426,24 @@ void C2m1Script::on_retrieval_called(ScriptHost& host, bool first) {
     if (first) start(host, kC2m1SeqRetIn);
 }
 
-// 0x22f: Der Spieler bedient ein freigeschaltetes Außentor.
+// 0x22f: Der Spieler bedient ein freigeschaltetes Außentor, per Klick auf die Einheit (UnitUsed) oder mit der Marke.
 void C2m1Script::on_event(ScriptHost& host, const GameEvent& e) {
-    if (e.kind != game::EventKind::ScriptSignal || e.text != kSignalC2m1DoorUse) return;
-    if (e.a < 1 || e.a > 3) return;
-    const C2Door& d = doors_[static_cast<size_t>(e.a)];
+    if (e.kind == game::EventKind::UnitUsed) {
+        for (int i = 1; i <= 3; ++i) {
+            const Unit* u = door_unit(host, i);
+            if (u && u->id == e.unit) use_door(host, i);
+        }
+    } else if (e.kind == game::EventKind::ScriptSignal && e.text == kSignalC2m1DoorUse) {
+        use_door(host, e.a);
+    }
+}
+
+// Das Tor kehrt um (Fall 0x22f in fn_46f6c0): zu oder in Schließung öffnet es, sonst schließt es.
+void C2m1Script::use_door(ScriptHost& host, int i) {
+    if (i < 1 || i > 3) return;
+    const C2Door& d = doors_[static_cast<size_t>(i)];
     if (!d.usable || d.state == C2Door::State::Destroyed) return;
-    door_command(host, e.a, d.state == C2Door::State::Closed || d.state == C2Door::State::Closing);
+    door_command(host, i, d.state == C2Door::State::Closed || d.state == C2Door::State::Closing);
 }
 
 // ---------------------------------------------------------------- Je Bild (Nachricht 8)

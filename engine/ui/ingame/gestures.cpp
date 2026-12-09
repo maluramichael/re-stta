@@ -176,6 +176,16 @@ void MissionGestures::left_click(int x, int y, bool add, units::UnitList& list, 
         }
         return;
     }
+    if (u && u->alive() && u->has(units::UnitUsable)) {
+        // rect_click_apply_47f4d0: Antwortet das Ziel auf 0x24f mit Modus 3 oder 4, geht 0x22f an das Ziel, ohne
+        // Befehl an die Auswahl (ein Tor lässt sich bedienen, ohne dass jemand davorsteht).
+        mission::Command cmd;
+        cmd.kind = mission::CommandKind::Use;
+        cmd.target = id;
+        cmd.point = u->position;
+        command(cmd, list, commands, events, "linksklick bedienen");
+        return;
+    }
     if (u && selectable(*u)) {
         if (!add) list.clear_selection();
         list.select(id);

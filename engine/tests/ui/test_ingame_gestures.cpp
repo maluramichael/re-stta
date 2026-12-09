@@ -239,6 +239,34 @@ TEST("ui: ingame Gesten Rechtsklick gibt Move bzw. Attack") {
     CHECK(s.sink.issued[2].kind == mission::CommandKind::Attack);
 }
 
+TEST("ui: ingame Gesten Linksklick auf ein bedienbares Tor bedient es, ein verschlossenes greift an") {
+    Scene s;
+    Feed f;
+    units::Unit d;  // Tor des Gegners (Computer), nicht wählbar
+    d.kind = units::UnitKind::Object;
+    d.side = units::Side::Computer;
+    d.flags = units::UnitNoSelect;
+    const units::UnitId door = s.list.add(d);
+    s.picker.spots[door] = {400, 100};
+    s.click(f, 100, 100);  // Auswahl
+    s.click(f, 400, 100);  // Tor noch nicht bedienbar: wie jedes Ziel des Gegners ein Angriff
+    REQUIRE(s.sink.issued.size() == 1);
+    CHECK(s.sink.issued[0].kind == mission::CommandKind::Attack);
+    CHECK_EQ(s.count(game::EventKind::UnitUsed), 0);
+    s.list.find(door)->flags |= units::UnitUsable;
+    s.click(f, 400, 100);  // 0x24f meldet Modus 4: 0x22f an das Tor, kein Befehl an die Auswahl
+    REQUIRE(s.sink.issued.size() == 2);
+    CHECK(s.sink.issued[1].kind == mission::CommandKind::Use);
+    CHECK_EQ(s.sink.issued[1].target, door);
+    CHECK_EQ(s.count(game::EventKind::UnitUsed), 1);
+    CHECK(s.list.find(s.a)->order.kind == units::OrderKind::Attack);  // unverändert vom ersten Klick
+    // Auch ohne Auswahl bedient der Klick das Tor.
+    s.list.clear_selection();
+    s.click(f, 400, 100);
+    REQUIRE(s.sink.issued.size() == 3);
+    CHECK_EQ(s.count(game::EventKind::UnitUsed), 2);
+}
+
 TEST("ui: ingame Gesten Drehen meldet CameraRotated und gibt keinen Befehl") {
     Scene s;
     Feed f;

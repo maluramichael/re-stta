@@ -293,6 +293,33 @@ TEST("mission: autopilot follow, stop, hold und Verhalten") {
     CHECK(!w.call("order stop jetzt"));
 }
 
+TEST("mission: autopilot order use klickt ein bedienbares Tor, ohne Auswahl, sonst nichts") {
+    World w;
+    units::Unit gate = make(units::UnitKind::Object, units::Side::Computer, 30, 30, units::UnitNoSelect);
+    gate.label = "DoorPoint1";
+    const units::UnitId id = w.list.add(gate);
+    CHECK(w.call("order use label:DoorPoint1"));
+    CHECK(w.said("nicht bedienbar"));
+    CHECK(w.said("einheiten: 0"));
+    CHECK_EQ(w.count(game::EventKind::UnitUsed), 0);
+    w.unit(id).flags |= units::UnitUsable;
+    CHECK(w.selected().empty());
+    CHECK(w.call("order use label:DoorPoint1"));
+    CHECK(w.said("befehl: bedienen"));
+    CHECK_EQ(w.count(game::EventKind::UnitUsed), 1);
+    for (const game::GameEvent& e : w.events.events())
+        if (e.kind == game::EventKind::UnitUsed) CHECK_EQ(e.unit, id);
+    CHECK(w.call("order use unit:" + std::to_string(id)));
+    CHECK_EQ(w.count(game::EventKind::UnitUsed), 2);
+    // Verborgen (zerstört): nichts zum Anklicken. Unbekanntes Label ist ein Fehler.
+    w.unit(id).flags |= units::UnitHidden;
+    CHECK(w.call("order use label:DoorPoint1"));
+    CHECK(w.said("verborgen"));
+    CHECK_EQ(w.count(game::EventKind::UnitUsed), 2);
+    CHECK(!w.call("order use label:Nirgends"));
+    CHECK(!w.call("order use"));
+}
+
 TEST("mission: autopilot tut bei gesperrter Eingabe nichts") {
     World w;
     CHECK(w.call("select leader"));

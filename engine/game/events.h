@@ -107,6 +107,12 @@ enum class EventKind : uint16_t {
                      // (frei je Modus). Ersetzt ScriptSignal kSignalBugholeMode und "<level>_bugholes".
     NovaBomb,        // Waffe -> Skript: Nova-Bombe gelegt bzw. gezündet (Kapitel 3, C3M1 und C3M7). unit = Schütze,
                      // a = Typ der Bombe, b = 0 gelegt, 1 gezündet, pos = Lage. Ersetzt "c3m_novabomb".
+
+    // Seit #3251 (Tore von C2M1, additiv, hinten angehängt):
+    UnitUsed,  // HUD, Autopilot -> Skript: Klick auf ein bedienbares Objekt (UnitUsable); im Original fragt der Klick
+               // das
+               // Ziel mit 0x24f (Modus 3 oder 4) und schickt ihm 0x22f (rect_click_apply_47f4d0). unit = Ziel, other =
+               // erste gewählte Einheit (kNoUnit ohne)
 };
 
 // Nummern der Steuerblöcke von EventKind::UnitControl (a), seit der Vorbereitung von Welle 10.

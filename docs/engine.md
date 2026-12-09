@@ -1575,3 +1575,26 @@ Aufgabe 10 aus `docs/autopilot.md` Abschnitt 8. Stand: Skript, Anzeige, Tests un
 - Öffnet nie im Hintergrundmodus, mit Skript, Aufzeichnung oder Wiederholung (`MenuMode.allowed`); solange es offen ist, steht der Einsatz und es verbraucht Tasten und Klicks.
 - Original-Modus: die Engine hat keinen, das Menü hat dort nur Einstellungen (die Reiter Cheats und Developer gibt es noch nicht, Developer erscheint nur mit `--dev`).
 - Bild ohne Fenster im Vordergrund: `restta_menushot --data ORDNER --background --internal-menu Controls --out NAME.png` zeichnet das Menü über das Hauptmenü.
+
+## C2M1: Tore bedienen, Schneehügel zählen (#3251)
+
+Belegt (Disassembly, Aufrufer geprüft) und vermutet getrennt.
+
+### Tore
+
+- Belegt: Die Torklasse 0xc1 (`fn_46f6c0`) antwortet auf 0x24f mit 9 für die Tortypen 3, 5 und 6 (BaseDoor und die Tore von C2M3, nicht bedienbar), sonst mit 4 (bedienbar) oder 1. 0x241 setzt "bedienbar". 0x22f kehrt um: geschlossen öffnet es (0x23b), offen sendet es 0x922 und schließt (0x23c). Der Klick läuft über `rect_click_apply_47f4d0` (Modus 5 sendet 0x22d, Modus 3 oder 4 sendet 0x22f an das Ziel, ohne Auswahl); `hover_target_update_47dce0` fragt das Ziel mit 0x24f.
+- Neu in der Engine: Flag `UnitUsable` (0x400), `CommandKind::Use` (geht ans Ziel, nicht an die Auswahl, nur bei lebendem bedienbarem Ziel), Ereignis `UnitUsed` (unit = Ziel, other = erste gewählte Einheit), Linksklick in `MissionGestures::left_click` und `order use ZIEL` im Autopiloten (gleicher Weg wie der Klick).
+- C2M1 (`c2m1.cpp`): `UnitUsed` auf DoorPoint1 bis 3 und das Signal `c2m1_door_use` rufen `use_door`. Tore sind erst nach dem Schmelzen des zugehörigen Hügels bedienbar (`mound_destroyed` setzt `UnitUsable`, wie 0x241). Öffnen und Schließen setzen die Torfigur (Animation Special oder Idle) und über `block_node` die Kanten der Wegknoten Door1 bis Door3 (Öffnen gibt sie nach der Laufzeit des Tores frei, Schließen sperrt sofort, 0x921 und 0x922). Ein zerstörtes Tor verliert `UnitUsable` und wird versteckt (0x23e).
+- Vermutet: die Torlaufzeit von 3 s (`kC2DoorSeconds`). C2M3 hat denselben Torweg im Skript, aber keinen Spielerklick: seine Tore sind Typ 3, 5 und 6 und melden 9 (nicht bedienbar), dort ändert sich nichts.
+- Prüfung: Tests in `test_c2m1.cpp` (Klick vor und nach dem Hügel, Zerstörung, Kanten im echten Wegnetz von c2m1), `test_ingame_gestures.cpp`, `test_autopilot.cpp`.
+
+### Schneehügel
+
+- Befund: Die Marken des Skripts (`0x573bb8`, `0x573bc4`, `0x573bd0`) stimmen mit den Platzierungszeilen überein (z 26,7, 25,0, 27,0); der Skriptabstand ist räumlich (`vec3_distance_53c990`, Grenze 5 m). Die Engine setzte jede platzierte Einheit auf `world.ground_height`; das ist das Maximum aus Höhenfeld und Strahl gegen alle Kartenobjekte und enthält das Netz des Hügels selbst: die Einheit landete 7 bis 10 m über der Marke und wurde nie gezählt.
+- Behoben in `spawn_placement` (`units.cpp`): Bauwerke mit z ungleich 0 in der Platzierungszeile behalten diese Höhe (der Editor setzt sie auf den Boden an ihrer Stelle). Test: `test_units.cpp` (Zeile mit und ohne Höhe, Bug bleibt beim Boden) und der Datentest über alle 25 Einsätze (Höhe der Zeile für Bauwerke).
+- Belegt im Lauf (Saat 1): Die Hügel stehen jetzt auf z 26,74, 25,40 und 27,29.
+
+### Abnahmelauf und nächste Ursache
+
+- `tools/restta-scripts/c2m1-sieg.txt` gewinnt C2M1 noch nicht (Saat 1, 16960 Ticks, ohne Absturz, 12 von 13 am Leben, `c2m1_hügel: 0`). Der Befehl `order use label:DoorPoint2` erreicht das Tor (Ziel 107) und meldet "nicht bedienbar", solange kein Hügel geschmolzen ist.
+- Nächste Ursache (gemessen, Ursache vermutet): Der Flammenwerfer des Leutnants (Waffe 158, Reichweite 20) nimmt je Tick 4 von 500 Munition und ist nach 125 Ticks leer; er schlägt je Sekunde etwa 15 Gesundheit ab: ein Hügel (150) steht danach auf 92,5, die anderen auf 150. Zu prüfen gegen das Original: der Verbrauch des Strahls (`weapons.cpp`, `dt * AMMO`; AMMO ist laut `attr_table.h` nur vermutet), der Nachschub am Munitionsdepot (`unit_refill_in_range_46d0d0`) und der Schaden gegen Bauwerke (`compute_hit`). Granate und Rakete des Zugs feuern im Probelauf auf die Hügel nicht (Befehl "order attack" ohne Schuss), nicht untersucht.

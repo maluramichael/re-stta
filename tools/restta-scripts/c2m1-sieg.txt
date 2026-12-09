@@ -1,9 +1,13 @@
-# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Probelauf Saat 1: läuft ohne Absturz bis ans erste
-# Tor, 11 von 13 am Leben, c2m1_zustand 1, c2m1_hügel 0). Offen außerhalb des Skripts:
-# - Die Schneehügel stehen 7 bis 10 m über den Marken (unit:17, 14, 63 auf z 36,3, 34,2, 34,4 gegen 26,7, 25,0, 27,0):
-#   das Skript zählt sie nie (räumlicher Abstand <= 5 wie im Original, vec3_distance_53c990 mit 0x55c344), und der
-#   Flammenwerfer erreicht sie schlecht (unit:17 bleibt auf 150/150).
-# - Ein Spieler kann kein Tor bedienen: c2m1_door_use sendet niemand, c2m1_door liest niemand.
+# Abnahmeentwurf C2M1 (w10-wanzenloecher). STAND: NICHT gewinnbar (Probelauf Saat 1, #3251 Tore und Hügel: läuft ohne
+# Absturz bis an die Tore, 12 von 13 am Leben, c2m1_zustand 1, c2m1_hügel 0). Behoben seit dem ersten Entwurf:
+# - Die Schneehügel stehen jetzt auf der Höhe der Marken (Bauwerke der Platzierung behalten ihre z, units.cpp), der
+#   räumliche Abstand <= 5 (vec3_distance_53c990 mit 0x55c344) kann sie zählen.
+# - Tore bedienen: "order use label:DoorPoint2" klickt wie der Spieler (CommandKind::Use, UnitUsed, c2m1.cpp use_door).
+# Offen (Befund, Saat 1): Der Leutnant schmilzt mit dem Flammenwerfer nicht einmal einen Hügel. Der Strahl nimmt je
+# Tick 4 von 500 Munition (nach 125 Ticks leer) und schlägt je Sekunde etwa 15 Gesundheit ab: unit:17 steht danach auf
+# 92,5/150, unit:14 und unit:63 auf 150/150, c2m1_hügel bleibt 0. Zu prüfen gegen das Original: AMMO der Flamme je
+# Sekunde (weapons.cpp, FireKind::Beam: dt mal AMMO), Nachschub am Depot, Schaden gegen Bauwerke (compute_hit). Granate
+# (Waffe 1) und Rakete des Zugs feuern auf die Hügel gar nicht (Befehl "order attack" ohne Schuss, nicht untersucht).
 # Befehle eines Spielers über den Autopiloten (13.46), nie --dev.
 #   restta.exe ... --headless --background --nosound --mission C2M1 --seed 1 --script .../c2m1-sieg.txt
 # Ablauf: Landung, Bishop kommt ins Team; Marsch nach SS2 (Zustand 1); der Leutnant schmilzt mit dem Flammenwerfer
@@ -79,7 +83,9 @@ unit 17
 unit 14
 unit 63
 shot ~/.claude/screenshots/re-stta/3251/welle10-c2m1-huegel.png
-# Tor 2 (SS12): Hier fehlt der Befehl des Spielers zum Bedienen (siehe Kopf).
+# Tor 2 (SS12): bedienen wie ein Klick (bedienbar erst nach dem Schmelzen des Hügels, sonst "nicht bedienbar").
+waitfor state "eingabe_frei: ja" 9000
+order use label:DoorPoint2
 waitfor state "eingabe_frei: ja" 9000
 select team
 order weapon 1

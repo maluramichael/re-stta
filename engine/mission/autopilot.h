@@ -19,6 +19,7 @@
 //   order attack ZIEL | X,Y    Angriff der Auswahl auf eine Einheit (auch Strukturen wie Wanzenlöcher) bzw. den Boden
 //   order follow ZIEL | order stop | order hold | order behaviour normal|stealth|aggressive|berserk
 //   order weapon 1|2           Waffe des Platzes in die Hand wie die HUD-Knöpfe weapon_1/2 (seit Integration Welle 9)
+//   order use ZIEL             bedienbares Ziel anklicken (Tor in C2M1, UnitUsable), ohne Auswahl, Ziel wie bei attack
 //   order formation F          Formation für die folgenden Bewegungen (meldet HudState wie der HUD-Knopf)
 //                              ZIEL: unit:ID, label:NAME oder nearest:bug|fighter|type:N|bughole|structure (nächster
 //                              lebender Gegner zum Schwerpunkt der Auswahl, ohne Auswahl des Teams). Ist das Ziel tot,
@@ -87,6 +88,7 @@ public:
 private:
     debug::Outcome select(const debug::Args& args, debug::Output& out);
     debug::Outcome order(const debug::Args& args, debug::Output& out);
+    debug::Outcome use(const debug::Args& args, debug::Output& out);
     debug::Outcome team(const debug::Args& args, debug::Output& out) const;
     debug::Outcome nearest(const debug::Args& args, debug::Output& out) const;
     debug::Outcome teleport(const debug::Args& args, debug::Output& out);

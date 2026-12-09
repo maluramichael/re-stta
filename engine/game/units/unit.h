@@ -110,6 +110,7 @@ enum UnitFlag : uint32_t {
     UnitLeader = 0x80,        // Leutnant (Ausgang "Leutnant tot", mission_task.h)
     UnitAsleep = 0x100,       // schläft bis zum Wecken (C1M1A "Terran awake", 0x57adb0)
     UnitCameraGroup = 0x200,  // zählt für die Kameragruppen (im Original Flag 23, list_collect_flag23_47a860)
+    UnitUsable = 0x400,       // ein Klick bedient es (Tor: 0x24f liefert Modus 4, rect_click_apply_47f4d0 sendet 0x22f)
 };
 
 // Richtung als eigener Typ, damit Interpolated über den kürzeren Winkel überblendet (core/interp.h).

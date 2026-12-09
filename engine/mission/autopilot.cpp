@@ -134,7 +134,7 @@ std::optional<int> formation_number(const debug::Args& args, size_t i) {
 constexpr const char* kSelectUsage = "select team|leader|special|rifles|unit:ID|label:NAME|squad:N[,...]";
 constexpr const char* kOrderUsage =
     "order move X,Y [F]|attack ZIEL|attack X,Y|follow ZIEL|stop|hold|behaviour "
-    "normal|stealth|aggressive|berserk|formation F|weapon 1|2";
+    "normal|stealth|aggressive|berserk|formation F|weapon 1|2|use ZIEL";
 
 }  // namespace
 
@@ -428,10 +428,39 @@ debug::Outcome Autopilot::order(const debug::Args& args, debug::Output& out) {
         cmd.weapon = *n - 1;
         if (locked(out)) return debug::Outcome::done();
         out.print("befehl: waffe %d", *n);
+    } else if (files::iequals(verb, "use")) {
+        return use(args, out);
     } else {
         return usage();
     }
     issue(cmd, out);
+    return debug::Outcome::done();
+}
+
+// Klick auf ein bedienbares Ziel (ein Tor, MissionGestures::left_click): braucht keine Auswahl, der Befehl geht ans
+// Ziel.
+debug::Outcome Autopilot::use(const debug::Args& args, debug::Output& out) {
+    if (args.size() != 2) return debug::Outcome::failed(kOrderUsage);
+    std::string why;
+    const Result<UnitId> id = target(args[1], why);
+    if (!id) return debug::Outcome::failed("order use: " + id.error());
+    if (locked(out)) return debug::Outcome::done();
+    const Unit* u = *id == units::kNoUnit ? nullptr : units_.find(*id);
+    if (!u || !u->has(units::UnitUsable)) {
+        // Ein Klick darauf bedient nichts.
+        out.line("ziel: " + (u ? std::to_string(u->id) : std::string("-")) +
+                 (u ? " (nicht bedienbar)" : " (" + (why.empty() ? std::string("keins da") : why) + ")"));
+        out.line("einheiten: 0");
+        return debug::Outcome::done();
+    }
+    Command cmd;
+    cmd.kind = CommandKind::Use;
+    cmd.target = u->id;
+    cmd.point = u->position;
+    sink_.issue(cmd);
+    out.line("befehl: bedienen");
+    out.line("ziel: " + std::to_string(u->id));
+    out.line("einheiten: 1");
     return debug::Outcome::done();
 }
 

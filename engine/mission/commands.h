@@ -27,6 +27,7 @@ enum class CommandKind : uint8_t {
     Behaviour,  // Verhaltensmodus behaviour setzen (kein Auftrag)
     Weapon,     // Waffe in der Hand wechseln: Platz weapon (Nachricht 0x246, HUD weapon_1/2; kein Auftrag, seit der
                 // Integration von Welle 9)
+    Use,        // bedienbares Ziel (UnitUsable) benutzen: Klick auf ein Tor (seit #3251, UnitUsed an das Skript)
 };
 
 struct Command {
@@ -55,6 +56,14 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
     using namespace game::units;
     const std::vector<UnitId> ids = cmd.units.empty() ? units.selected() : cmd.units;
     ++serial;
+    if (cmd.kind == CommandKind::Use) {
+        // Kein Auftrag an Einheiten: Das Ziel bekommt die Nachricht 0x22f (UnitUsed), einmal, nur wenn es bedienbar
+        // ist.
+        const Unit* t = units.find(cmd.target);
+        if (!t || !t->alive() || !t->has(UnitUsable)) return 0;
+        if (events) events->push(game::EventKind::UnitUsed, t->id, ids.empty() ? kNoUnit : ids.front());
+        return 1;
+    }
     int n = 0;
     for (const UnitId id : ids) {
         Unit* u = units.find(id);
@@ -94,6 +103,7 @@ inline int apply_command(game::units::UnitList& units, const Command& cmd, uint3
                 break;
             case CommandKind::Behaviour:
             case CommandKind::Weapon:
+            case CommandKind::Use:
                 break;
         }
         o.point = cmd.point;

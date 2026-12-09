@@ -198,6 +198,65 @@ TEST("mission: C2M1 zerstörte Torwand sprengt das Tor, offene Tore überleben")
     CHECK(h.script.door(2).state == C2Door::State::Open);
 }
 
+namespace {
+
+// Die Tore als Einheiten, wie SSC2M1INIT sie anlegt (Namen der Sequenzpunkte, Computer, Objekte).
+std::array<UnitId, 4> add_door_units(Game& g) {
+    std::array<UnitId, 4> ids{};
+    const C2m1Values& v = c2m1_values();
+    for (size_t i = 0; i < ids.size(); ++i) {
+        ids[i] = g.add(0, i == 0 ? v.main_door : v.doors[i - 1], UnitKind::Object);
+        g.unit(ids[i]).label = i == 0 ? "Point01" : "DoorPoint" + std::to_string(i);
+    }
+    return ids;
+}
+
+}  // namespace
+
+TEST("mission: C2M1 Klick auf ein Tor (UnitUsed) kehrt es um, erst nach dem Schmelzen des Hügels") {
+    Game g;
+    prepare(g);
+    const std::array<UnitId, 4> doors = add_door_units(g);
+    land(g);
+    g.node("SS2", g.lt);
+    g.push(EventKind::UnitUsed, doors[1]);  // Tor 1 ist noch nicht bedienbar
+    CHECK(g.script.door(1).state == C2Door::State::Closed);
+    for (size_t i = 0; i < 4; ++i) CHECK(!g.unit(doors[i]).has(game::units::UnitUsable));
+    melt(g);
+    for (size_t i = 1; i < 4; ++i) CHECK(g.unit(doors[i]).has(game::units::UnitUsable));
+    CHECK(!g.unit(doors[0]).has(game::units::UnitUsable));  // das Haupttor bedient der Spieler nie (Typ 3: Modus 9)
+    g.push(EventKind::UnitUsed, doors[1]);
+    CHECK(g.script.door(1).state == C2Door::State::Opening);
+    CHECK(g.unit(doors[1]).anim == game::units::UnitAnim::Special);
+    CHECK_EQ(g.count_signal(kSignalC2m1Door, 1, 0x23b), 1);
+    g.seconds(kC2DoorSeconds);
+    CHECK(g.script.door(1).state == C2Door::State::Open);
+    CHECK_EQ(g.script.state(), 2);
+    g.push(EventKind::UnitUsed, doors[1]);  // zweiter Klick schließt (Fall 0x22f: offen -> 0x922, 0x23c)
+    CHECK(g.script.door(1).state == C2Door::State::Closing);
+    CHECK(g.unit(doors[1]).anim == game::units::UnitAnim::Idle);
+    g.seconds(kC2DoorSeconds);
+    CHECK(g.script.door(1).state == C2Door::State::Closed);
+    // Andere Tore und das Haupttor bleiben unberührt.
+    CHECK(g.script.door(2).state == C2Door::State::Closed);
+    CHECK(g.script.door(0).state == C2Door::State::Closed);
+}
+
+TEST("mission: C2M1 zerstörtes Tor verschwindet und lässt sich nicht mehr bedienen") {
+    Game g;
+    prepare(g);
+    const std::array<UnitId, 4> doors = add_door_units(g);
+    land(g);
+    g.node("SS2", g.lt);
+    melt(g);
+    g.killed(g.script.wall(2));
+    CHECK(g.script.door(3).state == C2Door::State::Destroyed);
+    CHECK(g.unit(doors[3]).has(game::units::UnitHidden));
+    CHECK(!g.unit(doors[3]).has(game::units::UnitUsable));
+    g.push(EventKind::UnitUsed, doors[3]);
+    CHECK(g.script.door(3).state == C2Door::State::Destroyed);
+}
+
 TEST("mission: C2M1 zweite Welle an SS11 bis SS13, Löcher nach 90 s wieder aus") {
     Game g;
     prepare(g);
@@ -295,4 +354,30 @@ TEST("mission: C2M1 Knoten im Wegnetz von c2m1, Auslöser an den Sprechpunkten")
     g.begin();
     const nav::NodeIndex d1 = mesh.find_by_note("Door1");
     for (const nav::LinkIndex l : mesh.node(d1).links) CHECK(mesh.link(l).blocked());
+}
+
+TEST("mission: C2M1 Tor 1 öffnet und sperrt die Kanten im Wegnetz von c2m1") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    nav::NavMesh mesh = load_mesh(dir, "c2m1");
+    Game g;
+    g.host.mesh = &mesh;
+    prepare(g);
+    land(g);
+    g.node("SS2", g.lt);
+    melt(g);
+    const nav::NodeIndex door = mesh.find_by_note("Door1");
+    REQUIRE(door != nav::kNoIndex);
+    const auto all_blocked = [&](bool blocked) {
+        for (const nav::LinkIndex l : mesh.node(door).links)
+            if (mesh.link(l).blocked() != blocked) return false;
+        return !mesh.node(door).links.empty();
+    };
+    CHECK(all_blocked(true));
+    g.signal(kSignalC2m1DoorUse, 1);
+    CHECK(all_blocked(true));  // die Kanten bleiben zu, bis die Animation fertig ist (0x921)
+    g.seconds(kC2DoorSeconds);
+    CHECK(all_blocked(false));
+    g.signal(kSignalC2m1DoorUse, 1);  // schließen sperrt sofort (0x922)
+    CHECK(all_blocked(true));
 }

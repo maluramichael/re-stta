@@ -147,11 +147,13 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void join_bishop(ScriptHost& host);                        // Nachricht 6
-    void door_command(ScriptHost& host, int door, bool open);  // 0x23b / 0x23c
-    void door_done(ScriptHost& host, int door, bool open);     // 0x921
-    void door_destroyed(ScriptHost& host, int door);           // 0x23e
-    void set_wall(ScriptHost& host, int wall, bool target);    // Flag 0x400000 der Torwand
+    void join_bishop(ScriptHost& host);                               // Nachricht 6
+    static game::units::Unit* door_unit(ScriptHost& host, int door);  // Einheit des Tors (0 Haupttor), sonst nullptr
+    void door_command(ScriptHost& host, int door, bool open);         // 0x23b / 0x23c
+    void use_door(ScriptHost& host, int door);                        // 0x22f
+    void door_done(ScriptHost& host, int door, bool open);            // 0x921
+    void door_destroyed(ScriptHost& host, int door);                  // 0x23e
+    void set_wall(ScriptHost& host, int wall, bool target);           // Flag 0x400000 der Torwand
     void mound_destroyed(ScriptHost& host, int index, vec3 pos);
     void enter_ss3_state(ScriptHost& host);           // Zustand 2
     void second_wave(ScriptHost& host, int variant);  // c2_computer_setup_4ceb50
