@@ -37,6 +37,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -274,12 +275,12 @@ public:
         return lines;
     }
     float draw(ui::Canvas&, std::string_view text, float x, float y, const ui::TextStyle& s) const override {
-        DrawnText d{std::string(text), x, y, s.font, s.align, s.colour, s.shadow, false, {}};
+        const DrawnText d{std::string(text), x, y, s.font, s.align, s.colour, s.shadow, false, {}};
         drawn.push_back(d);
         return static_cast<float>(text.size() * 6);
     }
     float draw_block(ui::Canvas&, std::string_view text, const ui::RectF& box, const ui::TextStyle& s) const override {
-        DrawnText d{std::string(text), box.x0, box.y0, s.font, s.align, s.colour, s.shadow, true, box};
+        const DrawnText d{std::string(text), box.x0, box.y0, s.font, s.align, s.colour, s.shadow, true, box};
         drawn.push_back(d);
         return 10;
     }
@@ -317,14 +318,14 @@ public:
         ui::FrameRefs refs;
         // Boxen wie ui::build_frame_widget umgekehrt zur Datei; Textur = kTextureBase + UId, wenn es die Textur gibt.
         std::vector<ui::FrameBox> boxes;
-        for (auto it = f->bitmaps.rbegin(); it != f->bitmaps.rend(); ++it) {
+        for (const auto& bitmap : std::ranges::reverse_view(f->bitmaps)) {
             ui::FrameBox box;
-            box.id = it->id;
-            box.rect = ui::RectF::xywh(static_cast<float>(it->x), static_cast<float>(it->y), static_cast<float>(it->w),
-                                       static_cast<float>(it->h));
-            if (doc->find_texture(it->texture_uid))
-                box.texture = static_cast<ui::TextureId>(kTextureBase + it->texture_uid);
-            box.uv = ui::RectF{it->u, it->v, it->u + it->du, it->v + it->dv};
+            box.id = bitmap.id;
+            box.rect = ui::RectF::xywh(static_cast<float>(bitmap.x), static_cast<float>(bitmap.y),
+                                       static_cast<float>(bitmap.w), static_cast<float>(bitmap.h));
+            if (doc->find_texture(bitmap.texture_uid))
+                box.texture = static_cast<ui::TextureId>(kTextureBase + bitmap.texture_uid);
+            box.uv = ui::RectF{bitmap.u, bitmap.v, bitmap.u + bitmap.du, bitmap.v + bitmap.dv};
             boxes.push_back(box);
         }
         auto& g = parent.emplace<ui::FrameWidget>(
@@ -658,7 +659,7 @@ struct Rig {
 std::string game_root(const char* name, bool* with_data) {
     std::string dir = test::data_dir();
     if (!dir.empty()) {
-        files::FileSystem probe(dir);
+        const files::FileSystem probe(dir);
         if (probe.exists(fe::kInterfaceB2d)) {
             *with_data = true;
             return dir;
@@ -695,7 +696,7 @@ void fill(Rig& r, ui::EditBox* box, std::initializer_list<Key> keys, std::string
     }
     const ui::RectF s = box->screen_rect();
     r.click_at(static_cast<int>((s.x0 + s.x1) / 2), static_cast<int>((s.y0 + s.y1) / 2));
-    for (Key k : keys) r.key(k);
+    for (const Key k : keys) r.key(k);
     CHECK_EQ(box->text(), std::string(typed));
 }
 
@@ -735,7 +736,7 @@ TEST("ui: frontend Hauptmenü rechts unten, Musik 6, Weiterspielen nur mit inpla
     CHECK_EQ(b.root->rect.x0, 640.0f - b.width);
     CHECK_EQ(b.root->rect.y0, 480.0f - b.height);
     CHECK(r.enabled(fe::kNewGame));
-    files::FileSystem fs(r.host.fs);
+    const files::FileSystem fs(r.host.fs);
     CHECK_EQ(r.enabled(fe::kContinueGame), game_data::load_platoon(fs, game_data::kSlotInPlay).ok());
     if (data) {
         // docs/eingabe.md: Optionen 554,445 trifft GameOptions, Training 380,445 trifft Training.
@@ -895,10 +896,10 @@ TEST("ui: frontend neuer Zug über die Kampagne bis mission_selected(c1m2, false
 
 TEST("ui: frontend Weiterspielen mit inplay.plt bis mission_selected") {
     bool data = false;
-    std::string root = game_root("frontend_continue", &data);
+    const std::string root = game_root("frontend_continue", &data);
     if (!data) REQUIRE(write_inplay(root, "C1M3"));
     Rig r(root, data);
-    files::FileSystem fs(root);
+    const files::FileSystem fs(root);
     auto inplay = game_data::load_platoon(fs, game_data::kSlotInPlay);
     if (!inplay) SKIP("platoons/inplay.plt fehlt im Spielordner");
     r.start(game::kFrontEndMainMenu);
@@ -968,7 +969,7 @@ TEST("ui: frontend Abbrechen führt zurück") {
 
 TEST("ui: frontend Modi 3, 4, 1 und unbekannt") {
     bool data = false;
-    std::string root = game_root("frontend_modes", &data);
+    const std::string root = game_root("frontend_modes", &data);
     {
         Rig r(root, data);
         r.start(game::kFrontEndTraining);
@@ -994,7 +995,7 @@ TEST("ui: frontend Modi 3, 4, 1 und unbekannt") {
         CHECK_EQ(r.top_kind(), fe::MainMenuScreen::kKind);
         REQUIRE(write_inplay(root, "C1M2"));
     }
-    files::FileSystem fs(root);
+    const files::FileSystem fs(root);
     if (!game_data::load_platoon(fs, game_data::kSlotInPlay)) return;
     Rig r(root, data);
     r.start(game::kFrontEndCampaign);
@@ -1008,8 +1009,8 @@ TEST("ui: frontend Modi 3, 4, 1 und unbekannt") {
 }
 
 TEST("ui: frontend endgame startet den Einsatz direkt aus der Übersicht") {
-    bool data = false;
-    std::string root = test::temp_dir("frontend_endgame");
+    const bool data = false;
+    const std::string root = test::temp_dir("frontend_endgame");
     {
         files::FileSystem fs(root);
         fs.write_text(fe::kInterfaceB2d, kFakeInterface);
@@ -1274,7 +1275,7 @@ TEST("ui: frontend Besprechung 0x29: Text links, Karte rechts, Texte mit Schrift
     CHECK_EQ(camp->map_mode(), 0);
 
     const ui::RecordingCanvas c = r.draw();
-    files::FileSystem fs(r.host.fs);
+    const files::FileSystem fs(r.host.fs);
     const auto doc = assets::load_b2d(fs, fe::kInterfaceB2d);
     REQUIRE(doc.ok());
     const assets::B2dFrame* brief = doc->find_frame("MissionBrief");
@@ -1288,7 +1289,7 @@ TEST("ui: frontend Besprechung 0x29: Text links, Karte rechts, Texte mit Schrift
         CHECK_EQ(d.colour, 0xffcfe1ffu);
     }
     CHECK_EQ(blocks, 2);
-    for (int id : {1, 2}) {
+    for (const int id : {1, 2}) {
         const assets::B2dBitmap* b = brief->find_id(id);
         REQUIRE(b != nullptr);
         bool found = false;
@@ -1361,7 +1362,7 @@ TEST("ui: frontend Besprechung rollt zwischen 0 und +0x20 (BriefUp, BriefDown)")
 
 // ORIGINAL: fn_51cc70 rechnet +0x20 mit Schrift 0; passen alle Zeilen, ist +0x20 die Zahl aller Zeilen.
 TEST("ui: frontend Rollgrenze der Besprechung wie fn_51cc70") {
-    FakeText t;                                         // eine Zeile je '\n', Schrift 0 mit Höhe 12
+    const FakeText t;                                   // eine Zeile je '\n', Schrift 0 mit Höhe 12
     const std::string_view text = "\na\nb\nc\nd\ne\n";  // 7 Zeilen
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 35), 4);  // 0, 12, 24 < 35: 3 passen
     CHECK_EQ(fe::CampaignScreen::briefing_scroll_max(t, text, 100, 36), 4);  // 36 ist nicht kleiner als 36
@@ -1463,7 +1464,7 @@ TEST("ui: frontend draw_text_rotated dreht jede Glyphe um den Startpunkt (0x5385
     CHECK_EQ(q[0].angle, 1.5707964f);
     CHECK_EQ(q[0].colour, 0xff3b3b3bu);
     // Ohne FontSet keine Glyphen: nichts gezeichnet.
-    FakeText t;
+    const FakeText t;
     ui::RecordingCanvas none;
     CHECK(!fe::draw_text_rotated(t, none, "AA", ui::FontId::BigItalic, 0, 0, 1.0f, 0));
     CHECK(none.calls().empty());
@@ -1526,7 +1527,7 @@ game_data::PlatoonFile campaign_platoon(std::string_view level) {
     p.platoon_name = "Alpha";
     p.current_level = std::string(level);
     p.upgrade_points = 4;
-    for (int i : {36, 37, 38, 39, 0}) {
+    for (const int i : {36, 37, 38, 39, 0}) {
         u::Soldier s;
         s.name = "S" + std::to_string(i);
         s.stats = {10, 20, 30, 100, 5, 6, 7};
@@ -1670,12 +1671,12 @@ TEST("ui: frontend Niederlage und Abbruch führen ins Hauptmenü und schreiben n
     const auto before = game_data::load_platoon(r.host.fs, game_data::kSlotInPlay);
     REQUIRE(before.ok());
     mission::MissionResult res = won_result(*before, "C1M2", -1);
-    for (mission::MissionOutcome o : {mission::MissionOutcome::Lost, mission::MissionOutcome::Aborted}) {
+    for (const mission::MissionOutcome o : {mission::MissionOutcome::Lost, mission::MissionOutcome::Aborted}) {
         res.outcome = o;
         r.host.result = res;
         // Die Wurzel legt nach Niederlage und Abbruch Modus 0 an (game/flow.cpp, 0x402bc8); kommt trotzdem Modus 1,
         // führt auch er ins Hauptmenü.
-        for (int64_t mode : {game::kFrontEndMainMenu, game::kFrontEndCampaign}) {
+        for (const int64_t mode : {game::kFrontEndMainMenu, game::kFrontEndCampaign}) {
             r.start(mode);
             CHECK_EQ(r.top_kind(), fe::MainMenuScreen::kKind);
             const std::string text = debug_text(reg, "campaign");
@@ -1815,7 +1816,7 @@ TEST("ui: frontend Besprechung aller 25 Level: Karte, Text, Zugplätze mit Grenz
 TEST("ui: frontend Spielstände der Installation byte-gleich gelesen und geschrieben") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    files::FileSystem fs(dir);
+    const files::FileSystem fs(dir);
     int n = 0;
     for (const std::string& name : fs.list("platoons")) {
         if (name.size() < 4 || !files::iequals(std::string_view(name).substr(name.size() - 4), ".plt")) continue;
@@ -1965,7 +1966,7 @@ TEST("ui: frontend Ausrüstung C1M1C: ohne Pflichtwaffe kein Start, Fanggewehr s
     CHECK(!camp->launch_check().ok);
     CHECK(!r.enabled(fe::kLaunchTeam));
     auto missing = [&](int t) {
-        for (int m : camp->launch_check().missing)
+        for (const int m : camp->launch_check().missing)
             if (m == t) return true;
         return false;
     };

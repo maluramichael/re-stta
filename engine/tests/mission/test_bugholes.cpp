@@ -495,7 +495,7 @@ TEST("mission: Uber-Notiz und Anlegen aus dem Wegnetz (misscont_spawn_uber_bugho
         n.pos = pos;
         n.radius = 1.0f;
         n.note = std::move(note);
-        for (int32_t to : links) {
+        for (const int32_t to : links) {
             restta::nav::FileLink l;
             l.from = id;
             l.to = to;

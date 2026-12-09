@@ -371,7 +371,7 @@ TEST("game: Waffen Verhaltensmodi") {
     CHECK_EQ(original_mode(Behaviour::Berserk), 3);
 
     // Ohne Auftrag: Tarnung und Normal lassen den Arbeiter-Bug (27) aus, Angriffslust und Berserker nicht.
-    for (Behaviour m : {Behaviour::Stealth, Behaviour::Normal, Behaviour::Aggressive, Behaviour::Berserk}) {
+    for (const Behaviour m : {Behaviour::Stealth, Behaviour::Normal, Behaviour::Aggressive, Behaviour::Berserk}) {
         Fixture f;
         const UnitId s = add_soldier(f, {0, 0, 0});
         f.at(s).behaviour = m;
@@ -593,7 +593,7 @@ TEST("game: Waffen Debug-Befehl weapons") {
     const debug::Handler* h = reg.find("weapons");
     REQUIRE(h != nullptr);
     debug::Output out;
-    debug::Args args;
+    const debug::Args args;
     const debug::Outcome o = (*h)(args, out);
     CHECK(o.kind() == debug::Outcome::Kind::Done);
     const std::vector<std::string>& lines = out.lines();

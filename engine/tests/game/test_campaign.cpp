@@ -288,8 +288,8 @@ TEST("game: Kampagne Niederlage bleibt im Level, ENDGAME am Ende") {
 }
 
 TEST("game: Kampagne Punkte ohne Soldaten vorher (ABWEICHUNG statt Division durch 0)") {
-    u::PlatoonSoldiers none;
-    game::StrikeStats stats{};
+    const u::PlatoonSoldiers none;
+    const game::StrikeStats stats{};
     Diagnostics diag;
     CHECK_EQ(game::score_rating(none, none, stats, nullptr, &diag), 1);  // nur kill_bonus(0)
     REQUIRE(diag.size() == 1);
@@ -523,7 +523,7 @@ TEST("game: Kampagne Escape und Leertaste überspringen die Zählung (ORIGINAL 0
 }
 
 TEST("game: Kampagne Aufrüstungen kaufen und zurückgeben (0x51eb9a, 0x4b1880, 0x51fdd0)") {
-    Tables t;
+    const Tables t;
     game_data::PlatoonFile before = platoon(t, {{36, soldier("A", 0, 0, 0, 0)}}, "C1M3", 100);
     game_data::PlatoonFile after = before;
     const u::UpgradeEntry& e0 = u::upgrade_table()[0];
@@ -635,8 +635,8 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
         const u::PlatoonSoldiers s = u::soldiers_from_platoon(p, types);
         const game::LaunchCheck c = game::check_launch(s, table_of(level), *attr, max_units, max_leaders);
         std::string missing;
-        for (int t : c.missing) missing += " " + std::string(types.name_of(t));
-        for (int t : c.too_many) missing += " zu viel " + std::string(types.name_of(t));
+        for (const int t : c.missing) missing += " " + std::string(types.name_of(t));
+        for (const int t : c.too_many) missing += " zu viel " + std::string(types.name_of(t));
         std::printf("  %s: %s (Plätze %d/%d, Führer %d/%d)%s\n", std::string(level).c_str(), c.ok ? "frei" : "gesperrt",
                     c.strike, c.max_units, c.leaders, c.max_leaders, missing.c_str());
         return c;
@@ -645,7 +645,7 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
     // gesperrte Level ohne Ausrüstung, C1M1A ist Meilenstein 6).
     for (int preset = 0; preset < 4; ++preset) {
         MsvcRand rng(1);
-        std::tm now{};
+        const std::tm now{};
         auto p = u::new_platoon_from_preset(preset, pc, rng, now);
         REQUIRE(p.ok());
         const game::LaunchCheck c = check(*p, p->current_level);
@@ -653,14 +653,14 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
         if (!files::iequals(p->current_level, "c1m1c")) CHECK(c.ok);
     }
     // Spielstände der Installation auf ihrem Level (inplay.plt: C1M2, Weg der Abnahme von Meilenstein 7).
-    for (int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
+    for (const int slot : {game_data::kSlotInPlay, game_data::kSlotTraining}) {
         auto p = game_data::load_platoon(fs, slot);
         if (!p) continue;
         check(*p, p->current_level);
     }
     // Neuer Kampagnenzug (C1M2).
     MsvcRand rng(1);
-    std::tm now{};
+    const std::tm now{};
     const game_data::PlatoonFile fresh =
         u::new_platoon_from_template(u::PlatoonTemplate{"Rico", "Alpha", 0, 2}, pc, rng, now);
     check(fresh, fresh.current_level);
@@ -669,7 +669,7 @@ TEST("game: Kampagne Pflichtausrüstung der Installation (Vorlagen, Spielstände
 TEST("game: Kampagne Zeiten und Töne der Zählung gegen die Exe") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    test::ExeImage exe(dir);
+    const test::ExeImage exe(dir);
     if (!exe.is_nvidia()) SKIP("keine Nvidia-Exe");
     CHECK_EQ(exe.f32(0x55c358), game::kTallyStartWait);
     CHECK_EQ(exe.f32(0x55c354), game::kTallyCountSeconds);

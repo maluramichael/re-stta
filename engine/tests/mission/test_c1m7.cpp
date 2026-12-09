@@ -865,7 +865,7 @@ TEST("mission: C1M7 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
         return p;
     };
     const auto lef = [&](uint8_t prefix, float f) {
-        uint32_t u;
+        uint32_t u = 0;
         std::memcpy(&u, &f, 4);
         return le(prefix, u);
     };

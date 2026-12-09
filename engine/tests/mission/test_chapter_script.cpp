@@ -145,7 +145,7 @@ TEST("mission: Kapitelskript Uhr: Marken, Ablauf einmal, Anhalten, 3600 s ohne V
 TEST("mission: Kapitelskript Wanzenlöcher, Zieltext mit Zahl, Trupp im Feld, Befehle, Ende") {
     Run<Probe> g;
     g.begin();
-    g.script.bughole(g.host, 3, kBugholeInterval, 1000.0f);
+    g.script.bughole(g.host, 3, {kBugholeInterval, 1000.0f});
     g.step();
     REQUIRE(g.holes.size() == 1);
     CHECK_EQ(g.holes[0].a, 3);

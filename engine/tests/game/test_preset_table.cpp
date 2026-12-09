@@ -170,7 +170,7 @@ TEST("game: Vorlagentabellen gegen die Exe (RESTTA_DATA)") {
             const uint32_t disp = load_le32(code.data() + i + 2);
             if (disp < 0x1f4 || disp > 0x220) continue;
             size_t k = i + 6;
-            while (k + 1 < code.size() && !(code[k] == 0x6a && code[k + 1] == 0x00)) ++k;
+            while (k + 1 < code.size() && (code[k] != 0x6a || code[k + 1] != 0x00)) ++k;
             k += 2;
             if (k < code.size() && code[k] == 0x8b) k += 2;  // mov ebp, eax im ersten Aufruf
             REQUIRE(k < code.size());

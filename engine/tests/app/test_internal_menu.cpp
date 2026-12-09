@@ -107,7 +107,7 @@ TEST("app: internes Menü öffnet nie, wenn es nicht erlaubt ist") {
     m.on_key(Key::F10);
     CHECK(!m.is_open());
     ui::RecordingCanvas canvas;
-    StubText text;
+    const StubText text;
     m.draw(canvas, text, 640, 480);
     CHECK(canvas.calls().empty());
 }

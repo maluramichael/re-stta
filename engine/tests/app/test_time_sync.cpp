@@ -106,7 +106,7 @@ std::vector<uint8_t> avi(int seconds) {
     const size_t hdrl = a.begin("LIST");
     a.tag("hdrl");
     const size_t avih = a.begin("avih");
-    for (uint32_t v : {40000u, 0u, 0u, 0x10u, frames, 0u, 2u, 4096u, 16u, 16u, 0u, 0u, 0u, 0u}) a.u32(v);
+    for (const uint32_t v : {40000u, 0u, 0u, 0x10u, frames, 0u, 2u, 4096u, 16u, 16u, 0u, 0u, 0u, 0u}) a.u32(v);
     a.end(avih);
     for (int stream = 0; stream < 2; ++stream) {
         const bool video = stream == 0;
@@ -123,7 +123,7 @@ std::vector<uint8_t> avi(int seconds) {
         const uint32_t scale = video ? 1u : 2u;
         const uint32_t rate = video ? kFps : kRampRate * 2u;
         const uint32_t length = video ? frames : frames * kPerFrame;
-        for (uint32_t v : {0u, scale, rate, 0u, length, 4096u, 0u, video ? 0u : 2u, 0u, 0u}) a.u32(v);
+        for (const uint32_t v : {0u, scale, rate, 0u, length, 4096u, 0u, video ? 0u : 2u, 0u, 0u}) a.u32(v);
         a.end(strh);
         const size_t strf = a.begin("strf");
         if (video) {

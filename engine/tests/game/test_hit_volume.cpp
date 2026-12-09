@@ -90,13 +90,13 @@ TEST("game: Sicht Lage des Modells wie yaw_sincos_set_420980") {
 }
 
 TEST("game: Sicht Rumpfzylinder als Ersatz ohne Modell") {
-    const auto t = segment_cylinder({-4, 0, 1}, {4, 0, 1}, {0, 0, 0}, 1.0f, 0.0f, 2.0f);
+    const auto t = segment_cylinder({-4, 0, 1}, {4, 0, 1}, {{0, 0, 0}, 1.0f, 0.0f, 2.0f});
     REQUIRE(t.has_value());
     CHECK_NEAR(*t, 0.375f, 1e-5f);
-    CHECK(!segment_cylinder({-4, 1.1f, 1}, {4, 1.1f, 1}, {0, 0, 0}, 1.0f, 0.0f, 2.0f).has_value());
-    CHECK(!segment_cylinder({-4, 0, 2.5f}, {4, 0, 2.5f}, {0, 0, 0}, 1.0f, 0.0f, 2.0f).has_value());
+    CHECK(!segment_cylinder({-4, 1.1f, 1}, {4, 1.1f, 1}, {{0, 0, 0}, 1.0f, 0.0f, 2.0f}).has_value());
+    CHECK(!segment_cylinder({-4, 0, 2.5f}, {4, 0, 2.5f}, {{0, 0, 0}, 1.0f, 0.0f, 2.0f}).has_value());
     // Senkrechte Strecke durch den Deckel.
-    CHECK(segment_cylinder({0, 0, 5}, {0, 0, 1}, {0, 0, 0}, 1.0f, 0.0f, 2.0f).has_value());
+    CHECK(segment_cylinder({0, 0, 5}, {0, 0, 1}, {{0, 0, 0}, 1.0f, 0.0f, 2.0f}).has_value());
 }
 
 TEST("game: Sicht Rumpf der Modelle") {
@@ -126,7 +126,7 @@ TEST("game: Sicht Rumpf der Modelle") {
                     static_cast<double>(mesh.hi.z));
     }
     // Ein Infanterist versperrt weit weniger als sein Hüllkreis (SIZE 1,1); darauf beruht der Ersatz ohne Modell.
-    for (int i : {0, 1}) {
+    for (const int i : {0, 1}) {
         CHECK(width[i] > 0.15f);
         CHECK(width[i] < 0.45f);
     }

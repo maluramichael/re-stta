@@ -33,8 +33,7 @@ struct Bombs {
     std::vector<int> sounds;
 
     // ammo: Vorrat des Bombenplatzes, -1 ohne (wie die Engine ausrüstet).
-    explicit Bombs(int ammo = -1) {
-        carrier = add({10, 20, 0}, ammo, kWithBomb);
+    explicit Bombs(int ammo = -1) : carrier(add({10, 20, 0}, ammo, kWithBomb)) {
         system.set_damage([this](units::UnitList&, EventQueue&, const NovaBombHit& h, uint64_t) { hits.push_back(h); });
         system.set_sound([this](int effect, vec3) { sounds.push_back(effect); });
     }

@@ -82,7 +82,7 @@ AttrTable make_attr() {
     AttrRecord& bullets = row(t, kBullets);
     bullets.flags = kFlagAmmo;
     bullets.stats.ammo = 150;
-    for (TypeId bug : {kWarrior, kHopper, kSpitter}) {
+    for (const TypeId bug : {kWarrior, kHopper, kSpitter}) {
         AttrRecord& r = row(t, bug);
         r.flags = kFlagArachnid | 0x200 | kFlagMark400;
         r.stats.hp = 40;
@@ -327,8 +327,8 @@ TEST("game: Original Spucker spuckt im Bogen mit Vorhalt und trifft alles im Umk
     const UnitId b = f.bug(kSpitter, {20, 0, 0});
     f.at(b).target = s;
     const TypeId none[] = {kNoType};
-    for (UnitId id : {s, mate, far}) f.weapons.equip(f.at(id), none);  // sie schießen nicht zurück
-    f.step(12);                                                        // Ereignis nach 0,36 s
+    for (const UnitId id : {s, mate, far}) f.weapons.equip(f.at(id), none);  // sie schießen nicht zurück
+    f.step(12);                                                              // Ereignis nach 0,36 s
     REQUIRE(f.proj.projectiles().size() == 1u);
     CHECK(f.proj.projectiles()[0].flight == ProjectileFlight::Spit);
     CHECK_EQ(f.proj.projectiles()[0].type, kSpit);
@@ -573,8 +573,9 @@ TEST("game: Original Magazine ohne Angabe, Anzüge und Pioniere mit Geschirr") {
     // mode_value_42e260: ohne NumClips 5 Magazine, mit Kampfgeschirr oder id_class_41fae0 ohne Angabe 10.
     CHECK_EQ(f.weapons.make_weapon(kRifle).ammo, 5 * 150);
     CHECK_EQ(f.weapons.make_weapon(kRifle, kWithHarness).ammo, 10 * 150);
-    for (int32_t t : {0x5c, 0x5f, 0x62, 0x65, 0x68, 0x6b, 0x74, 0x75}) CHECK(carries_harness_clips(t));
-    for (int32_t t : {0x5b, 0x60, 0x66, 0x6c, 0x73, static_cast<int32_t>(kSoldier)}) CHECK(!carries_harness_clips(t));
+    for (const int32_t t : {0x5c, 0x5f, 0x62, 0x65, 0x68, 0x6b, 0x74, 0x75}) CHECK(carries_harness_clips(t));
+    for (const int32_t t : {0x5b, 0x60, 0x66, 0x6c, 0x73, static_cast<int32_t>(kSoldier)})
+        CHECK(!carries_harness_clips(t));
     row(f.attr, 0x62).flags = kFlagTerran;
     const UnitId marauder = f.add(0x62, UnitKind::Soldier, Side::Human, {0, 0, 0}, 50.0f);
     const TypeId list[] = {kRifle};

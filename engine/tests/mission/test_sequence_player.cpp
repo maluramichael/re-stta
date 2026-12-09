@@ -338,7 +338,7 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     // nur der Darsteller ist wieder frei.
     Rig d;
     d.texts["a.sse"] = r.texts["a.sse"];
-    units::Unit c;
+    const units::Unit c;
     const units::UnitId third = d.units.add(c);
     (void)start_sequence(d.q, 1, "a.sse", game::kSequenceCamera, third);
     d.step();

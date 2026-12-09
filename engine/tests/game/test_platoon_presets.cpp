@@ -50,7 +50,7 @@ struct FakeData {
         add(122, 0, 20);
         add(123, 0, 19);
         const TypeId weapons[] = {190, 167, 170};
-        for (TypeId w : weapons) add(w, kFlagPlayerItem | kFlagWeapon, 0);
+        for (const TypeId w : weapons) add(w, kFlagPlayerItem | kFlagWeapon, 0);
         for (int r = 1; r <= kPromoteRanks; ++r)
             for (int c = 0; c < kPromoteColumns; ++c)
                 promote.rows[static_cast<size_t>(r)][static_cast<size_t>(c)] = static_cast<float>(r + c);

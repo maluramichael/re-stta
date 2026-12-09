@@ -166,7 +166,7 @@ TEST("app: Schaufenster, Einblendung und Ende nach 10 Sekunden") {
     sc.set_step("zum Loch 1");
     CHECK_EQ(sc.overlay(2)[0], std::string("Mission C1M2: zum Loch 1"));
 
-    Showcase menu({.sound = false, .hold = false, .speed = 1});
+    const Showcase menu({.sound = false, .hold = false, .speed = 1});
     CHECK_EQ(menu.overlay(0)[0], std::string("Menu"));  // außerhalb eines Einsatzes
 
     CHECK(!sc.finished());

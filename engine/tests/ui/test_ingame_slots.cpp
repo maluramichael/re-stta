@@ -45,7 +45,7 @@ units::Unit soldier(units::TypeId type, uint32_t flags, int platoon_slot = -1) {
 // Strike-Team aus dem Zug auf den Plätzen places (0..20, in der Einheit als .plt-Platz 36..56 wie mission/units).
 std::vector<units::UnitId> platoon(units::UnitList& list, std::initializer_list<int> places) {
     std::vector<units::UnitId> ids;
-    for (int p : places) ids.push_back(list.add(soldier(kTrooper, units::UnitStrikeTeam, 36 + p)));
+    for (const int p : places) ids.push_back(list.add(soldier(kTrooper, units::UnitStrikeTeam, 36 + p)));
     return ids;
 }
 
@@ -281,7 +281,7 @@ TEST("ui: ingame HUD Leiste: Geweckter mit Typsymbol wählbar, Gefallener grau, 
         }
         return p;
     });
-    mission::MissionStatus status;
+    const mission::MissionStatus status;
     b.hud.update(list, status);
     CHECK_EQ(b.hud.slot_unit(1), units::kNoUnit);
     join(list, wounded);
@@ -295,7 +295,7 @@ TEST("ui: ingame HUD Leiste: Geweckter mit Typsymbol wählbar, Gefallener grau, 
     CHECK(has_line(b.hud.debug_lines(), "plaetze: 2 belegt, 0 gefallen, 1 angeschlossen, 0 ohne platz"));
 
     // Das Typsymbol liegt quadratisch im Platz.
-    NoText text;
+    const NoText text;
     ui::RecordingCanvas canvas;
     b.hud.draw(canvas, text);
     const ui::RectF slot = b.hud.button(1)->screen_rect();
@@ -333,7 +333,7 @@ TEST("ui: ingame HUD Symbole der Namensfiguren aus der Installation (RESTTA_DATA
     REQUIRE(common.ok());
     const assets::B2dFrame* icons = common->find_frame(ingame::kUnitTypeIconsFrame);
     REQUIRE(icons != nullptr);
-    for (units::TypeId type : {kTrooper, kMedic, kOwen}) {
+    for (const units::TypeId type : {kTrooper, kMedic, kOwen}) {
         const std::string_view name = units::type_table()[static_cast<size_t>(type)].name;
         CHECK(std::any_of(icons->bitmaps.begin(), icons->bitmaps.end(),
                           [&](const assets::B2dBitmap& bm) { return files::iequals(bm.name, name); }));
