@@ -97,8 +97,12 @@ class DebugConsole {
 public:
     struct Config {
         std::string script_path;  // leer: kein Skript
-        std::string debug_dir;    // leer: kein Live-Kanal
-        std::string out_file;     // nativer Pfad von debug_out.txt, leer: keine Datei
+        // Skript aus dem Speicher statt aus script_path (Routen, app/route.h; script_path bestimmt dann nur den Ordner
+        // für relative Pfade). script_error: das Skript ließ sich nicht bauen, der Start scheitert mit dieser Meldung.
+        std::optional<std::string> script_text;
+        std::string script_error;
+        std::string debug_dir;  // leer: kein Live-Kanal
+        std::string out_file;   // nativer Pfad von debug_out.txt, leer: keine Datei
     };
     struct Hooks {
         std::function<uint64_t()> ticks;                     // ausgeführte Logikticks (MainLoop::ticks)

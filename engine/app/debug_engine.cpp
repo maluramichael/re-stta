@@ -25,6 +25,7 @@
 // Einheiten), ziel, ausgang, saat, eingabe_frei, schlussblende; die Wahl des Einsatzes heißt jetzt einsatzwahl.
 #include "app/engine.h"
 
+#include "app/route_host.h"
 #include "app/screenshot.h"
 #include "app/speed.h"
 #include "core/debug_script.h"
@@ -128,11 +129,32 @@ bool timeout_arg(const debug::Args& a, size_t i, int& out) {
     return true;
 }
 
+// --script mit einer Route (Datei .route oder Ordner, app/route_host.h): der Leser übersetzt sie, ihre Hilfen kommen in
+// den Zähler des Laufs. Ein Fehler (kein Verb eines Spielers, Datei nicht lesbar) lässt den Start scheitern.
+void prepare_route(DebugConsole::Config& c, HelpCounter& helps) {
+    const route::Plan plan = load_route(c.script_path, route_options_from_environment());
+    for (const route::Error& e : plan.errors) log::error("Route %s", e.text().c_str());
+    if (!plan.ok()) {
+        c.script_error = "Route abgewiesen (" + std::to_string(plan.errors.size()) +
+                         " Fehler, erster: " + plan.errors.front().text() + ")";
+        return;
+    }
+    c.script_text = plan.text();
+    // Für relative Pfade (shot) gilt der Ordner der Route.
+    if (platform::path_kind(c.script_path) == platform::PathKind::Dir && c.script_path.back() != '/' &&
+        c.script_path.back() != '\\')
+        c.script_path += '/';
+    helps.merge(plan.helps);
+    log::info("Route: %zu Abschnitte, %s", plan.sections.size(), plan.helps.summary().c_str());
+    if (!plan.gap.empty()) log::info("Route: endet an der Lücke %s", plan.gap.c_str());
+}
+
 }  // namespace
 
 void Engine::open_debug() {
     DebugConsole::Config c;
     c.script_path = command_line_.script_path;
+    if (!c.script_path.empty() && is_route_path(c.script_path)) prepare_route(c, helps_);
     c.debug_dir = command_line_.debug_dir;
     // debug_out.txt neben die --settings-Datei, sonst in den Live-Ordner; nie in den Spielordner.
     if (!command_line_.settings_path.empty()) {

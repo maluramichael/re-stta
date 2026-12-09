@@ -164,3 +164,44 @@ Aufwand: S = unter einem halben Tag eines Agenten, M = bis zwei Tage, L = mehrer
 10. **ENDGAME und Abspann:** Klasse 0x1d (`tables_register_all_51aa30`) lesen und umsetzen; Entscheidung, was der Abspann ohne Videodekoder ist (Lauf endet an der Endsequenz oder der Film wird nachgebaut). L, Entscheidung nötig.
 11. **Training C1M1B bis D als Routen** (oder Entscheidung, dass die Strecke bei C1M2 beginnt): `training-weg.txt` zeigt den Menüweg bis zur Karte C1M1B. S bis M.
 12. **Schaufenster abrunden:** Bildpause in `loop`/`tick_runner` nach der Regel aus Handbuch 31, sichtbare Probe von Fokus, Klick und Esc, Eintrag `stta` in `showcase.json` (mit `"dash": "--"`) und Hinweis in den Eingang des Playbooks, sobald eine Route ganz läuft; schwarzes Rückholboot und fehlende Gesichter beheben. M.
+
+## 9. Routenformat und Leser (Aufgabe 1)
+
+Umgesetzt in `engine/app/route.h`, `route.cpp`, `route_verbs.cpp` (Leser, plattformfrei) und `route_host.cpp` (Dateien und Umgebung); die Engine hängt den Leser vor die Debug-Schnittstelle (`Engine::open_debug`, `app/debug_engine.cpp`): `--script` nimmt statt einer Skriptdatei eine Route (Datei `.route` oder Ordner), der Leser übersetzt sie in das Debug-Skript, das die Engine abarbeitet. Es gibt keinen zweiten Weg in die Spiellogik, die Debug-Schnittstelle selbst blieb unverändert (`DebugConsole::Config` nimmt das Skript als Text, `script_error` lässt den Start scheitern).
+
+```sh
+restta.exe nomovies --data <Spielordner> --settings <Temp>/restta.ini --background --nosound --headless --speed 0 \
+           --seed 1 --script tests/playthrough                   # alle Abschnitte
+RESTTA_PLAY_FROM=02 RESTTA_PLAY_TO=02_c1m2 restta.exe ...        # Teilstrecke
+RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken proben
+```
+
+**Dateien:** `tests/playthrough/NN_name.route` (zwei Ziffern, Kleinbuchstaben), je Abschnitt eine, zur Laufzeit gelesen, gespielt wird nach dem Namen. Jeder Abschnitt beginnt und endet in der Kampagnenübersicht (Knopf `c5` zur Besprechung, `c4` zum Speichern). Heute: `01_menue` (Hauptmenü, neue Kampagne, Leutnant benennen) und `02_c1m2` (Besprechung, Zug, Einsatz, Nachbesprechung, mit `gap` ab dem ersten Marsch). Quellen: `kampagne-c1.txt` und `c1m2-sieg.txt`, Namen der Widgets und Weltpunkte von dort; die Routen sind aus den Skripten übersetzt und **nicht gefahren** (kein Spielstart in dieser Arbeit). Wartezeiten auf unsichtbaren Zustand sind durch `waitfor ui` und `wait` ersetzt, die Zeiten dort geschätzt.
+
+**Verben** (Zeile, `#` Kommentar, Wörter wie `debug::parse_line`):
+
+| Route | Debug-Befehl | Bemerkung |
+|---|---|---|
+| `click NAME\|X,Y\|world:X,Y\|unit:NAME [right]` | `click ...` | Widgets der Oberfläche und der HUD-Leiste (`command_N`, `form_N`, `weapon_N`) nach Name; `unit:` nur mit dem Namen der Figur |
+| `drag A B [left\|right] [SCHRITTE]` | `drag ...` | Anfang und Ende sind Punkte |
+| `key NAME [TICKS]`, `type "TEXT"` | `key ...` | Namen wie `--key` (geprüft mit `key_from_name`); `type` nur Buchstaben, Ziffern, Leerzeichen |
+| `select team\|leader\|special\|rifles\|squad:N` | `select ...` | Auswahl wie im HUD |
+| `move X,Y [F]`, `attack X,Y`, `formation N`, `behaviour W`, `weapon 1\|2`, `hold`, `stop` | `order ...` | Befehle des Spielers an die Auswahl, Weltpunkt in m |
+| `wait N`, `waitfor text "X" [T]`, `waitfor ui NAME [T]` | wie gleichnamig | Warten auf Sichtbares |
+| `expect log "X" [T]` | `waitfor log ...` | Prüfung am Ende eines Abschnitts, keine Hilfe |
+| `step TEXT`, `shot PFAD`, `echo TEXT` | wie gleichnamig | Beschriftung des Schaufensters, Bild, Ausgabe |
+| `save off`, `gap MELDUNG` | (Leser) | siehe unten |
+
+**Abgewiesen** (Fehler mit `Abschnitt:Zeile`, die Engine startet dann nicht, Exit 1): alle übrigen Verben, mit Grund in der Meldung. Namentlich `state`, `units`, `objectives`, `nodes`, `team`, `nearest`, `ui`, `texts`, `order`, `teleport`, `god`, `give`, `set`, `waitcmd`, `quit` und die Ablaufsteuerung `repeat`, `while`, `if`, `else`, `end` (über `if cmd "state" ...` ließe sich jede Abfrage einschmuggeln). Verbotene Argumente in erlaubten Verben: `label:N` und `unit:ID` als Ziel, Kennungen statt Namen bei `unit:`, `select unit:...`, unbekannte Tasten, Formationen über 7. Test: `engine/tests/app/test_route.cpp` (jedes Verb, jeder verbotene Fall, Zählung).
+
+**Als Hilfe gezählt** (`HelpKind::Insight`, "Zustandswissen", **je Zeile eine**, der Text nennt `Abschnitt:Zeile`; ohne die Zeilenangabe würden 50 gleiche Wartezeilen zu einer Hilfe): `waitfor state` und `waitfor log` (Zustand bzw. Log statt Bild), `click` mit Kennung statt Name (das Eingabefeld des Zugnamens hat keinen Namen: `click 0x19`), `attack nearest:bug|bughole|structure` (Zielsuche im Programm statt Klick auf das Ziel). Der Einstieg mit `RESTTA_PLAY_FROM` zählt als Direktstart. Die Hilfen der gespielten Zeilen kommen beim Start in den Zähler des Laufs (`helps`, Logzeile "Hilfen: n" am Ende, Einblendung des Schaufensters). `01_menue` zählt eine Hilfe (`click 0x19`), `02_c1m2` ohne Probe keine (die Zeilen hinter `gap` laufen nicht).
+
+**Lücken:** `gap MELDUNG` in einer Route: der Abschnitt endet dort. Der Leser übersetzt zu `echo "route: gap NAME: MELDUNG"` und `quit 20`; der Lauf endet mit Exit 20 und gilt als grün, die Lücke steht im Bericht (Logzeile "Route: endet an der Lücke ..." beim Start, Marke `route: gap` in `debug_out.txt`). Alle Abschnitte dahinter laufen nicht (ihr Stand fehlt), nach einer Lücke wird kein Spielstand abgelegt. Zeilen hinter `gap` im selben Abschnitt sind die **Probe**: sie werden gelesen und geprüft, aber nur mit `RESTTA_PLAY_PROBE_GAPS=1` gespielt. Läuft der Abschnitt dann durch, endet der Lauf mit Exit 21 (rot: Zeile `gap` entfernen). Eine Probe braucht eine Prüfung am Ende (`expect log`), sonst bestünde sie immer; ohne Zeilen hinter `gap` gibt es keine Probe. **Offen:** Handbuch 30 verlangt auch Rot, wenn sich die Meldung der Lücke ändert; der Leser kennt die Fehlermeldung der Engine nicht, vergleichen müsste das Messwerkzeug. Exit-Codes: 3 und 4 gehören der Debug-Schnittstelle (Fehler, vorzeitiges Ende), 5 und 6 `--sweep`, 124 dem Testrahmen; 20 und 21 sind frei (`route::kExitGap`, `kExitGapClosed`).
+
+**Spielstand nach jedem Abschnitt:** nach jedem Abschnitt außer dem letzten der ganzen Strecke und außer einer Lücke legt der Lauf in der Übersicht einen Spielstand ab und lädt ihn sofort wieder (Knöpfe wie `kampagne-c1.txt`: `c4`, `LS_n`, Name `S<NN>` über Tasten, `LS_SAVE_OK`, `c6`, `LoadGame`, `LS_n`, `LS_LOAD_OK`, `c5`). Der Platz `LS_n` dreht sich nach der Nummer des Abschnitts über zehn Plätze (`route::save_slot`). `save off` lässt den Block weg. **Nicht verifiziert:** der Block ist aus dem Skript übersetzt (dort einmal nach C1M3 gefahren); ob `c4` in der Übersicht vor C1M2 aktiv ist, folgt nur aus `ui/frontend/campaign.cpp:317` (nur im Training gesperrt); das Speichern auf einen belegten Platz ist nie gefahren (eine Rückfrage ist möglich).
+
+**Einstieg:** `RESTTA_PLAY_FROM=<Abschnitt>` (Nummer `2` oder `02`, Name `02_c1m2` oder Titel `c1m2`) und `RESTTA_PLAY_TO` wählen eine Teilstrecke; die Namen werden in allen Routen geprüft, auch außerhalb der Strecke. Der Einstieg lädt über Hauptmenü und `LoadGame` den Platz, den der Vorgänger belegt hat. Er braucht darum den Spielstand eines früheren Laufs im selben `--settings`-Ordner (dort liegen die Spielstände, Handbuch 18) und gelingt nur für einen Vorgänger unter den letzten zehn Ablagen. Weil er eine Abkürzung ist, zählt er als Hilfe.
+
+**Trockenübersetzung ohne Spiel:** `RESTTA_ROUTE_DUMP=<Datei> build/Release/restta_tests.exe Trockenübersetzung` schreibt das übersetzte Skript (mit `RESTTA_PLAY_FROM`, `_TO`, `_PROBE_GAPS` wie im Spiel) und nennt Abschnitte, Hilfen und Lücke auf stderr. `engine/tests/app/test_route_files.cpp` liest alle Dateien unter `tests/playthrough/` (auch in der CI, der Ordner kommt aus dem Pfad der Datei oder `RESTTA_PLAYTHROUGH`), scheitert bei leerem Ordner und prüft jede Datei einzeln, alle zusammen (mit und ohne Probe) und jeden Abschnitt als Einstieg.
+
+**Noch offen (Aufgabe 1):** Ausgabe von Figuren, Ausgängen und Rucksack bei einem Hänger (Handbuch 30; die Debug-Schnittstelle bricht bei Fehlern ab, ohne einen Haken dafür); die vorhandenen Skripte `c1m2-sieg.txt` usw. sind nicht umgestellt; Routen jenseits C1M2 fehlen (Aufgaben 8, 9, 11).

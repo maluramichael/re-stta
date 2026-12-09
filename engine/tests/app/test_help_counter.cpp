@@ -75,3 +75,17 @@ TEST("app: Hilfenzähler, Summe und doppeltes Aufrufen") {
     CHECK_EQ(h.count(), 4);
     CHECK_EQ(h.summary(), std::string("Hilfen: 4 (fester Seed 1, Direktstart 1, Eingriff in Daten 1, Cheat 1)"));
 }
+
+TEST("app: Hilfenzähler, Zustandswissen aus der Route und Zusammenführen") {
+    HelpCounter route;
+    route.add(HelpKind::Insight, "click 0x19: Kennung statt sichtbarem Namen (01_menue:16)");
+    route.add(HelpKind::Insight, "waitfor state \"x\": Zustand statt sichtbarem Bild (02_c1m2:9)");
+    route.add(HelpKind::DirectStart, "Einstieg ab 03_c (RESTTA_PLAY_FROM)");
+    CHECK_EQ(restta::app::help_kind_name(HelpKind::Insight), std::string_view("Zustandswissen"));
+    HelpCounter h = from({"--seed", "1"});
+    h.merge(route);
+    h.merge(route);  // doppelt ändert nichts
+    CHECK_EQ(h.count(), 4);
+    CHECK_EQ(h.count(HelpKind::Insight), 2);
+    CHECK_EQ(h.summary(), std::string("Hilfen: 4 (fester Seed 1, Direktstart 1, Zustandswissen 2)"));
+}

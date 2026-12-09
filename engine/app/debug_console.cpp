@@ -196,9 +196,15 @@ bool DebugConsole::open() {
             platform::remove_file(live_dir_ + name);
         log::info("Debug: Live-Kanal %scmd.txt -> out.txt", live_dir_.c_str());
     }
+    if (!config_.script_error.empty()) {
+        log::error("Debug: %s", config_.script_error.c_str());
+        return false;
+    }
     if (!config_.script_path.empty()) {
         std::string text;
-        if (!read_native(config_.script_path, text)) {
+        if (config_.script_text) {
+            text = *config_.script_text;
+        } else if (!read_native(config_.script_path, text)) {
             log::error("Debug: Skript %s nicht lesbar", config_.script_path.c_str());
             return false;
         }

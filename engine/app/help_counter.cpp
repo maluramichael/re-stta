@@ -15,6 +15,8 @@ std::string_view help_kind_name(HelpKind kind) {
             return "Eingriff in Daten";
         case HelpKind::Cheat:
             return "Cheat";
+        case HelpKind::Insight:
+            return "Zustandswissen";
     }
     return "?";
 }
@@ -39,6 +41,10 @@ bool HelpCounter::add_cheat(std::string_view command) {
     return add(HelpKind::Cheat, command);
 }
 
+void HelpCounter::merge(const HelpCounter& other) {
+    for (const Help& h : other.items_) add(h.kind, h.what);
+}
+
 int HelpCounter::count(HelpKind kind) const {
     return static_cast<int>(
         std::count_if(items_.begin(), items_.end(), [kind](const Help& h) { return h.kind == kind; }));
@@ -47,7 +53,8 @@ int HelpCounter::count(HelpKind kind) const {
 std::string HelpCounter::summary() const {
     std::string out = "Hilfen: " + std::to_string(count());
     std::string parts;
-    for (const HelpKind kind : {HelpKind::FixedSeed, HelpKind::DirectStart, HelpKind::DataTamper, HelpKind::Cheat}) {
+    for (const HelpKind kind :
+         {HelpKind::FixedSeed, HelpKind::DirectStart, HelpKind::DataTamper, HelpKind::Cheat, HelpKind::Insight}) {
         const int n = count(kind);
         if (n == 0) continue;
         if (!parts.empty()) parts += ", ";
