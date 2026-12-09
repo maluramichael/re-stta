@@ -24,6 +24,7 @@
 
 #include <deque>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -88,7 +89,7 @@ private:
     std::deque<std::vector<const char*>> name_lists_;          // Besitz der Namenslisten der Auswahlzeilen
     std::vector<re::menu::Entry> entries_;
     std::unordered_map<std::string, std::string> labels_;
-    std::optional<re::menu::Menu> menu_;  // erst nach den Einträgen gebaut
+    std::unique_ptr<re::menu::Menu> menu_;  // erst nach den Einträgen gebaut
     bool changed_ = false;
 };
 

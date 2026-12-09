@@ -70,7 +70,7 @@ InternalMenu::InternalMenu(const config::Settings& current, MenuMode mode, SaveL
     re::menu::Hooks hooks;
     hooks.label = [this](std::string_view id) { return label(id); };
     hooks.act = [this](const char* id) { on_action(id); };
-    menu_.emplace(entries_, std::move(hooks));
+    menu_ = std::make_unique<re::menu::Menu>(entries_, std::move(hooks));
     menu_->set_allowed(mode.allowed);
     menu_->set_developer(mode.developer);
     menu_->load(re::menu::Store{

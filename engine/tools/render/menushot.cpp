@@ -262,7 +262,8 @@ int restta_main(int argc, char** argv) {
     FrameDrawer frames{*doc, registry, {}};
     const int bar_x = kWidth - select->width;
     const int bar_y = kHeight - select->height;
-    const float text_x = static_cast<float>(text_box->x + text_box->w / 2);
+    const int text_centre = text_box->x + text_box->w / 2;
+    const float text_x = static_cast<float>(text_centre);
     const float text_y = static_cast<float>(text_box->y);
     rlog::info("SelectOption bei %d,%d; Willkommenszeile mittig bei %.1f,%.1f, Breite %d", bar_x, bar_y, text_x, text_y,
                fonts.width(ui::FontId::TextBlocks, welcome));
