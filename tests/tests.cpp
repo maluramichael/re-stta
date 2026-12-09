@@ -114,15 +114,26 @@ static void display_tests() {
     // %.
     {
         const re::ImageBox b = re::aspect_fit(3440, 1440, 640, 480);
-        CHECK(b.x == 760 && b.y == 0 && b.w == 1920 && b.h == 1440);
+        CHECK(b.x == 760);
+        CHECK(b.y == 0);
+        CHECK(b.w == 1920);
+        CHECK(b.h == 1440);
         const auto mid = re::cursor_to_game(1720 - b.x, 720 - b.y, b.w, b.h, 0, 0, 640, 480);
-        CHECK(mid.x == 320 && mid.y == 240);
+        CHECK(mid.x == 320);
+        CHECK(mid.y == 240);
         const auto edge = re::cursor_to_game(2600 - b.x, 1400 - b.y, b.w, b.h, 0, 0, 640, 480);
-        CHECK(edge.x == 613 && edge.y == 466);  // der Fehler: bei 640 breitem Rechteck stünde hier 639, 479
+        CHECK(edge.x == 613);
+        CHECK(edge.y == 466);
         const re::ImageBox same = re::aspect_fit(1920, 1080, 1920, 1080);  // Modus gleich Monitor: unverändert
-        CHECK(same.x == 0 && same.y == 0 && same.w == 1920 && same.h == 1080);
+        CHECK(same.x == 0);
+        CHECK(same.y == 0);
+        CHECK(same.w == 1920);
+        CHECK(same.h == 1080);
         const re::ImageBox tall = re::aspect_fit(1080, 1920, 640, 480);  // Hochkant: Ränder oben und unten
-        CHECK(tall.x == 0 && tall.w == 1080 && tall.h == 810 && tall.y == 555);
+        CHECK(tall.x == 0);
+        CHECK(tall.w == 1080);
+        CHECK(tall.h == 810);
+        CHECK(tall.y == 555);
     }
 
     // 3. display_window_modes, Fenster und randlos am unsichtbaren Fenster: Stil, Lage, zurück mit alter Zeichenfläche.

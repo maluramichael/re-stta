@@ -171,14 +171,15 @@ int main(void) {
     DeleteFileW(p);
     RemoveDirectoryW(game);
 
-    { /* UI-Skalierung (#3313): ui_scale_pick */
+    { /* UI-Skalierung (#3313): ui_game_mode */
         static const DWORD list[] = {1280u << 16 | 720, 1920u << 16 | 1080, 2560u << 16 | 1440, 3840u << 16 | 2160};
-        check(ui_scale_pick(2560, 1440, 0, list, 4) == 2, "auto 2560x1440 -> 2 (1280x720)");
-        check(ui_scale_pick(3840, 2160, 0, list, 4) == 3, "auto 3840x2160 -> 3 (1280x720)");
-        check(ui_scale_pick(1920, 1080, 0, list, 4) == 1, "auto 1920x1080 -> 1 (960x540 nicht gelistet)");
-        check(ui_scale_pick(1024, 768, 0, list, 4) == 1, "auto 1024x768 -> 1");
-        check(ui_scale_pick(2560, 1440, 1, list, 4) == 1, "fest 1");
-        check(ui_scale_pick(3840, 2160, 2, list, 4) == 2, "fest 2 (1920x1080)");
+        check(ui_game_mode(2560, 1440, 0, list, 4) == (1280u << 16 | 720), "auto 2560x1440 -> 1280x720 (2x)");
+        check(ui_game_mode(3840, 2160, 0, list, 4) == (1280u << 16 | 720), "auto 3840x2160 -> 1280x720 (3x)");
+        check(ui_game_mode(1920, 1080, 0, list, 4) == (1920u << 16 | 1080),
+              "auto 1920x1080 -> 1920x1080 (960x540 nicht gelistet)");
+        check(ui_game_mode(1024, 768, 0, list, 4) == (1024u << 16 | 768), "auto 1024x768 -> Fenstergröße");
+        check(ui_game_mode(2560, 1440, 1, list, 4) == (2560u << 16 | 1440), "fest 1");
+        check(ui_game_mode(3840, 2160, 2, list, 4) == (1920u << 16 | 1080), "fest 2 (1920x1080)");
         /* #3787: 3440x1440 (21:9) hat nur 16:9-Modi; 2x und 3x ergaben früher 1 (1720x720 nicht gelistet). */
         check(ui_game_mode(3440, 1440, 2, list, 4) == (1280u << 16 | 720), "3440x1440 fest 2 -> 1280x720");
         check(ui_game_mode(3440, 1440, 0, list, 4) == (1280u << 16 | 720), "3440x1440 auto -> 1280x720");
@@ -187,7 +188,6 @@ int main(void) {
               "3440x1440 fest 3 -> 1280x720 (nächster Modus)");
         check(ui_game_mode(2560, 1440, 2, list, 4) == (1280u << 16 | 720), "2560x1440 fest 2 unverändert");
         check(ui_game_mode(3840, 2160, 3, list, 4) == (1280u << 16 | 720), "3840x2160 fest 3 unverändert");
-        check(ui_game_mode(1024, 768, 0, list, 4) == (1024u << 16 | 768), "1024x768 auto -> Fenstergröße");
     }
 
     { /* Zusatztexte (#3355): locale_extract auf einer kleinen PE-Datei, Abschnitt RVA 0x1000 ab Rohoffset 0x200 */

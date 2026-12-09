@@ -46,32 +46,18 @@ struct todo {
 };
 
 /* out = dir + "\" + rel, 0 wenn zu lang */
-/* UI-Skalierung (#3313, Entscheidung 05.12.2026): Das Spiel rendert in Fenstergröße / Faktor und unsere D3D.dll
+/* UI-Skalierung (#3313, #3787, Entscheidung 05.12.2026): Das Spiel rendert in Fenstergröße / Faktor und unsere D3D.dll
    skaliert ganzzahlig hoch, so wachsen HUD und Welt mit. setting 0 = automatisch (Höhe / 720 gerundet, mindestens 1),
-   sonst der gewünschte Faktor. Die Spielauflösung muss in der Modusliste stehen (modes: Breite << 16 | Höhe), das
-   Original legt sonst auch im Fenster kein Gerät an (display_mode_select_10004b30); darum der größte Faktor bis zum
-   gewünschten, der glatt aufgeht und gelistet ist, sonst 1. */
-static DWORD ui_scale_pick(DWORD w, DWORD h, DWORD setting, const DWORD* list, int n) {
-    DWORD s = setting ? setting : (h + 360) / 720;
-    int i;
-    if (s < 1) s = 1;
-    for (; s > 1; s--) {
-        if (w % s || h % s) continue;
-        for (i = 0; i < n && list[i] != ((w / s) << 16 | (h / s)); i++) {
-        }
-        if (i < n) return s;
-    }
-    return 1;
-}
-
-/* Spielauflösung zum Faktor (#3787): Geht Fenstergröße / Faktor nicht glatt auf oder steht sie nicht in der Liste
-   (3440x1440 mit 2x: 1720x720), nimmt es den größten gelisteten Modus, der in Fenstergröße / Faktor passt und
-   mindestens 90 % der Zielhöhe hat (3440x1440, 2x: 1280x720, das Bild wird ganzzahlig mal 2 mit seitlichen Rändern
-   eingepasst, das HUD wächst wie gewünscht). Faktor 1 und kein passender Modus: die Fenstergröße selbst. */
+   sonst der gewünschte Faktor. Die Spielauflösung muss in der Modusliste stehen (list: Breite << 16 | Höhe), das
+   Original legt sonst auch im Fenster kein Gerät an (display_mode_select_10004b30). Rückgabe ist die Spielauflösung
+   (Breite << 16 | Höhe): zuerst Fenstergröße / Faktor, wenn es glatt aufgeht und gelistet ist; sonst der größte
+   gelistete Modus, der in Größe / Faktor passt und mindestens 90 % der Zielhöhe hat (3440x1440 mit 2x: 1720x720 ist
+   nicht gelistet, es wird 1280x720, `fit` setzt es ganzzahlig mal 2 mit seitlichen Rändern ein und das HUD wächst);
+   zuletzt ein kleinerer Faktor, bei 1 die Fenstergröße selbst. */
 static DWORD ui_game_mode(DWORD w, DWORD h, DWORD setting, const DWORD* list, int n) {
     DWORD s = setting ? setting : (h + 360) / 720;
-    DWORD best = 0, best_area = 0, tw, th;
-    int i;
+    DWORD best = 0, best_area = 0, tw = 0, th = 0;
+    int i = 0;
     if (s < 1) s = 1;
     for (; s > 1; s--) {
         DWORD exact = ((w / s) << 16) | (h / s);
