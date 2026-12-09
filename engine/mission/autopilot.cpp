@@ -24,10 +24,16 @@ using units::UnitId;
 
 namespace {
 
-enum class Enemy : uint8_t { Bug, Bughole, Structure };
+enum class Enemy : uint8_t { Bug, Fighter, Bughole, Structure };
+
+// Bugs, die Soldaten im Verhalten Normal nie von selbst angreifen (field1c_not_10_1b in target_find_nearest_423260):
+// Typ 0x10 (Fangbug) und 0x1b (Arbeiter). Sie greifen auch nicht an.
+constexpr units::TypeId kTypeCaptureBug = 0x10;
+constexpr units::TypeId kTypeWorkerBug = 0x1b;
 
 std::optional<Enemy> enemy_from(std::string_view word) {
     if (files::iequals(word, "bug")) return Enemy::Bug;
+    if (files::iequals(word, "fighter")) return Enemy::Fighter;
     if (files::iequals(word, "bughole")) return Enemy::Bughole;
     if (files::iequals(word, "structure")) return Enemy::Structure;
     return std::nullopt;
@@ -39,6 +45,8 @@ bool is_enemy(const Unit& u, Enemy kind) {
     switch (kind) {
         case Enemy::Bug:
             return u.kind == units::UnitKind::Bug;
+        case Enemy::Fighter:
+            return u.kind == units::UnitKind::Bug && u.type != kTypeCaptureBug && u.type != kTypeWorkerBug;
         case Enemy::Bughole:
             return u.type == kTypeBughole;
         case Enemy::Structure:
@@ -135,7 +143,7 @@ void Autopilot::register_debug(debug::Registry& reg) {
         [this](const debug::Args& a, debug::Output& out) { return order(a, out); });
     add("team", "team: Soldaten des Strike-Teams (nur lesen)",
         [this](const debug::Args& a, debug::Output& out) { return team(a, out); });
-    add("nearest", "nearest bug|bughole|structure [X,Y]: nächster lebender Gegner (nur lesen)",
+    add("nearest", "nearest bug|fighter|bughole|structure [X,Y] [RADIUS]: nächster lebender Gegner (nur lesen)",
         [this](const debug::Args& a, debug::Output& out) { return nearest(a, out); });
     regs_.emplace_back(reg, debug::add_waitcmd(reg));
     if (!dev_) return;
@@ -197,7 +205,7 @@ Result<UnitId> Autopilot::target(std::string_view word, std::string& why) const 
     }
     if (const auto kind_word = after(word, "nearest")) {
         const std::optional<Enemy> kind = enemy_from(*kind_word);
-        if (!kind) return Error{"nearest: bug, bughole oder structure, nicht " + std::string(*kind_word)};
+        if (!kind) return Error{"nearest: bug, fighter, bughole oder structure, nicht " + std::string(*kind_word)};
         // Von dort, wo die Auswahl steht, ohne Auswahl vom Strike-Team.
         vec3 sum;
         int n = 0;
@@ -446,11 +454,23 @@ debug::Outcome Autopilot::team(const debug::Args& args, debug::Output& out) cons
 }
 
 debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) const {
+    if (args.empty() || args.size() > 3)
+        return debug::Outcome::failed("nearest bug|fighter|bughole|structure [X,Y] [RADIUS]");
     const std::optional<Enemy> kind = enemy_from(args[0]);
-    if (args.size() < 1 || args.size() > 2 || !kind)
-        return debug::Outcome::failed("nearest bug|bughole|structure [X,Y]");
+    if (!kind) return debug::Outcome::failed("nearest bug|fighter|bughole|structure [X,Y] [RADIUS]");
+    // Ein Wort ohne Komma am Ende ist der Radius ("nearest bug 40": steht ein Gegner so nah beim Team?), ein Spieler
+    // sieht denselben Abstand auf dem Bildschirm.
+    std::optional<float> radius;
+    size_t used = args.size();
+    float r = 0.0f;
+    if (used >= 2 && args[used - 1].find(',') == std::string::npos && text::parse_float(args[used - 1], r) &&
+        r > 0.0f) {
+        radius = r;
+        --used;
+    }
+    if (used > 2) return debug::Outcome::failed("nearest bug|fighter|bughole|structure [X,Y] [RADIUS]");
     std::optional<vec3> centre;
-    if (args.size() == 2) {
+    if (used == 2) {
         const Result<vec3> p = ground_point(args[1]);
         if (!p) return debug::Outcome::failed("nearest: " + p.error());
         centre = *p;
@@ -462,6 +482,7 @@ debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) c
     if (!u) {
         out.line("kennung: -");
         out.print("anzahl: %d", n.count);
+        if (radius) out.line("innerhalb: nein");
         return debug::Outcome::done();
     }
     out.print("kennung: %u", u->id);
@@ -470,6 +491,7 @@ debug::Outcome Autopilot::nearest(const debug::Args& args, debug::Output& out) c
     out.print("gesundheit: %.1f/%.1f", static_cast<double>(u->health), static_cast<double>(u->max_health));
     out.print("typ: %d", static_cast<int>(u->type));
     out.print("anzahl: %d", n.count);
+    if (radius) out.line(n.distance <= *radius ? "innerhalb: ja" : "innerhalb: nein");
     return debug::Outcome::done();
 }
 

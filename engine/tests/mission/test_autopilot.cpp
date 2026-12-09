@@ -313,6 +313,29 @@ TEST("mission: autopilot tut bei gesperrter Eingabe nichts") {
     CHECK(w.unit(1).order.kind == units::OrderKind::Stop);
 }
 
+TEST("mission: autopilot nearest fighter übergeht Arbeiter und Fangbug") {
+    World w;
+    const units::UnitId worker = w.list.add(make(units::UnitKind::Bug, units::Side::Computer, 5, 0, 0, 27));
+    const units::UnitId capture = w.list.add(make(units::UnitKind::Bug, units::Side::Computer, 6, 0, 0, 16));
+    CHECK(w.call("nearest bug"));
+    CHECK(w.said("kennung: " + std::to_string(worker)));  // die Arbeiterin steht am nächsten, kämpft aber nie
+    CHECK(w.call("nearest fighter"));
+    CHECK(w.said("kennung: 8"));
+    CHECK(w.call("nearest fighter 25"));
+    CHECK(w.said("innerhalb: ja"));
+    CHECK(w.call("nearest fighter 15"));
+    CHECK(w.said("innerhalb: nein"));
+    w.unit(8).flags |= units::UnitDead;
+    CHECK(w.call("nearest fighter 100"));
+    CHECK(w.said("kennung: -"));  // nur noch Arbeiter und Fangbug
+    CHECK(w.call("select leader"));
+    CHECK(w.call("order attack nearest:fighter"));
+    CHECK(w.said("einheiten: 0"));  // wie beim Klick ohne Ziel
+    CHECK(w.call("order attack nearest:bug"));
+    CHECK(w.unit(1).order.target == worker);
+    CHECK(w.unit(capture).alive());
+}
+
 TEST("mission: autopilot team und nearest lesen nur") {
     World w;
     CHECK(w.call("select leader"));
@@ -342,6 +365,16 @@ TEST("mission: autopilot team und nearest lesen nur") {
     CHECK(w.call("nearest bughole 80,0"));
     CHECK(w.said("kennung: 7"));
     CHECK(w.said("abstand: 10.0"));
+    // Mit Radius meldet der Befehl, ob der nächste Gegner so nah steht (Abstand 10 reicht bei 10, nicht bei 9,9).
+    CHECK(w.call("nearest bughole 80,0 10"));
+    CHECK(w.said("innerhalb: ja"));
+    CHECK(w.call("nearest bughole 80,0 9.9"));
+    CHECK(w.said("innerhalb: nein"));
+    CHECK(w.call("nearest bughole 1000"));  // Radius ohne Punkt: vom Schwerpunkt des Teams
+    CHECK(w.said("innerhalb: ja"));
+    CHECK(w.call("nearest bughole 80,0"));
+    CHECK(!w.said("innerhalb:"));  // ohne Radius keine Angabe
+    CHECK(!w.call("nearest bughole 80,0 10 5"));
     CHECK(w.call("nearest bug"));
     CHECK(w.said("kennung: 8"));
     CHECK(w.call("nearest structure"));
@@ -351,6 +384,8 @@ TEST("mission: autopilot team und nearest lesen nur") {
     CHECK(w.call("nearest bug"));
     CHECK(w.said("kennung: -"));
     CHECK(w.said("anzahl: 0"));
+    CHECK(w.call("nearest bug 50"));  // kein Gegner: nie innerhalb
+    CHECK(w.said("innerhalb: nein"));
     CHECK(!w.call("nearest"));
     CHECK(!w.call("nearest baum"));
     CHECK(!w.call("team alle"));
