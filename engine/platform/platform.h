@@ -188,7 +188,7 @@ enum class EventType {
     Quit,        // Fenster soll schließen (Schließknopf, Alt+F4, Signal)
     KeyDown,     // key, repeat
     KeyUp,       // key
-    Text,        // codepoint (Unicode), für Texteingabe (Namen); Steuerzeichen kommen nicht
+    Text,        // codepoint (Unicode), für Texteingabe (Namen), repeat (Win32); Steuerzeichen kommen nicht
     MouseMove,   // x, y (Fensterinhalt in Pixeln)
     MouseDown,   // x, y, button
     MouseUp,     // x, y, button
@@ -239,6 +239,13 @@ struct WindowConfig {
     // Welle 9, Entscheidung 13.42; Umsetzung w9-anzeige). Gezeichnet wird in den unsichtbaren Rückpuffer, --shot liest
     // ihn wie sonst; size() liefert die angelegte Größe.
     bool visible = true;
+    // Schaufenster (Handbuch 31, app/showcase.h): Fenster genau auf diese Kachel, Außenmaß in Bildschirmpixeln samt
+    // Rahmen (x und y auch negativ), nicht auf die Größe des Inhalts. Wird beim Anlegen ohne Aktivierung gezeigt und
+    // nicht ganz nach hinten gelegt wie im Hintergrundmodus (activate = false); Window::center() lässt die Lage dann in
+    // Ruhe. Nur Win32; das SDL2-Backend legt das Fenster wie sonst an.
+    bool placed = false;
+    int x = 0, y = 0;
+    int outer_width = 0, outer_height = 0;
 };
 
 // Fenstermodus (seit der Vorbereitung von Welle 9, Handbuch 7, Umsetzung w9-anzeige): Fenster, randlos über den

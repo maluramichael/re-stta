@@ -160,6 +160,41 @@ void parse_res(CommandLine& cl, std::string_view name, std::string_view value) {
     cl.res_height = h;
 }
 
+// "showcase", "showcase-window" ... aus "-showcase..." oder "--showcase..." (showcase.ps1 schickt je nach Eintrag eines
+// von beiden); leer, wenn das Argument kein Schalter des Schaufensters ist.
+std::string_view showcase_switch(std::string_view a) {
+    if (!a.starts_with("-")) return {};
+    const std::string_view name = a.starts_with("--") ? a.substr(2) : a.substr(1);
+    if (name == "showcase" || name == "showcase-window" || name == "showcase-speed" || name == "showcase-sound" ||
+        name == "showcase-hold")
+        return name;
+    return {};
+}
+
+void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
+    const std::string_view a = args[i];
+    const std::string_view name = showcase_switch(a);
+    if (name == "showcase") {
+        cl.showcase = true;
+    } else if (name == "showcase-sound") {
+        cl.showcase_sound = true;
+    } else if (name == "showcase-hold") {
+        cl.showcase_hold = true;
+    } else if (name == "showcase-window") {
+        if (const auto s = next_value(args, i, cl)) {
+            cl.showcase_window = parse_showcase_window(*s);
+            if (!cl.showcase_window) bad_value(cl, a, *s, "x,y,b,h mit b und h ab 1 (Außenmaß in Pixeln)");
+        }
+    } else {  // showcase-speed
+        if (const auto s = next_value(args, i, cl)) {
+            if (const auto v = parse_showcase_speed(*s))
+                cl.showcase_speed = *v;
+            else
+                bad_value(cl, a, *s, "1 bis 128 oder max");
+        }
+    }
+}
+
 }  // namespace
 
 CommandLine parse_command_line(std::span<const std::string_view> args) {
@@ -271,6 +306,8 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (const auto s = next_value(args, i, cl)) cl.replay_path = std::string(*s);
         } else if (a == "--platoon") {
             if (const auto s = next_value(args, i, cl)) cl.platoon_path = std::string(*s);
+        } else if (!showcase_switch(a).empty()) {
+            parse_showcase_switch(cl, args, i);
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
         }
@@ -413,6 +450,22 @@ Status check_sweep(const CommandLine& cl) {
         return Error{"--sweep und --mission " + cl.mission +
                      " schließen sich aus (--sweep läuft alle Einsätze der Leveltabelle ab dem ersten)"};
     return Ok{};
+}
+
+Status check_showcase(const CommandLine& cl) {
+    if (cl.showcase && cl.headless)
+        return Error{"-showcase und --headless schließen sich aus (kopflos hat kein Fenster zum Zusehen)"};
+    return Ok{};
+}
+
+std::vector<std::string> showcase_orphans(const CommandLine& cl) {
+    std::vector<std::string> out;
+    if (cl.showcase) return out;
+    if (cl.showcase_window) out.push_back("-showcase-window ohne -showcase: ohne Wirkung");
+    if (cl.showcase_speed != 1) out.push_back("-showcase-speed ohne -showcase: ohne Wirkung");
+    if (cl.showcase_sound) out.push_back("-showcase-sound ohne -showcase: ohne Wirkung");
+    if (cl.showcase_hold) out.push_back("-showcase-hold ohne -showcase: ohne Wirkung");
+    return out;
 }
 
 SeedChoice mission_seed(const CommandLine& cl, std::time_t now) {

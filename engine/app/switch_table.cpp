@@ -52,6 +52,12 @@ constexpr SwitchInfo kSwitches[] = {
     {"--record", SwitchArg::Text, {}, "run.rinp", kDev, "Record mission input"},
     {"--replay", SwitchArg::Text, {}, "run.rinp", kDev, "Replay mission input (snapshot)"},
     {"--platoon", SwitchArg::Text, {}, "platoons/test.plt", kDev, "Platoon file for --mission"},
+    // Schaufenster (Handbuch 31): mit einfachem Strich geschrieben, die Engine nimmt auch "--" (app/command_line.h).
+    {"-showcase", SwitchArg::None, {}, {}, kDev, "Showcase: visible run in a tile, no focus, no mouse capture"},
+    {"-showcase-window", SwitchArg::Text, {}, "0,0,960,540", kDev, "Showcase window x,y,w,h (outer pixels)"},
+    {"-showcase-speed", SwitchArg::Choice, "1|2|4|8|16|32|64|128|max", "4", kDev, "Showcase speed"},
+    {"-showcase-sound", SwitchArg::None, {}, {}, kDev, "Showcase with sound (otherwise silent)"},
+    {"-showcase-hold", SwitchArg::None, {}, {}, kDev, "Showcase: keep the window open at the end"},
 };
 
 }  // namespace

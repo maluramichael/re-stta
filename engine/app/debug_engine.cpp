@@ -147,7 +147,7 @@ void Engine::open_debug() {
     DebugConsole::Hooks h;
     h.ticks = [this] { return loop_.ticks(); };
     h.inject = [this](const platform::Event& e) { on_event(e); };
-    h.request_quit = [this] { loop_.request_quit(); };
+    h.request_quit = [this] { request_end(); };  // im Schaufenster erst nach "fertig, Hilfen: n"
     debug_ = std::make_unique<DebugConsole>(std::move(c), std::move(h));
     fonts_.set_observer([this](const ui::DrawnText& t) { debug_->record_text(t); });
     debug_->add_layer_source([this](std::vector<ui::DebugLayer>& out) { debug_layers(out); });
@@ -350,6 +350,22 @@ void Engine::register_debug_commands() {
         out.line(a.join(0));
         return debug::Outcome::done();
     });
+    // Schaufenster und Hilfen (app/showcase.h, app/help_counter.h): "step" beschriftet den Weg in der Einblendung (ohne
+    // Schaufenster ohne Wirkung, damit dieselbe Route überall läuft; nur ASCII, die Schrift liest cp1252), "helps"
+    // nennt die Hilfen dieses Laufs.
+    r.add("step", "step TEXT: Schritt des Wegs in der Einblendung des Schaufensters (ohne -showcase ohne Wirkung)",
+          [this](const debug::Args& a, debug::Output& out) {
+              if (showcase_) showcase_->set_step(a.join(0));
+              out.line("schritt: " + a.join(0));
+              return debug::Outcome::done();
+          });
+    r.add("helps", "helps: Hilfen dieses Laufs (fester Seed, Direktstart, Eingriff in Daten, Cheat)",
+          [this](const debug::Args&, debug::Output& out) {
+              sync_cheats();
+              out.line(helps_.summary());
+              for (const Help& h : helps_.items()) out.line("  " + std::string(help_kind_name(h.kind)) + ": " + h.what);
+              return debug::Outcome::done();
+          });
     r.add("wait", "wait N: N Bilder warten", [](const debug::Args& a, debug::Output&) {
         const auto n = a.integer(0);
         if (!n || *n < 0 || a.size() != 1) return debug::Outcome::failed("wait N erwartet eine Zahl ab 0");

@@ -374,6 +374,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             Event e;
             e.type = EventType::Text;
             e.codepoint = cp;
+            e.repeat = (lparam >> 30) & 1;  // gehaltene Taste (Tempotasten des Schaufensters zählen nur den Druck)
             w->push(e);
             return 0;
         }
@@ -554,11 +555,19 @@ bool Window::open(const WindowConfig& config) {
     wchar_t title[256] = {};
     MultiByteToWideChar(CP_ACP, 0, config.title ? config.title : "", -1, title, 255);
     int width = config.width, height = config.height;
-    if (config.visible && config.activate) shrink_to_work_area(width, height);
+    if (config.visible && config.activate && !config.placed) shrink_to_work_area(width, height);
     RECT rc = {0, 0, width, height};
     AdjustWindowRect(&rc, kWindowedStyle, FALSE);
-    HWND hwnd = CreateWindowExW(0, kClassName, title, kWindowedStyle, CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
-                                rc.bottom - rc.top, nullptr, nullptr, GetModuleHandleW(nullptr), &w);
+    // Schaufenster: das Außenmaß ist vorgegeben, Rahmen eingerechnet (Handbuch 31).
+    int pos_x = CW_USEDEFAULT, pos_y = CW_USEDEFAULT, outer_w = rc.right - rc.left, outer_h = rc.bottom - rc.top;
+    if (config.placed) {
+        pos_x = config.x;
+        pos_y = config.y;
+        outer_w = config.outer_width;
+        outer_h = config.outer_height;
+    }
+    HWND hwnd = CreateWindowExW(0, kClassName, title, kWindowedStyle, pos_x, pos_y, outer_w, outer_h, nullptr, nullptr,
+                                GetModuleHandleW(nullptr), &w);
     if (!hwnd) {
         log::error("CreateWindowExW: Fehler %lu", GetLastError());
         return false;
@@ -596,7 +605,9 @@ bool Window::open(const WindowConfig& config) {
     // config.visible = false (kopflos): nie zeigen. Hintergrund: ohne Aktivierung ganz nach hinten. Über SetWindowPos,
     // weil Windows das erste ShowWindow eines Prozesses durch die Angabe des Aufrufers ersetzt (Handbuch 18).
     if (config.visible) {
-        if (config.activate)
+        if (config.placed)  // Kachel: vorn, aber ohne den Fokus zu nehmen, nicht dauerhaft oben
+            SetWindowPos(hwnd, HWND_TOP, pos_x, pos_y, outer_w, outer_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        else if (config.activate)
             ShowWindow(hwnd, SW_SHOW);
         else
             SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -746,7 +757,7 @@ void Window::size(int& width, int& height) const {
 // --background). Nur XP-Funktionen (MonitorFromWindow, GetMonitorInfoA, SetWindowPos).
 bool Window::center() {
     Impl& w = *impl_;
-    if (!w.hwnd || w.mode != WindowMode::Windowed) return false;
+    if (!w.hwnd || w.mode != WindowMode::Windowed || w.config.placed) return false;  // Kachel bleibt, wo sie ist
     MONITORINFO mi = {};
     mi.cbSize = sizeof mi;
     if (!GetMonitorInfoA(MonitorFromWindow(w.hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {

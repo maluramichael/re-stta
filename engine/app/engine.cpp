@@ -127,6 +127,11 @@ Engine::Engine(const CommandLine& command_line)
     if (command_line_.background_requested() && !platform::set_env(kBackgroundEnv, "1"))
         log::warn("Hintergrundmodus: %s nicht gesetzt", kBackgroundEnv);
     if (command_line_.dev) log::warn("Entwicklerbefehle an (--dev): kein Abnahmelauf");
+    // Hilfen, die schon die Startschalter bedeuten (app/help_counter.h); benutzte Cheats kommen im Lauf dazu.
+    helps_.add_from_command_line(command_line_);
+    if (command_line_.showcase)
+        showcase_ = std::make_unique<Showcase>(
+            Showcase::Options{command_line_.showcase_sound, command_line_.showcase_hold, command_line_.speed_factor()});
     // ---------------------------------------------------------------- FlowHost
     FlowLinks& fl = flow_host_.links();
     fl.profiler = &profiler_;
@@ -150,7 +155,7 @@ Engine::Engine(const CommandLine& command_line)
     front_end_.links().settle_clock = [this] { loop_.settle_clock(); };
 
     // ---------------------------------------------------------------- Hauptschleife
-    loop_.set_event_sink([this](const platform::Event& e) { on_event(e); });
+    loop_.set_event_sink([this](const platform::Event& e) { on_window_event(e); });
     loop_.add_phase(Phase::Input, [this](const FrameTime& t) { on_input(t); });
     // Zeichenebenen in dieser Reihenfolge (architektur.md 3; renderer.md 3.2; app/mission_host.h DrawLayers).
     DrawLayers layers;
@@ -180,6 +185,7 @@ Engine::Engine(const CommandLine& command_line)
     layers.cursor = [this](const DrawTime&) {
         draw_cursor();
         draw_internal_menu();
+        draw_showcase_overlay();
     };
     layers.end_frame = [this](const DrawTime&) {
         if (renderer_.ready()) renderer_.end_frame();
@@ -244,6 +250,12 @@ Engine::Engine(const CommandLine& command_line)
             log::error("%s", st.error().c_str());
             return false;
         }
+        // -showcase zusammen mit --headless: Fehler; Schalter des Schaufensters ohne -showcase: nur eine Warnung.
+        if (const Status st = check_showcase(command_line_); !st) {
+            log::error("%s", st.error().c_str());
+            return false;
+        }
+        for (const std::string& w : showcase_orphans(command_line_)) log::warn("%s", w.c_str());
         // --sweep [N] (seit Welle 7, 13.19): erster Level wie --mission, die übrigen über den Neustart der Wurzel.
         if (command_line_.sweep > 0) {
             if (!start_sweep()) return false;
@@ -543,8 +555,9 @@ LoopConfig Engine::loop_config() const {
     // Speed-Modus (Vorbereitung Welle 9, 13.41 und 13.42; Umsetzung in der Schleife w9-zeitraffer).
     c.speed = command_line_.speed_factor();
     c.headless = command_line_.headless;
-    if (command_line_.speed_mode()) {
-        c.vsync = false;
+    // Das Schaufenster treibt das Skript auch bei Tempo 1 je Tick (feste Schritte: der sichtbare Lauf verhält sich wie
+    // der unsichtbare, Handbuch 31) und kann das Tempo mit den Tasten ändern, darum gelten die Rückrufe von Anfang an.
+    if (command_line_.speed_mode() || showcase_) {
         c.draw_wanted = [this](uint64_t tick) {
             return wants_shot_tick(command_line_, tick) || (debug_ && debug_->wants_draw());
         };
@@ -552,6 +565,7 @@ LoopConfig Engine::loop_config() const {
             if (debug_) debug_->after_tick(tick);
         };
     }
+    if (command_line_.speed_mode()) c.vsync = false;
     return c;
 }
 
@@ -561,6 +575,11 @@ int Engine::run() {
         // --sweep: nach der Schleife keine Meldungen mehr (Abbau beim Herunterfahren); Exit-Code des Durchlaufs.
         sweep_->halt();
         code = sweep_->exit_code(code);
+    }
+    // Läufe mit Skript nennen ihre Hilfen am Ende (Handbuch 30: jede verbliebene Hilfe zählt, Ziel null).
+    if (debug_ || showcase_) {
+        sync_cheats();
+        log::info("%s", helps_.summary().c_str());
     }
     // Debug-Schnittstelle: quit CODE, Fehler im Skript (3) oder Skript nicht fertig (4) bestimmen den Exit-Code.
     return debug_ ? debug_->finish(code) : code;
@@ -584,8 +603,10 @@ bool Engine::load_settings() {
         return true;
     }
     // Hintergrundmodus (13.45): restta.ini nur mit --settings lesen und schreiben, sonst Vorgaben im Speicher.
-    if (background_ && command_line_.settings_path.empty()) {
-        log::info("Einstellungen: Hintergrundmodus ohne --settings, Vorgaben (keine %s)", config::kSettingsFile);
+    if ((background_ || showcase_) && command_line_.settings_path.empty()) {
+        // Auch das Schaufenster liest und schreibt restta.ini nie (Handbuch 31).
+        log::info("Einstellungen: %s ohne --settings, Vorgaben (keine %s)",
+                  showcase_ ? "Schaufenster" : "Hintergrundmodus", config::kSettingsFile);
     } else {
         settings_location_ = config::choose_settings_location(game_dir_, platform::user_config_dir(),
                                                               command_line_.settings_path, config::dir_writable);
@@ -617,7 +638,14 @@ void Engine::set_save_root() {
     // Spielordner), sonst im Spielordner, wenn beschreibbar, sonst im Benutzerordner. Dieser Ort ist die erste Wurzel
     // der Dateischicht: eigene Stände werden zuerst gelesen, und write_all schreibt nur dorthin. Die Referenzen auf
     // files_ (Texturregister, Front End, Ladebildschirm) bleiben gültig, nur der Inhalt wird neu gesetzt.
-    const std::string settings_dir = command_line_.settings_path.empty() ? std::string() : settings_location_.dir;
+    std::string settings_dir = command_line_.settings_path.empty() ? std::string() : settings_location_.dir;
+    // Schaufenster ohne --settings: eigener Ordner im Benutzerordner. Der Lauf speichert Platz 1 und schreibt
+    // inplay.plt; im Spielordner überschriebe er den Zug der Kampagne, die der Projektinhaber spielt.
+    if (showcase_ && settings_dir.empty() && !platform::user_config_dir().empty()) {
+        platform::make_dir(platform::user_config_dir());  // ein Ordner je Aufruf: erst restta, dann showcase
+        settings_dir = platform::user_config_dir() + "showcase/";
+        platform::make_dir(settings_dir);
+    }
     const SaveRoot root = choose_save_root(game_dir_, platform::user_config_dir(), settings_dir, config::dir_writable);
     front_end_.set_save_root(root);
     if (root.place != SavePlace::GameDir) {
@@ -738,7 +766,7 @@ bool Engine::open_window() {
     // Anzeige (Vorbereitung Welle 9, app/display_control.h): Modus, Alt+Enter, Mausfang; Umsetzung w9-anzeige.
     DisplayControl::Links dl;
     dl.window = &window_;
-    dl.background = background_ || command_line_.debug_interface();
+    dl.background = background_ || command_line_.debug_interface() || showcase_;  // kein Mausfang, kein Alt+Enter
     if (!background_ && !settings_location_.file.empty()) {
         dl.save = [this](const config::DisplaySettings& d) {
             settings_.display = d;
@@ -752,8 +780,8 @@ bool Engine::open_window() {
     menu_ = std::make_unique<InternalMenu>(
         settings_,
         MenuMode{.developer = command_line_.dev,
-                 .allowed = !background_ && !command_line_.debug_interface() && command_line_.record_path.empty() &&
-                            command_line_.replay_path.empty()},
+                 .allowed = !background_ && !showcase_ && !command_line_.debug_interface() &&
+                            command_line_.record_path.empty() && command_line_.replay_path.empty()},
         save_list());
     display_->apply_start(settings_.display, command_line_);
     display_->attach_display(renderer_.display());  // Skalierung und Ränder dieses Laufs
@@ -788,7 +816,9 @@ bool Engine::open_window() {
 void Engine::open_audio() {
     // Ton-Gerät immer öffnen (Stille), Sinuston nur mit --tone. Kein Gerät ist kein Fehler: das Spiel läuft ohne Ton.
     // Beide Backends liefern Rate und Kanalzahl wie verlangt, nur die Puffergröße kann abweichen.
-    if (!command_line_.sound_enabled() || command_line_.headless) {
+    // Schaufenster ohne -showcase-sound: wie kopflos ohne Gerät, damit der sichtbare Lauf dieselben Takte hat wie der
+    // unsichtbare (Handbuch 31: sonst kein Ton).
+    if (!command_line_.sound_enabled() || command_line_.headless || (showcase_ && !command_line_.showcase_sound)) {
         log::info("Ton aus (Startschalter)");
         return;
     }
@@ -926,6 +956,72 @@ void Engine::draw_internal_menu() {
     if (!menu_ || !menu_->is_open() || !renderer_.ready() || !fonts_.loaded()) return;
     const render::Display& d = renderer_.display();
     menu_->draw(canvas_, fonts_, d.logical_width(), d.logical_height());
+    renderer_.flush_hud();
+}
+
+// Ereignisse des echten Fensters. Im Schaufenster ändern sie den Lauf nicht (Handbuch 31): Esc beendet, "+" und "-"
+// ändern das Tempo, Schließen und Fokus gehen durch, alles andere fällt weg. Die Ereignisse des Skripts und der
+// Testschalter laufen nicht hierher, sondern direkt in on_event.
+void Engine::on_window_event(const platform::Event& e) {
+    if (!showcase_) {
+        on_event(e);
+        return;
+    }
+    const ShowcaseInput in = showcase_input(e, command_line_.showcase_sound);
+    switch (in) {
+        case ShowcaseInput::Quit:
+            log::info("Schaufenster: Esc, Ende");
+            loop_.request_quit();
+            return;
+        case ShowcaseInput::Drop:
+            return;
+        case ShowcaseInput::Faster:
+        case ShowcaseInput::Slower:
+            if (const std::optional<int> speed = showcase_->on_input(in)) {
+                loop_.set_speed(*speed);
+                log::info("Schaufenster: Tempo %s", showcase_speed_text(*speed).c_str());
+            }
+            return;
+        case ShowcaseInput::Pass:
+            break;
+    }
+    on_event(e);
+}
+
+// Das Skript will enden (quit). Im Schaufenster steht erst "fertig, Hilfen: n" etwa 10 Sekunden da (mit -showcase-hold
+// bleibt das Fenster offen); der Exit-Code des Skripts gilt trotzdem (DebugConsole::finish).
+void Engine::request_end() {
+    if (!showcase_) {
+        loop_.request_quit();
+        return;
+    }
+    sync_cheats();
+    log::info("Schaufenster: fertig, %s", helps_.summary().c_str());
+    showcase_->finish(platform::now_seconds(), debug_ ? debug_->exit_code().value_or(0) : 0);
+}
+
+// Entwicklerbefehle, die der Autopilot benutzt hat, stehen als Logzeile "Entwicklerbefehl: teleport|god ..." im Log.
+void Engine::sync_cheats() {
+    if (!command_line_.dev || !debug_) return;
+    for (const char* name : {"teleport", "god"})
+        if (debug_->log_contains(std::string("Entwicklerbefehl: ") + name + " ")) helps_.add_cheat(name);
+}
+
+void Engine::draw_showcase_overlay() {
+    if (!showcase_ || !renderer_.ready() || !fonts_.loaded()) return;
+    if (showcase_->quit_due(platform::now_seconds())) {
+        log::info("Schaufenster: Ende nach 10 s");
+        loop_.request_quit();
+        return;
+    }
+    sync_cheats();
+    showcase_->set_mission(active_scene_ ? std::string(active_scene_->level().name) : std::string());
+    const std::vector<std::string> lines = showcase_->overlay(helps_.count());
+    // Die Einblendung gehört nicht zu den Texten des Spiels: der Befehl texts und waitfor text sollen sie nie sehen.
+    if (debug_) fonts_.set_observer({});
+    const render::Display& d = renderer_.display();
+    draw_showcase_lines(canvas_, fonts_, lines, d.logical_width(), d.logical_height());
+    if (debug_) fonts_.set_observer([this](const ui::DrawnText& t) { debug_->record_text(t); });
     renderer_.flush_hud();
 }
 

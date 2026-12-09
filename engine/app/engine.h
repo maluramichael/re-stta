@@ -80,6 +80,7 @@
 #include "app/display_control.h"
 #include "app/flow_host.h"
 #include "app/front_end_host.h"
+#include "app/help_counter.h"
 #include "app/internal_menu.h"
 #include "app/loop.h"
 #include "app/mission_host.h"
@@ -87,6 +88,7 @@
 #include "app/mission_systems.h"
 #include "app/movie_output.h"
 #include "app/replay.h"
+#include "app/showcase.h"
 #include "app/startup.h"
 #include "app/sweep.h"
 #include "audio/sound_system.h"
@@ -121,7 +123,8 @@ bool looks_like_game_dir(const std::string& dir);
 // Spielordner: --data, sonst Ordner der Exe, dann RESTTA_DATA, dann Arbeitsverzeichnis.
 std::string find_game_dir(const std::string& data_dir);
 
-class Engine {
+// Die Reihenfolge der Mitglieder ist die Reihenfolge des Aufbaus (architektur.md 6), keine Füllbytes-Ordnung.
+class Engine {  // NOLINT(clang-analyzer-optin.performance.Padding)
 public:
     // Empfänger des InputFrame je Tick (Front End oder Einsatz) mit der Zeit des Ticks (app/mission_host.h).
     using InputReceiver = app::InputReceiver;
@@ -221,6 +224,11 @@ private:
     void draw_cursor();
     void draw_internal_menu();
     bool menu_event(const platform::Event& e);
+    // Schaufenster (app/showcase.h): Ereignisse des echten Fensters filtern, Ende des Skripts aufschieben, Einblendung.
+    void on_window_event(const platform::Event& e);
+    void request_end();
+    void draw_showcase_overlay();
+    void sync_cheats();  // benutzte Entwicklerbefehle aus dem Log in den Hilfenzähler
     void take_shot(uint64_t frame);
     void take_shot_tick(uint64_t tick);  // --shot-tick: restta_shot_t<TICK>.png neben die Exe
     // --sweep im Startschritt CommandLine: Durchlauf anlegen, ersten Level wählen. false bei Fehler (Exit-Code 1).
@@ -306,6 +314,9 @@ private:
     std::unique_ptr<InternalMenu> menu_;
     bool menu_paused_before_ = false;  // Zustand von loop_.world_paused() beim Öffnen
     uint64_t last_shot_tick_ = 0;      // --shot-tick: zuletzt aufgenommener Tick
+    // Hilfen des Laufs (app/help_counter.h) und Schaufenster (app/showcase.h, nur mit -showcase).
+    HelpCounter helps_;
+    std::unique_ptr<Showcase> showcase_;
 };
 
 }  // namespace restta::app

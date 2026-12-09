@@ -343,3 +343,43 @@ TEST("app: Launcher liest restta.ini ohne zu schreiben und speichert über den C
     CHECK(!broken.notes.empty());
     CHECK_EQ(*fs.read_text("restta.ini"), std::string("hallo\r\n"));
 }
+
+TEST("app: Launcher, Schaufenster hat Haken und Felder unter Developer (Handbuch 11 und 31)") {
+    LauncherModel model;
+    for (const char* n : {"-showcase", "-showcase-window", "-showcase-speed", "-showcase-sound", "-showcase-hold"}) {
+        const LauncherControl* c = model.find(n);
+        REQUIRE(c != nullptr);
+        CHECK(c->tab == LauncherTab::Developer);
+        CHECK(!c->label.empty());
+    }
+    CHECK(model.find("-showcase")->kind == LauncherControlKind::Check);
+    CHECK(model.find("-showcase-sound")->kind == LauncherControlKind::Check);
+    CHECK(model.find("-showcase-hold")->kind == LauncherControlKind::Check);
+    CHECK(model.find("-showcase-speed")->kind == LauncherControlKind::Choice);
+    CHECK(model.find("-showcase-speed")->choices.find("max") != std::string_view::npos);
+
+    // Die Argumente sind genau die, die tools/showcase.ps1 schickt (mit einfachem Strich).
+    model.set("-showcase", "1");
+    model.set("-showcase-window", "100,50,960,540");
+    model.set("-showcase-speed", "max");
+    model.set("-showcase-hold", "1");
+    std::vector<std::string> errors;
+    const std::vector<std::string> got = model.arguments(&errors);
+    CHECK(errors.empty());
+    CHECK(got == (std::vector<std::string>{"-showcase", "-showcase-window", "100,50,960,540", "-showcase-speed", "max",
+                                           "-showcase-hold"}));
+
+    // Vorbelegung auch aus der Schreibweise mit doppeltem Strich (Eintrag "dash" in showcase.json).
+    LauncherModel filled;
+    const std::vector<std::string> args = {"--showcase", "--showcase-window", "0,0,640,480", "--showcase-speed",
+                                           "8",          "--showcase-sound"};
+    CHECK(filled.prefill(args).empty());
+    CHECK_EQ(filled.find("-showcase")->value, std::string("1"));
+    CHECK_EQ(filled.find("-showcase-window")->value, std::string("0,0,640,480"));
+    CHECK_EQ(filled.find("-showcase-speed")->value, std::string("8"));
+    CHECK_EQ(filled.find("-showcase-sound")->value, std::string("1"));
+    // Ein Launcher-Aufruf mit -showcase reicht die Schalter an die Engine weiter (kein eigener Schalter des Launchers).
+    const auto o = restta::app::parse_launcher_arguments(std::vector<std::string>{"-showcase", "-showcase-speed", "4"});
+    CHECK(o.errors.empty());
+    CHECK(o.engine_args == (std::vector<std::string>{"-showcase", "-showcase-speed", "4"}));
+}

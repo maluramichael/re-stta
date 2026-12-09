@@ -96,8 +96,19 @@
 //   --replay DATEI    Einsatz aus der Aufzeichnung starten (Level, Saat, Zug aus dem Kopf) und bis zu ihrem Ende im
 //                     Zeitraffer wiederholen, danach normal weiter: Schnappschuss mitten im Einsatz (13.43)
 //   --platoon DATEI   Zug (.plt) für --mission und --sweep statt training.plt bzw. inplay.plt (fester Trupp)
+//
+// Schaufenster (Handbuch 31, Karte #3547, app/showcase.h): sichtbarer Lauf in einer Kachel, nur wenn der Projektinhaber
+// ihn startet. Die Namen sind in allen Spielen gleich; showcase.ps1 schickt "-" oder "--" (Eintrag "dash"), die Engine
+// nimmt beide. Kein Hintergrundmodus: das Fenster nimmt keinen Fokus, liegt aber vorn.
+//   -showcase                  Schaufenster an (restta.ini wird weder gelesen noch geschrieben, nie Vollbild, kein
+//                              Mausfang, Spielstände in einen eigenen Ordner, Echteingaben ändern den Lauf nicht)
+//   -showcase-window x,y,b,h   Außenmaß des Fensters in echten Pixeln (Rahmen eingerechnet), x und y auch negativ
+//   -showcase-speed n          Zeitraffer 1 bis 128 oder max (ungebremst); --speed geht vor
+//   -showcase-sound            Ton an (sonst läuft der Lauf ohne Ton wie --headless)
+//   -showcase-hold             Fenster am Ende offen lassen (sonst beendet sich das Spiel 10 s nach "fertig")
 #pragma once
 
+#include "app/showcase.h"
 #include "config/setting_keys.h"
 #include "config/settings.h"
 #include "core/result.h"
@@ -176,10 +187,22 @@ struct CommandLine {
     std::string replay_path;                     // --replay DATEI
     std::string platoon_path;                    // --platoon DATEI
 
+    // Schaufenster (Kopf dieser Datei).
+    bool showcase = false;                          // -showcase
+    std::optional<ShowcaseWindow> showcase_window;  // -showcase-window x,y,b,h
+    int showcase_speed = 1;                         // -showcase-speed (0 = max)
+    bool showcase_sound = false;                    // -showcase-sound
+    bool showcase_hold = false;                     // -showcase-hold
+
     // Debug-Schnittstelle an (--script oder --debug-dir).
     bool debug_interface() const { return !script_path.empty() || !debug_dir.empty(); }
-    // Speed-Faktor dieses Laufs: --speed, sonst 0 mit --headless, sonst 1 (Echtzeit).
-    int speed_factor() const { return speed ? *speed : (headless ? 0 : 1); }
+    // Speed-Faktor dieses Laufs: --speed, sonst 0 mit --headless, sonst -showcase-speed im Schaufenster, sonst 1
+    // (Echtzeit).
+    int speed_factor() const {
+        if (speed) return *speed;
+        if (headless) return 0;
+        return showcase ? showcase_speed : 1;
+    }
     // Speed-Modus: Logik nicht in Echtzeit oder kopflos (Skript und Testeingaben dann je Tick, 13.41).
     bool speed_mode() const { return speed_factor() != 1 || headless; }
     // Hintergrundmodus aus Schaltern (die Umgebungsvariable prüft app::background_mode).
@@ -239,6 +262,14 @@ SeedChoice mission_seed(const CommandLine& cl, std::time_t now);
 // Startschalter --sweep mit den übrigen verträglich? Error bei --sweep zusammen mit --mission (Kopf dieser Datei);
 // Ok ohne --sweep.
 Status check_sweep(const CommandLine& cl);
+
+// Schaufenster mit den übrigen Schaltern verträglich? Error bei -showcase zusammen mit --headless (kopflos hat kein
+// Fenster, das man sehen könnte). Die Prüfung steht hier und nicht im Parser, damit jeder Schalter allein ohne Warnung
+// gelesen wird (tests/app/test_switches.cpp). Ok ohne -showcase.
+Status check_showcase(const CommandLine& cl);
+// Schalter -showcase-window, -showcase-speed, -showcase-sound oder -showcase-hold ohne -showcase: sie bleiben ohne
+// Wirkung. Texte für das Log (leer, wenn alles passt).
+std::vector<std::string> showcase_orphans(const CommandLine& cl);
 
 // Bild nach Logik-Tick tick aufnehmen (--shot-tick)?
 bool wants_shot_tick(const CommandLine& cl, uint64_t tick);

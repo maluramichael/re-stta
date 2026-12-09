@@ -301,8 +301,9 @@ std::vector<std::string> LauncherModel::arguments(std::vector<std::string>* erro
 std::vector<std::string> LauncherModel::prefill(std::span<const std::string> args) {
     std::vector<std::string> rest;
     for (size_t i = 0; i < args.size(); ++i) {
-        // Der Parser der Engine nimmt auch --skipintro; die Tabelle nennt -skipintro.
-        const std::string name = args[i] == "--skipintro" ? std::string("-skipintro") : args[i];
+        // Der Parser der Engine nimmt auch --skipintro und --showcase...; die Tabelle nennt sie mit einem Strich.
+        std::string name = args[i];
+        if (name == "--skipintro" || name.starts_with("--showcase")) name.erase(0, 1);
         LauncherControl* c = nullptr;
         for (LauncherControl& k : controls_)
             if (k.option && k.option->name == name) c = &k;

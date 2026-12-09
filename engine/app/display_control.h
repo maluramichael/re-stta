@@ -61,15 +61,18 @@ inline platform::WindowMode window_mode_of(config::ScreenMode m) {
     return platform::WindowMode::Windowed;
 }
 
-// Fenstermodus aus Einstellung und Startschalter: --mode geht vor Mode; im Hintergrundmodus immer Fenster.
+// Fenstermodus aus Einstellung und Startschalter: --mode geht vor Mode; im Hintergrundmodus und im Schaufenster immer
+// Fenster (nie Vollbild, Handbuch 31).
 inline platform::WindowMode start_window_mode(const config::DisplaySettings& d, const CommandLine& cl,
                                               bool background) {
-    if (background) return platform::WindowMode::Windowed;
+    if (background || cl.showcase) return platform::WindowMode::Windowed;
     return window_mode_of(effective_display(d, cl).mode);
 }
 
 // Fenster dieses Laufs: Größe aus Width und Height bzw. --res, im Hintergrundmodus ohne Aktivierung, kopflos
-// unsichtbar. Den Modus stellt DisplayControl::apply_start ein, darum nie fullscreen.
+// unsichtbar. Den Modus stellt DisplayControl::apply_start ein, darum nie fullscreen. Im Schaufenster steht es ohne
+// Aktivierung (Alt+Enter und Vollbild sind damit aus, Window::set_window_mode) genau auf der Kachel aus
+// -showcase-window (ohne den Schalter auf kDefaultShowcaseWindow); der Hintergrundmodus legt es dagegen nach hinten.
 inline platform::WindowConfig start_window_config(const config::DisplaySettings& d, const CommandLine& cl,
                                                   bool background) {
     const config::DisplaySettings e = effective_display(d, cl);
@@ -77,8 +80,16 @@ inline platform::WindowConfig start_window_config(const config::DisplaySettings&
     wc.width = e.width;
     wc.height = e.height;
     wc.fullscreen = false;
-    wc.activate = !background;
+    wc.activate = !background && !cl.showcase;
     wc.visible = !cl.headless;
+    if (cl.showcase && !background) {
+        const ShowcaseWindow tile = cl.showcase_window.value_or(kDefaultShowcaseWindow);
+        wc.placed = true;
+        wc.x = tile.x;
+        wc.y = tile.y;
+        wc.outer_width = tile.width;
+        wc.outer_height = tile.height;
+    }
     return wc;
 }
 
