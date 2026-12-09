@@ -527,3 +527,52 @@ TEST("app: -skipintro schaltet die Intro-Filme ab") {
     CHECK(parse({"-skipintro"}).warnings.empty());
     CHECK(!parse({}).no_movies);
 }
+
+TEST("app: Startschalter -autopilot-seed (einfacher und doppelter Strich) wirkt wie --seed") {
+    for (const std::string_view name : {"-autopilot-seed", "--autopilot-seed"}) {
+        const CommandLine a = parse({"nomovies", name, "7", "--headless"});
+        CHECK(a.warnings.empty());
+        REQUIRE(a.autopilot_seed.has_value());
+        CHECK_EQ(*a.autopilot_seed, uint32_t{7});
+        REQUIRE(a.seed.has_value());  // die Saat des Einsatzes und neuer Züge ist dieselbe
+        CHECK_EQ(*a.seed, uint32_t{7});
+        CHECK(a.seed_from_autopilot);
+        const auto s = restta::app::mission_seed(a, 1700000000);
+        CHECK(s.from_command_line);
+        CHECK_EQ(s.seed, uint32_t{7});
+    }
+    // Größte Saat und 0.
+    CHECK_EQ(*parse({"-autopilot-seed", "4294967295"}).seed, uint32_t{4294967295u});
+    CHECK_EQ(*parse({"-autopilot-seed", "0"}).seed, uint32_t{0});
+    // Ohne den Schalter bleibt --seed wie es war.
+    const CommandLine plain = parse({"--seed", "3"});
+    CHECK(!plain.autopilot_seed.has_value());
+    CHECK(!plain.seed_from_autopilot);
+    // Falsche Werte: Warnung, keine Saat, das Argument gehört zum Schalter.
+    for (const std::string_view bad : {"x", "-1", "4294967296", "1.5", ""}) {
+        const CommandLine c = parse({"-autopilot-seed", bad});
+        CHECK(!c.seed.has_value());
+        CHECK(!c.autopilot_seed.has_value());
+        CHECK_EQ(c.warnings.size(), size_t{1});
+    }
+    const CommandLine none = parse({"-autopilot-seed"});
+    CHECK(!none.seed.has_value());
+    CHECK_EQ(none.warnings.size(), size_t{1});
+}
+
+TEST("app: -autopilot-seed zusammen mit --seed: --seed geht vor, verschiedene Werte warnen") {
+    for (const bool seed_first : {true, false}) {  // die Reihenfolge der Argumente ändert nichts
+        const CommandLine same = seed_first ? parse({"--seed", "5", "-autopilot-seed", "5"})
+                                            : parse({"-autopilot-seed", "5", "--seed", "5"});
+        CHECK(same.warnings.empty());
+        CHECK_EQ(*same.seed, uint32_t{5});
+        CHECK(!same.seed_from_autopilot);
+        const CommandLine diff = seed_first ? parse({"--seed", "5", "-autopilot-seed", "9"})
+                                            : parse({"-autopilot-seed", "9", "--seed", "5"});
+        CHECK_EQ(*diff.seed, uint32_t{5});
+        CHECK(!diff.seed_from_autopilot);
+        CHECK_EQ(*diff.autopilot_seed, uint32_t{9});
+        REQUIRE(diff.warnings.size() == 1);
+        CHECK(diff.warnings[0].find("überstimmt") != std::string::npos);
+    }
+}

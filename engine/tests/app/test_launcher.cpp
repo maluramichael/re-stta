@@ -383,3 +383,45 @@ TEST("app: Launcher, Schaufenster hat Haken und Felder unter Developer (Handbuch
     CHECK(o.errors.empty());
     CHECK(o.engine_args == (std::vector<std::string>{"-showcase", "-showcase-speed", "4"}));
 }
+
+TEST("app: Launcher, Autopilot-Saat hat ein Feld unter Developer (Handbuch 11 und 30)") {
+    LauncherModel model;
+    const LauncherControl* c = model.find("-autopilot-seed");
+    REQUIRE(c != nullptr);
+    CHECK(c->tab == LauncherTab::Developer);
+    CHECK(c->kind == LauncherControlKind::Field);
+    CHECK(!c->label.empty());
+    CHECK(!c->hint().empty());
+    CHECK(c->value.empty());  // nicht gesetzt
+    CHECK(model.arguments().empty());
+
+    // Das Argument ist genau das, was die Engine und tools/autopilot.ps1 lesen (mit einfachem Strich).
+    model.set("-autopilot-seed", "12");
+    std::vector<std::string> errors;
+    CHECK(model.arguments(&errors) == (std::vector<std::string>{"-autopilot-seed", "12"}));
+    CHECK(errors.empty());
+    // Die größte Saat geht wie bei --seed, größere und Texte nicht.
+    model.set("-autopilot-seed", "4294967295");
+    CHECK_EQ(model.arguments(&errors).size(), size_t{2});
+    CHECK(errors.empty());
+    for (const char* bad : {"4294967296", "-1", "abc"}) {
+        model.set("-autopilot-seed", bad);
+        errors.clear();
+        CHECK(model.arguments(&errors).empty());
+        CHECK_EQ(errors.size(), size_t{1});
+    }
+
+    // Vorbelegung auch aus der Schreibweise mit doppeltem Strich.
+    LauncherModel filled;
+    const std::vector<std::string> args = {"--autopilot-seed", "3"};
+    CHECK(filled.prefill(args).empty());
+    CHECK_EQ(filled.find("-autopilot-seed")->value, std::string("3"));
+    LauncherModel single;
+    const std::vector<std::string> args1 = {"-autopilot-seed", "4"};
+    CHECK(single.prefill(args1).empty());
+    CHECK_EQ(single.find("-autopilot-seed")->value, std::string("4"));
+    // Ein Launcher-Aufruf mit -autopilot-seed reicht ihn an die Engine weiter.
+    const auto o = restta::app::parse_launcher_arguments(std::vector<std::string>{"-autopilot-seed", "2"});
+    CHECK(o.errors.empty());
+    CHECK(o.engine_args == (std::vector<std::string>{"-autopilot-seed", "2"}));
+}

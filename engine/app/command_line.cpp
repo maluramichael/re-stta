@@ -171,6 +171,35 @@ std::string_view showcase_switch(std::string_view a) {
     return {};
 }
 
+bool autopilot_seed_switch(std::string_view a) {
+    return a == "-autopilot-seed" || a == "--autopilot-seed";
+}
+
+// Zahl von 0 bis 4294967295 hinter --seed und -autopilot-seed.
+void parse_seed_value(CommandLine& cl, std::span<const std::string_view> args, size_t& i,
+                      std::optional<uint32_t>& target) {
+    const std::string_view a = args[i];
+    const auto s = next_value(args, i, cl);
+    if (!s) return;
+    uint32_t seed_value = 0;
+    if (text::parse_u32(*s, seed_value))
+        target = seed_value;
+    else
+        bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
+}
+
+// -autopilot-seed gilt als Saat des Laufs, außer --seed ist auch da (der Entwicklerschalter geht vor).
+void apply_autopilot_seed(CommandLine& cl) {
+    if (!cl.autopilot_seed) return;
+    if (!cl.seed) {
+        cl.seed = cl.autopilot_seed;
+        cl.seed_from_autopilot = true;
+    } else if (*cl.seed != *cl.autopilot_seed) {
+        cl.warnings.push_back("-autopilot-seed " + std::to_string(*cl.autopilot_seed) + " wird von --seed " +
+                              std::to_string(*cl.seed) + " überstimmt");
+    }
+}
+
 void parse_showcase_switch(CommandLine& cl, std::span<const std::string_view> args, size_t& i) {
     const std::string_view a = args[i];
     const std::string_view name = showcase_switch(a);
@@ -262,13 +291,7 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             // mit Exit-Code ungleich 0 beendet statt nur als Warnung durchzugehen.
             if (const auto s = next_value(args, i, cl)) cl.mission = std::string(*s);
         } else if (a == "--seed") {
-            if (const auto s = next_value(args, i, cl)) {
-                uint32_t seed_value = 0;
-                if (text::parse_u32(*s, seed_value))
-                    cl.seed = seed_value;
-                else
-                    bad_value(cl, a, *s, "Zahl von 0 bis 4294967295");
-            }
+            parse_seed_value(cl, args, i, cl.seed);
         } else if (a == "--sweep") {
             // Zahl optional (Kopf von app/command_line.h): nur ein Argument, das wie eine Zahl beginnt, gehört dazu.
             cl.sweep = kDefaultSweepTicks;
@@ -306,12 +329,15 @@ CommandLine parse_command_line(std::span<const std::string_view> args) {
             if (const auto s = next_value(args, i, cl)) cl.replay_path = std::string(*s);
         } else if (a == "--platoon") {
             if (const auto s = next_value(args, i, cl)) cl.platoon_path = std::string(*s);
+        } else if (autopilot_seed_switch(a)) {
+            parse_seed_value(cl, args, i, cl.autopilot_seed);
         } else if (!showcase_switch(a).empty()) {
             parse_showcase_switch(cl, args, i);
         } else {
             cl.warnings.push_back("Unbekanntes Argument: " + std::string(a));
         }
     }
+    apply_autopilot_seed(cl);
     return cl;
 }
 

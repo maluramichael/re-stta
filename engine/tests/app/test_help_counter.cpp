@@ -89,3 +89,15 @@ TEST("app: Hilfenzähler, Zustandswissen aus der Route und Zusammenführen") {
     CHECK_EQ(h.count(HelpKind::Insight), 2);
     CHECK_EQ(h.summary(), std::string("Hilfen: 4 (fester Seed 1, Direktstart 1, Zustandswissen 2)"));
 }
+
+TEST("app: Hilfenzähler, -autopilot-seed ist ein fester Seed mit eigenem Text") {
+    const HelpCounter h = from({"-autopilot-seed", "5"});
+    REQUIRE(h.count() == 1);
+    CHECK(h.items()[0].kind == HelpKind::FixedSeed);
+    CHECK_EQ(h.items()[0].what, std::string("-autopilot-seed 5"));
+    CHECK_EQ(h.summary(), std::string("Hilfen: 1 (fester Seed 1)"));
+    // Mit --seed zugleich gilt --seed und zählt einmal.
+    const HelpCounter both = from({"-autopilot-seed", "9", "--seed", "5"});
+    REQUIRE(both.count() == 1);
+    CHECK_EQ(both.items()[0].what, std::string("--seed 5"));
+}

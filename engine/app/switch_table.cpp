@@ -39,6 +39,8 @@ constexpr SwitchInfo kSwitches[] = {
     {"--debug-dir", SwitchArg::Text, {}, "dbg", kDev, "Live debug folder"},
     {"--mission", SwitchArg::Text, {}, "C1M2", kDev, "Start mission directly"},
     {"--seed", SwitchArg::Int, {}, "1", kDev, "Random seed"},
+    // Autopilot (Handbuch 30): mit einfachem Strich geschrieben, die Engine nimmt auch "--" (app/command_line.h).
+    {"-autopilot-seed", SwitchArg::Int, {}, "1", kDev, "Autopilot seed (random start value of the run)"},
     {"--sweep", SwitchArg::Int, {}, "300", kDev, "Run all missions for N ticks each"},
     {"--mode", SwitchArg::Choice, "window|borderless|fullscreen", "borderless", kGfx, "Display mode for this run"},
     {"--res", SwitchArg::Text, {}, "1280x960", kGfx, "Resolution for this run"},

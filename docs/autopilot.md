@@ -205,3 +205,26 @@ RESTTA_PLAY_PROBE_GAPS=1 restta.exe ...                          # Lücken probe
 **Trockenübersetzung ohne Spiel:** `RESTTA_ROUTE_DUMP=<Datei> build/Release/restta_tests.exe Trockenübersetzung` schreibt das übersetzte Skript (mit `RESTTA_PLAY_FROM`, `_TO`, `_PROBE_GAPS` wie im Spiel) und nennt Abschnitte, Hilfen und Lücke auf stderr. `engine/tests/app/test_route_files.cpp` liest alle Dateien unter `tests/playthrough/` (auch in der CI, der Ordner kommt aus dem Pfad der Datei oder `RESTTA_PLAYTHROUGH`), scheitert bei leerem Ordner und prüft jede Datei einzeln, alle zusammen (mit und ohne Probe) und jeden Abschnitt als Einstieg.
 
 **Noch offen (Aufgabe 1):** Ausgabe von Figuren, Ausgängen und Rucksack bei einem Hänger (Handbuch 30; die Debug-Schnittstelle bricht bei Fehlern ab, ohne einen Haken dafür); die vorhandenen Skripte `c1m2-sieg.txt` usw. sind nicht umgestellt; Routen jenseits C1M2 fehlen (Aufgaben 8, 9, 11).
+
+## 10. Saat-Messung (Aufgabe 4)
+
+Handbuch 30: die Routen waren in anderen Projekten unbemerkt an einen Startwert angepasst, die Zahl der Hilfen schwankt je Startwert (59 bis 125 in einem Abschnitt); vor einer Änderung an Zufall oder Regeln mit mehreren Startwerten messen, nicht mit einem.
+
+**Schalter:** `-autopilot-seed N` (auch `--autopilot-seed N`, N von 0 bis 4294967295; `engine/app/command_line.cpp`, `switch_table.cpp`). Er setzt dieselbe Saat wie `--seed` (`CommandLine::seed`, damit gilt sie für jeden Einsatz und für neue Züge, `mission_seed`, `FrontEndHost::random_seed`), das Verhalten von `--seed` ist unverändert. Sind beide da, gilt `--seed` (Reihenfolge egal), bei verschiedenen Werten steht eine Warnung im Log. Launcher: Feld "Autopilot seed" unter Developer (kommt mit der Zeile in `switch_table` von selbst, Test aus Handbuch 11); `prefill` nimmt auch die Schreibweise mit doppeltem Strich. Tests: `test_command_line.cpp`, `test_launcher.cpp`, `test_help_counter.cpp`.
+
+**Hilfenzähler, Entscheidung offen:** `help_counter.h` zählt einen festen Startwert als Hilfe. `-autopilot-seed` bleibt deshalb ein `FixedSeed` mit eigenem Text ("-autopilot-seed 5"), jeder Lauf zählt also mindestens eine Hilfe. Silver und sacred zählen den Startwert nicht (dort ist er Teil des Autopiloten, deterministisch), "Ziel null" ist so nicht erreichbar; die Umstellung ist eine Zeile in `HelpCounter::add_from_command_line` (kein Eintrag, wenn `seed_from_autopilot`) und ein Testfall. Das entscheidet der Projektinhaber.
+
+**Messwerkzeug:** `tools/autopilot.ps1` ruft `tools/autopilot.py` (nur Standardbibliothek). Je Saat ein Lauf, nacheinander (`restta.log` liegt neben der Exe), kopflos, im Hintergrund, mit eigener `restta.ini` und eigenem Benutzerordner unter `work/autopilot/saat-N/` (dort Log, `debug_out.txt`, Spielstände).
+
+```sh
+pwsh -File tools/autopilot.ps1 -Data <Spielordner> -Seeds 1..8                    # Standardlauf: Saaten 1 bis 8
+pwsh -File tools/autopilot.ps1 -Seeds 1,2,5 -From 02 -To 03 -Ticks 200000          # Teilstrecke (RESTTA_PLAY_FROM/_TO)
+pwsh -File tools/autopilot.ps1 -Seeds 1..3 -DryRun                                # nur die Kommandozeilen zeigen
+uv run --no-project python -I tools/autopilot.py --exe build/Release/restta.exe --data <Spielordner> --seeds 1-8
+```
+
+Kommandozeile je Lauf: `restta.exe nomovies --data D --settings I --background --nosound --headless --speed 0 -autopilot-seed N --ticks T --script tests/playthrough` (nie `--dev`, nie `--mission`: der Weg beginnt am Programmstart). Die Grenze sind Logikticks (`--ticks`, Vorgabe 300000), die Wanduhr (`-TimeoutSec`, Vorgabe 3600) nur eine Wache gegen Hänger (Handbuch 30). Ausgabe: Tabelle je Saat (Exit, Ergebnis, Abschnitte fertig/begonnen, zuletzt, Siege, Hilfen, Sekunden) und Zusammenfassung (grüne Saaten, bis zum Ende durchgelaufene, kleinste/mittlere/größte Hilfenzahl, erste Fehlerzeile der nicht grünen), auch nach `work/autopilot/tabelle.txt`. Exit-Code 0, wenn jede Saat durchläuft (0) oder an einer bekannten Lücke endet (20); 3 ist ein Hänger, 4 die Tickgrenze, 21 eine geschlossene Lücke (rot), `None` die Wache.
+
+Ausgewertet werden: die letzte Zeile "Hilfen: n (Art k, ...)" des Logs (`Engine::run` schreibt sie am Ende jedes Laufs mit Skript; Artnamen mit Leerzeichen, "Eingriff in Daten", werden von rechts zerlegt), die Zeile "Missionssteuerung: Ausgang gewonnen" je gewonnenem Einsatz (Siege) und die Marken `route: abschnitt|ende|gap|gap geschlossen` aus `debug_out.txt` (die Zeilen der Befehle `> [n] echo "route: ..."` zählen nicht doppelt). Test: `tools/test_autopilot.py` (`uv run --no-project python -m unittest tools/test_autopilot.py`): Saaten, Hilfenzeile, Marken, Urteil je Exit-Code, Tabelle, Kommandozeile und Umgebung, `--dry-run` ohne Exe.
+
+**Nicht gefahren:** das Werkzeug wurde in dieser Arbeit nicht gegen die Engine gestartet (kein Spielstart); Aufruf und Auswertung sind nur dokumentiert und per Unit-Test und `-DryRun` belegt. Offen: Vergleich der Meldung einer Lücke zwischen den Saaten (Handbuch 30: "ändert sich die Meldung, wird er rot"), ein Merker "dieser Stand ist durchgelaufen" nur für den Standard-Startwert (Handbuch 26), Aufnahme in den Pre-Push.
