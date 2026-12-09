@@ -17,19 +17,31 @@
 // Art Object an und bewegt sie je Tick (Unit::place beim Anlegen, danach store in die Zwischenbilder); am Ende der
 // Sequenz bzw. bei "...Die" entfernt er sie über Hooks::remove. Darsteller (SequenceStart unit/other, Komponenten
 // "Trooper01" ...) bewegt er, solange die Sequenz läuft, und setzt sie danach frei (Flag UnitScripted).
-// Kamera: Nur mit kSequenceCamera führt die Komponente "Camera" (Ziel über Target=) die Ansicht über Hooks::camera; am
-// Ende, bei SequenceStop und im Destruktor ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei),
-// damit keine Sequenz die Eingabe bis zum Ende des Einsatzes sperrt (Befund nach Welle 7).
+// Kamera: Nur mit kSequenceCamera führt die Komponente "Camera" (Ziel über Target=) die Ansicht über Hooks::camera;
+// "CameraLock"/"CameraTrack" eines Schiffs folgen dessen Modell mit Versatz und Winkeln. Am Ende und bei SequenceStop
+// ruft der Abspieler immer camera(std::nullopt) (Kamera zurück, Eingabe frei), damit keine Sequenz die Eingabe bis zum
+// Ende des Einsatzes sperrt (Befund nach Welle 7).
+//
+// Abbau (seit Welle 10, Audit nach Welle 9): Der Destruktor ruft KEINEN Einhänger und erzeugt keine Ereignisse. Er
+// fällt in den Abbau des Einsatzes, in dem HUD, Kamera und Szene schon halb weg sein können (Use-after-free nach
+// Welle 9); wer die Ansicht besitzt, räumt der Besitzer selbst (mission::ViewLock::clear, app/mission_systems.cpp).
+// Er gibt nur die Darsteller in der UnitList frei, die laut Vertrag länger lebt als der Abspieler. Wer eine laufende
+// Sequenz mitten im Einsatz beenden will, schickt SequenceStop. Die angelegten Objekte bleiben in der Liste.
+//
+// Einsturz (SSC1M7SS5 "CollapseWall"): läuft über Hooks::map_structure (in der Engine set_map_structure unten),
+// Trümmer über Hooks::rng und Hooks::floor; beides läuft nach dem Ende der Sequenz weiter.
 //
 // Zeit: tick(seconds) mit der Dauer des Ticks ohne Zeitfaktor (0x51bbc0 nutzt frame_seconds_get, Befund w8-sequenzen);
 // Umrechnung in Einheiten der Datei über world::kSseTicksPerSecond. Phase D nach der Missionssteuerung (Ereignisse des
 // Skripts aus demselben Tick).
 //
-// Debug: Befehl "sequences" (nur lesen, 13.13): je laufender Sequenz Kennung, Pfad, Zeit, Länge, Objekte, Kamera.
+// Debug: Befehl "sequences" (nur lesen, 13.13): je laufender Sequenz Kennung, Pfad, Zeit, Länge, Objekte mit Art,
+// Licht und Lage, Statisten, Darsteller, Kamera; dazu laufende Einstürze und fliegende Trümmer.
 #pragma once
 
 #include "core/debug_commands.h"
 #include "core/math.h"
+#include "core/random.h"
 #include "core/result.h"
 #include "game/events.h"
 #include "game/units/unit.h"
@@ -44,7 +56,21 @@
 #include <string_view>
 #include <vector>
 
+namespace restta::world {
+class World;
+}
+
 namespace restta::mission {
+
+// Zustand einer Struktur aus Kartenobjekten (Klasse 0xeb, entry_eb_message_494d30): heil (Nachricht 1: heiles Objekt
+// sichtbar, zerstörtes verborgen), im Einsturz (0x1c17 mit Einsturzmodell: beide verborgen), zerstört.
+enum class MapStructureState : uint8_t { Intact, Collapsing, Destroyed };
+
+// Kartenobjekte der Struktur unit umschalten: je das nächste mit dem Klassennamen der heilen bzw. zerstörten Fassung
+// (obj_nearest_by_name1c_c8_54ab50, Namen aus game::units::structure_without_model). Rückgabe: Lage der heilen
+// Instanz (dort legt das Original das Einsturzmodell an); leer, wenn unit keine solche Struktur ist oder die Karte das
+// Objekt nicht hat.
+std::optional<vec3> set_map_structure(world::World& world, const game::units::Unit& unit, MapStructureState state);
 
 class SequencePlayer {
 public:
@@ -58,6 +84,15 @@ public:
         std::function<void(int effect, std::optional<vec3> position)> play_effect;
         // Bodenhöhe für Objekte, die auf den Boden gesetzt werden; leer: Höhe aus der Datei.
         std::function<std::optional<float>(float x, float y)> ground;
+        // Seit Welle 10 (additiv):
+        // Boden unter dem Punkt (Trümmer im Tunnel; world::World::ground_below); leer: ground.
+        std::function<std::optional<float>(vec3 point)> floor;
+        // Struktur aus Kartenobjekten umschalten (in der Engine set_map_structure); leer: kein Einsturz.
+        std::function<std::optional<vec3>(game::units::UnitId structure, MapStructureState state)> map_structure;
+        // Zufall des Einsatzes für die Trümmer (rand des Originals); nullptr: keine Trümmer.
+        MsvcRand* rng = nullptr;
+        // Grundfarbe, mit der die Einheit gezeichnet wird (RGB 0..255), nur für "sequences"; leer: ohne Angabe.
+        std::function<std::optional<vec3>(game::units::UnitId id)> light;
     };
     // Lädt eine Sequenz über ihren Spielpfad; Engine: world::load_sse über die Dateischicht, Tests: Daten im Speicher.
     using Loader = std::function<Result<world::SseFile>(std::string_view path)>;

@@ -334,18 +334,28 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     CHECK(r.units.find(second)->has(units::UnitScripted));  // war vorher gesetzt (ohne Komponente Trooper02)
     CHECK(r.spawned.empty());                               // NichtDa ist keine Klasse
 
-    // Destruktor: Kamera frei, auch wenn die Sequenz noch läuft.
+    // Destruktor mitten in einer Sequenz: kein Einhänger und kein Ereignis (Abbau des Einsatzes, Kopf des Headers),
+    // nur der Darsteller ist wieder frei.
     Rig d;
     d.texts["a.sse"] = r.texts["a.sse"];
-    (void)start_sequence(d.q, 1, "a.sse", game::kSequenceCamera, actor);
+    units::Unit c;
+    const units::UnitId third = d.units.add(c);
+    (void)start_sequence(d.q, 1, "a.sse", game::kSequenceCamera, third);
     d.step();
     d.step();
     const size_t before = d.cameras.size();
     REQUIRE(before > 0u);
     CHECK(d.cameras.back().has_value());
+    CHECK(d.units.find(third)->has(units::UnitScripted));
+    const uint64_t events = d.q.next_seq();
+    const size_t removed = d.removed.size(), spawned = d.spawned.size(), effects = d.effects.size();
     d.player.reset();
-    REQUIRE(d.cameras.size() == before + 1);
-    CHECK(!d.cameras.back().has_value());
+    CHECK_EQ(d.cameras.size(), before);
+    CHECK_EQ(d.q.next_seq(), events);
+    CHECK_EQ(d.removed.size(), removed);
+    CHECK_EQ(d.spawned.size(), spawned);
+    CHECK_EQ(d.effects.size(), effects);
+    CHECK(!d.units.find(third)->has(units::UnitScripted));
     // Ohne Kamera-Einhänger (Vorbereitung): nichts stürzt ab.
     Rig n(false);
     n.texts["a.sse"] = r.texts["a.sse"];
@@ -368,7 +378,8 @@ TEST("mission: Sequenz Darsteller, unbekannte Klassen und Destruktor") {
     CHECK_EQ(out.lines()[1],
              std::string("sequenz 4: pfad=a.sse zeit=0.03/1.00 s rate=1.00 kamera=führt schleife=nein"));
     CHECK_EQ(out.lines()[2], std::string("  objekt SSC1M4SS1 Task: einheit=-"));
-    CHECK_EQ(out.lines()[3], std::string("  objekt SSDropShipM ShipTask: einheit=1 lage=(0.3, 0.0, 0.0)"));
+    CHECK_EQ(out.lines()[3],
+             std::string("  objekt SSDropShipM ShipTask: einheit=1 art=objekt licht=welt lage=(0.3, 0.0, 0.0)"));
 }
 
 TEST("mission: Sequenz C1M2 DropShip.SSE der Installation") {

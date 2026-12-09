@@ -51,16 +51,18 @@ constexpr std::string_view kDoorC2m3 = "Export/Pows/c2m3_baseDoor.pow";         
 // 6 GearUp Ton 0x2f9, 7 GearDown Ton 0x2fa, 8 DoorOpen Ton 0x2fd, 9 DoorClose: Log "STSS_MESS_DROPSHIP_DOOR_CLOSE"
 // (0x58a34c), 0x915 mit der Lage des Modells an die Mission (global_5b7e88), Ton 0x2fe; 11 DropShipDie: Bindung lösen
 // (entries_clear_bit1_by_key_51cba0), Nachricht 2; 12 in 0x512180 ohne Wirkung; 13 setzt +0x18 = 0 (Modell bleibt);
-// 4 CameraLock: Versatz aus "%f %f %f %f %f %f" (0x588460, ohne Argumente (30, 34, 40), Winkel mal 0x55c368 Grad),
-// Kamerabit der Komponente "Camera" (0x58a344) aus, 0x636/0x62c an die Kamerasteuerung, +0x90 = 1 (je Bild Kamera =
-// Lage des Modells + Versatz); 5 CameraTrack wie 4 mit einer Komponente aus dem Argument.
+// 4 CameraLock: Versatz und drei Winkel aus "%f %f %f %f %f %f" (0x588460, ohne Argumente (30, 34, 40) ohne
+// Winkel, Winkel mal 0x55c368 = Grad), Kamerabit der Komponente "Camera" (0x58a344) aus, 0x636/0x62c an die
+// Kamerasteuerung, +0x90 = 1 (je Bild Kamera = Lage des Modells + Versatz, Blick aus den Winkeln, 0x53d170).
+// 5 CameraTrack "Komponente" (DS10: 0x514780 Fall 5, sscanf "%s"): Kamerabit dieser Komponente aus, +0x90 = 1; der
+// Versatz bleibt der des letzten CameraLock (vorher 0).
 constexpr std::array<SequenceCommandEntry, 16> kDropShip = {{
     {"StartBackThrusters", 0, A::None},
     {"StopBackThrusters", 1, A::None},
     {"StartBottomThrusters", 2, A::None},
     {"StopBottomThrusters", 3, A::None},
     {"CameraLock", 4, A::CameraLock},
-    {"CameraTrack", 5, A::Unsupported},
+    {"CameraTrack", 5, A::CameraTrack},
     {"DropShipGearUp", 6, A::Sound, 0x2f9},
     {"DropShipGearDown", 7, A::Sound, 0x2fa},
     {"DropShipDoorOpen", 8, A::Sound, 0x2fd},
@@ -81,7 +83,7 @@ constexpr std::array<SequenceCommandEntry, 16> kDropShipM = {{
     {"StartBottomThrusters", 2, A::None},
     {"StopBottomThrusters", 3, A::None},
     {"CameraLock", 4, A::CameraLock},
-    {"CameraTrack", 5, A::Unsupported},
+    {"CameraTrack", 5, A::CameraTrack},
     {"DropShipGearUp", 6, A::Sound, 0x2f9},
     {"DropShipGearDown", 7, A::Sound, 0x2fa},
     {"DropShipDoorOpen", 8, A::Sound, 0x2fd},
@@ -147,7 +149,7 @@ constexpr std::array<SequenceCommandEntry, 16> kDs10Ship = {{
     {"StartBottomThrusters", 2, A::None},
     {"StopBottomThrusters", 3, A::None},
     {"CameraLock", 4, A::CameraLock},
-    {"CameraTrack", 5, A::Unsupported},
+    {"CameraTrack", 5, A::CameraTrack},
     {"GearUp", 6, A::None},
     {"GearDown", 7, A::None},
     {"DoorOpen", 8, A::None},
@@ -165,7 +167,7 @@ constexpr std::array<SequenceCommandEntry, 16> kDs10ShipM = {{
     {"StartBottomThrusters", 2, A::None},
     {"StopBottomThrusters", 3, A::None},
     {"CameraLock", 4, A::CameraLock},
-    {"CameraTrack", 5, A::Unsupported},
+    {"CameraTrack", 5, A::CameraTrack},
     {"GearUp", 6, A::None},
     {"GearDown", 7, A::None},
     {"DoorOpen", 8, A::None},
@@ -365,9 +367,28 @@ constexpr std::array<SequenceStep, 2> kC1m6Ss4Init = {{
     {K::Message, {}, 0, 0x93f, 0},
 }};
 
-// SSC1M7SS5 (c1m7_ss5_message_509c80, Tabelle 0x589250): Einsturz der Wand im Tunnel (Ton, Tanker, Trümmer).
-// ABWEICHUNG (offen): Der Tanker (Typ 0x19), den Nachricht 1 anlegt, und der Einsturz sind nicht umgesetzt.
-constexpr std::array<SequenceCommandEntry, 1> kC1m7Ss5 = {{{"CollapseWall", 0, A::Unsupported}}};
+// SSC1M7SS5 (c1m7_ss5_message_509c80, Tabelle 0x589250): Tanker bricht durch die Felswand im Tunnel.
+// Nachricht 1: Tanker (Typ 0x19, Partei "Computer" 0x56107c) an 0x5891f0 mit Blick 0x589210 (dispatch_113_49ade0),
+// Ton 0xa9 an 0x589230. Fall 0 CollapseWall: 0x1c17 an die Wand (erster Darsteller) und 15 Felsen (0x33) an 0x589230.
+// 0xc13: 0x266 (Marschbefehl, text_47_w181) an den Tanker mit dem Punkt 0x589220.
+constexpr SequenceCollapseData kC1m7Wall = {"Export/Pows/collapsing_wall.pow",
+                                            69,
+                                            8800.0f / 4800.0f,
+                                            {593.0f, 473.0f, 8.5f},
+                                            0x589230,
+                                            1.8f,
+                                            15,
+                                            0x33,
+                                            7000.0f,
+                                            400.0f};
+constexpr std::array<SequenceCommandEntry, 1> kC1m7Ss5 = {{{"CollapseWall", 0, A::Collapse, -1, 0, {}, &kC1m7Wall}}};
+constexpr std::array<SequenceStep, 2> kC1m7Ss5Init = {{
+    {K::SpawnAt, {}, 0, 0, 0, 0x19, {}, 0, 0, {610.5f, 465.5f, 4.5f}, 0x5891f0, {-0.8385f, 0.5426f, 0.0493f}, 0x589210},
+    {K::Sound, {}, 0, 0, 0, -1, {}, 0, 0, {593.0f, 473.0f, 8.5f}, 0x589230, {}, 0, 0xa9},
+}};
+constexpr std::array<SequenceStep, 1> kC1m7Ss5End = {{
+    {K::Order, {}, 0, 0, 0, -1, {}, 0, 0, {539.9f, 538.1f, 9.5f}, 0x589220},
+}};
 // SSC1M7SS6 (c1m7_ss6_on_message_509f50, Tabelle 0x589308): erster Darsteller an "DeSilva" (0x575b54), sichtbar
 // (0x228).
 constexpr std::array<SequenceCommandEntry, 1> kC1m7Ss6 = {{{"SetUnitMode", 0, A::Anim}}};
@@ -683,7 +704,7 @@ constexpr std::array<SequenceClassEntry, 61> kClasses = {{
     plain("SSC1M6INIT", 0x588230, 0x47, 0x502e40, 865, 0x588218, kC1m6Init, kC1m6InitSteps),
     plain("SSC1M6SS3", 0x588270, 0x48, 0x503290, 298, 0x588268, kC1m6Ss3),
     plain("SSC1M6SS4", 0x5882c4, 0x49, 0x503430, 662, 0x588298, kC1m6Ss4, kC1m6Ss4Init),
-    plain("SSC1M7SS5", 0x589268, 0x4a, 0x509c80, 599, 0x589250, kC1m7Ss5),
+    plain("SSC1M7SS5", 0x589268, 0x4a, 0x509c80, 599, 0x589250, kC1m7Ss5, kC1m7Ss5Init, kC1m7Ss5End),
     plain("SSC1M7SS6", 0x589310, 0x4b, 0x509f50, 498, 0x589308, kC1m7Ss6, kC1m7Ss6Init),
     plain("SSC1M7SS8", 0x589340, 0x4c, 0x50a1c0, 742, 0x589330, kC1m7Ss8, kC1m7Ss8Init),
     // ORIGINAL: c1m4_ds10in.sse legt diese Klasse an, die Exe meldet sie nicht an (kein Name): Befehl 7 legt nichts an,
@@ -730,14 +751,18 @@ constexpr std::array<SequenceClassEntry, 61> kClasses = {{
     plain("SSC3M7SS1", 0x589a60, 0x71, 0x50c110, 489, 0x589a50, kC3m7Ss1, kC3m7Ss1Init, kC3m7Ss1End),
 }};
 
-// Binden durch das Skript (C1M4: Zeigertabelle 0x56e9d4; C1M5: Namen aus fn_5028d0 und c1m5_ss2_on_message_502480).
+// Binden durch das Skript (C1M4: Zeigertabelle 0x56e9d4; C1M5: Namen aus fn_5028d0 und c1m5_ss2_on_message_502480;
+// C3M3: Eintrag "Truck" der beiden Lastwagen-Sequenzen, c3m3_truck_attach_4dc0e0).
 constexpr std::array<std::string_view, 3> kC1m4Trucks = {{"MITransport12", "MITransport13", "MITransport15"}};
 constexpr std::array<uint32_t, 3> kC1m4TruckAddresses = {{0x56ea88, 0x56ea78, 0x56ea68}};
 constexpr std::array<std::string_view, 5> kC1m5Actors = {{"Eng01", "Eng02", "Eng03", "Civilian01", "Civilian02"}};
 constexpr std::array<uint32_t, 5> kC1m5ActorAddresses = {{0x56ee70, 0x56ee68, 0x56ee60, 0x588108, 0x5880cc}};
-constexpr std::array<SequenceAttachEntry, 2> kAttach = {{
+constexpr std::array<std::string_view, 1> kC3m3Truck = {{"Truck"}};
+constexpr std::array<uint32_t, 1> kC3m3TruckAddresses = {{0x578000}};
+constexpr std::array<SequenceAttachEntry, 3> kAttach = {{
     {"c1m4", kC1m4Trucks, kC1m4TruckAddresses},
     {"c1m5", kC1m5Actors, kC1m5ActorAddresses},
+    {"c3m3", kC3m3Truck, kC3m3TruckAddresses},
 }};
 
 }  // namespace

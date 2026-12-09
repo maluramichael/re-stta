@@ -25,9 +25,11 @@
 //   Label, wie set_name_field_148_542720), vorhandene Einheiten gleichen Labels werden wie list_28_find_by_name_542750
 //   wieder genommen (ret_out findet das Boot von ret_in). Befehl 3 bindet die Komponente an die Einheit mit dem Label.
 // - Nachrichten an die Mission: 0x915 DropshipLanded, 0x917 RetrievalBoatLanded, sonst SequenceMessage.
-// - Was die Klassen beim Anlegen und am Ende tun (Türen, Colonel Owen, Statisten, gebundene Darsteller, Meldungen),
-//   steht als Daten in der Klassentabelle; hier nur die Ausführung.
-// - Kamera nur mit kSequenceCamera; am Ende, bei SequenceStop und im Destruktor immer camera(nullopt).
+// - Was die Klassen beim Anlegen und am Ende tun (Türen, Colonel Owen, Statisten, gebundene Darsteller, Meldungen,
+//   Tanker, Marschbefehl), steht als Daten in der Klassentabelle; hier nur die Ausführung. Der Einsturz mit Trümmern
+//   liegt in mission/sequence_collapse.cpp, weil er die Sequenz überdauert.
+// - Kamera nur mit kSequenceCamera; am Ende und bei SequenceStop immer camera(nullopt). Der Destruktor ruft keinen
+//   Einhänger (Kopf von sequence_player.h).
 // - Darsteller aus SequenceStart (unit, other) an die Komponenten "Trooper01"/"Troop01" bzw. "Trooper02"/"Troop02"
 //   (vom Paket w8 festgelegt) und an die Komponenten, die eine Klasse beim Anlegen nennt.
 #include "mission/sequence_player.h"
@@ -35,6 +37,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "data/scan.h"
+#include "mission/commands.h"
 #include "mission/sequence_class_table.h"
 
 #include <algorithm>
@@ -54,6 +57,10 @@ using game::GameEvent;
 namespace {
 
 constexpr float kHalfPi = 1.57079632679f;
+constexpr float kDegrees = 0.0174532924f;  // 0x55c368
+// Zähler der Befehle (Auftrag +serial), die der Abspieler selbst erteilt: eigener Bereich, damit sie sich nicht mit
+// denen der Engine (ab 1) decken.
+constexpr uint32_t kSequenceOrderSerial = 0x80000000u;
 // Abstand in Einheiten der Datei für das Ende der Zeit. ABWEICHUNG: Das Original summiert float-Sekunden und kann
 // dadurch ein Bild später enden; hier endet eine Sequenz nach genau ceil(Length / Einheiten je Tick) Ticks.
 constexpr double kTimeEpsilon = 1e-6;
@@ -138,6 +145,35 @@ bool is_on(const std::string& s) {
     return files::iequals(s, "true") || files::iequals(s, "on");
 }
 
+// Kamera eines CameraLock (0x514780 Nachricht 8 mit Euler 0x53d170): Auge = Modell + Versatz, Blick aus Gieren
+// atan2 der Richtung zum Modell plus erstem Winkel, Nicken sin(Richtung z) plus drittem Winkel.
+// ORIGINAL: sin statt asin; der Blick liegt darum etwas über dem Modell. Der zweite Winkel (Rollen) fehlt.
+CameraLook lock_look(vec3 model, vec3 offset, float yaw_add, float pitch_add) {
+    const vec3 eye = model + offset;
+    const float distance = length(offset);
+    const vec3 d = distance > 0.0f ? offset * (-1.0f / distance) : vec3{};
+    const float yaw = std::atan2(d.y, d.x) + yaw_add;
+    const float pitch = std::sin(d.z) + pitch_add;
+    const vec3 view{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
+    return CameraLook{eye + view * std::max(distance, 1.0f), eye};
+}
+
+std::string_view kind_name(units::UnitKind kind) {
+    switch (kind) {
+        case units::UnitKind::Soldier:
+            return "soldat";
+        case units::UnitKind::Bug:
+            return "bug";
+        case units::UnitKind::Vehicle:
+            return "fahrzeug";
+        case units::UnitKind::Structure:
+            return "struktur";
+        case units::UnitKind::Object:
+            return "objekt";
+    }
+    return "?";
+}
+
 // Zustandsname der Sequenz ("running running", "communicating normal", "Salute") auf die Animationen der Engine.
 // ABWEICHUNG: Das Original kennt Zustand und Animation getrennt (state_name_index_427880, anim_name_index_427990).
 units::UnitAnim anim_of(const std::string& state) {
@@ -178,8 +214,11 @@ struct SequencePlayer::Impl {
         bool alive = true;
         bool camera_lock = false;
         vec3 lock_offset;
-        std::vector<Extra> extras;  // Statisten und weitere Modelle, verschwinden mit dem Objekt
-        bool has_saved = false;     // Lage des ersten Darstellers beim Anlegen (RestoreTerranPos)
+        float lock_yaw = 0.0f;                  // erster Winkel von CameraLock (rad)
+        float lock_pitch = 0.0f;                // dritter Winkel
+        units::UnitId placed = units::kNoUnit;  // mit SpawnAt angelegt, bleibt nach der Sequenz
+        std::vector<Extra> extras;              // Statisten und weitere Modelle, verschwinden mit dem Objekt
+        bool has_saved = false;                 // Lage des ersten Darstellers beim Anlegen (RestoreTerranPos)
         vec3 saved_pos;
         float saved_yaw = 0.0f;
     };
@@ -217,6 +256,8 @@ struct SequencePlayer::Impl {
     debug::Registration reg;
     std::vector<std::unique_ptr<Seq>> seqs;
     std::set<std::string> logged;
+    SequenceCollapses collapses;
+    uint32_t order_serial = kSequenceOrderSerial;
 
     Impl(units::UnitList& u, game::EventQueue& e, Loader l, Hooks h)
         : units(u), events(e), loader(std::move(l)), hooks(std::move(h)), cursor(e.next_seq()) {}
@@ -224,6 +265,23 @@ struct SequencePlayer::Impl {
     // Logzeile je Inhalt einmal (unbekannte Klassen, Befehle, Namen).
     void once(const std::string& key, const std::string& line) {
         if (logged.insert(key).second) log::info("%s", line.c_str());
+    }
+
+    // Art, Licht und Lage einer Einheit für "sequences". Licht: Objekte zeichnet das Original mit der Weltfarbe des
+    // Levels, Soldaten und Bugs mit der Bodenfarbe (game/units/unit_draw.h); die Farbe selbst liefert hooks.light.
+    std::string describe(const units::Unit& u) const {
+        const std::string_view kind = kind_name(u.kind);
+        const bool ground = u.kind == units::UnitKind::Soldier || u.kind == units::UnitKind::Bug;
+        char text[160];
+        std::snprintf(text, sizeof text, " art=%.*s licht=%s", static_cast<int>(kind.size()), kind.data(),
+                      ground ? "boden" : (u.kind == units::UnitKind::Object ? "welt" : "karte"));
+        std::string out = text;
+        if (const auto c = hooks.light ? hooks.light(u.id) : std::nullopt) {
+            std::snprintf(text, sizeof text, " farbe=%.0f,%.0f,%.0f", c->x, c->y, c->z);
+            out += text;
+        }
+        std::snprintf(text, sizeof text, " lage=(%.1f, %.1f, %.1f)", u.position.x, u.position.y, u.position.z);
+        return out + text;
     }
 
     void push_ended(int32_t id, const std::string& path) {
@@ -393,6 +451,7 @@ struct SequencePlayer::Impl {
             if (a == id) a = units::kNoUnit;
         for (Object& o : s.objects) {
             if (o.unit == id) o.unit = units::kNoUnit;
+            if (o.placed == id) o.placed = units::kNoUnit;
             std::erase_if(o.extras, [id](const Extra& x) { return x.unit == id; });
         }
     }
@@ -506,7 +565,8 @@ struct SequencePlayer::Impl {
         else if (!st.component.empty())
             ci = component(s, st.component);
         const bool needs = st.kind != SequenceStepKind::Message && st.kind != SequenceStepKind::Pause &&
-                           st.kind != SequenceStepKind::TeamPoints;
+                           st.kind != SequenceStepKind::TeamPoints && st.kind != SequenceStepKind::SpawnAt &&
+                           st.kind != SequenceStepKind::Sound && st.kind != SequenceStepKind::Order;
         if (needs && ci == kNoComponent) {
             once("step:" + s.path + ":" + std::string(st.component),
                  "Sequenz " + s.path + ": Eintrag [" + std::string(st.component) + "] fehlt");
@@ -559,6 +619,28 @@ struct SequencePlayer::Impl {
             case SequenceStepKind::RemoveBound:
                 if (s.comps[ci].actor) remove_unit(s.comps[ci].bound);
                 break;
+            case SequenceStepKind::SpawnAt: {
+                SpawnRequest req;
+                req.type = static_cast<units::TypeId>(st.type);
+                req.side = units::Side::Computer;
+                req.position = st.position;
+                req.yaw = std::atan2(st.facing.y, st.facing.x);
+                o.placed = spawn(req, st.position, req.yaw, std::string(o.cls->name) + " Typ");
+                break;
+            }
+            case SequenceStepKind::Sound:
+                if (hooks.play_effect) hooks.play_effect(st.sound, st.position);
+                break;
+            case SequenceStepKind::Order: {
+                if (o.placed == units::kNoUnit) break;
+                Command cmd;
+                cmd.kind = CommandKind::Move;
+                cmd.units = {o.placed};
+                cmd.point = st.position;
+                cmd.from_player = false;
+                (void)apply_command(units, cmd, order_serial, &events);
+                break;
+            }
         }
     }
 
@@ -672,8 +754,7 @@ struct SequencePlayer::Impl {
         // CameraLock (dropship_on_message_512180 Nachricht 8 mit +0x90): Kamera = Lage des Modells + Versatz.
         for (const Object& o : s.objects) {
             if (!o.alive || !o.camera_lock || !s.camera()) continue;
-            const vec3 p = object_position(s, o);
-            camera(s, CameraLook{p, p + o.lock_offset});
+            camera(s, lock_look(object_position(s, o), o.lock_offset, o.lock_yaw, o.lock_pitch));
         }
     }
 
@@ -849,21 +930,29 @@ struct SequencePlayer::Impl {
                 break;
             }
             case SequenceAction::CameraLock: {
-                // "%f %f %f %f %f %f" (0x588460), ohne sechs Zahlen (30, 34, 40). Die drei Winkel (Grad, 0x55c368)
-                // drehen den Blick zusätzlich; vereinfacht: Blick vom Versatz auf das Modell (vermutet, Winkel 0 in den
-                // Daten von C1 außer c1m4_dropship "40 40 42 0 0 0").
+                // "%f %f %f %f %f %f [%s]" (0x588460, DS10 0x58a514), ohne sechs Zahlen (30, 34, 40) ohne Winkel.
+                // Die drei Winkel in Grad (0x55c368).
                 float v[6] = {30.0f, 34.0f, 40.0f, 0.0f, 0.0f, 0.0f};
                 float r[6] = {};
                 data::Scanner sc(value);
                 for (float& x : r) sc.space().f32(x);
-                if (sc.fields() == 6)
+                const bool six = sc.fields() == 6;
+                if (six)
                     for (int i = 0; i < 6; ++i) v[i] = r[i];
                 o.lock_offset = {v[0], v[1], v[2]};
-                o.camera_lock = true;
-                if (const size_t cam = component(s, "Camera"); cam != kNoComponent)
-                    s.comps[cam].camera = false;  // 0x58a344
+                o.lock_yaw = v[3] * kDegrees;
+                o.lock_pitch = v[5] * kDegrees;
+                // ORIGINAL: Gefolgt wird erst, wenn der Eintrag (Vorgabe "Camera" 0x58a344) vorhanden ist; die
+                // Sequenzen von Kapitel 2 und 3 haben ihn nicht und schalten darum mit CameraTrack ein.
+                take_camera(s, o, six && w.size() >= 7 ? std::string_view(w[6]) : std::string_view("Camera"));
                 break;
             }
+            case SequenceAction::CameraTrack:
+                if (!w.empty()) take_camera(s, o, w.front());
+                break;
+            case SequenceAction::Collapse:
+                if (e.collapse) collapses.start(units, hooks, s.args[0], *e.collapse, tick);
+                break;
             case SequenceAction::Message:
                 push_message(e.message, 0, s.comps[ci].bound, where, cmd_name);
                 break;
@@ -993,6 +1082,14 @@ struct SequencePlayer::Impl {
         }
     }
 
+    // Der Eintrag gibt die Kamera ab, das Objekt führt sie (0x636/0x62c, +0x90 = 1); ohne Eintrag nichts.
+    void take_camera(Seq& s, Object& o, std::string_view name) {
+        const size_t cam = component(s, name);
+        if (cam == kNoComponent) return;
+        s.comps[cam].camera = false;
+        o.camera_lock = true;
+    }
+
     // Bindung der Modelle (nicht der Darsteller) an ein Objekt lösen.
     void unbind_model(Seq& s, units::UnitId id) {
         if (id == units::kNoUnit) return;
@@ -1011,8 +1108,40 @@ struct SequencePlayer::Impl {
                 }
     }
 
-    // Skript bindet an eine laufende Sequenz (Marken "<level>_sse_attach"/"_sse_detach", Klassentabelle).
-    void attach(const GameEvent& e) {
+    // Einheit an den Eintrag binden und gleich dorthin setzen bzw. lösen. Doppelte Meldungen (neue Art und alte
+    // Marke bis zur Integration von Welle 10) ändern beim zweiten Mal nichts.
+    void bind_by_script(Seq& s, size_t ci, units::UnitId unit, bool on) {
+        Comp& c = s.comps[ci];
+        if (!on) {
+            if (c.actor && c.bound == unit) unbind_actor(s, ci);
+            return;
+        }
+        if ((c.actor && c.bound == unit) || !bind_unit(s, ci, unit)) return;
+        const int32_t now = clamp_time(s, s.time);
+        apply(s, ci, evaluate(s, ci, now), now);
+    }
+
+    // SequenceAttach/SequenceDetach (13.73): a = Kennung, b = Index in der Namensliste, die zur Sequenz passt.
+    void attach_event(const GameEvent& e) {
+        bool found = false;
+        for (auto& s : seqs) {
+            if (s->id != e.a || s->dead) continue;
+            for (const SequenceAttachEntry& a : sequence_attach_entries()) {
+                if (e.b < 0 || static_cast<size_t>(e.b) >= a.components.size()) continue;
+                const size_t ci = component(*s, a.components[static_cast<size_t>(e.b)]);
+                if (ci == kNoComponent) continue;
+                bind_by_script(*s, ci, e.unit, e.kind == EventKind::SequenceAttach);
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            once("attach:" + std::to_string(e.a) + ":" + std::to_string(e.b),
+                 "Sequenz: Bindung ohne Ziel (Kennung " + std::to_string(e.a) + ", Index " + std::to_string(e.b) + ")");
+    }
+
+    // Alte Marken "<level>_sse_attach"/"_sse_detach" (entfallen mit der Integration von Welle 10).
+    void attach_mark(const GameEvent& e) {
         const std::string_view text = e.text;
         const bool on = text.ends_with(kAttachSuffix);
         const std::string_view prefix = text.substr(0, text.size() - (on ? kAttachSuffix : kDetachSuffix).size());
@@ -1022,13 +1151,7 @@ struct SequencePlayer::Impl {
             for (auto& s : seqs) {
                 if (s->id != e.a || s->dead) continue;
                 const size_t ci = component(*s, name);
-                if (ci == kNoComponent) continue;
-                if (!on) {
-                    if (s->comps[ci].bound == e.unit) unbind_actor(*s, ci);
-                } else if (bind_unit(*s, ci, e.unit)) {
-                    const int32_t now = clamp_time(*s, s->time);
-                    apply(*s, ci, evaluate(*s, ci, now), now);
-                }
+                if (ci != kNoComponent) bind_by_script(*s, ci, e.unit, on);
             }
             return;
         }
@@ -1042,13 +1165,8 @@ SequencePlayer::SequencePlayer(game::units::UnitList& units, game::EventQueue& e
 }
 
 SequencePlayer::~SequencePlayer() {
-    // 13.28: Kamera immer frei; Darsteller frei. Keine Ereignisse und keine Einheiten mehr anlegen oder entfernen.
-    bool camera = false;
-    for (auto& s : impl_->seqs) {
-        camera = camera || s->camera();
-        impl_->release_actors(*s);
-    }
-    if (camera && impl_->hooks.camera) impl_->hooks.camera(std::nullopt);
+    // Kopf des Headers: keine Einhänger und keine Ereignisse beim Abbau, nur die Darsteller frei.
+    for (auto& s : impl_->seqs) impl_->release_actors(*s);
 }
 
 void SequencePlayer::tick(double seconds) {
@@ -1057,12 +1175,15 @@ void SequencePlayer::tick(double seconds) {
     std::vector<GameEvent> in;
     m.events.read(m.cursor, [&](const GameEvent& e) {
         if (e.kind == EventKind::SequenceStart || e.kind == EventKind::SequenceStop ||
-            e.kind == EventKind::SequenceRate ||
+            e.kind == EventKind::SequenceRate || e.kind == EventKind::SequenceAttach ||
+            e.kind == EventKind::SequenceDetach ||
             (e.kind == EventKind::ScriptSignal &&
              (e.text.ends_with(kAttachSuffix) || e.text.ends_with(kDetachSuffix) || e.text == kSequenceResumeSignal)))
             in.push_back(e);
     });
     for (auto& s : m.seqs) s->fresh = false;
+    // Vor den Sequenzen: ein in diesem Tick begonnener Einsturz zählt erst ab dem nächsten.
+    m.collapses.tick(m.units, m.hooks, seconds, m.events.tick());
     for (const GameEvent& e : in) {
         switch (e.kind) {
             case EventKind::SequenceStart:
@@ -1083,7 +1204,11 @@ void SequencePlayer::tick(double seconds) {
                 if (e.text == kSequenceResumeSignal)
                     m.resume(e);
                 else
-                    m.attach(e);
+                    m.attach_mark(e);
+                break;
+            case EventKind::SequenceAttach:
+            case EventKind::SequenceDetach:
+                m.attach_event(e);
                 break;
             default:
                 break;
@@ -1127,7 +1252,8 @@ void SequencePlayer::register_debug(debug::Registry& registry) {
     impl_->reg = debug::Registration(
         registry,
         registry.add("sequences",
-                     "sequences: laufende Skriptsequenzen (Kennung, Pfad, Zeit, Länge, Rate, Kamera, Objekte)",
+                     "sequences: laufende Skriptsequenzen (Kennung, Pfad, Zeit, Länge, Rate, Kamera, Objekte und "
+                     "Darsteller mit Art und Licht, Einstürze)",
                      [this](const debug::Args&, debug::Output& out) {
                          for (const std::string& l : debug_lines()) out.line(l);
                          return debug::Outcome::done();
@@ -1149,21 +1275,32 @@ std::vector<std::string> SequencePlayer::debug_lines() const {
             if (!o.alive) continue;
             const game::units::Unit* u = impl_->units.find(o.unit);
             if (u)
-                std::snprintf(line, sizeof line, "  objekt %s %s: einheit=%u lage=(%.1f, %.1f, %.1f)%s",
-                              o.cls_name.c_str(), o.name.c_str(), u->id, u->position.x, u->position.y, u->position.z,
-                              o.camera_lock ? " kamera" : "");
+                std::snprintf(line, sizeof line, "  objekt %s %s: einheit=%u%s%s", o.cls_name.c_str(), o.name.c_str(),
+                              u->id, impl_->describe(*u).c_str(), o.camera_lock ? " kamera" : "");
             else
                 std::snprintf(line, sizeof line, "  objekt %s %s: einheit=-", o.cls_name.c_str(), o.name.c_str());
             out.emplace_back(line);
+            for (const Impl::Extra& x : o.extras) {
+                const game::units::Unit* e = impl_->units.find(x.unit);
+                if (!e) continue;
+                std::snprintf(line, sizeof line, "  statist %u an %s:%s", x.unit,
+                              x.comp == kNoComponent ? "-" : s->file.components[x.comp].name.c_str(),
+                              impl_->describe(*e).c_str());
+                out.emplace_back(line);
+            }
+            if (const game::units::Unit* p = impl_->units.find(o.placed)) {
+                std::snprintf(line, sizeof line, "  gesetzt %u:%s", o.placed, impl_->describe(*p).c_str());
+                out.emplace_back(line);
+            }
         }
         for (const Impl::Actor& a : s->actors) {
             const game::units::Unit* u = impl_->units.find(a.id);
-            std::snprintf(line, sizeof line, "  darsteller %u an %s: lage=(%.1f, %.1f, %.1f)", a.id,
-                          s->file.components[a.comp].name.c_str(), u ? u->position.x : 0.0f, u ? u->position.y : 0.0f,
-                          u ? u->position.z : 0.0f);
+            std::snprintf(line, sizeof line, "  darsteller %u an %s:%s", a.id, s->file.components[a.comp].name.c_str(),
+                          u ? impl_->describe(*u).c_str() : " -");
             out.emplace_back(line);
         }
     }
+    for (std::string& l : impl_->collapses.debug_lines(impl_->units)) out.push_back(std::move(l));
     return out;
 }
 
