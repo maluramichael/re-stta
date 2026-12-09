@@ -99,6 +99,19 @@ enum HudFrame : int {
     kHudFrameCount = 22,
 };
 
+// Plätze der Strike-Team-Leiste (ui/ingame/strike_slots.h): drei Reihen zu sechs, ab Platz 18 die drei rechten.
+inline constexpr int kSlotRowSize = 6;
+inline constexpr int kSpecialistPlaceFirst = 18;
+// Typen, die unit_slot_assign_4f1fa0 auf die rechten Plätze setzt: Byte 0 der Tabelle 0x4f2054 zum Typ - 0x74 (Bits
+// 0x10f33). In units/st_db_attr.txt sind es die Terraner mit dem Spezialistenflag 0x10 (dazu Typ 132), nach dem auch
+// fn_4f2740 entscheidet.
+inline constexpr uint32_t kSpecialistTypeBits = 0x10f33;
+inline constexpr int kSpecialistTypeBase = 0x74;
+constexpr bool is_specialist_slot_type(int type) {
+    const int k = type - kSpecialistTypeBase;
+    return k >= 0 && k <= 16 && ((kSpecialistTypeBits >> k) & 1u) != 0;
+}
+
 // Kennungen der Knöpfe aus 0x56be60 (Kennung = Index der Tabelle).
 inline constexpr int kSlotButtonFirst = 0;  // slot_1 .. slot_21
 inline constexpr int kSlotCount = 21;

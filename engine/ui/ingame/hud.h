@@ -7,7 +7,8 @@
 //     panel_build_4ad2a0 (StrikeTeam mit 21 Platzknöpfen), panel_init_1644_4ad520 (UnitInfo: Waffe, Technik, vier
 //     Modusknöpfe), panel_init_obj_slots_4ad880 (Command: 17 Befehlsknöpfe, Kennung 0x19 + i an +0x1d20 + 4i),
 //     panel_slots_init_4ada40 (formation_panel: acht Formationsknöpfe). Sichtbar ist das HUD danach (+0x18 = 1).
-//   Lage (rects_update_screen_4ad1f0 0x4ad1f0, W x H die logische Fläche):
+//   Lage (rects_update_screen_4ad1f0 0x4ad1f0, W x H die logische Fläche; in der Engine die HUD-Fläche aus
+//   ui/ingame/ui_scale.h, seit w10-hud: über 1024x768 gestreckt, an denselben Rändern):
 //     StrikeTeam       (W - 321, H - 138), rechts unten bündig
 //     formation_panel  (W - 321 - (61 - 18), H - 138)   (18.0 = 0x55c758)
 //     Command          (0, H - 332), links unten bündig
@@ -41,7 +42,11 @@
 //     der Name des Sprechers; einen Untertitel des gesprochenen Texts zeichnet das Original nicht).
 //   Leiste (seit w7-hud-ton): je Platz Rangsymbol RankIcons[Rang] rechts oben (slot_icons_submit_4abdb0) und das
 //     Gesicht laut Auftrag (Befund: das Referenzbild zeigt im Platz eher ein Typsymbol aus UnitTypeIcons, offen); in
-//     UnitInfo das große Gesicht der aktuellen Einheit (fn_4a90f0).
+//     UnitInfo das große Gesicht der aktuellen Einheit (fn_4a90f0). Seit w10-hud: Wer welchen Platz bekommt, regelt
+//     ui/ingame/strike_slots.h; ohne Gesicht (Angeschlossene ohne Zugeintrag) steht das Typsymbol im Platz.
+//
+// Maßstab (seit w10-hud, ui/ingame/ui_scale.h): Der Widget-Baum liegt in logischen Pixeln des Spielbilds (Treffer der
+// Maus, over_hud, Debug ui und click), gezeichnet wird in der HUD-Fläche über ScaledCanvas.
 //
 // Zeit (architektur.md 3): Das HUD ändert sich nur in ganzen Ticks; draw ist konstant und darf je Bild beliebig oft
 // laufen.
@@ -65,6 +70,8 @@
 #include "ui/debug_ui.h"
 #include "ui/frame_widget.h"
 #include "ui/ingame/hud_table.h"
+#include "ui/ingame/strike_slots.h"
+#include "ui/ingame/ui_scale.h"
 #include "ui/text.h"
 #include "ui/widget.h"
 
@@ -222,11 +229,17 @@ public:
     // hud/hud.b2d (Pflicht), Common/TalkingHead.b2d und common/common.b2d (fehlen sie: Warnung, ohne Sprechkopf bzw.
     // ohne Symbole) über die Dateischicht laden und bauen. Fehler: hud.b2d fehlt oder build scheitert.
     Status load(const files::FileSystem& fs, const TextureLookup& textures, int width, int height);
-    // Neue Fläche (rects_update_screen_4ad1f0): Rahmen neu setzen.
+    // Neue Fläche (rects_update_screen_4ad1f0): Maßstab bestimmen und Rahmen neu setzen.
     void layout(int width, int height);
     bool built() const { return built_; }
     int width() const { return width_; }
     int height() const { return height_; }
+    // w10-hud: IntegerScale und MaxScale der Anzeige (Vorgabe ganzzahlig, ohne Grenze); setzt neu, wenn gebaut.
+    void set_scale_options(bool integer_scale, float max_scale);
+    // Abbildung HUD-Fläche <-> logische Pixel nach dem letzten layout.
+    const HudScale& scale() const { return scale_; }
+    // Platzvergabe der Leiste nach dem letzten update.
+    const StrikeSlots& strike_slots() const { return strike_slots_; }
 
     void set_locale(LocaleText text) { locale_ = std::move(text); }
     // Gieren der Kamera für den Kompass (Bogenmaß); von der Integration je Tick gesetzt.
@@ -248,6 +261,10 @@ public:
     struct SlotPortrait {
         int face = -1;
         int rank = -1;
+        // Weitere Werte des Soldaten für das Nachrücken in der Leiste (StrikeSlots::Standing): +0x7c, +0x78, +0x68.
+        int experience = 0;
+        int kills = 0;
+        float hp = 0.0f;
         // Typnamen der Waffenplätze (Soldat +0x88, +0x8c), leer ohne. panel_slots_refresh_4ab3c0 setzt in weapon_1/2
         // das Symbol des Typs (Tabelle 0x5b7ff0, UnitTypeIcons; Bild per Typname, unit_type_icons_load_4b08e0).
         std::array<std::string, 2> weapons{};
@@ -273,7 +290,8 @@ public:
     // Bits wie +0x3060 des HUD seit dem Anlegen (nur Debug; die Ereignisse HudState tragen je Druck nur ihre Bits).
     uint32_t hud_state() const { return hud_state_; }
     // UnitInfo der aktuellen Einheit (slot_entry_draw_4ac7a0): Anteil der Munition der aktiven Waffe (Breite des
-    // Munitionsbalkens, 0..1), aktive Waffe (0, 1 oder -1) und leere Waffen (Leer-Symbol auf weapon_1/2).
+    // Munitionsbalkens, 0..1; Munition durch WeaponState::max_ammo), aktive Waffe (Unit::active_weapon; 0, 1 oder -1)
+    // und leere Waffen (Leer-Symbol auf weapon_1/2).
     float ammo_fraction() const { return ammo_bar_; }
     int active_weapon() const { return active_weapon_; }
     bool weapon_empty(int k) const { return k >= 0 && k < 2 && weapon_empty_[static_cast<size_t>(k)]; }
@@ -337,8 +355,13 @@ private:
     void press_special(int slot, HudContext& ctx);     // command_(14 + slot)
     void push_hud_state(uint32_t bits, HudContext& ctx);
     void update_specials(const game::units::UnitList& list, const game::units::Unit* cur);
-    void update_ammo(const game::units::UnitList& list, const game::units::Unit* cur);
+    void update_ammo(const game::units::Unit* cur);
     void draw_unit_info_extras(Canvas& canvas) const;
+    // Rechteck eines Widgets in der HUD-Fläche (zum Zeichnen).
+    RectF hud_rect(const Widget& w) const { return scale_.to_hud(w.screen_rect()); }
+    void draw_widgets(Canvas& canvas, const Widget& parent) const;
+    // Typsymbol aus UnitTypeIcons zum Typnamen, nullptr ohne.
+    const FrameBox* type_icon(std::string_view type_name) const;
     void selection_changed(HudContext& ctx);
     void apply_visibility();
     bool button_usable(int id) const;
@@ -349,6 +372,15 @@ private:
     UiRoot ui_;
     bool built_ = false;
     int width_ = 0, height_ = 0;
+    // w10-hud: Maßstab und Lage aller Widgets in der HUD-Fläche (relativ zum Elter, wie gebaut).
+    bool integer_scale_ = true;
+    float max_scale_ = 0.0f;
+    HudScale scale_;
+    std::vector<std::pair<Widget*, RectF>> design_rects_;
+    StrikeSlots strike_slots_;
+    std::array<const FrameBox*, kSlotCount> slot_type_icon_{};
+    const FrameBox* current_type_icon_ = nullptr;
+    TextureId greyout_tex_ = kNoTexture;  // sprites/effects/greyout.ppm über Gefallenen
     Panel strike_, command_, info_, formation_panel_widget_;
     FrameWidget* strike_end_ = nullptr;   // StrikeTeamEnd (Formationsleiste zu)
     FrameWidget* strike_end2_ = nullptr;  // StrikeTeamEnd2 (Formationsleiste offen)
@@ -393,13 +425,6 @@ private:
     uint32_t hud_state_ = 0;   // +0x3060 (Debug)
     std::string objective_status_text_;  // MissionStatus::objective_text beim letzten Wechsel
     std::vector<FrameBox> misc_icons_;   // MiscIcons aus common/common.b2d, Box-Kennung = Schlüssel
-    // Höchste gesehene Munition je Einheit und Platz (Nenner des Balkens, Unit kennt keinen Höchstwert).
-    struct AmmoSeen {
-        game::units::UnitId unit = game::units::kNoUnit;
-        std::array<game::units::TypeId, game::units::kWeaponSlots> type{};
-        std::array<int32_t, game::units::kWeaponSlots> max{};
-    };
-    std::vector<AmmoSeen> ammo_seen_;
     float ammo_bar_ = 0.0f;
     int active_weapon_ = -1;
     bool has_weapon_ = false;
@@ -407,7 +432,7 @@ private:
     std::array<int32_t, 2> weapon_ammo_{-1, -1}, weapon_max_{-1, -1};
 
     // Stand
-    std::array<game::units::UnitId, kSlotCount> slots_{};
+    std::array<game::units::UnitId, kSlotCount> slots_{};  // wählbare Mitglieder (strike_slots_.present)
     std::array<float, kSlotCount> slot_health_{};
     std::array<bool, kSlotCount> selected_slots_{};
     std::vector<game::units::UnitId> selected_;  // alle gewählten Einheiten nach dem letzten update

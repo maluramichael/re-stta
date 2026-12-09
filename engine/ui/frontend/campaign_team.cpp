@@ -1,6 +1,5 @@
 // Kampagnenbildschirm 0x28, Teil Zug: Strike Team 0x2b, Platoon Setup 0x2c (Reserve) und Soldatenblatt 0x2d,
 // Ausrüstung 0x2e, Prüfung für LaunchTeam. Belege in campaign.h, Regeln in game/campaign.h.
-#include "core/files.h"
 #include "core/log.h"
 #include "game/units/platoon_presets.h"
 #include "game/units/preset_table.h"
@@ -15,8 +14,8 @@ namespace restta::ui::frontend {
 
 namespace u = game::units;
 
-using parts::box_of;
 using parts::frame_widget;
+using parts::type_icon_box;
 
 namespace {
 
@@ -118,7 +117,6 @@ CampaignScreen::StrikeSlot CampaignScreen::apply_slot(Button* b, const game_data
     s.used = true;
     s.rank = unit->ints_a[0];
     const assets::B2dDocument* common = ctx_.common_doc();
-    const assets::B2dFrame* type_frame = common ? common->find_frame(kUnitTypeIcons) : nullptr;
     const assets::B2dFrame* misc_frame = common ? common->find_frame(kMiscIcons) : nullptr;
     // entry_by_flags_4aeaf0 bzw. Symbolart 1 bis 4.
     const FrameBox* box = nullptr;
@@ -134,16 +132,9 @@ CampaignScreen::StrikeSlot CampaignScreen::apply_slot(Button* b, const game_data
         const std::string& t = unit->type_names[static_cast<size_t>(2 + icon_mode_)];
         if (t != game_data::kNoTypeName) type = t;
     }
-    if (!type.empty() && type_frame) {
-        for (size_t k = 0; k < type_frame->bitmaps.size(); ++k) {
-            const assets::B2dBitmap& bm = type_frame->bitmaps[k];
-            // unit_type_icons_load_4b08e0: Bild mit dem Typnamen, nur mit Textur (+0x30 != 0).
-            // Vergleich ohne Groß-/Kleinschreibung vermutet (child_find_by_name_539f70 nicht gelesen).
-            if (!files::iequals(bm.name, type) || !common->find_texture(bm.texture_uid)) continue;
-            s.icon = std::string(type);
-            box = box_of(frame_widget(unit_icons_), *type_frame, k);
-            break;
-        }
+    if (!type.empty()) {
+        box = type_icon_box(unit_icons_, common, type);
+        if (box) s.icon = std::string(type);
     } else if (misc >= 0 && misc_frame) {
         s.icon = std::string(kMiscIcons) + ":" + std::to_string(misc);
         if (const FrameWidget* w = frame_widget(misc_icons_)) box = w->find_box(misc);
@@ -355,21 +346,9 @@ void CampaignScreen::draw_description(Canvas& canvas) const {
         draw_text(canvas, value, o.x0 + static_cast<float>(x), o.y0 + static_cast<float>(b->y), FontId::TextBlocks,
                   align, colour);
     };
-    auto icon = [&](int id, const FrameRefs& refs, std::string_view type_name, int box_id) {
+    auto icon = [&](int id, const FrameBox* box) {
         const assets::B2dBitmap* b = at(id);
-        const FrameWidget* w = frame_widget(refs);
-        if (!b || !w) return;
-        const FrameBox* box = nullptr;
-        if (!type_name.empty()) {
-            const assets::B2dDocument* common = ctx_.common_doc();
-            const assets::B2dFrame* f = common ? common->find_frame(kUnitTypeIcons) : nullptr;
-            for (size_t k = 0; f && k < f->bitmaps.size() && !box; ++k)
-                if (files::iequals(f->bitmaps[k].name, type_name) && common->find_texture(f->bitmaps[k].texture_uid))
-                    box = box_of(w, *f, k);
-        } else {
-            box = w->find_box(box_id);
-        }
-        if (!box || !box->drawn()) return;
+        if (!b || !box || !box->drawn()) return;
         canvas.quad(box->texture,
                     RectF::xywh(o.x0 + static_cast<float>(b->x), o.y0 + static_cast<float>(b->y), box->rect.width(),
                                 box->rect.height()),
@@ -378,14 +357,20 @@ void CampaignScreen::draw_description(Canvas& canvas) const {
     // Bild 400: "Rang, Name" (0x58b3ec; im Original ein Eingabefeld zum Umbenennen).
     text(400, std::string(ctx_.host.locale().line(kLineRankBase, s.rank)) + ", " + s.name, TextAlign::Left,
          kTextColour);
-    // Bild 402: Zugabzeichen (+0xd0), 403: erste Waffe, 404: Anzug. Bild 401 ist das Gesicht (nicht nachgebaut).
-    icon(402, insignia_icons_, {}, ctx_.campaign.platoon->insignia + 1);
-    if (s.equipment[0] != u::kNoType) icon(403, unit_icons_, t.types.name_of(s.equipment[0]), 0);
-    if (s.suit != u::kNoType) icon(404, unit_icons_, t.types.name_of(s.suit), 0);
+    // Bild 401: Gesicht (0x58b4d8), 402: Zugabzeichen (+0xd0), 403: erste Waffe, 404: Anzug.
+    if (const assets::B2dBitmap* b = at(401))
+        draw_face(canvas, s.face, u::face_lit(s.suit, s.specialist), o.x0 + static_cast<float>(b->x),
+                  o.y0 + static_cast<float>(b->y));
+    const FrameWidget* insignia = frame_widget(insignia_icons_);
+    icon(402, insignia ? insignia->find_box(ctx_.campaign.platoon->insignia + 1) : nullptr);
+    const assets::B2dDocument* common = ctx_.common_doc();
+    if (s.equipment[0] != u::kNoType) icon(403, type_icon_box(unit_icons_, common, t.types.name_of(s.equipment[0])));
+    if (s.suit != u::kNoType) icon(404, type_icon_box(unit_icons_, common, t.types.name_of(s.suit)));
     // Medaillen (+0x98.., list_slots_update_525a40): bis zu drei ab +0x20 an den Bildern 500 bis 502.
+    const FrameWidget* medals = frame_widget(medal_icons_);
     int shown = 0;
     for (int i = medal_scroll_; i < game::kTallyMedals && shown < 3; ++i)
-        if (s.awards[static_cast<size_t>(i)] == 1) icon(500 + shown++, medal_icons_, {}, i);
+        if (s.awards[static_cast<size_t>(i)] == 1) icon(500 + shown++, medals ? medals->find_box(i) : nullptr);
     // Zeilen rechtsbündig: Rang (0x408), Stufe (0x409), Abschüsse (0x40a), Einsätze (0x40b), Erfahrung (0x40c).
     struct Row {
         int label_id, value_id, line;
@@ -518,18 +503,8 @@ void CampaignScreen::set_item_button(const FrameRefs& refs, int id, int type) {
     if (!b) return;
     b->clear_image(ButtonState::Pressed);
     b->clear_image(ButtonState::Hover);
-    const assets::B2dDocument* common = ctx_.common_doc();
-    const assets::B2dFrame* f = common ? common->find_frame(kUnitTypeIcons) : nullptr;
     const FrameBox* box = nullptr;
-    if (type >= 0 && f) {
-        const game::CampaignTables t = ctx_.campaign_tables();
-        const std::string_view name = t.types.name_of(type);
-        for (size_t k = 0; k < f->bitmaps.size(); ++k)
-            if (files::iequals(f->bitmaps[k].name, name) && common->find_texture(f->bitmaps[k].texture_uid)) {
-                box = box_of(frame_widget(unit_icons_), *f, k);
-                break;
-            }
-    }
+    if (type >= 0) box = type_icon_box(unit_icons_, ctx_.common_doc(), ctx_.campaign_tables().types.name_of(type));
     if (box && box->drawn()) {
         b->set_image(ButtonState::Normal, button_image(*box));
     } else {

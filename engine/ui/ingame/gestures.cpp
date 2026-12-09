@@ -5,6 +5,7 @@
 #include "ui/ingame/hud.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -23,10 +24,6 @@ RectF normalized(int x0, int y0, int x1, int y1) {
                  static_cast<float>(std::max(x0, x1)), static_cast<float>(std::max(y0, y1))};
 }
 
-float area(int x0, int y0, int x1, int y1) {
-    return static_cast<float>(std::abs(x1 - x0)) * static_cast<float>(std::abs(y1 - y0));
-}
-
 void selection_changed(units::UnitList& list, game::EventQueue& events) {
     events.push(game::EventKind::SelectionChanged, units::kNoUnit, units::kNoUnit,
                 static_cast<int32_t>(list.selected().size()));
@@ -41,8 +38,18 @@ void MissionGestures::reset() {
     right_moved_ = 0;
 }
 
+float MissionGestures::scale() const {
+    return hud_ && hud_->built() ? hud_->scale().factor : 1.0f;
+}
+
+float MissionGestures::drag_area() const {
+    const float f = scale();
+    return static_cast<float>(std::abs(left_x_ - left_x0_)) * static_cast<float>(std::abs(left_y_ - left_y0_)) /
+           (f * f);
+}
+
 std::optional<RectF> MissionGestures::drag_rect() const {
-    if (!left_down_ || area(left_x0_, left_y0_, left_x_, left_y_) <= kClickArea) return std::nullopt;
+    if (!left_down_ || drag_area() <= kClickArea) return std::nullopt;
     return normalized(left_x0_, left_y0_, left_x_, left_y_);
 }
 
@@ -50,10 +57,11 @@ void MissionGestures::draw(Canvas& canvas, Argb colour) const {
     const std::optional<RectF> r = drag_rect();
     if (!r) return;
     const RectF uv{0, 0, 1, 1};
-    canvas.quad(kNoTexture, RectF{r->x0, r->y0, r->x1, r->y0 + 1}, uv, colour);
-    canvas.quad(kNoTexture, RectF{r->x0, r->y1 - 1, r->x1, r->y1}, uv, colour);
-    canvas.quad(kNoTexture, RectF{r->x0, r->y0, r->x0 + 1, r->y1}, uv, colour);
-    canvas.quad(kNoTexture, RectF{r->x1 - 1, r->y0, r->x1, r->y1}, uv, colour);
+    const float t = std::max(1.0f, std::floor(scale() + 0.5f));
+    canvas.quad(kNoTexture, RectF{r->x0, r->y0, r->x1, r->y0 + t}, uv, colour);
+    canvas.quad(kNoTexture, RectF{r->x0, r->y1 - t, r->x1, r->y1}, uv, colour);
+    canvas.quad(kNoTexture, RectF{r->x0, r->y0, r->x0 + t, r->y1}, uv, colour);
+    canvas.quad(kNoTexture, RectF{r->x1 - t, r->y0, r->x1, r->y1}, uv, colour);
 }
 
 void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, mission::CommandSink& commands,
@@ -78,7 +86,7 @@ void MissionGestures::tick(const input::InputFrame& in, units::UnitList& list, m
     }
     if ((m.released & platform::MouseLeft) && left_down_) {
         left_down_ = false;
-        if (area(left_x0_, left_y0_, left_x_, left_y_) <= kClickArea)
+        if (drag_area() <= kClickArea)
             left_click(left_x_, left_y_, add, list, commands, events);
         else
             box_select(normalized(left_x0_, left_y0_, left_x_, left_y_), add, list, events);

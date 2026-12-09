@@ -70,6 +70,45 @@ PresetNameSource locale_name_source(const game_data::LocaleTable& locale) {
     };
 }
 
+NameFile NameFile::parse(std::string_view text) {
+    NameFile n;
+    n.ini_ = data::Ini::parse(text);
+    return n;
+}
+
+NameFile NameFile::load(const files::FileSystem& fs) {
+    const auto text = fs.read_text(kNameFile);
+    return text ? parse(*text) : NameFile();
+}
+
+bool NameFile::empty() const {
+    return ini_.sections().empty();
+}
+
+std::optional<std::string> NameFile::entry(std::string_view section, std::string_view key) const {
+    const auto v = ini_.get(section, key);
+    if (!v || v->empty()) return std::nullopt;
+    return std::string(*v);
+}
+
+std::optional<std::string> NameFile::preset(uint32_t address) const {
+    return entry(kNameSectionPreset, hex(address));
+}
+
+std::optional<std::string> NameFile::recruit(bool female, int first, int last) const {
+    const auto a = entry(female ? kNameSectionFirstFemale : kNameSectionFirstMale, "line" + std::to_string(first));
+    const auto b = entry(female ? kNameSectionLastFemale : kNameSectionLastMale, "line" + std::to_string(last));
+    if (!a || !b) return std::nullopt;
+    return *a + " " + *b;  // 0x56dcb4
+}
+
+PresetNameSource installation_name_source(const NameFile& names, const game_data::LocaleTable& locale) {
+    return [&names, fallback = locale_name_source(locale)](const PresetText& t) -> std::optional<std::string> {
+        if (auto s = names.preset(t.source)) return s;
+        return fallback(t);
+    };
+}
+
 LoadoutCatalog loadout_catalog(std::span<const TypeEntry> types) {
     LoadoutCatalog c;
     const size_t n = std::min(types.size(), static_cast<size_t>(kTypeCount));

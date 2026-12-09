@@ -4,6 +4,7 @@
 #include "core/files.h"
 #include "core/log.h"
 #include "game/units/preset_table.h"
+#include "game/units/type_catalog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -112,7 +113,39 @@ std::string id_list(const std::vector<units::UnitId>& ids) {
 // Platz eines Knopfs der Gruppe g (0..2): sechs Plätze der Reihe und der rechte Platz (slots_dispatch_6_plus_1_4ace30;
 // Lage der PB-Zeilen in hud.b2d: slot_1..6 und slot_19 in Reihe 1).
 std::array<int, 7> group_slots(int g) {
-    return {6 * g, 6 * g + 1, 6 * g + 2, 6 * g + 3, 6 * g + 4, 6 * g + 5, 18 + g};
+    const int r = kSlotRowSize * g;
+    return {r, r + 1, r + 2, r + 3, r + 4, r + 5, kSpecialistPlaceFirst + g};
+}
+
+// Platz der Waffe in der Hand: Unit::active_weapon, wenn belegt, sonst der erste belegte, -1 ohne. Dieselbe Regel wie
+// game::WeaponSystem::active_slot (im Original Bit 0 von +0x24 der Antwort auf 0x247, entry_flag1_or_minus1_4ab320).
+int hand_slot(const units::Unit& u) {
+    const auto armed = [&u](int i) { return u.weapons[static_cast<size_t>(i)].type != units::kNoType; };
+    if (u.active_weapon >= 0 && u.active_weapon < units::kWeaponSlots && armed(u.active_weapon)) return u.active_weapon;
+    for (int i = 0; i < units::kWeaponSlots; ++i)
+        if (armed(i)) return i;
+    return -1;
+}
+
+// Anteil des Vorrats: Munition durch den Höchstvorrat beim Ausrüsten; unbegrenzt oder ohne Höchstwert voll.
+float ammo_share(const units::WeaponState& w) {
+    if (w.type == units::kNoType) return 0.0f;
+    if (w.ammo < 0) return 1.0f;
+    if (w.max_ammo <= 0) return w.ammo > 0 ? 1.0f : 0.0f;
+    return std::clamp(static_cast<float>(w.ammo) / static_cast<float>(w.max_ammo), 0.0f, 1.0f);
+}
+
+// Typname aus dem Katalog, leer für kNoType und unbekannte Nummern.
+std::string_view type_name_of(units::TypeId type) {
+    const auto types = units::type_table();
+    return type >= 0 && static_cast<size_t>(type) < types.size() ? types[static_cast<size_t>(type)].name
+                                                                 : std::string_view{};
+}
+
+// Porträt oder Typsymbol quadratisch in einen Platz: oben bündig, waagerecht mittig.
+RectF square_in(const RectF& slot) {
+    const float side = std::min(slot.width(), slot.height());
+    return RectF::xywh(slot.x0 + (slot.width() - side) * 0.5f, slot.y0, side, side);
 }
 
 }  // namespace
@@ -269,6 +302,11 @@ bool Hud::build(const assets::B2dDocument& doc, const TextureLookup& textures, i
     strike_ = command_ = info_ = formation_panel_widget_ = Panel{};
     strike_end_ = strike_end2_ = nullptr;
     buttons_.fill(nullptr);
+    design_rects_.clear();
+    strike_slots_ = StrikeSlots{};  // Plätze gehören zum Einsatz
+    slot_type_icon_.fill(nullptr);
+    current_type_icon_ = nullptr;
+    greyout_tex_ = textures ? textures(kGreyoutSpritePath) : kNoTexture;
     talking_head_boxes_.clear();
     talking_head_w_ = 0;
     built_ = false;
@@ -340,6 +378,14 @@ bool Hud::build(const assets::B2dDocument& doc, const TextureLookup& textures, i
         b->pressed_fallback = 0xffc8c8c8;
         b->hover_fallback = 0xffc8c8ff;
     }
+    // Lage aller Widgets in der HUD-Fläche, wie gebaut; layout streckt sie auf logische Pixel.
+    auto remember = [this](auto&& self, const Widget& parent) -> void {
+        for (const auto& c : parent.children()) {
+            design_rects_.emplace_back(c.get(), c->rect);
+            self(self, *c);
+        }
+    };
+    remember(remember, ui_.widgets());
     built_ = true;
     layout(width, height);
     apply_visibility();
@@ -372,11 +418,13 @@ Status Hud::load(const files::FileSystem& fs, const TextureLookup& textures, int
 void Hud::layout(int width, int height) {
     width_ = width;
     height_ = height;
-    const float w = static_cast<float>(width), h = static_cast<float>(height);
-    ui_.widgets().rect = RectF::xywh(0, 0, w, h);
-    auto place = [](Widget* wdg, float x, float y) {
+    scale_ = hud_scale(width, height, integer_scale_, max_scale_);
+    ui_.widgets().rect = RectF::xywh(0, 0, static_cast<float>(width), static_cast<float>(height));
+    for (const auto& [wdg, design] : design_rects_) wdg->rect = scale_.to_screen(design);
+    const float w = scale_.width, h = scale_.height, f = scale_.factor;
+    auto place = [f](Widget* wdg, float x, float y) {
         if (!wdg) return;
-        wdg->rect = RectF::xywh(x, y, wdg->rect.width(), wdg->rect.height());
+        wdg->rect = RectF::xywh(x * f, y * f, wdg->rect.width(), wdg->rect.height());
     };
     // rects_update_screen_4ad1f0
     const float sx = w - frame_w_[kFrameStrikeTeam], sy = h - frame_h_[kFrameStrikeTeam];
@@ -386,6 +434,12 @@ void Hud::layout(int width, int height) {
     place(formation_panel_widget_.frame, sx - (frame_w_[kFrameFormationPanel] - kFormationPanelInset), sy);
     place(command_.frame, 0, h - frame_h_[kFrameCommand]);
     place(info_.frame, 0, 0);
+}
+
+void Hud::set_scale_options(bool integer_scale, float max_scale) {
+    integer_scale_ = integer_scale;
+    max_scale_ = max_scale;
+    if (built_) layout(width_, height_);
 }
 
 Button* Hud::button(int id) const {
@@ -689,30 +743,9 @@ void Hud::update_specials(const units::UnitList& list, const units::Unit* cur) {
 
 // ------------------------------------------------------------------------------------------------ Munition
 
-void Hud::update_ammo(const units::UnitList& list, const units::Unit* cur) {
-    // Höchste gesehene Munition je Einheit und Platz. ABWEICHUNG: Das Original zeichnet den Anteil aus der Antwort auf
-    // 0x247 (+0x08, +0x0c, Herkunft nicht belegt, vermutet Munition / Vorrat beim Ausrüsten); units::WeaponState
-    // kennt nur die Munition, darum gilt der höchste Wert seit dem Ausrüsten als Vorrat.
-    std::vector<AmmoSeen> next;
-    list.for_each([&](const units::Unit& u) {
-        if (!u.alive() || u.side != units::Side::Human) return;
-        bool any = false;
-        for (const units::WeaponState& w : u.weapons) any = any || w.type != units::kNoType;
-        if (!any) return;
-        const AmmoSeen* old = nullptr;
-        for (const AmmoSeen& s : ammo_seen_)
-            if (s.unit == u.id) old = &s;
-        AmmoSeen s;
-        s.unit = u.id;
-        for (size_t i = 0; i < u.weapons.size(); ++i) {
-            const units::WeaponState& w = u.weapons[i];
-            s.type[i] = w.type;
-            s.max[i] = old && old->type[i] == w.type ? std::max(old->max[i], w.ammo) : w.ammo;
-        }
-        next.push_back(s);
-    });
-    ammo_seen_ = std::move(next);
-
+void Hud::update_ammo(const units::Unit* cur) {
+    // Das Original zeichnet den Anteil aus der Antwort auf 0x247 (+0x08, +0x0c, Herkunft nicht belegt, vermutet
+    // Munition / Vorrat beim Ausrüsten); hier WeaponState::ammo durch max_ammo (13.37 c).
     has_weapon_ = false;
     active_weapon_ = -1;
     ammo_bar_ = 0.0f;
@@ -720,37 +753,23 @@ void Hud::update_ammo(const units::UnitList& list, const units::Unit* cur) {
     weapon_ammo_ = {-1, -1};
     weapon_max_ = {-1, -1};
     if (!cur || !cur->alive()) return;
-    const AmmoSeen* seen = nullptr;
-    for (const AmmoSeen& s : ammo_seen_)
-        if (s.unit == cur->id) seen = &s;
-    // Aktive Waffe: der erste belegte Platz (dieselbe Regel wie WeaponSystem::tick, game/weapons.cpp). Im Original Bit
-    // 0 von +0x24 der Antwort auf 0x247 (entry_flag1_or_minus1_4ab320), nur weapon_1 oder weapon_2.
-    int first = -1;
-    for (int i = 0; i < units::kWeaponSlots && first < 0; ++i)
-        if (cur->weapons[static_cast<size_t>(i)].type != units::kNoType) first = i;
-    if (first < 0) return;
-    auto fraction = [&](int i) -> float {
-        const units::WeaponState& w = cur->weapons[static_cast<size_t>(i)];
-        if (w.type == units::kNoType) return 0.0f;
-        if (w.ammo < 0) return 1.0f;  // unbegrenzt
-        const int32_t m = seen ? seen->max[static_cast<size_t>(i)] : w.ammo;
-        return m > 0 ? std::clamp(static_cast<float>(w.ammo) / static_cast<float>(m), 0.0f, 1.0f) : 0.0f;
-    };
+    const int hand = hand_slot(*cur);
+    if (hand < 0) return;
     has_weapon_ = true;
-    ammo_bar_ = fraction(first);
-    active_weapon_ = first < 2 ? first : -1;
-    for (int k = 0; k < 2; ++k) {
-        const units::WeaponState& w = cur->weapons[static_cast<size_t>(k)];
-        weapon_ammo_[static_cast<size_t>(k)] = w.ammo;
-        weapon_max_[static_cast<size_t>(k)] = seen ? seen->max[static_cast<size_t>(k)] : w.ammo;
+    ammo_bar_ = ammo_share(cur->weapons[static_cast<size_t>(hand)]);
+    active_weapon_ = hand < 2 ? hand : -1;
+    for (size_t k = 0; k < 2; ++k) {
+        const units::WeaponState& w = cur->weapons[k];
+        weapon_ammo_[k] = w.ammo;
+        weapon_max_[k] = w.max_ammo;
         // slot_entry_draw_4ac7a0: Leer-Symbol, wenn der Platz eine Waffe hat (Typ != -1) und ihr Anteil <= 0 ist.
-        weapon_empty_[static_cast<size_t>(k)] = w.type != units::kNoType && w.ammo >= 0 && !(fraction(k) > 0.0f);
+        weapon_empty_[k] = w.type != units::kNoType && !(ammo_share(w) > 0.0f);
     }
 }
 
 void Hud::draw_unit_info_extras(Canvas& canvas) const {
     if (!info_.frame || !info_.frame->visible() || !has_weapon_) return;
-    const RectF ir = info_.frame->screen_rect();
+    const RectF ir = hud_rect(*info_.frame);
     // Munitionsbalken (draw_quad_scaled_4ac4b0): Mitte = Box 1000 mit ganzzahliger Halbierung (panel_init_1644_4ad520),
     // linke obere Ecke = Mitte - Bildgröße / 2 (ganzzahlig), Breite und u auf den Anteil gekürzt.
     if (!frame_boxes_[kFrameAmmoBar].empty() && ammo_bar_ > 0.0f)
@@ -772,7 +791,7 @@ void Hud::draw_unit_info_extras(Canvas& canvas) const {
     if (active_weapon_ >= 0 && !frame_boxes_[kFrameWhite32].empty())
         if (const Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + active_weapon_)]) {
             const FrameBox& white = frame_boxes_[kFrameWhite32].front();
-            const RectF br = b->screen_rect();
+            const RectF br = hud_rect(*b);
             draw_box_in(canvas, white, RectF::xywh(br.x0 - 1.0f, br.y0 - 1.0f, white.rect.width(), white.rect.height()),
                         kActiveWeaponColour);
         }
@@ -781,7 +800,7 @@ void Hud::draw_unit_info_extras(Canvas& canvas) const {
         for (int k = 0; k < 2; ++k)
             if (weapon_empty_[static_cast<size_t>(k)])
                 if (const Button* b = buttons_[static_cast<size_t>(kWeaponButtonFirst + k)]) {
-                    const RectF br = b->screen_rect();
+                    const RectF br = hud_rect(*b);
                     draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()),
                                 kWhite);
                 }
@@ -912,24 +931,13 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
         --blink_ticks_;
     }
 
-    // Plätze: Strike-Team nach platoon_slot (0x4a9820 übernimmt die 21 Plätze des Zugs), übrige Einheiten des
-    // Strike-Teams ohne Platz in freie Plätze.
-    slots_.fill(units::kNoUnit);
-    slot_health_.fill(0.0f);
-    std::vector<const units::Unit*> loose;
-    list.for_each([&](const units::Unit& u) {
-        if (!u.alive() || u.side != units::Side::Human || u.has(units::UnitHidden)) return;
-        if (u.platoon_slot >= 0 && u.platoon_slot < kSlotCount && slots_[static_cast<size_t>(u.platoon_slot)] == 0)
-            slots_[static_cast<size_t>(u.platoon_slot)] = u.id;
-        else if (u.has(units::UnitStrikeTeam))
-            loose.push_back(&u);
+    // Plätze der Leiste (ui/ingame/strike_slots.h).
+    strike_slots_.update(list, [this](const units::Unit& u) {
+        const SlotPortrait p = slot_portraits_ ? slot_portraits_(u) : SlotPortrait{};
+        return StrikeSlots::Standing{p.rank, p.experience, p.kills, p.hp};
     });
-    for (const units::Unit* u : loose)
-        for (auto& s : slots_)
-            if (s == units::kNoUnit) {
-                s = u->id;
-                break;
-            }
+    slot_health_.fill(0.0f);
+    for (int i = 0; i < kSlotCount; ++i) slots_[static_cast<size_t>(i)] = strike_slots_.present(i);
     selected_slots_.fill(false);
     for (int i = 0; i < kSlotCount; ++i)
         if (const units::Unit* u = list.find(slots_[static_cast<size_t>(i)])) {
@@ -963,31 +971,36 @@ void Hud::update(const units::UnitList& list, const mission::MissionStatus& stat
     }
     current_mask_ = cur ? unit_command_mask(*cur) : 0;
     update_specials(list, cur);  // ergänzt current_mask_ um die Knöpfe der Sonderbefehle
-    update_ammo(list, cur);
+    update_ammo(cur);
     current_level_ = cur ? level_from_behaviour(cur->behaviour) : 1;
     if (pending_ != PendingCommand::None && !cur) clear_pending();
 
-    // Gesicht und Rang je Platz und für UnitInfo (w7-hud-ton).
+    // Gesicht und Rang je Platz und für UnitInfo (w7-hud-ton); ohne Gesicht das Typsymbol (w10-hud).
+    const auto symbol_of = [this](const units::Unit* u, TextureId face) -> const FrameBox* {
+        return u && face == kNoTexture ? type_icon(type_name_of(u->type)) : nullptr;
+    };
     for (int i = 0; i < kSlotCount; ++i) {
+        const units::UnitId id =
+            slots_[static_cast<size_t>(i)] != units::kNoUnit ? slots_[static_cast<size_t>(i)] : strike_slots_.fallen(i);
+        const units::Unit* u = list.find(id);
         SlotPortrait p;
-        if (const units::Unit* u = list.find(slots_[static_cast<size_t>(i)]); u && slot_portraits_)
-            p = slot_portraits_(*u);
+        if (u && slot_portraits_) p = slot_portraits_(*u);
         slot_portrait_[static_cast<size_t>(i)] = p;
         slot_face_tex_[static_cast<size_t>(i)] = face_texture(p.face, false);
+        slot_type_icon_[static_cast<size_t>(i)] = symbol_of(u, slot_face_tex_[static_cast<size_t>(i)]);
     }
     current_portrait_ = cur && slot_portraits_ ? slot_portraits_(*cur) : SlotPortrait{};
     current_face_tex_ = face_texture(current_portrait_.face, false);
+    current_type_icon_ = symbol_of(cur, current_face_tex_);
     current_health_ = cur ? cur->health : 0.0f;
     current_max_health_ = cur ? cur->max_health : 0.0f;
     for (size_t k = 0; k < current_weapon_icons_.size(); ++k) {
         current_weapon_icons_[k] = nullptr;
-        const std::string& type = current_portrait_.weapons[k];
-        if (type.empty()) continue;
-        for (const auto& [name, box] : type_icons_)
-            if (files::iequals(name, type)) {
-                current_weapon_icons_[k] = &box;
-                break;
-            }
+        std::string& type = current_portrait_.weapons[k];
+        // Angeschlossene ohne Zugeintrag: das Symbol der Waffe, die die Einheit trägt (im Original hat jedes Mitglied
+        // einen Eintrag, panel_slots_refresh_4ab3c0).
+        if (type.empty() && cur && cur->has(units::UnitStrikeTeam)) type = type_name_of(cur->weapons[k].type);
+        if (!type.empty()) current_weapon_icons_[k] = type_icon(type);
     }
     update_talking_head(status);
     // Kinobalken (Nachricht 8 des Objekts 0x5b7ffc, vermutet linear wie die Blende).
@@ -1055,6 +1068,12 @@ const FrameBox* Hud::rank_icon(int rank) const {
     return rank >= 0 ? find_in(rank_icons_, rank) : nullptr;
 }
 
+const FrameBox* Hud::type_icon(std::string_view type_name) const {
+    for (const auto& [name, icon] : type_icons_)
+        if (files::iequals(name, type_name)) return &icon;
+    return nullptr;
+}
+
 TextureId Hud::face_texture(int face, bool lit) {
     const auto faces = game::units::face_table();
     if (face < 0 || face >= static_cast<int>(faces.size()) || !textures_) return kNoTexture;
@@ -1105,21 +1124,22 @@ void Hud::update_talking_head(const mission::MissionStatus& status) {
 }
 
 void Hud::draw_portraits(Canvas& canvas) const {
-    // Gesicht und Rangsymbol je belegtem Platz (vor den Markierungen der Auswahl).
+    // Gesicht und Rangsymbol je belegtem Platz (vor den Markierungen der Auswahl), Gefallene grau.
     const RectF full{0.0f, 0.0f, 1.0f, 1.0f};
     for (int i = 0; i < kSlotCount; ++i) {
         const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
-        if (!b || slots_[static_cast<size_t>(i)] == units::kNoUnit) continue;
-        const RectF br = b->screen_rect();
+        const bool fallen = strike_slots_.fallen(i) != units::kNoUnit;
+        if (!b || (slots_[static_cast<size_t>(i)] == units::kNoUnit && !fallen)) continue;
+        const RectF br = hud_rect(*b);
         // Gesicht laut Auftrag w7-hud-ton (nicht belegt; das Referenzbild 3175-d3d-off-95s.png zeigt im Platz eher ein
         // Typsymbol aus UnitTypeIcons, Index über +0x20 der Typtabelle 0x5b7b3c, Herkunft offen): Bild der
         // Gesichtertabelle 0x592488 +0x08, quadratisch in die Höhe bzw. Breite des Platzes eingepasst, oben bündig und
-        // waagerecht mittig.
-        if (const TextureId t = slot_face_tex_[static_cast<size_t>(i)]; t != kNoTexture) {
-            const float side = std::min(br.width(), br.height());
-            const float x = br.x0 + (br.width() - side) * 0.5f;
-            canvas.quad(t, RectF::xywh(x, br.y0, side, side), full, kWhite);
-        }
+        // waagerecht mittig. Ohne Gesicht das Typsymbol an derselben Stelle (ABWEICHUNG: im Original hat jedes
+        // Mitglied ein Gesicht, hier fehlt Angeschlossenen der Zugeintrag).
+        if (const TextureId t = slot_face_tex_[static_cast<size_t>(i)]; t != kNoTexture)
+            canvas.quad(t, square_in(br), full, kWhite);
+        else if (const FrameBox* icon = slot_type_icon_[static_cast<size_t>(i)])
+            draw_box_in(canvas, *icon, square_in(br), kWhite);
         // Rangsymbol (slot_icons_submit_4abdb0): RankIcons[Rang] rechts oben, x = rechte Kante - Breite - 2, y = oben
         // + 2.
         if (const FrameBox* r = rank_icon(slot_portrait_[static_cast<size_t>(i)].rank); r && r->drawn())
@@ -1127,12 +1147,14 @@ void Hud::draw_portraits(Canvas& canvas) const {
                         RectF::xywh(br.x1 - r->rect.width() - kRankIconMargin, br.y0 + kRankIconMargin, r->rect.width(),
                                     r->rect.height()),
                         r->uv, kWhite);
+        // slots_draw_all_4acc00: über den Einträgen der Gefallenen das Bild greyout.ppm (+0xf6c).
+        if (fallen && greyout_tex_ != kNoTexture) canvas.quad(greyout_tex_, br, full, kWhite);
     }
 }
 
 void Hud::draw_talking_head(Canvas& canvas, const TextRenderer& text) const {
     if (talking_head_boxes_.empty() || (talking_head_.head < 0 && talking_head_.alpha <= 0.0f)) return;
-    const float w = static_cast<float>(width_);
+    const float w = scale_.width;
     // widget_draw_530ae0: x = Breite der Anzeige - Rahmenbreite (+0x4c), y aus Nachricht 0x1215 an das Objekt 0x5b7ffc
     // (die Kinobalken, draw_bars_52cec0); Handler 0x52ca80 gibt Grad (+0x10) mal 64.0 (0x55c6a0) zurück.
     const float x = std::floor(w) - talking_head_w_;
@@ -1174,9 +1196,20 @@ void Hud::draw_box_in(Canvas& canvas, const FrameBox& b, const RectF& dst, Argb 
     canvas.quad(b.texture, dst, b.uv, colour);
 }
 
-void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
+void Hud::draw_widgets(Canvas& canvas, const Widget& parent) const {
+    // Wie UiRoot::draw (Elter vor den Kindern), aber in der HUD-Fläche.
+    for (const auto& c : parent.children()) {
+        if (!c->visible()) continue;
+        c->draw(canvas, hud_rect(*c));
+        draw_widgets(canvas, *c);
+    }
+}
+
+void Hud::draw(Canvas& screen, const TextRenderer& text) const {
     if (!built_) return;
-    const float w = static_cast<float>(width_), h = static_cast<float>(height_);
+    // Ab hier alles in der HUD-Fläche; ScaledCanvas streckt auf logische Pixel.
+    ScaledCanvas canvas(screen, scale_);
+    const float w = scale_.width, h = scale_.height;
     canvas.set_layer(kLayerFrames);
     // Kinobalken oben und unten (draw_bars_52cec0, Höhe Zustand · 64; vermutet schwarz, das Original zeichnet Box 0x65
     // einer Liste des Objekts 0x5b7ff8).
@@ -1215,21 +1248,22 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
         }
     }
 
-    // Leisten mit Knöpfen (UiRoot zeichnet Rahmen vor den Kindern).
-    ui_.draw(canvas);
+    // Leisten mit Knöpfen (Rahmen vor den Kindern).
+    draw_widgets(canvas, ui_.widgets());
 
     canvas.set_layer(kLayerOverlay);
     // Plätze: Gesundheit (Boxen 1000 + i, Bild health_small), Auswahl, aktuelle Einheit.
     if (strike_.frame && strike_.frame->visible()) {
-        const RectF sr = strike_.frame->screen_rect();
+        const RectF sr = hud_rect(*strike_.frame);
         const FrameBox* bar =
             frame_boxes_[kFrameHealthSmall].empty() ? nullptr : &frame_boxes_[kFrameHealthSmall].front();
         const FrameBox* white = frame_boxes_[kFrameWhite32].empty() ? nullptr : &frame_boxes_[kFrameWhite32].front();
         for (int i = 0; i < kSlotCount; ++i) {
             const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
             if (!b || slots_[static_cast<size_t>(i)] == units::kNoUnit) continue;
-            const RectF br = b->screen_rect();
-            if (white && slot_face_tex_[static_cast<size_t>(i)] == kNoTexture)
+            const RectF br = hud_rect(*b);
+            if (white && slot_face_tex_[static_cast<size_t>(i)] == kNoTexture &&
+                !slot_type_icon_[static_cast<size_t>(i)])
                 draw_box_in(canvas, *white, br, kOccupiedColour);
             if (bar)
                 if (const FrameBox* hb = strike_.frame->find_box(kHealthBoxFirst + i)) {
@@ -1245,7 +1279,7 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
                 const Button* b = buttons_[static_cast<size_t>(kSlotButtonFirst + i)];
                 const units::UnitId id = slots_[static_cast<size_t>(i)];
                 if (!b || id == units::kNoUnit) continue;
-                const RectF br = b->screen_rect();
+                const RectF br = hud_rect(*b);
                 if (selected_slots_[static_cast<size_t>(i)]) draw_box_in(canvas, *white, br, kSelectedColour);
                 if (id == current_) {
                     const float t = 1.0f;
@@ -1264,7 +1298,7 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
         for (int bit = 0; bit < kCommandBits; ++bit) {
             const Button* b = buttons_[static_cast<size_t>(kCommandButtonFirst + bit)];
             if (!b) continue;
-            const RectF br = b->screen_rect();
+            const RectF br = hud_rect(*b);
             if (bit == pressed_command_ && pending_ != PendingCommand::None && white)
                 draw_box_in(canvas, *white, br, kPressedColour);
             if (const FrameBox* icon = box(kFrameCommandsStd, bit); icon && bit < kStdCommandCount)
@@ -1285,11 +1319,13 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
     }
     // Großes Gesicht der aktuellen Einheit in UnitInfo (fn_4a90f0: Tabelle 0x592488 +0x08 über
     // renderer_view_reset_4aebb0, 64 x 64 bei (41, 56) im Rahmen).
-    if (info_.frame && info_.frame->visible() && current_face_tex_ != kNoTexture) {
-        const RectF ir = info_.frame->screen_rect();
-        canvas.quad(current_face_tex_,
-                    RectF::xywh(ir.x0 + kUnitInfoFaceX, ir.y0 + kUnitInfoFaceY, kFaceSize, kFaceSize),
-                    RectF{0.0f, 0.0f, 1.0f, 1.0f}, kWhite);
+    if (info_.frame && info_.frame->visible()) {
+        const RectF ir = hud_rect(*info_.frame);
+        const RectF face = RectF::xywh(ir.x0 + kUnitInfoFaceX, ir.y0 + kUnitInfoFaceY, kFaceSize, kFaceSize);
+        if (current_face_tex_ != kNoTexture)
+            canvas.quad(current_face_tex_, face, RectF{0.0f, 0.0f, 1.0f, 1.0f}, kWhite);
+        else if (current_type_icon_)
+            draw_box_in(canvas, *current_type_icon_, face, kWhite);
     }
     // Waffensymbole in weapon_1/2 (panel_slots_refresh_4ab3c0 setzt sie als Knopfbild, gezeichnet in ihrer Größe an der
     // linken oberen Ecke). ABWEICHUNG: hier über den Knopf gezeichnet, das Knopfbild selbst bleibt.
@@ -1298,7 +1334,7 @@ void Hud::draw(Canvas& canvas, const TextRenderer& text) const {
             const FrameBox* icon = current_weapon_icons_[k];
             const Button* b = buttons_[kWeaponButtonFirst + k];
             if (!icon || !b) continue;
-            const RectF br = b->screen_rect();
+            const RectF br = hud_rect(*b);
             draw_box_in(canvas, *icon, RectF::xywh(br.x0, br.y0, icon->rect.width(), icon->rect.height()), kWhite);
         }
     // Munitionsbalken, aktive Waffe, Leer-Symbol (slot_entry_draw_4ac7a0, w8-hud).
@@ -1345,6 +1381,9 @@ std::vector<std::string> Hud::debug_lines() const {
     std::vector<std::string> out;
     out.push_back(
         format("hud: %s, gebaut %s, fläche %dx%d", shown_ ? "an" : "aus", built_ ? "ja" : "nein", width_, height_));
+    out.push_back(format("massstab: %.3f hud %dx%d ganzzahlig %s", static_cast<double>(scale_.factor),
+                         static_cast<int>(std::lround(scale_.width)), static_cast<int>(std::lround(scale_.height)),
+                         integer_scale_ ? "ja" : "nein"));
     out.push_back(format("zielzeile: %d \"%s\"%s", objective_line_, debug::utf8_from_cp1252(objective_text_).c_str(),
                          blink_ticks_ > 0 ? " blinkt" : ""));
     out.push_back("sprechkopf: " + (dialogue_.empty() ? std::string("-") : dialogue_));
@@ -1360,15 +1399,25 @@ std::vector<std::string> Hud::debug_lines() const {
     } else {
         out.push_back("sprechkopf_gesicht: -");
     }
+    int taken = 0, fallen = 0, joined = 0;
     for (int i = 0; i < kSlotCount; ++i) {
-        const units::UnitId u = slots_[static_cast<size_t>(i)];
+        const units::UnitId present = slots_[static_cast<size_t>(i)];
+        const units::UnitId u = present != units::kNoUnit ? present : strike_slots_.fallen(i);
         if (u == units::kNoUnit) continue;
+        ++(present != units::kNoUnit ? taken : fallen);
+        if (strike_slots_.joined(i)) ++joined;
         const SlotPortrait& p = slot_portrait_[static_cast<size_t>(i)];
         const FrameBox* r = rank_icon(p.rank);
-        out.push_back(format("leiste: platz %d einheit %u gesicht %d%s rang %d%s", i + 1, static_cast<unsigned>(u),
-                             p.face, slot_face_tex_[static_cast<size_t>(i)] != kNoTexture ? " bild" : " ohne_bild",
-                             p.rank, r ? " symbol" : " ohne_symbol"));
+        out.push_back(format("leiste: platz %d einheit %u gesicht %d%s rang %d%s%s%s", i + 1, static_cast<unsigned>(u),
+                             p.face,
+                             slot_face_tex_[static_cast<size_t>(i)] != kNoTexture ? " bild"
+                             : slot_type_icon_[static_cast<size_t>(i)]            ? " typsymbol"
+                                                                                  : " ohne_bild",
+                             p.rank, r ? " symbol" : " ohne_symbol", strike_slots_.joined(i) ? " angeschlossen" : "",
+                             present != units::kNoUnit ? "" : " gefallen"));
     }
+    out.push_back(format("plaetze: %d belegt, %d gefallen, %d angeschlossen, %d ohne platz", taken, fallen, joined,
+                         strike_slots_.homeless()));
     out.push_back(
         format("einheiteninfo_gesicht: %d%s", current_portrait_.face, current_face_tex_ != kNoTexture ? " bild" : ""));
     if (info_.frame && info_.frame->visible()) {

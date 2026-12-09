@@ -10,6 +10,8 @@
 #include "core/tasks.h"
 #include "game/campaign.h"
 #include "game/flow.h"
+#include "game/units/platoon_presets.h"
+#include "game/units/preset_table.h"
 #include "game/units/soldier.h"
 #include "game/units/type_catalog.h"
 #include "game_data/locale.h"
@@ -21,6 +23,7 @@
 #include "ui/editbox.h"
 #include "ui/frame_widget.h"
 #include "ui/frontend/campaign.h"
+#include "ui/frontend/campaign_parts.h"
 #include "ui/frontend/front_end.h"
 #include "ui/frontend/frontend_screen.h"
 #include "ui/frontend/frontend_table.h"
@@ -30,6 +33,7 @@
 #include "ui/text.h"
 
 #include <array>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <optional>
@@ -137,8 +141,12 @@ constexpr std::string_view kFakeInterface =
     "D=\"NewPlatoon\" 640 480\n"
     "B0=\"name1\" -1 3 100 100 200 20 0 0 0 0 0 0\n"
     "B1=\"name2\" -1 4 100 150 200 20 0 0 0 0 0 0\n"
+    "B2=\"insignia\" -1 1 400 20 64 64 0 0 0 0 0 0\n"
+    "B3=\"face\" -1 2 100 20 64 64 0 0 0 0 0 0\n"
     "PB0=\"NP_OK\" \"ok_icon\" 0 500 400 40 40\n"
     "PB1=\"NP_Cancel\" \"back\" 0 560 400 40 40\n"
+    "PB2=\"NP_NameLeft\" \"scrollup\" 0 170 20 18 18\n"
+    "PB3=\"NP_NameRight\" \"scrolldn\" 0 170 60 18 18\n"
     "[F12]\n"
     "D=\"Options\" 640 480\n"
     "PB0=\"OP_OK\" \"ok_icon\" 0 500 400 40 40\n"
@@ -167,6 +175,7 @@ constexpr std::string_view kFakeInterface =
     "B3=\"l40\" -1 40 129 99 78 8 0 0 0 0 0 0\n"
     "B4=\"v41\" -1 41 213 99 52 8 0 0 0 0 0 0\n"
     "B5=\"title\" -1 1000 177 277 125 9 0 0 0 0 0 0\n"
+    "B6=\"face\" -1 20 44 110 64 64 0 0 0 0 0 0\n"
     "[F18]\n"
     "D=\"Upgrades\" 313 301\n"
     "B0=\"title\" -1 1000 177 277 125 9 0 0 0 0 0 0\n";
@@ -411,9 +420,19 @@ constexpr std::array<mission::LevelEntry, 7> kFakeLevels = {{
 }};
 constexpr std::array<std::string_view, 4> kFakeTraining = {"C1M1A", "C1M1D", "C1M1B", "C1M1C"};
 
-class FakeHost final : public fe::FrontEndHost {
+// Texturkennung der Attrappe für einzelne Bilder: kImageBase + Platz des Pfads in images.
+constexpr ui::TextureId kImageBase = 5000;
+
+class FakeHost final : public fe::FrontEndHost, public fe::ImageSource {
 public:
     explicit FakeHost(std::string root) : fs(std::move(root)) {}
+
+    ui::TextureId image(std::string_view game_path) override {
+        size_t i = 0;
+        while (i < images.size() && images[i] != game_path) ++i;
+        if (i == images.size()) images.emplace_back(game_path);
+        return kImageBase + static_cast<ui::TextureId>(i);
+    }
 
     const files::FileSystem& files() const override { return fs; }
     const game_data::LocaleTable& locale() const override { return locale_table; }
@@ -476,6 +495,7 @@ public:
     std::vector<std::pair<bool, uint32_t>> effect_groups;  // (laden, Maske)
     std::vector<std::string> tooltips;
     std::vector<std::pair<std::string, std::vector<uint8_t>>> written;
+    std::vector<std::string> images;  // je geladenes Bild ein Pfad (ImageSource)
     std::span<const mission::LevelEntry> level_span = kFakeLevels;
     std::optional<mission::MissionResult> result;
     bool persist = false;
@@ -2263,4 +2283,277 @@ TEST("ui: frontend Kampagne von vorn: C1M2 bis C1M7 und C2M1, Speichern und Lade
     const auto sg1 = game_data::load_platoon(files::FileSystem(saves), 1);
     REQUIRE(sg1.ok());
     CHECK(files::iequals(sg1->current_level, "C1M4"));
+}
+
+// ================================================================ Seit Welle 10 (w10-frontend)
+
+namespace {
+
+// Das Porträt (face, lit), wie es gezeichnet sein muss: 64x64 mit der ganzen Textur in Weiß an (x, y) (0x4aebb0).
+bool portrait_drawn(Rig& r, const ui::RecordingCanvas& c, int face, bool lit, float x, float y) {
+    const std::string_view path = game::units::face_image(face, lit);
+    if (path.empty()) return false;
+    const ui::DrawCall* q = quad_with(c, r.host.image(path), ui::RectF::xywh(x, y, 64, 64));
+    return q != nullptr && q->uv == ui::RectF{0, 0, 1, 1} && q->colour == 0xffffffffu;
+}
+
+// Lage des Bildes id im Rahmen frame der Interface.b2d des Laufs (echt oder erfunden).
+ui::RectF bitmap_at(Rig& r, int frame, int id) {
+    auto doc = assets::load_b2d(r.host.fs, fe::kInterfaceB2d);
+    REQUIRE(doc.ok());
+    const assets::B2dFrame* f = doc->find_frame(fe::frame_list()[static_cast<size_t>(frame)].name);
+    REQUIRE(f != nullptr);
+    const assets::B2dBitmap* b = f->find_id(id);
+    REQUIRE(b != nullptr);
+    return fe::parts::bitmap_rect(b);
+}
+
+// Erfundene Namensdatei: alle Vorlagennamen "V<Adresse>", Rekruten "R<i> N<j>" bzw. "W<i> N<j>".
+std::string fake_name_file() {
+    std::string out = "[preset]\n";
+    for (const game::units::PresetUnit& e : game::units::template_units()) {
+        if (!e.used()) continue;
+        char key[16];
+        std::snprintf(key, sizeof key, "0x%x", e.name.source);
+        out += std::string(key) + "=V" + std::to_string(e.name.source) + "\n";
+    }
+    const std::pair<std::string_view, char> tables[] = {{game::units::kNameSectionFirstMale, 'R'},
+                                                        {game::units::kNameSectionLastMale, 'N'},
+                                                        {game::units::kNameSectionFirstFemale, 'W'},
+                                                        {game::units::kNameSectionLastFemale, 'N'}};
+    for (const auto& [section, letter] : tables) {
+        out += "[" + std::string(section) + "]\n";
+        for (int i = 0; i < 79; ++i)
+            out += "line" + std::to_string(i) + "=" + std::string(1, letter) + std::to_string(i) + "\n";
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST("ui: frontend Gesicht des Leutnants: Bild 2, NP_NameLeft/Right im Kreis 2..0x13 (0x526d40)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_face_new", &data);
+    Rig r(root, data);
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kNewGame));
+    auto* np = static_cast<fe::NewPlatoonScreen*>(r.top());
+    CHECK_EQ(np->face(), 2);
+    const ui::RectF o = np->frame().root->screen_rect();
+    const ui::RectF at = bitmap_at(r, fe::kFrameNewPlatoon, 2);
+    CHECK(portrait_drawn(r, r.draw(), 2, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(debug_has(reg, "frontend", "gesicht: 2 Common/ProfileIcons/Male/PIML_0.ppm (Textur)"));
+    REQUIRE(r.click(fe::kNpNameLeft));  // unter 2 auf 0x13
+    CHECK_EQ(np->face(), 0x13);
+    CHECK(portrait_drawn(r, r.draw(), 0x13, false, o.x0 + at.x0, o.y0 + at.y0));
+    REQUIRE(r.click(fe::kNpNameRight));
+    CHECK_EQ(np->face(), 2);
+    for (int i = 0; i < 13; ++i) REQUIRE(r.click(fe::kNpNameRight));
+    CHECK_EQ(np->face(), 15);  // erstes weibliches Gesicht
+    CHECK(portrait_drawn(r, r.draw(), 15, false, o.x0 + at.x0, o.y0 + at.y0));
+    np->platoon_box()->set_text("ab");  // ohne Locale ist die Vorgabe des Abzeichens leer
+    np->lieutenant_box()->set_text("cd");
+    r.tick();
+    REQUIRE(r.click(fe::kNpOk));
+    REQUIRE(!r.host.written.empty());
+    const auto p = check_written(r.host.written[0].second);
+    REQUIRE(p.has_value());
+    CHECK_EQ(p->profile, 15);
+    REQUIRE(p->units[36].has_value());
+    CHECK_EQ(p->units[36]->ints_a[4], 15);
+    CHECK_EQ(p->units[36]->type_names[0], std::string("ST_UNIT_TYPE_TERRAN_MI_0_FEM"));
+}
+
+TEST("ui: frontend Soldatenblatt zeigt das Gesicht an Bild 401, mit Anzug hervorgehoben (Daten)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_face_sheet", &data);
+    if (!data) SKIP("RESTTA_DATA fehlt (Rahmen UnitDescription)");
+    const std::string saves = test::temp_dir("frontend_face_sheet_saves");
+    game_data::PlatoonFile p = campaign_platoon("C1M2");
+    p.units[36]->ints_a[4] = 4;
+    p.units[0]->ints_a[4] = 23;
+    p.units[0]->type_names[1] = "ST_UNIT_TYPE_SUIT_MARAUDER_0";  // Anzug
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kContinueGame));
+    REQUIRE(r.click(fe::kOverviewLaunch));
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    REQUIRE(r.click(fe::kUnitDescription));
+    const ui::RectF o = camp->page_frame().root->screen_rect();
+    const ui::RectF at = bitmap_at(r, fe::kFrameUnitDescription, 401);
+    REQUIRE(r.click(fe::kStrikeSlot1));  // Platz 36
+    CHECK(portrait_drawn(r, r.draw(), 4, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(debug_has(reg, "frontend", "gesicht: 4 Common/ProfileIcons/Male/PIML_2.ppm (Textur)"));
+    REQUIRE(r.click(fe::kRosterSlot1));  // Platz 0, mit Anzug
+    CHECK(portrait_drawn(r, r.draw(), 23, true, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(debug_has(reg, "frontend", "gesicht: 23 Common/ProfileIcons/Male/PIM_1_H.ppm (Textur)"));
+}
+
+TEST("ui: frontend Nachbesprechung zeigt das Gesicht des gezählten Soldaten an Bild 20 (0x51f080)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_face_debrief", &data);
+    const std::string saves = test::temp_dir("frontend_face_debrief_saves");
+    game_data::PlatoonFile p = campaign_platoon("C1M2");
+    p.units[36]->ints_a[4] = 7;
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.host.result = won_result(p, "C1M2", -1);
+    r.start(game::kFrontEndCampaign);
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    for (int i = 0; i < 90 && camp->result_slot() != 0; ++i) r.tick();
+    REQUIRE(camp->result_slot() == 0);
+    REQUIRE(camp->results_frame().root != nullptr);
+    const ui::RectF o = camp->results_frame().root->screen_rect();
+    const ui::RectF at = bitmap_at(r, fe::kFrameMissionResults, 20);
+    CHECK(portrait_drawn(r, r.draw(), 7, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(debug_has(reg, "frontend", "gesicht: 7 "));
+}
+
+TEST("ui: frontend Reservisten und Rekruten heißen wie in der Namensdatei (13.10)") {
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    bool data = false;
+    const std::string root = game_root("frontend_names", &data);
+    const std::string saves = test::temp_dir("frontend_names_saves");
+    REQUIRE(files::FileSystem(saves).write_text(game::units::kNameFile, fake_name_file()));
+    {
+        Rig r(root, data, saves);
+        r.host.level_span = mission::level_table();
+        r.start(game::kFrontEndMainMenu);
+        CHECK(debug_has(reg, "frontend", "namensdatei: gelesen"));
+        REQUIRE(r.click(fe::kNewGame));
+        auto* np = static_cast<fe::NewPlatoonScreen*>(r.top());
+        np->platoon_box()->set_text("ab");  // ohne Locale ist die Vorgabe des Abzeichens leer
+        np->lieutenant_box()->set_text("cd");
+        r.tick();
+        REQUIRE(r.click(fe::kNpOk));
+        REQUIRE(!r.host.written.empty());
+        const auto p = check_written(r.host.written[0].second);
+        REQUIRE(p.has_value());
+        for (int slot = 0; slot < 18; ++slot) {
+            const auto& unit = p->units[static_cast<size_t>(slot)];
+            REQUIRE(unit.has_value());
+            CHECK_EQ(unit->name,
+                     "V" + std::to_string(game::units::template_units()[static_cast<size_t>(slot)].name.source));
+        }
+    }
+    // Nachschub nach C1M3: Vor- und Nachname aus den Tabellen des Geschlechts.
+    game_data::PlatoonFile p = campaign_platoon("C1M3");
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, p));
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.host.result = won_result(p, "C1M3", -1);
+    r.start(game::kFrontEndCampaign);
+    fe::CampaignScreen* camp = campaign_top(r);
+    REQUIRE(camp != nullptr);
+    REQUIRE(camp->debriefing().has_value());
+    CHECK_EQ(camp->debriefing()->recruits, 6);
+    int named = 0;
+    for (int slot = 0; slot < 36; ++slot) {
+        const auto& unit = camp->debriefing()->after.units[static_cast<size_t>(slot)];
+        if (!unit || p.units[static_cast<size_t>(slot)]) continue;
+        const char first = game::units::face_is_female(unit->ints_a[4]) ? 'W' : 'R';
+        named += unit->name.front() == first && unit->name.find(" N") != std::string::npos ? 1 : 0;
+    }
+    CHECK_EQ(named, 6);
+}
+
+TEST("ui: frontend Speichern ändert den laufenden Zug nicht, der Zugname bleibt nach dem Laden (0x525b70)") {
+    bool data = false;
+    const std::string root = game_root("frontend_name_after_load", &data);
+    const std::string saves = test::temp_dir("frontend_name_after_load_saves");
+    REQUIRE(put_platoon(saves, game_data::kSlotInPlay, campaign_platoon("C1M4")));
+    {
+        Rig r(root, data, saves);
+        r.host.level_span = mission::level_table();
+        r.start(game::kFrontEndMainMenu);
+        REQUIRE(r.click(fe::kContinueGame));
+        REQUIRE(r.click(fe::kOverviewSave));
+        REQUIRE(r.click(fe::kLoadSlot0 + 1));
+        static_cast<fe::LoadSaveScreen*>(r.top())->name_box()->set_text("c1m4");
+        r.tick();
+        REQUIRE(r.click(fe::kSaveOk));
+        const auto slot = check_written(r.host.written.back().second);
+        REQUIRE(slot.has_value());
+        CHECK_EQ(slot->save_name, std::string("c1m4"));
+        CHECK_EQ(slot->platoon_name, std::string("Alpha"));
+        // Der laufende Zug behält seinen Namen: Er geht beim Start so nach inplay.plt.
+        REQUIRE(r.top_kind() == fe::OverviewScreen::kKind);
+        REQUIRE(r.click(fe::kOverviewLaunch));
+        REQUIRE(r.click(fe::kLaunchTeam));
+        CHECK_EQ(r.host.written.back().first, std::string("inplay.plt"));
+        const auto running = check_written(r.host.written.back().second);
+        REQUIRE(running.has_value());
+        CHECK_EQ(running->save_name, std::string("Test"));
+        CHECK_EQ(running->platoon_name, std::string("Alpha"));
+    }
+    // Laden: inplay.plt ist der Stand samt seinem Namen, der Zug heißt weiter "Alpha".
+    debug::Registry reg;
+    debug::set_active(&reg);
+    struct ResetActive {
+        ~ResetActive() { debug::set_active(nullptr); }
+    } reset_active;
+    Rig r(root, data, saves);
+    r.host.level_span = mission::level_table();
+    r.start(game::kFrontEndMainMenu);
+    REQUIRE(r.click(fe::kLoadGame));
+    REQUIRE(r.click(fe::kLoadSlot0 + 1));
+    r.tick();
+    REQUIRE(r.click(fe::kLoadOk));
+    const auto loaded = check_written(r.host.written.back().second);
+    REQUIRE(loaded.has_value());
+    CHECK_EQ(loaded->save_name, std::string("c1m4"));
+    CHECK_EQ(loaded->platoon_name, std::string("Alpha"));
+    CHECK(debug_has(reg, "campaign", "zug: Rico, Alpha, 5 Soldaten"));
+}
+
+TEST("ui: frontend Typsymbol wie unit_type_icons_load_4b08e0: ohne Groß/Klein, letztes Bild, nur mit Textur") {
+    const std::string dir = test::temp_dir("frontend_type_icon");
+    files::FileSystem fs(dir);
+    REQUIRE(fs.write_text(fe::kCommonB2d,
+                          "[T0]\nF=\".\\icons.ppm\"\nUId=5\n"
+                          "[F0]\nD=\"UnitTypeIcons\" 200 40\n"
+                          "B0=\"TYPE_A\" 5 1 0 0 32 32 0 0 0 0 0.1 0.1\n"
+                          "B1=\"TYPE_A\" 5 2 40 0 32 32 0 0 0 0 0.1 0.1\n"
+                          "B2=\"TYPE_B\" 5 3 80 0 32 32 0 0 0 0 0.1 0.1\n"
+                          "B3=\"TYPE_B\" -1 4 120 0 32 32 0 0 0 0 0 0\n"));
+    auto doc = assets::load_b2d(fs, fe::kCommonB2d);
+    REQUIRE(doc.ok());
+    ui::Group root(ui::RectF::xywh(0, 0, 640, 480));
+    ui::FrameSpec spec;
+    spec.b2d_path = fe::kCommonB2d;
+    spec.frame = fe::kUnitTypeIcons;
+    spec.buttons = false;
+    const ui::FrameRefs refs = ui::build_frame_widget(root, *doc, spec, [](std::string_view) { return 9u; });
+    REQUIRE(static_cast<bool>(refs));
+    const ui::FrameBox* a = fe::parts::type_icon_box(refs, &*doc, "type_a");
+    REQUIRE(a != nullptr);
+    CHECK_EQ(a->id, 2);                                                 // das letzte der Datei
+    CHECK(fe::parts::type_icon_box(refs, &*doc, "TYPE_B") == nullptr);  // der Treffer hat keine Textur
+    CHECK(fe::parts::type_icon_box(refs, &*doc, "TYPE_C") == nullptr);
+    CHECK(fe::parts::type_icon_box(refs, &*doc, "") == nullptr);
+    CHECK(fe::parts::type_icon_box(refs, nullptr, "TYPE_A") == nullptr);
 }

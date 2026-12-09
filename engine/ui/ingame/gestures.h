@@ -10,6 +10,8 @@
 //   - input_flags_dispatch_47ec40: nur rechts gehalten dreht die Kamera (0x627 mit der Rohbewegung); beide Tasten
 //     zoomen (0x626). Das macht input::MissionInput; die Geste meldet nur das Umsehen.
 //   - C1M1A wartet in Ziel 2 auf das Umsehen mit der rechten Taste (c1m1a_get_rmb_event_4e8480, "Mouse look").
+// Maßstab (seit w10-hud, ui/ingame/ui_scale.h): Zeiger und Weltabfragen bleiben in logischen Pixeln; die Schwelle
+// zwischen Klick und Rahmen und die Strichbreite des Rahmens gelten in Punkten der HUD-Fläche, wachsen also mit.
 // Umsetzung:
 //   - Linksklick auf eine eigene Einheit wählt sie (Umschalt oder Strg fügen hinzu), auf einen Gegner mit Auswahl
 //     greift an, auf den Boden mit Auswahl bewegt (wie rect_click_apply_47f4d0). Ist im HUD ein Befehl gewählt (Move,
@@ -51,7 +53,7 @@ public:
 
 class MissionGestures {
 public:
-    static constexpr float kClickArea = 16.0f;  // 0x55c568: Rahmenfläche bis hier gilt als Klick
+    static constexpr float kClickArea = 16.0f;  // 0x55c568: Rahmenfläche (HUD-Punkte) bis hier gilt als Klick
     static constexpr int kRotateThreshold = 3;  // Rohbewegung (Zählimpulse), ab der rechts gehalten als Umsehen gilt
     static constexpr int kMaxBoxUnits = 50;     // screen_rect_select_47fe40
 
@@ -68,7 +70,7 @@ public:
 
     // Rahmen, solange links gezogen wird (Bildschirm, logische Pixel); leer sonst oder solange er ein Klick wäre.
     std::optional<RectF> drag_rect() const;
-    // Rahmen als vier Linien (Breite 1) in colour; ohne Textur.
+    // Rahmen als vier Linien (ein HUD-Punkt breit, ganze Pixel) in colour; ohne Textur.
     void draw(Canvas& canvas, Argb colour = 0xff00ff00) const;
 
     // Für Debug und Tests.
@@ -76,6 +78,10 @@ public:
     const std::string& last() const { return last_; }
 
 private:
+    // Logische Pixel je HUD-Punkt, 1 ohne HUD.
+    float scale() const;
+    // Fläche zwischen Start und Zeiger in HUD-Punkten.
+    float drag_area() const;
     void left_click(int x, int y, bool add, game::units::UnitList& units, mission::CommandSink& commands,
                     game::EventQueue& events);
     void right_click(int x, int y, game::units::UnitList& units, mission::CommandSink& commands,

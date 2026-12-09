@@ -7,8 +7,7 @@
 // Namen der Soldaten und der Zugname "OCS Team" (0x56d4c0) sind Texte, die der Spieler liest. Außer "Johnny"
 // (LocaleData line471) steht keiner davon in einer Datei der Installation, nur in der Exe. Die Tabellen tragen darum
 // statt des Texts die Quellenadresse und die Locale-Zeile (PresetText); den Text liefert der Aufrufer
-// (game/units/platoon_presets.h, PresetNameSource). Entscheidung 13.10 (vom Orchestrator gesetzt, Bestätigung
-// offen).
+// (game/units/platoon_presets.h, PresetNameSource; aus der Namensdatei der Installation, NameFile). Entscheidung 13.10.
 #pragma once
 
 #include "game/units/unit_types.h"
@@ -91,5 +90,17 @@ std::span<const FaceEntry> face_table();
 // Feld +4 == 1 des Gesichts face.
 // ABWEICHUNG: außerhalb 0..116 false (das Original liest ohne Grenzprüfung hinter die Tabelle).
 bool face_is_female(int face);
+
+// ---------------------------------------------------------------- Porträt (renderer_view_reset_4aebb0, 0x4aebb0)
+// Kantenlänge, mit der das Original ein Porträt zeichnet (Block 0x5b79c8: +0x14 und +0x18 = 0x40, UV 0 bis 1).
+inline constexpr int kPortraitSize = 64;
+// Spielpfad des Porträts: +0x0c (hervorgehoben) bei lit, sonst +0x08. Leer bei den Einträgen ohne Bild.
+// ABWEICHUNG: außerhalb 0..116 leer wie face_is_female.
+std::string_view face_image(int face, bool lit);
+// Welche der beiden Fassungen ein Soldat zeigt (entry_kind_check_4aeca0, 0x4aeca0, über die Grundtypen +0x48 bis
+// +0x50): mit Spezialist nur bei den Typen 116, 117, 124 und 125 die hervorgehobene, ohne Spezialist genau dann, wenn
+// er einen Anzug trägt. Aufrufer: Soldatenblatt 0x524e90 und Nachbesprechung 0x51f080; der Bildschirm des neuen Zugs
+// 0x526d40 nimmt immer die normale.
+bool face_lit(TypeId suit, TypeId specialist);
 
 }  // namespace restta::game::units

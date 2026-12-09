@@ -496,11 +496,11 @@ TEST("ui: ingame HUD Munitionsbalken, aktive Waffe und Leer-Symbol") {
     World w;
     units::Unit* u = w.list.find(w.leader);
     u->weapons[0].type = 150;
-    u->weapons[0].ammo = 40;
+    u->weapons[0].ammo = u->weapons[0].max_ammo = 40;  // wie WeaponSystem::equip
     u->weapons[1].type = 151;
-    u->weapons[1].ammo = 10;
+    u->weapons[1].ammo = u->weapons[1].max_ammo = 10;
     w.list.select(w.leader);
-    b.hud.update(w.list, w.status);  // Vorrat gesehen: 40 und 10
+    b.hud.update(w.list, w.status);
     CHECK_NEAR(b.hud.ammo_fraction(), 1.0, 1e-6);
     CHECK_EQ(b.hud.active_weapon(), 0);
     CHECK(!b.hud.weapon_empty(0));
@@ -544,6 +544,18 @@ TEST("ui: ingame HUD Munitionsbalken, aktive Waffe und Leer-Symbol") {
             CHECK_NEAR(q.dst.y0, w2.y0, 1e-4);
         }
     CHECK_EQ(empties, 1);
+
+    // Waffe 2 in der Hand (Unit::active_weapon): Balken und Markierung folgen; ein leerer Platz zählt nicht.
+    u->weapons[1].ammo = 5;
+    u->active_weapon = 1;
+    b.hud.update(w.list, w.status);
+    CHECK_EQ(b.hud.active_weapon(), 1);
+    CHECK_NEAR(b.hud.ammo_fraction(), 0.5, 1e-6);
+    CHECK(has_line(b.hud.debug_lines(), "munition: anteil 0.500 aktiv 2"));
+    u->active_weapon = 3;
+    b.hud.update(w.list, w.status);
+    CHECK_EQ(b.hud.active_weapon(), 0);
+    u->active_weapon = 0;
 
     // Unbegrenzte Munition: voller Balken, kein Leer-Symbol; leere erste Waffe ohne Balken.
     u->weapons[0].ammo = -1;

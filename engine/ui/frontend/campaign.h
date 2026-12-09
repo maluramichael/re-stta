@@ -42,8 +42,9 @@ const char* outcome_name(mission::MissionOutcome o);
 // 0..8 (Start 0, InsigniaIcons Bild +0x98 + 1), jede Änderung setzt das Zugnamenfeld auf Locale 0x1bc + Abzeichen;
 // +0x9c ist das Gesicht des Leutnants (Start Gesicht 2, Kreis 2..0x13). Gezeichnet: Zeile 0x3ef mit dem Leutnant,
 // Abzeichen an Bild 1, die Überschriften 0x42f bis 0x432.
+// Gesicht +0x9c an Bild 2 (Zeiger +0xac), normale Fassung (0x526d40 ruft 0x4aebb0 mit 0), seit Welle 10.
 // ABWEICHUNG: Der Vorgabename des Leutnants steht nur als Spieltext in der Exe und kommt nicht ins Repo; sein Feld
-// beginnt leer. Das Gesicht (Bild 2) wird nicht gezeichnet (FrontEndHost lädt keine einzelnen Texturen).
+// beginnt leer.
 class NewPlatoonScreen final : public FrontEndScreen {
 public:
     static constexpr int kKind = 0x24;
@@ -56,6 +57,7 @@ public:
     static constexpr int kLineNewPlatoonHeadings = 0x42f;  // 0x42f..0x432
 
     explicit NewPlatoonScreen(FrontEndContext& ctx);
+    ~NewPlatoonScreen() override;
     void on_open() override;
     void tick(const input::InputFrame& in, float tick_seconds) override;
     // Die Eingabefelder zeichnen noch nichts (ui/editbox.h): ihr Text links oben im Feld in 0xffcfe1ff (0x8aa beim
@@ -66,6 +68,7 @@ public:
     EditBox* platoon_box() const { return platoon_; }
     EditBox* lieutenant_box() const { return lieutenant_; }
     int insignia() const { return insignia_; }
+    int face() const { return face_; }
 
 private:
     void on_click(int id) override;
@@ -77,7 +80,7 @@ private:
     EditBox* platoon_ = nullptr;
     EditBox* lieutenant_ = nullptr;
     int insignia_ = 0;  // +0x98
-    int value_9c_ = 2;  // +0x9c
+    int face_ = 2;      // +0x9c (face_table()[2].index, 0x5266f0)
 };
 
 // ---------------------------------------------------------------- 0x25 Laden und Speichern (entry_25_message_525b70)
@@ -93,7 +96,9 @@ private:
 //   Klick (Sprungtabelle 0x526380 mit Index 0x526390): LS_0 bis LS_10 wählen (+0x20, Eingabefeld = Text des Platzes,
 //     beim Speichern Fokus); LS_LOAD_OK liest sg<n>.plt (fn_4af440) und schreibt ihn als laufenden Zug (fn_4afa00 nach
 //     0x5bb1a8 = inplay.plt), Ausblende mit der Kennung; LS_SAVE_OK liest den laufenden Zug (0x5bb1a8), setzt den Namen
-//     (+0x10) aus dem Eingabefeld und schreibt ihn nach sg<n>.plt; LS_LOAD_CANCEL, LS_SAVE_CANCEL: Ausblende.
+//     (+0x10) aus dem Eingabefeld, schreibt ihn nach sg<n>.plt und gibt ihn wieder frei: Der laufende Zug und
+//     inplay.plt behalten ihren Namen. +0x10 ist der Name des Spielstands, nicht des Zugs (+0x90 PlatoonName).
+//     LS_LOAD_CANCEL, LS_SAVE_CANCEL: Ausblende.
 //   Takt (Art 8): LS_LOAD_OK und LS_SAVE_OK aus, mit Auswahl und nicht leerem Eingabefeld an; Zeile der Auswahl in
 //     0xffcf7d9b mit dem Text des Eingabefelds.
 //   Tooltip (0x82e) über LS_n: Text 0x42e bzw. 0x42d des Platzes (call_47a170_47a510).
@@ -240,10 +245,11 @@ private:
 //     daneben), 0x1ea (bzw. 0x3ee mit 0x425/0x426 nach Neustarts) an Bild 102 und den UP (+0x2fc) rechtsbündig an Bild
 //     103; Knöpfe UG0 bis UG13 kaufen und geben zurück (game::toggle_upgrade). Nach c1m2 und c3m7 sind sie aus
 //     (+0x300 = 0, game::upgrades_allowed).
-//   Offen: das Gesicht des Soldaten (Bild 20, renderer_view_reset_4aebb0 mit der Gesichtertabelle 0x592488) und die
-//     Ansage des Levels im ersten Takt (+0x30c, sound_play_dialogue_4f4c30 mit Level +0x20; FrontEndHost hat keinen Weg
-//     für Sprache). Ohne Ergebnis (FrontEndHost liefert nullptr, kein Sieg oder Training) bleibt die Seite wie in
-//     Welle 6: nur Text, ExitDebrief sofort, kein Schreiben.
+//   Seit Welle 10: das Gesicht des Soldaten an Bild 20 (0x4aebb0 mit der Gesichtertabelle 0x592488, Fassung nach
+//     game::units::face_lit), bei Gefallenen aus dem alten Stand, unter dem Bild aus DBOverlays.
+//   Offen: die Ansage des Levels im ersten Takt (+0x30c, sound_play_dialogue_4f4c30 mit Level +0x20; FrontEndHost hat
+//     keinen Weg für Sprache). Ohne Ergebnis (FrontEndHost liefert nullptr, kein Sieg oder Training) bleibt die Seite
+//     wie in Welle 6: nur Text, ExitDebrief sofort, kein Schreiben.
 //   Befund (Welle 8): Den Ergebnistext eines Skripts (set_string_copy_4f25b0 nach 0x5b7e90 + 0x780,
 //     mission::MissionStatus::result_line) liest nur der Endbildschirm des Einsatzes 0x530d80 (Niederlage: Titel
 //     0x1d1, Text = Ergebnistext oder 0x1d4; Sieg: 0x1d0 und 0x1d3), nicht die Nachbesprechung.
@@ -273,11 +279,11 @@ private:
 //   Soldaten: nach jeder Änderung sortiert 0x14 die Gruppen (swap_best) und die Markierung wandert mit.
 //   ExitCampaign verwirft alle Änderungen (das Original lädt den Zug neu).
 // Seite 3, Platoon Setup (0x2c und 0x2d): Reserve (Rahmen PlatoonSetup 18, p1 bis p36 = Plätze 0..35) bei (640 - w, 0)
-//   mit dem Zugnamen über Bild 1000; Soldatenblatt (Rahmen UnitDescription 11) bei (0, 0): Rang und Name, Abzeichen,
-//   Waffe, Anzug, Medaillen (MedalLeft, MedalRight rollen), Rang, Stufe, Abschüsse, Einsätze, Erfahrung und die sieben
-//   Werte mit dem Anteil des Anzugs (unit_stats_compare_draw_524e90, Lagen aus der Tabelle 0x58b4c0).
-//   Nicht nachgebaut: Gesicht (Bild 401), Umbenennen (Eingabefeld an Bild 400, Nachricht 0x8ab), das Symbol am Zeiger
-//   beim Ziehen.
+//   mit dem Zugnamen über Bild 1000; Soldatenblatt (Rahmen UnitDescription 11) bei (0, 0): Rang und Name, Gesicht
+//   (Bild 401, seit Welle 10), Abzeichen, Waffe, Anzug, Medaillen (MedalLeft, MedalRight rollen), Rang, Stufe,
+//   Abschüsse, Einsätze, Erfahrung und die sieben Werte mit dem Anteil des Anzugs (unit_stats_compare_draw_524e90,
+//   Lagen aus der Tabelle 0x58b4c0). Nicht nachgebaut: Umbenennen (Eingabefeld an Bild 400, Nachricht 0x8ab), das
+//   Symbol am Zeiger beim Ziehen.
 // Seite 4, Ausrüstung 0x2e (entry_2e_message_522140, Listen über unit_hires_view_setup_523f00; seit Welle 8):
 //   Rahmen UnitEquip (22) bei (0, 0) (seit Welle 9 berichtigt, rect_update_all mit (0, 0)), rechts oben die Reserve,
 //   UnitEquipFront (23), UnitEquipWeapon (25, eqw1 bis eqw3), UnitEquipTech (26, eqt1 bis eqt3),
@@ -436,6 +442,12 @@ private:
     void show_upgrades();
     void update_upgrade_buttons();
     void draw_debriefing(Canvas& canvas) const;
+    const game_data::SavedUnit* result_unit() const;  // Soldat der Zählung (result_slot), nullptr ohne
+    struct Portrait {
+        int face = 0;
+        bool lit = false;
+    };
+    Portrait portrait(const game_data::SavedUnit& unit) const;
     void draw_results(Canvas& canvas) const;
     void draw_upgrades(Canvas& canvas) const;
     // Start und Ausrüstung

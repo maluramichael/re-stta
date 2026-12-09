@@ -23,10 +23,12 @@
 #include "core/debug_commands.h"
 #include "core/random.h"
 #include "game/campaign.h"
+#include "game/units/platoon_presets.h"
 #include "game_data/platoon_file.h"
 #include "mission/level_table.h"
 #include "ui/frontend/front_end.h"
 #include "ui/frontend/frontend_table.h"
+#include "ui/frontend/image_source.h"
 #include "ui/screen.h"
 #include "ui/text.h"
 
@@ -82,8 +84,8 @@ struct CampaignState {
     std::string level;                              // Name +0xd8 des Zugs, z.B. "C1M1A" oder "c1m2"
     std::string lieutenant;                         // Vorlage +0x00 (aus dem Eingabefeld 0x19)
     std::string platoon_name;                       // Vorlage +0x40 (aus dem Eingabefeld 0x18)
-    int template_80 = 0;                            // Vorlage +0x80 (NP_PlatoonLeft/Right, Bedeutung offen)
-    int template_84 = 0;                            // Vorlage +0x84 (NP_NameLeft/Right, 2..0x13, Bedeutung offen)
+    int insignia = 0;                               // Vorlage +0x80: Zugabzeichen (NP_PlatoonLeft/Right, 0..8)
+    int profile = 0;                                // Vorlage +0x84: Gesicht des Leutnants (NP_NameLeft/Right, 2..0x13)
 };
 
 // Was die Kampagne zuletzt getan hat (Befehl campaign, seit Welle 7).
@@ -141,9 +143,9 @@ public:
     // Training, sonst "inplay.plt" (0x58cab0 bzw. 0x58b8ec ohne "platoons/").
     std::string_view platoon_file_name() const;
     // Neuer Trainingszug wie platoon_new_preset_4af160(preset) bzw. neuer Kampagnenzug wie
-    // platoon_new_from_template_4af050 aus campaign (lieutenant, platoon_name, template_80, template_84). Die Tabellen
-    // units/st_db_attr.txt und units/st_promote.txt lädt der erste Aufruf; Namen der Vorlagensoldaten aus der Locale
-    // (game::units::locale_name_source, Entscheidung 13.10).
+    // platoon_new_from_template_4af050 aus campaign (lieutenant, platoon_name, insignia, profile). Die Tabellen
+    // units/st_db_attr.txt und units/st_promote.txt lädt der erste Aufruf; Namen der Vorlagensoldaten aus der
+    // Namensdatei der Installation, sonst der Locale (game::units::installation_name_source, Entscheidung 13.10).
     // ABWEICHUNG: Fehlt eine der beiden Dateien, bricht das Original beim Start ab bzw. stürzt ab (st_promote.txt,
     // promote_table.h); hier entsteht der Zug mit leeren Werten und einer Fehlerzeile im Log.
     std::optional<game_data::PlatoonFile> new_training_platoon(int preset);
@@ -155,9 +157,17 @@ public:
 
     // ---------------------------------------------------------------- Kampagne (seit Welle 7)
     // Tabellen für game/campaign (dieselben wie für neue Züge, beim ersten Bedarf geladen); Namen der Rekruten aus
-    // recruit_names (Entscheidung 13.10: die Namenstabellen 0x592098 bis 0x5923cc stehen nicht im Repo; leer: "Name").
+    // recruit_names. Vorgabe: die Namensdatei der Installation (Entscheidung 13.10: die Namenstabellen 0x592098 bis
+    // 0x5923cc stehen nicht im Repo; ohne Datei "Name").
     game::CampaignTables campaign_tables();
     game::RecruitNameSource recruit_names;
+    // restta-names.txt (game::units::NameFile), beim Anlegen gelesen; ohne Datei leer.
+    const game::units::NameFile& names() const { return names_; }
+    // ---------------------------------------------------------------- Porträts (Gesichtertabelle 0x592488)
+    // Textur zum Porträt (game::units::face_image); kNoTexture ohne Bild oder ohne ImageSource am Host.
+    TextureId face_texture(int face, bool lit) const;
+    // Für die Debug-Befehle: "<Gesicht> <Pfad> (Textur|ohne Textur)" bzw. "<Gesicht> ohne Bild".
+    std::string face_info(int face, bool lit) const;
     CampaignInfo campaign_info;
     // Nächster Level nach dem Level des Zugs (copy_next_name_d8_4b1700, mission::next_level); leer hinter ENDGAME oder
     // ohne Eintrag.
@@ -197,6 +207,8 @@ private:
     bool common_tried_ = false;
     std::unique_ptr<UnitData> units_;
     std::vector<std::string> written_;  // "datei (n Byte)" je write_platoon, für den Befehl frontend
+    game::units::NameFile names_;
+    ImageSource* images_ = nullptr;  // der Host selbst, wenn er Bilder laden kann
     debug::Registration debug_reg_;
     debug::Registration campaign_reg_;
 };
@@ -253,6 +265,9 @@ protected:
     // Eine Zeile mit Schrift, Ausrichtung, Farbe und Schatten (string_draw_5386a0 und Verwandte).
     void draw_text(Canvas& canvas, std::string_view text, float x, float y, FontId font, TextAlign align, Argb colour,
                    bool shadow = false) const;
+    // Porträt mit der linken oberen Ecke (x, y), 64x64 mit der ganzen Textur in Weiß (0x4aebb0, quad_submit_53a900).
+    // Ohne Textur nichts.
+    void draw_face(Canvas& canvas, int face, bool lit, float x, float y) const;
 
     FrontEndContext& ctx_;
     int extra_press_effect_ = -1;  // zweiter Effekt beim Drücken (0x28: 0x34)

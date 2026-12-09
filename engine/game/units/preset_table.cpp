@@ -293,4 +293,16 @@ bool face_is_female(int face) {
     return kFaces[face].female == 1;
 }
 
+std::string_view face_image(int face, bool lit) {
+    if (face < 0 || face >= kFaceCount) return {};  // ABWEICHUNG siehe preset_table.h
+    return lit ? kFaces[face].icon_lit : kFaces[face].icon;
+}
+
+bool face_lit(TypeId suit, TypeId specialist) {
+    if (specialist == kNoType) return suit != kNoType;
+    // 0x4aecb0: d = Typ - 0x74 ohne Vorzeichen, d <= 9 und (d <= 1 oder d >= 8).
+    const uint32_t d = static_cast<uint32_t>(static_cast<int>(specialist) - 0x74);
+    return d <= 9 && (d <= 1 || d >= 8);
+}
+
 }  // namespace restta::game::units

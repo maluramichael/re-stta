@@ -5,7 +5,7 @@
 #include "core/log.h"
 #include "game/units/attr_table.h"
 #include "game/units/loadout.h"
-#include "game/units/platoon_presets.h"
+#include "game/units/preset_table.h"
 #include "game/units/promote_table.h"
 #include "game/units/type_catalog.h"
 #include "ui/frontend/campaign.h"
@@ -62,7 +62,15 @@ struct FrontEndContext::UnitData {
 };
 
 FrontEndContext::FrontEndContext(FrontEndHost& h)
-    : host(h), rng(h.random_seed().value_or(static_cast<uint32_t>(std::time(nullptr)))), clock(local_now) {
+    : host(h),
+      rng(h.random_seed().value_or(static_cast<uint32_t>(std::time(nullptr)))),
+      clock(local_now),
+      names_(game::units::NameFile::load(h.files())),
+      images_(dynamic_cast<ImageSource*>(&h)) {
+    recruit_names = [this](bool female, int first, int last) { return names_.recruit(female, first, last); };
+    if (names_.empty())
+        log::info("Front End: %s fehlt, Soldaten ohne Namen aus der Installation heißen \"Name\"",
+                  std::string(game::units::kNameFile).c_str());
     Diagnostics diag;
     auto doc = assets::load_b2d(host.files(), kInterfaceB2d, &diag);
     if (doc) {
@@ -95,6 +103,7 @@ void FrontEndContext::register_debug(debug::Registry& registry) {
                                    std::string w;
                                    for (const std::string& s : written_) w += (w.empty() ? "" : ", ") + s;
                                    out.print("geschrieben: %s", w.empty() ? "-" : w.c_str());
+                                   out.print("namensdatei: %s", names_.empty() ? "fehlt" : "gelesen");
                                    if (page_info) page_info(out);
                                    return debug::Outcome::done();
                                }));
@@ -199,7 +208,7 @@ std::string_view FrontEndContext::platoon_file_name() const {
 std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int preset) {
     UnitData& u = unit_data();
     const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
-                                        game::units::locale_name_source(host.locale())};
+                                        game::units::installation_name_source(names_, host.locale())};
     Diagnostics diag;
     auto p = game::units::new_platoon_from_preset(preset, pc, rng, clock(), &diag);
     log_diagnostics("Trainingszug", diag);
@@ -213,12 +222,12 @@ std::optional<game_data::PlatoonFile> FrontEndContext::new_training_platoon(int 
 game_data::PlatoonFile FrontEndContext::new_campaign_platoon() {
     UnitData& u = unit_data();
     const game::units::PresetContext pc{u.attr, u.promote, u.catalog, u.types,
-                                        game::units::locale_name_source(host.locale())};
+                                        game::units::installation_name_source(names_, host.locale())};
     game::units::PlatoonTemplate block;
     block.lieutenant = campaign.lieutenant;
     block.platoon_name = campaign.platoon_name;
-    block.insignia = campaign.template_80;  // Vorlage +0x80 -> Zug +0xd0
-    block.profile = campaign.template_84;   // Vorlage +0x84 -> Zug +0xd4
+    block.insignia = campaign.insignia;  // Vorlage +0x80 -> Zug +0xd0
+    block.profile = campaign.profile;    // Vorlage +0x84 -> Zug +0xd4
     Diagnostics diag;
     game_data::PlatoonFile p = game::units::new_platoon_from_template(block, pc, rng, clock(), &diag);
     log_diagnostics("neuer Zug", diag);
@@ -252,6 +261,18 @@ const assets::B2dFrame* FrontEndContext::interface_frame(int frame_index) const 
 const assets::B2dBitmap* FrontEndContext::bitmap(int frame_index, int id) const {
     const assets::B2dFrame* f = interface_frame(frame_index);
     return f ? f->find_id(id) : nullptr;
+}
+
+TextureId FrontEndContext::face_texture(int face, bool lit) const {
+    const std::string_view path = game::units::face_image(face, lit);
+    return path.empty() || !images_ ? kNoTexture : images_->image(path);
+}
+
+std::string FrontEndContext::face_info(int face, bool lit) const {
+    const std::string_view path = game::units::face_image(face, lit);
+    if (path.empty()) return std::to_string(face) + " ohne Bild";
+    return std::to_string(face) + " " + std::string(path) +
+           (face_texture(face, lit) != kNoTexture ? " (Textur)" : " (ohne Textur)");
 }
 
 const mission::LevelEntry* FrontEndContext::level_entry() const {
@@ -396,6 +417,13 @@ void FrontEndScreen::draw_text(Canvas& canvas, std::string_view text, float x, f
     style.align = align;
     style.shadow = shadow;
     ctx_.host.text().draw(canvas, text, x, y, style);
+}
+
+void FrontEndScreen::draw_face(Canvas& canvas, int face, bool lit, float x, float y) const {
+    const TextureId texture = ctx_.face_texture(face, lit);
+    if (texture == kNoTexture) return;
+    const float size = static_cast<float>(game::units::kPortraitSize);
+    canvas.quad(texture, RectF::xywh(x, y, size, size), RectF{0, 0, 1, 1}, 0xffffffff);
 }
 
 bool draw_text_rotated(const TextRenderer& text, Canvas& canvas, std::string_view s, FontId font, float x, float y,

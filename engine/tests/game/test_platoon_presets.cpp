@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <ctime>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -345,4 +346,122 @@ TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DA
     CHECK(again == *bytes);
     std::printf("    Vorlage %d (%s), %d Soldaten bis auf die Werte gleich\n", preset, file->current_level.c_str(),
                 matched);
+}
+
+// ================================================================ Seit Welle 10 (w10-frontend): Namensdatei (13.10)
+
+namespace {
+
+// Text der Namensdatei aus der Exe, so wie das Werkzeug ihn schreibt (Format im Kopf von platoon_presets.h).
+std::string name_file_text(const test::ExeImage& exe) {
+    std::string out = "[preset]\n";
+    auto add = [&](const PresetText& t) {
+        char key[16];
+        std::snprintf(key, sizeof key, "0x%x", t.source);
+        out += std::string(key) + "=" + exe.cstring(t.source, 64) + "\n";
+    };
+    add(kPresetPlatoonName);
+    for (const PlatoonPreset& p : platoon_presets())
+        for (const PresetUnit& e : p.units)
+            if (e.used()) add(e.name);
+    for (const PresetUnit& e : template_units())
+        if (e.used()) add(e.name);
+    // random_name_4b0280: 79 männliche, 47 weibliche Vor- und Nachnamen.
+    struct Table {
+        std::string_view section;
+        uint32_t va;
+        int count;
+    };
+    for (const Table& tab :
+         {Table{kNameSectionFirstMale, 0x592098, 79}, Table{kNameSectionLastMale, 0x5921d4, 79},
+          Table{kNameSectionFirstFemale, 0x592310, 47}, Table{kNameSectionLastFemale, 0x5923cc, 47}}) {
+        out += "[" + std::string(tab.section) + "]\n";
+        for (int i = 0; i < tab.count; ++i)
+            out += "line" + std::to_string(i) + "=" + exe.cstring(exe.u32(tab.va + static_cast<uint32_t>(i) * 4), 64) +
+                   "\n";
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST("game: Namensdatei, Vorlagennamen und Rekruten (erfunden)") {
+    CHECK(NameFile().empty());
+    CHECK(!NameFile().preset(0x593c54).has_value());
+    CHECK(!NameFile().recruit(false, 0, 0).has_value());
+    const NameFile n = NameFile::parse(
+        "[preset]\r\n0x593c54=Erste Probe\r\n0x56d4c0=Probezug\r\n"
+        "[first_male]\r\nline0=An\r\nline1=Bo\r\n[last_male]\r\nline0=Cy\r\n"
+        "[first_female]\r\nline0=Di\r\n[last_female]\r\nline0=Ed\r\n");
+    CHECK(!n.empty());
+    CHECK_EQ(n.preset(0x593c54).value_or(""), std::string("Erste Probe"));
+    CHECK_EQ(n.preset(kPresetPlatoonName.source).value_or(""), std::string("Probezug"));
+    CHECK(!n.preset(0x593c44).has_value());
+    CHECK_EQ(n.recruit(false, 1, 0).value_or(""), std::string("Bo Cy"));
+    CHECK_EQ(n.recruit(true, 0, 0).value_or(""), std::string("Di Ed"));
+    CHECK(!n.recruit(false, 0, 1).has_value());  // Nachname fehlt
+
+    // Reihenfolge der Quellen: Datei, dann Locale; sonst die Vorgabe des Originals mit Diagnose.
+    game_data::LocaleTable locale;
+    locale.set_line(471, "Johnny");
+    const FakeData f;
+    const PresetContext ctx{f.attr, f.promote, f.catalog, f.types, installation_name_source(n, locale)};
+    MsvcRand rng(5);
+    Diagnostics d;
+    const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, ctx, rng, fixed_time(), &d);
+    REQUIRE(p.units[0].has_value());
+    REQUIRE(p.units[1].has_value());
+    CHECK_EQ(p.units[0]->name, std::string("Erste Probe"));
+    CHECK_EQ(p.units[1]->name, std::string("Name"));
+    CHECK_EQ(d.size(), 17u);  // 18 Reservisten, einer mit Namen
+    MsvcRand rng2(5);
+    auto training = new_platoon_from_preset(0, ctx, rng2, fixed_time());
+    REQUIRE(training.ok());
+    CHECK_EQ(training->lieutenant, std::string("Johnny"));
+    CHECK_EQ(training->platoon_name, std::string("Probezug"));
+
+    // Über die Dateischicht; ohne Datei leer.
+    const std::string dir = test::temp_dir("preset_names");
+    files::FileSystem fs(dir);
+    CHECK(NameFile::load(fs).empty());
+    REQUIRE(fs.write_text(kNameFile, "[preset]\n0x593c54=X\n"));
+    CHECK_EQ(NameFile::load(fs).preset(0x593c54).value_or(""), std::string("X"));
+}
+
+TEST("game: Kampagnenzug mit der Namensdatei der Installation ohne \"Name\" (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const test::ExeImage exe(dir);
+    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Namenstabellen)");
+    const files::FileSystem fs(dir);
+    auto attr = load_db_attr(fs);
+    auto promote = load_promote(fs);
+    REQUIRE(attr.ok());
+    REQUIRE(promote.ok());
+    const NameFile names = NameFile::parse(name_file_text(exe));
+    const game_data::LocaleTable locale;
+    const LoadoutCatalog catalog = loadout_catalog(type_table());
+    const TypeCatalog types(type_table());
+    const PresetContext ctx{*attr, *promote, catalog, types, installation_name_source(names, locale)};
+    MsvcRand rng(3);
+    Diagnostics d;
+    const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, ctx, rng, fixed_time(), &d);
+    for (const auto& x : d) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
+    std::set<std::string> seen;
+    for (const auto& u : p.units) {
+        if (!u) continue;
+        CHECK(u->name != std::string(kDefaultSoldierName));
+        seen.insert(u->name);
+    }
+    CHECK_EQ(seen.size(), 19u);  // alle verschieden
+    for (int female = 0; female < 2; ++female) {
+        const int count = female ? 47 : 79;
+        for (int i = 0; i < count; ++i) {
+            const auto name = names.recruit(female != 0, i, count - 1 - i);
+            REQUIRE(name.has_value());
+            CHECK(name->find(' ') != std::string::npos);
+        }
+        CHECK(!names.recruit(female != 0, count, 0).has_value());
+    }
+    check_round_trip(p, types, "Kampagnenzug mit Namen");
 }

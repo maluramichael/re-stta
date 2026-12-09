@@ -3,10 +3,12 @@
 #pragma once
 
 #include "assets/b2d.h"
+#include "core/files.h"
 #include "ui/frame_widget.h"
 #include "ui/frontend/frontend_screen.h"
 
 #include <cstddef>
+#include <string_view>
 
 namespace restta::ui::frontend::parts {
 
@@ -25,6 +27,20 @@ inline const FrameWidget* frame_widget(const FrameRefs& refs) {
 inline const FrameBox* box_of(const FrameWidget* w, const assets::B2dFrame& f, size_t file_index) {
     if (!w || w->boxes().size() != f.bitmaps.size() || file_index >= f.bitmaps.size()) return nullptr;
     return &w->boxes()[f.bitmaps.size() - 1 - file_index];
+}
+
+// Symbol eines Einheitentyps: Box des Bildes mit dem Typnamen im gebauten Rahmen UnitTypeIcons (icons) aus
+// common/common.b2d, nullptr ohne Symbol. Wie unit_type_icons_load_4b08e0 (0x4b08e0) mit child_find_by_name_539f70
+// (0x539f70): Vergleich mit _strcmpi, also ohne Groß-/Kleinschreibung, in der Reihenfolge der Liste (umgekehrt zur
+// Datei, bei doppeltem Namen das letzte Bild); hat der Treffer keine Textur (+0x30), hat der Typ kein Symbol.
+inline const FrameBox* type_icon_box(const FrameRefs& icons, const assets::B2dDocument* common, std::string_view type) {
+    const assets::B2dFrame* f = common ? common->find_frame(kUnitTypeIcons) : nullptr;
+    if (!f || type.empty()) return nullptr;
+    for (size_t k = f->bitmaps.size(); k-- > 0;) {
+        if (!files::iequals(f->bitmaps[k].name, type)) continue;
+        return common->find_texture(f->bitmaps[k].texture_uid) ? box_of(frame_widget(icons), *f, k) : nullptr;
+    }
+    return nullptr;
 }
 
 }  // namespace restta::ui::frontend::parts

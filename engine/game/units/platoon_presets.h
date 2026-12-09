@@ -19,8 +19,10 @@
 //   Schreiben, fn_4afa00). GUID ist die feste Formatkennung 0x55c830, nichts sonst ist zufällig.
 #pragma once
 
+#include "core/files.h"
 #include "core/random.h"
 #include "core/result.h"
+#include "data/ini.h"
 #include "game/units/attr_table.h"
 #include "game/units/loadout.h"
 #include "game/units/preset_table.h"
@@ -59,6 +61,46 @@ using PresetNameSource = std::function<std::optional<std::string>(const PresetTe
 
 // Texte aus der Locale-Tabelle (PresetText::locale_line); locale muss länger leben als die Quelle.
 PresetNameSource locale_name_source(const game_data::LocaleTable& locale);
+
+// ---------------------------------------------------------------- Namensdatei der Installation (Entscheidung 13.10)
+// Die Namen der Vorlagensoldaten, der Zugname der Vorlagen und die Namenstabellen der Rekruten stehen nur in der Exe.
+// Sie kommen nicht ins Repo und die Engine liest die Exe nie (13.1): Ein Werkzeug schreibt sie aus der installierten
+// Exe als restta-names.txt in den Spielordner (wie stta-re-locale.txt), die Engine liest die Datei über die
+// Dateischicht. Latin-1, INI-Form (data::Ini):
+//   [preset]        0x<Adresse>=Text   Adresse der Zeichenkette (PresetText::source) in Kleinbuchstaben
+//   [first_male]    line0=..line78     0x592098 (random_name_4b0280)
+//   [last_male]     line0=..line78     0x5921d4
+//   [first_female]  line0=..line46     0x592310
+//   [last_female]   line0=..line46     0x5923cc
+inline constexpr std::string_view kNameFile = "restta-names.txt";
+inline constexpr std::string_view kNameSectionPreset = "preset";
+inline constexpr std::string_view kNameSectionFirstMale = "first_male";
+inline constexpr std::string_view kNameSectionLastMale = "last_male";
+inline constexpr std::string_view kNameSectionFirstFemale = "first_female";
+inline constexpr std::string_view kNameSectionLastFemale = "last_female";
+
+class NameFile {
+public:
+    NameFile() = default;  // keine Datei: liefert nichts
+    static NameFile parse(std::string_view text);
+    // Liest kNameFile über fs; ohne Datei eine leere NameFile.
+    static NameFile load(const files::FileSystem& fs);
+
+    bool empty() const;
+    // Text zur Adresse der Exe (PresetText::source), nullopt ohne Eintrag.
+    std::optional<std::string> preset(uint32_t address) const;
+    // "Vorname Nachname" wie random_name_4b0280 (Trenner " " 0x56dcb4) aus den Tabellen des Geschlechts; nullopt,
+    // wenn einer der beiden Einträge fehlt.
+    std::optional<std::string> recruit(bool female, int first, int last) const;
+
+private:
+    std::optional<std::string> entry(std::string_view section, std::string_view key) const;
+    data::Ini ini_;
+};
+
+// Namen eines neuen Zugs: zuerst aus der Datei, sonst aus der Locale (nur "Johnny" hat dort eine Zeile). Beide müssen
+// länger leben als die Quelle.
+PresetNameSource installation_name_source(const NameFile& names, const game_data::LocaleTable& locale);
 
 // Ausrüstungswerte des Typkatalogs für die Regeln in loadout.h: mount_bits -> hardpoints, default_weapon und
 // default_weapon2 -> default_weapons, default_tech und default_tech2 -> default_tech. Einträge über kTypeCount

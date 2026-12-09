@@ -223,3 +223,48 @@ TEST("game: Texte der Vorlagen nur über Locale-Zeile oder Quellenadresse (RESTT
     }
     CHECK_EQ(texts.size(), 22u);  // 20 Soldatennamen, Platzhalter von 0x592f60, Zugname
 }
+
+// ================================================================ Seit Welle 10 (w10-frontend): Gesichterwahl
+
+TEST("game: Porträt je Gesicht und Fassung (renderer_view_reset_4aebb0)") {
+    CHECK_EQ(face_image(2, false), std::string_view("Common/ProfileIcons/Male/PIML_0.ppm"));
+    CHECK_EQ(face_image(2, true), std::string_view("Common/ProfileIcons/Male/PIML_0_H.ppm"));
+    CHECK_EQ(face_image(15, false), std::string_view("Common/ProfileIcons/Female/PIFL_0.ppm"));
+    CHECK_EQ(face_image(86, false), std::string_view("Common/ProfileIcons/Female/PIF_2.ppm"));
+    // Einträge ohne Bild und außerhalb der Tabelle.
+    CHECK(face_image(0, false).empty());
+    CHECK(face_image(-1, false).empty());
+    CHECK(face_image(kFaceCount, true).empty());
+    // Alle Gesichter, die der Bildschirm des neuen Zugs durchläuft (2..0x13), haben ein Bild.
+    for (int f = 2; f <= 0x13; ++f) CHECK(!face_image(f, false).empty());
+    // Ebenso die Gesichter der Rekruten (roll_recruit: 22..81 und 84..105).
+    for (int f = 22; f <= 105; ++f)
+        if (f <= 81 || f >= 84) CHECK(!face_image(f, false).empty() && !face_image(f, true).empty());
+}
+
+TEST("game: hervorgehobenes Porträt wie entry_kind_check_4aeca0") {
+    // Ohne Spezialist: genau mit Anzug.
+    CHECK(!face_lit(kNoType, kNoType));
+    CHECK(face_lit(126, kNoType));
+    // Mit Spezialist zählt der Anzug nicht: nur 116, 117, 124, 125.
+    for (TypeId t = 100; t < 140; ++t) {
+        const bool lit = t == 116 || t == 117 || t == 124 || t == 125;
+        CHECK_EQ(face_lit(kNoType, t), lit);
+        CHECK_EQ(face_lit(126, t), lit);
+    }
+}
+
+TEST("game: jedes Porträt der Tabelle liegt in der Installation (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt");
+    const files::FileSystem fs(dir);
+    int images = 0;
+    for (int f = 0; f < kFaceCount; ++f)
+        for (bool lit : {false, true}) {
+            const std::string_view path = face_image(f, lit);
+            if (path.empty()) continue;
+            ++images;
+            if (!fs.exists(path)) test::fail(__FILE__, __LINE__, "fehlt: " + std::string(path));
+        }
+    CHECK_EQ(images, 2 * (kFaceCount - 7));  // sieben Einträge ohne Bild (0, 1, 20, 21, 82, 83, 106)
+}
