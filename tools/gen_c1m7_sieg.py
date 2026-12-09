@@ -15,6 +15,7 @@ SQUAD = "select " + ",".join(f"unit:{i}" for i in range(85, 97))
 NEAR = 28  # m: so nah muss ein Gegner stehen, damit das Team anhält und kämpft
 HOLE = 45  # m: ein Wanzenloch so nah beim Team wird zerstört (es bringt immer neue Bugs)
 MARCH = 2  # Runden zu 15 Ticks Marsch am Anfang jeder Strecke
+FAR_BEFORE = 60  # m: wie FAR, aber bis SS5 (Raketen für den Tanker sparen)
 FAR = 90  # m: ab hier greifen die Sonderwaffen (Reichweite 80 bzw. 150 m) im Gehen an (bei 38 m schlechter: 0 Saaten bis zur letzten Strecke, bei 60 m sechs, bei 90 m zehn von 13)
 
 # Eintrag: eine Zeile des Skripts (str) oder eine Strecke (Auswahl, Ziel, Wartezeit in Ticks der alten Route).
@@ -133,10 +134,13 @@ ROUTE = [
     "# Der Tanker (Typ 25, Panzerung 200) fällt nur durch die Raketenwerfer und den Granatwerfer (Sonderwaffen): sie",
     "# feuern bei Soldaten nur auf Befehl und nur einen Schuss je Befehl (unit_command_update_424f70), der Spieler klickt",
     "# den Tanker also immer wieder an, bis er fällt.",
+    "# Das Team hält an und überlässt dem Tanker die Sonderwaffen (die Gewehre richten gegen Panzerung 200 nichts aus).",
+    "select team",
+    "order stop",
     "repeat 25",
-    '  if cmd "nearest bug 90" "typ: 25"',
+    '  if cmd "nearest type:25 90" "innerhalb: ja"',
     "    select special",
-    "    order attack nearest:fighter",
+    "    order attack nearest:type:25",
     "    wait 40",
     "  else",
     "    wait 1",
@@ -296,10 +300,13 @@ ROUTE = [
 ]
 
 
-def leg(sel: str, point: str, ticks: int) -> list[str]:
+def leg(sel: str, point: str, ticks: int, far: int) -> list[str]:
+    """Eine Strecke. far: bis zu diesem Abstand (m) greifen die Raketen- und Granatwerfer im Gehen an. Vor dem Tanker an
+    SS5 nur bis 60 m: ihre zehn Raketen je Werfer sind für den Tanker da, mit 90 m waren sie dort leer."""
     choose = SQUAD if sel == "SQUAD" else "select " + sel
+    fire = ["select special", "order attack nearest:fighter"]
     rounds = math.ceil(ticks / 15) + 3
-    return [
+    out = [
         'waitfor state "eingabe_frei: ja" 9000',
         choose,
         f"order move {point}",
@@ -307,16 +314,12 @@ def leg(sel: str, point: str, ticks: int) -> list[str]:
         # und nicht zu erreichen ist, das Team nicht für immer festhält. Fünf Runden reinen Marschs waren schlechter:
         # die Träger der Sonderwaffen, die zurückbleiben und schießen, überleben, wer vorausgeht, fällt.
         f"repeat {MARCH}",
-        f'  if cmd "nearest fighter {FAR}" "innerhalb: ja"',
-        "    select special",
-        "    order attack nearest:fighter",
-        "  end",
-        "  wait 15",
-        "end",
-        f"repeat {rounds}",
-        f'  if cmd "nearest fighter {NEAR}" "innerhalb: ja"',
-        f"    {choose}",
-        "    order attack nearest:fighter",
+        f'  if cmd "nearest fighter {far}" "innerhalb: ja"',
+    ]
+    out += ["    " + x for x in fire] + ["  end", "  wait 15", "end"]
+    out += [f"repeat {rounds}", f'  if cmd "nearest fighter {NEAR}" "innerhalb: ja"', f"    {choose}", "    order attack nearest:fighter"]
+    out += ["    " + x for x in fire]
+    out += [
         "    wait 20",
         "  else",
         f'    if cmd "nearest bughole {HOLE}" "innerhalb: ja"',
@@ -326,21 +329,23 @@ def leg(sel: str, point: str, ticks: int) -> list[str]:
         "    else",
         f"      {choose}",
         f"      order move {point}",
-        f'      if cmd "nearest fighter {FAR}" "innerhalb: ja"',
-        "        select special",
-        "        order attack nearest:fighter",
-        "      end",
-        "      wait 15",
-        "    end",
-        "  end",
-        "end",
+        f'      if cmd "nearest fighter {far}" "innerhalb: ja"',
     ]
+    out += ["        " + x for x in fire]
+    out += ["      end", "      wait 15", "    end", "  end", "end"]
+    return out
 
 
 def build() -> str:
     out: list[str] = []
+    far = FAR_BEFORE
     for item in ROUTE:
-        out.extend([item] if isinstance(item, str) else leg(*item))
+        if isinstance(item, str):
+            out.append(item)
+            if item == 'waitfor log "(pSSTask=00000001)" 3000':  # SS5 zu Ende, der Tanker ist tot
+                far = FAR
+        else:
+            out.extend(leg(*item, far))
     return "\n".join(out)
 
 
