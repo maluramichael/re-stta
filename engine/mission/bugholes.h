@@ -28,6 +28,19 @@
 // erupt_start_43afc0,
 //   Ende des Ausbruchs event_bug_spawn_439550 mit limit_scale_439c20.
 //
+// Steuerung durch Missionsskripte (Welle 10, w10-wanzenloecher; EventKind::BugholeControl, 13.73):
+// - a = Datei-id: der Schlüssel "id" der bh-Datei, ohne Zeile 0. Das Loch antwortet damit auf 0x34e (L_43a801 in
+//   entry_b5_message_439d20, Feld +0x04); alle Skripte suchen ihre Löcher so (computer_state3_send_353_4b2d30,
+//   computer_state2_send_35b_4b8030, collect_type_22_by_34e_4e3430, Schleife von C1M4 vor 0x358).
+// - b = Modus 0 bis 2 (Nachricht 0x353, wie kSignalBugholeMode) oder die Nummer der Nachricht (kHoleMsg...), value =
+//   Wert der Nachricht, pos = Ziel (nur kHoleMsgTankerTo).
+// - Bis zur Integration von Welle 10 liest Bugholes auch die Marken je Level (c1m4_bugholes, c1m5_bugholes,
+//   c1m6_bugholes, c2m1_bughole, c2m3_bughole, c2m4_bughole, c2m7_bughole, c3m1_bugholes, c3m2_bugholes) und
+//   übersetzt sie in dieselben Nachrichten (13.73: Leser verstehen beide).
+// - Dauerhaft als Marke, weil BugholeControl kein einzelnes Loch ansprechen kann: c3m3_hole (unit = Loch; a = 0 neue
+//   Datei-id b, a = 0x341 b Bugs vom Typ value, a = 0x342 aktivieren und wecken) und c3m4_consort_spawn (ein
+//   zufälliges der Löcher mit Datei-id 5 erzeugt einen Consort).
+//
 // Löcher sind Einheiten (Art Structure, Typ 0x22, Partei Computer) wie im Original: Waffen treffen sie, ihr Tod kommt
 // über die UnitList, BugSpawned nennt das Loch als Einheit. Den Zustand des Lochs hält Bugholes je Einheit. Legt ein
 // anderes System die Einheiten der Knoten schon an (mission/units, Schritt 7 von fn_4edb00), übernimmt create sie
@@ -86,6 +99,32 @@ inline constexpr uint32_t kNodeUberBughole = 0x4000000;        // Knotenbit 26: 
 // Marke für alle Level statt einer je Level (Entscheidung 13.27 a).
 inline constexpr std::string_view kSignalBugholeMode = "bughole_mode";
 
+// Nachrichten an die Löcher einer Datei-id als BugholeControl::b (neben den Modi 0 bis 2 für 0x353), Nummern wie in
+// entry_b5_message_439d20.
+inline constexpr int32_t kHoleMsgUnitAtHole = 0x113;  // C1M6 (id 4): neue Einheit vom Typ value am Loch (UNIMAN)
+inline constexpr int32_t kHoleMsgSpawn = 0x341;       // einen Bug erzeugen, value = Typ (0: nach den Regeln)
+inline constexpr int32_t kHoleMsgActivate = 0x342;
+inline constexpr int32_t kHoleMsgDeactivate = 0x343;
+inline constexpr int32_t kHoleMsgWake = 0x344;      // Schlaf aus, Modus speziell, Ausbruch
+inline constexpr int32_t kHoleMsgTime = 0x345;      // value = Takt im Modus speziell in ms
+inline constexpr int32_t kHoleMsgCount = 0x346;     // value = Zahl im Modus speziell
+inline constexpr int32_t kHoleMsgDestroy = 0x348;   // Abbau
+inline constexpr int32_t kHoleMsgMode = 0x353;      // value = Modus
+inline constexpr int32_t kHoleMsgDormant = 0x358;   // value != 0: schläft, 0: wach ohne Ausbruch (C1M4)
+inline constexpr int32_t kHoleMsgImmune = 0x35b;    // value != 0: nimmt keinen Schaden (C1M5)
+inline constexpr int32_t kHoleMsgRetreat = 0x35c;   // die Bugs des Lochs zurück zum Loch (C1M6)
+inline constexpr int32_t kHoleMsgTankerTo = 0x35e;  // den Tanker des Lochs nach pos schicken (C2M1)
+// Zusatz zu b, wenn das Original nur ein Loch der Datei-id kennt (mehrere Knoten mit derselben bh-Datei):
+inline constexpr int32_t kHoleOnlyFirst = 0x10000;  // das erste nicht zerstörte (C3M1, computer_spawn_markers_4d48f0)
+// das zuletzt angelegte (C2M1: computer_register_units_352_4ce980 trägt je Datei-id ein Loch ein, das spätere
+// überschreibt; Reihenfolge der Einheitenliste wie beim Anlegen vermutet)
+inline constexpr int32_t kHoleOnlyLast = 0x20000;
+inline constexpr game::units::TypeId kTankerBugType = 0x19;   // ST_UNIT_TYPE_BUG_TANKER (fn_43c3a0)
+inline constexpr float kTankerOffset = 16.0f;                 // 0x55c568: Abstand des Tankers vom Loch
+inline constexpr int32_t kConsortHoleId = 5;                  // c3m4_consort_bug_holes_4dfc30: Datei-id der Löcher
+inline constexpr size_t kConsortHoles = 3;                    // dort höchstens drei
+inline constexpr game::units::TypeId kConsortBugType = 0x12;  // c3m4_send_341_random_consort_4dfcd0
+
 enum class HoleKind : uint8_t { Feature = 0, Dynamic = 1, SpawningPoint = 2 };         // +0x10
 enum class HoleState : uint8_t { Closed = 0, Erupting = 1, Open = 2, Destroyed = 3 };  // +0xc
 enum class HoleMode : uint8_t { Passive = 0, Alert = 1, Special = 2 };                 // +0x90
@@ -95,6 +134,7 @@ enum BugholeStateFlag : uint32_t {
     kHoleFixedType = 0x200,         // Nachricht 0x350: fester Typ +0x74 statt der Verteilung
     kHoleHit = 0x10000,             // Nachricht 0x219: getroffen, Einfluss + 5 (0x55c344) beim nächsten Zeitgeber
     kHoleNoDirection = 0x100000,    // kein Richtungsknoten (bughole_init_43ca20, "Creating Hopper Bughole")
+    kHoleImmune = 0x400000,         // Nachricht 0x35b: nimmt keinen Schaden
     kHoleFar = 0x1000000,           // Spieler fern (near_check_toggle_43ac00): nur Arbeiter-Bugs
     kHoleCage = 0x2000000,          // Bezeichner cage
     kHoleHopperCage = 0x4000000,    // hopper_cage
@@ -133,6 +173,13 @@ struct BugholeParams {
     // bughole_feature_check(Karte). Leer: Faustregel "mindestens zwei F-Objekte" (trifft in den Daten 106 Löcher
     // richtig und hält zwei Eiersäcke "Egg Fall" fälschlich für Feature-Löcher).
     std::function<bool(const nav::NavNode&)> is_feature;
+    // 0x21a (L_43a59e): Das Original nimmt Schaden nur am offenen Loch (hole_immune); zu und ausbrechend ist es auch
+    // kein Ziel (Einheit-Bit 0x400000 setzt erst erupt_start_43afc0). Erzeugungspunkte, Königinnen und 0x35b sind
+    // hier immer geschützt. ABWEICHUNG (Vorgabe false): geschlossene Löcher nehmen Schaden, solange die Waffen sie
+    // noch als Ziel wählen (game/weapons); sonst verschießen Soldaten ganze Magazine in unverwundbare Löcher.
+    bool shield_closed = false;
+    // fn_43c3a0: Ein Tanker-Loch bringt beim ersten Ausbruch einen Tanker-Bug (Typ 0x19) mit.
+    bool tanker_bug = true;
 };
 
 // is_feature aus der Karte des Einsatzes: Feature-Loch, wenn unter den F-Objekten eine Instanz der Klasse "Bug Hole"
@@ -187,18 +234,28 @@ struct Bughole {
     int32_t burst = 0;                      // +0xc4 (limit_scale_439c20)
     bool spawn_timer = false;               // +0x20 läuft
     uint32_t spawn_left_ms = 0;
-    uint32_t influence_left_ms = 2000;   // +0x24
-    float near_time = 0.0f;              // +0xdc
-    float erupt_left = 0.0f;             // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
-    float age = 0.0f;                    // +0xa4 (höchstens 900 s)
-    bool zone_alert = false;             // Bit 0 in +0x20 der Zone
-    float zone_quiet = 0.0f;             // Zeit der Zone seit dem letzten Alarm (+0x38)
-    std::vector<BugholeChild> children;  // +0x148
-    int32_t spawned = 0;                 // erzeugte Bugs (Debug)
+    uint32_t influence_left_ms = 2000;                  // +0x24
+    float near_time = 0.0f;                             // +0xdc
+    float erupt_left = 0.0f;                            // Rest des Ausbruchs (ABWEICHUNG, siehe BugholeParams)
+    float age = 0.0f;                                   // +0xa4 (höchstens 900 s)
+    bool zone_alert = false;                            // Bit 0 in +0x20 der Zone
+    float zone_quiet = 0.0f;                            // Zeit der Zone seit dem letzten Alarm (+0x38)
+    std::vector<BugholeChild> children;                 // +0x148
+    int32_t spawned = 0;                                // erzeugte Bugs (Debug)
+    game::units::UnitId tanker = game::units::kNoUnit;  // +0x1f8: Antwort auf 0x35e
+    bool tanker_due = false;                            // Ausbruch eines Tanker-Lochs, Tanker folgt im Tick
+    bool shielded = false;                              // UnitInvulnerable der Einheit stammt von hier
 
     bool active() const { return (flags & kBugholeInactive) == 0; }
     bool dormant() const { return (flags & kBugholeDormant) != 0; }
 };
+
+// Antwort auf 0x21a wie L_43a59e: true = das Loch nimmt keinen Schaden. Nur ein offenes Loch ohne 0x35b, das weder
+// Erzeugungspunkt noch Königin ist, ist verwundbar.
+inline bool hole_immune(const Bughole& h) {
+    return (h.flags & (kHoleImmune | kHoleQueen)) != 0 || h.state != HoleState::Open ||
+           h.kind == HoleKind::SpawningPoint;
+}
 
 // Typ eines neuen Bugs wie weighted_pick_439bd0: rand() % Summe, erster Index, bei dem die laufende Summe darüber
 // liegt, ergibt Typ Index + 0xd (0x1b wird 0x1c); ohne Treffer 0x1a (warrior).
@@ -233,7 +290,8 @@ public:
     Bughole& add(game::units::Unit& hole_unit, const BugholeSite& site, const BugholeFile* file,
                  const LevelEntry& level, Diagnostics* diag = nullptr);
 
-    // Phase B: Tod von Kindern und Löchern, Zeitgeber in ms (Spiel-Uhr), Alarm, Ausbruch, Nähe, Modus, Erzeugen.
+    // Phase B: Nachrichten der Skripte (BugholeControl und die Marken), Tod von Kindern und Löchern, Zeitgeber in ms
+    // (Spiel-Uhr), Alarm, Ausbruch, Nähe, Modus, Erzeugen, Schutz und Tanker.
     void tick(game::units::UnitList& units, game::EventQueue& events, const FrameTime& time, uint64_t tick);
 
     // Nachrichten der Skripte wie im Original. Rückgabe false ohne passendes Loch.
@@ -246,6 +304,11 @@ public:
     int set_mode_by_id(int32_t id, HoleMode mode);           // 0x353 an alle Löcher mit Datei-id; Zahl der Löcher
     bool set_dormant(game::units::UnitId hole, bool on);     // 0x358
     bool destroy(game::units::UnitId hole);                  // 0x348: Abbau (cleanup_spawn_effects_43b540)
+    // BugholeControl: what (Modus 0 bis 2 oder kHoleMsg..., dazu kHoleOnlyFirst bzw. kHoleOnlyLast) an alle nicht
+    // zerstörten Löcher mit der Datei-id, in Anlegereihenfolge. Rückgabe: Zahl der Löcher; 0 auch bei unbekannter
+    // Nachricht oder Modus.
+    int control(int32_t id, int32_t what, float value, vec3 pos, game::units::UnitList& units,
+                game::EventQueue& events);
 
     const std::vector<Bughole>& holes() const { return holes_; }
     const Bughole* find(game::units::UnitId hole) const;
@@ -268,6 +331,17 @@ private:
     void update_zone(Bughole& h, const game::units::UnitList& units, float seconds);
     float influence_sum(const Bughole& h, const game::units::UnitList& units) const;
     bool spawn_bug(Bughole& h, game::units::TypeId type, game::units::UnitList& units, game::EventQueue& events);
+    game::units::UnitId make_bug(const BugSpawnRequest& r, game::units::UnitList& units, game::EventQueue& events);
+    void register_child(Bughole& h, game::units::UnitId id, game::units::TypeId type);
+    void report_spawn(Bughole& h, game::units::UnitId id, game::units::TypeId type, vec3 pos, game::EventQueue& events);
+    void spawn_tanker(Bughole& h, game::units::UnitList& units, game::EventQueue& events);
+    bool apply_message(Bughole& h, int32_t what, float value, vec3 pos, game::units::UnitList& units,
+                       game::EventQueue& events);
+    bool read_level_mark(const game::GameEvent& e, game::units::UnitList& units, game::EventQueue& events);
+    void single_hole_message(const game::GameEvent& e, game::units::UnitList& units, game::EventQueue& events);
+    void spawn_consort(game::units::UnitList& units, game::EventQueue& events);
+    void order_move(game::units::UnitId unit, vec3 point, game::units::UnitList& units, game::EventQueue& events);
+    void sync_shield(Bughole& h, game::units::Unit& u) const;
     void child_died(Bughole& h, const BugholeChild& c);
     void cleanup(Bughole& h);
 
@@ -283,6 +357,13 @@ private:
     uint64_t cursor_ = 0;
     uint64_t last_total_ms_ = 0;
     bool have_total_ = false;
+    // Aufträge an Bugs (0x35c, 0x35e): eigener Bereich der serial, getrennt von Skripten (ab 1) und Bug-KI
+    // (kSerialBase).
+    uint32_t order_serial_ = 0x40000000u;
+    uint32_t controls_ = 0;  // Nachrichten über control (Debug)
+    int32_t last_control_ = 0;
+    int32_t last_control_id_ = 0;
+    int last_control_holes_ = 0;
     debug::Registration reg_;
 };
 

@@ -15,8 +15,12 @@
 //   (nav::follow_route), Steuern (object_steer_toward_49c720 STTA 0x49c720, object_steer_arrive_49c880 STTA 0x49c880),
 //   ohne Route die Geschwindigkeit um Beschleunigung mal dt verkürzen (vec3_decay_length_49c690 STTA 0x49c690), Lage +=
 //   Geschwindigkeit mal dt, Ausrichtung aus der Geschwindigkeit (object_heading_from_velocity_49c650 STTA 0x49c650).
-//   Gesteuert wird in der Ebene (Beweger +0x7c Bit 0 beim Anlegen gesetzt); die Höhe kommt vom Boden
-//   (ground_height_objects_488fd0 STTA 0x488fd0).
+//   Gesteuert wird in der Ebene (Beweger +0x7c Bit 0 beim Anlegen gesetzt); die Höhe kommt nach den Teilschritten vom
+//   Boden (ground_height_objects_488fd0 STTA 0x488fd0, Aufruf 0x49e527): Gitter und nur die Weltobjekte, die der
+//   Knoten der Region unter der Einheit nennt (world/ground_height.h, set_object_ground).
+// - Region unter der Einheit (Beweger +0x9c): Der Wandtest fn_49fc60 reicht den Knoten über die Portale weiter. Hier
+//   gilt die bisherige Region, solange sie die Einheit enthält, dann eine Nachbarregion über ein Portal, erst dann die
+//   Suche nach der Höhe (find_entry_containing_point_488dc0).
 // - Halt: speed_sq_below_limit_4e83a0 STTA 0x4e83a0 (C1M1A "Player stopped") prüft das Quadrat der Geschwindigkeit
 //   gegen 0,125 (0x55c55c). Darunter gilt die Einheit als stehend; das System meldet UnitStopped, sobald eine Einheit
 //   nach einer Bewegung darunter fällt.
@@ -38,17 +42,27 @@
 //   0x432068) weichen niemandem, der leichter ist. "Gegner" ist die Maske aus Antwort 0x123 (Deutung vermutet).
 // - Verdrängt im Stand (0x49d710, Zweig 0x49e08c): Der Beweger merkt sich den Platz (+0x7c Bit 0x80) und läuft zurück,
 //   sobald ihn niemand mehr berührt (node_list_rebuild_49cef0).
-// - Dieselbe Funktion schiebt außerdem von Hinderniskugeln des Wegnetzes weg (Typ-2-Knoten, steer_repel_accumulate_
-//   49ca20 STTA 0x49ca20) und lenkt um sie herum; das ist hier NICHT umgesetzt (Paket w9-trennen: nur Einheiten).
+//
+// Hinderniskugeln (Paket w10-wegnetz). object_steer_avoid_49cc60 holt außerdem den Schub der Kugeln des Wegnetzes
+// (nav/obstacles.h, jeder Beweger) und lenkt um sie herum; der Schub wird mit dem der Einheiten zur Lage addiert.
+// - Zwei und mehr Kugeln: Ausrichtung höchstens um Drehrate mal dt zur Schubrichtung drehen.
+// - Genau eine Kugel: Ausrichtung sofort quer zur Richtung n von der Kugelmitte zur um den Schub versetzten Einheit,
+//   Drehsinn nach cross(Schub, Ausrichtung): >= 0 ergibt (-n.y, n.x), sonst (n.y, -n.x). Die Seite liegt so von der
+//   Kugel weg.
+// - Der Betrag der Geschwindigkeit bleibt, sie zeigt entlang der neuen Ausrichtung.
+// Steuerblock 0x20 der Skripte (belegt, Kostenklasse): c1m7_enable_sigma5_4d1c00 schickt Nachricht 0x20 mit 4 an den
+// Beweger (Einheit +0xc8); in dessen Sprungtabelle 0x49e840 führt 0x20 nach L_49e774: Wert über 7 wird 4, dann nach
+// route +0x38 (höchste Kostenklasse der Wegsuche). 0x21 (L_49e766) liest sie.
 //
 // Bugs bekommen ihre Aufträge von der KI (ai/bug_ai) und laufen über dasselbe System. Einheiten mit UnitDead, Art
 // Structure oder Object bewegen sich nicht. Das System schreibt je Einheit position, yaw, velocity, state (nur
 // Idle/Moving), anim (nur Idle/Walk/Run), order (Ankunft, Stop) und die Zwischenbilder (unit.h, Tabelle im Kopf).
 //
 // Debug (docs/engine.md, Debug-Schnittstelle; liest nur, Entscheidung 13.13):
-//   orders                  je Einheit mit Auftrag, Bewegung oder Überlappung eine Zeile (Auftrag, Ziel, Fortschritt
-//   der
-//                           Route, Geschwindigkeit, Lage, nächster Nachbar mit Abstand und Summe der Radien)
+//   orders [all]            je Einheit mit Auftrag, Bewegung oder Überlappung eine Zeile (Auftrag, Ziel, Fortschritt
+//                           der Route, Geschwindigkeit, Lage, Knoten der Region, mit set_object_ground Gitterhöhe und
+//                           Zahl der Objekte, Hinderniskugel, nächster Nachbar mit Abstand und Summe der Radien); mit
+//                           all jede bewegliche Einheit
 //   path X,Y,Z X,Y,Z [KLASSE] [BREITE]
 //                           Wegsuche auf dem geladenen Netz wie fn_48b3c0 (Regionen, Knoten, Länge, Kosten)
 #pragma once
@@ -71,12 +85,24 @@
 #include <unordered_map>
 #include <vector>
 
+namespace restta::world {
+class World;
+}
+
 namespace restta::mission {
 
 // Grenze "steht" im Quadrat der Geschwindigkeit (0x55c55c, speed_sq_below_limit_4e83a0).
 inline constexpr float kStoppedSpeedSq = 0.125f;
 // Umrechnung SPD (km/h) in m/s (0x55c4a0 = 0x3e8e38e4, uniman_create_unit_497420).
 inline constexpr float kSpeedFromSpd = 0.2777778f;
+// Höchste Kostenklasse, die Nachricht 0x20 annimmt; größere Werte werden zu kCostClassFallback (L_49e774).
+inline constexpr uint32_t kMaxCostClassSetting = 7;
+inline constexpr uint32_t kCostClassFallback = 4;
+// So viele Teilschritte nach der letzten Berührung einer Hinderniskugel prüft die Fahrt die Wände (eigene Zahl).
+inline constexpr int kAvoidMemory = 30;
+// So viele Teilschritte ohne Fortschritt vor einer Kugel, die das Ziel verdeckt, dann gilt der Befehl als ausgeführt
+// (eigene Zahl).
+inline constexpr int kObstacleStallSteps = 90;
 // Stufenhöhe, ab der set_ground_below nach unten sucht (Integration Welle 9, vermutet; höhere Kanten steigt keine
 // Einheit in einem Teilschritt hinauf).
 inline constexpr float kStepUp = 1.0f;
@@ -106,6 +132,7 @@ struct MoveParams {
     float mass = 85.0f;  // MASS (Einheit +0x9c)
     bool avoids = true;  // weicht anderen (Typflags 0x80000 und 0x200000)
     bool pushes = true;  // schiebt andere (Typflags 0x80000, 0x400000 und 0x40000000)
+    bool mover = true;   // hat einen Beweger und lenkt um Hinderniskugeln (Typflag 0x80000)
 };
 
 // Werte aus dem Satz des Typs wie 0x497420. speed: SPD der Einheit (im Original +0x90 der Einheit, kann vom Typ
@@ -128,6 +155,9 @@ struct Mover {
     vec3 velocity;          // +0x34
     vec3 heading{1, 0, 0};  // +0x54, Länge 1
 };
+// Lenken um die Hinderniskugeln (object_steer_avoid_49cc60, Kopf oben). count Kugeln mit dem Schub push; centre ist die
+// Mitte der einzigen Kugel, pos die Lage der Einheit vor dem Schub.
+void steer_around(Mover& m, vec3 pos, int count, vec3 push, vec3 centre, const MoveParams& p, float dt);
 // object_steer_toward_49c720.
 void steer_toward(Mover& m, vec3 pos, vec3 target, const MoveParams& p, float dt);
 // object_steer_arrive_49c880 (Bremsweg brake; brake <= 0 wie steer_toward).
@@ -163,6 +193,10 @@ struct UnitMove {
     vec3 left_at;                 // Lage nach dem letzten Tick (setzt jemand anders die Einheit, verfällt home)
     float best_distance = 1e30f;  // kleinster Abstand zum Ziel seit dem Befehl
     int stall = 0;                // Ticks ohne Fortschritt an einer stehenden Einheit
+    // Hinderniskugeln
+    int avoiding = 0;  // Teilschritte seit der letzten Berührung, abwärts gezählt (kAvoidMemory)
+    int orbit = 0;     // Teilschritte ohne Fortschritt vor einer Kugel, die das Ziel verdeckt
+    float orbit_best = 1e30f;
 };
 
 class MovementSystem {
@@ -202,8 +236,13 @@ public:
     // Integration Welle 9 (Befund w9-c1m6, Tunnel in C1M7): Boden je Teilschritt von der Lage plus kStepUp nach unten
     // statt der höchsten Fläche an (x, y); ohne Quelle gilt GroundFn.
     void set_ground_below(GroundBelowFn fn) { ground_below_ = std::move(fn); }
-    // Höchste Kostenklasse der Wegsuche einer Einheit (route +0x38) überschreiben, z. B. Steuerblock 0x20 der Skripte
-    // (C1M7 Sigma 5: 0x20 mit 4, Wirkung vermutet). Gilt sofort und für spätere Aufträge.
+    // Bodenhöhe wie das Original (ground_height_objects_488fd0): je Region die Weltobjekte der F-Zeilen ihres Knotens,
+    // sonst das Gitter. world muss geladen sein und so lange leben wie das System. Geht vor set_ground_below und der
+    // GroundFn des Konstruktors; nullptr schaltet zurück.
+    void set_object_ground(const world::World* world);
+    // Höchste Kostenklasse der Wegsuche einer Einheit (route +0x38) setzen: Steuerblock 0x20 der Skripte (Kopf oben,
+    // C1M7 Sigma 5 mit 4). Werte über kMaxCostClassSetting werden kCostClassFallback. Gilt sofort und für spätere
+    // Aufträge.
     void set_max_cost_class(game::units::UnitId id, uint32_t cls);
 
     // Phase A: Aufträge übernehmen, Routen bauen, je Einheit bewegen, Ereignisse UnitArrived und UnitStopped.
@@ -240,9 +279,22 @@ private:
     std::vector<vec3> fit_slots(vec3 point, const std::vector<std::optional<vec3>>& wanted,
                                 const std::vector<float>& radii) const;
     bool walkable(vec3 from, vec3 to) const;
+    // Versatz anwenden, an Wänden entlang gleitend (fn_49fc60). Rückgabe: der ausgeführte Versatz.
+    vec3 shift(game::units::Unit& u, const UnitMove& m, vec3 step) const;
+    // Wie shift für den eigenen Fahrschritt: klemmt er in einer Ecke, zur Seite ausweichen.
+    vec3 drive_step(game::units::Unit& u, const UnitMove& m, vec3 step) const;
+    // Region unter der Einheit (Kopf oben); kNoIndex ohne Netz oder ohne je eine Region.
+    nav::RegionIndex region_under(const UnitMove& m, vec3 pos) const;
+    void settle_ground(game::units::Unit& u, const UnitMove& m) const;
+    // Hinderniskugeln: Veto, Lenken (nur in Fahrt) und Schub für diesen Teilschritt.
+    vec3 avoid_obstacles(const Body& self, float dt);
+    // Verdeckt eine Kugel das Ziel und ist die Einheit so nah, wie es geht? Dann anhalten wie am besetzten Ziel.
+    bool hold_before_obstacle(const Body& self, game::EventQueue& events);
+    // Steht an p (Radius radius) eine Hinderniskugel im Weg dieser Einheit?
+    bool inside_obstacle(const game::units::Unit& u, vec3 p) const;
     // Am besetzten Ziel anlehnen statt weiterzuschieben; true, wenn die Einheit in diesem Schritt nicht steuert.
     bool hold_at_occupied_target(const Body& self, game::EventQueue& events, float dt);
-    void separate(const Body& self);
+    void separate(const Body& self, float dt);
     void finish_route(game::units::Unit& u, UnitMove& m, game::EventQueue& events);
     void step_unit(const Body& self, game::EventQueue& events, float dt);
     void finish_unit(game::units::Unit& u, UnitMove& m, game::EventQueue& events, uint64_t tick, vec3 old_pos,
@@ -258,6 +310,8 @@ private:
     HoldFn hold_fn_;
     RangeFn range_fn_;
     GroundBelowFn ground_below_;
+    const world::World* world_ = nullptr;                           // set_object_ground
+    std::vector<std::vector<uint32_t>> region_objects_;             // je Region die Instanzen der F-Zeilen
     std::unordered_map<game::units::UnitId, uint32_t> cost_class_;  // set_max_cost_class
     nav::LineOfSight los_;
     nav::PathSearch search_;

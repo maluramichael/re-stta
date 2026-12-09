@@ -2,6 +2,8 @@
 
 #include "core/log.h"
 #include "core/text.h"
+#include "nav/obstacles.h"
+#include "world/ground_height.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,6 +25,10 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr float kGoldenAngle = 2.39996323f;  // verteilt die Ausweichrichtungen von Einheiten auf einem Punkt
 // Ringe der Platzsuche um den Befehlspunkt (reicht für kFormationGroupMax und enge Gänge).
 constexpr int kSpotRings = 24;
+// Weiter als so weit seit dem letzten Tick versetzt (Skript, Sequenz): Region neu nach der Höhe suchen.
+constexpr float kMovedByOthers = 1.0f;
+// Spielraum, in dem eine Einheit vor einer Kugel über dem Ziel als so nah wie möglich gilt (eigene Zahl).
+constexpr float kObstacleReach = 0.5f;
 
 // Folgen: neues Ziel, wenn sich das verfolgte Ziel um mehr als so viele Ankunftsradien entfernt hat, spätestens alle
 // kFollowTicks Ticks (eigene Regel, das Original folgt über die KI; Annahme).
@@ -115,6 +121,7 @@ MoveParams move_params_from_attr(const game::units::AttrRecord& rec, float spd) 
     const bool mover = (rec.flags & kTypeFlagMover) != 0;
     p.avoids = mover && (rec.flags & kTypeFlagAvoids) != 0;
     p.pushes = mover && (rec.flags & kTypeFlagObstacle) != 0 && (rec.flags & kTypeFlagPushes) != 0;
+    p.mover = mover;
     return p;
 }
 
@@ -235,6 +242,23 @@ void decay_velocity(Mover& m, const MoveParams& p, float dt) {
     m.velocity = m.velocity * (nl / len);
 }
 
+void steer_around(Mover& m, vec3 pos, int count, vec3 push, vec3 centre, const MoveParams& p, float dt) {
+    if (count <= 0) return;
+    const float speed = plane_len(m.velocity);
+    vec3 heading = m.heading;
+    if (count >= 2) {
+        heading = rotate_toward(m.heading, normalize_plane(push), dt * p.turn_rate);
+    } else {
+        const vec3 n = normalize_plane(vec3{pos.x - centre.x + push.x, pos.y - centre.y + push.y, 0.0f});
+        if (n.x == 0.0f && n.y == 0.0f) return;
+        // cross(Schub, Ausrichtung) = Anteil des Schubs quer zur Fahrt, mit Vorzeichen (0x49cdba).
+        const bool left = push.x * m.heading.y - push.y * m.heading.x >= 0.0f;
+        heading = left ? vec3{-n.y, n.x, 0.0f} : vec3{n.y, -n.x, 0.0f};
+    }
+    m.heading = heading;
+    m.velocity = vec3{speed * heading.x, speed * heading.y, 0.0f};
+}
+
 // ---------------------------------------------------------------- System
 
 MovementSystem::MovementSystem(const nav::NavMesh* mesh, GroundFn ground, const ai::FormationFile* formations)
@@ -249,7 +273,7 @@ MovementSystem::MovementSystem(const nav::NavMesh* mesh, GroundFn ground, const 
 
 void MovementSystem::register_debug(debug::Registry& reg) {
     reg_orders_ = debug::Registration(
-        reg, reg.add("orders", "orders: Aufträge und Bewegung der Einheiten (Ziel, Route, Geschwindigkeit)",
+        reg, reg.add("orders", "orders [all]: Aufträge und Bewegung der Einheiten (Ziel, Route, Boden, Nachbar)",
                      [this](const debug::Args& a, debug::Output& out) { return debug_orders(a, out); }));
     reg_path_ = debug::Registration(
         reg, reg.add("path", "path X,Y,Z X,Y,Z [KLASSE] [BREITE]: Wegsuche auf dem Wegnetz (Regionen, Länge)",
@@ -261,7 +285,24 @@ const UnitMove* MovementSystem::state(UnitId id) const {
     return it == moves_.end() ? nullptr : &it->second;
 }
 
+void MovementSystem::set_object_ground(const world::World* world) {
+    world_ = world;
+    region_objects_.clear();
+    if (!world_ || !mesh_) return;
+    const world::InstanceNames names(world_->map());
+    region_objects_.resize(mesh_->regions().size());
+    size_t named = 0, found = 0;
+    for (size_t r = 0; r < region_objects_.size(); ++r) {
+        const nav::NavNode& node = mesh_->node(mesh_->region(static_cast<nav::RegionIndex>(r)).node);
+        region_objects_[r] = names.resolve(node.objects);
+        named += node.objects.size();
+        found += region_objects_[r].size();
+    }
+    log::info("Bewegung: Bodenhöhe nach den Wegnetzknoten, %zu von %zu Objekten der F-Zeilen gefunden", found, named);
+}
+
 void MovementSystem::set_max_cost_class(UnitId id, uint32_t cls) {
+    if (cls > kMaxCostClassSetting) cls = kCostClassFallback;  // L_49e774
     cost_class_[id] = cls;
     if (const auto it = moves_.find(id); it != moves_.end()) it->second.params.max_cost_class = cls;
 }
@@ -299,8 +340,9 @@ void MovementSystem::build_route(const Unit& u, UnitMove& m) {
         m.straight = true;
         return;
     }
-    std::optional<nav::RegionIndex> rs = mesh_->region_at(u.position);
-    if (!rs && m.region != nav::kNoIndex) rs = m.region;
+    const nav::RegionIndex under = region_under(m, u.position);
+    const std::optional<nav::RegionIndex> rs =
+        under != nav::kNoIndex ? std::optional<nav::RegionIndex>(under) : std::nullopt;
     const std::optional<nav::RegionIndex> rg = mesh_->region_at(m.target);
     if (!rs || !rg) {
         // ABWEICHUNG: Steht die Einheit oder das Ziel außerhalb des Wegnetzes, bewegt sich die Einheit im Original
@@ -337,6 +379,8 @@ void MovementSystem::start_move(Unit& u, UnitMove& m, vec3 target, vec3 facing) 
     m.home.reset();
     m.best_distance = 1e30f;
     m.stall = 0;
+    m.orbit = 0;
+    m.orbit_best = 1e30f;
     m.params = params_for(u);
     build_route(u, m);
     if (m.no_path) {
@@ -402,6 +446,8 @@ void MovementSystem::take_orders(game::units::UnitList& units, uint64_t tick) {
             m.mover.heading = vec3{std::cos(u.yaw), std::sin(u.yaw), 0.0f};
             m.mover.velocity = vec3{u.velocity.x, u.velocity.y, 0.0f};
             m.params = params_for(u);
+        } else if (game::units::distance_xy(u.position, m.left_at) > kMovedByOthers) {
+            m.region = nav::kNoIndex;
         }
         const bool changed = fresh ? u.order.kind != OrderKind::None
                                    : u.order.serial != m.serial || u.order.kind != m.kind ||
@@ -648,7 +694,156 @@ bool MovementSystem::hold_at_occupied_target(const Body& self, game::EventQueue&
     return true;
 }
 
-void MovementSystem::separate(const Body& self) {
+vec3 MovementSystem::shift(Unit& u, const UnitMove& m, vec3 step) const {
+    const vec3 p = u.position;
+    const auto fits = [&](vec3 v) { return walkable(p, vec3{p.x + v.x, p.y + v.y, p.z}); };
+    if (!fits(step)) {
+        // Der Wandtest fn_49fc60 gleitet an der Wand entlang: den Anteil in Richtung einer Wand der eigenen Region
+        // nehmen, den längsten, der passt.
+        vec3 best;
+        float best_len = 0.0f;
+        if (mesh_ && m.region != nav::kNoIndex) {
+            const nav::NavRegion& r = mesh_->region(m.region);
+            for (size_t i = 0; i < r.edges.size(); ++i) {
+                if (r.edges[i].portal()) continue;
+                const vec3 a = mesh_->node(r.corners[(i + r.corners.size() - 1) % r.corners.size()]).pos;
+                const vec3 b = mesh_->node(r.corners[i]).pos;
+                const vec3 e = normalize_plane(vec3{b.x - a.x, b.y - a.y, 0.0f});
+                const float along = step.x * e.x + step.y * e.y;
+                const vec3 v{e.x * along, e.y * along, 0.0f};
+                if (std::fabs(along) > best_len && fits(v)) {
+                    best = v;
+                    best_len = std::fabs(along);
+                }
+            }
+        }
+        if (best_len == 0.0f) {
+            for (const vec3 v : {vec3{step.x, 0.0f, 0.0f}, vec3{0.0f, step.y, 0.0f}}) {
+                if (!fits(v)) continue;
+                best = v;
+                break;
+            }
+        }
+        step = best;
+    }
+    u.position.x += step.x;
+    u.position.y += step.y;
+    return step;
+}
+
+vec3 MovementSystem::drive_step(Unit& u, const UnitMove& m, vec3 step) const {
+    const vec3 done = shift(u, m, step);
+    if (done.x != 0.0f || done.y != 0.0f) return done;
+    // In einer Ecke gefangen: die kleinste Drehung des Schritts, die passt (der Wandtest lenkt im Original auch die
+    // Ausrichtung um, 0x49dea2).
+    for (const float angle : {0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f}) {
+        const float c = std::cos(angle * kPi), s = std::sin(angle * kPi);
+        const vec3 v{step.x * c - step.y * s, step.x * s + step.y * c, 0.0f};
+        if (!walkable(u.position, vec3{u.position.x + v.x, u.position.y + v.y, u.position.z})) continue;
+        u.position.x += v.x;
+        u.position.y += v.y;
+        return v;
+    }
+    return vec3{};
+}
+
+nav::RegionIndex MovementSystem::region_under(const UnitMove& m, vec3 pos) const {
+    if (!mesh_) return nav::kNoIndex;
+    if (m.region != nav::kNoIndex) {
+        const auto close = [&](nav::RegionIndex r) {
+            return mesh_->region_contains(r, pos) && mesh_->region_z_distance(r, pos.z) <= nav::NavMesh::kTraceZWindow;
+        };
+        if (close(m.region)) return m.region;
+        nav::RegionIndex best = nav::kNoIndex;
+        float best_z = 0.0f;
+        for (const nav::RegionEdge& e : mesh_->region(m.region).edges) {
+            if (!e.portal()) continue;
+            const nav::RegionIndex r = mesh_->node(e.neighbor).region;
+            if (r == nav::kNoIndex || !close(r)) continue;
+            const float z = mesh_->region_z_distance(r, pos.z);
+            if (best == nav::kNoIndex || z < best_z) {
+                best = r;
+                best_z = z;
+            }
+        }
+        if (best != nav::kNoIndex) return best;
+    }
+    if (const std::optional<nav::RegionIndex> r = mesh_->region_at(pos)) return *r;
+    return m.region;  // außerhalb des Netzes: die letzte behalten (Beweger +0x9c)
+}
+
+void MovementSystem::settle_ground(Unit& u, const UnitMove& m) const {
+    std::optional<float> z;
+    if (world_) {
+        std::span<const uint32_t> objects;
+        if (m.region < region_objects_.size()) objects = region_objects_[m.region];
+        z = world::ground_height_objects(*world_, objects, u.position.x, u.position.y);
+    } else if (ground_below_) {
+        z = ground_below_(u.position.x, u.position.y, u.position.z + kStepUp);
+    } else if (ground_) {
+        z = ground_(u.position.x, u.position.y);
+    }
+    if (z) u.position.z = *z;
+}
+
+vec3 MovementSystem::avoid_obstacles(const Body& self, float dt) {
+    Unit& u = *self.unit;
+    UnitMove& m = *self.move;
+    if (m.avoiding > 0) --m.avoiding;
+    // Veto 0x30: Soldaten nicht verladen oder sterbend; Skripteinheiten lenkt wie beim Trennen nichts.
+    if (!mesh_ || !m.params.mover || !tangible(u) || u.has(game::units::UnitScripted)) return vec3{};
+    const nav::ObstacleRepel r = nav::obstacle_repel(*mesh_, u.position, u.radius, u.kind == UnitKind::Bug);
+    if (r.count == 0) return vec3{};
+    m.avoiding = kAvoidMemory;
+    // ABWEICHUNG: Im Stand nur der Schub. Das Original dreht auch eine stehende Einheit quer zur Kugel, hier gehört
+    // ihre Richtung dann den Waffen.
+    if (plane_len(m.mover.velocity) > 0.0f)
+        steer_around(m.mover, u.position, r.count, r.push, mesh_->node(r.last).pos, m.params, dt);
+    return r.push;
+}
+
+bool MovementSystem::inside_obstacle(const Unit& u, vec3 p) const {
+    if (!mesh_) return false;
+    return nav::obstacle_repel(*mesh_, p, u.radius, u.kind == UnitKind::Bug).count > 0;
+}
+
+bool MovementSystem::hold_before_obstacle(const Body& self, game::EventQueue& events) {
+    Unit& u = *self.unit;
+    UnitMove& m = *self.move;
+    if (!mesh_ || m.avoiding == 0 || !m.params.mover || !tangible(u) || u.has(game::units::UnitScripted)) return false;
+    const float remaining = game::units::distance_xy(u.position, m.target);
+    for (const nav::NodeIndex n : nav::obstacles_in_range(*mesh_, u.position, u.radius + kObstacleReach)) {
+        const nav::NavNode& node = mesh_->node(n);
+        if (u.kind == UnitKind::Bug && nav::bugs_ignore_obstacle(node)) continue;
+        // So tief liegt das Ziel in der Kugel (samt Hüllkreis der Einheit): näher kommt sie nicht.
+        const float dx = m.target.x - node.pos.x, dy = m.target.y - node.pos.y, dz = u.position.z - node.pos.z;
+        const float covered = node.radius + u.radius - std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (covered <= m.params.follow.arrive_radius) continue;
+        if (remaining < m.orbit_best - 0.1f) {
+            m.orbit_best = remaining;
+            m.orbit = 0;
+        } else {
+            ++m.orbit;
+        }
+        if (remaining > covered + m.params.follow.arrive_radius + kObstacleReach && m.orbit < kObstacleStallSteps)
+            return false;
+        // ABWEICHUNG: Das Original kreist um die Kugel, solange der Auftrag das Ziel in ihr nennt.
+        m.mover.velocity = vec3{};
+        if (m.returning) {
+            m.active = false;
+            m.returning = false;
+            m.route = nav::Route{};
+        } else if (u.order.kind == OrderKind::Move && u.kind != UnitKind::Bug) {
+            finish_route(u, m, events);
+        } else {
+            m.blocked = true;  // Folgen oder Bug: Auftrag bleibt
+        }
+        return true;
+    }
+    return false;
+}
+
+void MovementSystem::separate(const Body& self, float dt) {
     Unit& u = *self.unit;
     UnitMove& m = *self.move;
     vec3 push;
@@ -664,25 +859,24 @@ void MovementSystem::separate(const Body& self) {
             by_passer = by_passer || (o.move->active && !o.move->blocked);
         }
     }
+    // Die Kugeln des Wegnetzes an derselben Lage; beide Schübe gehen zusammen zur Lage (0x49d710).
+    const vec3 obstacle = avoid_obstacles(self, dt);
+    const vec3 total = push + obstacle;
     if (pushed) {
         // ABWEICHUNG: Merken nur bei Verdrängung durch eine fahrende Einheit; das Original merkt sich auch den Platz im
         // Gedränge und läuft dann dorthin zurück, wo die anderen noch stehen.
+        // ABWEICHUNG: Schübe der Kugeln merken keinen Platz, sonst liefe die Einheit in die Kugel zurück.
         if (by_passer && !m.active && !m.home) m.home = u.position;
-        // Wandtest: Im Original gleitet der Beweger an der Wand (fn_49fc60); hier der volle Schub, sonst nur eine
-        // Achse.
-        const vec3 p = u.position;
-        for (const vec3 step : {push, vec3{push.x, 0.0f, 0.0f}, vec3{0.0f, push.y, 0.0f}}) {
-            if (!walkable(p, vec3{p.x + step.x, p.y + step.y, p.z})) continue;
-            u.position.x += step.x;
-            u.position.y += step.y;
-            break;
-        }
-        return;
     }
-    if (!m.home || m.active) return;
+    if (total.x != 0.0f || total.y != 0.0f) shift(u, m, total);
+    if (pushed || !m.home || m.active) return;
     // Niemand berührt sie mehr: zurück an den gemerkten Platz (0x49e08c, node_list_rebuild_49cef0).
     const vec3 home = *m.home;
     if (game::units::distance_xy(u.position, home) < m.params.follow.arrive_radius) {
+        m.home.reset();
+        return;
+    }
+    if (inside_obstacle(u, home)) {
         m.home.reset();
         return;
     }
@@ -697,13 +891,11 @@ void MovementSystem::separate(const Body& self) {
 void MovementSystem::step_unit(const Body& self, game::EventQueue& events, float dt) {
     Unit& u = *self.unit;
     UnitMove& m = *self.move;
-    if (mesh_) {
-        if (const std::optional<nav::RegionIndex> r = mesh_->region_at(u.position)) m.region = *r;
-    }
+    m.region = region_under(m, u.position);
     if (m.active && m.kind == OrderKind::Move && hold_fn_ && hold_fn_(u)) {
         // zum Kämpfen angehalten (dispatch_by_mode64_429e90): ausrollen, Auftrag bleibt
         decay_velocity(m.mover, m.params, dt);
-    } else if (m.active && hold_at_occupied_target(self, events, dt)) {
+    } else if (m.active && (hold_at_occupied_target(self, events, dt) || hold_before_obstacle(self, events))) {
         // angelehnt: nicht steuern
     } else if (m.active) {
         nav::FollowStep s;
@@ -762,15 +954,22 @@ void MovementSystem::step_unit(const Body& self, game::EventQueue& events, float
     } else {
         decay_velocity(m.mover, m.params, dt);
     }
-    u.position.x += m.mover.velocity.x * dt;
-    u.position.y += m.mover.velocity.y * dt;
-    separate(self);
-    if (ground_below_) {
-        if (const std::optional<float> z = ground_below_(u.position.x, u.position.y, u.position.z + kStepUp))
-            u.position.z = *z;
-    } else if (ground_) {
-        if (const std::optional<float> z = ground_(u.position.x, u.position.y)) u.position.z = *z;
+    const vec3 step{m.mover.velocity.x * dt, m.mover.velocity.y * dt, 0.0f};
+    if (m.avoiding > 0 && (step.x != 0.0f || step.y != 0.0f)) {
+        // Um eine Kugel herum verlässt die Fahrt die Route: nicht durch die Wand, und die Ausrichtung folgt dem
+        // Gleiten. ABWEICHUNG: Das Original prüft jeden Schritt (fn_49fc60), hier nur nach einer Berührung.
+        const vec3 done = drive_step(u, m, step);
+        if (!(done == step) && (done.x != 0.0f || done.y != 0.0f)) {
+            const float speed = plane_len(m.mover.velocity);
+            m.mover.heading = normalize_plane(done);
+            m.mover.velocity = m.mover.heading * speed;
+        }
+    } else {
+        u.position.x += step.x;
+        u.position.y += step.y;
     }
+    separate(self, dt);
+    m.region = region_under(m, u.position);
     // object_heading_from_velocity_49c650: Ausrichtung aus der Geschwindigkeit, wenn sie nicht 0 ist.
     const vec3 h = normalize_plane(m.mover.velocity);
     if (h.x != 0.0f || h.y != 0.0f) m.mover.heading = h;
@@ -833,6 +1032,7 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
         steps.start(time.seconds_avg);
         double dt = 0.0, inv = 0.0;
         while (steps.next(dt, inv)) step_unit(b, events, static_cast<float>(dt));
+        settle_ground(u, m);  // einmal je Bild nach den Teilschritten (0x49e527)
         finish_unit(u, m, events, tick, old_pos, old_yaw);
         m.left_at = u.position;
     }
@@ -848,7 +1048,8 @@ void MovementSystem::tick(game::units::UnitList& units, game::EventQueue& events
 // ---------------------------------------------------------------- Debug
 
 debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Output& out) const {
-    (void)args;
+    const bool all = args.size() > 0 && args[0] == "all";
+    if (args.size() > 0 && !all) return debug::Outcome::failed("Aufruf: orders [all]");
     if (!units_) {
         out.line("einheiten: 0 (noch kein Tick)");
         return debug::Outcome::done();
@@ -872,8 +1073,8 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
             });
         }
         const bool overlap = near && near_d < u.radius + near->radius - kContactSlack;
-        if (u.order.kind == OrderKind::None && speed * speed < kStoppedSpeedSq && !(m && (m->active || m->no_path)) &&
-            !overlap)
+        if (!(all && movable(u)) && u.order.kind == OrderKind::None && speed * speed < kStoppedSpeedSq &&
+            !(m && (m->active || m->no_path)) && !overlap)
             return;
         ++shown;
         char buf[512];
@@ -899,6 +1100,14 @@ debug::Outcome MovementSystem::debug_orders(const debug::Args& args, debug::Outp
         if (m && m->returning) add(", rückweg");
         add(", v %.2f m/s, lage %.2f,%.2f,%.2f", static_cast<double>(speed), static_cast<double>(u.position.x),
             static_cast<double>(u.position.y), static_cast<double>(u.position.z));
+        if (m && mesh_ && m->region != nav::kNoIndex) add(", knoten %d", mesh_->node(mesh_->region(m->region).node).id);
+        if (m && world_) {
+            if (const std::optional<float> g = world_->heightfield().height_at(u.position.x, u.position.y))
+                add(", gitter %.2f", static_cast<double>(*g));
+            if (m->region < region_objects_.size() && !region_objects_[m->region].empty())
+                add(", objekte %zu", region_objects_[m->region].size());
+        }
+        if (m && m->avoiding > 0) add(", kugel");
         if (near)
             add(", nachbar %u %.2f m (radien %.2f)", near->id, static_cast<double>(near_d),
                 static_cast<double>(u.radius + near->radius));
