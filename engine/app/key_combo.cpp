@@ -45,6 +45,7 @@ std::vector<TimedKeyEvent> key_combo_events(const KeyCombo& combo, int hold) {
         return e;
     };
     const uint64_t release = static_cast<uint64_t>(hold < 1 ? 1 : hold);
+    out.reserve((combo.modifiers.size() * 2) + 2);
     for (const Key m : combo.modifiers) out.push_back({0, event(platform::EventType::KeyDown, m)});
     out.push_back({0, event(platform::EventType::KeyDown, combo.key)});
     out.push_back({release, event(platform::EventType::KeyUp, combo.key)});
