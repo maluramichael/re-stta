@@ -388,11 +388,11 @@ Welt `earthish`, Sektor 53, Skriptklasse 18.
 1. 30 s nach dem Sperren der Zone `MDoor` kommt Munroes Schiff; das Team muss höchstens 10 m neben Munroe stehen: Dialog, Munroe und drei Kameraleute gehören dann zum Team (`c2m4.cpp:408-421`, `:371-383`).
 2. Ein Pionier an `SS3` repariert den Generator (10 s) (`c2m4.cpp:424-433`, `:539-552`). Das Loch im Flugfeld (`4_2`) muss vor SS1 fallen (`:566-575`).
 3. Munroe ≤ 10 m an der Funkstation, dann Sequenz `SS5`, 60 s, Dialog (`c2m4.cpp:451-465`). Solange Munroe in der Funkstation ist, ist er nicht wählbar (`:466-472`).
-4. Sechs Höfe mit Baken: ein Soldat des Teams am Knoten `HPadNe` (`HPad1e` bis `HPad6e`) aktiviert die Bake; nach 10 s landet ein Schiff, die Siedler laufen selbst ins Haus. Hof 3 zuerst: Munroe höchstens 20 m an der Bake (Dialog SS8) (`c2m4.cpp:215-283`, `:326-349`, `:226-247`). Die Fotostellen der Kameraleute sind nur Kommentare, kein Ziel (`:554-564`).
+4. Sechs Höfe mit Baken: ein Soldat des Teams am Knoten `HPadNe` (`HPad1e` bis `HPad6e`) aktiviert die Bake, fünf davon löst der Spieler aus, die Bake von Hof 3 setzt das Skript im Zustand 5 selbst (`c2m4.cpp:481`). Nach 10 s beginnt die Anflugsequenz, mit ihrem Ende gilt das Schiff als gelandet, 2 s später öffnet die Tür; die Siedler laufen selbst ins Haus. Hof 3 zuerst: Munroe höchstens 20 m an der Bake (Dialog SS8) (`c2m4.cpp:215-283`, `:326-349`, `:226-247`). Die Fotostellen der Kameraleute sind nur Kommentare, kein Ziel (`:554-564`).
 5. Wellen: 1 (20 s nach Zustand 4), 2 (60 s nach der Funkstation), 3 (nach den Baken); keine Pflicht, Löcher zu zerstören.
 6. Zone `RDoor` aktiv nach Dialog SS9; Rückholung rufen; 7 s nach dem Abflug Sieg (`c2m4.cpp:688-696`, `:520-530`).
 
-**Gefahren und Verluste.** Munroe tot, oder der letzte Pionier tot vor der Generatorreparatur: verloren (`c2m4.cpp:579-584`, `:613-622`). **Der Tod von Siedlern verliert nicht** (Kommentar "ORIGINAL", `:603-605`).
+**Gefahren und Verluste.** Munroe tot, oder der letzte Pionier tot vor der Generatorreparatur: verloren (`c2m4.cpp:579-584`, `:613-622`). **Der Tod von Siedlern und Kameraleuten verliert nicht**; die Locale-Zeile 0x308 ("failed to protect the settlers") liegt vor, das Skript nutzt sie nicht (Kommentar "ORIGINAL", `:585-611`, `c2m4_table.cpp:63-65`).
 
 **Spezialaktionen.** Baken: nur hinlaufen (Marsch, M); Rückholung Strg+R.
 
