@@ -27,7 +27,7 @@ Stand der Analyse: `master` bei `7975c38` (Engine, Wellen 1 bis 9 und Vorbereitu
 | Schritt | Heute | Beleg | Lücke |
 |---|---|---|---|
 | Launcher starten, Spiel starten | Der Launcher legt `restta.exe` an (Knopf Play, `-play`); Schalter des Laufs stehen im Launcher | `engine/launcher/launcher.cpp:208` (`play`), `:240` (`CreateProcessA`), `:56` (`kEngineExe`) | Kein Test startet den Launcher und die Engine nacheinander; die Route beginnt in der Engine |
-| Intro-Filme | Fallen weg: kein Indeo-5-Dekoder (Entscheidung 13.26) | `docs/engine.md:1465`, `README.md:72` | Kein Schritt nötig; die Engine zeigt kein Video, der Abspann ist ein Film im Original (offen, Abschnitt 4 ENDGAME) |
+| Intro-Filme | Fallen weg: kein Indeo-5-Dekoder (Entscheidung 13.26) | `docs/engine.md:1465`, `README.md:72` | Kein Schritt nötig; die Engine zeigt kein Video. Der Abspann ist **kein Film** (die Exe kennt nur drei Pfade mit ".avi", `fmv/` hat nur diese drei): Endsequenz und Namensliste laufen in der Engine (Abschnitt ENDGAME in `docs/engine.md`) |
 | Hauptmenü, neue Kampagne | `click NewGame`, Name des Leutnants über `click 0x19` und Tasten, `click NP_OK` | `tools/restta-scripts/kampagne-c1.txt:16-32` | `0x19` ist die Nummer des Eingabefelds, kein sichtbarer Name; der Zugname kommt aus dem Abzeichen (Vorgabe) |
 | Zug anlegen (Profil) | Platoon Setup: Reservist ziehen (`drag 395,40 395,366`), `click AutoSelect`, `click UnitEquip` | `kampagne-c1.txt:47-65` | Nur ein Ziehen, Ausrüstung nur über `SetDefaultWeapons` und `AutoSelect`; keine eigene Wahl der Gegenstände |
 | Übersicht und Besprechung | `click c5` (Übersicht), `click MissionBriefing`, `click LaunchTeam` | `kampagne-c1.txt:35-40`, `66-73` | Gut, solange die Klicknamen stimmen; Wartepunkte lesen internen Zustand (Abschnitt 4) |
@@ -35,7 +35,7 @@ Stand der Analyse: `master` bei `7975c38` (Engine, Wellen 1 bis 9 und Vorbereitu
 | Nachbesprechung | `key Space`, `click ExitDebrief` | `kampagne-c1.txt:88-95` | Läuft bis Kapitel 1 |
 | Speichern und Laden | `click LS_1`, Name per `key`, `click LS_SAVE_OK`, später `click LoadGame`, `LS_LOAD_OK` | `kampagne-c1.txt:131-170` | Nur einmal nach C1M3, nicht nach jedem Abschnitt (Handbuch 30 verlangt Ablegen und sofortiges Laden je Abschnitt) |
 | Kapitelwechsel | C1M7 nach C2M1: Besprechung C2M1 erreicht, kein Einsatz C2M1 gespielt | `kampagne-c1.txt:273-295` | Kapitel 2 und 3 fehlen im Lauf ganz |
-| Ende | `quit 0` nach der Besprechung C2M1 | `kampagne-c1.txt:295` | ENDGAME und Abspann fehlen (Abschnitt 4) |
+| Ende | `quit 0` nach der Besprechung C2M1 | `kampagne-c1.txt:295` | Strecke: `tests/playthrough/22_ende.route` (als `gap`, bis C3M7 gespielt wird): Übersicht, Endsequenz, Liste, Schlusstext, Hauptmenü |
 
 ## 3. Einsatz für Einsatz
 
@@ -64,7 +64,7 @@ Spalten: **Lauf** = was es auf `master` gibt (Beleg), **Hilfen** = was der Hilfe
 | C3M4, C3M5 | Unit-Tests `test_c3m4.cpp:82`, `test_c3m5.cpp:70`; keine Route | n/a | Consort-Bug begleiten und an der richtigen Stelle töten, Royal Warriors, Rückholung unter Zeitdruck |
 | C3M6 | Unit-Test `test_c3m6.cpp:59`; keine Route | n/a | Team in zwei Squads teilen (`select squad:N` ist da, `autopilot.h:10`), zehn Minuten Grenze |
 | C3M7 | Unit-Test `test_c3m7.cpp:66`; Niederlage "weniger Bomben als offene Punkte" und Nova-Bombe ohne Erzeuger (`docs/engine.md:1365`) | n/a | Mindestens sechs Nova-Bomben legen, Teleporter am Ende |
-| ENDGAME | **Kein Skript**: Klasse 0x1d ist im Original über `tables_register_all_51aa30` registriert (Endsequenz und Abspann), nicht über `tables_register_all_4ed8e0` (`docs/engine/architektur.md:395`, `:842`; `engine/mission/scripts/scripts.h:16-20`); die Engine lädt die Karte ohne Ziele (`architektur.md:382`); nach ENDGAME gibt es keinen nächsten Level (`engine/mission/level_table.cpp:23-25`) | n/a | Umsetzung der Klasse 0x1d (Welle 11 und folgende, `docs/engine/architektur.md:410`); der Abspann im Original läuft vermutlich als Film, die Engine hat keinen Dekoder (`docs/engine.md:1465`). Was als "Abspann" gelten soll, ist zu entscheiden |
+| ENDGAME | **Hat ein Skript** (berichtigt #3547): Klasse 0x1d ist über `tables_register_all_51aa30` registriert (Handler `0x4ecc50`, 0x48 Byte) und `fn_4edb00` findet sie; die Engine setzt sie um (`engine/mission/scripts/endgame.h`). Die frühere Angabe "Kein Skript" und "Abspann vermutlich ein Film" war falsch. Ablauf: Übersicht zeigt "Story" und "Time" des Levels und startet ENDGAME ohne Besprechung (`0x52b1c2`), Endsequenz `Export/SSE/theend/endseq.SSE` (83 s), Namensliste über einer Kreisfahrt der Kamera, Schlusstext (Locale-Zeile 1001), Sieg (0x924 mit 1), Hauptmenü (`game/flow.cpp`, letzter Eintrag der Leveltabelle) | n/a | Umgesetzt; Belege und Abweichungen im Kopf von `endgame.h` und im Abschnitt ENDGAME in `docs/engine.md` |
 
 Hinweis zu den Hilfen: Die Spalte rechnet mit dem Hilfenzähler dieses Zweigs (`help_counter.cpp`). Nicht gezählt sind bisher Hilfen, die in den Routen selbst stecken (Abschnitt 5).
 
@@ -147,7 +147,7 @@ Es gibt eine brauchbare Komplettlösung: das Walkthrough-PDF der Fan-Seite night
 | C3M5 | Keine Nukes; dem Consort folgen, am Hügel töten, dann schnell zur Rückholung (A, "Xenocide II") |
 | C3M6 | Zwei MISt, zwei Nukes, zehn Minuten; Team in zwei Squads, alle Plasma- und Brain-Bugs (A, "Xenocide III") |
 | C3M7 | MISt, Medic, Engineer, mindestens sechs Nova-Bomben, 60 Minuten; durch den Tunnel, Königin, Bomben einzeln an den Markierungen, Ambrose-Teleporter (A, "Xenocide IV") |
-| ENDGAME | Laut A nur die Endsequenz, wie ein normaler Einsatz geladen; keine weitere Quelle gefunden |
+| ENDGAME | Laut A nur die Endsequenz, wie ein normaler Einsatz geladen; keine weitere Quelle gefunden. Die Szene ist eine Skriptsequenz (`endseq.SSE`), danach läuft die Namensliste (Handler `0x4ecc50`); "THE END" ist der Story-Text von `missions/endgame/missiontext.eng` auf der Übersicht |
 | Training C1M1A bis D | Keine Quelle (A sagt, die Tutorials würden nicht behandelt) |
 
 ## 8. Aufgabenliste für die nächste Welle (priorisiert)
@@ -163,7 +163,7 @@ Aufwand: S = unter einem halben Tag eines Agenten, M = bis zwei Tage, L = mehrer
 7. **Ausrüstungsseite prüfen:** `AutoSelect` und Pflichtausrüstung je Einsatz (Fanggewehr C1M5, Flammenwerfer C2M1, Nova-Bomben und MISt in Kapitel 3) gegen die Besprechungen aller Einsätze. M.
 8. **Routen C2M1 bis C2M7** aus Walkthrough und Skripten, mit den Verben aus Punkt 6; Wanzenlöcher nach Datei-id (Welle 10, `w10-c2`). L.
 9. **Routen C3M1 bis C3M7**, dazu C3M3 und die Nova-Bombe (C3M1, C3M7) im echten Lauf. L.
-10. **ENDGAME und Abspann:** Klasse 0x1d (`tables_register_all_51aa30`) lesen und umsetzen; Entscheidung, was der Abspann ohne Videodekoder ist (Lauf endet an der Endsequenz oder der Film wird nachgebaut). L, Entscheidung nötig.
+10. **ERLEDIGT (#3547, Abschnitt ENDGAME in `docs/engine.md`) ENDGAME und Abspann:** Klasse 0x1d gelesen und umgesetzt (`engine/mission/scripts/endgame.*`, Anzeige `ui/ingame/end_view.*`); der Abspann ist kein Film, es braucht keinen Dekoder. Route `22_ende.route` (als `gap`, solange C3M7 nicht gespielt wird). Namen der Mitwirkenden stehen nur in der Exe und sind nicht im Repo (die Liste zeigt Überschriften, Zeilen der Namen bleiben leer). S.
 11. **ERLEDIGT als Entscheidung (52f7ef4, Abschnitt 13)** Training C1M1B bis D als Routen (oder Entscheidung, dass die Strecke bei C1M2 beginnt): Die Strecke beginnt bei C1M2, das Training ist optional; der Menüweg steht als Route in `tests/playthrough/training/`. Routen für C1M1A bis D bis zum Sieg fehlen (Aufwand in Abschnitt 13). S bis M.
 12. **Schaufenster abrunden:** Bildpause in `loop`/`tick_runner` nach der Regel aus Handbuch 31, sichtbare Probe von Fokus, Klick und Esc, Eintrag `stta` in `showcase.json` (mit `"dash": "--"`) und Hinweis in den Eingang des Playbooks, sobald eine Route ganz läuft; schwarzes Rückholboot und fehlende Gesichter beheben. M.
 

@@ -1,0 +1,20 @@
+# ENDGAME: nach dem Sieg in C3M7 und der Nachbesprechung steht die Übersicht mit dem Level ENDGAME; der Knopf der Übersicht
+# startet ihn ohne Besprechung. Der Abspann ist kein Film (die Exe kennt nur die drei Intro-Filme): die Endsequenz
+# Export/SSE/theend/endseq.SSE (83 s Flug über der Karte), danach die Namensliste über einer Kreisfahrt der Kamera, dann
+# der Schlusstext und das Hauptmenü. Format und Verben: engine/app/route.h; Belege der Abläufe: engine/mission/scripts/
+# endgame.h, docs/engine.md (Abspann). Hilfen: keine (nur Texte und Widgets, die ein Spieler sieht). Im Abspann gibt es
+# keine Eingabe außer Esc (springt zum Ende); die Route wartet ihn ab.
+#
+# Wartepunkte im Bild: die erste Überschrift der Liste ("Project Management", Locale-Zeile 921) erscheint nach der Sequenz
+# und der Blende (rund 90 s), der Schlusstext (Zeile 1001) nach der ganzen Liste, danach geht der Einsatz mit Sieg
+# zu Ende und die Wurzel zeigt das Hauptmenü (ENDGAME ist der letzte Eintrag der Leveltabelle, game/flow.cpp).
+step ENDGAME launch
+gap ENDGAME: C3M7 wird noch nicht gespielt (keine Routen 03 bis 21), die Übersicht mit dem Level ENDGAME ist nur über den Spielstand nach C3M7 erreichbar
+
+# Probe: aus der Übersicht in den Einsatz, die Endsequenz und die Liste abwarten, zurück ins Hauptmenü.
+click c5
+waitfor text "Project Management" 4800
+step ENDGAME credits
+waitfor text "Congratulations! The Federation Commends You" 15000
+expect log "Missionssteuerung: Ausgang gewonnen" 900
+waitfor ui NewGame 900
