@@ -29,12 +29,15 @@ struct Run : chaptertest::Run<C3m2Script> {
                       {"ISL3A", {210, 210, 60}}, {"TP1", {190, 830, 60}},   {"TP2", {180, 820, 60}},
                       {"TP5", {820, 820, 60}},   {"TP8", {190, 190, 60}},   {"TP10", {500, 480, 60}}};
         make_team({500, 500, 50}, 2);
+        place_bugs();
+        create();
+    }
+    void place_bugs() {
         const C3m2Values& v = c3m2_values();
         egg = add(v.egg_type, {210, 805, 60}, UnitKind::Structure, Side::Computer);
         brain = add(v.brain_type, {215, 805, 60}, UnitKind::Bug, Side::Computer);
         warrior = add(26, {205, 805, 60}, UnitKind::Bug, Side::Computer);
         hopper = add(v.hopper_type, {400, 400, 60}, UnitKind::Bug, Side::Computer);
-        create();
     }
     void land() {
         end_sequence(kC3m2SeqDropship);

@@ -54,9 +54,9 @@ inline constexpr double kShowcaseMinPause = 0.007;
 inline constexpr double kShowcaseMaxPause = 0.25;
 
 // "x,y,b,h" ohne Leerzeichen um die Zahlen; b und h von 1 bis kShowcaseMaxSide. nullopt sonst.
-std::optional<ShowcaseWindow> parse_showcase_window(std::string_view text);
+std::optional<ShowcaseWindow> parse_showcase_window(std::string_view value);
 // "1" bis "128" oder "max" (ohne Groß-/Kleinschreibung) als Faktor für LoopConfig::speed (max ist 0). nullopt sonst.
-std::optional<int> parse_showcase_speed(std::string_view text);
+std::optional<int> parse_showcase_speed(std::string_view value);
 
 // Nächste Stufe der Tempotasten: 1 2 4 8 16 32 64 128, darüber max (0). direction > 0 schneller, < 0 langsamer. Aus max
 // wird 128, aus 1 bleibt 1. Ein Wert zwischen den Stufen (etwa 3 von --speed) springt zur nächsten Stufe in der

@@ -257,8 +257,8 @@ protected:
     // Wie add_frame für einen Rahmen frame aus einer beliebigen Datei.
     FrameRefs add_frame_from(const FrameSource& source, Anchor anchor, Widget* parent, Buttons buttons);
     static void set_enabled(const FrameRefs& refs, int id, bool enabled);
-    static void enable(const FrameRefs& refs, int id) { set_enabled(refs, id, true); }
-    static void disable(const FrameRefs& refs, int id) { set_enabled(refs, id, false); }
+    static void enable(const FrameRefs& refs, int id);
+    static void disable(const FrameRefs& refs, int id);
     static RectF frame_rect(const FrameRefs& refs);
 
     // Schließen mit Ergebnis (Ausblende und Art 2 mit der Kennung); weitere Klicks danach ohne Wirkung.

@@ -44,7 +44,7 @@ void C2m6Script::on_create(ScriptHost& host) {
     });
 }
 
-void C2m6Script::show(ScriptHost& host) {
+void C2m6Script::show(ScriptHost& host) const {
     const C2m6Values& v = c2m6_values();
     const int line = v.objective_base + 1 + state_;  // locale_get_string_offset
     if (state_ == 2)

@@ -111,7 +111,7 @@ private:
     std::string state_lines() const override;
 
     void trigger(ScriptHost& host, uint32_t bit);  // c2m6_trigger_event_4b95c0 (nur beim ersten Mal)
-    void show(ScriptHost& host);                   // Zieltext zum Zustand
+    void show(ScriptHost& host) const;             // Zieltext zum Zustand
     void say(ScriptHost& host, int number);        // set_flag1_send_1713_4e8340
 
     uint32_t bits_ = 0;    // +0x00

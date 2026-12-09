@@ -8,6 +8,7 @@
 #include "mission/move.h"
 #include "nav/nav_file.h"
 #include "nav/obstacles.h"
+#include "test_nav_load.h"
 
 #include <algorithm>
 #include <cmath>
@@ -398,12 +399,7 @@ TEST("mission: Steuerblock 0x20 setzt die höchste Kostenklasse, über 7 gilt 4"
 TEST("mission: Sigma 5 erreicht die Ziele in der Grube von C1M7 erst mit Kostenklasse 4") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto file = nav::load_nav_file(fs, "c1m7");
-    REQUIRE(file.ok());
-    auto built = nav::NavMesh::build(*file);
-    REQUIRE(built.ok());
-    const nav::NavMesh mesh = built.take();
+    const nav::NavMesh mesh = navtest::load_mesh(dir, "c1m7");
     // Startplätze aus placement.txt (Zim und die fünf Soldaten), Ziele aus der Exe (0x574be8, 0x574b28 + i).
     const vec3 from[] = {{879.762f, 1195.747f, 2.647f}, {874.0f, 1187.5f, 0.2f}, {882.0f, 1186.5f, 0.0f},
                          {916.5f, 1196.5f, 0.1f},       {885.6f, 1206.0f, 0.0f}, {903.5f, 1207.7f, 0.8f}};
@@ -446,12 +442,14 @@ struct CrossingResult {
     float end = 0.0f;      // Abstand zum Ziel am Ende
 };
 
-// Dieselbe Fahrt mit und ohne Beweger-Flag (avoid): ohne Flag lenkt nichts um die Kugeln.
-CrossingResult drive_across(const nav::NavMesh& mesh, const Crossing& c, bool avoid) {
+enum class Steering { Off, On };
+
+// Dieselbe Fahrt mit und ohne Beweger-Flag (steering): ohne Flag lenkt nichts um die Kugeln.
+CrossingResult drive_across(const nav::NavMesh& mesh, const Crossing& c, Steering steering) {
     MovementSystem ms(&mesh, {});
-    ms.set_params_source([avoid](const Unit& u) {
+    ms.set_params_source([steering](const Unit& u) {
         MoveParams p = default_move_params(u);
-        p.mover = avoid;
+        p.mover = steering == Steering::On;
         return p;
     });
     Sim sim;
@@ -480,8 +478,8 @@ void tally_sphere(const nav::NavMesh& mesh, const nav::NavNode& sphere, const ch
             nav::obstacle_repel(mesh, to, 1.1f, nav::Walker::Other).count > 0)
             continue;
         const Crossing crossing{from, to, sphere.pos};
-        const CrossingResult without = drive_across(mesh, crossing, false);
-        const CrossingResult with = drive_across(mesh, crossing, true);
+        const CrossingResult without = drive_across(mesh, crossing, Steering::Off);
+        const CrossingResult with = drive_across(mesh, crossing, Steering::On);
         if (without.ticks == 0 || without.ticks > 240) continue;  // ohne Kugeln schon kein kurzer Weg
         ++tally.drives;
         if (with.ticks == 0 || with.end > sphere.radius + 6.0f) {

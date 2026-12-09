@@ -7,6 +7,7 @@
 #include "game/events.h"
 #include "game/units/unit.h"
 #include "mission/sequence_player.h"
+#include "test_sequence_stage.h"
 #include "world/sse_file.h"
 
 #include <algorithm>
@@ -21,77 +22,38 @@ using namespace restta::mission;
 namespace units = restta::game::units;
 using game::EventKind;
 using game::GameEvent;
+using seqtest::def;
 
 namespace {
 
-constexpr double kTick = 1.0 / 30.0;
-
-// Prüfstand: echte UnitList und EventQueue, Hooks als Lambdas, Lader aus Texten im Speicher oder der Installation.
-struct Stage {
-    units::UnitList units;
-    game::EventQueue q;
-    uint64_t cursor = 0;
-    uint64_t tick = 0;
-    std::vector<GameEvent> got;
-    std::vector<std::optional<CameraLook>> cameras;
-    std::vector<SpawnRequest> spawned;
-    std::vector<units::UnitId> spawned_ids;
-    std::vector<units::UnitId> removed;
-    std::map<std::string, std::string> texts;
+// Prüfstand mit Lader aus Texten im Speicher oder der Installation.
+struct Stage : seqtest::StageBase {
     std::unique_ptr<files::FileSystem> fs;
-    std::unique_ptr<SequencePlayer> player;
 
     explicit Stage(bool installation = false) {
         if (installation) fs = std::make_unique<files::FileSystem>(test::data_dir());
-        q.begin_tick(++tick);
-        SequencePlayer::Hooks h;
+        SequencePlayer::Hooks h = common_hooks();
         h.spawn = [this](const SpawnRequest& r) {
-            spawned.push_back(r);
             units::Unit u;
-            u.type = r.type;
             u.kind =
                 r.type == units::kNoType && r.type_name.empty() ? units::UnitKind::Object : units::UnitKind::Soldier;
-            u.side = r.side;
-            u.flags = r.flags;
             u.label = r.label;
-            u.model = r.model;
-            const units::UnitId id = units.add(u);
-            units.find(id)->place(r.position, r.yaw);
-            spawned_ids.push_back(id);
-            return id;
+            return add_spawned(r, u);
         };
-        h.remove = [this](units::UnitId id) {
-            removed.push_back(id);
-            return units.remove(id);
-        };
-        h.camera = [this](std::optional<CameraLook> l) { cameras.push_back(l); };
         h.ground = [](float, float) { return std::optional<float>(7.0f); };
         player = std::make_unique<SequencePlayer>(
             units, q,
             [this](std::string_view path) -> Result<world::SseFile> {
                 if (fs) return world::load_sse(*fs, path);
-                const auto it = texts.find(std::string(path));
-                if (it == texts.end()) return Error{"fehlt: " + std::string(path)};
-                return world::parse_sse(it->second);
+                return load_text(path);
             },
             std::move(h));
-    }
-    void step() {
-        player->tick(kTick);
-        q.read(cursor, [&](const GameEvent& e) { got.push_back(e); });
-        q.begin_tick(++tick);
-    }
-    void steps(int n) {
-        for (int i = 0; i < n; ++i) step();
     }
     std::vector<GameEvent> messages() const {
         std::vector<GameEvent> out;
         for (const GameEvent& e : got)
             if (e.kind == EventKind::SequenceMessage) out.push_back(e);
         return out;
-    }
-    int count(EventKind k) const {
-        return static_cast<int>(std::count_if(got.begin(), got.end(), [k](const GameEvent& e) { return e.kind == k; }));
     }
     units::UnitId actor(const char* label = "", uint32_t flags = 0) {
         units::Unit u;
@@ -123,16 +85,18 @@ struct Stage {
     }
 };
 
-std::string def(int length, int count) {
-    return "[Definition]\nName=\"probe.max\"\nLength=" + std::to_string(length) +
-           "\nNumComponents=" + std::to_string(count) + "\n";
-}
+// Eintrag mit zwei Lageschlüsseln (cm, von (x0, y0) bei 0 nach (x1, y1) bei length) und ohne Befehle.
+struct Line {
+    int index;
+    const char* name;
+    int length;
+    int x0, y0, x1, y1;
+};
 
-// Eintrag mit zwei Lageschlüsseln (cm) und ohne Befehle.
-std::string line_component(int i, const char* name, int length, int x0, int y0, int x1, int y1) {
-    return "[C" + std::to_string(i) + "]\nName=" + name + "\nNPK=2\nP0=0 0 0 0 0 0 0 " + std::to_string(x0) + " " +
-           std::to_string(y0) + " 0\nP1=" + std::to_string(length) + " 0 0 0 0 0 0 " + std::to_string(x1) + " " +
-           std::to_string(y1) + " 0\n";
+std::string line_component(const Line& l) {
+    return "[C" + std::to_string(l.index) + "]\nName=" + l.name + "\nNPK=2\nP0=0 0 0 0 0 0 0 " + std::to_string(l.x0) +
+           " " + std::to_string(l.y0) + " 0\nP1=" + std::to_string(l.length) + " 0 0 0 0 0 0 " + std::to_string(l.x1) +
+           " " + std::to_string(l.y1) + " 0\n";
 }
 
 }  // namespace
@@ -198,10 +162,10 @@ TEST("mission: Sequenz C1M6 legt Türen und Colonel Owen an und meldet sie mit 0
     CHECK_EQ(s.messages().back().a, 0x93e);  // OwenSpeak
 }
 
-TEST("mission: Sequenz Kamerafolge C1M2 DropShip: Posen, Freigabe bei Ende und Abbruch, Abbau ohne Rückruf") {
-    if (test::data_dir().empty()) SKIP("RESTTA_DATA fehlt");
-    const std::string path = "Export/SSE/c1m2/DropShip.SSE";
-    // Ende: Posen ab dem ersten Tick, genau eine Freigabe am Schluss der Folge, danach nichts mehr.
+namespace {
+
+// Ende der Folge path: Posen ab dem ersten Tick, genau eine Freigabe am Schluss, danach nichts mehr.
+void check_camera_to_end(const std::string& path) {
     Stage s(true);
     (void)start_sequence(s.q, 0, path, game::kSequenceCamera);
     std::vector<int> poses_per_tick, releases_at;
@@ -232,6 +196,14 @@ TEST("mission: Sequenz Kamerafolge C1M2 DropShip: Posen, Freigabe bei Ende und A
     // Die Pose blickt von der Komponente "Camera" auf ihr Ziel (nicht auf sich selbst).
     const CameraLook first = *s.cameras.front();
     CHECK(length(first.target - first.eye) > 1.0f);
+}
+
+}  // namespace
+
+TEST("mission: Sequenz Kamerafolge C1M2 DropShip: Posen, Freigabe bei Ende und Abbruch, Abbau ohne Rückruf") {
+    if (test::data_dir().empty()) SKIP("RESTTA_DATA fehlt");
+    const std::string path = "Export/SSE/c1m2/DropShip.SSE";
+    check_camera_to_end(path);
 
     // Abbruch mitten in der Fahrt: sofort frei.
     Stage a(true);
@@ -265,14 +237,14 @@ TEST("mission: Sequenz C2M3Terran: Statisten anlegen, animieren, verbergen, entf
     Stage s;
     s.texts["a.sse"] =
         def(4800, 4) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"C2M3Terran\" \"T\" \" \"\n" +
-        line_component(1, "Troop05", 4800, 0, 0, 3000, 0) +
+        line_component({1, "Troop05", 4800, 0, 0, 3000, 0}) +
         "NCK=2\nN0=0\nN0C0=8 \"T\" \"CreateAndBindNewTerran\" \"ST_UNIT_TYPE_TERRAN_MI_0 Troop05\"\n"
         "N0C1=8 \"T\" \"SetTerranState\" \"running running Troop05\"\nN0C2=8 \"T\" \"LockZToTerrain\" \"true "
         "Troop05\"\n"
         "N1=2400\nN1C0=8 \"T\" \"DestroyNewTerran\" \"Troop05\"\n" +
-        line_component(2, "Troop06", 4800, 0, 100, 3000, 100) +
+        line_component({2, "Troop06", 4800, 0, 100, 3000, 100}) +
         "NCK=1\nN0=0\nN0C0=8 \"T\" \"CreateAndBindNewTerran\" \"ST_UNIT_TYPE_TERRAN_MI_0 Troop06\"\n" +
-        line_component(3, "Civ01", 4800, 500, 500, 500, 500) +
+        line_component({3, "Civ01", 4800, 500, 500, 500, 500}) +
         "NCK=2\nN0=0\nN0C0=8 \"T\" \"BindTerran\" \"Civ01\"\nN0C1=8 \"T\" \"HideTerran\" \"true Civ01\"\n"
         // ORIGINAL: ein Wort allein ("false") bleibt ohne Wirkung (0x503800 Fall 5), erst mit Eintrag wird gezeigt.
         "N1=3200\nN1C0=8 \"T\" \"RestoreTerranPos\" \" \"\nN1C1=8 \"T\" \"HideTerran\" \"false\"\n"
@@ -319,7 +291,7 @@ TEST("mission: Sequenz bindet für das Skript (C1M4 Transporter): fahren, Blick 
     s.texts["t.sse"] = def(4800, 3) + "[C0]\nName=Scene Root\n" +
                        "[C1]\nName=MITransport13\nTarget=Steer\nNPK=2\nP0=0 0 0 0 0 0 0 1000 2000 0\n"
                        "P1=4800 0 0 0 0 0 0 1000 5000 0\n" +
-                       line_component(2, "Steer", 4800, 1000, 3000, 1000, 6000);
+                       line_component({2, "Steer", 4800, 1000, 3000, 1000, 6000});
     units::Unit t;
     t.kind = units::UnitKind::Vehicle;
     const units::UnitId truck = s.units.add(t);
@@ -353,8 +325,8 @@ TEST("mission: Sequenz bindet für das Skript (C1M4 Transporter): fahren, Blick 
 TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zusammen mit der alten Marke") {
     Stage s;
     s.texts["t.sse"] = def(9600, 3) + "[C0]\nName=Scene Root\n" +
-                       line_component(1, "MITransport13", 9600, 1000, 2000, 1000, 32000) +
-                       line_component(2, "Eng02", 9600, 9000, 9000, 9000, 9000);
+                       line_component({1, "MITransport13", 9600, 1000, 2000, 1000, 32000}) +
+                       line_component({2, "Eng02", 9600, 9000, 9000, 9000, 9000});
     units::Unit t;
     t.kind = units::UnitKind::Vehicle;
     const units::UnitId truck = s.units.add(t);
@@ -396,13 +368,15 @@ TEST("mission: Sequenz bindet mit SequenceAttach/SequenceDetach (13.73), auch zu
     s.steps(5);
     CHECK_NEAR(s.units.find(truck)->position.y, y, 1e-4);
     // Eine Sequenz mit "Eng01" bis "Eng03" nimmt die Liste von C1M5.
-    s.texts["e.sse"] = def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component(1, "Eng03", 4800, 700, 800, 700, 800);
+    s.texts["e.sse"] =
+        def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Eng03", 4800, 700, 800, 700, 800});
     (void)start_sequence(s.q, 6, "e.sse");
     attach(2, eng, 6);
     s.step();
     CHECK_NEAR(s.units.find(eng)->position.x, 7.0, 1e-4);
     // C3M3 bindet den Lastwagen mit Index 0 an "Truck" (ohne alte Marke).
-    s.texts["l.sse"] = def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component(1, "Truck", 4800, 300, 400, 300, 400);
+    s.texts["l.sse"] =
+        def(4800, 2) + "[C0]\nName=Scene Root\n" + line_component({1, "Truck", 4800, 300, 400, 300, 400});
     units::Unit l;
     l.kind = units::UnitKind::Vehicle;
     const units::UnitId lorry = s.units.add(l);
@@ -418,9 +392,9 @@ TEST("mission: Sequenz Anhalten, Türen, Kapsel und Entfernen (C1M5)") {
     s.texts["ss4.sse"] = def(960, 3) +
                          "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"ssc1m5ss4\" \"T\" \" \"\n"
                          "N1=320\nN1C0=8 \"T\" \"Pause\" \" \"\n" +
-                         line_component(1, "Eng01", 960, 0, 0, 900, 0) +
+                         line_component({1, "Eng01", 960, 0, 0, 900, 0}) +
                          "NCK=1\nN0=640\nN0C0=8 \"T\" \"DestroyUnit\" \" \"\n" +
-                         line_component(2, "Civilian01", 960, 0, 100, 900, 100);
+                         line_component({2, "Civilian01", 960, 0, 100, 900, 100});
     const units::UnitId eng = s.actor("Pionier"), civ = s.actor("Zivilistin");
     (void)start_sequence(s.q, 3, "ss4.sse");
     s.signal("c1m5_sse_attach", 3, 0, eng);
@@ -444,7 +418,7 @@ TEST("mission: Sequenz Anhalten, Türen, Kapsel und Entfernen (C1M5)") {
                          "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"ssc1m5ss2\" \"T\" \" \"\n"
                          "N1=160\nN1C0=8 \"T\" \"OpenDropPod\" \" \"\n";
     d.texts["init.sse"] = def(160, 2) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"ssc1m5Init\" \"T\" \" \"\n" +
-                          line_component(1, "PodDoor_B", 160, 20890, 77350, 20890, 77350);
+                          line_component({1, "PodDoor_B", 160, 20890, 77350, 20890, 77350});
     const units::UnitId pod = d.actor("Kapsel");
     (void)start_sequence(d.q, 0, "init.sse", 0, pod);
     d.step();
@@ -460,10 +434,10 @@ TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Pun
     {
         Stage s;
         s.texts["init.sse"] = def(160, 5) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC2M3INIT\" \"T\" \" \"\n" +
-                              line_component(1, "GenericDoor_1", 160, 100, 0, 100, 0) +
-                              line_component(2, "GenericDoor_2", 160, 200, 0, 200, 0) +
-                              line_component(3, "GenericDoor_3", 160, 300, 0, 300, 0) +
-                              line_component(4, "PowerStationDoor_1", 160, 400, 0, 400, 0);
+                              line_component({1, "GenericDoor_1", 160, 100, 0, 100, 0}) +
+                              line_component({2, "GenericDoor_2", 160, 200, 0, 200, 0}) +
+                              line_component({3, "GenericDoor_3", 160, 300, 0, 300, 0}) +
+                              line_component({4, "PowerStationDoor_1", 160, 400, 0, 400, 0});
         (void)start_sequence(s.q, 0, "init.sse");
         s.steps(3);
         REQUIRE(s.spawned.size() == 4u);
@@ -480,8 +454,8 @@ TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Pun
         // SSC3M1SS1: Soldaten nach Platz an Point01.., am Ende frei und 0x93b; SSC2M6SS3 hält an.
         Stage s;
         s.texts["intro.sse"] = def(320, 3) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC3M1SS1\" \"T\" \" \"\n" +
-                               line_component(1, "Point01", 320, 1000, 0, 1000, 0) +
-                               line_component(2, "Point03", 320, 3000, 0, 3000, 0);
+                               line_component({1, "Point01", 320, 1000, 0, 1000, 0}) +
+                               line_component({2, "Point03", 320, 3000, 0, 3000, 0});
         units::Unit a;
         a.flags = units::UnitStrikeTeam;
         a.platoon_slot = 38;  // Platz 2 des Zugs
@@ -513,8 +487,8 @@ TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Pun
         s.texts["pea.sse"] = def(320, 3) +
                              "[C0]\nName=Scene Root\nNCK=2\nN0=0\nN0C0=7 \"SSC3M1SS2\" \"T\" \" \"\n"
                              "N1=160\nN1C0=8 \"T\" \"Talk\" \" \"\n" +
-                             line_component(1, "Point01", 320, 0, 0, 0, 0) +
-                             line_component(2, "Sgt_Peatree", 320, 500, 500, 500, 500);
+                             line_component({1, "Point01", 320, 0, 0, 0, 0}) +
+                             line_component({2, "Sgt_Peatree", 320, 500, 500, 500, 500});
         const units::UnitId lt = s.actor("Leutnant");
         (void)start_sequence(s.q, 0, "pea.sse", 0, lt);
         s.step();
@@ -556,7 +530,7 @@ TEST("mission: Sequenz Klassen von Kapitel 2 und 3: Türen mit 0x93c, Zug an Pun
         // SSC3M7SS1: Zug an "CAM TARG" absetzen (launch_v), am Ende 0x93a.
         Stage s;
         s.texts["i.sse"] = def(160, 2) + "[C0]\nName=Scene Root\nNCK=1\nN0=0\nN0C0=7 \"SSC3M7SS1\" \"T\" \" \"\n" +
-                           line_component(1, "CAM TARG", 160, 700, 800, 700, 800);
+                           line_component({1, "CAM TARG", 160, 700, 800, 700, 800});
         (void)start_sequence(s.q, 0, "i.sse");
         s.steps(3);
         const auto launch = std::find_if(s.got.begin(), s.got.end(), [](const GameEvent& e) {

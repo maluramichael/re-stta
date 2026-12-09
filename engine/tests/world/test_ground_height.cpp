@@ -197,7 +197,72 @@ struct Sim {
         events.begin_tick(tick);
         ms.tick(units, events, t, tick);
     }
+    game::units::UnitId add_soldier(vec3 at) {
+        game::units::Unit u;
+        u.kind = game::units::UnitKind::Soldier;
+        u.side = game::units::Side::Human;
+        u.radius = 0.5f;
+        u.place(at, 0.0f);
+        return units.add(u);
+    }
+    void move(game::units::UnitId id, vec3 to) {
+        mission::DirectCommandSink sink(units, &events);
+        mission::Command c;
+        c.kind = mission::CommandKind::Move;
+        c.units = {id};
+        c.point = to;
+        sink.issue(c);
+    }
 };
+
+// Die F-Zeilen der Regionsknoten von Wegnetz m: zählt die Objekte (named) und die, die die Karte nicht kennt.
+void count_node_objects(const files::FileSystem& fs, const char* m, size_t& named, size_t& missing) {
+    auto nav_file = nav::load_nav_file(fs, m);
+    REQUIRE(nav_file.ok());
+    auto map = load_map_file(fs, m);
+    REQUIRE(map.ok());
+    const InstanceNames names(*map);
+    for (const nav::FileNode& n : nav_file->nodes) {
+        if (nav::node_type(n.flags) != nav::kTypeRegion) continue;
+        for (const std::string& o : n.objects) {
+            ++named;
+            if (!names.find(o)) {
+                ++missing;
+                std::printf("             %s: Knoten %d nennt unbekanntes Objekt %s\n", m, n.id, o.c_str());
+            }
+        }
+    }
+}
+
+// Am Saatpunkt jeder Region: node = Regel des Originals, top = höchste Fläche aller Objekte.
+struct RegionTally {
+    int regions = 0, with_objects = 0, roofed = 0, raised = 0;
+    float worst = 0.0f;
+    vec3 worst_at{};
+};
+
+RegionTally tally_regions(const nav::NavMesh& mesh, const World& w, const InstanceNames& names) {
+    RegionTally t;
+    for (const nav::NavRegion& r : mesh.regions()) {
+        const nav::NavNode& node = mesh.node(r.node);
+        const std::vector<uint32_t> objects = names.resolve(node.objects);
+        const auto z = ground_height_objects(w, objects, node.pos.x, node.pos.y);
+        const auto top = w.ground_height(node.pos.x, node.pos.y);
+        const auto grid = w.heightfield().height_at(node.pos.x, node.pos.y);
+        if (!z || !top || !grid) continue;
+        ++t.regions;
+        if (!objects.empty()) ++t.with_objects;
+        if (*z > *grid + 0.01f) ++t.raised;
+        if (*top - *z > 2.0f) {
+            ++t.roofed;
+            if (*top - *z > t.worst) {
+                t.worst = *top - *z;
+                t.worst_at = {node.pos.x, node.pos.y, *z};
+            }
+        }
+    }
+    return t;
+}
 
 }  // namespace
 
@@ -211,20 +276,10 @@ TEST("world: Beweger mit set_object_ground fährt auf die Brücke seines Knotens
     mission::MovementSystem ms(&mesh, [&w](float x, float y) { return w.ground_height(x, y); });
     ms.set_object_ground(&w);
     Sim sim;
-    game::units::Unit u;
-    u.kind = game::units::UnitKind::Soldier;
-    u.side = game::units::Side::Human;
-    u.radius = 0.5f;
-    u.place({4, 20, 20}, 0.0f);  // falsche Höhe: setzt der erste Tick
-    const game::units::UnitId id = sim.units.add(u);
+    const game::units::UnitId id = sim.add_soldier({4, 20, 20});  // falsche Höhe: setzt der erste Tick
     sim.step(ms);
     CHECK_EQ(sim.units.find(id)->position.z, kGrid);
-    mission::DirectCommandSink sink(sim.units, &sim.events);
-    mission::Command c;
-    c.kind = mission::CommandKind::Move;
-    c.units = {id};
-    c.point = {57, 20, kGrid};
-    sink.issue(c);
+    sim.move(id, {57, 20, kGrid});
     float on_deck = 0.0f, under_roof = 0.0f;
     for (int i = 0; i < 600; ++i) {
         sim.step(ms);
@@ -252,23 +307,7 @@ TEST("world: F-Zeilen aller Wegnetze der Installation nennen Instanzen ihrer Kar
                                     "c1m6",  "c1m7",  "c2m1",  "c2m2",  "c2m3", "c2m4", "c2m5", "c2m6",
                                     "c2m7",  "c3m1",  "c3m2",  "c3m3",  "c3m4", "c3m5", "c3m6", "c3m7"};
     size_t named = 0, missing = 0;
-    for (const char* m : missions) {
-        auto nav_file = nav::load_nav_file(fs, m);
-        REQUIRE(nav_file.ok());
-        auto map = load_map_file(fs, m);
-        REQUIRE(map.ok());
-        const InstanceNames names(*map);
-        for (const nav::FileNode& n : nav_file->nodes) {
-            if (nav::node_type(n.flags) != nav::kTypeRegion) continue;
-            for (const std::string& o : n.objects) {
-                ++named;
-                if (!names.find(o)) {
-                    ++missing;
-                    std::printf("             %s: Knoten %d nennt unbekanntes Objekt %s\n", m, n.id, o.c_str());
-                }
-            }
-        }
-    }
+    for (const char* m : missions) count_node_objects(fs, m, named, missing);
     std::printf("             %zu Objekte an Regionsknoten, %zu unbekannt\n", named, missing);
     CHECK(named > 1000);
     CHECK_EQ(missing, size_t{0});
@@ -287,28 +326,8 @@ TEST("world: C1M2 und C1M7, Boden nach den Knoten gegen die höchste Fläche all
         World w;
         REQUIRE(w.load(fs, m, TextureLookup{}).ok());
         const InstanceNames names(w.map());
-        // Am Saatpunkt jeder Region: node = Regel des Originals, top = höchste Fläche aller Objekte.
-        int regions = 0, with_objects = 0, roofed = 0, raised = 0;
-        float worst = 0.0f;
-        vec3 worst_at{};
-        for (const nav::NavRegion& r : mesh.regions()) {
-            const nav::NavNode& node = mesh.node(r.node);
-            const std::vector<uint32_t> objects = names.resolve(node.objects);
-            const auto z = ground_height_objects(w, objects, node.pos.x, node.pos.y);
-            const auto top = w.ground_height(node.pos.x, node.pos.y);
-            const auto grid = w.heightfield().height_at(node.pos.x, node.pos.y);
-            if (!z || !top || !grid) continue;
-            ++regions;
-            if (!objects.empty()) ++with_objects;
-            if (*z > *grid + 0.01f) ++raised;
-            if (*top - *z > 2.0f) {
-                ++roofed;
-                if (*top - *z > worst) {
-                    worst = *top - *z;
-                    worst_at = {node.pos.x, node.pos.y, *z};
-                }
-            }
-        }
+        const RegionTally t = tally_regions(mesh, w, names);
+        const auto [regions, with_objects, roofed, raised, worst, worst_at] = t;
         std::printf(
             "             %s: %d Regionen, %d mit Objekten, %d über dem Gitter; %d, an denen die höchste "
             "Fläche über 2 m darüber läge (bis %.1f m bei %.0f,%.0f,%.1f)\n",

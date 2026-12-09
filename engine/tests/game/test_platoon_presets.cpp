@@ -239,21 +239,75 @@ TEST("game: Kampagnenzug wie 0x4af050") {
     check_round_trip(p, f.types, "Kampagnenzug");
 }
 
+namespace {
+
+// Die Dateien der Installation für Tests mit den echten Tabellen; ohne Nvidia-Exe fehlen die Texte der Vorlagen.
+struct Installed {
+    test::ExeImage exe;
+    files::FileSystem fs;
+    AttrTable attr;
+    PromoteTable promote;
+    LoadoutCatalog catalog = loadout_catalog(type_table());
+    TypeCatalog types{type_table()};
+
+    explicit Installed(const std::string& dir) : exe(dir), fs(dir) {
+        if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Texte der Vorlagen)");
+        auto a = load_db_attr(fs);
+        auto p = load_promote(fs);
+        REQUIRE(a.ok());
+        REQUIRE(p.ok());
+        attr = *a;
+        promote = *p;
+    }
+    // Namen aus den Texten der Exe.
+    PresetContext exe_context() const {
+        return PresetContext{attr, promote, catalog, types, [this](const PresetText& t) -> std::optional<std::string> {
+                                 return exe.cstring(t.source, 64);
+                             }};
+    }
+};
+
+// Zufällig sind nur die sieben Werte je Soldat: Grundwerte mal (105 - rand() % 10) * 0.01, dann die Ränge. Der Wert
+// der Datei muss einer der zehn möglichen sein; dann gilt er für den Vergleich. Übernimmt die Werte der Datei in gen
+// und liefert die Zahl der Soldaten, bei denen das ging.
+int adopt_file_stats(game_data::PlatoonFile& gen, const game_data::PlatoonFile& file, const Installed& in) {
+    int matched = 0;
+    for (int s = 0; s < kPresetSlots; ++s) {
+        auto& g = gen.units[static_cast<size_t>(s)];
+        const auto& f = file.units[static_cast<size_t>(s)];
+        REQUIRE(g.has_value() == f.has_value());
+        if (!g) continue;
+        const Soldier so = soldier_from_saved(*g, s, in.types);
+        int hit = -1;
+        bool gen_ok = false;
+        for (int k = 0; k < 10; ++k) {
+            Soldier x;
+            x.base = so.base;
+            x.rank = so.rank;
+            copy_scaled_stats(x, in.attr, (105.0f - static_cast<float>(k)) * 0.01f);
+            reset_level(x, in.promote);
+            if (x.stats == f->values) hit = k;
+            if (x.stats == g->values) gen_ok = true;
+        }
+        CHECK(gen_ok);
+        if (hit < 0) {
+            test::fail(__FILE__, __LINE__, "Unit" + std::to_string(s) + ": Werte der Datei passen zu keinem Faktor");
+            continue;
+        }
+        g->values = f->values;
+        ++matched;
+    }
+    return matched;
+}
+
+}  // namespace
+
 TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Texte der Vorlagen)");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    auto promote = load_promote(fs);
-    REQUIRE(attr.ok());
-    REQUIRE(promote.ok());
-    const LoadoutCatalog catalog = loadout_catalog(type_table());
-    const TypeCatalog types(type_table());
-    const PresetContext ctx{*attr, *promote, catalog, types, [&exe](const PresetText& t) -> std::optional<std::string> {
-                                return exe.cstring(t.source, 64);
-                            }};
+    const Installed in(dir);
+    const PresetContext ctx = in.exe_context();
+    const TypeCatalog& types = in.types;
     for (int w = 0; w < kPresetCount; ++w) {
         MsvcRand rng(static_cast<uint32_t>(w) + 1);
         Diagnostics d;
@@ -282,9 +336,8 @@ TEST("game: jede Vorlage mit den Spieldateien ohne Diagnose (RESTTA_DATA)") {
 TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Texte der Vorlagen)");
-    const files::FileSystem fs(dir);
+    const Installed in(dir);
+    const files::FileSystem& fs = in.fs;
     auto bytes = fs.read_all(game_data::platoon_path(game_data::kSlotTraining));
     if (!bytes) SKIP("platoons/training.plt fehlt");
     auto file = game_data::parse_platoon(*bytes);
@@ -294,15 +347,8 @@ TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DA
         if (files::iequals(file->current_level, platoon_presets()[static_cast<size_t>(w)].level)) preset = w;
     if (preset < 0) SKIP("training.plt gehört zu keiner Vorlage (CurrentLevel " + file->current_level + ")");
 
-    auto attr = load_db_attr(fs);
-    auto promote = load_promote(fs);
-    REQUIRE(attr.ok());
-    REQUIRE(promote.ok());
-    const LoadoutCatalog catalog = loadout_catalog(type_table());
-    const TypeCatalog types(type_table());
-    const PresetContext ctx{*attr, *promote, catalog, types, [&exe](const PresetText& t) -> std::optional<std::string> {
-                                return exe.cstring(t.source, 64);
-                            }};
+    const PresetContext ctx = in.exe_context();
+    const TypeCatalog& types = in.types;
     MsvcRand rng(1);
     Diagnostics d;
     auto gen = new_platoon_from_preset(preset, ctx, rng, fixed_time(), &d);
@@ -312,34 +358,7 @@ TEST("game: Trainingszug aus der Vorlage gleich platoons/training.plt (RESTTA_DA
     CHECK(game_data::check_platoon_types(*gen, types, &c).ok());
     CHECK(c.empty());
 
-    // Zufällig sind nur die sieben Werte je Soldat: Grundwerte mal (105 - rand() % 10) * 0.01, dann die Ränge. Der Wert
-    // der Datei muss einer der zehn möglichen sein; dann gilt er für den Vergleich.
-    int matched = 0;
-    for (int s = 0; s < kPresetSlots; ++s) {
-        auto& g = gen->units[static_cast<size_t>(s)];
-        const auto& f = file->units[static_cast<size_t>(s)];
-        REQUIRE(g.has_value() == f.has_value());
-        if (!g) continue;
-        const Soldier so = soldier_from_saved(*g, s, types);
-        int hit = -1;
-        bool gen_ok = false;
-        for (int k = 0; k < 10; ++k) {
-            Soldier x;
-            x.base = so.base;
-            x.rank = so.rank;
-            copy_scaled_stats(x, *attr, (105.0f - static_cast<float>(k)) * 0.01f);
-            reset_level(x, *promote);
-            if (x.stats == f->values) hit = k;
-            if (x.stats == g->values) gen_ok = true;
-        }
-        CHECK(gen_ok);
-        if (hit < 0) {
-            test::fail(__FILE__, __LINE__, "Unit" + std::to_string(s) + ": Werte der Datei passen zu keinem Faktor");
-            continue;
-        }
-        g->values = f->values;
-        ++matched;
-    }
+    const int matched = adopt_file_stats(*gen, *file, in);
     CHECK(matched > 0);
     // Zeit: nur die Kopfzeile l2.
     gen->created = file->created;
@@ -434,18 +453,11 @@ TEST("game: Namensdatei, Vorlagennamen und Rekruten (erfunden)") {
 TEST("game: Kampagnenzug mit der Namensdatei der Installation ohne \"Name\" (RESTTA_DATA)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const test::ExeImage exe(dir);
-    if (!exe.is_nvidia()) SKIP("StarshipTroopers.exe fehlt oder ist nicht der Nvidia-Stand (Namenstabellen)");
-    const files::FileSystem fs(dir);
-    auto attr = load_db_attr(fs);
-    auto promote = load_promote(fs);
-    REQUIRE(attr.ok());
-    REQUIRE(promote.ok());
-    const NameFile names = NameFile::parse(name_file_text(exe));
+    const Installed in(dir);
+    const TypeCatalog& types = in.types;
+    const NameFile names = NameFile::parse(name_file_text(in.exe));
     const game_data::LocaleTable locale;
-    const LoadoutCatalog catalog = loadout_catalog(type_table());
-    const TypeCatalog types(type_table());
-    const PresetContext ctx{*attr, *promote, catalog, types, installation_name_source(names, locale)};
+    const PresetContext ctx{in.attr, in.promote, in.catalog, types, installation_name_source(names, locale)};
     MsvcRand rng(3);
     Diagnostics d;
     const game_data::PlatoonFile p = new_platoon_from_template({"Lt", "Zug", 0, 2}, ctx, rng, fixed_time(), &d);

@@ -16,6 +16,7 @@
 #include "mission/scripts/scripts.h"
 #include "nav/nav_file.h"
 #include "nav/nav_mesh.h"
+#include "test_nav_load.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1008,12 +1009,7 @@ TEST("mission: C1M7 Tabellen, Logmarken und Code-Konstanten gegen die Exe") {
 TEST("mission: C1M7 Knoten im Wegnetz und Labels in der Platzierung von c1m7") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto file = nav::load_nav_file(fs, "c1m7");
-    REQUIRE(file.ok());
-    auto built = nav::NavMesh::build(*file);
-    REQUIRE(built.ok());
-    const nav::NavMesh mesh = built.take();
+    const nav::NavMesh mesh = navtest::load_mesh(dir, "c1m7");
     // Knoten, auf die das Skript hört bzw. die es sucht. Bit 25 (0x2000000, MissionController::kTriggerNodeFlag)
     // tragen die Auslöser SS1 bis SS8 und RZone.
     for (const char* note : {"SS1", "SS2", "SS5", "SS6", "SS7", "SS8", "RZone"}) {
@@ -1039,6 +1035,7 @@ TEST("mission: C1M7 Knoten im Wegnetz und Labels in der Platzierung von c1m7") {
     REQUIRE(level != nullptr);
     CHECK_EQ(level->script_class, 14);
     const game::units::TypeCatalog types(game::units::type_table());
+    const files::FileSystem fs(dir);
     auto files = load_mission_files(fs, *level, types);
     REQUIRE(files.ok());
     REQUIRE(files->placement.has_value());
@@ -1193,12 +1190,7 @@ TEST("mission: C1M7 stehende Strukturen lösen keinen Knoten aus (nur Soldaten, 
 TEST("mission: C1M7 Grube von Sigma 5 nur über Kanten der Kostenklasse 3 (0x20 mit 4)") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
-    const files::FileSystem fs(dir);
-    auto file = nav::load_nav_file(fs, "c1m7");
-    REQUIRE(file.ok());
-    auto built = nav::NavMesh::build(*file);
-    REQUIRE(built.ok());
-    const nav::NavMesh mesh = built.take();
+    const nav::NavMesh mesh = navtest::load_mesh(dir, "c1m7");
     // Ziel von Sigma-5-Soldat 4 und Startplatz von "Troop05" liegen in verschiedenen Regionen; die Kanten dazwischen
     // haben Kostenklasse 3, die Vorgabe der Wegsuche ist 1: ohne die Wirkung der Marke findet die Bewegung keinen Weg.
     const auto to = mesh.region_at(c1m7_sigma5_targets()[4].p);

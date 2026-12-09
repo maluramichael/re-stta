@@ -163,8 +163,8 @@ private:
     void begin(ScriptHost& host);                             // c2m4_begin_mission_4c6bd0
     void update(ScriptHost& host, float seconds);             // c2m4_update_4c6760
     void say(ScriptHost& host, int number);                   // sample_stop_send_1713_4c7800
-    void show(ScriptHost& host, int n);                       // Zieltext 0x2fa + n
-    void show_farms(ScriptHost& host);                        // Zieltext 0x300 mit der Zahl der offenen Baken
+    static void show(ScriptHost& host, int n);                // Zieltext 0x2fa + n
+    void show_farms(ScriptHost& host) const;                  // Zieltext 0x300 mit der Zahl der offenen Baken
     static void wave(ScriptHost& host, int id);               // handles_notify_5b8374_4f1880
     void bring_crew(ScriptHost& host);                        // 0x92c im Zustand 2
     void wake_munroe(ScriptHost& host);                       // 0x927

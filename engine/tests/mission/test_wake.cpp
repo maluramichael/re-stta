@@ -240,17 +240,17 @@ TEST("mission: Wecken wie in C1M3: Verwundete einzeln, Geweckte im Strike-Team w
 }
 
 TEST("mission: Wecken wie in C3M4: Cheng erst nach dem Ausstieg, nicht durch seine Begleiter") {
-    constexpr uint32_t aboard =
+    constexpr uint32_t kAboard =
         game::units::UnitHidden | game::units::UnitAsleep | game::units::UnitNoSelect | game::units::UnitInvulnerable;
     Field f;
-    const UnitId cheng = f.add({0.0f, 0.0f, 0.0f}, aboard);
+    const UnitId cheng = f.add({0.0f, 0.0f, 0.0f}, kAboard);
     const UnitId escort = f.sleeper({2.0f, 0.0f, 0.0f}, game::units::UnitHidden);
     const UnitId team = f.trooper({4.0f, 0.0f, 0.0f});
     CHECK_EQ(f.run(5), 0);  // an Bord weckt ihn niemand
 
     // Ausstieg: Cheng sichtbar, er schläft noch; Befehl an die Begleiter (Skript löscht UnitAsleep).
     f.move(team, {50.0f, 0.0f, 0.0f});
-    f.unit(cheng).flags &= ~(aboard & ~static_cast<uint32_t>(game::units::UnitAsleep));
+    f.unit(cheng).flags &= ~(kAboard & ~static_cast<uint32_t>(game::units::UnitAsleep));
     f.unit(escort).flags &= ~static_cast<uint32_t>(game::units::UnitHidden | game::units::UnitAsleep);
     CHECK_EQ(f.run(5), 0);  // Begleiter 2 m daneben (Original: Ignorierliste 0x227)
     CHECK(f.asleep(cheng));
@@ -271,25 +271,39 @@ TEST("mission: Weckabstand gegen die Exe (0x55c318)") {
     CHECK_EQ(exe.f32(0x55c318), WakeRules{}.distance_sq);
 }
 
+namespace {
+
+// Je Einsatzordner: Datendateien mit SetDormant, davon mit DormantActivity ungleich 0. Auch die, die erst ein Skript
+// liest (C1M3 nennt seine Verwundeten nicht in der Platzierung).
+void count_sleepers_in(const files::FileSystem& fs, const std::string& m, std::pair<int, int>& n) {
+    for (const std::string& name : fs.list("missions/" + m)) {
+        const auto text = fs.read_text("missions/" + m + "/" + name);
+        if (!text || text->find("SetDormant") == std::string::npos) continue;  // nur Datendateien haben die Zeile
+        const auto data = mission::parse_unit_data(*text);
+        REQUIRE(data.ok());
+        if (!data->dormant.value_or(false)) continue;
+        ++n.first;
+        if (data->dormant_activity.value_or(0) != 0) ++n.second;
+    }
+}
+
+std::map<std::string, std::pair<int, int>> count_sleepers(const files::FileSystem& fs) {
+    std::map<std::string, std::pair<int, int>> sleepers;
+    for (const std::string& m : fs.list("missions")) {
+        std::pair<int, int> n{0, 0};
+        count_sleepers_in(fs, m, n);
+        if (n.first > 0) sleepers[m] = n;
+    }
+    return sleepers;
+}
+
+}  // namespace
+
 TEST("mission: Schläfer der Datendateien: DormantActivity nur wo Skripte wecken") {
     const std::string dir = test::data_dir();
     if (dir.empty()) SKIP("RESTTA_DATA fehlt");
     const files::FileSystem fs(dir);
-    // Je Einsatzordner: Datendateien mit SetDormant, davon mit DormantActivity ungleich 0. Auch die, die erst ein
-    // Skript liest (C1M3 nennt seine Verwundeten nicht in der Platzierung).
-    std::map<std::string, std::pair<int, int>> sleepers;
-    for (const std::string& m : fs.list("missions")) {
-        for (const std::string& name : fs.list("missions/" + m)) {
-            const auto text = fs.read_text("missions/" + m + "/" + name);
-            if (!text || text->find("SetDormant") == std::string::npos) continue;  // nur Datendateien haben die Zeile
-            const auto data = mission::parse_unit_data(*text);
-            REQUIRE(data.ok());
-            if (!data->dormant.value_or(false)) continue;
-            auto& n = sleepers[m];
-            ++n.first;
-            if (data->dormant_activity.value_or(0) != 0) ++n.second;
-        }
-    }
+    const auto sleepers = count_sleepers(fs);
     CHECK_EQ(sleepers.size(), size_t{8});  // C1M3, C1M7, C2M4, C2M6, C2M7, C3M1, C3M3, C3M4
     int free_levels = 0;
     for (const auto& [name, n] : sleepers) {

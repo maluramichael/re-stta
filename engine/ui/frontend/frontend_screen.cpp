@@ -387,6 +387,16 @@ void FrontEndScreen::set_enabled(const FrameRefs& refs, int id, bool enabled) {
     if (Button* b = refs.button(id)) b->enabled = enabled;
 }
 
+void FrontEndScreen::enable(const FrameRefs& refs, int id) {
+    constexpr bool kOn = true;
+    set_enabled(refs, id, kOn);
+}
+
+void FrontEndScreen::disable(const FrameRefs& refs, int id) {
+    constexpr bool kOff = false;
+    set_enabled(refs, id, kOff);
+}
+
 RectF FrontEndScreen::frame_rect(const FrameRefs& refs) {
     return refs.root ? refs.root->rect : RectF{};
 }

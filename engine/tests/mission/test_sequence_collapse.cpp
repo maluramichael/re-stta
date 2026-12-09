@@ -12,6 +12,7 @@
 #include "game/units/unit_anim_table.h"
 #include "mission/sequence_class_table.h"
 #include "mission/sequence_player.h"
+#include "test_sequence_stage.h"
 #include "world/sse_file.h"
 #include "world/world.h"
 
@@ -28,55 +29,23 @@ using namespace restta;
 using namespace restta::mission;
 namespace units = restta::game::units;
 using game::EventKind;
-using game::GameEvent;
+using seqtest::def;
 
 namespace {
 
-constexpr double kTick = 1.0 / 30.0;
-
-std::string def(int length, int components) {
-    return "[Definition]\nName=\"t\"\nLength=" + std::to_string(length) +
-           "\nNumComponents=" + std::to_string(components) + "\n";
-}
-
-struct Bench {
-    units::UnitList units;
-    game::EventQueue q;
-    uint64_t cursor = 0;
-    uint64_t tick = 0;
-    std::vector<GameEvent> got;
-    std::vector<std::optional<CameraLook>> cameras;
-    std::vector<SpawnRequest> spawned;
-    std::vector<units::UnitId> spawned_ids;
-    std::vector<units::UnitId> removed;
+struct Bench : seqtest::StageBase {
     std::vector<std::pair<int, std::optional<vec3>>> effects;
     std::vector<std::pair<units::UnitId, MapStructureState>> structures;
-    std::map<std::string, std::string> texts;
     MsvcRand rng{7};
-    std::unique_ptr<SequencePlayer> player;
 
     explicit Bench(bool with_collapse = true) {
-        q.begin_tick(++tick);
-        SequencePlayer::Hooks h;
+        SequencePlayer::Hooks h = common_hooks();
         h.spawn = [this](const SpawnRequest& r) {
-            spawned.push_back(r);
             units::Unit u;
-            u.type = r.type;
             u.kind = r.type == units::kNoType ? units::UnitKind::Object : units::UnitKind::Bug;
-            u.side = r.side;
-            u.flags = r.flags;
-            u.model = r.model;
             u.radius = 0.5f;
-            const units::UnitId id = units.add(u);
-            units.find(id)->place(r.position, r.yaw);
-            spawned_ids.push_back(id);
-            return id;
+            return add_spawned(r, u);
         };
-        h.remove = [this](units::UnitId id) {
-            removed.push_back(id);
-            return units.remove(id);
-        };
-        h.camera = [this](std::optional<CameraLook> l) { cameras.push_back(l); };
         h.play_effect = [this](int e, std::optional<vec3> p) { effects.emplace_back(e, p); };
         h.light = [](units::UnitId) { return std::optional<vec3>(vec3{118.0f, 120.0f, 76.0f}); };
         if (with_collapse) {
@@ -88,24 +57,7 @@ struct Bench {
             h.rng = &rng;
         }
         player = std::make_unique<SequencePlayer>(
-            units, q,
-            [this](std::string_view path) -> Result<world::SseFile> {
-                const auto it = texts.find(std::string(path));
-                if (it == texts.end()) return Error{"fehlt: " + std::string(path)};
-                return world::parse_sse(it->second);
-            },
-            std::move(h));
-    }
-    void step() {
-        player->tick(kTick);
-        q.read(cursor, [&](const GameEvent& e) { got.push_back(e); });
-        q.begin_tick(++tick);
-    }
-    void steps(int n) {
-        for (int i = 0; i < n; ++i) step();
-    }
-    int count(EventKind k) const {
-        return static_cast<int>(std::count_if(got.begin(), got.end(), [k](const GameEvent& e) { return e.kind == k; }));
+            units, q, [this](std::string_view path) { return load_text(path); }, std::move(h));
     }
     std::vector<std::string> sequences() const { return player->debug_lines(); }
 };
@@ -120,6 +72,29 @@ std::string ss5_text() {
 bool has_line(const std::vector<std::string>& lines, std::string_view part) {
     return std::any_of(lines.begin(), lines.end(),
                        [part](const std::string& l) { return l.find(part) != std::string::npos; });
+}
+
+// Die 15 Felsen (ab Spawn 2) liegen beim Einsturz noch auf der Wand: unsichtbar, unverwundbar, ohne Radius.
+void check_rocks_at_wall(const Bench& b) {
+    for (size_t i = 2; i < b.spawned.size(); ++i) {
+        CHECK(b.spawned[i].model.starts_with("Export/Pows/rock0"));
+        const units::Unit* r = b.units.find(b.spawned_ids[i]);
+        CHECK(r->has(units::UnitNoSelect) && r->has(units::UnitInvulnerable));
+        CHECK_EQ(r->radius, 0.0f);
+        CHECK_NEAR(r->position.x, 593.0, 1e-4);
+        CHECK_NEAR(r->position.z, 8.5 + 1.8, 1e-4);
+    }
+}
+
+// Alle Felsen liegen am Boden und bleiben nahe der Wand.
+void check_rocks_landed(const Bench& b) {
+    for (size_t i = 2; i < b.spawned.size(); ++i) {
+        const units::Unit* r = b.units.find(b.spawned_ids[i]);
+        REQUIRE(r != nullptr);
+        CHECK_NEAR(r->position.z, 8.5, 1e-4);
+        const vec3 d = r->position - vec3{593.0f, 473.0f, 8.5f};
+        CHECK(length(d) < 60.0f);
+    }
 }
 
 }  // namespace
@@ -157,14 +132,7 @@ TEST("mission: Sequenz C1M7 SS5: Tanker, Einsturz der Wand, Trümmer und Marschb
     CHECK_NEAR(b.units.find(model)->position.x, 532.0, 1e-4);
     CHECK_NEAR(b.units.find(model)->yaw, -1.5707963, 1e-4);  // ohne Drehung
     CHECK(has_line(b.sequences(), "einsturz: struktur=" + std::to_string(rockwall)));
-    for (size_t i = 2; i < b.spawned.size(); ++i) {
-        CHECK(b.spawned[i].model.starts_with("Export/Pows/rock0"));
-        const units::Unit* r = b.units.find(b.spawned_ids[i]);
-        CHECK(r->has(units::UnitNoSelect) && r->has(units::UnitInvulnerable));
-        CHECK_EQ(r->radius, 0.0f);
-        CHECK_NEAR(r->position.x, 593.0, 1e-4);
-        CHECK_NEAR(r->position.z, 8.5 + 1.8, 1e-4);
-    }
+    check_rocks_at_wall(b);
     // Ende der Sequenz: Marschbefehl 0x266 an den Tanker, er und die Felsen bleiben.
     b.steps(4);
     CHECK_EQ(b.count(EventKind::SequenceEnded), 1);
@@ -186,13 +154,7 @@ TEST("mission: Sequenz C1M7 SS5: Tanker, Einsturz der Wand, Trümmer und Marschb
     // Alle Felsen liegen am Boden und bleiben dort.
     b.steps(600);
     CHECK(!has_line(b.sequences(), "trümmer_fliegen"));
-    for (size_t i = 2; i < b.spawned.size(); ++i) {
-        const units::Unit* r = b.units.find(b.spawned_ids[i]);
-        REQUIRE(r != nullptr);
-        CHECK_NEAR(r->position.z, 8.5, 1e-4);
-        const vec3 d = r->position - vec3{593.0f, 473.0f, 8.5f};
-        CHECK(length(d) < 60.0f);
-    }
+    check_rocks_landed(b);
 }
 
 TEST("mission: Sequenz Einsturz ohne Einhänger und Abbau mitten darin") {

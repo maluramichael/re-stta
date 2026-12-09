@@ -57,9 +57,7 @@ void join(units::UnitList& list, units::UnitId id) {
 
 struct Ranks {
     std::vector<std::pair<units::UnitId, ingame::StrikeSlots::Standing>> of;
-    void set(units::UnitId id, int rank, int experience = 0, int kills = 0, float hp = 0.0f) {
-        of.push_back({id, {rank, experience, kills, hp}});
-    }
+    void set(units::UnitId id, const ingame::StrikeSlots::Standing& standing) { of.push_back({id, standing}); }
     ingame::StrikeSlots::StandingSource source() {
         return [this](const units::Unit& u) {
             for (const auto& [id, s] : of)
@@ -79,6 +77,7 @@ public:
     int width(ui::FontId, std::string_view) const override { return 0; }
     int line_height(ui::FontId) const override { return 0; }
     std::vector<std::string_view> wrap(ui::FontId, std::string_view, float) const override { return {}; }
+    // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle ui::TextRenderer
     float draw(ui::Canvas&, std::string_view, float, float, const ui::TextStyle&) const override { return 0; }
     float draw_block(ui::Canvas&, std::string_view, const ui::RectF&, const ui::TextStyle&) const override { return 0; }
 };
@@ -188,8 +187,8 @@ TEST("ui: ingame Plätze rücken nach: der ranghöchste Soldat des Zugs steht vo
     units::UnitList list;
     const auto ids = platoon(list, {0, 7, 8});
     Ranks ranks;
-    ranks.set(ids[1], 2, 900);  // der Rang geht vor der Erfahrung
-    ranks.set(ids[2], 5);
+    ranks.set(ids[1], {2, 900});  // der Rang geht vor der Erfahrung
+    ranks.set(ids[2], {5});
     const units::UnitId wounded = list.add(soldier(kTrooper, units::UnitAsleep));
     ingame::StrikeSlots slots;
     slots.update(list, ranks.source());
@@ -207,12 +206,12 @@ TEST("ui: ingame Plätze rücken nach: Lebende vor Gefallenen, dann Erfahrung, A
     units::UnitList list;
     const auto ids = platoon(list, {6, 7, 8, 9, 12, 13});
     Ranks ranks;
-    ranks.set(ids[0], 8);  // ranghöchster, aber gefallen
-    ranks.set(ids[1], 1, 10, 3);
-    ranks.set(ids[2], 1, 20, 1);  // mehr Erfahrung
-    ranks.set(ids[3], 1, 20, 2);  // bei gleicher Erfahrung mehr Abschüsse
-    ranks.set(ids[4], 2, 5, 5, 40.0f);
-    ranks.set(ids[5], 2, 5, 5, 55.0f);  // nur der Gesundheitswert höher
+    ranks.set(ids[0], {8});  // ranghöchster, aber gefallen
+    ranks.set(ids[1], {1, 10, 3});
+    ranks.set(ids[2], {1, 20, 1});  // mehr Erfahrung
+    ranks.set(ids[3], {1, 20, 2});  // bei gleicher Erfahrung mehr Abschüsse
+    ranks.set(ids[4], {2, 5, 5, 40.0f});
+    ranks.set(ids[5], {2, 5, 5, 55.0f});  // nur der Gesundheitswert höher
     const units::UnitId wounded = list.add(soldier(kTrooper, units::UnitAsleep));
     ingame::StrikeSlots slots;
     slots.update(list, ranks.source());

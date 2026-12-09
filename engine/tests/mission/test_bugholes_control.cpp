@@ -197,15 +197,12 @@ struct MarkRig {
     MsvcRand rand{1};
     Bugholes holes{rand, {}};
     Runner r;
-    UnitId two = kNoUnit, two_b = kNoUnit, three = kNoUnit, four = kNoUnit, none = kNoUnit;
+    UnitId two = sleeping(0, 2);
+    UnitId two_b = sleeping(100, 2);
+    UnitId three = sleeping(200, 3);
+    UnitId four = sleeping(300, 4);
+    UnitId none = add_hole(holes, units, 400, "");
 
-    MarkRig() {
-        two = sleeping(0, 2);
-        two_b = sleeping(100, 2);
-        three = sleeping(200, 3);
-        four = sleeping(300, 4);
-        none = add_hole(holes, units, 400, "");
-    }
     UnitId sleeping(float x, int id) {
         const std::string text = "id = " + std::to_string(id) + "\ndormant\nactivated = false\n";
         return add_hole(holes, units, x, text.c_str());

@@ -130,7 +130,7 @@ private:
     void repaired(ScriptHost& host, int slot);  // c2m4_derrick_timers_tick_4c43a0
     void open_fence(ScriptHost& host);          // c2m2_laser01_flag4_4c4ee0, Dialog 6
     void worker_gone(game::units::UnitId id);
-    void show(ScriptHost& host, int objective);
+    static void show(ScriptHost& host, int objective);
 
     int objective_ = 0;      // +0x154
     int end_ = 0;            // +0x14c

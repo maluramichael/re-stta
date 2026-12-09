@@ -71,6 +71,15 @@ inline bool chapter_team_member(const game::units::Unit& u) {
     return u.alive() && u.has(game::units::UnitStrikeTeam);
 }
 
+// Felder einer Marke (ScriptSignal) außer dem Text.
+struct SignalFields {
+    int32_t a = 0;
+    int32_t b = 0;
+    game::units::UnitId unit = game::units::kNoUnit;
+    vec3 pos;
+    float value = 0.0f;
+};
+
 class ChapterScript : public MissionScript {
 public:
     void create(ScriptHost& host) final;
@@ -126,14 +135,6 @@ protected:
     static void objective(ScriptHost& host, int locale_line);  // send_72b_4add70(locale_get_string(Zeile))
     // Zieltext "%s (%d %s)" (0x56e440) aus Zeile, Zahl und Nachsatz; ohne Locale bleibt die Zeile.
     static void objective_count(ScriptHost& host, int locale_line, int count, int suffix_line);
-    // Felder einer Marke (ScriptSignal) außer dem Text.
-    struct SignalFields {
-        int32_t a = 0;
-        int32_t b = 0;
-        game::units::UnitId unit = game::units::kNoUnit;
-        vec3 pos;
-        float value = 0.0f;
-    };
     static void signal(ScriptHost& host, std::string_view text, const SignalFields& fields = {});
     // Nachricht message (kBughole...) an alle Löcher mit der Datei-id.
     static void bughole(ScriptHost& host, int id, const HoleMessage& message);

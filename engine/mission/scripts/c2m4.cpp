@@ -68,7 +68,7 @@ void C2m4Script::show(ScriptHost& host, int n) {
     objective(host, c2m4_values().objective_base + 1 + n);
 }
 
-void C2m4Script::show_farms(ScriptHost& host) {
+void C2m4Script::show_farms(ScriptHost& host) const {
     const C2m4Values& v = c2m4_values();
     objective_count(host, v.objective_base + 1 + 6, kFarms - beacons_, v.farms_line);
 }

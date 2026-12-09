@@ -117,7 +117,7 @@ private:
     void on_event(ScriptHost& host, const game::GameEvent& e) override;
     std::string state_lines() const override;
 
-    void show(ScriptHost& host, int state);
+    static void show(ScriptHost& host, int state);
     static void icon(ScriptHost& host, int slot, bool on, std::string_view note = {});
     void request_volunteer(ScriptHost& host);  // c2m5_request_selected_volunteer_4bfc60
     void accept_volunteer(ScriptHost& host);   // 0x940

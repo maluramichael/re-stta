@@ -10,6 +10,7 @@
 #include "mission/scripts/chapter_script.h"
 #include "nav/nav_file.h"
 #include "nav/nav_mesh.h"
+#include "test_nav_load.h"
 
 #include <initializer_list>
 #include <span>
@@ -82,14 +83,7 @@ inline void check_strings(const test::ExeImage& exe,
 }
 
 // Wegnetz eines Levels der Installation ("c3m1").
-inline nav::NavMesh load_mesh(const std::string& dir, std::string_view level) {
-    const files::FileSystem fs(dir);
-    auto file = nav::load_nav_file(fs, level);
-    REQUIRE(file.ok());
-    auto built = nav::NavMesh::build(*file);
-    REQUIRE(built.ok());
-    return built.take();
-}
+using navtest::load_mesh;
 
 }  // namespace chaptertest
 

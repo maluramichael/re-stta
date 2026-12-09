@@ -24,14 +24,17 @@ struct Run : chaptertest::Run<C3m5Script> {
         host.mesh = mesh;
         host.nodes = {{"RZone", {150, 1100, 80}}, {"RDoor", {150, 1090, 80}}, {"SS5", {400, 900, 60}}};
         make_team({150, 1200, 80}, 2);
+        place_bugs();
+        create();
+        step();
+    }
+    void place_bugs() {
         const C3m5Values& v = c3m5_values();
         consort_unit = add(v.consort_type, {500, 700, 50}, UnitKind::Bug, Side::Computer);
         unit(consort_unit).label = "LEADER";
         plasma = add(v.plasma_type, {900, 900, 50}, UnitKind::Bug, Side::Computer);
         lair = add(34, {700, 500, 40}, UnitKind::Structure, Side::Computer);
         unit(lair).label = std::string(kC3m5Lair);
-        create();
-        step();
     }
     void dialogue(int n) {
         REQUIRE(!host.dialogues.empty());

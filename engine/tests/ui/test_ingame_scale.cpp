@@ -61,6 +61,7 @@ public:
     int line_height(ui::FontId) const override { return 10; }
     std::vector<std::string_view> wrap(ui::FontId, std::string_view t, float) const override { return {t}; }
     // Ein Quad je Text: zeigt, wohin ein Zeichenaufruf der HUD-Fläche auf dem Schirm geht.
+    // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle ui::TextRenderer
     float draw(ui::Canvas& c, std::string_view t, float x, float y, const ui::TextStyle&) const override {
         drawn.push_back({std::string(t), x, y});
         c.quad(kTextTexture, ui::RectF::xywh(x, y, 6, 10), ui::RectF{}, 0xffffffffu);

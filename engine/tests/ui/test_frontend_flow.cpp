@@ -274,6 +274,7 @@ public:
             }
         return lines;
     }
+    // NOLINTNEXTLINE(readability-function-size): Signatur der Schnittstelle ui::TextRenderer
     float draw(ui::Canvas&, std::string_view text, float x, float y, const ui::TextStyle& s) const override {
         const DrawnText d{std::string(text), x, y, s.font, s.align, s.colour, s.shadow, false, {}};
         drawn.push_back(d);
@@ -2281,10 +2282,16 @@ TEST("ui: frontend Kampagne von vorn: C1M2 bis C1M7 und C2M1, Speichern und Lade
 namespace {
 
 // Das Porträt (face, lit), wie es gezeichnet sein muss: 64x64 mit der ganzen Textur in Weiß an (x, y) (0x4aebb0).
-bool portrait_drawn(Rig& r, const ui::RecordingCanvas& c, int face, bool lit, float x, float y) {
-    const std::string_view path = game::units::face_image(face, lit);
+struct Portrait {
+    int face;
+    bool lit;
+    float x, y;
+};
+
+bool portrait_drawn(Rig& r, const ui::RecordingCanvas& c, const Portrait& p) {
+    const std::string_view path = game::units::face_image(p.face, p.lit);
     if (path.empty()) return false;
-    const ui::DrawCall* q = quad_with(c, r.host.image(path), ui::RectF::xywh(x, y, 64, 64));
+    const ui::DrawCall* q = quad_with(c, r.host.image(path), ui::RectF::xywh(p.x, p.y, 64, 64));
     return q != nullptr && q->uv == ui::RectF{0, 0, 1, 1} && q->colour == 0xffffffffu;
 }
 
@@ -2334,16 +2341,16 @@ TEST("ui: frontend Gesicht des Leutnants: Bild 2, NP_NameLeft/Right im Kreis 2..
     CHECK_EQ(np->face(), 2);
     const ui::RectF o = np->frame().root->screen_rect();
     const ui::RectF at = bitmap_at(r, fe::kFrameNewPlatoon, 2);
-    CHECK(portrait_drawn(r, r.draw(), 2, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(portrait_drawn(r, r.draw(), {2, false, o.x0 + at.x0, o.y0 + at.y0}));
     CHECK(debug_has(reg, "frontend", "gesicht: 2 Common/ProfileIcons/Male/PIML_0.ppm (Textur)"));
     REQUIRE(r.click(fe::kNpNameLeft));  // unter 2 auf 0x13
     CHECK_EQ(np->face(), 0x13);
-    CHECK(portrait_drawn(r, r.draw(), 0x13, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(portrait_drawn(r, r.draw(), {0x13, false, o.x0 + at.x0, o.y0 + at.y0}));
     REQUIRE(r.click(fe::kNpNameRight));
     CHECK_EQ(np->face(), 2);
     for (int i = 0; i < 13; ++i) REQUIRE(r.click(fe::kNpNameRight));
     CHECK_EQ(np->face(), 15);  // erstes weibliches Gesicht
-    CHECK(portrait_drawn(r, r.draw(), 15, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(portrait_drawn(r, r.draw(), {15, false, o.x0 + at.x0, o.y0 + at.y0}));
     np->platoon_box()->set_text("ab");  // ohne Locale ist die Vorgabe des Abzeichens leer
     np->lieutenant_box()->set_text("cd");
     r.tick();
@@ -2380,10 +2387,10 @@ TEST("ui: frontend Soldatenblatt zeigt das Gesicht an Bild 401, mit Anzug hervor
     const ui::RectF o = camp->page_frame().root->screen_rect();
     const ui::RectF at = bitmap_at(r, fe::kFrameUnitDescription, 401);
     REQUIRE(r.click(fe::kStrikeSlot1));  // Platz 36
-    CHECK(portrait_drawn(r, r.draw(), 4, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(portrait_drawn(r, r.draw(), {4, false, o.x0 + at.x0, o.y0 + at.y0}));
     CHECK(debug_has(reg, "frontend", "gesicht: 4 Common/ProfileIcons/Male/PIML_2.ppm (Textur)"));
     REQUIRE(r.click(fe::kRosterSlot1));  // Platz 0, mit Anzug
-    CHECK(portrait_drawn(r, r.draw(), 23, true, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(portrait_drawn(r, r.draw(), {23, true, o.x0 + at.x0, o.y0 + at.y0}));
     CHECK(debug_has(reg, "frontend", "gesicht: 23 Common/ProfileIcons/Male/PIM_1_H.ppm (Textur)"));
 }
 
@@ -2407,7 +2414,7 @@ TEST("ui: frontend Nachbesprechung zeigt das Gesicht des gezählten Soldaten an 
     REQUIRE(camp->results_frame().root != nullptr);
     const ui::RectF o = camp->results_frame().root->screen_rect();
     const ui::RectF at = bitmap_at(r, fe::kFrameMissionResults, 20);
-    CHECK(portrait_drawn(r, r.draw(), 7, false, o.x0 + at.x0, o.y0 + at.y0));
+    CHECK(portrait_drawn(r, r.draw(), {7, false, o.x0 + at.x0, o.y0 + at.y0}));
     CHECK(debug_has(reg, "frontend", "gesicht: 7 "));
 }
 

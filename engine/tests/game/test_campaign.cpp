@@ -55,14 +55,22 @@ struct Tables {
     }
 };
 
-u::Soldier soldier(std::string_view name, int rank, int exp, int kills, int missions) {
+struct SoldierSpec {
+    std::string_view name;
+    int rank;
+    int exp;
+    int kills;
+    int missions;
+};
+
+u::Soldier soldier(const SoldierSpec& spec) {
     u::Soldier s;
-    s.name = std::string(name);
-    s.rank = rank;
-    s.experience = exp;
-    s.level = u::level_for_experience(exp).level;
-    s.kills = kills;
-    s.missions = missions;
+    s.name = std::string(spec.name);
+    s.rank = spec.rank;
+    s.experience = spec.exp;
+    s.level = u::level_for_experience(spec.exp).level;
+    s.kills = spec.kills;
+    s.missions = spec.missions;
     s.stats = {10, 20, 30, 100, 5, 6, 7};
     return s;
 }
@@ -76,7 +84,7 @@ game_data::PlatoonFile platoon(const Tables& t, const std::vector<std::pair<int,
     p.platoon_name = "Alpha";
     p.current_level = std::string(level);
     p.upgrade_points = up;
-    for (auto& [slot, s] : soldiers) p.units[static_cast<size_t>(slot)] = u::to_saved(s, t.types);
+    for (const auto& [slot, s] : soldiers) p.units[static_cast<size_t>(slot)] = u::to_saved(s, t.types);
     return p;
 }
 
@@ -126,10 +134,10 @@ TEST("game: Kampagne Nachschub nach dem Level (0x51fa36, ORIGINAL ohne 3)") {
 TEST("game: Kampagne Sieg C1M2 -> C1M3 mit Punkten, ohne Nachschub") {
     Tables t;
     const game_data::PlatoonFile p = platoon(t,
-                                             {{36, soldier("A", 0, 0, 0, 0)},
-                                              {37, soldier("B", 0, 0, 1, 2)},
-                                              {38, soldier("C", 0, 0, 0, 0)},
-                                              {0, soldier("R", 0, 0, 0, 0)}},
+                                             {{36, soldier({"A", 0, 0, 0, 0})},
+                                              {37, soldier({"B", 0, 0, 1, 2})},
+                                              {38, soldier({"C", 0, 0, 0, 0})},
+                                              {0, soldier({"R", 0, 0, 0, 0})}},
                                              "c1m2");
     CampaignResult r;
     r.level = "c1m2";
@@ -170,10 +178,10 @@ TEST("game: Kampagne Sieg C1M2 -> C1M3 mit Punkten, ohne Nachschub") {
 TEST("game: Kampagne Tote fallen weg, Auszeichnung C1M3, sechs Rekruten") {
     Tables t;
     const game_data::PlatoonFile p = platoon(t,
-                                             {{36, soldier("A", 0, 0, 0, 0)},
-                                              {37, soldier("B", 0, 0, 0, 0)},
-                                              {38, soldier("C", 0, 0, 0, 0)},
-                                              {0, soldier("R", 0, 0, 0, 0)}},
+                                             {{36, soldier({"A", 0, 0, 0, 0})},
+                                              {37, soldier({"B", 0, 0, 0, 0})},
+                                              {38, soldier({"C", 0, 0, 0, 0})},
+                                              {0, soldier({"R", 0, 0, 0, 0})}},
                                              "C1M3", 0);
     CampaignResult r;
     r.level = "C1M3";
@@ -225,9 +233,9 @@ TEST("game: Kampagne Tote fallen weg, Auszeichnung C1M3, sechs Rekruten") {
 //   Wiederholung 2: keine Punkte (UP bleibt 3).
 TEST("game: Kampagne Beförderung, Rangsperre, Zuwächse, keine Punkte nach Wiederholung") {
     Tables t;
-    u::Soldier pr = soldier("P", 0, 700, 0, 0);
+    u::Soldier pr = soldier({"P", 0, 700, 0, 0});
     pr.suit = 1;  // Anzug wird bei der Beförderung abgelegt
-    u::Soldier kk = soldier("K", 0, 0, 18, 10);
+    u::Soldier kk = soldier({"K", 0, 0, 18, 10});
     const game_data::PlatoonFile p = platoon(t, {{36, pr}, {37, kk}}, "C1M4", 3);
     CampaignResult r;
     r.level = "C1M4";
@@ -256,8 +264,8 @@ TEST("game: Kampagne Beförderung, Rangsperre, Zuwächse, keine Punkte nach Wied
 
     // Rangsperre: sechs Soldaten mit Rang 1 im Zug (Höchstzahl 0x56cfd8[1] = 6), P bleibt Rang 0.
     CHECK_EQ(u::rank_limit(1), 6);
-    std::vector<std::pair<int, u::Soldier>> full = {{36, soldier("P", 0, 700, 0, 0)}};
-    for (int i = 0; i < 6; ++i) full.push_back({i, soldier("V", 1, 900, 0, 0)});
+    std::vector<std::pair<int, u::Soldier>> full = {{36, soldier({"P", 0, 700, 0, 0})}};
+    for (int i = 0; i < 6; ++i) full.push_back({i, soldier({"V", 1, 900, 0, 0})});
     const game_data::PlatoonFile p2 = platoon(t, full, "C1M4");
     CampaignResult r2;
     r2.level = "C1M4";
@@ -270,7 +278,7 @@ TEST("game: Kampagne Beförderung, Rangsperre, Zuwächse, keine Punkte nach Wied
 
 TEST("game: Kampagne Niederlage bleibt im Level, ENDGAME am Ende") {
     Tables t;
-    const game_data::PlatoonFile p = platoon(t, {{36, soldier("A", 0, 0, 0, 0)}}, "C1M5");
+    const game_data::PlatoonFile p = platoon(t, {{36, soldier({"A", 0, 0, 0, 0})}}, "C1M5");
     CampaignResult r;
     r.level = "C1M5";
     r.won = false;
@@ -279,7 +287,7 @@ TEST("game: Kampagne Niederlage bleibt im Level, ENDGAME am Ende") {
     CHECK(game::advance_campaign(p, r, "C1M6", t.view(), rng) == p);
     CHECK_EQ(rng.state(), 1u);  // nichts gezogen
     // ENDGAME: der Aufrufer findet keinen nächsten Level (mission::next_level), der Level bleibt.
-    const game_data::PlatoonFile e = platoon(t, {{36, soldier("A", 0, 0, 0, 0)}}, "ENDGAME");
+    const game_data::PlatoonFile e = platoon(t, {{36, soldier({"A", 0, 0, 0, 0})}}, "ENDGAME");
     CampaignResult w;
     w.level = "ENDGAME";
     w.won = true;
@@ -298,9 +306,9 @@ TEST("game: Kampagne Punkte ohne Soldaten vorher (ABWEICHUNG statt Division durc
 
 TEST("game: Kampagne Truppführer zählen nicht im Anteil (count_slots_4b0590)") {
     u::PlatoonSoldiers before, after;
-    before[36] = soldier("A", 0, 0, 0, 0);
-    before[37] = soldier("B", 0, 0, 0, 0);
-    before[54] = soldier("L", 0, 0, 0, 0);
+    before[36] = soldier({"A", 0, 0, 0, 0});
+    before[37] = soldier({"B", 0, 0, 0, 0});
+    before[54] = soldier({"L", 0, 0, 0, 0});
     after[36] = before[36];
     after[54] = before[54];
     game::StrikeStats stats{};
@@ -314,18 +322,18 @@ TEST("game: Kampagne Truppführer zählen nicht im Anteil (count_slots_4b0590)")
 
 TEST("game: Kampagne Bester an den Gruppenanfang, Reihe 36 bleibt (ORIGINAL 0x4b0850)") {
     u::PlatoonSoldiers s;
-    s[0] = soldier("low", 0, 10, 0, 0);
-    s[3] = soldier("high", 2, 0, 0, 0);
-    s[36] = soldier("r1a", 0, 0, 0, 0);
-    s[40] = soldier("r1b", 5, 0, 0, 0);  // Reihe 1: bleibt hinten
-    s[42] = soldier("r2a", 1, 100, 0, 0);
-    s[43] = soldier("r2b", 1, 200, 0, 0);  // mehr Erfahrung
-    s[48] = soldier("r3a", 1, 100, 3, 0);
-    s[49] = soldier("r3b", 1, 100, 3, 0);  // Gleichstand: der erste bleibt
+    s[0] = soldier({"low", 0, 10, 0, 0});
+    s[3] = soldier({"high", 2, 0, 0, 0});
+    s[36] = soldier({"r1a", 0, 0, 0, 0});
+    s[40] = soldier({"r1b", 5, 0, 0, 0});  // Reihe 1: bleibt hinten
+    s[42] = soldier({"r2a", 1, 100, 0, 0});
+    s[43] = soldier({"r2b", 1, 200, 0, 0});  // mehr Erfahrung
+    s[48] = soldier({"r3a", 1, 100, 3, 0});
+    s[49] = soldier({"r3b", 1, 100, 3, 0});  // Gleichstand: der erste bleibt
     s[49]->stats[3] = 100.0f;
-    s[6] = soldier("dead", 8, 0, 0, 0);
+    s[6] = soldier({"dead", 8, 0, 0, 0});
     s[6]->flags = u::kSoldierDead;
-    s[7] = soldier("alive", 0, 0, 0, 0);
+    s[7] = soldier({"alive", 0, 0, 0, 0});
     game::swap_best(s);
     CHECK_EQ(s[0]->name, std::string("high"));
     CHECK_EQ(s[3]->name, std::string("low"));
@@ -335,7 +343,7 @@ TEST("game: Kampagne Bester an den Gruppenanfang, Reihe 36 bleibt (ORIGINAL 0x4b
     CHECK_EQ(s[48]->name, std::string("r3a"));
     CHECK_EQ(s[6]->name, std::string("alive"));  // Tote sind immer schlechter
     // lesser_soldier: bei Gleichstand der erste, kleinere HP verliert.
-    u::Soldier a = soldier("a", 1, 1, 1, 0), b = soldier("b", 1, 1, 1, 0);
+    u::Soldier a = soldier({"a", 1, 1, 1, 0}), b = soldier({"b", 1, 1, 1, 0});
     CHECK_EQ(&game::lesser_soldier(a, b), &a);
     b.stats[3] = 50.0f;
     CHECK_EQ(&game::lesser_soldier(a, b), &b);
@@ -344,7 +352,7 @@ TEST("game: Kampagne Bester an den Gruppenanfang, Reihe 36 bleibt (ORIGINAL 0x4b
 TEST("game: Kampagne Nachschub bis 24 Reserveplätze (0x4b0350)") {
     Tables t;
     u::PlatoonSoldiers s;
-    for (int i = 0; i < 23; ++i) s[static_cast<size_t>(i)] = soldier("R", 0, 0, 0, 0);
+    for (int i = 0; i < 23; ++i) s[static_cast<size_t>(i)] = soldier({"R", 0, 0, 0, 0});
     MsvcRand rng(5);
     // 23 belegt: zwei Rekruten (23 und 24 <= 24), dann über der Grenze Schluss.
     CHECK_EQ(game::add_recruits(s, 6, u::PlatoonUpgrades{}, t.view(), rng), 2);
@@ -523,28 +531,29 @@ TEST("game: Kampagne Escape und Leertaste überspringen die Zählung (ORIGINAL 0
 }
 
 TEST("game: Kampagne Aufrüstungen kaufen und zurückgeben (0x51eb9a, 0x4b1880, 0x51fdd0)") {
+    constexpr bool kAllowed = true, kForbidden = false;
     const Tables t;
-    game_data::PlatoonFile before = platoon(t, {{36, soldier("A", 0, 0, 0, 0)}}, "C1M3", 100);
+    game_data::PlatoonFile before = platoon(t, {{36, soldier({"A", 0, 0, 0, 0})}}, "C1M3", 100);
     game_data::PlatoonFile after = before;
     const u::UpgradeEntry& e0 = u::upgrade_table()[0];
-    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::Affordable);
-    CHECK(game::upgrade_row(before, after, 0, false, t.types) == game::UpgradeRow::Locked);
+    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::Affordable);
+    CHECK(game::upgrade_row(before, after, 0, kForbidden, t.types) == game::UpgradeRow::Locked);
     REQUIRE(game::toggle_upgrade(after, 0, t.types));
     CHECK_EQ(after.upgrade_points, 100 - e0.cost);
     REQUIRE(after.upgrades.size() == 1);
     CHECK_EQ(after.upgrades[0], std::string(t.types.name_of(e0.base)));
-    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::Bought);
+    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::Bought);
     // Zweiter Klick: Rückgabe.
     REQUIRE(game::toggle_upgrade(after, 0, t.types));
     CHECK_EQ(after.upgrade_points, 100);
     CHECK(after.upgrades.empty());
     // Zu teuer.
     after.upgrade_points = 0;
-    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::TooExpensive);
+    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::TooExpensive);
     CHECK(!game::toggle_upgrade(after, 0, t.types));
     // Schon im alten Zug: gesperrt.
     before.upgrades.push_back(std::string(t.types.name_of(e0.base)));
-    CHECK(game::upgrade_row(before, after, 0, true, t.types) == game::UpgradeRow::Locked);
+    CHECK(game::upgrade_row(before, after, 0, kAllowed, t.types) == game::UpgradeRow::Locked);
 }
 
 TEST("game: Kampagne Start nach entry_limits_ok_529300 (Pflicht, Technik, Plätze)") {
@@ -560,7 +569,7 @@ TEST("game: Kampagne Start nach entry_limits_ok_529300 (Pflicht, Technik, Plätz
     row(122, 0);
     row(123, 0x2);
     u::PlatoonSoldiers s;
-    u::Soldier a = soldier("A", 0, 0, 0, 0);
+    u::Soldier a = soldier({"A", 0, 0, 0, 0});
     a.base = 122;
     u::Soldier b = a;
     b.base = 123;
@@ -695,37 +704,78 @@ TEST("game: Kampagne nach C1M7 folgt C2M1, mit Nachschub und Aufrüstungen") {
     CHECK(game::upgrades_allowed("C1M7", 0));
 }
 
-TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DATA)") {
-    const std::string dir = test::data_dir();
-    if (dir.empty()) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, st_promote.txt, interface.txt)");
-    const files::FileSystem fs(dir);
-    auto attr = u::load_db_attr(fs);
-    auto promote = u::load_promote(fs);
-    REQUIRE(attr.ok());
-    REQUIRE(promote.ok());
-    const u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
-    const u::TypeCatalog types{u::type_table()};
-    const CampaignTables tables{*attr, *promote, catalog, types, {}};
-    const u::PresetContext pc{*attr, *promote, catalog, types, {}};
-    const u::LoadoutContext loadout{*attr, catalog, {}};
+namespace {
 
-    // Neuer Zug, für C1M7 aufgestellt, Einsatz gewonnen, ein Soldat gefallen.
-    MsvcRand rng(10);
-    game_data::PlatoonFile p = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, pc, rng, std::tm{});
-    p.current_level = "C1M7";
-    auto team_of = [&](const game_data::PlatoonFile& file, const char* level, game_data::InterfaceTable& it) {
+// Die Tabellen der Installation für die Tests, die die echten Daten brauchen.
+struct Installed {
+    files::FileSystem fs;
+    u::AttrTable attr;
+    u::PromoteTable promote;
+    u::LoadoutCatalog catalog = u::loadout_catalog(u::type_table());
+    u::TypeCatalog types{u::type_table()};
+
+    explicit Installed(const std::string& dir) : fs(dir) {
+        auto a = u::load_db_attr(fs);
+        auto p = u::load_promote(fs);
+        REQUIRE(a.ok());
+        REQUIRE(p.ok());
+        attr = *a;
+        promote = *p;
+    }
+    CampaignTables tables() const { return CampaignTables{attr, promote, catalog, types, {}}; }
+    u::PresetContext presets() const { return u::PresetContext{attr, promote, catalog, types, {}}; }
+    u::LoadoutContext loadout() const { return u::LoadoutContext{attr, catalog, {}}; }
+    // Die Soldaten des Zuges für den Einsatz level mit der Zusammenstellung der Oberfläche in it.
+    u::PlatoonSoldiers team_of(const game_data::PlatoonFile& file, const char* level,
+                               game_data::InterfaceTable& it) const {
         auto mi = game_data::load_mission_interface(fs, level);
         REQUIRE(mi.ok());
         it = game_data::resolve_mission_interface(*mi, types, nullptr);
         return u::soldiers_from_platoon(file, types);
-    };
+    }
+};
+
+// C2M1 verlangt einen Flammenwerfer: ohne ihn kein Start, AutoSelect verteilt ihn.
+void check_flame_start(const Installed& in, const game_data::PlatoonFile& after) {
+    game_data::InterfaceTable it{};
+    u::PlatoonSoldiers t = in.team_of(after, "C2M1", it);
+    const auto flame = in.types.index_of("ST_UNIT_TYPE_WEAPON_FLAME_0");
+    REQUIRE(flame.has_value());
+    const auto flame_type = static_cast<u::TypeId>(*flame);
+    CHECK(it[static_cast<size_t>(*flame)].mandatory);
+    const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit("C2M1");
+    REQUIRE(lim != nullptr);
+    const game::LaunchCheck before = game::check_launch(t, it, in.attr, lim->max_units, lim->leader_94);
+    CHECK(!before.ok);
+    REQUIRE(before.missing.size() == 1);
+    CHECK_EQ(before.missing.front(), flame_type);
+    const u::PlatoonUpgrades up = game::platoon_upgrades(after, in.types);
+    Diagnostics diag;
+    game::auto_select(t, game::TeamContext{in.loadout(), it, up, lim->max_units, lim->leader_94}, &diag);
+    for (const auto& x : diag) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
+    CHECK(game::check_launch(t, it, in.attr, lim->max_units, lim->leader_94).ok);
+    CHECK_EQ(game::count_equipped(t, flame_type), 1);
+}
+
+}  // namespace
+
+TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DATA)") {
+    const std::string dir = test::data_dir();
+    if (dir.empty()) SKIP("RESTTA_DATA fehlt (st_db_attr.txt, st_promote.txt, interface.txt)");
+    const Installed in(dir);
+    const CampaignTables tables = in.tables();
+
+    // Neuer Zug, für C1M7 aufgestellt, Einsatz gewonnen, ein Soldat gefallen.
+    MsvcRand rng(10);
+    game_data::PlatoonFile p = u::new_platoon_from_template({"Lt", "Zug", 0, 2}, in.presets(), rng, std::tm{});
+    p.current_level = "C1M7";
     game_data::InterfaceTable it7{};
-    u::PlatoonSoldiers s = team_of(p, "C1M7", it7);
+    u::PlatoonSoldiers s = in.team_of(p, "C1M7", it7);
     const ui::frontend::LevelTeamLimit* lim7 = ui::frontend::level_team_limit("C1M7");
     REQUIRE(lim7 != nullptr);
-    const u::PlatoonUpgrades none = game::platoon_upgrades(p, types);
-    game::auto_select(s, game::TeamContext{loadout, it7, none, lim7->max_units, lim7->leader_94});
-    u::soldiers_to_platoon(s, p, types, u::face_is_female);
+    const u::PlatoonUpgrades none = game::platoon_upgrades(p, in.types);
+    game::auto_select(s, game::TeamContext{in.loadout(), it7, none, lim7->max_units, lim7->leader_94});
+    u::soldiers_to_platoon(s, p, in.types, u::face_is_female);
 
     CampaignResult r;
     r.level = "C1M7";
@@ -741,24 +791,5 @@ TEST("game: Kampagne Sieg C1M7, Start C2M1 erst mit dem Flammenwerfer (RESTTA_DA
     const game_data::PlatoonFile after = game::finish_debriefing(d.after, next->name, tables);
     CHECK_EQ(after.current_level, std::string("C2M1"));
     CHECK_EQ(after.platoon_name, std::string("Zug"));
-
-    // C2M1 verlangt einen Flammenwerfer: ohne ihn kein Start, AutoSelect verteilt ihn.
-    game_data::InterfaceTable it{};
-    u::PlatoonSoldiers t = team_of(after, "C2M1", it);
-    const auto flame = types.index_of("ST_UNIT_TYPE_WEAPON_FLAME_0");
-    REQUIRE(flame.has_value());
-    const auto flame_type = static_cast<u::TypeId>(*flame);
-    CHECK(it[static_cast<size_t>(*flame)].mandatory);
-    const ui::frontend::LevelTeamLimit* lim = ui::frontend::level_team_limit("C2M1");
-    REQUIRE(lim != nullptr);
-    const game::LaunchCheck before = game::check_launch(t, it, *attr, lim->max_units, lim->leader_94);
-    CHECK(!before.ok);
-    REQUIRE(before.missing.size() == 1);
-    CHECK_EQ(before.missing.front(), flame_type);
-    const u::PlatoonUpgrades up = game::platoon_upgrades(after, types);
-    Diagnostics diag;
-    game::auto_select(t, game::TeamContext{loadout, it, up, lim->max_units, lim->leader_94}, &diag);
-    for (const auto& x : diag) test::fail(__FILE__, __LINE__, x.code + " " + x.text);
-    CHECK(game::check_launch(t, it, *attr, lim->max_units, lim->leader_94).ok);
-    CHECK_EQ(game::count_equipped(t, flame_type), 1);
+    check_flame_start(in, after);
 }
